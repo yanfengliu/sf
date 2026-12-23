@@ -1,0 +1,55 @@
+import * as THREE from 'three';
+import { COMMON } from './common.js';
+
+// Uniforms every world material shares, updated once a frame.
+export const frame = {
+  uTime: { value: 0 }, uPrevTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uCurVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() },
+  uWind: { value: new THREE.Vector4(0.86, 0.5, 1.0, 0) }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uNight: { value: 0 }, uMipBias: { value: -0.5 }, uFrameNo: { value: 0 },
+};
+export const FLAG = { DEFAULT: 0, FOLIAGE: 1, GLASS: 2, PAINT: 3, SKIN: 4, WATER: 5, SHADED: 6, HAIR: 7, EYE: 8, CLOTH: 9 }; // SHADED: aux is the share of sunlight that small ledges drawn on the surface let through
+export const GVERT = /* glsl */`${COMMON}
+uniform mat4 projectionMatrix, viewMatrix, modelMatrix, uCurVP, uPrevVP; uniform vec3 uCam; uniform float uTime, uPrevTime; uniform vec4 uWind;
+#ifndef SHADOW
+out vec4 vCur, vPrv; out vec3 vWorld; out vec3 vN;
+void emit(vec3 w, vec3 pw, vec3 n) { vWorld = w; vN = n; vCur = uCurVP * vec4(w, 1.0); vPrv = uPrevVP * vec4(pw, 1.0); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }
+#else
+void emit(vec3 w, vec3 pw, vec3 n) { gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }
+#endif
+`;
+export const GFRAG = /* glsl */`${COMMON}
+// One packed output instead of three: the Windows driver layer compiles a shader with several outputs a second time at its first draw, while the page waits.
+#ifdef CAPTURE
+layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oC;
+#else
+layout(location = 0) out highp uvec4 oG;
+#endif
+in vec4 vCur, vPrv; in vec3 vWorld; in vec3 vN; uniform vec3 uCam, uSunDir; uniform float uTime, uNight, uMipBias, uFrameNo;
+// albedo is linear. aux: foliage translucency, glass interior light, or emissive strength, depending on the flag.
+void writeG(vec3 albedo, vec3 n, float rough, float metal, float flag, float aux, float ao) {
+  vec2 v = (vCur.xy / vCur.w - vPrv.xy / vPrv.w) * 0.5;
+#ifdef CAPTURE
+  oA = vec4(sqrt(sat(albedo)), (flag * 16.0 + 0.5) / 255.0); oB = vec4(octEnc(n), rough, metal); oC = vec4(v, aux, ao);
+#else
+  vec2 dn = rough < 0.25 ? vec2(ign(gl_FragCoord.xy, uFrameNo), ign(gl_FragCoord.yx + 37.0, uFrameNo)) : vec2(0.5); // mirrors show the steps of a stored direction: spread them over time
+  uvec3 a = uvec3(sqrt(clamp(albedo, 0.0, 1.0)) * 255.0 + 0.5); uvec2 e = uvec2(clamp(octEnc(n) * 0.5 + 0.5, 0.0, 1.0) * 4095.0 + dn); bool leaf = flag == 1.0;
+  oG = uvec4(a.r | a.g << 8 | a.b << 16 | uint(flag + 0.5) << 24, e.x | e.y << 12 | uint(clamp(ao, 0.0, 1.0) * 255.0 + 0.5) << 24, packHalf2x16(v),
+    uint(clamp(rough, 0.0, 1.0) * 255.0 + 0.5) | uint(leaf ? clamp(metal, 0.0, 63.98) * 64.0 : clamp(metal, 0.0, 1.0) * 4095.0 + 0.5) << 8 | uint(sqrt(clamp(aux, 0.0, 64.0) / 64.0) * 4095.0 + 0.5) << 20);
+#endif
+}
+// Skin, hair and eyes need more than two numbers: 24 bits of their own in place of metal and aux.
+void writeX(vec3 albedo, vec3 n, float rough, float flag, uint extra, float ao) {
+#ifndef CAPTURE
+  vec2 v = (vCur.xy / vCur.w - vPrv.xy / vPrv.w) * 0.5; uvec3 a = uvec3(sqrt(clamp(albedo, 0.0, 1.0)) * 255.0 + 0.5); uvec2 e = uvec2(clamp(octEnc(n) * 0.5 + 0.5, 0.0, 1.0) * 4095.0 + 0.5);
+  oG = uvec4(a.r | a.g << 8 | a.b << 16 | uint(flag + 0.5) << 24, e.x | e.y << 12 | uint(clamp(ao, 0.0, 1.0) * 255.0 + 0.5) << 24, packHalf2x16(v), uint(clamp(rough, 0.0, 1.0) * 255.0 + 0.5) | extra << 8);
+#endif
+}
+uint pack8(vec3 n, vec2 r) { uvec2 e = uvec2(min(clamp(octEnc(n) * 0.5 + 0.5, 0.0, 1.0) * 255.0 + r, 255.0)); return e.x | e.y << 8; } // a second normal in 16 bits, r: dither
+vec3 perturb(vec3 N, vec3 p, vec2 uv, vec3 t) { vec3 dp1 = dFdx(p), dp2 = dFdy(p); vec2 d1 = dFdx(uv), d2 = dFdy(uv); vec3 q1 = cross(dp2, N), q2 = cross(N, dp1), T = q1 * d1.x + q2 * d2.x, B = q1 * d1.y + q2 * d2.y; float k = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-20); return normalize(T * k * t.x + B * k * t.y + N * t.z); }
+`;
+// Build a matched pair: the G-buffer material and its depth-only twin for shadows. `vert` defines main() and calls emit().
+export function gMaterial({ vert, frag, shadowFrag, uniforms = {}, defines = {}, side = THREE.FrontSide, shadowSide, name = 'g' }) {
+  const u = { ...frame, ...uniforms }, base = { glslVersion: THREE.GLSL3, uniforms: u, side };
+  const main = new THREE.RawShaderMaterial({ ...base, vertexShader: GVERT + vert, fragmentShader: GFRAG + frag, defines: { ...defines } }); main.name = name;
+  const sh = new THREE.RawShaderMaterial({ ...base, side: shadowSide ?? side, vertexShader: GVERT + vert, fragmentShader: COMMON + (shadowFrag || 'out vec4 o; void main() { o = vec4(1.0); }'), defines: { ...defines, SHADOW: 1 } }); sh.name = name + '-shadow';
+  return { main, shadow: sh };
+}

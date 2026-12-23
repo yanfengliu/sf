@@ -1,0 +1,55 @@
+// What a click can land on besides buildings and small things: trees, planting beds, landmarks, ships and boats.
+// Each finder gets the point that was hit and returns the same record as buildingFinder in select.js, or null.
+import { corners } from '../world/objects.js';
+
+const inside = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+const flat = n => Array(n).fill(0), ring = p => ({ p, grow: flat(p.length) }), feet = m => { const f = m * 3.2808; return `${Math.round(f / 5) * 5} ft`; };
+
+// ---- trees
+const SPECIES = {
+  pollard: 'London plane, pollarded', plane: 'London plane', ficus: 'Indian laurel fig', olive: 'Olive tree', pittosporum: 'Victorian box', privet: 'Glossy privet', lophostemon: 'Brisbane box', metrosideros: 'New Zealand Christmas tree',
+  arbutus: 'Strawberry tree', plum: 'Purple-leaf plum', magnolia: 'Southern magnolia', bay: 'Sweet bay', shrub: 'Shrub', afrocarpus: 'Fern pine', juniper: 'Juniper', yew: 'Yew', cypress: 'Monterey cypress', pine: 'Monterey pine', redwood: 'Coast redwood',
+  eucalyptus: 'Blue gum eucalyptus', cordyline: 'Cabbage tree', fanpalm: 'Mexican fan palm', phoenix: 'Canary Island date palm',
+};
+// The volume of tree i: a crown shaped like an egg, and a trunk below it.
+function crown(F, i) { const D = F.D, d = i * 12, m = F.lib.models[F.M[i]], H = m.H * D[d + 6], R = m.R * D[d + 5], low = m.id === 'shrub' || m.id === 'juniper' || m.id === 'yew'; return { x: D[d], y: D[d + 1], z: D[d + 2], id: m.id, H, R: R * 1.08 + 0.15, cy: low ? H * 0.5 : H * 0.62, ry: low ? H * 0.56 : H * 0.45, trunk: Math.min(R * 0.5, 0.3 + H * 0.035) }; }
+export const treeFinder = F => p => {
+  const cell = 48, a = Math.floor(p.x / cell) - F.cx0, b = Math.floor(p.z / cell) - F.cz0; let best = null, bs = 1.35; const wide = F.bw * 8, high = F.bh * 8; void wide; void high;
+  for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) { if (a + i < 0 || b + k < 0) continue; const key = F.key(a + i, b + k); for (let t = F.start[key], e = F.start[key + 1]; t < e; t++) { const dx = p.x - F.D[t * 12], dz = p.z - F.D[t * 12 + 2]; if (dx * dx + dz * dz > 400) continue; const c = crown(F, t), r = Math.hypot(dx, dz), y = p.y - c.y; if (y < 0.12 || y > c.H * 1.1) continue; const s = r < c.trunk && y < c.cy ? 0.2 * r / c.trunk : Math.hypot(r / c.R, (y - c.cy) / c.ry); if (s < bs) { bs = s; best = c; } } }
+  if (!best) return null; const c = best; return { title: SPECIES[c.id] || 'Street tree', text: `About ${feet(c.H)} tall`, top: [c.x, c.y + c.H + 0.4, c.z], y0: c.y + 0.1, y1: c.y + c.H * 1.08, near: 0.7, round: [c.x, c.z, c.R], tree: [c.y + c.cy, c.ry, c.trunk] };
+};
+
+// ---- planting beds of the crooked block
+export function bedFinder(sf) {
+  // Each bed gets the plane that fits the ground in it best, so the outline follows the slope.
+  const beds = sf.info.beds.map(b => { let n = 0, x = 0, z = 0, y = 0; const q = b.ring.map(([a, c]) => [a, c, sf.groundAt(a, c)]); for (const [a, c, h] of q) { x += a; z += c; y += h; n++; } x /= n; z /= n; y /= n; let xx = 0, xz = 0, zz = 0, xy = 0, zy = 0; for (const [a, c, h] of q) { const p = a - x, r = c - z, t = h - y; xx += p * p; xz += p * r; zz += r * r; xy += p * t; zy += r * t; } const D = xx * zz - xz * xz || 1, gx = (xy * zz - zy * xz) / D, gz = (zy * xx - xy * xz) / D; return { b, x, y, z, gx, gz }; });
+  return p => { for (const q of beds) { const g = q.y + q.gx * (p.x - q.x) + q.gz * (p.z - q.z); if (p.y > g - 0.8 && p.y < g + 1.9 && inside(q.b.ring, p.x, p.z)) return { title: 'Hydrangeas', text: 'Planting bed on the crooked block', top: [q.x, q.y + 2, q.z], y0: q.y - 0.8, y1: q.y + 1.9, near: 0.8, ring: ring(q.b.ring), slope: [q.gx, q.gz, q.x, q.z], tilt: true }; } return null; };
+}
+
+// ---- landmarks. The key is how the names of its meshes begin.
+const MARKS = {
+  coit: ['Coit Tower', '210 ft tall\nOpened 1933'], transamerica: ['Transamerica Pyramid', '853 ft tall\nOpened 1972'], salesforce: ['Salesforce Tower', '1,070 ft tall\nOpened 2018'], '555 california': ['555 California Street', '779 ft tall\nOpened 1969'], '181 fremont': ['181 Fremont', '803 ft tall\nOpened 2018'],
+  millennium: ['Millennium Tower', '645 ft tall\nOpened 2009'], rincon: ['One Rincon Hill', 'Residential towers'], embarcadero: ['Embarcadero Center', 'Office towers, 1971 to 1982'], russ: ['Russ Building', '435 ft tall\nOpened 1927'], ghirardelli: ['Ghirardelli Square', 'Former chocolate factory'],
+  'saints peter and paul': ['Saints Peter and Paul Church', 'North Beach'], 'grace cathedral': ['Grace Cathedral', 'Nob Hill'], alcatraz: ['Alcatraz', 'Federal prison from 1934 to 1963'], 'golden gate': ['Golden Gate Bridge', 'Opened 1937\nMain span 4,200 ft'], 'bay west': ['Bay Bridge, west span', 'Opened 1936'], 'bay east': ['Bay Bridge, east span', 'Opened 2013'],
+};
+const strip = (x0, z0, x1, z1, w) => { const l = Math.hypot(x1 - x0, z1 - z0), a = -(z1 - z0) / l * w, b = (x1 - x0) / l * w; return [[x0 + a, z0 + b], [x1 + a, z1 + b], [x1 - a, z1 - b], [x0 - a, z0 - b]]; };
+const LINE = { 'golden gate': strip(-5099.9, -904.4, -5313.1, -3075, 24), 'bay west': strip(2564.7, 1664, 4778.9, -976.8, 24) }; // bridges run slantwise, so a box would take in half the bay
+const HOTELS = [['Mark Hopkins Hotel', 'Opened 1926', 842, 1118, 60], ['Fairmont Hotel tower', 'Opened 1961', 873.8, 961.1, 60]];
+export function landmarkFinder(engine) {
+  let L = null; const collect = () => { L = []; for (const [k, [title, text]] of Object.entries(MARKS)) { const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (const o of engine.opaque.children) { if (!o.name?.startsWith(k) || !o.geometry || o.geometry.isInstancedBufferGeometry) continue; if (!o.geometry.boundingBox) { if (!o.geometry.attributes.position?.array) continue; o.geometry.computeBoundingBox(); } const { min, max } = o.geometry.boundingBox; [min.x, min.y, min.z].forEach((v, i) => { b[i] = Math.min(b[i], v); }); [max.x, max.y, max.z].forEach((v, i) => { b[i + 3] = Math.max(b[i + 3], v); }); } if (b[0] < b[3]) L.push({ title, text, b, line: LINE[k] }); } };
+  return p => {
+    if (!L) collect(); for (const [title, text, x, z, r] of HOTELS) if (Math.hypot(p.x - x, p.z - z) < r && p.y > 88) return { title, text, top: [x, 166, z], y0: 60, y1: 175, near: 0.9, round: [x, z, r] };
+    for (const { title, text, b, line } of L) { const m = 1.5; if (p.x < b[0] - m || p.x > b[3] + m || p.z < b[2] - m || p.z > b[5] + m || p.y < b[1] - 1 || p.y > b[4] + 25) continue; const R = line ?? [[b[0] - m, b[2] - m], [b[3] + m, b[2] - m], [b[3] + m, b[5] + m], [b[0] - m, b[5] + m]]; if (line && !inside(line, p.x, p.z)) continue; return { title, text, top: line ? [p.x, Math.max(p.y, 90) + 8, p.z] : [(b[0] + b[3]) / 2, b[4] + 4, (b[2] + b[5]) / 2], y0: Math.max(1.2, b[1] - 1), y1: b[4] + 25, near: 0.9, ring: ring(R) }; }
+    return null;
+  };
+}
+
+// ---- along the water: historic ships as moored (stern x, z, bow x, z, beam, height), piers, and boats under way
+const SHIPS = [['Balclutha', 'Square-rigged ship, 1886', -293.5, -944, -237, -890.5, 11.7, 46], ['Eureka', 'Paddle ferry, 1890', -219, -930.5, -165, -857, 24, 22], ['C.A. Thayer', 'Lumber schooner, 1895', -205, -857, -169, -823, 11.5, 36], ['Hercules', 'Steam tug, 1907', -254, -955, -229, -922, 8, 24], ['Eppleton Hall', 'Paddle tug, 1914', -240, -857, -217, -876, 11, 18], ['SS Jeremiah O’Brien', 'Liberty ship, 1943', 182, -1021, 77, -1103, 18, 34], ['USS Pampanito', 'Submarine, 1943', 306, -910, 238, -966, 9, 18]].map(([title, text, a, b, c, d, w, h]) => ({ title, text, r: strip(a, b, c, d, w / 2 + 0.8), h, c: [(a + c) / 2, (b + d) / 2] }));
+const BOAT = { sloopA: ['Sailboat', 17], sloopB: ['Sailboat', 21], sloopC: ['Sailboat', 15], ferry: ['Ferry', 14], excursion: ['Sightseeing boat', 13], runabout: ['Motorboat', 4.5], tug: ['Tugboat', 17], container: ['Container ship', 62] };
+export const shipFinder = p => { for (const s of SHIPS) if (p.y > 1.1 && p.y < s.h && inside(s.r, p.x, p.z)) return { title: s.title, text: s.text, top: [s.c[0], s.h + 1, s.c[1]], y0: 1.1, y1: s.h, near: 0.6, ring: ring(s.r) }; return null; };
+export const boatFinder = D => p => {
+  for (const b of D.boats) { const { length: l, beam: w } = b.wake, dx = p.x - b.x, dz = p.z - b.z, along = dx * b.ux + dz * b.uz, side = dx * -b.uz + dz * b.ux, [title, h] = BOAT[b.type]; if (Math.abs(along) > l / 2 + 1 || Math.abs(side) > w / 2 + (h > 14 ? 3 : 1) || p.y > h + 1 || p.y < 1) continue;
+    const it = { title, near: 0.4, text: b.speed > 0.6 ? `${Math.round(b.speed * 1.944)} knots` : 'Alongside', follow: o => { o.ring = ring(corners(b.x, b.z, Math.atan2(-b.ux, -b.uz), w + (b.type.startsWith('sloop') ? 5 : 1), l + 1)); o.y0 = 1.05; o.y1 = h + 1; o.top = [b.x, h + 1.5, b.z]; } }; it.follow(it); return it; }
+  return null;
+};

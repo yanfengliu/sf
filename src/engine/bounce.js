@@ -1,0 +1,109 @@
+import * as THREE from 'three';
+import { Pass, rt, SHLIGHT } from './common.js';
+import { frame } from './materials.js';
+
+// Light that arrives by way of other surfaces, and how much sky each place can see.
+// The neighbourhood is photographed once from straight above: height of roofs and ground, height of tree crowns, colour. Rays are then marched through
+// that height map from a grid of probes, six layers above the ground. Each probe keeps the visible share of the sky and the light reflected towards it.
+// Windows and car paint use the same map to reflect the houses across the street.
+
+export const HEIGHTS = /* glsl */`
+uniform sampler2D tTop, tTopC, tSunH, tPG; uniform vec4 uBox; uniform vec3 uTopY; // box: west, north, width, depth. tTop: roofs and ground, tree tops. uTopY: highest roof, highest tree, 0
+vec2 boxUv(vec2 p) { return vec2((p.x - uBox.x) / uBox.z, 1.0 - (p.y - uBox.y) / uBox.w); }
+float insideBox(vec2 p, float m) { vec2 a = (p - uBox.xy) / m, b = (uBox.xy + uBox.zw - p) / m; return sat(min(min(a.x, a.y), min(b.x, b.y))); }
+float groundY(vec2 p) { return textureLod(tPG, boxUv(p), 0.0).r; }
+// Share of sunlight at a point just off a surface. tSunH holds the height above which the sun is in view: over roofs, over tree crowns.
+float sunAtPoint(vec3 p) { vec2 s = textureLod(tSunH, boxUv(p.xz), 0.0).rg; return smoothstep(-0.4, 0.8, p.y - s.x) * mix(0.28, 1.0, smoothstep(-0.8, 1.5, p.y - s.y)); }
+// Walk along a ray until it enters something solid. Returns the distance, or -1 for open sky. thru: what leaves let pass.
+float walk(vec3 o, vec3 d, float t, float grow, int steps, float reach, inout float thru, out vec3 q) {
+  float dt = t; q = o; for (int i = 0; i < steps; i++) {
+    q = o + d * t; if (t > reach || (d.y >= 0.0 && q.y > uTopY.x && q.y > uTopY.y)) return -1.0; vec2 h = textureLod(tTop, boxUv(q.xz), 0.0).rg; if (q.y < h.x) { // step back to the surface
+      float a = t - dt, b = t; for (int k = 0; k < 4; k++) { float m = 0.5 * (a + b); vec3 r = o + d * m; if (r.y < textureLod(tTop, boxUv(r.xz), 0.0).r) b = m; else a = m; } q = o + d * a; return a; }
+    if (q.y < h.y) { float g = groundY(q.xz), low = max(g + 2.2, h.y - 0.72 * (h.y - g)); if (q.y > low) thru *= exp(-0.34 * min(dt, 5.0)); }
+    dt = t * (grow - 1.0) + 0.05; t += dt; }
+  return -1.0; }
+// What a ray has hit: outward normal and colour. Steep places in the height map are walls.
+void surfaceAt(vec3 q, vec3 d, out vec3 n, out vec3 alb) {
+  float e = 1.1; vec2 p = q.xz + normalize(d.xz + 1e-5) * 0.5; float a = textureLod(tTop, boxUv(p + vec2(e, 0)), 0.0).r, b = textureLod(tTop, boxUv(p - vec2(e, 0)), 0.0).r, c = textureLod(tTop, boxUv(p + vec2(0, e)), 0.0).r, f = textureLod(tTop, boxUv(p - vec2(0, e)), 0.0).r, h = textureLod(tTop, boxUv(p), 0.0).r;
+  vec2 g = vec2(a - b, c - f) / (2.0 * e); if (h - q.y > 0.9 + abs(d.y) * 1.2) { n = length(g) > 0.3 ? normalize(vec3(-g.x, 0.0, -g.y)) : -normalize(vec3(d.x, 0.0, d.z) + 1e-5); if (dot(n, d) > 0.0) n = -normalize(vec3(d.x, 0.0, d.z)); alb = vec3(0.50, 0.475, 0.435); }
+  else { g = clamp(g, vec2(-0.7), vec2(0.7)); n = normalize(vec3(-g.x, 1.0, -g.y)); vec3 s = textureLod(tTopC, boxUv(p), 0.0).rgb; alb = s * s; }
+}
+`;
+const LAYERS = [0.7, 3, 7, 13, 22, 38], COLS = 3, ROWS = 2;
+export const PROBES = /* glsl */`
+uniform sampler2D tP0, tP1, tP2; uniform vec3 uPN; uniform float uPOn; // cells east, cells south, spacing
+void probe(vec3 p, out vec4 v, out vec4 b, out vec4 d) { // everything weighted by validity, which ends up in b.a
+  const float H[6] = float[6](${LAYERS.map(v => v.toFixed(1)).join(', ')}); vec2 g = clamp((p.xz - uBox.xy) / uPN.z, vec2(0.5), uPN.xy - 0.5), A = 1.0 / (uPN.xy * vec2(${COLS}.0, ${ROWS}.0)); float h = p.y - groundY(p.xz); int k = 0; for (int i = 0; i < 4; i++) if (h > H[i + 1]) k = i + 1; float f = sat((h - H[k]) / (H[k + 1] - H[k]));
+  vec2 u0 = (vec2(k % ${COLS}, k / ${COLS}) * uPN.xy + g) * A, u1 = (vec2((k + 1) % ${COLS}, (k + 1) / ${COLS}) * uPN.xy + g) * A; v = mix(textureLod(tP0, u0, 0.0), textureLod(tP0, u1, 0.0), f); b = mix(textureLod(tP1, u0, 0.0), textureLod(tP1, u1, 0.0), f); d = mix(textureLod(tP2, u0, 0.0), textureLod(tP2, u1, 0.0), f); }
+// Sky seen (for a surface facing n, as a share of what an open place would see) and reflected light, already divided by pi.
+void probeLight(vec3 p, vec3 n, out float sky, out vec3 lit, out float open, out float ok) {
+  vec4 v, b, d; probe(p, v, b, d); float w = b.a; ok = smoothstep(0.02, 0.2, w); w = 1.0 / max(w, 1e-3); v *= w; b *= w; d *= w;
+  sky = sat((v.x + 0.6667 * dot(v.yzw, n)) / max(0.5 + 0.5 * n.y, 0.12)); lit = b.rgb * max(0.0, 1.0 + 0.6667 * dot(d.xyz, n)); open = d.w; }
+`;
+const DIRS = 96, PER = 12;
+
+export class Bounce {
+  // box: [west, north, east, south] in metres; texel: size of a height map pixel; space: distance between probes.
+  constructor(engine, { box, texel = 0.65, space = 4 }) {
+    const [x0, z0, x1, z1] = box, w = x1 - x0, h = z1 - z0, W = Math.ceil(w / texel), H = Math.ceil(h / texel), nx = Math.ceil(w / space), nz = Math.ceil(h / space); this.e = engine; this.size = [W, H]; this.box = box;
+    const tG = new THREE.DataTexture(new Uint16Array(nx * nz * 4), nx * 2, nz * 2, THREE.RedFormat, THREE.HalfFloatType); tG.minFilter = tG.magFilter = THREE.LinearFilter; tG.needsUpdate = true; const near = { filter: THREE.NearestFilter, type: THREE.FloatType };
+    this.top = rt(W, H, near); this.topC = rt(W, H, { type: THREE.UnsignedByteType }); this.sunH = rt(W, H, { ...near, format: THREE.RGFormat }); const P = () => { const t = rt(nx * COLS, nz * ROWS, { count: 3 }); return t; }; this.vol = [P(), P()]; this.cur = 0; this.N = [nx, nz];
+    this.u = { tTop: { value: this.top.texture }, tTopC: { value: this.topC.texture }, tSunH: { value: this.sunH.texture }, tPG: { value: tG }, uBox: { value: new THREE.Vector4(x0, z0, w, h) }, uTopY: { value: new THREE.Vector3(1e3, 1e3, 0) }, uPN: { value: new THREE.Vector3(nx, nz, space) }, tP0: { value: null }, tP1: { value: null }, tP2: { value: null }, uPOn: { value: 0 } };
+    const dirs = new Float32Array(DIRS * 4); for (let i = 0; i < DIRS; i++) { const y = 1 - 2 * (i + 0.5) / DIRS, r = Math.sqrt(1 - y * y), a = i * 2.399963; dirs.set([Math.cos(a) * r, y, Math.sin(a) * r, 0], ((i * 37) % DIRS) * 4); } // each slice gets directions from all round
+    const tD = new THREE.DataTexture(dirs, DIRS, 1, THREE.RGBAFormat, THREE.FloatType); tD.needsUpdate = true;
+    const depth = { tD0: { value: null }, tG: { value: null }, uCamY: { value: 0 }, uRange: { value: 1 }, uTree: { value: 0 }, tOld: { value: null } };
+    this.pTop = new Pass(`uniform sampler2D tD0, tOld; uniform float uCamY, uRange, uTree; out vec4 o; void main() { ivec2 p = ivec2(gl_FragCoord.xy); float y = uCamY - (1.0 - texelFetch(tD0, p, 0).r) * uRange; if (y > 230.0) y = -1e4; o = uTree > 0.5 ? vec4(texelFetch(tOld, p, 0).r, y, texelFetch(tOld, p, 0).b, 1.0) : vec4(max(y, 0.95), -1e4, y, 1.0); }`, depth, { name: 'top height' });
+    this.pTopC = new Pass(`uniform highp usampler2D tG; out vec4 o; void main() { uint q = texelFetch(tG, ivec2(gl_FragCoord.xy), 0).r; o = vec4(q == 0u ? vec3(0.14, 0.21, 0.20) : vec3(q & 255u, (q >> 8) & 255u, (q >> 16) & 255u) / 255.0, 1.0); }`, { tG: depth.tG }, { name: 'top colour' });
+    this.pSun = new Pass(HEIGHTS.replace('tSunH, ', '') .replace(/float sunAtPoint[^\n]*\n/, '') + /* glsl */`in vec2 vUv; out vec4 o; uniform vec3 uSunL;
+      void main() { vec2 p = vec2(uBox.x + vUv.x * uBox.z, uBox.y + (1.0 - vUv.y) * uBox.w), d = normalize(uSunL.xz + 1e-6); float k = max(uSunL.y, 0.01) / max(length(uSunL.xz), 1e-4), t = 0.7, a = -1e4, b = -1e4; for (int i = 0; i < 110; i++) { vec2 q = p + d * t; if (insideBox(q, 1.0) <= 0.0) break; vec2 h = textureLod(tTop, boxUv(q), 0.0).rg; a = max(a, h.x - t * k); b = max(b, h.y - t * k); if (max(uTopY.x, uTopY.y) - t * k < min(a, b)) break; t += max(0.55, t * 0.018); } o = vec4(a, b, 0.0, 1.0); }`, { ...this.u, uSunL: frame.uSunDir }, { name: 'sun height' });
+    const sky = { ...engine.skyU, ...engine.ambient };
+    this.pProbe = new Pass(HEIGHTS + PROBES + SHLIGHT + /* glsl */`
+      in vec2 vUv; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; uniform sampler2D tD; uniform float uFrom, uAgain; uniform vec3 uSun, uSunCol;
+      void main() {
+        const float H[6] = float[6](${LAYERS.map(v => v.toFixed(1)).join(', ')}); ivec2 c = ivec2(gl_FragCoord.xy), n = ivec2(uPN.xy), tile = c / n, cell = c - tile * n; int k = tile.y * ${COLS} + tile.x; vec2 xz = uBox.xy + (vec2(cell) + 0.5) * uPN.z; vec3 p = vec3(xz.x, groundY(xz) + H[k], xz.y);
+        o0 = o1 = o2 = vec4(0.0); float roof = textureLod(tTop, boxUv(xz), 0.0).r; if (p.y < roof + 0.25) { if (roof > groundY(xz) + 2.0 || k > 0) return; p.y = roof + 0.4; } // inside a house there is nothing to know; on a bank or wall, sit on top of it
+        for (int i = 0; i < ${PER}; i++) { vec3 d = texelFetch(tD, ivec2(int(uFrom) + i, 0), 0).xyz, q; float thru = 1.0, t = walk(p, d, 0.35, 1.15, 46, 320.0, thru, q);
+          float solid = t < 0.0 ? (d.y > -0.02 ? 1.0 : 0.0) : 0.0; o0 += vec4(1.0, d * 3.0) * solid * thru; o2.w += solid * (d.y > 0.0 ? 2.0 : 0.0); vec3 L = vec3(0.0);
+          if (t >= 0.0) { vec3 nn, alb; surfaceAt(q, d, nn, alb); vec3 r = q + nn * 0.9; float s = sunAtPoint(r), sk = 0.55; vec3 more = vec3(0.02) * uSunCol * max(uSun.y, 0.0); if (uAgain > 0.5) { float op, ok; vec3 li; float sv; probeLight(q + nn * 1.6, nn, sv, li, op, ok); sk = mix(sk, sv, ok); more = mix(more, li, ok); } L = alb * (uSunCol * s * sat(dot(nn, uSun)) / PI + skyIrr(nn) * sk + more) * thru; }
+          L += (1.0 - thru) * vec3(0.045, 0.062, 0.018) * (uSunCol * max(uSun.y, 0.0) * 0.9 + uSH[0] * 0.886) / PI * 1.6; // sunlit leaves on the way
+          o1 += vec4(L, 1.0); o2.xyz += d * 3.0 * lum(L); }
+        o0 /= ${DIRS}.0; o1 /= ${DIRS}.0; o2 /= ${DIRS}.0;
+      }`, { ...this.u, ...sky, tD: { value: tD }, uFrom: { value: 0 }, uAgain: { value: 0 } }, { name: 'probes', blending: THREE.CustomBlending }); Object.assign(this.pProbe.material, { blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
+    // The direction of reflected light is stored relative to its strength, so the two can be blended separately.
+    this.pDone = new Pass(`uniform sampler2D tA, tB, tC; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = texelFetch(tA, p, 0), b = texelFetch(tB, p, 0), c = texelFetch(tC, p, 0); o0 = a; o1 = vec4(b.rgb, b.a > 0.5 ? 1.0 : 0.0); vec3 d = c.xyz / max(lum(b.rgb), 1e-5); float l = length(d); o2 = vec4(d * min(1.0, 1.4 / max(l, 1e-4)) * o1.a, c.w); }`, { tA: { value: null }, tB: { value: null }, tC: { value: null } }, { name: 'probes done' }); this.work = P(); this.job = null;
+  }
+  // Bare ground, which the probe layers follow.
+  ground(at) { const t = this.u.tPG.value, { data, width: a, height: b } = t.image, [x0, z0, x1, z1] = this.box; for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) data[j * a + i] = THREE.DataUtils.toHalfFloat(at(x0 + (i + 0.5) / a * (x1 - x0), z1 - (j + 0.5) / b * (z1 - z0))); t.needsUpdate = true; }
+  // Take the picture from above. trees: meshes that belong to the crown layer; skip(mesh): what to leave out.
+  photograph(trees, skip = () => false, whole = false) {
+    const e = this.e, r = e.r, [x0, z0, x1, z1] = this.box, [W, H] = this.size, Y = 2000, range = 2050, w = x1 - x0, h = z1 - z0, cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0, range); cam.fov = 1; cam.position.set((x0 + x1) / 2, Y, (z0 + z1) / 2);
+    cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0))); cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.updateProjectionMatrix();
+    const T = THREE, gb = new T.WebGLRenderTarget(W, H, { format: T.RGBAIntegerFormat, type: T.UnsignedIntType, internalFormat: 'RGBA32UI', minFilter: T.NearestFilter, magFilter: T.NearestFilter, generateMipmaps: false, depthBuffer: true, colorSpace: T.NoColorSpace }); gb.depthTexture = new T.DepthTexture(W, H, T.FloatType); gb.depthTexture.minFilter = gb.depthTexture.magFilter = T.NearestFilter;
+    const was = { cam: frame.uCam.value.clone(), sun: frame.uSunDir.value.clone() }; frame.uCam.value.copy(cam.position); for (const s of e.sets) s.flush?.(); e.settle(); for (const s of e.sets) s.main(cam); const all = e.opaque.children.map(o => [o, o.visible]), draw = f => { for (const [o, v] of all) o.visible = v && f(o); r.setRenderTarget(gb); r.setClearColor(0, 0); r.clear(true, true, false); r.render(e.opaque, cam); };
+    const u = this.pTop.uniforms; u.tD0.value = gb.depthTexture; this.pTopC.uniforms.tG.value = gb.texture; u.uCamY.value = Y; u.uRange.value = range; const tmp = rt(W, H, { filter: THREE.NearestFilter, type: THREE.FloatType });
+    draw(o => !trees.has(o) && !skip(o)); u.uTree.value = 0; this.pTop.render(r, tmp); this.pTopC.render(r, this.topC); draw(o => trees.has(o)); u.uTree.value = 1; u.tOld.value = tmp.texture; this.pTop.render(r, this.top);
+    for (const [o, v] of all) o.visible = v; frame.uCam.value.copy(was.cam); r.setRenderTarget(null); gb.depthTexture.dispose(); gb.dispose(); tmp.dispose(); this.highest(); e.first = true; this.ready = true; this.relight(whole ? 3 : 1);
+  }
+  highest() { const r = this.e.r, [W, H] = this.size, a = new Float32Array(W * 64 * 4); let t = 0, c = 0; for (let y = 0; y < H; y += 64) { const h = Math.min(64, H - y); r.readRenderTargetPixels(this.top, 0, y, W, h, a); for (let i = 0; i < W * h; i++) { if (a[i * 4] > t) t = a[i * 4]; if (a[i * 4 + 1] > c) c = a[i * 4 + 1]; } } this.u.uTopY.value.set(t, c, 0); }
+  // The sun has moved: work out everything again, a slice per frame, and swap when it is complete.
+  relight(now = 0) { if (!this.ready) return; this.job = { step: 0 }; if (now) this.e.sky.update(); for (let i = 0; i < now * DIRS / PER; i++) this.advance(); }
+  advance() {
+    const j = this.job; if (!j) return; const r = this.e.r, n = DIRS / PER; if (j.step === 0) { frame.uSunDir.value.copy(this.e.sky.sun); this.pSun.render(r, this.sunH); } const round = Math.floor(j.step / n), k = j.step % n;
+    if (k === 0) { r.setRenderTarget(this.work); r.setClearColor(0, 0); r.clear(true, false, false); } const u = this.pProbe.uniforms; u.uFrom.value = k * PER; u.uAgain.value = round || (this.u.uPOn.value ? 1 : 0); this.pProbe.render(r, this.work);
+    if (k === n - 1) { this.cur ^= 1; const v = this.vol[this.cur], d = this.pDone.uniforms; [d.tA.value, d.tB.value, d.tC.value] = this.work.textures; this.pDone.render(r, v); [this.u.tP0.value, this.u.tP1.value, this.u.tP2.value] = v.textures; this.u.uPOn.value = 1; } j.step++; if (j.step >= n * 3) this.job = null; r.setRenderTarget(null);
+  }
+}
+// What the lighting pass adds. Beyond the mapped area: an average street.
+export const APPLY = {
+  defs: HEIGHTS + PROBES + /* glsl */`
+// Beyond the probes: light from the walls and streets around, for a spot that sees the share fs of the sky. The factors are fitted to what the probes find on eight streets of Russian Hill.
+vec3 wallLight() { return vec3(1.0, 0.96, 0.88) * (uSunCol * length(uSun.xz) * sat(uSun.y * 1.9) * 0.155 + uSH[0] * 0.345) / PI; }
+vec3 farBounce(vec3 N, float fs) { float up = sat(N.y), side = 1.0 - abs(N.y), dn = sat(-N.y); vec3 g = vec3(1.0, 0.97, 0.90) * uSunCol * max(uSun.y, 0.0) / PI; float f = dot(N.xz, uSun.xz) / max(length(uSun.xz), 1e-3); return wallLight() * (1.0 - fs) * up + (g * (0.089 - 0.0165 * f) + vec3(1.0, 0.96, 0.88) * uSH[0] * 0.185 / PI) * side + (g * 0.12 + uSH[0] * 0.12 / PI) * dn; }
+// Mirror image of the neighbourhood in a pane or polished paint: march, shade what is hit, give the facade opposite its windows.
+vec4 mirror(vec3 p, vec3 n, vec3 d, float far, float ns) { float thru = 1.0; vec3 q; float in0 = insideBox(p.xz, 6.0); if (in0 <= 0.0 || uPOn < 0.5) return vec4(0.0); float t = walk(p + n * 0.7, d, 0.9 + 0.5 * ns, 1.105, 44, far, thru, q); vec3 leaf = vec3(0.045, 0.062, 0.018) * (uSunCol * max(uSun.y, 0.0) * 0.7 + uSH[0] * 0.886) / PI; if (t < 0.0) return vec4(leaf * (1.0 - thru), 1.0 - thru) * in0;
+  vec3 m, alb; surfaceAt(q, d, m, alb); vec3 r = q + m * 0.9; float s = sunAtPoint(r), sv, op, ok; vec3 li; probeLight(q + m * 1.6, m, sv, li, op, ok); vec3 sk = skyIrr(m) * mix(0.55, sv, ok) + li * ok; if (m.y < 0.3) { float u = dot(q.xz, vec2(-m.z, m.x)) / 2.6, v = (q.y - groundY(q.xz)) / 3.1; vec2 f = abs(fract(vec2(u, v)) - vec2(0.5, 0.55)); if (f.x < 0.21 && f.y < 0.27 && v > 0.9) alb *= 0.32; }
+  vec3 c = alb * (uSunCol * s * sat(dot(m, uSun)) / PI + sk); return vec4(mix(leaf, c, thru), 1.0) * in0; }
+`,
+  ambient: /* glsl */`
+        { float in0 = uPOn * insideBox(wp.xz, 24.0); vis = mix(1.0, 0.86, sat(1.0 - abs(N.y))); if (in0 < 1.0) { float fs = farSky(wp, N); vis *= leaf ? mix(1.0, fs, 0.5) : fs; bounce = farBounce(N, fs); canyon = vec4(wallLight() * 2.0, (1.0 - in0) * sqrt(max(1.0 / (fs * fs) - 1.0, 0.0))); } if (in0 > 0.0) { float sv, op, ok; vec3 li; float off = leaf ? 0.3 : 1.7; probeLight(wp + N * off + vec3(0.0, leaf ? 0.0 : 0.25, 0.0), leaf ? vec3(0.0) : N, sv, li, op, ok); if (leaf) sv = op; in0 *= ok; vis = mix(vis, sv, in0); bounce = mix(bounce, li, in0); } }`,
+};

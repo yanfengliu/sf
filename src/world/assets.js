@@ -1,0 +1,147 @@
+import * as THREE from 'three';
+import { gMaterial, FLAG } from '../engine/materials.js';
+import { COMMON } from '../engine/common.js';
+import { VIEW } from '../engine/renderer.js';
+import { SKY_SAMPLE, AERIAL } from '../engine/sky.js';
+import { SHADOW } from '../engine/shadows.js';
+import { KIND } from './kit.js';
+import { decalTexture } from './decals.js';
+import { aim, sees, merge, layoutOf, release, Group, CopyData, COPIES, EXT } from '../engine/batch.js';
+
+// Material for everything built with the kit. Surface kind picks the finish; noise is in object space so it sticks to moving things.
+const VERT = /* glsl */`
+in vec3 position; in vec4 normal; in vec4 aCol; in vec4 aMat; in vec3 aUv;
+#ifdef INSTANCED
+${COPIES}
+#else
+uniform mat4 uPrevModel; uniform vec4 uTint;
+#endif
+#ifndef SHADOW
+out vec4 vCol; out vec4 vTint; flat out vec4 vMat; out vec3 vUv; out vec3 vObj; out vec3 vObjN; flat out float vSeed;
+#endif
+flat out float vFade;
+void main() {
+#ifdef INSTANCED
+  copyIn(); mat4 M = instanceMatrix; vec4 tint = iTint;
+  #ifdef MOVING
+  mat4 P = iPrev;
+  #else
+  mat4 P = M;
+  #endif
+#else
+  mat4 M = modelMatrix, P = uPrevModel; vec4 tint = uTint;
+#endif
+  vFade = tint.a; vec3 w = (M * vec4(position, 1.0)).xyz, n = normalize(mat3(M) * normal.xyz);
+#ifndef SHADOW
+  vCol = aCol; vTint = tint; vMat = aMat; vUv = aUv; vObj = position; vObjN = normal.xyz; vSeed = hash12(floor(M[3].xz * 7.0));
+#endif
+  emit(w, (P * vec4(position, 1.0)).xyz, n);
+}`;
+const FADE = /* glsl */`flat in float vFade; bool faded(float f) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); return vFade > 0.0 ? n > vFade : n < -vFade; }`;
+const FRAG = /* glsl */`
+in vec4 vCol; in vec4 vTint; flat in vec4 vMat; in vec3 vUv; in vec3 vObj; in vec3 vObjN; flat in float vSeed; uniform sampler2D tDecal; ${FADE}
+vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
+void main() {
+  if (vFade < 0.999 && faded(uFrameNo)) discard;
+  int kind = int(vMat.z + 0.5); float rough = vMat.x / 255.0, metal = vMat.y / 255.0, aux = vMat.w / 255.0, flag = 0.0, oaux = 0.0, ao = 1.0; vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+  vec3 c = lin(mix(vCol.rgb, vTint.rgb, vCol.a)); if (vUv.z > -0.5) { vec4 t = texture(tDecal, vUv.xy, uMipBias); c = mix(c, t.rgb, t.a); }
+  vec3 q = vObj + vSeed * 31.7; float n1 = vnoise3(q * 3.1), n2 = vnoise3(q * 23.0), px = length(fwidth(vObj)), fine = sat(1.0 - px * 60.0);
+  float up = sat(N.y);
+  if (kind == ${KIND.PAINT}) { flag = ${FLAG.PAINT}.0; float dust = sat(0.10 * up + 0.35 * sat(0.55 - vObj.y) * (0.5 + n1)); c = mix(c, vec3(0.22, 0.20, 0.17), dust * 0.55); rough = mix(0.42, 0.75, dust); }
+  else if (kind == ${KIND.GLASS}) { flag = ${FLAG.GLASS}.0; rough = 0.04; }
+  else if (kind == ${KIND.RUBBER}) { c *= 0.8 + 0.5 * n1; c = mix(c, vec3(0.10, 0.095, 0.085), 0.35 * n1); rough = 0.86; }
+  else if (kind == ${KIND.WOOD}) { float g = vnoise3(q * vec3(38.0, 5.0, 5.0) + n1 * 2.0) * 0.6 + vnoise3(q * vec3(5.0, 38.0, 38.0)) * 0.4; c *= 0.78 + 0.44 * mix(0.5, g, fine); rough = sat(rough + 0.2 * (g - 0.5)); }
+  else if (kind == ${KIND.METAL}) { c *= 0.88 + 0.24 * n1; rough = sat(rough * (0.8 + 0.5 * n1) + 0.10 * (n2 - 0.5) * fine); }
+  else if (kind == ${KIND.FABRIC}) { float w = sin(vObj.x * 900.0) * sin(vObj.y * 900.0); c *= 0.86 + 0.22 * n1 + 0.10 * w * sat(1.0 - px * 900.0); rough = 0.92; }
+  else if (kind == ${KIND.SKIN}) { flag = ${FLAG.SKIN}.0; c *= 0.92 + 0.16 * n1; rough = 0.55; }
+  else if (kind == ${KIND.LIGHT}) { oaux = aux * 24.0; rough = 0.3; }
+  else if (kind == ${KIND.LEAF}) { flag = ${FLAG.FOLIAGE}.0; oaux = aux; c *= 0.8 + 0.4 * n1; rough = 0.55; }
+  else if (kind == ${KIND.CONCRETE}) { c *= 0.80 + 0.26 * n1 + 0.16 * (n2 - 0.5) * fine; c *= 1.0 - 0.18 * sat(1.0 - up) * smoothstep(0.35, 0.8, vnoise(vec2(q.x * 6.0 + q.z * 6.0, q.y * 0.7))); rough = 0.93; }
+  else if (kind == ${KIND.INTERIOR}) { ao = 0.55; }
+  else { c *= 0.93 + 0.14 * n1; rough = sat(rough + 0.12 * (n1 - 0.5)); }
+  writeG(c, N, rough, metal, flag, oaux, ao);
+}`;
+const cache = {};
+// A material whose vertex shader uses COPIES needs the extension line on top and the two textures among its uniforms.
+export function copied(o, on = true) { const m = gMaterial({ ...o, uniforms: { ...o.uniforms, tCopy: { value: null }, tList: { value: null } } }); if (on) for (const x of [m.main, m.shadow]) x.vertexShader = EXT + x.vertexShader; return m; }
+export function assetMaterial({ instanced = false, moving = false } = {}) {
+  const k = `${instanced}${moving}`; return cache[k] ??= copied({ name: 'asset' + (instanced ? '-inst' : ''), vert: VERT, frag: FRAG, side: THREE.DoubleSide, defines: { ...(instanced ? { INSTANCED: 1 } : {}), ...(moving ? { MOVING: 1 } : {}) }, uniforms: { tDecal: { value: decalTexture() }, uPrevModel: { value: new THREE.Matrix4() }, uTint: { value: new THREE.Vector4(1, 1, 1, 1) }} }, instanced);
+}
+// Transparent glass, drawn forward over the lit scene: tinted transmission plus sky, sun and Fresnel reflection.
+let glassMat = {};
+export function glassMaterial(engine, { instanced = false, moving = false } = {}) {
+  const k = `${instanced}${moving}`; if (glassMat[k]) return glassMat[k];
+  const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'glass', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, defines: { ...(instanced ? { INSTANCED: 1 } : {}), ...(moving ? { MOVING: 1 } : {}) },
+    uniforms: { ...engine.view, ...engine.skyU, ...engine.sky.haze, ...engine.shadows.uniforms, tEnv: { value: engine.sky.env.texture }, uPrevModel: { value: new THREE.Matrix4() }, uTint: { value: new THREE.Vector4(1, 1, 1, 1) }, tCopy: { value: null }, tList: { value: null } },
+    vertexShader: `${instanced ? EXT : ''}precision highp float; in vec3 position; in vec4 normal; in vec4 aCol; uniform mat4 projectionMatrix, viewMatrix, modelMatrix;
+#ifdef INSTANCED
+${COPIES}
+#endif
+out vec3 vW; out vec3 vN; out vec3 vC; flat out float vFade; void main() {
+#ifdef INSTANCED
+  copyIn(); mat4 M = instanceMatrix; vFade = abs(iTint.a);
+#else
+  mat4 M = modelMatrix; vFade = 1.0;
+#endif
+  vec4 w = M * vec4(position, 1.0); vW = w.xyz; vN = mat3(M) * normal.xyz; vC = aCol.rgb; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: COMMON + VIEW + SKY_SAMPLE + AERIAL + SHADOW + /* glsl */`in vec3 vW; in vec3 vN; in vec3 vC; flat in float vFade; out vec4 o; uniform sampler2D tEnv;
+void main() { float d = texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r; if (d > gl_FragCoord.z * 1.0002) discard; vec3 v = vW - uCam; float dist = length(v); vec3 V = -v / dist, N = normalize(vN); if (dot(N, V) < 0.0) N = -N; vec3 R = reflect(-V, N); float nv = sat(dot(N, V)), F = 0.045 + 0.955 * pow(1.0 - nv, 5.0);
+  vec3 r = textureLod(tEnv, vec2(atan(R.z, R.x) / (2.0 * PI), asin(clamp(abs(R.y) * 0.9 + 0.02, 0.0, 1.0)) / PI + 0.5), 1.0).rgb; if (R.y < 0.05) r *= mix(0.25, 1.0, sat(R.y * 8.0 + 0.6)); float sh = sunShadow(vW, N, uSun, ign(gl_FragCoord.xy, uFrame)); float sp = pow(sat(dot(R, uSun)), 14000.0) * 420.0; vec3 c = r * F + uSunCol * sh * sp * F + vC * vC * 0.02 * uSunCol * sh * sat(dot(N, uSun)); vec3 ins, tr; aerial(uCam, -V, dist, ins, tr); float T = mix(0.10, 0.72, vC.g) * (1.0 - F); o = vec4(c * tr * vFade, mix(1.0, T, vFade)); }` });
+  return glassMat[k] = m;
+}
+
+// Copies of a model with levels of detail. Every camera (main view and each shadow cascade) picks its own copies and levels.
+// All sets that share a material and vertex layout and were made before the same frame end up on one shelf, which draws them in one call per pass.
+export class LodSet {
+  // lods: [{ geo, mat: {main, shadow}, far, glass, shadow: bool }], instances: [{ m: Matrix4, tint: [r,g,b] }], fade: share of the distance over which two levels dissolve. zoom: distances were tuned for this vertical field of view. loose: copies are handed out again as the camera moves, so the set has no fixed place.
+  constructor(engine, lods, instances, { radius, center = [0, 0, 0], fade = 0.12, shadowBias = 1, moving = false, far = lods.at(-1).far, shadowFar = 900, zoom = 50, loose = false } = {}) {
+    Object.assign(this, { engine, lods, moving, loose, fade, shadowBias, far, shadowFar, F: lods.map(l => l.far), wide: Math.tan(zoom * Math.PI / 360), widest: zoom < 50 ? 9 : 1 }); const n = this.n = instances.length; this.M = new Float32Array(n * 16); this.T = new Float32Array(n * 4); this.P = moving ? new Float32Array(n * 16) : null; this.c = new Float32Array(n * 4);
+    const g0 = lods[0].geo; if (!g0.boundingSphere) g0.computeBoundingSphere(); this.r0 = radius ?? g0.boundingSphere.radius; this.c0 = radius ? new THREE.Vector3(...center) : g0.boundingSphere.center.clone();
+    instances.forEach((it, i) => this.set(i, it.m, it.tint)); this.shelve();
+  }
+  shelve() { shelves(this.engine).add(this); }
+  set(i, m, tint) { this.M.set(m.elements, i * 16); if (tint) this.T.set([tint[0], tint[1], tint[2], 1], i * 4); const e = m.elements, s = Math.hypot(e[0], e[1], e[2]), c = _c.copy(this.c0).applyMatrix4(m); this.c.set([c.x, c.y, c.z, this.r0 * Math.max(s, Math.hypot(e[4], e[5], e[6]))], i * 4); if (this.shelf) this.shelf.stale = true; }
+}
+const _c = new THREE.Vector3();
+class Shelf {
+  constructor(engine, mat, sets) {
+    Object.assign(this, { engine, sets, moving: sets[0].moving, stale: true }); const solid = new Map(), glass = new Map(), id = (m, g) => { if (!m.has(g)) m.set(g, m.size); return m.get(g); }; let n = 0; const inst = { instanced: true, moving: this.moving };
+    for (const s of sets) { s.shelf = this; s.base = n; n += s.n; s.solid = s.lods.map(l => id(solid, l.geo)); s.cast = s.lods.map((l, i) => l.shadow === false ? -1 : s.solid[i]); s.pane = s.lods.map(l => l.glass ? id(glass, l.glass) : -1); if (!s.moving && !s.loose) { let a = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = 0; i < s.n; i++) for (let k = 0; k < 3; k++) { const v = s.c[i * 4 + k], r = s.c[i * 4 + 3]; a[k] = Math.min(a[k], v - r); a[k + 3] = Math.max(a[k + 3], v + r); } s.ball = [(a[0] + a[3]) / 2, (a[1] + a[4]) / 2, (a[2] + a[5]) / 2, Math.hypot(a[3] - a[0], a[4] - a[1], a[5] - a[2]) / 2]; } }
+    this.data = new CopyData(n, this.moving); const own = { tCopy: this.data.uniform }, group = (scene, g, m, name) => new Group(engine, scene, g.geo, m, g, { uniforms: own, name });
+    const S = merge([...solid.keys()]); this.view = group(engine.opaque, S, mat.main, mat.main.name); this.casts = engine.shadows.cams.map((_, i) => group(engine.casters, S, mat.shadow, mat.shadow.name + i)); release(S.geo); if (glass.size) { const G = merge([...glass.keys()]); this.panes = group(engine.forward, G, glassMaterial(engine, inst), 'glass'); release(G.geo); }
+    for (const s of sets) s.lods = null; // merged by now
+  }
+  send() { if (!this.stale) return; this.stale = false; const D = this.data; for (const s of this.sets) for (let i = 0; i < s.n; i++) { const k = s.base + i; D.set(k, s.M, i * 16); D.tint(k, s.T, i * 4); if (s.P) D.was(k, s.P, i * 16); } D.send(); }
+  main(cam) {
+    this.send(); const G = this.view, W = this.panes, eye = cam.position, wide = Math.tan(cam.fov * Math.PI / 360); aim(cam); G.begin(); W?.begin();
+    for (const s of this.sets) {
+      const { c, F, solid, pane, base, far, fade } = s, L = F.length, zoom = Math.min(s.widest, wide / s.wide), b = s.ball; if (b && (sees(b[0], b[1], b[2], b[3]) < 0 || (Math.hypot(b[0] - eye.x, b[1] - eye.y, b[2] - eye.z) - b[3]) * zoom > far)) continue;
+      for (let i = 0; i < s.n; i++) {
+        const x = c[i * 4], y = c[i * 4 + 1], z = c[i * 4 + 2], r = c[i * 4 + 3], dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) * zoom; if (d > far || r <= 0 || sees(x, y, z, r) < 0) continue;
+        let l = 0; while (l < L && d > F[l]) l++; if (l >= L) continue; const t = (F[l] - d) / (F[l] * fade), k = base + i; // t runs 1 -> 0 across the band in which this level dissolves into the next
+        if (t >= 1) { G.put(solid[l], k, 1); if (pane[l] >= 0) W.put(pane[l], k, 1); continue; } const f = Math.max(0.001, t); G.put(solid[l], k, f); if (pane[l] >= 0) W.put(pane[l], k, f); if (l + 1 < L) { G.put(solid[l + 1], k, -f); if (pane[l + 1] >= 0) W.put(pane[l + 1], k, 1 - f); }
+      }
+    } G.end(); W?.end();
+  }
+  shadow(cam, eye) {
+    this.send(); const { cams, size } = this.engine.shadows, n = cams.indexOf(cam), G = this.casts[n]; this.casts.forEach(g => { g.visible = false; }); if (!G) return; const least = (cam.right - cam.left) / size * 1.2; aim(cam); G.begin(); // what is smaller than a texel casts nothing
+    for (const s of this.sets) {
+      const { c, F, cast, base, shadowBias: q, shadowFar } = s, L = F.length, b = s.ball; if (b && (sees(b[0], b[1], b[2], b[3]) < 0 || Math.hypot(b[0] - eye.x, b[1] - eye.y, b[2] - eye.z) * q - b[3] > shadowFar)) continue;
+      for (let i = 0; i < s.n; i++) { const x = c[i * 4], y = c[i * 4 + 1], z = c[i * 4 + 2], r = c[i * 4 + 3]; if (r < least || sees(x, y, z, r) < 0) continue; const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z) * q; if (d - r > shadowFar) continue; let l = 0; while (l < L && d > F[l]) l++; if (l < L && cast[l] >= 0) G.put(cast[l], base + i, 1); }
+    } G.end();
+  }
+}
+class Shelves {
+  constructor(engine) { this.engine = engine; this.bins = new Map(); this.done = []; (engine.sets ??= []).push(this); }
+  add(set) { const { mat, geo } = set.lods[0], k = mat.main.id + layoutOf(geo); if (!this.bins.has(k)) this.bins.set(k, []); this.bins.get(k).push(set); }
+  flush() { if (!this.bins.size) return; const bins = [...this.bins.values()]; this.bins.clear(); for (const sets of bins) { const live = sets.filter(s => s.n); if (live.length) this.done.push(new Shelf(this.engine, live[0].lods[0].mat, live)); } }
+  main(cam) { this.flush(); for (const s of this.done) s.main(cam); }
+  shadow(cam, eye) { this.flush(); for (const s of this.done) s.shadow(cam, eye); }
+}
+const all = new WeakMap(), shelves = engine => { let s = all.get(engine); if (!s) all.set(engine, s = new Shelves(engine)); return s; };
+// A single object that moves: remembers last frame's matrix so motion vectors are right.
+export function mover(engine, geo, { glass = null, tint = [1, 1, 1] } = {}) {
+  const m = assetMaterial(), o = new THREE.Mesh(geo, m.main), s = new THREE.Mesh(geo, m.shadow), g = glass && new THREE.Mesh(glass, glassMaterial(engine)), prev = new THREE.Matrix4(); const t = new THREE.Vector4(...tint, 1);
+  const hook = (mesh, mat) => { mesh.onBeforeRender = () => { mat.uniforms.uPrevModel.value = prev; mat.uniforms.uTint.value = t; mat.uniformsNeedUpdate = true; }; }; hook(o, m.main); hook(s, m.shadow); for (const x of [o, s, g]) if (x) { x.matrixAutoUpdate = false; x.frustumCulled = true; } engine.opaque.add(o); engine.casters.add(s); if (g) engine.forward.add(g); let first = true;
+  return { mesh: o, prev, setMatrix(M, dt) { if (first || dt === 0) prev.copy(M); else prev.copy(o.matrixWorld); first = false; for (const x of [o, s, g]) if (x) { x.matrix.copy(M); x.matrixWorld.copy(M); } }, set visible(v) { for (const x of [o, s, g]) if (x) x.visible = v; } };
+}

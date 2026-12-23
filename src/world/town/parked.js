@@ -1,0 +1,93 @@
+// The 230,000 cars parked along the curbs of the whole city (public/world/parked.bin, from tools/bake/roads.mjs).
+// Beyond about 150 m a car is 68 triangles whose windows, wheels and lamps are painted by the shader, drawn a block at a time from one table.
+// Closer than that the real models of the detailed streets stand in, taken from a small pool that follows the camera.
+import * as THREE from 'three';
+import { gMaterial, FLAG } from '../../engine/materials.js';
+import { DRAW_ID, EXT, Group, aim, dataTexture, sees } from '../../engine/batch.js';
+import { LodSet } from '../assets.js';
+import { carModels, carSizes, paints } from '../assets/cars.js';
+import { KIND } from '../kit.js';
+import { CAR, corners, lean, pose } from '../objects.js';
+
+const NEAR = 150, FAR = 4500, CELL = 160, ACROSS = 96, ROOM = 110, BAND = 0.12, WIDE = Math.tan(50 * Math.PI / 360), WHITE = 0;
+const total = paints.reduce((a, p) => a + p.weight, 0), paintAt = u => { let t = u * total; for (let i = 0; i < paints.length; i++) if ((t -= paints[i].weight) < 0) return i; return 0; };
+
+// ---- a car reduced to seven cuts across its length, measured on the real model
+const STATIONS = 7, FACES = []; // face: corners as [station, point], kind. Points: 0 sill, 1 shoulder, 2 roof edge on the left; 3, 4, 5 the same on the right.
+for (let s = 0; s < STATIONS - 1; s++) { FACES.push([[s, 0], [s + 1, 0], [s + 1, 1], [s, 1], 0, s], [[s, 1], [s + 1, 1], [s + 1, 2], [s, 2], 1, s], [[s, 2], [s + 1, 2], [s + 1, 5], [s, 5], 2, s], [[s + 1, 3], [s, 3], [s, 4], [s + 1, 4], 0, s], [[s + 1, 4], [s, 4], [s, 5], [s + 1, 5], 1, s]); }
+FACES.push([[0, 3], [0, 0], [0, 1], [0, 4], 3, 0], [[0, 4], [0, 1], [0, 2], [0, 5], 3, 1], [[STATIONS - 1, 0], [STATIONS - 1, 3], [STATIONS - 1, 4], [STATIONS - 1, 1], 4, 0], [[STATIONS - 1, 1], [STATIONS - 1, 4], [STATIONS - 1, 5], [STATIONS - 1, 2], 4, 1]);
+const VERTS = FACES.length * 4;
+function shape(geo, size) {
+  const P = geo.attributes.position.array, M = geo.attributes.aMat.array, I = geo.index.array, L = size.length, W = size.width, tri = []; for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3; tri.push([[P[a], P[a + 1], P[a + 2]], [P[b], P[b + 1], P[b + 2]], [P[c], P[c + 1], P[c + 2]], M[I[i] * 4 + 2] === KIND.GLASS]); }
+  // Outline in the plane z: pieces of line, each with the material it lies in.
+  const cut = z => { const o = []; for (const t of tri) { const q = []; for (let k = 0; k < 3; k++) { const a = t[k], b = t[(k + 1) % 3]; if ((a[2] <= z) !== (b[2] <= z)) { const f = (z - a[2]) / (b[2] - a[2]); q.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); } } if (q.length === 2) o.push([q[0], q[1], t[3]]); } return o; };
+  const topOf = c => { let y = 0, g = false; for (const [a, b, glass] of c) for (let k = 0; k <= 4; k++) { const x = a[0] + (b[0] - a[0]) * k / 4, v = a[1] + (b[1] - a[1]) * k / 4; if (Math.abs(x) < W * 0.24 && v > y) { y = v; g = glass; } } return [y, g]; }, widthAt = (c, y) => { let w = 0; for (const [a, b] of c) if ((a[1] - y) * (b[1] - y) <= 0 || Math.abs(a[1] - y) < 0.03) { const f = Math.abs(b[1] - a[1]) < 1e-5 ? 0 : (y - a[1]) / (b[1] - a[1]); w = Math.max(w, Math.abs(a[0] + (b[0] - a[0]) * Math.max(0, Math.min(1, f)))); } return w; };
+  const n = 60, S = Array.from({ length: n }, (_, i) => { const z = (-0.5 + (i + 0.5) / n) * L, c = cut(z), [y, g] = topOf(c); return { z, c, y, g }; }), H = Math.max(...S.map(s => s.y)), roof = S.filter(s => s.y > H - 0.10), r0 = roof[0].z, r1 = roof.at(-1).z, front = S.filter(s => s.z < r0 && s.g), back = S.filter(s => s.z > r1 && s.g), a0 = front.length ? front[0].z : r0 - 0.5, b1 = back.length ? back.at(-1).z : Math.min(r1 + 0.35, L * 0.47);
+  const Z = [-L * 0.497, -L * 0.40, Math.min(a0, r0 - 0.12), r0, r1, Math.max(b1, r1 + 0.06), L * 0.497], near = z => S.reduce((m, s) => Math.abs(s.z - z) < Math.abs(m.z - z) ? s : m), belt = Math.min(H - 0.28, Math.max(0.8, near(a0).y - 0.02)), rows = [];
+  Z.forEach((z, s) => { const q = near(z), cabin = s === 3 || s === 4, end = s === 0 || s === 6, y2 = end ? Math.min(q.y, near(s ? L * 0.46 : -L * 0.46).y) - 0.04 : q.y, y1 = cabin ? belt : Math.min(belt, y2 - 0.05), w1 = Math.max(widthAt(q.c, Math.min(y1, 0.75)), W * 0.40) * (end ? 0.93 : 1), w2 = Math.min(w1, cabin ? Math.max(widthAt(q.c, H - 0.10), W * 0.30) : w1 * 0.93); rows.push([[w1, 0.0], [w1, y1], [w2, y2]].map(p => [p[0], p[1], z])); });
+  const out = new Float32Array(VERTS * 4); FACES.forEach(([a, b, c, d, kind, seg], f) => [a, b, c, d].forEach(([s, p], k) => { const q = rows[s][p % 3]; out.set([p < 3 ? -q[0] : q[0], q[1], q[2], kind * 16 + seg], (f * 4 + k) * 4); })); return out;
+}
+
+const VERT = /* glsl */`
+${DRAW_ID}
+uniform highp sampler2D tCar, tShape; uniform vec3 uSpan;
+#ifndef SHADOW
+out vec3 vP; flat out vec4 vI; flat out float vK; flat out float vFade;
+#endif
+void main() {
+  int k = int(drawn() & 0xFFFFFu) + gl_InstanceID; ivec2 q = ivec2((k & 2047) * 2, k >> 11); vec4 A = texelFetch(tCar, q, 0), B = texelFetch(tCar, q + ivec2(1, 0), 0); float d = distance(A.xyz + vec3(0, 0.8, 0), uCam), t = (uSpan.x - d) / (uSpan.x * ${BAND.toFixed(2)}); // 1 = the real model has taken over
+#ifdef SHADOW
+  if (t > 0.5) { gl_Position = vec4(2, 2, 2, 1); return; }
+#else
+  if (t >= 1.0 || d > uSpan.y) { gl_Position = vec4(2, 2, 2, 1); return; } vFade = -max(t, 0.0);
+#endif
+  int model = int(B.z) & 15; vec4 S = texelFetch(tShape, ivec2(gl_VertexID, model), 0); vec2 y = vec2(cos(A.w), sin(A.w)), x = vec2(cos(B.x), sin(B.x)), z = vec2(cos(B.y), sin(B.y));
+  vec3 p = S.xyz; p = vec3(p.x * z.x - p.y * z.y, p.x * z.y + p.y * z.x, p.z); p = vec3(p.x, p.y * x.x - p.z * x.y, p.y * x.y + p.z * x.x); p = vec3(p.x * y.x + p.z * y.y, p.y, -p.x * y.y + p.z * y.x); vec3 w = A.xyz + p;
+#ifndef SHADOW
+  vP = S.xyz; vI = vec4(float(int(B.z) >> 4), B.w, float(model), d); vK = S.w;
+#endif
+  emit(w, w, vec3(0, 1, 0));
+}`;
+const FRAG = /* glsl */`
+in vec3 vP; flat in vec4 vI; flat in float vK; flat in float vFade; uniform vec3 uPaint[${paints.length}]; uniform vec4 uSize[${carSizes.length}];
+vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
+void main() {
+  vec3 wx = dFdx(vWorld), wy = dFdy(vWorld), N = normalize(cross(wx, wy)); if (vFade < 0.0) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrameNo, vec2(0.06711056, 0.00583715)))); if (n < -vFade) discard; }
+  int k = int(vK + 0.5), kind = k >> 4, seg = k & 15; vec4 z = uSize[int(vI.z + 0.5)]; vec3 c = lin(uPaint[int(vI.x + 0.5)]); float flag = ${FLAG.PAINT}.0, rough = 0.38, px = length(wx) + length(wy); bool glass = false;
+  if (kind == 2) glass = seg == 2 || seg == 4; else if (kind == 1) glass = seg >= 2 && seg <= 4;
+  else if (kind == 0) { // sides: wheels, their arches and the dark gap under the sill
+    float a = abs(abs(vP.z) - z.w * 0.5), r = length(vec2(a, vP.y - 0.335)); c = mix(c, vec3(0.018), smoothstep(0.41, 0.36, r)); c = mix(c, vec3(0.30, 0.30, 0.31), smoothstep(0.235, 0.20, r)); if (r > 0.34) c = mix(c, vec3(0.012), smoothstep(0.24, 0.19, vP.y)); if (r < 0.41 || vP.y < 0.21) { flag = 0.0; rough = 0.85; } else N = normalize(N + vec3(0, (vP.y - 0.55) * 1.3, 0)); }
+  else { // ends: lamps, plate, dark lower grille
+    float x = abs(vP.x) / (0.5 * z.y), y = vP.y; c = mix(c, vec3(0.02), smoothstep(0.27, 0.20, y)); if (seg == 0) { float lamp = step(0.58, x) * step(x, 0.93) * step(0.60, y) * step(y, 0.76); c = mix(c, kind == 3 ? vec3(0.62) : vec3(0.30, 0.012, 0.012), lamp); if (kind == 3) c = mix(c, vec3(0.03), step(x, 0.52) * step(0.32, y) * step(y, 0.62)); else c = mix(c, vec3(0.6), step(x, 0.17) * step(0.42, y) * step(y, 0.56)); } }
+  if (glass) { c = vec3(0.030, 0.034, 0.038); rough = 0.06; flag = ${FLAG.GLASS}.0; if (px > 0.35) { flag = 0.0; rough = 0.3; } if (kind == 1 && abs(vP.z - z.x * 0.02) < 0.05 + px * 0.2) { c = lin(uPaint[int(vI.x + 0.5)]) * 0.8; flag = 0.0; } }
+  c *= 0.88 + 0.12 * vI.y; if (dot(N, vWorld - uCam) > 0.0) N = -N; writeG(c, N, rough, 0.0, flag, 0.0, kind == 0 ? mix(0.45, 1.0, sat(vP.y * 1.6)) : 1.0);
+}`;
+
+export class Parked {
+  constructor(engine, item, groundAt) {
+    Object.assign(this, { engine, ground: groundAt, n: item.n, models: item.models, at: new THREE.Vector3(1e9, 0, 0), zoom: 0 }); const n = item.n, { at, fine, yaw, kind } = Object.fromEntries(Object.entries(item.data).map(([k, d]) => [k, d.array])), D = this.D = new Float32Array(4096 * Math.max(1, Math.ceil(n / 2048)) * 4), runs = this.runs = new Map(); let last = -1, run = null; const list = this.list = [];
+    for (let i = 0; i < n; i++) {
+      const x = (at[i * 2] + (fine[i] & 15) / 16 + 1 / 32) / 4 - 9600, z = (at[i * 2 + 1] + (fine[i] >> 4) / 16 + 1 / 32) / 4 - 3600, a = yaw[i] / 65535 * Math.PI * 2, m = kind[i * 2], wb = carSizes[m].wheelbase * 0.5, fx = -Math.sin(a), fz = -Math.cos(a), f = groundAt(x + fx * wb, z + fz * wb), b = groundAt(x - fx * wb, z - fz * wb), r = groundAt(x - fz * 0.8, z + fx * 0.8), l = groundAt(x + fz * 0.8, z - fx * 0.8), y = (f + b) / 2, o = i * 8, u = kind[i * 2 + 1] / 256;
+      D[o] = x; D[o + 1] = y; D[o + 2] = z; D[o + 3] = a; D[o + 4] = Math.atan2(f - b, wb * 2); D[o + 5] = Math.atan2(r - l, 1.6); D[o + 6] = m | (item.models[m] === 'van' ? WHITE : paintAt(u)) << 4; D[o + 7] = (u * 37.7) % 1;
+      const c = Math.floor((z + 3600) / CELL) * ACROSS + Math.floor((x + 9600) / CELL); if (c !== last) { runs.set(c, run = { a: i, b: i, x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 }); list.push(run); last = c; } run.b = i + 1; run.x0 = Math.min(run.x0, x); run.x1 = Math.max(run.x1, x); run.y0 = Math.min(run.y0, y); run.y1 = Math.max(run.y1, y); run.z0 = Math.min(run.z0, z); run.z1 = Math.max(run.z1, z); }
+    for (const r of list) { r.x = (r.x0 + r.x1) / 2; r.y = (r.y0 + r.y1) / 2 + 0.8; r.z = (r.z0 + r.z1) / 2; r.r = Math.hypot(r.x1 - r.x0, r.y1 - r.y0 + 2, r.z1 - r.z0) / 2 + 3; }
+    const pool = carModels({ far: [22, 70, NEAR] }), least = carModels({ far: [1, 2, 3, 4] }), S = new Float32Array(VERTS * 4 * least.length); least.forEach((m, i) => S.set(shape(m.lods[3].geo, carSizes[i]), i * VERTS * 4));
+    const none = new THREE.Matrix4().makeScale(0, 0, 0); this.pools = pool.map(m => new LodSet(engine, m.lods, Array.from({ length: ROOM }, () => ({ m: none, tint: [1, 1, 1] })), { ...m.opts, loose: true })); this.used = pool.map(() => 0); this.none = none;
+    const mat = this.mat = gMaterial({ name: 'parked', side: THREE.DoubleSide, vert: VERT, frag: FRAG, uniforms: { tList: { value: null }, tCar: { value: dataTexture(D, 4096, D.length / 16384, THREE.RGBAFormat, THREE.FloatType) }, tShape: { value: dataTexture(S, VERTS, least.length, THREE.RGBAFormat, THREE.FloatType) }, uSpan: { value: new THREE.Vector3(NEAR, FAR, 0) }, uPaint: { value: paints.map(p => new THREE.Vector3(...p.tint)) }, uSize: { value: carSizes.map(s => new THREE.Vector4(s.length, s.width, s.height, s.wheelbase)) } } }); for (const x of [mat.main, mat.shadow]) x.vertexShader = EXT + x.vertexShader;
+    const I = new Uint16Array(FACES.length * 6); FACES.forEach((_, f) => I.set([0, 1, 2, 0, 2, 3].map(v => v + f * 4), f * 6)); const geo = new THREE.BufferGeometry(); geo.setIndex(new THREE.BufferAttribute(I, 1)); const part = { start: [0], count: [I.length] }, group = (scene, m, name) => new Group(engine, scene, geo, m, part, { name, room: 4096 });
+    this.view = group(engine.opaque, mat.main, 'parked'); this.casts = engine.shadows.cams.map((_, i) => group(engine.casters, mat.shadow, 'parked-shadow' + i)); (engine.sets ??= []).push(this);
+  }
+  matrix(i) { const D = this.D, o = i * 8; return pose(D[o], D[o + 1], D[o + 2], D[o + 3], D[o + 4], D[o + 5]); }
+  // Cars around a point, nearest first.
+  around(x, z, R) { const D = this.D, out = [], c = v => Math.floor(v / CELL); for (let k = c(z - R + 3600); k <= c(z + R + 3600); k++) for (let i = c(x - R + 9600); i <= c(x + R + 9600); i++) { const r = this.runs.get(k * ACROSS + i); if (!r) continue; for (let j = r.a; j < r.b; j++) { const d = Math.hypot(D[j * 8] - x, D[j * 8 + 2] - z); if (d < R) out.push([d, j]); } } return out.sort((a, b) => a[0] - b[0]); }
+  // Before anything is drawn: hand the real models to the cars around the camera.
+  flush() {
+    const cam = this.engine.camera, eye = cam.position, zoom = Math.max(1, Math.tan(cam.fov * Math.PI / 360) / WIDE); if (this.at.distanceTo(eye) < 7 && Math.abs(zoom - this.zoom) < 0.02) return; this.at.copy(eye); this.zoom = zoom; let R = NEAR / zoom; const ground = this.ground(eye.x, eye.z), up = Math.max(0, eye.y - ground), flat = up < R ? Math.sqrt(R * R - up * up) : 0, near = flat ? this.around(eye.x, eye.z, flat + 16) : [], D = this.D, n = this.pools.map(() => 0);
+    for (const [d, i] of near) { const m = D[i * 8 + 6] & 15; if (n[m] >= ROOM) { R = Math.min(R, Math.hypot(d, up)); break; } this.pools[m].set(n[m]++, this.matrix(i), paints[D[i * 8 + 6] >> 4].tint); } this.pools.forEach((p, m) => { for (let k = n[m]; k < this.used[m]; k++) p.set(k, this.none); this.used[m] = n[m]; }); this.mat.main.uniforms.uSpan.value.x = R; this.mat.main.uniforms.uSpan.value.y = FAR * 1;
+  }
+  draw(G, reach, eye) { G.spans(true); for (const r of this.list) { if (Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z) - r.r > reach || sees(r.x, r.y, r.z, r.r) < 0) continue; G.span(0, r.a, r.b - r.a); } G.spans(false); }
+  main(cam) { aim(cam); this.mat.main.uniforms.uSpan.value.y = FAR * WIDE / Math.tan(cam.fov * Math.PI / 360); this.draw(this.view, this.mat.main.uniforms.uSpan.value.y, cam.position); }
+  shadow(cam, eye) { const n = this.engine.shadows.cams.indexOf(cam); this.casts.forEach(g => { g.visible = false; }); const G = this.casts[n]; if (!G || cam.right < 100) return; aim(cam); this.draw(G, 1e9, eye); }
+  find = p => { for (const [, i] of this.around(p.x, p.z, 4)) { const D = this.D, o = i * 8, m = D[o + 6] & 15, s = carSizes[m], a = D[o + 3], c = Math.cos(a), q = Math.sin(a), dx = p.x - D[o], dz = p.z - D[o + 2]; if (Math.abs(dx * c - dz * q) > s.width / 2 + 0.15 || Math.abs(dx * q + dz * c) > s.length / 2 + 0.15 || p.y > D[o + 1] + s.height + 0.5 || p.y < D[o + 1] - 1) continue;
+    const g = lean(a, D[o + 4], D[o + 5]), col = paints[D[o + 6] >> 4].name; return { title: `Parked ${CAR[s.name]}`, text: col[0].toUpperCase() + col.slice(1), top: [D[o], D[o + 1] + s.height + 0.5, D[o + 2]], y0: D[o + 1] + 0.05, y1: D[o + 1] + s.height + 0.25, slope: [g[0], g[1], D[o], D[o + 2]], near: 0.2, ring: { p: corners(D[o], D[o + 2], a, s.width, s.length), grow: [0, 0, 0, 0] } }; } return null; };
+}

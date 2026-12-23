@@ -1,0 +1,92 @@
+// Facade parts: windows, doors, garage doors, bays, fire escapes, balconies. Every part exists in a near version (lod 0) and a light one (lod 1) with the same layout.
+import { MAT, Face, bar, clamp, sweep } from './geo.js';
+
+export const shade = (c, k) => c.map(v => clamp(Math.round(v * k), 0, 255));
+export const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const WHITE = [236, 232, 222];
+
+// ---- glass with a room behind it. uv = position from the window centre, half size; bytes: seed, covering, room, drawn frame
+function pane(F, s0, s1, y0, y1, d, op, frame = 0) {
+  const g = F.g, cs = (op.s0 + op.s1) / 2, cy = (op.y0 + op.y1) / 2, hw = (op.s1 - op.s0) / 2, hh = (op.y1 - op.y0) / 2;
+  g.pen(MAT.GLASS, op.glass || [30, 34, 38], op.seed, op.cover, op.room, frame); F.front(s0, s1, y0, y1, d, (s, y) => [s - cs, y - cy, hw, hh]);
+}
+// One sash: a frame of width f around glass, with nx by ny lights divided by thin bars.
+function sash(F, s0, s1, y0, y1, d, f, nx, ny, col, op, seed) {
+  const g = F.g; g.pen(MAT.TRIM, col, seed, 1); F.box(s0, s0 + f, y0, y1, d - 0.035, d, 'FR'); F.box(s1 - f, s1, y0, y1, d - 0.035, d, 'FL'); F.box(s0 + f, s1 - f, y0, y0 + f * 1.25, d - 0.035, d, 'FT'); F.box(s0 + f, s1 - f, y1 - f, y1, d - 0.035, d, 'FB');
+  const a0 = s0 + f, a1 = s1 - f, b0 = y0 + f * 1.25, b1 = y1 - f, m = 0.011; for (let i = 1; i < nx; i++) { const s = a0 + (a1 - a0) * i / nx; F.box(s - m, s + m, b0, b1, d - 0.03, d - 0.006, 'FLR'); } for (let j = 1; j < ny; j++) { const y = b0 + (b1 - b0) * j / ny; F.box(a0, a1, y - m, y + m, d - 0.03, d - 0.006, 'FTB'); }
+  pane(F, a0, a1, b0, b1, d - 0.026, op);
+}
+const frameId = (op, w) => ({ dh: 1, cas: 2, sl: 3, fx: 4, tri: 5 }[op.k] || 1) | (Math.min(7, w.nx || 1) << 3) | ((w.ny || 1) > 1 ? 64 : 0);
+const pack332 = c => (c[0] >> 5) << 5 | (c[1] >> 5) << 2 | c[2] >> 6;
+/* op: { s0, s1, y0, y1, k, seed, cover, room } with k: dh (double hung), cas (casements), sl (slider), fx (fixed), tri (fixed centre with side sashes), arch
+   w: { trim, trimCol, sashCol, depth, nx, ny, head, sill } */
+export function windowUnit(F, op, w, lod) {
+  const { s0, s1, y0, y1 } = op, g = F.g, r = w.depth, W = s1 - s0, H = y1 - y0, sd = op.seed; const col = w.sashCol;
+  if (lod > 1) { const t = w.trim || 0, cs = (s0 + s1) / 2, cy = (y0 + y1) / 2, e = t ? t + 0.04 : 0; g.pen(MAT.WINDOW, w.trimCol, sd, op.cover | op.room << 3 | (t ? w.head > 1 ? 2 : 1 : 0) << 6, frameId(op, w), pack332(col)); F.front(s0 - e, s1 + e, y0 - (t || w.sill ? 0.07 : 0), y1 + (t ? t * 1.15 : 0), 0.015, (s, y) => [s - cs, y - cy, W / 2, H / 2]); return; }
+  g.pen(w.revealMat ?? MAT.TRIM, w.revealCol || w.trimCol, sd); const ao = g.ao; g.ao = 0.82; F.reveal(s0, s1, y0, y1, -r - 0.05); g.ao = ao;
+  if (w.trim) { // casing boards, sill and head
+    const t = w.trim, p = w.proj ?? 0.03; g.pen(MAT.TRIM, w.trimCol, sd, 0); const S = lod ? 'F' : 'FLRTB';
+    F.box(s0 - t, s0, y0 - 0.02, y1, 0, p, S); F.box(s1, s1 + t, y0 - 0.02, y1, 0, p, S); F.box(s0 - t - (w.head > 1 ? 0.04 : 0), s1 + t + (w.head > 1 ? 0.04 : 0), y1, y1 + t * 1.15, 0, p + 0.008, S);
+    F.box(s0 - t - 0.04, s1 + t + 0.04, y0 - 0.07, y0 - 0.0, 0, p + 0.055, lod ? 'FT' : 'FLRTB'); if (!lod) F.box(s0 - t + 0.01, s1 + t - 0.01, y0 - 0.07 - t * 0.7, y0 - 0.07, 0, p - 0.008, 'FLRB');
+    if (w.head > 1 && !lod) { F.box(s0 - t - 0.07, s1 + t + 0.07, y1 + t * 1.15, y1 + t * 1.15 + 0.035, 0, p + 0.05); F.box(s0 - t - 0.10, s1 + t + 0.10, y1 + t * 1.15 + 0.035, y1 + t * 1.15 + 0.075, 0, p + 0.085); }
+    else if (w.head > 1) F.box(s0 - t - 0.10, s1 + t + 0.10, y1 + t * 1.15, y1 + t * 1.15 + 0.075, 0, p + 0.08, 'FTB');
+  } else if (w.sill) { g.pen(MAT.TRIM, w.trimCol, sd, 0); F.box(s0 - 0.05, s1 + 0.05, y0 - 0.06, y0, -r, 0.05, lod ? 'FT' : 'FLRTB'); }
+  if (lod) { pane(F, s0, s1, y0, y1, -r, { ...op, glass: col }, frameId(op, w)); return; }
+  const f = w.stile || 0.045, mid = y0 + H * (w.split || 0.5);
+  if (op.k === 'dh') { sash(F, s0, s1, mid - 0.018, y1, -r, f, w.nx || 1, w.ny || 1, col, op, sd); sash(F, s0, s1, y0, mid + 0.018, -r - 0.036, f, w.lx || 1, w.ly || 1, col, op, sd); }
+  else if (op.k === 'cas') { const n = Math.max(1, Math.round(W / 0.62)); for (let i = 0; i < n; i++) sash(F, s0 + W * i / n, s0 + W * (i + 1) / n, y0, y1, -r - (i % 2) * 0.004, f, w.nx || 1, w.ny || 1, col, op, sd); }
+  else if (op.k === 'sl') { const m = s0 + W * (sd % 3 === 0 ? 0.36 : 0.5), a = (sd & 1) ? 0.03 : 0; sash(F, s0, m + 0.02, y0, y1, -r - a, f * 0.75, 1, 1, col, op, sd); sash(F, m - 0.02, s1, y0, y1, -r - (0.03 - a), f * 0.75, 1, 1, col, op, sd); }
+  else if (op.k === 'tri') { const a = Math.min(0.75, W * 0.24), m = 0.07; g.pen(MAT.TRIM, w.trimCol, sd, 1); F.box(s0 + a, s0 + a + m, y0, y1, -r - 0.05, -0.01, 'FLR'); F.box(s1 - a - m, s1 - a, y0, y1, -r - 0.05, -0.01, 'FLR'); for (const [p, q] of [[s0, s0 + a], [s1 - a, s1]]) { sash(F, p, q, mid - 0.018, y1, -r, f, 1, 1, col, op, sd); sash(F, p, q, y0, mid + 0.018, -r - 0.036, f, 1, 1, col, op, sd); } sash(F, s0 + a + m, s1 - a - m, y0, y1, -r, f, w.nx || 1, w.ny || 1, col, op, sd); }
+  else { const n = Math.max(1, Math.round(W / (w.mull || 1.5))); for (let i = 0; i < n; i++) sash(F, s0 + W * i / n, s0 + W * (i + 1) / n, y0, y1, -r, f * 0.8, 1, op.trans ? 2 : 1, col, op, sd); }
+}
+export const coverFor = (R, res = true) => { const x = R(); return res ? (x < 0.22 ? 0 : x < 0.46 ? 1 : x < 0.66 ? 2 : x < 0.84 ? 3 : 4) : (x < 0.5 ? 0 : x < 0.7 ? 3 : 4); };
+
+// ---- doors
+export function garageDoor(F, op, st, lod) {
+  const { s0, s1, y0, y1 } = op, g = F.g, r = lod > 1 ? -0.015 : op.r ?? 0.22, cs = (s0 + s1) / 2, hw = (s1 - s0) / 2; if (lod < 2) { g.pen(st.baseMat, st.baseCol, op.seed); g.ao = 0.7; F.reveal(s0, s1, y0, y1, -r); g.ao = 1; }
+  const ys = op.floor ?? y0, cy = (ys + y1) / 2, hh = (y1 - ys) / 2; g.pen(MAT.GARAGE, st.garCol, op.seed, st.garKind); F.front(s0, s1, y0, y1, -r, (s, y) => [s - cs, y - cy, hw, hh]);
+  if (!lod) { g.pen(MAT.TRIM, st.trimCol, op.seed); const t = 0.09; if (st.garTrim) { F.box(s0 - t, s0, y0, y1 + t, 0, 0.025, 'FLRT'); F.box(s1, s1 + t, y0, y1 + t, 0, 0.025, 'FLRT'); F.box(s0, s1, y1, y1 + t, 0, 0.025, 'FTB'); } g.pen(MAT.METAL, [70, 68, 64], op.seed); F.box(cs - 0.09, cs + 0.09, ys + 0.62, ys + 0.66, -r, -r + 0.035); }
+}
+function doorLeaf(F, s0, s1, y0, y1, d, col, seed, kind) { const cs = (s0 + s1) / 2, cy = (y0 + y1) / 2; F.g.pen(MAT.DOOR, col, seed, kind); F.front(s0, s1, y0, y1, d, (s, y) => [s - cs, y - cy, (s1 - s0) / 2, (y1 - y0) / 2]); }
+// Recessed porch: steps up, side walls, door with transom, lamp.
+export function entry(F, op, st, lod, R) {
+  const { s0, s1, y0, y1, gnd, floor } = op, g = F.g, r = op.r, W = s1 - s0, cs = (s0 + s1) / 2, sd = op.seed; if (lod > 1) { g.ao = 0.4; g.pen(MAT.STUCCO, shade(st.porchCol, 0.6), sd); F.front(s0, s1, Math.max(y0, gnd - 0.1), y1, 0.012, (s, y) => [s, y, y - gnd, 2]); g.ao = 0.6; doorLeaf(F, cs - 0.45, cs + 0.45, floor, Math.min(y1 - 0.1, floor + 2.1), 0.018, st.doorCol, sd, st.doorKind); g.ao = 1; return; } const P = (s, y, d) => F.p(s, y, d), n = F.out, t = F.t;
+  g.ao = 0.62; g.pen(st.porchMat ?? MAT.STUCCO, st.porchCol, sd); for (const [s, k] of [[s0, 1], [s1, -1]]) g.quad(P(s, y0, 0), P(s, y0, -r), P(s, y1, -r), P(s, y1, 0), [t[0] * k, 0, t[1] * k], [[0, y0, y0 - gnd, 2], [r, y0, y0 - gnd, 2], [r, y1, y1 - gnd, 2], [0, y1, y1 - gnd, 2]]);
+  g.quad(P(s0, y1, 0), P(s1, y1, 0), P(s1, y1, -r), P(s0, y1, -r), [0, -1, 0], [[0, 0, 0, 0], [W, 0, 0, 0], [W, r, 0, 0], [0, r, 0, 0]]);
+  const dw = Math.min(0.95, W - 0.16), dbl = op.doors > 1 && W > 1.75, dh = 2.08, top = Math.min(y1 - 0.06, floor + dh + 0.42); g.pen(st.porchMat ?? MAT.STUCCO, st.porchCol, sd); F.front(s0, s1, y0, y1, -r, (s, y) => [s, y, y - gnd, 2]); g.ao = 0.75;
+  const doors = dbl ? [cs - dw / 2 - 0.08, cs + dw / 2 + 0.08] : [cs]; for (const c of doors) { const a = c - dw / 2, b = c + dw / 2; g.pen(MAT.TRIM, st.trimCol, sd); F.box(a - 0.07, a, floor, top + 0.06, -r, -r + 0.05, 'FLR'); F.box(b, b + 0.07, floor, top + 0.06, -r, -r + 0.05, 'FLR'); F.box(a - 0.07, b + 0.07, top, top + 0.07, -r, -r + 0.05, 'FTB'); if (top - floor > dh + 0.18) { F.box(a, b, floor + dh, floor + dh + 0.06, -r, -r + 0.045, 'FTB'); pane(F, a, b, floor + dh + 0.06, top, -r + 0.012, { s0: a, s1: b, y0: floor + dh, y1: top, seed: sd, cover: 1, room: 1 }); } doorLeaf(F, a, b, floor, Math.min(top, floor + dh), -r + 0.014, st.doorCol, sd + (c > cs ? 7 : 0), st.doorKind); if (!lod) { g.pen(MAT.METAL, [150, 128, 80], sd); F.box(b - 0.09, b - 0.05, floor + 0.95, floor + 1.13, -r + 0.014, -r + 0.05); } }
+  // steps: treads run back into the recess
+  const rise = floor - gnd, k = Math.max(1, Math.round(rise / 0.17)); g.pen(MAT.STONE, st.stepCol, sd, 9); g.ao = 0.85; if (rise > 0.06) { const run = Math.min(0.28, (r - 0.55) / k); for (let i = 0; i < k; i++) { const y = gnd + rise * (i + 1) / k, d1 = -run * i + 0.02, d0 = i === k - 1 ? -r : -run * (i + 1); F.box(s0, s1, y - rise / k - (i ? 0 : 0.6), y, d0, d1, 'FT'); } } else F.box(s0, s1, gnd - 0.4, floor, -r, 0.0, 'FT');
+  g.ao = 1; if (!lod) { g.pen(MAT.LAMP, [240, 226, 190], sd); const c = P(cs, y1 - 0.14, -r * 0.5); for (const q of [[0.075, 0.075]]) { const a = q[0]; const v = (x, y, z) => [c[0] + x, c[1] + y, c[2] + z]; g.quad(v(-a, -a, -a), v(a, -a, -a), v(a, a, -a), v(-a, a, -a), [0, 0, -1]); g.quad(v(-a, -a, a), v(a, -a, a), v(a, a, a), v(-a, a, a), [0, 0, 1]); g.quad(v(-a, -a, -a), v(-a, -a, a), v(-a, a, a), v(-a, a, -a), [-1, 0, 0]); g.quad(v(a, -a, -a), v(a, -a, a), v(a, a, a), v(a, a, -a), [1, 0, 0]); g.quad(v(-a, -a, -a), v(a, -a, -a), v(a, -a, a), v(-a, -a, a), [0, -1, 0]); } }
+  if (op.gate) { g.pen(MAT.METAL, [26, 27, 28], sd); const m = lod ? 5 : Math.round(W / 0.115); for (let i = 0; i <= m; i++) { const s = s0 + 0.03 + (W - 0.06) * i / m; F.box(s - 0.009, s + 0.009, Math.max(floor, gnd) + 0.05, y1 - 0.06, -0.11, -0.092, 'FLR'); } for (const y of [floor + 0.12, floor + 1.05, y1 - 0.1]) F.box(s0, s1, y - 0.016, y + 0.016, -0.115, -0.085, 'FTB'); }
+  void R;
+}
+// Shaped frame around an entry: flat pilasters and hood, or an arch filling the top corners.
+export function entryFrame(F, op, st, lod) {
+  const { s0, s1, y0, y1 } = op, g = F.g; if (lod > 1 && !st.entryTrim) return; if (st.entryArch) { // round top cut from the wall colour
+    const W = s1 - s0, cs = (s0 + s1) / 2, rad = W / 2, n = lod ? 6 : 14, yc = y1 - rad; g.pen(st.baseMat, st.baseCol, op.seed); for (const k of [-1, 1]) for (let i = 0; i < n / 2; i++) { const a = Math.PI / 2 * i / (n / 2), b = Math.PI / 2 * (i + 1) / (n / 2), p = [cs + k * rad * Math.sin(a), yc + rad * Math.cos(a)], q = [cs + k * rad * Math.sin(b), yc + rad * Math.cos(b)]; const uv = (s, y) => [s, y, 1.5, 2]; g.quad(F.p(p[0], y1, 0.004), F.p(q[0], y1, 0.004), F.p(q[0], q[1], 0.004), F.p(p[0], p[1], 0.004), F.out, [uv(p[0], y1), uv(q[0], y1), uv(q[0], q[1]), uv(p[0], p[1])]); const m = (a + b) / 2; g.quad(F.p(p[0], p[1], 0.004), F.p(q[0], q[1], 0.004), F.p(q[0], q[1], -0.35), F.p(p[0], p[1], -0.35), [F.t[0] * -k * Math.sin(m), -Math.cos(m), F.t[1] * -k * Math.sin(m)], [[0, 0, 0, 0], [0.1, 0, 0, 0], [0.1, 0.35, 0, 0], [0, 0.35, 0, 0]]); }
+    return; }
+  if (!st.entryTrim) return; const t = 0.17; g.pen(MAT.TRIM, st.trimCol, op.seed); F.box(s0 - t, s0, y0, y1, 0, 0.06, lod ? 'F' : 'FLR'); F.box(s1, s1 + t, y0, y1, 0, 0.06, lod ? 'F' : 'FLR'); F.box(s0 - t - 0.05, s1 + t + 0.05, y1, y1 + 0.2, 0, 0.09, 'FLRTB'); if (!lod) { F.box(s0 - t - 0.1, s1 + t + 0.1, y1 + 0.2, y1 + 0.27, 0, 0.17); F.box(s0 - t - 0.02, s0 + 0.02, y1 - 0.12, y1, 0, 0.08, 'FLRB'); F.box(s1 - 0.02, s1 + t + 0.02, y1 - 0.12, y1, 0, 0.08, 'FLRB'); }
+}
+
+// ---- iron fire escape: a railed platform at each floor, joined by ladders
+export function fireEscape(F, s0, s1, floors, lod, seed) {
+  const g = F.g, col = [34, 34, 36], D = 0.95; g.pen(MAT.METAL, col, seed); if (lod > 1) { floors.forEach((y, i) => { g.pen(MAT.BARS, col, seed, 2); F.box(s0, s1, y - 0.05, y, 0.05, D, 'TB'); g.pen(MAT.BARS, col, seed, 1); const bars = (s, h) => [s, h - y, 0.95, 0]; F.front(s0, s1, y - 0.06, y + 0.95, D, bars); for (const [s, k] of [[s0, -1], [s1, 1]]) g.quad(F.p(s, y - 0.06, 0), F.p(s, y - 0.06, D), F.p(s, y + 0.95, D), F.p(s, y + 0.95, 0), [F.t[0] * k, 0, F.t[1] * k], [[0, -0.06, 0.95, 0], [D, -0.06, 0.95, 0], [D, 0.95, 0.95, 0], [0, 0.95, 0.95, 0]]); if (i + 1 < floors.length) { const y1 = floors[i + 1], f = i % 2, a = f ? s0 + 0.5 : s1 - 0.5, b = f ? Math.min(s1 - 0.3, a + 1.7) : Math.max(s0 + 0.3, a - 1.7); g.pen(MAT.BARS, col, seed, 2); g.quad(F.p(a, y, 0.34), F.p(b, y1, 0.34), F.p(b, y1, 0.74), F.p(a, y, 0.74), [0, 0.8, 0], [[0, 0, 0, 0], [3, 0, 0, 0], [3, 0.4, 0, 0], [0, 0.4, 0, 0]]); } }); return; } const rail = (a, b, y) => { for (const h of [0.08, 0.5, 0.95]) bar(g, [a[0], y + h, a[1]], [b[0], y + h, b[1]], 0.014); const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / (lod ? 0.6 : 0.16))); for (let i = 0; i <= n; i++) { const x = a[0] + (b[0] - a[0]) * i / n, z = a[1] + (b[1] - a[1]) * i / n; bar(g, [x, y, z], [x, y + 0.95, z], i % 5 ? 0.007 : 0.013); } };
+  const pl = (s, d) => { const q = F.p(s, 0, d); return [q[0], q[2]]; };
+  floors.forEach((y, i) => { g.pen(MAT.METAL, col, seed); const m = lod ? 4 : 12; for (let k = 0; k <= m; k++) { const d = 0.05 + (D - 0.05) * k / m; F.box(s0, s1, y - 0.03, y, d - 0.022, d + 0.022, 'FTB'); } F.box(s0, s0 + 0.05, y - 0.07, y, 0, D, 'LRB'); F.box(s1 - 0.05, s1, y - 0.07, y, 0, D, 'LRB'); rail(pl(s0, D), pl(s1, D), y); rail(pl(s0, 0.02), pl(s0, D), y); rail(pl(s1, 0.02), pl(s1, D), y);
+    for (const s of [s0 + 0.03, s1 - 0.03]) { const a = F.p(s, y - 0.03, D - 0.05), b = F.p(s, y - 0.75, 0.02); bar(g, a, b, 0.016); }
+    if (i + 1 < floors.length) { const y1 = floors[i + 1], f = i % 2, a = f ? s0 + 0.5 : s1 - 0.5, b = f ? Math.min(s1 - 0.3, a + 1.7) : Math.max(s0 + 0.3, a - 1.7); for (const d of [0.34, 0.74]) bar(g, F.p(a, y, d), F.p(b, y1, d), 0.022); const n = lod ? 5 : Math.round((y1 - y) / 0.24); for (let k = 1; k < n; k++) { const s = a + (b - a) * k / n, h = y + (y1 - y) * k / n; F.box(s - 0.06, s + 0.06, h - 0.008, h + 0.008, 0.34, 0.74, 'FTB'); } } });
+  // drop ladder
+  const y = floors[0]; g.pen(MAT.METAL, col, seed); for (const d of [0.4, 0.75]) bar(g, F.p(s0 + 0.35, y - 1.9, d), F.p(s0 + 0.35, y + 0.9, d), 0.015); for (let k = 0; k < 8; k++) bar(g, F.p(s0 + 0.35, y - 1.8 + k * 0.3, 0.4), F.p(s0 + 0.35, y - 1.8 + k * 0.3, 0.75), 0.009);
+}
+// Balcony slab with metal, solid or glass guard.
+export function balcony(F, s0, s1, y, D, kind, st, lod, seed) {
+  const g = F.g; g.pen(MAT.CONCRETE, st.slabCol || shade(st.trimCol, 0.9), seed); F.box(s0, s1, y - 0.16, y, 0, D); const pl = (s, d) => { const q = F.p(s, 0, d); return [q[0], q[2]]; }; if (kind === 'solid') { g.pen(st.wallMat, st.wallCol, seed); F.box(s0, s1, y, y + 0.95, D - 0.1, D); F.box(s0, s0 + 0.1, y, y + 0.95, 0, D - 0.1); F.box(s1 - 0.1, s1, y, y + 0.95, 0, D - 0.1); return; }
+  if (lod > 1) { g.pen(kind === 'glass' ? MAT.SCREEN : MAT.BARS, kind === 'glass' ? [150, 168, 168] : st.railCol || [40, 41, 43], seed, 1); F.front(s0, s1, y, y + 1.03, D - 0.03, (s, h) => [s, h - y, 1.03, 0]); for (const [s, k] of [[s0 + 0.03, -1], [s1 - 0.03, 1]]) g.quad(F.p(s, y, 0), F.p(s, y, D - 0.03), F.p(s, y + 1.03, D - 0.03), F.p(s, y + 1.03, 0), [F.t[0] * k, 0, F.t[1] * k], [[0, 0, 1.03, 0], [D, 0, 1.03, 0], [D, 1.03, 1.03, 0], [0, 1.03, 1.03, 0]]); return; }
+  const col = st.railCol || [40, 41, 43], sides = [[pl(s0 + 0.03, D - 0.04), pl(s1 - 0.03, D - 0.04)], [pl(s0 + 0.03, 0.02), pl(s0 + 0.03, D - 0.04)], [pl(s1 - 0.03, 0.02), pl(s1 - 0.03, D - 0.04)]]; for (const [a, b] of sides) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); g.pen(MAT.METAL, col, seed); bar(g, [a[0], y + 1.02, a[1]], [b[0], y + 1.02, b[1]], 0.022); if (kind === 'glass') { const f = new Face(g, a, b); g.pen(MAT.SCREEN, [150, 168, 168], seed, 1); f.front(0, L, y + 0.06, y + 0.98, 0); const n = Math.max(1, Math.round(L / 1.2)); g.pen(MAT.METAL, col, seed); for (let i = 0; i <= n; i++) { const t = i / n; bar(g, [a[0] + (b[0] - a[0]) * t, y, a[1] + (b[1] - a[1]) * t], [a[0] + (b[0] - a[0]) * t, y + 1.02, a[1] + (b[1] - a[1]) * t], 0.018); } } else { bar(g, [a[0], y + 0.1, a[1]], [b[0], y + 0.1, b[1]], 0.014); const n = Math.max(1, Math.round(L / (lod ? 0.5 : 0.125))); for (let i = 0; i <= n; i++) { const t = i / n; bar(g, [a[0] + (b[0] - a[0]) * t, y, a[1] + (b[1] - a[1]) * t], [a[0] + (b[0] - a[0]) * t, y + 1.02, a[1] + (b[1] - a[1]) * t], 0.008); } } }
+}
+// Row of small blocks under a cornice, along a plan line.
+export function blocks(g, pts, { every, w, h, d, y, off = 0, col, mat = MAT.TRIM, taper = 0 }) {
+  for (let i = 0; i + 1 < pts.length; i++) { const f = new Face(g, pts[i], pts[i + 1]), n = Math.floor((f.L + 0.001) / every); if (n < 1) continue; const e = f.L / n; g.pen(mat, col, 3); for (let k = 0; k < n; k++) { const s = (k + 0.5) * e; f.box(s - w / 2, s + w / 2, y - h, y, off, off + d, 'FLRB'); if (taper) f.box(s - w / 2, s + w / 2, y - h - taper, y - h, off, off + d * 0.45, 'FLRB'); } }
+}
+export { sweep, WHITE };

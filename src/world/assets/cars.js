@@ -1,0 +1,69 @@
+// Everyday cars for the streets of Russian Hill: nine models without badges, each with four levels of detail and a paint colour per instance.
+//
+//   const models = carModels();                        // [{ name, length, width, height, wheelbase, share, lods, opts }]
+//   new LodSet(engine, models[0].lods, [{ m, tint: pickPaint(Math.random()) }], models[0].opts);
+//   carModels({ steer: CURBED })                       // the same cars parked on a hill with their front wheels turned
+//   const car = drive(engine, 'sedan', { tint });      // a moving car: car.set(M, dt, { roll: metresTravelled, steer })
+//
+// Cars face -z with +x on their right, tyres on y = 0, origin at the centre of the footprint. Shapes live in cars/specs.js.
+import * as THREE from 'three';
+import { assetMaterial, mover, LodSet } from '../assets.js';
+import { build, forget } from './cars/model.js';
+import { clearParts } from './cars/parts.js';
+import { SPECS } from './cars/specs.js';
+
+// Paint colours by how often they turn up on Bay Area streets (weights add up to 100). `tint` is what LodSet and mover expect.
+export const paints = [
+  ['white', 15, 0.86, 0.865, 0.86], ['pearl white', 9, 0.84, 0.83, 0.80], ['black', 16, 0.082, 0.084, 0.09], ['blue black', 3, 0.085, 0.10, 0.14], ['charcoal', 8, 0.20, 0.21, 0.225], ['grey', 8, 0.36, 0.37, 0.385], ['pale grey', 4, 0.52, 0.53, 0.53],
+  ['silver', 10, 0.67, 0.68, 0.69], ['champagne', 2, 0.60, 0.57, 0.50], ['dark blue', 6, 0.075, 0.13, 0.26], ['blue', 4, 0.10, 0.24, 0.46], ['slate blue', 3, 0.34, 0.41, 0.49], ['red', 4, 0.47, 0.045, 0.05], ['burgundy', 2, 0.24, 0.05, 0.07],
+  ['dark green', 2, 0.12, 0.20, 0.16], ['sage', 1.5, 0.42, 0.47, 0.41], ['sand', 1, 0.56, 0.51, 0.41], ['orange', 0.7, 0.70, 0.28, 0.07], ['pale teal', 0.8, 0.52, 0.66, 0.66],
+].map(([name, weight, r, g, b]) => ({ name, weight, tint: [r, g, b] }));
+const total = paints.reduce((s, p) => s + p.weight, 0);
+export function pickPaint(u) { let t = (u - Math.floor(u)) * total; for (const p of paints) if ((t -= p.weight) < 0) return p.tint; return paints[0].tint; }
+
+// How common each model is, for filling a street. Vans are nearly always white.
+const SHARE = { hatch: 0.14, sedan: 0.2, boxy: 0.07, liftback: 0.15, crossover: 0.2, suv: 0.1, pickup: 0.06, ev: 0.06, van: 0.02 };
+export const CURBED = 0.42; // front wheels turned 24 degrees to the left; pass -CURBED for the right
+const FAR = [22, 70, 250, 1200];
+const spec = name => { const o = SPECS.find(s => s.name === name); if (!o) throw new Error(`no car called ${name}: ${SPECS.map(s => s.name).join(', ')}`); return o; };
+const size = o => ({ name: o.name, length: o.L, width: o.W, height: o.H, wheelbase: o.wb, share: SHARE[o.name] });
+export const carNames = SPECS.map(o => o.name), carSizes = SPECS.map(size); // known without building anything
+
+// All models (or just `only: [names]`), ready for LodSet. Bodies are kept, so asking again with another `steer` is cheap.
+export function carModels({ only = carNames, steer = 0, far = FAR } = {}) {
+  return only.map(name => { const o = spec(name), mat = assetMaterial({ instanced: true }); return { ...size(o), steer, opts: { shadowBias: 2.5 }, lods: far.map((f, k) => { const b = build(o, k, { steer: k < 2 ? steer : 0 }); return { geo: b.solid.geometry(), glass: k ? undefined : b.glass.geometry(), mat, far: f, tris: b.solid.tris + (k ? 0 : b.glass.tris) }; }) }; });
+}
+// Release the working copies once every geometry has been made.
+export function releaseCars() { forget(SPECS); clearParts(); }
+
+// One car in pieces for traffic: the body with its glass, one wheel, and where the four wheels sit. The wheel's axle runs along x with its face towards +x.
+export function carParts(name, { lod = 0 } = {}) {
+  const o = spec(name), b = build(o, Math.min(2, lod), { wheels: false }); // the farthest level has no separate wheels
+  return { ...size(o), body: b.solid.geometry(), glass: b.glass?.geometry() ?? null, wheel: b.wheel.geometry(), radius: o.tyre.R, wheels: b.axles.flatMap(([x, R, z]) => [1, -1].map(side => ({ x: side * x, y: R, z, side, front: z < 0 }))) };
+}
+const parts = new Map(), _w = new THREE.Matrix4(), _a = new THREE.Matrix4(), _r = new THREE.Matrix4();
+// Matrix of one wheel on a car standing at M: `roll` is the distance driven in metres, `steer` the front wheel angle (positive = left).
+export function wheelMatrix(M, w, radius, roll = 0, steer = 0, out = new THREE.Matrix4()) {
+  _a.makeRotationY((w.side < 0 ? Math.PI : 0) + (w.front ? steer : 0)).setPosition(w.x, w.y, w.z); _r.makeRotationX((-roll / radius * w.side) % (Math.PI * 2)); return out.multiplyMatrices(M, _a).multiply(_r);
+}
+export function drive(engine, name, { tint = paints[0].tint, lod = 0 } = {}) {
+  const key = name + lod; if (!parts.has(key)) parts.set(key, carParts(name, { lod })); const p = parts.get(key), body = mover(engine, p.body, { glass: p.glass, tint }), wheels = p.wheels.map(() => mover(engine, p.wheel));
+  return { ...p, set(M, dt, { roll = 0, steer = 0 } = {}) { body.setMatrix(M, dt); p.wheels.forEach((w, i) => wheels[i].setMatrix(wheelMatrix(M, w, p.radius, roll, steer, _w), dt)); }, set visible(v) { body.visible = v; for (const w of wheels) w.visible = v; } };
+}
+
+// ---------------------------------------------------------------- review stage
+export async function stage(sf, engine) {
+  const t0 = performance.now(), M = carModels(), t1 = performance.now(), H = carModels({ steer: -CURBED }), t2 = performance.now(); console.log(`[sf] cars: nine models, four levels ${Math.round(t1 - t0)} ms; steered copies ${Math.round(t2 - t1)} ms`);
+  console.log('[sf] triangles', M.map(m => `${m.name} ${m.lods.map(l => l.tris).join('/')}`).join('  '));
+  const V = sf.views = {}, inst = M.map(() => [[], []]), place = (i, x, z, turn, tint, curbed = 0) => inst[i][curbed].push({ m: new THREE.Matrix4().makeRotationY(turn).setPosition(x, 0, z), tint }), P = n => paints.find(p => p.name === n).tint;
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, order = [0, 1, 2, 3, 4, 5, 6, 7, 8], first = ['silver', 'white', 'dark blue', 'slate blue', 'blue', 'red', 'white', 'pale teal', 'white'], second = ['red', 'black', 'champagne', 'pearl white', 'charcoal', 'black', 'grey', 'white', 'white'], X = [];
+  const row = (seq, z, turn, tints, x) => { for (const i of seq) { x += M[i].length / 2; place(i, x, z, turn, tints(i), z < 0 && X.length % 3 === 1 ? 1 : 0); if (z < 0 && X.length < 9) X.push(x); x += M[i].length / 2 + 0.75 + rnd() * 0.9; } return x; }, any = () => { let u = rnd(); for (let i = 0; i < 9; i++) if ((u -= M[i].share) < 0) return i; return 1; };
+  let x = row(order, -1.32, Math.PI / 2, i => P(first[i]), -28); while (x < 320) x = row([any()], -1.32, Math.PI / 2, i => i === 8 ? P('white') : pickPaint(rnd()), x); // near kerb, facing -x
+  x = row([4, 1, 7, 0, 5, 3, 2, 6, 8], 8.6, -Math.PI / 2, i => P(second[i]), -28); while (x < 320) x = row([any()], 8.6, -Math.PI / 2, i => i === 8 ? P('white') : pickPaint(rnd()), x);
+  M.forEach((m, i) => { if (inst[i][0].length) new LodSet(engine, m.lods, inst[i][0], m.opts); if (inst[i][1].length) new LodSet(engine, H[i].lods, inst[i][1], m.opts); });
+  const x0 = X[0], xm = X[4]; V.stand3 = { at: [X[1] - 2.2, 2.9], h: 1.62, look: [X[1] + 0.4, 0.72, -1.3], fov: 58 }; V.front34 = { at: [X[0] - 5.6, 3.4], h: 1.6, look: [X[0] + 1.2, 0.66, -1.2], fov: 46 }; V.rear34 = { at: [X[4] + 6.2, 3.6], h: 1.6, look: [X[4] - 0.6, 0.7, -1.2], fov: 46 }; V.low = { at: [X[3] - 5.2, 1.2], h: 0.42, look: [X[3], 0.62, -1.3], fov: 42 };
+  V.above = { at: [xm - 6, 9], h: 15, look: [xm, 0, -0.5], fov: 48 }; V.row40 = { at: [x0 - 34, 2.4], h: 1.65, look: [x0 + 30, 0.8, 0.4], fov: 26 }; V.row10 = { at: [x0 - 9, 2.6], h: 1.65, look: [x0 + 14, 0.7, 0.6], fov: 50 }; V.side = { at: [(X[1] + X[2]) / 2, 34], h: 1.1, look: [(X[1] + X[2]) / 2, 0.75, -1.3], fov: 17 }; V.across = { at: [X[3], -3.6], h: 1.65, look: [X[3] + 5, 0.8, 8.6], fov: 55 };
+  M.forEach((m, i) => { const e = m.length / 4.6, h = m.height; V[m.name] = { at: [X[i] - 4.1 * e, -1.32 + 4.2 * e], h: 1.62, look: [X[i], h * 0.45, -1.32], fov: 42 }; V[m.name + 'Rear'] = { at: [X[i] + 4.1 * e, -1.32 + 4.2 * e], h: 1.62, look: [X[i], h * 0.47, -1.32], fov: 42 }; V[m.name + 'Side'] = { at: [X[i], 34], h: 1.0, look: [X[i], h / 2, -1.32], fov: 9.4 }; });
+  // For checking: sf.bench(level) puts one car of each model in a line away from the street, all drawn at that level (x = 40 i, z = 1000, front towards -x).
+  let shown = []; sf.bench = (lod = 0, names = first) => { shown.forEach(o => { o.visible = false; }); shown = M.map((m, i) => { const l = m.lods[lod], o = mover(engine, l.geo, { glass: l.glass, tint: P(names[i]) }); o.setMatrix(new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(i * 40, 0, 1000), 0); return o; }); return M.map(m => m.lods[lod].tris); };
+}

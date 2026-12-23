@@ -1,0 +1,8 @@
+// node tools/shot.mjs view[,view] [--t 16.5] [--day 179] [--w 1600 --h 900] [--reload] [--debug n] [--eval js] [--frames n] [--out dir] [--pos x,y,z --look x,y,z --fov f] [--width n]
+import path from 'node:path'; import { ROOT } from './data/lib.mjs';
+const a = process.argv.slice(2), opt = {}, views = []; for (let i = 0; i < a.length; i++) if (a[i].startsWith('--')) { const k = a[i].slice(2); opt[k] = a[i + 1] === undefined || (a[i + 1].startsWith('--')) ? true : a[++i]; } else views.push(...a[i].split(','));
+const dir = path.resolve(ROOT, opt.out || '.cache/shots'), num = v => v === undefined ? undefined : Number(v), vec = v => v ? v.split(',').map(q => q[0] === '~' ? { up: +q.slice(1) } : Number(q)) : undefined; // x,~1.7,z = 1.7 m above the ground
+if (opt.pos && !views.length) views.push(opt.name || 'free');
+const jobs = views.map(v => ({ view: v, time: num(opt.t), day: num(opt.day), frames: num(opt.frames), debug: num(opt.debug) || 0, pos: vec(opt.pos), look: vec(opt.look), turn: vec(opt.turn), fov: num(opt.fov), clock: num(opt.clock), width: num(opt.width), out: path.join(dir, `${opt.name || v}.jpg`) }));
+const r = await fetch(`http://127.0.0.1:${process.env.SF_PORT || 5219}`, { method: 'POST', body: JSON.stringify({ jobs, w: num(opt.w) || 1600, h: num(opt.h) || 900, reload: !!opt.reload, eval: opt.eval, url: opt.url, quit: !!opt.quit }), signal: AbortSignal.timeout(280000) }); const j = await r.json();
+for (const s of j.shots || []) console.log(path.relative(ROOT, s.out).replaceAll('\\', '/'), JSON.stringify(s.info)); if (j.eval !== undefined) console.log('eval', JSON.stringify(j.eval)); if (j.error) console.log('ERROR', j.error); for (const l of j.log || []) console.log(l);

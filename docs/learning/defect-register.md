@@ -1,0 +1,10 @@
+# Defect register
+
+Every defect the owner reports is recorded here with the check that now covers its whole class.
+
+| Date | Symptom (as reported) | Root cause | Checked from now on by |
+| ---- | --------------------- | ---------- | ---------------------- |
+| 2026-12-22 | "navigation using mouse and keyboard should be much more fluid and movement speed should be well scaled" | Keys changed the position in steps, the camera copied raw mouse movement, and one fixed speed served both street level and 200 m up. | `tools/navtest.mjs`: `frames` (even frame times), `speed` (pace against height above ground), `turn` and `wheel` (smooth start and stop, no overshoot), `walk` (curbs and stairs without jolts). Every motion eases with frame time, so the path is the same at any refresh rate. |
+| 2026-12-22 | "Left click should be reserved for selecting an entity. Middle button should be panning the camera. Right click should be changing the camera angle." | The first version captured the pointer on a click and turned with the left button. | `tools/navtest.mjs`: `select`, `pan` (the held point stays under the cursor) and `turn`, all with real button presses, also when switching from one button to the other without letting go. `tools/clicktest.mjs` checks what a click selects. |
+| 2026-12-22 | "The middle mouse and right mouse do the same thing?" | The code was right; the open tab still ran an older version. | The published page looks for a newer `stamp.txt` and shows "A newer version is ready. Press R to load it." |
+| 2026-12-23 | "People modeling needs to be much more realistic. Cloth physics, bone + muscle modeling and animation, face especially." | The first people were generated from code: smooth simple bodies, painted faces and a few poses. | Rebuilt from 49 scanned-quality characters (Microsoft Rocketbox, MIT) with skeletons, recorded motion, muscle shapes, soft tissue, simulated cloth, and skin, eye and hair shading. Review stage: `stage.html?asset=folk` with fixed views of faces, bodies and walking films. |

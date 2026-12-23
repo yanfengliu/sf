@@ -1,0 +1,245 @@
+// Shaders for trees. Nothing but data textures feeds the leaf shader: gl_VertexID picks the shoot, the card on it and the corner.
+import { BOX } from './grow.js';
+import { DRAW_ID } from '../../../engine/batch.js';
+
+export const VIEWS = 6, TILE = 96; // impostor: VIEWS x VIEWS directions over the upper hemisphere, TILE pixels each
+
+const COMMON_V = /* glsl */`
+precision highp usampler2D; uniform sampler2D tModel; uniform float uPix; uniform vec4 uLod; uniform vec3 uSunDir;
+// One tree: x, y, z, yaw | model row, width scale, height scale, dissolve | hue, value, seed, -
+#ifdef CAPTURE
+in vec4 aI0, aI1, aI2; void treeIn() {}
+#else
+${DRAW_ID} uniform highp sampler2D tTree; vec4 aI0, aI1, aI2;
+void treeIn() { uint e = listed(); int k = int(e & 0xFFFFFu); ivec2 q = ivec2((k & 1023) * 3, k >> 10); aI0 = texelFetch(tTree, q, 0); aI1 = texelFetch(tTree, q + ivec2(1, 0), 0); aI2 = texelFetch(tTree, q + ivec2(2, 0), 0); aI1.x = float(drawn() >> 20); aI1.w = fadeOf(e); }
+#endif
+vec4 M(int k) { return texelFetch(tModel, ivec2(k, int(aI1.x + 0.5)), 0); }
+#ifdef CAPTURE
+uniform vec4 uCapH; uniform float uCapN; out vec3 vTile; flat out mat3 vTF; flat out float vTD;
+vec3 viewDir(int i) { vec2 e = vec2(i % ${VIEWS}, i / ${VIEWS}) / ${(VIEWS - 1).toFixed(1)} * 2.0 - 1.0; vec3 n = vec3(e.x + e.y, 0.0, e.x - e.y) * 0.5; n.y = 1.0 - abs(n.x) - abs(n.z); return normalize(n); }
+void place(vec3 w) { int i = gl_InstanceID; vec3 D = viewDir(i), X = normalize(cross(vec3(0, 1, 0), D)), Y = cross(D, X); vec3 p = w - vec3(0.0, uCapH.x, 0.0); float hh = uCapH.z * length(D.xz) + uCapH.y * abs(D.y); vec2 q = vec2(dot(p, X) / uCapH.y, dot(p, Y) / hh); float z = dot(p, D) / uCapH.w; vTile = vec3(q, z); vTF = mat3(X, Y, D); vTD = 1.0 / uCapH.w; vec2 t = (vec2(i % ${VIEWS}, i / ${VIEWS}) + q * 0.5 + 0.5) / ${VIEWS.toFixed(1)}; gl_Position = vec4(t * 2.0 - 1.0, (projectionMatrix * vec4(0.0, 0.0, z, 1.0)).z, 1.0); }
+#endif
+vec3 toEye(vec3 p) {
+#if defined(CAPTURE)
+  return viewDir(gl_InstanceID);
+#elif defined(SHADOW)
+  return uSunDir;
+#else
+  return normalize(uCam - p);
+#endif
+}
+// Wind. Trunks lean with the slow gusts that cross the town, limbs swing by weight, all of one limb together. Nothing here depends on the position of a single vertex, so leaves never stretch.
+float gust(vec2 p, float t) { vec2 q = p * 0.021 - uWind.xy * t * 0.16; return 0.35 + 0.9 * vnoise(q) + 0.35 * vnoise(q * 2.7 + 9.1); }
+vec3 limbSway(float weight, float phase, float h, float g, float t) {
+  float a = aI2.z * 6.2831853, ph = phase * 6.2831853 + a; vec3 dir = vec3(uWind.x, 0.0, uWind.y), side = vec3(-uWind.y, 0.0, uWind.x); float mid = sin(t * 1.35 + ph) * 0.6 + sin(t * 2.17 + ph * 1.7) * 0.4, m2 = sin(t * 1.71 + ph * 2.3 + 1.0);
+  float lean = 0.0010 * h * h / (1.0 + 0.09 * h); vec3 o = dir * g * lean * (0.8 + 0.4 * sin(t * 0.8 + a)) + side * g * lean * 0.3 * sin(t * 0.63 + a * 1.3); return o + (dir * (0.4 + 0.6 * mid) + side * 0.5 * m2 + vec3(0.0, 0.35 * mid, 0.0)) * weight * g * 0.045; }
+vec3 yawed(vec3 p, vec2 cs) { return vec3(p.x * cs.x + p.z * cs.y, p.y, -p.x * cs.y + p.z * cs.x); }
+`;
+
+export const LEAF_V = COMMON_V + /* glsl */`
+uniform usampler2D tShoot; uniform sampler2D tCard;
+flat out vec4 vP; out vec4 vU; flat out vec4 vH; flat out vec4 vG; out vec3 vT; flat out float vFade; flat out vec4 vO; // vG: twig colour, or how deep a photograph is and its translucency
+vec4 card(int i, int k) { int x = i * 4 + k; return texelFetch(tCard, ivec2(x & 255, x >> 8), 0); }
+vec3 qr(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+void main() {
+  treeIn(); vec4 M0 = M(0), M5 = M(5), M6 = M(6), R = M(1); int kind = int(M0.x + 0.5), nv = kind == 0 ? 5 : 4, q = gl_VertexID / nv, c = gl_VertexID - q * nv, s = q, j = 0; vFade = aI1.w;
+  if (kind < 2) { int V = int(M0.y); for (int i = 1; i < V; i++) { vec4 Q = M(1 + i); if (float(q) >= Q.x) R = Q; } int k = q - int(R.x), n = int(R.z); s = k / n; j = k - s * n; }
+  s += int(R.y); uvec4 a = texelFetch(tShoot, ivec2((s & 511) * 2, s >> 9), 0), b = texelFetch(tShoot, ivec2((s & 511) * 2 + 1, s >> 9), 0);
+  vec3 sp = vec3(unpackUnorm2x16(a.x), unpackUnorm2x16(a.y).x) * ${BOX.toFixed(1)} - vec3(${(BOX / 2).toFixed(1)}, 1.0, ${(BOX / 2).toFixed(1)}); float ss = unpackUnorm2x16(a.y).y * 8.0 * M0.z; vec4 sq = normalize(vec4(unpackSnorm2x16(a.z), unpackSnorm2x16(a.w)));
+  vec3 link = vec3(unpackSnorm2x16(b.x), unpackSnorm2x16(b.y).x) * 4.0; float lr = unpackUnorm2x16(b.y).y * 0.08; vec4 d = vec4(b.z & 255u, b.z >> 8 & 255u, b.z >> 16 & 255u, b.z >> 24) / 255.0; int var = int(b.w >> 16 & 255u); float rnd = float(b.w >> 24) / 255.0;
+  vec2 cs = vec2(cos(aI0.w), sin(aI0.w)); vec3 sc = vec3(aI1.y, aI1.z, aI1.y); float ls = sqrt(0.5 * (aI1.y + aI1.z)); ss *= ls; vec3 root = aI0.xyz + yawed(sp * sc, cs); float h = max(0.0, sp.y * sc.y);
+  float hue = d.w * 2.0 - 1.0 + aI2.x, ao = d.x; vec2 u = vec2(float(c == 1 || c == 2), float(c == 2 || c == 3)); if (c == 4) u = vec2(0.5);
+  vec3 p = vec3(0.0), N, T, O = vec3(0.0); float layer = 0.0, side = 1.0, cov = 1.0, strip = 0.0, across = 0.0; vec4 tw = M(7);
+#ifndef FAR
+  {
+    int ci = int(R.w) + j - 1; vec4 A, B, C, D; bool st = j == 0; if (!st) { A = card(ci, 0); B = card(ci, 1); C = card(ci, 2); D = card(ci, 3); st = D.z > 0.5 && D.z < 1.5; }
+    if (st) { // a length of twig: a ribbon that turns its width to the eye
+      vec3 e0, e1; float r; if (j == 0) { e0 = yawed(link * sc, cs); e1 = vec3(0.0); r = lr; } else { e0 = yawed(qr(sq, A.xyz), cs) * ss; e1 = yawed(qr(sq, B.xyz), cs) * ss; r = D.w * ss; }
+      vec3 ax = e1 - e0, mid = root + 0.5 * (e0 + e1), V = toEye(mid), S = cross(ax, V); float l = length(S); S = l > 1e-6 ? S / l : vec3(1, 0, 0); float pw = 0.0;
+#if !defined(SHADOW) && !defined(CAPTURE)
+      pw = uPix * length(uCam - mid) * 0.55;
+#endif
+      float w = max(r, pw); cov = r / w; across = u.x * 2.0 - 1.0; p = mix(e0, e1, u.y) + S * across * w; N = V; T = S; strip = 1.0; hue = 0.0; ao *= 0.85; if (l < 1e-6) p = e0;
+    } else {
+      float w = A.w, asp = C.y, y = (u.y - C.w) * w, x = (u.x - 0.5) * asp * w, mir = D.z > 1.5 ? -1.0 : 1.0; vec4 cq = B; float fo = floor(D.w) / 64.0, dr = fract(D.w); float fl = M6.w * uWind.z * (0.5 + 0.7 * gust(root.xz, uTime)); float w1 = 6.2831853 * fract(rnd + float(j) * 0.618034), wt = sin(uTime * 3.1 + w1) * 0.6 + sin(uTime * 4.7 + w1 * 2.0) * 0.4, wz = sin(uTime * 2.6 + w1 * 1.7);
+      float z = -dr * w * u.y * u.y - fo * abs(x), zy = -2.0 * dr * u.y, zx = c == 4 ? 0.0 : -fo * sign(x); vec3 X = qr(cq, vec3(mir, 0, 0)), Y = qr(cq, vec3(0, 1, 0)), Z = qr(cq, vec3(0, 0, 1));
+      vec3 lp = A.xyz + X * x + Y * y + Z * z; vec3 fv = Z * wt * fl * u.y * w * 0.16 + X * wz * fl * u.y * w * 0.05; p = yawed(qr(sq, lp + fv), cs) * ss; N = yawed(qr(sq, normalize(Z - X * zx - Y * zy)), cs); T = yawed(qr(sq, X), cs); layer = C.x; side = mir; hue += D.x * 0.45; ao *= D.y;
+#ifndef SHADOW
+      { float pwt = sin(uPrevTime * 3.1 + w1) * 0.6 + sin(uPrevTime * 4.7 + w1 * 2.0) * 0.4, pwz = sin(uPrevTime * 2.6 + w1 * 1.7); O = yawed(qr(sq, Z * (pwt - wt) * fl * u.y * w * 0.16 + X * (pwz - wz) * fl * u.y * w * 0.05), cs) * ss; }
+#endif
+    }
+  }
+#else
+  {
+    vec3 X = yawed(qr(sq, vec3(1, 0, 0)), cs), Y = yawed(qr(sq, vec3(0, 1, 0)), cs), Z = yawed(qr(sq, vec3(0, 0, 1)), cs); vec4 P = kind == 2 ? card(int(M5.y) + var, 0) : vec4(M5.w, 1.0, 0.5, M5.z + float(var) * 3.0); float S = P.x * ss; vec3 V = toEye(root + (kind == 2 ? Y * S * 0.5 : vec3(0.0))); tw = vec4(S / 0.75 * (kind == 3 ? 0.30 : 1.0), M0.w, kind == 3 ? 0.85 : 0.45, 0.0); // relief, light through leaves, spread of the normals within a pixel
+    float vx = dot(V, X), vy = dot(V, Y), vz = dot(V, Z), mir = 1.0; vec3 Nz; if (abs(vz) + 0.12 * (rnd - 0.5) > abs(vx) * 0.95) { layer = P.w + (vz < 0.0 ? 2.0 : 0.0); T = vz < 0.0 ? -X : X; Nz = vz < 0.0 ? -Z : Z; } else { layer = P.w + 1.0; T = -Z; Nz = vx < 0.0 ? -X : X; mir = vx < 0.0 ? -1.0 : 1.0; }
+    vec3 Yp = Y - V * vy; float l = length(Yp); Yp = l > 1e-3 ? Yp / l : X; vec3 Xb = cross(Yp, V); float y = u.y - P.z, x = u.x - 0.5; if (kind == 2) p = Yp * y * S * max(l, 0.58) + V * vy * y * S * 0.8 + Xb * x * S * P.y; else p = Yp * y * S + Xb * x * S;
+    if (mir < 0.0) u.x = 1.0 - u.x; N = Nz; side = mir;
+  }
+#endif
+  vO = vec4(yawed(octDec(vec2(float(b.w & 255u), float(b.w >> 8 & 255u)) / 127.5 - 1.0), cs), M5.x);
+  float g = gust(aI0.xz, uTime) * uWind.z * M6.z, tw1 = 6.2831853 * fract(rnd * 7.3 + aI2.z); vec3 om = vec3(sin(uTime * 1.9 + tw1), 0.0, sin(uTime * 2.3 + tw1 * 1.7)) * 0.022 * g * M6.w; vec3 now = root + p + cross(om, p) + limbSway(d.y, d.z, h, g, uTime);
+#ifdef CAPTURE
+  place(root + p); vN = N; vWorld = root + p; vCur = vPrv = vec4(1.0);
+#elif defined(SHADOW)
+  emit(now, now, N);
+#else
+  float g0 = gust(aI0.xz, uPrevTime) * uWind.z * M6.z; vec3 om0 = vec3(sin(uPrevTime * 1.9 + tw1), 0.0, sin(uPrevTime * 2.3 + tw1 * 1.7)) * 0.022 * g0 * M6.w, p0 = p + O; emit(now, root + p0 + cross(om0, p0) + limbSway(d.y, d.z, h, g0, uPrevTime), N);
+#endif
+  vT = T; vP = vec4(layer, h, side, strip); vU = vec4(u, across, cov); vH = vec4(hue, ao, M6.y, M6.x); vG = vec4(tw.rgb, aI2.y); if (aI1.w == 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+
+const DITHER = /* glsl */`
+flat in float vFade; float dn(float f) { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); }
+bool faded(float n) { return vFade < 0.9999 && (vFade > 0.0 ? n > vFade : n < -vFade); }
+#ifdef CAPTURE
+in vec3 vTile; flat in mat3 vTF; flat in float vTD; void clipTile() { if (abs(vTile.x) > 0.96 || abs(vTile.y) > 0.96) discard; }
+void capture(vec3 alb, vec3 n, float dz, float ao) { vec3 t = n * vTF; oA = vec4(sqrt(sat(alb)), 1.0); oB = vec4(t.xy * 0.5 + 0.5, sat((vTile.z + dz * vTD) * 0.5 + 0.5), ao); oC = vec4(0.0); }
+#endif
+`;
+const SAMPLE = /* glsl */`
+flat in vec4 vP; in vec4 vU; flat in vec4 vH; flat in vec4 vG;
+#ifdef FAR
+uniform sampler2DArray tFarA, tFarB; uniform mat4 projectionMatrix;
+#if defined(CONS) && !defined(CAPTURE) && !defined(SHADOW)
+layout(depth_any) out highp float gl_FragDepth;
+#endif
+#else
+uniform sampler2DArray tNearA, tNearB;
+#endif
+float gLod;
+// Coverage decides whether this pixel shows the leaf. Magnified edges are crisp; once leaves are smaller than a pixel the test becomes a coin toss with the right odds, which the temporal filter averages.
+vec4 leafTex(out vec4 m, float n, float bias) { vec2 gx = dFdx(vU.xy) * bias, gy = dFdy(vU.xy) * bias; vec4 a;
+#ifdef FAR
+  const float sz = 128.0; vec3 q = vec3(vU.xy, vP.x); a = textureGrad(tFarA, q, gx, gy); m = textureGrad(tFarB, q, gx, gy);
+#else
+  const float sz = 256.0; float front = gl_FrontFacing ? 0.0 : 1.0; if (vP.z < 0.0) front = 1.0 - front; vec3 q = vec3(vU.xy, vP.x + front); a = textureGrad(tNearA, q, gx, gy); m = textureGrad(tNearB, q, gx, gy);
+#endif
+  gLod = log2(max(max(length(gx), length(gy)) * sz, 1e-4)); float k = sat(gLod * 0.7), sharp = sat((a.a - 0.5) / max(fwidth(a.a), 1e-3) + 0.5), cov = mix(sharp, a.a, k); if (cov <= mix(0.5, n, k)) discard; return a; }
+`;
+export const LEAF_F = SAMPLE + DITHER + /* glsl */`in vec3 vT; flat in vec4 vO;
+void main() {
+#ifdef CAPTURE
+  clipTile(); float n = 0.5;
+#else
+  float n = dn(uFrameNo); if (faded(n)) discard; n = fract(n * 13.7 + 0.31 + vP.x * 0.618);
+#endif
+#ifndef FAR
+  if (vP.w > 0.5) { if (vU.w < 0.98 && n > vU.w) discard; vec3 S = normalize(vT), V = normalize(vN); float x = clamp(vU.z, -1.0, 1.0); vec3 N = normalize(S * x + V * sqrt(1.0 - x * x)); vec3 c = mix(vG.rgb, vG.rgb * vec3(0.95, 1.25, 0.6), 0.25);
+#ifdef CAPTURE
+    capture(c, N, 0.0, vH.y);
+#else
+    writeG(c, N, 0.8, 0.0, 0.0, 0.0, vH.y);
+#endif
+    return; }
+#endif
+  vec4 m, a = leafTex(m, n, 0.7071); m /= max(a.a, 1e-3); vec3 c = a.rgb / max(a.a, 1e-3); c *= c; vec3 N = normalize(vN), T = normalize(vT - N * dot(N, vT)), B = cross(N, T) * vP.z;
+#ifndef FAR
+  if (gl_FrontFacing != (vP.z > 0.0)) N = -N; float tr = m.z, ao = mix(1.0, m.w, 0.85), many = 0.02;
+#else
+  float tr = vG.y, ao = m.w, dz = (m.z - 0.5) * vG.x, many = vG.z;
+#endif
+  vec2 t = m.xy * 2.0 - 1.0; vec3 nn = normalize(normalize(T * t.x + B * t.y + N * sqrt(max(0.04, 1.0 - dot(t, t)))) + vO.xyz * vO.w); float hue = vH.x; c *= vec3(1.0 + 0.26 * hue, 1.0 + 0.13 * hue, 1.0 - 0.12 * hue) * vG.w;
+#ifdef CAPTURE
+#ifdef FAR
+  gl_FragDepth = gl_FragCoord.z + dz * vTD * projectionMatrix[2].z; capture(c, nn, dz, vH.y * ao);
+#else
+  capture(c, nn, 0.0, vH.y * ao);
+#endif
+#else
+#ifdef FAR
+  gl_FragDepth = projectionMatrix[3].z / max(1.0 / gl_FragCoord.w - dz, 0.05) - projectionMatrix[2].z;
+#endif
+  writeG(c, nn, fract(vH.w), floor(vH.w) + many, 1.0, tr * vH.z, vH.y * ao);
+#endif
+}`;
+export const LEAF_S = SAMPLE + DITHER + /* glsl */`out vec4 o; void main() { vec4 m;
+#ifdef FAR
+  leafTex(m, dn(0.0), 1.0); vec4 a = textureGrad(tFarA, vec3(vU.xy, vP.x), dFdx(vU.xy), dFdy(vU.xy)); gl_FragDepth = gl_FragCoord.z + ((m.z / max(a.a, 1e-3) - 0.5) * vG.x - 0.01) * projectionMatrix[2].z;
+#else
+  if (vP.w < 0.5) leafTex(m, dn(0.0), 1.0);
+#endif
+  o = vec4(1.0); }`;
+
+export const BARK_V = COMMON_V + /* glsl */`
+in vec3 position; in vec4 normal; in vec2 aUv; in vec4 aData; out vec4 vD; out vec2 vB; flat out float vLayer; flat out float vFade; out float vHt; out float vCov;
+void main() { treeIn(); vec2 cs = vec2(cos(aI0.w), sin(aI0.w)); vec3 sc = vec3(aI1.y, aI1.z, aI1.y), w = aI0.xyz + yawed(position * sc, cs), n = normalize(yawed(normal.xyz / sc, cs)); vec4 M6 = M(6); float h = max(0.0, position.y * sc.y); vFade = aI1.w; vD = aData; vB = aUv; vLayer = M(7).w; vHt = position.y; vCov = 1.0;
+#if !defined(SHADOW) && !defined(CAPTURE)
+  { float r = aData.w * 0.09 * sc.x, pw = uPix * length(uCam - w) * 0.55; if (r < pw && aData.w < 0.99) { w += n * (pw - r); vCov = r / pw; } }
+#endif
+#ifdef CAPTURE
+  place(w); vN = n; vWorld = w; vCur = vPrv = vec4(1.0);
+#elif defined(SHADOW)
+  float g = gust(aI0.xz, uTime) * uWind.z * M6.z; w += limbSway(aData.y, aData.z, h, g, uTime); emit(w, w, n);
+#else
+  float g = gust(aI0.xz, uTime) * uWind.z * M6.z, g0 = gust(aI0.xz, uPrevTime) * uWind.z * M6.z; emit(w + limbSway(aData.y, aData.z, h, g, uTime), w + limbSway(aData.y, aData.z, h, g0, uPrevTime), n);
+#endif
+}`;
+export const BARK_F = DITHER + /* glsl */`in vec4 vD; in vec2 vB; flat in float vLayer; in float vHt; in float vCov; uniform sampler2DArray tBarkA, tBarkB;
+void main() {
+#ifdef CAPTURE
+  clipTile();
+#else
+  float n = dn(uFrameNo); if (faded(n) || (vCov < 0.98 && fract(n * 13.7 + 0.31) > vCov)) discard;
+#endif
+  vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; vec4 a = texture(tBarkA, vec3(vB, vLayer), -0.5), b = texture(tBarkB, vec3(vB, vLayer), -0.5); vec3 c = a.rgb * a.rgb; vec2 t = (b.xy * 2.0 - 1.0) * (0.35 + 0.65 * vD.w); vec3 nn = perturb(N, vWorld, vB, vec3(t, sqrt(max(0.05, 1.0 - dot(t, t)))));
+  float foot = smoothstep(0.35, 0.0, vHt + 0.12 * (a.a - 0.5)); c = mix(c, vec3(0.055, 0.048, 0.038), foot * 0.45); float ao = vD.x * b.w * mix(1.0, 0.75, foot);
+#ifdef CAPTURE
+  capture(c, nn, 0.0, ao);
+#else
+  writeG(c, nn, b.z, 0.0, 0.0, 0.0, ao);
+#endif
+}`;
+export const BARK_S = /* glsl */`out vec4 o; void main() { o = vec4(1.0); }`;
+
+// ---- Impostors: one quad a tree, lit like everything else ------------------------------------------------------------------------------------------------------------
+export const IMP_V = /* glsl */`
+#ifdef SHADOW
+uniform float uFarS, uDeep, uMinR;
+#endif
+uniform float uPix; uniform vec4 uLod; uniform vec3 uSunDir; uniform sampler2D tImp; ${DRAW_ID} uniform highp sampler2D tTree; // x, y, z, yaw | impostor, width scale, height scale, how much sooner it changes levels | hue, value, seed, near distance factor
+flat out vec4 vK; flat out vec4 vW3; flat out vec4 vF; flat out vec3 vV; flat out vec4 vGm; flat out vec2 vCs; flat out vec2 vHu; out vec3 vPt; flat out vec4 vF2; flat out vec4 vG2;
+vec2 hemi(vec3 d) { d.y = max(d.y, 0.0); d /= abs(d.x) + abs(d.y) + abs(d.z); return vec2(d.x + d.z, d.x - d.z); }
+void main() {
+  int k = int(drawn() & 0xFFFFFu) + gl_InstanceID; ivec2 q = ivec2((k & 1023) * 3, k >> 10); vec4 aI0 = texelFetch(tTree, q, 0), aI1 = texelFetch(tTree, q + ivec2(1, 0), 0), aI2 = texelFetch(tTree, q + ivec2(2, 0), 0);
+  vec4 G = texelFetch(tImp, ivec2(0, int(aI1.x + 0.5)), 0); vG2 = texelFetch(tImp, ivec2(1, int(aI1.x + 0.5)), 0); vec3 sc = vec3(aI1.y, aI1.z, aI1.y); vec3 ctr = aI0.xyz + vec3(0.0, G.x * sc.y, 0.0); float d = max(0.0, length(uCam - ctr) - aI2.w) * aI1.w;
+#ifdef SHADOW
+  float t = (uFarS - d) / max(uFarS * 0.12, 1e-3); // shadows may take the flat stand-in much sooner than the eye does
+#else
+  float t = (uLod.z - d) / (uLod.z * 0.12);
+#endif
+ 
+  vec2 cs = vec2(cos(aI0.w), sin(aI0.w));
+#ifdef SHADOW
+  vec3 V = uSunDir; if (t > 0.5 || G.y * sc.x < uMinR) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+#else
+  vec3 V = normalize(uCam - ctr); if (t >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+#endif
+#ifdef SHADOW
+  vF.w = d < uLod.z ? uDeep * G.y * sc.x : 0.0; // where the eye still sees real leaves, let the light in a little before the crown shades itself
+#else
+  vF.w = t <= 0.0 ? 1.0 : -max(0.001, t);
+#endif
+  vec3 vl = vec3(V.x * cs.x - V.z * cs.y, V.y, V.x * cs.y + V.z * cs.x); vl = normalize(vl * vec3(1.0, 1.0, 1.0)); vec3 vh = normalize(vec3(vl.x, max(vl.y, 0.0), vl.z));
+  vec2 g = (hemi(vh) * 0.5 + 0.5) * ${(VIEWS - 1).toFixed(1)}, i = min(floor(g), vec2(${(VIEWS - 2).toFixed(1)})), f = g - i; vec3 w = f.x + f.y < 1.0 ? vec3(1.0 - f.x - f.y, f.x, f.y) : vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x); vec2 i0 = f.x + f.y < 1.0 ? i : i + 1.0, i1 = f.x + f.y < 1.0 ? i + vec2(1, 0) : i + vec2(1, 0), i2 = i + vec2(0, 1); if (f.x + f.y >= 1.0) { w = vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x); }
+  vK = vec4(i0, i1); vF.xy = i2; vF.z = aI1.x; vW3 = vec4(w, 0.0); vV = vl; vGm = G; vCs = cs; vHu = aI2.xy; vF2 = vec4(ctr, sc.y);
+  vec2 u = vec2(float(gl_VertexID == 1 || gl_VertexID == 2), float(gl_VertexID >= 2)) * 2.0 - 1.0; vec3 X = normalize(cross(vec3(0, 1, 0), V) + vec3(1e-5, 0, 0)), Y = cross(V, X); float hh = (G.z * length(V.xz) + G.y * abs(V.y)) * 1.0; vec3 off = X * u.x * G.y * sc.x + Y * u.y * hh * mix(sc.x, sc.y, length(V.xz));
+  vPt = vec3(off.x * cs.x - off.z * cs.y, off.y, off.x * cs.y + off.z * cs.x) / sc; vec3 wp = ctr + off + V * G.w * sc.x * 0.0; emit(wp, wp, V);
+}`;
+const IMP_COMMON = DITHER.replace('flat in float vFade;', '#define vFade vF.w\n').replace(/#ifdef CAPTURE[\s\S]*?#endif/, '') + /* glsl */`
+flat in vec4 vK; flat in vec4 vW3; flat in vec3 vV; flat in vec4 vGm; flat in vec2 vCs; flat in vec2 vHu; in vec3 vPt; flat in vec4 vF2; flat in vec4 vG2; uniform sampler2DArray tImpA, tImpB; uniform mat4 projectionMatrix;
+vec3 dirOf(vec2 i) { vec2 e = i / ${(VIEWS - 1).toFixed(1)} * 2.0 - 1.0; vec3 n = vec3(e.x + e.y, 0.0, e.x - e.y) * 0.5; n.y = 1.0 - abs(n.x) - abs(n.z); return normalize(n); }
+void view(vec2 id, float w, float lod, inout vec4 A, inout vec4 B, inout vec3 Ns, inout float D) { if (w < 0.004) return; vec3 d = dirOf(id), X = normalize(cross(vec3(0, 1, 0), d)), Y = cross(d, X); float hh = vGm.z * length(d.xz) + vGm.y * abs(d.y), dv = max(dot(vV, d), 0.35); vec3 p = vPt; vec2 q; vec4 b;
+  for (int k = 0; k < 2; k++) { q = clamp(vec2(dot(p, X) / vGm.y, dot(p, Y) / hh), -0.985, 0.985); b = textureLod(tImpB, vec3((id + q * 0.5 + 0.5) / ${VIEWS.toFixed(1)}, vF.z), lod); float a = textureLod(tImpA, vec3((id + q * 0.5 + 0.5) / ${VIEWS.toFixed(1)}, vF.z), lod).a; float z = (a > 0.02 ? b.z / a * 2.0 - 1.0 : 0.0) * vGm.w; p += vV * (z - dot(p, d)) / dv * step(0.02, a) * 0.8; }
+  q = clamp(vec2(dot(p, X) / vGm.y, dot(p, Y) / hh), -0.985, 0.985); vec3 c = vec3((id + q * 0.5 + 0.5) / ${VIEWS.toFixed(1)}, vF.z); vec4 a = textureLod(tImpA, c, lod); b = textureLod(tImpB, c, lod); A += a * w; B += b * w; D += w * a.a * dot(p, vV); vec2 t = b.xy / max(a.a, 0.02) * 2.0 - 1.0; Ns += w * a.a * (X * t.x + Y * t.y + d * sqrt(max(0.05, 1.0 - dot(t, t)))); }
+vec4 look3(out vec4 B, out vec3 Ns, out float D, out float lod) { vec2 g = fwidth(vPt.xz); lod = clamp(log2(max(length(fwidth(vPt)) * 0.7 / (vGm.y * 2.0) * ${TILE.toFixed(1)}, 0.5)) - 0.3, 0.0, 4.0); vec4 A = vec4(0.0); B = vec4(0.0); Ns = vec3(0.0); D = 0.0; view(vK.xy, vW3.x, lod, A, B, Ns, D); view(vK.zw, vW3.y, lod, A, B, Ns, D); view(vF.xy, vW3.z, lod, A, B, Ns, D); return A; }
+`;
+export const IMP_F = 'flat in vec4 vF;\n' + IMP_COMMON + /* glsl */`
+void main() { float n = dn(uFrameNo); if (faded(n)) discard; vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); n = fract(n * 13.7 + 0.31); if (A.a <= mix(0.5, n, 0.8)) discard; float k = 1.0 / A.a; vec3 c = A.rgb * k; c *= c; float ao = B.w * k; N = normalize(vec3(N.x * vCs.x + N.z * vCs.y, N.y, -N.x * vCs.y + N.z * vCs.x));
+  c *= vec3(1.0 + 0.26 * vHu.x, 1.0 + 0.13 * vHu.x, 1.0 - 0.12 * vHu.x) * vHu.y; gl_FragDepth = projectionMatrix[3].z / max(1.0 / gl_FragCoord.w - D * k * vF2.w, 0.05) - projectionMatrix[2].z; if (vPt.y < vG2.y) writeG(c, N, 0.85, 0.0, 0.0, 0.0, ao); else writeG(c, N, fract(vG2.w), floor(vG2.w) + 0.95, 1.0, vG2.x, ao); }`;
+export const IMP_S = 'flat in vec4 vF;\n' + IMP_COMMON + /* glsl */`out vec4 o; void main() { vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); if (A.a < 0.3 + 0.5 * dn(0.0)) discard; gl_FragDepth = gl_FragCoord.z + (D / A.a * vF2.w - 0.15 - vF.w) * projectionMatrix[2].z; o = vec4(1.0); }`;
+// Average the fine capture down to premultiplied texels, with the shade that clumps cast on one another. uT: x = samples in a tile, y = strength, zw = half width and depth of the box in metres.
+export const IMP_DOWN = /* glsl */`layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; in vec2 vUv; uniform sampler2D tA, tB; uniform float uK; uniform vec4 uT;
+void main() { ivec2 p = ivec2(gl_FragCoord.xy) * int(uK); vec4 a = vec4(0.0), b = vec4(0.0); int K = int(uK), W = int(uT.x); for (int y = 0; y < K; y++) for (int x = 0; x < K; x++) { vec4 s = texelFetch(tA, p + ivec2(x, y), 0); a += s; b += texelFetch(tB, p + ivec2(x, y), 0) * s.a; }
+  if (a.a > 0.0) { ivec2 t = p / W * W; float z = b.z / a.a, occ = 0.0; for (int i = 0; i < 16; i++) { float an = float(i) * 2.39996, r = 0.10 + 0.9 * (float(i) + 0.5) / 16.0; ivec2 q = clamp(p + K / 2 + ivec2(vec2(cos(an), sin(an)) * r * uT.x * 0.5 / uT.z), t, t + W - 1); if (texelFetch(tA, q, 0).a < 0.5) continue; float h = max(0.0, (texelFetch(tB, q, 0).z - z) * 2.0 * uT.w - 0.06); occ += h * h / (h * h + r * r); } b.w *= 1.0 - uT.y * occ / 16.0; }
+  oA = a / float(K * K); oB = b / float(K * K); }`;

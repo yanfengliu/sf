@@ -1,0 +1,63 @@
+import * as THREE from 'three';
+import { gMaterial, FLAG } from '../../../engine/materials.js';
+import { styleTexture } from './styles.js';
+
+// Up to this many landmarks get their own sun map: the engine's cascades stop at about 900 m and most of these are seen from further away.
+export const TILES = 24;
+export const sunU = { tLm: { value: null }, uLm: { value: Array.from({ length: TILES }, () => new THREE.Matrix4()) }, uLmP: { value: Array.from({ length: TILES }, () => new THREE.Vector4()) } };
+// Sunlight reaching a point according to its landmark's own map. uLmP: texel in metres, atlas texel, depth range, valid.
+export const LMSUN = /* glsl */`
+uniform highp sampler2DShadow tLm; uniform mat4 uLm[${TILES}]; uniform vec4 uLmP[${TILES}];
+float lmSun(int t, vec3 wp, vec3 N, vec3 L) {
+  if (t <= 0 || uLmP[t].w < 0.5) return 1.0; vec4 P = uLmP[t]; float nl = sat(dot(N, L)); vec3 s = (uLm[t] * vec4(wp + N * P.x * (1.0 + 1.4 * (1.0 - nl)), 1.0)).xyz; float a = 6.2831853 * ign(gl_FragCoord.xy, uFrameNo), z = s.z + P.x * 0.6 / P.z, o = 0.0; vec2 c = vec2(cos(a), sin(a)) * P.y;
+  o += texture(tLm, vec3(s.xy + c * 0.5, z)); o += texture(tLm, vec3(s.xy - c * 0.9, z)); c = vec2(-c.y, c.x); o += texture(tLm, vec3(s.xy + c * 1.3, z)); o += texture(tLm, vec3(s.xy - c * 1.6, z)); return o * 0.25; }
+`;
+const VERT = /* glsl */`
+in vec3 position; in vec4 normal; in vec2 uv; in vec4 aCol; in vec4 aTag;
+#ifndef SHADOW
+out vec4 vC; out vec2 vT; flat out vec4 vS; out float vA;
+#endif
+void main() {
+#ifndef SHADOW
+  vC = aCol; vT = uv; vS = aTag; vA = normal.w;
+#endif
+  emit(position, position, normal.xyz); }`;
+const FRAG = /* glsl */`
+in vec4 vC; in vec2 vT; flat in vec4 vS; in float vA; uniform sampler2D tSty; ${LMSUN}
+vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
+// Share of a filter window w, centred on x, that falls inside the slot [a, b] of a pattern with period 1. Flattens to the mean before it can beat against the pixel grid.
+float I(float x, float a, float b) { return floor(x) * (b - a) + clamp(fract(x), a, b) - a; }
+float cov(float x, float w, float a, float b) { if (b <= a) return 0.0; return mix((I(x + 0.5 * w, a, b) - I(x - 0.5 * w, a, b)) / w, b - a, smoothstep(0.55, 1.25, w)); }
+float bars(float x, float w, float t) { return cov(x + 0.5, w, 0.5 - 0.5 * t, 0.5 + 0.5 * t); }
+void main() {
+  vec3 N = normalize(vN), V = normalize(uCam - vWorld), L = uSunDir; int id = int(vS.x + 0.5); float seed = vS.z; vec2 dx = dFdx(vT), dy = dFdy(vT), fw = max(sqrt(dx * dx + dy * dy), vec2(1e-5)); vec3 wdx = dFdx(vWorld), wdy = dFdy(vWorld); float px = sqrt(max(dot(wdx, wdx), dot(wdy, wdy)));
+  vec4 t0 = texelFetch(tSty, ivec2(0, id), 0), W = texelFetch(tSty, ivec2(8, id), 0), J = texelFetch(tSty, ivec2(7, id), 0); int kind = int(t0.w + 0.5);
+  vec3 base = lin(vC.rgb), q3 = vWorld + seed * 13.7; float rough = vC.a, metal = 0.0, ao = vA, side = sat(1.0 - abs(N.y) * 1.3);
+  // Weather: broad tone changes, rain streaks down vertical faces, fine grain. Each fades out as it drops below a pixel.
+  float n1 = vnoise3(q3 * 0.085), n2 = vnoise3(q3 * vec3(0.75, 0.035, 0.75)), f2 = sat(1.4 - px * 0.9), f3 = sat(1.3 - px * 3.0); base *= 1.0 + W.x * (n1 * 1.3 - 0.65 + (vnoise3(q3 * 0.31) - 0.5) * sat(1.5 - px * 0.3));
+  base *= 1.0 - W.y * side * mix(0.4, smoothstep(0.35, 0.95, n2 * 0.75 + n1 * 0.35), f2); if (f3 > 0.0) base *= 1.0 + W.z * f3 * (vnoise3(q3 * 2.7) + vnoise3(q3 * 9.1) - 1.0);
+  float sun = lmSun(int(vS.y + 0.5), vWorld, N, L), lit = 1.0, night = 0.0; vec3 alb = base;
+  if (t0.x <= 0.0) {
+    if (J.z > 0.0 && kind != 8) { float j = 0.0; vec2 u = vT; if (kind == 5) u.x += 0.5 * J.x * mod(floor(u.y / J.y), 2.0) * step(fw.y / J.y, 0.4); if (J.x > 0.0) j = bars(u.x / J.x, fw.x / J.x, J.z / J.x); if (J.y > 0.0) j = 1.0 - (1.0 - j) * (1.0 - bars(u.y / J.y, fw.y / J.y, J.z / J.y));
+      if (kind == 5) { float b = hash12(floor(u / J.xy) + seed), k = sat(1.0 - 2.2 * max(fw.x / J.x, fw.y / J.y)); alb *= 1.0 + (b - 0.5) * 0.5 * k; alb = mix(alb, vec3(0.42, 0.39, 0.34) * (0.6 + 0.4 * lum(base) / 0.12), j * J.w); } else alb *= 1.0 - J.w * j; }
+    if (kind == 8) alb = mix(alb, vec3(0.5, 0.5, 0.48), 0.8 * bars(vT.y / J.y + W.w, fw.y / J.y, J.z / J.y) * cov(vT.x / J.x, fw.x / J.x, 0.0, J.w));
+    if (kind == 6) { metal = 0.35; rough = 0.05; }
+  } else {
+    vec4 O = texelFetch(tSty, ivec2(1, id), 0), B = texelFetch(tSty, ivec2(2, id), 0), G = texelFetch(tSty, ivec2(3, id), 0), F = texelFetch(tSty, ivec2(4, id), 0), R = texelFetch(tSty, ivec2(5, id), 0), Q = texelFetch(tSty, ivec2(6, id), 0);
+    vec3 T = normalize(vec3(N.z, 0.0, -N.x) + vec3(1e-6, 0.0, 0.0)), U = cross(N, T); vec3 v = vec3(dot(V, T), dot(V, U), max(dot(V, N), 0.06)), s = vec3(dot(L, T), dot(L, U), max(dot(L, N), 0.04)); vec2 c = t0.xy, vs = clamp(t0.z * v.xy / v.z / c, vec2(-1.0), vec2(1.0)), ss = clamp(-t0.z * s.xy / s.z / c, vec2(-1.0), vec2(1.0)); float yt = O.w;
+    if (F.w > 0.0) { float hw = 0.5 * (O.z - O.x), xr = clamp((fract(vT.x) - 0.5 * (O.x + O.z)) / hw, -1.0, 1.0); yt -= F.w * mix(1.0 - sqrt(1.0 - xr * xr), 0.2146, smoothstep(0.25, 0.8, fw.x)); }
+    vec4 A = vec4(O.xy, O.z, yt), g = vec4(max(A.xy, A.xy + vs), min(A.zw, A.zw + vs)), l = vec4(max(g.xy, A.xy + vs + ss), min(g.zw, A.zw + vs + ss));
+    float cO = cov(vT.x, fw.x, A.x, A.z) * cov(vT.y, fw.y, A.y, A.w), cG = cov(vT.x, fw.x, g.x, g.z) * cov(vT.y, fw.y, g.y, g.w), cL = cov(vT.x, fw.x, l.x, l.z) * cov(vT.y, fw.y, l.y, l.w); cG = min(cG, cO); cL = min(cL, cG); float rev = cO - cG;
+    // Back plane: glass rows, mullions, spandrel.
+    vec2 q = vT - vs, os = vec2(O.z - O.x, O.w - O.y), pn = B.xy / os, pq = (q - O.xy) * pn, pw = fw * pn, bt = B.zw / (c / pn); float m = 1.0 - (1.0 - bars(pq.x, pw.x, bt.x)) * (1.0 - bars(pq.y, pw.y, bt.y)), gr = R.x <= 0.0 && R.y >= 1.0 ? 1.0 : cov(q.y, fw.y, R.x, R.y), far = smoothstep(0.3, 0.9, max(fw.x, fw.y));
+    vec2 wid = floor(q) + vec2(seed * 3.1, seed * 1.7), pid = wid * 7.0 + floor(vec2(fract(q.x), fract(q.y)) * pn); float h = hash12(wid), hp = hash12(pid + 3.7); float gv = 0.9 * (1.0 - G.w) * (1.0 - G.w); vec3 glass = G.rgb * mix(1.0 + gv * (hp - 0.5), 1.0, far), blind = vec3(0.36, 0.34, 0.30) * (0.35 + 0.65 * hash12(wid + 9.1)); float bl = mix(step(1.0 - Q.x, h) * step(fract(q.y), 2.0) * smoothstep(0.0, 0.02, fract(q.y) - O.y - os.y * hash12(wid + 4.4) * 0.8), Q.x * 0.5, far); glass = mix(glass, mix(blind, vec3(0.2), far), bl * (1.0 - 0.75 * G.w));
+    vec3 back = mix(base * R.z, mix(glass, F.rgb, m), gr); float gl = cG * gr * (1.0 - m), wl = 1.0 - cO; vec3 cw = base * wl, cr = base * rev * 0.9, cb = back * cG; alb = cw + cr + cb;
+    vec2 rs = sign(v.xy) * s.xy / s.z; float rl = clamp(max(rs.x, rs.y), 0.0, 2.2) * 0.65, wA = lum(cw), wB = lum(cr), wC = lum(cb); lit = (wA + wB * rl + wC * (cG > 1e-4 ? cL / cG : 0.0)) / max(wA + wB + wC, 1e-5);
+    ao *= 1.0 - cO * 0.35 * sat(t0.z / (0.35 * min(os.x * c.x, os.y * c.y))); rough = mix(rough, mix(Q.w, 0.16, far * 0.7), gl); metal = G.w * gl + R.w * cG * (1.0 - gr);
+    vec2 tl = (vec2(hp, hash12(pid + 8.3)) - 0.5) * Q.z * (1.0 - far) * gl; N = normalize(N + T * tl.x + U * tl.y); night = cG * gr * (1.0 - m) * mix(step(1.0 - Q.y, hash12(wid + 21.0)), Q.y, far);
+  }
+  if (uNight > 0.01 && night > 0.0) { alb = mix(alb, vec3(0.9, 0.66, 0.4), night * 0.7); writeG(alb, N, rough, metal, 0.0, night * uNight * 0.9, ao); return; }
+  writeG(alb, N, rough, metal, ${FLAG.GLASS}.0, lit * sun, ao);
+}`;
+let mat = null;
+export const structure = () => { const t = styleTexture(); if (!mat) mat = gMaterial({ name: 'landmark', vert: VERT, frag: FRAG, uniforms: { tSty: { value: t }, ...sunU }, shadowSide: THREE.DoubleSide }); else mat.main.uniforms.tSty.value = t; return mat; };

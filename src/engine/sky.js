@@ -1,0 +1,105 @@
+import * as THREE from 'three';
+import { Pass, rt } from './common.js';
+
+// Physically based sky after Hillaire 2020: transmittance and multiple scattering tables, then a sky-view table.
+// Distances here are kilometres. The marine haze over the bay is extra Mie density with a low scale height.
+export const ATMOS = /* glsl */`
+const float RG = 6360.0, RT = 6460.0;
+// Per screen primary, integrated over the whole spectrum. The usual values are samples at 680, 550 and 440 nm; red then scatters too little and skies turn green.
+const vec3 RAY = vec3(7.09e-3, 13.76e-3, 33.1e-3), OZO = vec3(2.73e-3, 1.69e-3, 0.0);
+uniform float uMie, uMieH;
+vec2 raySphere(float r, float mu, float R) { float d = r * r * (mu * mu - 1.0) + R * R; if (d < 0.0) return vec2(-1.0); d = sqrt(d); return vec2(-r * mu - d, -r * mu + d); }
+const vec3 MIE = vec3(0.82, 1.0, 1.22); // fine haze scatters blue a little more than red
+void medium(float h, out vec3 sR, out vec3 sM, out vec3 ext) { float dR = exp(-max(h, 0.0) / 8.0), dM = exp(-max(h, 0.0) / uMieH) * uMie, dO = max(0.0, 1.0 - abs(h - 25.0) / 15.0); sR = RAY * dR; sM = 3.996e-3 * dM * MIE; ext = sR + 4.44e-3 * dM * MIE + OZO * dO; }
+vec2 trUV(float r, float mu) { float H = sqrt(RT * RT - RG * RG), rho = sqrt(max(0.0, r * r - RG * RG)), d = max(0.0, -r * mu + sqrt(max(0.0, r * r * (mu * mu - 1.0) + RT * RT))), a = RT - r, b = rho + H; return vec2((d - a) / (b - a), rho / H); }
+float phR(float c) { return 3.0 / (16.0 * PI) * (1.0 + c * c); }
+float phM(float c) { const float g = 0.80; float k = 3.0 / (8.0 * PI) * (1.0 - g * g) / (2.0 + g * g); return k * (1.0 + c * c) / pow(1.0 + g * g - 2.0 * g * c, 1.5); }
+`;
+const SKYUV = /* glsl */`
+// Sky-view mapping: azimuth from the sun, elevation squeezed towards the horizon.
+vec2 skyUV(vec3 d, vec3 s) { float el = asin(clamp(d.y, -1.0, 1.0)); float v = 0.5 + 0.5 * sign(el) * sqrt(abs(el) / (PI * 0.5)); float az = atan(d.z, d.x) - atan(s.z, s.x); return vec2(fract(az / (2.0 * PI)), v); }
+`;
+export const SKY_SAMPLE = SKYUV + /* glsl */`
+uniform sampler2D tSky; uniform vec3 uSun, uSunCol; uniform float uSunE;
+// Film and camera sensors record a deeper blue than the bare spectrum gives; away from the hazy horizon the visible sky gets that extra depth.
+vec3 skyRadiance(vec3 d) { vec3 c = textureLod(tSky, skyUV(d, uSun), 0.0).rgb * uSunE; float k = smoothstep(0.0, 0.32, d.y); return max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + 0.36 * k) * mix(vec3(1.0), vec3(1.04, 0.95, 1.07), k), 0.0); }
+vec3 aureole(vec3 d) { float a = degrees(acos(clamp(dot(d, uSun), -1.0, 1.0))); return uSunCol * vec3(0.96, 1.0, 1.06) * (9.0 * exp(-a / 0.55) + 0.9 * exp(-a / 2.2) + 0.10 * exp(-a / 7.0)) * smoothstep(-0.02, 0.01, d.y); } // scattered forward by haze and by the lens
+`;
+// Closed-form aerial perspective for low altitudes: exponential media integrated along the segment, sunlight constant.
+export const AERIAL = /* glsl */`
+uniform vec4 uHazeR, uHazeM; uniform vec3 uHazeAmb, uHazeSun, uHazeDir; uniform vec4 uFogLayer;
+float optLen(float h0, float dy, float d, float H) { float a = h0 / H, k = dy * d / H; return exp(-max(a, -2.0)) * d * (abs(k) < 1e-3 ? 1.0 - 0.5 * k : (1.0 - exp(-k)) / k); }
+void aerial(vec3 cam, vec3 dir, float dist, out vec3 ins, out vec3 tr) {
+  float lR = optLen(cam.y, dir.y, dist, uHazeR.w), lM = optLen(cam.y, dir.y, dist, uHazeM.w);
+  vec3 tauR = uHazeR.rgb * lR, tauM = uHazeM.rgb * lM, tau = tauR + tauM; tr = exp(-tau);
+  float c = dot(dir, uHazeDir); const float g = 0.76; float pR = 3.0 / (16.0 * PI) * (1.0 + c * c), pM = 3.0 / (8.0 * PI) * (1.0 - g * g) / (2.0 + g * g) * (1.0 + c * c) / pow(1.0 + g * g - 2.0 * g * c, 1.5);
+  vec3 src = (tauR * (pR * uHazeSun + uHazeAmb) + tauM * 0.92 * (pM * uHazeSun + uHazeAmb)) / max(tau, vec3(1e-7));
+  ins = src * (1.0 - tr);
+}
+`;
+const half = (h) => { const s = h >> 15 ? -1 : 1, e = (h >> 10) & 31, f = h & 1023; return e === 0 ? s * f * 2 ** -24 : e === 31 ? 0 : s * (1 + f / 1024) * 2 ** (e - 15); };
+
+const TINT = [1.2, 1.02, 0.87];
+export class Sky {
+  constructor(renderer) {
+    this.r = renderer; this.sun = new THREE.Vector3(0, 1, 0); this.E = 20; // solar irradiance in scene units
+    this.mie = 6; this.mieH = 0.9; this.dirty = true;
+    const f = { type: THREE.HalfFloatType };
+    this.tT = rt(256, 64, f); this.tM = rt(32, 32, f); this.tS = rt(384, 192, f); this.tS.texture.wrapS = THREE.RepeatWrapping;
+    this.env = rt(512, 256, { mips: true }); this.env.texture.wrapS = THREE.RepeatWrapping;
+    const u = this.u = { uMie: { value: 1 }, uMieH: { value: 1.2 }, uSun: { value: this.sun }, tTr: { value: this.tT.texture }, tMs: { value: this.tM.texture }, tSky: { value: this.tS.texture }, uSunE: { value: this.E }, uSunCol: { value: new THREE.Vector3() }, uAlt: { value: 0.08 }, uTime: { value: 0 }, uCloud: { value: 0.12 }, uCloudAt: { value: new THREE.Vector2(130, -340) } };
+    this.pT = new Pass(ATMOS + `in vec2 vUv; out vec4 o; void main() { float H = sqrt(RT*RT-RG*RG), rho = H * vUv.y, r = sqrt(rho*rho+RG*RG), a = RT - r, b = rho + H, d = a + vUv.x * (b - a), mu = d == 0.0 ? 1.0 : clamp((H*H - rho*rho - d*d) / (2.0*r*d), -1.0, 1.0);
+      vec3 tau = vec3(0); float L = max(0.0, raySphere(r, mu, RT).y); for (int i = 0; i < 48; i++) { float t = (float(i) + 0.5) / 48.0 * L; float rr = sqrt(r*r + t*t + 2.0*r*mu*t); vec3 a1, e, m; medium(rr - RG, a1, m, e); tau += e * L / 48.0; } o = vec4(exp(-tau), 1.0); }`, u, { name: 'transmittance' });
+    this.pM = new Pass(ATMOS + `in vec2 vUv; out vec4 o; uniform sampler2D tTr; void main() { float mus = vUv.x * 2.0 - 1.0, r = RG + 0.01 + vUv.y * (RT - RG - 0.02); vec3 L2 = vec3(0), F = vec3(0); vec3 sd = vec3(sqrt(max(0.0, 1.0-mus*mus)), mus, 0.0);
+      for (int i = 0; i < 64; i++) { float ct = 1.0 - 2.0 * (float(i) + 0.5) / 64.0, st = sqrt(1.0 - ct*ct), ph = 2.399963 * float(i); vec3 d = vec3(st*cos(ph), ct, st*sin(ph)); vec2 g = raySphere(r, d.y, RG), tp = raySphere(r, d.y, RT); bool hit = g.x > 0.0; float D = hit ? g.x : tp.y; vec3 T = vec3(1), l = vec3(0), f = vec3(0);
+        for (int k = 0; k < 20; k++) { float dt = D / 20.0, t = (float(k) + 0.3) * dt; vec3 p = vec3(0, r, 0) + d * t; float rr = length(p); vec3 sR, ex; vec3 sM; medium(rr - RG, sR, sM, ex); vec3 sc = sR + sM, Tr = exp(-ex * dt); float ms = dot(p / rr, sd); vec2 gg = raySphere(rr, ms, RG); vec3 ts = gg.x > 0.0 ? vec3(0) : textureLod(tTr, trUV(rr, ms), 0.0).rgb; vec3 S = sc * ts / (4.0*PI); l += T * (S - S*Tr) / max(ex, 1e-7); f += T * (sc - sc*Tr) / max(ex, 1e-7); T *= Tr; }
+        if (hit) { vec3 p = vec3(0, r, 0) + d * D; vec3 n = normalize(p); float ms = dot(n, sd); l += T * textureLod(tTr, trUV(RG, ms), 0.0).rgb * max(ms, 0.0) * 0.18 / PI; } L2 += l / 64.0; F += f / 64.0; } o = vec4(L2 / (1.0 - F), 1.0); }`, u, { name: 'multiscatter' });
+    this.pS = new Pass(ATMOS + `in vec2 vUv; out vec4 o; uniform sampler2D tTr, tMs; uniform vec3 uSun; uniform float uAlt; void main() { float a = vUv.y * 2.0 - 1.0, el = sign(a) * a * a * PI * 0.5, az = vUv.x * 2.0 * PI; float se = uSun.y; vec3 s = vec3(sqrt(max(0.0, 1.0 - se*se)), se, 0.0), d = vec3(cos(el)*cos(az), sin(el), cos(el)*sin(az)); float r = RG + uAlt; vec2 g = raySphere(r, d.y, RG), tp = raySphere(r, d.y, RT); bool hit = g.x > 0.0; float D = hit ? g.x : tp.y, c = dot(d, s); vec3 T = vec3(1), l = vec3(0); float tPrev = 0.0;
+        for (int k = 0; k < 40; k++) { float x = (float(k) + 1.0) / 40.0, t1 = D * x * x, dt = t1 - tPrev, t = tPrev + dt * 0.4; tPrev = t1; vec3 p = vec3(0, r, 0) + d * t; float rr = length(p); vec3 sR, ex; vec3 sM; medium(rr - RG, sR, sM, ex); vec3 Tr = exp(-ex * dt); float ms = dot(p / rr, s); vec2 gg = raySphere(rr, ms, RG); vec3 ts = gg.x > 0.0 ? vec3(0) : textureLod(tTr, trUV(rr, ms), 0.0).rgb; vec3 m = textureLod(tMs, vec2(ms * 0.5 + 0.5, (rr - RG) / (RT - RG)), 0.0).rgb; vec3 S = ts * (sR * phR(c) + sM * phM(c)) + m * (sR + sM); l += T * (S - S*Tr) / max(ex, 1e-7); T *= Tr; }
+        if (hit) { float ms = s.y; l += T * textureLod(tTr, trUV(RG, ms), 0.0).rgb * max(ms, 0.0) * 0.06 / PI; } o = vec4(l, 1.0); }`, u, { name: 'skyview' });
+    this.CLOUDS = CLOUDS;
+    this.pE = new Pass(SKY_SAMPLE + CLOUDS + `in vec2 vUv; out vec4 o; void main() { float az = vUv.x * 2.0 * PI, el = (vUv.y - 0.5) * PI; vec3 d = vec3(cos(el)*cos(az), sin(el), cos(el)*sin(az)); vec3 c = skyRadiance(vec3(d.x, max(d.y, 0.004), d.z)); if (d.y > 0.0) c = clouds(c, d); o = vec4(c, 1.0); }`, u, { name: 'env' });
+    this.sh = Array.from({ length: 9 }, () => new THREE.Vector3()); this.sunCol = u.uSunCol.value; this.haze = { uHazeR: { value: new THREE.Vector4() }, uHazeM: { value: new THREE.Vector4() }, uHazeAmb: { value: new THREE.Vector3() }, uHazeSun: { value: new THREE.Vector3() }, uHazeDir: { value: this.sun }, uFogLayer: { value: new THREE.Vector4() } };
+  }
+  setSun(v) { if (this.sun.distanceToSquared(v) > 1e-10) { this.sun.copy(v); this.dirty = true; } }
+  update() {
+    if (!this.dirty) return; this.dirty = false; const r = this.r, u = this.u; u.uMie.value = this.mie; u.uMieH.value = this.mieH; u.uSunE.value = this.E;
+    this.pT.render(r, this.tT); this.pM.render(r, this.tM); this.pS.render(r, this.tS);
+    // Sunlight at ground level through the transmittance table.
+    const rd = (t, x, y, w = 1, h = 1) => { const b = new Uint16Array(w * h * 4); r.readRenderTargetPixels(t, x, y, w, h, b); return Float32Array.from(b, half); };
+    const RG = 6360, RT = 6460, rr = RG + 0.05, mu = this.sun.y, H = Math.sqrt(RT * RT - RG * RG), rho = Math.sqrt(rr * rr - RG * RG), d = -rr * mu + Math.sqrt(rr * rr * (mu * mu - 1) + RT * RT), a = RT - rr, x = (d - a) / (rho + H - a), y = rho / H;
+    const px = rd(this.tT, Math.min(255, Math.max(0, Math.floor(x * 256))), Math.min(63, Math.floor(y * 64))), vis = THREE.MathUtils.smoothstep(mu, -0.012, 0.006);
+    this.sunCol.set(px[0], px[1], px[2]).multiplyScalar(this.E * vis);
+    this.pE.render(r, this.env); this.integrate(rd(this.tS, 0, 0, 384, 192));
+    const amb = this.avgUp, s = 1e-3; // per metre
+    this.haze.uHazeR.value.set(7.09e-3 * s, 13.76e-3 * s, 33.1e-3 * s, 8000); const m = 4.44e-3 * s * this.mie; this.haze.uHazeM.value.set(m * 0.82, m, m * 1.22, this.mieH * 1000);
+    this.haze.uHazeSun.value.copy(this.sunCol); this.haze.uHazeAmb.value.copy(amb).multiplyScalar(0.19);
+  }
+  // Light on shaded surfaces is a little warmer than the sky model alone gives: measured shade in photographs sits near 11,000 K, the model's near 14,500 K.
+  // Project the sky onto order-2 spherical harmonics (irradiance form) for ambient light.
+  integrate(p) {
+    const W = 384, Hh = 192, sh = this.sh, sa = Math.atan2(this.sun.z, this.sun.x); sh.forEach(v => v.set(0, 0, 0)); let E = new THREE.Vector3();
+    for (let j = Hh / 2; j < Hh; j += 2) for (let i = 0; i < W; i += 4) {
+      const a = (j + 0.5) / Hh * 2 - 1, el = a * a * Math.PI / 2, a2 = (j + 2) / Hh * 2 - 1, a1 = j / Hh * 2 - 1, dO = (Math.sin(a2 * a2 * Math.PI / 2) - Math.sin(a1 * a1 * Math.PI / 2)) * (2 * Math.PI * 4 / W), az = (i + 0.5) / W * 2 * Math.PI + sa;
+      const x = Math.cos(el) * Math.cos(az), y = Math.sin(el), z = Math.cos(el) * Math.sin(az), k = (j * W + i) * 4, c = [p[k], p[k + 1], p[k + 2]].map(v => v * this.E * dO), q = c.map((v, i) => v * TINT[i]);
+      const b = [0.282095, 0.488603 * y, 0.488603 * z, 0.488603 * x, 1.092548 * x * y, 1.092548 * y * z, 0.315392 * (3 * z * z - 1), 1.092548 * x * z, 0.546274 * (x * x - y * y)];
+      for (let n = 0; n < 9; n++) { sh[n].x += q[0] * b[n]; sh[n].y += q[1] * b[n]; sh[n].z += q[2] * b[n]; } E.x += c[0] * y; E.y += c[1] * y; E.z += c[2] * y;
+    }
+    this.avgUp = E.clone(); this.irrUp = E; // horizontal irradiance from the sky dome
+  }
+}
+// High ice cloud: a thin sheet nine kilometres up over a round earth, drawn out into fibres by the wind, never opaque. Below it the summer fog bank that waits off the Golden Gate.
+const CLOUDS = /* glsl */`
+uniform float uTime, uCloud; uniform vec2 uCloudAt;
+float cfbm(vec2 p, float fade) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * mix(0.5, vnoise(p), fade); p = mat2(1.7, 1.05, -1.05, 1.7) * p + 9.7; a *= 0.52; } return s; }
+vec3 clouds(vec3 sky, vec3 d) {
+  if (d.y < 0.002) return sky; float mu = max(dot(d, uSun), 0.0), b = d.y * 6371.0, t = -b + sqrt(b * b + 2.0 * 6371.0 * 9.0 + 81.0); vec2 q = mat2(0.34, 0.94, -0.94, 0.34) * (d.xz * t) + vec2(uTime * 0.012, 0.0) + uCloudAt;
+  // A few loose groups, each combed in its own direction; most of the sky stays clear.
+  float near = 1.0 / (1.0 + t * t * 0.0005), group = cfbm(q * 0.026 + 2.3, 1.0); vec2 w = vec2(vnoise(q * 0.017 + 1.7), vnoise(q * 0.017 + 8.3)) + 0.5 * vec2(vnoise(q * 0.047 + 4.1), vnoise(q * 0.047 + 6.9)) - 0.75, f = q + w * vec2(22.0, 26.0);
+  float broad = cfbm(vec2(f.x * 0.060, f.y * 0.26) + 5.0, 1.0), fib = cfbm(vec2(f.x * 0.11, f.y * 1.2) + 3.0, near), hair = cfbm(vec2(f.x * 0.30, f.y * 5.0), near * near);
+  float c = smoothstep(0.60 - uCloud * 0.5, 0.88 - uCloud * 0.5, group) * smoothstep(0.34, 0.80, broad * 0.62 + fib * 0.38) * (0.5 + hair); c = clamp(c, 0.0, 1.0) * 0.62 * smoothstep(0.015, 0.20, d.y);
+  sky = mix(sky, uSunCol * vec3(1.0, 1.045, 1.12) * (0.050 + 0.10 * pow(mu, 7.0)) + sky * 0.75, c);
+  float az = atan(d.z, d.x), sea = smoothstep(-0.25, -0.62, d.x / max(length(d.xz), 1e-4)) ; float top = 0.020 + 0.020 * cfbm(vec2(az * 9.0 + uTime * 0.0004, 3.0), 1.0) + 0.006 * cfbm(vec2(az * 60.0, d.y * 160.0 + 7.0), 1.0);
+  float bank = sea * smoothstep(top, top - 0.013, d.y); return mix(sky, uSunCol * (0.040 + 0.05 * pow(mu, 6.0)) + sky * 0.45, bank * 0.72);
+}
+`;

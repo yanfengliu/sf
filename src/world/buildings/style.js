@@ -1,0 +1,41 @@
+// What a San Francisco house of a given age, size and use looks like. Everything is drawn from the building's own seed, so it never changes between visits.
+import { MAT, rng } from './geo.js';
+import { shade } from './parts.js';
+
+const hex = s => [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16));
+const pick = (R, list) => list[Math.floor(R() * list.length)];
+const weighted = (R, o) => { const e = Object.entries(o), t = e.reduce((a, [, w]) => a + w, 0); let x = R() * t; for (const [k, w] of e) if ((x -= w) < 0) return k; return e[0][0]; };
+const PAINT = { // body colours by era, in the proportions seen across Telegraph and Russian Hill: a good third white, then creams and greys, a little yellow, pink and blue, a few very dark
+  old: 'F4F3EE F4F3EE EFEEE8 EDEBE4 F1EDE0 EFE9D8 E9E0C8 E8DEC4 E8D6A2 DBC7A0 D8CDB4 D6D2C6 C6BFAC BFC6C9 B2BDC6 A3ACAC CDD0C8 BFC7B0 E6CDBE DDBCAA A8705E 7E5248 76838E 525B64 5E554D DCD9CF E4E4DF C9C7BE'.split(' '),
+  marina: 'F5F4EF F5F4EF F2F0EA F0EADA EFE7D6 EBE0C6 EADCC0 E8D6AE E6CF9A E1C8A8 E6D0BE DDBCA8 EEE2D8 D8DACB CAD2CE BCC7D0 DAD6CC C9C3B6 ADA598 ECE9E0 D2AE88 E2E2DC'.split(' '),
+  mid: 'EDEBE4 E9E7E0 DAD4C6 C9C1AF BBB2A2 A99E8E 918A7D D8C9A8 CDB996 C2C6C4 A2A7A5 807B73 E0D7C4 C0A287 6E6055 DDD9CE'.split(' '),
+  modern: 'F0EFEB F0EFEB DCDAD4 B9B6AE 8B8D8C 5B5E60 3B3E41 2E3033 C2AA88 D4D7D8 77838A E6E3DA'.split(' '),
+};
+const WHITES = ['F3F0E7', 'EFE9DA', 'F6F4EE', 'EAE3D2', 'E6E2D8'], SASH = ['F1EEE5', 'F1EEE5', 'EDE6D5', '2E3230', '3B2F28', '4A5250', '26302C', '5B2E26'], ACCENT = ['2F6F68', '8E3A2C', '39505E', '6B2F2A', '2F4F3C', '7A5A3A', '4A4F5C', '96513A', '3E3A36'], DOORS = ['3A2A20', '5A3A25', '7A5233', '26302E', '6B1F1C', '1F2C3A', 'E8E2D4', '2A2A2A', '8A6A44'];
+
+export function styleOf(r) {
+  const R = rng(r.seed * 7919 + 13), o = r.o2 || {}, year = o.year || r.year || (r.area > 420 ? 1927 : [1908, 1912, 1924, 1937, 1955][Math.floor(R() * 5)]), big = r.area > 430 || r.un >= 9 || r.h > 17.5;
+  let kind = o.kind || (big ? (year < 1945 ? 'apartment' : year < 1985 ? 'slab' : 'modern') : year < 1922 ? 'edwardian' : year < 1945 ? 'marina' : year < 1983 ? 'mid' : 'modern'); if (!o.kind && kind === 'edwardian' && R() < 0.16) kind = 'marina';
+  const st = { kind, year, big, R, seed: r.seed }, white = hex(pick(R, WHITES)); const old = kind === 'edwardian', pal = old ? PAINT.old : kind === 'marina' || kind === 'apartment' ? PAINT.marina : kind === 'modern' ? PAINT.modern : PAINT.mid;
+  st.wallCol = o.wall ? hex(o.wall) : shade(hex(pick(R, pal)), 0.94 + R() * 0.08); st.trimCol = o.trim ? hex(o.trim) : R() < 0.78 ? white : shade(st.wallCol, 0.8 + R() * 0.12); st.sash = o.sash ? hex(o.sash) : hex(pick(R, SASH));
+  st.sideCol = o.side ? hex(o.side) : R() < 0.72 ? shade(st.wallCol, 0.97) : shade(hex(pick(R, PAINT.mid)), 0.95); st.doorCol = o.door ? hex(o.door) : hex(pick(R, DOORS)); st.doorKind = Math.floor(R() * 4); st.stepCol = R() < 0.5 ? [188, 182, 170] : [150, 98, 78];
+  st.garKind = Math.floor(R() * 5); st.garCol = R() < 0.62 ? shade(st.trimCol, 0.94) : R() < 0.5 ? shade(st.wallCol, 0.9) : hex(pick(R, ['6B4A30', '7F5A3A', '4B3A2E', '3A3C3E'])); st.garTrim = kind !== 'modern'; st.porchCol = shade(st.wallCol, 1.02); st.baseCol = R() < 0.75 ? st.wallCol : shade(st.wallCol, 0.86); st.belt = true; st.railCol = R() < 0.75 ? [32, 33, 35] : shade(st.trimCol, 0.95);
+  const W = st.win = { trimCol: st.trimCol, sashCol: st.sash, depth: 0.08, nx: 1, ny: 1, lx: 1, ly: 1, head: 1, sill: true, trim: 0.11 };
+  if (old) {
+    st.wallMat = R() < 0.62 ? MAT.SIDING : MAT.STUCCO; st.board = 1 + Math.floor(R() * 3); st.fh = 3.25; st.gh = 2.85; st.winW = 0.84; st.winH = 1.78; st.sillH = 0.72; st.gap = 0.95; st.op = 'dh'; W.trim = 0.12 + R() * 0.04; W.head = R() < 0.6 ? 2 : 1; W.nx = R() < 0.25 ? 2 : 1; st.cornice = weighted(R, { bracket: 5, dentil: 4, plain: 2 }); st.parapet = 0.25; st.entryTrim = R() < 0.7; st.entryArch = !st.entryTrim && R() < 0.5; st.bay = 'angled'; st.corner = st.wallMat === MAT.SIDING; st.baseMat = R() < 0.6 ? MAT.STUCCO : st.wallMat;
+    if (!o.trim && R() < 0.5) { const a = hex(pick(R, ACCENT)); W.sashCol = st.sash = a; W.trim = 0.075; W.trimCol = a; W.head = 1; W.revealCol = a; st.accent = a; if (R() < 0.45) st.garCol = a; }
+  } else if (kind === 'marina') {
+    st.wallMat = MAT.STUCCO; st.fh = 3.0; st.gh = 2.7; st.winW = 0.78; st.winH = 1.5; st.sillH = 0.82; st.gap = 0.8; st.op = R() < 0.55 ? 'cas' : 'dh'; const div = R(); W.nx = div < 0.65 ? 2 : 1; W.ny = div < 0.65 ? (st.op === 'cas' ? 4 : 2) : 1; W.trim = R() < 0.5 ? 0 : 0.09; W.depth = W.trim ? 0.07 : 0.13; W.revealMat = W.trim ? MAT.TRIM : MAT.STUCCO; W.revealCol = W.trim ? st.trimCol : st.wallCol; st.big = 'tri'; st.cornice = weighted(R, { tile: 5, step: 3, mold: 3 }); st.parapet = 0.55; st.entryArch = R() < 0.6; st.baseMat = MAT.STUCCO; st.balconet = R() < 0.4; st.tileCol = hex(pick(R, ['A5573A', 'B06544', '96492F', '8C5A44']));
+  } else if (kind === 'apartment') {
+    const brick = o.brick ?? R() < 0.3; st.wallMat = brick ? MAT.BRICK : MAT.STUCCO; if (brick) { st.wallCol = o.wall ? st.wallCol : hex(pick(R, ['87513F', '96604B', 'A67660', '7A4B3D', 'B58F75', 'A08672'])); st.sideCol = shade(st.wallCol, 0.95); st.baseCol = hex('CFC5B0'); } st.fh = 2.95; st.gh = 3.5; st.winW = 0.92; st.winH = 1.62; st.sillH = 0.78; st.gap = 1.7; st.pair = R() < 0.55; st.op = 'dh'; W.trim = brick ? 0 : 0.1; W.depth = 0.12; W.revealMat = brick ? MAT.BRICK : MAT.TRIM; W.revealCol = brick ? st.wallCol : st.trimCol; W.nx = R() < 0.4 ? 3 : 1; st.cornice = weighted(R, { bracket: 3, dentil: 4, mold: 3, tile: 1 }); st.parapet = 0.7; st.entryArch = R() < 0.4; st.entryTrim = !st.entryArch; st.baseMat = MAT.STONE; st.escape = r.un >= 4 && R() < 0.62; st.tileCol = hex('A5573A'); st.bay = 'angled';
+  } else if (kind === 'mid' || kind === 'slab') {
+    st.wallMat = kind === 'slab' && R() < 0.45 ? MAT.CONCRETE : MAT.STUCCO; st.fh = 2.72; st.gh = 2.55; st.winW = 1.9; st.winH = 1.28; st.sillH = 0.92; st.gap = 1.5; st.op = 'sl'; W.trim = 0; W.depth = 0.06; W.sashCol = st.sash = R() < 0.6 ? [196, 198, 198] : hex(pick(R, ['4A4038', '2E2E2E', 'F0EEE6'])); W.revealMat = MAT.STUCCO; W.revealCol = st.wallCol; W.stile = 0.05; st.cornice = weighted(R, { coping: 6, eave: 3 }); st.parapet = 0.22; st.balcony = o.balcony || (R() < (kind === 'slab' ? 0.7 : 0.35) ? pick(R, ['bars', 'bars', 'solid']) : null); st.baseMat = R() < 0.35 ? MAT.STONE : MAT.STUCCO; st.belt = false; st.garTrim = false;
+  } else {
+    st.wallMat = weighted(R, { [MAT.STUCCO]: 6, [MAT.WOOD]: 2, [MAT.SIDING]: 1.5, [MAT.CONCRETE]: 1.5 }) * 1; if (st.wallMat === MAT.WOOD) st.wallCol = o.wall ? st.wallCol : hex(pick(R, ['8A5F3E', '9C7049', '6F4F38'])); st.fh = 3.0; st.gh = 2.75; st.winW = 2.2; st.winH = 2.0; st.sillH = 0.45; st.gap = 0.9; st.op = 'fx'; W.trim = 0; W.depth = 0.1; W.sashCol = st.sash = hex(pick(R, ['2A2C2E', '34383A', '55585A', 'C9CACA'])); W.revealMat = MAT.METAL; W.revealCol = st.sash; W.mull = 1.25; st.cornice = 'coping'; st.parapet = 0.3; st.balcony = R() < 0.55 ? 'glass' : null; st.baseMat = R() < 0.3 ? MAT.CONCRETE : st.wallMat; st.belt = false;
+  }
+  for (const k of ['wallMat', 'op', 'winW', 'winH', 'sillH', 'gap', 'fh', 'gh', 'cornice', 'parapet', 'balcony', 'escape', 'entryArch', 'bays', 'board']) if (o[k] !== undefined) st[k] = o[k]; if (o.win) Object.assign(W, o.win); if (o.tileCol) st.tileCol = hex(o.tileCol); if (o.gar) st.garCol = hex(o.gar); if (o.roof) st.roofCol = hex(o.roof); if (o.timber) st.timber = hex(o.timber); if (o.pergola) st.pergola = hex(o.pergola); W.sashCol = st.sash; if (o.trim) W.trimCol = W.revealCol = st.trimCol; if (o.kind && o.wallMat !== undefined) st.sideMat0 = o.wallMat;
+  st.sideMat = o.sideMat ?? st.sideMat0 ?? (old ? (R() < 0.75 ? MAT.SIDING : MAT.STUCCO) : st.wallMat === MAT.WOOD || st.wallMat === MAT.BRICK ? MAT.STUCCO : st.wallMat); st.roofKind = r.rc[0] + r.rc[1] + r.rc[2] > 540 ? MAT.MEMBRANE : MAT.GRAVEL; return st;
+}
+
+// A side wall that rises over the neighbour's roof: about half of them have a few windows up there. Used by the detailed houses and by the light ones, so both agree.
+export const sideLights = (r, i, over, length) => over > 2.6 && length > 3.5 && ((r.seed ^ Math.imul(i + 1, 0x9E3779B1)) >>> 0) % 100 < (over > 7 ? 94 : 58);

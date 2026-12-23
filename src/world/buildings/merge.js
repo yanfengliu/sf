@@ -1,0 +1,7 @@
+import { build } from './house.js';
+// The geometry of many houses in one set of arrays, with the index range of each.
+export function merge(list, lod) {
+  const parts = list.map(r => build(r, lod)); let v = 0, n = 0; for (const p of parts) { v += p.pos.length / 3; n += p.idx.length; }
+  const o = { pos: new Float32Array(v * 3), nor: new Int8Array(v * 4), col: new Uint8Array(v * 4), uv: new Int16Array(v * 4), sd: new Uint8Array(v * 4), idx: new Uint32Array(n), start: new Uint32Array(list.length), count: new Uint32Array(list.length) }; v = n = 0;
+  parts.forEach((p, k) => { o.pos.set(p.pos, v * 3); o.nor.set(p.nor, v * 4); o.col.set(p.col, v * 4); o.uv.set(p.uv, v * 4); o.sd.set(p.sd, v * 4); for (let i = 0; i < p.idx.length; i++) o.idx[n + i] = p.idx[i] + v; o.start[k] = n; o.count[k] = p.idx.length; v += p.pos.length / 3; n += p.idx.length; }); return o;
+}

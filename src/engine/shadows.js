@@ -1,0 +1,58 @@
+import * as THREE from 'three';
+import { AFAR } from './afar.js';
+
+// Four stable cascades in one depth atlas. The nearest is drawn every frame. The others take turns, whichever is most out of date, so no frame pays for all of them.
+export const SHADOW = AFAR + /* glsl */`
+uniform sampler2D tShadow; uniform mat4 uShM[4]; uniform vec4 uShP[4]; uniform float uShOn;
+// uShP: texel size in metres, depth range, atlas scale, validity
+const vec2 ATL[4] = vec2[4](vec2(0.0), vec2(0.5, 0.0), vec2(0.0, 0.5), vec2(0.5, 0.5));
+float shDepth(int c, vec2 uv) { return (1.0 - texelFetch(tShadow, ivec2((uv * 0.5 + ATL[c]) * vec2(textureSize(tShadow, 0))), 0).r) * uShP[c].y; }
+vec2 vogel(int i, int n, float phi) { float r = sqrt((float(i) + 0.5) / float(n)), a = float(i) * 2.399963 + phi; return r * vec2(cos(a), sin(a)); }
+float shadowAt(int c, vec3 wp, vec3 N, vec3 L, float noise, float softScale) {
+  float tx = uShP[c].x, nl = sat(dot(N, L)); vec3 p = wp + N * tx * (1.2 + 1.6 * sqrt(1.0 - nl * nl)) + L * tx * 0.4;
+  vec4 s = uShM[c] * vec4(p, 1.0); float z = s.z, ext = tx * float(textureSize(tShadow, 0).x) * 0.5; float phi = noise * 6.2831853;
+  float bias = tx * 0.35 + 0.004, sr = clamp(0.35 * softScale, tx * 2.0, 0.9) / ext, sum = 0.0, n = 0.0;
+  for (int i = 0; i < 8; i++) { vec2 o = vogel(i, 8, phi) * sr; float d = shDepth(c, s.xy + o); if (d < z - bias && length(o) * ext < (z - d) * 0.024 * softScale + tx * 1.5) { sum += d; n += 1.0; } } // whatever is too close to spread its shade this far does not count
+  for (int i = 0; i < 4; i++) { float d = shDepth(c, s.xy + vogel(i, 4, phi + 0.8) * tx * 1.2 / ext); if (d < z - bias) { sum += d; n += 1.0; } }
+  if (n < 0.5) return 1.0;
+  float pen = clamp((z - sum / n) * 0.0095 * softScale, tx * 0.9, 0.9) / ext, lit = 0.0;
+  for (int i = 0; i < 14; i++) { float d = shDepth(c, s.xy + vogel(i, 14, phi + 1.7) * pen); lit += step(z - bias - pen * ext * 0.25, d); }
+  return lit / 14.0;
+}
+float sunShadow(vec3 wp, vec3 N, vec3 L, float noise) {
+  if (uShOn < 0.5) return 1.0;
+  for (int c = 0; c < 4; c++) { vec4 s = uShM[c] * vec4(wp, 1.0); vec2 e = abs(s.xy - 0.5) * 2.0; float m = max(e.x, e.y); if (m < 0.97 - 0.08 * noise && s.z > 0.0 && s.z < uShP[c].y) return shadowAt(c, wp, N, L, fract(noise * 7.31), 1.0); }
+  return farSun(wp, N, L);
+}
+`;
+
+export class Shadows {
+  constructor(renderer, size = 2048, far = {}) {
+    this.r = renderer; this.size = size; const N = size * 2;
+    this.rt = new THREE.WebGLRenderTarget(N, N, { depthBuffer: true, format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    this.rt.depthTexture = new THREE.DepthTexture(N, N, THREE.FloatType); this.rt.depthTexture.minFilter = this.rt.depthTexture.magFilter = THREE.NearestFilter;
+    this.radii = [11, 42, 150, 520]; this.period = [0, 1 / 60, 1 / 22, 1 / 4]; this.last = [-9, -9, -9, -9]; this.cams = this.radii.map(() => new THREE.OrthographicCamera());
+    this.uniforms = { tShadow: { value: this.rt.depthTexture }, uShM: { value: this.radii.map(() => new THREE.Matrix4()) }, uShP: { value: this.radii.map(() => new THREE.Vector4()) }, uShOn: { value: 1 }, ...far };
+    this.lastSun = new THREE.Vector3(); this.centers = this.radii.map(() => new THREE.Vector3(1e9, 0, 0)); this.force = true;
+  }
+  // `ground(x, z)` keeps each cascade centred on what is visible rather than on empty air.
+  update(scene, camera, sun, invalidate = false, time = 0) {
+    const r = this.r, dt = Math.min(0.1, Math.max(0, time - (this.time ?? time))), up = Math.abs(sun.y) > 0.99 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+    const moved = this.lastSun.distanceToSquared(sun) > 1e-9; this.lastSun.copy(sun); this.uniforms.uShOn.value = sun.y > -0.01 ? 1 : 0; if (sun.y <= -0.01) return;
+    const L = sun.clone().normalize(), X = new THREE.Vector3().crossVectors(up, L).normalize(), Y = new THREE.Vector3().crossVectors(L, X), fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
+    const oldClear = r.autoClear; r.autoClear = false; this.time = time; const want = this.radii.map((R, c) => camera.position.clone().addScaledVector(fwd, R * (c === 3 ? 0.55 : 0.8))), all = moved || invalidate || this.force;
+    // How far out of date each cascade is, by age and by how far the view has moved since. At 120 frames a second one of the outer three is drawn per frame, at 60 two.
+    const late = this.radii.map((R, c) => Math.max((time - this.last[c]) / (this.period[c] || 1e-9), this.centers[c].distanceTo(want[c]) / (R * 0.08))), turn = [0, ...[1, 2, 3].filter(c => late[c] > 0.9).sort((a, b) => late[b] - late[a]).slice(0, dt > 0.0125 ? 2 : 1)];
+    for (let c = 0; c < 4; c++) {
+      if (!all && !turn.includes(c)) continue; const R = this.radii[c], tx = 2 * R / this.size, ctr = want[c]; this.centers[c].copy(ctr); this.last[c] = time;
+      const a = Math.round(ctr.dot(X) / tx) * tx, b = Math.round(ctr.dot(Y) / tx) * tx, d = ctr.dot(L), back = c === 3 ? 2600 : 900, range = back + R + (c === 3 ? 1500 : 500);
+      const cam = this.cams[c]; cam.left = -R; cam.right = R; cam.top = R; cam.bottom = -R; cam.near = 0; cam.far = range;
+      cam.position.set(0, 0, 0).addScaledVector(X, a).addScaledVector(Y, b).addScaledVector(L, d + back); cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, L)); cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.updateProjectionMatrix();
+      const s = this.size, ox = (c & 1) * s, oy = (c >> 1) * s; this.rt.viewport.set(ox, oy, s, s); this.rt.scissor.set(ox, oy, s, s); this.rt.scissorTest = true; this.onCascade?.(c, cam); r.setRenderTarget(this.rt); r.clear(true, true, false); r.render(scene, cam);
+      // World -> (u, v, metres from the light plane).
+      const m = this.uniforms.uShM.value[c], o = cam.position; m.set(X.x / (2 * R), X.y / (2 * R), X.z / (2 * R), 0.5 - X.dot(o) / (2 * R), Y.x / (2 * R), Y.y / (2 * R), Y.z / (2 * R), 0.5 - Y.dot(o) / (2 * R), -L.x, -L.y, -L.z, L.dot(o), 0, 0, 0, 1);
+      this.uniforms.uShP.value[c].set(tx, range, 0.5, 1);
+    }
+    this.force = false; r.autoClear = oldClear;
+  }
+}
