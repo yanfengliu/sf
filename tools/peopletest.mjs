@@ -1,0 +1,7 @@
+// Checks on the people that pictures alone would miss. Needs a capture browser (tools/shotd.mjs); SF_PORT picks which.
+//   node tools/peopletest.mjs            broken numbers in poses and clothes (a head and boots without a body)
+import http from 'node:http';
+const port = +(process.env.SF_PORT || 5219), post = o => new Promise((ok, no) => { const b = JSON.stringify(o), q = http.request({ port, method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(b) } }, r => { let s = ''; r.on('data', d => s += d); r.on('end', () => ok(s)); }); q.on('error', no); q.end(b); });
+const run = async (file, fn, opt) => { const j = `import('/tools/page/${file}?v=${Date.now()}').then(m => m.${fn}(${JSON.stringify(opt)})).then(r => JSON.stringify(r))`, a = JSON.parse(await post({ jobs: [], eval: j })); try { return JSON.parse(a.e); } catch { throw new Error(String(a.e ?? a.error ?? JSON.stringify(a)).slice(0, 400)); } };
+let bad = 0; for (const [name, o] of [['steady', { secs: 60 }], ['pauses and jumps', { secs: 60, dt: 1 / 60, t0: 900, every: 6, rough: true }]]) { const r = await run('broken.js', 'broken', o), n = r.poses + r.seen.length; bad += n; const held = Object.entries(r.pausedFrames).map(([k, v]) => `${k} ${v}`).join(', '); console.log(n ? 'FAIL' : 'ok  ', name, r.frames, 'frames;', 'walkers who paused (frames):', held || 'none', n ? '\n     ' + r.seen.slice(0, 12).join('\n     ') : ''); }
+process.exit(bad ? 1 : 0);

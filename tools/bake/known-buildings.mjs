@@ -1,5 +1,5 @@
 // Houses whose real look is known from photographs. Colours are what the paint looks like in even light.
-// near: [x, z] picks one of several buildings on the same lot.
+// near: [x, z] picks one of several buildings on the same lot. ring: the walls as the laser scan shows them, where the survey's outline takes in a terrace.
 export const OVERRIDES = [
   // south side of the crooked block, from Hyde down to Leavenworth
   { lot: '0071015', set: { kind: 'edwardian', wallMat: 0, wall: 'F1EDE2', trim: 'F5F2EA', sash: '3A4246', side: 'E9E5DA', cornice: 'bracket' } },
@@ -17,7 +17,7 @@ export const OVERRIDES = [
   { lot: '0071017', set: { kind: 'slab', wall: 'B7A48D', trim: 'D3C7B4', side: 'B3A18B', balcony: 'bars', wallMat: 0 } },
   { lot: '0071012', set: { kind: 'apartment', wall: 'F0EBDD', trim: 'F4F1E7', side: 'ECE7D9', brick: false, escape: false, cornice: 'mold' } },
   // north side
-  { lot: '0068025', set: { kind: 'mid', wallMat: 4, wall: '8C7B68', trim: '6E5F50', sash: '2E2B28', side: '8A7966', balcony: 'solid', bays: 1, cornice: 'coping', winW: 1.7, winH: 1.5 } },
+  { lot: '0068025', ring: [[10.14, -3.45], [10.14, 7.45], [-6.5, 7.45], [-6.5, 9.15], [-10.65, 9.15], [-10.65, 5.78], [-11.54, 5.78], [-11.54, 3.55], [-10.65, 2.85], [-10.65, -3.23], [-9.14, -3.23], [-9.14, -6.53], [-7.7, -6.53], [-7.7, -7.2], [-10.01, -7.2], [-10.01, -9.66], [-7.92, -9.66], [-7.92, -10.71], [5.94, -10.71], [5.94, -7.2], [9.64, -7.2], [9.64, -3.45]], set: { kind: 'mid', wallMat: 4, wall: '8C7B68', trim: '6E5F50', sash: '2E2B28', side: '8A7966', balcony: 'solid', bays: 1, cornice: 'coping', winW: 1.7, winH: 1.5 } },
   { lot: '0068016', set: { traced: 'court' } }, // 1070
   { lot: '0068011', near: [62.97, -88.96], set: { traced: 'mansard' } }, // 1050
   { lot: '0068010', set: { traced: 'blue' } }, // 1040

@@ -76,6 +76,7 @@ for (let id = 0; id < all.length; id++) {
   let ang = Math.atan2(sy, sx) / 4; for (const k of [-2, -1, 0, 1, 2]) if (Math.abs(ang + k * Math.PI / 2 - GRID) <= Math.PI / 4 + 1e-6) { ang += k * Math.PI / 2; break; } if (Math.abs(ang - GRID) < 0.045) ang = GRID;
   const cs = Math.cos(ang), sn = Math.sin(ang), toL = p => [(p[0] - c[0]) * cs - (p[1] - c[1]) * sn, (p[0] - c[0]) * sn + (p[1] - c[1]) * cs], toW = (u, v) => [c[0] + u * cs + v * sn, c[1] - u * sn + v * cs];
   const rings = f.rings.map((r, i) => { let q = square(r.map(toL)); if ((area2(q) > 0) !== (i === 0)) q = q.slice().reverse(); return q; }).filter((r, i) => i === 0 || Math.abs(area2(r)) > 6);
+  const known = OVERRIDES.find(k => k.lot === f.blklot && (!k.near || dist(k.near, c) < 9)); if (known?.ring) rings[0] = known.ring; // the outline as built, where the survey drew something else in
   const ring = rings[0], n = ring.length, F = facts(f.blklot);
   const gnd = (u, v) => { const [x, z] = toW(u, v), k = L.cls.at(x, z); return ground(k === CLS.ROAD || k > 6 ? CLS.WALK : k, x, z)[0]; };
   // edges
@@ -99,7 +100,7 @@ for (let id = 0; id < all.length; id++) {
   { const look = roofLook(rec, ring, toW); rec.rc = look.rc; rec.rm = look.rm; }
   // garage doors sit on the closest street wall
   const gar = []; for (const g of garages.get(id) || []) { const p = toL([g.x, g.z]); let b = null; for (let i = 0; i < n; i++) { if (E[i].k !== 'f' || E[i].l < 2.3) continue; const a = ring[i], q = ring[(i + 1) % n], t = clamp(((p[0] - a[0]) * (q[0] - a[0]) + (p[1] - a[1]) * (q[1] - a[1])) / (E[i].l ** 2), 0, 1), d = Math.hypot(a[0] + (q[0] - a[0]) * t - p[0], a[1] + (q[1] - a[1]) * t - p[1]); if (d < 3 && (!b || d < b.d)) b = { d, i, s: t * E[i].l }; } if (b && !gar.some(q => q.e === b.i && Math.abs(q.s - b.s) < 2.6)) gar.push({ e: b.i, s: R2(b.s), w: R2(clamp(g.w - 0.9, 2.3, 5)) }); } if (gar.length) rec.gar = gar;
-  const o = OVERRIDES.find(k => k.lot === f.blklot && (!k.near || dist(k.near, c) < 9)); if (o) rec.o2 = o.set;
+  if (known?.set) rec.o2 = known.set;
   for (const e of E) stats[e.k] = (stats[e.k] || 0) + 1; if (GONE.has(f.id)) rec.gone = 1; f.rec = rec; out.push(rec);
 }
 // Party walls: how high the neighbour hides this wall, in this building's own heights.

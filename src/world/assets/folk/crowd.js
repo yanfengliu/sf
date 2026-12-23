@@ -29,6 +29,8 @@ const S5 = {}, C = new Controls(), FT = [0, 1].map(() => ({ x: 0, y: 0, z: 0 }))
 
 export async function createCrowd(engine, { ground = null } = {}) { const [A, M] = await Promise.all([loadCast(engine), loadClips()]); return new Crowd(engine, A, M, ground); }
 
+const whole = (a, o) => { let s = 0; for (let i = 0; i < ROW; i++) s += a[o + i]; return s - s === 0; }; // false as soon as one number is not a number
+
 export class Crowd extends Streets {
   constructor(engine, A, M, ground) { super(); Object.assign(this, { engine, A, M, ground, stands: [], walkers: [], riders: [], n: 0, free: [], simT: null, cost: 0 }); this.draw = new FolkDraw(engine, A); this.variants = A.people.map(p => p.id); }
   variant(v) { const A = this.A; return typeof v === 'string' ? A.by[v] ?? (() => { throw new Error('no such person: ' + v); })() : A.people[((v ?? this.n) % A.people.length + A.people.length) % A.people.length]; }
@@ -61,6 +63,7 @@ export class Crowd extends Streets {
     if (this.walkers.length) { if (this.simT === null || time < this.simT - TICK - 1e-9 || time > this.simT + 3) this.rewind(time); while (this.simT <= time) { this.tick(this.simT); this.simT += TICK; } const a = TICK - (this.simT - time); for (const p of this.walkers) { if (this.idle(p, 2.5)) continue; if ((p.far ?? Math.hypot(p.x - cam.x, p.z - cam.z)) > 22) this.stride(p, a, out, p.row * ROW); else { this.walk(p, p.w.view(a), time, out, p.row * ROW); p.end = null; } this.birth(p); } }
     for (const p of this.stands) { if (this.idle(p, 2.5)) continue; const d = p.far ?? Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z); if (d < 16) { this.still(p, time, out, p.row * ROW); p.k = null; } else this.keyed(p, time, d > 45 ? 6 : 15, out, p.row * ROW); this.birth(p); }
     for (const p of this.riders) if (!this.idle(p, 7)) this.ride(p, time, cam, out);
+    for (const p of dr.list) if (!p.asleep && !whole(out, p.row * ROW)) { dr.hold(p.row); if (!whole(out, p.row * ROW)) out.fill(0, p.row * ROW, (p.row + 1) * ROW); if ((this.broken = (this.broken ?? 0) + 1) === 1) console.error('[sf] broken pose', p.v.id, p.w ? 'walking' : p.clip, p.act?.clip ?? ''); } // a pose with a hole in its numbers would leave a head and boots without a body: better to stand still for a moment
     this.cost = lerp(this.cost || 0, performance.now() - c0, .05);
   }
   // Out of sight and not close by: no work. margin: metres to spare around them.
@@ -119,7 +122,7 @@ export class Crowd extends Streets {
     // The planner gives the height of the hip joints; never let a planted leg be asked for more than its length.
     K.about(q4, 0, 1, 0, yaw); K.mul(q5, 0, q4, 0, L, 0); let y = c.y, hx = 0, hy = 0, hz = 0; const hip = i => { const t = I.thigh[i] * 3; K.rot(q5, 0, b.off[t], b.off[t + 1], b.off[t + 2], V); return V; }; hip(0); hx = V[0]; hy = V[1]; hz = V[2]; hip(1); hx = (hx + V[0]) / 2; hy = (hy + V[1]) / 2; hz = (hz + V[2]) / 2; const X = c.x - hx, Z = c.z - hz; y -= hy; for (let i = 0; i < 2; i++) { hip(i); const f = c.foot[i], M = b.L * .9985, ex = X + V[0] - f.x, ez = Z + V[2] - f.z, e = M * M - ex * ex - ez * ez, top = f.y + Math.sqrt(Math.max(.01, e)) - V[1]; if (y > top) y = lerp(y, top, i === sA || s.p < .3 ? 1 : .6); }
     K.forward(b, L, X, y, Z, yaw); { const e = this.engine.camera.position, dx = e.x - X, dz = e.z - Z, d = Math.hypot(dx, dz); p.yaw = yaw; p.steps = lerp(p.steps ?? 0, A.stair !== 0 || N.stair !== 0 ? 1 : 0, .04); EYE[0] = e.x; EYE[1] = e.y; EYE[2] = e.z; attend(p, time, E1, E2, d < 5 && d > .4 && (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d > .4 ? EYE : null); const read = p.carry === 'text-walk' && !p.act && p.grasp && spell(p.seed + 21, time, 5, S5).k % 4; if (read) this.toward(p, b, p.grasp, .55); else this.head(p, b, E2, .62); if (p.far < 16) { const m = mode, n = p.act?.reel?.now?.name; m.screen = read || n && /take_picture|textmessage/.test(n) && p.act.reel.nowT > .2 && p.act.reel.nowT < .85 ? 2 : 0; m.mood = m.screen ? 'work' : null; m.aim = E1; m.voice = true; p.effort = m.effort = gA > .08 ? clamp((gA - .08) * 6) : 0; animate(p, time, m, frame.uSunDir.value); } }
-    for (let i = 0; i < 2; i++) { const f = c.foot[i]; K.leg(b, i, f.x, f.y, f.z, f.yaw, .35); K.sole(b, i, f.yaw, f.pitch, f.toe, f.nx, f.ny, f.nz); } { const a = p.act?.reel ? HELD[p.act.clip] : null, m = a ? Math.min(ease(0, .9, time - p.act.ta), p.act.tr == null ? 1 : 1 - ease(0, .75, time - p.act.tr)) : 1; this.end(p, b, a ?? p.carry, out, o, a ? m : 1); }
+    for (let i = 0; i < 2; i++) { const f = c.foot[i]; K.leg(b, i, f.x, f.y, f.z, f.yaw, .35); K.sole(b, i, f.yaw, f.pitch, f.toe, f.nx, f.ny, f.nz); } { const a = p.act?.reel ? HELD[p.act.clip] : null, m = a ? Math.min(ease(0, .9, time - p.ta), p.tr == null ? 1 : 1 - ease(0, .75, time - p.tr)) : 1; this.end(p, b, a ?? p.carry, out, o, a ? m : 1); }
   }
 }
 export { DOING as CLIPS };
