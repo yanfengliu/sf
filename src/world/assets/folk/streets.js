@@ -1,9 +1,10 @@
 // People keeping out of each other's way: where the next footprint may go, when to wait, where to stop. Used by the crowd for everyone who walks.
 import { rnd } from './walk.js';
 export const TICK = 1 / 30;
-const Q = {}, Q1 = {}, LOOK = [], clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, R0 = w => w.routes[0];
+const Q = {}, Q1 = {}, LOOK = [], AHEAD = [0, .7, 1.4, 2.1], clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, R0 = w => w.routes[0];
 export class Streets { // expects this.walkers and this.stands
   lead = 10; // seconds of run-up after a jump in time
+  space = null; // space(x, z): metres to the nearest wall, bush or post (world/clear.js)
   // --- keeping apart ----------------------------------------------------------------------------------------------------------------------------------------
   // Which side offset the next footprint should aim for. Every side is tried: where would I be, and where would they be, when we meet?
   steer = (w, R, d, L) => {
@@ -11,18 +12,20 @@ export class Streets { // expects this.walkers and this.stands
     for (const q of w.near[w.r]) { let a = q.d - d; if (R.loop) a = ((a + R.L / 2) % R.L + R.L) % R.L - R.L / 2; if (a > -.5 && a < 4) look.push(a, q.lat, .62 + q.r, 1.6); }
     R.at(d, Q1); const sy = Math.sin(Q1.w), cy = Math.cos(Q1.w), D0 = (Q1.x - me.x) * sy + (Q1.z - me.z) * cy; for (const o of this.walkers) { if (o === me) continue; const dx = o.x - Q1.x, dz = o.z - Q1.z; if (dx * dx + dz * dz > 81 || Math.abs(o.y - me.y) > 2) continue; const a = dx * sy + dz * cy, l = dx * cy - dz * sy; if (a < -D0 - .3 || Math.abs(l) > 2) continue;
       const vf = o.vx * sy + o.vz * cy; if (vf > v * .5) { if (Math.abs(a + D0) < .9) look.push(.3, l, .62, 1.2); continue; } const t = Math.max(0, (a + D0) / (v - vf)), s = v * t - D0; if (s < -.4 || s > 6) continue; const k = o.w, side = Math.cos(o.h - Q1.w), go = k.hold > 0 || k.turn ? 0 : clamp((k.goal ?? k.lat) - (k.latNow ?? k.lat), -.28 * t, .28 * t) * side; look.push(s, l + go, .70, k.hold > 0 ? 1.6 : 1); }
-    let best = lane, bc = 1e9, tight = 9, tightAt = 9; for (let i = -5; i <= 5; i++) { const x = lane + (i < 0 ? lane + half : half - lane) * i / 5; let c = Math.abs(x - lane) * .30 + Math.abs(x - w.lat) * .22, g = 9, ga = 9; for (let k = 0; k < look.length; k += 4) { const s = look[k], r = (w.ease ? .34 : .20) + .20 * Math.max(0, s / L), y = w.lat + clamp(x - w.lat, -r, r), e = Math.abs(y - look[k + 1]), m = look[k + 2] - e; if (m > 0) c += (m * 6 + .5) * look[k + 3] * (1 - clamp(s / 7) * .5); if (s > .15 && e < g) { g = e; ga = s; } } if (c < bc) { bc = c; best = x; tight = g; tightAt = ga; } }
+    const wall = this.space ? AHEAD.map(s => { const q = R.at(d + s, {}); return [q.x, q.z, Math.cos(q.w), Math.sin(q.w)]; }) : [];
+    let best = lane, bc = 1e9, tight = 9, tightAt = 9; for (let i = -5; i <= 5; i++) { const x = lane + (i < 0 ? lane + half : half - lane) * i / 5; let c = Math.abs(x - lane) * .30 + Math.abs(x - w.lat) * .22, g = 9, ga = 9; for (const q of wall) c += Math.max(0, .40 - this.space(q[0] + q[2] * x, q[1] - q[3] * x)) * 7; for (let k = 0; k < look.length; k += 4) { const s = look[k], r = (w.ease ? .34 : .20) + .20 * Math.max(0, s / L), y = w.lat + clamp(x - w.lat, -r, r), e = Math.abs(y - look[k + 1]), m = look[k + 2] - e; if (m > 0) c += (m * 6 + .5) * look[k + 3] * (1 - clamp(s / 7) * .5); if (s > .15 && e < g) { g = e; ga = s; } } if (c < bc) { bc = c; best = x; tight = g; tightAt = ga; } }
     w.goal = best; w.shut = tight < .42 ? tightAt + D0 : 0; return best;
   };
   nearby(w) { return w.routes.map(R => { const o = []; for (const s of this.stands) { let bd = 1.6, b = null; for (let i = 0; i < R.n;) { const dx = s.x - R.X[i], dz = s.z - R.Z[i], q = Math.sqrt(dx * dx + dz * dz); if (q < bd) { bd = q; b = i; } i += 5 * Math.max(1, Math.floor((q - bd) / (R.S * 5))); } /* the route cannot come nearer than it is long */ if (b !== null) { const a = R.W[b], dx = s.x - R.X[b], dz = s.z - R.Z[b]; o.push({ d: b * R.S + dx * Math.sin(a) + dz * Math.cos(a), lat: dx * Math.cos(a) - dz * Math.sin(a), r: (s.b.halfHip ?? .2) - .2 }); } } return o; }); }
   // A free place to stop near the end of the path: nobody within an arm's length, nobody on the way to it.
   place(p, R, from, lats) { let q = null; for (let k = 0; k < 7 && !q; k++) for (const lat of lats) { const d = from - k * .85; if (d < p.w.d + .3) break; R.at(d, Q1); const x = Q1.x + Math.cos(Q1.w) * lat, z = Q1.z - Math.sin(Q1.w) * lat; if (!this.taken(p, x, z, .85)) { q = { d, lat, x, z }; break; } } return q; }
-  taken(p, x, z, r) { for (const o of this.walkers) if (o !== p) { const s = o.w.spot; if (s && Math.hypot(s.x - x, s.z - z) < r) return true; if (o.w.hold > 0 && Math.hypot(o.x - x, o.z - z) < r) return true; } for (const o of this.stands) if (Math.hypot(o.x - x, o.z - z) < r - .1) return true; return false; }
+  taken(p, x, z, r) { if (this.space && this.space(x, z) < .38) return true; for (const o of this.walkers) if (o !== p) { const s = o.w.spot; if (s && Math.hypot(s.x - x, s.z - z) < r) return true; if (o.w.hold > 0 && Math.hypot(o.x - x, o.z - z) < r) return true; } for (const o of this.stands) if (Math.hypot(o.x - x, o.z - z) < r - .1) return true; return false; }
   // May this walker put the next step here? Not within half a metre of anyone, where they are now or where their own next step takes them.
   clear = (w, R, d, lat) => {
     R.at(d, Q1); return this.open(w, Q1.x + Math.cos(Q1.w) * lat, Q1.z - Math.sin(Q1.w) * lat);
   };
   open = (w, x, z) => {
+    if (this.space) { const f = this.space(x, z); if (f < .22 && f < this.space(w.me.x, w.me.z) - .02) return false; }
     const me = w.me, mx = (x + me.x) / 2, mz = (z + me.z) / 2; const hit = (ax, az, bx, bz, r) => { const ex = bx - ax, ez = bz - az, k = ex * ex + ez * ez, f = (px, pz) => { const t = k > 1e-6 ? clamp(((px - ax) * ex + (pz - az) * ez) / k) : 0; return Math.hypot(ax + ex * t - px, az + ez * t - pz); }, now = f(me.x, me.z), need = Math.min(r, now + .02); return f(x, z) < need || f(mx, mz) < Math.min(r, now) - .03; };
     for (const o of this.walkers) { if (o === me) continue; const dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz > 9 || Math.abs(o.y - me.y) > 1.5) continue; const C = o.w.hold > 0 ? null : o.w.F[3]; if (hit(o.x, o.z, C ? C.cx : o.x, C ? C.cz : o.z, .52)) return false; const T = o.w.turnTo; if (T && Math.hypot(T.x - x, T.z - z) < .5) return false; }
     for (const s of this.stands) { const dx = s.x - x, dz = s.z - z; if (dx * dx + dz * dz < 4 && hit(s.x, s.z, s.x, s.z, .48)) return false; } return true;

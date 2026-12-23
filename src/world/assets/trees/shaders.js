@@ -8,10 +8,10 @@ const COMMON_V = /* glsl */`
 precision highp usampler2D; uniform sampler2D tModel; uniform float uPix; uniform vec4 uLod; uniform vec3 uSunDir;
 // One tree: x, y, z, yaw | model row, width scale, height scale, dissolve | hue, value, seed, -
 #ifdef CAPTURE
-in vec4 aI0, aI1, aI2; void treeIn() {}
+in vec4 aI0, aI1, aI2; const float lopped = 0.0; void treeIn() {}
 #else
-${DRAW_ID} uniform highp sampler2D tTree; vec4 aI0, aI1, aI2;
-void treeIn() { uint e = listed(); int k = int(e & 0xFFFFFu); ivec2 q = ivec2((k & 1023) * 3, k >> 10); aI0 = texelFetch(tTree, q, 0); aI1 = texelFetch(tTree, q + ivec2(1, 0), 0); aI2 = texelFetch(tTree, q + ivec2(2, 0), 0); aI1.x = float(drawn() >> 20); aI1.w = fadeOf(e); }
+${DRAW_ID} uniform highp sampler2D tTree; vec4 aI0, aI1, aI2; float lopped = 0.0; // height up to which a street tree has been pruned
+void treeIn() { uint e = listed(); int k = int(e & 0xFFFFFu); ivec2 q = ivec2((k & 1023) * 3, k >> 10); aI0 = texelFetch(tTree, q, 0); aI1 = texelFetch(tTree, q + ivec2(1, 0), 0); aI2 = texelFetch(tTree, q + ivec2(2, 0), 0); aI1.x = float(drawn() >> 20); aI1.w = fadeOf(e); lopped = floor(aI2.y * 0.25 + 0.5); aI2.y -= lopped * 4.0; lopped *= 0.1; }
 #endif
 vec4 M(int k) { return texelFetch(tModel, ivec2(k, int(aI1.x + 0.5)), 0); }
 #ifdef CAPTURE
@@ -86,7 +86,7 @@ void main() {
 #else
   float g0 = gust(aI0.xz, uPrevTime) * uWind.z * M6.z; vec3 om0 = vec3(sin(uPrevTime * 1.9 + tw1), 0.0, sin(uPrevTime * 2.3 + tw1 * 1.7)) * 0.022 * g0 * M6.w, p0 = p + O; emit(now, root + p0 + cross(om0, p0) + limbSway(d.y, d.z, h, g0, uPrevTime), N);
 #endif
-  vT = T; vP = vec4(layer, h, side, strip); vU = vec4(u, across, cov); vH = vec4(hue, ao, M6.y, M6.x); vG = vec4(tw.rgb, aI2.y); if (aI1.w == 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  vT = T; vP = vec4(layer, h, side, strip); vU = vec4(u, across, cov); vH = vec4(hue, ao, M6.y, M6.x); vG = vec4(tw.rgb, aI2.y); if (aI1.w == 0.0 || h < lopped + rnd * 0.3 - 0.1) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
 const DITHER = /* glsl */`
@@ -201,7 +201,7 @@ uniform float uPix; uniform vec4 uLod; uniform vec3 uSunDir; uniform sampler2D t
 flat out vec4 vK; flat out vec4 vW3; flat out vec4 vF; flat out vec3 vV; flat out vec4 vGm; flat out vec2 vCs; flat out vec2 vHu; out vec3 vPt; flat out vec4 vF2; flat out vec4 vG2;
 vec2 hemi(vec3 d) { d.y = max(d.y, 0.0); d /= abs(d.x) + abs(d.y) + abs(d.z); return vec2(d.x + d.z, d.x - d.z); }
 void main() {
-  int k = int(drawn() & 0xFFFFFu) + gl_InstanceID; ivec2 q = ivec2((k & 1023) * 3, k >> 10); vec4 aI0 = texelFetch(tTree, q, 0), aI1 = texelFetch(tTree, q + ivec2(1, 0), 0), aI2 = texelFetch(tTree, q + ivec2(2, 0), 0);
+  int k = int(drawn() & 0xFFFFFu) + gl_InstanceID; ivec2 q = ivec2((k & 1023) * 3, k >> 10); vec4 aI0 = texelFetch(tTree, q, 0), aI1 = texelFetch(tTree, q + ivec2(1, 0), 0), aI2 = texelFetch(tTree, q + ivec2(2, 0), 0); aI2.y -= floor(aI2.y * 0.25 + 0.5) * 4.0;
   vec4 G = texelFetch(tImp, ivec2(0, int(aI1.x + 0.5)), 0); vG2 = texelFetch(tImp, ivec2(1, int(aI1.x + 0.5)), 0); vec3 sc = vec3(aI1.y, aI1.z, aI1.y); vec3 ctr = aI0.xyz + vec3(0.0, G.x * sc.y, 0.0); float d = max(0.0, length(uCam - ctr) - aI2.w) * aI1.w;
 #ifdef SHADOW
   float t = (uFarS - d) / max(uFarS * 0.12, 1e-3); // shadows may take the flat stand-in much sooner than the eye does

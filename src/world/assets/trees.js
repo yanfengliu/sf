@@ -9,8 +9,8 @@ import { gMaterial } from '../../engine/materials.js';
 //                                         and is needed for the planting squares in the sidewalk; squares: false leaves those out
 let lib = null;
 export const treeModels = (engine, ids) => lib ??= new TreeLib(engine).load(ids);
-export async function buildTrees(engine, data, { groundAt = null, squares = true, ids } = {}) {
-  const item = Array.isArray(data) ? data.find(d => d.name === 'trees') : data, T = await treeModels(engine, ids), t0 = performance.now(), forest = T.forest(item, { groundAt }), pits = squares && groundAt ? plantingSquares(engine, item, groundAt) : null;
+export async function buildTrees(engine, data, { groundAt = null, paved, squares = true, ids } = {}) {
+  const item = Array.isArray(data) ? data.find(d => d.name === 'trees') : data, T = await treeModels(engine, ids), t0 = performance.now(), forest = T.forest(item, { groundAt, paved }), pits = squares && groundAt ? plantingSquares(engine, item, groundAt) : null;
   return { lib: T, forest, item, squares: pits, count: forest.n, ms: { ...T.times, forest: +(performance.now() - t0).toFixed(0) } };
 }
 

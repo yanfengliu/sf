@@ -34,6 +34,13 @@ void main() {
   vFade = tint.a; vec3 w = (M * vec4(position, 1.0)).xyz, n = normalize(mat3(M) * normal.xyz);
 #ifndef SHADOW
   vCol = aCol; vTint = tint; vMat = aMat; vUv = aUv; vObj = position; vObjN = normal.xyz; vSeed = hash12(floor(M[3].xz * 7.0));
+  if (aUv.z > 0.25) { // a licence plate: one of 32, eight in a row (cars/parts.js); a car on the move keeps its own by its paint
+    #ifdef MOVING
+    float k = floor(hash12(tint.rg * 91.7 + tint.b * 13.1) * 32.0);
+    #else
+    float k = floor(hash12(tint.rg * 91.7 + floor(M[3].xz * 7.0)) * 32.0);
+    #endif
+    vUv.xy += vec2(mod(k, 8.0), -floor(k / 8.0)) * vec2(192.0, 96.0) / 4096.0; }
 #endif
   emit(w, (P * vec4(position, 1.0)).xyz, n);
 }`;

@@ -61,6 +61,7 @@ export class Engine {
     this.pLight = this.lightPass();
     this.pTAA = new Pass(VIEW + GBUF + /* glsl */`
       in vec2 vUv; out vec4 o; uniform sampler2D tCur, tHist; uniform float uReset; uniform mat4 uReproj;
+      float far(float z) { return clamp((log2(z) + 2.0) / 16.0, 0.01, 0.98); }
       vec3 yc(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); } vec3 rg(vec3 c) { float t = c.x - c.z; return vec3(t + c.y, c.x + c.z, t - c.y); }
       vec3 tm(vec3 c) { return c / (1.0 + lum(c) * 0.35); } vec3 itm(vec3 c) { return c / max(1.0 - lum(c) * 0.35, 1e-3); }
       vec4 cat(sampler2D t, vec2 uv, vec2 res) { vec2 p = uv * res, c = floor(p - 0.5) + 0.5, f = p - c, w0 = f*(-0.5+f*(1.0-0.5*f)), w1 = 1.0+f*f*(-2.5+1.5*f), w2 = f*(0.5+f*(2.0-1.5*f)), w3 = f*f*(-0.5+0.5*f), w12 = w1+w2, tc0 = (c-1.0)/res, tc3 = (c+2.0)/res, tc12 = (c+w2/w12)/res;
@@ -69,10 +70,13 @@ export class Engine {
         vec2 px = 1.0 / uRes; float best = -1.0; vec2 bo = vec2(0); vec3 m1 = vec3(0), m2 = vec3(0), mn = vec3(1e9), mx = vec3(-1e9), cur = vec3(0); float wt = 0.0;
         for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 uv = vUv + vec2(x, y) * px; float d = textureLod(tDepth, uv, 0.0).r; if (d > best) { best = d; bo = vec2(x, y); } vec3 c = yc(tm(max(textureLod(tCur, uv, 0.0).rgb, vec3(0)))); m1 += c; m2 += c * c; mn = min(mn, c); mx = max(mx, c); vec2 off = vec2(x, y) + vec2(uProj.z, uProj.w) * 0.5 * uRes; float w = exp(-dot(off, off) * 2.29); cur += c * w; wt += w; }
         cur /= wt; vec2 vel; bool sea = false; if (best <= 0.0) { vec4 q = uReproj * vec4(rayAt(vUv - vec2(uProj.z, uProj.w) * 0.0), 0.0); vel = vUv - (q.xy / q.w * 0.5 + 0.5); } else { uvec4 q = gAt(vUv + bo * px); vel = unpackHalf2x16(q.z); sea = (q.x >> 24) == 5u; }
-        vec2 h = vUv - vel; if (uReset > 0.5 || h.x < 0.0 || h.y < 0.0 || h.x > 1.0 || h.y > 1.0) { o = vec4(itm(rg(cur)), 0.0); return; }
+        vec2 h = vUv - vel; if (uReset > 0.5 || h.x < 0.0 || h.y < 0.0 || h.x > 1.0 || h.y > 1.0) { o = vec4(itm(rg(cur)), 1.99); return; }
         vec4 H = cat(tHist, h, uRes); vec3 hist = yc(tm(max(H.rgb, vec3(0)))); m1 /= 9.0; m2 /= 9.0; vec3 sd = sqrt(max(m2 - m1 * m1, vec3(0))); float mv = length(vel * uRes);
+        // Alpha of the picture so far: whole part = frames this spot has been in view (up to 15), fraction = how far away it was. A spot that something nearer has just left starts afresh.
+        ivec2 hp = ivec2(h * uRes), hm = ivec2(uRes) - 1; float seen = texelFetch(tHist, clamp(hp, ivec2(0), hm), 0).a, zh = fract(seen); for (int i = 0; i < 4; i++) zh = max(zh, fract(texelFetch(tHist, clamp(hp + (i < 2 ? ivec2(i * 2 - 1, 0) : ivec2(0, i * 2 - 5)), ivec2(0), hm), 0).a));
+        float z0 = best > 0.0 ? far(linZ(best)) : 0.99, age = zh < z0 - 0.034 ? 0.0 : floor(seen); if (best > 0.0 && (gAt(vUv + bo * px).x >> 24) == 1u) z0 = 0.99;
         float gam = mix(1.35, 0.85, sat(mv * 0.35)); vec3 lo = max(mn, m1 - gam * sd), hi = min(mx, m1 + gam * sd); vec3 cen = 0.5 * (lo + hi), ex = 0.5 * (hi - lo) + 1e-5, dv = (hist - cen) / ex; float mm = max(abs(dv.x), max(abs(dv.y), abs(dv.z))); vec3 cl = mm > 1.0 ? cen + (hist - cen) / mm : hist;
-        float a = sea ? 0.13 : mix(0.055, 0.12, sat(mv * 0.12)); float lc = cur.x, lh = cl.x, df = abs(lc - lh) / max(lc, max(lh, 0.2)); a *= mix(1.0, 0.55, (1.0 - df) * (1.0 - df)); o = vec4(max(itm(rg(mix(cl, cur, a))), vec3(0)), 1.0);
+        float a = sea ? 0.13 : mix(0.055, 0.12, sat(mv * 0.12)); float lc = cur.x, lh = cl.x, df = abs(lc - lh) / max(lc, max(lh, 0.2)); a *= mix(1.0, 0.55, (1.0 - df) * (1.0 - df)); if (age < 14.5) a = max(a, 1.0 / (age + 1.0)); o = vec4(max(itm(rg(mix(cl, cur, a))), vec3(0)), min(age + 1.0, 15.0) + z0);
       }`, { ...v, ...g, tCur: { value: null }, tHist: { value: null }, uReset: { value: 1 }, uReproj: { value: new THREE.Matrix4() } }, { name: 'taa' });
     this.pLum = new Pass(`in vec2 vUv; out vec4 o; uniform sampler2D tIn; void main() { vec3 c = textureLod(tIn, vUv, 0.0).rgb; vec2 q = vUv - vec2(0.5, 0.45); float w = exp(-dot(q, q) * 3.0); o = vec4(log2(max(lum(c), 1e-4)) * w, w, 0, 1); }`, { tIn: { value: null } }, { name: 'lum' });
     this.pAdapt = new Pass(`in vec2 vUv; out vec4 o; uniform sampler2D tL, tPrev; uniform float uK; void main() { vec2 l = textureLod(tL, vec2(0.5), 7.0).rg; float t = l.x / l.y, p = texelFetch(tPrev, ivec2(0), 0).r; o = vec4(mix(p, t, uK), 0, 0, 1); }`, { tL: { value: null }, tPrev: { value: null }, uK: { value: 1 } }, { name: 'adapt' });
@@ -148,7 +152,7 @@ export class Engine {
         float ns = ign(gl_FragCoord.xy, uFrame), dist = Z * rl, ao = aoAt(Z), cav = C.w; float many = leaf ? metal : 0.0; if (leaf) { metal = 0.0; float gr = lum(alb); alb = max(mix(vec3(gr), alb, uLeaf.x), vec3(0.0)) * vec3(uLeaf.y, uLeaf.z, uLeaf.w); alb = max(alb - uCrown.x, alb * 0.3); } // the body of a leaf is deep green; the grey that dilutes it is sky on its waxy surface, added below
         float open = 1.0; uint X = Q.w >> 8; vec3 N2 = N, from = wp; if (flesh) { metal = 0.0; aux = 0.0; if (!hair) N2 = oct8(X); from += (hair ? N : N2) * 0.004 + L * (hair ? 0.012 : 0.005); }
         float nl = dot(N, L), sh = 1.0; float back = leaf || hair ? 1.0 : skin ? step(-0.45, dot(N2, L)) : step(0.0, nl); if (back > 0.0 && L.y > -0.01) { sh = sunShadow(from, leaf || flesh ? L : N, L, ns); if (sh > 0.0 && dist < 260.0 && !hair) sh *= contact(wp + N2 * 0.01, L, Z, ns); }
-        if (flag == 6) sh *= aux; vec3 sun = uSunCol * sh, f0 = mix(vec3(flag == 2 ? 0.075 : 0.04), alb, metal), dif = alb * (1.0 - metal);
+        if (flag == 6) sh *= aux; vec3 sun = uSunCol * sh, f0 = mix(vec3(flag == 2 ? 0.075 : flag == 3 ? 0.0 : 0.04), alb, metal), dif = alb * (1.0 - metal);
         float vis = 1.0; vec3 bent = N; vec3 bounce = uGroundCol * (uSunCol * max(L.y, 0.0) + uSH[0] * 0.886) / PI * sat(0.55 - 0.45 * N.y) * 0.9; vec3 E = skyIrr(N); vec4 canyon = vec4(0.0); // what the houses opposite look like in a mirror, and how high they reach (tangent)
         ${h.lightAmbient}
         float aoT = min(ao, 1.0) * cav; vec3 mb = max(vec3(aoT), ((aoT * (2.0404 * dif - 0.3324) + (-4.7951 * dif + 0.6417)) * aoT + (2.7552 * dif + 0.6903)) * aoT);
@@ -177,11 +181,11 @@ export class Engine {
         } else if (cloth) { // loose fibres: a soft edge to the light, and a pale bloom where the surface turns away from the eye
           float z = 1.0 - sat(dot(N, V)), fz = z * z * z * smoothstep(0.45, 0.8, rough); c = dif * (sun * sat((nl + 0.06) / 1.06) / PI + amb) + sqrt(alb) * fz * (sun * 0.40 * sat(nl * 0.7 + 0.3) / PI + amb * 0.20);
         } else if (flag == 2) c = dif * (sun * sat(nl) / PI * aux + amb * 0.9); else c = dif * (sun * sat(nl) / PI + amb);
-        float nv = sat(dot(N, V)); vec3 R = reflect(dir, N); R.y = max(R.y, -0.98); vec2 eb = envBrdf(rough, nv); float glossy = cloth ? mix(1.0, 0.30, smoothstep(0.5, 0.85, rough)) : 1.0; vec3 sp = (f0 * eb.x + eb.y) * glossy;
+        float nv = sat(dot(N, V)); vec3 R = reflect(dir, N); R.y = max(R.y, -0.98); vec2 eb = envBrdf(rough, nv); float glossy = cloth ? mix(1.0, 0.30, smoothstep(0.5, 0.85, rough)) : 1.0; vec3 sp = (f0 * eb.x + (flag == 3 ? 0.0 : eb.y)) * glossy;
         vec4 rf = vec4(0.0); if (!flesh && (flag == 2 || flag == 3 || (flag == 0 && rough < 0.2))) rf = mirror(wp, N, R, 170.0, ns); float so = sat(pow(nv + aoT, exp2(-16.0 * rough - 1.0)) - 1.0 + aoT);
         vec3 er = envAt(normalize(vec3(R.x, abs(R.y) * 0.85 + 0.02, R.z)), rough); er = mix(er, (uGroundCol * 1.1) * (uSunCol * max(L.y, 0.0) * 0.6 + uSH[0] * 0.886) / PI, sat(0.5 - R.y * 2.2) * 0.85) * mix(vis, 1.0, 0.15);
         float opp = canyon.w > 0.0 ? smoothstep(canyon.w * 1.25 + 0.02, canyon.w * 0.55, max(R.y, 0.0) / max(length(R.xz), 1e-3)) : 0.0; er = mix(er, canyon.rgb, opp * 0.85);
-        vec3 spec = mix(er * so, rf.rgb, rf.a); if (leaf) c += mix(er, E * vis, max(many, 0.3)) * min(open, 1.0) * (uCrown.y + 0.25 * pow(1.0 - nv, 5.0) * (1.0 - many)); else c += spec * sp;
+        vec3 spec = mix(er * so, rf.rgb, flag == 3 ? rf.a * 0.5 : rf.a); if (leaf) c += mix(er, E * vis, max(many, 0.3)) * min(open, 1.0) * (uCrown.y + 0.25 * pow(1.0 - nv, 5.0) * (1.0 - many)); else c += spec * sp;
         if (hair) c -= spec * sp; if (eye) { float occ = float(X >> 20 & 15u) / 15.0; c += spec * sp * (occ - 1.0); sun *= float(X >> 16 & 15u) / 15.0; } if (skin) { c -= spec * sp * 0.35; if (nl > 0.0 && sh > 0.0) { vec3 H = normalize(V + L); c += sun * (ggx(N, V, L, min(1.0, rough * 1.35)) * 0.55 + ggx(N, V, L, rough * 0.72) * 0.45) * fr(vec3(0.028), sat(dot(V, H))); } }
         if (!flesh && flag == 3) { float fc = 0.04 + 0.96 * pow(1.0 - nv, 5.0); vec3 cc = mix(mix(envAt(normalize(vec3(R.x, abs(R.y) * 0.85 + 0.02, R.z)), 0.03), canyon.rgb, opp * 0.85) * so, rf.rgb, rf.a); c = c * (1.0 - fc) + cc * fc + sun * ggx(N, V, L, 0.09) * fc; }
         if (nl > 0.0 && sh > 0.0 && !skin && !hair) { vec3 H = normalize(V + L); c += min(sun * ggx(N, V, L, rough) * fr(f0, sat(dot(V, H))) * glossy, vec3(400.0)); }

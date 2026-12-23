@@ -71,16 +71,16 @@ export const module = (w = 0.07, h = 0.03) => once('mod' + w + h, b => { b.m = N
 export const bowl = (r = 0.06, d = 0.05) => once('bowl' + r + d, b => { b.m = N.housing; spin(b, [[-d * 1.1, r * 1.16], [0, r * 1.1], [0.003, r * 1.05]], 20); b.m = N.bulb; spin(b, [[0.003, r * 1.05], [0, r], [-d * 0.4, r * 0.82], [-d * 0.75, r * 0.55], [-d * 0.95, r * 0.28], [-d, 0]], 20); b.m = N.chrome; spin(b, [[-d, 0.011], [-d * 0.5, 0.011], [-d * 0.42, 0.008], [-d * 0.4, 0]], 8); });
 export const fin = (shell, lod = 0) => once('fin' + shell + lod, b => { b.m = shell; const S = [[-0.085, 0.012, 0.002], [-0.05, 0.02, 0.014], [0, 0.021, 0.034], [0.045, 0.017, 0.056], [0.072, 0.009, 0.064], [0.085, 0.004, 0.05], [0.09, 0.002, 0.002]].filter((_, i) => !lod || i % 2 === 0), n = lod ? 3 : 7; sheet(b, n, S.length, (i, j) => { const t = i / (n - 1) * Math.PI, [z, w, h] = S[j]; return [Math.cos(t) * w * (1 - 0.45 * Math.sin(t)), Math.sin(t) * h - 0.004, z]; }, { flip: true }); });
 
-// Made-up plate: a few strokes that suggest characters without spelling anything.
-export const lettering = id => { let seed = 7; for (const c of id) seed = (seed * 31 + c.charCodeAt(0)) % 2147483647; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647;
-  return decal('car-plate-' + id, 128, 64, (c, W, H) => {
-    c.fillStyle = '#d9dcdb'; c.fillRect(0, 0, W, H); c.strokeStyle = '#a03a3a'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i <= 26; i++) { const x = 38 + i * 2, y = 10 + Math.sin(i * 1.7) * 3 + Math.sin(i * 0.6) * 1.4; if (i) c.lineTo(x, y); else c.moveTo(x, y); } c.stroke();
-    c.strokeStyle = '#2a3563'; c.lineWidth = 3.4; c.lineCap = 'butt'; c.lineJoin = 'round'; const T = { l: [[0, 0], [0, 26]], r: [[9, 0], [9, 26]], d: [[0, 26], [9, 0]], e: [[0, 0], [9, 26]], m: [[0, 14], [9, 14]], t: [[0, 1], [9, 1]], b: [[0, 25], [9, 25]], a: 1, u: 1 }, K = ['lam', 'lbt', 'dtb', 'lum', 'emr', 'aub', 'ldt', 'rad', 'lue', 'tdm', 'lrb', 'aue'];
-    for (let k = 0; k < 7; k++) { const x = 11 + k * 15.8; for (const g of K[Math.floor(rnd() * K.length)]) { c.beginPath(); if (g === 'a') c.ellipse(x + 4.5, 31, 4.5, 7, 0, 0, 7); else if (g === 'u') c.ellipse(x + 4.5, 43, 4.5, 6.6, 0, -1.2, 3.6); else { const q = T[g]; c.moveTo(x + q[0][0], 24 + q[0][1]); c.lineTo(x + q[1][0], 24 + q[1][1]); } c.stroke(); } }
-    c.fillStyle = '#8d8f8e'; for (const x of [18, 110]) for (const y of [7, 57]) { c.beginPath(); c.arc(x, y, 2, 0, 7); c.fill(); }
-  });
+// Californian plates, 32 of them on one block of the lettering sheet; the shader gives every car its own (PLATES in src/world/assets.js). Red script above seven dark blue characters.
+// The letter group starts with an I, O or Q, which the state never issues there, so no plate here belongs to anybody.
+export const lettering = () => { let seed = 7411; const rnd = n => { seed = seed * 48271 % 2147483647; return Math.floor(seed / 2147483647 * n); }, L = 'ABCDEFGHJKLMNPRSTUVWXYZ', [W, H] = [192, 96];
+  return decal('car-plates', W * 8, H * 4, c => { for (let n = 0; n < 32; n++) { c.save(); c.translate(n % 8 * W, (n >> 3) * H);
+    c.fillStyle = '#d9dcdb'; c.fillRect(0, 0, W, H); c.strokeStyle = '#b4b9b8'; c.lineWidth = 1.5; c.strokeRect(2.5, 2.5, W - 5, H - 5); c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#a02c33'; c.font = 'italic 700 17px Georgia, "Times New Roman", serif'; c.fillText('California', W / 2, 14); c.fillStyle = '#26315e'; c.font = '700 53px "Arial Narrow", "Liberation Sans Narrow", Arial, sans-serif';
+    [`${6 + rnd(4)}`, 'IOQ'[rnd(3)], L[rnd(L.length)], L[rnd(L.length)], `${rnd(10)}`, `${rnd(10)}`, `${rnd(10)}`].forEach((q, k) => { c.save(); c.translate(W / 2 + (k - 3) * 23.8, 54.5); c.scale(Math.min(1, 19.5 / c.measureText(q).width), 1.02); c.fillText(q, 0, 1); c.restore(); });
+    c.fillStyle = '#c9a53a'; c.fillRect(W - 33, 6, 18, 10); c.fillStyle = '#8d8f8e'; for (const x of [27, 165]) for (const y of [9, 87]) { c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); } c.restore(); } });
 };
 export function plate(b, id, w = 0.305, h = 0.152) { // facing +z, centred on the origin
-  const d = lettering(id);
-  b.m = N.black; box(b, 0, 0, -0.004, w + 0.012, h + 0.012, 0.008, 0.002, 1); b.m = N.white; const q = [[-1, -1, d.u0, d.v0], [1, -1, d.u1, d.v0], [1, 1, d.u1, d.v1], [-1, 1, d.u0, d.v1]].map(([x, y, u, v]) => { const i = b.v(x * w / 2, y * h / 2, 0.0022, 0, 0, 1); b.D.push([i, u, v]); return i; }); b.q(q[0], q[1], q[2], q[3]);
+  const q0 = lettering(), d = { u0: q0.u0, u1: q0.u0 + (q0.u1 - q0.u0) / 8, v0: q0.v1 - (q0.v1 - q0.v0) / 4, v1: q0.v1 };
+  b.m = N.black; box(b, 0, 0, -0.004, w + 0.012, h + 0.012, 0.008, 0.002, 1); b.m = N.white; const q = [[-1, -1, d.u0, d.v0], [1, -1, d.u1, d.v0], [1, 1, d.u1, d.v1], [-1, 1, d.u0, d.v1]].map(([x, y, u, v]) => { const i = b.v(x * w / 2, y * h / 2, 0.0022, 0, 0, 1); b.D.push([i, u, v, 1]); return i; }); b.q(q[0], q[1], q[2], q[3]);
 }

@@ -3,6 +3,7 @@ import { unpack } from './pack.js';
 import { GROUND, raster, relief } from './heights.js';
 import { ground, houses } from './shores.js';
 import { HERO, EXT } from './places.js';
+import { distances } from './clear.js';
 import { assemble, wear } from './assets/folk/assemble.js';
 
 const JOBS = {
@@ -29,6 +30,8 @@ const JOBS = {
   wear,
   // The small pictures from above, upside down like all the others (picture() in load.js).
   photos: async items => Object.fromEntries(await Promise.all(items.map(async ({ name, data }) => [name, await createImageBitmap(new Blob([data.avif.array], { type: 'image/avif' }), { colorSpaceConversion: 'none', imageOrientation: 'flipY' })]))),
+  // Free space on the sidewalks: from one bit a cell to distances.
+  clear([{ data, W, H, box, res }]) { const b = data.bits.array, a = new Uint8Array(W * H); for (let i = 0; i < a.length; i++) a[i] = b[i >> 3] >> (i & 7) & 1; return { W, H, box, res, d: distances(a, W, H, res) }; },
   bay: items => ({ ground: ground(items.find(i => i.name === 'ground')), houses: houses(items.find(i => i.name === 'houses')) }),
 };
 void GROUND;
