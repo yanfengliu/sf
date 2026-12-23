@@ -1,6 +1,6 @@
 // Shared parts for street furniture: a faster Mesher with pipes, lathes, sheets and raised lettering, one packed art sheet, and the level-of-detail baker.
 import * as THREE from 'three';
-import { Mesher, KIND } from '../../kit.js'; import { decal } from '../../decals.js'; import { assetMaterial } from '../../assets.js'; import { layout } from './type.js';
+import { Mesher, KIND } from '../../kit.js'; import { decal } from '../../decals.js'; import { layout } from './type.js';
 
 export const PI = Math.PI, TAU = PI * 2, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -183,9 +183,12 @@ export const fill = (c, w, h, col) => { c.fillStyle = col; c.fillRect(-PAD, -PAD
 function pack() {
   packed = true; const A = [...ARTS.values()].sort((a, b) => b.h - a.h || b.w - a.w), rows = []; let H = 0; const P2 = PAD * 2;
   for (const a of A) { let r = rows.find(r => r.x + a.w + P2 <= SW && a.h + P2 <= r.h); if (!r) { r = { x: 0, y: H, h: a.h + P2 }; H += r.h; rows.push(r); } a.x = r.x + PAD; a.y = r.y + PAD; r.x += a.w + P2; }
-  const d = decal('furniture', SW, H, c => { for (const a of A) { c.save(); c.translate(a.x, a.y); c.beginPath(); c.rect(-PAD, -PAD, a.w + P2, a.h + P2); c.clip(); a.draw(c, a.w, a.h); c.restore(); } });
+  let sum = 7; for (const a of A) for (const c of `${a.key} ${a.w} ${a.h};`) sum = (sum * 31 + c.charCodeAt(0)) % 2147483647; // the finished sheet only fits the same pictures in the same places
+  const d = decal('furniture-' + sum, SW, H, c => { for (const a of A) { c.save(); c.translate(a.x, a.y); c.beginPath(); c.rect(-PAD, -PAD, a.w + P2, a.h + P2); c.clip(); a.draw(c, a.w, a.h); c.restore(); } });
   const du = d.u1 - d.u0, dv = d.v1 - d.v0; for (const a of A) RECT.set(a.key, { u0: d.u0 + du * a.x / SW, u1: d.u0 + du * (a.x + a.w) / SW, v0: d.v1 - dv * (a.y + a.h) / H, v1: d.v1 - dv * a.y / H, layer: d.layer }); Object.assign(sheetInfo, { width: SW, height: H, pictures: A.length });
 }
+// The page draws the sheet; the helpers that build the models only need to know where on it each picture is.
+export const drawSheet = () => { if (!packed) pack(); return [...RECT]; }, useSheet = list => { packed = true; for (const [k, r] of list) RECT.set(k, r); };
 export function pic(key) { if (!packed) pack(); const r = RECT.get(key); if (r) return r; const a = ARTS.get(key); if (!a) throw new Error('furniture: no picture ' + key); const d = decal('f-' + key, a.w, a.h, a.draw); RECT.set(key, d); return d; }
 export const hasArt = key => ARTS.has(key);
 export const part = (r, a, b, c = 0, d = 1) => ({ ...r, u0: lerp(r.u0, r.u1, a), u1: lerp(r.u0, r.u1, b), v0: lerp(r.v0, r.v1, c), v1: lerp(r.v0, r.v1, d) });
@@ -193,10 +196,10 @@ export const part = (r, a, b, c = 0, d = 1) => ({ ...r, u0: lerp(r.u0, r.u1, a),
 // ---- levels of detail
 const M4 = new THREE.Matrix4();
 export function bake(build, far, { shadow = true } = {}) {
-  const mat = assetMaterial({ instanced: true }), lods = []; let height = 0, radius = 0, wide = 0, meta = null;
+  const lods = []; let height = 0, radius = 0, wide = 0, meta = null;
   far.forEach((f, q) => {
     const k = new Kit(q); build(k, q); meta ??= k.meta; if (!q) for (let i = 0, P = k.b.P, n = k.n * 3; i < n; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2], h = x * x + z * z, r = h + y * y; if (y > height) height = y; if (h > wide) wide = h; if (r > radius) radius = r; }
-    const { solid, glass } = k.hasGlass ? k.parts() : { solid: k.build(), glass: null }; lods.push({ geo: solid, glass, mat, far: f, shadow: Array.isArray(shadow) ? shadow[q] : shadow });
+    const { solid, glass } = k.hasGlass ? k.parts() : { solid: k.build(), glass: null }; lods.push({ geo: solid, glass, far: f, shadow: Array.isArray(shadow) ? shadow[q] : shadow });
   });
   return { lods, height, radius: Math.sqrt(radius), wide: Math.sqrt(wide), ...meta };
 }
@@ -209,4 +212,6 @@ export const names = () => [...DEFS.keys()];
 export const about = rules => { const seen = new Set(); for (const [re, o] of rules) for (const [n, d] of DEFS) if (re.test(n) && !seen.has(n)) { seen.add(n); d.opt = { ...d.opt, info: { ...d.opt.info, ...o } }; } };
 // LodSet writes its meshes on to the level objects, so every caller gets its own copies of them; the geometry is shared.
 export function get(name) { let it = DONE.get(name); if (!it) { const d = DEFS.get(name); if (!d) throw new Error('furniture: no item ' + name); it = { ...bake(d.build, d.far, d.opt), ...d.opt.info }; DONE.set(name, it); } return { ...it, name, lods: it.lods.map(l => ({ ...l })) }; }
+// Radius of a pole at a height, without building all of it.
+export const radiusOf = (name, h) => { const k = new Kit(2); DEFS.get(name).build(k, 2); return k.meta?.radiusAt?.(h) ?? 0.1; };
 export { M4, THREE };

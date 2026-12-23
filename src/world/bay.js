@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { gMaterial } from '../engine/materials.js';
 import { Tiles } from '../engine/batch.js';
-import { naip, NAIP, buildCity } from './city.js';
+import { naip, NAIP, shoreHouses } from './city.js';
 import { SEA } from './water.js';
 
 // The shores around the bay, from Mount Tamalpais to the Oakland hills: surveyed ground in one adaptive mesh, houses from their outlines, colour from aerial photos.
@@ -13,15 +13,16 @@ const material = () => gMaterial({ name: 'bay', uniforms: { ...naip }, vert: /* 
     writeG(c, n, 0.95, 0.0, 0.0, 0.0, 1.0); }` });
 
 export class Bay {
-  constructor(engine, items) {
-    const g = this.ground = items.find(i => i.name === 'ground'), geo = new THREE.BufferGeometry(); geo.setAttribute('pos', new THREE.BufferAttribute(g.data.pos.array, 4)); geo.setAttribute('nrm', new THREE.BufferAttribute(g.data.nrm.array, 4, true)); geo.setIndex(new THREE.BufferAttribute(g.data.index.array, 1));
-    this.tiles = new Tiles(engine, material(), { geo, start: Uint32Array.from(g.start), count: Uint32Array.from(g.count) }, Float32Array.from(g.ball), { name: 'bay' }); buildCity(engine, items.filter(i => i.name === 'houses')); this.cells = null;
+  // what the `bay` job of load.worker.js returns
+  constructor(engine, { ground: g, houses }) {
+    this.ground = g; const geo = new THREE.BufferGeometry(); geo.setAttribute('pos', new THREE.BufferAttribute(g.pos, 4)); geo.setAttribute('nrm', new THREE.BufferAttribute(g.nrm, 4, true)); geo.setIndex(new THREE.BufferAttribute(g.index, 1));
+    this.tiles = new Tiles(engine, material(), { geo, start: g.start, count: g.count }, g.ball, { name: 'bay' }); shoreHouses(engine, houses); this.cells = null;
   }
   // Ground height, from the drawn triangles themselves. Null over the city and over water.
   at(x, z) {
-    const P = this.ground.data.pos.array, I = this.ground.data.index.array, K = 256; // cells of 256 m
+    const P = this.ground.pos, I = this.ground.index; // cells of 256 m
     if (!this.cells) { const n = 256, c = this.cells = Array.from({ length: n * n }, () => null); for (let t = 0; t < I.length; t += 3) { const a = I[t] * 4, b = I[t + 1] * 4, d = I[t + 2] * 4, x0 = Math.min(P[a], P[b], P[d]) >> 5, x1 = Math.max(P[a], P[b], P[d]) >> 5, z0 = Math.min(P[a + 2], P[b + 2], P[d + 2]) >> 5, z1 = Math.max(P[a + 2], P[b + 2], P[d + 2]) >> 5; for (let j = z0; j <= Math.min(255, z1); j++) for (let i = x0; i <= Math.min(255, x1); i++) (c[j * n + i] ??= []).push(t); } }
-    const u = (x + 32768) / 8, v = (z + 32768) / 8, list = u < 0 || v < 0 ? null : this.cells[Math.floor(v / 32) * 256 + Math.floor(u / 32)]; void K; if (!list) return null; let best = null;
+    const u = (x + 32768) / 8, v = (z + 32768) / 8, list = u < 0 || v < 0 ? null : this.cells[Math.floor(v / 32) * 256 + Math.floor(u / 32)]; if (!list) return null; let best = null;
     for (const t of list) { const a = I[t] * 4, b = I[t + 1] * 4, d = I[t + 2] * 4, ax = P[a], az = P[a + 2], ux = P[b] - ax, uz = P[b + 2] - az, vx = P[d] - ax, vz = P[d + 2] - az, q = ux * vz - vx * uz; if (!q) continue; const px = u - ax, pz = v - az, s = (px * vz - vx * pz) / q, w = (ux * pz - px * uz) / q; if (s < -1e-6 || w < -1e-6 || s + w > 1.000001) continue; const y = (P[a + 1] + (P[b + 1] - P[a + 1]) * s + (P[d + 1] - P[a + 1]) * w) / 20; if (best == null || y > best) best = y; }
     return best;
   }

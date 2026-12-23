@@ -21,7 +21,7 @@ const A = {}, B = {};
 
 export class Traffic {
   constructor(sf, engine, D, { cable = [] } = {}) {
-    Object.assign(this, { sf, engine, t: 0 }); this.lanes = D.lanes.map(l => new Lane(l)); this.nodes = D.nodes.map((p, i) => ({ p, i, held: new Set() })); this.all = []; const R = rng(23), edge = q => q[0] < -405 || q[0] > 605 || q[2] < -640 || q[2] > 405;
+    Object.assign(this, { sf, engine, t: 0, lead: 10 }); this.lanes = D.lanes.map(l => new Lane(l)); this.nodes = D.nodes.map((p, i) => ({ p, i, held: new Set() })); this.all = []; const R = rng(23), edge = q => q[0] < -405 || q[0] > 605 || q[2] < -640 || q[2] > 405;
     const names = carSizes.map(c => c.name), pick = () => { let u = R(); for (const c of carSizes) if ((u -= c.share) < 0) return c.name; return names[1]; };
     const put = (lane, s, o = {}) => { const name = o.name ?? pick(), size = carSizes.find(c => c.name === name), c = { lane, s, v: 3, L: size?.length ?? 8.4, W: size?.width ?? 2.45, H: size?.height ?? 3.4, wb: size?.wheelbase ?? 3.745, name, paint: name === 'van' ? paintOf(0.05) : paintOf(R()), pace: 0.88 + R() * 0.24, k: 0, wait: 0, go: false, on: true, run: 0, seed: R(), ...o }; while (lane.x[c.k] && lane.x[c.k].to < s - c.L / 2) c.k++; lane.q.push(c); this.all.push(c); return c; };
     for (const l of this.lanes) {
@@ -32,8 +32,10 @@ export class Traffic {
     const track = this.lanes.filter(l => l.kind === 'track'), north = track.find(l => l.p[0][2] > l.p.at(-1)[2]), south = track.find(l => l !== north); this.track = [north, south];
     this.cable = cable.map(o => { const lane = o.north ? north : south; lane.q = lane.q.filter(c => { if (Math.abs(c.s - o.s) > 14) return true; this.all.splice(this.all.indexOf(c), 1); return false; }); const c = put(lane, o.s, { name: 'cable', cable: o.number, L: 8.4, W: 2.45, H: 3.4, wb: 3.745, pace: 1, rest: 0 }); c.next = this.stopAfter(c); return c; });
     for (const l of this.lanes) l.q.sort((a, b) => b.s - a.s);
-    this.models(engine); for (const c of this.all) { this.settle(c); c.was = { ...c.now }; }
+    this.first = { lanes: this.lanes.map(l => [...l.q]), cars: this.all.map(({ lane, s, v, k, next, rest }) => ({ lane, s, v, k, next, rest })) }; this.models(engine); this.rewind(0);
   }
+  // Everything back to where it starts, then a short run-up in which drivers find their gaps. The same moment always gives the same scene.
+  rewind(clock) { this.t = Math.max(0, clock - this.lead); for (const n of this.nodes) n.held.clear(); this.lanes.forEach((l, i) => { l.q = [...this.first.lanes[i]]; }); this.all.forEach((c, i) => { Object.assign(c, this.first.cars[i], { wait: 0, go: false, on: true, run: 0, a: 0, rear: null, now: null, fresh: true }); this.settle(c); c.was = { ...c.now }; }); }
   // Cable cars stop at every cross street: just before it going north, in the level middle of it going uphill to the south.
   stopAfter(c) { const [north] = this.track, up = c.lane !== north; for (const x of c.lane.x) { const s = up ? (x.from + x.to) / 2 + 1.5 : x.line - 5.2; if (s > c.s + 3) return s; } return Infinity; }
   // ---- driving
@@ -70,7 +72,7 @@ export class Traffic {
   }
   view(c, a, out = {}) { const p = c.was, q = c.now; out.x = lerp(p.x, q.x, a); out.y = lerp(p.y, q.y, a); out.z = lerp(p.z, q.z, a); out.yaw = p.yaw + turn(q.yaw - p.yaw) * a; out.pitch = lerp(p.pitch, q.pitch, a); out.roll = lerp(p.roll, q.roll, a); out.steer = lerp(p.steer, q.steer, a); out.run = lerp(p.run, q.run, a); return out; }
   update(dt, clock) {
-    if (clock < this.t - TICK * 2) this.rewind?.(); while (this.t < clock) this.tick(); const a = clamp(1 - (this.t - clock) / TICK, 0, 1), V = {}, zero = this.zero ??= new THREE.Matrix4().makeScale(0, 0, 0), w = new THREE.Matrix4(); this.a = a;
+    if (clock < this.t - TICK * 2 || clock > this.t + 3) this.rewind(clock); while (this.t < clock) this.tick(); const a = clamp(1 - (this.t - clock) / TICK, 0, 1), V = {}, zero = this.zero ??= new THREE.Matrix4().makeScale(0, 0, 0), w = new THREE.Matrix4(); this.a = a;
     for (const s of this.sets) { s.body.P.set(s.body.M); s.wheel.P.set(s.wheel.M); s.cars.forEach((c, i) => { if (!c.on || !c.was.on) { s.body.set(i, zero); s.W.forEach((_, k) => s.wheel.set(i * 4 + k, zero)); c.fresh = true; return; } const v = this.view(c, a, V), M = pose(v.x, v.y, v.z, v.yaw, v.pitch, v.roll); s.body.set(i, M); s.W.forEach((q, k) => s.wheel.set(i * 4 + k, wheelMatrix(M, q, s.R, v.run, v.steer, w))); if (c.fresh || dt === 0) { c.fresh = false; s.body.P.set(M.elements, i * 16); s.W.forEach((_, k) => s.wheel.P.copyWithin((i * 4 + k) * 16, 0, 0).set(s.wheel.M.subarray((i * 4 + k) * 16, (i * 4 + k) * 16 + 16), (i * 4 + k) * 16)); } }); }
   }
   // ---- picking

@@ -5,9 +5,9 @@ import { gMaterial } from '../../../engine/materials.js';
 // a sunken bed of soil, bark mulch, pavers or weeds with crisp concrete sides. Trees come from trees.bin: kind[2] = width x 50, kind[3] = direction of the curb.
 const N = 4; // cells along a side, enough to follow a sidewalk that bends at a driveway
 export function plantingSquares(engine, item, groundAt) {
-  const P = item.data.pos.array, K = item.data.kind.array, Q = item.data.seed.array, B = item.hero, pos = [], uv = [], dat = [], idx = []; let count = 0;
-  for (let i = 0; i < item.n; i++) {
-    const s = K[i * 4 + 2] / 50, dir = K[i * 4 + 3]; if (!s || !dir) continue; const x = P[i * 3], z = P[i * 3 + 2]; if (x < B[0] || x > B[2] || z < B[1] || z > B[3]) continue; const a = (dir - 1) / 254 * Math.PI, c = Math.cos(a), q = Math.sin(a), seed = Q[i] / 65536, along = Math.min(1.5, Math.max(0.75, s)) * (1 + 0.35 * (seed * 7 % 1)), wide = Math.min(1.25, Math.max(0.7, s)), y0 = groundAt(x, z); if (y0 == null) continue;
+  const P = item.data.at.array, K = item.data.kind.array, Q = item.data.seed.array, B = item.hero, pos = [], uv = [], dat = [], idx = []; let count = 0;
+  for (let i = 0; i < item.data.seed.array.length; i++) {
+    const s = K[i * 4 + 2] / 50, dir = K[i * 4 + 3]; if (!s || !dir) continue; const x = P[i * 2], z = P[i * 2 + 1]; if (x < B[0] || x > B[2] || z < B[1] || z > B[3]) continue; const a = (dir - 1) / 254 * Math.PI, c = Math.cos(a), q = Math.sin(a), seed = Q[i] / 65536, along = Math.min(1.5, Math.max(0.75, s)) * (1 + 0.35 * (seed * 7 % 1)), wide = Math.min(1.25, Math.max(0.7, s)), y0 = groundAt(x, z); if (y0 == null) continue;
     const base = pos.length / 3, hs = []; for (let j = 0; j <= N; j++) for (let k = 0; k <= N; k++) { const u = (k / N - 0.5) * along, v = (j / N - 0.5) * wide, px = x + c * u - q * v, pz = z + q * u + c * v; hs.push(groundAt(px, pz) ?? y0); pos.push(px, 0, pz); uv.push(u, v); dat.push(along / 2, wide / 2, seed, a); }
     if (Math.max(...hs) - Math.min(...hs) > 0.45 * Math.max(along, wide)) { pos.length = base * 3; uv.length = base * 2; dat.length = base * 4; continue; } hs.forEach((h, k) => { pos[(base + k) * 3 + 1] = h + 0.006; }); for (let j = 0; j < N; j++) for (let k = 0; k < N; k++) { const o = base + j * (N + 1) + k; idx.push(o, o + N + 1, o + 1, o + 1, o + N + 1, o + N + 2); } count++;
   }

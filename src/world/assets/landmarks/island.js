@@ -2,14 +2,16 @@ import * as THREE from 'three';
 import { gMaterial, FLAG } from '../../../engine/materials.js';
 import { LMSUN, sunU } from './material.js';
 import { ISLAND, SCRUB } from './data.js';
+import { work } from '../../load.js';
+import { whole } from '../../flat.js';
 
 // Alcatraz itself: an adaptive mesh over the 1 m survey, shaded with a 1 m normal map, the aerial photograph on level ground and procedural rock on the cliffs.
 const { n: N, x0: X0, z0: Z0, cx: CX, cz: CZ, cw: CW, ch: CH } = ISLAND;
+// The ground itself is worked out by a helper (island.ground.js).
 export async function loadIsland() {
-  const [raw, img] = await Promise.all([fetch(new URL('./alcatraz.bin', import.meta.url)).then(r => new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), fetch(new URL('./alcatraz.webp', import.meta.url)).then(r => r.blob()).then(b => createImageBitmap(b, { colorSpaceConversion: 'none' }))]);
-  const b = new Uint8Array(raw), M = N * N, q = new Uint16Array(M), H = new Float32Array(M); for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) { const z = b[k] | (b[M + k] << 8), d = (z >> 1) ^ -(z & 1); let p; if (i && j) { const a = q[k - 1], c = q[k - N], e = q[k - N - 1], g = a + c - e, lo = a < c ? a : c, hi = a < c ? c : a; p = g < lo ? lo : g > hi ? hi : g; } else p = i ? q[k - 1] : j ? q[k - N] : 0; q[k] = p + d; H[k] = q[k] * ISLAND.step + ISLAND.base; }
-  const at = (x, z) => { const fx = Math.max(0, Math.min(N - 1.001, x - X0)), fz = Math.max(0, Math.min(N - 1.001, z - Z0)), i = fx | 0, j = fz | 0, a = fx - i, c = fz - j, o = j * N + i; return (H[o] * (1 - a) + H[o + 1] * a) * (1 - c) + (H[o + N] * (1 - a) + H[o + N + 1] * a) * c; };
-  return { H, at, bits: b.subarray(2 * M), img };
+  const [o, img] = await Promise.all([work('island', {}), fetch(new URL('./alcatraz.webp', import.meta.url)).then(r => r.blob()).then(b => createImageBitmap(b, { colorSpaceConversion: 'none' }))]), { H } = o;
+  const at = (x, z) => { const fx = Math.max(0, Math.min(N - 1.001, x - X0)), fz = Math.max(0, Math.min(N - 1.001, z - Z0)), i = fx | 0, j = fz | 0, a = fx - i, c = fz - j, k = j * N + i; return (H[k] * (1 - a) + H[k + 1] * a) * (1 - c) + (H[k + N] * (1 - a) + H[k + N + 1] * a) * c; };
+  return { ...o, at, img };
 }
 const VERT = /* glsl */`in vec3 position; void main() { emit(position, position, vec3(0.0, 1.0, 0.0)); }`;
 const FRAG = /* glsl */`
@@ -33,17 +35,10 @@ void main() {
   writeG(c, N, mix(0.94, 0.45, wet), 0.0, ${FLAG.GLASS}.0, lmSun(int(uTile + 0.5), vWorld, N, uSunDir), ao);
 }`;
 function terrain(ctx, L, tile) {
-  const { H, bits } = L, on = k => bits[k >> 3] & (1 << (k & 7)), id = new Int32Array(N * N).fill(-1), P = [], I = [], T = N - 1; const vert = (x, y) => { const k = y * N + x; let i = id[k]; if (i < 0) { i = id[k] = P.length / 3; P.push(X0 + x, H[k], Z0 + y); } return i; };
-  const walk = (ax, ay, bx, by, cx, cy) => { const mx = (ax + bx) >> 1, my = (ay + by) >> 1; if (Math.abs(ax - cx) + Math.abs(ay - cy) > 1 && on(my * N + mx)) { walk(cx, cy, ax, ay, mx, my); walk(bx, by, cx, cy, mx, my); } else if (Math.max(H[ay * N + ax], H[by * N + bx], H[cy * N + cx]) > -1.2) I.push(vert(ax, ay), vert(bx, by), vert(cx, cy)); }; walk(0, 0, T, T, T, 0); walk(T, T, 0, 0, 0, T);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I.length && P.length / 3 < 65536 ? new THREE.BufferAttribute(Uint16Array.from(I), 1) : I); g.computeBoundingSphere();
-  { const p = g.attributes.position.array, a = I[0] * 3, b = I[1] * 3, c = I[2] * 3, ny = (p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2]); if (ny < 0) { const x = g.index.array; for (let i = 0; i < x.length; i += 3) { const s = x[i]; x[i] = x[i + 1]; x[i + 1] = s; } } }
-  // Normals and a wide concavity term from the full survey grid.
-  const px = new Uint8Array(N * N * 4);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, l = H[j * N + Math.max(0, i - 1)], r = H[j * N + Math.min(T, i + 1)], u = H[Math.max(0, j - 1) * N + i], d = H[Math.min(T, j + 1) * N + i], nx = (l - r) / 2, nz = (u - d) / 2, q = 1 / Math.hypot(nx, 1, nz); let m = 0; for (const [a, b] of RING) { const y = Math.max(0, Math.min(T, j + b)), x = Math.max(0, Math.min(T, i + a)); m += Math.max(0, H[y * N + x] - H[k] - 0.4) / Math.hypot(a, b); } px[k * 4] = Math.round((nx * q * 0.5 + 0.5) * 255); px[k * 4 + 1] = Math.round((nz * q * 0.5 + 0.5) * 255); px[k * 4 + 2] = Math.round(255 * Math.max(0.35, 1 - m * 0.095)); px[k * 4 + 3] = 255; }
+  const { px } = L, g = whole(L.mesh);
   const tn = new THREE.DataTexture(px, N, N, THREE.RGBAFormat); tn.generateMipmaps = true; tn.minFilter = THREE.LinearMipmapLinearFilter; tn.magFilter = THREE.LinearFilter; tn.anisotropy = 8; tn.needsUpdate = true; const tc = new THREE.Texture(L.img); tc.colorSpace = THREE.SRGBColorSpace; tc.flipY = false; tc.generateMipmaps = true; tc.minFilter = THREE.LinearMipmapLinearFilter; tc.anisotropy = 16; tc.needsUpdate = true;
   const mat = gMaterial({ name: 'landmark-island', vert: VERT, frag: FRAG, uniforms: { tCol: { value: tc }, tNrm: { value: tn }, uGrid: { value: new THREE.Vector4(X0, Z0, N, 0) }, uPic: { value: new THREE.Vector4(CX, CZ, CW, CH) }, uTile: { value: tile }, ...sunU }, shadowSide: THREE.DoubleSide }); ctx.put('alcatraz ground', g, { tile, mat });
 }
-const RING = []; for (const r of [2, 5]) for (let i = 0; i < 6; i++) RING.push([Math.round(r * Math.cos(i * Math.PI / 3 + r)), Math.round(r * Math.sin(i * Math.PI / 3 + r))]);
 
 // ---- scrub and trees: lumpy crowns, one instance each ----
 const LEAF_V = /* glsl */`

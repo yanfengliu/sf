@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { gMaterial, FLAG } from '../engine/materials.js';
-import { Tiles, gather, release } from '../engine/batch.js';
+import { Tiles, release } from '../engine/batch.js';
 import { SURF, SURF_GLSL, surfaces } from './surfaces.js';
 
 // Background city: quantized massing with a facade drawn in the shader. Real footprints and heights, invented windows.
@@ -39,18 +39,8 @@ export function cityMaterial() {
       vec3 near = mix(mix(wall, min(base * 1.25, vec3(0.8)), fr), glass, win), avg = mix(wall, glass, cov); writeG(mix(near, avg, far), N, mix(win > 0.5 ? 0.07 : 0.85, 0.7, far), 0.0, win > 0.5 && far < 0.6 ? ${FLAG.GLASS}.0 : 0.0, win > 0.5 ? 0.0 : 0.0, 1.0);
     }` });
 }
-// skip: box [x0, z0, x1, z1] whose buildings are drawn in detail elsewhere.
-export function buildCity(engine, items, skip = null) {
-  const m = cityMaterial(), n = items.length, start = new Uint32Array(n), count = new Uint32Array(n), ball = new Float32Array(n * 4); let nv = 0, ni = 0; const ix = items.map((it, k) => { const I = skip ? without(it, skip) : it.data.index.array; start[k] = ni; ni += count[k] = I.length; nv += it.data.aPos.array.length / 4; return I; });
-  const P = new Float32Array(nv * 4), T = new Uint8Array(nv * 4), I = new Uint32Array(ni); let v = 0; items.forEach((it, k) => { const a = it.data.aPos.array, d = start[k], src = ix[k]; let mn = 1e9, mx = -1e9; for (let i = 0; i < a.length; i += 4) { const o = v * 4 + i, y = a[i + 1]; P[o] = a[i] / 50 + it.ox; P[o + 1] = y / 50; P[o + 2] = a[i + 2] / 50 + it.oz; P[o + 3] = a[i + 3]; if (y < mn) mn = y; if (y > mx) mx = y; } T.set(it.data.aTag.array, v * 4); for (let j = 0; j < src.length; j++) I[d + j] = src[j] + v; v += a.length / 4; ball.set([it.ox, (mn + mx) / 100, it.oz, Math.hypot(400, 400, (mx - mn) / 100)], k * 4); });
-  const g = new THREE.BufferGeometry(); g.setAttribute('aPos', new THREE.BufferAttribute(P, 4)); g.setAttribute('aTag', new THREE.BufferAttribute(T, 4)); g.setIndex(new THREE.BufferAttribute(I, 1)); new Tiles(engine, m, { geo: g, start, count }, ball, { name: 'city' }); release(g);
-}
-// Whole buildings whose centre lies inside the box are left out. Vertices are shared within a building, so triangles are grouped by connection first.
-function without(it, [x0, z0, x1, z1]) {
-  const a = it.data.aPos.array, ix = it.data.index.array; if (it.ox + 330 < x0 || it.ox - 330 > x1 || it.oz + 330 < z0 || it.oz - 330 > z1) return ix; const n = a.length / 4, up = new Uint32Array(n).map((_, i) => i), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, tag = it.data.aTag.array;
-  for (let i = 0; i < ix.length; i += 3) { const r = root(ix[i]); up[root(ix[i + 1])] = r; up[root(ix[i + 2])] = r; } const at = new Map(); for (let i = 0; i < n; i++) { const k = Math.round(a[i * 4]) + ',' + Math.round(a[i * 4 + 2]) + ',' + tag[i * 4] + ',' + tag[i * 4 + 1]; const q = at.get(k); if (q === undefined) at.set(k, i); else up[root(i)] = root(q); }
-  const sum = new Map(); for (let i = 0; i < n; i++) { const r = root(i); let s = sum.get(r); if (!s) sum.set(r, s = [0, 0, 0]); s[0] += a[i * 4]; s[1] += a[i * 4 + 2]; s[2]++; } const out = new ix.constructor(ix.length); let m = 0; for (let i = 0; i < ix.length; i += 3) { const s = sum.get(root(ix[i])), x = it.ox + s[0] / s[2] / 50, z = it.oz + s[1] / s[2] / 50; if (x > x0 && x < x1 && z > z0 && z < z1) continue; out[m++] = ix[i]; out[m++] = ix[i + 1]; out[m++] = ix[i + 2]; } return out.slice(0, m);
-}
+// h: what houses() in shores.js returns.
+export function shoreHouses(engine, h) { const g = new THREE.BufferGeometry(); g.setAttribute('aPos', new THREE.BufferAttribute(h.P, 4)); g.setAttribute('aTag', new THREE.BufferAttribute(h.T, 4)); g.setIndex(new THREE.BufferAttribute(h.I, 1)); const t = new Tiles(engine, cityMaterial(), { geo: g, start: h.start, count: h.count }, h.ball, { name: 'city' }); release(g); return t; }
 // The city's curbs as a distance field, 2 m a pixel (tools/bake/roads.mjs), and what grows beside them. A distance interpolates smoothly, so the edge of a street stays sharp at any range.
 export const roads = { tRoads: { value: null }, tSoft: { value: null }, uRoads: { value: new THREE.Vector4(-8240, -960, 13440, 11440) } };
 // vert, hole and uniforms: see terrain.js.

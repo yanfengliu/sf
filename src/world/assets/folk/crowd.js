@@ -69,7 +69,7 @@ export class Crowd extends Streets {
   // Out of sight and not close by: no work. margin: metres to spare around them.
   idle(p, margin) { if (p.far === undefined || p.far < 24 || p.born || this.awake || this.draw.seen(p, margin)) { if (p.asleep) { p.asleep = false; p.born = true; p.k = p.end = null; } return false; } if (!p.asleep) { p.asleep = true; this.draw.hold(p.row); if (p.matrix) this.follow(p); } else if (p.matrix) this.follow(p); return true; }
   follow(p) { const M = typeof p.matrix === 'function' ? p.matrix() : p.matrix, e = M?.elements; if (!e) return; const { lx, ly, lz } = p; p.x = e[0] * lx + e[4] * ly + e[8] * lz + e[12]; p.y = e[1] * lx + e[5] * ly + e[9] * lz + e[13]; p.z = e[2] * lx + e[6] * ly + e[10] * lz + e[14]; }
-  settle() { return this.draw.settle(this.engine.camera); }
+  settle(first) { return this.draw.settle(this.engine.camera, first); }
   birth(p) { if (p.born) { p.born = false; this.draw.fresh(p.row); } }
   // In a vehicle: posed in its frame, then moved with it.
   ride(p, time, cam, out) {

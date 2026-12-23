@@ -3,12 +3,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { OUT } from '../build/geo.mjs';
-import { CLS, layout } from './layout.mjs';
+import { OUT } from '../build/geo.mjs'; import { WORK } from '../data/lib.mjs';
+import { CLS, layout } from './layout.mjs'; import { pack } from './pack.mjs';
 import { EXT, clamp, dist } from './lib.mjs';
 
-const log = () => {}, { cls } = layout({ log }); cls.edges(20); const J = JSON.parse(fs.readFileSync(path.join(OUT, 'streets.json'))), R = 2.5, W = (EXT[2] - EXT[0]) / R, H = (EXT[3] - EXT[1]) / R;
-const { data, info } = await sharp(path.join(OUT, 'naip_hero.jpg')).removeAlpha().raw().toBuffer({ resolveWithObject: true }), k = info.width / (EXT[2] - EXT[0]), lin = Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2);
+const log = () => {}, { cls } = layout({ log }); cls.edges(20); const J = JSON.parse(fs.readFileSync(path.join(WORK, 'lines.json'))), R = 2.5, W = (EXT[2] - EXT[0]) / R, H = (EXT[3] - EXT[1]) / R;
+const { data, info } = await sharp(path.join(WORK, 'naip_hero.jpg')).removeAlpha().raw().toBuffer({ resolveWithObject: true }), k = info.width / (EXT[2] - EXT[0]), lin = Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2);
 const at = (x, z) => { const i = Math.floor((x - EXT[0]) * k), j = Math.floor((z - EXT[1]) * k), o = (j * info.width + i) * 3, r = lin[data[o]], g = lin[data[o + 1]], b = lin[data[o + 2]]; return [0.2126 * r + 0.7152 * g + 0.0722 * b, (g * 2 - r - b) / (r + g + b + 0.02)]; };
 // Sideways distance from the middle of Hyde Street, whose slabs are concrete and say nothing about the asphalt.
 const med = J.median.map(p => [p[0], p[2]]).sort((a, b) => a[1] - b[1]), hyde = (x, z) => { let lo = 0, hi = med.length - 1; if (z < med[0][1] - 5 || z > med[hi][1] + 5) return 99; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (med[m][1] < z) lo = m; else hi = m; } const a = med[lo], b = med[hi], t = clamp((z - a[1]) / (b[1] - a[1] || 1), 0, 1); return Math.abs(x - a[0] - (b[0] - a[0]) * t) * 0.987; };
@@ -30,7 +30,7 @@ let cur = new Float32Array(W * H).fill(-1); for (let i = 0; i < W * H; i++) if (
 for (let it = 0; it < 12; it++) { const n = cur.slice(); for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) { if (cur[j * W + i] >= 0) continue; let s = 0, w = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const q = cur[(j + b) * W + i + a]; if (q >= 0) { s += q; w++; } } if (w) n[j * W + i] = s / w; } cur = n; }
 cur = cur.map(q => q < 0 ? 1 : q); for (let it = 0; it < 2; it++) { const n = cur.slice(); for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) { let s = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) s += cur[(j + b) * W + i + a] * (a && b ? 1 : a || b ? 2 : 4); n[j * W + i] = s / 16; } cur = n; }
 const out = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) out[i] = clamp(Math.round(cur[i] * 128), 40, 255);
-fs.writeFileSync(path.join(OUT, 'tone.bin'), out);
+fs.writeFileSync(path.join(OUT, 'tone.bin'), pack([{ name: 'tone', W, H, data: { tone: { array: Uint8Array.from(out), row: W } } }], { report: true }));
 const say = (n, x, z) => { const i = Math.floor((x - EXT[0]) / R), j = Math.floor((z - EXT[1]) / R); return `${n} ${cur[j * W + i].toFixed(2)} (${keys[j * W + i]})`; };
 console.log('blocks', val.size, 'middle', mid.toFixed(3), W, H); for (const q of [['Hyde x Lombard', -4, -55], ['Hyde N', -14, -110], ['Hyde N2', -34, -210], ['Leavenworth x Lombard', 137, -80], ['Leavenworth S', 143, -30], ['Leavenworth N', 125, -150], ['Montclair', 50, -110], ['Lombard W', -80, -42], ['Lombard E', 200, -90], ['Chestnut', 60, -172], ['Greenwich', 70, 36], ['Columbus', 480, -330]]) console.log(say(...q));
 if (process.argv.includes('--picture')) await sharp(Buffer.from(out), { raw: { width: W, height: H, channels: 1 } }).resize(W * 2, H * 2, { kernel: 'nearest' }).png().toFile('.cache/shots/fault/tone.png');

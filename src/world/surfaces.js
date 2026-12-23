@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COMMON, Pass } from '../engine/common.js';
+import { COMMON, compiled, Pass } from '../engine/common.js';
 
 // Close-range surface detail, computed on the GPU once at load and shared by streets and buildings.
 // Two texture arrays: colour (square-root encoded linear albedo) with height, and normal with roughness and cavity. Every layer tiles.
@@ -62,13 +62,11 @@ let cache = null;
 export function surfaces(engine) {
   if (cache) return cache; const r = engine.r;
   const make = () => { const t = new THREE.WebGLArrayRenderTarget(SIZE, SIZE, N, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace }); const x = t.texture; x.wrapS = x.wrapT = THREE.RepeatWrapping; x.minFilter = THREE.LinearMipmapLinearFilter; x.magFilter = THREE.LinearFilter; x.anisotropy = 12; return t; };
-  // Two steps so the long layer code is compiled once: colour, roughness, cavity and height first, then normals from the height.
-  const A = make(), B = make(), T = new THREE.WebGLRenderTarget(SIZE, SIZE, { count: 2, type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, colorSpace: THREE.NoColorSpace });
-  const p = new Pass(NOISE + LAYERS + /* glsl */`in vec2 vUv; layout(location = 0) out vec4 o; layout(location = 1) out vec4 q; uniform int uL; void main() { vec3 c; float r, a, h = surface(uL, vUv, c, r, a); o = vec4(sqrt(sat(c)), h); q = vec4(r, a, 0, 1); }`, { uL: { value: 0 } }, { name: 'surfaces' });
-  const f = new Pass(/* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D t0, t1; uniform float uM, uOut; float H(ivec2 d) { return texelFetch(t0, (ivec2(gl_FragCoord.xy) + d + ${SIZE}) % ${SIZE}, 0).a; } void main() { vec4 c = texelFetch(t0, ivec2(gl_FragCoord.xy), 0), q = texelFetch(t1, ivec2(gl_FragCoord.xy), 0); float k = ${SIZE}.0 / (2.0 * uM); vec3 n = normalize(vec3(-(H(ivec2(1, 0)) - H(ivec2(-1, 0))) * k, -(H(ivec2(0, 1)) - H(ivec2(0, -1))) * k, 1.0)); o = uOut < 0.5 ? vec4(c.rgb, sat(c.a * 60.0 + 0.2)) : vec4(n.xy * 0.5 + 0.5, q.xy); }`, { t0: { value: T.textures[0] }, t1: { value: T.textures[1] }, uM: { value: 1 }, uOut: { value: 0 } }, { name: 'surfaces-n' });
-  for (let i = 0; i < N; i++) { p.uniforms.uL.value = i; p.render(r, T); f.uniforms.uM.value = SURF_SIZE[i]; for (const [t, k] of [[A, 0], [B, 1]]) { f.uniforms.uOut.value = k; t.texture.generateMipmaps = i === N - 1; f.render(r, t, i); } }
-  f.material.dispose(); T.dispose();
-  r.setRenderTarget(null); p.material.dispose();
+  // Two steps so the long layer code is compiled once: colour and height, then roughness and cavity (one after the other, because on Windows a shader with two outputs is compiled a second time at its first draw, while everybody waits), then normals from the height.
+  const A = make(), B = make(), T = [0, 1].map(() => new THREE.WebGLRenderTarget(SIZE, SIZE, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, colorSpace: THREE.NoColorSpace }));
+  const p = new Pass(NOISE + LAYERS + /* glsl */`in vec2 vUv; out vec4 o; uniform int uL, uPart; void main() { vec3 c; float r, a, h = surface(uL, vUv, c, r, a); o = uPart == 0 ? vec4(sqrt(sat(c)), h) : vec4(r, a, 0, 1); }`, { uL: { value: 0 }, uPart: { value: 0 } }, { name: 'surfaces' });
+  const f = new Pass(/* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D t0, t1; uniform float uM, uOut; float H(ivec2 d) { return texelFetch(t0, (ivec2(gl_FragCoord.xy) + d + ${SIZE}) % ${SIZE}, 0).a; } void main() { vec4 c = texelFetch(t0, ivec2(gl_FragCoord.xy), 0), q = texelFetch(t1, ivec2(gl_FragCoord.xy), 0); float k = ${SIZE}.0 / (2.0 * uM); vec3 n = normalize(vec3(-(H(ivec2(1, 0)) - H(ivec2(-1, 0))) * k, -(H(ivec2(0, 1)) - H(ivec2(0, -1))) * k, 1.0)); o = uOut < 0.5 ? vec4(c.rgb, sat(c.a * 60.0 + 0.2)) : vec4(n.xy * 0.5 + 0.5, q.xy); }`, { t0: { value: T[0].texture }, t1: { value: T[1].texture }, uM: { value: 1 }, uOut: { value: 0 } }, { name: 'surfaces-n' });
+  (engine.baking ??= []).push(compiled(r, p, f).then(() => { for (let i = 0; i < N; i++) { p.uniforms.uL.value = i; T.forEach((t, k) => { p.uniforms.uPart.value = k; p.render(r, t); }); f.uniforms.uM.value = SURF_SIZE[i]; for (const [t, k] of [[A, 0], [B, 1]]) { f.uniforms.uOut.value = k; t.texture.generateMipmaps = i === N - 1; f.render(r, t, i); } } r.setRenderTarget(null); for (const q of [p, f]) { q.material.dispose(); Pass.all.delete(q); } T.forEach(t => t.dispose()); })); // blank until then
   return cache = { tSurfA: { value: A.texture }, tSurfN: { value: B.texture } };
 }
 // Derivatives are passed in, never taken here: the Windows shader compiler evaluates every branch that contains one.

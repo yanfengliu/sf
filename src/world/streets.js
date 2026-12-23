@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { gMaterial, FLAG } from '../engine/materials.js';
-import { gather } from '../engine/batch.js';
+import { Tiles, release } from '../engine/batch.js';
+import { GROUND as M } from './heights.js';
 import { NAIP, naip } from './city.js';
 import { SURF, SURF_GLSL, surfaces } from './surfaces.js';
 
-// Ground of the detailed area: one material, in pieces of 64 m that are drawn together. Codes match MAT in tools/bake/streets.mjs.
-const M = { ASPHALT: 0, WALK: 1, LOT: 2, BRICK: 3, SOIL: 4, DRIVE: 5, STAIR: 6, CURB: 7, WALL: 8, PAINT: 9, PATCH: 10, COVER: 11, TILE: 12, TERRACE: 13, KERB: 14 };
+// Ground of the detailed area: one material, in pieces of 64 m that are drawn together.
 export const hydeLine = { tHyde: { value: null }, uHyde: { value: new THREE.Vector3(-640, 1140, 256) }, tTone: { value: null }, tGRoad: { value: null }, tGWalk: { value: null }, tGKind: { value: null } }; // tTone: how light each block's asphalt is, tools/bake/tone.mjs; tG…: brightness and material every 0.25 m of the detailed area, tools/bake/ground.mjs
 
 const FRAG = /* glsl */`
@@ -158,26 +158,15 @@ export function groundMaterial(engine) {
     #endif
       emit(position, position, normalize(normal.xyz)); }` });
 }
-export function buildStreets(engine, items, info, tone, maps = []) {
+// streets: what the `streets` job of load.worker.js returns.
+export function buildStreets(engine, streets, info, tone, maps = []) {
   { const none = new THREE.DataTexture(new Uint8Array([140, 0, 0, 255]), 1, 1); none.needsUpdate = true; [hydeLine.tGRoad.value, hydeLine.tGWalk.value, hydeLine.tGKind.value] = [0, 1, 2].map(i => { const t = maps[i]; if (!t) return none; t.format = i < 2 ? THREE.RedFormat : THREE.RGFormat; return t; }); }
-  { const ok = tone?.byteLength === 416 * 528, t = new THREE.DataTexture(ok ? new Uint8Array(tone) : new Uint8Array([128]), ok ? 416 : 1, ok ? 528 : 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; hydeLine.tTone.value = t; }
+  { const t = new THREE.DataTexture(tone.data.tone.array, tone.W, tone.H, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; hydeLine.tTone.value = t; }
   // Table of the Hyde Street centreline in grid axes, so paint can stop at the rails.
   const n = 256, d = new Float32Array(n), C = 0.986564, S = 0.163374, g = info.median.map(p => [p[0] * C - p[2] * S, p[0] * S + p[2] * C]).sort((a, b) => a[1] - b[1]);
   for (let i = 0, k = 0; i < n; i++) { const v = hydeLine.uHyde.value.x + (i + 0.5) / n * hydeLine.uHyde.value.y; while (k < g.length - 2 && g[k + 1][1] < v) k++; const t = (v - g[k][1]) / (g[k + 1][1] - g[k][1]); d[i] = t < -20 || t > 20 ? 999 : g[k][0] + (g[k + 1][0] - g[k][0]) * t; }
   const t = new THREE.DataTexture(d, n, 1, THREE.RedFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; hydeLine.tHyde.value = t;
-  const m = groundMaterial(engine), geo = items.map(it => { const b = new THREE.BufferGeometry(), a = it.data; b.setAttribute('position', new THREE.BufferAttribute(a.position.array, 3)); b.setAttribute('normal', new THREE.BufferAttribute(a.normal.array, 4, true)); b.setAttribute('aG', new THREE.BufferAttribute(a.aG.array, 4)); b.setAttribute('aT', new THREE.BufferAttribute(a.aT.array, 4, false)); b.setIndex(new THREE.BufferAttribute(a.index.array, 1)); return b; });
-  for (const g of geo) gather(engine, m, g); return { material: m };
+  const m = groundMaterial(engine), geo = new THREE.BufferGeometry(); for (const [k, size, norm] of [['position', 3, false], ['normal', 4, true], ['aG', 4, false], ['aT', 4, false]]) geo.setAttribute(k, new THREE.BufferAttribute(streets[k], size, norm)); geo.setIndex(new THREE.BufferAttribute(streets.index, 1));
+  new Tiles(engine, m, { geo, start: streets.start, count: streets.count }, streets.ball, { name: 'ground' }); release(geo); return { material: m };
 }
-// Walking heights: the ground meshes drawn into a grid, so people, cars and trees stand on what is actually there.
-export function heightGrid(items, box, res) {
-  const W = Math.round((box[2] - box[0]) / res), H = Math.round((box[3] - box[1]) / res), h = new Float32Array(W * H).fill(-1e4), c = new Uint8Array(W * H).fill(255);
-  for (const it of items) { const p = it.data.position.array, t = it.data.aT.array, ix = it.data.index.array; for (let q = 0; q < ix.length; q += 3) {
-    const a = ix[q], b = ix[q + 1], d = ix[q + 2], m = t[a * 4]; if (m === M.WALL || m >= M.PAINT && m !== M.KERB) continue; const ax = p[a * 3], ay = p[a * 3 + 1], az = p[a * 3 + 2], bx = p[b * 3], by = p[b * 3 + 1], bz = p[b * 3 + 2], cx = p[d * 3], cy = p[d * 3 + 1], cz = p[d * 3 + 2], w = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(w) < 1e-7) continue;
-    const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - box[0]) / res - 0.5)), i1 = Math.min(W - 1, Math.floor((Math.max(ax, bx, cx) - box[0]) / res - 0.5)), k0 = Math.max(0, Math.ceil((Math.min(az, bz, cz) - box[1]) / res - 0.5)), k1 = Math.min(H - 1, Math.floor((Math.max(az, bz, cz) - box[1]) / res - 0.5));
-    for (let k = k0; k <= k1; k++) { const z = box[1] + (k + 0.5) * res; for (let i = i0; i <= i1; i++) { const x = box[0] + (i + 0.5) * res, u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / w, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / w; if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue; const y = u * ay + v * by + (1 - u - v) * cy, o = k * W + i; if (y > h[o]) { h[o] = y; c[o] = m; } } }
-  } }
-  return { box, res, W, H, h, c, at(x, z) { // smooth between samples, except across ledges, where the nearer side wins
-    const fx = (x - box[0]) / res - 0.5, fz = (z - box[1]) / res - 0.5, i = Math.floor(fx), k = Math.floor(fz); if (i < 0 || k < 0 || i >= W - 1 || k >= H - 1) return null; const u = fx - i, v = fz - k, o = k * W + i, a = h[o], b = h[o + 1], c0 = h[o + W], d = h[o + W + 1], near = h[(v > 0.5 ? o + W : o) + (u > 0.5 ? 1 : 0)];
-    if (near < -9e3) return null; if (Math.max(a, b, c0, d) - Math.min(a, b, c0, d) > 0.3) return near; return (a * (1 - u) + b * u) * (1 - v) + (c0 * (1 - u) + d * u) * v; }, kind(x, z) { const i = Math.floor((x - box[0]) / res), k = Math.floor((z - box[1]) / res); return i < 0 || k < 0 || i >= W || k >= H ? 255 : c[k * W + i]; } };
-}
-export { M as GROUND };
+

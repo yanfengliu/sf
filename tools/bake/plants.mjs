@@ -1,6 +1,6 @@
 // What grows where, read from the infrared pictures. Leaves throw back infrared that concrete, soil and water swallow. A lawn is bright and even, a crown darker and lumpy.
-import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import sharp from 'sharp';
-import { OUT } from '../build/geo.mjs'; import { WORK } from '../data/lib.mjs'; import { clamp, smoothstep } from './lib.mjs'; import { pack } from '../../src/world/pack.js';
+import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp';
+import { OUT } from '../build/geo.mjs'; import { WORK } from '../data/lib.mjs'; import { clamp, smoothstep } from './lib.mjs'; import { pack } from './pack.mjs';
 const lin = Float32Array.from({ length: 256 }, (_, i) => { const v = i / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }), R = path.join(WORK, 'raster');
 export const hasPlants = name => fs.existsSync(path.join(R, `nir_${name}.json`));
 
@@ -35,6 +35,9 @@ export async function plants(name, shrink = 1) {
 export async function writeRoads() {
   const N = JSON.parse(fs.readFileSync(path.join(WORK, 'roads.json'))), px = fs.readFileSync(path.join(WORK, 'roads.rgb')), { W, H } = N, soft = new Uint8Array(W * H), from = [];
   for (const name of ['city', 'near']) { const f = path.join(WORK, `soft_${name}.u8`); if (!fs.existsSync(f)) continue; const s = fs.readFileSync(f), b = JSON.parse(fs.readFileSync(path.join(R, `naip_${name}.json`))); from.push(name); for (let k = 0, o = 0; k < H; k++) for (let i = 0; i < W; i++, o++) { const x = N.x0 + (i + 0.5) * N.res, z = N.z0 + (k + 0.5) * N.res; if (x > b.x0 && z > b.z0 && x < b.x1 && z < b.z1) soft[o] = s[o]; } }
-  const plane = f => { const a = new Uint8Array(W * H), d = new Uint8Array(W * H); for (let o = 0; o < a.length; o++) a[o] = f(o); for (let k = 0, o = 0; k < H; k++) for (let i = 0; i < W; i++, o++) d[o] = a[o] - ((i ? a[o - 1] : 0) + (k ? a[o - W] : 0) - (i && k ? a[o - W - 1] : 0)); return new Uint8Array(zlib.deflateSync(d, { level: 9 })); };
-  const bin = pack([{ name: 'roads', ...N, data: { d: plane(o => px[o * 3]), w: plane(o => Math.round(px[o * 3 + 1] / 4)), s: plane(o => soft[o] < 28 ? 0 : Math.min(8, Math.round(soft[o] / 32))) } }]); fs.writeFileSync(path.join(OUT, 'roads.bin'), bin); console.log('roads.bin', (bin.length / 1e6).toFixed(1), 'MB, ground beside the streets from', from.join(' and ') || 'nothing');
+  // Only what the ground shader looks at is kept: distances from 4 m inside the street to 7 m behind the curb, widths no further than that. Everywhere else stands whatever packs best.
+  const d = new Uint8Array(W * H), w = new Uint8Array(W * H); for (let o = 0; o < d.length; o++) d[o] = clamp(px[o * 3], 88, 198);
+  for (let k = 0, o = 0; k < H; k++) for (let i = 0; i < W; i++, o++) { const v = Math.round(px[o * 3 + 1] / 4), e = px[o * 3] - 128, l = i ? w[o - 1] : 0, m = l + (k ? w[o - W] : 0) - (i && k ? w[o - W - 1] : 0); w[o] = e < -55 || e > 85 ? (m >= 0 && m < 64 ? m : l) : v ? clamp(m + 3 * Math.round((v - m) / 3), 1, 63) : 0; } // widths may be off by one step of 16 cm where that keeps them even
+  const s = await sharp(Buffer.from(soft.map(v => v < 28 ? 0 : Math.min(255, v))), { raw: { width: W, height: H, channels: 1 } }).resize(W / 2, H / 2, { kernel: 'cubic' }).avif({ quality: 50, effort: 6 }).toBuffer();
+  const bin = pack([{ name: 'roads', ...N, data: { d: { array: d, row: W }, w: { array: w, row: W } } }], { report: true }); fs.writeFileSync(path.join(OUT, 'roads.bin'), bin); fs.writeFileSync(path.join(OUT, 'soft.avif'), s); console.log('roads.bin', (bin.length / 1e6).toFixed(1), 'MB, soft.avif', (s.length / 1e6).toFixed(1), 'MB, ground beside the streets from', from.join(' and ') || 'nothing');
 }

@@ -27,12 +27,13 @@ const spline = (p, step) => { const o = []; for (let i = 0; i < p.length - 1; i+
 const along = (P, S, s) => { let i = 1; while (i < S.length - 1 && S[i] < s) i++; const a = S[i - 1], b = S[i], t = b > a ? clamp((s - a) / (b - a), -0.5, 1.5) : 0; return { p: [0, 1, 2].map(k => lerp(P[i - 1][k], P[i][k], t)), d: V.nrm(V.sub(P[i], P[i - 1])) }; };
 const slice = (P, S, a, b) => [along(P, S, a).p, ...P.filter((_, i) => S[i] > a + 0.01 && S[i] < b - 0.01), along(P, S, b).p];
 // Cut a run into stretches of a few metres, so that each can pick its own level of detail and be skipped when out of view.
-function run(total, piece, build, far) {
-  const n = Math.max(1, Math.round(total / piece)), mat = assetMaterial({ instanced: true }), sets = [];
-  for (let c = 0; c < n; c++) { const s0 = total * c / n, s1 = total * (c + 1) / n, lods = far.map((f, q) => { const k = new Kit(q); build(k, s0, s1, c === 0, c === n - 1); return { geo: k.build(), mat, far: f }; }); lods[0].geo.computeBoundingSphere(); const b = lods[0].geo.boundingSphere; sets.push({ lods, center: b.center.toArray(), radius: b.radius }); }
-  const tris = far.map((_, q) => sets.reduce((a, s) => a + s.lods[q].geo.index.count / 3, 0));
-  return { sets, length: total, tris, add(engine, m = new THREE.Matrix4()) { for (const s of sets) new LodSet(engine, s.lods.map(l => ({ ...l })), [{ m, tint: [0.5, 0.5, 0.5] }]); return this; } };
+function pieces(total, piece, build, far) {
+  const n = Math.max(1, Math.round(total / piece)), sets = [];
+  for (let c = 0; c < n; c++) { const s0 = total * c / n, s1 = total * (c + 1) / n, lods = far.map((f, q) => { const k = new Kit(q); build(k, s0, s1, c === 0, c === n - 1); return { geo: k.build(), far: f }; }); lods[0].geo.computeBoundingSphere(); const b = lods[0].geo.boundingSphere; sets.push({ lods, center: b.center.toArray(), radius: b.radius }); }
+  return sets;
 }
+export const laid = (sets, total) => { const mat = assetMaterial({ instanced: true }); return { sets, length: total, tris: sets[0].lods.map((_, q) => sets.reduce((a, s) => a + s.lods[q].geo.index.count / 3, 0)), add(engine, m = new THREE.Matrix4()) { for (const s of sets) new LodSet(engine, s.lods.map(l => ({ ...l, mat })), [{ m, tint: [0.5, 0.5, 0.5] }]); return this; } }; };
+const run = (total, piece, build, far) => laid(pieces(total, piece, build, far), total);
 /* Pipe handrail along points [x, y, z] that lie on the ground or on the step nosings.
    height 0.92 | radius 0.030 top rail | post 0.021 | gap 1.6 between posts | smooth: true passes a curve through the points
    loops: hanging U in every bay, as on the Lombard steps | second: height of a lower rail, or 0 | ends: 'curl' | 'post' | 'plain'
@@ -51,7 +52,8 @@ const railOf = (points, { height = 0.92, radius = 0.030, post = 0.021, gap = 1.6
     k.fx = null;
   } };
 };
-export const handrail = (points, o = {}) => { const r = railOf(points, o); return run(r.L, o.piece ?? 7, r.build, o.far ?? [14, 45, 220]); };
+export const railPieces = (points, o = {}) => { const r = railOf(points, o); return { L: r.L, sets: pieces(r.L, o.piece ?? 7, r.build, o.far ?? [14, 45, 220]) }; }; // without materials, for the helpers
+export const handrail = (points, o) => { const { L, sets } = railPieces(points, o); return laid(sets, L); };
 const links = (k, a, b, sag, w = 0.012) => { const L = V.len(V.sub(b, a)), q = k.q; if (q) return k.pipe(hang(a, b, sag, q > 1 ? 4 : 8), q > 1 ? 0.007 : 0.008, 3, { caps: false }); const n = Math.round(L / 0.046), P = hang(a, b, sag, n); for (let i = 0; i < n; i++) { const p = P[i], r = P[i + 1], d = V.nrm(V.sub(r, p)), side = V.nrm(V.cross(d, [0, 1, 0.01])), u = i % 2 ? side : V.cross(side, d), c = V.mad(p, V.sub(r, p), 0.5), l = V.len(V.sub(r, p)) * 0.72; k.pipe(link(c, d, u, l, w), 0.0036, 3, { loop: true }); } };
 /* Fence along points on the ground. style: 'hoop' low wire hoops round a tree pit | 'iron' upright bars with points | 'chain' posts and slack chain | 'picket' white boards.
    height, gap between posts, color, ground(x, z) as above */

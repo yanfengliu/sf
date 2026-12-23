@@ -1,16 +1,16 @@
 // People: the crowd at both ends of the crooked block, walkers on its steps and on the sidewalks around it, and riders on the cable cars.
 import * as THREE from 'three';
 import { createCrowd, CLIPS } from '../assets/folk.js';
-import { heightGrid, GROUND } from '../streets.js';
+import { GROUND } from '../heights.js';
 import { tilt } from '../objects.js';
 
 const TC = 0.986564, TS = 0.163374, grid = (u, v) => [u * TC + v * TS, -u * TS + v * TC], face = (dx, dz) => Math.atan2(-dx, -dz), hyp = Math.hypot;
 const rng = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const DOING = { photo: 'Taking a picture', photo1: 'Taking a picture', camera: 'Taking a picture', pose: 'Posing for a picture', selfie: 'Taking a selfie', call: 'On the phone', drink: 'Having a coffee', point: 'Pointing something out', chat: 'Chatting', listen: 'Chatting', phone: 'Checking a phone', sit: 'Sitting', sitphone: 'Sitting', hold: 'Riding' };
 
-export async function folk(sf, engine, { D, roads, cable = [] }) {
-  // Steps need exact treads underfoot, so the crooked block gets a finer height grid than the rest.
-  const steps = heightGrid(roads, [-6, -112, 150, -30], 0.08), foot = (x, z) => { const k = steps.kind(x, z); if (k === GROUND.STAIR) { const i = Math.floor((x - steps.box[0]) / steps.res), j = Math.floor((z - steps.box[1]) / steps.res); return steps.h[j * steps.W + i]; } return sf.groundAt(x, z); };
+export async function folk(sf, engine, { D, steps, cable = [] }) {
+  // Steps need exact treads underfoot, so the crooked block has a finer height grid (steps) than the rest.
+  const foot = (x, z) => { const k = steps.kind(x, z); if (k === GROUND.STAIR) { const i = Math.floor((x - steps.box[0]) / steps.res), j = Math.floor((z - steps.box[1]) / steps.res); return steps.h[j * steps.W + i]; } return sf.groundAt(x, z); };
   const crowd = await createCrowd(engine, { ground: foot }), R = rng(77), taken = [], all = crowd.A.people, kids = all.filter(p => p.it.child).map(p => p.id), grown = all.filter(p => !p.it.child).map(p => p.id), last = []; // nobody twice within a dozen people
   const from = L => { let id = L[0]; for (let i = 0; i < 12; i++) { id = L[Math.floor(R() * L.length)]; if (!last.includes(id)) break; } last.push(id); if (last.length > 22) last.shift(); return id; }, who = () => from(grown), kid = p => R() < p ? from(kids) : who();
   const solid = [...Object.entries(D.things).filter(([k]) => !/cart/.test(k)).flatMap(([, l]) => l.map(p => [p[0], p[2]])), ...D.signs.map(o => [o.p[0], o.p[2]]), ...D.poles.flatMap(l => l.poles.map(p => [p[0], p[2]]))], open = (x, z, d) => { const k = sf.grid.kind(x, z); if (k !== GROUND.WALK && k !== GROUND.DRIVE) return false; for (let a = 0; a < 6; a++) { const q = sf.grid.kind(x + Math.cos(a * 1.047) * 0.45, z + Math.sin(a * 1.047) * 0.45); if (q === GROUND.ASPHALT || q === GROUND.SOIL || q === GROUND.STAIR || q === GROUND.WALL || q === 255) return false; } return !taken.some(q => hyp(q[0] - x, q[1] - z) < d) && !solid.some(q => hyp(q[0] - x, q[1] - z) < 0.55) && !sf.solids.inside(x, z); };
@@ -46,6 +46,6 @@ export async function folk(sf, engine, { D, roads, cable = [] }) {
     for (const r of A.seats) if (R() < (r.place === 'bench' ? 0.9 : 0.6)) ride(r); for (const r of A.standing) if (/gripman|conductor/.test(r.place) || R() < (r.place === 'board' ? 0.5 : 0.45)) ride(r); }
   // ---- picking
   const ALL = () => [...crowd.stands, ...crowd.walkers, ...crowd.riders]; crowd.find = p => { let b = null, bd = 0.62; for (const q of ALL()) { const d = hyp(p.x - q.x, p.z - q.z); if (d < bd && p.y > q.y - 0.7 && p.y < q.y + 2.1) { bd = d; b = q; } } if (!b) return null; const w = b.w, rides = crowd.riders.includes(b); return { near: 0.05, title: rides ? 'Cable car rider' : w ? 'Pedestrian' : 'Visitor', text: rides ? 'Powell–Hyde line' : w ? 'Out walking' : DOING[b.clip] || 'Enjoying the view', top: [b.x, b.y + 2.1, b.z], y0: b.y, y1: b.y + 2, round: [b.x, b.z, 0.46], follow: o => { const s = b.clip?.startsWith('sit') ? 1.2 : b.b.H; o.round = [b.x, b.z, 0.46]; o.y0 = b.y - (b.clip?.startsWith('sit') ? 0.5 : -0.04); o.slope = rides ? null : [...tilt(sf, b.x, b.z, 0.4), b.x, b.z]; o.y1 = b.y + s + 0.1; o.top = [b.x, b.y + s + 0.3, b.z]; } }; };
-  { const c = engine.camera.position.clone(); let t = 60; for (const [x, z] of [[-2, -66], [131, -72], [60, -60], [c.x, c.z]]) { engine.camera.position.set(x, foot(x, z) + 1.7, z); for (let k = 0; k < 16; k++) crowd.update(1 / 60, t += 1 / 60); } engine.camera.position.copy(c); crowd.rewound = true; } // a dry run: motion unpacked and code warmed up before the first picture
+  { const c = engine.camera.position.clone(); let t = sf.clock - 16 / 60; for (const [x, z] of [[-2, -66], [131, -72], [60, -60], [c.x, c.z]]) { engine.camera.position.set(x, foot(x, z) + 1.7, z); for (let k = 0; k < 4; k++) crowd.update(1 / 60, t += 1 / 60); } engine.camera.position.copy(c); } // a dry run up to this very moment: motion unpacked and code warmed up before the first picture
   console.log('[sf] people', crowd.stands.length, 'standing', crowd.walkers.length, 'walking', crowd.riders.length, 'riding; sidewalks', sides); return crowd;
 }

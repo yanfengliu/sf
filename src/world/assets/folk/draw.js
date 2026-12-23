@@ -8,7 +8,6 @@ import { ROW } from './pose.js';
 import { closeUp, data2, KIND } from './cast.js';
 import { STUFF_GLSL } from './things.js';
 import { Deform, POINTS, SLOTS, WIDE, TALL } from './deform.js';
-import { folds } from './folds.js';
 
 const VERT = /* glsl */`precision highp int; precision highp usampler2D; in uvec4 aI; in vec2 aUv; uniform highp sampler2D tDraw, tPose, tPrev, tPos, tOld, tNrm, tStr, tWho;${POINTS}
 #ifdef GL_ANGLE_multi_draw
@@ -85,7 +84,7 @@ const _m = new THREE.Matrix4(), _f = new THREE.Frustum(), _s = new THREE.Sphere(
 export class FolkDraw {
   constructor(engine, L) {
     Object.assign(this, { engine, L, list: [], cap: 0, slots: Array(SLOTS).fill(null), deformer: new Deform(engine, L), dt: 0, time: 0, reach: [5.5, 13, 36, 95, 420], fade: .14 }); const u = v => ({ value: v }), fixed = { tPt: u(L.tPt), tBw: u(L.tBw), tWho: u(L.tWho) };
-    this.shared = { ...fixed, tDraw: u(null), tPose: u(null), tPrev: u(null), tPos: u(null), tOld: u(null), tNrm: u(this.deformer.nrm.textures[0]), tStr: u(this.deformer.nrm.textures[1]), tFold: u(folds()), tSC: u(L.small.C), tSN: u(L.small.N), uFew: u(L.few), tBC: u(L.big.C), tBN: u(L.big.N), tBH: u(L.big.H) }; const mat = this.mat = gMaterial({ name: 'folk', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: this.shared }); mat.shadow.uniforms = { ...mat.shadow.uniforms, tDraw: u(null) }; engine.r.extensions.has('WEBGL_multi_draw'); for (const m of [mat.main, mat.shadow]) m.vertexShader = '#extension GL_ANGLE_multi_draw : enable\n' + m.vertexShader;
+    this.shared = { ...fixed, tDraw: u(null), tPose: u(null), tPrev: u(null), tPos: u(null), tOld: u(null), tNrm: u(this.deformer.nrm.textures[0]), tStr: u(this.deformer.nrm.textures[1]), tFold: u(L.folds), tSC: u(L.small.C), tSN: u(L.small.N), uFew: u(L.few), tBC: u(L.big.C), tBN: u(L.big.N), tBH: u(L.big.H) }; const mat = this.mat = gMaterial({ name: 'folk', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: this.shared }); mat.shadow.uniforms = { ...mat.shadow.uniforms, tDraw: u(null) }; engine.r.extensions.has('WEBGL_multi_draw'); for (const m of [mat.main, mat.shadow]) m.vertexShader = '#extension GL_ANGLE_multi_draw : enable\n' + m.vertexShader;
     this.mesh = {}; for (const [k, m, scene] of [['main', mat.main, engine.opaque], ['shadow', mat.shadow, engine.casters]]) { const o = new THREE.Mesh(L.geo, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.visible = false; Object.assign(o, { isBatchedMesh: true, _colorsTexture: null, _matricesTexture: null, _indirectTexture: null, _multiDrawInstances: null, _multiDrawCount: 0 }); scene.add(o); this.mesh[k] = o; }
     this.room(64); (engine.sets ??= []).push(this);
   }
@@ -103,7 +102,8 @@ export class FolkDraw {
     const now = performance.now() / 1000; for (const p of this.list) p.pic = null; for (const p of want) if (p.slot >= 0) p.pic = closeUp(this.L, p.v.k, now, p.far < 9); // nearest first
   }
   // For stills: waits until everybody near the camera has their large pictures.
-  async settle(cam) { const L = this.L, crew = L.pic.crew; L.rush = true; L.pic.crew = 8; for (let i = 0; i < 400; i++) { this.choose(cam); L.pic.flush(true); if (!L.slots.some(s => s.busy)) break; await new Promise(r => setTimeout(r, 15)); } for (const s of L.slots) if (s.t0 !== undefined) s.t0 = -1e6; L.rush = false; L.pic.crew = crew; }
+  // first: everybody dressed is enough, the close-up pictures may come a moment later.
+  async settle(cam, first = false) { const L = this.L; await L.dressed; if (first) return; await L.sharpen(true); const crew = L.pic.crew; L.rush = L.pic.rush = true; L.pic.crew = 8; for (let i = 0; i < 400; i++) { this.choose(cam); L.pic.flush(true); if (!L.slots.some(s => s.busy)) break; await new Promise(r => setTimeout(r, 15)); } for (const s of L.slots) if (s.t0 !== undefined) s.t0 = -1e6; L.rush = L.pic.rush = false; L.pic.crew = crew; }
   // Once a frame, after the poses are written and before anything is drawn (the engine calls it).
   flush() { if (this.list.length) this.deform(this.engine.camera); }
   deform(cam) {

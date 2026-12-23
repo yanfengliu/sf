@@ -1,16 +1,18 @@
 // Everyday cars for the streets of Russian Hill: nine models without badges, each with four levels of detail and a paint colour per instance.
 //
+//   await prepareCars();                               // once; the helpers build everything (see ../models.js)
 //   const models = carModels();                        // [{ name, length, width, height, wheelbase, share, lods, opts }]
 //   new LodSet(engine, models[0].lods, [{ m, tint: pickPaint(Math.random()) }], models[0].opts);
 //   carModels({ steer: CURBED })                       // the same cars parked on a hill with their front wheels turned
-//   const car = drive(engine, 'sedan', { tint });      // a moving car: car.set(M, dt, { roll: metresTravelled, steer })
 //
 // Cars face -z with +x on their right, tyres on y = 0, origin at the centre of the footprint. Shapes live in cars/specs.js.
 import * as THREE from 'three';
 import { assetMaterial, mover, LodSet } from '../assets.js';
-import { build, forget } from './cars/model.js';
-import { clearParts } from './cars/parts.js';
+import { lettering } from './cars/parts.js';
 import { SPECS } from './cars/specs.js';
+import { rects } from '../decals.js';
+import { work } from '../load.js';
+import { whole } from '../flat.js';
 
 // Paint colours by how often they turn up on Bay Area streets (weights add up to 100). `tint` is what LodSet and mover expect.
 export const paints = [
@@ -23,37 +25,35 @@ export function pickPaint(u) { let t = (u - Math.floor(u)) * total; for (const p
 
 // How common each model is, for filling a street. Vans are nearly always white.
 const SHARE = { hatch: 0.14, sedan: 0.2, boxy: 0.07, liftback: 0.15, crossover: 0.2, suv: 0.1, pickup: 0.06, ev: 0.06, van: 0.02 };
-export const CURBED = 0.42; // front wheels turned 24 degrees to the left; pass -CURBED for the right
+export const CURBED = 1; // front wheels turned 24 degrees to the left; pass -CURBED for the right
 const FAR = [22, 70, 250, 1200];
 const spec = name => { const o = SPECS.find(s => s.name === name); if (!o) throw new Error(`no car called ${name}: ${SPECS.map(s => s.name).join(', ')}`); return o; };
 const size = o => ({ name: o.name, length: o.L, width: o.W, height: o.H, wheelbase: o.wb, share: SHARE[o.name] });
 export const carNames = SPECS.map(o => o.name), carSizes = SPECS.map(size); // known without building anything
 
-// All models (or just `only: [names]`), ready for LodSet. Bodies are kept, so asking again with another `steer` is cheap.
+// Every model is built once, by the helpers. Whoever needs cars waits for this first.
+let made = null, asked = null;
+export const prepareCars = () => asked ??= Promise.all(SPECS.map(o => { lettering(o.name); return work('car', { name: o.name, rects: rects(/^car-plate-/), curbed: 0.42 }); })).then(list => {
+  const lod = l => ({ geo: whole(l.geo), glass: l.glass ? whole(l.glass) : undefined, tris: l.tris }); made = new Map(SPECS.map((o, i) => { const c = list[i], L = c.whole.map(lod), turned = q => [...q.map((l, k) => ({ ...lod(l), glass: L[k].glass })), L[2], L[3]]; return [o.name, { 0: L, 1: turned(c.left), '-1': turned(c.right), parts: c.parts.map(p => ({ body: whole(p.body), glass: whole(p.glass), wheel: whole(p.wheel), axles: p.axles })) }]; }));
+});
+const model = name => { if (!made) throw new Error('await prepareCars() first'); spec(name); return made.get(name); };
+// All models (or just `only: [names]`), ready for LodSet. Pieces that do not change with the steering are the same objects every time, so they reach the graphics card once.
 export function carModels({ only = carNames, steer = 0, far = FAR } = {}) {
-  return only.map(name => { const o = spec(name), mat = assetMaterial({ instanced: true }); return { ...size(o), steer, opts: { shadowBias: 2.5 }, lods: far.map((f, k) => { const b = build(o, k, { steer: k < 2 ? steer : 0 }); return { geo: b.solid.geometry(), glass: k ? undefined : b.glass.geometry(), mat, far: f, tris: b.solid.tris + (k ? 0 : b.glass.tris) }; }) }; });
+  return only.map(name => { const mat = assetMaterial({ instanced: true }), L = model(name)[steer]; return { ...size(spec(name)), steer, opts: { shadowBias: 2.5 }, lods: far.map((f, k) => ({ ...L[k], mat, far: f })) }; });
 }
-// Release the working copies once every geometry has been made.
-export function releaseCars() { forget(SPECS); clearParts(); }
 
 // One car in pieces for traffic: the body with its glass, one wheel, and where the four wheels sit. The wheel's axle runs along x with its face towards +x.
 export function carParts(name, { lod = 0 } = {}) {
-  const o = spec(name), b = build(o, Math.min(2, lod), { wheels: false }); // the farthest level has no separate wheels
-  return { ...size(o), body: b.solid.geometry(), glass: b.glass?.geometry() ?? null, wheel: b.wheel.geometry(), radius: o.tyre.R, wheels: b.axles.flatMap(([x, R, z]) => [1, -1].map(side => ({ x: side * x, y: R, z, side, front: z < 0 }))) };
+  const o = spec(name), b = model(name).parts[Math.min(2, lod)]; return { ...size(o), ...b, radius: o.tyre.R, wheels: b.axles.flatMap(([x, R, z]) => [1, -1].map(side => ({ x: side * x, y: R, z, side, front: z < 0 }))) };
 }
-const parts = new Map(), _w = new THREE.Matrix4(), _a = new THREE.Matrix4(), _r = new THREE.Matrix4();
+const _a = new THREE.Matrix4(), _r = new THREE.Matrix4();
 // Matrix of one wheel on a car standing at M: `roll` is the distance driven in metres, `steer` the front wheel angle (positive = left).
 export function wheelMatrix(M, w, radius, roll = 0, steer = 0, out = new THREE.Matrix4()) {
   _a.makeRotationY((w.side < 0 ? Math.PI : 0) + (w.front ? steer : 0)).setPosition(w.x, w.y, w.z); _r.makeRotationX((-roll / radius * w.side) % (Math.PI * 2)); return out.multiplyMatrices(M, _a).multiply(_r);
 }
-export function drive(engine, name, { tint = paints[0].tint, lod = 0 } = {}) {
-  const key = name + lod; if (!parts.has(key)) parts.set(key, carParts(name, { lod })); const p = parts.get(key), body = mover(engine, p.body, { glass: p.glass, tint }), wheels = p.wheels.map(() => mover(engine, p.wheel));
-  return { ...p, set(M, dt, { roll = 0, steer = 0 } = {}) { body.setMatrix(M, dt); p.wheels.forEach((w, i) => wheels[i].setMatrix(wheelMatrix(M, w, p.radius, roll, steer, _w), dt)); }, set visible(v) { body.visible = v; for (const w of wheels) w.visible = v; } };
-}
-
 // ---------------------------------------------------------------- review stage
 export async function stage(sf, engine) {
-  const t0 = performance.now(), M = carModels(), t1 = performance.now(), H = carModels({ steer: -CURBED }), t2 = performance.now(); console.log(`[sf] cars: nine models, four levels ${Math.round(t1 - t0)} ms; steered copies ${Math.round(t2 - t1)} ms`);
+  const t0 = performance.now(); await prepareCars(); const M = carModels(), H = carModels({ steer: -CURBED }); console.log(`[sf] cars: nine models in ${Math.round(performance.now() - t0)} ms`);
   console.log('[sf] triangles', M.map(m => `${m.name} ${m.lods.map(l => l.tris).join('/')}`).join('  '));
   const V = sf.views = {}, inst = M.map(() => [[], []]), place = (i, x, z, turn, tint, curbed = 0) => inst[i][curbed].push({ m: new THREE.Matrix4().makeRotationY(turn).setPosition(x, 0, z), tint }), P = n => paints.find(p => p.name === n).tint;
   let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, order = [0, 1, 2, 3, 4, 5, 6, 7, 8], first = ['silver', 'white', 'dark blue', 'slate blue', 'blue', 'red', 'white', 'pale teal', 'white'], second = ['red', 'black', 'champagne', 'pearl white', 'charcoal', 'black', 'grey', 'white', 'white'], X = [];

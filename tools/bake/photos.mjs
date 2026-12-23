@@ -1,11 +1,12 @@
 // Turn the aerial imagery into ground colour: remove haze, even out cast shadows, convert to plausible reflectance.
-// Output: public/world/naip_{hero,near,city,bay,angel,ybi}.jpg
+// Output: data/work/naip_{hero,near,city,bay,angel,ybi}.jpg for the other scripts, the same as AVIF pictures in public/world for the page, and photos.bin with all six at a quarter of the size, which the page opens with.
+//   node --max-old-space-size=20000 tools/bake/photos.mjs [hero|near|city|bay|angel|ybi|small ...]
 // Where the city's streets are mapped (tools/bake/roads.mjs) asphalt is the reference: its colour is known, so every neighbourhood is measured against its own streets.
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { hasPlants, plants, writeRoads } from './plants.mjs'; import { OUT, footprints } from '../build/geo.mjs';
-import { WORK } from '../data/lib.mjs';
+import { WORK } from '../data/lib.mjs'; import { PHOTOS } from '../../src/world/places.js'; import { pack } from './pack.mjs';
 import { height } from './far.mjs';
 import { SEA, ClassGrid, clamp, smoothstep } from './lib.mjs';
 
@@ -21,7 +22,11 @@ function fill(px, ok, W, H) {
   for (let l = levels.length - 2; l >= 0; l--) { const [w, h, a] = levels[l], [w2, , b] = levels[l + 1]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; if (a[o + 3] > 0) continue; const q = ((y >> 1) * w2 + (x >> 1)) * 4; a[o] = b[q]; a[o + 1] = b[q + 1]; a[o + 2] = b[q + 2]; } }
   const a = levels[0][2]; for (let i = 0; i < W * H; i++) if (!ok[i]) for (let c = 0; c < 3; c++) px[i * 3 + c] = Math.round(a[i * 4 + c]);
 }
-const jobs = { hero: { size: [3120, 3960], q: 84, lift: 1 }, near: { size: [4096, 4096], q: 84, town: 1 }, city: { size: [6144, 6144], q: 80, town: 1 }, bay: { size: [4000, 3750], q: 82, lift: 0, tone: 1, land: 1 }, angel: { size: [4800, 4200], q: 80, lift: 0, tone: 1, land: 1 }, ybi: { size: [2100, 2400], q: 82, lift: 0.5, tone: 1, land: 1 } };
+const jobs = { hero: { q: 54, lift: 1 }, near: { q: 48, town: 1 }, city: { q: 45, town: 1 }, bay: { q: 47, lift: 0, tone: 1, land: 1 }, angel: { q: 47, lift: 0, tone: 1, land: 1 }, ybi: { q: 48, lift: 0.5, tone: 1, land: 1 } }; for (const k in jobs) jobs[k].size = PHOTOS[k];
+async function save(name, data, W, H, q) {
+  const im = () => sharp(data, { raw: { width: W, height: H, channels: 3 }, limitInputPixels: false }), f = path.join(OUT, `naip_${name}.avif`);
+  await im().jpeg({ quality: 90, mozjpeg: true, chromaSubsampling: '4:4:4' }).toFile(path.join(WORK, `naip_${name}.jpg`)); await im().avif({ quality: q, effort: 6 }).toFile(f); return (fs.statSync(f).size / 1e6).toFixed(2) + ' MB';
+}
 
 // ---- The city: measured against its streets ----------------------------------------------------------------------------------------------------------------------
 const ASPHALT = [0.137, 0.136, 0.134], STREET = [0.168, 0.165, 0.160], WALK = [0.335, 0.325, 0.305]; let net = null;
@@ -52,9 +57,9 @@ async function town(name, j) {
     { const a = Math.floor((X(i) - N.x0) / N.res), d = Math.floor((Z(kz) - N.z0) / N.res); if (a >= 0 && d >= 0 && a < N.W && d < N.H) { const earth = house ? 0 : Math.max(w, smoothstep(1.10, 1.26, r / b) * smoothstep(1.28, 1.14, r / g)); sum[d * N.W + a] += 255 * grass[o] + 128 * (1 - grass[o]) * earth; cnt[d * N.W + a]++; } }
     if (sd[o] < 8) { const a = cover(sd[o]), s = wide[o] > 0.2 ? cover(sd[o] - wide[o]) - a : 0, t = sA[o] > 0.02 ? clamp((sB[o] / sA[o]) ** 0.7, 0.82, 1.35) : 1, f = 0.96 + 0.08 * (((Math.imul(o, 2654435761) >>> 0) % 997) / 997); street += a; for (let e = 0; e < 3; e++) c[e] = c[e] * (1 - a - s) + STREET[e] * t * f * a + WALK[e] * (0.94 + 0.06 * t) * f * s; }
     for (let e = 0; e < 3; e++) out[o * 3 + e] = enc(c[e]); }
-  await sharp(out, { raw: { width: W, height: H, channels: 3 }, limitInputPixels: false }).jpeg({ quality: j.q, mozjpeg: true, chromaSubsampling: '4:2:0' }).toFile(path.join(OUT, `naip_${name}.jpg`));
+  const size = await save(name, out, W, H, j.q);
   fs.writeFileSync(path.join(WORK, `soft_${name}.u8`), Buffer.from(sum.map((v, q) => cnt[q] ? v / cnt[q] : 0)));
-  console.log(name, nir ? 'with infrared' : 'without infrared', `blocks ${bx}x${bz}`, 'street', (street / n * 100).toFixed(1) + ' %', (fs.statSync(path.join(OUT, `naip_${name}.jpg`)).size / 1e6).toFixed(1) + ' MB', ((Date.now() - t) / 1000).toFixed(1) + 's');
+  console.log(name, nir ? 'with infrared' : 'without infrared', `blocks ${bx}x${bz}`, 'street', (street / n * 100).toFixed(1) + ' %', size, ((Date.now() - t) / 1000).toFixed(1) + 's');
 }
 const only = process.argv.slice(2);
 for (const [name, j] of Object.entries(jobs)) {
@@ -73,7 +78,10 @@ for (const [name, j] of Object.entries(jobs)) {
   const out = Buffer.alloc(n * 3); for (let i = 0; i < n; i++) { const l = 0.2126 * C[i * 3] + 0.7152 * C[i * 3 + 1] + 0.0722 * C[i * 3 + 2]; const r = C[i * 3], g = C[i * 3 + 1], b = C[i * 3 + 2], cool = Math.max(0, Math.min(1, (b / (r + 0.004) - 0.92) / 0.25)), pink = Math.max(0, Math.min(1, (Math.min(r, b) / (g + 0.004) - 1.0) / 0.12)), leaf = Math.max(0, Math.min(1, ((2 * g - r - b) / (l + 0.01) - 0.05) / 0.25));
     const sat = 1.05 * (1 - 0.9 * cool) * (1 - 0.8 * pink) * (1 - 0.35 * leaf), dim = 1 - 0.22 * leaf; for (let c = 0; c < 3; c++) out[i * 3 + c] = enc((l + (C[i * 3 + c] - l) * sat) * dim); }
   if (dry) fill(out, dry, W, H);
-  await sharp(out, { raw: { width: W, height: H, channels: 3 } }).jpeg({ quality: j.q, mozjpeg: true, chromaSubsampling: '4:2:0' }).toFile(path.join(OUT, `naip_${name}.jpg`));
-  console.log(name, 'haze', dark.map(v => v.toFixed(3)).join(','), 'white', white.map(v => v.toFixed(2)).join(','), (fs.statSync(path.join(OUT, `naip_${name}.jpg`)).size / 1e6).toFixed(1) + ' MB', ((Date.now() - t) / 1000).toFixed(1) + 's');
+  const size = await save(name, out, W, H, j.q);
+  console.log(name, 'haze', dark.map(v => v.toFixed(3)).join(','), 'white', white.map(v => v.toFixed(2)).join(','), size, ((Date.now() - t) / 1000).toFixed(1) + 's');
 }
 if (!only.length || only.includes('near') || only.includes('city')) await writeRoads();
+// A quarter of the size, averaged as light, the way the graphics card makes its smaller sizes.
+{ const items = []; for (const name in jobs) { const { data, info: { width: W, height: H } } = await sharp(path.join(WORK, `naip_${name}.jpg`), { limitInputPixels: false }).raw().toBuffer({ resolveWithObject: true }), w = W >> 2, h = H >> 2, out = Buffer.alloc(w * h * 3); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = 0; v < 4; v++) for (let u = 0; u < 4; u++) s += lin[data[((y * 4 + v) * W + x * 4 + u) * 3 + c]]; out[(y * w + x) * 3 + c] = enc(s / 16); }
+    const avif = await sharp(out, { raw: { width: w, height: h, channels: 3 } }).avif({ quality: 60, effort: 6, chromaSubsampling: '4:4:4' }).toBuffer(); items.push({ name, data: { avif: new Uint8Array(avif) } }); console.log('small', name, w, h, (avif.length / 1e6).toFixed(3), 'MB'); } fs.writeFileSync(path.join(OUT, 'photos.bin'), pack(items)); }

@@ -1,12 +1,12 @@
 // One compact record per building in the detailed area: squared-up outline, which sides face a street, roof shape, garages, entrance, age and use.
-// The page turns these records into geometry. Output: public/world/buildings.json
+// The page turns these records into geometry. Output: public/world/buildings.bin, and the same as data/work/buildings.json for the other scripts
 import { FOOTPRINT_IDS } from '../../src/world/assets/waterfront/data.js'; import { REPLACED } from '../../src/world/assets/landmarks/replaced.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { OUT, footprints, hashStr, rng } from '../build/geo.mjs';
 import { RAW, WORK } from '../data/lib.mjs';
-import { CLS, layout } from './layout.mjs';
+import { CLS, layout } from './layout.mjs'; import { pack } from './pack.mjs';
 import { surfaces, heroMargin } from './surface.mjs';
 import { roofs } from './roofs.mjs';
 import { EXT, HERO, Segments, area2, bbox, clamp, dist, inBox, inPoly, reflectance, simplifyRing, toByte, toLinear } from './lib.mjs';
@@ -15,7 +15,7 @@ import { OVERRIDES } from './known-buildings.mjs';
 const t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a);
 const GRID = 9.403 * Math.PI / 180, R2 = v => Math.round(v * 100) / 100;
 const L = layout({ log: () => {} }), { ground } = surfaces(L.cls), S = L.S;
-const streets = JSON.parse(fs.readFileSync(path.join(OUT, 'streets.json')));
+const streets = JSON.parse(fs.readFileSync(path.join(WORK, 'lines.json')));
 
 // ---- facts about each property
 const lots = new Map(), mapOf = new Map();
@@ -45,7 +45,7 @@ function square(p) {
   if (out.length > 2 && dist(out[0], out.at(-1)) < 0.06) out.pop(); const A = area2(out) / 2, B = area2(p) / 2; return out.length > 3 && Math.abs(A - B) < 0.12 * Math.abs(B) + 1 ? out : p;
 }
 
-const naip = await sharp(path.join(OUT, 'naip_hero.jpg')).raw().toBuffer({ resolveWithObject: true }), nw = naip.info.width, nh = naip.info.height;
+const naip = await sharp(path.join(WORK, 'naip_hero.jpg')).raw().toBuffer({ resolveWithObject: true }), nw = naip.info.width, nh = naip.info.height;
 // ---- What a roof is covered with, level by level. The aerial photo gives the colour; its shadows and its yellowish cast come out with the help of the laser, which sees no shadows.
 export const COVER = { GRAVEL: 0, SHEET: 1, COAT: 2, DECK: 3 };
 const laser = (() => { const f = path.join(WORK, 'lidar/hero.int1.u16'); if (!fs.existsSync(f)) return () => 0; const b = fs.readFileSync(f), v = new Uint16Array(b.buffer, b.byteOffset, b.length / 2), W = (HERO[2] - HERO[0]) * 10, H = (HERO[3] - HERO[1]) * 10; return (x, z) => { const i = Math.floor((x - HERO[0]) * 10), j = Math.floor((z - HERO[1]) * 10); return i < 0 || j < 0 || i >= W || j >= H ? 0 : v[j * W + i]; }; })();
@@ -106,5 +106,5 @@ for (let id = 0; id < all.length; id++) {
 // Party walls: how high the neighbour hides this wall, in this building's own heights.
 for (const r of out) for (const e of r.e) if (e.nb != null) { const o = all[e.nb].rec; e.nb = o ? R2(o.y + o.h - r.y) : undefined; if (e.nb === undefined) { e.k = 'a'; delete e.nb; } }
 for (const r of out) delete r._i;
-fs.writeFileSync(path.join(OUT, 'buildings.json'), JSON.stringify(out)); const hero = out.filter(r => r.hero); void bays; void heroMargin; void rng;
+fs.writeFileSync(path.join(WORK, 'buildings.json'), JSON.stringify(out)); fs.writeFileSync(path.join(OUT, 'buildings.bin'), pack([{ name: 'buildings', list: out, data: {} }])); const hero = out.filter(r => r.hero); void bays; void heroMargin; void rng;
 log('buildings', out.length, 'detailed', hero.length, 'edges', JSON.stringify(stats), 'pitched', hero.filter(r => r.roof.some(k => k.p)).length, 'garages', out.reduce((a, r) => a + (r.gar?.length || 0), 0), 'roof objects', out.reduce((a, r) => a + (r.up?.length || 0), 0), (fs.statSync(path.join(OUT, 'buildings.json')).size / 1e6).toFixed(2) + ' MB');

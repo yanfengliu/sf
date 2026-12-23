@@ -2,7 +2,7 @@
 // Hyde Street runs 9 degrees west of north; the crooked block of Lombard drops east from the origin.
 // Hyde and Lombard cross at (-8, -55), Lombard and Leavenworth at (135, -81), Hyde and Chestnut at (-25, -159).
 export const VIEWS = {
-  hyde: { name: 'Hyde Street to Alcatraz', at: [-6.5, -44], h: 2.4, look: [-42, 74, -262], fov: 40 },
+  hyde: { name: 'Hyde Street to Alcatraz', at: [-7.15, -49], h: 4.3, look: [-42, 73, -262], fov: 40 }, // between the tracks and just higher than a cable car; also the picture shown while the page loads (tools/prepare.mjs)
   alcatraz: { name: 'Over the crest', at: [-23.6, -152.5], h: 4.6, look: [-190, -62, -2400], fov: 28 },
   crooked: { name: 'Foot of the crooked block', at: [146, -79], h: 1.7, look: [60, 79, -66], fov: 52 },
   top: { name: 'Top of Lombard', at: [6, -57], h: 1.9, look: [150, 66, -84], fov: 50 },

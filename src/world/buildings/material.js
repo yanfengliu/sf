@@ -3,6 +3,7 @@ import { gMaterial, FLAG } from '../../engine/materials.js';
 import { surfaces, SURF, SURF_GLSL } from '../surfaces.js';
 import { naip, NAIP } from '../city.js';
 import { MAT } from './geo.js';
+import { drawing } from '../decals.js';
 
 // One shader for every part of a house. Pattern sizes are real: board exposures, brick courses, shingle rows, tile pans, all in metres.
 // Structure matters for load time: derivatives once at the top, settings chosen per material, then a single texture lookup at the end.
@@ -140,6 +141,6 @@ void main() {
   N = normalize(N + T * tl.x + B * tl.y); writeG(min(c, vec3(0.86)), N, rough, metal, flag, aux, vAo * cav);
 }`;
 
-function digits() { const c = document.createElement('canvas'); c.width = 640; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 640, 96); x.fillStyle = '#fff'; x.font = '600 92px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (let i = 0; i < 10; i++) x.fillText(String(i), i * 64 + 32, 50); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; return t; }
+const digits = () => drawing('digits', 640, 96, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '600 92px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (let i = 0; i < 10; i++) x.fillText(String(i), i * 64 + 32, 50); }, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 });
 let mat = null;
 export const houseMaterial = engine => mat ??= gMaterial({ name: 'house', vert: VERT, frag: FRAG, uniforms: { ...surfaces(engine), ...naip, tDigits: { value: digits() } } });

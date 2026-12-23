@@ -45,6 +45,8 @@ export class Pass {
   static camera = cam;
   render(r, target, layer = 0, mip = 0) { r.setRenderTarget(target, layer, mip); r.render(this.scene, cam); }
 }
+// Resolves when the driver has finished the shaders of these passes and materials. Drawing with one any earlier stops the page, for seconds on a first visit when a whole city is waiting to be compiled.
+export const compiled = (r, ...list) => Promise.all(list.map(x => { if (x.scene) return r.compileAsync(x.scene, cam); const s = new THREE.Scene(); s.add(new THREE.Mesh(tri, x)); return r.compileAsync(s, cam); }));
 
 export function rt(w, h, { type = THREE.HalfFloatType, format = THREE.RGBAFormat, filter = THREE.LinearFilter, wrap = THREE.ClampToEdgeWrapping, mips = false, count = 1, depth = false } = {}) {
   return new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type, format, minFilter: mips ? THREE.LinearMipmapLinearFilter : filter, magFilter: filter, wrapS: wrap, wrapT: wrap, generateMipmaps: mips, count, depthBuffer: depth, stencilBuffer: false, colorSpace: THREE.NoColorSpace });

@@ -1,51 +1,84 @@
 import * as THREE from 'three';
 import { Engine } from './engine/renderer.js';
 import { Bounce, APPLY } from './engine/bounce.js';
-import { unpack } from './world/pack.js';
-import { naip, roads as curbs } from './world/city.js';
-import { Terrain, heightIn, openLand, openRoads } from './world/terrain.js';
+import { ahead, record } from './engine/shaders.js';
+import { early, load, picture, diary } from './world/load.js';
+import { roads as curbs } from './world/city.js';
+import { Photos } from './world/photos.js';
+import { Terrain } from './world/terrain.js';
+import { gridOf, heightIn } from './world/heights.js';
 import { Town } from './world/town/index.js';
-import { buildStreets, heightGrid } from './world/streets.js';
+import { buildStreets } from './world/streets.js';
 import { buildWater } from './world/water.js';
 import { VIEWS } from './app/views.js';
 import { runtime } from './app/runtime.js';
 import { Solids } from './world/solids.js';
 import { Houses } from './world/buildings/index.js';
+import { zoomOf } from './world/buildings/near.js';
 import { Selection, buildingFinder } from './app/select.js';
-import { Things } from './world/objects.js';
+import { Things, prepareObjects, prepareRails } from './world/objects.js';
+import { prepareCars } from './world/assets/cars.js';
+import { treeModels } from './world/assets/trees.js';
+import { loadCast } from './world/assets/folk/cast.js';
+import { openSheet, openPictures, ownPictures, drawn } from './world/decals.js';
 import * as dress from './world/dress.js';
+import { spend } from './engine/batch.js';
+import { EXT } from './world/places.js';
 import { treeFinder, bedFinder, landmarkFinder, shipFinder, boatFinder } from './app/finders.js';
 
-const sf = window.sf = { ready: false, THREE }; const Q = new URLSearchParams(location.search), STILL = Q.has('still');
-const canvas = document.getElementById('c');
-const grab = async n => { const r = await fetch('/world/' + n); if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error(`${n} is missing: run its script in tools/bake`); return r; };
-const load = async n => unpack(await (await grab(n)).arrayBuffer()), json = async n => (await grab(n)).json();
-const texture = async (n, { srgb = true, aniso = 16, wrap = THREE.ClampToEdgeWrapping } = {}) => { const r = await fetch('/world/' + n); if (!r.ok || !/image/.test(r.headers.get('content-type') || '')) return null; const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', imageOrientation: 'flipY' }); const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = aniso; t.wrapS = t.wrapT = wrap; t.needsUpdate = true; return t; }; sf.texture = texture;
+const sf = window.sf = { ready: false, THREE, diary }, Q = new URLSearchParams(location.search), STILL = Q.has('still'), canvas = document.getElementById('c');
+const skip = new Set((Q.get('skip') || '').split(',')), first = VIEWS[Q.get('view')] ?? VIEWS.hyde;
+
+// Everything the city is made of starts on its way at once, before anything else is done, in the order in which it is needed. Files are unpacked and models built by helpers off the main thread.
+const town = new Town(), homes = new Houses({ x: first.at[0], z: first.at[1], y: first.y, h: first.h ?? 1.7, zoom: zoomOf(first.fov) });
+const file = { shaders: load('shaders.bin').catch(() => null), decals: Q.has('prepare') ? null : load('decals.bin').catch(() => null), lee: Q.has('prepare') ? null : load('lee.bin').catch(() => null), streets: load('streets.bin', 'streets'), land: load('land.bin', 'land'), lines: load('lines.bin'), buildings: load('buildings.bin'), tone: load('tone.bin'), roads: load('roads.bin', 'roads') };
+for (const [n, job] of [['dress.bin'], ['trees.bin'], ['bay.bin', 'bay'], ['parked.bin'], ['folk/cast.bin', 'cast'], ['folk/moves.bin'], ['grown.bin', 'grown'], ['photos.bin', 'photos']]) early(n, job); dress.fetchCode();
+const image = Object.fromEntries(['soft.avif', 'ground-road.webp', 'ground-walk.webp', 'ground-kind.webp'].map(n => [n.split('.')[0], picture(n)]));
+const texture = sf.texture = (b, { srgb = true, aniso = 16, wrap = THREE.ClampToEdgeWrapping } = {}) => { if (!b) return null; const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = aniso; t.wrapS = t.wrapT = wrap; t.needsUpdate = true; return spend(t); };
 
 // Progress while the city is put together, and a notice when a newer version is waiting, so nobody keeps testing an old page.
-const STEPS = ['download', 'heights', 'cuts', 'streets', 'city', 'houses', 'setup', 'shores', 'landmarks', 'waterfront', 'boats', 'trees', 'gardens', 'cars', 'parked', 'objects', 'traffic', 'people', 'compile', 'light', 'frame 1'], bar = document.getElementById('load'); let at = 0;
-const breathe = () => new Promise(r => setTimeout(r, 0)), progress = async n => { at = Math.max(at, STEPS.indexOf(n) + 1); if (STILL) return; bar.querySelector('b').style.width = Math.round(at / STEPS.length * 100) + '%'; await breathe(); };
+const PARTS = ['shores', 'landmarks', 'waterfront', 'boats', 'trees', 'gardens', 'cars', 'parked', 'objects', 'traffic', 'people'], ALONE = ['landmarks', 'waterfront', 'boats', 'shores', 'cars', 'objects'], TOTAL = PARTS.length + 8, bar = document.getElementById('load'), t0 = performance.now(), lap = sf.laps = {}; let steps = 0;
+const breathe = () => new Promise(r => setTimeout(r, 0)), mark = async n => { lap[n] = Math.round(performance.now() - t0); steps++; sf.engine?.send(); if (STILL) return; bar.querySelector('b').style.width = Math.min(100, Math.round(steps / TOTAL * 100)) + '%'; await breathe(); };
 if (STILL) bar.remove(); else { const get = () => fetch('/stamp.txt', { cache: 'no-store' }).then(r => r.ok && !/html/.test(r.headers.get('content-type') || '') ? r.text() : null).catch(() => null), chip = document.getElementById('fresh'), go = () => location.reload(); chip.onclick = go; addEventListener('keydown', ev => { if (ev.code === 'KeyR' && chip.classList.contains('on') && !ev.ctrlKey && !ev.metaKey) go(); }); get().then(v0 => v0 && setInterval(async () => { const v = await get(); if (v && v !== v0) chip.classList.add('on'); }, 6000)); }
 
 async function start() {
-  const e = new Engine(canvas, { shadowSize: 3072 }); e.resize(innerWidth, innerHeight, 1); const glow = new Bounce(e, { box: [-420, -900, 620, 420] }); if (!Q.has('flat')) e.setBounce(glow, APPLY); e.compile(); if (!new Set((Q.get('skip') || '').split(',')).has('people')) import('./world/assets/folk/cast.js').then(m => m.loadCast(e)).catch(() => {}); const t0 = performance.now(); // people take longest to unpack, on other threads: start now
-  let tl = t0; const lap = sf.laps = {}; const mark = n => { const t = performance.now(); lap[n] = Math.round(t - tl); tl = t; return progress(n); };
-  const [[land, close], homes, roads, info, houses, nc, nn, nh, nr, tone, ...maps] = await Promise.all([load('land.bin').then(l => Promise.all(l.map(openLand))), grab('homes.bin').then(r => r.arrayBuffer()), load('streets.bin'), json('streets.json'), json('buildings.json'), texture('naip_city.jpg'), texture('naip_near.jpg'), texture('naip_hero.jpg'), load('roads.bin').then(l => openRoads(l[0])), grab('tone.bin').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null), texture('ground-road.webp', { srgb: false, aniso: 8 }), texture('ground-walk.webp', { srgb: false, aniso: 8 }), texture('ground-kind.png', { srgb: false, aniso: 4 })]);
-  await mark('download'); const flat = new THREE.DataTexture(new Uint8Array([128, 124, 112, 255]), 1, 1); flat.colorSpace = THREE.SRGBColorSpace; flat.needsUpdate = true; naip.tCity.value = nc || flat; naip.tNear.value = nn || naip.tCity.value; naip.tHero.value = nh || naip.tNear.value; curbs.tRoads.value = nr.edge; curbs.tSoft.value = nr.soft; naip.tBay.value = naip.tAngel.value = naip.tYbi.value = flat;
-  sf.info = info; sf.houses = houses; sf.solids = new Solids(houses); sf.grid = heightGrid(roads, [-230, -360, 360, 200], 0.2); sf.outer = heightGrid(roads, [-420, -900, 620, 420], 0.5); // the ground meshes as they are drawn, then the survey
-  sf.groundAt = (x, z) => sf.grid.at(x, z) ?? sf.outer.at(x, z) ?? Math.max(0.95, heightIn(x > -229 && x < 359 && z > -359 && z < 199 ? close : land, x, z));
-  await mark('heights'); { // leave out what the detailed models replace
-    const r = await dress.replacements(); dress.cut(roads, r.wharf, r.covers); sf.gone = r.gone; }
-  await mark('cuts'); sf.streets = buildStreets(e, roads, info, tone, maps); await mark('streets'); sf.terrain = new Terrain(e, land); { const { x0, z0, res, W, H, a, k, b } = land; sf.town = await new Town(e).load(homes, { x0, z0, res, W, H, a, k, b }, sf.gone); sf.solids.town = sf.town; } await mark('city'); sf.water = buildWater(e); sf.select = new Selection(sf, e, document.getElementById('card')).add(buildingFinder(sf)); sf.things = new Things(sf); sf.pick = f => sf.select.add(f); sf.pick(sf.things.find); sf.roads = roads; sf.tick = (dt, clock) => { sf.dress?.update(dt, clock); if (sf.dress?.boats) sf.water.wakes(sf.dress.boats.boats, clock); }; sf.onClick = (x, y) => sf.select.click(x, y);
+  if (Q.get('shaders') === 'record') sf.shaders = record();
+  const want = k => !skip.has(k), e = new Engine(canvas, { shadowSize: 3072 }), programs = (e.send(), Q.has('shaders')) ? null : file.shaders.then(l => { if (l) sf.programs = ahead(e, l[0]); }); e.resize(innerWidth, innerHeight, STILL ? 1 : Math.min(devicePixelRatio, 2)); const glow = new Bounce(e, { box: EXT }); if (!Q.has('flat')) e.setBounce(glow, APPLY); e.compile(); sf.photos = new Photos(e, texture); await mark('engine');
+  // Models that take long to build start growing now; whoever needs them reports a problem.
+  { const d = await file.decals; if (d) { openPictures(d.slice(1)); openSheet(d[0]).catch(e => console.error('[sf] lettering', e)); } else sf.made = { sheet: drawn, pictures: ownPictures }; } // see tools/prepare.mjs
+  if (want('trees')) treeModels(e).catch(() => {}); if (want('people')) loadCast(e).catch(() => {}); if (want('cars') || want('traffic') || want('parked')) prepareCars().catch(() => {}); if (want('objects')) { prepareObjects().catch(() => {}); file.lines.then(([{ lines }]) => prepareRails(lines.rails)).catch(() => {}); } if (want('traffic')) dress.prepareCableCars().catch(() => {});
+  const photos = Promise.all([sf.photos.opened,
+    image.soft.then(b => { const t = curbs.tSoft.value = texture(b, { srgb: false, aniso: 1 }); t.format = THREE.RedFormat; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }),
+    file.roads.then(c => { const t = curbs.tRoads.value = spend(new THREE.DataTexture(c.edge, c.W, c.H, THREE.RGFormat, THREE.UnsignedByteType)); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; })]);
+  sf.engine = e; sf.select = new Selection(sf, e, document.getElementById('card')); sf.things = new Things(sf); sf.pick = f => sf.select.add(f); sf.pick(sf.things.find); sf.onClick = (x, y) => sf.select.click(x, y); const D = sf.dress = new dress.Dresser(sf, e, PARTS); sf.tick = (dt, clock) => { D.update(dt, clock); if (D.boats) sf.water.wakes(D.boats.boats, clock); };
+  const part = async (k, after) => { await after; if (want(k)) await D.part(k, () => dress[k](sf, e)); await mark(k); };
+  // Things with their own surveyed heights go first; meanwhile the ground arrives, on which everything else stands.
+  const plan = file.lines.then(([{ lines }]) => { sf.info = lines; }), alone = ALONE.map(k => part(k, k === 'objects' ? plan : null));
+  const [land, streets, , [{ list: records }], [tone], ...maps] = await Promise.all([file.land, file.streets, plan, file.buildings, file.tone, image['ground-road'], image['ground-walk'], image['ground-kind']]); await mark('ground files');
+  sf.houses = records; sf.solids = new Solids(records); sf.pick(buildingFinder(sf)); sf.grid = gridOf(streets.hero); sf.outer = gridOf(streets.outer); sf.steps = gridOf(streets.steps); // the ground meshes as they are drawn, then the survey
+  sf.groundAt = (x, z) => x > -9600 && z > -3600 && x < 5760 && z < 11760 ? sf.grid.at(x, z) ?? sf.outer.at(x, z) ?? Math.max(0.95, heightIn(x > -229 && x < 359 && z > -359 && z < 199 ? land.near : land.city, x, z)) : Math.max(0.95, D.shores?.at(x, z) ?? 0);
+  sf.streets = buildStreets(e, streets, sf.info, tone, maps.map((b, i) => texture(b, { srgb: false, aniso: i < 2 ? 8 : 4 }))); sf.terrain = new Terrain(e, land); sf.water = buildWater(e);
   runtime(sf, e, { views: VIEWS, still: STILL }); sf.setTime(+(Q.get('t') || 10.4), +(Q.get('day') || 179)); // late June, mid-morning: the sun reaches both sides of the block and the hydrangeas are out
-  sf.setView(Q.get('view') || 'hyde');
-  e.compile(); sf.homes = await new Houses(e, houses.filter(h => !h.gone)).load(); await mark('houses'); e.compile(); await sf.settle(); await mark('setup');
-  { const D = sf.dress = new dress.Dresser(sf, e), skip = new Set((Q.get('skip') || '').split(',')); for (const k of ['shores', 'landmarks', 'waterfront', 'boats', 'trees', 'gardens', 'cars', 'parked', 'objects', 'traffic', 'people']) { if (!skip.has(k)) await D.part(k, () => dress[k](sf, e)); if (/landmarks|trees|gardens|cars|objects|traffic/.test(k)) e.compile(); await progress(k); } // the driver compiles on its own threads: give it each part as soon as it exists
-    mark('dress'); if (D.trees) sf.pick(treeFinder(D.trees.forest)); if (D.landmarks) sf.pick(landmarkFinder(e)); if (D.waterfront) sf.pick(shipFinder); if (D.boats) sf.pick(boatFinder(D.boats)); sf.pick(bedFinder(sf)); if (D.parked) sf.pick(D.parked.find); console.log('[sf] parts', JSON.stringify(D.laps), D.problems.join('; ')); } await e.compile(); await mark('compile'); if (e.bounce) { glow.ground(sf.groundAt); glow.photograph(new Set(Object.values(sf.dress.trees?.forest.view ?? {}).filter(Boolean)), o => /^(asset|people|wire|spars|glass)/.test(o.material?.name || ''), STILL); sf.water.setShelter(sf.groundAt, glow); } if (!Q.has('flat')) { e.afar.measure(o => /golden|^bay |wire|spars|people|asset|garden|beam|impostor|leaf|bark/.test(`${o.name} ${o.material?.name}`), sf.dress.trees?.forest); e.afar.relight(true); } await mark('light'); sf.step(1); await mark('frame 1'); sf.step(1); mark('frame 2'); console.log('[sf] ready in', Math.round(performance.now() - t0), 'ms', JSON.stringify(lap)); sf.ready = true; bar.classList.add('done'); grab('addresses.txt').then(r => sf.town.read(r)).catch(() => {});
+  sf.setView(first); await mark('ground');
+  // Then all the rest side by side, each part as soon as what it needs is there. The riders of the cable cars wait for the cars.
+  const traffic = part('traffic');
+  await Promise.all([homes.build(e, records.filter(h => !h.gone)).then(async h => { sf.homes = h; await mark('houses'); }), town.build(e, land.city).then(async t => { sf.solids.town = sf.town = t; t.begin(e.camera.position, zoomOf(e.camera.fov)); await mark('city'); }), photos, traffic, ...alone, ...PARTS.filter(k => k !== 'traffic' && !ALONE.includes(k)).map(k => part(k, k === 'people' ? traffic : null))]);
+  if (D.trees) sf.pick(treeFinder(D.trees.forest)); if (D.landmarks) sf.pick(landmarkFinder(e)); if (D.waterfront) sf.pick(shipFinder); if (D.boats) sf.pick(boatFinder(D.boats)); sf.pick(bedFinder(sf)); if (D.parked) sf.pick(D.parked.find); console.log('[sf] parts', JSON.stringify(D.laps), D.problems.join('; '));
+  arrange(e); await programs; await e.compile(); await mark('shaders'); await sf.settle(!STILL); for (const s of e.sets) s.flush?.(); await mark('settled');
+  if (e.bounce) { glow.ground(sf.groundAt); glow.photograph(new Set(Object.values(D.trees?.forest.view ?? {}).filter(Boolean)), o => /^(asset|folk|wire|spars|glass)/.test(o.material?.name || ''), STILL, reach()); const lee = await file.lee; if (lee) sf.water.setShelter(lee); else { sf.made.lee = sf.water.survey(sf.groundAt, glow); sf.water.setShelter(sf.made.lee); } } if (!Q.has('flat')) { e.afar.measure(o => /golden|^bay |wire|spars|folk|asset|garden|beam|impostor|leaf|bark/.test(`${o.name} ${o.material?.name}`), D.trees?.forest); e.afar.relight(true); } await mark('light');
+  sf.step(1); await breathe(); sf.step(1); await mark('picture'); console.log('[sf] ready in', Math.round(performance.now() - t0), 'ms', JSON.stringify(lap)); sf.ready = true; for (const o of [file, image]) for (const k in o) delete o[k]; /* everything in them is on the graphics card by now */ (D.people?.draw.L.sharpen() ?? Promise.resolve()).catch(() => {}).finally(() => sf.photos.sharpen()); /* one after the other: both at once make the picture stutter */ load('addresses.bin').then(([a]) => { sf.town.names = a; }).catch(() => {});
   if (!STILL) {
-    const [{ Controls }, { Pacer }, { SunDial }] = await Promise.all([import('./app/controls.js'), import('./app/pacer.js'), import('./app/sundial.js')]); const c = sf.controls = new Controls(sf, canvas, Object.values(VIEWS)), pace = sf.pacer = new Pacer(e); let last = 0;
+    const [{ Controls }, { Pacer }, { SunDial }] = await Promise.all([import('./app/controls.js'), import('./app/pacer.js'), import('./app/sundial.js')]); const c = sf.controls = new Controls(sf, canvas, Object.values(VIEWS)), pace = sf.pacer = new Pacer(e); let last = 0, seen = 0;
     const hint = document.getElementById('hint'); hint.classList.add('on'); sf.onUse = () => setTimeout(() => hint.classList.remove('on'), 1800); setTimeout(() => hint.classList.remove('on'), 9000); if (c.used) sf.onUse();
-    sf.sun = new SunDial(sf, document.getElementById('clock')); const loop = now => { requestAnimationFrame(loop); if (!pace.due(now)) return; const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60; last = now; c.update(dt); sf.sun.update(dt, c.keys); sf.select.update(dt); sf.stream(); pace.begin(); sf.step(1, dt); pace.end(now); }; requestAnimationFrame(loop);
+    sf.sun = new SunDial(sf, document.getElementById('clock')); const loop = now => { requestAnimationFrame(loop); if (!pace.due(now)) return; const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60; last = now; c.update(dt); sf.sun.update(dt, c.keys); sf.select.update(dt); sf.stream(); pace.begin(); sf.step(1, dt); pace.end(now); if (++seen === 6) reveal(); }; requestAnimationFrame(loop);
   }
 }
+// The picture that stood in for the city makes way for it.
+function reveal() { const p = document.getElementById('poster'); bar.classList.add('done'); p?.classList.add('done'); setTimeout(() => { p?.remove(); bar.remove(); }, 800); }
+// How high the houses and the trees of the detailed area reach at most.
+function reach() { const inside = (x, z) => x > EXT[0] && z > EXT[1] && x < EXT[2] && z < EXT[3], F = sf.dress.trees?.forest; let a = 60, b = 60; for (const h of sf.houses) if (inside(...h.o)) { a = Math.max(a, h.y + h.h + 8); for (const u of h.up ?? []) a = Math.max(a, h.y + (u[5] ?? h.h) + u[4] + 2); } if (F) for (let i = 0; i < F.n; i++) if (inside(F.C[i * 4], F.C[i * 4 + 2])) b = Math.max(b, F.C[i * 4 + 1] + F.C[i * 4 + 3]); return [a, b]; }
+// What is drawn first hides what comes later, so big solid things go first and leaves, which cost most, go last. Parts arrive in any order.
+const ORDER = [/^house/, /^town/, /^ground/, /^terrain/, /^(asset|parked)/, /^garden/, /bark/, /leaf|impostor/, /^folk/];
+function arrange(e) { const rank = o => { const n = `${o.name || o.material?.name || ''}`, i = ORDER.findIndex(r => r.test(n) || r.test(o.material?.name || '')); return i < 0 ? 3.5 : i; }; for (const s of [e.opaque, e.casters]) { const c = s.children, w = new Map(c.map((o, i) => [o, rank(o) * 1e5 + i])); c.sort((a, b) => w.get(a) - w.get(b)); } }
+
 start().catch(err => { console.error(err); sf.failed = String(err.stack || err); });

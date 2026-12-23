@@ -1,0 +1,26 @@
+// What the crew can build (see load.js). Everything here is pure number work; lettering is drawn by the page beforehand and arrives as `rects` or `sheet`. Each job brings in only the modules it needs.
+import { preset } from './decals.js';
+import { flat } from './flat.js';
+
+const item = ({ radiusAt, ...it }) => ({ ...it, lods: it.lods.map(l => ({ ...l, geo: flat(l.geo), glass: l.glass ? flat(l.glass) : null })) });
+export const MODELS = {
+  // One kind of car: four whole levels, the two near ones again with the front wheels turned either way, and three levels in pieces for traffic.
+  async car({ name, rects, curbed }) {
+    const { SPECS } = await import('./assets/cars/specs.js'), { build, forget } = await import('./assets/cars/model.js');
+    preset(rects); const o = SPECS.find(s => s.name === name), tris = b => b.solid.tris + (b.glass?.tris ?? 0), solid = (k, steer) => { const b = build(o, k, { steer }); return { geo: flat(b.solid.geometry()), glass: k || steer ? null : flat(b.glass.geometry()), tris: tris(b) }; };
+    const out = { whole: [0, 1, 2, 3].map(k => solid(k, 0)), left: [0, 1].map(k => solid(k, curbed)), right: [0, 1].map(k => solid(k, -curbed)), parts: [0, 1, 2].map(k => { const b = build(o, k, { wheels: false }); return { body: flat(b.solid.geometry()), glass: b.glass ? flat(b.glass.geometry()) : null, wheel: flat(b.wheel.geometry()), axles: b.axles }; }) }; forget([o]); return out;
+  },
+  async cable({ number, rects }) { const { near, far } = await import('./assets/cablecar/build.js'); preset(rects); const a = near(number), b = far(number); return { near: { ...a, solid: flat(a.solid), glass: flat(a.glass), wheels: { ...a.wheels, geo: flat(a.wheels.geo) } }, far: { ...b, solid: flat(b.solid), glass: flat(b.glass) } }; },
+  folds: async () => (await import('./assets/folk/folds.js')).folds(),
+  island: async () => (await import('./assets/landmarks/island.ground.js')).survey(),
+  // Handrails along lists of points, each cut into pieces with three levels of detail.
+  async rails({ list }) { const { railPieces } = await PARTS.rails(); return list.map(p => { const { L, sets } = railPieces(p); return { L, sets: sets.map(s => ({ ...s, lods: s.lods.map(l => ({ ...l, geo: flat(l.geo) })) })) }; }); },
+  // The wires of whole lines of utility poles.
+  async wires({ sheet, lines }) { const { useSheet } = await import('./assets/furniture/lib.js'), { lineWires } = await PARTS.poles(); useSheet(sheet); return lines.map(({ poles, ...o }) => lineWires(poles, o).sets.map(w => ({ geo: flat(w.geo), length: w.length }))); },
+  // Things along the street and stacks of signs, each with its levels of detail.
+  async furniture({ sheet, things, signs }) {
+    const { get, useSheet, radiusOf } = await import('./assets/furniture/lib.js'), { streetSign, faceOf } = await import('./assets/furniture/signs.js'); await Promise.all(['poles', 'kerb', 'rails', 'walls', 'roof'].map(n => PARTS[n]())); useSheet(sheet);
+    const out = { things: {}, signs: {} }; for (const n of things) out.things[n] = item(get(n)); for (const [k, { on, ...o }] of Object.entries(signs)) { [o.code].flat().forEach(faceOf); out.signs[k] = item(streetSign(on ? { ...o, pole: radiusOf(...on) } : o)); } return out;
+  },
+};
+const PARTS = { poles: () => import('./assets/furniture/poles.js'), kerb: () => import('./assets/furniture/kerb.js'), rails: () => import('./assets/furniture/rails.js'), walls: () => import('./assets/furniture/walls.js'), roof: () => import('./assets/furniture/roof.js') };

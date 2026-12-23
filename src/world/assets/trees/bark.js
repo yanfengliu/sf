@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Pass } from '../../../engine/common.js';
+import { compiled, Pass } from '../../../engine/common.js';
 import { hex } from './util.js';
 
 // Bark of each species, painted once into tiling texture arrays: colour + height, then normal + roughness + cavity. One tile covers `tile` metres of trunk.
@@ -22,7 +22,7 @@ export const BARK = {
 export const BARKS = Object.keys(BARK);
 
 const PAINT = /* glsl */`
-in vec2 vUv; layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; uniform int uStyle; uniform vec3 uC[4]; uniform vec2 uF; uniform float uSeed;
+in vec2 vUv; out vec4 o; uniform int uStyle, uPart; uniform vec3 uC[4]; uniform vec2 uF; uniform float uSeed;
 float ph(vec2 i, vec2 p) { return hash12(mod(i, p) + uSeed * 7.0 + 0.5); }
 float pn(vec2 q, vec2 p) { vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(ph(i, p), ph(i + vec2(1, 0), p), f.x), mix(ph(i + vec2(0, 1), p), ph(i + vec2(1, 1), p), f.x), f.y); }
 float pf(vec2 u, vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * pn(u * p, p); p *= 2.0; a *= 0.5; u += 0.0; } return s / 0.97; }
@@ -52,15 +52,15 @@ void main() {
     float s = pf(u + 0.2, vec2(11.0, 1.0)), t = pf(wu + 0.2, vec2(6.0, 2.0)); c = mix(uC[0], uC[1], smoothstep(0.38, 0.66, s)); c = mix(c, uC[2], smoothstep(0.52, 0.70, t) * 0.7); float st = smoothstep(0.62, 0.67, pf(u + 0.4, vec2(10.0, 1.0))); c = mix(c, uC[3], st * 0.6); c *= 0.93 + 0.14 * fine; h = 0.4 + 0.45 * st + 0.12 * s; r = 0.66; }
   else { // date palm: a spiral lattice of cut leaf bases, each a wide diamond with a fibrous heart
     float a = u.x * 5.0 + u.y * 5.0 + (mid - 0.5) * 0.25, b = u.x * 5.0 - u.y * 5.0 + (big - 0.5) * 0.25; vec2 i = floor(vec2(a, b)), f = vec2(a, b) - i; float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)), up = (f.x - f.y) * 0.5 + 0.5, t = smoothstep(0.02, 0.16, e), id = ph(i, vec2(5.0)); h = t * (0.35 + 0.55 * up); c = mix(uC[1], mix(uC[0], uC[3], id), t); c = mix(c, uC[2], smoothstep(0.55, 0.9, up) * t * 0.65); c *= 0.62 + 0.75 * pf(u, vec2(60.0, 14.0)); r = 0.95; }
-  oA = vec4(sqrt(sat(c)), sat(h)); oB = vec4(r, 0.0, 0.0, 1.0);
+  o = uPart == 0 ? vec4(sqrt(sat(c)), sat(h)) : vec4(r, 0.0, 0.0, 1.0); // one output only: with two, Windows compiles all this again at the first draw
 }`;
 const RELIEF = /* glsl */`in vec2 vUv; layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; uniform sampler2D tA, tB; uniform float uD, uN;
 float H(vec2 o) { return texture(tA, vUv + o / uN).a; }
 void main() { vec4 a = texture(tA, vUv); vec2 g = vec2(H(vec2(1, 0)) - H(vec2(-1, 0)), H(vec2(0, 1)) - H(vec2(0, -1))) * 0.5 * uN * uD; float s = 0.0; for (int i = 0; i < 12; i++) { float k = float(i) * 2.4, q = 2.0 + float(i) * 1.1; s += H(vec2(cos(k), sin(k)) * q); } float cav = sat(0.80 + (a.a - s / 12.0) * 1.8 * sat(uD * 120.0)); vec3 n = normalize(vec3(-g, 1.0)); oA = a; oB = vec4(n.xy * 0.5 + 0.5, texture(tB, vUv).r, cav); }`;
 
-export function bakeBark(engine, ArrayRT, size = 512) {
-  const r = engine.r, gl = r.getContext(), dst = new ArrayRT(size, BARKS.length, { wrap: THREE.RepeatWrapping, aniso: 8 }), opt = { count: 2, type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, colorSpace: THREE.NoColorSpace }, tmp = new THREE.WebGLRenderTarget(size, size, opt);
-  const paint = new Pass(PAINT, { uStyle: { value: 0 }, uC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uF: { value: new THREE.Vector2() }, uSeed: { value: 0 } }, { name: 'bark-paint' }), relief = new Pass(RELIEF, { tA: { value: tmp.textures[0] }, tB: { value: tmp.textures[1] }, uD: { value: 0 }, uN: { value: size } }, { name: 'bark-relief' });
-  BARKS.forEach((k, i) => { const b = BARK[k], u = paint.uniforms; u.uStyle.value = b.style; b.c.forEach((c, j) => u.uC.value[j].set(...hex(c))); u.uF.value.set(...(b.freq ?? [8, 2])); u.uSeed.value = i; paint.render(r, tmp); relief.uniforms.uD.value = b.depth / 0.6; relief.render(r, dst, i); });
-  r.setRenderTarget(null); for (const t of dst.textures) { r.state.bindTexture(gl.TEXTURE_2D_ARRAY, r.properties.get(t).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); } r.state.unbindTexture(); tmp.dispose(); return dst;
+export async function bakeBark(engine, ArrayRT, size = 512) {
+  const r = engine.r, gl = r.getContext(), dst = new ArrayRT(size, BARKS.length, { wrap: THREE.RepeatWrapping, aniso: 8 }), opt = { type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, colorSpace: THREE.NoColorSpace }, tmp = [0, 1].map(() => new THREE.WebGLRenderTarget(size, size, opt));
+  const paint = new Pass(PAINT, { uPart: { value: 0 }, uStyle: { value: 0 }, uC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uF: { value: new THREE.Vector2() }, uSeed: { value: 0 } }, { name: 'bark-paint' }), relief = new Pass(RELIEF, { tA: { value: tmp[0].texture }, tB: { value: tmp[1].texture }, uD: { value: 0 }, uN: { value: size } }, { name: 'bark-relief' }); await compiled(r, paint, relief);
+  BARKS.forEach((k, i) => { const b = BARK[k], u = paint.uniforms; u.uStyle.value = b.style; b.c.forEach((c, j) => u.uC.value[j].set(...hex(c))); u.uF.value.set(...(b.freq ?? [8, 2])); u.uSeed.value = i; tmp.forEach((t, k) => { u.uPart.value = k; paint.render(r, t); }); relief.uniforms.uD.value = b.depth / 0.6; relief.render(r, dst, i); });
+  r.setRenderTarget(null); for (const t of dst.textures) { r.state.bindTexture(gl.TEXTURE_2D_ARRAY, r.properties.get(t).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); } r.state.unbindTexture(); tmp.forEach(t => t.dispose()); return dst;
 }

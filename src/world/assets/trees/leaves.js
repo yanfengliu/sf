@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COMMON, Pass } from '../../../engine/common.js';
+import { COMMON, compiled, Pass } from '../../../engine/common.js';
 import { rng, frame, mm, look, norm, cross, add, mul, dot, orth, rotAbout, mix, clamp, hex, len } from './util.js';
 
 // Foliage is built from three nested things, all made from the same modelled leaves:
@@ -129,7 +129,7 @@ const NS = 256, FS = 128, ATLAS = 2048, TUFT_AO = 2.0;
 const SHAPES = { blade: 0, palm: 1, needle: 2, cord: 3 };
 
 // specs: { name: { leaf, cards(r) -> [{ S, leaves }], shoots(r) -> [...] , tuft } }. Returns textures and, per species, where its photographs are.
-export function bakeLeaves(engine, specs) {
+export async function bakeLeaves(engine, specs) {
   const r = engine.r, gl = r.getContext(), names = Object.keys(specs), out = {}, jobsN = [], jobsF = []; let ln = 0, lf = 0;
   for (const [si, name] of names.entries()) {
     const s = specs[name], R = rng(1000 + si * 17), sets = s.cards(R).map(c => ({ y0: 0.02, ...c })), shoots = s.shoots(R, sets), o = out[name] = { near: ln, far: lf, nv: sets.length, shoots, sets, spec: s, id: si };
@@ -141,7 +141,8 @@ export function bakeLeaves(engine, specs) {
   }
   const near = new ArrayRT(NS, ln), far = new ArrayRT(FS, lf), sheet = new THREE.WebGLRenderTarget(ATLAS, ATLAS, { count: 3, type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: true, colorSpace: THREE.NoColorSpace }); sheet.textures[2].minFilter = sheet.textures[2].magFilter = THREE.NearestFilter;
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -3, 3), U = { uType: { value: 0 }, uShape: { value: new THREE.Vector4() }, uSerr: { value: new THREE.Vector4() }, uVein: { value: new THREE.Vector4() }, uLobe: { value: Array.from({ length: 5 }, () => new THREE.Vector4()) }, uTop: { value: new THREE.Vector3() }, uBot: { value: new THREE.Vector3() }, uVeinC: { value: new THREE.Vector3() }, uOld: { value: new THREE.Vector3() }, uTwig: { value: new THREE.Vector3() }, uMisc: { value: new THREE.Vector4() }, uPx: { value: 0 } };
-  const mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: BV, fragmentShader: BF, uniforms: U, side: THREE.DoubleSide }), down = new Pass(DOWN, { tA: { value: sheet.textures[0] }, tB: { value: sheet.textures[1] }, tC: { value: sheet.textures[2] }, uAo: { value: new THREE.Vector4() }, uCell: { value: new THREE.Vector4() }, uT: { value: new THREE.Vector2() } }, { name: 'leaf-down' });
+  const mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: BV, fragmentShader: BF, uniforms: U, side: THREE.DoubleSide, name: 'leaf-photo' }), down = new Pass(DOWN, { tA: { value: sheet.textures[0] }, tB: { value: sheet.textures[1] }, tC: { value: sheet.textures[2] }, uAo: { value: new THREE.Vector4() }, uCell: { value: new THREE.Vector4() }, uT: { value: new THREE.Vector2() } }, { name: 'leaf-down' });
+  const UF = { tNearA: { value: near.textures[0] }, tNearB: { value: near.textures[1] }, uTwig: { value: new THREE.Vector3() } }, fm = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: FV, fragmentShader: FF, uniforms: UF, side: THREE.DoubleSide, name: 'shoot-photo' }), fd = new Pass(FDOWN, { tA: { value: sheet.textures[0] }, tB: { value: sheet.textures[1] }, tC: { value: sheet.textures[2] }, uO: { value: new THREE.Vector2() }, uAo: { value: new THREE.Vector2() } }, { name: 'shoot-down' }); await compiled(r, mat, down, fm, fd);
   const oldC = r.getClearColor(new THREE.Color()), oldA = r.getClearAlpha(), oldAuto = r.autoClear, junk = []; r.autoClear = false; r.setClearColor(0, 0);
   const templ = new Map(), geoOf = (s, t) => { const key = s.leaf.key ?? s.leaf; let e = templ.get(key); if (!e) { const R = rng(5 + templ.size), mk = s.leaf.type === 'palm' ? palmMesh : bladeMesh; templ.set(key, e = [0, 1, 2].map(k => mk(s.leaf, k, R))); } return t < 0 ? tube : e[t % 3]; }, tube = tubeMesh();
   const run = (jobs, dst, size) => {
@@ -159,7 +160,7 @@ export function bakeLeaves(engine, specs) {
   };
   run(jobsN, near, NS);
   const mips = rt => { for (const t of rt.textures) { r.state.bindTexture(gl.TEXTURE_2D_ARRAY, r.properties.get(t).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); } r.state.unbindTexture(); }; mips(near);
-  { const cell = FS * 4, per = ATLAS / cell, cap = per * per, quad = new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0.5, 0.5, 1]), idx = [0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4], UF = { tNearA: { value: near.textures[0] }, tNearB: { value: near.textures[1] }, uTwig: { value: new THREE.Vector3() } }, fm = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: FV, fragmentShader: FF, uniforms: UF, side: THREE.DoubleSide }), fd = new Pass(FDOWN, { tA: { value: sheet.textures[0] }, tB: { value: sheet.textures[1] }, tC: { value: sheet.textures[2] }, uO: { value: new THREE.Vector2() }, uAo: { value: new THREE.Vector2() } }, { name: 'shoot-down' });
+  { const cell = FS * 4, per = ATLAS / cell, cap = per * per, quad = new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0.5, 0.5, 1]), idx = [0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4];
     for (let b = 0; b < jobsF.length; b += cap) { const part = jobsF.slice(b, b + cap), scene = new THREE.Scene(), groups = new Map(); part.forEach((j, k) => { let d = groups.get(j.s); if (!d) groups.set(j.s, d = []); const cx = [(k % per) / per, Math.floor(k / per) / per, 1 / per, j.S, j.y0, j.asp, 0, 0]; for (const [M, sh] of j.parts) for (const c of sh.cards) putCard(d, M, c, c.strip ? null : j.o.sets[c.v], j.o.near, cx); });
       for (const [sp, d] of groups) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(quad, 3)); g.setIndex(idx); const ib = new THREE.InstancedInterleavedBuffer(new Float32Array(d), 28); ['i0', 'i1', 'i2', 'iC', 'iH', 'iCell', 'iFrame'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(ib, 4, i * 4))); g.instanceCount = d.length / 28; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); const o = new THREE.Mesh(g, fm); o.frustumCulled = false; o.onBeforeRender = () => { UF.uTwig.value.set(...hex(sp.leaf.twig ?? '#5a4c3a')); fm.uniformsNeedUpdate = true; }; scene.add(o); junk.push(g); }
       r.setRenderTarget(sheet); r.clear(true, true, false); r.render(scene, cam); part.forEach((j, k) => { fd.uniforms.uO.value.set((k % per) * cell, Math.floor(k / per) * cell); fd.uniforms.uAo.value.set(j.parts.length > 1 ? TUFT_AO : 0, cell); fd.render(r, far, j.layer); }); } fm.dispose(); }

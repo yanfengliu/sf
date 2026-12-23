@@ -1,6 +1,7 @@
 // Review stage for the street furniture: a piece of street with three house fronts, roofs and garden steps, and beside it a catalogue with every item.
 import * as THREE from 'three'; import { LodSet } from '../../assets.js'; import { gMaterial } from '../../../engine/materials.js'; import { surfaces, SURF_GLSL, SURF } from '../../surfaces.js';
-import { get, names, bake, PI, TAU, lerp, clamp, rng, vec, tris, sheetInfo, pic } from './lib.js'; import { streetSign } from './signs.js'; import { wires, lineWires } from './poles.js'; import { handrail, fence } from './rails.js'; import { houseNumber } from './walls.js';
+import { get as raw, names, bake, PI, TAU, lerp, clamp, rng, vec, tris, sheetInfo, pic } from './lib.js'; import { wires, lineWires } from './poles.js'; import { handrail, fence } from './rails.js'; import { finish, streetSign, houseNumber } from '../furniture.js';
+const get = n => finish(raw(n));
 
 // ---- the set: plain walls, paving and roofs using the project's surface textures
 const lin = c => { const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); };
@@ -78,7 +79,7 @@ export async function stage(sf, engine) {
   }
   if (sf.spots.handrail_stair) { const [x, , z] = sf.spots.handrail_stair; for (let i = 1; i < 11; i++) b.use(SURF.CONCRETE, '#9a958a').box(x - 1.5 + 0.0, x + 1.35 - i * 0.27 + 0.135, i * 0.15 - 0.15, i * 0.15, z - 0.35, z + 0.35, 'u'); }
   { const on = list.filter(n => get(n).wall || n === 'lamp_pendant' || n === 'fire_alarm_box'); let x = X + 0.5; const z = -4; for (const n of on) { used.add(n); const it = get(n), w = Math.max(0.14, it.wide); x += w; const y = it.wall ? it.mount || (n === 'service_mast' ? 1.65 : 0) : n === 'lamp_pendant' ? 2.4 : 1.4; put(n, x, z + (it.wall ? 0.0005 : 0.25), { y, r: F }); sf.spots[n] = [x, y, z]; if (n === 'fire_alarm_box') stand.push(new THREE.Matrix4().makeTranslation(x, 0, z + 0.25)); x += w + 0.16; } b.use(SURF.STUCCO, '#cdbfa6', { foot: 0 }).box(X, x, -0.2, 3.7, z - 0.25, z, 'u'); const w = (x - X) / 4; for (let i = 0; i < 4; i++) sf.views['cat_wall' + (i + 1)] = { at: [X + w * (i + 0.5), z + 4.4], h: 1.6, look: [X + w * (i + 0.5), 1.66, z], fov: 43 }; }
-  new LodSet(engine, bake(k => k.use({ color: '#9a9e9c', rough: 0.45, metal: 0.3 }).lathe([[0.0746, -0.2], [0.0746, 3.2], [0.06, 3.215], [0, 3.22]], [28, 12][k.q]), [20, 90]).lods, stand.map(m => ({ m }))); // sample pole for whatever straps to one
+  new LodSet(engine, finish(bake(k => k.use({ color: '#9a9e9c', rough: 0.45, metal: 0.3 }).lathe([[0.0746, -0.2], [0.0746, 3.2], [0.06, 3.215], [0, 3.22]], [28, 12][k.q]), [20, 90])).lods, stand.map(m => ({ m }))); // sample pole for whatever straps to one
   const left = list.filter(n => !used.has(n)); if (left.length) console.warn('furniture: not in the catalogue: ' + left.join(', ')); b.mesh(engine); let sets = 0; for (const [n, m] of at) { sets++; new LodSet(engine, get(n).lods, m.map(x => ({ m: x, tint: [0.5, 0.5, 0.5] }))); }
   Object.assign(sf.views, STREET); sf.views = { ...STREET, ...sf.views }; console.log(`[sf] furniture: ${list.length} items, ${Math.round(total / 1000)}k triangles close up; art ${Math.round(t1 - t0)} ms, geometry ${Math.round(t2 - t1)} ms, stage ${Math.round(performance.now() - t2)} ms, sheet ${JSON.stringify(sheetInfo)}`);
 }

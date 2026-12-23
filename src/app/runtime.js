@@ -1,12 +1,12 @@
 import * as THREE from 'three';
+import { zoomOf } from '../world/buildings/near.js';
 // Shared by the city page and the asset stage: solar position, timekeeping, and the capture hook used by tools/shot.mjs.
 export function sunAt(hour, day = 266) { const lat = 37.802 * Math.PI / 180, B = 2 * Math.PI * (day - 81) / 364, eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B), dec = 23.45 * Math.PI / 180 * Math.sin(2 * Math.PI * (284 + day) / 365), st = hour + (4 * (-122.419 + 105) + eot) / 60, H = (st - 12) * 15 * Math.PI / 180; const el = Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H)), az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(lat) - Math.sin(lat) * Math.cos(H)); return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); }
 export function runtime(sf, e, { views, still }) {
   sf.engine = e; sf.time = 10.4; sf.day ??= 179; sf.setTime = (h, day = sf.day) => { sf.time = h; sf.day = day; e.sky.setSun(sunAt(h, day)); e.bounce?.relight(still ? 3 : 0); e.afar.relight(still); sf.onTime?.(h); }; sf.groundAt ??= () => 0;
   sf.setView = v => { v = typeof v === 'string' ? views[v] : v; const c = e.camera, y = v.y ?? sf.groundAt(v.at[0], v.at[1]) + (v.h ?? 1.7); c.position.set(v.at[0], y, v.at[1]); c.fov = v.fov || 50; c.up.set(0, 1, 0); c.lookAt(...v.look); e.reset(); sf.controls?.sync(); };
   sf.resize = () => e.resize(innerWidth, innerHeight, still ? 1 : Math.min(devicePixelRatio, 2)); addEventListener('resize', sf.resize); sf.resize();
-  // Longer lenses bring houses closer, so they get their detail from further away.
-  const zoom = () => Math.max(1, Math.min(3, Math.tan(25 * Math.PI / 180) / Math.tan(e.camera.fov * Math.PI / 360))); sf.settle = async () => { await sf.homes?.settle(e.camera.position, zoom()); await sf.town?.settle(e.camera.position, zoom()); await (sf.crowd ?? sf.dress?.people)?.settle?.(); }; sf.stream = () => { sf.homes.update(e.camera.position, zoom()); sf.town.update(e.camera.position, zoom()); };
+  const zoom = () => zoomOf(e.camera.fov); sf.settle = async first => { await Promise.all(e.baking ?? []); await sf.homes?.settle(e.camera.position, zoom()); await sf.town?.settle(e.camera.position, zoom()); await (sf.crowd ?? sf.dress?.people)?.settle?.(first); if (!first) await sf.photos?.sharpen(true); }; sf.stream = () => { sf.homes.update(e.camera.position, zoom()); sf.town.update(e.camera.position, zoom()); sf.photos.flush(); };
   sf.clock = 100; sf.step = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { sf.clock += dt; sf.tick?.(dt, sf.clock); e.render(dt, sf.clock); } };
   // A settled frame at a fixed moment. `at` sets the simulation clock, `frames` how long history accumulates.
   sf.still = async j => {

@@ -5,7 +5,25 @@ export const KIND = { FRONT: 0, SIDE: 1, REAR: 2, HIDDEN: 3, ABOVE: 4 }, STYLE =
 export const USES = ['', 'SRES', 'MRES', 'COMR', 'COMO', 'COMM', 'COMH', 'IND', 'GOVT', 'MISC'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), inside = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 
-export function open(item) { const T = { n: item.n, x0: item.x0, z0: item.z0, start: new Uint32Array(item.n + 1) }; for (const [k, d] of Object.entries(item.data)) T[k] = d.array; for (let i = 0; i < T.n; i++) T.start[i + 1] = T.start[i] + T.m[i * 4]; return T; }
+// The corners of a house are stored as what remains after a guess: the fourth corner of a rectangle follows from the other three.
+export const foretell = (P, i, k) => i === 0 ? 0 : i < 3 ? P[(i - 1) * 2 + k] : P[(i - 3) * 2 + k] + P[(i - 1) * 2 + k] - P[(i - 2) * 2 + k];
+// The houses come in files of about equal size, public/world/homes/0.bin and so on, each a run of whole cells, so that every helper unpacks only its own (tools/bake/city.mjs).
+export const SECTIONS = 12;
+// Unfolds one of them in place. from: number of its first house. o: centre; y: foundation, eave, ground; p: corners, all in 1/50 m; k: per wall its kind and the height from which it is seen; rc: roof colour and how far the top stands above it.
+export function unfold(item) {
+  const { data: D, n } = item, m = D.m.array, p = D.p.array, y = D.y.array, c = D.rc.array, start = new Uint32Array(n + 1), P = new Int16Array(p.length), K = new Uint8Array(p.length), C = new Uint8Array(n * 4), k = D.k.array, above = D.above.array; let a = 0;
+  for (let i = 0; i < n; i++) { const s = start[i], e = start[i + 1] = s + m[i * 4], q = P.subarray(s * 2, e * 2); for (let j = 0; j < e - s; j++) for (let x = 0; x < 2; x++) q[j * 2 + x] = foretell(q, j, x) + p[(s + j) * 2 + x]; for (let j = s; j < e; j++) { K[j * 2] = k[j]; if ((k[j] & 7) === KIND.ABOVE) K[j * 2 + 1] = above[a++]; } }
+  for (let i = 0; i < P.length; i++) P[i] *= 2; for (let i = 0; i < n * 3; i += 3) { const lo = y[i], b = lo - y[i + 1], t = lo + y[i + 2]; y[i] = b * 2; y[i + 1] = t * 2; y[i + 2] = lo * 2; } for (let i = 0; i < n * 4; i += 4) { const g = c[i]; C[i] = clamp((g + c[i + 1]) * 4, 0, 255); C[i + 1] = clamp(g * 4, 0, 255); C[i + 2] = clamp((g + c[i + 2]) * 4, 0, 255); C[i + 3] = c[i + 3] * 2; }
+  return { n, from: item.from ?? 0, x0: item.x0, z0: item.z0, start, o: D.o.array, y, m, p: P, k: K, year: D.year.array, rc: C, use: D.use.array };
+}
+// Houses a to b as a table of their own, and several tables that follow each other as one.
+const PER = { o: 2, y: 3, m: 4, year: 1, rc: 4, use: 2 }, WALL = { p: 2, k: 2 };
+export function part(T, a, b) { const i = a - T.from, j = b - T.from, s = T.start[i], e = T.start[j], q = { n: b - a, from: a, x0: T.x0, z0: T.z0, start: T.start.slice(i, j + 1).map(v => v - s) }; for (const k in PER) q[k] = T[k].slice(i * PER[k], j * PER[k]); for (const k in WALL) q[k] = T[k].slice(s * 2, e * 2); return q; }
+export function join(list) { if (list.length === 1) return list[0]; const n = list.reduce((a, t) => a + t.n, 0), w = list.reduce((a, t) => a + t.start[t.n], 0), q = { n, from: list[0].from, x0: list[0].x0, z0: list[0].z0, start: new Uint32Array(n + 1) }; for (const k in PER) q[k] = new list[0][k].constructor(n * PER[k]); for (const k in WALL) q[k] = new list[0][k].constructor(w * 2); let i = 0, s = 0; for (const t of list) { for (const k in PER) q[k].set(t[k], i * PER[k]); for (const k in WALL) q[k].set(t[k], s * 2); for (let j = 0; j <= t.n; j++) q.start[i + j] = t.start[j] + s; i += t.n; s += t.start[t.n]; } return q; }
+// Houses that stand in the same 160 m cell follow one another in the file. -> their cell and [from, to] for every cell.
+export const CELL = 160, ACROSS = 96;
+export function runsOf(T) { const key = i => { const [x, z] = centre(T, i); return Math.floor((x - T.x0) / CELL) + Math.floor((z - T.z0) / CELL) * ACROSS; }, runs = [], cells = []; for (let i = 0, a = 0, k = key(0); i <= T.n; i++) { const q = i < T.n ? key(i) : -1; if (q !== k) { runs.push([a + T.from, i + T.from]); cells.push(k); a = i; k = q; } } return { runs, cells }; } // rounding splits a few cells in two
+const seedOf = i => (Math.imul(i + 1, 0x9E3779B1) >>> 0) % 100000;
 export const centre = (T, i) => [T.x0 + T.o[i * 2] / 4, T.z0 + T.o[i * 2 + 1] / 4];
 export const sampler = ({ x0, z0, res, W, H, a, k, b }) => (x, z) => { const fx = clamp((x - x0) / res - 0.5, 0, W - 1.01), fz = clamp((z - z0) / res - 0.5, 0, H - 1.01), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, o = j * W + i; return ((a[o] * (1 - u) + a[o + 1] * u) * (1 - v) + (a[o + W] * (1 - u) + a[o + W + 1] * u) * v) * k + b; };
 
@@ -17,14 +35,14 @@ const SPECIAL = {
   [STYLE.INSTITUTION]: (R, y) => ({ kind: y < 1945 ? 'apartment' : 'slab', winW: 1.5, winH: 2.2, gap: 0.45 + R() * 0.8, sillH: 0.95, fh: 4.0, gh: 1.2, balcony: null, escape: false, bays: 0, year: y }),
 };
 
-// ground(x, z): height of the terrain.
-export function recordOf(T, i, ground) {
-  const n = T.m[i * 4], style = T.m[i * 4 + 1], pit = T.m[i * 4 + 3], s = T.start[i], [X, Z] = centre(T, i), foot = T.y[i * 3 + 2] / 50, base = T.y[i * 3] / 50, id = T.id[i], seed = id % 100000, R = rng(seed * 31 + 7), P = [], K = []; let best = 0, dir = [1, 0];
+// House number `id` of the city. ground(x, z): height of the terrain.
+export function recordOf(T, id, ground) {
+  const i = id - T.from, n = T.m[i * 4], style = T.m[i * 4 + 1], pit = T.m[i * 4 + 3], s = T.start[i], [X, Z] = centre(T, i), foot = T.y[i * 3 + 2] / 50, base = T.y[i * 3] / 50, seed = seedOf(id), R = rng(seed * 31 + 7), P = [], K = []; let best = 0, dir = [1, 0];
   for (let e = 0; e < n; e++) { P.push([T.p[(s + e) * 2] / 50, T.p[(s + e) * 2 + 1] / 50]); K.push(T.k[(s + e) * 2] & 7); }
   for (let e = 0; e < n; e++) { const a = P[e], b = P[(e + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), w = l * (K[e] === KIND.FRONT ? 3 : 1); if (w > best) { best = w; dir = [dx / l, dz / l]; } }
   const c = dir[0], sn = -dir[1], ring = P.map(([x, z]) => [x * c - z * sn, x * sn + z * c]), h = T.y[i * 3 + 1] / 50 - foot; let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9, area = 0; ring.forEach((p, e) => { const q = ring[(e + 1) % n]; area += p[0] * q[1] - q[0] * p[1]; u0 = Math.min(u0, p[0]); u1 = Math.max(u1, p[0]); v0 = Math.min(v0, p[1]); v1 = Math.max(v1, p[1]); }); area = Math.abs(area) / 2;
   const year = T.year[i], res = style < 5, front = []; const E = K.map((k, e) => { const from = T.k[(s + e) * 2 + 1], near = T.k[(s + e) * 2] & 8; if (k === KIND.FRONT) { front.push(e); return { k: 'f', d: 3, st: 'A' }; } return k === KIND.HIDDEN ? { k: 'p', nb: h + 9 } : k === KIND.ABOVE ? { k: 'p', nb: base + from / 2 + 0.5 - foot } : { k: k === KIND.SIDE && near ? 'a' : 'o' }; });
-  const rec = { id: 'c' + i, no: 0, st: 'A', o: [X, Z], a: Math.atan2(sn, c), y: foot, ring, year, fl: T.m[i * 4 + 2], un: T.use[i * 2 + 1], use: USES[T.use[i * 2]], area: Math.round(area), hero: 0, seed, g: P.map(([x, z]) => Math.max(0, ground(X + x, Z + z) - foot)), e: E, us: [], vs: [], cell: [0], roof: [{ h }], h, rc: [T.rc[i * 4], T.rc[i * 4 + 1], T.rc[i * 4 + 2]], style };
+  const rec = { id: 'c' + id, no: 0, st: 'A', o: [X, Z], a: Math.atan2(sn, c), y: foot, ring, year, fl: T.m[i * 4 + 2], un: T.use[i * 2 + 1], use: USES[T.use[i * 2]], area: Math.round(area), hero: 0, seed, g: P.map(([x, z]) => Math.max(0, ground(X + x, Z + z) - foot)), e: E, us: [], vs: [], cell: [0], roof: [{ h }], h, rc: [T.rc[i * 4], T.rc[i * 4 + 1], T.rc[i * 4 + 2]], style };
   const y0 = year || (style === STYLE.VICTORIAN ? 1908 : style === STYLE.STUCCO ? 1932 : style === STYLE.POSTWAR ? 1964 : style === STYLE.MODERN ? 1999 : 1938); if (SPECIAL[style]) rec.o2 = SPECIAL[style](R, y0); else if (!year) rec.o2 = { year: y0 }; if (style === STYLE.SHOPS) rec.o2 = { ...rec.o2, year: y0, shop: 1, gh: 3.6 };
   if (pit) { // ridge along the longer side of the house
     const rise = (pit & 127) / 10, hip = pit & 128, along = u1 - u0 > v1 - v0, hw = (along ? v1 - v0 : u1 - u0) / 2, hl = (along ? u1 - u0 : v1 - v0) / 2, cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, k = rise / hw, p = []; for (const q of [1, -1]) { p.push(along ? [0, q * k, h + rise - q * k * cv] : [q * k, 0, h + rise - q * k * cu]); if (hip) p.push(along ? [q * k, 0, h + hl * k - q * k * cu] : [0, q * k, h + hl * k - q * k * cv]); } rec.roof = [{ p }]; rec.pitch = { along, hw, hl, cu, cv, k, hip: hip ? 1 : 0, rise };

@@ -171,3 +171,6 @@ export { area2, inPoly, bbox, segDist };
 const CURVE = [[8000, 0.046], [12000, 0.056], [15000, 0.068], [21800, 0.118], [24000, 0.172], [25500, 0.212], [27000, 0.272], [28500, 0.325], [30000, 0.368], [32300, 0.455], [35000, 0.52], [40000, 0.62]];
 export const reflectance = v => { if (v <= CURVE[0][0]) return CURVE[0][1]; for (let k = 1; k < CURVE.length; k++) if (v <= CURVE[k][0]) { const [a, b] = CURVE[k - 1], [c, d] = CURVE[k]; return b + (d - b) * (v - a) / (c - a); } return CURVE.at(-1)[1]; };
 export const toLinear = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, toByte = l => Math.round(255 * (l <= 0.0031308 ? Math.max(0, l) * 12.92 : 1.055 * Math.min(1, l) ** (1 / 2.4) - 0.055));
+
+// Position along a curve that visits a square piece by piece (10 bits a side): neighbours on the curve are neighbours on the map, so differences stay small.
+export const weave = (x, y) => { let r = 0; for (let k = 0; k < 10; k++) r |= (x >> k & 1) << 2 * k | (y >> k & 1) << 2 * k + 1; return r; };

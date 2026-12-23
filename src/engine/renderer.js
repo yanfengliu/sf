@@ -26,6 +26,8 @@ const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i
 export class Engine {
   constructor(canvas, { shadowSize = 2048 } = {}) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', reversedDepthBuffer: true });
+    r.extensions.has('WEBGL_multi_draw'); // asking switches it on, and that must happen before the first shader is built: a shader built without it cannot tell the parts of a grouped draw apart
+    r.capabilities.getMaxAnisotropy(); // the answer is kept; asked later, it would wait for everything the card has been given by then
     r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.sortObjects = false; r.info.autoReset = false;
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.12, 90000); this.opaque = new THREE.Scene(); this.casters = new THREE.Scene(); this.forward = new THREE.Scene(); this.water = new THREE.Scene();
     this.scenes = [this.opaque, this.casters, this.forward, this.water]; for (const s of this.scenes) s.matrixWorldAutoUpdate = false; // what moves writes its own matrixWorld; everything else is placed once, see settle()
@@ -98,9 +100,9 @@ export class Engine {
     this.pFinal.uniforms.uWB.value.set(...E.map(v => (l / Math.max(v, 1e-6)) ** k));
   }
   // The lighting pass is rebuilt when world systems (bounce volume, reflections) register code with it.
+  // Four programs, each for its own kind of pixel: sky, water, people (skin, hair, eyes), everything else. One for all of it took the driver five seconds to build, and visitors wait for that; these take one, side by side.
   lightPass() {
-    const h = this.hooks;
-    return new Pass(VIEW + GBUF + SKY_SAMPLE + this.sky.CLOUDS + AERIAL + SHADOW + SHLIGHT + h.lightDefs + /* glsl */`
+    const h = this.hooks, code = part => `#define PART ${part}\n` + VIEW + GBUF + SKY_SAMPLE + this.sky.CLOUDS + AERIAL + SHADOW + SHLIGHT + h.lightDefs + /* glsl */`
       in vec2 vUv; out vec4 o; uniform sampler2D tAO, tEnv; uniform vec3 uGroundCol; uniform float uDebug; uniform vec4 uLeaf, uCrown; // living plants: saturation, then red, green, blue. uCrown: share of a leaf's colour that is shine on its surface, strength of that shine, how open crowns are, how open low plants are
       vec3 envAt(vec3 d, float rough) { float el = asin(clamp(d.y, -1.0, 1.0)); return textureLod(tEnv, vec2(atan(d.z, d.x) / (2.0 * PI), el / PI + 0.5), rough * 7.0).rgb; }
       // Ambient occlusion is half resolution: blend the four nearest values that lie at this pixel's own depth.
@@ -125,14 +127,26 @@ export class Engine {
         for (int i = 0; i < 10; i++) { vec3 p = a + b * (float(i) + ns) / 10.0; if (p.z > -0.1) return 1.0; vec2 uv = vec2((-p.x / p.z) * uProj.x - uProj.z, (-p.y / p.z) * uProj.y - uProj.w) * 0.5 + 0.5; if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 1.0; float z = linZ(textureLod(tDepth, uv, 0.0).r), dz = -p.z - z; if (dz > 0.004 * Z + 0.004 && dz < th) return 0.0; } return 1.0; }
       void main() {
         float d = textureLod(tDepth, vUv, 0.0).r; vec3 ray = rayAt(vUv); float rl = length(ray); vec3 dir = ray / rl;
-        if (uDebug > 8.5 && d <= 0.0) { o = vec4(dir.y < -0.02 ? 1.0 : 0.0, 0.0, 0.0, 1.0); return; } // view 9: red where one looks down and sees nothing, a hole in the ground
-        if (d <= 0.0) { vec3 c = skyRadiance(vec3(dir.x, max(dir.y, -0.004), dir.z)); c = clouds(c, dir); float sd = dot(dir, uSun); c += aureole(dir) + uSunCol * 900.0 * smoothstep(0.999985, 0.9999915, sd) * smoothstep(-0.01, 0.0, dir.y); o = vec4(c, 1.0); return; }
-        float Z = linZ(d); vec3 wp = uCam + ray * Z; uvec4 Q = gAt(vUv); vec4 A = gA(Q), B = gB(Q), C = gC(Q);
-        vec3 alb = A.rgb * A.rgb, N = octDec(B.xy), V = -dir, L = uSun; float rough = clamp(B.z, 0.03, 1.0), metal = B.w, aux = C.z; int flag = int(A.a + 0.5);
+      #if PART == 0
+        if (d > 0.0) discard; if (uDebug > 8.5) { o = vec4(dir.y < -0.02 ? 1.0 : 0.0, 0.0, 0.0, 1.0); return; } // view 9: red where one looks down and sees nothing, a hole in the ground
+        vec3 c = skyRadiance(vec3(dir.x, max(dir.y, -0.004), dir.z)); c = clouds(c, dir); float sd = dot(dir, uSun); c += aureole(dir) + uSunCol * 900.0 * smoothstep(0.999985, 0.9999915, sd) * smoothstep(-0.01, 0.0, dir.y); o = vec4(c, 1.0); }
+      #else
+        if (d <= 0.0) discard; uvec4 Q = gAt(vUv); int flag = int(Q.x >> 24);
+      #if PART == 1
+        if (flag != 5) discard;
+      #elif PART == 2
+        bool skin = flag == 4, hair = flag == 7, eye = flag == 8; if (!skin && !hair && !eye) discard; const bool leaf = false, cloth = false, flesh = true;
+      #else
+        if (flag == 4 || flag == 5 || flag == 7 || flag == 8) discard; bool leaf = flag == 1, cloth = flag == 9; const bool skin = false, hair = false, eye = false, flesh = false;
+      #endif
+        float Z = linZ(d); vec3 wp = uCam + ray * Z; vec4 A = gA(Q), B = gB(Q), C = gC(Q); vec3 alb = A.rgb * A.rgb, N = octDec(B.xy), V = -dir, L = uSun; float rough = clamp(B.z, 0.03, 1.0), metal = B.w, aux = C.z;
         if (uDebug > 8.5) { o = vec4(flag == 5 && wp.x > -200.0 && wp.x < 340.0 && wp.z > -330.0 && wp.z < 190.0 ? 1.0 : 0.0, 0.2, 0.2, 1.0); return; }
-        if (flag == 5) { float n0 = ign(gl_FragCoord.xy, uFrame), far = Z * rl, lit = L.y > -0.01 ? sunShadow(wp, vec3(0.0, 1.0, 0.0), L, n0) : 0.0; vec3 w = seaLight(wp, V, N, B.z * 0.5, aux, alb, lit, Z, n0), i0, t0; aerial(uCam, dir, far, i0, t0); w = w * t0 + i0; if (uDebug > 0.5) w = uDebug < 1.5 ? alb * 8.0 : uDebug < 2.5 ? N * 0.5 + 0.5 : uDebug < 4.5 ? vec3(lit) : uDebug < 5.5 ? vec3(B.z) : vec3(aux); o = vec4(max(w, vec3(0.0)), 1.0); return; }
-        float ns = ign(gl_FragCoord.xy, uFrame), dist = Z * rl, ao = aoAt(Z), cav = C.w; bool leaf = flag == 1; float many = leaf ? metal : 0.0; if (leaf) { metal = 0.0; float gr = lum(alb); alb = max(mix(vec3(gr), alb, uLeaf.x), vec3(0.0)) * vec3(uLeaf.y, uLeaf.z, uLeaf.w); alb = max(alb - uCrown.x, alb * 0.3); } // the body of a leaf is deep green; the grey that dilutes it is sky on its waxy surface, added below
-        float open = 1.0; bool skin = flag == 4, hair = flag == 7, eye = flag == 8, cloth = flag == 9, flesh = skin || hair || eye; uint X = Q.w >> 8; vec3 N2 = N, from = wp; if (flesh) { metal = 0.0; aux = 0.0; if (!hair) N2 = oct8(X); from += (hair ? N : N2) * 0.004 + L * (hair ? 0.012 : 0.005); }
+      #if PART == 1
+        float n0 = ign(gl_FragCoord.xy, uFrame), far = Z * rl, lit = L.y > -0.01 ? sunShadow(wp, vec3(0.0, 1.0, 0.0), L, n0) : 0.0; vec3 w = seaLight(wp, V, N, B.z * 0.5, aux, alb, lit, Z, n0), i0, t0; aerial(uCam, dir, far, i0, t0); w = w * t0 + i0; if (uDebug > 0.5) w = uDebug < 1.5 ? alb * 8.0 : uDebug < 2.5 ? N * 0.5 + 0.5 : uDebug < 4.5 ? vec3(lit) : uDebug < 5.5 ? vec3(B.z) : vec3(aux); o = vec4(max(w, vec3(0.0)), 1.0);
+      }
+      #else
+        float ns = ign(gl_FragCoord.xy, uFrame), dist = Z * rl, ao = aoAt(Z), cav = C.w; float many = leaf ? metal : 0.0; if (leaf) { metal = 0.0; float gr = lum(alb); alb = max(mix(vec3(gr), alb, uLeaf.x), vec3(0.0)) * vec3(uLeaf.y, uLeaf.z, uLeaf.w); alb = max(alb - uCrown.x, alb * 0.3); } // the body of a leaf is deep green; the grey that dilutes it is sky on its waxy surface, added below
+        float open = 1.0; uint X = Q.w >> 8; vec3 N2 = N, from = wp; if (flesh) { metal = 0.0; aux = 0.0; if (!hair) N2 = oct8(X); from += (hair ? N : N2) * 0.004 + L * (hair ? 0.012 : 0.005); }
         float nl = dot(N, L), sh = 1.0; float back = leaf || hair ? 1.0 : skin ? step(-0.45, dot(N2, L)) : step(0.0, nl); if (back > 0.0 && L.y > -0.01) { sh = sunShadow(from, leaf || flesh ? L : N, L, ns); if (sh > 0.0 && dist < 260.0 && !hair) sh *= contact(wp + N2 * 0.01, L, Z, ns); }
         if (flag == 6) sh *= aux; vec3 sun = uSunCol * sh, f0 = mix(vec3(flag == 2 ? 0.075 : 0.04), alb, metal), dif = alb * (1.0 - metal);
         float vis = 1.0; vec3 bent = N; vec3 bounce = uGroundCol * (uSunCol * max(L.y, 0.0) + uSH[0] * 0.886) / PI * sat(0.55 - 0.45 * N.y) * 0.9; vec3 E = skyIrr(N); vec4 canyon = vec4(0.0); // what the houses opposite look like in a mirror, and how high they reach (tangent)
@@ -164,21 +178,24 @@ export class Engine {
           float z = 1.0 - sat(dot(N, V)), fz = z * z * z * smoothstep(0.45, 0.8, rough); c = dif * (sun * sat((nl + 0.06) / 1.06) / PI + amb) + sqrt(alb) * fz * (sun * 0.40 * sat(nl * 0.7 + 0.3) / PI + amb * 0.20);
         } else if (flag == 2) c = dif * (sun * sat(nl) / PI * aux + amb * 0.9); else c = dif * (sun * sat(nl) / PI + amb);
         float nv = sat(dot(N, V)); vec3 R = reflect(dir, N); R.y = max(R.y, -0.98); vec2 eb = envBrdf(rough, nv); float glossy = cloth ? mix(1.0, 0.30, smoothstep(0.5, 0.85, rough)) : 1.0; vec3 sp = (f0 * eb.x + eb.y) * glossy;
-        vec4 rf = vec4(0.0); if (flag == 2 || flag == 3 || (flag == 0 && rough < 0.2)) rf = mirror(wp, N, R, 170.0, ns); float so = sat(pow(nv + aoT, exp2(-16.0 * rough - 1.0)) - 1.0 + aoT);
+        vec4 rf = vec4(0.0); if (!flesh && (flag == 2 || flag == 3 || (flag == 0 && rough < 0.2))) rf = mirror(wp, N, R, 170.0, ns); float so = sat(pow(nv + aoT, exp2(-16.0 * rough - 1.0)) - 1.0 + aoT);
         vec3 er = envAt(normalize(vec3(R.x, abs(R.y) * 0.85 + 0.02, R.z)), rough); er = mix(er, (uGroundCol * 1.1) * (uSunCol * max(L.y, 0.0) * 0.6 + uSH[0] * 0.886) / PI, sat(0.5 - R.y * 2.2) * 0.85) * mix(vis, 1.0, 0.15);
         float opp = canyon.w > 0.0 ? smoothstep(canyon.w * 1.25 + 0.02, canyon.w * 0.55, max(R.y, 0.0) / max(length(R.xz), 1e-3)) : 0.0; er = mix(er, canyon.rgb, opp * 0.85);
         vec3 spec = mix(er * so, rf.rgb, rf.a); if (leaf) c += mix(er, E * vis, max(many, 0.3)) * min(open, 1.0) * (uCrown.y + 0.25 * pow(1.0 - nv, 5.0) * (1.0 - many)); else c += spec * sp;
         if (hair) c -= spec * sp; if (eye) { float occ = float(X >> 20 & 15u) / 15.0; c += spec * sp * (occ - 1.0); sun *= float(X >> 16 & 15u) / 15.0; } if (skin) { c -= spec * sp * 0.35; if (nl > 0.0 && sh > 0.0) { vec3 H = normalize(V + L); c += sun * (ggx(N, V, L, min(1.0, rough * 1.35)) * 0.55 + ggx(N, V, L, rough * 0.72) * 0.45) * fr(vec3(0.028), sat(dot(V, H))); } }
-        if (flag == 3) { float fc = 0.04 + 0.96 * pow(1.0 - nv, 5.0); vec3 cc = mix(mix(envAt(normalize(vec3(R.x, abs(R.y) * 0.85 + 0.02, R.z)), 0.03), canyon.rgb, opp * 0.85) * so, rf.rgb, rf.a); c = c * (1.0 - fc) + cc * fc + sun * ggx(N, V, L, 0.09) * fc; }
+        if (!flesh && flag == 3) { float fc = 0.04 + 0.96 * pow(1.0 - nv, 5.0); vec3 cc = mix(mix(envAt(normalize(vec3(R.x, abs(R.y) * 0.85 + 0.02, R.z)), 0.03), canyon.rgb, opp * 0.85) * so, rf.rgb, rf.a); c = c * (1.0 - fc) + cc * fc + sun * ggx(N, V, L, 0.09) * fc; }
         if (nl > 0.0 && sh > 0.0 && !skin && !hair) { vec3 H = normalize(V + L); c += min(sun * ggx(N, V, L, rough) * fr(f0, sat(dot(V, H))) * glossy, vec3(400.0)); }
         if (flag == 0) c += alb * aux; // emissive
         vec3 ins, tr; aerial(uCam, dir, dist, ins, tr); c = c * tr + ins;
         if (uDebug > 0.5) c = uDebug < 1.5 ? alb * 3.0 : uDebug < 2.5 ? N * 0.5 + 0.5 : uDebug < 3.5 ? vec3(aoT) : uDebug < 4.5 ? vec3(sh) : uDebug < 5.5 ? vec3(rough) : uDebug < 6.5 ? vec3(vis) : uDebug < 7.5 ? rf.rgb * rf.a : bounce * 3.0;
         o = vec4(max(c, vec3(0.0)), 1.0);
-      }`, { ...this.view, ...this.g, ...this.skyU, ...this.sky.haze, ...this.shadows.uniforms, ...this.ambient, ...h.uniforms, tAO: { value: null }, tPrev: { value: null }, uPrevOn: { value: 0 }, tEnv: { value: this.sky.env.texture }, uDebug: { value: 0 }, uLeaf: this.leaf, uCrown: this.crown }, { name: 'light' });
+      }
+      #endif
+      #endif`, U = { ...this.view, ...this.g, ...this.skyU, ...this.sky.haze, ...this.shadows.uniforms, ...this.ambient, ...h.uniforms, tAO: { value: null }, tPrev: { value: null }, uPrevOn: { value: 0 }, tEnv: { value: this.sky.env.texture }, uDebug: { value: 0 }, uLeaf: this.leaf, uCrown: this.crown }, parts = ['sky', 'water', 'people', 'solid'].map((n, i) => new Pass(code(i), U, { name: 'light-' + n }));
+    return { parts, uniforms: parts[0].uniforms, render(r, to) { for (const p of parts) p.render(r, to); } };
   }
   // Light by way of other surfaces, see bounce.js.
-  setBounce(b, { defs, ambient }) { this.bounce = b; this.hooks = { lightDefs: defs, lightAmbient: ambient, uniforms: b.u }; Pass.all.delete(this.pLight); this.pLight = this.lightPass(); }
+  setBounce(b, { defs, ambient }) { this.bounce = b; this.hooks = { lightDefs: defs, lightAmbient: ambient, uniforms: b.u }; for (const p of this.pLight.parts) Pass.all.delete(p); this.pLight = this.lightPass(); }
   resize(w, h, dpr = 1) {
     this.cssW = w; this.cssH = h; this.dpr = dpr;
     this.r.setPixelRatio(1); const W = Math.round(w * dpr), H = Math.round(h * dpr); this.r.setSize(W, H, false); this.outW = W; this.outH = H; const iw = Math.round(W * this.scale), ih = Math.round(H * this.scale); if (iw === this.w && ih === this.h) { this.camera.aspect = w / h; return; }
@@ -190,7 +207,14 @@ export class Engine {
     this.targets = [this.gb, this.ao, this.aoB, this.hdr, ...this.hist, this.lumT, ...this.bloom.flat()]; const w0 = this.warm; this.reset(); if (w0 > 4) this.warm = w0; this.onResize?.(iw, ih);
   }
   // Compile everything at once instead of one after another at first use: the driver works on them in parallel.
-  compile() { for (const s of this.sets) s.flush?.(); const r = this.r, jobs = []; r.setRenderTarget(this.hdr); for (const p of Pass.all) jobs.push(r.compileAsync(p.scene, Pass.camera)); for (const s of [this.opaque, this.casters, this.water, this.forward]) jobs.push(r.compileAsync(s, this.camera)); r.setRenderTarget(null); return Promise.all(jobs); }
+  compile() { const r = this.r, jobs = []; r.setRenderTarget(this.hdr); for (const p of Pass.all) jobs.push(r.compileAsync(p.scene, Pass.camera)); for (const s of [this.opaque, this.casters, this.water, this.forward]) jobs.push(r.compileAsync(s, this.camera)); r.setRenderTarget(null); return Promise.all(jobs); }
+  // Sends the geometry and tables of everything new in the scenes to the graphics card at once, instead of all together at the first picture. Draws nothing: the camera looks at empty space, no triangle is asked for.
+  send() {
+    const r = this.r, list = []; let seen = this.sent; if (!seen) { seen = this.sent = new WeakSet(); list.push(new THREE.Mesh(new THREE.PlaneGeometry(1, 1))); } const tex = t => { if (!t?.isTexture || seen.has(t) || t.isRenderTargetTexture || t.isExternalTexture || !t.version) return; seen.add(t); r.initTexture(t); };
+    for (const s of this.scenes) s.traverse(o => { const g = o.geometry; if (!g) return; for (const u of [o.material?.uniforms, o.own]) for (const k in u ?? {}) { const v = u[k]?.value; if (v?.isTexture) tex(v); else if (Array.isArray(v)) v.forEach(tex); } if (seen.has(g)) return; seen.add(g); list.push(o); }); if (!list.length) return;
+    const Q = this.sending ??= { mat: new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'void main() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }', fragmentShader: 'precision mediump float; out vec4 o; void main() { o = vec4(0.0); }' }), cam: new THREE.PerspectiveCamera(1, 1, 0.1, 1), to: rt(1, 1) }; Q.cam.position.set(0, 1e6, 0); Q.cam.lookAt(0, 2e6, 0.1); Q.cam.updateMatrixWorld(true);
+    const scene = new THREE.Scene(), was = list.map(o => [o, o.frustumCulled, o.visible, o.geometry.drawRange]), old = r.getRenderTarget(); scene.children = list; scene.overrideMaterial = Q.mat; scene.matrixWorldAutoUpdate = false; for (const o of list) { o.frustumCulled = false; o.visible = true; o.geometry.drawRange = { start: 0, count: 0 }; } r.setRenderTarget(Q.to); try { r.render(scene, Q.cam); } finally { for (const [o, f, v, d] of was) { o.frustumCulled = f; o.visible = v; o.geometry.drawRange = d; } scene.children = []; r.setRenderTarget(old); }
+  }
   reset() { this.first = true; this.warm = 0; }
   settle() { for (const s of this.scenes) if (s.children.length !== s.settled) { s.settled = s.children.length; s.updateMatrixWorld(true); } }
   // Distance in metres to whatever is drawn at a screen position (0..1, y up), read back without stalling. The sea counts as a surface. 0 means sky; undefined means a reading is already under way.

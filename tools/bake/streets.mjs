@@ -1,12 +1,13 @@
 // Streets, sidewalks, curbs, yards, the crooked block, tracks and markings for the detailed area.
-// Output: public/world/streets.bin (tiled ground meshes) and public/world/streets.json (lines other builders and the page need).
+// Output: public/world/streets.bin (tiled ground meshes) and public/world/lines.bin (lines other builders and the page need).
 import fs from 'node:fs';
 import path from 'node:path';
 import Delaunator from 'delaunator';
 import C from '@kninnug/constrainautor';
+import { covers } from '../../src/world/assets/waterfront.js';
 import { OUT, footprints, rng } from '../build/geo.mjs';
 import { WORK } from '../data/lib.mjs';
-import { pack } from '../../src/world/pack.js';
+import { pack, inOrder } from './pack.mjs';
 import { CLS, layout } from './layout.mjs';
 import { surfaces, curbLines, curbAt, heroMargin, runs } from './surface.mjs';
 import { Drape } from './drape.mjs';
@@ -183,16 +184,20 @@ for (let e = 0; e < D.triangles.length; e++) {
 log('retaining walls', Math.round(wallArea), 'm2');
 
 // ---- curbs: battered face, rounded nose, 15 cm top
-const R0 = rng(7), hash = p => { const v = Math.sin(p[0] * 12.9898 + p[1] * 78.233) * 43758.5453; return v - Math.floor(v); }, JUNCTIONS = [[-8.2, -55], [134.6, -80.6]]; // photographs show plain curbs at these two
+let curbAll = 0, curbKept = 0; const R0 = rng(7), hash = p => { const v = Math.sin(p[0] * 12.9898 + p[1] * 78.233) * 43758.5453; return v - Math.floor(v); }, JUNCTIONS = [[-8.2, -55], [134.6, -80.6]]; // photographs show plain curbs at these two
 for (const r of curbs.list) {
   const n = r.p.length, paint = new Uint8Array(n); if (r.hero) { // red tips beside driveways, painted zones near corners
     for (const [i, len] of runs(r.cut)) { const d = R0(); if (d < 0.62 && !JUNCTIONS.some(q => dist(q, r.p[i]) < 24)) for (let k = 1; k <= Math.round((0.5 + R0() * 0.9) / r.ds); k++) { if (d < 0.45) paint[(i - k + n) % n] = 1; if (d > 0.18) paint[(i + len - 1 + k) % n] = 1; } }
     for (let i = 0; i < n; i++) if (REDS.some(([a, b]) => { const l = dist(a, b), t = clamp(((r.p[i][0] - a[0]) * (b[0] - a[0]) + (r.p[i][1] - a[1]) * (b[1] - a[1])) / (l * l), 0, 1); return dist(r.p[i], [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]) < 0.9; })) paint[i] = 1;
     for (const i of r.pads) if (hash(r.p[i]) < 0.3 && !JUNCTIONS.some(q => dist(q, r.p[i]) < 24)) for (let k = 2; k < 11 / r.ds; k++) if (R0() < 0.985) for (const s of [-1, 1]) { const q = (i + s * k + n) % n; if (!r.cut[q] && !r.ramp[q] && ((r.p[i][0] * 7 + r.p[i][1] * 3) & 1)) paint[q] = 1; } }
   let along = 0; const row = i => { const [x, z] = r.p[i], [nx, nz] = r.N[i], y = r.hr[i], s = r.step[i], T = y + s; return [[0, y - 0.06, -1, 0.1], [0.0, y + s * 0.3, -1, 0.05], [0.022, T - Math.min(0.022, s * 0.5), -0.92, 0.35], [0.045, T + 0.005, -0.25, 0.97], [0.152, T + 0.007, 0, 1], [0.155, T - 0.02, 0.6, 0.8]].map(([d, h, hn, vn]) => [x + nx * d, h, z + nz * d, nx * hn, vn, nz * hn]); };
-  let prev = null, first = null;
-  for (let k = 0; k <= n; k++) { const i = k % n, ok = r.kind[i] === 'curb' && inBox(EXT, r.p[i][0], r.p[i][1], 0.2) && r.hr[i] > SEA + 0.1; if (!ok) { prev = null; along += r.ds; continue; } const q = row(i), m = tileOf(r.p[i][0], r.p[i][1]); if (prev && (prev.m === m || true)) { const M = prev.m, A = prev.q, u0 = along - r.ds, u1 = along, V = (Q, u, idx) => Q.map((w, j) => M.v(w[0], w[1], w[2], w[3], w[4], w[5], [u, j / 5, r.step[idx], 0], [MAT.CURB, paint[idx], 0, 0])), a = V(A, u0, prev.i), b = V(q, u1, i); for (let j = 0; j < 5; j++) M.quad(a[j], b[j], b[j + 1], a[j + 1]); } prev = { m, q, i }; along += r.ds; }
+  // Runs of samples between gaps. A sample stays only where leaving it out would move the stone by more than 3 mm, turn it by 2 degrees, or change its paint.
+  const drop = (R, a, b) => { let worst = 0, at = -1; for (let k = a + 1; k < b; k++) { const t = (k - a) / (b - a); let e = 0; for (let j = 0; j < 6; j++) for (let c = 0; c < 6; c++) { const v = Math.abs(R[a].q[j][c] + (R[b].q[j][c] - R[a].q[j][c]) * t - R[k].q[j][c]) * (c < 3 ? 1 : 0.09); if (v > e) e = v; } if (e > worst) { worst = e; at = k; } } return worst > 0.003 ? at : -1; };
+  const run = R => { if (R.length < 2) return; const keep = new Set([0, R.length - 1]); for (let k = 1; k < R.length; k++) if (R[k].paint !== R[k - 1].paint) { keep.add(k); keep.add(k - 1); } const fix = [...keep].sort((a, b) => a - b); for (let q = 1; q < fix.length; q++) for (let k = fix[q - 1]; k < fix[q]; k += Math.round(14 / r.ds)) keep.add(k); const list = [...keep].sort((a, b) => a - b), todo = []; for (let q = 1; q < list.length; q++) todo.push([list[q - 1], list[q]]); while (todo.length) { const [a, b] = todo.pop(), k = drop(R, a, b); if (k > 0) { keep.add(k); todo.push([a, k], [k, b]); } }
+    const L = [...keep].sort((a, b) => a - b); for (let q = 1; q < L.length; q++) { const A = R[L[q - 1]], B = R[L[q]], M = tileOf(A.q[0][0], A.q[0][2]), V = (Q, i) => Q.q.map((w, j) => M.v(w[0], w[1], w[2], w[3], w[4], w[5], [Q.u, j / 5, r.step[Q.i], 0], [MAT.CURB, paint[Q.i], 0, 0])), a = V(A), b = V(B); for (let j = 0; j < 5; j++) M.quad(a[j], b[j], b[j + 1], a[j + 1]); curbAll += L[q] - L[q - 1]; curbKept++; } };
+  let R = []; for (let k = 0; k <= n; k++) { const i = k % n, ok = r.kind[i] === 'curb' && inBox(EXT, r.p[i][0], r.p[i][1], 0.2) && r.hr[i] > SEA + 0.1; if (!ok) { run(R); R = []; along += r.ds; continue; } R.push({ q: row(i), i, u: along, paint: paint[i] }); along += r.ds; } run(R);
 }
+log('curbs', curbAll, 'pieces drawn as', curbKept);
 detail.build({ tileOf, extra });
 const marks = markings({ S, L, X, curbs, median, HALF, ways, roadD, walkD, brickD, tileOf, MAT, log, project, lateral, ground });
 
@@ -200,9 +205,12 @@ const marks = markings({ S, L, X, curbs, median, HALF, ways, roadD, walkD, brick
 for (let e = 0; e < D.triangles.length; e++) if (D.halfedges[e] < 0) { const t = Math.floor(e / 3), c = tc[t]; if (c === 255 || c === CLS.STAIR) continue; const i = D.triangles[e], j = D.triangles[e % 3 === 2 ? e - 2 : e + 1], p = P[i], q = P[j]; if (wet(i, c) && wet(j, c)) continue; const l = dist(p, q) || 1, nx = -(q[1] - p[1]) / l, nz = (q[0] - p[0]) / l; for (const s of [1, -1]) tileOf(p[0], p[1]).face([[p[0], height(i, c) - 4, p[1]], [q[0], height(j, c) - 4, q[1]], [q[0], height(j, c), q[1]], [p[0], height(i, c), p[1]]], [nx * s, 0, nz * s], [[0, 0, 9, 9]], [MAT.LOT, 0, 0, 0]); }
 
 const items = []; let nv = 0, ni = 0; for (const m of tiles.values()) { if (!m.i.length) continue; nv += m.count; ni += m.i.length / 3; items.push(m.item()); }
-const buf = pack(items); fs.writeFileSync(path.join(OUT, 'streets.bin'), buf);
+// Where the wharf models bring their own ground the triangles still count for heights but are not drawn: they stand at the end of their tile, after the first `keep` numbers.
+let hidden = 0; for (const it of items) { const I = it.data.index.array, p = it.data.position.array, on = [], off = []; for (let i = 0; i < I.length; i += 3) { const x = (p[I[i] * 3] + p[I[i + 1] * 3] + p[I[i + 2] * 3]) / 3, z = (p[I[i] * 3 + 2] + p[I[i + 1] * 3 + 2] + p[I[i + 2] * 3 + 2]) / 3; (x > -690 && x < 1040 && z > -1180 && z < -525 && covers(x, z) ? off : on).push(I[i], I[i + 1], I[i + 2]); } if (off.length) { it.keep = on.length; hidden += off.length / 3; it.data.index.array = I.constructor.from([...on, ...off]); } }
+for (const it of items) { const d = it.data, o = inOrder(d.index.array, { position: [d.position.array, 3], normal: [d.normal.array, 4], aG: [d.aG.array, 4], aT: [d.aT.array, 4] }); it.data = { position: { array: o.position, size: 3, step: [1 / 256, 1 / 1024, 1 / 256] }, normal: { array: o.normal, size: 4, norm: true }, aG: { array: o.aG, size: 4, step: 1 / 128 }, aT: { array: o.aT, size: 4 }, index: { array: Uint16Array.from(o.index) } }; }
+const buf = pack(items, { report: true }); fs.writeFileSync(path.join(OUT, 'streets.bin'), buf);
 // ---- lines for the page: tracks with heights, curbs for parking, kerbs and beds for planting
 const lineH = (p, step = 1) => resample(p, step).map(q => { const h = roadD.height(q[0], q[1]) ?? ground(CLS.ROAD, q[0], q[1])[0]; return [q[0], h, q[1]]; });
 const J = { median: lineH(median.filter(p => inBox(EXT, p[0], p[1], 1))), half: HALF, ...detail.json, ...marks, streets: ways.filter(w => w.name && w.p.some(p => heroMargin(p[0], p[1]) > -260)).map(w => ({ id: w.id, name: w.name, kind: w.kind, oneway: w.oneway, axis: w.axis, p: w.p })), curbs: curbs.list.map(r => ({ hero: r.hero, ds: r.ds, name: r.block.name, p: r.p.map((q, i) => [q[0], r.hr[i], q[1], r.N[i][0], r.N[i][1], r.top[i]]), flag: r.kind.map((k, i) => k !== 'curb' ? 'x' : r.cut[i] ? 'd' : r.ramp[i] ? 'r' : r.seen[i] === 'car' ? 'c' : r.seen[i] === 'tree' ? 't' : '-').join('') })) };
-fs.writeFileSync(path.join(OUT, 'streets.json'), JSON.stringify(J, (k, v) => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v));
-log('wrote', (buf.byteLength / 1e6).toFixed(1), 'MB', items.length, 'tiles', nv, 'vertices', Math.round(ni), 'triangles');
+{ const s = JSON.stringify(J, (k, v) => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v); fs.writeFileSync(path.join(WORK, 'lines.json'), s); fs.writeFileSync(path.join(OUT, 'lines.bin'), pack([{ name: 'lines', lines: JSON.parse(s), data: {} }])); } // the first for the other scripts, the second for the page
+log('wrote', (buf.byteLength / 1e6).toFixed(1), 'MB', items.length, 'tiles', nv, 'vertices', Math.round(ni), 'triangles,', hidden, 'of them under the wharf');

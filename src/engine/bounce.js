@@ -74,17 +74,16 @@ export class Bounce {
   }
   // Bare ground, which the probe layers follow.
   ground(at) { const t = this.u.tPG.value, { data, width: a, height: b } = t.image, [x0, z0, x1, z1] = this.box; for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) data[j * a + i] = THREE.DataUtils.toHalfFloat(at(x0 + (i + 0.5) / a * (x1 - x0), z1 - (j + 0.5) / b * (z1 - z0))); t.needsUpdate = true; }
-  // Take the picture from above. trees: meshes that belong to the crown layer; skip(mesh): what to leave out.
-  photograph(trees, skip = () => false, whole = false) {
+  // Take the picture from above. trees: meshes that belong to the crown layer; skip(mesh): what to leave out; top: how high roofs and trees reach at most, where a ray may stop looking.
+  photograph(trees, skip = () => false, whole = false, top = [230, 230]) {
     const e = this.e, r = e.r, [x0, z0, x1, z1] = this.box, [W, H] = this.size, Y = 2000, range = 2050, w = x1 - x0, h = z1 - z0, cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0, range); cam.fov = 1; cam.position.set((x0 + x1) / 2, Y, (z0 + z1) / 2);
     cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0))); cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.updateProjectionMatrix();
     const T = THREE, gb = new T.WebGLRenderTarget(W, H, { format: T.RGBAIntegerFormat, type: T.UnsignedIntType, internalFormat: 'RGBA32UI', minFilter: T.NearestFilter, magFilter: T.NearestFilter, generateMipmaps: false, depthBuffer: true, colorSpace: T.NoColorSpace }); gb.depthTexture = new T.DepthTexture(W, H, T.FloatType); gb.depthTexture.minFilter = gb.depthTexture.magFilter = T.NearestFilter;
     const was = { cam: frame.uCam.value.clone(), sun: frame.uSunDir.value.clone() }; frame.uCam.value.copy(cam.position); for (const s of e.sets) s.flush?.(); e.settle(); for (const s of e.sets) s.main(cam); const all = e.opaque.children.map(o => [o, o.visible]), draw = f => { for (const [o, v] of all) o.visible = v && f(o); r.setRenderTarget(gb); r.setClearColor(0, 0); r.clear(true, true, false); r.render(e.opaque, cam); };
     const u = this.pTop.uniforms; u.tD0.value = gb.depthTexture; this.pTopC.uniforms.tG.value = gb.texture; u.uCamY.value = Y; u.uRange.value = range; const tmp = rt(W, H, { filter: THREE.NearestFilter, type: THREE.FloatType });
     draw(o => !trees.has(o) && !skip(o)); u.uTree.value = 0; this.pTop.render(r, tmp); this.pTopC.render(r, this.topC); draw(o => trees.has(o)); u.uTree.value = 1; u.tOld.value = tmp.texture; this.pTop.render(r, this.top);
-    for (const [o, v] of all) o.visible = v; frame.uCam.value.copy(was.cam); r.setRenderTarget(null); gb.depthTexture.dispose(); gb.dispose(); tmp.dispose(); this.highest(); e.first = true; this.ready = true; this.relight(whole ? 3 : 1);
+    for (const [o, v] of all) o.visible = v; frame.uCam.value.copy(was.cam); r.setRenderTarget(null); gb.depthTexture.dispose(); gb.dispose(); tmp.dispose(); this.u.uTopY.value.set(Math.min(230, top[0]), Math.min(230, top[1]), 0); e.first = true; this.ready = true; this.relight(whole ? 3 : 1);
   }
-  highest() { const r = this.e.r, [W, H] = this.size, a = new Float32Array(W * 64 * 4); let t = 0, c = 0; for (let y = 0; y < H; y += 64) { const h = Math.min(64, H - y); r.readRenderTargetPixels(this.top, 0, y, W, h, a); for (let i = 0; i < W * h; i++) { if (a[i * 4] > t) t = a[i * 4]; if (a[i * 4 + 1] > c) c = a[i * 4 + 1]; } } this.u.uTopY.value.set(t, c, 0); }
   // The sun has moved: work out everything again, a slice per frame, and swap when it is complete.
   relight(now = 0) { if (!this.ready) return; this.job = { step: 0 }; if (now) this.e.sky.update(); for (let i = 0; i < now * DIRS / PER; i++) this.advance(); }
   advance() {

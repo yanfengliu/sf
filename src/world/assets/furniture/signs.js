@@ -166,6 +166,8 @@ export function faceFor({ sign_code: code = '', legend = '' }) {
   let best = null, n = 0; for (const key in FACES) for (const c of FACES[key].codes) if (code.startsWith(c) && c.length > n) { best = key; n = c.length; } return best;
 }
 export function nameFace(name, caps = false) { const key = `name:${name.toLowerCase()}${caps ? ':caps' : ''}`; if (!FACES[key]) face(key, 36, 8, 12, blade(name.replace(/\b(\w)(\w*)/g, (_, a, b) => a.toUpperCase() + b.toLowerCase()), caps), { r: 1.1 }); return key; }
+// The faces named in the street list include streets and sweeping hours beyond the ones above; they are made the first time they are named.
+export const faceOf = key => FACES[key] ? key : key.startsWith('name:') ? nameFace(key.slice(5)) : key.startsWith('SWEEP:') ? faceFor({ sign_code: 'R30B', legend: key.slice(6) }) : null;
 export function wordFace(txt, { w = 18, h = 18, color = INK.black, ground = INK.white } = {}) { const L = txt.split('\n'), key = `text:${txt}:${w}x${h}:${color}:${ground}`; if (!FACES[key]) face(key, w, h, 12, (c, a, b) => { bg(c, a, b, ground); frame(c, a, b, 0.35, 0.35, 1.4, color); const step = (b - 2.4) / L.length; L.forEach((s, i) => T(c, s, a / 2, 1.2 + step * (i + 0.82), step * 0.62, { series: 'C', color, max: a * 0.86 })); }); return key; }
 
 /* Any sign, ready for LodSet.
@@ -173,7 +175,7 @@ export function wordFace(txt, { w = 18, h = 18, color = INK.black, ground = INK.
    text   the name for a street-name blade, or free wording (lines split by \n) for a plain plate
    mount  'post' (default), 'pole' (straps for a pole of radius `pole`, origin on its axis) or 'plate' (bare plate) */
 export function streetSign({ text: txt, code = txt ? 'TEXT' : 'STOP', legend = '', block = null, dir = 1, caps = false, mount = 'post', pole = 0.0302, clear = 2.13, size = {}, sticker = null, far = [16, 50, 170] } = {}) {
-  const one = c => FACES[c] ? c : /^D3-1/.test(c) ? nameFace(txt || legend, caps) : c === 'TEXT' ? wordFace(txt, size) : faceFor({ sign_code: c, legend }) || (txt ? wordFace(txt, size) : 'NO_PARKING'), keys = (Array.isArray(code) ? code : [code]).map(one), name = keys[0].startsWith('name:');
+  const one = c => faceOf(c) ?? (/^D3-1/.test(c) ? nameFace(txt || legend, caps) : c === 'TEXT' ? wordFace(txt, size) : faceFor({ sign_code: c, legend }) || (txt ? wordFace(txt, size) : 'NO_PARKING')), keys = (Array.isArray(code) ? code : [code]).map(one), name = keys[0].startsWith('name:');
   return bake(k => { if (mount === 'post' && name) { const h = clear + 0.35; k.front(() => { post(k, h); k.at({ p: [0, h - 0.16, 0] }, () => nameBlade(k, keys[0], { block, dir })); }); } else if (mount === 'post') onPost(k, keys, { clear, sticker }); else if (name) k.front(() => nameBlade(k, keys[0], { pole, block, dir })); else k.front(() => { let y = 0; for (const key of keys) { const h = FACES[key].h; k.at({ p: [0, y, 0] }, () => plate(k, key, { pole: mount === 'plate' ? 0 : pole, straps: mount !== 'plate' })); y -= h + 0.02; } }); }, far);
 }
 

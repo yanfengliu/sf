@@ -1,0 +1,38 @@
+// A helper off the main thread. { id, name, job }: fetches a file of public/world, unpacks it and gets it ready for the graphics card. { id, job, args }: builds a model (models.js). Out: { id, out } or { id, error }.
+import { unpack } from './pack.js';
+import { GROUND, raster, relief } from './heights.js';
+import { ground, houses } from './shores.js';
+import { HERO, EXT } from './places.js';
+import { assemble, wear } from './assets/folk/assemble.js';
+
+const JOBS = {
+  plain: items => items,
+  // Heights of the whole city, with slopes and the limits of every patch; `near` is the finer survey around Lombard and Hyde.
+  land([l, n]) { const grid = ({ x0, z0, res, W, H, k, b }, a) => ({ x0, z0, res, W, H, k, b, a }), city = grid(l, l.data.city.array); return { city, near: grid(n, n.data.near.array), hole: { ...l.hole, a: l.data.hole.array.map(v => v * 255) }, relief: relief(city) }; },
+  // Distance to the curb and width of the sidewalk, side by side as the shader wants them.
+  roads([it]) { const { W, H } = it, d = it.data.d.array, w = it.data.w.array, e = new Uint8Array(W * H * 2); for (let i = 0; i < d.length; i++) { e[i * 2] = d[i]; e[i * 2 + 1] = w[i]; } return { W, H, edge: e }; },
+  // Everything in one buffer, one piece per tile. Tiles whose ground partly belongs to the wharf models end with the triangles that are not drawn (it.keep), which still count for heights.
+  streets(items) {
+    const n = items.length, start = new Uint32Array(n), count = new Uint32Array(n), ball = new Float32Array(n * 4), box = [], INF = Infinity; let nv = 0, ni = 0;
+    items.forEach((it, k) => { const P = it.data.position.array; let x0 = INF, y0 = INF, z0 = INF, x1 = -INF, y1 = -INF, z1 = -INF; for (let j = 0; j < P.length; j += 3) { const x = P[j], y = P[j + 1], z = P[j + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; } box.push([x0, z0, x1, z1]); ball.set([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2], k * 4); });
+    const hero = raster(items, HERO, 0.2, box), outer = raster(items, EXT, 0.5, box), steps = raster(items, [-6, -112, 150, -30], 0.08, box); for (const it of items) { nv += it.data.position.array.length / 3; ni += it.data.index.array.length; }
+    const out = { position: new Float32Array(nv * 3), normal: new Int8Array(nv * 4), aG: new Float32Array(nv * 4), aT: new Uint8Array(nv * 4), index: new Uint32Array(ni) }; let v = 0, f = 0;
+    items.forEach((it, k) => { const { position: p, normal, aG, aT, index } = it.data, P = p.array, I = index.array; out.position.set(P, v * 3); out.normal.set(normal.array, v * 4); out.aG.set(aG.array, v * 4); out.aT.set(aT.array, v * 4); for (let j = 0; j < I.length; j++) out.index[f + j] = I[j] + v; start[k] = f; count[k] = it.keep ?? I.length; f += I.length; v += P.length / 3; });
+    return { ...out, start, count, ball, hero, outer, steps };
+  },
+  // Trees grown beforehand: the numbers and shoots of each, and all their wood in one buffer, three pieces to a tree (near, middle, far).
+  grown(items) {
+    const trees = [], wood = []; for (const it of items) { if (!it.id) { wood.push(it.data); continue; } const { data, ...t } = it; trees.push({ ...t, data: data.shoots.array.slice() }); } const start = new Uint32Array(wood.length), count = new Uint32Array(wood.length); let nv = 0, ni = 0; wood.forEach((d, i) => { start[i] = ni; ni += count[i] = d.index.array.length; nv += d.position.array.length / 3; });
+    const o = { position: new Float32Array(nv * 3), normal: new Int8Array(nv * 4), aUv: new Float32Array(nv * 2), aData: new Uint8Array(nv * 4), index: new Uint32Array(ni) }; let v = 0; wood.forEach((d, i) => { o.position.set(d.position.array, v * 3); o.normal.set(d.normal.array, v * 4); o.aUv.set(d.aUv.array, v * 2); o.aData.set(d.aData.array, v * 4); const I = d.index.array, f = start[i]; for (let j = 0; j < I.length; j++) o.index[f + j] = I[j] + v; v += d.position.array.length / 3; }); return { trees, wood: { ...o, start, count } };
+  },
+  cast: items => assemble(items),
+  wear,
+  // The small pictures from above, upside down like all the others (picture() in load.js).
+  photos: async items => Object.fromEntries(await Promise.all(items.map(async ({ name, data }) => [name, await createImageBitmap(new Blob([data.avif.array], { type: 'image/avif' }), { colorSpaceConversion: 'none', imageOrientation: 'flipY' })]))),
+  bay: items => ({ ground: ground(items.find(i => i.name === 'ground')), houses: houses(items.find(i => i.name === 'houses')) }),
+};
+void GROUND;
+const buffers = (o, out = new Set()) => { if (ArrayBuffer.isView(o)) out.add(o.buffer); else if (o instanceof ImageBitmap) out.add(o); else if (o && typeof o === 'object') for (const k in o) buffers(o[k], out); return out; };
+onmessage = async ({ data: { id, name, job, args } }) => {
+  try { if (!name) { const out = await (await import('./models.js')).MODELS[job](args); postMessage({ id, out }, [...buffers(out)]); return; } const r = await fetch('/world/' + name); if (job === 'picture') { const out = !r.ok || !/image/.test(r.headers.get('content-type') || '') ? null : await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', imageOrientation: 'flipY' }); postMessage({ id, out }, out ? [out] : []); return; } if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error(`${name} is missing: run its script in tools/bake`); const out = await JOBS[job](await unpack(await r.arrayBuffer())); postMessage({ id, out }, [...buffers(out)]); } catch (e) { postMessage({ id, error: String(e?.stack || e) }); }
+};

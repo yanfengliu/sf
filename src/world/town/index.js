@@ -1,45 +1,43 @@
 import * as THREE from 'three';
-import { unpack } from '../pack.js';
-import { open, centre, recordOf, sampler } from './record.js';
+import { ACROSS, CELL, SECTIONS, centre, join, part, recordOf, sampler } from './record.js';
 import { town, townMaterial } from './material.js';
 import { houseMaterial } from '../buildings/material.js';
-import { Tiles, Pages, dataTexture, release } from '../../engine/batch.js';
+import { Tiles, Pages, dataTexture, release, spend } from '../../engine/batch.js';
 
 // The rest of San Francisco: 150,000 houses. From afar each is a handful of walls with its front drawn by the shader; around the camera whole blocks are built in full by a few workers,
 // with the same generator as the detailed streets, and the nearest houses down to their door handles.
-const NEAR = 62, MID = 170, BLOCK = 560, KEEP = 1.10, CELL = 160, ACROSS = 96;
+const NEAR = 62, MID = 170, BLOCK = 560, KEEP = 1.10;
 const LAYOUT = { position: [Float32Array, 3, false], aN: [Int8Array, 4, true], aCol: [Uint8Array, 4, false], aUv: [Int16Array, 4, false], aSd: [Uint8Array, 4, false] };
 const named = g => ({ position: g.pos, aN: g.nor, aCol: g.col, aUv: g.uv, aSd: g.sd, index: g.idx });
 
 export class Town {
-  constructor(engine) { Object.assign(this, { engine, zoom: 1, held: new Map(), asked: new Map(), ready: [], at: new Map(), shapes: new Map(), names: null }); }
-  async load(file, grid, gone) {
-    const T = this.T = open(unpack(file)[0]), K = this.K = Math.max(1, Math.min(5, (navigator.hardwareConcurrency || 4) - 2)), runs = []; this.grid = grid; this.ground = sampler(grid); this.gone = new Set(gone); const key = i => { const [x, z] = centre(T, i); return Math.floor((x - T.x0) / CELL) + Math.floor((z - T.z0) / CELL) * ACROSS; };
-    // One run per block; rounding splits a few blocks in two.
-    for (let i = 0, a = 0, k = key(0); i <= T.n; i++) { const q = i < T.n ? key(i) : -1; if (q !== k) { if (!this.at.has(k)) this.at.set(k, []); this.at.get(k).push(runs.length); runs.push([a, i]); a = i; k = q; } } this.runs = runs; this.workers = Array.from({ length: K }, () => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.jobs = 0; w.postMessage({ file, grid, gone: [...this.gone] }); return w; });
-    const share = []; for (let k = 0, r = 0; k < K; k++) { const r0 = r; while (r < runs.length && (k === K - 1 || runs[r][1] <= T.n * (k + 1) / K)) r++; share.push(runs.slice(r0, r)); }
-    const parts = await Promise.all(this.workers.map((w, k) => new Promise((ok, no) => { w.onerror = e => no(new Error('town worker: ' + e.message)); w.onmessage = ({ data }) => ok(data); const s = share[k]; if (!s.length) return ok(null); w.postMessage({ part: k, from: s[0][0], to: s.at(-1)[1], runs: s }); }))).then(p => p.filter(Boolean));
-    let nq = 0, ni = 0; for (const p of parts) { nq += p.quads.length / 4; ni += p.idx.length; } const Q = new Uint32Array(4096 * Math.ceil(nq / 4096) * 4), H = new Uint32Array(5120 * Math.ceil(T.n / 1024) * 4), I = new Uint32Array(ni), start = new Uint32Array(runs.length), count = new Uint32Array(runs.length), ball = this.ball = new Float32Array(runs.length * 4); let q = 0, i = 0, r = 0;
-    parts.forEach(p => { const at = share[p.part][0][0]; Q.set(p.quads, q * 4); H.set(p.homes, at * 20); const v = q * 4; for (let j = 0; j < p.idx.length; j++) I[i + j] = p.idx[j] + v; for (let j = 0; j < p.start.length; j++) { start[r + j] = p.start[j] + i; count[r + j] = p.count[j]; } ball.set(p.ball, r * 4); q += p.quads.length / 4; i += p.idx.length; r += p.start.length; });
-    const tex = (a, w) => { const t = dataTexture(a, w, a.length / 4 / w, THREE.RGBAIntegerFormat, THREE.UnsignedIntType, 'RGBA32UI'); t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; }; town.tQuad.value = tex(Q, 4096); town.tHome.value = tex(H, 5120);
-    const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(I, 1)); this.show = new Uint8Array(runs.length).fill(1); this.far = new Tiles(this.engine, townMaterial(), { geo: g, start, count }, ball, { show: this.show, name: 'town' }); release(g); this.pages = new Pages(this.engine, houseMaterial(this.engine), LAYOUT, { verts: 1 << 19, slots: 2048, name: 'town-near' }); for (let k = 0; k < 3; k++) this.pages.page(); // room set aside now, so that the first walk does not stall this.pieces = nq; this.triangles = ni / 3;
-    for (const w of this.workers) { w.onerror = e => console.error('town worker', e.message); w.onmessage = ({ data }) => { w.jobs--; this.ready.push(data); }; } return this;
+  // The workers fetch and unpack the houses themselves and begin with the light version of the whole city, so make them early.
+  constructor() { Object.assign(this, { zoom: 1, held: new Map(), asked: new Map(), ready: [], at: new Map(), shapes: new Map(), names: null }); const K = this.K = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 2)); this.workers = Array.from({ length: K }, (_, k) => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.jobs = 0; w.first = new Promise((ok, no) => { w.onerror = e => no(new Error('town worker: ' + e.message)); w.onmessage = ({ data }) => data.error ? no(new Error('town worker: ' + data.error)) : ok(data); }); w.first.catch(() => {}); const cut = q => Math.floor(SECTIONS * q / K); w.postMessage({ sections: Array.from({ length: cut(k + 1) - cut(k) }, (_, j) => cut(k) + j) }); return w; }); }
+  // grid: heights of the ground.
+  async build(engine, grid) {
+    this.engine = engine; this.ground = sampler(grid); const parts = await Promise.all(this.workers.map(w => w.first)), T = this.T = join(parts.map(p => p.T)), runs = this.runs = parts.flatMap(p => p.runs); parts.flatMap(p => p.cells).forEach((k, r) => { if (!this.at.has(k)) this.at.set(k, []); this.at.get(k).push(r); });
+    let nq = 0, ni = 0; for (const p of parts) { nq += p.quads.length / 4; ni += p.idx.length; } const Q = new Uint32Array(4096 * Math.ceil(nq / 4096) * 4), H = new Uint32Array(5120 * Math.ceil(T.n / 1024) * 4), I = new Uint32Array(ni), start = new Uint32Array(runs.length), count = new Uint32Array(runs.length), ball = this.ball = new Float32Array(runs.length * 4); let q = 0, i = 0, r = 0, h = 0;
+    for (const p of parts) { Q.set(p.quads, q * 4); H.set(p.homes, h); h += p.homes.length; const v = q * 4; for (let j = 0; j < p.idx.length; j++) I[i + j] = p.idx[j] + v; for (let j = 0; j < p.start.length; j++) { start[r + j] = p.start[j] + i; count[r + j] = p.count[j]; } ball.set(p.ball, r * 4); q += p.quads.length / 4; i += p.idx.length; r += p.start.length; }
+    const tex = (a, w) => spend(dataTexture(a, w, a.length / 4 / w, THREE.RGBAIntegerFormat, THREE.UnsignedIntType, 'RGBA32UI')); town.tQuad.value = tex(Q, 4096); town.tHome.value = tex(H, 5120);
+    const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(I, 1)); this.show = new Uint8Array(runs.length).fill(1); this.far = new Tiles(this.engine, townMaterial(), { geo: g, start, count }, ball, { show: this.show, name: 'town' }); release(g); this.pages = new Pages(this.engine, houseMaterial(this.engine), LAYOUT, { verts: 1 << 19, slots: 2048, name: 'town-near' }); for (let k = 0; k < 3; k++) this.pages.page(); /* room set aside now, so that the first walk does not stall */ this.pieces = nq; this.triangles = ni / 3;
+    for (const w of this.workers) { w.first = null; w.onerror = e => console.error('town worker', e.message); w.onmessage = ({ data }) => { w.jobs--; this.ready.push(data); }; } return this;
   }
   gap(k, eye) { const q = k * 4, b = this.ball; return Math.hypot(b[q] - eye.x, b[q + 1] - eye.y, b[q + 2] - eye.z) - b[q + 3]; }
 
   // ---- in full around the camera: blocks within BLOCK metres, single houses nearer still
   want(q, j, eye) { const b = q.ball, o = j * 4, z = this.zoom, d = Math.hypot(b[o] - eye.x, b[o + 1] - eye.y, b[o + 2] - eye.z) - b[o + 3] * 0.8, cur = q.lod[j]; return d < NEAR * z * (cur === 0 ? KEEP : 1) ? 0 : d < MID * z * (cur < 2 ? KEEP : 1) ? 1 : 2; }
   wide(k) { return BLOCK * this.zoom * (this.held.has(k) ? KEEP : 1); }
-  send(key, job, msg) { let w = this.workers[0]; for (const v of this.workers) if (v.jobs < w.jobs) w = v; w.jobs++; this.asked.set(key, job); w.postMessage(msg); }
+  send(key, job, msg) { let w = this.workers[0]; for (const v of this.workers) if (v.jobs < w.jobs) w = v; w.jobs++; this.asked.set(key, job); w.postMessage(msg, Object.values(msg.T).filter(ArrayBuffer.isView).map(a => a.buffer)); }
   // What is missing, nearest first.
   plan(eye, room) {
     const todo = [], z = this.zoom; for (const k of [...this.held.keys()]) if (this.gap(k, eye) > this.wide(k)) this.leave(k);
     for (let k = 0, n = this.runs.length; k < n; k++) { const g = this.gap(k, eye); if (g < BLOCK * z && !this.held.has(k) && !this.asked.has(k)) todo.push([g, k, -1, 2]); }
     for (const q of this.held.values()) { const far = this.gap(q.k, eye) > MID * z * KEEP; if (far && !q.near.size) continue; for (let j = 0; j < q.house.length; j++) { const w = far ? 2 : this.want(q, j, eye); if (w === q.lod[j]) continue; if (w === 2) this.plain(q, j); else if (!this.asked.has(-1 - q.house[j])) todo.push([Math.hypot(q.ball[j * 4] - eye.x, q.ball[j * 4 + 2] - eye.z), q.k, j, w]); } }
-    todo.sort((a, b) => a[0] - b[0]); for (const [, k, j, lod] of todo) { if (this.asked.size >= room) break; if (j < 0) this.send(k, k, { cell: k, from: this.runs[k][0], to: this.runs[k][1] }); else { const i = this.held.get(k).house[j]; this.send(-1 - i, [k, j], { house: i, lod }); } }
+    todo.sort((a, b) => a[0] - b[0]); for (const [, k, j, lod] of todo) { if (this.asked.size >= room) break; if (j < 0) this.send(k, k, { cell: k, T: part(this.T, ...this.runs[k]) }); else { const i = this.held.get(k).house[j]; this.send(-1 - i, [k, j], { house: i, lod, T: part(this.T, i, i + 1) }); } }
   }
   // A finished piece. Returns how many vertices went to the graphics card.
   take(d, eye) {
+    if (d.error) { console.error('town worker', d.error); return 0; }
     const g = d.g, nv = g.pos.length / 3; if (d.cell !== undefined) { this.asked.delete(d.cell); if (this.gap(d.cell, eye) > this.wide(d.cell) * KEEP) return 0; this.enter(d.cell, g); return nv; }
     const key = -1 - d.house, [k, j] = this.asked.get(key), q = this.held.get(k); this.asked.delete(key); if (!q || this.want(q, j, eye) !== d.lod) return 0; const old = q.near.get(j); q.near.set(j, this.pages.put(named(g), nv, q.ball.subarray(j * 4, j * 4 + 4))); if (old) this.pages.drop(old); else this.pages.show(q.h, j, false); q.lod[j] = d.lod; return nv;
   }
@@ -49,6 +47,8 @@ export class Town {
   ballOf(i) { const T = this.T, [X, Z] = centre(T, i); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let s = T.start[i]; s < T.start[i + 1]; s++) { const x = T.p[s * 2] / 50, z = T.p[s * 2 + 1] / 50; a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } const y0 = T.y[i * 3 + 2] / 50, y1 = T.y[i * 3 + 1] / 50; return [X + (a + c) / 2, (y0 + y1) / 2, Z + (b + d) / 2, Math.hypot(c - a, d - b, y1 - y0 + 6) / 2 + 1]; }
   // Every frame. At most one block, or a few houses, are sent to the graphics card at a time.
   update(eye, zoom = 1) { this.zoom = zoom; let v = 0; while (this.ready.length && v < 24000) v += this.take(this.ready.shift(), eye); if ((this.tick = (this.tick || 0) + 1) % 6 === 0) this.plan(eye, this.K * 2 + 2); }
+  // The blocks around the place where the visit starts, while the rest of the page is still being put together.
+  begin(eye, zoom = 1) { this.zoom = zoom; this.plan(eye, 1e9); }
   // All of it, right now. For still pictures.
   async settle(eye, zoom = 1) { this.zoom = zoom; for (let n = 0; n < 6; n++) { this.plan(eye, 1e9); if (!this.asked.size && !this.ready.length) return; while (this.asked.size || this.ready.length) { while (this.ready.length) this.take(this.ready.shift(), eye); if (this.asked.size) await new Promise(r => setTimeout(r, 4)); } } }
 
@@ -57,7 +57,6 @@ export class Town {
   outlines(x, z, w) {
     const T = this.T, out = [], m = 90, c = v => Math.floor(v / CELL); for (let b = c(z - m - T.z0); b <= c(z + w + m - T.z0); b++) for (let a = c(x - m - T.x0); a <= c(x + w + m - T.x0); a++) for (const r of (a >= 0 && a < ACROSS && this.at.get(b * ACROSS + a)) || []) for (let i = this.runs[r][0]; i < this.runs[r][1]; i++) { const o = this.shape(i); if (o.b[0] < x + w + 1 && o.b[2] > x - 1 && o.b[1] < z + w + 1 && o.b[3] > z - 1) out.push(o); } return out;
   }
-  shape(i) { let o = this.shapes.get(i); if (o) return o; const T = this.T, [X, Z] = centre(T, i), p = [], b = [1e9, 1e9, -1e9, -1e9]; for (let s = T.start[i]; s < T.start[i + 1]; s++) { const x = X + T.p[s * 2] / 50, z = Z + T.p[s * 2 + 1] / 50; p.push([x, z]); b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z); } this.shapes.set(i, o = { p, b, top: T.y[i * 3 + 1] / 50, town: i, gone: this.gone.has(T.id[i]) }); return o; }
-  record(i) { const r = recordOf(this.T, i, this.ground); r.name = this.names?.[i] || ''; return r; }
-  async read(file) { this.names = (await file.text()).split('\n'); }
+  shape(i) { let o = this.shapes.get(i); if (o) return o; const T = this.T, [X, Z] = centre(T, i), p = [], b = [1e9, 1e9, -1e9, -1e9]; for (let s = T.start[i]; s < T.start[i + 1]; s++) { const x = X + T.p[s * 2] / 50, z = Z + T.p[s * 2 + 1] / 50; p.push([x, z]); b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z); } this.shapes.set(i, o = { p, b, top: T.y[i * 3 + 1] / 50, town: i }); return o; }
+  record(i) { const r = recordOf(this.T, i, this.ground), A = this.names; r.name = A?.data.no.array[i] ? `${A.data.no.array[i]} ${A.names[A.data.st.array[i]]}` : ''; return r; } // names: addresses.bin, which arrives last
 }
