@@ -12,14 +12,21 @@ import { panels } from './ground/fences.js';
 import { growing } from './ground/yards.js';
 import { coats } from './ground/outlines.js';
 import { boxOf } from './sheets.js';
+import { ponds } from './ponds/list.js';
+import { sink, surfaces } from './ponds/mesh.js';
+import { growReeds, marsh } from './ponds/belts.js';
 
 const plain = o => Object.fromEntries(Object.entries(o.data).map(([k, v]) => [k, v.array]));
 // What lies between the houses of a sheet (yard.bin), and its ground in buckets for asking heights.
 function yards(y, G, box) { const { P, I, K, x0, z0, cell, W, H, first, list } = G; return { yard: y ? { id: y.id, tone: y.tone, hard: y.hard, soft: y.soft } : null, turf: y ? growing(y, box) : null, coats: y ? coats(y, box) : null, fences: y ? panels(y, G, box) : null, lay: { P, I, K, x0, z0, cell, W, H, first, list } }; }
+let lakes = null; // every lake and pond, once asked for
 const JOBS = {
   plain: items => items,
-  // Heights of the whole city, with slopes and the limits of every patch; `near` is the finer survey around Lombard and Hyde.
-  land([l, n]) { const grid = ({ x0, z0, res, W, H, k, b }, a) => ({ x0, z0, res, W, H, k, b, a }), city = grid(l, l.data.city.array); return { city, near: grid(n, n.data.near.array), hole: { ...l.hole, a: l.data.hole.array.map(v => v * 255) }, relief: relief(city) }; },
+  // Heights of the whole city, with slopes and the limits of every patch; `near` is the finer survey around Lombard and Hyde. The ground that is drawn dips under the lakes; the heights by which trees and houses stand do not.
+  async land([l, n]) { const grid = ({ x0, z0, res, W, H, k, b }, a) => ({ x0, z0, res, W, H, k, b, a }), city = grid(l, l.data.city.array); const R = relief(city); await fetched('ponds.bin').then(p => sink(R.F, city, ponds(p)), () => {}); return { city, near: grid(n, n.data.near.array), hole: { ...l.hole, a: l.data.hole.array.map(v => v * 255) }, relief: R }; },
+  // The surface of every lake and pond.
+  ponds: surfaces,
+  reeds: items => growReeds(ponds(items)),
   // Distance to the curb and width of the sidewalk, side by side as the shader wants them.
   roads([it]) { const { W, H } = it, d = it.data.d.array, w = it.data.w.array, e = new Uint8Array(W * H * 2); for (let i = 0; i < d.length; i++) { e[i * 2] = d[i]; e[i * 2 + 1] = w[i]; } return { W, H, edge: e }; },
   // Everything in one buffer, one piece per tile. Tiles whose ground partly belongs to the wharf models end with the triangles that are not drawn (it.keep), which still count for heights.
@@ -32,7 +39,7 @@ const JOBS = {
     return { ...out, start, count, ball, hero, outer, steps };
   },
   // The streets of one sheet of the map, grown from the facts about them, with what lies between the houses (yard.bin), and the ground's triangles in buckets for asking heights.
-  async sheet([it], path, hand) { const box = boxOf(path.split('/')[1]), y = await fetched(path.replace('ground.bin', 'yard.bin')).then(l => plain(l[0]), () => null), { lay, say, ...out } = grow(plain(it), box, hand, y); return { ...out, say, ...yards(y, new Lay(lay.P, lay.I, lay.K, box), box) }; },
+  async sheet([it], path, hand) { const box = boxOf(path.split('/')[1]), y = marsh(await fetched(path.replace('ground.bin', 'yard.bin')).then(l => plain(l[0]), () => null), box, await (lakes ??= fetched('ponds.bin').then(ponds, () => []))), { lay, say, ...out } = grow(plain(it), box, hand, y); return { ...out, say, ...yards(y, new Lay(lay.P, lay.I, lay.K, box), box) }; },
   // The same for the detailed sheet, whose ground is there already: only its lots are drawn anew.
   async lots([it], path) { const box = boxOf(path.split('/')[1]), y = { ...plain(it), W: it.W, H: it.H }, { lay, ...out } = lotsOf(await fetched('streets.bin'), y, box); return { ...out, ...yards(y, lay, box) }; },
   // Trees grown beforehand: the numbers and shoots of each, and all their wood in one buffer, three pieces to a tree (near, middle, far).

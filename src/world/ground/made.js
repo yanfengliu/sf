@@ -2,7 +2,7 @@
 // Plain numbers in, plain numbers out: the page, its helpers and the bakes all read the same files.
 import { GROUND as M } from '../heights.js';
 import { boxOf } from '../sheets.js';
-import { LINE, MARGIN, PATH, PLACE, lines } from './facts.js'; import { STREETS } from './ways.js';
+import { LINE, MARGIN, PATH, PLACE, lines } from './facts.js'; import { STREETS } from './ways.js'; import { Inside } from '../ponds/list.js';
 
 export const STONES = ['concrete', 'granite', 'brick', 'cobble', 'slate', 'tile', 'asphalt', 'gravel', 'sand', 'soil', 'mulch', 'lawn', 'wood', 'rubber'], BONDS = ['stack', 'running', 'herringbone', 'random'];
 const SOFT = new Set(['soil', 'mulch', 'lawn']), STEP = { concrete: 0, brick: 1, wood: 3, granite: 4 }, DROPS = ['steps', 'paths', 'lots', 'pits', 'drives', 'paint', 'rails'];
@@ -30,9 +30,9 @@ function skin(y) {
 }
 export const heightOf = (s, x, z) => { const u = x - s.x, v = z - s.z; let y = s.c[0] + s.c[1] * u + s.c[2] * v; if (s.p) for (const q of s.p) y += q[2] * bend((q[0] - u) ** 2 + (q[1] - v) ** 2); return y; };
 
-// files: [{ region, value }], value being what a region's ground.js exports. warn(where, what is wrong).
+// files: [{ region, value }], value being what a region's ground.js exports. warn(where, what is wrong). water: the same for lakes and ponds (ponds/list.js), over which a region may lay something of its own.
 // -> { paves: every look once, of(sheet): what lies on it, or null }. A part with a mistake is reported and left out, the rest stays.
-export function made(files, warn = () => {}) {
+export function made(files, warn = () => {}, water = null) {
   const paves = [], ids = new Map(), all = { areas: [], walls: [], steps: [], drop: [] };
   const colour = (c, or, at) => { if (c === undefined) return linear(or); if (HEX.test(c)) return linear(c); warn(at, `"${c}" is not a colour like #a0a0a0`); return linear(or); };
   const pave = (p, at) => {
@@ -41,22 +41,22 @@ export function made(files, warn = () => {}) {
     const look2 = { stone: STONES.indexOf(p.stone), colour: base, other: p.other ? colour(p.other, look.colour, at) : base, share: p.other ? p.share ?? 0.5 : 0, vary: p.vary ?? look.vary ?? 0, size, joint: p.joint ?? look.joint ?? 0, grout: p.grout ? colour(p.grout, look.colour, at) : base.map((v, i) => v * [0.42, 0.40, 0.37][i]), bond: Math.max(0, BONDS.indexOf(bond)), gloss: p.gloss ?? 0, bands: b ? { every: b.every ?? 6, wide: b.wide ?? 0.6, colour: colour(b.colour, look.colour, at), both: !!b.both } : null };
     const key = JSON.stringify(look2); let id = ids.get(key); if (id === undefined) { if (paves.length >= MANY) return null; ids.set(key, id = paves.length); paves.push(look2); } return { id, turn: num(p.turn) ? p.turn : null, from: place(p.from) ? p.from : null, soft: SOFT.has(p.stone) };
   };
-  for (const { region, value } of [STREETS, ...files]) {
+  for (const { region, value } of [STREETS, ...(water ? [water] : []), ...files]) {
     const say = (what, i, name) => `${region}/ground.js, ${what} ${i}${name ? ` (${name})` : ''}`, each = (k, f) => { const l = value?.[k]; if (l === undefined) return; if (!Array.isArray(l)) return warn(`${region}/ground.js`, `${k} must be a list`); l.forEach((o, i) => { const at = say(k, i, o?.name), r = o && f(o, at); if (r) all[k].push(r); }); };
-    each('areas', (o, at) => { let r = o.ring; if (!Array.isArray(r) || r.length < 3 || !r.every(place)) return warn(at, 'needs a ring of three or more places [x, z]'); if (Math.hypot(r[0][0] - r.at(-1)[0], r[0][1] - r.at(-1)[1]) < 0.02) r = r.slice(0, -1); const y = o.y === undefined ? null : skin(o.y); if (o.y !== undefined && !y) return warn(at, 'y must be a height, or three or more [x, z, height] that do not lie in one line'); if (y === null && !num(o.up) && !o.pave) return warn(at, 'says nothing: give y, up or pave'); return { name: o.name ?? '', only: o.only === 'walk', ring: r.map(p => [p[0], p[1]]), y, up: num(o.up) ? o.up : 0, pave: pave(o.pave, at), edge: pave(o.edge, at), box: frame(r) }; });
+    each('areas', (o, at) => { let r = o.ring; if (!Array.isArray(r) || r.length < 3 || !r.every(place)) return warn(at, 'needs a ring of three or more places [x, z]'); if (Math.hypot(r[0][0] - r.at(-1)[0], r[0][1] - r.at(-1)[1]) < 0.02) r = r.slice(0, -1); const y = o.y === undefined ? null : skin(o.y); if (o.y !== undefined && !y) return warn(at, 'y must be a height, or three or more [x, z, height] that do not lie in one line'); if (y === null && !num(o.up) && !o.pave) return warn(at, 'says nothing: give y, up or pave'); return { name: o.name ?? '', only: o.only === 'walk', ...(o.clip ? { clip: true, holes: o.holes } : {}), ring: r.map(p => [p[0], p[1]]), y, up: num(o.up) ? o.up : 0, pave: pave(o.pave, at), edge: pave(o.edge, at), box: frame(r) }; });
     each('walls', (o, at) => { if (!Array.isArray(o.line) || o.line.length < 2 || !o.line.every(place)) return warn(at, 'needs a line of two or more places [x, z]'); if (!num(o.top) && !num(o.top?.over) && !(Array.isArray(o.top) && o.top.length === o.line.length && o.top.every(num))) return warn(at, 'top must be a height, one height for every place, or { over: metres }'); const cap = o.cap ? { high: o.cap.high ?? 0.08, out: o.cap.out ?? 0.03, pave: pave(o.cap.pave ?? o.pave ?? 'concrete', at) } : null; return { line: o.line.map(p => [p[0], p[1]]), top: o.top, thick: o.thick ?? 0.25, pave: pave(o.pave ?? 'concrete', at), cap, box: frame(o.line, 1) }; });
     each('steps', (o, at) => { if (!Array.isArray(o.line) || o.line.length !== 2 || !o.line.every(place)) return warn(at, 'needs line: [foot, head], each a place [x, z]'); if (Math.hypot(o.line[1][0] - o.line[0][0], o.line[1][1] - o.line[0][1]) < 0.2) return warn(at, 'foot and head are the same place'); const stone = STEP[o.stone ?? 'concrete']; if (stone === undefined) warn(at, `steps are made of ${Object.keys(STEP).join(', ')}`); const c = o.colour ? pave({ stone: 'concrete', colour: o.colour, size: 0 }, at) : null; return { line: o.line.map(p => [p[0], p[1]]), wide: o.wide ?? 2, foot: num(o.foot) ? o.foot : null, head: num(o.head) ? o.head : null, n: num(o.n) ? Math.max(1, Math.round(o.n)) : 0, stone: stone ?? 0, tint: c ? c.id + 1 : 0, cheeks: !!o.cheeks, box: frame(o.line, (o.wide ?? 2) / 2 + 1) }; });
     each('drop', (o, at) => { if (!Array.isArray(o.ring) || o.ring.length < 3 || !o.ring.every(place)) return warn(at, 'needs a ring of three or more places [x, z]'); const what = [o.what ?? DROPS].flat(); for (const w of what) if (!DROPS.includes(w)) warn(at, `cannot drop "${w}": ${DROPS.join(', ')}`); return { ring: o.ring, what, box: frame(o.ring) }; });
   }
   // What has a height of its own needs neither the open map's steps nor its paths.
-  for (const a of all.areas) if (a.y) all.drop.push({ ring: a.ring, what: ['steps', 'paths'], box: a.box });
+  for (const a of all.areas) if (a.y) all.drop.push({ ring: a.ring, holes: a.holes, what: ['steps', 'paths'], box: a.box });
   const some = Object.values(all).some(l => l.length), kept = new Map();
   return { paves, all, of(name) { if (!some) return null; if (kept.has(name)) return kept.get(name); const b = boxOf(name), big = [b[0] - MARGIN, b[1] - MARGIN, b[2] + MARGIN, b[3] + MARGIN], o = {}; let n = 0; for (const k in all) n += (o[k] = all[k].filter(q => meet(q.box, big))).length; kept.set(name, n ? o : null); return n ? o : null; } };
 }
 
 // The facts of a sheet without what somebody took out by hand.
 export function without(D, { drop }) {
-  if (!drop.length) return D; const E = { ...D }, gone = (what, x, z) => drop.some(d => d.what.includes(what) && x > d.box[0] && x < d.box[2] && z > d.box[1] && z < d.box[3] && within(d.ring, x, z)), few = (keys, n, ok) => { const l = []; for (let i = 0; i < n; i++) if (ok(i)) l.push(i); if (l.length === n) return; for (const [k, s] of keys) { const a = E[k]; if (!a) continue; const b = new a.constructor(l.length * s); l.forEach((i, j) => { for (let e = 0; e < s; e++) b[j * s + e] = a[i * s + e]; }); E[k] = b; } };
+  if (!drop.length) return D; const far = new Map(), E = { ...D }, gone = (what, x, z) => drop.some(d => d.what.includes(what) && x > d.box[0] && x < d.box[2] && z > d.box[1] && z < d.box[3] && (d.ring.length > 24 ? inn(d).has(x, z) : within(d.ring, x, z))), inn = d => { let q = far.get(d); if (!q) far.set(d, q = new Inside([d.ring, ...(d.holes ?? [])])); return q; }, few = (keys, n, ok) => { const l = []; for (let i = 0; i < n; i++) if (ok(i)) l.push(i); if (l.length === n) return; for (const [k, s] of keys) { const a = E[k]; if (!a) continue; const b = new a.constructor(l.length * s); l.forEach((i, j) => { for (let e = 0; e < s; e++) b[j * s + e] = a[i * s + e]; }); E[k] = b; } };
   const runs = (P, N, rest, what) => { if (!E[P]?.length) return; const ok = [], pts = []; lines(E[P], E[N], (p, i) => { const w = what(i); let c = 0; if (w) for (const q of p) if (gone(w, q[0], q[1])) c++; const mid = p[p.length >> 1]; ok[i] = !(w && (c * 2 > p.length || gone(w, (p[0][0] + p.at(-1)[0]) / 2, (p[0][1] + p.at(-1)[1]) / 2) && gone(w, mid[0], mid[1]))); if (ok[i]) for (const q of p) pts.push(q[0], q[1]); }); if (ok.every(v => v)) return; E[P] = new E[P].constructor(pts); few([[N, 1], ...rest], ok.length, i => ok[i]); };
   runs('pp', 'pn', [['pa', 4]], i => D.pa[i * 4] === PATH.STEPS ? 'steps' : 'paths'); runs('mp', 'mn', [['mk', 1]], () => 'paint'); runs('rp', 'rn', [['rk', 1]], () => 'rails');
   few([['tp', 2]], E.tp.length / 2, i => !gone('pits', E.tp[i * 2], E.tp[i * 2 + 1])); few([['dp', 2], ['dw', 1], ['dq', 2]], E.dw.length, i => !gone('drives', E.dp[i * 2], E.dp[i * 2 + 1])); few([['sp', 2], ['sa', 1], ['sr', 2], ['sk', 1]], E.sk.length, i => !gone('paint', E.sp[i * 2], E.sp[i * 2 + 1])); few([['gp', 2], ['gl', 1], ['gn', 1]], E.gn.length, i => !gone('paint', E.gp[i * 2], E.gp[i * 2 + 1]));
@@ -67,10 +67,10 @@ export function without(D, { drop }) {
 
 // What lies on what in one sheet. A stack is a set of areas on top of each other: the last one that has a height gives the height, the last one that has a paving the look.
 export class Made {
-  constructor(areas) { this.areas = areas; this.stacks = []; this.ids = new Map(); this.box = areas.reduce((b, { box: a }) => [Math.min(b[0], a[0]), Math.min(b[1], a[1]), Math.max(b[2], a[2]), Math.max(b[3], a[3])], [1e9, 1e9, -1e9, -1e9]); }
+  constructor(areas) { this.areas = areas; this.in = areas.map(a => new Inside([a.ring, ...(a.holes ?? [])])); this.stacks = []; this.ids = new Map(); this.box = areas.reduce((b, { box: a }) => [Math.min(b[0], a[0]), Math.min(b[1], a[1]), Math.max(b[2], a[2]), Math.max(b[3], a[3])], [1e9, 1e9, -1e9, -1e9]); }
   // The stack at a place, -1 where nobody laid anything.
   at(x, z) {
-    const b = this.box; if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) return -1; let key = ''; const on = []; for (let i = 0; i < this.areas.length; i++) { const a = this.areas[i]; if (x > a.box[0] && x < a.box[2] && z > a.box[1] && z < a.box[3] && within(a.ring, x, z)) { on.push(a); key += i + ','; } } if (!on.length) return -1; let id = this.ids.get(key);
+    const b = this.box; if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) return -1; let key = ''; const on = []; for (let i = 0; i < this.areas.length; i++) { const a = this.areas[i]; if (x > a.box[0] && x < a.box[2] && z > a.box[1] && z < a.box[3] && this.in[i].has(x, z)) { on.push(a); key += i + ','; } } if (!on.length) return -1; let id = this.ids.get(key);
     if (id === undefined) { let y = null, up = 0, pave = null, edge = null, bent = false, mid = null, only = true; for (const a of on) { only &&= a.only; if (a.y) { y = a.y; up = 0; bent = !!a.y.p; } up += a.up; if (a.pave) { pave = a.pave; mid = [(a.box[0] + a.box[2]) / 2, (a.box[1] + a.box[3]) / 2]; } if (a.edge) edge = a.edge; } this.ids.set(key, id = this.stacks.length); this.stacks.push({ y, up, pave, edge, mid, bent: bent || !y && !!up, own: !!y || !!up, only }); } return id;
   }
   // under: how high the ground would be without all this
