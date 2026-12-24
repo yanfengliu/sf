@@ -8,7 +8,8 @@ Sheets K3, L3, K4, L4, M4. Owner: `region:north-beach`. Places are `x, z` in met
 | --- | --- |
 | Look at the famous places beside photographs | done, table below |
 | Ferry Building, Sentinel Building, Dragon Gate, Old St. Mary's, Hallidie Building | stand, compared with photographs by day, at dusk and at night |
-| Hobart, Mills, Kohl, banks, pier fronts | not begun |
+| Hobart Building (`hobart.js`) and two of its neighbours | stands; the two lowest storeys and the portal are guessed around belts measured by laser, no free photograph shows them |
+| Mills, Kohl, banks, pier fronts | not begun |
 | Columbus, Chinatown, Portsmouth Square, Washington Square, Jackson Square, steps | not begun |
 | Trees, places for the residents | not begun |
 
@@ -72,8 +73,8 @@ Frame: origin 1466.7, 1262.2, turned by 0.1668; z out towards Sutter Street. Cur
 
 ## Measured quality
 
-- Flicker (`tools/flicker.mjs`, 8 frames, 1600 × 900, mean departure of 255): church walking 2.1, gate walking 5.5, Ferry Building flying past 7.6, Hallidie walking 8.9 (a tree over the camera makes most of it). In all heat maps leaves and near window edges are worse than the landmarks.
-- All landmarks together: 345,000 triangles, built in 0.3 s in the page.
+- Flicker (`tools/flicker.mjs`, 8 frames, 1600 × 900, mean departure of 255): church walking 2.1, gate walking 5.5, Ferry Building flying past 7.6, Sentinel walking 2.3, Hallidie walking 8.9 (a tree over the camera makes most of it). In all heat maps leaves and near window edges are worse than the landmarks.
+- All landmarks together: 417,000 triangles, built in 0.4 s in Node (not timed in the page).
 
 ## Weak
 

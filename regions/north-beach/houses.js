@@ -11,6 +11,9 @@ export default [
   { name: 'Sentinel Building', at: [1284, 540.75], gone: true },
   { name: "Old St. Mary's", at: [1222, 954], gone: true },
   // Financial District.
+  { name: 'Hobart Building', at: [1591.8, 1322.3], gone: true },
+  { name: '580 Market Street', at: [1601, 1309], set: { kind: 'apartment', year: 1908, wall: 'B89B73', wallMat: 0, trim: 'BFA47E', sash: '3A3430', side: '8C8378', winW: 1.3, winH: 2.2, gap: 1.0, fh: 3.8, gh: 6.4, cornice: 'dentil', escape: true, shop: 1 } },
+  { name: 'Pavilion at Market and Montgomery', at: [1569, 1333.3], set: { kind: 'slab', op: 'fx', year: 2015, wall: '39433F', trim: '2B3230', sash: '2B3230', winW: 2.3, winH: 3.25, gap: 0.14, sillH: 0.25, fh: 3.75, gh: 4.8, cornice: 'coping', shop: 1 } },
   { name: 'Hallidie Building', at: [1463.75, 1245.75], build: hallidieHouse, set: { wall: 'C6BFB0', trim: '46586A', sash: '46586A', side: 'C6BFB0' } },
   { name: '154 to 180 Sutter Street', at: [1433.8, 1259.5], set: { kind: 'apartment', year: 1908, wallMat: 0, wall: 'E4E1D7', trim: 'DCD7C9', sash: '34403E', side: 'C9C2B4', winW: 1.15, winH: 2.05, gap: 0.55, fh: 3.7, gh: 5.2, cornice: 'dentil', shop: 1, escape: false } }, // white glazed brick
   { name: '110 Sutter Street', at: [1490.0, 1242.3], build: sides(0, 1, 2, 4, 5), set: { kind: 'apartment', year: 1906, wall: '6A3E38', wallMat: 14, side: 'E0D8C6', sideMat: 0, trim: '6A3E38', sash: '2A2C2E', winW: 1.35, winH: 2.1, gap: 0.8, fh: 3.7, gh: 5.2, cornice: 'mold', shop: 1, escape: false } }, // front of polished dark red granite, painted flank

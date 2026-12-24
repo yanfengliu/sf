@@ -4,5 +4,6 @@ import { sentinelBuilding } from './sentinel.js';
 import { dragonGate } from './gate.js';
 import { oldStMarys } from './church.js';
 import { hallidie } from './hallidie.js';
+import { hobartBuilding } from './hobart.js';
 
-export default ctx => { for (const f of [ferryBuilding, sentinelBuilding, dragonGate, oldStMarys, hallidie]) try { f(ctx); } catch (e) { console.error('[north-beach]', f.name, e); } };
+export default ctx => { for (const f of [ferryBuilding, sentinelBuilding, dragonGate, oldStMarys, hallidie, hobartBuilding]) try { f(ctx); } catch (e) { console.error('[north-beach]', f.name, e); } };
