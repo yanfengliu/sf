@@ -1,7 +1,7 @@
 // The way in. On the floor of the street door a hall has to lead from the door to the stair, or to the corridor the homes lie on. Where a plan has left rooms in between, the best way is looked for on a grid
 // and cut out of them: short, with few turns, away from windows and not through the hall of somebody else's home. Millimetres of the plan.
-import { Grid, area, box, holds, join, minus, parts, within } from './shape.js';
-import { touching } from './plan.js';
+import { Grid, area, box, cutoff, holds, join, minus, overlap, parts, within } from './shape.js';
+import { bayOf, touching } from './plan.js';
 
 const STEP = 100, HALL = /hall|lobby|corridor/, SOLID = /stair|well|lift/, DIR = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
@@ -40,6 +40,14 @@ function find(P, l, zs, goals, lands, c, R, pub) {
 // Up to the edges of the rooms beside it if only a sliver would be left between.
 function widen(q, zs) {
   const r = q.slice(); for (const z of zs) for (const p of z.loops) for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], w = a[0] === b[0] ? 0 : a[1] === b[1] ? 1 : -1; if (w < 0) continue; const o = 1 - w, s0 = Math.min(a[o], b[o]), s1 = Math.max(a[o], b[o]), c = Math.min(s1, q[o + 2]) - Math.max(s0, q[o]); if (c < (q[o + 2] - q[o]) * 0.35) continue; const v = a[w]; if (v < q[w] && v >= q[w] - 260) r[w] = Math.min(r[w], v); if (v > q[w + 2] && v <= q[w + 2] + 260) r[w + 2] = Math.max(r[w + 2], v); } return r;
+}
+// Behind every garage door lies a garage. A store there is one already; from other rooms the place for a car is cut out, halls keep their way through.
+export function garages(P, zone) {
+  if (P.kind === 'shop' && P.at.get(P.ent.k)?.fronts?.length === 0) return; for (const l of P.levels) { const doors = l.doors.filter(d => d.kind === 'garage'), hurt = new Set(); for (const d of doors) {
+    const zs = P.zones.filter(z => z.k === l.k && z.loops.length), c = [d.at[0] - d.n[0] * 420, d.at[1] - d.n[1] * 420], at = zs.find(z => holds(z.loops, ...c)); if (!at || at.use === 'garage' || at.unit !== undefined || Math.abs(d.n[0] * d.n[1]) > 0.25) continue; if (at.use === 'store' && at.area > 13 && at.area < 420) { at.use = 'garage'; at.name = undefined; continue; }
+    let best = null; for (const deep of [6000, 5400, 4800]) for (const more of [650, 350, 120]) { const q = widen(bayOf(d, deep, more), zs), all = overlap(l.loops, q); if (all < (q[2] - q[0]) * (q[3] - q[1]) / 1e6 * 0.8 || all < 11) continue; let ok = true, cost = 0; for (const z of zs) { const o = overlap(z.loops, q); if (o < 0.02) continue; if (SOLID.test(z.use)) { ok = false; break; } if (HALL.test(z.use)) { const ps = parts(minus(z.loops, q)).filter(p => area(p) > 0.3); if (ps.length !== 1 || cutoff(ps[0]) > cutoff(z.loops) + 0.2) { ok = false; break; } cost += o; } } if (ok && (!best || cost - deep / 1000 - more / 500 < best.cost)) best = { q, cost: cost - deep / 1000 - more / 500 }; } if (!best) { P.notes.push('no room for a car'); continue; }
+    const bits = []; for (const z of zs) { const p = within(z.loops, best.q); if (!p.length || area(p) < 0.002) continue; bits.push(p); z.loops = minus(z.loops, best.q); z.area = area(z.loops); hurt.add(z); } const near = P.zones.find(z => z.k === l.k && z.use === 'garage' && z.made && touching(z.loops, bits.flat()) > 1500), G = parts(join(bits)); if (near) { near.loops = join([near.loops, G[0]]); near.area = area(near.loops); } else zone(P, l, P.homes.length === 1 ? 0 : -1, 'garage', G[0], { public: P.homes.length !== 1, cellar: true, made: true }); for (const p of G.slice(1)) zone(P, l, at.home, 'small', p, { public: at.public, through: true }); }
+    if (hurt.size) { mendZones(P, l, hurt, zone); P.notes.push('garage cut out'); } }
 }
 // What the cut has left of the rooms: a piece on its own becomes a room or goes to its neighbour, and what a home can no longer reach goes to the house.
 function mendZones(P, l, hurt, zone) {
