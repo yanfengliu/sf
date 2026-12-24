@@ -57,6 +57,7 @@ void main() {
     vec2 tl = (vec2(hp, hash12(pid + 8.3)) - 0.5) * Q.z * (1.0 - far) * gl; N = normalize(N + T * tl.x + U * tl.y); night = cG * gr * (1.0 - m) * mix(step(1.0 - Q.y, hash12(wid + 21.0)), Q.y, far);
   }
   if (uNight > 0.01 && night > 0.0) { alb = mix(alb, vec3(0.9, 0.66, 0.4), night * 0.7); writeG(alb, N, rough, metal, 0.0, night * uNight * 0.9, ao); return; }
+  { float fl = vS.w / 255.0; if (uNight > 0.01 && fl > 0.0) { writeG(alb, N, rough, metal, 0.0, 3.0 * fl * fl * uNight, ao); return; } } // Geo.use(colour, { ex }): glows at night in its own colour. 60 is a floodlit wall, 255 neon
   writeG(alb, N, rough, metal, ${FLAG.GLASS}.0, lit * sun, ao);
 }`;
 let mat = null;
