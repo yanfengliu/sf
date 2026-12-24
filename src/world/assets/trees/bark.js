@@ -22,7 +22,7 @@ export const BARK = {
 export const BARKS = Object.keys(BARK);
 
 const PAINT = /* glsl */`
-in vec2 vUv; out vec4 o; uniform int uStyle, uPart; uniform vec3 uC[4]; uniform vec2 uF; uniform float uSeed;
+in vec2 vUv; out vec4 o; uniform int uPart; uniform vec3 uC[4]; uniform vec2 uF; uniform float uSeed;
 float ph(vec2 i, vec2 p) { return hash12(mod(i, p) + uSeed * 7.0 + 0.5); }
 float pn(vec2 q, vec2 p) { vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(ph(i, p), ph(i + vec2(1, 0), p), f.x), mix(ph(i + vec2(0, 1), p), ph(i + vec2(1, 1), p), f.x), f.y); }
 float pf(vec2 u, vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * pn(u * p, p); p *= 2.0; a *= 0.5; u += 0.0; } return s / 0.97; }
@@ -33,25 +33,28 @@ float ridges(vec2 u, vec2 p, float warp) { float w = pf(u, vec2(3.0, 2.0)) * war
 void main() {
   vec2 u = vUv; float h = 0.5, r = 0.85; vec3 c = uC[0]; float fine = pf(u, vec2(48.0)), mid = pf(u + 0.31, vec2(9.0)), big = pf(u + 0.77, vec2(3.0));
   vec2 wu = u + (vec2(pf(u, vec2(7.0)), pf(u + 0.5, vec2(7.0))) - 0.5) * 0.09;
-  if (uStyle == 0) { // plane: thin plates come off in jigsaw patches and leave cream, olive and grey
+#if STYLE == 0 // plane: thin plates come off in jigsaw patches and leave cream, olive and grey
     vec2 q = u + (vec2(pf(u + 0.2, vec2(5.0)), pf(u + 0.7, vec2(5.0))) - 0.5) * 0.16; float n1 = pf(q + 0.11, vec2(6.0, 4.0)), n2 = pf(q + 0.43, vec2(9.0, 6.0)), n3 = pf(q + 0.71, vec2(13.0, 9.0)), a = smoothstep(0.485, 0.50, n1), b = smoothstep(0.535, 0.55, n2), d = smoothstep(0.585, 0.60, n3), e = smoothstep(0.50, 0.485, abs(n1 - 0.4925) + 0.485) ;
-    c = mix(uC[0], uC[3], a); c = mix(c, uC[1], b * (0.45 + 0.55 * mid)); c = mix(c, uC[2], d * (0.35 + 0.65 * big)); c = mix(c, (uC[0] + uC[1] + uC[3]) / 3.0, 0.22 + 0.3 * pn(u * vec2(23.0, 31.0), vec2(23.0, 31.0))); c *= 0.84 + 0.32 * mid; c *= 0.86 + 0.28 * fine; h = 0.15 + 0.22 * a + 0.25 * b + 0.28 * d + 0.08 * fine; r = 0.74; }
-  else if (uStyle == 1) { // old pollard: skin wrinkled across the stem, fine flakes, faint paler patches
+    c = mix(uC[0], uC[3], a); c = mix(c, uC[1], b * (0.45 + 0.55 * mid)); c = mix(c, uC[2], d * (0.35 + 0.65 * big)); c = mix(c, (uC[0] + uC[1] + uC[3]) / 3.0, 0.22 + 0.3 * pn(u * vec2(23.0, 31.0), vec2(23.0, 31.0))); c *= 0.84 + 0.32 * mid; c *= 0.86 + 0.28 * fine; h = 0.15 + 0.22 * a + 0.25 * b + 0.28 * d + 0.08 * fine; r = 0.74;
+#elif STYLE == 1 // old pollard: skin wrinkled across the stem, fine flakes, faint paler patches
     float w1 = pf(u, vec2(4.0, 5.0)), ring = pn(vec2(u.x * 4.0 + w1 * 2.0, u.y * 23.0 + pf(u + 0.3, vec2(5.0, 3.0)) * 7.0), vec2(4.0, 23.0)), ring2 = pn(vec2(u.x * 7.0, u.y * 61.0 + w1 * 9.0), vec2(7.0, 61.0)), fl = pf(wu + 0.6, vec2(19.0, 25.0)), blot = smoothstep(0.44, 0.66, pf(wu + 0.2, vec2(5.0, 4.0)));
-    h = 0.40 * ring + 0.18 * ring2 + 0.32 * smoothstep(0.36, 0.64, fl) + 0.10 * fine; c = mix(uC[1], uC[0], smoothstep(0.15, 0.62, h)); c = mix(c, uC[2], blot * 0.5); c = mix(c, uC[3], smoothstep(0.45, 0.70, big) * 0.45); c *= 0.84 + 0.32 * mix(fine, mid, 0.4); r = 0.90; }
-  else if (uStyle == 2) { // fig: smooth pale skin with rows of corky dots
-    float s = pn(vec2(u.x * 9.0, u.y * 70.0 + mid * 4.0), vec2(9.0, 70.0)), d = smoothstep(0.74, 0.92, s) * smoothstep(0.35, 0.6, pn(u * vec2(23.0, 40.0), vec2(23.0, 40.0))); c = mix(uC[0], uC[1], smoothstep(0.35, 0.75, mid)); c = mix(c, uC[2], smoothstep(0.5, 0.75, big) * 0.6); c = mix(c, uC[3], d * 0.55); c *= 0.92 + 0.16 * fine; h = 0.45 + 0.35 * d + 0.2 * mid + 0.08 * pn(vec2(u.x * 5.0, u.y * 13.0), vec2(5.0, 13.0)); r = 0.68; }
-  else if (uStyle == 3) { float a = ridges(u, uF * vec2(1.0, 1.0), 0.10), b = ridges(u + 0.21, uF * 2.0, 0.06), t = smoothstep(0.30, 0.82, a * 0.72 + b * 0.28); h = t * 0.85 + 0.15 * fine; c = mix(uC[1], uC[0], t); c = mix(c, uC[2], smoothstep(0.72, 1.0, a) * 0.55); c = mix(c, uC[3], smoothstep(0.5, 0.75, big) * 0.45); c *= 0.80 + 0.4 * fine; r = 0.93; }
-  else if (uStyle == 4) { // pine: long flat-topped plates of thin scales, split by dark furrows that open and close
+    h = 0.40 * ring + 0.18 * ring2 + 0.32 * smoothstep(0.36, 0.64, fl) + 0.10 * fine; c = mix(uC[1], uC[0], smoothstep(0.15, 0.62, h)); c = mix(c, uC[2], blot * 0.5); c = mix(c, uC[3], smoothstep(0.45, 0.70, big) * 0.45); c *= 0.84 + 0.32 * mix(fine, mid, 0.4); r = 0.90;
+#elif STYLE == 2 // fig: smooth pale skin with rows of corky dots
+    float s = pn(vec2(u.x * 9.0, u.y * 70.0 + mid * 4.0), vec2(9.0, 70.0)), d = smoothstep(0.74, 0.92, s) * smoothstep(0.35, 0.6, pn(u * vec2(23.0, 40.0), vec2(23.0, 40.0))); c = mix(uC[0], uC[1], smoothstep(0.35, 0.75, mid)); c = mix(c, uC[2], smoothstep(0.5, 0.75, big) * 0.6); c = mix(c, uC[3], d * 0.55); c *= 0.92 + 0.16 * fine; h = 0.45 + 0.35 * d + 0.2 * mid + 0.08 * pn(vec2(u.x * 5.0, u.y * 13.0), vec2(5.0, 13.0)); r = 0.68;
+#elif STYLE == 3
+    float a = ridges(u, uF * vec2(1.0, 1.0), 0.10), b = ridges(u + 0.21, uF * 2.0, 0.06), t = smoothstep(0.30, 0.82, a * 0.72 + b * 0.28); h = t * 0.85 + 0.15 * fine; c = mix(uC[1], uC[0], t); c = mix(c, uC[2], smoothstep(0.72, 1.0, a) * 0.55); c = mix(c, uC[3], smoothstep(0.5, 0.75, big) * 0.45); c *= 0.80 + 0.4 * fine; r = 0.93;
+#elif STYLE == 4 // pine: long flat-topped plates of thin scales, split by dark furrows that open and close
     vec2 w = u + (vec2(pf(u, vec2(6.0, 4.0)), pf(u + 0.5, vec2(5.0))) - 0.5) * vec2(0.16, 0.10), p = vec2(6.0, 2.0); vec3 a = pv(w * p, p), b = pv(w * vec2(13.0, 11.0) + 0.3, vec2(13.0, 11.0)); float open = smoothstep(0.30, 0.62, pf(u + 0.4, vec2(7.0, 3.0))), t = smoothstep(0.02, 0.10 + 0.34 * open, a.y - a.x), rg = ridges(u + 0.13, vec2(7.0, 2.0), 0.12); t = mix(t, smoothstep(0.25, 0.7, rg), 0.45); float q = smoothstep(0.0, 0.35, b.y - b.x);
-    h = t * (0.62 + 0.20 * a.z) + 0.20 * q * t * b.z; c = mix(uC[1], mix(uC[0], uC[3], a.z), smoothstep(0.1, 0.9, t)); c = mix(c, uC[2], smoothstep(0.55, 0.95, b.z) * t * 0.5); c *= 0.78 + 0.44 * fine; r = 0.93; }
-  else if (uStyle == 5) { // smooth skin that peels in curls
-    float p1 = pf(wu * vec2(1.0, 1.0) + 0.13, vec2(5.0, 3.0)), e = smoothstep(0.50, 0.53, p1), f = smoothstep(0.62, 0.64, pf(wu + 0.6, vec2(9.0, 5.0))); c = mix(uC[0], uC[1], e * (0.5 + 0.5 * mid)); c = mix(c, uC[3], smoothstep(0.66, 0.74, p1) * 0.8); c = mix(c, uC[2], f); c *= 0.88 + 0.24 * mid; c *= 0.95 + 0.10 * fine; h = 0.45 - 0.3 * e + 0.45 * f + 0.05 * fine; r = 0.55; }
-  else if (uStyle == 6) { float l = pn(vec2(u.x * 5.0 + mid, u.y * 60.0), vec2(5.0, 60.0)), d = smoothstep(0.68, 0.85, l) * smoothstep(0.35, 0.55, pn(u * vec2(7.0, 20.0), vec2(7.0, 20.0))); c = mix(uC[0], uC[1], mid); c = mix(c, uC[2], d * 0.8); c *= 0.85 + 0.3 * fine; h = 0.4 + 0.4 * d + 0.2 * mid; r = 0.6; }
-  else if (uStyle == 7) { // gum: smooth, streaked cream and grey, with hanging brown ribbons
-    float s = pf(u + 0.2, vec2(11.0, 1.0)), t = pf(wu + 0.2, vec2(6.0, 2.0)); c = mix(uC[0], uC[1], smoothstep(0.38, 0.66, s)); c = mix(c, uC[2], smoothstep(0.52, 0.70, t) * 0.7); float st = smoothstep(0.62, 0.67, pf(u + 0.4, vec2(10.0, 1.0))); c = mix(c, uC[3], st * 0.6); c *= 0.93 + 0.14 * fine; h = 0.4 + 0.45 * st + 0.12 * s; r = 0.66; }
-  else { // date palm: a spiral lattice of cut leaf bases, each a wide diamond with a fibrous heart
-    float a = u.x * 5.0 + u.y * 5.0 + (mid - 0.5) * 0.25, b = u.x * 5.0 - u.y * 5.0 + (big - 0.5) * 0.25; vec2 i = floor(vec2(a, b)), f = vec2(a, b) - i; float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)), up = (f.x - f.y) * 0.5 + 0.5, t = smoothstep(0.02, 0.16, e), id = ph(i, vec2(5.0)); h = t * (0.35 + 0.55 * up); c = mix(uC[1], mix(uC[0], uC[3], id), t); c = mix(c, uC[2], smoothstep(0.55, 0.9, up) * t * 0.65); c *= 0.62 + 0.75 * pf(u, vec2(60.0, 14.0)); r = 0.95; }
+    h = t * (0.62 + 0.20 * a.z) + 0.20 * q * t * b.z; c = mix(uC[1], mix(uC[0], uC[3], a.z), smoothstep(0.1, 0.9, t)); c = mix(c, uC[2], smoothstep(0.55, 0.95, b.z) * t * 0.5); c *= 0.78 + 0.44 * fine; r = 0.93;
+#elif STYLE == 5 // smooth skin that peels in curls
+    float p1 = pf(wu * vec2(1.0, 1.0) + 0.13, vec2(5.0, 3.0)), e = smoothstep(0.50, 0.53, p1), f = smoothstep(0.62, 0.64, pf(wu + 0.6, vec2(9.0, 5.0))); c = mix(uC[0], uC[1], e * (0.5 + 0.5 * mid)); c = mix(c, uC[3], smoothstep(0.66, 0.74, p1) * 0.8); c = mix(c, uC[2], f); c *= 0.88 + 0.24 * mid; c *= 0.95 + 0.10 * fine; h = 0.45 - 0.3 * e + 0.45 * f + 0.05 * fine; r = 0.55;
+#elif STYLE == 6
+    float l = pn(vec2(u.x * 5.0 + mid, u.y * 60.0), vec2(5.0, 60.0)), d = smoothstep(0.68, 0.85, l) * smoothstep(0.35, 0.55, pn(u * vec2(7.0, 20.0), vec2(7.0, 20.0))); c = mix(uC[0], uC[1], mid); c = mix(c, uC[2], d * 0.8); c *= 0.85 + 0.3 * fine; h = 0.4 + 0.4 * d + 0.2 * mid; r = 0.6;
+#elif STYLE == 7 // gum: smooth, streaked cream and grey, with hanging brown ribbons
+    float s = pf(u + 0.2, vec2(11.0, 1.0)), t = pf(wu + 0.2, vec2(6.0, 2.0)); c = mix(uC[0], uC[1], smoothstep(0.38, 0.66, s)); c = mix(c, uC[2], smoothstep(0.52, 0.70, t) * 0.7); float st = smoothstep(0.62, 0.67, pf(u + 0.4, vec2(10.0, 1.0))); c = mix(c, uC[3], st * 0.6); c *= 0.93 + 0.14 * fine; h = 0.4 + 0.45 * st + 0.12 * s; r = 0.66;
+#else // date palm: a spiral lattice of cut leaf bases, each a wide diamond with a fibrous heart
+    float a = u.x * 5.0 + u.y * 5.0 + (mid - 0.5) * 0.25, b = u.x * 5.0 - u.y * 5.0 + (big - 0.5) * 0.25; vec2 i = floor(vec2(a, b)), f = vec2(a, b) - i; float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)), up = (f.x - f.y) * 0.5 + 0.5, t = smoothstep(0.02, 0.16, e), id = ph(i, vec2(5.0)); h = t * (0.35 + 0.55 * up); c = mix(uC[1], mix(uC[0], uC[3], id), t); c = mix(c, uC[2], smoothstep(0.55, 0.9, up) * t * 0.65); c *= 0.62 + 0.75 * pf(u, vec2(60.0, 14.0)); r = 0.95;
+#endif
   o = uPart == 0 ? vec4(sqrt(sat(c)), sat(h)) : vec4(r, 0.0, 0.0, 1.0); // one output only: with two, Windows compiles all this again at the first draw
 }`;
 const RELIEF = /* glsl */`in vec2 vUv; layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; uniform sampler2D tA, tB; uniform float uD, uN;
@@ -60,7 +63,8 @@ void main() { vec4 a = texture(tA, vUv); vec2 g = vec2(H(vec2(1, 0)) - H(vec2(-1
 
 export async function bakeBark(engine, ArrayRT, size = 512) {
   const r = engine.r, gl = r.getContext(), dst = new ArrayRT(size, BARKS.length, { wrap: THREE.RepeatWrapping, aniso: 8 }), opt = { type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, colorSpace: THREE.NoColorSpace }, tmp = [0, 1].map(() => new THREE.WebGLRenderTarget(size, size, opt));
-  const paint = new Pass(PAINT, { uPart: { value: 0 }, uStyle: { value: 0 }, uC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uF: { value: new THREE.Vector2() }, uSeed: { value: 0 } }, { name: 'bark-paint' }), relief = new Pass(RELIEF, { tA: { value: tmp[0].texture }, tB: { value: tmp[1].texture }, uD: { value: 0 }, uN: { value: size } }, { name: 'bark-relief' }); await compiled(r, paint, relief);
-  BARKS.forEach((k, i) => { const b = BARK[k], u = paint.uniforms; u.uStyle.value = b.style; b.c.forEach((c, j) => u.uC.value[j].set(...hex(c))); u.uF.value.set(...(b.freq ?? [8, 2])); u.uSeed.value = i; tmp.forEach((t, k) => { u.uPart.value = k; paint.render(r, t); }); relief.uniforms.uD.value = b.depth / 0.6; relief.render(r, dst, i); });
+  const paints = new Map(); for (const { style: STYLE } of Object.values(BARK)) if (!paints.has(STYLE)) paints.set(STYLE, new Pass(PAINT, { uPart: { value: 0 }, uC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uF: { value: new THREE.Vector2() }, uSeed: { value: 0 } }, { name: 'bark-paint', defines: { STYLE } })); // a program for each: the driver builds them side by side
+  const relief = new Pass(RELIEF, { tA: { value: tmp[0].texture }, tB: { value: tmp[1].texture }, uD: { value: 0 }, uN: { value: size } }, { name: 'bark-relief' }); await compiled(r, ...paints.values(), relief);
+  BARKS.forEach((k, i) => { const b = BARK[k], paint = paints.get(b.style), u = paint.uniforms; b.c.forEach((c, j) => u.uC.value[j].set(...hex(c))); u.uF.value.set(...(b.freq ?? [8, 2])); u.uSeed.value = i; tmp.forEach((t, k) => { u.uPart.value = k; paint.render(r, t); }); relief.uniforms.uD.value = b.depth / 0.6; relief.render(r, dst, i); });
   r.setRenderTarget(null); for (const t of dst.textures) { r.state.bindTexture(gl.TEXTURE_2D_ARRAY, r.properties.get(t).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); } r.state.unbindTexture(); tmp.forEach(t => t.dispose()); return dst;
 }
