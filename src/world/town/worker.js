@@ -7,7 +7,7 @@ import { merge } from '../buildings/merge.js';
 import { marker } from '../regions.js';
 import { shopTable } from '../buildings/shops.js';
 import { parted } from '../buildings/parted.js';
-const withShops = (T, at, mark, { city }, how = NEAR) => i => { const r = recordOf(T, i, at, how), s = city.get(i); if (s) r.shops = s; return mark(r); };
+const withShops = (T, at, mark, { city, strings }, how = NEAR) => i => { const r = recordOf(T, i, at, how), s = city.get(i), l = strings.get(i); if (s) r.shops = s; if (l) r.strings = l; return mark(r); };
 // One of a few helpers off the main thread. { sections }: the light version of its share of the city, from files it fetches itself. { cell, T }: a block of houses in full. { house, lod, T }: a single one, close up. T: those houses.
 const file = async (n, want) => { const r = await fetch('/world/' + n); if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error(n + ' is missing'); return unpack(await r.arrayBuffer(), undefined, want); };
 let ground = null; const heights = () => ground ??= file('land.bin', (it, k) => k === 'city').then(([l]) => sampler({ x0: l.x0, z0: l.z0, res: l.res, W: l.W, H: l.H, k: l.k, b: l.b, a: l.data.city.array })), buffers = o => Object.values(o).filter(ArrayBuffer.isView).map(a => a.buffer);

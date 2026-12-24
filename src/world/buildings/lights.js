@@ -6,7 +6,7 @@
 // With real numbers the camera needs no tricks: it opens by nine stops at night, and windows, signs and neon then stand to each other as they do in a photograph.
 const CD = 5.72 / 33400, f = cd => (cd * CD).toFixed(5);
 // Rooms are drawn as daylight shows them, dark towards the back, so the first two say how bright a white wall would be if all of the daylight share were lamp light. Seen from the street a room then has 10 to 60 cd/m2, a show window 100 to 250.
-export const LAMP_HOME = f(80), LAMP_OFFICE = f(75), LAMP_SHOP = f(95), LAMP_SIGN = f(260), LAMP_NEON = f(800), LAMP_BULB = f(4000);
+export const LAMP_HOME = f(80), LAMP_OFFICE = f(75), LAMP_SHOP = f(95), LAMP_SIGN = f(150), LAMP_NEON = f(800), LAMP_BULB = f(4000), LAMP_SILK = f(48);
 // The same in plain numbers for the rooms behind the glass (../interiors/): is the window or the shop with this seed (0..255, as openings() gives it) lit now, and in which colour? sun: direction towards the sun.
 const clamp = v => Math.max(0, Math.min(1, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t, chance = (seed, salt) => ((((seed & 255) * 167 + salt * 59 + 13) % 256) * 181 + 77) % 256 / 255;
 export const nightHour = sun => Math.atan2(sun.x, -sun.z);
@@ -26,5 +26,6 @@ float officeLit(bool late) { float a = nightHour(); return late ? 0.92 : a < 0.0
 // Colour and brightness of the lamps in a room, h: 0..1. Mostly warm bulbs, some neutral ones, now and then only a screen.
 vec3 lampOf(float h) { float q = fract(h * 17.3); return (0.4 + 1.2 * q * q) * (h < 0.50 ? vec3(1.94, 0.80, 0.19) : h < 0.78 ? vec3(1.77, 0.845, 0.272) : h < 0.93 ? vec3(1.36, 0.94, 0.56) : vec3(0.30, 0.42, 0.75)); }
 const vec3 SHOPLAMP = vec3(1.55, 0.93, 0.46), OFFICELAMP = vec3(1.46, 0.92, 0.48);
+vec3 stained(vec3 c) { return c * c / max(max(c.r, max(c.g, c.b)), 0.004); } // light that has gone through coloured plastic or silk is purer than what the same stuff throws back by day: a red lantern is red at night, not pink
 float most(vec3 c) { return max(c.r, max(c.g, c.b)); } // a colour is stored below 1: what goes beyond that goes into the light given off, else red is cut off and warm light bleaches
 `;

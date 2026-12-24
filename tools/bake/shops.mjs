@@ -3,11 +3,11 @@
 // Names and places: the open map first (ODbL), then what the health department visited since 2025, then the city's register of businesses with a sign on the street (both public domain). Names of persons are already held back by the data session.
 import fs from 'node:fs'; import path from 'node:path';
 import { load } from '../data/index.mjs'; import { ROOT, WORK } from '../data/lib.mjs'; import { readPbf } from '../data/pbf.mjs'; import { pack, unpack } from './pack.mjs';
-import { SECTIONS, centre, join, styleAt, unfold, KIND } from '../../src/world/town/record.js'; import { sidesOf } from '../../src/world/buildings/levels.js'; import { TRADES, FROM_MAP, FROM_CITY, BY_WORD, tradeNo } from '../../src/world/buildings/trades.js'; import { HAN } from '../../src/world/buildings/type/han.js';
+import { SECTIONS, centre, join, recordOf, sampler, styleAt, unfold, KIND } from '../../src/world/town/record.js'; import { roofOf, sidesOf } from '../../src/world/buildings/levels.js'; import { STREETS } from '../../src/world/buildings/china.js'; import { TRADES, FROM_MAP, FROM_CITY, BY_WORD, tradeNo } from '../../src/world/buildings/trades.js'; import { HAN } from '../../src/world/buildings/type/han.js';
 const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6) + ' s ', ...a), OUT = path.join(ROOT, 'public/world'), open = async f => unpack(fs.readFileSync(path.join(OUT, f)));
 
 // ---- Houses: the ring of each in metres, and which walls look on a street
-const T = join((await Promise.all(Array.from({ length: SECTIONS }, (_, k) => open(`homes/${k}.bin`)))).map(([it]) => unfold(it))), hero = (await open('buildings.bin'))[0].list;
+const T = join((await Promise.all(Array.from({ length: SECTIONS }, (_, k) => open(`homes/${k}.bin`)))).map(([it]) => unfold(it))), hero = (await open('buildings.bin'))[0].list, land = await open('land.bin');
 const homes = [], C = 24, cells = new Map(), key = (i, j) => (i + 1000) * 65536 + j + 1000;
 function put(h) {
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, z] of h.p) { a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } h.b = [a, b, c, d]; const k = homes.push(h) - 1;
@@ -94,7 +94,22 @@ function table(name, l) {
   const S = l.flatMap(h => h.shops.map(q => ({ h: h.i, ...q }))), names = [''], ix = new Map([['', 0]]), streets = [''], sx = new Map([['', 0]]), way = s => { const t = (s ?? '').replace(/\b0+(?=\d)/, '').replace(/\bStreet$/, 'St').replace(/\bAvenue$/, 'Ave').replace(/\bBoulevard$/, 'Blvd'); let k = sx.get(t); if (k === undefined) { sx.set(t, k = streets.length); streets.push(t); } return k; }, of = s => { let k = ix.get(s); if (k === undefined) { ix.set(s, k = names.length); names.push(s); } return k; }, han = {}; S.forEach((q, i) => { const c = q.zh || HAN[bare(q.name)] || ''; if (c) han[i] = c; });
   return { name, n: S.length, names, streets, han, data: { house: Uint32Array.from(S, q => q.h), wall: Uint8Array.from(S, q => q.e), at: Uint16Array.from(S, q => Math.round(q.s * 10)), trade: Uint8Array.from(S, q => tradeNo(q.trade)), word: Uint16Array.from(S, q => of(q.name)), no: Uint16Array.from(S, q => q.no), street: Uint16Array.from(S, q => way(q.street)), zh: Uint8Array.from(S, inChinese) } };
 }
-const A = table('shops', list.filter(h => !h.hero)), B = table('hero', list.filter(h => h.hero)), bin = pack([A, B], { report: true }); fs.writeFileSync(path.join(OUT, 'shops.bin'), bin);
+
+// ---- Strings of red lanterns over Grant Avenue, from Bush Street to Broadway: one every nine or ten metres, none over a crossing. Each belongs to the house on the west side and goes to the front opposite.
+// Stored: the house, both ends in centimetres from its middle and above its foot, the beat in which it swings.
+const strings = (() => {
+  const l = land.find(q => q.data.city), at = sampler({ x0: l.x0, z0: l.z0, res: l.res, W: l.W, H: l.H, k: l.k, b: l.b, a: l.data.city.array }), [x0, m, z0, from, to] = STREETS.grant, k = Math.hypot(1, m), over = [1204.8, 1101.4, 995.8, 892.9, 842.8, 794.9, 697.3, 599.7, 502.5, 400.5], out = [], dice = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const near = homes.filter(h => !h.hero && h.b[2] > 1090 && h.b[0] < 1260 && h.b[3] > from - 20 && h.b[1] < to + 20), recs = new Map(), rec = i => { if (!recs.has(i)) { const r = recordOf(T, i, at); recs.set(i, { r, roof: roofOf(r) }); } return recs.get(i); };
+  // the first front that a line from the middle of the street meets, how high its roof and the ground before it are
+  const wall = (x, z, s) => { let best = null; for (const h of near) h.p.forEach((a, e) => { if (!h.f[e]) return; const b = h.p[(e + 1) % h.p.length], dx = s / k, dz = -s * m / k, ex = b[0] - a[0], ez = b[1] - a[1], c = dx * ez - dz * ex; if (Math.abs(c) < 1e-6) return; const t = ((a[0] - x) * ez - (a[1] - z) * ex) / c, q = ((a[0] - x) * dz - (a[1] - z) * dx) / c; if (t > 3 && t < 11 && q > 0.03 && q < 0.97 && (!best || t < best.t)) best = { h, t, x: x + dx * t, z: z + dz * t, dx, dz }; });
+    if (!best) return null; const { r, roof } = rec(best.h.i), wx = best.x + best.dx * 0.6 - r.o[0], wz = best.z + best.dz * 0.6 - r.o[1], c = Math.cos(r.a), sn = Math.sin(r.a); best.top = r.y + roof.at(wx * c - wz * sn, wx * sn + wz * c); best.low = at(best.x, best.z); best.r = r; return best; };
+  for (let z = to - 14, i = 0; z > from + 8; z -= 8.6 + 1.8 * dice(i), i++) {
+    if (over.some(c => Math.abs(c - z) < (c === 842.8 ? 5 : 10.5))) continue; const x = x0 + m * (z - z0), A = wall(x, z, -1), B = wall(x, z, 1); if (!A || !B) continue; const want = 7.2 + 0.9 * dice(i + 500); let a = Math.min(A.low + want, A.top - 0.3), b = Math.min(B.low + want + dice(i + 900) - 0.5, B.top - 0.3); if (a > b + 1.2) a = b + 1.2; if (b > a + 1.2) b = a + 1.2; if (Math.min(a - A.low, b - B.low) < 5.9) continue;
+    const { r } = A, cm = v => Math.round(v * 100), off = 0.06; out.push([A.h.i, cm(A.x - A.dx * off - r.o[0]), cm(A.z - A.dz * off - r.o[1]), cm(a - r.y), cm(B.x - B.dx * off - r.o[0]), cm(B.z - B.dz * off - r.o[1]), cm(b - r.y), Math.floor(dice(i + 77) * 256)]);
+  } return { name: 'strings', n: out.length, data: { house: Uint32Array.from(out, q => q[0]), ends: Int16Array.from(out.flatMap(q => q.slice(1, 7))), beat: Uint8Array.from(out, q => q[7]) } };
+})();
+log(strings.n, 'strings of lanterns over Grant Avenue');
+const A = table('shops', list.filter(h => !h.hero)), B = table('hero', list.filter(h => h.hero)), bin = pack([A, B, strings], { report: true }); fs.writeFileSync(path.join(OUT, 'shops.bin'), bin);
 log(A.n + B.n, 'shops in', list.length, 'houses,', A.names.length, 'names,', Object.keys(A.han).length, 'in other scripts,', (bin.length / 1e3).toFixed(0), 'KB'); const tally = {}; for (const h of list) for (const q of h.shops) tally[q.trade] = (tally[q.trade] || 0) + 1; log(JSON.stringify(tally));
 fs.writeFileSync( // the same as a list to look things up in
 path.join(WORK, 'shops/list.json'), JSON.stringify(list.flatMap(h => h.shops.map(q => { const a = h.p[q.e], b = h.p[(q.e + 1) % h.p.length], t = q.s / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1), r = v => +v.toFixed(1); return { house: (h.hero ? 'h' : 'c') + h.i, x: r(a[0] + (b[0] - a[0]) * t), z: r(a[1] + (b[1] - a[1]) * t), wall: q.e, s: r(q.s), l: r(q.l), name: q.name, zh: q.zh, trade: q.trade, no: q.no, street: q.street, from: ['map', 'kitchen', 'register'][q.from] }; }))));

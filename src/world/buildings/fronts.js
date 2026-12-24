@@ -75,7 +75,7 @@ export function beams(K, F, line, y, d) {
 
 // ---- a strip of roof before the top of a wall, along a line of the plan. P: { tile, h, d }
 export function pent(K, line, y, P) {
-  const { g, st, lod, sd } = K, { h, d } = P, mat = P.tile ? MAT.ROOF_TILE : MAT.ROOF_SHINGLE, col = P.tile ? st.tileCol : st.roofCol ?? [88, 84, 80], o = { y, ends: false }; g.pen(mat, col, sd, P.tile ? 4 : 2, 0); sweep(g, line, [[d, -h], [0.03, -0.02]], o);
+  const { g, st, lod, sd } = K, { h, d } = P, mat = P.tile ? MAT.ROOF_TILE : MAT.ROOF_SHINGLE, col = P.tile ? st.tileCol : st.roofCol ?? [88, 84, 80], o = { y, ends: false }; g.pen(mat, col, sd, P.tile && !lod ? 0 : 2, 0); sweep(g, line, [[d, -h], [0.03, -0.02]], o);
   g.pen(MAT.TRIM, shade(st.trimCol, 0.88), sd, 0); sweep(g, line, [[0, -h - 0.05], [d - 0.03, -h - 0.07], [d + 0.01, -h - 0.07], [d + 0.01, -h + 0.03]], o); for (const [i, j, k] of [[0, 1, -1], [line.length - 1, line.length - 2, 1]]) { const f = k < 0 ? new Face(g, line[i], line[j]) : new Face(g, line[j], line[i]), s = k < 0 ? 0 : f.L; g.pen(st.wallMat, st.wallCol, sd, st.board || 1); cheek(f, s, [[0, y - h - 0.05], [d, y - h - 0.05], [0.03, y - 0.02], [0, y - 0.02]], k); }
   if (!lod && P.tile) for (let i = 0; i + 1 < line.length; i++) { const f = new Face(g, line[i], line[i + 1]), n = Math.floor(f.L / 0.21); for (let q = 0; q < n; q++) { const s = (q + 0.5) * f.L / n; g.pen(MAT.ROOF_TILE, shade(col, 0.86 + ((q * 37 + sd) % 17) / 17 * 0.26), 4, 1); bar(g, f.p(s, y - h + 0.01, d + 0.02), f.p(s, y + 0.02, 0.04), 0.06, 6); } }
 }

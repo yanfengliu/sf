@@ -4,7 +4,7 @@ import { surfaces, SURF, SURF_GLSL } from '../surfaces.js';
 import { MAT } from './geo.js';
 import { drawing } from '../decals.js';
 import { TYPE_GLSL, letters } from './type/sheet.js';
-import { LAMP_BULB, LAMP_HOME, LAMP_NEON, LAMP_OFFICE, LAMP_SHOP, LAMP_SIGN, LIGHTS } from './lights.js';
+import { LAMP_BULB, LAMP_HOME, LAMP_NEON, LAMP_OFFICE, LAMP_SHOP, LAMP_SIGN, LAMP_SILK, LIGHTS } from './lights.js';
 
 // One shader for every part of a house. Pattern sizes are real: board exposures, brick courses, shingle rows, tile pans, all in metres.
 // Structure matters for load time: derivatives once at the top, settings chosen per material, then a single texture lookup at the end.
@@ -16,17 +16,19 @@ in vec3 position; in vec4 aN; in vec4 aCol; in vec4 aUv; in vec4 aSd;
 #ifndef SHADOW
 flat out int vMat; flat out vec4 vS; out vec3 vCol; out vec4 vUv; out float vAo;
 #endif
+// Lanterns and the ropes they hang from swing with the wind (china.js): aUv.z how deep the rope hangs, aUv.w how far below it this corner is, aSd.x the beat of the rope, aSd.z of the lantern, aSd.w the way they swing.
+vec3 swing(float t) { float a = aSd.x * 0.37, b = aSd.z * 0.53, w = aSd.w * 0.02464; return vec3(cos(w), 0.0, sin(w)) * uWind.z * (aUv.z / 256.0 * (0.05 + 0.09 * sin(t * 1.15 + a) + 0.03 * sin(t * 2.7 + a * 1.7)) + aUv.w / 256.0 * (0.10 * sin(t * 2.1 + b) + 0.05 * sin(t * 3.3 + b * 1.3))); }
 void main() {
-  int m = int(aCol.a + 0.5); vec3 p = position;
+  int m = int(aCol.a + 0.5); vec3 p = position, was = p; if (m == SILK) { p += swing(uTime); was += swing(uPrevTime); }
 #ifndef SHADOW
   vMat = m; vS = aSd; vCol = aCol.rgb / 255.0; vUv = aUv / 256.0; vAo = aN.w;
 #else
   if (m == SCREEN || m == BARS || m == LETTER) p = vec3(0.0); // railings seen from afar are drawn as mostly air, letters lie on what they are painted on
 #endif
-  emit(p, p, aN.xyz);
+  emit(p, was, aN.xyz);
 }`;
 // What a material starts from. LOOK: roughness, how strongly the relief of its surface shows (0: not a surface but glass, letters, lamps), which surface, its scale (0: none). WASH: large faint clouds in its colour: how many a metre along and up, darkest, how much lighter
-const P = SURF.PAINTED, LOOK = { STUCCO: [0.93, 0.85, SURF.STUCCO, 1], SIDING: [0.64, 1, P, 1], SHINGLE: [0.86, 1, P, 1], BRICK: [0.88, 1, SURF.CLAY, 1], CONCRETE: [0.92, 1, SURF.CONCRETE, 1], TRIM: [0.55, 1, P, 1], METAL: [0.48, 1, P, 0], GLASS: [0.55, 0, 0, 0], DOOR: [0.45, 1, P, 1], GARAGE: [0.45, 1, P, 1], GRAVEL: [0.95, 1, SURF.GRAVEL, 1.3], MEMBRANE: [0.84, 0.5, P, 1], ROOF_SHINGLE: [0.93, 0.35, SURF.GRAVEL, 2.4], ROOF_TILE: [0.84, 1, SURF.CLAY, 1], STONE: [0.82, 0.85, SURF.CONCRETE, 1], WOOD: [0.8, 1, P, 1], DARK: [0.95, 1, P, 0], PANE: [0.06, 0, 0, 0], LAMP: [0.35, 0, 0, 0], NUMBER: [0.35, 0, 0, 0], SCREEN: [0.05, 0, 0, 0], LEAF: [0.7, 1, P, 1], WINDOW: [0.55, 0, 0, 0], BARS: [0.5, 0, 0, 0], LETTER: [0.45, 0, 0, 0], TILE: [0.23, 1, P, 0], CLOTH: [0.88, 1, P, 0], GOODS: [0.6, 1, P, 0], SHOP: [0.5, 0, 0, 0], SIGN: [0.42, 1, P, 0], NEON: [0.4, 0, 0, 0] };
+const P = SURF.PAINTED, LOOK = { STUCCO: [0.93, 0.85, SURF.STUCCO, 1], SIDING: [0.64, 1, P, 1], SHINGLE: [0.86, 1, P, 1], BRICK: [0.88, 1, SURF.CLAY, 1], CONCRETE: [0.92, 1, SURF.CONCRETE, 1], TRIM: [0.55, 1, P, 1], METAL: [0.48, 1, P, 0], GLASS: [0.55, 0, 0, 0], DOOR: [0.45, 1, P, 1], GARAGE: [0.45, 1, P, 1], GRAVEL: [0.95, 1, SURF.GRAVEL, 1.3], MEMBRANE: [0.84, 0.5, P, 1], ROOF_SHINGLE: [0.93, 0.35, SURF.GRAVEL, 2.4], ROOF_TILE: [0.84, 1, SURF.CLAY, 1], STONE: [0.82, 0.85, SURF.CONCRETE, 1], WOOD: [0.8, 1, P, 1], DARK: [0.95, 1, P, 0], PANE: [0.06, 0, 0, 0], LAMP: [0.35, 0, 0, 0], NUMBER: [0.35, 0, 0, 0], SCREEN: [0.05, 0, 0, 0], LEAF: [0.7, 1, P, 1], WINDOW: [0.55, 0, 0, 0], BARS: [0.5, 0, 0, 0], LETTER: [0.45, 0, 0, 0], TILE: [0.23, 1, P, 0], CLOTH: [0.88, 1, P, 0], GOODS: [0.6, 1, P, 0], SHOP: [0.5, 0, 0, 0], SIGN: [0.42, 1, P, 0], NEON: [0.4, 0, 0, 0], SILK: [0.42, 1, P, 0] };
 const WASH = { STUCCO: [0.55, 0.8, 0.955, 0.09], CONCRETE: [0.9, 0.5, 0.93, 0.14], TRIM: [1.1, 2.3, 0.96, 0.07], METAL: [3, 3, 0.92, 0.14], ROOF_SHINGLE: [0.45, 0.45, 0.86, 0.28], ROOF_TILE: [1.3, 0.9, 1, 0], STONE: [7, 7, 0.9, 0.2], WOOD: [95, 4, 0.82, 0.36], DARK: [1, 1, 0.05, 0], PANE: [1, 1, 0.35, 0], LAMP: [1, 1, 0.8, 0], CLOTH: [1.6, 0.8, 0.88, 0.16], SIGN: [1.7, 0.9, 0.93, 0.1] };
 const list = (name, of, rest) => `const vec4 ${name}[${Object.keys(MAT).length}] = vec4[${Object.keys(MAT).length}](${Object.keys(MAT).sort((a, b) => MAT[a] - MAT[b]).map(k => `vec4(${(of[k] ?? rest).map(v => v.toFixed(3)).join(', ')})`).join(', ')});`;
 // Sizes of tiles by kind, see TILE below
@@ -144,7 +146,7 @@ void main() {
     gone = true;
 #else
     int k = int(vS.w + 0.5), how = k & 7; float ft = pm * 16.0; vec2 q = typeAt(p * 16.0 + 1024.0, ft, float(k >> 3) / 31.0 * 2.4); float a = q.x, cut = mix(0.5, dither, smoothstep(1.2, 2.6, ft)), core = sat(q.y * 0.45); gone = (how == 0 ? a < 0.02 : how == 4 ? sat((q.y + 2.6) / max(ft, 0.35) + 0.5) < cut : a < max(cut, 0.02)) || uFull < 1.0 && dither > uFull;
-    c = how == 0 || how == 4 ? mix(lin(vS.rgb / 255.0), c, a) : how == 2 ? mix(c, vec3(1.0), 0.45 * core * core) : c; rough = how == 3 ? 0.28 : 0.45; metal = how == 3 ? 0.9 : 0.0; aux = how == 2 ? mix(0.4, ${LAMP_NEON}, uNight) : h.x * uNight * ${LAMP_SIGN};
+    c = how == 0 || how == 4 ? mix(lin(vS.rgb / 255.0), c, a) : how == 2 ? mix(c, vec3(1.0), 0.45 * core * core) : c; rough = how == 3 ? 0.28 : 0.45; metal = how == 3 ? 0.9 : 0.0; aux = how == 2 ? mix(0.4, ${LAMP_NEON}, uNight) : h.x * uNight * ${LAMP_SIGN}; if (how != 2) c = mix(c, stained(c), sat(h.x * 4.0) * uNight);
 #endif
   }
   if (m == NEON) aux = mix(0.4, ${LAMP_NEON}, uNight);
@@ -177,7 +179,7 @@ void main() {
     c = mix(joint, c, body) * (tile && N.y > 0.5 ? 0.8 + 0.25 * n2 : 1.0); }
   if (m == CONCRETE) c *= 1.0 - 0.30 * ln(mod(p.y + 0.4, 2.72), 0.0, 0.014, px.y);
   if (m == TRIM) c *= 1.0 - 0.16 * sat(N.y) * n2;
-  if (m == SIGN) { c *= 1.0 - 0.10 * smoothstep(0.55, 0.9, n2); aux = vS.y / 255.0 * uNight * ${LAMP_SIGN}; if (vS.z > 0.5 && vS.z < 1.5) { L = ${SURF.STUCCO}; scl = 1.0; rough = 0.8; }
+  if (m == SIGN) { c *= 1.0 - 0.10 * smoothstep(0.55, 0.9, n2); aux = vS.y / 255.0 * uNight * ${LAMP_SIGN}; c = mix(c, stained(c), sat(vS.y * 0.02) * uNight); if (vS.z > 0.5 && vS.z < 1.5) { L = ${SURF.STUCCO}; scl = 1.0; rough = 0.8; }
 #ifndef LITE
     if (vS.z > 1.5) { vec3 was = c; // a notice: a heading or a picture, then small print; the shop behind the glass (vS.w: its seed) shines through the paper
       aux = step(chance(vS.w / 255.0, 6), shopsLit()) * uNight * ${LAMP_SHOP} * 0.2; rough = 0.7; vec2 q = p + h; bool upper = q.y / (2.0 * h.y) > 0.52, pic = upper && vS.z > 2.5; float w = upper ? 0.044 : 0.0155, r = floor(q.y / w), nr = sat(1.6 - pm * 160.0), in_ = band(abs(p.x), -1.0, h.x - 0.014, px.x) * band(abs(p.y), -1.0, h.y - 0.014, px.y), x = floor(upper ? q.x / 0.01364 + seed * 18.0 : q.x * 210.0);
@@ -185,6 +187,9 @@ void main() {
 #endif
   }
   if (m == CLOTH) { float w = vS.y * 0.1; if (vS.y > 0.5) c = mix(lin(unpack332(vS.z)) * (wash.z + wash.w * n1), c, rowOf(p.x, w * 2.0, 0.0, w, px.x)); c *= (1.0 - 0.18 * ln(mod(p.x, 1.05), 0.525, 0.012, px.x)) * (1.0 - 0.22 * smoothstep(0.55, 0.95, n2)); tl.x += (vnoise(p * vec2(3.0, 0.6) + seed * 7.0) - 0.5) * 0.30; }
+  if (m == SILK) { float x = fract(p.x) - 0.5, near = sat(1.6 - px.x * 2.4), up = 1.0 - 0.45 * p.y * p.y; // lanterns: 0 silk over ribs of wire, lit from within after dark and never quite dark by day, 1 gilded caps and ropes, 2 the fringe
+    if (kind == 0) { tl.x += x * 1.3 * near; c *= 1.0 - 0.30 * ln(0.5 - abs(x), 0.0, 0.10, px.x); aux = mix(0.40, up * ${LAMP_SILK}, uNight); c = mix(c, stained(c) + vec3(0.0, 0.010, 0.002) * up * up, uNight); }
+    if (kind == 2) { c *= mix(0.85, 0.55 + 0.6 * step(0.4, fract(p.x * 2.5)), near); aux = uNight * 0.2 * ${LAMP_SILK}; } }
   if (m == GOODS) { // 1 fruit and vegetables, 2 flowers, 3 souvenirs, 4 cartons
     c = vec3(0.26, 0.21, 0.14);
 #ifndef LITE
@@ -222,8 +227,8 @@ void main() {
     c = mix(was, c, uFull);
 #endif
   }
-  if (m == ROOF_TILE) { float w = 0.235, e = 0.37, x = p.x / w, i = floor(x), f = fract(x) - 0.5, y = p.y / e, r = floor(y), near = sat(1.5 - px.x / w * 2.6); bool over = abs(f) < 0.31; float id = h1((i + (over ? 0.0 : 0.5)) * 5.1 + r * 7.3 + seed);
-    if (kind == 2) { tl.x += (over ? f / 0.31 * 0.95 : -(f - sign(f) * 0.5) / 0.19 * 0.7) * near; c = mix(c, vec3(lum(c)), 0.30 * h1(i * 3.3 + r * 9.7 + seed)); c *= (0.72 + 0.44 * id) * (1.0 - 0.5 * band(fract(y) * e, e - 0.022, e, px.y)) * (over ? 1.0 : mix(0.86, 0.62, near)) * mix(1.0, 0.74, smoothstep(0.55, 0.85, n1)); cav = over ? 1.0 : 0.75; } else c *= kind == 1 ? 0.9 + 0.2 * n2 : 0.45; }
+  if (m == ROOF_TILE) { bool glaze = kind > 3; if (glaze) { rough = 0.30; L = ${SURF.PAINTED}; } float w = 0.235, e = 0.37, x = p.x / w, i = floor(x), f = fract(x) - 0.5, y = p.y / e, r = floor(y), near = sat(1.5 - px.x / w * 2.6); bool over = abs(f) < 0.31; float id = h1((i + (over ? 0.0 : 0.5)) * 5.1 + r * 7.3 + seed);
+    if (kind == 2 || kind == 4) { tl.x += (over ? f / 0.31 * 0.95 : -(f - sign(f) * 0.5) / 0.19 * 0.7) * near; c = mix(c, vec3(lum(c)), glaze ? 0.0 : 0.30 * h1(i * 3.3 + r * 9.7 + seed)); c *= (0.72 + 0.44 * id) * (1.0 - 0.5 * band(fract(y) * e, e - 0.022, e, px.y)) * (over ? 1.0 : mix(0.86, 0.62, near)) * mix(1.0, glaze ? 0.88 : 0.74, smoothstep(0.55, 0.85, n1)); cav = over ? 1.0 : 0.75; } else c *= kind == 1 || glaze ? 0.9 + 0.2 * n2 : 0.45; } // 0 the dark bed below tiles that are really there, 1 a single tile, 2 rows of them; 5 and 4 the same with a glaze
   if (wall && abs(h.x) + abs(h.y) > 0.001) { // rain runs down from ledges, dirt splashes up from the ground
     float run = vnoise(vec2(p.x * 5.5 + seed * 70.0, p.y * 0.35)) * vnoise(vec2(p.x * 1.3 - seed * 20.0, 3.0)); c *= mix(vec3(1.0), vec3(0.80, 0.78, 0.74), sat(run * 1.7 - 0.2) * exp(-max(h.y, 0.0) * 0.55) * 0.75) * mix(vec3(1.0), vec3(0.74, 0.71, 0.66), sat(1.0 - h.x / (0.35 + 0.5 * vnoise(vec2(p.x * 2.0, seed * 9.0)))) * 0.55); }
   if (gone) discard;

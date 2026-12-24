@@ -117,6 +117,22 @@ y.upright(F, '書店', s, y1, size);                                            
 
 **Lettering.** `type/text.js` writes any text in 15 Latin faces, two Chinese ones, and Korean, Japanese and Cyrillic: `write(F, text, { face, s, y, cap, align, d, col, on, how, bold, track, max, light })`, `how` one of `paint cut neon gold line glow`. The sheet holds 2,434 letters and 272 Chinese characters (386 KB). It is made by `tools/bake/houses/type.mjs` from the names in the shop table and from `HAN`/`EXTRA` in `type/han.js`; a character that is not there is left out and reported by `has(face, text)`, so add it to `EXTRA` and ask for a new sheet.
 
+## Chinatown
+
+`china.js` makes the parts, all of them at three levels: eaves of glazed tiles with rafters and turned-up corners, scrolled and tiered brackets, painted iron balconies with fret, cross or picket railings, round columns, silk lanterns and strings of them. `chinatown(st, r)` at its end decides which ordinary house wears what: it asks for the street (Grant Avenue, Waverly Place, Stockton Street, near Grant, elsewhere), then draws an eave, balconies, a tiled roof over the shops, painted walls and lanterns with the chances in `CHANCE`, in one of eight sets of colours. Of the 602 houses of the quarter 136 wear at least one of the parts, on Grant Avenue 42 of 92. A string of lanterns hangs over Grant Avenue every nine or ten metres from Bush Street to Broadway, 44 in all, none over a crossing; `tools/bake/shops.mjs` finds the walls they hang from and stores both ends as the third item of `shops.bin`, the record of the house has them as `r.strings`.
+
+For houses built with `kit.js` (heights in metres above the sea, colours as hex, every word of `o` in `china.js`):
+
+```js
+y.pagoda([[0, 0], [14, 0], [14, 9]], top, { out: 1.1, lift: 0.5, tile: '3A6655', beam: '3A5A48', under: '8E3D33', edge: 'EEE8DA', brackets: { kind: 'scroll', every: 2.6, h: 0.95, col: '9A3830' } });
+y.gallery(F, 0.4, 7.2, floor, { d: 1.1, kind: 'fret', col: '9A3830', floor: '3C6251', posts: 2.9 });   // balcony, kind: fret | cross | picket
+y.railing([0, 0], [6, 0], floor, { kind: 'fret', h: 1.05, col: '9A3830' });                            // the railing alone
+y.scroll(F, s, top, { d: 0.75, h: 0.95, col: '9A3830' });  y.pillar(u, v, y0, y1, { r: 0.09, col: '9A3830' });
+y.lampion([u, h, v], { r: 0.34 });  y.lampions(y.over(F, 3, h, 0.1), y.over(F, 3, h, 12), { n: 7 });    // one lantern, a string across the street
+```
+
+`china.GLAZE` and `china.PAINT` hold the usual colours. Lit lanterns have 48 cd/m², sway in the wind and are red at night: light that has gone through silk or coloured plastic is purer than what the same stuff throws back by day (`stained()` in `lights.js`, for sign boxes too).
+
 ## `openings(record)`: the contract with the rooms
 
 `import { openings } from 'src/world/buildings/openings.js'` runs the generator and returns every window, door, garage and shop front as it was drawn, hand-made houses included, in 2 ms a house. One entry: `{ kind, a, b, n, y0, y1, w, cover, seed, … }` in the axes of the record, a → b with the inside of the house on the left, `n` outward, a and b where glass or leaf stand. The whole list of words is at the top of that file. `levelsOf(r, styleOf(r))` in `levels.js` gives the floor levels.
@@ -125,7 +141,7 @@ Near houses are drawn in five parts: the house, and the glass of its four sides.
 
 ## Light at night
 
-`lights.js` uses real numbers: one candela per square metre is 0.00017 in the unit of the engine, where a white wall in the noon sun is 5.7. A lit room is 330, a shop 480, a lit sign 520, neon 900 and a bare bulb 4,000. Which windows are lit depends on the hour and the house: 36 % in the evening, 8 % at midnight, 26 % before dawn; shops 92 %, 36 %, 55 %. Far away, windows that share a pixel are joined in groups with the same mean and scatter, so the city twinkles at every distance and never gets brighter or darker. All of this waits for `uNight`, which the engine sets.
+`lights.js` uses real numbers: one candela per square metre is 0.00017 in the unit of the engine, where a white wall in the noon sun is 5.7. White walls in a lit room would be 80, in a shop 95 (darker towards the back), a lit sign is 150, a silk lantern 48, neon 800 and a bare bulb 4,000. Which windows are lit depends on the hour and the house: 36 % in the evening, 8 % at midnight, 26 % before dawn; shops 92 %, 36 %, 55 %. Far away, windows that share a pixel are joined in groups with the same mean and scatter, so the city twinkles at every distance and never gets brighter or darker. All of this waits for `uNight`, which the engine sets.
 
 ## Checked
 
@@ -136,6 +152,8 @@ On 24 December 2026, with the state of this commit:
 - **Changes of level.** The same view with all distances stretched: 1.36 of 255 in the Sunset, 0.11 % of the pixels by more than 20. Near and farthest version side by side at 40 m, where every difference shows: same outlines, floors, colours; walls of boards were 8 % too bright from afar and are not any more.
 - **Building the wall shader.** 1.5 s whole, 0.5 s light, where the published one takes 6.7 s on the same clock.
 - **Roofs against the aerials of 2022.** Twelve steps of brightness from 5 to 99 %: drawn 0.11 0.22 0.30 0.46 0.61 0.74 against measured 0.11 0.21 0.34 0.49 0.62 0.76.
+
+- **Corners.** Cornices of two street sides that meet at a corner at the same height are one moulding with a mitre since 24 December; before, a square was missing at every street corner.
 
 ## What is weak
 
@@ -151,6 +169,8 @@ On 24 December 2026, with the state of this commit:
 - **Backs near Duboce Park from above the yards (-994, 3536), looking south, 16 m up:** a redwood stair winds down a brick-red house, fences and brick paths below, the hills behind.
 - **West slope of Bernal Heights, over the gardens (258, 6082), 12 m up:** clapboard backs in pale blue, sand and yellow step down the slope, each with its own stair.
 - **The Sunset from 50 m (-6440, 5000):** rows of flat roofs, white, grey and red, solar panels, a ladder of fenced yards between them.
+- **Grant Avenue from Jackson Street towards the south (1140, 622), eye level, dusk:** strings of red lanterns one behind the other, red and green balconies, eaves with turned-up corners, sign boxes in red and green.
+- **Waverly Place from Sacramento Street (1138, 884):** painted balconies on both sides of the narrow street.
 - **Stockton Street between Broadway and Vallejo, eye level, towards the south (999, 676):** red and yellow box awnings with characters, tall signs over the sidewalk, crates of oranges and greens.
 - **Columbus Avenue at Vallejo (986, 262):** Caffè Greco with its green frames and tiled base; at dusk the row of lit fronts under dark flats.
 - **Grant Avenue at Vallejo (1089, 323):** The Saloon, the oldest bar of the city.

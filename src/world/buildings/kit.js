@@ -6,6 +6,7 @@ import { shade as dim, windowUnit } from './parts.js';
 import { dress } from './shops.js';
 import { measure, shopFront } from './front.js';
 import { column, write } from './type/text.js';
+import * as china from './china.js';
 
 export const hex = v => [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)];
 const col = c => (typeof c === 'string' ? hex(c) : c);
@@ -99,7 +100,7 @@ export class Kit {
   // Barrel tiles on a slope from the eave (depth d0, height y0) up to (d1, y1) along a -> b. Depths are measured outward from the line.
   tiles(a, b, d0, y0, d1, y1, o = {}) {
     const F = this.face(a, b), g = this.g, p0 = this.y(y0), p1 = this.y(y1), len = Math.hypot(d0 - d1, p1 - p0), nx = [(p1 - p0) / len, (d0 - d1) / len], S0 = o.s0 ?? 0, S1 = o.s1 ?? F.L, cut0 = o.mitre0 ?? 0, cut1 = o.mitre1 ?? 0, pal = o.pal ? o.pal.map(hex) : TILES, base = pal[0], R = this.Q, at = (s, k, e = 0) => F.p(s, p0 + (p1 - p0) * k + nx[1] * e, d0 + (d1 - d0) * k + nx[0] * e), no = [F.n[0] * nx[0], nx[1], F.n[1] * nx[0]];
-    this.pen(MAT.ROOF_TILE, shade(base, this.lod ? 0.95 : 0.62), 4, this.lod ? 0 : 1); g.quad(at(S0 - cut0 * d0, 0), at(S1 + cut1 * d0, 0), at(S1 + cut1 * d1, 1), at(S0 - cut0 * d1, 1), no, [[S0, 0, 0, 0], [S1, 0, 0, 0], [S1, len, 0, 0], [S0, len, 0, 0]]);
+    this.pen(MAT.ROOF_TILE, shade(base, this.lod ? 0.95 : 0.62), 4, this.lod > 1 ? 2 : this.lod ? 0 : 1); g.quad(at(S0 - cut0 * d0, 0), at(S1 + cut1 * d0, 0), at(S1 + cut1 * d1, 1), at(S0 - cut0 * d1, 1), no, [[S0, 0, 0, 0], [S1, 0, 0, 0], [S1, len, 0, 0], [S0, len, 0, 0]]);
     if (this.lod > 1) return this; const wide = o.w ?? 0.23, long = 0.36, A0 = Math.min(S0 - cut0 * d0, S0 - cut0 * d1), A1 = Math.max(S1 + cut1 * d0, S1 + cut1 * d1), nc = Math.max(1, Math.round((A1 - A0) / wide)), nr = this.lod ? 1 : Math.max(1, Math.round(len / long)), w = (A1 - A0) / nc, arc = this.lod ? 4 : 5;
     for (let i = 0; i < nc; i++) for (let j = 0; j < nr; j++) { const k0 = j / nr, k1 = Math.min(1, (j + 1.12) / nr), c = A0 + (i + 0.5) * w, lim = k => [S0 - cut0 * (d0 + (d1 - d0) * k), S1 + cut1 * (d0 + (d1 - d0) * k)], km = (k0 + Math.min(1, k1)) / 2; if (c < lim(km)[0] + w * 0.2 || c > lim(km)[1] - w * 0.2) continue; const tint = pal[Math.floor(R() * pal.length)], q = 0.86 + 0.26 * R(), e0 = this.lod ? 0.0 : 0.035, r0 = w * 0.42, r1 = this.lod ? r0 : w * 0.36; this.pen(MAT.ROOF_TILE, this.lod ? shade(base, q) : shade(tint, q), 4, 1); let prev = null; for (let z = 0; z <= arc; z++) { const t = Math.PI * z / arc, cx = -Math.cos(t), cy = Math.sin(t), P0 = at(c + cx * r0, k0, e0 + cy * r0 * 0.72), P1 = at(c + cx * r1, k1, 0.004 + cy * r1 * 0.72); if (prev) { const m = Math.PI * (z - 0.5) / arc, nn = [F.t[0] * -Math.cos(m) + no[0] * Math.sin(m), no[1] * Math.sin(m), F.t[1] * -Math.cos(m) + no[2] * Math.sin(m)]; g.quad(prev[0], P0, P1, prev[1], nn); } prev = [P0, P1]; }
       if (!this.lod) { const m = at(c, k0 + 0.004, e0 * 0.5), ring = (z, f, k) => { const t = Math.PI * z / arc; return at(c - Math.cos(t) * r0 * f, k, e0 + Math.sin(t) * r0 * 0.72 * f); }; for (let z = 0; z < arc; z++) g.quad(ring(z, 0.86, k0), ring(z + 1, 0.86, k0), ring(z + 1, 1, k0), ring(z, 1, k0), [F.n[0], 0.1, F.n[1]]); /* the open end of each tile: its own thickness, darkness inside */ g.pen(MAT.DARK, [40, 26, 20]); for (let z = 0; z < arc; z++) g.poly([m, ring(z + 1, 0.87, k0 + 0.004), ring(z, 0.87, k0 + 0.004)], [F.n[0], 0.1, F.n[1]]); } }
@@ -162,6 +163,20 @@ export class Kit {
   bracket(F, s, y, w, h, d, c = this.trimCol) { if (this.lod > 1) return this; const a = this.y(y); this.pen(MAT.TRIM, c, 3); F.box(s - w / 2, s + w / 2, a - h * 0.35, a, 0, d); F.box(s - w / 2, s + w / 2, a - h * 0.7, a - h * 0.35, 0, d * 0.62); F.box(s - w / 2, s + w / 2, a - h, a - h * 0.7, 0, d * 0.3); return this; }
   // Straight flight between two plan points at the middle of its ends.
   steps(a, b, y0, y1, w, c, n = Math.max(2, Math.round(Math.abs(y1 - y0) / 0.18)), mat = MAT.CONCRETE, foot = null) { const d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(d[0], d[1]), t = [d[0] / L, d[1] / L], q = [t[1], -t[0]]; this.pen(mat, c, 5); for (let i = 0; i < n; i++) { const p = i / n, e = (i + 1) / n, h = this.y(y0 + (y1 - y0) * (y1 > y0 ? e : p)), l = this.y(y0 + (y1 - y0) * (y1 > y0 ? p : e)), P = (k, s, z) => [a[0] + d[0] * k + q[0] * s * w / 2, z, a[1] + d[1] * k + q[1] * s * w / 2], f = y1 > y0 ? p : e, m = y1 > y0 ? -1 : 1; this.g.quad(P(p, -1, h), P(e, -1, h), P(e, 1, h), P(p, 1, h), [0, 1, 0], [[0, p * L, 0, 0], [0, e * L, 0, 0], [w, e * L, 0, 0], [w, p * L, 0, 0]]); this.g.quad(P(f, -1, l), P(f, 1, l), P(f, 1, h), P(f, -1, h), [t[0] * m, 0, t[1] * m]); for (const s of [-1, 1]) this.g.quad(P(p, s, foot === null ? l - 0.4 : this.y(foot)), P(e, s, foot === null ? l - 0.4 : this.y(foot)), P(e, s, h), P(p, s, h), [q[0] * s, 0, q[1] * s]); } return this; }
+  // ---- Chinatown (china.js says what every word of o means; colours as elsewhere, china.GLAZE and china.PAINT have the usual ones)
+  get K() { return { g: this.g, lod: this.lod, sd: this.sd, turn: this.r.a }; }
+  // Eave of glazed tiles whose corners turn up, along the points of line; y: height of the wall's top, where the tiles end under a ridge.
+  pagoda(line, y, o) { china.pagoda(this.K, line, this.y(y), o); return this; }
+  // Scrolled red bracket, y: height of its upper edge. Under an eave say pagoda(…, { brackets: { every, h } }) instead, then it follows the slope.
+  scroll(F, s, y, o) { china.scroll(this.K, F, s, this.y(y), o); return this; }
+  // Painted iron balcony from s0 to s1 with its floor at y, and the railing alone between two plan points.
+  gallery(F, s0, s1, y, o) { china.gallery(this.K, F, s0, s1, this.y(y), o); return this; }
+  railing(a, b, y, o) { china.railing(this.K, a, b, this.y(y), o); return this; }
+  pillar(u, v, y0, y1, o) { china.pillar(this.K, u, v, this.y(y0), this.y(y1), typeof o === 'number' ? { r: o } : o); return this; }
+  // A silk lantern hanging from [u, y, v]; a string of them between two such points, for example from house to house: over(F, s, y, width) gives the point width metres in front of a wall.
+  lampion(p, o) { china.lampion(this.K, [p[0], this.y(p[1]), p[2]], o); return this; }
+  lampions(p, q, o) { china.lampions(this.K, [p[0], this.y(p[1]), p[2]], [q[0], this.y(q[1]), q[2]], o); return this; }
+  over(F, s, y, width) { const p = F.p(s, 0, width); return [p[0], y, p[2]]; }
   // Evenly spread windows on a plain wall of length L. ys: list of sill heights.
   rows(L, ys, o = {}) { const w = o.w ?? 1.1, h = o.h ?? 1.35, n = o.n ?? Math.max(1, Math.floor((L - 1) / (w + 1.7))), out = [], a = o.s0 ?? 0, b = o.s1 ?? L; for (const y of ys) for (let i = 0; i < n; i++) { const c = a + (b - a) * (i + 0.5) / n; if (o.not?.some(q => c > q[0] && c < q[1])) continue; out.push(this.win(c - w / 2, c + w / 2, y, y + h, { n: 1, trim: 0.07, sill: true, ...o.win })); } return out; }
   done() { return this.g.finish(this.r.o, this.r.a, this.r.y); }
