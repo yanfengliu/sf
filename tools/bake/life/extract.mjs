@@ -1,7 +1,8 @@
 // San Francisco's part of the large census files, cut out once and kept as small tables in data/work/life/. Everything later reads those.
-//   node tools/bake/life/extract.mjs [blocks] [pums] [flows]      no name: all, side by side
+//   node tools/bake/life/extract.mjs [blocks] [pums] [outside] [flows]      no name: all, side by side
 // blocks.json   2020 census, one row per block: place, people by sex and age, households by size and tenure, by type and age of the householder
 // pums.json     American Community Survey microdata 2020-2024, households and persons of the city's eight areas (anonymous records; the pattern for invented households)
+// outside.json  the same records of people who live elsewhere around the bay and work in the city, with their household
 // flows.json    LODES 8, 2024: who works where, block by block, from inside and outside the city; jobs per block by trade
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { RAW, WORK, toLocal } from '../../data/lib.mjs';
@@ -36,8 +37,8 @@ async function blocks() {
   save('blocks.json', { ages: ['0-4', '5-9', '10-14', '15-17', '18-19', '20', '21', '22-24', '25-29', '30-34', '35-39', '40-44', '45-49', '50-54', '55-59', '60-61', '62-64', '65-66', '67-69', '70-74', '75-79', '80-84', '85+'], list: list.sort((a, b) => a.id < b.id ? -1 : 1), tracts: [...tracts.values()].filter(o => o.kind) });
 }
 
-const HC = 'SERIALNO PUMA WGTP NP TYPEHUGQ TEN BLD BDSP RMSP YRBLT RNTP GRNTP VALP SMOCP HINCP ADJINC VEH HHT2 HHL HHLDRAGEP HHLDRHISP HHLDRRAC1P MULTG MV'.split(' ');
-const PC = 'SERIALNO SPORDER PUMA PWGTP AGEP SEX RELSHIPP RAC1P RAC2P19 RAC2P24 RAC3P HISP ANC1P POBP LANP LANX ENG CIT YOEP ESR COW OCCP INDP WKHP WKWN WAGP SEMP SSP RETP PINCP JWTRNS JWRIP JWDP JWAP JWMNP POWPUMA POWSP SCH SCHG SCHL MAR DIS DPHY DOUT HICOV'.split(' ');
+const HC = 'SERIALNO PUMA WGTP NP TYPEHUGQ TEN BLD BDSP RMSP YRBLT RNTP GRNTP VALP SMOCP HINCP ADJINC VEH HHT2 HHL HHLDRAGEP HHLDRHISP HHLDRRAC1P MULTG MV CPLT NOC HUPAC'.split(' ');
+const PC = 'SERIALNO SPORDER PUMA PWGTP AGEP SEX RELSHIPP RAC1P RAC2P19 RAC2P24 RAC3P HISP ANC1P POBP LANP LANX ENG CIT YOEP ESR COW OCCP INDP WKHP WKWN WAGP SEMP SSP RETP PINCP JWTRNS JWRIP JWDP JWAP JWMNP POWPUMA POWSP SCH SCHG SCHL MAR DIS DPHY DOUT HICOV DREM DDRS GCL ESP FER SFN SFR'.split(' ');
 async function pums() {
   const pick = async (file, name, cols) => {
     let at = null; const rows = [], want = (b, p) => { if (at === null) return true; for (let i = p + 2; i < p + 36; i++) if (b[i] === 44 && b[i + 1] === 48 && b[i + 2] === 55 && b[i + 3] === 53 && b[i + 6] === 44) return true; return false; }; // ,075xx, near the start of the line
@@ -50,6 +51,16 @@ async function pums() {
   const [H, P] = await Promise.all([pick('pums/csv_hca.zip', 'psam_h06.csv', HC), pick('pums/csv_pca.zip', 'psam_p06.csv', PC)]), w = PC.indexOf('PWGTP');
   console.log(`microdata: ${H.length} households, ${P.length} persons standing for ${P.reduce((s, r) => s + r[w], 0)}`); save('pums.json', { H: { cols: HC, rows: H }, P: { cols: PC, rows: P } });
 }
+
+// People from around the bay who work in the city. Areas are numbered by county: 001 Alameda, 013 Contra Costa, 041 Marin, 055 Napa, 067 Sacramento, 077 San Joaquin, 081 San Mateo, 085 Santa Clara, 087 Santa Cruz, 095 Solano, 097 Sonoma, 099 Stanislaus.
+async function outside() {
+  const near = new Set(['001', '013', '041', '055', '067', '077', '081', '085', '087', '095', '097', '099']);
+  const read = async (file, name, cols, puma, keep) => { let at = null; const rows = [], want = (b, p) => { if (!at) return true; let k = 0, i = p; for (; k < puma; i++) if (b[i] === 44) k++; return near.has(String.fromCharCode(b[i], b[i + 1], b[i + 2])); };
+    for await (const l of lines(raw(file), name, want)) { const f = l.split(','); if (!at) { at = cols.map(c => f.indexOf(c)); at.puma = f.indexOf('PUMA'); if (at.puma !== puma) throw new Error('PUMA is column ' + at.puma + ' of ' + name); continue; } const r = at.map(i => i < 0 || f[i] === '' ? null : f[i]); if (keep(r)) rows.push(r.map((v, i) => v === null || cols[i] === 'SERIALNO' ? v : +v)); } return rows; };
+  const wp = PC.indexOf('POWPUMA'), ws = PC.indexOf('POWSP'), P = await read('pums/csv_pca.zip', 'psam_p06.csv', PC, PUMA.p, r => +r[wp] === 7500 && +r[ws] === 6), of = new Set(P.map(r => r[0]));
+  const H = await read('pums/csv_hca.zip', 'psam_h06.csv', HC, PUMA.h, r => of.has(r[0])), w = PC.indexOf('PWGTP'); console.log(`from outside: ${P.length} persons in ${H.length} households, standing for ${P.reduce((s, r) => s + r[w], 0)}`); save('outside.json', { H: { cols: HC, rows: H }, P: { cols: PC, rows: P } });
+}
+const PUMA = { h: 3, p: 4 }; // column of the area in the two files, checked when they are read
 
 async function flows() {
   const sf = (b, p) => b[p] === 48 && b[p + 1] === 54 && b[p + 2] === 48 && b[p + 3] === 55 && b[p + 4] === 53, letter = (b, p) => b[p] > 57; // rows of county 06075, and the heading
@@ -70,5 +81,5 @@ async function flows() {
   save('flows.json', { cols: ['work', 'home', 'jobs', 'low', 'middle', 'high', 'goods', 'trade', 'services'], inner, into: [...into].map(([k, v]) => [...k.split(' '), ...v]), out: [...out].map(([k, v]) => [...k.split(' '), ...v]), wac: small(wac), rac: small(rac), places });
 }
 
-const JOBS = { blocks, pums, flows }, names = process.argv.slice(2);
+const JOBS = { blocks, pums, outside, flows }, names = process.argv.slice(2);
 if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) await Promise.all((names.length ? names : Object.keys(JOBS)).map(async n => { const t = Date.now(); await JOBS[n](); console.log(n, ((Date.now() - t) / 1000).toFixed(1) + ' s'); }));
