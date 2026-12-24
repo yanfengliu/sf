@@ -18,7 +18,7 @@ function signalPost(k) {
 }
 // Three sections, green below. The post stands 0.24 m to the left of it, seen from behind.
 export const LENS = [0.175, 0.530, 0.885], LENS_R = 0.146, LENS_Z = -0.108, SIDE = 0.24;
-function signalHead(k) {
+function signalHead(k, hung = false) {
   const q = k.q, n = [22, 12, 7][q], C = ['#0c3b30', '#4a2e08', '#3a0d0d']; if (q < 2) k.fx = shade(0.2, 5);
   LENS.forEach((y, i) => {
     k.use(CASE).bx(0.335, 0.346, 0.15, 0, y, 0.005, q ? 0 : 0.02); if (q < 2) k.bx(0.322, 0.334, 0.02, 0, y, -0.079, q ? 0 : 0.008);
@@ -26,6 +26,9 @@ function signalHead(k) {
     if (q > 1) return; // hood over the lens: longest above, open below
     const m = q ? 9 : 18, reach = a => 0.05 + 0.19 * Math.max(0, Math.sin(a) * 0.55 + 0.45) ** 0.8, ring = (r, f) => Array.from({ length: m + 1 }, (_, j) => { const a = lerp(-0.62, PI + 0.62, j / m); return [Math.cos(a) * r, y + Math.sin(a) * r, -0.098 - reach(a) * f]; }); k.use(CASE); k.skin([ring(0.160, 0), ring(0.160, 1)], { closed: false }); k.skin([ring(0.156, 0), ring(0.156, 1)], { closed: false, flip: true }); k.skin([ring(0.160, 1), ring(0.156, 1)], { closed: false });
   }); k.fx = null; if (q > 1) return;
+  if (hung) { // on an arm over the road: a tube behind it, held by two bands round the arm
+    k.use(GREY).pipe([[0, 0.05, 0.12], [0, 1.01, 0.12]], 0.024, q ? 6 : 12); for (const y of [0.10, 0.96]) k.bx(0.05, 0.03, 0.08, 0, y, 0.09, q ? 0 : 0.004); k.bx(0.10, 0.17, 0.05, 0, 0.53, 0.115, q ? 0 : 0.008); for (const x of [-0.036, 0.036]) k.at({ p: [x, 0.53, 0.17], r: [0, 0, PI / 2] }, () => k.lathe([[0.046, -0.012], [0.052, -0.012], [0.052, 0.012], [0.046, 0.012]], q ? 8 : 18)); return;
+  }
   k.use(POST); for (const [y, d] of [[-0.055, 1], [1.115, -1]]) { k.pipe(bend([[-SIDE, y, 0], [0, y, 0], [0, y + 0.07 * d, 0]], 0.035, q ? 2 : 5), 0.020, q ? 6 : 12, { caps: false }); k.at({ p: [-SIDE, y, 0] }, () => k.lathe([[0.058, -0.032], [0.069, -0.030], [0.069, 0.030], [0.058, 0.032]], q ? 10 : 20)); } if (!q) { k.use(M.bolt); for (const y of [-0.055, 1.115]) k.nut([-SIDE - 0.066, y, 0], [-1, 0, 0], 0.011, 0.012); }
 }
 export const WALK = { y: 0.21, w: 0.40, h: 0.41, z: -0.098 }; // where the lit figures lie
@@ -38,7 +41,7 @@ function mastArm(k, reach) {
   const P = t => { const z = reach * t, u = Math.min(1, z / 1.2); return [0, z < 1.2 ? 5.35 + 0.65 * (1 - (1 - u) ** 1.7) : 6.0 + 0.3 * (z - 1.2) / (reach - 1.2), -z]; }; k.use(GREY).pipe(q > 1 ? [P(0), P(1.2 / reach), P(1)] : curve(t => P(t < 0.5 ? t / 0.5 * 1.3 / reach : 1.3 / reach + (t - 0.5) / 0.5 * (1 - 1.3 / reach)), q ? 8 : 18), [0.07, 0.04], [14, 8, 5][q]); if (q > 1) return; k.at({ p: [0, 5.35, 0] }, () => k.lathe([[0.096, -0.17], [0.112, -0.16], [0.112, 0.16], [0.095, 0.17]], n)); if (!q) { k.use(M.bolt); both(x => both(y => k.nut([x * 0.075, 5.35 + y * 0.11, 0.108], [0, 0, 1], 0.014, 0.014))); }
   k.use(GREY).at({ r: [0, PI / 2, 0] }, () => k.bx(0.12, 0.24, 0.02, 0, 0.62, 0.115, q ? 0 : 0.006));
 }
-def('signal_post', FAR, signalPost); def('signal_head', FAR, signalHead); def('walk_head', FAR, walkHead); for (const r of [5, 7, 9]) def('signal_arm' + r, FAR, k => mastArm(k, r));
+def('signal_post', FAR, signalPost); def('signal_head', FAR, k => signalHead(k)); def('signal_hung', FAR, k => signalHead(k, true)); def('walk_head', FAR, walkHead); for (const r of [5, 7, 9]) def('signal_arm' + r, FAR, k => mastArm(k, r));
 
 // ---- signs' posts and bus stops
 // The plate at a bus stop; the numbers of its lines are lettered while the page runs (src/world/things/index.js).
@@ -61,6 +64,8 @@ function shelter(k) {
 }
 def('shelter', [16, 44, 110], shelter);
 
+// Plain steel pole that carries the ropes of the trolley wires.
+def('pole_trolley', FAR, k => { const q = k.q, n = round(q); worn(k, 0.6, '#6f6a60'); k.use(GREY).lathe([[0.115, -0.5], [0.115, 0.02], ...(q ? [] : [[0.109, 1.5], [0.099, 4.5]]), [0.084, 8.24], [0.092, 8.24], [0.092, 8.27], [0.07, 8.33], [0.03, 8.38], [0, 8.39]], n, { crease: 0.4 }); k.fx = null; flange(k, 0.115, GREY); if (q < 2) { k.use(M.strap); for (const y of [7.18, 7.42]) k.at({ p: [0, y, 0] }, () => k.lathe([[0.090, -0.03], [0.096, -0.03], [0.096, 0.03], [0.090, 0.03]], n)); } });
 // ---- lamps
 const steel = (k, h, r0, r1, m = GREY) => { const n = round(k.q); worn(k, 0.6, '#6f6a60'); k.use(m).lathe([[r0, -0.5], [r0, 0.02], ...(k.q ? [] : [[lerp(r0, r1, 0.05), h * 0.05], [lerp(r0, r1, 0.2), h * 0.2], [lerp(r0, r1, 0.5), h * 0.5]]), [r1, h - 0.03], [r1 + 0.004, h - 0.03], [r1 + 0.004, h], [r1 * 0.6, h + 0.025], [0, h + 0.03]], n, { crease: 0.4 }); k.fx = null; flange(k, r0, m); if (k.q < 2) k.use(m).at({ r: [0, PI, 0] }, () => k.bx(0.11, 0.22, 0.02, 0, 0.55, r0 * 0.94, k.q ? 0 : 0.005)); };
 def('lamp_twin', FAR, k => { steel(k, 9.7, 0.13, 0.068); for (const s of [0, PI]) k.at({ r: [0, s, 0] }, () => toRoad(k, () => arm(k, GREY, { y: 8.95, r0: 0.07, reach: 2.0, slope: 46, head: led, drop: 0.9 }))); });

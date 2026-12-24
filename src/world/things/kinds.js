@@ -18,9 +18,11 @@ export const KINDS = [
   { name: 'pole_light', size: 2, label: 'Utility pole', r: 0.2, h: 10.8, arm: 2.6 },
   { name: 'pole_plain', size: 2, label: 'Utility pole', r: 0.2, h: 11.4 },
   { name: 'pole_transformer', size: 2, label: 'Utility pole', r: 0.2, h: 12.0 },
+  { name: 'pole_trolley', size: 0, label: 'Pole for the trolley wires', r: 0.14, h: 8.4 },
   // signals and signs
   { name: 'signal_post', size: 0, label: 'Traffic signal', r: 0.12, h: 4.4 },
   { name: 'signal_head', size: 0, label: 'Traffic signal', r: 0.2, h: 1.1 },
+  { name: 'signal_hung', size: 0, label: 'Traffic signal', r: 0.2, h: 1.1 },
   { name: 'walk_head', size: 0, label: 'Walk signal', r: 0.2, h: 0.5 },
   { name: 'signal_arm5', size: 1, label: 'Traffic signal', r: 0.16, h: 7.2, arm: 5.1 },
   { name: 'signal_arm7', size: 1, label: 'Traffic signal', r: 0.16, h: 7.2, arm: 7.1 },
