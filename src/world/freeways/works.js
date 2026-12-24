@@ -5,11 +5,12 @@
 //   col    post: square steel post on a plinth · round · rect · oct: with cut corners; a, b: half its size along and across the road
 //   cap    steel or drop: a beam below the girders, cw wide and ch deep · flush: hidden in the deck
 //   one    decks up to this width stand on single columns; every: distance between columns across; inset: of the outer ones from the deck's edge
-//   wall   which parapet (WALLS); coat: paint of the steel; tone: of the concrete
+//   wall   which parapet (WALLS), with ground: true also where the road lies on the ground; coat: paint of the steel; tone: of the concrete
 export const COAT = { none: 0, mint: 1, slate: 2, green: 3 }, TONE = { grey: 0, warm: 1, pale: 2, dark: 3 };
 // Parapets as the laser sees them, points of thousands of metres laid over each other: [outward, up] in metres from the measured edge.
 //   in    the side towards the road, from its foot to the top; out: from the top down the outside, over the ledge that some have, to the lowest edge of the fascia
 //   tall  the height it is drawn for (measured stretches that differ are stretched to theirs); pipe: [outward, up, radius] of a steel pipe on posts, every so many metres
+//   bars: [outward, up, half its size] of square steel rails, painted red, on posts every so many metres; they stand on kerbs, also where the road lies on the ground and in tunnels
 //   cast  1: with rows of recesses on the outside, 2: scored every two metres
 export const WALLS = {
   jersey: { tall: 0.81, in: [[-0.41, 0], [-0.39, 0.08], [-0.17, 0.33], [-0.04, 0.81]], out: [[0.21, 0.81], [0.24, 0.02], [0.62, 0], [0.62, -0.42]] },
@@ -19,6 +20,7 @@ export const WALLS = {
   steep: { tall: 0.90, in: [[-0.16, 0], [0.0, 0.90]], out: [[0.31, 0.90], [0.33, -0.50]] },
   low: { tall: 0.47, in: [[-0.09, 0], [0.05, 0.47]], out: [[0.27, 0.47], [0.62, 0.02], [0.64, -0.40]] },
   sloped: { tall: 0.80, in: [[-0.13, 0], [-0.02, 0.80]], out: [[0.21, 0.80], [0.36, 0.25], [0.60, 0.02], [0.78, -0.25], [0.80, -0.55]] },
+  presidio: { tall: 0.80, in: [[-0.20, 0], [-0.17, 0.27]], out: [[0.22, 0.27], [0.36, 0.22], [0.60, 0.02], [0.78, -0.25], [0.80, -0.55]], bars: [[-0.04, 0.745, 0.085], [-0.04, 0.500, 0.065]], post: 2.44 },
   high: { tall: 1.08, in: [[0, 0], [0.06, 1.08]], out: [[0.50, 1.08], [0.56, 0], [0.74, -0.20], [0.76, -0.50]] },
   walk: { tall: 1.12, in: [[-0.44, 0], [-0.40, 0.21], [-0.06, 0.24], [-0.02, 0.62]], out: [[0.27, 0.62], [0.30, -0.04], [0.68, -0.06], [0.68, -0.45]], pipe: [0.12, 1.09, 0.055], post: 2.44 }
 };
@@ -32,8 +34,8 @@ export const WORKS = [
   { id: 'box71', wall: 'batter', under: 'box', deep: 1.75, span: 31, most: 51, col: 'round', a: 0.88, b: 0.88, cap: 'flush', one: 12.5, every: 9.5, inset: 3.8, tone: TONE.grey },
   { id: 'box65', wall: 'old', under: 'box', deep: 1.65, span: 28, most: 41, col: 'rect', a: 0.8, b: 1.15, cap: 'flush', one: 12.5, every: 10, inset: 3.6, tone: TONE.dark },
   { id: 'box74', wall: 'walk', under: 'box', deep: 1.4, span: 28, most: 43, col: 'round', a: 0.76, b: 0.76, cap: 'flush', one: 13, every: 7.5, inset: 3.4, tone: TONE.grey },
-  { id: 'box15', wall: 'sloped', under: 'box', deep: 3.0, slope: 0.7, span: 68, most: 86, col: 'oct', a: 1.1, b: 1.9, cap: 'flush', one: 26, every: 12, inset: 5.5, tone: TONE.pale },
-  { id: 'slab15', wall: 'sloped', under: 'slab', deep: 0.85, span: 18, most: 28, col: 'round', a: 0.46, b: 0.46, cap: 'flush', one: 5, every: 4.4, inset: 1.9, tone: TONE.pale },
+  { id: 'box15', wall: 'presidio', ground: true, under: 'box', deep: 3.0, slope: 0.7, span: 68, most: 86, col: 'oct', a: 1.1, b: 1.9, cap: 'flush', one: 26, every: 12, inset: 5.5, tone: TONE.pale },
+  { id: 'slab15', wall: 'presidio', ground: true, under: 'slab', deep: 0.85, span: 18, most: 28, col: 'round', a: 0.46, b: 0.46, cap: 'flush', one: 5, every: 4.4, inset: 1.9, tone: TONE.pale },
   { id: 'slab70', wall: 'jersey', under: 'slab', deep: 0.55, span: 9.1, most: 13, col: 'round', a: 0.24, b: 0.24, cap: 'drop', cw: 0.9, ch: 0.75, one: 3, every: 3.0, inset: 1.2, tone: TONE.grey },
   { id: 'tee39', wall: 'sloped', under: 'tee', deep: 1.25, gap: 2.35, span: 15.4, most: 20, col: 'rect', a: 0.42, b: 0.42, cap: 'drop', cw: 0.8, ch: 0.8, one: 4, every: 4.4, inset: 1.6, tone: TONE.warm },
   { id: 'plate54', wall: 'old', under: 'slab', deep: 0.95, span: 17, most: 32, col: 'round', a: 0.42, b: 0.42, cap: 'flush', one: 5, every: 5.0, inset: 2.2, tone: TONE.grey },

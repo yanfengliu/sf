@@ -26,5 +26,5 @@ export function open(items) {
   const [head] = items, D = Object.fromEntries(Object.keys(head.data).map(k => [k, head.data[k].array])), roads = head.roads.map(m => m && new Road(m, D)); for (const r of roads) if (r) r.bents = [];
   // Bents: where the columns stand; l: metres beside the line, foot: the ground there, cap: the ends of the beam across.
   const { bi, bs, bl } = D; for (let i = 0, q = 0; i * 4 < bi.length; i++) { const [road, work, n, how] = bi.subarray(i * 4, i * 4 + 4), [s, deep, ch, c0, c1] = bs.subarray(i * 5, i * 5 + 5), l = [], foot = []; for (let k = 0; k < n; k++, q += 2) { l.push(bl[q]); foot.push(bl[q + 1]); } roads[road].bents.push({ s, work, deep, ch, l, foot, cap: how & 1 ? [c0, c1] : null, hung: !!(how & 2) }); }
-  return { D, roads, lines: head.lines, ends: head.ends, gear: head.gear ?? [], total: head.total };
+  return { D, roads, lines: head.lines, ends: head.ends, tubes: head.tubes ?? [], gear: head.gear ?? [], total: head.total };
 }

@@ -17,12 +17,12 @@ export function walls(F) {
       if (k < r.n && k > j && k - j < 4 && H[k] === v) { let ok = true; for (let q = j; q < k; q++) if (D.ek[at(q)] === EDGE.seam || D.stand[r.first + q] & 6) ok = false; if (ok) { for (let q = j; q < k; q++) { H[q] = v; T[q] = T[j - 1] + (T[k] - T[j - 1]) * (q - j + 1) / (k - j + 1); } continue; } }
       if (j - i < most) H.fill(0, i, j); i = j;
     }
-    // tops run evenly; a wall that holds a slope begins as low as the barrier in front of it
+    // tops run evenly; a wall that holds a slope begins as low as the barrier in front of it, unless it comes out of a tunnel
     for (let i = 0; i < r.n;) {
       const v = H[i]; if (!v) { i++; continue; } let j = i; while (j < r.n && H[j] === v) j++; for (let q = i; q < j; q++) hold[at(q)] = v;
       if (v !== 2) {
-        const m = []; for (let q = i; q < j; q++) { const l = []; for (let k = Math.max(i, q - 3); k <= Math.min(j - 1, q + 3); k++) l.push(T[k]); l.sort((a, b) => a - b); m.push(l[l.length >> 1]); }
-        for (let q = i; q < j; q++) { let s = 0, n = 0; for (let k = Math.max(i, q - 2); k <= Math.min(j - 1, q + 2); k++) { s += m[k - i]; n++; } let t = s / n; if (v === 1) t = Math.min(t, 0.95 + 0.5 * EVERY * Math.min(i > 0 ? q - i : 99, j < r.n ? j - 1 - q : 99)); high[at(q)] = t; }
+        const m = [], free = k => k >= 0 && k < r.n && !(D.stand[r.first + k] & 2); for (let q = i; q < j; q++) { const l = []; for (let k = Math.max(i, q - 3); k <= Math.min(j - 1, q + 3); k++) l.push(T[k]); l.sort((a, b) => a - b); m.push(l[l.length >> 1]); }
+        for (let q = i; q < j; q++) { let s = 0, n = 0; for (let k = Math.max(i, q - 2); k <= Math.min(j - 1, q + 2); k++) { s += m[k - i]; n++; } let t = s / n; if (v === 1) t = Math.max(Math.min(t, 0.95 + 0.5 * EVERY * Math.min(free(i - 1) ? q - i : 99, free(j) ? j - 1 - q : 99)), bank(q) - 0.7); high[at(q)] = t; }
       }
       i = j;
     }
