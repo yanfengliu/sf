@@ -53,18 +53,22 @@ export function inset(loops, thick) {
       const on = V.indexOf('on'); if (on >= 0) { const f = E[(on + n - 1) % n], e = E[on], d = (e.p[0] - f.p[0]) * -f.t[1] + (e.p[1] - f.p[1]) * f.t[0]; if (Math.abs(d) < 60 || Math.min(e.l, f.l) < 300) { const k = f.l >= e.l ? f : e; k.l = e.l + f.l; E.splice(E.indexOf(k === f ? e : f), 1); } else E.splice(on, 0, { t: d > 0 ? [-f.t[1], f.t[0]] : [f.t[1], -f.t[0]], l: Math.abs(d), w: 0, p: e.p.slice() }); continue; }
       let worst = -1, w = 0; for (let i = 0; i < n; i++) { const a = V[i], b = V[(i + 1) % n], s = (b[0] - a[0]) * E[i].t[0] + (b[1] - a[1]) * E[i].t[1]; if (s < 0.5 && (worst < 0 || s < w)) { w = s; worst = i; } } if (worst >= 0) { E.splice(worst, 1); continue; }
       res.push(V.map(q => [Math.round(q[0]), Math.round(q[1])])); ok = true; break;
-    } if (!ok && area([p0]) > 0) return null;
-  } return mend(res.map(tidy).filter(p => p.length > 2), loops);
+    } if (!ok && area([p0]) > 0.3) return null; // a chip that small just goes
+  } return mend(res.map(tidy).filter(p => p.length > 2));
 }
 // Loops that cross themselves or each other, as they do after moving the walls of a narrow neck: cut at the crossings and tied anew; what is turned inside out drops away.
-export function mend(loops, was = loops) { let q = loops; for (let i = 0; i < 4 && q.length && crossed(q); i++) q = untangle(q, was); return q; }
-function untangle(loops, was) {
-  const E = edgesOf(loops), at = E.map(() => []); for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) { const [ax, az, bx, bz] = E[i], [cx, cz, dx, dz] = E[j], ux = bx - ax, uz = bz - az, vx = dx - cx, vz = dz - cz, d = ux * vz - uz * vx; if (Math.abs(d) < 1e-6) continue; const s = ((cx - ax) * vz - (cz - az) * vx) / d, t = ((cx - ax) * uz - (cz - az) * ux) / d; if (s <= 0 || s >= 1 || t <= 0 || t >= 1) continue; const p = [Math.round(ax + ux * s), Math.round(az + uz * s)]; at[i].push([s, p]); at[j].push([t, p]); }
-  const cutUp = E.flatMap(([ax, az, bx, bz], i) => { const pts = [[ax, az], ...at[i].sort((a, b) => a[0] - b[0]).map(q => q[1]), [bx, bz]]; return pts.slice(1).map((q, k) => [...pts[k], ...q]); });
-  const holes = was.filter(p => area([p]) < 0).map(p => p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0])), all = sew(cutUp); return all.filter(p => { const a = area([p]); return a > 0.5 || a < -0.5 && holes.some(h => holds([p], h[0], h[1])); });
+export function mend(loops) { return loops.length && crossed(loops) ? clean(loops) : loops; }
+// What loops that lie across each other enclose together: every edge is cut where it meets another one, and only those stay that have the shape on one side alone. A place belongs to the shape when more loops run round it to the left than to the right, so holes and what is turned inside out drop out by themselves.
+export function clean(loops, least = 0.3) {
+  const E = edgesOf(loops).filter(e => e[0] !== e[2] || e[1] !== e[3]), n = E.length, at = E.map(() => []), on = (i, x, z) => { const [ax, az, bx, bz] = E[i], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, k = ((x - ax) * dx + (z - az) * dz) / L; if (k > 0 && k < 1 && Math.abs((x - ax) * dz - (z - az) * dx) < 0.6 * Math.sqrt(L) && (x !== ax || z !== az) && (x !== bx || z !== bz)) at[i].push([k, [x, z]]); };
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const [ax, az, bx, bz] = E[i], [cx, cz, dx, dz] = E[j]; if (Math.max(ax, bx) + 1 < Math.min(cx, dx) || Math.max(cx, dx) + 1 < Math.min(ax, bx) || Math.max(az, bz) + 1 < Math.min(cz, dz) || Math.max(cz, dz) + 1 < Math.min(az, bz)) continue; on(i, cx, cz); on(i, dx, dz); on(j, ax, az); on(j, bx, bz); const ux = bx - ax, uz = bz - az, vx = dx - cx, vz = dz - cz, d = ux * vz - uz * vx; if (Math.abs(d) < 1e-6) continue; const s = ((cx - ax) * vz - (cz - az) * vx) / d, t = ((cx - ax) * uz - (cz - az) * ux) / d; if (s <= 0 || s >= 1 || t <= 0 || t >= 1) continue; const p = [Math.round(ax + ux * s), Math.round(az + uz * s)]; at[i].push([s, p]); at[j].push([t, p]); }
+  const seg = new Map(); E.forEach(([ax, az, bx, bz], i) => { let p = [ax, az]; for (const q of [...at[i].sort((u, v) => u[0] - v[0]).map(u => u[1]), [bx, bz]]) { if (q[0] === p[0] && q[1] === p[1]) continue; const f = p[0] < q[0] || p[0] === q[0] && p[1] < q[1], u = f ? p : q, v = f ? q : p, k = key(u) + ':' + key(v), o = seg.get(k); if (o) o[2] += f ? 1 : -1; else seg.set(k, [u, v, f ? 1 : -1]); p = q; } });
+  const S = [...seg.values()].filter(q => q[2]), round = (x, z) => { let w = 0; for (const [u, v, m] of S) if ((u[1] > z) !== (v[1] > z) && u[0] + (z - u[1]) * (v[0] - u[0]) / (v[1] - u[1]) > x) w += v[1] > u[1] ? m : -m; return w; };
+  const keep = []; for (const [u, v, m] of S) { const l = Math.hypot(v[0] - u[0], v[1] - u[1]), nx = -(v[1] - u[1]) / l * 0.23, nz = (v[0] - u[0]) / l * 0.23, x = (u[0] + v[0]) / 2, z = (u[1] + v[1]) / 2, right = round(x - nx, z - nz), left = right + m; if (left > 0 && right <= 0) keep.push([...u, ...v]); else if (right > 0 && left <= 0) keep.push([...v, ...u]); }
+  return sew(keep).filter(p => Math.abs(area([p])) > least);
 }
-// What is left of a shape without a loop that may lie across its border at any angle.
-export const less = (loops, p) => untangle([...loops, area([p]) > 0 ? p.slice().reverse() : p], loops);
+// What is left of a shape without a loop that may lie across its border at any angle, and a shape together with one.
+export const less = (loops, p) => clean([...loops, area([p]) > 0 ? p.slice().reverse() : p]), fuse = (loops, p) => clean([...loops, area([p]) > 0 ? p : p.slice().reverse()]);
 // What lies deeper than d behind every wall. Slower than inset(), but it holds where whole wings and necks of the shape vanish.
 function shrink(loops, d) {
   let s = loops, slant = false; for (const p of loops) for (let i = 0, n = p.length; i < n && s.length; i++) {

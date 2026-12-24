@@ -1,4 +1,4 @@
-// Test stage for the insides: /stage.html?asset=interiors&id=811&t=13. One house with its real rooms, seen from the street and from the two best places in each room (views r12, r12b).
+// Test stage for the insides: /stage.html?asset=interiors&id=811&t=13. One house with its real rooms, seen from the street, from the two best places in each room (views r12, r12b), from the street door inwards and back towards it (in, out).
 //   rooms=3,4,5  only these rooms   floor=1  only this floor   lod=1  level of detail   bare  no house around the rooms   real  levels by distance and painted panes far away, as in the city; else every room is there at once
 import * as THREE from 'three';
 import { unpack } from '../pack.js';
@@ -9,6 +9,7 @@ import { openings } from '../buildings/openings.js';
 import { shopTable } from '../buildings/shops.js';
 import { layout } from './inside.js';
 import { rooms } from './cell.js';
+import { floorAt, free } from './stoop.js';
 import { paneOf } from './sides.js';
 import { Interiors } from './index.js';
 
@@ -25,6 +26,9 @@ export async function stage(sf, engine) {
   sf.rooms = list.map(q => ({ id: q.id, k: q.k, name: q.name, home: q.home, wins: q.wins.length, area: +L.W.get(q.id).area.toFixed(1) }));
   const c = Math.cos(r.a), s = Math.sin(r.a), W = (x, z) => { const [u, v] = L.P.S.house(x, z); return [u * c + v * s, -u * s + v * c]; }; sf.views = {};
   for (const q of list) sights(L, q.id).forEach(([x, z, dx, dz], i) => { const y = r.y + L.P.zones[q.id].y, l = W(x + dx * 3000, z + dz * 3000); sf.views['r' + q.id + ['', 'b'][i]] = { at: W(x, z), y: y + 1.5, look: [l[0], y + 1.12, l[1]], fov: 64, inside: true }; });
+  const way = L.P.doors.find(d => d.kind === 'street' && !d.garden && d.b < 0); if (way) { // behind the street door: along the steps if there are any
+    const z = L.P.zones[way.a], q = z.step, m = [(way.p[0] + way.q[0]) / 2, (way.p[1] + way.q[1]) / 2], n = q ? (q.side ? [-q.side, 0] : [0, 1]) : Math.abs(way.q[0] - way.p[0]) > Math.abs(way.q[1] - way.p[1]) ? [0, 1] : [Math.sign(z.b[0] + z.b[2] - 2 * m[0]) || 1, 0], o = q ? (q.side ? [q.at, q.c] : [q.c, q.at]) : m, at = v => [o[0] + n[0] * v, o[1] + n[1] * v], w = n[0] ? 0 : 1, f = free(L.W.get(z.id).loops, at(300)[1 - w], w, at(300)[w]), far = f ? Math.min(6500, Math.abs((n[w] > 0 ? f[1] : f[0]) - o[w])) : 2500, eye = (v, u, h) => { const [x, y] = at(v), l = W(...at(u)); return { at: W(x, y), y: r.y + floorAt(z, x, y) + 1.52, look: [l[0], r.y + floorAt(z, ...at(u)) + h, l[1]], fov: 68, inside: true }; };
+    sf.views.in = eye(250, Math.min(far, 3800), 0.9); sf.views.out = eye(Math.max(900, far - 350), 100, 1.05); }
   const D = L.P.doors.find(d => d.kind === 'front' || d.kind === 'street') ?? L.P.doors[0], dp = D && W(...D.p), far = dp ? Math.hypot(...dp) || 1 : 1, dir = dp ? [dp[0] / far, dp[1] / far] : [0, 1]; for (const [n, m, h, look] of [['street', 13, 1.7, 4.2], ['close', 6, 1.7, 2.4], ['high', 16, 9, 5]]) sf.views[n] = { at: [dir[0] * (far + m), dir[1] * (far + m)], y: h, look: [dir[0] * far * 0.6, look, dir[1] * far * 0.6], fov: 50 };
   const last = engine.pFinal, G = last.uniforms.uGrade.value, col = G.y, K = engine.exposure.uKey.value, glare = K.z, WB = last.uniforms.uWB.value, draw = last.render.bind(last); last.render = (...a) => { const q = it.open && it.at(engine.camera.position), c = q && it.camera(q); G.y = c ? c.colour : col; K.z = glare; if (c) { [K.y, K.z, K.w] = c.key; engine.picture(c.contrast); if (WB.y > 0.05) WB.set(WB.x * c.wb[0], WB.y * c.wb[1], WB.z * c.wb[2]); } draw(...a); }; // the engine sets its exposure anew in every frame, so a room's own values take their place right before the last pass
   await it.settle(real ? { x: 0, y: 3, z: 40 } : { x: 0, y: 3, z: 0 }, 4); if (real) await turns(engine).open(); sf.tick = () => it.update(engine.camera.position); sf.settle = async () => { engine.sky.update(); await it.settle(engine.camera.position, 24); };
