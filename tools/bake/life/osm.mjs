@@ -3,7 +3,7 @@
 //   routes.json  lines of every operator: { t, stops: [{ x, z, name, role }], line: [[x, z], ...] }
 // node tools/bake/life/osm.mjs
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
-import { RAW, WORK, toLocal } from '../../data/lib.mjs';
+import { RAW, WORK, toLocal } from '../../data/lib.mjs'; import { ready } from '../../data/names.mjs'; import { clean } from '../../data/sets/osm.mjs';
 const OUT = path.join(WORK, 'life'), T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6) + ' s ', ...a);
 
 // Protocol buffers, only as far as the format needs them.
@@ -60,10 +60,10 @@ save('corners.json', [...nodeTags].filter(([, t]) => /^(traffic_signals|stop|cro
 // Whatever has a use.
 const USE = ['amenity', 'shop', 'tourism', 'leisure', 'office', 'craft', 'healthcare', 'club', 'historic', 'sport', 'public_transport', 'railway', 'aeroway', 'landuse', 'social_facility', 'emergency', 'man_made'], SKIP = /^(bench|waste_basket|fire_hydrant|bicycle_parking|vending_machine|recycling|drinking_water|parking_space|parking_entrance|parking|street_lamp|surveillance|swimming_pool|pitch|garden|artwork|information|telephone|post_box|crossing|level_crossing|switch|signal|tram_crossing|milestone|buffer_stop|construction|residential|grass|commercial|retail|industrial|railway|brownfield|greenfield|flagpole|mast|tower|monitoring_well|phone|picnic_table|bbq|toilets|loading_dock|platform|stop_position)$/;
 const useful = t => USE.some(k => t[k] && !SKIP.test(t[k])) || (t.amenity === 'parking' || t.amenity === 'toilets') && t.name || t.leisure === 'pitch' && t.name || t.tourism === 'artwork' && t.name && false;
-const places = [];
-for (const [id, t] of nodeTags) if (useful(t)) { const q = local(id); if (inCity(q)) places.push({ id: 'n' + id, t, x: q[0], z: q[1], a: 0 }); }
-for (const [id, w] of ways) if (useful(w.t)) { const p = line(w.r); if (p.length > 2 && inCity(p[0])) { const [x, z] = middle(p); places.push({ id: 'w' + id, t: w.t, x, z, a: Math.round(area(p)) }); } }
-for (const [id, r] of rels) if (useful(r.t) && r.t.type === 'multipolygon') { const p = r.m.filter(m => m.kind === 1 && m.role !== 'inner' && ways.has(m.id)).map(m => line(ways.get(m.id).r)).sort((a, b) => b.length - a.length)[0]; if (p?.length > 2 && inCity(p[0])) { const [x, z] = middle(p); places.push({ id: 'r' + id, t: r.t, x, z, a: Math.round(area(p)) }); } }
+const places = []; await ready(); // names of private persons stay out: where one is held back, the tag name:held says so
+for (const [id, t] of nodeTags) if (useful(t)) { const q = local(id); if (inCity(q)) places.push({ id: 'n' + id, t: clean(t), x: q[0], z: q[1], a: 0 }); }
+for (const [id, w] of ways) if (useful(w.t)) { const p = line(w.r); if (p.length > 2 && inCity(p[0])) { const [x, z] = middle(p); places.push({ id: 'w' + id, t: clean(w.t), x, z, a: Math.round(area(p)) }); } }
+for (const [id, r] of rels) if (useful(r.t) && r.t.type === 'multipolygon') { const p = r.m.filter(m => m.kind === 1 && m.role !== 'inner' && ways.has(m.id)).map(m => line(ways.get(m.id).r)).sort((a, b) => b.length - a.length)[0]; if (p?.length > 2 && inCity(p[0])) { const [x, z] = middle(p); places.push({ id: 'r' + id, t: clean(r.t), x, z, a: Math.round(area(p)) }); } }
 save('osmplaces.json', places);
 
 // Lines of buses, streetcars, cable cars, trains and ferries.

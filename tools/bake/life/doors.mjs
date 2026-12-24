@@ -1,0 +1,27 @@
+// Where people come out of the houses of a sheet and go in: the doors as the page draws them.
+//   const d = await doors('J3')            → [{ house: { x, z, rec: number of the record or -1 }, kind: 'home' | 'shop' | 'lobby' | 'garage', name (of the shop), x, z (middle of the leaf), out: [dx, dz] (away from the house), y (height of the sill), foot (of the house) }]
+//   const near = finder(d)                 near(x, z, { kind, name, rec, reach }) → the door that suits best, or null
+import fs from 'node:fs'; import path from 'node:path'; import { ROOT } from '../../data/lib.mjs'; import { unpack } from '../pack.mjs'; import { boxOf } from '../../../src/world/sheets.js'; import { openings } from '../../../src/world/buildings/openings.js'; import { openShops } from '../../../src/world/buildings/shops.js';
+const WORLD = path.join(ROOT, 'public/world'), read = async f => unpack(fs.readFileSync(path.join(WORLD, f)));
+export async function doors(sheet) {
+  const B = boxOf(sheet), shops = openShops(await read('shops.bin')), out = [], M = 20, inside = (x, z) => x > B[0] - M && x < B[2] + M && z > B[1] - M && z < B[3] + M;
+  const add = (r, rec) => {
+    const c = Math.cos(r.a), s = Math.sin(r.a), [ox, oz] = r.o; if (!inside(ox, oz)) return; let L; try { L = openings(r); } catch { return; } const house = { x: ox, z: oz, rec };
+    for (const d of L) { if (d.kind !== 'door' && d.kind !== 'garage' || d.over) continue; const u = (d.a[0] + d.b[0]) / 2, v = (d.a[1] + d.b[1]) / 2; out.push({ house, kind: d.kind === 'garage' ? 'garage' : d.lobby ? 'lobby' : d.door === 'shop' ? 'shop' : 'home', name: d.name ?? '', x: ox + u * c + v * s, z: oz - u * s + v * c, out: [d.n[0] * c + d.n[1] * s, -d.n[0] * s + d.n[1] * c], y: r.y + (d.floor ?? d.y0), foot: r.y }); }
+  };
+  if (sheet === 'J3') { const list = (await read('buildings.bin'))[0].list; let k = 0; for (const r of list) { if (r.gone) continue; const own = shops.hero.get(k++); add(own ? { ...r, shops: own } : r, r.id); } }
+  else {
+    const { SECTIONS, centre, recordOf, sampler, unfold } = await import('../../../src/world/town/record.js'), at = sampler(await read('land.bin'));
+    for (let s = 0; s < SECTIONS; s++) { const T = unfold((await read(`homes/${s}.bin`))[0]); for (let i = 0; i < T.n; i++) { if (!inside(...centre(T, i))) continue; const r = recordOf(T, T.from + i, at), own = shops.city.get(T.from + i); add(own ? { ...r, shops: own } : r, -1); } }
+  }
+  return out;
+}
+const plain = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+export function finder(list) {
+  const C = 20, grid = new Map(), key = (x, z) => Math.floor(x / C) * 65536 + Math.floor(z / C); for (const d of list) { const k = key(d.x, d.z), l = grid.get(k); if (l) l.push(d); else grid.set(k, [d]); }
+  return (x, z, { kind = null, name = '', rec = -1, reach = 40 } = {}) => {
+    let best = null, low = reach; const R = Math.ceil(reach / C), i = Math.floor(x / C), j = Math.floor(z / C), want = plain(name); for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (const d of grid.get((i + a) * 65536 + j + b) ?? []) {
+      if (d.kind === 'garage' ? kind !== 'garage' : kind === 'garage') continue; if (rec >= 0 && d.house.rec >= 0 && d.house.rec !== rec) continue; let v = Math.hypot(d.x - x, d.z - z); if (want && d.name && plain(d.name) === want) v -= 60; else if (kind && d.kind !== kind) v += kind === 'home' ? 25 : 12; if (v < low) { low = v; best = d; }
+    } return best;
+  };
+}

@@ -28,7 +28,7 @@
     {"name":"In-N-Out Burger","near":[90,-696],"size":3.4,"seats":90},
     {"name":"Trader Joe's","near":[504,-445],"size":1.7},
     {"name":"Buena Vista","size":3,"seats":90,"called":"the Buena Vista","hours":"Mo-Th 09:00-23:00; Fr 09:00-24:00; Sa 08:00-24:00; Su 08:00-23:00"},
-    {"name":"Gary Danko","size":1.7,"seats":75,"level":3,"hours":"Mo,We-Su 17:00-22:00"},
+    {"name": "", "held": true, "kind": "restaurant", "near": [-93, -478],"size":1.7,"seats":75,"level":3,"hours":"Mo,We-Su 17:00-22:00"},
     {"name":"Boudin Bakery & Museum","size":3.4,"seats":220,"hours":"Mo-Th,Su 08:00-21:00; Fr-Sa 08:00-22:00"},
     {"name":"Golden Gate Bridge","at":[-4884,-690],"kind":"sight"},
     {"name":"Portsmouth Square","add":true,"near":[1253,730],"kind":"park","hours":"Mo-Su 05:00-24:00"},
