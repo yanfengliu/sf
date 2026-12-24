@@ -9,6 +9,7 @@ const jobs = {
   dem_hero: [DEM, -420, -900, 620, 420, 1, 1400], dem_city: [DEM, -9600, -3600, 5760, 11760, 7.5, 1024], dem_bay: [DEM, -32000, -32000, 32000, 28000, 40, 500], dem_alcatraz: [DEM, -700, -3200, 200, -2400, 1, 1400],
   dem_angel: [DEM, -7200, -12000, 2400, -3600, 6, 1400], dem_ybi: [DEM, 4200, -4200, 8400, 600, 6, 1400], // Angel Island, Tiburon and Sausalito; Treasure Island and Yerba Buena
   naip_hero: [NAIP, -420, -900, 620, 420, 0.3, 2000], naip_near: [NAIP, -1536, -2048, 1536, 1024, 0.75, 1024], naip_city: [NAIP, -9600, -3600, 5760, 11760, 1.875, 2048], naip_bay: [NAIP, -32000, -32000, 32000, 28000, 16, 2048], naip_alcatraz: [NAIP, -700, -3200, 200, -2400, 0.3, 3000],
+  dem_gate: [DEM, -7600, -5000, -4000, -200, 2, 1200], naip_gate: [NAIP, -7600, -5000, -4000, -200, 1, 1800], nir_gate: [NAIP, -7600, -5000, -4000, -200, 1, 1800, '3,0,1'], // both ends of the Golden Gate Bridge, whose cliffs one sees from near
   naip_angel: [NAIP, -7200, -12000, 2400, -3600, 2, 2000], naip_ybi: [NAIP, 4200, -4200, 8400, 600, 2, 2100],
   // Near-infrared, red, green: leaves are bright in the infrared, shadow and asphalt are not. Tells plants from everything else.
   nir_hero: [NAIP, -420, -900, 620, 420, 0.3, 2000, '3,0,1'],
