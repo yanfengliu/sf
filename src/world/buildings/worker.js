@@ -2,9 +2,10 @@ import { unpack } from '../pack.js';
 import { build } from './house.js';
 import { merge } from './merge.js';
 import { ballOf, level } from './near.js';
+import { marker } from '../regions.js';
 // Builds houses off the main thread, one of a few helpers. It fetches the records itself, so it can begin before the page knows them.
 // { part, of, from }: the light version of its share of all houses, then its share of those around the place where the visit starts. { i, lod }: one house.
-let recs = null, ready = null; const file = async () => { const r = await fetch('/world/buildings.bin'); if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error('buildings.bin is missing'); recs = (await unpack(await r.arrayBuffer()))[0].list.filter(h => !h.gone); };
+let recs = null, ready = null; const file = async () => { const r = await fetch('/world/buildings.bin'); if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error('buildings.bin is missing'); const mark = await marker(); recs = (await unpack(await r.arrayBuffer()))[0].list.filter(h => !h.gone).map(mark); };
 const send = (o, g) => postMessage({ ...o, g }, Object.values(g).filter(ArrayBuffer.isView).map(a => a.buffer)), one = (i, lod) => { const { pos, nor, col, uv, sd, idx } = build(recs[i], lod); send({ i, lod }, { pos, nor, col, uv, sd, idx }); };
 onmessage = async ({ data: d }) => {
   try {

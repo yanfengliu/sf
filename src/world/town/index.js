@@ -3,6 +3,7 @@ import { ACROSS, CELL, SECTIONS, centre, join, part, recordOf, sampler } from '.
 import { town, townMaterial } from './material.js';
 import { houseMaterial } from '../buildings/material.js';
 import { Tiles, Pages, dataTexture, release, spend } from '../../engine/batch.js';
+import { marker } from '../regions.js';
 
 // The rest of San Francisco: 150,000 houses. From afar each is a handful of walls with its front drawn by the shader; around the camera whole blocks are built in full by a few workers,
 // with the same generator as the detailed streets, and the nearest houses down to their door handles.
@@ -15,7 +16,7 @@ export class Town {
   constructor() { Object.assign(this, { zoom: 1, held: new Map(), asked: new Map(), ready: [], at: new Map(), shapes: new Map(), names: null }); const K = this.K = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 2)); this.workers = Array.from({ length: K }, (_, k) => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.jobs = 0; w.first = new Promise((ok, no) => { w.onerror = e => no(new Error('town worker: ' + e.message)); w.onmessage = ({ data }) => data.error ? no(new Error('town worker: ' + data.error)) : ok(data); }); w.first.catch(() => {}); const cut = q => Math.floor(SECTIONS * q / K); w.postMessage({ sections: Array.from({ length: cut(k + 1) - cut(k) }, (_, j) => cut(k) + j) }); return w; }); }
   // grid: heights of the ground.
   async build(engine, grid) {
-    this.engine = engine; this.ground = sampler(grid); const parts = await Promise.all(this.workers.map(w => w.first)), T = this.T = join(parts.map(p => p.T)), runs = this.runs = parts.flatMap(p => p.runs); parts.flatMap(p => p.cells).forEach((k, r) => { if (!this.at.has(k)) this.at.set(k, []); this.at.get(k).push(r); });
+    this.engine = engine; this.ground = sampler(grid); marker().then(f => { this.mark = f; }); const parts = await Promise.all(this.workers.map(w => w.first)), T = this.T = join(parts.map(p => p.T)), runs = this.runs = parts.flatMap(p => p.runs); parts.flatMap(p => p.cells).forEach((k, r) => { if (!this.at.has(k)) this.at.set(k, []); this.at.get(k).push(r); });
     let nq = 0, ni = 0; for (const p of parts) { nq += p.quads.length / 4; ni += p.idx.length; } const Q = new Uint32Array(4096 * Math.ceil(nq / 4096) * 4), H = new Uint32Array(5120 * Math.ceil(T.n / 1024) * 4), I = new Uint32Array(ni), start = new Uint32Array(runs.length), count = new Uint32Array(runs.length), ball = this.ball = new Float32Array(runs.length * 4); let q = 0, i = 0, r = 0, h = 0;
     for (const p of parts) { Q.set(p.quads, q * 4); H.set(p.homes, h); h += p.homes.length; const v = q * 4; for (let j = 0; j < p.idx.length; j++) I[i + j] = p.idx[j] + v; for (let j = 0; j < p.start.length; j++) { start[r + j] = p.start[j] + i; count[r + j] = p.count[j]; } ball.set(p.ball, r * 4); q += p.quads.length / 4; i += p.idx.length; r += p.start.length; }
     const tex = (a, w) => spend(dataTexture(a, w, a.length / 4 / w, THREE.RGBAIntegerFormat, THREE.UnsignedIntType, 'RGBA32UI')); town.tQuad.value = tex(Q, 4096); town.tHome.value = tex(H, 5120);
@@ -62,5 +63,5 @@ export class Town {
     const T = this.T, out = [], m = 90, c = v => Math.floor(v / CELL); for (let b = c(z - m - T.z0); b <= c(z + w + m - T.z0); b++) for (let a = c(x - m - T.x0); a <= c(x + w + m - T.x0); a++) for (const r of (a >= 0 && a < ACROSS && this.at.get(b * ACROSS + a)) || []) for (let i = this.runs[r][0]; i < this.runs[r][1]; i++) { const o = this.shape(i); if (o.b[0] < x + w + 1 && o.b[2] > x - 1 && o.b[1] < z + w + 1 && o.b[3] > z - 1) out.push(o); } return out;
   }
   shape(i) { let o = this.shapes.get(i); if (o) return o; const T = this.T, [X, Z] = centre(T, i), p = [], b = [1e9, 1e9, -1e9, -1e9]; for (let s = T.start[i]; s < T.start[i + 1]; s++) { const x = X + T.p[s * 2] / 50, z = Z + T.p[s * 2 + 1] / 50; p.push([x, z]); b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z); } this.shapes.set(i, o = { p, b, top: T.y[i * 3 + 1] / 50, town: i }); return o; }
-  record(i) { const r = recordOf(this.T, i, this.ground), A = this.names; r.name = A?.data.no.array[i] ? `${A.data.no.array[i]} ${A.names[A.data.st.array[i]]}` : ''; return r; } // names: addresses.bin, which arrives last
+  record(i) { const r = recordOf(this.T, i, this.ground), A = this.names; this.mark?.(r); r.name ??= A?.data.no.array[i] ? `${A.data.no.array[i]} ${A.names[A.data.st.array[i]]}` : ''; return r; } // names: addresses.bin, which arrives last
 }

@@ -5,7 +5,7 @@ import { Kit, MAT, clamp, shade } from './kit.js';
 import { hyde } from './hyde.js';
 
 const T = { ...hyde };
-export const traced = (name, r, lod) => T[name](r, lod);
+export const traced = (name, r, lod) => (typeof name === 'function' ? name : T[name])(r, lod); // a function: from regions/<region>/houses.js
 
 // 1033 Lombard: salmon stucco, a tiled eave over three arched windows, a bay with its own tiled hat, a timber terrace on the roof.
 T.pink = (r, lod) => {

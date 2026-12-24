@@ -11,7 +11,8 @@ const area = p => { let a = 0; for (let i = 1; i + 1 < p.length; i++) a += (p[i]
 
 const TALL = 6; // from this many floors on, all sides have the front's windows in regular rows
 export function build(r, lod = 0) {
-  if (r.o2?.traced) return traced(r.o2.traced, r, lod); // modelled by hand from photographs
+  if (r.gone) return new Geo().finish(r.o, r.a, r.y); // a landmark stands here instead
+  if (r.o2?.traced) { const o = traced(r.o2.traced, r, lod); if (o) return o; } // modelled by hand from photographs
   const g = new Geo(), st = styleOf(r), R = rng(r.seed + 101), Q = rng(r.seed + 977), /* Q: details that only the closest version has, so that all versions agree on the rest */ n = r.ring.length, ring = r.ring;
   // ---- roof heights
   const roof = topOfHouse(r), { eu, ev, nu, at: roofAt, flat: flatAt } = roof;
