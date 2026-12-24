@@ -21,7 +21,7 @@ const pack332 = c => (c[0] >> 5) << 5 | (c[1] >> 5) << 2 | c[2] >> 6;
 /* op: { s0, s1, y0, y1, k, seed, cover, room } with k: dh (double hung), cas (casements), sl (slider), fx (fixed), tri (fixed centre with side sashes), arch
    w: { trim, trimCol, sashCol, depth, nx, ny, head, sill } */
 export function windowUnit(F, op, w, lod) {
-  const { s0, s1, y0, y1 } = op, g = F.g, r = w.depth, W = s1 - s0, H = y1 - y0, sd = op.seed; const col = w.sashCol; if (g.open) note(F, 'window', s0, s1, y0, y1, -r - 0.026, { cover: op.cover, room: op.room, seed: sd, frame: frameId(op, w), col });
+  const { s0, s1, y0, y1 } = op, g = F.g, r = w.depth, W = s1 - s0, H = y1 - y0, sd = op.seed; const col = w.sashCol; if (g.open) note(F, 'window', s0, s1, y0, y1, -r - 0.026, { cover: op.cover, room: Math.min(op.room, 5), seed: sd, frame: frameId(op, w), col, ...(op.room > 5 ? { late: op.room === 7 } : {}) });
   if (lod > 1) { const t = w.trim || 0, cs = (s0 + s1) / 2, cy = (y0 + y1) / 2, e = t ? t + 0.04 : 0; g.pen(MAT.WINDOW, w.trimCol, sd, op.cover | op.room << 3 | (t ? w.head > 1 ? 2 : 1 : 0) << 6, frameId(op, w), pack332(col)); F.front(s0 - e, s1 + e, y0 - (t || w.sill ? 0.07 : 0), y1 + (t ? t * 1.15 : 0), 0.015, (s, y) => [s - cs, y - cy, W / 2, H / 2]); return; }
   g.pen(w.revealMat ?? MAT.TRIM, w.revealCol || w.trimCol, sd); const ao = g.ao; g.ao = 0.82; F.reveal(s0, s1, y0, y1, -r - 0.05); g.ao = ao;
   if (w.trim) { // casing boards, sill and head

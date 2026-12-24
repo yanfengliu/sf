@@ -30,8 +30,8 @@ export const sampler = ({ x0, z0, res, W, H, a, k, b }) => (x, z) => { const fx 
 
 const SPECIAL = {
   [STYLE.SHED]: (R, y) => ({ kind: 'slab', wallMat: undefined, op: 'fx', winW: 2.6, winH: 1.3, sillH: 2.3, gap: 3.2 + R() * 4, fh: 4.4, gh: 4.2, cornice: 'coping', balcony: null, bays: 0, shed: 1, year: y }),
-  [STYLE.OFFICE]: (R, y) => y < 1950 ? { kind: 'apartment', winW: 1.25, winH: 2.0, gap: 0.95, sillH: 0.8, fh: 3.7, gh: 5.2, escape: false, bays: 0, shop: 1, year: y } : { kind: 'slab', op: 'fx', winW: 1.5 + R() * 1.2, winH: 1.7 + R() * 0.5, gap: 0.3 + R() * 0.8, sillH: 0.8, fh: 3.75, gh: 4.8, cornice: 'coping', balcony: null, bays: 0, shop: 1, year: y },
-  [STYLE.GLASS]: (R, y) => ({ kind: 'slab', op: 'fx', winW: 1.45, winH: 2.5 + R() * 0.7, gap: 0.10, sillH: 0.45, fh: 3.9, gh: 5.5, cornice: 'coping', balcony: null, bays: 0, shop: 1, curtain: 1, year: y, wall: ['5B6670', '3D4348', '8A929A', 'B9BDBE', '4A5A66', '6E6A62'][Math.floor(R() * 6)] }),
+  [STYLE.OFFICE]: (R, y) => y < 1950 ? { kind: 'apartment', winW: 1.25, winH: 2.0, gap: 0.95, sillH: 0.8, fh: 3.7, gh: 5.2, escape: false, bays: 0, shop: 1, late: true, year: y } : { kind: 'slab', op: 'fx', winW: 1.5 + R() * 1.2, winH: 1.7 + R() * 0.5, gap: 0.3 + R() * 0.8, sillH: 0.8, fh: 3.75, gh: 4.8, cornice: 'coping', balcony: null, bays: 0, shop: 1, late: true, year: y },
+  [STYLE.GLASS]: (R, y) => ({ kind: 'slab', op: 'fx', winW: 1.45, winH: 2.5 + R() * 0.7, gap: 0.10, sillH: 0.45, fh: 3.9, gh: 5.5, cornice: 'coping', balcony: null, bays: 0, shop: 1, curtain: 1, late: true, year: y, wall: ['5B6670', '3D4348', '8A929A', 'B9BDBE', '4A5A66', '6E6A62'][Math.floor(R() * 6)] }),
   [STYLE.TOWER]: (R, y) => y < 1946 ? { kind: 'apartment', gap: 1.3, fh: 3.1, bays: 0, year: y } : { kind: 'slab', winW: 1.8 + R() * 0.9, gap: 0.7 + R(), fh: 2.85, balcony: R() < 0.6 ? 'solid' : null, bays: 0, year: y },
   [STYLE.INSTITUTION]: (R, y) => ({ kind: y < 1945 ? 'apartment' : 'slab', winW: 1.5, winH: 2.2, gap: 0.45 + R() * 0.8, sillH: 0.95, fh: 4.0, gh: 1.2, balcony: null, escape: false, bays: 0, year: y }),
 };
