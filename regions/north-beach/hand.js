@@ -25,6 +25,13 @@ const BAND = [[0, -0.09], [0.03, -0.075], [0.055, -0.02], [0.06, 0.02], [0, 0.04
 export class House extends Kit {
   constructor(r, lod, o) { super(r, lod, o.wall, o.trim ?? 'F1EEE6'); this.o = o; this.wallMat = o.mat ?? MAT.STUCCO; this.sideCol = col(o.side ?? o.wall); this.sideMat = o.sideMat ?? MAT.STUCCO; this.near = lod === 0; this.tops = new Map(); this.caps = []; this.rf = roofOf(r); }
   wall(a, b, yb, pts, hs, o = {}) { return super.wall(a, b, yb, pts, hs, this.o.painted && !o.board && (o.mat ?? this.wallMat) === MAT.BRICK ? { ...o, board: 6 } : o); }
+  // The middle version of a window: two sashes over each other become one with a thick bar, and a frame that wears the colour of its sash becomes part of it. Changes q, returns how far the opening grows for that, at most by room.
+  plainer(q, room = 1) {
+    if (this.lod !== 1) return 0; if (Array.isArray(q.n) && !q.nx && !q.ny && q.n.every(v => v.split === 0.5 && !v.nx && !v.ny && !v.lx && !v.ly)) { q.n = q.n.map(v => ({ w: v.w, nx: 1, ny: 2 })); q.bar = 0.03; }
+    const t = q.trim ?? 0; if (!t || t > Math.min(room, 0.08) || (Array.isArray(q.n) ? q.n.length : q.n ?? 1) !== 1 || q.seg || q.arch || q.trans || q.head || !q.trimCol || String(col(q.trimCol)) !== String(col(q.sashCol ?? q.trimCol))) return 0;
+    q.trim = 0; q.stile = (q.stile ?? 0.05) + t; if (q.sill) q.sill = { ...(q.sill === true ? {} : q.sill), w: (q.sill.w ?? 0.05) - 0.04 }; return t;
+  }
+  sill(F, h, tc) { const k = h.sill === true ? {} : h.sill, t = h.trim || 0.04, w = k.w ?? 0.05, p = k.out ?? 0.1; if (this.lod !== 1 || p > 0.15) return super.sill(F, h, tc); this.pen(MAT.TRIM, k.col ?? tc, h.seed, 0); F.box(h.s0 - t - w, h.s1 + t + w, h.y0 - (k.h ?? 0.1), h.y0, 0, p, 'FT'); }
   P(i) { const n = this.r.ring.length; return this.r.ring[((i % n) + n) % n]; }
   // Places of the world [x, z], or of a frame [X, Z, turn] in which a photograph was measured, in the plan of the record.
   uv(list, frame = null) { const { o, a } = this.r, c = Math.cos(a), s = Math.sin(a); return list.map(([x, z]) => { const [X, Z] = frame ? [frame[0] + x * Math.cos(frame[2]) + z * Math.sin(frame[2]), frame[1] - x * Math.sin(frame[2]) + z * Math.cos(frame[2])] : [x, z], dx = X - o[0], dz = Z - o[1]; return [dx * c - dz * s, dx * s + dz * c]; }); }
@@ -59,7 +66,7 @@ export class House extends Kit {
       for (let i = 0; i + 1 < T.length; i++) {
         const [s0, h0] = T[i], [s1, h1] = T[i + 1]; if (s1 - s0 < 1e-3) { const a = Math.min(h0, h1), b = Math.max(h0, h1), k = h1 > h0 ? -1 : 1; if (b - a > 0.02) { this.pen(c.mat, c.col, 3); g.quad(F.p(s0, this.y(a), 0), F.p(s0, this.y(a), -w), F.p(s0, this.y(b), -w), F.p(s0, this.y(b), 0), [F.t[0] * k, 0, F.t[1] * k]); } continue; }
         const r0 = Math.min(roof(s0), roof((s0 + s1) / 2), roof(s1)) - 0.05; if (Math.max(h0, h1) < r0 + 0.08) continue; const lo = Math.min(r0, h0, h1); this.pen(this.sideMat, side, 3); g.quad(F.p(s1, this.y(lo), -w), F.p(s0, this.y(lo), -w), F.p(s0, this.y(h0), -w), F.p(s1, this.y(h1), -w), N);
-        const l = Math.hypot(s1 - s0, h1 - h0), up = [-(h1 - h0) / l * F.t[0], (s1 - s0) / l, -(h1 - h0) / l * F.t[1]]; this.pen(MAT.TRIM, top, 3); if (Math.abs(h1 - h0) < 0.02 && this.lod < 2) { const e = this.o.lip ?? 0.03; F.box(s0, s1, this.y(h0) - 0.05, this.y(h0) + 0.02, -w - 0.025, e, 'FT'); g.quad(F.p(s0, this.y(h0) - 0.05, -w - 0.025), F.p(s1, this.y(h0) - 0.05, -w - 0.025), F.p(s1, this.y(h0) + 0.02, -w - 0.025), F.p(s0, this.y(h0) + 0.02, -w - 0.025), N); } else g.quad(F.p(s0, this.y(h0), 0), F.p(s1, this.y(h1), 0), F.p(s1, this.y(h1), -w), F.p(s0, this.y(h0), -w), up);
+        const l = Math.hypot(s1 - s0, h1 - h0), up = [-(h1 - h0) / l * F.t[0], (s1 - s0) / l, -(h1 - h0) / l * F.t[1]]; if (c.capped) continue; this.pen(MAT.TRIM, top, 3); if (Math.abs(h1 - h0) < 0.02 && this.lod < 2) { const e = this.o.lip ?? 0.03; F.box(s0, s1, this.y(h0) - 0.05, this.y(h0) + 0.02, -w - 0.025, e, 'FT'); g.quad(F.p(s0, this.y(h0) - 0.05, -w - 0.025), F.p(s1, this.y(h0) - 0.05, -w - 0.025), F.p(s1, this.y(h0) + 0.02, -w - 0.025), F.p(s0, this.y(h0) + 0.02, -w - 0.025), N); } else g.quad(F.p(s0, this.y(h0), 0), F.p(s1, this.y(h1), 0), F.p(s1, this.y(h1), -w), F.p(s0, this.y(h0), -w), up);
       }
       for (const [s, k] of [[0, -1], [c.L, 1]]) { const p = F.p(s, 0, 0), h = at(c, s), n = Math.max(roof(s) - 0.05, ...free.map(o => { if (o === c) return -1e9; const q = spot(o, [p[0], p[2]]); return q === null ? -1e9 : at(o, q); })); if (h - n > 0.06) { this.pen(c.mat, c.col, 3); g.quad(F.p(s, this.y(n), 0), F.p(s, this.y(n), -w), F.p(s, this.y(h), -w), F.p(s, this.y(h), 0), [F.t[0] * k, 0, F.t[1] * k]); } }
     } return this;
@@ -108,8 +115,7 @@ class Front {
   add(x0, x1, hole) { const { g, s0, s1 } = this.at(x0, x1); this.holes.push({ ...hole, g, s0, s1 }); return this; }
   // seg: rise of a flat arch that cuts the upper corners of the opening. Otherwise the words of Kit.win.
   win(x0, x1, y0, y1, o = {}) {
-    const h = this.h, q = { ...h.o.win, ...o }; if (h.lod === 1 && Array.isArray(q.n) && !q.nx && !q.ny && q.n.every(v => v.split === 0.5 && !v.nx && !v.ny && !v.lx && !v.ly)) { q.n = q.n.map(v => ({ w: v.w, nx: 1, ny: 2 })); q.bar = 0.03; } // two sashes over each other look like one with a thick bar
-    const w = h.win(0, 1, y0, y1, q), { seg } = w; if (seg && h.lod < 2) w.after = (F, s0, s1, wall) => h.arch(F, { ...w, s0, s1, y0: h.y(y0), y1: h.y(y1), spring: h.y(y1 - seg), trim: 0 }, wall.mat ?? h.wallMat, col(wall.col ?? h.wallCol), 1, h.trimCol); return this.add(x0, x1, w);
+    const h = this.h, q = { ...h.o.win, ...o }, t = h.plainer(q); x0 -= t; x1 += t; y1 += t; const w = h.win(0, 1, y0, y1, q), { seg } = w; if (seg && h.lod < 2) w.after = (F, s0, s1, wall) => h.arch(F, { ...w, s0, s1, y0: h.y(y0), y1: h.y(y1), spring: h.y(y1 - seg), trim: 0 }, wall.mat ?? h.wallMat, col(wall.col ?? h.wallCol), 1, h.trimCol); return this.add(x0, x1, w);
   }
   // Windows of one width at the places xs, in one or more storeys [[y0, y1], …].
   rows(xs, w, ys, o = {}) { for (const [y0, y1] of ys) for (const x of xs) this.win(x - w / 2, x + w / 2, y0, y1, o); return this; }
@@ -154,7 +160,7 @@ class Front {
   }
 
   // ---- walls
-  // From height yb to top (or [[x, y], …] from left to right) with all openings that lie between; bays cut their piece out of it. o: mat col board, from, to (x)
+  // From height yb to top (or [[x, y], …] from left to right) with all openings that lie between; bays cut their piece out of it. o: mat col board, from, to (x), capped: something else covers its top
   wall(yb, top, o = {}) {
     const h = this.h, list = Array.isArray(top), hi = list ? Math.max(...top.map(p => p[1])) : top; for (const i of this.walls) h.tops.set(i, Math.max(h.tops.get(i) ?? -1e9, hi));
     for (const g of this.segs) {
@@ -162,7 +168,7 @@ class Front {
       for (const b of this.bays.filter(b => b.g === g && b.y0 < hi - 0.02 && b.y1 > yb + 0.02 && b.s1 > from && b.s0 < to).sort((p, q) => p.s0 - q.s0)) { if (b.s0 - s > 0.02) strips.push([s, b.s0, yb, 0]); if (b.y0 > yb + 0.02) strips.push([b.s0, b.s1, yb, b.y0]); if (b.y1 < hi - 0.02) strips.push([b.s0, b.s1, b.y1, 0]); s = b.s1; } if (to - s > 0.02) strips.push([s, to, yb, 0]);
       for (const [p, q, y0, cut] of strips) {
         const line = cut ? cut : list ? edge(top.map(([x, y]) => [this.L - x - g.s0, y]).reverse(), p, q) : top, tall = Array.isArray(line) ? Math.max(...line.map(v => v[1])) : line, mine = this.holes.filter(w => w.g === g && w.s0 >= p - 0.02 && w.s1 <= q + 0.02 && (w.t === 'shop' ? w.top <= tall + 0.02 && w.top > y0 + 1 : w.y1 <= tall + 0.02 && w.y1 > y0 + 0.05)); this.holes = this.holes.filter(w => !mine.includes(w));
-        const a = on(g.a, g.b, p / g.L), b = on(g.a, g.b, q / g.L), lo = h.low(on(a, b, 0.5)), F = h.wall(a, b, y0, line, mine.map(w => ({ ...w, s0: w.s0 - p, s1: w.s1 - p })), { ...o, low: lo, ground: s => h.low(on(a, b, clamp(s / (q - p), 0, 1))) }); if (!cut) h.caps.push({ a, b, L: q - p, y0, line: list ? line : [[0, line], [q - p, line]], mat: o.mat ?? h.wallMat, col: o.col ?? h.wallCol }); for (const w of mine) w.after?.(F, w.s0 - p, w.s1 - p, o);
+        const a = on(g.a, g.b, p / g.L), b = on(g.a, g.b, q / g.L), lo = h.low(on(a, b, 0.5)), F = h.wall(a, b, y0, line, mine.map(w => ({ ...w, s0: w.s0 - p, s1: w.s1 - p })), { ...o, low: lo, ground: s => h.low(on(a, b, clamp(s / (q - p), 0, 1))) }); if (!cut) h.caps.push({ a, b, L: q - p, y0, line: list ? line : [[0, line], [q - p, line]], mat: o.mat ?? h.wallMat, col: o.col ?? h.wallCol, capped: o.capped }); for (const w of mine) w.after?.(F, w.s0 - p, w.s1 - p, o);
       }
     } return this;
   }
@@ -173,7 +179,7 @@ class Front {
     const h = this.h, { g, F, s0, s1 } = this.at(x - w / 2, x + w / 2), at = (s, e) => { const q = F.p(s, 0, e); return [q[0], q[2]]; }, R = Array.isArray(round) ? bow(round, [13, 26, 60][h.lod]) : null, P = R ? [Math.PI, ...R.map(q => q[0])].map(t => at((s0 + s1) / 2 + Math.cos(t) * w / 2, Math.sin(t) * d)) : round ? Array.from({ length: round + 1 }, (_, i) => { const t = Math.PI * i / round; return at((s0 + s1) / 2 - Math.cos(t) * w / 2, Math.sin(t) * d); }) : [at(s0, 0), at(s0 + k, d), at(s1 - k, d), at(s1, 0)], n = P.length - 1, opt = { ...h.o.win, ...o }, wc = c ?? h.wallCol, wm = mat ?? h.wallMat;
     for (let i = 0; i < n; i++) {
       const L = len(P[i], P[i + 1]), hs = []; if (L < 0.03) continue; const lay = R ? (R[i][1] < 0 ? [] : [front[R[i][1]]]) : round ? (front[n - 1 - i] ? [front[n - 1 - i]] : []) : i === 1 ? [...front].reverse() : side ? [side] : [], sum = lay.reduce((a, b) => a + b, 0), gap = (L - sum) / (lay.length + 1);
-      const own = flank && !R && !round && i !== 1; for (const [a, b] of own ? flank.ys ?? ys : ys) { let s = gap; for (const v of lay) { if (v > 0.2) hs.push(h.win(s, s + Math.min(v, L - 0.12), a, b, own ? { ...opt, ...flank.o } : opt)); s += v + gap; } } const f = h.wall(P[i], P[i + 1], y0, y1, hs, { mat: wm, col: wc, low: y0 - 9 });
+      const own = flank && !R && !round && i !== 1; for (const [a, b] of own ? flank.ys ?? ys : ys) { let s = gap; for (const v of lay) { if (v > 0.2) { const q = { ...opt, ...(own ? flank.o : {}) }, t = h.plainer(q, gap - 0.02); hs.push(h.win(s - t, s + Math.min(v, L - 0.12) + t, a, b + t, q)); } s += v + gap; } } const f = h.wall(P[i], P[i + 1], y0, y1, hs, { mat: wm, col: wc, low: y0 - 9 });
       if (panel && h.lod < 2) for (const [a] of ys) { let s = gap; h.pen(MAT.TRIM, panel, 3); for (const v of lay) { if (v > 0.3 && a - y0 > 0.75) f.box(s, s + v, h.y(a - 0.66), h.y(a - 0.2), 0, 0.03, h.lod ? 'F' : 'FLRTB'); s += v + gap; } }
     }
     const wall = P.map(p => { const t = ((p[0] - F.a[0]) * F.t[0] + (p[1] - F.a[1]) * F.t[1]); return at(t, 0); }); if (foot) h.corbel(P, wall, y0, y0 - foot, shade(col(wc), 0.92)); else h.ceiling([...P].reverse(), y0, shade(col(wc), 0.8), wm);
@@ -188,10 +194,10 @@ class Front {
 
   // ---- things on the wall
   // A raised (or with d1 < d0 sunk) block of the wall; it follows the bends of the front.
-  box(x0, x1, y0, y1, d0, d1, c = this.h.trimCol, mat = MAT.TRIM, sides = null) { const h = this.h, p = this.L - x1, q = this.L - x0; h.pen(mat, c, 3); for (const g of this.segs) { const a = Math.max(p, g.s0) - g.s0, b = Math.min(q, g.s0 + g.L) - g.s0; if (b - a > 0.004) g.f.box(a, b, h.y(y0), h.y(y1), d0, d1, sides ?? (h.lod > 1 && Math.abs(d1 - d0) < 0.07 ? 'F' : h.lod ? 'FTB' : 'FLRTB')); } return this; }
+  box(x0, x1, y0, y1, d0, d1, c = this.h.trimCol, mat = MAT.TRIM, sides = null) { const h = this.h, p = this.L - x1, q = this.L - x0; h.pen(mat, c, 3); for (const g of this.segs) { const a = Math.max(p, g.s0) - g.s0, b = Math.min(q, g.s0 + g.L) - g.s0; if (b - a > 0.004) g.f.box(a, b, h.y(y0), h.y(y1), d0, d1, sides ?? (h.lod && Math.abs(d1 - d0) < (h.lod > 1 ? 0.12 : 0.056) ? 'F' : h.lod ? 'FTB' : 'FLRTB')); } return this; }
   // Flat words: a sign board with lines of letters [[text, x, y, height, { face, col, how, align }], …]. deep: how far it stands out.
   board(x0, x1, y0, y1, c, lines = [], { deep = 0.05, edge = null, glow = 0, rim = 0 } = {}) {
-    const { F, s0, s1 } = this.at(x0, x1), h = this.h, a = h.y(y0), b = h.y(y1); if (deep > 0.02) { h.pen(MAT.TRIM, edge ?? shade(col(c), 0.75), 3); F.box(s0, s1, a, b, 0, deep, 'LRTB'); if (rim && h.lod < 2) for (const [p, q, u, v] of [[s0, s1, a, a + rim], [s0, s1, b - rim, b], [s0, s0 + rim, a, b], [s1 - rim, s1, a, b]]) F.box(p, q, u, v, deep - 0.01, deep + 0.015, h.lod ? 'F' : 'FLRTB'); }
+    const { F, s0, s1 } = this.at(x0, x1), h = this.h, a = h.y(y0), b = h.y(y1); if (deep > (h.lod > 1 ? 0.12 : 0.02)) { h.pen(MAT.TRIM, edge ?? shade(col(c), 0.75), 3); F.box(s0, s1, a, b, 0, deep, 'LRTB'); if (rim && h.lod < 2) for (const [p, q, u, v] of [[s0, s1, a, a + rim], [s0, s1, b - rim, b], [s0, s0 + rim, a, b], [s1 - rim, s1, a, b]]) F.box(p, q, u, v, deep - 0.01, deep + 0.015, h.lod ? 'F' : 'FLRTB'); }
     const ink = lines.length && h.lod > 1 ? mixed(col(c), col(lines[0][4]?.col ?? '1E1E1E'), 0.16) : col(c); h.pen(MAT.SIGN, ink, 3, Math.round(glow * 255)); F.front(s0, s1, a, b, deep); for (const l of lines) this.text(l[0], l[1], l[2], l[3], { on: c, d: deep + 0.006, light: glow && glint(glow, c, l[4]?.col ?? '1E1E1E'), ...l[4] }); return this;
   }
   // Points of a flat arch from x0 to x1 that rises from height y by up, for mould() and for the upper edge of a wall.
@@ -200,7 +206,7 @@ class Front {
   mould(pts, w, d, c = this.h.trimCol, { d0 = 0, mat = MAT.TRIM } = {}) {
     const h = this.h, { F } = this.at(pts.reduce((a, p) => a + p[0], 0) / pts.length), g0 = this.segs.find(q => q.f === F).s0, n = pts.length, D = [], at = ([x, y], z) => F.p(this.L - x - g0, h.y(y), z), dir = ([x, y], k = 1) => [-F.t[0] * x * k, y * k, -F.t[1] * x * k]; for (let i = 0; i + 1 < n; i++) { const x = pts[i + 1][0] - pts[i][0], y = pts[i + 1][1] - pts[i][1], l = Math.hypot(x, y) || 1; D.push([y / l, -x / l]); }
     const Q = pts.map((p, i) => { const a = D[Math.max(0, i - 1)], b = D[Math.min(n - 2, i)], x = a[0] + b[0], y = a[1] + b[1], k = 2 * w / Math.max(0.5, x * x + y * y); return [p[0] + x * k, p[1] + y * k]; }); h.pen(mat, c, 3);
-    for (let i = 0; i + 1 < n; i++) { const a = pts[i], b = pts[i + 1], p = Q[i], q = Q[i + 1]; h.g.quad(at(a, d), at(b, d), at(q, d), at(p, d), F.out); if (h.lod > 1 && d - d0 < 0.15) continue; h.g.quad(at(a, d0), at(b, d0), at(b, d), at(a, d), dir(D[i], -1)); h.g.quad(at(p, d0), at(q, d0), at(q, d), at(p, d), dir(D[i])); }
+    for (let i = 0; i + 1 < n; i++) { const a = pts[i], b = pts[i + 1], p = Q[i], q = Q[i + 1]; h.g.quad(at(a, d), at(b, d), at(q, d), at(p, d), F.out); if (h.lod && d - d0 < (h.lod > 1 ? 0.15 : 0.056)) continue; h.g.quad(at(a, d0), at(b, d0), at(b, d), at(a, d), dir(D[i], -1)); h.g.quad(at(p, d0), at(q, d0), at(q, d), at(p, d), dir(D[i])); }
     if (h.lod < 2) for (const [i, k] of [[0, 1], [n - 1, -1]]) { const e = D[k > 0 ? 0 : n - 2]; h.g.quad(at(pts[i], d0), at(Q[i], d0), at(Q[i], d), at(pts[i], d), dir([e[1], -e[0]], k)); } return this;
   }
   // Windows side by side with posts of width t between them and a frame round all of them.
@@ -212,7 +218,7 @@ class Front {
   text(t, x, y, cap, o = {}) { const { F, s0 } = this.at(x); this.h.letters(F, t, s0, y, cap, o); return this; }
   // A sign standing out from the wall at x: y0..y1 high, from z0 to z1 out. words: [[text, height above y0, letter height, { … }], …] or a string written downwards.
   blade(x, y0, y1, z0, z1, c, words, { t = 0.1, col: ink = 'F4EFE2', face = 'sans', glow = 0, how = 'paint', edge = null, size = 0 } = {}) {
-    const h = this.h, { F, s0: s } = this.at(x), at = (k, z) => { const q = F.p(s + k, 0, z); return [q[0], q[2]]; }, a = h.y(y0), b = h.y(y1), far = h.lod > 1, w = z1 - z0; h.pen(MAT.METAL, edge ?? shade(col(c), 0.6), 3); for (const y of [y0 + (y1 - y0) * 0.12, y1 - (y1 - y0) * 0.12]) bar(h.g, F.p(s, h.y(y), 0), F.p(s, h.y(y), z0 + 0.05), 0.02, 4);
+    const h = this.h, { F, s0: s } = this.at(x), at = (k, z) => { const q = F.p(s + k, 0, z); return [q[0], q[2]]; }, a = h.y(y0), b = h.y(y1), far = h.lod > 1, w = z1 - z0; h.pen(MAT.METAL, edge ?? shade(col(c), 0.6), 3); if (!far) for (const y of [y0 + (y1 - y0) * 0.12, y1 - (y1 - y0) * 0.12]) bar(h.g, F.p(s, h.y(y), 0), F.p(s, h.y(y), z0 + 0.05), 0.02, h.lod ? 3 : 4);
     const ends = h.face(at(-t, z1), at(t, z1)); ends.front(0, ends.L, a, b, 0); if (!far) { const back = h.face(at(t, z0), at(-t, z0)); back.front(0, back.L, a, b, 0); } h.g.quad(F.p(s - t, b, z0), F.p(s + t, b, z0), F.p(s + t, b, z1), F.p(s - t, b, z1), [0, 1, 0]); h.g.quad(F.p(s - t, a, z0), F.p(s + t, a, z0), F.p(s + t, a, z1), F.p(s - t, a, z1), [0, -1, 0]);
     for (const [k, p, q] of [[-t, z0, z1], [t, z1, z0]]) { const f = h.face(at(k, p), at(k, q)); h.pen(MAT.SIGN, far ? mixed(col(c), col(ink), 0.2) : c, 3, Math.round(glow * 255)); f.front(0, w, a, b, 0); if (far) continue; const O = { face, col: ink, on: c, how, light: glow && glint(glow, c, ink), d: 0.006 }; if (typeof words === 'string') { const n = [...words].length, e = size || Math.min(w * 0.95, (y1 - y0 - 0.2) / n); [...words].forEach((ch, i) => { if (ch !== ' ') h.letters(f, ch, w / 2, y1 - (y1 - y0 - n * e) / 2 - (i + 1) * e + e * 0.16, e * 0.7, { ...O, max: w * 0.86 }); }); } else for (const [str, y, cap, more] of words) h.letters(f, str, w / 2, y0 + y, cap, { ...O, max: w * 0.88, ...(glow && more?.col ? { light: glint(glow, c, more.col) } : {}), ...more }); } return this;
   }

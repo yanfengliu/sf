@@ -2,6 +2,8 @@
 import { build } from '../../src/world/buildings/house.js';
 import { cityLights, vesuvio } from './columbus.js';
 import { condor, flatiron, jazz } from './condor.js';
+import { tiledBank, vaults } from './crossing.js';
+import { greco } from './greco.js';
 import { columbusBuilding, greenCorner, hotelBoheme, stinkingRose } from './green.js';
 import { hallidieHouse } from './hallidie.js';
 import { basqueHotel, beatMuseum } from './broadway.js';
@@ -55,6 +57,9 @@ export default [
   // From Vallejo to Green Street.
   { name: 'Columbus Building', at: [1023, 279.5], build: columbusBuilding, set: { year: 1924, gh: 6.9, fh: 3.7, wall: 'B08C6C', trim: '6E5142', sash: 'C9C6BB', side: 'B9A68A', cornice: 'slab', shop: 1 }, record: { ...OUTLINE.col408, shops: [{ name: 'Original U.S. Restaurant', trade: 'restaurant', w: 8.5, no: '414' }, { name: 'Biordi Art Imports', trade: 'gifts', w: 5, no: '412' }, { door: 1, w: 1.6, gate: true }] } },
   { name: 'The Stinking Rose', at: [1005, 266], build: stinkingRose, set: { year: 1926, gh: 6.6, fh: 3.8, wall: '34363D', trim: '34363D', sash: 'B53C32', side: 'BBAA8C', cornice: 'dentil', shop: 1 }, record: { ...OUTLINE.stinking, shops: [{ name: 'The Stinking Rose', trade: 'restaurant', no: '430' }] } },
-  { name: 'Hotel Bohème', at: [993, 246], build: hotelBoheme, set: { year: 1906, gh: 6.0, fh: 3.75, wall: '909D74', wallMat: 1, trim: 'D9D6C6', sash: '23262B', side: 'A3AC86', cornice: 'dentil', shop: 1 }, record: { ...OUTLINE.boheme, shops: [{ name: 'Stationery', trade: 'gifts', w: 8, no: '454' }, { name: 'Stella Pastry & Cafe', trade: 'bakery', w: 5.4, no: '446' }, { door: 1, w: 3 }] } },
+  { name: 'Hotel Bohème', at: [993, 246], build: hotelBoheme, set: { year: 1906, gh: 6.0, fh: 3.75, wall: '8F987A', wallMat: 1, trim: 'D9D6C6', sash: '23262B', side: 'A3AC86', cornice: 'dentil', shop: 1 }, record: { ...OUTLINE.boheme, shops: [{ name: 'Stationery', trade: 'gifts', w: 8, no: '454' }, { name: 'Stella Pastry & Cafe', trade: 'bakery', w: 5.4, no: '446' }, { door: 1, w: 3 }] } },
   { name: '460 to 480 Columbus Avenue', at: [976, 233], build: greenCorner, set: { kind: 'slab', year: 1936, gh: 6.6, fh: 3.6, wall: 'C3B599', trim: 'B67A6E', sash: 'B67A6E', side: 'C4B391', cornice: 'plain', shop: 1 }, record: { ...OUTLINE.col460, shops: [{ name: 'BMO', trade: 'bank', w: 14, no: '480' }, { name: 'Z Cioccolato', trade: 'icecream', w: 4.6, no: '474' }, { name: 'GBC International Bank', trade: 'bank', w: 12, no: '468' }] } },
+  { name: '401 to 431 Columbus Avenue', at: [978.75, 291.5], build: greco, set: { year: 1907, gh: 4.9, fh: 4.4, wall: 'CBB996', trim: 'CBB996', sash: '49352E', side: 'C6B592', cornice: 'plain', shop: 1 }, record: { ...OUTLINE.col401, shops: [{ name: 'Cassava', trade: 'restaurant', w: 9, no: '401' }, { name: 'Hi-Way', trade: 'fastfood', w: 15, no: '411' }, { name: 'Caffè Greco', trade: 'cafe', w: 14, no: '423' }, { name: 'Pinsa', trade: 'pizza', w: 34, no: '431' }] } },
+  { name: '1455 Stockton Street', at: [909, 238.5], build: tiledBank, set: { year: 1929, gh: 5.4, fh: 3.6, wall: 'CDB893', trim: 'D6CBAC', sash: '2F2A25', side: 'BFAF8B', roof: '845348', cornice: 'mold', shop: 1 }, record: { ...OUTLINE.bofa, shops: [{ name: 'Bank of America', trade: 'bank', w: 21, no: '1455' }] } },
+  { name: '580 Green Street', at: [948.5, 194.8], build: vaults, set: { year: 1963, gh: 4.0, fh: 4.4, wall: 'D6C4AD', trim: 'D6C4AD', sash: '3B312A', side: 'C6B8A5', roof: 'D0C0AB', cornice: 'plain', shop: 1 }, record: { ...OUTLINE.luke, shops: [{ name: "Luke's Local", trade: 'market', w: 22, no: '580' }] } },
 ];

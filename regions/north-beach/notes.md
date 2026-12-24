@@ -12,10 +12,11 @@ Sheets K3, L3, K4, L4, M4. Owner: `region:north-beach`. Places are `x, z` in met
 | Mills, Kohl, banks, pier fronts | not begun |
 | Columbus Avenue, Pacific to Vallejo, both sides, with 540 to 626 Broadway | stands, 26 houses, compared with street pictures by day (15 h) and at night (22 h) |
 | Columbus Avenue, Vallejo to Green, north-east side (`green.js`) | stands: Columbus Building, The Stinking Rose, Hotel Bohème, 460 to 480; compared with street pictures by day (15 h) and at night (22 h) |
-| Columbus Avenue, Vallejo to Green, south-west side; Green to Union | outlines measured, fronts not begun |
+| 401 to 431 Columbus (`greco.js`), 1455 Stockton and 580 Green (`crossing.js`) | stand: the long house with Caffè Greco between two corner towers, the bank under its red tiles, the shop under three shells; compared with street pictures by day (15 h) and at night (22 h) |
+| Columbus Avenue, Green to Union | outlines measured, fronts begun |
 | Chinatown, Portsmouth Square, Washington Square, Jackson Square, steps | not begun |
 | Facts for the residents (`places.js`) | 32 entries with sources, read by the `life` reader without a complaint |
-| Trees | not begun |
+| Trees (`trees.js`) | 342 stand where the scan shows them: 167 palms of the Embarcadero, the figs and medians of Columbus Avenue, Washington Square, Marini Plaza, Embarcadero Plaza; 408 guessed ones taken out. Steps and Portsmouth Square not begun |
 
 ## What makes each place recognizable, and what was most wrong (23 December 2026, before any work here)
 
@@ -79,6 +80,11 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - **Fronts**: floor heights, bays and cornices from horizontal and vertical cuts through the laser points; what stands out of a wall (signs, balconies, awnings) is taken from the laser too, because a slanting picture shifts it along the wall. Window rows, colours and lettering from KartaView and Commons pictures whose cameras were solved against the skyline of the laser grid.
 - Paint in the sun reads about a quarter brighter in a photograph than its colour here; blues have to be greyer and dark colours lighter than the photograph, because shade on the page is bluer.
 
+### Trees
+- Crowns were split at their tops in the laser scan of 2023 (height above ground, radius); the kind comes from the city's list and from photographs, for the square from aerial pictures of May 2020. **They show 2023, not older photographs:** the two giant clipped figs before 1455 Stockton and 401 Columbus on pictures of 2016 were gone by then.
+- **A crown top is not a trunk.** Every trunk is set behind the page's own curb (0.75 m on sidewalks, 1.4 m in squares) and on the medians; measured trunk places come from the city's list and from laser points between car roofs and crowns.
+- The western palm row of the Embarcadero stands on a raised strip that the page does not have yet (outlines handed to `streets`).
+
 ## How the pieces are made
 
 - `hand.js` (`House`, `Front`) is the way to build a street front by hand: windows, doors, shops, bays, crowns, belts, awnings, boards and blade signs are placed in metres from the reader's left; `rest()` takes side walls, roofs, steps and roof gear from the survey. `orders.js` has pilasters, columns, balustrades and gables, `orient.js` tiled eaves, bells and pierced boards, `bits.js` bulbs, neon tubes, marquees, flags, clocks and flower balconies, `mural.js` painted walls. The houses are in `columbus.js`, `pacific.js`, `tosca.js`, `condor.js`, `molinari.js` and `broadway.js`; `houses.js` says which stands where.
@@ -91,6 +97,7 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 
 - Flicker (`tools/flicker.mjs`, 8 frames, 1600 × 900, mean departure of 255): church walking 2.1, gate walking 5.5, Ferry Building flying past 7.6, Sentinel walking 2.3, Hallidie walking 8.9 (a tree over the camera makes most of it). In all heat maps leaves and near window edges are worse than the landmarks.
 - Columbus Avenue: walking past Molinari 6.3, past the Condor 5.0 (moving edges and the road surface, nothing blinks). With every switching distance stretched by 1.35 (`tools/swaptest.mjs`) 0.28 % of the pixels change by more than 20 looking up the avenue from Broadway, 0.88 % looking along Broadway; nearly all of it is street trees.
+- Crossing Columbus, Stockton and Green: with every switching distance stretched by 1.35, 0.13 % of the pixels change by more than 20, before 401 Columbus 0.08 %, in Washington Square 1.78 % (all of it leaves). Walking: mean 5.8 at the crossing, 9.3 in the square (leaves).
 - Hand-built houses: at most 26,300 / 9,000 / 1,500 triangles at the three levels.
 - All landmarks together: 417,000 triangles, built in 0.4 s in Node (not timed in the page).
 
@@ -100,6 +107,8 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - Old St. Mary's: stained glass is only leading; the brick parish house behind it is still a house by rule; pot tree and hedge missing.
 - Hobart Building: its two lowest storeys are guessed; the colour of its stone has not been compared on the page in full sun.
 - Columbus Avenue: the Broadway side of 325 Columbus (four kitchens under one roof) was not compared with photographs; the mural house's figures are simpler than the real ones; painted brick (331 Columbus) looks patchy in the shade; two small houses by rule stand between the hand-built ones on Broadway (west of the mural house, east of the Beat Museum).
+- 401 Columbus: the ground floor on Vallejo Street is simplified, trees hide it in every photograph. 1455 Stockton: its Green Street front is concluded from the Stockton one. Luke's Local wears the blue band of 2016.
+- Trees: the Lombardy poplars of the square, of Marini Plaza and of Embarcadero Plaza stand as slender redwoods, stone pines as pines, until `plants` has models for them; 14 palms south of Folsom Street have an assumed height.
 - The floodlights have one strength per triangle as long as the landmark material keeps the glow flat (asked `things`).
 
 ## Decisions
@@ -107,6 +116,7 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - Houses seen from afar as landmarks stand in `landmarks.js` (no change of level at any distance); the rules' house in the same place is taken out in `houses.js` with `gone`.
 - Shop fronts, awnings and lettering come from the `buildings` session (trades, lettering sheet). This region adds the facts: who is where, colours, signs, and the pieces that exist once.
 - **Time shown: 2023**, the year of the scan. So Portsmouth Square is open and has its bridge over Kearny (closed for rebuilding since June 2026, bridge taken down in August 2026).
+- 401 to 431 Columbus carries the shops of 2023 on the fronts as photographed in 2016: Cassava where a trattoria was, Hi-Way Burger & Fry with the red-brown boards and neon lines of the café before it, Caffè Greco unchanged, plain PINSA · PIZZA at 431. A tailor on Vallejo Street is invented.
 - Signs carry the names of the shops in plain letters. Pictures on signs and walls are my own compositions: no portraits of real people, no copied logos, no telephone numbers, no brands of goods.
 - The clocks show the city's time.
 - The tower and the building get today's colour, the warm grey-beige of 2023 and later (c145940494, c170110093), not the pale grey of older photographs.
@@ -117,6 +127,9 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - Broadway and Columbus at 22 h: from the Condor's neon sign over Big Al's marquee with its running bulbs to the Roaring 20's and the lit corner sign of the Hungry I; close under the marquee.
 - The mural house (606 Broadway) from the traffic island, then down to the lit windows of City Lights and through Jack Kerouac Alley.
 - Past the window of Molinari, up over its striped awning to the bowed bays; the flower balcony of 307 Columbus on the other side of the crossing.
+- Between the two palm rows towards the clock tower of the Ferry Building, by day and at 22 h.
+- Caffè Greco's red awning, then up over the street with the Pyramid behind it; the crossing at Green Street from the bank's tiled roof.
+- Washington Square from under the tall trees round Franklin's statue to the white church.
 - From the bay towards the Ferry Building at dusk: red letters, lit clocks, reflections.
 - Through the Dragon Gate up Grant Avenue: close past the lions, under the red beams and brackets, the dragons on the ridge against the sky.
 - Along the golden lace of the Hallidie Building, then up its glass wall to the pinnacles.
