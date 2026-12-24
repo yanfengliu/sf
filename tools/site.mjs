@@ -1,13 +1,13 @@
 // The finished site: bundles the page and hands it out together with the data in public/.
-//   node tools/site.mjs [port]     build and serve it, to try out what publishing would bring
+//   node tools/site.mjs [port] [names]     build and serve it, to try out what publishing would bring; names: functions keep their names, for looking at what takes time (tools/visit.mjs <address> again profile)
 // It is built from the last commit, never from files somebody is still working on.
 import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url'; import { steady } from './lib/steady.mjs'; import { PUB, RELEASED } from './own.mjs';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function* files(dir, base = dir) { for (const f of fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []) { const p = path.join(dir, f.name); if (f.isDirectory()) yield* files(p, base); else yield path.relative(base, p).replaceAll('\\', '/'); } }
 
 // Scripts and page into `out`, small copies beside them for browsers that take brotli. The data stays where it is.
-export async function build(out) {
-  const { build: run } = await import('vite'); await run({ root: ROOT, logLevel: 'warn', plugins: [steady()], worker: { plugins: () => [steady()] }, build: { outDir: out, emptyOutDir: true, copyPublicDir: false } });
+export async function build(out, { names = false } = {}) {
+  const { build: run } = await import('vite'); await run({ root: ROOT, logLevel: 'warn', plugins: [steady()], worker: { plugins: () => [steady()] }, build: { outDir: out, emptyOutDir: true, copyPublicDir: false, minify: !names } });
   for (const f of files(out)) if (/\.(js|css|html|svg)$/.test(f)) { const b = fs.readFileSync(path.join(out, f)); fs.writeFileSync(path.join(out, f + '.br'), zlib.brotliCompressSync(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: b.length } })); } return out;
 }
 
@@ -25,4 +25,4 @@ export function serve(dirs, port, host = '127.0.0.1') {
   };
   return new Promise((ok, no) => { const s = http.createServer(answer); Object.defineProperty(s, 'sent', { get: () => tally.sent }); s.keepAliveTimeout = 60000; s.on('error', no); s.listen(port, host, () => ok(s)); });
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) { const t = Date.now(), out = await build(path.join(ROOT, '.cache', 'site')); console.log(`built in ${((Date.now() - t) / 1000).toFixed(1)} s`); const port = +(process.argv[2] || 5212); await serve([out, RELEASED, PUB], port); console.log(`http://127.0.0.1:${port}/`); }
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) { const t = Date.now(), names = process.argv.includes('names'), out = await build(path.join(ROOT, '.cache', names ? 'site-names' : 'site'), { names }); console.log(`built in ${((Date.now() - t) / 1000).toFixed(1)} s`); const port = +(process.argv[2] || 5212); await serve([out, RELEASED, PUB], port); console.log(`http://127.0.0.1:${port}/`); }

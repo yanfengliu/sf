@@ -4,6 +4,7 @@ import { Bounce, APPLY } from './engine/bounce.js';
 import { ahead, record } from './engine/shaders.js';
 import { drafts } from './engine/drafts.js';
 import { early, load, picture, diary } from './world/load.js';
+import { unpack } from './world/pack.js';
 import { roads as curbs, openFar } from './world/city.js';
 import { Photos } from './world/photos.js';
 import { Terrain } from './world/terrain.js';
@@ -33,7 +34,7 @@ const skip = new Set((Q.get('skip') || '').split(',')), first = VIEWS[Q.get('vie
 
 // Everything the city is made of starts on its way at once, before anything else is done, in the order in which it is needed. Files are unpacked and models built by helpers off the main thread.
 const town = new Town(), homes = new Houses({ x: first.at[0], z: first.at[1], y: first.y, h: first.h ?? 1.7, zoom: zoomOf(first.fov) });
-const file = { shaders: load('shaders.bin').catch(() => null), decals: Q.has('prepare') ? null : load('decals.bin').catch(() => null), lee: Q.has('prepare') ? null : load('lee.bin').catch(() => null), streets: load('streets.bin', 'streets'), land: load('land.bin', 'land'), lines: load('lines.bin'), sheets: load('sheets/all.bin'), buildings: load('buildings.bin'), tone: load('tone.bin'), roads: load('roads.bin', 'roads') };
+const file = { shaders: Q.has('shaders') ? null : fetch('/world/shaders.bin').then(async r => (await unpack(await r.arrayBuffer()))[0]).catch(() => null), /* small, and everything waits for it: read here instead of queueing for a helper */ decals: Q.has('prepare') ? null : load('decals.bin').catch(() => null), lee: Q.has('prepare') ? null : load('lee.bin').catch(() => null), streets: load('streets.bin', 'streets'), land: load('land.bin', 'land'), lines: load('lines.bin'), sheets: load('sheets/all.bin'), buildings: load('buildings.bin'), tone: load('tone.bin'), roads: load('roads.bin', 'roads') };
 for (const [n, job] of [['dress.bin'], ['things.bin'], ['trees.bin'], ['bay.bin', 'bay'], ['parked.bin'], ['folk/cast.bin', 'cast'], ['folk/moves.bin'], ['grown.bin', 'grown'], ['photos.bin', 'photos'], ['clear.bin', 'clear']]) early(n, job); dress.fetchCode();
 const image = Object.fromEntries(['soft.avif', 'ground-road.webp', 'ground-walk.webp', 'ground-kind.webp'].map(n => [n.split('.')[0], picture(n)]));
 const texture = sf.texture = (b, { srgb = true, aniso = 16, wrap = THREE.ClampToEdgeWrapping } = {}) => { if (!b) return null; const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = aniso; t.wrapS = t.wrapT = wrap; t.needsUpdate = true; return spend(t); };
@@ -49,8 +50,8 @@ const RECORD = Q.get('shaders') === 'record', built = l => { try { return localS
 async function start() {
   if (RECORD) sf.shaders = record();
   const want = k => !skip.has(k), e = new Engine(canvas, { shadowSize: 3072 }); e.send();
-  { const l = Q.has('shaders') ? null : (await file.shaders)?.[0], light = RECORD || !STILL && !(l?.stamp && built(l.stamp)); if (light) drafts.begin(); // the graphics driver starts on everything the first picture needs
-    if (l) { const two = new Set(l.list.filter(q => q.d?.LITE).map(q => q.n)), now = q => !later(q.n) && (!two.has(q.n) || !!q.d?.LITE === light); sf.programs = ahead(e, l, now); sf.rest = () => ahead(e, l, q => !now(q) && !q.d?.LITE).done.then(() => note(l.stamp ?? '')); } }
+  { const l = await file.shaders, light = RECORD || !STILL && !(l?.stamp && built(l.stamp)); if (light) drafts.begin(); // the graphics driver starts on everything the first picture needs
+    if (l) { const two = new Set(l.list.filter(q => q.d?.LITE).map(q => q.n)), now = q => !later(q.n) && (!two.has(q.n) || !!q.d?.LITE === light); ahead(e, l, now); sf.rest = () => ahead(e, l, q => !now(q) && !q.d?.LITE).done().then(() => note(l.stamp ?? '')); } }
   e.resize(innerWidth, innerHeight, STILL ? 1 : Math.min(devicePixelRatio, 2)); const glow = new Bounce(e, { box: EXT }); if (!Q.has('flat')) e.setBounce(glow, APPLY); e.compile(); sf.photos = new Photos(e, texture); await mark('engine');
   // Models that take long to build start growing now; whoever needs them reports a problem.
   { const d = await file.decals; if (d) { openPictures(d.slice(1)); openSheet(d[0]).catch(e => console.error('[sf] lettering', e)); } else sf.made = { sheet: drawn, pictures: ownPictures }; } // see tools/prepare.mjs
