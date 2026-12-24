@@ -9,6 +9,8 @@ export const LIGHTS = {
   bridge_gate: { at: [[0, 9.35, 0]], as: PENDANT, lm: 25000, tone: 2 }, bridge_bay: { at: [[0, 10.32, 0]], as: LED, lm: 15000, tone: 1 }, bridge_low: { at: [[0, 6.2, 0]], as: LED, lm: 7000, tone: 1 }, bridge_east: { at: [[0, 17.5, 0]], as: LED, lm: 24000, tone: 1 }, tower_uplight: { at: [[0, 0, 0]], as: GLOBE, lm: 2500, tone: 2 },
   lamp_lantern: { at: [[0, 4.30, 0]], as: LANTERN, lm: 3600, tone: 3 }, lamp_dragon: { at: [[0, 4.97, 0]], as: LANTERN, lm: 3400, tone: 3 }, lamp_acorn: { at: [[0, 4.20, 0]], as: GLOBE, lm: 4400, tone: 0 }, lamp_tear: { at: [[0, 7.24, -1.4]], as: PENDANT, lm: 7200, tone: 0 }, lamp_tear2: { at: [[0, 7.24, -1.4], [0, 7.24, 1.4]], as: PENDANT, lm: 7200, tone: 0 }, lamp_globes: { at: [[0, 9.36, 0], [-0.62, 8.84, 0], [0.62, 8.84, 0]], as: GLOBE, lm: 4600, tone: 3 },
 };
+// On the freeways (src/world/freeways): a post gives the place of the light itself above the roadway; the masts carry a ring of floodlights 30 m up.
+for (const h of [9, 10, 11, 12, 13]) LIGHTS['freeway_' + h] = { at: [[0, h, 0]], as: LED, lm: 17000, tone: 1 }; LIGHTS.freeway_mast = { at: [[0, 0, 0]], as: LED, lm: 160000, tone: 1 };
 const LUX = 5.72 / 33400; // as in engine/sky.js
 // Candelas per lumen of each manner: one over its share summed over all directions.
 const perLumen = [0, 1, 2, 3].map(cls => { let sum = 0; const A = 48, B = 48; for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) sum += spread(cls, 1 - (i + 0.5) / A * 2, Math.cos((j + 0.5) / B * 2 * Math.PI)); return 1 / (sum * 4 * Math.PI / (A * B)); });
