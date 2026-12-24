@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { COMMON, tNoise } from './common.js';
+import { drafts } from './drafts.js';
 
 // Uniforms every world material shares, updated once a frame.
 // uSunDir: where the sun is, also below the horizon. uLightDir: what casts the shadows, the sun or at night the moon. uNight: 0 by day, 1 once the sun stands five degrees below the horizon. uDusk: height of the sun in degrees.
@@ -53,8 +54,9 @@ vec3 perturb(vec3 N, vec3 p, vec2 uv, vec3 t) { vec3 dp1 = dFdx(p), dp2 = dFdy(p
 // Build a matched pair: the G-buffer material and its depth-only twin for shadows. `vert` defines main() and calls emit().
 export function gMaterial({ vert, frag, shadowFrag, uniforms = {}, defines = {}, side = THREE.FrontSide, shadowSide, name = 'g' }) {
   if (/\b(vnoise|fbm)\(/.test(vert + (frag ?? '') + (shadowFrag ?? ''))) { defines = { ...defines, NOISE: 1 }; uniforms = { ...uniforms, tNoise }; }
+  const draft = /\bLITE\b/.test(frag ?? ''); if (draft) { uniforms = { ...uniforms, uFull: { value: 1 } }; frag = 'uniform float uFull;\n' + frag; }
   const u = { ...frame, ...uniforms }, base = { glslVersion: THREE.GLSL3, uniforms: u, side };
-  const main = new THREE.RawShaderMaterial({ ...base, vertexShader: GVERT + vert, fragmentShader: GFRAG + frag, defines: { ...defines } }); main.name = name;
+  const main = new THREE.RawShaderMaterial({ ...base, vertexShader: GVERT + vert, fragmentShader: GFRAG + frag, defines: { ...defines } }); main.name = name; if (draft) drafts.add(main);
   const sh = new THREE.RawShaderMaterial({ ...base, side: shadowSide ?? side, vertexShader: GVERT + vert, fragmentShader: COMMON + (shadowFrag || 'out vec4 o; void main() { o = vec4(1.0); }'), defines: { ...defines, SHADOW: 1 } }); sh.name = name + '-shadow';
   return { main, shadow: sh };
 }
