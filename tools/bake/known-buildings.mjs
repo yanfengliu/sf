@@ -1,6 +1,9 @@
 // Houses whose real look is known from photographs. Colours are what the paint looks like in even light.
 // near: [x, z] picks one of several buildings on the same lot. ring: the walls as the laser scan shows them, where the survey's outline takes in a terrace.
 export const OVERRIDES = [
+  // north-west corner of Hyde and Lombard
+  { lot: '0069005', set: { traced: 'yellow' } }, // 2319 Hyde
+  { lot: '0069081', set: { traced: 'lavender' } }, // 1100 Lombard
   // south side of the crooked block, from Hyde down to Leavenworth
   { lot: '0071015', set: { kind: 'edwardian', wallMat: 0, wall: 'F1EDE2', trim: 'F5F2EA', sash: '3A4246', side: 'E9E5DA', cornice: 'bracket' } },
   { lot: '0071016', set: { traced: 'orange' } }, // 1083

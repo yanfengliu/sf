@@ -8,11 +8,11 @@
 // The leaf pictures are taken a little later, when their shaders have compiled in the background, at the latest when the first frame is drawn. Place many things in one go: every go makes its own draw calls.
 import * as THREE from 'three';
 import { NAMES, sizeOf, store } from './garden/store.js';
-import { BRACTS, MIXES, climber, fillBed, hedge, lawn, potted } from './garden/bed.js';
+import { BRACTS, MIXES, climber, fillBed, hedge, lawn, overgrow, potted } from './garden/bed.js';
 import { GLAZES, POTS } from './garden/pots.js';
 import { FLOWERS } from './garden/hydrangea.js';
 
-export { BRACTS, FLOWERS, GLAZES, MIXES, climber, fillBed, hedge, lawn, potted };
+export { BRACTS, FLOWERS, GLAZES, MIXES, climber, fillBed, hedge, lawn, overgrow, potted };
 export const flushGarden = engine => store(engine).flush();
 export function gardenModels(engine) {
   const S = store(engine); return {

@@ -32,9 +32,10 @@ function normals(p, closed, sg) {
   return p.map((_, i) => { const a = p[closed ? (i + n - 2) % n : Math.max(0, i - 2)], b = p[closed ? (i + 2) % n : Math.min(n - 1, i + 2)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [dz / l * sg, -dx / l * sg]; });
 }
 // A curb is a 10 to 20 cm step. Taller steps are retaining walls and hedges, which must not attract the line.
+// A bank or a planted slope rises just as gently, but it keeps rising: behind a real curb the paving lies flat, and in front of it the gutter does.
 const step = (x, z, nx, nz, w = 0.32) => {
-  const d = G.at(x + nx * w, z + nz * w) - G.at(x - nx * w, z - nz * w);
-  return d < 0.17 ? Math.max(-0.06, d) : d < 0.28 ? 0.17 : Math.max(-0.05, 0.17 - (d - 0.28) * 0.8);
+  const at = d => G.at(x + nx * d, z + nz * d), up = at(w), low = at(-w), d = up - low, bank = Math.max(0, Math.max(at(w + 0.35), at(w + 0.65)) - up - 0.045) + Math.max(0, low - at(-w - 0.5) - 0.06);
+  return (d < 0.17 ? Math.max(-0.06, d) : d < 0.28 ? 0.17 : Math.max(-0.05, 0.17 - (d - 0.28) * 0.8)) - Math.min(0.2, bank * 1.6);
 };
 
 // Slide each point along its normal to the strongest step. Dynamic programming keeps the line smooth through driveways.

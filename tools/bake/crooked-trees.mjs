@@ -15,8 +15,13 @@ const T = [
   // South side, along the stairs.
   [24.7, -53.4, 'plum', 3.7, 1.3], [36.6, -54.4, 'plum', 4.4, 1.55], [37.4, -50.6, 'ficus', 6.6, 2.9], [48.0, -53.8, 'metrosideros', 5.8, 2.5], [53.0, -58.6, 'cordyline', 5.4, 1.7], [54.4, -56.6, 'cordyline', 3.8, 1.0], [67.5, -60.6, 'metrosideros', 6.7, 2.9],
   [106.1, -65.4, 'afrocarpus', 6.9, 2.3], [109.2, -65.9, 'afrocarpus', 7.2, 2.3], [112.2, -66.1, 'afrocarpus', 5.6, 1.6], [50.6, -42.1, 'phoenix', 15.6, 3.9],
+  // The corner of Hyde across the street: the city's olives along the sidewalk of 2319 Hyde, the dark bushes against its wall, and the trees west of 1100 Lombard. Crowns as the 2023 scan shows them.
+  [-18.6, -76.8, 'olive', 8.3, 3.2], [-17.2, -71.2, 'olive', 8.3, 3.5], [-17.6, -67.2, 'olive', 7.0, 2.6], [-19.4, -88.9, 'olive', 7.5, 3.4], [-20.5, -95.7, 'olive', 7.8, 2.9], [-21.5, -104.6, 'olive', 7.0, 2.5], [-22.0, -108.0, 'olive', 7.0, 2.4], [-22.0, -101.4, 'olive', 3.8, 1.5],
+  [-21.3, -76.2, 'shrub', 3.0, 0.95], [-21.0, -74.6, 'shrub', 2.5, 0.95], [-20.9, -73.0, 'shrub', 3.1, 0.95], [-20.6, -71.3, 'shrub', 2.6, 0.95], [-20.4, -69.7, 'shrub', 2.1, 0.9], [-20.2, -68.2, 'shrub', 2.5, 0.9], [-20.0, -66.6, 'shrub', 1.8, 0.85],
+  [-65.5, -58.5, 'magnolia', 13.2, 4.7], [-54.0, -55.4, 'magnolia', 4.5, 1.7], [-82.0, -54.5, 'magnolia', 9.9, 3.5], [-90.0, -52.4, 'magnolia', 11.5, 3.2],
 ];
 // Everything else the general method finds in this strip gives way to the table. The strip follows the street, which drops 1 m sideways for every 6 along.
 const across = (x, z) => z + 62 + 0.1656 * (x - 36);
-export const inBlock = (x, z) => x > 9 && x < 131 && across(x, z) > -29 && across(x, z) < 13.5;
+const CORNER = [[-27, -110, -13, -64], [-52, -64, -32, -56.5], [-71, -66, -60, -50], [-95, -62, -76, -47]];
+export const inBlock = (x, z) => (x > 9 && x < 131 && across(x, z) > -29 && across(x, z) < 13.5) || CORNER.some(b => x > b[0] && z > b[1] && x < b[2] && z < b[3]);
 export const crookedTrees = () => T.map(([x, z, id, H, R, k]) => ({ x, z, id, H, R, k }));

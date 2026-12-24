@@ -7,7 +7,7 @@ export const BARK = {
   plane: { style: 0, c: ['#a39c84', '#86856f', '#746e60', '#94937b'], depth: 0.0016 },
   pollard: { style: 1, c: ['#716a5e', '#4d463d', '#8d8674', '#5f584d'], depth: 0.0048 },
   ficus: { style: 2, c: ['#98938a', '#7f7a70', '#aaa59a', '#6c675d'], depth: 0.0018 },
-  olive: { style: 3, c: ['#736b5e', '#3b362e', '#8a8374', '#5a5348'], depth: 0.012, freq: [5, 2] },
+  olive: { style: 3, c: ['#87817a', '#57524b', '#9c968d', '#706b63'], depth: 0.012, freq: [5, 2] },
   furrow: { style: 3, c: ['#6f675b', '#403a32', '#857d6f', '#5b5348'], depth: 0.007, freq: [8, 2] },
   pine: { style: 4, c: ['#7b6656', '#2f2620', '#93806f', '#604c3e'], depth: 0.018 },
   cypress: { style: 3, c: ['#837a6e', '#4a4036', '#978f83', '#6a5c4f'], depth: 0.008, freq: [11, 1] },

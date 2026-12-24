@@ -85,6 +85,8 @@ face('STEEP_GRADE', 30, 42, 8, (c, w, h) => { bg(c, w, h, Y); frame(c, w, h, 0.5
 face('SCHOOL_15', 24, 48, 7, (c, w, h) => { bg(c, w, h, W); frame(c, w, h, 0.4, 0.5, 1.5, K); c.fillStyle = L; c.fillRect(1.1, 1.1, w - 2.2, 8.2); T(c, 'SCHOOL', w / 2, 7.4, 4.2, { series: 'D', color: K, max: 19 }); rows(c, w, K, [['SPEED', 4, 15.2], ['LIMIT', 4, 20.8], ['15', 10, 33.2, { series: 'E', track: 0.7 }], ['WHEN CHILDREN', 2.1, 38.4, { series: 'C' }], ['ARE PRESENT', 2.1, 42.4, { series: 'C' }]], 'D'); }, { codes: ['SR4-1'] });
 face('MARKER', 25.4, 25.4, 5, (c, w) => { bg(c, w, w, Y); c.translate(w / 2, w / 2); for (let i = 0; i < 9; i++) { const a = PI / 4, x = (i % 3 - 1) * 4.6, y = (Math.floor(i / 3) - 1) * 4.6; disc(c, x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), 1.55, '#d08a08'); } }, { shape: 'dia', worn: 0, codes: ['TYPE-N(CA).0003', 'TYPE-N(CA).0004', 'TYPE-N(CA).0006'] });
 
+face('NO_BLOCK', 69, 18, 7, (c, w, h) => { bg(c, w, h, W); frame(c, w, h, 0.45, 0.55, 1.8, K); rows(c, w, K, [['DO NOT BLOCK', 5.0, 7.9], ['INTERSECTION', 5.0, 15.0]], 'D'); });
+
 // ---- guide, transit and neighbourhood signs
 face('CROOKED', 30, 30, 7, (c, w, h) => { bg(c, w, h, INK.guide); frame(c, w, h, 0.4, 0.5, 1.8, W); rows(c, w, W, [['CROOKED', 4.0, 8.4], ['STREET', 4.0, 14.6]], 'D'); arrow(c, w / 2, 21.8, 15, 2.2, 0, W); }, { codes: ['G-C(SF).0092'] });
 face('LOMBARD_GUIDE', 30, 30, 6, (c, w, h) => { bg(c, w, h, INK.guide); frame(c, w, h, 0.4, 0.5, 1.8, W); T(c, 'LOMBARD', w / 2, 11.6, 4.4, { series: 'D', color: W, max: 25 }); arrow(c, w / 2, 20.6, 15, 2.2, 0, W); }, { codes: ['G-L(SF).0018'] });
@@ -139,6 +141,8 @@ export function onPost(k, keys, { clear = 2.13, gap = 0.02, backs = [], sticker 
 }
 // Small sticker on a flat face looking to +z.
 const STH = { st_hello: 0.667, st_tri: 1.1, st_face: 1 }; export function stick(k, key, w, x, y, z, a = 0) { k.use({ color: '#cccccc', rough: 0.5, decal: pic(key) }).at({ p: [x, y, z], r: [0, 0, a] }, () => { if (key !== 'st_face') return k.pic(w, w * STH[key], 0, 0, 0); const c = k.v(0, 0, 0, 0, 0, 1, 0.5, 0.5), p = Array.from({ length: 12 }, (_, i) => { const t = i / 12 * PI * 2; return k.v(Math.cos(t) * w / 2, Math.sin(t) * w / 2, 0, 0, 0, 1, 0.5 + Math.cos(t) * 0.46, 0.5 + Math.sin(t) * 0.46); }); p.forEach((q, i) => k.face(c, q, p[(i + 1) % 12])); }); }
+// Middle heights of plates hung one below the other, counted from the middle of the first.
+export const stackOf = keys => { let y = 0; return keys.map((key, i) => { if (i) y -= (FACES[keys[i - 1]].h + FACES[key].h) / 2 + 0.02; return y; }); };
 // Sticker bent round a pole of radius r, centred at height y and angle a (0 faces +z).
 export function wrap(k, r, y, w, h, a = 0, n = 4) { const e = w / r; for (let i = 0; i < n; i++) { const a0 = a - e / 2 + e * i / n, a1 = a0 + e / n, v = (t, yy, u, s) => k.v(Math.sin(t) * r, yy, Math.cos(t) * r, Math.sin(t), 0, Math.cos(t), u, s); k.q4(v(a0, y - h / 2, i / n, 0), v(a1, y - h / 2, (i + 1) / n, 0), v(a1, y + h / 2, (i + 1) / n, 1), v(a0, y + h / 2, i / n, 1)); } }
 
@@ -176,7 +180,7 @@ export function wordFace(txt, { w = 18, h = 18, color = INK.black, ground = INK.
    mount  'post' (default), 'pole' (straps for a pole of radius `pole`, origin on its axis) or 'plate' (bare plate) */
 export function streetSign({ text: txt, code = txt ? 'TEXT' : 'STOP', legend = '', block = null, dir = 1, caps = false, mount = 'post', pole = 0.0302, clear = 2.13, size = {}, sticker = null, far = [16, 50, 170] } = {}) {
   const one = c => faceOf(c) ?? (/^D3-1/.test(c) ? nameFace(txt || legend, caps) : c === 'TEXT' ? wordFace(txt, size) : faceFor({ sign_code: c, legend }) || (txt ? wordFace(txt, size) : 'NO_PARKING')), keys = (Array.isArray(code) ? code : [code]).map(one), name = keys[0].startsWith('name:');
-  return bake(k => { if (mount === 'post' && name) { const h = clear + 0.35; k.front(() => { post(k, h); k.at({ p: [0, h - 0.16, 0] }, () => nameBlade(k, keys[0], { block, dir })); }); } else if (mount === 'post') onPost(k, keys, { clear, sticker }); else if (name) k.front(() => nameBlade(k, keys[0], { pole, block, dir })); else k.front(() => { let y = 0; for (const key of keys) { const h = FACES[key].h; k.at({ p: [0, y, 0] }, () => plate(k, key, { pole: mount === 'plate' ? 0 : pole, straps: mount !== 'plate' })); y -= h + 0.02; } }); }, far);
+  return bake(k => { if (mount === 'post' && name) { const h = clear + 0.35; k.front(() => { post(k, h); k.at({ p: [0, h - 0.16, 0] }, () => nameBlade(k, keys[0], { block, dir })); }); } else if (mount === 'post') onPost(k, keys, { clear, sticker }); else if (name) k.front(() => nameBlade(k, keys[0], { pole: Array.isArray(pole) ? pole[0] : pole, block, dir })); else k.front(() => stackOf(keys).forEach((y, i) => k.at({ p: [0, y, 0] }, () => plate(k, keys[i], { pole: mount === 'plate' ? 0 : Array.isArray(pole) ? pole[i] : pole, straps: mount !== 'plate' })))); }, far);
 }
 
 // ---- catalogue

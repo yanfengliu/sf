@@ -34,7 +34,7 @@ export function crooked() {
   return { north, south, ring, paved: T.paved, beds: T.beds.map(shape), drives: T.drives.map(shape), walks: T.walks.map(w => ({ ...w, p: round(w.p, 2) })), posts: T.posts };
 }
 
-export function layout({ log = console.log } = {}) {
+export function layout({ log = console.log, setbacks = true } = {}) {
   const curbs = JSON.parse(fs.readFileSync(path.join(WORK, 'curbs.json'))), X = crooked();
   // Montclair Terrace cuts into the north block; the crooked block itself separates north from south.
   const mW = round(T.montclairWest, 2), mE = round(T.montclairEast, 2), nW = round(T.cornerNW, 2), nE = round(T.cornerNE, 2), sW = round(T.cornerSW, 2), sE = round(T.cornerSE, 2);
@@ -78,11 +78,13 @@ export function layout({ log = console.log } = {}) {
     const c = cls.at(x, z); if (c === CLS.ROAD) { const n = near.near(x, z, 26); if (n.d > (n.tag ?? 0) + 8) to = CLS.LOT; } else if (c === CLS.WALK && curbNear.near(x, z, 9).d > 7.5) to = CLS.LOT;
     if (to >= 0) for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const o = (k + b) * cls.W + i + a; if (cls.v[o] === c) cls.v[o] = to; }
   }
+  // Paving stops at the walls, hedges and banks the scan shows, not at the lot line behind them (setback.mjs).
+  const back = path.join(WORK, 'setbacks.json'), edges = setbacks && fs.existsSync(back) ? JSON.parse(fs.readFileSync(back)) : []; for (const e of edges) cls.fill([e.ring], CLS.LOT, v => v === CLS.WALK);
   // Inside the crooked block's right of way nothing is a plain sidewalk.
   cls.fill([X.ring], CLS.BRICK);
   for (const d of X.drives) cls.fill([d.ring], CLS.DRIVE, v => v !== CLS.BRICK);
   for (const b of X.beds) cls.fill([b.ring], CLS.BED, v => v !== CLS.BRICK);
-  return { curbs, blocks, parcels: [...uniq.values()], cls, X, S, lines: { mW, mE, nW, nE, sW, sE } };
+  return { curbs, blocks, parcels: [...uniq.values()], cls, X, S, setbacks: edges, lines: { mW, mE, nW, nE, sW, sE } };
 }
 
 export function streetLines() {

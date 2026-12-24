@@ -44,11 +44,11 @@ export async function cars(sf, engine) {
 
 // ---- lamps, signs, hydrants, bins, benches
 const LABEL = { hydrant: 'Fire hydrant', light: 'Street light', litter: 'Trash can', letterbox: 'Mailbox', bench: 'Bench', bollard: 'Bollard', pole: 'Utility pole', cart_black: 'Trash cart', cart_blue: 'Recycling cart', cart_green: 'Compost cart' };
-const SIGN = { STOP: 'Stop', ALL_WAY: 'all way', CROSS_TRAFFIC: 'cross traffic does not stop', DO_NOT_ENTER: 'Do not enter', ONE_WAY_L: 'One way', ONE_WAY_R: 'One way', NO_LEFT: 'No left turn', NO_RIGHT: 'No right turn', RESIDENTS_ONLY_TURN: 'except residents of the 1000 block', PERMIT_A: '2-hour parking except A permits', PERMIT_A_WEEK: '2-hour weekday parking except A permits', PARK_90: 'Park at 90 degrees', PARK_SMART: 'Park smart', NO_PARKING: 'No parking', NO_STOPPING: 'No stopping', CABLE_CAR_STOP: 'Cable car stop', TOUR_BUS: 'No tour buses', NO_TRUCKS: 'No trucks over 3 tons', TWO_WAY: 'Two-way traffic', PED: 'Pedestrian crossing', ARROW_DOWN: '', MIRROR: 'Traffic mirror', SCHOOL_BUS: 'School buses only', NO_SKATE: 'No skateboards', WINDING_5: 'Winding road, 5 mph', WELCOME: 'Welcome', KEEP_CLEAR: 'Keep clear', NO_PED: 'No pedestrian crossing', NEIGHBOR_WATCH: 'Neighborhood watch', DEAD_END: 'Dead end', CREST: 'Crest', CROOKED: 'Crooked street' };
+const SIGN = { STOP: 'Stop', ALL_WAY: 'all way', CROSS_TRAFFIC: 'cross traffic does not stop', DO_NOT_ENTER: 'Do not enter', ONE_WAY_L: 'One way', ONE_WAY_R: 'One way', NO_LEFT: 'No left turn', NO_RIGHT: 'No right turn', RESIDENTS_ONLY_TURN: 'except residents of the 1000 block', PERMIT_A: '2-hour parking except A permits', PERMIT_A_WEEK: '2-hour weekday parking except A permits', PARK_90: 'Park at 90 degrees', PARK_SMART: 'Park smart', NO_PARKING: 'No parking', NO_STOPPING: 'No stopping', CABLE_CAR_STOP: 'Cable car stop', TOUR_BUS: 'No tour buses', NO_TRUCKS: 'No trucks over 3 tons', TWO_WAY: 'Two-way traffic', PED: 'Pedestrian crossing', ARROW_DOWN: '', MIRROR: 'Traffic mirror', SCHOOL_BUS: 'School buses only', NO_SKATE: 'No skateboards', NO_BLOCK: 'Do not block intersection', WINDING_5: 'Winding road, 5 mph', WELCOME: 'Welcome', KEEP_CLEAR: 'Keep clear', NO_PED: 'No pedestrian crossing', NEIGHBOR_WATCH: 'Neighborhood watch', DEAD_END: 'Dead end', CREST: 'Crest', CROOKED: 'Crooked street' };
 const wording = keys => keys.map(k => k.startsWith('SWEEP') ? 'No parking, street cleaning' : SIGN[k] ?? k.replace(/_/g, ' ').toLowerCase()).filter(Boolean).map((s, i) => i ? s : cap(s)).join('\n');
 const HANG = 2.75, poleKind = (i, li, n) => i === 0 || i === n - 1 ? 'pole_guy' : (i * 7 + li * 3) % 5 === 1 ? 'pole_transformer' : (i * 7 + li * 3) % 5 === 3 ? 'pole_light' : 'pole_plain';
 // What a sign is made of: street names stand on a post of their own, with further blades across them; the others hang on a lamp post or have a post.
-const signSets = o => o.n ? o.n.map(([key], i) => i ? ['blade:' + key, { code: key, mount: 'pole' }] : ['name:' + key, { code: key, clear: 2.7 }]) : [o.l ? ['on:' + o.l + o.k.join('+'), { code: o.k, mount: 'pole', on: [o.l, HANG] }] : ['post:' + o.k.join('+'), { code: o.k, clear: o.k.length > 2 ? 1.9 : 2.1 }]];
+const signSets = o => o.n ? o.n.map(([key, , block], i) => o.l ? ['blade:' + key + o.l + o.up, { code: key, mount: 'pole', on: [o.l, o.up], block }] : i ? ['blade:' + key, { code: key, mount: 'pole' }] : ['name:' + key, { code: key, clear: 2.7 }]) : [o.l ? ['on:' + o.l + (o.up ?? '') + o.k.join('+'), { code: o.k, mount: 'pole', on: [o.l, o.up ?? HANG] }] : ['post:' + o.k.join('+'), { code: o.k, clear: o.k.length > 2 ? 1.9 : 2.1 }]];
 // The helpers can start on the models as soon as the list is there.
 const polesOf = (l, li) => l.poles.map((p, i) => ({ p: p.slice(0, 3), r: p[3], item: poleKind(i, li, l.poles.length) }));
 let rails; export const prepareRails = list => rails ??= handrails(list.filter(r => r.p.length > 3).map(r => r.p));
@@ -61,9 +61,9 @@ export async function objects(sf, engine) {
   const stacks = new Map(), add = (k, p) => { if (!stacks.has(k)) stacks.set(k, []); stacks.get(k).push({ m: pose(...p), tint: WHITE }); };
   for (const o of D.signs) {
     const [x, y, z, yaw] = o.p, S = signSets(o);
-    if (o.n) { o.n.forEach(([, turn], i) => add(S[i][0], [x, i ? y + 2.59 : y, z, turn])); sf.things.add({ x, z, r: 0.5, y0: y + 0.03, y1: y + 3.1, name: () => ['Street name sign', o.n.map(a => cap(a[0].slice(5))).join(' and ')] }); continue; }
-    add(S[0][0], [x, o.l ? y + HANG : y, z, yaw]);
-    sf.things.add({ x, z, r: 0.34, y0: y + (o.l ? 1.9 : 0.03), y1: y + 3.2, name: () => ['Street sign', wording(o.k)] });
+    if (o.n) { o.n.forEach(([, turn], i) => add(S[i][0], [x, o.up ? y + o.up : i ? y + 2.59 : y, z, turn])); sf.things.add({ x, z, r: 0.5, y0: y + (o.up ? o.up - 0.3 : 0.03), y1: y + (o.up ? o.up + 0.3 : 3.1), name: () => ['Street name sign', o.n.map(a => cap(a[0].slice(5))).join(' and ')] }); continue; }
+    add(S[0][0], [x, o.l ? y + (o.up ?? HANG) : y, z, yaw]);
+    sf.things.add({ x, z, r: 0.34, y0: y + (o.up ? o.up - 0.4 : o.l ? 1.9 : 0.03), y1: y + (o.up ? o.up + 0.4 : 3.2), name: () => ['Street sign', wording(o.k)] });
   }
   for (const [k, inst] of stacks) new LodSet(engine, G[k].lods, inst, {}); out.stacks = stacks.size;
   // wooden poles, with the wires between them and down to the houses

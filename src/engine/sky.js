@@ -39,7 +39,7 @@ void aerial(vec3 cam, vec3 dir, float dist, out vec3 ins, out vec3 tr) {
 `;
 const half = (h) => { const s = h >> 15 ? -1 : 1, e = (h >> 10) & 31, f = h & 1023; return e === 0 ? s * f * 2 ** -24 : e === 31 ? 0 : s * (1 + f / 1024) * 2 ** (e - 15); };
 
-const TINT = [1.2, 1.02, 0.87];
+const TINT = [1.75, 1.38, 1.10]; // 1.35 times the model: on flat ground in clear weather the sun gives six to seven times the light of the sky, the model alone over nine times
 export class Sky {
   constructor(renderer) {
     this.r = renderer; this.sun = new THREE.Vector3(0, 1, 0); this.E = 20; // solar irradiance in scene units

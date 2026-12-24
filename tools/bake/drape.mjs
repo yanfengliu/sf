@@ -23,7 +23,7 @@ export class Drape {
       for (const [e, f] of E) { const o = [], side = p => (f[0] - e[0]) * (p[1] - e[2]) - (f[2] - e[2]) * (p[0] - e[0]); for (let i = 0; i < q.length; i++) { const p = q[i], r = q[(i + 1) % q.length], sp = side(p), sr = side(r); if (sp >= 0) o.push(p); if ((sp >= 0) !== (sr >= 0)) { const t = sp / (sp - sr); o.push(p.map((v, j) => v + (r[j] - v) * t)); } } q = o; if (q.length < 3) break; }
       if (q.length < 3) continue; let ar = 0; for (let i = 1; i < q.length - 1; i++) ar += Math.abs((q[i][0] - q[0][0]) * (q[i + 1][1] - q[0][1]) - (q[i][1] - q[0][1]) * (q[i + 1][0] - q[0][0])) / 2; if (ar < 2e-5) continue; area += ar;
       const gx = ((b[1] - a[1]) * (c[2] - a[2]) - (c[1] - a[1]) * (b[2] - a[2])) / w, gz = ((c[1] - a[1]) * (b[0] - a[0]) - (b[1] - a[1]) * (c[0] - a[0])) / w;
-      emit(q.map(p => [p[0], a[1] + gx * (p[0] - a[0]) + gz * (p[1] - a[2]), p[1], p[2], p[3]]), [-gx, 1, -gz], tag);
+      emit(q.map(p => [p[0], a[1] + gx * (p[0] - a[0]) + gz * (p[1] - a[2]), ...p.slice(1)]), [-gx, 1, -gz], tag);
     }
     return area;
   }

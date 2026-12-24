@@ -12,7 +12,7 @@ import { CLS, layout } from './layout.mjs';
 import { surfaces, curbLines, curbAt, heroMargin, runs } from './surface.mjs';
 import { Drape } from './drape.mjs';
 import { bedLid, bedLoops, crookedDetail, crookedPlan, edgeHeights, roadside, seat } from './crooked.mjs';
-import { markings } from './markings.mjs'; import { REDS } from './surveyed-marks.mjs';
+import { bankWalls, edgeSide } from './bankwall.mjs'; import { cornerHedges } from './corner.mjs'; import { markings } from './markings.mjs'; import { REDS } from './surveyed-marks.mjs';
 import { EXT, Mesh, SEA, Segments, bbox, clamp, dist, fromGrid, inBox, inPoly, project, resample, smoothValues, smoothstep, toGrid } from './lib.mjs';
 
 const Constrain = C.default?.default || C.default || C, t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a);
@@ -58,8 +58,9 @@ const bed = b => ({ ring: b.ring, box: bbox(b.ring) }), polys = { brick: [bed(X)
 const hit = (list, x, z) => list.some(o => x >= o.box[0] && x <= o.box[2] && z >= o.box[1] && z <= o.box[3] && inPoly(o.ring, x, z) && !(o.holes || []).some(h => inPoly(h, x, z)));
 const shut = r => [...r, r[0]], brickRim = shut(X.ring), driveRims = X.drives.map(d => shut(d.ring)), rim = (r, x, z) => project(r, x, z).d;
 // Class of a point. The raster answers away from borders; exact outlines decide next to them. A sliver left between a bed's rounded tip, the road and a driveway is driveway.
+const behind = edgeSide(L.setbacks);
 function classAt(x, z) {
-  const i = Math.floor((x - EXT[0]) / 0.25), k = Math.floor((z - EXT[1]) / 0.25); if (i < 0 || k < 0 || i >= cls.W || k >= cls.H) return 255; const o = k * cls.W + i; if (cls.d[o] > 1) return cls.v[o];
+  const i = Math.floor((x - EXT[0]) / 0.25), k = Math.floor((z - EXT[1]) / 0.25); if (i < 0 || k < 0 || i >= cls.W || k >= cls.H) return 255; const o = k * cls.W + i; if (cls.d[o] > 1) return cls.v[o]; if (cls.v[o] === CLS.WALK || cls.v[o] === CLS.LOT) { const s = behind(x, z); if (s !== null) return s ? CLS.LOT : CLS.WALK; }
   if (x > -5 && x < 137 && z > -95 && z < -40) { if (hit(polys.brick, x, z)) return CLS.BRICK; if (hit(polys.drive, x, z)) return CLS.DRIVE; if (hit(polys.stair, x, z)) return CLS.STAIR; if (hit(polys.bed, x, z)) return CLS.BED; if (rim(brickRim, x, z) < 0.9 && driveRims.some(r => rim(r, x, z) < 0.8)) return CLS.DRIVE; }
   else if (hit(polys.stair, x, z) && [0, -1, 1, -cls.W, cls.W].some(d => cls.v[o + d] === CLS.STAIR)) return CLS.STAIR;
   const inside = blocks.some(b => x >= b.box[0] && x <= b.box[2] && z >= b.box[1] && z <= b.box[3] && inPoly(b.p, x, z)); if (!inside) return cls.v[o] === CLS.LOT ? CLS.LOT : CLS.ROAD; const v = cls.v[o]; if (v === CLS.LOT || v === CLS.WALK) return v; for (const r of [1, 2, 3, 5]) { const w = [r, -r, r * cls.W, -r * cls.W, r * cls.W + r, r * cls.W - r, -r * cls.W + r, -r * cls.W - r].map(d => cls.v[o + d]).find(q => q === CLS.LOT || q === CLS.WALK); if (w !== undefined) return w; } return CLS.LOT;
@@ -73,6 +74,8 @@ for (const r of curbs.list) chain(r.p, true).forEach((id, i) => { if (id >= 0 &&
 chain(resample(X.north, 0.35)); chain(resample(X.south, 0.35)); { const n = X.north.length, r = X.ring; chain(resample([r[n - 1], r[n]], 0.35)); chain(resample([r.at(-1), r[0]], 0.35)); chain(resample([...X.paved, X.paved[0]], 0.35)); } const dense = (l, step) => l.flatMap((p, i) => { const q = l[i + 1]; if (!q) return [p]; const n = Math.max(1, Math.round(dist(p, q) / step)); return Array.from({ length: n }, (_, k) => [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); }); // keeps every corner, so neighbours that share an outline are cut at the same points
 for (const b of [...X.beds, ...X.drives]) { const e = b.edge; if (b.back.length) chain(dense(e.length ? [e.at(-1), ...b.back, e[0]] : [...b.back, b.back[0]], 0.4)); } for (const s of strips) chain(resample(s, 0.45, true), true); for (const j of plan.joints) chain(resample(j, 0.45).filter(q => hit(polys.brick, q[0], q[1])));
 { const e = []; for (let x = EXT[0]; x < EXT[2]; x += 5) e.push([x, EXT[1]]); for (let z = EXT[1]; z < EXT[3]; z += 5) e.push([EXT[2], z]); for (let x = EXT[2]; x > EXT[0]; x -= 5) e.push([x, EXT[3]]); for (let z = EXT[3]; z > EXT[1]; z -= 5) e.push([EXT[0], z]); chain(e, true); }
+// Edges of the paving at walls and banks, and the short returns to the lot line at their ends.
+for (const s of L.setbacks) { const n = s.line.length; chain(dense([s.ring[2 * n - 1], ...s.line.map(q => [q[0], q[1]]), s.ring[n]], 0.5)); }
 // Property lines wherever they separate a sidewalk from a lot.
 let lines = 0; for (const p of L.parcels) for (const ring of p.rings) for (let i = 0; i < ring.length; i++) {
   const a = ring[i], b = ring[(i + 1) % ring.length], l = dist(a, b); if (l < 0.3 || !inBox(EXT, a[0], a[1]) || !inBox(EXT, b[0], b[1])) continue; const nx = -(b[1] - a[1]) / l * 0.6, nz = (b[0] - a[0]) / l * 0.6, near = heroMargin(a[0], a[1]) > 0, n = Math.max(1, Math.round(l / (near ? 0.9 : 3))); let run = [];
@@ -140,7 +143,7 @@ const MATOF = { [CLS.ROAD]: MAT.ASPHALT, [CLS.WALK]: MAT.WALK, [CLS.LOT]: MAT.LO
 const cellsS = new Map(); for (let t = 0; t < nT; t++) { const c = tc[t]; if (c !== CLS.WALK && c !== CLS.LOT && c !== CLS.DRIVE) continue; const q = [0, 1, 2].map(k => P[D.triangles[t * 3 + k]]); if (q[0][0] < -2 || q[0][0] > 134 || q[0][1] < -94 || q[0][1] > -42) continue; const b = bbox(q); for (let i = Math.floor(b[0]); i <= Math.floor(b[2]); i++) for (let k = Math.floor(b[1]); k <= Math.floor(b[3]); k++) { const g = i * 4096 + k; if (!cellsS.has(g)) cellsS.set(g, []); cellsS.get(g).push(t); } }
 const surface = (x, z) => { for (const t of cellsS.get(Math.floor(x) * 4096 + Math.floor(z)) || []) { const [a, b, c] = [0, 1, 2].map(k => D.triangles[t * 3 + k]), [A, B, C] = [P[a], P[b], P[c]], d = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]), u = ((x - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (z - A[1])) / d, v = ((B[0] - A[0]) * (z - A[1]) - (x - A[0]) * (B[1] - A[1])) / d; if (u >= -1e-6 && v >= -1e-6 && u + v <= 1.000001) return height(a, tc[t]) * (1 - u - v) + height(b, tc[t]) * u + height(c, tc[t]) * v; } return NaN; };
 seat(loops, surface, CLS);
-const detail = crookedDetail({ X, plan, ground, classAt, CLS, MAT, log, loops, lid, sides, surface });
+const detail = crookedDetail({ X, plan, ground, classAt, CLS, MAT, log, loops, lid, sides, surface }); detail.json?.hedges.push(...cornerHedges((x, z) => ground(CLS.LOT, x, z)[0], L.setbacks));
 function vertex(m, i, c, sid) {
   const k = hk(i, c) * 4096 + (c === CLS.ROAD ? sid + 2 : 0); let v = m.ids.get(k); if (v !== undefined) return v; const [x, z] = P[i], n = NX.get(hk(i, c)) || [0, 1, 0], h = height(i, c); let g = [0, 0, 0, 0], t = [MATOF[c], 0, 0, 0];
   if (c === CLS.ROAD) { const [lat, al] = streetCoord(sid, x, z), q = curbs.seg.near(x, z, 9); g = [lat, al, q.d, junction(sid, x, z)]; t[1] = sid === HYDE ? 1 : 0; if (x > 40 && x < 62 && z > -150 && z < -69) t[1] = 2; }
@@ -181,7 +184,7 @@ for (let e = 0; e < D.triangles.length; e++) {
   const top = [Math.max(a[0], b[0]), Math.max(a[1], b[1])], bot = [Math.min(a[0], b[0]) - 0.02, Math.min(a[1], b[1]) - 0.02], m = tileOf(p[0], p[1]), al = p[0] * -nz + p[1] * nx, gh = (top[0] - bot[0] + top[1] - bot[1]) / 2; wallArea += gh * l;
   m.face([[p[0], bot[0], p[1]], [q[0], bot[1], q[1]], [q[0], top[1], q[1]], [p[0], top[0], p[1]]], [nx, 0, nz], [[al, 0, gh, 0], [al + l, 0, gh, 0], [al + l, top[1] - bot[1], gh, 0], [al, top[0] - bot[0], gh, 0]], [MAT.WALL, 0, 0, 0]);
 }
-log('retaining walls', Math.round(wallArea), 'm2');
+bankWalls(tileOf, L.setbacks, { ground, CLS, MAT, log }); log('retaining walls', Math.round(wallArea), 'm2');
 
 // ---- curbs: battered face, rounded nose, 15 cm top
 let curbAll = 0, curbKept = 0; const R0 = rng(7), hash = p => { const v = Math.sin(p[0] * 12.9898 + p[1] * 78.233) * 43758.5453; return v - Math.floor(v); }, JUNCTIONS = [[-8.2, -55], [134.6, -80.6]]; // photographs show plain curbs at these two

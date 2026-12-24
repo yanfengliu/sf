@@ -10,13 +10,13 @@ export const heroMargin = (x, z) => Math.min(x - HERO[0], z - HERO[1], HERO[2] -
 const seenFile = path.join(WORK, 'paint.json'), SEEN = fs.existsSync(seenFile) ? (JSON.parse(fs.readFileSync(seenFile)).pads || []) : []; // ramp pads found by paint.mjs
 export function surfaces(cls) {
   cls.edges(8);
-  const G = lidar('hero', 'ground.f32'), D = grid('dem_hero'), fG = fitter(G, cls), fD = fitter(D, cls);
+  const G0 = lidar('hero', 'ground.f32'), G = lidar('hero', 'terrain.f32'), D = grid('dem_hero'), fG = fitter(G, cls), fD = fitter(D, cls), walled = (x, z) => [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([a, b]) => Math.abs(G.at(x + a, z + b) - G0.at(x + a, z + b)) > 0.04);
   // Returns [height, slope x, slope z]. Laser scan inside the measured area, survey terrain outside, blended at the seam.
   function ground(c, x, z, sigma = SIGMA[c]) {
     const m = heroMargin(x, z), a = m > 2 ? fG(c, x, z, sigma, 1, 12, c === CLS.STAIR || c === CLS.LOT || c === CLS.BED ? 0.95 : 0.46) : null, b = !a || m < 8 ? fD(c, x, z, c === CLS.ROAD ? 2.6 : 1.9, 1, 6) || [D.at(x, z), 0, 0] : null;
     if (c !== CLS.ROAD && c !== CLS.BRICK) { // stray roof or wall returns: never leave the band the survey terrain spans nearby
       let lo = 1e9, hi = -1e9; for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) { const v = D.at(x + i * 1.2, z + k * 1.2); if (v < lo) lo = v; if (v > hi) hi = v; }
-      if (hi > -50) { if (a) a[0] = clamp(a[0], lo - 0.5, hi + 0.5); if (b) b[0] = clamp(b[0], lo - 0.5, hi + 0.5); }
+      if (hi > -50) { if (a && !walled(x, z)) a[0] = clamp(a[0], lo - 0.5, hi + 0.5); if (b) b[0] = clamp(b[0], lo - 0.5, hi + 0.5); }
     }
     if (!a) return b; if (!b) return a;
     const t = smoothstep(2, 8, m); return [0, 1, 2].map(i => b[i] * (1 - t) + a[i] * t);

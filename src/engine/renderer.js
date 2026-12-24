@@ -94,10 +94,10 @@ export class Engine {
         c *= uWB * exp2(ev);
         vec2 q = vUv - 0.5; c *= 1.0 - uVig * dot(q, q) * 1.3; c = uGrade.w > 0.0 ? c * uGrade.w : develop(c * 1.35); c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
         float g = hash12(gl_FragCoord.xy + uSeed * 61.7) + hash12(gl_FragCoord.xy + 91.3 + uSeed * 37.1) - 1.0; c += g * (0.004 + 0.010 * (1.0 - lum(c)) * uGrade.z); o = vec4(c, 1.0);
-      }`, { tIn: { value: null }, tBloom: { value: null }, tExp: { value: null }, uPx: { value: new THREE.Vector2() }, uAuto: this.exposure.uAuto, uEV: this.exposure.uEV, uKey: this.exposure.uKey, uSharp: { value: 0.09 }, uSeed: { value: 0 }, uBloom: { value: 0.022 }, uVig: { value: 0.35 }, uGrade: { value: new THREE.Vector4(1.65, 1.14, 1, 0) }, uCurve: { value: new THREE.Vector3() }, uWB: { value: new THREE.Vector3(1, 1, 1) } }, { name: 'final' }); this.picture();
+      }`, { tIn: { value: null }, tBloom: { value: null }, tExp: { value: null }, uPx: { value: new THREE.Vector2() }, uAuto: this.exposure.uAuto, uEV: this.exposure.uEV, uKey: this.exposure.uKey, uSharp: { value: 0.15 }, uSeed: { value: 0 }, uBloom: { value: 0.022 }, uVig: { value: 0.35 }, uGrade: { value: new THREE.Vector4(2.0, 1.03, 1, 0) }, uCurve: { value: new THREE.Vector3() }, uWB: { value: new THREE.Vector3(1, 1, 1) } }, { name: 'final' }); this.picture();
   }
   // contrast, brightness given to middle grey, scene light that becomes pure white
-  picture(a = this.pFinal.uniforms.uGrade.value.x, grey = 0.205, white = 20) { const p = a * 0.95, m = 0.18 * 1.35, k = white ** p - m ** p, u = this.pFinal.uniforms; u.uGrade.value.x = a; u.uCurve.value.set(p, (white ** a * grey - m ** a) / (k * grey), (white ** p * m ** a - white ** a * m ** p * grey) / (k * grey)); }
+  picture(a = this.pFinal.uniforms.uGrade.value.x, grey = 0.172, white = 8) { const p = a * 0.95, m = 0.18 * 1.35, k = white ** p - m ** p, u = this.pFinal.uniforms; u.uGrade.value.x = a; u.uCurve.value.set(p, (white ** a * grey - m ** a) / (k * grey), (white ** p * m ** a - white ** a * m ** p * grey) / (k * grey)); }
   // White balance: a camera set to automatic cancels most of the tint of daylight, and less and less of it as the sun goes down.
   balance() {
     const s = this.sky.sunCol, a = this.sky.avgUp, y = this.sky.sun.y, k = 0.2 + 0.6 * THREE.MathUtils.smoothstep(y, 0.05, 0.36), E = [s.x * 0.55 + a.x * 0.8, s.y * 0.55 + a.y * 0.8, s.z * 0.55 + a.z * 0.8], l = E[0] * 0.2126 + E[1] * 0.7152 + E[2] * 0.0722;

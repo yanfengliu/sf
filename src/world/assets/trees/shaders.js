@@ -135,7 +135,7 @@ void main() {
 #endif
   vec4 m, a = leafTex(m, n, 0.7071); m /= max(a.a, 1e-3); vec3 c = a.rgb / max(a.a, 1e-3); c *= c; vec3 N = normalize(vN), T = normalize(vT - N * dot(N, vT)), B = cross(N, T) * vP.z;
 #ifndef FAR
-  if (gl_FrontFacing != (vP.z > 0.0)) N = -N; float tr = m.z, ao = mix(1.0, m.w, 0.85), many = 0.02;
+  if (gl_FrontFacing != (vP.z > 0.0)) N = -N; float tr = m.z, ao = mix(1.0, m.w, 0.85), many = 0.02; c *= 0.48 + 0.74 * m.w * m.w; // leaves shade each other within a hand's breadth, finer than any shadow map: measured against photographs, crowns were too even without it
 #else
   float tr = vG.y, ao = m.w, dz = (m.z - 0.5) * vG.x, many = vG.z;
 #endif
@@ -236,7 +236,7 @@ vec4 look3(out vec4 B, out vec3 Ns, out float D, out float lod) { vec2 g = fwidt
 `;
 export const IMP_F = 'flat in vec4 vF;\n' + IMP_COMMON + /* glsl */`
 void main() { float n = dn(uFrameNo); if (faded(n)) discard; vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); n = fract(n * 13.7 + 0.31); if (A.a <= mix(0.5, n, 0.8)) discard; float k = 1.0 / A.a; vec3 c = A.rgb * k; c *= c; float ao = B.w * k; N = normalize(vec3(N.x * vCs.x + N.z * vCs.y, N.y, -N.x * vCs.y + N.z * vCs.x));
-  c *= vec3(1.0 + 0.26 * vHu.x, 1.0 + 0.13 * vHu.x, 1.0 - 0.12 * vHu.x) * vHu.y; gl_FragDepth = projectionMatrix[3].z / max(1.0 / gl_FragCoord.w - D * k * vF2.w, 0.05) - projectionMatrix[2].z; if (vPt.y < vG2.y) writeG(c, N, 0.85, 0.0, 0.0, 0.0, ao); else writeG(c, N, fract(vG2.w), floor(vG2.w) + 0.95, 1.0, vG2.x, ao); }`;
+  c *= vec3(1.0 + 0.26 * vHu.x, 1.0 + 0.13 * vHu.x, 1.0 - 0.12 * vHu.x) * vHu.y; gl_FragDepth = projectionMatrix[3].w > 0.5 ? gl_FragCoord.z + D * k * vF2.w * projectionMatrix[2].z /* the picture from above for the bounced light has no perspective */ : projectionMatrix[3].z / max(1.0 / gl_FragCoord.w - D * k * vF2.w, 0.05) - projectionMatrix[2].z; if (vPt.y < vG2.y) writeG(c, N, 0.85, 0.0, 0.0, 0.0, ao); else writeG(c, N, fract(vG2.w), floor(vG2.w) + 0.95, 1.0, vG2.x, ao); }`;
 export const IMP_S = 'flat in vec4 vF;\n' + IMP_COMMON + /* glsl */`out vec4 o; void main() { vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); if (A.a < 0.3 + 0.5 * dn(0.0)) discard; gl_FragDepth = gl_FragCoord.z + (D / A.a * vF2.w - 0.15 - vF.w) * projectionMatrix[2].z; o = vec4(1.0); }`;
 // Average the fine capture down to premultiplied texels, with the shade that clumps cast on one another. uT: x = samples in a tile, y = strength, zw = half width and depth of the box in metres.
 export const IMP_DOWN = /* glsl */`layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; in vec2 vUv; uniform sampler2D tA, tB; uniform float uK; uniform vec4 uT;

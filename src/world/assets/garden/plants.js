@@ -80,6 +80,11 @@ export const carpets = {
   weeds: A => carpet(A, 53, { cells: ['wd0'], n: 13, size: 0.17, h: 0.07, R: 0.28, tilt: 0.5, hue: [0.3, 0.85] }),
   fig: A => carpet(A, 54, { cells: ['fg0', 'fg1'], n: 30, size: 0.30, h: 0.022, tilt: 0.16, flat: true }), ivyWall: A => carpet(A, 55, { cells: ['iv0', 'iv1', 'iv2'], n: 36, size: 0.26, h: 0.11, tilt: 0.55 }), jasmineWall: A => carpet(A, 56, { cells: ['jm0', 'jm1'], n: 36, size: 0.26, h: 0.16, tilt: 0.8 }),
 };
+// Small white flowers in loose clusters over half a metre of a climber such as star jasmine. y points out of the leaves.
+export function stars(A, seed = 57) {
+  const make = (clusters, per, w) => { const g = new Veg(clusters * per * 5 + 40), r = rng(seed); for (let i = 0; i < clusters; i++) { const q = Math.sqrt((i + 0.5) / clusters), a = i * GOLD + jit(r, 0.9), y = 0.13 + 0.08 * r(); for (let k = 0; k < per; k++) { const o = norm([jit(r, 1.3), 1, jit(r, 1.3)]), s = w * (0.8 + 0.4 * r()), t = r() * TAU; g.card(A.rect('fl' + (k & 1)), frame([Math.cos(a) * q * 0.46 + jit(r, 0.08), y + jit(r, 0.04), Math.sin(a) * q * 0.46 + jit(r, 0.08)], cross(o, [Math.cos(t), 0, Math.sin(t)]), o), { w: s, h: s, kind: PETAL, crown: o, ao: 0.95, sway: 0.3, phase: r(), hue: petalHue(0, r()), bend: 0.3 }); } } return g; };
+  return [make(9, 4, 0.034), make(9, 2, 0.050), make(8, 1, 0.080)];
+}
 // Bougainvillea: a cushion of leaves under papery bracts, with long arching sprays breaking out of it. z is out of the wall, y is up.
 // leafy: the thin lower and inner parts, mostly leaves.
 export function bougainvillea(A, seed = 61, leafy = false) {

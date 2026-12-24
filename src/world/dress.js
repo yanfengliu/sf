@@ -26,7 +26,7 @@ const heads = (flowers, bare = 0.40, more = {}) => ({ flowers, bare, ...more }),
 export async function gardens(sf, engine) {
   const G = await code('garden'), I = sf.info, at = (x, z) => sf.groundAt(x, z), made = []; const mean = r => r.reduce((a, p) => [a[0] + p[0] / r.length, a[1] + p[1] / r.length], [0, 0]);
   I.beds.forEach((b, i) => { const o = BEDS[b.id] ?? {}; made.push(G.fillBed(engine, { outline: b.ring.map(p => [p[0], p[1]]), heightAt: at, mix: o.mix ?? 'lombard', seed: i + 3, hedge: false, soil: false, density: o.density ?? 1, keep: I.hedges.filter(h => h.bed === b.id) })); void mean; });
-  for (const [i, h] of I.hedges.entries()) G.hedge(engine, h.p, { width: h.w, leaf: h.leaf, seed: i + 5 });
+  for (const [i, h] of I.hedges.entries()) { G.hedge(engine, h.p, { width: h.w, leaf: h.leaf, round: h.round ?? 0, seed: i + 5 }); if (h.bloom) G.overgrow(engine, h.p, { width: h.w, kind: h.bloom, tint: [0.84, 0.78, 1.65], seed: i + 40 }); }
   for (const [i, v] of (I.ivy || []).entries()) G.climber(engine, v.p, { kind: 'ivy', drop: v.drop, cover: 0.8, density: 1.5, seed: i + 3 });
   return { made };
 }

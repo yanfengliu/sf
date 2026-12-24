@@ -39,7 +39,7 @@ function arm(k, m, { y, r0, reach, slope = 50, r = 0.031, head, drop = 0.72, joi
   k.at({ p: e, r: [0, 0, tilt * PI / 180] }, () => head(k)); return e;
 }
 const LIGHTS = {
-  lombard: { h: 8.55, m: GREEN, prof: [[0.128, -0.5], [0.128, 2.25], [0.105, 2.36], [0.094, 2.42], [0.056, 8.42]], r: y => y < 2.3 ? 0.128 : lerp(0.094, 0.056, (y - 2.42) / 6), finial: true, arm: { y: 7.72, r0: 0.062, reach: 1.62, head: cobra } },
+  lombard: { h: 8.55, m: { color: '#332b25', rough: 0.55, metal: 0.1 }, prof: [[0.128, -0.5], [0.128, 2.25], [0.105, 2.36], [0.094, 2.42], [0.056, 8.42]], r: y => y < 2.3 ? 0.128 : lerp(0.094, 0.056, (y - 2.42) / 6), finial: true, arm: { y: 7.72, r0: 0.062, reach: 1.62, head: cobra } },
   hyde: { h: 9.0, m: GREY, prof: [[0.112, -0.5], [0.108, 0.4], [0.062, 9.0]], r: y => lerp(0.112, 0.062, y / 9), arm: { y: 8.35, r0: 0.066, reach: 2.25, slope: 46, head: led, drop: 0.95 } },
   antenna: { h: 8.1, m: GREY, prof: [[0.135, -0.5], [0.13, 0.4], [0.092, 8.1]], r: y => lerp(0.133, 0.092, y / 8), top: 'can', arm: { y: 8.0, r0: 0.10, reach: 2.25, slope: 46, head: led, drop: 0.95 } },
   painted: { h: 8.2, m: CREAM, base: GREEN, prof: [[0.118, -0.5], [0.118, 2.1], [0.098, 2.2], [0.09, 2.26], [0.058, 8.2]], r: y => y < 2.15 ? 0.118 : lerp(0.09, 0.058, (y - 2.26) / 6), arm: { y: 7.6, r0: 0.063, reach: 1.8, head: led } },

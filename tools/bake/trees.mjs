@@ -37,7 +37,7 @@ const classOf = latin => { const s = (latin || '?').toLowerCase(); for (const [r
 const interp = (h, inches) => { const x = [3, 10, 20, 35], v = clamp(inches, 2, 60); if (v <= 3) return h[0] * (0.7 + 0.3 * v / 3); for (let i = 1; i < 4; i++) if (v <= x[i]) return h[i - 1] + (h[i] - h[i - 1]) * (v - x[i - 1]) / (x[i] - x[i - 1]); return h[3] * (1 + 0.004 * (v - 35)); };
 
 // ---- Ground, exactly as the page samples it -------------------------------------------------------------------------------------------------------------------
-const fine = lidar('hero', 'ground.f32'), dem = grid('dem_city'), groundAt = (x, z) => inBox(HERO, x, z, 1) ? fine.at(x, z) : Math.max(-12, dem.at(x, z));
+const fine = lidar('hero', 'terrain.f32'), dem = grid('dem_city'), groundAt = (x, z) => inBox(HERO, x, z, 1) ? fine.at(x, z) : Math.max(-12, dem.at(x, z));
 
 const trees = []; // { x, z, id, H, R, seed, pit, kind }: kind 0 inventory, 1 measured crown, 2 park or wood, 3 yard
 const put = (x, z, id, H, R, o = {}) => { const S = SP[id], h = clamp(H, S.lim[0], S.lim[1]); trees.push({ x, z, id, H: h, R: o.set ? R : clamp(R, h * S.r * 0.62, h * S.r * 1.6), seed: (hashStr(`${x.toFixed(1)}|${z.toFixed(1)}|${id}`) % 65536) / 65536, pit: 0, kind: 0, ...o }); return trees.at(-1); };
@@ -74,7 +74,7 @@ const trunkOf = (id, H) => ({ cypress: 0.034, eucalyptus: 0.018, ficus: 0.030, p
 
 // Crowns in the lidar. Vegetation returns several echoes a pulse and is solid at its 80th percentile, which leaves out wires, lamp arms and roofs.
 function crowns() {
-  const top = lidar('hero', 'top.f32'), p80 = lidar('hero', 'p80.f32'), gnd = lidar('hero', 'ground.f32'), mul = lidar('hero', 'multi.u8'), { W, H, x0, z0, res } = top, N = W * H, bld = covered([x0, z0, x0 + W * res, z0 + H * res], res, 1).v, veg = new Uint8Array(N), h = new Float32Array(N);
+  const top = lidar('hero', 'top.f32'), p80 = lidar('hero', 'p80.f32'), gnd = lidar('hero', 'terrain.f32'), mul = lidar('hero', 'multi.u8'), { W, H, x0, z0, res } = top, N = W * H, bld = covered([x0, z0, x0 + W * res, z0 + H * res], res, 1).v, veg = new Uint8Array(N), h = new Float32Array(N);
   const box = (src, r) => { const t = new Float32Array(N), o = new Float32Array(N); for (let k = 0; k < H; k++) { let s = 0; for (let i = -r; i < W; i++) { if (i + r < W) s += src[k * W + i + r]; if (i - r - 1 >= 0) s -= src[k * W + i - r - 1]; if (i >= 0) t[k * W + i] = s; } } for (let i = 0; i < W; i++) { let s = 0; for (let k = -r; k < H; k++) { if (k + r < H) s += t[(k + r) * W + i]; if (k - r - 1 >= 0) s -= t[(k - r - 1) * W + i]; if (k >= 0) o[k * W + i] = s; } } return o; };
   const echo = box(mul.v, 2); for (let i = 0; i < N; i++) { const t = top.v[i] - gnd.v[i], p = p80.v[i] - gnd.v[i]; veg[i] = !bld[i] && t > 1.5 && t < 40 && p > 0.9 && p > t * 0.35 && echo[i] / 25 > 30 ? 1 : 0; }
   // Open by 1.25 m: wires, poles, railings and fence tops disappear, a crown does not.

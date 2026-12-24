@@ -14,17 +14,17 @@ export function hedgePath(points, { closed = false, width = 0.5, step = 0.22 } =
 }
 const worn = (x, z, y, h) => smooth(0.60, 0.80, noise3(x * 1.15 + 3, 1.7, z * 1.15)) * smooth(0.62, 0.05, (y - FOOT) / (h - FOOT)), bulge = (x, y, z) => 0.075 * (noise3(x * 0.55 + 4, y * 0.7, z * 0.55) - 0.62) + 0.034 * (noise3(x * 1.45, y * 1.6 + 9, z * 1.45) - 0.5) + 0.012 * (noise3(x * 5.1, y * 5.1, z * 5.1 + 4) - 0.5);
 
-function section(W, H) {
-  const a = W / 2, r = Math.min(0.075, W * 0.16), y = t => lerp(FOOT, H, t), half = [[-a + 0.085, FOOT - 0.01], [-a + 0.016, FOOT + 0.030], [-a + 0.002, y(0.28)], [-a, y(0.55)], [-a + 0.004, H - r * 1.5], [-a + r * 0.12, H - r * 0.62], [-a + r * 0.62, H - r * 0.12], [-a + r * 1.5, H], [-a * 0.30, H + 0.006]], sec = [...half, ...half.map(([x, y]) => [-x, y]).reverse()], m = sec.length, V = [0]; for (let j = 1; j < m; j++) V.push(V[j - 1] + Math.hypot(sec[j][0] - sec[j - 1][0], sec[j][1] - sec[j - 1][1]));
+function section(W, H, round) {
+  const a = W / 2, r = round ? Math.min(round, W * 0.4) : Math.min(0.075, W * 0.16), y = t => lerp(FOOT, H, t), half = [[-a + 0.085, FOOT - 0.01], [-a + 0.016, FOOT + 0.030], [-a + 0.002, y(0.28)], [-a, y(0.55)], [-a + 0.004, H - r * 1.5], [-a + r * 0.12, H - r * 0.62], [-a + r * 0.62, H - r * 0.12], [-a + r * 1.5, H], [-a * 0.30, H + 0.006]], sec = [...half, ...half.map(([x, y]) => [-x, y]).reverse()], m = sec.length, V = [0]; for (let j = 1; j < m; j++) V.push(V[j - 1] + Math.hypot(sec[j][0] - sec[j - 1][0], sec[j][1] - sec[j - 1][1]));
   const nrm = sec.map((p, j) => { const b = sec[Math.max(0, j - 1)], c = sec[Math.min(m - 1, j + 1)], dx = c[0] - b[0], dy = c[1] - b[1], l = Math.hypot(dx, dy); return [-dy / l, dx / l]; }); return { sec, V, nrm, m, a };
 }
 // The leaves' picture lies flat on the top (by position) and runs along each side by that side's own length, so a sharp bend neither stretches nor squeezes it. The two upper edges are therefore drawn twice.
 const COL = [0, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 11, 12, 13, 14, 15, 16, 17, 0], CUT = [6, 12], ROW = COL.length, onTop = k => k > CUT[0] && k <= CUT[1];
-function body(path, W, H0) {
+function body(path, W, H0, round = 0) {
   const g = new Veg((path.q.length + 4) * ROW + 120), a = W / 2, Q = path.q, open = !path.closed, O = Q[0].p, run = [[0, 0]]; let last = null;
   for (let i = 1; i < Q.length; i++) { const at = (q, s) => [q.p[0] + q.t[1] * a * s, q.p[1], q.p[2] - q.t[0] * a * s], d = s => { const u = at(Q[i], s), v = at(Q[i - 1], s); return Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]); }; run.push([run[i - 1][0] + d(-1), run[i - 1][1] + d(1)]); }
   const ring = (q, U, shrink = 0, back = 0) => {
-    const H = q.p[3] ?? H0, { V, nrm, sec } = section(W, H), [tx, tz] = q.t, lx = tz, lz = -tx, first = g.n; last = sec;
+    const H = q.p[3] ?? H0, { V, nrm, sec } = section(W, H, round), [tx, tz] = q.t, lx = tz, lz = -tx, first = g.n; last = sec;
     COL.forEach((j, k) => {
       let [x, yy] = sec[j]; if (shrink) { x *= 1 - shrink; yy = lerp(yy, H * 0.55, shrink); } let X = q.p[0] + lx * x + tx * back, Y = q.p[1] + yy + q.g * back, Z = q.p[2] + lz * x + tz * back; const w = worn(X, Z, yy, H), [nx, ny] = nrm[j], d = bulge(X, Y, Z) - 0.055 * w * (Math.abs(nx) > 0.7 ? 1 : 0); X += lx * nx * d; Z += lz * nx * d; Y += ny > 0 ? ny * d : 0; const t = clamp((yy - FOOT) / (H - FOOT)), side = Math.abs(nx) > 0.7, wrap = k === ROW - 1, top = onTop(k);
       g.vert([X, Y, Z], [lx * nx, ny, lz * nx], top ? X - O[0] : U[k > CUT[1] && !wrap ? 1 : 0] + back, top ? Z - O[2] : wrap ? V[17] + W - 0.2 : V[j], BODY, j === 0 || j === 17 ? 0.10 : side ? lerp(0.66, 1, smooth(0, 0.5, t)) : 1, 0, side ? 0.55 * smooth(0.45, 1, t) : 0.62 + 0.38 * noise3(X * 2.3, 5, Z * 2.3), w);
@@ -64,7 +64,7 @@ export function hedgeParts(A) {
   return { side: [side, L({}, 2, side[0])], worn: [L({ wear: 1.05 }, 4)], top: [top, L({ top: true }, 7, top[0])], legs: [[legs(9, 5, 4), legs(9, 3, 4)]] };
 }
 // Everything one hedge needs: its body and where its panels go. put(kind, variant, matrix, tint) receives the instances.
-export function layHedge(points, { width = 0.5, height = 0.6, closed = false, seed = 1, tint = [1, 1, 1], leaf = 'box' } = {}, put) {
+export function layHedge(points, { width = 0.5, height = 0.6, closed = false, seed = 1, tint = [1, 1, 1], leaf = 'box', round = 0 } = {}, put) {
   const path = hedgePath(points, { closed, width }), r = rng(seed), W = width, ivy = leaf === 'ivy', n = Math.max(1, Math.round(path.total / (PX * 0.93))), Q = path.q; let k = 0;
   for (let i = 0; i < n; i++) {
     const s = (i + 0.5) / n * path.total; while (k < Q.length - 2 && Q[k + 1].s < s) k++; const a = Q[k], b = Q[k + 1], f = clamp((s - a.s) / (b.s - a.s || 1)), p = a.p.map((x, j) => lerp(x, b.p[j], f)), [tx, tz] = norm([lerp(a.t[0], b.t[0], f), 0, lerp(a.t[1], b.t[1], f)]).filter((_, j) => j !== 1), gr = lerp(a.g, b.g, f), H = p[3] ?? height, rise = p[3] == null ? 0 : (b.p[3] - a.p[3]) / (b.s - a.s || 1), T = [tx, gr, tz], sx = path.total / n / PX * 1.06;
@@ -76,7 +76,7 @@ export function layHedge(points, { width = 0.5, height = 0.6, closed = false, se
     { const c = [p[0], p[1] + H, p[2]], d = bulge(...c), flip = r() < 0.5 ? 1 : -1, slope = (ax, az, e) => (bulge(c[0] + ax * e, c[1], c[2] + az * e) - bulge(c[0] - ax * e, c[1], c[2] - az * e)) / (2 * e), x3 = mul(add(T, [0, 1, 0], slope(tx, tz, 0.24) + rise), sx * flip), y3 = mul([tz, slope(tz, -tx, W * 0.34), -tx], W / PY * flip), z3 = norm(cross(x3, y3)), up = z3[1] < 0; const young = 1.0 + 0.32 * noise3(c[0] * 2.3, 5, c[2] * 2.3); put(ivy ? 'ivyTop' : 'top', Math.floor(r() * 2), m(x3, up ? mul(y3, -1) : y3, up ? mul(z3, -1) : z3, add(c, [0, 1, 0], d)), tint.map((t, j) => t * young * [1.08, 1.03, 0.94][j] * (0.95 + 0.1 * r()))); }
     if (!ivy) put('legs', 0, m(mul(T, sx), [0, 1, 0], [-tz * W / 0.5, 0, tx * W / 0.5], p), [1, 1, 1]);
   }
-  return body(path, W, height);
+  return body(path, W, height, round);
 }
 // Ivy grown over a hedge: overlapping sprays on the same panels, a few of them hanging loose.
 export function ivyParts(A) {

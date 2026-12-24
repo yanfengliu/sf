@@ -2,8 +2,9 @@
 // Plan positions are in each record's own axes (u east along the street, v south), heights are metres above the sea.
 // Same shapes at every level of detail; small things only close by.
 import { Kit, MAT, clamp, shade } from './kit.js';
+import { hyde } from './hyde.js';
 
-const T = {};
+const T = { ...hyde };
 export const traced = (name, r, lod) => T[name](r, lod);
 
 // 1033 Lombard: salmon stucco, a tiled eave over three arched windows, a bay with its own tiled hat, a timber terrace on the roof.
