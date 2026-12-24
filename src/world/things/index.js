@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { frame, gMaterial } from '../../engine/materials.js';
 import { DRAW_ID, EXT, Group, aim, dataTexture, sees } from '../../engine/batch.js';
 import { AFAR } from '../../engine/afar.js'; import { COMMON, SHLIGHT } from '../../engine/common.js'; import { VIEW } from '../../engine/renderer.js'; import { AERIAL, SKY_SAMPLE } from '../../engine/sky.js';
-import { KINDS } from './kinds.js'; import { BOXES, FORM, STROKES, farOf, tables } from './shapes.js'; import { BAND, Near } from './near.js'; import { Wires } from './wires.js'; import { Signals } from './signals.js'; import { Plates } from './plates.js';
+import { KINDS } from './kinds.js'; import { BOXES, FORM, STROKES, farOf, tables } from './shapes.js'; import { BAND, Near } from './near.js'; import { Wires } from './wires.js'; import { Signals } from './signals.js'; import { Plates } from './plates.js'; export { tell } from './say.js';
 
 const CELL = 160, ACROSS = 96, SIZES = STROKES.length, WIDE = Math.tan(50 * Math.PI / 360), DITHER = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrameNo, vec2(0.06711056, 0.00583715))))';
 // Reads thing number k: place, turn, kind, and how far its detailed model has taken over (1: wholly). R: detailed up to here, seen up to here, height.
