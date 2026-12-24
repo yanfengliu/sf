@@ -2,17 +2,17 @@
 
 Kept by the lead, looked over at least every two hours. Your row is printed at the top of `node tools/own.mjs mine <role>`. Something wrong or missing in it? `node tools/own.mjs ask <you> lead "..."`.
 
-Updated 24 December 2026, 11:05.
+Updated 24 December 2026, 11:38.
 
 | Role | Now | Next | Waits for | Others wait for |
 | --- | --- | --- | --- | --- |
-| buildings | rear stairs and decks; the light version of the wall shader (wish 254, patch ready) | eaves, iron balconies and lanterns for Chinatown (wish 70) | nothing: bakes are free again | the light shader: lead, for the next publish |
+| buildings | rear stairs, decks and the light wall shader are committed (344c6a5) | eaves, iron balconies and lanterns for Chinatown (wish 70) | nothing | region:north-beach: wish 70 |
 | interiors | ceilings, light panels, fittings, faults of the shops | facts on the new outlines; rooms that follow the bays (`lineOf`, `baysOf`), so that no lit room lacks its floor; then insides one can visit, first those of North Beach | `engine.indoors` from the lead | life: uses in every room |
 | life | shops, goods, leisure | people and moving traffic in every street of the page: `near()` in a helper, bodies and vehicles from it. This is the largest gap one sees today. Doors and homes once more on the new outlines | nothing; tell the lead which vehicles are missing | everybody: streets without people |
 | freeways | overhead signs, lamps (the city's light already knows them) | toll plaza; then the tunnels and underpasses of the city's streets with the same tools: Broadway, Stockton Street (a slab sticks up at (1095, 1233)), Fort Mason, Sunset, Twin Peaks with West Portal, Geary at Fillmore and at Masonic | nothing | the bake of street things: `tools/bake/freeways/signs.mjs` committed |
 | region:north-beach | Columbus Avenue from Broadway to Union, house by house | Broadway, Grant Avenue and Portsmouth Square in Chinatown, Washington Square, Jackson Square, the steps; places and habits for life | eaves, balconies and lanterns from buildings (wish 70) | life: `places.js` |
 | data | finished | keeps the sets, answers questions | | |
-| lead | faster first load; publish what is ready | yards and scrub on the hills; Muni's buses and streetcars as models; `engine.indoors`; Hallidie Plaza | the light shader from buildings | |
+| lead | publishing everything up to 7e28776; Muni's buses and streetcars are being modelled (`docs/work/vehicles.md`) | bodies, ages, work clothes and poses for life; `engine.indoors`; scrub on the hills; Hallidie Plaza | freeways: start the worker at once and export `grow()` (wish 257); region:north-beach: `ctx.hands` (wish 258) | life: vehicles, bodies, poses |
 
 ## Times when something must hold still
 
