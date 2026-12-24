@@ -10,11 +10,13 @@ Every house of San Francisco is grown from a few facts (outline, height, year, u
 
 | Step | File |
 |---|---|
-| facts of 165,846 houses → `public/world/homes/*.bin` | `tools/bake/city.mjs`, read by `src/world/town/record.js` |
+| facts of 166,228 houses → `public/world/homes/*.bin` | `tools/bake/city.mjs`, read by `src/world/town/record.js`; what goes into them: *Order of the bakes* below |
 | facts of the shops → `public/world/shops.bin` | `tools/bake/shops.mjs`, read by `src/world/buildings/shops.js` |
-| what a house of that age, size and use looks like | `src/world/buildings/style.js` |
-| floor levels and street sides | `src/world/buildings/levels.js` |
-| walls, bays, cornices, doors, roofs | `house.js`, `parts.js` |
+| 57 kinds of houses with their proportions, windows, bays, colours | `src/world/buildings/types.js` |
+| what this one of its kind looks like | `style.js` |
+| roofs, light wells, floor levels, street sides, bays | `levels.js`, `src/world/town/roof.js` |
+| walls, bays, cornices, doors | `house.js`, `parts.js`, `fronts.js` (stairs, porticos, crests, spandrels) |
+| what stands behind and on the roof: stairs, decks, porches, escapes, uneven windows, terraces, solar panels | `rears.js` |
 | shops: who is behind which glass, and how the front looks | `shops.js` (rules), `trades.js` (what a trade sells and is called), `front.js` (geometry) |
 | lettering | `type/` |
 | surfaces, painted rooms, notices, tiles, neon | `material.js` |
@@ -23,6 +25,45 @@ Every house of San Francisco is grown from a few facts (outline, height, year, u
 | far away: a wall is four numbers, windows and shops are drawn by the shader | `src/world/town/massing.js`, `town/material.js` |
 
 Level 0 reaches to 62 m, level 1 to 170 m, level 2 to 560 m, then the far version. `R` in `house.js` is one stream of random numbers that every level draws in the same order; details that only the closest level has take theirs from `Q`. Whoever adds something to a house has to keep to that, or the levels stop agreeing.
+
+## Kinds of houses
+
+`types.js` holds 57 kinds, from the Italianate of 1870 to the glass towers of 2020, each with the shares of its variants. Which house is which decides `tools/bake/houses/kinds.mjs` from facts only: year, floors, width of the front, homes, use, class of the assessor, the material the city's survey names, whether neighbours touch, and the quarter. The builder rows of the Sunset are found as rows: the same builder's year, width and height side by side. The variant (gable or false front, bay left or right, arched or square, which crest) comes from the seed, which comes from the place, so a new bake does not change a house. Neighbours that would come out alike are pushed apart, except where one builder really built them alike.
+
+The shares inside a kind are estimates from photographs, not counts.
+
+## Colours and roofs
+
+**Roofs.** `tools/bake/houses/tones.mjs` reads each roof off the aerial pictures of May 2022: it finds the roof in the picture (tall houses lean away from the flight line, three lines, 0.153 m a metre of height and kilometre), measures brightness against the asphalt around it and hue against the neutral grey of its flight line, and keeps one tone, or two with the share of the second where a part was laid anew. Walls that the camera saw at a slant (20,462 fronts) get their colour the same way.
+
+**Shapes.** `roofs.mjs` fits level and pitched pieces to the laser scan of 2023 for 165,769 houses. `wells.mjs` finds light wells and open corners in the same scan: 31,764 shafts. `first.mjs` brings kinds, tones and wells to the 1,945 hand-surveyed houses around Lombard.
+
+**Backs.** Bushes and fences hide decks and stairs from the scan, so `rears.js` goes by rule: which kind of house has what behind it, where it fits (it must stand outside, reach a floor, and leave the house next door alone). Of the houses with a free wall behind them, wooden flats of three floors get the switchback stair with landings most often, single houses a deck, some an enclosed porch, brick blocks an iron escape. The windows at the back are uneven as they are in reality: kitchen, bath, bedroom, each in its column. All levels ask the same function, so the far version shows the stair in the same place.
+
+## The wall shader and how long it takes to build
+
+One shader draws every part of every house. The first visit waits for the slowest shader, so its time to build counts more than its time to run. On 24 December it took 6.7 s; now 1.5 s whole and 0.5 s in the light version (`node tools/shadertime.mjs --port 5403 house`). What made the difference, measured one by one:
+
+- an early `return` in `main` makes the driver carry two versions of everything that follows: one path, one `discard`, one `writeG` at the end (6.0 → 4.8 s)
+- a long `else if` chain nests; separate `if` blocks do not (→ 3.9 s)
+- a function called in six places is copied six times: noise is looked up once with coordinates chosen per material, bevelled panels come from one call at the end
+- numbers per material belong in a table indexed by the material, not in branches
+- `dFdx` inside a branch forces the driver to flatten it: all derivatives at the top
+
+Anything new that is heavy goes between `#ifndef LITE` and `#endif` and is mixed in by `uFull` (`src/engine/drafts.js`).
+
+## Order of the bakes
+
+Each through `node tools/heavy.mjs bake --as buildings --gb N -- node --max-old-space-size=…`:
+
+1. `houses/stock.mjs`: outlines, ages, uses, homes, buildings since 2010 (9 GB, 40 s)
+2. `city.mjs` (13 GB, 35 s), then garages and seats of the lead
+3. `houses/roofs.mjs` (6 GB, 6 min), `city.mjs`
+4. `houses/types.mjs` (9 GB, 10 s), `city.mjs`
+5. `houses/tones.mjs` and `houses/wells.mjs` (6 and 5 GB, 60 and 80 s, together)
+6. `houses/first.mjs`, `city.mjs`, `shops.mjs`
+
+The last log of `city.mjs` should name about 165,800 roofs of the scan and 32,000 light wells.
 
 ## Shops
 
@@ -88,10 +129,28 @@ Near houses are drawn in five parts: the house, and the glass of its four sides.
 
 ## Checked
 
-See the end of this file; every number there says how it was measured.
+On 24 December 2026, with the state of this commit:
+
+- **Every house built.** All 166,228 at levels 1 and 2 and in the far version, 68,192 of them at level 0 (five of twelve parts of the city), the 1,889 surveyed ones at all levels: no error. Triangles a house, middle of the city to its edge: level 0 6,200 to 1,900, level 1 2,500 to 870, level 2 550 to 230, far 56 to 28.
+- **Openings.** 618,202 windows, doors, garages and fronts of 6,366 houses against the glass that is really drawn: 44 panes without a line, all in three houses; the glass of closed back porches (5,372 panes) is left out on purpose. 16 houses have no door.
+- **Changes of level.** The same view with all distances stretched: 1.36 of 255 in the Sunset, 0.11 % of the pixels by more than 20. Near and farthest version side by side at 40 m, where every difference shows: same outlines, floors, colours; walls of boards were 8 % too bright from afar and are not any more.
+- **Building the wall shader.** 1.5 s whole, 0.5 s light, where the published one takes 6.7 s on the same clock.
+- **Roofs against the aerials of 2022.** Twelve steps of brightness from 5 to 99 %: drawn 0.11 0.22 0.30 0.46 0.61 0.74 against measured 0.11 0.21 0.34 0.49 0.62 0.76.
+
+## What is weak
+
+- Which kind a house is follows from its facts. A single house may be of another kind in reality; the row and the block should be right.
+- Shares inside a kind (how many false gables, how many arched windows) and what stands behind a house are estimates from photographs.
+- The colour of a street front is measured for 20,462 houses. The rest follow the shares of their kind.
+- Some bungalows (Westwood Park) read as flat boxes where the scan fit a level roof better than a hipped one.
+- A few surveyed houses (records 136, 138, 147) need two to three times the triangles they should.
+- Rooms behind shop windows are painted, bright and rather plain at night.
 
 ## For the film
 
+- **Backs near Duboce Park from above the yards (-994, 3536), looking south, 16 m up:** a redwood stair winds down a brick-red house, fences and brick paths below, the hills behind.
+- **West slope of Bernal Heights, over the gardens (258, 6082), 12 m up:** clapboard backs in pale blue, sand and yellow step down the slope, each with its own stair.
+- **The Sunset from 50 m (-6440, 5000):** rows of flat roofs, white, grey and red, solar panels, a ladder of fenced yards between them.
 - **Stockton Street between Broadway and Vallejo, eye level, towards the south (999, 676):** red and yellow box awnings with characters, tall signs over the sidewalk, crates of oranges and greens.
 - **Columbus Avenue at Vallejo (986, 262):** Caffè Greco with its green frames and tiled base; at dusk the row of lit fronts under dark flats.
 - **Grant Avenue at Vallejo (1089, 323):** The Saloon, the oldest bar of the city.
@@ -100,6 +159,8 @@ See the end of this file; every number there says how it was measured.
 ## Sources and licences
 
 - Outlines, heights, ages, uses, businesses, kitchens: City and County of San Francisco, public domain (PDDL).
-- Names and places of shops: © OpenStreetMap contributors, ODbL.
+- Names and places of shops, buildings since 2010: © OpenStreetMap contributors, ODbL.
+- Roofs and light wells: USGS 3DEP lidar CA_SanFrancisco_1_B23, public domain.
+- Colours of roofs and fronts: USDA NAIP aerial pictures of May 2022 through the USGS, public domain. Only colours were read off, no picture is shown.
 - Typefaces of the lettering sheet: SIL Open Font License 1.1; the list with authors is in `tools/bake/houses/type.mjs`.
 - Photographs (Library of Congress, Wikimedia Commons, Openverse) were only looked at. No texture, picture or logo was copied.
