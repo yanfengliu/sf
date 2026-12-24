@@ -3,6 +3,8 @@
 //   node tools/own.mjs mine <role>               what has changed: yours, and what others have open
 //   node tools/own.mjs commit <role> "title" ["more text" ...]     commits all your changed files and nothing else
 //   node tools/own.mjs check                     the table itself: every pattern still fits something, no two owners tie
+//   node tools/own.mjs ask <from> <to> "text"     a wish for another owner's files; it shows whenever that session runs `mine`
+//   node tools/own.mjs done <number> ["answer"]   the wish is met (or not: say why); the answer goes back the same way
 // A role is a name of owners.json (engine, streets, life ...) or region:<name>, which owns regions/<name>/.
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,6 +24,9 @@ export function alone(name, f) {
   for (let i = 0; ; i++) { try { fs.mkdirSync(dir); break; } catch (e) { if (e.code !== 'EEXIST') throw e; const age = Date.now() - (fs.statSync(dir, { throwIfNoEntry: false })?.mtimeMs ?? Date.now()); if (age > 120000) { fs.rmdirSync(dir); continue; } if (i > 400) throw new Error(`${name} has been busy for too long: ${dir}`); wait(150); } }
   try { return f(); } finally { fs.rmdirSync(dir); }
 }
+// Wishes between sessions: one small file each in .cache/asks, so two can write at once.
+const ASKS = path.join(ROOT, '.cache/asks'), asks = () => fs.existsSync(ASKS) ? fs.readdirSync(ASKS).filter(f => /^\d+\.json$/.test(f)).map(f => ({ n: f.slice(0, -5), ...JSON.parse(fs.readFileSync(path.join(ASKS, f), 'utf8')) })).sort((a, b) => a.n - b.n) : [];
+function ask(from, to, text) { fs.mkdirSync(ASKS, { recursive: true }); return alone('asks', () => { const last = path.join(ASKS, 'last.txt'), n = (fs.existsSync(last) ? +fs.readFileSync(last, 'utf8') : 0) + 1; fs.writeFileSync(last, String(n)); fs.writeFileSync(path.join(ASKS, n + '.json'), JSON.stringify({ from, to, at: new Date().toISOString().slice(0, 16), text })); return n; }); }
 // What must never reach the repository, whoever owns it.
 function faults(files) {
   const bad = []; for (const [state, f] of files) { if (state === 'D') continue; const p = path.join(ROOT, f), b = fs.readFileSync(p), bin = b.subarray(0, 8000).includes(0);
@@ -32,7 +37,9 @@ function faults(files) {
 if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   const [what, role, ...text] = process.argv.slice(2);
   if (what === 'who') for (const f of [role, ...text]) console.log(owner(f).padEnd(22), f);
-  else if (what === 'mine') { known(role); const all = changed(), mine = all.filter(([, f]) => owner(f) === role), rest = {}; for (const [, f] of all) if (owner(f) !== role) (rest[owner(f)] ??= []).push(f); console.log(mine.length ? 'yours:\n' + mine.map(([s, f]) => `  ${s.padEnd(3)}${f}`).join('\n') : 'nothing of yours has changed'); for (const k in rest) console.log(`open at ${k}: ${rest[k].length} (${rest[k].slice(0, 4).join(', ')}${rest[k].length > 4 ? ', …' : ''})`); }
+  else if (what === 'ask') { known(role); known(text[0]); console.log('asked:', ask(role, text[0], text.slice(1).join(' '))); }
+  else if (what === 'done') { const q = asks().find(a => a.n === role); if (!q) { console.error('no such wish: ' + role); process.exit(2); } fs.rmSync(path.join(ASKS, role + '.json')); if (text[0]) ask(q.to, q.from, `Answer to "${q.text.slice(0, 80)}": ${text.join(' ')}`); console.log('done'); }
+  else if (what === 'mine') { known(role); for (const q of asks().filter(a => a.to === role)) console.log(`wish ${q.n} from ${q.from} (${q.at}): ${q.text}`); const all = changed(), mine = all.filter(([, f]) => owner(f) === role), rest = {}; for (const [, f] of all) if (owner(f) !== role) (rest[owner(f)] ??= []).push(f); console.log(mine.length ? 'yours:\n' + mine.map(([s, f]) => `  ${s.padEnd(3)}${f}`).join('\n') : 'nothing of yours has changed'); for (const k in rest) console.log(`open at ${k}: ${rest[k].length} (${rest[k].slice(0, 4).join(', ')}${rest[k].length > 4 ? ', …' : ''})`); }
   else if (what === 'commit') {
     known(role); if (!text[0]) { console.error('a commit needs a title'); process.exit(2); }
     alone('commit', () => {
@@ -44,6 +51,6 @@ if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
     });
   } else if (what === 'check') {
     const files = git('ls-files').split('\n').filter(Boolean), bad = [], n = {}; for (const f of files) { n[owner(f)] = (n[owner(f)] || 0) + 1; const fit = RULES.filter(q => q.re.test(f)), top = Math.max(...fit.map(q => q.bare)), who = new Set(fit.filter(q => q.bare === top).map(q => q.who)); if (who.size > 1) bad.push(`${f}: ${[...who].join(' and ')} tie`); }
-    const later = /interiors|src\/life|bake\/life|tools\/life/; for (const q of RULES) if (!files.some(f => q.re.test(f)) && !later.test(q.p)) bad.push(`${q.who}: nothing fits ${q.p}`); console.log(Object.entries(n).map(([k, v]) => `${k} ${v}`).join(', ')); if (bad.length) { console.error(bad.join('\n')); process.exitCode = 1; } else console.log('every file has one owner');
-  } else { console.error('who <path> | mine <role> | commit <role> "title" | check'); process.exitCode = 2; }
+    const later = /interiors|src\/life|bake\/life|tools\/life|docs\/work/; for (const q of RULES) if (!files.some(f => q.re.test(f)) && !later.test(q.p)) bad.push(`${q.who}: nothing fits ${q.p}`); console.log(Object.entries(n).map(([k, v]) => `${k} ${v}`).join(', ')); if (bad.length) { console.error(bad.join('\n')); process.exitCode = 1; } else console.log('every file has one owner');
+  } else { console.error('who <path> | mine <role> | commit <role> "title" | ask <from> <to> "text" | done <number> | check'); process.exitCode = 2; }
 }
