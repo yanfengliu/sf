@@ -11,7 +11,8 @@ export function openShops(items) {
 let table = null; export const shopTable = unpack => table ??= fetch('/world/shops.bin').then(async r => { if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error('missing'); return openShops(await unpack(await r.arrayBuffer())); }).catch(e => { console.error('[sf] shops.bin:', e.message); return { city: new Map(), hero: new Map() }; });
 export const NONE = 0, SHOPS = 1, LOBBY = 2;
 // Does the ground floor look on the street with shop windows? LOBBY: an office house where nobody is known to sell anything.
-export const trading = r => r.shops?.length ? SHOPS : r.o2?.shop ? (r.style === 7 || r.style === 8 ? LOBBY : SHOPS) : NONE;
+const office = r => r.style === 7 || r.style === 8, sells = r => r.o2 ? r.o2.shop : r.type !== undefined && (r.style === 5 || office(r));
+export const trading = r => r.shops?.length ? SHOPS : sells(r) ? (office(r) ? LOBBY : SHOPS) : NONE;
 const mixed = s => (Math.imul(s ^ 0x5bd1e995, 0x9E3779B1) >>> 0) / 4294967296, hash = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; };
 // Height of a ground floor with shops, span: from the ground to the roof. 0: the house has one floor only and the shop fills it.
 export function shopFloor(r, st, span) { const one = span < 6.3 || r.fl === 1 && span < 9; if (one) return 0; const old = st.year < 1945, want = trading(r) === LOBBY ? st.gh : Math.max(r.o2?.gh ?? 0, (old ? 3.75 : 3.6) + 0.75 * mixed(r.seed)); return Math.min(want, span * 0.62); }

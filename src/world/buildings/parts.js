@@ -20,7 +20,14 @@ const frameId = (op, w) => ({ dh: 1, cas: 2, sl: 3, fx: 4, tri: 5 }[op.k] || 1) 
 const pack332 = c => (c[0] >> 5) << 5 | (c[1] >> 5) << 2 | c[2] >> 6;
 // ---- arches. An opening is always cut square; the wall then fills its two upper corners down to the arch. how: 'round' or 'seg' (a flat segment of a circle); wall: { mat, col, sd, board }
 // Tiles or shingles on the pitched parts of a roof, and their colour. rc: the roof from the air
-export const pitchOf = (rc, st) => { const T = st.type !== undefined, tiled = T ? !!(st.pitchTile || st.pent?.tile) || !st.gable && rc[0] > rc[2] + 34 : st.kind === 'marina' || rc[0] > rc[2] + 30; return { tiled, col: !T ? st.roofCol || shade(rc, 0.92) : tiled ? mix(st.tileCol, shade(rc, 0.9), 0.35) : st.roofCol ? mix(st.roofCol, shade(rc, 0.9), 0.5) : shade(rc, 0.9) }; };
+// What the slopes of a roof are covered with. The colour of a roof was read off its larger part: where that is flat, the slopes in front take the colour their kind of house has.
+const level = r => { const eu = [0, ...r.us, 0], ev = [0, ...r.vs, 0]; let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9, flat = 0, all = 0; for (const p of r.ring) { u0 = Math.min(u0, p[0]); u1 = Math.max(u1, p[0]); v0 = Math.min(v0, p[1]); v1 = Math.max(v1, p[1]); } eu[0] = u0; eu[eu.length - 1] = u1; ev[0] = v0; ev[ev.length - 1] = v1; for (let j = 0; j + 1 < ev.length; j++) for (let i = 0; i + 1 < eu.length; i++) { const k = r.cell[j * (eu.length - 1) + i], a = Math.max(0, eu[i + 1] - eu[i]) * Math.max(0, ev[j + 1] - ev[j]); if (k < 0) continue; all += a; if (r.roof[k].h !== undefined) flat += a; } return all ? flat / all : 0; };
+export const pitchOf = (rc, st, r) => {
+  if (st.type === undefined) return { tiled: st.kind === 'marina' || rc[0] > rc[2] + 30, col: st.roofCol || shade(rc, 0.92) };
+  const own = level(r) < 0.5, red = ((rc[0] + 4) / (rc[2] + 4)) ** 2.2, tiled = !!(st.pitchTile || st.pent?.tile) || own && !st.gable && red > 2.3; return { tiled, col: tiled ? mix(st.tileCol, shade(rc, 0.95), !own ? 0 : red > 1.9 ? 0.6 : 0.2) : own ? mix(st.roofCol ?? rc, shade(rc, 0.95), 0.85) : st.roofCol ?? shade(rc, 0.9) };
+};
+// One colour for a roof of two tones, for the eye far away.
+export const wornRoof = (rc, rd) => { if (!rd) return rc; const s = (rd >> 4) / 30, k = 1 - s + s * 2 ** (((rd & 15) - 8) / 2); return rc.map(v => clamp(Math.round(v * k ** (1 / 2.2)), 0, 255)); };
 export const riseOf = (how, W, H) => how === 'seg' ? W * 0.16 : Math.min(W / 2, H * 0.42);
 const arcOf = (how, c, hw, y0, rise, n) => Array.from({ length: n + 1 }, (_, i) => { const u = i / n; if (how === 'seg') { const x = 2 * u - 1; return [c + hw * x, y0 + rise * (1 - x * x)]; } const a = Math.PI * u; return [c - hw * Math.cos(a), y0 + rise * Math.sin(a)]; });
 export function archFill(F, s0, s1, y1, rise, how, wall, lod, { d = 0, back = 0.15 } = {}) {

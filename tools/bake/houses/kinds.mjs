@@ -22,7 +22,7 @@ export const burnt = (x, z) => x * 0.986564 + z * 0.163374 > -441 && z < 4780 &&
 // f: { x, z, A area, w main front, W, D size, h height, fl storeys, n homes, y year (0 unknown), c class, u use, q quarter, rf roof over the street (f flat, g gable, s slope to the street, k other), sd share of walls against neighbours, sh shops, ar floor areas { culture, medical, office, shops, industry, hotel, lodging }, bb build, ok and on kind and name on the open map, pn public building, no: no street front, tall: { name, year, front, use } }
 // u(k): chance number k of this place. row: like it, but spread evenly over the houses of a street, so that neighbours differ.
 export function kindOf(f, u, row) {
-  const { h, fl, A, w, c, y, n } = f, name = `${f.on ?? ''} ${f.pn ?? ''}`, k = f.ok ?? '', use = f.u ?? '', homes = /RES/.test(use) || /^(D|Z|F|TIC|DA|DD|TH|PD|CO|LZ|TIA|DF|FA|DBM|ZBM|RH)$/.test(c ?? '') || !use && !c;
+  const { h, fl, A, w, c, y, n } = f, name = `${f.on ?? ''} ${f.pn ?? ''}`, k = f.ok ?? '', use = f.u ?? '', homes = /RES/.test(use) || /^(D|Z|F|TIC|DA|DD|TH|PD|CO|LZ|TIA|DF|FA|DBM|ZBM|RH)$/.test(c ?? '') || !use && (!c || /^(A|A5|A15|AC|CO|OA|OA5|OA15|A5G|AG)$/.test(c));
   if (f.no && h < 4.4 && A < 70) return T.SHED; // garages and sheds in the yards
   if (f.tall || h > 34 || fl > 10) return high(f, u);
   // ---- Public buildings

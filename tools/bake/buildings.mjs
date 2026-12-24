@@ -1,5 +1,6 @@
 // One compact record per building in the detailed area: squared-up outline, which sides face a street, roof shape, garages, entrance, age and use.
 // The page turns these records into geometry. Output: public/world/buildings.bin, and the same as data/work/buildings.json for the other scripts
+// Afterwards always: node tools/bake/houses/first.mjs, which gives these houses the kinds, true roofs and measured colours that the rest of the city has, then shops.mjs
 import { FOOTPRINT_IDS } from '../../src/world/assets/waterfront/data.js'; import { REPLACED } from '../../src/world/assets/landmarks/replaced.js';
 import fs from 'node:fs';
 import path from 'node:path';

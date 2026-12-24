@@ -1,6 +1,5 @@
 import { gMaterial, FLAG } from '../../engine/materials.js';
 import * as THREE from 'three';
-import { naip, NAIP } from '../city.js';
 import { PIECE, FLAGS } from './massing.js';
 import { LAMP_HOME, LAMP_OFFICE, LAMP_SHOP, LIGHTS } from '../buildings/lights.js';
 
@@ -27,7 +26,6 @@ void main() {
   emit(w, w, normalize(N));
 }`;
 const FRAG = /* glsl */`
-${NAIP}
 ${LIGHTS}
 flat in uvec4 vC, vD, vE; flat in vec4 vF, vG, vL, vS; flat in int vK; in vec2 vP;
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
@@ -42,8 +40,7 @@ bool has(uint f, int b) { return (f & uint(b)) != 0u; }
 void main() {
   int K = vK & 7; bool level = (vK & 8) != 0; vec3 N = normalize(vN); vec2 p = vP, gx = dFdx(p), gy = dFdy(p), w = max(vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))), 1e-3), wx = dFdx(vWorld.xz), wy = dFdy(vWorld.xz); float s1 = float(vC.y >> 24) / 255.0, s2 = float(vC.w >> 24) / 255.0;
   if (K == ${PIECE.ROOF} || K == ${PIECE.LID}) {
-    vec3 c = aerialPhotoG(vWorld.xz, wx, wy), own = rgb(K == ${PIECE.ROOF} && vD.w >> 31 != 0u ? vD.w : vE.y); float tall = smoothstep(22.0, 34.0, vL.y); // photographs lean: a tower's roof is not where its picture is
-    c = mix(mix(c, own, K == ${PIECE.ROOF} ? 0.55 : 0.30), mix(vec3(0.20, 0.19, 0.175), vec3(0.42, 0.41, 0.39), step(0.5, s2)), tall); c *= 0.90 + 0.20 * vnoise(vWorld.xz * 0.35 + s1 * 50.0);
+    vec3 c = rgb(K == ${PIECE.ROOF} && vD.w >> 31 != 0u ? vD.w : vE.y); c *= 0.84 + 0.16 * vnoise(vWorld.xz * 0.21 + s1 * 50.0) + 0.12 * vnoise(vWorld.xz * 0.83 + s2 * 90.0); // read off the aerial photographs where the roof really lies in them (tools/bake/houses/tones.mjs)
     if (K == ${PIECE.ROOF}) c *= 1.0 - 0.22 * row(p.y, 0.29, 0.0, 0.05, w.y); writeG(c, N, 0.9, 0.0, 0.0, 0.0, 1.0); return; }
   uint flags = vC.z >> 24; int style = int(vC.x >> 24 & 15u), crown = int(vC.x >> 28); bool main = K == ${PIECE.MAIN}, front = main || K == ${PIECE.FRONT}, old = style < 3; vec3 wall = rgb(front ? vC.x : vC.y), second = rgb(vD.z); uint paints = vD.z >> 24 & 7u, plan = vE.x & 0xFFFFFFFu;
   if (!gl_FrontFacing) { writeG(rgb(vC.y) * 0.85, -N, 0.9, 0.0, 0.0, 0.0, 0.8); return; }
@@ -96,4 +93,4 @@ void main() {
     vec2 salt = vec2(s2 * 53.0, s1 * 171.0); float size = clamp(log2(1.3 * max(w.x / clamp(cell, 0.8, 6.0), w.y / max(fh, 1.0))), 0.0, 9.0), some = homesLit(), on = shop > 0.02 ? shop * shopsLit() : win * mix(lamps(vec2(colId, fk), some, floor(size), salt), lamps(vec2(colId, fk), some, floor(size) + 1.0, salt), smoothstep(0.2, 0.8, fract(size))); bool office = vE.x >> 31 != 0u && shop < 0.02; if (office) { float up = clamp(log2(1.3 * w.y / max(fh, 1.0)) + 1.0, 0.0, 7.0), q = officeLit(false), f = up < 1.0 ? mix(lateFloor(s1, fk) ? 1.0 : 0.0, lamps(vec2(0.0, fk), 0.2, 1.0, salt), up) : mix(lamps(vec2(0.0, fk), 0.2, floor(up), salt), lamps(vec2(0.0, fk), 0.2, floor(up) + 1.0, salt), fract(up)); on = win * mix(lamps(vec2(colId, fk), q, floor(size), salt), f > 0.0 && size < 1.0 ? mix(step(h.y, 0.92), 0.92, size) : 0.92, min(f, 1.0)) * max(f, 1.0); } float at = office ? 0.60 * ${LAMP_OFFICE} : 0.35 * ${LAMP_HOME}; vec3 warm = shop > 0.02 ? 0.16 * SHOPLAMP : office ? 0.16 * OFFICELAMP : 0.16 * mix(vec3(1.80, 0.84, 0.27), lampOf(hash22(vec2(fk * 5.3 + s2 * 91.0, colId * 7.7 + s1 * 37.0)).x), near); writeG(mix(min(c, vec3(0.85)), warm, sat(on * 2.5)), N, 0.8, 0.0, 0.0, uNight * (shop > 0.02 ? ${LAMP_SHOP} : at) * on, 1.0); return; }
   bool glass = win > 0.5 && near > 0.35; writeG(min(c, vec3(0.85)), N, glass ? 0.05 : mix(0.88, 0.45, win), 0.0, glass ? ${FLAG.GLASS}.0 : ${FLAG.SHADED}.0, glass ? mix(0.9, 0.15, shade) : 1.0 - 0.94 * shade, 1.0);
 }`;
-export const townMaterial = () => gMaterial({ name: 'town', side: THREE.DoubleSide, vert: VERT, frag: FRAG, uniforms: { ...naip, ...town } });
+export const townMaterial = () => gMaterial({ name: 'town', side: THREE.DoubleSide, vert: VERT, frag: FRAG, uniforms: { ...town } });

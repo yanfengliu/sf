@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { gMaterial, FLAG } from '../../engine/materials.js';
 import { surfaces, SURF, SURF_GLSL } from '../surfaces.js';
-import { naip, NAIP } from '../city.js';
 import { MAT } from './geo.js';
 import { drawing } from '../decals.js';
 import { TYPE_GLSL, letters } from './type/sheet.js';
@@ -29,7 +28,6 @@ const FRAG = /* glsl */`
 ${M}
 flat in int vMat; flat in vec4 vS; in vec3 vCol; in vec4 vUv; in float vAo; uniform sampler2D tDigits;
 ${SURF_GLSL}
-${NAIP}
 ${TYPE_GLSL}
 ${LIGHTS}
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
@@ -99,7 +97,7 @@ void main() {
   vec2 px = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); float pm = max(px.x, px.y), fine = sat(1.6 - pm * 90.0), seed = vS.x / 255.0;
   if (m == SCREEN || m == BARS) { float cov = 0.30; if (m == BARS) { float x = fract(p.x / 0.125) * 0.125; cov = vS.y > 1.5 ? 0.62 : min(1.0, band(x, 0.0, 0.016, px.x) + ln(p.y, vUv.z - 0.03, 0.05, px.y) + ln(p.y, 0.08, 0.03, px.y)); } if (ign(gl_FragCoord.xy, uFrameNo) > cov) discard; writeG(lin(vCol), N, m == SCREEN ? 0.05 : 0.5, 0.0, m == SCREEN ? ${FLAG.GLASS}.0 : 0.0, m == SCREEN ? 0.3 : 0.0, 1.0); return; }
 
-  vec3 c = lin(vCol), V = normalize(vWorld - uCam); int L = ${SURF.PAINTED}; float rough = 0.7, metal = 0.0, flag = 0.0, aux = 0.0, cav = 1.0, bump = 1.0, tex = 1.0, scl = 1.0, wear = 0.0; vec2 tl = vec2(0.0);
+  vec3 c = lin(vCol), V = normalize(vWorld - uCam); int L = ${SURF.PAINTED}; float rough = 0.7, metal = 0.0, flag = 0.0, aux = 0.0, cav = 1.0, bump = 1.0, tex = 1.0, scl = 1.0; vec2 tl = vec2(0.0);
 
   if (m == GLASS || m == WINDOW) {
     vec2 q = p, h = vUv.zw; vec3 d = vec3(dot(V, T), dot(V, B), dot(V, N)); float cover = vS.y, room = vS.z, id = vS.w; vec3 trim = c, sash = c; float inside = 1.0, lit = 1.0;
@@ -143,9 +141,9 @@ void main() {
   } else if (m == SHINGLE) {
     float e = 0.135, y = p.y / e, r = floor(y), f = fract(y) * e, w = 0.125, x = p.x / w + h1(r + seed * 7.0) * 9.0, i = floor(x), j = i + (h1(i * 3.1 + r * 17.0) - 0.5) * 0.6; if (x < j) i -= 1.0; float edge = abs(x - (i + (h1(i * 3.1 + r * 17.0) - 0.5) * 0.6)) * w, line = band(f, e - 0.010, e, px.y), gap = 1.0 - smoothstep(0.0015, 0.003 + px.x, edge), tone = h1(i * 5.3 + r * 11.0 + seed);
     c *= (0.86 + 0.26 * tone) * (1.0 - 0.6 * line) * (1.0 - 0.55 * gap * fine); tl.y += 0.12 * sat(1.4 - px.y / e * 3.0); rough = 0.86;
-  } else if (m == BRICK) {
+  } else if (m == BRICK) { // vS.y 6: painted, bricks and joints in one colour whose mean is the paint
     float ch = 0.0677, cw = 0.2135, y = p.y / ch, r = floor(y), x = p.x / cw + 0.5 * mod(r, 2.0), i = floor(x); vec2 f = vec2(fract(x) * cw, fract(y) * ch); float mo = 1.0 - rowOf(p.x + 0.5 * mod(r, 2.0) * cw, cw, 0.005, cw - 0.005, px.x) * rowOf(p.y, ch, 0.005, ch - 0.005, px.y), tone = h1(i * 7.7 + r * 13.1 + seed);
-    vec3 b = c * (0.72 + 0.5 * tone); if (tone > 0.90) b *= vec3(0.62, 0.60, 0.66); c = mix(b, vec3(0.36, 0.34, 0.30), mo); cav = 1.0 - 0.3 * mo; vec2 s; panel(f - vec2(cw, ch) * 0.5, vec2(cw, ch) * 0.5 - 0.004, 0.006, s); tl += s * 0.55 * fine; L = ${SURF.CLAY}; rough = 0.88; bump = 1.0;
+    if (vS.y > 5.5) c *= (1.01 + 0.06 * tone) * (1.0 - 0.2 * mo); else { float pale = smoothstep(0.20, 0.42, lum(c)); vec3 b = c * mix(0.72 + 0.5 * tone, 0.875 + 0.2 * tone, pale); if (tone > 0.90) b *= mix(vec3(0.62, 0.60, 0.66), vec3(0.90, 0.88, 0.86), pale); c = mix(b, vec3(0.36, 0.34, 0.30), mo); } cav = 1.0 - 0.3 * mo; vec2 s; panel(f - vec2(cw, ch) * 0.5, vec2(cw, ch) * 0.5 - 0.004, 0.006, s); tl += s * 0.55 * fine; L = ${SURF.CLAY}; rough = 0.88; bump = 1.0;
   } else if (m == CONCRETE) { L = ${SURF.CONCRETE}; rough = 0.92; c *= 0.93 + 0.14 * vnoise(p * vec2(0.9, 0.5) + seed * 30.0); c *= 1.0 - 0.30 * ln(mod(p.y + 0.4, 2.72), 0.0, 0.014, px.y); }
   else if (m == STONE) { L = ${SURF.CONCRETE}; rough = 0.82; if (wall) { float r = floor(p.y / 0.42), x = mod(p.x + 0.45 * mod(r, 2.0), 0.9), j = max(ln(mod(p.y, 0.42), 0.0, 0.016, px.y) + ln(mod(p.y, 0.42), 0.42, 0.016, px.y), ln(x, 0.0, 0.014, px.x) + ln(x, 0.9, 0.014, px.x)); c *= (1.0 - 0.5 * min(j, 1.0)) * (0.95 + 0.1 * h1(r * 3.0 + floor((p.x + 0.45 * mod(r, 2.0)) / 0.9))); } else { bump = 0.7; c *= 0.9 + 0.2 * vnoise(p * 7.0); } }
   else if (m == WOOD) { float w = 0.14, i = floor(p.x / w); c *= (0.8 + 0.4 * h1(i + seed * 20.0)) * (0.82 + 0.36 * vnoise(vec2(p.x * 95.0, p.y * 4.0) + i * 9.0)); c *= 1.0 - 0.55 * band(mod(p.x, w), 0.0, 0.006, px.x); rough = 0.8; }
@@ -188,7 +186,10 @@ void main() {
     }
     tl += s * 0.5 * sat(1.5 - pm * 60.0); if (gl > 0.5) { writeG(vec3(0.035, 0.038, 0.042), N, 0.05, 0.0, ${FLAG.GLASS}.0, 0.1, vAo); return; }
   }
-  else if (m == GRAVEL || m == MEMBRANE) { // flat roofs. vS.y: 1 rolled sheets with a mineral face, 2 painted white or grey, 0 gravel in tar
+  else if (m == GRAVEL || m == MEMBRANE) { // flat roofs. vS.y: 1 rolled sheets with a mineral face, 2 painted white or grey, 0 gravel in tar. vS.z: a second tone, from bit 4 its share in 1/30, below that half stops lighter or darker, 8 for none
+    int rd = int(vS.z + 0.5); if (rd > 15) { // laid at another time or coated once more: the back half, a corner or a band of the roof, its edge as a roller leaves it. vUv.zw: place on the roof in hundredths
+      float sh = float(rd >> 4) / 30.0, how = fract(seed * 7.7 + 0.13), e = (vnoise(p * 0.9 + 3.0) - 0.5) * (vS.y > 1.5 ? 1.6 : 0.3) + (vnoise(p * 4.3 + 47.0) - 0.5) * 0.5; vec2 q = (vUv.zw + e * vec2(length(vec2(dFdx(vUv.z), dFdy(vUv.z))), length(vec2(dFdx(vUv.w), dFdy(vUv.w)))) / max(px, vec2(1e-5))) / 100.0; if (fract(seed * 3.1) > 0.5) q.x = 1.0 - q.x; if (fract(seed * 11.9) > 0.5) q.y = 1.0 - q.y;
+      bool on = how < 0.40 ? q.y < sh : how < 0.55 ? q.x < sh : how < 0.85 ? max(q.x, q.y) < sqrt(sh) : abs(q.y - 0.35 - 0.3 * how) < sh * 0.5; if (on) c *= exp2((float(rd & 15) - 8.0) * 0.5); }
     // Rain stands where the deck sags and leaves dark soft-edged pools with a rim of silt; tar and dirt gather in them.
     vec2 z = p + seed * vec2(61.0, 37.0); float w1 = vnoise(z * 0.21), w2 = vnoise(z * 0.83 + 9.0), w3 = vnoise(z * 3.7 + 31.0), pool = w1 * 0.62 + w2 * 0.28 + w3 * 0.10, old = fract(seed * 13.7), wet = smoothstep(0.54, 0.80, pool) * smoothstep(0.15, 0.6, old + 0.3 * w1), rim = smoothstep(0.592, 0.604, pool) * smoothstep(0.622, 0.606, pool) * smoothstep(0.3, 0.7, w3);
     if (m == GRAVEL) { L = ${SURF.GRAVEL}; rough = 0.95; scl = 1.3; c *= (0.86 + 0.26 * w2) * mix(1.0, 0.62 + 0.16 * w3, wet * (0.35 + 0.45 * old)); c = mix(c, vec3(0.052, 0.049, 0.045), 0.55 * smoothstep(0.76, 0.86, vnoise(z * 1.9 + 77.0)) * old); c *= mix(1.0, 0.72, smoothstep(0.80, 0.90, vnoise(z * 7.3 + 5.0)) * fine); }
@@ -196,20 +197,19 @@ void main() {
       float bleed = 0.007 + 0.020 * vnoise(vec2(q.y * 1.9, i * 7.0 + seed * 50.0)), seam = min(1.0, band(s, 0.0, bleed, qx.x) + band(e, 0.0, bleed * 1.3, qx.y));
       vec2 pc = floor(z / 3.1), pq = z - (pc + 0.5) * 3.1, ps = vec2(0.22 + 0.45 * h1(pc.x * 7.0 + pc.y * 13.0), 0.18 + 0.35 * h1(pc.x * 17.0 + pc.y * 5.0)); pq += (vec2(h1(pc.x * 3.0 + pc.y * 29.0), h1(pc.x * 31.0 + pc.y * 3.0)) - 0.5) * 1.6; float has = step(h1(pc.x * 11.0 + pc.y * 19.0 + seed * 70.0), 0.10 + 0.16 * old), patch_ = has * band(abs(pq.x), 0.0, ps.x, px.x) * band(abs(pq.y), 0.0, ps.y, px.y), edge = has * (band(abs(pq.x), 0.0, ps.x + 0.03, px.x) * band(abs(pq.y), 0.0, ps.y + 0.03, px.y)) - patch_;
       if (paint) { float grime = smoothstep(0.35, 0.80, w2 * 0.6 + w3 * 0.4) * (0.35 + 0.65 * old); c *= 1.0 - 0.10 * seam; c *= mix(vec3(1.0), vec3(0.76, 0.745, 0.71), 0.45 * grime); c *= mix(vec3(1.0), vec3(0.76, 0.745, 0.71), (0.25 + 0.45 * old) * wet); c *= 1.0 - 0.09 * rim; c = mix(c, vec3(0.30, 0.29, 0.27), 0.5 * smoothstep(0.80, 0.88, vnoise(z * vec2(2.6, 2.2) + 50.0)) * old); c = mix(c, c * vec3(0.66, 0.67, 0.69), 0.6 * patch_); c *= 1.0 - 0.35 * edge; }
-      else { float light = smoothstep(0.10, 0.35, lum(c)); c *= 0.91 + 0.18 * sheet; c *= 0.94 + 0.12 * w3; c = mix(c, vec3(0.030, 0.029, 0.028), seam * mix(0.45, 0.62, light)); c *= mix(1.0, 0.76, wet * (0.25 + 0.55 * old)); c *= 1.0 - 0.10 * rim; c = mix(c, vec3(0.045, 0.043, 0.041), 0.75 * patch_); c = mix(c, vec3(0.03), 0.4 * edge); c = mix(c, c * 1.22 + 0.01, 0.4 * smoothstep(0.62, 0.95, vnoise(z * 1.3 + 90.0)) * (1.0 - light)); } } wear = 0.0; }
-  else if (m == ROOF_SHINGLE) { float e = 0.143, y = p.y / e, r = floor(y), f = fract(y) * e, x = p.x / 0.305 + 0.5 * mod(r, 2.0) + h1(r) * 0.3, i = floor(x); c *= (0.80 + 0.36 * h1(i * 3.7 + r * 9.1 + seed)) * (1.0 - 0.45 * band(f, e - 0.012, e, px.y)) * (1.0 - 0.35 * band(fract(x) * 0.305, 0.0, 0.007, px.x) * fine); L = ${SURF.GRAVEL}; scl = 2.4; bump = 0.35; rough = 0.93; wear = 0.6; }
+      else { float light = smoothstep(0.10, 0.35, lum(c)); c *= 0.91 + 0.18 * sheet; c *= 0.94 + 0.12 * w3; c = mix(c, vec3(0.030, 0.029, 0.028), seam * mix(0.45, 0.62, light)); c *= mix(1.0, 0.76, wet * (0.25 + 0.55 * old)); c *= 1.0 - 0.10 * rim; c = mix(c, vec3(0.045, 0.043, 0.041), 0.75 * patch_); c = mix(c, vec3(0.03), 0.4 * edge); c = mix(c, c * 1.22 + 0.01, 0.4 * smoothstep(0.62, 0.95, vnoise(z * 1.3 + 90.0)) * (1.0 - light)); } } }
+  else if (m == ROOF_SHINGLE) { float e = 0.143, y = p.y / e, r = floor(y), f = fract(y) * e, x = p.x / 0.305 + 0.5 * mod(r, 2.0) + h1(r) * 0.3, i = floor(x); c *= (0.80 + 0.36 * h1(i * 3.7 + r * 9.1 + seed)) * (1.0 - 0.45 * band(f, e - 0.012, e, px.y)) * (1.0 - 0.35 * band(fract(x) * 0.305, 0.0, 0.007, px.x) * fine); L = ${SURF.GRAVEL}; scl = 2.4; bump = 0.35; rough = 0.93; c *= 0.86 + 0.28 * vnoise(vWorld.xz * 0.45 + seed * 31.0); }
   else if (m == ROOF_TILE) {
-    if (vS.y > 1.5) { float w = 0.235, e = 0.37, x = p.x / w, f = fract(x) - 0.5, y = p.y / e, r = floor(y), v = fract(y) * e; bool cover = abs(f) < 0.31; float near = sat(1.5 - px.x / w * 2.6), s = cover ? f / 0.31 * 0.95 : -(f - sign(f) * 0.5) / 0.19 * 0.7, tone = h1((floor(x) + (cover ? 0.0 : 0.5)) * 5.1 + r * 7.3 + seed); tl.x += s * near; c *= (0.74 + 0.46 * tone) * (1.0 - 0.5 * band(v, e - 0.022, e, px.y)) * (cover ? 1.0 : mix(0.86, 0.62, near)); cav = cover ? 1.0 : 0.75; }
-    else if (vS.y > 0.5) c *= 0.9 + 0.2 * vnoise(p * 9.0 + vWorld.xz * 2.0); else c *= 0.45; L = ${SURF.CLAY}; rough = 0.84; wear = 0.5;
+    if (vS.y > 1.5) { float w = 0.235, e = 0.37, x = p.x / w, f = fract(x) - 0.5, y = p.y / e, r = floor(y), v = fract(y) * e; bool cover = abs(f) < 0.31; float near = sat(1.5 - px.x / w * 2.6), s = cover ? f / 0.31 * 0.95 : -(f - sign(f) * 0.5) / 0.19 * 0.7, tone = h1((floor(x) + (cover ? 0.0 : 0.5)) * 5.1 + r * 7.3 + seed); tl.x += s * near; c = mix(c, vec3(lum(c)), 0.30 * h1(floor(x) * 3.3 + r * 9.7 + seed)); c *= (0.72 + 0.44 * tone) * (1.0 - 0.5 * band(v, e - 0.022, e, px.y)) * (cover ? 1.0 : mix(0.86, 0.62, near)) * mix(1.0, 0.74, smoothstep(0.55, 0.85, vnoise(p * vec2(1.3, 0.9) + seed * 40.0))); cav = cover ? 1.0 : 0.75; }
+    else if (vS.y > 0.5) c *= 0.9 + 0.2 * vnoise(p * 9.0 + vWorld.xz * 2.0); else c *= 0.45; L = ${SURF.CLAY}; rough = 0.84;
   }
   if (wall) { // rain runs down from ledges, dirt splashes up from the ground
     float below = vUv.w, above = vUv.z, run = vnoise(vec2(p.x * 5.5 + seed * 70.0, p.y * 0.35)) * vnoise(vec2(p.x * 1.3 - seed * 20.0, 3.0)); if (abs(below) + abs(above) > 0.001) { c *= mix(vec3(1.0), vec3(0.80, 0.78, 0.74), sat(run * 1.7 - 0.2) * exp(-max(below, 0.0) * 0.55) * 0.75); c *= mix(vec3(1.0), vec3(0.74, 0.71, 0.66), sat(1.0 - above / (0.35 + 0.5 * vnoise(vec2(p.x * 2.0, seed * 9.0)))) * 0.55); }
   }
-  if (wear > 0.0) { vec3 ph = aerialPhotoG(vWorld.xz, wx.xz, wy.xz); float l = lum(ph) / max(lum(c), 0.02); c *= mix(1.0, clamp(l, 0.55, 1.5), 0.38 * wear); }
   if (tex > 0.5) { Surf s = surf(L, p * scl, gx * scl, gy * scl); float avg = L == ${SURF.CONCRETE} ? 0.37 : L == ${SURF.GRAVEL} ? 0.40 : L == ${SURF.CLAY} ? 0.44 : 0.485; c *= clamp(s.col / avg, 0.35, 1.9); tl += s.n.xy * bump; cav *= s.cav; }
   N = normalize(N + T * tl.x + B * tl.y); writeG(min(c, vec3(0.86)), N, rough, metal, flag, aux, vAo * cav);
 }`;
 
 const digits = () => drawing('digits', 640, 96, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '600 92px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (let i = 0; i < 10; i++) x.fillText(String(i), i * 64 + 32, 50); }, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 });
 let mat = null;
-export const houseMaterial = engine => mat ??= gMaterial({ name: 'house', vert: VERT, frag: FRAG, uniforms: { ...surfaces(engine), ...naip, tDigits: { value: digits() }, tType: { value: letters() } } });
+export const houseMaterial = engine => mat ??= gMaterial({ name: 'house', vert: VERT, frag: FRAG, uniforms: { ...surfaces(engine), tDigits: { value: digits() }, tType: { value: letters() } } });

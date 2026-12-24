@@ -45,8 +45,10 @@ const LITTLE = /^(of|the|and|a|an|in|on|at|for|de|la|di|del|by|to)$/i;
 function tidy(s) {
   let t = (s ?? '').replace(/[\u3040-\u9fff\uac00-\ud7a3]+/g, ' ').replace(/\s*[|;/(].*$/, '').replace(/\s+[-\u2013]\s+.*$/, '').replace(/,?\s+(inc|llc|l\.l\.c|corp|corporation|ltd|incorporated|dba.*|lp)\.?$/i, '').replace(/\s+(inc|llc)\.?$/i, '').replace(/\s*#\s*\d+$/, '').replace(/\s+/g, ' ').trim();
   if (t.length > 3 && (t === t.toUpperCase() || t === t.toLowerCase())) t = t.toLowerCase().split(' ').map((w, i) => i && LITTLE.test(w) ? w : w.replace(/^(\W*)(\w)/, (_, p, c) => p + c.toUpperCase())).join(' ');
-  if (t.length > 36) { const w = t.split(' '); while (w.length > 1 && w.join(' ').length > 34) w.pop(); while (w.length > 1 && (LITTLE.test(w.at(-1)) || w.at(-1) === '&')) w.pop(); t = w.join(' '); } return t;
+  return t.length > 48 ? shortened(t) : t;
 }
+// Up to 48 letters go on a sign in two lines. Longer names end where their meaning allows it, before 'for', 'of', 'and' or a comma; if that leaves too little or still too much, the sign only says what the shop sells.
+function shortened(t) { let best = ''; for (const m of t.matchAll(/,?\s+(?:for|of|at|in|on|and|&|by|with|from)\s+|,\s+(?!jr|sr|inc|md|dds)/gi)) { const s = t.slice(0, m.index).trim(); if (s.length >= 10 && s.length <= 48 && s.split(' ').length > 1 && !LITTLE.test(s.split(' ').at(-1))) best = s; } return best; }
 const bare = s => tidy(s).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''), COMMON = /^(the|and|cafe|restaurant|bar|market|san|francisco|company|shop|store|salon)$/, words = s => new Set(tidy(s).toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '').split(' ').filter(w => w.length > 2 && !COMMON.test(w)));
 const alike = (a, b) => { const p = bare(a), q = bare(b); if (!p || !q) return false; if (p.includes(q) || q.includes(p)) return true; const A = words(a), B = words(b); let n = 0; for (const w of A) if (B.has(w)) n++; return n > 0 && n >= Math.min(A.size, B.size) * 0.5; };
 const trade = (kind, name, what) => { const t = `${name ?? ''} ${what ?? ''}`; for (const [re, from, to] of BY_WORD) if (from.includes(kind) && re.test(t)) return to; return kind; }, number = v => { const m = /\d+/.exec(v ?? ''); return m ? Math.min(65535, +m[0]) : 0; };
