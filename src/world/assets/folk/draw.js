@@ -86,7 +86,7 @@ export class FolkDraw {
     Object.assign(this, { engine, L, list: [], cap: 0, slots: Array(SLOTS).fill(null), deformer: new Deform(engine, L), dt: 0, time: 0, reach: [5.5, 13, 36, 95, 1100], fade: .14 }); const u = v => ({ value: v }), fixed = { tPt: u(L.tPt), tBw: u(L.tBw), tWho: u(L.tWho) };
     this.shared = { ...fixed, tDraw: u(null), tPose: u(null), tPrev: u(null), tPos: u(null), tOld: u(null), tNrm: u(this.deformer.nrm.textures[0]), tStr: u(this.deformer.nrm.textures[1]), tFold: u(L.folds), tSC: u(L.small.C), tSN: u(L.small.N), uFew: u(L.few), tBC: u(L.big.C), tBN: u(L.big.N), tBH: u(L.big.H) }; const mat = this.mat = gMaterial({ name: 'folk', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: this.shared }); mat.shadow.uniforms = { ...mat.shadow.uniforms, tDraw: u(null) }; engine.r.extensions.has('WEBGL_multi_draw'); for (const m of [mat.main, mat.shadow]) m.vertexShader = '#extension GL_ANGLE_multi_draw : enable\n' + m.vertexShader;
     this.mesh = {}; for (const [k, m, scene] of [['main', mat.main, engine.opaque], ['shadow', mat.shadow, engine.casters]]) { const o = new THREE.Mesh(L.geo, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.visible = false; Object.assign(o, { isBatchedMesh: true, _colorsTexture: null, _matricesTexture: null, _indirectTexture: null, _multiDrawInstances: null, _multiDrawCount: 0 }); scene.add(o); this.mesh[k] = o; }
-    this.room(64); (engine.sets ??= []).push(this);
+    this.moves = this.mesh.shadow.moves = true; this.room(64); (engine.sets ??= []).push(this);
   }
   room(n) { // space for n people
     if (n <= this.cap) return; const c = this.cap = Math.max(n, Math.ceil(this.cap * 1.6)); this.tex?.forEach(t => t.dispose()); const old = this.buf; this.buf = [new Float32Array(c * ROW), new Float32Array(c * ROW)]; if (old) this.buf.forEach((b, i) => b.set(old[i])); this.tex = this.buf.map(a => data2(a, COUNT * 3, c, THREE.RGBAFormat, THREE.FloatType)); this.k ??= 0; this.out = this.buf[this.k];
@@ -118,5 +118,6 @@ export class FolkDraw {
   main(cam) {
     const o = this.mesh.main, E = this.reach, last = E.length - 1; o._multiDrawCount = 0; this.cull(cam); for (const p of this.list) { const d = p.far; if (!(d < E[last]) || !this.seen(p)) continue; this.item(o, p, d); if (this.force != null) { this.put(o, p, this.force, 1); continue; } let l = 0; while (d > E[l]) l++; if (l === 0 && !(p.slot >= 0)) l = 1; const t = (E[l] - d) / (E[l] * this.fade); if (t < 1) { const f = Math.max(.001, t); this.put(o, p, l, f); if (l < last) this.put(o, p, l + 1, -f); } else this.put(o, p, l, 1); } this.end(o);
   }
+  movers(f) { for (const p of this.list) f(p.x, p.y + p.H * .5, p.z, p.H * .6); }
   shadow(cam, eye) { const o = this.mesh.shadow; o._multiDrawCount = 0; const w = cam.right - cam.left; if (w < 700) { this.cull(cam); for (const p of this.list) { const d = Math.hypot(p.x - eye.x, p.y + p.H * .5 - eye.y, p.z - eye.z); if ((w > 100 && d > 170) || !this.seen(p)) continue; if (w < 100) this.item(o, p, d); this.put(o, p, w < 30 && d < 14 ? 1 : w < 100 ? 2 : 3, 1); } } this.end(o); }
 }
