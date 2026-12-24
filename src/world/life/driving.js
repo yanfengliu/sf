@@ -1,0 +1,175 @@
+// How everybody drives who is at the wheel near the camera: they keep to their lane, follow one another, stop at lines, at lights and for people on foot, let others pass and change lanes before a turn.
+// The trips come from the simulated day (tools/bake/life/drives.mjs). Runs in the helper of the page (near.worker.js) and in Node for the tests (tools/life/driving.mjs); no three.js.
+//   const D = new Driving({ reach, most, folk });   D.addRoads(items);   D.setLights(L, off);   D.addTrips(part, items);   D.drop(part)        folk: the Stream with everybody on foot
+//   D.jump(T, x, z)                    everybody to where they are at T (seconds after 04:00), after half a minute of driving that nobody sees; slots begin anew
+//   D.step(T, x, z, look)              → { come: [[slot, vehicle, paint, key, t]], go: [[slot, t]], n, states: STATE numbers each }        look: { x, z, wide }: where the camera looks and the cosine of half its angle
+//   states: slot, t (after `zero`), front axle x, z, rear axle x, z, heights of both (NaN: the ground), metres driven, steering (radians, right positive), 1 brake lights + 2 blinks left + 4 blinks right
+import { roll } from '../../life/rand.js'; import { Roads, SIGN, TURN } from './roads.js'; import { SPECS } from '../assets/cars/specs.js';
+export const STATE = 11, TICK = 0.1, AHEAD = 0.5; const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, R7 = (what, a, b = 0) => roll(7, what, a, b);
+const RUN = 26 /* seconds of driving before a jump shows */, PART = 1200, STOP = 2.1 /* how hard one brakes, m/s² */, LOOK = 75, NEAR = 170 /* nearer than this nobody comes or goes while one looks */, HARD = -6, LEAN = 3 /* seconds a change of lanes takes at full speed, never less than nine metres */;
+export const SIZE = Object.fromEntries(SPECS.map(o => [o.name, { L: o.L, W: o.W, wb: o.wb, fo: (o.L - o.wb) / 2, go: 1.7 }])); SIZE.taxi = SIZE.sedan; for (const n of ['boxtruck', 'stepvan', 'cargovan', 'garbage', 'flatbed']) SIZE[n] = { ...SIZE.van, go: 1.2 };
+const O = {}, Q = {}, SHOW = {};
+export class Driving {
+  constructor({ reach = 1100, most = 900, folk = null } = {}) { Object.assign(this, { reach, most, folk, R: null, radius: reach, parts: new Map(), off: 0, T: 0, t: 0, x: 0, z: 0, look: null, zero: 0, live: false, stats: { came: 0, went: 0, arrived: 0, crossed: 0, red: 0, hard: 0, freed: 0, lost: 0 } }); this.clear(); }
+  clear() { if (this.R) for (const p of this.R.list) { p.q.length = 0; p.tail = null; p.side = null; } this.cars = []; this.free = []; this.top = 0; this.leaving = []; this.trips = []; this.busy = new Map(); this.beat = 0; for (const P of this.parts.values()) P.at = 0; }
+  addRoads(items) {
+    const R = this.R = new Roads(items), n = this.streets = new Uint8Array(R.n), plain = this.plain = new Uint8Array(R.n).fill(1); this.in = new Uint8Array(R.m); this.cx = NaN; this.cz = NaN; for (let e = 0; e < R.m; e++) { if (n[R.a[e]] < 255) n[R.a[e]]++; if (n[R.b[e]] < 255) n[R.b[e]]++; }
+    // plain: a place where nobody has to stop: a bend, the end of a street, or freeways that part and meet
+    for (let v = 0; v < R.n; v++) for (let i = R.into[v]; i < R.into[v + 1]; i++) { const l = R.come[i]; if (R.sign(l) || n[v] > 2 && (R.kind[l >> 1] > 1 || !R.deck(l))) plain[v] = 0; } if (this.lit) R.setLights(this.lit);
+  }
+  setLights(L, off = 0) { this.lit = L; this.off = off; this.R?.setLights(L); }
+  addTrips(part, items) {
+    const [h] = items; if (h.stamp !== undefined && h.stamp !== this.R.stamp) throw new Error('these trips were made with another table of streets'); const d = Object.fromEntries(Object.entries(h.data).map(([k, v]) => [k, v.array ?? v])), n = d.dt.length, first = new Uint32Array(n + 1); for (let i = 0; i < n; i++) first[i + 1] = first[i] + d.dn[i] + 1; const links = new Uint16Array(first[n]); let c = 0; for (let i = 0; i < n; i++) { this.R.read(d.de[i], d.dc, c, c + d.dn[i], links, first[i]); c += d.dn[i]; }
+    const P = { part, n, first, links, d, at: 0, models: h.models, sizes: h.models.map(m => SIZE[m] ?? SIZE.sedan) }; this.parts.set(part, P); if (this.live) this.wake(P, this.t);
+  }
+  drop(part) { this.parts.delete(part); }
+  // Trips of a part that have begun by t, and where each one is by the times of the simulation: on link k until second u.
+  wake(P, t) { const { d } = P, { R } = this, t0 = P.part * PART; while (P.at < P.n && t0 + d.dt[P.at] / 10 <= t) { const i = P.at++, a = t0 + d.dt[i] / 10; if (a + d.dd[i] <= t) continue; let all = 0; for (let k = P.first[i]; k < P.first[i + 1]; k++) all += R.cost(P.links[k]); const scale = d.dd[i] / (all || 1), e = { P, i, k: 0, n: d.dn[i] + 1, u: a + R.cost(P.links[P.first[i]]) * scale, end: a + d.dd[i], scale, car: null, done: false }; this.go(e, t); this.trips.push(e); } }
+  go(e, t) { const { P, i } = e, f = P.first[i]; while (e.u < t && e.k < e.n - 1) { e.k++; e.u += this.R.cost(P.links[f + e.k]) * e.scale; } }
+
+  // ---- which streets are near
+  region(x, z) { if (hyp(x - this.cx, z - this.cz) < 40 && Math.abs(this.was - this.radius) < 25) return; this.cx = x; this.cz = z; this.was = this.radius; const { R } = this, r2 = (this.radius + 20) ** 2, p = R.p; for (let e = 0; e < R.m; e++) { let on = 0; for (let i = R.f[e]; i < R.f[e + 1]; i++) { const dx = p[i * 2] - x, dz = p[i * 2 + 1] - z; if (dx * dx + dz * dz < r2) { on = 1; break; } } this.in[e] = on; } }
+  // Could somebody see it from the camera, near enough to notice that it was not there before?
+  seen(x, z) { const dx = x - this.x, dz = z - this.z, d = hyp(dx, dz); if (d > NEAR) return false; if (d < 12) return true; const L = this.look; return !L || (dx * L.x + dz * L.z) / d > L.wide; }
+
+  // ---- the clock
+  jump(T, x = this.x, z = this.z) {
+    this.clear(); this.T = T; this.x = x; this.z = z; this.live = true; if (!this.R) return; this.region(x, z); const t = this.t = T - RUN; this.quiet = true; for (const P of this.parts.values()) this.wake(P, t); for (const e of this.trips) this.enter(e, t); while (this.t < T - 1e-6) this.tick(0.2); this.quiet = false;
+  }
+  step(T, x, z, look = null) {
+    const out = this.out = { come: [], go: [], n: 0, states: this.buffer ??= new Float32Array(STATE * 4096) }; this.T = T; this.x = x; this.z = z; this.look = look; if (!this.live || !this.R) return out; while (this.leaving.length && this.leaving[0][1] < T - 2) this.free.push(this.leaving.shift()[0]);
+    this.region(x, z); while (this.t < T + AHEAD - 1e-6) this.tick(TICK); return out;
+  }
+  tick(dt) {
+    const t = this.t += dt, B = this.beat++, { trips, cars } = this; for (const P of this.parts.values()) this.wake(P, t); // new trips; and a fifth of the others: is one now on a street near by?
+    if (this.quiet || B % 2 === 0) for (let i = (B >> 1) % 5; i < trips.length; i += 5) { const e = trips[i]; if (!e.car) this.go(e, t); if (e.done || t > e.end && !e.car) { trips[i] = trips[trips.length - 1]; trips.pop(); i -= 5; continue; } if (!e.car) this.enter(e, t); }
+    for (const c of cars) this.think(c, t, dt); for (let i = 0; i < cars.length; i++) { const c = cars[i]; this.move(c, t, dt); if (c.gone) { cars[i] = cars[cars.length - 1]; cars.pop(); i--; } }
+    if (cars.length > this.most) this.radius = Math.max(300, this.radius - 6 * dt); else if (cars.length < this.most * 0.85 && this.radius < this.reach) this.radius = Math.min(this.reach, this.radius + 6 * dt);
+  }
+
+  // ---- coming and going
+  // Which side one has to be on before the next turn within 180 m: 0 left, 1 no matter, 2 right.
+  side(L, k, n) { const { R } = this; let d = 0; for (let j = k; j < n - 1 && d < 180; j++) { const w = R.turn(L[j], L[j + 1]); if (w !== TURN.ahead) return w === TURN.right ? 2 : 0; d += R.len[L[j + 1] >> 1]; } return 1; }
+  enter(e, t) {
+    const { P, i, k } = e, { R } = this, f = P.first[i], l = P.links[f + k]; if (!this.in[l >> 1] || this.cars.length >= this.most * 1.15) return; const size = P.sizes[P.d.dv[i]], key = P.part * 65536 + i, links = P.links.subarray(f, P.first[i + 1]), n = R.lanes(l), side = this.side(links, k, e.n), lane = n < 2 ? 0 : side === 2 ? n - 1 : side === 0 ? 0 : Math.min(n - 1, Math.floor(R7('lane', key, l) * n)), p = R.lane(l, lane); if (p.len < 6) return;
+    const u = clamp(1 - (e.u - t) / Math.max(0.1, R.cost(l) * e.scale), 0, 1), s = clamp(u * p.len, 0.5, p.len - 1); R.at(p, s, O); if (!this.quiet && this.seen(O.x, O.z)) return; const q = p.q; let j = 0; while (j < q.length && q[j].s > s) j++; const a = q[j - 1], b = q[j]; let v = Math.min(O.v * 0.9, Math.sqrt(2 * 1.6 * (p.len - s)));
+    if (a) { const g = a.s - a.L - s; if (g < 2.5) return; v = Math.min(v, a.v + 0.5 * Math.max(0, g - 3)); } else if (p.tail && p.len + (p.tail.run - p.tailRun) - p.tail.L - s < 2.5) return; if (b && s - size.L - b.s < 2.5 + Math.max(0, b.v - v) * 1.4 + b.v * 0.5) return; if (s < size.L + 1) for (const g of p.ins ?? []) if (g.q.length) return; /* somebody is just turning in */
+    const c = { e, key, links, k, n: e.n, piece: p, prev: null, s, v, a: 0, L: size.L, W: size.W, wb: size.wb, fo: size.fo, go: size.go * (0.85 + 0.35 * R7('goes', key)), pace: 0.87 + 0.26 * R7('pace', key), gap: 1.6 + 1.1 * R7('gap', key), T: 1.05 + 0.5 * R7('time', key), plan: [], locks: [], since: -1, held: 0, ahead: 0, off0: 0, lean: 1, over: 9, side: null, wish: side, changed: t, run: 0, slot: -1, x: NaN, z: NaN, rx: NaN, rz: NaN, y: NaN, yr: NaN, steer: 0, folkD: 1e9, asked: -9, blink: 0, stuck: 0, gone: false, own: null, vehicle: P.d.dv[i], paint: P.d.dp[i], lead: null };
+    q.splice(j, 0, c); e.car = c; this.cars.push(c); this.stats.came++; this.extend(c); this.place(c);
+  }
+  leave(c, t) {
+    const e = c.e; if (c.own) e.done = true; if (!e.done) { e.k = Math.min(c.k, e.n - 1); e.u = t + this.R.cost(c.piece.link) * e.scale * (1 - c.s / Math.max(1, c.piece.len)); e.end = Math.max(e.end, e.u + 5); } const q = c.piece.q, i = q.indexOf(c); if (i >= 0) q.splice(i, 1); if (c.piece.tail === c) c.piece.tail = null; for (let b = c.prev; b; b = b.up) if (b.p.tail === c) b.p.tail = null;
+    this.unlock(c, true); this.aside(c); c.gone = true; e.car = null; if (c.slot >= 0) { this.out?.go.push([c.slot, t]); this.leaving.push([c.slot, t]); c.slot = -1; } this.stats.went++;
+  }
+  // The next pieces of road, at least 75 m of them.
+  extend(c) {
+    const { R } = this; let l = c.piece.link, i = c.piece.lane, k = c.k, d = c.piece.len - c.s; const d0 = d; if (c.piece.curve && !c.plan.length) c.plan.push(R.lane(l, i)); for (const p of c.plan) { d += p.len; l = p.link; i = p.lane; if (p.curve) k++; }
+    while (d < LOOK && k < c.n - 1) { const m = c.links[k + 1]; if (R.to(l) !== R.from(m)) break; const j = R.onto(l, i, m), a = R.curve(l, i, m, j), b = R.lane(m, j); c.plan.push(a, b); d += a.len + b.len; l = m; i = j; k++; } c.ahead = k < c.n - 1 ? d - d0 : 1e9;
+  }
+  // Whoever has decided to cross a junction holds the way until the tail is out of it.
+  lock(c, curve) { for (const k of c.locks) if (k.path === curve) return k; const k = { c, path: curve, node: curve.node, passed: -1 }, l = this.busy.get(curve.node); c.locks.push(k); if (l) l.push(k); else this.busy.set(curve.node, [k]); return k; }
+  unlock(c, all = false, begun = false) { for (let i = c.locks.length - 1; i >= 0; i--) { const k = c.locks[i]; if (!all && !(begun ? k.passed < 0 : k.passed >= 0 && c.run - k.passed > k.path.len + c.L + 0.3)) continue; c.locks.splice(i, 1); const l = this.busy.get(k.node), j = l ? l.indexOf(k) : -1; if (j >= 0) l.splice(j, 1); if (l && !l.length) this.busy.delete(k.node); } }
+
+  drop1(c, k) { c.locks.splice(c.locks.indexOf(k), 1); const l = this.busy.get(k.node), j = l ? l.indexOf(k) : -1; if (j >= 0) l.splice(j, 1); if (l && !l.length) this.busy.delete(k.node); }
+
+  // ---- what each driver decides
+  think(c, t, dt) {
+    const { R } = this, p = c.piece, v = c.v, q = p.q, i = q.indexOf(c), f = i > 0 ? q[i - 1] : null, ab = 2 * Math.sqrt(c.go * STOP); R.at(p, Math.min(p.len, c.s + v * 0.4), O); let top = O.v * c.pace, a = 9, lead = f;
+    const near = (g, dv, s0, T) => { const w = s0 + Math.max(0, v * T + v * dv / ab), r = w / Math.max(0.1, g); return c.go * (1 - r * r); }, hold = (g, dv, s0, T) => { const b = near(g, dv, s0, T); if (b < a) a = b; };
+    const zip = (r, mine) => { const B = R.lane(r.link, r.lane); if (B.ins.length < 2) return; const see = (o, his) => { const g = mine - his; if (o === c || g < 0 || g === 0 && o.key > c.key) return; const b = Math.max(-3, near(Math.max(0.8, g - o.L), v - o.v, c.gap, c.T)); if (b < a) { a = b; lead = o; } }; for (const x of B.ins) if (x !== r) this.before(x, see); };
+    if (lead && !p.curve && p.keep.length && lead.v < 2.5) { const to = lead.s - lead.L - c.gap; for (const [k0, k1] of p.keep) if (to > k0 - 0.2 && to - c.L < k1 && c.s < k0) { hold(k0 - 0.3 - c.s, v, 0.3, 0.4); break; } }
+    if (p.side) for (const o of p.side) { const s = o.s * p.len / o.piece.len; if (o !== c && s > c.s) { hold(Math.max(0.4, s - o.L - c.s), v - o.v, c.gap, c.T); lead = o; } } // still half in this lane
+    if (p.curve && this.plain[p.node]) zip(p, p.len - c.s); if (f) hold(f.s - f.L - c.s, v - f.v, c.gap, c.T); else {
+      let d = p.len - c.s; const look = Math.min(LOOK, 16 + v * 4.4); if (p.tail) { const o = p.tail, g = o.run - p.tailRun - o.L; if (g > 0 || o.gone) p.tail = null; else { hold(d + g, v - o.v, c.gap, c.T); lead = o; } }
+      for (let j = 0; j < c.plan.length && d < look; j++) {
+        const r = c.plan[j]; if (r.curve) {
+          if (!this.pass(c, r, d, t, dt)) { hold(d - 0.15, v, 0.55, 0.35); break; }
+          if (this.plain[r.node]) zip(r, d + r.len); else for (const k of this.busy.get(r.node) ?? []) if (k.c !== c && k.path !== r && k.path.from === r.from) { const w = R.clash(r, k.path), so = (k.passed >= 0 ? k.c.run - k.passed : 0) - k.c.L; if (w && so < w[1]) { hold(d + so, v - k.c.v, c.gap, c.T); lead = k.c; } } } // from the same lane, but turning off another way
+        const v0 = r.v[0] * c.pace; if (v0 < top) top = Math.min(top, Math.sqrt(v0 * v0 + 2 * 1.5 * d)); const o = r.q[r.q.length - 1]; if (o && o !== c) { hold(d + o.s - o.L, v - o.v, c.gap, c.T); lead = o; break; } if (r.tail && r.tail !== c) { const x = r.tail, g = x.run - r.tailRun - x.L; if (g > 0 || x.gone) r.tail = null; else { hold(d + r.len + g, v - x.v, c.gap, c.T); lead = x; break; } } d += r.len; } }
+    if (c.own || c.k === c.n - 1 && !p.curve && c.s > p.len * 0.55 - 50) top = Math.min(top, 6); // near the end of the trip they slow down and look for a place
+    if (this.folk && !this.quiet) { const w = this.people(c, t); if (w < 40) { const b = near(w, v, 0.6, 0.45); if (b < a) { a = b; lead = 'people'; } } } c.lead = lead;
+    const fr = v / Math.max(0.5, top), free = c.go * (1 - (fr > 1 ? 1 + (fr - 1) * 5 : fr ** 4)); c.a = clamp(Math.min(a, free), HARD, c.go); if (c.a < -4 && v > 1 && !this.quiet) this.stats.hard++; if (!p.curve && p.len >= 12) this.lanes(c, p, t, f);
+  }
+  // May they drive on across the junction ahead? d: metres to the line. Only the first one in the lane asks.
+  pass(c, r, d, t, dt) {
+    const node = r.node; if (this.plain[node]) return true; const { R } = this, l = r.from.link; for (const k of c.locks) if (k.path === r) { if (R.sign(l) !== SIGN.light || d < c.v * c.v / 6 + 0.4) return true; const q = R.light(l); if (!q || R.shows(q, t + this.off, SHOW) || r.from.len < 18) return true; this.drop1(c, k); return false; } if (d > 60) return true; const turn = r.turn, brake = c.v * c.v / (2 * 2.5); let sign = R.sign(l), must = false;
+    if (sign === SIGN.light) {
+      const q = R.light(l); if (!q) sign = SIGN.none; else if (r.from.len < 18 && this.litAt(R.from(l))) { /* between two halves of one junction: out of it */ if (d < brake + 3) this.lock(c, r); return true; } else {
+        const s = R.shows(q, t + this.off, SHOW); if (s === 1) { if (c.v > 1 && d < c.v * c.v / (2 * 3)) { this.lock(c, r); return true; } /* too late to stop */ if (turn !== TURN.left || d > 3) return false; } else if (s === 0) { if (turn !== TURN.right || this.lit.ahead[q.no] > 0) return false; must = true; } } }
+    if (sign === SIGN.stop || sign === SIGN.none && this.minor(l, node)) must = true;
+    if (must) { if (d > 2.4) return false; if (c.since < 0) { if (c.v > 0.3) return false; c.since = t; } if (t - c.since < 0.4 + 1.1 * R7('halts', c.key, node)) return false; }
+    const urge = c.held; if (!this.empty(c, r) || urge < 40 && !this.room(c, r) || urge < 26 && !this.yields(c, r, d, t, sign, must)) { if (c.v < 0.5 && d < 4) c.held += dt; return false; }
+    if (must || d < brake + 2.5 || c.v < 2 && d < 5) { this.lock(c, r); this.stats.crossed++; if (urge > 26) this.stats.freed++; c.held = 0; c.since = -1; } return true;
+  }
+  // Everybody on their way into curve x, with the metres to its end.
+  before(x, f) { for (const o of x.q) f(o, x.len - o.s); const l = x.from; for (const o of l.q) if (o.plan[0] === x) f(o, l.len - o.s + x.len); if (l.len < 45) for (const y of l.ins) { for (const o of y.q) if (o.plan[1] === x) f(o, y.len - o.s + l.len + x.len); for (const o of y.from.q) if (o.plan[0] === y && o.plan[2] === x) f(o, y.from.len - o.s + y.len + l.len + x.len); } }
+  litAt(node) { const { R } = this; for (let i = R.into[node]; i < R.into[node + 1]; i++) if (R.sign(R.come[i]) === SIGN.light) return true; return false; }
+  // A small street without a sign gives way to a bigger one.
+  minor(l, node) { const { R } = this, k = R.rank(l); if (k < 6) return false; for (let i = R.into[node]; i < R.into[node + 1]; i++) { const m = R.come[i]; if (m >> 1 !== l >> 1 && R.rank(m) < k && R.rank(m) < 7) return true; } return false; }
+  // Nobody in the junction whose way crosses theirs.
+  empty(c, r) { for (const k of this.busy.get(r.node) ?? []) { if (k.c === c || k.path === r || k.path.from === r.from) continue; const w = this.R.clash(r, k.path); if (w && (k.passed >= 0 ? k.c.run - k.passed : 0) - k.c.L <= w[3]) return false; } return true; }
+  // Room behind the junction: nobody stops in the middle of it.
+  room(c, r) { const b = this.R.lane(r.link, r.lane), o = b.q[b.q.length - 1]; let g = o ? o.v > 3 ? 99 : o.s - o.L : b.len < 9 ? 99 : b.len + 6; for (const k of this.busy.get(r.node) ?? []) if (k.c !== c && k.path.link === r.link && k.path.lane === r.lane && k.c.piece !== b && k.c.prev?.p !== b) g -= k.c.L + 2; return g > c.L + 1; }
+  // Does everybody else let them go? Only the first three of each lane count.
+  yields(c, r, d, t, sign, must) {
+    const { R } = this, l = r.from.link, node = r.node, mine = R.rank(l), lit = sign === SIGN.light, onRed = lit && must; if (lit && !onRed && r.turn !== TURN.left && r.turn !== TURN.back) return true; const cover = m => (-c.v + Math.sqrt(c.v * c.v + 3.4 * Math.max(0, m))) / 1.7;
+    for (let i = R.into[node]; i < R.into[node + 1]; i++) {
+      const m = R.come[i]; if (m === l) { if (R.lanes(l) > 1) for (let k = 0; k < R.lanes(l); k++) { const f = k === r.from.lane ? null : R.pieces.get(l * 8 + k)?.q[0], pf = f?.plan[0]; if (!pf?.curve || pf.turn === r.turn && k > r.from.lane === (r.turn === TURN.left)) continue; const w = R.clash(r, pf); if (w && f.piece.len - f.s < 9 && (f.key > c.key || pf.turn === TURN.ahead && r.turn !== TURN.ahead) && c.held < 9) return false; } continue; } const sm = R.sign(m), n = R.lanes(m); let yellow = false; if (sm === SIGN.light) { const q = R.light(m); if (q) { const s = R.shows(q, t + this.off, SHOW); if (s === 0) continue; yellow = s === 1; } }
+      const stops = sm === SIGN.stop || sm === SIGN.none && this.minor(m, node); if (stops && !must) continue; for (let k = 0; k < n; k++) {
+        const pc = R.pieces.get(m * 8 + k); if (!pc) continue; for (let z = 0; z < pc.q.length && z < 3; z++) {
+          const f = pc.q[z], pf = f.plan[0]; if (!pf?.curve || f.locks.some(k => k.path === pf)) continue; const w = R.clash(r, pf); if (!w) continue; const df = pc.len - f.s; if (df > 70) break; if (yellow && df > f.v * f.v / 6) continue; if (lit && !onRed && pf.turn === TURN.left) continue; // both turn left in front of each other
+          if (!lit) { if (stops) { /* whoever stood there first */ if (z || f.since < 0 || f.since > c.since || f.since === c.since && f.key > c.key || t - f.since > 7) continue; return false; } if (!must) { const kf = R.rank(m); if (kf > mine) continue; if (kf === mine && !(r.turn === TURN.left && pf.turn !== TURN.left)) { if (f.v < 1 && df < 4 && f.key > c.key) continue; if (!this.fromRight(l, m)) continue; } } }
+          if (f.v < 0.3 && df > 6) continue; const tf = (df + w[2]) / Math.max(f.v, 2.5), out = cover(d + w[1] + c.L), into = cover(d + w[0]); if (tf < out + 0.7 && tf + (w[3] - w[2] + f.L) / Math.max(3, f.v) > into - 0.3) return false; } } }
+    return true;
+  }
+  fromRight(l, m) { const [ax, az] = this.R.heading(l, 1), [bx, bz] = this.R.heading(m, 1); return ax * bz - az * bx < -0.3; } // whoever comes from the right drives to my left
+
+  // ---- people on foot: metres to the first one who is or will be in the way. Their next seconds are known (stream.js), so one can always brake in time.
+  people(c, t) {
+    const p = c.piece; if (!p.curve && p.len - c.s > 32 && c.s > 16 && this.R.kind[p.link >> 1] < 7 && !p.keep.some(k => k[0] - c.s < 30 && k[1] > c.s - 1)) { c.folkD = 1e9; return 1e9; } if (t - c.asked < 0.19) return c.folkD > 1e8 ? 1e9 : Math.max(0.1, c.folkD -= c.v * (t - c.asked)); c.asked = t; const G = this.folk.moving, v = c.v, reach = Math.min(28, 5 + v * 0.7 + v * v / 4.2), wide = c.W / 2 + 0.32; let d = 0.4, j = -1, r = p, s = c.s + 0.4, i = 0; c.folkD = 1e9;
+    while (d < reach) {
+      while (s > r.len) { s -= r.len; r = c.plan[++j]; if (!r) return 1e9; i = 0; } while (i < r.n - 2 && r.s[i + 1] < s) i++; const u = (s - r.s[i]) / (r.s[i + 1] - r.s[i] || 1), x = r.x[i] + (r.x[i + 1] - r.x[i]) * u, z = r.z[i] + (r.z[i + 1] - r.z[i]) * u, ta = t + d / Math.max(v, 2.2), t0 = Math.min(ta - 0.8, t + 1), t1 = ta + 1.3, gx = Math.floor(x / 2), gz = Math.floor(z / 2);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const o of G.get((gx + a) * 65536 + gz + b) ?? []) { if (o[5] < t0 || o[2] > t1) continue; const w = o[5] - o[2] || 1, f0 = clamp((t0 - o[2]) / w, 0, 1), f1 = clamp((t1 - o[2]) / w, 0, 1), ax = o[0] + (o[3] - o[0]) * f0 - x, az = o[1] + (o[4] - o[1]) * f0 - z, bx = (o[3] - o[0]) * (f1 - f0), bz = (o[4] - o[1]) * (f1 - f0), m = bx * bx + bz * bz, k = m > 1e-6 ? clamp(-(ax * bx + az * bz) / m, 0, 1) : 0; if (hyp(ax + bx * k, az + bz * k) < wide) return c.folkD = Math.max(0.1, d - 1.5); }
+      d += 1.5; s += 1.5; } return 1e9;
+  }
+
+  // ---- lanes
+  lanes(c, p, t, f) {
+    const { R } = this, n = R.lanes(p.link); if (c.lean < 1) return; const r0 = c.plan[0], left = p.len - c.s; c.blink = r0?.curve && left < 45 ? r0.turn === TURN.left ? 2 : r0.turn === TURN.right ? 4 : 0 : 0; if (n < 2 || t - c.changed < 2.5 || left < 6 || c.locks.some(k => k.passed < 0)) return; let to = -1;
+    if (c.wish !== 1) { const want = c.wish === 2 ? n - 1 : 0; if (p.lane !== want) to = p.lane + Math.sign(want - p.lane); } else if (f && f.v < c.v * 0.7 + 0.5 && f.v < 5 && left > 45 && f.s - f.L - c.s < 14) { const o = [p.lane - 1, p.lane + 1].filter(k => k >= 0 && k < n); to = o[Math.floor(R7('goes round', c.key, Math.floor(t)) * o.length)] ?? -1; } if (to < 0) return;
+    c.blink = to < p.lane ? 2 : 4; const over = clamp(c.v * LEAN, 9, 38); if (left < over + 1) return; const b = R.lane(p.link, to), s = clamp(c.s * b.len / p.len, 0, b.len - 0.1), q = b.q; let j = 0; while (j < q.length && q[j].s > s) j++; const x = q[j - 1], y = q[j], push = c.wish !== 1 && left < 40 ? 0.45 : 1; if (x && x.s - x.L - s < (x.v < 1 ? over : 3) + Math.max(0, c.v - x.v) * 1.6 + c.v * 0.5 * push) return; if (y && s - c.L - y.s < 1.6 + Math.max(0, y.v - c.v) * 1.8 + y.v * 0.6 * push) return; if (s < c.L + 1) return; if (b.side) for (const o of b.side) if (Math.abs(o.s - s) < 12) return;
+    R.at(p, c.s, O); R.at(b, s, Q); const l = hyp(Q.dx, Q.dz) || 1, now = this.shift(c); c.off0 = ((O.x - Q.x) * -Q.dz + (O.z - Q.z) * Q.dx) / l + now; c.lean = 0; c.over = over; c.side = p; (p.side ??= []).push(c); p.q.splice(p.q.indexOf(c), 1); q.splice(j, 0, c); c.prev = null; c.piece = b; c.s = s; c.changed = t; c.since = -1; c.plan.length = 0; this.extend(c);
+  }
+  // How far beside the middle of the lane one still is after changing it, metres to the right.
+  shift(c) { const u = c.lean; return u >= 1 ? 0 : c.off0 * (1 - u * u * u * (u * (u * 6 - 15) + 10)); }
+  aside(c) { const l = c.side?.side, i = l ? l.indexOf(c) : -1; if (i >= 0) l.splice(i, 1); c.side = null; }
+
+  // ---- motion
+  move(c, t, dt) {
+    const { R } = this, v1 = Math.max(0, c.v + c.a * dt), ds = (c.v + v1) / 2 * dt; c.v = v1; c.s += ds; c.run += ds; if (c.lean < 1) { c.lean += ds / c.over; } else if (c.side) this.aside(c); if (c.piece.len - c.s + c.ahead < LOOK) this.extend(c); if (v1 < 0.2) c.stuck += dt; else c.stuck = 0;
+    while (c.s > c.piece.len) {
+      const p = c.piece, r = c.plan.shift(); if (c.side) this.aside(c); if (!r) { c.own ??= Array.from(c.links); if (!this.onward(c, t)) return; if (!c.plan.length) { c.s = p.len; c.v = 0; break; } continue; }
+      const q = p.q, i = q.indexOf(c); if (i >= 0) q.splice(i, 1); p.tail = c; c.s -= p.len; p.tailRun = c.run - c.s; c.prev = { p, up: c.prev }; let far = p.len, b = c.prev; for (let k = 0; b && k < 14; k++) { if (far > 14 || k === 13) b.up = null; b = b.up; if (b) far += b.p.len; } c.piece = r; r.q.push(c); for (let k = r.q.length - 1; k > 0 && r.q[k - 1].s < r.q[k].s; k--) { const x = r.q[k]; r.q[k] = r.q[k - 1]; r.q[k - 1] = x; }
+      if (r.curve) { c.k++; c.wish = this.side(c.links, c.k, c.n); c.held = 0; c.since = -1; c.blink = r.turn === TURN.left ? 2 : r.turn === TURN.right ? 4 : 0; if (!this.plain[r.node]) { this.lock(c, r).passed = c.run - c.s; const l = r.from.link; if (R.sign(l) === SIGN.light && r.turn !== TURN.right && !this.quiet) { const g = R.light(l); if (g && R.shows(g, t + this.off, SHOW) === 0 && !(r.from.len < 18 && this.litAt(R.from(l)))) this.stats.red++; } } } this.extend(c);
+    }
+    if (c.locks.length) this.unlock(c); this.place(c); if (!c.piece.curve && c.k === c.n - 1) { const p = c.piece; if (!c.own && c.s > p.len * 0.55) { this.stats.arrived++; c.own = Array.from(c.links); } if (c.own && (p.len - c.s < 55 || !this.seen(c.x, c.z) || this.quiet) && !this.onward(c, t)) return; }
+    if (this.quiet) return; if ((this.beat + c.key) % 10 === 0) { const far = hyp(c.x - this.x, c.z - this.z) > this.radius + 90, jam = c.stuck > 75 && !this.seen(c.x, c.z); if (jam) { this.stats.lost++; c.e.done = true; } if (far || jam) { this.leave(c, t); return; } }
+    if (c.slot < 0) { c.slot = this.free.pop() ?? this.top++; this.out.come.push([c.slot, c.vehicle, c.paint, c.key, t]); } this.tell(c, t);
+  }
+  // Arrived. Whoever could be seen vanishing drives on around the corner, as one does who finds no place; the others are gone. True while they drive on.
+  onward(c, t) {
+    const l = c.links[c.links.length - 1], { R } = this; if (this.quiet || !this.seen(c.x, c.z) || c.own.length > c.e.n + 16) { this.leave(c, t); return false; } const o = R.exits(l), good = o.filter(m => m !== (l ^ 1) && R.kind[m >> 1] >= 2), u = R7('looks round', c.key, c.own.length), right = good.find(m => R.turn(l, m) === TURN.right), m = right !== undefined && u < 0.55 ? right : good.length ? good[Math.floor(u * 7919) % good.length] : o[0];
+    if (m === undefined) { this.leave(c, t); return false; } c.own.push(m); c.links = c.own; c.n = c.own.length; c.wish = this.side(c.links, c.k, c.n); this.extend(c); return true;
+  }
+  // Front axle on the line, the rear one towed behind it as on a real car.
+  place(c) {
+    const { R } = this; let p = c.piece, s = c.s - c.fo; for (let b = c.prev; s < 0 && b; b = b.up) { p = b.p; s += p.len; } R.at(p, s, O); const l = hyp(O.dx, O.dz) || 1, dx = O.dx / l, dz = O.dz / l, o = this.shift(c); c.x = O.x - dz * o; c.z = O.z + dx * o; c.y = O.y; if (!(c.rx === c.rx)) { c.rx = c.x - dx * c.wb; c.rz = c.z - dz * c.wb; }
+    let ax = c.x - c.rx, az = c.z - c.rz; const L = hyp(ax, az) || 1; ax /= L; az /= L; c.rx = c.x - ax * c.wb; c.rz = c.z - az * c.wb; c.steer += (clamp(Math.atan2(ax * dz - az * dx, ax * dx + az * dz), -0.62, 0.62) - c.steer) * 0.45; if (c.y === c.y) { s -= c.wb; for (let b = c.prev; s < 0 && b; b = b.up) if (b.p === p) { p = b.up?.p ?? p; s += p.len; } c.yr = p.y ? R.at(p, Math.max(0, s), Q).y : c.y; } else c.yr = NaN;
+  }
+  tell(c, t) { const o = this.out, i = o.n * STATE; if (i + STATE > o.states.length) { const b = new Float32Array(o.states.length * 2); b.set(o.states); o.states = this.buffer = b; } const a = o.states; a[i] = c.slot; a[i + 1] = t - this.zero; a[i + 2] = c.x; a[i + 3] = c.z; a[i + 4] = c.rx; a[i + 5] = c.rz; a[i + 6] = c.y; a[i + 7] = c.yr; a[i + 8] = c.run; a[i + 9] = c.steer; a[i + 10] = (c.a < -0.55 || c.v < 0.25 ? 1 : 0) + c.blink; o.n++; }
+
+  // ---- questions
+  near(x, z, r) { const out = []; for (const c of this.cars) { const d = hyp((c.x + c.rx) / 2 - x, (c.z + c.rz) / 2 - z); if (d <= r) out.push({ d, slot: c.slot, x: c.x, z: c.z, v: c.v, ...this.trip(c) }); } return out.sort((a, b) => a.d - b.d); }
+  trip(c) { const { P, i } = c.e, d = P.d; return { part: P.part, no: i, id: d.dw[i], act: d.dx[i], why: d.dy[i], mates: d.dm[i], model: P.models[d.dv[i]] }; }
+  bySlot(s) { return this.cars.find(c => c.slot === s) ?? null; }
+}

@@ -2,12 +2,13 @@
 //   const A = await spots(sheet, g, W)         g: ground(sheet) of footways.mjs, W: the world of the simulation
 //   A.area(l)                                  → { cells: Float32Array of x, z, room …, n, view: [x, z] | 'in' | 'out' | null, reach } for a place in the open, or the sidewalk in front of a door
 //   A.free(x, z)                               may one stand here?       A.clear(ax, az, bx, bz) may one walk straight from here to there?
-import { load } from '../../data/index.mjs'; import { AT } from '../../../src/life/world.js'; import { AIR } from '../../../src/life/where.js'; import { roll } from '../../../src/life/rand.js'; import { G } from './footways.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { ROOT } from '../../data/lib.mjs'; import { load } from '../../data/index.mjs'; import { AT } from '../../../src/life/world.js'; import { openAir } from '../../../src/life/where.js'; import { roll } from '../../../src/life/rand.js'; import { G } from './footways.mjs';
 const hyp = Math.hypot, PAVED = new Set([G.WALK, G.MADE, G.STAIR, G.APRON]), OPEN = new Set([...PAVED, G.LOT, G.GREEN]);
-// Named places that are more than a point. r: how far people spread, on: paved ground only or any; at: the middle where the point of the map is in the water or on a roof; view: what they look at.
+const WALKED = new Set([G.WALK, G.MADE, G.STAIR]);
+// Named places that are more than a point. r: how far people spread, on: paved ground only or any; parts: [x, z, r] … where they stand if not all round one middle; at: the middle where the point of the map is in the water or on a roof; view: what they look at.
 const PLACES = [
-  [/^the top of the crooked block/, { r: 17, at: [5, -58], view: [62, -70], on: PAVED }],
-  [/^the foot of the crooked block/, { r: 24, at: [131, -80], view: [66, -70], on: PAVED }],
+  [/^the top of the crooked block/, { r: 7, at: [2, -64], parts: [[1, -66, 7], [5, -49, 5], [13, -52, 5]], view: [62, -70], on: WALKED }],
+  [/^the foot of the crooked block/, { r: 24, at: [131, -80], view: [66, -70], on: WALKED }],
   [/^Fisherman's Wharf$/, { r: 170, on: PAVED, z: [-790, -640] }],
   [/^Ghirardelli Square$/, { r: 62, on: OPEN }],
   [/^Aquatic Cove$/, { r: 70, at: [-345, -668], view: [-330, -860], on: OPEN, low: 0.5 }],
@@ -19,6 +20,8 @@ const PLACES = [
   [/^View on Golden Gate|^the Vallejo steps/, { r: 12, view: [-900, -1500], on: OPEN }],
 ];
 const KIND = { sight: { r: 16, on: OPEN }, spot: { r: 9, on: PAVED }, park: { r: 24, on: OPEN }, playground: { r: 12, on: OPEN, view: 'in' }, court: { r: 9, on: OPEN }, dogpark: { r: 18, on: OPEN }, beach: { r: 50, on: OPEN, low: 0.4 }, market: { r: 30, on: OPEN }, carpark: { r: 14, on: OPEN } };
+// How many people are there at most at the same time, by the number of the place or stop (page.mjs writes it down whenever it has run a day of the whole city). Each needs a good square metre; when the usual ground is full, they stand farther out.
+const CROWDS = path.join(ROOT, 'data/work/life/crowds.json'), EACH = 1.5; let most = null; const crowd = (l, places) => { if (!most) { most = new Map(); const all = fs.existsSync(CROWDS) ? JSON.parse(fs.readFileSync(CROWDS, 'utf8')) : {}; if (all.of === places) for (const day of Object.values(all.days)) for (const [k, n] of Object.entries(day)) most.set(+k, Math.max(most.get(+k) ?? 0, n)); } return most.get(l >= AT.STOP ? 2e6 + l - AT.STOP : l) ?? 0; };
 const SHAPE = { playground: /play area/, court: /court/, dogpark: /dog/, park: /./ };
 
 export async function spots(sheet, g, W) {
@@ -30,14 +33,22 @@ export async function spots(sheet, g, W) {
   const gather = (x, z, { r, inner = 0, on = OPEN, shape = null, low: h = 0.9, z: band = null }) => {
     const out = [], B = shape ? shape.flatMap(p => p[0]).reduce((b, [u, v]) => [Math.min(b[0], u), Math.min(b[1], v), Math.max(b[2], u), Math.max(b[3], v)], [1e9, 1e9, -1e9, -1e9]) : [x - r, z - r, x + r, z + r], step = Math.max(0.5, Math.sqrt((B[2] - B[0]) * (B[3] - B[1]) / 40000));
     for (let i = 0, u = B[0]; u < B[2]; u += step, i++) for (let j = 0, v = B[1]; v < B[3]; v += step, j++) { const a = u + roll(1, 'cell', i, j) * step, b = v + roll(2, 'cell', i, j) * step; if (shape ? !holds(shape, a, b) : hyp(a - x, b - z) > r || hyp(a - x, b - z) < inner) continue; if (band && (b < band[0] || b > band[1]) || !free(a, b, on, h)) continue; const paved = PAVED.has(g.kind(a, b)), side = paved ? Math.min(g.room(a, b, 'walk'), 1.6) : 1; if (paved && side < 0.3) continue; out.push(a, b, side); }
-    return Float32Array.from(out);
+    out.step = step; return out;
+  };
+  // Along the same sidewalks: what can be reached from the usual ground without stepping onto the street.
+  const along = (x, z, r, cells) => { const seen = new Set(), key = (i, j) => (i + 4096) * 8192 + j + 4096, list = []; const ok = (i, j) => { const k = key(i, j); if (seen.has(k) || hyp(i, j) * 0.5 > r) return; if (!PAVED.has(g.kind(x + i * 0.5, z + j * 0.5)) || g.room(x + i * 0.5, z + j * 0.5, 'any') < 0.12) return; seen.add(k); list.push(i, j); }; for (let c = 0; c < cells.length; c += 3) ok(Math.round((cells[c] - x) * 2), Math.round((cells[c + 1] - z) * 2)); for (let c = 0; c < list.length; c += 2) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) ok(list[c] + i, list[c + 1] + j); return (a, b) => { const i = Math.round((a - x) * 2), j = Math.round((b - z) * 2); return seen.has(key(i, j)) || seen.has(key(i + 1, j)) || seen.has(key(i, j + 1)) || seen.has(key(i - 1, j)) || seen.has(key(i, j - 1)); }; };
+  // The usual ground, and more of it round about for the hours when many come, the nearest first.
+  const wider = (a, l, q, shape, centres) => {
+    const need = crowd(l, W.nPlaces) * EACH, size = list => list.length / 3 * (list.step ?? 0.5) ** 2; let cells = a.cells; a.usual = cells.length / 3; if (size(cells) >= need) return; const street = l >= AT.STOP || a.kind === 'spot', limit = street ? 48 : 170, far = (x, z) => Math.min(...centres.map(([u, v, r]) => hyp(x - u, z - v) - r)), one = street ? along(centres[0][0], centres[0][1], limit, cells) : null; let more = [];
+    for (let k = 1.3; ; k *= 1.3) { const list = []; let step = 0.5; for (const [u, v, r] of centres) { const R = Math.min(limit, Math.max(r, 6) * k), got = gather(u, v, { ...q, shape: null, inner: 0, r: R, on: street ? PAVED : q.on ?? OPEN }); step = Math.max(step, got.step); for (let i = 0; i < got.length; i += 3) { const x = got[i], z = got[i + 1]; if (far(x, z) <= 0 || shape && holds(shape, x, z) || one && !one(x, z) || centres.length > 1 && centres.some(c => c[0] !== u && hyp(x - c[0], z - c[1]) - c[2] < hyp(x - u, z - v) - r)) continue; list.push([far(x, z), x, z, got[i + 2]]); } } more = list.sort((p, q) => p[0] - q[0]); if (size(cells) + more.length * step * step >= need || Math.max(...centres.map(c => Math.max(c[2], 6))) * k > limit) { let n = more.length; if (size(cells) + n * step * step > need * 1.15) n = Math.ceil((need * 1.15 - size(cells)) / (step * step)); more.length = Math.max(0, Math.min(more.length, n)); break; } }
+    const out = new Float32Array(cells.length + more.length * 3); out.set(cells); more.forEach((c, i) => { out[cells.length + i * 3] = c[1]; out[cells.length + i * 3 + 1] = c[2]; out[cells.length + i * 3 + 2] = c[3]; }); a.cells = out; a.room = size(cells) + more.length * 0.25; a.need = need;
   };
   const area = l => {
-    let a = known.get(l); if (a) return a; const air = l < AT.HOME && AIR.has(W.kind(l)), name = air ? W.names[W.place.pname[l]] : '', own = air ? PLACES.find(([r]) => r.test(name))?.[1] : null, kind = air ? W.kind(l) : '', [x, z] = own?.at ?? W.xz(l); let q = own ?? (air ? KIND[kind] : null), shape = null;
+    let a = known.get(l); if (a) return a; const air = openAir(W, l), name = air ? W.names[W.place.pname[l]] : '', own = air ? PLACES.find(([r]) => r.test(name))?.[1] : null, kind = air ? W.kind(l) : '', [x, z] = own?.at ?? W.xz(l); let q = own ?? (air ? KIND[kind] : null), shape = null;
     if (!own && SHAPE[kind]) { const fits = [...grounds.filter(s => SHAPE[kind].test(s.kind) && kind !== 'park'), ...(kind === 'park' ? parks : [])].filter(s => holds(s.shape, x, z)); shape = fits[0]?.shape ?? null; }
     if (!q) { const s = W.spot(l), [u, v] = s >= 0 ? W.walk.at(s) : [x, z]; q = { r: l >= AT.STOP ? 6 : 9, on: PAVED, view: l >= AT.STOP ? 'road' : null }; a = { cells: gather(u, v, q), x: u, z: v }; if (a.cells.length < 18) a.cells = gather(u, v, { ...q, r: 18 }); }
-    else { a = { cells: gather(x, z, { ...q, shape }), x, z }; for (let r = 30; a.cells.length < 30 && r < 130; r *= 1.7) a.cells = gather(x, z, { ...q, shape: null, inner: 0, r, on: OPEN }); }
-    a.n = a.cells.length / 3; a.view = q.view ?? null; a.name = name; a.kind = kind; known.set(l, a); return a;
+    else { a = { cells: q.parts ? Float32Array.from(q.parts.flatMap(([u, v, r]) => [...gather(u, v, { ...q, r })])) : gather(x, z, { ...q, shape }), x, z }; for (let r = 30; a.cells.length < 30 && r < 130; r *= 1.7) a.cells = gather(x, z, { ...q, shape: null, inner: 0, r, on: OPEN }); }
+    a.view = q.view ?? null; a.name = name; a.kind = kind; if (a.cells.length) wider(a, l, q, shape, q.parts ?? [[a.x, a.z, shape ? 1e3 : q.r]]); a.n = a.cells.length / 3; known.set(l, a); return a;
   };
   return { area, free, clear, known };
 }

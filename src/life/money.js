@@ -19,7 +19,7 @@ export class Money {
   agency(a) { return this[a] ?? (/ferry|treasure|wta/.test(a) ? this.ferry : this.othertransit); }
   pay(from, to, cents, what) { cents = Math.round(cents); if (!cents) return; this.bal[from] -= cents; this.bal[to] += cents; this.totals[what] = (this.totals[what] ?? 0) + cents; this.count[what] = (this.count[what] ?? 0) + 1; }
   spend(p, t, to, cents, what, at = -1) { cents = Math.round(cents); if (!cents) return; this.pay(this.of(p), to, cents, what); this.note(p, t, what, cents, at); }
-  note(p, t, what, cents, at) { const l = this.books.get(p); if (l) l.push([t, what, cents, at]); else this.books.set(p, [[t, what, cents, at]]); }
+  note(p, t, what, cents, at) { if (!this.books) return; const l = this.books.get(p); if (l) l.push([t, what, cents, at]); else this.books.set(p, [[t, what, cents, at]]); }
   shop(i, what, cents) { let s = this.shops.get(i); if (!s) this.shops.set(i, s = {}); s[what] = (s[what] ?? 0) + cents; }
   sum() { let s = 0; for (const v of this.bal) s += v; return s; }
   // What somebody spends in a shop, a kitchen or at a counter for n people, before tax and tip.

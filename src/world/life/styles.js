@@ -1,0 +1,31 @@
+// How people stand about in the open: what each activity looks like, how a group places itself, and which movement of the crowd shows it. No three.js, used by the bake and by the helper of the page.
+import { roll } from '../../life/rand.js';
+export const ROLE = { look: 0, shoot: 1, pose: 2, chat: 3, phone: 4, wait: 5, eat: 6, play: 7, taichi: 8, idle: 9, mind: 10, call: 11, sport: 12, listen: 13 };
+// How the group stands; how long at one spot (seconds, from and to; 0: all the time at one); how far on to the next, metres; how fast they amble. null: not to be seen on the street.
+export const STYLE = {
+  sight: ['view', 150, 480, 24, 0.85], photo: ['photo', 0], wander: ['view', 60, 210, 70, 0.95], stroll: ['view', 20, 80, 90, 1.05], outing: ['ring', 420, 1100, 30, 0.9], dog: ['view', 25, 90, 40, 0.95], playground: ['mind', 120, 400, 8, 0.9], bench: ['ring', 0], beach: ['view', 240, 800, 40, 0.8], sit: ['ring', 0],
+  stop: ['row', 0], hail: ['row', 0], waitfor: ['row', 0], wait: ['row', 0], bite: ['ring', 0], cone: ['ring', 0], eat: ['ring', 0], calls: ['alone', 0], call: ['alone', 0], perform: ['play', 0], taichi: ['taichi', 0], sport: ['sport', 9, 30, 7, 1.5], active: ['sport', 20, 60, 8, 1.2], event: ['view', 240, 700, 25, 0.8], work: ['work', 180, 600, 6, 0.9], swim: null, carline: null, sleep: null, inside: null,
+};
+export const styleOf = name => { const s = STYLE[name]; return s === undefined ? STYLE.work : s; };
+// The movements the far bodies know (distant.js), and what each role shows: movement for the first of a group and for the others.
+export const PIECE = 11; // numbers in a piece of motion: slot, movement, from x, z, y, time, to x, z, y, time, direction
+export const MOVES = ['walk', 'look', 'chat', 'listen', 'phone', 'photo', 'call', 'drink', 'idle'], M = Object.fromEntries(MOVES.map((n, i) => [n, i]));
+const hash = (a, b) => roll(5, 'pose', a, b);
+export function moveOf(role, id, k) {
+  const u = hash(id, k); switch (role) {
+    case ROLE.shoot: return M.photo; case ROLE.chat: return u < 0.5 ? M.chat : M.listen; case ROLE.listen: return M.listen; case ROLE.phone: return M.phone; case ROLE.call: return M.call; case ROLE.eat: return M.drink; case ROLE.pose: return M.idle;
+    case ROLE.wait: return u < 0.42 ? M.phone : u < 0.72 ? M.look : M.idle; case ROLE.look: return u < 0.62 ? M.look : u < 0.74 ? M.photo : u < 0.86 ? M.phone : M.idle; case ROLE.mind: return u < 0.7 ? M.look : M.phone; default: return u < 0.6 ? M.idle : M.look;
+  }
+}
+const BY = { view: ROLE.look, mind: ROLE.mind, row: ROLE.wait, alone: ROLE.call, play: ROLE.play, taichi: ROLE.taichi, sport: ROLE.sport, work: ROLE.idle };
+// Where each of n people stands round a point: f(k, x, z, direction, role). face: the direction they look in, atan2(east, south); room: metres free on all sides; u: a dice for this group.
+export function form(how, n, x, z, face, room, seed, f) {
+  const fx = Math.sin(face), fz = Math.cos(face), rx = -fz, rz = fx, turn = k => roll(3, 'turn', seed, k) - 0.5, u = roll(3, 'form', seed), at = (k, r, q, d, role) => f(k, x + rx * r + fx * q, z + rz * r + fz * q, d, role), fit = w => Math.min(1, Math.max(0.55, room / Math.max(0.01, w)));
+  if (how === 'photo') { if (n === 1) return at(0, 0, 0, face + (u < 0.25 ? Math.PI : 0), u < 0.25 ? ROLE.phone : ROLE.shoot); const back = Math.min(2.3 + 0.17 * Math.min(6, n), Math.max(1.5, room * 1.8)); at(0, 0, -back / 2, face, ROLE.shoot); for (let k = 1; k < n; k++) at(k, (k - n / 2) * 0.62, back / 2 + turn(k) * 0.15, face + Math.PI + turn(k) * 0.3, ROLE.pose); return; }
+  if ((how === 'ring' || how === 'mind' && n > 2 && u < 0.4) && n > 1) { const R = Math.max(0.46, 0.36 / Math.sin(Math.PI / n)) * Math.max(0.8, fit(1)); for (let k = 0; k < n; k++) { const b = face + (k + 0.5) / n * 2 * Math.PI + turn(k) * 0.25; f(k, x + Math.sin(b) * R, z + Math.cos(b) * R, b + Math.PI + turn(k + 9) * 0.3, how === 'mind' ? ROLE.mind : ROLE.chat); } return; }
+  if (n === 1) return at(0, 0, 0, face + turn(0) * 0.6, how === 'ring' ? (u < 0.5 ? ROLE.eat : ROLE.idle) : BY[how] ?? ROLE.look);
+  if (how === 'taichi') { for (let k = 0; k < n; k++) at(k, (k % 3 - 1) * 1.5, -Math.floor(k / 3) * 1.6, face, ROLE.taichi); return; }
+  if (how === 'sport' || how === 'play') { for (let k = 0; k < n; k++) at(k, (k - (n - 1) / 2) * 1.6, turn(k) * 1.2, face + turn(k + 5) * 1.5, BY[how]); return; }
+  if (how === 'row') { const s = 0.72 * fit(n * 0.36); for (let k = 0; k < n; k++) at(k, (k - (n - 1) / 2) * s, turn(k) * 0.3, face + (u < 0.5 ? Math.sign((n - 1) / 2 - k) * 1.1 : 0) + turn(k + 5) * 0.8, u < 0.5 ? ROLE.chat : ROLE.wait); return; }
+  const rows = n > 4 ? 2 : 1, m = Math.ceil(n / rows), s = 0.64 * fit(m * 0.32); for (let k = 0; k < n; k++) { const row = rows > 1 ? k % 2 : 0, c = rows > 1 ? k >> 1 : k; at(k, (c - (m - 1) / 2) * s + row * 0.3, -row * 0.72 + turn(k) * 0.12, face + ((m - 1) / 2 - c) * 0.16 + turn(k + 3) * 0.35, BY[how] ?? ROLE.look); }
+}

@@ -37,7 +37,7 @@ function fill(r, set, box) {
 
 const OFF = 4.5, STEP = 0.25, N = Math.round(2 * OFF / STEP) + 1, MID = (N - 1) / 2, mapOf = k => k === WAY.WALK ? 'walk' : k === WAY.STEPS ? 'stair' : 'any', LAID = k => k === WAY.WALK || k === WAY.STEPS || k === WAY.PATH || k === WAY.PLAZA || k === WAY.INDOOR;
 // A line of points a metre apart.
-function even(p) {
+function even(p) { if (p.length < 2) p = p.length ? [p[0], p[0]] : [[0, 0], [0, 0]];
   let L = 0; for (let i = 1; i < p.length; i++) L += hyp(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); const n = Math.max(1, Math.round(L)), ds = L / n, out = [[...p[0]]]; let d = 0, i = 1;
   for (let k = 1; k < n; k++) { const at = k * ds; for (;;) { const l = hyp(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (d + l >= at || i === p.length - 1) { const t = l ? (at - d) / l : 0; out.push([p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t]); break; } d += l; i++; } } out.push([...p[p.length - 1]]); return out;
 }

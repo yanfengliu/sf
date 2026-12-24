@@ -51,6 +51,8 @@
     {"name":"Cable Car Turntable (Hyde & Beach)","kind":"sight","called":"the cable car turntable at Hyde and Beach"},
     {"name":"Cable Car Turntable (Taylor & Bay)","kind":"sight","called":"the cable car turntable at Taylor and Bay"},
     {"name":"Lombard Street","near":[72,-69],"closed":true},
+    {"name":"the corner of Haight and Ashbury","add":true,"kind":"sight","near":[-2397,3508]},
+    {"name":"Big Al's","kind":"things","ware":"smoke","src":"regions/north-beach: a smoke shop"},
     {"name":"the top of the crooked block of Lombard Street","add":true,"kind":"sight","near":[4,-58]},
     {"name":"the foot of the crooked block of Lombard Street","add":true,"kind":"sight","near":[128,-80]},
     {"name":"Safeway","near":[-1171,-321],"hours":"Mo-Su 05:00-24:00"},

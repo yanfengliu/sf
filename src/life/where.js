@@ -4,16 +4,19 @@
 //   w.near(x, z, r, t)  → everybody within r metres who can be seen from the street, the nearest first: [{ p, d, ...at }]
 //   w.line(p, e)        → the way of one entry: { x, z, t } three lists, the corners with the second at which each is passed; from: when the part in the city begins, to: when it ends
 // dir is the direction of movement, atan2(east, south). Whoever is led along by somebody is where that person is.
-import { act } from './acts.js'; import { AT, locKind } from './world.js'; import { TOWN } from './gates.js'; import { slow } from './lines.js';
-const KEEP = 20000, DRIVEN = new Set([act.car, act.cab, act.lift, act.van, act.fare, act.tofare, act.bringmeal, act.crooked]), FOOT = new Map([[act.walk, 'foot'], [act.run, 'run'], [act.bike, 'bike']]);
+import { act } from './acts.js'; import { AT, locKind } from './world.js'; import { slow } from './lines.js';
+const KEEP = 20000; export const DRIVEN = new Set([act.car, act.cab, act.lift, act.van, act.fare, act.tofare, act.bringmeal, act.crooked]); const FOOT = new Map([[act.walk, 'foot'], [act.run, 'run'], [act.bike, 'bike']]);
 // Kinds of places without a roof, and what is done in front of a door wherever that is.
 export const AIR = new Set(['park', 'playground', 'dogpark', 'court', 'beach', 'sight', 'spot', 'market', 'carpark']), DOORSTEP = new Set([act.hail, act.bite, act.cone, act.stop, act.waitfor, act.perform, act.carline]);
+// Sights under a roof: a market hall, a tower, a maze. Nobody sees from the street who is in there.
+const ROOFED = /^(San Francisco Ferry Building|Magowan's Infinite Mirror Maze|Camera Obscura|Gregangelo Museum|Hamon Tower|McLaren Lodge|Mish House|Matter of Trust Eco-Home|South American Tropical Rainforest & Aviary|Transamerica Pyramid|Bank of Canton)$/;
+export const openAir = (W, l) => { if (!(l >= 0 && l < AT.HOME) || !AIR.has(W.kind(l))) return false; W.roofed ??= new Set(Array.from({ length: W.nPlaces }, (_, i) => i).filter(i => W.kind(i) === 'sight' && ROOFED.test(W.placeName(i) ?? ''))); return !W.roofed.has(l); };
 // Done in a car that stands: at the curb nearest to the door.
-const ATCURB = new Set([act.calls, act.pickup, act.handover, act.park]), CITY = [-9900, -4400, 4900, 11100];
+export const ATCURB = new Set([act.calls, act.pickup, act.handover, act.park]); const CITY = [-9900, -4400, 4900, 11100];
 const between = (l, t) => { let a = 0, b = l.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (l[m] <= t) a = m; else b = m; } return a; };
 export class Where {
   constructor(view) { this.v = view; this.S = view.S; this.W = view.W; this.lines = new Map(); }
-  open(l) { return l >= 0 && l < AT.HOME && AIR.has(this.W.kind(l)); }
+  open(l) { return openAir(this.W, l); }
   far(l) { return l >= AT.AWAY && l < AT.ROOM || l >= AT.STOP && l < AT.AWAY && !!this.W.transit.out[l - AT.STOP]; }
   curb(l) { const j = this.W.junction(l), D = this.W.drive; return j >= 0 ? [D.xz[j * 2], D.xz[j * 2 + 1]] : this.foot(l); }
   // The point at the sidewalk that belongs to a loc; for places in the open the place itself.
@@ -27,10 +30,15 @@ export class Where {
     const all = way.reduce((s, q) => s + q.s, 0) || 1, k = (e.end - e.t) / all; let t = e.t; for (const q of way) { const u = t + q.s * k; this.#add(L, this.W.walk.points(q.edge, q.t0, q.t1), t, u); t = u; } return L;
   }
   // At the wheel. Who comes from or goes out of town is on the city's streets only for a part of the time: from or to the bridge or road that suits.
+  // route(e) → { from, to (seconds), way: [{ edge, on: from a to b }] }, null when nothing of it is in the city
+  route(e) {
+    const W = this.W, out = l => l >= AT.AWAY && l < AT.ROOM, A = out(e.a), B = out(e.b), r = { from: e.t, to: e.end, way: null }; if (A && B) return null;
+    let a = A ? -1 : W.junction(e.a), b = B ? -1 : W.junction(e.b); if (A || B) { const g = W.gate(A ? e.a : e.b, A ? e.b : e.a); if (g < 0) return null; const j = W.junction(AT.GATE + g), min = 240 + e.t / 60, city = W.drive.time(A ? j : a, A ? b : j) * 1.18 * slow(min) + 40; if (A) { a = j; r.from = Math.max(e.t, e.end - city); } else { b = j; r.to = Math.min(e.end, e.t + city); } }
+    r.way = a < 0 || b < 0 ? null : W.drive.path(a, b); return r;
+  }
   #drive(e) {
-    const W = this.W, L = { x: [], z: [], t: [], from: e.t, to: e.end }, out = l => l >= AT.AWAY && l < AT.ROOM, A = out(e.a), B = out(e.b); if (A && B) { L.from = L.to = e.t; return L; }
-    let a = A ? -1 : W.junction(e.a), b = B ? -1 : W.junction(e.b); if (A || B) { const g = W.gate(A ? e.a : e.b, A ? e.b : e.a); if (g < 0) { L.from = L.to = e.t; return L; } const j = W.junction(AT.GATE + g), min = 240 + e.t / 60, city = W.drive.time(A ? j : a, A ? b : j) * 1.18 * slow(min) + 40, far = (A ? e.a : e.b) === AT.FAR ? 75 : TOWN[(A ? e.a : e.b) - AT.AWAY].minutes; void far; if (A) { a = j; L.from = Math.max(e.t, e.end - city); } else { b = j; L.to = Math.min(e.end, e.t + city); } }
-    const way = a < 0 || b < 0 ? null : W.drive.path(a, b); if (!way?.length) { const p = [W.xz(A ? e.b : e.a), W.xz(B ? e.a : e.b)]; this.#add(L, p, L.from, L.to); return L; } const D = W.drive, cost = e.what === act.bike ? q => D.len[q.edge] : q => q.on ? D.out[q.edge] : D.back[q.edge], all = way.reduce((s, q) => s + cost(q), 0) || 1, k = (L.to - L.from) / all; let t = L.from; for (const q of way) { const u = t + cost(q) * k; this.#add(L, D.points(q.edge, q.on ? 0 : 1, q.on ? 1 : 0), t, u); t = u; } return L;
+    const W = this.W, L = { x: [], z: [], t: [], from: e.t, to: e.end }, out = l => l >= AT.AWAY && l < AT.ROOM, A = out(e.a), B = out(e.b), r = this.route(e); if (!r) { L.to = e.t; return L; } L.from = r.from; L.to = r.to;
+    const way = r.way; if (!way?.length) { const p = [W.xz(A ? e.b : e.a), W.xz(B ? e.a : e.b)]; this.#add(L, p, L.from, L.to); return L; } const D = W.drive, cost = e.what === act.bike ? q => D.len[q.edge] : q => q.on ? D.out[q.edge] : D.back[q.edge], all = way.reduce((s, q) => s + cost(q), 0) || 1, k = (L.to - L.from) / all; let t = L.from; for (const q of way) { const u = t + cost(q) * k; this.#add(L, D.points(q.edge, q.on ? 0 : 1, q.on ? 1 : 0), t, u); t = u; } return L;
   }
   on(L, t) { const n = L.t.length; if (!n) return null; const i = n < 2 ? 0 : between(L.t, t), j = Math.min(n - 1, i + 1), u = L.t[j] > L.t[i] ? Math.max(0, Math.min(1, (t - L.t[i]) / (L.t[j] - L.t[i]))) : 0, dx = L.x[j] - L.x[i], dz = L.z[j] - L.z[i]; return { x: L.x[i] + dx * u, z: L.z[i] + dz * u, dir: Math.atan2(dx, dz) }; }
   at(p, t, deep = 0) {
