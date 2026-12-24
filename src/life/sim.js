@@ -8,7 +8,7 @@ const NEED_OF = { restaurant: 'restaurant', grill: 'grill', deli: 'grill', cafe:
 const SEATED = new Set([act.eat, act.coffee, act.drinks, act.ice]), INTO = [10, 77, 56, 63, 140], OFF = [0, 90, 60, 60, 60]; // seconds down to the platform and up again, as in ways.js
 class Steps { // the plans of everybody, eight numbers a step
   constructor(n) { this.a = new Int32Array(n * W7); this.n = 0; }
-  add(s, partyBase, meet) { if ((this.n + 1) * W7 > this.a.length) { const b = new Int32Array(this.a.length * 2); b.set(this.a); this.a = b; } const o = this.n * W7, a = this.a, party = Math.max(s.take, s.fetch, s.drop, s.party ?? -1); a[o] = s.what | s.why << 8 | s.flags << 16; a[o + 1] = s.loc; a[o + 2] = s.t; a[o + 3] = Math.min(4095, s.dur) | Math.min(4095, Math.round(s.min)) << 12 | Math.min(63, Math.ceil(s.late / 5)) << 24; a[o + 4] = s.arg; a[o + 5] = party < 0 ? -1 : party + partyBase; a[o + 6] = (s.take >= 0 ? 1 : 0) | (s.drop >= 0 ? 2 : 0) | (s.fetch >= 0 ? 4 : 0)
+  add(s, partyBase, meet) { if ((this.n + 1) * W7 > this.a.length) { const b = new Int32Array(this.a.length * 2); b.set(this.a); this.a = b; } const o = this.n * W7, a = this.a, own = Math.max(s.take, s.fetch, s.drop, s.party ?? -1), party = s.shared ? s.shared.id : own < 0 ? -1 : own + partyBase; a[o] = s.what | s.why << 8 | s.flags << 16; a[o + 1] = s.loc; a[o + 2] = s.t; a[o + 3] = Math.min(4095, s.dur) | Math.min(4095, Math.round(s.min)) << 12 | Math.min(63, Math.ceil(s.late / 5)) << 24; a[o + 4] = s.arg; a[o + 5] = party; a[o + 6] = (s.take >= 0 ? 1 : 0) | (s.drop >= 0 ? 2 : 0) | (s.fetch >= 0 ? 4 : 0)
        | (s.meal === undefined ? 0 : s.meal + 1) << 3 | (s.shift ? 64 : 0); a[o + 7] = s.meet === undefined ? s.end ?? -1 : meet(s.meet); return this.n++; }
 }
 export class Sim {
@@ -18,8 +18,9 @@ export class Sim {
   }
   // ---- putting plans in
   load(r) {
-    const base = this.party.length; for (const q of r.parties) this.party.push({ ...q, off: false, wait: -1 }); r.who.forEach((p, i) => { if (this.loaded[p]) return; this.loaded[p] = 1; this.people.push(p); this.home[p] = r.home; this.legs[p] = r.legs?.[i] ?? this.H.legs(p); const l = r.steps[i]; this.cur[p] = this.S.n; for (const s of l) this.S.add(s, base, k => this.#meet(k)); this.end[p] = this.S.n; const first = l[0]; this.loc[p] = r.away ?? (first && (first.t <= 0 && first.dur > 1 && !(first.flags & F.WITH && r.parties.length && l.length > 1) ? first.loc : r.home)); });
+    const base = this.party.length; for (const q of r.parties) this.party.push({ ...q, off: false, wait: -1 }); r.who.forEach((p, i) => { if (this.loaded[p]) return; this.loaded[p] = 1; this.people.push(p); this.home[p] = r.home; this.legs[p] = r.legs?.[i] ?? this.H.legs(p); const l = r.steps[i]; this.cur[p] = this.S.n; for (const s of l) { if (s.shared) s.shared.id = this.#shared(s.shared); this.S.add(s, base, k => this.#meet(k)); } this.end[p] = this.S.n; const first = l[0]; this.loc[p] = r.away ?? (first && (first.t <= 0 && first.dur > 1 && !(first.flags & F.WITH && r.parties.length && l.length > 1) ? first.loc : r.home)); });
   }
+  #shared(q) { this.sharedId ??= new Map(); let i = this.sharedId.get(q.key); if (i === undefined) { this.sharedId.set(q.key, i = this.party.length); this.party.push({ lead: q.lead, who: q.who.slice(), off: false, wait: -1 }); } return i; }
   #meet(k) { let i = this.meetId.get(k); if (i === undefined) { this.meetId.set(k, i = this.meets.length); this.meets.push({ who: [], n: 2, planned: 0, on: false, over: false, table: 0 }); } this.meets[i].planned++; return i; }
   // ---- small helpers
   w(k) { return this.S.a[k * W7] & 255; } y(k) { return this.S.a[k * W7] >> 8 & 255; } f(k) { return this.S.a[k * W7] >>> 16; } l(k) { return this.S.a[k * W7 + 1]; } t(k) { return this.S.a[k * W7 + 2]; } dur(k) { return (this.S.a[k * W7 + 3] & 4095) * M; } min(k) { return (this.S.a[k * W7 + 3] >> 12 & 4095) * M; } late(k) { return (this.S.a[k * W7 + 3] >>> 24 & 63) * 300; } arg(k) { return this.S.a[k * W7 + 4]; } pt(k) { return this.S.a[k * W7 + 5]; } op(k) { return this.S.a[k * W7 + 6] & 7; } meal(k) { return (this.S.a[k * W7 + 6] >> 3 & 7) - 1; } ex(k) { return this.S.a[k * W7 + 7]; }
@@ -32,7 +33,7 @@ export class Sim {
 
   // ---- the day
   run(until = D) {
-    if (!this.begun) { this.begun = true; for (const p of this.people) { if (this.isKid(p)) this.small.add(this.home[p]); const l = this.loc[p]; if (l !== this.home[p] && l >= AT.HOME && l < AT.HALL) this.guest(l, p, 1); } for (const g of this.meets) if (g.planned < 2) g.over = true; this.people.sort((a, b) => a - b); for (const p of this.people) this.next(p, 0); }
+    if (!this.begun) { this.begun = true; for (const q of this.party) q.who = q.who.filter(c => this.loaded[c]); for (const p of this.people) { if (this.isKid(p)) this.small.add(this.home[p]); const l = this.loc[p]; if (l !== this.home[p] && l >= AT.HOME && l < AT.HALL) this.guest(l, p, 1); } for (const g of this.meets) if (g.planned < 2) g.over = true; this.people.sort((a, b) => a - b); for (const p of this.people) this.next(p, 0); }
     for (let s = this.now; s < until; s++) { this.now = s; for (;;) { const p = this.head[s]; if (p < 0) break; this.head[s] = this.nxt[p]; this.when[p] = -1; this.stats.events++; this.event(p, s); } } this.now = until; return this;
   }
   guest(l, p, d) { if (d > 0) { let e = this.everGuest.get(l); if (!e) this.everGuest.set(l, e = new Set()); e.add(p); } let q = this.guestsAt.get(l); if (!q) this.guestsAt.set(l, q = new Set()); if (d > 0) q.add(p); else { q.delete(p); if (!q.size) this.guestsAt.delete(l); } }
@@ -52,8 +53,9 @@ export class Sim {
       const late = this.late(k); if (late) { const go = this.loc[p] === this.l(k) ? 0 : this.ways.rough(p, this.loc[p], this.l(k)); if (s + go > this.t(k) + late) { this.drop(p, k, s, why.late); continue; } const n = this.fixed(p, k); if (n >= 0 && s + go + this.min(k) + this.ways.rough(p, this.l(k), this.l(n)) > this.t(n) + 240) { this.drop(p, k, s, why.late); continue; } } break;
     }
     this.cur[p] = k; if (k >= this.end[p]) { if (this.ph[p] !== PH.DONE) this.idle(p, s, this.end[p] - 1); this.ph[p] = PH.DONE; this.when[p] = -1; return; } const to = this.l(k), t = this.t(k), f = this.f(k); if (to === this.loc[p]) { if (s >= t || !(f & (F.FIX | F.HOME)) && to !== this.home[p] || this.w(k) === act.none) return this.begin(p, s); this.idle(p, s, k, t); return this.at(p, t, PH.IDLE); }
-    if (f & F.HOME) return this.leave(p, s); const leave = this.departure(p, this.loc[p], to, s, k); if (leave > s + 20) { this.idle(p, s, k, leave); return this.at(p, leave, PH.IDLE); } this.leave(p, s);
+    if (f & F.HOME) return this.leave(p, s); const leave = this.loc[p] !== this.home[p] && !(f & (F.FIX | F.MEET)) && t - s < 5400 && this.soon(p, to, s) ? s : this.departure(p, this.loc[p], to, s, k); if (leave > s + 20) { this.idle(p, s, k, leave); return this.at(p, leave, PH.IDLE); } this.leave(p, s);
   }
+  soon(p, to, s) { if (to >= AT.HOME) return true; const at = s + this.ways.rough(p, this.loc[p], to); return this.window(to).some(([a, b]) => at >= a && at < b - 1200); }
   idle(p, s, k, until = Infinity) { const l = this.loc[p]; if (until - s < (l === this.home[p] ? 60 : 240)) return; this.write(p, s, l === this.home[p] ? act.none : act.wait, l, -1, l === this.home[p] ? -1 : k); }
   // The next thing after k that cannot wait.
   fixed(p, k) { for (let n = k + 1; n < this.end[p]; n++) { const f = this.f(n); if (f & F.WITH) return -1; if (f & F.FIX) return n; if (this.f(n) & F.HOME && this.w(n) === act.sleep) return -1; } return -1; }
@@ -96,7 +98,7 @@ export class Sim {
         if (drive < Infinity && back < 3600) { let t = s; if (at !== a) { this.write(p, t, act.walk, a, at, k, this.size[p]); t += back; } this.write(p, t, act.car, at, b, k, this.size[p]); t += (at === a ? back : 0) + drive; if (seek > 90) this.write(p, t, act.park, at, b, k); this.carOf.set(p, walk); this.carAt.set(p, b); return this.at(p, t + seek + walk, PH.DRIVE); } } }
     if (mode === 3) { dur = this.ways.bike(a, b); if (dur < Infinity) { this.write(p, s, act.bike, a, b, k); return this.at(p, s + dur, PH.WALK); } }
     if (this.f(k) & F.RUN || this.tour[p] === 4) { this.tour[p] = 4; dur = W.onFoot(a, b) / 2.05 * this.legs[p]; this.write(p, s, act.run, a, b, k); return this.at(p, s + dur, PH.WALK); }
-    const g = this.ways.exact(p, a, b, s, this.size[p] > 1 ? this.legs[p] : 0); if (!g || g.mode === 'cab' || g.arrive - s > 5 * H) return this.cab(p, s, a, b, k); if (g.mode === 'foot') { this.write(p, s, act.walk, a, b, k, this.size[p]); return this.at(p, g.arrive, PH.WALK); }
+    const g = this.ways.exact(p, a, b, s, this.size[p] > 1 ? this.legs[p] : 0, false, this.f(k) & F.FIX ? this.t(k) : Infinity); if (!g || g.mode === 'cab' || g.arrive - s > 5 * H) return this.cab(p, s, a, b, k); if (g.mode === 'foot') { this.write(p, s, act.walk, a, b, k, this.size[p]); return this.at(p, g.arrive, PH.WALK); }
     if (g.leave > s + 420 && !this.waited && a < AT.STOP && a >= 0 && this.ph[p] !== PH.DOOR) { this.loc[p] = a; if (a >= AT.HOME && a < AT.HALL && a !== this.home[p]) this.guest(a, p, 1); this.write(p, s, a === this.home[p] ? act.none : act.wait, a, -1, k); return this.at(p, Math.min(g.leave, s + 3 * H), PH.BUS); }
     this.ride(p, s, a, b, g.way, k);
   }
@@ -127,7 +129,7 @@ export class Sim {
   // ---- doing things
   begin(p, s) {
     const k = this.cur[p], f = this.f(k), t = this.t(k), l = this.loc[p], what = this.w(k); if (f & F.OPEN) { this.write(p, s, what, l, -1, k); this.cur[p]++; this.ph[p] = PH.STAY; return this.next(p, s); } if (f & F.MEET) return this.meet(p, s); if (f & F.STAFF) this.staff(p, l, s, 1, k); else if (f & F.FIX && s < t - 60 && what !== act.work && what !== act.drive) { this.write(p, s, act.wait, l, -1, k); return this.at(p, t, PH.IDLE); } if (what === act.none) { this.cur[p]++; return this.next(p, s); }
-    if (l < AT.HOME && !(f & F.STAFF) && what !== act.work && this.W.kind(l) in KINDS && KINDS[this.W.kind(l)].serve.how !== 'free' && !(this.op(k)) || l < AT.HOME && SEATED.has(what)) return this.visit(p, s); this.write(p, s, what, l, -1, k, this.size[p]); this.at(p, this.until(p, k, s), PH.STAY);
+    if (l < AT.HOME && !(f & F.STAFF) && what !== act.work && what !== act.meal && this.W.kind(l) in KINDS && KINDS[this.W.kind(l)].serve.how !== 'free' && !(this.op(k)) || l < AT.HOME && SEATED.has(what)) return this.visit(p, s); this.write(p, s, what, l, -1, k, this.size[p]); this.at(p, this.until(p, k, s), PH.STAY);
   }
   // When somebody stops: after the planned time, or earlier when something waits that cannot be moved.
   until(p, k, s) { const f = this.f(k), t = this.t(k); let e = f & F.END ? Math.max(s + 60, t + this.dur(k)) : s + this.dur(k); if (f & F.END) return e; const n = this.fixed(p, k); if (n >= 0) { const limit = this.loc[p] === this.l(n) ? this.t(n) - 300 : this.departure(p, this.loc[p], this.l(n), s, n) - 30; if (e > limit) e = Math.max(s + this.min(k), limit); } return e; }
