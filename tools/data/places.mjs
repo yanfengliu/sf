@@ -4,7 +4,7 @@ const KIND = { STREET: 'ST', STR: 'ST', AVENUE: 'AVE', AV: 'AVE', BOULEVARD: 'BL
 const UNIT = /^(STE|SUITE|SUIT|UNIT|APT|APARTMENT|FL|FLR|FLOOR|RM|ROOM|BSMT|BLDG|BUILDING|PIER|SPC|SPACE|DEPT|LOBBY|#.*|NO|LEVEL|LVL|PMB|BOX|STALL|OFC|OFFICE|REAR|FRONT|GRND|GROUND|MEZZ|PH)$/;
 // "2500 Mission St 2nd Flr" -> { number: 2500, street: 'MISSION ST', name: 'MISSION', unit: '2ND FLR' }
 export function parse(text) {
-  const w = (tidy(text) ?? '').toUpperCase().replace(/[.,]/g, ' ').replace(/#\s*/g, '#').split(/\s+/).filter(Boolean), m = /^(\d+)(?:-\d+)?([A-Z]|1\/2)?$/.exec(w[0] ?? ''); if (!m) return null; let i = 1; if (/^[A-F]$|^1\/2$/.test(w[i] ?? '') && w.length > i + 2) i++;
+  const w = (tidy(text) ?? '').toUpperCase().replace(/[.,]/g, ' ').replace(/#\s*/g, '#').replace(/^(\d+)\s*-\s*\d+(?=\s)/, '$1').split(/\s+/).filter(Boolean), m = /^(\d+)(?:-\d+)?([A-Z]|1\/2)?$/.exec(w[0] ?? ''); if (!m) return null; let i = 1; if (/^[A-F]$|^1\/2$/.test(w[i] ?? '') && w.length > i + 2) i++;
   const name = []; let kind = null; for (; i < w.length; i++) { const q = KIND[w[i]] ?? w[i]; if (name.length && KINDS.has(q) && !(q === 'ST' && name.length === 0)) { kind = q; i++; break; } if (name.length && UNIT.test(w[i])) break; name.push(w[i] === 'SAINT' ? 'ST' : w[i].replace(/^0+(?=\d)/, '')); } if (!name.length) return null;
   const unit = w.slice(i).filter(q => !/^(STE|SUITE|SUIT|UNIT|APT|APARTMENT|NO)$/.test(q)).join(' ').replace(/^#/, '') || null; return { number: +m[1], suffix: m[2] ?? null, name: name.join(' '), kind, street: name.join(' ') + (kind ? ' ' + kind : ''), unit };
 }

@@ -10,14 +10,23 @@ const TITLE = /\b(M\.? ?D|D\.? ?D\.? ?S|D\.? ?M\.? ?D|PH\.? ?D|PSY\.? ?D|L\.? ?C
 const FORM = new Set('INC INCORPORATED LLC LLP LP LTD LIMITED CORP CORPORATION CO PC APC PLLC THE A AND OF DBA AKA JR SR II III IV MR MRS MS MISS PROF'.split(' '));
 const words = s => s.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").replace(/[^A-Z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean);
 const isTrade = w => TRADE.has(w) || TRADE.has(w.replace(/'?S$/, '')) || /\d/.test(w);
-// true if the text is, or holds, the name of a person. `owner`: 'person' or 'firm'; `shares`: how much of the owner's name stands in it (worked out by the server); `front`: a place with a sign on the street; `care`: doctors, lawyers, accountants and the like
-export function personal(text, { owner = null, shares = null, front = false, care = false } = {}) {
-  if (!text) return false; const all = words(text), w = all.filter(q => !FORM.has(q)), title = TITLE.test(text.toUpperCase()), trade = w.some(isTrade); if (!w.length) return false;
+// Trusts and estates carry the name of the family behind them; so do most firms that only let out houses, unless they are named after the house.
+const KIN = /\b(REVOCABLE|IRREVOCABLE|REV TR|TRUST|TRUSTEES?|TTEES?|TTE|LIVING TR|FAMILY (LP|LLC|LTD|PARTNERSHIP|LIMITED|TR)|ESTATE OF|HEIRS|ET AL|SURVIVOR'?S|FBO)\b/, HOUSE = /\b(HOTEL|INN|MOTEL|APARTMENTS?|APTS|TOWERS?|CENTER|PLAZA|BUILDING|GARAGE|PARKING|MARKET|HOUSE|LOFTS|COURT|TERRACE|GARDENS|SQUARE|MALL|STORAGE)\b/, BANK = /\b(BANK|TRUST (COMPANY|CO))\b/;
+// Words of this city that are names of persons elsewhere.
+const TOWN = new Set('SAN FRANCISCO SF FRISCO MARINA CASTRO NOE VALENCIA GEARY HAYES FILLMORE CLEMENT IRVING JUDAH TARAVAL POLK CHESTNUT LOMBARD MISSION BERNAL HAIGHT PRESIDIO RICHMOND SUNSET POTRERO DOLORES COLUMBUS UNION MARKET VALLEY HILL HEIGHTS BEACH PARKSIDE EXCELSIOR PORTOLA DIAMOND COLE LAUREL JAPAN CHINATOWN DIVISADERO BALBOA OCEAN MONTGOMERY KEARNY GRANT STOCKTON POWELL MASON TAYLOR JONES HYDE LARKIN GOUGH OCTAVIA LAGUNA BUCHANAN WEBSTER STEINER PIERCE SCOTT BRODERICK BAKER LYON FOLSOM HARRISON BRYANT BRANNAN TOWNSEND KING HOWARD NATOMA MINNA GUERRERO CHURCH SANCHEZ BAY NORTH SOUTH EAST WEST NEW OLD GOLDEN GATE PARK PACIFIC PACIFICA ASIA ITALIA ROMA PARIS LONDON TOKYO MILANO VENICE FLORENCE SIENA MEXICO VERDE BLUE GREEN BLACK WHITE RED SILVER GOLD ROSE LILY JADE RUBY PEARL SUNNY LUCKY HAPPY ANGEL STAR MOON SUN SKY OCEAN SEA LOVE JOY GRACE HOPE FAITH HARMONY MELODY SUMMER WINTER AUTUMN SPRING MAY APRIL JUNE AUGUST SAGE OLIVE BASIL GINGER HONEY CANDY CHERRY PEACHES BERRY LEMON BIRD FOX WOLF BEAR LION KING QUEEN PRINCE ROYAL MAIN STREET CORNER BIG LITTLE GOOD BEST FINE GRAND SPARK MODEL MARK CHASE FRANK BILL ROB ROCK STONE IRON WOOD WOODS FOREST RIVER LAKE BROOK FIELD FIELDS SO DO LE LA EL LOS LAS DE DEL DI DA VAN MY MI TU IN AN ON BE HE SHE ME WE YOU SEE LOOK MORE MOST LESS ONE TWO THREE FOUR FIVE SIX TEN'.split(' ')), COMPANY = /\b(LL ?C|LL ?P|INC|INCORPORATED|CORP|CORPORATION|LTD|CO|COMPANY|GROUP|PARTNERS|ASSOCIATES)\b/;
+// The words that names of ordinary firms are made of, learned once from the registry itself; practices (law, medicine, therapy, accounts) may only use these.
+let plain = null; export const learn = texts => { const n = new Map(); for (const t of texts) for (const w of new Set(words(t))) n.set(w, (n.get(w) || 0) + 1); plain = new Set([...n].filter(([w, k]) => k >= 5 && !first.has(w) && !often.has(w)).map(([w]) => w)); };
+const known = w => isTrade(w) || TOWN.has(w) || plain?.has(w) || w.length === 1;
+// true if the text is, or holds, the name of a person. `owner`: 'person' or 'firm'; `shares`: how much of the owner's name stands in it (worked out by the server); `front`: a place with a sign on the street; `care`: doctors, lawyers, accountants and the like; `lets`: lets out houses
+export function personal(text, { owner = null, shares = null, front = false, care = false, lets = false } = {}) {
+  if (!text) return false; const T = text.toUpperCase(); if (KIN.test(T) && !BANK.test(T) || lets && !HOUSE.test(T)) return true;
+  const all = words(text), w = all.filter(q => !FORM.has(q)), title = TITLE.test(T), trade = w.some(isTrade); if (!w.length) return false;
   if (owner === 'person') { if (shares === 'all' || shares === 'two') return true; if (shares === 'one' && !(front && trade)) return true; }
-  const own = w.some(q => /'S$/.test(q)), plain = w.filter(q => !TITLE.test(q)), F = q => first.has(q), N = q => family.has(q);
-  if (!own && plain.length >= 2 && plain.length <= 5 && !trade && plain.every(q => q.length === 1 || F(q) || N(q)) && plain.some((a, i) => F(a) && plain.some((b, j) => i !== j && N(b) && b.length > 1))) return true; // nothing but names
-  if (!own && plain.length === 2 && plain.some(q => q.length === 1) && plain.some(q => often.has(q)) && (title || care || owner === 'person')) return true; // an initial and a family name
-  const pair = plain.some((a, i) => i + 1 < plain.length && a.length > 1 && plain[i + 1].length > 1 && !isTrade(a) && !isTrade(plain[i + 1]) && (F(a) && often.has(plain[i + 1]) || often.has(a) && F(plain[i + 1])) && !(a === plain[i + 1])) || plain.some((a, i) => i + 2 < plain.length && plain[i + 1].length === 1 && F(a) && often.has(plain[i + 2]));
-  if (pair && !own && (title || care || owner === 'person')) return true; if (title && plain.some(q => often.has(q) && !isTrade(q))) return true;
-  return false;
+  if (care || title) return !w.filter(q => !TITLE.test(q)).every(known);
+  const F = q => first.has(q) && !TOWN.has(q) && !isTrade(q), N = q => family.has(q) && !isTrade(q) && !TOWN.has(q), own = q => /'S$/.test(q), rare = q => !known(q) && !own(q);
+  for (let i = 0; i < w.length; i++) { const a = w[i], b = w[i + 1], c = w[i + 2]; if (!b || own(a)) continue;
+    if (a.length > 1 && b.length > 1 && !own(b) && (F(a) && (N(b) || rare(b)) || N(a) && F(b) && (often.has(a) || owner === 'person'))) return true; // first name and family name side by side
+    if (F(a) && b.length === 1 && c && !own(c) && (N(c) || rare(c))) return true; // with an initial between them
+    if (a.length === 1 && often.has(b) && !own(b) && !isTrade(b) && !TOWN.has(b) && w.length === 2 && !COMPANY.test(T)) return true; } // an initial and a family name, nothing more
+  return owner === 'person' && w.length <= 2 && w.every(q => F(q) || often.has(q) && !TOWN.has(q) && !isTrade(q)) && !front;
 }
