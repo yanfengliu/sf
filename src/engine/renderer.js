@@ -52,20 +52,20 @@ export class Engine {
   build() {
     const v = this.view, g = this.g;
     this.pAO = new Pass(VIEW + GBUF + /* glsl */`
-      in vec2 vUv; out vec4 o; uniform float uAoR;
+      in vec2 vUv; out vec4 o; uniform float uAoR, uThin; // uThin: how much of a horizon is forgotten when the picture behind it drops back, so that a rail or a twig shades like a rail and not like a wall
       // Ground-truth style horizon search: three slices, inverse-square steps, with a thickness allowance so thin rails do not over-darken.
       void main() {
         vec2 at = (floor(vUv * uRes) + 0.5) / uRes; // runs at half resolution: take one whole pixel, never a blend of four
-        float d = textureLod(tDepth, at, 0.0).r; if (d <= 0.0) { o = vec4(1.0, 0, 0, 1); return; } uvec4 Q = gAt(at); if ((Q.x >> 24) == 5u) { o = vec4(1.0, 0, 0, 1); return; } float Z = linZ(d); vec3 P = viewAt(at, Z), V = normalize(-P), N = normalize(transpose(uCamRot) * octDec(gOct(Q)));
+        float d = textureLod(tDepth, at, 0.0).r; if (d <= 0.0) { o = vec4(1.0, 0, 0, 1); return; } uvec4 Q = gAt(at); if ((Q.x >> 24) == 5u) { o = vec4(1.0, 0, 0, 1); return; } float thin = (Q.x >> 24) == 1u ? uThin * 0.15 : uThin; /* leaves stay deep: a crown is many thin things */ float Z = linZ(d); vec3 P = viewAt(at, Z), V = normalize(-P), N = normalize(transpose(uCamRot) * octDec(gOct(Q)));
         float R = uAoR * (1.0 + Z * 0.012), pr = R * uProj.y * 0.5 * uRes.y / Z; if (pr < 1.5) { o = vec4(1.0, 0, 0, 1); return; } pr = min(pr, uRes.y * 0.22);
         float ns = ign(gl_FragCoord.xy, uFrame), no = fract(ns * 7.13 + 0.61803 * mod(uFrame, 8.0)), vis = 0.0; const int SL = 3, ST = 7;
         for (int s = 0; s < SL; s++) { float ph = (float(s) + ns) * PI / float(SL); vec2 om = vec2(cos(ph), sin(ph)); vec3 D = vec3(om, 0.0), oD = D - dot(D, V) * V, ax = normalize(cross(oD, V)), pN = N - ax * dot(N, ax); float lN = length(pN) + 1e-5, cN = sat(dot(pN, V) / lN), n = sign(dot(oD, pN)) * acos(cN); float c0 = cos(n + PI * 0.5), c1 = cos(n - PI * 0.5);
           for (int i = 0; i < ST; i++) { float t = (float(i) + no) / float(ST); t = t * t + 1.3 / pr; vec2 off = om * t * pr / uRes;
-            for (int k = 0; k < 2; k++) { vec2 uv = at + (k == 0 ? off : -off); float dd = textureLod(tDepth, uv, 0.0).r; if (dd <= 0.0) continue; vec3 q = viewAt(uv, linZ(dd)) - P; float L = length(q), w = sat(1.6 - 1.6 * L / R), sh = mix(-1.0, dot(q / L, V), w); if (k == 0) c0 = max(c0, sh) ; else c1 = max(c1, sh); } }
+            for (int k = 0; k < 2; k++) { vec2 uv = at + (k == 0 ? off : -off); float dd = textureLod(tDepth, uv, 0.0).r; if (dd <= 0.0) continue; vec3 q = viewAt(uv, linZ(dd)) - P; float L = length(q), w = sat(1.6 - 1.6 * L / R), sh = mix(-1.0, dot(q / L, V), w); if (k == 0) c0 = sh > c0 ? sh : mix(c0, sh, thin); else c1 = sh > c1 ? sh : mix(c1, sh, thin); } }
           float h0 = n + clamp(-acos(clamp(c1, -1.0, 1.0)) - n, -PI * 0.5, PI * 0.5), h1 = n + clamp(acos(clamp(c0, -1.0, 1.0)) - n, -PI * 0.5, PI * 0.5);
           vis += lN * 0.25 * ((cN + 2.0 * h0 * sin(n) - cos(2.0 * h0 - n)) + (cN + 2.0 * h1 * sin(n) - cos(2.0 * h1 - n))); }
         o = vec4(sat(vis / float(SL)), 0.0, 0.0, 1.0);
-      }`, { ...v, ...g, uAoR: { value: 1.6 } }, { name: 'ao' });
+      }`, { ...v, ...g, uAoR: { value: 1.6 }, uThin: { value: 0.3 } }, { name: 'ao' });
     this.pAOb = new Pass(VIEW + `in vec2 vUv; out vec4 o; uniform sampler2D tIn; void main() { vec2 px = 1.0 / vec2(textureSize(tIn, 0)); float Z = linZ(textureLod(tDepth, (floor(vUv * uRes) + 0.5) / uRes, 0.0).r), s = 0.0, w = 0.0; for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 uv = vUv + vec2(x, y) * px; float z = linZ(textureLod(tDepth, (floor(uv * uRes) + 0.5) / uRes, 0.0).r), k = exp(-float(x*x + y*y) * 0.22) * exp(-abs(z - Z) / (0.02 * Z + 0.02) ); s += textureLod(tIn, uv, 0.0).r * k; w += k; } o = vec4(s / max(w, 1e-4)); }`, { ...v, tIn: { value: null } }, { name: 'aoblur' });
     this.pLight = this.lightPass();
     this.pTAA = new Pass(VIEW + GBUF + /* glsl */`
