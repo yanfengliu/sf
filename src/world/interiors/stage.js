@@ -5,7 +5,8 @@ import { unpack } from '../pack.js';
 import { build } from '../buildings/house.js';
 import { houseMaterial } from '../buildings/material.js';
 import { Pages, turns } from '../../engine/batch.js';
-import { openings } from './openings.js';
+import { openings } from '../buildings/openings.js';
+import { shopTable } from '../buildings/shops.js';
 import { layout } from './inside.js';
 import { rooms } from './cell.js';
 import { paneOf } from './sides.js';
@@ -14,19 +15,18 @@ import { Interiors } from './index.js';
 const HOUSE = { position: [Float32Array, 3, false], aN: [Int8Array, 4, true], aCol: [Uint8Array, 4, false], aUv: [Int16Array, 4, false], aSd: [Uint8Array, 4, false] };
 
 export async function stage(sf, engine) {
-  const Q = new URLSearchParams(location.search), id = +(Q.get('id') ?? 811), recs = (await unpack(await (await fetch('/world/buildings.bin')).arrayBuffer()))[0].list, known = await (await fetch('/data/work/interiors.json')).json().catch(() => []), r = { ...recs[id], o: [0, 0], y: 0.15 };
+  const Q = new URLSearchParams(location.search), id = +(Q.get('id') ?? 811), recs = (await unpack(await (await fetch('/world/buildings.bin')).arrayBuffer()))[0].list, known = await (await fetch('/data/work/interiors.json')).json().catch(() => []), { hero } = await shopTable(unpack), shops = hero.get(recs.slice(0, id).filter(h => !h.gone).length), r = { ...recs[id], ...(shops ? { shops } : {}), o: [0, 0], y: 0.15 };
   const only = Q.get('rooms')?.split(',').map(Number), lod = +(Q.get('lod') ?? 0), real = Q.has('real'); let panes = () => true;
   if (!Q.has('bare')) { // the house: its body, and the painted panes of its four sides
     const g = build(r, 0), nv = g.pos.length / 3, c = Math.cos(r.a), s = Math.sin(r.a), group = [[], [], [], [], []]; for (let i = 0; i < g.idx.length; i += 3) group[1 + paneOf(g, g.idx[i], c, s)].push(g.idx[i], g.idx[i + 1], g.idx[i + 2]);
     const start = [], index = []; for (const l of group) { start.push(index.length); for (const v of l) index.push(v); } const far = Math.hypot(...r.ring.map(p => Math.hypot(...p)).sort((a, b) => b - a).slice(0, 1), r.h + 6), pages = new Pages(engine, houseMaterial(engine), HOUSE, { verts: nv, slots: 8, name: 'house' }), h = pages.put({ position: g.pos, aN: g.nor, aCol: g.col, aUv: g.uv, aSd: g.sd, index: new Uint32Array(index) }, nv, group.flatMap(() => [0, 0, 0, far]), { start, count: group.map(l => l.length) }); panes = (i, k, away) => { pages.show(h, 1 + k, !away); return true; };
   }
-  const it = sf.inside = new Interiors(engine, [r], { known: [known[id]], panes, force: real ? null : q => (only ? (only.includes(q.id) ? lod : -1) : Q.has('floor') ? (q.k === k0 ? lod : -1) : lod) }), L = layout(r, openings(r), known[id]), list = rooms(L), k0 = +(Q.get('floor') ?? L.P.ent.k);
+  const it = sf.inside = new Interiors(engine, [r], { known: [known[id]], panes, force: real ? null : q => (only ? (only.includes(q.id) ? lod : -1) : Q.has('floor') ? (q.k === k0 ? lod : -1) : lod) }), L = layout(r, openings(r), known[id]), list = rooms(L), want = Q.get('floor'), k0 = /^r/.test(want ?? '') ? L.P.zones[+want.slice(1)]?.k ?? L.P.ent.k : +(want ?? L.P.ent.k);
   sf.rooms = list.map(q => ({ id: q.id, k: q.k, name: q.name, home: q.home, wins: q.wins.length, area: +L.W.get(q.id).area.toFixed(1) }));
   const c = Math.cos(r.a), s = Math.sin(r.a), W = (x, z) => { const [u, v] = L.P.S.house(x, z); return [u * c + v * s, -u * s + v * c]; }; sf.views = {};
   for (const q of list) sights(L, q.id).forEach(([x, z, dx, dz], i) => { const y = r.y + L.P.zones[q.id].y, l = W(x + dx * 3000, z + dz * 3000); sf.views['r' + q.id + ['', 'b'][i]] = { at: W(x, z), y: y + 1.5, look: [l[0], y + 1.12, l[1]], fov: 64, inside: true }; });
   const D = L.P.doors.find(d => d.kind === 'front' || d.kind === 'street') ?? L.P.doors[0], dp = D && W(...D.p), far = dp ? Math.hypot(...dp) || 1 : 1, dir = dp ? [dp[0] / far, dp[1] / far] : [0, 1]; for (const [n, m, h, look] of [['street', 13, 1.7, 4.2], ['close', 6, 1.7, 2.4], ['high', 16, 9, 5]]) sf.views[n] = { at: [dir[0] * (far + m), dir[1] * (far + m)], y: h, look: [dir[0] * far * 0.6, look, dir[1] * far * 0.6], fov: 50 };
-  const G = engine.pFinal.uniforms.uGrade.value, con = G.x, col = G.y, K = engine.exposure.uKey.value, was = K.clone(), WB = engine.pFinal.uniforms.uWB.value, bal = engine.balance.bind(engine); engine.balance = () => { bal(); if (!(WB.y > 0.05)) WB.set(1, 1, 1); const q = it.open && it.at(engine.camera.position), c = q && it.camera(q); if (c) { [K.y, K.z, K.w] = c.key; engine.picture(c.contrast); G.y = c.colour; WB.set(WB.x * c.wb[0], WB.y * c.wb[1], WB.z * c.wb[2]); } else { [K.y, K.z, K.w] = [was.y, was.z, was.w]; engine.picture(con); G.y = col; } };
-  if (Q.has('hook')) { for (const [p, a, b] of [[engine.pLum, 'max(lum(c), 1e-4)', 'max(lum(c), 1e-6)'], [engine.pFinal, '-5.0, 9.0)', '-5.0, 13.0)']]) { const f = p.material; if (!f.fragmentShader.includes(a)) console.error('no place for ' + b); f.fragmentShader = f.fragmentShader.replace(a, b); f.needsUpdate = true; } const m = engine.pLight.parts[3].material, a = 'cav = C.w;'; if (!m.fragmentShader.includes(a)) console.error('no place for the hook'); m.fragmentShader = m.fragmentShader.replace(a, a + ' bool room = flag == 10; if (room) { aux *= mix(1.0, ao, 0.85); flag = 0; }').replace('aerial(uCam, dir, dist, ins, tr); c = c * tr + ins;\n        if (uDebug > 0.5) c =', 'aerial(uCam, dir, dist, ins, tr); if (!room) c = c * tr + ins;\n        if (uDebug > 0.5) c ='); m.needsUpdate = true; it.mat.main.defines = { ...it.mat.main.defines, ROOMS: '10.0' }; it.mat.main.needsUpdate = true; }
+  const last = engine.pFinal, G = last.uniforms.uGrade.value, col = G.y, K = engine.exposure.uKey.value, glare = K.z, WB = last.uniforms.uWB.value, draw = last.render.bind(last); last.render = (...a) => { const q = it.open && it.at(engine.camera.position), c = q && it.camera(q); G.y = c ? c.colour : col; K.z = glare; if (c) { [K.y, K.z, K.w] = c.key; engine.picture(c.contrast); if (WB.y > 0.05) WB.set(WB.x * c.wb[0], WB.y * c.wb[1], WB.z * c.wb[2]); } draw(...a); }; // the engine sets its exposure anew in every frame, so a room's own values take their place right before the last pass
   await it.settle(real ? { x: 0, y: 3, z: 40 } : { x: 0, y: 3, z: 0 }, 4); if (real) await turns(engine).open(); sf.tick = () => it.update(engine.camera.position); sf.settle = async () => { engine.sky.update(); await it.settle(engine.camera.position, 24); };
 }
 

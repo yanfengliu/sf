@@ -1,8 +1,9 @@
 // What a building is used for, how many homes it holds and how many rooms each has. What the records say wins; the rest follows from size, year and kind, and is marked as a guess.
 import { rng } from '../buildings/geo.js';
 
-// known: what a bake found out beyond the record (tools/bake/interiors/facts.mjs): { main, units, kind, homes: [[bedrooms, baths, rooms, m²]], shops, office (m²), trades: what the shops are, hall: what a hall is for, build }
-export function factsOf(r, known = null) {
+// known: what a bake found out beyond the record (tools/bake/interiors/facts.mjs): { main, units, kind, homes: [[bedrooms, baths, rooms, m²]], hall: what a hall is for, build }
+// S: the shell. What its fronts show wins over the records: a single floor behind shop windows is shops and nothing else, and where no shop window is to be seen there is no shop.
+export function factsOf(r, known = null, S = null) {
   const A = r.area, main = known?.main ?? true, use = r.use, guess = {}, R = rng(r.seed * 31 + 7), year = r.o2?.year || r.year || (guess.year = true, r.o2?.traced ? 1915 : A > 420 ? 1927 : [1908, 1912, 1924, 1937, 1955][Math.floor(R() * 5)]);
   let kind = known?.kind ?? null, un = known?.units ?? (main ? r.un : 0) ?? 0;
   if (!kind) {
@@ -10,8 +11,8 @@ export function factsOf(r, known = null) {
     else if (use === 'COMR' || use === 'COMM') kind = 'shop'; else if (use === 'COMO') kind = 'office'; else if (use === 'COMH') kind = 'hotel'; else if (use === 'MISC') kind = 'hall'; else if (use === 'IND') kind = 'works';
     else if (use) kind = 'homes'; else { guess.kind = true; kind = A < 40 || r.h < 3 ? 'shed' : A > 900 && r.h < 13 ? 'hall' : 'homes'; if (kind === 'homes' && un <= 1) un = Math.max(1, Math.round(A * Math.max(1, Math.round(r.h / 3.1)) * 0.8 / (A > 420 ? 72 : A > 190 ? 95 : 130))); guess.units = true; }
   }
-  if (kind === 'homes') un = Math.max(1, un); if ((kind === 'shop' || kind === 'office') && un === 1 && A * r.h / 3.2 < 330) un = 0;
-  const era = year < 1919 ? 'edwardian' : year < 1946 ? 'marina' : year < 1980 ? 'mid' : 'modern'; return { kind, units: un, fl: r.fl || 0, year, era, area: A, use, guess, homes: known?.homes ?? null, shop: kind === 'homes' || kind === 'hotel' ? known?.shops ?? 0 : 0, trades: known?.trades ?? [], hall: known?.hall ?? null, build: known?.build ?? null, seed: r.seed };
+  if (S?.hall) { kind = 'shop'; un = 0; } else if (S && kind === 'shop' && !S.fronts.length) kind = un > 0 ? 'homes' : 'office'; if (kind === 'homes') un = Math.max(1, un); if ((kind === 'shop' || kind === 'office') && un === 1 && A * r.h / 3.2 < 330) un = 0;
+  const era = year < 1919 ? 'edwardian' : year < 1946 ? 'marina' : year < 1980 ? 'mid' : 'modern'; return { kind, units: un, fl: r.fl || 0, year, era, area: A, use, guess, homes: known?.homes ?? null,  hall: known?.hall ?? null, build: known?.build ?? null, seed: r.seed };
 }
 
 // The rooms of one home by its floor area (m² between the walls), where nobody wrote them down. Counts of big rooms: living, kitchen, dining, bedrooms.

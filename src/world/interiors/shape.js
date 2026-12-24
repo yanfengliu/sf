@@ -63,6 +63,26 @@ function untangle(loops, was) {
   const cutUp = E.flatMap(([ax, az, bx, bz], i) => { const pts = [[ax, az], ...at[i].sort((a, b) => a[0] - b[0]).map(q => q[1]), [bx, bz]]; return pts.slice(1).map((q, k) => [...pts[k], ...q]); });
   const holes = was.filter(p => area([p]) < 0).map(p => p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0])), all = sew(cutUp); return all.filter(p => { const a = area([p]); return a > 0.5 || a < -0.5 && holes.some(h => holds([p], h[0], h[1])); });
 }
+// What is left of a shape without a loop that may lie across its border at any angle.
+export const less = (loops, p) => untangle([...loops, area([p]) > 0 ? p.slice().reverse() : p], loops);
+// What lies deeper than d behind every wall. Slower than inset(), but it holds where whole wings and necks of the shape vanish.
+function shrink(loops, d) {
+  let s = loops, slant = false; for (const p of loops) for (let i = 0, n = p.length; i < n && s.length; i++) {
+    const z = p[(i + n - 1) % n], a = p[i], b = p[(i + 1) % n], c = p[(i + 2) % n], u = way(z, a), t = way(a, b), v = way(b, c), more = (e, f) => { const x = e[0] * f[1] - e[1] * f[0]; return 7 + (x < -0.02 ? Math.min(d, d * Math.tan(Math.atan2(-x, e[0] * f[0] + e[1] * f[1]) / 2)) : 0); }, m = [-t[1], t[0]], at = (q, k, o) => [q[0] + t[0] * k + m[0] * o, q[1] + t[1] * k + m[1] * o], k0 = -more(u, t), k1 = more(t, v), q = [at(a, k0, -10), at(b, k1, -10), at(b, k1, d), at(a, k0, d)].map(w => w.map(Math.round));
+    if (Math.abs(t[0]) < 1e-6 || Math.abs(t[1]) < 1e-6) s = minus(s, box([q])); else { s = less(s, tidy(q)); slant = true; } } return slant ? smooth(s, 40) : s;
+}
+// The shape d behind every wall by the quick way if it is right, else by the sure one. Judged on points all over the floor.
+export function deeper(loops, d) {
+  const b = box(loops), step = Math.max(600, Math.sqrt((b[2] - b[0]) * (b[3] - b[1])) / 70), E = []; for (const p of loops) for (let i = 0, n = p.length; i < n; i++) { const z = p[(i + n - 1) % n], a = p[i], c = p[(i + 1) % n], e = p[(i + 2) % n], u = way(z, a), t = way(a, c), v = way(c, e), more = (g, f) => { const x = g[0] * f[1] - g[1] * f[0]; return x < -0.02 ? Math.min(1, Math.tan(Math.atan2(-x, g[0] * f[0] + g[1] * f[1]) / 2)) : 0; }; E.push([a[0], a[1], t[0], t[1], Math.hypot(c[0] - a[0], c[1] - a[1]), more(u, t), more(t, v)]); }
+  const near = (x, z, w) => { for (const [ax, az, tx, tz, L, k0, k1] of E) { const o = (z - az) * tx - (x - ax) * tz; if (o < 0 || o > w) continue; const s = (x - ax) * tx + (z - az) * tz; if (s >= -k0 * w && s <= L + k1 * w) return true; } return false; }, pts = []; for (let x = b[0] + step / 2; x < b[2]; x += step) for (let z = b[1] + step / 2; z < b[3]; z += step) if (holds(loops, x, z)) { const n = near(x, z, d - 90); if (n || !near(x, z, d + 90)) pts.push([x, z, !n]); }
+  const wrong = s => { let n = 0; for (const [x, z, on] of pts) if (holds(s, x, z) !== on) n++; return n; }, q = inset(loops, () => d) ?? [], e = wrong(q); if (e < 2) return q; const s = shrink(loops, d); return wrong(s) < e ? s : q;
+}
+const way = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+// Takes steps of less than tol out of straight walls: the shorter stretch moves into the line of the longer one.
+export function smooth(loops, tol = 60) {
+  return loops.map(p0 => { let p = p0.map(q => q.slice()); for (let round = 0; round < 60 && p.length > 4; round++) { let hit = false; for (let i = 0; i < p.length && !hit; i++) { const n = p.length, z = p[(i + n - 1) % n], a = p[i], b = p[(i + 1) % n], c = p[(i + 2) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l >= tol) continue; const L0 = Math.hypot(a[0] - z[0], a[1] - z[1]) || 1, L1 = Math.hypot(c[0] - b[0], c[1] - b[1]) || 1, t = L0 > L1 ? [(a[0] - z[0]) / L0, (a[1] - z[1]) / L0] : [(c[0] - b[0]) / L1, (c[1] - b[1]) / L1]; if (((a[0] - z[0]) * (c[0] - b[0]) + (a[1] - z[1]) * (c[1] - b[1])) / L0 / L1 < 0.999) continue;
+    const d = -(b[0] - a[0]) * t[1] + (b[1] - a[1]) * t[0], sh = [-t[1] * d, t[0] * d]; if (L0 > L1) { c[0] = Math.round(c[0] - sh[0]); c[1] = Math.round(c[1] - sh[1]); p.splice((i + 1) % n, 1); } else { z[0] = Math.round(z[0] + sh[0]); z[1] = Math.round(z[1] + sh[1]); p.splice(i, 1); } hit = true; } if (!hit) break; } const q = tidy(p); return q.length > 2 && Math.abs(area([q]) - area([p0])) < Math.abs(area([p0])) * 0.03 ? q : p0; });
+}
 // Does any pair of edges cross?
 export function crossed(loops) { const E = edgesOf(loops); for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) { const [ax, az, bx, bz] = E[i], [cx, cz, dx, dz] = E[j]; if (Math.max(ax, bx) < Math.min(cx, dx) || Math.max(cx, dx) < Math.min(ax, bx) || Math.max(az, bz) < Math.min(cz, dz) || Math.max(cz, dz) < Math.min(az, bz)) continue; const o = (px, pz, qx, qz, rx, rz) => Math.sign((qx - px) * (rz - pz) - (qz - pz) * (rx - px)), a = o(ax, az, bx, bz, cx, cz), b = o(ax, az, bx, bz, dx, dz), c = o(cx, cz, dx, dz, ax, az), d = o(cx, cz, dx, dz, bx, bz); if (a * b < 0 && c * d < 0) return true; } return false; }
 
@@ -74,4 +94,10 @@ export class Grid {
   }
   col(x) { return Math.floor((x - this.x0) / this.step); } row(z) { return Math.floor((z - this.z0) / this.step); }
   at(x, z) { const i = this.col(x), j = this.row(z); return i >= 0 && j >= 0 && i < this.w && j < this.h ? this.a[j * this.w + i] : 0; }
+}
+// How much of a floor (m²) one only reaches through a gap narrower than wide (mm).
+export function cutoff(loops, wide = 700) {
+  const g = new Grid(loops, 100), { w, h } = g, R = Math.floor(wide / 200), V = w + 1, sum = new Int32Array(V * (h + 1)), ok = new Uint8Array(w * h); for (let j = 0; j < h; j++) { let r = 0; for (let i = 0; i < w; i++) { r += g.a[j * w + i]; sum[(j + 1) * V + i + 1] = sum[j * V + i + 1] + r; } } let all = 0, most = 0;
+  for (let j = R; j < h - R; j++) for (let i = R; i < w - R; i++) if (sum[(j + R + 1) * V + i + R + 1] - sum[(j - R) * V + i + R + 1] - sum[(j + R + 1) * V + i - R] + sum[(j - R) * V + i - R] === (2 * R + 1) ** 2) { ok[j * w + i] = 1; all++; }
+  for (let k = 0; k < ok.length; k++) if (ok[k] === 1) { let n = 0; const list = [k]; ok[k] = 2; while (list.length) { const q = list.pop(); n++; for (const o of [q - 1, q + 1, q - w, q + w]) if (ok[o] === 1) { ok[o] = 2; list.push(o); } } most = Math.max(most, n); } return (all - most) / 100;
 }

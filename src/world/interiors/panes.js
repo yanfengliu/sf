@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { COMMON, SHLIGHT } from '../../engine/common.js';
+import { COMMON, GAIN, SHLIGHT } from '../../engine/common.js';
+import { frame } from '../../engine/materials.js';
 import { VIEW } from '../../engine/renderer.js';
 import { SKY_SAMPLE, AERIAL } from '../../engine/sky.js';
 import { SHADOW } from '../../engine/shadows.js';
@@ -28,7 +29,7 @@ float bnd(float x, float a, float b, float w) { w = max(w, 1e-5); return sat((mi
 float ln(float x, float at, float w, float px) { return bnd(x, at - w * 0.5, at + w * 0.5, px); }
 // Share of the pixel that is frame or bar and not glass: the same numbers as bars() on the painted panes, and as the sashes in solids.js.
 float bars(vec2 p, float hw, float hh, float id, vec2 px) {
-  int f = int(id + 0.5), kind = f & 7, nx = (f >> 3) & 7; bool ny = (f & 64) != 0; float b = max(max(1.0 - bnd(p.x, -hw + 0.05, hw - 0.05, px.x), 1.0 - bnd(p.y, -hh + 0.06, hh - 0.05, px.y)), 0.0);
+  int f = int(id + 0.5), kind = f & 7; if (kind == 7) return 0.0; int nx = (f >> 3) & 7; bool ny = (f & 64) != 0; float b = max(max(1.0 - bnd(p.x, -hw + 0.05, hw - 0.05, px.x), 1.0 - bnd(p.y, -hh + 0.06, hh - 0.05, px.y)), 0.0);
   if (kind == 1) b = max(b, ln(p.y, 0.0, 0.05, px.y)); else if (kind == 2) { float n = max(1.0, floor(2.0 * hw / 0.62 + 0.5)), w = 2.0 * hw / n, x = mod(p.x + hw, w); b = max(b, min(1.0, ln(x, 0.0, 0.09, px.x) + ln(x, w, 0.09, px.x))); if (nx > 1) b = max(b, ln(x, w * 0.5, 0.024, px.x)); } else if (kind == 3) b = max(b, ln(p.x, 0.0, 0.05, px.x)); else if (kind == 5) { float a = min(0.75, hw * 0.48); b = max(b, ln(abs(p.x), hw - a, 0.13, px.x)); if (abs(p.x) > hw - a) b = max(b, ln(p.y, 0.0, 0.05, px.y)); } else { float n = max(1.0, floor(2.0 * hw / 1.4 + 0.5)), w = 2.0 * hw / n, x = mod(p.x + hw, w); if (n > 1.0) b = max(b, min(1.0, ln(x, 0.0, 0.08, px.x) + ln(x, w, 0.08, px.x))); }
   if (nx > 1 && kind != 2) { float w = 2.0 * hw / float(nx), x = mod(p.x + hw, w); if (kind != 1 || p.y > 0.0) b = max(b, min(1.0, ln(x, 0.0, 0.024, px.x) + ln(x, w, 0.024, px.x))); } if (ny) { float h = hh * 0.5, y = mod(p.y + hh, h); if (kind != 1 || p.y > 0.0) b = max(b, min(1.0, ln(y, 0.0, 0.024, px.y) + ln(y, h, 0.024, px.y))); } return b;
 }
@@ -49,11 +50,11 @@ void main() {
   float opp = canyon.w > 0.0 ? smoothstep(canyon.w * 1.25 + 0.02, canyon.w * 0.55, max(R.y, 0.0) / max(length(R.xz), 1e-3)) : 0.0; er = mix(er, canyon.rgb, opp * 0.85); vec3 c = mix(er, rf.rgb, rf.a) * sp;
   if (nl > 0.0 && L.y > -0.01) { float sh = sunShadow(wp, vN, L, ns); if (sh > 0.0) c += min(uSunCol * sh * ggx(N, V, L, rough) * (f0 + (1.0 - f0) * pow(1.0 - sat(dot(V, normalize(V + L))), 5.0)), vec3(400.0)); }
   vec3 ins, tr; aerial(uCam, dir, dist, ins, tr); o = vec4(max(c, vec3(0.0)) * tr * glass, mix(1.0, 0.92 * (1.0 - sp), glass)); }`;
-const INSIDE = HEAD + INDOORS + /* glsl */`
+const INSIDE = HEAD + GAIN + INDOORS + /* glsl */`
 void main() {
   if (texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > gl_FragCoord.z * 1.0002) discard; vec2 p = vUv.xy, h = vUv.zw, gx = dFdx(p), gy = dFdy(p), px = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); float glass = (1.0 - bars(p, h.x, h.y, vS.y, px)) * vFade; if (glass < 0.004) discard;
   vec4 r0 = rT(vRoom, 0), r1 = rT(vRoom, 1); vec3 w = vW - r0.xyz, d = normalize(vW - uCam), R = reflect(d, -vN), P = vec3(dot(w.xz, r1.xy), w.y, dot(w.xz, r1.zw)), Q = vec3(dot(R.xz, r1.xy), R.y, dot(R.xz, r1.zw)); float f = 0.04 + 0.96 * pow(1.0 - sat(dot(d, vN)), 5.0), F = 2.0 * f / (1.0 + f); // both faces of the glass
-  o = vec4(max(seen1(vRoom, P, Q, 0.002, 1.0), vec3(0.0)) * F * glass, mix(1.0, 0.92 * (1.0 - F), glass)); }`;
+  o = vec4(max(seen1(vRoom, P, Q, 0.002, 1.0, vec4(1.0)), vec3(0.0)) * uGain * F * glass, mix(1.0, 0.92 * (1.0 - F), glass)); }`;
 
 let made = null;
 // -> { out, within }: materials for Pages (engine/batch.js), drawn after everything solid. Glass casts no shadow.
@@ -62,6 +63,6 @@ export function paneMaterials(engine, light) {
   const one = (name, side, fragmentShader, uniforms) => ({ through: true, shadow: none, main: new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name, side, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, uniforms: { ...engine.view, ...uniforms }, vertexShader: VERT, fragmentShader }) }), H = engine.hooks;
   return made = {
     out: one('glass from outside', THREE.FrontSide, COMMON + VIEW + SKY_SAMPLE + AERIAL + SHADOW + SHLIGHT + H.lightDefs + OUTSIDE.replace('@AMBIENT@', () => H.lightAmbient), { ...engine.skyU, ...engine.sky.haze, ...engine.shadows.uniforms, ...engine.ambient, ...H.uniforms, tEnv: { value: engine.sky.env.texture }, tRoom: light.u.tRoom }),
-    within: one('glass from inside', THREE.BackSide, COMMON + VIEW + INSIDE, light.u),
+    within: one('glass from inside', THREE.BackSide, COMMON + VIEW + INSIDE, { ...light.u, uGain: frame.uGain }),
   };
 }
