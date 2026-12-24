@@ -2,6 +2,7 @@
 import { build } from '../../src/world/buildings/house.js';
 import { cityLights, vesuvio } from './columbus.js';
 import { condor, flatiron, jazz } from './condor.js';
+import { columbusBuilding, greenCorner, hotelBoheme, stinkingRose } from './green.js';
 import { hallidieHouse } from './hallidie.js';
 import { basqueHotel, beatMuseum } from './broadway.js';
 import { baked, bigAl, corner627, lowRow, molinari, monaLisa, trattoria, whiteHotel } from './molinari.js';
@@ -51,4 +52,9 @@ export default [
   { name: 'Hallidie Building', at: [1463.75, 1245.75], build: hallidieHouse, set: { wall: 'C6BFB0', trim: '46586A', sash: '46586A', side: 'C6BFB0' } },
   { name: '154 to 180 Sutter Street', at: [1433.8, 1259.5], set: { kind: 'apartment', year: 1908, wallMat: 0, wall: 'E4E1D7', trim: 'DCD7C9', sash: '34403E', side: 'C9C2B4', winW: 1.15, winH: 2.05, gap: 0.55, fh: 3.7, gh: 5.2, cornice: 'dentil', shop: 1, escape: false } }, // white glazed brick
   { name: '110 Sutter Street', at: [1490.0, 1242.3], build: sides(0, 1, 2, 4, 5), set: { kind: 'apartment', year: 1906, wall: '6A3E38', wallMat: 14, side: 'E0D8C6', sideMat: 0, trim: '6A3E38', sash: '2A2C2E', winW: 1.35, winH: 2.1, gap: 0.8, fh: 3.7, gh: 5.2, cornice: 'mold', shop: 1, escape: false } }, // front of polished dark red granite, painted flank
+  // From Vallejo to Green Street.
+  { name: 'Columbus Building', at: [1023, 279.5], build: columbusBuilding, set: { year: 1924, gh: 6.9, fh: 3.7, wall: 'B08C6C', trim: '6E5142', sash: 'C9C6BB', side: 'B9A68A', cornice: 'slab', shop: 1 }, record: { ...OUTLINE.col408, shops: [{ name: 'Original U.S. Restaurant', trade: 'restaurant', w: 8.5, no: '414' }, { name: 'Biordi Art Imports', trade: 'gifts', w: 5, no: '412' }, { door: 1, w: 1.6, gate: true }] } },
+  { name: 'The Stinking Rose', at: [1005, 266], build: stinkingRose, set: { year: 1926, gh: 6.6, fh: 3.8, wall: '34363D', trim: '34363D', sash: 'B53C32', side: 'BBAA8C', cornice: 'dentil', shop: 1 }, record: { ...OUTLINE.stinking, shops: [{ name: 'The Stinking Rose', trade: 'restaurant', no: '430' }] } },
+  { name: 'Hotel Bohème', at: [993, 246], build: hotelBoheme, set: { year: 1906, gh: 6.0, fh: 3.75, wall: '909D74', wallMat: 1, trim: 'D9D6C6', sash: '23262B', side: 'A3AC86', cornice: 'dentil', shop: 1 }, record: { ...OUTLINE.boheme, shops: [{ name: 'Stationery', trade: 'gifts', w: 8, no: '454' }, { name: 'Stella Pastry & Cafe', trade: 'bakery', w: 5.4, no: '446' }, { door: 1, w: 3 }] } },
+  { name: '460 to 480 Columbus Avenue', at: [976, 233], build: greenCorner, set: { kind: 'slab', year: 1936, gh: 6.6, fh: 3.6, wall: 'C3B599', trim: 'B67A6E', sash: 'B67A6E', side: 'C4B391', cornice: 'plain', shop: 1 }, record: { ...OUTLINE.col460, shops: [{ name: 'BMO', trade: 'bank', w: 14, no: '480' }, { name: 'Z Cioccolato', trade: 'icecream', w: 4.6, no: '474' }, { name: 'GBC International Bank', trade: 'bank', w: 12, no: '468' }] } },
 ];

@@ -2,7 +2,7 @@
 // x: metres from the left end of a front as somebody sees it from the street; heights: metres above the sea.
 import { MAT, bar, col, shade } from './hand.js';
 
-export const DH = [{ w: 1, split: 0.5 }], NONE = { sign: 'none', blade: '', awning: '' };
+export const DH = [{ w: 1, split: 0.5 }], NONE = { sign: 'none', blade: '', awning: '', shut: 0 }; // no signs from the rules, and never one of their boarded-up shops
 export const mirror = P => [...P.map(([z, y]) => [z, y]), ...P.slice(0, -1).reverse().map(([z, y]) => [-z, y])]; // half a line from its top middle to its bottom middle, and the same on the other side
 // Neon on both faces of a sign that stands out at x: [[colour, radius, [[z, y], …]], …]; from the second level on only the first ones
 export function tubes(f, x, t, lines, keep = 2) { const h = f.h; if (h.lod > 1) return; const { F, s0 } = f.at(x); for (const [c, r, P] of lines.slice(0, h.lod ? keep : 99)) { h.pen(MAT.NEON, c, 3); for (const k of [-t - 0.02, t + 0.02]) for (let i = 0; i + 1 < P.length; i++) bar(h.g, F.p(s0 + k, h.y(P[i][1]), P[i][0]), F.p(s0 + k, h.y(P[i + 1][1]), P[i + 1][0]), r, h.lod ? 3 : 4); } }

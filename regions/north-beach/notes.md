@@ -11,7 +11,8 @@ Sheets K3, L3, K4, L4, M4. Owner: `region:north-beach`. Places are `x, z` in met
 | Hobart Building (`hobart.js`) and two of its neighbours | stands; the two lowest storeys and the portal are guessed around belts measured by laser, no free photograph shows them |
 | Mills, Kohl, banks, pier fronts | not begun |
 | Columbus Avenue, Pacific to Vallejo, both sides, with 540 to 626 Broadway | stands, 26 houses, compared with street pictures by day (15 h) and at night (22 h) |
-| Columbus Avenue, Vallejo to Green to Union | outlines measured, fronts not begun |
+| Columbus Avenue, Vallejo to Green, north-east side (`green.js`) | stands: Columbus Building, The Stinking Rose, Hotel Bohème, 460 to 480; compared with street pictures by day (15 h) and at night (22 h) |
+| Columbus Avenue, Vallejo to Green, south-west side; Green to Union | outlines measured, fronts not begun |
 | Chinatown, Portsmouth Square, Washington Square, Jackson Square, steps | not begun |
 | Facts for the residents (`places.js`) | 32 entries with sources, read by the `life` reader without a complaint |
 | Trees | not begun |
@@ -73,6 +74,8 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 
 - **Outlines** (`outlines.js`): the city's survey joins neighbours and cuts corners, so every hand-built house brings its own ring: street walls flat on the page's lot lines, party walls where the laser cloud shows the steps of the roofs. South-west of the avenue the party walls follow the street grid, about 41° to the avenue. Lot lines in F0 (z = z0 + k·x): south-west −1.43 −0.0064x (x −20…100), −1.03 −0.0053x (155…250), −1.36 −0.0033x (280…360), −0.03 −0.0063x (430…520); north-east 23.03 −0.0069x (−115…90), 23.2 −0.0045x (110…235), 22.94 −0.0031x (265…360), 24.22 −0.0060x (418…505). The laser shows the walls themselves about 0.3 m in front of the page's lot lines.
 - The city's outlines used to stand up to 0.7 m beside the streets; since 24 December, 11:01, they carry that correction. Mine were measured against the streets from the beginning and did not move.
+- **A record by hand has to be whole.** Since the backs of houses came in (24 December), the page makes two versions of a record: near with light wells cut into the roof, far without them. A record that replaced only the lines `vs` of the roof fitted the near one and not the far one, and one house stopped the far shapes of the whole city. Every outline of a built house therefore carries `y ring e g us vs cell roof` together (written by a script from the near version), so no later bake can come between them.
+- **A shop needs 2.5 m of height**, otherwise the kit leaves it out without a word. `Front.shop()` raises its top if there is less.
 - **Fronts**: floor heights, bays and cornices from horizontal and vertical cuts through the laser points; what stands out of a wall (signs, balconies, awnings) is taken from the laser too, because a slanting picture shifts it along the wall. Window rows, colours and lettering from KartaView and Commons pictures whose cameras were solved against the skyline of the laser grid.
 - Paint in the sun reads about a quarter brighter in a photograph than its colour here; blues have to be greyer and dark colours lighter than the photograph, because shade on the page is bluer.
 

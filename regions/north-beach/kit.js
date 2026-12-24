@@ -1,7 +1,5 @@
-import * as THREE from 'three';
 import { STY, plain, win } from '../../src/world/assets/landmarks/styles.js';
 import { shade } from '../../src/world/assets/landmarks/mesh.js';
-import { structure } from '../../src/world/assets/landmarks/material.js';
 
 // Tools shared by this region's landmarks. G is a Geo writer (src/world/assets/landmarks/mesh.js); outlines are [x, z] and run left to right as seen from outside.
 
@@ -95,14 +93,8 @@ export function numerals(G, cx, cy, z, r0, r1, { w = 0.42, stem = 0.15, thin = 0
     const bar = (x0, y0, x1, y1, t) => { const P = [[x0 - t / 2, y0], [x0 + t / 2, y0], [x1 + t / 2, y1], [x1 - t / 2, y1]].map(([p, q]) => [cx + p * c + (r0 + q) * s, cy - p * s + (r0 + q) * c]); G.quad(P[0][0], P[0][1], z, P[1][0], P[1][1], z, P[2][0], P[2][1], z, P[3][0], P[3][1], z); };
     for (const k of T) { const q = W[k] * h; if (k === 'I') bar(u + q / 2, 0, u + q / 2, h, stem * h); else if (k === 'V') { bar(u + q / 2, 0, u + stem * h / 2, h, stem * h); bar(u + q / 2, 0, u + q - thin * h, h, thin * h); } else { bar(u + q - stem * h / 2, 0, u + stem * h / 2, h, stem * h); bar(u + thin * h / 2, 0, u + q - thin * h / 2, h, thin * h); } u += q + 0.05 * h; } }
 }
-// Hands that follow the time of the city. faces: [{ f (frame), x, y, z, r (turn), hour, minute (lengths), w }]. They cost one small buffer, rewritten once a minute.
-export function hands(ctx, name, faces, col = 0x23231f) {
-  const n = faces.length * 4, P = new Float32Array(n * 6 * 3), N = new Int8Array(n * 6 * 4), U = new Float32Array(n * 6 * 2), C = new Uint8Array(n * 6 * 4), S = new Uint8Array(n * 6 * 4), I = new Uint16Array(n * 12), g = new THREE.BufferGeometry(); for (let i = 0; i < n; i++) I.set([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5].map(k => k + i * 6), i * 12);
-  for (let i = 0; i < n * 6; i++) { C.set([col >> 16, (col >> 8) & 255, col & 255, 120], i * 4); S.set([STY.dark, 0, 0, 0], i * 4); } g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aTag', new THREE.BufferAttribute(S, 4)); g.setIndex(new THREE.BufferAttribute(I, 1)); let last = -1;
-  const set = t => { let k = 0; for (const q of faces) { const c = Math.cos(q.r ?? 0), s = Math.sin(q.r ?? 0), nn = q.f.w(s, 0, c), o = q.f.w(0, 0, 0), put = (x, y, d) => { const X = q.x + x, Z = q.z + d, p = q.f.w(X * c + Z * s, q.y + y, -X * s + Z * c); P.set(p, k * 3); N.set([Math.round((nn[0] - o[0]) * 127), 0, Math.round((nn[2] - o[2]) * 127), 127], k * 4); k++; };
-      for (const [a, L, w, d] of [[t / 12 * Math.PI * 2, q.hour, q.w * 1.35, 0], [(t % 1) * Math.PI * 2, q.minute, q.w, 0.05]]) for (const [l, tail] of [[L, 0], [-L * 0.24, 1]]) { const sa = Math.sin(a), ca = Math.cos(a), at = (r, e) => put(r * sa + e * ca, r * ca - e * sa, d), sg = tail ? -1 : 1; for (const [r, e] of [[0, -w * 0.5 * sg], [0, w * 0.5 * sg], [l * 0.62, w * (tail ? 0.5 : 0.62) * sg], [l * (tail ? 1 : 0.9), w * (tail ? 0.45 : 0.26) * sg], [l, tail ? -w * 0.45 * sg : 0], [l * 0.62, -w * (tail ? 0.5 : 0.62) * sg]]) at(r, e); } } };
-  set(10.4); g.computeBoundingSphere(); g.boundingSphere.radius += 2; const m = ctx.put(name, g, { shadow: false, mat: structure() }); ctx.e.sets.push({ main() { const t = Math.floor((globalThis.sf?.time ?? 10.4) * 60) / 60; if (t === last) return; last = t; set(t % 12); g.attributes.position.needsUpdate = true; }, shadow() {} }); return m;
-}
+// Hands that follow the time of the city. faces: [{ f (frame), x, y, z, r (turn), hour, minute (lengths), w }].
+export const hands = (ctx, name, faces, col) => ctx.hands(name, faces, col);
 
 // ---- flags, gently blown out, both sides drawn ----
 // (x, z): the pole, y: upper edge at the pole, w along local +x, h down; kind: 'us', 'ca', 'sf' or a colour.
@@ -121,7 +113,7 @@ export function corinth(G, x, z, y0, y1, r, { seg = 14, leaves = null } = {}) {
   const c = y1 - r * 2.5; G.box(x - r * 1.36, y0, z - r * 1.36, x + r * 1.36, y0 + r * 0.34, z + r * 1.36); G.lathe(x, z, [[r * 1.34, y0 + r * 0.34], [r * 1.38, y0 + r * 0.5], [r * 1.2, y0 + r * 0.66], [r * 1.12, y0 + r * 0.78], [r * 1.2, y0 + r * 0.9], [r, y0 + r * 1.05], [r, y0 + (c - y0) * 0.36], [r * 0.86, c - r * 0.12], [r * 0.96, c - r * 0.06], [r * 0.9, c]], seg, { smooth: true }); G.lathe(x, z, [[r * 0.86, c], [r * 0.92, c + r * 1.2], [r * 1.3, y1 - r * 0.42]], seg, { smooth: true }); G.box(x - r * 1.42, y1 - r * 0.42, z - r * 1.42, x + r * 1.42, y1, z + r * 1.42, '');
   if (leaves) for (const [h0, h1, o0, o1, a0, k] of [[0.05, 1.1, 0.9, 1.34, 0, 8], [0.75, 1.75, 0.95, 1.48, 0.39, 8]]) for (let i = 0; i < k; i++) { const a = a0 + i / k * Math.PI * 2, s = Math.sin(a), q = Math.cos(a), w = r * 0.32, P = (o, u, h) => [x + s * r * o + q * u, c + r * h, z + q * r * o - s * u], A = P(o0, -w, h0), B = P(o0, w, h0), C = P(o0 + 0.12, w * 0.95, h1 * 0.72 + h0 * 0.28), D = P(o0 + 0.12, -w * 0.95, h1 * 0.72 + h0 * 0.28), E = P(o1, w * 0.55, h1), H = P(o1, -w * 0.55, h1), J = P(o1 + 0.03, 0, h1 - 0.22); leaves.quad(...A, ...B, ...C, ...D); leaves.quad(...D, ...C, ...E, ...H); leaves.tri(...H, ...E, ...J); }
 }
-export { STY, plain, win, shade, structure };
+export { STY, plain, win, shade };
 
 // Weather painted into the vertices of one style: streaks that run down the wall, dirt under ledges, pale top edges. ramp: [dark, middle, light]; the brightness a face was given (relative to `base`) stays.
 const h3 = (x, y, z) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177); n = Math.imul(n ^ (n >>> 13), 1103515245); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }, sm = t => t * t * (3 - 2 * t);
