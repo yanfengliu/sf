@@ -1,7 +1,7 @@
 // Plays with the page through real mouse and keyboard events and measures how the camera responds.
 // node tools/navtest.mjs [part,part...] [url]   parts: frames speed turn pan select wheel walk trip (default: all, about a minute; separate parts can run side by side)
 import { chromium } from 'playwright';
-const args = process.argv.slice(2), url = args.find(a => /^http/.test(a)) || 'http://localhost:5211/', parts = args.find(a => !/^http/.test(a))?.split(','), on = n => !parts || parts.includes(n), W = 1600, H = 900;
+const args = process.argv.slice(2), url = args.find(a => /^http/.test(a)) || (process.env.SF_PAGE ?? 'http://localhost:5211') + '/', parts = args.find(a => !/^http/.test(a))?.split(','), on = n => !parts || parts.includes(n), W = 1600, H = 900;
 const b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] }), p = await b.newPage({ viewport: { width: W, height: H } }), errs = [];
 p.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errs.push(m.text().slice(0, 300)); }); p.on('pageerror', e => errs.push(e.message.slice(0, 300)));
 await p.goto(url); await p.waitForFunction(() => window.sf?.controls || window.sf?.failed, null, { timeout: 60000 }); const failed = await p.evaluate(() => sf.failed); if (failed) { console.log('FAILED', failed); process.exit(1); }

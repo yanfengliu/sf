@@ -5,7 +5,7 @@
 //   public/world/opening.avif the opening view, which the page shows until the city itself is there (index.html); it covers screens up to 2.4 times as wide as high
 // Run it after changing any lettering, sign, pier or ship, or anything that is seen in the opening view; publishing always does.   node tools/prepare.mjs [address of the page]
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { chromium } from 'playwright'; import sharp from 'sharp'; import { pack } from './bake/pack.mjs'; import { AREA } from '../src/world/clear.js';
-const url = process.argv[2] || 'http://localhost:5211/', OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public/world');
+const url = process.argv[2] || (process.env.SF_PAGE ?? 'http://localhost:5211') + '/', OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public/world');
 const b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.setDefaultTimeout(180000); p.on('pageerror', e => console.log('page:', e.message.slice(0, 400)));
 const open = async q => { await p.goto(url + q); await p.waitForFunction(() => window.sf?.ready || window.sf?.failed, null, { timeout: 170000 }); const bad = await p.evaluate(() => sf.failed ?? sf.dress.problems.join('; ')); if (bad) { console.error(bad); await b.close(); process.exit(1); } };
 const save = (n, items, hints) => { const u = pack(items, hints); fs.writeFileSync(path.join(OUT, n), u); return `${n} ${(u.length / 1e6).toFixed(2)} MB`; };

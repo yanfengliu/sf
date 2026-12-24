@@ -1,6 +1,6 @@
 // Persistent headless browser on the real GPU. `node tools/shotd.mjs` once, then `node tools/shot.mjs <view> ...` takes seconds.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { chromium } from 'playwright';
-const PORT = +(process.env.SF_PORT || 5219), URL_ = process.env.SF_URL || 'http://localhost:5211/?still=1';
+const PORT = +(process.env.SF_PORT || 5219), URL_ = process.env.SF_URL || (process.env.SF_PAGE ?? 'http://localhost:5211') + '/?still=1';
 const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--force-device-scale-factor=1', '--disable-frame-rate-limit'] });
 let page, log = [], where = URL_, quiet, busy = 0; const IDLE = +(process.env.SF_IDLE || 0) * 60000; // minutes after which an unused page closes and frees the graphics card
 if (process.env.SF_PARENT) setInterval(() => { try { process.kill(+process.env.SF_PARENT, 0); } catch { process.exit(); } }, 3000); // never outlives the test page it belongs to
