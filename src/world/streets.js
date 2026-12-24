@@ -4,6 +4,7 @@ import { Tiles, release } from '../engine/batch.js';
 import { GROUND as M } from './heights.js';
 import { NAIP, naip, roads } from './city.js';
 import { SURF, SURF_GLSL, surfaces } from './surfaces.js';
+import { FREE_HOLE } from './freeways/hole.js';
 
 // Ground of the detailed area: one material, in pieces of 64 m that are drawn together.
 export const hydeLine = { tHyde: { value: null }, uHyde: { value: new THREE.Vector3(-640, 1140, 256) }, tTone: { value: null }, tGRoad: { value: null }, tGWalk: { value: null }, tGKind: { value: null } }; // tTone: how light each block's asphalt is, tools/bake/tone.mjs; tG…: brightness and material every 0.25 m of the detailed area, tools/bake/ground.mjs
@@ -17,7 +18,7 @@ flat in float vAxis; float TC, TS; vec3 ACROSS, ALONG; // every street has its o
 #define PAVE0 vec3(0.60, 0.605, 0.61)
 #define PAVE1 vec3(1.00, 1.01, 1.02)
 uniform sampler2D tSoft, tHole; uniform highp sampler2D tPave; uniform vec4 uRoads, uHole;
-#else
+${FREE_HOLE}#else
 const float TC = 0.986564, TS = 0.163374; // the hill's street grid is turned 9.4 degrees
 #define STREETN(n) gridN(n)
 #define PAVE0 vec3(0.52, 0.505, 0.48)
@@ -38,7 +39,7 @@ void main() {
   int m = int(vT.x + 0.5), sub = int(vT.y + 0.5);
 #ifdef GROWN
   bool poured = sub > 15; sub &= 15; { float w = m == ${M.PAINT} || m == ${M.PATCH} ? 0.0 : vAxis; w = 0.164113 + w * 0.785398; TC = cos(w); TS = sin(w); }
-  { vec2 q = (vWorld.xz - uHole.xy) / uHole.zw; if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0 && textureLod(tHole, q, 0.0).r > 0.5) discard; } // the wharf models bring their own ground
+  if (freeHole(vWorld.xz)) discard; { vec2 q = (vWorld.xz - uHole.xy) / uHole.zw; if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0 && textureLod(tHole, q, 0.0).r > 0.5) discard; } // the wharf models bring their own ground
 #endif
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
 #ifdef GROWN
@@ -248,6 +249,8 @@ export function groundMaterial(engine, grown = null) {
     #ifdef GROWN
     flat out float vAxis;
     #endif
+    #elif defined(GROWN)
+    out vec2 vQ;
     #endif
     void main() {
     #ifndef SHADOW
@@ -255,8 +258,10 @@ export function groundMaterial(engine, grown = null) {
     #ifdef GROWN
       vAxis = normal.w;
     #endif
+    #elif defined(GROWN)
+      vQ = position.xz;
     #endif
-      emit(position, position, normalize(normal.xyz)); }` });
+      emit(position, position, normalize(normal.xyz)); }`, shadowFrag: grown ? `${FREE_HOLE}in vec2 vQ; out vec4 o; void main() { if (freeHole(vQ)) discard; o = vec4(1.0); }` : undefined });
 }
 // streets: what the `streets` job of load.worker.js returns.
 export function buildStreets(engine, streets, info, tone, maps = []) {
