@@ -20,7 +20,7 @@ export const TOLD = {
   flows: {
     title: 'Home block to work block for everybody who lives or works in the city (LODES 8, 2024)', maker: 'jobs', key: 'id',
     has: { id: 'home > work', home: 'home block', work: 'work block', n: 'jobs', age: '[29 or younger, 30 to 54, 55 or older]', pay: '[1,250 dollars a month or less, up to 3,333, more]', field: '[goods, trade and transport, other services]', x: 'home, metres east (also outside the map)', z: 'home, metres south', workX: 'work place', workZ: 'work place', homeTown: 'town of the home, or "another state"', homeCounty: 'county number, 075 is San Francisco', workTown: 'town of the work place', workCounty: 'county number' },
-    gaps: ['A person with two jobs counts twice. Self-employed people are not in it (about one worker in ten).', 'The work block is where the employer files the job: people of a firm with many places, home workers and building crews are put at an address where they may never be.', 'Home blocks are partly synthetic, to protect people. Sums over tracts are good.', 'By sheet: everybody who lives there, and those from outside the city who work there; add reach: true for people of other sheets who work there.'],
+    gaps: ['A person with two jobs counts twice. Self-employed people are not in it (10 in 100 working residents by the census).', 'The work block is where the employer files the job: people of a firm with many places, home workers and building crews are put at an address where they may never be.', 'Home blocks are partly synthetic, to protect people. Sums over tracts are good.', 'By sheet: everybody who lives there, and those from outside the city who work there; add reach: true for people of other sheets who work there.'],
   },
   jobs: {
     title: 'Jobs by block of the work place: sector, pay, age, schooling, size and age of the firm (LODES 8, 2024)', maker: 'jobs', key: 'block',
@@ -130,7 +130,57 @@ export const TOLD = {
   },
   decisions: {
     title: 'The city\'s own survey: ways of residents on two days, and of visitors from the Bay Area', maker: 'survey', key: 'id',
-    has: { id: 'year and number', survey: '2019 or 2021', weight: 'by age', lives: 'county', zip: 'zip code of the home', workZip: 'zip code of the work', workWhere: 'does not work, at home, changes', age: 'years', car: 'own, may use one, yes, no', parksAtHome: 'where the car stands at home (2021)', parksAtWork: 'where it stands at work (2021)', uber: 'how often (2019)', sharedBike: 'how often (2019)', taxi: 'how often (2019)', income: 'bracket (2021)', household: 'persons (2021)', trips: '[[day 1 or 2, why, how]] in their order; for visitors the ways into, in and out of the city', monthly: 'days a month in the city (visitors)' },
+    has: { id: 'year and number', survey: '2019 or 2021', weight: 'by age', lives: 'county', zip: 'zip code of the home', workZip: 'zip code of the work', workWhere: 'does not work, at home, changes', age: 'years', car: 'own, may use one, yes, no', parksAtHome: 'where the car stands at home (2021)', parksAtWork: 'where it stands at work (2021)', uber: 'how often (2019)', sharedBike: 'how often (2019)', taxi: 'how often (2019)', income: 'bracket (2021)', household: 'persons (2021)', trips: '[[day 1 or 2, why, how]] in their order; for visitors the ways into, in and out of the city on two kinds of visit', times: 'visitors: how many days a month they make visit 1 and visit 2', monthly: 'days a month in the city (visitors)' },
     gaps: ['Only 432 residents in 2019 and 469 in 2021 (in the middle of the pandemic): good for shares of the whole city, not for neighborhoods.', 'No times of day and no lengths.'],
+  },
+  traffic: {
+    title: 'How many vehicles pass: counts of 24 hours on the city\'s streets, yearly averages on the state\'s highways', maker: 'published', key: 'id',
+    has: { id: 'segment and direction, or the number of the state\'s place', kind: 'street, highway', cnn: 'street segment, as in streets', name: 'street or route', at: 'where on it', ...PLACE, toward: 'way the vehicles go: N, S, E, W; both', along: 'true if they go in the direction of the line in streets; null where that contradicts a one-way street', weekday: 'vehicles in 24 hours on a weekday (newest counts of one year); on highways the average of all days of the year', saturday: 'the same on a Saturday', sunday: 'the same on a Sunday', am: 'vehicles in the busiest hour from 7 to 9', pm: 'in the busiest hour from 16 to 19; on highways in the busiest hour of all', year: 'year of the newest count', days: 'every single count as printed: [date, day 1 Monday to 7 Sunday, vehicles, am, pm, mark]; mark four: the sum of the day is four times too high and is used divided by four; mark odd: not used', mile: 'post mile of the state', back: 'highway before this place: day, month (busiest), hour (busiest)', ahead: 'highway after it' },
+    gaps: ['Counts of 1993 to 2015 on 2,488 of the 14,203 street segments. Nothing newer is published as a list.', '680 of 7,419 counts could not be placed (parks, ramps, misspelled corners).', '143 counts of 2014 are printed four times too high (the busiest hour would be 2 in 100 of the day); see mark in days.', 'The table names streets and corners only; the segment was found from them. Counts of single lanes and ramps are left out.', 'That am and pm are the busiest hour, not the sum of the hours, follows from their size (6 to 8 of 100 of the day); the table does not say it.', 'The state does not write the year of its averages on the layer.'],
+  },
+  riders: {
+    title: 'People who board: each Muni line by month, each operator by month', maker: 'published', key: 'id',
+    has: { id: 'muni and the line, or all and operator and vehicle', agency: 'Muni, BART, Caltrain ...', line: 'line as in lines; null for a whole operator', name: 'name of the line', kind: 'kind of line, or kind of vehicle', weekday: 'boardings on an average weekday, last 12 months', saturday: 'the same on a Saturday', sunday: 'the same on a Sunday', before: 'the same in 2019', months: 'lines: month -> [weekday, saturday, sunday]; operators: month -> [boardings, vehicles at the busiest time, hours, miles]', month: 'operators: boardings in an average month, last 12 months', monthBefore: 'the same in 2019', vehicles: 'vehicles on the road at the busiest time', hours: 'hours vehicles carry passengers, a month', kilometres: 'and their kilometres', until: 'last month' },
+    gaps: ['Boardings, not journeys: who changes lines counts twice.', 'Cable cars and the historic streetcars stopped being counted by line in 2020; see the operator rows (cable car, streetcar).', 'Riders by stop are not published.'],
+  },
+  stations: {
+    title: 'BART stations: who enters and leaves in each hour, and where they go', maker: 'published', key: 'id',
+    has: { id: 'code of the station', name: 'name', ...PLACE, city: 'true for the eight stations in San Francisco', entries: 'people entering on a Tuesday to Thursday', exits: 'people leaving on such a day', in: 'midweek (Tuesday to Thursday), monday, friday, saturday, sunday -> people entering in each hour from 0 to 27 (24 is midnight)', out: 'the same for people leaving', to: 'station -> people a midweek day who go there from here', from: 'station -> people a midweek day who come from there' },
+    gaps: ['September and October 2026, provisional figures; Labor Day and 12 October left out.', 'People are counted in the hour they leave the system, so entries are 10 to 60 minutes late.', 'No lists for Caltrain and the ferries by station (see riders for their months).'],
+  },
+  rides: {
+    title: 'Rides with Uber, Lyft and taxis: where they begin and end, by hour', maker: 'published', key: 'taz', reaches: true,
+    has: { taz: 'number of the traffic zone', hood: 'neighborhood', ...PLACE, area: 'square metres', pickups: 'Uber and Lyft rides that begin on a Tuesday to Thursday', dropoffs: 'and that end', in: 'midweek, monday, friday, saturday, sunday -> beginnings in each hour from 0 to 23', out: 'the same for ends', taxiPickups: 'taxi rides that begin on an average day', taxiDropoffs: 'and that end', shape: 'outline of the zone' },
+    gaps: ['Uber and Lyft: autumn 2016, worked out by the county from where free cars vanished and came back in the two apps, a lower bound by its own words; nothing newer is published by zone. Rides within the city only.', 'Taxis: April and May 2024; their hours for the whole city are in about(\'rides\').taxiByHour.', 'Driverless taxis are missing.'],
+  },
+  cars: {
+    title: 'Registered cars by post code: how many, how old, which make, which fuel', maker: 'published', key: 'zip',
+    has: { zip: 'post code', ...PLACE, total: 'vehicles', light: 'cars, vans and pickups', heavy: 'trucks and buses', fuel: 'petrol, hybrid, plug-in hybrid, electric, diesel, other -> light vehicles', makes: 'make -> light vehicles', years: 'year of the model -> light vehicles (<2012 for all older ones)', electric: 'make -> electric cars' },
+    gaps: ['Where the owner lives or has a post box, not where the car stands: 94188 is only post boxes, rental and company cars are counted at the company.', 'The make is hidden ("other") where ten cars or fewer share post code, make, year and fuel.', 'No models and no colours.'],
+  },
+  bikes: {
+    title: 'Bicycles counted at crossings in the evening rush hour, and the city\'s automatic counters', maker: 'published', key: 'id',
+    has: { id: 'number of the place', name: 'crossing or street', ...PLACE, kind: 'by hand, counter', years: 'year -> bicycles in the evening count (by hand)', cnn: 'street segment (counters)' },
+    gaps: ['By hand on one evening a year, 2006 to 2017, 16:30 to 18:30; before most of today\'s protected lanes.', 'What the automatic counters count is shown only on a web page of the operator, not as a list.'],
+  },
+  totals: {
+    title: 'Published totals to compare the living city with: people, ways, riders, cars, parking, where people are at each hour', maker: 'totals', key: 'id',
+    has: { id: 'topic, what, who, when', topic: 'people, work, way to work, all ways, riders, traffic, rides, cars, parking, days, school, visitors', what: 'what is counted', value: 'number; null when the row holds a list', unit: 'of what', when: 'year or months', who: 'of whom', source: 'who publishes it', url: 'where', set: 'set it was worked out from', by: 'list: hour, bracket or way -> number' },
+    gaps: ['Years differ: 2015 to 2026. Numbers before 2020 describe the city before the pandemic.', 'Rows of topic days are people of 15 and more in all cities of the country; sleep and washing have no place in the survey and count as at home.'],
+  },
+  laser: {
+    title: 'Laser scan of 2023 as grids of heights', maker: 'grids', key: 'sheet', grid: true,
+    has: { x0: 'west edge', z0: 'north edge', x1: 'east edge', z1: 'south edge', res: 'metres a cell, 0.25', W: 'cells across', H: 'cells down; cell i = row * W + column, row 0 in the north', top: 'highest return, metres above sea level', p80: 'height below which 80 in 100 returns lie: closer to roofs under wires and leaves', ground: 'returns the survey calls ground', multi: 'share of returns from pulses with several echoes (leaves), 255 is all', fine: 'cell size and count of the two grids of light: 0.1 m', int: 'how strongly the ground sends back infrared light: paint, asphalt, concrete; 0 is no return', int1: 'the same from pulses that touched nothing on their way', points: 'returns on the sheet', perM2: 'returns a square metre', empty: 'share of cells without a return of their own, filled from their neighbours (water)' },
+    gaps: ['Only the sheets around the first area; the tool makes any other: node tools/data/laser.mjs <sheet>, about two minutes.', 'Cars, people and boats of the day of the flight are in top.', 'K3 was made by another session and has no int1.'],
+  },
+  aerial: {
+    title: 'Aerial photographs of single sheets, colour and infrared', maker: 'grids', key: 'sheet', grid: true,
+    has: { x0: 'west edge', z0: 'north edge', x1: 'east edge', z1: 'south edge', res: 'metres a pixel, 0.4 (J3 0.3)', W: 'pixels across', H: 'pixels down', colour: 'file of the picture (png)', infrared: 'file of the picture with near-infrared, red, green: plants are bright red' },
+    gaps: ['The photographs have 0.6 m a pixel by nature; finer pixels are interpolated.', 'Tall houses lean away from the middle of each photograph: roofs of towers are up to 30 m off, the ground is right.', 'The whole city in 1.9 m a pixel: data/work/raster/naip_city.png and nir_city.png.'],
+  },
+  terrain: {
+    title: 'Bare ground without houses and trees, 1 m', maker: 'grids', key: 'sheet', grid: true,
+    has: { x0: 'west edge, 10 m outside the sheet', z0: 'north edge', x1: 'east edge', z1: 'south edge', res: 'metres a cell, 1', W: 'cells across', H: 'cells down', height: 'metres above sea level' },
+    gaps: ['Under houses the ground is interpolated.', 'Overpasses are cut out, tunnels are not in it.'],
   },
 };

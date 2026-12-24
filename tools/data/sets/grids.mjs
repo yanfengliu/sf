@@ -1,0 +1,17 @@
+// Grids and pictures of single sheets, handed over by load(name, { sheet }): heights of the laser scan (laser), aerial photographs (aerial), bare ground (terrain).
+// The files themselves come from laser.mjs and fetch-raster.mjs and stay where those put them; here they are only listed, with what was measured on them.
+import fs from 'node:fs'; import path from 'node:path'; import { WORK } from '../lib.mjs'; import { SETS, TODAY, swap } from '../kit.mjs'; import { SHEETS, boxOf } from '../index.mjs';
+const US = 'public domain (work of the United States government)', json = f => JSON.parse(fs.readFileSync(path.join(WORK, f), 'utf8')), there = f => fs.existsSync(path.join(WORK, f)), size = f => fs.statSync(path.join(WORK, f)).size, BYTES = { f32: 4, u16: 2, u8: 1 };
+function list(name, parts, from, note = {}) { const dir = path.join(SETS, name), next = dir + '.new'; fs.rmSync(next, { recursive: true, force: true }); fs.mkdirSync(next, { recursive: true }); fs.writeFileSync(path.join(next, 'about.json'), JSON.stringify({ name, made: TODAY, count: Object.keys(parts).length, from, parts, ...note })); swap(next, dir); return `${Object.keys(parts).length} sheets: ${Object.keys(parts).join(' ')}`; }
+export async function laser({ log }) {
+  const parts = {}; for (const s of SHEETS) { const g = `lidar/${s}.grid.json`; if (!there(g)) continue; const { x0, z0, x1, z1, res, W, H, points = null, perM2 = null, empty = null, fine = { res: 0.1, W: Math.round((x1 - x0) / 0.1), H: Math.round((z1 - z0) / 0.1) } } = json(g), layers = {}; for (const [k, type, n] of [['top', 'f32', W * H], ['p80', 'f32', W * H], ['ground', 'f32', W * H], ['multi', 'u8', W * H], ['int', 'u16', fine.W * fine.H], ['int1', 'u16', fine.W * fine.H]]) { const file = `lidar/${s}.${k}.${type}`; if (!there(file)) continue; if (size(file) !== n * BYTES[type]) { log(file, 'has the wrong size, left out'); continue; } layers[k] = { file, type }; } if (!layers.top) continue; parts[s] = { x0, z0, x1, z1, res, W, H, fine, points, perM2, empty, layers }; }
+  return list('laser', parts, [{ name: 'USGS 3DEP laser scan CA_SanFrancisco_1_B23, flown in 2023', url: 'https://registry.opendata.aws/usgs-lidar/', licence: US, fetched: TODAY }]);
+}
+export async function aerial() {
+  const parts = {}; for (const s of SHEETS) { const c = there(`raster/naip_${s}.json`) ? s : s === 'J3' && there('raster/naip_hero.json') ? 'hero' : null; if (!c) continue; const g = json(`raster/naip_${c}.json`), layers = { colour: { file: `raster/naip_${c}.png`, type: 'png' } }; if (there(`raster/nir_${c}.png`)) layers.infrared = { file: `raster/nir_${c}.png`, type: 'png' }; parts[s] = { ...g, layers }; }
+  const box = boxOf('J3'); return list('aerial', parts, [{ name: 'USGS National Map, NAIP aerial photographs', url: 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer', licence: US, fetched: TODAY }], { example: box });
+}
+export async function terrain({ log }) {
+  const parts = {}; for (const s of SHEETS) { const g = `raster/dem_${s}.json`, file = `raster/dem_${s}.f32`; if (!there(g) || !there(file)) continue; const m = json(g); if (size(file) !== m.W * m.H * 4) { log(file, 'has the wrong size, left out'); continue; } parts[s] = { ...m, layers: { height: { file, type: 'f32' } } }; }
+  return list('terrain', parts, [{ name: 'USGS 3DEP elevation, 1 m', url: 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer', licence: US, fetched: TODAY }]);
+}
