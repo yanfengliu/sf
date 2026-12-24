@@ -1,0 +1,81 @@
+# Regions
+
+Rules build the whole city: 177,000 houses, every street, every tree. A region session adds what rules cannot know about its part of town: the buildings people recognize, the look of its main streets, its landmarks, its shops and customs. Everything it writes lives in `regions/<region>/`, so regions never touch each other's files or the shared code. `docs/work/full-city.md` tells the whole plan, `docs/work/prompt.md` how a session starts.
+
+A missing file means nothing to add. A broken file is reported in the console and left out; it never stops the city.
+
+| File | What it holds | Read by |
+| --- | --- | --- |
+| `region.js` | name, map sheets, what the region is known for | tools |
+| `houses.js` | houses built by hand, corrections of the rules for single houses, houses to take away | the page |
+| `landmarks.js` | buildings whose shape no house generator makes: towers, churches, halls, bridges, monuments | the page |
+| `trees.js` | trees to take away and to add | the page |
+| `things.js` | lamps, signs, benches, hedges and other single objects | soon: the bake of lamps and signs (lead) |
+| `places.js` | shops, schools, hours, events, customs that open data does not have | the life session; ask it for the format |
+| `notes.md` | what is done, where facts come from, what is weak, what comes next | the next session |
+
+Wrong streets (a curb that is not there, concrete instead of asphalt, a missing plaza): write place, what is there and what should be there, and ask streets: `node tools/own.mjs ask region:<region> streets "…"`. The same for anything else in shared code.
+
+## houses.js
+
+```js
+import { Kit, MAT } from '../../src/world/buildings/kit.js';
+
+const pinkBays = (r, lod) => { const k = new Kit(r, lod, 'E9B7A6', 'F4EEE0'); /* walls, windows, roof */ return k.done(); };
+
+export default [
+  { at: [723, -5.8], name: '1823 Powell Street', build: pinkBays, set: { wall: 'E9B7A6' } }, // built by hand; `set` colours the simple version seen from far away
+  { at: [721.3, -13.5], set: { kind: 'edwardian', wall: '7E5248', trim: 'F1EEE5', cornice: 'bracket' } }, // the rules build it, with these facts
+  { at: [720.8, -20.8], gone: true },       // torn down, or a landmark stands there
+  { at: [719.3, -27.3], record: { h: 14.2 } }, // measured: height above the foot
+];
+```
+
+`at` is any place inside the outline of the house, x east and z south in metres, as `node tools/trace.mjs house <x> <z>` finds it. A building that is measured to be right in its rules needs no entry.
+
+Words for `set` (all optional): `year`, `kind` (edwardian, marina, apartment, mid, slab, modern), colours in hex as paint looks in even light `wall trim sash side door gar roof tileCol timber`, `wallMat` and `sideMat` (numbers of `MAT` in `src/world/buildings/geo.js`), `brick`, `op` (window type: dh double hung, cas casement, sl sliding, fx fixed), `winW winH sillH gap` (window size and spacing in metres), `fh gh` (height of upper floors and of the ground floor), `cornice` (bracket, dentil, plain, tile, step, mold, coping, eave), `parapet`, `balcony` (bars, solid, glass), `escape` (fire escape), `entryArch`, `bays` (0 none), `board`, `shop`, `curtain` (glass front). `src/world/buildings/style.js` shows what each does.
+
+Building by hand: `src/world/buildings/kit.js` holds the tools (walls with openings, windows with real sashes, arches, cornices, tiled eaves, railings, fire stairs, roof things). Good examples to read first: `src/world/buildings/hyde.js` (2319 Hyde, 1100 Lombard) and `block.js`. `lod` 0 is close up (at most 40,000 triangles), 1 from about 60 m (9,000), 2 from about 170 m (1,500). All three must have the same outline and colours, or the change shows. Random choices that only level 0 makes come from `k.Q`, all others from `k.R` in the same order at every level.
+
+## landmarks.js
+
+```js
+import { plain, win, STY } from '../../src/world/assets/landmarks/styles.js';
+export default ctx => {
+  const tile = ctx.tile(x, y, z, 40);            // the ball it fits in: middle and radius, for its own sunlight map
+  const G = ctx.geo(tile), F = ctx.geo(tile);    // the mass, and fine detail that is only drawn near
+  G.use(0xc3baa8, { sty: STY.ashlar }); G.box(x0, y0, z0, x1, y1, z1, ''); // …
+  ctx.put('Name', G, { tile }); ctx.put('Name detail', F, { tile, feature: 0.35 });
+};
+```
+
+Take away the house the rules put there with `{ at, gone: true }` in `houses.js`. Examples: `src/world/assets/landmarks/churches.js`, `towers.js`, `coit.js`. Read `context.js` and `mesh.js` there first. What already stands (Coit Tower, Transamerica Pyramid, Saints Peter and Paul, Grace Cathedral, Ghirardelli Square, the bridges, Alcatraz and the tallest towers) stays in the shared files until its region takes it over.
+
+## trees.js
+
+```js
+export default { drop: [[748.7, -22.4, 1]], add: [{ species: 'fanpalm', at: [745, -18], h: 14, r: 2.5, street: true, pit: 0.6 }] };
+```
+
+`drop`: x, z and radius. `add`: height `h` and crown radius `r` in metres; `street`: no leaves below head height; `pit`: half width of the opening in the sidewalk; `y`: only if it does not stand on the ground. Species: pollard, plane, ficus, olive, pittosporum, privet, lophostemon, metrosideros, arbutus, plum, broadleaf, magnolia, narrow, shrub, afrocarpus, juniper, bay, bronze, yew, cypress, pine, redwood, eucalyptus, cordyline, fanpalm, phoenix.
+
+## From a photograph to a house
+
+1. Look before building. Go through the region at street level in ten or twelve places and from the air, compare with photographs, write down what looks most wrong. Start with what is seen from furthest and by most people.
+2. `node tools/trace.mjs house <x> <z>`: outline, walls, heights, address, shops, photographs. The laser scan is the truth for every size and place; outlines of the city are good to 0.3 m, photographs tell what things look like.
+3. `node tools/trace.mjs photos <x> <z>` lists free photographs (Wikimedia Commons, Library of Congress, street views of KartaView and Panoramax), `fetch <id>` downloads them. They are for study only: never a texture, never in git. No Google Street View, no pictures from property listings, no plans or pictures of the inside of private homes. People, number plates and names of residents are never copied.
+4. `points` and `section` cut through the raw laser points: true wall planes, bay depths and eaves. Roof edges seen from above include the eave (0.4 to 0.6 m more than the wall).
+5. `solve` finds the camera of the photograph from corners of houses whose place is known (four points on different depths and two upright edges are enough). Good: a few pixels off everywhere. Then `wall` turns pixels into metres along a wall and heights. Along a wall seen at a grazing angle places are only good to a metre; read them from another photograph.
+6. Write the house, `node tools/trace.mjs check <region>`, then `view <photo> --reload` puts photograph and model side by side in the same frame. Compare, fix the worst, look again. Colours: paint in a photograph is more saturated than the paint itself; compare the pictures, not the numbers.
+7. Look at it at 5, 60 and 200 m and from the air. Nothing may pop, shimmer, float or stick out of its plot.
+
+For a whole street do the fronts first: ground floors, shop fronts, doors and steps are what people see at eye level. Ten houses with the right doors, colours and shops do more for a street than one perfect house.
+
+## Rules
+
+- Write only in `regions/<region>/`. Commit often with `node tools/own.mjs commit region:<region> "Title in plain words"`, only when the page works with it.
+- Your page: `node tools/desk.mjs region:<region>`. Everything on the graphics card or longer than half a minute goes through `node tools/heavy.mjs`.
+- No publishing, no branches, no pushes: the lead does that. Never edit `tools/build/`.
+- Nothing may appear or vanish suddenly at any distance.
+- Real names of places and shops are welcome, names of private persons are not. Never use owners' names from city records.
+- Leave `notes.md` so that somebody else could go on tomorrow.

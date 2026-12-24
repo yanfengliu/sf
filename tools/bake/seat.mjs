@@ -6,7 +6,7 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import { WORK } from '../data/lib.mjs'; import { OUT, rng } from '../build/geo.mjs';
 import { EXT, Segments, clamp, dist, inBox } from './lib.mjs';
 import { pack, unpack } from './pack.mjs';
-import { grow } from '../../src/world/ground/grow.js'; import { Lay } from '../../src/world/ground/lay.js'; import { CROSS, LINE, PLACE, WAY, lines, turnOf } from '../../src/world/ground/facts.js';
+import { grow } from '../../src/world/ground/grow.js'; import { Lay } from '../../src/world/ground/lay.js'; import { CROSS, LINE, isCurb, PLACE, WAY, lines, turnOf } from '../../src/world/ground/facts.js';
 import { boxOf, sheetAt } from '../../src/world/sheets.js'; import { KIND, SECTIONS, centre, sampler, unfold } from '../../src/world/town/record.js';
 
 const MODELS = ['hatch', 'sedan', 'boxy', 'liftback', 'crossover', 'suv', 'pickup', 'ev', 'van'], MIX = [13, 20, 5, 9, 24, 13, 5, 9, 2], LEN = [4.26, 4.86, 4.7, 4.46, 4.58, 5.02, 5.39, 4.16, 5.6], WID = [1.79, 1.83, 1.74, 1.745, 1.84, 1.97, 1.89, 1.765, 2.05], BASE = [2.63, 2.78, 2.72, 2.7, 2.66, 2.87, 3.235, 2.6, 3.45];
@@ -69,7 +69,7 @@ function replant(T) {
 async function seat({ sheet, pieces, rule, trees, houses }, land) {
   const box = boxOf(sheet), D = await factsOf(sheet), g = grow(D, box), lay = new Lay(g.lay.P, g.lay.I, g.lay.K, box), say = {}, R = rng(sheet.charCodeAt(0) * 131 + +sheet.slice(1) * 17 + 5), at = (x, z) => lay.at(x, z), cars = [], why = {}, no = k => { why[k] = (why[k] ?? 0) + 1; return false; };
   // ---- the edge of the roadway, with the block on the right of its direction; painted crosswalks; streets with their direction
-  const edge = new Segments(4), own = new Segments(4); lines(D.lp, D.ln, (p, i) => { const k = D.lk[i]; if (k === LINE.CURB || k === LINE.ISLAND || k === LINE.GREEN || k === LINE.VERGE) { edge.line(p, dist(p[0], p.at(-1)) < 0.01, k); if (k !== LINE.VERGE) own.line(p, false, { p, k }); } });
+  const edge = new Segments(4), own = new Segments(4); lines(D.lp, D.ln, (p, i) => { const k = D.lk[i]; if (isCurb(k) || k === LINE.VERGE) { edge.line(p, dist(p[0], p.at(-1)) < 0.01, k); if (k !== LINE.VERGE) own.line(p, false, { p, k }); } });
   const cross = []; for (let i = 0; i < D.ck.length; i++) if ((D.ck[i] & 15) !== CROSS.NONE) { const t = turnOf(D.ca[i * 2]); cross.push({ x: D.cq[i * 2], z: D.cq[i * 2 + 1], t: [Math.cos(t), Math.sin(t)], r0: D.cr[i * 2], r1: D.cr[i * 2 + 1], h: D.ch[i] / 50 }); }
   const ways = new Segments(12); lines(D.wp, D.wn, (p, i) => ways.line(p, false, { one: D.wa[i * WAY + 1] }));
   // ---- cars already standing, for asking whether a place is free

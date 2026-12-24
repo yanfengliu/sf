@@ -2,6 +2,7 @@
 // Each part is loaded on its own, so the page can show the streets first and a broken part never takes the rest down.
 import { GROUND } from './heights.js';
 import { load } from './load.js';
+import { plant } from './regions.js';
 
 // The code of the parts, asked for as soon as the page opens. A broken part still only takes itself down.
 const CODE = { trees: () => import('./assets/trees.js'), garden: () => import('./assets/garden.js'), bay: () => import('./bay.js'), landmarks: () => import('./assets/landmarks.js'), waterfront: () => import('./assets/waterfront.js'), parked: () => import('./town/parked.js'), cars: () => import('./assets/cars.js') }, got = {};
@@ -14,7 +15,7 @@ export class Dresser {
   update(dt, clock) { for (const t of this.ticks) t.update(dt, clock); }
 }
 
-export async function trees(sf, engine) { const [{ buildTrees }, data] = await Promise.all([code('trees'), load('trees.bin')]); return buildTrees(engine, data, { groundAt: sf.groundAt, coarse: sf.coarse, paved: (x, z) => { let n = 0; for (let k = 0; k < 6; k++) { const q = sf.grid.kind(x + Math.cos(k * 1.047) * 0.8, z + Math.sin(k * 1.047) * 0.8); if (q === GROUND.WALK || q === GROUND.DRIVE) n++; } return n > 3; } }); }
+export async function trees(sf, engine) { const [{ buildTrees }, raw] = await Promise.all([code('trees'), load('trees.bin')]), data = await plant(Array.isArray(raw) ? raw.find(d => d.name === 'trees') : raw, sf.coarse, sf.groundAt); return buildTrees(engine, data, { groundAt: sf.groundAt, coarse: sf.coarse, paved: (x, z) => { let n = 0; for (let k = 0; k < 6; k++) { const q = sf.grid.kind(x + Math.cos(k * 1.047) * 0.8, z + Math.sin(k * 1.047) * 0.8); if (q === GROUND.WALK || q === GROUND.DRIVE) n++; } return n > 3; } }); }
 // What grows in each bed of the crooked block. Where bushes stand and how much soil shows was read off an overhead photograph, the colours off pictures taken in early summer.
 // bare: share of open soil. flowers: how often each colour comes up; every bush has one colour and neighbours tend to share it.
 const heads = (flowers, bare = 0.40, more = {}) => ({ flowers, bare, ...more }), BEDS = {

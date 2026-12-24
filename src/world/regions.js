@@ -1,0 +1,39 @@
+// What people working on a region add by hand: regions/<region>/houses.js, landmarks.js, trees.js … (regions/README.md says what goes into each file).
+// A missing file means nothing to add. A broken one is reported and left out, so it never stops the city.
+const FILES = {
+  houses: import.meta.glob('../../regions/*/houses.js'),
+  landmarks: import.meta.glob('../../regions/*/landmarks.js'),
+  trees: import.meta.glob('../../regions/*/trees.js'),
+};
+const got = {}, warned = new Set(), warn = (where, e) => { const s = `${where}: ${e?.message ?? e}`; if (!warned.has(s)) { warned.add(s); console.error('[regions]', s, e?.stack ?? ''); } };
+// Every file of one kind -> [{ region, value }], value being what the file exports by default.
+export const collect = kind => got[kind] ??= Promise.all(Object.entries(FILES[kind]).sort().map(async ([file, open]) => { const region = file.split('/').at(-2); try { const value = (await open()).default; if (value) return { region, value }; } catch (e) { warn(`${region}/${kind}.js`, e); } return null; })).then(l => l.filter(Boolean));
+
+const S = 64, key = (x, z) => Math.floor(x / S) * 4096 + Math.floor(z / S);
+const inside = (r, u, v) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > v) !== (r[j][1] > v) && u < (r[j][0] - r[i][0]) * (v - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+// -> mark(record): changes a house record where a region has something to say about it. An entry belongs to the house whose outline contains `at`.
+export async function handmade() {
+  const cells = new Map(), used = new Set(); let n = 0; for (const { region, value } of await collect('houses')) { if (!Array.isArray(value)) { warn(`${region}/houses.js`, 'must export a list'); continue; } value.forEach((e, i) => { if (!Number.isFinite(e?.at?.[0]) || !Number.isFinite(e.at[1])) return warn(`${region}/houses.js`, `entry ${i} has no place (at: [x, z])`); const k = key(...e.at), o = { ...e, region, where: `${region}/houses.js, ${e.name ?? 'entry ' + i}` }; (cells.get(k) ?? cells.set(k, []).get(k)).push(o); n++; }); }
+  const mark = r => {
+    if (!n) return r; let R = 0; for (const p of r.ring) R = Math.max(R, Math.hypot(p[0], p[1])); const [X, Z] = r.o, c = Math.cos(r.a), s = Math.sin(r.a);
+    for (let a = Math.floor((X - R) / S); a <= Math.floor((X + R) / S); a++) for (let b = Math.floor((Z - R) / S); b <= Math.floor((Z + R) / S); b++) for (const e of cells.get(a * 4096 + b) ?? []) {
+      const dx = e.at[0] - X, dz = e.at[1] - Z; if (!inside(r.ring, dx * c - dz * s, dx * s + dz * c)) continue; used.add(e); r.hand = e.where; if (e.name) r.name = e.name; if (e.gone) r.gone = true;
+      if (e.record) Object.assign(r, e.record); if (e.set) r.o2 = { ...r.o2, ...e.set }; if (e.build) { const f = e.build; r.o2 = { ...r.o2, traced: (q, lod) => { try { return f(q, lod); } catch (err) { warn(e.where, err); return null; } } }; }
+    } return r;
+  }; mark.count = n; mark.used = used; return mark;
+}
+// The same for the detailed blocks of Russian Hill and for everybody who reads a record on the page.
+let one = null; export const marker = () => one ??= handmade().catch(e => { warn('houses', e); return r => r; });
+
+// Trees by hand: takes out those near the places in `drop` ([x, z, radius]) and puts in those in `add` ({ species, at: [x, z], h, r, y?, street?, pit? }). F: the entry of trees.bin.
+// Nobody else's trees change: a tree's shape follows from its number, so what is taken out keeps its place in the list and what is new goes to the end.
+export async function plant(F, coarse, groundAt) {
+  const all = await collect('trees'), D = F.data, P = D.at.array, n = F.n, add = []; let kind = D.kind.array;
+  for (const { region, value } of all) {
+    for (const [x, z, r] of value.drop ?? []) for (let i = 0; i < n; i++) if ((P[i * 2] - x) ** 2 + (P[i * 2 + 1] - z) ** 2 < r * r) { if (kind === D.kind.array) kind = kind.slice(); kind[i * 4] = 255; kind[i * 4 + 2] = 0; }
+    for (const t of value.add ?? []) if (Array.isArray(t.at) && F.species.includes(t.species)) add.push(t); else warn(`${region}/trees.js`, `no such tree: ${t.species} at ${t.at}. There are ${F.species.join(', ')}`);
+  }
+  if (!add.length) return kind === D.kind.array ? F : { ...F, data: { ...D, kind: { ...D.kind, array: kind } } };
+  const more = (c, size, fill, from = c.array) => { const a = new c.array.constructor((n + add.length) * size); a.set(from); add.forEach((t, j) => a.set(fill(t), (n + j) * size)); return { ...c, array: a }; };
+  return { ...F, n: n + add.length, data: { ...D, at: more(D.at, 2, t => t.at), size: more(D.size, 2, t => [t.h ?? 8, t.r ?? (t.h ?? 8) * 0.32]), kind: more(D.kind, 4, t => [F.species.indexOf(t.species), t.street ? 0 : 1, Math.round((t.pit ?? 0) * 50), 0], kind), ...(D.rise ? { rise: more(D.rise, 1, t => [Math.round(((t.y ?? groundAt(...t.at)) - coarse(...t.at)) * 100)]) } : {}) } };
+}
