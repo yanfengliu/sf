@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { hasPlants, plants, writeRoads } from './plants.mjs'; import { OUT, footprints } from '../build/geo.mjs';
+import { hasPlants, plants, writeRoads } from './plants.mjs'; import { OUT, footprints } from '../build/geo.mjs'; import { mover } from './outline-offset.mjs';
 import { WORK } from '../data/lib.mjs'; import { PHOTOS } from '../../src/world/places.js'; import { pack } from './pack.mjs';
 import { height } from './far.mjs';
 import { SEA, ClassGrid, clamp, smoothstep } from './lib.mjs';
@@ -42,7 +42,7 @@ async function town(name, j) {
     const pct = (h, m, f) => { let s = 0; for (let v = 0; v < 256; v++) { s += h[v]; if (s >= m * f) return lin[v]; } return 1; }, g = (b * bx + a) * 3; if (nd > (i1 - i0) * (k1 - k0) * 0.3) { hasD[g / 3] = 1; for (let c = 0; c < 3; c++) dark[g + c] = pct(hd[c], nd, 0.006) * 0.94; } if (nm * rx * rz > 1500) { hasM[g / 3] = 1; for (let c = 0; c < 3; c++) mid[g + c] = pct(hm[c], nm, 0.55); } }
   const settle = (v, has) => { for (let it = 0; it < bx + bz; it++) { const h = has.slice(), w = v.slice(); let miss = 0; for (let b = 0; b < bz; b++) for (let a = 0; a < bx; a++) { const g = b * bx + a; if (h[g]) continue; let m = 0, s = [0, 0, 0]; for (const [u, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const A = a + u, C = b + q; if (A < 0 || C < 0 || A >= bx || C >= bz || !h[C * bx + A]) continue; m++; for (let c = 0; c < 3; c++) s[c] += w[(C * bx + A) * 3 + c]; } if (m) { for (let c = 0; c < 3; c++) v[g * 3 + c] = s[c] / m; has[g] = 1; } else miss++; } if (!miss) break; }
     for (let it = 0; it < 2; it++) { const w = v.slice(); for (let b = 0; b < bz; b++) for (let a = 0; a < bx; a++) for (let c = 0; c < 3; c++) { let s = 0, m = 0; for (let q = -1; q <= 1; q++) for (let u = -1; u <= 1; u++) { const A = a + u, C = b + q; if (A < 0 || C < 0 || A >= bx || C >= bz) continue; const k = (2 - Math.abs(u)) * (2 - Math.abs(q)); s += w[(C * bx + A) * 3 + c] * k; m += k; } v[(b * bx + a) * 3 + c] = s / m; } } }; settle(dark, hasD); settle(mid, hasM);
-  const roof = new ClassGrid([box.x0, box.z0, box.x1, box.z1], Math.max(rx, 1)); for (const f of footprints()) roof.fill(f.rings.map(r => r.map(p => [p[0] + 1.0, p[1] + 0.5])), 1);
+  const move = mover(), roof = new ClassGrid([box.x0, box.z0, box.x1, box.z1], Math.max(rx, 1)); for (const f of footprints()) roof.fill(move(f.rings), 1);
   const L = new Float32Array(n), C = new Float32Array(n * 3), veg = new Float32Array(n), shade = new Float32Array(n);
   for (let k = 0, o = 0; k < H; k++) { const fz = clamp((Z(k) - box.z0) / B - 0.5, 0, bz - 1.001), b = fz | 0, v = fz - b; for (let i = 0; i < W; i++, o++) { const fx = clamp((X(i) - box.x0) / B - 0.5, 0, bx - 1.001), a = fx | 0, u = fx - a, g = (b * bx + a) * 3, h = g + bx * 3, at = (s, c) => (s[g + c] * (1 - u) + s[g + 3 + c] * u) * (1 - v) + (s[h + c] * (1 - u) + s[h + 3 + c] * u) * v; const x = [0, 0, 0]; for (let c = 0; c < 3; c++) { const d = at(dark, c), m = at(mid, c); x[c] = Math.max(0.03, (lin[data[o * 3 + c]] - d) / Math.max(0.02, m - d)); } // 1 = asphalt
     const l = 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2]; L[o] = l; for (let c = 0; c < 3; c++) C[o * 3 + c] = x[c] / l; const green = (2 * x[1] - x[0] - x[2]) / (l + 0.05); let w = smoothstep(0.03, 0.22, green) * smoothstep(1.5, 1.0, l);

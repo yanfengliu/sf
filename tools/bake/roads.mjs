@@ -5,7 +5,7 @@
 // parked-rule.json: cars along the curbs by rule, one record each (x, z, heading, model, chance).
 import { writeRoads } from './plants.mjs'; import { newCurbs } from './curbs-new.mjs'; import { measurer } from './road-widths.mjs'; import { offsets } from './curb-offset.mjs'; import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp';
 import { RAW, WORK, toLocal } from '../data/lib.mjs';
-import { footprints, bbox, OUT, rng, area2 } from '../build/geo.mjs';
+import { footprints, bbox, OUT, rng, area2 } from '../build/geo.mjs'; import { mover } from './outline-offset.mjs';
 import { EXT, SEA, ClassGrid, clamp, inBox } from './lib.mjs'; import { STREETS } from '../../src/world/places.js';
 import { pack, unpack } from './pack.mjs';
 
@@ -41,7 +41,7 @@ const centre = new Lines(20), ways = [], paper = []; for (const s of all('street
 { const known = new Lines(20), off = offsets(); for (const w of ways) for (let i = 1; i < w.p.length; i++) known.add(w.p[i - 1], w.p[i], 1); const county = toLocal(-122.45, 37.7083)[1], O = JSON.parse(fs.readFileSync(path.join(WORK, 'osm/city.json'), 'utf8')); let n = 0; for (const w of O.ways) { const h = w.t.highway ?? ''; if (!/^(primary|secondary|tertiary|unclassified|residential|living_street|road)(_link)?$/.test(h) || w.t.bridge || w.t.tunnel || +(w.t.layer ?? 0) || w.p.length < 2 || /^(no|private)$/.test(w.t.access ?? '')) continue;
     const p = w.p.map(q => { const x = q[0] + 1.1, z = q[1] + 0.2, o = off(x, z); return [x - o[0] + 0.85, z - o[1] + 0.8]; }); if (p[0][1] > county) continue; let far = 0, all = 0; for (let i = 1; i < p.length; i++) { const q = D(p[i - 1], p[i]), k = Math.max(1, Math.round(q / 5)); for (let j = 0; j < k; j++) { const t = (j + 0.5) / k; all++; if (!known.near(p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t, 14)) far++; } } if (far < all * 0.6) continue;
     const c = { p, cnn: '', name: (w.t.name ?? '').toUpperCase(), cls: /^(pri|sec)/.test(h) ? 2 : /^ter/.test(h) ? 4 : 5, layer: 'OSM', oneway: '' }; ways.push(c); n++; for (let i = 1; i < p.length; i++) centre.add(p[i - 1], p[i], c); } log('streets of the open map', n); }
-const box = [X0, Z0, X0 + W * RES, Z0 + H * RES], roof = new ClassGrid(box, 1), lot = new ClassGrid(box, 1); for (const f of footprints()) roof.fill(f.rings.map(r => r.map(p => [p[0] + 1.0, p[1] + 0.5])), 1);
+const box = [X0, Z0, X0 + W * RES, Z0 + H * RES], roof = new ClassGrid(box, 1), lot = new ClassGrid(box, 1), move = mover(); for (const f of footprints()) roof.fill(move(f.rings), 1);
 { const dir = path.join(RAW, 'datasf/lots'); for (const f of fs.readdirSync(dir)) for (const o of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) if (o.shape) for (const poly of o.shape.coordinates) lot.fill(poly.map(r => r.map(q => { const [x, z] = toLocal(q[0], q[1]); return [x - 0.85, z - 0.8]; })), 1); log('lots and house outlines'); }
 lines = newCurbs(lines, ways, await measurer(), (x, z) => (lot.at(x, z) === 1 ? 1 : 0) | (roof.at(x, z) === 1 ? 2 : 0), log);
 
