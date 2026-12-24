@@ -8,6 +8,7 @@ const ROUTES = {
   hyde: { pos: [-7.15, '~4.3', -49], look: [-42, 73, -262], fov: 40, cursor: [0.5, 0.62] }, street: { pos: [30, '~1.8', -76], look: [-30, 82, -58], fov: 55, cursor: [0.5, 0.6] }, corner: { pos: [-15.5, '~1.8', -46.5], look: [40, 80, -80], fov: 50, cursor: [0.52, 0.66] },
   beds: { pos: [40, '~6', -66], look: [62, 76, -72], fov: 50, cursor: [0.5, 0.55] }, crooked: { view: 'crooked', cursor: [0.5, 0.6] },
   beach: { pos: [905, '~1.8', 118], look: [830, 22, 0], fov: 50, cursor: [0.5, 0.6] }, mission: { pos: [-327, '~1.8', 4700], look: [-327, 20, 4600], fov: 55, cursor: [0.5, 0.6] }, over: { pos: [60, '~30', 40], look: [20, 80, -80], fov: 50, cursor: [0.5, 0.5] },
+  sunset: { pos: [-5437, '~1.8', 5600], look: [-5428, 60, 5735], fov: 60, cursor: [0.5, 0.6] }, soma: { pos: [2208, '~1.8', 2256], look: [2150, 8, 2200], fov: 60, cursor: [0.5, 0.6] },
 };
 const W = +(o.w || 1920), H = +(o.h || 1080), out = path.join(ROOT, '.cache/shots/zoom'); fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ headless: true, channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), page = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: +(o.dpr || 1) }); page.on('pageerror', e => console.log('ERR', e.message)); page.on('console', m => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 300)); });
