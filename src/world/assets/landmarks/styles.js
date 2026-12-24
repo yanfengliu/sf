@@ -9,6 +9,7 @@ const plain = (name, kind, { joint = [0, 0, 0, 0], weather = [0.1, 0.12, 0.08, 0
 const win = (name, { cell, open, depth = 0.25, panes = [1, 1], bar = [0.05, 0.05], glass = '#1c2226', shine = 0, frame = '#c9c6bd', arch = 0, row = [0, 1], infill = 1, infillShine = 0, blinds = 0.25, lit = 0.35, tilt = 0.012, rough = 0.07, kind = 'concrete', weather = [0.08, 0.1, 0.05, 0], joint = [0, 0, 0, 0] }) => {
   ids[name] = rows.length; cells[name] = cell; OPEN[name] = open; rows.push(Float32Array.from([cell[0], cell[1], depth, KINDS[kind], ...open, panes[0], panes[1], bar[0], bar[1], ...lin(glass), shine, ...lin(frame), arch, row[0], row[1], infill, infillShine, blinds, lit, tilt, rough, ...joint, ...weather])); };
 
+// lit: share of the windows that are lit at night, floor by floor as in offices; below 0: room by room, as in flats and hotels; 2: the moving picture round the crown of Salesforce Tower.
 // Materials
 plain('concrete', 'concrete', { weather: [0.14, 0.24, 0.12, 0] });
 plain('roof', 'roof', { weather: [0.26, 0, 0.16, 0] });

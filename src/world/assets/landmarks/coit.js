@@ -41,5 +41,7 @@ export function coit(ctx) {
   F.use(DARK, { sty: STY.dark }); for (const [i, ys] of [[7, [18.5, 26, 33.5, 41]], [13, [22, 29.5, 37, 44.5]], [19, [18.5, 26, 33.5, 41]]]) for (const y of ys) { const a = -i / N * Math.PI * 2 + Math.PI / 2, r = (r0 + (r1 - r0) * (y - y0) / (y1 - y0)) * 0.972, c = Math.cos(a), s = Math.sin(a), tx = s, tz = -c, w = 0.17; F.quad(r * c - tx * w, y, r * s - tz * w, r * c + tx * w, y, r * s + tz * w, r * c + tx * w, y + 1.3, r * s + tz * w, r * c - tx * w, y + 1.3, r * s - tz * w); }
   // Forecourt retaining wall.
   G.use(shade(CON, 0.88), { sty: STY.concrete, seed: 19 }); G.box(-9, -6, 14.6, -3.4, -0.6, 15.1); G.box(3.4, -6, 14.6, 9, -0.6, 15.1);
+  // After dark: floodlights among the shrubs round the foot, lamps in the loggia and in the open drum.
+  G.at(COIT.x, COIT.y, COIT.z, COIT.rot); for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); ctx.flood(G.place(c * 19, 0.8, s * 19), G.place(c * 5, 50, s * 5), { cd: 46000, wide: 0.55, reach: 90 }); ctx.glow(G.place(c * 3.5, 56.3, s * 3.5), { cd: 34, reach: 8 }); } ctx.glow(G.place(0, 61.4, 0), { cd: 190, reach: 7 });
   ctx.put('coit', G, { tile }); ctx.put('coit', F, { tile, feature: 0.5 });
 }

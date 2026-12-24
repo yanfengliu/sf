@@ -52,6 +52,8 @@ export function saintsPeterPaul(ctx) {
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8; F.use(CR, { sty: STY.concrete }); F.lathe(1.66 * Math.cos(a), 1.66 * Math.sin(a), [[0.44, 71.9], [0.44, 72.5], [0.3, 72.85], [0, 73]], 8, { smooth: true }); }
     G.use(CR, { sty: STY.concrete, seed: 24 }); G.loft(oc(1.6), 72.7, oc(0.86), 76.9); G.loft(oc(0.97), 76.9, oc(0.95), 77.25); G.ring(oc(0.97), oc(0.8), 76.9, false); G.ring(oc(0.95), oc(0.7), 77.25); G.loft(oc(0.8), 77.25, oc(0.26), 79.4); G.lathe(0, 0, [[0.2, 79.3], [0.42, 79.55], [0.36, 79.9], [0.12, 80.15]], 8, { smooth: true }); G.use(GOLD, { sty: STY.smooth, rough: 0.32 }); cross(G, 0, 80.1, 0, 2.65, 1.85, 0.24);
   }
+  // After dark: floodlights in the square and on the roof, lamps in the belfries and the lanterns above them.
+  for (const s of [-1, 1]) { ctx.flood(f.w(s * 16, 23.6, 19), f.w(s * 11, 62, -1.6), { cd: 42000, wide: 0.42, reach: 90 }); ctx.flood(f.w(s * 27, 24, -5), f.w(s * 15.6, 60, -5.4), { cd: 26000, wide: 0.4, reach: 84 }); ctx.flood(f.w(s * 11, 47.4, -27), f.w(s * 11, 68, -9.6), { cd: 17000, wide: 0.42, reach: 54 }); ctx.glow(f.w(s * 11, 52.6, -5.35), { cd: 80, reach: 9 }); ctx.glow(f.w(s * 11, 67.7, -5.35), { cd: 60, reach: 6 }); } ctx.flood(f.w(0, 23.6, 21), f.w(0, 45, 0), { cd: 17000, wide: 0.45, reach: 60 });
   ctx.put('saints peter and paul', G, { tile }); ctx.put('saints peter and paul', F, { tile, feature: 0.45 });
 }
 
@@ -98,5 +100,7 @@ export function graceCathedral(ctx) {
   G.use(0xb7b1a4, { sty: STY.concrete, seed: 84 }); G.box(-15, 84, -1.7, 15, 94.25, 11, 'bk'); for (let i = 0; i < 17; i++) G.box(-11.5, 85, 11 + i * 0.78, 11.5, 94.25 - (i + 1) * 0.31, 11 + (i + 1) * 0.78, 'bk'); for (const p of [-1, 1]) for (let i = 0; i < 4; i++) G.box(p * 12.1 - 0.6, 85, 11 + i * 3.4, p * 12.1 + 0.6, 95 - i * 1.35, 11 + (i + 1) * 3.4, 'bk');
   // Chapel and close at the south-west corner.
   both(g => f(g)); { const P = [[-52, 21], [-22.4, 21], [-22.4, 11.2], [-50, 11.2], [-54, 13.5], [-54.6, 17]]; con(G, 1, 90); for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; G.wall(a[0], a[1], b[0], b[1], 86, 95); facade(G, a, b, 95, 105, 'grApse', { fh: 10, blank: STY.formwork }); } G.use(RF, { sty: STY.seamed }); G.loft(offset(P, 0.3), 105, P.map(p => [Math.min(-26, Math.max(-48, p[0])), 16.1]), 110.6); } { con(G, 0.98, 92); const P = ccw([[-52, 32], [-22.4, 32], [-22.4, 21.2], [-52, 21.2]]); G.prism(P, 84, 103, { cell: CELL.grSlot, blank: STY.formwork, roof: 0x918c82, min: 0.5 }); }
+  // After dark: floodlights on the stair and beside the towers, lamps behind the bell openings.
+  for (const s of [-1, 1]) { ctx.flood(f.w(63, 95.5, s * 13), f.w(43, 119, s * 9.3), { cd: 26000, wide: 0.45, reach: 72 }); ctx.flood(f.w(37, 87, s * 30), f.w(38, 122, s * 13.6), { cd: 24000, wide: 0.42, reach: 76 }); ctx.glow(f.w(38.1, 126.5, s * 9.3), { cd: 80, reach: 9 }); ctx.flood(f.w(-17.5, 126.5, s * 6), f.w(-17.5, 150, s * 0.4), { cd: 4500, wide: 0.3, reach: 46 }); } ctx.flood(f.w(62, 95.5, 0), f.w(46, 114, 0), { cd: 16000, wide: 0.5, reach: 60 });
   ctx.put('grace cathedral', G, { tile }); ctx.put('grace cathedral', F, { tile, feature: 0.5 }); ctx.wires('grace cathedral', W);
 }

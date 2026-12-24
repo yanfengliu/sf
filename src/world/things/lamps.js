@@ -7,7 +7,7 @@ import { placed, poleKind } from '../objects.js';
 export async function light(sf, things) {
   const kinds = [], no = new Map(), posts = [], add = (name, x, y, z, yaw) => { if (!no.has(name)) { no.set(name, kinds.length); kinds.push(name); } posts.push(x, y, z, yaw, no.get(name)); }, D = things.D, gives = k => /^light_|^lamp_|^pole_light$/.test(k);
   for (let i = 0; i < things.n; i++) { const o = i * 8, k = KINDS[D[o + 4]].name; if (gives(k) && D[o + 1] > -1e4) add(k, D[o], D[o + 1], D[o + 2], D[o + 3]); }
-  const H = await placed(); for (const [k, l] of Object.entries(H.things)) if (gives(k)) for (const p of l) add(k, ...p); H.poles.forEach((l, li) => l.poles.forEach((p, i) => { const k = poleKind(i, li, l.poles.length); if (gives(k)) add(k, ...p); }));
+  const H = await placed(); for (const [k, l] of Object.entries(H.things)) if (gives(k)) for (const p of l) add(k, ...p); H.poles.forEach((l, li) => l.poles.forEach((p, i) => { const k = poleKind(i, li, l.poles.length); if (gives(k)) add(k, ...p); })); for (const p of sf.dress.landmarks?.ctx.lights.posts ?? []) add(...p);
   const rings = [], ends = []; let n = 0; for (const h of sf.houses) { if (h.gone || h.h < 3) continue; const c = Math.cos(h.a), s = Math.sin(h.a); for (const [u, v] of h.ring) rings.push(h.o[0] + u * c + v * s, h.o[1] - u * s + v * c); ends.push(n += h.ring.length); }
   const { n: count, start, o, y, p, x0, z0 } = sf.town.T; return new Lamps(sf.engine, await work('lamps', { name: 'street', kinds, posts: new Float32Array(posts), houses: { n: count, start, o, y, p, x0, z0 }, rings: new Float32Array(rings), ends: new Uint32Array(ends) })).build();
 }

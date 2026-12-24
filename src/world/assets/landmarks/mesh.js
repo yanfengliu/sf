@@ -28,6 +28,7 @@ export class Geo {
   tag() { this.Y = (this.sty | (this.tile << 8) | (this.seed << 16) | (this.ex << 24)) >>> 0; }
   setTile(t) { this.tile = t; this.tag(); return this; }
   // Local frame: origin and rotation about y (radians, counter-clockwise seen from above).
+  place(x, y, z) { return [this.ox + x * this.c + z * this.s, this.oy + y, this.oz - x * this.s + z * this.c]; } // where a point of the present frame lies in the world
   at(x = 0, y = 0, z = 0, rot = 0) { this.ox = x; this.oy = y; this.oz = z; this.c = Math.cos(rot); this.s = Math.sin(rot); return this; }
   v(x, y, z, nx, ny, nz, u, v) {
     if (this.n >= this.cap) this.grow(this.cap * 2); const i = this.n++, c = this.c, s = this.s, P = this.P, j = i * 3; P[j] = this.ox + x * c + z * s; P[j + 1] = this.oy + y; P[j + 2] = this.oz - x * s + z * c;

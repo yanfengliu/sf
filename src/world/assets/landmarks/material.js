@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { gMaterial, FLAG } from '../../../engine/materials.js';
+import { LUX } from '../../../engine/sky.js';
+import { LIGHTS } from '../../buildings/lights.js';
 import { styleTexture } from './styles.js';
 
 // Up to this many landmarks get their own sun map: the engine's cascades stop at about 900 m and most of these are seen from further away.
@@ -15,20 +17,33 @@ float lmSun(int t, vec3 wp, vec3 N, vec3 L) {
 const VERT = /* glsl */`
 in vec3 position; in vec4 normal; in vec2 uv; in vec4 aCol; in vec4 aTag;
 #ifndef SHADOW
-out vec4 vC; out vec2 vT; flat out vec4 vS; out float vA;
+out vec4 vC; out vec2 vT; flat out vec4 vS; out float vA, vG;
 #endif
 void main() {
 #ifndef SHADOW
-  vC = aCol; vT = uv; vS = aTag; vA = normal.w;
+  vC = aCol; vT = uv; vS = aTag; vA = normal.w; vG = aTag.w / 255.0;
 #endif
   emit(position, position, normal.xyz); }`;
 const FRAG = /* glsl */`
-in vec4 vC; in vec2 vT; flat in vec4 vS; in float vA; uniform sampler2D tSty; ${LMSUN}
+in vec4 vC; in vec2 vT; flat in vec4 vS; in float vA, vG; uniform sampler2D tSty; ${LMSUN} ${LIGHTS}
+// "Day for Night": lamps behind the crown of Salesforce Tower throw coarse, soft pictures of the city's day on its panels. u: 64 round the tower, v: 7 up the crown. Waves, clouds and people walking, a minute each.
+vec3 crown(vec2 p, float t) {
+  float u = p.x, w = vnoise(vec2(u * 0.55 + t * 0.35, p.y * 1.5 - t * 0.7 + 1.3 * sin(u * 0.4 + t * 0.2))), a = vnoise(vec2(u * 0.23 - t * 0.12, p.y * 0.5 + 3.0)) * 0.65 + vnoise(vec2(u * 0.6 - t * 0.2, p.y * 1.1)) * 0.35, q = u * 0.55 + t * 0.32, i = floor(q), h = 2.6 + 2.8 * hash12(vec2(i, 7.0)), f = abs(fract(q) - 0.5);
+  vec3 sea = mix(vec3(0.02, 0.10, 0.30), vec3(0.50, 0.80, 1.0), w * w * w * 1.6), sky = mix(vec3(0.10, 0.26, 0.70), vec3(1.0, 0.72, 0.52), smoothstep(0.35, 0.75, a)), folk = mix(vec3(1.0, 0.56, 0.20), vec3(0.75, 0.40, 0.42), p.y / 7.0) * (1.0 - 0.85 * smoothstep(0.42, 0.22, f + 0.16 * smoothstep(h - 1.2, h, p.y)) * smoothstep(h + 0.4, h - 0.4, p.y) * step(0.35, hash12(vec2(i, 3.0))));
+  float s = fract(t / 180.0) * 3.0; vec3 k = max(1.0 - abs(vec3(s) - vec3(0.5, 1.5, 2.5)), 0.0); k.x += max(s - 2.5, 0.0); k.z += max(0.5 - s, 0.0); k = smoothstep(0.35, 0.65, k); return (sea * k.x + sky * k.y + folk * k.z) / max(k.x + k.y + k.z, 0.01) * smoothstep(-0.2, 1.4, p.y);
+}
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 // Share of a filter window w, centred on x, that falls inside the slot [a, b] of a pattern with period 1. Flattens to the mean before it can beat against the pixel grid.
 float I(float x, float a, float b) { return floor(x) * (b - a) + clamp(fract(x), a, b) - a; }
 float cov(float x, float w, float a, float b) { if (b <= a) return 0.0; return mix((I(x + 0.5 * w, a, b) - I(x - 0.5 * w, a, b)) / w, b - a, smoothstep(0.55, 1.25, w)); }
 float bars(float x, float w, float t) { return cov(x + 0.5, w, 0.5 - 0.5 * t, 0.5 + 0.5 * t); }
+// A lit room behind a window. at: metres from its lower corner in the wall, d: the ray into it (z = 1 inwards), size: width, height of the ceiling, depth, px: size of a pixel in metres. 1 = the mean of what one sees.
+float chamber(vec2 at, vec3 d, vec3 size, bool home, float k, float px) {
+  vec3 t = vec3(d.x > 0.0 ? (size.x - at.x) / d.x : at.x / max(-d.x, 1e-4), d.y > 0.0 ? (size.y - at.y) / max(d.y, 1e-4) : at.y / max(-d.y, 1e-4), size.z); float e = max(min(t.x, min(t.y, t.z)), 0.0); vec2 p = at + d.xy * e; float dark = mix(1.15, 0.75, e / size.z);
+  if (t.y <= t.x && t.y <= t.z) { if (d.y < 0.0) return 0.30 * dark; // floor and furniture
+    vec2 w = vec2(px, px / max(abs(d.y), 0.05)); if (home) { vec2 l = (vec2(p.x, e) - vec2(size.x, size.z) * vec2(0.35 + 0.3 * k, 0.45)) / (0.22 + w); return dark * 1.1 + 16.0 * exp(-dot(l, l) * 1.5) * 0.05 / ((0.22 + w.x) * (0.22 + w.y)); }
+    vec2 g = vec2(p.x / 2.4, e / 2.4 + 0.3); return dark * 0.9 + 15.0 * cov(g.x, max(w.x / 2.4, 1e-3), 0.38, 0.62) * cov(g.y, max(w.y / 2.4, 1e-3), 0.25, 0.75); } // rows of panels in the ceiling
+  float shelf = step(p.y, 0.9 + 1.2 * step(0.55, hash12(floor(vec2(p.x + e, 3.0 * k) * 0.9)))) * step(t.z, t.x); return dark * mix(1.25, 0.55, shelf * sat(1.0 - px * 1.5)) * (0.75 + 0.35 * p.y / size.y); }
 void main() {
   vec3 N = normalize(vN), V = normalize(uCam - vWorld), L = uSunDir; int id = int(vS.x + 0.5); float seed = vS.z; vec2 dx = dFdx(vT), dy = dFdy(vT), fw = max(sqrt(dx * dx + dy * dy), vec2(1e-5)); vec3 wdx = dFdx(vWorld), wdy = dFdy(vWorld); float px = sqrt(max(dot(wdx, wdx), dot(wdy, wdy)));
   vec4 t0 = texelFetch(tSty, ivec2(0, id), 0), W = texelFetch(tSty, ivec2(8, id), 0), J = texelFetch(tSty, ivec2(7, id), 0); int kind = int(t0.w + 0.5);
@@ -36,7 +51,7 @@ void main() {
   // Weather: broad tone changes, rain streaks down vertical faces, fine grain. Each fades out as it drops below a pixel.
   float n1 = vnoise3(q3 * 0.085), n2 = vnoise3(q3 * vec3(0.75, 0.035, 0.75)), f2 = sat(1.4 - px * 0.9), f3 = sat(1.3 - px * 3.0); base *= 1.0 + W.x * (n1 * 1.3 - 0.65 + (vnoise3(q3 * 0.31) - 0.5) * sat(1.5 - px * 0.3));
   base *= 1.0 - W.y * side * mix(0.4, smoothstep(0.35, 0.95, n2 * 0.75 + n1 * 0.35), f2); if (f3 > 0.0) base *= 1.0 + W.z * f3 * (vnoise3(q3 * 2.7) + vnoise3(q3 * 9.1) - 1.0);
-  float sun = lmSun(int(vS.y + 0.5), vWorld, N, L), lit = 1.0, night = 0.0; vec3 alb = base;
+  float sun = lmSun(int(vS.y + 0.5), vWorld, N, L), lit = 1.0; vec3 alb = base, glow = vec3(0.0);
   if (t0.x <= 0.0) {
     if (J.z > 0.0 && kind != 8) { float j = 0.0; vec2 u = vT; if (kind == 5) u.x += 0.5 * J.x * mod(floor(u.y / J.y), 2.0) * step(fw.y / J.y, 0.4); if (J.x > 0.0) j = bars(u.x / J.x, fw.x / J.x, J.z / J.x); if (J.y > 0.0) j = 1.0 - (1.0 - j) * (1.0 - bars(u.y / J.y, fw.y / J.y, J.z / J.y));
       if (kind == 5) { float b = hash12(floor(u / J.xy) + seed), k = sat(1.0 - 2.2 * max(fw.x / J.x, fw.y / J.y)); alb *= 1.0 + (b - 0.5) * 0.5 * k; alb = mix(alb, vec3(0.42, 0.39, 0.34) * (0.6 + 0.4 * lum(base) / 0.12), j * J.w); } else alb *= 1.0 - J.w * j; }
@@ -54,10 +69,15 @@ void main() {
     vec3 back = mix(base * R.z, mix(glass, F.rgb, m), gr); float gl = cG * gr * (1.0 - m), wl = 1.0 - cO; vec3 cw = base * wl, cr = base * rev * 0.9, cb = back * cG; alb = cw + cr + cb;
     vec2 rs = sign(v.xy) * s.xy / s.z; float rl = clamp(max(rs.x, rs.y), 0.0, 2.2) * 0.65, wA = lum(cw), wB = lum(cr), wC = lum(cb); lit = (wA + wB * rl + wC * (cG > 1e-4 ? cL / cG : 0.0)) / max(wA + wB + wC, 1e-5);
     ao *= 1.0 - cO * 0.35 * sat(t0.z / (0.35 * min(os.x * c.x, os.y * c.y))); rough = mix(rough, mix(Q.w, 0.16, far * 0.7), gl); metal = G.w * gl + R.w * cG * (1.0 - gr);
-    vec2 tl = (vec2(hp, hash12(pid + 8.3)) - 0.5) * Q.z * (1.0 - far) * gl; N = normalize(N + T * tl.x + U * tl.y); night = cG * gr * (1.0 - m) * mix(step(1.0 - Q.y, hash12(wid + 21.0)), Q.y, far);
+    vec2 tl = (vec2(hp, hash12(pid + 8.3)) - 0.5) * Q.z * (1.0 - far) * gl; N = normalize(N + T * tl.x + U * tl.y);
+    // After dark a window shows the room behind it: ceiling lamps from below, back wall and floor from above. Rooms are several windows wide and lit as a whole.
+    if (uNight > 0.01 && Q.y > 1.5) glow = crown(vT, uTime) * cO * ${(70 * LUX).toFixed(5)};
+    else if (uNight > 0.01 && Q.y != 0.0) { bool home = Q.y < 0.0; float pane = cG * gr * (1.0 - m), n = max(1.0, floor((home ? 3.4 : 6.5) / c.x + 0.5)), rx = floor(q.x / n); vec2 rid = vec2(rx, floor(q.y)) + vec2(seed * 3.1, seed * 1.7); float r = hash12(rid + 33.0), k = hash12(rid + 40.0), p = abs(Q.y) * homesLit() / 0.36, fy = smoothstep(0.4, 1.1, fw.y), few = max(fy, smoothstep(0.4, 1.1, fw.x / n)); if (!home) p = min(p * mix(hash12(vec2(rid.y, seed + 5.0)) < 0.22 ? 2.2 : 0.45, 0.835, fy), 0.96); // offices: one floor in five is lit nearly throughout, on the others here and there a room
+      float on = step(1.0 - p, hash12(rid + 21.0)), see = 1.0; if (on > 0.0 && far < 1.0) see = mix(mix(chamber(vec2(q.x - rx * n, fract(q.y)) * c, vec3(-v.xy / v.z, 1.0), vec3(n * c.x, max(O.w * c.y, c.y - 0.5), home ? 4.5 : 7.5), home, k, max(fw.x * c.x, fw.y * c.y)), 0.6, bl), 1.0, far);
+      glow = mix(k < (home ? 0.25 : 0.65) ? vec3(1.36, 0.94, 0.56) : vec3(1.77, 0.845, 0.272), home ? vec3(1.67, 0.87, 0.34) : vec3(1.50, 0.91, 0.46), few) * pane * mix(on * (0.35 + 1.25 * r * r), p * 0.77, few) * see * (home ? ${(22 * LUX).toFixed(5)} : ${(42 * LUX).toFixed(5)}); }
   }
-  if (uNight > 0.01 && night > 0.0) { alb = mix(alb, vec3(0.9, 0.66, 0.4), night * 0.7); writeG(alb, N, rough, metal, 0.0, night * uNight * 0.024, ao); return; }
-  { float fl = vS.w / 255.0; if (uNight > 0.01 && fl > 0.0) { writeG(alb, N, rough, metal, 0.0, 0.35 * fl * fl * fl * uNight, ao); return; } } // Geo.use(colour, { ex }): glows at night in its own colour, by the third power: 60 is a floodlit wall (27 candela per square metre), 120 a clock face (210), 255 neon (2,000)
+  { float g = max(glow.r, max(glow.g, glow.b)); if (g > 1e-6) { vec3 c = mix(alb, glow / g, g / (g + 2.0e-4)); writeG(c, N, rough, metal, 0.0, lum(glow) / max(lum(c), 0.01) * uNight, ao); return; } } // where a pixel holds wall and window, the light is right and the colour lies between the two
+  if (uNight > 0.01 && vG > 0.002) { writeG(alb * mix(vec3(1.0), vec3(1.0, 0.78, 0.50), sat(2.2 - vG * 4.0)), N, rough, metal, 0.0, 0.35 * vG * vG * vG * uNight, ao); return; } // Geo.use(colour, { ex }): glows at night in its own colour, smoothly from corner to corner, by the third power: 35 is a floodlit wall (6 candela per square metre, warm as its lamps), 60 a clock face (27), 120 a lit sign (210), 255 neon (2,000)
   writeG(alb, N, rough, metal, ${FLAG.GLASS}.0, lit * sun, ao);
 }`;
 let mat = null;
