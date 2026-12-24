@@ -56,6 +56,8 @@ export const ASK = {
   kitchens: { id: 'tvy3-wexg', page: 50000, select: words('permit_number permit_type dba street_address_clean inspection_date facility_rating_status latitude longitude') },
   hoods: { id: 'j2bu-swwd', select: words('nhood the_geom') },
   hoodnames: { id: 'gfpk-269f', select: words('name the_geom') },
+  lampreports: { id: 'vw6y-z8j6', page: 50000, where: "service_name like '%treetlight%' and lat is not null", select: words('service_request_id requested_datetime service_subtype service_details agency_responsible street lat long') },
+  signposts: { id: 'm48z-6ji4', page: 50000, where: "status_code='IS' and sign_support in('OVERHEAD MAST ARM','UTILITY POLE','LIGHT POLE','MUNI POLE','SIGNAL POLE','4X4 WOOD POST')", select: words('objectid sign_code sign_support corner_side_facing intersection streetname cnn point_x point_y') },
   survey2019: { id: 'qmdj-wtj2', select: '*' }, survey2021: { id: 'b7eg-vqw2', select: '*' },
 };
 export const city = (name, fresh = false) => { if (!ASK[name]) throw new Error('nothing is asked under the name ' + name); return socrata(name, ASK[name], fresh); };
