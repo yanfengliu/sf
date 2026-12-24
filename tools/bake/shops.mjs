@@ -66,11 +66,11 @@ for (const s of load('shops')) {
 log('open map', found, JSON.stringify(lost));
 const same = (h, o) => h.shops.some(q => alike(q.name, o.name) || q.no && q.no === o.no && plain(q.street) === plain(o.street)), upstairs = u => /^[2-9]\d\d|^\d{4}|fl(oor)?\s*[2-9]|^[2-9](st|nd|rd|th)/i.test(u ?? '');
 { let n = 0; for (const k of load('kitchens')) {
-  if (!k.name || k.closed || k.seen < '2025' || !/restaurant|take-away|^bar|bakery|food shop/.test(k.kind) || upstairs(k.unit)) continue; const h = houseAt(k.x, k.z); if (!h) continue;
-  const o = { name: tidy(k.name), zh: '', trade: trade(FROM_CITY.find(([re]) => re.test(k.kind))?.[1] ?? 'restaurant', k.name, ''), street: k.street, no: number(k.number), from: 1 }; if (o.name && !same(h, o) && add(h, k.x, k.z, o, false)) n++; } log('kitchens', n); }
+  if (!k.name && !k.hidden || k.closed || k.seen < '2025' || !/restaurant|take-away|^bar|bakery|food shop/.test(k.kind) || upstairs(k.unit)) continue; const h = houseAt(k.x, k.z); if (!h) continue;
+  const o = { name: k.hidden ? '' : tidy(k.name), zh: '', trade: trade(FROM_CITY.find(([re]) => re.test(k.kind))?.[1] ?? 'restaurant', k.hidden ? '' : k.name, ''), street: k.street, no: number(k.number), from: 1 }; if ((o.name || k.hidden) && !same(h, o) && add(h, k.x, k.z, o, false)) n++; } log('kitchens', n); }
 { let n = 0; const NOT = /Contractors|Caterers|Mobile|Mail-Order|Special Food|Accommodation|Child Care|Motion Picture|Vending|Amusement|Electronic Shopping/i; for (const b of load('businesses')) {
-  if (!b.front || !b.name || b.hidden || b.home || !b.kind || NOT.test(b.kind) || upstairs(b.unit)) continue; const t = FROM_CITY.find(([re]) => re.test(b.kind))?.[1]; if (!t) continue; const h = houseAt(b.x, b.z); if (!h || !h.shops.length && ![5, 7, 8].includes(h.style)) continue;
-  const o = { name: tidy(b.name), zh: '', trade: trade(t, b.name, ''), street: b.street, no: number(b.number), from: 2 }; if (o.name && h.shops.length < 15 && !same(h, o) && add(h, b.x, b.z, o, false)) n++; } log('register', n); }
+  if (!b.front || !b.name && !b.hidden || b.home || !b.kind || NOT.test(b.kind) || upstairs(b.unit)) continue; const t = FROM_CITY.find(([re]) => re.test(b.kind))?.[1]; if (!t) continue; const h = houseAt(b.x, b.z); if (!h || !h.shops.length && ![5, 7, 8].includes(h.style)) continue;
+  const o = { name: b.hidden ? '' : tidy(b.name), zh: '', trade: trade(t, b.hidden ? '' : b.name, ''), street: b.street, no: number(b.number), from: 2 }; if ((o.name || b.hidden) && h.shops.length < 15 && !same(h, o) && add(h, b.x, b.z, o, false)) n++; } log('register', n); }
 
 // ---- Places along the side: those from registers go by their house number between shops whose place is known, else evenly
 const bySide = h => { const m = new Map(); for (const q of h.shops) (m.get(q.k) ?? m.set(q.k, []).get(q.k)).push(q); return [...m.values()]; };
