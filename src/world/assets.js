@@ -35,7 +35,14 @@ void main() {
 #endif
   vFade = tint.a; vec3 w = (M * vec4(position, 1.0)).xyz, n = normalize(mat3(M) * normal.xyz);
 #ifndef SHADOW
-  vCol = aCol; vTint = tint; vMat = aMat; if (abs(aMat.z - ${KIND.LAMP}.0) < 0.5) { vMat.w *= lampOn(M[3].xz); if (abs(aMat.y - 1.0) < 0.5 && lampOld(M[3].xz)) vMat.y = 2.0; } vUv = aUv; vObj = position; vObjN = normal.xyz; vSeed = hash12(floor(M[3].xz * 7.0));
+  vCol = aCol; vTint = tint; vMat = aMat; if (abs(aMat.z - ${KIND.LAMP}.0) < 0.5) {
+    #ifdef MOVING
+    vMat.w *= lampOn(-3.0); /* a lamp on the move has no place of its own to go by */
+    #else
+    vMat.w *= lampOn(M[3].xz); if (abs(aMat.y - 1.0) < 0.5 && lampOld(M[3].xz)) vMat.y = 2.0;
+    #endif
+  }
+  vUv = aUv; vObj = position; vObjN = normal.xyz; vSeed = hash12(floor(M[3].xz * 7.0));
   if (aUv.z > 0.25) { // a licence plate: one of 32, eight in a row (cars/parts.js); a car on the move keeps its own by its paint
     #ifdef MOVING
     float k = floor(hash12(tint.rg * 91.7 + tint.b * 13.1) * 32.0);
@@ -65,7 +72,7 @@ void main() {
   else if (kind == ${KIND.FABRIC}) { float w = sin(vObj.x * 900.0) * sin(vObj.y * 900.0); c *= 0.86 + 0.22 * n1 + 0.10 * w * sat(1.0 - px * 900.0); rough = 0.92; }
   else if (kind == ${KIND.SKIN}) { flag = ${FLAG.SKIN}.0; c *= 0.92 + 0.16 * n1; rough = 0.55; }
   else if (kind == ${KIND.LIGHT}) { oaux = aux * 24.0; rough = 0.3; }
-  else if (kind == ${KIND.LAMP}) { metal = 0.0; if (aux > 0.0) { const vec3 T[6] = vec3[6](${[...KELVIN, [1, 1, 1]].map(c => `vec3(${c.map(v => (v / Math.max(...c)).toFixed(4)).join(', ')})`).join(', ')}); int t = min(int(vMat.y + 0.5), 5); c = t > 4 ? c : mix(c, T[t], sat(aux * 8.0)); oaux = min(aux * aux * ${(50000 * LUX).toFixed(4)} / max(lum(c), 0.02), 60.0); } } // glass of a street lamp: aux is the root of its brightness, 1 = 50,000 candela per square metre, metal the number of its colour
+  else if (kind == ${KIND.LAMP}) { metal = 0.0; if (aux > 0.0) { const vec3 T[6] = vec3[6](${[...KELVIN, [1, 1, 1]].map(c => `vec3(${c.map(v => (v / Math.max(...c)).toFixed(4)).join(', ')})`).join(', ')}); int t = int(vMat.y + 0.5); if (t < 5) c = mix(c, T[t], sat(aux * 8.0)); else if (t == 7) c *= vec3(1.0, 0.86, 0.66); oaux = min(aux * aux * ${(50000 * LUX).toFixed(4)} / (t > 5 ? 1.0 : max(lum(c), 0.02)), 60.0); } } // glass of a street lamp: aux is the root of its brightness, 1 = 50,000 candela per square metre, metal the number of its colour (5: its own). 6 and 7: a surface under the white or warm lamps of its own room; the brightness is then that of something white there
   else if (kind == ${KIND.SCREEN}) { vec3 s = signLamps(vUv.xy, int(vTint.r + 0.5), aux); c = c * s.x + vec3(0.004); oaux = s.x > 0.004 ? s.y : 0.0; rough = 0.12; } // rows of lamps behind a dark pane; tint.r is the number of the text
   else if (kind == ${KIND.LEAF}) { flag = ${FLAG.FOLIAGE}.0; oaux = aux; c *= 0.8 + 0.4 * n1; rough = 0.55; }
   else if (kind == ${KIND.CONCRETE}) { c *= 0.80 + 0.26 * n1 + 0.16 * (n2 - 0.5) * fine; c *= 1.0 - 0.18 * sat(1.0 - up) * smoothstep(0.35, 0.8, vnoise(vec2(q.x * 6.0 + q.z * 6.0, q.y * 0.7))); rough = 0.93; }
