@@ -8,8 +8,13 @@ export const tidy = s => { const t = (s ?? '').toString().replace(/\s+/g, ' ').t
 export const tally = (list, f = x => x) => { const m = new Map(); for (const q of list) { const k = f(q); m.set(k, (m.get(k) || 0) + 1); } return new Map([...m].sort((a, b) => b[1] - a[1])); };
 export const most = (list, w = () => 1) => { const m = new Map(); for (const q of list) if (q[0] !== null && q[0] !== undefined) m.set(q[0], (m.get(q[0]) || 0) + w(q)); let best = null, n = -1; for (const [k, v] of m) if (v > n) { best = k; n = v; } return best; };
 
-// ---- places. Everything is handed over in the frame of the laser scan: the city's own maps lie 1.0 m west and 0.5 m north of it, OpenStreetMap 0.1 m east (tools/data/align.mjs measured both at Lombard Street).
-export const SHIFT = { city: [1, 0.5], osm: [-0.125, 0], none: [0, 0] };
+// ---- places. Everything is handed over in the frame of the laser scan. Public maps lie beside it by up to 1.7 m, each by its own amount, because each went through another datum conversion; tools/data/offsets.mjs measures them.
+export const SHIFT = {
+  city: [-0.55, -0.6], // lot lines, centre lines, the old curb map and everything drawn on them (addresses, census blocks, parks): one frame to 2 cm, against curb steps in the laser at 14 places
+  curb: [0, 0], // the digital curb lies on the real curbs as it is
+  outlines: [1, 0.5], // house outlines; the shift the first area was built with. Elsewhere 1.0 to 1.3 east and 0 to 0.4 south fits best, 0.5 east in the Mission
+  osm: [-0.125, 0], none: [0, 0],
+};
 export const place = (lon, lat, s = SHIFT.city) => { const p = toLocal(+lon, +lat); return [r2(p[0] + s[0]), r2(p[1] + s[1])]; };
 export const area2 = r => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1]; return a; };
 export const inRing = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
