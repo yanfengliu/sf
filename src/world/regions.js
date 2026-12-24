@@ -1,5 +1,6 @@
 // What people working on a region add by hand: regions/<region>/houses.js, landmarks.js, trees.js … (regions/README.md says what goes into each file).
 // A missing file means nothing to add. A broken one is reported and left out, so it never stops the city.
+import { GONE } from './assets/landmarks/replaced.js';
 const FILES = {
   houses: import.meta.glob('../../regions/*/houses.js'),
   landmarks: import.meta.glob('../../regions/*/landmarks.js'),
@@ -14,7 +15,7 @@ const S = 64, key = (x, z) => Math.floor(x / S) * 4096 + Math.floor(z / S);
 const inside = (r, u, v) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > v) !== (r[j][1] > v) && u < (r[j][0] - r[i][0]) * (v - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 // -> mark(record): changes a house record where a region has something to say about it. An entry belongs to the house whose outline contains `at`.
 export async function handmade() {
-  const cells = new Map(), used = new Set(); let n = 0; for (const { region, value } of await collect('houses')) { if (!Array.isArray(value)) { warn(`${region}/houses.js`, 'must export a list'); continue; } value.forEach((e, i) => { if (!Number.isFinite(e?.at?.[0]) || !Number.isFinite(e.at[1])) return warn(`${region}/houses.js`, `entry ${i} has no place (at: [x, z])`); const k = key(...e.at), o = { ...e, region, where: `${region}/houses.js, ${e.name ?? 'entry ' + i}` }; (cells.get(k) ?? cells.set(k, []).get(k)).push(o); n++; }); }
+  const cells = new Map(), used = new Set(); let n = 0; const put = (at, e) => { const k = key(...at); (cells.get(k) ?? cells.set(k, []).get(k)).push(e); n++; }; for (const at of GONE) put(at, { at, gone: true, where: 'landmarks/replaced.js' }); for (const { region, value } of await collect('houses')) { if (!Array.isArray(value)) { warn(`${region}/houses.js`, 'must export a list'); continue; } value.forEach((e, i) => { if (!Number.isFinite(e?.at?.[0]) || !Number.isFinite(e.at[1])) return warn(`${region}/houses.js`, `entry ${i} has no place (at: [x, z])`); put(e.at, { ...e, region, where: `${region}/houses.js, ${e.name ?? 'entry ' + i}` }); }); }
   const mark = r => {
     if (!n) return r; let R = 0; for (const p of r.ring) R = Math.max(R, Math.hypot(p[0], p[1])); const [X, Z] = r.o, c = Math.cos(r.a), s = Math.sin(r.a);
     for (let a = Math.floor((X - R) / S); a <= Math.floor((X + R) / S); a++) for (let b = Math.floor((Z - R) / S); b <= Math.floor((Z + R) / S); b++) for (const e of cells.get(a * 4096 + b) ?? []) {

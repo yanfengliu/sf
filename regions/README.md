@@ -32,7 +32,7 @@ export default [
 ];
 ```
 
-`at` is any place inside the outline of the house, x east and z south in metres, as `node tools/trace.mjs house <x> <z>` finds it. A building that is measured to be right in its rules needs no entry.
+`at` is any place inside the outline of the house, x east and z south in metres, as `node tools/trace.mjs house <x> <z>` finds it. A building that is measured to be right in its rules needs no entry. A house that really reaches out over its plot (a canopy, a sign, a porch over the sidewalk) says so with `beyond: 6`, the metres that `trace.mjs check` then allows instead of 4.
 
 Words for `set` (all optional): `year`, `kind` (edwardian, marina, apartment, mid, slab, modern), colours in hex as paint looks in even light `wall trim sash side door gar roof tileCol timber`, `wallMat` and `sideMat` (numbers of `MAT` in `src/world/buildings/geo.js`), `brick`, `op` (window type: dh double hung, cas casement, sl sliding, fx fixed), `winW winH sillH gap` (window size and spacing in metres), `fh gh` (height of upper floors and of the ground floor), `cornice` (bracket, dentil, plain, tile, step, mold, coping, eave), `parapet`, `balcony` (bars, solid, glass), `escape` (fire escape), `entryArch`, `bays` (0 none), `board`, `shop`, `curtain` (glass front). `src/world/buildings/style.js` shows what each does.
 
@@ -51,6 +51,18 @@ export default ctx => {
 ```
 
 Take away the house the rules put there with `{ at, gone: true }` in `houses.js`. Examples: `src/world/assets/landmarks/churches.js`, `towers.js`, `coit.js`. Read `context.js` and `mesh.js` there first. What already stands (Coit Tower, Transamerica Pyramid, Saints Peter and Paul, Grace Cathedral, Ghirardelli Square, the bridges, Alcatraz and the tallest towers) stays in the shared files until its region takes it over.
+
+What a landmark shines with after dark is declared beside its geometry, in world coordinates; it comes on with the street lamps and costs nothing by day:
+
+```js
+ctx.flood([x, y, z], [tx, ty, tz], { cd: 40000, tone: 0, wide: 0.2 });   // a floodlight and the spot it points at; wide = half its opening (tangent)
+ctx.glow([x, y, z], { cd: 200, tone: 3, reach: 12, seen: 0.15 });        // a lamp in a lantern, a belfry or a loggia; seen = radius of the bulb if one can look into it
+ctx.beacon([x, y, z], { cd: 32, every: 0 });                             // only seen itself: red lamps on towers; every = seconds between two flashes
+ctx.lamp('lamp_dragon', x, y, z, yaw);                                   // a street lamp of a kind from src/world/things/lamps.job.js, its light only
+ctx.rope([x0, y0, z0], [x1, y1, z1], 0, 60, { every: 0.3, still: true }); // a string of bulbs from foot to top, candelas per metre
+```
+
+`tone` is 0 warm white (3000 K), 1 neutral (4000 K), 2 sodium orange, 3 bulb (2700 K), 4 white, or `[r, g, b]`. Floodlights throw no shadows, so put them where nothing stands in their way. A floodlit wall looks right at 6 to 12 cd/m², a clock face at 60, a lit sign at 150 to 300; far more burns out to white. For windows, `win({ …, lit: 0.3 })` in `styles.js` is the share that is lit: above 0 floor by floor as in offices, below 0 room by room as in flats and hotels. Surfaces that shine by themselves take `ex` in `G.use`: 30 to 40 reads as a lit wall. Look at it with `?t=22`.
 
 ## trees.js
 
