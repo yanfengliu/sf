@@ -5,6 +5,9 @@ import { ground, houses } from './shores.js';
 import { HERO, EXT } from './places.js';
 import { distances } from './clear.js';
 import { assemble, wear } from './assets/folk/assemble.js';
+import { grow } from './ground/grow.js';
+import { Lay } from './ground/lay.js';
+import { boxOf } from './sheets.js';
 
 const JOBS = {
   plain: items => items,
@@ -21,6 +24,8 @@ const JOBS = {
     items.forEach((it, k) => { const { position: p, normal, aG, aT, index } = it.data, P = p.array, I = index.array; out.position.set(P, v * 3); out.normal.set(normal.array, v * 4); out.aG.set(aG.array, v * 4); out.aT.set(aT.array, v * 4); for (let j = 0; j < I.length; j++) out.index[f + j] = I[j] + v; start[k] = f; count[k] = it.keep ?? I.length; f += I.length; v += P.length / 3; });
     return { ...out, start, count, ball, hero, outer, steps };
   },
+  // The streets of one sheet of the map, grown from the facts about them, and the ground's triangles in buckets for asking heights.
+  sheet([it], path) { const box = boxOf(path.split('/')[1]), { lay, say, ...out } = grow(Object.fromEntries(Object.entries(it.data).map(([k, v]) => [k, v.array])), box), { P, I, K, x0, z0, cell, W, H, first, list } = new Lay(lay.P, lay.I, lay.K, box); return { ...out, say, lay: { P, I, K, x0, z0, cell, W, H, first, list } }; },
   // Trees grown beforehand: the numbers and shoots of each, and all their wood in one buffer, three pieces to a tree (near, middle, far).
   grown(items) {
     const trees = [], wood = []; for (const it of items) { if (!it.id) { wood.push(it.data); continue; } const { data, ...t } = it; trees.push({ ...t, data: data.shoots.array.slice() }); } const start = new Uint32Array(wood.length), count = new Uint32Array(wood.length); let nv = 0, ni = 0; wood.forEach((d, i) => { start[i] = ni; ni += count[i] = d.index.array.length; nv += d.position.array.length / 3; });
@@ -37,5 +42,5 @@ const JOBS = {
 void GROUND;
 const buffers = (o, out = new Set()) => { if (ArrayBuffer.isView(o)) out.add(o.buffer); else if (o instanceof ImageBitmap) out.add(o); else if (o && typeof o === 'object') for (const k in o) buffers(o[k], out); return out; };
 onmessage = async ({ data: { id, name, job, args } }) => {
-  try { if (!name) { const out = await (await import('./models.js')).MODELS[job](args); postMessage({ id, out }, [...buffers(out)]); return; } const r = await fetch('/world/' + name); if (job === 'picture') { const out = !r.ok || !/image/.test(r.headers.get('content-type') || '') ? null : await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', imageOrientation: 'flipY' }); postMessage({ id, out }, out ? [out] : []); return; } if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error(`${name} is missing: run its script in tools/bake`); const out = await JOBS[job](await unpack(await r.arrayBuffer())); postMessage({ id, out }, [...buffers(out)]); } catch (e) { postMessage({ id, error: String(e?.stack || e) }); }
+  try { if (!name) { const out = await (await import('./models.js')).MODELS[job](args); postMessage({ id, out }, [...buffers(out)]); return; } const r = await fetch('/world/' + name); if (job === 'picture') { const out = !r.ok || !/image/.test(r.headers.get('content-type') || '') ? null : await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', imageOrientation: 'flipY' }); postMessage({ id, out }, out ? [out] : []); return; } if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error(`${name} is missing: run its script in tools/bake`); const out = await JOBS[job](await unpack(await r.arrayBuffer()), name); postMessage({ id, out }, [...buffers(out)]); } catch (e) { postMessage({ id, error: String(e?.stack || e) }); }
 };

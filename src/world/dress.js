@@ -14,7 +14,7 @@ export class Dresser {
   update(dt, clock) { for (const t of this.ticks) t.update(dt, clock); }
 }
 
-export async function trees(sf, engine) { const [{ buildTrees }, data] = await Promise.all([code('trees'), load('trees.bin')]); return buildTrees(engine, data, { groundAt: sf.groundAt, paved: (x, z) => { let n = 0; for (let k = 0; k < 6; k++) { const q = sf.grid.kind(x + Math.cos(k * 1.047) * 0.8, z + Math.sin(k * 1.047) * 0.8); if (q === GROUND.WALK || q === GROUND.DRIVE) n++; } return n > 3; } }); }
+export async function trees(sf, engine) { const [{ buildTrees }, data] = await Promise.all([code('trees'), load('trees.bin')]); return buildTrees(engine, data, { groundAt: sf.groundAt, coarse: sf.coarse, paved: (x, z) => { let n = 0; for (let k = 0; k < 6; k++) { const q = sf.grid.kind(x + Math.cos(k * 1.047) * 0.8, z + Math.sin(k * 1.047) * 0.8); if (q === GROUND.WALK || q === GROUND.DRIVE) n++; } return n > 3; } }); }
 // What grows in each bed of the crooked block. Where bushes stand and how much soil shows was read off an overhead photograph, the colours off pictures taken in early summer.
 // bare: share of open soil. flowers: how often each colour comes up; every bush has one colour and neighbours tend to share it.
 const heads = (flowers, bare = 0.40, more = {}) => ({ flowers, bare, ...more }), BEDS = {
@@ -37,6 +37,6 @@ export async function landmarks(sf, engine) { const m = await code('landmarks'),
 export async function waterfront(sf, engine) { const m = await code('waterfront'), w = m.buildWaterfront(engine); return w; }
 export async function boats(sf, engine) { const m = await code('waterfront'); return m.placeBoats(engine); }
 
-export async function parked(sf, engine) { const [{ Parked }, { prepareCars }, data] = await Promise.all([code('parked'), code('cars'), load('parked.bin')]); await prepareCars(); return new Parked(engine, data[0], sf.groundAt); }
+export async function parked(sf, engine) { const [{ Parked }, { prepareCars }, data] = await Promise.all([code('parked'), code('cars'), load('parked.bin')]); await prepareCars(); return new Parked(engine, data[0], sf.groundAt, sf.coarse); }
 export { cars, objects } from './objects.js';
 export { traffic, people, prepareCableCars } from './life/index.js';

@@ -3,9 +3,10 @@ import { Engine } from './engine/renderer.js';
 import { Bounce, APPLY } from './engine/bounce.js';
 import { ahead, record } from './engine/shaders.js';
 import { early, load, picture, diary } from './world/load.js';
-import { roads as curbs } from './world/city.js';
+import { roads as curbs, openFar } from './world/city.js';
 import { Photos } from './world/photos.js';
 import { Terrain } from './world/terrain.js';
+import { Sheets } from './world/ground/sheets.js';
 import { gridOf, heightIn } from './world/heights.js';
 import { Town } from './world/town/index.js';
 import { buildStreets } from './world/streets.js';
@@ -31,7 +32,7 @@ const skip = new Set((Q.get('skip') || '').split(',')), first = VIEWS[Q.get('vie
 
 // Everything the city is made of starts on its way at once, before anything else is done, in the order in which it is needed. Files are unpacked and models built by helpers off the main thread.
 const town = new Town(), homes = new Houses({ x: first.at[0], z: first.at[1], y: first.y, h: first.h ?? 1.7, zoom: zoomOf(first.fov) });
-const file = { shaders: load('shaders.bin').catch(() => null), decals: Q.has('prepare') ? null : load('decals.bin').catch(() => null), lee: Q.has('prepare') ? null : load('lee.bin').catch(() => null), streets: load('streets.bin', 'streets'), land: load('land.bin', 'land'), lines: load('lines.bin'), buildings: load('buildings.bin'), tone: load('tone.bin'), roads: load('roads.bin', 'roads') };
+const file = { shaders: load('shaders.bin').catch(() => null), decals: Q.has('prepare') ? null : load('decals.bin').catch(() => null), lee: Q.has('prepare') ? null : load('lee.bin').catch(() => null), streets: load('streets.bin', 'streets'), land: load('land.bin', 'land'), lines: load('lines.bin'), sheets: load('sheets/all.bin'), buildings: load('buildings.bin'), tone: load('tone.bin'), roads: load('roads.bin', 'roads') };
 for (const [n, job] of [['dress.bin'], ['trees.bin'], ['bay.bin', 'bay'], ['parked.bin'], ['folk/cast.bin', 'cast'], ['folk/moves.bin'], ['grown.bin', 'grown'], ['photos.bin', 'photos'], ['clear.bin', 'clear']]) early(n, job); dress.fetchCode();
 const image = Object.fromEntries(['soft.avif', 'ground-road.webp', 'ground-walk.webp', 'ground-kind.webp'].map(n => [n.split('.')[0], picture(n)]));
 const texture = sf.texture = (b, { srgb = true, aniso = 16, wrap = THREE.ClampToEdgeWrapping } = {}) => { if (!b) return null; const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = aniso; t.wrapS = t.wrapT = wrap; t.needsUpdate = true; return spend(t); };
@@ -41,7 +42,7 @@ const PARTS = ['shores', 'landmarks', 'waterfront', 'boats', 'trees', 'gardens',
 const breathe = () => new Promise(r => setTimeout(r, 0)), mark = async n => { lap[n] = Math.round(performance.now() - t0); steps++; sf.engine?.send(); if (STILL) return; bar.querySelector('b').style.width = Math.min(100, Math.round(steps / TOTAL * 100)) + '%'; await breathe(); };
 if (STILL) bar.remove(); else { const get = () => fetch('/stamp.txt', { cache: 'no-store' }).then(r => r.ok && !/html/.test(r.headers.get('content-type') || '') ? r.text() : null).catch(() => null), chip = document.getElementById('fresh'), go = () => location.reload(); chip.onclick = go; addEventListener('keydown', ev => { if (ev.code === 'KeyR' && chip.classList.contains('on') && !ev.ctrlKey && !ev.metaKey) go(); }); get().then(v0 => v0 && setInterval(async () => { const v = await get(); if (v && v !== v0) chip.classList.add('on'); }, 6000)); }
 
-const LATER = /-turn/; // shaders nobody needs for the first picture
+const LATER = /-turn|^grown/; // shaders nobody needs for the first picture: dissolves, and the streets beyond the detailed blocks, which load by sheet once it stands
 async function start() {
   if (Q.get('shaders') === 'record') sf.shaders = record();
   const want = k => !skip.has(k), e = new Engine(canvas, { shadowSize: 3072 }), programs = (e.send(), Q.has('shaders')) ? null : file.shaders.then(l => { if (l) { sf.programs = ahead(e, l[0], n => !LATER.test(n)); sf.rest = () => ahead(e, l[0], n => LATER.test(n)).done; } }); e.resize(innerWidth, innerHeight, STILL ? 1 : Math.min(devicePixelRatio, 2)); const glow = new Bounce(e, { box: EXT }); if (!Q.has('flat')) e.setBounce(glow, APPLY); e.compile(); sf.photos = new Photos(e, texture); await mark('engine');
@@ -57,8 +58,9 @@ async function start() {
   const plan = file.lines.then(([{ lines }]) => { sf.info = lines; }), alone = ALONE.map(k => part(k, k === 'objects' ? plan : null));
   const [land, streets, , [{ list: records }], [tone], ...maps] = await Promise.all([file.land, file.streets, plan, file.buildings, file.tone, image['ground-road'], image['ground-walk'], image['ground-kind']]); await mark('ground files');
   sf.houses = records; sf.solids = new Solids(records); sf.pick(buildingFinder(sf)); sf.grid = gridOf(streets.hero); sf.outer = gridOf(streets.outer); sf.steps = gridOf(streets.steps); // the ground meshes as they are drawn, then the survey
-  sf.groundAt = (x, z) => x > -9600 && z > -3600 && x < 5760 && z < 11760 ? sf.grid.at(x, z) ?? sf.outer.at(x, z) ?? Math.max(0.95, heightIn(x > -229 && x < 359 && z > -359 && z < 199 ? land.near : land.city, x, z)) : Math.max(0.95, D.shores?.at(x, z) ?? 0);
-  sf.streets = buildStreets(e, streets, sf.info, tone, maps.map((b, i) => texture(b, { srgb: false, aniso: i < 2 ? 8 : 4 }))); sf.terrain = new Terrain(e, land); sf.water = buildWater(e);
+  sf.coarse = (x, z) => heightIn(land.city, x, z); // cars, trees and houses give their exact height above this one
+  sf.groundAt = (x, z) => x > -9600 && z > -3600 && x < 5760 && z < 11760 ? sf.grid.at(x, z) ?? sf.outer.at(x, z) ?? sf.sheets.at(x, z) ?? Math.max(0.95, heightIn(x > -229 && x < 359 && z > -359 && z < 199 ? land.near : land.city, x, z)) : Math.max(0.95, D.shores?.at(x, z) ?? 0);
+  sf.streets = buildStreets(e, streets, sf.info, tone, maps.map((b, i) => texture(b, { srgb: false, aniso: i < 2 ? 8 : 4 }))); { const [all] = await file.sheets; openFar(all); sf.terrain = new Terrain(e, land); sf.sheets = new Sheets(e, sf.terrain, all.names); } sf.water = buildWater(e);
   runtime(sf, e, { views: VIEWS, still: STILL }); sf.setTime(+(Q.get('t') || 10.4), +(Q.get('day') || 179)); // late June, mid-morning: the sun reaches both sides of the block and the hydrangeas are out
   sf.setView(first); await mark('ground');
   // Then all the rest side by side, each part as soon as what it needs is there. The riders of the cable cars wait for the cars.
