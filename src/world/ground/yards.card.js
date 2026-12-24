@@ -8,7 +8,7 @@ import { H, LAYERS, SOFT, STONE, TONE, W } from './yards.js';
 const BANK = 255, WHERE = 256 * LAYERS, HAND = WHERE + Math.ceil(GRID.cols * GRID.rows / 24), COLS = 6, TW = W / 4, TH = H / 4, BELOW = TW * TH / W, lin = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 // Which surface of surfaces.js a stone is made of, in the order of STONES (made.js), and how much of its own colours it shows.
 const LAYER = [[SURF.CONCRETE, 1], [SURF.CONCRETE, 0.35], [SURF.CLAY, 1], [SURF.CONCRETE, 0.8], [SURF.SLAB, 0.8], [SURF.PAINTED, 0.5], [SURF.ASPHALT, 1], [SURF.GRAVEL, 1], [SURF.STUCCO, 0.6], [SURF.SOIL, 1], [SURF.MULCH, 1], [SURF.GRASS, 1], [SURF.PAINTED, 0.5], [SURF.STUCCO, 0.5]];
-export const paving = { tPave: { value: null }, tYard: { value: null }, uTune: { value: new THREE.Vector4(0.76, 0.62, 0.92, 1) } };
+export const paving = { tPave: { value: null }, tYard: { value: null } };
 let table = null, room = 0;
 function rows(n) { if (table && n <= room) return table; const a = new Float32Array(COLS * (HAND + n) * 4), t = new THREE.DataTexture(a, COLS, HAND + n, THREE.RGBAFormat, THREE.FloatType); if (table) { a.set(table.subarray(0, Math.min(a.length, table.length))); paving.tPave.value.dispose(); } else a.fill(-1, WHERE * COLS * 4, HAND * COLS * 4); t.needsUpdate = true; paving.tPave.value = t; room = n; return table = a; }
 // Every look of a paving that somebody chose by hand, in the order of their numbers.
@@ -42,7 +42,6 @@ export class Yards {
 export const YARD = /* glsl */`
 #define PAVE_HAND ${HAND}
 uniform highp sampler2D tPave; uniform highp usampler2DArray tYard;
-uniform vec4 uTune;
 float dryness(float a, float b, float c) { return smoothstep(0.56, 0.80, a * 0.6 + b * 0.4 + 0.22 * (c - 0.5)); } /* of a lawn: noise of 9 m, 1.7 m and 0.35 m */
 float coverAt(int kind, float a, float b) { float n = a * 0.62 + b * 0.38; return kind == 10 ? smoothstep(0.40, 0.50, n) : kind == 9 ? 0.6 * smoothstep(0.58, 0.70, n) : 0.0; } /* how much of a bed or of bare soil low plants have covered */
 vec2 ragged(vec2 p) { return vec2(vnoise(p * 2.9) - 0.5, vnoise(p * 2.9 + 31.0) - 0.5) * 0.9 + vec2(vnoise(p * 9.0) - 0.5, vnoise(p * 38.0) - 0.5) * 0.5; } /* streets.js writes this out, because it needs the same noise elsewhere */
