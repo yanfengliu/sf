@@ -1,0 +1,12 @@
+// How light the decks are, from the aerial photo: three values across the road at every station. Dark asphalt, pale concrete, patches and new layers show up; cars do not, because the middle of what lies within 14 m along the lane counts.
+import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url)), sharp = createRequire(ROOT + 'package.json')('sharp'), lin = Float32Array.from({ length: 256 }, (_, v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+export class Air {
+  async open() { const f = path.join(ROOT, 'data/work/raster/naip_city'), B = JSON.parse(fs.readFileSync(f + '.json')), r = await sharp(f + '.png', { limitInputPixels: false }).removeAlpha().raw().toBuffer({ resolveWithObject: true }); this.d = r.data; this.W = r.info.width; this.H = r.info.height; this.x0 = B.x0 + 0.55; this.z0 = B.z0; this.res = (B.x1 - B.x0) / this.W; return this; }
+  // Light of a place, read between four pixels; NaN outside or where something green covers it.
+  at(x, z) { const fx = (x - this.x0) / this.res - 0.5, fz = (z - this.z0) / this.res - 0.5, i = Math.floor(fx), k = Math.floor(fz); if (i < 0 || k < 0 || i > this.W - 2 || k > this.H - 2) return NaN; const u = fx - i, w = fz - k; let R = 0, G = 0, B = 0; for (const [a, b, t] of [[0, 0, (1 - u) * (1 - w)], [1, 0, u * (1 - w)], [0, 1, (1 - u) * w], [1, 1, u * w]]) { const q = ((k + b) * this.W + i + a) * 3; R += lin[this.d[q]] * t; G += lin[this.d[q + 1]] * t; B += lin[this.d[q + 2]] * t; } if ((2 * G - R - B) / (R + G + B + 0.02) > 0.12) return NaN; return 0.2126 * R + 0.7152 * G + 0.0722 * B; }
+}
+// Reads a road: r has x, z every 4 m and its edge lines. Gives { tone: three rows of values }.
+export function tone(air, r, L, EVERY = 4) {
+  const n = r.n, out = [0, 1, 2].map(() => new Float64Array(n).fill(NaN)); for (let i = 0; i < n; i++) { const a = r.ends[0][i], b = r.ends[1][i], w = b - a, p = L.at(i * EVERY); for (let q = 0; q < 3; q++) { const l = a + w * (q + 0.5) / 3, v = []; for (let d = -14; d <= 14; d += 2) { const s = i * EVERY + d; if (s < 0 || s > (n - 1) * EVERY) continue; const c = L.at(s), o = air.at(c.x - c.uz * l, c.z + c.ux * l); if (!Number.isNaN(o)) v.push(o); } void p; if (v.length > 5) { v.sort((x, y) => x - y); out[q][i] = v[Math.floor(v.length * 0.6)]; } } } return out;
+}

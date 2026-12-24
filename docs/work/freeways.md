@@ -1,0 +1,34 @@
+# Freeways, ramps, viaducts
+
+Owner: `freeways` (`src/world/freeways/**`, `tools/bake/freeways.mjs`, `tools/bake/freeways/**`, this page).
+
+## What stands
+
+- 147 roads, 138 km: US-101, I-280, I-80 with the approach to the Bay Bridge, the Central Freeway, Presidio Parkway, CA-1, all ramps. The whole recipe is one file of 0.38 MB (`public/world/freeways.bin`), the page grows it in about a second in a helper (41 MB on the graphics card, all of it in full detail at every distance, so nothing ever changes with distance).
+- Decks with the true heights and cross slopes of the 2023 laser scan, painted lines read from the scan's brightness (edge lines, dashes, dots, exit lanes; the left edge of a one-way road is yellow), joints, tar in the cracks, tones from the aerial photographs.
+- Viaducts in the manner of their decade, after the National Bridge Inventory: mint steel girders on square steel columns (Bayshore Viaduct and old Central Freeway, 1955), dark girders on round beige columns (Central Freeway, 2005), hollow concrete boxes (I-280, I-80 of 2008), the double deck of I-280 with the lower road hung between the columns, slabs and tee beams. Parapets have the sections measured in the scan, the old ones carry a pipe on posts.
+- Walls that hold a slope back, walls that hold the road up, sound walls: told from the height of the wall and of the ground behind it.
+- A mask that makes the ground give way where a road lies on it (`hole.js`).
+
+## How it is made
+
+| stage | what it finds out |
+|---|---|
+| `scan.mjs`, `points.mjs` | laser points along all freeways and bridges |
+| `levels.mjs`, `level.mjs`, `ridge.mjs` | the height of every road, also under other decks |
+| `roads.mjs`, `marks.mjs`, `lanes.mjs`, `gore.mjs` | painted lines, lanes, tips of the ramps |
+| `edges.mjs` | where every road ends on both sides, and how |
+| `recipe.mjs` | all of that at one station every 4 m; roads hidden under another deck |
+| `bents.mjs` | what make every viaduct is, and where its columns stand (searched: between the streets, evenly spaced, in line with the deck above) |
+| `gear.mjs` | posts, sign bridges and other things over the lanes, found in the scan |
+| `check.mjs` | overlaps, jumps, slopes and kinks of the whole net |
+| `../freeways.mjs` | packs the recipe |
+
+In the page: `recipe.js` opens it, `walls.js` tells what stands at the edges, `grow.js` makes decks and barriers, `under.js` girders, columns and abutments, `mask.js` the ground's mask, `deck.js` and `parts.js` the two materials, `works.js` the makes of viaducts with their parapets.
+
+## Lessons
+
+- The scan cannot see a road below another one: there the lower deck needs edges from its lines, and columns come from a rule.
+- One spot without a legal place for a column made a whole viaduct fall back to a crude rule. A forced column that costs much keeps the rest right.
+- Retaining walls are smeared over two metres in the terrain: the ground has to give way 2.2 m behind them, and a strip of our own climbs to it.
+- Straight edges stay straight in a mask of distances with one value a metre.

@@ -1,4 +1,24 @@
-// Freeways, ramps, viaducts, overpasses and elevated tracks of the whole city. Belongs to the session "freeways" (docs/work/prompt.md); until it starts, nothing is drawn here.
-// The page calls buildFreeways() once the ground stands. groundAt(x, z) is the exact ground, coarse(x, z) the 1 m height map.
-// Give back { ready } (a promise: the first picture waits for it), and if you like update(dt, clock) for what moves and find for clicks (see treeFinder in src/app/finders.js).
-export function buildFreeways() { return { ready: Promise.resolve() }; }
+import * as THREE from 'three';
+import { Tiles, release } from '../../engine/batch.js';
+import { compiled } from '../../engine/common.js';
+import { open } from './recipe.js';
+import { deckMaterial } from './deck.js';
+import { partMaterial } from './parts.js';
+import { FREE_HOLE, freeHoles, openHoles } from './hole.js';
+import { addLines, updateLines } from '../assets/landmarks/lines.js';
+
+// Freeways, ramps, viaducts, overpasses and elevated tracks of the whole city: about 140 km of road from a recipe of a third of a megabyte (tools/bake/freeways.mjs).
+// All of it is grown once by a helper and stays on the graphics card in full detail, so nothing ever changes with distance.
+const TYPE = { position: 3, normal: 4, aRoad: 3, aUv: 2, aTag: 4 };
+function geometry(o) { const g = new THREE.BufferGeometry(); for (const [k, size] of Object.entries(TYPE)) if (o[k]) g.setAttribute(k, new THREE.BufferAttribute(o[k], size, k === 'normal')); g.setIndex(new THREE.BufferAttribute(o.index, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2e4); return { geo: release(g), start: o.start, count: o.count }; }
+export function buildFreeways(engine) {
+  const F = { recipe: null, stats: {}, meshes: {}, hole: { FREE_HOLE, freeHoles } };
+  F.ready = new Promise((ok, no) => { const t0 = performance.now(), w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.onerror = e => no(new Error('freeways: ' + e.message)); w.onmessage = ({ data }) => { w.terminate(); if (data.error) no(new Error(data.error)); else { F.stats.grown = Math.round(performance.now() - t0); ok(data); } }; w.postMessage({ url: new URL('world/freeways.bin', document.baseURI).href }); }).then(async ({ G, items }) => {
+    F.recipe = open(items); const deck = deckMaterial(engine, G.table), part = partMaterial(engine); await compiled(engine.r, deck.main, deck.shadow, part.main, part.shadow);
+    for (const [k, mat] of [['deck', deck], ['edge', part], ['under', part], ['girder', part], ['column', part], ['end', part]]) { const o = G[k]; if (!o?.index.length) continue; F.stats[k] = { points: o.position.length / 3, triangles: o.index.length / 3, pieces: o.start.length }; F.meshes[k] = new Tiles(engine, mat, geometry(o), o.ball, { name: `freeway-${k}`, order: 1 }); }
+    // Pipes, posts and tubes: ribbons with their exact share of a pixel while they are thin, tubes from near.
+    const rods = addLines(engine, G.rods, { chunk: 300, order: 0 }); F.stats.rods = G.rods.n; (engine.sets ??= []).push({ main: cam => updateLines(rods, cam, engine.h, engine), shadow() {}, flush() {} });
+    openHoles(G.hole); F.stats.holes = G.hole.n; F.stats.ready = Math.round(performance.now()); return F;
+  });
+  return F;
+}
