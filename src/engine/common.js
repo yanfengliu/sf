@@ -26,6 +26,9 @@ uniform vec3 uSH[9];
 vec3 skyIrr(vec3 n) { vec3 e = uSH[0] * 0.282095 * 3.141593 + (uSH[1] * n.y + uSH[2] * n.z + uSH[3] * n.x) * 0.488603 * 2.094395 + (uSH[4] * n.x * n.y + uSH[5] * n.y * n.z + uSH[7] * n.x * n.z) * 1.092548 * 0.785398 + uSH[6] * 0.315392 * (3.0 * n.z * n.z - 1.0) * 0.785398 + uSH[8] * 0.546274 * (n.x * n.x - n.y * n.y) * 0.785398; return max(e, vec3(0.0)) / PI; }
 `;
 
+// How much brighter than life pictures of the night are kept, see materials.js. Several pieces of a shader may ask for it.
+export const GAIN = '#ifndef GAINED\n#define GAINED\nuniform float uGain;\n#endif\n';
+
 export const VERT_FS = /* glsl */`
 precision highp float; in vec3 position; out vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 

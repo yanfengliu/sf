@@ -1,7 +1,7 @@
 // Records every shader the page builds, near and far, into public/world/shaders.bin, so that the page can ask for all of them at once when it opens (src/engine/shaders.js).
 //   node tools/shaders.mjs [address of the page]
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { chromium } from 'playwright'; import { pack } from './bake/pack.mjs'; import { VIEWS } from '../src/app/views.js';
-const url = process.argv[2] || 'http://localhost:5211/', OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public/world/shaders.bin');
+const url = process.argv[2] || (process.env.SF_PAGE ?? 'http://localhost:5211') + '/', OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public/world/shaders.bin');
 const b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.setDefaultTimeout(180000); p.on('pageerror', e => console.log('page:', e.message.slice(0, 400)));
 await p.goto(url + '?still=1&shaders=record'); await p.waitForFunction(() => window.sf?.soft || window.sf?.failed, null, { timeout: 170000 }); const bad = await p.evaluate(() => sf.failed ?? sf.dress.problems.join('; ')); if (bad) { console.error(bad); await b.close(); process.exit(1); }
 // Places where something is drawn that the opening view does not show: faces from close up, flowers, a cable car, the harbour, an empty sea, the sky.

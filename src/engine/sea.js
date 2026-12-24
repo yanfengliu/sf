@@ -2,7 +2,7 @@
 // A pixel of the bay covers anything from a single ripple to several waves. What the pixel resolves arrives as its normal; the rest as a spread of slopes.
 // From a low viewpoint mostly the faces that lean towards the eye are seen, which is why the sea looks darker than the sky it reflects.
 export const SEALIGHT = /* glsl */`
-uniform sampler2D tPrev; uniform float uPrevOn;
+uniform sampler2D tPrev; uniform float uPrevOn, uShift;
 float bell(float u) { float p = min(u, 1.0 - u), t = sqrt(-2.0 * log(max(p, 1e-4))), x = t - (2.30753 + 0.27061 * t) / (1.0 + t * (0.99229 + 0.04481 * t)); return u < 0.5 ? -x : x; } // uniform to normal distribution
 float shown(float mu, float dev) { float a = mu / dev, x = a * 0.70711, e = sqrt(1.0 - exp(-x * x * (1.27324 + 0.147 * x * x) / (1.0 + 0.147 * x * x))); return max(dev * exp(-0.5 * a * a) * 0.398942 + mu * (0.5 + 0.5 * sign(x) * e), 1e-3 * dev); } // mean of max(value, 0)
 // Mirror image of whatever stands above the water, found by searching the last frame along the reflected ray.
@@ -11,7 +11,7 @@ vec4 mirrored(vec3 wp, vec3 R, float Z, float ns) {
   for (int i = 0; i < 20; i++) { vec3 p = a + b * t; if (p.z > -0.2) break; vec2 uv = vec2((-p.x / p.z) * uProj.x - uProj.z, (-p.y / p.z) * uProj.y - uProj.w) * 0.5 + 0.5; if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
     float d = textureLod(tDepth, uv, 0.0).r, z = d <= 0.0 ? 1e7 : linZ(d), dz = -p.z - z; if (dz > 0.0 && dz < (t - t0) * 1.3 + 0.4 + z * 0.002) {
       float lo = t0, hi = t; for (int j = 0; j < 4; j++) { float m = 0.5 * (lo + hi); vec3 q = a + b * m; vec2 v = vec2((-q.x / q.z) * uProj.x - uProj.z, (-q.y / q.z) * uProj.y - uProj.w) * 0.5 + 0.5; float e = textureLod(tDepth, v, 0.0).r; if (e > 0.0 && -q.z > linZ(e)) { hi = m; uv = v; } else lo = m; }
-      uvec4 g = gAt(uv); if ((g.x >> 24) == 5u) return vec4(0.0); vec2 h = uv - unpackHalf2x16(g.z), e = min(h, 1.0 - h); return vec4(min(textureLod(tPrev, h, 0.0).rgb, vec3(30.0)), uPrevOn * sat(min(e.x, e.y) * 24.0)); }
+      uvec4 g = gAt(uv); if ((g.x >> 24) == 5u) return vec4(0.0); vec2 h = uv - unpackHalf2x16(g.z), e = min(h, 1.0 - h); return vec4(min(textureLod(tPrev, h, 0.0).rgb * uShift, vec3(30.0)), uPrevOn * sat(min(e.x, e.y) * 24.0)); }
     t0 = t; t *= k; }
   return vec4(0.0); }
 vec3 seaLight(vec3 wp, vec3 V, vec3 N, float s, float foam, vec3 body, float sh, float Z, float ns) {

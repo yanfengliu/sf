@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AFAR } from './afar.js';
+import { frame } from './materials.js';
 
 // Four stable cascades in one depth atlas. The nearest is drawn every frame. The others take turns, whichever is most out of date, so no frame pays for all of them.
 export const SHADOW = AFAR + /* glsl */`
@@ -33,7 +34,7 @@ export class Shadows {
     this.r = renderer; this.size = size; const N = size * 2;
     this.rt = new THREE.WebGLRenderTarget(N, N, { depthBuffer: true, format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.rt.depthTexture = new THREE.DepthTexture(N, N, THREE.FloatType); this.rt.depthTexture.minFilter = this.rt.depthTexture.magFilter = THREE.NearestFilter;
-    this.radii = [11, 42, 150, 520]; this.period = [0, 1 / 60, 1 / 22, 1 / 4]; this.last = [-9, -9, -9, -9]; this.cams = this.radii.map(() => new THREE.OrthographicCamera());
+    this.radii = [11, 42, 150, 520]; this.period = [0, 1 / 60, 1 / 22, 1 / 4]; this.last = [-9, -9, -9, -9]; this.cams = this.radii.map(() => new THREE.OrthographicCamera()); this.lamp = new THREE.PerspectiveCamera(); this.lamp.left = -49; this.lamp.right = 49; this.cams.push(this.lamp); // the fifth looks from a street lamp (lamps.shadows.js); left and right say how fine its pictures are, as with the others
     this.uniforms = { tShadow: { value: this.rt.depthTexture }, uShM: { value: this.radii.map(() => new THREE.Matrix4()) }, uShP: { value: this.radii.map(() => new THREE.Vector4()) }, uShC: { value: this.radii.map(() => new THREE.Vector2(0.5, 0.5)) }, uShOn: { value: 1 }, ...far };
     this.lastSun = new THREE.Vector3(); this.centers = this.radii.map(() => new THREE.Vector3(1e9, 0, 0)); this.force = true;
   }
@@ -45,7 +46,7 @@ export class Shadows {
     const oldClear = r.autoClear; r.autoClear = false; this.time = time; const want = this.radii.map((R, c) => camera.position.clone().addScaledVector(fwd, R * (c === 3 ? 0.55 : 0.8))), all = moved || invalidate || this.force;
     // How far out of date each cascade is, by age and by how far the view has moved since. At 120 frames a second one of the outer three is drawn per frame, at 60 two.
     const late = this.radii.map((R, c) => Math.max((time - this.last[c]) / (this.period[c] || 1e-9), this.centers[c].distanceTo(want[c]) / (R * 0.05))), turn = [0, ...[1, 2, 3].filter(c => late[c] > 0.9).sort((a, b) => late[b] - late[a]).slice(0, dt > 0.0125 ? 2 : 1)];
-    for (let c = 0; c < 4; c++) {
+    frame.uBeam.value.set(L.x, L.y, L.z, 0); for (let c = 0; c < 4; c++) {
       if (!all && !turn.includes(c)) continue; const R = this.radii[c], tx = 2 * R / this.size, ctr = want[c]; this.centers[c].copy(ctr); this.last[c] = time;
       const a = Math.round(ctr.dot(X) / tx) * tx, b = Math.round(ctr.dot(Y) / tx) * tx, d = ctr.dot(L), back = c === 3 ? 2600 : 900, range = back + R + (c === 3 ? 1500 : 500);
       const cam = this.cams[c]; cam.left = -R; cam.right = R; cam.top = R; cam.bottom = -R; cam.near = 0; cam.far = range;

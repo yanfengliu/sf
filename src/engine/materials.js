@@ -2,17 +2,21 @@ import * as THREE from 'three';
 import { COMMON } from './common.js';
 
 // Uniforms every world material shares, updated once a frame.
+// uSunDir: where the sun is, also below the horizon. uLightDir: what casts the shadows, the sun or at night the moon. uNight: 0 by day, 1 once the sun stands five degrees below the horizon. uDusk: height of the sun in degrees.
+// uBeam: whence the light comes whose shadows are being drawn, a direction (w 0) or a place (w 1). Shaders that turn something towards the light when it casts its shadow ask toLight().
+// uGain: pictures of the night are kept brighter than they are (Sky.gain). Light from uSunCol, uSH, the sky and its pictures has it already, the light pass gives it to aux. Only what is drawn forward and shines by itself multiplies its light with it.
 export const frame = {
   uTime: { value: 0 }, uPrevTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uCurVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() },
-  uWind: { value: new THREE.Vector4(0.86, 0.5, 1.0, 0) }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uNight: { value: 0 }, uMipBias: { value: -0.5 }, uFrameNo: { value: 0 },
+  uWind: { value: new THREE.Vector4(0.86, 0.5, 1.0, 0) }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uLightDir: { value: new THREE.Vector3(0, 1, 0) }, uNight: { value: 0 }, uDusk: { value: 90 }, uGain: { value: 1 }, uBeam: { value: new THREE.Vector4(0, 1, 0, 0) }, uMipBias: { value: -0.5 }, uFrameNo: { value: 0 },
 };
-export const FLAG = { DEFAULT: 0, FOLIAGE: 1, GLASS: 2, PAINT: 3, SKIN: 4, WATER: 5, SHADED: 6, HAIR: 7, EYE: 8, CLOTH: 9 }; // SHADED: aux is the share of sunlight that small ledges drawn on the surface let through
+export const FLAG = { DEFAULT: 0, FOLIAGE: 1, GLASS: 2, PAINT: 3, SKIN: 4, WATER: 5, SHADED: 6, HAIR: 7, EYE: 8, CLOTH: 9, ROOM: 10 }; // SHADED: aux is the share of sunlight that small ledges drawn on the surface let through. ROOM: inside a house, aux is all of its light but the sun's
 export const GVERT = /* glsl */`${COMMON}
 uniform mat4 projectionMatrix, viewMatrix, modelMatrix, uCurVP, uPrevVP; uniform vec3 uCam; uniform float uTime, uPrevTime; uniform vec4 uWind;
 #ifndef SHADOW
 out vec4 vCur, vPrv; out vec3 vWorld; out vec3 vN;
 void emit(vec3 w, vec3 pw, vec3 n) { vWorld = w; vN = n; vCur = uCurVP * vec4(w, 1.0); vPrv = uPrevVP * vec4(pw, 1.0); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }
 #else
+uniform vec4 uBeam; vec3 toLight(vec3 p) { return uBeam.w > 0.5 ? normalize(uBeam.xyz - p) : uBeam.xyz; }
 void emit(vec3 w, vec3 pw, vec3 n) { gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }
 #endif
 `;

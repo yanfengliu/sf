@@ -2,14 +2,15 @@ import * as THREE from 'three';
 import { gMaterial, FLAG } from '../engine/materials.js';
 import { COMMON } from '../engine/common.js';
 import { VIEW } from '../engine/renderer.js';
-import { SKY_SAMPLE, AERIAL } from '../engine/sky.js';
+import { SKY_SAMPLE, AERIAL, LUX } from '../engine/sky.js';
+import { KELVIN, PHOTOCELL } from '../engine/lamps.table.js';
 import { SHADOW } from '../engine/shadows.js';
 import { KIND } from './kit.js';
 import { decalTexture } from './decals.js';
 import { aim, sees, merge, layoutOf, release, Group, CopyData, COPIES, EXT } from '../engine/batch.js';
 
 // Material for everything built with the kit. Surface kind picks the finish; noise is in object space so it sticks to moving things.
-const VERT = /* glsl */`
+const VERT = /* glsl */`${PHOTOCELL}
 in vec3 position; in vec4 normal; in vec4 aCol; in vec4 aMat; in vec3 aUv;
 #ifdef INSTANCED
 ${COPIES}
@@ -33,7 +34,7 @@ void main() {
 #endif
   vFade = tint.a; vec3 w = (M * vec4(position, 1.0)).xyz, n = normalize(mat3(M) * normal.xyz);
 #ifndef SHADOW
-  vCol = aCol; vTint = tint; vMat = aMat; vUv = aUv; vObj = position; vObjN = normal.xyz; vSeed = hash12(floor(M[3].xz * 7.0));
+  vCol = aCol; vTint = tint; vMat = aMat; if (abs(aMat.z - ${KIND.LAMP}.0) < 0.5) { vMat.w *= lampOn(M[3].xz); if (abs(aMat.y - 1.0) < 0.5 && lampOld(M[3].xz)) vMat.y = 2.0; } vUv = aUv; vObj = position; vObjN = normal.xyz; vSeed = hash12(floor(M[3].xz * 7.0));
   if (aUv.z > 0.25) { // a licence plate: one of 32, eight in a row (cars/parts.js); a car on the move keeps its own by its paint
     #ifdef MOVING
     float k = floor(hash12(tint.rg * 91.7 + tint.b * 13.1) * 32.0);
@@ -62,6 +63,7 @@ void main() {
   else if (kind == ${KIND.FABRIC}) { float w = sin(vObj.x * 900.0) * sin(vObj.y * 900.0); c *= 0.86 + 0.22 * n1 + 0.10 * w * sat(1.0 - px * 900.0); rough = 0.92; }
   else if (kind == ${KIND.SKIN}) { flag = ${FLAG.SKIN}.0; c *= 0.92 + 0.16 * n1; rough = 0.55; }
   else if (kind == ${KIND.LIGHT}) { oaux = aux * 24.0; rough = 0.3; }
+  else if (kind == ${KIND.LAMP}) { metal = 0.0; if (aux > 0.0) { const vec3 T[6] = vec3[6](${[...KELVIN, [1, 1, 1]].map(c => `vec3(${c.map(v => (v / Math.max(...c)).toFixed(4)).join(', ')})`).join(', ')}); int t = min(int(vMat.y + 0.5), 5); c = t > 4 ? c : mix(c, T[t], sat(aux * 8.0)); oaux = min(aux * aux * ${(50000 * LUX).toFixed(4)} / max(lum(c), 0.02), 60.0); } } // glass of a street lamp: aux is the root of its brightness, 1 = 50,000 candela per square metre, metal the number of its colour
   else if (kind == ${KIND.LEAF}) { flag = ${FLAG.FOLIAGE}.0; oaux = aux; c *= 0.8 + 0.4 * n1; rough = 0.55; }
   else if (kind == ${KIND.CONCRETE}) { c *= 0.80 + 0.26 * n1 + 0.16 * (n2 - 0.5) * fine; c *= 1.0 - 0.18 * sat(1.0 - up) * smoothstep(0.35, 0.8, vnoise(vec2(q.x * 6.0 + q.z * 6.0, q.y * 0.7))); rough = 0.93; }
   else if (kind == ${KIND.INTERIOR}) { ao = 0.24; }
@@ -118,7 +120,7 @@ class Shelf {
     for (const s of sets) { s.shelf = this; s.base = n; n += s.n; s.solid = s.lods.map(l => id(solid, l.geo)); s.cast = s.lods.map((l, i) => l.shadow === false ? -1 : s.solid[i]); s.pane = s.lods.map(l => l.glass ? id(glass, l.glass) : -1); if (!s.moving && !s.loose) { let a = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = 0; i < s.n; i++) for (let k = 0; k < 3; k++) { const v = s.c[i * 4 + k], r = s.c[i * 4 + 3]; a[k] = Math.min(a[k], v - r); a[k + 3] = Math.max(a[k + 3], v + r); } s.ball = [(a[0] + a[3]) / 2, (a[1] + a[4]) / 2, (a[2] + a[5]) / 2, Math.hypot(a[3] - a[0], a[4] - a[1], a[5] - a[2]) / 2]; } }
     this.data = new CopyData(n, this.moving); const own = { tCopy: this.data.uniform }, group = (scene, g, m, name) => new Group(engine, scene, g.geo, m, g, { uniforms: own, name });
     const S = merge([...solid.keys()]); this.view = group(engine.opaque, S, mat.main, mat.main.name); this.casts = engine.shadows.cams.map((_, i) => group(engine.casters, S, mat.shadow, mat.shadow.name + i)); release(S.geo); if (glass.size) { const G = merge([...glass.keys()]); this.panes = group(engine.forward, G, glassMaterial(engine, inst), 'glass'); release(G.geo); }
-    for (const s of sets) s.lods = null; // merged by now
+    if (this.moving) for (const g of this.casts) g.moves = true; for (const s of sets) s.lods = null; // merged by now
   }
   send() { if (!this.stale) return; this.stale = false; const D = this.data; for (const s of this.sets) for (let i = 0; i < s.n; i++) { const k = s.base + i; D.set(k, s.M, i * 16); D.tint(k, s.T, i * 4); if (s.P) D.was(k, s.P, i * 16); } D.send(); }
   main(cam) {
@@ -141,16 +143,19 @@ class Shelf {
   }
 }
 class Shelves {
-  constructor(engine) { this.engine = engine; this.bins = new Map(); this.done = []; (engine.sets ??= []).push(this); }
+  constructor(engine) { this.engine = engine; this.bins = new Map(); this.done = []; this.moves = 'some'; (engine.sets ??= []).push(this); }
   add(set) { const { mat, geo } = set.lods[0], k = mat.main.id + layoutOf(geo); if (!this.bins.has(k)) this.bins.set(k, []); this.bins.get(k).push(set); }
   flush() { if (!this.bins.size) return; const bins = [...this.bins.values()]; this.bins.clear(); for (const sets of bins) { const live = sets.filter(s => s.n); if (live.length) this.done.push(new Shelf(this.engine, live[0].lods[0].mat, live)); } }
   main(cam) { this.flush(); for (const s of this.done) s.main(cam); }
-  shadow(cam, eye) { this.flush(); for (const s of this.done) s.shadow(cam, eye); }
+  movers(f) { for (const s of this.done) if (s.moving) for (const t of s.sets) for (let i = 0; i < t.n; i++) if (t.c[i * 4 + 3] > 0) f(t.c[i * 4], t.c[i * 4 + 1], t.c[i * 4 + 2], t.c[i * 4 + 3]); }
+  // what: 'still' or 'moving' for only that half, see lamps.shadows.js.
+  shadow(cam, eye, what) { this.flush(); for (const s of this.done) if (!what || s.moving === (what === 'moving')) s.shadow(cam, eye); }
 }
 const all = new WeakMap(), shelves = engine => { let s = all.get(engine); if (!s) all.set(engine, s = new Shelves(engine)); return s; };
-// A single object that moves: remembers last frame's matrix so motion vectors are right.
-export function mover(engine, geo, { glass = null, tint = [1, 1, 1] } = {}) {
+// A single object that moves: remembers last frame's matrix so motion vectors are right. still: it is set down once, so street lamps may keep its shadow.
+export function mover(engine, geo, { glass = null, tint = [1, 1, 1], still = false } = {}) {
   const m = assetMaterial(), o = new THREE.Mesh(geo, m.main), s = new THREE.Mesh(geo, m.shadow), g = glass && new THREE.Mesh(glass, glassMaterial(engine)), prev = new THREE.Matrix4(); const t = new THREE.Vector4(...tint, 1);
   const hook = (mesh, mat) => { mesh.onBeforeRender = () => { mat.uniforms.uPrevModel.value = prev; mat.uniforms.uTint.value = t; mat.uniformsNeedUpdate = true; }; }; hook(o, m.main); hook(s, m.shadow); for (const x of [o, s, g]) if (x) { x.matrixAutoUpdate = false; x.frustumCulled = true; } engine.opaque.add(o); engine.casters.add(s); if (g) engine.forward.add(g); let first = true;
+  if (!still) { if (!geo.boundingSphere) geo.computeBoundingSphere(); const b = geo.boundingSphere, c = new THREE.Vector3(); s.moves = true; (engine.sets ??= []).push({ moves: true, main() {}, shadow() {}, movers(f) { if (s.visible && !first) { c.copy(b.center).applyMatrix4(s.matrixWorld); f(c.x, c.y, c.z, b.radius); } } }); }
   return { mesh: o, prev, setMatrix(M, dt) { if (first || dt === 0) prev.copy(M); else prev.copy(o.matrixWorld); first = false; for (const x of [o, s, g]) if (x) { x.matrix.copy(M); x.matrixWorld.copy(M); } }, set visible(v) { for (const x of [o, s, g]) if (x) x.visible = v; } };
 }

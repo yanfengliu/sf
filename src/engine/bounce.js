@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Pass, rt, SHLIGHT } from './common.js';
+import { Pass, rt, SHLIGHT, GAIN } from './common.js';
 import { frame } from './materials.js';
 
 // Light that arrives by way of other surfaces, and how much sky each place can see.
@@ -34,15 +34,15 @@ void surfaceAt(vec3 q, vec3 d, out vec3 n, out vec3 alb) {
 }
 `;
 const LAYERS = [0.7, 3, 7, 13, 22, 38], COLS = 3, ROWS = 2;
-export const PROBES = /* glsl */`
-uniform sampler2D tP0, tP1, tP2; uniform vec3 uPN; uniform float uPOn; // cells east, cells south, spacing
+export const PROBES = GAIN + /* glsl */`
+uniform sampler2D tP0, tP1, tP2; uniform vec3 uPN; uniform float uPOn, uLevel; // cells east, cells south, spacing. uLevel: how the daylight of this moment compares with that in which the probes were worked out
 void probe(vec3 p, out vec4 v, out vec4 b, out vec4 d) { // everything weighted by validity, which ends up in b.a
   const float H[6] = float[6](${LAYERS.map(v => v.toFixed(1)).join(', ')}); vec2 g = clamp((p.xz - uBox.xy) / uPN.z, vec2(0.5), uPN.xy - 0.5), A = 1.0 / (uPN.xy * vec2(${COLS}.0, ${ROWS}.0)); float h = p.y - groundY(p.xz); int k = 0; for (int i = 0; i < 4; i++) if (h > H[i + 1]) k = i + 1; float f = sat((h - H[k]) / (H[k + 1] - H[k]));
   vec2 u0 = (vec2(k % ${COLS}, k / ${COLS}) * uPN.xy + g) * A, u1 = (vec2((k + 1) % ${COLS}, (k + 1) / ${COLS}) * uPN.xy + g) * A; v = mix(textureLod(tP0, u0, 0.0), textureLod(tP0, u1, 0.0), f); b = mix(textureLod(tP1, u0, 0.0), textureLod(tP1, u1, 0.0), f); d = mix(textureLod(tP2, u0, 0.0), textureLod(tP2, u1, 0.0), f); }
 // Sky seen (for a surface facing n, as a share of what an open place would see) and reflected light, already divided by pi.
 void probeLight(vec3 p, vec3 n, out float sky, out vec3 lit, out float open, out float ok) {
   vec4 v, b, d; probe(p, v, b, d); float w = b.a; ok = smoothstep(0.02, 0.2, w); w = 1.0 / max(w, 1e-3); v *= w; b *= w; d *= w;
-  sky = sat((v.x + 0.6667 * dot(v.yzw, n)) / max(0.5 + 0.5 * n.y, 0.12)); lit = b.rgb * max(0.0, 1.0 + 0.6667 * dot(d.xyz, n)); open = d.w; }
+  sky = sat((v.x + 0.6667 * dot(v.yzw, n)) / max(0.5 + 0.5 * n.y, 0.12)); lit = b.rgb * uGain * uLevel * max(0.0, 1.0 + 0.6667 * dot(d.xyz, n)); open = d.w; }
 `;
 const DIRS = 96, PER = 12;
 
@@ -52,15 +52,15 @@ export class Bounce {
     const [x0, z0, x1, z1] = box, w = x1 - x0, h = z1 - z0, W = Math.ceil(w / texel), H = Math.ceil(h / texel), nx = Math.ceil(w / space), nz = Math.ceil(h / space); this.e = engine; this.size = [W, H]; this.box = box;
     const tG = new THREE.DataTexture(new Uint16Array(nx * nz * 4), nx * 2, nz * 2, THREE.RedFormat, THREE.HalfFloatType); tG.minFilter = tG.magFilter = THREE.LinearFilter; tG.needsUpdate = true; const near = { filter: THREE.NearestFilter, type: THREE.FloatType };
     this.top = rt(W, H); this.topC = rt(W, H, { type: THREE.UnsignedByteType }); this.sunH = rt(W, H, { ...near, format: THREE.RGFormat }); const P = () => { const t = rt(nx * COLS, nz * ROWS, { count: 3 }); return t; }; this.vol = [P(), P()]; this.cur = 0; this.N = [nx, nz];
-    this.u = { tTop: { value: this.top.texture }, tTopC: { value: this.topC.texture }, tSunH: { value: this.sunH.texture }, tPG: { value: tG }, uBox: { value: new THREE.Vector4(x0, z0, w, h) }, uTopY: { value: new THREE.Vector3(1e3, 1e3, 0) }, uPN: { value: new THREE.Vector3(nx, nz, space) }, tP0: { value: null }, tP1: { value: null }, tP2: { value: null }, uPOn: { value: 0 } };
+    this.u = { tTop: { value: this.top.texture }, tTopC: { value: this.topC.texture }, tSunH: { value: this.sunH.texture }, tPG: { value: tG }, uBox: { value: new THREE.Vector4(x0, z0, w, h) }, uTopY: { value: new THREE.Vector3(1e3, 1e3, 0) }, uPN: { value: new THREE.Vector3(nx, nz, space) }, tP0: { value: null }, tP1: { value: null }, tP2: { value: null }, uPOn: { value: 0 }, uLevel: { value: 1 } }; this.was = 1; this.sum = 0;
     const dirs = new Float32Array(DIRS * 4); for (let i = 0; i < DIRS; i++) { const y = 1 - 2 * (i + 0.5) / DIRS, r = Math.sqrt(1 - y * y), a = i * 2.399963; dirs.set([Math.cos(a) * r, y, Math.sin(a) * r, 0], ((i * 37) % DIRS) * 4); } // each slice gets directions from all round
     const tD = new THREE.DataTexture(dirs, DIRS, 1, THREE.RGBAFormat, THREE.FloatType); tD.needsUpdate = true;
     const depth = { tD0: { value: null }, tG: { value: null }, uCamY: { value: 0 }, uRange: { value: 1 }, uTree: { value: 0 }, tOld: { value: null } };
     this.pTop = new Pass(`uniform sampler2D tD0, tOld; uniform float uCamY, uRange, uTree; out vec4 o; void main() { ivec2 p = ivec2(gl_FragCoord.xy); float y = uCamY - (1.0 - texelFetch(tD0, p, 0).r) * uRange; if (y > 230.0) y = -1e4; if (uTree > 0.5) { vec4 b = texelFetch(tOld, p, 0); o = vec4(b.r, max(y, b.r), b.b, 1.0); } else o = vec4(max(y, 0.95), max(y, 0.95), y, 1.0); }`, depth, { name: 'top height' });
     this.pTopC = new Pass(`uniform highp usampler2D tG; out vec4 o; void main() { uint q = texelFetch(tG, ivec2(gl_FragCoord.xy), 0).r; o = vec4(q == 0u ? vec3(0.14, 0.21, 0.20) : vec3(q & 255u, (q >> 8) & 255u, (q >> 16) & 255u) / 255.0, 1.0); }`, { tG: depth.tG }, { name: 'top colour' });
     this.pSun = new Pass(HEIGHTS.replace('tSunH, ', '') .replace(/float sunAtPoint[^\n]*\n/, '') + /* glsl */`in vec2 vUv; out vec4 o; uniform vec3 uSunL;
-      void main() { vec2 p = vec2(uBox.x + vUv.x * uBox.z, uBox.y + (1.0 - vUv.y) * uBox.w), d = normalize(uSunL.xz + 1e-6); float k = max(uSunL.y, 0.01) / max(length(uSunL.xz), 1e-4), t = 0.7, a = -1e4, b = -1e4; for (int i = 0; i < 110; i++) { vec2 q = p + d * t; if (insideBox(q, 1.0) <= 0.0) break; vec2 h = textureLod(tTop, cellMid(q), 0.0).rg; a = max(a, h.x - t * k); if (h.y > h.x + 0.3) b = max(b, h.y - t * k); if (max(uTopY.x, uTopY.y) - t * k < min(a, b)) break; t += max(0.55, t * 0.018); } o = vec4(a, b, 0.0, 1.0); }`, { ...this.u, uSunL: frame.uSunDir }, { name: 'sun height' });
-    const sky = { ...engine.skyU, ...engine.ambient };
+      void main() { vec2 p = vec2(uBox.x + vUv.x * uBox.z, uBox.y + (1.0 - vUv.y) * uBox.w), d = normalize(uSunL.xz + 1e-6); float k = max(uSunL.y, 0.01) / max(length(uSunL.xz), 1e-4), t = 0.7, a = -1e4, b = -1e4; for (int i = 0; i < 110; i++) { vec2 q = p + d * t; if (insideBox(q, 1.0) <= 0.0) break; vec2 h = textureLod(tTop, cellMid(q), 0.0).rg; a = max(a, h.x - t * k); if (h.y > h.x + 0.3) b = max(b, h.y - t * k); if (max(uTopY.x, uTopY.y) - t * k < min(a, b)) break; t += max(0.55, t * 0.018); } o = vec4(a, b, 0.0, 1.0); }`, { ...this.u, uSunL: engine.skyU.uSun }, { name: 'sun height' });
+    const sky = { ...engine.skyU, ...engine.ambient, ...engine.plain, uGain: { value: 1 } }; // probes keep light as it is, the gain of the night is added where they are read
     this.pProbe = new Pass(HEIGHTS + PROBES + SHLIGHT + /* glsl */`
       in vec2 vUv; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; uniform sampler2D tD; uniform float uFrom, uAgain; uniform vec3 uSun, uSunCol;
       void main() {
@@ -91,9 +91,10 @@ export class Bounce {
   // The sun has moved: work out everything again, a slice per frame, and swap when it is complete.
   relight(now = 0) { if (!this.ready) return; this.job = { step: 0 }; if (now) this.e.sky.update(); for (let i = 0; i < now * DIRS / PER; i++) this.advance(); }
   advance() {
-    const j = this.job; if (!j) return; const r = this.e.r, n = DIRS / PER; if (j.step === 0) { frame.uSunDir.value.copy(this.e.sky.sun); this.pSun.render(r, this.sunH); } const round = Math.floor(j.step / n), k = j.step % n;
+    const P = this.e.plain, L = c => 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z, day = L(P.uSunCol.value) * Math.max(P.uSun.value.y, 0) + L(P.uSH.value[0]) * 0.886 + 1e-9; this.u.uLevel.value = Math.min(day / this.was, 8);
+    const j = this.job; if (!j) return; const r = this.e.r, n = DIRS / PER; if (j.step === 0) this.pSun.render(r, this.sunH); const round = Math.floor(j.step / n), k = j.step % n;
     if (k === 0) { r.setRenderTarget(this.work); r.setClearColor(0, 0); r.clear(true, false, false); } const u = this.pProbe.uniforms; u.uFrom.value = k * PER; u.uAgain.value = round || (this.u.uPOn.value ? 1 : 0); this.pProbe.render(r, this.work);
-    if (k === n - 1) { this.cur ^= 1; const v = this.vol[this.cur], d = this.pDone.uniforms; [d.tA.value, d.tB.value, d.tC.value] = this.work.textures; this.pDone.render(r, v); [this.u.tP0.value, this.u.tP1.value, this.u.tP2.value] = v.textures; this.u.uPOn.value = 1; } j.step++; if (j.step >= n * 3) this.job = null; r.setRenderTarget(null);
+    this.sum = (k ? this.sum : 0) + day / n; if (k === n - 1) { this.was = this.sum; this.u.uLevel.value = Math.min(day / this.was, 8); this.cur ^= 1; const v = this.vol[this.cur], d = this.pDone.uniforms; [d.tA.value, d.tB.value, d.tC.value] = this.work.textures; this.pDone.render(r, v); [this.u.tP0.value, this.u.tP1.value, this.u.tP2.value] = v.textures; this.u.uPOn.value = 1; } j.step++; if (j.step >= n * 3) this.job = null; r.setRenderTarget(null);
   }
 }
 // What the lighting pass adds. Beyond the mapped area: an average street.

@@ -39,46 +39,57 @@ void aerial(vec3 cam, vec3 dir, float dist, out vec3 ins, out vec3 tr) {
 `;
 const half = (h) => { const s = h >> 15 ? -1 : 1, e = (h >> 10) & 31, f = h & 1023; return e === 0 ? s * f * 2 ** -24 : e === 31 ? 0 : s * (1 + f / 1024) * 2 ** (e - 15); };
 
+// One lux, and one candela per square metre, in the engine's unit: a white wall in the noon sun is 5.7 here and about 33,000 candela per square metre in life.
+export const LUX = 5.72 / 33400;
 const TINT = [1.75, 1.38, 1.10]; // 1.35 times the model: on flat ground in clear weather the sun gives six to seven times the light of the sky, the model alone over nine times
 export class Sky {
   constructor(renderer) {
     this.r = renderer; this.sun = new THREE.Vector3(0, 1, 0); this.E = 20; // solar irradiance in scene units
-    this.mie = 6; this.mieH = 0.9; this.dirty = true;
+    // sun: where the sun stands, also below the horizon. light: what casts the shadows, the sun or later the moon; every shader knows it as uSun. moon: direction, share of the sun's strength.
+    // gain: pictures are kept in numbers of limited fineness, and a street at night is ten thousand times darker than by day. So all light is multiplied by this before it is written, and the exposure knows about it.
+    this.light = new THREE.Vector3(0, 1, 0); this.moon = { dir: new THREE.Vector3(0, -1, 0), share: 0 }; this.gain = 1;
+    this.mie = 6; this.mieH = 0.9; this.glow = 0.005; this.dirty = true; // glow: candela per square metre overhead that come from the city itself
     const f = { type: THREE.HalfFloatType };
     this.tT = rt(256, 64, f); this.tM = rt(32, 32, f); this.tS = rt(384, 192, f); this.tS.texture.wrapS = THREE.RepeatWrapping;
     this.env = rt(512, 256, { mips: true }); this.env.texture.wrapS = THREE.RepeatWrapping;
-    const u = this.u = { uMie: { value: 1 }, uMieH: { value: 1.2 }, uSun: { value: this.sun }, tTr: { value: this.tT.texture }, tMs: { value: this.tM.texture }, tSky: { value: this.tS.texture }, uSunE: { value: this.E }, uSunCol: { value: new THREE.Vector3() }, uAlt: { value: 0.08 }, uTime: { value: 0 }, uCloud: { value: 0.12 }, uCloudAt: { value: new THREE.Vector2(130, -340) } };
+    const u = this.u = { uMie: { value: 1 }, uMieH: { value: 1.2 }, uSun: { value: this.light }, tTr: { value: this.tT.texture }, tMs: { value: this.tM.texture }, tSky: { value: this.tS.texture }, uSunE: { value: this.E }, uSunCol: { value: new THREE.Vector3() }, uAlt: { value: 0.08 }, uTime: { value: 0 }, uCloud: { value: 0.12 }, uCloudAt: { value: new THREE.Vector2(130, -340) }, uSkyA: { value: new THREE.Vector4(1, 0, 0, 1) }, uSkyB: { value: new THREE.Vector4(1, 0, 0, 0) }, uGlow: { value: new THREE.Vector3() }, uTurn: { value: new THREE.Vector2(1, 0) } };
     this.pT = new Pass(ATMOS + `in vec2 vUv; out vec4 o; void main() { float H = sqrt(RT*RT-RG*RG), rho = H * vUv.y, r = sqrt(rho*rho+RG*RG), a = RT - r, b = rho + H, d = a + vUv.x * (b - a), mu = d == 0.0 ? 1.0 : clamp((H*H - rho*rho - d*d) / (2.0*r*d), -1.0, 1.0);
       vec3 tau = vec3(0); float L = max(0.0, raySphere(r, mu, RT).y); for (int i = 0; i < 48; i++) { float t = (float(i) + 0.5) / 48.0 * L; float rr = sqrt(r*r + t*t + 2.0*r*mu*t); vec3 a1, e, m; medium(rr - RG, a1, m, e); tau += e * L / 48.0; } o = vec4(exp(-tau), 1.0); }`, u, { name: 'transmittance' });
     this.pM = new Pass(ATMOS + `in vec2 vUv; out vec4 o; uniform sampler2D tTr; void main() { float mus = vUv.x * 2.0 - 1.0, r = RG + 0.01 + vUv.y * (RT - RG - 0.02); vec3 L2 = vec3(0), F = vec3(0); vec3 sd = vec3(sqrt(max(0.0, 1.0-mus*mus)), mus, 0.0);
       for (int i = 0; i < 64; i++) { float ct = 1.0 - 2.0 * (float(i) + 0.5) / 64.0, st = sqrt(1.0 - ct*ct), ph = 2.399963 * float(i); vec3 d = vec3(st*cos(ph), ct, st*sin(ph)); vec2 g = raySphere(r, d.y, RG), tp = raySphere(r, d.y, RT); bool hit = g.x > 0.0; float D = hit ? g.x : tp.y; vec3 T = vec3(1), l = vec3(0), f = vec3(0);
         for (int k = 0; k < 20; k++) { float dt = D / 20.0, t = (float(k) + 0.3) * dt; vec3 p = vec3(0, r, 0) + d * t; float rr = length(p); vec3 sR, ex; vec3 sM; medium(rr - RG, sR, sM, ex); vec3 sc = sR + sM, Tr = exp(-ex * dt); float ms = dot(p / rr, sd); vec2 gg = raySphere(rr, ms, RG); vec3 ts = gg.x > 0.0 ? vec3(0) : textureLod(tTr, trUV(rr, ms), 0.0).rgb; vec3 S = sc * ts / (4.0*PI); l += T * (S - S*Tr) / max(ex, 1e-7); f += T * (sc - sc*Tr) / max(ex, 1e-7); T *= Tr; }
         if (hit) { vec3 p = vec3(0, r, 0) + d * D; vec3 n = normalize(p); float ms = dot(n, sd); l += T * textureLod(tTr, trUV(RG, ms), 0.0).rgb * max(ms, 0.0) * 0.18 / PI; } L2 += l / 64.0; F += f / 64.0; } o = vec4(L2 / (1.0 - F), 1.0); }`, u, { name: 'multiscatter' });
-    this.pS = new Pass(ATMOS + `in vec2 vUv; out vec4 o; uniform sampler2D tTr, tMs; uniform vec3 uSun; uniform float uAlt; void main() { float a = vUv.y * 2.0 - 1.0, el = sign(a) * a * a * PI * 0.5, az = vUv.x * 2.0 * PI; float se = uSun.y; vec3 s = vec3(sqrt(max(0.0, 1.0 - se*se)), se, 0.0), d = vec3(cos(el)*cos(az), sin(el), cos(el)*sin(az)); float r = RG + uAlt; vec2 g = raySphere(r, d.y, RG), tp = raySphere(r, d.y, RT); bool hit = g.x > 0.0; float D = hit ? g.x : tp.y, c = dot(d, s); vec3 T = vec3(1), l = vec3(0); float tPrev = 0.0;
+    this.pS = new Pass(ATMOS + `in vec2 vUv; out vec4 o; uniform sampler2D tTr, tMs; uniform float uAlt; uniform vec4 uSkyA, uSkyB; uniform vec3 uGlow; uniform vec2 uTurn; // uSkyA, uSkyB: where sun and moon stand, seen from the azimuth of uSun, and their strength. uGlow: the city's own light in the haze overhead. uTurn: cosine and sine of that azimuth
+      vec3 scatter(vec3 d, vec3 s) { float r = RG + uAlt; vec2 g = raySphere(r, d.y, RG), tp = raySphere(r, d.y, RT); bool hit = g.x > 0.0; float D = hit ? g.x : tp.y, c = dot(d, s); vec3 T = vec3(1), l = vec3(0); float tPrev = 0.0;
         for (int k = 0; k < 40; k++) { float x = (float(k) + 1.0) / 40.0, t1 = D * x * x, dt = t1 - tPrev, t = tPrev + dt * 0.4; tPrev = t1; vec3 p = vec3(0, r, 0) + d * t; float rr = length(p); vec3 sR, ex; vec3 sM; medium(rr - RG, sR, sM, ex); vec3 Tr = exp(-ex * dt); float ms = dot(p / rr, s); vec2 gg = raySphere(rr, ms, RG); vec3 ts = gg.x > 0.0 ? vec3(0) : textureLod(tTr, trUV(rr, ms), 0.0).rgb; vec3 m = textureLod(tMs, vec2(ms * 0.5 + 0.5, (rr - RG) / (RT - RG)), 0.0).rgb; vec3 S = ts * (sR * phR(c) + sM * phM(c)) + m * (sR + sM); l += T * (S - S*Tr) / max(ex, 1e-7); T *= Tr; }
-        if (hit) { float ms = s.y; l += T * textureLod(tTr, trUV(RG, ms), 0.0).rgb * max(ms, 0.0) * 0.06 / PI; } o = vec4(l, 1.0); }`, u, { name: 'skyview' });
+        if (hit) { float ms = s.y; l += T * textureLod(tTr, trUV(RG, ms), 0.0).rgb * max(ms, 0.0) * 0.06 / PI; } return l; }
+      void main() { float a = vUv.y * 2.0 - 1.0, el = sign(a) * a * a * PI * 0.5, az = vUv.x * 2.0 * PI; vec3 d = vec3(cos(el)*cos(az), sin(el), cos(el)*sin(az)), l = vec3(0.0); if (uSkyA.w > 0.0) l += scatter(d, uSkyA.xyz) * uSkyA.w; if (uSkyB.w > 0.0) l += scatter(d, uSkyB.xyz) * uSkyB.w;
+        if (uGlow.g > 0.0) { vec2 h = vec2(d.x * uTurn.x - d.z * uTurn.y, d.x * uTurn.y + d.z * uTurn.x); float up = max(d.y, 0.0), town = 0.5 + 0.5 * dot(h, vec2(0.80, 0.60)); l += uGlow * (0.62 + 0.38 * town + (4.6 * exp(-up / 0.075) + 1.6 * exp(-up / 0.28)) * (0.22 + 0.78 * town * town)); } // brightest low over downtown and Oakland, darkest over the ocean
+        o = vec4(l, 1.0); }`, u, { name: 'skyview' });
     this.CLOUDS = CLOUDS;
     this.pE = new Pass(SKY_SAMPLE + CLOUDS + `in vec2 vUv; out vec4 o; void main() { float az = vUv.x * 2.0 * PI, el = (vUv.y - 0.5) * PI; vec3 d = vec3(cos(el)*cos(az), sin(el), cos(el)*sin(az)); vec3 c = skyRadiance(vec3(d.x, max(d.y, 0.004), d.z)); if (d.y > 0.0) c = clouds(c, d); o = vec4(c, 1.0); }`, u, { name: 'env' });
-    this.sh = Array.from({ length: 9 }, () => new THREE.Vector3()); this.sunCol = u.uSunCol.value; this.haze = { uHazeR: { value: new THREE.Vector4() }, uHazeM: { value: new THREE.Vector4() }, uHazeAmb: { value: new THREE.Vector3() }, uHazeSun: { value: new THREE.Vector3() }, uHazeDir: { value: this.sun }, uFogLayer: { value: new THREE.Vector4() } };
+    this.sh = Array.from({ length: 9 }, () => new THREE.Vector3()); this.sunCol = u.uSunCol.value; this.plain = { uSun: u.uSun, uSunCol: { value: new THREE.Vector3() }, uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) } }; /* the same light without the gain, for whoever keeps light in a texture from one frame to the next */ this.haze = { uHazeR: { value: new THREE.Vector4() }, uHazeM: { value: new THREE.Vector4() }, uHazeAmb: { value: new THREE.Vector3() }, uHazeSun: { value: new THREE.Vector3() }, uHazeDir: { value: this.light }, uFogLayer: { value: new THREE.Vector4() } };
   }
-  setSun(v) { if (this.sun.distanceToSquared(v) > 1e-10) { this.sun.copy(v); this.dirty = true; } }
+  setSun(v, moon = null) { if (this.sun.distanceToSquared(v) > 1e-10) { this.sun.copy(v); this.dirty = true; } if (moon && this.moon.dir.distanceToSquared(moon.dir) > 1e-10) { this.moon = moon; this.dirty = true; } }
   update() {
     if (!this.dirty) return; this.dirty = false; const r = this.r, u = this.u; u.uMie.value = this.mie; u.uMieH.value = this.mieH; u.uSunE.value = this.E;
+    const smooth = THREE.MathUtils.smoothstep, S = this.sun, M = this.moon, G = this.gain = 2 ** (10 * (1 - smooth(S.y, -0.13, 0.06))), byMoon = S.y < -0.07 && M.dir.y > 0.012 && M.share > 1e-9; this.light.copy(byMoon ? M.dir : S);
+    { const a0 = Math.atan2(this.light.z, this.light.x), rel = (o, v, w) => { const h = Math.hypot(v.x, v.z), a = Math.atan2(v.z, v.x) - a0; o.set(h * Math.cos(a), v.y, h * Math.sin(a), w); }; rel(u.uSkyA.value, S, S.y > -0.33 ? G : 0); rel(u.uSkyB.value, M.dir, M.dir.y > -0.1 && S.y < 0.03 ? M.share * G : 0); u.uTurn.value.set(Math.cos(a0), Math.sin(a0)); u.uGlow.value.set(1.12, 1.0, 0.86).multiplyScalar(this.glow * LUX / this.E * G * smooth(-S.y, -0.02, 0.09)); }
     this.pT.render(r, this.tT); this.pM.render(r, this.tM); this.pS.render(r, this.tS);
     // Sunlight at ground level through the transmittance table.
     const rd = (t, x, y, w = 1, h = 1) => { const b = new Uint16Array(w * h * 4); r.readRenderTargetPixels(t, x, y, w, h, b); return Float32Array.from(b, half); };
-    const RG = 6360, RT = 6460, rr = RG + 0.05, mu = this.sun.y, H = Math.sqrt(RT * RT - RG * RG), rho = Math.sqrt(rr * rr - RG * RG), d = -rr * mu + Math.sqrt(rr * rr * (mu * mu - 1) + RT * RT), a = RT - rr, x = (d - a) / (rho + H - a), y = rho / H;
-    const px = rd(this.tT, Math.min(255, Math.max(0, Math.floor(x * 256))), Math.min(63, Math.floor(y * 64))), vis = THREE.MathUtils.smoothstep(mu, -0.012, 0.006);
-    this.sunCol.set(px[0], px[1], px[2]).multiplyScalar(this.E * vis);
+    const RG = 6360, RT = 6460, rr = RG + 0.05, mu = this.light.y, H = Math.sqrt(RT * RT - RG * RG), rho = Math.sqrt(rr * rr - RG * RG), d = -rr * mu + Math.sqrt(rr * rr * (mu * mu - 1) + RT * RT), a = RT - rr, x = (d - a) / (rho + H - a), y = rho / H;
+    const px = rd(this.tT, Math.min(255, Math.max(0, Math.floor(x * 256))), Math.min(63, Math.floor(y * 64))), vis = smooth(mu, -0.012, 0.006) * (byMoon ? M.share * smooth(-S.y, 0.07, 0.12) : 1);
+    this.sunCol.set(px[0], px[1], px[2]).multiplyScalar(this.E * vis * G);
     this.pE.render(r, this.env); this.integrate(rd(this.tS, 0, 0, 384, 192));
     const amb = this.avgUp, s = 1e-3; // per metre
     this.haze.uHazeR.value.set(7.09e-3 * s, 13.76e-3 * s, 33.1e-3 * s, 8000); const m = 4.44e-3 * s * this.mie; this.haze.uHazeM.value.set(m * 0.82, m, m * 1.22, this.mieH * 1000);
-    this.haze.uHazeSun.value.copy(this.sunCol); this.haze.uHazeAmb.value.copy(amb).multiplyScalar(0.19);
+    this.haze.uHazeSun.value.copy(this.sunCol); this.haze.uHazeAmb.value.copy(amb).multiplyScalar(0.19).addScaledVector(u.uGlow.value, 7 * this.E); this.plain.uSunCol.value.copy(this.sunCol).divideScalar(G); this.sh.forEach((v, i) => this.plain.uSH.value[i].copy(v).divideScalar(G)); // haze at night is lit from below
   }
   // Light on shaded surfaces is a little warmer than the sky model alone gives: measured shade in photographs sits near 11,000 K, the model's near 14,500 K.
   // Project the sky onto order-2 spherical harmonics (irradiance form) for ambient light.
   integrate(p) {
-    const W = 384, Hh = 192, sh = this.sh, sa = Math.atan2(this.sun.z, this.sun.x); sh.forEach(v => v.set(0, 0, 0)); let E = new THREE.Vector3();
+    const W = 384, Hh = 192, sh = this.sh, sa = Math.atan2(this.light.z, this.light.x); sh.forEach(v => v.set(0, 0, 0)); let E = new THREE.Vector3();
     for (let j = Hh / 2; j < Hh; j += 2) for (let i = 0; i < W; i += 4) {
       const a = (j + 0.5) / Hh * 2 - 1, el = a * a * Math.PI / 2, a2 = (j + 2) / Hh * 2 - 1, a1 = j / Hh * 2 - 1, dO = (Math.sin(a2 * a2 * Math.PI / 2) - Math.sin(a1 * a1 * Math.PI / 2)) * (2 * Math.PI * 4 / W), az = (i + 0.5) / W * 2 * Math.PI + sa;
       const x = Math.cos(el) * Math.cos(az), y = Math.sin(el), z = Math.cos(el) * Math.sin(az), k = (j * W + i) * 4, c = [p[k], p[k + 1], p[k + 2]].map(v => v * this.E * dO), q = c.map((v, i) => v * TINT[i]);
