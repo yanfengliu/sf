@@ -162,7 +162,7 @@ export function grow(D, box, hand = null, yard = null) {
 }
 
 // The triangles sorted into tiles that are drawn or left out as a whole.
-function tiles(O, box) {
+export function tiles(O, box) {
   const nx = 10, nz = 12, w = (box[2] - box[0]) / nx, d = (box[3] - box[1]) / nz, n = O.i / 3, { P, I } = O, of = new Uint8Array(n), count = new Uint32Array(nx * nz), start = new Uint32Array(nx * nz);
   for (let t = 0; t < n; t++) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, k = clamp(Math.floor(((P[a] + P[b] + P[c]) / 3 - box[0]) / w), 0, nx - 1) + nx * clamp(Math.floor(((P[a + 2] + P[b + 2] + P[c + 2]) / 3 - box[1]) / d), 0, nz - 1); of[t] = k; count[k] += 3; }
   for (let k = 1; k < start.length; k++) start[k] = start[k - 1] + count[k - 1]; const at = start.slice(), index = new Uint32Array(n * 3), lim = new Float32Array(nx * nz * 6).map((_, i) => i % 6 < 3 ? 1e9 : -1e9);

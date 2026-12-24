@@ -5,7 +5,7 @@ import { GLYPH } from './glyphs.js';
 import { POURED, chance } from './grow.js';
 import { CROSS, LINE, MARK, PATH, RAIL, TRACK, lines, turnOf } from './facts.js';
 
-export const PAINT = { WHITE: 0, YELLOW: 1, BLACK: 2, RUBBER: 3, ON_BRICK: 4, WORN: 5, RAIL: 6 }, COVER = { MANHOLE: 0, VALVE: 1, GRATE: 2, METER: 3, VAULT: 4 }, LIFT = { patch: 0.002, slab: 0.003, cover: 0.004, paint: 0.0035 };
+export const PAINT = { WHITE: 0, YELLOW: 1, BLACK: 2, RUBBER: 3, ON_BRICK: 4, WORN: 5, RAIL: 6 }, COVER = { MANHOLE: 0, VALVE: 1, GRATE: 2, METER: 3, VAULT: 4 }, LIFT = { coat: 0.0010, patch: 0.002, slab: 0.003, cover: 0.004, paint: 0.0035 };
 const dice = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 export function flat({ laidAt, D, O, lay, box, ways, cross, curbs, axis, under, surface, beside, onCurb, WL, wref, J, PLACE, dropped }) {

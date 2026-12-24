@@ -1,0 +1,5 @@
+// Surfaces with a drawn outline (courts, playgrounds, pools) as yard.bin keeps them, and whether a place lies on one.
+import { FINE } from './yards.js';
+// The outlines of a yard.bin: { look, rings, x0, z0, x1, z1 }.
+export function coats(Y, [x0, z0]) { const out = []; let o = 0; if (Y.on) for (let i = 0; i < Y.on.length; i++) { const r = []; for (let k = 0; k < Y.on[i]; k++, o += 2) r.push([x0 + Y.op[o] / FINE, z0 + Y.op[o + 1] / FINE]); if (Y.ok[i]) { const X = r.map(p => p[0]), Z = r.map(p => p[1]); out.push({ look: Y.ok[i], rings: [r], x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }); } else out[out.length - 1]?.rings.push(r); } return out; }
+export function within(c, x, z) { if (x < c.x0 || x > c.x1 || z < c.z0 || z > c.z1) return false; let q = false; for (const r of c.rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [d, e] = r[j]; if ((b > z) !== (e > z) && x < (d - a) * (z - b) / (e - b) + a) q = !q; } return q; }

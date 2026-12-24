@@ -51,7 +51,7 @@ void main() {
 
 #ifdef GROWN
   Q = vG; QX = gX; QY = gY; QF = gF;
-  if (m == ${M.LOT}) { int r = yardAt(p, vec2(n2 - 0.5, vnoise(p * 2.9 + 31.0) - 0.5) * 0.9 + vec2(n3 - 0.5, n4 - 0.5) * 0.5, yt); if (r >= 0) { yard = pave = true; if (N.y < 0.80) { r |= 255; yt = 1.0; } /* nobody paves a steep bank */
+  if (m == ${M.LOT}) { int r = sub == 1 ? yardRow(p, int(vT.z + 0.5), yt) : yardAt(p, vec2(n2 - 0.5, vnoise(p * 2.9 + 31.0) - 0.5) * 0.9 + vec2(n3 - 0.5, n4 - 0.5) * 0.5, yt); if (r >= 0) { yard = pave = true; if (N.y < 0.80) { r |= 255; yt = 1.0; } /* nobody paves a steep bank */
     P0 = texelFetch(tPave, ivec2(0, r), 0); P1 = texelFetch(tPave, ivec2(1, r), 0); P2 = texelFetch(tPave, ivec2(2, r), 0); P3 = texelFetch(tPave, ivec2(3, r), 0); P4 = texelFetch(tPave, ivec2(4, r), 0); P5 = texelFetch(tPave, ivec2(5, r), 0);
     vec2 u = vec2(cos(P5.w), sin(P5.w)); mat2 R = mat2(u.x, -u.y, u.y, u.x); Q.xy = R * p; QX.xy = R * pX; QY.xy = R * pY; QF.xy = abs(QX.xy) + abs(QY.xy) + 1e-5;
     if (int(P3.w + 0.5) >> 3 == 6) { parking = true; yard = pave = false; m = ${M.ASPHALT}; sub = 0; } /* asphalt is the same stuff as on the streets */ } }

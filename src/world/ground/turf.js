@@ -6,7 +6,7 @@ import { DRAW_ID, EXT, Group, aim, sees } from '../../engine/batch.js';
 import { compiled } from '../../engine/common.js';
 import { boxOf } from '../sheets.js';
 import { PLACE } from './facts.js';
-import { STONE } from './yards.js';
+import { STONE } from './yards.js'; import { within } from './outlines.js';
 import { YARD, paving } from './yards.card.js';
 
 const N = 48, REACH = 22, MOST = 2600, FULL = 2.6, LAWN = STONE.names.indexOf('lawn'), NEAR = [2600, 1900, 1400], FAR = [1400, 1000, 700, 500, 350, 240, 160, 100, 60], BEND = 5, BUDGET = 90; // N x N square metres are looked after; blades to a square metre up to FULL metres away; within BEND metres blades are bent; square metres prepared in one frame
@@ -24,7 +24,7 @@ void main() {
   ivec2 q = ivec2(s % ${N}, s / ${N}), cell = uBase + (((q - uBase) % ${N}) + ${N}) % ${N}; vec2 o = vec2(cell), f = fract(hash22(o * 0.731 + 5.3) + vec2(0.7548776662, 0.5698402910) * float(b + 1)), p = o + f; gl_Position = vec4(2, 2, 2, 1); vC = vec4(0); vL = vec3(0);
   // the ground: sixteen heights to a square metre, -999 where something else than a yard lies
   vec2 u = f * 3.0; ivec2 i = min(ivec2(u), ivec2(2)); u -= vec2(i); vec4 A = texelFetch(tTurf, ivec2(q.x * 5 + i.y, q.y), 0), B = texelFetch(tTurf, ivec2(q.x * 5 + i.y + 1, q.y), 0), y = vec4(A[i.x], A[i.x + 1], B[i.x], B[i.x + 1]), w = vec4((1.0 - u.x) * (1.0 - u.y), u.x * (1.0 - u.y), (1.0 - u.x) * u.y, u.x * u.y) * step(vec4(-900.0), y);
-  float sum = w.x + w.y + w.z + w.w; if (sum < 0.02) return; vec4 v = mix(vec4(1e6), y, step(vec4(-900.0), y)); float lo = min(min(v.x, v.y), min(v.z, v.w)), hi = max(max(y.x, y.y), max(y.z, y.w)), g; vec3 N0 = vec3(0, 1, 0); if (hi - lo > 0.27) { float m = max(max(w.x, w.y), max(w.z, w.w)); g = w.x == m ? y.x : w.y == m ? y.y : w.z == m ? y.z : y.w; } else { g = dot(w, y) / sum; if (all(greaterThan(y, vec4(-900.0)))) N0 = normalize(vec3((y.x + y.z - y.y - y.w) * 1.5, 1.0, (y.x + y.y - y.z - y.w) * 1.5)); }
+  float sum = w.x + w.y + w.z + w.w; if (sum < 0.35) return; vec4 v = mix(vec4(1e6), y, step(vec4(-900.0), y)); float lo = min(min(v.x, v.y), min(v.z, v.w)), hi = max(max(y.x, y.y), max(y.z, y.w)), g; vec3 N0 = vec3(0, 1, 0); if (hi - lo > 0.27) { float m = max(max(w.x, w.y), max(w.z, w.w)); g = w.x == m ? y.x : w.y == m ? y.y : w.z == m ? y.z : y.w; } else { g = dot(w, y) / sum; if (all(greaterThan(y, vec4(-900.0)))) N0 = normalize(vec3((y.x + y.z - y.y - y.w) * 1.5, 1.0, (y.x + y.y - y.z - y.w) * 1.5)); }
   vec3 root = vec3(p.x, g, p.y), e = root - uCam; float d = length(e), want = many(d), live = sat((want - float(b)) / (0.28 * want + 1.0)) * smoothstep(0.0, 0.6, uPixel.y - texelFetch(tTurf, ivec2(q.x * 5 + 4, q.y), 0).x); if (live <= 0.0 || N0.y < 0.80) return;
   float tone; int r = yardAt(p, ragged(p), tone); int kind = r < 0 ? 0 : int(texelFetch(tPave, ivec2(3, r), 0).w + 0.5) >> 3; if (kind < ${LAWN - 2} || kind > ${LAWN}) return; vec3 col = texelFetch(tPave, ivec2(0, r), 0).rgb * tone;
   vec2 r1 = hash22(vec2(float(b) * 0.37 + 1.7, o.x * 0.13 + o.y * 0.71)), r2 = hash22(vec2(float(b) * 0.53 + 9.1, o.x * 0.57 - o.y * 0.29)); vec2 r3 = hash22(vec2(float(b) * 0.71 + 3.3, o.x * 0.37 + o.y * 0.43)); float an = r1.y * 6.2831853; vec2 dir = vec2(cos(an), sin(an)); float a0 = gust(p, uTime) + 0.35 * sin(uTime * 5.3 + r1.x * 6.28), a1 = gust(p, uPrevTime) + 0.35 * sin(uPrevTime * 5.3 + r1.x * 6.28);
@@ -68,7 +68,9 @@ export class Turf {
   // Height and lawn of one square metre. Blades grow in while `born` is less than a moment ago.
   fill(i, x, z, born) {
     const s = this.sheets.of(x + 0.5, z + 0.5), o = i % N * 20 + (i / N | 0) * N * 20, a = this.a; this.on[i] = 0; if (!s) return false; const b = s.box ?? boxOf(s.name), k = (z - b[1]) * (b[2] - b[0]) + x - b[0]; if (!s.turf || !(s.turf[k >> 3] >> (k & 7) & 1)) return true;
-    let top = -1e9, any = false; for (let j = 0; j < 4; j++) for (let l = 0; l < 4; l++) { const at = s.lay.find(x + l / 3, z + j / 3, ground) < 0 ? -999 : s.lay.y; a[o + j * 4 + l] = at; if (at > -900) { any = true; top = Math.max(top, at); } } if (any) { this.on[i] = 1; this.top[i] = top; a[o + 16] = born; this.dirty = true; } return true;
+    const laid = s.coats?.filter(c => c.x1 > x - 0.2 && c.x0 < x + 1.2 && c.z1 > z - 0.2 && c.z0 < z + 1.2), here = (u, v) => s.lay.find(u, v, ground) >= 0 && !(laid?.length && laid.some(c => within(c, u, v))); let top = -1e9, any = false, all = true; for (let j = 0; j < 4; j++) for (let l = 0; l < 4; l++) { const at = a[o + j * 4 + l] = here(x + l / 3, z + j / 3) ? s.lay.y : -999; if (at < -900) all = false; }
+    // Nothing grows on slivers of ground beside walls and steps, nor over the edge of a court.
+    for (let j = 0; j < 4; j++) for (let l = 0; l < 4; l++) { const q = o + j * 4 + l; if (a[q] > -900 && !all) for (const [u, v] of BESIDE) if (!here(x + l / 3 + u, z + j / 3 + v) || Math.abs(s.lay.y - a[q]) > 0.3) { a[q] = -999; break; } if (a[q] > -900) { any = true; top = Math.max(top, a[q]); } } if (any) { this.on[i] = 1; this.top[i] = top; a[o + 16] = born; this.dirty = true; } return true;
   }
   main(cam) {
     const G = this.group; G.visible = false; if (!this.ready || this.off) return; const e = cam.position, bx = Math.floor(e.x) - N / 2, bz = Math.floor(e.z) - N / 2, now = this.u.uPixel.value.y = performance.now() / 1000 % 65536, still = this.engine.first || this.still; let left = still ? 1e9 : BUDGET, some = false; if (this.stale) { this.stale = false; this.key.fill(NaN); }
@@ -78,4 +80,4 @@ export class Turf {
   }
   shadow() {}
 }
-const ground = k => k === PLACE.LOT || k === PLACE.GREEN;
+const ground = k => k === PLACE.LOT || k === PLACE.GREEN, BESIDE = [[0.13, 0.13], [-0.13, 0.13], [0.13, -0.13], [-0.13, -0.13]];
