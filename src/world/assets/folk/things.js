@@ -1,7 +1,7 @@
 // Things people hold: phones, cameras, paper cups, bags. Metres; each in a frame of its own with y up and z towards whoever holds it. They are drawn like people of
 // a single bone. The first texture coordinate says what a surface is made of (see STUFF), colours come from the owner's number.
 export const STUFF = { CASE: 0, SCREEN: 1, LENS: 2, BLACK: 3, METAL: 4, RUBBER: 5, PAPER: 6, SLEEVE: 7, BAG: 8, STRAP: 9, LID: 10 };
-class Shape {
+export class Shape {
   constructor() { this.P = []; this.N = []; this.M = []; this.T = []; }
   v(x, y, z, a, b, c, m) { const l = Math.hypot(a, b, c) || 1; this.P.push(x, y, z); this.N.push(a / l, b / l, c / l); this.M.push(m); return this.M.length - 1; }
   tri(a, b, c) { this.T.push(a, b, c); }

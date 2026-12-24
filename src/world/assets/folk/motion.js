@@ -4,10 +4,11 @@ import { MOVED, B } from './rig.js';
 // Every clip as { id, sex, name, n, fps, dur, rot: Float32Array(n * MOVED * 4), pel: Float32Array(n * 3), gait? }. Clips are unpacked when first used.
 export class Clips {
   constructor(head) { this.d = head.data.d.array; this.step = head.step; this.by = new Map(head.items.map(c => [c.id, c])); this.list = head.items; }
-  get(id) { const c = this.by.get(id); if (!c) return null; if (c.rot) return c; const { n, live, still } = c, R = c.rot = new Float32Array(n * MOVED * 4), k = 1 / 32767, D = this.d; let o = c.i0; for (let f = 0; f < n; f++) for (let b = 0; b < MOVED; b++) R[(f * MOVED + b) * 4 + 3] = 1;
+  get(id) { const c = this.by.get(id); if (!c) return null; if (c.rot) return c; if (c.home) return c.home.get(id); const { n, live, still } = c, R = c.rot = new Float32Array(n * MOVED * 4), k = 1 / 32767, D = this.d; let o = c.i0; for (let f = 0; f < n; f++) for (let b = 0; b < MOVED; b++) R[(f * MOVED + b) * 4 + 3] = 1;
     for (const b of live) { const s = 1 / this.step[b]; for (let i = 0; i < 3; i++) for (let f = 0; f < n; f++) R[(f * MOVED + b) * 4 + i] = D[o++] * s; for (let f = 0; f < n; f++) { const q = (f * MOVED + b) * 4, x = R[q], y = R[q + 1], z = R[q + 2]; R[q + 3] = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z)); } }
     for (const [b, x, y, z] of still) for (let f = 0; f < n; f++) { const q = (f * MOVED + b) * 4; R[q] = x * k; R[q + 1] = y * k; R[q + 2] = z * k; R[q + 3] = Math.sqrt(Math.max(0, 1 - (x * x + y * y + z * z) * k * k)); }
     const P = c.pel = new Float32Array(n * 3); for (let i = 0; i < 3; i++) for (let f = 0; f < n; f++) P[f * 3 + i] = D[o++] / 4000; c.dur = (n - 1) / c.fps; return c; }
+  join(more) { for (const c of more.list) { c.home = more; this.by.set(c.id, c); this.list.push(c); } more.get = id => { const c = more.by.get(id); c.home = null; return Clips.prototype.get.call(more, id); }; } // clips of a second file
   names(re, sex) { return this.list.filter(c => (!sex || c.sex === sex) && re.test(c.name)).map(c => c.id); }
 }
 export const loadClips = async () => new Clips((await load('folk/moves.bin'))[0]);

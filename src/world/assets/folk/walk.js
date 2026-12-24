@@ -32,8 +32,8 @@ export const STANCE = .62; const FLAT = .095, RISE = .355, ROLL = 46 * D; // str
 
 // Ankle position and foot pitch for a planted foot at stride fraction c. f: footprint, g: foot measurements. o gets x, y, z, pitch, toe.
 export function planted(f, g, c, o) {
-  let p = 0, toe = 0; const strike = f.strike, off = f.off;
-  if (c < FLAT) { const t = c / FLAT; p = strike * (1 - t) * (1 - t) * (1 + .6 * t); } else if (c > f.rise) { const t = clamp((c - f.rise) / (STANCE - f.rise)); p = -off * t * t * (1.05 * t * t - 1.35 * t + 1.30) ; }
+  let p = 0, toe = 0; const strike = f.strike, off = f.off, ST = f.stance ?? STANCE;
+  if (c < FLAT) { const t = c / FLAT; p = strike * (1 - t) * (1 - t) * (1 + .6 * t); } else if (c > f.rise) { const t = clamp((c - f.rise) / (ST - f.rise)); p = -off * t * t * (1.05 * t * t - 1.35 * t + 1.30) ; }
   // Pivot: heel while the toes are up, ball while the heel is up, and the tip of the toe at the very end.
   const sy = Math.sin(f.yaw), cy = Math.cos(f.yaw), q = sy * f.nx + cy * f.nz; let gx = sy - f.nx * q, gy = -f.ny * q, gz = cy - f.nz * q; const l = 1 / Math.hypot(gx, gy, gz); gx *= l; gy *= l; gz *= l; let a, h; const cp = Math.cos(p), sp = Math.sin(p);
   if (p >= 0) { a = -g.heel + g.heel * cp - g.h * sp; h = g.heel * sp + g.h * cp; }
@@ -49,7 +49,7 @@ const bump = (u, a, b, c) => u <= a || u >= c ? 0 : u < b ? ease(a, b, u) : 1 - 
 // Foot in the air between two footprints, u from 0 to 1. The path is drawn by the tip of the shoe, as in life: it leaves the ground last, skims it at
 // mid-swing and rises as the heel reaches forward.
 export function swinging(f0, f1, g, u, o) {
-  planted(f0, g, STANCE, A0); planted(f1, g, 0, A1); tipOf(A0, g, T0); tipOf(A1, g, T1); const dir = f1.y - f0.y, up = f1.stair > 0 || (f0.stair > 0 && dir > .06), dn = f1.stair < 0 || (f0.stair < 0 && dir < -.06), u3 = u * u * u, s = .55 * u3 * (u * (u * 6 - 15) + 10) + .45 * (u * u * (3 - 2 * u) + (u3 - u * u) * .5), dx = T1[0] - T0[0], dz = T1[2] - T0[2], far = clamp(Math.hypot(dx, dz) / 1.1);
+  planted(f0, g, f0.stance ?? STANCE, A0); planted(f1, g, 0, A1); tipOf(A0, g, T0); tipOf(A1, g, T1); const dir = f1.y - f0.y, up = f1.stair > 0 || (f0.stair > 0 && dir > .06), dn = f1.stair < 0 || (f0.stair < 0 && dir < -.06), u3 = u * u * u, s = .55 * u3 * (u * (u * 6 - 15) + 10) + .45 * (u * u * (3 - 2 * u) + (u3 - u * u) * .5), dx = T1[0] - T0[0], dz = T1[2] - T0[2], far = clamp(Math.hypot(dx, dz) / 1.1);
   const n = ease(.1, .9, u); let nx = lerp(f0.nx, f1.nx, n), ny = lerp(f0.ny, f1.ny, n), nz = lerp(f0.nz, f1.nz, n); const l = 1 / Math.hypot(nx, ny, nz); o.nx = nx *= l; o.ny = ny *= l; o.nz = nz *= l; o.yaw = f0.yaw + wrap(f1.yaw - f0.yaw) * ease(.05, .95, u);
   const t = dn ? ease(.22, .98, u) : TURN(u), p0 = A0.pitch, p1 = A1.pitch, r = 1 - ease(0, .30, u); o.pitch = p0 + (p1 - p0) * t; o.toe = o.pitch + (A0.toe - p0) * r + 6 * D * Math.sin(Math.PI * u) * far; if (u > .8) o.toe = lerp(o.toe, A1.toe, ease(.8, 1, u));
   // Height of the tip: ground level under it, a kick up as the knee folds, a skim, then the toes come up for landing.
@@ -122,7 +122,7 @@ export class Walker {
   // Fill pelvis, trunk and feet controls. Arms are set by the caller from o.swing.
   pose(c, s = this) {
     const { b, st } = this, F = s.F, p = s.p, [Z, Bf, A, C, N] = F, sA = A.side, sB = 1 - sA, o = sA ? -1 : 1, g = b.foot, W = this.where(Q2, s), t = p * p * (3 - 2 * p), gap = lerp(Math.hypot(A.x - Bf.x, A.z - Bf.z), Math.hypot(C.x - A.x, C.z - A.z), t), k = clamp(gap / this.L0, .12, 1.15), vk = clamp(s.v / 1.25, .3, 1.25);
-    planted(A, g[sA], p / 2, c.foot[sA]); const cb = .5 + p / 2; if (cb <= STANCE) planted(Bf, g[sB], cb, c.foot[sB]); else swinging(Bf, C, g[sB], (cb - STANCE) / (1 - STANCE), c.foot[sB]);
+    planted(A, g[sA], p / 2, c.foot[sA]); const cb = .5 + p / 2, ST = Bf.stance ?? STANCE; if (cb <= ST) planted(Bf, g[sB], cb, c.foot[sB]); else swinging(Bf, C, g[sB], (cb - ST) / (1 - ST), c.foot[sB]);
     // Height: lowest just after the front foot lands, highest over the straight standing leg, less what stairs take out of the leg.
     const rise0 = Math.abs(A.y - Bf.y) * (A.stair ? .5 : .24), rise1 = Math.abs(C.y - A.y) * (C.stair ? .5 : .24), up = lerp(Math.max(0, A.stair), Math.max(0, C.stair), t), dn = lerp(Math.max(0, -A.stair), Math.max(0, -C.stair), t), half = gap / 2, drop = (half * half / (2 * b.L)) * .50, wave = .5 + .5 * Math.cos(TAU * (p - .14)), flex = .004 + (st.bent ?? 0) * .012 + Math.max(0, -lerp(A.g, C.g, t)) * .06;
     let y = W.y + b.ankle + b.L * (1 - flex) - drop * wave - lerp(rise0, rise1, t) * (1 - .5 * (up + dn) * Math.sin(Math.PI * p) ** 2) - .012 * up + .010 * dn * Math.sin(Math.PI * p);

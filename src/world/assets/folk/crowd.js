@@ -19,48 +19,54 @@ import { Reel, DOING, SITS } from './reel.js';
 import { Streets, TICK } from './streets.js';
 import { animate, attend, speaker, spell, turn } from './face.js';
 import { hold } from './hold.js';
+// Whatever goes beyond standing, talking, sitting and walking lies in act/ and is loaded after the first picture, once somebody needs it.
 
 const { Q, T, I, ROW, Build } = K, D = Math.PI / 180, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, ease = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const L = new Float64Array(MOVED * 4), P = [0, 0, 0], V = new Float64Array(3), W3 = new Float64Array(3), q4 = new Float64Array(4), q5 = new Float64Array(4), at = {};
 class Controls { constructor() { this.x = this.y = this.z = this.yaw = this.pitch = this.roll = this.sp = this.sy = this.sr = this.bend = this.hy = this.hp = this.hr = 0; this.foot = [0, 1].map(() => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, toe: 0, nx: 0, ny: 1, nz: 0, knee: 0 })); } }
 const MOOD = { chat: 'chat', listen: 'chat', point: 'chat', pose: 'pose', phone: 'work', sitphone: 'work', photo: 'work', photo1: 'work', camera: 'work' }, E1 = [0, 0, 1], E2 = [0, 0, 1], EYE = [0, 0, 0], mode = { screen: 0, aim: null, mood: null, near: 0, effort: 0, voice: true };
 const HELD = { phone: 'text', sitphone: 'text-walk', photo: 'photo', photo1: 'photo', camera: 'camera', call: 'call', drink: 'cup', bag: 'bag', selfie: 'selfie' };
-const S5 = {}, C = new Controls(), FT = [0, 1].map(() => ({ x: 0, y: 0, z: 0 }));
+const CARRY = new Set(['text', 'text-walk', 'photo', 'camera', 'call', 'cup', 'bag', 'selfie']), S5 = {}, C = new Controls(), FT = [0, 1].map(() => ({ x: 0, y: 0, z: 0 }));
 
 export async function createCrowd(engine, { ground = null } = {}) { const [A, M] = await Promise.all([loadCast(engine), loadClips()]); return new Crowd(engine, A, M, ground); }
 
 const whole = (a, o) => { let s = 0; for (let i = 0; i < ROW; i++) s += a[o + i]; return s - s === 0; }; // false as soon as one number is not a number
 
 export class Crowd extends Streets {
-  constructor(engine, A, M, ground) { super(); Object.assign(this, { engine, A, M, ground, stands: [], walkers: [], riders: [], n: 0, free: [], simT: null, cost: 0 }); this.draw = new FolkDraw(engine, A); this.variants = A.people.map(p => p.id); }
+  constructor(engine, A, M, ground) { super(); Object.assign(this, { engine, A, M, ground, stands: [], walkers: [], riders: [], n: 0, free: [], simT: null, cost: 0 }); this.draw = new FolkDraw(engine, A); this.acts = null; const go = A.sharpen; this.painted = new Promise(ok => { A.sharpen = now => { ok(); return go(now); }; }); /* asked for right after the first picture */ this.variants = A.people.map(p => p.id); }
   variant(v) { const A = this.A; return typeof v === 'string' ? A.by[v] ?? (() => { throw new Error('no such person: ' + v); })() : A.people[((v ?? this.n) % A.people.length + A.people.length) % A.people.length]; }
   person(o) {
     const v = this.variant(o.variant), row = this.free.pop() ?? this.n++, seed = o.seed ?? row * 7 + 3, it = v.it; this.draw.room(this.n); const tall = it.child ? .94 + .14 * rnd(seed, 21) : .945 + .115 * (rnd(seed, 21) + rnd(seed, 22)) / 2 * 1.0, b = new Build(it, o.tall ?? tall), p = { row, v, b, H: b.H, seed, x: o.x ?? 0, y: o.y ?? 0, z: o.z ?? 0, born: true, slot: -1, face: null, out: clamp((it.girth - .175) * 2.4, 0, .16) }; this.draw.list.push(p); return p;
   }
-  remove(p) { for (const l of [this.stands, this.walkers, this.riders, this.draw.list]) { const i = l.indexOf(p); if (i >= 0) l.splice(i, 1); } this.free.push(p.row); for (const w of this.walkers) w.near = null; }
+  // Someone with a pose or a gait from act/: not there before that is loaded.
+  join(p, list, own) { if (own) { if (!this.acts) { this.draw.list.splice(this.draw.list.indexOf(p), 1); (this.wait ??= []).push([p, list]); this.more(); return p; } this.acts.join(p); if (list === this.walkers) this.enter(p); } list.push(p); for (const w of this.walkers) w.near = null; return p; }
+  more() { return this.coming ??= this.painted.then(() => import('./act/index.js')).then(m => m.open(this)).then(a => { this.acts = a; const l = this.wait ?? []; this.wait = null; for (const [p, list] of l) { this.draw.list.push(p); this.join(p, list, true); } }).catch(e => console.error('[sf] acts', e)); }
+  remove(p) { if (this.wait) this.wait = this.wait.filter(q => q[0] !== p); for (const l of [this.stands, this.walkers, this.riders, this.draw.list]) { const i = l.indexOf(p); if (i >= 0) l.splice(i, 1); } this.free.push(p.row); for (const w of this.walkers) w.near = null; }
 
   addStanding({ variant, clip = 'idle', x = 0, y = 0, z = 0, heading = 0, phase = 0, look = null, seed, drop = .45, ground = this.ground, tall, ...more } = {}) {
-    const p = this.person({ variant, x, y, z, seed, tall }); Object.assign(p, { clip, yaw: heading + Math.PI, phase, look, sits: SITS.has(clip), drop, ground, ...more, reel: new Reel(this.M, clip, p.v.it.sex, p.seed), K: [new Float32Array(ROW), new Float32Array(ROW)], k: null }); this.stands.push(p); for (const w of this.walkers) w.near = null; return p;
+    const p = this.person({ variant, x, y, z, seed, tall }); Object.assign(p, { clip, yaw: heading + Math.PI, phase, look, sits: SITS.has(clip), drop, ground, ...more, reel: new Reel(this.M, clip, p.v.it.sex, p.seed), K: [new Float32Array(ROW), new Float32Array(ROW)], k: null }); return this.join(p, this.stands, !DOING[clip]);
   }
   // matrix: a Matrix4 (read every frame) or a function returning one. x, y, z, heading and pole are in that frame.
   addPassenger({ variant, clip = 'hold', matrix, x = 0, y = 0, z = 0, heading = 0, phase = 0, pole = null, look = null, seed, drop = .45, tall, ...more } = {}) {
-    const p = this.person({ variant, x, y, z, seed, tall }); Object.assign(p, { clip, yaw: heading + Math.PI, phase, pole, look, matrix, sits: SITS.has(clip), drop, ground: null, ...more, lx: x, ly: y, lz: z, reel: new Reel(this.M, clip, p.v.it.sex, p.seed), K: [new Float32Array(ROW), new Float32Array(ROW)], k: null }); this.riders.push(p); return p;
+    const p = this.person({ variant, x, y, z, seed, tall }); Object.assign(p, { clip, yaw: heading + Math.PI, phase, pole, look, matrix, sits: SITS.has(clip), drop, ground: null, ...more, lx: x, ly: y, lz: z, reel: new Reel(this.M, clip, p.v.it.sex, p.seed), K: [new Float32Array(ROW), new Float32Array(ROW)], k: null }); return this.join(p, this.riders, !DOING[clip]);
   }
   // These people belong together: they talk in turns and look at whoever speaks.
   group(L) { const g = { seed: L[0].seed * 13 + 5, all: L, others: L.map(p => L.filter(q => q !== p)) }; for (const p of L) { p.group = g; p.hear = new Reel(this.M, 'listen', p.v.it.sex, p.seed + 1, 7); p.speak = new Reel(this.M, 'talk', p.v.it.sex, p.seed + 2, 7); } return g; }
   // startAt: metres along the path; beyond its length they start on the way back. lane: metres left of the path line to keep to (default: the right-hand side). half: how far either side they may stray.
   // stops: chance per ten metres of pausing for a look or a photo. pause: seconds at each end.
-  addWalker({ variant, path, startAt = 0, speedScale = 1, lane, half = .45, loop = false, stops = 0, pause = 5, seed, tall, carry = null, ground = this.ground } = {}) {
+  // gait, carry: names of poses.js. on: sizes of what they push or lead. with: another walker, whose hand they hold (side 1: walking on their right, 0: on their left); the way is then that of the other.
+  addWalker({ variant, path, startAt = 0, speedScale = 1, lane, half = .45, loop = false, stops = 0, pause = 5, seed, tall, carry = null, ground = this.ground, gait = null, on = null, with: mate = null, side = 1 } = {}) {
+    if (mate) { ({ path, startAt, half, loop, ground, pause } = mate.track); const gap = mate.b.halfHip * 2 + .18; half = Math.max(half, gap); lane = (mate.w.st.lane ?? 0) + (side ? -gap : gap); gait ??= 'handinhand'; }
     const p = Object.assign(this.person({ variant, seed, tall, x: path[0][0], y: path[0][1], z: path[0][2] }), { carry }), it = p.v.it, s = p.seed, back = path.map((q, i) => [q[0], q[1], q[2], ...(path[i + 1]?.[3] ? [path[i + 1][3]] : [])]).reverse(), routes = [new Route(path, { ground, loop }), new Route(back, { ground, loop })], h = p.H / 1.75, r = rnd(s, 11), fem = it.sex === 'f';
     // Everyone has a walk of their own: one captured walk, a little of a second, and a pace that suits it.
     const names = this.M.names(it.age > 60 ? /^walk_(slow|stroll)_0\d$/ : it.child ? /^walk_neutral(_0\d)?$/ : /^walk_(neutral(_0\d)?|stroll_0\d|slow_0\d|cool_0\d|self-assured)$/, it.sex), a = this.M.get(names[Math.floor(r * names.length)]), b2 = this.M.get(names[Math.floor(rnd(s, 16) * names.length)]); p.gait = [a, b2, .35 * rnd(s, 17)]; const own = a.gait.len / a.gait.dur; const style = { speed: clamp(own * .92 * lerp(.96, 1.08, rnd(s, 18)), .85, 1.42) * (it.child ? .92 : 1) * speedScale, width: (fem ? .07 : .10) * h + .03 * rnd(s, 12) * h, toe: (fem ? 4 : 7) * D + 5 * rnd(s, 13) * D, sway: 0, lean: 0, arms: 1, slump: 0, stride: 1, bent: 0, knee: 0, lane: clamp(lane ?? -half * (.5 + .35 * rnd(s, 15)), -half, half), half, pause, stops };
-    p.w = new Walker(p.b, routes, style, s); p.startAt = startAt; p.w.start(startAt % (routes[0].L * 2 + 1e-6)); p.idle = new Reel(this.M, 'look', it.sex, s, 5); this.walkers.push(p); this.simT = null; return p;
+    p.w = new Walker(p.b, routes, style, s); p.startAt = startAt; p.track = { path, startAt, half, loop, ground, pause }; p.w.start(startAt % (routes[0].L * 2 + 1e-6)); p.idle = new Reel(this.M, 'look', it.sex, s, 5); const mine = gait && gait !== 'walk' && gait !== 'stroll' || carry && !CARRY.has(carry); if (mine) p.ask = { gait, carry, on, path, lane, half, loop, stops, pause: mate ? pause : arguments[0].pause, ground, speedScale, mate, side }; else this.simT = null; return this.join(p, this.walkers, mine);
   }
 
   // --- every frame ---------------------------------------------------------------------------------------------------------------------------------------------
   update(dt, time) {
     const c0 = performance.now(), dr = this.draw, cam = this.engine.camera.position; dr.begin(); dr.cull(this.engine.camera); const out = dr.out; this.time = time; this.dt = dt; dr.dt += dt; dr.time = time;
-    if (this.walkers.length) { if (this.simT === null || time < this.simT - TICK - 1e-9 || time > this.simT + 3) this.rewind(time); while (this.simT <= time) { this.tick(this.simT); this.simT += TICK; } const a = TICK - (this.simT - time); for (const p of this.walkers) { if (this.idle(p, 2.5)) continue; if ((p.far ?? Math.hypot(p.x - cam.x, p.z - cam.z)) > 22) this.stride(p, a, out, p.row * ROW); else { this.walk(p, p.w.view(a), time, out, p.row * ROW); p.end = null; } this.birth(p); } }
+    if (this.walkers.length) { if (this.simT === null || time < this.simT - TICK - 1e-9 || time > this.simT + 3) this.rewind(time); while (this.simT <= time) { this.tick(this.simT); this.simT += TICK; } const a = this.part = TICK - (this.simT - time); for (const p of this.walkers) { if (this.idle(p, 2.5)) continue; if ((p.far ?? Math.hypot(p.x - cam.x, p.z - cam.z)) > 22) this.stride(p, a, out, p.row * ROW); else { this.walk(p, p.w.view(a), time, out, p.row * ROW); p.end = null; } this.birth(p); } }
     for (const p of this.stands) { if (this.idle(p, 2.5)) continue; const d = p.far ?? Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z); if (d < 16) { this.still(p, time, out, p.row * ROW); p.k = null; } else this.keyed(p, time, d > 45 ? 6 : 15, out, p.row * ROW); this.birth(p); }
     for (const p of this.riders) if (!this.idle(p, 7)) this.ride(p, time, cam, out);
     for (const p of dr.list) if (!p.asleep && !whole(out, p.row * ROW)) { dr.hold(p.row); if (!whole(out, p.row * ROW)) out.fill(0, p.row * ROW, (p.row + 1) * ROW); if ((this.broken = (this.broken ?? 0) + 1) === 1) console.error('[sf] broken pose', p.v.id, p.w ? 'walking' : p.clip, p.act?.clip ?? ''); } // a pose with a hole in its numbers would leave a head and boots without a body: better to stand still for a moment
@@ -69,7 +75,9 @@ export class Crowd extends Streets {
   // Out of sight and not close by: no work. margin: metres to spare around them.
   idle(p, margin) { if (p.far === undefined || p.far < 24 || p.born || this.awake || this.draw.seen(p, margin)) { if (p.asleep) { p.asleep = false; p.born = true; p.k = p.end = null; } return false; } if (!p.asleep) { p.asleep = true; this.draw.hold(p.row); if (p.matrix) this.follow(p); } else if (p.matrix) this.follow(p); return true; }
   follow(p) { const M = typeof p.matrix === 'function' ? p.matrix() : p.matrix, e = M?.elements; if (!e) return; const { lx, ly, lz } = p; p.x = e[0] * lx + e[4] * ly + e[8] * lz + e[12]; p.y = e[1] * lx + e[5] * ly + e[9] * lz + e[13]; p.z = e[2] * lx + e[6] * ly + e[10] * lz + e[14]; }
-  settle(first) { return this.draw.settle(this.engine.camera, first); }
+  async settle(first) { await this.draw.settle(this.engine.camera, first); if (!first && this.coming) { await this.coming; await this.draw.settle(this.engine.camera); } }
+  // Where a walker is at this moment, for whoever walks beside them.
+  now(p) { return p.w.view(this.part ?? 1e-6); }
   birth(p) { if (p.born) { p.born = false; this.draw.fresh(p.row); } }
   // In a vehicle: posed in its frame, then moved with it.
   ride(p, time, cam, out) {
@@ -78,10 +86,12 @@ export class Crowd extends Streets {
   }
   // People some way off: posed a few times a second and blended in between.
   keyed(p, time, hz, out, o) { const x = time * hz + p.row * .618, k = Math.floor(x), f = x - k, S = p.K, t = q => (q - p.row * .618) / hz; if (p.k !== k || p.hz !== hz) { if (p.hz === hz && p.k === k - 1) { S.reverse(); this.still(p, t(k + 1), S[1], 0); } else { this.still(p, t(k), S[0], 0); this.still(p, t(k + 1), S[1], 0); } p.k = k; p.hz = hz; } const [A, B2] = S, g = 1 - f; for (let i = 0; i < ROW; i++) out[o + i] = A[i] * g + B2[i] * f; }
-  stride(p, a, out, o) { const S = p.KW ??= [new Float32Array(ROW), new Float32Array(ROW)]; if (p.end !== this.simT) { if (p.end !== null && Math.abs(p.end - (this.simT - TICK)) < 1e-6) S.reverse(); else this.walk(p, p.w.view(1e-6), this.simT - TICK, S[0], 0); this.walk(p, p.w.view(TICK), this.simT, S[1], 0); p.end = this.simT; } const [A, B2] = S, f = a / TICK, g = 1 - f; for (let i = 0; i < ROW; i++) out[o + i] = A[i] * g + B2[i] * f; }
+  stride(p, a, out, o) { const part = this.part; try { this.steps(p, a, out, o); } finally { this.part = part; } }
+  steps(p, a, out, o) { const S = p.KW ??= [new Float32Array(ROW), new Float32Array(ROW)]; if (p.end !== this.simT) { if (p.end !== null && Math.abs(p.end - (this.simT - TICK)) < 1e-6) S.reverse(); else { this.part = 1e-6; this.walk(p, p.w.view(1e-6), this.simT - TICK, S[0], 0); } this.part = TICK; this.walk(p, p.w.view(TICK), this.simT, S[1], 0); p.end = this.simT; } const [A, B2] = S, f = a / TICK, g = 1 - f; for (let i = 0; i < ROW; i++) out[o + i] = A[i] * g + B2[i] * f; }
 
   // Standing or sitting at p.x, p.y, p.z.
   still(p, time, out, o) {
+    if (!DOING[p.clip]) { if (!this.acts) { this.more(); out.fill(0, o, o + ROW); return; } if (this.acts.still(p, time, out, o)) return; } p.items = null;
     const b = p.b, t = time + p.phase + p.seed * 3.7, r = p.reel; if (p.group && p.clip !== 'phone') this.converse(p, time, t); else r.at(t, L, P); settle(L); this.shape(p); const k = b.k * (b.p.bind[B.pelvis * 3 + 1] / (p.v.it.sex === 'f' ? .923 : .895)), cy = Math.cos(p.yaw), sy = Math.sin(p.yaw), px = P[0] * k, pz = P[2] * k; let y0 = p.y;
     if (p.sits) y0 = p.y + b.k * .105 - P[1] * k; // the clip's seat height does not matter: hips go on this seat
     K.forward(b, L, p.x + cy * px + sy * pz, y0 + P[1] * k, p.z - sy * px + cy * pz, p.yaw); this.gaze(p, b, time);
@@ -92,7 +102,7 @@ export class Crowd extends Streets {
   // In conversation: talking with the hands while it is their turn, listening otherwise.
   converse(p, time, t) { const g = p.group, s = speaker(g, time), on = k => k === g.all.indexOf(p) ? 1 : 0, now = on(s.i), u = time - s.a; let w = now; if (u < .8) { const old = on(turn(g, s.k - 1)); w = old + (now - old) * ease(0, .8, u); } if (w < 1) p.hear.at(t, L, P, 1 - w, true); if (w > 0) { const x = P[0], y = P[1], z = P[2]; p.speak.at(t, L, P, w, w >= 1); if (w < 1) { P[0] = x + (P[0] - x) * w; P[1] = y + (P[1] - y) * w; P[2] = z + (P[2] - z) * w; } } }
   // Small differences between bodies: arms clear of wider hips.
-  shape(p) { if (p.out > .01) for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, k = I.arm[i] * 4; K.about(q4, 0, 0, 1, s * p.out); K.mul(q5, 0, q4, 0, L, k); L[k] = q5[0]; L[k + 1] = q5[1]; L[k + 2] = q5[2]; L[k + 3] = q5[3]; } }
+  shape(p, L1 = L) { const L = L1; if (p.out > .01) for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, k = I.arm[i] * 4; K.about(q4, 0, 0, 1, s * p.out); K.mul(q5, 0, q4, 0, L, k); L[k] = q5[0]; L[k + 1] = q5[1]; L[k + 2] = q5[2]; L[k + 3] = q5[3]; } }
   // Puts the feet of a standing pose on uneven ground: the hips sink until both reach, then each leg bends as it must.
   feet(p, b) {
     const g = p.ground; if (!g) return; const f = FT; let low = 0, high = -9; for (let i = 0; i < 2; i++) { const k = I.foot[i] * 3, h = g(T[k], T[k + 2]), d = clamp(h - p.y, -.35, .35); f[i].d = d; f[i].x = T[k]; f[i].y = T[k + 1] + d; f[i].z = T[k + 2]; low = Math.min(low, d); high = Math.max(high, d); } const drop = Math.min(0, low + .012) + Math.min(0, high) * 0; if (!drop && high < .003) return;
@@ -109,20 +119,24 @@ export class Crowd extends Streets {
     if ((p.look || p.group) && !m.screen) { attend(p, time, E1, E2); m.aim = E1; this.head(p, b, E2, 1); } if (p.far > 45) p.face = p.lids = null; else if (!p.matrix || p.far < 14) animate(p, time, m, p.matrix ? null : frame.uSunDir.value);
   }
   toward(p, b, q, share) { const a = I.eye[0] * 3; E2[0] = q[0] - T[a]; E2[1] = q[1] - T[a + 1]; E2[2] = q[2] - T[a + 2]; this.head(p, b, E2, share); }
-  head(p, b, d, share) {
+  head(p, b, d, share, L1 = L) {
     const n = B.neck; K.rot(Q, B.spine2 * 4, 0, 0, 1, V); const l = 1 / (Math.hypot(d[0], d[1], d[2]) || 1), dx = d[0] * l, dy = d[1] * l, dz = d[2] * l, dot = dx * V[0] + dy * V[1] + dz * V[2], far = Math.acos(clamp(dot, -1, 1)); if (far > 2.4) return; const keep = (far > 1.15 ? 1.15 / far : 1) * share; // no further than the neck allows
-    for (const [bone, w] of [[n, .40], [B.head, .72]]) { K.rot(Q, B.head * 4, 0, 0, 1, W3); K.swing(q4, W3[0], W3[1], W3[2], dx, dy, dz); const a = Math.acos(clamp(q4[3], -1, 1)) * 2, m = Math.min(w * keep, 1.0 / Math.max(a, 1e-3)); q5[0] = 0; q5[1] = 0; q5[2] = 0; q5[3] = 1; K.mix(q4, 0, q5, 0, q4, 0, m); K.turn(bone, q4); K.below(b, L, bone); }
+    for (const [bone, w] of [[n, .40], [B.head, .72]]) { K.rot(Q, B.head * 4, 0, 0, 1, W3); K.swing(q4, W3[0], W3[1], W3[2], dx, dy, dz); const a = Math.acos(clamp(q4[3], -1, 1)) * 2, m = Math.min(w * keep, 1.0 / Math.max(a, 1e-3)); q5[0] = 0; q5[1] = 0; q5[2] = 0; q5[3] = 1; K.mix(q4, 0, q5, 0, q4, 0, m); K.turn(bone, q4); K.below(b, L1, bone); }
+  }
+  // The captured walks of somebody, in step with their footprints, with weight w.
+  pace(p, s, time, L, w) {
+    const [, Bf, A, N] = s.F, sA = A.side, len = lerp(Math.hypot(A.x - Bf.x, A.z - Bf.z), Math.hypot(N.x - A.x, N.z - A.z), s.p), full = clamp(len / (p.w.L0 * .92), 0, 1), k = ease(.12, .9, full), [g1, g2, mix] = p.gait, tm = g => { const a = sA ? g.gait.R : g.gait.L, e = sA ? g.gait.L : g.gait.R, d = ((e - a) % 1 + 1) % 1; return ((a + d * s.p) % 1) * g.dur; };
+    add(g1, tm(g1), (1 - mix) * k * w, L, true); if (mix > .02) add(g2, tm(g2), mix * k * w, L, false); if (k < .999) p.idle.at(time + p.seed, L, P, (1 - k) * w, false); // short steps and standing feet: arms come to rest
   }
   // On the move: legs and hips from the footstep planner, everything else from a captured walk running in step with it.
   walk(p, s, time, out, o) {
-    const w = p.w, b = p.b, c = C; w.pose(c, s); const A = s.F[2], sA = A.side, Bf = s.F[1], N = s.F[3], len = lerp(Math.hypot(A.x - Bf.x, A.z - Bf.z), Math.hypot(N.x - A.x, N.z - A.z), s.p), full = clamp(len / (w.L0 * .92), 0, 1), k = ease(.12, .9, full), [g1, g2, mix] = p.gait, tm = g => { const a = sA ? g.gait.R : g.gait.L, e = sA ? g.gait.L : g.gait.R, d = ((e - a) % 1 + 1) % 1; return ((a + d * s.p) % 1) * g.dur; };
-    add(g1, tm(g1), (1 - mix) * k, L, true); if (mix > .02) add(g2, tm(g2), mix * k, L, false); if (k < .999) p.idle.at(time + p.seed, L, P, 1 - k, false); // short steps and standing feet: arms come to rest
-    for (const q of p.old ? [p.old, p] : [p]) if (q.act) { const m = Math.min(ease(0, .9, time - q.ta), q.tr == null ? 1 : 1 - ease(0, .75, time - q.tr)); if (m > 0) { settle(L); for (let i = 0; i < L.length; i++) L[i] *= 1 - m; const R = q.act.reel ??= new Reel(this.M, q.act.clip, p.v.it.sex, q.act.seed, 4); R.at(q.act.t0 + time - q.ta, L, P, m, false); } else if (q.tr != null && time > q.tr) { if (q === p) p.act = null; else p.old = null; } } settle(L); this.shape(p);
+    const w = p.w, b = p.b, c = C, go = p.go; w.pose(c, s); const A = s.F[2], sA = A.side, Bf = s.F[1], N = s.F[3]; if (!go?.clips?.(this, p, s, time, L)) this.pace(p, s, time, L, 1);
+    for (const q of p.old ? [p.old, p] : [p]) if (q.act) { const m = Math.min(ease(0, .9, time - q.ta), q.tr == null ? 1 : 1 - ease(0, .75, time - q.tr)); if (m > 0) { settle(L); for (let i = 0; i < L.length; i++) L[i] *= 1 - m; const R = q.act.reel ??= new Reel(this.M, q.act.clip, p.v.it.sex, q.act.seed, 4); R.at(q.act.t0 + time - q.ta, L, P, m, false); } else if (q.tr != null && time > q.tr) { if (q === p) p.act = null; else p.old = null; } } settle(L); this.shape(p); go?.before?.(this, p, L, s, time); p.load?.before?.(this, p, L, s, time); p.clasp?.before(this, p, L, s);
     w.where(at, s); const yaw = at.w, gA = Bf.g * (1 - s.p) * (1 - s.p) * .5 + A.g * (.5 + s.p - s.p * s.p) + N.g * s.p * s.p * .5, lean = (gA > 0 ? gA * 34 : gA * 12) * D + (A.stair > 0 || N.stair > 0 ? 5 * D : 0); if (Math.abs(lean) > .004) for (const [i, m] of [[B.pelvis, .3], [B.spine1, .45], [B.spine2, .35]]) { K.about(q4, 1, 0, 0, lean * m); K.mul(q5, 0, q4, 0, L, i * 4); for (let j = 0; j < 4; j++) L[i * 4 + j] = q5[j]; }
     // The planner gives the height of the hip joints; never let a planted leg be asked for more than its length.
-    K.about(q4, 0, 1, 0, yaw); K.mul(q5, 0, q4, 0, L, 0); let y = c.y, hx = 0, hy = 0, hz = 0; const hip = i => { const t = I.thigh[i] * 3; K.rot(q5, 0, b.off[t], b.off[t + 1], b.off[t + 2], V); return V; }; hip(0); hx = V[0]; hy = V[1]; hz = V[2]; hip(1); hx = (hx + V[0]) / 2; hy = (hy + V[1]) / 2; hz = (hz + V[2]) / 2; const X = c.x - hx, Z = c.z - hz; y -= hy; for (let i = 0; i < 2; i++) { hip(i); const f = c.foot[i], M = b.L * .9985, ex = X + V[0] - f.x, ez = Z + V[2] - f.z, e = M * M - ex * ex - ez * ez, top = f.y + Math.sqrt(Math.max(.01, e)) - V[1]; if (y > top) y = lerp(y, top, i === sA || s.p < .3 ? 1 : .6); }
+    K.about(q4, 0, 1, 0, yaw); K.mul(q5, 0, q4, 0, L, 0); let y = c.y, hx = 0, hy = 0, hz = 0; const hip = i => { const t = I.thigh[i] * 3; K.rot(q5, 0, b.off[t], b.off[t + 1], b.off[t + 2], V); return V; }; hip(0); hx = V[0]; hy = V[1]; hz = V[2]; hip(1); hx = (hx + V[0]) / 2; hy = (hy + V[1]) / 2; hz = (hz + V[2]) / 2; const set = go?.set ?? 0, X = c.x - hx - Math.sin(yaw) * set, Z = c.z - hz - Math.cos(yaw) * set; y -= hy; for (let i = 0; i < 2; i++) { hip(i); const f = c.foot[i], M = b.L * .9985, ex = X + V[0] - f.x, ez = Z + V[2] - f.z, e = M * M - ex * ex - ez * ez, top = f.y + Math.sqrt(Math.max(.01, e)) - V[1]; if (y > top) y = lerp(y, top, i === sA || s.p < .3 ? 1 : .6); }
     K.forward(b, L, X, y, Z, yaw); { const e = this.engine.camera.position, dx = e.x - X, dz = e.z - Z, d = Math.hypot(dx, dz); p.yaw = yaw; p.steps = lerp(p.steps ?? 0, A.stair !== 0 || N.stair !== 0 ? 1 : 0, .04); EYE[0] = e.x; EYE[1] = e.y; EYE[2] = e.z; attend(p, time, E1, E2, d < 5 && d > .4 && (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d > .4 ? EYE : null); const read = p.carry === 'text-walk' && !p.act && p.grasp && spell(p.seed + 21, time, 5, S5).k % 4; if (read) this.toward(p, b, p.grasp, .55); else this.head(p, b, E2, .62); if (p.far < 16) { const m = mode, n = p.act?.reel?.now?.name; m.screen = read || n && /take_picture|textmessage/.test(n) && p.act.reel.nowT > .2 && p.act.reel.nowT < .85 ? 2 : 0; m.mood = m.screen ? 'work' : null; m.aim = E1; m.voice = true; p.effort = m.effort = gA > .08 ? clamp((gA - .08) * 6) : 0; animate(p, time, m, frame.uSunDir.value); } }
-    for (let i = 0; i < 2; i++) { const f = c.foot[i]; K.leg(b, i, f.x, f.y, f.z, f.yaw, .35); K.sole(b, i, f.yaw, f.pitch, f.toe, f.nx, f.ny, f.nz); } { const a = p.act?.reel ? HELD[p.act.clip] : null, m = a ? Math.min(ease(0, .9, time - p.ta), p.tr == null ? 1 : 1 - ease(0, .75, time - p.tr)) : 1; this.end(p, b, a ?? p.carry, out, o, a ? m : 1); }
+    for (let i = 0; i < 2; i++) { const f = c.foot[i]; K.leg(b, i, f.x, f.y, f.z, f.yaw, .35); K.sole(b, i, f.yaw, f.pitch, f.toe, f.nx, f.ny, f.nz); } p.items = null; if (go?.after || p.load || p.clasp) this.acts.after(p, b, L, s, time, at, yaw); { const a = p.act?.reel ? HELD[p.act.clip] : null, m = a ? Math.min(ease(0, .9, time - p.ta), p.tr == null ? 1 : 1 - ease(0, .75, time - p.tr)) : 1; this.end(p, b, a ?? p.carry, out, o, a ? m : 1); }
   }
 }
 export { DOING as CLIPS };
