@@ -4,11 +4,12 @@ Owner: `freeways` (`src/world/freeways/**`, `tools/bake/freeways.mjs`, `tools/ba
 
 ## What stands
 
-- 147 roads, 138 km: US-101, I-280, I-80 with the approach to the Bay Bridge, the Central Freeway, Presidio Parkway, CA-1, all ramps. The whole recipe is one file of 0.38 MB (`public/world/freeways.bin`), the page grows it in about a second in a helper (41 MB on the graphics card, all of it in full detail at every distance, so nothing ever changes with distance).
+- 140 roads, 138 km: US-101, I-280, I-80 with the approach to the Bay Bridge, the Central Freeway, Presidio Parkway, CA-1, all ramps. The whole recipe is one file of 0.38 MB (`public/world/freeways.bin`), the page grows it in about a second in a helper (41 MB on the graphics card, all of it in full detail at every distance, so nothing ever changes with distance).
 - Decks with the true heights and cross slopes of the 2023 laser scan, painted lines read from the scan's brightness (edge lines, dashes, dots, exit lanes; the left edge of a one-way road is yellow), joints, tar in the cracks, tones from the aerial photographs.
 - Viaducts in the manner of their decade, after the National Bridge Inventory: mint steel girders on square steel columns (Bayshore Viaduct and old Central Freeway, 1955), dark girders on round beige columns (Central Freeway, 2005), hollow concrete boxes (I-280, I-80 of 2008), the double deck of I-280 with the lower road hung between the columns, slabs and tee beams. Parapets have the sections measured in the scan, the old ones carry a pipe on posts.
 - Walls that hold a slope back, walls that hold the road up, sound walls: told from the height of the wall and of the ground behind it.
 - A mask that makes the ground give way where a road lies on it (`hole.js`).
+- Ramps begin and end on the line where the asphalt of the grown streets begins (105 mouths), slanted from corner to corner where the crossing is, and lie there on the ground the streets are grown on. Where two roads part or join, both follow the lines painted there.
 
 ## How it is made
 
@@ -19,6 +20,9 @@ Owner: `freeways` (`src/world/freeways/**`, `tools/bake/freeways.mjs`, `tools/ba
 | `roads.mjs`, `marks.mjs`, `lanes.mjs`, `gore.mjs` | painted lines, lanes, tips of the ramps |
 | `edges.mjs` | where every road ends on both sides, and how |
 | `recipe.mjs` | all of that at one station every 4 m; roads hidden under another deck |
+| `tidy.mjs` | hooks and flares of edges taken out; stretches the scan never saw laid on the bare ground |
+| `joints.mjs` | places set by hand after the rolled-out scan (tips, gores, shared roadways), seams between neighbours, the joints with the two great bridges |
+| `mouths.mjs`, `grown.mjs` | where a ramp meets a street, after the map of asphalt that the streets are drawn from. Runs last, so it has to be repeated (`recipe`) when the sheets of the streets change |
 | `bents.mjs` | what make every viaduct is, and where its columns stand (searched: between the streets, evenly spaced, in line with the deck above) |
 | `gear.mjs` | posts, sign bridges and other things over the lanes, found in the scan |
 | `check.mjs` | overlaps, jumps, slopes and kinks of the whole net |

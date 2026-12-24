@@ -12,7 +12,7 @@ const RULES = [
 ];
 const makeOf = (r, x, z) => { for (const [id, b, o] of RULES) if (x >= b[0] && z >= b[1] && x <= b[2] && z <= b[3] && (!o?.ids || o.ids.includes(r.id)) && (o?.main === undefined || o.main === !!r.main)) return workOf[id]; return workOf.box60; };
 // ---- what is in the way of a column
-class Way {
+export class Way {
   constructor(R) {
     // Curbs: the block lies to the right of travel, moved like in the bake of the streets.
     const off = offsets(), S = this.S = 16; this.curbs = new Map(); for (const l of JSON.parse(fs.readFileSync(path.join(WORK, 'curbs-city.json')))) { const p = (l.s > 0 ? l.p : l.p.slice().reverse()).map(q => { const o = off(q[0], q[1]); return [q[0] + o[0] - 0.85, q[1] + o[1] - 0.8]; }), n = p.length; for (let i = 0; i < n - (l.c ? 0 : 1); i++) this.#put(this.curbs, p[i], p[(i + 1) % n], [p[i], p[(i + 1) % n]]); }
@@ -48,7 +48,7 @@ export function place(R) {
         if (above) cost += 5; const pos = across(W, wide), l = []; for (const q of pos) { let ok = null; for (let t = 0; t <= (pos.length > 1 ? 2.6 : 2.2) + 0.01 && ok === null; t += 0.4) for (const d of t ? [t, -t] : [0]) { const x = mid + q + d; if (x < e0 + W.b + 0.15 || x > e1 - W.b - 0.15 || l.length && x - l.at(-1) < 2.6 + W.b) continue; if (open(...at(s, x, p))) { ok = x; cost += 0.10 * t * t; break; } } if (ok !== null) l.push(ok); else l.push(NaN); }
         let have = l.filter(x => !Number.isNaN(x)); if (have.length < l.length) { // outriggers: the beam reaches over what is in the way
           const find = d => { for (let t = 0.6; t < wide / 2 + 7; t += 0.5) { const x = mid + d * t; if (have.some(h => Math.abs(h - x) < 2.6 + W.b)) continue; if (open(...at(s, x, p))) return x; } return null; };
-          const holds = v => { if (!v.length) return false; const a = Math.min(...v), b = Math.max(...v); if (v.length === 1) return Math.abs(a - mid) < Math.min(1.4, wide * 0.12); let g = 0; const w = [...v].sort((p, q) => p - q); for (let i = 1; i < w.length; i++) g = Math.max(g, w[i] - w[i - 1]); return a - e0 < Math.max(5.2, wide * 0.33) && e1 - b < Math.max(5.2, wide * 0.33) && g < 24; };
+          const holds = v => { if (!v.length) return false; const a = Math.min(...v), b = Math.max(...v); if (v.length === 1) return Math.abs(a - mid) < Math.min(1.4, wide * 0.12); let g = 0; const w = [...v].sort((p, q) => p - q); for (let i = 1; i < w.length; i++) g = Math.max(g, w[i] - w[i - 1]); return a - e0 < Math.max(5.2, wide * 0.33) && e1 - b < Math.max(5.2, wide * 0.33) && g < 30; };
           for (const d of [-1, 1]) if (!holds(have)) { const x = find(d); if (x !== null) { have.push(x); cost += 0.5 + 0.12 * Math.max(0, Math.abs(x - mid) - wide / 2); } } if (!holds(have)) { const all = pos.map(q => mid + q), bad = all.filter(x => !open(...at(s, x, p))).length; return { s, cost: cost + 7 + 3 * bad, l: all, cap: W.cap === 'flush' ? null : [e0 + 0.3, e1 - 0.3], W, D, ch, seat, high, line, forced: true, bad }; } cost += 0.35 * (l.length - Math.min(l.length, have.length)); }
         have.sort((a, b) => a - b); const c0 = Math.min(W.cap === 'flush' ? 1e9 : e0 + 0.3, have[0] - W.b - 0.25), c1 = Math.max(W.cap === 'flush' ? -1e9 : e1 - 0.3, have.at(-1) + W.b + 0.25), out = W.cap === 'flush' && have[0] - W.b > e0 + 0.4 && have.at(-1) + W.b < e1 - 0.4; if (line) cost -= 0.9; return { s, cost, l: have, cap: out ? null : [c0, c1], W, D, ch, seat, high, line }; };
       for (let k = 0; k < n; k++) C[k] = plan(Math.min(s1, s0 + k));
