@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { gMaterial } from '../engine/materials.js';
 import { Tiles } from '../engine/batch.js';
-import { naip, NAIP, shoreHouses } from './city.js';
+import { CRAG, naip, NAIP, shoreHouses } from './city.js';
 import { SEA } from './water.js';
 
 // The shores around the bay, from Mount Tamalpais to the Oakland hills: surveyed ground in one adaptive mesh, houses from their outlines, colour from aerial photos.
 // Beyond 8 km everything sinks with the curve of the earth, by the same amount as the water in front of it (src/world/water.js).
 const material = () => gMaterial({ name: 'bay', uniforms: { ...naip }, vert: /* glsl */`in vec4 pos; in vec4 nrm;
-  void main() { vec3 p = vec3(pos.x * 8.0 - 32768.0, pos.y / 20.0, pos.z * 8.0 - 32768.0); float r = max(distance(p.xz, uCam.xz) - 8000.0, 0.0); p.y -= r * r / 1.46e7; emit(p, p, normalize(nrm.xyz)); }`, frag: /* glsl */`${NAIP}
+  void main() { vec3 p = vec3(pos.x * 8.0 - 32768.0, pos.y / 20.0, pos.z * 8.0 - 32768.0); float r = max(distance(p.xz, uCam.xz) - 8000.0, 0.0); p.y -= r * r / 1.46e7; emit(p, p, normalize(nrm.xyz)); }`, frag: /* glsl */`${NAIP} ${CRAG}
   void main() { vec3 n = normalize(vN), c = aerialPhotoG(vWorld.xz, dFdx(vWorld.xz), dFdy(vWorld.xz));
     float wet = 1.0 - smoothstep(0.2, 1.5, vWorld.y - ${SEA.toFixed(2)}), steep = 1.0 - n.y; c = mix(c, vec3(0.10, 0.092, 0.078), wet * 0.75); c = mix(c, vec3(0.20, 0.17, 0.13) * (0.8 + 0.4 * vnoise(vWorld.xz * 0.09 + vWorld.y * 0.21)), sat(steep * 2.6 - 0.75) * 0.6); // tide line, and bare rock where the bluffs are too steep for the photo to show
     writeG(c, n, 0.95, 0.0, 0.0, 0.0, 1.0); }` });

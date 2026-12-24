@@ -12,14 +12,20 @@ uniform sampler2D tCity, tNear, tHero; uniform vec4 uCityR, uNearR, uHeroR;
 vec3 aerialPhoto(vec2 p) { vec2 h = (p - uHeroR.xy) / uHeroR.zw, n = (p - uNearR.xy) / uNearR.zw, c = (p - uCityR.xy) / uCityR.zw; vec3 col;
   if (h.x > 0.0 && h.y > 0.0 && h.x < 1.0 && h.y < 1.0) col = texture(tHero, vec2(h.x, 1.0 - h.y)).rgb; else if (n.x > 0.0 && n.y > 0.0 && n.x < 1.0 && n.y < 1.0) col = texture(tNear, vec2(n.x, 1.0 - n.y)).rgb; else col = texture(tCity, vec2(c.x, 1.0 - c.y)).rgb;
   return col; }
+#ifndef INLAND
 uniform sampler2D tBay, tAngel, tYbi; uniform vec4 uBayR, uAngelR, uYbiR;
 // Around the bay: two metres a pixel for Angel Island, Tiburon, Sausalito and Treasure Island, sixteen for the hills behind.
 vec3 shorePhoto(vec2 p, vec2 gx, vec2 gy) { const vec2 F = vec2(1, -1); vec2 a = (p - uAngelR.xy) / uAngelR.zw, y = (p - uYbiR.xy) / uYbiR.zw, b = (p - uBayR.xy) / uBayR.zw, e; vec3 o = textureGrad(tBay, vec2(b.x, 1.0 - b.y), gx / uBayR.zw * F, gy / uBayR.zw * F).rgb;
   e = min(a, 1.0 - a) * uAngelR.zw; float k = sat(min(e.x, e.y) / 260.0); if (k > 0.0) o = mix(o, textureGrad(tAngel, vec2(a.x, 1.0 - a.y), gx / uAngelR.zw * F, gy / uAngelR.zw * F).rgb, k);
   e = min(y, 1.0 - y) * uYbiR.zw; k = sat(min(e.x, e.y) / 60.0); if (k > 0.0) o = mix(o, textureGrad(tYbi, vec2(y.x, 1.0 - y.y), gx / uYbiR.zw * F, gy / uYbiR.zw * F).rgb, k); return o; }
+#endif
 // The photo of open ground as the eye would see it: without the pink of the camera, and with less of the evening's colour.
-vec3 earthy(vec3 c) { float l = lum(c), pink = max(0.0, 0.5 * (c.r + c.b) - c.g); c += vec3(-0.35, 0.75, -0.55) * pink; c = mix(vec3(lum(c)), c, 0.78); return c * l / max(lum(c), 1e-3); }
-vec3 aerialPhotoG(vec2 p, vec2 gx, vec2 gy) { if (p.x < uCityR.x || p.y < uCityR.y || p.x > uCityR.x + uCityR.z || p.y > uCityR.y + uCityR.w) return shorePhoto(p, gx, gy); vec2 h = (p - uHeroR.xy) / uHeroR.zw, n = (p - uNearR.xy) / uNearR.zw, c = (p - uCityR.xy) / uCityR.zw; const vec2 F = vec2(1, -1);
+vec3 earthy(vec3 c) { float l = lum(c), pink = max(0.0, 0.5 * (c.r + c.b) - c.g); c += vec3(-0.35, 0.75, -0.55) * pink; c = mix(vec3(lum(c)), c, 0.78); return c * max(l, 0.034 + 0.35 * l) / max(lum(c), 1e-3); } /* no ground is darker than dense scrub: what is, was a shadow that day */
+vec3 aerialPhotoG(vec2 p, vec2 gx, vec2 gy) { 
+#ifndef INLAND
+  if (p.x < uCityR.x || p.y < uCityR.y || p.x > uCityR.x + uCityR.z || p.y > uCityR.y + uCityR.w) return shorePhoto(p, gx, gy);
+#endif
+  vec2 h = (p - uHeroR.xy) / uHeroR.zw, n = (p - uNearR.xy) / uNearR.zw, c = (p - uCityR.xy) / uCityR.zw; const vec2 F = vec2(1, -1);
   vec3 o = textureGrad(tCity, vec2(c.x, 1.0 - c.y), gx / uCityR.zw * F, gy / uCityR.zw * F).rgb; if (n.x > 0.0 && n.y > 0.0 && n.x < 1.0 && n.y < 1.0) o = textureGrad(tNear, vec2(n.x, 1.0 - n.y), gx / uNearR.zw * F, gy / uNearR.zw * F).rgb; if (h.x > 0.0 && h.y > 0.0 && h.x < 1.0 && h.y < 1.0) o = textureGrad(tHero, vec2(h.x, 1.0 - h.y), gx / uHeroR.zw * F, gy / uHeroR.zw * F).rgb; return o; }
 `;
 export function cityMaterial() {
@@ -56,9 +62,19 @@ export function openFar({ tone, data }) {
     const seen = new Set(); for (let s = -r[i * 2]; s <= r[i * 2 + 1] + 1; s += 2) for (const e of [-half, 0, half]) { const cx = Math.floor((x + Math.cos(ta) * s + Math.cos(da) * e) / S), cz = Math.floor((z + Math.sin(ta) * s + Math.sin(da) * e) / S), c = cz * CW + cx; if (cx < 0 || cz < 0 || cx >= W || cz >= H || seen.has(c)) continue; seen.add(c); for (let j = 0; j < 4; j++) if (!cells[c * 4 + j]) { cells[c * 4 + j] = id; break; } } }
   const p = afar.tCell.value = new THREE.DataTexture(U, CW, CH + rows * 4, THREE.RGIntegerFormat, THREE.UnsignedIntType); p.internalFormat = 'RG32UI'; p.minFilter = p.magFilter = THREE.NearestFilter; p.generateMipmaps = false; p.needsUpdate = true;
 }
+// Bare rock and earth on slopes too steep for a picture from above, which would only show there as streaks. Beds of rock tilted like those of the Marin Headlands and Telegraph Hill, broken into blocks, with gullies running downhill.
+// crag() bends the normal n of the slope and says how deep (0) or proud (1) the spot lies; px: metres a pixel. Finer relief than two pixels is left out. cragCol() paints it: low is the aerial photo there, averaged over some twelve metres.
+export const CRAG = /* glsl */`
+float cragH(vec3 p, vec3 w, vec2 t, vec4 on) { float s = dot(p.xz, t), b = dot(w, vec3(0.36, 0.80, 0.48)); vec4 r = vec4(vnoise(vec2(s * 0.17, p.y * 0.030 + 7.0)), vnoise3(w * 0.33), vnoise3(w * 0.95 + 9.0), on.y > 0.0 ? vnoise3(w * 2.7 + 31.0) : 0.5), q = 1.0 - abs(2.0 * r - 1.0);
+  return -1.5 * q.x * q.x + 1.7 * q.y + 0.62 * q.z * on.x + 0.24 * q.w * on.y + 0.34 * on.x * smoothstep(0.30, 0.62, vnoise(vec2(b * 1.15, s * 0.045))) + 0.13 * on.z * vnoise(vec2(b * 4.6, s * 0.21 + 3.0)) + (on.w > 0.0 ? 0.05 * on.w * vnoise3(w * 8.5) : 0.0); }
+float crag(vec3 p, float px, inout vec3 n) { vec3 w = p + 2.4 * (vec3(vnoise3(p * 0.19), vnoise3(p * 0.19 + 31.7), vnoise3(p * 0.19 + 77.1)) - 0.5); vec2 t = normalize(vec2(n.z, -n.x) + 1e-5); vec4 on = clamp(1.6 - px * vec4(1.1, 3.0, 5.0, 9.0), 0.0, 1.0); float e = max(0.10, 0.7 * px); const vec2 K = vec2(1.0, -1.0);
+  float a = cragH(p + K.xyy * e, w + K.xyy * e, t, on), b = cragH(p + K.yyx * e, w + K.yyx * e, t, on), c = cragH(p + K.yxy * e, w + K.yxy * e, t, on), d = cragH(p + K.xxx * e, w + K.xxx * e, t, on); vec3 g = (K.xyy * a + K.yyx * b + K.yxy * c + K.xxx * d) / (4.0 * e); g -= n * dot(g, n); n = normalize(n - g * min(1.0, 1.35 / max(length(g), 1e-3)) * 0.85); return sat((a + b + c + d) * 0.25 / 2.6 + 0.30); }
+vec3 cragCol(vec3 p, float px, float h, vec3 low) { float a = vnoise3(p * 0.031 + 5.0), b = vnoise3(p * vec3(0.11, 0.26, 0.11) + 17.0), k = vnoise(vec2(dot(p, vec3(0.36, 0.80, 0.48)) * 1.15, 2.0)); vec3 c = mix(mix(vec3(0.150, 0.118, 0.086), vec3(0.212, 0.128, 0.084), smoothstep(0.42, 0.66, a)), vec3(0.262, 0.212, 0.152), smoothstep(0.45, 0.75, b) * 0.7) * (0.80 + 0.40 * k);
+  c = mix(c, low * (lum(c) + 0.10) / (lum(low) + 0.10), 0.45); return c * (0.52 + 0.78 * h) * (0.9 + 0.2 * vnoise3(p * 1.7)); }
+`;
 // vert, hole and uniforms: see terrain.js.
 export function terrainMaterial(engine, { vert, hole, uniforms }) {
-  return gMaterial({ name: 'terrain', uniforms: { ...naip, ...roads, ...afar, ...surfaces(engine), ...uniforms }, vert, shadowFrag: `${hole} in vec2 vQ; out vec4 o; void main() { if (hole(vQ)) discard; o = vec4(1.0); }`, frag: /* glsl */`${NAIP} ${SURF_GLSL} ${hole} uniform sampler2D tRoads, tSoft, tSlope, tTones; uniform vec4 uRoads, uSlope; uniform highp usampler2D tCell;
+  return gMaterial({ name: 'terrain', defines: { INLAND: 1 }, uniforms: { ...naip, ...roads, ...afar, ...surfaces(engine), ...uniforms }, vert, shadowFrag: `${hole} in vec2 vQ; out vec4 o; void main() { if (hole(vQ)) discard; o = vec4(1.0); }`, frag: /* glsl */`${NAIP} ${CRAG} ${SURF_GLSL} ${hole} uniform sampler2D tRoads, tSoft, tSlope, tTones; uniform vec4 uRoads, uSlope; uniform highp usampler2D tCell;
 vec4 four(ivec2 q) { return vec4(uintBitsToFloat(texelFetch(tCell, q, 0).rg), uintBitsToFloat(texelFetch(tCell, q + ivec2(0, 1), 0).rg)); }
 float bars(float x, float P, float hw, float w) { vec2 X = vec2(x - 0.5 * w, x + 0.5 * w) + 0.5 * P, f = floor(X / P), I = f * 2.0 * hw + clamp(X - f * P, 0.5 * P - hw, 0.5 * P + hw); return (I.y - I.x) / w; }
 // Paint of the crosswalks here, white and yellow, as a share of the pixel: the same bars that ground/flat.js lays.
@@ -75,6 +91,7 @@ void main() {
     float crack = smoothstep(0.035 + px, 0.0, abs(vnoise(p * 0.35 + 9.0) - 0.5)) * smoothstep(0.45, 0.7, n1); road *= 1.0 - 0.35 * crack * detail; if (street > 0.0) { vec2 w = crosswalk(p, gx, gy) * 0.72; road = mix(mix(road, vec3(0.60, 0.595, 0.57), w.x), vec3(0.60, 0.29, 0.022), w.y); } pave = mix(pave, vec3(0.30, 0.29, 0.26), band(sd, 0.0, 0.16, px)); pave *= 1.0 - 0.35 * band(sd, 0.16, 0.20, px) * detail;
     vec3 near = c * (1.0 - street - walk) + road * street + pave * walk; if (detail > 0.0) { Surf s = surf(L, p, gx, gy); vec3 mean = textureLod(tSurfA, vec3(0.5, 0.5, L), 10.0).rgb; near *= mix(vec3(1.0), clamp(s.col / (mean * mean + 1e-3), 0.3, 2.2), detail); T = vec3(s.n.x, 0.0, s.n.y) * detail * 0.8; rough = mix(rough, s.rough, detail); ao = mix(1.0, s.cav, detail * 0.6); }
     c = mix(c, near, fine); }
+  { float slant = 1.0 - N.y + 0.12 * (vnoise(p * 0.13) - 0.5), bare = max(smoothstep(0.17, 0.30, slant), smoothstep(0.05, 0.11, slant) * smoothstep(20.0, 9.0, vWorld.y)); if (bare > 0.0) { /* and wherever a slope runs down into the sea */ vec3 low = earthy(aerialPhotoG(p, vec2(12.0, 0.0), vec2(0.0, 12.0))); float leaf = smoothstep(0.004, 0.022, low.g - 0.5 * (low.r + low.b)); bare *= 1.0 - 0.75 * leaf; vec3 n = N; float w3 = length(fwidth(vWorld)) * 0.6, h = crag(vWorld, w3, n); c = mix(c, cragCol(vWorld, w3, h, low), bare); N = normalize(mix(N, n, bare)); T *= 1.0 - bare; ao = mix(ao, 0.45 + 0.55 * h, bare); rough = mix(rough, 0.95, bare); } }
   writeG(c, normalize(N + T), rough, 0.0, 0.0, 0.0, ao);
 }` });
 }
