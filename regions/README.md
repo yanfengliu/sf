@@ -11,7 +11,7 @@ A missing file means nothing to add. A broken file is reported in the console an
 | `landmarks.js` | buildings whose shape no house generator makes: towers, churches, halls, bridges, monuments | the page |
 | `trees.js` | trees to take away and to add | the page |
 | `ground.js` | squares, terraces, pavings, garden walls, flights of steps | the page, and the bakes that stand cars, trees and lamps on it |
-| `things.js` | lamps, signs, benches, hedges and other single objects | soon: the bake of lamps and signs (lead) |
+| `things.js` | lamps, signs, benches, hedges and other single objects | `tools/bake/things.mjs`, which lead runs after your commit |
 | `places.js` | shops, schools, hours, events, customs that open data does not have | the life session; ask it for the format |
 | `notes.md` | what is done, where facts come from, what is weak, what comes next | the next session |
 
@@ -86,6 +86,25 @@ export default {
 - `drop`: steps, paths, lots (steps between a sidewalk and the ground behind it), pits, drives, paint, rails.
 - `node tools/trace.mjs check <region>` reports mistakes and compares the heights with the laser ground. The page shows a change after a reload. Trees, lamps and parked cars keep their old height until the lead bakes again: ask when a square is done.
 - Not on J3 (Lombard and Hyde), whose ground is measured block by block.
+
+## things.js
+
+Lamps, signals, signs, hydrants, benches, bins and poles of the whole city come from the city's own lists and stand where `tools/bake/things.mjs` finds room for them. A region corrects single ones:
+
+```js
+export default {
+  add: [
+    { what: 'lamp_dragon', at: [1201.4, 912.3], turn: 81 },          // turn: degrees clockwise from north, where its front or its arm points
+    { what: 'bench_wood', at: [1258.0, 740.2], turn: 189, up: 0.45 } // up: metres above the ground, for things on a terrace
+  ],
+  drop: [
+    { at: [1187.0, 926.0], r: 2 },                                   // everything within 2 m
+    { at: [1290.5, 742.0], r: 25, what: ['light_painted', 'stop_sign'] } // only these
+  ]
+};
+```
+
+The names of everything that can be placed are in `src/world/things/kinds.js`. New kinds of thing are built in `src/world/assets/furniture/` (role things): ask with `node tools/own.mjs ask <you> things "..."`, or make them part of a landmark. `node tools/trace.mjs check <region>` tells unknown names. Things placed by hand are not moved: what you say is where they stand.
 
 ## From a photograph to a house
 

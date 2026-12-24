@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { Pass, rt } from '../engine/common.js';
 import { VIEW, GBUF } from '../engine/renderer.js';
+// The city's lists shorten the kind of street to two letters.
+const KINDS = { St: 'Street', Av: 'Avenue', Wy: 'Way', Dr: 'Drive', Ct: 'Court', Pl: 'Place', Te: 'Terrace', Bl: 'Boulevard', Ln: 'Lane', Al: 'Alley', Cr: 'Circle', Rd: 'Road', Pz: 'Plaza', Pk: 'Park', Rw: 'Row', Hw: 'Highway', Wk: 'Walk', Hl: 'Hill' };
+export const spoken = n => n && n.replace(/ ([A-Z][a-z])$/, (a, k) => KINDS[k] ? ' ' + KINDS[k] : a);
 
 // Left click picks whatever stands under the cursor: it gets an outline and a small label.
 // Each kind of thing registers find(point, ray) and returns { title, text, top: [x, y, z], ring?: { p: [[x, z]], grow: [metres per edge] }, round?: [x, z, r], tree?: [crown height, half crown height, trunk radius], leafy?, y0, y1, slope?: [rise per metre along x, along z, x, z] }. With a slope, y0 holds at that x, z and the floor of the volume tilts with the ground; `tilt` tilts its top as well.
@@ -77,7 +80,7 @@ export function buildingFinder(sf) {
     let r = null, near = 1; for (const [k, dy] of [[0.12, 0], [0, 0], [-0.4, 0]]) { const x = p.x + ray.x * k, z = p.z + ray.z * k, o = sf.solids.inside(x, z); if (o && p.y < o.top + 6 && recOf(o) && p.y > recOf(o).y + dy - 2) { r = recOf(o); break; } }
     if (!r) for (const o of sf.solids.near(p.x, p.z)) { const rec = recOf(o); if (!rec) continue; const c = Math.cos(rec.a), s = Math.sin(rec.a), X = p.x - rec.o[0], Z = p.z - rec.o[1], u = X * c - Z * s, v = X * s + Z * c, g = groundIn(rec, u, v); if (p.y < rec.y + g + 0.4 || p.y > o.top + 6) continue; for (let i = 0; i < rec.ring.length; i++) { const a = rec.ring[i], b = rec.ring[(i + 1) % rec.ring.length], ex = b[0] - a[0], ez = b[1] - a[1], L = Math.hypot(ex, ez) || 1, t = ((u - a[0]) * ex + (v - a[1]) * ez) / L, d = ((u - a[0]) * ez - (v - a[1]) * ex) / L, m = rec.e[i].k === 'p' ? 0 : rec.e[i].k === 'a' ? 0.2 : 1.2; if (t > -0.3 && t < L + 0.3 && d >= 0 && d < Math.min(m, near)) { near = d; r = rec; } } }
     if (!r) return null; const c = Math.cos(r.a), s = Math.sin(r.a), W = ([u, v]) => [r.o[0] + u * c + v * s, r.o[1] - u * s + v * c], ring = r.ring.map(W), n = ring.length, top = r.y + r.h; let cx = 0, cz = 0; for (const q of ring) { cx += q[0] / n; cz += q[1] / n; }
-    const what = kind(r), title = r.name || (r.no ? `${r.no} ${street(r.st)}` : what), text = [title === what ? '' : what, [r.year ? `Built ${r.year}` : '', r.fl > 1 ? plural(r.fl, 'floor') : '', !r.year && r.fl < 2 ? `${Math.round(r.h)} m tall` : ''].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+    const what = kind(r), title = spoken(r.name) || (r.no ? `${r.no} ${street(r.st)}` : what), text = [title === what ? '' : what, [r.year ? `Built ${r.year}` : '', r.fl > 1 ? plural(r.fl, 'floor') : '', !r.year && r.fl < 2 ? `${Math.round(r.h)} m tall` : ''].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
     return { title, text, top: [cx, top + 1.5, cz], y0: r.y - 1, y1: top + 6, near: 0.5, record: r, ring: { p: ring, grow: r.e.map(e => e.k === 'p' ? (e.nb > r.h ? -0.05 : 0.05) : e.k === 'a' ? 0.15 : 0.95) } };
   };
 }
