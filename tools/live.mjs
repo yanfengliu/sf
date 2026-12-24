@@ -1,7 +1,7 @@
 // The page people look at while work goes on. It is the finished site, built from the last commit, so half-finished edits never reach it. Data files are the ones their makers released with their commits (tools/own.mjs), or those in public/ where nothing was released.
 //   node tools/live.mjs [port]     serve it (port 5210)
 //   node tools/live.mjs publish    build the site, bring everything it needs up to date, try it out, and only then let it take the place of the old one; open pages then offer to reload
-import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { execFile } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { ROOT, files, build, serve } from './site.mjs'; import { commitKey, leftOut } from './lib/steady.mjs'; import { PUB, RELEASED } from './own.mjs'; import { timeline, visit } from './visit.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { execFile, execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { ROOT, files, build, serve } from './site.mjs'; import { commitKey, leftOut } from './lib/steady.mjs'; import { PUB, RELEASED } from './own.mjs'; import { timeline, visit } from './visit.mjs';
 const LIVE = path.join(ROOT, '.cache', 'live'), at = f => { const p = path.join(RELEASED, f); return fs.existsSync(p) ? p : path.join(PUB, f); }, all = () => [...new Set([...files(PUB), ...files(RELEASED)])].filter(f => !f.endsWith('.new')), SITE = path.join(ROOT, '.cache', 'site');
 // What a first visit may fetch before the picture stands and everything near it is there, and what the whole city may weigh. Parts of the city are only fetched by those who go there.
 const FIRST = 100e6, WHOLE = 450e6;
@@ -16,7 +16,7 @@ const MADE = ['world/decals.bin', 'world/lee.bin', 'world/opening.avif', 'world/
 function state() { const h = crypto.createHash('sha256'); h.update(commitKey()); for (const f of all().sort()) if (!MADE.includes(f)) { const s = fs.statSync(at(f)); h.update(`${f} ${s.size} ${Math.round(s.mtimeMs)}`); } for (const f of ['tools/prepare.mjs', 'tools/shaders.mjs']) h.update(fs.readFileSync(path.join(ROOT, f))); return h.digest('hex'); }
 
 export async function publish() {
-  const { made } = await import('./bake/grown.mjs'), { unpack } = await import('./bake/pack.mjs'); if ((await unpack(fs.readFileSync(at('world/grown.bin'))))[0].made !== made()) throw new Error('the trees have changed since they were last grown: node --max-old-space-size=6000 tools/bake/grown.mjs');
+  const { made } = await import('./bake/grown.mjs'), { unpack } = await import('./bake/pack.mjs'); last = f => execFileSync('git', ['show', `HEAD:src/world/assets/trees/${f}`], { cwd: ROOT, encoding: 'utf8' }); /* the trees that go out have to fit the code that goes out, which is the last commit, not what somebody is changing right now */ if ((await unpack(fs.readFileSync(at('world/grown.bin'))))[0].made !== made(last)) throw new Error('the trees have changed since they were last grown: node --max-old-space-size=6000 tools/bake/grown.mjs');
   const out = leftOut(); if (out) console.log(`not committed, so not in it: ${out}`);
   await build(SITE); const s = await serve([SITE, RELEASED, PUB], 0), url = `http://127.0.0.1:${s.address().port}/`, note = path.join(ROOT, '.cache', 'prepared.txt'), key = state();
   try {
