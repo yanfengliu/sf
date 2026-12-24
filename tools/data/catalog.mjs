@@ -171,16 +171,16 @@ export const TOLD = {
   laser: {
     title: 'Laser scan of 2023 as grids of heights', maker: 'grids', key: 'sheet', grid: true,
     has: { x0: 'west edge', z0: 'north edge', x1: 'east edge', z1: 'south edge', res: 'metres a cell, 0.25', W: 'cells across', H: 'cells down; cell i = row * W + column, row 0 in the north', top: 'highest return, metres above sea level', p80: 'height below which 80 in 100 returns lie: closer to roofs under wires and leaves', ground: 'returns the survey calls ground', multi: 'share of returns from pulses with several echoes (leaves), 255 is all', fine: 'cell size and count of the two grids of light: 0.1 m', int: 'how strongly the ground sends back infrared light: paint, asphalt, concrete; 0 is no return', int1: 'the same from pulses that touched nothing on their way', points: 'returns on the sheet', perM2: 'returns a square metre', empty: 'share of cells without a return of their own, filled from their neighbours (water)' },
-    gaps: ['Only the sheets around the first area; the tool makes any other: node tools/data/laser.mjs <sheet>, about two minutes.', 'Cars, people and boats of the day of the flight are in top.', 'K3 was made by another session and has no int1.'],
+    gaps: ['Only the sheets around the first area; the tool makes any other: node tools/data/laser.mjs <sheet>, about two minutes.', 'Cars, people and boats of the day of the flight are in top.', 'K3 was made by another session and has no int1.', 'Roofs against the heights of 2010 in `buildings`: middle difference -0.03 to -0.07 m on five sheets, half of the houses within 0.2 to 0.6 m; larger ones are pitched roofs, new houses and towers.'],
   },
   aerial: {
     title: 'Aerial photographs of single sheets, colour and infrared', maker: 'grids', key: 'sheet', grid: true,
-    has: { x0: 'west edge', z0: 'north edge', x1: 'east edge', z1: 'south edge', res: 'metres a pixel, 0.4 (J3 0.3)', W: 'pixels across', H: 'pixels down', colour: 'file of the picture (png)', infrared: 'file of the picture with near-infrared, red, green: plants are bright red' },
-    gaps: ['The photographs have 0.6 m a pixel by nature; finer pixels are interpolated.', 'Tall houses lean away from the middle of each photograph: roofs of towers are up to 30 m off, the ground is right.', 'The whole city in 1.9 m a pixel: data/work/raster/naip_city.png and nir_city.png.'],
+    has: { x0: 'west edge', z0: 'north edge', x1: 'east edge', z1: 'south edge', res: 'metres a pixel, 0.4 (J3 0.3)', W: 'pixels across', H: 'pixels down', colour: 'file of the picture (png)', infrared: 'file of the picture with near-infrared, red, green: plants are bright red', day: 'day they were taken', photographs: 'names of the photographs the picture is joined from', move: '[east, south] metres to add to a place read off the picture to be in the frame of the laser scan, measured on paint and grass' },
+    gaps: ['The photographs have 0.6 m a pixel by nature; finer pixels are interpolated.', 'Tall houses lean, because each photograph is taken from one point: roofs lie off their footprints, only the ground is right (to about 0.2 m after `move`).', 'Taken in May 2022, a year before the laser scan: houses and trees of the time between differ.', 'The whole city in 1.9 m a pixel: data/work/raster/naip_city.png and nir_city.png.'],
   },
   terrain: {
     title: 'Bare ground without houses and trees, 1 m', maker: 'grids', key: 'sheet', grid: true,
     has: { x0: 'west edge, 10 m outside the sheet', z0: 'north edge', x1: 'east edge', z1: 'south edge', res: 'metres a cell, 1', W: 'cells across', H: 'cells down', height: 'metres above sea level' },
-    gaps: ['Under houses the ground is interpolated.', 'Overpasses are cut out, tunnels are not in it.'],
+    gaps: ['Under houses the ground is interpolated.', 'Overpasses are cut out, tunnels are not in it.', 'Piers are water here; their decks (about 4 m) are in the ground of the laser grids. On land both agree: middle difference 0.00 to 0.01 m, in J4 and K4 nine of ten places within 0.05 m.'],
   },
 };
