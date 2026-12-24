@@ -44,6 +44,12 @@ export function landmarkFinder(engine) {
   };
 }
 
+// The famous buildings that come and go (world/assets/landmarks/stream.js): what a click finds, and walls instead of those of the houses they stand for.
+export function famous(sf, works) {
+  const plans = new Map(), plan = w => { if (!plans.has(w)) { let best = null, most = 0; for (const [x, z] of w.over ?? []) for (const o of sf.town?.outlines(x - 1, z - 1, 2) ?? []) { if (!inside(o.p, x, z)) continue; let a = 0; o.p.forEach((q, i) => { const s = o.p[(i + 1) % o.p.length]; a += q[0] * s[1] - s[0] * q[1]; }); if (Math.abs(a) > most) { most = Math.abs(a); best = o.p; } } plans.set(w, best); } return plans.get(w); };
+  sf.pick(works.find(plan, ring)); sf.solids.change(works.list.flatMap(w => w.over ?? []), works.walls(plan));
+}
+
 // ---- along the water: historic ships as moored (stern x, z, bow x, z, beam, height), piers, and boats under way
 const SHIPS = [['Balclutha', 'Square-rigged ship, 1886', -293.5, -944, -237, -890.5, 11.7, 46], ['Eureka', 'Paddle ferry, 1890', -219, -930.5, -165, -857, 24, 22], ['C.A. Thayer', 'Lumber schooner, 1895', -205, -857, -169, -823, 11.5, 36], ['Hercules', 'Steam tug, 1907', -254, -955, -229, -922, 8, 24], ['Eppleton Hall', 'Paddle tug, 1914', -240, -857, -217, -876, 11, 18], ['SS Jeremiah O’Brien', 'Liberty ship, 1943', 182, -1021, 77, -1103, 18, 34], ['USS Pampanito', 'Submarine, 1943', 306, -910, 238, -966, 9, 18]].map(([title, text, a, b, c, d, w, h]) => ({ title, text, r: strip(a, b, c, d, w / 2 + 0.8), h, c: [(a + c) / 2, (b + d) / 2] }));
 const BOAT = { sloopA: ['Sailboat', 17], sloopB: ['Sailboat', 21], sloopC: ['Sailboat', 15], ferry: ['Ferry', 14], excursion: ['Sightseeing boat', 13], runabout: ['Motorboat', 4.5], tug: ['Tugboat', 17], container: ['Container ship', 62] };

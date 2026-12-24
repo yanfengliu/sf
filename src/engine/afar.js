@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Pass, rt } from './common.js';
 import { frame } from './materials.js';
+import { stretch } from './batch.js';
 
 // Shade and sky for the whole city, beyond the reach of the shadow maps.
 // Everything that stands is measured once from straight above, trees included. From those heights follow two numbers for every spot: how high one has to be to see the sun,
@@ -49,6 +50,12 @@ export class Afar {
       look(q, low, ground); blur(L.h, mean); blur(low, flat); const u = this.pUp.uniforms; u.tS.value = mean.texture; u.tLow.value = low.texture; u.tFlat.value = flat.texture; this.pUp.render(r, L.mean); for (const t of [a, mean, low, flat]) t.dispose();
     }
     if (dots) { dots.geometry.dispose(); dots.material.dispose(); } frame.uCam.value.copy(was); r.setRenderTarget(null); e.first = true; this.ready = true;
+  }
+  // Something large has been put up since: only its own heights are added. list: [[geometry, starts, counts], …], stretches of its index.
+  more(list) {
+    const e = this.e, r = e.r, sc = r.autoClear, scene = new THREE.Scene(); if (!this.ready) return;
+    const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { uB: { value: new THREE.Vector4() } }, vertexShader: 'precision highp float; in vec3 position; uniform vec4 uB; out float vY; void main() { vec2 q = (position.xz - uB.xy) / uB.z; gl_Position = vec4(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, 0.5, 1.0); vY = position.y; }', fragmentShader: 'precision highp float; in float vY; out vec4 o; void main() { o = vec4(vY); }', depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+    for (const [g, s, n] of list) scene.add(stretch(g, m, s, n)); const cam = new THREE.OrthographicCamera(); r.autoClear = false; for (const L of this.levels) { m.uniforms.uB.value.set(L.x, L.z, L.s, L.tx); m.uniformsNeedUpdate = true; r.setRenderTarget(L.h); r.render(scene, cam); } r.autoClear = sc; r.setRenderTarget(null); m.dispose(); this.relight();
   }
   // The sun has moved. now: finish at once instead of a few passes per frame.
   relight(now = false) { if (!this.ready) return; if (!this.work) this.work = this.levels.map(L => [0, 1].map(() => rt(L.px, L.px, { format: THREE.RedFormat }))); this.job = { l: 0, k: -1 }; if (now) while (this.job) this.advance(); }

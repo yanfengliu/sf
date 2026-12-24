@@ -3,16 +3,17 @@ import { gMaterial, FLAG } from '../../../engine/materials.js';
 import { LUX } from '../../../engine/sky.js';
 import { LIGHTS } from '../../buildings/lights.js';
 import { styleTexture } from './styles.js';
+import { TAGS } from './tags.js';
 
-// Up to this many landmarks get their own sun map: the engine's cascades stop at about 900 m and most of these are seen from further away.
-export const TILES = 24;
-export const sunU = { tLm: { value: null }, uLm: { value: Array.from({ length: TILES }, () => new THREE.Matrix4()) }, uLmP: { value: Array.from({ length: TILES }, () => new THREE.Vector4()) } };
-// Sunlight reaching a point according to its landmark's own map. uLmP: texel in metres, atlas texel, depth range, valid.
+// Up to this many landmarks have a map of their own sunlight (sunmap.js); number 0 is nobody's.
+export const MAPS = 256;
+export const sunU = { tLm: { value: null }, tLmM: { value: null } };
+// Sunlight reaching a point according to its landmark's own map. A row of tLmM: three times four numbers that turn a place into atlas coordinates and depth, then texel in metres, atlas texel, depth range, and how far the map has faded in.
 export const LMSUN = /* glsl */`
-uniform highp sampler2DShadow tLm; uniform mat4 uLm[${TILES}]; uniform vec4 uLmP[${TILES}];
+uniform highp sampler2DShadow tLm; uniform highp sampler2D tLmM;
 float lmSun(int t, vec3 wp, vec3 N, vec3 L) {
-  if (t <= 0 || uLmP[t].w < 0.5) return 1.0; vec4 P = uLmP[t]; float nl = sat(dot(N, L)); vec3 s = (uLm[t] * vec4(wp + N * P.x * (1.0 + 1.4 * (1.0 - nl)), 1.0)).xyz; float a = 6.2831853 * ign(gl_FragCoord.xy, uFrameNo), z = s.z + P.x * 0.6 / P.z, o = 0.0; vec2 c = vec2(cos(a), sin(a)) * P.y;
-  o += texture(tLm, vec3(s.xy + c * 0.5, z)); o += texture(tLm, vec3(s.xy - c * 0.9, z)); c = vec2(-c.y, c.x); o += texture(tLm, vec3(s.xy + c * 1.3, z)); o += texture(tLm, vec3(s.xy - c * 1.6, z)); return o * 0.25; }
+  vec4 P = texelFetch(tLmM, ivec2(3, t), 0), p = vec4(wp + N * P.x * (1.0 + 1.4 * (1.0 - sat(dot(N, L)))), 1.0); vec3 s = vec3(dot(texelFetch(tLmM, ivec2(0, t), 0), p), dot(texelFetch(tLmM, ivec2(1, t), 0), p), dot(texelFetch(tLmM, ivec2(2, t), 0), p)); float a = 6.2831853 * ign(gl_FragCoord.xy, uFrameNo), z = s.z + P.x * 0.6 / P.z, o = 0.0; vec2 c = vec2(cos(a), sin(a)) * P.y;
+  o += texture(tLm, vec3(s.xy + c * 0.5, z)); o += texture(tLm, vec3(s.xy - c * 0.9, z)); c = vec2(-c.y, c.x); o += texture(tLm, vec3(s.xy + c * 1.3, z)); o += texture(tLm, vec3(s.xy - c * 1.6, z)); return mix(1.0, o * 0.25, P.w); }
 `;
 const VERT = /* glsl */`
 in vec3 position; in vec4 normal; in vec2 uv; in vec4 aCol; in vec4 aTag;
@@ -25,7 +26,7 @@ void main() {
 #endif
   emit(position, position, normal.xyz); }`;
 const FRAG = /* glsl */`
-in vec4 vC; in vec2 vT; flat in vec4 vS; in float vA, vG; uniform sampler2D tSty; ${LMSUN} ${LIGHTS}
+in vec4 vC; in vec2 vT; flat in vec4 vS; in float vA, vG; uniform sampler2D tSty; ${LMSUN} ${LIGHTS} ${TAGS}
 // "Day for Night": lamps behind the crown of Salesforce Tower throw coarse, soft pictures of the city's day on its panels. u: 64 round the tower, v: 7 up the crown. Waves, clouds and people walking, a minute each.
 vec3 crown(vec2 p, float t) {
   float u = p.x, w = vnoise(vec2(u * 0.55 + t * 0.35, p.y * 1.5 - t * 0.7 + 1.3 * sin(u * 0.4 + t * 0.2))), a = vnoise(vec2(u * 0.23 - t * 0.12, p.y * 0.5 + 3.0)) * 0.65 + vnoise(vec2(u * 0.6 - t * 0.2, p.y * 1.1)) * 0.35, q = u * 0.55 + t * 0.32, i = floor(q), h = 2.6 + 2.8 * hash12(vec2(i, 7.0)), f = abs(fract(q) - 0.5);
@@ -45,13 +46,13 @@ float chamber(vec2 at, vec3 d, vec3 size, bool home, float k, float px) {
     vec2 g = vec2(p.x / 2.4, e / 2.4 + 0.3); return dark * 0.9 + 15.0 * cov(g.x, max(w.x / 2.4, 1e-3), 0.38, 0.62) * cov(g.y, max(w.y / 2.4, 1e-3), 0.25, 0.75); } // rows of panels in the ceiling
   float shelf = step(p.y, 0.9 + 1.2 * step(0.55, hash12(floor(vec2(p.x + e, 3.0 * k) * 0.9)))) * step(t.z, t.x); return dark * mix(1.25, 0.55, shelf * sat(1.0 - px * 1.5)) * (0.75 + 0.35 * p.y / size.y); }
 void main() {
-  vec3 N = normalize(vN), V = normalize(uCam - vWorld), L = uSunDir; int tag = int(vS.y + 0.5), id = int(vS.x + 0.5) + (tag >> 5) * 256; float seed = vS.z; vec2 dx = dFdx(vT), dy = dFdy(vT), fw = max(sqrt(dx * dx + dy * dy), vec2(1e-5)); vec3 wdx = dFdx(vWorld), wdy = dFdy(vWorld); float px = sqrt(max(dot(wdx, wdx), dot(wdy, wdy)));
+  vec3 N = normalize(vN), V = normalize(uCam - vWorld), L = uSunDir; int id, tile; float seed; tags(vS, id, tile, seed); vec2 dx = dFdx(vT), dy = dFdy(vT), fw = max(sqrt(dx * dx + dy * dy), vec2(1e-5)); vec3 wdx = dFdx(vWorld), wdy = dFdy(vWorld); float px = sqrt(max(dot(wdx, wdx), dot(wdy, wdy)));
   vec4 t0 = texelFetch(tSty, ivec2(0, id), 0), W = texelFetch(tSty, ivec2(8, id), 0), J = texelFetch(tSty, ivec2(7, id), 0); int kind = int(t0.w + 0.5);
   vec3 base = lin(vC.rgb), q3 = vWorld + seed * 13.7; float rough = vC.a, metal = 0.0, ao = vA, side = sat(1.0 - abs(N.y) * 1.3);
   // Weather: broad tone changes, rain streaks down vertical faces, fine grain. Each fades out as it drops below a pixel.
   float n1 = vnoise3(q3 * 0.085), n2 = vnoise3(q3 * vec3(0.75, 0.035, 0.75)), f2 = sat(1.4 - px * 0.9), f3 = sat(1.3 - px * 3.0); base *= 1.0 + W.x * (n1 * 1.3 - 0.65 + (vnoise3(q3 * 0.31) - 0.5) * sat(1.5 - px * 0.3));
   base *= 1.0 - W.y * side * mix(0.4, smoothstep(0.35, 0.95, n2 * 0.75 + n1 * 0.35), f2); if (f3 > 0.0) base *= 1.0 + W.z * f3 * (vnoise3(q3 * 2.7) + vnoise3(q3 * 9.1) - 1.0);
-  float sun = lmSun(tag & 31, vWorld, N, L), lit = 1.0; vec3 alb = base, glow = vec3(0.0);
+  float sun = lmSun(tile, vWorld, N, L), lit = 1.0; vec3 alb = base, glow = vec3(0.0);
   if (t0.x <= 0.0) {
     if (J.z > 0.0 && kind != 8) { float j = 0.0; vec2 u = vT; if (kind == 5) u.x += 0.5 * J.x * mod(floor(u.y / J.y), 2.0) * step(fw.y / J.y, 0.4); if (J.x > 0.0) j = bars(u.x / J.x, fw.x / J.x, J.z / J.x); if (J.y > 0.0) j = 1.0 - (1.0 - j) * (1.0 - bars(u.y / J.y, fw.y / J.y, J.z / J.y));
       if (kind == 5) { float b = hash12(floor(u / J.xy) + seed), k = sat(1.0 - 2.2 * max(fw.x / J.x, fw.y / J.y)); alb *= 1.0 + (b - 0.5) * 0.5 * k; alb = mix(alb, vec3(0.42, 0.39, 0.34) * (0.6 + 0.4 * lum(base) / 0.12), j * J.w); } else alb *= 1.0 - J.w * j; }

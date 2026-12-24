@@ -27,10 +27,10 @@ import { openSheet, openPictures, ownPictures, drawn } from './world/decals.js';
 import * as dress from './world/dress.js';
 import { spend, turns } from './engine/batch.js';
 import { EXT } from './world/places.js';
-import { treeFinder, bedFinder, landmarkFinder, shipFinder, boatFinder } from './app/finders.js';
+import { treeFinder, bedFinder, landmarkFinder, famous, shipFinder, boatFinder } from './app/finders.js';
 
 const sf = window.sf = { ready: false, THREE, diary }, Q = new URLSearchParams(location.search), STILL = Q.has('still'), canvas = document.getElementById('c');
-const skip = new Set((Q.get('skip') || '').split(',')), first = VIEWS[Q.get('view')] ?? VIEWS.hyde;
+const skip = new Set((Q.get('skip') || '').split(',')), first = sf.first = VIEWS[Q.get('view')] ?? VIEWS.hyde;
 
 // Everything the city is made of starts on its way at once, before anything else is done, in the order in which it is needed. Files are unpacked and models built by helpers off the main thread.
 const town = new Town(), homes = new Houses({ x: first.at[0], z: first.at[1], y: first.y, h: first.h ?? 1.7, zoom: zoomOf(first.fov) });
@@ -64,7 +64,7 @@ async function start() {
   // Things with their own surveyed heights go first; meanwhile the ground arrives, on which everything else stands.
   const plan = file.lines.then(([{ lines }]) => { sf.info = lines; }), alone = ALONE.map(k => part(k, k === 'objects' ? plan : null));
   const [land, streets, , [{ list: records }], [tone], ...maps] = await Promise.all([file.land, file.streets, plan, file.buildings, file.tone, image['ground-road'], image['ground-walk'], image['ground-kind']]); await mark('ground files');
-  sf.houses = records; sf.solids = new Solids(records); sf.pick(buildingFinder(sf)); sf.grid = gridOf(streets.hero); sf.outer = gridOf(streets.outer); sf.steps = gridOf(streets.steps); // the ground meshes as they are drawn, then the survey
+  sf.houses = records; sf.solids = new Solids(records.filter(h => !h.gone)); sf.pick(buildingFinder(sf)); sf.grid = gridOf(streets.hero); sf.outer = gridOf(streets.outer); sf.steps = gridOf(streets.steps); // the ground meshes as they are drawn, then the survey
   sf.coarse = (x, z) => heightIn(land.city, x, z); // cars, trees and houses give their exact height above this one
   sf.groundAt = (x, z) => x > -9600 && z > -3600 && x < 5760 && z < 11760 ? sf.grid.at(x, z) ?? sf.outer.at(x, z) ?? sf.sheets.at(x, z) ?? Math.max(0.95, heightIn(x > -229 && x < 359 && z > -359 && z < 199 ? land.near : land.city, x, z)) : Math.max(0.95, D.shores?.at(x, z) ?? 0);
   sf.streets = buildStreets(e, streets, sf.info, tone, maps.map((b, i) => texture(b, { srgb: false, aniso: i < 2 ? 8 : 4 }))); { const [all] = await file.sheets; openFar(all); sf.terrain = new Terrain(e, land); sf.sheets = new Sheets(e, sf.terrain, all.names); } sf.water = buildWater(e);
@@ -73,7 +73,7 @@ async function start() {
   // Then all the rest side by side, each part as soon as what it needs is there. The riders of the cable cars wait for the cars.
   const traffic = part('traffic');
   await Promise.all([homes.build(e, records.filter(h => !h.gone)).then(async h => { sf.homes = h; await mark('houses'); }), town.build(e, land.city).then(async t => { sf.solids.town = sf.town = t; t.begin(e.camera.position, zoomOf(e.camera.fov)); await mark('city'); }), photos, traffic, ...alone, ...PARTS.filter(k => k !== 'traffic' && !ALONE.includes(k)).map(k => part(k, k === 'people' ? traffic : null))]);
-  if (D.trees) sf.pick(treeFinder(D.trees.forest)); if (D.landmarks) sf.pick(landmarkFinder(e)); if (D.waterfront) sf.pick(shipFinder); if (D.boats) sf.pick(boatFinder(D.boats)); sf.pick(bedFinder(sf)); if (D.parked) sf.pick(D.parked.find); if (D.freeways?.find) sf.pick(D.freeways.find); if (D.things) sf.pick(D.things.find); console.log('[sf] parts', JSON.stringify(D.laps), D.problems.join('; '));
+  if (D.trees) sf.pick(treeFinder(D.trees.forest)); if (D.landmarks) { sf.pick(landmarkFinder(e)); D.landmarks.listed.then(() => famous(sf, D.landmarks.works)); } if (D.waterfront) sf.pick(shipFinder); if (D.boats) sf.pick(boatFinder(D.boats)); sf.pick(bedFinder(sf)); if (D.parked) sf.pick(D.parked.find); if (D.freeways?.find) sf.pick(D.freeways.find); if (D.things) sf.pick(D.things.find); console.log('[sf] parts', JSON.stringify(D.laps), D.problems.join('; '));
   // Street lamps shine as soon as it gets dark. By day they can wait until the picture stands.
   const lights = async () => { try { e.stars = await new (await import('./engine/stars.js')).Stars(e).build(); { const [{ Beams }, { drive }, F, { Ropes }, { ShoreLights }, far] = await Promise.all([import('./engine/beams.js'), import('./world/things/headlights.js'), import('./world/things/floods.js'), import('./engine/ropes.js'), import('./world/things/shorelights.js'), D.shores ? load('nightlights.bin') : null]), b = new Beams(e), L = D.landmarks?.ctx.lights; drive(sf, b); if (L) { b.sources.push(F.floodLights(e, L, sf.town ? F.roofLamps(sf.town.T) : [])); if (L.ropes.length) e.glows.push(await new Ropes(e, L.ropes, [1.12, 0.98, 0.80]).build()); } if (far) e.glows.push(await new ShoreLights(e, far[0]).build()); e.beams = await b.build(); }  if (D.things && sf.town) { e.lamps = await (await import('./world/things/lamps.js')).light(sf, D.things); e.lamps.shade.whole = STILL; /* a still picture waits until every lamp has its shadows */ } } catch (err) { console.error('[sf] street lamps', err); } }, dark = STILL || e.sky.sun.y < 0.12; if (dark) await lights();
   if (STILL) await D.things?.detail(false).catch(err => console.error('[sf] detailed things', err)); arrange(e); await e.compile(); await mark('shaders'); await sf.settle(!STILL); for (const s of e.sets) s.flush?.(); await mark('settled');

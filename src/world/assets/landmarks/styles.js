@@ -37,5 +37,5 @@ export { plain, win };
 export const table = rows; let known = null;
 export function styleId(row) { known ??= new Map(); while (known.n !== rows.length) { const i = known.n ?? 0; const k = rows[i].join(); if (!known.has(k)) known.set(k, i); known.n = i + 1; } const k = row.join(); if (!known.has(k)) rows.push(Float32Array.from(row)); else return known.get(k); return styleId(row); }
 // The table as a float texture, one style per row.
-let tex = null;
-export function styleTexture() { if (tex && tex.image.height === rows.length) return tex; const d = new Float32Array(rows.length * 36); rows.forEach((r, i) => d.set(r, i * 36)); tex = new THREE.DataTexture(d, 9, rows.length, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true; return tex; }
+const MOST = 1024; let tex = null, filled = 0; // rows; landmarks that arrive later bring more of them
+export function styleTexture() { if (!tex) { tex = new THREE.DataTexture(new Float32Array(MOST * 36), 9, MOST, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; } if (rows.length > MOST) throw new Error('too many styles for landmarks'); if (filled < rows.length) { for (; filled < rows.length; filled++) tex.image.data.set(rows[filled], filled * 36); tex.needsUpdate = true; } return tex; }

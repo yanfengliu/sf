@@ -34,7 +34,7 @@ export async function gardens(sf, engine) {
 export async function shores(sf, engine) {
   const [{ Bay }, data] = await Promise.all([code('bay'), load('bay.bin', 'bay')]); return new Bay(engine, data);
 }
-export async function landmarks(sf, engine) { const m = await code('landmarks'), L = m.buildLandmarks(engine); await L.ready; return L; }
+export async function landmarks(sf, engine) { const m = await code('landmarks'), L = m.buildLandmarks(engine, sf.first); await L.ready; return L; }
 export async function freeways(sf, engine) { const m = await code('freeways'), F = m.buildFreeways(engine, { groundAt: sf.groundAt, coarse: sf.coarse }); await F.ready; return F; }
 export async function waterfront(sf, engine) { const m = await code('waterfront'), w = m.buildWaterfront(engine); return w; }
 export async function boats(sf, engine) { const m = await code('waterfront'); return m.placeBoats(engine); }

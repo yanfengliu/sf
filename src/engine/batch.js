@@ -25,6 +25,9 @@ class Grouped extends THREE.Mesh {
   room(n) { this._multiDrawStarts = new Int32Array(n); this._multiDrawCounts = new Int32Array(n); }
 }
 
+// One stretch of a buffer as a mesh of its own. bytes: of one number in the index.
+export function stretch(geo, mat, starts, counts, bytes = 4) { const o = new Grouped(geo, mat, starts.length); starts.forEach((s, i) => { o._multiDrawStarts[i] = s * bytes; o._multiDrawCounts[i] = counts[i]; }); o._multiDrawCount = starts.length; return o; }
+
 // ---- many geometries into one buffer. All must have the same layout. Returns { geo, start, count } with one entry per part.
 export const layoutOf = g => Object.entries(g.attributes).map(([k, a]) => `${k}:${a.array.constructor.name}x${a.itemSize}${a.normalized ? 'n' : ''}`).join(' ');
 export function merge(list) {

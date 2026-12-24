@@ -19,6 +19,7 @@ export const MODELS = {
   folds: async () => (await import('./assets/folk/folds.js')).folds(),
   // Landmarks: what their code says, written down for the page (assets/landmarks/context.js, play()).
   landmarks: async ({ set }) => (await import('./assets/landmarks/sets.js')).record(set),
+  landmark: async args => (await import('./assets/landmarks/sets.js')).one(args),
   // Handrails along lists of points, each cut into pieces with three levels of detail.
   async rails({ list }) { const { railPieces } = await PARTS.rails(); return list.map(p => { const { L, sets } = railPieces(p); return { L, sets: sets.map(s => ({ ...s, lods: s.lods.map(l => ({ ...l, geo: flat(l.geo) })) })) }; }); },
   // The wires of whole lines of utility poles.

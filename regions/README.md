@@ -8,7 +8,8 @@ A missing file means nothing to add. A broken file is reported in the console an
 | --- | --- | --- |
 | `region.js` | name, map sheets, what the region is known for | tools |
 | `houses.js` | houses built by hand, corrections of the rules for single houses, houses to take away | the page |
-| `landmarks.js` | buildings whose shape no house generator makes: towers, churches, halls, bridges, monuments | the page |
+| `famous.js` | the buildings by which people know this part of town: towers, churches, halls, monuments. A light list; each building is a file of its own | the page, piece by piece |
+| `landmarks.js` | the older form of the same: everything at once and always on the graphics card. New buildings go into `famous.js` | the page |
 | `trees.js` | trees to take away and to add | the page |
 | `ground.js` | squares, terraces, pavings, garden walls, flights of steps | the page, and the bakes that stand cars, trees and lamps on it |
 | `things.js` | lamps, signs, benches, hedges and other single objects | `tools/bake/things.mjs`, which lead runs after your commit |
@@ -37,6 +38,10 @@ export default [
 Words for `set` (all optional): `year`, `kind` (edwardian, marina, apartment, mid, slab, modern), colours in hex as paint looks in even light `wall trim sash side door gar roof tileCol timber`, `wallMat` and `sideMat` (numbers of `MAT` in `src/world/buildings/geo.js`), `brick`, `op` (window type: dh double hung, cas casement, sl sliding, fx fixed), `winW winH sillH gap` (window size and spacing in metres), `fh gh` (height of upper floors and of the ground floor), `cornice` (bracket, dentil, plain, tile, step, mold, coping, eave), `parapet`, `balcony` (bars, solid, glass), `escape` (fire escape), `entryArch`, `bays` (0 none), `board`, `shop`, `curtain` (glass front). `src/world/buildings/style.js` shows what each does.
 
 Building by hand: `src/world/buildings/kit.js` holds the tools (walls with openings, windows with real sashes, arches, cornices, tiled eaves, railings, fire stairs, roof things). Good examples to read first: `src/world/buildings/hyde.js` (2319 Hyde, 1100 Lombard) and `block.js`. `lod` 0 is close up (at most 40,000 triangles), 1 from about 60 m (9,000), 2 from about 170 m (1,500). All three must have the same outline and colours, or the change shows. Random choices that only level 0 makes come from `k.Q`, all others from `k.R` in the same order at every level.
+
+## famous.js
+
+One entry for every building: where it stands, the cylinder it fits into, which houses of the rules make way, and `open: () => import('./city-hall.js')`. The building's file exports `(ctx, near) => { … }` and is built twice by a helper: a far version that is always there (at most 6,000 triangles) and a near one that comes when somebody walks up or zooms in and goes when they leave. All about it, with the tools for measuring and looking, is in `docs/work/landmarks.md`; the example is `regions/civic-center/peace-pagoda.js`.
 
 ## landmarks.js
 
