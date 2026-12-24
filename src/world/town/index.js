@@ -19,7 +19,7 @@ export class Town {
     let nq = 0, ni = 0; for (const p of parts) { nq += p.quads.length / 4; ni += p.idx.length; } const Q = new Uint32Array(4096 * Math.ceil(nq / 4096) * 4), H = new Uint32Array(5120 * Math.ceil(T.n / 1024) * 4), I = new Uint32Array(ni), start = new Uint32Array(runs.length), count = new Uint32Array(runs.length), ball = this.ball = new Float32Array(runs.length * 4); let q = 0, i = 0, r = 0, h = 0;
     for (const p of parts) { Q.set(p.quads, q * 4); H.set(p.homes, h); h += p.homes.length; const v = q * 4; for (let j = 0; j < p.idx.length; j++) I[i + j] = p.idx[j] + v; for (let j = 0; j < p.start.length; j++) { start[r + j] = p.start[j] + i; count[r + j] = p.count[j]; } ball.set(p.ball, r * 4); q += p.quads.length / 4; i += p.idx.length; r += p.start.length; }
     const tex = (a, w) => spend(dataTexture(a, w, a.length / 4 / w, THREE.RGBAIntegerFormat, THREE.UnsignedIntType, 'RGBA32UI')); town.tQuad.value = tex(Q, 4096); town.tHome.value = tex(H, 5120);
-    const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(I, 1)); this.show = new Uint8Array(runs.length).fill(1); this.far = new Tiles(this.engine, townMaterial(), { geo: g, start, count }, ball, { show: this.show, name: 'town' }); release(g); this.pages = new Pages(this.engine, houseMaterial(this.engine), LAYOUT, { verts: 1 << 19, slots: 2048, name: 'town-near' }); for (let k = 0; k < 3; k++) this.pages.page(); /* room set aside now, so that the first walk does not stall */ this.pieces = nq; this.triangles = ni / 3;
+    const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(I, 1)); this.show = new Uint8Array(runs.length).fill(1); this.far = new Tiles(this.engine, townMaterial(), { geo: g, start, count }, ball, { show: this.show, name: 'town', blend: true }); release(g); this.pages = new Pages(this.engine, houseMaterial(this.engine), LAYOUT, { verts: 1 << 19, slots: 2048, name: 'town-near' }); for (let k = 0; k < 3; k++) this.pages.page(); /* room set aside now, so that the first walk does not stall */ this.pieces = nq; this.triangles = ni / 3;
     for (const w of this.workers) { w.first = null; w.onerror = e => console.error('town worker', e.message); w.onmessage = ({ data }) => { w.jobs--; this.ready.push(data); }; } return this;
   }
   gap(k, eye) { const q = k * 4, b = this.ball; return Math.hypot(b[q] - eye.x, b[q + 1] - eye.y, b[q + 2] - eye.z) - b[q + 3]; }
@@ -35,22 +35,26 @@ export class Town {
     for (const q of this.held.values()) { const far = this.gap(q.k, eye) > MID * z * KEEP; if (far && !q.near.size) continue; for (let j = 0; j < q.house.length; j++) { const w = far ? 2 : this.want(q, j, eye); if (w === q.lod[j]) continue; if (w === 2) this.plain(q, j); else if (!this.asked.has(-1 - q.house[j])) todo.push([Math.hypot(q.ball[j * 4] - eye.x, q.ball[j * 4 + 2] - eye.z), q.k, j, w]); } }
     todo.sort((a, b) => a[0] - b[0]); for (const [, k, j, lod] of todo) { if (this.asked.size >= room) break; if (j < 0) this.send(k, k, { cell: k, T: part(this.T, ...this.runs[k]) }); else { const i = this.held.get(k).house[j]; this.send(-1 - i, [k, j], { house: i, lod, T: part(this.T, i, i + 1) }); } }
   }
-  // A finished piece. Returns how many vertices went to the graphics card.
+  // A finished piece. Returns how many vertices went to the graphics card, or -1 if it has to wait: only two versions of a house may share its pixels while they dissolve into each other.
   take(d, eye) {
     if (d.error) { console.error('town worker', d.error); return 0; }
-    const g = d.g, nv = g.pos.length / 3; if (d.cell !== undefined) { this.asked.delete(d.cell); if (this.gap(d.cell, eye) > this.wide(d.cell) * KEEP) return 0; this.enter(d.cell, g); return nv; }
-    const key = -1 - d.house, [k, j] = this.asked.get(key), q = this.held.get(k); this.asked.delete(key); if (!q || this.want(q, j, eye) !== d.lod) return 0; const old = q.near.get(j); q.near.set(j, this.pages.put(named(g), nv, q.ball.subarray(j * 4, j * 4 + 4))); if (old) this.pages.drop(old); else this.pages.show(q.h, j, false); q.lod[j] = d.lod; return nv;
+    const g = d.g, nv = g.pos.length / 3; if (d.cell !== undefined) { if (this.far.busy(d.cell)) return -1; this.asked.delete(d.cell); if (this.gap(d.cell, eye) > this.wide(d.cell) * KEEP) return 0; this.enter(d.cell, g); return nv; }
+    const key = -1 - d.house, [k, j] = this.asked.get(key), q = this.held.get(k); if (q && this.busy(q, j)) return -1; this.asked.delete(key); if (!q || this.want(q, j, eye) !== d.lod) return 0; const old = q.near.get(j); q.near.set(j, this.pages.put(named(g), nv, q.ball.subarray(j * 4, j * 4 + 4))); if (old) this.pages.drop(old); else this.pages.show(q.h, j, false); q.lod[j] = d.lod; return nv;
   }
-  enter(k, g) { const n = g.house.length, ball = new Float32Array(n * 4); g.house.forEach((i, j) => ball.set(this.ballOf(i), j * 4)); this.held.set(k, { k, house: g.house, ball, lod: new Uint8Array(n).fill(2), near: new Map(), h: n ? this.pages.put(named(g), g.pos.length / 3, ball, g) : null }); this.show[k] = 0; }
-  leave(k) { const q = this.held.get(k); for (const h of q.near.values()) this.pages.drop(h); if (q.h) this.pages.drop(q.h); this.held.delete(k); this.show[k] = 1; }
-  plain(q, j) { const h = q.near.get(j); if (h) { this.pages.drop(h); q.near.delete(j); this.pages.show(q.h, j, true); } q.lod[j] = 2; }
+  // Is house j of a block still dissolving into another version?
+  busy(q, j) { const h = q.near.get(j); return h ? this.pages.busy(h) : this.pages.busy(q.h, j); }
+  enter(k, g) { const n = g.house.length, ball = new Float32Array(n * 4); g.house.forEach((i, j) => ball.set(this.ballOf(i), j * 4)); this.held.set(k, { k, house: g.house, ball, lod: new Uint8Array(n).fill(2), near: new Map(), h: n ? this.pages.put(named(g), g.pos.length / 3, ball, g) : null }); this.far.turn(k, false); }
+  leave(k) { const q = this.held.get(k); if (this.far.busy(k) || q.house.length && q.lod.some((_, j) => this.busy(q, j))) return; for (const h of q.near.values()) this.pages.drop(h); if (q.h) this.pages.drop(q.h); this.held.delete(k); this.far.turn(k, true); }
+  plain(q, j) { if (this.busy(q, j)) return; const h = q.near.get(j); if (h) { this.pages.drop(h); q.near.delete(j); this.pages.show(q.h, j, true); } q.lod[j] = 2; }
   ballOf(i) { const T = this.T, [X, Z] = centre(T, i); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let s = T.start[i]; s < T.start[i + 1]; s++) { const x = T.p[s * 2] / 50, z = T.p[s * 2 + 1] / 50; a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } const y0 = T.y[i * 3 + 2] / 50, y1 = T.y[i * 3 + 1] / 50; return [X + (a + c) / 2, (y0 + y1) / 2, Z + (b + d) / 2, Math.hypot(c - a, d - b, y1 - y0 + 6) / 2 + 1]; }
   // Every frame. At most one block, or a few houses, are sent to the graphics card at a time.
-  update(eye, zoom = 1) { this.zoom = zoom; let v = 0; while (this.ready.length && v < 24000) v += this.take(this.ready.shift(), eye); if ((this.tick = (this.tick || 0) + 1) % 6 === 0) this.plan(eye, this.K * 2 + 2); }
+  update(eye, zoom = 1) { this.zoom = zoom; this.fetch(eye, 24000); if ((this.tick = (this.tick || 0) + 1) % 6 === 0) this.plan(eye, this.K * 2 + 2); }
+  // Takes finished pieces in the order in which they came, up to so many vertices.
+  fetch(eye, room) { let v = 0; const R = this.ready; for (let i = 0; i < R.length && v < room;) { const n = this.take(R[i], eye); if (n < 0) i++; else { R.splice(i, 1); v += n; } } }
   // The blocks around the place where the visit starts, while the rest of the page is still being put together.
   begin(eye, zoom = 1) { this.zoom = zoom; this.plan(eye, 1e9); }
   // All of it, right now. For still pictures.
-  async settle(eye, zoom = 1) { this.zoom = zoom; for (let n = 0; n < 6; n++) { this.plan(eye, 1e9); if (!this.asked.size && !this.ready.length) return; while (this.asked.size || this.ready.length) { while (this.ready.length) this.take(this.ready.shift(), eye); if (this.asked.size) await new Promise(r => setTimeout(r, 4)); } } }
+  async settle(eye, zoom = 1) { this.zoom = zoom; for (let n = 0; n < 8; n++) { this.engine.finish(); this.plan(eye, 1e9); if (!this.asked.size && !this.ready.length) return; while (this.asked.size || this.ready.length) { this.engine.finish(); this.fetch(eye, 1e12); if (this.asked.size) await new Promise(r => setTimeout(r, 4)); } } this.engine.finish(); }
 
   // ---- walls to bump into and names to show
   // Outlines touching a square of the map.
