@@ -12,6 +12,8 @@ export const MODELS = {
   },
   async cable({ number, rects }) { const { near, far } = await import('./assets/cablecar/build.js'); preset(rects); const a = near(number), b = far(number); return { near: { ...a, solid: flat(a.solid), glass: flat(a.glass), wheels: { ...a.wheels, geo: flat(a.wheels.geo) } }, far: { ...b, solid: flat(b.solid), glass: flat(b.glass) } }; },
   letters: async list => (await import('./things/letters.js')).lettering(list),
+  // Where the light of every street lamp goes.
+  lamps: async a => (await import('./things/lamps.job.js')).lamps(a),
   folds: async () => (await import('./assets/folk/folds.js')).folds(),
   island: async () => (await import('./assets/landmarks/island.ground.js')).survey(),
   // Handrails along lists of points, each cut into pieces with three levels of detail.
