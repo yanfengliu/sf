@@ -88,7 +88,7 @@ All sessions work in this folder on `main`. There are no branches and no worktre
 - `node tools/heavy.mjs gpu --as <role> -- <command>` for everything that draws, `bake --gb <n>` for everything that needs memory. `list` shows the queue. One graphics card and 64 GB serve everybody.
 - Generated files lie in `public/world/` and never go to git. Bake only sheets of your region, or any sheet if you own that layer.
 - Raw downloads go to `data/raw/<source>/` and are data's; ask for new sources.
-- Only the lead publishes (`node tools/heavy.mjs alone --as lead -- node tools/live.mjs publish`), after the checks below. The owner looks at port 5210.
+- Only the lead publishes (`node tools/heavy.mjs alone --as lead -- node tools/live.mjs publish`), after the checks below. The site is built from the last commit; what is not committed is not in it. Data files in `public/` go out as they lie there, so when a bake changes its format, write under a new file name until the code that reads it is committed. The owner looks at port 5210.
 - Stop only processes you started.
 
 At most five or six sessions at a time on this computer: the lead, two or three systems, two regions. Every open capture page holds about 4 GB on the graphics card, so close what you do not use.

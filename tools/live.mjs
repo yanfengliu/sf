@@ -1,7 +1,7 @@
-// The page people look at while work goes on. It is the finished site, built from a copy, so half-finished edits never reach it.
+// The page people look at while work goes on. It is the finished site, built from the last commit, so half-finished edits never reach it. Data files come from public/ as they are.
 //   node tools/live.mjs [port]     serve it (port 5210)
 //   node tools/live.mjs publish    build the site, bring everything it needs up to date, try it out, and only then let it take the place of the old one; open pages then offer to reload
-import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { execFile } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { ROOT, files, build, serve } from './site.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { execFile } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { ROOT, files, build, serve } from './site.mjs'; import { commitKey, leftOut } from './lib/steady.mjs';
 const LIVE = path.join(ROOT, '.cache', 'live'), PUB = path.join(ROOT, 'public'), SITE = path.join(ROOT, '.cache', 'site');
 // What a first visit may fetch before the picture stands and everything near it is there, and what the whole city may weigh. Parts of the city are only fetched by those who go there.
 const FIRST = 100e6, WHOLE = 400e6;
@@ -11,7 +11,7 @@ const bring = (from, to, list) => { let n = 0; for (const f of list) { const a =
 
 // Files the page works out itself when asked to (tools/prepare.mjs, tools/shaders.mjs) are made again whenever the code or the data has changed.
 const MADE = ['world/decals.bin', 'world/lee.bin', 'world/opening.avif', 'world/shaders.bin'];
-function state() { const h = crypto.createHash('sha256'); for (const f of [...files(path.join(ROOT, 'src'))].sort()) h.update(f).update(fs.readFileSync(path.join(ROOT, 'src', f))); for (const f of [...files(PUB)].sort()) if (!MADE.includes(f)) { const s = fs.statSync(path.join(PUB, f)); h.update(`${f} ${s.size} ${Math.round(s.mtimeMs)}`); } for (const f of ['tools/prepare.mjs', 'tools/shaders.mjs']) h.update(fs.readFileSync(path.join(ROOT, f))); return h.digest('hex'); }
+function state() { const h = crypto.createHash('sha256'); h.update(commitKey()); for (const f of [...files(PUB)].sort()) if (!MADE.includes(f)) { const s = fs.statSync(path.join(PUB, f)); h.update(`${f} ${s.size} ${Math.round(s.mtimeMs)}`); } for (const f of ['tools/prepare.mjs', 'tools/shaders.mjs']) h.update(fs.readFileSync(path.join(ROOT, f))); return h.digest('hex'); }
 
 // One visit with a browser that has never seen the page: does everything arrive, does anything complain, how much is fetched?
 async function visit(url) {
@@ -24,6 +24,7 @@ async function visit(url) {
 
 export async function publish() {
   const { made } = await import('./bake/grown.mjs'), { unpack } = await import('./bake/pack.mjs'); if ((await unpack(fs.readFileSync(path.join(PUB, 'world/grown.bin'))))[0].made !== made()) throw new Error('the trees have changed since they were last grown: node --max-old-space-size=6000 tools/bake/grown.mjs');
+  const out = leftOut(); if (out) console.log(`not committed, so not in it: ${out}`);
   await build(SITE); const s = await serve([SITE, PUB], 0), url = `http://127.0.0.1:${s.address().port}/`, note = path.join(ROOT, '.cache', 'prepared.txt'), key = state();
   try {
     if (!MADE.every(f => fs.existsSync(path.join(PUB, f))) || !fs.existsSync(note) || fs.readFileSync(note, 'utf8') !== key) { console.log(await run('tools/prepare.mjs', url)); console.log(await run('tools/shaders.mjs', url)); fs.writeFileSync(note, key); }
