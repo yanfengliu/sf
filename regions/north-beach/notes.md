@@ -10,8 +10,11 @@ Sheets K3, L3, K4, L4, M4. Owner: `region:north-beach`. Places are `x, z` in met
 | Ferry Building, Sentinel Building, Dragon Gate, Old St. Mary's, Hallidie Building | stand, compared with photographs by day, at dusk and at night |
 | Hobart Building (`hobart.js`) and two of its neighbours | stands; the two lowest storeys and the portal are guessed around belts measured by laser, no free photograph shows them |
 | Mills, Kohl, banks, pier fronts | not begun |
-| Columbus, Chinatown, Portsmouth Square, Washington Square, Jackson Square, steps | not begun |
-| Trees, places for the residents | not begun |
+| Columbus Avenue, Pacific to Vallejo, both sides, with 540 to 626 Broadway | stands, 26 houses, compared with street pictures by day (15 h) and at night (22 h) |
+| Columbus Avenue, Vallejo to Green to Union | outlines measured, fronts not begun |
+| Chinatown, Portsmouth Square, Washington Square, Jackson Square, steps | not begun |
+| Facts for the residents (`places.js`) | 32 entries with sources, read by the `life` reader without a complaint |
+| Trees | not begun |
 
 ## What makes each place recognizable, and what was most wrong (23 December 2026, before any work here)
 
@@ -65,7 +68,17 @@ Frame: origin 1222, 954, turned by 0.1668; z out towards California Street. Towe
 ### Hallidie Building
 Frame: origin 1466.7, 1262.2, turned by 0.1668; z out towards Sutter Street. Curtain wall x −17…14.85 with 28 mullions, balconies at 20.3, 24.2 and 40.1 m, small fire balconies at 28.25, 32.2 and 36.2, cornice 43.65, flagpole 53.4. The city's outlines miss the grey three-storey house x 14.95…21.2 east of it; it is built together with the Hallidie, which is why `trace.mjs check` says "stands 4.8 m beyond its plot". That is meant to be so.
 
+### Columbus Avenue
+Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) with R = 2.426, so x runs north-west along the avenue and z to its north-east side. All heights in the house files are metres above the sea, all widths metres from the reader's left.
+
+- **Outlines** (`outlines.js`): the city's survey joins neighbours and cuts corners, so every hand-built house brings its own ring: street walls flat on the page's lot lines, party walls where the laser cloud shows the steps of the roofs. South-west of the avenue the party walls follow the street grid, about 41° to the avenue. Lot lines in F0 (z = z0 + k·x): south-west −1.43 −0.0064x (x −20…100), −1.03 −0.0053x (155…250), −1.36 −0.0033x (280…360), −0.03 −0.0063x (430…520); north-east 23.03 −0.0069x (−115…90), 23.2 −0.0045x (110…235), 22.94 −0.0031x (265…360), 24.22 −0.0060x (418…505). The laser shows the walls themselves about 0.3 m in front of the page's lot lines.
+- The city's outlines used to stand up to 0.7 m beside the streets; since 24 December, 11:01, they carry that correction. Mine were measured against the streets from the beginning and did not move.
+- **Fronts**: floor heights, bays and cornices from horizontal and vertical cuts through the laser points; what stands out of a wall (signs, balconies, awnings) is taken from the laser too, because a slanting picture shifts it along the wall. Window rows, colours and lettering from KartaView and Commons pictures whose cameras were solved against the skyline of the laser grid.
+- Paint in the sun reads about a quarter brighter in a photograph than its colour here; blues have to be greyer and dark colours lighter than the photograph, because shade on the page is bluer.
+
 ## How the pieces are made
+
+- `hand.js` (`House`, `Front`) is the way to build a street front by hand: windows, doors, shops, bays, crowns, belts, awnings, boards and blade signs are placed in metres from the reader's left; `rest()` takes side walls, roofs, steps and roof gear from the survey. `orders.js` has pilasters, columns, balustrades and gables, `orient.js` tiled eaves, bells and pierced boards, `bits.js` bulbs, neon tubes, marquees, flags, clocks and flower balconies, `mural.js` painted walls. The houses are in `columbus.js`, `pacific.js`, `tosca.js`, `condor.js`, `molinari.js` and `broadway.js`; `houses.js` says which stands where.
 
 - `kit.js` holds mouldings, arches, solid letters, clock hands, flags, floodlights (`glow`); `sculpt.js` makes figures out of distance functions (lions, the Madonna; meant for the statues in the squares too); `china.js` tiled roofs, brackets, dragons, fishes and brush characters from stroke lists.
 - The Hallidie is a house from the building kit (glass with rooms behind it, shops) and its iron is a landmark mesh. The pierced lace is drawn with its holes up to about 145 m; beyond that a version without holes in the average colour takes over exactly where a hole is smaller than a pixel.
@@ -74,24 +87,33 @@ Frame: origin 1466.7, 1262.2, turned by 0.1668; z out towards Sutter Street. Cur
 ## Measured quality
 
 - Flicker (`tools/flicker.mjs`, 8 frames, 1600 × 900, mean departure of 255): church walking 2.1, gate walking 5.5, Ferry Building flying past 7.6, Sentinel walking 2.3, Hallidie walking 8.9 (a tree over the camera makes most of it). In all heat maps leaves and near window edges are worse than the landmarks.
+- Columbus Avenue: walking past Molinari 6.3, past the Condor 5.0 (moving edges and the road surface, nothing blinks). With every switching distance stretched by 1.35 (`tools/swaptest.mjs`) 0.28 % of the pixels change by more than 20 looking up the avenue from Broadway, 0.88 % looking along Broadway; nearly all of it is street trees.
+- Hand-built houses: at most 26,300 / 9,000 / 1,500 triangles at the three levels.
 - All landmarks together: 417,000 triangles, built in 0.4 s in Node (not timed in the page).
 
 ## Weak
 
 - Ferry Building: ground-floor openings are plain dark panes by day; the bay side stands on heaped terrain instead of a deck.
 - Old St. Mary's: stained glass is only leading; the brick parish house behind it is still a house by rule; pot tree and hedge missing.
+- Hobart Building: its two lowest storeys are guessed; the colour of its stone has not been compared on the page in full sun.
+- Columbus Avenue: the Broadway side of 325 Columbus (four kitchens under one roof) was not compared with photographs; the mural house's figures are simpler than the real ones; painted brick (331 Columbus) looks patchy in the shade; two small houses by rule stand between the hand-built ones on Broadway (west of the mural house, east of the Beat Museum).
 - The floodlights have one strength per triangle as long as the landmark material keeps the glow flat (asked `things`).
 
 ## Decisions
 
 - Houses seen from afar as landmarks stand in `landmarks.js` (no change of level at any distance); the rules' house in the same place is taken out in `houses.js` with `gone`.
 - Shop fronts, awnings and lettering come from the `buildings` session (trades, lettering sheet). This region adds the facts: who is where, colours, signs, and the pieces that exist once.
+- **Time shown: 2023**, the year of the scan. So Portsmouth Square is open and has its bridge over Kearny (closed for rebuilding since June 2026, bridge taken down in August 2026).
+- Signs carry the names of the shops in plain letters. Pictures on signs and walls are my own compositions: no portraits of real people, no copied logos, no telephone numbers, no brands of goods.
 - The clocks show the city's time.
 - The tower and the building get today's colour, the warm grey-beige of 2023 and later (c145940494, c170110093), not the pale grey of older photographs.
 
 ## For the film
 
 - Down Columbus Avenue from Washington Square: church towers behind, the green Sentinel in front of the Pyramid.
+- Broadway and Columbus at 22 h: from the Condor's neon sign over Big Al's marquee with its running bulbs to the Roaring 20's and the lit corner sign of the Hungry I; close under the marquee.
+- The mural house (606 Broadway) from the traffic island, then down to the lit windows of City Lights and through Jack Kerouac Alley.
+- Past the window of Molinari, up over its striped awning to the bowed bays; the flower balcony of 307 Columbus on the other side of the crossing.
 - From the bay towards the Ferry Building at dusk: red letters, lit clocks, reflections.
 - Through the Dragon Gate up Grant Avenue: close past the lions, under the red beams and brackets, the dragons on the ridge against the sky.
 - Along the golden lace of the Hallidie Building, then up its glass wall to the pinnacles.

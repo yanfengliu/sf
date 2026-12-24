@@ -21,9 +21,10 @@ const CROWN = {
 };
 const BAND = [[0, -0.09], [0.03, -0.075], [0.055, -0.02], [0.06, 0.02], [0, 0.045]];
 
-// o: wall trim sash side roof (colours), mat sideMat (materials), win (what all windows share), floors (heights of the floors, for windows in the other walls)
+// o: wall trim sash side roof (colours), mat sideMat (materials), painted (its bricks wear paint, joints too), win (what all windows share), floors (heights of the floors, for windows in the other walls)
 export class House extends Kit {
   constructor(r, lod, o) { super(r, lod, o.wall, o.trim ?? 'F1EEE6'); this.o = o; this.wallMat = o.mat ?? MAT.STUCCO; this.sideCol = col(o.side ?? o.wall); this.sideMat = o.sideMat ?? MAT.STUCCO; this.near = lod === 0; this.tops = new Map(); this.caps = []; this.rf = roofOf(r); }
+  wall(a, b, yb, pts, hs, o = {}) { return super.wall(a, b, yb, pts, hs, this.o.painted && !o.board && (o.mat ?? this.wallMat) === MAT.BRICK ? { ...o, board: 6 } : o); }
   P(i) { const n = this.r.ring.length; return this.r.ring[((i % n) + n) % n]; }
   // Places of the world [x, z], or of a frame [X, Z, turn] in which a photograph was measured, in the plan of the record.
   uv(list, frame = null) { const { o, a } = this.r, c = Math.cos(a), s = Math.sin(a); return list.map(([x, z]) => { const [X, Z] = frame ? [frame[0] + x * Math.cos(frame[2]) + z * Math.sin(frame[2]), frame[1] - x * Math.sin(frame[2]) + z * Math.cos(frame[2])] : [x, z], dx = X - o[0], dz = Z - o[1]; return [dx * c - dz * s, dx * s + dz * c]; }); }
@@ -46,7 +47,7 @@ export class House extends Kit {
     if (every && this.lod < 2 && (!this.lod || block[1] > 0.12)) blocks(this.g, closed ? [...line, line[0]] : line, { every, w: block[0], h: block[1], d: block[2], y: this.y(y - drop * size), off: 0.03 * out, col: shade(col(c), 0.97), taper }); return this;
   }
   // A thin moulding round a run of points.
-  strip(line, y, c = this.trimCol, k = 1) { return this.belt(line, y, (this.lod > 1 ? [BAND[0], BAND[2], BAND[4]] : BAND).map(p => [p[0] * k, p[1] * k]), c); }
+  strip(line, y, c = this.trimCol, k = 1, plain = false) { return this.belt(line, y, (this.lod > 1 || plain && this.lod ? [BAND[0], BAND[2], BAND[4]] : BAND).map(p => [p[0] * k, p[1] * k]), c); }
 
   // Back sides, tops and ends of the walls built by hand, whatever line their upper edges follow: straight, stepped or curved.
   rims(w = 0.26) {
@@ -63,6 +64,8 @@ export class House extends Kit {
       for (const [s, k] of [[0, -1], [c.L, 1]]) { const p = F.p(s, 0, 0), h = at(c, s), n = Math.max(roof(s) - 0.05, ...free.map(o => { if (o === c) return -1e9; const q = spot(o, [p[0], p[2]]); return q === null ? -1e9 : at(o, q); })); if (h - n > 0.06) { this.pen(c.mat, c.col, 3); g.quad(F.p(s, this.y(n), 0), F.p(s, this.y(n), -w), F.p(s, this.y(h), -w), F.p(s, this.y(h), 0), [F.t[0] * k, 0, F.t[1] * k]); } }
     } return this;
   }
+  // A part of the house that is higher than its record says, behind a front built by hand. pts: its plan, from the front's right corner over its left one and round the back; y: its flat roof; par: how far its walls rise over that
+  raise(pts, y, { par = 0.5, c = this.sideCol, mat = this.sideMat, cover = 1, roof = '8E8A82' } = {}) { const n = pts.length; for (let i = 1; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n], lo = this.base + Math.min(this.rf.at(...a), this.rf.at(...b)) - 0.1; this.wall(a, b, lo, y + par, [], { mat, col: c, low: lo }); if (par > 0.08) this.parapet([a, b], y, par, { w: 0.2, col: c, mat }); } return this.flat(pts, y, cover, roof); }
   // Everything nobody built by hand: walls with the heights of the roof, the levels of the roof with the steps between them, their edges, and what stands on top.
   // plain: windows of the other walls are only painted from the second level on
   rest({ windows = true, plain = false } = {}) {
@@ -166,20 +169,20 @@ class Front {
   // A bay window. x: its middle, w: width on the wall, d: how far it stands out, k: how much of the width each slanted side takes, y0, y1: foot and head, ys: storeys [[y0, y1], …] of its windows, front, side: widths of the windows in front (a list from left to right) and in each side,
   // round: number of flat pieces of a round bay (then front lists for each piece from left to right how wide its window is), foot: how far its underside slants down, full: does the cornice of the house run round it, o: for the windows, belts: heights of mouldings, col, mat, panel (colour of the fields under the windows)
   bay({ x, w, d = 0.85, k = 0.7, y0, y1, ys, front = [], side = 0, round = 0, foot = 0, full = false, belts = [], o = {}, col: c, mat, panel, lid }) {
-    const h = this.h, { g, F, s0, s1 } = this.at(x - w / 2, x + w / 2), at = (s, e) => { const q = F.p(s, 0, e); return [q[0], q[2]]; }, P = round ? Array.from({ length: round + 1 }, (_, i) => { const t = Math.PI * i / round; return at((s0 + s1) / 2 - Math.cos(t) * w / 2, Math.sin(t) * d); }) : [at(s0, 0), at(s0 + k, d), at(s1 - k, d), at(s1, 0)], n = P.length - 1, opt = { ...h.o.win, ...o }, wc = c ?? h.wallCol, wm = mat ?? h.wallMat;
+    const h = this.h, { g, F, s0, s1 } = this.at(x - w / 2, x + w / 2), at = (s, e) => { const q = F.p(s, 0, e); return [q[0], q[2]]; }, R = Array.isArray(round) ? bow(round, [13, 26, 60][h.lod]) : null, P = R ? [Math.PI, ...R.map(q => q[0])].map(t => at((s0 + s1) / 2 + Math.cos(t) * w / 2, Math.sin(t) * d)) : round ? Array.from({ length: round + 1 }, (_, i) => { const t = Math.PI * i / round; return at((s0 + s1) / 2 - Math.cos(t) * w / 2, Math.sin(t) * d); }) : [at(s0, 0), at(s0 + k, d), at(s1 - k, d), at(s1, 0)], n = P.length - 1, opt = { ...h.o.win, ...o }, wc = c ?? h.wallCol, wm = mat ?? h.wallMat;
     for (let i = 0; i < n; i++) {
-      const L = len(P[i], P[i + 1]), hs = []; if (L < 0.03) continue; const lay = round ? (front[n - 1 - i] ? [front[n - 1 - i]] : []) : i === 1 ? [...front].reverse() : side ? [side] : [], sum = lay.reduce((a, b) => a + b, 0), gap = (L - sum) / (lay.length + 1);
+      const L = len(P[i], P[i + 1]), hs = []; if (L < 0.03) continue; const lay = R ? (R[i][1] < 0 ? [] : [front[R[i][1]]]) : round ? (front[n - 1 - i] ? [front[n - 1 - i]] : []) : i === 1 ? [...front].reverse() : side ? [side] : [], sum = lay.reduce((a, b) => a + b, 0), gap = (L - sum) / (lay.length + 1);
       for (const [a, b] of ys) { let s = gap; for (const v of lay) { if (v > 0.2) hs.push(h.win(s, s + Math.min(v, L - 0.12), a, b, opt)); s += v + gap; } } const f = h.wall(P[i], P[i + 1], y0, y1, hs, { mat: wm, col: wc, low: y0 - 9 });
       if (panel && h.lod < 2) for (const [a] of ys) { let s = gap; h.pen(MAT.TRIM, panel, 3); for (const v of lay) { if (v > 0.3 && a - y0 > 0.75) f.box(s, s + v, h.y(a - 0.66), h.y(a - 0.2), 0, 0.03, h.lod ? 'F' : 'FLRTB'); s += v + gap; } }
     }
     const wall = P.map(p => { const t = ((p[0] - F.a[0]) * F.t[0] + (p[1] - F.a[1]) * F.t[1]); return at(t, 0); }); if (foot) h.corbel(P, wall, y0, y0 - foot, shade(col(wc), 0.92)); else h.ceiling([...P].reverse(), y0, shade(col(wc), 0.8), wm);
-    for (const y of belts) h.strip(P, y); if (!full) { h.crown(P, y1 + 0.05, 'mould', { c: lid ?? h.trimCol }); h.pen(MAT.MEMBRANE, '969288', 1); h.g.poly(P.map(p => [p[0], h.y(y1 + 0.05), p[1]]), [0, 1, 0]); }
-    this.bays.push({ g, s0, s1, y0: foot ? y0 - foot : y0, y1: full ? 1e9 : y1, P, full }); return this;
+    for (const y of belts) h.strip(P, y); if (!full) { if (h.lod > 1) h.strip(P, y1 - 0.02, lid ?? h.trimCol, 1.6); else h.crown(P, y1 + 0.05, 'mould', { c: lid ?? h.trimCol }); h.pen(MAT.MEMBRANE, '969288', 1); h.g.poly(P.map(p => [p[0], h.y(y1 + 0.05), p[1]]), [0, 1, 0]); }
+    this.bays.push({ g, s0, s1, y0: foot ? y0 - foot : y0, y1: full ? 1e9 : y1, P, full, fronts: (R ? R.flatMap((q, i) => q[1] < 0 ? [] : [i]) : round ? [] : [2, 1, 0]).sort((a, b) => b - a).map(i => [P[i], P[i + 1]]) }); return this;
   }
-  // The outline of the front in plan, round all bays that reach the cornice.
-  line() { const o = []; const put = p => { if (!o.length || len(o.at(-1), p) > 0.04) o.push(p); }; for (const g of this.segs) { put(g.a); for (const b of this.bays.filter(b => b.g === g && b.full).sort((p, q) => p.s0 - q.s0)) b.P.forEach(put); put(g.b); } return o; }
-  crown(y, kind, o) { this.h.crown(this.line(), y, kind, o); return this; }
-  strip(y, c, k) { this.h.strip(this.line(), y, c, k); return this; }
+  // The outline of the front in plan between x0 and x1, round all bays that reach the cornice.
+  line(x0 = 0, x1 = this.L) { const o = [], p0 = this.L - x1, p1 = this.L - x0, put = p => { if (!o.length || len(o.at(-1), p) > 0.04) o.push(p); }; for (const g of this.segs) { const a = Math.max(0, p0 - g.s0), b = Math.min(g.L, p1 - g.s0); if (b - a < 0.02) continue; put(on(g.a, g.b, a / g.L)); for (const q of this.bays.filter(q => q.g === g && q.full && q.s0 > a - 0.01 && q.s1 < b + 0.01).sort((p, q) => p.s0 - q.s0)) q.P.forEach(put); put(on(g.a, g.b, b / g.L)); } return o; }
+  crown(y, kind, { from, to, ...o } = {}) { this.h.crown(this.line(from, to), y, kind, o); return this; }
+  strip(y, c, k, from, to) { this.h.strip(this.line(from, to), y, c, k); return this; }
 
   // ---- things on the wall
   // A raised (or with d1 < d0 sunk) block of the wall; it follows the bends of the front.
@@ -187,8 +190,19 @@ class Front {
   // Flat words: a sign board with lines of letters [[text, x, y, height, { face, col, how, align }], …]. deep: how far it stands out.
   board(x0, x1, y0, y1, c, lines = [], { deep = 0.05, edge = null, glow = 0, rim = 0 } = {}) {
     const { F, s0, s1 } = this.at(x0, x1), h = this.h, a = h.y(y0), b = h.y(y1); if (deep > 0.02) { h.pen(MAT.TRIM, edge ?? shade(col(c), 0.75), 3); F.box(s0, s1, a, b, 0, deep, 'LRTB'); if (rim && h.lod < 2) for (const [p, q, u, v] of [[s0, s1, a, a + rim], [s0, s1, b - rim, b], [s0, s0 + rim, a, b], [s1 - rim, s1, a, b]]) F.box(p, q, u, v, deep - 0.01, deep + 0.015, h.lod ? 'F' : 'FLRTB'); }
-    const ink = lines.length && h.lod > 1 ? mixed(col(c), col(lines[0][4]?.col ?? '1E1E1E'), 0.16) : col(c); h.pen(MAT.SIGN, ink, 3, Math.round(glow * 255)); F.front(s0, s1, a, b, deep); for (const l of lines) this.text(l[0], l[1], l[2], l[3], { on: c, d: deep + 0.006, light: glow, ...l[4] }); return this;
+    const ink = lines.length && h.lod > 1 ? mixed(col(c), col(lines[0][4]?.col ?? '1E1E1E'), 0.16) : col(c); h.pen(MAT.SIGN, ink, 3, Math.round(glow * 255)); F.front(s0, s1, a, b, deep); for (const l of lines) this.text(l[0], l[1], l[2], l[3], { on: c, d: deep + 0.006, light: glow && glint(glow, c, l[4]?.col ?? '1E1E1E'), ...l[4] }); return this;
   }
+  // Points of a flat arch from x0 to x1 that rises from height y by up, for mould() and for the upper edge of a wall.
+  arc(x0, x1, y, up, n = this.h.lod ? this.h.lod > 1 ? 6 : 10 : 20) { const c = (x1 - x0) / 2, R = (c * c + up * up) / 2 / up, a = Math.asin(Math.min(1, c / R)), t = up > c ? Math.PI - a : a; return Array.from({ length: n + 1 }, (_, i) => { const q = (i / n * 2 - 1) * t; return [(x0 + x1) / 2 + Math.sin(q) * R, y + up - R + Math.cos(q) * R]; }); }
+  // A raised moulding along points [x, y] of the wall: w wide, measured to the right of its way (below a line that runs from left to right), from d0 to d deep.
+  mould(pts, w, d, c = this.h.trimCol, { d0 = 0, mat = MAT.TRIM } = {}) {
+    const h = this.h, { F } = this.at(pts.reduce((a, p) => a + p[0], 0) / pts.length), g0 = this.segs.find(q => q.f === F).s0, n = pts.length, D = [], at = ([x, y], z) => F.p(this.L - x - g0, h.y(y), z), dir = ([x, y], k = 1) => [-F.t[0] * x * k, y * k, -F.t[1] * x * k]; for (let i = 0; i + 1 < n; i++) { const x = pts[i + 1][0] - pts[i][0], y = pts[i + 1][1] - pts[i][1], l = Math.hypot(x, y) || 1; D.push([y / l, -x / l]); }
+    const Q = pts.map((p, i) => { const a = D[Math.max(0, i - 1)], b = D[Math.min(n - 2, i)], x = a[0] + b[0], y = a[1] + b[1], k = 2 * w / Math.max(0.5, x * x + y * y); return [p[0] + x * k, p[1] + y * k]; }); h.pen(mat, c, 3);
+    for (let i = 0; i + 1 < n; i++) { const a = pts[i], b = pts[i + 1], p = Q[i], q = Q[i + 1]; h.g.quad(at(a, d), at(b, d), at(q, d), at(p, d), F.out); if (h.lod > 1 && d - d0 < 0.15) continue; h.g.quad(at(a, d0), at(b, d0), at(b, d), at(a, d), dir(D[i], -1)); h.g.quad(at(p, d0), at(q, d0), at(q, d), at(p, d), dir(D[i])); }
+    if (h.lod < 2) for (const [i, k] of [[0, 1], [n - 1, -1]]) { const e = D[k > 0 ? 0 : n - 2]; h.g.quad(at(pts[i], d0), at(Q[i], d0), at(Q[i], d), at(pts[i], d), dir([e[1], -e[0]], k)); } return this;
+  }
+  // Windows side by side with posts of width t between them and a frame round all of them.
+  bank(x0, x1, y0, y1, n, { t = 0.18, frame = 0.12, d = 0.05, c = this.h.trimCol, ...o } = {}) { if (this.h.lod) { this.win(x0 - t / 2, x1 + t / 2, y0, y1, { trim: 0, sill: false, ...o, sashCol: c, stile: t / 2, n: this.h.lod > 1 ? 1 : Array.from({ length: n }, () => ({ w: 1, nx: 1, ny: Array.isArray(o.n ?? this.h.o.win?.n) ? 2 : 1 })) }); if (this.h.lod > 1) return this; } else { const w = (x1 - x0 - t * (n - 1)) / n; for (let i = 0; i < n; i++) { const x = x0 + i * (w + t); this.win(x, x + w, y0, y1, { trim: 0, sill: false, ...o }); if (i) this.box(x - t, x, y0, y1, 0, d, c); } } if (frame) { this.box(x0 - frame, x0, y0, y1, 0, d, c); this.box(x1, x1 + frame, y0, y1, 0, d, c); this.box(x0 - frame, x1 + frame, y1, y1 + frame, 0, d, c); this.box(x0 - frame - 0.04, x1 + frame + 0.04, y0 - frame, y0, 0, d + 0.04, c); } return this; }
   // Letters one by one along an arch: x, y the middle of its circle, r its radius, a its half angle in degrees.
   arcText(t, x, y, r, a, cap, o = {}) { const c = [...t], k = c.length - 1; c.forEach((ch, i) => { if (ch === ' ') return; const q = (i / k - 0.5) * 2 * a * Math.PI / 180; this.text(ch, x + Math.sin(q) * r, y + Math.cos(q) * r, cap, o); }); return this; }
   // Flat shapes of paint, one over the other: [[colour, [[x, y], …]], …]. big: how many of them, from the first, are still seen from far away.
@@ -198,7 +212,7 @@ class Front {
   blade(x, y0, y1, z0, z1, c, words, { t = 0.1, col: ink = 'F4EFE2', face = 'sans', glow = 0, how = 'paint', edge = null, size = 0 } = {}) {
     const h = this.h, { F, s0: s } = this.at(x), at = (k, z) => { const q = F.p(s + k, 0, z); return [q[0], q[2]]; }, a = h.y(y0), b = h.y(y1), far = h.lod > 1, w = z1 - z0; h.pen(MAT.METAL, edge ?? shade(col(c), 0.6), 3); for (const y of [y0 + (y1 - y0) * 0.12, y1 - (y1 - y0) * 0.12]) bar(h.g, F.p(s, h.y(y), 0), F.p(s, h.y(y), z0 + 0.05), 0.02, 4);
     const ends = h.face(at(-t, z1), at(t, z1)); ends.front(0, ends.L, a, b, 0); if (!far) { const back = h.face(at(t, z0), at(-t, z0)); back.front(0, back.L, a, b, 0); } h.g.quad(F.p(s - t, b, z0), F.p(s + t, b, z0), F.p(s + t, b, z1), F.p(s - t, b, z1), [0, 1, 0]); h.g.quad(F.p(s - t, a, z0), F.p(s + t, a, z0), F.p(s + t, a, z1), F.p(s - t, a, z1), [0, -1, 0]);
-    for (const [k, p, q] of [[-t, z0, z1], [t, z1, z0]]) { const f = h.face(at(k, p), at(k, q)); h.pen(MAT.SIGN, far ? mixed(col(c), col(ink), 0.2) : c, 3, Math.round(glow * 255)); f.front(0, w, a, b, 0); if (far) continue; const O = { face, col: ink, on: c, how, light: glow, d: 0.006 }; if (typeof words === 'string') { const n = [...words].length, e = size || Math.min(w * 0.95, (y1 - y0 - 0.2) / n); [...words].forEach((ch, i) => { if (ch !== ' ') h.letters(f, ch, w / 2, y1 - (y1 - y0 - n * e) / 2 - (i + 1) * e + e * 0.16, e * 0.7, { ...O, max: w * 0.86 }); }); } else for (const [str, y, cap, more] of words) h.letters(f, str, w / 2, y0 + y, cap, { ...O, max: w * 0.88, ...more }); } return this;
+    for (const [k, p, q] of [[-t, z0, z1], [t, z1, z0]]) { const f = h.face(at(k, p), at(k, q)); h.pen(MAT.SIGN, far ? mixed(col(c), col(ink), 0.2) : c, 3, Math.round(glow * 255)); f.front(0, w, a, b, 0); if (far) continue; const O = { face, col: ink, on: c, how, light: glow && glint(glow, c, ink), d: 0.006 }; if (typeof words === 'string') { const n = [...words].length, e = size || Math.min(w * 0.95, (y1 - y0 - 0.2) / n); [...words].forEach((ch, i) => { if (ch !== ' ') h.letters(f, ch, w / 2, y1 - (y1 - y0 - n * e) / 2 - (i + 1) * e + e * 0.16, e * 0.7, { ...O, max: w * 0.86 }); }); } else for (const [str, y, cap, more] of words) h.letters(f, str, w / 2, y0 + y, cap, { ...O, max: w * 0.88, ...(glow && more?.col ? { light: glint(glow, c, more.col) } : {}), ...more }); } return this;
   }
   // An awning over x0..x1 from height y1 on the wall down to y0 at its edge. kind: 'slope', 'dome'; val: height of its hanging edge, words on it.
   // ends: are its sides at the left and at the right open to view
@@ -208,10 +222,23 @@ class Front {
     const z = 0.03 + out; if (val) both([F.p(s0, a - val, z), F.p(s1, a - val, z), F.p(s1, a, z), F.p(s0, a, z)], F.out, w => [(w[0] - F.a[0]) * F.t[0] + (w[2] - F.a[1]) * F.t[1], w[1], 0, 0]); for (const [s, k, open] of [[s0, -1, ends[1]], [s1, 1, ends[0]]]) if (open) both([F.p(s, a - val * 0.4, 0.03), ...(val ? [F.p(s, a - val, z)] : []), ...Array.from({ length: N + 1 }, (_, i) => { const [e, y] = at(N - i); return F.p(s, y, e); })], [F.t[0] * k, 0, F.t[1] * k], () => [0, 0, 0, 0]);
     if (words && h.lod < 2) h.letters(F, words, (s0 + s1) / 2, y0 - val * 0.78, val * 0.55, { face, col: ink, on: c, d: z + 0.006, max: (s1 - s0) * 0.85 }); return this;
   }
-  escape(x0, x1, ys) { const { F, s0, s1 } = this.at(x0, x1); fireEscape(F, s0, s1, ys.map(y => this.h.y(y)), this.h.lod, 5); return this; }
+  // Half a dome of cloth over a round-headed opening, its stripes running down from the top, with a fringe. ink: colour of the stripes, n: how many
+  shell(x0, x1, y0, y1, out, c, { ink = null, n = 9, val = 0.09, fringe = '4A4038' } = {}) {
+    const h = this.h, g = h.g, { F, s0, s1 } = this.at(x0, x1), m = (s0 + s1) / 2, w = (s1 - s0) / 2, a = h.y(y0), H = h.y(y1) - a, far = h.lod > 1, C = col(c), I = ink ? col(ink) : C, R = far ? 2 : h.lod ? 3 : 5, cuts = [0];
+    if (far) for (let i = 1; i < 5; i++) cuts.push(i / 4); else for (let i = 0; i < n; i++) cuts.push((i + 0.32) / n, (i + 0.68) / n); if (!far) cuts.push(1);
+    const put = (t, b, k) => { const al = t * Math.PI, be = b * Math.PI / 2, x = Math.cos(be) * Math.cos(al), z = Math.cos(be) * Math.sin(al), y = Math.sin(be), p = F.p(m + w * x, a + H * y, 0.03 + out * z), q = [x / w, y / H, z / out], l = Math.hypot(...q) * k; return g.v(...p, (F.t[0] * q[0] + F.n[0] * q[2]) / l, q[1] / l, (F.t[1] * q[0] + F.n[1] * q[2]) / l); };
+    cuts.slice(1).forEach((t1, i) => { const t0 = cuts[i], cl = far ? mixed(C, I, ink ? 0.36 : 0) : i % 2 ? I : C; for (const k of h.lod ? [1] : [1, -1]) { h.pen(MAT.CLOTH, k > 0 ? cl : shade(cl, 0.55), 7, 0, 0xff, 0); for (let j = 0; j < R; j++) { const P = [put(t0, j / R, k), put(t1, j / R, k), put(t1, (j + 1) / R, k), put(t0, (j + 1) / R, k)]; if (k > 0) { g.tri(P[0], P[1], P[2]); if (j < R - 1) g.tri(P[0], P[2], P[3]); } else { g.tri(P[0], P[2], P[1]); if (j < R - 1) g.tri(P[0], P[3], P[2]); } } }
+      if (val && !far) { h.pen(MAT.CLOTH, col(fringe), 7, 0, 0xff, 0); const at = (t, y) => F.p(m + w * Math.cos(t * Math.PI), y, 0.03 + out * Math.sin(t * Math.PI)), u = (t0 + t1) / 2 * Math.PI, N = [F.t[0] * Math.cos(u) + F.n[0] * Math.sin(u), 0, F.t[1] * Math.cos(u) + F.n[1] * Math.sin(u)]; for (const s of h.lod ? [1] : [1, -1]) g.poly([at(t0, a - val), at(t1, a - val), at(t1, a), at(t0, a)], N.map(v => v * s)); } }); return this;
+  }
+  // c: its colour, when it is not black
+  escape(x0, x1, ys, c = null) { const { F, s0, s1 } = this.at(x0, x1), g = this.h.g, C = c && col(c); if (C) { const pen = g.pen; g.pen = (m, _, ...o) => pen.call(g, m, C, ...o); } fireEscape(F, s0, s1, ys.map(y => this.h.y(y)), this.h.lod, 5); if (C) delete g.pen; return this; }
   lamp(x, y, c) { const { F, s0 } = this.at(x); this.h.lantern(F, s0, y, c); return this; }
   pipe(x, y0, y1, c, r = 0.045, d = 0.07) { if (this.h.lod > 1) return this; const { F, s0 } = this.at(x), a = F.p(s0, 0, d); this.h.pipe([a[0], y0, a[2]], [a[0], y1, a[2]], r, c); return this; }
 }
+// The pieces of a bowed bay from its right end to its left one: [angle where a piece ends, number of its window or −1]. list: [[from, to], …] of the windows in degrees from the left end
+const bow = (list, step) => { const o = [[0, -1]], q = Math.PI / 180, bend = (a, b) => { const n = Math.max(1, Math.round((b - a) / step)); if (b - a > 0.5) for (let i = 1; i <= n; i++) o.push([(a + (b - a) * i / n) * q, -1]); }; let a = 0; list.forEach(([p, r], i) => { bend(a, p); o.push([r * q, i]); a = r; }); bend(a, 180); return o.slice(1).reverse().map(([, w], i, l) => [i + 1 < l.length ? o[l.length - 1 - i][0] : 0, w]); };
+// How strongly letters shine on a lit box: ink darker than its ground holds the light back.
+const glint = (glow, ground, ink) => { const l = c => { const q = col(c); return q[0] * 0.3 + q[1] * 0.6 + q[2] * 0.1; }; return l(ink) < l(ground) ? glow * 0.12 : glow; };
 const mixed = (a, b, t) => a.map((v, i) => Math.round(255 * ((v / 255) ** 2.2 * (1 - t) + (b[i] / 255) ** 2.2 * t) ** (1 / 2.2)));
 // The piece p..q of a line of heights [[s, y], …], counted from p on.
 function edge(T, p, q) { const at = (s, e) => { let i = 0; while (i < T.length - 2 && (e > 0 ? s >= T[i + 1][0] - 1e-6 : s > T[i + 1][0] + 1e-6)) i++; const [a, u] = T[i], [b, v] = T[i + 1]; return b - a < 1e-6 ? (e > 0 ? v : u) : u + (v - u) * clamp((s - a) / (b - a), 0, 1); }; return [[0, at(p, 1)], ...T.filter(t => t[0] > p + 0.01 && t[0] < q - 0.01).map(t => [t[0] - p, t[1]]), [q - p, at(q, -1)]]; }
