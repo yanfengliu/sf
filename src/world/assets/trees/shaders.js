@@ -5,7 +5,7 @@ import { DRAW_ID } from '../../../engine/batch.js';
 export const VIEWS = 6, TILE = 96; // impostor: VIEWS x VIEWS directions over the upper hemisphere, TILE pixels each
 
 const COMMON_V = /* glsl */`
-precision highp usampler2D; uniform sampler2D tModel; uniform float uPix; uniform vec4 uLod; uniform vec3 uSunDir;
+precision highp usampler2D; uniform sampler2D tModel; uniform float uPix; uniform vec4 uLod;
 // One tree: x, y, z, yaw | model row, width scale, height scale, dissolve | hue, value, seed, -
 #ifdef CAPTURE
 in vec4 aI0, aI1, aI2; const float lopped = 0.0; void treeIn() {}
@@ -23,7 +23,7 @@ vec3 toEye(vec3 p) {
 #if defined(CAPTURE)
   return viewDir(gl_InstanceID);
 #elif defined(SHADOW)
-  return uSunDir;
+  return toLight(p);
 #else
   return normalize(uCam - p);
 #endif
@@ -198,7 +198,7 @@ export const IMP_V = /* glsl */`
 #ifdef SHADOW
 uniform float uFarS, uDeep, uMinR;
 #endif
-uniform float uPix; uniform vec4 uLod; uniform vec3 uSunDir; uniform sampler2D tImp; ${DRAW_ID} uniform highp sampler2D tTree; // x, y, z, yaw | impostor, width scale, height scale, how much sooner it changes levels | hue, value, seed, near distance factor
+uniform float uPix; uniform vec4 uLod; uniform sampler2D tImp; ${DRAW_ID} uniform highp sampler2D tTree; // x, y, z, yaw | impostor, width scale, height scale, how much sooner it changes levels | hue, value, seed, near distance factor
 flat out vec4 vK; flat out vec4 vW3; flat out vec4 vF; flat out vec3 vV; flat out vec4 vGm; flat out vec2 vCs; flat out vec2 vHu; out vec3 vPt; flat out vec4 vF2; flat out vec4 vG2;
 vec2 hemi(vec3 d) { d.y = max(d.y, 0.0); d /= abs(d.x) + abs(d.y) + abs(d.z); return vec2(d.x + d.z, d.x - d.z); }
 void main() {
@@ -212,7 +212,7 @@ void main() {
  
   vec2 cs = vec2(cos(aI0.w), sin(aI0.w));
 #ifdef SHADOW
-  vec3 V = uSunDir; if (t >= 1.0 || G.y * sc.x < uMinR) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec3 V = toLight(ctr); if (t >= 1.0 || G.y * sc.x < uMinR) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
 #else
   vec3 V = normalize(uCam - ctr); if (t >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
 #endif
