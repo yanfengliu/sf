@@ -12,7 +12,7 @@ art('kva', 90, 60, (c, w, h) => { c.fillStyle = '#a3a9a8'; c.fillRect(-10, -10, 
 art('lampnum', 40, 96, (c, w, h) => { c.fillStyle = '#c9c7bd'; c.fillRect(-10, -10, w + 20, h + 20); '0417'.split('').forEach((s, i) => text(c, s, w / 2, 24 + i * 21, 15, { series: 'D', color: '#20242a' })); });
 
 // ---- finishes
-const GREEN = { color: '#28382f', rough: 0.5, metal: 0.1 }, GREY = { color: '#969b9a', rough: 0.6, metal: 0.3, kind: 'METAL' }, CREAM = { color: '#b9ae93', rough: 0.55 }, HEAD = { color: '#a5a9a8', rough: 0.5, metal: 0.15 }, LENS = { color: '#c3c8c4', rough: 0.16, aux: 1 }, DARK = { color: '#1c1d1e', rough: 0.6 }, PORC = { color: '#8f9594', rough: 0.22 }, WHITE_PORC = { color: '#cfd0ca', rough: 0.2 }, STEEL = { color: '#85888a', rough: 0.55, metal: 0.45, kind: 'METAL' }, RUST = { color: '#6b5444', rough: 0.8, metal: 0.2, kind: 'METAL' };
+const GREEN = { color: '#28382f', rough: 0.5, metal: 0.1 }, GREY = { color: '#969b9a', rough: 0.6, metal: 0.3, kind: 'METAL' }, CREAM = { color: '#b9ae93', rough: 0.55 }, HEAD = { color: '#a5a9a8', rough: 0.5, metal: 0.15 }, LENS = { color: '#c3c8c4', rough: 0.16, kind: 'LAMP', aux: 0.95, tone: 0 }, DARK = { color: '#1c1d1e', rough: 0.6 }, PORC = { color: '#8f9594', rough: 0.22 }, WHITE_PORC = { color: '#cfd0ca', rough: 0.2 }, STEEL = { color: '#85888a', rough: 0.55, metal: 0.45, kind: 'METAL' }, RUST = { color: '#6b5444', rough: 0.8, metal: 0.2, kind: 'METAL' };
 const OLD = '#5d4a38', NEW = { color: '#8d5c37', rough: 0.86, kind: 'WOOD' }, GREYWOOD = { color: '#77695a', rough: 0.92, kind: 'WOOD' };
 const toRoad = (k, fn) => k.at({ r: [0, PI / 2, 0] }, fn); // author arms along +x; they end up pointing at -z, the road
 
@@ -28,7 +28,7 @@ function cobra(k) {
 function led(k) {
   const q = k.q; k.use(HEAD); if (q > 1) return k.bx(0.62, 0.06, 0.24, 0.31, 0.012, 0);
   k.pipe([[0, 0, 0], [0.13, 0.004, 0]], 0.037, q ? 6 : 12); const o = [[0.10, -0.055], [0.20, -0.118], [0.60, -0.112], [0.665, -0.082], [0.68, 0], [0.665, 0.082], [0.60, 0.112], [0.20, 0.118], [0.10, 0.055]]; k.slab(o, -0.022, 0.038, { b: 0.014, under: true });
-  if (q) return; k.use({ color: '#d2d6d0', rough: 0.12, aux: 1 }); k.at({ r: [PI, 0, 0] }, () => k.slab(rrect(0.36, 0.17, 0.02, 3).map(([x, z]) => [x + 0.42, z]), 0.018, 0.027, { b: 0.003 })); k.use({ color: '#e0dfd2', rough: 0.3, aux: 1 }); for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) k.bx(0.022, 0.002, 0.022, 0.29 + i * 0.065, -0.0285, (j - 1) * 0.05);
+  if (q) { k.use({ color: '#d2d6d0', rough: 0.2, kind: 'LAMP', aux: 0.95, tone: 1 }).bx(0.36, 0.003, 0.17, 0.42, -0.0255, 0); return; } k.use({ color: '#d2d6d0', rough: 0.12, kind: 'LAMP', aux: 0.95, tone: 1 }); k.at({ r: [PI, 0, 0] }, () => k.slab(rrect(0.36, 0.17, 0.02, 3).map(([x, z]) => [x + 0.42, z]), 0.018, 0.027, { b: 0.003 })); k.use({ color: '#e0dfd2', rough: 0.3, kind: 'LAMP', aux: 1, tone: 1 }); for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) k.bx(0.022, 0.002, 0.022, 0.29 + i * 0.065, -0.0285, (j - 1) * 0.05);
   k.use(HEAD); for (let i = 0; i < 9; i++) k.bx(0.20, 0.022, 0.004, 0.30, 0.047, (i - 4) * 0.021, 0.001); k.bx(0.09, 0.05, 0.12, 0.155, 0.03, 0, 0.012); k.use(DARK).at({ p: [0.50, 0.036, 0] }, () => k.lathe([[0.041, 0], [0.041, 0.046], [0.034, 0.058], [0, 0.06]], 12)); k.use(M.bolt); for (const z of [-0.025, 0.025]) k.nut([0.07, -0.034, z], [0, -1, 0], 0.007, 0.012);
 }
 // Curved arm rising from the pole and levelling out, with the thin bow below it. Returns the lamp position in arm space.
@@ -126,9 +126,9 @@ const PF = [22, 70, 800]; for (const id in POLE) def('pole_' + (id === 'full' ? 
 // so thin ones turn faint instead of breaking into dots, and nothing crawls.
 const SWAY = /* glsl */`
 in vec3 position; in vec3 aDir; in vec4 aW; in vec3 aTone; vec3 swayed() { float t = uTime * 0.9 + aW.w * 6.283; return position + vec3(uWind.x, 0.0, uWind.y) * (sin(t) * 0.7 + sin(t * 2.3 + 1.0) * 0.3) * aW.z * uWind.z; }`;
-const WSHADOW = /* glsl */`${SWAY} uniform vec3 uSunDir; uniform float uTexel;
+const WSHADOW = /* glsl */`${SWAY} uniform float uTexel;
 void main() { // In the shadow picture a wire is always a whole number of dots thick, counted across the axis it runs along. Any other width comes and goes along the wire and breaks the shadow into dashes.
-  vec3 p = swayed(), dir = normalize(aDir); if (uTexel > 0.045) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec3 L = normalize(uSunDir), s = normalize(cross(dir, L)); vec2 run = abs(normalize((viewMatrix * vec4(dir, 0.0)).xy)); float dot1 = uTexel * max(run.x, run.y); p += s * aW.x * 0.505 * dot1 * max(1.0, floor(2.0 * aW.y / dot1 + 0.5)); emit(p, p, L); }`;
+  vec3 p = swayed(), dir = normalize(aDir); if (uTexel > 0.045) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec3 L = toLight(p), s = normalize(cross(dir, L)); vec2 run = abs(normalize((viewMatrix * vec4(dir, 0.0)).xy)); float dot1 = uTexel * max(run.x, run.y); p += s * aW.x * 0.505 * dot1 * max(1.0, floor(2.0 * aW.y / dot1 + 0.5)); emit(p, p, L); }`;
 const WVERT = /* glsl */`precision highp float; uniform mat4 projectionMatrix, viewMatrix; uniform vec3 uCam; uniform float uTime, uPxW; uniform vec4 uWind; ${SWAY}
 out float vA, vPx; flat out float vR; out vec3 vTone, vSide, vEye, vW;
 void main() {

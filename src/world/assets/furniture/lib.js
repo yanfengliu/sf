@@ -44,8 +44,8 @@ export class Kit extends Mesher {
   constructor(q = 0) { super(); this.q = q; this.fx = null; this.o3 = [0, 0, 0]; this.n = 0; this.ni = 0; this.id = new Int32Array(24); this.b = spare || fresh(); spare = null; }
   get count() { return this.n; }
   get tris() { return this.ni / 3; }
-  use({ color = '#888888', rough = 0.6, metal = 0, kind = 'PLAIN', aux = 0, tint = 0, decal = null, thru = false } = {}) {
-    if (kind === 'GLASS') this.hasGlass = true; const c = rgb(color); this.s = { c: [c[0], c[1], c[2], Math.round(tint * 255)], m: [Math.round(rough * 255), Math.round(metal * 255), KIND[kind], Math.round(Math.min(1, aux) * 255)], decal, thru }; return this;
+  use({ color = '#888888', rough = 0.6, metal = 0, kind = 'PLAIN', aux = 0, tint = 0, decal = null, thru = false, tone = null } = {}) {
+    if (kind === 'GLASS') this.hasGlass = true; const c = rgb(color); this.s = { c: [c[0], c[1], c[2], Math.round(tint * 255)], m: [Math.round(rough * 255), tone ?? Math.round(metal * 255), KIND[kind], Math.round(Math.min(1, aux) * 255)], decal, thru }; return this;
   }
   v(x, y, z, nx, ny, nz, u = 0, v = 0) {
     const i = this.n++, p = i * 3, q = i * 4, e = this.m.elements, f = this.nm.elements, s = this.s, c = s.c, m = s.m, d = s.decal, B = this.b; if (q + 4 > B.C.length) for (const k of ['P', 'N', 'C', 'M', 'U']) B[k] = more(B[k]); const { P, N, C, M, U } = B;

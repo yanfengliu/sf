@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // (colour, roughness, metalness, kind), and `build()` returns one compact BufferGeometry drawn by the asset material.
 //
 // Attribute layout: position f32x3, normal i8x4n, aCol u8x4n (sRGB colour, paint-tint weight), aMat u8x4 (rough, metal, kind, aux), aUv f32x3 (u, v, decal layer or -1)
-export const KIND = { PLAIN: 0, PAINT: 1, GLASS: 2, RUBBER: 3, WOOD: 4, METAL: 5, FABRIC: 6, SKIN: 7, LIGHT: 8, LEAF: 9, CONCRETE: 10, INTERIOR: 11 };
+export const KIND = { PLAIN: 0, PAINT: 1, GLASS: 2, RUBBER: 3, WOOD: 4, METAL: 5, FABRIC: 6, SKIN: 7, LIGHT: 8, LEAF: 9, CONCRETE: 10, INTERIOR: 11, LAMP: 12 };
 const V = (x, y, z) => new THREE.Vector3(x, y, z), v3 = a => Array.isArray(a) ? V(a[0], a[1], a[2]) : a;
 const hex = c => { if (Array.isArray(c)) return c; const n = parseInt(c.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 

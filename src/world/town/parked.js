@@ -88,7 +88,7 @@ export class Parked {
   }
   draw(G, reach, eye) { G.spans(true); for (const r of this.list) { if (Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z) - r.r > reach || sees(r.x, r.y, r.z, r.r) < 0) continue; G.span(0, r.a, r.b - r.a); } G.spans(false); }
   main(cam) { aim(cam); this.mat.main.uniforms.uSpan.value.y = FAR * WIDE / Math.tan(cam.fov * Math.PI / 360); this.draw(this.view, this.mat.main.uniforms.uSpan.value.y, cam.position); }
-  shadow(cam, eye) { const n = this.engine.shadows.cams.indexOf(cam); this.casts.forEach(g => { g.visible = false; }); const G = this.casts[n]; if (!G || cam.right < 100) return; aim(cam); this.draw(G, 1e9, eye); }
+  shadow(cam, eye) { const n = this.engine.shadows.cams.indexOf(cam); this.casts.forEach(g => { g.visible = false; }); const G = this.casts[n]; if (!G || cam.right < 100 && !cam.isPerspectiveCamera) return; aim(cam); this.draw(G, 1e9, eye); }
   find = p => { for (const [, i] of this.around(p.x, p.z, 4)) { const D = this.D, o = i * 8, m = D[o + 6] & 15, s = carSizes[m], a = D[o + 3], c = Math.cos(a), q = Math.sin(a), dx = p.x - D[o], dz = p.z - D[o + 2]; if (Math.abs(dx * c - dz * q) > s.width / 2 + 0.15 || Math.abs(dx * q + dz * c) > s.length / 2 + 0.15 || p.y > D[o + 1] + s.height + 0.5 || p.y < D[o + 1] - 1) continue;
     const g = lean(a, D[o + 4], D[o + 5]), col = paints[D[o + 6] >> 4].name; return { title: `Parked ${CAR[s.name]}`, text: col[0].toUpperCase() + col.slice(1), top: [D[o], D[o + 1] + s.height + 0.5, D[o + 2]], y0: D[o + 1] + 0.05, y1: D[o + 1] + s.height + 0.25, slope: [g[0], g[1], D[o], D[o + 2]], near: 0.2, ring: { p: corners(D[o], D[o + 2], a, s.width, s.length), grow: [0, 0, 0, 0] } }; } return null; };
 }

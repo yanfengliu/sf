@@ -30,10 +30,10 @@ export async function cableCar(engine, { number = 23, near = 60 } = {}) {
 
 export async function stage(sf, engine) {
   const q = new URLSearchParams(location.search), number = +(q.get('number') || 23), t0 = performance.now(), { light, ...car } = await cableCarModel(number); console.log('[sf] cable car', number, 'type', car.type, car.tris, 'triangles, far', light.tris, 'in', Math.round(performance.now() - t0), 'ms');
-  const Y = 0.016, M = new THREE.Matrix4().makeTranslation(0, Y, 0), track = mover(engine, buildTrack(60), {}); track.setMatrix(M, 0); const actor = await cableCar(engine, { number }); actor.lod = q.get('lod'); actor.set(M, 0, engine.camera, 0); Object.assign(sf, { car: actor, track, tick: (dt) => actor.set(M, dt, engine.camera, 0) });
+  const Y = 0.016, M = new THREE.Matrix4().makeTranslation(0, Y, 0), track = mover(engine, buildTrack(60), { still: true }); track.setMatrix(M, 0); const actor = await cableCar(engine, { number }); actor.lod = q.get('lod'); actor.set(M, 0, engine.camera, 0); Object.assign(sf, { car: actor, track, tick: (dt) => actor.set(M, dt, engine.camera, 0) });
   if (q.has('riders')) { // plain dummies at every place listed for passengers
     const d = new Mesher(), arm = (a, b) => d.rod(a, b, 0.032, 8); for (const r of [...car.seats, ...car.standing]) { const sit = r.pose === 'sit', c = Math.cos(r.heading), s = Math.sin(r.heading), P = (x, y, z) => [r.p[0] + x * c + z * s, r.p[1] + y, r.p[2] - x * s + z * c], hip = sit ? 0.1 : 0.92, sh = hip + 0.5; d.use({ color: sit ? '#5d7f9a' : '#8f6a4f', kind: 'FABRIC' }); d.rod(P(0, hip - 0.05, 0), P(0, sh, 0), 0.14, 12, { r2: 0.17 }); d.sphere(0.105, 14, { at: P(0, sh + 0.23, -0.02) }); d.use({ color: '#3b4048', kind: 'FABRIC' }); for (const k of [-1, 1]) if (sit) { d.rod(P(k * 0.09, 0.08, 0), P(k * 0.1, 0.09, -0.42), 0.07, 8); d.rod(P(k * 0.1, 0.09, -0.42), P(k * 0.1, r.floor - r.p[1] + 0.05, -0.44), 0.05, 8); } else d.rod(P(k * 0.09, hip, 0), P(k * 0.1, 0.03, 0), 0.07, 8, { r2: 0.05 }); d.use({ color: '#b98a6a' }); (r.hold ?? []).forEach((h, i) => arm(P(i ? -0.19 : 0.19, sh - 0.03, 0), h)); }
-    mover(engine, d.build()).setMatrix(M, 0);
+    mover(engine, d.build(), { still: true }).setMatrix(M, 0);
   }
   sf.views = {
     front34: { at: [4.6, -8.6], h: 1.65, look: [0.1, 1.5, -1.2], fov: 38 }, side: { at: [11.5, -0.3], h: 1.6, look: [0, 1.55, -0.1], fov: 42 }, left: { at: [-9.6, -5.6], h: 1.65, look: [0, 1.5, -0.5], fov: 42 }, rear: { at: [4.9, 8.4], h: 1.5, look: [0, 1.5, 0.6], fov: 42 },

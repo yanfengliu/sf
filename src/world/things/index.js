@@ -19,7 +19,7 @@ float shown(vec4 R, float d) { return R.x > 0.0 ? clamp((R.x - d) / (R.x * ${BAN
 
 // ---- boxes: of the six sides only the three that can face the eye
 const BOX_VERT = /* glsl */`
-${DRAW_ID} ${READ} uniform float uPxW; uniform vec3 uSunDir;
+${DRAW_ID} ${READ} uniform float uPxW;
 #ifndef SHADOW
 flat out vec4 vC; out vec2 vQ; flat out vec2 vH; flat out vec4 vI; flat out float vCut;
 #endif
@@ -27,7 +27,7 @@ const vec2 Q[4] = vec2[4](vec2(-1, -1), vec2(1, -1), vec2(1, 1), vec2(-1, 1));
 void main() {
   vec4 A, B, R; vec2 r; float d; thing(A, B, r, R, d); int kind = int(B.x), f = gl_VertexID >> 2, b = f / 3, side = f - b * 3, o = b * 4; vec4 M = texelFetch(tShape, ivec2(o, kind), 0), H = texelFetch(tShape, ivec2(o + 1, kind), 0); float near = shown(R, d);
 #ifdef SHADOW
-  if (H.x <= 0.0 || near > 0.5 || d > R.y) { gl_Position = vec4(2, 2, 2, 1); return; } vec3 eye = vec3(uSunDir.x * r.x - uSunDir.z * r.y, uSunDir.y, uSunDir.x * r.y + uSunDir.z * r.x) * 1e5;
+  if (H.x <= 0.0 || near > 0.5 || d > R.y) { gl_Position = vec4(2, 2, 2, 1); return; } vec3 e = toLight(A.xyz + vec3(0.0, 1.5, 0.0)), eye = vec3(e.x * r.x - e.z * r.y, e.y, e.x * r.y + e.z * r.x) * 1e5;
 #else
   if (H.x <= 0.0 || near >= 1.0 || d > R.y) { gl_Position = vec4(2, 2, 2, 1); return; } vec3 e = uCam - A.xyz, eye = vec3(e.x * r.x - e.z * r.y, e.y, e.x * r.y + e.z * r.x);
 #endif
@@ -69,10 +69,10 @@ void main() {
 }`;
 // In the shadow picture a bar is as wide as it is, or one dot wide with as many dots left out as it is thinner than that.
 const BAR_SHADOW = /* glsl */`
-${DRAW_ID} ${READ} uniform float uTexel; uniform vec3 uSunDir; flat out float vShare;
+${DRAW_ID} ${READ} uniform float uTexel; flat out float vShare;
 void main() {
   vec4 A, B, R; vec2 r; float d; thing(A, B, r, R, d); int kind = int(B.x), o = (gl_VertexID >> 2) * 3, c = gl_VertexID & 3; vec4 P0 = texelFetch(tShape, ivec2(o, kind), 0), P1 = texelFetch(tShape, ivec2(o + 1, kind), 0); float w = max(P0.w, P1.w); vShare = min(1.0, 2.0 * w / uTexel);
-  if (P0.w <= 0.0 || shown(R, d) > 0.5 || d > R.y || vShare < 0.12) { gl_Position = vec4(2, 2, 2, 1); return; } vec3 a = A.xyz + turned(P0.xyz, r), b = A.xyz + turned(P1.xyz, r), p = c < 2 ? a : b, s = normalize(cross(normalize(b - a), uSunDir)); p += s * (c == 0 || c == 3 ? -1.0 : 1.0) * max(c < 2 ? P0.w : P1.w, uTexel * 0.51); emit(p, p, vec3(0, 1, 0));
+  if (P0.w <= 0.0 || shown(R, d) > 0.5 || d > R.y || vShare < 0.12) { gl_Position = vec4(2, 2, 2, 1); return; } vec3 a = A.xyz + turned(P0.xyz, r), b = A.xyz + turned(P1.xyz, r), p = c < 2 ? a : b, s = normalize(cross(normalize(b - a), toLight(p))); p += s * (c == 0 || c == 3 ? -1.0 : 1.0) * max(c < 2 ? P0.w : P1.w, uTexel * 0.51); emit(p, p, vec3(0, 1, 0));
 }`;
 const BAR_SHADOW_FRAG = `flat in float vShare; out vec4 o; void main() { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (n > vShare) discard; o = vec4(1.0); }`;
 

@@ -47,7 +47,7 @@ const names = Object.keys(WINS), f = x => Number(x).toFixed(3), N = names.length
 const TABLE = `const vec4 WA[${N}] = vec4[${N}](${names.map(k => `vec4(${WINS[k].slice(0, 4).map(f)})`).join(',')}); const vec4 WB[${N}] = vec4[${N}](${names.map(k => `vec4(${WINS[k].slice(4, 8).map(f)})`).join(',')}); const vec2 WC[${N}] = vec2[${N}](${names.map(k => `vec2(${WINS[k].slice(8, 10).map(f)})`).join(',')});`;
 const is = k => `kind == ${K[k]}`;
 const FRAG = /* glsl */`
-in vec4 vCol; in vec4 vTint; flat in vec4 vMat; in vec2 vUv; in vec3 vObj; flat in float vSeed; flat in float vFlip; flat in float vFade; uniform sampler2D tDecal; uniform vec3 uSunCol; uniform vec4 uProj; uniform vec2 uRes; ${TABLE}
+in vec4 vCol; in vec4 vTint; flat in vec4 vMat; in vec2 vUv; in vec3 vObj; flat in float vSeed; flat in float vFlip; flat in float vFade; uniform sampler2D tDecal; uniform vec3 uSunCol; uniform float uGain; uniform vec4 uProj; uniform vec2 uRes; ${TABLE}
 bool faded(float f) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); return vFade > 0.0 ? n > vFade : n < -vFade; }
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 // Share of a pixel f wide that is covered by bars [0, w) repeating every p.
@@ -82,13 +82,13 @@ void main() {
   else if (${is('DOOR')}) { c *= (0.86 + 0.2 * n1) * (1.0 - 0.32 * bars(uv.y, 0.12, 0.03, fw.y)); c = mix(c, vec3(0.10, 0.08, 0.06), 0.35 * smoothstep(0.55, 0.85, vnoise(vec2(uv.x * 1.3, uv.y * 0.5 + 2.0)))); rough = 0.6; }
   else if (${is('GLASS')}) { float k = aux > 0.0 ? smoothstep(0.7, 2.6, aux * 4.0 * ppm) : 1.0; c = mix(vec3(0.17), c * (0.8 + 0.4 * n1), k); flag = k > 0.5 ? ${FLAG.GLASS}.0 : 0.0; rough = mix(0.5, 0.05, k); } // aux: height of the pane in 4 m; tiny ones turn grey
   else if (${is('SAIL')}) { // cross-cut cloth: panel seams, a little creasing, and sun glowing through from behind
-    float seam = bars(uv.y, 0.95, 0.03, fw.y); c *= (0.965 + 0.05 * vnoise(vec2(uv.x * 1.2, uv.y * 0.35))) * (1.0 - 0.20 * seam) * (1.0 - 0.04 * mod(floor(uv.y / 0.95), 2.0)); vec3 V = normalize(uCam - vWorld); if (dot(N, V) < 0.0) N = -N; float thru = max(-dot(N, uSunDir), 0.0); oaux = thru * lum(uSunCol) * 0.42 / PI; rough = 0.7; }
+    float seam = bars(uv.y, 0.95, 0.03, fw.y); c *= (0.965 + 0.05 * vnoise(vec2(uv.x * 1.2, uv.y * 0.35))) * (1.0 - 0.20 * seam) * (1.0 - 0.04 * mod(floor(uv.y / 0.95), 2.0)); vec3 V = normalize(uCam - vWorld); if (dot(N, V) < 0.0) N = -N; float thru = max(-dot(N, uSunDir), 0.0); oaux = thru * lum(uSunCol) / uGain * 0.42 / PI; rough = 0.7; }
   else if (${is('SAND')}) { c *= (0.86 + 0.22 * big) * (0.93 + 0.14 * n1) * (0.95 + 0.1 * n2); float wet = smoothstep(1.75, 1.25, vObj.y + 0.3 * (big - 0.5)); c *= 1.0 - 0.52 * wet; rough = mix(0.95, 0.35, wet); }
   else if (${is('PAVE')}) { float j = max(bars(uv.x, 4.5, 0.03, fw.x), bars(uv.y, 4.5, 0.03, fw.y)); c *= (0.76 + 0.34 * big) * (0.88 + 0.24 * n1) * (0.93 + 0.14 * n2) * (1.0 - 0.35 * j * aux); c *= 1.0 - 0.13 * smoothstep(0.5, 0.85, vnoise(vObj.xz * 0.8)) - 0.1 * smoothstep(0.55, 0.9, vnoise(vObj.xz * 0.21 + 7.0)); rough = 0.93; }
-  else if (${is('LIGHT')}) { oaux = aux * 24.0 * max(uNight, 0.04); rough = 0.3; }
+  else if (${is('LIGHT')}) { oaux = aux * mix(0.96, 2.6, uNight); rough = 0.3; }
   else if (${is('METAL')}) { c *= 0.86 + 0.26 * n1; c = mix(c, vec3(0.19, 0.08, 0.035), aux * smoothstep(0.55, 0.85, n1 * 0.6 + big * 0.55)); rough = sat(rough + 0.2 * (n1 - 0.5)); }
   else if (${is('BOX')}) { float p = 0.28, k = sat(1.4 - fw.x / p * 2.0); if (k > 0.0) N = normalize(mix(N, perturb(N, vWorld, uv, normalize(vec3(clamp(sin(uv.x / p * 6.2832) * 1.6, -1.0, 1.0) * 0.7, 0.0, 1.0))), k * wall)); c *= (0.84 + 0.26 * n1); c = mix(c, vec3(0.17, 0.07, 0.03), aux * smoothstep(0.66, 0.85, vnoise(vec2(uv.x * 2.0, uv.y * 0.5)) * 0.8 + big * 0.3)); rough = 0.55; }
-  else if (${is('CLOTH')}) { c *= 0.88 + 0.2 * n1; float th = max(-dot(N, uSunDir), 0.0); oaux = th * lum(uSunCol) * 0.12 / PI; rough = 0.9; }
+  else if (${is('CLOTH')}) { c *= 0.88 + 0.2 * n1; float th = max(-dot(N, uSunDir), 0.0); oaux = th * lum(uSunCol) / uGain * 0.12 / PI; rough = 0.9; }
   else if (${is('POTS')}) { float a = bars(uv.x, 1.05, 0.10, fw.x), b = bars(uv.y, 0.42, 0.06, fw.y), m = 1.0 - (1.0 - a) * (1.0 - b), net = 0.5 * (bars(uv.x, 0.11, 0.03, fw.x) + bars(uv.y, 0.11, 0.03, fw.y)), t = hash12(floor(vec2(uv.x / 1.05, uv.y / 0.42)) + vSeed); vec3 k = mix(vec3(0.035, 0.03, 0.025), c * (0.6 + 0.8 * t), 0.35 * net + 0.12); c = mix(k, mix(c * 1.25, vec3(0.05), 0.4), m); rough = 0.85; ao = 0.8; }
   else if (${is('GRASS')}) { c *= (0.7 + 0.5 * big) * (0.8 + 0.4 * n1) * (0.85 + 0.3 * n2); rough = 0.95; }
   else if (${is('STACK')}) { // stowed containers: one cell each, dissolving into the mean colour far away

@@ -56,8 +56,8 @@ void main() {
     ao *= 1.0 - cO * 0.35 * sat(t0.z / (0.35 * min(os.x * c.x, os.y * c.y))); rough = mix(rough, mix(Q.w, 0.16, far * 0.7), gl); metal = G.w * gl + R.w * cG * (1.0 - gr);
     vec2 tl = (vec2(hp, hash12(pid + 8.3)) - 0.5) * Q.z * (1.0 - far) * gl; N = normalize(N + T * tl.x + U * tl.y); night = cG * gr * (1.0 - m) * mix(step(1.0 - Q.y, hash12(wid + 21.0)), Q.y, far);
   }
-  if (uNight > 0.01 && night > 0.0) { alb = mix(alb, vec3(0.9, 0.66, 0.4), night * 0.7); writeG(alb, N, rough, metal, 0.0, night * uNight * 0.9, ao); return; }
-  { float fl = vS.w / 255.0; if (uNight > 0.01 && fl > 0.0) { writeG(alb, N, rough, metal, 0.0, 3.0 * fl * fl * uNight, ao); return; } } // Geo.use(colour, { ex }): glows at night in its own colour. 60 is a floodlit wall, 255 neon
+  if (uNight > 0.01 && night > 0.0) { alb = mix(alb, vec3(0.9, 0.66, 0.4), night * 0.7); writeG(alb, N, rough, metal, 0.0, night * uNight * 0.024, ao); return; }
+  { float fl = vS.w / 255.0; if (uNight > 0.01 && fl > 0.0) { writeG(alb, N, rough, metal, 0.0, 0.35 * fl * fl * fl * uNight, ao); return; } } // Geo.use(colour, { ex }): glows at night in its own colour, by the third power: 60 is a floodlit wall (27 candela per square metre), 120 a clock face (210), 255 neon (2,000)
   writeG(alb, N, rough, metal, ${FLAG.GLASS}.0, lit * sun, ao);
 }`;
 let mat = null;

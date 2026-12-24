@@ -9,7 +9,7 @@ const IN = 0.0254, CELL = 160, ACROSS = 96, FAR = 320, STYLE = { WHITE: 0, GREEN
 const POST = { signal_post: [4.62, 0.022, 1], stop_sign: [3.12, 0.022, 1], name_post: [2.46, 0.0302, 0], signal_arm5: [4.45, 0.103, 0], signal_arm7: [4.45, 0.103, 0], signal_arm9: [4.45, 0.103, 0] }, STEP = 0.33;
 
 const VERT = /* glsl */`
-${DRAW_ID} uniform highp sampler2D tPlate; uniform float uZoom; uniform vec3 uSunDir;
+${DRAW_ID} uniform highp sampler2D tPlate; uniform float uZoom;
 #ifndef SHADOW
 flat out vec4 vI; flat out vec3 vH; flat out vec2 vK; out vec2 vQ; flat out float vCut;
 #endif
@@ -20,7 +20,7 @@ void main() {
   vec3 m = vec3(0.0), h = vec3(C.xy, 0.003); if (style == ${STYLE.STOP}) h.z = 0.0026; if (box == 1) { m = vec3(C.x * 0.04, C.y + 0.062, 0.0); h = vec3(0.066 * (B.y < 10.0 ? 4.0 : 5.0) * 0.5 + 0.015, 0.0525, 0.0015); if (B.y < 0.5 || style != ${STYLE.WHITE}) h.x = 0.0; } else if (box == 2) { if (style == ${STYLE.STOP}) h.x = 0.0; else if (style == ${STYLE.GREEN}) { m = vec3(0.0, 0.0, -0.05); h = vec3(0.35, 0.03, 0.045); } else if (C.w > 0.5) { m = vec3(-C.x - 0.022, -0.02, 0.0); h = vec3(0.022, 0.19, 0.022); } else { m = vec3(-C.x - 0.008, 0.0, 0.0); h = vec3(0.016, C.y + 0.022, 0.011); } }
   if (h.x <= 0.0 || d > ${FAR}.0) { gl_Position = vec4(2, 2, 2, 1); return; }
 #ifdef SHADOW
-  vec3 e = uSunDir * 1e5;
+  vec3 e = toLight(A.xyz) * 1e5;
 #else
   vec3 e = uCam - A.xyz;
 #endif
