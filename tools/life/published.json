@@ -1,0 +1,1347 @@
+{
+ "items": [
+  {
+   "id": "commute_mode",
+   "what": "Usual way San Francisco workers got to work, one mode each, work from home included",
+   "value": {
+    "drove_alone": 32.7,
+    "carpooled": 5.2,
+    "public_transit": 25.2,
+    "walked": 10.0,
+    "bicycle": 3.7,
+    "taxi_or_ride_hail": 1.3,
+    "motorcycle": 0.3,
+    "other": 1.2,
+    "worked_from_home": 20.4,
+    "workers": 458120
+   },
+   "unit": "percent of workers (workers = count)",
+   "year": "2025",
+   "who": "Workers 16+ who live in San Francisco city (sample estimate; residents only, in-commuters not counted). Usual mode in the survey week: the one used on most days and, within a trip, for the longest distance.",
+   "source": "U.S. Census Bureau, American Community Survey 2025 1-year, table B08301 Means of Transportation to Work",
+   "url": "https://data.census.gov/api/access/data/table?id=ACSDT1Y2025.B08301&g=160XX00US0667000",
+   "note": "Public transit splits (percent of all workers): bus 16.4, subway 5.8, light rail 1.7, commuter rail 1.2, ferry 0.1. Work from home was 21.4% in the 2024 1-year. The 2021-2025 5-year is not out until January 2027. Mode rule from the ACS 2023 Subject Definitions, https://www2.census.gov/programs-surveys/acs/tech_docs/subject_definitions/2023_ACSSubjectDefinitions.pdf"
+  },
+  {
+   "id": "commute_travel_time",
+   "what": "One-way travel time to work: mean and bands",
+   "value": {
+    "mean_minutes": 33.0,
+    "under_5": 0.8,
+    "5_to_9": 3.8,
+    "10_to_14": 7.4,
+    "15_to_19": 10.8,
+    "20_to_24": 14.6,
+    "25_to_29": 7.2,
+    "30_to_34": 18.8,
+    "35_to_39": 4.7,
+    "40_to_44": 6.2,
+    "45_to_59": 11.5,
+    "60_to_89": 11.1,
+    "90_plus": 3.0,
+    "workers": 364810
+   },
+   "unit": "minutes (mean); percent of workers (bands); workers = count",
+   "year": "2025",
+   "who": "Workers 16+ who live in San Francisco city (sample estimate; residents only, in-commuters not counted) and did not work from home",
+   "source": "U.S. Census Bureau, American Community Survey 2025 1-year, table B08303 Travel Time to Work",
+   "url": "https://data.census.gov/api/access/data/table?id=ACSDT1Y2025.B08303&g=160XX00US0667000",
+   "note": "Mean is derived: 12,020,895 aggregate minutes (table B08135) / 364,810 workers (B08303)."
+  },
+  {
+   "id": "commute_departure_time",
+   "what": "Time of leaving home for work",
+   "value": {
+    "00:00-04:59": 2.6,
+    "05:00-05:29": 1.3,
+    "05:30-05:59": 1.9,
+    "06:00-06:29": 4.0,
+    "06:30-06:59": 4.7,
+    "07:00-07:29": 11.5,
+    "07:30-07:59": 12.8,
+    "08:00-08:29": 18.3,
+    "08:30-08:59": 12.4,
+    "09:00-09:59": 14.1,
+    "10:00-10:59": 5.0,
+    "11:00-11:59": 2.2,
+    "12:00-15:59": 5.5,
+    "16:00-23:59": 3.6,
+    "workers": 364810
+   },
+   "unit": "percent of workers (workers = count)",
+   "year": "2025",
+   "who": "Workers 16+ who live in San Francisco city (sample estimate; residents only, in-commuters not counted) and did not work from home",
+   "source": "U.S. Census Bureau, American Community Survey 2025 1-year, table B08302 Time Leaving Home to Go to Work",
+   "url": "https://data.census.gov/api/access/data/table?id=ACSDT1Y2025.B08302&g=160XX00US0667000",
+   "note": "No day of week: the question is about the usual trip last week."
+  },
+  {
+   "id": "household_vehicles",
+   "what": "Vehicles available per household",
+   "value": {
+    "none": 32.3,
+    "one": 43.7,
+    "two": 17.6,
+    "three_or_more": 6.4,
+    "mean_vehicles_per_household": 1.01,
+    "households": 379012
+   },
+   "unit": "percent of households; vehicles; households = count",
+   "year": "2025",
+   "who": "Occupied housing units in San Francisco city",
+   "source": "U.S. Census Bureau, American Community Survey 2025 1-year, table B25044 Tenure by Vehicles Available",
+   "url": "https://data.census.gov/api/access/data/table?id=ACSDT1Y2025.B25044&g=160XX00US0667000",
+   "note": "Mean is derived: 382,325 aggregate vehicles (table B25046) / 379,012 households."
+  },
+  {
+   "id": "trips_mode_bats2023",
+   "what": "Weekday trips of San Francisco residents by mode, all purposes",
+   "value": {
+    "walk": 44.0,
+    "car": 37.8,
+    "transit": 12.2,
+    "bicycle": 1.8,
+    "ride_hail_tnc": 1.7,
+    "bikeshare": 0.4,
+    "shuttle_vanpool": 0.4,
+    "taxi": 0.3,
+    "carshare": 0.3,
+    "long_distance_passenger": 0.2,
+    "scootershare": 0.1,
+    "school_bus": 0.1,
+    "ferry": 0.0,
+    "other": 0.6,
+    "weighted_trips_per_weekday": 3482642
+   },
+   "unit": "percent of trips (last key = count)",
+   "year": "2023",
+   "who": "Residents of San Francisco County in a travel diary survey, average Tuesday-Thursday, all their trips wherever made. UNLINKED trips: each leg counts (a walk to the bus and each transfer are separate trips).",
+   "source": "MTC, 2023 Bay Area Travel Study, final report (posted February 2026), table 36",
+   "url": "https://es.mtc.ca.gov/sites/default/files/documents/2026-02/BATS2023ConsultantFinalReport.pdf",
+   "note": "Unlinked trips push walking up, so do not compare with the commute table or with whole-journey surveys."
+  },
+  {
+   "id": "trips_purpose_bats2023",
+   "what": "Weekday trips of San Francisco residents by destination purpose",
+   "value": {
+    "home": 24.5,
+    "change_mode": 24.6,
+    "social_recreation": 10.5,
+    "shop": 7.1,
+    "escort": 6.8,
+    "meal": 6.2,
+    "work": 5.6,
+    "work_related": 4.8,
+    "errand": 4.0,
+    "overnight": 2.7,
+    "school": 1.9,
+    "school_related": 0.5,
+    "other": 0.8,
+    "weighted_trips_per_weekday": 3508274
+   },
+   "unit": "percent of trips (last key = count)",
+   "year": "2023",
+   "who": "Residents of San Francisco County in a travel diary survey, average Tuesday-Thursday, all their trips wherever made. UNLINKED trips: each leg counts (a walk to the bus and each transfer are separate trips).",
+   "source": "MTC, 2023 Bay Area Travel Study, final report (posted February 2026), table 32",
+   "url": "https://es.mtc.ca.gov/sites/default/files/documents/2026-02/BATS2023ConsultantFinalReport.pdf",
+   "note": "\"Change mode\" is the leg that ends where the person switches mode, not an activity."
+  },
+  {
+   "id": "trip_rate_bats2023_region",
+   "what": "Trips per person per day, whole Bay Area, by day of week",
+   "value": {
+    "average_weekday_headline": 3.96,
+    "tuesday": 4.06,
+    "wednesday": 4.0,
+    "thursday": 4.04,
+    "monday_unweighted": 3.73,
+    "friday_unweighted": 4.52,
+    "saturday_unweighted": 4.45,
+    "sunday_unweighted": 3.72
+   },
+   "unit": "unlinked trips per person per day",
+   "year": "2023",
+   "who": "Residents of the nine-county Bay Area, all ages (not San Francisco alone)",
+   "source": "MTC, 2023 Bay Area Travel Study, final report (posted February 2026), summary and table 21",
+   "url": "https://es.mtc.ca.gov/sites/default/files/documents/2026-02/BATS2023ConsultantFinalReport.pdf",
+   "note": "Table 21 by-day weighted values average 4.04, not the 3.96 of the summary. Monday, Friday, Saturday and Sunday exist only unweighted; unweighted Tue/Wed/Thu are 4.06/4.09/4.15."
+  },
+  {
+   "id": "trip_rate_sf_derived",
+   "what": "Weekday trips per San Francisco resident per day (DERIVED, not published)",
+   "value": {
+    "unlinked": 4.48,
+    "without_change_mode_legs": 3.38
+   },
+   "unit": "trips per resident per average weekday",
+   "year": "2023",
+   "who": "San Francisco County residents of all ages, travel diary survey",
+   "source": "MTC, 2023 Bay Area Travel Study, final report (posted February 2026), tables 19, 32 and 36",
+   "url": "https://es.mtc.ca.gov/sites/default/files/documents/2026-02/BATS2023ConsultantFinalReport.pdf",
+   "note": "My arithmetic: 3,482,642 weighted trips / 777,523 weighted residents; second value removes the 24.6% \"change mode\" share as a rough stand-in for whole journeys."
+  },
+  {
+   "id": "trip_rate_mtc_adults",
+   "what": "Trips per adult per typical weekday, Bay Area, before and after the pandemic",
+   "value": {
+    "2019": 4.9,
+    "2023": 3.7
+   },
+   "unit": "trips per adult per weekday (Monday-Thursday)",
+   "year": "2019 and 2023",
+   "who": "Bay Area residents 18+, travel diary surveys",
+   "source": "MTC Planning Committee slides, How Travel Has Changed (January 9, 2026)",
+   "url": "https://mtc.ca.gov/sites/default/files/meetings/attachments/6491/10aii_25_1401_PowerPoint_How_Travel_Has_Changed_Pre_and_Post_Pandemic_Patterns_from_Travel_Diary_Surveys_0.pdf?cb=47e2457b",
+   "note": "Differs from the 3.96 in the consultant report (adults only, other weekdays, possibly another trip definition)."
+  },
+  {
+   "id": "trips_mode_sfmta_tds2021",
+   "what": "Mode share of trips to, from or within San Francisco",
+   "value": {
+    "walk": 24,
+    "transit": 10,
+    "bicycle": 3,
+    "taxi": 1,
+    "drove_alone": 36,
+    "drove_with_others": 25,
+    "ride_hail_tnc": 2
+   },
+   "unit": "percent of trips",
+   "year": "fiscal 2020-21 (interviews May-September 2021, pandemic)",
+   "who": "Bay Area residents 18+ travelling to, from or within San Francisco (756 phone interviews, 470 of them SF residents); visitors from outside the region and commercial trips excluded",
+   "source": "SFMTA Travel Decision Survey 2021, mode share table",
+   "url": "https://transtat-public.sfmta.com/t/public/views/Goal2Dashboards/2_2_2Table.csv",
+   "note": "Newest wave found. Pre-pandemic fiscal 2018-19: walk 22, transit 22, bicycle 2, taxi 1, drove alone 31, drove with others 17, ride-hail 5. Sample description from the SFMTA/DataSF listing of the 2021 survey."
+  },
+  {
+   "id": "muni_system_june2026",
+   "what": "Muni average daily boardings, June",
+   "value": {
+    "weekday": 516960,
+    "saturday": 403160,
+    "weekday_june_2025": 485710,
+    "saturday_june_2025": 376860
+   },
+   "unit": "boardings per day",
+   "year": "2026 (and June 2025)",
+   "who": "Muni bus and Muni Metro light rail boardings from automatic passenger counters; each boarding counts, transfers again; riders of any residence; excludes cable cars and historic streetcars",
+   "source": "SFMTA, Muni ridership table by service category",
+   "url": "https://transtat-public.sfmta.com/t/public/views/MuniRidership/RidershipTable.csv",
+   "note": "Sums of the category rows (my arithmetic). The same sum for May 2026, 538,280, matches the 538,000 SFMTA published. June 2026 had regional World Cup matches, so it may not be an ordinary June."
+  },
+  {
+   "id": "muni_system_sept2026",
+   "what": "Muni average boardings, September 2026 (newest announced)",
+   "value": {
+    "weekday": 555000,
+    "weekend_day": 373000,
+    "rail_weekday": 131000
+   },
+   "unit": "boardings per day",
+   "year": "2026",
+   "who": "Muni boardings as announced by SFMTA",
+   "source": "SFMTA blog, Muni Bounds Back in September (October 30, 2026)",
+   "url": "https://www.sfmta.com/blog/muni-bounds-back-september-hitting-post-pandemic-ridership-record",
+   "note": "School and fall season; June 2026 averaged less (516,960)."
+  },
+  {
+   "id": "muni_routes_june2026",
+   "what": "Average daily boardings per Muni line, June 2026",
+   "value": {
+    "weekday": {
+     "1": 18900,
+     "8": 18400,
+     "8AX": 3500,
+     "8BX": 3900,
+     "12": 7700,
+     "19": 7000,
+     "28": 10400,
+     "28R": 3300,
+     "30": 14800,
+     "39": 200,
+     "45": 11000,
+     "49": 33800
+    },
+    "saturday": {
+     "1": 13400,
+     "8": 22400,
+     "12": 6000,
+     "19": 4000,
+     "28": 12100,
+     "30": 13900,
+     "39": 200,
+     "45": 7100,
+     "49": 27800
+    }
+   },
+   "unit": "boardings per day, rounded to 100 by SFMTA",
+   "year": "2026",
+   "who": "Muni bus and Muni Metro light rail boardings from automatic passenger counters; each boarding counts, transfers again; riders of any residence; excludes cable cars and historic streetcars",
+   "source": "SFMTA, average daily Muni boardings by route and month",
+   "url": "https://transtat-public.sfmta.com/t/public/views/RidershipbyRoute/RidershipbyRouteTableDownload.csv",
+   "note": "8 = 8 Bayshore only; add 8AX and 8BX (and 28R to 28) for the whole corridor. 39 Coit really is this small: mostly 200-300 a weekday in 2025-2026, 300-600 in 2019."
+  },
+  {
+   "id": "cable_car_weekday_2026q3",
+   "what": "Average weekday boardings, all three cable car lines together",
+   "value": 7700,
+   "unit": "boardings per weekday",
+   "year": "third quarter 2026",
+   "who": "Boardings on Muni cable cars, riders of any residence (residents and visitors not split)",
+   "source": "APTA Transit Ridership Report Q3 2026, as cited in the Wikipedia article San Francisco cable car system",
+   "url": "https://en.wikipedia.org/wiki/San_Francisco_cable_car_system",
+   "note": "APTA's own PDF refused the fetch, so the figure is second-hand."
+  },
+  {
+   "id": "cable_streetcar_monthly_ntd2026",
+   "what": "Monthly trips on cable cars and on historic streetcars (F and E lines)",
+   "value": {
+    "cable_car_june_2026": 221235,
+    "cable_car_june_2025": 324630,
+    "streetcar_june_2026": 293957,
+    "streetcar_june_2025": 268298,
+    "cable_car_2026_by_month": {
+     "01": 210439,
+     "02": 198892,
+     "03": 267928,
+     "04": 282960,
+     "05": 252386,
+     "06": 221235,
+     "07": 246911,
+     "08": 288025,
+     "09": 180585,
+     "10": 221128
+    }
+   },
+   "unit": "unlinked passenger trips per month",
+   "year": "2026 (and June 2025)",
+   "who": "National Transit Database, SF Muni (ID 90015), mode CC = cable car, SR = streetcar; riders of any residence",
+   "source": "Federal Transit Administration, NTD monthly ridership",
+   "url": "https://data.transportation.gov/resource/8bui-9xvu.json?ntd_id=90015",
+   "note": "June 2026 is about 7,400 cable car and 9,800 streetcar trips per calendar day (month / 30, derived). Search results show SFMTA sheave replacement with buses on part of Powell Street in spring 2026, so some months may be low."
+  },
+  {
+   "id": "cable_fline_by_line_june2019",
+   "what": "Boardings per cable car line and on the F line (only pre-pandemic figures exist per line)",
+   "value": {
+    "weekday": {
+     "powell_mason": 4900,
+     "powell_hyde": 8500,
+     "california": 3600,
+     "f_market_wharves": 22000
+    },
+    "saturday": {
+     "powell_mason": 5300,
+     "powell_hyde": 6400,
+     "california": 4200,
+     "f_market_wharves": 16100
+    }
+   },
+   "unit": "average boardings per day",
+   "year": "2019 (June) - OLD",
+   "who": "Boardings on these lines, riders of any residence",
+   "source": "SFMTA, average daily Muni boardings by route and month",
+   "url": "https://transtat-public.sfmta.com/t/public/views/RidershipbyRoute/RidershipbyRouteTableDownload.csv",
+   "note": "SFMTA rows for these four lines stop at March 2020. Three cable lines: 17,000 per weekday then, 7,700 in Q3 2026."
+  },
+  {
+   "id": "atus_hours",
+   "what": "Hours per day spent on each activity, averaged over everybody",
+   "value": {
+    "all_days": {
+     "sleeping": 9.03,
+     "personal_care_incl_sleep": 9.8,
+     "eating_drinking": 1.21,
+     "household_activities": 1.99,
+     "purchasing_goods_services": 0.69,
+     "caring_household_members": 0.49,
+     "caring_household_children": 0.36,
+     "working_and_related": 3.32,
+     "working": 3.03,
+     "leisure_sports": 5.16,
+     "watching_tv": 2.61,
+     "socializing": 0.58
+    },
+    "weekdays": {
+     "sleeping": 8.76,
+     "eating_drinking": 1.16,
+     "household_activities": 1.88,
+     "purchasing_goods_services": 0.67,
+     "caring_household_members": 0.53,
+     "caring_household_children": 0.38,
+     "working_and_related": 4.26,
+     "leisure_sports": 4.6,
+     "watching_tv": 2.33,
+     "socializing": 0.44
+    },
+    "weekends_holidays": {
+     "sleeping": 9.68,
+     "eating_drinking": 1.33,
+     "household_activities": 2.26,
+     "purchasing_goods_services": 0.74,
+     "caring_household_members": 0.41,
+     "caring_household_children": 0.33,
+     "working_and_related": 1.11,
+     "leisure_sports": 6.48,
+     "watching_tv": 3.27,
+     "socializing": 0.92
+    }
+   },
+   "unit": "hours per day, including people who did none",
+   "year": "2025",
+   "who": "U.S. civilians 15+, whole country (not San Francisco); interviews paused October 1 - November 12, 2025",
+   "source": "BLS American Time Use Survey, 2025 annual averages (released June 2026), table 1 and 2",
+   "url": "https://www.bls.gov/news.release/atus.t01.htm",
+   "note": "Sleeping includes naps and sleeplessness. Major categories include related travel. Weekend = Saturday, Sunday and holidays; Saturday is not given alone. Weekday and weekend values are from table 2, https://www.bls.gov/news.release/atus.t02.htm"
+  },
+  {
+   "id": "atus_share_doing",
+   "what": "Share of people who did the activity on an average day",
+   "value": {
+    "all_days": {
+     "sleeping": 99.9,
+     "eating_drinking": 96.9,
+     "household_activities": 80.9,
+     "purchasing_goods_services": 39.7,
+     "caring_household_members": 22.0,
+     "caring_household_children": 17.3,
+     "working_and_related": 41.5,
+     "working": 39.6,
+     "leisure_sports": 95.1,
+     "watching_tv": 74.3,
+     "socializing": 30.4
+    },
+    "weekdays": {
+     "eating_drinking": 97.0,
+     "household_activities": 81.2,
+     "purchasing_goods_services": 39.3,
+     "caring_household_children": 18.0,
+     "working_and_related": 50.8,
+     "leisure_sports": 94.7,
+     "watching_tv": 73.0,
+     "socializing": 28.4
+    },
+    "weekends_holidays": {
+     "eating_drinking": 96.5,
+     "household_activities": 80.2,
+     "purchasing_goods_services": 40.5,
+     "caring_household_children": 15.5,
+     "working_and_related": 19.8,
+     "leisure_sports": 96.2,
+     "watching_tv": 77.4,
+     "socializing": 35.2
+    }
+   },
+   "unit": "percent of persons",
+   "year": "2025",
+   "who": "U.S. civilians 15+, whole country (not San Francisco); interviews paused October 1 - November 12, 2025",
+   "source": "BLS American Time Use Survey, 2025 annual averages (released June 2026), table 1 and 2",
+   "url": "https://www.bls.gov/news.release/atus.t02.htm",
+   "note": "All-day values are from table 1."
+  },
+  {
+   "id": "atus_work_hours",
+   "what": "Work on days worked: who works on a given day and for how long",
+   "value": {
+    "employed_who_worked_that_day_pct": {
+     "all_days": 65.5,
+     "weekday": 80.5,
+     "weekend_holiday": 30.3
+    },
+    "hours_on_days_worked": {
+     "all_days": 7.66,
+     "weekday": 8.02,
+     "weekend_holiday": 5.41
+    },
+    "full_time_hours_on_days_worked": {
+     "all_days": 8.07,
+     "weekday": 8.45,
+     "weekend_holiday": 5.49
+    }
+   },
+   "unit": "percent; hours per day worked",
+   "year": "2025",
+   "who": "Employed U.S. civilians 15+; hours from main and other jobs, travel excluded",
+   "source": "BLS American Time Use Survey, 2025 annual averages (released June 2026), table 4",
+   "url": "https://www.bls.gov/news.release/atus.t04.htm",
+   "note": ""
+  },
+  {
+   "id": "atus_work_place",
+   "what": "Where employed people worked on days they worked",
+   "value": {
+    "at_workplace_pct": 69.8,
+    "hours_at_workplace": 7.87,
+    "at_home_pct": 34.5,
+    "hours_at_home": 5.1
+   },
+   "unit": "percent of those who worked that day; hours",
+   "year": "2025",
+   "who": "Employed U.S. civilians 15+ on days they worked (all days of the week)",
+   "source": "BLS American Time Use Survey, 2025 annual averages (released June 2026), table 6",
+   "url": "https://www.bls.gov/news.release/atus.t06.htm",
+   "note": "Shares exceed 100 because some did both."
+  },
+  {
+   "id": "atus_asleep_by_hour",
+   "what": "Share of people sleeping at each hour of the day",
+   "value": {
+    "00": 86.8,
+    "01": 92.4,
+    "02": 94.4,
+    "03": 94.9,
+    "04": 91.4,
+    "05": 84.3,
+    "06": 65.9,
+    "07": 42.5,
+    "08": 25.0,
+    "09": 13.6,
+    "10": 7.2,
+    "11": 4.6,
+    "12": 3.5,
+    "13": 4.0,
+    "14": 4.8,
+    "15": 4.5,
+    "16": 4.4,
+    "17": 3.4,
+    "18": 2.9,
+    "19": 3.5,
+    "20": 7.6,
+    "21": 21.1,
+    "22": 47.1,
+    "23": 72.8
+   },
+   "unit": "percent, keyed by clock hour (00 = midnight)",
+   "year": "2025",
+   "who": "U.S. civilians 15+, all days of the week together; snapshot of the main activity at each clock hour",
+   "source": "BLS American Time Use Survey, table A-3, percent of the population engaging in selected activities by time of day, 2025",
+   "url": "https://www.bls.gov/tus/tables/a3-2025.htm",
+   "note": "No weekday/weekend split is published in this table. Includes naps and sleeplessness. Read the rise and fall as typical bed and wake times."
+  },
+  {
+   "id": "atus_working_by_hour",
+   "what": "Share of people working at each hour of the day",
+   "value": {
+    "00": 1.3,
+    "01": 1.5,
+    "02": 1.1,
+    "03": 1.1,
+    "04": 1.7,
+    "05": 2.9,
+    "06": 5.9,
+    "07": 11.7,
+    "08": 20.5,
+    "09": 26.1,
+    "10": 28.1,
+    "11": 28.2,
+    "12": 22.3,
+    "13": 27.2,
+    "14": 28.6,
+    "15": 25.4,
+    "16": 19.2,
+    "17": 12.3,
+    "18": 7.3,
+    "19": 5.7,
+    "20": 4.9,
+    "21": 4.5,
+    "22": 3.2,
+    "23": 2.2
+   },
+   "unit": "percent, keyed by clock hour (00 = midnight)",
+   "year": "2025",
+   "who": "U.S. civilians 15+, all days of the week together; snapshot of the main activity at each clock hour",
+   "source": "BLS American Time Use Survey, table A-3, percent of the population engaging in selected activities by time of day, 2025",
+   "url": "https://www.bls.gov/tus/tables/a3-2025.htm",
+   "note": "No weekday/weekend split is published in this table."
+  },
+  {
+   "id": "atus_eating_by_hour",
+   "what": "Share of people eating and drinking at each hour of the day",
+   "value": {
+    "00": 0.7,
+    "01": 0.2,
+    "02": 0.4,
+    "03": 0.2,
+    "04": 0.4,
+    "05": 1.1,
+    "06": 2.5,
+    "07": 5.0,
+    "08": 7.6,
+    "09": 6.7,
+    "10": 5.8,
+    "11": 6.9,
+    "12": 14.4,
+    "13": 9.9,
+    "14": 5.3,
+    "15": 4.7,
+    "16": 5.4,
+    "17": 9.3,
+    "18": 15.3,
+    "19": 13.9,
+    "20": 9.1,
+    "21": 4.9,
+    "22": 2.6,
+    "23": 0.7
+   },
+   "unit": "percent, keyed by clock hour (00 = midnight)",
+   "year": "2025",
+   "who": "U.S. civilians 15+, all days of the week together; snapshot of the main activity at each clock hour",
+   "source": "BLS American Time Use Survey, table A-3, percent of the population engaging in selected activities by time of day, 2025",
+   "url": "https://www.bls.gov/tus/tables/a3-2025.htm",
+   "note": "No weekday/weekend split is published in this table."
+  },
+  {
+   "id": "atus_leisure_by_hour",
+   "what": "Share of people at leisure or sports at each hour of the day",
+   "value": {
+    "00": 7.1,
+    "01": 3.5,
+    "02": 2.1,
+    "03": 1.6,
+    "04": 1.3,
+    "05": 2.6,
+    "06": 5.5,
+    "07": 8.4,
+    "08": 11.7,
+    "09": 14.9,
+    "10": 18.8,
+    "11": 20.4,
+    "12": 20.8,
+    "13": 24.2,
+    "14": 27.8,
+    "15": 30.2,
+    "16": 31.9,
+    "17": 33.9,
+    "18": 37.6,
+    "19": 45.1,
+    "20": 52.4,
+    "21": 48.5,
+    "22": 31.8,
+    "23": 16.2
+   },
+   "unit": "percent, keyed by clock hour (00 = midnight)",
+   "year": "2025",
+   "who": "U.S. civilians 15+, all days of the week together; snapshot of the main activity at each clock hour",
+   "source": "BLS American Time Use Survey, table A-3, percent of the population engaging in selected activities by time of day, 2025",
+   "url": "https://www.bls.gov/tus/tables/a3-2025.htm",
+   "note": "No weekday/weekend split is published in this table."
+  },
+  {
+   "id": "atus_tv_by_hour",
+   "what": "Share of people watching TV at each hour of the day",
+   "value": {
+    "00": 3.4,
+    "01": 1.6,
+    "02": 1.0,
+    "03": 0.6,
+    "04": 0.7,
+    "05": 0.9,
+    "06": 1.8,
+    "07": 3.6,
+    "08": 4.6,
+    "09": 6.1,
+    "10": 7.6,
+    "11": 8.0,
+    "12": 8.5,
+    "13": 9.9,
+    "14": 11.5,
+    "15": 12.5,
+    "16": 13.6,
+    "17": 14.8,
+    "18": 18.4,
+    "19": 24.7,
+    "20": 32.6,
+    "21": 31.1,
+    "22": 19.4,
+    "23": 8.7
+   },
+   "unit": "percent, keyed by clock hour (00 = midnight)",
+   "year": "2025",
+   "who": "U.S. civilians 15+, all days of the week together; snapshot of the main activity at each clock hour",
+   "source": "BLS American Time Use Survey, table A-3, percent of the population engaging in selected activities by time of day, 2025",
+   "url": "https://www.bls.gov/tus/tables/a3-2025.htm",
+   "note": "No weekday/weekend split is published in this table."
+  },
+  {
+   "id": "short_sleep_sf",
+   "what": "Adults who usually sleep less than 7 hours, San Francisco",
+   "value": {
+    "crude_pct": 32.0,
+    "age_adjusted_pct": 32.5
+   },
+   "unit": "percent of adults",
+   "year": "2022 (CDC PLACES 2025 release)",
+   "who": "San Francisco County adults 18+, modelled county estimate from BRFSS survey data",
+   "source": "CDC PLACES county data, measure SLEEP",
+   "url": "https://data.cdc.gov/resource/swc5-untb.json?locationid=06075&measureid=SLEEP",
+   "note": "95% interval of the crude value: 27.5-36.5."
+  },
+  {
+   "id": "population_by_age",
+   "what": "San Francisco population by age",
+   "value": {
+    "0_to_4": 3.9,
+    "5_to_17": 9.1,
+    "18_to_24": 6.9,
+    "25_to_34": 21.0,
+    "35_to_44": 16.5,
+    "45_to_54": 12.2,
+    "55_to_64": 11.6,
+    "65_to_74": 9.8,
+    "75_plus": 9.0,
+    "total": 826079
+   },
+   "unit": "percent of residents (total = count)",
+   "year": "2025",
+   "who": "All residents of San Francisco city",
+   "source": "U.S. Census Bureau, American Community Survey 2025 1-year, table B01001 Sex by Age",
+   "url": "https://data.census.gov/api/access/data/table?id=ACSDT1Y2025.B01001&g=160XX00US0667000",
+   "note": "Under 18: 13.0%. 65 and over: 18.8%."
+  },
+  {
+   "id": "households_size",
+   "what": "Household sizes and living alone",
+   "value": {
+    "households": 379012,
+    "households_by_size_pct": {
+     "1": 38.7,
+     "2": 33.4,
+     "3": 13.6,
+     "4": 8.6,
+     "5": 3.3,
+     "6": 1.2,
+     "7_plus": 1.1
+    },
+    "average_size": 2.1,
+    "average_size_owner": 2.51,
+    "average_size_renter": 1.87,
+    "one_person_households_pct": 38.7,
+    "residents_living_alone_pct": 17.8
+   },
+   "unit": "count; percent; persons",
+   "year": "2025",
+   "who": "Households (occupied housing units) in San Francisco city; last value is per resident of all ages",
+   "source": "U.S. Census Bureau, American Community Survey 2025 1-year, table B11016 Household Type by Household Size",
+   "url": "https://data.census.gov/api/access/data/table?id=ACSDT1Y2025.B11016&g=160XX00US0667000",
+   "note": "Average sizes are from table B25010. \"38.7% of households\" and \"17.8% of residents\" both describe living alone."
+  },
+  {
+   "id": "median_household_income",
+   "what": "Median household income",
+   "value": 141519,
+   "unit": "dollars per household per year",
+   "year": "2025",
+   "who": "Households in San Francisco city",
+   "source": "U.S. Census Bureau, American Community Survey 2025 1-year, table B19013 Median Household Income",
+   "url": "https://data.census.gov/api/access/data/table?id=ACSDT1Y2025.B19013&g=160XX00US0667000",
+   "note": "Margin of error 5,038."
+  },
+  {
+   "id": "median_gross_rent",
+   "what": "Median gross rent (rent plus utilities and fuels the renter pays)",
+   "value": 2508,
+   "unit": "dollars per month",
+   "year": "2025",
+   "who": "Renter households paying cash rent in San Francisco city",
+   "source": "U.S. Census Bureau, American Community Survey 2025 1-year, table B25064 Median Gross Rent",
+   "url": "https://data.census.gov/api/access/data/table?id=ACSDT1Y2025.B25064&g=160XX00US0667000",
+   "note": "Margin of error 83. Rents paid by sitting tenants, not asking rents for vacant units."
+  },
+  {
+   "id": "renter_share",
+   "what": "Households that rent or own",
+   "value": {
+    "renter_pct": 64.8,
+    "owner_pct": 35.2
+   },
+   "unit": "percent of households",
+   "year": "2025",
+   "who": "Occupied housing units in San Francisco city",
+   "source": "U.S. Census Bureau, American Community Survey 2025 1-year, table B25044 Tenure by Vehicles Available",
+   "url": "https://data.census.gov/api/access/data/table?id=ACSDT1Y2025.B25044&g=160XX00US0667000",
+   "note": ""
+  },
+  {
+   "id": "nbhd_age",
+   "what": "Residents by age in Russian Hill and North Beach",
+   "value": {
+    "russian_hill": {
+     "0_to_4": 2.3,
+     "5_to_17": 3.9,
+     "18_to_24": 5.4,
+     "25_to_34": 32.7,
+     "35_to_44": 12.8,
+     "45_to_54": 15.3,
+     "55_to_64": 8.5,
+     "65_to_74": 9.9,
+     "75_plus": 9.2,
+     "total": 16879
+    },
+    "north_beach": {
+     "0_to_4": 5.5,
+     "5_to_17": 6.6,
+     "18_to_24": 6.4,
+     "25_to_34": 20.3,
+     "35_to_44": 18.6,
+     "45_to_54": 10.3,
+     "55_to_64": 14.2,
+     "65_to_74": 8.8,
+     "75_plus": 9.4,
+     "total": 11497
+    }
+   },
+   "unit": "percent of residents (total = count)",
+   "year": "2019-2023 (ACS 5-year)",
+   "who": "All residents of the city's \"analysis neighborhoods\" Russian Hill and North Beach",
+   "source": "DataSF, San Francisco Population and Demographic Census Data",
+   "url": "https://data.sf.gov/resource/4qbq-hvtt.json?$select=geography_name,end_year,demographic_category_label,estimate,moe&$where=geography_name+in(%27Russian+Hill%27,%27North+Beach%27)+AND+end_year=%272023%27+AND+demographic_category+in(%27age%27,%27all%27)&$limit=100",
+   "note": "55 to 64 is the sum of three published bands."
+  },
+  {
+   "id": "nbhd_households",
+   "what": "Households in Russian Hill and North Beach: size, living alone, renting, cars",
+   "value": {
+    "russian_hill": {
+     "households": 9699,
+     "residents": 17363,
+     "average_size": 1.79,
+     "households_by_size_pct": {
+      "1": 44.0,
+      "2": 40.9,
+      "3": 10.6,
+      "4": 3.6,
+      "5": 0.2,
+      "6": 0.8,
+      "7_plus": 0.0
+     },
+     "one_person_households_pct": 44.0,
+     "residents_living_alone_pct": 24.6,
+     "renter_pct": 77.9,
+     "no_vehicle_pct": 35.7,
+     "one_vehicle_pct": 49.0,
+     "two_vehicles_pct": 10.9,
+     "three_plus_vehicles_pct": 4.4
+    },
+    "north_beach": {
+     "households": 6055,
+     "residents": 11136,
+     "average_size": 1.83,
+     "households_by_size_pct": {
+      "1": 50.2,
+      "2": 32.2,
+      "3": 8.4,
+      "4": 6.5,
+      "5": 1.5,
+      "6": 1.0,
+      "7_plus": 0.3
+     },
+     "one_person_households_pct": 50.2,
+     "residents_living_alone_pct": 27.3,
+     "renter_pct": 81.0,
+     "no_vehicle_pct": 44.6,
+     "one_vehicle_pct": 40.9,
+     "two_vehicles_pct": 12.8,
+     "three_plus_vehicles_pct": 1.7
+    }
+   },
+   "unit": "count; percent of households unless named otherwise; persons",
+   "year": "2020-2024 (ACS 5-year)",
+   "who": "Households and residents of the two analysis neighborhoods",
+   "source": "ACS 2020-2024 tract tables B11016, B25044, B25008, B01003 via Census Reporter",
+   "url": "https://api.censusreporter.org/1.0/data/show/latest?table_ids=B11016&geo_ids=14000US06075010101,14000US06075010102,14000US06075010401,14000US06075010402,14000US06075010600,14000US06075010201,14000US06075010202,14000US06075010300,14000US06075010901,14000US06075010902,14000US06075011001,14000US06075011002",
+   "note": "My sums over tracts (vehicles and tenure from B25044, population from B01003/B25008). Census tracts per DataSF table sevw-6tgi: Russian Hill 102.01, 102.02, 103, 109.01, 109.02, 110.01, 110.02; North Beach 101.01, 101.02, 104.01, 104.02, 106. Small samples, wide margins."
+  },
+  {
+   "id": "nbhd_income_rent",
+   "what": "Income and rent in Russian Hill and North Beach (medians ESTIMATED)",
+   "value": {
+    "russian_hill": {
+     "median_household_income_estimate": 160500,
+     "median_gross_rent_estimate": 2840,
+     "households_by_income": {
+      "under_10k": 473,
+      "10k_15k": 245,
+      "15k_20k": 195,
+      "20k_25k": 219,
+      "25k_30k": 214,
+      "30k_35k": 237,
+      "35k_40k": 158,
+      "40k_45k": 153,
+      "45k_50k": 144,
+      "50k_60k": 96,
+      "60k_75k": 372,
+      "75k_100k": 627,
+      "100k_125k": 515,
+      "125k_150k": 840,
+      "150k_200k": 1718,
+      "200k_plus": 3493
+     }
+    },
+    "north_beach": {
+     "median_household_income_estimate": 111200,
+     "median_gross_rent_estimate": 2390,
+     "households_by_income": {
+      "under_10k": 307,
+      "10k_15k": 311,
+      "15k_20k": 343,
+      "20k_25k": 256,
+      "25k_30k": 116,
+      "30k_35k": 164,
+      "35k_40k": 71,
+      "40k_45k": 229,
+      "45k_50k": 106,
+      "50k_60k": 159,
+      "60k_75k": 324,
+      "75k_100k": 435,
+      "100k_125k": 460,
+      "125k_150k": 399,
+      "150k_200k": 419,
+      "200k_plus": 1956
+     }
+    }
+   },
+   "unit": "dollars per year (income); dollars per month (rent); households (bands)",
+   "year": "2020-2024 (ACS 5-year)",
+   "who": "Households (income) and cash-rent renter households (rent) of the two analysis neighborhoods",
+   "source": "ACS 2020-2024 tract tables B19001 and B25063 via Census Reporter",
+   "url": "https://api.censusreporter.org/1.0/data/show/latest?table_ids=B19001&geo_ids=14000US06075010101,14000US06075010102,14000US06075010401,14000US06075010402,14000US06075010600,14000US06075010201,14000US06075010202,14000US06075010300,14000US06075010901,14000US06075010902,14000US06075011001,14000US06075011002",
+   "note": "Band counts are sums over tracts; the medians are my straight-line interpolation in the bands, not published figures (rent bands: table B25063). Census tracts per DataSF table sevw-6tgi: Russian Hill 102.01, 102.02, 103, 109.01, 109.02, 110.01, 110.02; North Beach 101.01, 101.02, 104.01, 104.02, 106. Small samples, wide margins."
+  },
+  {
+   "id": "aadt_vanness_caltrans",
+   "what": "Annual average daily traffic on US 101 (Van Ness Avenue and Lombard Street west of it)",
+   "value": {
+    "van_ness_at_california_south_side": 40500,
+    "van_ness_at_california_north_side": 39500,
+    "van_ness_at_lombard": 40500,
+    "lombard_just_west_of_van_ness": 36000,
+    "van_ness_at_turk_south_side": 42500,
+    "van_ness_at_turk_north_side": 41500,
+    "lombard_richardson_at_broderick_east_side": 42500,
+    "lombard_richardson_at_broderick_west_side": 45000
+   },
+   "unit": "vehicles per day, both directions, annual average",
+   "year": "not stated by the service (current layer, read December 2026)",
+   "who": "All vehicles on the state highway",
+   "source": "Caltrans Traffic AADT map service, county SF route 101",
+   "url": "https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHhighway/Traffic_AADT/MapServer/0/query?where=CNTY%3D%27SF%27+AND+RTE%3D%27101%27&outFields=*&returnGeometry=false&f=json",
+   "note": "Side names are my reading of the Back/Ahead fields (Back = before the point going north on US 101)."
+  },
+  {
+   "id": "counts_lombard_sfmta",
+   "what": "Eastbound vehicles on Lombard Street between Van Ness and the crooked block",
+   "value": {
+    "east_of_van_ness": {
+     "mon_2002_05_20": 3337,
+     "tue_2002_05_28": 3514,
+     "sat_2002_05_18": 3870
+    },
+    "east_of_larkin": {
+     "mon_2002_05_20": 2657,
+     "tue_2002_05_28": 2638,
+     "sat_2002_05_18": 4153
+    },
+    "east_of_hyde_crooked_block": {
+     "mon_2002_05_20": 2289,
+     "tue_2002_05_28": 2069,
+     "sat_2002_05_18": 4536,
+     "sat_2002_05_25": 4328,
+     "sat_2013_05_25": 3809,
+     "sat_2013_07_13": 2428
+    }
+   },
+   "unit": "vehicles per 24 hours, eastbound only",
+   "year": "2002 and 2013 - OLD",
+   "who": "All vehicles passing on the single day counted (24 hours), any owner",
+   "source": "SFMTA Traffic Count Data 1993-2015",
+   "url": "https://www.sfmta.com/sites/default/files/reports/2016/SFMTA%20Traffic%20Count%20Data%201993-2015%20with%20cover%20sheet.pdf",
+   "note": "Does not agree with the SFCTA figure of 1,560 for the crooked block (item lombard_vehicles_by_block)."
+  },
+  {
+   "id": "counts_northpoint_columbus",
+   "what": "One-day counts on North Point Street and Columbus Avenue",
+   "value": {
+    "north_point_east_of_van_ness": {
+     "eastbound_tue": 4757,
+     "westbound_tue": 2495,
+     "eastbound_wed": 4591,
+     "westbound_wed": 2459
+    },
+    "columbus_north_of_washington": {
+     "southbound_tue": 7136,
+     "northbound_tue": 6629,
+     "southbound_wed": 6997,
+     "northbound_wed": 6670
+    }
+   },
+   "unit": "vehicles per 24 hours",
+   "year": "July 2015 (North Point), October 2015 (Columbus) - OLD",
+   "who": "All vehicles passing on the single day counted (24 hours), any owner",
+   "source": "SFMTA Traffic Count Data 1993-2015",
+   "url": "https://www.sfmta.com/sites/default/files/reports/2016/SFMTA%20Traffic%20Count%20Data%201993-2015%20with%20cover%20sheet.pdf",
+   "note": "Columbus row also names Beach Street as the second cross street."
+  },
+  {
+   "id": "counts_bay_vanness",
+   "what": "One-day counts on Bay Street and Van Ness Avenue",
+   "value": {
+    "bay_east_of_jones_westbound_mon": 9114,
+    "bay_east_of_taylor_westbound_mon": 8767,
+    "bay_east_of_mason_westbound_mon": 9390,
+    "van_ness_north_of_pacific": {
+     "northbound_thu": 16280,
+     "southbound_thu": 22595,
+     "northbound_sat": 16390,
+     "southbound_sat": 20324
+    }
+   },
+   "unit": "vehicles per 24 hours",
+   "year": "July 2012 (Bay), April 2014 (Van Ness) - OLD",
+   "who": "All vehicles passing on the single day counted (24 hours), any owner",
+   "source": "SFMTA Traffic Count Data 1993-2015",
+   "url": "https://www.sfmta.com/sites/default/files/reports/2016/SFMTA%20Traffic%20Count%20Data%201993-2015%20with%20cover%20sheet.pdf",
+   "note": "Bay eastbound last counted 1996 (13,736 east of Jones)."
+  },
+  {
+   "id": "counts_broadway_hyde",
+   "what": "One-day counts on Broadway (tunnel approaches) and Hyde Street",
+   "value": {
+    "broadway_east_of_larkin_eastbound": 17088,
+    "broadway_east_of_larkin_westbound": 11308,
+    "broadway_east_of_kearny_eastbound_wed": 11931,
+    "broadway_east_of_kearny_westbound_wed": 9877,
+    "hyde_south_of_california_southbound": 12182
+   },
+   "unit": "vehicles per 24 hours",
+   "year": "2011 and 2012 (Broadway), 1999 (Hyde) - OLD",
+   "who": "All vehicles passing on the single day counted (24 hours), any owner",
+   "source": "SFMTA Traffic Count Data 1993-2015",
+   "url": "https://www.sfmta.com/sites/default/files/reports/2016/SFMTA%20Traffic%20Count%20Data%201993-2015%20with%20cover%20sheet.pdf",
+   "note": "East of Larkin is at or near the west mouth of the Broadway tunnel; no row is labelled as the tunnel. Nothing usable on Hyde north of California; 2014 Hyde rows of 46,000-81,000 look wrong and are left out."
+  },
+  {
+   "id": "speed_camera_streets",
+   "what": "Daily traffic implied by the speed camera site table",
+   "value": {
+    "columbus_lombard_to_greenwich": {
+     "over_limit_by_10mph": 1340,
+     "share_pct": 11.3,
+     "implied_total": 11900
+    },
+    "broadway_powell_to_stockton": {
+     "over_limit_by_10mph": 1920,
+     "share_pct": 8.5,
+     "implied_total": 22600
+    },
+    "bay_octavia_to_gough": {
+     "over_limit_by_10mph": 1010,
+     "share_pct": 5.8,
+     "implied_total": 17400
+    }
+   },
+   "unit": "vehicles per day",
+   "year": "page dated March 2024; collection period not stated",
+   "who": "All vehicles measured at the site",
+   "source": "SFMTA, speed safety camera locations",
+   "url": "https://www.sfmta.com/node/29933",
+   "note": "implied_total is derived (count / share)."
+  },
+  {
+   "id": "lombard_vehicles_by_block",
+   "what": "Eastbound vehicles per day on Lombard by block (SFCTA)",
+   "value": {
+    "van_ness_to_polk": 4078,
+    "polk_to_larkin": 3709,
+    "larkin_to_hyde": 3488,
+    "hyde_to_leavenworth_crooked": 1560
+   },
+   "unit": "vehicles per day, eastbound",
+   "year": "2016 report; count year not stated",
+   "who": "All vehicles passing per day, any owner",
+   "source": "SFCTA, Lombard Street existing conditions report (figures as quoted in a search result; report over the fetch size limit)",
+   "url": "https://www.sfcta.org/sites/default/files/2019-03/Lombard_existing_conditions_report_092816.pdf",
+   "note": ""
+  },
+  {
+   "id": "lombard_crooked_people_day",
+   "what": "People visiting the crooked block of Lombard Street on an average day",
+   "value": {
+    "total": 21000,
+    "by_car": 6500,
+    "on_foot": 14500
+   },
+   "unit": "people per day",
+   "year": "data August-October 2018",
+   "who": "Everybody visiting the block, residents and tourists",
+   "source": "SFCTA, Lombard Crooked Street summary report (June 2019)",
+   "url": "https://www.sfcta.org/sites/default/files/2019-06/Lombard%20Summary%20Report%20190621.pdf",
+   "note": "6,500 by car against 1,560 vehicles per day in the 2016 report would mean four per car."
+  },
+  {
+   "id": "lombard_crooked_visitors_year",
+   "what": "Annual visitors to the crooked block",
+   "value": 2000000,
+   "unit": "visitors per year (about)",
+   "year": "project page, undated; 2.1 million in the 2019 summary report",
+   "who": "Visitors to the block",
+   "source": "SFCTA, Lombard Crooked Street project page",
+   "url": "https://sfcta.org/projects/lombard-crooked-street",
+   "note": "About 5,500 a day: does not fit 21,000 people per day (7.7 million a year) from the same agency."
+  },
+  {
+   "id": "lombard_crooked_hourly_peaks",
+   "what": "Daytime peak flow per hour at the crooked block (read by eye from charts)",
+   "value": {
+    "pedestrians_at_hyde_weekday_low": 800,
+    "pedestrians_at_hyde_weekday_high": 1000,
+    "pedestrians_at_hyde_weekend_low": 1100,
+    "pedestrians_at_hyde_weekend_high": 1400,
+    "cars_to_crooked_street_low": 150,
+    "cars_to_crooked_street_high": 400
+   },
+   "unit": "per hour (approximate)",
+   "year": "2018",
+   "who": "Everybody at the intersections counted",
+   "source": "SFCTA, Lombard Crooked Street data collection summary (January 2019)",
+   "url": "https://sfcta.org/sites/default/files/2019-06/2019-01-10%20Lombard%20Crooked%20Street%20Data%20Collection%20Summary.pdf",
+   "note": "Approximate chart readings, not printed numbers."
+  },
+  {
+   "id": "pedestrians_wharf_gehl2008",
+   "what": "Pedestrians per day around Fisherman's Wharf, one summer weekday and one Saturday",
+   "value": {
+    "weekday_2008_07_30": {
+     "hyde_street": 16806,
+     "beach_street": 4902,
+     "leavenworth_street": 11910,
+     "jones_street": 16980,
+     "jefferson_taylor_to_jones": 19818,
+     "jefferson_powell_to_mason": 14118,
+     "embarcadero_at_pier_39": 40470
+    },
+    "saturday_2008_08_02": {
+     "hyde_street": 23622,
+     "beach_street": 9762,
+     "leavenworth_street": 12930,
+     "jones_street": 18156,
+     "jefferson_taylor_to_jones": 65328,
+     "jefferson_powell_to_mason": 56250,
+     "embarcadero_at_pier_39": 88740
+    },
+    "hyde_street_weekday_by_hour_08_to_21": [
+     384,
+     396,
+     1128,
+     1350,
+     1644,
+     1266,
+     1902,
+     1542,
+     1710,
+     1980,
+     1110,
+     1140,
+     798,
+     456
+    ],
+    "hyde_street_saturday_by_hour_08_to_21": [
+     600,
+     654,
+     984,
+     1278,
+     1824,
+     2220,
+     3552,
+     2094,
+     2826,
+     2796,
+     1494,
+     1764,
+     954,
+     582
+    ]
+   },
+   "unit": "pedestrians, 8am-10pm, scaled up from 10-minute counts each hour",
+   "year": "2008 - OLD",
+   "who": "Everybody walking past",
+   "source": "Gehl Architects, Fisherman's Wharf Public Life, appendix (SF Planning)",
+   "url": "https://sfplanning.s3.amazonaws.com/archives/CDG/docs/fishermans_wharf/Gehl_Report_P5.pdf",
+   "note": ""
+  },
+  {
+   "id": "visitors_total",
+   "what": "Visitors to San Francisco per year and their spending",
+   "value": {
+    "visitors_2025_millions": 23.7,
+    "spending_2025_billion_usd": 9.4,
+    "hotel_occupancy_2025_pct": 67.2,
+    "hotel_daily_rate_2025_usd": 245.38,
+    "visitors_2026_forecast_millions": 24.4,
+    "spending_2026_forecast_billion_usd": 9.94
+   },
+   "unit": "millions; billion dollars; percent; dollars",
+   "year": "2025 (actual), 2026 (forecast)",
+   "who": "All visitors, day and overnight (daily commuters excluded)",
+   "source": "San Francisco Travel press release (May 7, 2026); 2026 forecast from sf.gov (August 27, 2026)",
+   "url": "https://www.sftravel.com/media/press-release/san-francisco-travel-reports-visitor-spending-milestone-projects-continued",
+   "note": "The May release forecast 24.2 million for 2026; the August one, https://www.sf.gov/news-mayor-lurie-announces-san-francisco-on-track-to-break-tourism-record-again-in-2027, raised it."
+  },
+  {
+   "id": "visitors_by_type_2023",
+   "what": "Visitors and spending by type of visitor",
+   "value": {
+    "day_visitors_millions": 15.09,
+    "domestic_overnight_millions": 5.81,
+    "international_overnight_millions": 2.19,
+    "day_spending_billion_usd": 1.44,
+    "domestic_overnight_spending_billion_usd": 2.75,
+    "international_overnight_spending_billion_usd": 4.64,
+    "spending_per_day_visitor_usd": 95,
+    "convention_attendee_spending_per_day_usd": 272.61
+   },
+   "unit": "millions; billion dollars; dollars",
+   "year": "2023",
+   "who": "Visitors by type; a day visitor stays no night and is not a daily commuter",
+   "source": "San Francisco Travel, Visitor Volume and Direct Spending Estimates 2023 (October 2024)",
+   "url": "https://www.sftravel.com/sites/default/files/2025-01/2023%20Visitor_Spending_Economic%20Estimates.pdf",
+   "note": "spending_per_day_visitor is derived (1.44 billion / 15.09 million). No per-day figure for overnight visitors."
+  },
+  {
+   "id": "hotels_june2026",
+   "what": "Hotel occupancy and daily rate in June",
+   "value": {
+    "occupancy_pct": 80.5,
+    "average_daily_rate_usd": 264.42,
+    "revpar_usd": 212.87
+   },
+   "unit": "percent; dollars per room night",
+   "year": "June 2026",
+   "who": "Hotels of the San Francisco/San Mateo market (not the city alone)",
+   "source": "CoStar, U.S. hotel performance for June 2026, via Hospitality Net",
+   "url": "https://www.hospitalitynet.org/news/4133683/us-hotel-performance-for-june-2026",
+   "note": "Up 7.9% and 21.7% on June 2025, lifted by World Cup matches and a large conference: not an ordinary June."
+  },
+  {
+   "id": "hotel_rooms",
+   "what": "Hotel rooms in the city",
+   "value": {
+    "rooms_about": 35000,
+    "room_nights_sold_2023": 8251949,
+    "mean_rooms_occupied_per_night_2023": 22600
+   },
+   "unit": "rooms; room nights",
+   "year": "2026 press figure; 2023 room nights",
+   "who": "Hotel rooms in San Francisco",
+   "source": "Bisnow (November 2026, as quoted in a search result) for rooms; San Francisco Travel 2023 estimates for room nights",
+   "url": "https://www.bisnow.com/news/san-francisco/hotel/san-francisco-hotels-pushed-to-their-limit-yet-reinvestment-lags",
+   "note": "Not an official count (others say 30,000-35,000). Room nights are from the San Francisco Travel PDF in item visitors_by_type_2023; the nightly mean is derived."
+  },
+  {
+   "id": "wharf_visitors",
+   "what": "Visitors to Fisherman's Wharf",
+   "value": {
+    "year_2024_more_than": 10000000,
+    "march_2026_about_excluding_international": 1000000
+   },
+   "unit": "visitors",
+   "year": "2024; March 2026",
+   "who": "2024: Placer.ai phone-location estimate cited by the Port. March 2026: Port officials, method not stated, international guests not counted",
+   "source": "Port of San Francisco announcement (June 6, 2025); ABC7 (May 1, 2026) for March 2026",
+   "url": "https://www.sfport.com/about/news/port-announces-fishermans-wharf-forward-reinvigorate-heart-fishermans-wharf",
+   "note": "A Wharf benefit district line quoted in search gives 12.5 million for 2024. ABC7: https://abc7news.com/post/more-1-million-visited-san-franciscos-fishermans-wharf-fishermen-are-voicing-concerns-revitalization-plan/19011948/"
+  },
+  {
+   "id": "cex_spending",
+   "what": "Average yearly spending per household by category",
+   "value": {
+    "total_usd": 117578,
+    "housing_usd": 42517,
+    "personal_insurance_pensions_usd": 18068,
+    "transportation_usd": 17692,
+    "shares_pct": {
+     "housing": 36.2,
+     "personal_insurance_pensions": 15.4,
+     "transportation": 15.0,
+     "food": 12.5,
+     "healthcare": 5.9,
+     "entertainment": 3.9,
+     "education": 2.9,
+     "apparel": 2.6,
+     "cash_contributions": 1.9,
+     "miscellaneous": 1.6,
+     "personal_care": 1.1,
+     "alcoholic_beverages": 0.8,
+     "reading": 0.2,
+     "tobacco": 0.1
+    }
+   },
+   "unit": "dollars per consumer unit per year; percent of total",
+   "year": "2023-2024",
+   "who": "Consumer units (about households; 2.3 persons, $184,752 pre-tax income) in the San Francisco-Oakland-Hayward metro: Alameda, Contra Costa, Marin, San Francisco, San Mateo",
+   "source": "BLS Consumer Expenditures in the San Francisco Area, 2023-24 (January 2026)",
+   "url": "https://www.bls.gov/regions/west/news-release/consumerexpenditures_sanfrancisco.htm",
+   "note": "National total: $77,907."
+  },
+  {
+   "id": "cex_food",
+   "what": "Yearly food spending per household, at home and away",
+   "value": {
+    "food_at_home_usd": 7534,
+    "food_away_usd": 7143,
+    "away_share_of_food_dollars_pct": 48.7
+   },
+   "unit": "dollars per consumer unit per year; percent of food dollars",
+   "year": "2023-2024",
+   "who": "Consumer units (about households; 2.3 persons, $184,752 pre-tax income) in the San Francisco-Oakland-Hayward metro: Alameda, Contra Costa, Marin, San Francisco, San Mateo",
+   "source": "BLS Consumer Expenditures in the San Francisco Area, 2023-24 (January 2026)",
+   "url": "https://www.bls.gov/regions/west/news-release/consumerexpenditures_sanfrancisco.htm",
+   "note": "A share of dollars, not of meals."
+  },
+  {
+   "id": "dogs",
+   "what": "Dogs in San Francisco (two estimates that disagree)",
+   "value": {
+    "animal_care_and_control_low": 120000,
+    "animal_care_and_control_high": 150000,
+    "civil_grand_jury": 232000
+   },
+   "unit": "dogs",
+   "year": "2017-2018 - OLD",
+   "who": "All pet dogs in the city, estimated not counted",
+   "source": "KQED (May 2018, updated November 2023); Civil Grand Jury 2017-18 as reported by Fox Business (November 2019)",
+   "url": "http://www.kqed.org/news/11669269/are-there-really-more-dogs-than-children-in-s-f",
+   "note": "The jury figure applies national ownership averages: https://www.foxbusiness.com/lifestyle/san-francisco-may-have-more-dogs-than-children-heres-why"
+  },
+  {
+   "id": "washer_dryer",
+   "what": "Homes with their own washing machine and clothes dryer",
+   "value": {
+    "washer_pct": 77.8,
+    "dryer_pct": 77.1,
+    "occupied_units_thousands": 1791.3
+   },
+   "unit": "percent of occupied housing units; thousand units",
+   "year": "2023",
+   "who": "Occupied housing units in the San Francisco-Oakland-Hayward metro (not the city alone)",
+   "source": "American Housing Survey 2023, table creator: Heating, Air Conditioning, and Appliances",
+   "url": "https://www.census.gov/programs-surveys/ahs/data/interactive/ahstablecreator.html?s_areas=41860&s_year=2023&s_tablename=TABLE3",
+   "note": "Shares derived from 1,393.4 and 1,381.0 thousand units. In the table creator choose San Francisco, 2023, that table (the link alone may open the national one). The city alone is likely lower, by an unknown amount."
+  }
+ ],
+ "missing": [
+  "Boardings per line for Powell-Hyde, Powell-Mason and California cable cars and the F line after March 2020 (weekday or Saturday); only 2019 per line and current all-line totals.",
+  "SFMTA Travel Decision Survey newer than 2021.",
+  "Published trips per person per day for San Francisco residents (only my derived value), and any San Francisco or Saturday-specific mode share or trip purpose.",
+  "San Francisco usual hours of sleep beyond the under-7-hours share, and local bed or wake times.",
+  "Time use for Saturday alone, and share asleep by hour split by weekday and weekend.",
+  "Published median income and rent for Russian Hill and North Beach (newest SF Planning neighborhood profiles found are ACS 2012-2016 and the PDF would not open).",
+  "Daily traffic on Hyde Street north of California, inside the Broadway tunnel, and counts newer than 2015 on the SFMTA streets (except the undated speed camera sites).",
+  "Share of San Francisco visitors who go to Fisherman's Wharf.",
+  "Spending per overnight visitor per day (and per visitor per day overall).",
+  "Official count of hotel rooms.",
+  "Share of meals eaten away from home (only dollar shares).",
+  "Share of San Francisco households with a dog, and a current dog count.",
+  "Pedestrian counts at Fisherman's Wharf or Hyde and Beach newer than 2008.",
+  "Share of San Francisco city homes with their own washer (only the metro figure)."
+ ]
+}

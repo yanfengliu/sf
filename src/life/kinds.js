@@ -63,8 +63,8 @@ export const KINDS = {
   carehome: K('health', { hours: ['24/7'], staff: [['nurse', 2, 1.5, 0, 0], ['aide', 6, 5, 0, 0], ['cook', 1.5, 1, 0, 0], ['janitor', 1.2, 0.5, 0, 0]], serve: { how: 'free', stay: [40, 90] }, seats: 60, spend: 0, sells: 'none' }),
   vets: K('health', { hours: ['Mo-Sa 08:00-18:00'], staff: [['vet', 1.3, 1.3, 10, 20], ['vettech', 2, 2, 20, 20]], serve: { how: 'desk', who: 'vet', s: 1500, stay: [30, 50] }, seats: 8, spend: 180, sells: 'health' }),
   grooming: K('care', { hours: ['Tu-Sa 09:00-18:00'], staff: [['handler', 1.6, 1.6, 15, 20]], serve: { how: 'desk', who: 'handler', s: 300, stay: [5, 10] }, spend: 95, sells: 'service' }),
-  hotel: K('food', { must: ['housekeeper'], hours: ['24/7'], staff: [['innkeeper', 0.8, 0.5, 0, 0], ['desk', 2, 2.4, 0, 0], ['porter', 1.3, 1.2, 0, 0], ['valet', 1, 1, 0, 0], ['housekeeper', 9, 1.2, 0, 0], ['laundry', 1.5, 0.5, 0, 0], ['upkeep', 1.2, 0.8, 0, 0], ['cook', 1.4, 1, 0, 0], ['server', 1.6, 1.2, 0, 0], ['guard', 0.3, 0.8, 0, 0]], serve: { how: 'desk', who: 'desk', s: 240, stay: [5, 12] }, rooms: 130, seats: 40, spend: 310, sells: 'bed' }),
-  motel: K('food', { must: ['housekeeper'], hours: ['24/7'], staff: [['desk', 1, 1, 0, 0], ['housekeeper', 2.5, 0, 0, 0], ['upkeep', 0.4, 0.2, 0, 0]], serve: { how: 'desk', who: 'desk', s: 240, stay: [5, 10] }, rooms: 40, seats: 0, spend: 190, sells: 'bed' }),
+  hotel: K('food', { hours: ['24/7'], staff: [['innkeeper', 0.8, 0.5, 0, 0], ['desk', 2, 2.4, 0, 0], ['porter', 1.3, 1.2, 0, 0], ['valet', 1, 1, 0, 0], ['housekeeper', 9, 1.2, 0, 0], ['laundry', 1.5, 0.5, 0, 0], ['upkeep', 1.2, 0.8, 0, 0], ['cook', 1.4, 1, 0, 0], ['server', 1.6, 1.2, 0, 0], ['guard', 0.3, 0.8, 0, 0]], serve: { how: 'desk', who: 'desk', s: 240, stay: [5, 12] }, rooms: 130, seats: 40, spend: 310, sells: 'bed' }),
+  motel: K('food', { hours: ['24/7'], staff: [['desk', 1, 1, 0, 0], ['housekeeper', 2.5, 0, 0, 0], ['upkeep', 0.4, 0.2, 0, 0]], serve: { how: 'desk', who: 'desk', s: 240, stay: [5, 10] }, rooms: 40, seats: 0, spend: 190, sells: 'bed' }),
   office: K('desk', { hours: ['Mo-Fr 08:00-18:00'], staff: [], serve: { how: 'desk', who: 'clerkoffice', s: 900, stay: [20, 60] }, spend: 0, sells: 'none' }),
   agency: K('estate', { hours: ['Mo-Fr 09:00-18:00; Sa-Su 11:00-16:00'], staff: [['clerkoffice', 1.4, 1.4, 0, 15]], serve: { how: 'desk', who: 'clerkoffice', s: 900, stay: [15, 45] }, spend: 0, sells: 'none' }),
   consulate: K('city', { hours: ['Mo-Fr 09:30-13:00,14:00-17:00'], staff: [['clerkoffice', 4, 4, 30, 15], ['guard', 1, 1, 30, 15]], serve: { how: 'desk', who: 'clerkoffice', s: 480, stay: [20, 60] }, seats: 20, spend: 35, sells: 'none' }),
@@ -77,6 +77,7 @@ export const KINDS = {
   court: K('city', { hours: ['Mo-Su 08:00-20:00'], staff: [], serve: { how: 'free', stay: [55, 95] }, seats: 24, spend: 0, sells: 'none' }),
   beach: K('city', { hours: ['24/7'], staff: [], serve: { how: 'free', stay: [20, 100] }, seats: 800, spend: 0, sells: 'none' }),
   sight: K('city', { hours: ['24/7'], staff: [], serve: { how: 'free', stay: [6, 30] }, seats: 500, spend: 0, sells: 'none', pass: 1 }),
+  pool: K('city', { must: ['lifeguard'], hours: ['Mo-Fr 06:30-20:00; Sa 09:00-16:30'], staff: [['lifeguard', 3, 3, 20, 15], ['clerk', 1, 1, 20, 10]], serve: { how: 'free', stay: [35, 65] }, seats: 70, spend: 7, sells: 'none' }),
 };
 export const KIND = Object.keys(KINDS), kindId = Object.fromEntries(KIND.map((k, i) => [k, i]));
 
