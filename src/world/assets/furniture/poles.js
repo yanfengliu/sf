@@ -180,3 +180,4 @@ export function lineWires(poles, { drops = [], seed = 5, item = 'pole_plain', it
   return { sets: out, tris: out.reduce((a, o) => a + o.tris, 0), add(engine, o) { out.forEach(w => w.add(engine, o)); return this; }, remove() { out.forEach(w => w.remove()); } };
 }
 export { DARK, STEEL, GREY, GREEN, PORC, RUST, uFarW };
+export { arm, cobra, led, toRoad };

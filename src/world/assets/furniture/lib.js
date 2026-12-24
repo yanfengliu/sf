@@ -212,6 +212,8 @@ export const names = () => [...DEFS.keys()];
 export const about = rules => { const seen = new Set(); for (const [re, o] of rules) for (const [n, d] of DEFS) if (re.test(n) && !seen.has(n)) { seen.add(n); d.opt = { ...d.opt, info: { ...d.opt.info, ...o } }; } };
 // LodSet writes its meshes on to the level objects, so every caller gets its own copies of them; the geometry is shared.
 export function get(name) { let it = DONE.get(name); if (!it) { const d = DEFS.get(name); if (!d) throw new Error('furniture: no item ' + name); it = { ...bake(d.build, d.far, d.opt), ...d.opt.info }; DONE.set(name, it); } return { ...it, name, lods: it.lods.map(l => ({ ...l })) }; }
+// A helper hands its geometry over and keeps nothing, so the next one who asks needs it built again.
+export const forget = name => DONE.delete(name);
 // Radius of a pole at a height, without building all of it.
 export const radiusOf = (name, h) => { const k = new Kit(2); DEFS.get(name).build(k, 2); return k.meta?.radiusAt?.(h) ?? 0.1; };
 export { M4, THREE };
