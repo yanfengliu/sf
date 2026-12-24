@@ -48,7 +48,7 @@ export class Sky {
     // sun: where the sun stands, also below the horizon. light: what casts the shadows, the sun or later the moon; every shader knows it as uSun. moon: direction, share of the sun's strength.
     // gain: pictures are kept in numbers of limited fineness, and a street at night is ten thousand times darker than by day. So all light is multiplied by this before it is written, and the exposure knows about it.
     this.light = new THREE.Vector3(0, 1, 0); this.moon = { dir: new THREE.Vector3(0, -1, 0), share: 0 }; this.gain = 1;
-    this.mie = 6; this.mieH = 0.9; this.glow = 0.005; this.dirty = true; // glow: candela per square metre overhead that come from the city itself
+    this.mie = 6; this.mieH = 0.9; this.glow = 0.009; this.dirty = true; // glow: candela per square metre overhead that come from the city itself
     const f = { type: THREE.HalfFloatType };
     this.tT = rt(256, 64, f); this.tM = rt(32, 32, f); this.tS = rt(384, 192, f); this.tS.texture.wrapS = THREE.RepeatWrapping;
     this.env = rt(512, 256, { mips: true }); this.env.texture.wrapS = THREE.RepeatWrapping;

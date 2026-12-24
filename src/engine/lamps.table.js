@@ -6,6 +6,8 @@ export const KELVIN = [[1.70, 0.86, 0.32], [1.36, 0.94, 0.56], [2.25, 0.70, 0.03
 // One in twenty of the lamps on wooden poles still is of the old orange kind.
 const hashOf = (x, z) => { let q = (Math.imul(Math.floor(x * 4 + 0.5), 73856093) ^ Math.imul(Math.floor(z * 4 + 0.5), 19349663)) >>> 0; q = Math.imul(q ^ (q >>> 13), 1274126177) >>> 0; return q ^ (q >>> 16); };
 export const cellOf = (x, z) => -2.4 - (hashOf(x, z) & 255) / 255 * 2, isOld = (x, z) => (hashOf(x, z) >>> 8 & 255) < 13;
+// The light a whole neighbourhood throws back: how much lamp light falls on every square metre, in squares of 64 m, kept as the root of its share of FULL lux.
+export const AROUND = { cell: 64, n: GRID.n * GRID.cell / 64, full: 90 };
 export const PHOTOCELL = /* glsl */`
 #ifndef PHOTOCELL
 #define PHOTOCELL
