@@ -43,9 +43,10 @@ const N = {
 };
 // Names of those whose parents or grandparents came: mostly what everybody here is called.
 const BORN = { chinese: [[S('Nancy Shirley Helen Rose Betty May Lily Dorothy Janice Elaine'), S('Henry Raymond Harry Stanley Wilson Wallace Herbert George Calvin Norman')], [S('Jennifer Michelle Emily Tiffany Christine Karen Grace Joyce Angela Stephanie Vivian Kelly'), S('Kevin Jason Eric Andrew Brian Steven Derek Jeffrey Alex Justin Victor Vincent')], [S('Emily Jessica Michelle Cindy Vanessa Megan Kelly Natalie Karen'), S('Kevin Brandon Ryan Eric Derek Nathan Alvin Wesley Jordan')], N.chinese[3]] };
+const ENGLISH = new Set([...US.flat(2), ...S('Grace Esther Hannah Daniel David Brian Joshua Brandon Eugene Chloe Ellie Noah Ian Lucas Tony Kevin Jason Amy Alice Jenny Peter Vincent Leo Kenneth Kelvin')]);
 export function nameOf(origin, sex, age, abroad, u) {
   const k = ORIGIN[origin], c = age >= 60 ? 0 : age >= 30 ? 1 : age >= 12 ? 2 : 3, s = sex === 2 ? 0 : 1; let set = N[k]; if (!abroad) { if (k === 'chinese' || k === 'mandarin' || k === 'vietnamese' || k === 'korean') set = BORN.chinese; else if (/mexican|central|latin|black|filipino|indian/.test(k)) set = u * 97 % 1 < 0.66 ? set : US; else if (k === 'italian' || k === 'irish') set = u * 97 % 1 < 0.35 ? set : US; else set = US; }
-  const l = set[c][s]; return l[Math.floor(u * l.length) % l.length];
+  let l = set[c][s]; if (abroad === 2 && set !== US) { const own = l.filter(n => !ENGLISH.has(n)); if (own.length > 1) l = own; } return l[Math.floor(u * l.length) % l.length]; // abroad 2: here for a visit only, with a name usual in that country
 }
 // The kitchen of a home: which cooking is usual there. words.js and home.js take their dishes from it.
 export const KITCHEN = { american: 'american', chinese: 'chinese', mandarin: 'chinese', filipino: 'filipino', vietnamese: 'vietnamese', korean: 'korean', japanese: 'japanese', indian: 'indian', southeast: 'southeast', mexican: 'mexican', central: 'central', latin: 'latin', black: 'soul', african: 'african', russian: 'russian', mideast: 'mideast', italian: 'italian', irish: 'american', french: 'french', german: 'american', british: 'american', east: 'russian', brazilian: 'latin', pacific: 'filipino' };

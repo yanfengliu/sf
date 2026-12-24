@@ -1,14 +1,15 @@
 // The city as the simulation sees it: people, homes, places, ways between them. Opened from the files of tools/bake/life; nothing in here changes during a day.
 //   A place where one can be has one number, a "loc": a row of places, a home, a hall (dormitory, nursing home), a gate to the outside, a building where work is done, or somewhere out of town.
-import { unpack } from '../world/pack.js'; import { Walk, Drive } from './net.js'; import { Transit } from './transit.js'; import { KINDS } from './kinds.js'; import { hash, roll } from './rand.js'; import { nameOf, ORIGIN } from './origins.js'; import { GATES, TOWN, townOf } from './gates.js'; import { slow } from './lines.js'; import { roster } from './roster.js'; import { NEED } from './needs.js';
+import { unpack } from '../world/pack.js'; import { Walk, Drive } from './net.js'; import { Transit } from './transit.js'; import { KINDS, WARE } from './kinds.js'; import { hash, roll } from './rand.js'; import { nameOf, ORIGIN } from './origins.js'; import { GATES, TOWN, townOf } from './gates.js'; import { slow } from './lines.js'; import { roster } from './roster.js'; import { NEED } from './needs.js'; import { tradeOf } from './trades.js';
 export const AT = { HOME: 1e5, HALL: 5e5, GATE: 6e5, SITE: 7e5, STOP: 8.8e5, AWAY: 9e5, FAR: 900999, ROOM: 2e6 }; // where each kind of loc begins; AWAY + number in TOWN, FAR: beyond them; ROOM + place * 1024 + number: a hotel room
 export const locKind = l => l < AT.HOME ? 'place' : l < AT.HALL ? 'home' : l < AT.GATE ? 'hall' : l < AT.SITE ? 'gate' : l < AT.STOP ? 'site' : l < AT.AWAY ? 'stop' : l < AT.ROOM ? 'away' : 'room';
 export const homeLoc = h => AT.HOME + h, roomLoc = (place, n) => AT.ROOM + place * 1024 + n, roomPlace = l => Math.floor((l - AT.ROOM) / 1024);
+const HANDS = new Set(['kitchen', 'serve', 'clean', 'garden', 'salon', 'fun', 'shop', 'guard', 'rescue', 'medic', 'care', 'haul', 'make', 'fix', 'build', 'post', 'drive', 'army', 'sea']), PAPER = new Set([3245, 3515, 3646]); // therapists by video, records and transcripts
 export class World {
   static async open(files, seed = 1) { const [life, jobs, walk, transit, drive] = await Promise.all(['life', 'jobs', 'walk', 'transit', 'drive'].map(async n => unpack(await files(n)))); return new World(life, jobs, walk, transit, drive, seed); }
   constructor(life, jobs, walk, transit, drive, seed) {
     this.seed = seed; this.walk = new Walk(walk); this.transit = new Transit(transit, this.walk); this.drive = new Drive(drive); const get = (items, name) => { const it = items.find(i => i.name === name), o = { ...it }; for (const [k, v] of Object.entries(it.data)) o[k] = v.array; delete o.data; return o; };
-    this.r = get(life, 'people'); this.f = get(life, 'families'); const homes = get(life, 'homes'), halls = get(life, 'halls'); this.house = get(life, 'houses'); this.place = get(life, 'places'); const known = get(life, 'known'), names = get(life, 'names'); this.names = names.list; this.hoods = names.hoods; this.blocks = names.bxz.length / 2; this.bxz = names.bxz; this.bmid = names.bmid;
+    this.r = get(life, 'people'); this.f = get(life, 'families'); const homes = get(life, 'homes'), halls = get(life, 'halls'); this.house = get(life, 'houses'); this.place = get(life, 'places'); const known = get(life, 'known'), names = get(life, 'names'); this.names = names.list; this.hoods = names.hoods; this.customs = life.find(i => i.name === 'customs')?.list ?? []; this.blocks = names.bxz.length / 2; this.bxz = names.bxz; this.bmid = names.bmid;
     this.known = known; this.nNeeds = known.needs.length; this.needAt = Object.fromEntries(NEED.map((n, i) => [n, known.needs.indexOf(n)])); this.kinds = this.place.kinds; this.nPlaces = this.place.pkind.length; this.nHomes = homes.rec.length; this.homeRec = homes.rec; this.homeHouse = homes.house; this.halls = halls; const jb = get(jobs, 'jobs'), cm = get(jobs, 'commuters'), vi = get(jobs, 'visits');
     // Numbers of people: residents home by home, then the halls, then commuters. Visitors of the day come after (sim).
     const first = this.first = new Uint32Array(this.nHomes + 1); for (let i = 0; i < this.nHomes; i++) first[i + 1] = first[i] + this.f.np[homes.rec[i]]; this.inHomes = first[this.nHomes]; this.nResidents = this.inHomes + halls.hallrec.length; this.nPeople = this.nResidents + cm.rec.length; this.commuters = cm; this.visits = vi;
@@ -27,8 +28,10 @@ export class World {
   isCommuter(p) { return p >= this.nResidents && p < this.nPeople; }
   members(h) { const o = []; for (let k = this.first[h]; k < this.first[h + 1]; k++) o.push(k); return o; }
   get(p, col) { return this.r[col][this.rec[p]]; }
+  // Work that needs hands, or people in front of one, is not done at home, whatever was told in the years when much was closed.
+  #hands(p) { const o = this.get(p, 'occ'); return HANDS.has(tradeOf(o).group) && !PAPER.has(o) || o >= 2300 && o < 2350 || o === 2545 || o === 2555 || o === 5400 || o === 5160 || o === 5410; }
   // How somebody gets to work. The records are of 2020 to 2024, when 30 of 100 worked at home; in 2024 alone it was 20. So four of ten who have a desk in the city go there again, by the way that suits the distance.
-  way(p) { let w = this.byWay[p]; if (w) return w - 1; w = this.get(p, 'way'); const j = this.job[p]; if (w === 11 && j >= 0 && roll(this.seed, 'back in the office', p) < 0.42) { const h = this.homeOf[p], s = h >= 0 ? this.onFoot(homeLoc(h), j) : 9e9, u = roll(this.seed, 'gets there', p); w = s < 1500 ? 10 : s < 3000 && u < 0.12 ? 9 : h >= 0 && this.f.cars[this.homeRec[h]] > 0 && u > 0.62 ? 1 : 2; } this.byWay[p] = w + 1; return w; }
+  way(p) { let w = this.byWay[p]; if (w) return w - 1; w = this.get(p, 'way'); const j = this.job[p]; if (w === 11 && j >= 0 && (this.#hands(p) || roll(this.seed, 'back in the office', p) < 0.42)) { const h = this.homeOf[p], s = h >= 0 ? this.onFoot(homeLoc(h), j) : 9e9, u = roll(this.seed, 'gets there', p); w = s < 1500 ? 10 : s < 3000 && u < 0.12 ? 9 : h >= 0 && this.f.cars[this.homeRec[h]] > 0 && u > 0.62 ? 1 : 2; } this.byWay[p] = w + 1; return w; }
   // The streets somebody takes on foot: near enough the shortest way, but each has streets they like better, and others for the way back. → the pieces of Walk.path
   path(p, a, b) { const A = this.spot(a), B = this.spot(b); return A < 0 || B < 0 ? null : this.walk.path(A, B, p * 2 + 1 + (a < b ? 1 : 0)); }
   // The same record stands for several families: grown-ups differ by up to three years.
@@ -42,6 +45,7 @@ export class World {
   kind(i) { return this.kinds[this.place.pkind[i]]; }
   hours(i) { return this.place.hours[this.place.phours[i]]; }
   placeName(i) { return this.names[this.place.pname[i]]; }
+  ware(i) { return WARE[this.place.pware?.[i] ?? 0]; } // what a general shop sells: books, tools, ... or '' when nobody knows
   roster(i) { let r = this.rosters.get(i); if (!r) this.rosters.set(i, r = roster({ id: i, kind: this.kind(i), hours: this.hours(i), size: this.place.psize[i] })); return r; }
   seats(i) { return this.place.pseats[i] || Math.max(1, Math.round((KINDS[this.kind(i)].seats ?? 20) * this.place.psize[i])); }
   // Places of a need that a block knows, best first.
