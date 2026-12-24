@@ -9,8 +9,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), D
 fs.mkdirSync(DIR, { recursive: true });
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 export function tickets() { const out = []; for (const f of fs.readdirSync(DIR)) { if (!/^\d+-\d+\.json$/.test(f)) continue; const p = path.join(DIR, f); let t; try { t = JSON.parse(fs.readFileSync(p, 'utf8')); } catch { continue; } if (!alive(t.pid)) { fs.rmSync(p, { force: true }); continue; } out.push({ ...t, file: p }); } return out.sort((a, b) => a.since - b.since || a.pid - b.pid); }
-// What Windows can still hand out (memory and page file together); elsewhere the free memory.
-function free() { if (process.platform !== 'win32') return os.freemem() / 2 ** 30; try { return +execFileSync('powershell', ['-NoProfile', '-Command', '(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory'], { encoding: 'utf8', windowsHide: true }) / 2 ** 20; } catch { return os.freemem() / 2 ** 30; } }
+// Gigabytes a job may count on. Windows promises programs no more than memory and page file together, but a page file it manages itself grows when somebody asks
+// (tried: 2 GB in about three seconds, the program just waits), to three times the memory at most, an eighth of the disk, and never so far that the disk fills up. What really counts then is the memory that is free.
+const ASK = "$o = Get-CimInstance Win32_OperatingSystem; $d = Get-CimInstance Win32_LogicalDisk -Filter \"DeviceID='$($env:SystemDrive)'\"; $p = (Get-CimInstance Win32_PageFileUsage | Measure-Object AllocatedBaseSize -Sum).Sum; \"$($o.FreeVirtualMemory * 1KB) $($o.TotalVisibleMemorySize * 1KB) $([int](Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile) $($d.FreeSpace) $($d.Size) $($p * 1MB)\"";
+export const room = (promised, memory, grows, disk, whole, file) => promised + (grows ? Math.max(0, Math.min(3 * memory, whole / 8, file + disk - 40 * 2 ** 30) - file) : 0);
+function free() { const real = os.freemem() / 2 ** 30; if (process.platform !== 'win32') return real; try { return Math.min(real, room(...execFileSync('powershell', ['-NoProfile', '-Command', ASK], { encoding: 'utf8', windowsHide: true }).trim().split(/\s+/).map(Number)) / 2 ** 30); } catch { return real; } }
 export function mayStart(me, all, left = free) {
   const run = all.filter(t => t.running), first = all.filter(t => !t.running && (t.since < me.since || t.since === me.since && t.pid < me.pid));
   if (run.some(t => t.kind === 'alone') || first.some(t => t.kind === 'alone')) return false; // a publisher that waits lets nobody pass
