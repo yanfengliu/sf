@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 
+// Chance numbers for vnoise(): 256 x 256 of them, then they repeat; each spot of the picture holds the four corners of its square. Shaders with the define NOISE and this uniform look them up in one go,
+// the others work them out, four sums each time. A wall or a street asks for noise dozens of times, and the driver copies the function into every place: with the picture such a shader is built in little more than half the time. gMaterial sees to it by itself.
+export const tNoise = { value: (() => {
+  const W = 256, n = W * W, h = new Uint8Array(n), a = new Uint8Array(n * 4); let s = 0x9E3779B9; for (let i = 0; i < n; i++) { s = Math.imul(s ^ s >>> 15, 0x2C1B3C6D) + i | 0; let t = s ^ s >>> 13; t = Math.imul(t, 0x297A2D39); h[i] = (t ^ t >>> 16) & 255; }
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const o = (y * W + x) * 4, r = (x + 1) % W, u = ((y + 1) % W) * W; a[o] = h[y * W + x]; a[o + 1] = h[y * W + r]; a[o + 2] = h[u + x]; a[o + 3] = h[u + r]; }
+  const t = new THREE.DataTexture(a, W, W, THREE.RGBAFormat, THREE.UnsignedByteType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })() };
+
 // GLSL shared by every pass. World is metres, y up. Radiance is relative to a solar irradiance of 1 at the top of the atmosphere.
 export const COMMON = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D; precision highp sampler2DArray; precision highp samplerCube;
@@ -12,7 +19,12 @@ float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx +
 vec2 hash22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 vec3 hash33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+#ifdef NOISE
+uniform sampler2D tNoise;
+float vnoise(vec2 p) { vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f); vec4 c = texelFetch(tNoise, ivec2(i) & 255, 0); c.xy = mix(c.xz, c.yw, f.x); return mix(c.x, c.y, f.y); }
+#else
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y); }
+#endif
 float vnoise3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(hash13(i), hash13(i + vec3(1,0,0)), f.x), mix(hash13(i + vec3(0,1,0)), hash13(i + vec3(1,1,0)), f.x), f.y), mix(mix(hash13(i + vec3(0,0,1)), hash13(i + vec3(1,0,1)), f.x), mix(hash13(i + vec3(0,1,1)), hash13(i + vec3(1,1,1)), f.x), f.y), f.z); }
 float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 17.1; a *= 0.5; } return s; }

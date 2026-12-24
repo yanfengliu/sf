@@ -31,7 +31,7 @@ const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i
 
 export class Engine {
   constructor(canvas, { shadowSize = 2048 } = {}) {
-    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', reversedDepthBuffer: true });
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', reversedDepthBuffer: true }); r.capabilities.maxTextures = r.getContext().getParameter(35661); // three.js warns beyond 16 textures a program, in every frame; the card allows 16 for each of its two stages
     r.extensions.has('WEBGL_multi_draw'); // asking switches it on, and that must happen before the first shader is built: a shader built without it cannot tell the parts of a grouped draw apart
     r.capabilities.getMaxAnisotropy(); // the answer is kept; asked later, it would wait for everything the card has been given by then
     r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.sortObjects = false; r.info.autoReset = false;
