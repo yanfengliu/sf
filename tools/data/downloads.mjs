@@ -1,6 +1,6 @@
 // Every file that comes whole from a public server: address, licence, and where it lands under data/raw/. Nothing here needs an account, a key or a click on terms.
 //   node tools/data/downloads.mjs list                 what there is and what is on disk
-//   node tools/data/downloads.mjs get [group ...]      fetch what is missing (groups: jobs, census, microdata, time, travel, transit, schools, weather)
+//   node tools/data/downloads.mjs get [group ...]      fetch what is missing (groups: jobs, census, microdata, time, travel, kinds, names, transit, schools, care, counts)
 //   node tools/data/downloads.mjs get transit --fresh  fetch again
 // Each download leaves a line in data/raw/downloads.json: address, size, day, and the server's own date of the file.
 import fs from 'node:fs'; import path from 'node:path'; import { Readable } from 'node:stream'; import { pipeline } from 'node:stream/promises'; import { fileURLToPath } from 'node:url';
@@ -14,6 +14,12 @@ export const FILES = [
   F('microdata', 'pums/csv_pca.zip', PUMS + 'csv_pca.zip'), F('microdata', 'pums/csv_hca.zip', PUMS + 'csv_hca.zip'), F('microdata', 'pums/dictionary.csv', 'https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/PUMS_Data_Dictionary_2020-2024.csv'),
   ...['resp', 'rost', 'act', 'sum', 'who', 'cps'].map(k => F('time', `atus/atus${k}-2025.zip`, `${ATUS}atus${k}-2025.zip`)), ...['resp', 'rost', 'act', 'sum', 'who', 'cps'].map(k => F('time', `atus/atus${k}-2024.zip`, `${ATUS}atus${k}-2024.zip`)), ...['resp', 'rost', 'act', 'sum', 'who', 'cps'].map(k => F('time', `atus/atus${k}-2023.zip`, `${ATUS}atus${k}-2023.zip`)),
   F('travel', 'nhts/2017.zip', 'https://nhts.ornl.gov/assets/2016/download/csv.zip'), F('travel', 'nhts/2022.zip', 'https://nhts.ornl.gov/assets/2022/download/csv.zip'),
+  F('kinds', 'naics/2022.xlsx', 'https://www.census.gov/naics/2022NAICS/2-6%20digit_2022_Codes.xlsx'), F('kinds', 'naics/2017.xlsx', 'https://www.census.gov/naics/2017NAICS/2-6%20digit_2017_Codes.xlsx'),
+  // how common a word is as a surname or first name: used only to hold back names of persons
+  F('names', 'names/family.txt', 'https://www2.census.gov/topics/genealogy/1990surnames/dist.all.last'), F('names', 'names/men.txt', 'https://www2.census.gov/topics/genealogy/1990surnames/dist.male.first'), F('names', 'names/women.txt', 'https://www2.census.gov/topics/genealogy/1990surnames/dist.female.first'),
+  F('schools', 'schools/public-2023.json', 'https://educationdata.urban.org/api/v1/schools/ccd/directory/2023/?fips=6', 'Open Data Commons Attribution License; the figures themselves are public domain (National Center for Education Statistics)'), F('schools', 'schools/public-2023b.json', 'https://educationdata.urban.org/api/v1/schools/ccd/directory/2023/?fips=6&page=2', 'Open Data Commons Attribution License; the figures themselves are public domain (National Center for Education Statistics)'), F('schools', 'schools/private-2024.zip', 'https://nces.ed.gov/surveys/pss/zip/pss2324_pu_csv.zip'), F('schools', 'schools/private-2022.zip', 'https://nces.ed.gov/surveys/pss/zip/pss2122_pu_csv.zip'), F('schools', 'schools/private-2020.zip', 'https://nces.ed.gov/surveys/pss/zip/pss1920_pu_csv.zip'),
+  F('schools', 'schools/state-2526.txt', 'https://www3.cde.ca.gov/demo-downloads/census/cdenroll2526.txt', 'public record of the California Department of Education, free to use'),
+  F('schools', 'schools/hd2024.zip', 'https://nces.ed.gov/ipeds/datacenter/data/HD2024.zip'), F('schools', 'schools/ef2023a.zip', 'https://nces.ed.gov/ipeds/datacenter/data/EF2023A.zip'),
 ];
 const LOG = path.join(RAW, 'downloads.json'), log = () => fs.existsSync(LOG) ? JSON.parse(fs.readFileSync(LOG, 'utf8')) : {};
 export const received = file => log()[file] ?? null;
