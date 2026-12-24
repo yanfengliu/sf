@@ -1,8 +1,10 @@
 // The walls of a plan with their thickness: for every room the outline between its walls, and along it what stands behind each stretch, the doors and the windows.
 // A room outline runs with the room on its left. All lengths in millimetres of the plan.
-import { area, inset, tidy } from './shape.js';
+import { area, clip, inset, tidy } from './shape.js';
 import { onLanding } from './stoop.js';
+import { ceiling, heads } from './lids.js';
 
+export const under = (top, a, b) => { let h = 1e9; for (const [u0, u1, h0, h1] of top) { if (u1 < a || u0 > b) continue; const at = u => h0 + (h1 - h0) * (u - u0) / (u1 - u0); h = Math.min(h, at(Math.max(a, u0)), at(Math.min(b, u1))); } return h; }; // the lowest place of a sloping top between a and b
 export const THIN = 60, THICK = 95; // half a wall: inside a home, and between homes or towards a stair
 const SOLID = /stair|well|lift|void/;
 
@@ -24,12 +26,21 @@ export function roomsOf(P) {
       const segs = []; for (const p of inner) for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 2) continue; const t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-t[1], t[0]], s = { a, b, t, n, L, to: -1, doors: [], wins: [], parts: [] }; let best = 0; for (const e of old) { if (e.t[0] * t[0] + e.t[1] * t[1] < 0.999) continue; const off = (a[0] - e.a[0]) * n[0] + (a[1] - e.a[1]) * n[1]; if (Math.abs(off - e.w) > 40) continue; const u0 = (e.a[0] - a[0]) * t[0] + (e.a[1] - a[1]) * t[1], c = Math.min(L, u0 + e.L) - Math.max(0, u0); if (c > 30) s.parts.push({ s0: Math.max(0, u0), s1: Math.min(L, u0 + e.L), to: e.o ? e.o.id : -1, w: e.w }); if (c > best) { best = c; s.to = e.o ? e.o.id : -1; s.w = e.w; } } segs.push(s); }
       out.set(z.id, { loops: inner, segs, area: area(inner) });
       for (const q of [...l.wins, ...l.doors.filter(d => d.kind === 'garage')]) hang(segs, q.at, [-q.n[0], -q.n[1]], q.w * 1000, 130, (s, s0, s1) => { if (q.kind === 'garage') s.doors.push({ s0, s1, garage: true, head: 2100 }); else { const d = rise(z), sill = Math.max(z.step?.up > 0 && onLanding(z.step, q.at) ? -Math.round(z.step.up * 1000) : 0, q.sill - d), head = Math.min(q.head - d, Math.round(z.h * 1000) - 25); if (head > sill + 60) s.wins.push({ s0, s1, sill, head, win: q }); } });
+      for (const q of l.seats ?? []) { const h = q.h - rise(z), b = h > 40 && h < z.h * 600 && inBay(q, inner, segs, h); if (b) (out.get(z.id).seats ??= []).push(b); }
+      if (z.lid) { const c = ceiling(P.S.tops, l.over ?? [], inner, z.y * 1000, z.h * 1000); if (c) { out.get(z.id).lid = c; for (const s of segs) { const t = heads(c, s); if (!t) continue; s.top = t; for (const w of s.wins) w.head = Math.max(w.sill + 60, Math.min(w.head, under(t, w.s0, w.s1) - 20)); } } }
       const caps = (l.caps ?? []).map(c => cap(c, segs, rise(z), Math.round(z.h * 1000))).filter(Boolean); if (caps.length) out.get(z.id).caps = caps;
     }
     // a room beside a light shaft has a window onto it, with frosted glass
     for (const z of zs) { const r = out.get(z.id); if (!r || SOLID.test(z.use) || /closet|store|hall|corridor/.test(z.name)) continue; for (const s of r.segs) for (const p of s.parts) { if (p.to < 0 || !P.zones[p.to].well || s.wins.some(w => w.win.shaft !== undefined)) continue; const L = p.s1 - p.s0, w = Math.min(L - 160, /bath|wc/.test(z.name) ? 560 : 760); if (w < 420) continue; const m = (p.s0 + p.s1) / 2; s.wins.push({ s0: m - w / 2, s1: m + w / 2, sill: /bath|wc|kitchen/.test(z.name) ? 1250 : 950, head: Math.min(2080, l.h * 1000 - 200), win: { shaft: p.to, cover: 0, seed: (z.id * 37 + 11) % 256, deep: 130, w: w / 1000, frame: 1 } }); } }
     for (const d of P.doors) if (d.k === k) for (const id of [d.a, d.b]) { const r = out.get(id); if (!r) continue; const z = P.zones[id], H = Math.round(z.h * 1000), y = d.b < 0 ? d.y ?? z.y : Math.max(P.zones[d.a].y, P.zones[d.b].y), sill = Math.abs(y - z.y) < 0.02 ? 0 : Math.round((y - z.y) * 1000), head = d.head ? sill + d.head : d.top ? Math.min(H - 40, sill + 2600, Math.max(sill + 1950, Math.round((d.top - z.y) * 1000))) : 0; const c = [(d.p[0] + d.q[0]) / 2, (d.p[1] + d.q[1]) / 2]; hang(r.segs, c, null, d.w, 420, (s, s0, s1) => s.doors.push({ s0, s1, door: d, ...(head ? { head } : {}), ...(sill ? { sill } : {}) }), d); }
   } return out;
+}
+// The part that belongs to this room of a bay that is filled up to its foot. Its walls get foot: [[s0, s1, where they begin], ...].
+// -> { loop, n, h, at, w, d: the rectangle round it, front: length of its open side }
+function inBay(q, inner, segs, h) {
+  const { n } = q, t = [n[1], -n[0]], loop = inner.filter(p => area([p]) > 0).map(p => clip(p, q.loop)).filter(p => p.length > 2).sort((a, b) => area([b]) - area([a]))[0]; if (!loop || area([loop]) < 0.06) return null; const us = loop.map(v => v[0] * t[0] + v[1] * t[1]), vs = loop.map(v => v[0] * n[0] + v[1] * n[1]), u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs), open = us.filter((u, i) => vs[i] > v1 - 8), front = Math.max(...open) - Math.min(...open); if (v1 < q.v - 60 || front < 200) return null; // a wall shuts it off from the room
+  loop.forEach((a, i) => { const j = (i + 1) % loop.length, b = loop[j]; if (vs[i] > v1 - 8 && vs[j] > v1 - 8) return; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (const s of segs) { if ((b[0] - a[0]) * s.t[0] + (b[1] - a[1]) * s.t[1] < 0.998 * L || Math.abs((a[0] - s.a[0]) * s.n[0] + (a[1] - s.a[1]) * s.n[1]) > 25) continue; const u = (a[0] - s.a[0]) * s.t[0] + (a[1] - s.a[1]) * s.t[1], c = Math.max(0, u), e = Math.min(s.L, u + L); if (e - c > 15) (s.foot ??= []).push([c < 12 ? 0 : c, e > s.L - 12 ? s.L : e, h]); } });
+  return { loop, n, h, at: [0, 1].map(e => Math.round(t[e] * (u0 + u1) / 2 + n[e] * (v0 + v1) / 2)), w: Math.round(u1 - u0), d: Math.round(v1 - v0), front: Math.round(front) };
 }
 // The lights above a shop's windows go straight on where the door stands back in its recess. There the walls of the recess end under the lights and the room goes on above it, up to the glass.
 // -> { loop: the recess in plan, y: height of its roof, seg: the wall with the lights in it }; the walls of the recess get low: how high they stand.

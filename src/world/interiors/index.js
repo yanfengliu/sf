@@ -1,7 +1,7 @@
 import { compiled } from '../../engine/common.js';
 import { Pages } from '../../engine/batch.js';
 import { ballOf } from '../buildings/near.js';
-import { homesLit, nightHour, shopLit, windowLit } from '../buildings/lights.js';
+import { homesLit, nightHour, shopLight, windowLit } from '../buildings/lights.js';
 import { LAYOUT } from './pen.js';
 import { TABLE } from './cell.js';
 import { Light } from './light.js';
@@ -74,7 +74,7 @@ export class Interiors {
   // Lamps: by day in shops, offices and in halls and stairs that people share. After dark, one after the other, wherever the painted panes of the house show light (buildings/lights.js), so that nothing goes on or off when real rooms take their place; until the simulation says better through lamps(). Whoever comes near a room without a window, or walks through a hall, finds the light on.
   burn(r) {
     const sun = this.engine.sky.sun, c = chance(r.i, r.id), t = Math.max(0, Math.min(1, (0.02 - sun.y) / 0.11)), dark = t * t * (3 - 2 * t) > 0.1 + 0.8 * c, hour = nightHour(sun); // dark: uNight of the engine has passed this room's own moment
-    const lit = r.front ? (dark ? r.front.cover !== 6 && shopLit(r.front.seed, hour) : r.front.trade !== 'vacant' && r.front.cover < 5) : dark ? (r.seed === undefined ? r.shared || c < homesLit(hour) : windowLit(r.seed, hour, r.late)) : r.shared ? !/store|laundry|garage/.test(r.name) : BUSY.test(r.name), on = r.on ?? (lit || r.guest); for (let k = 0; k < Math.min(r.lamps, TABLE.LAMPS); k++) this.light.lamp(r.slot, k, on ? 1 : 0);
+    const lit = r.front ? (dark ? (r.front.cover === 6 ? 0 : shopLight(r.front.seed, hour)) : r.front.trade !== 'vacant' && r.front.cover < 5) : dark ? (r.seed === undefined ? r.shared || c < homesLit(hour) : windowLit(r.seed, hour, r.late)) : r.shared ? !/store|laundry|garage/.test(r.name) : BUSY.test(r.name), on = r.on ?? (r.guest || lit), n = Math.min(r.lamps, TABLE.LAMPS); for (let k = 0; k < n; k++) this.light.lamp(r.slot, k, on && on < 1 ? (k ? 0 : Math.min(1, on * n)) : on ? 1 : 0); // a shop that has closed leaves one of its lamps on
   }
   // Switches the lamps of a room, or of a whole home, on or off. id: room, or null with home: number of the home.
   lamps(i, { id = null, home = null }, on) { for (const r of this.houses.get(i)?.rooms?.values() ?? []) if (id === r.id || (id === null && r.home === home)) { r.on = on; if (r.slot >= 0) this.burn(r); } }

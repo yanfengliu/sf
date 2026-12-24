@@ -5,9 +5,21 @@ import { planOf } from './plan.js';
 import { nameRooms } from './rooms.js';
 import { roomsOf } from './walls.js';
 import { furnish } from './furnish.js';
+import { area, box, holds } from './shape.js';
+import { STEP, ceiling } from './lids.js';
 
 // Everything that belongs to one house, in the millimetres of its plan. The geometry is built from this.
-export function layout(r, ops = openings(r), known = null) { const P = nameRooms(planOf(r, ops, known)), W = roomsOf(P), F = furnish(P, W); return { P, W, F }; }
+export function layout(r, ops = openings(r), known = null) { const P = lower(nameRooms(planOf(r, ops, known))), W = roomsOf(P), F = furnish(P, W); return { P, W, F }; }
+
+// Rooms under a low part of the roof. Where more than half of a room lies under one flat roof, its whole ceiling goes under it, as far as its windows allow; everywhere else the ceiling follows the roof (lids.js).
+function lower(P) {
+  const S = P.S; for (const z of P.zones ?? []) { if (/well|void|lift/.test(z.use)) continue; const l = P.at.get(z.k), head = () => Math.max(0, ...l.wins.filter(w => holds(z.loops, w.at[0] - w.n[0] * 200, w.at[1] - w.n[1] * 200)).map(w => w.head / 1000 + l.y - z.y));
+    if (S.traced) { if (S.solid) { const y = S.solid.high(z.loops, z.y, z.h + 0.12, 0.985); if (y < 1e8) z.h = Math.min(z.h, Math.max(2.05, y - 0.22 - z.y)); continue; } if (z.use === 'stair') continue; const y = S.roofOver(z.loops, z.y + z.h + 0.12); if (y < 1e8) z.h = Math.min(z.h, Math.max(2.05, head() + 0.06, y - 0.14 - z.y)); continue; }
+    if (z.use === 'stair') { const b = box(z.loops), c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; if (P.zones.some(q => q.k === z.k + 1 && q.use === 'stair' && holds(q.loops, c[0], c[1]))) continue; } // goes on up
+    const look = () => ceiling(S.tops, l.over ?? [], z.loops, z.y * 1000, z.h * 1000); let c = look(); if (!c) continue; const high = p => Math.max(...p.loops.flat().map(v => p.p[0] * v[0] + p.p[1] * v[1] + p.p[2])), all = c.parts.map(p => [high(p), Math.abs(area(p.loops)), !p.p[0] && !p.p[1]]).sort((a, b) => a[0] - b[0]), sum = all.reduce((a, q) => a + q[1], 0); const wide = all.filter(q => q[1] > sum * 0.03), least = head() * 1000 + 60; let h = (wide.at(-1) ?? all.at(-1))[0], got = 0; for (const q of wide) if (q[2] && q[0] > h - STEP && q[0] >= least) { h = q[0]; break; } for (const q of all) { got += q[1]; if (q[2] && got > sum * 0.55) { h = Math.min(h, Math.max(q[0], least)); break; } if (!q[2] && got > sum * 0.02) break; }
+    if (h < z.h * 1000 - 1) { z.h = Math.max(2.05, h / 1000); c = look(); } if (c) z.lid = true;
+  } S.solid = null; return P;
+}
 
 // record: a house from buildings.json; ops: its openings; known: its line in interiors.json, if there is one.
 // -> { kind, guess, entrances: [{ id, floor, at, yaw, garden, assumed }], floors: [{ k, y, h, area, rooms: [id] }], units: [{ id, kind, floors, area, rooms: [id], beds, baths, door, people }],

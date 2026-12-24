@@ -1,6 +1,7 @@
 // Colours and finishes: what the walls, floors, doors and trim of a room are made of, by the age of the house and the people who live there. Colours are what a white-balanced photo of the thing in even light shows (sRGB); the shader turns them into reflectances.
 import { rng } from '../buildings/geo.js';
 import { blend, rgb, tone } from './pen.js';
+import { ceilingOf } from './trades.js';
 
 // Materials of the inside. The numbers are shared with material.js.
 export const M = { PAINT: 0, PAPER: 1, TILE: 2, STRIP: 3, CARPET: 4, LINO: 5, CONCRETE: 6, WOOD: 7, CLOTH: 8, RUG: 9, LEATHER: 10, METAL: 11, CHINA: 12, PLASTIC: 13, BOOKS: 14, ART: 15, SCREEN: 16, MIRROR: 17, GLOW: 18, LEAF: 19, GLASSY: 20, STONE: 21, VEIL: 22, BRICK: 23, GOODS: 24, BOARD: 25, PAPERS: 26, WICKER: 27, OUTER: 28, SHUT: 29 }; // OUTER: painted parts seen only from the street, lit by it. SHUT: closes the way into a room that is not there yet
@@ -41,6 +42,8 @@ export function finish(P, z, t) {
     o.wall = { id: M.PAINT, col: pick(R, WHITES), s: [byte(R()), 30] }; o.low = null; o.rail = 0; o.base = 0.1; o.crown = 0; o.floor = /office|class|bank/.test(as) ? carpet : /treatment|health|salon/.test(as) ? (k < 0.6 ? lino : boards) : /grocery|deli|liquor|laundry|cleaner|hardware|post/.test(as) ? (k < 0.22 ? check : k < 0.8 ? lino : bare) : /gallery|vacant|bikes/.test(as) ? (k < 0.65 ? bare : boards) : as === 'gym' ? { ...lino, col: '#4a4c4f' } : as === 'yoga' ? { ...boards, col: WOODS.maple } : k < 0.2 ? bare : k < 0.38 ? carpet : k < 0.48 ? lino : boards;
     if (/restaurant|cafe|bar|bakery|tea/.test(as)) { const v = R(); o.wall.col = pick(R, as === 'bar' ? ['#5c4038', '#3f4a48', '#74655a', '#8a5a42'] : ['#e9dcc0', '#dcc7a0', '#c98f6a', '#b7bfa6', '#efe6d2', '#a9503c', '#d9b98c']); if (v < 0.6) o.low = { h: 1.05, col: v < 0.4 ? tone(WOODS.mahogany, 0.9) : blend(o.white, o.wall.col, 0.3), wood: v < 0.4, panel: true }; o.floor = v < 0.55 ? { id: M.STRIP, col: tone(pick(R, [WOODS.honey, WOODS.walnut, WOODS.fir]), 0.9), s: [byte(R()), 60, 150, 0], turn: 0 } : { id: M.TILE, col: pick(R, ['#a5603f', '#d8d0bd', '#3b3a38', '#b98d6b']), s: [byte(R()), 150, 0, 0] }; }
     else if (as === 'gallery') o.wall.col = '#f3f2ee'; else if (/treatment|health/.test(as)) o.wall.col = pick(R, ['#dfe6e2', '#e3e8ea', '#efe9dc', '#d9e0d6']); else if (/clothes|gift|jewelry|salon|shoes|florist|books|antiques|hotel/.test(as) && R() < 0.4) o.wall.col = pick(R, [...TINTS, ...CREAMS]);
+    const lid = ceilingOf(P, z), q = R(); if (lid === 'grid') o.ceil = { id: M.LINO, col: '#eeede6', s: [byte(R()), 4, 0, 0] }; else if (lid === 'tin') { o.ceil = { id: M.LINO, col: pick(R, ['#efe9da', '#e9e6de', '#dfd3b4', '#e4ddcb', '#b9b8b2', '#5a4a3e']), s: [byte(R()), 5, 0, 0] }; o.crown = 0.14; }
+    else if (lid === 'slab') o.ceil = { id: M.CONCRETE, col: q < 0.6 ? '#aaa69d' : '#e2dfd8', s: [byte(R()), 2, 0, 0] }; else if (lid === 'joists') { const c = q < 0.45 ? '#9a7650' : q < 0.8 ? '#e4e0d6' : '#34353a'; o.ceil = { id: q < 0.45 ? M.WOOD : M.PAINT, col: tone(c, 0.86), s: [byte(R()), 20, 0, 0] }; o.joists = { id: o.ceil.id, col: c }; }
   }
   return o;
 }

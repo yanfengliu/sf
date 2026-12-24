@@ -26,7 +26,7 @@ function fit(loops, ent, up, one = null) {
 const PLACE = ['side', 'x', 'z', 'x0', 'x1', 'z0', 'z1'], NONE = 'no room for the steps at the door';
 
 // A shed has one floor where its door is, whatever the storeys of the record say.
-export function flush(P) { const { S, ent } = P, l = P.at.get(ent.k), up = l.y - ent.y; if (!ent.drawn || ent.sells || Math.abs(up) < LEVEL) return; S.levels = S.levels.filter(q => q.k >= ent.k || (P.at.delete(q.k), false)); l.y -= up; l.h += up; for (const w of [...l.wins, ...l.doors]) for (const e of ['sill', 'head']) if (w[e] !== undefined) w[e] += Math.round(up * 1000); }
+export function flush(P) { const { S, ent } = P, l = P.at.get(ent.k), up = l.y - ent.y; if (!ent.drawn || ent.sells || Math.abs(up) < LEVEL) return; S.levels = S.levels.filter(q => q.k >= ent.k || (P.at.delete(q.k), false)); l.y -= up; l.h = Math.max(2.05, Math.min(l.h + up, S.roofOver(l.loops, 1e9) - 0.14 - l.y)); for (const w of [...l.wins, ...l.doors]) for (const e of ['sill', 'head']) if (w[e] !== undefined) w[e] += Math.round(up * 1000); }
 
 // hall: the floor of the door is a garage floor or a cellar, and the way in is a hall of its own there; it lies as high as the door, and whoever goes from there to the garage takes the steps. one: only the door with this number needs the steps, the other one has a stair right behind it.
 export function stoop(P, { hall = false, one = null } = {}) {

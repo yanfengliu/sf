@@ -3,6 +3,7 @@
 import { rng } from '../buildings/geo.js';
 import { holds } from './shape.js';
 import { Room, armchair, bookcase, chance, corner, desk, dot, offDoor, pick, shelves, side } from './placing.js';
+import { fixtures, heat } from './fixings.js';
 import { SALES, reception } from './sales.js';
 
 // The people of a home as far as their things tell: made up from its size, age and number, never from anything known about real people.
@@ -14,13 +15,22 @@ export function tasteOf(P, h) {
 
 export function furnish(P, W) {
   const out = [], uses = [], tastes = P.homes.map(h => tasteOf(P, h)); P.tastes = tastes;
-  const fill = (z, must = false) => { const room = W.get(z.id); if (!room?.segs.length || /well|lift|stair|void|loft/.test(z.use)) return null; const R = rng(P.r.seed * 17 + z.id * 131 + 9), t = z.home >= 0 ? tastes[z.home] : null, c = new Room(P, z, room, R, t, out, uses), f = ROOMS[z.name] ?? ROOMS.store; if (must) { c.must = bed(c, false); if (!c.must) return null; } f(c); c.dress(); if (t && /living|studio|family|bed/.test(z.name)) { const m = `${z.home}`, D = P.free ??= {}; if (!D[m] && c.patch('move', 1900, 1)) D[m] = 1; if (t.kids && /living|family|bed/.test(z.name)) c.patch('play', 1300, 2); } return c; };
+  const fill = (z, must = false) => { const room = W.get(z.id); if (!room?.segs.length || /well|lift|stair|void|loft/.test(z.use)) return null; const R = rng(P.r.seed * 17 + z.id * 131 + 9), t = z.home >= 0 ? tastes[z.home] : null, c = new Room(P, z, room, R, t, out, uses), f = ROOMS[z.name] ?? ROOMS.store; if (must) { c.must = bed(c, false); if (!c.must) return null; } bays(c); f(c); heat(c); c.dress(); fixtures(c); tuck(c); if (t && /living|studio|family|bed/.test(z.name)) { const m = `${z.home}`, D = P.free ??= {}; if (!D[m] && c.patch('move', 1900, 1)) D[m] = 1; if (t.kids && /living|family|bed/.test(z.name)) c.patch('play', 1300, 2); } return c; };
   for (const z of P.zones) fill(z);
   // everybody has a bed: if there was no room for one, the sofa folds out, or a room is furnished again with the bed first
   for (const h of P.homes) { if (h.kind !== 'home' || uses.some(u => u.unit === h.id && u.kind === 'sleep')) continue; const zs = P.zones.filter(z => z.home === h.id && /studio|living|family|bed|guest|study|dining/.test(z.name)).sort((a, b) => b.area - a.area), sofa = out.find(p => p.kind === 'sofa' && p.w > 1390 && zs.some(z => z.id === p.room)), seat = sofa && uses.find(u => u.room === sofa.room && u.piece === 'sofa');
     if (sofa) { sofa.folds = true; uses.push({ id: 0, kind: 'sleep', room: sofa.room, unit: h.id, at: (seat?.at ?? sofa.at).slice(), n: sofa.n, places: 1, piece: 'sofa', lie: sofa.at.slice() }); continue; }
-    for (const z of zs.slice(0, 4)) { const was = [out.slice(), uses.slice()], cut = (list, room) => { for (let i = list.length - 1; i >= 0; i--) if (list[i].room === room) list.splice(i, 1); }; cut(out, z.id); cut(uses, z.id); if (fill(z, true)) break; out.length = 0; out.push(...was[0]); uses.length = 0; uses.push(...was[1]); } }
+    for (const z of zs.slice(0, 4)) { const was = [out.slice(), uses.slice()], T = tastes[h.id]; for (const p of out) if (p.room === z.id) { if (p.kind === 'wallheater') T.heat[z.k] = 0; if (p.style === 'warmth') T.warm = 0; } const cut = (list, room) => { for (let i = list.length - 1; i >= 0; i--) if (list[i].room === room) list.splice(i, 1); }; cut(out, z.id); cut(uses, z.id); if (fill(z, true)) break; out.length = 0; out.push(...was[0]); uses.length = 0; uses.push(...was[1]); } }
   uses.forEach((u, i) => { u.id = i; }); return { pieces: out, uses };
+}
+
+// A bay whose foot hangs higher than the floor is filled up to it: as high as a chair it is a seat with a cushion, higher up a deep sill for plants and books.
+function bays(c) { for (const q of c.room.seats ?? []) { const soft = q.h < 640 && /^(living|bed|studio|dining|family|guest|study|nook|library|common|lounge)$/.test(c.z.name), p = c.add('bayseat', q.at, q.n, q.w, q.d, q.h, { loop: q.loop, soft, built: true }), n = Math.max(1, Math.min(3, Math.floor(q.front / 800))); if (soft && q.h > 340) c.seats(p, Array.from({ length: n }, (_, i) => [((i + 0.5) / n - 0.5) * (q.front - 300), q.d / 2 - 260, 0, 1]), { what: 'rest' }); } }
+
+// Under the roof what hangs from the ceiling comes down with it, and what would stand through it goes.
+function tuck(c) {
+  const l = c.room.lid; if (!l) return; for (let i = c.out.length - 1; i >= c.from; i--) { const p = c.out[i]; if (p.kind === 'curtain' || p.loop) continue; const s = [p.n[1], -p.n[0]], low = Math.min(...[[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => l.at(p.at[0] + s[0] * a * p.w / 2 + p.n[0] * b * p.d / 2, p.at[1] + s[1] * a * p.w / 2 + p.n[1] * b * p.d / 2))), y = p.y ?? 0, over = y + p.h - low;
+    if (p.kind === 'lamp') { if (low < c.H) p.low = (p.low ?? 0) + Math.round(c.H - low); } else if (p.kind === 'detector') p.y -= Math.max(0, Math.round(over)); else if (/^(exit|sign)$/.test(p.kind) && over > -30 && y - over > 2090) { p.y -= Math.round(over) + 40; if (p.drop) p.drop = 40; } else if (over > 5 && (y > 600 || p.h > 1700)) c.out.splice(i, 1); }
 }
 
 // ---- one function for each kind of room
@@ -47,7 +57,7 @@ function dining(c, small = false) {
 // Cupboards along one wall or round a corner, the sink under the window if there is one, the stove a step away, the refrigerator at an end. Small rooms get narrower things, the smallest a kitchenette.
 function kitchen(c, open = false) {
   const { A } = c; let done = false; for (const [D, least] of [[620, 1900], [600, 1350], [540, 1150]]) if (counters(c, open, D, least)) { done = true; break; } if (!done) { const p = c.wall('kitchenette', 1150, 600, 910, { front: 450, sill: 0, score: o => corner(o), use: ['cook', 0, 1] }) ?? c.wall('kitchenette', 920, 540, 910, { front: 300, sill: 200, score: o => corner(o), use: ['cook', 0, 1] }); if (p) c.use('wash', c.uses.at(-1).at.slice(), c.uses.at(-1).n, 1, p); }
-  if (!c.out.some(p => p.room === c.z.id && p.kind === 'fridge')) c.wall('fridge', 760, 720, 1750, { front: 560, score: o => corner(o) + o.win * 5 }) ?? c.wall('fridge', 600, 620, 1450, { front: 380, score: o => corner(o) + o.win * 5 });
+  if (!c.mine().some(p => p.kind === 'fridge')) c.wall('fridge', 760, 720, 1750, { front: 560, score: o => corner(o) + o.win * 5 }) ?? c.wall('fridge', 600, 620, 1450, { front: 380, score: o => corner(o) + o.win * 5 });
   if (!open) { if (A > 9.5) dining(c, true); if (A > 12) c.wall('cabinet', 900, 400, 1900, { front: 500, score: o => corner(o) + o.win * 4, more: { pantry: true } }); }
 }
 function counters(c, open, D, least) {
