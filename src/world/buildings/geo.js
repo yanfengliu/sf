@@ -7,12 +7,12 @@ const grow = (a, n) => { const b = new a.constructor(Math.max(n, a.length * 2));
 export const opens = { list: null };
 export function note(F, kind, s0, s1, y0, y1, d, more) { const a = F.p(s0, 0, d), b = F.p(s1, 0, d); F.g.open.push({ kind, a: [a[0], a[2]], b: [b[0], b[2]], n: [F.n[0], F.n[1]], y0, y1, w: s1 - s0, cover: 0, ...more, seed: more.seed & 255 }); }
 export class Geo {
-  constructor() { this.open = opens.list; this.n = 0; this.m = 0; this.pos = new Float32Array(6144); this.nor = new Int8Array(8192); this.col = new Uint8Array(8192); this.uv = new Int16Array(8192); this.sd = new Uint8Array(8192); this.idx = new Uint32Array(12288); this.c = [200, 200, 200]; this.mat = 0; this.s = [0, 0, 0, 0]; this.ao = 1; }
-  // Set colour, material and the four free bytes for everything that follows.
+  constructor() { this.open = opens.list; this.n = 0; this.m = 0; this.pos = new Float32Array(6144); this.nor = new Int8Array(8192); this.col = new Uint8Array(8192); this.uv = new Int16Array(8192); this.sd = new Uint8Array(8192); this.idx = new Uint32Array(12288); this.c = [200, 200, 200]; this.mat = 0; this.s = [0, 0, 0, 0]; this.ao = 1; this.dim = null; }
+  // Set colour, material and the four free bytes for everything that follows. ao: how much of the sky it sees; dim(y), if set, says so for every height, as in a light well.
   pen(mat, col, s0 = 0, s1 = 0, s2 = 0, s3 = 0) { this.mat = mat; if (col) this.c = col; this.s[0] = s0; this.s[1] = s1; this.s[2] = s2; this.s[3] = s3; return this; }
   v(x, y, z, nx, ny, nz, a = 0, b = 0, c = 0, d = 0) {
     const i = this.n++, p = i * 3, q = i * 4; if (p + 3 > this.pos.length) { this.pos = grow(this.pos, p + 3); this.nor = grow(this.nor, q + 4); this.col = grow(this.col, q + 4); this.uv = grow(this.uv, q + 4); this.sd = grow(this.sd, q + 4); }
-    this.pos[p] = x; this.pos[p + 1] = y; this.pos[p + 2] = z; this.nor[q] = Math.round(nx * 127); this.nor[q + 1] = Math.round(ny * 127); this.nor[q + 2] = Math.round(nz * 127); this.nor[q + 3] = Math.round(this.ao * 127);
+    this.pos[p] = x; this.pos[p + 1] = y; this.pos[p + 2] = z; this.nor[q] = Math.round(nx * 127); this.nor[q + 1] = Math.round(ny * 127); this.nor[q + 2] = Math.round(nz * 127); this.nor[q + 3] = Math.round((this.dim ? this.dim(y) : this.ao) * 127);
     const k = this.c, s = this.s; this.col[q] = k[0]; this.col[q + 1] = k[1]; this.col[q + 2] = k[2]; this.col[q + 3] = this.mat; const f = t => t > 127.9 ? 32742 : t < -127.9 ? -32742 : Math.round(t * 256); this.uv[q] = f(a); this.uv[q + 1] = f(b); this.uv[q + 2] = f(c); this.uv[q + 3] = f(d); this.sd[q] = s[0]; this.sd[q + 1] = s[1]; this.sd[q + 2] = s[2]; this.sd[q + 3] = s[3]; return i;
   }
   tri(a, b, c) { if (this.m + 3 > this.idx.length) this.idx = grow(this.idx, this.m + 3); this.idx[this.m++] = a; this.idx[this.m++] = b; this.idx[this.m++] = c; }

@@ -5,7 +5,7 @@ import { FOOTPRINT_IDS } from '../../src/world/assets/waterfront/data.js'; impor
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { OUT, footprints, hashStr, rng } from '../build/geo.mjs';
+import { OUT, footprints, hashStr, rng } from '../build/geo.mjs'; import { mover } from './outline-offset.mjs';
 import { RAW, WORK } from '../data/lib.mjs';
 import { CLS, layout } from './layout.mjs'; import { pack } from './pack.mjs';
 import { surfaces, heroMargin } from './surface.mjs';
@@ -31,7 +31,7 @@ const facts = lot => {
 const roadSeg = new Segments(12); for (const r of S.roads) if (r.name) roadSeg.line(r.p, false, r.name.toUpperCase().replace(/ (STREET|AVENUE|TERRACE|PLACE|LANE|ALLEY|COURT|WAY)$/, ''));
 
 // ---- outlines
-const all = []; for (const f of footprints()) { const r = f.rings.map(q => q.map(p => [p[0] + 1.0, p[1] + 0.5])), b = bbox(r[0]), c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; if (!inBox(EXT, c[0], c[1])) continue; const A = Math.abs(area2(r[0])) / 2; if (A < 9) continue; all.push({ ...f, rings: r, box: b, area: A, hero: inBox(HERO, b[0], b[1]) && inBox(HERO, b[2], b[3]) }); }
+const all = [], move = mover(); for (const f of footprints()) { const r = move(f.rings), b = bbox(r[0]), c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; if (!inBox(EXT, c[0], c[1])) continue; const A = Math.abs(area2(r[0])) / 2; if (A < 9) continue; all.push({ ...f, rings: r, box: b, area: A, hero: inBox(HERO, b[0], b[1]) && inBox(HERO, b[2], b[3]) }); }
 const cells = new Map(); all.forEach((f, i) => { for (let a = Math.floor(f.box[0] / 16); a <= Math.floor(f.box[2] / 16); a++) for (let b = Math.floor(f.box[1] / 16); b <= Math.floor(f.box[3] / 16); b++) { const k = a * 4096 + b; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i); } });
 const houseAt = (x, z, not) => { for (const i of cells.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)) || []) if (i !== not && x >= all[i].box[0] && x <= all[i].box[2] && z >= all[i].box[1] && z <= all[i].box[3] && inPoly(all[i].rings[0], x, z)) return i; return -1; };
 

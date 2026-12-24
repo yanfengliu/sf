@@ -1,5 +1,5 @@
 // The street sides of a house, the one it is entered from, and how high its floors lie. The generator (house.js) and the rooms inside (../interiors/) both ask here, so they always agree.
-import { clamp, rng } from './geo.js';
+import { clamp, inPoly, rng } from './geo.js';
 import { styleOf } from './style.js';
 import { LOBBY, shopFloor, trading } from './shops.js';
 const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -9,6 +9,15 @@ export function roofOf(r) {
   let b0 = 1e9, b1 = 1e9, b2 = -1e9, b3 = -1e9; for (const [u, v] of r.ring) { b0 = Math.min(b0, u); b1 = Math.min(b1, v); b2 = Math.max(b2, u); b3 = Math.max(b3, v); }
   const eu = [b0 - 0.01, ...r.us, b2 + 0.01], ev = [b1 - 0.01, ...r.vs, b3 + 0.01], nu = eu.length - 1, cellAt = (u, v) => { let i = 0, j = 0; while (i < nu - 1 && u > eu[i + 1]) i++; while (j < ev.length - 2 && v > ev[j + 1]) j++; const c = r.cell[j * nu + i]; return c < 0 ? 0 : c; };
   return { box: [b0, b1, b2, b3], eu, ev, nu, at: (u, v) => { const m = r.roof[cellAt(u, v)]; return m.h ?? Math.min(...m.p.map(p => p[2] + p[0] * u + p[1] * v)); }, flat: (u, v) => r.roof[cellAt(u, v)].h !== undefined };
+}
+
+// Cuts light wells and low corners into the roof of a record: [middle u, v, size along u, v, height of the floor] each. The new parts of the roof carry well: 1 for a shaft with walls all round it, 2 for a corner that is open to one side.
+export const shaft = (r, [u, v, w, d]) => Math.min(w, d) < 4.5 && [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([i, j]) => inPoly(r.ring, u + i * (w / 2 + 0.04), v + j * (d / 2 + 0.04)));
+export function sink(r, wells) {
+  const [b0, b1, b2, b3] = roofOf(r).box, lines = (old, k, lo, hi) => { const l = old.slice(); for (const w of wells) for (const s of [-1, 1]) { const c = w[k] + s * w[k + 2] / 2; if (c > lo + 0.12 && c < hi - 0.12 && !l.some(q => Math.abs(q - c) < 0.12)) l.push(c); } return l.sort((a, b) => a - b); };
+  const us = lines(r.us, 0, b0, b2), vs = lines(r.vs, 1, b1, b3), eu = [b0, ...us, b2], ev = [b1, ...vs, b3], cell = [], find = (l, c) => { let i = 0; while (i < l.length && c > l[i]) i++; return i; }, nu = r.us.length + 1;
+  for (let j = 0; j + 1 < ev.length; j++) for (let i = 0; i + 1 < eu.length; i++) { const u = (eu[i] + eu[i + 1]) / 2, v = (ev[j] + ev[j + 1]) / 2, k = wells.findIndex(w => Math.abs(u - w[0]) < w[2] / 2 && Math.abs(v - w[1]) < w[3] / 2); cell.push(k < 0 ? r.cell[find(r.vs, v) * nu + find(r.us, u)] : r.roof.length + k); }
+  Object.assign(r, { us, vs, cell, roof: [...r.roof, ...wells.map(w => ({ h: w[4], well: shaft(r, w) ? 1 : 2 }))] });
 }
 
 // Height of the roof along a wall from a to b, 12 cm inside it: [metres along, height, level there?]. A step between two levels is two points 4 mm apart.
@@ -24,15 +33,15 @@ export function bodyOf(r, roof = roofOf(r)) {
   const { eu, ev, nu } = roof, a = r.roof.map(() => 0), y = r.roof.map(k => k.h ?? 0); let all = 0; for (let j = 0; j < ev.length - 1; j++) for (let i = 0; i < nu; i++) { const k = Math.max(0, r.cell[j * nu + i]), w = (eu[i + 1] - eu[i]) * (ev[j + 1] - ev[j]), p = r.roof[k].p; a[k] += w; all += w; if (p) { let s = 0; for (const [e, f] of [[0.03, 0.03], [0.97, 0.03], [0.03, 0.97], [0.97, 0.97], [0.5, 0.5]]) s += Math.min(...p.map(q => q[2] + q[0] * (eu[i] + (eu[i + 1] - eu[i]) * e) + q[1] * (ev[j] + (ev[j + 1] - ev[j]) * f))) / 5; y[k] = Math.max(y[k], s); } }
   const good = y.filter((v, k) => a[k] > all * 0.12); return Math.max(...(good.length ? good : y)); }
 
-// The walls between two levels of a roof: [{ p, q, L, parts: [[s0, s1, top0, top1, low0, low1, level on top?]] }], each facing the lower side, which is on the right going from p to q.
+// The walls between two levels of a roof: [{ p, q, L, parts: [[s0, s1, top0, top1, low0, low1, level on top?, part of the roof at their foot]] }], each facing the lower side, which is on the right going from p to q.
 export function stepsOf(r, roof = roofOf(r)) {
   const { eu, ev, nu } = roof, out = []; if (r.roof.length < 2) return out; const H = (k, u, v) => r.roof[k].h ?? Math.min(...r.roof[k].p.map(p => p[2] + p[0] * u + p[1] * v)), rings = [r.ring, ...(r.holes ?? [])];
   for (const axis of [0, 1]) (axis ? r.vs : r.us).forEach((c, z) => {
     const cross = []; for (const R0 of rings) for (let i = 0; i < R0.length; i++) { const a = R0[i], b = R0[(i + 1) % R0.length], p = axis ? a[1] : a[0], q = axis ? b[1] : b[0]; if ((p < c) !== (q < c)) cross.push((axis ? a[0] : a[1]) + ((axis ? b[0] : b[1]) - (axis ? a[0] : a[1])) * (c - p) / (q - p)); } cross.sort((a, b) => a - b); const at = w => axis ? [w, c] : [c, w], E = axis ? eu : ev;
     for (let g = 0; g + 1 < cross.length; g += 2) for (let m = 0; m + 1 < E.length; m++) { const lo = Math.max(cross[g], E[m]), hi = Math.min(cross[g + 1], E[m + 1]); if (hi - lo < 0.1) continue; const cell = s => Math.max(0, r.cell[axis ? (z + s) * nu + m : m * nu + z + s]), A = cell(0), B = cell(1); if (A === B) continue; // A: towards smaller numbers
       const W = [lo, hi]; for (const k of [A, B]) for (const p of r.roof[k].p ?? []) for (const q of r.roof[k].p) { const d = axis ? p[0] - q[0] : p[1] - q[1], e = (axis ? p[1] - q[1] : p[0] - q[0]) * c + p[2] - q[2]; if (Math.abs(d) > 1e-4) { const w = -e / d; if (w > lo + 0.02 && w < hi - 0.02) W.push(w); } } W.sort((a, b) => a - b);
-      let run = null; const end = () => { if (!run) return; const { a, b, side, parts } = run, turn = axis ? side > 0 : side < 0, L = b - a, P = at(turn ? b : a), Q = at(turn ? a : b); out.push({ p: P, q: Q, L, parts: (turn ? parts.map(([s, e, t0, t1, l0, l1, f]) => [L - e, L - s, t1, t0, l1, l0, f]).reverse() : parts) }); run = null; }; // side: 1 where the higher part lies towards smaller numbers
-      const piece = (a, b, a0, a1, b0, b1) => { const side = a0 + a1 > b0 + b1 ? 1 : -1; if (Math.max(Math.abs(a0 - b0), Math.abs(a1 - b1)) < 0.07) { end(); return; } if (run && run.side !== side) end(); run ??= { a, side, parts: [] }; run.b = b; const top = side > 0 ? A : B; run.parts.push(side > 0 ? [a - run.a, b - run.a, a0, a1, b0, b1, r.roof[top].h !== undefined] : [a - run.a, b - run.a, b0, b1, a0, a1, r.roof[top].h !== undefined]); };
+      let run = null; const end = () => { if (!run) return; const { a, b, side, parts } = run, turn = axis ? side > 0 : side < 0, L = b - a, P = at(turn ? b : a), Q = at(turn ? a : b); out.push({ p: P, q: Q, L, parts: (turn ? parts.map(([s, e, t0, t1, l0, l1, f, k]) => [L - e, L - s, t1, t0, l1, l0, f, k]).reverse() : parts) }); run = null; }; // side: 1 where the higher part lies towards smaller numbers
+      const piece = (a, b, a0, a1, b0, b1) => { const side = a0 + a1 > b0 + b1 ? 1 : -1; if (Math.max(Math.abs(a0 - b0), Math.abs(a1 - b1)) < 0.07) { end(); return; } if (run && run.side !== side) end(); run ??= { a, side, parts: [] }; run.b = b; const top = side > 0 ? A : B; run.parts.push(side > 0 ? [a - run.a, b - run.a, a0, a1, b0, b1, r.roof[top].h !== undefined, B] : [a - run.a, b - run.a, b0, b1, a0, a1, r.roof[top].h !== undefined, A]); };
       for (let i = 0; i + 1 < W.length; i++) { const a = W[i], b = W[i + 1]; if (b - a < 0.02) continue; const [a0, a1, b0, b1] = [H(A, ...at(a + 1e-3)), H(A, ...at(b - 1e-3)), H(B, ...at(a + 1e-3)), H(B, ...at(b - 1e-3))], d0 = a0 - b0, d1 = a1 - b1; if (d0 * d1 < -1e-3) { const t = d0 / (d0 - d1), m = a + (b - a) * t, h = a0 + (a1 - a0) * t; piece(a, m, a0, h, b0, h); piece(m, b, h, a1, h, b1); } else piece(a, b, a0, a1, b0, b1); } end(); }
   }); return out;
 }

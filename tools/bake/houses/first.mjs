@@ -3,12 +3,12 @@
 //   node tools/bake/houses/first.mjs          after ../buildings.mjs, and again after types.mjs and tones.mjs, which read what it writes; then ../shops.mjs
 // Houses modelled or described by hand (o2) keep their looks, and so do the roofs of the first blocks, which were measured ten centimetres fine.
 import fs from 'node:fs'; import path from 'node:path';
-import { WORK } from '../../data/lib.mjs'; import { OUT } from '../../build/geo.mjs'; import { pack, unpack } from '../pack.mjs'; import { openScan, roofOf as scanned } from './roofs.mjs';
-import { crown, fallOf, sampler } from '../../../src/world/town/record.js'; import { roofOf } from '../../../src/world/buildings/levels.js'; import { TYPES } from '../../../src/world/buildings/types.js';
+import { WORK } from '../../data/lib.mjs'; import { OUT } from '../../build/geo.mjs'; import { pack, unpack } from '../pack.mjs'; import { openScan, roofOf as scanned } from './roofs.mjs'; import { wellsOf } from './wells.mjs';
+import { crown, fallOf, sampler } from '../../../src/world/town/record.js'; import { roofOf, sink } from '../../../src/world/buildings/levels.js'; import { TYPES } from '../../../src/world/buildings/types.js';
 const FILE = path.join(OUT, 'buildings.bin'), list = (await unpack(fs.readFileSync(FILE)))[0].list, own = f => { const p = path.join(WORK, 'houses', f); return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p)) : {}; }, KINDS = own('types.json'), TONES = own('tones.json'), WALLS = own('walls.json');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r2 = v => Math.round(v * 100) / 100, light = (a, b, c) => 0.2126 * (a / 255) ** 2.2 + 0.7152 * (b / 255) ** 2.2 + 0.0722 * (c / 255) ** 2.2, inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 const l = (await unpack(fs.readFileSync(path.join(OUT, 'land.bin')))).find(q => q.data.city), ground = sampler({ x0: l.x0, z0: l.z0, res: l.res, W: l.W, H: l.H, k: l.k, b: l.b, a: l.data.city.array });
-const say = { roofs: 0, kept: 0, kinds: 0, tones: 0, walls: 0, party: 0 };
+const say = { roofs: 0, wells: 0, kept: 0, kinds: 0, tones: 0, walls: 0, party: 0 };
 
 // ---- Roofs
 { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const { o } of list) { x0 = Math.min(x0, o[0]); z0 = Math.min(z0, o[1]); x1 = Math.max(x1, o[0]); z1 = Math.max(z1, o[1]); } const G = openScan([x0 - 60, z0 - 60, x1 + 60, z1 + 60]);
@@ -16,7 +16,8 @@ const say = { roofs: 0, kept: 0, kinds: 0, tones: 0, walls: 0, party: 0 };
     if (r.gone || r.hero) continue; const S = scanned(r, G); if (!S || S.n < 10 || S.off > 1.4) { say.kept++; continue; }
     const up = S.up.filter(([, , w, d, t]) => t < 1.6 * Math.min(w, d) + 1.6 && (t < 9 || Math.min(w, d) > 6)), rec = { ring: r.ring, e: r.e.map(e => ({ ...e })) }, top = crown(rec, { us: S.us.map(r2), vs: S.vs.map(r2), cell: S.cell, roof: S.kinds.map(k => k.h !== undefined ? { h: r2(k.h) } : { p: k.p.map(p => [+p[0].toFixed(3), +p[1].toFixed(3), r2(p[2])]) }), par: S.par }, 0); if (rec.h < 2.2) { say.kept++; continue; }
     let all = rec.h; const [b0, b1, b2, b3] = top.box; for (let j = 0; j <= 24; j++) for (let i = 0; i <= 24; i++) { const u = b0 + (b2 - b0) * i / 24, v = b1 + (b3 - b1) * j / 24; if (inside(r.ring, u, v)) all = Math.max(all, top.at(u, v)); } for (const [u, v, , , t] of up) all = Math.max(all, top.at(u, v) + t);
-    Object.assign(r, { us: rec.us, vs: rec.vs, cell: rec.cell, roof: rec.roof, h: r2(rec.h), top: r2(all) }); delete r.eave; if (rec.eave !== undefined) r.eave = r2(rec.eave); r.e.forEach((e, i) => { delete e.r; if (rec.e[i].r !== undefined) e.r = r2(rec.e[i].r); }); r.up = up.map(([u, v, w, d, t]) => [u, v, w, d, t, top.at(u, v)].map(r2)); if (!r.up.length) delete r.up; delete r.rm; say.roofs++;
+    Object.assign(r, { us: rec.us, vs: rec.vs, cell: rec.cell, roof: rec.roof, h: r2(rec.h), top: r2(all) }); delete r.eave; if (rec.eave !== undefined) r.eave = r2(rec.eave); r.e.forEach((e, i) => { delete e.r; if (rec.e[i].r !== undefined) e.r = r2(rec.e[i].r); }); r.up = up.map(([u, v, w, d, t]) => [u, v, w, d, t, top.at(u, v)].map(r2)); delete r.rm; say.roofs++;
+    const W = wellsOf({ ...r, type: r.o2 ? undefined : KINDS['b' + r.id]?.[0] }, G), pits = W.filter(w => !w[5]); for (const [u, v, w, d, , glass] of W) if (glass) r.up.push([u, v, w, d, 0.6, r2(top.at(u, v))]); if (pits.length) { sink(r, pits); r.us = r.us.map(r2); r.vs = r.vs.map(r2); r.up = r.up.filter(([u, v]) => !pits.some(w => Math.abs(u - w[0]) < w[2] / 2 && Math.abs(v - w[1]) < w[3] / 2)); say.wells += pits.length; } if (!r.up.length) delete r.up;
   } }
 
 // ---- Walls against a neighbour are hidden as high as his roof goes, which may be another now.

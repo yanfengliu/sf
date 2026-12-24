@@ -17,7 +17,7 @@ void main() {
   uint E = Q.x >> 26 | (Q.y >> 26) << 6 | (Q.z >> 26) << 12; vec2 p0 = pt(Q.x), p1 = pt(Q.y), p; float y = float(Q.w >> 21) * 0.125 - 2.0, u = 0.0, L = 1.0, hi = 0.0; vec3 N = vec3(0, 1, 0); vec4 line = vec4(0);
   if (k == ${PIECE.ROOF} || k == ${PIECE.LID}) {
     p = c == 0 ? p0 : c == 1 ? p1 : pt(Q.z); y += float(E >> 16) * 0.03125; u = p.x; hi = p.y;
-    if (k == ${PIECE.ROOF}) { float S = float(E & 127u) * 0.02, a = float(E >> 7 & 511u) * 0.01227184630; vec2 d = vec2(cos(a), sin(a)); y += S * dot(p - p0, d); N = vec3(-d.x * S, 1.0, -d.y * S); u = dot(p, vec2(-d.y, d.x)); hi = y * sqrt(1.0 + S * S) / S; } // rises by S towards d; hi: metres up the slope
+    if (k == ${PIECE.ROOF}) { float S = float(E & 127u) * 0.02, a = float(E >> 7 & 511u) * 0.01227184630; vec2 d = vec2(cos(a), sin(a)); y += S * dot(p - p0, d); N = vec3(-d.x * S, 1.0, -d.y * S); u = dot(p, vec2(-d.y, d.x)); hi = y * sqrt(1.0 + S * S) / S; } else k |= int(E & 1u) << 3; // rises by S towards d; hi: metres up the slope
   } else { vec2 d = p1 - p0; L = max(length(d), 1e-3); float s0 = float(E & 255u) / 255.0, s1 = float(E >> 8 & 255u) / 255.0; bool far = c == 0 || c == 3; float s = far ? s1 : s0; p = p0 + d * s; u = L * s; line = vec4(L * s0, L * s1, float(Q.z & 8191u) * 0.0625 - 2.0, float(Q.z >> 13 & 8191u) * 0.0625 - 2.0); if (c > 1) y = far ? line.w : line.z; N = vec3(d.y, 0.0, -d.x); k |= int(E >> 16 & 3u) << 3; }
   vec3 w = vec3(A.x + p.x, A.z + y, A.y + p.y);
 #ifndef SHADOW
@@ -40,6 +40,7 @@ bool has(uint f, int b) { return (f & uint(b)) != 0u; }
 void main() {
   int K = vK & 7; bool level = (vK & 8) != 0; vec3 N = normalize(vN); vec2 p = vP, gx = dFdx(p), gy = dFdy(p), w = max(vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))), 1e-3), wx = dFdx(vWorld.xz), wy = dFdy(vWorld.xz); float s1 = float(vC.y >> 24) / 255.0, s2 = float(vC.w >> 24) / 255.0;
   if (K == ${PIECE.ROOF} || K == ${PIECE.LID}) {
+    if (K == ${PIECE.LID} && level) { writeG(mix(rgb(vC.y), vec3(0.75), 0.3) * 0.26, N, 0.95, 0.0, 0.0, 0.0, 0.5); return; } // the mouth of a light well: mostly the shade in it
     vec3 c = rgb(K == ${PIECE.ROOF} && vD.w >> 31 != 0u ? vD.w : vE.y); c *= 0.84 + 0.16 * vnoise(vWorld.xz * 0.21 + s1 * 50.0) + 0.12 * vnoise(vWorld.xz * 0.83 + s2 * 90.0); // read off the aerial photographs where the roof really lies in them (tools/bake/houses/tones.mjs)
     if (K == ${PIECE.ROOF}) c *= 1.0 - 0.22 * row(p.y, 0.29, 0.0, 0.05, w.y); writeG(c, N, 0.9, 0.0, 0.0, 0.0, 1.0); return; }
   uint flags = vC.z >> 24; int style = int(vC.x >> 24 & 15u), crown = int(vC.x >> 28); bool main = K == ${PIECE.MAIN}, front = main || K == ${PIECE.FRONT}, old = style < 3; vec3 wall = rgb(front ? vC.x : vC.y), second = rgb(vD.z); uint paints = vD.z >> 24 & 7u, plan = vE.x & 0xFFFFFFFu;
