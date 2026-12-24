@@ -3,9 +3,10 @@
 //   go(p, a, b, t, legs) → the better of walking and riding, exact: { mode, s, way }
 import { AT, locKind } from './world.js'; import { roll } from './rand.js'; import { TOWN } from './gates.js';
 const MODE = { 1: 'car', 2: 'bus', 3: 'bus', 4: 'bus', 5: 'bus', 6: 'bus', 7: 'cab', 8: 'car', 9: 'bike', 10: 'foot', 11: 'bus', 12: 'bike', 0: 'bus' };
+const AIRPORT = AT.AWAY + TOWN.findIndex(t => t.name === 'the airport'), town = l => l >= AT.AWAY && l < AT.ROOM && l !== AIRPORT; // a taxi to another town is a rare treat, not a habit
 const INTO = [10, 77, 56, 63, 140], OFF = [0, 90, 60, 60, 60]; // seconds from the street down to the platform for somebody in time, and up again: corner, BART, underground stop, train, ferry
 export class Ways {
-  constructor(W, H) { this.W = W; this.H = H; this.known = new Map(); this.backs = new Map(); }
+  constructor(W, H) { this.W = W; this.H = H; this.known = new Map(); this.backs = new Map(); this.avoid = -1; }
   bike(a, b) { return this.W.onFoot(a, b) / 3.1 + 100; } // hills slow a bicycle about as much as a walker
   // At the wheel, with the walk to the car, the search for a space and the walk to the door.
   car(a, b, t, own = false) { const W = this.W, s = W.byCar(a, b, t); return s + 150 + (b >= AT.AWAY && b < AT.ROOM ? 120 : own ? 210 : W.parking(b, t + s) * 0.8 + 150); }
@@ -28,21 +29,26 @@ export class Ways {
     for (const g of L) { if (g.walk !== undefined) { s += g.s * legs; continue; } const n = T.next(g.ride, g.i, g.j, s + INTO[T.kind[T.place(g.ride, g.i)]]); if (n < 0) return null; const still = T.time(n, g.i) - s; if (first < 0) first = still; else wait += Math.max(0, still - 90); s = T.time(n, g.j); } return { arrive: s + this.back(w.b, B) * (B < 0 ? 1 : legs) + (B < 0 ? 0 : OFF[T.kind[w.b]]), first, wait };
   }
   // What somebody does who looks at the timetable at t: { mode, leave, arrive, way }. Who would stand at the stop for long leaves later.
+  pass(p) { return roll(this.W.seed, 'pass', p) < (p < this.W.nPeople ? 0.42 : 0.3); }
   exact(p, a, b, t, slow = 0, now = false, by = Infinity) {
     const late = x => x > by ? (x - by) * 6 : 0, W = this.W, legs = slow || this.H.legs(p), foot = W.onFoot(a, b) * legs; if (foot < 420) return { mode: 'foot', leave: t, arrive: t + foot }; let best = null, low = Infinity;
-    if (a !== AT.FAR && b !== AT.FAR) for (const w of W.transit.ways(W.spot(a), W.spot(b), (240 + t / 60) % 1440, 1.2 * legs)) { if (w.cost - w.time * 0.4 > low) break; const r = this.trace(w, a, b, t, legs); if (!r) continue; const slack = now ? 0 : Math.max(0, r.first - 150), v = w.cost - w.time + r.arrive - t - slack * 0.55 + late(r.arrive); if (v < low) { low = v; best = { mode: 'bus', leave: t + slack, arrive: r.arrive, way: w, wait: r.wait }; } }
+    if (a !== AT.FAR && b !== AT.FAR) for (const w of W.transit.ways(W.spot(a), W.spot(b), (240 + t / 60) % 1440, 1.2 * legs, this.avoid < 0 ? 3 : 9)) { if (w.cost - w.time * 0.4 > low) break; if (this.avoid >= 0 && (w.legs ??= W.transit.legs(w) ?? []).some(g => g.ride !== undefined && W.transit.rline[g.ride] === this.avoid)) continue; const r = this.trace(w, a, b, t, legs); if (!r) continue; const cable = w.legs.some(g => g.ride !== undefined && W.transit.lineOf(g.ride).type.startsWith('cable')); if (cable && (this.noCable || !this.pass(p))) continue; const slack = now ? 0 : Math.max(0, r.first - 150), v = w.cost - w.time + r.arrive - t - slack * 0.55 + late(r.arrive); if (v < low) { low = v; best = { mode: 'bus', leave: t + slack, arrive: r.arrive, way: w, wait: r.wait }; } }
     // Nobody stands at a corner for half an hour when a later start brings them there with the same train.
     if (best && !now) for (let more = best.wait; more > 300; more /= 2) { const r = this.trace(best.way, a, b, best.leave + more, legs); if (r && r.arrive <= best.arrive + 20) { best.leave += more; break; } }
     // A taxi, for whom the time saved is worth the fare.
-    if (low > 1500) { const drive = W.byCar(a, b, t); if (drive < Infinity) { const v = drive + 380 + this.fare(drive) / this.worth(p, t) + late(t + drive + 380); if (v < low && !(foot < 5400 && foot + late(t + foot) < v)) { low = v; best = { mode: 'cab', leave: t, arrive: t + drive + 380 }; } } }
+    if (low > 1200 && !this.noTaxi) { const drive = W.byCar(a, b, t); if (drive < Infinity) { const v = drive + 380 + this.fare(drive) / (this.worth(p, t) * (town(a) || town(b) ? 0.4 : 1)) + late(t + drive + 380); if (v < low && !(foot < 5400 && foot + late(t + foot) < v)) { low = v; best = { mode: 'cab', leave: t, arrive: t + drive + 380 }; } } }
     const like = 0.85 + 0.5 * roll(W.seed, 'likes walking', p); return foot < 5400 && foot * like * (foot > 1800 ? 1.25 : 1) + late(t + foot) < low + 200 || !best && foot < 9000 ? { mode: 'foot', leave: t, arrive: t + foot } : best;
   }
   fare(s) { return 415 + s * 5.2; } // cents: about 4 dollars to begin with and 3.25 a mile
-  // Cents somebody pays for a second saved: half of what an hour is worth to the family, more late at night, and as much as one likes or dislikes to spend.
-  worth(p, t) { const W = this.W, inc = W.f.income[W.r.family[W.rec[p]]] || 6e4; return Math.max(12, Math.min(90, inc / 1.6 / 2080 * 0.5)) * 100 / 3600 * (0.15 + 1.1 * roll(W.seed, 'likes taxis', p) ** 2) * (t > 18 * 3600 || t < 3600 ? 2.2 : 1); }
+  // Cents somebody pays for a second saved (a family in one car saves it for everybody): half of what an hour is worth to the family, more late at night, and as much as one likes or dislikes to spend.
+  worth(p, t) { const W = this.W, inc = p < W.nPeople ? W.f.income[W.r.family[W.rec[p]]] || 6e4 : 24e4; return Math.max(12, Math.min(90, inc / 1.6 / 2080 * 0.5)) * 100 / 3600 * (this.sizeOf?.(p) ?? 1) ** 0.8 * ((p < W.nPeople ? 0.3 : 0.55) + 1.8 * roll(W.seed, 'likes taxis', p) ** 2) * (t > 18 * 3600 || t < 3600 ? 2.2 : t > 15 * 3600 ? 1.5 : 1); }
   // When to set out to be there by a time, not before s.
   leaveFor(p, a, b, s, by, slow = 0) {
-    let t = Math.max(s, by - this.rough(p, a, b) - 240), good = null; for (let i = 0; i < 4; i++) { const r = this.exact(p, a, b, t, slow, false, by); if (!r) return good ?? s; if (r.mode === 'cab' && r.arrive <= by) return t + by - r.arrive; if (r.arrive <= by) { if (!good || r.leave > good) good = r.leave; const early = by - r.arrive; if (early < 420 || r.mode === 'foot') return r.mode === 'foot' ? t + early : r.leave; if (i > 1) return good; t = r.leave + early * 0.8; } else { if (good) return good; const late = r.arrive - by; if (t <= s) return s; t = Math.max(s, t - late - 180); } } return good ?? Math.max(s, t);
+    // Later and later as long as one is there in time; earlier and earlier until one is: where little runs, that can be an hour.
+    let t = Math.max(s, by - this.rough(p, a, b) - 240), good = -1; for (let i = 0; i < 9; i++) {
+      const r = this.exact(p, a, b, t, slow, false, by); if (!r) break; const early = by - r.arrive;
+      if (early >= 0) { good = Math.max(good, r.mode === 'bus' ? r.leave : t + early); if (early < 420 || r.mode !== 'bus' || i > 2) break; t = Math.max(r.leave, t) + early * 0.8; } else { if (good >= 0 || t <= s) break; t = Math.max(s, t - Math.max(-early, i * 240) - 180); }
+    } return good >= 0 ? good : Math.max(s, t);
   }
   // Rough seconds for a plan.
   rough(p, a, b, car = false) { if (a === b) return 0; const far = a >= AT.AWAY && a < AT.ROOM ? a : b >= AT.AWAY && b < AT.ROOM ? b : 0; if (far) return ((far === AT.FAR ? 75 : TOWN[far - AT.AWAY].minutes) + 22) * 60; return (this.W.rough(a, b, car) * (car ? 1 : this.H.legs(p)) + 1.5) * 60; }

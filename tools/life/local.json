@@ -1,0 +1,1844 @@
+{
+ "items": [
+  {
+   "id": "la-folie",
+   "topic": "places",
+   "what": "La Folie restaurant, 2316 Polk: closed for good",
+   "value": {
+    "status": "closed",
+    "closed": "2020-03-14"
+   },
+   "year": "2020",
+   "source": "Wikipedia: La Folie (restaurant)",
+   "url": "https://en.wikipedia.org/wiki/La_Folie_(restaurant)"
+  },
+  {
+   "id": "union-larder",
+   "topic": "places",
+   "what": "Union Larder, 1945 Hyde: open",
+   "value": {
+    "status": "open",
+    "hours": {
+     "Mon": "closed",
+     "Tue": "17:00-23:00",
+     "Wed": "17:00-23:00",
+     "Thu-Fri": "16:00-23:00 (holiday week, may differ)",
+     "Sat": "16:00-23:00",
+     "Sun": "17:00-21:00"
+    }
+   },
+   "year": "2026",
+   "source": "Google Maps listing: Union Larder",
+   "url": "https://www.google.com/maps/search/Union+Larder+1945+Hyde+St+San+Francisco"
+  },
+  {
+   "id": "helmand-palace",
+   "topic": "places",
+   "what": "Helmand Palace, 2424 Van Ness: open, closed Tuesdays",
+   "value": {
+    "status": "open",
+    "hours": {
+     "Tue": "closed",
+     "Mon, Wed-Sun": "17:30-22:00"
+    }
+   },
+   "year": "2026",
+   "source": "Wanderlog: Helmand Palace",
+   "url": "https://wanderlog.com/place/details/3820116/helmand-palace"
+  },
+  {
+   "id": "swensens",
+   "topic": "places",
+   "what": "Swensen's ice cream, 1999 Hyde at Union: open",
+   "value": {
+    "status": "open",
+    "hours": {
+     "Mon": "closed",
+     "Tue-Sun": "12:00-22:00"
+    }
+   },
+   "year": "2026",
+   "source": "Swensen's own site",
+   "url": "https://swensensofsf.com/"
+  },
+  {
+   "id": "gary-danko",
+   "topic": "places",
+   "what": "Gary Danko, 800 North Point: open, closed Tuesdays",
+   "value": {
+    "status": "open",
+    "hours": {
+     "Tue": "closed",
+     "Wed-Mon": "17:00-22:00"
+    },
+    "note": "Michelin guide also lists Wednesday as closed"
+   },
+   "year": "2026",
+   "source": "Google Maps listing: Gary Danko",
+   "url": "https://www.google.com/maps/search/Gary+Danko+800+North+Point+St+San+Francisco"
+  },
+  {
+   "id": "buena-vista",
+   "topic": "places",
+   "what": "Buena Vista cafe, 2765 Hyde: open",
+   "value": {
+    "status": "open",
+    "hours": {
+     "Mon-Thu": "09:00-23:00",
+     "Fri": "09:00-24:00",
+     "Sat": "08:00-24:00",
+     "Sun": "08:00-23:00"
+    },
+    "kitchenCloses": "21:30"
+   },
+   "year": "2026",
+   "source": "The Buena Vista, own site",
+   "url": "https://thebuenavista.com/"
+  },
+  {
+   "id": "scomas",
+   "topic": "places",
+   "what": "Scoma's, Pier 47: open",
+   "value": {
+    "status": "open",
+    "hours": {
+     "Mon-Thu": "12:00-21:30",
+     "Fri-Sat": "12:00-22:00",
+     "Sun": "12:00-21:30"
+    }
+   },
+   "year": "2026",
+   "source": "Scoma's own site",
+   "url": "https://scomas.com/"
+  },
+  {
+   "id": "frascati",
+   "topic": "places",
+   "what": "Frascati, 1901 Hyde: open",
+   "value": {
+    "status": "open",
+    "hours": {
+     "Tue-Wed": "17:00-21:00",
+     "Fri-Sat": "17:00-21:30",
+     "Sun-Mon": "closed",
+     "Thu": "not recorded (holiday week)"
+    }
+   },
+   "year": "2026",
+   "source": "Google Maps listing: Frascati",
+   "url": "https://www.google.com/maps/search/Frascati+1901+Hyde+St+San+Francisco"
+  },
+  {
+   "id": "elephant-sushi",
+   "topic": "places",
+   "what": "Elephant Sushi, 1916 Hyde: open",
+   "value": {
+    "status": "open",
+    "hours": {
+     "Mon": "closed",
+     "Tue-Sun": "17:00-21:00"
+    }
+   },
+   "year": "2026",
+   "source": "Elephant Sushi own site",
+   "url": "https://www.elephantsushi.com/"
+  },
+  {
+   "id": "stones-throw",
+   "topic": "places",
+   "what": "Stones Throw restaurant, 1896 Hyde: closed for good (late 2018, building retrofit)",
+   "value": {
+    "status": "closed",
+    "closed": "2018"
+   },
+   "year": "2018",
+   "source": "Tablehopper, 27 November 2018",
+   "url": "https://www.tablehopper.com/one-door-closes-stones-throw-another-opens-for-hi-neighbor-group/"
+  },
+  {
+   "id": "za-pizza",
+   "topic": "places",
+   "what": "Za Pizza, 1919 Hyde at Green: open",
+   "value": {
+    "status": "open",
+    "hours": {
+     "Sun-Thu": "12:00-20:00",
+     "Fri": "12:00-22:00",
+     "Sat": "12:00-21:00"
+    }
+   },
+   "year": "2026",
+   "source": "Za Pizza own site",
+   "url": "https://zapizzasf.com/"
+  },
+  {
+   "id": "home-drug",
+   "topic": "places",
+   "what": "Home Drug Co at Hyde and Union: the pharmacy closed in July 2000; the corner is now a gift and home shop that kept the stained-glass signs (the source gives 1200 Hyde, not 1200 Union)",
+   "value": {
+    "status": "closed",
+    "closed": "2000-07",
+    "address": "1200 Hyde"
+   },
+   "year": "2000",
+   "source": "Russian Hill Neighbors: Home Drug",
+   "url": "https://www.rhnsf.org/home-drug"
+  },
+  {
+   "id": "searchlight-market",
+   "topic": "places",
+   "what": "Searchlight Market, 1964 Hyde at Union: open corner grocery",
+   "value": {
+    "status": "open",
+    "hours": {
+     "daily": "08:00-21:00"
+    },
+    "note": "hours from listings, not from the shop"
+   },
+   "year": "2026",
+   "source": "Yelp: Searchlight Market",
+   "url": "https://www.yelp.com/biz/searchlight-market-san-francisco?start=20"
+  },
+  {
+   "id": "saint-frank",
+   "topic": "places",
+   "what": "Saint Frank Coffee, 2340 Polk: open",
+   "value": {
+    "status": "open",
+    "hours": {
+     "Sun-Wed": "07:00-18:00",
+     "Thu-Sat": "not recorded (holiday week)"
+    }
+   },
+   "year": "2026",
+   "source": "Google Maps listing: Saint Frank Coffee",
+   "url": "https://www.google.com/maps/search/Saint+Frank+Coffee+2340+Polk+St+San+Francisco"
+  },
+  {
+   "id": "cost-plus",
+   "topic": "places",
+   "what": "Cost Plus World Market, 2552 Taylor: closed for good",
+   "value": {
+    "status": "closed",
+    "closed": "2020"
+   },
+   "year": "2020",
+   "source": "North Bay Business Journal",
+   "url": "https://www.northbaybusinessjournal.com/article/industrynews/bed-bath-beyond-sells-cost-plus-world-market/"
+  },
+  {
+   "id": "trader-joes",
+   "topic": "places",
+   "what": "Trader Joe's, 401 Bay: open every day",
+   "value": {
+    "status": "open",
+    "hours": {
+     "daily": "08:00-21:00"
+    },
+    "closedDays": [
+     "Dec 25",
+     "Jan 1"
+    ]
+   },
+   "year": "2026",
+   "source": "Trader Joe's store page",
+   "url": "https://locations.traderjoes.com/ca/san-francisco/19/"
+  },
+  {
+   "id": "safeway-marina",
+   "topic": "places",
+   "what": "Safeway, 15 Marina Blvd: open; redevelopment with 848 homes approved November 2026, no closing date seen",
+   "value": {
+    "status": "open",
+    "hours": {
+     "store": "05:00-24:00",
+     "pharmacyWeekdays": "09:00-13:00, 13:45-20:00"
+    }
+   },
+   "year": "2026",
+   "source": "Safeway store page",
+   "url": "https://local.safeway.com/safeway/ca/san-francisco/15-marina-blvd.html"
+  },
+  {
+   "id": "walgreens-320-bay",
+   "topic": "places",
+   "what": "Walgreens at 320 Bay (NorthPoint Centre): closed; the space is offered for lease as a former Walgreens",
+   "value": {
+    "status": "closed"
+   },
+   "year": "2026",
+   "source": "SRS Real Estate listing: 320 Bay Street",
+   "url": "https://srsre.com/properties/lease/retail/california/san-francisco/320-bay-street/l4200"
+  },
+  {
+   "id": "walgreens-columbus",
+   "topic": "places",
+   "what": "Walgreens, 1175 Columbus at Bay: open",
+   "value": {
+    "status": "open",
+    "hours": {
+     "store": "07:00-22:00",
+     "pharmacyWeekdays": "09:00-19:00 (closed 13:30-14:00)",
+     "pharmacySat": "10:00-18:00",
+     "pharmacySun": "10:00-17:00"
+    }
+   },
+   "year": "2026",
+   "source": "Walgreens store locator",
+   "url": "https://www.walgreens.com/locator/walgreens-1175+columbus+ave-san+francisco-ca-94133/id=15127"
+  },
+  {
+   "id": "cvs-799-beach",
+   "topic": "places",
+   "what": "CVS, 799 Beach: closed for good (closing date not found)",
+   "value": {
+    "status": "closed"
+   },
+   "year": "2026",
+   "source": "Google Maps listing: CVS 799 Beach",
+   "url": "https://www.google.com/maps/search/CVS+799+Beach+St+San+Francisco"
+  },
+  {
+   "id": "art-institute",
+   "topic": "places",
+   "what": "800 Chestnut, former San Francisco Art Institute (school closed April 2023): bought in 2024 by a nonprofit, being renovated as California Academy of Studio Arts; no opening date",
+   "value": {
+    "status": "not open to students; renovation",
+    "futureUse": "free year-long artist residencies",
+    "backgroundSource": "https://sfist.com/2025/06/05/sf-art-institute-will-reopen-with-the-new-name-california-academy-of-studio-arts-casa"
+   },
+   "year": "2026",
+   "source": "SF Examiner, May 2026",
+   "url": "https://www.sfexaminer.com/culture/alternative-arts-scene-thrives-on-the-city-s-waterfront/article_8b7c3be8-2b92-4799-a0e2-acfdfaaf8c11.html"
+  },
+  {
+   "id": "hyde-street-pier",
+   "topic": "places",
+   "what": "Hyde Street Pier: closed since 4 November 2024 for a multi-year rebuild; the historic ships are at Vallejo (Mare Island) for now",
+   "value": {
+    "status": "closed",
+    "since": "2024-11-04"
+   },
+   "year": "2026",
+   "source": "National Park Service",
+   "url": "https://www.nps.gov/thingstodo/visit-hyde-street-pier-and-the-historic-ships.htm"
+  },
+  {
+   "id": "maritime-museum",
+   "topic": "places",
+   "what": "Maritime Museum, 900 Beach: open Wednesday to Sunday only; the park visitor center at 499 Jefferson opens daily",
+   "value": {
+    "status": "open",
+    "museum": {
+     "Mon-Tue": "closed",
+     "Wed-Sun": "10:00-16:00"
+    },
+    "visitorCenter": {
+     "daily": "10:00-17:00"
+    }
+   },
+   "year": "2026",
+   "source": "Google Maps listing: Maritime Museum",
+   "url": "https://www.google.com/maps/search/Maritime+Museum+900+Beach+St+San+Francisco"
+  },
+  {
+   "id": "musee-mecanique",
+   "topic": "places",
+   "what": "Musee Mecanique, Pier 45: open every day",
+   "value": {
+    "status": "open",
+    "hours": {
+     "daily": "10:00-20:00"
+    }
+   },
+   "year": "2026",
+   "source": "Google Maps listing: Musee Mecanique",
+   "url": "https://www.google.com/maps/search/Musee+Mecanique+Pier+45+San+Francisco"
+  },
+  {
+   "id": "aliotos",
+   "topic": "places",
+   "what": "Alioto's: closed in 2020, building demolished January 2026; the site became an open plaza on 2 September 2026 (still a work site in late June 2026)",
+   "value": {
+    "status": "gone",
+    "plazaOpened": "2026-09-02"
+   },
+   "year": "2026",
+   "source": "Port of San Francisco news release",
+   "url": "https://www.sfport.com/about/news/mayor-lurie-unveils-aliotos-plaza-fishermans-wharf-bringing-vibrant-new-public-space"
+  },
+  {
+   "id": "castagnolas",
+   "topic": "places",
+   "what": "Castagnola's, 286 Jefferson: closed since 2020; an October 2025 settlement requires it to reopen within a year, but it was still listed closed",
+   "value": {
+    "status": "closed",
+    "closed": "2020"
+   },
+   "year": "2025",
+   "source": "SFist, 22 October 2025",
+   "url": "https://sfist.com/2025/10/22/fishermans-wharfs-oldest-restaurant-castagnolas-will-reopen-after-settling-messy-lawsuit-with-the-city"
+  },
+  {
+   "id": "applebees",
+   "topic": "places",
+   "what": "Applebee's, 2770 Taylor: open",
+   "value": {
+    "status": "open",
+    "hours": {
+     "Sun-Fri": "11:00-24:00",
+     "Sat": "11:00-01:00"
+    }
+   },
+   "year": "2026",
+   "source": "Google Maps listing: Applebee's",
+   "url": "https://www.google.com/maps/search/Applebee's+2770+Taylor+St+San+Francisco"
+  },
+  {
+   "id": "ihop",
+   "topic": "places",
+   "what": "IHOP, 200 Beach: open",
+   "value": {
+    "status": "open",
+    "hours": {
+     "Sun-Thu": "06:00-22:00",
+     "Fri-Sat": "06:00-24:00"
+    }
+   },
+   "year": "2026",
+   "source": "IHOP restaurant page",
+   "url": "https://restaurants.ihop.com/en-us/ca/san-francisco/breakfast-200-beach-st-1762"
+  },
+  {
+   "id": "in-n-out",
+   "topic": "places",
+   "what": "In-N-Out, 333 Jefferson: open",
+   "value": {
+    "status": "open",
+    "hours": {
+     "Sun-Thu": "10:30-01:00",
+     "Fri-Sat": "10:30-01:30"
+    }
+   },
+   "year": "2026",
+   "source": "In-N-Out location page",
+   "url": "https://locations.in-n-out.com/154"
+  },
+  {
+   "id": "boudin",
+   "topic": "places",
+   "what": "Boudin Bakers Hall, 160 Jefferson: open",
+   "value": {
+    "status": "open",
+    "hours": {
+     "Sun-Thu": "08:00-21:00",
+     "Fri-Sat": "08:00-22:00"
+    }
+   },
+   "year": "2026",
+   "source": "Boudin location page",
+   "url": "https://boudinbakery.com/location/boudin-bakery-bakers-hall/"
+  },
+  {
+   "id": "argonaut",
+   "topic": "hotels",
+   "what": "Argonaut Hotel, 495 Jefferson",
+   "value": {
+    "rooms": 252,
+    "checkIn": "16:00",
+    "checkOut": "11:00"
+   },
+   "year": "2026",
+   "source": "Argonaut Hotel FAQ",
+   "url": "https://www.argonauthotel.com/faq/"
+  },
+  {
+   "id": "fairmont-heritage",
+   "topic": "hotels",
+   "what": "Fairmont Heritage Place, Ghirardelli Square (residence-style units, 1 to 3 bedrooms)",
+   "value": {
+    "units": 53
+   },
+   "year": "2026",
+   "source": "Fairmont hotel page",
+   "url": "https://www.fairmont.com/en/hotels/san-francisco/fairmont-heritage-place-ghirardelli-square.html"
+  },
+  {
+   "id": "marriott-wharf",
+   "topic": "hotels",
+   "what": "Marriott Fisherman's Wharf, 1250 Columbus",
+   "value": {
+    "rooms": 274,
+    "otherFigure": 285,
+    "checkIn": "16:00",
+    "checkOut": "12:00"
+   },
+   "year": "2026",
+   "source": "KAYAK hotel page",
+   "url": "https://www.kayak.com/San-Francisco-Hotels-San-Francisco-Marriott-Fisherman-s-Wharf.32201.ksp"
+  },
+  {
+   "id": "hotel-caza",
+   "topic": "hotels",
+   "what": "Hotel Caza, 1300 Columbus: the former Holiday Inn Fisherman's Wharf; its two buildings (585 rooms together) are now Hotel Caza and Kimpton Alton (495 Beach, 248 rooms)",
+   "value": {
+    "rooms": 342,
+    "kimptonAltonRooms": 248,
+    "holidayInnStatus": "gone",
+    "checkIn": "16:00",
+    "checkOut": "12:00"
+   },
+   "year": "2026",
+   "source": "Travelocity: Hotel Caza",
+   "url": "https://www.travelocity.com/San-Francisco-Hotels-Hotel-Caza.h38249309.Hotel-Information"
+  },
+  {
+   "id": "hyatt-centric",
+   "topic": "hotels",
+   "what": "Hyatt Centric Fisherman's Wharf, 555 North Point",
+   "value": {
+    "rooms": 316,
+    "checkIn": "16:00",
+    "checkOut": "11:00"
+   },
+   "year": "2026",
+   "source": "Hotels.com: Hyatt Centric Fisherman's Wharf",
+   "url": "https://www.hotels.com/ho124489/hyatt-centric-fisherman-s-wharf-san-francisco-san-francisco-united-states-of-america/"
+  },
+  {
+   "id": "riu-plaza",
+   "topic": "hotels",
+   "what": "Hotel Riu Plaza Fisherman's Wharf, 2500 Mason (former Sheraton)",
+   "value": {
+    "rooms": 531
+   },
+   "year": "2026",
+   "source": "Hospitality Net: RIU acquires 531-room Sheraton",
+   "url": "https://www.hospitalitynet.org/announcement/41004059/riu-hotels-resorts-acquires-531-room-sheraton-fishermans-wharf-in-san-francisco"
+  },
+  {
+   "id": "courtyard",
+   "topic": "hotels",
+   "what": "Courtyard by Marriott, 580 Beach",
+   "value": {
+    "rooms": 127,
+    "checkIn": "16:00",
+    "checkOut": "12:00"
+   },
+   "year": "2026",
+   "source": "KAYAK hotel page",
+   "url": "https://www.kayak.com/San-Francisco-Hotels-Courtyard-by-Marriott-San-Francisco-Fisherman-s-Wharf.21998.ksp"
+  },
+  {
+   "id": "zephyr",
+   "topic": "hotels",
+   "what": "Hotel Zephyr, 250 Beach",
+   "value": {
+    "rooms": 361
+   },
+   "year": "2026",
+   "source": "Roadtrippers: Hotel Zephyr",
+   "url": "https://maps.roadtrippers.com/us/san-francisco-ca/accommodation/hotel-zephyr"
+  },
+  {
+   "id": "zoe",
+   "topic": "hotels",
+   "what": "Hotel Zoe, 425 North Point",
+   "value": {
+    "rooms": 220
+   },
+   "year": "2026",
+   "source": "AAA TripCanvas: Hotel Zoe",
+   "url": "https://www.aaa.com/tripcanvas/hotel/hotel-zoe-fishermans-wharf-AA132092"
+  },
+  {
+   "id": "travelodge",
+   "topic": "hotels",
+   "what": "Travelodge, 1201 Columbus (small motel; one source only)",
+   "value": {
+    "rooms": 25
+   },
+   "year": "2026",
+   "source": "Trip.com: Travelodge Fisherman's Wharf",
+   "url": "https://www.trip.com/hotels/san-francisco-hotel-detail-2194023/travelodge-by-wyndham-by-fisherman-s-wharf/"
+  },
+  {
+   "id": "columbus-inn",
+   "topic": "hotels",
+   "what": "Columbus Motor Inn, 1075 Columbus",
+   "value": {
+    "rooms": 45,
+    "checkIn": "16:00",
+    "checkOut": "12:00"
+   },
+   "year": "2026",
+   "source": "KAYAK: Columbus Motor Inn",
+   "url": "https://www.kayak.com/San-Francisco-Hotels-Columbus-Motor-Inn.150998.ksp"
+  },
+  {
+   "id": "san-remo",
+   "topic": "hotels",
+   "what": "San Remo Hotel, 2237 Mason (mostly shared bathrooms)",
+   "value": {
+    "rooms": 64,
+    "otherFigure": 30,
+    "checkIn": "15:00",
+    "checkOut": "11:00"
+   },
+   "year": "2026",
+   "source": "Wanderlog: San Remo Hotel",
+   "url": "https://wanderlog.com/place/details/519759/san-remo-hotel"
+  },
+  {
+   "id": "wharf-inn",
+   "topic": "hotels",
+   "what": "The Wharf Inn, 2601 Mason",
+   "value": {
+    "rooms": 51,
+    "checkIn": "15:00",
+    "checkOut": "11:00"
+   },
+   "year": "2026",
+   "source": "Oyster: The Wharf Inn",
+   "url": "https://www.oyster.com/san-francisco/hotels/the-wharf-inn/"
+  },
+  {
+   "id": "suites-wharf",
+   "topic": "hotels",
+   "what": "The Suites at Fisherman's Wharf, 2655 Hyde (timeshare, 1 to 2 bedrooms)",
+   "value": {
+    "units": 24
+   },
+   "year": "2026",
+   "source": "BuyATimeshare: Suites at Fisherman's Wharf",
+   "url": "https://buyatimeshare.com/resorts/suites-at-fishermans-wharf.asp"
+  },
+  {
+   "id": "da-vinci-heritage-marina",
+   "topic": "hotels",
+   "what": "Da Vinci Villa / Heritage Marina, 2550 Van Ness: no longer a hotel; it is a Minerva University student residence",
+   "value": {
+    "status": "closed as a hotel",
+    "useNow": "student residence"
+   },
+   "year": "2025",
+   "source": "Minerva University press release, December 2025",
+   "url": "https://www.minerva.edu/announcements/minerva-university-students-move-to-van-ness-avenue-residence-putting-city-at-center-of-learning/"
+  },
+  {
+   "id": "motel-6",
+   "topic": "hotels",
+   "what": "Motel 6 at 2850 Van Ness (Van Ness Inn)",
+   "value": {
+    "rooms": 42,
+    "checkIn": "15:00",
+    "checkOut": "11:00"
+   },
+   "year": "2026",
+   "source": "Travel Weekly: Van Ness Inn",
+   "url": "https://www.travelweekly.com/Hotels/San-Francisco/Van-Ness-Inn-San-Francisco-p52503392"
+  },
+  {
+   "id": "checkin-typical",
+   "topic": "hotels",
+   "what": "Usual check-in and check-out times at hotels in the area",
+   "value": {
+    "checkIn": "15:00-16:00",
+    "checkOut": "11:00-12:00"
+   },
+   "year": "2026",
+   "source": "Hotel pages above (e.g. Hyatt Centric FAQ)",
+   "url": "https://www.hyatt.com/hyatt-centric/en-US/sfofw-hyatt-centric-fishermans-wharf/faqs"
+  },
+  {
+   "id": "north-beach-place",
+   "topic": "housing",
+   "what": "North Beach Place, 455 Bay: affordable apartments for families and seniors, with a senior building, child care and shops",
+   "value": {
+    "apartments": 341,
+    "publicHousingReplacement": 229,
+    "taxCredit": 112,
+    "bedrooms": "1-4",
+    "completed": 2004,
+    "preschoolOnSite": "Kai Ming Head Start (https://bridgehousing.com/case_studies/)",
+    "splitSource": "https://www.spur.org/publications/urbanist-article/2005-03-01/hope-vi-san-francisco"
+   },
+   "year": "2004",
+   "source": "Fact sheet: North Beach Place",
+   "url": "https://ecbsf.com/sites/default/files/pdfs/ECB_NorthBeachPlace.pdf"
+  },
+  {
+   "id": "227-bay",
+   "topic": "housing",
+   "what": "227 Bay: public housing for seniors and people with disabilities (waiting list closed)",
+   "value": {
+    "units": 50,
+    "studios": 48,
+    "oneBedroom": 2
+   },
+   "year": "2026",
+   "source": "Chinatown CDC: 227 Bay",
+   "url": "https://www.chinatowncdc.org/our-portfolio/227-bay"
+  },
+  {
+   "id": "senior-housing-nearby",
+   "topic": "housing",
+   "what": "Senior-restricted buildings on the city list just south of the area",
+   "value": [
+    "Lady Shaw, 1483 Mason",
+    "Bayside Elderly, 777 Broadway",
+    "Notre Dame, 1590 Broadway"
+   ],
+   "year": "2026",
+   "source": "City of San Francisco: senior-restricted buildings list",
+   "url": "https://media.api.sf.gov/documents/List_of_Senior-Restricted_buildings_-_SOS_and_Non-SOS_Projects.pdf"
+  },
+  {
+   "id": "sfusd-calendar",
+   "topic": "children",
+   "what": "San Francisco public schools: school is out in late June",
+   "value": {
+    "lastDay2025-26": "2026-06-10",
+    "lastDay2026-27": "2027-06-02",
+    "source2026-27": "https://www.sfusd.edu/sites/default/files/2026-01/ENGLISH%20%28Approved%29%20-%20SFUSD%202026-27%20SY%20Academic%20Calendar.pdf"
+   },
+   "year": "2026",
+   "source": "SFUSD: Happy last day of school",
+   "url": "https://www.sfusd.edu/announcements/2026-06-10-happy-last-day-school"
+  },
+  {
+   "id": "recpark-day-camps",
+   "topic": "children",
+   "what": "City Recreation and Park summer day camps 2026 near the area (weekly sessions; none listed at Helen Wills or Moscone)",
+   "value": {
+    "season": "2026-06-08 to 2026-08-14",
+    "noCamp": [
+     "2026-06-19",
+     "2026-07-03"
+    ],
+    "joeDiMaggioTennis": {
+     "ages": "9-15",
+     "days": "Mon-Fri",
+     "hours": "09:00-15:00",
+     "feePerWeek": 339
+    },
+    "bettyAnnOngRecCenter_1199Mason": {
+     "ages": "6-11 (the catalog index says 5-10)",
+     "days": "Mon-Fri",
+     "hours": "08:30-17:30",
+     "feePerWeek": 326
+    },
+    "fourDayWeek_15to18June": {
+     "joeDiMaggio": 271,
+     "bettyAnnOng": 265
+    },
+    "northBeachPool": "swim lessons ages 6-17 (70-80 per session); junior lifeguard ages 12-15"
+   },
+   "year": "2026",
+   "source": "SF Recreation and Parks, Day Camp 2026 catalog",
+   "url": "http://recpark.sf.gov/DocumentCenter/View/28187/2026-Summer-Day-Camp-Catalog"
+  },
+  {
+   "id": "north-beach-pool",
+   "topic": "children",
+   "what": "North Beach Pool, 661 Lombard, summer 2026 (9 June to 10 August), Tuesday and Saturday",
+   "value": {
+    "Tue": {
+     "coolLapSwim": [
+      "07:00-08:00",
+      "10:15-13:00",
+      "13:30-15:45",
+      "17:30-18:30"
+     ],
+     "warmLapSwim": [
+      "07:00-08:00",
+      "12:00-13:00",
+      "17:30-18:30"
+     ],
+     "warmFamilySwim": [
+      "10:15-11:45",
+      "13:30-15:30"
+     ],
+     "lessons": [
+      "08:30-09:00",
+      "09:15-10:15",
+      "16:00-16:30",
+      "16:45-17:15"
+     ]
+    },
+    "Sat": {
+     "coolLapSwim": [
+      "12:00-15:00",
+      "15:30-16:30"
+     ],
+     "warmFamilySwim": [
+      "12:30-13:15",
+      "15:30-17:00"
+     ],
+     "youthSwimTeams": [
+      "09:00-10:00",
+      "10:15-11:15"
+     ],
+     "lessons": [
+      "09:00-09:30",
+      "09:45-10:15",
+      "10:30-11:00 (preschool)"
+     ]
+    },
+    "admission": {
+     "adult": 8,
+     "youth": 2
+    },
+    "closed": [
+     "2026-06-19",
+     "2026-07-04"
+    ]
+   },
+   "year": "2026",
+   "source": "SF Recreation and Parks, North Beach Pool summer 2026 schedule",
+   "url": "http://recpark.sf.gov/DocumentCenter/View/29329"
+  },
+  {
+   "id": "telhi-summer-camp",
+   "topic": "children",
+   "what": "Telegraph Hill Neighborhood Center (Tel-Hi), 660 Lombard: summer camp",
+   "value": {
+    "grades": "K-6",
+    "hours": "08:30-17:00",
+    "session1": "2026-06-15 to 2026-07-10",
+    "session2": "2026-07-13 to 2026-08-07",
+    "feeSession1": "1440-1800 USD",
+    "closed": [
+     "2026-06-19",
+     "2026-07-03"
+    ]
+   },
+   "year": "2026",
+   "source": "Tel-Hi: summer camp page",
+   "url": "https://www.telhi.org/programs-services/kids/esa-summer-camp/"
+  },
+  {
+   "id": "day-care-hours",
+   "topic": "children",
+   "what": "Typical day-care hours: Tel-Hi preschool and child care, weekdays",
+   "value": {
+    "weekdays": "07:45-17:45",
+    "otherListings": "07:30-18:00",
+    "ages": "3 and up",
+    "northBeachSite": "555 Chestnut"
+   },
+   "year": "2026",
+   "source": "1degree.org: Tel-Hi day-long child care",
+   "url": "https://www.1degree.org/opp/enroll-in-a-day-long-childcare-telegraph-hill-neighborhood-san-francisco-ca-ae00b250-c3d0-4cf2-af38-57244711b6e2"
+  },
+  {
+   "id": "yick-wo",
+   "topic": "children",
+   "what": "Yick Wo Elementary (K-5), 2245 Jones: enrollment and school day; no summer program found",
+   "value": {
+    "enrollment": 202,
+    "schoolYear": "2025-26",
+    "schoolDay": {
+     "Mon,Tue,Thu,Fri": "09:30-15:45",
+     "Wed": "09:30-14:30"
+    },
+    "beforeCareFrom": "08:00",
+    "afterCareUntil": "18:30",
+    "enrollmentSource": "https://www.cde.ca.gov/sdprofile/details.aspx?cds=38684786041131",
+    "bellScheduleNote": "the page's linked bell schedule dates from 2022-23"
+   },
+   "year": "2026",
+   "source": "SFUSD school page: Yick Wo",
+   "url": "https://www.sfusd.edu/school/yick-wo-alternative-elementary-school"
+  },
+  {
+   "id": "recology",
+   "topic": "city services",
+   "what": "Garbage, recycling and compost (Recology): at least weekly for every home and business; trucks often come early in the morning and some businesses are collected at night",
+   "value": {
+    "minimumPerWeek": 1,
+    "setOut": "the night before",
+    "noServiceOn": [
+     "Dec 25",
+     "Jan 1"
+    ],
+    "note": "the three streams can fall on different days"
+   },
+   "year": "2026",
+   "source": "Recology San Francisco FAQ",
+   "url": "https://www.recology.com/recology-san-francisco/faq/"
+  },
+  {
+   "id": "street-cleaning-bay",
+   "topic": "city services",
+   "what": "Street cleaning on Bay Street (weeks 1-4 means 1st to 4th such weekday of the month; 30 June 2026 is a 5th Tuesday)",
+   "value": {
+    "Polk to Columbus": {
+     "north": "Tue 08:00-10:00, weeks 1-4",
+     "south": "Wed 08:00-10:00, weeks 1-4"
+    },
+    "Van Ness to Polk": {
+     "north": "Fri 06:00-08:00 weeks 1-4; Tue 08:00-10:00 weeks 2,4",
+     "south": "Mon 06:00-08:00 weeks 1-4; Wed 06:00-08:00 every week"
+    },
+    "Jones to Columbus (north)": "Wed 08:00-10:00, weeks 1,3",
+    "Powell to Jones": {
+     "north": "Mon and Fri 02:00-06:00 every week; Wed 08:00-10:00 weeks 1,3",
+     "south": "Tue and Thu 02:00-06:00 every week (Powell to Mason: Thu is 08:00-10:00, weeks 1,3)"
+    }
+   },
+   "year": "2026",
+   "source": "DataSF: Street Sweeping Schedule",
+   "url": "https://data.sf.gov/resource/yhqp-riqs.json"
+  },
+  {
+   "id": "street-cleaning-side-streets",
+   "topic": "city services",
+   "what": "Street cleaning on the other listed streets between Bay and Union",
+   "value": {
+    "Polk, Union to Filbert": {
+     "east": "Tue, Thu 06:00-08:00",
+     "west": "Mon, Wed, Fri 06:00-08:00"
+    },
+    "Polk, Francisco to Bay (west)": "Tue 06:00-08:00, weeks 1-4",
+    "Larkin, Lombard to Chestnut": {
+     "east": "Mon 08:00-10:00, weeks 1,3",
+     "west": "Wed 08:00-10:00, weeks 1,3"
+    },
+    "Chestnut, Hyde to Larkin": {
+     "north": "Wed 08:00-10:00, weeks 1,3",
+     "south": "Mon 08:00-10:00, weeks 1,3"
+    },
+    "Chestnut, Powell to Taylor": {
+     "north": "Thu 08:00-10:00, weeks 1,3",
+     "south": "Wed 08:00-10:00, weeks 1,3"
+    },
+    "Francisco, Powell to Columbus": {
+     "north": "Wed 08:00-10:00, weeks 1,3",
+     "south": "Thu 08:00-10:00, weeks 1,3"
+    },
+    "Union, Columbus to Powell": {
+     "north": "Tue, Thu 04:00-06:00",
+     "south": "Mon, Wed, Fri 04:00-06:00"
+    },
+    "noRowsInCityData": "Hyde, Leavenworth and Jones between Bay and Union; Union and Filbert from Van Ness to Columbus; Lombard from Van Ness to Powell"
+   },
+   "year": "2026",
+   "source": "DataSF: Street Sweeping Schedule",
+   "url": "https://data.sf.gov/resource/yhqp-riqs.json"
+  },
+  {
+   "id": "parking-permit",
+   "topic": "city services",
+   "what": "Residential parking permit Area A covers Russian Hill, North Beach and Telegraph Hill",
+   "value": {
+    "area": "A",
+    "enforced": "Mon-Sat 08:00-21:00",
+    "visitorLimitHours": 2,
+    "limitNote": "2 hours seen only on a third-party listing for one Vallejo Street block",
+    "limitSource": "https://en.parkopedia.com/parking/meter/1457a_vallejo_street/94109/san_francisco/"
+   },
+   "year": "2026",
+   "source": "SFMTA: Residential Permit Parking snapshot",
+   "url": "https://sfmta.com/media/1672/download"
+  },
+  {
+   "id": "muni-kirkland-yard",
+   "topic": "city services",
+   "what": "Muni Kirkland bus yard, Powell at Beach (2301 Stockton / 151 Beach), in the area",
+   "value": {
+    "routes": [
+     "12",
+     "19",
+     "28",
+     "28R",
+     "43",
+     "21 (weekends)"
+    ],
+    "buses": "holds about 125 (91 in the 2022 plan)",
+    "alsoListedIn2022": [
+     "30",
+     "47",
+     "81X",
+     "83X"
+    ],
+    "source2022": "https://www.sfmta.com/sites/default/files/reports-and-documents/2022/07/sfmta_rollout_plan_final_2022.pdf"
+   },
+   "year": "2024",
+   "source": "SFMTA blog: Then and now at Kirkland Division",
+   "url": "https://www.sfmta.com/blog/then-and-now-kirkland-division-munis-oldest-motor-bus-yard"
+  },
+  {
+   "id": "cable-car-barn",
+   "topic": "city services",
+   "what": "Cable car barn and powerhouse, Washington and Mason (1201 Mason): drives the cables and houses the cars after service",
+   "value": {
+    "lines": [
+     "Powell-Hyde",
+     "Powell-Mason",
+     "California"
+    ]
+   },
+   "year": "2026",
+   "source": "Cable Car Museum",
+   "url": "https://cablecarmuseum.org/museum.html"
+  },
+  {
+   "id": "muni-other-yards",
+   "topic": "city services",
+   "what": "Other Muni bus yards with the routes a 2022 plan names for them (a partial list). Potrero closed in February 2026 for rebuilding until 2030",
+   "value": {
+    "Flynn, 1940 Harrison": [
+     "9R",
+     "14R",
+     "14X",
+     "38R",
+     "714"
+    ],
+    "Islais Creek, 1301 Cesar Chavez": [
+     "7",
+     "7X",
+     "8",
+     "8AX",
+     "8BX",
+     "38",
+     "714"
+    ],
+    "Potrero, 2500 Mariposa (closed 2026)": [
+     "5",
+     "5R",
+     "6",
+     "14",
+     "30"
+    ],
+    "Presidio, 949 Presidio Ave": [
+     "21",
+     "24",
+     "31",
+     "45"
+    ],
+    "Woods, 1095 Indiana": [
+     "5",
+     "7",
+     "7X",
+     "9",
+     "23",
+     "25",
+     "27",
+     "29",
+     "38",
+     "44",
+     "54",
+     "81X",
+     "83X",
+     "91",
+     "Owl lines"
+    ]
+   },
+   "year": "2022",
+   "source": "SFMTA Zero-Emission Bus Rollout Plan",
+   "url": "https://www.sfmta.com/sites/default/files/reports-and-documents/2022/07/sfmta_rollout_plan_final_2022.pdf"
+  },
+  {
+   "id": "powell-hyde-hours",
+   "topic": "city services",
+   "what": "Powell-Hyde cable car, weekday timetable as read in December 2026",
+   "value": {
+    "firstFromPowellMarket": "07:00",
+    "firstArrivesHydeBeach": "07:18",
+    "firstTripFromWashingtonMason": "06:38",
+    "lastFullTripFromPowellMarket": "23:00",
+    "lastArrivesHydeBeach": "23:18",
+    "headwayMinutes": {
+     "07:00-08:20": 20,
+     "12:30-20:00": 7,
+     "after 21:40": 20
+    },
+    "saturday": {
+     "powellMarketFirstAndLast": "07:00 and 23:31",
+     "hydeBeachFirstAndLast": "06:47 and 23:18",
+     "source": "https://www.sfmta.com/routes/schedule/PH"
+    }
+   },
+   "year": "2026",
+   "source": "SFMTA: Powell/Hyde schedule, weekday",
+   "url": "https://www.sfmta.com/routes/schedule/PH?direction_id=0&service_id=M31&date=20261223"
+  },
+  {
+   "id": "muni-fares",
+   "topic": "city services",
+   "what": "Muni and cable car fares in force in late June 2026 (they rise on 4 January 2027)",
+   "value": {
+    "adultClipperOrTap": 2.85,
+    "adultCash": 3.0,
+    "cableCar": 9.0,
+    "cableCarSeniorDisabledBefore7amOrAfter9pm": 4.0,
+    "youth": "18 and under ride Muni free; cable car free at 4 and under, and at 5-18 with a Clipper card or pass",
+    "from2027-01-04": {
+     "adultSingle": 3.0,
+     "cableCar": 12.0,
+     "cableCarPlusDay": 18.0
+    },
+    "youthSource": "https://sfmta.com/FreeMuni4Youth"
+   },
+   "year": "2026",
+   "source": "SFMTA: Muni fares",
+   "url": "https://www.sfmta.com/getting-around/muni/fares"
+  },
+  {
+   "id": "minimum-wage",
+   "topic": "work",
+   "what": "San Francisco minimum wage per hour",
+   "value": {
+    "from2025-07-01": 19.18,
+    "from2026-07-01": 19.61,
+    "historySource": "https://media.api.sf.gov/documents/2026_Historical_San_Francisco_Minimum_Wage_Rates_M9ynRNo.pdf"
+   },
+   "year": "2026",
+   "source": "SF.gov: Minimum Wage Ordinance",
+   "url": "https://www.sf.gov/information/minimum-wage-ordinance"
+  },
+  {
+   "id": "median-pay",
+   "topic": "work",
+   "what": "Median pay in the San Francisco-Oakland-Fremont metro area (BLS 2025 data, not city-only)",
+   "value": {
+    "restaurantCookPerHour": 22.13,
+    "waiterPerHour": 18.69,
+    "hotelAndHomeMaidPerHour": 22.4,
+    "transitBusDriverPerHour": 37.93,
+    "registeredNursePerHour": 89.71,
+    "cashierPerHour": 19.84,
+    "elementaryTeacherPerYear": 101860,
+    "note": "other occupations: same address with codes 35-3031, 37-2012, 53-3052, 29-1141, 41-2011, 25-2021"
+   },
+   "year": "2025",
+   "source": "O*NET OnLine local wages (BLS)",
+   "url": "https://www.onetonline.org/link/localwages/35-2014.00?zip=94133"
+  },
+  {
+   "id": "hotel-housekeeper-pay",
+   "topic": "work",
+   "what": "Union hotel room attendants: the December 2024 contracts gave 3 dollars an hour at once; job postings at Wharf hotels show these rates",
+   "value": {
+    "postedPerHour": "25.32-33.76",
+    "kimptonAlton": "25.32-33.76 (Local 2 unit)",
+    "hyattCentricStart": 30.75,
+    "immediateRaise": 3,
+    "contractRunsTo": 2028,
+    "postingSource": "https://www.jobtarget.com/jobs/jt-lhbwh6eub8/housekeeper-san-francisco-california",
+    "hyattPostingSource": "https://hcareers.com/jobs/4226951-room-attendant"
+   },
+   "year": "2026",
+   "source": "CBS San Francisco: Hilton workers approve contract",
+   "url": "https://www.cbsnews.com/sanfrancisco/news/san-francisco-hilton-hotel-workers-approve-new-contract-ending-93-day-strike/"
+  },
+  {
+   "id": "muni-operator-pay",
+   "topic": "work",
+   "what": "Muni transit operator (job class 9163) hourly pay",
+   "value": {
+    "from2026-01-03": {
+     "step1": 31.35,
+     "top": 48.25
+    },
+    "from2026-07-01": {
+     "step1": 31.975,
+     "top": 49.2125
+    }
+   },
+   "year": "2026",
+   "source": "careers.sf.gov: class 9163",
+   "url": "https://careers.sf.gov/classifications/?classCode=9163"
+  },
+  {
+   "id": "shift-times",
+   "topic": "work",
+   "what": "What is known about shift times: cable car starters at the Hyde/Beach, Bay/Taylor and Powell/Market turntables work one block daily; Muni operators work rotating shifts including weekends and holidays",
+   "value": {
+    "cableCarStarter": "10:00-20:00, seven days",
+    "muniOperator": "rotating shifts, weekends and holidays; no clock times found",
+    "hotelRoomAttendant": "job postings say day, AM/PM or 8-hour shift; no clock time found"
+   },
+   "year": "2024",
+   "source": "SFMTA-TWU Local 250-A agreement 2022-2024, section 185",
+   "url": "https://www.sfmta.com/sites/default/files/reports-and-documents/2022/07/twu250a_9163_final_mou_2022-2024.pdf"
+  },
+  {
+   "id": "rent-1br",
+   "topic": "prices",
+   "what": "Average asking rent for a one-bedroom apartment (December 2026 snapshot)",
+   "value": {
+    "russianHill": 4450,
+    "northBeach": 4597,
+    "russianHillSource": "https://www.zumper.com/rent-research/san-francisco-ca/russian-hill"
+   },
+   "year": "2026",
+   "source": "Zumper: North Beach rent research",
+   "url": "https://www.zumper.com/rent-research/san-francisco-ca/north-beach"
+  },
+  {
+   "id": "coffee",
+   "topic": "prices",
+   "what": "Coffee price",
+   "value": {
+    "sfMedianRegularHotCoffee": 4.92,
+    "saintFrankLatteOlderListing": 4.0,
+    "latteSource": "https://www.menuxp.com/cheapest/saint-frank-coffee"
+   },
+   "year": "2025",
+   "source": "Axios San Francisco, September 2025 (Toast data)",
+   "url": "https://www.axios.com/local/san-francisco/2025/09/29/coffee-prices-rise-san-francisco-2025"
+  },
+  {
+   "id": "sandwich",
+   "topic": "prices",
+   "what": "Sandwich and chowder prices at Boudin Bakers Hall (May 2024 menu)",
+   "value": {
+    "classicSandwich": 13.99,
+    "premiumSandwich": 15.79,
+    "crabSandwich": 18.99,
+    "soupInBreadBowl": 13.99
+   },
+   "year": "2024",
+   "source": "Boudin Bakers Hall cafe menu",
+   "url": "https://boudinbakery.com/wp-content/uploads/2024/11/BH_Lunch_handheld_6x14_May-2024_Website.pdf"
+  },
+  {
+   "id": "dinner",
+   "topic": "prices",
+   "what": "Mid-price sit-down dinner: Frascati on Hyde",
+   "value": {
+    "mains": "29-53",
+    "starters": "10-21",
+    "dessert": 12
+   },
+   "year": "2026",
+   "source": "Frascati menu",
+   "url": "https://frascatisf.getbento.com/menus/"
+  },
+  {
+   "id": "laundromat",
+   "topic": "prices",
+   "what": "Self-service laundry, 850 Jones (outside the area, to the south)",
+   "value": {
+    "wash20lb": 5.0,
+    "wash45lb": 9.5,
+    "wash60lb": 12.0,
+    "dryerFrom": 2.0,
+    "hours": "06:00-23:00"
+   },
+   "year": "2026",
+   "source": "SF Laundromat",
+   "url": "https://www.sflaundromat.com/"
+  },
+  {
+   "id": "garage",
+   "topic": "prices",
+   "what": "PIER 39 parking garage, open 24 hours (just east of the area)",
+   "value": {
+    "weekday": {
+     "perHour": 10,
+     "dayMax": 50
+    },
+    "weekendHoliday": {
+     "perHour": 12,
+     "dayMax": 60
+    }
+   },
+   "year": "undated, seen 2026",
+   "source": "PIER 39 parking garage page",
+   "url": "https://pier39.com/?p=599"
+  },
+  {
+   "id": "meters",
+   "topic": "prices",
+   "what": "Street meter prices per hour around the Wharf on a Tuesday, by street (rates in force from 10 November 2026; June 2026 rates are not kept)",
+   "value": {
+    "09:00-12:00": {
+     "Beach": "1.00-4.00, mostly 1.00",
+     "Taylor": "1.00-1.50",
+     "North Point": 1.0,
+     "Bay": "1.00-1.25",
+     "Jefferson": 4.75
+    },
+    "12:00-15:00": {
+     "Beach": "5.25-8.00",
+     "Taylor": "3.75-7.50",
+     "North Point": "2.50-4.00",
+     "Bay": "1.00-1.75",
+     "Jefferson": 8.0
+    },
+    "15:00-18:00": {
+     "Beach": "3.25-9.50",
+     "Taylor": "3.75-6.75",
+     "North Point": "1.50-5.25",
+     "Bay": "1.00-1.25",
+     "Jefferson": 7.25
+    },
+    "jefferson500Block": {
+     "18:00-22:00": 1.5,
+     "limitMinutes": 240
+    }
+   },
+   "year": "2026",
+   "source": "DataSF: SFMTA Meter Policies",
+   "url": "https://data.sf.gov/resource/qq7v-hds4.json"
+  },
+  {
+   "id": "dog-walker",
+   "topic": "prices",
+   "what": "Dog walking in San Francisco",
+   "value": {
+    "walk30min": "20-31",
+    "average30min": 27.23,
+    "fiveWalksAWeek": 136.15
+   },
+   "year": "2026",
+   "source": "Rover: San Francisco dog walking prices",
+   "url": "https://www.rover.com/blog/san-francisco-ca-dog-walking-price/"
+  },
+  {
+   "id": "child-care",
+   "topic": "prices",
+   "what": "Full-time child care per month (third-party estimates, they differ widely)",
+   "value": {
+    "infantCentre": "2200-3600 (typical about 2350)",
+    "preschoolCentre": "1760-2800"
+   },
+   "year": "2026",
+   "source": "DaycareCalc: San Francisco",
+   "url": "https://daycarecalc.com/city-costs/san-francisco-ca"
+  },
+  {
+   "id": "produce-market",
+   "topic": "deliveries",
+   "what": "San Francisco wholesale produce market, 2095 Jerrold Avenue (supplies restaurants)",
+   "value": {
+    "usualHours": "00:00-09:00",
+    "days": "Mon-Sat",
+    "note": "hours vary by merchant",
+    "fish": "Pier 45 at the Wharf holds fish processors, over 21 million lb a year; their hours were not found (https://sfport.com/commercial-fishing)"
+   },
+   "year": "2026",
+   "source": "The SF Market: visit",
+   "url": "https://thesfmarket.org/visit"
+  },
+  {
+   "id": "jefferson-loading",
+   "topic": "deliveries",
+   "what": "Commercial loading on Jefferson Street: the Port approved a midnight to 11 a.m. window (old decision, not confirmed current)",
+   "value": {
+    "window": "00:00-11:00",
+    "alsoProposed2026": "metered commercial zone on Mason between Jefferson and Beach, 07:00-19:00, 30 minutes (https://www.sfmta.com/notices/curb-zone-changes-comment-period-and-results-august-18-2026-august-28-2026)"
+   },
+   "year": "2013",
+   "source": "Citizen Portal: Port approves Jefferson Street loading-time change",
+   "url": "https://citizenportal.ai/articles/7069122/California/San-Francisco-County/San-Francisco-City/Port-approves-Jefferson-Street-loading-time-change-for-publicrealm-project"
+  },
+  {
+   "id": "mail",
+   "topic": "deliveries",
+   "what": "Mail delivery: no set time for an address; USPS aims to finish by 5 p.m., Monday to Saturday",
+   "value": {
+    "finishBy": "17:00",
+    "days": "Mon-Sat"
+   },
+   "year": "2026",
+   "source": "USPS FAQ",
+   "url": "https://faq.usps.com/s/article/No-Mail-Delivery"
+  },
+  {
+   "id": "tai-chi",
+   "topic": "customs",
+   "what": "Tai chi in Washington Square is an every-morning sight (no start time found)",
+   "value": {
+    "when": "mornings, daily"
+   },
+   "year": "undated",
+   "source": "LocalWiki: Washington Square Park",
+   "url": "https://localwiki.org/sf/Washington_Square_Park"
+  },
+  {
+   "id": "aquatic-park-clubs",
+   "topic": "customs",
+   "what": "Aquatic Park swim and rowing clubs: the public may use one club on alternate days; members come from early morning",
+   "value": {
+    "dolphinClubPublic": {
+     "days": "Mon, Wed, Fri",
+     "hours": "08:00-17:00 (May-Oct)",
+     "fee": 12
+    },
+    "southEndPublic": {
+     "days": "Tue, Thu, Sat",
+     "hours": "09:00-18:00",
+     "fee": 12,
+     "source": "https://serc.com/about/faq/"
+    },
+    "dolphinMembers": "about 05:00-21:00 (2021 member handout)"
+   },
+   "year": "2026",
+   "source": "Dolphin Club: day use",
+   "url": "https://dolphinclub.org/?p=71"
+  },
+  {
+   "id": "street-performers",
+   "topic": "customs",
+   "what": "Port street performer program at the Wharf: 12 marked spots along Jefferson, Taylor and the Embarcadero, four shifts a day",
+   "value": {
+    "slots": [
+     "10:00-13:00",
+     "13:00-16:00",
+     "16:00-19:00",
+     "19:00-22:00"
+    ],
+    "spots": 12,
+    "licenseUSD": {
+     "month": 50,
+     "year": 500
+    }
+   },
+   "year": "2026",
+   "source": "Port of San Francisco: Street Performer Program",
+   "url": "https://www.sfport.com/node/6245"
+  },
+  {
+   "id": "crab-season",
+   "topic": "customs",
+   "what": "Dungeness crab off San Francisco: commercial trap season ran 5 January to 30 April 2026 (other gear from 7 May); sport season runs early November to 30 June; boats sell crab at Pier 47 on weekends in season",
+   "value": {
+    "commercialOpened": "2026-01-05",
+    "commercialClosed": "2026-04-30",
+    "sportEnds": "06-30",
+    "salesSource": "https://sfist.com/2026/01/09/dungeness-crab-time-fresh-off-the-boat-dungeness-crab-sales-start-on-sunday-at-fishermans-wharf/",
+    "sportSource": "https://wildlife.ca.gov/Fishing/Ocean/Regulations/Fishing-Map/Central"
+   },
+   "year": "2026",
+   "source": "CDFW: in-season ocean fishing changes",
+   "url": "https://wildlife.ca.gov/Fishing/Ocean/Regulations/Inseason"
+  },
+  {
+   "id": "bocce",
+   "topic": "customs",
+   "what": "Bocce courts at Joe DiMaggio Playground, 651 Lombard",
+   "value": {
+    "parkHours": "06:00-22:00",
+    "clubhouse": "Mon-Fri 09:00-17:00"
+   },
+   "year": "2026",
+   "source": "SF Recreation and Parks: Joe DiMaggio Playground",
+   "url": "http://recpark.sf.gov/Facilities/Facility/Details/Joe-DiMaggio-Playground-249"
+  },
+  {
+   "id": "weather-late-june",
+   "topic": "customs",
+   "what": "Late June air temperature and wind by hour (index 0-23, local time): measured at the NOAA gauge near Crissy Field, about 4 km west of the area, 21-30 June 2023-2026, averaged",
+   "value": {
+    "tempF": [
+     54.0,
+     53.8,
+     53.7,
+     53.6,
+     53.5,
+     53.3,
+     53.2,
+     53.8,
+     54.5,
+     55.2,
+     56.0,
+     56.6,
+     57.0,
+     57.3,
+     57.4,
+     57.6,
+     57.4,
+     57.0,
+     56.4,
+     56.0,
+     55.3,
+     54.7,
+     54.4,
+     54.2
+    ],
+    "windMph": [
+     7.1,
+     6.6,
+     5.5,
+     6.0,
+     6.5,
+     5.7,
+     5.7,
+     6.1,
+     6.1,
+     6.7,
+     7.5,
+     8.3,
+     9.2,
+     10.8,
+     12.1,
+     13.4,
+     13.3,
+     13.4,
+     13.6,
+     12.3,
+     10.0,
+     8.6,
+     7.5,
+     6.8
+    ],
+    "gustMph": [
+     12.6,
+     12.4,
+     11.1,
+     11.2,
+     12.0,
+     11.1,
+     10.4,
+     10.7,
+     10.9,
+     12.2,
+     13.3,
+     14.5,
+     16.0,
+     18.5,
+     20.5,
+     21.0,
+     21.7,
+     21.7,
+     21.4,
+     20.1,
+     17.6,
+     15.9,
+     13.7,
+     13.1
+    ],
+    "windFrom": "southwest to west-southwest (about 220-240 degrees) all day",
+    "windQuery": "same address with product=wind"
+   },
+   "year": "2026",
+   "source": "NOAA Tides and Currents, station 9414290 (San Francisco)",
+   "url": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?station=9414290&product=air_temperature&begin_date=20260621&end_date=20260630&interval=h&units=english&time_zone=lst_ldt&format=json"
+  },
+  {
+   "id": "fog-late-june",
+   "topic": "customs",
+   "what": "Late June low cloud (fog) by hour near the waterfront, from a weather model, not a measurement: 21-30 June 2023-2026 (index 0-23, local daylight time). The model's afternoons run warmer than the Crissy Field gauge",
+   "value": {
+    "meanLowCloudPct": [
+     61,
+     62,
+     64,
+     65,
+     69,
+     66,
+     72,
+     70,
+     66,
+     68,
+     64,
+     53,
+     46,
+     37,
+     27,
+     26,
+     26,
+     24,
+     27,
+     36,
+     42,
+     49,
+     59,
+     60
+    ],
+    "pctOfDaysWith75PctOrMoreLowCloud": [
+     52,
+     52,
+     52,
+     52,
+     65,
+     62,
+     65,
+     62,
+     58,
+     55,
+     52,
+     42,
+     38,
+     30,
+     18,
+     12,
+     15,
+     12,
+     15,
+     18,
+     25,
+     35,
+     45,
+     50
+    ],
+    "modelTempF": [
+     54.1,
+     53.8,
+     53.4,
+     53.4,
+     53.3,
+     53.4,
+     53.1,
+     54.5,
+     56.4,
+     58.5,
+     60.6,
+     63.0,
+     65.3,
+     66.3,
+     66.7,
+     66.7,
+     65.9,
+     64.9,
+     62.6,
+     60.0,
+     57.9,
+     56.1,
+     55.2,
+     54.8
+    ]
+   },
+   "year": "2026",
+   "source": "Open-Meteo historical forecast (times shifted +1 h to daylight time)",
+   "url": "https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=37.808&longitude=-122.417&start_date=2026-06-21&end_date=2026-06-30&hourly=cloud_cover_low,temperature_2m&temperature_unit=fahrenheit&timezone=America%2FLos_Angeles"
+  },
+  {
+   "id": "sun-june-28",
+   "topic": "customs",
+   "what": "Sunrise and sunset on 28 June 2026 (Pacific daylight time)",
+   "value": {
+    "sunrise": "05:50",
+    "sunset": "20:35",
+    "civilDawn": "05:19",
+    "civilDusk": "21:07"
+   },
+   "year": "2026",
+   "source": "sunrise-sunset.org",
+   "url": "https://api.sunrise-sunset.org/json?lat=37.808&lng=-122.417&date=2026-06-28&tzid=America/Los_Angeles&formatted=0"
+  },
+  {
+   "id": "wharf-visitors",
+   "topic": "visitors",
+   "what": "Visitors to Fisherman's Wharf (monthly figures; no daily or hourly count found)",
+   "value": {
+    "domesticPerMonthAverage": 800000,
+    "domesticPerSummerMonth": "1300000-1400000",
+    "domestic2024": 12500000,
+    "internationalPerYear": 1500000,
+    "perSummerDayMyArithmetic": "about 43000-47000 domestic",
+    "note": "the release's monthly and yearly figures do not quite add up"
+   },
+   "year": "2025",
+   "source": "Port of San Francisco release, August 2025",
+   "url": "https://www.sfport.com/about/news/new-beverage-destination-artistic-elements-and-amenities-advance-fishermans-wharfs"
+  },
+  {
+   "id": "lombard-annual",
+   "topic": "visitors",
+   "what": "Crooked block of Lombard: visitors per year",
+   "value": {
+    "perYear": 2000000,
+    "averagePerDayMyArithmetic": 5500,
+    "congestedHoursPerDay": "up to 10"
+   },
+   "year": "2019",
+   "source": "SFCTA: Lombard Crooked Street project",
+   "url": "https://sfcta.org/projects/lombard-crooked-street"
+  },
+  {
+   "id": "lombard-by-hour",
+   "topic": "visitors",
+   "what": "Crooked block by hour (index 0-23): pedestrians at the top (Hyde) and bottom (Leavenworth) corners and cars driving down, average week August-October 2018; values read off the charts, about +/-30",
+   "value": {
+    "Tue": {
+     "pedestriansHyde": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      30,
+      70,
+      170,
+      400,
+      560,
+      640,
+      590,
+      630,
+      670,
+      690,
+      720,
+      630,
+      430,
+      240,
+      110,
+      60,
+      30,
+      0
+     ],
+     "pedestriansLeavenworth": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      10,
+      40,
+      120,
+      220,
+      340,
+      470,
+      580,
+      560,
+      580,
+      590,
+      570,
+      420,
+      310,
+      120,
+      50,
+      20,
+      10,
+      0
+     ],
+     "cars": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      10,
+      20,
+      40,
+      80,
+      140,
+      160,
+      160,
+      170,
+      170,
+      140,
+      100,
+      50,
+      20,
+      20,
+      10,
+      10,
+      10
+     ]
+    },
+    "Sat": {
+     "pedestriansHyde": [
+      20,
+      0,
+      0,
+      0,
+      0,
+      0,
+      10,
+      100,
+      290,
+      580,
+      860,
+      940,
+      970,
+      920,
+      1040,
+      1200,
+      1180,
+      1020,
+      770,
+      450,
+      200,
+      80,
+      50,
+      40
+     ],
+     "pedestriansLeavenworth": [
+      10,
+      0,
+      0,
+      0,
+      0,
+      0,
+      10,
+      40,
+      190,
+      360,
+      580,
+      740,
+      780,
+      760,
+      780,
+      810,
+      820,
+      720,
+      570,
+      300,
+      110,
+      40,
+      30,
+      10
+     ],
+     "cars": [
+      10,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      20,
+      60,
+      110,
+      180,
+      250,
+      280,
+      270,
+      280,
+      250,
+      210,
+      130,
+      80,
+      50,
+      40,
+      30,
+      20
+     ]
+    }
+   },
+   "year": "2018",
+   "source": "SFCTA/SFMTA Lombard data collection summary (figures 12-13)",
+   "url": "https://www.sfcta.org/sites/default/files/2019-06/2019-01-10%20Lombard%20Crooked%20Street%20Data%20Collection%20Summary.pdf"
+  }
+ ],
+ "missing": [
+  "Closing dates of CVS 799 Beach and Walgreens 320 Bay",
+  "Opening hours of Thursday to Saturday for Saint Frank and Thursday for Frascati (pages showed holiday hours)",
+  "Number of senior apartments at North Beach Place",
+  "Summer 2026 program at Yick Wo (none found)",
+  "Day camps at Helen Wills or Moscone (none listed in the 2026 catalog)",
+  "A full list of affordable buildings on Russian Hill inside the area",
+  "Recology pickup weekday and hour by block for Russian Hill and North Beach",
+  "Official posted time limit for non-permit cars in parking Area A",
+  "Street cleaning for Hyde, Leavenworth, Jones, Union, Filbert and Lombard blocks: no rows in the city data (check the street signs)",
+  "Complete current route list for each Muni yard after Potrero closed in February 2026",
+  "Union contract hourly scale for hotel housekeepers",
+  "Clock times of shift starts for hotel housekeepers, restaurant kitchens and Muni bus operators",
+  "Working and delivery hours of the Pier 45 fish processors",
+  "Current Jefferson Street commercial loading rule (only an old Port decision seen)",
+  "Usual mail delivery hour on routes in the area",
+  "Start and end time of tai chi in Washington Square",
+  "Daily or hourly visitor counts at Fisherman's Wharf",
+  "Lombard hourly counts for June (only August-October 2018 found)"
+ ]
+}

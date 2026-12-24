@@ -7,7 +7,7 @@ export class Habits {
   u(what, p, k = 0) { return roll(this.W.seed, what, p, k); }
   frail(p) { return (this.W.get(p, 'hard') & (HARD.walk | HARD.dress | HARD.out)) > 0; }
   // How much longer than an easy grown-up's pace a walk takes.
-  legs(p) { const a = this.W.age(p), own = bell(this.u('legs', p), 1, 0.07, 0.86, 1.18); return own * (a < 4 ? 1.15 : a < 7 ? 1.4 : a < 10 ? 1.22 : a < 60 ? 0.98 : a < 70 ? 1.07 : a < 78 ? 1.2 : a < 85 ? 1.38 : 1.6) * (this.W.get(p, 'hard') & HARD.walk ? 1.3 : 1); }
+  legs(p) { if (p >= this.W.nPeople) return 1.06; const a = this.W.age(p), own = bell(this.u('legs', p), 1, 0.07, 0.86, 1.18); return own * (a < 4 ? 1.15 : a < 7 ? 1.4 : a < 10 ? 1.22 : a < 60 ? 0.98 : a < 70 ? 1.07 : a < 78 ? 1.2 : a < 85 ? 1.38 : 1.6) * (this.W.get(p, 'hard') & HARD.walk ? 1.3 : 1); }
   // Minutes earlier (minus) or later than others get up and go to bed.
   lark(p) { const a = this.W.age(p); return bell(this.u('lark', p), a < 14 ? -20 : a < 20 ? 55 : a < 30 ? 38 : a < 45 ? 8 : a < 65 ? -8 : -28, 38, -100, 120); }
   // How long until somebody is out of the door in the morning, in minutes.

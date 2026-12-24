@@ -5,9 +5,9 @@ export const TYPES = { // room: people a vehicle takes before nobody else gets i
   metro: { room: 200, seats: 58, crew: 1, len: 23 }, historic: { room: 68, seats: 47, crew: 1, len: 14.6 }, cable: { room: 60, seats: 29, crew: 2, len: 8.4 }, cablelong: { room: 68, seats: 34, crew: 2, len: 9.2 },
   bart: { room: 1100, seats: 460, crew: 1, len: 180 }, train: { room: 900, seats: 560, crew: 3, len: 180 }, ferry: { room: 400, seats: 380, crew: 5, len: 42 },
 };
-const W = 'Woods Division', K = 'Kirkland Division', P = 'Potrero Division', R = 'Presidio Division', F = 'Flynn Division', I = 'Islais Creek Division', G = 'Green Division', E = 'Muni Metro East', B = 'Cable Car Barn', C = 'Cameron Beach Yard';
-export const YARDS = [W, K, P, R, F, I, G, E, B, C];
-const T = { [W]: '7 9 12 15 18 23 25 29 43 44 48 54 55 57 58 66 91', [K]: '19 27 28 90 30X FBUS', [R]: '1 1X 2 5 6 24 31 45', [P]: '14L 22 30 33 49 14', [F]: '5R 14R 38 38R 714', [I]: '8 8AX 8BX 9R 28R KBUS NBUS TBUS LOWL NOWL', [G]: 'J K L M', [E]: 'N T', [B]: 'PH PM CA', [C]: 'F' };
+const W = 'Woods Division', K = 'Kirkland Division', R = 'Presidio Division', F = 'Flynn Division', I = 'Islais Creek Division', G = 'Green Division', E = 'Muni Metro East', B = 'Cable Car Barn', C = 'Cameron Beach Yard';
+export const YARDS = [W, K, R, F, I, G, E, B, C]; // Potrero is closed for rebuilding since February 2026; its lines are spread over the others here, which is an assumption
+const T = { [W]: '7 9 15 18 23 25 27 29 44 48 54 55 57 58 66 90 91', [K]: '12 19 28 28R 43 30X FBUS', [R]: '1 1X 2 5 5R 6 22 24 30 31 33 45', [F]: '9R 14 14L 14R 38R 49 714', [I]: '8 8AX 8BX 38 KBUS NBUS TBUS LOWL NOWL', [G]: 'J K L M', [E]: 'N T', [B]: 'PH PM CA', [C]: 'F' };
 const SMALL = '35 36 37 39 52 56 67', LONG = new Set('5R 8 8AX 8BX 9R 14 14R 30 38 38R 49 714 KBUS NBUS TBUS'.split(' ')), RAIL = { J: 'metro', K: 'metro', L: 'metro', M: 'metro', N: 'metro', T: 'metro', F: 'historic', PH: 'cable', PM: 'cable', CA: 'cablelong' }, YARD = new Map(); for (const [y, l] of Object.entries(T)) for (const n of l.split(' ')) YARD.set(n, y); for (const n of SMALL.split(' ')) YARD.set(n, W);
 export const muniLine = n => ({ type: RAIL[n] ?? (SMALL.split(' ').includes(n) ? 'small' : LONG.has(n) ? 'long' : 'bus'), yard: YARD.get(n) ?? W });
 // Lines in words: 'the 30 bus', 'the Powell-Hyde cable car', 'the N streetcar', 'BART', 'the Larkspur ferry'

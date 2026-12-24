@@ -21,5 +21,7 @@ export const TOWNS = {
   95: [['Vallejo', 58, 32, 38.103, -122.257], ['Benicia', 17, 36, 38.052, -122.156], ['Fairfield', 25, 46, 38.25, -122.04]],
   97: [['Petaluma', 45, 40, 38.235, -122.641], ['Santa Rosa', 35, 55, 38.44, -122.714], ['Rohnert Park', 20, 48, 38.344, -122.702]],
 };
+// Towns where somebody without a car can work: a train, a ferry or buses all day go there.
+export const RAIL = new Set(['Oakland', 'Berkeley', 'Alameda', 'San Leandro', 'Castro Valley', 'Hayward', 'Emeryville', 'Fremont', 'Dublin', 'Richmond', 'El Cerrito', 'Walnut Creek', 'Concord', 'Lafayette', 'Orinda', 'Antioch', 'Pittsburg', 'San Rafael', 'Sausalito', 'Tiburon', 'Larkspur', 'Daly City', 'South San Francisco', 'San Bruno', 'San Mateo', 'Burlingame', 'Redwood City', 'Palo Alto', 'Mountain View', 'Sunnyvale', 'San Jose', 'Vallejo', 'Petaluma']);
 export const TOWN = Object.entries(TOWNS).flatMap(([county, l]) => l.map(([name, , minutes]) => ({ name, county: +county, minutes }))); // one list, in the order of the towns in transit.bin
 export const townOf = (county, u) => { const l = TOWNS[county]; if (!l) return -1; let s = u * l.reduce((q, t) => q + t[1], 0), k = 0; while (k < l.length - 1 && (s -= l[k][1]) >= 0) k++; return TOWN.findIndex(t => t.county === county && t.name === l[k][0]); }; // number in TOWN, -1: farther away than the towns listed
