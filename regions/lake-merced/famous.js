@@ -1,4 +1,4 @@
-import { NORTH, SOUTH, RUNS } from './causeway.js';
+import { NORTH, SOUTH, RUNS } from './lines.js';
 import { outline, railings } from '../../src/world/ponds/decks.js';
 
 // What stands in and over Lake Merced (docs/work/landmarks.md). Decks and railings are measured (src/world/ponds/decks.js).
