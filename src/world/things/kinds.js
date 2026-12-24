@@ -29,7 +29,7 @@ export const KINDS = [
   { name: 'signal_arm9', size: 1, label: 'Traffic signal', r: 0.16, h: 7.2, arm: 9.1 },
   { name: 'stop_sign', size: 0, label: 'Stop sign', r: 0.35, h: 3.1 },
   { name: 'name_post', size: 0, label: 'Street name sign', r: 0.45, h: 3.2 },
-  { name: 'name_blade', size: 0, label: 'Street name sign', r: 0.45, h: 0.3, flat: true },
+  { name: 'anchor', size: 0, label: '', r: 0, h: 8.0, flat: true }, // nothing to see: a lamp of the home sheet, which is built elsewhere, that carries ropes
   { name: 'stop_pole', size: 0, label: 'Bus stop', r: 0.2, h: 3.2 },
   { name: 'shelter', size: 2, label: 'Bus shelter', r: 2.1, h: 2.9 },
   // small things
