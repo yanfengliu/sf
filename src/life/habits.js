@@ -9,11 +9,11 @@ export class Habits {
   // How much longer than an easy grown-up's pace a walk takes.
   legs(p) { if (p >= this.W.nPeople) return 1.06; const a = this.W.age(p), own = bell(this.u('legs', p), 1, 0.07, 0.86, 1.18); return own * (a < 4 ? 1.15 : a < 7 ? 1.4 : a < 10 ? 1.22 : a < 60 ? 0.98 : a < 70 ? 1.07 : a < 78 ? 1.2 : a < 85 ? 1.38 : 1.6) * (this.W.get(p, 'hard') & HARD.walk ? 1.3 : 1); }
   // Minutes earlier (minus) or later than others get up and go to bed.
-  lark(p) { const a = this.W.age(p); return bell(this.u('lark', p), a < 14 ? -20 : a < 20 ? 55 : a < 30 ? 38 : a < 45 ? 8 : a < 65 ? -8 : -28, 38, -100, 120); }
+  lark(p) { const a = this.W.age(p); return bell(this.u('lark', p), a < 14 ? -20 : a < 20 ? 55 : a < 30 ? 38 : a < 45 ? 8 : a < 65 ? -8 : -28, a < 14 ? 30 : 64, -140, 190); }
   // How long until somebody is out of the door in the morning, in minutes.
   morning(p) { const a = this.W.age(p); return bell(this.u('morning', p), a < 13 ? 55 : a < 65 ? 58 : 80, 14, 28, 120); }
   coffee(p) { const a = this.W.age(p), u = this.u('coffee', p); return a < 16 ? 0 : a < 20 ? (u < 0.35 ? 1 : 0) : u < 0.7 ? 1 : 0; } // 1: drinks it
-  licence(p) { const a = this.W.age(p); if (a < 17 || a > 92) return false; if (this.W.get(p, 'way') === 1) return true; const h = this.W.homeOf[p], cars = h < 0 ? 0 : this.W.f.cars[this.W.homeRec[h]]; return this.u('licence', p) < (a < 22 ? 0.45 : a < 75 ? cars ? 0.93 : 0.72 : cars ? 0.6 : 0.2) && !(this.W.get(p, 'hard') & HARD.out); }
+  licence(p) { const a = this.W.age(p); if (a < 17 || a > 92) return false; if (this.W.way(p) === 1) return true; const h = this.W.homeOf[p], cars = h < 0 ? 0 : this.W.f.cars[this.W.homeRec[h]]; return this.u('licence', p) < (a < 22 ? 0.45 : a < 75 ? cars ? 0.93 : 0.72 : cars ? 0.6 : 0.2) && !(this.W.get(p, 'hard') & HARD.out); }
   // A dog in every fifth household: more in houses and in families, few where people rent one room.
   dog(h) { const W = this.W, f = W.homeRec[h], one = W.f.bld[f] === 2 || W.f.bld[f] === 3, n = W.first[h + 1] - W.first[h]; return roll(W.seed, 'dog', h) < (one ? 0.27 : 0.16) * (n > 1 ? 1.15 : 0.8) * (W.f.beds[f] < 1 ? 0.4 : 1); }
   dogName(h) { return DOGS[Math.floor(roll(this.W.seed, 'dog name', h) * DOGS.length)]; }

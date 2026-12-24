@@ -42,16 +42,17 @@ export class Walk extends Net {
     best = Math.min(best, ea + this.corner(a[e], a[f]) + fa, ea + this.corner(a[e], b[f]) + fb, eb + this.corner(b[e], a[f]) + fa, eb + this.corner(b[e], b[f]) + fb); return best * UNIT;
   }
   // The same as a list of pieces { edge, t0, t1, s: seconds }, by a search aimed at the goal. Only needed when somebody looks.
-  path(p, q) {
-    const e = edgeOf(p), f = edgeOf(q), t = partOf(p), u = partOf(q), { a, b, out, back, first, next, xz } = this, whole = this.time(p, q); if (!(whole < Infinity)) return null;
+  // salt: whose way it is. Streets seem up to an eighth longer to somebody than they are, each street to each another bit, so not everybody takes the same one of two that are equally good.
+  path(p, q, salt = 0) {
+    const mine = salt ? g => { const n = this.name[g]; if (!n) return 1; let h = Math.imul(n + 1, 0x9E3779B1) ^ Math.imul(salt + 7, 0x85EBCA6B); h = Math.imul(h ^ h >>> 15, 0x2C1B3C6D); h ^= h >>> 13; return 1 + 0.12 * ((h >>> 0) / 4294967296); } : () => 1, e = edgeOf(p), f = edgeOf(q), t = partOf(p), u = partOf(q), { a, b, out, back, first, next, xz } = this, whole = this.time(p, q); if (!(whole < Infinity)) return null;
     const same = e === f ? (u >= t ? (u - t) * out[e] : (t - u) * back[e]) * UNIT : Infinity; if (same <= whole + 0.01) return [{ edge: e, t0: t, t1: u, s: same }];
     const D = new Map(), via = new Map(), heap = [], fa = u * out[f], fb = (1 - u) * back[f], far = v => Math.min(this.corner(v, a[f]) + fa, this.corner(v, b[f]) + fb), push = (v, d, w) => { if (d < (D.get(v) ?? Infinity) - 1e-9) { D.set(v, d); via.set(v, w); const k = d + far(v); let i = heap.length; heap.push([k, v, d]); while (i > 0 && heap[(i - 1) >> 1][0] > k) { heap[i] = heap[(i - 1) >> 1]; i = (i - 1) >> 1; } heap[i] = [k, v, d]; } };
     const pop = () => { const r = heap[0], x = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= x[0]) break; heap[i] = heap[c]; i = c; } heap[i] = x; } return r; };
     push(a[e], t * back[e], -1); push(b[e], (1 - t) * out[e], -2); let end = -1, bestEnd = Infinity;
-    while (heap.length) { const [k, v, d] = pop(); if (k >= bestEnd - 1e-9) break; if (d > D.get(v) + 1e-9) continue; if (v === a[f] && d + fa < bestEnd) { bestEnd = d + fa; end = v; } if (v === b[f] && d + fb < bestEnd) { bestEnd = d + fb; end = v; } for (let i = first[v]; i < first[v + 1]; i++) { const g = next[i], to = a[g] === v ? b[g] : a[g]; push(to, d + (a[g] === v ? out[g] : back[g]), g); } }
+    while (heap.length) { const [k, v, d] = pop(); if (k >= bestEnd - 1e-9) break; if (d > D.get(v) + 1e-9) continue; if (v === a[f] && d + fa < bestEnd) { bestEnd = d + fa; end = v; } if (v === b[f] && d + fb < bestEnd) { bestEnd = d + fb; end = v; } for (let i = first[v]; i < first[v + 1]; i++) { const g = next[i], to = a[g] === v ? b[g] : a[g]; push(to, d + (a[g] === v ? out[g] : back[g]) * mine(g), g); } }
     if (end < 0) return null; const r = []; let v = end; r.push({ edge: f, t0: v === a[f] ? 0 : 1, t1: u, s: (v === a[f] ? fa : fb) * UNIT });
     for (;;) { const g = via.get(v); if (g < 0) { r.push({ edge: e, t0: t, t1: g === -1 ? 0 : 1, s: (g === -1 ? t * back[e] : (1 - t) * out[e]) * UNIT }); break; } const w = a[g] === v ? b[g] : a[g]; r.push({ edge: g, t0: w === a[g] ? 0 : 1, t1: w === a[g] ? 1 : 0, s: (w === a[g] ? out[g] : back[g]) * UNIT }); v = w; }
-    return r.reverse().filter(s => s.s > 0 || s.t0 !== s.t1);
+    const all = r.reverse().filter(s => s.s > 0 || s.t0 !== s.t1), sum = salt ? all.reduce((s, q) => s + q.s, 0) : 0; if (sum > whole) for (const q of all) q.s *= whole / sum; return all; // the same time for all: who takes the longer way walks a trifle faster
   }
   length(path) { return path.reduce((s, q) => s + this.len[q.edge] * Math.abs(q.t1 - q.t0), 0); }
   // Streets a path follows, in words: ['Hyde Street', 'Lombard Street'].

@@ -17,7 +17,7 @@ export class World {
     // Who works where, who comes to which home. Everybody by workplace, with or without a post on its roster:
     const wf = this.wfirst = new Uint32Array(this.nPlaces + 1); for (let p = 0; p < this.nPeople; p++) if (this.job[p] >= 0) wf[this.job[p] + 1]++; for (let i = 0; i < this.nPlaces; i++) wf[i + 1] += wf[i]; { const at = wf.slice(); this.wlist = new Uint32Array(wf[this.nPlaces]); for (let p = 0; p < this.nPeople; p++) if (this.job[p] >= 0) this.wlist[at[this.job[p]]++] = p; }
     this.staff = new Map(); for (let p = 0; p < this.nPeople; p++) if (this.pos[p] >= 0) { const l = this.staff.get(this.job[p]); if (l) l.push(p); else this.staff.set(this.job[p], [p]); } this.visitsOf = new Map(); this.visitsTo = new Map(); for (let i = 0; i < vi.who.length; i++) { for (const [m, k] of [[this.visitsOf, vi.who[i]], [this.visitsTo, vi.home[i]]]) { const l = m.get(k); if (l) l.push(i); else m.set(k, [i]); } }
-    this.ages = new Uint8Array(this.nPeople); this.rosters = new Map(); this.junctions = new Map(); this.gates = GATES.map(g => { const e = this.walk.near(g.x, g.z, null, 400); return { ...g, spot: e.edge * 256 + Math.round(e.t * 255) }; }); this.bySpot = new Map();
+    this.ages = new Uint8Array(this.nPeople); this.byWay = new Uint8Array(this.nPeople); this.rosters = new Map(); this.junctions = new Map(); this.gates = GATES.map(g => { const e = this.walk.near(g.x, g.z, null, 400); return { ...g, spot: e.edge * 256 + Math.round(e.t * 255) }; }); this.bySpot = new Map();
   }
   #commuterRecords(rows) { // rows of the person table of outside.json: their families stand together in life.bin in the order of the household table, so look the row up once
     const n = this.r.age.length - this.local; if (this.r.outrow) { for (let i = 0; i < rows.length; i++) this.rec[this.nResidents + i] = this.r.outrow[rows[i]]; } else for (let i = 0; i < rows.length; i++) this.rec[this.nResidents + i] = this.local + rows[i] % n;
@@ -27,6 +27,10 @@ export class World {
   isCommuter(p) { return p >= this.nResidents && p < this.nPeople; }
   members(h) { const o = []; for (let k = this.first[h]; k < this.first[h + 1]; k++) o.push(k); return o; }
   get(p, col) { return this.r[col][this.rec[p]]; }
+  // How somebody gets to work. The records are of 2020 to 2024, when 30 of 100 worked at home; in 2024 alone it was 20. So four of ten who have a desk in the city go there again, by the way that suits the distance.
+  way(p) { let w = this.byWay[p]; if (w) return w - 1; w = this.get(p, 'way'); const j = this.job[p]; if (w === 11 && j >= 0 && roll(this.seed, 'back in the office', p) < 0.42) { const h = this.homeOf[p], s = h >= 0 ? this.onFoot(homeLoc(h), j) : 9e9, u = roll(this.seed, 'gets there', p); w = s < 1500 ? 10 : s < 3000 && u < 0.12 ? 9 : h >= 0 && this.f.cars[this.homeRec[h]] > 0 && u > 0.62 ? 1 : 2; } this.byWay[p] = w + 1; return w; }
+  // The streets somebody takes on foot: near enough the shortest way, but each has streets they like better, and others for the way back. → the pieces of Walk.path
+  path(p, a, b) { const A = this.spot(a), B = this.spot(b); return A < 0 || B < 0 ? null : this.walk.path(A, B, p * 2 + 1 + (a < b ? 1 : 0)); }
   // The same record stands for several families: grown-ups differ by up to three years.
   age(p) { let a = this.ages[p]; if (!a) this.ages[p] = a = this.#age(p) + 1; return a - 1; }
   #age(p) { const a = this.r.age[this.rec[p]]; if (a < 26 || a > 88) return a; const h = this.homeOf[p], d = Math.floor(roll(this.seed, 'age', h < 0 ? p + 1e6 : h) * 7) - 3; return a >= 62 && a <= 68 ? a : Math.max(25, a + d); }

@@ -6,6 +6,8 @@ const MODE = { 1: 'car', 2: 'bus', 3: 'bus', 4: 'bus', 5: 'bus', 6: 'bus', 7: 'c
 const AIRPORT = AT.AWAY + TOWN.findIndex(t => t.name === 'the airport'), town = l => l >= AT.AWAY && l < AT.ROOM && l !== AIRPORT; // a taxi to another town is a rare treat, not a habit
 const INTO = [10, 77, 56, 63, 140], OFF = [0, 90, 60, 60, 60]; // seconds from the street down to the platform for somebody in time, and up again: corner, BART, underground stop, train, ferry
 export class Ways {
+  // On the way to work and from there people keep to what they told the census: 0, or the code of their usual way (1 car, 2 to 6 public transport, 7 taxi, 9 bicycle, 10 on foot).
+  usual(p, a, b) { if (p >= this.W.nPeople) return 0; const j = this.W.job[p]; return j >= 0 && (a === j || b === j) ? this.W.way(p) : 0; }
   constructor(W, H) { this.W = W; this.H = H; this.known = new Map(); this.backs = new Map(); this.avoid = -1; }
   bike(a, b) { return this.W.onFoot(a, b) / 3.1 + 100; } // hills slow a bicycle about as much as a walker
   // At the wheel, with the walk to the car, the search for a space and the walk to the door.
@@ -13,7 +15,7 @@ export class Ways {
   hasCar(p) { const W = this.W, h = W.homeOf[p]; return this.H.licence(p) && (h < 0 ? W.isCommuter(p) : W.f.cars[W.homeRec[h]] > 0); }
   commute(p, home, job, t) {
     if (home === job) return { mode: 'foot', s: 0 }; const key = p + ':' + job + ':' + (t < 9000 ? 0 : t < 21600 ? 1 : t < 39600 ? 2 : t < 54000 ? 3 : 4); let r = this.known.get(key); if (r) return r;
-    const W = this.W, legs = this.H.legs(p), foot = W.onFoot(home, job) * legs; let mode = MODE[W.get(p, 'way')] ?? 'bus'; const hours = t; if (mode === 'car' && !this.hasCar(p)) mode = 'bus'; if (mode === 'foot' && foot > 2700) mode = 'bus'; if (mode === 'bike' && (home >= AT.AWAY || foot > 9500 || W.age(p) > 74)) mode = 'bus';
+    const W = this.W, legs = this.H.legs(p), foot = W.onFoot(home, job) * legs; let mode = MODE[W.way(p)] ?? 'bus'; const hours = t; if (mode === 'car' && !this.hasCar(p)) mode = 'bus'; if (mode === 'foot' && foot > 2700) mode = 'bus'; if (mode === 'bike' && (home >= AT.AWAY || foot > 9500 || W.age(p) > 74)) mode = 'bus';
     if (mode === 'bus') { const w = W.byBus(home, job, hours, 1.25 * legs); if (foot < 2400 && (!w || foot < w.time * 0.95)) r = { mode: 'foot', s: foot }; else if (w && w.time < 7200) r = { mode, s: w.time * 1.04 + 60 }; else if (this.hasCar(p) || home >= AT.AWAY && home < AT.ROOM) mode = 'car'; else r = foot < 3600 ? { mode: 'foot', s: foot } : { mode: 'cab', s: W.byCar(home, job, hours) + 420 }; }
     if (!r) r = mode === 'foot' ? { mode, s: foot } : mode === 'bike' ? { mode, s: this.bike(home, job) } : mode === 'cab' ? { mode, s: W.byCar(home, job, hours) + 420 } : { mode: 'car', s: this.car(home, job, hours, true) }; if (!(r.s < 4 * 3600)) r = { mode: 'cab', s: 5400 }; this.known.set(key, r); if (this.known.size > 9e5) this.known.clear(); return r;
   }
@@ -31,17 +33,17 @@ export class Ways {
   // What somebody does who looks at the timetable at t: { mode, leave, arrive, way }. Who would stand at the stop for long leaves later.
   pass(p) { return roll(this.W.seed, 'pass', p) < (p < this.W.nPeople ? 0.42 : 0.3); }
   exact(p, a, b, t, slow = 0, now = false, by = Infinity) {
-    const late = x => x > by ? (x - by) * 6 : 0, W = this.W, legs = slow || this.H.legs(p), foot = W.onFoot(a, b) * legs; if (foot < 420) return { mode: 'foot', leave: t, arrive: t + foot }; let best = null, low = Infinity;
+    const late = x => x > by ? (x - by) * 6 : 0, W = this.W, legs = slow || this.H.legs(p), foot = W.onFoot(a, b) * legs; if (foot < 420) return { mode: 'foot', leave: t, arrive: t + foot }; const usual = this.usual(p, a, b); if (usual === 10 && foot < 2700 && t + foot < by + 300) return { mode: 'foot', leave: t, arrive: t + foot }; let best = null, low = Infinity;
     if (a !== AT.FAR && b !== AT.FAR) for (const w of W.transit.ways(W.spot(a), W.spot(b), (240 + t / 60) % 1440, 1.2 * legs, this.avoid < 0 ? 3 : 9)) { if (w.cost - w.time * 0.4 > low) break; if (this.avoid >= 0 && (w.legs ??= W.transit.legs(w) ?? []).some(g => g.ride !== undefined && W.transit.rline[g.ride] === this.avoid)) continue; const r = this.trace(w, a, b, t, legs); if (!r) continue; const cable = w.legs.some(g => g.ride !== undefined && W.transit.lineOf(g.ride).type.startsWith('cable')); if (cable && (this.noCable || !this.pass(p))) continue; const slack = now ? 0 : Math.max(0, r.first - 150), v = w.cost - w.time + r.arrive - t - slack * 0.55 + late(r.arrive); if (v < low) { low = v; best = { mode: 'bus', leave: t + slack, arrive: r.arrive, way: w, wait: r.wait }; } }
     // Nobody stands at a corner for half an hour when a later start brings them there with the same train.
     if (best && !now) for (let more = best.wait; more > 300; more /= 2) { const r = this.trace(best.way, a, b, best.leave + more, legs); if (r && r.arrive <= best.arrive + 20) { best.leave += more; break; } }
     // A taxi, for whom the time saved is worth the fare.
-    if (low > 1200 && !this.noTaxi) { const drive = W.byCar(a, b, t); if (drive < Infinity) { const v = drive + 380 + this.fare(drive) / (this.worth(p, t) * (town(a) || town(b) ? 0.4 : 1)) + late(t + drive + 380); if (v < low && !(foot < 5400 && foot + late(t + foot) < v)) { low = v; best = { mode: 'cab', leave: t, arrive: t + drive + 380 }; } } }
+    if (low > 900 && !this.noTaxi) { const drive = W.byCar(a, b, t); if (drive < Infinity) { const v = drive + 380 + this.fare(drive) / (this.worth(p, t) * (town(a) || town(b) ? 0.4 : 1) * (usual ? usual === 7 ? 4 : 0.22 : 1)) + late(t + drive + 380); /* twice a day it is too dear for nearly everybody */ if (v < low && !(foot < 5400 && foot + late(t + foot) < v)) { low = v; best = { mode: 'cab', leave: t, arrive: t + drive + 380 }; } } }
     const like = 0.85 + 0.5 * roll(W.seed, 'likes walking', p); return foot < 5400 && foot * like * (foot > 1800 ? 1.25 : 1) + late(t + foot) < low + 200 || !best && foot < 9000 ? { mode: 'foot', leave: t, arrive: t + foot } : best;
   }
-  fare(s) { return 415 + s * 5.2; } // cents: about 4 dollars to begin with and 3.25 a mile
+  fare(s) { return 415 + s * 1.7; } // cents: about 4 dollars to begin with, 3.25 a mile and 65 for a minute in traffic: together about a dollar a minute
   // Cents somebody pays for a second saved (a family in one car saves it for everybody): half of what an hour is worth to the family, more late at night, and as much as one likes or dislikes to spend.
-  worth(p, t) { const W = this.W, inc = p < W.nPeople ? W.f.income[W.r.family[W.rec[p]]] || 6e4 : 24e4; return Math.max(12, Math.min(90, inc / 1.6 / 2080 * 0.5)) * 100 / 3600 * (this.sizeOf?.(p) ?? 1) ** 0.8 * ((p < W.nPeople ? 0.3 : 0.55) + 1.8 * roll(W.seed, 'likes taxis', p) ** 2) * (t > 18 * 3600 || t < 3600 ? 2.2 : t > 15 * 3600 ? 1.5 : 1); }
+  worth(p, t) { const W = this.W, own = p < W.nPeople, inc = own ? W.f.income[W.r.family[W.rec[p]]] || 6e4 : 17e4; return Math.max(12, Math.min(90, inc / 1.6 / 2080 * 0.5)) * 100 / 3600 * (this.sizeOf?.(p) ?? 1) ** 0.7 * ((own ? 0.3 : 0.35) + (own ? 1.8 : 1.5) * roll(W.seed, 'likes taxis', p) ** 2) * (t > 18 * 3600 || t < 3600 ? 2.2 : t > 15 * 3600 ? 1.5 : 1); }
   // When to set out to be there by a time, not before s.
   leaveFor(p, a, b, s, by, slow = 0) {
     // Later and later as long as one is there in time; earlier and earlier until one is: where little runs, that can be an hour.
