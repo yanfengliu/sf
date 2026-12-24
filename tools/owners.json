@@ -35,7 +35,7 @@
     "src/world/assets/furniture.js", "src/world/assets/furniture/**", "src/world/assets/cars.js", "src/world/assets/cars/**", "src/world/assets/vehicles.js", "src/world/headsigns.js", "src/world/assets/vehicles/**", "src/world/assets/cablecar.js", "src/world/assets/cablecar/**",
     "src/world/assets/waterfront.js", "src/world/assets/waterfront/**", "src/world/assets/landmarks.js", "src/world/assets/landmarks/**", "tools/bake/dress.mjs", "src/world/things/**", "tools/bake/things.mjs", "tools/bake/things/**"
   ],
-  "people": ["src/world/assets/folk.js", "src/world/assets/folk/**", "src/world/clear.js", "src/world/clear.scan.js", "tools/bake/folk.mjs", "tools/bake/folk/**", "tools/peopletest.mjs", "tools/page/**", "docs/work/people.md"],
+  "people": ["src/world/assets/folk.js", "src/world/assets/folk/**", "src/world/clear.js", "src/world/clear.scan.js", "tools/bake/folk.mjs", "tools/bake/folk/**", "tools/peopletest.mjs", "tools/folktest.mjs", "tools/page/**", "docs/work/people.md"],
   "life": ["docs/work/life.md", "src/life/**", "src/world/life/**", "tools/bake/life/**", "tools/life/**"],
   "data": ["docs/work/data.md", "tools/data/**"]
 }
