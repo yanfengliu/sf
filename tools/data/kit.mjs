@@ -13,7 +13,7 @@ export const SHIFT = {
   city: [-0.55, -0.6], // lot lines, centre lines, the old curb map and everything drawn on them (addresses, census blocks, parks): one frame to 2 cm, against curb steps in the laser at 14 places
   curb: [0, 0], // the digital curb lies on the real curbs as it is
   outlines: [1, 0.5], // house outlines; the shift the first area was built with. Elsewhere 1.0 to 1.3 east and 0 to 0.4 south fits best, 0.5 east in the Mission
-  osm: [-0.125, 0], none: [0, 0],
+  osm: [1, 0.2], none: [0, 0],
 };
 export const place = (lon, lat, s = SHIFT.city) => { const p = toLocal(+lon, +lat); return [r2(p[0] + s[0]), r2(p[1] + s[1])]; };
 export const area2 = r => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1]; return a; };
