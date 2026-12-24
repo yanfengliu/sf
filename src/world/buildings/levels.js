@@ -1,5 +1,5 @@
 // The street sides of a house, the one it is entered from, and how high its floors lie. The generator (house.js) and the rooms inside (../interiors/) both ask here, so they always agree.
-import { clamp } from './geo.js';
+import { clamp, rng } from './geo.js';
 import { styleOf } from './style.js';
 import { LOBBY, shopFloor, trading } from './shops.js';
 const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -51,8 +51,36 @@ export function facesOf(r) {
   const t = trading(r); faces.forEach((f, i) => { if (r.shops) f.shops.push(...r.shops.filter(q => q.e === undefined && (q.side ?? 0) === i)); }); const any = faces.some(f => f.shops.length); faces.forEach((f, i) => { f.sells = t === LOBBY ? f.L > 4 : !!t && (any ? f.shops.length > 0 : i === 0); }); return faces;
 }
 
+// The building line of a street side. s runs along it from the side's first corner (or against it, if t was turned), d outwards; at(s, d) is a point of the plan, by default on the line, which lies at d = base.
+// segs: what the side consists of, in order: 'main' a wall on the line, 'bay' something before it (p: its corners from wall to wall), 'side' a wall that belongs to neither.
+export function lineOf(r, f) {
+  const n = r.ring.length, pts = []; for (let q = 0; q <= f.m; q++) pts.push(r.ring[(f.i + q) % n]); let bl = 0, t = [1, 0]; for (let q = 0; q < f.m; q++) { let s = 0; const d = [pts[q + 1][0] - pts[q][0], pts[q + 1][1] - pts[q][1]], l = Math.hypot(...d) || 1; for (let z = 0; z < f.m; z++) { const e = [pts[z + 1][0] - pts[z][0], pts[z + 1][1] - pts[z][1]]; if (Math.abs(e[0] * d[1] - e[1] * d[0]) / l < 0.12 * Math.hypot(...e)) s += Math.abs(e[0] * d[0] + e[1] * d[1]) / l; } if (s > bl + 0.01) { bl = s; t = [d[0] / l, d[1] / l]; } }
+  { let w = 0; for (let q = 0; q < f.m; q++) { const e = [pts[q + 1][0] - pts[q][0], pts[q + 1][1] - pts[q][1]]; if (Math.abs(e[0] * t[1] - e[1] * t[0]) < 0.12 * Math.hypot(...e)) w += e[0] * t[0] + e[1] * t[1]; } if (w < 0) t = [-t[0], -t[1]]; } const m = [t[1], -t[0]], o = pts[0], S = pts.map(p => (p[0] - o[0]) * t[0] + (p[1] - o[1]) * t[1]), D = pts.map(p => (p[0] - o[0]) * m[0] + (p[1] - o[1]) * m[1]);
+  // building line: the set-back plane that still carries a fair share of the width
+  const planes = []; for (let q = 0; q < f.m; q++) if (Math.abs(D[q + 1] - D[q]) < 0.12 && S[q + 1] > S[q]) { const d = (D[q] + D[q + 1]) / 2, c = planes.find(p => Math.abs(p.d - d) < 0.22); if (c) { c.l += S[q + 1] - S[q]; } else planes.push({ d, l: S[q + 1] - S[q] }); } planes.sort((a, b) => a.d - b.d); const W = Math.max(...S) - Math.min(...S), far = Math.max(...D), base = (planes.find(p => p.l > Math.max(0.9, W * 0.12) && far - p.d < 2.1) || planes.sort((a, b) => b.l - a.l)[0] || { d: 0 }).d;
+  const at = (s, d = base) => [o[0] + t[0] * s + m[0] * d, o[1] + t[1] * s + m[1] * d]; const segs = []; let q = 0; while (q < f.m) { if (Math.abs(D[q] - base) < 0.26 && Math.abs(D[q + 1] - base) < 0.26) { segs.push({ k: 'main', s0: S[q], s1: S[q + 1], q }); q++; continue; } let z = q; while (z < f.m && !(Math.abs(D[z] - base) < 0.26 && Math.abs(D[z + 1] - base) < 0.26)) z++; const p = pts.slice(q, z + 1), s0 = S[q], s1 = S[z], dd = Math.max(...D.slice(q, z + 1)) - base, un = Math.min(...D.slice(q, z + 1)) - base; if (dd > 0.26 && dd < 2.1 && un > -0.4 && s1 - s0 < Math.max(6.2, W * 0.62) && s1 - s0 > 0.7) { const c = p.slice(); if (Math.abs(D[q] - base) > 0.2) c.unshift(at(s0)); if (Math.abs(D[z] - base) > 0.2) c.push(at(s1)); segs.push({ k: 'bay', s0, s1, p: c, q, d: dd }); } else for (let y = q; y < z; y++) segs.push({ k: 'side', a: pts[y], b: pts[y + 1], q: y }); q = z; }
+  return { o, t, m, S, D, W, base, at, segs };
+}
+
+// The bays that a house of a known kind (types.js) has and the outline of the survey leaves out: [{ s0, s1, d, p, w }] along the line ln = lineOf(r, f), in order; w is the wall they hang on. The house, its light version and the rooms all ask here.
+export function baysOf(r, lv, f, ln = lineOf(r, f)) {
+  const { st } = lv, first = f === lv.main, half = first && !lv.shopTop && st.half, b = half || st.bay, out = []; if (st.type === undefined || !b || ln.segs.some(x => x.k === 'bay')) return out;
+  const w = ln.segs.filter(x => x.k === 'main').sort((p, q) => q.s1 - q.s0 - p.s1 + p.s0)[0], n = r.ring.length; if (!w || lv.topFront - Math.max(lv.G, lv.shopTop) < 2.2) return out; const L = w.s1 - w.s0, R = rng(r.seed * 13 + f.i * 7 + 5), { at, base } = ln, luck = R();
+  const gar = f.gar.map(v => { const p = r.ring[v.e], q = r.ring[(v.e + 1) % n], k = v.s / (len(p, q) || 1); return (p[0] + (q[0] - p[0]) * k - ln.o[0]) * ln.t[0] + (p[1] + (q[1] - p[1]) * k - ln.o[1]) * ln.t[1]; }).filter(s => s > w.s0 && s < w.s1), start = gar.length ? gar[0] < (w.s0 + w.s1) / 2 : luck < 0.5; // does the living room lie at the start of the wall?
+  const add = (a, bw, p) => out.push({ k: 'bay', made: 1, half: half ? 1 : 0, w, q: w.q, s0: a, s1: a + bw, d: b.d, p });
+  if (half) { // one half of the front stands forward, its free corner square or round
+    if (L < 5 || L > 12) return out; const bw = clamp(b.q * L, 2.8, 5.4), a = start ? w.s0 : w.s1 - bw, c = Math.min(0.42, b.d * 0.8), arc = [[-c, 0], [-0.29 * c, -0.29 * c], [0, -c]], free = b.round ? arc : [[0, 0]], from = [at(a, base + b.d)], to = free.map(([s, d]) => at(a + bw + s, base + b.d + d));
+    add(a, bw, start ? [at(a), ...from, ...to, at(a + bw)] : [at(a), ...(b.round ? arc.slice().reverse().map(([s, d]) => at(a - s, base + b.d + d)) : from), at(a + bw, base + b.d), at(a + bw)]); return out;
+  }
+  if (L < 3.8 || !first && b.n !== 9 && (L < 6.5 || luck > 0.45)) return out;
+  const N = b.n === 9 ? Math.max(1, Math.round((L - 0.3) / b.P)) : !first ? Math.max(1, Math.round(L / 8)) : b.n === 2 ? (L > 12 ? Math.round(L / 5) : L > 5.7 ? 2 : 1) : L > 9.6 ? Math.round(L / 5.2) : 1, cell = L / N;
+  let bw = clamp(b.q * cell, 1.8, 3.7); if (N === 1) bw = Math.min(bw, b.n === 9 ? L - 0.7 : L - 1.55); else bw = Math.min(bw, N === 2 && st.loggia ? (L - 2.1) / 2 - 0.25 : cell - 0.55); if (bw < 1.55) return out;
+  const k = Math.min(b.k, bw * 0.27), shape = a => b.round ? [0, 0.1, 0.36, 0.64, 0.9, 1].map(x => at(a + bw * x, base + b.d * Math.sqrt(1 - (2 * x - 1) ** 2))) : [at(a), at(a + k, base + b.d), at(a + bw - k, base + b.d), at(a + bw)];
+  for (let i = 0; i < N; i++) { const c = N === 1 ? (b.n === 9 || !first ? L / 2 : gar.length ? gar[0] - w.s0 : start ? 0.3 + bw / 2 : L - 0.3 - bw / 2) : b.n === 2 && N === 2 ? (i ? L - 0.28 - bw / 2 : 0.28 + bw / 2) : cell * (i + 0.5), a = w.s0 + clamp(c - bw / 2, 0.22, L - bw - 0.22); add(a, bw, shape(a)); } return out;
+}
+
 // From the ground to the first full floor. span: from the ground to the roof. The light version of the city (../town/massing.js) asks here as well.
-export const groundFloor = (r, st, span, hasGar) => trading(r) ? shopFloor(r, st, span) || 0.15 : span < 4.6 ? (hasGar ? 2.45 : 0.15) : hasGar || st.kind === 'apartment' ? Math.min(st.gh, span * 0.5) : st.kind === 'edwardian' ? 1.15 : st.kind === 'marina' ? 0.75 : 0.25;
+export const groundFloor = (r, st, span, hasGar) => trading(r) ? shopFloor(r, st, span) || 0.15 : span < 4.6 ? (hasGar && !(st.type !== undefined && span > 3.1 && r.area > 60) ? 2.45 : hasGar ? 0.3 : 0.15) : hasGar || st.kind === 'apartment' ? Math.min(st.gh, span * 0.5) : st.kind === 'edwardian' ? 1.15 : st.kind === 'marina' ? 0.75 : 0.25;
 
 // shopTop: how high the shop windows with their signs may reach, 0 without shops. faces: the street sides, each a run of m walls from wall i on; main: the one with the address, the garages and the entrance; back: where a house without any street side is entered, else -1.
 // gf: height of the ground before the main face; gh: from there to the first full floor, whose height is G; nf floors of fh metres each; topFront: height of the roof behind the main face.

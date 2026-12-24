@@ -137,6 +137,9 @@ void main() {
   else if (m == SIDING) {
     float e = vS.y < 1.5 ? 0.114 : vS.y < 2.5 ? 0.152 : 0.092, y = p.y / e, id = floor(y), f = fract(y) * e, sh = vS.y > 1.5 && vS.y < 2.5 ? 0.020 : 0.010; float line = band(f, e - sh, e, px.y), joint = band(mod(p.x + h1(id + seed * 9.0) * 3.7, 3.7), 0.0, 0.004, px.x);
     c *= (1.0 - 0.62 * line) * (1.0 - 0.45 * joint) * (0.975 + 0.05 * h1(id * 1.7 + seed)); cav = 1.0 - 0.35 * line; tl.y += (vS.y > 1.5 && vS.y < 2.5 ? (f > e - 0.034 ? -0.45 : 0.0) : 0.10) * sat(1.4 - px.y / e * 3.0); rough = 0.64;
+  } else if (m == SHINGLE && vS.y > 4.5) { // fish scales, rows of rounded ends
+    float e = 0.127, R = 0.5 * e, r = floor(p.y / e), f = p.y - r * e, x = p.x / e + 0.5 * mod(r, 2.0), i = floor(x), z = (x - i - 0.5) * e, d = f < R ? length(vec2(z, f - R)) - R : abs(z) - R, near = sat(1.7 - pm / e * 2.2); if (d > 0.0) { r -= 1.0; i = floor(p.x / e + 0.5 * mod(r, 2.0)); }
+    c *= mix(0.86, (0.88 + 0.22 * h1(i * 5.3 + r * 11.0 + seed)) * (1.0 - 0.55 * (1.0 - smoothstep(0.001, 0.006 + px.x, abs(d)))) * (d > 0.0 ? 0.74 : 1.0), near); tl.y += 0.10 * near; rough = 0.72;
   } else if (m == SHINGLE) {
     float e = 0.135, y = p.y / e, r = floor(y), f = fract(y) * e, w = 0.125, x = p.x / w + h1(r + seed * 7.0) * 9.0, i = floor(x), j = i + (h1(i * 3.1 + r * 17.0) - 0.5) * 0.6; if (x < j) i -= 1.0; float edge = abs(x - (i + (h1(i * 3.1 + r * 17.0) - 0.5) * 0.6)) * w, line = band(f, e - 0.010, e, px.y), gap = 1.0 - smoothstep(0.0015, 0.003 + px.x, edge), tone = h1(i * 5.3 + r * 11.0 + seed);
     c *= (0.86 + 0.26 * tone) * (1.0 - 0.6 * line) * (1.0 - 0.55 * gap * fine); tl.y += 0.12 * sat(1.4 - px.y / e * 3.0); rough = 0.86;

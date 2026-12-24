@@ -1,6 +1,7 @@
 // What a San Francisco house of a given age, size and use looks like. Everything is drawn from the building's own seed, so it never changes between visits.
-import { MAT, rng } from './geo.js';
+import { MAT, clamp, rng } from './geo.js';
 import { shade } from './parts.js';
+import { ACCENTS, DOORS as FRONTDOORS, PAINTS, TILES, TYPES, WHITES as OFFWHITES } from './types.js';
 
 const hex = s => [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16));
 const pick = (R, list) => list[Math.floor(R() * list.length)];
@@ -14,6 +15,7 @@ const PAINT = { // body colours by era, in the proportions seen across Telegraph
 const WHITES = ['F3F0E7', 'EFE9DA', 'F6F4EE', 'EAE3D2', 'E6E2D8'], SASH = ['F1EEE5', 'F1EEE5', 'EDE6D5', '2E3230', '3B2F28', '4A5250', '26302C', '5B2E26'], ACCENT = ['2F6F68', '8E3A2C', '39505E', '6B2F2A', '2F4F3C', '7A5A3A', '4A4F5C', '96513A', '3E3A36'], DOORS = ['3A2A20', '5A3A25', '7A5233', '26302E', '6B1F1C', '1F2C3A', 'E8E2D4', '2A2A2A', '8A6A44'];
 
 export function styleOf(r) {
+  if (r.type !== undefined && !r.o2?.kind) return typed(r, r.o2 || {});
   const R = rng(r.seed * 7919 + 13), o = r.o2 || {}, year = o.year || r.year || (r.area > 420 ? 1927 : [1908, 1912, 1924, 1937, 1955][Math.floor(R() * 5)]), big = r.area > 430 || r.un >= 9 || r.h > 17.5;
   let kind = o.kind || (big ? (year < 1945 ? 'apartment' : year < 1985 ? 'slab' : 'modern') : year < 1922 ? 'edwardian' : year < 1945 ? 'marina' : year < 1983 ? 'mid' : 'modern'); if (!o.kind && kind === 'edwardian' && R() < 0.16) kind = 'marina';
   const st = { kind, year, big, R, seed: r.seed }, white = hex(pick(R, WHITES)); const old = kind === 'edwardian', pal = old ? PAINT.old : kind === 'marina' || kind === 'apartment' ? PAINT.marina : kind === 'modern' ? PAINT.modern : PAINT.mid;
@@ -33,8 +35,30 @@ export function styleOf(r) {
   } else {
     st.wallMat = weighted(R, { [MAT.STUCCO]: 6, [MAT.WOOD]: 2, [MAT.SIDING]: 1.5, [MAT.CONCRETE]: 1.5 }) * 1; if (st.wallMat === MAT.WOOD) st.wallCol = o.wall ? st.wallCol : hex(pick(R, ['8A5F3E', '9C7049', '6F4F38'])); st.fh = 3.0; st.gh = 2.75; st.winW = 2.2; st.winH = 2.0; st.sillH = 0.45; st.gap = 0.9; st.op = 'fx'; W.trim = 0; W.depth = 0.1; W.sashCol = st.sash = hex(pick(R, ['2A2C2E', '34383A', '55585A', 'C9CACA'])); W.revealMat = MAT.METAL; W.revealCol = st.sash; W.mull = 1.25; st.cornice = 'coping'; st.parapet = 0.3; st.balcony = R() < 0.55 ? 'glass' : null; st.baseMat = R() < 0.3 ? MAT.CONCRETE : st.wallMat; st.belt = false;
   }
+  override(st, W, o);
+  st.sideMat = o.sideMat ?? st.sideMat0 ?? (old ? (R() < 0.75 ? MAT.SIDING : MAT.STUCCO) : st.wallMat === MAT.WOOD || st.wallMat === MAT.BRICK ? MAT.STUCCO : st.wallMat); return st;
+}
+// What a region says about a house of its own goes last.
+function override(st, W, o) {
   for (const k of ['wallMat', 'op', 'winW', 'winH', 'sillH', 'gap', 'fh', 'gh', 'cornice', 'parapet', 'balcony', 'escape', 'entryArch', 'bays', 'board', 'late']) if (o[k] !== undefined) st[k] = o[k]; if (o.win) Object.assign(W, o.win); if (o.tileCol) st.tileCol = hex(o.tileCol); if (o.gar) st.garCol = hex(o.gar); if (o.roof) st.roofCol = hex(o.roof); if (o.timber) st.timber = hex(o.timber); if (o.pergola) st.pergola = hex(o.pergola); W.sashCol = st.sash; if (o.trim) W.trimCol = W.revealCol = st.trimCol; if (o.kind && o.wallMat !== undefined) st.sideMat0 = o.wallMat;
-  st.sideMat = o.sideMat ?? st.sideMat0 ?? (old ? (R() < 0.75 ? MAT.SIDING : MAT.STUCCO) : st.wallMat === MAT.WOOD || st.wallMat === MAT.BRICK ? MAT.STUCCO : st.wallMat); st.roofKind = r.rc[0] + r.rc[1] + r.rc[2] > 540 ? MAT.MEMBRANE : MAT.GRAVEL; return st;
+}
+
+// ---- Houses whose kind the bake knows (types.js). r.mood: 1 where paint is refined, 2 where it is bold; r.yard: metres before the front door.
+const mess = (a, b) => ((Math.imul(a + 4096, 0x9E3779B1) ^ Math.imul(b + 4096, 0x85EBCA6B)) >>> 0) / 4294967296;
+// Which of the n colours of a run a house wears. Along a street the place in the run moves on by 0.6 of it with every lot, so neighbours never wear the same, and the other side of the street starts elsewhere.
+export function toneOf(r, n) { const [x, z] = r.o, a = Math.floor(x / 160), b = Math.floor(z / 160), u = x - (a + 0.5) * 160, v = z - (b + 0.5) * 160, c = Math.cos(r.a), s = Math.sin(r.a), q = mess(a, b) + (u * c - v * s) / 12.33 + (u * s + v * c) / 61 + (0.8 * c + 0.6 * s > 0 ? 0 : 0.37); return Math.min(n - 1, Math.floor((q - Math.floor(q)) * n)); }
+// Metres from end to end of the walls on the main street; u runs along it.
+const wideOf = r => { let a = 1e9, b = -1e9; r.ring.forEach((p, i) => { const q = r.ring[(i + 1) % r.ring.length]; if (r.e[i].k === 'f' && Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1])) { a = Math.min(a, p[0], q[0]); b = Math.max(b, p[0], q[0]); } }); return b > a ? b - a : 7.6; };
+function typed(r, o) {
+  const t = TYPES[r.type] ?? TYPES[15], R = rng(r.seed * 7919 + 13), year = o.year || r.year || t.year, W = { depth: 0.08, nx: 1, ny: 1, lx: 1, ly: 1, head: 1, sill: true, trim: 0.11 }, one = l => l[Math.floor(R() * l.length)], some = l => hex(one(l));
+  const st = { type: r.type, kind: t.kind, year, R, seed: r.seed, win: W, yard: r.yard ?? 0, low: clamp(0.8 + 0.28 * (r.yard ?? 0), 0.8, 1.6), op: 'dh', winW: 0.9, winH: 1.5, sillH: 0.75, gap: 1, fh: 3, gh: 2.7, cornice: 'coping', parapet: 0.4, board: 1, belt: true, bays: 0, garTrim: true, porch: 'recess', stoop: 0.5 };
+  const mood = R(), run = PAINTS[t.paint === 'wood' && r.mood === 2 && mood < 0.62 ? 'bold' : t.paint === 'wood' && mood < (r.mood === 1 ? 0.55 : 0.12) ? 'fine' : t.paint]; st.wallCol = shade(hex(run[toneOf(r, run.length)]), 0.95 + 0.07 * R());
+  t.make({ st, W, R, one, hex: some, dim: k => shade(st.wallCol, k), y: year, year, r, wide: wideOf(r), yard: st.yard });
+  if (st.upper) { st.baseMat ??= st.wallMat; st.baseCol ??= st.wallCol; st.sideMat ??= st.wallMat; st.sideCol ??= shade(st.wallCol, 0.97); st.wallMat = st.upper.mat; st.board = st.upper.board; st.wallCol = st.upper.col; } st.trimCol ??= some(OFFWHITES); st.sash ??= st.trimCol; st.accent ??= some(ACCENTS); st.tileCol ??= some(TILES); st.doorCol = R() < 0.18 ? st.accent : some(FRONTDOORS); st.doorKind = Math.floor(R() * 4); st.stepCol = one([[188, 182, 170], [150, 98, 78], [172, 168, 160], [134, 84, 70], [196, 190, 178]]);
+  st.garCol ??= shade(st.trimCol, 0.94); st.garKind = Math.floor(R() * 5); st.baseMat ??= st.wallMat; st.baseCol ??= st.baseMat === st.wallMat || R() < 0.6 ? st.wallCol : shade(st.wallCol, 0.88); st.porchCol = shade(st.wallCol, 1.02); st.railCol = R() < 0.72 ? [32, 33, 35] : shade(st.trimCol, 0.95);
+  st.sideMat ??= st.kind === 'edwardian' ? (R() < 0.78 ? MAT.SIDING : MAT.STUCCO) : st.wallMat === MAT.WOOD || st.wallMat === MAT.BRICK ? MAT.STUCCO : st.wallMat; st.sideCol ??= R() < 0.66 ? shade(st.wallCol, 0.97) : shade(some(PAINTS.post), 0.95);
+  W.trimCol = st.trimCol; override(st, W, o); if (o.wall) st.wallCol = hex(o.wall); if (o.side) st.sideCol = hex(o.side); if (o.door) st.doorCol = hex(o.door); if (o.sash) W.sashCol = st.sash = hex(o.sash); if (o.trim) W.trimCol = st.trimCol = hex(o.trim); if (o.sideMat !== undefined) st.sideMat = o.sideMat;
+  W.revealCol ??= (W.revealMat ?? MAT.TRIM) === MAT.TRIM ? st.trimCol : st.wallCol; return st;
 }
 
 // A side wall that rises over the neighbour's roof: about half of them have a few windows up there. Used by the detailed houses and by the light ones, so both agree.

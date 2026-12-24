@@ -3,7 +3,7 @@
 // Names and places: the open map first (ODbL), then what the health department visited since 2025, then the city's register of businesses with a sign on the street (both public domain). Names of persons are already held back by the data session.
 import fs from 'node:fs'; import path from 'node:path';
 import { load } from '../data/index.mjs'; import { ROOT, WORK } from '../data/lib.mjs'; import { readPbf } from '../data/pbf.mjs'; import { pack, unpack } from './pack.mjs';
-import { SECTIONS, centre, join, unfold, KIND } from '../../src/world/town/record.js'; import { sidesOf } from '../../src/world/buildings/levels.js'; import { TRADES, FROM_MAP, FROM_CITY, BY_WORD, tradeNo } from '../../src/world/buildings/trades.js'; import { HAN } from '../../src/world/buildings/type/han.js';
+import { SECTIONS, centre, join, styleAt, unfold, KIND } from '../../src/world/town/record.js'; import { sidesOf } from '../../src/world/buildings/levels.js'; import { TRADES, FROM_MAP, FROM_CITY, BY_WORD, tradeNo } from '../../src/world/buildings/trades.js'; import { HAN } from '../../src/world/buildings/type/han.js';
 const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6) + ' s ', ...a), OUT = path.join(ROOT, 'public/world'), open = async f => unpack(fs.readFileSync(path.join(OUT, f)));
 
 // ---- Houses: the ring of each in metres, and which walls look on a street
@@ -13,7 +13,7 @@ function put(h) {
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, z] of h.p) { a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } h.b = [a, b, c, d]; const k = homes.push(h) - 1;
   for (let i = Math.floor(a / C); i <= Math.floor(c / C); i++) for (let j = Math.floor(b / C); j <= Math.floor(d / C); j++) { const q = key(i, j), l = cells.get(q); if (l) l.push(k); else cells.set(q, [k]); }
 }
-for (let i = 0; i < T.n; i++) { const [X, Z] = centre(T, i), p = [], f = []; for (let s = T.start[i]; s < T.start[i + 1]; s++) { p.push([X + T.p[s * 2] / 50, Z + T.p[s * 2 + 1] / 50]); f.push((T.k[s * 2] & 7) === KIND.FRONT); } put({ i, p, f, un: T.use[i * 2 + 1], style: T.m[i * 4 + 1], shops: [] }); }
+for (let i = 0; i < T.n; i++) { const [X, Z] = centre(T, i), p = [], f = []; for (let s = T.start[i]; s < T.start[i + 1]; s++) { p.push([X + T.p[s * 2] / 50, Z + T.p[s * 2 + 1] / 50]); f.push((T.k[s * 2] & 7) === KIND.FRONT); } put({ i, p, f, un: T.use[i * 2 + 1], style: styleAt(T, i), shops: [] }); }
 hero.filter(r => !r.gone).forEach((r, i) => { const c = Math.cos(r.a), s = Math.sin(r.a); put({ i, hero: true, p: r.ring.map(([u, v]) => [r.o[0] + u * c + v * s, r.o[1] - u * s + v * c]), e: r.e, un: r.un, style: 0, shops: [] }); });
 log(homes.length, 'houses');
 const inside = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };

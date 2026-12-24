@@ -54,7 +54,7 @@ export class Face {
   wall(s0, s1, yb, top, holes = [], { d = 0, gnd = yb, cap = null } = {}) {
     const pts = Array.isArray(top) ? top : [[s0, top], [s1, top]], g = this.g, n = this.out, hi = cap ?? Math.min(...pts.map(p => p[1])), eps = 1e-4; // the top just left and right of s, so a sudden step keeps both heights
     const at = (s, side) => { let i = 0; while (i < pts.length - 2 && (side > 0 ? s >= pts[i + 1][0] - 0.006 : s > pts[i + 1][0] + 0.006)) i++; const [a, p] = pts[i], [b, q] = pts[i + 1]; return b - a < 0.006 ? (side > 0 ? q : p) : p + (q - p) * clamp((s - a) / (b - a), 0, 1); };
-    const uniq = a => a.sort((p, q) => p - q).filter((v, i, l) => !i || v - l[i - 1] > 0.006), S = [s0, s1]; for (const h of holes) S.push(h.s0, h.s1); for (const p of pts) S.push(p[0]); const A = uniq(S.filter(v => v >= s0 - eps && v <= s1 + eps)), Y = uniq([yb, ...holes.flatMap(h => [h.y0, h.y1])]).filter(y => y >= yb - eps);
+    const uniq = a => a.sort((p, q) => p - q).filter((v, i, l) => !i || v - l[i - 1] > 0.006), S = [s0, s1]; for (const h of holes) S.push(h.s0, h.s1); for (const p of pts) S.push(p[0]); const A = uniq(S.filter(v => v >= s0 - eps && v <= s1 + eps)), Y = [yb, ...uniq(holes.flatMap(h => [h.y0, h.y1])).filter(y => y > yb + 0.006)];
     const id = new Map(), vert = (i, y) => { const k = i + ':' + y.toFixed(3); let q = id.get(k); if (q === undefined) { const p = this.p(A[i], y, d); q = g.v(p[0], p[1], p[2], n[0], n[1], n[2], A[i] + this.s0, y, y - gnd, hi - y); id.set(k, q); } return q; };
     const L = A.map((s, i) => i ? at(s, -1) : at(s, 1)), R = A.map((s, i) => i < A.length - 1 ? at(s, 1) : at(s, -1)); // R[i]: top at the left edge of column i, L[i + 1]: at its right edge
     for (let i = 0; i + 1 < A.length; i++) {
