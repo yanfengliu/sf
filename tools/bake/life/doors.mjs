@@ -11,7 +11,7 @@ export async function doors(sheet) {
   };
   if (sheet === 'J3') { const list = (await read('buildings.bin'))[0].list; let k = 0; for (const r of list) { if (r.gone) continue; const own = shops.hero.get(k++); add(own ? { ...r, shops: own } : r, r.id); } }
   else {
-    const { SECTIONS, centre, recordOf, sampler, unfold } = await import('../../../src/world/town/record.js'), at = sampler(await read('land.bin'));
+    const { SECTIONS, centre, recordOf, sampler, unfold } = await import('../../../src/world/town/record.js'), l = (await read('land.bin')).find(q => q.data.city), at = sampler({ x0: l.x0, z0: l.z0, res: l.res, W: l.W, H: l.H, k: l.k, b: l.b, a: l.data.city.array });
     for (let s = 0; s < SECTIONS; s++) { const T = unfold((await read(`homes/${s}.bin`))[0]); for (let i = 0; i < T.n; i++) { if (!inside(...centre(T, i))) continue; const r = recordOf(T, T.from + i, at), own = shops.city.get(T.from + i); add(own ? { ...r, shops: own } : r, -1); } }
   }
   return out;
