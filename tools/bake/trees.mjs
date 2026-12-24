@@ -4,7 +4,7 @@
 // Elsewhere: the inventory along the streets; parks, woods and back yards wherever the aerial photo shows a canopy.
 import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp';
 import { RAW, WORK, ROOT, toLocal } from '../data/lib.mjs';
-import { lidar, grid, footprints, bbox, area2, OUT, rng, hashStr } from '../build/geo.mjs';
+import { lidar, grid, footprints, bbox, area2, OUT, rng, hashStr } from '../build/geo.mjs'; import { mover } from './outline-offset.mjs';
 import { HERO, EXT, SEA, ClassGrid, Segments, inBox, clamp } from './lib.mjs';
 import { layout, CLS } from './layout.mjs';
 import { crookedTrees, inBlock } from './crooked-trees.mjs'; import { hasPlants, plants } from './plants.mjs';
@@ -50,7 +50,7 @@ const inventory = []; { const d = path.join(RAW, 'datasf/trees'), seen = new Set
 log('inventory', inventory.length);
 
 // ---- Buildings, water, parks and woods on the aerial photo's grid ---------------------------------------------------------------------------------------------
-const off = r => r.map(p => [p[0] + 1.0, p[1] + 0.5]), prints = [...footprints()].map(b => ({ h: b.h, rings: b.rings.map(off), box: bbox(off(b.rings[0])) })); log('footprints', prints.length);
+const move = mover(), prints = [...footprints()].map(b => { const rings = move(b.rings); return { h: b.h, rings, box: bbox(rings[0]) }; }); log('footprints', prints.length);
 const osm = JSON.parse(fs.readFileSync(path.join(WORK, 'osm/city.json'))), ZONE = { YARD: 0, WOOD: 1, PARK: 2, OPEN: 3, NONE: 4 };
 function zones(box, res) {
   const g = new ClassGrid(box, res), shapes = [...osm.ways.filter(w => w.p.length > 3 && Math.hypot(w.p[0][0] - w.p.at(-1)[0], w.p[0][1] - w.p.at(-1)[1]) < 1).map(w => ({ t: w.t, rings: [w.p] })), ...osm.rels.map(r => ({ t: r.t, rings: r.rings.map(q => q.p) }))].map(s => ({ ...s, a: s.rings.reduce((m, r) => Math.max(m, Math.abs(area2(r))), 0) }));
