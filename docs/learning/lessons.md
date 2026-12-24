@@ -6,7 +6,7 @@ What cost time here, one line each, so nobody pays twice. Read it before you sta
 
 The laser scan of 2023 is the truth for every place and size. Everything else is off by a known amount.
 
-- City building outlines: add 1.0 m east and 0.5 m south. `tools/bake/city.mjs` does it.
+- City building outlines drift against the laser scan by up to 1.2 m, and the shift changes from quarter to quarter: 1.0 m east and 0.5 m south at Lombard, nothing east at Market. `tools/bake/outline-offset.mjs` has measured it; `mover()` in the same file gives the shift for an outline.
 - The old curb map, lots and street centre lines share one frame: add 0.85 m west and 0.8 m north, plus a local rest of up to 0.5 m that `tools/bake/curb-offset.mjs` measures for each sheet.
 - What people drew in OpenStreetMap lies 1.1 m west and 0.2 m north of the real curbs. The sets of `tools/data` are corrected, the raw files in `data/work/osm` are not.
 - Aerial photographs lie 0.55 to 0.6 m too far west. Roof edges in them include the eave, 0.4 to 0.6 m beyond the wall.
@@ -43,6 +43,13 @@ The laser scan of 2023 is the truth for every place and size. Everything else is
 - Never call `renderer.resetState()` or `state.reset()`. Raw buffer work begins with `gl.bindVertexArray(null)` and puts back what was bound.
 - A change of level needs the same blend in the picture and in the shadow maps, or the shadow jumps.
 - Nothing disappears before it is about two pixels tall on a screen of 1080 lines.
+- More than 16 textures in one program shows as "VALIDATE_STATUS false" with an empty message, and whatever it draws is simply missing. `.cache/city/texunits.js` counts them.
+- A chain of smaller pictures made from an odd size drops whole rows of small lights. Sizes should be powers of two, or each step has to look at three pixels where the size is odd.
+- What is carried over from the last frame by direction must be looked up without this frame's jitter, or thin bright things shimmer.
+- A shadow sampler may not read a render target nobody has drawn into yet: initialise it first.
+- `THREE.AdditiveBlending` multiplies by alpha. Light that is added needs CustomBlending with One and One.
+- One random factor for a whole colour, never one per channel: that makes pink and green concrete.
+- Every n-th number of an evenly spread sequence stands in rows. Plants, tufts and stones that are chosen from such a list need a hash of their own.
 - "Not a number" in simulated state never goes away by itself and makes things half invisible. State has to heal, and poses are checked before they are drawn.
 
 ## Working here
@@ -51,4 +58,6 @@ The laser scan of 2023 is the truth for every place and size. Everything else is
 - Times measured while other sessions bake or draw are worth nothing. Compare two versions back to back.
 - The capture page does not draw by itself; ask it for frames (`sf.step(2, 1 / 60)`).
 - Workers have no `document`, copy whole buffers when a part of them is posted, and cannot send back functions.
+- A browser keeps the graphics memory of every page it ever showed. `shotd.mjs` starts a fresh one after six pages.
+- Windows' free commit memory looks full although the page file still grows. `heavy.mjs` counts that growth.
 - Leave other sessions' processes, browsers and files alone.
