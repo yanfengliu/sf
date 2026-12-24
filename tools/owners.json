@@ -14,14 +14,14 @@
     "tools/bake/markings.mjs", "tools/bake/paint.mjs", "tools/bake/glyphs.mjs", "tools/bake/roads.mjs", "tools/bake/curbs-new.mjs", "tools/bake/road-widths.mjs", "tools/bake/land.mjs", "tools/bake/sheet-ground.mjs", "tools/bake/far.mjs", "tools/bake/bay.mjs", "tools/bake/photos.mjs"
   ],
   "freeways": ["docs/work/freeways.md", "src/world/freeways/**", "tools/bake/freeways.mjs", "tools/bake/freeways/**"],
-  "buildings": ["docs/work/buildings.md", "src/world/buildings/**", "src/world/town/**", "tools/bake/buildings.mjs", "tools/bake/roofs.mjs", "tools/bake/city.mjs"],
+  "buildings": ["docs/work/buildings.md", "src/world/buildings/**", "src/world/town/**", "tools/bake/buildings.mjs", "tools/bake/roofs.mjs", "tools/bake/city.mjs", "tools/bake/shops.mjs", "tools/bake/houses/**"],
   "interiors": ["docs/work/interiors.md", "src/world/interiors/**", "src/world/assets/interiors.js", "tools/bake/interiors/**"],
   "plants": ["docs/work/plants.md", "src/world/assets/trees.js", "src/world/assets/trees/**", "src/world/assets/garden.js", "src/world/assets/garden/**", "src/world/foliage.js", "tools/bake/trees.mjs", "tools/bake/grown.mjs", "tools/bake/plants.mjs"],
   "things": [
     "docs/work/things.md",
     "src/world/objects.js", "src/world/decals.js", "src/world/kit.js", "src/world/town/parked.js",
     "src/world/assets/furniture.js", "src/world/assets/furniture/**", "src/world/assets/cars.js", "src/world/assets/cars/**", "src/world/assets/cablecar.js", "src/world/assets/cablecar/**",
-    "src/world/assets/waterfront.js", "src/world/assets/waterfront/**", "src/world/assets/landmarks.js", "src/world/assets/landmarks/**", "tools/bake/dress.mjs"
+    "src/world/assets/waterfront.js", "src/world/assets/waterfront/**", "src/world/assets/landmarks.js", "src/world/assets/landmarks/**", "tools/bake/dress.mjs", "src/world/things/**", "tools/bake/things.mjs"
   ],
   "people": ["src/world/assets/folk.js", "src/world/assets/folk/**", "src/world/clear.js", "src/world/clear.scan.js", "tools/bake/folk.mjs", "tools/bake/folk/**", "tools/peopletest.mjs", "tools/page/**", "docs/work/people.md"],
   "life": ["docs/work/life.md", "src/life/**", "src/world/life/**", "tools/bake/life/**", "tools/life/**"],
