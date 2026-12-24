@@ -1,0 +1,20 @@
+// What runs on the lines of the timetable: which kind of vehicle, from which yard, how many people work on it, what a ride costs, how to say it. The trips themselves are the operators' own (tools/bake/life/transit.mjs).
+// Which yard a line belongs to and which size of vehicle it gets is not in the timetable; both are typed in here from what is generally known about Muni and not checked line by line.
+export const TYPES = { // room: people a vehicle takes before nobody else gets in; crew: how many work on board; len: metres
+  small: { room: 42, seats: 26, crew: 1, len: 9.8 }, bus: { room: 62, seats: 32, crew: 1, len: 12.2 }, long: { room: 92, seats: 48, crew: 1, len: 18.3 }, coach: { room: 70, seats: 54, crew: 1, len: 13.7 },
+  metro: { room: 200, seats: 58, crew: 1, len: 23 }, historic: { room: 68, seats: 47, crew: 1, len: 14.6 }, cable: { room: 60, seats: 29, crew: 2, len: 8.4 }, cablelong: { room: 68, seats: 34, crew: 2, len: 9.2 },
+  bart: { room: 1100, seats: 460, crew: 1, len: 180 }, train: { room: 900, seats: 560, crew: 3, len: 180 }, ferry: { room: 400, seats: 380, crew: 5, len: 42 },
+};
+const W = 'Woods Division', K = 'Kirkland Division', P = 'Potrero Division', R = 'Presidio Division', F = 'Flynn Division', I = 'Islais Creek Division', G = 'Green Division', E = 'Muni Metro East', B = 'Cable Car Barn', C = 'Cameron Beach Yard';
+export const YARDS = [W, K, P, R, F, I, G, E, B, C];
+const T = { [W]: '7 9 12 15 18 23 25 29 43 44 48 54 55 57 58 66 91', [K]: '19 27 28 90 30X FBUS', [R]: '1 1X 2 5 6 24 31 45', [P]: '14L 22 30 33 49 14', [F]: '5R 14R 38 38R 714', [I]: '8 8AX 8BX 9R 28R KBUS NBUS TBUS LOWL NOWL', [G]: 'J K L M', [E]: 'N T', [B]: 'PH PM CA', [C]: 'F' };
+const SMALL = '35 36 37 39 52 56 67', LONG = new Set('5R 8 8AX 8BX 9R 14 14R 30 38 38R 49 714 KBUS NBUS TBUS'.split(' ')), RAIL = { J: 'metro', K: 'metro', L: 'metro', M: 'metro', N: 'metro', T: 'metro', F: 'historic', PH: 'cable', PM: 'cable', CA: 'cablelong' }, YARD = new Map(); for (const [y, l] of Object.entries(T)) for (const n of l.split(' ')) YARD.set(n, y); for (const n of SMALL.split(' ')) YARD.set(n, W);
+export const muniLine = n => ({ type: RAIL[n] ?? (SMALL.split(' ').includes(n) ? 'small' : LONG.has(n) ? 'long' : 'bus'), yard: YARD.get(n) ?? W });
+// Lines in words: 'the 30 bus', 'the Powell-Hyde cable car', 'the N streetcar', 'BART', 'the Larkspur ferry'
+const WORD = { PH: 'the Powell-Hyde cable car', PM: 'the Powell-Mason cable car', CA: 'the California Street cable car', F: 'the F streetcar', J: 'the J streetcar', K: 'the K streetcar', L: 'the L streetcar', M: 'the M streetcar', N: 'the N streetcar', T: 'the T streetcar', KBUS: 'the K bus', NBUS: 'the N bus', TBUS: 'the T bus', FBUS: 'the F bus', LOWL: 'the L owl bus', NOWL: 'the N owl bus' };
+export const lineWords = l => l.agency === 'muni' ? WORD[l.name] ?? `the ${l.name} bus` : l.type === 'bart' ? 'BART' : l.type === 'train' ? 'Caltrain' : l.type === 'ferry' ? (l.agency === 'treasureisland' ? 'the Treasure Island ferry' : `the ${l.name} ferry`) : l.agency === 'goldengate' ? `the Golden Gate bus ${l.name}` : l.agency === 'samtrans' ? `the SamTrans bus ${l.name}` : l.agency === 'actransit' ? `the ${l.name} bus over the bridge` : l.agency === 'presidio' ? 'the Presidio shuttle' : l.agency === 'parkshuttle' ? 'the park shuttle' : 'the Mission Bay shuttle';
+export const cornerWords = s => s.replace(/\s*\/.*$/, '').replace(/\b(St|Ave|Blvd|Dr|Rd|Way|Ln|Ct|Pl|Ter|Street|Avenue|Boulevard)\b\.?/g, '').replace(/^Metro | Station\b.*$| Caltrain.*$| BART.*$/g, '').replace(/\s*&\s*/g, ' and ').replace(/\s+/g, ' ').trim();
+// How much longer a way by car takes than in the middle of the day, by hour of the clock.
+const SLOW = [0.8, 0.78, 0.78, 0.78, 0.78, 0.8, 0.86, 1.0, 1.1, 1.03, 0.98, 1.0, 1.03, 1.02, 1.05, 1.12, 1.19, 1.2, 1.09, 0.97, 0.92, 0.88, 0.85, 0.82];
+export const slow = min => { const h = ((min / 60) % 24 + 24) % 24, i = Math.floor(h), f = h - i; return SLOW[i] * (1 - f) + SLOW[(i + 1) % 24] * f; };
+export const FARE = { muni: 285, cable: 900, bart: 240, transferMinutes: 120, senior: 140 }; // cents with a card; the cable car costs extra without a pass

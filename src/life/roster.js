@@ -21,18 +21,21 @@ function shifts(p, k, wd, whole) {
   }
   return out;
 }
+// Roles without which the door stays shut: who serves, and what the kind says besides.
+export const must = kind => { const k = KINDS[kind]; return new Set([k.serve.who ?? k.staff[0]?.[0], ...(k.must ?? [])]); };
 export function roster(p, seed = 1) {
-  const k = KINDS[p.kind]; if (!k.staff.length) return []; const size = p.size ?? 1, whole = (role, half, n) => { const v = n * size; return Math.floor(v + roll(seed, 'staff ' + role, p.id, half)); };
-  const q15 = m => Math.round(m / 15) * 15, byRole = new Map();
-  for (let wd = 0; wd < 7; wd++) for (const [role, from, to, n, name] of shifts(p, k, wd, whole)) { let l = byRole.get(role); if (!l) byRole.set(role, l = []); let s = l.find(s => s.name === name); if (!s) l.push(s = { name, left: new Array(7).fill(0), at: new Array(7).fill(null) }); s.left[wd] += n; s.at[wd] = [q15(from), q15(to)]; }
-  const out = []; for (const [role, slots] of byRole) {
+  const k = KINDS[p.kind]; if (!k.staff.length) return []; const size = Math.round((p.size ?? 1) * 100) / 100, need = must(p.kind), whole = (role, half, n) => { const v = n * size; return Math.floor(v + roll(seed, 'staff ' + role, p.id, half)); };
+  const q15 = m => Math.round(m / 15) * 15, core = new Map(), rest = new Map(), put = (map, role, name, wd, from, to, n) => { let l = map.get(role); if (!l) map.set(role, l = []); let s = l.find(s => s.name === name); if (!s) l.push(s = { name, left: new Array(7).fill(0), at: new Array(7).fill(null) }); s.left[wd] += n; s.at[wd] = [q15(from), q15(to)]; };
+  for (let wd = 0; wd < 7; wd++) for (const [role, from, to, n, name] of shifts(p, k, wd, whole)) { const c = need.has(role) ? 1 : 0; if (c) put(core, role, name, wd, from, to, 1); if (n > c) put(rest, role, name, wd, from, to, n - c); }
+  // First the few who keep the place open every hour, then the others.
+  const out = []; for (const [map, first] of [[core, true], [rest, false]]) for (const [role, slots] of map) {
     let from = Math.floor(roll(seed, 'days off', p.id, out.length) * 7); const sum = s => s.left.reduce((x, y) => x + y, 0);
-    // Each person takes the five days with the most left to do in one shift, two days off in a row where that works; what remains at the end goes together into part-time weeks.
+    // Each person takes the five days with the most left to do in one shift, two days off in a row where that works; what remains at the end goes together into part-time weeks. Where the days are short one person works six of them.
     for (;;) {
-      const s = slots.reduce((x, y) => sum(y) > sum(x) ? y : x); if (!sum(s)) break; const days = new Array(7).fill(null); let n = 0; const take = (s, d) => { days[d] = s.at[d]; s.left[d]--; n++; };
-      if (s.left.filter(v => v > 0).length <= 5) { for (let d = 0; d < 7; d++) if (s.left[d] > 0) take(s, d); } else { let best = 0, low = Infinity; for (let i = 0; i < 7; i++) { const d = (from + i) % 7, v = s.left[d] + s.left[(d + 1) % 7]; if (v < low) { low = v; best = d; } } for (let d = 0; d < 7; d++) if (d !== best && d !== (best + 1) % 7 && s.left[d] > 0) take(s, d); from = (best + 2) % 7; }
+      const s = slots.reduce((x, y) => sum(y) > sum(x) ? y : x); if (!sum(s)) break; const days = new Array(7).fill(null); let n = 0; const take = (s, d) => { days[d] = s.at[d]; s.left[d]--; n++; }, open = s.left.filter(v => v > 0).length;
+      if (open <= 5 || open === 6 && sum(s) === 6 && s.at.reduce((x, y) => x + (y ? y[1] - y[0] - 30 : 0), 0) <= 41 * 60) { for (let d = 0; d < 7; d++) if (s.left[d] > 0) take(s, d); } else { let best = 0, low = Infinity; for (let i = 0; i < 7; i++) { const d = (from + i) % 7, v = s.left[d] + s.left[(d + 1) % 7]; if (v < low) { low = v; best = d; } } for (let d = 0; d < 7; d++) if (d !== best && d !== (best + 1) % 7 && s.left[d] > 0) take(s, d); from = (best + 2) % 7; }
       for (const o of slots) if (o !== s && n < 4 && sum(o) < 5) for (let d = 0; d < 7 && n < 5; d++) { if (days[d] || o.left[d] < 1) continue; const before = days[(d + 6) % 7], after = days[(d + 1) % 7]; if (before && o.at[d][0] + 1440 - before[1] < 600 || after && after[0] + 1440 - o.at[d][1] < 600) continue; take(o, d); } // ten hours of rest between two shifts
-      out.push({ role, days, part: n < 4 });
+      out.push({ role, days, part: n < 4, core: first });
     }
   }
   return out;

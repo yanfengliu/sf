@@ -33,7 +33,7 @@ Read through `load()` of `tools/data/index.mjs`, turned into numbers by `tools/b
 | homes | every dwelling: building, floor area, bedrooms, year, tenure, rent | assessor's roll, building records |
 | places | shops, kitchens, hotels, offices, schools, parks, with kind, hours, seats | OpenStreetMap, business register, regions |
 | streets | walking and driving graph with length, climb, names, stairs | OpenStreetMap, city survey, laser heights; the `streets` graph once it exists |
-| timetable | lines, stops, first and last trip, minutes between trips by time of day, vehicles, yards | what the operators publish: `stops`, `lines`, `trips`. The exact timetables (GTFS) come with a licence that only the owner can accept, so they are not used; ferries have an open one |
+| `transit.bin` | 120 lines, 29,270 trips on a weekday without school, a Saturday and a Sunday, with vehicle blocks, running times, stops and tracks; stations of the region and the towns they serve | the operators' timetables as the State of California republishes them (Cal-ITP dataset, Creative Commons Attribution, meant for analysis and not for trip planners); exact stops and lines from the city |
 | rules | street cleaning, meters, permits, garbage days | city records |
 
 ## Who there is
@@ -102,7 +102,7 @@ Every household, firm, public office and the world outside has an account in cen
 
 ## Transit
 
-Vehicles run the published lines, stops, hours and frequencies: trips are spread evenly over each period, chained into the day of one vehicle that leaves its own yard in time for the first trip and goes back after the last. A real timetable can take the place of the spread one without a change here. Each has an operator, a cable car a gripman and a conductor, with shifts, reliefs and a way to work before the first bus. Delays come from traffic and from the number of people getting on. Riders wait at real stops, board while there is room, and get off at real stops. In a run for one sheet, riders who are not simulated are added as a load from published counts.
+Vehicles run the operators' own timetable: every trip of Muni, BART, Caltrain, the ferries and the neighbours' buses that touches the city, with the vehicle that runs it (`block`), on a weekday without school, a Saturday or a Sunday; public holidays run like a Sunday. Late buses stay late, nobody overtakes the one before, and about six in ten arrive between one minute early and four late, as Muni counts it. A vehicle's day is cut at ends of the line into pieces of three to five hours, two pieces with a break make a duty, and each duty has an operator from the line's yard, a cable car a gripman and a conductor, with a way to work before the first bus. Crews of BART, Caltrain, the ferries and other counties are not followed: they live outside. Riders wait at real stops, board while there is room, and get off at real stops. In a run for one sheet, riders who are not simulated are added as a load from published counts.
 
 ## Cars and parking
 
