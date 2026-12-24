@@ -1,0 +1,10 @@
+// Where the windows, doors, garage doors and shop fronts of a house are, for the rooms inside (../interiors/): exactly what the generator draws, also for the houses modelled by hand, since the parts themselves write it down while they are being built.
+// Every sheet of glass that parted.js can take away has its line here, so whoever puts real glass into each of them leaves no hole.
+// -> [{ kind, a, b, n, y0, y1, w, cover, seed, … }], in the record's own axes (u, v) and metres above its foot. From a to b the inside of the house lies on the left, n points out of the house; a and b lie where the glass or the leaf stands, not on the wall's face.
+//   window: frame, col (sash and its panes, colour of the sash, as in parts.js), room; cover: 0 nothing, 1 sheer, 2 drapes, 3 roller blind, 4 slats. over: 1: the light above a door or in the top of an arch
+//   garage
+//   door:   door: 'home' or 'shop'; floor: height of its sill; glass: 1: a leaf of glass in a frame (the frame stays when the glass goes); leaves: how many
+//   shop:   one stretch of show window; cover: 0 open to the eye, 4 slats, 5 shutter down, 6 papered over; open: 1: no glass at all, the front stands open; over: 1: the lights above the show windows or above the door, ribbed: 1: of ribbed glass
+// Everything that belongs to a shop carries unit (its number in the house; the window round the corner has the same), trade (a name of trades.js), name, lobby (1: the entrance of an office block or a hotel), floor (height of its floor), from and to (its party walls on the wall line) and line (the front in plan, with the recess of the door: the room begins behind it).
+import { build } from './house.js';
+export function openings(r) { const list = []; build(r, 1, list); return list; }

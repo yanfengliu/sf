@@ -1,5 +1,5 @@
 // Facade parts: windows, doors, garage doors, bays, fire escapes, balconies. Every part exists in a near version (lod 0) and a light one (lod 1) with the same layout.
-import { MAT, Face, bar, clamp, sweep } from './geo.js';
+import { MAT, Face, bar, clamp, note, sweep } from './geo.js';
 
 export const shade = (c, k) => c.map(v => clamp(Math.round(v * k), 0, 255));
 export const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
@@ -21,7 +21,7 @@ const pack332 = c => (c[0] >> 5) << 5 | (c[1] >> 5) << 2 | c[2] >> 6;
 /* op: { s0, s1, y0, y1, k, seed, cover, room } with k: dh (double hung), cas (casements), sl (slider), fx (fixed), tri (fixed centre with side sashes), arch
    w: { trim, trimCol, sashCol, depth, nx, ny, head, sill } */
 export function windowUnit(F, op, w, lod) {
-  const { s0, s1, y0, y1 } = op, g = F.g, r = w.depth, W = s1 - s0, H = y1 - y0, sd = op.seed; const col = w.sashCol;
+  const { s0, s1, y0, y1 } = op, g = F.g, r = w.depth, W = s1 - s0, H = y1 - y0, sd = op.seed; const col = w.sashCol; if (g.open) note(F, 'window', s0, s1, y0, y1, -r - 0.026, { cover: op.cover, room: op.room, seed: sd, frame: frameId(op, w), col });
   if (lod > 1) { const t = w.trim || 0, cs = (s0 + s1) / 2, cy = (y0 + y1) / 2, e = t ? t + 0.04 : 0; g.pen(MAT.WINDOW, w.trimCol, sd, op.cover | op.room << 3 | (t ? w.head > 1 ? 2 : 1 : 0) << 6, frameId(op, w), pack332(col)); F.front(s0 - e, s1 + e, y0 - (t || w.sill ? 0.07 : 0), y1 + (t ? t * 1.15 : 0), 0.015, (s, y) => [s - cs, y - cy, W / 2, H / 2]); return; }
   g.pen(w.revealMat ?? MAT.TRIM, w.revealCol || w.trimCol, sd); const ao = g.ao; g.ao = 0.82; F.reveal(s0, s1, y0, y1, -r - 0.05); g.ao = ao;
   if (w.trim) { // casing boards, sill and head
@@ -44,7 +44,7 @@ export const coverFor = (R, res = true) => { const x = R(); return res ? (x < 0.
 // ---- doors
 export function garageDoor(F, op, st, lod) {
   const { s0, s1, y0, y1 } = op, g = F.g, r = lod > 1 ? -0.015 : op.r ?? 0.22, cs = (s0 + s1) / 2, hw = (s1 - s0) / 2; if (lod < 2) { g.pen(st.baseMat, st.baseCol, op.seed); g.ao = 0.7; F.reveal(s0, s1, y0, y1, -r); g.ao = 1; }
-  const ys = op.floor ?? y0, cy = (ys + y1) / 2, hh = (y1 - ys) / 2; g.pen(MAT.GARAGE, st.garCol, op.seed, st.garKind); F.front(s0, s1, y0, y1, -r, (s, y) => [s - cs, y - cy, hw, hh]);
+  const ys = op.floor ?? y0; if (g.open) note(F, 'garage', s0, s1, ys, y1, -r, { seed: op.seed }); const cy = (ys + y1) / 2, hh = (y1 - ys) / 2; g.pen(MAT.GARAGE, st.garCol, op.seed, st.garKind); F.front(s0, s1, y0, y1, -r, (s, y) => [s - cs, y - cy, hw, hh]);
   if (!lod) { g.pen(MAT.TRIM, st.trimCol, op.seed); const t = 0.09; if (st.garTrim) { F.box(s0 - t, s0, y0, y1 + t, 0, 0.025, 'FLRT'); F.box(s1, s1 + t, y0, y1 + t, 0, 0.025, 'FLRT'); F.box(s0, s1, y1, y1 + t, 0, 0.025, 'FTB'); } g.pen(MAT.METAL, [70, 68, 64], op.seed); F.box(cs - 0.09, cs + 0.09, ys + 0.62, ys + 0.66, -r, -r + 0.035); }
 }
 function doorLeaf(F, s0, s1, y0, y1, d, col, seed, kind) { const cs = (s0 + s1) / 2, cy = (y0 + y1) / 2; F.g.pen(MAT.DOOR, col, seed, kind); F.front(s0, s1, y0, y1, d, (s, y) => [s - cs, y - cy, (s1 - s0) / 2, (y1 - y0) / 2]); }
@@ -54,7 +54,7 @@ export function entry(F, op, st, lod, R) {
   g.ao = 0.62; g.pen(st.porchMat ?? MAT.STUCCO, st.porchCol, sd); for (const [s, k] of [[s0, 1], [s1, -1]]) g.quad(P(s, y0, 0), P(s, y0, -r), P(s, y1, -r), P(s, y1, 0), [t[0] * k, 0, t[1] * k], [[0, y0, y0 - gnd, 2], [r, y0, y0 - gnd, 2], [r, y1, y1 - gnd, 2], [0, y1, y1 - gnd, 2]]);
   g.quad(P(s0, y1, 0), P(s1, y1, 0), P(s1, y1, -r), P(s0, y1, -r), [0, -1, 0], [[0, 0, 0, 0], [W, 0, 0, 0], [W, r, 0, 0], [0, r, 0, 0]]);
   const dw = Math.min(0.95, W - 0.16), dbl = op.doors > 1 && W > 1.75, dh = 2.08, top = Math.min(y1 - 0.06, floor + dh + 0.42); g.pen(st.porchMat ?? MAT.STUCCO, st.porchCol, sd); F.front(s0, s1, y0, y1, -r, (s, y) => [s, y, y - gnd, 2]); g.ao = 0.75;
-  const doors = dbl ? [cs - dw / 2 - 0.08, cs + dw / 2 + 0.08] : [cs]; for (const c of doors) { const a = c - dw / 2, b = c + dw / 2; g.pen(MAT.TRIM, st.trimCol, sd); F.box(a - 0.07, a, floor, top + 0.06, -r, -r + 0.05, 'FLR'); F.box(b, b + 0.07, floor, top + 0.06, -r, -r + 0.05, 'FLR'); F.box(a - 0.07, b + 0.07, top, top + 0.07, -r, -r + 0.05, 'FTB'); if (top - floor > dh + 0.18) { F.box(a, b, floor + dh, floor + dh + 0.06, -r, -r + 0.045, 'FTB'); pane(F, a, b, floor + dh + 0.06, top, -r + 0.012, { s0: a, s1: b, y0: floor + dh, y1: top, seed: sd, cover: 1, room: 1 }); } doorLeaf(F, a, b, floor, Math.min(top, floor + dh), -r + 0.014, st.doorCol, sd + (c > cs ? 7 : 0), st.doorKind); if (!lod) { g.pen(MAT.METAL, [150, 128, 80], sd); F.box(b - 0.09, b - 0.05, floor + 0.95, floor + 1.13, -r + 0.014, -r + 0.05); } }
+  const doors = dbl ? [cs - dw / 2 - 0.08, cs + dw / 2 + 0.08] : [cs]; for (const c of doors) { const a = c - dw / 2, b = c + dw / 2; if (g.open) note(F, 'door', a, b, floor, Math.min(top, floor + dh), -r, { door: 'home', floor, seed: sd + (c > cs ? 7 : 0) }); g.pen(MAT.TRIM, st.trimCol, sd); F.box(a - 0.07, a, floor, top + 0.06, -r, -r + 0.05, 'FLR'); F.box(b, b + 0.07, floor, top + 0.06, -r, -r + 0.05, 'FLR'); F.box(a - 0.07, b + 0.07, top, top + 0.07, -r, -r + 0.05, 'FTB'); if (top - floor > dh + 0.18) { if (g.open) note(F, 'window', a, b, floor + dh, top, -r + 0.012, { seed: sd, cover: 1, room: 1, frame: 0, col: st.trimCol, over: 1 }); F.box(a, b, floor + dh, floor + dh + 0.06, -r, -r + 0.045, 'FTB'); pane(F, a, b, floor + dh + 0.06, top, -r + 0.012, { s0: a, s1: b, y0: floor + dh, y1: top, seed: sd, cover: 1, room: 1 }); } doorLeaf(F, a, b, floor, Math.min(top, floor + dh), -r + 0.014, st.doorCol, sd + (c > cs ? 7 : 0), st.doorKind); if (!lod) { g.pen(MAT.METAL, [150, 128, 80], sd); F.box(b - 0.09, b - 0.05, floor + 0.95, floor + 1.13, -r + 0.014, -r + 0.05); } }
   // steps: treads run back into the recess
   const rise = floor - gnd, k = Math.max(1, Math.round(rise / 0.17)); g.pen(MAT.STONE, st.stepCol, sd, 9); g.ao = 0.85; if (rise > 0.2 && (r - 0.55) / k < 0.2) { // no room for them inside: a stoop in front of the wall
     F.box(s0, s1, gnd - 0.4, floor, -r, 0.02, 'FT'); for (let i = 0; i < k - 1; i++) F.box(s0 - 0.1, s1 + 0.1, gnd - 0.7, gnd + rise * (i + 1) / k, 0, 0.28 * (k - 1 - i) + 0.02, 'FLRT'); }

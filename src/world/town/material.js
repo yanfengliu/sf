@@ -2,6 +2,7 @@ import { gMaterial, FLAG } from '../../engine/materials.js';
 import * as THREE from 'three';
 import { naip, NAIP } from '../city.js';
 import { PIECE, FLAGS } from './massing.js';
+import { LAMP_HOME, LAMP_SHOP, LIGHTS } from '../buildings/lights.js';
 
 // Far houses. No vertex data at all: a corner's number says which piece of which house it belongs to, and both are read from two textures.
 // Everything drawn on the walls is measured exactly over the width of a pixel, so patterns fade to their true average with distance instead of shimmering.
@@ -29,12 +30,15 @@ void main() {
 }`;
 const FRAG = /* glsl */`
 ${NAIP}
+${LIGHTS}
 flat in uvec4 vC, vD, vE; flat in vec4 vF, vG, vL; flat in int vK; in vec2 vP;
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 vec3 rgb(uint c) { return lin(vec3(c & 255u, c >> 8 & 255u, c >> 16 & 255u) / 255.0); }
 // Share of a pixel of width w around x that is covered by a bar from a to b, and by a row of such bars repeating every P.
 float bar(float x, float a, float b, float w) { return sat((min(x + 0.5 * w, b) - max(x - 0.5 * w, a)) / w); }
 float row(float x, float P, float a, float b, float w) { vec2 X = vec2(x - 0.5 * w, x + 0.5 * w), f = floor(X / P), I = f * (b - a) + clamp(X - f * P, a, b); return (I.y - I.x) / w; }
+// Lamps behind windows that have run together in one pixel. Groups of 1, 4, 16 ... windows have a chance of their own to be lit and just so much light that the mean and the scatter of all the single lamps are kept, so a far street still twinkles and never gets brighter or darker.
+float lamps(vec2 id, float p, float l, vec2 salt) { float n = exp2(2.0 * l), q = p * n / (p * n + 1.0 - p); return step(hash22(floor(id / exp2(l)) * vec2(3.1, 1.7) + salt + l * 17.0).x, q) * p / q; }
 bool has(uint f, int b) { return (f & uint(b)) != 0u; }
 void main() {
   vec3 N = normalize(vN); vec2 p = vP, gx = dFdx(p), gy = dFdy(p), w = max(vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))), 1e-3), wx = dFdx(vWorld.xz), wy = dFdy(vWorld.xz); float s1 = float(vC.y >> 24) / 255.0, s2 = float(vC.w >> 24) / 255.0;
@@ -50,11 +54,11 @@ void main() {
   float G = vF.x, fh = vF.y, ww = vF.z, wh = vF.w, sill = vG.x, gap = vG.y, gf = vG.z, nf = vG.w, L = vL.x, top = vL.z, y = p.y, yy = y - G, x = p.x, fk = floor(yy / fh);
   // Sunlight along the wall: how far something that stands out by one metre throws its shade down and sideways.
   vec3 T = vec3(-N.z, 0.0, N.x); float sn = dot(uSunDir, N), dn = sn > 0.03 ? min(uSunDir.y / sn, 5.0) : 0.0, dt = sn > 0.03 ? clamp(-dot(uSunDir, T) / sn, -4.0, 4.0) : 0.0, shade = 0.0; bool lit = sn > 0.03;
-  float storeys = bar(yy, 0.0, nf * fh, w.y), cols = 0.0, frames = 0.0, slant = 0.0, prob = 1.0, tw = float(vD.y >> 24) / 255.0, cell = L, colId = 0.0; vec3 trim = rgb(vD.x), sash = rgb(vD.y); bool bays = false;
+  float storeys = bar(yy, 0.0, nf * fh, w.y), cols = 0.0, frames = 0.0, slant = 0.0, prob = 1.0, tw = float(vD.y >> 24) / 255.0, cell = L, colId = 0.0; vec3 trim = rgb(vD.x), sash = rgb(vD.y); bool bays = false; float shop = 0.0;
   if (!front) { ww = old ? 0.78 : min(1.5, ww); wh = old ? 1.5 : min(1.4, wh); sill = max(0.8, sill); bool open = vK == ${PIECE.REAR}; gap = open ? 1.35 : 3.4; prob = open ? 0.86 : 0.5; if (nf > 5.5) { ww = vF.z; wh = vF.w; sill = vG.x; gap = max(1.6, vG.y * 1.3); prob = 0.94; } if (has(flags, ${FLAGS.CURTAIN})) { ww = vF.z; wh = vF.w; sill = vG.x; gap = vG.y; prob = 1.0; } if (has(flags, ${FLAGS.SHED})) { ww = 1.6; gap = 7.0; prob = 0.4; } }
   wh = min(wh, fh - 0.28 - sill); float m = front ? 0.34 : nf > 5.5 ? 0.7 : 0.5, use = L - 2.0 * m;
   if (front && has(flags, ${FLAGS.BAY}) && L > 5.2) { // slanted bays hung from the first floor up
-    bays = true; float nb = max(1.0, floor(L / 6.4 + 0.5)), M = L / nb, bw = clamp(M * 0.44, 2.5, 3.6), k = style == 1 ? 0.30 : 0.62, i = clamp(floor(x / M), 0.0, nb - 1.0), cx = M * (nb < 1.5 && L < 9.0 ? (main && vE.z != 0u ? (unpackHalf2x16(vE.z).x > 0.5 * L ? 0.64 : 0.36) : s2 < 0.5 ? 0.36 : 0.64) : 0.5), d = x - i * M - cx, a = 0.5 * bw, f = a - k;
+    bays = true; float nb = max(1.0, floor(L / 6.4 + 0.5)), M = L / nb, bw = clamp(M * 0.44, 2.5, 3.6), k = style == 1 ? 0.30 : 0.62, i = clamp(floor(x / M), 0.0, nb - 1.0), cx = M * (nb < 1.5 && L < 9.0 ? (main && vE.z != 0u && !has(flags, ${FLAGS.SHOP}) ? (unpackHalf2x16(vE.z).x > 0.5 * L ? 0.64 : 0.36) : s2 < 0.5 ? 0.36 : 0.64) : 0.5), d = x - i * M - cx, a = 0.5 * bw, f = a - k;
     cell = M; colId = i * 7.0 + floor(d / 1.1 + 3.0); float o = min(ww, 2.0 * f - 0.3) * 0.5, r0 = cx - a, r1 = M - cx - a, q = f > 0.95 ? 0.5 * f : 0.0; if (q > 0.0) o = min(o, f - 0.22 - q * 0.0) * 0.62; 
     #define COLS(e) ((q > 0.0 ? bar(d, q - o - e, q + o + e, w.x) + bar(d, -q - o - e, -q + o + e, w.x) : bar(d, -o - e, o + e, w.x)) + bar(d, f + 0.09 - e * 0.5, a - 0.10 + e * 0.5, w.x) + bar(d, -a + 0.10 - e * 0.5, -f - 0.09 + e * 0.5, w.x) + (r1 > 1.5 ? bar(d, a + 0.5 * r1 - 0.5 * min(ww, r1 - 0.6) - e, a + 0.5 * r1 + 0.5 * min(ww, r1 - 0.6) + e, w.x) : 0.0) + (r0 > 1.5 ? bar(d, -a - 0.5 * r0 - 0.5 * min(ww, r0 - 0.6) - e, -a - 0.5 * r0 + 0.5 * min(ww, r0 - 0.6) + e, w.x) : 0.0))
     cols = COLS(0.0); frames = COLS(tw); slant = (bar(d, f, a, w.x) - bar(d, -a, -f, w.x)) * bar(yy, 0.0, top - G, w.y); float inBay = bar(d, -a, a, w.x), over = bar(yy, 0.0, top - G, w.y);
@@ -72,8 +76,11 @@ void main() {
 
   if (front && y < G + w.y) { // the street floor: garage doors, entrances, shop fronts
     float g = y - gf, gh = G - gf, under = bar(yy, -90.0, 0.0, w.y);
-    if (has(flags, ${FLAGS.SHOP}) && gh > 2.6) { float P = clamp(L / max(1.0, floor(L / 4.6 + 0.5)), 2.0, 9.0), id = floor(x / P); vec2 r = hash22(vec2(id + s1 * 77.0, s2 * 19.0)); float a = row(x, P, 0.25, P - 0.25, w.x) * under, gl = a * bar(g, 0.45, gh - 1.0, w.y), sg = a * bar(g, gh - 0.85, gh - 0.2, w.y); vec3 hue = r.x < 0.3 ? vec3(0.32, 0.05, 0.04) : r.x < 0.5 ? vec3(0.04, 0.09, 0.22) : r.x < 0.62 ? vec3(0.05, 0.16, 0.09) : r.x < 0.75 ? vec3(0.5, 0.36, 0.08) : r.x < 0.9 ? vec3(0.03) : vec3(0.6);
-      c = mix(c, vec3(0.05, 0.05, 0.048) + 0.10 * r.y * (1.0 - near), gl); win = max(win, gl); c = mix(c, hue, sg * step(0.35, r.y)); if (r.y > 0.62) { float aw = a * bar(g, gh - 1.75, gh - 0.95, w.y); c = mix(c, hue, aw); win *= 1.0 - aw; if (lit) shade = max(shade * (1.0 - aw), a * bar(g, gh - 1.75 - dn, gh - 1.75, w.y)); } }
+    if (has(flags, ${FLAGS.SHOP})) { if (main && gh > 2.6 && (vE.z >> 30 | vE.w >> 30) != 0u) { // shops in their real order: base, glass, sign or awning in the colours of the near version
+      float n = max(1.0, floor(L / (float(vE.y >> 24) * 0.1) + 0.5)), P = L / n, i = clamp(floor(x / P), 0.0, n - 1.0); uint c0 = vE.z >> 30 | (vE.w >> 30) << 2; int j = c0 > 0u ? int(uint(i) % c0) : 0; uint u = (j < 3 ? vE.z >> uint(j * 10) : vE.w >> uint(j * 10 - 30)) & 1023u; int kind = int(u >> 8); vec3 sg = lin(vec3(u >> 5 & 7u, u >> 2 & 7u, u & 3u) / vec3(7.0, 7.0, 3.0)); vec2 r = hash22(vec2(i + s1 * 77.0, s2 * 19.0));
+      float e = row(x, P, 0.20, P - 0.20, w.x) * under, gl = e * bar(g, 0.52, gh - 0.95, w.y), lo = e * bar(g, -1.5, 0.52, w.y), post = row(x, P / max(1.0, floor(P / 1.6 + 0.5)), 0.0, 0.07, w.x); vec3 frame = r.x < 0.5 ? vec3(0.03, 0.035, 0.03) : r.x < 0.75 ? vec3(0.36, 0.35, 0.32) : vec3(0.10, 0.07, 0.05);
+      c = mix(c, mix(frame, vec3(0.10, 0.09, 0.08), r.y), lo); c = mix(c, mix(vec3(0.060, 0.055, 0.050), frame, 0.10 + 0.5 * post), gl); shop = gl; win = max(win * (1.0 - e), gl); if (kind == 1 || kind == 2) c = mix(c, sg, e * bar(g, gh - 0.86, gh - 0.25, w.y));
+      if (kind > 1) { float a0 = kind == 3 ? max(2.22, gh - 1.62) : max(2.2, gh - 1.85), a1 = kind == 3 ? gh - 0.25 : gh - 0.88, aw = e * bar(g, a0, a1, w.y); c = mix(c, sg * (kind == 2 ? 1.15 : 1.0), aw); win *= 1.0 - aw; shop *= 1.0 - aw; if (lit) shade = max(shade * (1.0 - aw), e * bar(g, a0 - 0.95 * dn, a0, w.y)); } } }
     else if (main) { vec4 q = vec4(unpackHalf2x16(vE.z), unpackHalf2x16(vE.w)); float hi = min(2.2, gh - 0.2); vec3 door = rgb(vC.w); for (int i = 0; i < 2; i++) { vec2 z = i == 0 ? q.xy : q.zw; if (z.y < 0.5) continue; float a = bar(x, z.x - 0.5 * z.y, z.x + 0.5 * z.y, w.x) * under, b = a * bar(g, -2.0, hi, w.y); c = mix(c, door * (1.0 - 0.25 * row(g, 0.55, 0.0, 0.03, w.y)), b); if (lit) shade = max(shade, a * bar(g, hi - 0.28 * dn, hi, w.y)); }
       float e = q.x > 0.5 * L ? 1.1 : L - 1.1; if (L > 4.4 && gh > 1.0) { float b = bar(x, e - 0.62, e + 0.62, w.x) * bar(g, -1.0, 2.55, w.y); c = mix(c, mix(wall * 0.45, vec3(0.05, 0.035, 0.028), 0.5), b); shade = max(shade, b * 0.75); win *= 1.0 - b; } }
     if (old && gh > 1.6) { float b = bar(yy, -0.16, 0.10, w.y); c = mix(c, trim, b); if (lit) shade = max(shade, bar(yy, -0.16 - 0.10 * dn, -0.16, w.y)); } }
@@ -81,6 +88,8 @@ void main() {
   float d = top - y; if (front && vD.z == 0u) { // cornice and the shade below it
     float bh = crown == 0 ? 0.13 : crown == 1 ? 0.15 : crown == 2 ? 0.18 : crown < 5 ? 0.36 : crown == 7 ? 0.62 : crown == 8 ? 1.75 : 0.80, pr = crown == 0 ? 0.03 : crown == 1 ? 0.06 : crown == 2 ? 0.62 : crown < 5 ? 0.20 : crown == 7 ? 0.44 : crown == 8 ? 0.1 : 0.54, a = bar(d, 0.0, bh, w.y); vec3 cc = rgb(vC.z); if (crown > 4 && crown < 7) cc *= 1.0 - 0.45 * bar(d, 0.30, 0.42, w.y); c = mix(c, cc, a); win *= 1.0 - a; shade *= 1.0 - a; if (lit) shade = max(shade, bar(d, bh, bh + pr * dn, w.y)); }
   else c = mix(c, rgb(vC.z) * 0.85, bar(d, 0.0, 0.10, w.y));
+  if (uNight > 0.0) { // lamps behind the windows: single ones up close, their share of all from afar
+    vec2 salt = vec2(s2 * 53.0, s1 * 171.0); float size = clamp(log2(1.3 * max(w.x / clamp(cell, 0.8, 6.0), w.y / max(fh, 1.0))), 0.0, 9.0), some = homesLit(), on = shop > 0.02 ? shop * shopsLit() : win * mix(lamps(vec2(colId, fk), some, floor(size), salt), lamps(vec2(colId, fk), some, floor(size) + 1.0, salt), smoothstep(0.2, 0.8, fract(size))); float at = 0.35 * ${LAMP_HOME}; vec3 warm = shop > 0.02 ? vec3(0.17, 0.145, 0.11) : 0.16 * mix(vec3(1.62, 1.24, 0.80), lampOf(hash22(vec2(fk * 5.3 + s2 * 91.0, colId * 7.7 + s1 * 37.0)).x), near); writeG(mix(min(c, vec3(0.85)), warm, sat(on * 2.5)), N, 0.8, 0.0, 0.0, uNight * (shop > 0.02 ? ${LAMP_SHOP} : at) * on, 1.0); return; }
   bool glass = win > 0.5 && near > 0.35; writeG(min(c, vec3(0.85)), N, glass ? 0.05 : mix(0.88, 0.45, win), 0.0, glass ? ${FLAG.GLASS}.0 : ${FLAG.SHADED}.0, glass ? mix(0.9, 0.15, shade) : 1.0 - 0.94 * shade, 1.0);
 }`;
 export const townMaterial = () => gMaterial({ name: 'town', side: THREE.DoubleSide, vert: VERT, frag: FRAG, uniforms: { ...naip, ...town } });

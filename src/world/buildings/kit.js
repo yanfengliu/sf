@@ -1,8 +1,11 @@
 // Tools for houses modelled one by one from photographs. Plan positions are in the record's own axes (u east along the street, v south),
 // heights are metres above the sea. A face runs with its outside on the right: west to east for a north wall, north to south for an east wall.
 import earcut from 'earcut';
-import { Face, Geo, MAT, bar, clamp, rng, sweep } from './geo.js';
+import { Face, Geo, MAT, bar, clamp, note, rng, sweep } from './geo.js';
 import { shade as dim, windowUnit } from './parts.js';
+import { dress } from './shops.js';
+import { measure, shopFront } from './front.js';
+import { column, write } from './type/text.js';
 
 export const hex = v => [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)];
 const col = c => (typeof c === 'string' ? hex(c) : c);
@@ -19,7 +22,7 @@ export class Kit {
   // ---- walls
   // top: height, or [[s, y] …]. holes: made by win(), door() … ; opt: mat, col, low (ground height for the dirt line)
   wall(a, b, yb, top, holes = [], opt = {}) {
-    const F = this.face(a, b), pts = Array.isArray(top) ? top.map(p => [p[0], this.y(p[1])]) : this.y(top), hs = holes.map(h => ({ ...h, y0: this.y(h.y0), y1: this.y(h.y1), ...(h.spring !== undefined ? { spring: this.y(h.spring) } : {}) }));
+    const F = this.face(a, b), pts = Array.isArray(top) ? top.map(p => [p[0], this.y(p[1])]) : this.y(top), hs = holes.map(h => h.t === 'shop' ? this.front(F, h, yb, opt) : { ...h, y0: this.y(h.y0), y1: this.y(h.y1), ...(h.spring !== undefined ? { spring: this.y(h.spring) } : {}) }).filter(Boolean);
     const lo = Array.isArray(pts) ? Math.min(...pts.map(p => p[1])) : pts, mat = opt.mat ?? this.wallMat, c = col(opt.col ?? this.wallCol); this.pen(mat, c, this.sd, opt.board || 1); F.wall(0, F.L, this.y(yb), pts, this.lod > 1 ? hs.filter(h => h.cut) : hs, { gnd: this.y(opt.low ?? yb), cap: lo });
     for (const h of hs) this.fill(F, h, mat, c, opt.board || 1); return F;
   }
@@ -34,11 +37,18 @@ export class Kit {
   win(s0, s1, y0, y1, o = {}) { return { t: 'win', s0, s1, y0, y1, n: 1, nx: 1, ny: 1, trim: 0.09, depth: 0.1, seed: Math.floor(this.R() * 256), cover: o.cover ?? [0, 1, 2, 3, 4][Math.floor(this.R() * 5)], room: Math.floor(this.R() * 6), ...o }; }
   door(s0, s1, y0, y1, o = {}) { return { t: 'door', s0, s1, y0, y1, depth: 0.18, seed: Math.floor(this.R() * 256), cut: true, ...o }; }
   garage(s0, s1, y0, y1, o = {}) { return { t: 'garage', s0, s1, y0, y1, depth: 0.16, seed: Math.floor(this.R() * 256), kind: 1, ...o }; }
+  // A shop front from s0 to s1, for the holes of wall(). top: how high its sign may reach, o: { name, zh, trade, no, street, look }, the words of docs/work/buildings.md, "Shops by hand". The wall's opt.ground(s) says how high the ground lies along it, else opt.low.
+  shop(s0, s1, top, o = {}) { return { t: 'shop', s0, s1, top, o }; }
+  front(F, h, yb, opt) { const lo = s => this.y(opt.ground ? opt.ground(s) : opt.low ?? yb), u = { name: '', trade: 'shop', ...h.o, han: h.o.zh ?? '', unit: h.o.unit ?? (this.units = (this.units ?? -1) + 1), s0: h.s0, s1: h.s1 }, st = { year: h.o.year ?? 1912, baseMat: opt.mat ?? this.wallMat, baseCol: col(opt.col ?? this.wallCol) }; u.d = dress(u, { r: this.r, st, i: Math.round(h.s0 * 7) }); u.m = measure(u, u.d, lo, this.y(h.top)); return u.m && { t: 'shop', s0: u.m.a, s1: u.m.b, y0: u.m.y0, y1: u.m.y1, u, st, env: { lo, over: () => false, free: this.y(h.free ?? h.top + 2.6) } }; }
+  // Lettering on a wall: s is its middle (align 'l', 'r': its left or right end as the reader sees it), y the foot of the letters, cap their height. o: { face, col, on, how: 'paint' | 'cut' | 'neon' | 'gold' | 'line' | 'glow', track, max, d, light }, faces and more: type/faces.js, type/text.js.
+  letters(F, text, s, y, cap, o = {}) { if (this.lod > 1) return 0; return write(F, text, { face: 'sans', ...o, s, y: this.y(y), cap, col: col(o.col ?? '1E1E1E'), on: col(o.on ?? this.wallCol) }); }
+  upright(F, text, s, y1, size, o = {}) { if (this.lod > 1) return; column(F, text, { face: 'kai', ...o, s, y1: this.y(y1), size, col: col(o.col ?? 'B02A20'), on: col(o.on ?? this.wallCol) }); }
   hole(s0, s1, y0, y1, o = {}) { return { t: 'dark', s0, s1, y0, y1, depth: 1.2, seed: 1, cut: true, ...o }; }
 
   fill(F, h, mat, wc, board) {
     const g = this.g, L = this.lod, { s0, s1, y0, y1 } = h, W = s1 - s0, cs = (s0 + s1) / 2, tc = col(h.trimCol ?? this.trimCol), sc = col(h.sashCol ?? h.trimCol ?? this.trimCol), r = h.depth;
-    if (h.t === 'none') return;
+    if (h.t === 'none') return; if (h.t === 'shop') { shopFront(F, h.u, h.st, L, h.env); return; }
+    if (g.open && (L < 2 || h.t !== 'win') && h.t !== 'dark') { const top = h.t !== 'garage' && h.spring !== undefined ? h.spring : y1, win = h.t === 'win', light = (v0, k, cover) => note(F, 'window', s0, s1, v0, y1, k, { seed: h.seed, cover, room: h.room ?? 1, col: sc, frame: 0, over: 1 }); if (h.t === 'door' && !h.glass && top < y1) light(top, -r + 0.01, 1); if (win && h.arch && h.fan !== 'panel') light(top, -r - 0.026, 0); note(F, win ? 'window' : h.t, s0, s1, y0, top, win || h.glass ? -r - 0.026 : -r, { seed: h.seed, cover: h.t === 'win' ? h.cover : 0, ...(h.t === 'win' ? { room: h.room, col: sc, frame: 0 } : h.t === 'door' ? { door: 'home', floor: y0, ...(h.glass ? { glass: 1 } : {}) } : {}) }); }
     if (h.t === 'dark') { const dc = col(h.col ?? shade(wc, 0.8)); g.ao = 0.6; this.pen(h.mat ?? mat, dc, h.seed, board); F.reveal(s0, s1, y0, y1, -r); g.ao = 0.4; F.front(s0, s1, y0, y1, -r); g.ao = 1; return; }
     if (h.t === 'garage') { if (L < 2) { this.pen(mat, wc, h.seed, board); g.ao = 0.7; F.reveal(s0, s1, y0, y1, -r); g.ao = 1; } this.pen(MAT.GARAGE, h.col ?? 'ECEAE4', h.seed, h.kind); F.front(s0, s1, y0, y1, L > 1 ? 0.015 : -r, (s, y) => [s - cs, y - (y0 + y1) / 2, W / 2, (y1 - y0) / 2]); if (h.trim) this.casing(F, h, tc); return; }
     if (h.t === 'door') { if (L < 2) { this.pen(mat, h.revealCol ?? wc, h.seed, board); g.ao = 0.7; F.reveal(s0, s1, y0, y1, -r); g.ao = 1; } const top = h.spring ?? y1; if (h.glass) this.panes(F, { ...h, n: h.n ?? 1, nx: h.nx ?? 2, ny: h.ny ?? 5 }, -r, col(h.col)); else { this.pen(MAT.DOOR, h.col ?? '3A2C24', h.seed, h.kind ?? 0); const n = h.n ?? 1; for (let i = 0; i < n; i++) { const a = s0 + W * i / n, b = s0 + W * (i + 1) / n, m = (a + b) / 2; F.front(a, b, y0, top, -r, (s, y) => [s - m, y - (y0 + top) / 2, (b - a) / 2, (top - y0) / 2]); } if (top < y1) { this.pen(MAT.GLASS, [30, 34, 38], h.seed, 1, 1); F.front(s0, s1, top, y1, -r + 0.01, (s, y) => [s - cs, y - (top + y1) / 2, W / 2, (y1 - top) / 2]); } } if (h.arch) this.arch(F, h, mat, wc, board, tc); else if (h.trim) this.casing(F, h, tc); return; }

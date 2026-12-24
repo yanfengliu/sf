@@ -1,10 +1,13 @@
 // Geometry builder for buildings. No three.js here: this also runs in a worker and in Node.
 // Building space is (u, y, v): u and v lie in plan along the building's own axes, y is up. A facade frame adds (s, y, d): along the wall, up, and out of it.
-export const MAT = { STUCCO: 0, SIDING: 1, SHINGLE: 2, BRICK: 3, CONCRETE: 4, TRIM: 5, METAL: 6, GLASS: 7, DOOR: 8, GARAGE: 9, GRAVEL: 10, MEMBRANE: 11, ROOF_SHINGLE: 12, ROOF_TILE: 13, STONE: 14, WOOD: 15, DARK: 16, PANE: 17, LAMP: 18, NUMBER: 19, SCREEN: 20, LEAF: 21, WINDOW: 22, BARS: 23 };
+export const MAT = { STUCCO: 0, SIDING: 1, SHINGLE: 2, BRICK: 3, CONCRETE: 4, TRIM: 5, METAL: 6, GLASS: 7, DOOR: 8, GARAGE: 9, GRAVEL: 10, MEMBRANE: 11, ROOF_SHINGLE: 12, ROOF_TILE: 13, STONE: 14, WOOD: 15, DARK: 16, PANE: 17, LAMP: 18, NUMBER: 19, SCREEN: 20, LEAF: 21, WINDOW: 22, BARS: 23, LETTER: 24, TILE: 25, CLOTH: 26, GOODS: 27, SHOP: 28, SIGN: 29, NEON: 30 };
 
 const grow = (a, n) => { const b = new a.constructor(Math.max(n, a.length * 2)); b.set(a); return b; };
+// While somebody asks for the openings of a house (openings.js), every new Geo carries the list they go into.
+export const opens = { list: null };
+export function note(F, kind, s0, s1, y0, y1, d, more) { const a = F.p(s0, 0, d), b = F.p(s1, 0, d); F.g.open.push({ kind, a: [a[0], a[2]], b: [b[0], b[2]], n: [F.n[0], F.n[1]], y0, y1, w: s1 - s0, cover: 0, ...more, seed: more.seed & 255 }); }
 export class Geo {
-  constructor() { this.n = 0; this.m = 0; this.pos = new Float32Array(6144); this.nor = new Int8Array(8192); this.col = new Uint8Array(8192); this.uv = new Int16Array(8192); this.sd = new Uint8Array(8192); this.idx = new Uint32Array(12288); this.c = [200, 200, 200]; this.mat = 0; this.s = [0, 0, 0, 0]; this.ao = 1; }
+  constructor() { this.open = opens.list; this.n = 0; this.m = 0; this.pos = new Float32Array(6144); this.nor = new Int8Array(8192); this.col = new Uint8Array(8192); this.uv = new Int16Array(8192); this.sd = new Uint8Array(8192); this.idx = new Uint32Array(12288); this.c = [200, 200, 200]; this.mat = 0; this.s = [0, 0, 0, 0]; this.ao = 1; }
   // Set colour, material and the four free bytes for everything that follows.
   pen(mat, col, s0 = 0, s1 = 0, s2 = 0, s3 = 0) { this.mat = mat; if (col) this.c = col; this.s[0] = s0; this.s[1] = s1; this.s[2] = s2; this.s[3] = s3; return this; }
   v(x, y, z, nx, ny, nz, a = 0, b = 0, c = 0, d = 0) {
