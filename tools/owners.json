@@ -1,0 +1,26 @@
+{
+  "about": "One owner per file. The longest pattern that fits a path wins; regions/<name>/ belongs to the session region:<name>. Read by tools/own.mjs and tools/desk.mjs. Only the lead changes this table.",
+  "number": { "lead": 0, "engine": 1, "streets": 2, "buildings": 3, "interiors": 4, "plants": 5, "things": 6, "people": 7, "life": 8, "data": 9 },
+  "frozen": ["tools/build/**"],
+  "lead": ["**"],
+  "engine": [
+    "src/engine/**", "src/app/pacer.js", "src/world/assets.js", "src/world/water.js", "src/world/flat.js",
+    "tools/lab/**", "tools/skylab.mjs", "tools/flicker.mjs", "tools/poptest.mjs", "tools/swaptest.mjs", "tools/shaders.mjs"
+  ],
+  "streets": [
+    "src/world/streets.js", "src/world/surfaces.js", "src/world/terrain.js", "src/world/city.js", "src/world/heights.js", "src/world/photos.js", "src/world/photos.card.js", "src/world/bay.js", "src/world/shores.js",
+    "tools/bake/layout.mjs", "tools/bake/curbs.mjs", "tools/bake/setback.mjs", "tools/bake/bankwall.mjs", "tools/bake/surface.mjs", "tools/bake/streets.mjs", "tools/bake/drape.mjs", "tools/bake/ground.mjs", "tools/bake/tone.mjs",
+    "tools/bake/markings.mjs", "tools/bake/paint.mjs", "tools/bake/glyphs.mjs", "tools/bake/roads.mjs", "tools/bake/land.mjs", "tools/bake/far.mjs", "tools/bake/bay.mjs", "tools/bake/photos.mjs"
+  ],
+  "buildings": ["src/world/buildings/**", "src/world/town/**", "tools/bake/buildings.mjs", "tools/bake/roofs.mjs", "tools/bake/city.mjs"],
+  "interiors": ["src/world/interiors/**", "tools/bake/interiors/**"],
+  "plants": ["src/world/assets/trees.js", "src/world/assets/trees/**", "src/world/assets/garden.js", "src/world/assets/garden/**", "src/world/foliage.js", "tools/bake/trees.mjs", "tools/bake/grown.mjs", "tools/bake/plants.mjs"],
+  "things": [
+    "src/world/objects.js", "src/world/decals.js", "src/world/kit.js", "src/world/town/parked.js",
+    "src/world/assets/furniture.js", "src/world/assets/furniture/**", "src/world/assets/cars.js", "src/world/assets/cars/**", "src/world/assets/cablecar.js", "src/world/assets/cablecar/**",
+    "src/world/assets/waterfront.js", "src/world/assets/waterfront/**", "src/world/assets/landmarks.js", "src/world/assets/landmarks/**", "tools/bake/dress.mjs"
+  ],
+  "people": ["src/world/assets/folk.js", "src/world/assets/folk/**", "src/world/clear.js", "src/world/clear.scan.js", "tools/bake/folk.mjs", "tools/bake/folk/**", "tools/peopletest.mjs", "tools/page/**", "docs/work/people.md"],
+  "life": ["src/life/**", "src/world/life/**", "tools/bake/life/**", "tools/life/**"],
+  "data": ["tools/data/**"]
+}

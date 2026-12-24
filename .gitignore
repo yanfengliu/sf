@@ -157,5 +157,5 @@ vite.config.ts.timestamp-*
 .nx/migrate-runs
 
 # Downloaded source data and the binaries built from it
-data/
-public/world/
+/data/
+/public/world/

@@ -1,0 +1,49 @@
+// Many sessions work in this one folder, on main, at the same time. Each file has exactly one owner (owners.json), and nobody edits or commits another owner's files.
+//   node tools/own.mjs who <path> ...            whose files these are
+//   node tools/own.mjs mine <role>               what has changed: yours, and what others have open
+//   node tools/own.mjs commit <role> "title" ["more text" ...]     commits all your changed files and nothing else
+//   node tools/own.mjs check                     the table itself: every pattern still fits something, no two owners tie
+// A role is a name of owners.json (engine, streets, life ...) or region:<name>, which owns regions/<name>/.
+import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const TABLE = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/owners.json'), 'utf8')), { about, number, ...LISTS } = TABLE; void about;
+const RULES = Object.entries(LISTS).flatMap(([who, list]) => list.map(p => ({ who, p, bare: p.replace(/\*/g, '').length + (p.includes('*') ? 0 : 1000), re: new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0001').replace(/\*/g, '[^/]*').replace(/\u0001/g, '.*') + '$') })));
+export const owner = file => { const f = file.replaceAll('\\', '/'), r = /^regions\/([a-z0-9-]+)\//.exec(f); if (r) return 'region:' + r[1]; let best = null; for (const q of RULES) if (q.re.test(f) && (!best || q.bare > best.bare)) best = q; return best.who; };
+export const roles = () => [...Object.keys(number), ...(fs.existsSync(path.join(ROOT, 'regions')) ? fs.readdirSync(path.join(ROOT, 'regions'), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => 'region:' + d.name) : [])];
+export const numberOf = role => number[role] ?? 20 + roles().filter(r => r.startsWith('region:')).indexOf(role);
+export const git = (...a) => execFileSync('git', ['-c', 'core.safecrlf=false', '-c', 'core.quotepath=false', ...a], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e9, stdio: ['ignore', 'pipe', 'pipe'] });
+// [state, path] of everything that differs from the last commit; a renamed file counts as one gone and one new
+export const changed = () => git('status', '--porcelain', '--no-renames', '-uall').split('\n').filter(Boolean).map(l => [l.slice(0, 2).trim(), l.slice(3).replace(/^"|"$/g, '')]);
+const known = role => { if (!roles().includes(role)) { console.error(`no such role: ${role}. There are ${roles().join(', ')}`); process.exit(2); } return role; };
+const wait = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+// One at a time through git's index: the lock is a folder, which only one process can make.
+export function alone(name, f) {
+  const dir = path.join(ROOT, '.cache/locks', name); fs.mkdirSync(path.dirname(dir), { recursive: true });
+  for (let i = 0; ; i++) { try { fs.mkdirSync(dir); break; } catch (e) { if (e.code !== 'EEXIST') throw e; const age = Date.now() - (fs.statSync(dir, { throwIfNoEntry: false })?.mtimeMs ?? Date.now()); if (age > 120000) { fs.rmdirSync(dir); continue; } if (i > 400) throw new Error(`${name} has been busy for too long: ${dir}`); wait(150); } }
+  try { return f(); } finally { fs.rmdirSync(dir); }
+}
+// What must never reach the repository, whoever owns it.
+function faults(files) {
+  const bad = []; for (const [state, f] of files) { if (state === 'D') continue; const p = path.join(ROOT, f), b = fs.readFileSync(p), bin = b.subarray(0, 8000).includes(0);
+    if (b.length > 1048576) bad.push(`${f}: ${(b.length / 1048576).toFixed(1)} MiB, more than 1`); else if (bin && b.length > 524288) bad.push(`${f}: binary and more than 512 KiB`);
+    if (/\.m?js$/.test(f)) try { execFileSync(process.execPath, ['--check', p], { stdio: 'pipe' }); } catch (e) { bad.push(`${f}: ${String(e.stderr).split('\n').filter(Boolean).slice(0, 4).join(' ')}`); }
+    if (/\.json$/.test(f)) try { JSON.parse(b); } catch (e) { bad.push(`${f}: ${e.message}`); } } return bad;
+}
+if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+  const [what, role, ...text] = process.argv.slice(2);
+  if (what === 'who') for (const f of [role, ...text]) console.log(owner(f).padEnd(22), f);
+  else if (what === 'mine') { known(role); const all = changed(), mine = all.filter(([, f]) => owner(f) === role), rest = {}; for (const [, f] of all) if (owner(f) !== role) (rest[owner(f)] ??= []).push(f); console.log(mine.length ? 'yours:\n' + mine.map(([s, f]) => `  ${s.padEnd(3)}${f}`).join('\n') : 'nothing of yours has changed'); for (const k in rest) console.log(`open at ${k}: ${rest[k].length} (${rest[k].slice(0, 4).join(', ')}${rest[k].length > 4 ? ', …' : ''})`); }
+  else if (what === 'commit') {
+    known(role); if (!text[0]) { console.error('a commit needs a title'); process.exit(2); }
+    alone('commit', () => {
+      const branch = git('branch', '--show-current').trim(); if (branch !== 'main') throw new Error(`this folder is on ${branch}, not on main`);
+      const mine = changed().filter(([, f]) => owner(f) === role); if (!mine.length) { console.log('nothing of yours has changed'); return; }
+      const bad = faults(mine); if (bad.length) { console.error('not committed:\n  ' + bad.join('\n  ')); process.exitCode = 1; return; }
+      const list = path.join(ROOT, '.cache/locks/paths.txt'); fs.writeFileSync(list, mine.map(q => q[1]).join('\0'));
+      git('add', '--all', '--pathspec-from-file=' + list, '--pathspec-file-nul'); git('commit', '--only', '--quiet', ...text.flatMap(t => ['-m', t]), '--pathspec-from-file=' + list, '--pathspec-file-nul'); console.log(git('log', '--oneline', '-1').trim(), `(${mine.length} files)`);
+    });
+  } else if (what === 'check') {
+    const files = git('ls-files').split('\n').filter(Boolean), bad = [], n = {}; for (const f of files) { n[owner(f)] = (n[owner(f)] || 0) + 1; const fit = RULES.filter(q => q.re.test(f)), top = Math.max(...fit.map(q => q.bare)), who = new Set(fit.filter(q => q.bare === top).map(q => q.who)); if (who.size > 1) bad.push(`${f}: ${[...who].join(' and ')} tie`); }
+    const later = /interiors|src\/life|bake\/life|tools\/life/; for (const q of RULES) if (!files.some(f => q.re.test(f)) && !later.test(q.p)) bad.push(`${q.who}: nothing fits ${q.p}`); console.log(Object.entries(n).map(([k, v]) => `${k} ${v}`).join(', ')); if (bad.length) { console.error(bad.join('\n')); process.exitCode = 1; } else console.log('every file has one owner');
+  } else { console.error('who <path> | mine <role> | commit <role> "title" | check'); process.exitCode = 2; }
+}
