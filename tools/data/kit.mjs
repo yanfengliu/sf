@@ -13,7 +13,7 @@ export const SHIFT = {
   city: [-0.55, -0.6], // lot lines, centre lines, the old curb map and everything drawn on them (addresses, census blocks, parks): one frame to 2 cm, against curb steps in the laser at 14 places
   curb: [0, 0], // the digital curb lies on the real curbs as it is
   outlines: [1, 0.5], // house outlines; the shift the first area was built with. Elsewhere 1.0 to 1.3 east and 0 to 0.4 south fits best, 0.5 east in the Mission
-  osm: [1, 0.2], none: [0, 0],
+  osm: [1, 0.2], stops: [-0.2, -0.45], none: [0, 0],
 };
 export const place = (lon, lat, s = SHIFT.city) => { const p = toLocal(+lon, +lat); return [r2(p[0] + s[0]), r2(p[1] + s[1])]; };
 export const area2 = r => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1]; return a; };
@@ -72,13 +72,14 @@ export async function socrata(name, { id, select, where, page = 20000, par = 2 }
 // ---- the writer. A set lies in data/work/sets/<name>/ with about.json (counts, dates, sources) and one file for each part. Rows are stored as lists beside one list of field names.
 // Usually a part is a sheet: a thing belongs to the sheet its place (x, z) lies on, and <sheet>.reach.json repeats the things of other sheets that come into it (outline or line, or whatever `reach` says).
 // `part` puts rows into parts of another kind (a district of the census, the whole city); `uses` then tells which parts a sheet needs.
+const crossed = l => { const o = new Set(); for (let i = 1; i < l.length; i++) for (const t of sheetsOfBox([Math.min(l[i - 1][0], l[i][0]), Math.min(l[i - 1][1], l[i][1]), Math.max(l[i - 1][0], l[i][0]), Math.max(l[i - 1][1], l[i][1])])) o.add(t); return o; }; // sheets a line really crosses, not those of its bounding box
 export function put(name, rows, { from = [], part = null, uses = null, sheet = null, reach = null, note = {} } = {}) {
   const dir = path.join(SETS, name), next = dir + '.new', fields = [], known = new Set(), by = new Map(), into = new Map(), add = (m, k, r) => (m.get(k) ?? m.set(k, []).get(k)).push(r);
   fs.rmSync(next, { recursive: true, force: true }); fs.mkdirSync(next, { recursive: true }); for (const r of rows) for (const k in r) if (!known.has(k)) { known.add(k); fields.push(k); }
   const placed = known.has('x') && known.has('z'), shape = known.has('shape') ? 'shape' : known.has('line') ? 'line' : null; if (!part && !sheet && !placed && rows.length) part = () => 'city';
   for (const r of rows) {
     const s = part ? part(r) : sheet ? sheet(r) : r.x === null || r.x === undefined ? 'unplaced' : sheetAt(r.x, r.z) ?? 'outside'; add(by, s, r);
-    for (const t of reach ? reach(r) : !part && shape && r[shape]?.length ? sheetsOfBox(boxOfShape(r[shape])) : []) if (t !== s) add(into, t, r);
+    for (const t of reach ? reach(r) : !part && shape && r[shape]?.length ? shape === 'line' && typeof r.line[0][0] === 'number' ? crossed(r.line) : sheetsOfBox(boxOfShape(r[shape])) : []) if (t !== s) add(into, t, r);
   }
   const save = (file, l) => fs.writeFileSync(path.join(next, file), JSON.stringify({ fields, rows: l.map(r => fields.map(k => r[k] ?? null)) })), parts = {}, reaching = {};
   for (const [s, l] of by) { parts[s] = l.length; save(s + '.json', l); } for (const [s, l] of into) { reaching[s] = l.length; save(s + '.reach.json', l); }
