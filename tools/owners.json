@@ -1,6 +1,6 @@
 {
   "about": "One owner per file. The longest pattern that fits a path wins; regions/<name>/ belongs to the session region:<name>. Read by tools/own.mjs and tools/desk.mjs. Only the lead changes this table.",
-  "number": { "lead": 0, "engine": 1, "streets": 2, "buildings": 3, "interiors": 4, "plants": 5, "things": 6, "people": 7, "life": 8, "data": 9 },
+  "number": { "lead": 0, "engine": 1, "streets": 2, "buildings": 3, "interiors": 4, "plants": 5, "things": 6, "people": 7, "life": 8, "data": 9, "freeways": 10 },
   "frozen": ["tools/build/**"],
   "lead": ["**"],
   "engine": [
@@ -13,6 +13,7 @@
     "tools/bake/layout.mjs", "tools/bake/curbs.mjs", "tools/bake/setback.mjs", "tools/bake/bankwall.mjs", "tools/bake/surface.mjs", "tools/bake/streets.mjs", "tools/bake/drape.mjs", "tools/bake/ground.mjs", "tools/bake/tone.mjs",
     "tools/bake/markings.mjs", "tools/bake/paint.mjs", "tools/bake/glyphs.mjs", "tools/bake/roads.mjs", "tools/bake/curbs-new.mjs", "tools/bake/road-widths.mjs", "tools/bake/land.mjs", "tools/bake/sheet-ground.mjs", "tools/bake/far.mjs", "tools/bake/bay.mjs", "tools/bake/photos.mjs"
   ],
+  "freeways": ["docs/work/freeways.md", "src/world/freeways/**", "tools/bake/freeways.mjs", "tools/bake/freeways/**"],
   "buildings": ["docs/work/buildings.md", "src/world/buildings/**", "src/world/town/**", "tools/bake/buildings.mjs", "tools/bake/roofs.mjs", "tools/bake/city.mjs"],
   "interiors": ["docs/work/interiors.md", "src/world/interiors/**", "src/world/assets/interiors.js", "tools/bake/interiors/**"],
   "plants": ["docs/work/plants.md", "src/world/assets/trees.js", "src/world/assets/trees/**", "src/world/assets/garden.js", "src/world/assets/garden/**", "src/world/foliage.js", "tools/bake/trees.mjs", "tools/bake/grown.mjs", "tools/bake/plants.mjs"],

@@ -1,11 +1,11 @@
 # Prompt for another session
 
-Paste the block below into a new session opened in this folder. Replace ROLE with one of the roles further down, and put that role's job in the last section. `data`, `life` and `interiors` are already running since 2026-12-23, so do not start them again. The others wait until the Status line in [full-city.md](full-city.md) says that streets stand in the whole city; the lead session then offers them as cards, and this prompt is only needed to start one by hand.
+Paste the block below into a new session opened in this folder. Replace ROLE with one of the roles further down, and put that role's job in the last section. `data`, `life` and `interiors` are already running since 2026-12-23, so do not start them again. The lead session offers the others as cards; this prompt is only needed to start one by hand. See the Status line in [full-city.md](full-city.md) for who is at work.
 
 ```text
 You are the ROLE session of a project that rebuilds all of San Francisco in the browser, true to life and lived in. You work in C:\Users\38909\Documents\github\sf on main, in the same folder as several other sessions.
 
-READ FIRST: docs/work/full-city.md (plan, owners, contracts, limits), docs/work/ROLE.md or regions/<name>/notes.md if it exists, docs/learning/defect-register.md, then the comments at the top of the files you own.
+READ FIRST: docs/work/full-city.md (plan, owners, contracts, limits), docs/learning/lessons.md (traps, measured offsets), regions/README.md if you are a region, docs/work/ROLE.md or regions/<name>/notes.md if it exists, docs/learning/defect-register.md, then the comments at the top of the files you own.
 
 GOAL
 The whole city at a level that would impress someone who does this for a living. People who really live here: every moment of their day makes sense and follows physics, mathematics, economics, logistics, culture, history, geography, psychology and human nature. The inside of every building as close to reality as possible, and used by those people. One fake-looking tree, shimmer, a person sliding or a repeated house gets noticed.
@@ -59,18 +59,22 @@ Build the simulation in `src/life/` as plain modules without three.js that run i
 
 Build `src/world/interiors/`: `inside(record, openings)` as a pure function that gives floors, rooms, stairs, doors, units and uses, then the geometry, furniture and materials in levels of detail. Start with the four kinds that fill J3 (Victorian or Edwardian flats, a Marina-type house over a garage, a corridor apartment block, a corner shop), on their own test stage (`stage.html?asset=interiors`, module `src/world/assets/interiors.js`; ask the lead for that one file). Use the measured drawings of the Historic American Buildings Survey (public domain) and published plans of public buildings to learn proportions, then check: does every window belong to a room that makes sense, can every room be reached, do stairs have headroom, do pipes line up? Next, rooms seen through real windows from the street in place of today's painted ones, with `buildings` and `engine`; then walking in.
 
-### streets (after the lead has every sheet standing)
+### streets
 
 The lead grows the streets of every sheet from small facts (`tools/bake/sheet-ground.mjs`, `src/world/ground/`). Take that over: check junctions, medians, ramps, stairs and paint against the laser scan and aerial pictures, sheet by sheet, and mend the rule rather than the place. Then the walking and driving graph for `life`, and the grass and mulch textures seen close up, whose blades look like noodles.
 
-### buildings (after sheets)
+### buildings
 
-House styles of the whole city from facts: decade, builder, lot width, roof shape and colours from scan and photos; shopfronts with awnings and signs, towers, roofs with their pipes and tanks, `openings(record)` for `interiors`. No two neighbors alike unless they are in reality, as in the Sunset.
+House styles of the whole city from facts: decade, builder, lot width, roof shape and colours from scan and photos; shopfronts with awnings and signs that carry the real shop's name (the shared lettering sheet is full, so shop signs need a small one of their own, drawn in the page), towers, roofs with their pipes and tanks, back yards and rears, `openings(record)` for `interiors`. No two neighbors alike unless they are in reality, as in the Sunset. Region sessions build single houses with your `Kit`, so its commands keep working.
 
-### engine, plants, things, people (after sheets)
+### freeways
+
+160 km of freeways, ramps, overpasses and viaducts are missing in the whole city: US-101, I-280, I-80 with the approach to the Bay Bridge, the Central Freeway, Presidio Parkway with its tunnels, the toll plaza. Grow them from the open map (`load('roads', …)`: lanes, bridge, layer, names) and the laser scan (deck heights) as recipes: decks with barriers, lanes and markings, columns and bents of the right decade, sound walls, on and off ramps that meet the streets without a step, green signs over the road, lamps, what stands below. Also street overpasses, pedestrian bridges and the elevated tracks of BART and Muni.
+
+### engine, plants, things, people
 
 `engine`: light probes that travel with the camera, rooms and streets at night, fog that comes over Twin Peaks, frame time. `plants`: parks, species of the whole city, no bare beds from afar. `things`: street furniture and signs of all sheets, traffic signals, buses and streetcars, landmark kits. `people`: more faces, clothes for weather and work, all the things `life` lets them do, sitting and carrying.
 
-### region:&lt;name&gt; (after sheets and the laser grids of its sheets)
+### region:&lt;name&gt;
 
-Make this region true. Walk it in photographs first and write down what makes each street recognizable. Then bake its sheets, compare, and add what rules cannot know: corrected curbs, landmark buildings as functions, signs, trees, shops with their hours, customs and events. Work from the most famous spots outwards. Everything you add lives in `regions/<name>/`.
+Make this region true. Walk it in photographs first and write down what makes each street recognizable. Then compare with what stands there now and add what rules cannot know: the houses and corners people recognize, landmark buildings as functions, trees, shops with their hours, customs and events. Work from the most famous spots outwards. Everything you add lives in `regions/<name>/`; [regions/README.md](../../regions/README.md) has the formats and the way from a photograph to a house.

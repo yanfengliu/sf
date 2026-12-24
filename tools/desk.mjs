@@ -18,6 +18,6 @@ function steady() {
     transformIndexHtml: { order: 'pre', handler(html, c) { const f = rel(c.filename); return open.has(f) && open.get(f) !== '??' ? committed(f) : html; } },
   };
 }
-const server = await createServer({ root: ROOT, cacheDir: path.join(ROOT, '.cache/vite', role.replace(':', '-')), server: { host: '127.0.0.1', port: page, strictPort: true }, plugins: [steady()], logLevel: 'warn' }); await server.listen();
+const server = await createServer({ root: ROOT, cacheDir: path.join(ROOT, '.cache/vite', role.replace(':', '-')), server: { host: '127.0.0.1', port: page, strictPort: true, hmr: { overlay: false } /* a broken file of somebody else must not cover the picture */ }, plugins: [steady()], logLevel: 'warn' }); await server.listen();
 console.log(`${role}: http://localhost:${page}/`);
 if (!process.argv.includes('--page')) { const c = spawn(process.execPath, [path.join(ROOT, 'tools/shotd.mjs')], { cwd: ROOT, stdio: 'inherit', windowsHide: true, env: { ...process.env, SF_PORT: String(shots), SF_URL: `http://localhost:${page}/?still=1`, SF_IDLE: '10', SF_PARENT: String(process.pid) } }); console.log(`captures: SF_PORT=${shots} node tools/shot.mjs <view>`); const stop = () => { c.kill(); process.exit(); }; process.on('SIGINT', stop); process.on('SIGTERM', stop); }

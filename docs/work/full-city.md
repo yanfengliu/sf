@@ -69,6 +69,7 @@ Work is split both ways. A **system** is code the whole city shares; it has one 
 | interiors | `src/world/interiors/` | floor plans, rooms, furniture |
 | plants | trees, gardens and their bakes | species, parks, gardens |
 | things | street furniture, signs, cars, cable cars, boats, landmark kits | everything that stands or drives |
+| freeways | `src/world/freeways/`, `tools/bake/freeways.mjs` | freeways, ramps, viaducts, overpasses, their signs and walls |
 | people | bodies, clothes, movement of the body | how people look and move |
 | life | `src/life/`, `src/world/life/` | who people are and what they do, shops, traffic, transit |
 | data | `tools/data/` | public data for the whole city |
@@ -114,13 +115,13 @@ Everything grows from **facts + rules + seed**, and only what the rules get wron
 
 Agreed here first, changed only by the lead after both sides have said yes. Until a side exists, the other works against a stand-in with the same shape.
 
-**Sheet files.** `public/world/sheets/<name>/<layer>.bin`, packed with `tools/bake/pack.mjs`. The owner of a layer decides what is inside and writes the function that turns it into geometry. Bakes take the sheet from `SHEET=K3`.
+**Sheet files.** `public/world/sheets/<name>/<layer>.bin`, packed with `tools/bake/pack.mjs`. The owner of a layer decides what is inside and writes the function that turns it into geometry. Bakes take names of sheets as arguments (`tools/bake/sheet-ground.mjs K3 L6`, or `all`).
 
-**Region folder.** `region.js` (name, sheets), `houses.js` (houses traced by hand, corrections by lot), `ground.js` (curbs, paving, markings the survey misses), `things.js` (lamps, signs, hedges, single objects), `trees.js` (trees placed by hand), `places.js` (shops, schools, hours, events, customs), `notes.md` (what was seen where, photo pages, what is still wrong). A missing file means nothing to add. A broken file must stop only its own region.
+**Region folder.** [regions/README.md](../../regions/README.md) tells what each file holds, in which format, and the way from a photograph to a house. A missing file means nothing to add. A broken file stops only its own region.
 
 **Building key.** The number from the city's outline survey, eight times that number plus the part (`201006.0099810`, part 0 → 798480). It never changes. Houses, insides and residents all use it.
 
-**Openings** (buildings → interiors): `openings(record) → [{ floor, wall, s0, s1, y0, y1, kind: 'window' | 'door' | 'garage' | 'shop' }]`, in the axes of the record.
+**Openings** (buildings → interiors): `openings(record) → [{ kind: 'window' | 'door' | 'garage' | 'shop', a: [u, v], b: [u, v], n: [u, v], y0, y1, w, cover, seed }]` in the axes of the record. `a` and `b` are the ends, the inside of the house on the left going from a to b; `n` points outward; `y0` and `y1` are above the foot of the house. Floor levels come from `levelsOf` in `src/world/buildings/levels.js`.
 
 **Inside** (interiors → life, engine): `inside(record, openings) → { floors, units: [{ id, rooms, beds, door }], uses: [{ id, kind, at, yaw, room, unit, places }] }`. `kind` is what a body can do there: sleep, sit, cook, wash, work, sell, wait, learn, pray. Pure and without three.js, so the simulation can ask for the bed of someone whose house nobody is looking at.
 
@@ -152,11 +153,11 @@ Everybody is simulated all the time; only bodies near the camera are drawn. Abou
 | --- | --- | --- |
 | 0, now | lead: no sudden detail anywhere, streets of every sheet grown from recipes, K3 as the first new sheet | |
 | 1, can start now | data, life, interiors | only their own new folders |
-| 2, after wave 0 | buildings (styles, shops, doors), engine (whole city, night, fog), then plants, things, people, streets | sheets |
-| 3 | regions, two at a time, first those seen from where people stand today: north-beach, marina, russian-hill, islands, then soma, civic-center, mission, castro, and the rest | sheets, lidar of their sheets |
+| 2, can start now | buildings (styles, shops, signs), freeways, then engine (whole city, night, fog), plants, things, people, streets | sheets |
+| 3, can start now | regions, two at a time, first those seen from where people stand today: north-beach, marina, russian-hill, islands, then soma, civic-center, mission, castro, and the rest | sheets, lidar of their sheets |
 | Always | a fresh critic for every region and system before it counts as done, then a second pass | |
 
-**Status, 2026-12-23.** Working: `data`, `life` and `interiors`, each in its own session. The lead does streets, buildings, plants, things and engine until those get sessions of their own. Region sessions wait until streets stand in the whole city; the lead then offers them one by one.
+**Status, 2026-12-23.** Working: `data`, `life` and `interiors`, each in its own session. Streets stand in the whole city, and every region folder can add its own houses, landmarks and trees. The lead does streets, buildings, plants, things and engine until those get sessions of their own, and offers new sessions one by one, as many as this computer carries.
 
 ## The film
 

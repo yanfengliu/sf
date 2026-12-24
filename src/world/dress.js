@@ -5,7 +5,7 @@ import { load } from './load.js';
 import { plant } from './regions.js';
 
 // The code of the parts, asked for as soon as the page opens. A broken part still only takes itself down.
-const CODE = { trees: () => import('./assets/trees.js'), garden: () => import('./assets/garden.js'), bay: () => import('./bay.js'), landmarks: () => import('./assets/landmarks.js'), waterfront: () => import('./assets/waterfront.js'), parked: () => import('./town/parked.js'), cars: () => import('./assets/cars.js') }, got = {};
+const CODE = { trees: () => import('./assets/trees.js'), garden: () => import('./assets/garden.js'), bay: () => import('./bay.js'), landmarks: () => import('./assets/landmarks.js'), waterfront: () => import('./assets/waterfront.js'), parked: () => import('./town/parked.js'), cars: () => import('./assets/cars.js'), freeways: () => import('./freeways/index.js') }, got = {};
 export const code = k => got[k] ??= CODE[k](), fetchCode = () => { for (const k in CODE) code(k).catch(() => {}); };
 
 export class Dresser {
@@ -35,6 +35,7 @@ export async function shores(sf, engine) {
   const [{ Bay }, data] = await Promise.all([code('bay'), load('bay.bin', 'bay')]); return new Bay(engine, data);
 }
 export async function landmarks(sf, engine) { const m = await code('landmarks'), L = m.buildLandmarks(engine); await L.ready; return L; }
+export async function freeways(sf, engine) { const m = await code('freeways'), F = m.buildFreeways(engine, { groundAt: sf.groundAt, coarse: sf.coarse }); await F.ready; return F; }
 export async function waterfront(sf, engine) { const m = await code('waterfront'), w = m.buildWaterfront(engine); return w; }
 export async function boats(sf, engine) { const m = await code('waterfront'); return m.placeBoats(engine); }
 
