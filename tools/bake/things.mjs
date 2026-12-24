@@ -7,7 +7,7 @@ import { WORK } from '../data/lib.mjs'; import { OUT, rng } from '../build/geo.m
 import { EXT, Segments, clamp, dist, inBox } from './lib.mjs'; import { pack, unpack } from './pack.mjs';
 import { grow } from '../../src/world/ground/grow.js'; import { Lay } from '../../src/world/ground/lay.js'; import { CROSS, LINE, PLACE, isCurb, lines, turnOf } from '../../src/world/ground/facts.js';
 import { HOME, boxOf, sheetAt, sheetsNear } from '../../src/world/sheets.js'; import { sampler } from '../../src/world/town/record.js';
-import { KINDS, id } from '../../src/world/things/kinds.js'; import { file, strung } from './things/strung.mjs';
+import { KINDS, id } from '../../src/world/things/kinds.js'; import { file, strung } from './things/strung.mjs'; import { roads } from './things/roads.mjs';
 
 const t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + ' s ', ...a), unit = (x, z) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l]; }, hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
 const face = d => Math.atan2(-d[0], -d[1]); // turn that makes the front of a thing look along d
@@ -45,9 +45,10 @@ async function main() {
   if (only.length) { fs.mkdirSync(path.join(WORK, 'things'), { recursive: true }); for (const r of done.values()) fs.writeFileSync(path.join(WORK, 'things', r.sheet + '.json'), JSON.stringify(r)); return log('a trial: nothing in public/ was changed'); }
   // What stands just across the border of its sheet gets its height from there. The lamps of the home sheet can carry ropes too.
   const all = [...done.values()].flatMap(r => r.things), ground = await landOf(); if (jobs.has(HOME)) for (const [name, l] of Object.entries((await homeThings()).things)) if (/^light_/.test(name)) for (const [x, y, z] of l) all.push({ k: id('anchor'), x, z, a: 0, y: y - ground(x, z), h: 0, v: 0, g: [x, z], lamp: true });
-  const extra = await strung({ log, things: all, streets, wires, nodes, facts: factsOf, names, land: ground, blades: [...done.values()].flatMap(r => r.blades.map(b => ({ ...b, post: r.things[b.i] }))) });
-  const lost = new Map(); for (const t of [...all, ...extra.points]) if (t.y === null) { const j = inBox(EXT, ...t.g) ? HOME : sheetAt(t.g[0], t.g[1]); if (!jobs.has(j)) continue; (lost.get(j) ?? lost.set(j, []).get(j)).push(t); } const second = [...lost].map(([sheet, l]) => ({ sheet, hand: hand.of(sheet), seat: l.map(t => t.g) })); log('across a border', [...lost.values()].reduce((a, l) => a + l.length, 0)); await crew(second, r => { lost.get(r.sheet).forEach((t, i) => { t.y = r.y[i] === null ? null : r.y[i]; }); });
-  write([...all, ...extra.things].filter(t => t.y !== null), extra, signals);
+  const free = await roads(), kept = free ? all.filter(t => !free.stands(t)) : all; log('left out because a freeway runs there', all.length - kept.length);
+  const extra = await strung({ log, things: kept, streets, wires, nodes, facts: factsOf, names, land: ground, blades: [...done.values()].flatMap(r => r.blades.map(b => ({ ...b, post: r.things[b.i] }))) });
+  const lost = new Map(); for (const t of [...kept, ...extra.points]) if (t.y === null) { const j = inBox(EXT, ...t.g) ? HOME : sheetAt(t.g[0], t.g[1]); if (!jobs.has(j)) continue; (lost.get(j) ?? lost.set(j, []).get(j)).push(t); } const second = [...lost].map(([sheet, l]) => ({ sheet, hand: hand.of(sheet), seat: l.map(t => t.g) })); log('across a border', [...lost.values()].reduce((a, l) => a + l.length, 0)); await crew(second, r => { lost.get(r.sheet).forEach((t, i) => { t.y = r.y[i] === null ? null : r.y[i]; }); });
+  if (free) log('wires that would hang through a freeway', JSON.stringify(free.clear(extra, ground))); write([...kept, ...extra.things].filter(t => t.y !== null), extra, signals);
 }
 
 // ---- the file, see things/strung.mjs
