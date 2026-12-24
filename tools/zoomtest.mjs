@@ -11,7 +11,7 @@ const ROUTES = {
 };
 const W = +(o.w || 1920), H = +(o.h || 1080), out = path.join(ROOT, '.cache/shots/zoom'); fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ headless: true, channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), page = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: +(o.dpr || 1) }); page.on('pageerror', e => console.log('ERR', e.message)); page.on('console', m => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 300)); });
-await page.goto(`http://localhost:${o.port || 5211}/?skip=${o.skip ?? 'traffic,people'}`); await page.waitForFunction(() => window.sf?.ready || window.sf?.failed, null, { timeout: 120000 }); await page.waitForTimeout(4000);
+await page.goto(`http://localhost:${o.port || 5211}/?skip=${o.skip ?? 'traffic,people'}`); await page.waitForFunction(() => window.sf?.soft || window.sf?.failed, null, { timeout: 120000 }); await page.waitForTimeout(4000);
 const cdp = o.profile === '1' ? await page.context().newCDPSession(page) : null; if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 250 }); }
 for (const name of names.length ? names : ['street', 'beach']) {
   if (cdp) await cdp.send('Profiler.start');

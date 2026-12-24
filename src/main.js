@@ -22,7 +22,7 @@ import { treeModels } from './world/assets/trees.js';
 import { loadCast } from './world/assets/folk/cast.js';
 import { openSheet, openPictures, ownPictures, drawn } from './world/decals.js';
 import * as dress from './world/dress.js';
-import { spend } from './engine/batch.js';
+import { spend, turns } from './engine/batch.js';
 import { EXT } from './world/places.js';
 import { treeFinder, bedFinder, landmarkFinder, shipFinder, boatFinder } from './app/finders.js';
 
@@ -41,9 +41,10 @@ const PARTS = ['shores', 'landmarks', 'waterfront', 'boats', 'trees', 'gardens',
 const breathe = () => new Promise(r => setTimeout(r, 0)), mark = async n => { lap[n] = Math.round(performance.now() - t0); steps++; sf.engine?.send(); if (STILL) return; bar.querySelector('b').style.width = Math.min(100, Math.round(steps / TOTAL * 100)) + '%'; await breathe(); };
 if (STILL) bar.remove(); else { const get = () => fetch('/stamp.txt', { cache: 'no-store' }).then(r => r.ok && !/html/.test(r.headers.get('content-type') || '') ? r.text() : null).catch(() => null), chip = document.getElementById('fresh'), go = () => location.reload(); chip.onclick = go; addEventListener('keydown', ev => { if (ev.code === 'KeyR' && chip.classList.contains('on') && !ev.ctrlKey && !ev.metaKey) go(); }); get().then(v0 => v0 && setInterval(async () => { const v = await get(); if (v && v !== v0) chip.classList.add('on'); }, 6000)); }
 
+const LATER = /-turn/; // shaders nobody needs for the first picture
 async function start() {
   if (Q.get('shaders') === 'record') sf.shaders = record();
-  const want = k => !skip.has(k), e = new Engine(canvas, { shadowSize: 3072 }), programs = (e.send(), Q.has('shaders')) ? null : file.shaders.then(l => { if (l) sf.programs = ahead(e, l[0]); }); e.resize(innerWidth, innerHeight, STILL ? 1 : Math.min(devicePixelRatio, 2)); const glow = new Bounce(e, { box: EXT }); if (!Q.has('flat')) e.setBounce(glow, APPLY); e.compile(); sf.photos = new Photos(e, texture); await mark('engine');
+  const want = k => !skip.has(k), e = new Engine(canvas, { shadowSize: 3072 }), programs = (e.send(), Q.has('shaders')) ? null : file.shaders.then(l => { if (l) { sf.programs = ahead(e, l[0], n => !LATER.test(n)); sf.rest = () => ahead(e, l[0], n => LATER.test(n)).done; } }); e.resize(innerWidth, innerHeight, STILL ? 1 : Math.min(devicePixelRatio, 2)); const glow = new Bounce(e, { box: EXT }); if (!Q.has('flat')) e.setBounce(glow, APPLY); e.compile(); sf.photos = new Photos(e, texture); await mark('engine');
   // Models that take long to build start growing now; whoever needs them reports a problem.
   { const d = await file.decals; if (d) { openPictures(d.slice(1)); openSheet(d[0]).catch(e => console.error('[sf] lettering', e)); } else sf.made = { sheet: drawn, pictures: ownPictures }; } // see tools/prepare.mjs
   if (want('trees')) treeModels(e).catch(() => {}); if (want('people')) loadCast(e).catch(() => {}); if (want('cars') || want('traffic') || want('parked')) prepareCars().catch(() => {}); if (want('objects')) { prepareObjects().catch(() => {}); file.lines.then(([{ lines }]) => prepareRails(lines.rails)).catch(() => {}); } if (want('traffic')) dress.prepareCableCars().catch(() => {});
@@ -66,7 +67,7 @@ async function start() {
   if (D.trees) sf.pick(treeFinder(D.trees.forest)); if (D.landmarks) sf.pick(landmarkFinder(e)); if (D.waterfront) sf.pick(shipFinder); if (D.boats) sf.pick(boatFinder(D.boats)); sf.pick(bedFinder(sf)); if (D.parked) sf.pick(D.parked.find); console.log('[sf] parts', JSON.stringify(D.laps), D.problems.join('; '));
   arrange(e); await programs; await e.compile(); await mark('shaders'); await sf.settle(!STILL); for (const s of e.sets) s.flush?.(); await mark('settled');
   if (e.bounce) { glow.ground(sf.groundAt); glow.photograph(new Set(Object.values(D.trees?.forest.view ?? {}).filter(Boolean)), o => /^(asset|folk|wire|spars|glass)/.test(o.material?.name || ''), STILL, reach()); const lee = await file.lee; if (lee) sf.water.setShelter(lee); else { sf.made.lee = sf.water.survey(sf.groundAt, glow); sf.water.setShelter(sf.made.lee); } } if (!Q.has('flat')) { e.afar.measure(o => /golden|^bay |wire|spars|folk|asset|garden|beam|impostor|leaf|bark/.test(`${o.name} ${o.material?.name}`), D.trees?.forest); e.afar.relight(true); } await mark('light');
-  sf.step(1); await breathe(); sf.step(1); await mark('picture'); console.log('[sf] ready in', Math.round(performance.now() - t0), 'ms', JSON.stringify(lap)); sf.ready = true; for (const o of [file, image]) for (const k in o) delete o[k]; /* everything in them is on the graphics card by now */ (D.people?.draw.L.sharpen() ?? Promise.resolve()).catch(() => {}).finally(() => sf.photos.sharpen()); /* one after the other: both at once make the picture stutter */ load('addresses.bin').then(([a]) => { sf.town.names = a; }).catch(() => {});
+  sf.step(1); await breathe(); sf.step(1); await mark('picture'); console.log('[sf] ready in', Math.round(performance.now() - t0), 'ms', JSON.stringify(lap)); sf.ready = true; for (const o of [file, image]) for (const k in o) delete o[k]; /* everything in them is on the graphics card by now */ (D.people?.draw.L.sharpen() ?? Promise.resolve()).catch(() => {}).finally(() => sf.photos.sharpen()); /* one after the other: both at once make the picture stutter */ Promise.resolve(sf.rest?.()).then(() => turns(e).open()).catch(err => console.error('[sf] dissolves', err)).then(() => { sf.soft = true; }); load('addresses.bin').then(([a]) => { sf.town.names = a; }).catch(() => {});
   if (Q.has('clear')) sf.scan = async say => (await import('./world/clear.scan.js')).scan(sf, say); // tools/prepare.mjs
   if (!STILL) {
     const [{ Controls }, { Pacer }, { SunDial }] = await Promise.all([import('./app/controls.js'), import('./app/pacer.js'), import('./app/sundial.js')]); const c = sf.controls = new Controls(sf, canvas, Object.values(VIEWS)), pace = sf.pacer = new Pacer(e); let last = 0, seen = 0;
