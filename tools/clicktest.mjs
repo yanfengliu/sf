@@ -12,7 +12,7 @@ const CASES = {
   sign: { view: () => { const o = [...sf.things.cells.values()].flat().find(o => /sign/i.test(o.name()[0]) && Math.hypot(o.x + 8, o.z + 55) < 40); window.__s = o; return { at: [o.x + 5, o.z + 4], h: 1.7, look: [o.x, o.y1 - 0.5, o.z], fov: 50 }; }, at: () => [window.__s.x, window.__s.y0 + 1.2, window.__s.z], off: [3, 0], want: /sign/i },
   car: { view: () => { const o = [...sf.things.cells.values()].flat().find(o => o.box && Math.hypot(o.x + 25, o.z + 120) < 40); window.__c = o; return { at: [o.x + 5, o.z + 5], h: 2, look: [o.x, o.y0 + 0.8, o.z], fov: 50 }; }, at: () => [window.__c.x, window.__c.y0 + 0.9, window.__c.z], want: /Parked/ },
   // Far from the detailed blocks: a house and a parked car on Anza Street, at a share of the picture's width and height.
-  far: { view: { at: [-2598.5, 2309.2], y: 82, look: [-2539.3, 84.4, 2299.4], fov: 62 }, part: [0.235, 0.29], want: /\d+ .*(St|Ave)/ }, farcar: { view: { at: [-2598.5, 2309.2], y: 82, look: [-2539.3, 84.4, 2299.4], fov: 62 }, part: [0.79, 0.55], want: /Parked/ },
+  far: { view: { at: [-2598.5, 2309.2], y: 82, look: [-2539.3, 84.4, 2299.4], fov: 62 }, part: [0.235, 0.29], want: /\d+ .*(St|Ave)/ }, farcar: { view: { at: [-2598.5, 2309.2], y: 82, look: [-2539.3, 84.4, 2299.4], fov: 62 }, part: [0.287, 0.525], want: /Parked/ },
   sky: { view: 'corner', at: [-19, 300, -260], want: /^nothing$/ }, road: { view: 'corner', at: () => [-14, sf.groundAt(-14, -53), -53], want: /^nothing$/ },
 };
 let bad = 0; for (const [n, c] of Object.entries(CASES)) {

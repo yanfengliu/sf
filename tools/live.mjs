@@ -2,7 +2,9 @@
 //   node tools/live.mjs [port]     serve it (port 5210)
 //   node tools/live.mjs publish    build the site, bring everything it needs up to date, try it out, and only then let it take the place of the old one; open pages then offer to reload
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { execFile } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { ROOT, files, build, serve } from './site.mjs';
-const LIVE = path.join(ROOT, '.cache', 'live'), PUB = path.join(ROOT, 'public'), SITE = path.join(ROOT, '.cache', 'site'), LIMIT = 100e6;
+const LIVE = path.join(ROOT, '.cache', 'live'), PUB = path.join(ROOT, 'public'), SITE = path.join(ROOT, '.cache', 'site');
+// What a first visit may fetch before the picture stands and everything near it is there, and what the whole city may weigh. Parts of the city are only fetched by those who go there.
+const FIRST = 100e6, WHOLE = 400e6;
 const run = (...a) => new Promise((ok, no) => execFile(process.execPath, a, { cwd: ROOT, maxBuffer: 1e8 }, (e, out, err) => e ? no(new Error(`${a.join(' ')}: ${(err || out || e.message).slice(-1500)}`)) : ok(out.trim())));
 const same = (a, b) => { const s = fs.statSync(a), t = fs.existsSync(b) && fs.statSync(b); return t && t.size === s.size && Math.abs(t.mtimeMs - s.mtimeMs) < 2; };
 const bring = (from, to, list) => { let n = 0; for (const f of list) { const a = path.join(from, f), b = path.join(to, f); if (same(a, b)) continue; fs.mkdirSync(path.dirname(b), { recursive: true }); fs.copyFileSync(a, b); const s = fs.statSync(a); fs.utimesSync(b, s.atime, s.mtime); n++; } return n; };
@@ -25,10 +27,10 @@ export async function publish() {
   await build(SITE); const s = await serve([SITE, PUB], 0), url = `http://127.0.0.1:${s.address().port}/`, note = path.join(ROOT, '.cache', 'prepared.txt'), key = state();
   try {
     if (!MADE.every(f => fs.existsSync(path.join(PUB, f))) || !fs.existsSync(note) || fs.readFileSync(note, 'utf8') !== key) { console.log(await run('tools/prepare.mjs', url)); console.log(await run('tools/shaders.mjs', url)); fs.writeFileSync(note, key); }
-    console.log('a first visit takes', ((await visit(url)) / 1000).toFixed(1), 's');
+    const old = s.sent, ms = await visit(url), got = s.sent - old; console.log(`a first visit takes ${(ms / 1000).toFixed(1)} s and fetches ${(got / 1e6).toFixed(1)} MB`); if (got > FIRST) throw new Error(`not published: a first visit fetches more than ${FIRST / 1e6} MB`);
   } finally { s.close(); s.closeAllConnections(); }
   const data = [...files(PUB)].filter(f => f !== 'stamp.txt'), code = [...files(SITE)].filter(f => f.startsWith('assets/')), size = data.reduce((a, f) => a + fs.statSync(path.join(PUB, f)).size, 0) + [...files(SITE)].filter(f => !f.endsWith('.br')).reduce((a, f) => a + fs.statSync(path.join(SITE, f)).size, 0);
-  console.log(`everything together ${(size / 1e6).toFixed(1)} MB`); if (size > LIMIT) throw new Error('not published: more than 100 MB');
+  console.log(`everything together ${(size / 1e6).toFixed(1)} MB`); if (size > WHOLE) throw new Error(`not published: more than ${WHOLE / 1e6} MB`);
   // Data first, then scripts, the page last. Pages that are still open may ask for scripts of the version before, so those stay for one more round; what is older goes.
   const to = path.join(LIVE, 'public'), list = path.join(LIVE, 'assets.json'), before = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list, 'utf8')) : []; let n = bring(PUB, to, data) + bring(SITE, to, code); fs.copyFileSync(path.join(SITE, 'index.html'), path.join(LIVE, 'index.html')); fs.writeFileSync(path.join(to, 'stamp.txt'), String(Date.now()));
   const keep = new Set([...data, ...code, ...before, 'stamp.txt']); let gone = 0; for (const f of [...files(to)]) if (!keep.has(f)) { fs.unlinkSync(path.join(to, f)); gone++; } fs.writeFileSync(list, JSON.stringify(code)); console.log(`${n} files updated, ${gone} old ones removed`);
