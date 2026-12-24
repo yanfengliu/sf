@@ -1,6 +1,6 @@
 // Lettering and notices of the buses, drawn once in the page: plain type and simple signs, no logos, a plate number that is never issued.
 import { decal } from '../../decals.js';
-import { AT, KEY, W, H, NUMBER, SILVER, RED as PAINT } from './bus/letters.js';
+import { AT, KEY, W, H, FIG, SILVER, RED as PAINT } from './bus/letters.js';
 
 const SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif', RED = '#c0202b', INK = '#22242a';
 // One line that fills a width at a given height of its capitals. Letters on paint stand on a patch of that paint, so that their edges stay clean when seen from afar.
@@ -38,12 +38,16 @@ const DRAW = {
   stop(c, w, h) { ground(c, w, h, '#0c0c0d'); line(c, 'STOP REQUESTED', 10, h - 7, w - 20, 10, '#7a1c16'); },
   exit(c, w, h) { ground(c, w, h, '#dedfdb'); line(c, 'EMERGENCY EXIT', 5, h - 4, w - 10, 8, '#b3262e'); },
   seat(c, w, h) { ground(c, w, h, '#2b6fb8'); chair(c, 8, 6, 30, '#eef2f5'); line(c, 'Priority seat', 5, h - 10, w - 10, 6, '#eef2f5'); },
-  run(c, w, h) { ground(c, w, h, '#000'); line(c, '042', 14, h - 6, w - 28, 20, '#f0a032'); },
   fee(c, w, h) { ground(c, w, h, '#16324a'); c.fillStyle = '#7fc4d8'; c.fillRect(4, 4, w - 8, 12); lines(c, 6, 20, w - 14, 2, 5, '#cfe4ea', 3); },
   keys(c, w, h) { ground(c, w, h, '#1a1b1d'); for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) round(c, 5 + i * 15, 6 + j * 17, 10, 11, 1.5, ['#c8372f', '#d7a121', '#dfe0dd', '#3d8f56', '#dfe0dd', '#5d6165'][(i + j * 2) % 6]); },
   map(c, w, h) { ground(c, w, h, '#eceae2'); c.strokeStyle = '#b9b6aa'; c.lineWidth = 0.8; for (let i = 0; i < 18; i++) { c.beginPath(); c.moveTo(i * 11 - 30, 0); c.lineTo(i * 11 + 10, h); c.moveTo(0, i * 8 - 20); c.lineTo(w, i * 8 + 14); c.stroke(); } c.lineWidth = 2.2; ['#c0392b', '#2a7d57', '#3a5da8', '#d98a1f'].forEach((k, i) => { c.strokeStyle = k; c.beginPath(); c.moveTo(6, 10 + i * 13); c.quadraticCurveTo(w * 0.5, 50 - i * 14, w - 6, 16 + i * 11); c.stroke(); }); },
 };
+const DOTS = [[14, 17, 17, 17, 17, 17, 14], [4, 12, 4, 4, 4, 4, 14], [14, 17, 1, 2, 4, 8, 31], [31, 2, 4, 2, 1, 17, 14], [2, 6, 10, 18, 31, 2, 2], [31, 16, 30, 1, 1, 17, 14], [6, 8, 16, 30, 17, 17, 14], [31, 1, 2, 4, 8, 8, 8], [14, 17, 17, 14, 17, 17, 14], [14, 17, 17, 15, 1, 2, 12]]; // figures of lamps, five by seven
 export const draw = () => decal(KEY, W, H, c => {
   const put = (k, f, dx = 0) => { const [x, y, w, h] = AT[k]; c.save(); c.translate(x + dx, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); f(c, w, h); c.restore(); };
-  for (const k in DRAW) put(k, DRAW[k]); Object.values(NUMBER).forEach((n, i) => { put('number', (q, w, h) => { ground(q, w, h, PAINT); line(q, n, 6.5, h - 6.3, 108.5, 36, '#f4f4f1'); }, i * 127); put('dark', (q, w, h) => { ground(q, w, h, SILVER); line(q, n, 6.5, h - 6.3, 108.5, 36, '#1e1f22'); }, i * 127); });
+  for (const k in DRAW) put(k, DRAW[k]);
+  // rows of figures; their ground reaches a little further, because from afar the pixels take in what lies beside them
+  const row = (k, back, one) => { const [x, y, w, h] = AT[k]; c.save(); c.translate(x, y); c.fillStyle = back; c.fillRect(-4, 0, w + 8, h); for (let d = 0; d < 10; d++) { c.save(); c.translate(d * FIG, 0); one(d, h); c.restore(); } c.restore(); };
+  for (const [k, back, ink] of [['number', PAINT, '#f4f4f1'], ['dark', SILVER, '#1e1f22']]) row(k, back, (d, h) => line(c, String(d), 0, h - 6.3, FIG, 36, ink));
+  row('runs', '#000', (d, h) => DOTS[d].forEach((bits, j) => { for (let i = 0; i < 5; i++) if (bits >> (4 - i) & 1) disc(c, 5.5 + i * 4, h / 2 + (j - 3) * 4, 1.75, '#f0a032'); }));
 });
