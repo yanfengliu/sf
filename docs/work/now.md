@@ -35,4 +35,4 @@ The lead publishes two to four times a day, everything that is ready together.
 
 - A **wish** (`ask`) asks for something and stays until it is done. **News** (`tell`) asks for nothing and goes away by itself. Answers are news: no thanks needed.
 - Long runs belong in `node tools/heavy.mjs bake`: it gives them the processor's spare time, so tests and the owner's page stay smooth.
-- Something urgent, or two sessions about to touch the same thing: message the lead directly.
+- Something others are waiting for: `urgent` instead of `ask`; the job queue reads it out to a session that is deep in its work. Two sessions about to touch the same thing: ask the lead at once.
