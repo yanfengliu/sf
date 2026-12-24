@@ -11,6 +11,7 @@ export const MODELS = {
     const out = { whole: [0, 1, 2, 3].map(k => solid(k, 0)), left: [0, 1].map(k => solid(k, curbed)), right: [0, 1].map(k => solid(k, -curbed)), parts: [0, 1, 2].map(k => { const b = build(o, k, { wheels: false }); return { body: flat(b.solid.geometry()), glass: b.glass ? flat(b.glass.geometry()) : null, wheel: flat(b.wheel.geometry()), axles: b.axles }; }) }; forget([o]); return out;
   },
   async cable({ number, rects }) { const { near, far } = await import('./assets/cablecar/build.js'); preset(rects); const a = near(number), b = far(number); return { near: { ...a, solid: flat(a.solid), glass: flat(a.glass), wheels: { ...a.wheels, geo: flat(a.wheels.geo) } }, far: { ...b, solid: flat(b.solid), glass: flat(b.glass) } }; },
+  letters: async list => (await import('./things/letters.js')).lettering(list),
   folds: async () => (await import('./assets/folk/folds.js')).folds(),
   island: async () => (await import('./assets/landmarks/island.ground.js')).survey(),
   // Handrails along lists of points, each cut into pieces with three levels of detail.
