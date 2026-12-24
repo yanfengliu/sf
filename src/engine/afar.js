@@ -25,10 +25,11 @@ export class Afar {
     // Twice the distance with every pass: the best view of the sun from here, or from as far ahead as has been looked already.
     this.pStep = new Pass(`in vec2 vUv; uniform sampler2D tS; uniform vec3 uGo; out vec4 o; void main() { vec2 q = vUv + uGo.xy; float a = textureLod(tS, vUv, 0.0).r; if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) a = max(a, textureLod(tS, q, 0.0).r - uGo.z); o = vec4(a); }`, { tS: { value: null }, uGo: { value: new THREE.Vector3() } }, { name: 'far shade' });
     this.pMean = new Pass(`in vec2 vUv; uniform sampler2D tS; uniform vec3 uGo; out vec4 o; void main() { float s = 0.0, w = 0.0; for (int i = -6; i <= 6; i++) { float k = exp(-float(i * i) / 14.0); s += textureLod(tS, vUv + uGo.xy * float(i), 0.0).r * k; w += k; } o = vec4(s / w); }`, { tS: { value: null }, uGo: { value: new THREE.Vector3() } }, { name: 'far mean' });
+    this.pUp = new Pass(`in vec2 vUv; uniform sampler2D tS, tLow, tFlat; out vec4 o; void main() { o = vec4(textureLod(tLow, vUv, 0.0).r + textureLod(tS, vUv, 0.0).r - textureLod(tFlat, vUv, 0.0).r); }`, { tS: { value: null }, tLow: { value: null }, tFlat: { value: null } }, { name: 'far up' });
     this.pOut = new Pass(`in vec2 vUv; uniform sampler2D tS, tM; out vec4 o; void main() { o = vec4(textureLod(tS, vUv, 0.0).r, textureLod(tM, vUv, 0.0).r, 0.0, 1.0); }`, { tS: { value: null }, tM: { value: null } }, { name: 'far done' });
   }
-  // skip(mesh): bridges and wires would throw the shade of a solid wall. trees: { n, C, D } as kept by the forest (centre and radius, foot).
-  measure(skip, trees) {
+  // skip(mesh): bridges and wires would throw the shade of a solid wall. ground(mesh): the land itself. trees: { n, C, D } as kept by the forest (centre and radius, foot).
+  measure(skip, trees, ground) {
     const e = this.e, r = e.r, was = frame.uCam.value.clone(), sc = r.autoClear; for (const s of e.sets) s.flush?.(); e.settle?.(); let dots = null;
     if (trees?.n) { const a = new Float32Array(trees.n * 5); for (let i = 0; i < trees.n; i++) { const H = (trees.C[i * 4 + 1] - trees.D[i * 12 + 1]) * 2, q = trees.C[i * 4 + 3] / 1.05; a.set([trees.C[i * 4], trees.D[i * 12 + 1], trees.C[i * 4 + 2], H, Math.sqrt(Math.max(1, q * q - H * H / 4))], i * 5); }
       const b = new THREE.InterleavedBuffer(a, 5), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.InterleavedBufferAttribute(b, 3, 0)); g.setAttribute('size', new THREE.InterleavedBufferAttribute(b, 2, 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
@@ -36,11 +37,16 @@ export class Afar {
       dots = new THREE.Points(g, m); dots.frustumCulled = false; }
     for (const L of this.levels) {
       const Y = 2000, range = 2050, cam = new THREE.OrthographicCamera(-L.s / 2, L.s / 2, L.s / 2, -L.s / 2, 0, range); cam.position.set(L.x + L.s / 2, Y, L.z + L.s / 2); cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0))); cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.updateProjectionMatrix();
-      const t = new THREE.WebGLRenderTarget(L.px, L.px, { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true }); t.depthTexture = new THREE.DepthTexture(L.px, L.px, THREE.FloatType); t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.NearestFilter;
-      frame.uCam.value.copy(cam.position); frame.uBeam.value.set(0, 1, 0, 0); for (const s of e.sets) s.shadow?.(cam, cam.position); const all = e.casters.children.map(o => [o, o.visible]); for (const [o, v] of all) o.visible = v && !skip(o); r.setRenderTarget(t); r.clear(true, true, false); r.render(e.casters, cam); for (const [o, v] of all) o.visible = v;
-      const u = this.pH.uniforms; u.tD0.value = t.depthTexture; u.uCam0.value.set(Y, range); this.pH.render(r, L.h); if (dots) { dots.material.uniforms.uB.value.set(L.x, L.z, L.s, L.tx); const s = new THREE.Scene(); s.add(dots); r.autoClear = false; r.setRenderTarget(L.h); r.render(s, cam); r.autoClear = sc; } t.depthTexture.dispose(); t.dispose();
-      // Mean height within some 25 m, from a quarter of the resolution.
-      const a = rt(L.px / 4, L.px / 4, { format: THREE.RedFormat }), m = this.pMean.uniforms, d = Math.max(1.6 * L.tx * 4, 6.5) / L.s; m.tS.value = L.h.texture; m.uGo.value.set(d, 0, 0); this.pMean.render(r, a); m.tS.value = a.texture; m.uGo.value.set(0, d, 0); this.pMean.render(r, L.mean); a.dispose();
+      const look = (px, to, wants) => { // heights of everything wanted, seen from above
+        const t = new THREE.WebGLRenderTarget(px, px, { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true }); t.depthTexture = new THREE.DepthTexture(px, px, THREE.FloatType); t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.NearestFilter;
+        const all = e.casters.children.map(o => [o, o.visible]); for (const [o, v] of all) o.visible = v && wants(o); r.setRenderTarget(t); r.clear(true, true, false); r.render(e.casters, cam); for (const [o, v] of all) o.visible = v;
+        const u = this.pH.uniforms; u.tD0.value = t.depthTexture; u.uCam0.value.set(Y, range); this.pH.render(r, to); t.depthTexture.dispose(); t.dispose();
+      };
+      frame.uCam.value.copy(cam.position); frame.uBeam.value.set(0, 1, 0, 0); for (const s of e.sets) s.shadow?.(cam, cam.position); look(L.px, L.h, o => !skip(o));
+      if (dots) { dots.material.uniforms.uB.value.set(L.x, L.z, L.s, L.tx); const s = new THREE.Scene(); s.add(dots); r.autoClear = false; r.setRenderTarget(L.h); r.render(s, cam); r.autoClear = sc; }
+      // How high things stand on average within some 25 m, put on top of the land right here: a hillside does not hide the sky from its own foot. From a quarter of the resolution.
+      const q = L.px / 4, R = { format: THREE.RedFormat }, a = rt(q, q, R), mean = rt(q, q, R), low = rt(q, q, R), flat = rt(q, q, R), m = this.pMean.uniforms, d = Math.max(1.6 * L.tx * 4, 6.5) / L.s, blur = (from, to) => { m.tS.value = from.texture; m.uGo.value.set(d, 0, 0); this.pMean.render(r, a); m.tS.value = a.texture; m.uGo.value.set(0, d, 0); this.pMean.render(r, to); };
+      look(q, low, ground); blur(L.h, mean); blur(low, flat); const u = this.pUp.uniforms; u.tS.value = mean.texture; u.tLow.value = low.texture; u.tFlat.value = flat.texture; this.pUp.render(r, L.mean); for (const t of [a, mean, low, flat]) t.dispose();
     }
     if (dots) { dots.geometry.dispose(); dots.material.dispose(); } frame.uCam.value.copy(was); r.setRenderTarget(null); e.first = true; this.ready = true;
   }

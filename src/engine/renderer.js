@@ -77,7 +77,7 @@ export class Engine {
       void main() {
         vec2 px = 1.0 / uRes; float best = -1.0; vec2 bo = vec2(0); vec3 m1 = vec3(0), m2 = vec3(0), mn = vec3(1e9), mx = vec3(-1e9), cur = vec3(0); float wt = 0.0;
         for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 uv = vUv + vec2(x, y) * px; float d = textureLod(tDepth, uv, 0.0).r; if (d > best) { best = d; bo = vec2(x, y); } vec3 c = yc(tm(max(textureLod(tCur, uv, 0.0).rgb, vec3(0)))); m1 += c; m2 += c * c; mn = min(mn, c); mx = max(mx, c); vec2 off = vec2(x, y) + vec2(uProj.z, uProj.w) * 0.5 * uRes; float w = exp(-dot(off, off) * 2.29); cur += c * w; wt += w; }
-        cur /= wt; vec2 vel; bool sea = false; if (best <= 0.0) { vec4 q = uReproj * vec4(rayAt(vUv - vec2(uProj.z, uProj.w) * 0.0), 0.0); vel = vUv - (q.xy / q.w * 0.5 + 0.5); } else { uvec4 q = gAt(vUv + bo * px); vel = unpackHalf2x16(q.z); sea = (q.x >> 24) == 5u; }
+        cur /= wt; vec2 vel; bool sea = false; if (best <= 0.0) { vec4 q = uReproj * vec4(rayAt(vUv - uProj.zw * 0.5), 0.0); /* without this frame's jitter, or wires and lamps before the sky tremble */ vel = vUv - (q.xy / q.w * 0.5 + 0.5); } else { uvec4 q = gAt(vUv + bo * px); vel = unpackHalf2x16(q.z); sea = (q.x >> 24) == 5u; }
         vec2 h = vUv - vel; if (uReset > 0.5 || h.x < 0.0 || h.y < 0.0 || h.x > 1.0 || h.y > 1.0) { o = vec4(itm(rg(cur)), 1.99); return; }
         vec4 H = cat(tHist, h, uWas); vec3 hist = yc(tm(max(H.rgb * uShift, vec3(0)))); m1 /= 9.0; m2 /= 9.0; vec3 sd = sqrt(max(m2 - m1 * m1, vec3(0))); float mv = length(vel * uRes);
         // Alpha of the picture so far: whole part = frames this spot has been in view (up to 15), fraction = how far away it was. A spot that something nearer has just left starts afresh.
