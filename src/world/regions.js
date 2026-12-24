@@ -33,8 +33,12 @@ let one = null; export const marker = () => one ??= handmade().catch(e => { warn
 // Nobody else's trees change: a tree's shape follows from its number, so what is taken out keeps its place in the list and what is new goes to the end.
 export async function plant(F, coarse, groundAt) {
   const all = await collect('trees'), D = F.data, P = D.at.array, n = F.n, add = []; let kind = D.kind.array;
+  // Circles in which trees go: a coarse map says where there are any, so the 350,000 others cost a glance each.
+  const drops = all.flatMap(({ value }) => value.drop ?? []); if (drops.length) {
+    const C = 64, X = -16384, Z = -16384, W = 512, map = new Uint8Array(W * W), near = new Map(); for (const d of drops) for (let k = Math.floor((d[1] - d[2] - Z) / C); k <= Math.floor((d[1] + d[2] - Z) / C); k++) for (let j = Math.floor((d[0] - d[2] - X) / C); j <= Math.floor((d[0] + d[2] - X) / C); j++) { const c = k * W + j; if (!(c >= 0 && c < W * W)) continue; map[c] = 1; if (near.has(c)) near.get(c).push(d); else near.set(c, [d]); }
+    for (let i = 0; i < n; i++) { const x = P[i * 2], z = P[i * 2 + 1], c = Math.floor((z - Z) / C) * W + Math.floor((x - X) / C); if (map[c] !== 1) continue; for (const [a, b, r] of near.get(c)) if ((x - a) ** 2 + (z - b) ** 2 < r * r) { if (kind === D.kind.array) kind = kind.slice(); kind[i * 4] = 255; kind[i * 4 + 2] = 0; break; } }
+  }
   for (const { region, value } of all) {
-    for (const [x, z, r] of value.drop ?? []) for (let i = 0; i < n; i++) if ((P[i * 2] - x) ** 2 + (P[i * 2 + 1] - z) ** 2 < r * r) { if (kind === D.kind.array) kind = kind.slice(); kind[i * 4] = 255; kind[i * 4 + 2] = 0; }
     for (const t of value.add ?? []) if (Array.isArray(t.at) && F.species.includes(t.species)) add.push(t); else warn(`${region}/trees.js`, `no such tree: ${t.species} at ${t.at}. There are ${F.species.join(', ')}`);
   }
   if (!add.length) return kind === D.kind.array ? F : { ...F, data: { ...D, kind: { ...D.kind, array: kind } } };
