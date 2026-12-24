@@ -18,6 +18,7 @@ vec4 cells(vec2 u, float n, float jit) { vec2 p = u * n, i = floor(p), f = fract
 // Each layer returns height in metres and, on request, albedo, roughness and cavity.
 const LAYERS = /* glsl */`
 const vec3 ASPH = vec3(1.199, 1.204, 1.220); // brings the finished layer to the average the street shader divides by
+const vec3 GRASSY = vec3(1.201, 1.255, 1.286); // the same for grass
 float surface(int L, vec2 u, out vec3 col, out float rough, out float cav) {
   col = vec3(0.5); rough = 0.9; cav = 1.0; float h = 0.0;
   if (L == 0) { // aged asphalt: crushed stone of two sizes, worn level, in a dark binder that has crumbled back between the stones
@@ -39,8 +40,12 @@ float surface(int L, vec2 u, out vec3 col, out float rough, out float cav) {
   } else if (L == 4) { // garden soil
     u += (vec2(pn(u * 9.0, 9.0), pn(u * 9.0 + 5.0, 9.0)) - 0.5) * 0.09 + (vec2(pn(u * 31.0, 31.0), pn(u * 31.0 + 3.0, 31.0)) - 0.5) * 0.026; // bend the noise lattice so no rows show
     float m = pf(u, 7.0, 6), c = pf(u + 0.3, 40.0, 4); vec4 a = cells(u, 46.0, 1.0), b = cells(u + 0.5, 120.0, 1.0); float cl = smoothstep(0.55, 0.2, a.x) * a.z; col = mix(vec3(0.052, 0.036, 0.024), vec3(0.115, 0.082, 0.056), c) * (0.7 + 0.6 * m); col = mix(col, vec3(0.19, 0.15, 0.11), smoothstep(0.25, 0.1, b.x) * step(0.86, b.z)); h = m * 0.010 + cl * 0.008 + c * 0.004; rough = 0.95; cav = 0.55 + 0.45 * sat(cl + c * 0.6);
-  } else if (L == 5) { // mown grass seen from above
-    float m = pf(u, 6.0, 4); vec2 w = u + (vec2(pn(u * 30.0, 30.0), pn(u * 30.0 + 7.0, 30.0)) - 0.5) * 0.03; float a = pn2(w * vec2(40.0, 300.0), vec2(40.0, 300.0)), b = pn2((w.yx + 0.3) * vec2(46.0, 330.0), vec2(46.0, 330.0)), c = pn2((w + w.yx) * vec2(180.0, 60.0), vec2(180.0, 60.0)), bl = max(max(a, b), c); col = mix(vec3(0.022, 0.034, 0.010), vec3(0.105, 0.145, 0.042), smoothstep(0.35, 0.95, bl)) * (0.75 + 0.5 * m); col = mix(col, vec3(0.20, 0.17, 0.085), smoothstep(0.62, 0.9, pn2(u * vec2(200.0, 50.0) + 4.0, vec2(200.0, 50.0))) * 0.6); h = bl * 0.014; rough = 0.85; cav = 0.45 + 0.55 * bl;
+  } else if (L == 5) { // mown grass seen from above: blades in every direction lying over one another, clippings and shade between them
+    float m = pf(u, 6.0, 4), g = pn(u * 400.0, 400.0), top = 0.10 + 0.06 * g; vec3 c = mix(vec3(0.026, 0.030, 0.011), vec3(0.060, 0.056, 0.024), g * g); h = 0.0015 * g;
+    for (int k = 0; k < 13; k++) { float n = 33.0 + 2.0 * float(k); vec2 q = u * n, i = floor(q), f = fract(q);
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 e = vec2(x, y), w = wrap(i + e, n) + float(k) * 71.0, r = hash22(w), t = hash22(w + 33.1), v = hash22(w + 57.7), d = f - e - r; float an = t.x * 6.2831853, len = 0.34 + 0.34 * t.y; d = mat2(cos(an), -sin(an), sin(an), cos(an)) * d; float s = d.x / len * 0.5 + 0.5, wide = (0.040 + 0.030 * v.x) * (s > 0.0 && s < 1.0 ? smoothstep(-0.25, 0.25, s) * sqrt(1.0 - s * s * s) : 0.0); d.y += (v.y - 0.5) * 0.9 * d.x * d.x / len;
+        float z = 0.18 + (0.25 + 0.57 * v.y) * (0.35 + 0.65 * s); if (abs(d.y) < wide && z > top) { top = z; float a = hash12(w + 7.7), fold = d.y / wide; c = mix(vec3(0.050, 0.078, 0.018), vec3(0.128, 0.160, 0.046), a) * (0.58 + 0.52 * z) * (0.93 + 0.14 * fold); if (a > 0.95) c = vec3(0.180, 0.158, 0.082) * (0.5 + 0.5 * z); h = z * 0.012 + 0.0012 * (1.0 - fold * fold); } } }
+    col = c * (0.80 + 0.4 * m) * GRASSY; rough = 0.80; cav = 0.34 + 0.66 * sat(top * 1.25);
   } else if (L == 6) { // sprayed and troweled stucco
     u += (vec2(pn(u * 13.0, 13.0), pn(u * 13.0 + 5.0, 13.0)) - 0.5) * 0.05;
     float a = pf(u, 34.0, 4), b = pf(u + 0.4, 90.0, 3), m = pf(u, 5.0, 4), k = smoothstep(0.46, 0.62, a); col = vec3(0.5) * (0.90 + 0.16 * m) * (0.95 + 0.10 * b); h = k * 0.0007 + b * 0.0009; rough = 0.93; cav = 0.94 + 0.06 * k;

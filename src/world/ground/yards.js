@@ -11,3 +11,8 @@ export const FENCE = { BOARDS: 0, LATTICE: 1, GATE: 2, WALL: 3, CURB: 4, MESH: 5
 // Stalls: sa = three numbers (corner x, z, direction), sk = four bytes (how many, width in 2 cm, depth in 4 cm, wear).
 // Courts: ca = five numbers (middle x, z, direction, length, width), ck = the sport.
 export const COURT = { TENNIS: 0, PICKLEBALL: 1, BASKETBALL: 2, HALF: 3, VOLLEYBALL: 4, SOCCER: 5, FOUR_SQUARE: 6 };
+// Square metres of a sheet on which something grows or nearly does (edges are ragged), lawn, bed or bare soil: one bit each, west to east, north to south. null where there is none.
+export function growing(y, [x0, z0, x1, z1]) {
+  const is = new Uint8Array(256), green = ['soil', 'mulch', 'lawn'].map(n => STONE.names.indexOf(n)), w = x1 - x0, h = z1 - z0, sx = w / W, sz = h / H, out = new Uint8Array(Math.ceil(w * h / 8)); let any = false; for (const [first, list] of [[1, y.hard], [SOFT, y.soft]]) for (let i = 0; i < list.length / 6; i++) if (green.includes(list[i * 6])) is[first + i] = 1;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (is[y.id[j * W + i]]) { any = true; const a = Math.max(0, Math.floor((i - 0.5) * sx)), b = Math.min(w - 1, Math.floor((i + 1.5) * sx)), c = Math.max(0, Math.floor((j - 0.5) * sz)), d = Math.min(h - 1, Math.floor((j + 1.5) * sz)); for (let z = c; z <= d; z++) for (let x = a; x <= b; x++) { const k = z * w + x; out[k >> 3] |= 1 << (k & 7); } } return any ? out : null;
+}
