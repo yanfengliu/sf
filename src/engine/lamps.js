@@ -39,7 +39,7 @@ void main() {
     // What the lit ground around the lamp throws back up, and a little from everywhere else.
     vec3 g = vec3(H.x, K.w - 0.4, H.z) + vec3(cos(H.w), 0.0, sin(H.w)) * 2.5 - wp; float g2 = dot(g, g) + 4.0; vec3 M = g * inversesqrt(g2); sum += tone * K.x * dif * ao * (0.42 * max(-M.y, 0.0) * sat(0.25 + 0.75 * dot(N, M)) / g2 + 0.05 * (0.6 + 0.4 * nl) / (r2 + 60.0)) / PI;
   }
-  vec3 ins, tr; aerial(uCam, dir, dist, ins, tr); o = vec4(max(sum * uGain * tr, vec3(0.0)), 1.0);
+  vec3 ins, tr; aerial(uCam, dir, dist, ins, tr); o = vec4(max(sum * uGain * tr, vec3(0.0)), 0.0);
 }`;
 
 const POINT_VERT = /* glsl */`precision highp float; precision highp int; precision highp sampler2D; uniform mat4 projectionMatrix, viewMatrix; uniform vec3 uCam; uniform float uPxW; in vec2 position; out vec2 vQ; flat out vec4 vC; flat out vec4 vP; flat out vec2 vR;
@@ -50,13 +50,13 @@ void main() {
   vC = vec4(uTone[int(K.z) >> 3] * I / (3.14159 * r * r), 1.0); vR = vec2(r, px); vP = vec4(H.xyz, 0.0); vec4 c = projectionMatrix * viewMatrix * vec4(H.xyz + e * min(0.45, d * 0.2), 1.0); vP.w = c.z / c.w; vQ = position * (r + px); w.xy += vQ; gl_Position = projectionMatrix * w;
 }`;
 const POINT_FRAG = /* glsl */`in vec2 vQ; flat in vec4 vC; flat in vec4 vP; flat in vec2 vR; out vec4 o;
-void main() { if (texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > vP.w * 1.0002) discard; float cov = clamp((vR.x - length(vQ)) / vR.y + 0.5, 0.0, 1.0); if (cov <= 0.0) discard; vec3 v = vP.xyz - uCam, ins, tr; float d = length(v); aerial(uCam, v / d, d, ins, tr); vec3 c = vC.rgb * tr * uGain; o = vec4(c * min(1.0, 6000.0 / max(max(c.r, max(c.g, c.b)), 1.0)) * cov, 0.0); }`;
+void main() { if (texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > vP.w * 1.0002) discard; float cov = clamp((vR.x - length(vQ)) / vR.y + 0.5, 0.0, 1.0); if (cov <= 0.0) discard; vec3 v = vP.xyz - uCam, ins, tr; float d = length(v); aerial(uCam, v / d, d, ins, tr); vec3 c = vC.rgb * tr * uGain; c *= min(1.0, 6000.0 / max(max(c.r, max(c.g, c.b)), 1.0)) * cov; o = vec4(c, lum(c) * gl_FragCoord.w); }`;
 
 export class Lamps {
   // data: { n, head: Float32Array, cell, list, walls }, see the job.
   constructor(engine, { n, head, cell, list, walls, around }) {
     this.engine = engine; this.n = n; const I = THREE.RedIntegerFormat, S = THREE.UnsignedShortType, shade = this.shade = new LampShadows(engine, head, n), tex = (a, w, f, t, k, s = 1) => ({ value: dataTexture(a, w, a.length / s / w, f, t, k) }), own = { tHead: tex(head, 2048, THREE.RGBAFormat, THREE.FloatType, undefined, 4), tCell: tex(cell, GRID.n, I, THREE.UnsignedIntType, 'R32UI'), tList: tex(list, 2048, I, S, 'R16UI'), tWalls: tex(walls, 2048, I, S, 'R16UI'), tAround: tex(around, AROUND.n, THREE.RGBAFormat, THREE.UnsignedByteType, undefined, 4), uTone: { value: kelvin }, uDusk: frame.uDusk, uGain: frame.uGain, uPxW: this.uPxW = { value: 0.001 } }, env = { ...engine.view, ...engine.skyU, ...engine.sky.haze };
-    own.tAround.value.minFilter = own.tAround.value.magFilter = THREE.LinearFilter; this.pass = new Pass(VIEW + GBUF + SKY_SAMPLE + AERIAL + GAIN + 'in vec2 vUv;\n' + AO_AT + LIGHT, { ...env, ...engine.g, ...own, ...shade.u, tAO: { value: null }, uLeaf: engine.leaf }, { name: 'lamps', blending: THREE.AdditiveBlending });
+    own.tAround.value.minFilter = own.tAround.value.magFilter = THREE.LinearFilter; this.pass = new Pass(VIEW + GBUF + SKY_SAMPLE + AERIAL + GAIN + 'in vec2 vUv;\n' + AO_AT + LIGHT, { ...env, ...engine.g, ...own, ...shade.u, tAO: { value: null }, uLeaf: engine.leaf }, { name: 'lamps', blending: THREE.CustomBlending }); Object.assign(this.pass.material, { blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     const m = this.points = new THREE.Mesh(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'lamp-points', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, uniforms: { ...env, ...own }, vertexShader: POINT_VERT, fragmentShader: COMMON + VIEW + SKY_SAMPLE + AERIAL + GAIN + POINT_FRAG })); m.name = 'lamp-points'; m.frustumCulled = false; m.renderOrder = 6; m.matrixAutoUpdate = false; m.visible = false; engine.forward.add(m); this.ready = false;
   }

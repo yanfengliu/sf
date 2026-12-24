@@ -4,6 +4,7 @@ import { Sky, SKY_SAMPLE, AERIAL, LUX } from './sky.js';
 import { Shadows, SHADOW } from './shadows.js';
 import { frame } from './materials.js';
 import { SEALIGHT } from './sea.js';
+import { Columns } from './columns.js';
 import { Afar } from './afar.js';
 
 // Reconstruct positions from the reversed floating-point depth buffer.
@@ -40,7 +41,7 @@ export class Engine {
     const v = this.view = { tDepth: { value: null }, uProj: { value: new THREE.Vector4() }, uDz: { value: new THREE.Vector2() }, uCamRot: { value: new THREE.Matrix3() }, uCam: frame.uCam, uRes: { value: new THREE.Vector2() }, uFrame: { value: 0 } };
     this.g = { tG: { value: null } }; const S = this.sky, sk = { tSky: S.u.tSky, uSun: S.u.uSun, uSunCol: S.u.uSunCol, uSunE: S.u.uSunE, uTime: S.u.uTime, uCloud: S.u.uCloud, uCloudAt: S.u.uCloudAt }; this.skyU = sk; this.plain = S.plain;
     this.ambient = { uSH: { value: S.sh }, uGroundCol: { value: new THREE.Vector3(0.11, 0.105, 0.095) } };
-    this.hooks = { lightDefs: 'vec4 mirror(vec3 p, vec3 n, vec3 d, float far, float ns) { return vec4(0.0); }\n', lightAmbient: '', uniforms: {} }; this.sets = []; this.overlays = [];
+    this.hooks = { lightDefs: 'vec4 mirror(vec3 p, vec3 n, vec3 d, float far, float ns) { return vec4(0.0); }\n', lightAmbient: '', uniforms: {} }; this.sets = []; this.overlays = []; this.glows = []; /* whatever only shines at night and draws itself: shore lights, strings of lamps */
     this.leaf = { value: new THREE.Vector4(1.0, 1.06, 0.97, 0.97) }; this.crown = { value: new THREE.Vector4(0.028, 0.05, 4, 5) }; // both fitted to drone photographs of the crooked block under an overcast sky
     this.exposure = { uExposure: { value: 1 }, uAuto: { value: 1 }, uEV: { value: 0 }, uKey: { value: new THREE.Vector4(-1.8, 0.3, 0.8, -2.12) } }; this.keyed = 0.103; // the average share of daylight that a street scene sends back
     this.street = 52 * LUX; this.warmth = 0.55; this.contrast = [2.0, 1.6]; /* by day and by night */ this.lampCol = new THREE.Vector3(1.52, 0.90, 0.45); // light on an average street at night, and its colour
@@ -147,7 +148,7 @@ export class Engine {
         float d = textureLod(tDepth, vUv, 0.0).r; vec3 ray = rayAt(vUv); float rl = length(ray); vec3 dir = ray / rl;
       #if PART == 0
         if (d > 0.0) discard; if (uDebug > 8.5) { o = vec4(dir.y < -0.02 ? 1.0 : 0.0, 0.0, 0.0, 1.0); return; } // view 9: red where one looks down and sees nothing, a hole in the ground
-        vec3 c = skyRadiance(vec3(dir.x, max(dir.y, -0.004), dir.z)); c = clouds(c, dir); float sd = dot(dir, uSun); c += aureole(dir); if (dot(uSun, uSunDir) > 0.999) c += uSunCol * 900.0 * smoothstep(0.999985, 0.9999915, sd) * smoothstep(-0.01, 0.0, dir.y); if (dot(dir, uMoon.xyz) > 0.99997) c += moon(dir); o = vec4(c, 1.0); }
+        vec3 c = skyRadiance(vec3(dir.x, max(dir.y, -0.004), dir.z)); c = clouds(c, dir); float sd = dot(dir, uSun); c += aureole(dir); if (dot(uSun, uSunDir) > 0.999) c += uSunCol * 900.0 * smoothstep(0.999985, 0.9999915, sd) * smoothstep(-0.01, 0.0, dir.y); if (dot(dir, uMoon.xyz) > 0.99997) c += moon(dir); o = vec4(c, 0.0); }
       #else
         if (d <= 0.0) discard; uvec4 Q = gAt(vUv); int flag = int(Q.x >> 24);
       #if PART == 1
@@ -160,7 +161,7 @@ export class Engine {
         float Z = linZ(d); vec3 wp = uCam + ray * Z; vec4 A = gA(Q), B = gB(Q), C = gC(Q); vec3 alb = A.rgb * A.rgb, N = octDec(B.xy), V = -dir, L = uSun; float rough = clamp(B.z, 0.03, 1.0), metal = B.w, aux = C.z;
         if (uDebug > 8.5) { o = vec4(flag == 5 && wp.x > -200.0 && wp.x < 340.0 && wp.z > -330.0 && wp.z < 190.0 ? 1.0 : 0.0, 0.2, 0.2, 1.0); return; }
       #if PART == 1
-        float n0 = ign(gl_FragCoord.xy, uFrame), far = Z * rl, lit = L.y > -0.01 ? sunShadow(wp, vec3(0.0, 1.0, 0.0), L, n0) : 0.0; vec3 w = seaLight(wp, V, N, B.z * 0.5, aux, alb, lit, Z, n0), i0, t0; aerial(uCam, dir, far, i0, t0); w = w * t0 + i0; if (uDebug > 0.5) w = uDebug < 1.5 ? alb * 8.0 : uDebug < 2.5 ? N * 0.5 + 0.5 : uDebug < 4.5 ? vec3(lit) : uDebug < 5.5 ? vec3(B.z) : vec3(aux); o = vec4(max(w, vec3(0.0)), 1.0);
+        float n0 = ign(gl_FragCoord.xy, uFrame), far = Z * rl, lit = L.y > -0.01 ? sunShadow(wp, vec3(0.0, 1.0, 0.0), L, n0) : 0.0; vec3 w = seaLight(wp, V, N, B.z * 0.5, aux, alb, lit, Z, n0), i0, t0; aerial(uCam, dir, far, i0, t0); w = w * t0 + i0; if (uDebug > 0.5) w = uDebug < 1.5 ? alb * 8.0 : uDebug < 2.5 ? N * 0.5 + 0.5 : uDebug < 4.5 ? vec3(lit) : uDebug < 5.5 ? vec3(B.z) : vec3(aux); o = vec4(max(w, vec3(0.0)), 0.0);
       }
       #else
         float ns = ign(gl_FragCoord.xy, uFrame), dist = Z * rl, ao = aoAt(Z), cav = C.w; bool room = flag == 10; if (room) { aux *= mix(1.0, ao, 0.85); flag = 0; } float many = leaf ? metal : 0.0; if (leaf) { metal = 0.0; float gr = lum(alb); alb = max(mix(vec3(gr), alb, uLeaf.x), vec3(0.0)) * vec3(uLeaf.y, uLeaf.z, uLeaf.w); alb = max(alb - uCrown.x, alb * 0.3); } // the body of a leaf is deep green; the grey that dilutes it is sky on its waxy surface, added below
@@ -206,10 +207,10 @@ export class Engine {
         if (flag == 0) { vec3 g = alb * aux * uGain; c += g * min(1.0, 6000.0 / max(max(g.r, max(g.g, g.b)), 1.0)); } // what shines by itself; too bright for the picture's numbers it keeps its hue
         vec3 ins, tr; aerial(uCam, dir, dist, ins, tr); if (!room) c = c * tr + ins;
         if (uDebug > 0.5) c = uDebug < 1.5 ? alb * 3.0 : uDebug < 2.5 ? N * 0.5 + 0.5 : uDebug < 3.5 ? vec3(aoT) : uDebug < 4.5 ? vec3(sh) : uDebug < 5.5 ? vec3(rough) : uDebug < 6.5 ? vec3(vis) : uDebug < 7.5 ? rf.rgb * rf.a : bounce * 3.0;
-        o = vec4(max(c, vec3(0.0)), 1.0);
+        o = vec4(max(c, vec3(0.0)), 0.0); // the fourth number belongs to the lamps drawn on top: their light over their distance, see columns.js
       }
       #endif
-      #endif`, U = { ...this.view, ...this.g, ...this.skyU, ...this.sky.haze, ...this.shadows.uniforms, ...this.ambient, ...h.uniforms, tAO: { value: null }, tPrev: { value: null }, uPrevOn: { value: 0 }, tEnv: { value: this.sky.env.texture }, uDebug: { value: 0 }, uLeaf: this.leaf, uCrown: this.crown, uGain: frame.uGain, uSunDir: frame.uSunDir, uMoon: { value: new THREE.Vector4(0, -1, 0, 0) }, uShift: this.shift }, parts = ['sky', 'water', 'people', 'solid'].map((n, i) => new Pass(code(i), U, { name: 'light-' + n }));
+      #endif`, U = { ...this.view, ...this.g, ...this.skyU, ...this.sky.haze, ...this.shadows.uniforms, ...this.ambient, ...h.uniforms, tAO: { value: null }, tPrev: { value: null }, uPrevOn: { value: 0 }, tStand: { value: null }, tReach: { value: null }, uStand: { value: 0 }, uFit: { value: new THREE.Vector2(1, 1) }, tEnv: { value: this.sky.env.texture }, uDebug: { value: 0 }, uLeaf: this.leaf, uCrown: this.crown, uGain: frame.uGain, uSunDir: frame.uSunDir, uMoon: { value: new THREE.Vector4(0, -1, 0, 0) }, uShift: this.shift }, parts = ['sky', 'water', 'people', 'solid'].map((n, i) => new Pass(code(i), U, { name: 'light-' + n }));
     return { parts, uniforms: parts[0].uniforms, render(r, to) { for (const p of parts) p.render(r, to); } };
   }
   // Light by way of other surfaces, see bounce.js.
@@ -234,7 +235,7 @@ export class Engine {
     const scene = new THREE.Scene(), was = list.map(o => [o, o.frustumCulled, o.visible, o.geometry.drawRange]), old = r.getRenderTarget(); scene.children = list; scene.overrideMaterial = Q.mat; scene.matrixWorldAutoUpdate = false; for (const o of list) { o.frustumCulled = false; o.visible = true; o.geometry.drawRange = { start: 0, count: 0 }; } r.setRenderTarget(Q.to); try { r.render(scene, Q.cam); } finally { for (const [o, f, v, d] of was) { o.frustumCulled = f; o.visible = v; o.geometry.drawRange = d; } scene.children = []; r.setRenderTarget(old); }
   }
   reset() { this.first = true; this.warm = 0; }
-  settle() { for (const s of this.scenes) if (s.children.length !== s.settled) { s.settled = s.children.length; s.updateMatrixWorld(true); } }
+  settle() { for (const s of this.scenes) if (s.children.length !== s.settled) { s.settled = s.children.length; s.updateMatrixWorld(true); if (s === this.forward) s.traverse(({ material: m }) => { if (m?.blending === THREE.CustomBlending && m.blendDst !== THREE.OneFactor && m.blendDstAlpha !== THREE.OneFactor) { m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; } }); } } // wires and glass leave the fourth number of the picture alone, it belongs to the lamps
   // Distance in metres to whatever is drawn at a screen position (0..1, y up), read back without stalling. The sea counts as a surface. 0 means sky; undefined means a reading is already under way.
   async pick(x, y) { return (await this.readAt(x, y, 0))?.[4]; }
   // The same for nine points `step` pixels apart, nearest first: [[distance, x offset, y offset (down) in CSS pixels], ...].
@@ -252,14 +253,14 @@ export class Engine {
     if (this.first) frame.uPrevVP.value.copy(vp); else frame.uPrevVP.value.copy(frame.uCurVP.value); frame.uCurVP.value.copy(vp); frame.uCam.value.copy(cam.position);
     // Rotation-only reprojection for the sky.
     const rot = new THREE.Matrix4().extractRotation(cam.matrixWorld), pv = this.prevRot && !this.first ? this.prevRot : rot; this.pTAA.uniforms.uReproj.value.multiplyMatrices(this.prevProj && !this.first ? this.prevProj : cam.projectionMatrix, pv.clone().invert()); this.prevRot = rot; this.prevProj = cam.projectionMatrix.clone();
-    this.shadows.onCascade = (c, scam) => { for (const s of this.sets) s.shadow(scam, cam.position); }; for (const s of this.sets) s.flush?.(); this.settle(); this.shadows.update(this.casters, cam, this.sky.light, this.first, time); this.stars?.prepare(); this.beams?.prepare(dt); this.lamps?.prepare(dt, this.first); for (const s of this.sets) s.main(cam);
+    this.shadows.onCascade = (c, scam) => { for (const s of this.sets) s.shadow(scam, cam.position); }; for (const s of this.sets) s.flush?.(); this.settle(); this.shadows.update(this.casters, cam, this.sky.light, this.first, time); this.stars?.prepare(); this.beams?.prepare(dt); for (const g of this.glows) g.prepare(dt); this.lamps?.prepare(dt, this.first); for (const s of this.sets) s.main(cam);
     const n = this.frameNo % 16 + 1, jx = this.jitter ? halton(n, 2) - 0.5 : 0, jy = this.jitter ? halton(n, 3) - 0.5 : 0, pm = cam.projectionMatrix; const p8 = pm.elements[8], p9 = pm.elements[9]; pm.elements[8] -= 2 * jx / w; pm.elements[9] -= 2 * jy / h; cam.projectionMatrixInverse.copy(pm).invert();
     v.uProj.value.set(pm.elements[0], pm.elements[5], pm.elements[8], pm.elements[9]); v.uDz.value.set(pm.elements[14], pm.elements[10]); v.uCamRot.value.setFromMatrix4(cam.matrixWorld); v.uRes.value.set(w, h); v.uFrame.value = this.frameNo;
     v.tDepth.value = this.gb.depthTexture; this.g.tG.value = this.gb.texture;
     r.setRenderTarget(this.gb); r.setClearColor(0, 0); r.clear(true, true, false); r.render(this.opaque, cam); r.render(this.water, cam);
     this.pAO.render(r, this.ao); this.pAOb.uniforms.tIn.value = this.ao.texture; this.pAOb.render(r, this.aoB);
-    const hist = this.hist[this.frameNo & 1], prev = this.old ?? this.hist[(this.frameNo + 1) & 1]; this.beforeLight?.(prev.texture, this.first);
-    const l = this.pLight.uniforms; l.tAO.value = this.aoB.texture; l.tPrev.value = prev.texture; l.uPrevOn.value = this.first ? 0 : 1; l.uDebug.value = this.debug; this.pLight.render(r, this.hdr); if (!this.debug) this.lamps?.render(r, this.hdr);
+    const hist = this.hist[this.frameNo & 1], prev = this.old ?? this.hist[(this.frameNo + 1) & 1]; this.beforeLight?.(prev.texture, this.first); const l = this.pLight.uniforms; l.uStand.value = THREE.MathUtils.smoothstep(frame.uNight.value, 0.25, 0.9); if (l.uStand.value > 0) { this.columns ??= new Columns(this); this.columns.render(r, prev.texture); l.tStand.value = this.columns.out.textures[0]; l.tReach.value = this.columns.out.textures[1]; }
+    l.tAO.value = this.aoB.texture; l.tPrev.value = prev.texture; l.uPrevOn.value = this.first ? 0 : 1; l.uDebug.value = this.debug; this.pLight.render(r, this.hdr); if (!this.debug) this.lamps?.render(r, this.hdr);
     r.setRenderTarget(this.hdr); r.sortObjects = true; r.render(this.forward, cam); r.sortObjects = false; for (const o of this.overlays) o(this.hdr);
     pm.elements[8] = p8; pm.elements[9] = p9;
     const t = this.pTAA.uniforms; t.tCur.value = this.hdr.texture; t.tHist.value = prev.texture; t.uReset.value = this.first ? 1 : 0; t.uWas.value.set(prev.width, prev.height); this.pTAA.render(r, hist); if (this.old) { this.old.dispose(); this.old = null; }
