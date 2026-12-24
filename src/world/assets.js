@@ -7,6 +7,7 @@ import { KELVIN, PHOTOCELL } from '../engine/lamps.table.js';
 import { SHADOW } from '../engine/shadows.js';
 import { KIND } from './kit.js';
 import { decalTexture } from './decals.js';
+import { LED, LED_GLSL } from './headsigns.js';
 import { aim, sees, merge, layoutOf, release, Group, CopyData, COPIES, EXT } from '../engine/batch.js';
 
 // Material for everything built with the kit. Surface kind picks the finish; noise is in object space so it sticks to moving things.
@@ -48,6 +49,7 @@ void main() {
 const FADE = /* glsl */`flat in float vFade; bool faded(float f) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); return vFade > 0.0 ? n > vFade : n < -vFade; }`;
 const FRAG = /* glsl */`
 in vec4 vCol; in vec4 vTint; flat in vec4 vMat; in vec3 vUv; in vec3 vObj; in vec3 vObjN; flat in float vSeed; uniform sampler2D tDecal; ${FADE}
+${LED_GLSL}
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 void main() {
   if (vFade < 0.999 && faded(uFrameNo)) discard;
@@ -64,6 +66,7 @@ void main() {
   else if (kind == ${KIND.SKIN}) { flag = ${FLAG.SKIN}.0; c *= 0.92 + 0.16 * n1; rough = 0.55; }
   else if (kind == ${KIND.LIGHT}) { oaux = aux * 24.0; rough = 0.3; }
   else if (kind == ${KIND.LAMP}) { metal = 0.0; if (aux > 0.0) { const vec3 T[6] = vec3[6](${[...KELVIN, [1, 1, 1]].map(c => `vec3(${c.map(v => (v / Math.max(...c)).toFixed(4)).join(', ')})`).join(', ')}); int t = min(int(vMat.y + 0.5), 5); c = t > 4 ? c : mix(c, T[t], sat(aux * 8.0)); oaux = min(aux * aux * ${(50000 * LUX).toFixed(4)} / max(lum(c), 0.02), 60.0); } } // glass of a street lamp: aux is the root of its brightness, 1 = 50,000 candela per square metre, metal the number of its colour
+  else if (kind == ${KIND.SCREEN}) { vec3 s = signLamps(vUv.xy, int(vTint.r + 0.5), aux); c = c * s.x + vec3(0.004); oaux = s.x > 0.004 ? s.y : 0.0; rough = 0.12; } // rows of lamps behind a dark pane; tint.r is the number of the text
   else if (kind == ${KIND.LEAF}) { flag = ${FLAG.FOLIAGE}.0; oaux = aux; c *= 0.8 + 0.4 * n1; rough = 0.55; }
   else if (kind == ${KIND.CONCRETE}) { c *= 0.80 + 0.26 * n1 + 0.16 * (n2 - 0.5) * fine; c *= 1.0 - 0.18 * sat(1.0 - up) * smoothstep(0.35, 0.8, vnoise(vec2(q.x * 6.0 + q.z * 6.0, q.y * 0.7))); rough = 0.93; }
   else if (kind == ${KIND.INTERIOR}) { ao = 0.24; }
@@ -74,7 +77,7 @@ const cache = {};
 // A material whose vertex shader uses COPIES needs the extension line on top and the two textures among its uniforms.
 export function copied(o, on = true) { const m = gMaterial({ ...o, uniforms: { ...o.uniforms, tCopy: { value: null }, tList: { value: null } } }); if (on) for (const x of [m.main, m.shadow]) x.vertexShader = EXT + x.vertexShader; return m; }
 export function assetMaterial({ instanced = false, moving = false } = {}) {
-  const k = `${instanced}${moving}`; return cache[k] ??= copied({ name: 'asset' + (instanced ? '-inst' : ''), vert: VERT, frag: FRAG, side: THREE.DoubleSide, defines: { ...(instanced ? { INSTANCED: 1 } : {}), ...(moving ? { MOVING: 1 } : {}) }, uniforms: { tDecal: { value: decalTexture() }, uPrevModel: { value: new THREE.Matrix4() }, uTint: { value: new THREE.Vector4(1, 1, 1, 1) }} }, instanced);
+  const k = `${instanced}${moving}`; return cache[k] ??= copied({ name: 'asset' + (instanced ? '-inst' : ''), vert: VERT, frag: FRAG, side: THREE.DoubleSide, defines: { ...(instanced ? { INSTANCED: 1 } : {}), ...(moving ? { MOVING: 1 } : {}) }, uniforms: { tDecal: { value: decalTexture() }, tLed: LED, uPrevModel: { value: new THREE.Matrix4() }, uTint: { value: new THREE.Vector4(1, 1, 1, 1) }} }, instanced);
 }
 // Transparent glass, drawn forward over the lit scene: tinted transmission plus sky, sun and Fresnel reflection.
 let glassMat = {};
