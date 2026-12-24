@@ -10,7 +10,7 @@
     "freeways": ["world/freeways*"],
     "interiors": ["world/interiors*", "world/interiors/**", "world/rooms*", "world/rooms/**"],
     "plants": ["world/trees.bin", "world/grown.bin"],
-    "things": ["world/things.bin", "world/nightlights.bin", "world/dress.bin"],
+    "things": ["world/things.bin", "world/nightlights.bin", "world/dress.bin", "world/headsigns.bin"],
     "people": ["world/folk/**"],
     "life": ["world/life*", "world/life/**"]
   },
@@ -32,7 +32,7 @@
   "things": [
     "docs/work/things.md",
     "src/world/objects.js", "src/world/decals.js", "src/world/kit.js", "src/world/town/parked.js",
-    "src/world/assets/furniture.js", "src/world/assets/furniture/**", "src/world/assets/cars.js", "src/world/assets/cars/**", "src/world/assets/cablecar.js", "src/world/assets/cablecar/**",
+    "src/world/assets/furniture.js", "src/world/assets/furniture/**", "src/world/assets/cars.js", "src/world/assets/cars/**", "src/world/assets/vehicles.js", "src/world/headsigns.js", "src/world/assets/vehicles/**", "src/world/assets/cablecar.js", "src/world/assets/cablecar/**",
     "src/world/assets/waterfront.js", "src/world/assets/waterfront/**", "src/world/assets/landmarks.js", "src/world/assets/landmarks/**", "tools/bake/dress.mjs", "src/world/things/**", "tools/bake/things.mjs", "tools/bake/things/**"
   ],
   "people": ["src/world/assets/folk.js", "src/world/assets/folk/**", "src/world/clear.js", "src/world/clear.scan.js", "tools/bake/folk.mjs", "tools/bake/folk/**", "tools/peopletest.mjs", "tools/page/**", "docs/work/people.md"],

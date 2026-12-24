@@ -11,6 +11,8 @@ export const MODELS = {
     const out = { whole: [0, 1, 2, 3].map(k => solid(k, 0)), left: [0, 1].map(k => solid(k, curbed)), right: [0, 1].map(k => solid(k, -curbed)), parts: [0, 1, 2].map(k => { const b = build(o, k, { wheels: false }); return { body: flat(b.solid.geometry()), glass: b.glass ? flat(b.glass.geometry()) : null, wheel: flat(b.wheel.geometry()), axles: b.axles }; }), lamps: build(o, 0, { wheels: false }).lamps }; forget([o]); return out;
   },
   async cable({ number, rects }) { const { near, far } = await import('./assets/cablecar/build.js'); preset(rects); const a = near(number), b = far(number); return { near: { ...a, solid: flat(a.solid), glass: flat(a.glass), wheels: { ...a.wheels, geo: flat(a.wheels.geo) } }, far: { ...b, solid: flat(b.solid), glass: flat(b.glass) } }; },
+  // One bus, railcar, truck or cycle at all its levels of detail (assets/vehicles.js).
+  async vehicle({ name, rects }) { preset(rects); return (await import('./assets/vehicles/build.js')).vehicle(name); },
   letters: async list => (await import('./things/letters.js')).lettering(list),
   // Where the light of every street lamp goes.
   lamps: async a => (await import('./things/lamps.job.js')).lamps(a),
