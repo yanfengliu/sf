@@ -1,0 +1,77 @@
+// Plan geometry in whole millimetres, so that walls that should meet do meet. A shape is a list of loops ([x, z] points); outer loops run with the inside on the left, holes the other way round.
+// Everything is built from two steps: cut along a line that is parallel to an axis, and `sew`, which takes loose edges, cancels those that run both ways and ties the rest into loops again.
+export const mm = v => Math.round(v * 1000), m = v => v / 1000;
+export const area = loops => { let a = 0; for (const p of loops) for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return a / 2e6; }; // square metres
+export const box = loops => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of loops) for (const [x, z] of p) { if (x < a) a = x; if (z < b) b = z; if (x > c) c = x; if (z > d) d = z; } return [a, b, c, d]; };
+export const holds = (loops, x, z) => { let c = false; for (const p of loops) for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+const key = p => (p[0] + 4e6) * 8e6 + p[1] + 4e6;
+
+// Loose directed edges [ax, az, bx, bz] -> loops.
+export function sew(edges) {
+  const lines = [new Map(), new Map()], out = new Map(), slant = new Map(), put = (a, b) => { const k = key(a), l = out.get(k); if (l) l.push([a, b]); else out.set(k, [[a, b]]); };
+  for (const [ax, az, bx, bz] of edges) { // on each line: how often every stretch is run along, with its sign
+    if (ax === bx && az === bz) continue; const w = ax === bx ? 0 : az === bz ? 1 : -1;
+    if (w < 0) { const k = ax + ',' + az + ',' + bx + ',' + bz, o = bx + ',' + bz + ',' + ax + ',' + az, n = slant.get(o); if (n) n[0]--; else { const s = slant.get(k); if (s) s[0]++; else slant.set(k, [1, [ax, az], [bx, bz]]); } continue; }
+    const c = w ? az : ax, a = w ? ax : az, b = w ? bx : bz; let l = lines[w].get(c); if (!l) lines[w].set(c, l = []); l.push([Math.min(a, b), b > a ? 1 : -1], [Math.max(a, b), b > a ? -1 : 1]);
+  }
+  for (const w of [0, 1]) for (const [c, l] of lines[w]) { l.sort((p, q) => p[0] - q[0]); let n = 0; for (let i = 0; i + 1 < l.length; i++) { n += l[i][1]; const a = l[i][0], b = l[i + 1][0]; if (a === b || !n) continue; const p = w ? [a, c] : [c, a], q = w ? [b, c] : [c, b]; for (let k = Math.abs(n); k > 0; k--) if (n > 0) put(p, q); else put(q, p); } }
+  for (const [n, a, b] of slant.values()) for (let k = 0; k < n; k++) put(a, b);
+  const loops = []; for (const first of out.values()) while (first.length) {
+    const loop = []; let e = first.pop(), guard = 0; const start = e[0]; for (;;) {
+      loop.push(e[0]); if (e[1][0] === start[0] && e[1][1] === start[1]) break; const l = out.get(key(e[1])); if (!l?.length || guard++ > 4000) { loop.length = 0; break; } let best = 0;
+      if (l.length > 1) { const dx = e[1][0] - e[0][0], dz = e[1][1] - e[0][1]; let t = -9; l.forEach((q, i) => { const x = q[1][0] - q[0][0], z = q[1][1] - q[0][1], a = Math.atan2(dx * z - dz * x, dx * x + dz * z); if (a > t) { t = a; best = i; } }); } e = l.splice(best, 1)[0]; // where loops touch, turn left as far as possible: they stay apart
+    }
+    const p = tidy(loop); if (p.length > 2) loops.push(p);
+  } return loops;
+}
+// Without points that lie on a straight line between their neighbours.
+export function tidy(p) { let q = p; for (let go = true; go && q.length > 2;) { go = false; const o = []; for (let i = 0; i < q.length; i++) { const a = o.length ? o.at(-1) : q[(i + q.length - 1) % q.length], b = q[i], c = q[(i + 1) % q.length], ux = b[0] - a[0], uz = b[1] - a[1], vx = c[0] - b[0], vz = c[1] - b[1]; if ((!ux && !uz) || ux * vz - uz * vx === 0 && ux * vx + uz * vz > 0 || (!vx && !vz)) { go = true; continue; } o.push(b); } q = o; } return q; }
+const edgesOf = loops => { const e = []; for (const p of loops) for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; e.push([a[0], a[1], b[0], b[1]]); } return e; };
+export const join = shapes => sew(shapes.flatMap(edgesOf)); // of shapes that touch but do not overlap
+// What is left of a shape when others that lie in it are taken out; slivers from rounding on slanted walls are dropped.
+export const rest = (loops, others) => { const all = sew([...edgesOf(loops), ...others.flatMap(o => edgesOf(o).map(([a, b, c, d]) => [c, d, a, b]))]); return parts(all.filter(p => Math.abs(area([p])) > 0.004)).filter(p => area(p) > 0.02); };
+
+// The part of a shape on one side of the line x = c (axis 0) or z = c (axis 1): side -1 below c, 1 above.
+export function cut(loops, axis, c, side) {
+  const o = 1 - axis, edges = []; let hit = false; for (const p of loops) for (const q of p) if ((q[axis] - c) * side < 0) { hit = true; break; } if (!hit) return loops;
+  for (const p of loops) { const r = []; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], da = (a[axis] - c) * side, db = (b[axis] - c) * side; if (da >= 0) r.push(a); if (da > 0 && db < 0 || da < 0 && db > 0) { const q = [0, 0]; q[axis] = c; q[o] = Math.round(a[o] + (b[o] - a[o]) * (c - a[axis]) / (b[axis] - a[axis])); r.push(q); } } if (r.length > 2) for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; edges.push([a[0], a[1], b[0], b[1]]); } }
+  return sew(edges);
+}
+export const within = (loops, [x0, z0, x1, z1]) => { let s = loops; if (x0 > -1e8) s = cut(s, 0, x0, 1); if (s.length && x1 < 1e8) s = cut(s, 0, x1, -1); if (s.length && z0 > -1e8) s = cut(s, 1, z0, 1); if (s.length && z1 < 1e8) s = cut(s, 1, z1, -1); return s; };
+export const minus = (loops, [x0, z0, x1, z1]) => join([cut(loops, 0, x0, -1), cut(loops, 0, x1, 1), within(loops, [x0, -1e9, x1, z0]), within(loops, [x0, z1, x1, 1e9])]);
+// Loose parts of a shape, largest first, each with the holes that lie in it.
+export function parts(loops) { const out = [], hol = []; for (const p of loops) (area([p]) > 0 ? out : hol).push(p); const r = out.map(p => [p]); for (const h of hol) { const c = [(h[0][0] + h[1][0]) / 2, (h[0][1] + h[1][1]) / 2]; (r.find(q => holds([q[0]], c[0], c[1])) ?? r[0])?.push(h); } return r.sort((a, b) => area(b) - area(a)); }
+
+// Moves every wall line inwards by its own thickness. thick(a, b): mm for the wall from a to b. Walls too short to survive disappear. -> loops, or null if the shape falls apart.
+export function inset(loops, thick) {
+  const res = []; for (const p0 of loops) {
+    let E = p0.map((a, i) => { const b = p0[(i + 1) % p0.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], w = thick(a, b); return { t, l, w, p: [a[0] - t[1] * w, a[1] + t[0] * w] }; }), ok = false;
+    for (let round = 0; round < 60 + p0.length * 4 && E.length > 2; round++) {
+      const n = E.length, V = E.map((e, i) => { const f = E[(i + n - 1) % n], c = f.t[0] * e.t[1] - f.t[1] * e.t[0]; if (Math.abs(c) < 0.03) return f.t[0] * e.t[0] + f.t[1] * e.t[1] > 0 ? 'on' : null; const dx = e.p[0] - f.p[0], dz = e.p[1] - f.p[1], k = (dx * e.t[1] - dz * e.t[0]) / c; return [f.p[0] + f.t[0] * k, f.p[1] + f.t[1] * k]; });
+      const turn = V.indexOf(null); if (turn >= 0) { const f = E[(turn + n - 1) % n]; E.splice(f.l < E[turn].l ? (turn + n - 1) % n : turn, 1); continue; } // two walls back to back with nothing left between them
+      // walls in one line: with the same offset they are one, otherwise a step stays between them
+      const on = V.indexOf('on'); if (on >= 0) { const f = E[(on + n - 1) % n], e = E[on], d = (e.p[0] - f.p[0]) * -f.t[1] + (e.p[1] - f.p[1]) * f.t[0]; if (Math.abs(d) < 60 || Math.min(e.l, f.l) < 300) { const k = f.l >= e.l ? f : e; k.l = e.l + f.l; E.splice(E.indexOf(k === f ? e : f), 1); } else E.splice(on, 0, { t: d > 0 ? [-f.t[1], f.t[0]] : [f.t[1], -f.t[0]], l: Math.abs(d), w: 0, p: e.p.slice() }); continue; }
+      let worst = -1, w = 0; for (let i = 0; i < n; i++) { const a = V[i], b = V[(i + 1) % n], s = (b[0] - a[0]) * E[i].t[0] + (b[1] - a[1]) * E[i].t[1]; if (s < 0.5 && (worst < 0 || s < w)) { w = s; worst = i; } } if (worst >= 0) { E.splice(worst, 1); continue; }
+      res.push(V.map(q => [Math.round(q[0]), Math.round(q[1])])); ok = true; break;
+    } if (!ok && area([p0]) > 0) return null;
+  } return mend(res.map(tidy).filter(p => p.length > 2), loops);
+}
+// Loops that cross themselves or each other, as they do after moving the walls of a narrow neck: cut at the crossings and tied anew; what is turned inside out drops away.
+export function mend(loops, was = loops) { let q = loops; for (let i = 0; i < 4 && q.length && crossed(q); i++) q = untangle(q, was); return q; }
+function untangle(loops, was) {
+  const E = edgesOf(loops), at = E.map(() => []); for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) { const [ax, az, bx, bz] = E[i], [cx, cz, dx, dz] = E[j], ux = bx - ax, uz = bz - az, vx = dx - cx, vz = dz - cz, d = ux * vz - uz * vx; if (Math.abs(d) < 1e-6) continue; const s = ((cx - ax) * vz - (cz - az) * vx) / d, t = ((cx - ax) * uz - (cz - az) * ux) / d; if (s <= 0 || s >= 1 || t <= 0 || t >= 1) continue; const p = [Math.round(ax + ux * s), Math.round(az + uz * s)]; at[i].push([s, p]); at[j].push([t, p]); }
+  const cutUp = E.flatMap(([ax, az, bx, bz], i) => { const pts = [[ax, az], ...at[i].sort((a, b) => a[0] - b[0]).map(q => q[1]), [bx, bz]]; return pts.slice(1).map((q, k) => [...pts[k], ...q]); });
+  const holes = was.filter(p => area([p]) < 0).map(p => p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0])), all = sew(cutUp); return all.filter(p => { const a = area([p]); return a > 0.5 || a < -0.5 && holes.some(h => holds([p], h[0], h[1])); });
+}
+// Does any pair of edges cross?
+export function crossed(loops) { const E = edgesOf(loops); for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) { const [ax, az, bx, bz] = E[i], [cx, cz, dx, dz] = E[j]; if (Math.max(ax, bx) < Math.min(cx, dx) || Math.max(cx, dx) < Math.min(ax, bx) || Math.max(az, bz) < Math.min(cz, dz) || Math.max(cz, dz) < Math.min(az, bz)) continue; const o = (px, pz, qx, qz, rx, rz) => Math.sign((qx - px) * (rz - pz) - (qz - pz) * (rx - px)), a = o(ax, az, bx, bz, cx, cz), b = o(ax, az, bx, bz, dx, dz), c = o(cx, cz, dx, dz, ax, az), d = o(cx, cz, dx, dz, bx, bz); if (a * b < 0 && c * d < 0) return true; } return false; }
+
+// A shape on a grid of small squares, for measuring widths and areas quickly. at(i, j) is 1 inside.
+export class Grid {
+  constructor(loops, step = 50, b = box(loops)) {
+    this.step = step; this.x0 = Math.floor(b[0] / step) * step; this.z0 = Math.floor(b[1] / step) * step; this.w = Math.ceil((b[2] - this.x0) / step) + 1; this.h = Math.ceil((b[3] - this.z0) / step) + 1; const a = this.a = new Uint8Array(this.w * this.h);
+    for (let j = 0; j < this.h; j++) { const z = this.z0 + (j + 0.5) * step, xs = []; for (const p of loops) for (let i = 0, k = p.length - 1; i < p.length; k = i++) if ((p[i][1] > z) !== (p[k][1] > z)) xs.push((p[k][0] - p[i][0]) * (z - p[i][1]) / (p[k][1] - p[i][1]) + p[i][0]); xs.sort((q, r) => q - r); for (let i = 0; i + 1 < xs.length; i += 2) { const s = Math.max(0, Math.ceil((xs[i] - this.x0) / step - 0.5)), e = Math.min(this.w, Math.ceil((xs[i + 1] - this.x0) / step - 0.5)); for (let q = s; q < e; q++) a[j * this.w + q] = 1; } }
+  }
+  col(x) { return Math.floor((x - this.x0) / this.step); } row(z) { return Math.floor((z - this.z0) / this.step); }
+  at(x, z) { const i = this.col(x), j = this.row(z); return i >= 0 && j >= 0 && i < this.w && j < this.h ? this.a[j * this.w + i] : 0; }
+}
