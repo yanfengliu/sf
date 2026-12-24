@@ -61,7 +61,9 @@ export class Pass {
   render(r, target, layer = 0, mip = 0) { r.setRenderTarget(target, layer, mip); r.render(this.scene, cam); }
 }
 // Resolves when the driver has finished the shaders of these passes and materials. Drawing with one any earlier stops the page, for seconds on a first visit when a whole city is waiting to be compiled.
-export const compiled = (r, ...list) => Promise.all(list.map(x => { if (x.scene) return r.compileAsync(x.scene, cam); const s = new THREE.Scene(); s.add(new THREE.Mesh(tri, x)); return r.compileAsync(s, cam); }));
+export const compiled = (r, ...list) => { const mats = new Set(); for (const x of list) { let s = x.scene; if (!s) { s = new THREE.Scene(); s.add(new THREE.Mesh(tri, x)); } for (const m of r.compile(s, cam)) mats.add(m); } return built(r, [...mats]); };
+// Resolves when the programs of these materials are ready. Asks about one at a time, the one that was asked for last first: the driver works roughly in order, so the others are mostly done by then.
+export async function built(r, mats) { for (let i = mats.length; i--;) for (;;) { const p = r.properties.get(mats[i]).currentProgram; if (!p || p.isReady()) break; await new Promise(ok => setTimeout(ok, 12)); } }
 
 export function rt(w, h, { type = THREE.HalfFloatType, format = THREE.RGBAFormat, filter = THREE.LinearFilter, wrap = THREE.ClampToEdgeWrapping, mips = false, count = 1, depth = false } = {}) {
   return new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type, format, minFilter: mips ? THREE.LinearMipmapLinearFilter : filter, magFilter: filter, wrapS: wrap, wrapT: wrap, generateMipmaps: mips, count, depthBuffer: depth, stencilBuffer: false, colorSpace: THREE.NoColorSpace });

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Pass, rt, SHLIGHT, GAIN } from './common.js';
+import { Pass, built, rt, SHLIGHT, GAIN } from './common.js';
 import { Sky, SKY_SAMPLE, AERIAL, LUX } from './sky.js';
 import { Shadows, SHADOW } from './shadows.js';
 import { frame } from './materials.js';
@@ -32,6 +32,7 @@ const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i
 export class Engine {
   constructor(canvas, { shadowSize = 2048 } = {}) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', reversedDepthBuffer: true }); r.capabilities.maxTextures = r.getContext().getParameter(35661); // three.js warns beyond 16 textures a program, in every frame; the card allows 16 for each of its two stages
+    r.debug.checkShaderErrors = !!import.meta.env?.DEV || /[?&](still|shaders|check)\b/.test(location.search); // asking after errors stops the page once for every shader; tools/shaders.mjs does it before anything is published
     r.extensions.has('WEBGL_multi_draw'); // asking switches it on, and that must happen before the first shader is built: a shader built without it cannot tell the parts of a grouped draw apart
     r.capabilities.getMaxAnisotropy(); // the answer is kept; asked later, it would wait for everything the card has been given by then
     r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.sortObjects = false; r.info.autoReset = false;
@@ -226,7 +227,7 @@ export class Engine {
     this.targets = [this.gb, this.ao, this.aoB, this.hdr, ...this.hist, this.lumT, ...this.bloom.flat()]; const w0 = this.warm; if (!keep) { this.reset(); if (w0 > 4) this.warm = w0; } this.onResize?.(iw, ih);
   }
   // Compile everything at once instead of one after another at first use: the driver works on them in parallel.
-  compile() { const r = this.r, jobs = []; r.setRenderTarget(this.hdr); for (const p of Pass.all) jobs.push(r.compileAsync(p.scene, Pass.camera)); for (const s of [this.opaque, this.casters, this.water, this.forward]) jobs.push(r.compileAsync(s, this.camera)); r.setRenderTarget(null); return Promise.all(jobs); }
+  compile() { const r = this.r, all = new Set(); r.setRenderTarget(this.hdr); for (const [s, cam] of [...Pass.all].map(p => [p.scene, Pass.camera]).concat([this.opaque, this.casters, this.water, this.forward].map(s => [s, this.camera]))) for (const m of r.compile(s, cam)) all.add(m); r.setRenderTarget(null); return built(r, [...all]); }
   // Sends the geometry and tables of everything new in the scenes to the graphics card at once, instead of all together at the first picture. Draws nothing: the camera looks at empty space, no triangle is asked for.
   send() {
     const r = this.r, list = []; let seen = this.sent; if (!seen) { seen = this.sent = new WeakSet(); list.push(new THREE.Mesh(new THREE.PlaneGeometry(1, 1))); } const tex = t => { if (!t?.isTexture || seen.has(t) || t.isRenderTargetTexture || t.isExternalTexture || !t.version) return; seen.add(t); r.initTexture(t); };
