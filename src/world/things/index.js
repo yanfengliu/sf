@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { frame, gMaterial } from '../../engine/materials.js';
 import { DRAW_ID, EXT, Group, aim, dataTexture, sees } from '../../engine/batch.js';
-import { AFAR } from '../../engine/afar.js'; import { COMMON, SHLIGHT } from '../../engine/common.js'; import { VIEW } from '../../engine/renderer.js'; import { AERIAL, SKY_SAMPLE } from '../../engine/sky.js';
+import { AFAR } from '../../engine/afar.js'; import { COMMON, GAIN, SHLIGHT } from '../../engine/common.js'; import { ON_BAR, lampU } from '../../engine/lamps.near.js'; import { VIEW } from '../../engine/renderer.js'; import { AERIAL, SKY_SAMPLE } from '../../engine/sky.js';
 import { KINDS } from './kinds.js'; import { BOXES, FORM, STROKES, farOf, tables } from './shapes.js'; import { BAND, Near } from './near.js'; import { Wires } from './wires.js'; import { Signals } from './signals.js'; import { Plates } from './plates.js'; export { tell } from './say.js';
 
 const CELL = 160, ACROSS = 96, SIZES = STROKES.length, WIDE = Math.tan(50 * Math.PI / 360), DITHER = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrameNo, vec2(0.06711056, 0.00583715))))';
@@ -50,22 +50,22 @@ void main() {
 
 // ---- strokes
 const BAR_VERT = /* glsl */`precision highp float; precision highp int; uniform mat4 projectionMatrix, viewMatrix; uniform vec3 uCam; uniform float uPxW;
-${DRAW_ID} ${READ}
-out float vA, vPx, vR, vOn; out vec3 vSide, vEye, vW; flat out vec4 vC;
+${DRAW_ID} ${READ} ${ON_BAR}
+out float vA, vPx, vR, vOn; out vec3 vSide, vEye, vW, vL; flat out vec4 vC;
 void main() {
   vec4 A, B, R; vec2 r; float d; thing(A, B, r, R, d); int kind = int(B.x), o = (gl_VertexID >> 2) * 3, c = gl_VertexID & 3; vec4 P0 = texelFetch(tShape, ivec2(o, kind), 0), P1 = texelFetch(tShape, ivec2(o + 1, kind), 0); float near = shown(R, d);
   vOn = min(1.0, 3.0 * (1.0 - near)) * smoothstep(R.y, R.y * 0.72, d); if (P0.w <= 0.0 || vOn <= 0.0) { gl_Position = vec4(2, 2, 2, 1); return; }
   vec3 a = A.xyz + turned(P0.xyz, r), b = A.xyz + turned(P1.xyz, r), dir = normalize(b - a), p = c < 2 ? a : b, e = normalize(uCam - p), s = normalize(cross(dir, e)); vR = c < 2 ? P0.w : P1.w; vPx = max(0.05, -(viewMatrix * vec4(p, 1.0)).z) * uPxW; vA = (c == 0 || c == 3 ? -1.0 : 1.0) * (vR + 0.75 * vPx);
-  vSide = s; vEye = normalize(cross(s, dir)); if (dot(vEye, e) < 0.0) vEye = -vEye; vC = texelFetch(tShape, ivec2(o + 2, kind), 0); vW = p + s * vA; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
+  vSide = s; vEye = normalize(cross(s, dir)); if (dot(vEye, e) < 0.0) vEye = -vEye; vC = texelFetch(tShape, ivec2(o + 2, kind), 0); vL = lampsOnBar(p, dir, e); vW = p + s * vA; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
 }`;
-const BAR_FRAG = /* glsl */`in float vA, vPx, vR, vOn; in vec3 vSide, vEye, vW; flat in vec4 vC; uniform vec3 uGroundCol; out vec4 o;
+const BAR_FRAG = /* glsl */`in float vA, vPx, vR, vOn; in vec3 vSide, vEye, vW, vL; flat in vec4 vC; uniform vec3 uGroundCol; out vec4 o;
 float shine(vec3 N, vec3 V, vec3 L, float r) { vec3 H = normalize(V + L); float a = max(r * r, 0.0016), nh = sat(dot(N, H)), nl = sat(dot(N, L)), nv = abs(dot(N, V)) + 1e-4, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0, k = 0.5 * a; return a2 / (PI * d * d) * nl * 0.25 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k)); }
 void main() {
   if (texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > gl_FragCoord.z * 1.0002) discard; vec3 v = vW - uCam; float d = length(v), t = 2.0 * vR / vPx, cov = clamp(0.5 * (t + 1.0) - abs(vA) / vPx, 0.0, min(t, 1.0)) * vOn; if (cov < 0.004) discard; v /= d;
   // A bar thinner than a pixel shows its whole rounded front at once, a thicker one shows it piece by piece.
   float res = sat(t * 0.5 - 0.5), at = clamp(vA / vR, -1.0, 1.0) * res, metal = floor(vC.a) * 0.1, rough = fract(vC.a); vec3 side = normalize(vSide), eye = normalize(vEye), E = vec3(0.0), S = vec3(0.0), G = uGroundCol * (uSunCol * max(uSun.y, 0.0) + uSH[0] * 0.886) / PI * 0.9; float nl = 0.0, sp = 0.0;
   for (int i = -1; i <= 1; i++) { float q = clamp(at + float(i) * 0.66 * (1.0 - res), -0.97, 0.97); vec3 N = side * q + eye * sqrt(1.0 - q * q); E += skyIrr(N) * farSky(vW, N) + G * sat(0.55 - 0.45 * N.y); S += skyIrr(normalize(reflect(v, N) + vec3(0.0, 0.05, 0.0))); nl += sat(dot(N, uSun)); sp += shine(N, -v, uSun, rough); }
-  vec3 alb = vC.rgb, f0 = mix(vec3(0.04), alb, metal), sun = uSunCol * farSun(vW, vec3(0.0, 1.0, 0.0), uSun) / 3.0, c = alb * (1.0 - metal) * (sun * nl / PI + E / 3.0) + f0 * S * 0.28 + sun * f0 * sp, ins, tr; aerial(uCam, v, d, ins, tr); o = vec4((c * tr + ins) * cov, 1.0 - cov);
+  vec3 alb = vC.rgb, f0 = mix(vec3(0.04), alb, metal), sun = uSunCol * farSun(vW, vec3(0.0, 1.0, 0.0), uSun) / 3.0, c = alb * (1.0 - metal) * (sun * nl / PI + E / 3.0 + vL * uGain) + f0 * S * 0.28 + sun * f0 * sp, ins, tr; aerial(uCam, v, d, ins, tr); o = vec4((c * tr + ins) * cov, 1.0 - cov);
 }`;
 // In the shadow picture a bar is as wide as it is, or one dot wide with as many dots left out as it is thinner than that.
 const BAR_SHADOW = /* glsl */`
@@ -88,7 +88,7 @@ export class Things {
     for (const r of this.list) { r.x = (r.x0 + r.x1) / 2; r.y = (r.y0 + r.y1) / 2; r.z = (r.z0 + r.z1) / 2; r.r = Math.hypot(r.x1 - r.x0, r.y1 - r.y0, r.z1 - r.z0) / 2 + 2.5; }
     const T = tables(), F = THREE.FloatType, RGBA = THREE.RGBAFormat, R = this.R = new Float32Array(T.K * 4); KINDS.forEach((k, i) => R.set([0, farOf(k), k.h, 0], i * 4)); this.reach = dataTexture(R, T.K, 1, RGBA, F); const tThing = { value: dataTexture(D, 4096, D.length / 16384, RGBA, F) }, tReach = { value: this.reach }, own = this.own = { tThing, tReach, uZoom: this.uZoom = { value: 1 }, uPxW: this.uPxW = { value: 0.001 }, uTexel: this.uTexel = { value: 0.1 } }, tBox = { value: dataTexture(T.boxes, T.nB * 4, T.K, RGBA, F) }, tBar = { value: dataTexture(T.bars, T.nS * 3, T.K, RGBA, F) };
     const box = gMaterial({ name: 'things', side: THREE.DoubleSide, vert: BOX_VERT, frag: BOX_FRAG, uniforms: { tList: { value: null }, ...own, tShape: tBox } }), bar = gMaterial({ name: 'things-bar', side: THREE.DoubleSide, vert: BAR_SHADOW, frag: 'void main() {}', shadowFrag: BAR_SHADOW_FRAG, uniforms: { tList: { value: null }, ...own, tShape: tBar } }).shadow; for (const m of [box.main, box.shadow, bar]) m.vertexShader = EXT + m.vertexShader;
-    const strokes = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'things-far', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, uniforms: { ...engine.view, ...engine.skyU, ...engine.sky.haze, ...engine.ambient, ...engine.afar.u, uFrameNo: frame.uFrameNo, tList: { value: null }, ...own, tShape: tBar }, vertexShader: EXT + BAR_VERT, fragmentShader: COMMON + VIEW + SKY_SAMPLE + AERIAL + SHLIGHT + AFAR + BAR_FRAG });
+    const strokes = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'things-far', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, uniforms: { ...engine.view, ...engine.skyU, ...engine.sky.haze, ...engine.ambient, ...engine.afar.u, uFrameNo: frame.uFrameNo, tList: { value: null }, ...lampU, uGain: frame.uGain, ...own, tShape: tBar }, vertexShader: EXT + BAR_VERT, fragmentShader: COMMON + VIEW + SKY_SAMPLE + AERIAL + SHLIGHT + AFAR + GAIN + BAR_FRAG });
     const quads = m => { const I = new Uint16Array(m * 6); for (let f = 0; f < m; f++) I.set([0, 1, 2, 0, 2, 3].map(v => v + f * 4), f * 6); const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(I, 1)); return g; }, gBox = quads(BOXES[2] * 3), gBar = quads(STROKES[2]), part = (v, k) => ({ start: v.map(() => 0), count: v.map(q => q * k) }), pB = part(BOXES, 18), pS = part(STROKES, 6), group = (scene, g, m, p, name) => new Group(engine, scene, g, m, p, { name, room: 4096 });
     this.boxes = group(engine.opaque, gBox, box.main, pB, 'things'); this.bars = group(engine.forward, gBar, strokes, pS, 'things-far'); this.bars.renderOrder = 4; this.castBox = engine.shadows.cams.map((_, i) => group(engine.casters, gBox, box.shadow, pB, 'things-shadow' + i)); this.castBar = engine.shadows.cams.map((_, i) => group(engine.casters, gBar, bar, pS, 'things-bar-shadow' + i)); (engine.sets ??= []).push(this);
     if (hung) { this.wires = new Wires(this, hung); this.signals = new Signals(this, hung); this.plates = new Plates(this, hung); }
