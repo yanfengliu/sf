@@ -1,0 +1,13 @@
+// What people laid out by hand on the ground (regions/<region>/ground.js), for scripts in Node: hands().of('K4') goes into grow() as its last argument.
+// As last committed, so that nobody's half-finished edit gets into a bake. hands({ disk: true }) takes the files as they lie here: only for looking, never for what is published.
+import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { pathToFileURL } from 'node:url'; import { ROOT, git } from '../own.mjs'; import { made } from '../../src/world/ground/made.js';
+// The last commit's regions/ and src/ in a folder of their own: a region file may import its neighbours.
+export function committed() {
+  const key = git('rev-parse', 'HEAD:regions', 'HEAD:src').trim().split(/\s+/).map(h => h.slice(0, 10)).join('-'), all = path.join(ROOT, '.cache/head'), dir = path.join(all, key); if (fs.existsSync(path.join(dir, 'ready'))) return dir;
+  fs.mkdirSync(dir, { recursive: true }); const tar = path.join(dir, 'files.tar'); git('archive', '--format=tar', '-o', tar, 'HEAD', 'regions', 'src'); execFileSync('tar', ['-xf', 'files.tar'], { cwd: dir }); fs.rmSync(tar); fs.writeFileSync(path.join(dir, 'ready'), '');
+  for (const d of fs.readdirSync(all)) if (d !== key && Date.now() - fs.statSync(path.join(all, d)).mtimeMs > 864e5) fs.rmSync(path.join(all, d), { recursive: true, force: true }); return dir;
+}
+export async function hands({ disk = false } = {}) {
+  const from = path.join(disk ? ROOT : committed(), 'regions'), files = []; for (const region of fs.readdirSync(from).sort()) { const f = path.join(from, region, 'ground.js'); if (!fs.existsSync(f)) continue; try { const value = (await import(pathToFileURL(f).href)).default; if (value) files.push({ region, value }); } catch (e) { console.log(`[regions] ${region}/ground.js: ${e.message}`); } }
+  return made(files, (where, e) => console.log('[regions]', where + ':', e));
+}

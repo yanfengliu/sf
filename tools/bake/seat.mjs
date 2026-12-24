@@ -5,7 +5,7 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { WORK } from '../data/lib.mjs'; import { OUT, rng } from '../build/geo.mjs';
 import { EXT, Segments, clamp, dist, inBox } from './lib.mjs';
-import { pack, unpack } from './pack.mjs';
+import { pack, unpack } from './pack.mjs'; import { hands } from '../lib/hand.mjs';
 import { grow } from '../../src/world/ground/grow.js'; import { Lay } from '../../src/world/ground/lay.js'; import { CROSS, LINE, isCurb, PLACE, WAY, lines, turnOf } from '../../src/world/ground/facts.js';
 import { boxOf, sheetAt } from '../../src/world/sheets.js'; import { KIND, SECTIONS, centre, sampler, unfold } from '../../src/world/town/record.js';
 
@@ -19,7 +19,7 @@ const TAKEN = { 'goods loading': 0.4, 'passenger loading': 0.25, 'truck loading'
 if (isMainThread) await main(); else serve();
 
 async function main() {
-  const only = process.argv.slice(2).filter(a => /^[A-O]\d+$/.test(a)), names = fs.readdirSync(path.join(OUT, 'sheets')).filter(n => fs.existsSync(path.join(OUT, 'sheets', n, 'ground.bin'))), jobs = new Map(names.map(n => [n, { sheet: n, pieces: [], rule: [], trees: [], houses: [] }])), jobAt = (x, z) => inBox(EXT, x, z) ? null : jobs.get(sheetAt(x, z));
+  const only = process.argv.slice(2).filter(a => /^[A-O]\d+$/.test(a)), names = fs.readdirSync(path.join(OUT, 'sheets')).filter(n => fs.existsSync(path.join(OUT, 'sheets', n, 'ground.bin'))), hand = await hands(), jobs = new Map(names.map(n => [n, { sheet: n, hand: hand.of(n), pieces: [], rule: [], trees: [], houses: [] }])), jobAt = (x, z) => inBox(EXT, x, z) ? null : jobs.get(sheetAt(x, z));
   const { load } = await import('../data/index.mjs'), curbs = load('curbs');
   // Angled parking, where the open map knows of it.
   const roads = new Segments(12), DRIVEN = /^(residential|tertiary|secondary|primary|unclassified|living_street)/; for (const r of load('roads')) if (DRIVEN.test(r.kind) && r.line) roads.line(r.line, false, r);
@@ -66,8 +66,8 @@ function replant(T) {
   const few = q => { const s = q.size, a = q.array, b = new a.constructor(keep.length * s); keep.forEach((i, j) => { for (let e = 0; e < s; e++) b[j * s + e] = a[i * s + e]; }); q.array = b; }; for (const q of [at, size, kind]) few(q); log('trees moved', moved, 'gone', T.n - keep.length); T.n = keep.length;
 }
 
-async function seat({ sheet, pieces, rule, trees, houses }, land) {
-  const box = boxOf(sheet), D = await factsOf(sheet), g = grow(D, box), lay = new Lay(g.lay.P, g.lay.I, g.lay.K, box), say = {}, R = rng(sheet.charCodeAt(0) * 131 + +sheet.slice(1) * 17 + 5), at = (x, z) => lay.at(x, z), cars = [], why = {}, no = k => { why[k] = (why[k] ?? 0) + 1; return false; };
+async function seat({ sheet, hand, pieces, rule, trees, houses }, land) {
+  const box = boxOf(sheet), D = await factsOf(sheet), g = grow(D, box, hand), lay = new Lay(g.lay.P, g.lay.I, g.lay.K, box), say = {}, R = rng(sheet.charCodeAt(0) * 131 + +sheet.slice(1) * 17 + 5), at = (x, z) => lay.at(x, z), cars = [], why = {}, no = k => { why[k] = (why[k] ?? 0) + 1; return false; };
   // ---- the edge of the roadway, with the block on the right of its direction; painted crosswalks; streets with their direction
   const edge = new Segments(4), own = new Segments(4); lines(D.lp, D.ln, (p, i) => { const k = D.lk[i]; if (isCurb(k) || k === LINE.VERGE) { edge.line(p, dist(p[0], p.at(-1)) < 0.01, k); if (k !== LINE.VERGE) own.line(p, false, { p, k }); } });
   const cross = []; for (let i = 0; i < D.ck.length; i++) if ((D.ck[i] & 15) !== CROSS.NONE) { const t = turnOf(D.ca[i * 2]); cross.push({ x: D.cq[i * 2], z: D.cq[i * 2 + 1], t: [Math.cos(t), Math.sin(t)], r0: D.cr[i * 2], r1: D.cr[i * 2 + 1], h: D.ch[i] / 50 }); }
@@ -76,7 +76,7 @@ async function seat({ sheet, pieces, rule, trees, houses }, land) {
   const cells = new Map(), rect = c => { const [x, z, a, m] = c, s = Math.sin(a), q = Math.cos(a); return { x, z, f: [-s, -q], r: [q, -s], l: LEN[m] / 2, w: WID[m] / 2 }; }, apart = (a, b, gap) => { for (const [o, p] of [[a, b], [b, a]]) for (const [ax, h] of [[o.f, o.l], [o.r, o.w]]) { const d = Math.abs((p.x - o.x) * ax[0] + (p.z - o.z) * ax[1]), e = p.l * Math.abs(p.f[0] * ax[0] + p.f[1] * ax[1]) + p.w * Math.abs(p.r[0] * ax[0] + p.r[1] * ax[1]); if (d > h + e + gap) return true; } return false; };
   const others = (x, z) => { const o = []; for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) o.push(...cells.get(Math.floor(x / 6 + i) * 65536 + Math.floor(z / 6 + k)) ?? []); return o; };
   const corner = (o, a, b) => [o.x + o.f[0] * o.l * a + o.r[0] * o.w * b, o.z + o.f[1] * o.l * a + o.r[1] * o.w * b], onRoad = (x, z) => { const k = lay.kind(x, z); return k === PLACE.ROAD || k === 255 && !inBox(box, x, z, 0.5); };
-  const inCross = (x, z, m) => cross.some(c => { const a = (x - c.x) * c.t[0] + (z - c.z) * c.t[1], b = (x - c.x) * -c.t[1] + (z - c.z) * c.t[0]; return a > c.r0 - 0.3 && a < c.r1 + 0.3 && Math.abs(b) < c.h + m; });
+  const inCross = (x, z, m) => cross.some(c => { const a = (x - c.x) * c.t[0] + (z - c.z) * c.t[1], b = (x - c.x) * -c.t[1] + (z - c.z) * c.t[0]; return a > -c.r0 - 0.3 && a < c.r1 + 0.3 && Math.abs(b) < c.h + m; });
   // Puts a car down if there is room. full: how often the place is taken. free: width of the lane that must stay open beside it.
   const stand = (x, z, a, m, full, { tight = 0.22, free = 2.5, angled = false } = {}) => {
     const o = rect([x, z, a, m]); for (const [p, q] of [[0.96, 1], [0.96, -1], [-0.96, 1], [-0.96, -1]]) { const c = corner(o, p, q); if (!onRoad(...c) && !(angled && p > 0)) return no('off the road'); if (inCross(...c, 0.45)) return no('on a crosswalk'); } if (inCross(x, z, 0.45)) return no('on a crosswalk');

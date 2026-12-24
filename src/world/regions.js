@@ -4,8 +4,9 @@ const FILES = {
   houses: import.meta.glob('../../regions/*/houses.js'),
   landmarks: import.meta.glob('../../regions/*/landmarks.js'),
   trees: import.meta.glob('../../regions/*/trees.js'),
+  ground: import.meta.glob('../../regions/*/ground.js'),
 };
-const got = {}, warned = new Set(), warn = (where, e) => { const s = `${where}: ${e?.message ?? e}`; if (!warned.has(s)) { warned.add(s); console.error('[regions]', s, e?.stack ?? ''); } };
+const got = {}, warned = new Set(); export const warn = (where, e) => { const s = `${where}: ${e?.message ?? e}`; if (!warned.has(s)) { warned.add(s); console.error('[regions]', s, e?.stack ?? ''); } };
 // Every file of one kind -> [{ region, value }], value being what the file exports by default.
 export const collect = kind => got[kind] ??= Promise.all(Object.entries(FILES[kind]).sort().map(async ([file, open]) => { const region = file.split('/').at(-2); try { const value = (await open()).default; if (value) return { region, value }; } catch (e) { warn(`${region}/${kind}.js`, e); } return null; })).then(l => l.filter(Boolean));
 

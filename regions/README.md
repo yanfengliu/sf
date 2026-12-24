@@ -10,11 +10,12 @@ A missing file means nothing to add. A broken file is reported in the console an
 | `houses.js` | houses built by hand, corrections of the rules for single houses, houses to take away | the page |
 | `landmarks.js` | buildings whose shape no house generator makes: towers, churches, halls, bridges, monuments | the page |
 | `trees.js` | trees to take away and to add | the page |
+| `ground.js` | squares, terraces, pavings, garden walls, flights of steps | the page, and the bakes that stand cars, trees and lamps on it |
 | `things.js` | lamps, signs, benches, hedges and other single objects | soon: the bake of lamps and signs (lead) |
 | `places.js` | shops, schools, hours, events, customs that open data does not have | the life session; ask it for the format |
 | `notes.md` | what is done, where facts come from, what is weak, what comes next | the next session |
 
-Wrong streets (a curb that is not there, concrete instead of asphalt, a missing plaza): write place, what is there and what should be there, and ask streets: `node tools/own.mjs ask region:<region> streets "…"`. The same for anything else in shared code.
+Wrong streets (a curb that is not there, concrete instead of asphalt, a missing lane): write place, what is there and what should be there, and ask streets: `node tools/own.mjs ask region:<region> streets "…"`. The same for anything else in shared code.
 
 ## houses.js
 
@@ -58,6 +59,33 @@ export default { drop: [[748.7, -22.4, 1]], add: [{ species: 'fanpalm', at: [745
 ```
 
 `drop`: x, z and radius. `add`: height `h` and crown radius `r` in metres; `street`: no leaves below head height; `pit`: half width of the opening in the sidewalk; `y`: only if it does not stand on the ground. Species: pollard, plane, ficus, olive, pittosporum, privet, lophostemon, metrosideros, arbutus, plum, broadleaf, magnolia, narrow, shrub, afrocarpus, juniper, bay, bronze, yew, cypress, pine, redwood, eucalyptus, cordyline, fanpalm, phoenix.
+
+## ground.js
+
+Squares and terraces, pavings, walls and steps. They replace what the rules put there: the surveyed ground, yards, the steps and paths of the open map.
+
+```js
+const G = -9.4; // the streets here run 9.4 degrees west of north
+export default {
+  areas: [ // later ones lie on earlier ones
+    { name: 'Upper terrace', ring: [[1230, 700], [1262, 695], [1268, 735], [1236, 740]], y: 21.4, // one height, or a slope, or a smooth surface: [[x, z, height], …] with three or more places
+      pave: { stone: 'brick', bond: 'herringbone', turn: G, bands: { every: 6, wide: 0.6, colour: '#8f8d88', both: true } },
+      edge: { stone: 'granite', size: [1.2, 0.5], bond: 'running' } }, // the upright faces where it ends higher or lower than what is beside it; plain concrete if you leave it out
+    { name: 'Lawn', ring: [/* … */], up: 0.35, pave: 'lawn' },   // raised above what lies under it
+    { name: 'Tracks', ring: [/* … */], pave: { stone: 'cobble' } }, // neither y nor up: the ground keeps its shape and only looks different. On a roadway paint and rails stay on top
+  ],
+  walls: [{ line: [[1230, 700], [1236, 740]], top: { over: 0.45 }, thick: 0.3, pave: 'concrete', cap: { high: 0.08, out: 0.03 } }],
+  steps: [{ line: [[1240, 742], [1238, 738]], wide: 5, cheeks: true, stone: 'granite' }],
+  drop: [{ ring: [/* … */], what: ['paint'] }],
+};
+```
+
+- `pave` is the name of a stone or an object. Stones: concrete, granite, brick, cobble, slate, tile, asphalt, gravel, sand, soil, mulch, lawn, wood, rubber. All of the rest is optional: `colour` (hex, in even light: a sunlit photograph shows stone one or two steps too light), `other` and `share` (part of the stones has a second colour), `vary` 0 to 1 (how much one stone differs from the next), `size` [across, along] in metres or 0 for no joints, `joint` (width), `grout` (its colour), `bond` (stack, running, herringbone, random), `gloss` 0 to 1 (polished), `turn` (degrees clockwise from north in which "along" runs; left out: like the nearest street), `from` (a place [x, z] where joints meet), `bands` (`every`, `wide`, `colour`, `both` directions).
+- `ring` follows a lot line by itself where it is within 0.3 m of it, so no strip of yard is left between a square and the sidewalk. Heights are metres above the sea as `sf.groundAt(x, z)` gives them; the laser ground is in `node tools/trace.mjs scan … ground`.
+- `walls`: `top` is a height, a list with one for each place of the line, or `{ over }`: that much above the higher ground beside it. First and last place alike: a closed wall. `steps`: `line` is [middle of the foot, middle of the head]; `foot`, `head` (heights) and `n` (risers) follow from the ground there if you leave them out, so the head should touch the upper terrace and the foot the lower one. `stone`: concrete, brick, wood, granite; or a `colour`; `cheeks`: low walls on both sides.
+- `drop`: steps, paths, lots (steps between a sidewalk and the ground behind it), pits, drives, paint, rails.
+- `node tools/trace.mjs check <region>` reports mistakes and compares the heights with the laser ground. The page shows a change after a reload. Trees, lamps and parked cars keep their old height until the lead bakes again: ask when a square is done.
+- Not on J3 (Lombard and Hyde), whose ground is measured block by block.
 
 ## From a photograph to a house
 

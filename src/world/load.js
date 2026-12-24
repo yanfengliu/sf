@@ -13,7 +13,7 @@ function feed() {
 const ask = (m, urgent) => new Promise((ok, no) => { m.id = ++next; asked.set(m.id, { ok, no, what: m.name ?? `${m.job} ${m.args.name ?? m.args.number ?? ''}`, t: performance.now() }); if (urgent) wait.unshift(m); else wait.push(m); feed(); });
 const kept = new Map(), take = name => { const p = kept.get(name); kept.delete(name); return p; }, keep = (name, p) => { p.catch(() => {}); kept.set(name, p); };
 export const early = (name, job = 'plain') => keep(name, /\.bin$/.test(name) ? ask({ name, job }) : ask({ name, job: 'picture' }));
-export const load = (name, job = 'plain', { urgent = false } = {}) => take(name) ?? ask({ name, job }, urgent);
+export const load = (name, job = 'plain', { urgent = false, args } = {}) => take(name) ?? ask({ name, job, args }, urgent);
 export const work = (job, args, { urgent = false } = {}) => ask({ job, args }, urgent);
 // Decoded and turned upside down (the way the graphics card counts rows) by a helper: on the main thread the turning alone costs a fifth of a second. -> ImageBitmap, or null when there is no such file
 export const picture = name => take(name) ?? ask({ name, job: 'picture' });
