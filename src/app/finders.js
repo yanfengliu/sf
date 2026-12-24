@@ -12,7 +12,7 @@ const SPECIES = {
   eucalyptus: 'Blue gum eucalyptus', cordyline: 'Cabbage tree', fanpalm: 'Mexican fan palm', phoenix: 'Canary Island date palm',
 };
 // The volume of tree i: a crown shaped like an egg, and a trunk below it.
-function crown(F, i) { const D = F.D, d = i * 12, m = F.lib.models[F.M[i]], H = m.H * D[d + 6], R = m.R * D[d + 5], low = m.id === 'shrub' || m.id === 'juniper' || m.id === 'yew'; return { x: D[d], y: D[d + 1], z: D[d + 2], id: m.id, H, R: R * 1.08 + 0.15, cy: low ? H * 0.5 : H * 0.62, ry: low ? H * 0.56 : H * 0.45, trunk: Math.min(R * 0.5, 0.3 + H * 0.035) }; }
+export function crown(F, i) { const D = F.D, d = i * 12, m = F.lib.models[F.M[i]], H = m.H * D[d + 6], R = m.R * D[d + 5], low = m.id === 'shrub' || m.id === 'juniper' || m.id === 'yew'; return { x: D[d], y: D[d + 1], z: D[d + 2], id: m.id, H, R: R * 1.08 + 0.15, cy: low ? H * 0.5 : H * 0.62, ry: low ? H * 0.56 : H * 0.45, trunk: Math.min(R * 0.5, 0.3 + H * 0.035) }; }
 export const treeFinder = F => p => {
   const cell = 48, a = Math.floor(p.x / cell) - F.cx0, b = Math.floor(p.z / cell) - F.cz0; let best = null, bs = 1.35; const wide = F.bw * 8, high = F.bh * 8; void wide; void high;
   for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) { if (a + i < 0 || b + k < 0) continue; const key = F.key(a + i, b + k); for (let t = F.start[key], e = F.start[key + 1]; t < e; t++) { const dx = p.x - F.D[t * 12], dz = p.z - F.D[t * 12 + 2]; if (dx * dx + dz * dz > 400) continue; const c = crown(F, t), r = Math.hypot(dx, dz), y = p.y - c.y; if (y < 0.12 || y > c.H * 1.1) continue; const s = r < c.trunk && y < c.cy ? 0.2 * r / c.trunk : Math.hypot(r / c.R, (y - c.cy) / c.ry); if (s < bs) { bs = s; best = c; } } }
