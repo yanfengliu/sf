@@ -1,16 +1,25 @@
 // Many sessions work in this one folder, on main, at the same time. Each file has exactly one owner (owners.json), and nobody edits or commits another owner's files.
 //   node tools/own.mjs who <path> ...            whose files these are
 //   node tools/own.mjs mine <role>               what has changed: yours, and what others have open
-//   node tools/own.mjs commit <role> "title" ["more text" ...]     commits all your changed files and nothing else
+//   node tools/own.mjs commit <role> "title" ["more text" ...]     commits all your changed files and nothing else, and releases your data files with them
+//   node tools/own.mjs release <role>            only the data: what your scripts wrote into public/ now goes to everybody else's page and to the published city
 //   node tools/own.mjs check                     the table itself: every pattern still fits something, no two owners tie
 //   node tools/own.mjs ask <from> <to> "text"     a wish for another owner's files; it shows whenever that session runs `mine`
 //   node tools/own.mjs done <number> ["answer"]   the wish is met (or not: say why); the answer goes back the same way
 // A role is a name of owners.json (engine, streets, life ...) or region:<name>, which owns regions/<name>/.
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TABLE = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/owners.json'), 'utf8')), { about, number, ...LISTS } = TABLE; void about;
-const RULES = Object.entries(LISTS).flatMap(([who, list]) => list.map(p => ({ who, p, bare: p.replace(/\*/g, '').length + (p.includes('*') ? 0 : 1000), re: new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0001').replace(/\*/g, '[^/]*').replace(/\u0001/g, '.*') + '$') })));
-export const owner = file => { const f = file.replaceAll('\\', '/'), r = /^regions\/([a-z0-9-]+)\//.exec(f); if (r) return 'region:' + r[1]; let best = null; for (const q of RULES) if (q.re.test(f) && (!best || q.bare > best.bare)) best = q; return best.who; };
+const TABLE = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/owners.json'), 'utf8')), { about, number, made: MADE, ...LISTS } = TABLE; void about; delete MADE.about;
+const rules = lists => Object.entries(lists).flatMap(([who, list]) => list.map(p => ({ who, p, bare: p.replace(/\*/g, '').length + (p.includes('*') ? 0 : 1000), re: new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0001').replace(/\*/g, '[^/]*').replace(/\u0001/g, '.*') + '$') }))), RULES = rules(LISTS), DATA = rules(MADE), first = (list, f) => { let best = null; for (const q of list) if (q.re.test(f) && (!best || q.bare > best.bare)) best = q; return best.who; };
+export const owner = file => { const f = file.replaceAll('\\', '/'), r = /^regions\/([a-z0-9-]+)\//.exec(f); return r ? 'region:' + r[1] : first(RULES, f); };
+// Data files (named as in public/): who makes them, and where the state that belongs to the last commit lies.
+export const PUB = path.join(ROOT, 'public'), RELEASED = path.join(ROOT, '.cache/released'), maker = file => first(DATA, file.replaceAll('\\', '/'));
+export function* under(dir, base = dir) { for (const f of fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []) { const p = path.join(dir, f.name); if (f.isDirectory()) yield* under(p, base); else yield path.relative(base, p).replaceAll('\\', '/'); } }
+const stat = p => fs.statSync(p, { throwIfNoEntry: false }), same = (a, b) => a && b && a.size === b.size && Math.abs(a.mtimeMs - b.mtimeMs) < 2;
+// What a role has made anew, changed or taken away since it last released anything.
+export const unreleased = role => role === 'lead' ? [] : [...new Set([...under(PUB), ...under(RELEASED)])].filter(f => maker(f) === role && !same(stat(path.join(PUB, f)), stat(path.join(RELEASED, f))));
+export function release(role) { const list = unreleased(role); for (const f of list) { const a = path.join(PUB, f), b = path.join(RELEASED, f), s = stat(a); if (!s) { fs.unlinkSync(b); continue; } fs.mkdirSync(path.dirname(b), { recursive: true }); fs.copyFileSync(a, b + '.new'); fs.utimesSync(b + '.new', s.atime, s.mtime); fs.renameSync(b + '.new', b); } return list; }
+const few = l => l.slice(0, 5).join(', ') + (l.length > 5 ? ` and ${l.length - 5} more` : '');
 export const roles = () => [...Object.keys(number), ...(fs.existsSync(path.join(ROOT, 'regions')) ? fs.readdirSync(path.join(ROOT, 'regions'), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => 'region:' + d.name) : [])];
 export const numberOf = role => number[role] ?? 20 + roles().filter(r => r.startsWith('region:')).indexOf(role);
 export const git = (...a) => execFileSync('git', ['-c', 'core.safecrlf=false', '-c', 'core.quotepath=false', ...a], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e9, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -39,7 +48,8 @@ if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   if (what === 'who') for (const f of [role, ...text]) console.log(owner(f).padEnd(22), f);
   else if (what === 'ask') { known(role); known(text[0]); console.log('asked:', ask(role, text[0], text.slice(1).join(' '))); }
   else if (what === 'done') { const q = asks().find(a => a.n === role); if (!q) { console.error('no such wish: ' + role); process.exit(2); } fs.rmSync(path.join(ASKS, role + '.json')); if (text[0]) ask(q.to, q.from, `Answer to "${q.text.slice(0, 80)}": ${text.join(' ')}`); console.log('done'); }
-  else if (what === 'mine') { known(role); for (const q of asks().filter(a => a.to === role)) console.log(`wish ${q.n} from ${q.from} (${q.at}): ${q.text}`); const all = changed(), mine = all.filter(([, f]) => owner(f) === role), rest = {}; for (const [, f] of all) if (owner(f) !== role) (rest[owner(f)] ??= []).push(f); console.log(mine.length ? 'yours:\n' + mine.map(([s, f]) => `  ${s.padEnd(3)}${f}`).join('\n') : 'nothing of yours has changed'); for (const k in rest) console.log(`open at ${k}: ${rest[k].length} (${rest[k].slice(0, 4).join(', ')}${rest[k].length > 4 ? ', …' : ''})`); }
+  else if (what === 'mine') { known(role); for (const q of asks().filter(a => a.to === role)) console.log(`wish ${q.n} from ${q.from} (${q.at}): ${q.text}`); const all = changed(), mine = all.filter(([, f]) => owner(f) === role), rest = {}; for (const [, f] of all) if (owner(f) !== role) (rest[owner(f)] ??= []).push(f); console.log(mine.length ? 'yours:\n' + mine.map(([s, f]) => `  ${s.padEnd(3)}${f}`).join('\n') : 'nothing of yours has changed'); { const d = unreleased(role); if (d.length) console.log(`your data, not released yet (goes out with your next commit): ${few(d)}`); } for (const k in rest) console.log(`open at ${k}: ${rest[k].length} (${rest[k].slice(0, 4).join(', ')}${rest[k].length > 4 ? ', …' : ''})`); }
+  else if (what === 'release') { known(role); const l = release(role); console.log(l.length ? `released: ${few(l)}` : 'no new data of yours'); }
   else if (what === 'commit') {
     known(role); if (!text[0]) { console.error('a commit needs a title'); process.exit(2); }
     alone('commit', () => {
@@ -47,10 +57,10 @@ if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
       const mine = changed().filter(([, f]) => owner(f) === role); if (!mine.length) { console.log('nothing of yours has changed'); return; }
       const bad = faults(mine); if (bad.length) { console.error('not committed:\n  ' + bad.join('\n  ')); process.exitCode = 1; return; }
       const list = path.join(ROOT, '.cache/locks/paths.txt'); fs.writeFileSync(list, mine.map(q => q[1]).join('\0'));
-      git('add', '--all', '--pathspec-from-file=' + list, '--pathspec-file-nul'); git('commit', '--only', '--quiet', ...text.flatMap(t => ['-m', t]), '--pathspec-from-file=' + list, '--pathspec-file-nul'); console.log(git('log', '--oneline', '-1').trim(), `(${mine.length} files)`);
+      git('add', '--all', '--pathspec-from-file=' + list, '--pathspec-file-nul'); git('commit', '--only', '--quiet', ...text.flatMap(t => ['-m', t]), '--pathspec-from-file=' + list, '--pathspec-file-nul'); console.log(git('log', '--oneline', '-1').trim(), `(${mine.length} files)`); const l = release(role); if (l.length) console.log(`data released with it: ${few(l)}`);
     });
   } else if (what === 'check') {
     const files = git('ls-files').split('\n').filter(Boolean), bad = [], n = {}; for (const f of files) { n[owner(f)] = (n[owner(f)] || 0) + 1; const fit = RULES.filter(q => q.re.test(f)), top = Math.max(...fit.map(q => q.bare)), who = new Set(fit.filter(q => q.bare === top).map(q => q.who)); if (who.size > 1) bad.push(`${f}: ${[...who].join(' and ')} tie`); }
     const later = /interiors|src\/life|bake\/life|tools\/life|docs\/work/; for (const q of RULES) if (!files.some(f => q.re.test(f)) && !later.test(q.p)) bad.push(`${q.who}: nothing fits ${q.p}`); console.log(Object.entries(n).map(([k, v]) => `${k} ${v}`).join(', ')); if (bad.length) { console.error(bad.join('\n')); process.exitCode = 1; } else console.log('every file has one owner');
-  } else { console.error('who <path> | mine <role> | commit <role> "title" | ask <from> <to> "text" | done <number> | check'); process.exitCode = 2; }
+  } else { console.error('who <path> | mine <role> | commit <role> "title" | release <role> | ask <from> <to> "text" | done <number> | check'); process.exitCode = 2; }
 }

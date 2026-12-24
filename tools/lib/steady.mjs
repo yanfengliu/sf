@@ -1,6 +1,6 @@
 // Vite plugin: one session's files as they are on disk, everybody else's as last committed. `role` may be a list of roles. With null everything comes from the last commit, which is how the site is published.
-// So nobody's half-finished edit ever reaches somebody else's page or the people who look at the city.
-import fs from 'node:fs'; import path from 'node:path'; import { ROOT, owner, changed, git } from '../own.mjs';
+// So nobody's half-finished edit ever reaches somebody else's page or the people who look at the city. The same goes for the data in public/: other roles' files are handed out as they were released with their last commit.
+import fs from 'node:fs'; import path from 'node:path'; import { ROOT, RELEASED, owner, maker, changed, git } from '../own.mjs';
 const PART = /^(src\/|regions\/|index\.html$|stage\.html$)/, rel = id => path.relative(ROOT, id.split('?')[0]).replaceAll('\\', '/');
 
 export function steady(role = null) {
@@ -8,7 +8,9 @@ export function steady(role = null) {
   const look = () => { open = new Map(changed().filter(([, f]) => PART.test(f) && ![role].flat().includes(owner(f))).map(([s, f]) => [f, s])); const k = git('rev-parse', 'HEAD') + [...open].map(q => q.join(' ') + (fs.statSync(path.join(ROOT, q[0]), { throwIfNoEntry: false })?.mtimeMs ?? '')).join('|'), fresh = k !== key; key = k; return fresh; };
   return {
     name: 'steady', enforce: 'pre', config(_, env) { building = env.command === 'build'; }, buildStart() { if (building) look(); }, hotUpdate: () => [], // the page is never reloaded behind anybody's back
-    configureServer(server) { look(); server.middlewares.use((q, s, next) => { if (/\.html|\/(\?|$)/.test(q.url) && /html/.test(q.headers.accept ?? '') && look()) for (const e of Object.values(server.environments)) e.moduleGraph.invalidateAll(); next(); }); },
+    configureServer(server) { look();
+      server.middlewares.use((q, s, next) => { let f; try { f = path.posix.normalize(decodeURIComponent(q.url.split('?')[0])).replace(/^\/+/, ''); } catch { return next(); } if (!f.startsWith('world/') || role && [role].flat().includes(maker(f))) return next(); const p = path.join(RELEASED, f), t = fs.statSync(p, { throwIfNoEntry: false }); if (!t?.isFile()) return next(); const tag = `"${t.size.toString(36)}-${Math.round(t.mtimeMs).toString(36)}"`, h = { 'Content-Type': { webp: 'image/webp', avif: 'image/avif' }[f.split('.').pop()] ?? 'application/octet-stream', ETag: tag, 'Cache-Control': 'no-cache' }; if (q.headers['if-none-match'] === tag) { s.writeHead(304, h).end(); return; } s.writeHead(200, { ...h, 'Content-Length': t.size }); if (q.method === 'HEAD') { s.end(); return; } fs.createReadStream(p).on('error', () => s.destroy()).pipe(s); });
+      server.middlewares.use((q, s, next) => { if (/\.html|\/(\?|$)/.test(q.url) && /html/.test(q.headers.accept ?? '') && look()) for (const e of Object.values(server.environments)) e.moduleGraph.invalidateAll(); next(); }); },
     resolveId(from, by) { if (!by || !/^[./]/.test(from)) return null; const p = from[0] === '/' ? path.join(ROOT, from) : path.resolve(path.dirname(by.split('?')[0]), from.split('?')[0]); return open.get(rel(p)) === 'D' ? p.replaceAll('\\', '/') : null; },
     load(id) {
       const f = rel(id), s = open.get(f); if (!s) return null; if (s !== '??') return committed(f); if (f.startsWith('regions/')) return 'export default null;'; // a region file nobody has committed yet: as if it were not there

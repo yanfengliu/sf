@@ -22,7 +22,7 @@ three.js 0.188 on WebGL2 with our own deferred renderer (src/engine), plain Java
 
 WORKING NEXT TO OTHERS
 - node tools/own.mjs mine ROLE          first, after every pause, before every commit
-- node tools/own.mjs commit ROLE "title" "what was checked" "Co-Authored-By: ..."      your files only; small and often; only what works
+- node tools/own.mjs commit ROLE "title" "what was checked" "Co-Authored-By: ..."      your files only; small and often; only what works; the data your scripts wrote into public/world/ is released to everybody with it
 - node tools/own.mjs ask ROLE <other> "what and why"      never edit files you do not own
 - node tools/desk.mjs ROLE              in the background: your own page and capture browser
 - node tools/heavy.mjs gpu --as ROLE -- <command>         everything that draws
