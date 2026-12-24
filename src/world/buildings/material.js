@@ -99,7 +99,7 @@ Pane shopAt(vec2 p, vec3 d, float hw, float hh, int k, float seed, vec2 px) {
   if ((k == 0 || k == 3) && tw < t && abs(f.x) < W && (shelf || doll || box)) { dep = 0.42; goods = box && !shelf; wa = doll && !shelf && y < 1.22 ? 1.0 : 0.0; shade = 1.0; lamp = 0.0; gb = 0.0; c = shelf ? vec3(0.30, 0.25, 0.19) : vec3(0.6, 0.57, 0.52); G = vec4(f.x, f.y - 0.55, 0.21, 0.34); gs = seed + 70.0; wn = i * 3.0 + (y < 0.72 ? 1.0 : 0.0) + seed; V.zw = vec2(0.0, 0.7 + 0.4 * sat(1.0 - x / b)); }
   // now draw it
   float tone = V.z + V.w * (V.z > 0.0 ? vnoise(V.xy) : 1.0); if (goods) { float i = floor(G.x / G.z), r = h1(i * 7.13 + gs), w = 0.5 - 0.16 * h1(i * 3.7 + gs), top = G.w * (0.42 + 0.58 * r), near = sat(1.6 - pq.x / G.z * 2.0); wn = i * 5.9 + gs * 3.0; tone = 0.8 + 0.4 * band(fract(G.y / top * 1.5), 0.3, 0.8, pq.y * 3.0); wa = mix(0.62 * band(G.y, 0.0, G.w * 0.7, pq.y), band(fract(G.x / G.z) - 0.5, -w, w, pq.x / G.z) * band(G.y, 0.0, top, pq.y), near); c = mix(c, vec3(0.27, 0.23, 0.19), wa * (1.0 - near)); wa *= near; }
-  float day = 1.0 / (1.0 + dep * dep * 0.9); Pane o; o.c = mix(mix(c, ware(h1(wn)) * tone, wa), vec3(0.5), gb) * shade * (0.105 + 0.34 * day) + lamp * vec3(0.45, 0.42, 0.35); o.sun = 0.55 * day; o.on = step(chance(seed / 17.0, 6), shopsLit()); return o;
+  float day = 1.0 / (1.0 + dep * dep * 0.9); Pane o; o.c = mix(mix(c, ware(h1(wn)) * tone, wa), vec3(0.5), gb) * shade * (0.105 + 0.34 * day) + lamp * vec3(0.45, 0.42, 0.35); o.sun = 0.55 * day; o.on = 1.0; return o;
 }
 // Bars of a window by type: 1 double hung, 2 casement pair, 3 slider, 4 fixed, 5 picture window with side sashes. All of them are the same few lines: the frame, what divides the sashes, and thin bars within them.
 float bars(vec2 p, float hw, float hh, int f, vec2 px) {
@@ -124,9 +124,9 @@ void main() {
   if (m == SCREEN || m == BARS) { float x = fract(p.x / 0.125) * 0.125, cov = m == SCREEN ? 0.30 : vS.y > 1.5 ? 0.62 : min(1.0, band(x, 0.0, 0.016, px.x) + ln(p.y, h.x - 0.03, 0.05, px.y) + ln(p.y, 0.08, 0.03, px.y)); gone = dither > cov; flag = m == SCREEN ? ${FLAG.GLASS}.0 : 0.0; aux = m == SCREEN ? 0.3 : 0.0; }
 
   // The inside of a shop is asked for in two places below. Worked out once, here.
-  bool shop = m == GLASS && vS.z > 15.5; Pane S = Pane(vec3(0.045, 0.043, 0.04), 0.1, step(chance(seed, 6), shopsLit()));
+  bool shop = m == GLASS && vS.z > 15.5; float openS = max(step(chance(seed, 6), shopsLit()), 0.07 * step(chance(seed, 9), 0.5)); vec3 lampS = shopLampOf(chance(seed, 5)); Pane S = Pane(vec3(0.045, 0.043, 0.04), 0.1, openS); // a shop that has closed leaves one lamp on, or none
 #ifndef LITE
-  if (shop || m == SHOP) { vec3 dim = S.c; S = shopAt(p, d, h.x, h.y, shop ? int(vS.z - 15.5) : (kind & 15) == 11 ? 10 : kind & 15, seed * 17.0, px); S.c = mix(dim, S.c, uFull); }
+  if (shop || m == SHOP) { vec3 dim = S.c; S = shopAt(p, d, h.x, h.y, shop ? int(vS.z - 15.5) : (kind & 15) == 11 ? 10 : kind & 15, seed * 17.0, px); S.c = mix(dim, S.c, uFull); S.on = openS; }
 #endif
   if (m == GLASS || m == WINDOW) {
     bool win = m == WINDOW; int cover = win ? kind & 7 : kind, room = win ? (kind >> 3) & 7 : int(vS.z + 0.5), id = int((win ? vS.z : vS.w) + 0.5); vec3 trim = c, sash = c; float inside = 1.0, lit = 1.0;
@@ -137,7 +137,7 @@ void main() {
     if (shop && cover == 4) { g.c = mix(g.c, vec3(0.34, 0.33, 0.30) * (0.8 + 0.3 * fract(p.x / 0.11)), 0.85); g.sun = 0.5; g.on *= 0.25; }
     if (shop && cover == 6) { g.c = mix(vec3(0.42, 0.34, 0.24), vec3(0.50, 0.49, 0.45), step(0.5, h1(seed * 9.0))) * (0.75 + 0.25 * n2); g.sun = 0.6; g.on = 0.0; }
     float glass = inside * (1.0 - b), wob = seed * 40.0 + step(0.0, p.y) * 3.0; bool office = !shop && room > 5, on = uNight > 0.0 && g.on > 0.0, paper = shop && cover > 6; c = mix(trim, mix(g.c, sash * mix(0.35, 1.0, lit), b), inside);
-    if (glass > 0.5) { tl = (vec2(h1(wob), h1(wob + 1.0)) - 0.5) * 0.014 + (vec2(vnoise(p * 2.3 + wob), vnoise(p * 2.3 - wob)) - 0.5) * 0.012; vec3 l = shop ? SHOPLAMP : office ? OFFICELAMP : lampOf(chance(seed, 5)); float k = most(l); // after dark the lamps inside show
+    if (glass > 0.5) { tl = (vec2(h1(wob), h1(wob + 1.0)) - 0.5) * 0.014 + (vec2(vnoise(p * 2.3 + wob), vnoise(p * 2.3 - wob)) - 0.5) * 0.012; vec3 l = shop ? lampS : office ? OFFICELAMP : lampOf(chance(seed, 5)); float k = most(l); // after dark the lamps inside show
       rough = paper ? 0.9 : 0.035; flag = paper || on ? 0.0 : ${FLAG.GLASS}.0; aux = on ? uNight * g.on * k * (shop ? ${LAMP_SHOP} : office ? ${LAMP_OFFICE} : ${LAMP_HOME}) : paper ? 0.0 : mix(1.0, g.sun * lit, glass); if (on) c = min(c * l / k, vec3(0.95)); }
   }
   if (m == NUMBER) { vec2 q = p / h; float n = vS.x * 100.0 + vS.y, digits = n > 999.0 ? 4.0 : n > 99.0 ? 3.0 : n > 9.0 ? 2.0 : 1.0, x = (-q.x * 0.5) * 4.0 + digits * 0.5, i = floor(x), k = mod(floor(n / pow(10.0, digits - 1.0 - i) + 0.001), 10.0); gone = i < 0.0 || i >= digits || textureLod(tDigits, vec2((k + fract(x)) / 10.0, q.y * 0.5 + 0.5), sat(log2(pm * 420.0)) * 3.0).r < 0.45; metal = 0.6; }
@@ -156,7 +156,7 @@ void main() {
     int w = int(vS.w + 0.5), sort = kind & 15; bool band_ = (w & 8) != 0; float y = p.y + h.y, dx = (float(kind >> 4) / 15.0 * 2.0 - 1.0) * h.x, dw = h.x > 4.0 ? 0.9 : 0.5, tr = band_ ? min(2.0 * h.y - 0.5, 2.55) : 2.0 * h.y - 0.06, door = band(abs(p.x - dx), -1.0, dw, px.x) * band(y, -2.0, 2.2, px.y), low = band(y, -9.0, 0.52, px.y) * (1.0 - door), P = 2.0 * h.x / max(1.0, floor(2.0 * h.x / 1.6 + 0.5)), x = mod(p.x + h.x, P), z = mod(p.x + h.x, 0.42);
     float b = max(max(ln(y, tr, 0.10, px.y), ln(y, 0.54, 0.06, px.y) * (1.0 - door)), max(1.0 - band(abs(p.x), -1.0, h.x - 0.05, px.x), ln(abs(p.x - dx), dw, 0.07, px.x) * step(y, tr))); b = max(b, max(ln(min(x, P - x), 0.0, 0.05, px.x) * (1.0 - door), band_ && y > tr ? ln(min(z, 0.42 - z), 0.0, 0.03, px.x) : 0.0));
     Pane g = S; if ((w & 7) == 6 || sort == 11) { g.c = sort == 11 ? vec3(0.30) * (0.8 + 0.3 * fract(y / 0.075)) : vec3(0.45, 0.40, 0.32); g.on = 0.0; } g.c *= 1.0 - (w > 8 ? 0.35 : 0.0) * door;
-    c = mix(mix(g.c, lin(unpack332(vS.z)), low), c, sat(b)); float glass = (1.0 - low) * (1.0 - sat(b)); bool lit = uNight > 0.0 && g.on > 0.0, pane = glass > 0.5 && sort != 11; tl.x = glass > 0.5 ? (h1(floor(p.x) + seed) - 0.5) * 0.012 : 0.0; rough = pane ? 0.05 : 0.5; flag = pane && !lit ? ${FLAG.GLASS}.0 : 0.0; aux = lit ? uNight * g.on * most(SHOPLAMP) * ${LAMP_SHOP} * glass : pane ? 0.12 : 0.0; if (lit) c = min(c * SHOPLAMP / most(SHOPLAMP), vec3(0.95)); }
+    c = mix(mix(g.c, lin(unpack332(vS.z)), low), c, sat(b)); float glass = (1.0 - low) * (1.0 - sat(b)); bool lit = uNight > 0.0 && g.on > 0.0, pane = glass > 0.5 && sort != 11; tl.x = glass > 0.5 ? (h1(floor(p.x) + seed) - 0.5) * 0.012 : 0.0; rough = pane ? 0.05 : 0.5; flag = pane && !lit ? ${FLAG.GLASS}.0 : 0.0; aux = lit ? uNight * g.on * most(lampS) * ${LAMP_SHOP} * glass : pane ? 0.12 : 0.0; if (lit) c = min(c * lampS / most(lampS), vec3(0.95)); }
 
   if (m == STUCCO && kind == 2) { bump = 0.12; float q = vnoise(p * 0.7 + seed * 9.0) * 0.5 + vnoise(p * 1.9 + 7.0) * 0.3 + vnoise(p * 5.3 + 3.0) * 0.2, k = vnoise(vec2(p.x * 3.1, p.y * 0.16) + seed * 5.0); c *= 0.74 + 0.5 * q; c = mix(c, vec3(0.42, 0.42, 0.41), 0.3 * smoothstep(0.66, 0.9, k) * smoothstep(0.35, 0.7, q)); }
   if (m == WOOD || m == SIDING && kind > 3) { bool deck = m == WOOD; float e = deck ? 0.14 : 0.203, line = band(fract(p.x / e) * e, 0.0, deck ? 0.006 : 0.011, px.x), id = h1(floor(p.x / e) * 1.7 + seed * 20.0); c *= (1.0 - 0.55 * line) * (deck ? 0.8 + 0.4 * id : 0.965 + 0.07 * id); cav = 1.0 - (deck ? 0.0 : 0.3) * line; } // planks and upright boards
