@@ -24,6 +24,8 @@ export function roomsOf(P) {
       out.set(z.id, { loops: inner, segs, area: area(inner) });
       for (const q of [...l.wins, ...l.doors.filter(d => d.kind === 'garage')]) hang(segs, q.at, [-q.n[0], -q.n[1]], q.w * 1000, 130, (s, s0, s1) => (q.kind === 'garage' ? s.doors.push({ s0, s1, garage: true, head: 2100 }) : s.wins.push({ s0, s1, sill: q.sill, head: q.head, win: q })));
     }
+    // a room beside a light shaft has a window onto it, with frosted glass
+    for (const z of zs) { const r = out.get(z.id); if (!r || SOLID.test(z.use) || /closet|store|hall|corridor/.test(z.name)) continue; for (const s of r.segs) for (const p of s.parts) { if (p.to < 0 || !P.zones[p.to].well || s.wins.some(w => w.win.shaft !== undefined)) continue; const L = p.s1 - p.s0, w = Math.min(L - 160, /bath|wc/.test(z.name) ? 560 : 760); if (w < 420) continue; const m = (p.s0 + p.s1) / 2; s.wins.push({ s0: m - w / 2, s1: m + w / 2, sill: /bath|wc|kitchen/.test(z.name) ? 1250 : 950, head: Math.min(2080, l.h * 1000 - 200), win: { shaft: p.to, cover: 0, seed: (z.id * 37 + 11) % 256, deep: 130, w: w / 1000, frame: 1 } }); } }
     for (const d of P.doors) if (d.k === k) for (const id of [d.a, d.b]) { const r = out.get(id); if (!r) continue; const c = [(d.p[0] + d.q[0]) / 2, (d.p[1] + d.q[1]) / 2]; hang(r.segs, c, null, d.w, 420, (s, s0, s1) => s.doors.push({ s0, s1, door: d }), d); }
   } return out;
 }

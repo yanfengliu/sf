@@ -1,16 +1,41 @@
-// Test stage for the insides: /stage.html?asset=interiors&id=811&floor=0. One floor of one house without its ceiling, walls and furniture as plain solids; a first look until the real rooms are built.
+// Test stage for the insides: /stage.html?asset=interiors&id=811&t=13. One house with its real rooms, seen from the street and from the two best places in each room (views r12, r12b).
+//   rooms=3,4,5  only these rooms   floor=1  only this floor   lod=1  level of detail   night  lamps on   bare  no house around the rooms
 import * as THREE from 'three';
 import { unpack } from '../pack.js';
-import { Mesher } from '../kit.js';
-import { assetMaterial } from '../assets.js';
+import { build } from '../buildings/house.js';
+import { houseMaterial } from '../buildings/material.js';
+import { gather } from '../../engine/batch.js';
 import { openings } from './openings.js';
 import { layout } from './inside.js';
+import { rooms } from './cell.js';
+import { Interiors } from './index.js';
 
-const TONE = { bed: '#c9c3b6', sofa: '#6f7f88', counter: '#d8d4c8', table: '#8a6242', wardrobe: '#d6d0c2', bookcase: '#7a5a3c', rug: '#8d4a3a' };
+const GLASS = 7; // MAT.GLASS of the houses: panes with a painted room behind them
+
 export async function stage(sf, engine) {
-  const Q = new URLSearchParams(location.search), id = +(Q.get('id') ?? 811), recs = (await unpack(await (await fetch('/world/buildings.bin')).arrayBuffer()))[0].list, known = await (await fetch('/data/work/interiors.json')).json().catch(() => []);
-  const r = recs[id], { P, W, F } = layout(r, openings(r), known[id]), k = +(Q.get('floor') ?? P.ent.k), m = new Mesher(), b = P.at.get(k), x0 = b.edges.reduce((s, e) => s + e.a[0], 0) / b.edges.length, z0 = b.edges.reduce((s, e) => s + e.a[1], 0) / b.edges.length, X = q => [(q[0] - x0) / 1000, (q[1] - z0) / 1000];
-  for (const z of P.zones) { const room = W.get(z.id); if (z.k !== k || !room) continue; m.use({ color: '#e4ded0', rough: 0.9 }); for (const s of room.segs) { const cut = [...s.doors.map(d => [d.s0, d.s1, 0, d.head]), ...s.wins.map(w => [w.s0, w.s1, w.sill, w.head])].sort((p, q) => p[0] - q[0]), wall = (a, c, y0, y1) => { if (c - a < 1 || y1 - y0 < 1) return; const A = X([s.a[0] + s.t[0] * a, s.a[1] + s.t[1] * a]), B = X([s.a[0] + s.t[0] * c, s.a[1] + s.t[1] * c]); m.quad([A[0], y0 / 1000, A[1]], [B[0], y0 / 1000, B[1]], [B[0], y1 / 1000, B[1]], [A[0], y1 / 1000, A[1]], [s.n[0], 0, s.n[1]]); }; let at = 0; for (const [a, c, y0, y1] of cut) { wall(at, a, 0, 2400); wall(Math.max(at, a), c, 0, y0); wall(Math.max(at, a), c, y1, 2400); at = Math.max(at, c); } wall(at, s.L, 0, 2400); } }
-  for (const p of F.pieces) if (p.k === k && p.kind !== 'lamp') { m.use({ color: TONE[p.kind] ?? '#9a948a', rough: 0.8 }); const [x, z] = X(p.at); m.at({ p: [x, (p.y + p.h / 2) / 1000, z], r: [0, Math.atan2(p.n[0], p.n[1]), 0] }, () => m.box(p.w / 1000, p.h / 1000, p.d / 1000, { bevel: 0.01 })); }
-  const g = m.build(), M = assetMaterial(); for (const [scene, mat] of [[engine.opaque, M.main], [engine.casters, M.shadow]]) scene.add(new THREE.Mesh(g, mat)); sf.views = { above: { at: [0, 9], h: 12, look: [0, 0, 0], fov: 45 } };
+  const Q = new URLSearchParams(location.search), id = +(Q.get('id') ?? 811), recs = (await unpack(await (await fetch('/world/buildings.bin')).arrayBuffer()))[0].list, known = await (await fetch('/data/work/interiors.json')).json().catch(() => []), r = { ...recs[id], o: [0, 0], y: 0.15 };
+  if (!Q.has('bare')) {
+    const g = build(r, 0), keep = [], geo = new THREE.BufferGeometry(); for (let i = 0; i < g.idx.length; i += 3) if (g.col[g.idx[i] * 4 + 3] !== GLASS) keep.push(g.idx[i], g.idx[i + 1], g.idx[i + 2]);
+    for (const [k, a, n, norm] of [['position', g.pos, 3], ['aN', g.nor, 4, true], ['aCol', g.col, 4], ['aUv', g.uv, 4], ['aSd', g.sd, 4]]) geo.setAttribute(k, new THREE.BufferAttribute(a, n, !!norm)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1)); gather(engine, houseMaterial(engine), geo, { name: 'house' });
+  }
+  const it = sf.inside = new Interiors(engine, [r], { known: [known[id]], range: [60, 80, 90] }), L = layout(r, openings(r), known[id]), list = rooms(L), only = Q.get('rooms')?.split(',').map(Number), lod = +(Q.get('lod') ?? 0), k0 = +(Q.get('floor') ?? L.P.ent.k);
+  if (only) it.want = q => (only.includes(q.id) ? lod : -1); else if (Q.has('floor')) it.want = q => (q.k === k0 ? lod : -1); else it.want = q => (q.dead ? -1 : lod);
+  sf.rooms = list.map(q => ({ id: q.id, k: q.k, name: q.name, home: q.home, wins: q.wins.length, area: +L.W.get(q.id).area.toFixed(1) }));
+  const c = Math.cos(r.a), s = Math.sin(r.a), W = (x, z) => { const [u, v] = L.P.S.house(x, z); return [u * c + v * s, -u * s + v * c]; }; sf.views = {};
+  for (const q of list) sights(L, q.id).forEach(([x, z, dx, dz], i) => { const y = r.y + L.P.zones[q.id].y, l = W(x + dx * 3000, z + dz * 3000); sf.views['r' + q.id + ['', 'b'][i]] = { at: W(x, z), y: y + 1.5, look: [l[0], y + 1.12, l[1]], fov: 64, inside: true }; });
+  const D = L.P.doors.find(d => d.kind === 'front' || d.kind === 'street') ?? L.P.doors[0], dp = D && W(...D.p), far = dp ? Math.hypot(...dp) || 1 : 1, dir = dp ? [dp[0] / far, dp[1] / far] : [0, 1]; for (const [n, m, h, look] of [['street', 13, 1.7, 4.2], ['close', 6, 1.7, 2.4], ['high', 16, 9, 5]]) sf.views[n] = { at: [dir[0] * (far + m), dir[1] * (far + m)], y: h, look: [dir[0] * far * 0.6, look, dir[1] * far * 0.6], fov: 50 };
+  const G = engine.pFinal.uniforms.uGrade.value, con = G.x, col = G.y, K = engine.exposure.uKey.value, was = K.clone(), WB = engine.pFinal.uniforms.uWB.value, bal = engine.balance.bind(engine); engine.balance = () => { bal(); if (!(WB.y > 0.05)) WB.set(1, 1, 1); const q = it.open && it.at(engine.camera.position), c = q && it.camera(q); if (c) { [K.y, K.z, K.w] = c.key; engine.picture(c.contrast); G.y = c.colour; WB.set(WB.x * c.wb[0], WB.y * c.wb[1], WB.z * c.wb[2]); } else { [K.y, K.z, K.w] = [was.y, was.z, was.w]; engine.picture(con); G.y = col; } };
+  if (Q.has('hook')) { for (const [p, a, b] of [[engine.pLum, 'max(lum(c), 1e-4)', 'max(lum(c), 1e-6)'], [engine.pFinal, '-5.0, 9.0)', '-5.0, 13.0)']]) { const f = p.material; if (!f.fragmentShader.includes(a)) console.error('no place for ' + b); f.fragmentShader = f.fragmentShader.replace(a, b); f.needsUpdate = true; } const m = engine.pLight.parts[3].material, a = 'cav = C.w;'; if (!m.fragmentShader.includes(a)) console.error('no place for the hook'); m.fragmentShader = m.fragmentShader.replace(a, a + ' bool room = flag == 10; if (room) { aux *= mix(1.0, ao, 0.85); flag = 0; }').replace('aerial(uCam, dir, dist, ins, tr); c = c * tr + ins;\n        if (uDebug > 0.5) c =', 'aerial(uCam, dir, dist, ins, tr); if (!room) c = c * tr + ins;\n        if (uDebug > 0.5) c ='); m.needsUpdate = true; it.mat.main.defines = { ...it.mat.main.defines, ROOMS: '10.0' }; it.mat.main.needsUpdate = true; }
+  await it.settle({ x: 0, y: 3, z: 0 }, 4); sf.tick = () => it.update(engine.camera.position); sf.settle = async () => { engine.sky.update(); it.dusk(); it.guest(engine.camera.position); it.light.settle(24); };
+}
+
+// Two good places for a camera in a room: free of furniture and of the swing of doors, with the longest view, and the best view the other way. -> [[x, z, dx, dz], ...] in millimetres
+function sights(L, id) {
+  const { segs, loops } = L.W.get(id), tall = L.F.pieces.filter(p => p.room === id && (p.y ?? 0) + p.h > 1150 && (p.y ?? 0) < 1700 && p.kind !== 'curtain').map(p => { const e = Math.abs(p.n[1]), f = Math.abs(p.n[0]); return [p.at[0] - (p.w * e + p.d * f) / 2, p.at[1] - (p.w * f + p.d * e) / 2, p.at[0] + (p.w * e + p.d * f) / 2, p.at[1] + (p.w * f + p.d * e) / 2]; }), N = 32, dir = Array.from({ length: N }, (_, i) => [Math.cos(i * 6.2832 / N), Math.sin(i * 6.2832 / N)]), xs = loops.flat().map(p => p[0]), zs = loops.flat().map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), step = Math.max(120, Math.sqrt((x1 - x0) * (z1 - z0)) / 22), all = [];
+  const holdsAt = (x, z) => { let o = false; for (const p of loops) for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) o = !o; return o; };
+  for (let gap = 280; gap >= 60 && !all.length; gap -= 110) for (let x = x0 + gap; x <= x1 - gap; x += step) for (let z = z0 + gap; z <= z1 - gap; z += step) {
+    if (!holdsAt(x, z) || segs.some(s => { const u = (x - s.a[0]) * s.t[0] + (z - s.a[1]) * s.t[1], v = (x - s.a[0]) * s.n[0] + (z - s.a[1]) * s.n[1]; return u > -gap && u < s.L + gap && Math.abs(v) < gap - 1 || s.doors.some(d => v < 950 && v > -10 && u > d.s0 - 200 && u < d.s1 + 200); }) || tall.some(b => x > b[0] - gap && x < b[2] + gap && z > b[1] - gap && z < b[3] + gap)) continue;
+    const far = dir.map(([dx, dz]) => { let t = 9000; for (const s of segs) { const ex = s.b[0] - s.a[0], ez = s.b[1] - s.a[1], k = dx * ez - dz * ex; if (Math.abs(k) < 1e-6) continue; const wx = s.a[0] - x, wz = s.a[1] - z, h = (wx * ez - wz * ex) / k, u = (wx * dz - wz * dx) / k; if (h > 0 && h < t && u >= 0 && u <= 1) t = h; } for (const b of tall) { const ix = 1 / (dx || 1e-9), iz = 1 / (dz || 1e-9), a = Math.max(Math.min((b[0] - x) * ix, (b[2] - x) * ix), Math.min((b[1] - z) * iz, (b[3] - z) * iz)), e = Math.min(Math.max((b[0] - x) * ix, (b[2] - x) * ix), Math.max((b[1] - z) * iz, (b[3] - z) * iz)); if (a < e && a > 0 && a < t) t = a; } return t; });
+    for (let i = 0; i < N; i++) { let v = 0, least = 1e9; for (let j = -3; j <= 3; j++) { const t = far[(i + j + N) % N]; v += t; least = Math.min(least, t); } all.push([v / 7 + least * 1.5, x, z, ...dir[i]]); } }
+  if (!all.length) return [[(x0 + x1) / 2, (z0 + z1) / 2, 1, 0]]; all.sort((a, b) => b[0] - a[0]); const one = all[0], two = all.find(v => v[3] * one[3] + v[4] * one[4] < -0.3) ?? one; return [one.slice(1), two.slice(1)];
 }
