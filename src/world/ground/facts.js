@@ -1,0 +1,20 @@
+// The facts about the streets of one sheet (public/world/sheets/<name>/ground.bin, written by tools/bake/sheet-ground.mjs, grown into streets by grow.js).
+// All places are metres in the city's frame. Lines are lists of points: `…p` holds the points of all lines in a row, `…n` how many each line has, `…k` or `…a` what it is.
+//   h   terrain every 2 m, beginning MARGIN metres outside the sheet       what  what every square metre is, see PLACE
+//        l…  outlines, see LINE          w…  streets: lanes, direction, class, half widths left and right, tone
+//   c…  crossings: middle, directions, reach to both curbs, paint           m…  lines painted along lanes   s…  limit lines: place, direction, from and to beside the centre line, stop or signal
+//   lh  how far the ground steps up behind each point of a lot line       q…  painted curbs: middle, half length, colour       g…  metered stalls: middle, half length, how many
+//   dp, dw, dq driveways: middle at the curb, half width, the garage door they lead to   tp tree pits   jp, jr junctions   p… paths and stairs   r… rails
+export const MARGIN = 10, STEP = 2;
+export const LINE = { CURB: 0, ISLAND: 1, GREEN: 2, VERGE: 3, LOT: 4, MOUTH: 5 }; // travelling along a line the block, the island, the grass or the lot lies on the right. ISLAND is paved, GREEN planted; VERGE is a street's edge without a curb; behind a MOUTH an alley begins
+export const CROSS = { NONE: 0, BARS: 1, LADDER: 2, LINES: 3 }; // + 16: yellow, near schools
+export const MARK = { CENTRE: 0, LANE: 1, BIKE: 2, TURN_R: 3, TURN_L: 4, EDGE: 5 };
+export const PATH = { CONCRETE: 0, ASPHALT: 1, EARTH: 2, BRICK: 3, WOOD: 4, STEPS: 5 };
+export const RAIL = { CABLE: 0, TRAM: 1 };
+// The points of line after line. f(points, i) gets [[x, z], …].
+export function lines(P, N, f) { let o = 0; for (let i = 0; i < N.length; i++) { const p = new Array(N[i]); for (let k = 0; k < N[i]; k++, o += 2) p[k] = [P[o], P[o + 1]]; f(p, i); } }
+export const turnOf = a => a / 4096 * 2 * Math.PI; // angles are stored in 4096ths of a turn, 0 = east, a quarter = south
+export const PAINTED = { red: 1, yellow: 2, white: 3, blue: 4, green: 5 };
+export const FLAG = { CONCRETE: 1, BARE: 2 }, TRACK = { NONE: 0, TWO: 1, ONE: 2 }; // of a street: poured of concrete; without any paint. Cable car tracks in it
+export const WAY = 9; // numbers per street in wa: lanes, one-way (1 along, 2 against), how busy (0 to 2), half widths right and left in decimetres, tone (128 = average asphalt), flags, tracks, their middle right of the centre line in 5 cm steps + 128
+export const PLACE = { ROAD: 0, WALK: 1, LOT: 2, ISLE: 3, GREEN: 4, APRON: 5 }; // roadway, sidewalk, lots and parks, paved islands, planted islands; APRON: the slab of a driveway or ramp, only while growing

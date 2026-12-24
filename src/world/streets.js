@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { gMaterial, FLAG } from '../engine/materials.js';
 import { Tiles, release } from '../engine/batch.js';
 import { GROUND as M } from './heights.js';
-import { NAIP, naip } from './city.js';
+import { NAIP, naip, roads } from './city.js';
 import { SURF, SURF_GLSL, surfaces } from './surfaces.js';
 
 // Ground of the detailed area: one material, in pieces of 64 m that are drawn together.
@@ -11,7 +11,18 @@ export const hydeLine = { tHyde: { value: null }, uHyde: { value: new THREE.Vect
 const FRAG = /* glsl */`
 in vec4 vG; in float vCut; flat in vec4 vT; ${NAIP} ${SURF_GLSL}
 uniform sampler2D tHyde, tTone, tGRoad, tGWalk, tGKind; uniform vec3 uHyde;
+#ifdef GROWN
+flat in float vAxis; float TC, TS; vec3 ACROSS, ALONG; // every street has its own direction
+#define STREETN(n) (ACROSS * (n).x + ALONG * (n).y)
+#define PAVE0 vec3(0.60, 0.605, 0.61)
+#define PAVE1 vec3(1.00, 1.01, 1.02)
+uniform sampler2D tSoft, tHole; uniform vec4 uRoads, uHole;
+#else
 const float TC = 0.986564, TS = 0.163374; // the hill's street grid is turned 9.4 degrees
+#define STREETN(n) gridN(n)
+#define PAVE0 vec3(0.52, 0.505, 0.48)
+#define PAVE1 vec3(1.02, 1.01, 0.98)
+#endif
 vec2 toGrid(vec2 p) { return vec2(p.x * TC - p.y * TS, p.x * TS + p.y * TC); }
 vec3 gridN(vec2 n) { return vec3(n.x * TC + n.y * TS, 0.0, -n.x * TS + n.y * TC); }
 float sq(float x) { return x * x; }
@@ -24,31 +35,51 @@ vec4 cell2(vec2 p) { vec2 i = floor(p), f = fract(p); vec4 r = vec4(9.0, 9.0, 0.
 vec2 kinks(vec2 p) { vec2 i = floor(p), f = fract(p); return mix(mix(hash22(i), hash22(i + vec2(1, 0)), f.x), mix(hash22(i + vec2(0, 1)), hash22(i + vec2(1, 1)), f.x), f.y); } // bends sharply, unlike vnoise
 vec2 seam(vec2 p) { vec2 i = floor(p), f = fract(p), A = vec2(9.0), B = vec2(9.0), w = i; float a = 99.0, b = 99.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + hash22(i + g) - f; float d = dot(r, r); if (d < a) { b = a; B = A; a = d; A = r; w = i + g; } else if (d < b) { b = d; B = r; } } return vec2(dot(0.5 * (A + B), normalize(B - A)), hash12(w + 3.7)); } // distance to the line halfway between the two nearest points, and a number for the nearest one
 void main() {
-  int m = int(vT.x + 0.5), sub = int(vT.y + 0.5); vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+  int m = int(vT.x + 0.5), sub = int(vT.y + 0.5);
+#ifdef GROWN
+  bool poured = sub > 15; sub &= 15; { float w = m == ${M.PAINT} || m == ${M.PATCH} ? 0.0 : vAxis; w = 0.164113 + w * 0.785398; TC = cos(w); TS = sin(w); }
+  { vec2 q = (vWorld.xz - uHole.xy) / uHole.zw; if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0 && textureLod(tHole, q, 0.0).r > 0.5) discard; } // the wharf models bring their own ground
+#endif
+  vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
   vec2 p = vWorld.xz, g = toGrid(p), pX = dFdx(p), pY = dFdy(p), qX = toGrid(pX), qY = toGrid(pY), qW = abs(qX) + abs(qY); vec4 gX = dFdx(vG), gY = dFdy(vG), gF = abs(gX) + abs(gY) + 1e-5; float yX = dFdx(vWorld.y), yY = dFdy(vWorld.y), px = max(length(pX), length(pY)), near = sat(1.3 - px * 14.0);
   float n1 = vnoise(p * 0.6 + 3.0), n2 = vnoise(p * 2.9), n3 = vnoise(p * 9.0), n4 = vnoise(p * 38.0);
 
   int L = ${SURF.CONCRETE}, frm = 1; vec2 uv = g, uX = qX, uY = qY; float fs = 0.8, spotK = 1.8, crk = 0.0, cell = 2.3, cw = 0.0045; // frm: 0 world axes, 1 grid axes, 2 upright face
   bool road = m == ${M.ASPHALT} || m == ${M.PAINT} || m == ${M.PATCH}, paver = m == ${M.BRICK} || (m == ${M.STAIR} && sub == 1) || (m == ${M.WALK} && sub == 2); vec3 photo = vec3(0.3); float green = 0.0, brown = 0.0, lot = 0.3;
   // What the laser survey saw here: how much light the ground returns, and what it is made of.
+#ifdef GROWN
+  const bool inG = false; const vec2 kinds = vec2(0.0); float refl = 0.27, vup = normalize(uCam - vWorld).y, street = m == ${M.PAINT} || m == ${M.PATCH} ? 1.0 + vAxis : vCut / 128.0; bool mono = road && poured; const bool planted = false;
+#else
   const vec2 GS = vec2(590.0, 560.0); vec2 gq = (p + vec2(230.0, 360.0)) / GS, gu = vec2(gq.x, 1.0 - gq.y), gux = vec2(pX.x, -pX.y) / GS, guy = vec2(pY.x, -pY.y) / GS; bool inG = gq.x > 0.0 && gq.y > 0.0 && gq.x < 1.0 && gq.y < 1.0;
   vec2 kinds = inG ? textureGrad(tGKind, gu, gux, guy).rg : vec2(0.0); float refl = sq(road ? textureGrad(tGRoad, gu, gux, guy).r : textureGrad(tGWalk, gu, gux, guy).r), vup = normalize(uCam - vWorld).y;
   bool mono = road && kinds.r > 0.5, planted = (m == ${M.WALK} && sub != 2 || m == ${M.LOT}) && (kinds.g > (m == ${M.WALK} ? 0.46 : 0.25) || inG && m == ${M.LOT} && N.y < 0.80); // mono: a concrete roadway. Nobody pours a slab on a steep bank: those are earth and plants
+#endif
   // ---- set-up
   float lat = 99.0, al = g.y, dc = 9.0, jn = 1.0, ax = 9.0, a = 9.0, wl = qW.y, ws = qW.x, rag = 0.0; int zone = 0;
   if (road) {
-    if (m == ${M.ASPHALT}) { lat = vG.x; al = vG.y; dc = vG.z; jn = vG.w; ws = gF.x; wl = gF.y; } else lat = hydeLat(g);
-    bool hyde = m == ${M.ASPHALT} ? sub == 1 : abs(lat) < 3.0; if (m == ${M.PAINT} && vG.w > 100.0) jn = 0.0; fs = 0.085;
-    if (hyde && abs(lat) < 2.7) { a = abs(lat) - 1.525; ax = abs(a); float sd = sign(lat) * 9.0 + sign(a) * 3.0; rag = mono ? 0.0 : 0.050 * (vnoise(vec2(al * 1.3, sd)) - 0.55) + 0.044 * (kinks(vec2(al * 6.5, sd)).x - 0.5) + 0.020 * (kinks(vec2(al * 29.0, sd)).x - 0.5); /* the asphalt has crumbled along the slab, or creeps over it */ zone = ax < 0.80 + rag ? 2 : a < 0.0 && jn < 0.55 && !inG ? 1 : 0; }
+    if (m == ${M.ASPHALT}) { lat = vG.x; al = vG.y; dc = vG.z; jn = vG.w; ws = gF.x; wl = gF.y; }
+#ifdef GROWN
+    ACROSS = vec3(TC, 0, -TS); if (m == ${M.ASPHALT} && lat < 90.0) { float det = pX.x * pY.y - pX.y * pY.x; vec2 a2 = vec2(gX.x * pY.y - gY.x * pX.y, gY.x * pX.x - gX.x * pY.x) * sign(det); if (dot(a2, a2) > 1e-12) ACROSS = vec3(normalize(a2), 0.0).xzy; } ALONG = vec3(-ACROSS.z, 0, ACROSS.x);
+    bool hyde = m == ${M.ASPHALT} && (sub == 1 || sub == 3 && lat > 0.0);
+#else
+    else lat = hydeLat(g);
+    bool hyde = m == ${M.ASPHALT} ? sub == 1 : abs(lat) < 3.0;
+#endif
+    if (m == ${M.PAINT} && vG.w > 100.0) jn = 0.0; fs = 0.085;
+    if (hyde && abs(lat) < 2.7) { a = abs(lat) - 1.525; ax = abs(a); float sd = sign(lat) * 9.0 + sign(a) * 3.0; rag = mono ? 0.0 : 0.050 * (vnoise(vec2(al * 1.3, sd)) - 0.55) + 0.044 * (kinks(vec2(al * 6.5, sd)).x - 0.5) + 0.020 * (kinks(vec2(al * 29.0, sd)).x - 0.5); /* the asphalt has crumbled along the slab, or creeps over it */ zone = ax < 0.80 + rag ? 2 : a < 0.0 && jn < 0.55 && !inG && sub != 3 ? 1 : 0; }
     if (m == ${M.PATCH} && (ax < 0.80 + rag || sub < 4 && abs(lat) < 2.42)) discard; if (m == ${M.PAINT} && (ax < (sub == 5 ? 0.011 : 0.112) || abs(ax - (sub == 5 ? 0.511 : 0.545)) < (sub == 5 ? 0.024 : 0.066))) discard;
     if (zone == 0) { L = ${SURF.ASPHALT}; uv = m == ${M.PATCH} ? p + vT.w * 3.0 : p; uX = pX; uY = pY; frm = 0; spotK = 1.7;
       // hairline cracks over much of the street, tight nets in tired spots, wide tar seals in others
-      float net = vnoise(p * 0.21 + 5.0), tar = vnoise(p * 0.05 + 77.0); if (tar > 0.72) { cell = 3.4; cw = 0.035; crk = -1.0; } else if (net > 0.66) { cell = 0.42; cw = 0.0035; crk = 0.8 * smoothstep(0.66, 0.74, net); } else { cell = 2.6; cw = 0.0065; crk = smoothstep(0.40, 0.62, vnoise(p * 0.07 + 11.0) + 0.5 * smoothstep(17.0, 9.0, distance(p, vec2(-8.2, -55.0)))); cell = 1.7; } if (inG && refl < 0.085) crk = 0.0; if (inG ? mono : sub == 2 && m == ${M.ASPHALT}) { L = mono ? ${SURF.SLAB} : ${SURF.CONCRETE}; crk = 0.75 * smoothstep(0.50, 0.64, vnoise(p * 0.09 + 41.0)); cell = 3.1; cw = 0.0045; fs = 0.4; if (m == ${M.ASPHALT}) { uv = vec2(lat > 90.0 ? g.x : lat, al); uX = lat > 90.0 ? qX : gX.xy; uY = lat > 90.0 ? qY : gY.xy; } else { uv = g; uX = qX; uY = qY; } } if (m == ${M.PATCH}) crk = 0.0; if (m == ${M.PAINT}) { crk = 0.0; float cz = smoothstep(0.36, 0.56, vnoise(p * 0.27 + 31.0)); if (cz > 0.0) { cell = 0.21; cw = 0.0042; crk = cz; } } }
+      float net = vnoise(p * 0.21 + 5.0), tar = vnoise(p * 0.05 + 77.0); if (tar > 0.72) { cell = 3.4; cw = 0.035; crk = -1.0; } else if (net > 0.66) { cell = 0.42; cw = 0.0035; crk = 0.8 * smoothstep(0.66, 0.74, net); } else { cell = 2.6; cw = 0.0065; crk = smoothstep(0.40, 0.62, vnoise(p * 0.07 + 11.0) + 0.5 * smoothstep(17.0, 9.0, distance(p, vec2(-8.2, -55.0)))); cell = 1.7; } if (inG && refl < 0.085) crk = 0.0; if (inG || mono ? mono : sub == 2 && m == ${M.ASPHALT}) { L = mono ? ${SURF.SLAB} : ${SURF.CONCRETE}; crk = 0.75 * smoothstep(0.50, 0.64, vnoise(p * 0.09 + 41.0)); cell = 3.1; cw = 0.0045; fs = 0.4; if (m == ${M.ASPHALT}) { uv = vec2(lat > 90.0 ? g.x : lat, al); uX = lat > 90.0 ? qX : gX.xy; uY = lat > 90.0 ? qY : gY.xy; } else { uv = g; uX = qX; uY = qY; } } if (m == ${M.PATCH}) crk = 0.0; if (m == ${M.PAINT}) { crk = 0.0; float cz = smoothstep(0.36, 0.56, vnoise(p * 0.27 + 31.0)); if (cz > 0.0) { cell = 0.21; cw = 0.0042; crk = cz; } } }
     else { uv = vec2(lat, al); if (m == ${M.ASPHALT}) { uX = gX.xy; uY = gY.xy; } L = zone == 1 ? ${SURF.SLAB} : ${SURF.TRACK}; fs = 0.4; cell = 1.9; cw = 0.005; crk = zone == 1 ? smoothstep(0.4, 0.6, n1) : 0.55 * smoothstep(0.5, 0.7, n1); }
   } else if (planted) { photo = aerialPhotoG(p, vec2(max(px, 1.0), 0.0), vec2(0.0, max(px, 1.0))); lot = lum(photo); green = (photo.g * 2.0 - photo.r - photo.b) / (lot + 0.05) + (n2 - 0.5) * 0.16 + (n3 - 0.5) * 0.12; L = kinds.g > 0.75 || green + (n1 - 0.5) * 0.12 > 0.05 ? ${SURF.GRASS} : ${SURF.MULCH}; uv = p; uX = pX; uY = pY; frm = 0; }
   else if (m == ${M.WALK}) { dc = vG.z; fs = 0.7; crk = smoothstep(0.56, 0.68, vnoise(p * 0.19 + 23.0)); }
   else if (m == ${M.DRIVE}) crk = 0.8 * smoothstep(0.45, 0.6, vnoise(p * 0.3));
   else if (m == ${M.SOIL}) { L = ${SURF.MULCH}; uv = p; uX = pX; uY = pY; frm = 0; }
+#ifdef GROWN
+  // Yards and parks: how light and what colour, the aerial photo says; what it is made of, the infrared picture (lawn, soil or paving), so near and far always agree.
+  else if (m == ${M.LOT}) { float w = max(px, 1.9); photo = earthy(aerialPhotoG(p, vec2(w, 0.0), vec2(0.0, w))); lot = lum(photo); w = max(w, 7.0); vec3 wide = aerialPhotoG(p, vec2(w, 0.0), vec2(0.0, w)); float lw = lum(wide); brown = smoothstep(0.02, 0.20, (wide.b - wide.r) / (lw + 0.02)) * smoothstep(0.19, 0.08, lw); /* blue and dark: a shadow in the photo */ vec2 q = (p - uRoads.xy) / uRoads.zw; float soft = q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0 ? textureLod(tSoft, q, 0.0).r * 255.0 : 90.0; soft += (n2 - 0.5) * 26.0 + (n3 - 0.5) * 14.0; L = soft > 190.0 && N.y > 0.80 ? ${SURF.GRASS} : soft > 62.0 || N.y < 0.86 ? ${SURF.MULCH} : mix(lw, 0.27, brown) < 0.19 ? ${SURF.ASPHALT} : ${SURF.CONCRETE}; if (L != ${SURF.CONCRETE}) { uv = p; uX = pX; uY = pY; frm = 0; } } // nobody paves a steep bank
+#endif
   else if (m == ${M.LOT}) { // yards: the aerial photo, blurred, only says what kind of ground this is; the colours are those of real lawn, earth and paving
     photo = aerialPhotoG(p, vec2(max(px, 1.0), 0.0), vec2(0.0, max(px, 1.0))); lot = lum(photo); float wob = (n2 - 0.5) * 0.16 + (n3 - 0.5) * 0.10, hi = max(photo.r, max(photo.g, photo.b)), lo = min(photo.r, min(photo.g, photo.b)); green = (photo.g * 2.0 - photo.r - photo.b) / (lot + 0.05) + wob; brown = lot - 0.17 - 0.35 * max(0.0, (hi - lo) / (hi + 0.03) - 0.25) + wob * 0.3;
     if (!inG) { if (green > 0.10 || lot < 0.045) L = ${SURF.GRASS}; else if (brown < 0.0) L = ${SURF.MULCH}; } if (L != ${SURF.CONCRETE}) { uv = p; uX = pX; uY = pY; frm = 0; } }
@@ -71,39 +102,54 @@ void main() {
   if (road) {
     if (zone == 0) {
       float ab = abs(lat), mid = (lat > 90.0 ? 0.0 : 1.0 - jn) * (inG ? 0.55 : 1.0);
+#ifdef GROWN
+      if (m == ${M.ASPHALT}) { float half2 = max(1.0, float(int(vT.w + 0.5) & 15)) * 1.65; ab = ab > half2 ? 9.0 : 1.65 + abs(mod(lat + half2, 3.3) - 1.65); mid *= 0.7; } // every lane has its own two wheel tracks
+      if (L == ${SURF.ASPHALT}) c *= mix(vec3(1.02, 1.0, 0.96), vec3(0.94, 0.98, 1.04), n1) * (0.92 + 0.62 * (f1 - 0.25)) * (0.93 + 0.14 * n1) * street * roadView(vup);
+#else
       if (!inG) { if (L == ${SURF.ASPHALT}) c *= mix(vec3(1.02, 1.0, 0.96), vec3(0.94, 0.98, 1.04), n1) * (0.92 + 0.62 * (f1 - 0.25)) * (0.93 + 0.14 * n1); else c *= 0.60 * (0.7 + 0.6 * f1) * (0.95 + 0.1 * hash12(floor(g / vec2(3.6, 4.4)))); c *= texture(tTone, (p + vec2(420.0, 900.0)) / vec2(1040.0, 1320.0)).r * 1.992 * roadView(vup); }
       else if (L == ${SURF.ASPHALT}) { float fresh = smoothstep(0.10, 0.055, refl); c = mix(c / 0.1462, vec3(1.0), 0.35 * fresh) * refl * 0.87 * mix(roadView(vup), 0.92, fresh) * mix(vec3(0.985, 1.0, 1.04), vec3(0.94, 0.995, 1.09), n1) * (0.90 + 0.22 * f1); rough -= 0.06 * fresh; }
+#endif
       else { // concrete roadway: poured in panels of about six metres, grooved across the slope for grip
-        float r = hash12(vec2(floor(al / 6.1), floor(lat / 3.0) + 7.0)), pj = (0.5 - abs(fract(al / 6.1) - 0.5)) * 6.1, lj = lat > 90.0 ? 9.0 : abs(ab - 3.35), jw = 0.005 + 0.008 * vnoise(vec2(al * 13.0, lat * 13.0)), jt = max(band(pj, -0.001, jw, wl), band(lj, -0.001, jw, ws)), rows = vnoise(vec2(lat * 0.45, al * 4.7)) * 0.6 + vnoise(vec2(lat * 0.8 + 7.0, al * 11.0)) * 0.4;
+        float r = hash12(vec2(floor(al / 6.1), floor(lat / 3.0) + 7.0)), pj = (0.5 - abs(fract(al / 6.1) - 0.5)) * 6.1, lj = lat > 90.0 ? 9.0 : inG ? abs(abs(lat) - 3.35) : abs(abs(mod(lat + 1.675, 3.35) - 1.675)), jw = 0.005 + 0.008 * vnoise(vec2(al * 13.0, lat * 13.0)), jt = max(band(pj, -0.001, jw, wl), band(lj, -0.001, jw, ws)), rows = vnoise(vec2(lat * 0.45, al * 4.7)) * 0.6 + vnoise(vec2(lat * 0.8 + 7.0, al * 11.0)) * 0.4;
         c = c / vec3(0.393, 0.356, 0.298) * refl * vec3(1.05, 1.0, 0.875) * mix(1.05, 0.97, smoothstep(0.1, 0.8, vup)) * (0.97 + 0.06 * r) * (0.87 + 0.27 * f1) * (0.93 + 0.14 * rows); c = mix(c, vec3(0.030, 0.027, 0.023), jt * 0.75); cav *= 1.0 - 0.4 * jt; }
       float wheel = exp(-sq((ab - 0.85) / 0.3)) + exp(-sq((ab - 2.45) / 0.3)), oil = exp(-sq((ab - 1.65) / 0.32)); c *= 1.0 + mid * (0.10 * wheel * (n1 - 0.1) - 0.24 * oil * smoothstep(0.38, 0.8, n2 * 0.4 + n1 * 0.6) * (mono ? 1.4 : 1.0));
       if (L == ${SURF.ASPHALT}) c *= 1.0 - 0.6 * smoothstep(0.062, 0.030, spot.x + (n4 - 0.5) * 0.05) * step(0.52, spot.w); // drops of tar
       float park = smoothstep(2.4, 1.6, dc) * smoothstep(0.5, 0.9, dc); c *= 1.0 - park * 0.42 * smoothstep(0.24, 0.05, spot.x) * step(0.62, spot.z); // drips under parked cars
       c = mix(c, vec3(0.088, 0.074, 0.056) * (0.65 + 0.7 * n2), smoothstep(0.75, 0.0, dc + 0.5 * (n1 - 0.4)) * 0.6); // grit washed to the curb
-      if (crk < 0.0) { float t = k * smoothstep(0.72, 0.76, vnoise(p * 0.05 + 77.0)); c = mix(c, vec3(0.024), t * 0.85); rough = mix(rough, 0.62, t); nn *= 1.0 - t; } else { c *= 1.0 - 0.86 * k * crk; cav *= 1.0 - 0.6 * k * crk; } rough -= 0.05 * mid * wheel; if (L != ${SURF.ASPHALT}) nn = gridN(s.n.xy);
-    } else if (zone == 1) { c *= (0.62 + 0.42 * f1) * (0.9 + 0.2 * n2) * (1.0 - 0.3 * smoothstep(0.55, 0.85, vnoise(vec2(lat * 2.0, al * 0.9)))) * (1.0 - 0.6 * k * crk); nn = gridN(s.n.xy); }
+      if (crk < 0.0) { float t = k * smoothstep(0.72, 0.76, vnoise(p * 0.05 + 77.0)); c = mix(c, vec3(0.024), t * 0.85); rough = mix(rough, 0.62, t); nn *= 1.0 - t; } else { c *= 1.0 - 0.86 * k * crk; cav *= 1.0 - 0.6 * k * crk; } rough -= 0.05 * mid * wheel; if (L != ${SURF.ASPHALT}) nn = STREETN(s.n.xy);
+    } else if (zone == 1) { c *= (0.62 + 0.42 * f1) * (0.9 + 0.2 * n2) * (1.0 - 0.3 * smoothstep(0.55, 0.85, vnoise(vec2(lat * 2.0, al * 0.9)))) * (1.0 - 0.6 * k * crk); nn = STREETN(s.n.xy); }
     else { // slab, rails, slot and pulley hatches
-      float sl = sign(lat), dirt = 0.5 * vnoise(vec2(lat * 3.0, al * 0.35)) + 0.5 * n2, j = abs(fract(al / 6.1) - 0.5) * 6.1; c *= vec3(0.550, 0.562, 0.592) * (inG && !mono ? 1.14 : 1.0) * (0.70 + 0.50 * dirt) * (1.0 - 0.5 * k * crk) * (0.92 + 0.16 * vnoise(vec2(lat * 9.0, al * 1.3))); nn = gridN(s.n.xy); c *= 1.0 - 0.5 * band(3.05 - j, -0.007, 0.007, wl); c *= mix(1.0, 0.72, smoothstep(0.20, 0.08, abs(ax - 0.56)) * 0.8 + smoothstep(0.22, 0.0, ax) * 0.4);
+      float sl = sign(lat), dirt = 0.5 * vnoise(vec2(lat * 3.0, al * 0.35)) + 0.5 * n2, j = abs(fract(al / 6.1) - 0.5) * 6.1; c *= vec3(0.550, 0.562, 0.592) * (inG && !mono ? 1.14 : 1.0) * (0.70 + 0.50 * dirt) * (1.0 - 0.5 * k * crk) * (0.92 + 0.16 * vnoise(vec2(lat * 9.0, al * 1.3))); nn = STREETN(s.n.xy); c *= 1.0 - 0.5 * band(3.05 - j, -0.007, 0.007, wl); c *= mix(1.0, 0.72, smoothstep(0.20, 0.08, abs(ax - 0.56)) * 0.8 + smoothstep(0.22, 0.0, ax) * 0.4);
       if (m == ${M.ASPHALT}) {
-        float crest = step(-70.3, g.y) * step(g.y, -62.8), per = crest > 0.5 ? 0.85 : 17.2, hv = g.y + (crest > 0.5 ? 0.0 : 2.6 + sl * 3.1), ci = floor(hv / per); // pulley hatches: side by side over the crest, a lone one now and then on the slopes
-        float ha = crest < 0.5 && abs(g.y + 50.0) < 9.0 ? g.y + 50.1 + 0.1 * sl : (fract(hv / per) - 0.5) * per + (hash12(vec2(ci, 3.0 + sl)) - 0.5) * (crest > 0.5 ? 0.04 : 5.0), hx = -a - 0.286, hatch = band(hx, -0.186, 0.186, ws) * band(ha, -0.300, 0.300, wl);
+#ifdef GROWN
+        const float crest = 0.0, per = 17.2; float gy = al, hv = al + 2.6 + sl * 3.1, ci = floor(hv / per); const bool lone = false;
+#else
+        float gy = g.y, crest = step(-70.3, g.y) * step(g.y, -62.8), per = crest > 0.5 ? 0.85 : 17.2, hv = g.y + (crest > 0.5 ? 0.0 : 2.6 + sl * 3.1), ci = floor(hv / per); // pulley hatches: side by side over the crest, a lone one now and then on the slopes
+        bool lone = abs(g.y + 50.0) < 9.0;
+#endif
+        float ha = crest < 0.5 && lone ? gy + 50.1 + 0.1 * sl : (fract(hv / per) - 0.5) * per + (hash12(vec2(ci, 3.0 + sl)) - 0.5) * (crest > 0.5 ? 0.04 : 5.0), hx = -a - 0.286, hatch = band(hx, -0.186, 0.186, ws) * band(ha, -0.300, 0.300, wl);
         if (hatch > 0.0) { // a steel frame around a plate of raised mesh, with a star-shaped hole to lift it by
           float seam = 1.0 - band(hx, -0.181, 0.181, ws) * band(ha, -0.295, 0.295, wl), plate = band(hx, -0.148, 0.148, ws) * band(ha, -0.262, 0.262, wl), lip = plate - band(hx, -0.142, 0.142, ws) * band(ha, -0.256, 0.256, wl), fine = sat(1.7 - px * 150.0); vec2 q = vec2(hx + ha, hx - ha) * 52.0, fr = fract(q) - 0.5, rr = abs(fr); float ridge = mix(0.40, max(smoothstep(0.27, 0.42, rr.x), smoothstep(0.27, 0.42, rr.y)), fine), rust = 0.55 * n1 + 0.45 * vnoise(p * 21.0);
           vec3 iron = mix(vec3(0.120, 0.096, 0.086), vec3(0.205, 0.180, 0.165), rust), hc = mix(iron * (0.85 + 0.3 * n3), mix(vec3(0.034, 0.026, 0.021), mix(vec3(0.27, 0.235, 0.21), vec3(0.43, 0.40, 0.375), n2), ridge), plate); if (crest < 0.5) hc = mix(vec3(0.030, 0.025, 0.026), vec3(0.082, 0.069, 0.066), (0.35 + 0.65 * ridge) * (0.6 + 0.8 * rust)) * (1.0 + 0.5 * (1.0 - plate)); /* off the crest they are plain dark plates */ hc *= 1.0 - 0.85 * sat(seam + lip);
           vec2 h = vec2(hx, ha + 0.115); float star = min(length(h) - 0.020, min(max(abs(h.x) - 0.046, abs(h.y) - 0.011), max(abs(h.y) - 0.040, abs(h.x) - 0.011))); star = smoothstep(0.5 * px + 0.001, -0.5 * px - 0.001, star); hc = mix(hc, vec3(0.006), star);
-          c = mix(c, hc, hatch); rough = mix(rough, 0.50 + 0.12 * rust, hatch); metal = 0.45 * hatch * (1.0 - star); vec2 sn = sign(fr) * smoothstep(0.24, 0.32, rr) * smoothstep(0.46, 0.38, rr) * plate * fine * 0.55; nn = mix(nn, gridN(vec2(-sl * (sn.x + sn.y), sn.x - sn.y)), hatch); cav = mix(cav, 1.0 - 0.5 * plate * (1.0 - ridge) * fine, hatch); }
+          c = mix(c, hc, hatch); rough = mix(rough, 0.50 + 0.12 * rust, hatch); metal = 0.45 * hatch * (1.0 - star); vec2 sn = sign(fr) * smoothstep(0.24, 0.32, rr) * smoothstep(0.46, 0.38, rr) * plate * fine * 0.55; nn = mix(nn, STREETN(vec2(-sl * (sn.x + sn.y), sn.x - sn.y)), hatch); cav = mix(cav, 1.0 - 0.5 * plate * (1.0 - ridge) * fine, hatch); }
         // girder rail: a polished head, a deep dirty groove for the flange, a thin lip. Beside the slot two flat steel bars.
         float rail = band(ax, 0.5335, 0.598, ws), groove = band(ax, 0.488, 0.5335, ws), lip2 = band(ax, 0.476, 0.488, ws), bar = band(ax, 0.011, 0.098, ws), slot = band(ax, 0.0, 0.011, ws), edge = band(ax, 0.098, 0.103, ws) + band(ax, 0.598, 0.607, ws), s1 = vnoise(vec2(al * 0.5, ax * 260.0)), s2 = vnoise(vec2(al * 2.3 + 9.0, ax * 90.0)), r1 = vnoise(vec2(al * 0.31, sl * 4.0));
         float shine = smoothstep(0.540, 0.549, ax) * smoothstep(0.590, 0.574, ax) * (0.55 + 0.45 * s1); vec3 rc = mix(mix(vec3(0.150, 0.118, 0.096), vec3(0.235, 0.205, 0.180), s2), vec3(0.47, 0.46, 0.45), shine); c = mix(c, rc, rail); metal = mix(metal, 0.45 + 0.40 * shine, rail); rough = mix(rough, 0.52 - 0.22 * shine + 0.10 * (1.0 - s1), rail);
         vec3 bc = mix(vec3(0.026, 0.021, 0.021), vec3(0.074, 0.062, 0.058), 0.45 * s1 + 0.35 * s2 + 0.30 * r1) * (0.90 + 0.20 * n2); bc = mix(bc, vec3(0.16, 0.15, 0.145), smoothstep(0.018, 0.012, ax) * 0.4); c = mix(c, bc, bar); metal = mix(metal, 0.60, bar); rough = mix(rough, 0.40 + 0.16 * s2, bar);
         c = mix(c, vec3(0.105, 0.088, 0.078), lip2); metal = mix(metal, 0.3, lip2); rough = mix(rough, 0.45, lip2); c *= 1.0 - 0.55 * sat(edge);
-        float dark = sat(groove + slot); c = mix(c, mix(vec3(0.004), vec3(0.016, 0.013, 0.010) * (0.4 + 1.2 * s2), groove), dark); rough = mix(rough, 0.95, dark); metal *= 1.0 - dark; cav *= 1.0 - 0.75 * dark; float hd = (ax - 0.566) / 0.033; nn *= 1.0 - sat(rail + bar + dark + lip2); nn += rail * sign(a) * hd * hd * hd * hd * hd * 0.34 * vec3(TC, 0, -TS) * sl;
+        float dark = sat(groove + slot); c = mix(c, mix(vec3(0.004), vec3(0.016, 0.013, 0.010) * (0.4 + 1.2 * s2), groove), dark); rough = mix(rough, 0.95, dark); metal *= 1.0 - dark; cav *= 1.0 - 0.75 * dark; float hd = (ax - 0.566) / 0.033; nn *= 1.0 - sat(rail + bar + dark + lip2); nn += rail * sign(a) * hd * hd * hd * hd * hd * 0.34 * STREETN(vec2(1, 0)) * sl;
       }
     }
     if (ax < 1.2 && m == ${M.ASPHALT}) { // broken joint between slab and roadway, packed with sand and dry weeds
       float side = sign(lat) * 3.0 + sign(a), rough1 = vnoise(vec2(al * 46.0, side)), jw = mono ? 0.007 + 0.017 * sq(vnoise(vec2(al * 2.1, side))) + 0.011 * rough1 : 0.005 + 0.034 * sq(vnoise(vec2(al * 1.3, side))) + 0.012 * vnoise(vec2(al * 17.0, side)) * vnoise(vec2(al * 3.1, side + 5.0)), jx = ax - 0.80 - rag - (mono ? 0.0 : 0.004) + (mono ? 0.004 * (vnoise(vec2(al * 31.0, side + 3.0)) - 0.5) : 0.0), jt = band(jx, -0.002, jw, ws); vec3 sand = mix(vec3(0.255, 0.215, 0.160), vec3(0.085, 0.100, 0.040), smoothstep(0.62, 0.74, vnoise(vec2(al * 1.9, side + 2.0))) * smoothstep(8.0, 14.0, distance(p, vec2(-8.2, -55.0)))) * (0.55 + 0.8 * vnoise(vec2(al * 90.0, ax * 160.0))), jc = mix(sand, vec3(0.030, 0.027, 0.024), max(0.85 * smoothstep(0.012, 0.003, jx), smoothstep(0.62, 0.40, vnoise(vec2(al * 2.7, side + 11.0))))); if (mono) jc = mix(vec3(0.014, 0.012, 0.010), sand * 0.5, smoothstep(0.72, 0.86, vnoise(vec2(al * 5.0, side + 8.0))));
       if (mono) { float spill = smoothstep(0.075, 0.0, jx) * step(0.0, jx) * smoothstep(0.30, 0.62, vnoise(vec2(al * 1.7, side + 1.0))), bit = smoothstep(0.42, 0.62, vnoise(vec2(al * 120.0, ax * 120.0))); c = mix(c, mix(vec3(0.065, 0.050, 0.036), vec3(0.30, 0.235, 0.165), vnoise(vec2(al * 70.0, ax * 75.0))), spill * mix(0.5, bit, sat(1.6 - px * 90.0)) * 0.75); } c = mix(c, jc, jt); cav *= 1.0 - 0.3 * jt; metal *= 1.0 - jt; }
     if (m == ${M.PAINT} && sub == 3) { float e = 1.0 - abs(vG.x) / max(vG.z, 0.01), cov = smoothstep(0.0, 0.55, e) * vT.z / 255.0 * (0.55 + 0.45 * n2) * (0.72 + 0.28 * mix(s.h, 0.5, sat(px * 60.0)) * 2.0); c = mix(c, vec3(0.024), sat(cov)); rough = mix(rough, 0.62, cov); } // rubber left by tyres
+#ifdef GROWN
+    else if (m == ${M.PAINT} && sub == 6) { // a streetcar rail: polished head, groove for the flange, thin lip
+      float rx = vG.x * (vT.w > 0.5 ? 1.0 : -1.0), head = band(rx, -0.020, 0.052, gF.x), slot = band(rx, -0.062, -0.020, gF.x), lip = band(rx, -0.074, -0.062, gF.x), s1 = vnoise(vec2(vG.y * 0.5, rx * 260.0)), s2 = vnoise(vec2(vG.y * 2.3, rx * 90.0)), shine = smoothstep(-0.016, -0.006, rx) * smoothstep(0.046, 0.030, rx) * (0.55 + 0.45 * s1), all = head + slot + lip; if (all < 0.01) discard;
+      c = mix(c, mix(mix(vec3(0.150, 0.118, 0.096), vec3(0.235, 0.205, 0.180), s2), vec3(0.47, 0.46, 0.45), shine), head); c = mix(c, vec3(0.105, 0.088, 0.078), lip); c = mix(c, vec3(0.012, 0.010, 0.008), slot); metal = (0.45 + 0.40 * shine) * head; rough = mix(rough, 0.52 - 0.22 * shine, head); cav *= 1.0 - 0.75 * slot; nn *= 1.0 - sat(all); }
+#endif
     else if (m == ${M.PAINT}) {
       float e = vG.z > 8.5 ? 1.0 : min(vG.z - abs(vG.x), vG.w - abs(vG.y)), pit0 = sat((1.0 - s.cav) * 1.7) * sat(1.6 - px * 90.0), inside = smoothstep(-0.5 * px - 0.002, 0.5 * px + 0.002, e + (n4 - 0.5) * 0.020 + (n3 - 0.5) * 0.014 - (mono ? 0.016 * pit0 : 0.010 + 0.022 * (vnoise(p * 61.0) - 0.5))); if (inside < 0.02) discard;
       // Tyres rub the paint off the tops of the stones first, so it goes thin as a fine speckle and in broad worn places, never in blots.
@@ -116,7 +162,7 @@ void main() {
   } else if ((m == ${M.WALK} && !planted || m == ${M.DRIVE}) && !paver) {
     vec2 sz = m == ${M.WALK} ? vec2(0.914) : vec2(1.5, 1.9), cl = g / sz, id = floor(cl), d = (0.5 - abs(fract(cl) - 0.5)) * sz; float ln = hash12(floor(g / 7.62 + 0.13)), r = hash12(id + 3.7), line = max(band(d.x, 0.0, 0.0045, qW.x), band(d.y, 0.0, 0.0045, qW.y)), soft = max(smoothstep(0.03, 0.0, d.x), smoothstep(0.03, 0.0, d.y));
     if (inG) c = c / vec3(0.398, 0.383, 0.354) * refl * mix(vec3(1.055, 1.0, 0.975), vec3(1.01, 1.0, 0.985), smoothstep(0.24, 0.42, refl));
-    if (m == ${M.WALK} && inG) { c *= (0.95 + 0.10 * r) * (r > 0.975 ? 1.10 : r < 0.02 ? 0.88 : 1.0); c = mix(c, c * vec3(0.88, 0.83, 0.74), smoothstep(0.6, 0.1, dc) * 0.4); } else if (m == ${M.WALK}) { c *= mix(vec3(0.52, 0.505, 0.48), vec3(1.02, 1.01, 0.98), ln * ln) * mix(vec3(1.03, 1.0, 0.95), vec3(0.97, 1.0, 1.02), fract(ln * 13.0)) * (1.0 - 0.08 * step(0.5, vT.y)); c *= r > 0.965 ? 1.22 : r < 0.03 ? 0.78 : 0.94 + 0.12 * r; c = mix(c, c * vec3(0.86, 0.80, 0.70), smoothstep(0.7, 0.1, dc) * 0.5); } else if (sub == 1) { c *= inG ? vec3(0.93, 0.95, 0.97) : vec3(0.86, 0.87, 0.88); line = soft = 0.0; } else c *= inG ? vec3(0.95 + 0.08 * r) : vec3((0.76 + 0.2 * r) * 0.9);
+    if (m == ${M.WALK} && inG) { c *= (0.95 + 0.10 * r) * (r > 0.975 ? 1.10 : r < 0.02 ? 0.88 : 1.0); c = mix(c, c * vec3(0.88, 0.83, 0.74), smoothstep(0.6, 0.1, dc) * 0.4); } else if (m == ${M.WALK}) { c *= mix(PAVE0, PAVE1, ln * ln) * mix(vec3(1.03, 1.0, 0.95), vec3(0.97, 1.0, 1.02), fract(ln * 13.0)) * (1.0 - 0.08 * step(0.5, vT.y)); c *= r > 0.965 ? 1.22 : r < 0.03 ? 0.78 : 0.94 + 0.12 * r; c = mix(c, c * vec3(0.86, 0.80, 0.70), smoothstep(0.7, 0.1, dc) * 0.5); } else if (sub == 1) { c *= inG ? vec3(0.93, 0.95, 0.97) : vec3(0.86, 0.87, 0.88); line = soft = 0.0; } else c *= inG ? vec3(0.95 + 0.08 * r) : vec3((0.76 + 0.2 * r) * 0.9);
     c *= (1.0 - 0.62 * line) * (1.0 - 0.10 * soft * n2) * (1.0 - (m == ${M.DRIVE} ? 0.06 : inG ? 0.13 : 0.34) * smoothstep(0.42, 0.75, f1) * (0.5 + 0.5 * n2)); float gum = smoothstep(0.045, 0.03, spot.x) * step(0.45, spot.z) * sat(1.5 - px * 40.0); c = mix(c, vec3(0.075, 0.072, 0.068), gum * 0.62); c *= 1.0 - 0.6 * k * crk; nn = gridN(s.n.xy) * 0.8; cav *= 1.0 - 0.4 * line; }
   else if (paver) {
     float jw = 0.0048 + 0.003 * pr2, j = 1.0 - (1.0 - band(pd.x, 0.0, jw, gF.x)) * (1.0 - band(pd.y, 0.0, jw, gF.y)), far = sat(max(gF.x, gF.y) * 14.0 - 0.6), worn = m == ${M.BRICK} ? 1.0 : 0.0, ab = m == ${M.BRICK} ? abs(vG.z) : 9.0, edge = m == ${M.BRICK} ? vG.w : 1.0; float drift = sat(0.5 + 1.5 * (vnoise(vG.xy * 1.35 + vT.y * 0.7) - 0.5) + 0.6 * (vnoise(vG.xy * 3.4 + 7.0) - 0.5) + 0.26 * (pr - 0.5)); vec3 b = mix(vec3(0.182, 0.094, 0.080), vec3(0.132, 0.087, 0.086), drift) * (0.93 + 0.14 * pr2); if (pr > 0.985) b *= 1.22; else if (pr < 0.012) b *= 0.74; // one brick is much like the next: what changes, over half a metre or so, is how far they have weathered from red to mauve
@@ -124,6 +170,12 @@ void main() {
     float tn = 0.80 + 0.42 * f1; c = b * (s.col * 2.0) * tn; c = mix(c, mix(vec3(0.232, 0.205, 0.172), vec3(0.074, 0.064, 0.051), smoothstep(0.28, 0.72, n1 + 0.22 * (0.45 - wheel))), j * 0.85); c = mix(c, mix(vec3(0.156, 0.092, 0.084), vec3(0.117, 0.086, 0.094), wheel * 0.8) * tn, far * 0.85); c = mix(c, vec3(0.10, 0.082, 0.062), smoothstep(0.35, 0.0, edge + 0.2 * (n1 - 0.5)) * 0.55);
     float cut = m == ${M.BRICK} ? band(vCut * 0.005 + 0.010 * (n4 - 0.5), -0.021, 0.021, px) : 0.0; c = mix(c, vec3(0.050, 0.043, 0.040) * (0.75 + 0.5 * n2), cut * 0.82); // where two panels meet
     vec2 e = sign(pf) * smoothstep(0.012, 0.0, pd - jw) * 0.38; nn = vec3((s.n.xy + (vec2(pr, pr2) - 0.5) * 0.05 + e) * (1.0 - far), 0.0); rough = mix(mix(0.84, 0.70, wheel), 0.95, j); cav = mix(cav, 0.45, j * (1.0 - far)); }
+#ifdef GROWN
+  else if (m == ${M.LOT}) {
+    vec3 mean = textureLod(tSurfA, vec3(0.5, 0.5, L), 10.0).rgb; bool paved = L == ${SURF.CONCRETE} || L == ${SURF.ASPHALT}; float k = paved ? clamp(lot, 0.13, 0.36) : clamp(lot, 0.045, 0.16), close = sat(1.4 - px * 16.0), f = 1.0; k = mix(k, paved ? 0.23 : 0.080, brown); photo = mix(photo, vec3(lot) * (paved ? vec3(1.02, 1.0, 0.96) : L == ${SURF.GRASS} ? vec3(0.95, 1.08, 0.55) : vec3(1.14, 1.0, 0.76)), close * max(brown, paved ? 0.45 : 0.30)); // up close the shadows in the photo would look like stains
+    if (paved) { vec2 sz = L == ${SURF.CONCRETE} ? vec2(1.52) : vec2(99.0), sl = (0.5 - abs(fract(g / sz) - 0.5)) * sz; f = (0.88 + 0.24 * f1) * (1.0 - 0.45 * max(band(sl.x, 0.0, 0.006, qW.x), band(sl.y, 0.0, 0.006, qW.y))); } else f = 0.80 + 0.40 * f1;
+    c = photo * mix(1.0, k / max(lot, 0.01), close) * mix(vec3(1.0), clamp(s.col / (mean * mean + 1e-3), 0.3, 2.2) * f, sat(1.25 - px * 9.0)); }
+#endif
   else if (m == ${M.LOT} || planted) {
     if (L == ${SURF.GRASS}) { vec3 b = mix(vec3(0.026, 0.038, 0.014), vec3(0.070, 0.085, 0.030), smoothstep(0.05, 0.17, lot + (n1 - 0.5) * 0.05)); b = mix(b, vec3(0.150, 0.122, 0.062), 0.55 * smoothstep(0.52, 0.80, f1 + 0.25 * n1)); c = b * mix(1.0, lum(s.col) / 0.060, 0.75) * (0.75 + 0.5 * n2); }
     else if (L == ${SURF.MULCH}) c = mix(vec3(0.062, 0.046, 0.033), vec3(0.150, 0.120, 0.086), smoothstep(0.05, 0.19, lot)) * mix(vec3(1.0), s.col / vec3(0.0524, 0.0347, 0.0231), 0.85) * (0.7 + 0.6 * f1);
@@ -132,7 +184,7 @@ void main() {
   else if (m == ${M.SOIL}) c = s.col / vec3(0.0524, 0.0347, 0.0231) * mix(vec3(0.066, 0.043, 0.026), vec3(0.098, 0.066, 0.041), n1) * (0.80 + 0.40 * f1);
   else if (m == ${M.CURB}) {
     float a1 = vnoise(vec2(vG.x * 0.7, 3.0)), a2 = vnoise(vec2(vG.x * 6.0, vG.y * 5.0)), a3 = vnoise(vec2(vG.x * 26.0, vG.y * 14.0)); c *= vec3(0.84, 0.82, 0.77) * (0.70 + 0.4 * a1) * (0.86 + 0.28 * a2); float j = abs(fract(vG.x / 3.05) - 0.5) * 3.05; c *= 1.0 - 0.5 * band(1.525 - j, -0.005, 0.005, gF.x);
-    if (sub > 0) { vec3 pc = sub == 1 ? vec3(0.30, 0.036, 0.028) : sub == 2 ? vec3(0.62, 0.38, 0.03) : sub == 3 ? vec3(0.60, 0.60, 0.57) : vec3(0.03, 0.09, 0.30); c = mix(c, pc * (0.7 + 0.4 * a2), smoothstep(0.18, 0.40, 0.55 * a2 + 0.45 * a3 + 0.25 * (a1 - 0.4)) * 0.9); }
+    if (sub > 0) { vec3 pc = sub == 1 ? vec3(0.30, 0.036, 0.028) : sub == 2 ? vec3(0.62, 0.38, 0.03) : sub == 3 ? vec3(0.60, 0.60, 0.57) : sub == 5 ? vec3(0.035, 0.20, 0.06) : vec3(0.03, 0.09, 0.30); c = mix(c, pc * (0.7 + 0.4 * a2), smoothstep(0.18, 0.40, 0.55 * a2 + 0.45 * a3 + 0.25 * (a1 - 0.4)) * 0.9); }
     c *= 1.0 - smoothstep(0.55, 0.25, vG.y) * 0.42 * smoothstep(0.35, 0.8, n2); c = mix(c, vec3(0.052, 0.046, 0.038), smoothstep(0.26, 0.0, vG.y) * 0.75); }
   else if (m == ${M.WALL} || m == ${M.KERB}) {
     // Cast concrete that has stood outside for decades. The sections differ a little in tone, rain has drawn dark runs from the top edge, soil splashes the foot, lichen dulls the level parts. vG: along, height above the ground, full height.
@@ -142,7 +194,7 @@ void main() {
       float run = smoothstep(0.52, 0.86, vnoise(vec2(al * 6.5, 2.0)) * 0.72 + 0.28 * vnoise(vec2(al * 21.0, vG.y * 2.5))), len = 0.10 + 0.55 * vnoise(vec2(al * 2.3, 9.0)); c *= 1.0 - (poured ? 0.40 : 0.30) * run * smoothstep(len, 0.0, down) * (poured ? 1.0 : 0.0) - (poured ? 0.16 * smoothstep(0.07, 0.0, down) : 0.18 * run);
       c = mix(c, vec3(0.085, 0.074, 0.056), smoothstep(poured ? 0.13 : 0.22, 0.0, vG.y + 0.05 * (n3 - 0.5)) * 0.5); if (poured) c *= 1.0 - 0.62 * band((0.5 - abs(fract(al / 2.4) - 0.5)) * 2.4, 0.0, 0.0065, px); }
     else c = mix(c, vec3(0.115, 0.108, 0.078), 0.42 * smoothstep(0.42, 0.78, 0.6 * n2 + 0.4 * n3)); }
-  else if (m == ${M.STAIR}) c *= (sub == 2 ? vec3(0.60, 0.40, 0.37) : vec3(0.78)) * (0.75 + 0.4 * f1);
+  else if (m == ${M.STAIR}) c *= (sub == 2 ? vec3(0.60, 0.40, 0.37) : sub == 3 ? vec3(0.42, 0.33, 0.25) : vec3(0.78)) * (0.75 + 0.4 * f1);
   else if (m == ${M.COVER}) {
     vec2 u = vG.xy; vec3 iron = mix(vec3(0.040, 0.034, 0.032), vec3(0.082, 0.068, 0.060), n3) * (0.8 + 0.4 * n4); metal = 0.20; rough = 0.62; nn = vec3(0); cav = 1.0;
     if (sub < 2) { float R = vG.z * 0.98, r = length(u); if (r > R) discard; float q = r / R, an = atan(u.y, u.x), pat = 0.5; if (sub == 0) { float ri = r * 24.0, ring = floor(ri), cut = max(3.0, floor(ring * 3.4)), sg = an / 6.2832 * cut + 0.5 * mod(ring, 2.0); pat = smoothstep(0.02, 0.14, 0.5 - abs(fract(ri) - 0.5) - 0.10) * smoothstep(0.02, 0.14, 0.5 - abs(fract(sg) - 0.5) - 0.09); } c = iron * mix(1.0, mix(0.30, 2.1, pat), step(q, 0.84) * sat(1.5 - px * 45.0)) * (1.0 - 0.85 * band(r, R * 0.84, R * 0.865, px)); }
@@ -155,15 +207,22 @@ void main() {
   writeG(max(c, vec3(0.002)), normalize(N + d3 * 0.9 * near), sat(rough + 0.06 * (1.0 - near)), metal, flag, aux, mix(1.0, cav, 0.35 + 0.65 * near));
 }`;
 
-export function groundMaterial(engine) {
-  return gMaterial({ name: 'ground', side: THREE.DoubleSide, uniforms: { ...naip, ...surfaces(engine), ...hydeLine }, frag: FRAG, vert: /* glsl */`
+// grown: for streets grown from facts (ground/sheets.js) instead of measured ones: tHole and uHole of the terrain; the fourth byte of the normal then turns the pattern of joints into the street's own direction.
+export function groundMaterial(engine, grown = null) {
+  return gMaterial({ name: grown ? 'grown' : 'ground', side: THREE.DoubleSide, defines: grown ? { GROWN: 1 } : {}, uniforms: { ...naip, ...surfaces(engine), ...hydeLine, ...(grown ? { ...roads, ...grown } : {}) }, frag: FRAG, vert: /* glsl */`
     in vec3 position; in vec4 normal; in vec4 aG; in vec4 aT;
     #ifndef SHADOW
     out vec4 vG; out float vCut; flat out vec4 vT;
+    #ifdef GROWN
+    flat out float vAxis;
+    #endif
     #endif
     void main() {
     #ifndef SHADOW
       vG = aG; vT = aT; vCut = aT.z;
+    #ifdef GROWN
+      vAxis = normal.w;
+    #endif
     #endif
       emit(position, position, normalize(normal.xyz)); }` });
 }

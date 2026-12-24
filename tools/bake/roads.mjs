@@ -1,8 +1,8 @@
-// Streets of the whole city from the curb survey -> public/world/roads.bin and public/world/parked.bin, and data/work/roads.* for the other bakes.
+// Streets of the whole city from the curb survey -> public/world/roads.bin, and data/work/roads.* and parked-rule.json for the other bakes.
 //   node --max-old-space-size=12000 tools/bake/roads.mjs [--debug]
 // roads.rgb, 2 m a pixel. Red: signed distance to the nearest curb, 0.1 m steps, 128 = the curb, below = street, above = inside the block (255: no curb near).
 //                         Green: width of the sidewalk there, 0.04 m steps, 0 = none (park roads, the back of a median).
-// parked.bin: cars along the curbs, one record each (x, z, heading, model, paint).
+// parked-rule.json: cars along the curbs by rule, one record each (x, z, heading, model, chance).
 import { writeRoads } from './plants.mjs'; import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp';
 import { RAW, WORK, toLocal } from '../data/lib.mjs';
 import { footprints, bbox, OUT, rng, area2 } from '../build/geo.mjs';
@@ -44,6 +44,8 @@ let turned = 0, unsure = 0; for (const l of lines) {
   l.v = v; l.s = v > 0 ? -1 : 1; if (Math.abs(v) < 0.5) { l.s = l.closed ? (area2(l.p) > 0 ? 1 : -1) : 0; unsure++; } if (l.closed && (area2(l.p) > 0 ? 1 : -1) !== l.s) turned++;
 }
 log('curbs with the street inside', turned, 'without a street near', unsure);
+// For the sheets (tools/bake/sheet-ground.mjs): the joined curb lines with the side on which the block lies.
+fs.writeFileSync(path.join(WORK, 'curbs-city.json'), JSON.stringify(lines.filter(l => l.s).map(l => ({ c: l.closed ? 1 : 0, i: l.island ? 1 : 0, s: l.s, p: l.p.map(q => [+q[0].toFixed(3), +q[1].toFixed(3)]) })))); if (process.argv.includes('--curbs')) process.exit(0);
 
 // ---- Distance field ---------------------------------------------------------------------------------------------------------------------------------------------
 const dist = new Float32Array(N).fill(99), sign = new Int8Array(N), owner = new Int32Array(N).fill(-1), segs = [];
@@ -93,8 +95,7 @@ const cars = [], why = { corner: 0, narrow: 0, wide: 0, sea: 0, edge: 0 }; for (
     if (R() < 0.87) { // the curb is on the right of the car: heading d with right = (-dz, dx) pointing at the block
       const f = l.s > 0 ? 1 : -1, flip = w.tag.oneway !== 'B' && (w.x - x) * nx + (w.z - z) * nz > 0 && R() < 0.5 ? -1 : 1; cars.push([X + (R() - 0.5) * 0.12, Z + (R() - 0.5) * 0.12, Math.atan2(-dx * f * flip, -dz * f * flip) + (R() - 0.5) * 0.03, k, R()]); } s += len + (R() < 0.5 ? 0.7 + R() * 0.7 : 3.4 + R() * 1.8); } }
 log('parked cars', cars.length, JSON.stringify(why));
-{ const CELL = 160, G = 96, cellOf = c => Math.floor((c[1] + 3600) / CELL) * G + Math.floor((c[0] + 9600) / CELL); cars.sort((a, b) => cellOf(a) - cellOf(b)); const n = cars.length, at = new Float32Array(n * 2), yaw = new Int16Array(n), kind = new Uint8Array(n); cars.forEach((c, i) => { at.set([c[0], c[1]], i * 2); yaw[i] = Math.round((((c[2] / (2 * Math.PI)) % 1 + 1) % 1) * 1440) % 1440; kind[i] = c[3]; });
-  const bin = pack([{ name: 'parked', n, models: MODELS, cell: CELL, data: { at: { array: at, size: 2, step: 1 / 16 }, yaw, kind } }], { report: true }); fs.writeFileSync(path.join(OUT, 'parked.bin'), bin); log('parked.bin', (bin.length / 1e6).toFixed(1), 'MB'); }
+fs.writeFileSync(path.join(WORK, 'parked-rule.json'), JSON.stringify(cars.map(c => c.map(v => +v.toFixed(3))))); // for places the curb survey left out; tools/bake/seat.mjs puts down the cars
 if (DEBUG) { // two overviews: the whole field small, and one neighbourhood at full size
   const view = async (x0, z0, x1, z1, S, f) => { const o = Buffer.alloc(S * S * 3), r = (x1 - x0) / S; for (let k = 0; k < S; k++) for (let i = 0; i < S; i++) { const x = x0 + (i + 0.5) * r, z = z0 + (k + 0.5) * r, d = sdAt(x, z), a = Math.floor((x - X0) / RES), b = Math.floor((z - Z0) / RES), w = a >= 0 && b >= 0 && a < W && b < H ? px[(b * W + a) * 3 + 1] / 25 : 0, c = d < 0 ? [70, 70, 72] : d < w ? [185, 182, 175] : roof.at(x, z) === 1 ? [150, 110, 90] : [90, 120, 80]; o.set(c, (k * S + i) * 3); } for (const c of cars) { const i = Math.floor((c[0] - x0) / r), k = Math.floor((c[1] - z0) / r); if (i > 1 && k > 1 && i < S - 2 && k < S - 2) { const L = r < 1 ? 2.2 / r : 0; for (let t = -L; t <= L; t++) { const X = Math.round(i - Math.sin(c[2]) * t), Z = Math.round(k - Math.cos(c[2]) * t); if (X > 1 && Z > 1 && X < S - 2 && Z < S - 2) for (let q = -1; q <= 1; q++) o.set([240, 60, 60], ((Z + q) * S + X) * 3); } } } await sharp(o, { raw: { width: S, height: S, channels: 3 } }).png().toFile(f); };
   await view(-8240, -960, 5200, 12480, 1900, '.cache/shots/cmp/roads-all.png'); await view(620, -420, 1520, 480, 1800, '.cache/shots/cmp/roads-hill.png'); await view(-3400, 3300, -2500, 4200, 1800, '.cache/shots/cmp/roads-twin.png'); log('pictures'); }
