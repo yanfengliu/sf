@@ -65,15 +65,17 @@ export class Crowd extends Streets {
 
   // --- every frame ---------------------------------------------------------------------------------------------------------------------------------------------
   update(dt, time) {
-    const c0 = performance.now(), dr = this.draw, cam = this.engine.camera.position; dr.begin(); dr.cull(this.engine.camera); const out = dr.out; this.time = time; this.dt = dt; dr.dt += dt; dr.time = time;
+    const c0 = performance.now(), dr = this.draw, cam = this.engine.camera.position; dr.begin(); dr.cull(this.engine.camera); const out = dr.out; this.time = time; this.dt = dt; dr.dt += dt; dr.time = time; this.spare = this.plan ?? 3;
     if (this.walkers.length) { if (this.simT === null || time < this.simT - TICK - 1e-9 || time > this.simT + 3) this.rewind(time); while (this.simT <= time) { this.tick(this.simT); this.simT += TICK; } const a = this.part = TICK - (this.simT - time); for (const p of this.walkers) { if (this.idle(p, 2.5)) continue; if ((p.far ?? Math.hypot(p.x - cam.x, p.z - cam.z)) > 22) this.stride(p, a, out, p.row * ROW); else { this.walk(p, p.w.view(a), time, out, p.row * ROW); p.end = null; } this.birth(p); } }
-    for (const p of this.stands) { if (this.idle(p, 2.5)) continue; const d = p.far ?? Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z); if (d < 16) { this.still(p, time, out, p.row * ROW); p.k = null; } else this.keyed(p, time, d > 45 ? 6 : 15, out, p.row * ROW); this.birth(p); }
-    for (const p of this.riders) if (!this.idle(p, 7)) this.ride(p, time, cam, out);
+    for (const p of this.stands) { if (this.idle(p, 2.5) || this.later(p, out)) continue; const d = p.far ?? Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z); if (d < 16) { this.still(p, time, out, p.row * ROW); p.k = null; } else this.keyed(p, time, d > 45 ? 6 : 15, out, p.row * ROW); this.birth(p); }
+    for (const p of this.riders) if (!this.idle(p, 7) && !this.later(p, out)) this.ride(p, time, cam, out);
     for (const p of dr.list) if (!p.asleep && !whole(out, p.row * ROW)) { dr.hold(p.row); if (!whole(out, p.row * ROW)) out.fill(0, p.row * ROW, (p.row + 1) * ROW); if ((this.broken = (this.broken ?? 0) + 1) === 1) console.error('[sf] broken pose', p.v.id, p.w ? 'walking' : p.clip, p.act?.clip ?? ''); } // a pose with a hole in its numbers would leave a head and boots without a body: better to stand still for a moment
     this.cost = lerp(this.cost || 0, performance.now() - c0, .05);
   }
   // Out of sight and not close by: no work. margin: metres to spare around them.
   idle(p, margin) { if (p.far === undefined || p.far < 24 || p.born || this.awake || this.draw.seen(p, margin)) { if (p.asleep) { p.asleep = false; p.born = true; p.k = p.end = null; } return false; } if (!p.asleep) { p.asleep = true; this.draw.hold(p.row); if (p.matrix) this.follow(p); } else if (p.matrix) this.follow(p); return true; }
+  // Whoever does something of their own is planned first, which takes some milliseconds. When a whole group turns up, a few are planned in every frame (plan: milliseconds for that), the others wait: unseen, or as they were.
+  later(p, out) { if (DOING[p.clip] || !this.acts || p.body?.name0 === p.clip) return false; if (this.spare <= 0) { if (p.body) this.draw.hold(p.row); else out.fill(0, p.row * ROW, (p.row + 1) * ROW); return true; } const t = performance.now(); this.acts.ready(p); this.spare -= performance.now() - t; return false; }
   follow(p) { const M = typeof p.matrix === 'function' ? p.matrix() : p.matrix, e = M?.elements; if (!e) return; const { lx, ly, lz } = p; p.x = e[0] * lx + e[4] * ly + e[8] * lz + e[12]; p.y = e[1] * lx + e[5] * ly + e[9] * lz + e[13]; p.z = e[2] * lx + e[6] * ly + e[10] * lz + e[14]; }
   async settle(first) { await this.draw.settle(this.engine.camera, first); if (!first && this.coming) { await this.coming; await this.draw.settle(this.engine.camera); } }
   // Where a walker is at this moment, for whoever walks beside them.

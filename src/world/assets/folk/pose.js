@@ -21,7 +21,7 @@ export function basis(o, ax, ay, az, hx, hy, hz) {
 }
 const conj = (o, a, i) => { o[0] = -a[i]; o[1] = -a[i + 1]; o[2] = -a[i + 2]; o[3] = a[i + 3]; return o; };
 
-const STAND = [...[0, 1].flatMap(i => [[I.shoulder[i], I.arm[i]], [I.armTwist[i], I.arm[i]], [I.elbow[i], I.fore[i]], [I.foreTwist[i], I.fore[i]], [I.hip[i], I.thigh[i]], [I.knee[i], I.shin[i]], [I.prop[i], I.hand[i]]]), [B.hair, B.head], [B.bag, B.spine2]]; // helpers sit on the joint they help
+export const STAND = [...[0, 1].flatMap(i => [[I.shoulder[i], I.arm[i]], [I.armTwist[i], I.arm[i]], [I.elbow[i], I.fore[i]], [I.foreTwist[i], I.fore[i]], [I.hip[i], I.thigh[i]], [I.knee[i], I.shin[i]], [I.prop[i], I.hand[i]]]), [B.hair, B.head], [B.bag, B.spine2]]; // helpers sit on the joint they help
 
 // --- one person's proportions -----------------------------------------------------------------------------------------------------------------------------------
 export class Build {

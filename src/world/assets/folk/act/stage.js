@@ -5,7 +5,7 @@
 // Views: <pose>-front|back|left|right|top (the whole row), <pose>-<n>-front|back|left|right|three|bust|bustR|side|sideR|over|hands|hands2|face|feet (one of them). They follow whoever moves.
 import * as THREE from 'three'; import { gMaterial } from '../../../../engine/materials.js'; import { POSES } from '../poses.js'; import { ROW } from '../pose.js'; import { B } from '../rig.js'; import { around, views, seatFor, VIEWS } from './scene.js';
 export async function review(sf, engine, crowd, q) {
-  const list = k => (q.get(k) ?? '').split(',').filter(Boolean), ids = list('ids'), talls = list('talls').map(Number), strip = +(q.get('strip') ?? 0), dt = +(q.get('dt') ?? .25), all = [], blocks = [], V = sf.views = {}, more = Object.fromEntries(list('on').map(s => { const [k, v] = s.split(':'); return [k, +v]; })); crowd.all = true; let row = 0; const seeds = list('seeds').map(Number);
+  const list = k => (q.get(k) ?? '').split(',').filter(Boolean), ids = list('ids'), talls = list('talls').map(Number), strip = +(q.get('strip') ?? 0), dt = +(q.get('dt') ?? .25), all = [], blocks = [], V = sf.views = {}, more = Object.fromEntries(list('on').map(s => { const [k, v] = s.split(':'); return [k, isNaN(+v) ? v : +v]; })); crowd.all = true; crowd.plan = 1e9; let row = 0; const seeds = list('seeds').map(Number);
   const keys = [], key = n => { let k = n, i = 1; while (keys.includes(k)) k = n + ++i; keys.push(k); return k; }; // a second row of the same pose is called eat2
   const wide = strip > 6 ? 1.15 : +(q.get('wide') ?? 1.7);
   for (const name of list('poses')) {
