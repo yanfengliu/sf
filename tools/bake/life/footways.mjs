@@ -6,7 +6,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { ROOT } from '..
 export const G = { ROAD: 0, WALK: 1, LOT: 2, ISLE: 3, GREEN: 4, APRON: 5, MADE: 6, STAIR: 7, NONE: 255 }, RES = 0.25; const AROUND = 12, hyp = Math.hypot;
 const WORLD = path.join(ROOT, 'public/world');
 const FROM = { [GROUND.ASPHALT]: G.ROAD, [GROUND.PAINT]: G.ROAD, [GROUND.PATCH]: G.ROAD, [GROUND.COVER]: G.ROAD, [GROUND.WALK]: G.WALK, [GROUND.CURB]: G.WALK, [GROUND.KERB]: G.WALK, [GROUND.PAVE]: G.WALK, [GROUND.TILE]: G.WALK, [GROUND.BRICK]: G.ROAD, [GROUND.DRIVE]: G.APRON, [GROUND.STAIR]: G.STAIR, [GROUND.LOT]: G.LOT, [GROUND.SOIL]: G.GREEN, [GROUND.TERRACE]: G.LOT };
-const MAY = { walk: new Set([G.WALK, G.APRON, G.MADE, G.STAIR]), stair: new Set([G.STAIR, G.WALK, G.APRON, G.MADE]) }, HANGS = /head|hung|plate|name|flag|wire/;
+const MAY = { walk: new Set([G.WALK, G.APRON, G.MADE, G.STAIR]), stair: new Set([G.STAIR, G.WALK, G.APRON, G.MADE]), stand: new Set([G.WALK, G.APRON, G.MADE, G.LOT, G.ISLE]) }, HANGS = /head|hung|plate|name|flag|wire/;
 const read = async f => { const p = path.join(WORLD, f); return fs.existsSync(p) ? unpack(fs.readFileSync(p)) : null; };
 
 export async function ground(sheet) {

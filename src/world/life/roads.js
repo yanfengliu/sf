@@ -30,6 +30,8 @@ export class Roads {
   // Degrees one turns from one link into the next: to the right is positive.
   bend(l, m) { const [ax, az] = this.heading(l, 1), [bx, bz] = this.heading(m, 0); return Math.atan2(ax * bz - az * bx, ax * bx + az * bz) * 57.2958; }
   exits(l) { let o = this.ex[l]; if (o) return o; const v = this.to(l), r = []; for (let i = this.first[v]; i < this.first[v + 1]; i++) { const m = this.next[i]; r.push([m, m === (l ^ 1) ? 999 : Math.abs(this.bend(l, m))]); } r.sort((p, q) => p[1] - q[1] || p[0] - q[0]); return this.ex[l] = r.map(q => q[0]); }
+  // A number for the order of all exits: trips written as turns hold as long as it stays the same.
+  mark() { let h = 7; for (let l = 0; l < this.m * 2; l++) if (this.lanes(l)) { const o = this.exits(l); h = Math.imul(h ^ l * 8 + o.length, 0x01000193) >>> 0; for (const m of o) h = Math.imul(h ^ m, 0x01000193) >>> 0; } return h; }
   turn(l, m) { if (m === (l ^ 1)) return TURN.back; const d = this.bend(l, m); return Math.abs(d) > 150 ? TURN.back : d > 38 ? TURN.right : d < -38 ? TURN.left : TURN.ahead; }
   code(links) { const o = []; for (let i = 1; i < links.length; i++) { const k = this.exits(links[i - 1]).indexOf(links[i]); if (k < 0) return null; o.push(k); } return o; }
   read(l, C, from, to, out, at) { out[at++] = l; for (let i = from; i < to; i++) { l = this.exits(l)[C[i]]; out[at++] = l; } return at; }
@@ -46,7 +48,8 @@ export class Roads {
     for (let i = 1; i < n; i++) { const B = at(i), L = hyp(B[0] - A[0], B[1] - A[1]); if (d + L > d0 && !P.length) P.push(cut(A, B, clamp((d0 - d) / (L || 1), 0, 1))); if (P.length) { if (d + L >= d1) { P.push(cut(A, B, clamp((d1 - d) / (L || 1), 0, 1))); break; } P.push(B); } d += L; A = B; } if (P.length < 2) { const a = at(n - 2), b = at(n - 1); P.length = 0; P.push(a, b); }
     const x = [], z = [], y = []; for (let i = 0; i < P.length; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], c = P[i]; let ax = c[0] - a[0], az = c[1] - a[1], bx = b[0] - c[0], bz = b[1] - c[1]; const la = hyp(ax, az), lb = hyp(bx, bz); if (la < 1e-6) { ax = bx; az = bz; } else { ax /= la; az /= la; } if (lb < 1e-6) { bx = ax; bz = az; } else { bx /= lb; bz /= lb; if (la < 1e-6) { ax = bx; az = bz; } } let mx = ax + bx, mz = az + bz; const m = hyp(mx, mz) || 1; mx /= m; mz /= m; const k = off / Math.max(0.6, mx * ax + mz * az); const X = c[0] - mz * k, Z = c[1] + mx * k; if (x.length && hyp(X - x[x.length - 1], Z - z[z.length - 1]) < 0.05 && i < P.length - 1) continue; x.push(X); z.push(Z); y.push(c[2]); } return { x, z, y };
   }
-  off(l, i) { const e = l >> 1, o = (this.eo[e * 3 + (l & 1)] + i * this.eo[e * 3 + 2]) / 100; return i === 0 && o > 0 && o < 1.35 && !(this.eg[e] & 1) ? 1.35 : o; } // in alleys too narrow for two, cars still pass beside each other
+  off(l, i) { const e = l >> 1; return (this.eo[e * 3 + (l & 1)] + i * this.eo[e * 3 + 2]) / 100; }
+  narrow(l) { return (this.eg[l >> 1] & 8) !== 0; } // parked cars leave room for one direction at a time
   // Metres from the beginning of a link to where its lanes begin, and to the stop line.
   span(l) { const e = l >> 1, L = this.len[e], [a, b] = l & 1 ? [this.et[e * 4 + 3], this.et[e * 4]] : [this.et[e * 4 + 1], this.et[e * 4 + 2]], d0 = a / 10, d1 = L - b / 10; return d1 - d0 > 0.6 ? [d0, d1] : [clamp((d0 + d1) / 2 - 0.3, 0, Math.max(0, L - 0.6)), clamp((d0 + d1) / 2 + 0.3, Math.min(L, 0.6), L)]; }
   lane(l, i) {
@@ -61,6 +64,9 @@ export class Roads {
   dirOf(p, i) { const a = Math.max(0, i - 1), b = Math.min(p.n - 1, i + 1), dx = p.x[b] - p.x[a], dz = p.z[b] - p.z[a], l = hyp(dx, dz) || 1; return [dx / l, dz / l]; }
   // The lane one comes into: right turns into the right one, left turns into the left one, straight on into the one that lies ahead.
   onto(l, i, m) { const n = this.lanes(m), t = this.turn(l, m); if (n < 2) return 0; if (t === TURN.right) return n - 1; if (t !== TURN.ahead) return 0; const A = this.lane(l, i), a = A.n - 1, [dx, dz] = this.dirOf(A, a); let best = 0, low = 1e9; for (let j = 0; j < n; j++) { const B = this.lane(m, j), d = Math.abs((B.x[0] - A.x[a]) * -dz + (B.z[0] - A.z[a]) * dx); if (d < low - 0.3) { low = d; best = j; } } return best; }
+  // The point of the middle line m metres from the beginning of a link; and where on a piece one is nearest to a point.
+  point(l, m) { const e = l >> 1, i1 = this.f[e + 1] - 1, p = this.p; let u = l & 1 ? this.len[e] - m : m; for (let i = this.f[e]; i < i1; i++) { const x = p[i * 2], z = p[i * 2 + 1], dx = p[i * 2 + 2] - x, dz = p[i * 2 + 3] - z, d = hyp(dx, dz); if (u <= d || i === i1 - 1) { const t = clamp(u / (d || 1), 0, 1); return [x + dx * t, z + dz * t]; } u -= d; } return [p[i1 * 2], p[i1 * 2 + 1]]; }
+  find(p, x, z) { let b = 1e9, s = 0; for (let i = 1; i < p.n; i++) { const ax = p.x[i - 1], az = p.z[i - 1], dx = p.x[i] - ax, dz = p.z[i] - az, w = dx * dx + dz * dz, t = w ? clamp(((x - ax) * dx + (z - az) * dz) / w, 0, 1) : 0, d = hyp(x - ax - dx * t, z - az - dz * t); if (d < b) { b = d; s = p.s[i - 1] + (p.s[i] - p.s[i - 1]) * t; } } return s; }
   // A place on a piece.
   at(p, s, o) { const S = p.s, n = p.n; let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (S[m] <= s) a = m; else b = m; } const u = (s - S[a]) / (S[b] - S[a] || 1); o.x = p.x[a] + (p.x[b] - p.x[a]) * u; o.z = p.z[a] + (p.z[b] - p.z[a]) * u; o.v = p.v[a] + (p.v[b] - p.v[a]) * clamp(u, 0, 1); o.dx = p.x[b] - p.x[a]; o.dz = p.z[b] - p.z[a]; o.y = p.y ? p.y[a] + (p.y[b] - p.y[a]) * clamp(u, 0, 1) : NaN; return o; }
   clash(A, B) {

@@ -1,8 +1,8 @@
 // Draws everybody who drives near the camera: bodies with real glass and turning wheels close by, whole cars farther away, all in a handful of draw calls.
 // The helper (driving.js in near.worker.js) says where the axles of each car are, ten times a second and about a second ahead. Each frame finds the place in between and sets the car on the road.
 //   const C = new Rolling(engine, { ground });      after prepareCars(). ground(x, z): height of the road
-//   C.begin(clock)                                  another hour, day or place: all go, and the numbers begin anew
-//   C.take(m, t0)                                   what the helper sends: { models, come, go, states, n }; its times count from t0 on the clock of the page
+//   C.away(clock)                                   another hour or day: all go
+//   C.take(m, t0)                                   what the helper sends: { fresh, models, zero, come, go, states, n }; its times count from t0 on the clock of the page. fresh: another place or hour, the numbers begin anew
 //   C.update(dt, clock)                             once a frame, before the picture
 //   C.all, C.view(c, a, out)                        what drives now, for the headlights (things/headlights.js)
 //   C.find(point)                                   the card of the car at a point of the picture
@@ -28,7 +28,8 @@ export class Rolling {
   }
 
   // ---- what the helper says
-  begin(clock) { for (const s of this.live) if (this.a1[s] === Infinity) this.a1[s] = clock; this.queue.length = 0; this.at = 0; this.half ^= 1; const lo = this.half * HALF; this.live = this.live.filter(s => { if (s < lo || s >= lo + HALF) return true; this.on[s] = 0; this.item[s] = null; return false; }); }
+  away(clock) { for (const s of this.live) if (this.a1[s] === Infinity) this.a1[s] = clock; this.queue.length = 0; this.at = 0; }
+  begin(clock) { this.away(clock); this.half ^= 1; const lo = this.half * HALF; this.live = this.live.filter(s => { if (s < lo || s >= lo + HALF) return true; this.on[s] = 0; this.item[s] = null; return false; }); }
   take(m, t0) { if (m.models) this.names = m.models; if (m.fresh) this.begin(this.clock); this.queue.push([m, t0]); }
   // A bite a frame: heights of the road cost time, and the news is a second early.
   digest(most) {

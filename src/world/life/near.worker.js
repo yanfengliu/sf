@@ -1,42 +1,57 @@
-// The helper that knows what everybody near the camera does (stream.js). The page says where it looks and what time it is; this fetches the files of the sheets around and sends back motion.
-//   in   { open: { reach, most, lights } }                             once
+// The helper that knows what everybody near the camera does: on foot (stream.js) and at the wheel (driving.js). The page says where it looks and what time it is; this fetches the files around and sends back motion.
+//   in   { open: { reach, most, cars, lights } }                      once. most, cars: how many people and cars at the same time
 //        { jump: { day, T, x, z, off, epoch } }                        another day or hour. T: seconds after 04:00; off: clock of the page minus T
-//        { at: { T, x, z } }                                          about five times a second
-//        { ask, near: [x, z, r] }                                     answered with { ask, near: [...] }
-//        { ask, tell: id }                                            answered with { ask, tell: { who, what, why, others } }: all in words, fetched when somebody is clicked
-//   out  { epoch, zero, n, pieces, come, go, seen, waiting }           pieces: PIECE numbers each, times after `zero`; come: [slot, id, body, tall, t] …; go: [slot, t] …
-import { unpack } from '../pack.js'; import { boxOf, sheetsNear } from '../sheets.js'; import { Stream, PIECE } from './stream.js';
-const ROOT = '/world/life/', AHEAD = 420, files = new Map(); let S = null, about = null, now = null, reach = 1100, loading = 0, busy = false;
+//        { at: { T, x, z, look, rails } }                             about five times a second. look: { x, z, wide } where the camera looks and the cosine of half its angle, null when it looks down; rails: the cable cars (cable.js)
+//        { ask, near: [x, z, r], wheels }                             answered with { ask, near: [...] }: people, with `wheels` cars
+//        { ask, tell: id } or { ask, car: [slot, key] }               answered with { ask, tell: { who, what, why, others } }: all in words, fetched when somebody or a car is clicked
+//   out  { epoch, zero, n, pieces, come, go, seen, waiting }           people. pieces: PIECE numbers each, times after `zero`; come: [slot, id, body, tall, t] …; go: [slot, t] …
+//        { epoch, cars: { fresh, models, zero, n, states, come, go } } cars (rolling.js). fresh: all others are gone and the slots begin anew
+import { unpack } from '../pack.js'; import { boxOf, sheetsNear } from '../sheets.js'; import { Stream, PIECE } from './stream.js'; import { Driving, STATE } from './driving.js';
+const ROOT = '/world/life/', AHEAD = 420, PART = 1200, PARTS = 72, LEAP = 300 /* metres the camera moves at once when somebody jumps elsewhere */, files = new Map(); let S = null, D = null, about = null, now = null, reach = 1100, loading = 0, driving = false;
 const get = async f => { const r = await fetch(ROOT + f); if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error('missing ' + f); return unpack(await r.arrayBuffer()); }, gap = (b, x, z) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3]));
 
-// Which files should be here now, the most urgent first: the footways and this hour of the sheets around, and the next hour some minutes before it begins.
+// ---- files. Each has a name here: 'J3' the footways, 'J3/179/8' an hour of the people, 'roads' the streets for cars, 'cars/179/25' twenty minutes of trips
+const url = k => { const [a, d, n] = k.split('/'); return a === 'roads' ? 'roads.bin' : a === 'cars' ? `drives/${d}/${n}.bin` : d === undefined ? `${a}/net.bin` : k + '.bin'; }, isCars = k => k === 'roads' || k.startsWith('cars/'), hasCars = () => about?.days?.[now?.day]?.cars !== undefined && files.get('roads') !== 'gone';
+// Which of them should be here now, the most urgent first: the footways and this hour of the sheets around, the next hour some minutes before it begins, then the cars that are under way.
 function wanted() {
-  const day = about?.days?.[now.day], out = []; if (!day) return out; const have = new Set(day.sheets), h = Math.min(23, Math.floor(now.T / 3600)), next = Math.min(23, Math.floor((now.T + AHEAD) / 3600)); for (const n of sheetsNear(now.x, now.z, reach).filter(n => have.has(n)).map(n => [gap(boxOf(n), now.x, now.z), n]).sort((a, b) => a[0] - b[0]).map(q => q[1])) { out.push([n, null], [n, h]); if (next !== h) out.push([n, next]); } return out;
+  const day = about?.days?.[now.day], out = []; if (!day) return out; const have = new Set(day.sheets), h = Math.min(23, Math.floor(now.T / 3600)), next = Math.min(23, Math.floor((now.T + AHEAD) / 3600)); for (const n of sheetsNear(now.x, now.z, reach).filter(n => have.has(n)).map(n => [gap(boxOf(n), now.x, now.z), n]).sort((a, b) => a[0] - b[0]).map(q => q[1])) { out.push(n, `${n}/${now.day}/${h}`); if (next !== h) out.push(`${n}/${now.day}/${next}`); }
+  if (hasCars()) { const p = Math.floor(now.T / PART), q = Math.floor((now.T + AHEAD) / PART); out.push('roads', ...[p, p - 1, p - 2, q === p ? -1 : q].filter(k => k >= 0 && k < PARTS).map(k => `cars/${now.day}/${k}`)); } return out;
 }
-const key = (n, h) => h === null ? n : `${n}/${now.day}/${h}`;
-async function fill() { // two at a time, so that the pictures and houses of the page are not held up
-  if (!now || !about) return; const W = wanted(); for (const k of [...files.keys()]) { // what is no longer needed
-    const [n, d, h] = k.split('/'); if (files.get(k) !== 'here') continue; const far = gap(boxOf(n), now.x, now.z) > reach + 300; if (far && !W.some(q => q[0] === n)) { files.delete(k); if (d === undefined) S.drop(n); } else if (d !== undefined && (+d !== now.day || +h < Math.floor(now.T / 3600))) { files.delete(k); S.drop(n, +h); } }
-  for (const [n, h] of W) {
-    if (loading >= 2) return; const k = key(n, h), e = now.epoch, day = now.day; if (files.has(k)) continue; files.set(k, 'coming'); loading++; get(h === null ? `${n}/net.bin` : `${n}/${day}/${h}.bin`).then(async items => { if (h === null) { S.addNet(n, items); files.set(k, 'here'); } else { if (day !== now.day) { files.delete(k); return; } while (files.get(n) === 'coming') await new Promise(r => setTimeout(r, 20)); if (files.get(n) !== 'here') { files.delete(k); return; } S.addHour(n, h, items); files.set(k, 'here'); } void e; }, err => { files.set(k, 'gone'); console.warn('[sf] life:', err.message); }).finally(() => { loading--; fill(); });
-  }
+function put(k, items) { const [a, d, n] = k.split('/'); if (a === 'roads') D.addRoads(items); else if (a === 'cars') D.addTrips(+n, items); else if (d === undefined) S.addNet(a, items); else S.addHour(a, +n, items); }
+function drop(k) { const [a, d, n] = k.split('/'); if (a === 'cars') D.drop(+n); else if (d === undefined) S.drop(a); else S.drop(a, +n); files.delete(k); }
+function tidy(W) { const want = new Set(W), part = Math.floor(now.T / PART); for (const [k, v] of [...files]) { if (v !== 'here' || k === 'roads' || want.has(k)) continue; const [a, d, n] = k.split('/'), old = d !== undefined && +d !== now.day; if (a === 'cars' ? old || +n < part - 2 || +n > part + 1 : d === undefined ? gap(boxOf(a), now.x, now.z) > reach + 300 : old || +n < Math.floor(now.T / 3600)) drop(k); } }
+function fill() { // two at a time, so that the pictures and houses of the page are not held up
+  if (!now || !about) return; const W = wanted(); tidy(W); for (const k of W) { if (loading >= 2) return; if (files.has(k)) continue; files.set(k, 'coming'); loading++; bring(k).catch(err => { files.set(k, 'gone'); console.warn('[sf] life:', err.message); }).finally(() => { loading--; fill(); }); }
+  if (!driving && D.R && hasCars() && W.every(k => !isCars(k) || files.get(k) === 'here' || files.get(k) === 'gone')) { driving = true; D.zero = now.T; D.off = now.off; D.rails = []; D.jump(now.T, now.x, now.z); drive(true); }
 }
-// Files of words: what everybody does in an hour, and who they are.
-const words = new Map(), read = f => { let p = words.get(f); if (!p) { p = fetch(ROOT + f).then(r => r.ok && !/html/.test(r.headers.get('content-type') || '') ? new Response(r.body.pipeThrough(new DecompressionStream('deflate-raw'))).json() : null).catch(() => null); words.set(f, p); if (words.size > 32) words.delete(words.keys().next().value); } return p; };
+async function bring(k) {
+  const items = await get(url(k)), [a, d] = k.split('/'); if (d !== undefined && +d !== now.day) { files.delete(k); return; } const first = a === 'cars' ? 'roads' : d === undefined ? null : a; // an hour waits for its footways, trips for the streets
+  if (first) { while (files.get(first) === 'coming') await new Promise(r => setTimeout(r, 20)); if (files.get(first) !== 'here' || +d !== now.day) { files.delete(k); return; } } put(k, items); files.set(k, 'here');
+}
+
+// ---- words: what everybody does in an hour, and who they are
+const words = new Map(), read = f => { let p = words.get(f); if (!p) { p = fetch(ROOT + f).then(r => r.ok && !/html/.test(r.headers.get('content-type') || '') ? new Response(r.body.pipeThrough(new DecompressionStream('deflate-raw'))).json() : null).catch(() => null); words.set(f, p); if (words.size > 32) words.delete(words.keys().next().value); } return p; }, whoIn = (q, day) => q < (about.people ?? 0) ? `who/${q >> 9}.bin` : `who/${day}/${q >> 9}.bin`;
 async function tell(id) {
-  const g = S?.people.get(id)?.party; if (!g) return null; const { f, i, walk } = g.it, day = now.day, ids = S.ids(g.it).map(row => f.P.id[row]), file = q => q < (about.people ?? 0) ? `who/${q >> 9}.bin` : `who/${day}/${q >> 9}.bin`;
-  const [say, ...who] = await Promise.all([read(`${f.name}/${day}/${f.hour}.say.bin`), ...ids.map(q => read(file(q)))]), text = ids.map((q, k) => who[k]?.[q] ?? ''), [what = '', why = ''] = (say?.s[(walk ? say.w : say.y)[i]] ?? '').split('|'); return { id, who: text[ids.indexOf(id)] ?? '', what, why, lead: ids[0] === id, others: text.filter((t, k) => t && ids[k] !== id) };
+  const g = S?.people.get(id)?.party; if (!g) return null; const { f, i, walk } = g.it, day = now.day, ids = S.ids(g.it).map(row => f.P.id[row]);
+  const [say, ...who] = await Promise.all([read(`${f.name}/${day}/${f.hour}.say.bin`), ...ids.map(q => read(whoIn(q, day)))]), text = ids.map((q, k) => who[k]?.[q] ?? ''), [what = '', why = ''] = (say?.s[(walk ? say.w : say.y)[i]] ?? '').split('|'); return { id, who: text[ids.indexOf(id)] ?? '', what, why, lead: ids[0] === id, others: text.filter((t, k) => t && ids[k] !== id) };
 }
-// People who left when the clock was turned are told to the page with the next step.
-function step() {
-  if (!S || !now || busy) return; busy = true; try { const o = S.step(now.T, now.x, now.z), pieces = o.pieces.slice(0, o.n * PIECE), come = Float64Array.from(o.come.flat()), go = Float64Array.from(o.go.flat()); postMessage({ epoch: now.epoch, zero: S.zero, n: o.n, pieces, come, go, seen: S.seen, waiting: [...files.values()].filter(v => v === 'coming').length }, [pieces.buffer, come.buffer, go.buffer]); } finally { busy = false; }
+async function tellCar([slot, key]) {
+  const c = D?.bySlot(slot); if (!c || c.key !== key) return null; const t = D.trip(c), day = now.day, [say, who] = await Promise.all([read(`drives/${day}/${t.part}.say.bin`), read(whoIn(t.id, day))]), [what = '', why = '', others = ''] = (say?.s[say.t[t.no]] ?? '').split('|'); return { id: t.id, who: who?.[t.id] ?? '', what, why, others: others ? others.split('; ') : [] };
+}
+
+// ---- motion
+function step() { // people who left when the clock was turned are told to the page with the next step
+  const o = S.step(now.T, now.x, now.z), pieces = o.pieces.slice(0, o.n * PIECE), come = Float64Array.from(o.come.flat()), go = Float64Array.from(o.go.flat()); let waiting = hasCars() && !driving ? 1 : 0; for (const v of files.values()) if (v === 'coming') waiting++; postMessage({ epoch: now.epoch, zero: S.zero, n: o.n, pieces, come, go, seen: S.seen, waiting }, [pieces.buffer, come.buffer, go.buffer]);
+}
+function drive(fresh = false) {
+  if (!driving || !D.R) return; D.rails = now.rails ?? []; D.railsAt = now.T; const o = D.step(now.T, now.x, now.z, now.look), states = o.states.slice(0, o.n * STATE), come = Float64Array.from(o.come.flat()), go = Float64Array.from(o.go.flat()); if (fresh || o.n || go.length) postMessage({ epoch: now.epoch, cars: { fresh, models: D.parts.values().next().value?.models ?? [], zero: D.zero, n: o.n, states, come, go } }, [states.buffer, come.buffer, go.buffer]);
 }
 onmessage = async ({ data: m }) => {
   try {
-    if (m.open) { reach = m.open.reach ?? reach; S = new Stream({ reach, most: m.open.most }); if (m.open.lights) S.setLights(m.open.lights, 0); about = await fetch(ROOT + 'about.json').then(r => r.ok && !/html/.test(r.headers.get('content-type') || '') ? r.json() : { days: {} }, () => ({ days: {} })); postMessage({ about }); fill(); return; }
-    if (m.jump) { const j = m.jump, was = now; now = { ...j }; if (!S) return; S.off = j.off; S.zero = j.T; if (was && was.day !== j.day) for (const k of [...files.keys()]) if (k.includes('/')) { const [n, , h] = k.split('/'); if (files.get(k) === 'here') { files.delete(k); S.drop(n, +h); } else files.delete(k); } S.jump(j.T); fill(); step(); return; }
-    if (m.at) { if (!now) return; Object.assign(now, m.at); fill(); step(); return; }
-    if (m.tell !== undefined) { postMessage({ ask: m.ask, tell: await tell(m.tell) }); return; }
-    if (m.ask !== undefined) postMessage({ ask: m.ask, near: S && now ? S.near(...m.near).slice(0, m.most ?? 50) : [] });
+    if (m.open) { const o = m.open; reach = o.reach ?? reach; S = new Stream({ reach, most: o.most }); D = new Driving({ reach, most: o.cars, folk: S }); if (o.lights) { S.setLights(o.lights, 0); D.setLights(o.lights, 0); } about = await fetch(ROOT + 'about.json').then(r => r.ok && !/html/.test(r.headers.get('content-type') || '') ? r.json() : { days: {} }, () => ({ days: {} })); postMessage({ about }); fill(); return; }
+    if (m.jump) { now = { ...m.jump }; if (!S) return; S.off = now.off; S.zero = now.T; driving = false; if (about) tidy(wanted()); S.jump(now.T, now.x, now.z); step(); fill(); return; } // people first: setting the cars on their way takes up to a second
+    if (m.at) { if (!now) return; if (Math.hypot(m.at.x - now.x, m.at.z - now.z) > LEAP) driving = false; /* somewhere else: the streets there have to be busy at once */ Object.assign(now, m.at); step(); drive(); fill(); return; }
+    if (m.tell !== undefined) { postMessage({ ask: m.ask, tell: await tell(m.tell) }); return; } if (m.car) { postMessage({ ask: m.ask, tell: await tellCar(m.car) }); return; }
+    if (m.ask !== undefined) postMessage({ ask: m.ask, near: S && now ? (m.wheels ? D.near(...m.near) : S.near(...m.near)).slice(0, m.most ?? 50) : [] });
   } catch (e) { console.error('[sf] life', e); }
 };

@@ -12,12 +12,14 @@ export const WAIT = { [WAY.SIGNAL]: 12, [WAY.MARKED]: 2, [WAY.PLAIN]: 3 };
 
 export class Net {
   constructor(items) {
-    const of = n => items.find(i => i.name === n), A = i => Object.fromEntries(Object.entries(i.data).map(([k, v]) => [k, v.array ?? v])), net = of('net'), D = of('doors'), P = of('areas'); this.name = net.sheet; this.mid = net.mid; Object.assign(this, A(net), A(D), A(P)); this.m = this.kind.length; this.doors = this.ddir.length; this.areas = this.aview.length;
+    const of = n => items.find(i => i.name === n), A = i => Object.fromEntries(Object.entries(i.data).map(([k, v]) => [k, v.array ?? v])), net = of('net'), D = of('doors'), P = of('areas'), C = of('curbs'); this.name = net.sheet; this.mid = net.mid; Object.assign(this, A(net), A(D), A(P)); if (C) Object.assign(this, A(C)); this.m = this.kind.length; this.doors = this.ddir.length; this.areas = this.aview.length;
     const { m, first, xz } = this, len = this.len = new Float32Array(m); for (let e = 0; e < m; e++) { let l = 0; for (let i = first[e] + 1; i < first[e + 1]; i++) l += hyp(xz[i * 2] - xz[i * 2 - 2], xz[i * 2 + 1] - xz[i * 2 - 1]); len[e] = l; }
     let n = 0; for (let e = 0; e < m; e++) n = Math.max(n, this.a[e] + 1, this.b[e] + 1); this.n = n; const nf = this.nf = new Uint32Array(n + 1); for (let e = 0; e < m; e++) { nf[this.a[e] + 1]++; nf[this.b[e] + 1]++; } for (let v = 0; v < n; v++) nf[v + 1] += nf[v]; const at = nf.slice(0, n), ne = this.ne = new Uint16Array(m * 2); for (let e = 0; e < m; e++) { ne[at[this.a[e]]++] = e; ne[at[this.b[e]]++] = e; } this.order = new Map(); this.grid = null;
   }
   // Seconds from share u0 to share u1 of an edge, waits at crossings included.
   time(e, u0, u1) { return u1 >= u0 ? (u1 - u0) * this.out[e] / 4 : (u0 - u1) * this.back[e] / 4; }
+  // Where one waits before crossing along edge e from one of its ends: [x, z, dx, dz (direction across the street), room to the left and right in the first row, the same 1.5 m farther back, depth], or null.
+  rim(e, atB) { if (!this.re) return null; if (!this.rims) { this.rims = new Map(); this.re.forEach((v, i) => this.rims.set(v, i)); } const i = this.rims.get(e); if (i === undefined) return null; const k = i * 2 + (atB ? 1 : 0), w = this.rw; if (!w[k * 5 + 4]) return null; const o = this.at(e, atB ? 1 : 0), d = this.into(e, atB ? 1 : 0); return [o[0] + this.rq[k * 2] / 100, o[1] + this.rq[k * 2 + 1] / 100, d[0], d[1], w[k * 5] / 20, w[k * 5 + 1] / 20, w[k * 5 + 2] / 20, w[k * 5 + 3] / 20, w[k * 5 + 4] / 20]; }
   // Direction into edge e from one of its ends, taken over the first metres.
   into(e, atB) { const { first, xz } = this, a = first[e], b = first[e + 1] - 1, s = atB ? b : a, d = atB ? -1 : 1; let i = s + d; while (i !== (atB ? a : b) && hyp(xz[i * 2] - xz[s * 2], xz[i * 2 + 1] - xz[s * 2 + 1]) < 4) i += d; const x = xz[i * 2] - xz[s * 2], z = xz[i * 2 + 1] - xz[s * 2 + 1], l = hyp(x, z) || 1; return [x / l, z / l]; }
   // Edges to go on with after edge e, the straightest first. half = e * 2 + (1 when walked from b to a).
