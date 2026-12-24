@@ -96,5 +96,7 @@ function joint(r, J) {
   console.log('joint of road', J.road, 'at', t.toFixed(1), 'm, axis', m.toFixed(2), 'm to the right');
 }
 export function byHand(R, soil) { for (const H of HAND) stretch(R[H.road], H, R, soil); for (const id of DROP) { for (const r of R) if (r) r.cuts = r.cuts.filter(c => c.road !== id); R[id] = null; } for (const T of TIPS) tip(R, T); for (const J of JOINTS) joint(R[J.road], J); }
+// The stretch of a road, in metres, that is drawn here and not by the model of a bridge.
+export const city = id => { const J = JOINTS.find(j => j.road === id); return !J ? [0, 1e9] : J.end ? [0, J.s + 60] : [J.s - 60, 1e9]; };
 // What lies beyond a joint belongs to the bridge.
 export const mine = (r, i) => !r.joint || (i - r.joint[0]) * r.joint[1] <= 0 || Math.abs(i - r.joint[0]) > 75;

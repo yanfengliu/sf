@@ -13,7 +13,7 @@ const T = [
 ];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, r2 = v => Math.round(v * 100) / 100;
 // An edge goes to another place, and the pavement runs on to it with the slope it has there.
-function move(q, f, i, at) { const e = q.e[f], line = q.ends[f][i], k = f ? 4 : 0, j = f ? 3 : 1, w = e[i] - line, tilt = Math.abs(w) > 0.4 ? clamp((q.h[k][i] - q.h[j][i]) / w, -0.06, 0.06) : 0; q.h[k][i] = q.h[j][i] + tilt * (at - line); e[i] = at; if (f ? line > at - 0.3 : line < at + 0.3) q.ends[f][i] = at - (f ? 0.3 : -0.3); }
+export function move(q, f, i, at) { const e = q.e[f], line = q.ends[f][i], k = f ? 4 : 0, j = f ? 3 : 1, w = e[i] - line, tilt = Math.abs(w) > 0.4 ? clamp((q.h[k][i] - q.h[j][i]) / w, -0.06, 0.06) : 0; q.h[k][i] = q.h[j][i] + tilt * (at - line); e[i] = at; if (f ? line > at - 0.3 : line < at + 0.3) q.ends[f][i] = at - (f ? 0.3 : -0.3); }
 // R: the roads of the recipe, G: the bare ground. Gives the tunnels in the stationing the roads have now.
 export function tubes(R, G, log = () => {}) {
   const out = []; for (const r of R) if (r) { r.lit = new Uint8Array(r.n); for (let i = 0; i < r.n; i++) if (r.draw[i]) r.stand[i] &= ~2; }
