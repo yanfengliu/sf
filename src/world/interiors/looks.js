@@ -3,7 +3,7 @@ import { rng } from '../buildings/geo.js';
 import { blend, rgb, tone } from './pen.js';
 
 // Materials of the inside. The numbers are shared with material.js.
-export const M = { PAINT: 0, PAPER: 1, TILE: 2, STRIP: 3, CARPET: 4, LINO: 5, CONCRETE: 6, WOOD: 7, CLOTH: 8, RUG: 9, LEATHER: 10, METAL: 11, CHINA: 12, PLASTIC: 13, BOOKS: 14, ART: 15, SCREEN: 16, MIRROR: 17, GLOW: 18, LEAF: 19, GLASSY: 20, STONE: 21, VEIL: 22, BRICK: 23, GOODS: 24, BOARD: 25, PAPERS: 26, WICKER: 27 };
+export const M = { PAINT: 0, PAPER: 1, TILE: 2, STRIP: 3, CARPET: 4, LINO: 5, CONCRETE: 6, WOOD: 7, CLOTH: 8, RUG: 9, LEATHER: 10, METAL: 11, CHINA: 12, PLASTIC: 13, BOOKS: 14, ART: 15, SCREEN: 16, MIRROR: 17, GLOW: 18, LEAF: 19, GLASSY: 20, STONE: 21, VEIL: 22, BRICK: 23, GOODS: 24, BOARD: 25, PAPERS: 26, WICKER: 27, OUTER: 28, SHUT: 29 }; // OUTER: painted parts seen only from the street, lit by it. SHUT: closes the way into a room that is not there yet
 export const pick = (R, list) => list[Math.min(list.length - 1, Math.floor(R() * list.length))], pack = c => { c = rgb(c); return (c[0] >> 5) << 5 | (c[1] >> 5) << 2 | c[2] >> 6; }, byte = v => Math.max(0, Math.min(255, Math.round(v * 255)));
 // A chance number both the pane outside and the curtain inside can work out from the seed of a window (0..255) without rounding differences.
 export const chanceOf = (seed, salt) => ((seed * 167 + salt * 59 + 13) % 256 * 181 + 77) % 256 / 255;

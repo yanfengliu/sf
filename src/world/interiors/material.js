@@ -24,7 +24,7 @@ void main() {
 const SHADE = /* glsl */`
 ${IDS}
 flat in int vMat; flat in vec4 vS; in vec4 vUv; out vec4 o;
-void main() { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (vMat == VEIL && vS.y < 1.5 && n < 0.42) discard; if (vMat == GLASSY && n < 0.8) discard; o = vec4(1.0); }`;
+void main() { if (vMat == SHUT) discard; float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (vMat == VEIL && vS.y < 1.5 && n < 0.42) discard; if (vMat == GLASSY && n < 0.8) discard; o = vec4(1.0); }`;
 
 const PATTERNS = /* glsl */`
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
@@ -119,8 +119,16 @@ Look looks(int m, vec3 c, vec4 S, vec4 uv, vec2 px) {
   else if (m == LEAF) { c *= 0.75 + 0.5 * vnoise(p * 90.0 + seed * 40.0); k.gloss = 0.35; k.rough = 0.5; }
   k.c = c; return k;
 }
+// Light given off, for the light pass to hand on as it is. top: the brightest of what is stored, so that the colour that sunlight falls on is about that of the thing itself.
+#ifndef ROOMS
+#define HAZY
+#define ROOMS 0.0
+#endif
+void give(vec3 L, vec3 E, vec3 N, float rough, float nz) { float top = max(max(L.r, max(L.g, L.b)), max(E.r, max(E.g, E.b))), st = clamp(ceil(sqrt(top / 64.0) * 4095.0), 1.0, 4095.0) / 4095.0, aux = st * st * 64.0; vec3 a = sqrt(clamp(L / aux, 0.0, 1.0)) + (vec3(nz, fract(nz * 7.31 + 0.31), fract(nz * 13.7 + 0.73)) - 0.5) / 255.0; a = max(a, 0.0); writeG(a * a, N, rough, 0.0, ROOMS, aux, 0.0); }
 void main() {
-  int m = vMat, s = vRoom; vec4 r0 = rT(s, 0), r1 = rT(s, 1), bx = rT(s, 2), fl = rT(s, 3); int nw = int(fl.a + 0.5), nl = int(rT(s, 4).a + 0.5); vec3 N = normalize(vN), w = vWorld - r0.xyz, V = normalize(uCam - vWorld); if (m == LEAF && dot(N, V) < 0.0) N = -N; vec2 p = vUv.xy, gx = dFdx(p), gy = dFdy(p); vec3 wx = dFdx(vWorld), wy = dFdy(vWorld), q1 = cross(wy, N), q2 = cross(N, wx), Tg = q1 * gx.x + q2 * gy.x, Bt = q1 * gx.y + q2 * gy.y; float ik = inversesqrt(max(dot(Tg, Tg), dot(Bt, Bt)) + 1e-20); Tg *= ik; Bt *= ik; vec2 px = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); float nz = ign(gl_FragCoord.xy, uFrameNo);
+  int m = vMat, s = vRoom; if (m == OUTER) { writeG(lin(vCol), normalize(vN), 0.5, 0.0, 0.0, 0.0, 1.0); return; }
+  if (m == SHUT) { int k = int(vS.x + 0.5), i = int(vS.y + 0.5); float n = ign(gl_FragCoord.xy, uFrameNo); if (k < ${T.SHUTS} && n < rT(s, ${T.SHUT} + (k >> 2))[k & 3]) discard; vec4 q = rT(s, 2); vec3 L = i < ${T.LIGHTS} ? wT(s, i, 0).rgb : air(s, vec3(q.x + q.z * 0.5, 1.2, q.y + q.w * 0.5), vec3(0.0, 1.0, 0.0), q, rT(s, 0).w) * 0.4; give(L * 0.8, vec3(0.0), normalize(vN), 0.8, n); return; }
+  vec4 r0 = rT(s, 0), r1 = rT(s, 1), bx = rT(s, 2), fl = rT(s, 3); int nw = int(fl.a + 0.5), nl = int(rT(s, 4).a + 0.5); vec3 N = normalize(vN), w = vWorld - r0.xyz, V = normalize(uCam - vWorld); if (m == LEAF && dot(N, V) < 0.0) N = -N; vec2 p = vUv.xy, gx = dFdx(p), gy = dFdy(p); vec3 wx = dFdx(vWorld), wy = dFdy(vWorld), q1 = cross(wy, N), q2 = cross(N, wx), Tg = q1 * gx.x + q2 * gy.x, Bt = q1 * gx.y + q2 * gy.y; float ik = inversesqrt(max(dot(Tg, Tg), dot(Bt, Bt)) + 1e-20); Tg *= ik; Bt *= ik; vec2 px = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); float nz = ign(gl_FragCoord.xy, uFrameNo);
   vec3 P = vec3(dot(w.xz, r1.xy), w.y, dot(w.xz, r1.zw)), glow = vec3(0.0); float thru = 0.0; if (m == GLASSY && nz > 0.45) discard;
   if (m == VEIL && vS.y < 1.5) { if (nz > 0.72) discard; } else if (m == VEIL && vS.y > 3.5 && vS.y < 4.5 && vUv.w == 0.0 && px.y > 0.004 && nz > 0.92) discard;
   Look k = looks(m == VEIL || m == GLOW || m == SCREEN ? PAINT : m, lin(vCol), m == VEIL || m == GLOW || m == SCREEN ? vec4(vS.x, 0.0, 0.0, 0.0) : vS, vUv, px); vec3 c = k.c; N = normalize(N + Tg * k.tilt.x + Bt * k.tilt.y); vec3 n = vec3(dot(N.xz, r1.xy), N.y, dot(N.xz, r1.zw)), v = vec3(dot(V.xz, r1.xy), V.y, dot(V.xz, r1.zw)); float ao = vNear.z * k.cav, nv = max(abs(dot(n, v)), 0.02);
@@ -133,12 +141,10 @@ void main() {
   vec3 L = c * E; if (k.pile > 0.0) L += sqrt(c) * E * 0.10 * k.pile * pow(1.0 - nv, 3.0); // loose fibres catch light at the edge
   if (k.gloss > 0.02) { float metal = step(0.001, k.metal.r + k.metal.g); vec3 f0 = mix(vec3(0.04), k.metal, metal), F = f0 + (1.0 - f0) * pow(1.0 - nv, 5.0) * mix(1.0 - 0.75 * k.rough, 1.0, 0.0); F *= mix(sqrt(k.gloss), 1.0, metal); if (max(F.r, max(F.g, F.b)) > 0.015) { vec3 R = reflect(-v, n); if (metal < 0.5) R.y = n.y > 0.7 ? max(R.y, 0.004) : R.y; L = L * (1.0 - F * (1.0 - metal)) + F * seen1(s, P, R, k.rough * k.rough * 1.3 + 0.002, ao); } }
   L += glow;
-#ifndef ROOMS // Without the engine's own case for rooms (flag 10: no haze, contact shade on this light) the light pass adds haze all the way to the wall. There is none inside the room, so that share is taken off here.
+#ifdef HAZY // Without the engine's own case for rooms (flag 10: no haze, contact shade on this light) the light pass adds haze all the way to the wall. There is none inside the room, so that share is taken off here.
   { vec3 d = -v, iv = 1.0 / (abs(d) + 1e-4); float far = length(uCam - vWorld), back = min(min((d.x > 0.0 ? P.x - bx.x : bx.x + bx.z - P.x) * iv.x, (d.z > 0.0 ? P.z - bx.y : bx.y + bx.w - P.z) * iv.z), (d.y > 0.0 ? P.y : r0.w - P.y) * iv.y); vec3 i0, t0; aerial(vWorld + V * clamp(back, 0.0, far), -V, clamp(back, 0.0, far), i0, t0); L = max(L - i0, vec3(0.0)); }
-#define ROOMS 0.0
 #endif
-  float top = max(max(L.r, max(L.g, L.b)), max(E.r, max(E.g, E.b))), st = clamp(ceil(sqrt(top / 64.0) * 4095.0), 1.0, 4095.0) / 4095.0, aux = st * st * 64.0; vec3 a = sqrt(clamp(L / aux, 0.0, 1.0)) + (vec3(nz, fract(nz * 7.31 + 0.31), fract(nz * 13.7 + 0.73)) - 0.5) / 255.0; a = max(a, 0.0);
-  writeG(a * a, N, max(k.rough, 0.22), 0.0, ROOMS, aux, 0.0);
+  give(L, E, N, max(k.rough, 0.22), nz);
 }`;
 
 let made = null;

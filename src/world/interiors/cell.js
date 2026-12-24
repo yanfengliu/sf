@@ -6,12 +6,15 @@ import { shell } from './solids.js';
 import { ALL, drapeColour } from './fittings.js';
 import { rays } from './rays.js';
 import { box } from './shape.js';
+import { M } from './looks.js';
+import { sideOf } from './sides.js';
 
 // The table of rooms: one line for each room, texels of four numbers. All places are in the plan of the house, metres, heights above the floor of the room.
 //   0 plan's origin in the world, height of the room   1 the plan's x axis and z axis in the world (x, z)   2 box of the room: x, z, width, depth   3 floor colour, number of lights   4 wall colour, number of lamps   5 ceiling colour, number of walls
 //   from LIGHT, five for each window or door: middle of its open part, kind (0 window, 1 door, 3 light shaft) | half its width (x, z), half its height, line of the room behind it (or -1) | way into the room (x, z), share of light passing straight, share the cloth scatters | colour of the cloth, seed | width and height of the whole opening over that of the open part, depth of the reveal, 0
 //   from LAMP, two for each lamp: middle, radius | colour times strength, on or off   from EDGE: the walls, x0 z0 x1 z1
-export const TABLE = { W: 96, LIGHT: 6, LIGHTS: 6, LAMP: 36, LAMPS: 6, EDGE: 48, EDGES: 48 };
+//   STATE: how far the glass of the four sides of the house is there, 0 to 1   from SHUT, four a texel: how far each way out of the room is open, 0 as long as the next room is not there
+export const TABLE = { W: 101, LIGHT: 6, LIGHTS: 6, LAMP: 36, LAMPS: 6, EDGE: 48, EDGES: 48, STATE: 96, SHUT: 97, SHUTS: 16 };
 const NOBODY = { style: 'plain', wood: 0.4, hue: 0.2, hue2: 0.6, metal: 0.5, clutter: 0.15, tidy: 0.9, kids: 0, people: 0, money: 0.5, hobbies: [], pet: null, seed: 1 }; // rooms that belong to nobody
 const FAR = 4.6, LITTLE = /^(picture|shoes|bag|books|toys|laundry|hooks|guitar|mat|nightstand|board|mailboxes)$/;
 
@@ -43,39 +46,59 @@ function carry(pen, n, ao, w0, ex, ez, y0) {
 }
 function turned(idx, m, flip) { const out = new Uint32Array(m), a = flip ? 2 : 1, b = flip ? 1 : 2; for (let i = 0; i < m; i += 3) { out[i] = idx[i]; out[i + 1] = idx[i + a]; out[i + 2] = idx[i + b]; } return out; }
 
-// L: layout of the house (inside.js), id: the room. -> null, or { id, lod, n, m, the arrays of LAYOUT but aRoom, lampSeen, index, ball, table, doors: [{ light, to }], lamps, glass, spots }
-export function cell(L, id, lod = 0) {
+// Big rooms are made, sent and shown in parts, so that no part is much more than a megabyte and only what is close has all its detail. About how many corners a piece takes at level 0:
+const WEIGHT = { sofa: 5100, bed: 4700, sideboard: 3800, armchair: 3200, kitchenette: 3000, bike: 2500, radiator: 2100, laundry: 2000, shelf: 1800, toybox: 1800, vanity: 1600, sink: 1500, rail: 1500, rack: 1400, car: 1400, windowseat: 1400, bookcase: 1300, basin: 1300, range: 1300, fireplace: 1300, piano: 1300, toilet: 1100, dresser: 1100, cattree: 1100, tub: 1000, table: 800, desk: 800, plant: 800, chair: 550, console: 600, counter: 600, toys: 600, mirrorstation: 600 }, PART = 21000, SHELL = 7000;
+const weigh = p => WEIGHT[p.kind] ?? 300;
+// -> [[pieces], ...]: one list for a room that stays whole; else an empty list first (walls, floor, ceiling), then groups of pieces that stand together.
+export function divide(list) {
+  const sum = l => l.reduce((a, p) => a + weigh(p), 0); if (sum(list) + SHELL < PART * 1.35) return [list];
+  const half = l => { const W = sum(l); if (W < PART || l.length < 2) return [l]; const b = [1e9, 1e9, -1e9, -1e9]; for (const p of l) for (const i of [0, 1]) { b[i] = Math.min(b[i], p.at[i]); b[2 + i] = Math.max(b[2 + i], p.at[i]); } const x = b[2] - b[0] > b[3] - b[1] ? 0 : 1, s = l.slice().sort((p, q) => p.at[x] - q.at[x] || p.at[1 - x] - q.at[1 - x]); let a = 0, k = 0; while (k < s.length - 1 && a + weigh(s[k]) / 2 < W / 2) a += weigh(s[k++]); k = Math.max(1, k); return [...half(s.slice(0, k)), ...half(s.slice(k))]; };
+  return [[], ...half(list)];
+}
+
+// L: layout of the house (inside.js), id: the room. part: which of its parts (divide). -> null, or { id, lod, n, m, the arrays of LAYOUT but aRoom, lampSeen, index, ball, table, doors: [{ light, to }], shuts: [room behind each way out], lamps, glass, spots }
+export function cell(L, id, lod = 0, part = 0) {
   const { P, W, F } = L, r = P.r, z = P.zones[id], room = W.get(id); if (!room?.segs.length || /well|lift|void/.test(z.use)) return null;
-  const t = z.home >= 0 ? P.tastes?.[z.home] ?? null : null, o = finish(P, z, t), H = P.at.get(z.k).h, pen = new Pen(lod), list = F.pieces.filter(p => p.room === id), lamps = [];
+  const t = z.home >= 0 ? P.tastes?.[z.home] ?? null : null, o = finish(P, z, t), H = P.at.get(z.k).h, pen = new Pen(lod), list = F.pieces.filter(p => p.room === id), lamps = [], groups0 = divide(list), mine = groups0.length > 1 ? new Set(groups0[part]) : null; // the pieces of other parts are gone through as well: they stand in the light, and some are lamps
   // extra cells of the floor around the feet of furniture, so that the shade under it has something to lie on
   const cuts = { x: [], z: [] }; if (lod < 2) for (const p of list) { if (p.h < 200 || p.y > 300 || /lamp|curtain|picture|uppers/.test(p.kind)) continue; const s = Math.abs(p.n[1]), c = Math.abs(p.n[0]), ex = (p.w * s + p.d * c) / 2000, ez = (p.w * c + p.d * s) / 2000; for (const [k, m, e] of [['x', p.at[0] / 1000, ex], ['z', p.at[1] / 1000, ez]]) cuts[k].push(m - e, m + e, ...(lod ? [] : [m - e - 0.1, m + e + 0.1])); }
   for (const k of ['x', 'z']) { const out = []; for (const v of cuts[k].sort((p, q) => p - q)) if (!out.length || v - out.at(-1) > (lod ? 0.12 : 0.05)) out.push(v); while (out.length > 60) out.splice(Math.floor(out.length / 2), 1); cuts[k] = out; }
-  const S = shell(pen, L, z, o, H, cuts), wins = S.lights.filter(l => l.type !== 1), lit = few(S.lights.map(light), TABLE.LIGHTS);
+  const S = shell(pen, L, z, o, H, cuts), wins = S.lights.filter(l => l.type !== 1), lit = few(S.lights.map(light), TABLE.LIGHTS); for (const q of S.shuts) { const i = lit.findIndex(l => l.to === q.to); for (let v = q.v; v < q.e; v++) pen.sd[v * 4 + 1] = i < 0 ? 255 : i; } if (part) pen.n = pen.m = 0;
   // Furniture, each piece with its own chances. A lamp says where it is and gets the number of its light; a room with many lamps shares them.
   const heads = list.filter(p => p.kind === 'lamp'), along = box(room.loops), X = along[2] - along[0] > along[3] - along[1] ? 0 : 1, groups = heads.length >= TABLE.LAMPS ? new Map([...heads].sort((p, q) => p.at[X] - q.at[X]).map((p, i) => [p, Math.floor(i * (TABLE.LAMPS - 1) / heads.length)])) : null; let head = null;
   const lamp = (A, at, radius, colour, power) => { const w = [0, 1, 2].map(i => A[i] * at[0] + A[3 + i] * at[1] + A[6 + i] * at[2] + A[9 + i]); if (groups?.has(head)) { const g = groups.get(head), l = lamps[g] ??= { p: [0, 0, 0], r: radius, c: [0, 0, 0], n: 0 }, k = 1 / ++l.n; l.p = l.p.map((v, i) => v + (w[i] - v) * k); l.c = l.c.map((v, i) => v + lin(colour)[i] * power * (z.home < 0 ? 2.5 : 1)); l.r = radius * Math.sqrt(l.n); return g + 1; } if (lamps.length < TABLE.LAMPS) { lamps.push({ p: w, r: radius, c: lin(colour).map(v => v * power * (z.home < 0 ? 2.5 : 1)) }); return lamps.length; } let near = 0, d = 1e9; lamps.forEach((l, i) => { const e = Math.hypot(l.p[0] - w[0], l.p[1] - w[1], l.p[2] - w[2]); if (e < d) { d = e; near = i; } }); return near + 1; };
   const order = p => (p.kind === 'lamp' ? 0 : p.lamp ? 1 : 2); list.sort((p, q) => order(p) - order(q));
   for (const p of list) {
     const f = ALL[p.kind]; if (!f) continue; head = p; const at = [p.at[0] / 1000, p.kind === 'lamp' ? H : (p.y ?? 0) / 1000, p.at[1] / 1000]; if (lod > 1 && p.kind !== 'lamp' && p.kind !== 'curtain' && !p.lamp && (LITTLE.test(p.kind) || !wins.some(w => Math.hypot(w.c[0] - at[0], w.c[2] - at[2]) < FAR))) continue;
-    const b = { pen, p: { ...p, room3: H }, w: p.w / 1000, d: p.d / 1000, h: p.h / 1000, t: t ?? NOBODY, o, z, R: rng(Math.round(p.v * 1e6) + r.seed * 3 + p.at[0]), lod, lamp: (...q) => lamp(pen.M, ...q), light: p.kind === 'curtain' ? windowOf(lit, at) : 255 }; pen.frame([p.n[1], -p.n[0]], p.n, at, () => f(b));
+    const own = !mine || mine.has(p), n0 = pen.n, m0 = pen.m; pen.lod = own ? lod : 2; const b = { pen, p: { ...p, room3: H }, w: p.w / 1000, d: p.d / 1000, h: p.h / 1000, t: t ?? NOBODY, o, z, R: rng(Math.round(p.v * 1e6) + r.seed * 3 + p.at[0]), lod: pen.lod, lamp: (...q) => lamp(pen.M, ...q), light: p.kind === 'curtain' ? windowOf(lit, at) : 255 }; pen.frame([p.n[1], -p.n[0]], p.n, at, () => f(b)); pen.lod = lod; if (!own) { pen.n = n0; pen.m = m0; }
   }
   // what each corner sees, then from the plan into the world
   const boxy = room.loops.length === 1 && room.loops[0].length === 4, segs = room.segs.map(s => [s.a[0] / 1000, s.a[1] / 1000, s.b[0] / 1000, s.b[1] / 1000]), seen = rays(pen, lit, lamps, boxy ? null : segs), n = pen.n, m = pen.m, w0 = place(P, 0, 0), ex = place(P, 1000, 0).map((v, i) => v - w0[i]), ez = place(P, 0, 1000).map((v, i) => v - w0[i]), y0 = r.y + z.y, { pos, aN, ball } = carry(pen, n, seen.ao, w0, ex, ez, y0), index = turned(pen.idx, m, ex[0] * ez[1] - ex[1] * ez[0] < 0);
   const c = [0, 1, 2].map(i => (ball[i] + ball[3 + i]) / 2), rad = Math.hypot(ball[3] - ball[0], ball[4] - ball[1], ball[5] - ball[2]) / 2, frame = { o: [w0[0], y0, w0[1]], ex, ez };
-  return { id, lod, n, m, position: pos, aN, aCol: pen.col.slice(0, n * 4), aUv: pen.uv.slice(0, n * 4), aSd: pen.sd.slice(0, n * 4), aVis: seen.vis, lampSeen: seen.lamp, index, ball: [...c, rad], table: table(room, o, H, lit, lamps, list, frame), doors: lit.map((l, i) => ({ light: i, to: l.to })).filter(d => d.to !== undefined), lamps: lamps.length, glass: panes(S.lights, frame), spots: seen.spots };
+  return { id, lod, part, n, m, position: pos, aN, aCol: pen.col.slice(0, n * 4), aUv: pen.uv.slice(0, n * 4), aSd: pen.sd.slice(0, n * 4), aVis: seen.vis, lampSeen: seen.lamp, index, ball: [...c, rad], table: table(room, o, H, lit, lamps, list, frame), doors: lit.map((l, i) => ({ light: i, to: l.to })).filter(d => d.to !== undefined), shuts: S.shuts.slice(0, TABLE.SHUTS).map(q => q.to), lamps: lamps.length, glass: panes(S.lights, frame), spots: seen.spots };
 }
-// What the page has to know of a house to choose rooms and levels: [{ id, k, home, use, name, shared, trade, ball: [x, y, z, radius], wins: [[x, y, z, way out x, z], ...] }], all in the world.
-export function rooms({ P, W }) {
+// What the page has to know of a house to choose rooms and levels: [{ id, k, home, use, name, shared, trade, ball: [x, y, z, radius], parts: [ball, ...], wins: [[x, y, z, way out x, z, side of the house], ...], y, h, loops: [[[x, z], ...], ...] }], all in the world.
+export function rooms({ P, W, F }) {
   const out = []; for (const z of P.zones) {
     const room = W.get(z.id); if (!room?.segs.length || /well|lift|void/.test(z.use)) continue; const b = box(room.loops), H = P.at.get(z.k).h, y = P.r.y + z.y, m = place(P, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2), wins = [];
-    for (const s of room.segs) for (const w of s.wins) { if (w.win?.shaft !== undefined) continue; const q = (w.s0 + w.s1) / 2, x = s.a[0] + s.t[0] * q, v = s.a[1] + s.t[1] * q, c = place(P, x, v), e = place(P, x - s.n[0] * 1000, v - s.n[1] * 1000); wins.push([c[0], y + (w.sill + w.head) / 2000, c[1], e[0] - c[0], e[1] - c[1]]); }
-    out.push({ id: z.id, k: z.k, home: z.home, use: z.use, name: z.name, shared: z.home < 0, trade: P.homes[z.home]?.trade, ball: [m[0], y + H / 2, m[1], Math.hypot(b[2] - b[0], b[3] - b[1], H * 1000) / 2000], wins }); }
+    for (const s of room.segs) for (const w of s.wins) { if (w.win?.shaft !== undefined) continue; const q = (w.s0 + w.s1) / 2, x = s.a[0] + s.t[0] * q, v = s.a[1] + s.t[1] * q, c = place(P, x, v), e = place(P, x - s.n[0] * 1000, v - s.n[1] * 1000); wins.push([c[0], y + (w.sill + w.head) / 2000, c[1], e[0] - c[0], e[1] - c[1], w.win?.side ?? 0]); }
+    const whole = [m[0], y + H / 2, m[1], Math.hypot(b[2] - b[0], b[3] - b[1], H * 1000) / 2000], parts = divide(F.pieces.filter(p => p.room === z.id)).map((l, i, all) => { if (all.length < 2 || !i) return whole; const e = [1e9, 1e9, -1e9, -1e9]; for (const p of l) { const q = Math.hypot(p.w, p.d) / 2; for (const j of [0, 1]) { e[j] = Math.min(e[j], p.at[j] - q); e[2 + j] = Math.max(e[2 + j], p.at[j] + q); } } const c = place(P, (e[0] + e[2]) / 2, (e[1] + e[3]) / 2); return [c[0], y + H / 2, c[1], Math.hypot(e[2] - e[0], e[3] - e[1], H * 1000) / 2000]; });
+    out.push({ id: z.id, k: z.k, home: z.home, use: z.use, name: z.name, shared: z.home < 0, trade: P.homes[z.home]?.trade, ball: whole, parts, wins, y, h: H, loops: room.loops.map(p => p.map(q => place(P, q[0], q[1]))) }); }
   return out;
+}
+// Windows no room lies behind get a frame and a blind that is down, so that nobody looks into an empty shell. -> for each of the four sides of the house null or { n, arrays of LAYOUT, index, ball }
+export function blinds({ P, W }, ops) {
+  const r = P.r, c = Math.cos(r.a), s = Math.sin(r.a), mine = new Set(), pens = [null, null, null, null]; for (const room of W.values()) for (const g of room.segs) for (const w of g.wins) if (w.win?.i !== undefined) mine.add(w.win.i);
+  ops.forEach((w, i) => {
+    if (!/window|shop/.test(w.kind) || mine.has(i)) return; const k = sideOf(w.n), pen = pens[k] ??= new Pen(2), n = [w.n[0] * c + w.n[1] * s, -w.n[0] * s + w.n[1] * c], u = (w.a[0] + w.b[0]) / 2, v = (w.a[1] + w.b[1]) / 2, hw = w.w / 2, h = w.y1 - w.y0;
+    pen.frame([-n[1], n[0]], n, [r.o[0] + u * c + v * s, r.y + w.y0, r.o[1] - u * s + v * c], () => { const q = (x0, y0, x1, y1, z) => pen.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], [0, 0, 1]); pen.mat(M.OUTER, ['#d9d3c4', '#cfc9bb', '#e2ded2', '#c9c0ae'][w.seed & 3]); q(-hw, 0, hw, h, -0.05); pen.mat(M.OUTER, w.col ?? '#e6e2d8'); q(-hw, 0, -hw + 0.05, h, -0.004); q(hw - 0.05, 0, hw, h, -0.004); q(-hw + 0.05, 0, hw - 0.05, 0.06, -0.004); q(-hw + 0.05, h - 0.05, hw - 0.05, h, -0.004); if (((w.frame ?? 1) & 7) === 1) q(-hw + 0.05, h / 2 - 0.025, hw - 0.05, h / 2 + 0.025, -0.004); });
+  });
+  return pens.map(pen => { if (!pen) return null; const n = pen.n, { pos, aN, ball: b } = carry(pen, n, new Uint8Array(n).fill(255), [0, 0], [1, 0], [0, 1], 0); return { n, position: pos, aN, aCol: pen.col.slice(0, n * 4), aUv: pen.uv.slice(0, n * 4), aSd: pen.sd.slice(0, n * 4), aVis: new Uint8Array(n * 4).fill(255), aRoom: new Uint16Array(n * 2), index: pen.idx.slice(0, pen.m), ball: [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2, Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2] }; });
 }
 const place = (P, x, z) => { const r = P.r, [u, v] = P.S.house(x, z), c = Math.cos(r.a), s = Math.sin(r.a); return [r.o[0] + u * c + v * s, r.o[1] - u * s + v * c]; };
 const windowOf = (lit, at) => { let k = 255, d = 0.9; lit.forEach((l, i) => { const e = Math.hypot(l.c[0] - at[0], l.c[2] - at[2]); if (l.type === 0 && e < d) { d = e; k = i; } }); return k; };
 // Panes of the windows of this room in the world: middle, half width, half height, way out. For the layer of real glass.
-const panes = (lights, { o, ex, ez }) => lights.filter(l => l.type === 0).map(l => ({ c: [o[0] + ex[0] * l.c[0] + ez[0] * l.c[2], o[1] + l.c[1], o[2] + ex[1] * l.c[0] + ez[1] * l.c[2]], a: [ex[0] * l.a[0] + ez[0] * l.a[2], 0, ex[1] * l.a[0] + ez[1] * l.a[2]], h: l.b[1], n: [-(ex[0] * l.n[0] + ez[0] * l.n[2]), 0, -(ex[1] * l.n[0] + ez[1] * l.n[2])], cover: l.cover, seed: l.seed }));
+const panes = (lights, { o, ex, ez }) => lights.filter(l => l.type === 0).map(l => ({ c: [o[0] + ex[0] * l.c[0] + ez[0] * l.c[2], o[1] + l.c[1], o[2] + ex[1] * l.c[0] + ez[1] * l.c[2]], a: [ex[0] * l.a[0] + ez[0] * l.a[2], 0, ex[1] * l.a[0] + ez[1] * l.a[2]], h: l.b[1], n: [-(ex[0] * l.n[0] + ez[0] * l.n[2]), 0, -(ex[1] * l.n[0] + ez[1] * l.n[2])], cover: l.cover, seed: l.seed, frame: l.win?.frame, side: l.win?.side }));
 function table(room, o, H, lit, lamps, list, { o: w0, ex, ez }) {
   const T = TABLE, a = new Float32Array(T.W * 4), set = (i, ...v) => a.set(v, i * 4), b = box(room.loops).map(v => v / 1000), col = c => lin(rgb(c)), mix = (p, q, k) => p.map((v, i) => v + (q[i] - v) * k);
   // furniture swallows light: the more of the floor it covers, the more the big surfaces are taken to be of its colour

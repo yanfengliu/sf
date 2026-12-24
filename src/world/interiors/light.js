@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Pass, rt, SHLIGHT } from '../../engine/common.js';
 import { HEIGHTS, PROBES } from '../../engine/bounce.js';
+import { TURN } from '../../engine/batch.js';
 import { TABLE } from './cell.js';
 
 // Light inside. Three tables on the graphics card, one line or tile for each room that is loaded:
@@ -107,20 +108,24 @@ export class Light {
   }
   // A line of the tables for a room, or -1 if all are taken.
   take(table) { const s = this.free.pop(); if (s === undefined) return -1; this.data.set(table, s * T.W * 4); this.age[s] = 0; this.live.push(s); this.rows = Math.max(this.rows, s + 1); this.line(s); this.wipe(s); return s; }
-  give(s) { const o = s * T.W * 4; for (let i = 0; i < T.LAMPS; i++) this.goal.delete(o + (T.LAMP + i * 2 + 1) * 4 + 3); this.data.fill(0, o, o + 4); this.line(s); this.live.splice(this.live.indexOf(s), 1); this.free.push(s); }
+  give(s) { const o = s * T.W * 4; for (const g of this.goal.keys()) if (g >= o && g < o + T.W * 4) this.goal.delete(g); this.data.fill(0, o, o + 4); this.line(s); this.live.splice(this.live.indexOf(s), 1); this.free.push(s); }
   line(s) { this.table.addUpdateRange(s * T.W * 4, T.W * 4); this.table.needsUpdate = true; }
   wipe(s) { const r = this.engine.r, A = this.atlas; A.scissor.set((s % ACROSS) * TW, Math.floor(s / ACROSS) * TH, TW, TH); r.setRenderTarget(A); r.setClearColor(0, 0); r.clear(true, false, false); r.setRenderTarget(null); }
   // The room behind door i of room s sits in line j, or is not there (-1).
   link(s, i, j) { this.data[(s * T.W + T.LIGHT + i * 5 + 1) * 4 + 3] = j; this.line(s); this.stir(s); }
   // How bright lamp i of room s burns, 0 to 1.
   lamp(s, i, on) { const o = (s * T.W + T.LAMP + i * 2 + 1) * 4 + 3; if (this.data[o] === on) this.goal.delete(o); else this.goal.set(o, on); }
-  // Lamps do not jump on or off: a third of a second.
-  glow(step) { for (const [o, on] of this.goal) { const d = on - this.data[o], s = Math.floor(o / (T.W * 4)); this.data[o] = Math.abs(d) <= step ? on : this.data[o] + Math.sign(d) * step; if (this.data[o] === on) this.goal.delete(o); this.line(s); this.stir(s); } }
+  // How far the glass on side k of the house is there, and how far way out j of room s is open. now: at once.
+  glass(s, k, on, now) { this.ease((s * T.W + T.STATE) * 4 + k, on, now); }
+  way(s, j, on, now) { this.ease((s * T.W + T.SHUT) * 4 + j, on, now); }
+  ease(o, on, now) { if (now) { this.goal.delete(o); this.data[o] = on; this.line(Math.floor(o / (T.W * 4))); } else if (this.data[o] === on) this.goal.delete(o); else this.goal.set(o, on); }
+  // Nothing jumps on or off: lamps, glass and ways take as long as pieces take to dissolve.
+  glow(step) { for (const [o, on] of this.goal) { const d = on - this.data[o], s = Math.floor(o / (T.W * 4)), x = (o >> 2) - s * T.W; this.data[o] = Math.abs(d) <= step ? on : this.data[o] + Math.sign(d) * step; if (this.data[o] === on) this.goal.delete(o); this.line(s); if (x < T.STATE) this.stir(s); } }
   // Something has changed: let the average follow faster for a while.
   stir(s) { this.age[s] = Math.min(this.age[s], 4); }
   // One round: what the windows see, then bounced light for up to twelve rooms.
   update(list = null) {
-    if (!this.live.length) return; if (!list) this.glow(Math.min(0.1, this.engine.dt || 0.016) / 0.35); const r = this.engine.r, O = this.pOut.uniforms, W = this.win[this.now ^ 1]; O.tWin.value = this.win[this.now].texture; W.scissor.set(0, 0, WW, this.rows); this.pOut.render(r, W); this.now ^= 1; this.u.tWin.value = W.texture; this.pAir.uniforms.tWin.value = W.texture;
+    if (!this.live.length) return; if (!list) this.glow(this.engine.first ? 9 : Math.min(0.1, this.engine.dt || 0.016) / TURN); const r = this.engine.r, O = this.pOut.uniforms, W = this.win[this.now ^ 1]; O.tWin.value = this.win[this.now].texture; W.scissor.set(0, 0, WW, this.rows); this.pOut.render(r, W); this.now ^= 1; this.u.tWin.value = W.texture; this.pAir.uniforms.tWin.value = W.texture;
     const A = this.pAir.uniforms, jobs = list ?? this.next(); A.uJob.value.fill(-1); jobs.forEach((s, i) => { A.uJob.value[i] = s; A.uKeep.value[i] = Math.max(0.06, 1 / (1 + this.age[s])); if (this.age[s] < 60000) this.age[s]++; }); A.uTurn.value = this.turn = (this.turn + 1) % 4096; this.pAir.render(r, this.work);
     jobs.forEach((s, i) => { const x = (s % ACROSS) * TW, y = Math.floor(s / ACROSS) * TH; this.atlas.scissor.set(x, y, TW, TH); this.pBack.uniforms.uFrom.value.set(x, y - i * TH); this.pBack.render(r, this.atlas); }); r.setRenderTarget(null);
   }
