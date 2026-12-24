@@ -14,9 +14,12 @@ void main() { vec3 N = normalize(vN), c = vCol.rgb * vCol.rgb, p = vAt; if (dot(
   else if (k == ${KIND.CLOTH}) { c *= 0.90 + 0.16 * vnoise3(p * 46.0); flag = ${FLAG.CLOTH}.0; }
   else if (k == ${KIND.FOOD}) { float n = vnoise3(p * 130.0), q = vnoise3(p * 420.0 + 5.0); c *= 0.62 + 0.55 * n + 0.28 * (q - 0.5); r = mix(r, 0.35, step(0.62, n)); }
   else if (k == ${KIND.LEAF}) { c *= 0.7 + 0.6 * vnoise3(p * 60.0); }
-  else if (k == ${KIND.GLASS}) { flag = ${FLAG.GLASS}.0; }
+  else if (k == ${KIND.GLASS}) { float g = 1.0 - abs(dot(N, normalize(uCam - vWorld))); if (ign(gl_FragCoord.xy, uFrameNo) > 0.14 + 0.62 * g * g) discard; }
   else if (k == ${KIND.KEYS}) { vec2 g = fract(p.xy * vec2(52.0, 52.0)); float e = smoothstep(0.02, 0.10, g.x) * smoothstep(0.98, 0.90, g.x) * smoothstep(0.02, 0.10, g.y) * smoothstep(0.98, 0.90, g.y); c *= mix(0.8, 0.35 + 0.75 * e, near); }
-  else if (k == ${KIND.SCREEN}) { vec2 q = p.xy; float l = fract(q.y * 85.0), s = step(0.5, l) * step(0.3, hash12(floor(vec2(q.x * 120.0, q.y * 85.0)))) * step(fract(hash12(vec2(floor(q.y * 85.0), 3.0)) * 0.7) + 0.2, 1.0 - abs(q.x) * 6.5); c = mix(vec3(0.80, 0.82, 0.84), vec3(0.10, 0.14, 0.24), 0.8 * mix(0.3, s, near)); aux = 0.30; r = 0.2; }
+  else if (k == ${KIND.SCREEN}) { vec2 q = p.xz; float l = fract(q.y * 170.0), s = step(0.5, l) * step(0.3, hash12(floor(vec2(q.x * 240.0, q.y * 170.0)))) * step(fract(hash12(vec2(floor(q.y * 170.0), 3.0)) * 0.7) + 0.2, 1.0 - abs(q.x) * 6.5); c = mix(vec3(0.80, 0.82, 0.84), vec3(0.10, 0.14, 0.24), 0.8 * mix(0.3, s, near)); aux = 0.30; r = 0.2; }
+  else if (k == ${KIND.NOTES}) { vec2 q = p.xy; float row = floor(q.y * 118.0), l = fract(q.y * 118.0), a = l - 0.45 - 0.22 * sin(q.x * 1900.0 + 3.0 * sin(q.x * 410.0 + row)), w = step(0.16, hash12(vec2(floor(q.x * 95.0 + 0.4 * sin(row)), row))) * step(abs(q.x), 0.078 + 0.012 * sin(row * 2.7)) * step(-0.045 + 0.03 * sin(row * 0.01), q.y) * step(q.y, 0.115), s = (1.0 - smoothstep(0.06, 0.16, abs(a))) * w; c = mix(c, vec3(0.03, 0.05, 0.20), 0.75 * mix(0.22 * w, s, near)); }
+  else if (k == ${KIND.CARD}) { float i = floor(p.z / 0.0007 + 0.5), a = (i - 3.0) * 0.19, h = hash12(vec2(i, 7.0)); vec2 q = vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a) - 0.048), g = vec2(abs(q.x) - 0.0125, mod(q.y + 0.0095, 0.019) - 0.0095), d = abs(g); float pip = step(abs(q.y), 0.031 - 0.0095 * step(0.55, fract(h * 7.0))) * (h > 0.5 ? step(d.x + d.y * 0.8, 0.0056) : step(length(d), 0.0046)), idx = step(abs(abs(q.x) - 0.0265), 0.0018) * step(abs(abs(q.y) - 0.0365), 0.0032) * step(0.0, -q.x * q.y); c = mix(c, h > 0.5 ? vec3(0.50, 0.02, 0.02) : vec3(0.02), 0.85 * mix(0.16, max(pip, idx), near)); }
+  else if (k == ${KIND.BACKS}) { vec2 g = abs(fract(p.xy * 160.0) - 0.5); c = mix(c, vec3(0.75), 0.5 * mix(0.35, step(0.62, g.x + g.y), near)); }
   writeG(c, N, r, m, flag, aux, 1.0); }`;
 export class Kit {
   constructor(engine, crowd) {

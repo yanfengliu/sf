@@ -3,14 +3,13 @@
 // Each act is one entry { body, make(me), at(me, S, st, t, time) }: make works out what one person needs (its own course of strokes, from its number), at sketches the moment t into S (solve.js). No state in between:
 // the same person and time always give the same pose, so any frame can be drawn by itself.
 import { load } from '../../../load.js'; import { Clips } from '../motion.js'; import { DOING, Reel, SITS } from '../reel.js'; import { POSES, shown } from '../poses.js'; import { Body, stand } from './solve.js'; import { setOff, link, GAITS } from './gait.js'; import { Kit } from './kit.js'; import { limbs } from './limbs.js';
-import * as table from './table.js';
-export const ACTS = { ...table.ACTS }, LOADS = {};
-const NEEDS = new Set(['aged', 'cane', 'toddle', 'romp', 'jog', 'run', 'brisk', 'handinhand']); void NEEDS;
+import * as table from './table.js'; import * as desk from './desk.js'; import * as lounge from './lounge.js';
+export const ACTS = { ...table.ACTS, ...desk.ACTS, ...lounge.ACTS }, LOADS = {};
 export class Acts {
-  constructor(crowd, all = false) { this.C = crowd; this.all = all; } // all: also what is not marked as made (for the review stage)
+  constructor(crowd, sizes = {}, all = false) { this.C = crowd; this.sizes = sizes; this.all = all; } // sizes: how thick everybody is (tools/bake/folk/moves.mjs, fits). all: also what is not marked as made (for the review stage)
   name(n) { return this.all && POSES[n] && (ACTS[n] || GAITS[n] || LOADS[n]) ? n : shown(n); }
-  // Sizes of a body that a pose wants to know (surfaces of belly, thighs, mouth): measured from the figure when it was packed.
-  fits(p) { return p.v.fit ??= measure(p.v.it); }
+  // Sizes of a body that a pose wants to know, in metres as big as this person is.
+  fits(p) { const f = this.sizes[p.v.it.id], k = p.b.k, by = x => typeof x === 'number' ? x * k : x.map(by), o = {}; for (const n in f) o[n] = by(f[n]); o.belly = Math.max(...o.F.slice(1, 5)); return o; }
   still(p, time, out, o) {
     let b = p.body; if (!b || b.name0 !== p.clip) { const n = this.name(p.clip), def = ACTS[n]; if (!def) { if (n === p.clip) { p.clip = 'idle'; } else { p.clip = n; p.sits = SITS.has(n); } if (!DOING[p.clip]) p.clip = 'idle'; p.reel = new Reel(this.C.M, p.clip, p.v.it.sex, p.seed); return false; } b = p.body = new Body(this.C, p, def, n, { ...POSES[n]?.on, ...p.on }); b.name0 = p.clip; p.sits = def.body === 'sit'; }
     b.pose(time, out, o); return true;
@@ -22,7 +21,4 @@ export class Acts {
   link(a, b, side) { link(this.C, a, b, side); }
 }
 const HELD = { drink: 'cup', bag: 'bag', phone: 'text', 'text-walk': 'text-walk' };
-// Until the figures bring measured surfaces: girth and height give them well enough.
-function measure(it) { const g = it.girth ?? .19, h = it.H, fem = it.sex === 'f', k = h / 1.75; return { belly: (it.child ? .125 : fem ? .10 + (g - .17) * .6 : .13 + clamp01((g - .185) / .04) * .08) * (it.child ? h / 1.43 : 1), back: (it.child ? .095 : .145) * k, thigh: it.child ? .092 * h / 1.43 : fem ? .095 : .105 + clamp01((g - .185) / .04) * .03, mouth: it.child ? [0, .028, .085] : fem ? [0, .035, .099] : [0, .038, .106] }; }
-const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
-export async function open(crowd) { const [head] = await load('folk/moves2.bin'); crowd.M.join(new Clips(head)); const a = new Acts(crowd, crowd.all); a.kit = new Kit(crowd.engine, crowd); return a; }
+export async function open(crowd) { const [head] = await load('folk/moves2.bin'); crowd.M.join(new Clips(head)); const a = new Acts(crowd, head.fits, crowd.all); a.kit = new Kit(crowd.engine, crowd); return a; }
