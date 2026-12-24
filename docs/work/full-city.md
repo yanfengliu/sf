@@ -122,6 +122,8 @@ Agreed here first, changed only by the lead after both sides have said yes. Unti
 
 **Building key.** The number from the city's outline survey, eight times that number plus the part (`201006.0099810`, part 0 → 798480). It never changes. Houses, insides and residents all use it.
 
+**House record** (buildings → everybody): what `recordOf` in `src/world/town/record.js` gives. New on 24 December 2026: `type`, the kind of house as a number (57 kinds, `typeName(type)` in `src/world/buildings/types.js` says it in words); `yard`, metres of front garden between the building line and the sidewalk; `mood`, how it is painted (0 as usual, 1 with care, 2 boldly); `fall`, how many metres the sidewalk lies above (+) or below (−) the ground at the building line. `lineOf` and `baysOf` in `levels.js` tell where the building line runs and which bays hang before it; rooms and lights ask there and never measure for themselves.
+
 **Openings** (buildings → interiors): `openings(record) → [{ kind: 'window' | 'door' | 'garage' | 'shop', a: [u, v], b: [u, v], n: [u, v], y0, y1, w, cover, seed }]` in the axes of the record. `a` and `b` are the ends, the inside of the house on the left going from a to b; `n` points outward; `y0` and `y1` are above the foot of the house. Floor levels come from `levelsOf` in `src/world/buildings/levels.js`.
 
 **Inside** (interiors → life, engine): `inside(record, openings) → { floors, units: [{ id, rooms, beds, door }], uses: [{ id, kind, at, yaw, room, unit, places }] }`. `kind` is what a body can do there: sleep, sit, cook, wash, work, sell, wait, learn, pray. Pure and without three.js, so the simulation can ask for the bed of someone whose house nobody is looking at.
