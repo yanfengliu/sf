@@ -5,6 +5,7 @@ import { Lines, Plan, chart } from './plan.js';
 import { Lay } from './lay.js';
 import { LINE, isCurb, MARGIN, PLACE, STEP, FLAG, TRACK, WAY, lines, turnOf } from './facts.js';
 import { flat } from './flat.js';
+import { lots } from './lots.js';
 import { stairs } from './stairs.js';
 import { Made, axisOf, build, pattern, without } from './made.js';
 
@@ -30,7 +31,7 @@ const lengths = p => { const L = [0]; for (let i = 1; i < p.length; i++) L.push(
 const GRID = 9.403, turned = (dx, dz) => { let a = (Math.atan2(dx, dz) * 180 / Math.PI - GRID) % 90; if (a > 45) a -= 90; if (a <= -45) a += 90; return a; }; // degrees between a street and the grid of Russian Hill, a quarter turn being the same
 
 // D: the arrays of ground.bin. box: the sheet in metres. hand: what somebody laid out there (made.js), or null.
-export function grow(D, box, hand = null) {
+export function grow(D, box, hand = null, yard = null) {
   if (hand) D = without(D, hand);
   const t0 = performance.now(), say = {}, big = [box[0] - MARGIN, box[1] - MARGIN, box[2] + MARGIN, box[3] + MARGIN], hW = Math.round((big[2] - big[0]) / STEP), hH = Math.round((big[3] - big[1]) / STEP), h = D.h;
   const H = (x, z) => { const fx = clamp((x - big[0]) / STEP - 0.5, 0, hW - 1.001), fz = clamp((z - big[1]) / STEP - 0.5, 0, hH - 1.001), i = fx | 0, k = fz | 0, u = fx - i, v = fz - k, o = k * hW + i; return (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + hW] * (1 - u) + h[o + hW + 1] * u) * v; };
@@ -156,7 +157,7 @@ export function grow(D, box, hand = null) {
   say.walls = walls; say.upright = Math.round(performance.now() - t0);
 
   const ctx = { D, O, lay, H, box, ways, cross, curbs, cv, axis, under, surface, beside, onCurb, inside, WL, wref, LL, J, PLACE, dropped, LIP, say };
-  flat(ctx); say.flat = Math.round(performance.now() - t0); if (made) for (let i = 0; i < lay.K.length; i++) if (lay.K[i] === MADE) lay.K[i] = WALK; /* until here, so that nothing is strewn over a square */ stairs(ctx); say.stairs = Math.round(performance.now() - t0); if (hand) { build(hand, ctx); say.byHand = made ? made.stacks.length : 0; }
+  flat(ctx); if (yard) lots(yard, ctx); say.flat = Math.round(performance.now() - t0); if (made) for (let i = 0; i < lay.K.length; i++) if (lay.K[i] === MADE) lay.K[i] = WALK; /* until here, so that nothing is strewn over a square */ stairs(ctx); say.stairs = Math.round(performance.now() - t0); if (hand) { build(hand, ctx); say.byHand = made ? made.stacks.length : 0; }
   const out = tiles(O, box); say.ms = Math.round(performance.now() - t0); say.verts = O.n; say.tris = O.i / 3; return { ...out, lay: { P: lay.P, I: lay.I, K: lay.K }, say };
 }
 

@@ -1,0 +1,13 @@
+// Where cars stand off the street: parking lots, the aisles inside them and single marked spaces, from the open map (OpenStreetMap, ODbL) -> data/work/parking.json
+//   node --max-old-space-size=6000 tools/bake/parking.mjs
+import fs from 'node:fs'; import path from 'node:path'; import { WORK, toLocal } from '../data/lib.mjs'; import { readPbf, rings } from '../data/pbf.mjs'; import { inPoly, area2 } from './lib.mjs';
+const CITY = [-9600, -3600, 5760, 11760], t0 = Date.now(), R = readPbf(path.join(WORK, '../raw/osm/SanFrancisco.osm.pbf')), r2 = v => Math.round(v * 100) / 100;
+const line = refs => refs.map(n => R.nodes.get(n)).filter(Boolean).map(q => toLocal(q[0], q[1]).map(r2)), here = p => p.some(([x, z]) => x > CITY[0] && x < CITY[2] && z > CITY[1] && z < CITY[3]);
+const surface = t => !/underground|multi-storey|rooftop|street_side|lane|sheds|carports/.test(t.parking ?? '') && !(+t.layer < 0) && !t.building, few = t => Object.fromEntries(['access', 'capacity', 'fee', 'surface', 'orientation', 'supervised', 'name', 'parking'].filter(k => t[k]).map(k => [k, t[k]]));
+const out = { day: R.day, areas: [], aisles: [], spaces: [] };
+for (const w of R.ways.values()) { const t = w.tags; if (!t) continue;
+  if (t.amenity === 'parking' && surface(t) && w.refs[0] === w.refs.at(-1)) { const p = line(w.refs).slice(0, -1); if (p.length > 2 && here(p)) out.areas.push({ rings: [p], ...few(t) }); }
+  else if (t.amenity === 'parking_space' && w.refs[0] === w.refs.at(-1)) { const p = line(w.refs).slice(0, -1); if (p.length > 2 && here(p)) out.spaces.push({ ring: p, ...few(t) }); }
+  else if (t.highway === 'service' && /parking_aisle|driveway/.test(t.service ?? '') && !t.tunnel && !(+t.layer < 0) && t.covered !== 'yes' && t.indoor !== 'yes') { const p = line(w.refs); if (p.length > 1 && here(p)) out.aisles.push({ p, kind: t.service === 'driveway' ? 1 : 0, ...(t.oneway === 'yes' ? { one: 1 } : {}) }); } }
+for (const r of R.rels.values()) if (r.tags?.amenity === 'parking' && surface(r.tags)) for (const g of rings(r, R.ways, (o, h) => { const a = R.nodes.get(h), q = o.map(n => R.nodes.get(n)).filter(Boolean); return a && inPoly(a[0], a[1], q); })) { const q = g.map(x => line(x).slice(0, -1)).filter(x => x.length > 2); if (q.length && here(q[0])) out.areas.push({ rings: q, ...few(r.tags) }); }
+fs.writeFileSync(path.join(WORK, 'parking.json'), JSON.stringify(out)); const A = out.areas.map(a => Math.abs(area2(a.rings[0])) / 2); console.log(`parking lots ${A.length}, ${Math.round(A.reduce((a, b) => a + b, 0) / 1e4)} ha, aisles ${out.aisles.filter(a => !a.kind).length}, driveways ${out.aisles.filter(a => a.kind).length}, single spaces ${out.spaces.length}, state of ${out.day}, ${((Date.now() - t0) / 1000).toFixed(1)} s`);

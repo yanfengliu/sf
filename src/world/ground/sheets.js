@@ -1,8 +1,10 @@
 // The streets around the camera. Each sheet of the map (sheets.js) is a few hundred kilobytes of facts; a helper grows them into roadway, curbs, sidewalks and paint, and they dissolve into view as the plain ground there dissolves away.
 // Sheets come long before anything on them could be told apart from the plain ground, and stay until well after.
-import { groundMaterial, pavings } from '../streets.js';
+import { groundMaterial } from '../streets.js';
 import { collect, warn } from '../regions.js';
 import { made } from './made.js';
+import { Yards, pavings } from './yards.card.js';
+import { Fences } from './fences.card.js';
 import { Pages } from '../../engine/batch.js';
 import { compiled } from '../../engine/common.js';
 import { load } from '../load.js';
@@ -19,19 +21,20 @@ export class Sheets {
   // names: the sheets that have facts. terrain: gives way where a sheet is shown.
   constructor(engine, terrain, names) { Object.assign(this, { engine, terrain, names: new Set(names), held: new Map(), asked: new Set(), bad: new Set(), here: [], onChange: null }); this.mat = groundMaterial(engine, terrain.holes); }
   // The shader takes a while to build and nobody needs it for the first picture. Until it is there nothing is drawn.
-  prepare() { return this.ready ??= Promise.all([compiled(this.engine.r, this.mat.main, this.mat.shadow), collect('ground').then(l => { this.hand = made(l, warn); pavings(this.hand.paves); })]).then(() => { this.pages = new Pages(this.engine, this.mat, LAYOUT, { verts: 1 << 20, slots: 480, name: 'grown' }); this.open = true; }); }
+  prepare() { return this.ready ??= Promise.all([compiled(this.engine.r, this.mat.main, this.mat.shadow), collect('ground').then(l => { this.hand = made(l, warn); pavings(this.hand.paves); })]).then(() => { this.yards = new Yards(this.engine); this.fences = new Fences(this.engine); this.pages = new Pages(this.engine, this.mat, LAYOUT, { verts: 1 << 20, slots: 480, name: 'grown' }); this.open = true; }); }
   gap(name, eye) { const b = boxOf(name); return Math.hypot(Math.max(b[0] - eye.x, 0, eye.x - b[2]), Math.max(b[1] - eye.z, 0, eye.z - b[3])); }
   update(eye, zoom = 1) {
     if (!this.open) { this.prepare(); return; }
     const reach = REACH * Math.min(2, zoom); if (!this.asked.size) for (const n of sheetsNear(eye.x, eye.z, reach)) if (this.names.has(n) && !this.held.has(n) && !this.bad.has(n)) { this.ask(n); break; }
     for (const [n, s] of this.held) if (this.gap(n, eye) > reach * KEEP) this.leave(n, s); this.send(PORTION); this.blend();
   }
-  ask(n) { this.asked.add(n); return load(`sheets/${n}/ground.bin`, 'sheet', { args: this.hand.of(n) }).then(d => { this.asked.delete(n); if (this.held.has(n)) return; const box = boxOf(n), lay = Object.assign(Object.create(Lay.prototype), d.lay, { stamp: null, now: 0, y: 0, k: 255 }), nv = d.position.length / 3; this.held.set(n, { name: n, box, lay, say: d.say, h: this.pages.hold(nv, d.index.length, d.ball, d), todo: ['position', 'normal', 'aG', 'aT', 'index'].map(k => [k, d[k], 0]), state: 'coming' }); }, e => { this.asked.delete(n); this.bad.add(n); console.error('[sf] streets of', n, e.message); }); }
+  ask(n) { this.asked.add(n); return load(`sheets/${n}/ground.bin`, 'sheet', { args: this.hand.of(n) }).then(d => { this.asked.delete(n); if (this.held.has(n)) return; const box = boxOf(n), lay = Object.assign(Object.create(Lay.prototype), d.lay, { stamp: null, now: 0, y: 0, k: 255 }), nv = d.position.length / 3; this.held.set(n, { name: n, box, lay, say: d.say, h: this.pages.hold(nv, d.index.length, d.ball, d), todo: ['position', 'normal', 'aG', 'aT', 'index'].map(k => [k, d[k], 0]), yard: this.yards.hold(n, d.yard) ?? [], fence: this.fences.hold(n, this.yards.of.get(n), d.fences), state: 'coming' }); }, e => { this.asked.delete(n); this.bad.add(n); console.error('[sf] streets of', n, e.message); }); }
   // A portion of what has arrived goes to the graphics card.
-  send(room) { for (const s of this.held.values()) { while (s.state === 'coming' && s.todo.length) { const t = s.todo[0], [k, a, from] = t, n = Math.min(a.length - from, Math.floor(room / a.BYTES_PER_ELEMENT)); if (n < 1) return; this.pages.fill(s.h, k, from, a.subarray(from, from + n)); room -= n * a.BYTES_PER_ELEMENT; if ((t[2] += n) >= a.length) s.todo.shift(); } if (s.state === 'coming') { s.state = 'here'; this.pages.open(s.h); this.here.push(s); this.onChange?.(s, true); } } }
+  send(room) { for (const s of this.held.values()) { while (s.state === 'coming' && s.todo.length) { const t = s.todo[0], [k, a, from] = t, n = Math.min(a.length - from, Math.floor(room / a.BYTES_PER_ELEMENT)); if (n < 1) return; this.pages.fill(s.h, k, from, a.subarray(from, from + n)); room -= n * a.BYTES_PER_ELEMENT; if ((t[2] += n) >= a.length) s.todo.shift(); } if (s.state === 'coming' && s.yard.length) { room = this.yards.send(s.yard, room); if (s.yard.length) return; } if (s.state === 'coming' && s.fence.length) { room = this.fences.send(s.fence, room); if (s.fence.length) return; } if (s.state === 'coming') { s.state = 'here'; this.yards.show(s.name, true); this.pages.open(s.h); this.here.push(s); this.onChange?.(s, true); } } }
   // For comparing pictures: with the streets, or with the plain ground in their place.
   set hidden(v) { this.off = v; for (const q of this.pages?.list ?? []) q.tiles.visible = !v; this.blend(); }
-  blend() { for (const s of this.held.values()) if (s.state !== 'coming') this.terrain.cover(s.name, this.off ? 0 : this.pages.shown(s.h)); for (const s of this.gone ?? []) this.terrain.cover(s.name, this.pages.shown(s.h)); if (this.gone?.size) for (const s of this.gone) if (this.pages.shown(s.h) === 0) { this.gone.delete(s); this.terrain.cover(s.name, 0); } }
+  blend() { for (const s of this.held.values()) if (s.state !== 'coming') this.cover(s, this.off ? 0 : this.pages.shown(s.h)); for (const s of this.gone ?? []) if (!this.held.has(s.name)) this.cover(s, this.pages.shown(s.h)); if (this.gone?.size) for (const s of this.gone) if (this.pages.shown(s.h) === 0) { this.gone.delete(s); this.terrain.cover(s.name, 0); if (!this.held.has(s.name)) { this.yards.drop(s.name); this.fences.drop(s.name); } } }
+  cover(s, f) { this.terrain.cover(s.name, f); this.fences.show(s.name, f); }
   leave(n, s) { if (s.state === 'coming' || this.pages.shown(s.h) < 1) return; this.held.delete(n); this.here.splice(this.here.indexOf(s), 1); (this.gone ??= new Set()).add(s); this.pages.drop(s.h); this.onChange?.(s, false); }
   // Everything near, right now: for still pictures.
   async settle(eye, zoom = 1) { await this.prepare(); const reach = REACH * Math.min(2, zoom); await Promise.all(sheetsNear(eye.x, eye.z, reach).filter(n => this.names.has(n) && !this.held.has(n) && !this.bad.has(n)).map(n => this.ask(n))); this.send(1e12); this.engine.finish(); this.blend(); }
