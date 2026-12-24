@@ -1,0 +1,34 @@
+// Every file that comes whole from a public server: address, licence, and where it lands under data/raw/. Nothing here needs an account, a key or a click on terms.
+//   node tools/data/downloads.mjs list                 what there is and what is on disk
+//   node tools/data/downloads.mjs get [group ...]      fetch what is missing (groups: jobs, census, microdata, time, travel, transit, schools, weather)
+//   node tools/data/downloads.mjs get transit --fresh  fetch again
+// Each download leaves a line in data/raw/downloads.json: address, size, day, and the server's own date of the file.
+import fs from 'node:fs'; import path from 'node:path'; import { Readable } from 'node:stream'; import { pipeline } from 'node:stream/promises'; import { fileURLToPath } from 'node:url';
+import { RAW, pool } from './lib.mjs';
+const US = 'public domain (work of the United States government)', LODES = 'https://lehd.ces.census.gov/data/lodes/LODES8/ca/', PUMS = 'https://www2.census.gov/programs-surveys/acs/data/pums/2024/5-Year/', ATUS = 'https://www.bls.gov/tus/datafiles/';
+const F = (group, file, url, licence = US) => ({ group, file, url, licence });
+export const FILES = [
+  F('jobs', 'lodes/ca_od_main_JT00_2024.csv.gz', LODES + 'od/ca_od_main_JT00_2024.csv.gz'), F('jobs', 'lodes/ca_od_aux_JT00_2024.csv.gz', LODES + 'od/ca_od_aux_JT00_2024.csv.gz'),
+  F('jobs', 'lodes/ca_wac_S000_JT00_2024.csv.gz', LODES + 'wac/ca_wac_S000_JT00_2024.csv.gz'), F('jobs', 'lodes/ca_rac_S000_JT00_2024.csv.gz', LODES + 'rac/ca_rac_S000_JT00_2024.csv.gz'), F('jobs', 'lodes/ca_xwalk.csv.gz', LODES + 'ca_xwalk.csv.gz'),
+  F('census', 'census/ca2020.dhc.zip', 'https://www2.census.gov/programs-surveys/decennial/2020/data/demographic-and-housing-characteristics-file/California/ca2020.dhc.zip'),
+  F('microdata', 'pums/csv_pca.zip', PUMS + 'csv_pca.zip'), F('microdata', 'pums/csv_hca.zip', PUMS + 'csv_hca.zip'), F('microdata', 'pums/dictionary.csv', 'https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/PUMS_Data_Dictionary_2020-2024.csv'),
+  ...['resp', 'rost', 'act', 'sum', 'who', 'cps'].map(k => F('time', `atus/atus${k}-2025.zip`, `${ATUS}atus${k}-2025.zip`)), ...['resp', 'rost', 'act', 'sum', 'who', 'cps'].map(k => F('time', `atus/atus${k}-2024.zip`, `${ATUS}atus${k}-2024.zip`)), ...['resp', 'rost', 'act', 'sum', 'who', 'cps'].map(k => F('time', `atus/atus${k}-2023.zip`, `${ATUS}atus${k}-2023.zip`)),
+  F('travel', 'nhts/2017.zip', 'https://nhts.ornl.gov/assets/2016/download/csv.zip'), F('travel', 'nhts/2022.zip', 'https://nhts.ornl.gov/assets/2022/download/csv.zip'),
+];
+const LOG = path.join(RAW, 'downloads.json'), log = () => fs.existsSync(LOG) ? JSON.parse(fs.readFileSync(LOG, 'utf8')) : {};
+export const received = file => log()[file] ?? null;
+// Straight to disk, so that a gigabyte never sits in memory; a broken transfer leaves only a .part file behind.
+export async function fetchFile({ file, url, licence }, fresh = false) {
+  const to = path.join(RAW, file); if (!fresh && fs.existsSync(to) && fs.statSync(to).size > 0) return 'on disk';
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  for (let t = 1; ; t++) try {
+    const r = await fetch(url, { headers: { 'user-agent': 'data-fetch/1.0', accept: '*/*' }, signal: AbortSignal.timeout(1800000) }); if (!r.ok) throw new Error('HTTP ' + r.status); if (/text\/html/.test(r.headers.get('content-type') || '') && !/\.html?$/.test(file)) throw new Error('a web page came instead of the file');
+    await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(to + '.part')); const size = fs.statSync(to + '.part').size, want = +r.headers.get('content-length'); if (want && !r.headers.get('content-encoding') && want !== size) throw new Error(`${size} of ${want} bytes`);
+    fs.renameSync(to + '.part', to); const l = log(); l[file] = { url: r.url === url ? url : url + ' -> ' + r.url, licence, size, day: new Date().toISOString().slice(0, 10), changed: r.headers.get('last-modified') ? new Date(r.headers.get('last-modified')).toISOString().slice(0, 10) : null }; fs.writeFileSync(LOG, JSON.stringify(l, null, 1)); return (size / 1e6).toFixed(1) + ' MB';
+  } catch (e) { if (t >= 4) return `failed: ${e.message}`; await new Promise(q => setTimeout(q, 2000 * t * t)); }
+}
+if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+  const [what, ...rest] = process.argv.slice(2), fresh = rest.includes('--fresh'), groups = rest.filter(a => !a.startsWith('--')), some = FILES.filter(f => !groups.length || groups.includes(f.group));
+  if (what === 'get') { let bad = 0; await pool(some, 4, async f => { const s = await fetchFile(f, fresh); if (/^failed/.test(s)) bad++; console.log(f.file.padEnd(40), s); }); process.exitCode = bad ? 1 : 0; }
+  else for (const f of some) { const r = received(f.file), p = path.join(RAW, f.file); console.log(f.group.padEnd(10), f.file.padEnd(38), fs.existsSync(p) ? (fs.statSync(p).size / 1e6).toFixed(1).padStart(8) + ' MB  ' + (r?.changed ?? '') : '       missing'); }
+}

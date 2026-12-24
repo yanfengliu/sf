@@ -1,6 +1,7 @@
 // USGS terrain (3DEP) and aerial imagery (NAIP), both public domain, resampled onto local-frame grids.
 import path from 'node:path'; import fs from 'node:fs'; import sharp from 'sharp';
 import { cached, get, pool, ORIGIN, RAW, WORK } from './lib.mjs';
+import { boxOf } from '../../src/world/sheets.js';
 const DEM = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage';
 const NAIP = 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage';
 // name: [x0, z0, x1, z1, metresPerPixel, tilePixels]
@@ -23,6 +24,8 @@ function floatTiff(b) {
   return { data: Buffer.from(out.buffer), info: { width: W, height: H, channels: 1 } };
 }
 const only = process.argv.slice(2);
+// One sheet of the map (src/world/sheets.js): dem_K3 is its terrain, a metre a pixel and ten metres beyond its edges; naip_K3 and nir_K3 the pictures from above.
+for (const n of only) { const m = /^(dem|naip|nir)_([A-O]\d+)$/.exec(n); if (!m || jobs[n]) continue; const [x0, z0, x1, z1] = boxOf(m[2]), M = 10; jobs[n] = m[1] === 'dem' ? [DEM, x0 - M, z0 - M, x1 + M, z1 + M, 1, 1400] : [NAIP, x0, z0, x1, z1, 0.4, 1650, m[1] === 'nir' ? '3,0,1' : '0,1,2']; }
 fs.mkdirSync(path.join(WORK, 'raster'), { recursive: true });
 // The service drops connections under load: one layer at a time, three requests in flight, patient retries.
 for (const [k, [svc, x0, z0, x1, z1, res, tp, bands = '0,1,2']] of Object.entries(jobs).filter(([k]) => !only.length || only.includes(k))) {
