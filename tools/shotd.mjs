@@ -3,6 +3,7 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 const PORT = +(process.env.SF_PORT || 5219), URL_ = process.env.SF_URL || 'http://localhost:5211/?still=1';
 const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--force-device-scale-factor=1', '--disable-frame-rate-limit'] });
 let page, log = [], where = URL_, quiet, busy = 0; const IDLE = +(process.env.SF_IDLE || 0) * 60000; // minutes after which an unused page closes and frees the graphics card
+if (process.env.SF_PARENT) setInterval(() => { try { process.kill(+process.env.SF_PARENT, 0); } catch { process.exit(); } }, 3000); // never outlives the test page it belongs to
 async function open(w = 1600, h = 900) {
   if (page) await page.close(); log = []; page = await browser.newPage({ viewport: { width: w, height: h } }); page.setDefaultTimeout(180000);
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning' || /^\[sf\]/.test(m.text())) log.push(m.type() + ': ' + m.text().slice(0, 1800)); }); page.on('pageerror', e => log.push('pageerror: ' + (e.stack || e.message).slice(0, 1500)));
