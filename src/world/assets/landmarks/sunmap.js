@@ -14,7 +14,7 @@ export class SunMap {
   alias(ref, dx, dy, dz) { const id = this.tiles.length + 1; if (id >= TILES) throw new Error('landmark sun tiles used up'); this.tiles.push({ id, ref, d: new THREE.Vector3(dx, dy, dz) }); this.last.set(0, 0, 0); return id; }
   cast(id, geo, mat = structure().shadow) { const m = new THREE.Mesh(geo, mat); m.matrixAutoUpdate = false; m.frustumCulled = false; this.tiles[id - 1].scene.add(m); this.last.set(0, 0, 0); }
   update() {
-    const L = this.e.sky.sun; if (L.y < 0.01) { for (const t of this.tiles) sunU.uLmP.value[t.id].w = 0; this.last.set(0, 0, 0); return; } if (this.last.distanceToSquared(L) > 1.6e-5) { this.last.copy(L); this.queue = this.tiles.slice(); } if (!this.queue.length) return;
+    const L = this.e.sky.sun; if (!this.made) { this.made = true; this.e.r.initRenderTarget(this.rt); } /* a page opened at night never draws into it, and a picture nobody has made cannot be read */ if (L.y < 0.01) { for (const t of this.tiles) sunU.uLmP.value[t.id].w = 0; this.last.set(0, 0, 0); return; } if (this.last.distanceToSquared(L) > 1.6e-5) { this.last.copy(L); this.queue = this.tiles.slice(); } if (!this.queue.length) return;
     const r = this.e.r, ac = r.autoClear; r.autoClear = false; const s = L.clone().normalize(), X = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), s).normalize(), Y = new THREE.Vector3().crossVectors(s, X), cell = Math.floor(this.size / this.grid);
     for (const t of this.queue) {
       if (t.ref) { const a = sunU.uLm.value[t.ref], b = sunU.uLm.value[t.id].copy(a), e = b.elements, d = t.d; for (let r = 0; r < 3; r++) e[12 + r] -= e[r] * d.x + e[4 + r] * d.y + e[8 + r] * d.z; sunU.uLmP.value[t.id].copy(sunU.uLmP.value[t.ref]); continue; }
