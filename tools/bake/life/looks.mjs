@@ -1,0 +1,32 @@
+// Which of the 49 bodies (src/world/assets/folk) somebody has on the page, and how tall they are. There are far fewer bodies than people, so many share one; the choice goes by sex, age, where the family comes from and what is done that day.
+//   const L = new Looks(W, ids)          ids: the names of the bodies in the order of cast.bin
+//   L.of(q, dress)  → number of the body  q: { key, sex: 1 male | 2 female, age, origin (a name of origins.js), trade (a group of trades.js), visitor }      dress: 'work' 'sport' or ''
+//   L.tall(q)       → factor for the height of that body
+import { roll } from '../../../src/life/rand.js';
+// name: age it passes for (from, to), whom it suits, what it wears. Families: e Europe, a East Asia, s South Asia and the Middle East, l Latin America, b Africa and the Caribbean. A small letter after a slash: possible as well.
+const BODIES = {
+  Female_Adult_01: [20, 38, 'e', 'light'], Female_Adult_02: [30, 60, 'el', 'smart'], Female_Adult_03: [17, 38, 'a', 'light'], Female_Adult_04: [22, 42, 'e', 'warm'], Female_Adult_05: [28, 58, 'eal', 'smart'], Female_Adult_06: [20, 70, 'v', 'plain'], Female_Adult_07: [22, 44, 'el', 'warm'], Female_Adult_08: [16, 36, 'als', 'light'], Female_Adult_09: [38, 85, 'el', 'plain'], Female_Adult_11: [22, 48, 'lsb', 'smart'],
+  Female_Adult_12: [13, 30, 'a', 'street'], Female_Adult_13: [24, 52, 'e', 'light'], Female_Adult_14: [28, 75, 'eal', 'plain'], Female_Adult_15: [24, 46, 'e', 'smart'], Female_Adult_17: [16, 40, 'e', 'light'], Female_Party_02: [18, 40, 'bl', 'light'], Business_Female_01: [24, 60, 'b', 'office'], Business_Female_02: [48, 99, 'eals', 'smart'], Business_Female_04: [24, 50, 'elsa', 'office'], Sports_Female_02: [16, 45, 'al', 'sport'],
+  Male_Adult_01: [16, 34, 'e', 'shorts'], Male_Adult_02: [22, 48, 'elas', 'plain'], Male_Adult_03: [54, 99, 'eals', 'smart'], Male_Adult_04: [16, 40, 'b', 'street'], Male_Adult_05: [48, 90, 'els', 'work'], Male_Adult_06: [18, 40, 'e', 'light'], Male_Adult_07: [24, 48, 'els', 'smart'], Male_Adult_08: [22, 50, 'e', 'office'], Male_Adult_09: [18, 44, 'al', 'light'], Male_Adult_10: [16, 48, 'a', 'sport'], Male_Adult_11: [20, 44, 'e', 'plain'],
+  Male_Adult_12: [22, 60, 'b', 'warm'], Male_Adult_13: [38, 70, 'e', 'plain'], Male_Adult_14: [44, 85, 'ela', 'plain'], Male_Adult_16: [15, 32, 'e', 'light'], Male_Adult_17: [18, 48, 's', 'street'], Male_Adult_18: [14, 38, 'b', 'street'], Male_Adult_20: [18, 44, 'els', 'street'], Business_Male_02: [22, 60, 'a', 'office'], Business_Male_04: [38, 72, 'eb', 'smart'], Business_Male_06: [20, 48, 'als', 'office'], Business_Male_07: [54, 99, 'e', 'office'],
+  Delivery_Male_01: [20, 55, 'sbl', 'work'], Sports_Male_04: [16, 46, 'els', 'sport'], Wood_Male_01: [24, 70, 'lbs', 'work'], Female_Child_01: [4, 12, 'e', 'child'], Female_Child_02: [5, 13, 'v', 'child'], Male_Child_01: [4, 13, 'eals', 'child'], Male_Child_02: [4, 13, 'bls', 'child'],
+};
+const FAMILY = { chinese: 'a', mandarin: 'a', filipino: 'a', vietnamese: 'a', korean: 'a', japanese: 'a', southeast: 'a', pacific: 'a', indian: 's', mideast: 's', mexican: 'l', central: 'l', latin: 'l', brazilian: 'l', black: 'b', african: 'b', american: 'e', russian: 'e', italian: 'e', irish: 'e', french: 'e', german: 'e', british: 'e', east: 'e' };
+const OFFICE = new Set(['boss', 'money', 'desk', 'law', 'sales', 'office']), ROUGH = new Set(['build', 'fix', 'make', 'haul', 'drive', 'post', 'garden', 'sea']), CASUAL = new Set(['code', 'engineer', 'lab', 'art', 'books', 'teach']);
+// Metres without shoes, by family: men, women at 30; the survey of the country's health says about 1.76 and 1.62, people from Asia and Latin America are some centimetres shorter. Older people are shorter too.
+const TALL = { e: [1.78, 1.645], a: [1.715, 1.59], s: [1.725, 1.585], l: [1.70, 1.575], b: [1.77, 1.635] }, GROWN = [[3, 0.95], [5, 1.09], [7, 1.22], [9, 1.33], [11, 1.44], [13, 1.57], [15, 1.66]];
+export const family = origin => FAMILY[origin] ?? 'e';
+export class Looks {
+  constructor(seed, ids, heights) { this.seed = seed; this.ids = ids; this.H = heights; this.list = ids.map((id, i) => { const b = BODIES[id]; if (!b) throw new Error('looks.mjs does not know the body ' + id); return { i, sex: /Female/.test(id) ? 2 : 1, from: b[0], to: b[1], fits: b[2], wears: b[3] }; }); }
+  of(q, dress = '') {
+    const f = family(q.origin), u = k => roll(this.seed, 'looks ' + k, q.key), veil = q.sex === 2 && (q.origin === 'mideast' && u('veil') < 0.3 || (q.origin === 'indian' || q.origin === 'african' || q.origin === 'southeast') && u('veil') < 0.05), age = Math.max(4, q.age); let best = -1, top = -Infinity;
+    for (const b of this.list) {
+      if (b.sex !== q.sex || (b.fits === 'v') !== veil && !(b.fits === 'v' && veil)) continue; const child = b.wears === 'child'; if (child !== age < 13) continue; const off = Math.max(0, b.from - age, age - b.to); let v = -off * 0.12 - (b.fits.includes(f) || b.fits === 'v' ? 0 : 1.6);
+      if (dress === 'sport') v += b.wears === 'sport' ? 2.4 : b.wears === 'shorts' || b.wears === 'light' ? 0.7 : b.wears === 'office' || b.wears === 'smart' ? -2 : 0; else if (dress === 'work') v += OFFICE.has(q.trade) ? b.wears === 'office' ? 0.9 : b.wears === 'smart' ? 0.7 : b.wears === 'sport' || b.wears === 'shorts' ? -1.5 : 0 : ROUGH.has(q.trade) ? b.wears === 'work' ? 1.5 : b.wears === 'office' || b.wears === 'smart' ? -1.6 : 0 : CASUAL.has(q.trade) ? b.wears === 'office' ? -0.6 : 0 : b.wears === 'office' ? -0.8 : 0;
+      else v += b.wears === 'office' ? -1.5 : b.wears === 'sport' ? -0.6 : b.wears === 'work' ? -0.4 : q.visitor && (b.wears === 'light' || b.wears === 'shorts') ? 0.35 : 0;
+      v += 1.5 * roll(this.seed, 'wears', q.key, b.i + (dress === 'work' ? 64 : dress === 'sport' ? 128 : 0)); if (v > top) { top = v; best = b.i; }
+    } return best;
+  }
+  // The bodies stand as tall as they were made; everybody gets a height of their own.
+  tall(q, i) { const f = TALL[family(q.origin)], u = roll(this.seed, 'tall', q.key) + roll(this.seed, 'taller', q.key) - 1, a = q.age; let h = f[q.sex - 1] * (1 - Math.max(0, a - 45) * 0.0007) + u * 0.15; if (a < 16) { let k = 0; while (k < GROWN.length - 1 && GROWN[k + 1][0] <= a) k++; const [a0, h0] = GROWN[k], [a1, h1] = GROWN[Math.min(GROWN.length - 1, k + 1)]; h = Math.min(h, (a1 > a0 ? h0 + (h1 - h0) * Math.max(0, a - a0) / (a1 - a0) : h0) * (1 + u * 0.09)); } return (h + 0.045) / this.H[i]; } // shoes and hair
+}

@@ -1,7 +1,7 @@
 // Every cent moves from one account to another, so the sum over all accounts never changes.
 //   of(p) → account of whoever pays for p      place(i) → account of a shop      pay(from, to, cents, what)      spend(p, t, to, cents, what, at) → the same out of the purse of p, with a line in their book
 //   price(S, p, q, k, n) → what a visit costs before tax      sale(S, p, q, k, s, n)      settle(S) → once the day is over: wages, pensions, rents, booked for the day they belong to although they are paid once or twice a month
-import { act, ACTS, ACT, F } from './acts.js'; import { AT } from './world.js'; import { ROLES } from './roles.js'; import { roll } from './rand.js'; import { USUAL } from './stock.js'; import { KINDS } from './kinds.js';
+import { tradeOf } from './trades.js'; import { act, ACTS, ACT, F } from './acts.js'; import { AT } from './world.js'; import { ROLES } from './roles.js'; import { roll } from './rand.js'; import { USUAL } from './stock.js'; import { KINDS } from './kinds.js';
 const TAXED = new Set(['meal', 'coffee', 'drink', 'drinks', 'ice', 'souvenir', 'clothes', 'things', 'sweets', 'show', 'fuel', 'hire', 'sport']), TAX = 0.08625, SPECIAL = ['CITY', 'CAB', 'OUTSIDE', 'BANK', 'LANDLORDS', 'SUPPLIERS', 'TAXES', 'FUNDS', 'muni', 'bart', 'caltrain', 'goldengate', 'samtrans', 'actransit', 'ferry', 'othertransit'];
 // What insurers and public programs add to what somebody pays at the counter themselves, in dollars a visit (an assumption; a third of the customers of a pharmacy pick up a prescription).
 const INSURED = { clinic: 190, dental: 170, physio: 130, hospital: 900, pharmacy: 95 };
@@ -10,6 +10,8 @@ const HEADS = new Set(['meal', 'coffee', 'drink', 'ice', 'show']), CIVIC = new S
 const RENT = 0.08, RUN = 0.09, PART = { grocery: [0.03, 0.06], pharmacy: [0.04, 0.05], corner: [0.07, 0.06], liquor: [0.06, 0.05] };
 // A night in dollars before tax, for a middling house: the average paid in the city in June 2026 was 264.
 const NIGHT = { hotel: 225, motel: 160, hostel: 75 };
+// Dollars an hour that are usual around the bay, by the groups of trades.js: near the medians of the federal wage survey for the San Francisco area, as remembered; what people told the census is kept within 0.6 and 2.4 times of it (the survey's highest wages stand for whole groups of people).
+const PAID = { boss: 82, money: 55, desk: 52, code: 78, engineer: 60, lab: 48, help: 34, faith: 34, law: 85, teach: 42, books: 36, art: 42, medic: 62, rescue: 52, guard: 34, kitchen: 23, serve: 21, clean: 24, garden: 26, salon: 24, fun: 22, care: 20, shop: 22, sales: 40, office: 29, post: 30, build: 42, fix: 38, make: 26, drive: 30, sea: 36, haul: 23, army: 38 };
 export class Money {
   constructor(W, n) { this.W = W; this.H0 = 0; this.P0 = W.nHomes; this.N0 = this.P0 + W.nPlaces; const S = this.S0 = this.N0 + n; this.bal = new Float64Array(S + SPECIAL.length); SPECIAL.forEach((s, i) => { this[s] = S + i; }); this.totals = {}; this.count = {}; this.payer = null; this.books = new Map(); this.shops = new Map(); this.settled = false; }
   of(p) { const h = p < this.W.nPeople ? this.W.homeOf[p] : -1; return h >= 0 ? this.H0 + h : this.N0 + (this.payer?.(p) ?? p); }
@@ -30,7 +32,7 @@ export class Money {
     if (tip && q.crew) { let server = -1, top = -1; for (const w of q.crew) { const d = roll(W.seed, 'serves', w, p); if (S.K.duty(w, S.day)?.role === role && d > top) { top = d; server = w; } } if (server >= 0) { const g = Math.round(c * tip * (0.6 + roll(W.seed, 'tips', p) * 0.7)); this.pay(from, this.of(server), g, 'tips'); this.note(server, s, 'tips', -g, q.i); all += g; } } this.note(p, s, sells, all, q.i); const more = INSURED[q.kind]; if (more && (q.kind !== 'pharmacy' || roll(W.seed, 'prescription', p, S.day) < 0.35)) { const g = Math.round(more * 100 * (0.6 + 0.8 * roll(W.seed, 'the bill', p, S.day))); this.pay(this.FUNDS, this.place(q.i), g, 'insurers'); q.sold += g; }
   }
   // Dollars an hour: what the census says about this person's year, for a post within what such posts pay in the city.
-  wage(p, role, day) { const W = this.W, y = W.get(p, 'wage'), h = W.get(p, 'hours') || 38, least = day < 182 ? 19.18 : 19.61, usual = ROLES[role]?.pay, own = y > 0 ? y / (50 * h) : 0; return Math.max(least, usual ? Math.min(usual * 1.7, Math.max(usual * 0.85, own || usual)) : Math.min(own || 28, 450)); }
+  wage(p, role, day) { const W = this.W, y = W.get(p, 'wage'), h = W.get(p, 'hours') || 38, least = day < 182 ? 19.18 : 19.61, usual = ROLES[role]?.pay, trade = PAID[tradeOf(W.get(p, 'occ')).group] ?? 30, told = y > 0 ? y / (50 * h) : 0, young = W.age(p) < 28, own = told ? Math.min(trade * (young ? 1.35 : 2.4), Math.max(trade * (young ? 0.5 : 0.6), told)) : 0; return Math.max(least, usual ? Math.min(usual * 1.7, Math.max(usual * 0.85, own || usual)) : Math.min(own || 28, 450)); }
   settle(S) {
     if (this.settled) return; this.settled = true; S.stock?.close(); const W = this.W, K = S.K, day = S.day, homes = new Set(), sum = W.homeRec;
     for (const p of S.people) {

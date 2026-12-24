@@ -46,4 +46,4 @@ const F = new Map(FIRM); export const firmOf = i => F.get(i) ?? RANGES.find(([a,
 // Sector of the jobs count (0 to 19, CNS01 to CNS20) of an industry.
 const S = [[170, 290], [370, 490], [570, 690], [770, 770], [1070, 3990], [4070, 4590], [4670, 5791], [6070, 6390], [6470, 6781], [6870, 6992], [7071, 7190], [7270, 7490], [7570, 7570], [7580, 7790], [7860, 7890], [7970, 8470], [8561, 8590], [8660, 8690], [8770, 9290], [9370, 9590]];
 export const sectorOf = i => S.findIndex(([a, b]) => i >= a && i <= b);
-export const a = w => (/^[aeiou]/i.test(w) && !/^(uni|one|eu)/i.test(w) || /^(HR|MRI|X-ray|hour)/.test(w) ? 'an ' : 'a ') + w;
+export const a = w => (/^[aeiou]/i.test(w) && !/^(uni|one|eu|uti|use)/i.test(w) || /^(HR|MRI|X-ray|hour)/.test(w) ? 'an ' : 'a ') + w;

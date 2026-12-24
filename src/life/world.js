@@ -1,6 +1,6 @@
 // The city as the simulation sees it: people, homes, places, ways between them. Opened from the files of tools/bake/life; nothing in here changes during a day.
 //   A place where one can be has one number, a "loc": a row of places, a home, a hall (dormitory, nursing home), a gate to the outside, a building where work is done, or somewhere out of town.
-import { unpack } from '../world/pack.js'; import { Walk, Drive } from './net.js'; import { Transit } from './transit.js'; import { KINDS, WARE } from './kinds.js'; import { hash, roll } from './rand.js'; import { nameOf, ORIGIN } from './origins.js'; import { GATES, TOWN, townOf } from './gates.js'; import { slow } from './lines.js'; import { roster } from './roster.js'; import { NEED } from './needs.js'; import { tradeOf } from './trades.js';
+import { unpack } from '../world/pack.js'; import { Walk, Drive } from './net.js'; import { Transit } from './transit.js'; import { KINDS, WARE } from './kinds.js'; import { hash, roll } from './rand.js'; import { nameOf, ORIGIN } from './origins.js'; import { GATES, TOWN, townOf } from './gates.js'; import { slow, bridge } from './lines.js'; import { roster } from './roster.js'; import { NEED } from './needs.js'; import { tradeOf } from './trades.js';
 export const AT = { HOME: 1e5, HALL: 5e5, GATE: 6e5, SITE: 7e5, STOP: 8.8e5, AWAY: 9e5, FAR: 900999, ROOM: 2e6 }; // where each kind of loc begins; AWAY + number in TOWN, FAR: beyond them; ROOM + place * 1024 + number: a hotel room
 export const locKind = l => l < AT.HOME ? 'place' : l < AT.HALL ? 'home' : l < AT.GATE ? 'hall' : l < AT.SITE ? 'gate' : l < AT.STOP ? 'site' : l < AT.AWAY ? 'stop' : l < AT.ROOM ? 'away' : 'room';
 export const homeLoc = h => AT.HOME + h, roomLoc = (place, n) => AT.ROOM + place * 1024 + n, roomPlace = l => Math.floor((l - AT.ROOM) / 1024);
@@ -45,6 +45,8 @@ export class World {
   kind(i) { return this.kinds[this.place.pkind[i]]; }
   hours(i) { return this.place.hours[this.place.phours[i]]; }
   placeName(i) { return this.names[this.place.pname[i]]; }
+  // The kind of hall. The census counts crews that live on their boats together with shelters; those at the Wharf are boats.
+  hallKind(i) { const k = this.halls.kinds[this.halls.hallkind[i]]; if (k !== 'shelter') return k; const [x, z] = this.xz(AT.HALL + i); return x > -420 && x < 620 && z < -590 ? 'boat' : k; }
   ware(i) { return WARE[this.place.pware?.[i] ?? 0]; } // what a general shop sells: books, tools, ... or '' when nobody knows
   roster(i) { let r = this.rosters.get(i); if (!r) this.rosters.set(i, r = roster({ id: i, kind: this.kind(i), hours: this.hours(i), size: this.place.psize[i] })); return r; }
   seats(i) { return this.place.pseats[i] || Math.max(1, Math.round((KINDS[this.kind(i)].seats ?? 20) * this.place.psize[i])); }
@@ -63,10 +65,15 @@ export class World {
   byBus(a, b, t, weight) { if (a === AT.FAR || b === AT.FAR) return null; return this.transit.best(this.spot(a), this.spot(b), (240 + t / 60) % 1440, weight); }
   junction(l) { let j = this.junctions.get(l); if (j === undefined) { const [x, z] = this.xz(l), e = this.drive.near(x, z, null, 500); if (!e) j = -1; else { const a = this.drive.a[e.edge], b = this.drive.b[e.edge]; j = Math.hypot(this.drive.xz[a * 2] - x, this.drive.xz[a * 2 + 1] - z) < Math.hypot(this.drive.xz[b * 2] - x, this.drive.xz[b * 2 + 1] - z) ? a : b; } this.junctions.set(l, j); } return j; }
   // Seconds at the wheel. From and to other towns: over the bridge or road that suits, which gate(a, b) names.
-  byCar(a, b, t) { const min = 240 + t / 60, A = a >= AT.AWAY && a < AT.ROOM, B = b >= AT.AWAY && b < AT.ROOM; if (A && B) return a === b ? 600 : a === AT.FAR || b === AT.FAR ? 5400 : (TOWN[a - AT.AWAY].minutes + TOWN[b - AT.AWAY].minutes) * 50; if (A || B) { const g = this.gate(A ? a : b, A ? b : a), far = (A ? a : b) === AT.FAR ? 75 : TOWN[(A ? a : b) - AT.AWAY].minutes; return g < 0 ? Infinity : far * 60 * Math.max(0.95, slow(min) ** 1.6) + this.#drive(this.junction(AT.GATE + g), this.junction(A ? b : a), min); } return this.#drive(this.junction(a), this.junction(b), min); }
+  byCar(a, b, t) { const min = 240 + t / 60, A = a >= AT.AWAY && a < AT.ROOM, B = b >= AT.AWAY && b < AT.ROOM; if (A && B) return a === b ? 600 : a === AT.FAR || b === AT.FAR ? 5400 : (TOWN[a - AT.AWAY].minutes + TOWN[b - AT.AWAY].minutes) * 50; if (A || B) { const g = this.gate(A ? a : b, A ? b : a), far = (A ? a : b) === AT.FAR ? 75 : TOWN[(A ? a : b) - AT.AWAY].minutes; return g < 0 ? Infinity : far * 60 * Math.max(0.95, slow(min) ** 1.6) + bridge(TOWN[(A ? a : b) - AT.AWAY]?.county, B, this.free, min) + this.#drive(this.junction(AT.GATE + g), this.junction(A ? b : a), min); } return this.#drive(this.junction(a), this.junction(b), min); }
   #drive(s, e, min) { return s < 0 || e < 0 ? Infinity : this.drive.time(s, e) * 1.18 * slow(min) + 40; }
   gate(away, loc) { const county = away === AT.FAR ? 81 : TOWN[away - AT.AWAY].county, j = this.junction(loc); let best = Infinity, r = -1; for (let i = 0; i < this.gates.length; i++) { const g = this.gates[i]; if (g.way !== 'car' || !g.from.includes(county)) continue; const d = this.drive.time(this.junction(AT.GATE + i), j); if (d < best) { best = d; r = i; } } return r; }
   // How hard it is to find a free space along the curb around a place: seconds of circling on average. Dense blocks with shops are worst, late evenings on the hills too.
+  // Cents for having left a car at l from t0 to t1: garages downtown and at the Wharf, meters in the shopping streets from nine to six except on Sundays, nothing among the houses. u: the luck of whoever parks (a space at work, a street without meters).
+  parkFee(l, t0, t1, sunday, u) {
+    const [x, z] = this.xz(l), h = Math.max(0.5, (t1 - t0) / 3600), down = Math.hypot(x - 1500, z - 1500), wharf = x > -250 && x < 900 && z < -560; if (down < 1300 || wharf) return u < 0.12 && down >= 1300 ? 0 : Math.round(Math.min(down < 1300 ? 42 : 38, h > 5 && t0 < 5.6 * 3600 ? 28 : 8 * h)) * 100; if (h > 4 && down < 2600) return u < 0.35 ? 0 : 2400;
+    if (sunday || h > 4 || u > (down < 2600 ? 0.75 : 0.4)) return 0; return Math.round(Math.max(0, Math.min(t1, 14 * 3600) - Math.max(t0, 5 * 3600)) / 900) * (down < 2600 ? 100 : 70);
+  }
   parking(l, t) { const [x, z] = this.xz(l), down = Math.hypot(x - 1500, z - 1500), h = 4 + t / 3600, base = down < 1300 ? 540 : down < 2600 ? 380 : down < 4500 ? 210 : 90; return base * (h > 18.5 && h < 26 ? 1.25 : h > 9 ? 1 : 0.7); }
   chance(what, a = 0, b = 0, c = 0) { return roll(this.seed, what, a, b, c); }
   hash(what, a = 0, b = 0, c = 0) { return hash(this.seed, what, a, b, c); }
