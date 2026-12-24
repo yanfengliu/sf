@@ -23,7 +23,7 @@
     "docs/work/streets.md",
     "src/world/streets.js", "src/world/ground/**", "src/world/surfaces.js", "src/world/terrain.js", "src/world/city.js", "src/world/heights.js", "src/world/photos.js", "src/world/photos.card.js", "src/world/bay.js", "src/world/shores.js",
     "tools/bake/layout.mjs", "tools/bake/curbs.mjs", "tools/bake/setback.mjs", "tools/bake/bankwall.mjs", "tools/bake/surface.mjs", "tools/bake/streets.mjs", "tools/bake/drape.mjs", "tools/bake/ground.mjs", "tools/bake/tone.mjs",
-    "tools/bake/markings.mjs", "tools/bake/paint.mjs", "tools/bake/glyphs.mjs", "tools/bake/roads.mjs", "tools/bake/curbs-new.mjs", "tools/bake/road-widths.mjs", "tools/bake/land.mjs", "tools/bake/sheet-ground.mjs", "tools/bake/far.mjs", "tools/bake/bay.mjs", "tools/bake/photos.mjs"
+    "tools/bake/markings.mjs", "tools/bake/paint.mjs", "tools/bake/glyphs.mjs", "tools/bake/roads.mjs", "tools/bake/curbs-new.mjs", "tools/bake/road-widths.mjs", "tools/bake/land.mjs", "tools/bake/sheet-ground.mjs", "tools/bake/yards.mjs", "tools/bake/yards/**", "tools/bake/parking.mjs", "tools/bake/far.mjs", "tools/bake/bay.mjs", "tools/bake/photos.mjs"
   ],
   "freeways": ["docs/work/freeways.md", "src/world/freeways/**", "tools/bake/freeways.mjs", "tools/bake/freeways/**"],
   "buildings": ["docs/work/buildings.md", "src/world/buildings/**", "src/world/town/**", "tools/bake/buildings.mjs", "tools/bake/roofs.mjs", "tools/bake/city.mjs", "tools/bake/shops.mjs", "tools/bake/houses/**"],
