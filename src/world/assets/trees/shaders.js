@@ -92,6 +92,7 @@ void main() {
 const DITHER = /* glsl */`
 flat in float vFade; float dn(float f) { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); }
 bool faded(float n) { return vFade < 0.9999 && (vFade > 0.0 ? n > vFade : n < -vFade); }
+float lens(float d) { return smoothstep(0.30, 0.95, d); } // leaves right in front of the lens dissolve instead of flashing past
 #ifdef CAPTURE
 in vec3 vTile; flat in mat3 vTF; flat in float vTD; void clipTile() { if (abs(vTile.x) > 0.96 || abs(vTile.y) > 0.96) discard; }
 void capture(vec3 alb, vec3 n, float dz, float ao) { vec3 t = n * vTF; oA = vec4(sqrt(sat(alb)), 1.0); oB = vec4(t.xy * 0.5 + 0.5, sat((vTile.z + dz * vTD) * 0.5 + 0.5), ao); oC = vec4(0.0); }
@@ -122,7 +123,7 @@ void main() {
 #ifdef CAPTURE
   clipTile(); float n = 0.5;
 #else
-  float n = dn(uFrameNo); if (faded(n)) discard; n = fract(n * 13.7 + 0.31 + vP.x * 0.618);
+  float n = dn(uFrameNo); if (faded(n) || n > lens(distance(vWorld, uCam))) discard; n = fract(n * 13.7 + 0.31 + vP.x * 0.618);
 #endif
 #ifndef FAR
   if (vP.w > 0.5) { if (vU.w < 0.98 && n > vU.w) discard; vec3 S = normalize(vT), V = normalize(vN); float x = clamp(vU.z, -1.0, 1.0); vec3 N = normalize(S * x + V * sqrt(1.0 - x * x)); vec3 c = mix(vG.rgb, vG.rgb * vec3(0.95, 1.25, 0.6), 0.25);

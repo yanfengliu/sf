@@ -91,7 +91,7 @@ vec3 calm(vec3 N, float k) { vec3 V = normalize(uCam - vWorld); float nl = dot(N
 vec3 shy(vec3 N, float k) { vec3 V = normalize(uCam - vWorld); return normalize(mix(N, normalize(V - uSunDir * dot(V, uSunDir) + N * 0.02) - uSunDir * 0.12, k)); }
 const vec3 LIFT = vec3(2.45, 2.20, 2.2); // leaves of low plants, set by the overcast drone photograph of the crooked block: the lighting pass takes the shine off a leaf's colour first, and these leaves are photographed darker than the trees' are
 void main() {
-  float n = dn(uFrameNo); if (vFade < 0.999 && (vFade > 0.0 ? n > vFade : n < -vFade)) discard; int k = int(vUv.z + 0.5);
+  float n = dn(uFrameNo); if (vFade < 0.999 && (vFade > 0.0 ? n > vFade : n < -vFade) || n > smoothstep(0.15, 0.6, distance(vWorld, uCam))) discard; int k = int(vUv.z + 0.5);
   if (k == 0) { float g = vnoise(vec2(vUv.x * 9.0, vUv.y * 23.0 + vD.z * 40.0)); writeG(mix(uStemA, uStemB, vD.w) * (0.72 + 0.5 * g), normalize(vN), 0.78, 0.0, 0.0, 0.0, vD.x); return; }
   if (k == 6) { // the body of a clipped hedge under its sprigs. Two copies of the skin, turned and shifted against each other, so it never repeats; worn through to twigs where the data says so
     vec2 q = vUv.xy * 3.1, q2 = vec2(-q.y, q.x) * 0.91 + 0.37, qt = vUv.xy * 1.9; vec4 s1 = texture(tSkinA, q, uMipBias), s2 = texture(tSkinA, q2, uMipBias), n1 = texture(tSkinN, q, uMipBias), n2 = texture(tSkinN, q2, uMipBias); n2.xy = vec2(n2.y, 1.0 - n2.x);

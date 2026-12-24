@@ -12,10 +12,10 @@ const _c = new THREE.Vector3();
 
 export class GardenSet {
   static force = null; // draw everything at one level, to compare them
-  // casts: how many shadow cascades, from the finest on, the plants cast into.
-  constructor(lods, items, { cell = 7, fade = 0.12, shadowBias = 1, shadowFar = 900, casts = 0 } = {}) {
+  // casts: how many shadow cascades, from the finest on, the plants cast into. stay: they are there as far as so many times their radius, because a bed without them would be bare earth from afar.
+  constructor(lods, items, { cell = 7, fade = 0.12, shadowBias = 1, shadowFar = 900, casts = 0, stay = 0 } = {}) {
     const key = it => { const e = it.m.elements; return Math.floor(e[12] / cell) * 73856093 ^ Math.floor(e[14] / cell) * 19349663; }, sorted = this.items = items.map(it => [key(it), it]).sort((a, b) => a[0] - b[0]).map(x => x[1]), n = this.n = items.length, g = lods[0].geo; if (!g.boundingSphere) g.computeBoundingSphere(); const { center, radius } = g.boundingSphere, c = this.c = new Float32Array(n * 4);
-    Object.assign(this, { lods, fade, shadowBias, shadowFar, reach: casts, F: lods.map(l => l.far), far: lods.at(-1).far, tris: lods.map(l => l.geo.index.count / 3) }); sorted.forEach((it, i) => { const e = it.m.elements; _c.copy(center).applyMatrix4(it.m); c.set([_c.x, _c.y, _c.z, radius * Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]))], i * 4); });
+    Object.assign(this, { lods, fade, shadowBias, shadowFar, reach: casts, F: lods.map(l => l.far), tris: lods.map(l => l.geo.index.count / 3) }); if (stay) this.F[this.F.length - 1] = Math.max(this.F.at(-1), Math.min(4000, radius * stay)); this.far = this.F.at(-1); sorted.forEach((it, i) => { const e = it.m.elements; _c.copy(center).applyMatrix4(it.m); c.set([_c.x, _c.y, _c.z, radius * Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]))], i * 4); });
     this.cells = []; let last = null; sorted.forEach((it, i) => { const k = key(it); if (k !== last) { this.cells.push({ a: i, b: i, box: new THREE.Box3() }); last = k; } const q = this.cells.at(-1), r = c[i * 4 + 3], p = new THREE.Vector3(c[i * 4], c[i * 4 + 1], c[i * 4 + 2]); q.b = i + 1; q.box.expandByPoint(p.clone().addScalar(r)); q.box.expandByPoint(p.addScalar(-r)); });
     for (const q of this.cells) { const s = q.box.getBoundingSphere(new THREE.Sphere()); q.x = s.center.x; q.y = s.center.y; q.z = s.center.z; q.r = s.radius; q.d = 0; q.in = 0; q.cut = false; } this.order = this.cells.slice();
   }
