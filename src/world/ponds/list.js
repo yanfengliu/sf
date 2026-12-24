@@ -1,5 +1,7 @@
 // The lakes, ponds, reservoirs and pools of the city: public/world/ponds.bin, written by tools/bake/ponds.mjs. The bay is water.js.
 // Plain numbers in, plain numbers out: the page, its helpers and the bakes read the same shores. The ground is cut along them (ground/made.js), the water between them is built by mesh.js.
+import { deckAt } from './decks.js';
+
 export const POND = { LAKE: 0, POND: 1, BASIN: 2, RESERVOIR: 3, TANK: 4, POOL: 5, FOUNTAIN: 6 };
 export const FINE = 20; // points are stored in twentieths of a metre
 // How each kind meets the land. deep: how far the bed lies below the water; bed, edge: what bed and bank are made of; rim: a low, level wall around it, { thick, over: how far it rises above most of the ground beside it }; its height is found by the bake (brim).
@@ -37,10 +39,12 @@ export function laid(list) {
 export class Waters {
   constructor(list) { this.list = list; this.in = list.map(o => null); const c = this.cell = 200; this.cells = new Map(); list.forEach((o, i) => { for (let k = Math.floor(o.box[1] / c); k <= Math.floor(o.box[3] / c); k++) for (let j = Math.floor(o.box[0] / c); j <= Math.floor(o.box[2] / c); j++) { const key = k * 4096 + j, l = this.cells.get(key); if (l) l.push(i); else this.cells.set(key, [i]); } }); }
   at(x, z) { const l = this.cells.get(Math.floor(z / this.cell) * 4096 + Math.floor(x / this.cell)); if (l) for (const i of l) { const o = this.list[i], b = o.box; if (x > b[0] && x < b[2] && z > b[1] && z < b[3] && (this.in[i] ??= new Inside(o.rings)).has(x, z)) return o; } return null; }
+  // Height of a bridge or pier over a place, or null.
+  deck(x, z) { return deckAt(x, z); }
   // p: { x, z } moved in place, r: clearance. Whoever stands in the water is led to the nearest shore.
   push(p, r, dt = 1 / 60) {
     const l = this.cells.get(Math.floor(p.z / this.cell) * 4096 + Math.floor(p.x / this.cell)); if (!l) return null; let hit = null;
-    for (const i of l) { const o = this.list[i], b = o.box; if (p.x < b[0] - r || p.x > b[2] + r || p.z < b[1] - r || p.z > b[3] + r) continue; const wet = (this.in[i] ??= new Inside(o.rings)).has(p.x, p.z); let bd = 1e9, bx = 0, bz = 0;
+    for (const i of l) { const o = this.list[i], b = o.box; if (p.x < b[0] - r || p.x > b[2] + r || p.z < b[1] - r || p.z > b[3] + r) continue; if (this.deck(p.x, p.z) != null) return null; const wet = (this.in[i] ??= new Inside(o.rings)).has(p.x, p.z); let bd = 1e9, bx = 0, bz = 0;
       for (const g of o.rings) for (let k = 0, j = g.length - 1; k < g.length; j = k++) { const a = g[j], c = g[k], dx = c[0] - a[0], dz = c[1] - a[1], q = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.z - a[1]) * dz) / q)), x = a[0] + dx * t, z = a[1] + dz * t, d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; bx = x; bz = z; } }
       bd = Math.sqrt(bd); if (!wet && bd >= r) continue; const L = bd || 1e-6, s = wet ? -1 : 1, nx = (p.x - bx) / L * s, nz = (p.z - bz) / L * s, need = wet ? bd + r : r - bd, go = wet && bd > 0.8 ? Math.min(need, 14 * dt) : need; p.x += nx * go; p.z += nz * go; hit = [nx, nz]; }
     return hit;

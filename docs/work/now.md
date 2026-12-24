@@ -2,18 +2,20 @@
 
 Kept by the lead, looked over at least every two hours. Your row is printed at the top of `node tools/own.mjs mine <role>`. Something wrong or missing in it? `node tools/own.mjs ask <you> lead "..."`.
 
-Updated 24 December 2026, 12:50. Published: everything up to 5984081 (11:43); the first visit takes 6.6 s.
+Updated 24 December 2026, 14:15. Published: everything up to 35ce8cc (13:10); the first visit takes 7.0 s, 61 MB. Goes out next, as soon as it has been looked at: residents in every street (1fbef4a), lakes and ponds (6169b81), 694ce70, 221c915, 397dc85.
 
 | Role | Now | Next | Waits for | Others wait for |
 | --- | --- | --- | --- | --- |
-| buildings | eaves, iron balconies and lanterns for Chinatown (wish 70) | the house that stands over the toll plaza (wish 267) | nothing | region:north-beach: wish 70; freeways: wish 267, the toll plaza is published after it |
-| interiors | ceilings, light panels, fittings, faults of the shops | facts on the new outlines; rooms that follow the bays (`lineOf`, `baysOf`), so that no lit room lacks its floor; then insides one can visit, first those of North Beach | `engine.indoors` from the lead | life: uses in every room |
-| life | shops, goods, leisure | people and moving traffic in every street of the page: `near()` in a helper, bodies and vehicles from it. This is the largest gap one sees today. Doors and homes once more on the new outlines | nothing; tell the lead which vehicles are missing | everybody: streets without people |
-| freeways | toll plaza committed (6392d70), its helper may start early now | the tunnels and underpasses of the city's streets with the same tools: Broadway, Stockton Street (a slab sticks up at (1095, 1233)), Fort Mason, Sunset, Twin Peaks with West Portal, Geary at Fillmore and at Masonic | nothing | the bake of street things: `tools/bake/freeways/signs.mjs` committed |
-| region:north-beach | Columbus Avenue and Broadway are published; Chinatown | Grant Avenue and Portsmouth Square in Chinatown, Washington Square, Jackson Square, the steps; places and habits for life | eaves, balconies and lanterns from buildings (wish 70) | life: `places.js` |
+| buildings | the Painted Ladies (710 to 722 Steiner Street); shop lamps by seed, pieces of houses inside rooms (wishes 313, 318, 322) | doors that open, for the rooms one can walk into | nothing | interiors: wishes 313, 318, 322, doors |
+| interiors | real rooms that open in the city page (`src/world/interiors/page.js`), compared with the painted ones | "ready to publish", then the lead switches them on; walking in; insides of City Lights, Vesuvio, Saints Peter and Paul, the hall of the Ferry Building | doors from buildings | life: uses in every room |
+| life | moving cars, then Muni | people who sit (benches, stops, terraces: eighteen poses are ready), the Saturday, then ways as recipes (wish 326). Everything of life together at most 285 MB | nothing: the PCC streetcar is ready, buses and LRV4 come today | everybody: moving traffic |
+| freeways | the tunnels and underpasses of the city's streets: Broadway, Stockton Street, Fort Mason, Sunset, Twin Peaks with West Portal, Geary at Fillmore and at Masonic | | nothing | |
+| region:north-beach | Chinatown and Washington Square: houses, trees, ground, the crossing of Columbus Avenue | Jackson Square, the steps, the piers; places and habits for life | nothing | life: `places.js` |
 | data | finished | keeps the sets, answers questions | | |
-| lead | famous buildings: they now come in a far and a near version, built and streamed by helpers (`regions/<region>/famous.js`, brief in `docs/work/landmarks.md`, first one the Peace Pagoda). Three subagents at work: Muni's buses, Muni's trains and streetcars (`docs/work/vehicles.md`), everything people do (`docs/work/people.md`; the ways of walking are done: brisk, jog, run, aged, cane, toddle, romp, handinhand) | trucks, bicycles; bodies, ages, work clothes; `engine.indoors`; scrub on the hills | region:north-beach: `ctx.hands` (wish 258) | life: vehicles, bodies, poses |
+| lead | bridges, piers and walkways over the lakes; checks for the next publish. Three subagents at work: Muni's buses, Muni's trains and streetcars (`docs/work/vehicles.md`), everything people do (`docs/work/people.md`) | true heights and crowns of all trees from the laser scan; work vehicles and cycles; bodies, ages, work clothes; animals | | life: vehicles, bodies |
 | regions to come (cards offered to the owner) | civic-center + soma; marina + presidio + richmond; golden-gate-park + castro + mission | the rest of the city | | |
+
+Small things a region's session will find in its folder already: `regions/golden-gate-park` (both stone bridges of Blue Heron Lake, a plank bridge), `regions/lake-merced` (causeway, footbridge, piers), `regions/bayview` (the settling tanks). They are the lead's until a session takes the region over.
 
 ## Times when something must hold still
 

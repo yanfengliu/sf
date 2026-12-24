@@ -1,0 +1,19 @@
+import { STY } from '../../src/world/assets/landmarks/styles.js';
+
+// The sixteen settling tanks of the Southeast Treatment Plant: a walkway from the rim to the drive in the middle, a scum ring round it, two rake arms that turn, the overflow trough along the wall. Places and heights from the laser scan (world/ponds.bin holds the water), the rest from aerial pictures.
+export const TANKS = [[2600, 6421.7], [2634.8, 6446.3], [2669.5, 6470.9], [2571.6, 6462], [2606.4, 6486.8], [2641.5, 6511.7], [2676, 6535.8], [2650.9, 6571.6], [2615.9, 6547.2], [2581.2, 6522.5], [2546.1, 6498], [2517.7, 6538.3], [2552.6, 6563.1], [2587.6, 6587.4], [2622.4, 6612.2], [2704.6, 6495.5]];
+const WATER = 4.56, BRIM = 5.4, R = 19.55, TURN = Math.atan2(0.86, 0.5);
+export default (ctx, near) => {
+  const G = ctx.geo(), CON = 0xa9a69c, DECK = 0xb6b5ae, STEEL = 0x8a9093, RUST = 0x6d675c, n = near ? 72 : 44;
+  TANKS.forEach(([x, z], k) => {
+    // Walkway, its two rails, and the round platform with the drive.
+    G.at(x, 0, z, TURN).use(DECK, { sty: STY.concrete, rough: 0.9 }); G.box(1.4, BRIM + 0.02, -0.72, R + 0.6, BRIM + 0.34, 0.72, ''); G.cyl(0, 0, 1.95, BRIM + 0.02, BRIM + 0.34, near ? 20 : 10); G.use(CON, { sty: STY.concrete, rough: 0.95, ao: 0.8 }); G.cyl(0, 0, 0.62, WATER - 0.05, BRIM + 0.02, near ? 16 : 6, false); G.use(0x53708a, { sty: STY.smooth, rough: 0.55 }); G.cyl(0, 0, 0.55, BRIM + 0.34, BRIM + 1.0, near ? 16 : 6); G.box(-0.35, BRIM + 1.0, -0.25, 0.5, BRIM + 1.4, 0.25, 'b');
+    G.use(STEEL, { sty: STY.smooth, rough: 0.5 }); const rail = near ? 0.045 : 0.06, Y = BRIM + 0.34, top = Y + 1.07; for (const s of [-1, 1]) { G.beam(1.95, top, s * 0.68, R + 0.5, top, s * 0.68, rail, rail); G.beam(1.95, Y + 0.55, s * 0.68, R + 0.5, Y + 0.55, s * 0.68, rail, rail); const m = near ? 10 : 2; for (let i = 0; i <= m; i++) { const p = 1.95 + (R - 1.45) * i / m; G.box(p - rail / 2, Y, s * 0.68 - rail / 2, p + rail / 2, top, s * 0.68 + rail / 2, 'b'); } }
+    if (near) for (const h of [0.55, 1.07]) { const P = Array.from({ length: 15 }, (_, i) => { const a = 0.42 + (Math.PI * 2 - 0.84) * i / 14; return [1.88 * Math.cos(a), 1.88 * Math.sin(a)]; }); for (let i = 0; i + 1 < P.length; i++) { G.beam(P[i][0], Y + h, P[i][1], P[i + 1][0], Y + h, P[i + 1][1], rail, rail); if (h > 1 && i % 2 === 0) G.box(P[i][0] - rail / 2, Y, P[i][1] - rail / 2, P[i][0] + rail / 2, top, P[i][1] + rail / 2, 'b'); } }
+    // The scum ring, half under water, and the arms, every tank at another place of their round.
+    G.use(RUST, { sty: STY.metal, rough: 0.8 }); G.lathe(0, 0, near ? [[3.7, WATER - 0.1], [3.7, WATER + 0.34], [3.55, WATER + 0.34], [3.55, WATER - 0.1]] : [[3.7, WATER - 0.1], [3.7, WATER + 0.34], [3.55, WATER + 0.34]], near ? 32 : 20); const a = k * 2.399; for (const s of [0, Math.PI]) { const c = Math.cos(a + s), e = Math.sin(a + s); G.beam(1.0 * c, WATER + 0.28, 1.0 * e, (R - 1.5) * c, WATER + 0.12, (R - 1.5) * e, 0.22, 0.14); G.beam((R - 5.5) * c - e * 0.1, WATER + 0.06, (R - 5.5) * e + c * 0.1, (R - 1.4) * c - e * 0.4, WATER + 0.06, (R - 1.4) * e + c * 0.4, 0.06, 0.3); }
+    // The trough into which the clear water runs over, with its notched edge.
+    G.at(x, 0, z).use(CON, { sty: STY.concrete, rough: 0.95 }); G.lathe(0, 0, near ? [[R - 1.02, WATER - 0.1], [R - 1.02, WATER + 0.03], [R - 0.9, WATER + 0.03], [R - 0.9, WATER - 0.1]] : [[R - 1.02, WATER + 0.03], [R - 0.9, WATER + 0.03]], n); if (near) { G.use(0xc3c6c2, { sty: STY.smooth, rough: 0.6 }); for (let i = 0; i < 96; i++) { const b = Math.PI * 2 * i / 96, c = Math.PI * 2 * (i + 0.72) / 96, q = R - 1.05; G.quad(q * Math.cos(c), WATER - 0.1, q * Math.sin(c), q * Math.cos(b), WATER - 0.1, q * Math.sin(b), q * Math.cos(b), WATER + 0.10, q * Math.sin(b), q * Math.cos(c), WATER + 0.10, q * Math.sin(c)); } }
+  });
+  ctx.put('settling tanks', G);
+};

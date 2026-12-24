@@ -3,7 +3,7 @@
 import { shade } from './mesh.js';
 import { noise } from './kit.js';
 import { STY, plain } from './styles.js';
-plain('boulder', 'stone', { weather: [0.30, 0.10, 0.42, 0] }); // no joints of its own, much grain
+plain('boulder', 'rock', { weather: [0.16, 0.06, 0.18, 0] }); // rough rock (material.js): no joints of its own, relief down to a centimetre
 
 export const dice = seed => { let s = (seed * 7919 + 13) % 2147483647; return () => (s = (s * 48271) % 2147483647) / 2147483647; };
 const cut = (P, a, b, c) => { const o = []; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], d = a * p[0] + b * p[1] - c, e = a * q[0] + b * q[1] - c; if (d <= 0) o.push(p); if (d < 0 !== e < 0) { const t = d / (d - e); o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } return o; }; // the part of a convex outline with a x + b y <= c

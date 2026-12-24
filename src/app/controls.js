@@ -129,7 +129,7 @@ export class Controls {
       { const into = this.vel.x * hit[0] + this.vel.z * hit[1]; if (into < 0) { this.vel.x -= into * hit[0]; this.vel.z -= into * hit[1]; } }
 
     if (walk) this.sf.ponds?.waters.push(p, 0.45, dt);
-    const g = this.sf.groundAt(p.x, p.z); this.height *= Math.exp((Math.log(Math.max(0.5, p.y - g)) - Math.log(this.height)) * ease(dt, 0.22));
+    const g = this.sf.groundAt(p.x, p.z, walk ? 1e9 : p.y); this.height *= Math.exp((Math.log(Math.max(0.5, p.y - g)) - Math.log(this.height)) * ease(dt, 0.22));
     if (walk) { spring(this, 'foot', g, dt, 17); let lift = 0; if (this.drop) { const D = this.drop; D.t += dt; lift = D.from * (1 - soft(Math.min(1, D.t / D.T))); if (D.t >= D.T) this.drop = null; } p.y = this.foot + EYE + lift; }
     else { const low = Math.max(g, 0.95) + 1.1; if (p.y < low) { p.y += (low - p.y) * ease(dt, 0.05); if (this.vel.y < 0) this.vel.y *= Math.exp(-dt / 0.05); } }
     const now = performance.now(); if (now - this.reach.t > 160 && !walk && !h) { this.reach.t = now; this.look(...this.spot()); }
