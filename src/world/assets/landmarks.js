@@ -5,8 +5,8 @@ import { work } from '../load.js';
 import { Works } from './landmarks/stream.js';
 export { REPLACED, ISLAND_BOX };
 
-// Landmarks are built by helpers, one set each (landmarks/sets.js), and start as soon as this file is there. The page only puts up what they send, always in the same order.
-const made = ['bridges', 'towers', 'alcatraz', ...having('landmarks').map(r => `region:${r}`)].map(set => [set, work('landmarks', { set })]); for (const [, p] of made) p.catch(() => {});
+// Landmarks are built by helpers, one set each (landmarks/sets.js), and start as soon as this file is there (not on the stage, which shows a single one). The page only puts up what they send, always in the same order.
+const made = (/stage\.html$/.test(location.pathname) ? [] : ['bridges', 'towers', 'alcatraz', ...having('landmarks').map(r => `region:${r}`)]).map(set => [set, work('landmarks', { set })]); for (const [, p] of made) p.catch(() => {});
 // The famous buildings of the regions, which come and go (landmarks/stream.js).
 const famous = collect('famous').then(l => l.flatMap(({ region, value }) => value.map(q => ({ ...q, region }))));
 // first: the view the visit starts with.

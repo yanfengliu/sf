@@ -6,7 +6,7 @@ import { plant } from './regions.js';
 
 // The code of the parts, asked for as soon as the page opens. A broken part still only takes itself down.
 const CODE = { trees: () => import('./assets/trees.js'), garden: () => import('./assets/garden.js'), bay: () => import('./bay.js'), landmarks: () => import('./assets/landmarks.js'), waterfront: () => import('./assets/waterfront.js'), parked: () => import('./town/parked.js'), cars: () => import('./assets/cars.js'), freeways: () => import('./freeways/index.js'), things: () => import('./things/index.js') }, got = {};
-export const code = k => got[k] ??= CODE[k](), fetchCode = () => { for (const k in CODE) code(k).catch(() => {}); };
+export const code = k => got[k] ??= CODE[k](), fetchCode = () => { for (const k in CODE) code(k).then(m => { if (k === 'freeways') m.grow?.().catch(() => {}); }).catch(() => {}); };
 
 export class Dresser {
   constructor(sf, engine, names) { this.sf = sf; this.engine = engine; this.names = names; this.laps = {}; this.problems = []; this.ticks = []; }

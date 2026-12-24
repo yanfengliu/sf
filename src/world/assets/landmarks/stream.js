@@ -29,7 +29,7 @@ export class Works {
   // A portion of what has arrived goes to the graphics card.
   send(room) {
     for (const w of this.list) for (const k of ['far', 'near']) { const v = w[k]; if (v?.state !== 'coming') continue;
-      while (v.todo.length) { const t = v.todo[0], [n, a, from] = t; let m = Math.min(a.length - from, Math.floor(room / a.BYTES_PER_ELEMENT) & ~3); if (m < 1) return; const part = a.subarray(from, from + m); if (n === 'aTag') retag(part, v.S, v.T); this.pages[k].fill(v.h, n, from, part); room -= m * a.BYTES_PER_ELEMENT; if ((t[2] += m) >= a.length) v.todo.shift(); }
+      while (v.todo.length) { const t = v.todo[0], [n, a, from] = t; let m = Math.min(a.length - from, Math.floor(room / a.BYTES_PER_ELEMENT / 4) * 4); if (m < 1) return; const part = a.subarray(from, from + m); if (n === 'aTag') retag(part, v.S, v.T); this.pages[k].fill(v.h, n, from, part); room -= m * a.BYTES_PER_ELEMENT; if ((t[2] += m) >= a.length) v.todo.shift(); }
       v.state = 'here'; v.S = v.T = null; if (k === 'far') this.stand(w, v); }
   }
   // The far version has arrived: it throws the shade for the landmark's own sunlight map, and brings the lights and the hands of the clocks.

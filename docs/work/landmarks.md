@@ -69,15 +69,16 @@ They dissolve into each other in front of everybody's eyes. So the outline, the 
 ## Looking
 
 ```powershell
-node tools/desk.mjs region:<region>            # your test page and capture browser, keeps running; ports 5300 + n and 5400 + n are printed. SF_IDLE=3 closes the browser after three quiet minutes
-node tools/landmark.mjs <region> [id]          # no browser: sizes, limits, corners outside the cylinder, whether far and near have the same outline
-node tools/shot.mjs front --reload --url "http://localhost:<page>/stage.html?still=1&asset=landmarks&region=<region>&only=<id>" --w 1200 --h 900 --out .cache/shots/<region> --name <id>-front
+node tools/desk.mjs region:<region>[,region:<second>]     # in the background, keeps running: your test page and capture browser. The first region gives the ports
+node tools/landmark.mjs <region> [id]                     # no browser: sizes, limits, corners outside the cylinder, whether far and near have the same outline
+node tools/pics.mjs region:<region> <region>/<id> front street above --beside data/raw/photos/landmarks/<id>/a.jpg,data/raw/photos/landmarks/<id>/b.jpg
+node tools/heavy.mjs gpu --as region:<region> -- node tools/pics.mjs region:<region> city "x,~1.7,z;x,~8,z;60" name="…"
 ```
 
-- Views of the stage: `front left back right street corner door above plan far km`; or any place with `--pos x,~1.7,z --look x,~8,z --fov 50`. `&far` shows only the far version, `&near` only the near one; look at both from the same place and lay them over each other. `--t 22` is night, `--t 19.5` low sun.
+- Views of the stage: `front left back right street corner door above plan far km`; or any place with `--at "x,~1.7,z;x,~8,z;50"` (where the eye is; what it looks at; the angle). `--far` shows only the far version, `--near` only the near one; look at both from the same place and lay them over each other. `--t 22` is night, `--t 19.5` low sun.
 - Beside a photograph: stand where the photographer stood, same height, same angle, and put the two next to each other. Then look at what is wrong, not at what is right. Do it for at least three photographs of every building.
 - The stage takes about 1 GB of graphics memory, the whole city 4 GB. Six sessions share one card with 24 GB. So: work on the stage; look at the city only when a building is done, always through `node tools/heavy.mjs gpu --as region:<region> -- …`, and never keep a second page open.
-- In the city (`--url "http://localhost:<page>/?still=1"`): does it stand on the ground on all sides, do trees or cars stand in it, are lamps and signs in front of doors (`things.js`, `trees.js`), does the square in front fit (`ground.js`)?
+- In the city: does it stand on the ground on all sides, do trees or cars stand in it, are lamps and signs in front of doors (`things.js`, `trees.js`), does the square in front fit (`ground.js`)?
 
 ## Done means
 
