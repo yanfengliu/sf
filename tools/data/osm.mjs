@@ -1,6 +1,6 @@
 // Minimal OpenStreetMap PBF reader (ODbL data, credited in the app). Extracts tagged features for a set of boxes.
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
-import { RAW, WORK, toLocal } from './lib.mjs';
+import { RAW, WORK, toLocal } from './lib.mjs'; import { ready } from './names.mjs'; import { clean } from './sets/osm.mjs';
 class R { constructor(b, s = 0, e = b.length) { this.b = b; this.p = s; this.e = e; }
   v() { let r = 0, s = 1, x; do { x = this.b[this.p++]; r += (x & 127) * s; s *= 128; } while (x & 128); return r; }
   z() { const n = this.v(); return n % 2 ? -(n + 1) / 2 : n / 2; }
@@ -32,11 +32,11 @@ const keep = { hero: () => true, alcatraz: () => true, city: t => t.highway || t
   shores: t => t.building && t.building !== 'no' }; // buildings outside the city, whose own come from DataSF
 const loc = id => { const n = nodes.get(id); if (!n) return null; const [x, z] = toLocal(n[0], n[1]); return [+x.toFixed(2), +z.toFixed(2)]; };
 const POINT = ['highway', 'emergency', 'amenity', 'crossing', 'kerb', 'barrier', 'public_transport', 'railway', 'power', 'natural', 'leisure', 'shop', 'tourism', 'office', 'craft', 'man_made', 'historic', 'entrance']; // what is kept of single points in the whole city
-fs.mkdirSync(path.join(WORK, 'osm'), { recursive: true });
+fs.mkdirSync(path.join(WORK, 'osm'), { recursive: true }); await ready(); // no name of a private person goes into these files
 for (const [k, [x0, z0, x1, z1]] of Object.entries(boxes)) {
   const inb = q => q && q[0] >= x0 && q[0] <= x1 && q[1] >= z0 && q[1] <= z1, out = { nodes: [], ways: [], rels: [] };
-  for (const [id, t] of ntags) { const q = loc(id); if (inb(q) && (k === 'hero' || k === 'alcatraz' || k === 'city' && POINT.some(p => p in t))) out.nodes.push({ id, t, p: q }); }
-  const used = new Set(); for (const w of ways.values()) if (keep[k](w.tags)) { const pts = w.refs.map(loc).filter(Boolean); if (pts.some(inb) && !(k === 'shores' && pts[0][0] > -5700 && pts[0][0] < 4300 && pts[0][1] > -2350 && pts[0][1] < 10900)) { out.ways.push({ id: w.id, t: w.tags, p: pts }); used.add(w.id); } }
-  for (const r of rels) if (r.tags.type === 'multipolygon' && keep[k](r.tags)) { const rings = r.m.filter(m => m[0] === 1 && ways.has(m[1])).map(m => ({ role: m[2], p: ways.get(m[1]).refs.map(loc).filter(Boolean) })); if (rings.some(g => g.p.some(inb))) out.rels.push({ id: r.id, t: r.tags, rings }); }
-  fs.writeFileSync(path.join(WORK, 'osm', k + '.json'), JSON.stringify(out)); console.log(k, out.nodes.length, out.ways.length, out.rels.length, (fs.statSync(path.join(WORK, 'osm', k + '.json')).size / 1e6).toFixed(1) + 'MB');
+  for (const [id, t] of ntags) { const q = loc(id); if (inb(q) && (k === 'hero' || k === 'alcatraz' || k === 'city' && POINT.some(p => p in t))) out.nodes.push({ id, t: clean(t), p: q }); }
+  const used = new Set(); for (const w of ways.values()) if (keep[k](w.tags)) { const pts = w.refs.map(loc).filter(Boolean); if (pts.some(inb) && !(k === 'shores' && pts[0][0] > -5700 && pts[0][0] < 4300 && pts[0][1] > -2350 && pts[0][1] < 10900)) { out.ways.push({ id: w.id, t: clean(w.tags), p: pts }); used.add(w.id); } }
+  for (const r of rels) if (r.tags.type === 'multipolygon' && keep[k](r.tags)) { const rings = r.m.filter(m => m[0] === 1 && ways.has(m[1])).map(m => ({ role: m[2], p: ways.get(m[1]).refs.map(loc).filter(Boolean) })); if (rings.some(g => g.p.some(inb))) out.rels.push({ id: r.id, t: clean(r.tags), rings }); }
+  const file = path.join(WORK, 'osm', k + '.json'); fs.writeFileSync(file + '.new', JSON.stringify(out)); fs.renameSync(file + '.new', file); console.log(k, out.nodes.length, out.ways.length, out.rels.length, (fs.statSync(path.join(WORK, 'osm', k + '.json')).size / 1e6).toFixed(1) + 'MB');
 }
