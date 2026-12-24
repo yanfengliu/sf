@@ -124,6 +124,15 @@ export class Pages {
   }
   // Lets `f` write to buffers directly. The list of a mesh's buffers that three.js has in force is put aside meanwhile, or an index buffer would end up in it.
   raw(f) { const gl = this.engine.r.getContext(), was = gl.getParameter(gl.VERTEX_ARRAY_BINDING); gl.bindVertexArray(null); f(gl); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.bindVertexArray(was); }
+  // Room for a big piece whose data arrives bit by bit: hold() reserves it, fill() sends one stretch of one array, open() lets all its parts dissolve into view together.
+  hold(nv, ni, ball, parts) {
+    const m = parts.start.length; for (let k = 0; ; k++) { const p = this.list[k] ?? this.page(nv, ni, m); if (p.spare.length < m) continue; const v = p.v.take(nv); if (v < 0) continue; const i = p.i.take(ni); if (i < 0) { p.v.give(v, nv); continue; }
+      const s = p.spare.splice(-m).reverse(), T = p.tiles; s.forEach((q, j) => { T.start[q] = i + parts.start[j]; T.count[q] = parts.count[j]; for (let c = 0; c < 4; c++) T.ball[q * 4 + c] = ball[j * 4 + c]; }); p.used++; T.visible = true; return { p, s, v, nv, i, ni, count: parts.count }; }
+  }
+  fill(h, name, from, data) { const { p } = h; if (name === 'index') { if (h.v) for (let j = 0; j < data.length; j++) data[j] += h.v; this.raw(gl => pass(gl, gl.ELEMENT_ARRAY_BUFFER, p.g.index.buffer, (h.i + from) * 4, data)); } else { const [T, size] = this.layout[name]; this.raw(gl => pass(gl, gl.ARRAY_BUFFER, p.g.attributes[name].buffer, (h.v * size + from) * T.BYTES_PER_ELEMENT, data)); } }
+  open(h) { for (const q of h.s) h.p.tiles.turn(q, true); }
+  // How far a piece has dissolved into view, 0 to 1.
+  shown(h) { const T = h.p.tiles, t = T.soft?.turning.get(h.s[0]); return t ? t.v : T.show[h.s[0]] ? 1 : 0; }
   // arrays: { name: array, ..., index }, used up by the call. parts: { start, count } index ranges that are culled one by one and can be hidden; `ball` then has four numbers for each. The pieces dissolve into view. Returns a handle for drop() and show().
   put(arrays, nv, ball, parts = { start: [0], count: [arrays.index.length] }) {
     const ni = arrays.index.length, m = parts.start.length; for (let k = 0; ; k++) {
