@@ -8,7 +8,7 @@ import { lidar, grid, footprints, bbox, area2, OUT, rng, hashStr } from '../buil
 import { HERO, EXT, SEA, ClassGrid, Segments, inBox, clamp } from './lib.mjs';
 import { layout, CLS } from './layout.mjs';
 import { crookedTrees, inBlock } from './crooked-trees.mjs'; import { hasPlants, plants } from './plants.mjs';
-import { pack } from './pack.mjs'; import { weave } from './lib.mjs';
+import { weave } from './lib.mjs'; import { tints, written } from './trees/tint.mjs';
 
 const DEBUG = process.argv.includes('--debug') ? process.argv[process.argv.indexOf('--debug') + 1] : null, T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6) + ' s ', ...a);
 
@@ -179,6 +179,6 @@ canopy(seen(near, sure.near), EXT, sure.near ? 0.75 : 0.6, HERO, 'around'); if (
 // Alcatraz brings its own plants (src/world/assets/landmarks).
 const ISLAND = [-700, -3200, 200, -2400], list = trees.filter(t => !inBox(ISLAND, t.x, t.z) && t.x > cityBox[0] && t.x < cityBox[2] && t.z > cityBox[1] && t.z < cityBox[3]), n = list.length, first = t => inBox(HERO, t.x, t.z) || t.k != null ? 0 : 1; { const C = 48 * 16, key = t => (Math.floor((t.x + 9600) / C) + Math.floor((t.z + 3600) / C) * 64), way = t => weave((t.x + 9600) % C, (t.z + 3600) % C); list.forEach(t => { t.o = first(t) * 1e12 + key(t) * 2097152 + way(t); }); list.sort((a, b) => a.o - b.o); } const m = list.filter(t => !first(t)).length, F = { at: new Float32Array(n * 2), size: new Float32Array(n * 2), kind: new Uint8Array(n * 4), seed: new Uint16Array(m) };
 list.forEach((t, i) => { F.at.set([t.x, t.z], i * 2); F.size.set([t.H, t.R], i * 2); F.kind.set([IDS.indexOf(t.id), t.kind | (t.k != null ? t.k + 1 << 2 : 0), Math.round((t.pit || 0) * 50), along(t)], i * 4); if (i < m) F.seed[i] = Math.round(t.seed * 65535); });
-const by = {}; for (const t of list) by[t.id] = (by[t.id] || 0) + 1; const bin = pack([{ name: 'trees', species: IDS, n, hero: HERO, data: { at: { array: F.at, size: 2, step: 1 / 16 }, size: { array: F.size, size: 2, step: 1 / 20 }, kind: { array: F.kind, size: 4 }, seed: F.seed } }], { report: true }); fs.writeFileSync(path.join(OUT, 'trees.bin'), bin);
+const by = {}; for (const t of list) by[t.id] = (by[t.id] || 0) + 1; const T = { species: IDS, n, hero: HERO, data: { at: { array: F.at }, size: { array: F.size }, kind: { array: F.kind }, seed: { array: F.seed } } }, bin = written(T, await tints(T, { log })); fs.writeFileSync(path.join(OUT, 'trees.bin'), bin);
 log(n, 'trees', (bin.length / 1e6).toFixed(1), 'MB', JSON.stringify(by));
 if (DEBUG) { fs.mkdirSync(DEBUG, { recursive: true }); fs.writeFileSync(path.join(DEBUG, 'trees.json'), JSON.stringify(list.filter(t => inBox(EXT, t.x, t.z)).map(t => ({ x: +t.x.toFixed(2), z: +t.z.toFixed(2), id: t.id, H: +t.H.toFixed(2), R: +t.R.toFixed(2), kind: t.kind, curb: t.curb ? 1 : 0, name: t.name })))); }
