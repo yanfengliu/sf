@@ -74,6 +74,8 @@ export async function socrata(name, { id, select, where, page = 20000, par = 2 }
 // Usually a part is a sheet: a thing belongs to the sheet its place (x, z) lies on, and <sheet>.reach.json repeats the things of other sheets that come into it (outline or line, or whatever `reach` says).
 // `part` puts rows into parts of another kind (a district of the census, the whole city); `uses` then tells which parts a sheet needs.
 const crossed = l => { const o = new Set(); for (let i = 1; i < l.length; i++) for (const t of sheetsOfBox([Math.min(l[i - 1][0], l[i][0]), Math.min(l[i - 1][1], l[i][1]), Math.max(l[i - 1][0], l[i][0]), Math.max(l[i - 1][1], l[i][1])])) o.add(t); return o; }; // sheets a line really crosses, not those of its bounding box
+// In what part of the rows each field says something. Only a field that is empty in every row gets 0: lots.beds is filled 48 times in 155,288 rows.
+export const filledIn = (rows, fields) => Object.fromEntries(fields.map(k => { let n = 0; for (const r of rows) if (r[k] !== null && r[k] !== undefined) n++; return [k, n ? Math.max(0.0001, +(n / rows.length).toFixed(4)) : 0]; }));
 export function put(name, rows, { from = [], part = null, uses = null, sheet = null, reach = null, note = {} } = {}) {
   const dir = path.join(SETS, name), next = dir + '.new', fields = [], known = new Set(), by = new Map(), into = new Map(), add = (m, k, r) => (m.get(k) ?? m.set(k, []).get(k)).push(r);
   fs.rmSync(next, { recursive: true, force: true }); fs.mkdirSync(next, { recursive: true }); for (const r of rows) for (const k in r) if (!known.has(k)) { known.add(k); fields.push(k); }
@@ -84,7 +86,7 @@ export function put(name, rows, { from = [], part = null, uses = null, sheet = n
   }
   const save = (file, l) => fs.writeFileSync(path.join(next, file), JSON.stringify({ fields, rows: l.map(r => fields.map(k => r[k] ?? null)) })), parts = {}, reaching = {};
   for (const [s, l] of by) { parts[s] = l.length; save(s + '.json', l); } for (const [s, l] of into) { reaching[s] = l.length; save(s + '.reach.json', l); }
-  const filled = Object.fromEntries(fields.map(k => [k, rows.length ? +(rows.reduce((n, r) => n + (r[k] !== null && r[k] !== undefined ? 1 : 0), 0) / rows.length).toFixed(3) : 0]));
+  const filled = filledIn(rows, fields);
   fs.writeFileSync(path.join(next, 'about.json'), JSON.stringify({ name, made: TODAY, count: rows.length, fields, filled, from: from.map(q => ({ name: q.name, url: q.url, licence: q.licence, changed: q.changed ?? null, fetched: q.day ?? null, rows: q.rows ?? null })), by: part ? 'part' : 'sheet', uses, parts, reaching, ...note })); swap(next, dir); return rows.length;
 }
 // The finished folder takes the place of the old one in one move, so a session that reads meanwhile never sees half a set.

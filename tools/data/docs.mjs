@@ -7,8 +7,8 @@ const GROUPS = {
   'Land and houses': 'lots roll buildings addresses outlines doors indoor tall landmarks publicbuildings energy rents',
   'People': 'blocks acs households jobs workers flows diaries travel decisions',
   'Shops, schools, parks': 'businesses shops kitchens nightlife foodtrucks schools colleges care parks grounds comforts hoods nature',
-  'Streets': 'streets roads rails crossings buslanes curbs curblines sweeping limits meters garages closures',
-  'Things on the street': 'lights wires hydrants furniture fixtures structures',
+  'Streets': 'streets roads bridges rails crossings buslanes curbs curblines sweeping limits meters garages closures',
+  'Things on the street': 'lights wires hydrants furniture fixtures structures roadside',
   'Traffic': 'stops lines riders stations traffic rides cars bikes totals',
   'Heights and pictures': 'laser aerial terrain photos views',
 }; for (const k in GROUPS) GROUPS[k] = GROUPS[k].split(' ');
@@ -32,5 +32,5 @@ const one = s => { const t = TOLD[s]; if (!have.has(s)) return `### ${s}\n\n${t.
 const sets = Object.values(GROUPS).flat().map(one).join('\n\n');
 
 let next = swap(swap(swap(text, 'index', index), 'pictures', pictures), 'sets', sets);
-if (process.argv.includes('--checks')) { const { checks } = await import('./check.mjs'), R = await checks(), NAMES = { shape: 'Shape of the sets', sheets: 'By sheet and by region', names: 'Names of persons', houses: 'Known houses', shops: 'Known shops', sums: 'Sums against published numbers', curb: 'Places against the curb of today' }, w = R.filter(r => r.ok === false).length; next = swap(next, 'checks', `Run on ${TODAY} by \`node --max-old-space-size=6000 tools/data/check.mjs\`: ${R.filter(r => r.ok === true).length} right, ${w} wrong, ${R.filter(r => r.ok === null).length} only told.\n\n` + Object.entries(NAMES).map(([p, t]) => `**${t}**\n\n| what | expected | found | |\n| --- | --- | --- | --- |\n` + R.filter(r => r.part === p).map(r => `| ${cell(r.what)} | ${cell(r.expected)} | ${cell(r.found)} | ${r.ok === true ? 'right' : r.ok === false ? '**wrong**' : ''} |`).join('\n')).join('\n\n')); }
+if (process.argv.includes('--checks')) { const { checks } = await import('./check.mjs'), R = await checks(), NAMES = { shape: 'Shape of the sets', sheets: 'By sheet and by region', names: 'Names of persons', houses: 'Known houses', kept: 'Ordinary houses, only against what was first read in these same files', shops: 'Known shops', homes: 'Homes against the census', sums: 'Sums against published numbers', curb: 'Places against the curb of today' }, w = R.filter(r => r.ok === false).length; next = swap(next, 'checks', `Run on ${TODAY} by \`node --max-old-space-size=6000 tools/data/check.mjs\`: ${R.filter(r => r.ok === true).length} right, ${w} wrong, ${R.filter(r => r.ok === null).length} only told.\n\n` + Object.entries(NAMES).map(([p, t]) => `**${t}**\n\n| what | expected | found | |\n| --- | --- | --- | --- |\n` + R.filter(r => r.part === p).map(r => `| ${cell(r.what)} | ${cell(r.expected)} | ${cell(r.found)} | ${r.ok === true ? 'right' : r.ok === false ? '**wrong**' : ''} |`).join('\n')).join('\n\n')); }
 fs.writeFileSync(FILE, next); console.log(`docs/work/data.md: ${Math.round(Buffer.byteLength(next) / 1024)} KiB, ${Object.values(GROUPS).flat().length} sets, ${regions.length} regions`);
