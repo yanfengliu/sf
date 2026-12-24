@@ -81,7 +81,7 @@ The exact table is `tools/owners.json`; every file has one owner. `tools/build/`
 
 All sessions work in this folder on `main`. There are no branches and no worktrees (owner's rule).
 
-- `node tools/own.mjs mine <role>` first thing, after every pause and before every commit: your changes, and wishes from others.
+- `node tools/own.mjs mine <role>` first thing, after every pause and before every commit: your row of [now.md](now.md) (who does what, who waits for whom), your changes, and wishes from others.
 - Edit only what you own. Need a change elsewhere? `node tools/own.mjs ask <you> <them> "what and why"`. Answer yours with `done <number> "answer"`.
 - `node tools/own.mjs commit <role> "title" "what was checked"` commits your files and nothing else, one session at a time. Commit small and often, only what works: other sessions run your last commit.
 - `node tools/desk.mjs <role>` in the background gives you a page (port 5300 + n) and a capture browser (5400 + n) with your files as they are on disk and everybody else's as committed.

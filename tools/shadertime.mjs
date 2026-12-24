@@ -1,0 +1,21 @@
+// How long the pixel shaders of the page take to build on one fast core with nothing else to do. The browser translates each, then Microsoft's compiler is called the way the browser calls it, and a shader that never changes tells how busy the computer is meanwhile. Good to about a fifth.
+// The first picture waits for the slowest of them, and on a first visit all are built at once, which takes each two to three times as long. So nothing should need more than 2.5 seconds.
+//   node tools/shadertime.mjs [--port 5403] [--top 12] [name ...]    names as in gMaterial({ name }); --port: a capture page that is open now, with your files; without it the published list (public/world/shaders.bin)
+import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { chromium } from 'playwright'; import { unpack } from './bake/pack.mjs';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), args = process.argv.slice(2), opt = n => { const i = args.indexOf('--' + n); return i < 0 ? null : args.splice(i, 2)[1]; }, port = opt('port'), top = +(opt('top') ?? 12), names = new Set(args), LIMIT = 2.5;
+let list;
+if (port) {
+  const code = 'const r = sf.engine.r, gl = r.getContext(); return r.info.programs.map(p => { const f = gl.getAttachedShaders(p.program).find(s => gl.getShaderParameter(s, gl.SHADER_TYPE) === gl.FRAGMENT_SHADER); return { n: p.name, f: gl.getShaderSource(f) }; });';
+  const r = await (await fetch(`http://localhost:${port}/`, { method: 'POST', body: JSON.stringify({ jobs: [], eval: `(async () => JSON.stringify(await (async () => { ${code} })()))()` }) })).json(); list = JSON.parse(r.eval);
+} else { const it = (await unpack(fs.readFileSync(path.join(ROOT, 'public/world/shaders.bin'))))[0]; list = it.list.map(({ n, d, f }) => ({ n, f: Object.entries(d ?? {}).filter(([, v]) => v !== false).map(([k, v]) => `#define ${k} ${v}`).join('\n') + '\n' + f.map(i => it.lines[i]).join('\n') })); }
+if (names.size) list = list.filter(s => names.has(s.n)); if (!list.length) { console.error('no such shader'); process.exit(2); }
+const dir = path.join(ROOT, '.cache/shadertime', String(process.pid)); fs.mkdirSync(dir, { recursive: true });
+const b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-privileged-webgl-extension'] }), p = await b.newPage(), text = new Set(); let k = 0;
+for (const { n, f } of list) { if (text.has(f)) continue; text.add(f);
+  const r = await p.evaluate(f => { const gl = window.gl ??= document.createElement('canvas').getContext('webgl2'), x = gl.getExtension('WEBGL_debug_shaders'), l = f.split('\n').filter(t => !/^#version/.test(t)), e = l.filter(t => /^#extension/.test(t)), o = gl.createShader(gl.FRAGMENT_SHADER); gl.shaderSource(o, ['#version 300 es', ...e, ...l.filter(t => !/^#extension/.test(t))].join('\n')); gl.compileShader(o); const ok = gl.getShaderParameter(o, gl.COMPILE_STATUS), t = ok ? x.getTranslatedShaderSource(o) : gl.getShaderInfoLog(o); gl.deleteShader(o); return [ok, t]; }, f);
+  if (!r[0]) { console.log(`${n}: ${r[1].slice(0, 300)}`); continue; } fs.writeFileSync(path.join(dir, `${String(k++).padStart(3, '0')} ${n.replace(/[^\w -]/g, '')}.hlsl`), r[1]); }
+await b.close();
+const out = spawnSync('python', [path.join(ROOT, 'tools/lib/fxc.py'), dir, '2'], { encoding: 'utf8', maxBuffer: 1e8 }); fs.rmSync(dir, { recursive: true, force: true }); if (out.status) { console.error(out.stderr); process.exit(1); }
+const R = out.stdout.trim().split(/\r?\n/).map(l => l.split('\t')).map(([n, t, i, c, e]) => ({ n: n.slice(4), t: +t, i: +i, c: +c, e })).sort((a, b) => b.t - a.t);
+for (const r of R.slice(0, names.size ? R.length : top)) console.log(`${r.t < 0 ? ' failed' : r.t.toFixed(2).padStart(6) + ' s'}  ${r.n.padEnd(24)} ${String(r.i).padStart(5)} instructions, ${String(r.c).padStart(3)} branches${r.t > LIMIT ? `   more than ${LIMIT} s` : ''}${r.e ? '  ' + r.e : ''}`);
+console.log(`${R.length} different pixel shaders, ${R.reduce((s, r) => s + Math.max(r.t, 0), 0).toFixed(1)} s together, the slowest ${R[0].t.toFixed(1)} s`); if (R[0].t > LIMIT) process.exitCode = 1;
