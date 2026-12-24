@@ -17,4 +17,4 @@ export const turnOf = a => a / 4096 * 2 * Math.PI; // angles are stored in 4096t
 export const PAINTED = { red: 1, yellow: 2, white: 3, blue: 4, green: 5 };
 export const FLAG = { CONCRETE: 1, BARE: 2 }, TRACK = { NONE: 0, TWO: 1, ONE: 2 }; // of a street: poured of concrete; without any paint. Cable car tracks in it
 export const WAY = 9; // numbers per street in wa: lanes, one-way (1 along, 2 against), how busy (0 to 2), half widths right and left in decimetres, tone (128 = average asphalt), flags, tracks, their middle right of the centre line in 5 cm steps + 128
-export const PLACE = { ROAD: 0, WALK: 1, LOT: 2, ISLE: 3, GREEN: 4, APRON: 5 }; // roadway, sidewalk, lots and parks, paved islands, planted islands; APRON: the slab of a driveway or ramp, only while growing
+export const PLACE = { ROAD: 0, WALK: 1, LOT: 2, ISLE: 3, GREEN: 4, APRON: 5, MADE: 6 }; // roadway, sidewalk, lots and parks, paved islands, planted islands; only while growing: APRON, the slab of a driveway or ramp, and MADE, laid out by hand at a height of its own (made.js)

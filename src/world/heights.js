@@ -1,5 +1,5 @@
 // Where the ground is. Used by the page, by its helpers off the main thread and by the bake scripts, so nothing here needs three.js.
-export const GROUND = { ASPHALT: 0, WALK: 1, LOT: 2, BRICK: 3, SOIL: 4, DRIVE: 5, STAIR: 6, CURB: 7, WALL: 8, PAINT: 9, PATCH: 10, COVER: 11, TILE: 12, TERRACE: 13, KERB: 14 }; // as in tools/bake/streets.mjs
+export const GROUND = { ASPHALT: 0, WALK: 1, LOT: 2, BRICK: 3, SOIL: 4, DRIVE: 5, STAIR: 6, CURB: 7, WALL: 8, PAINT: 9, PATCH: 10, COVER: 11, TILE: 12, TERRACE: 13, KERB: 14, PAVE: 15 }; // as in tools/bake/streets.mjs; PAVE: paving chosen by hand, ground/made.js
 
 // Walking heights: the ground meshes drawn into a grid, so people, cars and trees stand on what is actually there. bounds: x0, z0, x1, z1 of every item, if known.
 export function raster(items, box, res, bounds = null) {
