@@ -39,11 +39,20 @@ const wide = index => index.elementSize ?? index.array.BYTES_PER_ELEMENT;
 export function spend(tex) { tex.onUpdate = () => { tex.image.close?.(); if (tex.image.data) tex.image.data = null; tex.onUpdate = null; }; return tex; }
 export const ballOf = g => { if (!g.boundingSphere) g.computeBoundingSphere(); const { center: c, radius: r } = g.boundingSphere; return [c.x, c.y, c.z, r]; };
 
+// Which draw of a group this is. Before main(), after EXT at the very top.
+const DRAW_ID_ONLY = `
+#ifdef GL_ANGLE_multi_draw
+#define DRAW gl_DrawID
+#else
+uniform int _gl_DrawID;
+#define DRAW _gl_DrawID
+#endif
+`;
 // ---- fixed pieces
 export class Tiles {
-  // ball: x, y, z, radius per piece. show: one byte per piece, 0 hides it. hook(camera, mesh) runs before each draw.
-  constructor(engine, mat, { geo, start, count }, ball, { shadow = true, show = null, hook = null, name = '', order = 0 } = {}) {
-    Object.assign(this, { start, count, ball, show, n: start.length }); this.meshes = []; const w = wide(geo.index);
+  // ball: x, y, z, radius per piece. show: one byte per piece, 0 hides it. hook(camera, mesh) runs before each draw. blend: pieces may dissolve, see turn().
+  constructor(engine, mat, { geo, start, count }, ball, { shadow = true, show = null, hook = null, name = '', order = 0, blend = false } = {}) {
+    if (blend) show ??= new Uint8Array(start.length).fill(1); Object.assign(this, { start, count, ball, show, n: start.length }); this.meshes = []; const w = wide(geo.index); if (blend) this.soft = new Soft(engine, this, geo, mat, { shadow, name, order });
     for (const [scene, m] of [[mat.through ? engine.forward : engine.opaque, mat.main], [engine.casters, mat.shadow]]) { if (scene === engine.casters && !shadow) continue; const o = new Grouped(geo, m, this.n); o.name = name; o.renderOrder = order; o.onBeforeRender = (r, s, cam) => { this.cull(o, cam, w); hook?.(cam, o, r); }; scene.add(o); this.meshes.push(o); }
   }
   cull(o, cam, w) {
@@ -51,7 +60,38 @@ export class Tiles {
     for (let i = 0, n = this.n; i < n; i++) { if (show && !show[i] || !count[i]) continue; const q = i * 4; if (sees(ball[q], ball[q + 1], ball[q + 2], ball[q + 3]) < 0) continue; if (start[i] === end) C[k] += count[i]; else { S[++k] = start[i] * w; C[k] = count[i]; } end = start[i] + count[i]; } o._multiDrawCount = k + 1; // neighbours in the buffer are drawn in one go
   }
   set visible(v) { for (const m of this.meshes) m.visible = v; }
+  // Lets piece i appear or disappear by dissolving. What takes its place must be told in the same frame: the two then share the pixels between them, so there is never a hole. done() runs when it is over.
+  turn(i, on, done) { this.soft.turn(i, on, done); }
+  busy(i) { return this.soft.turning.has(i); }
 }
+
+// ---- dissolves. A piece that is changing is drawn by a second mesh whose shader leaves out a changing share of the pixels; the frames are averaged over time, so this looks like a smooth blend.
+// Everything else keeps the plain shader, which the graphics card can cull early.
+export const TURN = 0.4; // seconds
+const DITHER = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrameNo, vec2(0.06711056, 0.00583715))))', MAIN = 'void main() {';
+function softened(mat) {
+  if (mat.soft) return mat.soft; const one = (m, shadow) => {
+    let { vertexShader: v, fragmentShader: f } = m; if (!v.includes(MAIN) || !f.includes(MAIN)) throw new Error(`cannot dissolve ${m.name}`); const put = (s, t) => { const i = s.lastIndexOf(MAIN); return s.slice(0, i) + t + s.slice(i + MAIN.length); };
+    v = EXT + put(v, `${DRAW_ID_ONLY} flat out float vTurn; uniform highp sampler2D tTurn; ${MAIN} vTurn = texelFetch(tTurn, ivec2(DRAW & 1023, DRAW >> 10), 0).r;`); f = put(f, `flat in float vTurn; ${/uniform[^;]*\buFrameNo\b/.test(f) ? '' : 'uniform float uFrameNo; '}${MAIN} { float n = ${DITHER}; if (vTurn > 0.0 ? n > vTurn : n < -vTurn) discard; }`);
+    const o = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...m.uniforms, tTurn: { value: null } }, vertexShader: v, fragmentShader: f, defines: { ...m.defines }, side: m.side }); o.name = m.name + '-turn'; return o; };
+  return mat.soft = { main: one(mat.main), shadow: one(mat.shadow, true) };
+}
+class Soft {
+  constructor(engine, tiles, geo, mat, { shadow, name, order }) {
+    Object.assign(this, { engine, tiles, turning: new Map() }); const m = softened(mat), W = 1024, table = this.table = dataTexture(new Float32Array(W * 4), W, 4, THREE.RedFormat, THREE.FloatType, 'R32F'), w = wide(geo.index); this.meshes = [];
+    for (const [scene, q] of [[engine.opaque, m.main], [engine.casters, m.shadow]]) { if (scene === engine.casters && !shadow) continue; const o = new Grouped(geo, q, W * 4); o.name = name; o.renderOrder = order; o.visible = false; o.onBeforeRender = (r, s, cam) => { this.cull(o, cam, w); q.uniforms.tTurn.value = table; q.uniformsNeedUpdate = true; }; scene.add(o); this.meshes.push(o); }
+    turns(engine).add(this);
+  }
+  cull(o, cam, w) {
+    aim(cam); const { start, count, ball } = this.tiles, S = o._multiDrawStarts, C = o._multiDrawCounts, F = this.table.image.data; let k = 0; for (const [i, t] of this.turning) { if (k >= S.length) break; const q = i * 4; if (!count[i] || sees(ball[q], ball[q + 1], ball[q + 2], ball[q + 3]) < 0) continue; S[k] = start[i] * w; C[k] = count[i]; F[k++] = t.sign > 0 ? t.v : t.v - 1; } o._multiDrawCount = k; if (k) this.table.needsUpdate = true;
+  }
+  turn(i, on, done) { const T = this.tiles, t = this.turning.get(i); if (t) { t.on = on; t.done = done; return; } if (!!T.show[i] === on) { done?.(); return; } T.show[i] = 0; this.turning.set(i, { sign: on ? -1 : 1, v: on ? 0 : 1, on, done }); this.shown(); }
+  shown() { for (const m of this.meshes) m.visible = this.turning.size > 0; }
+  advance(dt) { if (!this.turning.size) return; for (const [i, t] of this.turning) { t.v += (t.on ? 1 : -1) * dt / TURN; if (t.v > 0 && t.v < 1) continue; this.turning.delete(i); this.tiles.show[i] = t.on ? 1 : 0; t.done?.(); } this.shown(); }
+}
+// Moves all dissolves on once a frame. After a jump of the camera nothing dissolves: the new view is simply there.
+class Turns { constructor(engine) { this.engine = engine; this.list = []; (engine.sets ??= []).push(this); } add(s) { this.list.push(s); } flush() { const dt = this.engine.first ? 1e9 : this.engine.dt || 0; for (const s of this.list) s.advance(dt); } main() {} shadow() {} }
+const dissolves = new WeakMap(), turns = engine => { let t = dissolves.get(engine); if (!t) dissolves.set(engine, t = new Turns(engine)); engine.finish = () => { for (const s of t.list) s.advance(1e9); }; return t; };
 // Pieces handed in one by one while the scene is put together. Each material's pieces become one Tiles before the next frame.
 class Heap {
   constructor(engine) { this.engine = engine; this.bins = new Map(); (engine.sets ??= []).push(this); }
@@ -68,41 +108,43 @@ class Room { // first fit; gaps that touch are joined
   take(n) { for (let i = 0; i < this.free.length; i++) { const f = this.free[i]; if (f[1] < n) continue; const at = f[0]; f[0] += n; f[1] -= n; if (!f[1]) this.free.splice(i, 1); return at; } return -1; }
   give(at, n) { const F = this.free; let i = 0; while (i < F.length && F[i][0] < at) i++; F.splice(i, 0, [at, n]); if (i + 1 < F.length && F[i][0] + F[i][1] === F[i + 1][0]) { F[i][1] += F[i + 1][1]; F.splice(i + 1, 1); } if (i && F[i - 1][0] + F[i - 1][1] === F[i][0]) { F[i - 1][1] += F[i][1]; F.splice(i, 1); } }
 }
+// Data for a big buffer goes into a small one of its own and is copied from there on the card. Written straight into a buffer that is being drawn from, it would make the browser wait until the card has caught up: 30 to 70 ms on Windows.
+function pass(gl, target, to, at, data) { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); gl.bindBuffer(gl.COPY_READ_BUFFER, b); gl.bindBuffer(gl.COPY_WRITE_BUFFER, to); gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, at, data.byteLength); gl.bindBuffer(gl.COPY_READ_BUFFER, null); gl.bindBuffer(gl.COPY_WRITE_BUFFER, null); gl.bindBuffer(target, null); gl.deleteBuffer(b); }
 export class Pages {
   // layout: { name: [array type, items per vertex, normalized] }
-  constructor(engine, mat, layout, { verts = 1 << 17, slots = 256, name = '' } = {}) { Object.assign(this, { engine, mat, layout, verts, slots, name, list: [] }); }
+  constructor(engine, mat, layout, { verts = 1 << 17, slots = 256, name = '', blend = true } = {}) { Object.assign(this, { engine, mat, layout, verts, slots, name, blend, list: [] }); }
   page(nv = 0, ni = 0, slots = 0) {
     const V = Math.max(this.verts, nv), I = Math.max(V * 2, ni), S = Math.max(this.slots, slots), g = new THREE.BufferGeometry(); this.raw(gl => {
       const room = (target, T, n, count, norm) => { const b = gl.createBuffer(), B = T.BYTES_PER_ELEMENT; gl.bindBuffer(target, b); gl.bufferData(target, count * n * B, gl.STATIC_DRAW); return new THREE.GLBufferAttribute(b, KIND[T.name], n, B, count, norm); }; // declared static although pieces come and go: on Windows a "dynamic" buffer is copied again for every draw
       for (const [k, [T, n, norm]] of Object.entries(this.layout)) g.setAttribute(k, room(gl.ARRAY_BUFFER, T, n, V, norm)); g.setIndex(room(gl.ELEMENT_ARRAY_BUFFER, Uint32Array, 1, I)); });
-    const p = { g, v: new Room(V), i: new Room(I), spare: Array.from({ length: S }, (_, k) => S - 1 - k), used: 0 }; p.tiles = new Tiles(this.engine, this.mat, { geo: g, start: new Uint32Array(S), count: new Uint32Array(S) }, new Float32Array(S * 4), { name: this.name }); p.tiles.visible = false; this.list.push(p); return p;
+    const p = { g, v: new Room(V), i: new Room(I), spare: Array.from({ length: S }, (_, k) => S - 1 - k), used: 0 }; p.tiles = new Tiles(this.engine, this.mat, { geo: g, start: new Uint32Array(S), count: new Uint32Array(S) }, new Float32Array(S * 4), { name: this.name, blend: this.blend }); p.tiles.show?.fill(0); p.tiles.visible = false; this.list.push(p); return p;
   }
   // Lets `f` write to buffers directly. The list of a mesh's buffers that three.js has in force is put aside meanwhile, or an index buffer would end up in it.
   raw(f) { const gl = this.engine.r.getContext(), was = gl.getParameter(gl.VERTEX_ARRAY_BINDING); gl.bindVertexArray(null); f(gl); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.bindVertexArray(was); }
-  // arrays: { name: array, ..., index }, used up by the call. parts: { start, count } index ranges that are culled one by one and can be hidden; `ball` then has four numbers for each. Returns a handle for drop() and show().
+  // arrays: { name: array, ..., index }, used up by the call. parts: { start, count } index ranges that are culled one by one and can be hidden; `ball` then has four numbers for each. The pieces dissolve into view. Returns a handle for drop() and show().
   put(arrays, nv, ball, parts = { start: [0], count: [arrays.index.length] }) {
     const ni = arrays.index.length, m = parts.start.length; for (let k = 0; ; k++) {
       const p = this.list[k] ?? this.page(nv, ni, m); if (p.spare.length < m) continue; const v = p.v.take(nv); if (v < 0) continue; const i = p.i.take(ni); if (i < 0) { p.v.give(v, nv); continue; }
       const s = p.spare.splice(-m).reverse(), T = p.tiles, X = arrays.index instanceof Uint32Array ? arrays.index : new Uint32Array(arrays.index); if (v) for (let j = 0; j < ni; j++) X[j] += v;
-      this.raw(gl => { for (const [n, [T, size]] of Object.entries(this.layout)) { const a = arrays[n]; gl.bindBuffer(gl.ARRAY_BUFFER, p.g.attributes[n].buffer); gl.bufferSubData(gl.ARRAY_BUFFER, v * size * T.BYTES_PER_ELEMENT, a instanceof T ? a : new T(a)); } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.g.index.buffer); gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, i * 4, X); });
-      s.forEach((q, j) => { T.start[q] = i + parts.start[j]; T.count[q] = parts.count[j]; for (let c = 0; c < 4; c++) T.ball[q * 4 + c] = ball[j * 4 + c]; }); p.used++; T.visible = true; return { p, s, v, nv, i, ni, count: parts.count };
+      this.raw(gl => { for (const [n, [T, size]] of Object.entries(this.layout)) { const a = arrays[n]; pass(gl, gl.ARRAY_BUFFER, p.g.attributes[n].buffer, v * size * T.BYTES_PER_ELEMENT, a instanceof T ? a : new T(a)); } pass(gl, gl.ELEMENT_ARRAY_BUFFER, p.g.index.buffer, i * 4, X); });
+      s.forEach((q, j) => { T.start[q] = i + parts.start[j]; T.count[q] = parts.count[j]; for (let c = 0; c < 4; c++) T.ball[q * 4 + c] = ball[j * 4 + c]; if (this.blend) T.turn(q, true); }); p.used++; T.visible = true; return { p, s, v, nv, i, ni, count: parts.count };
     }
   }
-  show(h, j, on) { h.p.tiles.count[h.s[j]] = on ? h.count[j] : 0; }
-  drop(h) { const { p, s } = h; for (let j = s.length - 1; j >= 0; j--) { p.tiles.count[s[j]] = 0; p.spare.push(s[j]); } p.v.give(h.v, h.nv); p.i.give(h.i, h.ni); if (!--p.used) p.tiles.visible = false; }
+  show(h, j, on) { const T = h.p.tiles; if (this.blend) T.turn(h.s[j], on); else T.count[h.s[j]] = on ? h.count[j] : 0; }
+  // Is any piece of it still dissolving? j: ask about one piece only.
+  busy(h, j) { if (!this.blend) return false; const T = h.p.tiles; return j === undefined ? h.s.some(q => T.busy(q)) : T.busy(h.s[j]); }
+  // Its room is free again once the last piece has dissolved.
+  drop(h) {
+    const { p, s } = h, T = p.tiles, free = () => { for (let j = s.length - 1; j >= 0; j--) { T.count[s[j]] = 0; p.spare.push(s[j]); } p.v.give(h.v, h.nv); p.i.give(h.i, h.ni); if (!--p.used) T.visible = false; };
+    if (!this.blend) { free(); return; } let left = s.length; for (const q of s) T.turn(q, false, () => { if (!--left) free(); });
+  }
 }
 
 // ---- models with copies
 export const COPY_BITS = 20, WIDE = 2048;
 // Vertex shader side. `copyIn()` at the top of main() fills instanceMatrix, iTint (alpha: how far the level is dissolved) and, for things that move, iPrev.
 export const DRAW_ID = /* glsl */`
-#ifdef GL_ANGLE_multi_draw
-#define DRAW gl_DrawID
-#else
-uniform int _gl_DrawID;
-#define DRAW _gl_DrawID
-#endif
-uniform highp usampler2D tList;
+${DRAW_ID_ONLY}uniform highp usampler2D tList;
 uint drawn() { return texelFetch(tList, ivec2(DRAW, 0), 0).r; } // first copy in the low bits, number of the part above them
 uint listed() { uint k = (drawn() & 0xFFFFFu) + uint(gl_InstanceID); return texelFetch(tList, ivec2(int(k & ${WIDE - 1}u), 1 + int(k >> ${Math.log2(WIDE)})), 0).r; }
 float fadeOf(uint e) { return float(int(e >> 20) - 2047) / 2047.0; }

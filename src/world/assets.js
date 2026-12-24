@@ -99,12 +99,14 @@ void main() { float d = texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r; if (d >
 
 // Copies of a model with levels of detail. Every camera (main view and each shadow cascade) picks its own copies and levels.
 // All sets that share a material and vertex layout and were made before the same frame end up on one shelf, which draws them in one call per pass.
+// Nothing goes before it is too small to be missed: about two pixels tall on a screen of 1080 lines. Radii to the distance where that is so.
+export const TINY = 1100;
 export class LodSet {
   // lods: [{ geo, mat: {main, shadow}, far, glass, shadow: bool }], instances: [{ m: Matrix4, tint: [r,g,b] }], fade: share of the distance over which two levels dissolve. zoom: distances were tuned for this vertical field of view. loose: copies are handed out again as the camera moves, so the set has no fixed place.
   constructor(engine, lods, instances, { radius, center = [0, 0, 0], fade = 0.12, shadowBias = 1, moving = false, far = lods.at(-1).far, shadowFar = 900, zoom = 50, loose = false } = {}) {
     Object.assign(this, { engine, lods, moving, loose, fade, shadowBias, far, shadowFar, F: lods.map(l => l.far), wide: Math.tan(zoom * Math.PI / 360), widest: zoom < 50 ? 9 : 1 }); const n = this.n = instances.length; this.M = new Float32Array(n * 16); this.T = new Float32Array(n * 4); this.P = moving ? new Float32Array(n * 16) : null; this.c = new Float32Array(n * 4);
     const g0 = lods[0].geo; if (!g0.boundingSphere) g0.computeBoundingSphere(); this.r0 = radius ?? g0.boundingSphere.radius; this.c0 = radius ? new THREE.Vector3(...center) : g0.boundingSphere.center.clone();
-    instances.forEach((it, i) => this.set(i, it.m, it.tint)); this.shelve();
+    instances.forEach((it, i) => this.set(i, it.m, it.tint)); if (!loose) { let r = 0; for (let i = 0; i < n; i++) r = Math.max(r, this.c[i * 4 + 3]); const last = Math.max(this.far, Math.min(5000, r * TINY)); if (this.F.at(-1) === this.far) this.F[this.F.length - 1] = last; this.far = last; } this.shelve();
   }
   shelve() { shelves(this.engine).add(this); }
   set(i, m, tint) { this.M.set(m.elements, i * 16); if (tint) this.T.set([tint[0], tint[1], tint[2], 1], i * 4); const e = m.elements, s = Math.hypot(e[0], e[1], e[2]), c = _c.copy(this.c0).applyMatrix4(m); this.c.set([c.x, c.y, c.z, this.r0 * Math.max(s, Math.hypot(e[4], e[5], e[6]))], i * 4); if (this.shelf) this.shelf.stale = true; }

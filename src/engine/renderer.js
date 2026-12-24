@@ -60,7 +60,7 @@ export class Engine {
     this.pAOb = new Pass(VIEW + `in vec2 vUv; out vec4 o; uniform sampler2D tIn; void main() { vec2 px = 1.0 / vec2(textureSize(tIn, 0)); float Z = linZ(textureLod(tDepth, (floor(vUv * uRes) + 0.5) / uRes, 0.0).r), s = 0.0, w = 0.0; for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 uv = vUv + vec2(x, y) * px; float z = linZ(textureLod(tDepth, (floor(uv * uRes) + 0.5) / uRes, 0.0).r), k = exp(-float(x*x + y*y) * 0.22) * exp(-abs(z - Z) / (0.02 * Z + 0.02) ); s += textureLod(tIn, uv, 0.0).r * k; w += k; } o = vec4(s / max(w, 1e-4)); }`, { ...v, tIn: { value: null } }, { name: 'aoblur' });
     this.pLight = this.lightPass();
     this.pTAA = new Pass(VIEW + GBUF + /* glsl */`
-      in vec2 vUv; out vec4 o; uniform sampler2D tCur, tHist; uniform float uReset; uniform mat4 uReproj;
+      in vec2 vUv; out vec4 o; uniform sampler2D tCur, tHist; uniform float uReset; uniform vec2 uWas; uniform mat4 uReproj; // uWas: size of the last picture
       float far(float z) { return clamp((log2(z) + 2.0) / 16.0, 0.01, 0.98); }
       vec3 yc(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); } vec3 rg(vec3 c) { float t = c.x - c.z; return vec3(t + c.y, c.x + c.z, t - c.y); }
       vec3 tm(vec3 c) { return c / (1.0 + lum(c) * 0.35); } vec3 itm(vec3 c) { return c / max(1.0 - lum(c) * 0.35, 1e-3); }
@@ -71,13 +71,13 @@ export class Engine {
         for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 uv = vUv + vec2(x, y) * px; float d = textureLod(tDepth, uv, 0.0).r; if (d > best) { best = d; bo = vec2(x, y); } vec3 c = yc(tm(max(textureLod(tCur, uv, 0.0).rgb, vec3(0)))); m1 += c; m2 += c * c; mn = min(mn, c); mx = max(mx, c); vec2 off = vec2(x, y) + vec2(uProj.z, uProj.w) * 0.5 * uRes; float w = exp(-dot(off, off) * 2.29); cur += c * w; wt += w; }
         cur /= wt; vec2 vel; bool sea = false; if (best <= 0.0) { vec4 q = uReproj * vec4(rayAt(vUv - vec2(uProj.z, uProj.w) * 0.0), 0.0); vel = vUv - (q.xy / q.w * 0.5 + 0.5); } else { uvec4 q = gAt(vUv + bo * px); vel = unpackHalf2x16(q.z); sea = (q.x >> 24) == 5u; }
         vec2 h = vUv - vel; if (uReset > 0.5 || h.x < 0.0 || h.y < 0.0 || h.x > 1.0 || h.y > 1.0) { o = vec4(itm(rg(cur)), 1.99); return; }
-        vec4 H = cat(tHist, h, uRes); vec3 hist = yc(tm(max(H.rgb, vec3(0)))); m1 /= 9.0; m2 /= 9.0; vec3 sd = sqrt(max(m2 - m1 * m1, vec3(0))); float mv = length(vel * uRes);
+        vec4 H = cat(tHist, h, uWas); vec3 hist = yc(tm(max(H.rgb, vec3(0)))); m1 /= 9.0; m2 /= 9.0; vec3 sd = sqrt(max(m2 - m1 * m1, vec3(0))); float mv = length(vel * uRes);
         // Alpha of the picture so far: whole part = frames this spot has been in view (up to 15), fraction = how far away it was. A spot that something nearer has just left starts afresh.
-        ivec2 hp = ivec2(h * uRes), hm = ivec2(uRes) - 1; float seen = texelFetch(tHist, clamp(hp, ivec2(0), hm), 0).a, zh = fract(seen); for (int i = 0; i < 4; i++) zh = max(zh, fract(texelFetch(tHist, clamp(hp + (i < 2 ? ivec2(i * 2 - 1, 0) : ivec2(0, i * 2 - 5)), ivec2(0), hm), 0).a));
+        ivec2 hp = ivec2(h * uWas), hm = ivec2(uWas) - 1; float seen = texelFetch(tHist, clamp(hp, ivec2(0), hm), 0).a, zh = fract(seen); for (int i = 0; i < 4; i++) zh = max(zh, fract(texelFetch(tHist, clamp(hp + (i < 2 ? ivec2(i * 2 - 1, 0) : ivec2(0, i * 2 - 5)), ivec2(0), hm), 0).a));
         float z0 = best > 0.0 ? far(linZ(best)) : 0.99, age = zh < z0 - 0.034 ? 0.0 : floor(seen); if (best > 0.0 && (gAt(vUv + bo * px).x >> 24) == 1u) z0 = 0.99;
         float gam = mix(1.35, 0.85, sat(mv * 0.35)); vec3 lo = max(mn, m1 - gam * sd), hi = min(mx, m1 + gam * sd); vec3 cen = 0.5 * (lo + hi), ex = 0.5 * (hi - lo) + 1e-5, dv = (hist - cen) / ex; float mm = max(abs(dv.x), max(abs(dv.y), abs(dv.z))); vec3 cl = mm > 1.0 ? cen + (hist - cen) / mm : hist;
         float a = sea ? 0.13 : mix(0.055, 0.12, sat(mv * 0.12)); float lc = cur.x, lh = cl.x, df = abs(lc - lh) / max(lc, max(lh, 0.2)); a *= mix(1.0, 0.55, (1.0 - df) * (1.0 - df)); if (age < 14.5) a = max(a, 1.0 / (age + 1.0)); o = vec4(max(itm(rg(mix(cl, cur, a))), vec3(0)), min(age + 1.0, 15.0) + z0);
-      }`, { ...v, ...g, tCur: { value: null }, tHist: { value: null }, uReset: { value: 1 }, uReproj: { value: new THREE.Matrix4() } }, { name: 'taa' });
+      }`, { ...v, ...g, tCur: { value: null }, tHist: { value: null }, uReset: { value: 1 }, uWas: { value: new THREE.Vector2(1, 1) }, uReproj: { value: new THREE.Matrix4() } }, { name: 'taa' });
     this.pLum = new Pass(`in vec2 vUv; out vec4 o; uniform sampler2D tIn; void main() { vec3 c = textureLod(tIn, vUv, 0.0).rgb; vec2 q = vUv - vec2(0.5, 0.45); float w = exp(-dot(q, q) * 3.0); o = vec4(log2(max(lum(c), 1e-4)) * w, w, 0, 1); }`, { tIn: { value: null } }, { name: 'lum' });
     this.pAdapt = new Pass(`in vec2 vUv; out vec4 o; uniform sampler2D tL, tPrev; uniform float uK; void main() { vec2 l = textureLod(tL, vec2(0.5), 7.0).rg; float t = l.x / l.y, p = texelFetch(tPrev, ivec2(0), 0).r; o = vec4(mix(p, t, uK), 0, 0, 1); }`, { tL: { value: null }, tPrev: { value: null }, uK: { value: 1 } }, { name: 'adapt' });
     this.pDown = new Pass(`in vec2 vUv; out vec4 o; uniform sampler2D tIn; uniform vec2 uPx; uniform float uFirst; vec3 s(vec2 q) { vec3 c = max(textureLod(tIn, vUv + q * uPx, 0.0).rgb, vec3(0)); return uFirst > 0.5 ? c / (1.0 + lum(c) * 0.02) : c; } void main() { vec3 a = s(vec2(0)) * 0.125 + (s(vec2(-2,-2)) + s(vec2(2,-2)) + s(vec2(-2,2)) + s(vec2(2,2))) * 0.03125 + (s(vec2(0,-2)) + s(vec2(0,2)) + s(vec2(-2,0)) + s(vec2(2,0))) * 0.0625 + (s(vec2(-1,-1)) + s(vec2(1,-1)) + s(vec2(-1,1)) + s(vec2(1,1))) * 0.125; o = vec4(a, 1); }`, { tIn: { value: null }, uPx: { value: new THREE.Vector2() }, uFirst: { value: 0 } }, { name: 'down' });
@@ -202,13 +202,13 @@ export class Engine {
   setBounce(b, { defs, ambient }) { this.bounce = b; this.hooks = { lightDefs: defs, lightAmbient: ambient, uniforms: b.u }; for (const p of this.pLight.parts) Pass.all.delete(p); this.pLight = this.lightPass(); }
   resize(w, h, dpr = 1) {
     this.cssW = w; this.cssH = h; this.dpr = dpr;
-    this.r.setPixelRatio(1); const W = Math.round(w * dpr), H = Math.round(h * dpr); this.r.setSize(W, H, false); this.outW = W; this.outH = H; const iw = Math.round(W * this.scale), ih = Math.round(H * this.scale); if (iw === this.w && ih === this.h) { this.camera.aspect = w / h; return; }
-    this.w = iw; this.h = ih; this.camera.aspect = w / h; for (const t of this.targets || []) { t.depthTexture?.dispose(); t.dispose(); } const T = THREE;
+    this.r.setPixelRatio(1); const W = Math.round(w * dpr), H = Math.round(h * dpr), same = W === this.outW && H === this.outH; if (!same) this.r.setSize(W, H, false); this.outW = W; this.outH = H; const iw = Math.round(W * this.scale), ih = Math.round(H * this.scale); if (iw === this.w && ih === this.h) { this.camera.aspect = w / h; return; }
+    this.w = iw; this.h = ih; this.camera.aspect = w / h; const keep = same && !this.first && this.hist ? this.old ?? this.hist[this.frameNo & 1] : null; /* only sharper or softer: the next frame goes on from the last picture, so nothing flashes */ for (const t of this.targets || []) { if (t === keep) continue; t.depthTexture?.dispose(); t.dispose(); } if (this.old && this.old !== keep) this.old.dispose(); this.old = keep; const T = THREE;
     this.gb = new T.WebGLRenderTarget(iw, ih, { format: T.RGBAIntegerFormat, type: T.UnsignedIntType, internalFormat: 'RGBA32UI', minFilter: T.NearestFilter, magFilter: T.NearestFilter, generateMipmaps: false, depthBuffer: true, colorSpace: T.NoColorSpace });
     this.gb.depthTexture = new T.DepthTexture(iw, ih, T.FloatType); this.gb.depthTexture.minFilter = this.gb.depthTexture.magFilter = T.NearestFilter;
     const aw = this.fine ? iw : Math.ceil(iw / 2), ah = this.fine ? ih : Math.ceil(ih / 2); this.ao = rt(aw, ah, { type: T.UnsignedByteType }); this.aoB = rt(aw, ah, { type: T.UnsignedByteType }); this.hdr = rt(iw, ih); this.hist = [rt(iw, ih), rt(iw, ih)]; this.lumT = rt(128, 128, { mips: true }); this.exp ??= [rt(1, 1, { filter: T.NearestFilter }), rt(1, 1, { filter: T.NearestFilter })];
     this.bloom = []; let bw = iw >> 1, bh = ih >> 1; for (let i = 0; i < 6; i++) { this.bloom.push([rt(bw, bh), rt(bw, bh)]); bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); }
-    this.targets = [this.gb, this.ao, this.aoB, this.hdr, ...this.hist, this.lumT, ...this.bloom.flat()]; const w0 = this.warm; this.reset(); if (w0 > 4) this.warm = w0; this.onResize?.(iw, ih);
+    this.targets = [this.gb, this.ao, this.aoB, this.hdr, ...this.hist, this.lumT, ...this.bloom.flat()]; const w0 = this.warm; if (!keep) { this.reset(); if (w0 > 4) this.warm = w0; } this.onResize?.(iw, ih);
   }
   // Compile everything at once instead of one after another at first use: the driver works on them in parallel.
   compile() { const r = this.r, jobs = []; r.setRenderTarget(this.hdr); for (const p of Pass.all) jobs.push(r.compileAsync(p.scene, Pass.camera)); for (const s of [this.opaque, this.casters, this.water, this.forward]) jobs.push(r.compileAsync(s, this.camera)); r.setRenderTarget(null); return Promise.all(jobs); }
@@ -231,7 +231,7 @@ export class Engine {
     this.pPick.uniforms.uAt.value.set(x, y); this.pPick.uniforms.uStep.value.set(step / this.outW, step / this.outH); this.pPick.render(this.r, this.pickT); this.r.setRenderTarget(null); const b = new Float32Array(36); let ok = true; try { await this.r.readRenderTargetPixelsAsync(this.pickT, 0, 0, 3, 3, b); } catch { ok = false; } this.picking = false; return ok ? Array.from({ length: 9 }, (_, i) => b[i * 4]) : undefined;
   }
   render(dt, time) {
-    const r = this.r, cam = this.camera, v = this.view, w = this.w, h = this.h; r.info.reset(); this.frameNo++;
+    const r = this.r, cam = this.camera, v = this.view, w = this.w, h = this.h; r.info.reset(); this.frameNo++; this.dt = dt;
     frame.uPrevTime.value = this.first ? time : frame.uTime.value; frame.uTime.value = time; frame.uFrameNo.value = this.frameNo % 64; this.skyU.uTime.value = time; frame.uSunDir.value.copy(this.sky.sun);
     this.sky.update(); this.balance(); this.sea?.update(time); this.bounce?.advance(); this.afar.advance(); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
     const vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); if (!cam.reversedDepth) { cam._reversedDepth = true; cam.updateProjectionMatrix(); vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); }
@@ -244,11 +244,11 @@ export class Engine {
     v.tDepth.value = this.gb.depthTexture; this.g.tG.value = this.gb.texture;
     r.setRenderTarget(this.gb); r.setClearColor(0, 0); r.clear(true, true, false); r.render(this.opaque, cam); r.render(this.water, cam);
     this.pAO.render(r, this.ao); this.pAOb.uniforms.tIn.value = this.ao.texture; this.pAOb.render(r, this.aoB);
-    const hist = this.hist[this.frameNo & 1], prev = this.hist[(this.frameNo + 1) & 1]; this.beforeLight?.(prev.texture, this.first);
+    const hist = this.hist[this.frameNo & 1], prev = this.old ?? this.hist[(this.frameNo + 1) & 1]; this.beforeLight?.(prev.texture, this.first);
     const l = this.pLight.uniforms; l.tAO.value = this.aoB.texture; l.tPrev.value = prev.texture; l.uPrevOn.value = this.first ? 0 : 1; l.uDebug.value = this.debug; this.pLight.render(r, this.hdr);
     r.setRenderTarget(this.hdr); r.sortObjects = true; r.render(this.forward, cam); r.sortObjects = false; for (const o of this.overlays) o(this.hdr);
     pm.elements[8] = p8; pm.elements[9] = p9;
-    const t = this.pTAA.uniforms; t.tCur.value = this.hdr.texture; t.tHist.value = prev.texture; t.uReset.value = this.first ? 1 : 0; this.pTAA.render(r, hist);
+    const t = this.pTAA.uniforms; t.tCur.value = this.hdr.texture; t.tHist.value = prev.texture; t.uReset.value = this.first ? 1 : 0; t.uWas.value.set(prev.width, prev.height); this.pTAA.render(r, hist); if (this.old) { this.old.dispose(); this.old = null; }
     this.pLum.uniforms.tIn.value = hist.texture; this.pLum.render(r, this.lumT); const e = this.exp[this.frameNo & 1], ep = this.exp[(this.frameNo + 1) & 1]; const ad = this.pAdapt.uniforms; ad.tL.value = this.lumT.texture; ad.tPrev.value = ep.texture; ad.uK.value = this.warm++ < 4 ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 1.6); this.pAdapt.render(r, e);
     let src = hist.texture; for (let i = 0; i < 6; i++) { const d = this.pDown.uniforms; d.tIn.value = src; d.uPx.value.set(0.5 / this.bloom[i][0].width, 0.5 / this.bloom[i][0].height); d.uFirst.value = i === 0 ? 1 : 0; this.pDown.render(r, this.bloom[i][0]); src = this.bloom[i][0].texture; }
     for (let i = 4; i >= 0; i--) { const u = this.pUp.uniforms; u.tIn.value = src; u.tAdd.value = this.bloom[i][0].texture; u.uPx.value.set(1 / this.bloom[i + 1][0].width, 1 / this.bloom[i + 1][0].height); this.pUp.render(r, this.bloom[i][1]); src = this.bloom[i][1].texture; }
