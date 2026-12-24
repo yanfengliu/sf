@@ -1,0 +1,98 @@
+# North Beach, Telegraph Hill, Chinatown, Jackson Square, Financial District
+
+Sheets K3, L3, K4, L4, M4. Owner: `region:north-beach`. Places are `x, z` in metres. Photographs are Wikimedia Commons (`c…` is the page id: `https://commons.wikimedia.org/?curid=…`), for study only.
+
+## State
+
+| part | state |
+| --- | --- |
+| Look at the famous places beside photographs | done, table below |
+| Ferry Building, Sentinel Building, Dragon Gate, Old St. Mary's, Hallidie Building | stand, compared with photographs by day, at dusk and at night |
+| Hobart, Mills, Kohl, banks, pier fronts | not begun |
+| Columbus, Chinatown, Portsmouth Square, Washington Square, Jackson Square, steps | not begun |
+| Trees, places for the residents | not begun |
+
+## What makes each place recognizable, and what was most wrong (23 December 2026, before any work here)
+
+**Everywhere:** the near houses had no shop fronts. Columbus, Broadway, Grant and Stockton looked like empty office rows with windows down to the sidewalk: no awnings, signs, blade signs, lanterns, fire escapes. Colours too pale and too alike; roofs from the air one grey-white.
+
+| place | recognizable by | most wrong | photographs |
+| --- | --- | --- | --- |
+| City Lights, 261 Columbus (1143, 425) | deep blue wooden shop front, gilded letters CITY LIGHTS BOOKS on the blue board, leaded transom with pointed muntins, gooseneck lamps over it, salmon stucco with two arches above | beige office house | c46348510 c64150274 c177475465 c104709260 |
+| Vesuvio, 255 Columbus (1156, 437) | ochre walls with white trim, round corner to Jack Kerouac Alley, tall round-arched window between Corinthian pilasters over a white balustraded balcony, deep cornice with a cartouche, painted signs, coloured glass below | same | c130090076 c157382916 c158656369 |
+| Columbus towards the Pyramid | the green Sentinel in front of the white Pyramid, dense yellow-green street trees on the north-east side, double yellow line, parked cars | an empty wide crossing, Sentinel pink | c158656365 c90713581 |
+| Broadway and Columbus | Condor, 560 Broadway: brick arches with round striped awnings below, two floors of white boards, grey bracketed cornice, tall black corner sign CONDOR; 325 Columbus: red and teal painted sign board over black tiles, fringed green awning; mural and lit books over the crossing | beige office blocks | c60451796 c60458097 c60451716 c60453649 |
+| Sentinel Building, 916 Kearny (1281, 542) | seven floors of patinated green copper bays, round corner tower with a dome, white tiles between the bays, red awnings below | pink stucco | c117574604 c149539736 c141565536 |
+| Washington Square (839, 66) | the white church; tall Lombardy poplars, olives and broad old trees round a bright lawn; a blue gabled house and a white house with bays right of the church | conifers instead of poplars, lawn pale like gravel | c50996996 c53132793 c1705101 c78784143 c90713560 |
+| Portsmouth Square (1165, 770) | paved terraces, red-columned pavilion with a dark tiled roof, card players, benches, planted beds, garage lifts, footbridge | a bare gravel hill | c119094017 c85786648 c52160713 |
+| Dragon Gate, Grant at Bush (1234, 1172) | three-part gate, green tiled roofs with dragons and fishes, pale stone piers, blue boards with gold characters 天下為公, 忠孝, 仁愛, 信義, 和平; two stone lions | missing | c143119485 c153479842 c121078538 c60522154 |
+| Old St. Mary's, California at Grant (1222, 954) | dark red brick tower with pointed belfry openings, clocks, the inscription SON OBSERVE THE TIME AND FLY FROM EVIL, granite base, corner turrets | red apartment house | c60483139 c121078354 c47182483 |
+| Grant Avenue | strings of red lanterns across the street, turquoise dragon lamp posts, big boards (CANTON BAZAAR), red banners, striped awnings; 826 Grant: patterned brick, green trim, tiled pagoda eaves, long white sign; Sing Chong and Sing Fat with pagoda towers at California | plain rows | c42198064 c112468018 c60519542 c75612290 c52339464 |
+| Stockton Street | food shops with boxes on the sidewalk, red signs with characters, fire escapes, light blue and brown-brick fronts | plain rows | c187933125 c186544062 c63067474 |
+| Waverly Place | painted iron balconies in red, green and yellow, temple on the top floor, flags | plain rows | c85617909 c62607850 c185319507 |
+| Filbert Steps | foot: white concrete zigzag stair with rails in front of an ivy-covered cliff; middle: wooden boardwalk through dense gardens, roses, trellises, pots; small wooden cottages | one straight flight, bare white slope, trees standing in the steps, white boxes | c178335354 c57781572 c57781587 |
+| Jackson Square | two- and three-storey brick with cast-iron shop fronts, hooded windows, bracketed cornices with a segmental pediment; Hotaling 1481, 565 | white four-storey houses | c146966497 c15802802 c155082862 |
+| 4 Columbus (1403, 599) | white terracotta flatiron, round corner entrance with black columns, swags, bracketed cornice | plain | c83562948 |
+| Ferry Building (2304, 647) | tower with four clocks, long arcade, three great arches, red neon PORT OF SAN FRANCISCO towards the bay | white box, no tower | c28797605 c121019722 c95975691 c58866117 |
+| Embarcadero | palms in rows along the tracks, tracks in paving stones, teal lamp posts with two arms, white bulkhead buildings with a great arch under a gable (piers 1, 1½, 3, 5) | few palms, asphalt, a blue apartment house at pier 5 | c77572097 c121020823 c21462012 c56583555 |
+| Hallidie, 130 Sutter (1460, 1240) | glass wall hung in front of the floors, steel-blue frame, gilded iron cornices and fire escapes, seven floors | brick | c196208262 c158474270 |
+| Hobart, 582 Market (1587, 1318) | cream terracotta, rounded ends, ornate stepped top | red slab | c120990090 c60479002 |
+| Mills, 220 Montgomery (1569, 1117) | tan brick and terracotta, great arched entrance, dark green cornice, taller tower behind | dark red brick | c115006051 c21689866 |
+| Merchants Exchange, 465 California (1539, 982) | grey granite, two-storey Ionic columns high up, deep cornice | plain | c62701252 |
+
+## Measured
+
+### Ferry Building
+Frame: origin 2288.6, 658.1 (middle of the tower), turned by −0.9322; x runs south-east along the front, z out towards the city. Sources: raw laser points of 2023 (the tower stood in scaffolding then, so its width comes from photographs), c28797605 (2850 × 3800, taken 86 m in front), c52432878 (tower from 363 m), city outline.
+
+- Outline 202.5 × 48.6 m; front pavilion x −21.9…21.9, 9 m forward. Ground 3.1 m.
+- Wings: 18 bays of 4.34 m on each side; pier faces at z 4.75; string course 8.2 m; window sill 9.0, springing 12.85, half circle of 1.55 m; cornice 17.4, edge 18.1. Ground floor arches 2.72 m wide, springing 5.5. Wide square openings instead of two arches at x −31…−23, −73.5…−67 and 67…72.5.
+- Pavilion: six pedestals (3.1–6.1 m) at x ±4.65, ±14.0, ±20.8 with two columns each up to 14.9 m; three arches of 6.4 m, springing 10.97; cornice 17.35; parapet 19.45.
+- Roofs from the city side: ridge 18.3 (z 0), valley 16.7, ridge 21.6 with skylights up to 22.9 (z −11.6), valley 16.7 (z −18.6), ridge 19.9 (z −26.2), valley 16.4, ridge 17.8 (z −38.2); back wall z −43 with 23 half-round windows at 8.69 m, glass promenade in front of it to z −46.1, 12.0 m high.
+- Tower: 10.5 m wide; clock 40.2 m above the sea, 6.8 m across; belt course 45.9; main cornice 48.7; open belfry 50.2–54.1; second cornice 55.2; square stage with columns 60.2–63.4; round stage 65.9–68.9; lantern 70.1–72.5; dome to 75.5; flagpole 83.0.
+- Letters on the roof at z −18.6, 22.0–24.5 m, facing the bay: PORT OF at x 30.5…13, SAN FRANCISCO at x −14…−49.
+
+### Sentinel Building
+Frame: origin 1276, 534, turned by −1.396; x south along Kearny, z out towards Kearny. Plan from a cut through the raw laser points between 16 and 33 m; six storeys 3.4 m apart, first sill 16.1 m, main cornice 37.4, drum 37.6 to 39.2, dome to 41.6, tip 46.4. Copper paint `7b9683` (patina), white tiles between the bays only on the plain walls.
+
+### Dragon Gate
+Frame: origin 1236.25, 1191.16, turned by 0.1668; z out towards Bush Street. Piers at x ±2.8 and ±6.0, level sidewalks at 23.93 with three steps down to Bush Street, signs 天下為公 (signed 孫文), east 忠孝仁愛, west 信義和平. The roadway lies 0.35 m further west on the page than on the laser cloud, so the west sidewalk reaches a little further there.
+
+### Old St. Mary's
+Frame: origin 1222, 954, turned by 0.1668; z out towards California Street. Tower corner turrets from 59.1 m; clock towards California Street at 49.92 m, 3.2 m across; two black boards with gold figures on the other sides. Forecourt, beds and both flights are in `ground.js`, heights from the laser cloud.
+
+### Hallidie Building
+Frame: origin 1466.7, 1262.2, turned by 0.1668; z out towards Sutter Street. Curtain wall x −17…14.85 with 28 mullions, balconies at 20.3, 24.2 and 40.1 m, small fire balconies at 28.25, 32.2 and 36.2, cornice 43.65, flagpole 53.4. The city's outlines miss the grey three-storey house x 14.95…21.2 east of it; it is built together with the Hallidie, which is why `trace.mjs check` says "stands 4.8 m beyond its plot". That is meant to be so.
+
+## How the pieces are made
+
+- `kit.js` holds mouldings, arches, solid letters, clock hands, flags, floodlights (`glow`); `sculpt.js` makes figures out of distance functions (lions, the Madonna; meant for the statues in the squares too); `china.js` tiled roofs, brackets, dragons, fishes and brush characters from stroke lists.
+- The Hallidie is a house from the building kit (glass with rooms behind it, shops) and its iron is a landmark mesh. The pierced lace is drawn with its holes up to about 145 m; beyond that a version without holes in the average colour takes over exactly where a hole is smaller than a pixel.
+- Night: `ex` 30 to 40 is a floodlit wall beside a street under lamps, 60 a clock face, 255 neon. Above 60 a wall burns out.
+
+## Measured quality
+
+- Flicker (`tools/flicker.mjs`, 8 frames, 1600 × 900, mean departure of 255): church walking 2.1, gate walking 5.5, Ferry Building flying past 7.6, Hallidie walking 8.9 (a tree over the camera makes most of it). In all heat maps leaves and near window edges are worse than the landmarks.
+- All landmarks together: 345,000 triangles, built in 0.3 s in the page.
+
+## Weak
+
+- Ferry Building: ground-floor openings are plain dark panes by day; the bay side stands on heaped terrain instead of a deck.
+- Old St. Mary's: stained glass is only leading; the brick parish house behind it is still a house by rule; pot tree and hedge missing.
+- The floodlights have one strength per triangle as long as the landmark material keeps the glow flat (asked `things`).
+
+## Decisions
+
+- Houses seen from afar as landmarks stand in `landmarks.js` (no change of level at any distance); the rules' house in the same place is taken out in `houses.js` with `gone`.
+- Shop fronts, awnings and lettering come from the `buildings` session (trades, lettering sheet). This region adds the facts: who is where, colours, signs, and the pieces that exist once.
+- The clocks show the city's time.
+- The tower and the building get today's colour, the warm grey-beige of 2023 and later (c145940494, c170110093), not the pale grey of older photographs.
+
+## For the film
+
+- Down Columbus Avenue from Washington Square: church towers behind, the green Sentinel in front of the Pyramid.
+- From the bay towards the Ferry Building at dusk: red letters, lit clocks, reflections.
+- Through the Dragon Gate up Grant Avenue: close past the lions, under the red beams and brackets, the dragons on the ridge against the sky.
+- Along the golden lace of the Hallidie Building, then up its glass wall to the pinnacles.
+- Up the Sentinel Building's copper bays to the dome, best at 21 h with the lamps on every ledge.
+- Up the tower of Old St. Mary's: Madonna, inscription, clock, pierced belfry.
