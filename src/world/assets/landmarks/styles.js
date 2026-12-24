@@ -33,6 +33,9 @@ plain('lanes6', 'road', { joint: [14.6, 3.15, 0.14, 0.3], weather: [0.14, 0, 0.1
 plain('plate', 'metal', { joint: [2.4, 4.6, 0.045, 0.14], weather: [0.1, 0.16, 0.05, 0] });
 plain('flute', 'concrete', { weather: [0.09, 0.2, 0.07, 0] });
 export { plain, win };
+// A helper has a table of its own: it sends its rows along, and the page looks up which numbers they have here (context.js, play()).
+export const table = rows; let known = null;
+export function styleId(row) { known ??= new Map(); while (known.n !== rows.length) { const i = known.n ?? 0; const k = rows[i].join(); if (!known.has(k)) known.set(k, i); known.n = i + 1; } const k = row.join(); if (!known.has(k)) rows.push(Float32Array.from(row)); else return known.get(k); return styleId(row); }
 // The table as a float texture, one style per row.
 let tex = null;
 export function styleTexture() { if (tex && tex.image.height === rows.length) return tex; const d = new Float32Array(rows.length * 36); rows.forEach((r, i) => d.set(r, i * 36)); tex = new THREE.DataTexture(d, 9, rows.length, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true; return tex; }

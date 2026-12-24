@@ -25,7 +25,8 @@ export class Geo {
   growI(cap) { const I = new Uint32Array(cap); if (this.m) I.set(this.I); this.I = I; this.icap = cap; }
   // Surface state. `sty` is a style number from styles.js; seed varies window and weather patterns between parts.
   use(col, { rough = 0.85, sty = this.sty, seed = this.seed, ex = 0, ao = 1 } = {}) { this.C = typeof col === 'number' && col > 0xffffff ? col : hex(col, rough); this.sty = sty; this.seed = seed & 255; this.ex = ex & 255; this.ao = Math.round(ao * 127); this.tag(); return this; }
-  tag() { this.Y = (this.sty | (this.tile << 8) | (this.seed << 16) | (this.ex << 24)) >>> 0; }
+  // Second byte: the sun tile, and above it what does not fit into the first byte of the style's number.
+  tag() { this.Y = ((this.sty & 255) | ((this.tile | (this.sty >> 8) << 5) << 8) | (this.seed << 16) | (this.ex << 24)) >>> 0; }
   setTile(t) { this.tile = t; this.tag(); return this; }
   // Local frame: origin and rotation about y (radians, counter-clockwise seen from above).
   place(x, y, z) { return [this.ox + x * this.c + z * this.s, this.oy + y, this.oz - x * this.s + z * this.c]; } // where a point of the present frame lies in the world

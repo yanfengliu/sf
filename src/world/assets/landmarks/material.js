@@ -45,13 +45,13 @@ float chamber(vec2 at, vec3 d, vec3 size, bool home, float k, float px) {
     vec2 g = vec2(p.x / 2.4, e / 2.4 + 0.3); return dark * 0.9 + 15.0 * cov(g.x, max(w.x / 2.4, 1e-3), 0.38, 0.62) * cov(g.y, max(w.y / 2.4, 1e-3), 0.25, 0.75); } // rows of panels in the ceiling
   float shelf = step(p.y, 0.9 + 1.2 * step(0.55, hash12(floor(vec2(p.x + e, 3.0 * k) * 0.9)))) * step(t.z, t.x); return dark * mix(1.25, 0.55, shelf * sat(1.0 - px * 1.5)) * (0.75 + 0.35 * p.y / size.y); }
 void main() {
-  vec3 N = normalize(vN), V = normalize(uCam - vWorld), L = uSunDir; int id = int(vS.x + 0.5); float seed = vS.z; vec2 dx = dFdx(vT), dy = dFdy(vT), fw = max(sqrt(dx * dx + dy * dy), vec2(1e-5)); vec3 wdx = dFdx(vWorld), wdy = dFdy(vWorld); float px = sqrt(max(dot(wdx, wdx), dot(wdy, wdy)));
+  vec3 N = normalize(vN), V = normalize(uCam - vWorld), L = uSunDir; int tag = int(vS.y + 0.5), id = int(vS.x + 0.5) + (tag >> 5) * 256; float seed = vS.z; vec2 dx = dFdx(vT), dy = dFdy(vT), fw = max(sqrt(dx * dx + dy * dy), vec2(1e-5)); vec3 wdx = dFdx(vWorld), wdy = dFdy(vWorld); float px = sqrt(max(dot(wdx, wdx), dot(wdy, wdy)));
   vec4 t0 = texelFetch(tSty, ivec2(0, id), 0), W = texelFetch(tSty, ivec2(8, id), 0), J = texelFetch(tSty, ivec2(7, id), 0); int kind = int(t0.w + 0.5);
   vec3 base = lin(vC.rgb), q3 = vWorld + seed * 13.7; float rough = vC.a, metal = 0.0, ao = vA, side = sat(1.0 - abs(N.y) * 1.3);
   // Weather: broad tone changes, rain streaks down vertical faces, fine grain. Each fades out as it drops below a pixel.
   float n1 = vnoise3(q3 * 0.085), n2 = vnoise3(q3 * vec3(0.75, 0.035, 0.75)), f2 = sat(1.4 - px * 0.9), f3 = sat(1.3 - px * 3.0); base *= 1.0 + W.x * (n1 * 1.3 - 0.65 + (vnoise3(q3 * 0.31) - 0.5) * sat(1.5 - px * 0.3));
   base *= 1.0 - W.y * side * mix(0.4, smoothstep(0.35, 0.95, n2 * 0.75 + n1 * 0.35), f2); if (f3 > 0.0) base *= 1.0 + W.z * f3 * (vnoise3(q3 * 2.7) + vnoise3(q3 * 9.1) - 1.0);
-  float sun = lmSun(int(vS.y + 0.5), vWorld, N, L), lit = 1.0; vec3 alb = base, glow = vec3(0.0);
+  float sun = lmSun(tag & 31, vWorld, N, L), lit = 1.0; vec3 alb = base, glow = vec3(0.0);
   if (t0.x <= 0.0) {
     if (J.z > 0.0 && kind != 8) { float j = 0.0; vec2 u = vT; if (kind == 5) u.x += 0.5 * J.x * mod(floor(u.y / J.y), 2.0) * step(fw.y / J.y, 0.4); if (J.x > 0.0) j = bars(u.x / J.x, fw.x / J.x, J.z / J.x); if (J.y > 0.0) j = 1.0 - (1.0 - j) * (1.0 - bars(u.y / J.y, fw.y / J.y, J.z / J.y));
       if (kind == 5) { float b = hash12(floor(u / J.xy) + seed), k = sat(1.0 - 2.2 * max(fw.x / J.x, fw.y / J.y)); alb *= 1.0 + (b - 0.5) * 0.5 * k; alb = mix(alb, vec3(0.42, 0.39, 0.34) * (0.6 + 0.4 * lum(base) / 0.12), j * J.w); } else alb *= 1.0 - J.w * j; }
