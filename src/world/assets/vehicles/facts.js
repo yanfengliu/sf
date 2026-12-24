@@ -13,4 +13,5 @@
 import { BUSES } from './bus.facts.js';
 import { RAIL } from './rail.facts.js';
 import { TRUCKS } from './work.facts.js';
-export const FACTS = { ...BUSES, ...RAIL, ...TRUCKS };
+import { CYCLES } from './cycle.facts.js';
+export const FACTS = { ...BUSES, ...RAIL, ...TRUCKS, ...CYCLES };
