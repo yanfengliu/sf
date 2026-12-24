@@ -107,8 +107,8 @@ export class Forest {
   shadow(cam, eye) {
     const n = this.engine.shadows.cams.indexOf(cam); this.casts.forEach(G => { for (const k in G) if (G[k]) G[k].visible = false; }); const G = this.casts[n]; if (!G) return;
     // In the two wide cascades a texel is 17 and 88 cm: impostors cast the same shade there for a fraction of the triangles.
-    const R = cam.right, L = this.lib.uLod.value; if (!L.z) return; const far = this.impostors && !this.meshShade ? Math.min(L.z, R > 500 ? 0 : R > 100 ? 70 : 1e9) : L.z, reach = far ? Math.min(far, R * 1.9 + (R > 500 ? 0 : 120)) + 20 : -1e9, near = R < 20 ? 30 : R < 100 ? 10 : 0, mid = R < 20 ? 1e9 : R < 100 ? 52 : 45; if (G.imp) { G.imp.own.uFarS.value = far; G.imp.own.uMinR.value = R > 500 ? 1.7 : R > 100 ? 1.05 : 0; }
-    this.fill(cam, 'shadow', eye, reach, (i, d) => { if (this.impostors && (far - d) / (far * BAND) <= 0.5) return; this.put(i, this.forceS ?? this.force ?? (d < near ? 0 : d < mid ? 1 : 2), 1, G); }, G, far);
+    const R = cam.right, L = this.lib.uLod.value; if (!L.z) return; const far = this.forceS === 3 ? 0 : this.impostors && !this.meshShade ? Math.min(L.z, R > 500 ? 0 : R > 100 ? 70 : 1e9) : L.z, reach = far ? Math.min(far, R * 1.9 + (R > 500 ? 0 : 120)) + 20 : -1e9, near = R < 20 ? 30 : R < 100 ? 10 : 0, mid = R < 20 ? 1e9 : R < 100 ? 52 : 45; if (G.imp) { G.imp.own.uFarS.value = far; G.imp.own.uMinR.value = R > 500 ? 1.7 : R > 100 ? 1.05 : 0; }
+    this.fill(cam, 'shadow', eye, reach, (i, d) => { const f = this.forceS ?? this.force; if (f != null) return this.put(i, f, 1, G); const l = d < near ? 0 : d < mid ? 1 : 2, end = l === 0 ? near : l === 1 ? mid : far, t = l < 2 || this.impostors ? (end - d) / (end * BAND) : 1; if (t >= 1) return this.put(i, l, 1, G); this.put(i, l, Math.max(0.001, t), G); if (l < 2) this.put(i, l + 1, -Math.max(0.001, t), G); }, G, far);
   }
   dispose() { const e = this.engine; for (const G of [this.view, ...this.casts]) for (const k in G) G[k]?.removeFromParent(); e.sets.splice(e.sets.indexOf(this), 1); }
 }

@@ -160,7 +160,7 @@ export const LEAF_S = SAMPLE + DITHER + /* glsl */`out vec4 o; void main() { vec
 #else
   if (vP.w < 0.5) leafTex(m, dn(0.0), 1.0);
 #endif
-  o = vec4(1.0); }`;
+  if (faded(dn(5.0))) discard; o = vec4(1.0); }`;
 
 export const BARK_V = COMMON_V + /* glsl */`
 in vec3 position; in vec4 normal; in vec2 aUv; in vec4 aData; out vec4 vD; out vec2 vB; flat out float vLayer; flat out float vFade; out float vHt; out float vCov;
@@ -191,7 +191,7 @@ void main() {
   writeG(c, nn, b.z, 0.0, 0.0, 0.0, ao);
 #endif
 }`;
-export const BARK_S = /* glsl */`out vec4 o; void main() { o = vec4(1.0); }`;
+export const BARK_S = DITHER + /* glsl */`out vec4 o; void main() { if (faded(dn(5.0))) discard; o = vec4(1.0); }`;
 
 // ---- Impostors: one quad a tree, lit like everything else ------------------------------------------------------------------------------------------------------------
 export const IMP_V = /* glsl */`
@@ -212,7 +212,7 @@ void main() {
  
   vec2 cs = vec2(cos(aI0.w), sin(aI0.w));
 #ifdef SHADOW
-  vec3 V = uSunDir; if (t > 0.5 || G.y * sc.x < uMinR) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec3 V = uSunDir; if (t >= 1.0 || G.y * sc.x < uMinR) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
 #else
   vec3 V = normalize(uCam - ctr); if (t >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
 #endif
@@ -223,7 +223,7 @@ void main() {
 #endif
   vec3 vl = vec3(V.x * cs.x - V.z * cs.y, V.y, V.x * cs.y + V.z * cs.x); vl = normalize(vl * vec3(1.0, 1.0, 1.0)); vec3 vh = normalize(vec3(vl.x, max(vl.y, 0.0), vl.z));
   vec2 g = (hemi(vh) * 0.5 + 0.5) * ${(VIEWS - 1).toFixed(1)}, i = min(floor(g), vec2(${(VIEWS - 2).toFixed(1)})), f = g - i; vec3 w = f.x + f.y < 1.0 ? vec3(1.0 - f.x - f.y, f.x, f.y) : vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x); vec2 i0 = f.x + f.y < 1.0 ? i : i + 1.0, i1 = f.x + f.y < 1.0 ? i + vec2(1, 0) : i + vec2(1, 0), i2 = i + vec2(0, 1); if (f.x + f.y >= 1.0) { w = vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x); }
-  vK = vec4(i0, i1); vF.xy = i2; vF.z = aI1.x; vW3 = vec4(w, 0.0); vV = vl; vGm = G; vCs = cs; vHu = aI2.xy; vF2 = vec4(ctr, sc.y);
+  vK = vec4(i0, i1); vF.xy = i2; vF.z = aI1.x; vW3 = vec4(w, t <= 0.0 ? 1.0 : -max(0.001, t)); vV = vl; vGm = G; vCs = cs; vHu = aI2.xy; vF2 = vec4(ctr, sc.y);
   vec2 u = vec2(float(gl_VertexID == 1 || gl_VertexID == 2), float(gl_VertexID >= 2)) * 2.0 - 1.0; vec3 X = normalize(cross(vec3(0, 1, 0), V) + vec3(1e-5, 0, 0)), Y = cross(V, X); float hh = (G.z * length(V.xz) + G.y * abs(V.y)) * 1.0; vec3 off = X * u.x * G.y * sc.x + Y * u.y * hh * mix(sc.x, sc.y, length(V.xz));
   vPt = vec3(off.x * cs.x - off.z * cs.y, off.y, off.x * cs.y + off.z * cs.x) / sc; vec3 wp = ctr + off + V * G.w * sc.x * 0.0; emit(wp, wp, V);
 }`;
@@ -238,7 +238,7 @@ vec4 look3(out vec4 B, out vec3 Ns, out float D, out float lod) { vec2 g = fwidt
 export const IMP_F = 'flat in vec4 vF;\n' + IMP_COMMON + /* glsl */`
 void main() { float n = dn(uFrameNo); if (faded(n)) discard; vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); n = fract(n * 13.7 + 0.31); if (A.a <= mix(0.5, n, 0.8)) discard; float k = 1.0 / A.a; vec3 c = A.rgb * k; c *= c; float ao = B.w * k; N = normalize(vec3(N.x * vCs.x + N.z * vCs.y, N.y, -N.x * vCs.y + N.z * vCs.x));
   c *= vec3(1.0 + 0.26 * vHu.x, 1.0 + 0.13 * vHu.x, 1.0 - 0.12 * vHu.x) * vHu.y; gl_FragDepth = projectionMatrix[3].w > 0.5 ? gl_FragCoord.z + D * k * vF2.w * projectionMatrix[2].z /* the picture from above for the bounced light has no perspective */ : projectionMatrix[3].z / max(1.0 / gl_FragCoord.w - D * k * vF2.w, 0.05) - projectionMatrix[2].z; if (vPt.y < vG2.y) writeG(c, N, 0.85, 0.0, 0.0, 0.0, ao); else writeG(c, N, fract(vG2.w), floor(vG2.w) + 0.95, 1.0, vG2.x, ao); }`;
-export const IMP_S = 'flat in vec4 vF;\n' + IMP_COMMON + /* glsl */`out vec4 o; void main() { vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); if (A.a < 0.3 + 0.5 * dn(0.0)) discard; gl_FragDepth = gl_FragCoord.z + (D / A.a * vF2.w - 0.15 - vF.w) * projectionMatrix[2].z; o = vec4(1.0); }`;
+export const IMP_S = 'flat in vec4 vF;\n' + IMP_COMMON + /* glsl */`out vec4 o; void main() { vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); float n = dn(5.0); if (A.a < dn(0.0) || vW3.w < 0.0 && n < -vW3.w) discard; gl_FragDepth = gl_FragCoord.z + (D / A.a * vF2.w - 0.15 - vF.w) * projectionMatrix[2].z; o = vec4(1.0); }`;
 // Average the fine capture down to premultiplied texels, with the shade that clumps cast on one another. uT: x = samples in a tile, y = strength, zw = half width and depth of the box in metres.
 export const IMP_DOWN = /* glsl */`layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; in vec2 vUv; uniform sampler2D tA, tB; uniform float uK; uniform vec4 uT;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy) * int(uK); vec4 a = vec4(0.0), b = vec4(0.0); int K = int(uK), W = int(uT.x); for (int y = 0; y < K; y++) for (int x = 0; x < K; x++) { vec4 s = texelFetch(tA, p + ivec2(x, y), 0); a += s; b += texelFetch(tB, p + ivec2(x, y), 0) * s.a; }
