@@ -34,7 +34,7 @@ export const carNames = SPECS.map(o => o.name), carSizes = SPECS.map(size); // k
 // Every model is built once, by the helpers. Whoever needs cars waits for this first.
 let made = null, asked = null;
 export const prepareCars = () => asked ??= Promise.all(SPECS.map(o => { lettering(); return work('car', { name: o.name, rects: rects(/^car-plates/), curbed: 0.42 }); })).then(list => {
-  const lod = l => ({ geo: whole(l.geo), glass: l.glass ? whole(l.glass) : undefined, tris: l.tris }); made = new Map(SPECS.map((o, i) => { const c = list[i], L = c.whole.map(lod), turned = q => [...q.map((l, k) => ({ ...lod(l), glass: L[k].glass })), L[2], L[3]]; return [o.name, { 0: L, 1: turned(c.left), '-1': turned(c.right), parts: c.parts.map(p => ({ body: whole(p.body), glass: whole(p.glass), wheel: whole(p.wheel), axles: p.axles })) }]; }));
+  const lod = l => ({ geo: whole(l.geo), glass: l.glass ? whole(l.glass) : undefined, tris: l.tris }); made = new Map(SPECS.map((o, i) => { const c = list[i], L = c.whole.map(lod), turned = q => [...q.map((l, k) => ({ ...lod(l), glass: L[k].glass })), L[2], L[3]]; return [o.name, { 0: L, 1: turned(c.left), '-1': turned(c.right), parts: c.parts.map(p => ({ body: whole(p.body), glass: whole(p.glass), wheel: whole(p.wheel), axles: p.axles })), lamps: c.lamps }]; }));
 });
 const model = name => { if (!made) throw new Error('await prepareCars() first'); spec(name); return made.get(name); };
 // All models (or just `only: [names]`), ready for LodSet. Pieces that do not change with the steering are the same objects every time, so they reach the graphics card once.
@@ -46,6 +46,8 @@ export function carModels({ only = carNames, steer = 0, far = FAR } = {}) {
 export function carParts(name, { lod = 0 } = {}) {
   const o = spec(name), b = model(name).parts[Math.min(2, lod)]; return { ...size(o), ...b, radius: o.tyre.R, wheels: b.axles.flatMap(([x, R, z]) => [1, -1].map(side => ({ x: side * x, y: R, z, side, front: z < 0 }))) };
 }
+// Where its lamps are, once prepareCars() is through: { front, rear }, each [[x, y, z, radius]] for the right side; the left side mirrors them.
+export const carLamps = name => made?.get(name)?.lamps ?? null;
 const _a = new THREE.Matrix4(), _r = new THREE.Matrix4();
 // Matrix of one wheel on a car standing at M: `roll` is the distance driven in metres, `steer` the front wheel angle (positive = left).
 export function wheelMatrix(M, w, radius, roll = 0, steer = 0, out = new THREE.Matrix4()) {

@@ -76,7 +76,9 @@ function body(o, sh, lod) { // level 0 near, level 1 middle distance
 
   mark('wheels'); if (near) { cabin(o, sh, half, one, lay, wg, pg, cg, at, rail); mark('cabin'); } fittings(o, sh, half, one, lod, at, rail); mark('fittings');
   const all = new Buf((half.nv + 64) * 2 + one.nv, (half.ni + 64) * 2 + one.ni); all.add(half); all.mirror(half); all.add(one); let gl = null; if (near) { gl = new Buf(lens.nv * 2, lens.ni * 2); gl.add(lens); gl.mirror(lens); }
-  return { sh, stat, solid: all, glass: gl, wheel: W, axles: sh.arches.map(c => [track, t.R, c.s - L2]) };
+  const mid = l => { let a = 0, b = 0; for (const p of l) { a += p[0] / l.length; b += p[1] / l.length; } const H = wr.at(a, b); return [H[0] + H[3] * 0.012, H[1] + H[4] * 0.012, H[2] + H[5] * 0.012 - L2, Math.min(0.09, Math.sqrt(area(l) / Math.PI) * 0.75)]; };
+  const front = (o.lampF?.eyes ?? []).map(e => { const [a, b] = sh.W(e), H = wr.at(a, b); return [H[0] + H[3] * 0.012, H[1] + H[4] * 0.012, H[2] + H[5] * 0.012 - L2, e.led ? Math.sqrt(e.led[0] * e.led[1] / Math.PI) : e.bowl ?? e.p ?? 0.03]; }); // where the lamps are, for their light at night: x (the other side mirrored), y, z, radius
+  return { sh, stat, solid: all, glass: gl, wheel: W, axles: sh.arches.map(c => [track, t.R, c.s - L2]), lamps: { front: front.length || !sh.lampF ? front : [mid(sh.lampF)], rear: sh.lampsR.map(mid) } };
 }
 const round = (L, r) => L.length > 2 ? soften(L.map(p => [p[0], p[1], p[2] === E.FREE && p[0] < 1e-3 ? E.FREE : p[2] || E.LAMP]), r, 0.3) : L;
 const sweepLine = (P, d) => { const o = []; for (let i = 0; i < P.length - 1; i++) { const p = P[i], q = P[i + 1], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / d)); for (let k = 0; k < n; k++) o.push([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); } o.push(P.at(-1)); return o; };
