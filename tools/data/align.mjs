@@ -1,0 +1,10 @@
+// Find the constant offset between DataSF / OSM geometry and the lidar by sliding building outlines until they sit on roof edges.
+import fs from 'node:fs'; import path from 'node:path'; import { lidar, footprints, bbox } from '../build/geo.mjs'; import { WORK } from './lib.mjs';
+const T = lidar('hero', 'top.f32'), W = T.W, H = T.H, g = new Float32Array(W * H);
+for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; g[i] = Math.min(4, Math.hypot(T.v[i + 1] - T.v[i - 1], T.v[i + W] - T.v[i - W])); }
+const at = (x, z) => { const i = Math.floor((x - T.x0) / T.res), j = Math.floor((z - T.z0) / T.res); return i > 0 && j > 0 && i < W && j < H ? g[j * W + i] : 0; };
+const samples = rings => { const s = []; for (const r of rings) for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 2) continue; for (let t = 0.5; t < l; t += 0.5) s.push([a[0] + (b[0] - a[0]) * t / l, a[1] + (b[1] - a[1]) * t / l]); } return s; };
+const inside = r => { const [a, b, c, d] = bbox(r); return a > -215 && b > -345 && c < 345 && d < 185; };
+const best = (s, n) => { let bs = -1, bo; for (let dz = -3; dz <= 3; dz += 0.125) for (let dx = -3; dx <= 3; dx += 0.125) { let v = 0; for (let i = 0; i < s.length; i += 2) v += at(s[i][0] + dx, s[i][1] + dz); if (v > bs) { bs = v; bo = [dx, dz]; } } let z = 0; for (let i = 0; i < s.length; i += 2) z += at(s[i][0], s[i][1]); console.log(n, 'samples', s.length, 'offset', bo, 'score', (bs / (s.length / 2)).toFixed(3), 'unshifted', (z / (s.length / 2)).toFixed(3)); return bo; };
+const fp = [...footprints()].map(b => b.rings[0]).filter(inside); const sfo = best(samples(fp), 'datasf'); const osm = JSON.parse(fs.readFileSync(path.join(WORK, 'osm/hero.json'))); const ob = osm.ways.filter(w => w.t.building).map(w => w.p.slice(0, -1)).filter(r => r.length > 3 && inside(r)); const oso = best(samples(ob), 'osm');
+fs.writeFileSync(path.join(WORK, 'offsets.json'), JSON.stringify({ datasf: sfo, osm: oso }));
