@@ -8,6 +8,7 @@ import { assemble, wear } from './assets/folk/assemble.js';
 import { grow } from './ground/grow.js';
 import { Lay } from './ground/lay.js';
 import { panels } from './ground/fences.js';
+import { growing } from './ground/yards.js';
 import { boxOf } from './sheets.js';
 
 const JOBS = {
@@ -26,7 +27,7 @@ const JOBS = {
     return { ...out, start, count, ball, hero, outer, steps };
   },
   // The streets of one sheet of the map, grown from the facts about them, with what lies between the houses (yard.bin), and the ground's triangles in buckets for asking heights.
-  async sheet([it], path, hand) { const box = boxOf(path.split('/')[1]), plain = o => Object.fromEntries(Object.entries(o.data).map(([k, v]) => [k, v.array])), y = await fetched(path.replace('ground.bin', 'yard.bin')).then(l => plain(l[0]), () => null), { lay, say, ...out } = grow(plain(it), box, hand, y), G = new Lay(lay.P, lay.I, lay.K, box), { P, I, K, x0, z0, cell, W, H, first, list } = G, fences = y ? panels(y, G, box) : null; return { ...out, say, yard: y ? { id: y.id, tone: y.tone, hard: y.hard, soft: y.soft } : null, fences, lay: { P, I, K, x0, z0, cell, W, H, first, list } }; },
+  async sheet([it], path, hand) { const box = boxOf(path.split('/')[1]), plain = o => Object.fromEntries(Object.entries(o.data).map(([k, v]) => [k, v.array])), y = await fetched(path.replace('ground.bin', 'yard.bin')).then(l => plain(l[0]), () => null), { lay, say, ...out } = grow(plain(it), box, hand, y), G = new Lay(lay.P, lay.I, lay.K, box), { P, I, K, x0, z0, cell, W, H, first, list } = G, fences = y ? panels(y, G, box) : null; return { ...out, say, yard: y ? { id: y.id, tone: y.tone, hard: y.hard, soft: y.soft } : null, turf: y ? growing(y, box) : null, fences, lay: { P, I, K, x0, z0, cell, W, H, first, list } }; },
   // Trees grown beforehand: the numbers and shoots of each, and all their wood in one buffer, three pieces to a tree (near, middle, far).
   grown(items) {
     const trees = [], wood = []; for (const it of items) { if (!it.id) { wood.push(it.data); continue; } const { data, ...t } = it; trees.push({ ...t, data: data.shoots.array.slice() }); } const start = new Uint32Array(wood.length), count = new Uint32Array(wood.length); let nv = 0, ni = 0; wood.forEach((d, i) => { start[i] = ni; ni += count[i] = d.index.array.length; nv += d.position.array.length / 3; });
