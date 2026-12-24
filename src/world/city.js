@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { gMaterial, FLAG } from '../engine/materials.js';
 import { Tiles, release } from '../engine/batch.js';
 import { SURF, SURF_GLSL, surfaces } from './surfaces.js';
+import { STREETS } from './places.js';
 
 // Background city: quantized massing with a facade drawn in the shader. Real footprints and heights, invented windows.
 export const naip = { tCity: { value: null }, tNear: { value: null }, tHero: { value: null }, uCityR: { value: new THREE.Vector4(-9600, -3600, 15360, 15360) }, uNearR: { value: new THREE.Vector4(-1536, -2048, 3072, 3072) }, uHeroR: { value: new THREE.Vector4(-420, -900, 1040, 1320) },
@@ -44,13 +45,13 @@ export function cityMaterial() {
 // h: what houses() in shores.js returns.
 export function shoreHouses(engine, h) { const g = new THREE.BufferGeometry(); g.setAttribute('aPos', new THREE.BufferAttribute(h.P, 4)); g.setAttribute('aTag', new THREE.BufferAttribute(h.T, 4)); g.setIndex(new THREE.BufferAttribute(h.I, 1)); const t = new Tiles(engine, cityMaterial(), { geo: g, start: h.start, count: h.count }, h.ball, { name: 'city' }); release(g); return t; }
 // The city's curbs as a distance field, 2 m a pixel (tools/bake/roads.mjs), and what grows beside them. A distance interpolates smoothly, so the edge of a street stays sharp at any range.
-export const roads = { tRoads: { value: null }, tSoft: { value: null }, uRoads: { value: new THREE.Vector4(-8240, -960, 13440, 11440) } };
+export const roads = { tRoads: { value: null }, tSoft: { value: null }, uRoads: { value: new THREE.Vector4(STREETS.x0, STREETS.z0, STREETS.w, STREETS.h) } };
 // The streets as seen from afar, so that nothing changes when a sheet's own streets (ground/sheets.js) take over: how light each one is, and every crosswalk of the city. A grid of 16 m squares names up to four crosswalks each.
 // Both lie in one table (a shader may only use so many pictures): the squares first, below them eight numbers per crosswalk.
-export const afar = { tTones: { value: null }, tCell: { value: null } }; const CW = 1024, CH = 715;
+export const afar = { tTones: { value: null }, tCell: { value: null } }; const CW = 1024, CH = STREETS.h / 16;
 export function openFar({ tone, data }) {
   const t = afar.tTones.value = new THREE.DataTexture(data.tone.array, tone.W, tone.H, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
-  const n = data.ck.array.length, rows = Math.ceil((n + 1) / CW), U = new Uint32Array(CW * (CH + rows * 4) * 2), A = new Float32Array(U.buffer), S = 16, W = 840, H = CH, cells = new Uint16Array(U.buffer), { cq: { array: q }, ca: { array: a }, cr: { array: r }, ch: { array: h }, ck: { array: k } } = data, turn = v => v / 4096 * 2 * Math.PI;
+  const n = data.ck.array.length, rows = Math.ceil((n + 1) / CW), U = new Uint32Array(CW * (CH + rows * 4) * 2), A = new Float32Array(U.buffer), S = 16, W = STREETS.w / 16, H = CH, cells = new Uint16Array(U.buffer), { cq: { array: q }, ca: { array: a }, cr: { array: r }, ch: { array: h }, ck: { array: k } } = data, turn = v => v / 4096 * 2 * Math.PI;
   for (let i = 0; i < n; i++) { const id = i + 1, o = ((CH + Math.floor(id / CW) * 4) * CW + id % CW) * 2, x = q[i * 2] - tone.x0, z = q[i * 2 + 1] - tone.z0, ta = turn(a[i * 2]), da = turn(a[i * 2 + 1]), half = h[i] / 50; [[q[i * 2], q[i * 2 + 1]], [ta, da], [r[i * 2], r[i * 2 + 1]], [half, k[i]]].forEach((v, j) => A.set(v, o + j * CW * 2));
     const seen = new Set(); for (let s = -r[i * 2]; s <= r[i * 2 + 1] + 1; s += 2) for (const e of [-half, 0, half]) { const cx = Math.floor((x + Math.cos(ta) * s + Math.cos(da) * e) / S), cz = Math.floor((z + Math.sin(ta) * s + Math.sin(da) * e) / S), c = cz * CW + cx; if (cx < 0 || cz < 0 || cx >= W || cz >= H || seen.has(c)) continue; seen.add(c); for (let j = 0; j < 4; j++) if (!cells[c * 4 + j]) { cells[c * 4 + j] = id; break; } } }
   const p = afar.tCell.value = new THREE.DataTexture(U, CW, CH + rows * 4, THREE.RGIntegerFormat, THREE.UnsignedIntType); p.internalFormat = 'RG32UI'; p.minFilter = p.magFilter = THREE.NearestFilter; p.generateMipmaps = false; p.needsUpdate = true;

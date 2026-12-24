@@ -6,7 +6,7 @@
 //   lh  how far the ground steps up behind each point of a lot line       q…  painted curbs: middle, half length, colour       g…  metered stalls: middle, half length, how many
 //   dp, dw, dq driveways: middle at the curb, half width, the garage door they lead to   tp tree pits   jp, jr junctions   p… paths and stairs   r… rails
 export const MARGIN = 10, STEP = 2;
-export const LINE = { CURB: 0, ISLAND: 1, GREEN: 2, VERGE: 3, LOT: 4, MOUTH: 5 }; // travelling along a line the block, the island, the grass or the lot lies on the right. ISLAND is paved, GREEN planted; VERGE is a street's edge without a curb; behind a MOUTH an alley begins
+export const LINE = { CURB: 0, ISLAND: 1, GREEN: 2, VERGE: 3, LOT: 4, MOUTH: 5, PARK: 6 }, isCurb = k => k <= LINE.GREEN || k === LINE.PARK; // travelling along a line the block, the island, the grass or the lot lies on the right. ISLAND is paved, GREEN planted; VERGE is a street's edge without a curb; behind a MOUTH an alley begins; PARK is a curb with planted ground right behind it, no sidewalk
 export const CROSS = { NONE: 0, BARS: 1, LADDER: 2, LINES: 3 }; // + 16: yellow, near schools
 export const MARK = { CENTRE: 0, LANE: 1, BIKE: 2, TURN_R: 3, TURN_L: 4, EDGE: 5 };
 export const PATH = { CONCRETE: 0, ASPHALT: 1, EARTH: 2, BRICK: 3, WOOD: 4, STEPS: 5 };
