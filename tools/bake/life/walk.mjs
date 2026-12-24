@@ -34,9 +34,10 @@ log(`${added} streets (${km.toFixed(0)} km) without a drawn sidewalk go along th
 
 const g = weave(ways), link = (a, b) => g.edges.push({ a, b, p: [[g.X[a], g.Z[a]], [g.X[b], g.Z[b]]], kind: WAY.LINK, name: 0, w: {} }); straighten(g); compact(g);
 // Loose ends join what lies next to them.
-for (let round = 0, links = 1; round < 6 && links; round++) {
-  links = 0; const { find, main } = parts(g.X.length, g.edges), look = nearest(g.X, g.Z, 30), best = new Map();
-  for (let v = 0; v < g.X.length; v++) { const c = find(v); if (c === main) continue; const u = look(g.X[v], g.Z[v], q => find(q) !== c, 30); if (u < 0) continue; const d = hyp(g.X[u] - g.X[v], g.Z[u] - g.Z[v]), b = best.get(c); if (!b || d < b.d) best.set(c, { d, u, v }); }
+// So do the paths of a hill or a lake whose way in from the street nobody has drawn (Bayview Park, Candlestick, the far side of Lake Merced).
+for (const [reach, least] of [[30, 0], [150, 1500]]) for (let round = 0, links = 1; round < 6 && links; round++) {
+  links = 0; const { find, main, size } = parts(g.X.length, g.edges), look = nearest(g.X, g.Z, reach), best = new Map();
+  for (let v = 0; v < g.X.length; v++) { const c = find(v); if (c === main || size.get(c) < least) continue; const u = look(g.X[v], g.Z[v], q => find(q) !== c && size.get(find(q)) >= least, reach); if (u < 0) continue; const d = hyp(g.X[u] - g.X[v], g.Z[u] - g.Z[v]), b = best.get(c); if (!b || d < b.d) best.set(c, { d, u, v }); }
   for (const { u, v } of best.values()) { link(v, u); links++; } if (links) log(`${links} loose parts tied on`);
 }
 { // Streets along their centre line touch the corners around each of their ends.

@@ -32,5 +32,5 @@ export class Day {
   }
   // For every need: the blocks that know a place of it in the box.
   #blocks(known) { const W = this.W, N = W.nNeeds, bits = new Uint8Array(W.blocks * N); for (let k = 0; k < W.blocks * N; k++) for (let i = W.known.kfirst[k]; i < W.known.kfirst[k + 1]; i++) if (known.has(W.known.kplace[i])) { bits[k] = 1; break; } return bits; }
-  run(until) { this.S.run(until); return this; }
+  run(until) { this.S.run(until); if (until === undefined) this.S.money.settle(this.S); return this; }
 }
