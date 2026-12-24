@@ -1,4 +1,4 @@
-// The 230,000 cars parked along the curbs of the whole city (public/world/parked.bin, from tools/bake/roads.mjs).
+// The cars parked along the curbs of the whole city (public/world/parked.bin, from tools/bake/seat.mjs): every space the city's survey knows, with the exact seat of a car in it.
 // Beyond about 150 m a car is 68 triangles whose windows, wheels and lamps are painted by the shader, drawn a block at a time from one table.
 // Closer than that the real models of the detailed streets stand in, taken from a small pool that follows the camera.
 import * as THREE from 'three';
@@ -64,12 +64,13 @@ void main() {
 }`;
 
 export class Parked {
-  constructor(engine, item, groundAt) {
-    Object.assign(this, { engine, ground: groundAt, n: item.n, models: item.models, at: new THREE.Vector3(1e9, 0, 0), zoom: 0 }); const n = item.n, { at, yaw, kind } = Object.fromEntries(Object.entries(item.data).map(([k, d]) => [k, d.array])), D = this.D = new Float32Array(4096 * Math.max(1, Math.ceil(n / 2048)) * 4), runs = this.runs = new Map(); let last = -1, run = null; const list = this.list = [];
+  // groundAt(x, z): height of the ground as drawn. coarse(x, z): the coarse ground of the whole city, above which the file gives the seat of each car. busy: how full the streets are, 1 = a weekday morning.
+  constructor(engine, item, groundAt, coarse, busy = 1) {
+    Object.assign(this, { engine, ground: groundAt, busy, n: item.n, models: item.models, at: new THREE.Vector3(1e9, 0, 0), zoom: 0 }); const n = item.n, { at, yaw, kind, up, lean: tip, turn } = Object.fromEntries(Object.entries(item.data).map(([k, d]) => [k, d.array])), D = this.D = new Float32Array(4096 * Math.max(1, Math.ceil(n / 2048)) * 4), runs = this.runs = new Map(); let last = -1, run = null; const list = this.list = [];
     for (let i = 0; i < n; i++) {
-      const x = at[i * 2], z = at[i * 2 + 1], a = yaw[i] / 720 * Math.PI, m = kind[i], wb = carSizes[m].wheelbase * 0.5, fx = -Math.sin(a), fz = -Math.cos(a), f = groundAt(x + fx * wb, z + fz * wb), b = groundAt(x - fx * wb, z - fz * wb), r = groundAt(x - fz * 0.8, z + fx * 0.8), l = groundAt(x + fz * 0.8, z - fx * 0.8), y = (f + b) / 2, o = i * 8, u = (Math.imul(i + 1, 0x9E3779B1) >>> 0) / 4294967296;
-      D[o] = x; D[o + 1] = y; D[o + 2] = z; D[o + 3] = a; D[o + 4] = Math.atan2(f - b, wb * 2); D[o + 5] = Math.atan2(r - l, 1.6); D[o + 6] = m | (item.models[m] === 'van' ? WHITE : paintAt(u)) << 4; D[o + 7] = (u * 37.7) % 1;
-      const c = Math.floor((z + 3600) / CELL) * ACROSS + Math.floor((x + 9600) / CELL); if (c !== last) { runs.set(c, run = { a: i, b: i, x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 }); list.push(run); last = c; } run.b = i + 1; run.x0 = Math.min(run.x0, x); run.x1 = Math.max(run.x1, x); run.y0 = Math.min(run.y0, y); run.y1 = Math.max(run.y1, y); run.z0 = Math.min(run.z0, z); run.z1 = Math.max(run.z1, z); }
+      const x = at[i * 2], z = at[i * 2 + 1], a = yaw[i] / 720 * Math.PI, m = kind[i], y = coarse(x, z) + up[i] / 100, o = i * 8, u = (Math.imul(i + 1, 0x9E3779B1) >>> 0) / 4294967296;
+      D[o] = x; D[o + 1] = y; D[o + 2] = z; D[o + 3] = a; D[o + 4] = tip[i * 2] / 200; D[o + 5] = tip[i * 2 + 1] / 200; D[o + 6] = m | (item.models[m] === 'van' ? WHITE : paintAt(u)) << 4; D[o + 7] = (u * 37.7) % 1;
+      const c = Math.floor((z + 3600) / CELL) * ACROSS + Math.floor((x + 9600) / CELL); if (c !== last) { runs.set(c, run = { a: i, b: i, x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 }); list.push(run); last = c; } if (turn[i] < 100 * busy) run.b = i + 1; /* within a cell they come in the order in which the spaces fill */ run.x0 = Math.min(run.x0, x); run.x1 = Math.max(run.x1, x); run.y0 = Math.min(run.y0, y); run.y1 = Math.max(run.y1, y); run.z0 = Math.min(run.z0, z); run.z1 = Math.max(run.z1, z); }
     for (const r of list) { r.x = (r.x0 + r.x1) / 2; r.y = (r.y0 + r.y1) / 2 + 0.8; r.z = (r.z0 + r.z1) / 2; r.r = Math.hypot(r.x1 - r.x0, r.y1 - r.y0 + 2, r.z1 - r.z0) / 2 + 3; }
     const pool = carModels({ far: [22, 70, NEAR] }), least = carModels({ far: [1, 2, 3, 4] }), S = new Float32Array(VERTS * 4 * least.length); least.forEach((m, i) => S.set(shape(m.lods[3].geo, carSizes[i]), i * VERTS * 4));
     const none = new THREE.Matrix4().makeScale(0, 0, 0); this.pools = pool.map(m => new LodSet(engine, m.lods, Array.from({ length: ROOM }, () => ({ m: none, tint: [1, 1, 1] })), { ...m.opts, loose: true })); this.used = pool.map(() => 0); this.none = none;
