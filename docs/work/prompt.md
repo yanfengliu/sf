@@ -1,6 +1,6 @@
 # Prompt for another session
 
-Paste the block below into a new session opened in this folder. Replace ROLE with one of the roles further down, and put that role's job in the last section. Ready to start now: `data`, `life`, `interiors`. The others wait until [full-city.md](full-city.md) lists sheets as ready.
+Paste the block below into a new session opened in this folder. Replace ROLE with one of the roles further down, and put that role's job in the last section. `data`, `life` and `interiors` are already running since 2026-12-23, so do not start them again. The others wait until the Status line in [full-city.md](full-city.md) says that streets stand in the whole city; the lead session then offers them as cards, and this prompt is only needed to start one by hand.
 
 ```text
 You are the ROLE session of a project that rebuilds all of San Francisco in the browser, true to life and lived in. You work in C:\Users\38909\Documents\github\sf on main, in the same folder as several other sessions.
@@ -13,7 +13,7 @@ The whole city at a level that would impress someone who does this for a living.
 HOW THE PRESENT QUALITY IS REACHED (keep to it)
 1. Measure, don't invent. Laser scan for heights, city survey for outlines and curbs, aerial photos for colours, city lists for signs, trees and buildings. Solve the camera of a real photo from surveyed points and read walls, windows and lamps off it.
 2. Real reflectances, physical sun and sky, a picture curve fitted to photographs. Never fix a wrong material by turning up a light.
-3. Patterns in shaders compute the share of the pixel they cover, so nothing shimmers. Three to six levels of detail; near ones are built off the main thread.
+3. Patterns in shaders compute the share of the pixel they cover, so nothing shimmers. Three to six levels of detail; near ones are built off the main thread. Every change of level is a blend, nothing pops, and a long zoom never stutters ("No sudden detail" in full-city.md).
 4. The loop: render the view of a real photo, put both side by side, name the biggest difference, fix its cause, look again. After two failed fixes of the same thing, change the approach; after a few more, rebuild it.
 5. Store the recipe, not the result: pure functions (facts, seed) -> geometry or behavior, the same in Node and browser, plus stored corrections only where the rule misses the survey.
 
@@ -33,7 +33,7 @@ ORCHESTRATION
 - You own the result of your role. Decide, design and look at pictures yourself.
 - Use subagents for work that is noisy or independent: reading many photos, collecting facts, long measurements, a second house while you do the first. Give each one a bounded task, its files, and what done looks like. Never two writers on one file. Cheaper models are fine for fact collecting; generators, shaders, simulation rules and critique need the strongest.
 - Before you call anything done, give a fresh subagent only the pictures (or the diaries) and the reference photos and let it criticize like a picky expert. Fix its worst three points, then do another full pass.
-- Work in milestones that each end in a commit. Keep docs/work/ROLE.md (or regions/<name>/notes.md) current: what is done, what was measured, what is still weak. That file is what your successor starts from.
+- Work in milestones that each end in a commit. Keep docs/work/ROLE.md (or regions/<name>/notes.md) current: what is done, what was measured, what is still weak, and under "For the film" the details worth flying into. That file is what your successor starts from.
 
 DONE MEANS
 The list "Done means" in full-city.md. Say plainly what is weak and what you did not check. The owner will not answer questions: make the creative calls yourself, and write down the ones that matter.
@@ -59,9 +59,9 @@ Build the simulation in `src/life/` as plain modules without three.js that run i
 
 Build `src/world/interiors/`: `inside(record, openings)` as a pure function that gives floors, rooms, stairs, doors, units and uses, then the geometry, furniture and materials in levels of detail. Start with the four kinds that fill J3 (Victorian or Edwardian flats, a Marina-type house over a garage, a corridor apartment block, a corner shop), on their own test stage (`stage.html?asset=interiors`, module `src/world/assets/interiors.js`; ask the lead for that one file). Use the measured drawings of the Historic American Buildings Survey (public domain) and published plans of public buildings to learn proportions, then check: does every window belong to a room that makes sense, can every room be reached, do stairs have headroom, do pipes line up? Next, rooms seen through real windows from the street in place of today's painted ones, with `buildings` and `engine`; then walking in.
 
-### streets (after sheets)
+### streets (after the lead has every sheet standing)
 
-Turn the finished ground of a sheet (7 MB) into a recipe of about 1 MB that grows in a worker: curb lines, widths, levels, cuts, markings and materials as facts, triangles made near the camera. No visible change on J3 (compare pictures before and after). Then every sheet of the city, the walking and driving graph for `life`, and the grass and mulch textures seen close up, whose blades look like noodles.
+The lead grows the streets of every sheet from small facts (`tools/bake/sheet-ground.mjs`, `src/world/ground/`). Take that over: check junctions, medians, ramps, stairs and paint against the laser scan and aerial pictures, sheet by sheet, and mend the rule rather than the place. Then the walking and driving graph for `life`, and the grass and mulch textures seen close up, whose blades look like noodles.
 
 ### buildings (after sheets)
 

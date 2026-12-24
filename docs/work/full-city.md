@@ -9,6 +9,8 @@ This is the plan every session works from. The prompt that starts a session is i
 - People who really live here. Every moment of their day makes sense and follows physics, mathematics, economics, logistics, culture, history, geography, psychology and human nature.
 - The inside of every building, as close to reality as possible, used by the people who live and work there.
 - The size limit is loosened, but the first choice is procedural generation that compresses as far as it can without costing belief. Many things can be parameters.
+- Nothing pops in or out, at any distance, and zooming in and out is smooth and without lag. This holds for everybody's work, see "No sudden detail" below.
+- At the very end a film: a flight over the city that dives into the best details, with slow motion used creatively. See "The film".
 - Left mouse selects, middle pans, right turns. Movement is fluid and scaled to the height above ground. No half invisible people. Quick loading.
 
 ## How it gets its look
@@ -100,6 +102,14 @@ Everything grows from **facts + rules + seed**, and only what the rules get wron
 - Whatever is regular in the city is a rule with exceptions: 25 foot lots, house types by decade and builder, street sections by width, sign spacing, planting by species list.
 - Sizes: the first picture stays near 100 MB and 8 seconds. Today a full sheet costs about 10 MB, of which the ground is 7; the goal is 2. The houses of the whole city already cost 5 MB.
 
+## No sudden detail
+
+- A change of level is a blend, never a switch: the old and the new version dissolve into each other over at least a third of a second, or over a band of distance. Two levels must agree in outline, colour and brightness before they are allowed to meet.
+- Things that arrive late (a sheet, a block, a room, a person) blend in the same way when they arrive. What is not there yet has a stand-in of the right size and colour, never a hole.
+- Things that get too small end as part of something coarser with the same average colour and shade. They are not cut off at a distance.
+- Work for the main thread and uploads to the graphics card are spread over frames, about 1 MB and a few milliseconds each, most urgent first. When the camera moves too fast to keep up, detail waits; the picture never does.
+- `tools/zoomtest.mjs` flies from a doorstep up to the skyline and back, carries every frame over into the next one and lists whatever changed without having moved. Run it for everything that has levels of detail.
+
 ## Contracts
 
 Agreed here first, changed only by the lead after both sides have said yes. Until a side exists, the other works against a stand-in with the same shape.
@@ -140,13 +150,24 @@ Everybody is simulated all the time; only bodies near the camera are drawn. Abou
 
 | Wave | Sessions | Needs |
 | --- | --- | --- |
-| 0, now | lead: sheets in bakes and page, K3 as the second full sheet | |
+| 0, now | lead: no sudden detail anywhere, streets of every sheet grown from recipes, K3 as the first new sheet | |
 | 1, can start now | data, life, interiors | only their own new folders |
-| 2, after wave 0 | streets (ground as recipes), buildings (styles, shops), then plants, things, engine, people | sheets |
+| 2, after wave 0 | buildings (styles, shops, doors), engine (whole city, night, fog), then plants, things, people, streets | sheets |
 | 3 | regions, two at a time, first those seen from where people stand today: north-beach, marina, russian-hill, islands, then soma, civic-center, mission, castro, and the rest | sheets, lidar of their sheets |
 | Always | a fresh critic for every region and system before it counts as done, then a second pass | |
 
-**Status.** Ready: ownership, commits, wishes, queue, desks, sheet grid, region folders. In progress at lead: `SHEET` in the bakes, sheet loading in the page, K3.
+**Status, 2026-12-23.** Working: `data`, `life` and `interiors`, each in its own session. The lead does streets, buildings, plants, things and engine until those get sessions of their own. Region sessions wait until streets stand in the whole city; the lead then offers them one by one.
+
+## The film
+
+When the city is done, the last piece of work is a film of about three minutes, one unbroken shot without a cut. The lead writes it, everybody's best detail is in it.
+
+- **The idea: the closer, the slower.** Time follows the height of the camera. High above the city a day runs by in minutes: shadows sweep the streets, fog pours over Twin Peaks, traffic streams. As the camera dives, time slows to normal at the rooftops and to a fiftieth at arm's length, so small things become events. Then it lets go and shoots up again.
+- **The thread.** One resident is in every dive, never pointed at: first asleep, last switching off the light. Everything they do comes out of the simulation.
+- **Stations, dawn to night.** Fog and spray under the Golden Gate Bridge, a gull's wing beat. A petal falling on the crooked block. A cable car tipping over the crest of Hyde, in at one window past the gripman's hand and out at the other. Through a kitchen window as coffee is poured, out over a light well full of laundry. Coins and vegetables changing hands in Chinatown. Up the glass of a tower that mirrors the city. A bat meeting a ball at the ballpark and the splash in the cove. A coat swinging in the wind on a Mission corner. Sunset behind a breaking wave at Ocean Beach. Windows lighting up one by one, each because somebody came home, and then one going dark.
+- **How it is made.** `tools/film/` plays the real city frame by frame, not in real time: a camera path, a curve for the speed of time, and a list of moments that must fall together. 3840 by 2160, 60 frames a second. Every frame is the average of 16 to 32 moments and lens positions, which gives true motion blur and depth of field, with occlusion at full resolution. About half a second a frame, so a night for the whole film.
+- **What it needs first.** No sudden detail anywhere. Cloth, hair, water, steam and leaves that hold up at a fiftieth of the speed, simulated in small steps rather than stretched. Rooms worth flying through.
+- **Order.** A list of the city's best details, kept from now on by every session in its notes under "For the film". A rough version in small pictures for the owner to look at. Then the light, the timing, sound, and the final render. Music only with a licence the owner has agreed to.
 
 ## Done means
 
