@@ -28,7 +28,7 @@
   "freeways": ["docs/work/freeways.md", "src/world/freeways/**", "tools/bake/freeways.mjs", "tools/bake/freeways/**"],
   "buildings": ["docs/work/buildings.md", "src/world/buildings/**", "src/world/town/**", "tools/bake/buildings.mjs", "tools/bake/roofs.mjs", "tools/bake/city.mjs", "tools/bake/shops.mjs", "tools/bake/houses/**"],
   "interiors": ["docs/work/interiors.md", "src/world/interiors/**", "src/world/assets/interiors.js", "tools/bake/interiors/**"],
-  "plants": ["docs/work/plants.md", "src/world/assets/trees.js", "src/world/assets/trees/**", "src/world/assets/garden.js", "src/world/assets/garden/**", "src/world/foliage.js", "tools/bake/trees.mjs", "tools/bake/grown.mjs", "tools/bake/plants.mjs"],
+  "plants": ["docs/work/plants.md", "src/world/assets/trees.js", "src/world/assets/trees/**", "src/world/assets/garden.js", "src/world/assets/garden/**", "src/world/foliage.js", "tools/bake/trees.mjs", "tools/bake/trees/**", "tools/bake/grown.mjs", "tools/bake/plants.mjs"],
   "things": [
     "docs/work/things.md",
     "src/world/objects.js", "src/world/decals.js", "src/world/kit.js", "src/world/town/parked.js",
