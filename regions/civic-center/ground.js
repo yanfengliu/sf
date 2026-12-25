@@ -82,12 +82,40 @@ const twins = [
   { name: 'Opera House, lawn south', pave: turf, edge: granite, ring: lay([[-119, 81.8], [-107.4, 77.6], [-103.2, 77.6], [-100.7, 80.2], [-100.7, 90.6], [-103.4, 93.3], [-130, 93.3], [-130, 87.6], [-119, 87.6]]) },
 ];
 
+// ---- round the Asian Art Museum: the forecourt on Larkin Street with its steps and ramps, lawns behind low walls, the platform and the terrace on Fulton Street, the sunken yard at the back.
+const slab = { stone: 'concrete', colour: '#9b958b', size: [1.8, 1.8], turn: G }, terrace = { stone: 'concrete', colour: '#a39d93', size: [1.5, 1.5], turn: G }, MU = 'Asian Art Museum, ', middle = -65.35;
+const asian = [
+  { name: 'Fulton Street, walk before the museum', pave: walk, ring: box(236, -31.3, 351.8, -19.8), y: [V(237, -31, 18.75), V(250, -31, 18.61), V(265, -31, 18.38), V(280, -31, 18.14), V(295, -31, 17.9), V(310, -31, 17.6), V(325, -31, 17.31), V(340, -31, 17.01), V(351, -31, 16.79), V(237, -25, 18.68), V(250, -25, 18.5), V(265, -25, 18.3), V(280, -25, 18.1), V(295, -25, 17.78), V(310, -25, 17.49), V(325, -25, 17.18), V(340, -25, 16.89), V(351, -25, 16.7), V(237, -20.5, 18.63), V(250, -20.5, 18.42), V(265, -20.5, 18.19), V(280, -20.5, 17.97), V(295, -20.5, 17.69), V(310, -20.5, 17.41), V(325, -20.5, 17.14), V(340, -20.5, 16.86), V(351, -20.5, 16.6)] },
+  { name: MU + 'yard', pave: drive, edge: plain, ring: lay([[309.2, -95], [339.4, -95], [339.4, -88], [353, -88], [353, -77], [309.2, -77]]), y: [V(309.2, -95, 15.5), V(309.2, -77, 15.2), V(325, -86, 15.35), V(339.4, -88, 15.62), V(339.4, -77, 15.66), V(345, -82, 16.3), V(353, -88, 16.95), V(353, -77, 16.95)] },
+  { name: MU + 'forecourt', pave: slab, edge: granite, ring: box(234.2, -79.2, 247.4, -51.5), y: [V(234.2, -79, 18.96), V(234.2, -52, 18.97), V(239, middle, 19), V(243.7, -79, 19.04), V(243.7, -52, 19.04), V(247.4, middle, 19.05)] },
+  { name: MU + 'north way in', pave: slab, edge: granite, ring: box(233.8, -81.6, 243.7, -79.2), y: [V(233.8, -81.6, 18.56), V(233.8, -79.2, 18.57), V(243.7, -81.6, 19.02), V(243.7, -79.2, 19.03)] }, { name: MU + 'south way in', pave: slab, edge: granite, ring: box(233.8, -51.5, 243.7, -49.6), y: [V(233.8, -51.5, 18.7), V(233.8, -49.6, 18.72), V(243.7, -51.5, 19.03), V(243.7, -49.6, 19.03)] },
+  { name: MU + 'foot of the north ramp', pave: slab, edge: granite, ring: box(243.7, -81.6, 247.4, -79.4), y: [V(243.7, -81.6, 19.03), V(243.7, -79.4, 19.04), V(247.4, -81.6, 19.2), V(247.4, -79.4, 19.2)] }, { name: MU + 'foot of the south ramp', pave: slab, edge: granite, ring: box(243.7, -51.3, 247.4, -49.6), y: [V(243.7, -51.3, 19.03), V(243.7, -49.6, 19.04), V(247.4, -51.3, 19.17), V(247.4, -49.6, 19.17)] },
+  { name: MU + 'north ramp', pave: slab, edge: granite, ring: box(245.8, -79.4, 247.4, -74), y: [V(245.8, -79.4, 19.2), V(247.4, -79.4, 19.2), V(245.8, -74, 19.7), V(247.4, -74, 19.7)] }, { name: MU + 'south ramp', pave: slab, edge: granite, ring: box(245.8, -56.7, 247.4, -51.3), y: [V(245.8, -56.7, 19.7), V(247.4, -56.7, 19.7), V(245.8, -51.3, 19.17), V(247.4, -51.3, 19.17)] },
+  { name: MU + 'before the doors', pave: terrace, edge: granite, ring: box(245.6, -74, 247.8, -56.7), y: 19.71 },
+  { name: MU + 'north lawn', pave: turf, edge: granite, ring: box(234.1, -93.8, 243.3, -81.6), y: 19 }, { name: MU + 'behind the north hedge', pave: drive, edge: plain, ring: box(243.3, -93.8, 247.4, -81.6), y: 18.34 },
+  { name: MU + 'south lawn', pave: turf, edge: granite, ring: box(234.1, -49.6, 241, -31.4), y: 19.02 }, { name: MU + 'south hedges', pave: cover, edge: granite, ring: lay([[241, -49.6], [244.3, -49.6], [244.3, -34.4], [285, -34.4], [285, -31.4], [241, -31.4]]), y: 19.05 },
+  { name: MU + 'platform', pave: slab, edge: granite, ring: lay([[244.3, -49.6], [247.4, -49.6], [247.4, -36.7], [303, -36.7], [303, -31.4], [300.3, -31.4], [300.3, -32.3], [287, -32.3], [287, -31.4], [285, -31.4], [285, -34.4], [244.3, -34.4]]), y: 19.06 },
+  { name: MU + 'before the south door', pave: terrace, edge: granite, ring: box(289, -36.9, 298.4, -35), y: 19.57 },
+  { name: MU + 'terrace', pave: terrace, edge: granite, ring: lay([[303, -37], [340.2, -37], [340.2, -50], [352.1, -50], [352.1, -32.5], [303, -32.5]]), y: 19.97 }, { name: MU + 'garden on the corner', pave: cover, ring: box(341.6, -49.8, 351.9, -38.4), y: 20 },
+  { name: MU + 'trough', pave: bed, edge: slab, ring: lay([[303, -32.5], [352.1, -32.5], [352.1, -50], [353.3, -50], [353.3, -31.3], [303, -31.3]]), y: 18.45 },
+];
+
 export default {
-  areas: [...square, ...hall, ...twins],
-  steps: [{ line: lay([[-107.98, -1.15], [-108.72, -1.15]]), wide: 17.4, foot: 20.155, head: 20.38, n: 2, stone: 'granite' }],
+  areas: [...square, ...hall, ...twins, ...asian],
+  walls: [
+    { line: lay([[234.35, -93.7], [234.35, -81.7]]), top: 19.06, thick: 0.46, pave: granite, cap: { high: 0.1, out: 0.04 } }, { line: lay([[234.35, -49.5], [234.35, -31.65], [284.9, -31.65]]), top: 19.09, thick: 0.46, pave: granite, cap: { high: 0.1, out: 0.04 } },
+    { line: lay([[303.1, -31.42], [353.2, -31.42], [353.2, -49.9]]), top: 18.56, thick: 0.24, pave: slab },
+  ],
+  steps: [
+    { line: lay([[-107.98, -1.15], [-108.72, -1.15]]), wide: 17.4, foot: 20.155, head: 20.38, n: 2, stone: 'granite' },
+    { line: lay([[233.45, middle], [234.2, middle]]), wide: 19.8, head: 18.97, n: 2, stone: 'granite' }, { line: lay([[243.7, middle], [245.6, middle]]), wide: 17.3, foot: 19.05, head: 19.71, n: 5, stone: 'granite' },
+    { line: lay([[293.65, -29], [293.65, -32.3]]), wide: 13.3, head: 19.06, n: 8, stone: 'granite' }, { line: lay([[293.67, -34], [293.67, -35]]), wide: 9.4, foot: 19.06, head: 19.57, n: 3, stone: 'granite' }, { line: lay([[301.2, -35.65], [303, -35.65]]), wide: 2.1, foot: 19.06, head: 19.97, n: 6, stone: 'granite' },
+  ],
   drop: [
     { ring: lay([[88.9, -89], [196.7, -89], [203.8, -81.6], [203.6, 79.4], [197.1, 86.6], [88.8, 86.6], [83.2, 80.9], [83.2, -83.3]]), what: ['steps', 'paths', 'lots', 'pits', 'drives'] },
     { ring: lay([[-57.2, -83], [54, -83], [54, 83], [-57.2, 83]]), what: ['steps', 'paths', 'lots', 'pits', 'drives'] },
     { ring: lay([[-193.2, -27], [-117, -27], [-119, -95], [-101, -95], [-101, 93], [-130, 93], [-117, 27], [-193.2, 26.4]]), what: ['steps', 'paths', 'lots', 'pits', 'drives'] },
+    { ring: lay([[233.4, -95], [353.4, -95], [353.4, -28.8], [233.4, -28.8]]), what: ['steps', 'paths', 'lots', 'pits', 'drives'] },
+    { ring: lay([[236, -28.8], [352, -28.8], [352, -19.8], [236, -19.8]]), what: ['steps', 'paths', 'lots', 'drives'] },
   ],
 };

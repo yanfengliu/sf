@@ -80,3 +80,21 @@ Built as the Exposition Auditorium for the fair of 1915. `palace.js` holds what 
 **Guessed.** Posters (plain shapes, no real shows), blind windows and pilasters at the rear in Hayes Street, colours of the machine rooms, colours of the pennants (as on a photograph of 2013).
 
 **Weak.** Railings of the fire stairs look a little darker than the pale real ones. The roof's tone is a guess between the aerial picture and a grey sky.
+
+## Asian Art Museum (`museum.js`, `museum-parts.js`, `museum-garden.js`, `ground.js`)
+
+The city's main library of 1917 (George Kelham), a museum since 2003 (Gae Aulenti), with a pavilion of dark ceramic behind it since 2020 (wHY).
+
+**Axes.** x to the right as one stands before the front on Larkin Street, z out to that street, origin (276.632, 2360.4445), turned by 0.16511 − π/2; the grounds in `ground.js` use the axes of City Hall (u east, v south).
+
+**Measured** in the laser points of 2023: front 56.34 m long, end blocks 11.97 m, wing on Fulton Street 92.65 m, plinth 20.95, belt 25.55 to 26.87, architrave 35.7, attic 36.82, cornice 39.66, parapet 41.35, ridge of the roof 46.35; ten smooth columns at 2.25, 3.92, 8.45, 10.12 and 14.65 m from the middle; bays 6.2 m in front, thirteen arches 5.25 m apart on Fulton Street, eighteen slits 2.68 m apart on McAllister Street; ramps, steps, lawns, terrace and the slope of the three streets. Counted and scaled in the photographs: palmettes every 1.255 m (front) and 1.32 m, with a knob between them, dentils and eggs every 0.20 m, meshes of the lattices 0.44 m, joints of the lower storey, lamps 3.6 m high.
+
+**After** Wikimedia Commons: `2026 05 29 Asian Art Museum Building San Francisco at night.jpg` (CC BY 4.0), `2017 Asian Art Museum.jpg`, `Asian Art Museum San Francisco Joy of Museums.jpg`, `... 2.jpg`, `Asian Art Museum Building San Francisco 2024 09 01 1.jpg` (all CC BY-SA 4.0), `Asian Art Museum SF windows.jpg`, `Asianartmuseumnight.jpg`, `SFAsianArtMuseum.jpg`, `Asian Culture Museum panoramio.jpg` (all CC BY-SA 3.0), `Aerial view of Asian Art Museum Memorial Day 2020 cropped.jpg` (CC BY 2.0). Aerial picture of May 2022 (USDA, public domain) for roofs and gardens. Four of the cameras were solved with the laser points.
+
+**Night.** As in May 2026: golden light from the floor of the loggia, a bright band on the parapet, lanterns at the doors, softer light on the end blocks, dark long sides.
+
+**Own inventions.** The five banners (a sun over waves) stand for the museum's changing ones. The donor's name in the inscription is left out. The two guardian lions are shaped freely: a mane of curls, one with a paw on a ball.
+
+**Guessed.** Walls of the two courts, machines on the roofs as plain boxes, the rear of the pavilion, glass and handles of the doors, café tables.
+
+**Weak.** The pavilion has no doors or signs and its art terrace on the roof is empty. The three poles stand in the points of 2023, but not on the photograph of 2026. The walls behind the glazed passage are bare. The garden bed on the corner of Hyde Street has no trees yet.
