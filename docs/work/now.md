@@ -2,22 +2,24 @@
 
 Kept by the lead, looked over at least every two hours. Your row is printed at the top of `node tools/own.mjs mine <role>`. Something wrong or missing in it? `node tools/own.mjs ask <you> lead "..."`.
 
-Updated 24 December 2026, 18:15. Published at 17:15: everything up to a7a8ef8 (lakes, residents and moving cars in every street, Painted Ladies, City Hall). Goes out next, as soon as it has been looked at: the info panel for people and cars (3043b2e), shop doors in cut-off corners (3d89a9f), 70 bridges of the city's streets (2d5f07d), the health centre over the Broadway Tunnel (820fb07).
+Updated 24 December 2026, 22:20, after the app was quit from 20:16 to 22:00 (every bake, test page and helper of that time ended; look for half-written files before you go on). Published at 19:30: everything up to cf143bf (info panel, Conservatory of Flowers, War Memorial, City Hall's square, false tower blocks gone, doors that can swing). Goes out next, as soon as it has been looked at: tunnels of the city's streets (59554c8) with the health centre above the Broadway Tunnel, Bill Graham Civic Auditorium (cc2c971), Palace of Fine Arts (ee3c7fc).
 
-**What the owner has asked for last, so it goes before everything else:** (1) a click on any person or car opens a panel with Follow, Home, Work, Driver, Destination; (2) walking into houses and seeing their rooms; (3) no stairs on roadways, no streets that were never built; (4) no trees in walls, wires, lamps or cars.
+**Usage: 53 % of the week was gone at 22:03 on 24 December; it resets on 29 December, 18:00.** So: few pictures and those as contact sheets, short logs, no helpers you can do without, and stop when your list below is done.
 
-| Role | Now | Next | Waits for | Others wait for |
+**What the owner has asked for last, so it goes before everything else:** (1) a click on any person or car opens a panel with Follow, Home, Work, Driver, Destination: Home, Work and Destination still wait for life; (2) walking into houses and seeing their rooms; (3) no stairs on roadways, no streets that were never built; (4) no trees in walls, wires, lamps or cars.
+
+| Role | Now | Then | Waits for | Others wait for |
 | --- | --- | --- | --- | --- |
-| life | the facts for the panel: homes, jobs, days, destinations, owners of parked cars (wishes 396, 405) | buses with riders (bus40 and trolley40 are finished and committed, 58cf8e1; the light rail car lrv too), the Saturday; people and cars on the street bridges (401) | nothing | the panel's buttons Home and Work |
-| interiors | "ready to publish" for Russian Hill: rooms behind the panes and walking in (397). The ground leaves out what lies below it since today (406) | the rest of the city; insides of City Lights, Vesuvio, Saints Peter and Paul, the hall of the Ferry Building | doors from buildings | the owner |
-| buildings | front doors that open (`src/world/buildings/swing.js`), before everything else (398) | domes and wings at an angle of the big buildings | nothing | interiors: doors |
-| freeways | tunnels and underpasses of the city's streets; first the mouth of the Broadway Tunnel, the house above it stands already (393, 410) | Stockton Street, Geary, Duboce portal | nothing | the house over the tunnel floats until its base is there |
-| region:north-beach | Washington Square, Columbus Avenue, Jackson Square: houses, ground, things | the steps of Telegraph Hill, the piers, the raised palm strip of the Embarcadero north of Folsom Street | nothing | |
-| region:civic-center, region:soma | St. Mary's Cathedral; Oracle Park | Market Street's theatres, Chase Center, SFMOMA, Caltrain's yard, the palm strip south of Folsom Street | nothing | |
-| region:marina, region:presidio, region:richmond | Palace of Fine Arts; Fort Point; Legion of Honor | what their notes list | nothing | |
-| region:golden-gate-park, region:castro, region:mission | Conservatory of Flowers and its valley | de Young, Academy of Sciences, Castro Theatre, Mission Dolores | grass on squares laid by hand (408) | |
+| life | homes, jobs, days, destinations, owners of parked cars for the panel (396, 405) | buses and streetcars with riders (bus40, trolley40, bus60, trolley60, lrv, pcc, milan are committed) | new footways and lanes: the last run of the ground | the panel's buttons |
+| interiors | "ready to publish" for Russian Hill (397): rooms behind the panes and walking in, with the lines `main.js` and `controls.js` need | the rest of the city | sills of some 80 doors (buildings) | the owner |
+| buildings | `city.mjs` again (it never ran), then the sills of the first area that stand below the ground the laser saw (426) | towers with their true shape | `layout.mjs` and `surface.mjs` of the lead before a new `buildings.mjs` | interiors: sills |
+| freeways | dips; four answers for streets | done after that | nothing | streets: the answers |
+| region:north-beach | the open houses | lower Filbert Steps, then done | nothing | |
+| region:soma, region:civic-center | Oracle Park | Asian Art Museum, Hallidie Plaza, then done | nothing | |
+| region:presidio, region:richmond, region:marina | Fort Point; Cliff House and Camera Obscura | Legion of Honor, then done | nothing | |
+| region:golden-gate-park, region:castro, region:mission | de Young | Castro, Mission Dolores, then done | round openings (430), grass on squares laid by hand (408) | |
 | data | finished | keeps the sets, answers questions | | |
-| lead | streets with two levels, stairs off roadways, streets that were never built; the panel; rooms into the page. Four subagents at work: Muni's buses, Muni's trains and streetcars (`docs/work/vehicles.md`), everything people do (`docs/work/people.md`), trees clear of walls, wires and cars | one last run of everything that stands on the ground: trees, sheets, things, yards; then dogs (395), work vehicles and cycles, bodies and ages | | everybody who places things on the ground |
+| lead | the home area's streets with their walls; then streets with two levels, stairs off roadways and never-built streets in the whole city. Two subagents: trees clear of walls, wires and cars; the California cable car | one last run of everything that stands on the ground: trees, sheets, things, yards; rooms into the page; then dogs (395), work vehicles and cycles, bodies and ages | | everybody who places things on the ground |
 
 **The ground will change once more in the whole city** (curbs, sidewalks, steps, walls between two levels of a street, trees moved or trimmed). It comes as one piece; I say so here and as news. Until then report wrong places as a wish to `streets`, please don't patch them in a region's files. After it life bakes footways and lanes again, and interiors and regions look at what stands near a curb.
 
@@ -29,7 +31,7 @@ Nothing at the moment. The outlines are done since 11:01: houses, trees, ground,
 
 ## Before you say "ready to publish"
 
-1. Committed, data released with it, every house, sheet or road built once without an error.
+1. `node tools/names.mjs <your files>` finds nothing. Committed, data released with it, every house, sheet or road built once without an error.
 2. Looked at beside photographs by day and at night, in motion and from far away; nothing pops.
 3. **The first visit does not get slower.** No shader of yours takes more than 2.5 seconds to build: `node tools/shadertime.mjs --port <your capture port> [name]`. If it must be larger, put what a first picture can do without between `#ifndef LITE` and `#endif` and mix it in by `uFull` (`src/engine/drafts.js`); then only the light version counts. No more than about 5 ms of the main thread at once.
 4. One wish to the lead: what is new, commit, what was checked, what is weak.
