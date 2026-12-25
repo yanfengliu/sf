@@ -6,4 +6,9 @@ export const TRUCKS = {
     sections: [{ guides: [-2.235, 2.235], ends: [-3.47, 4.33], wheels: [...wheels(-2.235, 0.402, 0.833, true), ...wheels(2.235, 0.402, 0.9505, false)] }],
     doors: [1, -1].map((sg, leaf) => ({ section: 0, side: sg, z: -2.590, width: 1.10, leaves: [{ leaf, shut: [sg * 0.965, 0, -3.140, 0], open: [sg * 1.000, 0, -3.160, sg * 1.13] }] })),
     driver: [0, -0.53, 1.23, -2.405, 0], seats: [[0, 0.62, 1.23, -2.405, 0]], stands: [], lamps: { front: [[0.775, 0.833, -3.290, 0.05]], rear: [[1.055, 0.800, 4.085, 0.052], [0.900, 0.800, 4.085, 0.052]] } },
+  // parcel van of 22 feet: aluminium body, short hood, two doors that slide back inside the walls, one seat
+  stepvan: { family: 'work', kind: 'truck', label: 'Step van', length: 8.21, width: 2.43, height: 3.15, radius: 0.412, paint: [[0.80, 0.80, 0.78], [0.84, 0.83, 0.78], [0.68, 0.70, 0.71], [0.58, 0.64, 0.69], [0.76, 0.71, 0.58]],
+    sections: [{ guides: [-2.285, 2.285], ends: [-3.37, 4.84], wheels: [...wheels(-2.285, 0.412, 1.0165, true), ...wheels(2.285, 0.412, 1.0235, false)] }],
+    doors: [1, -1].map((sg, leaf) => ({ section: 0, side: sg, z: -1.488, width: 1.02, leaves: [{ leaf, shut: [sg * 1.140, 0, -1.488, 0], open: [sg * 1.140, 0, -0.613, 0] }] })),
+    driver: [0, -0.52, 1.335, -1.50, 0], seats: [], stands: [], lamps: { front: [[0.726, 1.270, -3.330, 0.09]], rear: [[1.066, 1.545, 4.596, 0.05], [1.066, 1.395, 4.596, 0.05]] } },
 };

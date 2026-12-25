@@ -8,8 +8,15 @@ function line(c, text, x, base, w, cap, color, font = 'bold', face = SANS) { c.f
 const faint = (c, w, h, rgb) => { c.fillStyle = `rgba(${rgb},0.012)`; c.fillRect(0, 0, w, h); }; // ink on paint: the ground is the ink's own colour, nearly transparent, so that the edges stay clean from afar
 // Plate of a lorry: one figure, a letter, five figures.
 const plate = text => (c, w, h) => { c.fillStyle = '#d9dcdb'; c.beginPath(); c.roundRect(0, 0, w, h, 5); c.fill(); c.strokeStyle = '#b4b9b8'; c.lineWidth = 1.2; c.strokeRect(2, 2, w - 4, h - 4); line(c, 'California', w * 0.27, h * 0.215, w * 0.46, h * 0.125, '#a02c33', 'italic 700', 'Georgia, "Times New Roman", serif'); line(c, text, w * 0.075, h * 0.83, w * 0.85, h * 0.50, '#26315e', '700', '"Arial Narrow", "Liberation Sans Narrow", Arial, sans-serif'); c.fillStyle = '#c9a53a'; c.fillRect(w * 0.84, h * 0.07, w * 0.09, h * 0.10); c.fillStyle = '#8d8f8e'; for (const x of [0.15, 0.80]) for (const y of [0.10, 0.92]) { c.beginPath(); c.arc(w * x, h * y, 1.9, 0, 7); c.fill(); } };
+const weights = (number, load) => (c, w, h) => { faint(c, w, h, '34,36,40'); line(c, number, 4, 14, 92, 9.5, '#222428'); line(c, load, 4, 29, 118, 9.5, '#222428'); };
 const DRAW = {
-  plateA: plate('8O41736'), plateB: plate('7Q20954'), plateC: plate('9I63081'),
-  dot(c, w, h) { faint(c, w, h, '34,36,40'); line(c, 'CA 0418296', 4, 14, 92, 9.5, '#222428'); line(c, 'GVWR 14,500 LB', 4, 29, 118, 9.5, '#222428'); },
+  plateA: plate('8O41736'), plateB: plate('7Q20954'), plateC: plate('9I63081'), plateD: plate('6Q28045'),
+  dot: weights('CA 0418296', 'GVWR 14,500 LB'), dotB: weights('CA 0385172', 'GVWR 19,500 LB'), dotC: weights('CA 0402683', 'GVWR 58,000 LB'),
+  // garbage truck: warnings and its number; taxi: the lamp on its roof and its number
+  keep(c, w, h) { faint(c, w, h, '20,20,22'); line(c, 'KEEP BACK 50 FEET', 5, 19, w - 10, 14.5, '#16171a', '900'); },
+  clear(c, w, h) { faint(c, w, h, '20,20,22'); line(c, 'STAY CLEAR WHILE LOADING', 5, 13, w - 10, 9.5, '#16171a', '700'); },
+  unit(c, w, h) { faint(c, w, h, '20,20,22'); line(c, '2417', 6, 28, w - 12, 22, '#16171a', '900'); },
+  taxi(c, w, h) { faint(c, w, h, '20,20,22'); line(c, 'TAXI', 8, 34, w - 16, 26, '#16171a', '900'); },
+  cab(c, w, h) { faint(c, w, h, '20,20,22'); line(c, '1047', 5, 26, w - 10, 20, '#16171a', '900'); },
 };
 export const draw = () => decal(KEY, W, H, c => { for (const k in DRAW) { const [x, y, w, h] = AT[k]; c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); DRAW[k](c, w, h); c.restore(); } });

@@ -3,6 +3,8 @@ import { mat } from '../bus/mesh.js';
 import { L } from '../bus/look.js';
 export { L };
 export const W = {
+  // step van: rivets in the paint of the body, light bars of the grille, black steel, bright steps
+  rivetC: L.coat, grF: mat({ color: '#6d6f6f', rough: 0.6 }), bar: mat({ color: '#d2d5d4', rough: 0.40 }), bowlV: mat({ color: '#d3d9da', rough: 0.24 }), bezV: mat({ color: '#b6babb', rough: 0.20, kind: 'METAL', metal: 0.45 }), bump: mat({ color: '#17181a', rough: 0.42 }), bolt: mat({ color: '#2c2d2f', rough: 0.5 }), amberR: mat({ color: '#9b3a12', rough: 0.22 }), alu: mat({ color: '#a3a5a4', rough: 0.42, kind: 'METAL', metal: 0.35 }),
   coat: L.coat, boxW: mat({ color: '#dfe0dd', rough: 0.40, kind: 'PAINT' }), boxS: mat({ color: '#d3d4d1', rough: 0.45, kind: 'PAINT' }), roof: mat({ color: '#c9ccca', rough: 0.55 }), ext: mat({ color: '#b4b7b9', rough: 0.36, kind: 'METAL', metal: 0.50 }), extD: mat({ color: '#8e9193', rough: 0.45, kind: 'METAL', metal: 0.45 }), cast: mat({ color: '#9da1a4', rough: 0.55, metal: 0.12 }), rivet: mat({ color: '#a4a7a8', rough: 0.42, metal: 0.15 }), rivetD: mat({ color: '#6d7072', rough: 0.5 }),
   frame: mat({ color: '#232425', rough: 0.70 }), frameL: mat({ color: '#3a3b3c', rough: 0.70 }), rust: mat({ color: '#54402f', rough: 0.80 }), rustL: mat({ color: '#75604d', rough: 0.74, metal: 0.08 }), tank: mat({ color: '#2a2b2d', rough: 0.45 }), wood: mat({ color: '#7d6a50', rough: 0.85 }),
   rimW: mat({ color: '#d9d6cc', rough: 0.45, kind: 'PAINT' }), rimD: mat({ color: '#c6c1b4', rough: 0.55 }), rimE: mat({ color: '#a58c6d', rough: 0.6 }), nutG: mat({ color: '#8f9090', rough: 0.40, kind: 'METAL', metal: 0.5 }), hubB: mat({ color: '#7a5a42', rough: 0.70 }), hubD: mat({ color: '#4a3d34', rough: 0.75 }),
