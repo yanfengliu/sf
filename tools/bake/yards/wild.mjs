@@ -37,6 +37,7 @@ export function sort({ nat, kind, big, crown, L, warm, leaf, index, refl, tidy, 
     if (!mine[o]) continue;
     if (nat[o] === 2) { kind[o] = h[o] > 0.150 && l[o] < 0.80 ? (g[o] > 0.36 ? WILD.SCRUB : WILD.GRASS) : h[o] > 0.082 && g[o] > -0.09 || g[o] > -0.02 ? WILD.DUNE : WILD.SAND; continue; }
     if (kind[o] === 6) continue; if (crown[o] && !(g[o] < 0.24 && l[o] > 0.45)) { kind[o] = WILD.DUFF; continue; } // leaves and needles lie under single trees
+    if (nat[o] === 3) { kind[o] = g[o] > 0.24 ? WILD.SCRUB : l[o] < 0.42 && g[o] > 0.05 ? WILD.DUFF : g[o] < 0.06 && h[o] < 0.115 ? WILD.EARTH : WILD.GRASS; continue; } // a bank in the middle of the city
     if ((kind[o] === 1 || kind[o] === 2) && h[o] < 0.11 && g[o] < 0.05) { if (steep(o)) kind[o] = WILD.EARTH; continue; } // a road, the yard of a mast; on a steep slope grey rock
     kind[o] = g[o] > 0.34 ? WILD.SCRUB : g[o] < 0.07 && (l[o] > 1.22 || l[o] > 1.26 * round[o]) ? WILD.EARTH : WILD.GRASS;
   }

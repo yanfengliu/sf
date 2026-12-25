@@ -12,7 +12,7 @@ import { CLS, layout } from './layout.mjs';
 import { surfaces, curbLines, curbAt, heroMargin, runs } from './surface.mjs';
 import { Drape } from './drape.mjs';
 import { bedLid, bedLoops, crookedDetail, crookedPlan, edgeHeights, roadside, seat } from './crooked.mjs';
-import { homeWalls, on, onTop, wallSegments, wallTops } from './home-walls.mjs'; import { BRICKS } from './home-streets.mjs';
+import { cheapest } from './ground/cheapest.mjs'; import { homeWalls, on, onTop, wallSegments, wallTops } from './home-walls.mjs'; import { BRICKS } from './home-streets.mjs';
 import { bankWalls, edgeSide } from './bankwall.mjs'; import { cornerHedges } from './corner.mjs'; import { markings } from './markings.mjs'; import { REDS } from './surveyed-marks.mjs';
 import { EXT, Mesh, SEA, Segments, bbox, clamp, dist, fromGrid, inBox, inPoly, project, resample, smoothValues, smoothstep, toGrid } from './lib.mjs';
 
@@ -129,6 +129,16 @@ for (let t = 0; t < nT; t++) {
     for (let q = 0; q < part.length; q++) { const t = part[q]; sum += area(t); for (let k = 0; k < 3; k++) { const o = D.halfedges[t * 3 + k]; if (o < 0) continue; const u = Math.floor(o / 3); if (tc[u] === tc[t0]) { if (zone.has(u) && !seen.has(u)) { seen.add(u); part.push(u); } } else if (tc[u] !== 255 && tc[u] !== CLS.STAIR) side.set(tc[u], (side.get(tc[u]) || 0) + dist(P[D.triangles[t * 3 + k]], P[D.triangles[t * 3 + (k + 1) % 3]])); } }
     if (sum > 0.35 || !side.size) continue; const to = [...side].sort((a, b) => b[1] - a[1])[0][0]; for (const t of part) tc[t] = to; swept++; }
   log('leftovers joined to a neighbour', swept);
+}
+// Where no line runs between roadway, sidewalk and lots the border follows the raster in teeth: it takes the short way instead, and its free corners are drawn into a smooth line.
+{
+  const N = P.length, line = new Set(); for (const [a, b] of chains) line.add(a < b ? a * N + b : b * N + a); const T = D.triangles, soft = new Set([CLS.ROAD, CLS.WALK, CLS.LOT]), ends = [], size = new Float64Array(nT), next = e => e % 3 === 2 ? e - 2 : e + 1, was = Int32Array.from(tc), now = Int32Array.from(tc), free = e => { const a = T[e], b = T[next(e)]; return !line.has(a < b ? a * N + b : b * N + a); };
+  for (let t = 0; t < nT; t++) { const [a, b, c] = [0, 1, 2].map(k => P[T[t * 3 + k]]); size[t] = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2; }
+  for (let e = 0; e < nT * 3; e++) { const o = D.halfedges[e]; if (o < e || !free(e)) continue; const t = (e / 3) | 0, u = (o / 3) | 0; if (soft.has(tc[t]) && soft.has(tc[u])) ends.push([t, u, 2 * dist(P[T[e]], P[T[next(e)]])]); }
+  const n = cheapest(now, (t, c) => was[t] === c ? 0 : soft.has(was[t]) ? size[t] : Infinity, ends, [...soft]); let len = 0; for (let t = 0; t < nT; t++) if (now[t] !== was[t]) { tc[t] = now[t]; ts[t] = tc[t] === CLS.ROAD ? streetOf(...[0, 1].map(k => (P[T[t * 3]][k] + P[T[t * 3 + 1]][k] + P[T[t * 3 + 2]][k]) / 3)) : 0; }
+  const held = new Uint8Array(N), nb = new Map(), of = new Map(); for (const c of chains) for (const i of c) held[i] = 1; for (let e = 0; e < nT * 3; e++) { const t = (e / 3) | 0, o = D.halfedges[e], a = T[e], b = T[next(e)]; (of.get(a) ?? of.set(a, []).get(a)).push(t); if (o < 0) { held[a] = held[b] = 1; continue; } if (o < e || tc[t] === tc[(o / 3) | 0]) continue; if (!soft.has(tc[t]) || !soft.has(tc[(o / 3) | 0])) { held[a] = held[b] = 1; continue; } len += dist(P[a], P[b]); for (const [i, j] of [[a, b], [b, a]]) (nb.get(i) ?? nb.set(i, []).get(i)).push(j); }
+  const turn = t => { const [a, b, c] = [0, 1, 2].map(k => P[T[t * 3 + k]]); return (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); }; let moved = 0; for (let r = 0; r < 4; r++) for (const [i, l] of nb) { if (held[i] || l.length !== 2 || onCurb.has(i)) continue; const p = P[i], a = P[l[0]], b = P[l[1]], q = [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4], s = of.get(i).map(t => Math.sign(turn(t))); P[i] = q; if (of.get(i).some((t, k) => Math.sign(turn(t)) !== s[k] || Math.abs(turn(t)) < 0.01)) { P[i] = p; continue; } moved++; }
+  log('borders without a line', Math.round(len), 'm; pieces that changed sides', n, 'corners moved', moved);
 }
 const H = new Map(), hk = (i, c) => i * 8 + c, openBed = (x, z) => X.beds.some(b => b.open && (inPoly(b.ring, x, z) || b.ring.some((q, i) => { const r = b.ring[(i + 1) % b.ring.length], l2 = (r[0] - q[0]) ** 2 + (r[1] - q[1]) ** 2 || 1, t = clamp(((x - q[0]) * (r[0] - q[0]) + (z - q[1]) * (r[1] - q[1])) / l2, 0, 1); return Math.hypot(q[0] + (r[0] - q[0]) * t - x, q[1] + (r[1] - q[1]) * t - z) < 0.04; })));
 // Beside a wall the ground is as high as the scan found it there, on both sides; a fitted plane would climb the wall or float above it.
