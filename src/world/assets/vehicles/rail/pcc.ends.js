@@ -1,6 +1,6 @@
 // Front and back of the PCC car, doorways, folding doors, bumpers, lamps, mirrors and the small things screwed to the body.
 import { body, band, sAt, DOORS, SF, SR, Y } from './pcc.shape.js';
-import { abs, min, max, PI, cos, sin, hypot, lerp, add, unit, cross, span, rounded, stadium, grow, split, roundPoly, round3, sheet, pierced, frames, run, pane, rivets, normal, bend, pipe, smooth, weave, atan2, brick } from './shape.js';
+import { abs, min, max, PI, cos, sin, hypot, lerp, add, unit, cross, span, rounded, stadium, grow, split, roundPoly, round3, sheet, pierced, frames, run, pane, rivets, normal, bend, pipe, smooth, weave, atan2, brick, hose } from './shape.js';
 import { LOOK as F, IN, lamp } from './look.js';
 import { rib, along, ringBetween, setGlass, place, DOOR, edge } from './pcc.body.js';
 const { sF, xs, xr } = place;
@@ -68,7 +68,7 @@ export function bumper(m, end, q) {
   m.use(F.steel); for (const x of [-0.21, 0.09]) round3(m, add(T(x, 0.012), [0, 0, end], -0.024), [0, 0, end], [[0.016, 0], [0.014, 0.01], [0, 0.012]], 7);
   // chain, pin and cord in yellow
   const at = (x, y, o = 0) => add(T(x * -end, y), [0, 0, end], 0.012 + o); m.use(F.yellow); m.rod(at(0.012, 0.055), at(0.012, -0.175), 0.011, 7); m.at({ p: at(0.012, 0.05) }, () => brick(m, 0.05, 0.022, 0.026, { bevel: 0.006 }));
-  m.tube(bend([at(0, 0.052), at(-0.12, 0.058, 0.006), at(-0.25, 0.045, 0.004), at(-0.285, 0.01), at(-0.27, -0.03)], 0.05, 3), 0.0045, 5); for (let i = 0; i < 12; i++) { const t = i / 11, x = lerp(0.2, 0.03, t), y = 0.075 - sin(t * PI) * 0.19; m.at({ p: at(x, y, i % 2 ? 0.004 : 0), r: [0, 0, atan2(cos(t * PI) * -0.6, -0.17 * -end) + PI / 2] }, () => m.box(i % 2 ? 0.007 : 0.021, 0.036, i % 2 ? 0.021 : 0.007)); }
+  hose(m, bend([at(0, 0.052), at(-0.12, 0.058, 0.006), at(-0.25, 0.045, 0.004), at(-0.285, 0.01), at(-0.27, -0.03)], 0.05, 3), 0.0045, 5); for (let i = 0; i < 12; i++) { const t = i / 11, x = lerp(0.2, 0.03, t), y = 0.075 - sin(t * PI) * 0.19; m.at({ p: at(x, y, i % 2 ? 0.004 : 0), r: [0, 0, atan2(cos(t * PI) * -0.6, -0.17 * -end) + PI / 2] }, () => m.box(i % 2 ? 0.007 : 0.021, 0.036, i % 2 ? 0.021 : 0.007)); }
   if (end < 0) { m.use(F.steel); const s = xs(0.138, 0.435), { p, n } = on(body, s, 0.435); round3(m, p, n, [[0.036, 0], [0.034, 0.012], [0.026, 0.014], [0.024, 0.003], [0, 0.002]], 10); m.use(F.gap); for (const x of [-0.24, 0.24]) { const a = on(body, xf(x, 0.35), 0.35, 0.0008), b = on(body, xf(x, 0.5), 0.5, 0.0008); m.quad(add(a.p, [1, 0, 0], 0.002), add(a.p, [1, 0, 0], -0.002), add(b.p, [1, 0, 0], -0.002), add(b.p, [1, 0, 0], 0.002), a.n); } m.use(F.steel); rivets(m, [-0.262, 0.262].flatMap(x => [0.36, 0.41, 0.46].map(y => { const v = on(body, xf(x, y), y); return [v.p, v.n]; })), 0.006, 0.003, 4); }
 }
 

@@ -1,6 +1,6 @@
 // Small things on the sides of the PCC car: covers, louvres, brackets, lamps, the pipe below the skirt. Positions from the line scan of car 1058.
 import { body, band, sAt, SF, SR, Y, ZF, ZR } from './pcc.shape.js';
-import { abs, PI, atan2, add, unit, cross, span, rounded, round3, sheet, normal, rivets, weave, run, pane, grow, lerp, brick, bend } from './shape.js';
+import { abs, PI, atan2, add, unit, cross, span, rounded, round3, sheet, normal, rivets, weave, run, pane, grow, lerp, brick, bend, hose } from './shape.js';
 import { LOOK as F, lamp } from './look.js';
 import { along, DOOR, edge } from './pcc.body.js';
 import { truck } from './bogie.js';
@@ -52,7 +52,7 @@ export function under(m, q) {
   m.use(F.under); for (const [z, h] of [[-6.6, 0.17], [4.845, 0.26]]) for (const x of [-0.5, 0.5]) { m.box(0.05, y - h, 0.012, { at: [x, (y + h) / 2, z + 0.02] }); m.rod([x, h + 0.02, z + 0.02], [x, y, z + (z < 0 ? 0.32 : -0.32)], 0.012, 5, { caps: false }); }
   m.box(0.34, 0.13, 0.5, { at: [0, 0.505, 6.4] }); m.use(F.silver); m.box(0.3, 0.11, 0.004, { at: [-0.29, 0.42, 6.76] }); m.use(F.rust); m.box(0.3, 0.11, 0.42, { at: [-0.29, 0.42, 6.547] }); m.use(F.iron); m.box(0.05, 0.06, 0.03, { at: [-0.1, 0.475, 6.76] }); m.box(0.05, 0.06, 0.03, { at: [-0.4, 0.485, 6.76] });
   // hose for the air of a second car, its cap on a chain
-  m.use(F.dull); m.tube(bend([[0.3, 0.56, 6.42], [0.31, 0.47, 6.6], [0.37, 0.3, 6.68]], 0.06, 3), 0.036, 9, { caps: false }); m.use(F.iron); m.rod([0.367, 0.31, 6.677], [0.384, 0.255, 6.7], 0.044, 9); m.use(F.steel); m.rod([0.384, 0.257, 6.7], [0.396, 0.215, 6.712], 0.022, 7); m.use(F.alu); m.tube([[0.27, 0.5, 6.62], [0.265, 0.36, 6.66], [0.285, 0.275, 6.68], [0.32, 0.31, 6.68], [0.36, 0.33, 6.68]], 0.005, 4);
+  m.use(F.dull); m.tube(bend([[0.3, 0.56, 6.42], [0.31, 0.47, 6.6], [0.37, 0.3, 6.68]], 0.06, 3), 0.036, 9, { caps: false }); m.use(F.iron); m.rod([0.367, 0.31, 6.677], [0.384, 0.255, 6.7], 0.044, 9); m.use(F.steel); m.rod([0.384, 0.257, 6.7], [0.396, 0.215, 6.712], 0.022, 7); m.use(F.alu); hose(m, [[0.27, 0.5, 6.62], [0.265, 0.36, 6.66], [0.285, 0.275, 6.68], [0.32, 0.31, 6.68], [0.36, 0.33, 6.68]], 0.005, 4);
   // long tubes of brake and cable along the middle
   m.use(F.dull); for (const x of [-0.24, 0.24]) m.rod([x, 0.55, -2.4], [x, 0.55, 2.4], 0.022, 5, { caps: false }); return m;
 }

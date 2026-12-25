@@ -1,7 +1,7 @@
 // Bogies of the LRV4 and the floor above them, after a photograph taken square to a car on a lift. A bogie is drawn about its middle, front towards -z: welded side frames that arch over the axle boxes and dip under two coil springs,
 // chevrons of rubber and steel beside the boxes, a damper between the springs, a bar in front of the wheels, earth contacts with their cables on the axle ends. Each side is the other one turned round.
 import { K, END, Y } from './lrv.shape.js';
-import { table, lerp, span, PI, sin, cos, abs, max, add, unit, weave, round3, rivets, brick, bend } from './shape.js';
+import { table, lerp, span, PI, sin, cos, abs, max, add, unit, weave, round3, rivets, brick, bend, hose } from './shape.js';
 import { F } from './lrv.look.js';
 const A = 0.95, R = 0.31, X = [1, 0, 0];
 const O = [[0.526, 0.185], [0.526, 0.487], [0.591, 0.584], [0.643, 0.636], [0.696, 0.658], [0.8, 0.665], [0.957, 0.653], [1.114, 0.629], [1.262, 0.598], [1.302, 0.52], [1.302, 0.2]], I = [[0.67, 0.196], [0.69, 0.36], [0.7, 0.452], [0.712, 0.487], [0.735, 0.503], [0.82, 0.503], [0.957, 0.503], [1.09, 0.503], [1.165, 0.503], [1.196, 0.47], [1.23, 0.196]];
@@ -41,7 +41,7 @@ function flank(m, q, front, rear) {
     m.use(gold ? F.brass : F.dull); round3(m, [0.974, 0.3, c], X, gold ? [[0.1, 0], [0.099, 0.022], [0.087, 0.026], [0.084, 0.074], [0, 0.078]] : [[0.108, 0], [0.104, 0.016], [0.086, 0.02], [0, 0.031]], 11); m.use(F.rim); rivets(m, [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([y, z]) => [[0.975, 0.3 + y * 0.077, c + z * 0.077], X]), 0.0155, 0.014, 5); if (gold) { m.use(F.iron); rivets(m, [[[1.052, 0.283, c + 0.02], X]], 0.024, 0.032, 7); }
     m.use(F.grime); const g = c - e * 0.04; m.box(0.012, 0.048, 0.66, { at: [1.1, 0.156, g] }); for (const s of [-1, 1]) { m.box(0.03, 0.062, 0.05, { at: [1.092, 0.158, g + s * 0.305] }); m.use(F.rim); rivets(m, [[[1.107, 0.158, g + s * 0.305], X]], 0.0155, 0.009, 5); m.use(F.grime); }
     m.box(0.05, 0.13, 0.05, { at: [0.8, 0.13, e * 0.48] }); // stops between frame and rail
-    for (const [z, y, r] of e < 0 ? [[0.57, 0.6, 0.034], [0.515, 0.535, 0.026]] : [[0.56, 0.592, 0.032]]) { m.use(F.dull); m.tube(span(0, 1, 4).map(t => { const a = t * 1.5 * PI - 0.3; return [0.94, y + sin(a) * r * 1.35, e * (z + cos(a) * r)]; }), 0.0075, 3, { caps: false }); }
+    for (const [z, y, r] of e < 0 ? [[0.57, 0.6, 0.034], [0.515, 0.535, 0.026]] : [[0.56, 0.592, 0.032]]) { m.use(F.dull); hose(m, span(0, 1, 4).map(t => { const a = t * 1.5 * PI - 0.3; return [0.94, y + sin(a) * r * 1.35, e * (z + cos(a) * r)]; }), 0.0075, 3, { caps: false }); }
     m.use(F.dull); round3(m, [0.95, 0.455, e * 0.385], X, [[0.05, 0], [0.047, 0.03], [0, 0.028]], 8); m.use(F.rim); rivets(m, [[[0.976, 0.455, e * 0.385], X]], 0.02, 0.012, 6);
   }
   m.use(F.cable); // cables to the contact and to the sensors of the springs

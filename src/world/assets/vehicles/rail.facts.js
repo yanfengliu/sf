@@ -21,6 +21,10 @@ const lrvDoors = half(s => [[-1.896, 1.0, [[-1.896, 0, 1.03]], 4], [4.148, 1.4, 
 const lrvSeats = half(s => [...[0.56, 1.29, 2.02, 2.75].flatMap(z => [1.006, 0.588].map(x => [x, 1.3, z + 0.21, 0])), ...[0, 1, 2, 3, 4, 5].map(i => [-0.89, 1.3, 0.4225 + i * 0.485, -Math.PI / 2]), ...[5.42, 6.15].flatMap(z => [-1.006, -0.588].map(x => [x, 1.3, z, Math.PI]))].map(p => [s, ...turn(p, s)]));
 const lrvStands = half(s => [[-0.35, -2.05, -1.2], [0.4, -1.75, 1.4], [-0.12, -0.72, 0.3], [-0.2, 0.5, 1.4], [-0.15, 1.45, 3.0], [-0.2, 2.55, -0.1], [0.4, 3.95, 1.5], [-0.42, 4.4, -1.5], [0.6, 5.55, 2.2], [0.1, 6.3, 0.2]].map(([x, z, yaw]) => [s, ...turn([x, 0.866, z, yaw], s)]));
 
+// Peter Witt car from Milan (1928, Tallero and Carminati): 13.89 m over the drawbars, truck centres 7.28 m, axles 1.625 m apart. The benches run lengthwise between arm rests; the floor rises from the middle door to the platforms by 65 mm.
+const rise = z => 0.065 * Math.min(1, Math.max(0, (Math.abs(z) - 0.8) / 3.9)), bench = (side, Z, N) => N.flatMap((n, i) => Array.from({ length: n }, (_, k) => { const z = Z[i] + (Z[i + 1] - Z[i]) * (k + 0.5) / n; return [0, 0.82 * side, r2(1.28 + rise(z)), r2(z), side * Math.PI / 2]; }));
+const boards = (up, down) => [[8, ...up], [9, ...down]].map(([leaf, a, b]) => ({ ...pair(a, b, leaf), step: true })); // the white board of the end doors: upright while they are shut, flat as a step when they open
+
 export const RAIL = {
   pcc: {
     family: 'rail', kind: 'rail', label: 'F line streetcar', length: 14.17, width: 2.54, height: 3.49, radius: 0.33,
@@ -62,5 +66,20 @@ export const RAIL = {
     sections: [{ guides: [-LRV, LRV], ends: [-7.73, LRV], wheels: [...axles([-LRV], 0.95, 0.7525, 0.31), ...axles([LRV], 0.95, 0.7525, 0.31).map(w => ({ ...w, front: false }))] }, { guides: [-LRV, LRV], ends: [-LRV, 7.73], wheels: axles([LRV], 0.95, 0.7525, 0.31).map(w => ({ ...w, front: false })) }],
     couple: 8.055, // two cars in a train: distance from the last guide of the first to the first guide of the second; either car may stand either way round. Alone or in front, the car shows its lamps at both ends
     doors: lrvDoors, driver: [0, 0, 1.42, -6.56, 0], seats: lrvSeats, stands: lrvStands, lamps: { front: [[0.48, 1.05, -7.36, 0.15]], rear: [[0.48, 1.1, 7.36, 0.12]] },
+  },
+  milan: {
+    family: 'rail', kind: 'rail', label: 'F line streetcar from Milan', length: 13.89, width: 2.42, height: 3.71, radius: 0.33,
+    sections: [{ guides: [-3.64, 3.64], ends: [-6.95, 6.94], wheels: axles([-3.64, 3.64], 0.8125, 0.7525, 0.33) }],
+    doors: [
+      { section: 0, side: 1, z: -5.613, width: 1.35, leaves: [pair([1.08, 0.737, -4.91, 0.226], [1.08, 0.737, -4.91, -1.345], 0), pair([1.001, 0.737, -5.251, 0.226], [1.403, 0.737, -5.065, 1.797], 1), pair([0.766, 0.737, -6.275, 0.226], [0.766, 0.737, -6.275, 1.797], 2), pair([0.844, 0.737, -5.933, 0.226], [1.124, 0.737, -6.277, -1.345], 3), ...boards([[0.989, 0.48, -5.613, 0.226], [0.891, 0.572, -5.59, 0.226]], [[0.755, 0.62, -5.559, 0.226], [0.999, 0.425, -5.615, 0.226]])] },
+      { section: 0, side: 1, z: 0, width: 1.35, leaves: [pair([1.103, 0.79, 0.745, 0], [1.103, 0.79, 0.745, -1.571], 4), pair([1.103, 0.79, 0.372, 0], [1.476, 0.79, 0.667, 1.571], 5), pair([1.103, 0.79, -0.745, 0], [1.103, 0.79, -0.745, 1.571], 6), pair([1.103, 0.79, -0.372, 0], [1.476, 0.79, -0.667, -1.571], 7)] },
+      { section: 0, side: 1, z: 5.612, width: 1.35, leaves: [pair([1.079, 0.737, 4.91, -0.23], [1.079, 0.737, 4.91, 1.341], 12), pair([1, 0.737, 5.251, -0.23], [1.402, 0.737, 5.065, -1.8], 13), pair([0.761, 0.737, 6.273, -0.23], [0.761, 0.737, 6.273, -1.8], 10), pair([0.84, 0.737, 5.932, -0.23], [1.119, 0.737, 6.277, 1.341], 11), ...boards([[0.986, 0.48, 5.612, -0.23], [0.889, 0.572, 5.589, -0.23]], [[0.752, 0.62, 5.557, -0.23], [0.996, 0.425, 5.614, -0.23]])] },
+    ],
+    driver: [0, -0.12, 1.5, -6.02, 0], seats: [...bench(1, [-4.66, -3.42, -2.13, -0.8], [2, 2, 2]), ...bench(1, [0.8, 2.13, 3.42, 4.66], [2, 2, 2]), ...bench(-1, [-4.66, -3.42, -2.13, -0.76, 0.8, 2.13, 3.42, 4.66], [2, 2, 3, 3, 3, 2, 2])],
+    stands: [[0.12, -4.3, 0.3], [-0.2, -3.7, 2.9], [0.2, -2.9, 1.5], [-0.15, -2.1, -1.4], [0.15, -1.3, 0.2], [-0.1, -0.45, -1.6], [0.35, 0.35, -1.5], [0.1, 1.2, 3.0], [-0.15, 2.0, 1.4], [0.2, 2.9, -0.2], [-0.1, 3.9, 0.1], [-0.55, 5.0, -1.3], [0, 5.5, -1.7], [-0.35, 6.0, 0.1], [0.3, 6.1, 1.2]].map(([x, z, yaw]) => [0, x, r2(0.835 + rise(z)), z, yaw]),
+    lamps: { front: [[0, 1.128, -6.79, 0.085]], rear: [[0.622, 1.298, 6.56, 0.033]] },
+    poles: [{ section: 0, at: [0, 3.6, 2.94], pitch: -0.5166, yaw: 0 }], poleLength: 4, // the shoe touches a wire 5.65 m over the rails
+    // No surface of these cars takes the tint as its colour: [livery, fleet number, 0]. Livery 0 is yellow and white
+    paint: [[0, 1807, 0], [0, 1811, 0]],
   },
 };

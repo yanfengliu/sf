@@ -1,6 +1,6 @@
 // What stands on the roof of the PCC car: two walkways of tarred planks on wooden feet, the bases of both trolley poles, hook stands on glazed insulators, the shroud of the ventilators, the front pole hooked down and its rope.
 // Lengths from the line scan of car 1058, positions across the roof from car 1053.
-import { PI, cos, sin, abs, lerp, add, span, table, bend, weave, round3, unit, rivets, brick } from './shape.js';
+import { PI, cos, sin, abs, lerp, add, span, table, bend, weave, round3, unit, rivets, brick, hose } from './shape.js';
 import { LOOK as F } from './look.js';
 
 const PLANK = { color: '#24272a', kind: 'PLAIN', rough: 0.8 }, FOOT = { color: '#6d5a30', kind: 'PLAIN', rough: 0.9 }, GLAZE = { color: '#7c1f19', kind: 'PLAIN', rough: 0.18 }, OCHRE = { color: '#8f7330', kind: 'PAINT' }, SPRING = { color: '#3a2a20', kind: 'PLAIN', rough: 0.7, metal: 0.2 }, POLE = { color: '#1d2022', kind: 'PLAIN', rough: 0.45, metal: 0.3 }, WHITE = { color: '#b9b9b2', kind: 'PLAIN', rough: 0.5 }, BARE = { color: '#7a6443', kind: 'PLAIN', rough: 0.55, metal: 0.5 }, MESH = { color: '#4b4a44', kind: 'PLAIN', rough: 0.8, metal: 0.2 }, ROPE = { color: '#c9c5b6', kind: 'PLAIN', rough: 0.95 };
@@ -13,7 +13,7 @@ export function pole(m, q, { rope = null, sleeve = false } = {}) {
   for (const x of [-0.075, 0.075]) { const k = 9, P = [[0.012, 0]]; for (let i = 0; i <= k; i++) { const z = 0.07 + i * 0.043; P.push([i % 2 ? 0.046 : 0.037, z]); } P.push([0.012, 0.5]); round3(m, [x, 0.062, 0], [0, 0, 1], [...P].reverse(), 6); m.use(F.iron); m.rod([x, 0.062, -0.02], [x, 0.05, 0.58], 0.009, 5, { caps: true }); m.use(SPRING); }
   m.use(F.iron); for (const x of [-0.03, 0.03]) m.box(0.012, 0.05, 0.56, { at: [x, -0.004, 0.27] }); m.box(0.2, 0.03, 0.03, { at: [0, 0.052, 0.56] }); brick(m, 0.07, 0.075, 0.07, { at: [0, 0.01, 0.55], bevel: 0.012 }); m.box(0.075, 0.06, 0.05, { at: [0, 0, 0.36] }); m.rod([-0.1, 0.02, 0], [0.1, 0.02, 0], 0.024, 8, { caps: true });
   // harp and shoe
-  m.use(F.iron); m.rod([0, 0, 4.08], [0, 0.01, 4.2], 0.02, 6, { r2: 0.026, caps: true }); for (const x of [-0.022, 0.022]) { m.tube([[x * 0.6, 0.0, 4.17], [x, 0.035, 4.23], [x, 0.075, 4.31]], 0.011, 5); m.tube([[x * 0.6, -0.01, 4.18], [x, -0.055, 4.27], [x, 0.0, 4.36], [x, 0.06, 4.35]], 0.009, 5); } m.use(BARE); brick(m, 0.034, 0.05, 0.16, { at: [0, 0.088, 4.31], bevel: 0.01 }); m.use(F.steel); m.rod([0, -0.07, 4.28], [0, -0.1, 4.28], 0.01, 5);
+  m.use(F.iron); m.rod([0, 0, 4.08], [0, 0.01, 4.2], 0.02, 6, { r2: 0.026, caps: true }); for (const x of [-0.022, 0.022]) { m.tube([[x * 0.6, 0.0, 4.17], [x, 0.035, 4.23], [x, 0.075, 4.31]], 0.011, 5); hose(m, [[x * 0.6, -0.01, 4.18], [x, -0.055, 4.27], [x, 0.0, 4.36], [x, 0.06, 4.35]], 0.009, 5); } m.use(BARE); brick(m, 0.034, 0.05, 0.16, { at: [0, 0.088, 4.31], bevel: 0.01 }); m.use(F.steel); m.rod([0, -0.07, 4.28], [0, -0.1, 4.28], 0.01, 5);
   if (rope) { m.use(ROPE); m.tube(rope, 0.0045, 3); } return m;
 }
 
@@ -27,7 +27,7 @@ const ring = (m, x, z) => { m.use(F.yellow); m.tube(span(0, PI, 7).map(a => [x, 
 // Two flat bars from the insulators up to the hook that holds the pole
 function stand(m, z, top, q) {
   for (const s of [-1, 1]) { pot(m, s * 0.172, TOPS, z, q); m.use(WHITE); const P = [[s * 0.2, TOPS + 0.098, z], [s * 0.145, TOPS + 0.1, z], [s * 0.028, top - 0.05, z], [s * 0.026, top, z]]; if (q) m.rod(P[1], P[2], 0.014, 4); else m.tube(bend(P, 0.03, 2), 0.014, 5, { up: [0, 0, 1] }); }
-  if (q) return; m.use(F.steel); m.tube(bend([[0.03, top - 0.04, z], [0.034, top + 0.03, z], [0, top + 0.055, z], [-0.036, top + 0.03, z], [-0.05, top + 0.05, z]], 0.02, 3), 0.009, 5); brick(m, 0.07, 0.03, 0.05, { at: [0, top - 0.045, z], bevel: 0.006 });
+  if (q) return; m.use(F.steel); hose(m, bend([[0.03, top - 0.04, z], [0.034, top + 0.03, z], [0, top + 0.055, z], [-0.036, top + 0.03, z], [-0.05, top + 0.05, z]], 0.02, 3), 0.009, 5); brick(m, 0.07, 0.03, 0.05, { at: [0, top - 0.045, z], bevel: 0.006 });
 }
 
 // Shroud over the ventilators: rounded nose, straight middle, a tail that runs down to the roof. a = 0 at the right foot … PI at the left one.

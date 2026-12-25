@@ -1,10 +1,10 @@
 // Trucks and wheels of the railcars. A truck is drawn about its middle: rail tops at y = 0, front towards -z.
-import { PI, sin, cos, add, span, lerp, round3, rivets, brick, bend, weave, abs } from './shape.js';
+import { PI, sin, cos, add, span, lerp, round3, rivets, brick, bend, weave, abs, hose } from './shape.js';
 import { LOOK as F } from './look.js';
 
 // Wheel with a flange, its axle along x and its face towards +x; the tread touches the rail at x = 0. `face`: 'disc' flat steel (PCC), 'spoke' (Milan), 'web' dished (S200)
-export function wheel(m, q, { r = 0.33, hub = 0.066, face = 'disc', w = 0.055, bolts = 6, paint = F.under, flange = 0.026 } = {}) {
-  const X = [1, 0, 0], O = [0, 0, 0], seg = q ? 12 : 24, rim = r - 0.047;
+export function wheel(m, q, { r = 0.33, hub = 0.066, face = 'disc', w = 0.055, bolts = 6, paint = F.under, flange = 0.026, round = 24 } = {}) {
+  const X = [1, 0, 0], O = [0, 0, 0], seg = q ? 12 : round, rim = r - 0.047;
   if (q > 1) { m.use(F.rim); round3(m, O, X, [[r, -0.06], [r, w], [r, w]], 10); m.use(paint); round3(m, O, X, [[r - 0.02, w], [0, w]], 10); return m; }
   if (q) { m.use(F.tyre); round3(m, O, X, [[r + flange, -0.062], [r + flange, -0.045], [r, -0.03], [r, w], [r, w], [rim, w]], seg); m.use(paint); round3(m, O, X, [[rim, w - 0.01], [0, w - 0.004]], seg); round3(m, O, [-1, 0, 0], [[r + flange, 0.062], [0, 0.05]], seg); return m; }
   m.use(F.tyre); round3(m, O, X, [[r + flange - 0.001, -0.066], [r + flange - 0.002, -0.05], [r + 0.003, -0.033], [r - 0.002, w - 0.006]], seg);
@@ -36,7 +36,7 @@ export function truck(m, q, { base = 1.829, r = 0.33 } = {}) {
   for (const s of [-1, 1]) { const x = s * 0.24; m.use(F.under); m.at({ p: [x, 0.35, s * 0.62], r: [PI / 2 * -s, 0, 0] }, () => m.revolve([[0.06, -0.1], [0.12, 0], [0.165, 0.02], [0.17, 0.14], [0.17, 0.54], [0, 0.565]], 12)); m.use(F.rim); m.rod([x, 0.35, s * 0.84], [x, 0.35, s * 0.6], 0.035, 8); }
   m.mirrorX(M => {
     M.use(F.under); const P = [[0.44, -a - 0.12], [0.44, -a + 0.14], [0.375, -0.46], [0.375, 0.46], [0.44, a - 0.14], [0.44, a + 0.12]]; weave(M, [[0.045, 0.06], [0.045, -0.065], [-0.045, -0.065], [-0.045, 0.06]].flatMap(([x, y], i, A) => { const [u, v] = A[(i + 1) % 4]; return [P.map(([h, z]) => [0.585 + x, h + y, z]), P.map(([h, z]) => [0.585 + u, h + v, z])]; }).slice(0, 2), { out: [1, 0, 0] }); weave(M, [[-0.045, 0.06], [0.045, 0.06]].map(([x, y]) => P.map(([h, z]) => [0.585 + x, h + y, z])), { out: [0, 1, 0] }); weave(M, [[-0.045, -0.065], [0.045, -0.065]].map(([x, y]) => P.map(([h, z]) => [0.585 + x, h + y, z])), { out: [0, -1, 0] });
-    M.box(0.07, 0.018, 1.0, { at: [0.6, 0.262, 0] }); for (const z of [-0.36, 0.36]) { M.tube(bend([[0.67, 0.2, z - 0.045], [0.67, 0.31, z - 0.045], [0.67, 0.31, z + 0.045], [0.67, 0.2, z + 0.045]], 0.018, 2), 0.011, 5); M.box(0.12, 0.05, 0.07, { at: [0.61, 0.32, z] }); }
+    M.box(0.07, 0.018, 1.0, { at: [0.6, 0.262, 0] }); for (const z of [-0.36, 0.36]) { hose(M, bend([[0.67, 0.2, z - 0.045], [0.67, 0.31, z - 0.045], [0.67, 0.31, z + 0.045], [0.67, 0.2, z + 0.045]], 0.018, 2), 0.011, 5); M.box(0.12, 0.05, 0.07, { at: [0.61, 0.32, z] }); }
     M.use(F.rust); spring(M, 0.665, 0.03, 0.352, 0.44, 0.088, 3, 12); M.use(F.under); M.at({ p: [0.665, 0.332, 0.03] }, () => M.cyl(0.1, 0.1, 0.02, 14)); M.use(F.rim); M.rod([0.66, 0.4, -0.2], [0.66, 0.4, -0.46], 0.02, 7); M.use(F.under); M.at({ p: [0.66, 0.4, -0.36], r: [PI / 2, 0, 0] }, () => M.cyl(0.036, 0.036, 0.18, 9)); magnet(M, 0);
   });
   return m;

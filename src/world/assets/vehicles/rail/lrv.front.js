@@ -1,6 +1,6 @@
 // Cab of the LRV4 from outside: sides with their slanted window, domed roof, the red ring, windscreen and sign under one black glass, chin with lamps, bumper with louvres, and the coupler with what stands behind it.
 import { K, NOSE, Y, BASE, RING, cab, flank, sOf, winTop, winLow, redLine, base, APRON, outer, inner, ringAt, bow, dome, glass, fascia, halfWidth, crownY } from './lrv.shape.js';
-import { table, clamp, lerp, smooth, span, add, sub, unit, cross, abs, min, max, hypot, PI, sin, cos, sheet, surf, weave, pierced, onSkin, normal, frames, run, roundPoly, split, rivets, round3, brick, rounded, bend } from './shape.js';
+import { table, clamp, lerp, smooth, span, add, sub, unit, cross, abs, min, max, hypot, PI, sin, cos, sheet, surf, weave, pierced, onSkin, normal, frames, run, roundPoly, split, rivets, round3, brick, rounded, bend, hose } from './shape.js';
 import { F, lamp } from './lrv.look.js';
 
 const mir = a => [...a.map(v => -v).reverse(), ...a.filter(v => v !== 0)], neg = L => L.map(([x, y]) => [-x, y]).reverse();
@@ -79,7 +79,7 @@ export function screen(m, q, D, B) {
   if (D.lrvno) { m.use({ ...F.band, decal: D.lrvno }); surf(m, lit, q ? [0.222, 0, -0.222] : span(0.222, -0.222, 3), [2.984, 3.1]); }
   if (q) return;
   // wipers: two rods from the middle of the lower edge to a blade that stands upright on the left of the car
-  const on = (x, y, d) => add(glass(x, y), [0, 0, -1], d); m.use(F.black); m.tube([on(-0.175, 1.41, 0.02), on(-0.18, 1.44, 0.045), on(-0.6, 1.885, 0.05)], 0.0075, 6); m.tube([on(-0.225, 1.4, 0.02), on(-0.23, 1.43, 0.04), on(-0.655, 1.87, 0.05)], 0.0065, 6); m.rod(on(-0.56, 1.9, 0.052), on(-0.69, 1.86, 0.052), 0.011, 6); m.rod(on(-0.612, 1.45, 0.014), on(-0.575, 2.47, 0.014), 0.0065, 5); m.rod(on(-0.612, 1.62, 0.03), on(-0.585, 2.2, 0.03), 0.009, 5); m.box(0.02, 0.05, 0.04, { at: on(-0.6, 1.9, 0.035) });
+  const on = (x, y, d) => add(glass(x, y), [0, 0, -1], d); m.use(F.black); hose(m, [on(-0.175, 1.41, 0.02), on(-0.18, 1.44, 0.045), on(-0.6, 1.885, 0.05)], 0.0075, 6); hose(m, [on(-0.225, 1.4, 0.02), on(-0.23, 1.43, 0.04), on(-0.655, 1.87, 0.05)], 0.0065, 6); m.rod(on(-0.56, 1.9, 0.052), on(-0.69, 1.86, 0.052), 0.011, 6); m.rod(on(-0.612, 1.45, 0.014), on(-0.575, 2.47, 0.014), 0.0065, 5); m.rod(on(-0.612, 1.62, 0.03), on(-0.585, 2.2, 0.03), 0.009, 5); m.box(0.02, 0.05, 0.04, { at: on(-0.6, 1.9, 0.035) });
 }
 
 // Everything below the windscreen: black chin with a plate, four rows of lamps on either side, louvred bumper
@@ -128,9 +128,9 @@ export function coupler(m, q) {
   m.use(F.lid2); m.at({ p: [0, 0.592, -4.05], r: [PI / 2, 0, 0] }, () => m.extrude(roundPoly([[0.43, 0.06], [0.43, 0.2], [0.36, 0.27], [-0.36, 0.27], [-0.43, 0.2], [-0.43, 0.06], [-0.33, 0], [0.33, 0]], 0.03, 2), 0.012, { bevel: 0.002 })); m.use(F.rusty); rivets(m, [[0.27, -4.01], [0.02, -4.0], [-0.1, -4.02], [-0.25, -4.01], [-0.3, -4.0], [0.36, -3.93], [-0.37, -3.93]].map(([x, z]) => [[x, 0.5925, z], [0, 1, 0]]), 0.014, 0.01, 6);
   m.mirrorX((m, s) => { // ribbed cover, bent round the corner, with its label
     const sec = bend([[0.3, 0, -3.99], [0.412, 0, -3.985], [0.425, 0, -3.74]], 0.085, 3); m.use(F.black); const R = []; for (let i = 0; i <= 16; i++) { const y = 0.309 + i * 0.01664, d = i > 1 && i < 15 && i % 2 ? 0.007 : 0; R.push(sec.map(p => add(p, unit([p[0] - 0.33, 0, p[2] + 3.88]), d, [0, 1, 0], y))); } weave(m, R, { out: p => [p[0] - 0.33, 0, p[2] + 3.86] }); m.use(F.black); m.box(0.13, 0.27, 0.02, { at: [0.36, 0.443, -3.965] }); m.box(0.12, 0.01, 0.25, { at: [0.36, 0.312, -3.87] });
-    m.use(F.rim); m.tube(bend([[0.291, 0.3, -3.985], [0.291, 0.274, -3.985], [0.402, 0.274, -3.985], [0.402, 0.3, -3.985]], 0.01, 1), 0.005, 3, { caps: false }); m.rod([0.27, 0.53, -4.03], [0.27, 0.53, -3.95], 0.011, 6); m.rod([0.27, 0.34, -4.03], [0.27, 0.34, -3.95], 0.011, 6); m.use(F.dull); m.box(0.03, 0.27, 0.1, { at: [0.265, 0.44, -3.95] });
+    m.use(F.rim); hose(m, bend([[0.291, 0.3, -3.985], [0.291, 0.274, -3.985], [0.402, 0.274, -3.985], [0.402, 0.3, -3.985]], 0.01, 1), 0.005, 3, { caps: false }); m.rod([0.27, 0.53, -4.03], [0.27, 0.53, -3.95], 0.011, 6); m.rod([0.27, 0.34, -4.03], [0.27, 0.34, -3.95], 0.011, 6); m.use(F.dull); m.box(0.03, 0.27, 0.1, { at: [0.265, 0.44, -3.95] });
     // hoses that turn back close behind the box, one long cable along the arm, screws and labels
-    m.use(F.cable); for (const [P, b, r] of [[[[0.36, 0.555, -3.75], [0.365, 0.565, -3.6], [0.355, 0.43, -3.59], [0.345, 0.42, -3.75]], 0.055, 0.02], [[[0.405, 0.4, -3.75], [0.425, 0.42, -3.585], [0.4, 0.33, -3.575], [0.34, 0.265, -3.68], [0.22, 0.28, -3.74]], 0.045, 0.0085], [[[0.29, 0.5, -3.78], [0.27, 0.43, -3.5], [0.2, 0.42, -3.0]], 0.1, 0.02]]) m.tube(bend(P, b, 2), r, r < 0.01 ? 4 : 5, { caps: false });
+    m.use(F.cable); for (const [P, b, r] of [[[[0.36, 0.555, -3.75], [0.365, 0.565, -3.6], [0.355, 0.43, -3.59], [0.345, 0.42, -3.75]], 0.055, 0.02], [[[0.405, 0.4, -3.75], [0.425, 0.42, -3.585], [0.4, 0.33, -3.575], [0.34, 0.265, -3.68], [0.22, 0.28, -3.74]], 0.045, 0.0085], [[[0.29, 0.5, -3.78], [0.27, 0.43, -3.5], [0.2, 0.42, -3.0]], 0.1, 0.02]]) hose(m, bend(P, b, 2), r, r < 0.01 ? 4 : 5, { caps: false });
     m.use(F.rim); rivets(m, [[0.52, -3.765], [0.455, -3.755], [0.4, -3.77]].map(([y, z]) => [[0.424, y, z], [1, 0, 0]]), 0.013, 0.022, 5); m.use({ color: '#8b8982', kind: 'PLAIN', rough: 0.7 }); for (const [y0, y1] of [[0.345, 0.39], [0.495, 0.535]]) m.quad([0.4235, y0, -3.822], [0.4225, y0, -3.852], [0.4225, y1, -3.852], [0.4235, y1, -3.822], [1, 0, 0]);
     m.use({ color: '#d8a915', kind: 'PLAIN', rough: 0.6 }); m.tri([0.35, 0.335, -3.9925], [0.302, 0.335, -3.9925], [0.326, 0.374, -3.9925], f);
   });

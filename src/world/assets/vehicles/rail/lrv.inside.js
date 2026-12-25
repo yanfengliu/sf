@@ -1,7 +1,7 @@
 // Cabin of the LRV4, one half from the wall of the cab to the middle of the joint, after two photographs. Seen in the direction of travel: rows of blue double seats on the right, a red bench on the left, folding seats at the first window, a free place behind the second door
 // and two rows that look at the joint. White lining, light bands beside dark air slots, cards in the cove, steel and yellow rails, grey loops to hold on to.
 import { HALF, Y } from './lrv.shape.js';
-import { PI, sin, cos, span, lerp, table, rounded, weave, round3, rivets, bend, surf, brick, unit, sub, add, stadium } from './shape.js';
+import { PI, sin, cos, span, lerp, table, rounded, weave, round3, rivets, bend, surf, brick, unit, sub, add, stadium, hose } from './shape.js';
 import { IN, F } from './lrv.look.js';
 import { PANES, CLEARY } from './lrv.body.js';
 import { PLATE } from './lrv.doors.js';
@@ -73,7 +73,7 @@ export function seats(m, q, D) {
 // Button for the doors on a post: a black ring with small lamps, arrows in the middle
 function knob(m, D, at, n) { m.use(IN.black); round3(m, at, n, [[0.046, 0], [0.044, 0.014]], 10); m.use(D.knob ? { ...IN.black, decal: D.knob } : IN.yellow); const t = [n[2], 0, 0], o = m.vert(add(at, n, 0.014), n, 0.5, 0.5), id = span(0, 2 * PI, 10).slice(0, 10).map(a => m.vert(add(at, n, 0.014, t, cos(a) * 0.044, [0, 1, 0], sin(a) * 0.044), n, 0.5 + cos(a) / 2, 0.5 + sin(a) / 2)); for (let i = 0; i < 10; i++) { const a = id[i], b = id[(i + 1) % 10]; m.face(o, a, b); } }
 export function rails(m, q, D) {
-  const yr = 2.728, xr = 0.473, tube = (P, r = 0.017, s = 5, b = 0.12, k = 1) => m.tube(b ? bend(P, b, k) : P, r, q ? 3 : s, { caps: false });
+  const yr = 2.728, xr = 0.473, tube = (P, r = 0.017, s = 5, b = 0.12, k = 1) => hose(m, b ? bend(P, b, k) : P, r, q ? 3 : s, { caps: false });
   if (q) { m.use(IN.steel); m.mirrorX(m => m.rod([xr, yr, -2.3], [xr, yr, 6.4], 0.017, 3, { caps: false })); m.use(IN.yellow); m.mirrorX(m => { for (const z of [-1.3, 3.3, 5.02]) m.rod([0.7, FL, z], [0.62, yr, z], 0.02, 3, { caps: false }); }); return; }
   m.use(IN.steel); m.mirrorX(m => { for (const [a, b] of [[-2.35, 0.7], [0.7, 3.4], [3.4, 6.45]]) m.rod([xr, yr, a], [xr, yr, b], 0.017, 6, { caps: false }); for (const z of [-2.2, -0.2, 1.5, 3.25, 5.05, 6.4]) { m.rod([xr + 0.012, yr, z], [xr + 0.075, 3.045, z], 0.02, 5, { caps: false }); m.box(0.05, 0.055, 0.07, { at: [xr + 0.006, yr, z] }); } });
   for (const z of [-0.2, 1.5, 5.05]) tube([[xr, yr + 0.02, z + 0.03], [xr - 0.07, yr + 0.1, z + 0.03], [xr - 0.16, yr + 0.135, z + 0.03], [-xr + 0.16, yr + 0.135, z + 0.03], [-xr + 0.07, yr + 0.1, z + 0.03], [-xr, yr + 0.02, z + 0.03]], 0.0165, 5, 0);
