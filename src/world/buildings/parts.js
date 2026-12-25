@@ -68,7 +68,7 @@ export function windowUnit(F, op, w, lod) {
   else if (op.k === 'tri') { const a = Math.min(0.75, W * 0.24), m = 0.07; g.pen(MAT.TRIM, w.trimCol, sd, 1); F.box(s0 + a, s0 + a + m, y0, y1, -r - 0.05, -0.01, 'FLR'); F.box(s1 - a - m, s1 - a, y0, y1, -r - 0.05, -0.01, 'FLR'); for (const [p, q] of [[s0, s0 + a], [s1 - a, s1]]) { sash(F, p, q, mid - 0.018, y1, -r, f, 1, 1, col, op, sd); sash(F, p, q, y0, mid + 0.018, -r - 0.036, f, 1, 1, col, op, sd); } sash(F, s0 + a + m, s1 - a - m, y0, y1, -r, f, w.nx || 1, w.ny || 1, col, op, sd); }
   else { const n = Math.max(1, Math.round(W / (w.mull || 1.5))); for (let i = 0; i < n; i++) sash(F, s0 + W * i / n, s0 + W * (i + 1) / n, y0, y1, -r, f * 0.8, w.nx || 1, op.trans ? 2 : w.ny || 1, col, op, sd); }
 }
-export const coverFor = (R, res = true) => { const x = R(); return res ? (x < 0.22 ? 0 : x < 0.46 ? 1 : x < 0.66 ? 2 : x < 0.84 ? 3 : 4) : (x < 0.5 ? 0 : x < 0.7 ? 3 : 4); };
+export const coverFor = (R, res = true) => { const x = R(); return res ? (x < 0.12 ? 0 : x < 0.44 ? 1 : x < 0.64 ? 2 : x < 0.80 ? 3 : 4) : (x < 0.5 ? 0 : x < 0.7 ? 3 : 4); };
 
 // ---- doors
 export function garageDoor(F, op, st, lod) {

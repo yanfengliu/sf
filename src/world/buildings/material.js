@@ -5,6 +5,7 @@ import { MAT } from './geo.js';
 import { drawing } from '../decals.js';
 import { TYPE_GLSL, letters } from './type/sheet.js';
 import { AJAR, leaves } from './swing.js';
+import { PANES } from './glass.js';
 import { LAMP_BULB, LAMP_HOME, LAMP_NEON, LAMP_OFFICE, LAMP_SHOP, LAMP_SIGN, LAMP_SILK, LIGHTS } from './lights.js';
 
 // One shader for every part of a house. Pattern sizes are real: board exposures, brick courses, shingle rows, tile pans, all in metres.
@@ -31,7 +32,7 @@ void main() {
 }`;
 // What a material starts from. LOOK: roughness, how strongly the relief of its surface shows (0: not a surface but glass, letters, lamps), which surface, its scale (0: none). WASH: large faint clouds in its colour: how many a metre along and up, darkest, how much lighter
 const P = SURF.PAINTED, LOOK = { STUCCO: [0.93, 0.85, SURF.STUCCO, 1], SIDING: [0.64, 1, P, 1], SHINGLE: [0.86, 1, P, 1], BRICK: [0.88, 1, SURF.CLAY, 1], CONCRETE: [0.92, 1, SURF.CONCRETE, 1], TRIM: [0.55, 1, P, 1], METAL: [0.48, 1, P, 0], GLASS: [0.55, 0, 0, 0], DOOR: [0.45, 1, P, 1], GARAGE: [0.45, 1, P, 1], GRAVEL: [0.95, 1, SURF.GRAVEL, 1.3], MEMBRANE: [0.84, 0.5, P, 1], ROOF_SHINGLE: [0.93, 0.35, SURF.GRAVEL, 2.4], ROOF_TILE: [0.84, 1, SURF.CLAY, 1], STONE: [0.82, 0.85, SURF.CONCRETE, 1], WOOD: [0.8, 1, P, 1], DARK: [0.95, 1, P, 0], PANE: [0.06, 0, 0, 0], LAMP: [0.35, 0, 0, 0], NUMBER: [0.35, 0, 0, 0], SCREEN: [0.05, 0, 0, 0], LEAF: [0.7, 1, P, 1], WINDOW: [0.55, 0, 0, 0], BARS: [0.5, 0, 0, 0], LETTER: [0.45, 0, 0, 0], TILE: [0.23, 1, P, 0], CLOTH: [0.88, 1, P, 0], GOODS: [0.6, 1, P, 0], SHOP: [0.5, 0, 0, 0], SIGN: [0.42, 1, P, 0], NEON: [0.4, 0, 0, 0], SILK: [0.42, 1, P, 0] };
-const WASH = { STUCCO: [0.55, 0.8, 0.955, 0.09], CONCRETE: [0.9, 0.5, 0.93, 0.14], TRIM: [1.1, 2.3, 0.96, 0.07], METAL: [3, 3, 0.92, 0.14], ROOF_SHINGLE: [0.45, 0.45, 0.86, 0.28], ROOF_TILE: [1.3, 0.9, 1, 0], STONE: [7, 7, 0.9, 0.2], WOOD: [95, 4, 0.82, 0.36], DARK: [1, 1, 0.05, 0], PANE: [1, 1, 0.35, 0], LAMP: [1, 1, 0.8, 0], CLOTH: [1.6, 0.8, 0.88, 0.16], SIGN: [1.7, 0.9, 0.93, 0.1] };
+const WASH = { STUCCO: [0.55, 0.8, 0.955, 0.09], CONCRETE: [0.9, 0.5, 0.93, 0.14], TRIM: [1.1, 2.3, 0.96, 0.07], METAL: [3, 3, 0.92, 0.14], ROOF_SHINGLE: [0.45, 0.45, 0.86, 0.28], ROOF_TILE: [1.3, 0.9, 1, 0], STONE: [7, 7, 0.9, 0.2], WOOD: [95, 4, 0.82, 0.36], DARK: [1, 1, 0.05, 0], PANE: [1, 1, 0.35, 0], GLASS: [17, 1.3, 1, 0], WINDOW: [17, 1.3, 1, 0], LAMP: [1, 1, 0.8, 0], CLOTH: [1.6, 0.8, 0.88, 0.16], SIGN: [1.7, 0.9, 0.93, 0.1] };
 const list = (name, of, rest) => `const vec4 ${name}[${Object.keys(MAT).length}] = vec4[${Object.keys(MAT).length}](${Object.keys(MAT).sort((a, b) => MAT[a] - MAT[b]).map(k => `vec4(${(of[k] ?? rest).map(v => v.toFixed(3)).join(', ')})`).join(', ')});`;
 // Sizes of tiles by kind, see TILE below
 const SIZES = [0.108, [0.152, 0.076], 0.305, 0.051, [0.71, 0.46], 0.108, 0.108, 0.108, 0.026, 0.102, 0.152, 0.026].map(v => `vec2(${v})`);
@@ -46,7 +47,7 @@ vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878
 vec3 unpack332(float b) { int i = int(b + 0.5); return vec3(float(i >> 5) + 0.5, float((i >> 2) & 7) + 0.5, float(i & 3) * 2.0 + 1.0) / 8.0; }
 float ln(float x, float at, float w, float px) { return band(x, at - w * 0.5, at + w * 0.5, px); }
 float h1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
-
+${PANES}
 // The room behind a pane: a box lit from the window, with a few dark shapes standing in it. p on the pane, d looking in (z negative). 6 and 7: offices, on a dark floor and on a lit one
 const vec3 ROOMS[8] = vec3[8](vec3(0.62, 0.57, 0.48), vec3(0.66, 0.64, 0.60), vec3(0.42, 0.47, 0.44), vec3(0.60, 0.50, 0.38), vec3(0.50, 0.52, 0.55), vec3(0.68, 0.66, 0.62), vec3(0.60, 0.61, 0.60), vec3(0.60, 0.61, 0.60));
 vec3 roomAt(vec2 p, vec3 d, float hw, float hh, int r, float seed) {
@@ -54,7 +55,7 @@ vec3 roomAt(vec2 p, vec3 d, float hw, float hh, int r, float seed) {
   if (t == ty) { float tube = office && abs(fract(q.x / 1.8 + h1(seed + 12.0)) - 0.5) < 0.17 && abs(fract(q.z / 1.5) - 0.5) < 0.40 ? 4.5 : 1.0; c = d.y > 0.0 ? vec3(0.70) * tube : office ? vec3(0.17, 0.18, 0.19) : vec3(0.20, 0.13, 0.08); }
   if (t == tz) { vec2 b = abs(q.xy - vec2((h1(seed + 1.0) - 0.5) * W, fl + 1.5)) - vec2(0.35 + 0.3 * h1(seed + 2.0), 0.28 + 0.14 * h1(seed + 3.0)); c *= max(b.x, b.y) < 0.0 ? 0.35 + 0.8 * h1(seed + 4.0) : 1.0; c *= abs(q.x - (h1(seed + 5.0) - 0.5) * 1.6 * W) < 0.42 && q.y < fl + 2.05 ? 0.22 : 1.0; }
   float tf = D * (0.35 + 0.3 * h1(seed + 6.0)) * iv.z; vec2 f = p + d.xy * tf; float x = f.x - (h1(seed + 7.0) - 0.5) * W * 1.4, top = fl + 0.72 + 0.5 * h1(seed + 9.0) - 0.12 * step(0.55, h1(seed + 10.0)) * cos(x * 6.0); if (tf < t && abs(x) < 0.4 + 0.7 * h1(seed + 8.0) && f.y < top) { c = mix(vec3(0.10, 0.07, 0.05), vec3(0.24, 0.22, 0.20), h1(seed + 11.0)); q.z = d.z * tf; }
-  return c * (0.022 + 0.115 / (1.0 + q.z * q.z * 0.30));
+  return c * (0.030 + 0.150 / (1.0 + q.z * q.z * 0.30));
 }
 struct Pane { vec3 c; float sun; float on; };
 // Glass with whatever hangs behind it. cover: 0 bare, 1 sheer, 2 drapes, 3 roller blind, 4 slats. on: how strongly the lamps of the room show, 0 if they are off.
@@ -64,12 +65,12 @@ const vec3 DRAPES[8] = vec3[8](vec3(0.322, 0.272, 0.204), vec3(0.535, 0.442, 0.3
 Pane paneAt(vec2 p, vec3 d, float hw, float hh, int cover, int room, float seed, vec2 px) {
   if (cover > 4) cover = cover == 5 ? 0 : cover - 3; // coated glass, see pane() in parts.js
   float slope = 1.0 / max(0.12, -d.z), open = chance(seed, 1), k = 0.0, sh = 1.0, by = 0.10; vec2 q = p + d.xy * slope * 0.075; vec3 r = roomAt(p, d, hw, hh, room, seed * 17.0 + float(room)), cloth = DRAPES[int(chance(seed, 3) * 7.99)];
-  float cloud = vnoise(cover == 3 ? q * 9.0 : vec2(q.x * 6.0 + seed * 40.0, q.y * 0.6)), fold = mix(0.5, 0.5 + (0.26 + 0.34 * cloud) * sin(q.x * (52.0 + 30.0 * h1(seed)) + 3.4 * sin(q.x * 6.3 + seed * 40.0) + 3.0 * cloud), sat(1.0 - px.x * 40.0)); // folds, some wide and some narrow
-  if (cover == 1) { r = vec3(0.030, 0.028, 0.025); k = 0.62 + 0.16 * fold; cloth = vec3(0.66, 0.65, 0.61); sh = 0.86 + 0.2 * fold; }
-  if (cover == 2) { k = step(hw * (0.72 - 0.42 * open), abs(q.x)); sh = 0.62 + 0.55 * fold; by = 0.045; }
-  if (cover == 3) { float low = hh - 2.0 * hh * (0.18 + 0.72 * open); k = step(low, q.y); cloth = mix(vec3(0.62, 0.59, 0.52), vec3(0.68), h1(seed + 2.2)); sh = 0.94 + 0.12 * cloud - 0.35 * ln(q.y, low + 0.015, 0.03, px.y); }
-  if (cover == 4) { float t = 0.25 + 0.9 * open, s = fract(q.y / 0.05) * 0.05, cov = min(0.05, 0.048 * abs(sin(t) + d.y * slope * cos(t))), up = chance(seed, 2) < 0.35 ? 0.35 + 0.5 * open : 0.02, near = sat(1.5 - px.y * 30.0); k = mix(cov / 0.05, band(s, 0.0, cov, px.y), near) * step(2.0 * hh * up - hh, q.y); cloth = vec3(0.62, 0.60, 0.55); sh = 0.8 + 0.35 * mix(0.5, s / 0.05, near); }
-  Pane o; o.c = mix(r, cloth * sh * 0.66, k); o.sun = mix(0.02, 0.78, k); o.on = step(chance(seed, 7), room > 5 ? officeLit(room > 6) : homesLit()) * mix(1.0, by, k); return o;
+  float wide = vnoise(vec2(q.x * 2.6 + seed * 71.0 + 0.3 * q.y, q.y * 0.5 + seed * 9.0)), fold = mix(0.5, 0.5 + (0.26 + 0.34 * wide) * sin(q.x * (52.0 + 30.0 * h1(seed)) + 3.4 * sin(q.x * 6.3 + seed * 40.0) + 3.0 * wide), sat(1.0 - px.x * 40.0)); // folds, some wide and some narrow
+  bool net = cover == 1 || cover == 2 && chance(seed, 9) < 0.55; /* thin white cloth, alone or behind the drapes */ if (net) { r = mix(vec3(0.030, 0.028, 0.025), vec3(0.64, 0.628, 0.596) * (0.50 + 0.22 * fold + 0.72 * wide), 0.78 + 0.14 * fold); by = 0.06; }
+  if (cover == 2) { k = step(hw * (0.72 - 0.42 * open), abs(q.x)); sh = 0.42 + 0.50 * fold + 0.50 * wide; by = 0.036; }
+  if (cover == 3) { float low = hh - 2.0 * hh * (0.18 + 0.72 * open); k = step(low, q.y); cloth = mix(vec3(0.74, 0.70, 0.61), vec3(0.78), h1(seed + 2.2)); by = 0.073; sh = 0.94 + 0.12 * wide - 0.35 * ln(q.y, low + 0.015, 0.03, px.y); }
+  if (cover == 4) { float t = 0.25 + 0.9 * open, s = fract(q.y / 0.05) * 0.05, cov = min(0.05, 0.048 * abs(sin(t) + d.y * slope * cos(t))), up = chance(seed, 2) < 0.35 ? 0.35 + 0.5 * open : 0.02, near = sat(1.5 - px.y * 30.0); k = mix(cov / 0.05, band(s, 0.0, cov, px.y), near) * step(2.0 * hh * up - hh, q.y); cloth = vec3(0.72, 0.70, 0.64); sh = 0.8 + 0.35 * mix(0.5, s / 0.05, near); by = 0.072; }
+  Pane o; o.c = mix(r, cloth * sh * 0.80, k); o.sun = mix(net ? 0.95 : 0.7, 0.95, k); /* the sun that falls into a room comes back from its floor and walls */ o.on = step(chance(seed, 7), room > 5 ? officeLit(room > 6) : homesLit()) * mix(net ? 0.06 : 0.75, by, k); return o;
 }
 // What coated glass gives back of the sky: its colour, a good fifth of the light at most.
 // coated(c): see lights.js
@@ -144,9 +145,9 @@ void main() {
     if (shop && cover == 5) { g.c = mix(g.c, vec3(0.30, 0.34, 0.32), 0.35) * (0.85 + 0.25 * sin(p.x * 180.0) * fine); g.on *= 0.4; }
     if (shop && cover == 4) { /* upright blinds, strips of 11 cm as in ../interiors/fittings.js: none hangs quite like the next, its edge lies over the neighbour, a few stand open; after dark lamps shine through the cloth, less towards the floor */ float s = p.x / 0.11, f = fract(s), r = h1(floor(s) + seed * 97.0), e = px.x / 0.11, lap = mix(0.86, mix(0.42, 1.0, smoothstep(0.0, 0.18 + e, f - 0.24 * r)), sat(1.4 - 2.0 * e)), way = step(0.07, r); g.c = mix(g.c, vec3(0.34, 0.33, 0.30) * (0.70 + 0.28 * r + 0.24 * f), 0.94 * way); g.sun = mix(g.sun, 0.5, way); g.on *= mix(1.0, 0.30 * lap * (0.55 + 0.6 * r) * (0.85 + 0.25 * clamp(p.y / h.y, -1.0, 1.0)), way); }
     if (shop && cover == 6) { g.c = mix(vec3(0.42, 0.34, 0.24), vec3(0.50, 0.49, 0.45), step(0.5, chance(seed, 9))) * (0.75 + 0.25 * n2); g.sun = 0.6; g.on = 0.0; }
-    float glass = inside * (1.0 - b), wob = seed * 40.0 + step(0.0, p.y) * 3.0, veil = sat(g.sun * 1.3 - 0.026); bool office = !shop && room > 5, on = uNight > 0.0 && g.on > 0.0, paper = shop && cover > 6; if (coat && !on) g.c = mix(coated(trim) * sheen(vWorld, N), vec3(0.24), 0.5 * veil); c = mix(trim, mix(g.c, sash * mix(0.35, 1.0, lit), b), inside);
-    if (glass > 0.5) { tl = (vec2(h1(wob), h1(wob + 1.0)) - 0.5) * 0.014 + (vec2(vnoise(p * 2.3 + wob), vnoise(p * 2.3 - wob)) - 0.5) * 0.012; vec3 l = shop ? lampS : office ? OFFICELAMP : lampOf(chance(seed, 5)); float k = most(l); // after dark the lamps inside show
-      rough = paper ? 0.9 : 0.035; flag = paper || on ? 0.0 : ${FLAG.GLASS}.0; aux = on ? uNight * g.on * k * (shop ? ${LAMP_SHOP} : office ? ${LAMP_OFFICE} : ${LAMP_HOME}) : paper ? 0.0 : mix(1.0, g.sun * lit, glass); if (on) c = min(c * l / k, vec3(0.95)); if (coat) { if (on) aux *= 0.75; else metal = mix(0.85, 0.6, veil); } }
+    float glass = inside * (1.0 - b), veil = sat(g.sun * 1.3 - 0.026); bool office = !shop && room > 5, on = uNight > 0.0 && g.on > 0.0, paper = shop && cover > 6; if (coat && !on) g.c = mix(coated(trim) * sheen(vWorld, N), vec3(0.24), 0.5 * veil); c = mix(trim, mix(g.c, sash * mix(0.35, 1.0, lit), b), inside);
+    if (glass > 0.5) { tl = leanOf(p, seed); vec3 l = shop ? lampS : office ? OFFICELAMP : lampOf(chance(seed, 5)); float k = most(l); // after dark the lamps inside show
+      rough = paper ? 0.9 : 0.035; flag = paper || on ? 0.0 : ${FLAG.GLASS}.0; aux = on ? uNight * g.on * k * (shop ? ${LAMP_SHOP} : office ? ${LAMP_OFFICE} : ${LAMP_HOME}) : paper ? 0.0 : mix(1.0, g.sun * lit, glass); if (on) c = min(c * l / k, vec3(0.95)); if (coat) { if (on) aux *= 0.75; else metal = mix(0.85, 0.6, veil); } else if (!on && !paper) { float du = dustOf(p, h, seed, px, n1), was = most(c) + 1e-3; aux = (was * aux + du * lit) / (was + du); c += du; } }
   }
   if (m == NUMBER) { vec2 q = p / h; float n = vS.x * 100.0 + vS.y, digits = n > 999.0 ? 4.0 : n > 99.0 ? 3.0 : n > 9.0 ? 2.0 : 1.0, x = (-q.x * 0.5) * 4.0 + digits * 0.5, i = floor(x), k = mod(floor(n / pow(10.0, digits - 1.0 - i) + 0.001), 10.0); gone = i < 0.0 || i >= digits || textureLod(tDigits, vec2((k + fract(x)) / 10.0, q.y * 0.5 + 0.5), sat(log2(pm * 420.0)) * 3.0).r < 0.45; metal = 0.6; }
   if (m == LETTER) { // painted on a board, glowing tubes, gilded, or cut out of the air

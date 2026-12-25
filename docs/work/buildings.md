@@ -132,6 +132,16 @@ One shader draws every part of every house. The first visit waits for the slowes
 
 Anything new that is heavy goes between `#ifndef LITE` and `#endif` and is mixed in by `uFull` (`src/engine/drafts.js`).
 
+## Panes
+
+Measured on 25 December 2026 in five photographs (Outer Sunset, 24th Avenue, Forest Knolls, Nob Hill, Alamo Square; `data/raw/photos` c68332860, c177617814, c72965249, c21272023, c54315294): on average a window is half as bright to as bright as the wall beside it, its light varies by 0.6 to 1.3 of that average, and hardly one is bare. Ours were black (0.02 of the wall) or one flat grey (spread 0.06).
+
+- What hangs there (`coverFor` in `parts.js`): 12 % bare, 32 % nets, 20 % drapes, more than half of them with nets between them (`chance(seed, 9) < 0.55`), 16 % roller blinds, 20 % slats. Cloth is pale and hangs in folds of 40 cm that still show across the street. Offices and hotels keep their own shares.
+- The sun that falls into a bare room comes back from its floor and walls.
+- `glass.js`, shared with the real panes of the rooms (`../interiors/panes.js`): every sash leans by up to a degree, old glass is wavy, and dust lies in the corners and in the tracks of the rain; big shop panes are washed.
+- What the panes mirror is the light pass's work (`src/engine/bounce.js`): in the first area the houses as photographed from above, elsewhere the real skyline from the heights of the whole city.
+- The far version (`../town/material.js`) has the same mean and lets each pane lean, too.
+
 ## Order of the bakes
 
 Each through `node tools/heavy.mjs bake --as buildings --gb N -- node --max-old-space-size=…`:
