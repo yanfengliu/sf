@@ -142,12 +142,17 @@ Slots are the page's own: `item[slot]` for cars, `fleet.by.get(slot)` for buses.
 | `about.json` | days that exist, bodies, how many people |
 | `<sheet>/net.bin` | footways, doors, places to stand and sit, room, decks, curbs |
 | `<sheet>/<day>/<hour>.bin` | who walks and who stays in the open on that sheet in that hour |
+| `folk/<day>.bin` | everybody of a day: body, height, pace; and the tables needed to read the hours |
 | `roads.bin`, `drives/<day>/` | lanes; trips by car in pieces of twenty minutes |
 | `lines.bin`, `lines/<day>.bin`, `lines/<day>/<k>.bin` | ways and stops of the bus lines; the trips of the day; their riders |
 | `rails.bin` | tracks of every line with heights, stops, side of the doors, and how a car gets from the end of a line to its next trip: loop, change of direction, turntable |
 | `names.bin`, `cards/`, `cards/<day>/` | who everybody is, 512 people a file; visitors of a day |
 | `days/<day>.bin`, `days/<day>/` | the sentences of a day; the whole day of everybody, 512 people a file |
 | `parked/<day>/` | whose car stands at which space along the curbs (the spaces of `parked.bin`, and of `dress.bin` for the first area) |
+
+**Kept small** (`src/world/life/squeeze.js`, written by `tools/bake/life/squeeze.mjs`). What a program can find out again is not written down. Nearly nine walks in ten take the quickest way between two doors, so only the two doors are kept and the helper finds the way; when somebody arrives follows from the way and their own pace, and only the seconds that differ are kept; whoever lives or travels with the person before and does the same is written as "the same again". The rest is packed by how often each value turns up in the whole day (range coding with tables shared by all files of a day). The hours of the Tuesday take 36 instead of 79 MB, the days in words 56 instead of 82. Every file was compared with what it replaced: no way, no stay and no sentence differs.
+
+One day of the whole city takes about 118 MB, what all days share about 27.
 
 ## What is computed when
 
@@ -173,11 +178,11 @@ A **sheet run** (`--sheet J3`) takes everybody with a reason to be there: reside
 | `plan.js`, `guests.js`, `sights.js`, `rounds.js`, `ways.js` | the plan of residents and commuters, of visitors, of people on rounds; how to get somewhere |
 | `sim.js`, `fleet.js`, `money.js`, `stock.js`, `record.js` | the day happens; taxis; the ledger; goods; the record |
 | `home.js`, `leisure.js`, `shift.js`, `names.js`, `words.js`, `view.js`, `where.js` | looking closer: hours at home and at work, words, diaries, where somebody is at a second |
-| `card.js`, `short.js`, `reason.js` | who somebody is, the short day of the panel, why: shared by the simulation and the page |
+| `card.js`, `short.js`, `reason.js`, `pace.js` | who somebody is, the short day of the panel, why, how fast somebody walks: shared by the simulation and the page |
 | `src/world/life/` | the page's side, see above; `clothes.js` gives everybody their own colours for a day (measured from the bodies' pictures by `tools/bake/life/clothes.mjs`) |
 | `tools/bake/life/` | facts from raw data, in the order extract, osm, walk, drive, homes, people, places, transit, jobs, weld |
 | there: `lanes`, `lines`, `tracks` (with `turnback`), `stage` (with `footways`, `doors`, `spots`, `seats`, `decks`, `looks`, `offtrack`), `curbs` | the ground the page needs: lanes, bus ways, tracks, footways, places to stand and sit |
-| there: `page`, `drives`, `runs`, `cards`, `days`, `parked`, `about` | the files of a day |
+| there: `page`, `drives`, `runs`, `cards`, `days`, `parked`, `about`, `squeeze` | the files of a day |
 | `tools/life/run.mjs` | one day of a sheet: diaries and the ledger; `--ask <port>` keeps it open for questions |
 | `tools/life/test.mjs` | rules that may never fail, read from the record and not from the simulation's own state |
 | `tools/life/compare.mjs`, `usual.mjs`, `sights.mjs` | totals next to published ones; usual crowds; how many see a sight |

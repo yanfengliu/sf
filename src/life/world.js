@@ -46,8 +46,9 @@ export class World {
   kind(i) { return this.kinds[this.place.pkind[i]]; }
   hours(i) { return this.place.hours[this.place.phours[i]]; }
   placeName(i) { return this.names[this.place.pname[i]]; }
-  // The kind of hall. The census counts crews that live on their boats together with shelters; those at the Wharf are boats.
-  hallKind(i) { const k = this.halls.kinds[this.halls.hallkind[i]]; if (k !== 'shelter') return k; const [x, z] = this.xz(AT.HALL + i); return x > -420 && x < 620 && z < -590 ? 'boat' : k; }
+  // The kind of hall. Under one heading the census counts shelters, group homes, houses of the church, rooms of people who work, and crews that live on their boats. Who earns a living there has a room in a residential hotel, clergy one in a rectory; in a small house without work it is a group home; at the Wharf it is a boat.
+  hallKind(i) { const k = this.halls.kinds[this.halls.hallkind[i]]; return k !== 'shelter' ? k : (this.other ??= this.#others())[i]; }
+  #others() { const { hallkind, hallhouse } = this.halls, many = new Map(); for (const h of hallhouse) many.set(h, (many.get(h) ?? 0) + 1); return Array.from(hallkind, (_, i) => { const p = this.inHomes + i, [x, z] = this.xz(AT.HALL + i), job = this.job[p] !== -1, occ = this.get(p, 'occ'); return x > -420 && x < 620 && z < -590 ? 'boat' : job && (occ === 2040 || occ === 2050 || occ === 2060) ? 'rectory' : job && this.get(p, 'income') > 25000 ? 'sro' : many.get(hallhouse[i]) <= 24 ? 'group' : 'shelter'; }); }
   ware(i) { return WARE[this.place.pware?.[i] ?? 0]; } // what a general shop sells: books, tools, ... or '' when nobody knows
   roster(i) { let r = this.rosters.get(i); if (!r) this.rosters.set(i, r = roster({ id: i, kind: this.kind(i), hours: this.hours(i), size: this.place.psize[i] })); return r; }
   seats(i) { return this.place.pseats[i] || Math.max(1, Math.round((KINDS[this.kind(i)].seats ?? 20) * this.place.psize[i])); }

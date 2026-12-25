@@ -46,7 +46,7 @@ export class Riders {
   // Somebody inside is needed elsewhere.
   lose(p) { p.bus?.who.delete(p.ride); p.bus = p.at = null; }
   missed(it) { return S0(this, it).some(p => this.loose.has(p)); }
-  riders(r) { const P = this.parts.get(Math.floor(r / TRIPS)); if (!P) return null; const i = r % TRIPS, { d, first } = P, o = []; for (let k = first[i]; k < first[i + 1]; k++) o.push({ no: k, id: d.ni[k], a: d.na[k], z: d.nz[k], body: d.nb[k], tall: d.nl[k], w: d.nw[k] }); return o; }
+  riders(r) { const P = this.parts.get(Math.floor(r / TRIPS)); if (!P) return null; const i = r % TRIPS, { d, first } = P, o = []; for (let k = first[i]; k < first[i + 1]; k++) o.push({ no: k, id: d.ni[k], a: d.na[k], z: d.nz[k], body: this.S.folk.body(d.ni[k]), tall: this.S.folk.tall(d.ni[k]), w: d.nw[k] }); return o; }
   // The ride of somebody that begins (get on) or ends (get off) about t.
   find(id, t, end, early, late) { const l = this.by.get(id); if (l === undefined) return null; let best = null, low = Infinity; for (const v of typeof l === 'number' ? [l] : l) { const P = this.parts.get(v >> 16), i = v & 65535, r = (v >> 16) * TRIPS + P.run[i], a = P.d.na[i], z = P.d.nz[i], s = this.L.time(r, end ? z : a) - t; if (s < -early || s > late || Math.abs(s) >= low) continue; low = Math.abs(s); best = { r, a, z, t: t + s, part: P.k, no: i }; } return best; }
   // The ride somebody is on at T, by the lists of the day, or the one they wait for: { r, a, z, line: 'the 45 bus', stop: where they get on }.

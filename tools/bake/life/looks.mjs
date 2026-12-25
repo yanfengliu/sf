@@ -1,7 +1,7 @@
 // Which of the 49 bodies (src/world/assets/folk) somebody has on the page, and how tall they are. There are far fewer bodies than people, so many share one; the choice goes by sex, age, where the family comes from and what is done that day.
 //   const L = new Looks(W, ids)          ids: the names of the bodies in the order of cast.bin
 //   L.of(q, dress)  → number of the body  q: { key, sex: 1 male | 2 female, age, origin (a name of origins.js), trade (a group of trades.js), visitor }      dress: 'work' 'sport' or ''
-//   L.tall(q)       → factor for the height of that body
+//   L.build()       → how tall whoever has a body may be, for src/world/life/bodies.js: { grown: { body: [middle, spread] }, small: { body: [by age from four on] } }, in 1/300 of the height the body was made with
 import { roll } from '../../../src/life/rand.js';
 // name: age it passes for (from, to), whom it suits, what it wears. Families: e Europe, a East Asia, s South Asia and the Middle East, l Latin America, b Africa and the Caribbean. A small letter after a slash: possible as well.
 const BODIES = {
@@ -27,6 +27,6 @@ export class Looks {
       v += 1.5 * roll(this.seed, 'wears', q.key, b.i + (dress === 'work' ? 64 : dress === 'sport' ? 128 : 0)); if (v > top) { top = v; best = b.i; }
     } return best;
   }
-  // The bodies stand as tall as they were made; everybody gets a height of their own.
-  tall(q, i) { const f = TALL[family(q.origin)], u = roll(this.seed, 'tall', q.key) + roll(this.seed, 'taller', q.key) - 1, a = q.age; let h = f[q.sex - 1] * (1 - Math.max(0, a - 45) * 0.0007) + u * 0.15; if (a < 16) { let k = 0; while (k < GROWN.length - 1 && GROWN[k + 1][0] <= a) k++; const [a0, h0] = GROWN[k], [a1, h1] = GROWN[Math.min(GROWN.length - 1, k + 1)]; h = Math.min(h, (a1 > a0 ? h0 + (h1 - h0) * Math.max(0, a - a0) / (a1 - a0) : h0) * (1 + u * 0.09)); } return (h + 0.045) / this.H[i]; } // shoes and hair
+  // The bodies stand as tall as they were made; everybody gets a height of their own, in the middle that of the family and the age the body passes for. With shoes and hair.
+  build() { const grown = {}, small = {}, part = (h, i) => Math.round((h + 0.045) / this.H[i] * 3000) / 10; for (const b of this.list) { if (b.wears === 'child') { small[b.i] = Array.from({ length: 9 }, (_, k) => { const a = k + 4, j = GROWN.findLastIndex(g => g[0] <= a), [a0, h0] = GROWN[j], [a1, h1] = GROWN[j + 1]; return part(h0 + (h1 - h0) * (a - a0) / (a1 - a0), b.i); }); continue; } const h = TALL[TALL[b.fits[0]] ? b.fits[0] : 's'][b.sex - 1] * (1 - Math.max(0, (b.from + b.to) / 2 - 45) * 0.0007); grown[b.i] = [part(h, b.i), Math.round(0.15 / this.H[b.i] * 3000) / 10]; } return { grown, small }; }
 }

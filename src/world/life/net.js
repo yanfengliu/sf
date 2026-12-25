@@ -3,9 +3,9 @@
 //   const n = new Net(items)            n.m edges, n.doors doors, n.areas places in the open. All places are metres from the middle of the sheet (n.mid)
 //   n.write([[edge, u0, u1], …])        → { from: first edge * 2 + (1 when it is walked from b to a), turns: [0 = straight on, 1 = the next straightest, …] }
 //   n.read(from, u0, turns, u1)         → the same list again; u0 and u1 (shares of the first and last edge) are left out where a way crosses the border
-//   n.path(e, u, e2, u2)                → the quickest way on this sheet, or null     n.time(e, u0, u1) seconds     n.near(x, z, reach) → [edge, share, distance]
+//   n.path(e, u, e2, u2)                → the quickest way on this sheet, or null     n.quick(kinds, a, b) the same between two doors, places or edges at the border     n.time(e, u0, u1) seconds     n.near(x, z, reach) → [edge, share, distance]
 import { WAY } from '../../life/way.js';
-const hyp = Math.hypot, CELL = 16;
+const hyp = Math.hypot, CELL = 16, FAST = 0.7;
 export const END = { door: 0, area: 1, border: 2 }, VIEW = { none: 0, in: 1, out: 2, road: 3, point: 4 }, NONE = -32768, NOWHERE = 65535;
 // Seconds that the times of the net allow for waiting at each kind of crossing (tools/bake/life/walk.mjs).
 export const WAIT = { [WAY.SIGNAL]: 12, [WAY.MARKED]: 2, [WAY.PLAIN]: 3 };
@@ -49,12 +49,17 @@ export class Net {
   stands(area, x, z) { const { lift, cxz } = this, a = this.afirst[area], b = this.afirst[area + 1]; if (!lift?.has(a)) return NaN; let low = Infinity, y = NaN; for (let c = a; c < b; c++) { const d = (cxz[c * 2] - x) ** 2 + (cxz[c * 2 + 1] - z) ** 2; if (d < low) { low = d; y = lift.get(c); } } return y; }
   // Edges that hang together have the same number: yards and passages may be islands of their own on a sheet.
   get part() { if (this.parts) return this.parts; const up = Int32Array.from({ length: this.n }, (_, i) => i), top = v => { while (up[v] !== v) v = up[v] = up[up[v]]; return v; }; for (let e = 0; e < this.m; e++) up[top(this.a[e])] = top(this.b[e]); return this.parts = Int32Array.from({ length: this.m }, (_, e) => top(this.a[e])); }
-  // only(e): edges that may be used on the way.
+  // The quickest way of a walk: k its kinds (END: bits 1 and 2 where it begins, 3 and 4 where it ends), a and b numbers of doors or places, at the border edge * 2 + (1 when it is walked from b to a).
+  quick(k, a, b) { const [e, u] = this.tip(k >> 1 & 3, a, 0), [g, w] = this.tip(k >> 3 & 3, b, 1); if (e === NOWHERE || g === NOWHERE) return null; const way = this.path(e, u, g, w, 6000), l = way?.filter(q => Math.abs(q[1] - q[2]) > 1e-9); return l?.length ? l : way; }
+  // Where the junctions lie.
+  corners() { const o = new Float64Array(this.n * 2), { first, xz, a, b } = this; for (let e = 0; e < this.m; e++) { const i = first[e], j = first[e + 1] - 1; o[a[e] * 2] = xz[i * 2]; o[a[e] * 2 + 1] = xz[i * 2 + 1]; o[b[e] * 2] = xz[j * 2]; o[b[e] * 2 + 1] = xz[j * 2 + 1]; } return o; }
+  tip(kind, no, last) { return kind === END.door ? [this.de[no], this.dt[no] / 255] : kind === END.area ? [this.ae[no], this.as[no] / 255] : [no >> 1, (no & 1) === last ? 0 : 1]; }
+  // only(e): edges that may be used on the way. It looks towards the goal first: nobody is quicker than FAST seconds for a metre as the crow flies.
   path(e0, u0, e1, u1, limit = 900, only = null) {
-    if (e0 === e1) return [[e0, u0, u1]]; const n = this.n, best = this.best ??= new Float64Array(n) /* in single precision a junction looks later than it was and is passed over */, mark = this.mark ??= new Uint32Array(n), from = this.from ??= new Int32Array(n), H = [], T = []; this.turnNo = (this.turnNo ?? 0) + 1; const no = this.turnNo;
+    if (e0 === e1) return [[e0, u0, u1]]; const V = this.spots ??= this.corners(), end = this.at(e1, u1), gx = end[0], gz = end[1], far = v => { const x = V[v * 2] - gx, z = V[v * 2 + 1] - gz; return Math.sqrt(x * x + z * z) * FAST; }; const n = this.n, best = this.best ??= new Float64Array(n) /* in single precision a junction looks later than it was and is passed over */, mark = this.mark ??= new Uint32Array(n), from = this.from ??= new Int32Array(n), H = [], T = []; this.turnNo = (this.turnNo ?? 0) + 1; const no = this.turnNo;
     const push = (t, v) => { let i = H.length; H.push(v); T.push(t); while (i > 0) { const p = (i - 1) >> 1; if (T[p] <= t) break; H[i] = H[p]; T[i] = T[p]; i = p; } H[i] = v; T[i] = t; }, pop = () => { const v = H[0], t = T[0], w = H.pop(), s = T.pop(), k = H.length; if (k) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= k) break; if (c + 1 < k && T[c + 1] < T[c]) c++; if (T[c] >= s) break; H[i] = H[c]; T[i] = T[c]; i = c; } H[i] = w; T[i] = s; } return [t, v]; };
-    const reach = (v, t, h) => { if (mark[v] === no && best[v] <= t) return; mark[v] = no; best[v] = t; from[v] = h; push(t, v); }; reach(this.b[e0], this.time(e0, u0, 1), e0 * 2); reach(this.a[e0], this.time(e0, u0, 0), e0 * 2 + 1); const A = this.a[e1], B = this.b[e1]; let goal = Infinity, last = -1;
-    while (H.length) { const [t, v] = pop(); if (t > best[v]) continue; if (t >= goal || t > limit) break; if (v === A && t + this.time(e1, 0, u1) < goal) { goal = t + this.time(e1, 0, u1); last = 0; } if (v === B && t + this.time(e1, 1, u1) < goal) { goal = t + this.time(e1, 1, u1); last = 1; } for (let i = this.nf[v]; i < this.nf[v + 1]; i++) { const e = this.ne[i]; if (e === e0 || only && !only(e)) continue; if (this.a[e] === v) reach(this.b[e], t + this.out[e] / 4, e * 2); if (this.b[e] === v) reach(this.a[e], t + this.back[e] / 4, e * 2 + 1); } }
+    const reach = (v, t, h) => { if (mark[v] === no && best[v] <= t) return; mark[v] = no; best[v] = t; from[v] = h; push(t + far(v), v); }; reach(this.b[e0], this.time(e0, u0, 1), e0 * 2); reach(this.a[e0], this.time(e0, u0, 0), e0 * 2 + 1); const A = this.a[e1], B = this.b[e1]; let goal = Infinity, last = -1;
+    while (H.length) { const [f, v] = pop(), t = best[v]; if (f > t + far(v) + 1e-9) continue; if (f >= goal || t > limit) break; if (v === A && t + this.time(e1, 0, u1) < goal) { goal = t + this.time(e1, 0, u1); last = 0; } if (v === B && t + this.time(e1, 1, u1) < goal) { goal = t + this.time(e1, 1, u1); last = 1; } for (let i = this.nf[v]; i < this.nf[v + 1]; i++) { const e = this.ne[i]; if (e === e0 || only && !only(e)) continue; if (this.a[e] === v) reach(this.b[e], t + this.out[e] / 4, e * 2); if (this.b[e] === v) reach(this.a[e], t + this.back[e] / 4, e * 2 + 1); } }
     if (last < 0) return null; const way = [[e1, last, u1]]; for (let v = last ? B : A; ;) { const h = from[v], e = h >> 1, back = h & 1; if (e === e0) { way.push([e0, u0, 1 - back]); break; } way.push([e, back, 1 - back]); v = back ? this.b[e] : this.a[e]; } return way.reverse();
   }
 }

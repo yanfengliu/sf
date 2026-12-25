@@ -1,13 +1,14 @@
 // What a person is like, the same every day: legs, early or late, coffee, sport, faith, dog, licence, pastimes. Pure functions of the record and the seed.
 // The shares come from surveys where there are any (time use, health, religion, dogs per household); how they hang on age and family is an assumption.
-import { roll, bell, pick } from './rand.js'; import { ORIGIN } from './origins.js';
+import { roll, bell, pick } from './rand.js'; import { ORIGIN } from './origins.js'; import { pace, slowOf } from './pace.js';
 export const HARD = { mind: 1, walk: 2, dress: 4, out: 8 }; // difficulties in the census record: remembering, walking, dressing, going out alone
 export class Habits {
   constructor(W) { this.W = W; }
   u(what, p, k = 0) { return roll(this.W.seed, what, p, k); }
   frail(p) { return (this.W.get(p, 'hard') & (HARD.walk | HARD.dress | HARD.out)) > 0; }
   // How much longer than an easy grown-up's pace a walk takes.
-  legs(p) { if (p >= this.W.nPeople) return 1.06; const a = this.W.age(p), own = bell(this.u('legs', p), 1, 0.07, 0.86, 1.18); return own * (a < 4 ? 1.15 : a < 7 ? 1.4 : a < 10 ? 1.22 : a < 60 ? 0.98 : a < 70 ? 1.07 : a < 78 ? 1.2 : a < 85 ? 1.38 : 1.6) * (this.W.get(p, 'hard') & HARD.walk ? 1.3 : 1); }
+  legs(p) { return p >= this.W.nPeople ? 1.06 : pace(this.W.seed, p, this.slow(p)); }
+  slow(p) { return slowOf(this.W.age(p), !!(this.W.get(p, 'hard') & HARD.walk)); }
   // Minutes earlier (minus) or later than others get up and go to bed.
   lark(p) { const a = this.W.age(p); return bell(this.u('lark', p), a < 14 ? -20 : a < 20 ? 55 : a < 30 ? 38 : a < 45 ? 8 : a < 65 ? -8 : -28, a < 14 ? 30 : 64, -140, 190); }
   // How long until somebody is out of the door in the morning, in minutes.
@@ -34,6 +35,6 @@ export class Habits {
     const a = this.W.age(p), edu = this.W.get(p, 'edu'), out = []; const w = PASTIMES.map(([, lo, hi, x, e]) => a >= lo && a <= hi ? x * (e && edu < 20 ? 0.6 : 1) : 0); for (let k = 0; k < 4; k++) { const i = pick(this.u('pastime', p, k), w); if (!w[i]) break; out.push(PASTIMES[i][0]); w[i] = 0; } return out;
   }
 }
-const DOGS = ['Biscuit', 'Luna', 'Mochi', 'Pepper', 'Otis', 'Juno', 'Bean', 'Rosie', 'Taco', 'Bruno', 'Olive', 'Ziggy', 'Miso', 'Frankie', 'Scout', 'Pickle', 'Hank', 'Daisy', 'Boba', 'Cooper', 'Noodle', 'Winnie', 'Gus', 'Kiki'];
+const DOGS = 'Biscuit Luna Mochi Pepper Otis Juno Bean Rosie Taco Bruno Olive Ziggy Miso Frankie Scout Pickle Hank Daisy Boba Cooper Noodle Winnie Gus Kiki Bella Charlie Lucy Max Milo Bailey Sadie Molly Buddy Maggie Rocky Bear Duke Tucker Jack Oliver Toby Penny Ruby Zoey Lola Stella Chloe Ellie Nala Willow Hazel Ginger Honey Maple Cookie Peanut Oreo Mocha Latte Tofu Sushi Udon Dumpling Kimchi Nori Yuzu Sesame Pancake Waffle Bagel Pretzel Nacho Churro Tamale Paco Chico Lupita Benito Coco Mango Kiwi Plum Fig Clover Poppy Daffodil Fern Basil Sage Juniper Moss River Ocean Sunny Rainy Foggy Karl Bowie Ziggo Hendrix Jerry Janis Elvis Dolly Prince Marley Ringo Yoko Moose Goose Fox Wolfie Badger Otter Panda Koala Tiger Leo Simba Rex Bandit Rascal Ranger Hunter Murphy Finn Fergus Angus Dexter Baxter Oscar Felix Louie Henry Winston Walter George Harold Ernie Bert Archie Teddy Ollie Lenny Benny Izzy Lily Rosa Violet Pearl Opal Jade Ruby Mimi Gigi Lulu Dash Turbo Pixel Chip Gizmo Widget Astro Cosmo Comet Nova Orion Apollo Zeus Athena Echo Shadow Smokey Ash Snowy Ghost Panko Matcha Chai Espresso Bourbon Whiskey Guinness Stout'.split(' ').filter((n, i, l) => l.indexOf(n) === i);
 // What people do for pleasure at home: name, from age, to age, how common, more with education.
 const PASTIMES = [['read', 9, 100, 26, true], ['series', 12, 100, 30], ['news', 35, 100, 16], ['music', 8, 100, 9], ['instrument', 7, 95, 7, true], ['games', 8, 45, 15], ['toys', 0, 9, 40], ['draw', 3, 90, 7], ['knit', 16, 95, 4], ['plants', 24, 100, 10], ['bake', 12, 90, 7], ['puzzle', 6, 100, 6], ['podcast', 20, 75, 9], ['language', 14, 80, 4, true], ['write', 14, 90, 4, true], ['build', 10, 80, 4], ['cards', 60, 100, 5], ['photos', 18, 90, 4], ['stretch', 18, 90, 6], ['chat', 13, 80, 12]];
