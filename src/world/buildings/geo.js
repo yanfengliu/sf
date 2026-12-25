@@ -18,14 +18,16 @@ export class Geo {
   tri(a, b, c) { if (this.m + 3 > this.idx.length) this.idx = grow(this.idx, this.m + 3); this.idx[this.m++] = a; this.idx[this.m++] = b; this.idx[this.m++] = c; }
   // Whatever make() draws moves with a street door: its leaf, the glass in it, the handle, an iron gate. Such corners are marked by a negative shade byte, its lowest bit says which of two leaves, and the shader turns them when the door opens (swing.js).
   moves(make, leaf = 0) { const n = this.n; make(); for (let i = n; i < this.n; i++) this.nor[i * 4 + 3] = -(Math.max(1, this.nor[i * 4 + 3] >> 1) << 1 | leaf & 1); }
+  // Surface coordinates reach 128 m. A piece that lies beyond begins anew at a whole number of LAPs, all its corners together: without that every corner would get the same number, and the wall of a tower would sparkle.
+  near(t) { for (let k = 0; k < 2; k++) { let lo = t[0][k], hi = lo; for (let i = 1; i < t.length; i++) { const v = t[i][k]; if (v < lo) lo = v; else if (v > hi) hi = v; } if (hi > 127.9 || lo < -127.9) { const b = hi - lo > 127 ? LAP * Math.round((lo + hi) / 2 / LAP) : LAP * Math.floor(lo / LAP); t = t.map(q => { const c = [...q]; c[k] -= b; return c; }); } } return t; }
   // Four corners in order; the winding is fixed to match the normal.
   quad(a, b, c, d, n, t = null) {
     const e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2], e2x = d[0] - a[0], e2y = d[1] - a[1], e2z = d[2] - a[2], f = (e1y * e2z - e1z * e2y) * n[0] + (e1z * e2x - e1x * e2z) * n[1] + (e1x * e2y - e1y * e2x) * n[2];
-    const i = [a, b, c, d].map((p, k) => t ? this.v(p[0], p[1], p[2], n[0], n[1], n[2], ...t[k]) : this.v(p[0], p[1], p[2], n[0], n[1], n[2], p[0], p[1], p[2], 0));
+    t = this.near(t ?? [a, b, c, d].map(p => [p[0], p[1], p[2], 0])); const i = [a, b, c, d].map((p, k) => this.v(p[0], p[1], p[2], n[0], n[1], n[2], ...t[k]));
     if (f >= 0) { this.tri(i[0], i[1], i[2]); this.tri(i[0], i[2], i[3]); } else { this.tri(i[0], i[2], i[1]); this.tri(i[0], i[3], i[2]); }
   }
   // Flat convex polygon.
-  poly(p, n, uv) { const e = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]]; let f = 0; for (let k = 2; k < p.length && Math.abs(f) < 1e-7; k++) { const g = [p[k][0] - p[0][0], p[k][1] - p[0][1], p[k][2] - p[0][2]]; f = (e[1] * g[2] - e[2] * g[1]) * n[0] + (e[2] * g[0] - e[0] * g[2]) * n[1] + (e[0] * g[1] - e[1] * g[0]) * n[2]; } const i = p.map((q, k) => { const t = uv ? uv(q, k) : [q[0], q[2], 0, 0]; return this.v(q[0], q[1], q[2], n[0], n[1], n[2], ...t); }); for (let k = 1; k + 1 < p.length; k++) if (f >= 0) this.tri(i[0], i[k], i[k + 1]); else this.tri(i[0], i[k + 1], i[k]); }
+  poly(p, n, uv) { const e = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]]; let f = 0; for (let k = 2; k < p.length && Math.abs(f) < 1e-7; k++) { const g = [p[k][0] - p[0][0], p[k][1] - p[0][1], p[k][2] - p[0][2]]; f = (e[1] * g[2] - e[2] * g[1]) * n[0] + (e[2] * g[0] - e[0] * g[2]) * n[1] + (e[0] * g[1] - e[1] * g[0]) * n[2]; } const t = this.near(p.map((q, k) => uv ? uv(q, k) : [q[0], q[2], 0, 0])), i = p.map((q, k) => this.v(q[0], q[1], q[2], n[0], n[1], n[2], ...t[k])); for (let k = 1; k + 1 < p.length; k++) if (f >= 0) this.tri(i[0], i[k], i[k + 1]); else this.tri(i[0], i[k + 1], i[k]); }
   // Turn building space into world space and return tight arrays.
   finish(o, angle, y0) {
     const c = Math.cos(angle), s = Math.sin(angle), n = this.n; for (let i = 0; i < n; i++) { const p = i * 3, q = i * 4, u = this.pos[p], v = this.pos[p + 2], a = this.nor[q], b = this.nor[q + 2]; this.pos[p] = o[0] + u * c + v * s; this.pos[p + 1] += y0; this.pos[p + 2] = o[1] - u * s + v * c; this.nor[q] = Math.round(a * c + b * s); this.nor[q + 2] = Math.round(-a * s + b * c); }
@@ -34,6 +36,7 @@ export class Geo {
   }
 }
 
+const LAP = 65.28; // 24 level joints of 2.72 m, so they run through where coordinates begin anew
 // A vertical wall plane from plan point a to b. Outward is to the right of travel (outlines run with the inside on the left).
 export class Face {
   constructor(g, a, b, d = 0) { this.g = g; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6; this.a = a; this.L = l; this.t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; this.n = [this.t[1], -this.t[0]]; this.d0 = d; this.s0 = 0; }
@@ -53,20 +56,22 @@ export class Face {
   // The four inner sides of an opening, from the wall face back to depth d (negative).
   reveal(s0, s1, y0, y1, d, d1 = 0) { const { g, t } = this, P = (s, y, e) => this.p(s, y, e); g.quad(P(s0, y0, d1), P(s0, y0, d), P(s0, y1, d), P(s0, y1, d1), [t[0], 0, t[1]], [[0, y0, 0, 0], [-d, y0, 0, 0], [-d, y1, 0, 0], [0, y1, 0, 0]]); g.quad(P(s1, y0, d), P(s1, y0, d1), P(s1, y1, d1), P(s1, y1, d), [-t[0], 0, -t[1]], [[-d, y0, 0, 0], [0, y0, 0, 0], [0, y1, 0, 0], [-d, y1, 0, 0]]); g.quad(P(s0, y1, d1), P(s0, y1, d), P(s1, y1, d), P(s1, y1, d1), [0, -1, 0], [[s0, 0, 0, 0], [s0, -d, 0, 0], [s1, -d, 0, 0], [s1, 0, 0, 0]]); g.quad(P(s0, y0, d1), P(s1, y0, d1), P(s1, y0, d), P(s0, y0, d), [0, 1, 0], [[s0, 0, 0, 0], [s1, 0, 0, 0], [s1, -d, 0, 0], [s0, -d, 0, 0]]); }
   // Wall with rectangular openings. top: height, or a list of [s, y] points for sloped or stepped tops. Cut into columns that share their cuts, so no cracks open between them.
-  wall(s0, s1, yb, top, holes = [], { d = 0, gnd = yb, cap = null } = {}) {
+  // Walls that reach beyond 128 m, up or along, are cut at every LAP, where their coordinates begin anew. beat: what the shader repeats with the height above gnd, which begins anew at a whole number of beats.
+  wall(s0, s1, yb, top, holes = [], { d = 0, gnd = yb, cap = null, beat = 0 } = {}) {
     const pts = Array.isArray(top) ? top : [[s0, top], [s1, top]], g = this.g, n = this.out, hi = cap ?? Math.min(...pts.map(p => p[1])), eps = 1e-4; // the top just left and right of s, so a sudden step keeps both heights
     const at = (s, side) => { let i = 0; while (i < pts.length - 2 && (side > 0 ? s >= pts[i + 1][0] - 0.006 : s > pts[i + 1][0] + 0.006)) i++; const [a, p] = pts[i], [b, q] = pts[i + 1]; return b - a < 0.006 ? (side > 0 ? q : p) : p + (q - p) * clamp((s - a) / (b - a), 0, 1); };
-    const uniq = a => a.sort((p, q) => p - q).filter((v, i, l) => !i || v - l[i - 1] > 0.006), S = [s0, s1]; for (const h of holes) S.push(h.s0, h.s1); for (const p of pts) S.push(p[0]); const A = uniq(S.filter(v => v >= s0 - eps && v <= s1 + eps)), Y = [yb, ...uniq(holes.flatMap(h => [h.y0, h.y1])).filter(y => y > yb + 0.006)];
-    const id = new Map(), vert = (i, y) => { const k = i + ':' + y.toFixed(3); let q = id.get(k); if (q === undefined) { const p = this.p(A[i], y, d); q = g.v(p[0], p[1], p[2], n[0], n[1], n[2], A[i] + this.s0, y, y - gnd, hi - y); id.set(k, q); } return q; };
+    const uniq = a => a.sort((p, q) => p - q).filter((v, i, l) => !i || v - l[i - 1] > 0.006), S = [s0, s1], long = s1 + this.s0 > 127.9, high = Math.max(...pts.map(p => p[1])) > 127.9, laps = (a, b) => { const o = []; for (let v = LAP * Math.ceil(a / LAP); v < b; v += LAP) o.push(v); return o; }; for (const h of holes) S.push(h.s0, h.s1); for (const p of pts) S.push(p[0]); if (long) S.push(...laps(s0 + this.s0, s1 + this.s0).map(v => v - this.s0)); const A = uniq(S.filter(v => v >= s0 - eps && v <= s1 + eps)), Y = [yb, ...uniq([...holes.flatMap(h => [h.y0, h.y1]), ...high ? laps(yb, Math.max(...pts.map(p => p[1]))) : []]).filter(y => y > yb + 0.006)];
+    const id = new Map(); let bs = 0, by = 0, bh = 0; const from = (i, y) => { bs = long ? LAP * Math.floor((A[i] + this.s0 + 0.01) / LAP) : 0; by = high ? LAP * Math.floor((y + 0.01) / LAP) : 0; bh = beat && high && y - gnd > 60 ? beat * Math.floor((y - gnd) / beat) : 0; };
+    const vert = (i, y) => { const k = i + ':' + y.toFixed(3) + (long || high ? ':' + bs + ':' + by + ':' + bh : ''); let q = id.get(k); if (q === undefined) { const p = this.p(A[i], y, d); q = g.v(p[0], p[1], p[2], n[0], n[1], n[2], A[i] + this.s0 - bs, y - by, y - gnd - bh, hi - y); id.set(k, q); } return q; };
     const L = A.map((s, i) => i ? at(s, -1) : at(s, 1)), R = A.map((s, i) => i < A.length - 1 ? at(s, 1) : at(s, -1)); // R[i]: top at the left edge of column i, L[i + 1]: at its right edge
     for (let i = 0; i + 1 < A.length; i++) {
       const ta = R[i], tb = L[i + 1], sm = (A[i] + A[i + 1]) / 2, low = Math.min(ta, tb), mine = holes.filter(h => sm > h.s0 && sm < h.s1); let j = 0;
-      for (; j + 1 < Y.length && Y[j + 1] < low - 0.004; j++) { const ym = (Y[j] + Y[j + 1]) / 2; if (mine.some(h => ym > h.y0 && ym < h.y1)) continue; const a = vert(i, Y[j]), b = vert(i + 1, Y[j]), c = vert(i + 1, Y[j + 1]), e = vert(i, Y[j + 1]); g.tri(a, e, c); g.tri(a, c, b); }
-      const y = Y[j], ym = (y + low) / 2; if (low - y < 0.004 && Math.max(ta, tb) - y < 0.004) continue; if (mine.some(h => ym > h.y0 && ym < h.y1)) continue;
+      for (; j + 1 < Y.length && Y[j + 1] < low - 0.004; j++) { const ym = (Y[j] + Y[j + 1]) / 2; if (mine.some(h => ym > h.y0 && ym < h.y1)) continue; from(i, Y[j]); const a = vert(i, Y[j]), b = vert(i + 1, Y[j]), c = vert(i + 1, Y[j + 1]), e = vert(i, Y[j + 1]); g.tri(a, e, c); g.tri(a, c, b); }
+      const y = Y[j], ym = (y + low) / 2; if (low - y < 0.004 && Math.max(ta, tb) - y < 0.004) continue; if (mine.some(h => ym > h.y0 && ym < h.y1)) continue; from(i, y);
       // The last piece reaches the roof line. Any cut a neighbour makes on a shared edge is repeated here.
       const other = (k, top0, nb) => Y.filter(v => v > y + 0.004 && v < top0 - 0.004 && v < nb - 0.004), rt = other(i + 1, tb, i + 2 < A.length ? Math.min(R[i + 1], L[i + 2]) : -1e9), lt = other(i, ta, i > 0 ? Math.min(R[i - 1], L[i]) : -1e9); const loop = [vert(i, y), vert(i + 1, y), ...rt.map(v => vert(i + 1, v)), vert(i + 1, tb), vert(i, ta), ...lt.reverse().map(v => vert(i, v))].filter((v, k, l) => v !== l[(k + 1) % l.length]);
       if (loop.length < 3) continue; if (loop.length <= 4 && !rt.length && !lt.length) { for (let k = 1; k + 1 < loop.length; k++) g.tri(loop[0], loop[k + 1], loop[k]); continue; }
-      const c = this.p(sm, ym, d), m = g.v(c[0], c[1], c[2], n[0], n[1], n[2], sm + this.s0, ym, ym - gnd, hi - ym); for (let k = 0; k < loop.length; k++) g.tri(m, loop[(k + 1) % loop.length], loop[k]);
+      const c = this.p(sm, ym, d), m = g.v(c[0], c[1], c[2], n[0], n[1], n[2], sm + this.s0 - bs, ym - by, ym - gnd - bh, hi - ym); for (let k = 0; k < loop.length; k++) g.tri(m, loop[(k + 1) % loop.length], loop[k]);
     }
   }
 }

@@ -32,6 +32,8 @@ vec3 lampOf(float h) { float q = fract(h * 17.3); return (0.4 + 1.2 * q * q) * (
 vec3 shopLampOf(float h) { return (0.35 + 0.95 * fract(h * 17.3)) * (h < 0.42 ? vec3(1.36, 0.94, 0.56) : h < 0.74 ? vec3(1.77, 0.845, 0.272) : vec3(1.12, 0.975, 0.78)); }
 const vec3 SHOPLAMP = vec3(1.18, 0.76, 0.43), OFFICELAMP = vec3(1.46, 0.92, 0.48);
 vec3 coated(vec3 c) { c /= vec3(0.82, 1.01, 1.28); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return mix(vec3(l), c, 0.5) * min(1.6, 0.42 / max(l, 0.01)); } // how coated glass mirrors. c: its colour as seen in the street, where it already shows a blue sky; that blue is taken out here, or it would count twice
+const vec3 EDGE = vec3(0.46, 0.475, 0.47); // the edge of a storey on a glass front
+float sheen(vec3 w, vec3 n) { return (0.74 + 0.52 * vnoise(vec2(dot(w.xz, vec2(-n.z, n.x)) * 0.055 + n.x * 31.0, w.y * 0.036))) * mix(0.72, 1.0, smoothstep(14.0, 80.0, w.y)); } // what a glass front mirrors is not one even sky: clouds in large patches, and lower down the houses across the street
 vec3 stained(vec3 c) { return c * c / max(max(c.r, max(c.g, c.b)), 0.004); } // light that has gone through coloured plastic or silk is purer than what the same stuff throws back by day: a red lantern is red at night, not pink
 float most(vec3 c) { return max(c.r, max(c.g, c.b)); } // a colour is stored below 1: what goes beyond that goes into the light given off, else red is cut off and warm light bleaches
 `;

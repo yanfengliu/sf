@@ -7,8 +7,10 @@
 //   ribs(wall, P, w, d, dark, fh)   uprights every P metres, w wide and d deep, before glass from floor to ceiling line; dark: the panels between two storeys
 //   bands(wall, h, fh)              level strips of glass h metres high, the wall runs round the house between them
 //   fields(wall, P, pw, d, w, h, gap, fh)  piers every P metres, pw wide and d deep, and windows of their own between two piers
-//   skin(glass, sash, fh)           all glass; fins: uprights of metal on it
+//   skin(glass, sash, fh)           all glass; fins: uprights of metal on it; edge: a light line at every storey; belts: n a broad one every n storeys
+//                                   glass: as dark as its shaded side is beside the sky (measured: glass gives back a quarter of the sky, a third at most)
 //   blank(wall, fh)                 a wall without windows
+//   any of them with decks: [P, w]  balconies above each other, columns of them w metres wide, about every P metres
 // and what else is known: mat, sash (the colour of the frames), blind (metres without windows at the top), base, side (colour of the walls towards the neighbours), depth of the windows, balcony ('solid', 'glass').
 // Tops that a grid of levels cannot hold, heights in metres over the foot of the building:
 //   hat { y, top, d, col, spire: [half its width, y0, y1] }   a steep roof from y at the edge to top, d metres further in, on the highest body
@@ -16,6 +18,8 @@
 //   flat: y                         the outline of its tower came out of the scan as a comb: straight walls instead (towers.mjs), and a level roof at y where the scan saw holes
 //   lid                             what the scan saw above this height is no more than masts: cut off
 //   needles [[x, z, half, y0, y1]]  slender pyramids, x and z in metres east and south of the middle of the outline
+//   masts [[x, z, [[half, y] …]]]   masts in steps, each up to y and thinner than the one below
+//   slot: y                         an open cut through the top between the two masts, down to y
 // Houses not listed keep the look of their kind.
 // Old ones keep the cornices and windows of their kind and only get their own colours (paint).
 import { MAT } from './geo.js';
@@ -34,10 +38,10 @@ const { TOWER_OLD, TOWER_60S, TOWER_NEW, OFFICE_EARLY, OFFICE_DECO, OFFICE_MID, 
 const at = (x, z, name, type, look, more = {}) => ({ at: [x, z], name, type, ...more, set: { look } }), paint = (x, z, name, type, wall, set = {}) => ({ at: [x, z], name, type, set: { wall, side: wall, ...set } });
 const LINES = [
   // ---- North of California Street
-  at(1687, 978, '345 California Center', OFFICE_GRANITE, holes('CDC8BA', 1.7, 1.9, 1.35, 3.85, { mat: STONE, sash: 'C9C6BC', depth: 0.2, base: '8F8780', lid: 188.4, needles: [[3.65, -1.35, 1.3, 188.4, 215.3], [-3.75, -0.05, 1.3, 188.4, 219.3]] })),
+  at(1687, 978, '345 California Center', OFFICE_GRANITE, holes('CDC8BA', 1.7, 1.9, 1.35, 3.85, { mat: STONE, sash: 'C9C6BC', depth: 0.2, base: '8F8780', lid: 188.4, slot: 150, masts: [[3.65, -1.35, [[1.2, 198], [0.7, 207], [0.22, 215.3]]], [-3.75, -0.05, [[1.2, 200], [0.7, 210], [0.22, 219.3]]]] })),
   at(1627, 749, 'Insurance Center', OFFICE_PRECAST, ribs('DAD8D2', 1.8, 0.32, 0.35, DARK, 3.8)),
   at(1407, 687, 'Montgomery Washington Tower', TOWER_60S, holes('E6E2DA', 1.95, 1.95, 0.95, 3.4, { sash: '3A3E40' })),
-  at(1317, 695, 'Hilton San Francisco Financial District', TOWER_60S, fields('8D857B', 7.5, 0.5, 0.5, 2.25, 1.4, 0.08, 2.87, { sash: '5A534A', blind: 5, flat: 89.4, ends: [5, 96.7] })),
+  at(1317, 695, 'Hilton San Francisco Financial District', TOWER_60S, fields('8D857B', 7.5, 0.5, 0.5, 2.25, 1.4, 0.08, 2.87, { sash: '5A534A', blind: 2.5, flat: 89.4, ends: [5, 96.7] })),
   at(1496, 871, '456 Montgomery Plaza', OFFICE_GRANITE, holes('BBBEC3', 1.2, 2.6, 0.54, 4.28, { mat: METAL, sash: '3A3D40', blind: 8 })),
   at(1557, 758, '475 Sansome Street', OFFICE_PRECAST, ribs('66564C', 3.15, 0.42, 0.45, '35302E', 4.0, { blind: 7.5 })),
   at(1541, 604, '500 Washington Street', OFFICE_PRECAST, holes('5E4843', 1.75, 2.1, 0.95, 4.6, { mat: MAT.BRICK, sash: '2B2A2A' })),
@@ -69,7 +73,7 @@ const LINES = [
   at(1890, 1131, '425 Market Street', OFFICE_MID, holes('E3E1DA', 1.5, 1.8, 0.34, 3.95, { mat: METAL, sash: DARK, depth: 0.3, blind: 7 })),
   at(1823, 1069, 'One Front Street', OFFICE_MID, bands('DADCDC', 2.0, 4.0, { mat: METAL })),
   at(1803, 1208, '525 Market Street', OFFICE_PRECAST, ribs('9E8D80', 3.0, 0.62, 0.45, '332C28', 3.95, { mat: STONE })),
-  at(1727, 1158, 'One Bush Plaza', OFFICE_MID, skin('5F958E', '9DB8B0', 4.4, { fins: 'C9D2CC' })),
+  at(1727, 1158, 'One Bush Plaza', OFFICE_MID, skin('54807C', '9DB8B0', 4.4, { fins: 'C9D2CC' })),
   at(1745, 1274, '555 Market Street', OFFICE_PRECAST, holes('D6D3C9', 1.35, 1.9, 1.05, 3.9, { sash: '3A3C3E', depth: 0.22, blind: 5 })),
   at(1698, 1314, '575 Market Street', OFFICE_PRECAST, holes('C9C4BA', 1.55, 2.0, 0.85, 3.85, { sash: 'B9B6AE', depth: 0.3, blind: 8 })),
   at(1659, 1350, '595 Market Street', OFFICE_GRANITE, bands('E2E0DA', 2.0, 4.3)),
@@ -100,7 +104,7 @@ const LINES = [
   at(940, 1838, 'Parc 55', TOWER_60S, holes('C9B6AA', 1.7, 1.5, 0.7, 2.9, { sash: '4C4844' })),
   at(1348, 1782, 'San Francisco Marriott Marquis', TOWER_60S, holes('BFC1BB', 1.7, 1.75, 0.5, 2.95, { sash: '56666C' })),
   at(1358, 1686, 'Four Seasons', TOWER_NEW, holes('B9B4A9', 1.9, 2.0, 0.45, 3.2, { mat: STONE, sash: '66798E' })),
-  at(1317, 2148, 'InterContinental', TOWER_NEW, skin('5CA6BC', '86B9C6', 3.15)),
+  at(1317, 2148, 'InterContinental', TOWER_NEW, skin('5698AE', '9CC3CC', 3.15, { edge: 1 })),
   // ---- South of Market
   at(1970, 1207, '50 Fremont Center', OFFICE_GRANITE, holes('D9D3C8', 1.9, 1.9, 1.35, 4.2, { mat: STONE, sash: '45494C' })),
   at(1978, 1126, '45 Fremont Center', OFFICE_PRECAST, holes('CFC4B6', 1.6, 1.9, 0.3, 4.05, { sash: DARK, depth: 0.12 })),
@@ -114,7 +118,7 @@ const LINES = [
   at(2389, 1041, 'Rincon Center', TOWER_60S, holes('5A6570', 2.2, 1.7, 0.5, 2.85, { balcony: 'solid', sash: 'B9BDBE' })),
   at(2459, 1088, 'One Steuart Lane', TOWER_NEW, fields('DAD4C8', 4.6, 0.75, 0.55, 1.9, 2.55, 0.06, 3.35, { mat: STONE, sash: '6B5A48', depth: 0.45 })),
   at(2233, 1315, '301 Howard Street', OFFICE_GRANITE, holes('B0A59A', 1.6, 1.9, 0.8, 3.95, { mat: STONE, sash: '40464A' })),
-  at(1855, 1426, '555 Mission Street', OFFICE_GLASS, skin('7FA0B0', 'C9D2D4', 4.2, { fins: 'D5DADA' })),
+  at(1855, 1426, '555 Mission Street', OFFICE_GLASS, skin('66828F', 'C9D2D4', 4.2, { fins: 'D5DADA' })),
   at(1778, 1398, '560 Mission Street', OFFICE_GLASS, holes('8FA09E', 2.4, 2.4, 0.6, 4.1, { mat: METAL, sash: '2F4044', depth: 0.4, blind: 3 })),
   at(1606, 1675, 'St. Regis', TOWER_NEW, holes('D3CFBE', 1.6, 1.9, 0.7, 3.25, { mat: STONE, sash: '4E5658' })),
   at(1513, 1686, '706 Mission Street', TOWER_NEW, holes('D9DEDB', 1.5, 2.55, 0.75, 3.3, { mat: METAL, sash: '5A6A72' })),
@@ -122,17 +126,17 @@ const LINES = [
   at(1556, 1622, 'The Paramount', TOWER_NEW, holes('D9D5CA', 2.3, 1.95, 0.42, 2.95, { sash: 'E6E4DD', depth: 0.2 })),
   at(1730, 1630, '140 New Montgomery Street', OFFICE_DECO, ribs('C9C7BF', 3.2, 0.95, 0.45, '8E8B82', 3.9, { mat: STONE, sash: '4A4C4A', cornice: 'coping' })),
   // ---- Transbay and Rincon Hill
-  at(2234, 1218, 'Park Tower at Transbay', OFFICE_GLASS, skin('7FA3BF', 'A9BAC6', 4.1)),
-  at(2219, 1510, 'The Avery', TOWER_NEW, skin('98AFBF', 'BCCAD2', 3.2)),
-  at(2167, 1569, '500 Folsom Street', TOWER_NEW, skin('7B9598', 'D5DCDB', 3.1, { fins: 'DDE2E1' })),
-  at(2415, 1559, '399 Fremont Street', TOWER_NEW, skin('4A8797', 'BFD0D3', 3.05)),
-  at(2350, 1584, '340 Fremont Street', TOWER_NEW, holes('DEDFDC', 1.9, 1.75, 0.75, 3.0, { mat: METAL, sash: '4E7C8C' })),
-  ...[[2411, 1408], [2478, 1404]].map(([x, z]) => at(x, z, 'LUMINA', TOWER_NEW, skin('5C93A0', 'C5D3D6', 3.1))),
+  at(2234, 1218, 'Park Tower at Transbay', OFFICE_GLASS, skin('5A7392', 'A9BAC6', 4.1, { fins: '8FA0AE' })),
+  at(2219, 1510, 'The Avery', TOWER_NEW, skin('8FA9B8', 'D3DCE0', 3.2, { edge: 1 })),
+  at(2167, 1569, '500 Folsom Street', TOWER_NEW, skin('5F7880', 'E2E5E2', 3.1, { fins: 'C9CFCD', belts: 9 })),
+  at(2415, 1559, '399 Fremont Street', TOWER_NEW, skin('4E7584', 'D5DDDC', 3.05, { edge: 1, decks: [17, 3.2] })),
+  at(2350, 1584, '340 Fremont Street', TOWER_NEW, holes('E2E3E0', 1.9, 1.75, 0.95, 3.0, { mat: METAL, sash: '4E7C8C', decks: [19, 3.4] })),
+  ...[[2411, 1408], [2478, 1404]].map(([x, z]) => at(x, z, 'LUMINA', TOWER_NEW, skin('5A7C8A', 'CBD6D7', 3.1, { edge: 1, decks: [13, 3] }))),
   ...[[2305, 1607], [2257, 1571]].map(([x, z]) => at(x, z, 'The Metropolitan', TOWER_NEW, holes('DDD5C3', 2.0, 1.75, 0.9, 2.95, { sash: '6C7478' }))),
-  at(2060, 1566, '33 Tehama Street', TOWER_NEW, skin('8AABBE', 'D4DCE0', 3.1, { fins: 'DDE3E6' })),
+  at(2060, 1566, '33 Tehama Street', TOWER_NEW, skin('617688', 'D4DCE0', 3.1, { fins: 'DDE3E6', edge: 1 })),
   at(2298, 1435, 'Solaire, 299 Fremont Street', TOWER_NEW, holes('B7C0C6', 2.1, 2.05, 0.4, 3.05, { mat: METAL, sash: '55656E', blind: 5 })),
-  at(2019, 1165, '350 Mission Street', OFFICE_GLASS, skin('6890B8', '8FB2CE', 4.0)),
-  at(1894, 1389, '535 Mission Street', OFFICE_GLASS, skin('82ACC9', '7795A8', 4.1)),
+  at(2019, 1165, '350 Mission Street', OFFICE_GLASS, skin('587899', '8FB2CE', 4.0)),
+  at(1894, 1389, '535 Mission Street', OFFICE_GLASS, skin('6486A0', '7795A8', 4.1)),
   at(1883, 1668, '222 Second Street', OFFICE_GLASS, skin('46525E', '2C3238', 4.1)),
   at(2181, 1264, '199 Fremont Street', OFFICE_GRANITE, fields('CBC8C3', 4.5, 1.25, 0.2, 1.5, 2.85, 0.14, 3.95, { mat: STONE, sash: '3E464A' })),
   at(1945, 1341, '100 First Street', OFFICE_PRECAST, holes('A79D96', 1.5, 1.95, 0.8, 3.95, { mat: STONE, sash: '3F4447' })),
@@ -141,10 +145,10 @@ const LINES = [
   at(2529, 1598, 'BridgeView, 400 Beale Street', TOWER_NEW, holes('D8D6CE', 2.2, 1.85, 0.7, 2.95, { sash: '6E8088' })),
   at(1828, 1734, 'One Hawthorne', TOWER_NEW, holes('BFC7C8', 2.3, 2.1, 0.45, 3.0, { mat: METAL, sash: '5C6C72' })),
   at(1860, 1863, '680 Folsom Street', OFFICE_GLASS, skin('3D454C', '23272B', 4.4)),
-  ...[[2556, 1323], [2506, 1311]].map(([x, z]) => at(x, z, 'The Infinity', TOWER_NEW, skin('4F8B8A', 'B9CFCB', 3.0))),
+  ...[[2556, 1323], [2506, 1311]].map(([x, z]) => at(x, z, 'The Infinity', TOWER_NEW, skin('5F8586', 'CFDAD6', 3.0, { edge: 1, decks: [11, 3] }))),
   at(2460, 1264, 'Mira', TOWER_NEW, holes('E3E6E7', 1.9, 2.2, 0.5, 3.1, { mat: METAL, sash: '7F97A4', depth: 0.35 })),
   at(1759, 1335, '71 Stevenson Street', OFFICE_PRECAST, holes('B59A8C', 1.6, 1.9, 0.8, 3.9, { sash: '4A4240' })),
-  at(2283, 1718, 'Jasper', TOWER_NEW, holes('DCDDDA', 2.6, 2.2, 0.5, 3.1, { mat: METAL, sash: '5E686E' })),
+  at(2283, 1718, 'Jasper', TOWER_NEW, ribs('E6E6E2', 5.2, 3.0, 0.4, '5A666D', 3.1, { mat: METAL, decks: [21, 3.2] })),
   // ---- Civic Center and Mid-Market
   at(196, 2913, '1455 Market Street', OFFICE_PRECAST, fields('DAD3C8', 12.0, 1.2, 0.35, 1.7, 2.1, 0.06, 4.4, { sash: '3A3C3E' })),
   at(216, 2852, 'NEMA', TOWER_NEW, holes('D6D8D8', 1.8, 2.1, 0.6, 3.0, { mat: METAL, sash: '5A666C' })),
@@ -194,12 +198,14 @@ export function topped(S, [u0, v0, u1, v1], l, highest, put) {
   }
   if (l.flat && highest) S = { ...S, roof: S.roof.map(q => q.h === undefined || q.h < l.flat ? { h: l.flat } : q) };
   if (l.ends && highest) { const [w, y] = l.ends, along = u1 - u0 > v1 - v0; for (const s of [0, 1]) S = along ? placed(S, s ? u1 - w : u0 - 0.5, v0 - 0.5, s ? u1 + 0.5 : u0 + w, v1 + 0.5, { h: y }) : placed(S, u0 - 0.5, s ? v1 - w : v0 - 0.5, u1 + 0.5, s ? v1 + 0.5 : v0 + w, { h: y }); }
+  if (l.slot && highest) { const [a, b] = l.masts.map(m => put(m[0], m[1])), r = l.masts[0][2][0][0]; if (a && b) S = Math.abs(a[0] - b[0]) > Math.abs(a[1] - b[1]) ? placed(S, Math.min(a[0], b[0]) + r, v0 - 0.5, Math.max(a[0], b[0]) - r, v1 + 0.5, { h: l.slot }) : placed(S, u0 - 0.5, Math.min(a[1], b[1]) + r, u1 + 0.5, Math.max(a[1], b[1]) - r, { h: l.slot }); }
+  for (const [x, z, steps] of highest && l.masts || []) { const q = put(x, z); if (q) for (const [half, y] of steps) S = placed(S, q[0] - half, q[1] - half, q[0] + half, q[1] + half, { h: y }); }
   for (const [x, z, half, y0, y1] of highest && l.needles || []) { const q = put(x, z); if (q && q[0] > u0 + half && q[0] < u1 - half && q[1] > v0 + half && q[1] < v1 - half) S = placed(S, q[0] - half, q[1] - half, q[0] + half, q[1] + half, spike(...q, half, y0, y1)); }
   return S;
 }
 export function dressed(st, W, l) {
   const wall = hex(l.wall), mat = l.mat ?? CONCRETE, side = l.side ? hex(l.side) : wall;
   Object.assign(st, { wallMat: mat, wallCol: wall, sideMat: mat, sideCol: side, baseMat: l.base ? STONE : mat, baseCol: l.base ? hex(l.base) : wall, trimCol: wall, board: 1, upper: null, bays: 0, bay: null, half: null, big: null, gable: null, pent: null, crest: null, arch: null, tiers: null, quoin: null, frieze: null, lines: null, chim: null, shut: null, iron: null, sign: null, pair: false, group: 0, escape: false, belt: false,
-    balcony: l.balcony ?? null, fins: l.fins ? hex(l.fins) : null, glazed: !!l.glazed, round: !l.side, grid: l.P ? { P: l.P, w: l.pw, d: l.pd, ...(l.over ? { over: 1 } : {}) } : null, pierCol: wall, spandrel: l.dark ? { col: hex(l.dark) } : null, winW: l.w, winH: l.h, sillH: l.sill, gap: l.gap, fh: l.fh, op: 'fx', cornice: l.cornice ?? 'coping', parapet: l.parapet ?? 1.2, blind: l.blind ?? 0, brace: l.brace ? { ...l.brace, col: hex(l.brace.col) } : null });
+    balcony: l.balcony ?? null, fins: l.fins ? hex(l.fins) : null, glazed: !!l.glazed, round: !l.side, grid: l.P ? { P: l.P, w: l.pw, d: l.pd, ...(l.over ? { over: 1 } : {}) } : null, pierCol: wall, spandrel: l.dark ? { col: hex(l.dark) } : null, winW: l.w, winH: l.h, sillH: l.sill, gap: l.gap, fh: l.fh, op: 'fx', cornice: l.cornice ?? 'coping', parapet: l.parapet ?? 1.2, blind: l.blind ?? 0, edge: l.edge ? 1 : 0, belts: l.belts ?? 0, decks: l.decks ? { P: l.decks[0], w: l.decks[1] } : null, slabCol: l.decks ? [206, 208, 204] : undefined, railCol: l.decks ? [152, 158, 160] : undefined, brace: l.brace ? { ...l.brace, col: hex(l.brace.col) } : null });
   Object.assign(W, { depth: l.depth ?? 0.14, trim: 0, head: 0, sill: false, nx: 1, ny: 1, lx: 1, ly: 1, mull: l.gap < 0.2 && l.w < 3 ? l.w : 9, revealMat: mat, revealCol: wall, trimCol: wall, sashCol: st.sash = hex(l.sash ?? '3A3D40') });
 }

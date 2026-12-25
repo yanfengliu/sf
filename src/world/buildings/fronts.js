@@ -1,7 +1,7 @@
 // What the known kinds of house (types.js) wear on their street side beyond walls and windows: outside stairs and porches, crests on the parapet, strips of roof before it, piers and panels, shutters, a hotel's sign.
 // Every part exists at the three levels with the same outline, only the small things drop out. K: { g, st, lod, sd }. F: a wall (geo.js) with s along it, y up and d outwards.
 import { Face, MAT, bar, clamp, sweep } from './geo.js';
-import { archBand, archFill, riseOf, shade } from './parts.js';
+import { archBand, archFill, balcony, riseOf, shade } from './parts.js';
 import { column } from './type/text.js';
 
 const xz = (F, s, d) => { const q = F.p(s, 0, d); return [q[0], q[2]]; };
@@ -96,6 +96,12 @@ export function spandrels(K, F, hs, floors, winH) { const { g, st, sd } = K; g.p
 export function quoins(K, F, a, b, y0, y1) { const { g, st, lod, sd } = K, H = 0.32, n = Math.floor((y1 - y0) / H); g.pen(MAT.TRIM, shade(st.trimCol, 0.97), sd, 0); if (lod > 1) { for (const [p, q] of [[a, a + 0.26], [b - 0.26, b]]) F.front(p, q, y0, y0 + n * H, 0.02); return; } for (let i = 0; i < n; i++) { const w = i % 2 ? 0.22 : 0.36; for (const [p, q] of [[a, a + w], [b - w, b]]) F.box(p, q, y0 + i * H + 0.012, y0 + (i + 1) * H - 0.012, 0, 0.028, lod ? 'F' : 'FLRTB'); } }
 // Piers from storey to storey. xs: where they stand; up: how far they rise over the top
 export function piers(K, F, xs, y0, top, G, col, mat) { const { g, sd, lod } = K; g.pen(mat, col, sd, 1); for (const s of xs) { const a = Math.max(0, s - G.w / 2), b = Math.min(F.L, s + G.w / 2); if (b - a < 0.05) continue; F.box(a, b, y0, top(s) + (G.up ?? 0) - (G.up ? 0 : 0.02), 0, G.d, G.up ? 'FLRT' : 'FLR'); if (G.up) { const B = new Face(g, xz(F, b, -0.22), xz(F, a, -0.22)); B.front(0, B.L, top(s) - 0.1, top(s) + G.up, 0); if (lod < 2) for (const [q, k] of [[a, -1], [b, 1]]) cheek(F, q, [[-0.22, top(s)], [0, top(s)], [0, top(s) + G.up], [-0.22, top(s) + G.up]], k); } } }
+// On a tower: balconies above each other in columns, and a broad light line every so many storeys. ../town/material.js draws the same from afar.
+export function decked(K, F, y0, top, floors, nf, det) {
+  const { g, st, sd } = K, L = F.L, hi = Math.min(top(0.05), top(L - 0.05)), at = k => floors[8 + k]; if (hi - y0 < 20) return;
+  if (st.belts) { g.pen(MAT.TRIM, st.sash, sd, 0); for (let k = st.belts; k < nf; k += st.belts) if (at(k) > y0 + 0.5 && at(k) < hi - 1) F.box(0, L, at(k) - 0.3, at(k) + 0.3, 0, 0.3, 'FTB'); }
+  if (!st.decks || L < st.decks.w + 2.4) return; const { P, w } = st.decks, n = Math.max(1, Math.round(L / P)); for (let i = 0; i < n; i++) for (let k = 1; k < nf; k++) { const s = (i + 0.5) * L / n, y = at(k); if (y > y0 + 2.4 && y + 2.2 < hi) balcony(F, s - w / 2, s + w / 2, y + 0.02, 1.25, 'glass', st, det(y), 5); }
+}
 // Crossed braces before the glass (One Maritime Plaza): fields about B.w metres wide and H high, counted from y = G, each with both diagonals; B.t: how wide a brace is, B.d: how far it stands out.
 export function braces(K, F, y0, y1, G, H, B) {
   const { g, sd, lod } = K, k = Math.max(1, Math.round(F.L / B.w)), w = F.L / k, l = Math.hypot(w, H), hw = B.t / 2; g.pen(MAT.METAL, B.col, sd, 1);

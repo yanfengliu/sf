@@ -144,7 +144,7 @@ void main() {
     if (shop && cover == 5) { g.c = mix(g.c, vec3(0.30, 0.34, 0.32), 0.35) * (0.85 + 0.25 * sin(p.x * 180.0) * fine); g.on *= 0.4; }
     if (shop && cover == 4) { g.c = mix(g.c, vec3(0.34, 0.33, 0.30) * (0.8 + 0.3 * fract(p.x / 0.11)), 0.85); g.sun = 0.5; g.on *= 0.25; }
     if (shop && cover == 6) { g.c = mix(vec3(0.42, 0.34, 0.24), vec3(0.50, 0.49, 0.45), step(0.5, chance(seed, 9))) * (0.75 + 0.25 * n2); g.sun = 0.6; g.on = 0.0; }
-    float glass = inside * (1.0 - b), wob = seed * 40.0 + step(0.0, p.y) * 3.0, veil = sat(g.sun * 1.3 - 0.026); bool office = !shop && room > 5, on = uNight > 0.0 && g.on > 0.0, paper = shop && cover > 6; if (coat && !on) g.c = mix(coated(trim), vec3(0.24), 0.5 * veil); c = mix(trim, mix(g.c, sash * mix(0.35, 1.0, lit), b), inside);
+    float glass = inside * (1.0 - b), wob = seed * 40.0 + step(0.0, p.y) * 3.0, veil = sat(g.sun * 1.3 - 0.026); bool office = !shop && room > 5, on = uNight > 0.0 && g.on > 0.0, paper = shop && cover > 6; if (coat && !on) g.c = mix(coated(trim) * sheen(vWorld, N), vec3(0.24), 0.5 * veil); c = mix(trim, mix(g.c, sash * mix(0.35, 1.0, lit), b), inside);
     if (glass > 0.5) { tl = (vec2(h1(wob), h1(wob + 1.0)) - 0.5) * 0.014 + (vec2(vnoise(p * 2.3 + wob), vnoise(p * 2.3 - wob)) - 0.5) * 0.012; vec3 l = shop ? lampS : office ? OFFICELAMP : lampOf(chance(seed, 5)); float k = most(l); // after dark the lamps inside show
       rough = paper ? 0.9 : 0.035; flag = paper || on ? 0.0 : ${FLAG.GLASS}.0; aux = on ? uNight * g.on * k * (shop ? ${LAMP_SHOP} : office ? ${LAMP_OFFICE} : ${LAMP_HOME}) : paper ? 0.0 : mix(1.0, g.sun * lit, glass); if (on) c = min(c * l / k, vec3(0.95)); if (coat) { if (on) aux *= 0.75; else metal = mix(0.85, 0.6, veil); } }
   }
@@ -159,7 +159,7 @@ void main() {
   }
   if (m == NEON) aux = mix(0.4, ${LAMP_NEON}, uNight);
   if (m == PANE) { flag = ${FLAG.GLASS}.0; aux = 0.4; }
-  if (m == METAL && vS.z > 199.5) { vec2 q = floor(p / vec2(1.5, 2.0)) + seed * 40.0; c = min(coated(c) * 1.3, vec3(0.8)); metal = 0.6; rough = 0.07; flag = ${FLAG.GLASS}.0; aux = 1.0; tl = (vec2(h1(q.x * 3.1 + q.y * 7.7), h1(q.x * 5.3 + q.y * 1.9)) - 0.5) * 0.012; } // a skin of glass: the panels between its storeys are glass too, painted on the back
+  if (m == METAL && vS.z > 199.5) { vec2 q = floor(p / vec2(1.5, 2.0)) + seed * 40.0; bool line = vS.w > 0.5 && dither < rowOf(h.x + 0.11, 2.0 + (floor(vS.w + 0.5) * 256.0 + floor(vS.y + 0.5)) / 21845.0, 0.0, 0.22, px.y); c = line ? EDGE : min(coated(c) * 1.3 * sheen(vWorld, N), vec3(0.8)); metal = line ? 0.0 : 0.6; rough = line ? 0.5 : 0.07; flag = line ? 0.0 : ${FLAG.GLASS}.0; aux = line ? 0.0 : 1.0; tl = (vec2(h1(q.x * 3.1 + q.y * 7.7), h1(q.x * 5.3 + q.y * 1.9)) - 0.5) * 0.012; } // a skin of glass: the panels between its storeys are glass too, painted on the back
   if (m == LAMP) { aux = uNight * ${LAMP_BULB}; c *= mix(vec3(1.0), vec3(1.30, 0.86, 0.45), uNight); } // a warm bulb, 2700 kelvin beside the paint of its shade
   if (m == SHOP) { // a whole front drawn flat: base, glass, door, transom
     int w = int(vS.w + 0.5), sort = kind & 15; bool band_ = (w & 8) != 0; float y = p.y + h.y, dx = (float(kind >> 4) / 15.0 * 2.0 - 1.0) * h.x, dw = h.x > 4.0 ? 0.9 : 0.5, tr = band_ ? min(2.0 * h.y - 0.5, 2.55) : 2.0 * h.y - 0.06, door = band(abs(p.x - dx), -1.0, dw, px.x) * band(y, -2.0, 2.2, px.y), low = band(y, -9.0, 0.52, px.y) * (1.0 - door), P = 2.0 * h.x / max(1.0, floor(2.0 * h.x / 1.6 + 0.5)), x = mod(p.x + h.x, P), z = mod(p.x + h.x, 0.42);
