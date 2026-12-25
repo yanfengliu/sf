@@ -2,24 +2,24 @@
 
 Kept by the lead, looked over at least every two hours. Your row is printed at the top of `node tools/own.mjs mine <role>`. Something wrong or missing in it? `node tools/own.mjs ask <you> lead "..."`.
 
-Updated 25 December 2026, 00:05. Published at 19:30: everything up to cf143bf. **Goes out next, all in one piece, as soon as the run over the whole city is through (about 45 minutes from 23:56) and has been looked at:** the new ground of the whole city (streets on two levels, stairs that end at the roadway, streets that were never built off the map, red bus lanes, wet sand on Ocean Beach), 613,000 trees clear of walls, wires, lamps and cars, parked cars and poles that stand on their bridges, the tunnels, the first area's houses and the skyline (f46c215), Auditorium, Asian Art Museum, Palace of Fine Arts, de Young, Oracle Park, Fort Point, Cliff House, Castro Theatre, ten fronts on Stockton Street, and rooms one can walk into on Russian Hill (a7d07c7).
+Updated 25 December 2026, 01:10. Published at 19:30 on the 24th: everything up to cf143bf. **Goes out next, all in one piece, as soon as the run over the whole city is through (the sheets are being laid, then cars, things, crowns, yards and checks; about 02:00) and has been looked at:** the new ground of the whole city (streets on two levels, stairs that end at the roadway, no streets that were never built), trees clear of walls, wires and cars, rooms on Russian Hill, the panel's homes, jobs, days and drivers, buses with riders, the streetcars' cuts, surf at Ocean Beach, the skyline, and all landmarks committed by then. Nothing is held back.
 
-**Usage: 53 % of the week was gone at 22:03 on 24 December; it resets on 29 December, 18:00.** So: few pictures and those as contact sheets, short logs, no helpers you can do without, and stop when your list below is done.
+**Usage: 61 % of the week was gone at 01:03 on 25 December (about 2 % an hour); it resets on 29 December, 18:00.** So: few pictures and those as contact sheets, short logs, no helpers you can do without, and stop when your list below is done.
 
-**What the owner has asked for last, so it goes before everything else:** (1) a click on any person or car opens a panel with Follow, Home, Work, Driver, Destination: Home, Work and Destination still wait for life; (2) walking into houses and seeing their rooms; (3) no stairs on roadways, no streets that were never built; (4) no trees in walls, wires, lamps or cars.
+**What the owner has asked for last, so it goes before everything else:** (1) a click on any person or car opens a panel with Follow, Home, Work, Driver, Destination: done by life (f3d34d3), goes out with the next publish; (2) walking into houses and seeing their rooms: Russian Hill goes out now, the rest of the city is the next job of interiors; (3) no stairs on roadways, no streets that were never built; (4) trees clear of buildings and everything else.
 
 | Role | Now | Then | Waits for | Others wait for |
 | --- | --- | --- | --- | --- |
-| life | homes, jobs, days, destinations, owners of parked cars for the panel (396, 405); the table of homes with rooms is there (495) | buses and streetcars with riders (bus40, trolley40, bus60, trolley60, lrv, pcc, milan are committed; the California car once its tracks are laid) | new footways and lanes: I tell you when the run is released | the panel's buttons |
-| interiors | Russian Hill is ready (a7d07c7) and wired into the page | the rest of the city | nothing | the owner |
+| life | streetcars and light rail on the mapped tracks (their cuts stand: 504), then the cable cars (511) | tints of clothes so that nobody looks like somebody else's twin; the Saturday; a car that hangs tilted at the south mouth of the Stockton Tunnel (512 ff.) | the new ground: I tell you when it is released; then lanes and footways anew, also in tunnels | the owner |
+| interiors | the rest of the city | | the new ground for doors that open on steps | the owner |
 | buildings | the skyline is ready (f46c215) | towers of Rincon Hill and Transbay | nothing | nobody |
 | freeways | cuts of the streetcars (484, 485) | one more bake after the new ground is released | the ground of the lead | the sea's cut-outs |
-| region:north-beach | the open houses | lower Filbert Steps, then done | nothing | |
+| region:north-beach | the lower Filbert Steps are ready (b2b4d5f), the Embarcadero's palms too (4841e38); done after what you have in hand | | my bake of trees, things and parked cars | |
 | region:soma, region:civic-center | Oracle Park and Asian Art Museum are ready | Hallidie Plaza, then done | nothing | |
-| region:presidio, region:richmond, region:marina | Cliff House and Fort Point are ready | Round House, café and Welcome Center at the toll plaza, Legion of Honor, then done | nothing | |
-| region:golden-gate-park, region:castro, region:mission | de Young and Castro Theatre are ready | Mission Dolores, then done | round openings (430), grass on squares laid by hand (408) | |
+| region:presidio, region:richmond, region:marina | Legion of Honor is ready (ef6727c) | Round House, café and Welcome Center at the toll plaza, then done | nothing | |
+| region:golden-gate-park, region:castro, region:mission | finished: de Young, Castro Theatre, Mission Dolores | | my bake | |
 | data | finished | keeps the sets, answers questions | | |
-| lead | the run over the whole city: ground, trees, cars, things, yards; rooms into the page | publish; then the panel's Home and Work, buses and streetcars, dogs (395), work vehicles and cycles, bodies and ages | | everybody who places things |
+| lead | the run over the whole city; publish | wild ground (dune grass, golden hills, scrub instead of mown lawn), a fresh critic's look at everything and a second pass, dogs (395), work vehicles and cycles, bodies and ages, the film | | everybody who places things |
 
 **The ground will change once more in the whole city** (curbs, sidewalks, steps, walls between two levels of a street, trees moved or trimmed). It comes as one piece; I say so here and as news. Until then report wrong places as a wish to `streets`, please don't patch them in a region's files. After it life bakes footways and lanes again, and interiors and regions look at what stands near a curb.
 
