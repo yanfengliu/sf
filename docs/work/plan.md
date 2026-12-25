@@ -31,3 +31,11 @@ Still to do, in this order:
 3. Corona Heights: hard edges between green and brown patches.
 4. The same colours for the slopes beside freeways (`src/world/freeways/parts.js`, the freeways session's file: a wish).
 5. Look at Golden Gate Park's rough ground, McLaren Park and the Presidio's bluffs.
+
+## Walls behind the sidewalk (25 December)
+
+- Found at Filbert (-1777,464), sheet H4: the survey jumps from 25.1 to 28.1 m within two metres behind the sidewalk, a retaining wall in reality; ours is a smooth hump of lawn and concrete slabs.
+- Cause: `tools/bake/sheet-ground.mjs` ("walls behind the sidewalk") measures the step only at the points of a lot line, and a lot line has points only at its corners. Along a straight front of 100 m nobody looks.
+- Cure: walk along every lot line metre by metre, make runs where the ground behind stands 0.45 m or more above (or below) the sidewalk and no house stands on the line, and hand them to the page as `LINE.WALL` like the walls of `stands.mjs` (foot, ground above, top), so the ground is level up to the wall on both sides.
+- Doors behind such a wall need a way through it: an opening with steps.
+- Afterwards: things, trees (seat, clear, check), wires, life's doors and footways, then publish.

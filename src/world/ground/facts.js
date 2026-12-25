@@ -15,6 +15,7 @@ export const RAIL = { CABLE: 0, TRAM: 1 };
 // The points of line after line. f(points, i) gets [[x, z], …].
 export function lines(P, N, f) { let o = 0; for (let i = 0; i < N.length; i++) { const p = new Array(N[i]); for (let k = 0; k < N[i]; k++, o += 2) p[k] = [P[o], P[o + 1]]; f(p, i); } }
 export const turnOf = a => a / 4096 * 2 * Math.PI; // angles are stored in 4096ths of a turn, 0 = east, a quarter = south
+export const WALLS = { CONCRETE: 0, STUCCO: 1, BRICK: 2, STONE: 3, BLOCK: 4, BOARDS: 5 }; // what a lot's wall behind the sidewalk is made of. For lines of kind WALL `lh` says this for the stretch after each point: kind + 8 x which of its colours, 0 where nobody knows
 export const PAINTED = { red: 1, yellow: 2, white: 3, blue: 4, green: 5 };
 export const FLAG = { CONCRETE: 1, BARE: 2, SLIM: 4 /* a busway beside lanes for cars, without a curb between them: only as wide as its lanes */ }, TRACK = { NONE: 0, TWO: 1, ONE: 2 }; // of a street: poured of concrete; without any paint. Cable car tracks in it
 export const WAY = 9; // numbers per street in wa: lanes, one-way (1 along, 2 against), how busy (0 to 2), half widths right and left in decimetres, tone (128 = average asphalt), flags, tracks, their middle right of the centre line in 5 cm steps + 128

@@ -9,9 +9,11 @@ export class Lay {
   // The triangle over a place, highest first; -1 if there is none. this.y and this.k: height and kind there.
   find(x, z, ok = null) {
     const { P, I, K, x0, z0, cell, W, H, first, list } = this, i = Math.floor((x - x0) / cell), k = Math.floor((z - z0) / cell); if (i < 0 || k < 0 || i >= W || k >= H) return -1; let best = -1, top = -1e9;
-    for (let e = first[k * W + i]; e < first[k * W + i + 1]; e++) { const t = list[e]; if (ok && !ok(K[t])) continue; const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, cx = P[c], cz = P[c + 2], w = (P[b + 2] - cz) * (P[a] - cx) + (cx - P[b]) * (P[a + 2] - cz); if (w > -1e-9 && w < 1e-9) continue; const u = ((P[b + 2] - cz) * (x - cx) + (cx - P[b]) * (z - cz)) / w, v = ((cz - P[a + 2]) * (x - cx) + (P[a] - cx) * (z - cz)) / w; if (u < -1e-5 || v < -1e-5 || u + v > 1.00001) continue; const y = u * P[a + 1] + v * P[b + 1] + (1 - u - v) * P[c + 1]; if (y > top) { top = y; best = t; } }
+    for (let e = first[k * W + i]; e < first[k * W + i + 1]; e++) { const t = list[e]; if (ok && !ok(K[t])) continue; const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, cx = P[c], cz = P[c + 2], w = (P[b + 2] - cz) * (P[a] - cx) + (cx - P[b]) * (P[a + 2] - cz); if (w > -1e-9 && w < 1e-9) continue; const u = ((P[b + 2] - cz) * (x - cx) + (cx - P[b]) * (z - cz)) / w, v = ((cz - P[a + 2]) * (x - cx) + (P[a] - cx) * (z - cz)) / w; if (u < -1e-5 || v < -1e-5 || u + v > 1.00001) continue; const y = u * P[a + 1] + v * P[b + 1] + (1 - u - v) * P[c + 1]; if (y > top) { top = y; best = t; this.u = u; this.v = v; } }
     if (best >= 0) { this.y = top; this.k = K[best]; } return best;
   }
+  // How level the ground is there (the y of its smoothed normal), for the triangle find() has just answered; -1 if nobody knows.
+  level(t) { const { N, I } = this, c = I[t * 3 + 2]; return !N || c >= N.length ? -1 : (N[I[t * 3]] * this.u + N[I[t * 3 + 1]] * this.v + N[c] * (1 - this.u - this.v)) / 127; }
   at(x, z) { return this.find(x, z) < 0 ? null : this.y; }
   kind(x, z) { return this.find(x, z) < 0 ? 255 : this.k; }
   // poly: convex, [[x, z, u, v], …]. emit(piece as [[x, y, z, u, v], …], nx, nz) for the part over each triangle whose kind `ok` accepts; the normal is (nx, 1, nz).
