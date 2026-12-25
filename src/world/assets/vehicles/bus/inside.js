@@ -13,8 +13,8 @@ const FL = Y.floor, DK = Y.deck, quad = (b, p, n) => { const id = p.map(q => b.v
 const flatOn = (b, p, n) => { const id = p.map(q => b.v(...q, ...n)); for (let i = 1; i < id.length - 1; i++) face(b, id[0], id[i], id[i + 1]); };
 
 // ---------------------------------------------------------------- light, baked into the brightness: how much of the window bands a surface sees, and how much it gets from the two strips of lamps under the ceiling
-export function bake(b, v0, plan, dim = 1) {
-  const { P, N, S, M } = b, mid = plan.mid, base = z => plan.steps ? z > 2.4 ? DK : FL : mid && z > mid.z ? z < mid.box[1] ? mid.front : mid.back : FL, LO = 1.28, HI = 2.32, LX = 1.03, LY = 2.42; for (let i = v0; i < b.nv; i++) {
+export function bake(b, v0, plan, dim = 1, Q = {}) { // Q: other heights of the windows, places of the lamps, floors
+  const { P, N, S, M } = b, mid = plan.mid, { base = z => plan.steps ? z > 2.4 ? DK : FL : mid && z > mid.z ? z < mid.box[1] ? mid.front : mid.back : FL, LO = 1.28, HI = 2.32, LX = 1.03, LY = 2.42 } = Q; for (let i = v0; i < b.nv; i++) {
     if (!ROOMS.has(M[i])) continue; const k = i * 3, x = P[k], y = P[k + 1], l = Math.hypot(N[k], N[k + 1], N[k + 2]) || 1, nx = N[k] / l, ny = N[k + 1] / l, nz = Math.abs(N[k + 2] / l); let e = 0, h = 0;
     for (const s of [1, -1]) {
       const d = Math.max(0.05, IN - s * x), a = Math.atan2(LO - y, d), c = Math.atan2(HI - y, d); e += Math.max(0, 0.5 * (s * (Math.sin(c) - Math.sin(a)) * nx + (Math.cos(a) - Math.cos(c)) * ny)) + nz * (c - a) / (2 * Math.PI);

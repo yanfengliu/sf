@@ -5,6 +5,9 @@ import { L } from './look.js';
 
 export const WHEEL = { front: 1.103, rear: 1.146, twin: 0.335 }; // x of the middle of the tyre; twin: distance to the inner one
 const TWO = Math.PI * 2;
+// What differs between vehicles: half the section of the tyre [x, radius] from the rim to the tread, surfaces of the rim in front and behind, nuts, and whether orange tags show if a nut turns.
+const MUNI = { tyre: [[0.1245, 0.3005], [0.148, 0.405], [0.1335, 0.477], [0.108, 0.490]], rim: L.polish, dish: L.dish, nut: L.nut, hub: L.hub, tags: true };
+export const COACH = { tyre: [[0.1265, 0.3005], [0.155, 0.412], [0.140, 0.500], [0.113, 0.514]], rim: L.polish, dish: L.dish, nut: L.steel, hub: L.polish2, tags: false }, RED = { ...COACH, rim: L.redW, dish: L.redWD, nut: L.nut, hub: L.silverW };
 // The disc: x over radius, seen from its front; `t` its thickness.
 const DISC = [[0.140, 0.183], [0.190, 0.183], [0.203, 0.174], [0.272, 0.094]], discX = r => { let i = 0; while (i < DISC.length - 2 && r > DISC[i + 1][0]) i++; const [a, b] = [DISC[i], DISC[i + 1]]; return a[1] + (b[1] - a[1]) * clamp((r - a[0]) / (b[0] - a[0])); };
 const HOLES = 10, HR = 0.2395;
@@ -22,24 +25,24 @@ function nuts(b, s, x, h, m, seg, tags) {
     if (tags) { b.use(L.tag); const g = i % 2 ? 1 : -1, ty = -Math.sin(w) * g, tz = Math.cos(w) * g, ry = Math.cos(w), rz = Math.sin(w), P = [[0.050, 0], [0.012, 0.0255], [-0.019, 0.018], [-0.0265, 0], [-0.019, -0.018], [0.012, -0.0255]].map(([u, v]) => b.v(x + s * h * 0.42, y + ty * u + ry * v, z + tz * u + rz * v, s, 0, 0)); for (let j = 1; j < 5; j++) face(b, P[0], P[j], P[j + 1]); } }
 }
 // From twenty-five metres on: the ten openings are a dark ring, the nuts a band of colour.
-function middle(at, b) {
-  at([[-0.1245, 0.3005], [-0.148, 0.405], [-0.112, 0.490], [0.112, 0.490], [0.148, 0.405], [0.1245, 0.3005]], L.tyre, 14, [L.tyreD, L.tyre, L.tyre, L.tyre, L.tyre, L.tyreD]); const o = discX(0.262), i = discX(0.218);
-  at([[0.1255, 0.2965], [0.094, 0.272], [o, 0.262]], L.polish); at([[o, 0.262], [i, 0.218]], L.wheelHole); at([[i, 0.218], [0.183, 0.190], [0.183, 0.1405]], L.polish); at([[0.183, 0.1405], [0.125, 0.122], [0.141, 0.085], [0.141, 0]], L.hub, 8); at([[0.205, 0.180], [0.205, 0.155]], L.tag2, 8);
-  at([[-0.094, 0.272], [-0.1255, 0.2965]], L.polish); at([[0.085, 0.262], [-0.094, 0.272]], L.dish); at([[0.160, 0.190], [0.085, 0.262]], L.wheelHole, 10); at([[0.045, 0], [0.045, 0.128], [0.160, 0.190]], L.hubR, 8); return b;
+function middle(at, b, st) {
+  const [T0, T1, , T3] = st.tyre; at([[-T0[0], T0[1]], [-T1[0], T1[1]], [-T3[0] - 0.004, T3[1]], [T3[0] + 0.004, T3[1]], T1, T0], L.tyre, 14, [L.tyreD, L.tyre, L.tyre, L.tyre, L.tyre, L.tyreD]); const o = discX(0.262), i = discX(0.218);
+  at([[0.1255, 0.2965], [0.094, 0.272], [o, 0.262]], st.rim); at([[o, 0.262], [i, 0.218]], L.wheelHole); at([[i, 0.218], [0.183, 0.190], [0.183, 0.1405]], st.rim); at([[0.183, 0.1405], [0.125, 0.122], [0.141, 0.085], [0.141, 0]], st.hub, 8); at([[0.205, 0.180], [0.205, 0.155]], st.tags ? L.tag2 : st.nut, 8);
+  at([[-0.094, 0.272], [-0.1255, 0.2965]], st.rim); at([[0.085, 0.262], [-0.094, 0.272]], st.dish); at([[0.160, 0.190], [0.085, 0.262]], L.wheelHole, 10); at([[0.045, 0], [0.045, 0.128], [0.160, 0.190]], L.hubR, 8); return b;
 }
-export function wheel(lod, slim) {
+export function wheel(lod, slim, st = MUNI) {
   if (lod === 3) return null; const b = new Buf(2048, 6144), seg = [[29, 30, 24][slim], 14, 9][lod], rim = [32, 32, 28][slim], at = (P, m, n = seg, mats = null) => { b.use(m); spin(b, P, n, { mats }); }, back = P => P.slice().reverse().map(([x, r]) => [-x, r]);
-  if (lod === 2) { at([[-0.130, 0.300], [-0.112, 0.490], [0.112, 0.490], [0.130, 0.300]], L.tyre); at([[0.130, 0.300], [0.172, 0.18], [0.150, 0]], L.wheelFar, 7); at([[0.05, 0], [-0.128, 0.300]], L.wheelFarR, 7); return b; }
-  if (lod) return middle(at, b);
-  at([[-0.1245, 0.3005], [-0.148, 0.405], [-0.1335, 0.477], [-0.108, 0.490], [0.108, 0.490], [0.1335, 0.477], [0.148, 0.405], [0.1245, 0.3005]], L.tyre, seg, [L.tyreD, L.tyre, L.tyre, L.tyre, L.tyre, L.tyre, L.tyre, L.tyreD]);
-  at([[0.1215, 0.3020], [0.1258, 0.2945], [0.094, 0.2720]], L.polish, rim);
+  const red = st.rim !== L.polish; if (lod === 2) { const R = st.tyre[3]; at([[-0.130, 0.300], [-R[0] - 0.004, R[1]], [R[0] + 0.004, R[1]], [0.130, 0.300]], L.tyre); at([[0.130, 0.300], [0.172, 0.18], [0.150, 0]], red ? st.rim : L.wheelFar, 7); at([[0.05, 0], [-0.128, 0.300]], red ? st.dish : L.wheelFarR, 7); return b; }
+  if (lod) return middle(at, b, st);
+  at([...st.tyre.map(([x, r]) => [-x, r]), ...st.tyre.slice().reverse()], L.tyre, seg, [L.tyreD, L.tyre, L.tyre, L.tyre, L.tyre, L.tyre, L.tyre, L.tyreD]);
+  at([[0.1215, 0.3020], [0.1258, 0.2945], [0.094, 0.2720]], st.rim, rim);
   // front face: dome, flat ring with the nuts, bore with the end of the axle
-  cone(b, 1, 0.203, 0.272, L.polish, 0); at([[0.174, 0.203], [0.183, 0.190], [0.183, 0.1405], [0.150, 0.1385]], L.polish, slim ? 14 : 16); at([[0.149, 0.1475], [0.112, 0.128], [0.112, 0.096], [0.142, 0.090], [0.143, 0]], L.hub, slim ? 10 : 12); nuts(b, 1, 0.183, 0.034, L.nut, 5, true);
+  cone(b, 1, 0.203, 0.272, st.rim, 0); at([[0.174, 0.203], [0.183, 0.190], [0.183, 0.1405], [0.150, 0.1385]], st.rim, slim ? 14 : 16); at([[0.149, 0.1475], [0.112, 0.128], [0.112, 0.096], [0.142, 0.090], [0.143, 0]], st.hub, slim ? 10 : 12); nuts(b, 1, 0.183, 0.034, st.nut, 5, st.tags);
   for (let i = 0; i < 8 && !slim; i++) { const w = i / 8 * TWO; b.use(L.steel); spin(b, [[0.112, 0.0105], [0.123, 0]], 5, { y: Math.cos(w) * 0.111, z: Math.sin(w) * 0.111 }); }
   // seen from behind: rim, barrel with its step, back of the disc, the rear axle's flange
-  at([[-0.1035, 0.2790], [-0.1255, 0.2935], [-0.1215, 0.3020]], L.polish, rim); at([[0.071, 0.2660], [-0.0305, 0.2630], [-0.1025, 0.2762], [-0.1035, 0.2795]], L.dish, slim ? 16 : 18); cone(b, -1, 0.203, 0.266, L.dish, -0.030); at([[0.166, 0.140], [0.166, 0.196], [0.144, 0.203]], L.dish, 14); at([[0.043, 0], [0.043, 0.115], [0.166, 0.140]], L.hubR, 12); nuts(b, -1, 0.166, 0.034, L.nut, 4, true);
+  at([[-0.1035, 0.2790], [-0.1255, 0.2935], [-0.1215, 0.3020]], st.rim, rim); at([[0.071, 0.2660], [-0.0305, 0.2630], [-0.1025, 0.2762], [-0.1035, 0.2795]], st.dish, slim ? 16 : 18); cone(b, -1, 0.203, 0.266, st.dish, -0.030); at([[0.166, 0.140], [0.166, 0.196], [0.144, 0.203]], st.dish, 14); at([[0.043, 0], [0.043, 0.115], [0.166, 0.140]], L.hubR, 12); nuts(b, -1, 0.166, 0.034, st.nut, 4, st.tags);
   at([[discX(0.268) - 0.015, 0.268], [discX(0.206) - 0.015, 0.206]], L.dark, slim ? 13 : 16); // dark behind the openings, inside the thickness of the disc
   return b;
 }
 // Inner tyre of the twins: stands still in the body, nobody sees it turn.
-export function twin(b, sg, z, y, lod) { b.use(L.tyre); const n = lod ? 8 : b.slim ? 11 : 14, x = sg * (WHEEL.rear - WHEEL.twin); spin(b, [[-0.148, 0.40], [-0.115, 0.490], [0.115, 0.490], [0.148, 0.40]].slice(...(sg > 0 ? [0, 3] : [1])), n, { x, y, z }); }
+export function twin(b, sg, z, y, lod, X = WHEEL.rear, R = 0.490) { b.use(L.tyre); const n = lod ? 8 : b.slim ? 11 : 14, x = sg * (X - WHEEL.twin); spin(b, [[-0.148, 0.40], [-0.115, R], [0.115, R], [0.148, 0.40]].slice(...(sg > 0 ? [0, 3] : [1])), n, { x, y, z }); }

@@ -12,12 +12,14 @@ import { gear } from './bus/gear.js';
 import { inside, sideSigns } from './bus/inside.js';
 import { far } from './bus/far.js';
 import { pleat, wallEnd } from './bus/joint.js';
+import { coach, COACH } from './bus/coach/index.js';
 import { L } from './bus/look.js';
 import { KEY, W, H, cell, labels } from './bus/letters.js';
 import { decal } from '../../decals.js';
 
 // Each section is built in the frame of the 40-foot bus whose half it is and moves to its own place at the end (`shift`). `fold`: one pleat of the joint between them; whoever draws the bus sets `n` of them along the bend.
 export function build(name, lod) {
+  if (COACH[name]) { const sheet = lod > 2 ? null : decal(KEY, W, H); return coach(name, lod, k => sheet && cell(sheet, k, name), sheet ? labels(sheet, name, L) : []); }
   const plans = parts(name), T = plans.find(P => P.poleAt), pole = T ? new Buf(512, 1536) : null, l = Math.min(lod, 2), sheet = lod > 2 ? null : decal(KEY, W, H), at = k => cell(sheet, k, name); if (pole) poleMesh(pole, lod, T.rise);
   const sections = plans.map(q => {
     const P = { ...q }, b = lod > 2 ? new Buf(1024, 3072) : new Buf(lod ? 16384 : 98304, lod ? 65536 : 393216); b.slim = P.joins ? P.trolley ? 2 : 1 : 0; // how sparing with triangles

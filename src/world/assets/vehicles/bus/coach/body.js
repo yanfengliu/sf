@@ -1,5 +1,5 @@
 // Side walls of the high coach: skirt with its flaps, mouldings, the band of glass, flanges round the wheels.
-import { E, rect, poly, and, bool, ring, outline, lift, flatFill, dress, drawn, label, box, tube, face, range, mixd, clamp } from '../mesh.js';
+import { E, rect, poly, and, bool, ring, outline, lift, flatFill, dress, drawn, label, box, tube, face, range, wire, mixd, clamp } from '../mesh.js';
 import { L } from '../look.js';
 import { marker, dot } from '../roof.js';
 import { Y, HALF, wallC, pillar, PANES, LIFT, DOOR, JOINTS, END, ARCHES, PAINT, low } from './plan.js';
@@ -35,7 +35,7 @@ export function flange(b, sg, A, lod) {
 }
 // ---------------------------------------------------------------- bars along the wall: [[height above the wall, y, surface?], …] from bottom to top
 export const along = (b, sg, z0, z1, sec, m, { n = 1, caps = true, crease = 0.75 } = {}) => { b.use(m); drawn(b, sec.map(([h, y, mm]) => [wallC(y) + h, y, mm]), range(z0, z1, (z1 - z0) / n), { sg, crease, m, caps }); };
-const BELT = [[-0.001, 1.238], [0.006, 1.2405], [0.0100, 1.247], [0.0100, 1.262], [0.0045, 1.2665], [0.0045, 1.2715], [0.0100, 1.276], [0.0100, 1.290], [0.006, 1.2965], [-0.001, 1.299]], SILL = [[-0.001, 1.927, L.trim], [0.012, 1.930, L.plateG], [0.014, 1.936, L.trim], [0.014, 1.960, L.trim], [0.008, 1.966, L.trim], [0.008, 1.986, L.trim], [0.003, 1.996, L.seal], [-0.006, 2.001, L.seal]], DRIP = [[0.000, 2.934], [0.008, 2.939], [0.0095, 2.947], [0.0075, 3.008], [0.0105, 3.014], [0.0105, 3.030], [0.0055, 3.040], [-0.002, 3.043]];
+const BELT = [[-0.001, 1.238], [0.006, 1.2405], [0.0100, 1.247], [0.0100, 1.262], [0.0045, 1.2665], [0.0045, 1.2715], [0.0100, 1.276], [0.0100, 1.290], [0.006, 1.2965], [-0.001, 1.299]], SILL = [[-0.001, 1.927, L.trim], [0.012, 1.930, L.lipG], [0.014, 1.936, L.trim], [0.014, 1.960, L.trim], [0.008, 1.966, L.trim], [0.008, 1.986, L.trim], [0.003, 1.996, L.seal], [-0.006, 2.001, L.seal]], DRIP = [[0.000, 2.934], [0.008, 2.939], [0.0095, 2.947], [0.0075, 3.008], [0.0105, 3.014], [0.0105, 3.030], [0.0055, 3.040], [-0.002, 3.043]];
 const thin = S => [S[0], S[1], S.at(-2), S.at(-1)];
 const rubY = z => 0.553 + 0.0085 * z;
 // Rubber rail on the skirt, in pieces, with a dark clamp at every joint.
@@ -91,5 +91,5 @@ export function side(b, P, sg, lod) {
 // Two punched sheets in a frame: behind them the condenser of the air conditioning.
 function condenser(b, S, P, lod) {
   const z0 = -0.140, z1 = 1.140, y0 = 0.322, y1 = 1.118, m = L[PAINT[P.paint].skirt], F = [box4(z0, z1, y0, y1)], H = [rect(z0 + 0.035, z1 - 0.035, 0.752, 1.080, 0.006), rect(z0 + 0.035, z1 - 0.035, 0.352, 0.716, 0.006)]; let f = F; for (const c of H) f = bool(f, outline(c, 0, 1).map(p => [p[0], p[1], G]), 'sub'); b.use(m); const R = flatFill(b, S, f, 9, 9); if (!lod) dress(b, R, { [G]: [[0.001, -0.002, 0.7, 0.7, -1], [0.003, -0.012, 1, 0.2, L.dark]] });
-  for (const c of H) { const [a, d, e, g] = [c[0][0] - 0.004, c[1][0] + 0.004, c[0][1] - 0.004, c[2][1] + 0.004]; if (P.mesh && !lod) P.wire(b, lift(S, -0.010), a, d, e, g, P.mesh); else { b.use(L.mesh2); label(b, lift(S, -0.008), a, d, e, g, null); } }
+  for (const c of H) { const [a, d, e, g] = [c[0][0] - 0.004, c[1][0] + 0.004, c[0][1] - 0.004, c[2][1] + 0.004]; if (P.mesh && !lod) wire(b, lift(S, -0.010), a, d, e, g, P.mesh); else { b.use(L.mesh2); label(b, lift(S, -0.008), a, d, e, g, null); } }
 }

@@ -2,7 +2,7 @@
 
 Kept by the lead, looked over at least every two hours. Your row is printed at the top of `node tools/own.mjs mine <role>`. Something wrong or missing in it? `node tools/own.mjs ask <you> lead "..."`.
 
-Updated 25 December 2026, 09:00. **Published 07:45: `8db313d`. Being published now, everything up to this commit:** Pier 39 and Chase Center by hand, Battery Spencer on the Marin side, golden and olive hills, an evening sky with orange along the horizon, darker nights, one surface for each street (no more triangles in the asphalt), street trees instead of conifers on sidewalks, smoother first visit with rooms.
+Updated 25 December 2026, 09:00. **Published 08:58, everything up to `a3bfce6`:** Pier 39 and Chase Center by hand, Battery Spencer on the Marin side, golden and olive hills, an evening sky with orange along the horizon, darker nights, one surface for each street (no more triangles in the asphalt), street trees instead of conifers on sidewalks, smoother first visit with rooms.
 
 **The ground of the whole city is out.** Whoever stores places on it (life: footways, lanes, doors) bakes now. The next whole bake of the ground is this evening at the earliest; region ground files that change now go out with it.
 
