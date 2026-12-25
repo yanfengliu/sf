@@ -3,7 +3,7 @@
 import { assetMaterial } from '../assets.js';
 import { work } from '../load.js';
 import { whole } from '../flat.js';
-import { get, names, tris, pic, drawSheet } from './furniture/lib.js'; import { streetSign as sign, faceFor, faceOf } from './furniture/signs.js'; import { wires, lineWires, hung } from './furniture/poles.js'; import './furniture/kerb.js'; import { handrail, fence, laid } from './furniture/rails.js'; import { houseNumber as digits } from './furniture/walls.js'; import './furniture/roof.js'; import './furniture/city.js';
+import { get, names, tris, pic, drawSheet } from './furniture/lib.js'; import { streetSign as sign, faceFor, faceOf } from './furniture/signs.js'; import { wires, lineWires, hung } from './furniture/poles.js'; import './furniture/kerb.js'; import { handrail, fence, laid } from './furniture/rails.js'; import { houseNumber as digits } from './furniture/walls.js'; import './furniture/roof.js'; import './furniture/city.js'; import './furniture/cafe.js';
 
 export const finish = it => ({ ...it, lods: it.lods.map(l => ({ ...l, mat: assetMaterial({ instanced: true }) })) });
 /* furniture() -> { name: { lods: [{ geo, mat, far, glass, shadow }], height, radius, ... } }. Each item is built when it is first read, so reading only what a scene uses costs nothing extra.

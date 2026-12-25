@@ -131,4 +131,4 @@ def('newspaper', [8, 24, 60], k => { const q = k.q, L = 0.30, G = { color: '#c9c
   const T = 3.6, n = 58, m = n - 16, turn = (i0, i1, print) => { let lo = null; k.use(print ? { ...G, decal: pic('news_a') } : G); for (let i = i0; i <= i1; i++) { const t = i / n, a = t * T * TAU + 2.2, r = lerp(0.007, 0.0285, t) + 0.0005 * Math.sin(a * 3), y = Math.cos(a) * r * (0.90 - 0.1 * t) - 0.0035 * t, z = Math.sin(a) * r * 1.06, d = lerp(92, 201, t ** 0.8), e = 0.006 * Math.sin(i * 0.9) * (1 - t); if (!print) k.s.c = [d, d - 3, d - 14, 0]; const hi = [-1, 1].map(s => k.v(s * L / 2 + e, y, z, 0, Math.cos(a), Math.sin(a), s < 0 ? 0 : 1, 1 - (i - m) / 16)); if (lo) k.q4(lo[0], hi[0], hi[1], lo[1]); lo = hi; } };
   turn(0, m, false); turn(m, n, true); k.use({ color: '#b4552a', rough: 0.4 }).pipe(curve(t => { const a = t * TAU; return [0.012, Math.cos(a) * 0.0245 - 0.0028, Math.sin(a) * 0.0312]; }, 18), 0.0016, 4, { loop: true });
 }); }, { shadow: [true, false, false] });
-export { BLACK, DGREEN, TERRA, SOIL, spline };
+export { BLACK, DGREEN, TERRA, SOIL, spline, bed };

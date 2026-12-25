@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { frame, gMaterial } from '../../engine/materials.js';
 import { DRAW_ID, EXT, Group, aim, dataTexture, sees } from '../../engine/batch.js';
 import { AFAR } from '../../engine/afar.js'; import { COMMON, GAIN, SHLIGHT } from '../../engine/common.js'; import { ON_BAR, lampU } from '../../engine/lamps.near.js'; import { VIEW } from '../../engine/renderer.js'; import { AERIAL, SKY_SAMPLE } from '../../engine/sky.js';
-import { KINDS } from './kinds.js'; import { BOXES, FORM, STROKES, farOf, tables } from './shapes.js'; import { BAND, Near } from './near.js'; import { Wires } from './wires.js'; import { Signals } from './signals.js'; import { Plates } from './plates.js'; export { tell } from './say.js';
+import { KINDS } from './kinds.js'; import { BOXES, FORM, STROKES, dyes, farOf, tables } from './shapes.js'; import { BAND, Near } from './near.js'; import { Wires } from './wires.js'; import { Signals } from './signals.js'; import { Plates } from './plates.js'; export { tell } from './say.js';
 
 const CELL = 160, ACROSS = 96, SIZES = STROKES.length, WIDE = Math.tan(50 * Math.PI / 360), DITHER = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrameNo, vec2(0.06711056, 0.00583715))))';
 // Reads thing number k: place, turn, kind, and how far its detailed model has taken over (1: wholly). R: detailed up to here, seen up to here, height.
@@ -14,6 +14,7 @@ const READ = /* glsl */`
 uniform highp sampler2D tThing, tShape, tReach; uniform float uZoom;
 vec3 turned(vec3 p, vec2 r) { return vec3(p.x * r.x + p.z * r.y, p.y, -p.x * r.y + p.z * r.x); }
 void thing(out vec4 A, out vec4 B, out vec2 r, out vec4 R, out float d) { int k = int(drawn() & 0xFFFFFu) + gl_InstanceID; ivec2 q = ivec2((k & 2047) * 2, k >> 11); A = texelFetch(tThing, q, 0); B = texelFetch(tThing, q + ivec2(1, 0), 0); r = vec2(cos(A.w), sin(A.w)); R = texelFetch(tReach, ivec2(int(B.x), 0), 0); d = distance(A.xyz + vec3(0.0, R.z * 0.5, 0.0), uCam) * uZoom; }
+vec3 dye(float w) { vec3 c = floor(mod(w / vec3(65536.0, 256.0, 1.0), 256.0)) / 255.0; return c * c; } // the piece's own colour, packed by dyes() in shapes.js
 float shown(vec4 R, float d) { return R.x > 0.0 ? clamp((R.x - d) / (R.x * ${BAND}), 0.0, 1.0) : 0.0; }
 `;
 
@@ -34,7 +35,7 @@ void main() {
   vec3 s = mix(vec3(-1.0), vec3(1.0), greaterThan(eye, M.xyz)), n = side == 0 ? vec3(s.x, 0, 0) : side == 1 ? vec3(0, s.y, 0) : vec3(0, 0, s.z), u = side == 0 ? vec3(0, 0, -s.x) : side == 1 ? vec3(1, 0, 0) : vec3(s.z, 0, 0), v = side == 1 ? vec3(0, 0, -s.y) : vec3(0, 1, 0); vec2 q = Q[gl_VertexID & 3];
   vec3 p = M.xyz + (n + u * q.x + v * q.y) * H.xyz, w = A.xyz + turned(p, r);
 #ifndef SHADOW
-  vH = vec2(dot(abs(u), H.xyz), dot(abs(v), H.xyz)); vQ = q; int form = int(M.w); bool front = side == 2 && s.z < 0.0; vec4 C = texelFetch(tShape, ivec2(o + (front ? 3 : 2), kind), 0); vC = vec4(C.rgb, H.w); vI = vec4(front ? float(form) : form == ${FORM.STOP} ? -float(form) : 0.0, B.y, B.z, d);
+  vH = vec2(dot(abs(u), H.xyz), dot(abs(v), H.xyz)); vQ = q; int form = int(M.w); bool front = side == 2 && s.z < 0.0; vec4 C = texelFetch(tShape, ivec2(o + (front ? 3 : 2), kind), 0); vC = vec4(C.a < 0.0 ? dye(B.w) : C.rgb, H.w); vI = vec4(front ? float(form) : form == ${FORM.STOP} ? -float(form) : 0.0, B.y, B.z, d);
   float far = smoothstep(R.y, R.y * 0.72, d), px = d / uZoom * uPxW, small = clamp(2.0 * max(max(H.x, H.y), H.z) / px, 0.0, 1.0); vCut = near > 0.0 ? near : far * small < 1.0 ? -max(far * small, 0.001) : 0.0;
 #endif
   emit(w, w, turned(n, r));
@@ -56,7 +57,7 @@ void main() {
   vec4 A, B, R; vec2 r; float d; thing(A, B, r, R, d); int kind = int(B.x), o = (gl_VertexID >> 2) * 3, c = gl_VertexID & 3; vec4 P0 = texelFetch(tShape, ivec2(o, kind), 0), P1 = texelFetch(tShape, ivec2(o + 1, kind), 0); float near = shown(R, d);
   vOn = min(1.0, 3.0 * (1.0 - near)) * smoothstep(R.y, R.y * 0.72, d); if (P0.w <= 0.0 || vOn <= 0.0) { gl_Position = vec4(2, 2, 2, 1); return; }
   vec3 a = A.xyz + turned(P0.xyz, r), b = A.xyz + turned(P1.xyz, r), dir = normalize(b - a), p = c < 2 ? a : b, e = normalize(uCam - p), s = normalize(cross(dir, e)); vR = c < 2 ? P0.w : P1.w; vPx = max(0.05, -(viewMatrix * vec4(p, 1.0)).z) * uPxW; vA = (c == 0 || c == 3 ? -1.0 : 1.0) * (vR + 0.75 * vPx);
-  vSide = s; vEye = normalize(cross(s, dir)); if (dot(vEye, e) < 0.0) vEye = -vEye; vC = texelFetch(tShape, ivec2(o + 2, kind), 0); vL = lampsOnBar(p, dir, e); vW = p + s * vA; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
+  vSide = s; vEye = normalize(cross(s, dir)); if (dot(vEye, e) < 0.0) vEye = -vEye; vC = texelFetch(tShape, ivec2(o + 2, kind), 0); if (vC.a < 0.0) vC = vec4(dye(B.w), -vC.a); vL = lampsOnBar(p, dir, e); vW = p + s * vA; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
 }`;
 const BAR_FRAG = /* glsl */`in float vA, vPx, vR, vOn; in vec3 vSide, vEye, vW, vL; flat in vec4 vC; uniform vec3 uGroundCol; out vec4 o;
 float shine(vec3 N, vec3 V, vec3 L, float r) { vec3 H = normalize(V + L); float a = max(r * r, 0.0016), nh = sat(dot(N, H)), nl = sat(dot(N, L)), nv = abs(dot(N, V)) + 1e-4, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0, k = 0.5 * a; return a2 / (PI * d * d) * nl * 0.25 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k)); }
@@ -80,9 +81,9 @@ export class Things {
   // coarse(x, z): the coarse ground of the whole city, above which the file gives the height of each thing.
   // hung: what hangs on and between them, see tools/bake/things/strung.mjs.
   constructor(engine, item, coarse, hung = null) {
-    this.coarse = coarse; const n = this.n = item.n, { at, yaw, kind, up, more } = Object.fromEntries(Object.entries(item.data).map(([k, d]) => [k, d.array])), names = new Map(KINDS.map((k, i) => [k.name, i])), K = item.kinds.map(k => names.get(k) ?? -1), D = this.D = new Float32Array(4096 * Math.max(1, Math.ceil(n / 2048)) * 4); Object.assign(this, { engine, runs: new Map(), list: [], at: new THREE.Vector3(1e9, 0, 0), zoom: 0 }); let last = -1, run = null;
+    this.coarse = coarse; const n = this.n = item.n, { at, yaw, kind, up, more } = Object.fromEntries(Object.entries(item.data).map(([k, d]) => [k, d.array])), names = new Map(KINDS.map((k, i) => [k.name, i])), K = item.kinds.map(k => names.get(k) ?? -1), D = this.D = new Float32Array(4096 * Math.max(1, Math.ceil(n / 2048)) * 4); Object.assign(this, { engine, runs: new Map(), list: [], at: new THREE.Vector3(1e9, 0, 0), zoom: 0 }); let last = -1, run = null; const dyed = KINDS.map(dyes);
     for (let i = 0; i < n; i++) {
-      const x = at[i * 2], z = at[i * 2 + 1], k = Math.max(0, K[kind[i]]), y = coarse(x, z) + up[i] / 100 - (K[kind[i]] < 0 ? 1e5 : 0), o = i * 8, q = KINDS[k], c = Math.floor((z + 3600) / CELL) * ACROSS + Math.floor((x + 9600) / CELL), key = c * SIZES + q.size; D[o] = x; D[o + 1] = y; D[o + 2] = z; D[o + 3] = yaw[i] / 720 * Math.PI; D[o + 4] = k; D[o + 5] = more[i]; D[o + 6] = (Math.imul(i + 1, 0x9E3779B1) >>> 0) / 4294967296;
+      const x = at[i * 2], z = at[i * 2 + 1], k = Math.max(0, K[kind[i]]), y = coarse(x, z) + up[i] / 100 - (K[kind[i]] < 0 ? 1e5 : 0), o = i * 8, q = KINDS[k], c = Math.floor((z + 3600) / CELL) * ACROSS + Math.floor((x + 9600) / CELL), key = c * SIZES + q.size; D[o] = x; D[o + 1] = y; D[o + 2] = z; D[o + 3] = yaw[i] / 720 * Math.PI; D[o + 4] = k; D[o + 5] = more[i]; D[o + 6] = (Math.imul(i + 1, 0x9E3779B1) >>> 0) / 4294967296; if (dyed[k]) D[o + 7] = dyed[k][more[i] % dyed[k].length];
       if (key !== last) { run = { a: i, n: 0, size: q.size, far: 0, x0: x, x1: x, y0: y, y1: y + q.h, z0: z, z1: z }; this.list.push(run); if (!this.runs.has(c)) this.runs.set(c, []); this.runs.get(c).push(run); last = key; } run.n++; run.far = Math.max(run.far, farOf(q)); run.x0 = Math.min(run.x0, x); run.x1 = Math.max(run.x1, x); run.y0 = Math.min(run.y0, y); run.y1 = Math.max(run.y1, y + q.h); run.z0 = Math.min(run.z0, z); run.z1 = Math.max(run.z1, z);
     }
     for (const r of this.list) { r.x = (r.x0 + r.x1) / 2; r.y = (r.y0 + r.y1) / 2; r.z = (r.z0 + r.z1) / 2; r.r = Math.hypot(r.x1 - r.x0, r.y1 - r.y0, r.z1 - r.z0) / 2 + 2.5; }

@@ -37,3 +37,11 @@ Reference photos, for study only and never for textures, are in the session's sc
 - If a tool call is refused, don't look for another way to do the same thing; carry on with the rest and report it.
 - Send nothing about the owner or the project to outside services.
 - Finish with a short report: what you built, exports and their options, triangle counts, load time, what is still weak, and the names of your best captures.
+
+## What cafés put out
+
+- Models in `src/world/assets/furniture/cafe.js`: folding, steel and wicker chairs, round and square tables, parasol, menu board, planter, parklet with and without a roof. Stage: `asset=furniture`, row `cat_cafe`.
+- Where they stand comes from the residents: `data/work/life/tables.json` = `{ places: [{ shop: number, entries: [{ as: 'table' | 'parklet' | 'planter' | 'board', x, z, turn, n, style, shade }] }] }`. `src/world/things/cafe.js` turns an entry into its parts and seats, and both the bake (`tools/bake/things.mjs`) and the people who sit down use that one function.
+- Each place keeps to one colour for its chairs, parasols and planters (`coat(shop, kind)`, colours in `tints` of `src/world/things/kinds.js`).
+- A parklet's bulbs are a lamp of their own (`parklet_roof` in `src/world/things/lamps.job.js`), so the deck and the guests are lit after dark.
+- Try a list of your own: `TABLES=<file> node tools/heavy.mjs bake --gb 6 --as things -- node --max-old-space-size=5000 tools/bake/things.mjs`, and bake again without it before a release. New lettering (the menu boards) needs `node tools/prepare.mjs` once, else no thing in the city gets its near model.

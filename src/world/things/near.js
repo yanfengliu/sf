@@ -5,7 +5,7 @@ import { LodSet } from '../assets.js'; import { furnitureFor } from '../assets/f
 import { KINDS } from './kinds.js';
 
 export const BAND = 0.12, nearOf = k => k.near ?? (k.h > 4.2 ? 78 : k.h > 1.7 ? 58 : 44); // metres at a field of view of 50 degrees
-const ROOM = k => k.room ?? 72, WHITE = [1, 1, 1], NONE = new THREE.Matrix4().makeScale(0, 0, 0), M = new THREE.Matrix4(), MARGIN = 5, RISE = 1.1; // MARGIN: how far the camera may move before the copies are handed out again. RISE: seconds in which the first copies appear
+const TINTS = KINDS.map(k => k.tints?.map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255))), ROOM = k => k.room ?? 72, WHITE = [1, 1, 1], NONE = new THREE.Matrix4().makeScale(0, 0, 0), M = new THREE.Matrix4(), MARGIN = 5, RISE = 1.1; // MARGIN: how far the camera may move before the copies are handed out again. RISE: seconds in which the first copies appear
 
 export class Near {
   constructor(things) { this.T = things; this.pools = null; this.at = new THREE.Vector3(1e9, 0, 0); this.zoom = 0; this.up = 0; }
@@ -20,7 +20,7 @@ export class Near {
   flush() {
     if (!this.pools) return; const T = this.T, cam = T.engine.camera, eye = cam.position, zoom = T.zoomOf(cam); if (this.up < 1) { const now = performance.now(); this.up = Math.min(1, this.up + Math.min(0.05, (now - this.last) / 1000) / RISE); this.last = now; this.scale(); }
     if (this.at.distanceTo(eye) < MARGIN && Math.abs(zoom / this.zoom - 1) < 0.03) return; this.at.copy(eye); this.zoom = zoom; const n = KINDS.map(() => 0), D = T.D, most = Math.max(...KINDS.map(nearOf)) / zoom + MARGIN, full = KINDS.map(nearOf);
-    for (const [d, i] of T.around(eye.x, eye.y, eye.z, most)) { const k = D[i * 8 + 4], p = this.pools[k]; if (!p || d * zoom > nearOf(KINDS[k]) + MARGIN) continue; if (n[k] >= p.n) { full[k] = Math.min(full[k], Math.max(6, d * zoom - MARGIN)); continue; } const o = i * 8, a = D[o + 3], c = Math.cos(a), s = Math.sin(a); M.set(c, 0, s, D[o], 0, 1, 0, D[o + 1], -s, 0, c, D[o + 2], 0, 0, 0, 1); p.set(n[k]++, M); }
+    for (const [d, i] of T.around(eye.x, eye.y, eye.z, most)) { const k = D[i * 8 + 4], p = this.pools[k]; if (!p || d * zoom > nearOf(KINDS[k]) + MARGIN) continue; if (n[k] >= p.n) { full[k] = Math.min(full[k], Math.max(6, d * zoom - MARGIN)); continue; } const o = i * 8, a = D[o + 3], c = Math.cos(a), s = Math.sin(a); M.set(c, 0, s, D[o], 0, 1, 0, D[o + 1], -s, 0, c, D[o + 2], 0, 0, 0, 1); p.set(n[k]++, M, TINTS[k]?.[D[o + 5] % TINTS[k].length]); }
     this.pools.forEach((p, k) => { if (!p) return; for (let q = n[k]; q < this.used[k]; q++) p.set(q, NONE); this.used[k] = n[k]; p.reach = full[k]; }); this.scale();
   }
   // How far each kind is detailed at the moment.

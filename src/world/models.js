@@ -28,8 +28,8 @@ export const MODELS = {
   async wires({ sheet, lines }) { const { useSheet } = await import('./assets/furniture/lib.js'), { lineWires } = await PARTS.poles(); useSheet(sheet); return lines.map(({ poles, ...o }) => lineWires(poles, o).sets.map(w => ({ geo: flat(w.geo), length: w.length }))); },
   // Things along the street and stacks of signs, each with its levels of detail.
   async furniture({ sheet, things, signs }) {
-    const { get, forget, useSheet, radiusOf } = await import('./assets/furniture/lib.js'), { streetSign, faceOf, stackOf } = await import('./assets/furniture/signs.js'); await Promise.all(['poles', 'kerb', 'rails', 'walls', 'roof', 'city'].map(n => PARTS[n]())); useSheet(sheet);
+    const { get, forget, useSheet, radiusOf } = await import('./assets/furniture/lib.js'), { streetSign, faceOf, stackOf } = await import('./assets/furniture/signs.js'); await Promise.all(['poles', 'kerb', 'rails', 'walls', 'roof', 'city', 'cafe'].map(n => PARTS[n]())); useSheet(sheet);
     const out = { things: {}, signs: {} }; for (const n of things) { out.things[n] = item(get(n)); forget(n); } for (const [k, { on, ...o }] of Object.entries(signs)) { const keys = [o.code].flat(); keys.forEach(faceOf); out.signs[k] = item(streetSign(on ? { ...o, pole: stackOf(keys).map(y => radiusOf(on[0], on[1] + y)) } : o)); } return out;
   },
 };
-const PARTS = { poles: () => import('./assets/furniture/poles.js'), kerb: () => import('./assets/furniture/kerb.js'), rails: () => import('./assets/furniture/rails.js'), walls: () => import('./assets/furniture/walls.js'), roof: () => import('./assets/furniture/roof.js'), city: () => import('./assets/furniture/city.js') };
+const PARTS = { poles: () => import('./assets/furniture/poles.js'), kerb: () => import('./assets/furniture/kerb.js'), rails: () => import('./assets/furniture/rails.js'), walls: () => import('./assets/furniture/walls.js'), roof: () => import('./assets/furniture/roof.js'), city: () => import('./assets/furniture/city.js'), cafe: () => import('./assets/furniture/cafe.js') };

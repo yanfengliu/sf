@@ -12,6 +12,9 @@ export const CHAIRS = ['chair_bistro', 'chair_steel', 'chair_wicker'], BOARDS = 
 
 const mix = (x, z, k) => { let t = Math.imul(Math.round(x * 100) * 73856093 ^ Math.round(z * 100) * 19349663 ^ k * 83492791, 0x2C1B3C6D); t = Math.imul(t ^ t >>> 15, 0x297A2D39); return ((t ^ t >>> 13) >>> 0) / 4294967296; };
 
+// Every place keeps to one colour for its chairs, one for its parasols and one for its planters: number of the colour in `tints` of kinds.js. Bare teak, grey steel and green weave are what most of them have.
+const COATS = { chair_bistro: [0, 0, 0, 1, 1, 2, 3, 4, 5], chair_steel: [0, 0, 0, 1, 2, 3, 4, 5], chair_wicker: [0, 0, 1, 2, 3], cafe_parasol: [0, 0, 1, 1, 2, 3, 4, 5], cafe_planter: [0, 0, 1, 2, 3] };
+export const coat = (shop, what) => { const l = COATS[what]; return l ? l[Math.floor(mix(shop, l.length, what.length) * l.length)] : 0; };
 export function cafe({ x, z, turn, as = 'table', n = 2, style = 0, shade = 0 }) {
   const parts = [], seats = [], put = (what, u, v, a = 0) => { const c = Math.cos(turn), s = Math.sin(turn), q = { what, x: x + u * c + v * s, z: z - u * s + v * c, turn: turn + a }; parts.push(q); return q; };
   // A chair at (u, v) that looks the way a: nobody pushes a chair back exactly.
