@@ -15,7 +15,7 @@ export const BARK = {
   lophostemon: { style: 5, c: ['#9a7d68', '#b09a80', '#7d6352', '#8d8a70'], depth: 0.0022 },
   plum: { style: 6, c: ['#4f443e', '#382f2b', '#6b5f57', '#443a35'], depth: 0.0026 },
   eucalyptus: { style: 7, c: ['#b3aa98', '#8d8576', '#c4bcab', '#8b6f55'], depth: 0.0026 },
-  phoenix: { style: 8, c: ['#6f604f', '#2c251f', '#8b7a65', '#54473a'], depth: 0.030 },
+  phoenix: { style: 8, c: ['#ab9a87', '#42372f', '#d3c6b4', '#8f7f70'], depth: 0.015, freq: [5, 14] }, phoenixcut: { style: 8, c: ['#9c8568', '#5e4b36', '#d6c196', '#866f56'], depth: 0.005, freq: [0, 0] }, // the second one is for the stumps under the crown (u below 0, grow.js) and has to follow the first
   cordyline: { style: 3, c: ['#857b6c', '#4d453b', '#988f7f', '#6d6457'], depth: 0.010, freq: [7, 5] },
   stringy: { style: 3, c: ['#6d5443', '#3b2c23', '#846a57', '#59432f'], depth: 0.007, freq: [13, 1] },
 };
@@ -52,8 +52,16 @@ void main() {
     float l = pn(vec2(u.x * 5.0 + mid, u.y * 60.0), vec2(5.0, 60.0)), d = smoothstep(0.68, 0.85, l) * smoothstep(0.35, 0.55, pn(u * vec2(7.0, 20.0), vec2(7.0, 20.0))); c = mix(uC[0], uC[1], mid); c = mix(c, uC[2], d * 0.8); c *= 0.85 + 0.3 * fine; h = 0.4 + 0.4 * d + 0.2 * mid; r = 0.6;
 #elif STYLE == 7 // gum: smooth, streaked cream and grey, with hanging brown ribbons
     float s = pf(u + 0.2, vec2(11.0, 1.0)), t = pf(wu + 0.2, vec2(6.0, 2.0)); c = mix(uC[0], uC[1], smoothstep(0.38, 0.66, s)); c = mix(c, uC[2], smoothstep(0.52, 0.70, t) * 0.7); float st = smoothstep(0.62, 0.67, pf(u + 0.4, vec2(10.0, 1.0))); c = mix(c, uC[3], st * 0.6); c *= 0.93 + 0.14 * fine; h = 0.4 + 0.45 * st + 0.12 * s; r = 0.66;
-#else // date palm: a spiral lattice of cut leaf bases, each a wide diamond with a fibrous heart
-    float a = u.x * 5.0 + u.y * 5.0 + (mid - 0.5) * 0.25, b = u.x * 5.0 - u.y * 5.0 + (big - 0.5) * 0.25; vec2 i = floor(vec2(a, b)), f = vec2(a, b) - i; float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)), up = (f.x - f.y) * 0.5 + 0.5, t = smoothstep(0.02, 0.16, e), id = ph(i, vec2(5.0)); h = t * (0.35 + 0.55 * up); c = mix(uC[1], mix(uC[0], uC[3], id), t); c = mix(c, uC[2], smoothstep(0.55, 0.9, up) * t * 0.65); c *= 0.62 + 0.75 * pf(u, vec2(60.0, 14.0)); r = 0.95;
+#else // date palm
+    if (uF.x > 0.5) { // the stem: worn scars of old fronds, wide and low, uF.x across and uF.y rows (an even number) to a tile, every second row half a scar on. Torn flakes lie across it; dark slits gape above and below a scar, hardly any at its sides
+      vec2 w = vec2(u.x * uF.x + mid - 0.5 + (fine - 0.5) * 0.2, u.y * uF.y + (mid - 0.5) * 1.6 + (big - 0.5) * 1.2 + (fine - 0.5) * 0.42), i0 = floor(w), v = vec2(0.0); float a = 9.0, b = 9.0, id = 0.0;
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 e = i0 + vec2(x, y), q = w - e - vec2(0.15 + 0.7 * ph(e, uF) + 0.5 * mod(e.y, 2.0), 0.22 + 0.56 * ph(e + 17.0, uF)); float d = length(q); if (d < a) { b = a; a = d; v = q; id = ph(e + 5.0, uF); } else b = min(b, d); }
+      float y = u.y + (mid - 0.5) * 0.06 + (big - 0.5) * 0.05, flake = 0.55 * pn(vec2(u.x * 8.0 + mid * 3.0, y * 64.0), vec2(8.0, 64.0)) + 0.45 * pn(vec2(u.x * 21.0 + mid * 4.0, y * 140.0), vec2(21.0, 140.0)), grit = pn(u * 128.0, vec2(128.0));
+      float open = smoothstep(0.22, 0.56, pf(u + 0.4, vec2(6.0, 11.0))), up = sat(v.y * 1.3 + 0.5), across = smoothstep(0.34, 0.80, abs(v.y) / (abs(v.x) + abs(v.y) + 1e-3)), t = 1.0 - (1.0 - smoothstep(0.0, 0.14 + 0.50 * open, b - a)) * across * (0.4 + 0.6 * open), lip = smoothstep(0.45, 0.95, up) * across * smoothstep(0.0, 0.5, t);
+      h = 0.08 + 0.44 * t + 0.22 * up * t + 0.32 * (flake - 0.5) + 0.10 * (grit - 0.5); c = mix(uC[0], uC[3], id); c = mix(c, uC[2], sat(lip * 0.8 * smoothstep(0.25, 0.7, id * 0.5 + mid * 0.5) + 0.6 * smoothstep(0.60, 0.84, flake) * smoothstep(0.36, 0.66, mid))); c *= (0.46 + 1.08 * flake) * (0.86 + 0.28 * grit) * (0.70 + 0.60 * big); c = mix(uC[1] * (0.7 + 0.6 * flake), c, t); r = 0.94;
+    } else { // a stump cut in the last years: brown fibre along its sides, a pale sawn end full of pores
+      float face = step(0.80, u.y), fib = pn(vec2(u.x * 46.0, u.y * 5.0), vec2(46.0, 5.0)), pore = smoothstep(0.52, 0.80, pn(u * vec2(52.0, 230.0), vec2(52.0, 230.0))); c = mix(mix(uC[1], uC[0], smoothstep(0.05, 0.75, u.y + 0.5 * (fib - 0.5))), uC[2] * (1.0 - 0.45 * pore), face); c = mix(c, uC[3], (1.0 - face) * smoothstep(0.45, 0.7, mid) * 0.6); c *= 0.80 + 0.4 * fine; h = 0.4 + (1.0 - face) * 0.5 * fib - face * 0.25 * pore; r = 0.92;
+    }
 #endif
   o = uPart == 0 ? vec4(sqrt(sat(c)), sat(h)) : vec4(r, 0.0, 0.0, 1.0); // one output only: with two, Windows compiles all this again at the first draw
 }`;

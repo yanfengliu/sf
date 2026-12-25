@@ -1,0 +1,8 @@
+// Work on all trees of the city, a sheet at a time, in a few helpers.  await crew(import.meta.url, { jobs: ['K4', …], each: (sheet, answer) => …, pass: anything the helpers need })
+// In the helper the script's `export async function helper(pass)` gives back the function that does one sheet.
+import os from 'node:os'; import { fileURLToPath } from 'node:url'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'; import { committed } from '../../lib/hand.mjs'; import { walls } from './walls.mjs';
+export const inside = !isMainThread && !!workerData?.crew;
+export async function crew(url, { jobs, each, pass = {}, threads = Math.max(2, Math.min(6, os.cpus().length - 6)) }) {
+  if (isMainThread) { committed(); await walls(); } /* what all of them read is made once, before they start */ const todo = [...jobs]; await Promise.all(Array.from({ length: Math.min(threads, todo.length) }, () => new Promise((ok, no) => { const w = new Worker(fileURLToPath(url), { workerData: { crew: true, pass }, resourceLimits: { maxOldGenerationSizeMb: 3000 } }), next = () => { const j = todo.shift(); if (j === undefined) { w.terminate(); ok(); } else w.postMessage(j); }; w.on('error', no); w.on('message', m => { if (m.error) return no(new Error(m.error)); if (m.job !== undefined) each(m.job, m.answer); next(); }); })));
+}
+export async function serve(helper) { let work; try { work = await helper(workerData.pass); } catch (e) { return parentPort.postMessage({ error: e.stack || String(e) }); } parentPort.on('message', async job => { try { parentPort.postMessage({ job, answer: await work(job) }); } catch (e) { parentPort.postMessage({ error: `${job}: ${e.stack || e}` }); } }); parentPort.postMessage({}); }

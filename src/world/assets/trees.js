@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TreeLib } from './trees/draw.js';
 import { plantingSquares } from './trees/pits.js';
 import { gMaterial } from '../../engine/materials.js';
+import { work } from '../load.js';
 
 // Every species, grown and photographed once a page.
 //   treeModels(engine, ids?)              the models: `.species[id][k]`, `.pick(id, H, R, seed)`, and `.forest(list)` to stand any number of them
@@ -10,7 +11,7 @@ import { gMaterial } from '../../engine/materials.js';
 let lib = null;
 export const treeModels = (engine, ids) => lib ??= new TreeLib(engine).load(ids);
 export async function buildTrees(engine, data, { groundAt = null, coarse = null, paved, squares = true, ids } = {}) {
-  const item = Array.isArray(data) ? data.find(d => d.name === 'trees') : data, T = await treeModels(engine, ids), t0 = performance.now(), forest = T.forest(item, { groundAt, coarse, paved }), pits = squares && groundAt ? plantingSquares(engine, item, groundAt) : null;
+  const item = Array.isArray(data) ? data.find(d => d.name === 'trees') : data, T = await treeModels(engine, ids), t0 = performance.now(), how = { groundAt, coarse, paved }, laid = await work('forest', await T.order(item, how)).catch(e => { console.warn('[sf] trees: no helper, the page lays them out itself', e); return null; }), forest = T.forest(item, { ...how, laid }), pits = squares && groundAt ? plantingSquares(engine, item, groundAt) : null;
   return { lib: T, forest, item, squares: pits, count: forest.n, ms: { ...T.times, forest: +(performance.now() - t0).toFixed(0) } };
 }
 

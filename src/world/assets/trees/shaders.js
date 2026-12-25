@@ -1,18 +1,29 @@
 // Shaders for trees. Nothing but data textures feeds the leaf shader: gl_VertexID picks the shoot, the card on it and the corner.
-import { BOX } from './grow.js';
+import { BOX, LOFT } from './grow.js';
 import { DRAW_ID } from '../../../engine/batch.js';
+import { ANGLES, NEAR, RISE, SOFT, STEP } from './clear.js';
+import { ROWS } from './table.js';
 
 export const VIEWS = 6, TILE = 96; // impostor: VIEWS x VIEWS directions over the upper hemisphere, TILE pixels each
 
+// Plane number i of a tree that is kept clear of something, clear.js: x, z of its direction, distance from the trunk, height up to which it holds (0: there is none).
+const KNIFE = /* glsl */`
+vec4 knife(uvec2 c, int i) { uint b = i == 0 ? c.x : i == 1 ? c.x >> 21 | c.y << 11 : c.y >> 10; float a = float(b & 127u) * ${(2 * Math.PI / ANGLES).toFixed(9)}, h = float(b >> 14 & 127u); return vec4(cos(a), sin(a), ${NEAR.toFixed(3)} + ${STEP.toFixed(3)} * float(b >> 7 & 127u), h > 126.5 ? 1e6 : h * ${RISE.toFixed(3)}); }
+`;
 const COMMON_V = /* glsl */`
 precision highp usampler2D; uniform sampler2D tModel; uniform float uPix; uniform vec4 uLod;
 // One tree: x, y, z, yaw | model row, width scale, height scale, dissolve | hue, value, seed, -
 #ifdef CAPTURE
-in vec4 aI0, aI1, aI2; const float lopped = 0.0; void treeIn() {}
+in vec4 aI0, aI1, aI2; const float lopped = 0.0; const uvec2 cutB = uvec2(0u); void treeIn() {}
 #else
-${DRAW_ID} uniform highp sampler2D tTree; vec4 aI0, aI1, aI2; float lopped = 0.0; // height up to which a street tree has been pruned
-void treeIn() { uint e = listed(); int k = int(e & 0xFFFFFu); ivec2 q = ivec2((k & 1023) * 3, k >> 10); aI0 = texelFetch(tTree, q, 0); aI1 = texelFetch(tTree, q + ivec2(1, 0), 0); aI2 = texelFetch(tTree, q + ivec2(2, 0), 0); aI1.x = float(drawn() >> 20); aI1.w = fadeOf(e); lopped = floor(aI2.y * 0.25 + 0.5); aI2.y -= lopped * 4.0; lopped *= 0.1; }
+${DRAW_ID} ${ROWS} vec4 aI0, aI1, aI2; float lopped = 0.0; uvec2 cutB; // lopped: height up to which a street tree has been pruned
+void treeIn() { uint e = listed(); rows(int(e & 0xFFFFFu)); aI0 = placed(); aI1 = vec4(float(drawn() >> 20), stretch(), fadeOf(e)); aI2 = vec4(shade(), chance(), 0.0); lopped = cleared(); cutB = rowB.zw; }
 #endif
+${KNIFE}
+bool pruned() { return (cutB.x | cutB.y) != 0u; }
+// Moves p, a spot beside the foot of a tree with a crown of radius R, and gives the share of leaves that stay there.
+float squeezed(inout vec3 p, float R) { float keep = 1.0; for (int i = 0; i < 3; i++) { vec4 K = knife(cutB, i); if (K.w == 0.0 || K.z >= R) continue; float u = dot(p.xz, K.xy) - K.z * K.z / R, k = 1.0 - smoothstep(0.0, ${SOFT.toFixed(2)}, p.y - K.w); if (u <= 0.0 || k <= 0.0) continue; float f = 1.0 / (1.0 + u * R * R / (K.z * (R * R - K.z * K.z))); p.xz += K.xy * (u * (f - 1.0) * k); keep *= 1.0 + (f * f - 1.0) * k; } return keep; }
+bool beyond(vec3 p) { for (int i = 0; i < 3; i++) { vec4 K = knife(cutB, i); if (K.w > 0.0 && p.y < K.w + ${(SOFT / 2).toFixed(2)} && dot(p.xz, K.xy) > K.z) return true; } return false; }
 vec4 M(int k) { return texelFetch(tModel, ivec2(k, int(aI1.x + 0.5)), 0); }
 #ifdef CAPTURE
 uniform vec4 uCapH; uniform float uCapN; out vec3 vTile; flat out mat3 vTF; flat out float vTD;
@@ -47,23 +58,25 @@ void main() {
   s += int(R.y); uvec4 a = texelFetch(tShoot, ivec2((s & 511) * 2, s >> 9), 0), b = texelFetch(tShoot, ivec2((s & 511) * 2 + 1, s >> 9), 0);
   vec3 sp = vec3(unpackUnorm2x16(a.x), unpackUnorm2x16(a.y).x) * ${BOX.toFixed(1)} - vec3(${(BOX / 2).toFixed(1)}, 1.0, ${(BOX / 2).toFixed(1)}); float ss = unpackUnorm2x16(a.y).y * 8.0 * M0.z; vec4 sq = normalize(vec4(unpackSnorm2x16(a.z), unpackSnorm2x16(a.w)));
   vec3 link = vec3(unpackSnorm2x16(b.x), unpackSnorm2x16(b.y).x) * 4.0; float lr = unpackUnorm2x16(b.y).y * 0.08; vec4 d = vec4(b.z & 255u, b.z >> 8 & 255u, b.z >> 16 & 255u, b.z >> 24) / 255.0; int var = int(b.w >> 16 & 255u); float rnd = float(b.w >> 24) / 255.0;
-  vec2 cs = vec2(cos(aI0.w), sin(aI0.w)); vec3 sc = vec3(aI1.y, aI1.z, aI1.y); float ls = sqrt(0.5 * (aI1.y + aI1.z)); ss *= ls; vec3 root = aI0.xyz + yawed(sp * sc, cs); float h = max(0.0, sp.y * sc.y);
+  vec2 cs = vec2(cos(aI0.w), sin(aI0.w)); vec3 sc = vec3(aI1.y, aI1.z, aI1.y); float ls = sqrt(0.5 * (aI1.y + aI1.z)); ss *= ls; vec3 off = yawed(sp * sc, cs), tie = off + yawed(link * sc, cs); float h = max(0.0, sp.y * sc.y), keep = 1.0; bool lost = false; /* M5.w: radius of the free crown; palms: 0 a head of leaves, below 0 the length of a frond */
+  if (pruned()) { if (M5.w > 0.0) { keep = squeezed(off, M5.w * sc.x); squeezed(tie, M5.w * sc.x); lost = fract(float(s) * 0.618034 + aI2.z) > keep; } else if (M5.w < 0.0) { vec3 tip = off + yawed(qr(sq, vec3(0.0, -M5.w * ss, 0.0)), cs); lost = beyond(vec3(tip.x, off.y, tip.z)); } }
+  vec3 root = aI0.xyz + off;
   float hue = d.w * 2.0 - 1.0 + aI2.x, ao = d.x; vec2 u = vec2(float(c == 1 || c == 2), float(c == 2 || c == 3)); if (c == 4) u = vec2(0.5);
   vec3 p = vec3(0.0), N, T, O = vec3(0.0); float layer = 0.0, side = 1.0, cov = 1.0, strip = 0.0, across = 0.0; vec4 tw = M(7);
 #ifndef FAR
   {
     int ci = int(R.w) + j - 1; vec4 A, B, C, D; bool st = j == 0; if (!st) { A = card(ci, 0); B = card(ci, 1); C = card(ci, 2); D = card(ci, 3); st = D.z > 0.5 && D.z < 1.5; }
     if (st) { // a length of twig: a ribbon that turns its width to the eye
-      vec3 e0, e1; float r; if (j == 0) { e0 = yawed(link * sc, cs); e1 = vec3(0.0); r = lr; } else { e0 = yawed(qr(sq, A.xyz), cs) * ss; e1 = yawed(qr(sq, B.xyz), cs) * ss; r = D.w * ss; }
+      vec3 e0, e1; float r; if (j == 0) { e0 = tie - off; e1 = vec3(0.0); r = lr; } else { e0 = yawed(qr(sq, A.xyz), cs) * ss; e1 = yawed(qr(sq, B.xyz), cs) * ss; r = D.w * ss; }
       vec3 ax = e1 - e0, mid = root + 0.5 * (e0 + e1), V = toEye(mid), S = cross(ax, V); float l = length(S); S = l > 1e-6 ? S / l : vec3(1, 0, 0); float pw = 0.0;
 #if !defined(SHADOW) && !defined(CAPTURE)
       pw = uPix * length(uCam - mid) * 0.55;
 #endif
-      float w = max(r, pw); cov = r / w; across = u.x * 2.0 - 1.0; p = mix(e0, e1, u.y) + S * across * w; N = V; T = S; strip = 1.0; hue = 0.0; ao *= 0.85; if (l < 1e-6) p = e0;
+      float w = max(r, pw); cov = r / w; across = u.x * 2.0 - 1.0; p = mix(e0, e1, u.y) + S * across * w; N = V; T = S; strip = 1.0; hue = j == 0 ? 0.0 : D.x; ao *= 0.85; if (l < 1e-6) p = e0; if (M5.w == 0.0 && pruned()) lost = beyond(off + e0) || beyond(off + e1);
     } else {
       float w = A.w, asp = C.y, y = (u.y - C.w) * w, x = (u.x - 0.5) * asp * w, mir = D.z > 1.5 ? -1.0 : 1.0; vec4 cq = B; float fo = floor(D.w) / 64.0, dr = fract(D.w); float fl = M6.w * uWind.z * (0.5 + 0.7 * gust(root.xz, uTime)); float w1 = 6.2831853 * fract(rnd + float(j) * 0.618034), wt = sin(uTime * 3.1 + w1) * 0.6 + sin(uTime * 4.7 + w1 * 2.0) * 0.4, wz = sin(uTime * 2.6 + w1 * 1.7);
       float z = -dr * w * u.y * u.y - fo * abs(x), zy = -2.0 * dr * u.y, zx = c == 4 ? 0.0 : -fo * sign(x); vec3 X = qr(cq, vec3(mir, 0, 0)), Y = qr(cq, vec3(0, 1, 0)), Z = qr(cq, vec3(0, 0, 1));
-      vec3 lp = A.xyz + X * x + Y * y + Z * z; vec3 fv = Z * wt * fl * u.y * w * 0.16 + X * wz * fl * u.y * w * 0.05; p = yawed(qr(sq, lp + fv), cs) * ss; N = yawed(qr(sq, normalize(Z - X * zx - Y * zy)), cs); T = yawed(qr(sq, X), cs); layer = C.x; side = mir; hue += D.x * 0.45; ao *= D.y;
+      vec3 lp = A.xyz + X * x + Y * y + Z * z; vec3 fv = Z * wt * fl * u.y * w * 0.16 + X * wz * fl * u.y * w * 0.05; p = yawed(qr(sq, lp + fv), cs) * ss; N = yawed(qr(sq, normalize(Z - X * zx - Y * zy)), cs); T = yawed(qr(sq, X), cs); layer = C.x; side = mir; hue += D.x * 0.45; ao *= D.y; if (M5.w == 0.0 && pruned()) lost = beyond(off + yawed(qr(sq, A.xyz + Y * (1.0 - C.w) * w), cs) * ss);
 #ifndef SHADOW
       { float pwt = sin(uPrevTime * 3.1 + w1) * 0.6 + sin(uPrevTime * 4.7 + w1 * 2.0) * 0.4, pwz = sin(uPrevTime * 2.6 + w1 * 1.7); O = yawed(qr(sq, Z * (pwt - wt) * fl * u.y * w * 0.16 + X * (pwz - wz) * fl * u.y * w * 0.05), cs) * ss; }
 #endif
@@ -71,7 +84,7 @@ void main() {
   }
 #else
   {
-    vec3 X = yawed(qr(sq, vec3(1, 0, 0)), cs), Y = yawed(qr(sq, vec3(0, 1, 0)), cs), Z = yawed(qr(sq, vec3(0, 0, 1)), cs); vec4 P = kind == 2 ? card(int(M5.y) + var, 0) : vec4(M5.w, 1.0, 0.5, M5.z + float(var) * 3.0); float S = P.x * ss; vec3 V = toEye(root + (kind == 2 ? Y * S * 0.5 : vec3(0.0))); tw = vec4(S / 0.75 * (kind == 3 ? 0.30 : 1.0), M0.w, kind == 3 ? 0.85 : 0.45, 0.0); // relief, light through leaves, spread of the normals within a pixel
+    vec3 X = yawed(qr(sq, vec3(1, 0, 0)), cs), Y = yawed(qr(sq, vec3(0, 1, 0)), cs), Z = yawed(qr(sq, vec3(0, 0, 1)), cs); vec4 P = kind == 2 ? card(int(M5.y) + var, 0) : vec4(1.0, 1.0, 0.5, M5.z + float(var) * 3.0); float S = P.x * ss; vec3 V = toEye(root + (kind == 2 ? Y * S * 0.5 : vec3(0.0))); tw = vec4(S / 0.75 * (kind == 3 ? 0.30 : 1.0), M0.w, kind == 3 ? 0.85 : 0.45, 0.0); // relief, light through leaves, spread of the normals within a pixel
     float vx = dot(V, X), vy = dot(V, Y), vz = dot(V, Z), mir = 1.0; vec3 Nz; if (abs(vz) + 0.12 * (rnd - 0.5) > abs(vx) * 0.95) { layer = P.w + (vz < 0.0 ? 2.0 : 0.0); T = vz < 0.0 ? -X : X; Nz = vz < 0.0 ? -Z : Z; } else { layer = P.w + 1.0; T = -Z; Nz = vx < 0.0 ? -X : X; mir = vx < 0.0 ? -1.0 : 1.0; }
     vec3 Yp = Y - V * vy; float l = length(Yp); Yp = l > 1e-3 ? Yp / l : X; vec3 Xb = cross(Yp, V); float y = u.y - P.z, x = u.x - 0.5; if (kind == 2) p = Yp * y * S * max(l, 0.58) + V * vy * y * S * 0.8 + Xb * x * S * P.y; else p = Yp * y * S + Xb * x * S;
     if (mir < 0.0) u.x = 1.0 - u.x; N = Nz; side = mir;
@@ -86,7 +99,7 @@ void main() {
 #else
   float g0 = gust(aI0.xz, uPrevTime) * uWind.z * M6.z; vec3 om0 = vec3(sin(uPrevTime * 1.9 + tw1), 0.0, sin(uPrevTime * 2.3 + tw1 * 1.7)) * 0.022 * g0 * M6.w, p0 = p + O; emit(now, root + p0 + cross(om0, p0) + limbSway(d.y, d.z, h, g0, uPrevTime), N);
 #endif
-  vT = T; vP = vec4(layer, h, side, strip); vU = vec4(u, across, cov); vH = vec4(hue, ao, M6.y, M6.x); vG = vec4(tw.rgb, aI2.y); if (aI1.w == 0.0 || h < lopped + rnd * 0.3 - 0.1) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  vT = T; vP = vec4(layer, h, side, strip); vU = vec4(u, across, cov); vH = vec4(hue, ao, M6.y, M6.x); vG = vec4(tw.rgb, aI2.y); if (lost || aI1.w == 0.0 || h < lopped + rnd * 0.3 - 0.1) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
 const DITHER = /* glsl */`
@@ -126,7 +139,7 @@ void main() {
   float n = dn(uFrameNo); if (faded(n) || n > lens(distance(vWorld, uCam))) discard; n = fract(n * 13.7 + 0.31 + vP.x * 0.618);
 #endif
 #ifndef FAR
-  if (vP.w > 0.5) { if (vU.w < 0.98 && n > vU.w) discard; vec3 S = normalize(vT), V = normalize(vN); float x = clamp(vU.z, -1.0, 1.0); vec3 N = normalize(S * x + V * sqrt(1.0 - x * x)); vec3 c = mix(vG.rgb, vG.rgb * vec3(0.95, 1.25, 0.6), 0.25);
+  if (vP.w > 0.5) { if (vU.w < 0.98 && n > vU.w) discard; vec3 S = normalize(vT), V = normalize(vN); float x = clamp(vU.z, -1.0, 1.0); vec3 N = normalize(S * x + V * sqrt(1.0 - x * x)); vec3 c = vH.x < -0.5 ? vG.rgb * vec3(2.3, 0.85, 0.32) : mix(vG.rgb, vG.rgb * vec3(0.95, 1.25, 0.6), 0.25); /* a stalk of ripe dates is orange */
 #ifdef CAPTURE
     capture(c, N, 0.0, vH.y);
 #else
@@ -164,9 +177,10 @@ export const LEAF_S = SAMPLE + DITHER + /* glsl */`out vec4 o; void main() { vec
 
 export const BARK_V = COMMON_V + /* glsl */`
 in vec3 position; in vec4 normal; in vec2 aUv; in vec4 aData; out vec4 vD; out vec2 vB; flat out float vLayer; flat out float vFade; out float vHt; out float vCov;
-void main() { treeIn(); vec2 cs = vec2(cos(aI0.w), sin(aI0.w)); vec3 sc = vec3(aI1.y, aI1.z, aI1.y), w = aI0.xyz + yawed(position * sc, cs), n = normalize(yawed(normal.xyz / sc, cs)); vec4 M6 = M(6); float h = max(0.0, position.y * sc.y); vFade = aI1.w; vD = aData; vB = aUv; vLayer = M(7).w; vHt = position.y; vCov = 1.0;
+void main() { treeIn(); vec2 cs = vec2(cos(aI0.w), sin(aI0.w)); vec3 sc = vec3(aI1.y, aI1.z, aI1.y), w = yawed(position * sc, cs), n = normalize(yawed(normal.xyz / sc, cs)); float thin = 1.0; bool off = lopped > 0.0 && normal.w < 0.999 && normal.w * ${LOFT.toFixed(2)} * sc.y < lopped + 0.1; /* wood whose leaves all hang below the height a street tree is pruned to goes with them */
+  if (off || pruned()) { vec3 in_ = n * (aData.w * 0.09 * sc.x); w -= in_; float R = M(5).w * sc.x; if (R > 0.0 && pruned()) thin = sqrt(squeezed(w, R)); if (off) { thin = 0.0; if (aData.w > 0.998) w.xz = vec2(0.0); } w += in_ * thin; } w += aI0.xyz; /* the middle of a branch moves, it stays round, and gets thinner where most of its leaves are gone */ vec4 M6 = M(6); float h = max(0.0, position.y * sc.y); vFade = aI1.w; vD = aData; vB = aUv; vLayer = M(7).w + (aUv.x < -0.5 ? 1.0 : 0.0); vHt = position.y; vCov = off ? 0.0 : 1.0;
 #if !defined(SHADOW) && !defined(CAPTURE)
-  { float r = aData.w * 0.09 * sc.x, pw = uPix * length(uCam - w) * 0.55; if (r < pw && aData.w < 0.99) { w += n * (pw - r); vCov = r / pw; } }
+  { float r = aData.w * 0.09 * sc.x * thin, pw = uPix * length(uCam - w) * 0.55; if (r < pw && aData.w < 0.99 && !off) { w += n * (pw - r); vCov = r / pw; } }
 #endif
 #ifdef CAPTURE
   place(w); vN = n; vWorld = w; vCur = vPrv = vec4(1.0);
@@ -198,12 +212,13 @@ export const IMP_V = /* glsl */`
 #ifdef SHADOW
 uniform float uFarS, uDeep, uMinR;
 #endif
-uniform float uPix; uniform vec4 uLod; uniform sampler2D tImp; ${DRAW_ID} uniform highp sampler2D tTree; // x, y, z, yaw | impostor, width scale, height scale, how much sooner it changes levels | hue, value, seed, near distance factor
+uniform float uPix; uniform vec4 uLod; uniform sampler2D tImp; ${DRAW_ID} ${ROWS} flat out uvec2 vCut;
 flat out vec4 vK; flat out vec4 vW3; flat out vec4 vF; flat out vec3 vV; flat out vec4 vGm; flat out vec2 vCs; flat out vec2 vHu; out vec3 vPt; flat out vec4 vF2; flat out vec4 vG2;
 vec2 hemi(vec3 d) { d.y = max(d.y, 0.0); d /= abs(d.x) + abs(d.y) + abs(d.z); return vec2(d.x + d.z, d.x - d.z); }
 void main() {
-  int k = int(drawn() & 0xFFFFFu) + gl_InstanceID; ivec2 q = ivec2((k & 1023) * 3, k >> 10); vec4 aI0 = texelFetch(tTree, q, 0), aI1 = texelFetch(tTree, q + ivec2(1, 0), 0), aI2 = texelFetch(tTree, q + ivec2(2, 0), 0); aI2.y -= floor(aI2.y * 0.25 + 0.5) * 4.0;
-  vec4 G = texelFetch(tImp, ivec2(0, int(aI1.x + 0.5)), 0); vG2 = texelFetch(tImp, ivec2(1, int(aI1.x + 0.5)), 0); vec3 sc = vec3(aI1.y, aI1.z, aI1.y); vec3 ctr = aI0.xyz + vec3(0.0, G.x * sc.y, 0.0); float d = max(0.0, length(uCam - ctr) - aI2.w) * aI1.w;
+  rows(int(drawn() & 0xFFFFFu) + gl_InstanceID); int mi = int(rowB.y & 255u); vec4 aI0 = placed(); vec2 wide = stretch(); vCut = rowB.zw;
+  vec4 G = texelFetch(tImp, ivec2(0, mi), 0); vG2 = texelFetch(tImp, ivec2(1, mi), 0); vec3 sc = vec3(wide.x, wide.y, wide.x); vec3 ctr = aI0.xyz + vec3(0.0, G.x * sc.y, 0.0);
+  float Rt = G.y / 1.06 * sc.x, Ht = (G.x * 2.0 + 0.3) * sc.y, big = sqrt(Rt * Ht * 0.5), d = max(0.0, length(uCam - ctr) - 0.7 * max(Rt, Ht * 0.5)) * (unseen() ? clamp(3.4 / big, 1.6, 4.0) : clamp(2.1 / big, 1.0, 3.0)); /* sooner() in layout.js */
 #ifdef SHADOW
   float t = (uFarS - d) / max(uFarS * 0.12, 1e-3); // shadows may take the flat stand-in much sooner than the eye does
 #else
@@ -223,22 +238,32 @@ void main() {
 #endif
   vec3 vl = vec3(V.x * cs.x - V.z * cs.y, V.y, V.x * cs.y + V.z * cs.x); vl = normalize(vl * vec3(1.0, 1.0, 1.0)); vec3 vh = normalize(vec3(vl.x, max(vl.y, 0.0), vl.z));
   vec2 g = (hemi(vh) * 0.5 + 0.5) * ${(VIEWS - 1).toFixed(1)}, i = min(floor(g), vec2(${(VIEWS - 2).toFixed(1)})), f = g - i; vec3 w = f.x + f.y < 1.0 ? vec3(1.0 - f.x - f.y, f.x, f.y) : vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x); vec2 i0 = f.x + f.y < 1.0 ? i : i + 1.0, i1 = f.x + f.y < 1.0 ? i + vec2(1, 0) : i + vec2(1, 0), i2 = i + vec2(0, 1); if (f.x + f.y >= 1.0) { w = vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x); }
-  vK = vec4(i0, i1); vF.xy = i2; vF.z = aI1.x; vW3 = vec4(w, t <= 0.0 ? 1.0 : -max(0.001, t)); vV = vl; vGm = G; vCs = cs; vHu = aI2.xy; vF2 = vec4(ctr, sc.y);
+  vK = vec4(i0, i1); vF.xy = i2; vF.z = float(mi); vW3 = vec4(w, t <= 0.0 ? 1.0 : -max(0.001, t)); vV = vl; vGm = G; vCs = cs; vHu = shade(); vF2 = vec4(sc.x, cleared(), 0.0, sc.y);
   vec2 u = vec2(float(gl_VertexID == 1 || gl_VertexID == 2), float(gl_VertexID >= 2)) * 2.0 - 1.0; vec3 X = normalize(cross(vec3(0, 1, 0), V) + vec3(1e-5, 0, 0)), Y = cross(V, X); float hh = (G.z * length(V.xz) + G.y * abs(V.y)) * 1.0; vec3 off = X * u.x * G.y * sc.x + Y * u.y * hh * mix(sc.x, sc.y, length(V.xz));
   vPt = vec3(off.x * cs.x - off.z * cs.y, off.y, off.x * cs.y + off.z * cs.x) / sc; vec3 wp = ctr + off + V * G.w * sc.x * 0.0; emit(wp, wp, V);
 }`;
 const IMP_COMMON = DITHER.replace('flat in float vFade;', '#define vFade vF.w\n').replace(/#ifdef CAPTURE[\s\S]*?#endif/, '') + /* glsl */`
-flat in vec4 vK; flat in vec4 vW3; flat in vec3 vV; flat in vec4 vGm; flat in vec2 vCs; flat in vec2 vHu; in vec3 vPt; flat in vec4 vF2; flat in vec4 vG2; uniform sampler2DArray tImpA, tImpB; uniform mat4 projectionMatrix;
+flat in vec4 vK; flat in vec4 vW3; flat in vec3 vV; flat in vec4 vGm; flat in vec2 vCs; flat in vec2 vHu; in vec3 vPt; flat in vec4 vF2; flat in vec4 vG2; flat in uvec2 vCut; uniform sampler2DArray tImpA, tImpB; uniform mat4 projectionMatrix;
+${KNIFE}
+// A crown that is cut back is looked up in the picture of the free one: freed() takes a place in it to the place the leaf there came from (the way back from clear.js) and says which way the line of sight runs there.
+vec4 gK[3]; bool gCut = false; vec3 gP, gV; float gT = 0.0; vec2 inside(vec2 n) { return vec2(n.x * vCs.x - n.y * vCs.y, n.x * vCs.y + n.y * vCs.x); }
+void freed(vec3 p) { gP = p; gV = vV; if (!gCut || vG2.z <= 0.0) return; float R = vGm.y / 1.06, y = (p.y + vGm.x) * vF2.w; for (int i = 2; i >= 0; i--) { vec4 K = gK[i]; float d = K.z; if (K.w == 0.0 || d >= R) continue; float k = 1.0 - smoothstep(0.0, ${SOFT.toFixed(2)}, y - K.w), c = R * R / (d * (R * R - d * d)), v = dot(gP.xz, K.xy) - d * d / R; if (v <= 0.0 || k <= 0.0) continue;
+  float q = 1.0 - c * v, u = min(2.0 * v / max(q + sqrt(q * q + 4.0 * (1.0 - k) * c * v), 1e-3), 3.0 * R), f = 1.0 / (1.0 + c * u); gP.xz += K.xy * (u - v); gV.xz += K.xy * (dot(gV.xz, K.xy) * (1.0 / max(1.0 + k * (f * f - 1.0), 0.02) - 1.0)); } }
+bool beyond(vec3 p) { float y = (p.y + vGm.x) * vF2.w; for (int i = 0; i < 3; i++) if (gK[i].w > 0.0 && y < gK[i].w + ${(SOFT / 2).toFixed(2)} && dot(p.xz, gK[i].xy) > gK[i].z) return true; return false; }
+// gT: where on the line of sight to begin. Seen from the front the crown bulges towards us from the plane at its back.
+void begin() { gCut = (vCut.x | vCut.y) != 0u; if (!gCut) return; float y = (vPt.y + vGm.x) * vF2.w; for (int i = 0; i < 3; i++) { vec4 K = knife(vCut, i); K = gK[i] = vec4(inside(K.xy), K.z / vF2.x, K.w); float s = dot(vPt.xz, K.xy) - 0.6 * K.z, w = -dot(vV.xz, K.xy); if (vG2.z > 0.0 && y < K.w && s > 0.0 && w > 0.05) gT = max(gT, min(s / w, vGm.y)); } }
 vec3 dirOf(vec2 i) { vec2 e = i / ${(VIEWS - 1).toFixed(1)} * 2.0 - 1.0; vec3 n = vec3(e.x + e.y, 0.0, e.x - e.y) * 0.5; n.y = 1.0 - abs(n.x) - abs(n.z); return normalize(n); }
-void view(vec2 id, float w, float lod, inout vec4 A, inout vec4 B, inout vec3 Ns, inout float D) { if (w < 0.004) return; vec3 d = dirOf(id), X = normalize(cross(vec3(0, 1, 0), d)), Y = cross(d, X); float hh = vGm.z * length(d.xz) + vGm.y * abs(d.y), dv = max(dot(vV, d), 0.35); vec3 p = vPt; vec2 q; vec4 b;
-  for (int k = 0; k < 2; k++) { q = clamp(vec2(dot(p, X) / vGm.y, dot(p, Y) / hh), -0.985, 0.985); b = textureLod(tImpB, vec3((id + q * 0.5 + 0.5) / ${VIEWS.toFixed(1)}, vF.z), lod); float a = textureLod(tImpA, vec3((id + q * 0.5 + 0.5) / ${VIEWS.toFixed(1)}, vF.z), lod).a; float z = (a > 0.02 ? b.z / a * 2.0 - 1.0 : 0.0) * vGm.w; p += vV * (z - dot(p, d)) / dv * step(0.02, a) * 0.8; }
-  q = clamp(vec2(dot(p, X) / vGm.y, dot(p, Y) / hh), -0.985, 0.985); vec3 c = vec3((id + q * 0.5 + 0.5) / ${VIEWS.toFixed(1)}, vF.z); vec4 a = textureLod(tImpA, c, lod); b = textureLod(tImpB, c, lod); A += a * w; B += b * w; D += w * a.a * dot(p, vV); vec2 t = b.xy / max(a.a, 0.02) * 2.0 - 1.0; Ns += w * a.a * (X * t.x + Y * t.y + d * sqrt(max(0.05, 1.0 - dot(t, t)))); }
-vec4 look3(out vec4 B, out vec3 Ns, out float D, out float lod) { vec2 g = fwidth(vPt.xz); lod = clamp(log2(max(length(fwidth(vPt)) * 0.7 / (vGm.y * 2.0) * ${TILE.toFixed(1)}, 0.5)) - 0.3, 0.0, 4.0); vec4 A = vec4(0.0); B = vec4(0.0); Ns = vec3(0.0); D = 0.0; view(vK.xy, vW3.x, lod, A, B, Ns, D); view(vK.zw, vW3.y, lod, A, B, Ns, D); view(vF.xy, vW3.z, lod, A, B, Ns, D); return A; }
+void view(vec2 id, float w, float lod, inout vec4 A, inout vec4 B, inout vec3 Ns, inout float D) { if (w < 0.004) return; vec3 d = dirOf(id), X = normalize(cross(vec3(0, 1, 0), d)), Y = cross(d, X); float hh = vGm.z * length(d.xz) + vGm.y * abs(d.y), t = gT; freed(vPt + vV * t); vec3 p = gP; vec2 q; vec4 b;
+  for (int k = 0; k < 2; k++) { q = clamp(vec2(dot(p, X) / vGm.y, dot(p, Y) / hh), -0.985, 0.985); b = textureLod(tImpB, vec3((id + q * 0.5 + 0.5) / ${VIEWS.toFixed(1)}, vF.z), lod); float a = textureLod(tImpA, vec3((id + q * 0.5 + 0.5) / ${VIEWS.toFixed(1)}, vF.z), lod).a; float z = (a > 0.02 ? b.z / a * 2.0 - 1.0 : 0.0) * vGm.w; t += (z - dot(p, d)) / max(dot(gV, d), 0.35) * step(0.02, a) * 0.8; freed(vPt + vV * t); p = gP; }
+  q = clamp(vec2(dot(p, X) / vGm.y, dot(p, Y) / hh), -0.985, 0.985); vec3 c = vec3((id + q * 0.5 + 0.5) / ${VIEWS.toFixed(1)}, vF.z); vec4 a = textureLod(tImpA, c, lod); b = textureLod(tImpB, c, lod); if (gCut && vG2.z <= 0.0 && beyond(vPt + vV * t)) return; A += a * w; B += b * w; D += w * a.a * (dot(vPt, vV) + t * dot(vV, vV)); vec2 m = b.xy / max(a.a, 0.02) * 2.0 - 1.0; Ns += w * a.a * (X * m.x + Y * m.y + d * sqrt(max(0.05, 1.0 - dot(m, m)))); }
+// Street trees are pruned up to head height: what the picture of the free tree shows below that, but for its trunk, is left out. t: depth along the line of sight
+bool shorn(float t) { if (vF2.y <= 0.0) return false; vec3 q = vPt + vV * (t - dot(vPt, vV)); return (q.y + vGm.x) * vF2.w < vF2.y && dot(q.xz, q.xz) * vF2.x * vF2.x > 0.16; }
+vec4 look3(out vec4 B, out vec3 Ns, out float D, out float lod) { begin(); freed(vPt + vV * gT); lod = clamp(log2(max(length(fwidth(gP)) * 0.7 / (vGm.y * 2.0) * ${TILE.toFixed(1)}, 0.5)) - 0.3, 0.0, 4.0); vec4 A = vec4(0.0); B = vec4(0.0); Ns = vec3(0.0); D = 0.0; view(vK.xy, vW3.x, lod, A, B, Ns, D); view(vK.zw, vW3.y, lod, A, B, Ns, D); view(vF.xy, vW3.z, lod, A, B, Ns, D); return A; }
 `;
 export const IMP_F = 'flat in vec4 vF;\n' + IMP_COMMON + /* glsl */`
-void main() { float n = dn(uFrameNo); if (faded(n)) discard; vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); n = fract(n * 13.7 + 0.31); if (A.a <= mix(0.5, n, 0.8)) discard; float k = 1.0 / A.a; vec3 c = A.rgb * k; c *= c; float ao = B.w * k; N = normalize(vec3(N.x * vCs.x + N.z * vCs.y, N.y, -N.x * vCs.y + N.z * vCs.x));
+void main() { float n = dn(uFrameNo); if (faded(n)) discard; vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); n = fract(n * 13.7 + 0.31); if (A.a <= mix(0.5, n, 0.8) || shorn(D / A.a)) discard; float k = 1.0 / A.a; vec3 c = A.rgb * k; c *= c; float ao = B.w * k; N = normalize(vec3(N.x * vCs.x + N.z * vCs.y, N.y, -N.x * vCs.y + N.z * vCs.x));
   c *= vec3(1.0 + 0.26 * vHu.x, 1.0 + 0.13 * vHu.x, 1.0 - 0.12 * vHu.x) * vHu.y; gl_FragDepth = projectionMatrix[3].w > 0.5 ? gl_FragCoord.z + D * k * vF2.w * projectionMatrix[2].z /* the picture from above for the bounced light has no perspective */ : projectionMatrix[3].z / max(1.0 / gl_FragCoord.w - D * k * vF2.w, 0.05) - projectionMatrix[2].z; if (vPt.y < vG2.y) writeG(c, N, 0.85, 0.0, 0.0, 0.0, ao); else writeG(c, N, fract(vG2.w), floor(vG2.w) + 0.95, 1.0, vG2.x, ao); }`;
-export const IMP_S = 'flat in vec4 vF;\n' + IMP_COMMON + /* glsl */`out vec4 o; void main() { vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); float n = dn(5.0); if (A.a < dn(0.0) || vW3.w < 0.0 && n < -vW3.w) discard; gl_FragDepth = gl_FragCoord.z + (D / A.a * vF2.w - 0.15 - vF.w) * projectionMatrix[2].z; o = vec4(1.0); }`;
+export const IMP_S = 'flat in vec4 vF;\n' + IMP_COMMON + /* glsl */`out vec4 o; void main() { vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); float n = dn(5.0); if (A.a < dn(0.0) || vW3.w < 0.0 && n < -vW3.w || shorn(D / A.a)) discard; gl_FragDepth = gl_FragCoord.z + (D / A.a * vF2.w - 0.15 - vF.w) * projectionMatrix[2].z; o = vec4(1.0); }`;
 // Average the fine capture down to premultiplied texels, with the shade that clumps cast on one another. uT: x = samples in a tile, y = strength, zw = half width and depth of the box in metres.
 export const IMP_DOWN = /* glsl */`layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; in vec2 vUv; uniform sampler2D tA, tB; uniform float uK; uniform vec4 uT;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy) * int(uK); vec4 a = vec4(0.0), b = vec4(0.0); int K = int(uK), W = int(uT.x); for (int y = 0; y < K; y++) for (int x = 0; x < K; x++) { vec4 s = texelFetch(tA, p + ivec2(x, y), 0); a += s; b += texelFetch(tB, p + ivec2(x, y), 0) * s.a; }

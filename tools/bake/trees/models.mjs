@@ -1,0 +1,27 @@
+// The grown trees as scripts need them: where the leaves of each individual are, and how far it reaches in every direction at every height.
+//   const M = await models();  M.of[species] -> the individuals as src/world/assets/trees/shape.js wants them, each with q.m = { id, k, H, R, S, low, trunk, n, pts, lo, hi }
+// pts: x, y, z of n spots spread evenly over its leaves (POINTS at most), metres, before any stretching. lo, hi [dir * RINGS + ring]: the lowest and highest leaf, as shares of the height, in that direction of the plan (0 = +x, a quarter = +z)
+// and that far from the trunk (rings of equal width out to the crown's radius); hi < lo: nothing there.
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { unpack } from '../pack.mjs'; import { SPECIES } from '../../../src/world/assets/trees/species.js'; import { BOX } from '../../../src/world/assets/trees/grow.js'; import { cast } from '../../../src/world/assets/trees/shape.js';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+export const POINTS = 360, DIRS = 24, RINGS = 14, TWIG = 0.4; // TWIG: how long a shoot of size 1 is
+// tips (palms only): for every spot the one that decides whether it is cut away, see src/world/assets/trees/clear.js
+export async function models(file = path.join(ROOT, 'public/world/grown.bin')) {
+  const items = (await unpack(fs.readFileSync(file))).filter(t => t.id), of = {}, all = [];
+  for (const id in SPECIES) { of[id] = cast(SPECIES[id].ind.map((_, k) => { const g = items.find(t => t.id === id && t.k === k); if (!g) throw new Error(`grown.bin has no ${id} ${k}: run tools/bake/grown.mjs`); return model(g, SPECIES[id]); })); all.push(...of[id].map(q => q.m)); }
+  return { of, all };
+}
+function model(g, S) {
+  const D = g.data.shoots.array, N = g.counts.reduce((a, b) => a + b, 0), u = v => (v & 0xffff) / 65535, U = v => (v >>> 16) / 65535, s = v => Math.max(-1, (v << 16 >> 16) / 32767), T = v => Math.max(-1, (v >> 16) / 32767), F = [];
+  for (let i = 0; i < N; i++) { const o = i * 8, q = [s(D[o + 2]), T(D[o + 2]), s(D[o + 3]), T(D[o + 3])], l = Math.hypot(...q) || 1, [a, b, c, d] = q.map(v => v / l); F.push([u(D[o]) * BOX - BOX / 2, U(D[o]) * BOX - 1, u(D[o + 1]) * BOX - BOX / 2, 2 * (a * b - c * d), 1 - 2 * (a * a + c * c), 2 * (b * c + a * d), U(D[o + 1]) * 8]); }
+  // Fronds of palms are far longer than a shoot and hang over: as long as the crown is wide.
+  const far = k => F.reduce((m, [x, , z, a, , c, w]) => Math.max(m, Math.hypot(x + a * w * k, z + c * w * k)), 0); let twig = TWIG, frond = false; if (far(TWIG) < g.R * 0.85) { frond = true; let a = TWIG, b = 40; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (far(m) < g.R) a = m; else b = m; } twig = a; }
+  if (/cordyline|fanpalm/.test(g.id)) { F.length = 0; frond = true; for (let i = 0; i < 400; i++) { const v = 1 - 2 * (i + 0.5) / 400, w = Math.sqrt(1 - v * v), a = i * 2.39996, b = Math.cbrt((i * 0.618) % 1) * 0.35 + 0.65; F.push([0, g.H - 0.95 * g.R, 0, w * Math.cos(a), v * 0.95, w * Math.sin(a), b * g.R / twig]); } } // one or a few round heads
+  const steps = F.length === 400 ? [0.98] : frond ? [0.15, 0.4, 0.65, 0.85, 1] : [0, 0.5, 1], P = [], Q = []; for (const [x, y, z, a, b, c, w] of F) for (const t of steps) { const L = w * twig * t; if (frond) Q.push(steps.length > 1 ? [x + a * w * twig, y, z + c * w * twig] : [x + a * L, y + b * L, z + c * L]); P.push([x + a * L, y + b * L - (frond && steps.length > 1 ? t * t * w * twig * 0.35 * Math.hypot(a, c) : 0), z + c * L]); }
+  const lo = new Float32Array(DIRS * RINGS).fill(9), hi = new Float32Array(DIRS * RINGS).fill(-9); for (const [x, y, z] of P) { const r = Math.min(RINGS - 1, Math.floor(Math.hypot(x, z) / g.R * RINGS)), d = Math.floor((Math.atan2(z, x) / (2 * Math.PI) + 1) * DIRS + 0.5) % DIRS, k = d * RINGS + r, h = y / g.H; if (h < lo[k]) lo[k] = h; if (h > hi[k]) hi[k] = h; }
+  const pool = frond ? P : P.filter((_, i) => i % 3 === 1), n = Math.min(POINTS, pool.length), pts = new Float32Array(n * 3), tips = frond ? new Float32Array(n * 3) : null; for (let i = 0; i < n; i++) { const j = Math.floor((i + 0.5) * pool.length / n); pts.set(pool[j], i * 3); tips?.set(Q[j], i * 3); }
+  return { id: g.id, k: g.k, H: g.H, R: g.R, S, low: g.low, trunk: g.trunk, n, pts, tips, lo, hi, frond, twig };
+}
+// The lowest and highest leaf of a stretched and turned tree above a spot dx, dz metres beside its trunk, metres above its foot; null: none there.
+export function above(t, dx, dz, o = [0, 0]) { const m = t.m, c = Math.cos(t.yaw), s = Math.sin(t.yaw), x = dx * c - dz * s, z = dx * s + dz * c, r = Math.floor(Math.hypot(dx, dz) / t.R * RINGS); if (r >= RINGS) return null; const k = (Math.floor((Math.atan2(z, x) / (2 * Math.PI) + 1) * DIRS + 0.5) % DIRS) * RINGS + r, a = m.lo[k], b = m.hi[k]; if (b < a) return null; o[0] = a * t.H; o[1] = b * t.H; return o; }
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) { const M = await models(); for (const m of M.all) { let far = 0, full = 0; for (let k = 0; k < DIRS * RINGS; k++) if (m.hi[k] >= m.lo[k]) { full++; far = Math.max(far, (k % RINGS + 1) / RINGS); } console.log(m.id.padEnd(12), m.k, 'H', m.H.toFixed(1), 'R', m.R.toFixed(2), 'reach', (far * m.R).toFixed(2), 'plan filled', (full / DIRS / RINGS * 100).toFixed(0) + ' %', 'lowest', (Math.min(...m.lo) * m.H).toFixed(1), 'highest', (Math.max(...m.hi) * m.H).toFixed(1), 'points', m.n, m.frond ? 'fronds ' + m.twig.toFixed(2) : ''); } }
