@@ -2,7 +2,7 @@
 
 Kept by the lead, looked over at least every two hours. Your row is printed at the top of `node tools/own.mjs mine <role>`. Something wrong or missing in it? `node tools/own.mjs ask <you> lead "..."`.
 
-Updated 25 December 2026, 07:10. **Being published now: everything up to dcb4f29**: rooms and walking in for the whole city, the new ground (borders sealed, 313 of 1,159 places without roadway left, piers on piles, craters levelled), Union Square, Market and Powell, fuller shop windows and house fronts, bushes on the hills, the fog bank over the ocean, grey green bay, a shorter first visit.
+Updated 25 December 2026, 09:00. **Published 07:45: `8db313d`. Being published now, everything up to this commit:** Pier 39 and Chase Center by hand, Battery Spencer on the Marin side, golden and olive hills, an evening sky with orange along the horizon, darker nights, one surface for each street (no more triangles in the asphalt), street trees instead of conifers on sidewalks, smoother first visit with rooms.
 
 **The ground of the whole city is out.** Whoever stores places on it (life: footways, lanes, doors) bakes now. The next whole bake of the ground is this evening at the earliest; region ground files that change now go out with it.
 

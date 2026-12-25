@@ -9,7 +9,7 @@ import { lidar, grid, footprints, bbox, area2, OUT, rng, hashStr } from '../buil
 import { HERO, EXT, SEA, ClassGrid, Segments, inBox, clamp } from './lib.mjs';
 import { layout, CLS } from './layout.mjs';
 import { crookedTrees, inBlock } from './crooked-trees.mjs'; import { hasPlants, plants } from './plants.mjs';
-import { weave } from './lib.mjs'; import { tints, written } from './trees/tint.mjs'; import { photo } from './trees/photo.mjs'; import { measured, scanned } from './trees/crowns.mjs'; import { ashore } from './trees/ashore.mjs'; import { groves, marin } from './trees/marin.mjs'; import { GRID, sheetAt, boxOf } from '../../src/world/sheets.js';
+import { weave } from './lib.mjs'; import { tints, written } from './trees/tint.mjs'; import { photo } from './trees/photo.mjs'; import { measured, scanned } from './trees/crowns.mjs'; import { ashore } from './trees/ashore.mjs'; import { groves, marin } from './trees/marin.mjs'; import { streetKinds } from './trees/streetkind.mjs'; import { GRID, sheetAt, boxOf } from '../../src/world/sheets.js';
 
 const after = k => process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : null, DEBUG = after('--debug'), TO = after('--out') ?? path.join(OUT, 'trees.bin'), T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6) + ' s ', ...a);
 
@@ -197,6 +197,7 @@ const outside = (x, z, far = 6) => { if (roofs.at(x, z) !== 1) return [x, z]; fo
 { const n = await ashore(trees); log('out of the lakes: moved onto the shore', n.moved, 'gone', n.gone); }
 
 // ---- Write ----------------------------------------------------------------------------------------------------------------------------------------------------
+{ for (const t of trees) t.own = t.k != null; const r = await streetKinds(trees); log(r.kinds, 'conifers on sidewalks became street trees,', r.raised, 'young trees raised'); }
 // Alcatraz brings its own plants (src/world/assets/landmarks).
 for (const t of trees) { const m = marin(t.x, t.z); if (m === null) continue; if (!m) { t.H = 0; continue; } if (t.id !== m.id) { t.id = m.id; t.H = Math.min(34, t.H * m.k); } } for (const t of await groves(trees.filter(t => t.H > 0).map(t => [t.x, t.z]))) trees.push({ ...t, kind: 2, pit: 0 });
 const ISLAND = [-700, -3200, 200, -2400], list = trees.filter(t => t.H > 0 && !inBox(ISLAND, t.x, t.z) && t.x > cityBox[0] && t.x < cityBox[2] && t.z > cityBox[1] && t.z < cityBox[3]), n = list.length, first = t => inBox(HERO, t.x, t.z) || t.k != null ? 0 : 1; { const C = 48 * 16, key = t => (Math.floor((t.x + 9600) / C) + Math.floor((t.z + 3600) / C) * 64), way = t => weave((t.x + 9600) % C, (t.z + 3600) % C); list.forEach(t => { t.o = first(t) * 1e12 + key(t) * 2097152 + way(t); }); list.sort((a, b) => a.o - b.o); } const m = list.filter(t => !first(t)).length, F = { at: new Float32Array(n * 2), size: new Float32Array(n * 2), kind: new Uint8Array(n * 4), seed: new Uint16Array(m) };

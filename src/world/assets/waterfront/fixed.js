@@ -86,11 +86,8 @@ export function pier43(g) {
   const r = pos(ribbon([684, -872, 640, -936, 587.5, -1010], 3.6)); deckOnPiles(g, r, { top: T, kind: K.CONC, color: '#aaa394', side: '#8d8678', sideKind: K.CONC, step: 4.5, r: 0.24, pileColor: C.pileC, back: 1.7, rows: 1 }); edges(inset(r, 0.3), (ax, az, bx, bz) => rail(g, [ax, az, bx, bz], T, { color: '#5d6a6c', post: 2.8, rails: 4, r: 0.03 })); for (const [x, z] of [[680, -878], [662, -904], [644, -930], [626, -956], [608, -981], [592, -1003]]) lamp(g, x, T, z, 5, '#41494a');
 }
 export function pier39(g) {
-  const T = TOP.p39; deckOnPiles(g, PIERS.p39, { top: T, kind: K.DECK, color: '#85796a', aux: 0.7, side: '#6d6355', step: 3.4, back: 3, rows: 1, skip: (ax, az, bx, bz) => az > -822 && bz > -822 }); edges(inset(PIERS.p39, 0.35), (ax, az, bx, bz) => { if (az > -822 && bz > -822) return; rail(g, [ax, az, bx, bz], T, { color: '#7a6c58', post: 2.8, rails: 3, r: 0.04 }); });
   for (const w of WALKS39) for (let i = 0; i + 3 < w.length; i += 2) floatDock(g, w[i], w[i + 1], w[i + 2], w[i + 3], 2.4); for (const f of FINGERS39) { floatDock(g, f[0], f[1], f[2], f[3], 1.1); guide(g, f[2], f[3], 4.7, 0.18); }
   floatDock(g, 926.5, -837.3, 974.6, -830, 2.4);
-  // Sea lion floats.
-  g.use('#8c7d68', K.DECK, 0.9, { aux: 0.4 }); for (let i = 0; i < 5; i++) for (let k = 0; k < 4; k++) { g.push(678 + i * 5.6 + k * 1.2, SEA, -1023 + k * 7.4 - i * 0.6, 0.42); g.use(k % 2 ? '#94866f' : '#857662', K.DECK, 0.9, { aux: 0.4 }).box(-1.8, -0.2, -2.6, 1.8, 0.42, 2.6, 55); g.pop(); }
 }
 export function yard45(g, rnd) { // the open half of Pier 45: crab pots, containers, trailers, a tent, nets
   const T = TOP.p45, A = -0.664; const spot = (x, z, fn, yaw = A) => { g.push(x, T, z, yaw); fn(); g.pop(); };

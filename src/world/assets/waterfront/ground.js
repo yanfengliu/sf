@@ -27,9 +27,10 @@ export function height(x, z) { let y = null; for (const [r, h] of DECKS) if ((y 
 // True where the city's own ground should be left out: under these decks and quays, and in open harbour water, where boats that lay at their
 // moorings during the lidar flight stand up as small hills.
 const SHORELAND = [...COAST, -640, -738, -700, -725, -700, -470, 1060, -470];
+const OWN39 = [784.8,-790.3,787.8,-812.7,791.7,-827.7,822.5,-854,857.5,-870.2,858.7,-869.2,870.4,-860.8,892.5,-857.4,892.4,-854,904.6,-852.6,903.8,-842.5,904.8,-839.4,911,-826.2,912.7,-825.7,916,-818.4,915.4,-816.8,919.8,-807.6,926.8,-805.1,923.6,-795.5,926.4,-789.3,918.6,-773,785.3,-789.4]; // the entrance of Pier 39 stands on the ground of the city (regions/north-beach/pier39-plan.js)
 let shoreRings = null;
 export function covers(x, z) {
-  if (x < -690 || x > 1040 || z > -529 || z < -1180) return false; for (const b of Object.values(BLOCKS)) if (inside(b.ring, x, z)) return true; for (const [r] of DECKS) if (inside(r, x, z)) return true;
+  if (x < -690 || x > 1040 || z > -529 || z < -1180 || inside(OWN39, x, z)) return false; for (const b of Object.values(BLOCKS)) if (inside(b.ring, x, z)) return true; for (const [r] of DECKS) if (inside(r, x, z)) return true;
   shoreRings ??= [LAND, ...[[BEACH, 9, s => 0.8 - s[4]], [WEST, 3, () => -10.2]].map(([S, a, b]) => [...S.flatMap(s => [s[0] + s[2] * a, s[1] + s[3] * a]), ...S.slice().reverse().flatMap(s => [s[0] + s[2] * b(s), s[1] + s[3] * b(s)])])]; for (const r of shoreRings) if (inside(r, x, z)) return true;
   if (inside(SHORELAND, x, z)) return false; for (let i = 0; i + 3 < COAST.length; i += 2) { const ax = COAST[i], az = COAST[i + 1], dx = COAST[i + 2] - ax, dz = COAST[i + 3] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - ax - t * dx, z - az - t * dz) < 4) return false; } return true;
 }
