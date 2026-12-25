@@ -8,7 +8,7 @@ import { cached, get, pool, localToLonLat, toLocal } from '../../data/lib.mjs';
 export const BLOCK = 128, X0 = -9780, Z0 = -3540, CELL = 2, W = 7900, H = 8000, LOW = -30, PTS = fileURLToPath(new URL('../../../data/work/freeways/pts/', import.meta.url));
 const BASE = 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public/CA_SanFrancisco_1_B23/', R = 6378137;
 const merc = (lon, lat) => [R * lon * Math.PI / 180, R * Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360))], unmerc = (X, Y) => [X / R * 180 / Math.PI, (2 * Math.atan(Math.exp(Y / R)) - Math.PI / 2) * 180 / Math.PI];
-if (!isMainThread) {
+if (!isMainThread && workerData?.mask) { // only in helpers of its own: others import this file for its numbers
   const { mask } = workerData, LP = await createRequire(import.meta.url)('laz-perf').createLazPerf(), CODE = new Uint8Array(256).fill(4); CODE[1] = 0; CODE[2] = 1; CODE[17] = 2; CODE[9] = 3;
   parentPort.on('message', async k => { try {
     const b = await get(`${BASE}ept-data/${k}.laz`, { tries: 7, timeout: 90000 }), dv = new DataView(b.buffer, b.byteOffset, b.byteLength), v14 = (b[104] & 63) >= 6, len = dv.getUint16(105, true), n = b[25] >= 4 ? Number(dv.getBigUint64(247, true)) : dv.getUint32(107, true);

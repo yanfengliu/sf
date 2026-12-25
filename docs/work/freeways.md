@@ -95,30 +95,36 @@ In the page: `recipe.js` opens it, `walls.js` tells what stands at the edges, `g
 - Ground reaches up into decks on columns as well, not only into those that rest on it. What cuts it away has to end exactly at the deck's own edge: ten centimetres more, and one looks through beside it.
 - Every new ground of the streets moves things by metres in a few places, and it changes with their code as well as with their files: a new rule for gutters beside walls moved it in thirty sheets whose files stayed the same. Bake and measure all of it again, and ask right before reporting whether anything is newer than the bake (`find public/world/sheets src/world/ground \( -name ground.bin -o -name '*.js' \) -newer data/work/freeways/laid.v8`).
 - A rule that looks only at the line where a ramp ends misses what begins two metres behind it.
+- A frame that reaches over a neighbouring lane has to be asked how high it hangs there: one stood 3 m above a ramp. Its price grows with every decimetre below 4.5 m, but a column in a roadway stays dearer.
+- Behind the last station of a road the table of pavements and lines goes on with the next road. The last metres of 24 ramps, up to where they meet a freeway, wore the asphalt or concrete of a road somewhere else, and nearly every joint a scrap of its lines. A station that reads its successor has to know that it is the last.
+- A file that is program and library at once starts its helper part only on a mark of its own. `scan.mjs` listened in every helper that imported it.
+- A scan from above gives a house below a deck the height of the deck. The free part of its footprint still shows the roof.
 
 ## Measured
 
-- Everything here on the ground of 25 December.
-- Heights: 11,070 places on all freeways and ramps (every 24 m, three across) against the thickest layer of the scan's points: middle 0.5 cm, nine of ten within 1.5 cm, 99 of 100 within 10 cm. Of the 63 places over 15 cm most are trucks, walls and other decks in the scan; really off are the ramp from US-101 to I-280 below another deck (up to 0.4 m on 150 m) and one shoulder at the ramp to 7th Street. 19 places looked at one by one: middle 0.7 cm, largest 2.4 cm. Decks of the street bridges against the drawn street at their mouths: 0 to 5 cm.
-- Ramps against the street as drawn, on the line where they end: middle 0.7 cm, nine of ten within 6 cm. On their last 28 m 98 of 100 heights bend by less than 6 cm from one station to the next, the worst by 19 (before: 68). Two outer corners hang over lower ground: Potrero Avenue's ramp to US-101 (left, 1.8 m) and the ramp at (1942, 9385) (right, 0.9 m).
-- Rails against the drawn decks: 1 to 3 cm above them on the cuts and bridges. Single spots of about a metre where a deck ends stand 5 to 21 cm high (16) or lie hidden (8).
+- Everything here on the ground of 25 December, 02:37, the last one.
+- Heights: 11,073 places on all freeways and ramps (every 24 m, three across) against the thickest layer of the scan's points: middle 0.5 cm, nine of ten within 1.6 cm, 99 of 100 within 10 cm. Of the 63 places over 15 cm most are trucks, walls and other decks in the scan; really off are the ramp from US-101 to I-280 below another deck (up to 0.4 m on 150 m) and one shoulder at the ramp to 7th Street. 19 places looked at one by one: middle 0.7 cm, largest 2.4 cm. Decks of the street bridges against the drawn street at their mouths: 0 to 5 cm.
+- Ramps against the street as drawn, on the line where they end: middle 0.7 cm, nine of ten within 5 cm. On their last 28 m 98 of 100 heights bend by less than 6 cm from one station to the next, the worst by 19 (before: 68). Two outer corners hang over lower ground: Potrero Avenue's ramp to US-101 (left, 1.8 m) and the ramp at (1942, 9385) (right, 0.9 m).
+- Rails against the drawn decks: 1 to 3 cm above them on the cuts and bridges. Single spots of about a metre where a deck ends stand 5 to 21 cm high (16) or lie hidden (10).
 - Widths of the street bridges against the National Bridge Inventory: 0.1 to 0.7 m apart. Slants of the end walls agree with it.
 - The house over Broadway's eastern mouth and its base meet on the planes agreed with `buildings` (y 46.50, faces at 22.23 and 20.98 m, seven joints). Mouth, columns and walls of the hall against raw points: within 10 cm.
-- Kerbs at the mouths of the city's bridges and tunnels against the kerbs the page draws (155 of 298 sides have one near): middle 0.00 m, nine of ten within 0.30 m, the worst 3.4 m (San Jose Avenue at (-2950, 9836)), then 2.2 m (Mount Vernon Avenue) and 2.1 m (Market Street at Portola).
+- Kerbs at the mouths of the city's bridges and tunnels against the kerbs the page draws (158 of 298 sides have one near): middle 0.00 m, nine of ten within 0.30 m, the worst 3.4 m (San Jose Avenue at (-2950, 9836)), then 2.2 m (Mount Vernon Avenue) and 2.1 m (Market Street at Portola).
 - Painted lines of Stockton Street at both joints end on the lines the street draws.
 - Zoom from the road to the skyline and back, without trees and cars, over I-80 in South of Market, US-101 in the Bayview, the crossing with I-280, the Presidio viaduct and the Sunset Tunnel: 0.4 to 2.6 % of one picture pops on the whole way, none of it on the freeways (shadows changing their level, houses coming up behind a railing); 8.5 to 11.6 ms a frame, graphics 6 to 12 ms.
 - Flicker from frame to frame while driving and walking at four of these places: the worst spots are passing cars, leaves and legs; nothing of the roads blinks.
 - Building my shaders for the first time: parts 1.6 s, signs 0.4 s, deck 0.2 s.
-- Clear way over every lane (rays every 2 m, 0.5 to 4.3 m high): 59 places left on 154 km: columns at the rim of a lane on I-280, edges of parting ramps, and seven at the mouths of the cuts, where the bed is as wide as the opening.
-- Ground beside the edges (measured on the ground before this one): of 100 km of edge, 80 m stand open by 3 to 10 cm and 16 m by up to 21 cm. Ground nobody covers: 92 m² in all, the largest spot 1.4 m² (three larger ones lie on the roof of the Stockton Tunnel and under a house over Broadway).
-- Ground that reaches up into decks on columns: 866 m² in 80 places before it gave way there, now 44 m² in 18 places, mostly at the outer tips of ramps and up to 0.4 m high; one square metre beside San Jose Avenue at (-1042, 7583) stands 1.5 m high.
+- Clear way over every lane (rays every 2 m, 0.5 to 4.3 m high): 54 places left on 154 km: columns at the rim of a lane on I-280, edges of parting ramps, and seven at the mouths of the cuts, where the bed is as wide as the opening.
+- Ground beside the edges (measured on the ground before this one): of 100 km of edge, 80 m stand open by 3 to 10 cm and 16 m by up to 21 cm. Ground nobody covers: 95 m² in all, the largest spot 1.6 m² (three larger ones lie on the roof of the Stockton Tunnel and under a house over Broadway).
+- Ground that reaches up into decks on columns: 866 m² in 80 places before it gave way there, now 41 m² in 17 places, mostly at the outer tips of ramps and up to 0.4 m high; one square metre beside San Jose Avenue at (-1042, 7583) stands 1.5 m high.
 
 ## Weak
 
+- Seven roofs of one row of houses come up through both decks of I-280 between (2492, 5620) and (2518, 5443): the survey gave these houses the height of the deck. Their real roofs lie 4 to 7 m lower; `buildings` has the list.
+- Where a ramp joins another road, not every painted line finds its continuation: of 217 lines 130 meet within 0.3 m, 51 at 42 joints miss it by 0.6 to 2 m.
 - Between the two Presidio tunnels (north-bound, just after the exit) the outer wall of the southern one is only half as high as in the scan; from behind one can look over it into the vault.
 - A low concrete wall stands before the first shops at Stockton's southern portal, because the old hillside still lies under them.
 - Embarcadero: fences of the drawn yards cross the cut (wishes 336 and 485). The sea gives way in both cuts now (`engine`).
-- Between the end of a cut and the roadway the rails are missing, because the streets draw rails on roadways only (wish 485). The contact wires still follow the old ground over the cuts.
+- Between the end of a cut and the roadway the rails are missing, because the streets draw rails on roadways only (wish 485).
 - Duboce's and the Embarcadero's cuts are built after the scan and photographs from the air alone; no photograph shows their walls.
 - Beside walls the drawn ground is still off the scan by one to four metres in a few places: 3rd Street at Bayshore, (1930, 9420) and (1950, 9410), and the ramp to Cesar Chavez Street, (1283, 5800). My roads no longer follow it there, but the slope beside them does.
 - Small ones: a column at the left rim of I-280 at (-2060, 8129), 1.5 m without a barrier where two roads meet at (-1104, 7600), a ragged apron at (-1290, 7690) where one deck ends and Monterey Boulevard's begins, the paved strips of the rails on Ocean Avenue ending 3 m apart.
