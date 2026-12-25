@@ -110,6 +110,19 @@ function tidy(F, cells, O, bowed, E) {
     for (let i = 0; i < n; i++) { const a = at(i - 1), b = O[i], c = at(i + 1), d = at(i + 2), l = Math.hypot(c[0] - b[0], c[1] - b[1]); if (bowed.has(b)) continue; if (!lies(a, b) && !lies(b, c)) offer(O.filter(p => p !== b), 1); if (l < 7 && !bowed.has(c)) { const p = cross(line(a, b), line(c, d)); if (p && Math.hypot(p[0] - b[0], p[1] - b[1]) < 9 && Math.hypot(p[0] - c[0], p[1] - c[1]) < 9) offer(O.map(q => q === b ? p : q).filter(q => q !== c), 1); } }
     if (!best) return O; O = best.P; now = best.m; }
 }
+// The laser goes through glass and comes back from the ribs between, so along a front with ribs the edge of the region is a comb of pointed teeth, 2 to 4 m deep and as wide as a bay (the Hilton at Portsmouth Square). A row of at least six corners that turn to and fro, with both ends of the teeth on two lines that run together, is one straight wall in the middle of them. Other towers have real notches that look the same from above, so this is only done where the look of a building says flat (src/world/buildings/skyline.js).
+export function combed(R) {
+  for (let again = 0; again < 6; again++) {
+    const n = R.length, at = i => R[(i + 2 * n) % n], way = i => { const a = at(i - 1), b = at(i), c = at(i + 1); return Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])); }; let best = null;
+    for (let s = 0; s < n; s++) {
+      let e = 1; while (e < n - 2 && way(s + e) === -way(s + e - 1) && Math.hypot(at(s + e)[0] - at(s + e - 1)[0], at(s + e)[1] - at(s + e - 1)[1]) < 9.5) e++; if (e < 6 || best && e <= best.e) continue; // the corners s … s + e - 1
+      const P = Array.from({ length: e }, (_, i) => at(s + i)), [p, q] = [1, 0].map(k => P.filter((_, i) => i % 2 === k)), A = fitLine(p), B = fitLine(q), off = (l, v) => Math.abs((v[0] - l.m[0]) * -Math.sin(l.w) + (v[1] - l.m[1]) * Math.cos(l.w)), deep = off(A, B.m), rough = Math.max(...p.map(v => off(A, v)), ...q.map(v => off(B, v)));
+      if (Math.abs(turned(A.w, B.w)) < 0.2 && deep > 0.7 && deep < 5 && rough < Math.min(2.2, deep * 0.6 + 0.35)) best = { s, e, l: fitLine(P) };
+    }
+    if (!best) return R; const { s, e, l } = best, d = [Math.cos(l.w), Math.sin(l.w)], on = p => { const t = (p[0] - l.m[0]) * d[0] + (p[1] - l.m[1]) * d[1]; return [l.m[0] + d[0] * t, l.m[1] + d[1] * t]; }; R = [...Array.from({ length: n - e }, (_, i) => at(s + e + i)), on(at(s)), on(at(s + e - 1))];
+  }
+  return R;
+}
 // How many cells have their middle inside a polygon, or how many of those that are set in `on`.
 function covered(F, P, on = null) { const { W, H, x0, z0, res } = F, xs = []; let n = 0; let lo = 1e9, hi = -1e9; for (const p of P) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); } for (let j = Math.max(0, Math.floor((lo - z0) / res)); j <= Math.min(H - 1, Math.ceil((hi - z0) / res)); j++) { const z = z0 + (j + 0.5) * res; xs.length = 0; for (let i = 0, k = P.length - 1; i < P.length; k = i++) if ((P[i][1] > z) !== (P[k][1] > z)) xs.push((P[k][0] - P[i][0]) * (z - P[i][1]) / (P[k][1] - P[i][1]) + P[i][0]); xs.sort((a, b) => a - b); for (let q = 0; q + 1 < xs.length; q += 2) { const a = Math.max(0, Math.ceil((xs[q] - x0) / res - 0.5)), b = Math.min(W - 1, Math.ceil((xs[q + 1] - x0) / res - 0.5) - 1); if (!on) n += Math.max(0, b - a + 1); else for (let i = a; i <= b; i++) n += on[j * W + i]; } } return n; }
 // How well an outline covers its cells: what both share by what either has.

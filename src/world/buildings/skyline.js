@@ -1,0 +1,159 @@
+// The tall buildings everybody knows, each with the front it has: what it is made of, how its windows sit, how high its storeys are, what is bare at the top.
+// Outline, height and steps come from the survey and the laser scan (tools/bake/houses/towers.mjs); here is only how it is dressed. Learned from free photographs of 2010 to 2023 whose cameras were fitted to the map (from Coit Tower, Tank Hill,
+// Potrero Hill, over the bay, Montgomery Street) and from walks downtown (Wikimedia Commons, 2021); storeys and years from the city's inventory of tall buildings. The photographs are for study only.
+//
+// One line: [x, z] the middle of the outline as record.o has it, to 2.5 m; its name; its kind (types.js: what is inside and how the entrance looks); its look:
+//   holes(wall, w, h, gap, fh)      a wall with single windows, w by h metres, gap between them, storeys of fh metres
+//   ribs(wall, P, w, d, dark, fh)   uprights every P metres, w wide and d deep, before glass from floor to ceiling line; dark: the panels between two storeys
+//   bands(wall, h, fh)              level strips of glass h metres high, the wall runs round the house between them
+//   fields(wall, P, pw, d, w, h, gap, fh)  piers every P metres, pw wide and d deep, and windows of their own between two piers
+//   skin(glass, sash, fh)           all glass; fins: uprights of metal on it
+// and what else is known: mat, sash (the colour of the frames), blind (metres without windows at the top), base, side (colour of the walls towards the neighbours), depth of the windows, balcony ('solid', 'glass').
+// Tops that a grid of levels cannot hold, heights in metres over the foot of the building:
+//   hat { y, top, d, col, spire: [half its width, y0, y1] }   a steep roof from y at the edge to top, d metres further in, on the highest body
+//   ends: [w, y]                    solid piers w metres broad at both ends of the highest body, up to y
+//   flat: y                         the outline of its tower came out of the scan as a comb: straight walls instead (towers.mjs), and a level roof at y where the scan saw holes
+//   lid                             what the scan saw above this height is no more than masts: cut off
+//   needles [[x, z, half, y0, y1]]  slender pyramids, x and z in metres east and south of the middle of the outline
+// Houses not listed keep the look of their kind.
+// Old ones keep the cornices and windows of their kind and only get their own colours (paint).
+import { MAT } from './geo.js';
+import { T } from './types.js';
+
+const { CONCRETE, METAL, STONE } = MAT, DARK = '26282B', BRONZE = '2E2C2A';
+const holes = (wall, w, h, gap, fh, x = {}) => ({ wall, w, h, gap, fh, sill: Math.max(0.25, (fh - h) * 0.45), ...x });
+const ribs = (wall, P, pw, pd, dark, fh, x = {}) => ({ wall, P, pw, pd, over: 1, dark, w: Math.max(1.2, Math.min(1.7, P / Math.max(1, Math.round(P / 1.5)))), h: fh - 1.35, gap: 0.08, sill: 0.62, fh, sash: dark, ...x });
+const bands = (wall, h, fh, x = {}) => ({ wall, w: 1.5, h, gap: 0.06, sill: (fh - h) * 0.6, fh, sash: DARK, ...x });
+const fields = (wall, P, pw, pd, w, h, gap, fh, x = {}) => ({ wall, P, pw, pd, w, h, gap, fh, sill: (fh - h) * 0.5, ...x });
+const skin = (wall, sash, fh, x = {}) => ({ wall, mat: METAL, glazed: true, w: 1.5, h: fh - 0.95, gap: 0.08, sill: 0.42, depth: 0.02, sash, fh, ...x });
+
+const { TOWER_OLD, TOWER_60S, TOWER_NEW, OFFICE_EARLY, OFFICE_DECO, OFFICE_MID, OFFICE_PRECAST, OFFICE_GRANITE, OFFICE_GLASS, OFFICE_DARK } = T;
+const at = (x, z, name, type, look, more = {}) => ({ at: [x, z], name, type, ...more, set: { look } }), paint = (x, z, name, type, wall, set = {}) => ({ at: [x, z], name, type, set: { wall, side: wall, ...set } });
+export const SKYLINE = [
+  // ---- North of California Street
+  at(1687, 978, '345 California Center', OFFICE_GRANITE, holes('CDC8BA', 1.7, 1.9, 1.35, 3.85, { mat: STONE, sash: 'C9C6BC', depth: 0.2, base: '8F8780', lid: 188.4, needles: [[3.65, -1.35, 1.3, 188.4, 215.3], [-3.75, -0.05, 1.3, 188.4, 219.3]] })),
+  at(1627, 749, 'Insurance Center', OFFICE_PRECAST, ribs('DAD8D2', 1.8, 0.32, 0.35, DARK, 3.8)),
+  at(1407, 687, 'Montgomery Washington Tower', TOWER_60S, holes('E6E2DA', 1.95, 1.95, 0.95, 3.4, { sash: '3A3E40' })),
+  at(1317, 695, 'Hilton San Francisco Financial District', TOWER_60S, fields('8D857B', 7.5, 0.5, 0.5, 2.25, 1.4, 0.08, 2.87, { sash: '5A534A', blind: 5, flat: 89.4, ends: [5, 96.7] })),
+  at(1496, 871, '456 Montgomery Plaza', OFFICE_GRANITE, holes('BBBEC3', 1.2, 2.6, 0.54, 4.28, { mat: METAL, sash: '3A3D40', blind: 8 })),
+  at(1557, 758, '475 Sansome Street', OFFICE_PRECAST, ribs('66564C', 3.15, 0.42, 0.45, '35302E', 4.0, { blind: 7.5 })),
+  at(1541, 604, '500 Washington Street', OFFICE_PRECAST, holes('5E4843', 1.75, 2.1, 0.95, 4.6, { mat: MAT.BRICK, sash: '2B2A2A' })),
+  at(1619, 694, '500 Sansome Street', OFFICE_DECO, holes('DEDAD0', 2.3, 2.1, 0.8, 3.7, { sash: '4A4E50' })),
+  at(1312, 647, 'City College, 808 Kearny Street', OFFICE_GRANITE, holes('CDB9A8', 1.6, 2.2, 0.7, 4.3, { mat: STONE, sash: '55605F' })),
+  at(1306, 606, 'International Hotel, 848 Kearny Street', TOWER_NEW, holes('E4E0D6', 1.7, 1.6, 1.25, 2.95, { sash: '6A7072' })),
+  at(1565, 703, '505 Sansome Street', OFFICE_GRANITE, holes('D9D5CB', 1.4, 1.6, 1.2, 4.1, { mat: STONE, sash: '4A4E50', depth: 0.5 })),
+  at(1666, 742, '333 Battery Street', TOWER_60S, holes('B9B4A9', 1.5, 1.5, 0.75, 3.1, { sash: '45484A', depth: 0.3 })),
+  at(1432, 826, '505 Montgomery Street', OFFICE_GRANITE, holes('C9C4BA', 1.5, 2.0, 0.95, 3.9, { mat: STONE, sash: '4A4C4C', hat: { y: 74.7, top: 98.5, d: 5.6, col: '7E8486', spire: [2.4, 98.5, 128.4] } }), { bare: 1 }),
+  at(1268, 951, '650 California Street', OFFICE_MID, holes('DAD9D5', 2.5, 2.5, 0.6, 4.15, { depth: 0.6, sash: DARK })),
+  at(1362, 937, '580 California Street', OFFICE_GRANITE, fields('C9C2B6', 5.4, 1.1, 0.35, 1.25, 2.1, 0.1, 3.95, { mat: STONE, sash: '3A3D3E', hat: { y: 87.5, top: 100, d: 2.8, col: '3F4446', keep: 1 } })),
+  at(1311, 1008, 'International Building, 601 California Street', OFFICE_MID, bands('BDB5A8', 1.9, 3.9)),
+  at(1306, 940, '600 California Street', OFFICE_GRANITE, holes('BBAFA2', 1.6, 2.0, 0.8, 3.95, { mat: STONE, sash: '3E4446' })),
+  at(1568, 902, '400 California Street', OFFICE_MID, ribs('C6C3BA', 3.0, 0.5, 0.35, DARK, 3.9)),
+  at(1607, 954, '425 California Street', OFFICE_DARK, ribs('2E2F33', 1.55, 0.14, 0.22, '1E2023', 3.6, { mat: METAL })),
+  at(1653, 890, '350 California Street', OFFICE_PRECAST, fields('D9D4C9', 8.0, 1.0, 0.7, 1.5, 2.0, 0.08, 4.2, { sash: DARK, blind: 8, depth: 0.7 })),
+  at(1816, 975, '100 Pine Center', OFFICE_MID, bands('B9B4A4', 1.95, 4.1, { mat: METAL })),
+  at(1892, 943, '101 California Street', OFFICE_PRECAST, ribs('A7A6AB', 2.1, 0.24, 0.4, '2A3442', 3.8, { mat: METAL })),
+  at(1974, 906, 'One California Street', OFFICE_PRECAST, ribs('DEDDD7', 6.0, 1.3, 0.6, '26282B', 4.0, { blind: 8 })),
+  at(1957, 811, 'Union Bank, 50 California Street', OFFICE_PRECAST, ribs('D6D6D0', 1.62, 0.52, 0.55, '3A3E42', 3.85, { mat: STONE })),
+  at(1792, 641, 'One Maritime Plaza', OFFICE_DARK, ribs('35322F', 1.6, 0.16, 0.2, '26282A', 3.75, { mat: METAL, brace: { col: '8F887B', w: 15, n: 6, t: 0.62, d: 0.42 } })),
+  at(2101, 770, 'Hyatt Regency', TOWER_60S, bands('BFBBB0', 1.75, 2.95, { balcony: 'solid' })),
+  ...[[1859, 558], [1796, 513]].map(([x, z]) => at(x, z, 'Golden Gateway', TOWER_60S, ribs('DAD7CF', 3.3, 0.36, 0.6, '6F6C66', 2.85, { balcony: 'solid' }))),
+  // ---- Along Market Street
+  at(2210, 896, 'Spear Tower, One Market Plaza', OFFICE_PRECAST, fields('DCD5C6', 8.4, 1.0, 0.4, 1.8, 2.7, 0.06, 4.0, { sash: BRONZE, blind: 3.5, depth: 0.5 })),
+  at(2251, 894, 'Steuart Tower, One Market Plaza', OFFICE_PRECAST, fields('DCD5C6', 8.4, 1.0, 0.4, 1.8, 2.7, 0.06, 4.0, { sash: BRONZE, blind: 3.5, depth: 0.5 })),
+  at(1956, 1049, '333 Market Street', OFFICE_PRECAST, ribs('C9BFAE', 3.2, 0.62, 0.45, '3C444A', 3.95, { mat: STONE })),
+  at(1895, 1015, '388 Market Street', OFFICE_GRANITE, bands('9B6F62', 1.95, 3.9, { mat: STONE })),
+  at(1890, 1131, '425 Market Street', OFFICE_MID, holes('E3E1DA', 1.5, 1.8, 0.34, 3.95, { mat: METAL, sash: DARK, depth: 0.3, blind: 7 })),
+  at(1823, 1069, 'One Front Street', OFFICE_MID, bands('DADCDC', 2.0, 4.0, { mat: METAL })),
+  at(1803, 1208, '525 Market Street', OFFICE_PRECAST, ribs('9E8D80', 3.0, 0.62, 0.45, '332C28', 3.95, { mat: STONE })),
+  at(1727, 1158, 'One Bush Plaza', OFFICE_MID, skin('5F958E', '9DB8B0', 4.4, { fins: 'C9D2CC' })),
+  at(1745, 1274, '555 Market Street', OFFICE_PRECAST, holes('D6D3C9', 1.35, 1.9, 1.05, 3.9, { sash: '3A3C3E', depth: 0.22, blind: 5 })),
+  at(1698, 1314, '575 Market Street', OFFICE_PRECAST, holes('C9C4BA', 1.55, 2.0, 0.85, 3.85, { sash: 'B9B6AE', depth: 0.3, blind: 8 })),
+  at(1659, 1350, '595 Market Street', OFFICE_GRANITE, bands('E2E0DA', 2.0, 4.3)),
+  at(1615, 1219, 'One Sansome Street', OFFICE_PRECAST, holes('CFC9BE', 4.4, 1.6, 1.4, 4.1, { sash: '3A3C3E', depth: 0.35, blind: 13 })),
+  at(1572, 1291, '44 Montgomery Street', OFFICE_MID, ribs('DFDDD6', 2.7, 0.6, 0.35, '232427', 3.95)),
+  at(1495, 1402, 'One Post Plaza', OFFICE_DARK, ribs('77716C', 3.0, 0.6, 0.5, '34322F', 4.15, { mat: STONE })),
+  at(1460, 1649, 'The Westin', TOWER_60S, holes('C4AFA4', 1.5, 1.5, 1.1, 2.95, { sash: '6E6862' })),
+  // ---- Bush, Kearny and Montgomery Streets
+  at(1458, 1199, '333 Bush Street', OFFICE_GRANITE, holes('A98A82', 2.9, 2.2, 1.4, 3.8, { mat: STONE, sash: '4A3F3C' })),
+  at(1438, 1355, 'One Montgomery Tower', OFFICE_GRANITE, holes('A98F8A', 1.5, 1.65, 1.25, 3.95, { mat: STONE, sash: '4E4442' })),
+  at(1435, 1414, '88 Kearny Street', OFFICE_GRANITE, holes('B7A79B', 1.6, 1.8, 0.9, 3.9, { mat: STONE, sash: '4A4644' })),
+  at(1548, 1181, '180 Montgomery Street', OFFICE_GRANITE, fields('BFA78B', 8.4, 0.9, 0.3, 1.5, 2.0, 0.06, 4.0, { mat: STONE, sash: '3E3A34' })),
+  at(1508, 1218, '101 Montgomery Street', OFFICE_GRANITE, holes('D9D5CA', 1.5, 1.95, 0.9, 3.85, { mat: STONE, sash: '4C5052', depth: 0.25 })),
+  // ---- Union Square and the hotels
+  at(767, 1782, 'Hilton Union Square', TOWER_60S, holes('CFCFCB', 3.0, 1.5, 0.35, 2.95, { sash: '6A6E70' })),
+  at(1093, 1366, 'Grand Hyatt', TOWER_60S, holes('D3CBBA', 2.5, 1.65, 0.32, 3.0, { sash: DARK, depth: 0.45, blind: 4 })),
+  at(909, 1524, 'Westin St. Francis tower', TOWER_60S, ribs('C2BCB0', 3.0, 0.9, 0.5, '5C5850', 3.3)),
+  at(916, 1736, 'Hotel Nikko', TOWER_60S, holes('DCDAD4', 1.8, 1.5, 0.6, 2.95, { sash: '50565A' })),
+  at(940, 1838, 'Parc 55', TOWER_60S, holes('C9B6AA', 1.7, 1.5, 0.7, 2.9, { sash: '4C4844' })),
+  at(1348, 1782, 'San Francisco Marriott Marquis', TOWER_60S, holes('BFC1BB', 1.7, 1.75, 0.5, 2.95, { sash: '56666C' })),
+  at(1358, 1686, 'Four Seasons', TOWER_NEW, holes('B9B4A9', 1.9, 2.0, 0.45, 3.2, { mat: STONE, sash: '66798E' })),
+  at(1317, 2148, 'InterContinental', TOWER_NEW, skin('5CA6BC', '86B9C6', 3.15)),
+  // ---- South of Market
+  at(1970, 1207, '50 Fremont Center', OFFICE_GRANITE, holes('D9D3C8', 1.9, 1.9, 1.35, 4.2, { mat: STONE, sash: '45494C' })),
+  at(1978, 1126, '45 Fremont Center', OFFICE_PRECAST, holes('CFC4B6', 1.6, 1.9, 0.3, 4.05, { sash: DARK, depth: 0.12 })),
+  at(2039, 1124, '50 Beale Street', OFFICE_MID, bands('C4C7C6', 2.0, 3.95, { mat: METAL })),
+  at(2102, 1065, 'Pacific Gas & Electric, 77 Beale Street', OFFICE_PRECAST, fields('A79E97', 4.8, 1.0, 0.6, 1.7, 2.0, 0.24, 4.2, { sash: BRONZE, blind: 5, depth: 0.4 })),
+  at(2177, 1130, '201 Mission Street', OFFICE_PRECAST, fields('C0B7AD', 5.2, 1.15, 0.25, 1.1, 1.9, 0.45, 4.0, { sash: '3E3C3A' })),
+  at(2215, 1057, '123 Mission Street', OFFICE_GRANITE, holes('DDD4CB', 1.35, 1.5, 0.85, 3.9, { sash: '4A4C4E' })),
+  at(2246, 1088, '135 Main Street', OFFICE_GRANITE, holes('DDDEDB', 1.9, 1.9, 1.0, 4.1, { sash: '3F5A60' })),
+  at(2255, 1021, '100 Spear Street', OFFICE_GRANITE, bands('9A8376', 1.7, 3.95, { mat: STONE })),
+  at(2435, 1124, '201 Spear Street', OFFICE_GRANITE, ribs('7E5549', 3.7, 1.9, 0.35, '4A322B', 3.9, { mat: STONE })),
+  at(2389, 1041, 'Rincon Center', TOWER_60S, holes('5A6570', 2.2, 1.7, 0.5, 2.85, { balcony: 'solid', sash: 'B9BDBE' })),
+  at(2459, 1088, 'One Steuart Lane', TOWER_NEW, fields('DAD4C8', 4.6, 0.75, 0.55, 1.9, 2.55, 0.06, 3.35, { mat: STONE, sash: '6B5A48', depth: 0.45 })),
+  at(2233, 1315, '301 Howard Street', OFFICE_GRANITE, holes('B0A59A', 1.6, 1.9, 0.8, 3.95, { mat: STONE, sash: '40464A' })),
+  at(1855, 1426, '555 Mission Street', OFFICE_GLASS, skin('7FA0B0', 'C9D2D4', 4.2, { fins: 'D5DADA' })),
+  at(1778, 1398, '560 Mission Street', OFFICE_GLASS, holes('8FA09E', 2.4, 2.4, 0.6, 4.1, { mat: METAL, sash: '2F4044', depth: 0.4, blind: 3 })),
+  at(1606, 1675, 'St. Regis', TOWER_NEW, holes('D3CFBE', 1.6, 1.9, 0.7, 3.25, { mat: STONE, sash: '4E5658' })),
+  at(1513, 1686, '706 Mission Street', TOWER_NEW, holes('D9DEDB', 1.5, 2.55, 0.75, 3.3, { mat: METAL, sash: '5A6A72' })),
+  at(1694, 1768, 'W San Francisco', TOWER_NEW, holes('D6D4CE', 1.9, 1.7, 1.0, 3.2, { sash: '53595C' })),
+  at(1556, 1622, 'The Paramount', TOWER_NEW, holes('D9D5CA', 2.3, 1.95, 0.42, 2.95, { sash: 'E6E4DD', depth: 0.2 })),
+  at(1730, 1630, '140 New Montgomery Street', OFFICE_DECO, ribs('C9C7BF', 3.2, 0.95, 0.45, '8E8B82', 3.9, { mat: STONE, sash: '4A4C4A', cornice: 'coping' })),
+  ...[[2556, 1323], [2506, 1311]].map(([x, z]) => at(x, z, 'The Infinity', TOWER_NEW, skin('4F8B8A', 'B9CFCB', 3.0))),
+  at(2460, 1264, 'Mira', TOWER_NEW, holes('E3E6E7', 1.9, 2.2, 0.5, 3.1, { mat: METAL, sash: '7F97A4', depth: 0.35 })),
+  at(1759, 1335, '71 Stevenson Street', OFFICE_PRECAST, holes('B59A8C', 1.6, 1.9, 0.8, 3.9, { sash: '4A4240' })),
+  at(2283, 1718, 'Jasper', TOWER_NEW, holes('DCDDDA', 2.6, 2.2, 0.5, 3.1, { mat: METAL, sash: '5E686E' })),
+  // ---- Civic Center and Mid-Market
+  at(196, 2913, '1455 Market Street', OFFICE_PRECAST, fields('DAD3C8', 12.0, 1.2, 0.35, 1.7, 2.1, 0.06, 4.4, { sash: '3A3C3E' })),
+  at(182, 2705, 'Fox Plaza', TOWER_60S, holes('DEDDD5', 2.3, 1.8, 0.55, 3.25, { depth: 0.7, sash: DARK })),
+  at(49, 2749, '100 Van Ness', TOWER_NEW, skin('3F5E78', '5E7E96', 3.1)),
+  at(140, 3062, '1500 Mission Street', TOWER_NEW, holes('CDD1D3', 1.6, 2.4, 0.55, 3.1, { mat: METAL, sash: '46525A', depth: 0.3 })),
+  at(140, 2168, 'Phillip Burton Federal Building', OFFICE_MID, ribs('A7AAAB', 1.9, 0.26, 0.3, '34475E', 4.4, { mat: METAL, side: 'B9B5AB' })),
+  // ---- the towers of the twenties
+  paint(494, 2252, 'McAllister Tower', TOWER_OLD, 'C9BBA6'),
+  paint(1004, 1382, 'Sir Francis Drake Hotel', TOWER_OLD, 'C9B79A'),
+  paint(1729, 1090, 'Shell Building', OFFICE_DECO, 'C2AE8E'),
+  paint(1505, 1293, 'Hunter-Dulin Building', OFFICE_EARLY, 'CDBB9A', { tops: { hat: { y: 83, top: 96, d: 6.5, col: '3E4543' } } }),
+  paint(1416, 1580, 'Central Tower', OFFICE_DECO, 'C9C6C0'),
+  paint(1037, 1305, '450 Sutter Street', OFFICE_DECO, 'C4B294'),
+  paint(2183, 836, 'Southern Pacific Building', OFFICE_EARLY, '93594A', { wallMat: MAT.BRICK, sideMat: MAT.BRICK }),
+];
+
+// Puts a look on a style. Everything a kind may have added is taken away first, so that the front is what stands in the line.
+const hex = v => [1, 3, 5].map(i => parseInt(('#' + v).slice(i, i + 2), 16));
+// A roof (us, vs, cell, roof as in a record) with one rectangle of it taken over by another part.
+function placed(S, u0, v0, u1, v1, part) {
+  const cuts = (l, a, b) => [...l.filter(c => Math.abs(c - a) > 0.3 && Math.abs(c - b) > 0.3), a, b].sort((p, q) => p - q), us = cuts(S.us, u0, u1), vs = cuts(S.vs, v0, v1), nu = S.us.length + 1, cell = [];
+  const find = (l, c) => { let i = 0; while (i < l.length && c > l[i]) i++; return i; }, mid = (l, i) => i === 0 ? l[0] - 0.5 : i === l.length ? l.at(-1) + 0.5 : (l[i - 1] + l[i]) / 2;
+  for (let j = 0; j <= vs.length; j++) for (let i = 0; i <= us.length; i++) { const u = mid(us, i), v = mid(vs, j); cell.push(u > u0 && u < u1 && v > v0 && v < v1 ? S.roof.length : S.cell[find(S.vs, v) * nu + find(S.us, u)]); }
+  return { ...S, us, vs, cell, roof: [...S.roof, part] };
+}
+const spike = (u, v, half, y0, y1) => { const k = (y1 - y0) / half; return { p: [[-k, 0, y1 + k * u], [k, 0, y1 - k * u], [0, -k, y1 + k * v], [0, k, y1 - k * v]] }; };
+// The roof S of a building with look l on the box of its plan, before a record gets it. highest: is this the body that wears hat and needles; put(x, z): a place east and south of the middle in the axes of this plan, null if another body stands there.
+export function topped(S, [u0, v0, u1, v1], l, highest, put) {
+  if (!l) return S; if (l.lid) S = { ...S, roof: S.roof.map(q => q.h > l.lid ? { ...q, h: l.lid } : q), up: S.up.filter(([, , w, d]) => Math.min(w, d) > 1.5) };
+  if (l.hat && highest) {
+    const { y, top, d, spire, keep } = l.hat, k = (top - y) / d, u = (u0 + u1) / 2, v = (v0 + v1) / 2; S = { ...S, us: [], vs: [], cell: [0], wells: [], up: keep ? S.up : [], roof: [{ p: [[k, 0, y - k * u0], [-k, 0, y + k * u1], [0, k, y - k * v0], [0, -k, y + k * v1], [0, 0, top]] }] };
+    if (spire) S = placed(S, u - spire[0], v - spire[0], u + spire[0], v + spire[0], spike(u, v, ...spire));
+  }
+  if (l.flat && highest) S = { ...S, roof: S.roof.map(q => q.h === undefined || q.h < l.flat ? { h: l.flat } : q) };
+  if (l.ends && highest) { const [w, y] = l.ends, along = u1 - u0 > v1 - v0; for (const s of [0, 1]) S = along ? placed(S, s ? u1 - w : u0 - 0.5, v0 - 0.5, s ? u1 + 0.5 : u0 + w, v1 + 0.5, { h: y }) : placed(S, u0 - 0.5, s ? v1 - w : v0 - 0.5, u1 + 0.5, s ? v1 + 0.5 : v0 + w, { h: y }); }
+  for (const [x, z, half, y0, y1] of highest && l.needles || []) { const q = put(x, z); if (q && q[0] > u0 + half && q[0] < u1 - half && q[1] > v0 + half && q[1] < v1 - half) S = placed(S, q[0] - half, q[1] - half, q[0] + half, q[1] + half, spike(...q, half, y0, y1)); }
+  return S;
+}
+export function dressed(st, W, l) {
+  const wall = hex(l.wall), mat = l.mat ?? CONCRETE, side = l.side ? hex(l.side) : wall;
+  Object.assign(st, { wallMat: mat, wallCol: wall, sideMat: mat, sideCol: side, baseMat: l.base ? STONE : mat, baseCol: l.base ? hex(l.base) : wall, trimCol: wall, board: 1, upper: null, bays: 0, bay: null, half: null, big: null, gable: null, pent: null, crest: null, arch: null, tiers: null, quoin: null, frieze: null, lines: null, chim: null, shut: null, iron: null, sign: null, pair: false, group: 0, escape: false, belt: false,
+    balcony: l.balcony ?? null, fins: l.fins ? hex(l.fins) : null, glazed: !!l.glazed, round: !l.side, grid: l.P ? { P: l.P, w: l.pw, d: l.pd, ...(l.over ? { over: 1 } : {}) } : null, pierCol: wall, spandrel: l.dark ? { col: hex(l.dark) } : null, winW: l.w, winH: l.h, sillH: l.sill, gap: l.gap, fh: l.fh, op: 'fx', cornice: l.cornice ?? 'coping', parapet: l.parapet ?? 1.2, blind: l.blind ?? 0, brace: l.brace ? { ...l.brace, col: hex(l.brace.col) } : null });
+  Object.assign(W, { depth: l.depth ?? 0.14, trim: 0, head: 0, sill: false, nx: 1, ny: 1, lx: 1, ly: 1, mull: l.gap < 0.2 && l.w < 3 ? l.w : 9, revealMat: mat, revealCol: wall, trimCol: wall, sashCol: st.sash = hex(l.sash ?? '3A3D40') });
+}

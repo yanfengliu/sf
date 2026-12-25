@@ -12,12 +12,41 @@ export function roofOf(r) {
 }
 
 // Cuts light wells and low corners into the roof of a record: [middle u, v, size along u, v, height of the floor] each. The new parts of the roof carry well: 1 for a shaft with walls all round it, 2 for a corner that is open to one side.
-export const shaft = (r, [u, v, w, d]) => Math.min(w, d) < 4.5 && [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([i, j]) => inPoly(r.ring, u + i * (w / 2 + 0.04), v + j * (d / 2 + 0.04)));
+export const shaft = (r, [u, v, w, d, , open]) => !open && Math.min(w, d) < 4.5 && [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([i, j]) => inPoly(r.ring, u + i * (w / 2 + 0.04), v + j * (d / 2 + 0.04)));
+// What the scan leaves between a well and a wall of the house less than a metre away is the wall to the neighbour, and that is no higher than his house: it is cut down to it. Where nobody stands there, or his roof lies below the floor of the well, the well is open to that side. roof: the one without wells; -> the wells for sink, with a sixth word 1 for those one can look into from the side, and the walls that were cut down as entries of their own.
+export function reached(r, roof, wells) {
+  const n = r.ring.length, out = [];
+  for (const w of wells) {
+    const b = [w[0] - w[2] / 2, w[1] - w[3] / 2, w[0] + w[2] / 2, w[1] + w[3] / 2], cut = []; let open = 0;
+    for (const k of [0, 1]) for (const s of [-1, 1]) {
+      const c = b[s < 0 ? k : k + 2]; let far = 0, nb = 0, all = true;
+      for (const f of [0.1, 0.5, 0.9]) {
+        const m = b[1 - k] + (b[3 - k] - b[1 - k]) * f; let t = 0.95, e = -1;
+        for (let i = 0; i < n; i++) { const p = r.ring[i], q = r.ring[(i + 1) % n]; if (p[1 - k] > m === q[1 - k] > m) continue; const d = (p[k] + (q[k] - p[k]) * (m - p[1 - k]) / (q[1 - k] - p[1 - k]) - c) * s; if (d > -0.02 && d < t) { t = d; e = i; } }
+        if (e < 0) { all = false; break; } far = Math.max(far, t); const x = r.e[e]; nb = Math.max(nb, x.k === 'p' ? x.nb ?? 99 : x.k === 'f' ? 99 : 0);
+      }
+      if (!all || far < 0.04) continue; const m = (b[1 - k] + b[3 - k]) / 2, a = c + s * far / 2, own = k ? roof.at(m, a) : roof.at(a, m); if (nb > own - 0.8) continue;
+      if (own - Math.max(nb, w[4]) > 1.2) open = 1; if (nb > w[4] + 1) cut.push([k, c, s, far + 0.05, nb]); else b[s < 0 ? k : k + 2] = c + s * (far + 0.05);
+    }
+    out.push([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[2] - b[0], b[3] - b[1], w[4], open]);
+    for (const [k, c, s, d, h] of cut) { const a = c + s * d / 2, m = (b[1 - k] + b[3 - k]) / 2, l = b[3 - k] - b[1 - k]; out.push(k ? [m, a, l, d, h, 1] : [a, m, d, l, h, 1]); }
+  }
+  return out;
+}
 export function sink(r, wells) {
   const [b0, b1, b2, b3] = roofOf(r).box, lines = (old, k, lo, hi) => { const l = old.slice(); for (const w of wells) for (const s of [-1, 1]) { const c = w[k] + s * w[k + 2] / 2; if (c > lo + 0.12 && c < hi - 0.12 && !l.some(q => Math.abs(q - c) < 0.12)) l.push(c); } return l.sort((a, b) => a - b); };
   const us = lines(r.us, 0, b0, b2), vs = lines(r.vs, 1, b1, b3), eu = [b0, ...us, b2], ev = [b1, ...vs, b3], cell = [], find = (l, c) => { let i = 0; while (i < l.length && c > l[i]) i++; return i; }, nu = r.us.length + 1;
   for (let j = 0; j + 1 < ev.length; j++) for (let i = 0; i + 1 < eu.length; i++) { const u = (eu[i] + eu[i + 1]) / 2, v = (ev[j] + ev[j + 1]) / 2, k = wells.findIndex(w => Math.abs(u - w[0]) < w[2] / 2 && Math.abs(v - w[1]) < w[3] / 2); cell.push(k < 0 ? r.cell[find(r.vs, v) * nu + find(r.us, u)] : r.roof.length + k); }
-  Object.assign(r, { us, vs, cell, roof: [...r.roof, ...wells.map(w => ({ h: w[4], well: shaft(r, w) ? 1 : 2 }))] });
+  Object.assign(r, { us, vs, cell, roof: [...r.roof, ...wells.map(w => ({ h: w[4], well: shaft(r, w) ? 1 : 2 }))] }); finless(r);
+}
+
+// A strip of roof less than 0.75 m broad that stands more than a metre above both its sides is no part of a house but a leftover of the fit, between two cuts or beside a light well: it takes the roof of its higher neighbour. Strips along the edge of the plan stay, there a wall may stand.
+export function finless(r) {
+  const { eu, ev, nu } = roofOf(r), h = (c, u, v) => { const m = r.roof[Math.max(0, c)]; return m.h ?? Math.min(...m.p.map(p => p[2] + p[0] * u + p[1] * v)); }; let cell = null;
+  for (const k of [0, 1]) { const E = k ? ev : eu, O = k ? eu : ev, n = E.length - 1; for (let i = 1; i + 1 < n; i++) for (let e = i; e + 1 < n && e < i + 3 && E[e + 1] - E[i] < 0.75; e++) for (let j = 0; j + 1 < O.length; j++) {
+    const o = (O[j] + O[j + 1]) / 2, P = s => k ? [o, s] : [s, o], C = q => k ? q * nu + j : j * nu + q, now = q => (cell ?? r.cell)[C(q)], pa = P(E[i] - 0.05), pb = P(E[e + 1] + 0.05); if (!inPoly(r.ring, ...pa) || !inPoly(r.ring, ...pb)) continue;
+    const a = h(now(i - 1), ...pa), b = h(now(e + 1), ...pb); let low = 1e9; for (let q = i; q <= e; q++) low = Math.min(low, h(now(q), ...P((E[q] + E[q + 1]) / 2))); if (low < Math.max(a, b) + 1) continue; cell ??= r.cell.slice(); for (let q = i; q <= e; q++) cell[C(q)] = now(a > b ? i - 1 : e + 1); } }
+  if (cell) r.cell = cell;
 }
 
 // Height of the roof along a wall from a to b, 12 cm inside it: [metres along, height, level there?]. A step between two levels is two points 4 mm apart.
@@ -106,6 +135,6 @@ export function levelsOf(r, st = styleOf(r), roof = roofOf(r)) {
   const faces = facesOf(r);
   const main = faces[0]; let back = -1; if (!main) { let best = 1.9; r.e.forEach((e, i) => { const l = len(P(i), P(i + 1)) * (e.k === 'o' ? 1 : e.k === 'a' ? 0.7 : 0); if (l > best) { best = l; back = i; } }); }
   const gf = main ? (() => { let l = 0, m = 0, own = false; for (let q = 0; q < main.m; q++) { const i = (main.i + q) % n, w = len(P(i), P(i + 1)); if (r.e[i].g) own = true; l += w; m += groundOf(r, i).mean * w; } if (own && l > 0) return m / l; let a = 0; for (let q = 0; q <= main.m; q++) a += gnd(main.i + q); return a / (main.m + 1); })() : Math.max(...r.g), hasGar = !!main?.gar.length, topFront = main ? (() => { const a = P(main.i), b = P(main.i + main.m), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], c = [(b0 + b2) / 2, (b1 + b3) / 2], l = len(m, c) || 1; return r.eave ?? roof.at(m[0] + (c[0] - m[0]) / l * 1.2, m[1] + (c[1] - m[1]) / l * 1.2); })() : r.h; // eave: under a pitched front the storeys end there
-  const span = topFront - gf, gh = groundFloor(r, st, span, hasGar), G = gf + gh, hall = trading(r) && gh < 1, rows = topFront - 0.25 - G - (st.blind && span > 30 ? st.blind : 0), nf = hall ? 1 : Math.max(1, Math.round(rows / st.fh)), fh = clamp(rows / nf, 2.45, hall ? 5.2 : 4.4); // blind: metres of bare wall above the last windows of a tall building. hall: a single floor, all of it shop
-  return { st, faces, main, back, gf, gh, G, nf, fh, topFront, hasGar, shopTop: !trading(r) ? 0 : hall ? Math.min(topFront + 0.1, gf + 5.4) : G };
+  const span = topFront - gf, gh = groundFloor(r, st, span, hasGar), G = gf + gh, hall = trading(r) && gh < 1, blind = st.blind && span > 30 && !r.towers?.length ? st.blind : 0, rows = topFront - 0.25 - G - blind, nf = hall ? 1 : Math.max(1, Math.round(rows / st.fh)), fh = clamp(rows / nf, 2.45, hall ? 5.2 : 4.4); // blind: metres of bare wall above the last windows of a tall building. hall: a single floor, all of it shop
+  return { st, faces, main, back, gf, gh, G, nf, fh, topFront, blind, hasGar, shopTop: !trading(r) ? 0 : hall ? Math.min(topFront + 0.1, gf + 5.4) : G };
 }

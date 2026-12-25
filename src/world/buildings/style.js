@@ -3,6 +3,7 @@ import { MAT, clamp, rng } from './geo.js';
 import { shade } from './parts.js';
 import { chinatown } from './china.js';
 import { quarter } from './shops.js';
+import { dressed } from './skyline.js';
 import { aloft } from './towers.js';
 import { ACCENTS, DOORS as FRONTDOORS, PAINTS, TILES, TYPES, WHITES as OFFWHITES, paintAt } from './types.js';
 
@@ -69,9 +70,9 @@ function typed(r, o) {
   if (st.upper) { st.baseMat ??= st.wallMat; st.baseCol ??= st.wallCol; st.sideMat ??= st.wallMat; st.sideCol ??= shade(st.wallCol, 0.97); st.wallMat = st.upper.mat; st.board = st.upper.board; st.wallCol = st.upper.col; } st.trimCol ??= some(OFFWHITES); st.sash ??= st.trimCol; st.accent ??= some(ACCENTS); st.tileCol ??= some(TILES); st.doorCol = R() < 0.18 ? st.accent : some(FRONTDOORS); st.doorKind = Math.floor(R() * 4); st.stepCol = one([[188, 182, 170], [150, 98, 78], [172, 168, 160], [134, 84, 70], [196, 190, 178]]);
   st.garCol ??= shade(st.trimCol, 0.94); st.garKind = Math.floor(R() * 5); st.baseMat ??= st.wallMat; st.baseCol ??= st.baseMat === st.wallMat || R() < 0.6 ? st.wallCol : shade(st.wallCol, 0.88); st.porchCol = shade(st.wallCol, 1.02); st.railCol = R() < 0.72 ? [32, 33, 35] : shade(st.trimCol, 0.95);
   st.sideMat ??= st.kind === 'edwardian' ? (R() < 0.78 ? MAT.SIDING : MAT.STUCCO) : st.wallMat === MAT.WOOD || st.wallMat === MAT.BRICK ? MAT.STUCCO : st.wallMat; if (!st.sideCol) { const own = R() < 0.66, other = own ? null : shade(some(SIDES), 0.95); st.sideCol = own || (r.tall ?? r.h) > 22 && st.sideMat === st.wallMat ? shade(st.wallCol, 0.97) : other; }
-  if (o.trim) st.trimCol = hex(o.trim); W.trimCol = st.trimCol; override(st, W, o); if (o.wall) st.wallCol = hex(o.wall); if (o.side) st.sideCol = hex(o.side); if (o.door) st.doorCol = hex(o.door); if (o.sash) W.sashCol = st.sash = hex(o.sash); if (o.trim) W.trimCol = st.trimCol = hex(o.trim); if (o.sideMat !== undefined) st.sideMat = o.sideMat;
-  W.revealCol ??= (W.revealMat ?? MAT.TRIM) === MAT.TRIM ? st.trimCol : st.wallCol; return st;
+  if (o.trim) st.trimCol = hex(o.trim); W.trimCol = st.trimCol; override(st, W, o); if (o.wall) st.wallCol = hex(o.wall); if (o.side) st.sideCol = hex(o.side); if (o.door) st.doorCol = hex(o.door); if (o.sash) W.sashCol = st.sash = hex(o.sash); if (o.trim) W.trimCol = st.trimCol = hex(o.trim); if (o.sideMat !== undefined) st.sideMat = o.sideMat; if (o.look) dressed(st, W, o.look); if ((o.look ?? o.tops)?.hat) st.roofCol = hex((o.look ?? o.tops).hat.col);
+  W.revealCol ??= (W.revealMat ?? MAT.TRIM) === MAT.TRIM ? st.trimCol : st.wallCol; st.round ??= !!st.glazed; st.coat = st.glazed ? st.wallCol : st.late && st.kind !== 'apartment' ? [86, 97, 103] : null; return st; // coat: the colour of coated glass; the far version counts the same way
 }
 
 // A side wall that rises over the neighbour's roof: about half of them have a few windows up there. Used by the detailed houses and by the light ones, so both agree.
-export const sideLights = (r, i, over, length) => over > 2.6 && length > 3.5 && ((r.seed ^ Math.imul(i + 1, 0x9E3779B1)) >>> 0) % 100 < (over > 7 ? 94 : 58);
+export const sideLights = (r, i, over, length) => over > 4 && length > 3.5 && !!r.o2?.look && !r.o2.look.side || over > 2.6 && length > 3.5 && ((r.seed ^ Math.imul(i + 1, 0x9E3779B1)) >>> 0) % 100 < (over > 7 ? 94 : 58);

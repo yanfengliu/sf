@@ -36,9 +36,11 @@ export function kindOf(f, u, row) {
   return y && y < 1916 ? old(f, u, row) : y < 1946 ? between(f, u, row) : after(f, u, row);
 }
 
+// Offices and laboratories since the nineties that are no towers: plates of concrete, brick-coloured or metal panels with strips and single windows more often than glass alone (seen from Potrero Hill).
+const today = x => pick(x, [T.OFFICE_GLASS, 0.28, T.OFFICE_PRECAST, 0.32, T.OFFICE_GRANITE, 0.25, T.OFFICE_MID, 0.15]);
 // ---- Towers
 function high(f, u) {
-  const t = f.tall, y = t?.year || f.y || 1970, front = (t?.front ?? '').toLowerCase(), home = t ? /resid|hotel/i.test(t.use ?? '') : /RES|COMH/.test(f.u ?? '') || f.n > 8, dark = /555 California|Maritime|Alcoa|Crown Zellerbach/.test(t?.name ?? ''); if (dark) return T.OFFICE_DARK;
+  const t = f.tall, y = t?.year || f.y || 1970, front = (t?.front ?? '').toLowerCase(), home = t ? /(?<!without )resid|hotel/i.test(t.use ?? '') : /RES|COMH/.test(f.u ?? '') || f.n > 8, dark = /555 California|Maritime|Alcoa|Crown Zellerbach/.test(t?.name ?? ''); if (dark) return T.OFFICE_DARK;
   if (home) return y < 1948 ? (/COMH/.test(f.u ?? '') && f.h < 40 ? T.HOTEL : T.TOWER_OLD) : y < 1992 ? T.TOWER_60S : /glass/.test(front) || !t && u(2) < 0.65 ? T.TOWER_NEW : pick(u(2), [T.TOWER_NEW, 0.5, T.CONDO_NEW, f.h < 50 ? 0.5 : 0]);
   if (y < 1926) return T.OFFICE_EARLY; if (y < 1948) return T.OFFICE_DECO; if (/glass/.test(front) && !/stone|granit|precast|panel/.test(front)) return y < 1978 ? pick(u(2), [T.OFFICE_MID, 0.6, T.OFFICE_DARK, 0.4]) : T.OFFICE_GLASS;
   if (/granit|garnit|stone|marble|ceramic/.test(front)) return y > 1976 ? T.OFFICE_GRANITE : T.OFFICE_PRECAST; if (/alumin/.test(front)) return T.OFFICE_MID; if (/concrete|gfrc/.test(front)) return y < 1978 ? pick(u(2), [T.OFFICE_PRECAST, 0.7, T.OFFICE_DARK, 0.15, T.OFFICE_MID, 0.15]) : y < 1998 ? pick(u(2), [T.OFFICE_GRANITE, 0.55, T.OFFICE_PRECAST, 0.45]) : T.OFFICE_GLASS;
@@ -50,12 +52,12 @@ function trade(f, u, row = u) {
   const { h, fl, A } = f, c = f.c ?? '', y = f.y || 1925, use = f.u ?? '', core = has(CORE, f), ar = f.ar ?? {}, over = f.n > 0 || ar.homes > 0;
   if (/^(H|H1|H2|HC|HG|M|MG|RH|RH1|RHG)$/.test(c) || use === 'COMH') return /^M/.test(c) || y > 1946 && fl < 5 ? T.DINGBAT : y > 1946 ? T.APT_SLAB : fl < 3 ? T.STUCCO_SHOPS : T.HOTEL;
   if (/^(G|GC|GZ|PL|PLG|PZ)$/.test(c)) return y < 1950 ? (A > 260 && fl > 1 ? T.LOFT : T.SHOP_ROW) : A > 500 && fl > 2 ? T.PARKING : T.SHED;
-  if (/^(I|IW|IX|IXG|IG|IZ|IDC|W)$/.test(c) || use === 'IND' || ar.industry > 0.6 * A * Math.max(1, fl)) { if (f.bb === 'masonry' && y < 1945 || y < 1916 && has(SOMA, f) && u(3) < 0.75) return T.WAREHOUSE; if (y < 1948 && fl > 2 && A > 260) return u(3) < 0.75 ? T.LOFT : T.WAREHOUSE; if (y < 1936 && has(SOMA, f) && u(3) < 0.4) return T.WAREHOUSE; return y > 1990 && fl > 2 ? T.OFFICE_GLASS : T.SHED; }
-  if (/^(O|OZ|OCH|OCL|OCM|OAL|OAH|OBM|OBH|O35|OMD|B|BZ|OC)$/.test(c) || use === 'COMO') { if (fl < 3 && A < 700) return y < 1945 ? (c[0] === 'B' ? T.CIVIC : y < 1918 && over ? T.FLATS_SHOPS : T.STUCCO_SHOPS) : T.SHOPS_MODERN; return y < 1926 ? (f.bb === 'masonry' && !core && u(4) < 0.6 ? T.WAREHOUSE : T.OFFICE_EARLY) : y < 1947 ? T.OFFICE_DECO : y < 1968 ? T.OFFICE_MID : y < 1980 ? T.OFFICE_PRECAST : y < 1997 ? pick(u(4), [T.OFFICE_GRANITE, 0.5, T.OFFICE_PRECAST, 0.3, T.OFFICE_MID, 0.2]) : T.OFFICE_GLASS; }
+  if (/^(I|IW|IX|IXG|IG|IZ|IDC|W)$/.test(c) || use === 'IND' || ar.industry > 0.6 * A * Math.max(1, fl)) { if (f.bb === 'masonry' && y < 1945 || y < 1916 && has(SOMA, f) && u(3) < 0.75) return T.WAREHOUSE; if (y < 1948 && fl > 2 && A > 260) return u(3) < 0.75 ? T.LOFT : T.WAREHOUSE; if (y < 1936 && has(SOMA, f) && u(3) < 0.4) return T.WAREHOUSE; return y > 1990 && fl > 2 ? today(u(4)) : T.SHED; }
+  if (/^(O|OZ|OCH|OCL|OCM|OAL|OAH|OBM|OBH|O35|OMD|B|BZ|OC)$/.test(c) || use === 'COMO') { if (fl < 3 && A < 700) return y < 1945 ? (c[0] === 'B' ? T.CIVIC : y < 1918 && over ? T.FLATS_SHOPS : T.STUCCO_SHOPS) : T.SHOPS_MODERN; return y < 1926 ? (f.bb === 'masonry' && !core && u(4) < 0.6 ? T.WAREHOUSE : T.OFFICE_EARLY) : y < 1947 ? T.OFFICE_DECO : y < 1968 ? T.OFFICE_MID : y < 1980 ? T.OFFICE_PRECAST : y < 1997 ? pick(u(4), [T.OFFICE_GRANITE, 0.5, T.OFFICE_PRECAST, 0.3, T.OFFICE_MID, 0.2]) : today(u(4)); }
   if (/^(U|T|TS)$/.test(c)) return y < 1945 && A > 240 ? (u(4) < 0.4 ? T.CIVIC : T.STUCCO_SHOPS) : y < 1945 ? T.STUCCO_SHOPS : T.SHOPS_MODERN;
   if (/^S$/.test(c)) return T.SHED;
   // shops, with or without flats above them
-  if (fl > 3 && core || fl > 4) return y < 1926 ? T.OFFICE_EARLY : y < 1947 ? T.OFFICE_DECO : y < 1968 ? T.OFFICE_MID : y < 1997 ? T.OFFICE_PRECAST : over ? T.CONDO_NEW : T.OFFICE_GLASS;
+  if (fl > 3 && core || fl > 4) return y < 1926 ? T.OFFICE_EARLY : y < 1947 ? T.OFFICE_DECO : y < 1968 ? T.OFFICE_MID : y < 1997 ? T.OFFICE_PRECAST : over ? T.CONDO_NEW : today(u(4));
   if (h < 6.6 || fl < 2) return A > 1500 && y > 1955 ? T.BIG_STORE : y < 1950 ? T.SHOP_ROW : T.SHOPS_MODERN; if (A > 1800 && y > 1960) return T.BIG_STORE;
   if (y < 1919) return core && fl > 2 && f.bb === 'masonry' ? T.OFFICE_EARLY : T.FLATS_SHOPS; if (y < 1948) return T.STUCCO_SHOPS; if (y > 1988 && over && fl > 2) return y > 2004 ? T.CONDO_NEW : T.CONDO_90S; return T.SHOPS_MODERN;
 }

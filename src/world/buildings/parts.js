@@ -6,9 +6,11 @@ export const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 const WHITE = [236, 232, 222];
 
 // ---- glass with a room behind it. uv = position from the window centre, half size; bytes: seed, covering, room, drawn frame
+// Coated or tinted glass (op.coat: its colour), as curtain walls and offices since the fifties have it: by day it shows the sky in its own colour and blinds only faintly. Its coverings are 5 bare, 6 roller blind, 7 slats, its colour stands where that of a drawn frame would; a frame is light (bit 7 of the last byte) or dark
+const COATED = [5, 5, 5, 6, 7], bright = c => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 > 105;
 function pane(F, s0, s1, y0, y1, d, op, frame = 0) {
   const g = F.g, cs = (op.s0 + op.s1) / 2, cy = (op.y0 + op.y1) / 2, hw = (op.s1 - op.s0) / 2, hh = (op.y1 - op.y0) / 2;
-  g.pen(MAT.GLASS, op.glass || [30, 34, 38], op.seed, op.cover, op.room, frame); F.front(s0, s1, y0, y1, d, (s, y) => [s - cs, y - cy, hw, hh]);
+  if (op.coat) g.pen(MAT.GLASS, op.coat, op.seed, COATED[op.cover], op.room, frame | (op.glass && bright(op.glass) ? 128 : 0)); else g.pen(MAT.GLASS, op.glass || [30, 34, 38], op.seed, op.cover, op.room, frame); F.front(s0, s1, y0, y1, d, (s, y) => [s - cs, y - cy, hw, hh]);
 }
 // One sash: a frame of width f around glass, with nx by ny lights divided by thin bars.
 function sash(F, s0, s1, y0, y1, d, f, nx, ny, col, op, seed) {
@@ -44,7 +46,7 @@ export function archBand(F, s0, s1, y1, rise, how, yb, t, p, lod) {
    w: { trim, trimCol, sashCol, depth, nx, ny, head, sill }, head: 0 or 1 a plain board, 2 a hood, 3 a hood on brackets, 4 a pediment, 5 a deep frame all round. op.arch: 'round' or 'seg', then w.wall says what the wall is made of. */
 export function windowUnit(F, op, w, lod) {
   const { s0, s1, y0, y1 } = op, g = F.g, r = w.depth, W = s1 - s0, H = y1 - y0, sd = op.seed; const col = w.sashCol; if (op.k === 'void') { g.ao = 0.55; if (lod < 2) { g.pen(w.revealMat ?? MAT.CONCRETE, w.revealCol ?? [150, 146, 138], sd); F.reveal(s0, s1, y0, y1, -0.5); } g.pen(MAT.DARK, [24, 24, 25], sd); F.front(s0, s1, y0, y1, lod < 2 ? -0.5 : 0.012); g.ao = 1; return; } if (g.open) note(F, 'window', s0, s1, y0, y1, -r - 0.026, { cover: op.cover, room: Math.min(op.room, 5), seed: sd, frame: frameId(op, w), col, ...(op.room > 5 ? { late: op.room === 7 } : {}) });
-  const A = op.arch && w.wall ? op.arch : null, rise = A ? riseOf(A, W, H) : 0; if (lod > 1) { if (A) { archFill(F, s0, s1, y1, rise, A, w.wall, 2, { d: 0.021 }); if (w.trim) { g.pen(MAT.TRIM, w.trimCol, sd, 0); archBand(F, s0, s1, y1, rise, A, y0, w.trim, 0.03, 2); } } const t = A ? 0 : w.trim || 0, cs = (s0 + s1) / 2, cy = (y0 + y1) / 2, e = t ? t + 0.04 : 0; g.pen(MAT.WINDOW, w.trimCol, sd, op.cover | op.room << 3 | (t ? w.head > 1 ? 2 : 1 : 0) << 6, frameId(op, w), pack332(col)); F.front(s0 - e, s1 + e, y0 - (t || w.sill ? 0.07 : 0), y1 + (t ? t * 1.15 : 0), 0.015, (s, y) => [s - cs, y - cy, W / 2, H / 2]); return; }
+  const A = op.arch && w.wall ? op.arch : null, rise = A ? riseOf(A, W, H) : 0; if (lod > 1) { if (A) { archFill(F, s0, s1, y1, rise, A, w.wall, 2, { d: 0.021 }); if (w.trim) { g.pen(MAT.TRIM, w.trimCol, sd, 0); archBand(F, s0, s1, y1, rise, A, y0, w.trim, 0.03, 2); } } const t = A ? 0 : w.trim || 0, cs = (s0 + s1) / 2, cy = (y0 + y1) / 2, e = t ? t + 0.04 : 0; g.pen(MAT.WINDOW, op.coat && !t ? op.coat : w.trimCol, sd, (op.coat && !t ? COATED[op.cover] : op.cover) | op.room << 3 | (t ? w.head > 1 ? 2 : 1 : 0) << 6, frameId(op, w), pack332(col)); F.front(s0 - e, s1 + e, y0 - (t || w.sill ? 0.07 : 0), y1 + (t ? t * 1.15 : 0), 0.015, (s, y) => [s - cs, y - cy, W / 2, H / 2]); return; }
   g.pen(w.revealMat ?? MAT.TRIM, w.revealCol || w.trimCol, sd); const ao = g.ao; g.ao = 0.82; F.reveal(s0, s1, y0, y1, -r - 0.05); g.ao = ao;
   if (A) archFill(F, s0, s1, y1, rise, A, w.wall, lod, { back: r + 0.05 });
   if (w.trim && A) { const t = w.trim, p = w.proj ?? 0.03; g.pen(MAT.TRIM, w.trimCol, sd, 0); archBand(F, s0, s1, y1, rise, A, y0 - 0.02, t, p, lod); F.box(s0 - t - 0.04, s1 + t + 0.04, y0 - 0.07, y0, 0, p + 0.055, lod ? 'FT' : 'FLRTB'); if (!lod && w.head > 1) { const c = (s0 + s1) / 2; F.box(c - 0.06, c + 0.06, y1 - 0.03, y1 + t + 0.06, 0, p + 0.04, 'FLRTB'); archBand(F, s0 - t, s1 + t, y1 + t, rise + t, A, y1 - rise + t, 0.045, p + 0.06, 0); } }
