@@ -60,5 +60,8 @@ export const KINDS = [
   { name: 'menu_board', size: 0, label: 'Menu board', r: 0.32, h: 0.98, room: 40 },
   { name: 'parklet', size: 2, label: 'Parklet', r: 2.9, h: 1.1, near: 72, room: 20 },
   { name: 'parklet_roof', size: 2, label: 'Parklet', r: 2.9, h: 2.75, near: 96, room: 20 },
+  // in the retaining walls of hillside lots, see tools/bake/ground/lotwalls.mjs
+  { name: 'wall_garage', size: 0, label: 'Garage door', r: 1.5, h: 2.35, room: 24, tints: ['#cfc8b8', '#8c918f', '#6b4b36', '#445a50', '#7b8c9b', '#b4ada0', '#e0ddd3'] },
+  { name: 'wall_garage_boards', size: 0, label: 'Garage door', r: 1.5, h: 2.35, room: 24, tints: ['#8a6a4c', '#5f4532', '#3f4f47', '#6d726f', '#c3b9a4'] },
 ];
 const at = new Map(KINDS.map((k, i) => [k.name, i])); export const id = name => { const i = at.get(name); if (i === undefined) throw new Error('no such thing: ' + name); return i; };
