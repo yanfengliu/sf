@@ -18,6 +18,9 @@ const DRAW = {
   unit(c, w, h) { faint(c, w, h, '20,20,22'); line(c, '2417', 6, 28, w - 12, 22, '#16171a', '900'); },
   holes(c, w, h) { faint(c, w, h, '26,24,22'); c.fillStyle = '#1d1b19'; for (let j = -1; j < 6; j++) for (let i = -1; i < 6; i++) { c.beginPath(); c.arc(0.5 + (i + (j & 1) / 2 + 0.25) * 9, 0.5 + (j + 0.5) * 8, 3.05, 0, 7); c.fill(); } }, // punched sheet, one tile of 36 x 32 dots that repeats
   taxi(c, w, h) { faint(c, w, h, '20,20,22'); line(c, 'TAXI', 8, 34, w - 16, 26, '#16171a', '900'); },
+  name(c, w, h) { faint(c, w, h, '20,20,22'); line(c, 'FOGHORN CAB', 5, 35, w - 10, 30, '#16171a', '900'); }, // a company that does not exist; its number is one of those kept free for films
+  call(c, w, h) { faint(c, w, h, '20,20,22'); line(c, '415 555-0147', 4, 22, w - 8, 18, '#16171a', '700'); },
+  city(c, w, h) { faint(c, w, h, '20,20,22'); line(c, 'SAN FRANCISCO TAXICAB', 3, 11.5, w - 6, 9.2, '#16171a', '700'); },
   cab(c, w, h) { faint(c, w, h, '20,20,22'); line(c, '1047', 5, 26, w - 10, 20, '#16171a', '900'); },
 };
 export const draw = () => decal(KEY, W, H, c => { for (const k in DRAW) { const [x, y, w, h] = AT[k]; c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); DRAW[k](c, w, h); c.restore(); } });
