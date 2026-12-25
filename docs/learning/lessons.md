@@ -14,6 +14,10 @@ The laser scan of 2023 is the truth for every place and size. Everything else is
 - The newer curb survey (`curblines`) covers Golden Gate Park and Mission Bay and nothing in the Presidio. At Mission Bay it also shows streets that are planned and not built, and the old lots there are out of date: houses and photographs decide.
 - Along a wall seen at a grazing angle a photograph is only good to a metre.
 - Paint looks more saturated in a photograph than it is. No cloth is darker than two or three percent.
+- Tall buildings lean over the street by up to 10 m in aerial photographs. Where photograph and scan disagree, the scan is right.
+- The scan's bare ground is guessed under houses, and beside a tall wall it is a ramp up to 4.6 m high. A wall is read from the top surface, not from the ground.
+- Streets and steps drawn by hand in the map are 1 to 5 m off, and some streets on it were never built. Ask the scan before anything is drawn.
+- `lidar('hero', …)` answers with its edge value outside the detailed area and says nothing.
 
 ## Ground
 
@@ -25,6 +29,10 @@ The laser scan of 2023 is the truth for every place and size. Everything else is
 - An alley may not be wider than the room between the lots on both sides. Block-long parking records have to be cut into spaces.
 - Concrete or asphalt: read it off the raw aerial photograph, relative to the streets around it, never from the street's class.
 - After a change of the street field, bake in this order: `photos.mjs near city`, `trees.mjs`, `city.mjs`, `sheet-ground.mjs all`, `seat.mjs`, `city.mjs` again.
+- A plane fitted across a wall climbs the wall. Fit each side by itself.
+- What lifts the ground beside something may never lift it above the edge it comes up to.
+- A strip a few metres wide gets its edges from the lines beside it, never from the 1 m map: that one draws teeth.
+- Soil beside leaves turns black in the shade, because leaves get five times the open sky of plain ground. Beds are lit as leaves as a whole.
 
 ## Houses
 
@@ -51,6 +59,9 @@ The laser scan of 2023 is the truth for every place and size. Everything else is
 - One random factor for a whole colour, never one per channel: that makes pink and green concrete.
 - Every n-th number of an evenly spread sequence stands in rows. Plants, tufts and stones that are chosen from such a list need a hash of their own.
 - "Not a number" in simulated state never goes away by itself and makes things half invisible. State has to heal, and poses are checked before they are drawn.
+- Seen from inside, the walls of a house are not drawn and only its window frames hang in the air. A test camera has to stand outside.
+- Thin plants, wires and rails work better as geometry at least 0.84 pixels wide than as pictures.
+- A whole-number sampler without a texture refuses the whole drawing. A camera at 'not a number' sees everything and stalls the page.
 
 ## Working here
 
@@ -61,3 +72,8 @@ The laser scan of 2023 is the truth for every place and size. Everything else is
 - A browser keeps the graphics memory of every page it ever showed. `shotd.mjs` starts a fresh one after six pages.
 - Windows' free commit memory looks full although the page file still grows. `heavy.mjs` counts that growth.
 - Leave other sessions' processes, browsers and files alone.
+- Reload the test page after a bake has ended, never before: it keeps what it read.
+- A count that looks bad may be a bad count. Look at five of the worst places before anything is repaired: 91 doorways came down to 37 once upright faces were left out.
+- One big job that waits for memory must not hold up small ones: `heavy.mjs` lets them pass for 20 minutes.
+- Jobs, test pages and helpers end when the app is closed. Look for half-written files afterwards.
+- `echo` at the end of a background command hides that it failed. End with `exit $?`.
