@@ -12,13 +12,17 @@ import { CLS, layout } from './layout.mjs';
 import { surfaces, curbLines, curbAt, heroMargin, runs } from './surface.mjs';
 import { Drape } from './drape.mjs';
 import { bedLid, bedLoops, crookedDetail, crookedPlan, edgeHeights, roadside, seat } from './crooked.mjs';
+import { homeWalls, on, onTop, wallSegments, wallTops } from './home-walls.mjs'; import { BRICKS } from './home-streets.mjs';
 import { bankWalls, edgeSide } from './bankwall.mjs'; import { cornerHedges } from './corner.mjs'; import { markings } from './markings.mjs'; import { REDS } from './surveyed-marks.mjs';
 import { EXT, Mesh, SEA, Segments, bbox, clamp, dist, fromGrid, inBox, inPoly, project, resample, smoothValues, smoothstep, toGrid } from './lib.mjs';
 
 const Constrain = C.default?.default || C.default || C, t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a);
 export const MAT = { ASPHALT: 0, WALK: 1, LOT: 2, BRICK: 3, SOIL: 4, DRIVE: 5, STAIR: 6, CURB: 7, WALL: 8, PAINT: 9, PATCH: 10, COVER: 11, TILE: 12, TERRACE: 13, KERB: 14 };
 
-const L = layout({ log }), { blocks, cls, X, S } = L, { ground, raw } = surfaces(cls), curbs = curbLines(L, ground, { log });
+const L = layout({ log }), { blocks, cls, X, S } = L;
+// Walls between two levels stand as solid bodies in the ground: a flat top of their own class, upright faces down to whatever lies beside them.
+const HW = homeWalls(), tops = wallTops(HW), capS = wallSegments(HW), capAt = (x, z) => { const q = capS.near(x, z, 1.2); return q.tag ? { ...on(q, x, z), w: q.tag.w } : null; }; for (const t of tops) cls.fill([t.ring], CLS.CAP);
+const { ground, raw } = surfaces(cls), curbs = curbLines(L, ground, { log });
 
 // ---- street centrelines, all oriented the same way so left and right mean the same thing everywhere
 const smoothLine = (p, step, sigma) => { const q = resample(p, step), xs = smoothValues(q.map(a => a[0]), sigma / step), zs = smoothValues(q.map(a => a[1]), sigma / step); return q.map((_, i) => [i === 0 ? q[0][0] : i === q.length - 1 ? q.at(-1)[0] : xs[i], i === 0 ? q[0][1] : i === q.length - 1 ? q.at(-1)[1] : zs[i]]); };
@@ -51,6 +55,8 @@ const nearWays = (x, z) => wayCells.get(Math.floor(x / 32) + ',' + Math.floor(z 
 
 // ---- crooked block: stairs become their own surface so the ground opens for them
 const extra = S.steps.filter(w => w.p.length > 1 && w.p.every(p => heroMargin(p[0], p[1]) > 4) && !w.p.every(p => p[0] > -4 && p[0] < 137 && p[1] > -93 && p[1] < -43)).map(w => ({ id: 'x' + w.id, w: +w.t.width || 1.7, mat: /brick/.test(w.t.surface || '') ? 'brick' : 'concrete', p: w.p }));
+// A flight ends where the street begins: the map draws many of them a little too far.
+for (const w of extra) { const q = resample(w.p, 0.1), ok = q.map(p => { const c = cls.at(p[0], p[1]); return c !== CLS.ROAD && c !== CLS.CAP; }); let best = [0, 0], a = -1; for (let i = 0; i <= q.length; i++) { if (i < q.length && ok[i]) { if (a < 0) a = i; } else if (a >= 0) { if (i - a > best[1]) best = [a, i - a]; a = -1; } } if (best[1] === q.length || best[1] < 6) continue; const [s, n] = best, e = s + n - 1, inner = []; let l = 0; for (let i = 0; i < w.p.length; i++) { if (i) l += dist(w.p[i - 1], w.p[i]); if (l > s * 0.1 + 0.15 && l < e * 0.1 - 0.15) inner.push(w.p[i]); } log('flight', w.id, 'cut from', (q.length / 10).toFixed(1), 'to', (n / 10).toFixed(1), 'm at', q[s].map(v => v.toFixed(0)).join()); w.p = [q[s], ...inner, q[e]]; }
 const plan = crookedPlan(X), strips = [];
 for (const w of [...X.walks, ...extra]) { const N = w.p.map((_, i) => { const a = w.p[Math.max(0, i - 1)], b = w.p[Math.min(w.p.length - 1, i + 1)], l = dist(a, b); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }); const l = w.p.map((q, i) => [q[0] + N[i][0] * w.w / 2, q[1] + N[i][1] * w.w / 2]), r = w.p.map((q, i) => [q[0] - N[i][0] * w.w / 2, q[1] - N[i][1] * w.w / 2]); strips.push([...l, ...r.reverse()]); }
 for (const s of strips) cls.fill([s], CLS.STAIR, v => v !== CLS.BRICK && v !== CLS.DRIVE && v !== CLS.ROAD); cls.edges(8);
@@ -60,7 +66,7 @@ const shut = r => [...r, r[0]], brickRim = shut(X.ring), driveRims = X.drives.ma
 // Class of a point. The raster answers away from borders; exact outlines decide next to them. A sliver left between a bed's rounded tip, the road and a driveway is driveway.
 const behind = edgeSide(L.setbacks);
 function classAt(x, z) {
-  const i = Math.floor((x - EXT[0]) / 0.25), k = Math.floor((z - EXT[1]) / 0.25); if (i < 0 || k < 0 || i >= cls.W || k >= cls.H) return 255; const o = k * cls.W + i; if (cls.d[o] > 1) return cls.v[o]; if (cls.v[o] === CLS.WALK || cls.v[o] === CLS.LOT) { const s = behind(x, z); if (s !== null) return s ? CLS.LOT : CLS.WALK; }
+  const i = Math.floor((x - EXT[0]) / 0.25), k = Math.floor((z - EXT[1]) / 0.25); if (i < 0 || k < 0 || i >= cls.W || k >= cls.H) return 255; const o = k * cls.W + i; if (cls.d[o] > 1) return cls.v[o]; if (onTop(tops, x, z)) return CLS.CAP; if (cls.v[o] === CLS.WALK || cls.v[o] === CLS.LOT) { const s = behind(x, z); if (s !== null) return s ? CLS.LOT : CLS.WALK; }
   if (x > -5 && x < 137 && z > -95 && z < -40) { if (hit(polys.brick, x, z)) return CLS.BRICK; if (hit(polys.drive, x, z)) return CLS.DRIVE; if (hit(polys.stair, x, z)) return CLS.STAIR; if (hit(polys.bed, x, z)) return CLS.BED; if (rim(brickRim, x, z) < 0.9 && driveRims.some(r => rim(r, x, z) < 0.8)) return CLS.DRIVE; }
   else if (hit(polys.stair, x, z) && [0, -1, 1, -cls.W, cls.W].some(d => cls.v[o + d] === CLS.STAIR)) return CLS.STAIR;
   const inside = blocks.some(b => x >= b.box[0] && x <= b.box[2] && z >= b.box[1] && z <= b.box[3] && inPoly(b.p, x, z)); if (!inside) return cls.v[o] === CLS.LOT ? CLS.LOT : CLS.ROAD; const v = cls.v[o]; if (v === CLS.LOT || v === CLS.WALK) return v; for (const r of [1, 2, 3, 5]) { const w = [r, -r, r * cls.W, -r * cls.W, r * cls.W + r, r * cls.W - r, -r * cls.W + r, -r * cls.W - r].map(d => cls.v[o + d]).find(q => q === CLS.LOT || q === CLS.WALK); if (w !== undefined) return w; } return CLS.LOT;
@@ -70,8 +76,15 @@ function classAt(x, z) {
 const P = [], key = new Map(), chains = [], onCurb = new Map();
 const pt = (x, z) => { const k = Math.round(x * 40) * 1e6 + Math.round(z * 40); let i = key.get(k); if (i === undefined) { i = P.push([x, z]) - 1; key.set(k, i); } return i; };
 const chain = (p, closed) => { const id = p.map(q => inBox(EXT, q[0], q[1], -0.01) ? pt(q[0], q[1]) : -1); for (let i = 0; i < id.length - (closed ? 0 : 1); i++) { const a = id[i], b = id[(i + 1) % id.length]; if (a >= 0 && b >= 0 && a !== b) chains.push([a, b]); } return id; };
-for (const r of curbs.list) chain(r.p, true).forEach((id, i) => { if (id >= 0 && !onCurb.has(id)) onCurb.set(id, { r, i }); });
-chain(resample(X.north, 0.35)); chain(resample(X.south, 0.35)); { const n = X.north.length, r = X.ring; chain(resample([r[n - 1], r[n]], 0.35)); chain(resample([r.at(-1), r[0]], 0.35)); chain(resample([...X.paved, X.paved[0]], 0.35)); } const dense = (l, step) => l.flatMap((p, i) => { const q = l[i + 1]; if (!q) return [p]; const n = Math.max(1, Math.round(dist(p, q) / step)); return Array.from({ length: n }, (_, k) => [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); }); // keeps every corner, so neighbours that share an outline are cut at the same points
+const dense = (l, step) => l.flatMap((p, i) => { const q = l[i + 1]; if (!q) return [p]; const n = Math.max(1, Math.round(dist(p, q) / step)); return Array.from({ length: n }, (_, k) => [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); }); // keeps every corner, so neighbours that share an outline are cut at the same points
+// Tops of the walls first; a street's outline stops at a wall and is tied to its nearest corner, because it would run inside the wall.
+const rims = tops.map(t => dense([...t.ring, t.ring[0]], 0.5)); for (const r of rims) chain(r); for (const b of BRICKS) if (b.seam) chain(dense(b.seam, 0.5));
+const tie = q => { let b = null, d = 1.6; for (const r of rims) for (const p of r) { const e = dist(p, q); if (e < d) { d = e; b = p; } } return b ?? q; };
+for (const r of curbs.list) {
+  const mark = (id, i) => { if (id >= 0 && !onCurb.has(id)) onCurb.set(id, { r, i }); }; if (!r.kind.includes('wall')) { chain(r.p, true).forEach(mark); continue; }
+  for (const [s, len] of runs(r.kind.map(k => k !== 'wall'))) { const at = Array.from({ length: len }, (_, q) => (s + q) % r.p.length), p = at.map(i => r.p[i]); chain([tie(p[0]), ...p, tie(p.at(-1))]).slice(1, -1).forEach((id, q) => mark(id, at[q])); }
+}
+chain(resample(X.north, 0.35)); chain(resample(X.south, 0.35)); { const n = X.north.length, r = X.ring; chain(resample([r[n - 1], r[n]], 0.35)); chain(resample([r.at(-1), r[0]], 0.35)); chain(resample([...X.paved, X.paved[0]], 0.35)); }
 for (const b of [...X.beds, ...X.drives]) { const e = b.edge; if (b.back.length) chain(dense(e.length ? [e.at(-1), ...b.back, e[0]] : [...b.back, b.back[0]], 0.4)); } for (const s of strips) chain(resample(s, 0.45, true), true); for (const j of plan.joints) chain(resample(j, 0.45).filter(q => hit(polys.brick, q[0], q[1])));
 { const e = []; for (let x = EXT[0]; x < EXT[2]; x += 5) e.push([x, EXT[1]]); for (let z = EXT[1]; z < EXT[3]; z += 5) e.push([EXT[2], z]); for (let x = EXT[2]; x > EXT[0]; x -= 5) e.push([x, EXT[3]]); for (let z = EXT[3]; z > EXT[1]; z -= 5) e.push([EXT[0], z]); chain(e, true); }
 // Edges of the paving at walls and banks, and the short returns to the lot line at their ends.
@@ -88,6 +101,12 @@ const footCells = new Map(); foot.forEach(f => { for (let i = Math.floor(f.box[0
 const underHouse = (x, z) => (footCells.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)) || []).some(f => inPoly(f.rings[0], x, z));
 const fill = (step, want, ok) => { for (let u = -820; u < 820; u += step) for (let v = -1080; v < 620; v += step) { const [x, z] = fromGrid(u, v); if (!inBox(EXT, x, z, 0.5) || !ok(x, z)) continue; const o = Math.floor((z - EXT[1]) / 0.25) * cls.W + Math.floor((x - EXT[0]) / 0.25); if (cls.v[o] !== want || cls.d[o] * 0.25 < Math.min(1.6, step * 0.45)) continue; pt(x, z); } };
 const hero = (x, z) => heroMargin(x, z) > -4, hydeN = (x, z) => !hero(x, z) && z < 0 && project(median, x, z).d < 16;
+// Doors with ground above their sill get points of their own, so that the level place before them keeps its shape.
+const DOORS = fs.existsSync('data/work/houses/thresholds.json') ? JSON.parse(fs.readFileSync('data/work/houses/thresholds.json')) : [], doorS = new Segments(4); for (const t of DOORS) doorS.add(t.a, t.b, t);
+const front = new Set(); // points on the face of a house at its doors: behind them the ground is left out
+let pads = 0; for (const t of DOORS) { const dx = t.b[0] - t.a[0], dz = t.b[1] - t.a[1], w = Math.hypot(dx, dz) || 1, at = (u, v) => [t.a[0] + dx / w * u + t.n[0] * v, t.a[1] + dz / w * u + t.n[1] * v], c = p => cls.at(p[0], p[1]);
+  if ([[-0.3, 0], [w + 0.3, 0]].every(([u]) => { const p = at(u, t.recess), k = c(p); return inBox(EXT, p[0], p[1], 0.5) && (k === CLS.WALK || k === CLS.LOT || k === CLS.DRIVE); })) for (const id of chain(t.recess > 0.2 ? [at(-0.3, 0), at(-0.3, t.recess), at(w + 0.3, t.recess), at(w + 0.3, 0)] : [at(-0.3, t.recess), at(w + 0.3, t.recess)])) if (id >= 0) front.add(id);
+  if (![[0.1, 0.1], [w - 0.1, 0.1], [w / 2, 0.7], [w / 2, 1.2]].some(([u, v]) => { const p = at(u, t.recess + v), k = c(p); return (k === CLS.WALK || k === CLS.LOT || k === CLS.DRIVE) && ground(k, p[0], p[1])[0] > t.sill + 0.03; })) continue; pads++; const n = Math.max(1, Math.round((w + 0.6) / 0.6)); for (const v of [0.02, 0.6, 1.2, 1.7, 2.2]) for (const u of [-1.3, -0.8, ...Array.from({ length: n + 1 }, (_, i) => -0.3 + (w + 0.6) * i / n), w + 0.8, w + 1.3]) { const p = at(u, t.recess + v), o = Math.floor((p[1] - EXT[1]) / 0.25) * cls.W + Math.floor((p[0] - EXT[0]) / 0.25); if (inBox(EXT, p[0], p[1], 0.5) && cls.d[o] > 1) pt(p[0], p[1]); } } log('doors with higher ground before them', pads, 'of', DOORS.length);
 fill(1.2, CLS.ROAD, hero); fill(0.8, CLS.WALK, hero); fill(1.6, CLS.LOT, (x, z) => hero(x, z) && !underHouse(x, z)); fill(5.0, CLS.LOT, (x, z) => hero(x, z) && underHouse(x, z));
 fill(0.45, CLS.BRICK, hero); fill(0.45, CLS.BED, hero); fill(0.5, CLS.DRIVE, hero); fill(1.6, CLS.ROAD, hydeN); fill(4, CLS.ROAD, (x, z) => !hero(x, z) && !hydeN(x, z)); fill(2.2, CLS.WALK, (x, z) => !hero(x, z)); fill(6, CLS.LOT, (x, z) => !hero(x, z));
 const sides = roadside(X, ground, classAt, CLS), loops = bedLoops(X, ground, classAt, CLS, sides), lid = bedLid(loops), verge = edgeHeights(sides, loops); for (const [x, z] of verge.rows) pt(x, z);
@@ -109,11 +128,17 @@ for (let t = 0; t < nT; t++) {
   log('leftovers joined to a neighbour', swept);
 }
 const H = new Map(), hk = (i, c) => i * 8 + c, openBed = (x, z) => X.beds.some(b => b.open && (inPoly(b.ring, x, z) || b.ring.some((q, i) => { const r = b.ring[(i + 1) % b.ring.length], l2 = (r[0] - q[0]) ** 2 + (r[1] - q[1]) ** 2 || 1, t = clamp(((x - q[0]) * (r[0] - q[0]) + (z - q[1]) * (r[1] - q[1])) / l2, 0, 1); return Math.hypot(q[0] + (r[0] - q[0]) * t - x, q[1] + (r[1] - q[1]) * t - z) < 0.04; })));
+// Beside a wall the ground is as high as the scan found it there, on both sides; a fitted plane would climb the wall or float above it.
+const beside = (x, z, c, h) => { const q = capS.near(x, z, 1.7); if (!q.tag) return h; const o = on(q, x, z), d = Math.max(0, q.d - q.tag.w.wide / 2), low = o.side < 0, w = 1 - smoothstep(0.1, 1.5, d); return h * (1 - w) + ((low ? o.foot : o.up) + (low ? o.sl : o.sh) * d) * w; };
+// In front of a door the ground is no higher than its sill, across the opening and 1.2 m deep, and runs into the sidewalk within another metre; under the house it stays below the floor the house brings along.
+let sunk = 0;
+const sills = (x, z, h) => { for (const q of doorS.around(x, z, 5)) { const t = q.tag, dx = t.b[0] - t.a[0], dz = t.b[1] - t.a[1], w = Math.hypot(dx, dz) || 1, u = ((x - t.a[0]) * dx + (z - t.a[1]) * dz) / w, v = (x - t.a[0]) * t.n[0] + (z - t.a[1]) * t.n[1], ex = h - t.sill; if (v < -0.4 || !(ex > -0.1)) continue; const side = Math.max(0, -0.3 - u, u - w - 0.3), out = Math.max(0, v - t.recess - 1.2); if (v < t.recess + 0.04 && side < 0.05) { h = Math.min(h, t.sill - (v < t.recess - 0.04 ? 0.1 : 0.012)); sunk++; continue; } if (v < t.recess - 0.04) continue; if (ex <= 0 || ex > 0.6) continue; const f = smoothstep(0, 1, Math.hypot(side, out)); if (f < 1) { h = t.sill + ex * f; sunk++; } } return h; };
 function height(i, c) {
-  const k = hk(i, c); let h = H.get(k); if (h !== undefined) return h; const [x, z] = P[i], cu = onCurb.get(i);
+  const k = hk(i, c); let h = H.get(k); if (h !== undefined) return h; const [x, z] = P[i], cu = onCurb.get(i); if (c === CLS.CAP) { h = capAt(x, z).top; H.set(k, h); return h; }
   if (cu && c === CLS.ROAD) h = cu.r.hr[cu.i]; else if (cu && cu.r.kind[cu.i] === 'curb') h = cu.r.top[cu.i];
   else { const g = ground(c === CLS.STAIR ? CLS.STAIR : c, x, z); h = g[0]; if (c === CLS.WALK || c === CLS.LOT) { const q = curbAt(curbs.seg, x, z, 1.05); if (q && q.kind === 'curb') { const w = 1 - smoothstep(0.05, 1.0, q.d); if (q.hw == null) h = h * (1 - w) + q.top * w; else h += clamp(q.top - q.hw, -0.25, 0.25) * w; if (q.d < 0.6) h = clamp(h, q.top - 0.12, q.top + 0.16); } } }
   if (c === CLS.BED) h = openBed(x, z) ? verge.behind(x, z, ground(CLS.LOT, x, z)[0]) : verge.behind(x, z, Math.min(h, lid(x, z)), true); else if (c === CLS.BRICK) h = verge.brick(x, z, h);
+  if (HW.length && c !== CLS.STAIR) h = beside(x, z, c, h); if (c === CLS.WALK || c === CLS.LOT || c === CLS.DRIVE || c === CLS.BED) h = sills(x, z, h);
   if (!(h > -50)) h = SEA; H.set(k, h); return h;
 }
 // Where a yard, a driveway and a sidewalk meet, scan noise leaves ragged little steps. Small steps are closed, large ones get an even top edge.
@@ -130,15 +155,16 @@ function height(i, c) {
   const cellsB = new Map(); let shut = 0; for (const b of border.values()) { const t = Math.abs(b.d), [bx, bz] = P[b.i], steep = bx > -5 && bx < 137 && bz > -95 && bz < -40, v = b.d * (steep ? smoothstep(0.34, 0.66, t) : smoothstep(0.18, 0.42, t)); if (v === 0) shut++; b.fix = height(b.i, b.up) + v - height(b.i, b.c); const [x, z] = P[b.i], k = Math.floor(x / 2.5) * 65536 + Math.floor(z / 2.5) + b.c * 4294967296; if (!cellsB.has(k)) cellsB.set(k, []); cellsB.get(k).push(b); }
   const todo = []; for (let t = 0; t < nT; t++) { const c = tc[t]; if (c !== CLS.LOT && c !== CLS.DRIVE) continue; for (let k = 0; k < 3; k++) todo.push(hk(D.triangles[t * 3 + k], c)); }
   const fixed = new Map(); for (const k of new Set(todo)) { const c = k % 8, i = (k - c) / 8, b = border.get(k); if (b) { fixed.set(k, height(i, c) + b.fix); continue; } const [x, z] = P[i], gx = Math.floor(x / 2.5), gz = Math.floor(z / 2.5); let s = 0, w = 0, dm = 9; for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const q of cellsB.get((gx + u) * 65536 + gz + v + c * 4294967296) || []) { const d = Math.hypot(P[q.i][0] - x, P[q.i][1] - z), a = 1 / (d * d + 0.05); s += q.fix * a; w += a; if (d < dm) dm = d; } if (w) fixed.set(k, height(i, c) + s / w * (1 - smoothstep(0.2, 2.4, dm))); }
-  for (const [k, h] of fixed) H.set(k, h);
+  for (const [k, h] of fixed) { const c = k % 8, i = (k - c) / 8; H.set(k, sills(P[i][0], P[i][1], h)); }
   const met = new Map(); for (let t = 0; t < nT; t++) { const c = tc[t]; if (c === CLS.WALK || c === CLS.LOT || c === CLS.DRIVE) for (let q = 0; q < 3; q++) { const i = D.triangles[t * 3 + q], [x, z] = P[i]; if (x > 0 && x < 132 && z > -92 && z < -44) met.set(hk(i, c), [x, z, i, c]); } } for (const [k, [x, z, i, c]] of met) H.set(k, verge.behind(x, z, height(i, c), false, c === CLS.DRIVE));
-  log('yard borders', border.size, 'closed', shut);
+  log('ground lowered for doors', sunk); log('yard borders', border.size, 'closed', shut);
 }
+const recessed = (x, z) => doorS.around(x, z, 6).some(({ tag: t }) => { const dx = t.b[0] - t.a[0], dz = t.b[1] - t.a[1], w = Math.hypot(dx, dz) || 1, u = ((x - t.a[0]) * dx + (z - t.a[1]) * dz) / w, v = (x - t.a[0]) * t.n[0] + (z - t.a[1]) * t.n[1]; return u > -0.28 && u < w + 0.28 && v > -0.02 && v < t.recess - 0.02; }); // kept, a little below the floor the house brings along, so that whoever asks for the height there gets a true answer
 const TILE = 64, tiles = new Map(), tileOf = (x, z) => { const i = Math.floor(x / TILE), k = Math.floor(z / TILE), q = i * 1000 + k; let m = tiles.get(q); if (!m) { m = new Mesh('g'); m.ox = i * TILE; m.oz = k * TILE; m.ids = new Map(); tiles.set(q, m); } return m; };
 const NX = new Map(); for (let t = 0; t < nT; t++) { const c = tc[t]; if (c === 255 || c === CLS.STAIR) continue; const [i, j, k] = [D.triangles[t * 3], D.triangles[t * 3 + 1], D.triangles[t * 3 + 2]], a = P[i], b = P[j], d = P[k], ha = height(i, c), hb = height(j, c), hd = height(k, c); const ux = b[0] - a[0], uy = hb - ha, uz = b[1] - a[1], vx = d[0] - a[0], vy = hd - ha, vz = d[1] - a[1]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; } for (const q of [i, j, k]) { const m = hk(q, c), n = NX.get(m) || [0, 0, 0]; n[0] += nx; n[1] += ny; n[2] += nz; NX.set(m, n); } }
 log('heights', H.size);
 const roadD = new Drape(2), walkD = new Drape(2), brickD = new Drape(2), wet = (i, c) => height(i, c) < SEA + 0.15;
-const MATOF = { [CLS.ROAD]: MAT.ASPHALT, [CLS.WALK]: MAT.WALK, [CLS.LOT]: MAT.LOT, [CLS.BRICK]: MAT.BRICK, [CLS.BED]: MAT.SOIL, [CLS.DRIVE]: MAT.DRIVE };
+const MATOF = { [CLS.ROAD]: MAT.ASPHALT, [CLS.WALK]: MAT.WALK, [CLS.LOT]: MAT.LOT, [CLS.BRICK]: MAT.BRICK, [CLS.BED]: MAT.SOIL, [CLS.DRIVE]: MAT.DRIVE, [CLS.CAP]: MAT.KERB }, bricks = BRICKS.map(b => ({ ring: b.ring, box: bbox(b.ring) })), toneOf = w => Math.abs(Math.sin(w.line[0][0] * 3.17 + w.line[0][1] * 9.41) * 24634.63) % 1;
 // The finished surface at a spot of the crooked block, without the brick, the beds and the flights.
 const cellsS = new Map(); for (let t = 0; t < nT; t++) { const c = tc[t]; if (c !== CLS.WALK && c !== CLS.LOT && c !== CLS.DRIVE) continue; const q = [0, 1, 2].map(k => P[D.triangles[t * 3 + k]]); if (q[0][0] < -2 || q[0][0] > 134 || q[0][1] < -94 || q[0][1] > -42) continue; const b = bbox(q); for (let i = Math.floor(b[0]); i <= Math.floor(b[2]); i++) for (let k = Math.floor(b[1]); k <= Math.floor(b[3]); k++) { const g = i * 4096 + k; if (!cellsS.has(g)) cellsS.set(g, []); cellsS.get(g).push(t); } }
 const surface = (x, z) => { for (const t of cellsS.get(Math.floor(x) * 4096 + Math.floor(z)) || []) { const [a, b, c] = [0, 1, 2].map(k => D.triangles[t * 3 + k]), [A, B, C] = [P[a], P[b], P[c]], d = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]), u = ((x - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (z - A[1])) / d, v = ((B[0] - A[0]) * (z - A[1]) - (x - A[0]) * (B[1] - A[1])) / d; if (u >= -1e-6 && v >= -1e-6 && u + v <= 1.000001) return height(a, tc[t]) * (1 - u - v) + height(b, tc[t]) * u + height(c, tc[t]) * v; } return NaN; };
@@ -149,6 +175,7 @@ function vertex(m, i, c, sid) {
   if (c === CLS.ROAD) { const [lat, al] = streetCoord(sid, x, z), q = curbs.seg.near(x, z, 9); g = [lat, al, q.d, junction(sid, x, z)]; t[1] = sid === HYDE ? 1 : 0; if (x > 40 && x < 62 && z > -150 && z < -69) t[1] = 2; }
   else if (c === CLS.WALK) { const q = curbs.seg.near(x, z, 9); g = [0, 0, q.d, 0]; t[1] = q.tag && q.tag.r.cut[q.tag.i] ? 1 : 0; }
   else if (c === CLS.BRICK) g = detail.brick(x, z);
+  else if (c === CLS.CAP) { const q = capAt(x, z), f = h - q.foot; g = [q.s, f, f, 0]; t = [MAT.KERB, q.w.look, 0, toneOf(q.w)]; }
   else if (c === CLS.LOT) { const q = curbs.seg.near(x, z, 9); g = [0, 0, q.d, 0]; }
   v = m.v(x, h, z, n[0], n[1], n[2], g, t); m.ids.set(k, v); return v;
 }
@@ -159,8 +186,8 @@ function paver(m, i, c) { const k = -1 - hk(i, c); let v = m.ids.get(k); if (v !
 for (let t = 0; t < nT; t++) {
   const c = tc[t]; if (c === 255) continue; const id = [D.triangles[t * 3], D.triangles[t * 3 + 1], D.triangles[t * 3 + 2]], [a, b, d] = id.map(i => P[i]), x = (a[0] + b[0] + d[0]) / 3, z = (a[1] + b[1] + d[1]) / 3;
   if (c === CLS.STAIR) { const m = tileOf(x, z); m.tri(...id.map(i => footing(m, i))); continue; }
-  if (c === CLS.LOT && !(x > -5 && x < 137 && z > -135 && z < -15) && id.every(i => underHouse(P[i][0], P[i][1])) && underHouse(x, z)) continue; // houses modelled by hand leave parts of their old outline open if (id.every(i => wet(i, c))) { sea++; continue; }
-  const m = tileOf(x, z); if (c === CLS.BRICK) detail.panelTri(m, id.map(i => [P[i][0], height(i, c), P[i][1], NX.get(hk(i, c))])); else if (c === CLS.WALK && x < 3 && x > -5 && inPoly(X.paved, x, z)) m.tri(...id.map(i => paver(m, i, c))); else m.tri(...id.map(i => vertex(m, i, c, ts[t])));
+  if (c === CLS.LOT && !(x > -5 && x < 137 && z > -135 && z < -15) && id.every(i => front.has(i) || underHouse(P[i][0], P[i][1])) && underHouse(x, z) && !recessed(x, z)) continue; // houses modelled by hand leave parts of their old outline open if (id.every(i => wet(i, c))) { sea++; continue; }
+  const m = tileOf(x, z); if (c === CLS.BRICK) detail.panelTri(m, id.map(i => [P[i][0], height(i, c), P[i][1], NX.get(hk(i, c))])); else if (c === CLS.WALK && x < 3 && x > -5 && inPoly(X.paved, x, z) || c === CLS.ROAD && hit(bricks, x, z)) m.tri(...id.map(i => paver(m, i, c))); else m.tri(...id.map(i => vertex(m, i, c, ts[t])));
   const q = id.map(i => [P[i][0], height(i, c), P[i][1]]); if (c === CLS.ROAD) roadD.add(q[0], q[1], q[2], ts[t]); else if (c === CLS.WALK) walkD.add(q[0], q[1], q[2], c); else if (c === CLS.BRICK) brickD.add(q[0], q[1], q[2], c);
 }
 log('surface done, tiles', tiles.size, 'under water', sea);
@@ -171,6 +198,10 @@ if (process.env.MAP) { const [x0, z0, x1, z1] = process.env.MAP.split(',').map(N
 let wallArea = 0; const own = new Set([CLS.BRICK, CLS.STAIR]);
 for (let e = 0; e < D.triangles.length; e++) {
   const o = D.halfedges[e]; if (o < e) continue; const ta = Math.floor(e / 3), tb = Math.floor(o / 3), ca = tc[ta], cb = tc[tb]; if (ca === cb || ca === 255 || cb === 255) continue; const i = D.triangles[e], j = D.triangles[e % 3 === 2 ? e - 2 : e + 1];
+  if (ca === CLS.CAP || cb === CLS.CAP) { // faces of the walls: down to the ground beside them and a little below it
+    const tu = ca === CLS.CAP ? ta : tb, c = ca === CLS.CAP ? cb : ca, p = P[i], q = P[j], l = dist(p, q) || 1, A = capAt(p[0], p[1]), B = capAt(q[0], q[1]), T = [height(i, CLS.CAP), height(j, CLS.CAP)], deep = c === CLS.STAIR ? 0.7 : 0.25, g = [height(i, c), height(j, c)]; if (T[0] < g[0] && T[1] < g[1]) continue; let nx = -(q[1] - p[1]) / l, nz = (q[0] - p[0]) / l; const tri = [0, 1, 2].map(k => P[D.triangles[tu * 3 + k]]), gx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3 - p[0], gz = (tri[0][1] + tri[1][1] + tri[2][1]) / 3 - p[1]; if (nx * gx + nz * gz > 0) { nx = -nx; nz = -nz; }
+    const end = Math.abs(A.s - B.s) < l * 0.5, s0 = A.s, s1 = end ? A.s + l : B.s, f = [T[0] - g[0], T[1] - g[1]]; tileOf(p[0], p[1]).face([[p[0], g[0] - deep, p[1]], [q[0], g[1] - deep, q[1]], [q[0], T[1], q[1]], [p[0], T[0], p[1]]], [nx, 0, nz], [[s0, -deep, f[0], 0], [s1, -deep, f[1], 0], [s1, f[1], f[1], 0], [s0, f[0], f[0], 0]], [MAT.KERB, A.w.look, 0, toneOf(A.w)]); wallArea += (f[0] + f[1]) / 2 * l; continue;
+  }
   if ((ca === CLS.BED || cb === CLS.BED) && !openBed((P[i][0] + P[j][0]) / 2, (P[i][1] + P[j][1]) / 2)) continue; // every other bed has its own wall all round
   if (own.has(ca) || own.has(cb)) { // the flights and the kerbs bring their own faces; this closes what they leave open
     if (own.has(ca) && own.has(cb)) continue; if ((ca === CLS.BRICK || cb === CLS.BRICK) && ca !== CLS.ROAD && cb !== CLS.ROAD) continue; const up = own.has(ca) ? cb : ca, low = own.has(ca) ? ca : cb, tu = own.has(ca) ? tb : ta, h = [height(i, up), height(j, up)], g = [height(i, low), height(j, low)]; if (Math.max(h[0] - g[0], h[1] - g[1]) < (low === CLS.STAIR ? -0.45 : 0.01)) { if (low === CLS.STAIR || Math.max(g[0] - h[0], g[1] - h[1]) < 0.02) continue; const p = P[i], q = P[j], l = dist(p, q) || 1; for (const s of [1, -1]) tileOf(p[0], p[1]).face([[p[0], h[0] - 0.05, p[1]], [q[0], h[1] - 0.05, q[1]], [q[0], g[1], q[1]], [p[0], g[0], p[1]]], [-(q[1] - p[1]) / l * s, 0, (q[0] - p[0]) / l * s], [[0, 0, 1, 0], [l, 0, 1, 0], [l, 0.2, 1, 0], [0, 0.2, 1, 0]], [MAT.KERB, 0, 0, 0]); continue; }

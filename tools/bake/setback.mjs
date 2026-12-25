@@ -4,7 +4,7 @@
 //   { line: [[x, z, foot, top, distance from the curb]...], ring: [[x, z]...], wall }   line = edge of the paving, ring = what lies between it and the lot line,
 // and data/work/lidar/hero.terrain.f32, the ground heights with an upright step at those walls.
 import fs from 'node:fs'; import path from 'node:path';
-import { WORK } from '../data/lib.mjs'; import { lidar } from '../build/geo.mjs'; import { CLS, layout } from './layout.mjs'; import { HERO, Segments, clamp, inPoly, normals, resample } from './lib.mjs';
+import { WORK } from '../data/lib.mjs'; import { footprints, lidar } from '../build/geo.mjs'; import { CLS, layout } from './layout.mjs'; import { HERO, Segments, bbox, clamp, inBox, inPoly, normals, resample } from './lib.mjs'; import { burn, homeWalls, wallSegments } from './home-walls.mjs';
 
 const t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a), L = layout({ log: () => {}, setbacks: false }), { cls } = L, G = lidar('hero', 'ground.f32');
 // ---- heights of all returns in every 0.25 m cell of the public strip and a little behind it
@@ -18,7 +18,10 @@ const med = l => { const s = l.filter(v => v === v).sort((a, b) => a - b); retur
 // Fewest straight pieces that stay within `tol` of a line of heights.
 const straight = (x, y, tol) => { const keep = new Set([0, y.length - 1]), split = (a, b) => { let m = 0, w = -1; for (let i = a + 1; i < b; i++) { const e = Math.abs(y[i] - y[a] - (y[b] - y[a]) * (x[i] - x[a]) / (x[b] - x[a] || 1)); if (e > m) { m = e; w = i; } } if (m > tol) { keep.add(w); split(a, w); split(w, b); } }; split(0, y.length - 1);
   const k = [...keep].sort((a, b) => a - b), r = y.slice(); for (let j = 0; j + 1 < k.length; j++) for (let i = k[j]; i <= k[j + 1]; i++) r[i] = y[k[j]] + (y[k[j + 1]] - y[k[j]]) * (x[i] - x[k[j]]) / (x[k[j + 1]] - x[k[j]] || 1); return r; };
-const out = [], DS = 0.5, STEP = 0.125, FAR = 7;
+// What stands right behind such an edge may be a house: then the edge is its front and no wall is built.
+const houses = new Map(); for (const f of footprints()) { const r = f.rings[0].map(q => [q[0] + 1.0, q[1] + 0.5]); if (!r.some(q => inBox(HERO, q[0], q[1]))) continue; const b = bbox(r); for (let i = Math.floor(b[0] / 16); i <= Math.floor(b[2] / 16); i++) for (let k = Math.floor(b[1] / 16); k <= Math.floor(b[3] / 16); k++) { const o = i * 4096 + k; if (!houses.has(o)) houses.set(o, []); houses.get(o).push(r); } }
+const housed = (x, z) => (houses.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)) || []).some(r => inPoly(r, x, z));
+const known = wallSegments(homeWalls(), { all: true }), out = [], DS = 0.5, STEP = 0.125, FAR = 7;
 for (const b of L.blocks) {
   if (!b.p.some(p => p[0] > HERO[0] + 3 && p[0] < HERO[2] - 3 && p[1] > HERO[1] + 3 && p[1] < HERO[3] - 3)) continue;
   const p = resample(b.p, DS, true), n = p.length; let N = normals(p, true, 3), s = 0; for (let i = 0; i < n; i += 7) s += inPoly(b.p, p[i][0] + N[i][0] * 0.4, p[i][1] + N[i][1] * 0.4) ? 1 : -1; if (s < 0) N = N.map(q => [-q[0], -q[1]]);
@@ -32,7 +35,7 @@ for (const b of L.blocks) {
       const rise = v[j] - plane((j + 0.5) * STEP); if (!(rise > 0.26)) { if (j > 9 && Math.abs(rise) < 0.12) { let sx = 0, sy = 0, xx = 0, xy = 0, c = 0; for (let q = 3; q <= j; q++) { const X = (q + 0.5) * STEP - 0.75, e = v[q] - a0; if (!(Math.abs(e) < 0.25)) continue; sx += X; sy += e; xx += X * X; xy += X * e; c++; } const D = c * xx - sx * sx; if (c > 6 && D > 0.01) { k = clamp((c * xy - sx * sy) / D, -0.06, 0.1); h0 = a0 + clamp((sy - k * sx) / c, -0.08, 0.08); } } continue; }
       let hi = 0, c = 0; for (let q = j; q < Math.min(m, j + 7); q++) { if (!(v[q] > -50)) continue; c++; if (v[q] - plane((q + 0.5) * STEP) > 0.24) hi++; } if (c >= 3 && hi >= c * 0.85) { jw = j; break; }
     }
-    if (jw < 0) return null; const d = jw * STEP; if (d > lot - 0.35 || d < 0.7) return null;
+    if (jw < 0) return null; const d = jw * STEP; if (d > lot - 0.35 || d < 0.7 || known.near(x + nx * d, z + nz * d, 1.6).tag || housed(x + nx * (d + 0.45), z + nz * (d + 0.45)) && housed(x + nx * (d + 1.1), z + nz * (d + 1.1))) return null; // walls of home-walls.json are built on their own
     // The scan is thin under parked cars and trees: the foot stays close to the road beside it.
     const road = G.at(x - nx * 0.6, z - nz * 0.6), foot = clamp(plane(d), road + 0.02 * d - 0.1, road + 0.02 * d + 0.55);
     // Height of the wall: going in from the edge, the lowest returns climb steeply up its face and then turn level, or go on as an ordinary slope.
@@ -58,6 +61,7 @@ for (const b of L.blocks) {
   for (const o of out) { const xs = o.ring.map(q => q[0]), zs = o.ring.map(q => q[1]), i0 = Math.max(0, Math.floor((Math.min(...xs) - 3 - T.x0) / T.res)), i1 = Math.min(T.W - 1, Math.ceil((Math.max(...xs) + 3 - T.x0) / T.res)), k0 = Math.max(0, Math.floor((Math.min(...zs) - 3 - T.z0) / T.res)), k1 = Math.min(T.H - 1, Math.ceil((Math.max(...zs) + 3 - T.z0) / T.res));
     for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) { const x = T.x0 + (i + 0.5) * T.res, z = T.z0 + (k + 0.5) * T.res, c = cls.at(x, z), e = c * 1e9 + k * T.W + i; if (c !== CLS.WALK && c !== CLS.LOT) continue; const q = seg.near(x, z, c === CLS.LOT ? 3 : 1.6); if (!q.tag) continue; const { a, b } = q.tag, dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), foot = a[2] + (b[2] - a[2]) * t, top = a[3] + (b[3] - a[3]) * t, j = k * T.W + i;
       if (c === CLS.LOT) { if (q.tag.wall && v[j] < top) { v[j] = top; up++; } } else if (v[j] > foot + 0.05) { v[j] = Math.max(foot - 0.02 * q.d, Math.min(v[j], foot)); down++; } } }
+  log('heights corrected at the walls of home-walls.json', burn({ ...T, v }, homeWalls()));
   fs.writeFileSync(path.join(WORK, 'lidar/hero.terrain.f32'), Buffer.from(v.buffer, v.byteOffset, n0 * 4)); log('heights corrected: raised behind walls', up, 'lowered on the paving', down); }
 const round = v => Math.round(v * 1000) / 1000; fs.writeFileSync(path.join(WORK, 'setbacks.json'), JSON.stringify(out.map(o => ({ ...o, line: o.line.map(q => q.map(round)), ring: o.ring.map(q => q.map(round)) }))));
 const len = o => o.line.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - o.line[i][0], q[1] - o.line[i][1]), 0); log('edges', out.length, 'of which walls or banks', out.filter(o => o.wall).length, 'length', Math.round(out.reduce((s, o) => s + len(o), 0)), 'm'); for (const o of out.slice().sort((a, b) => len(b) - len(a)).slice(0, 14)) log(len(o).toFixed(0) + ' m', 'from', o.line[0].slice(0, 2).map(v => v.toFixed(0)).join(), 'to', o.line.at(-1).slice(0, 2).map(v => v.toFixed(0)).join(), 'rise', med(o.line.map(a => a[3] - a[2])).toFixed(2), 'paving', med(o.line.map(a => a[4])).toFixed(1));

@@ -3,11 +3,11 @@ import fs from 'node:fs'; import path from 'node:path';
 import { WORK } from '../../data/lib.mjs'; import { OUT } from '../../build/geo.mjs'; import { unpack } from '../pack.mjs';
 import { grow } from '../../../src/world/ground/grow.js'; import { Lay } from '../../../src/world/ground/lay.js'; import { PATH, PLACE, lines } from '../../../src/world/ground/facts.js'; import { boxOf } from '../../../src/world/sheets.js';
 
-export const factsOf = async s => Object.fromEntries(Object.entries((await unpack(fs.readFileSync(path.join(OUT, 'sheets', s, 'ground.bin'))))[0].data).map(([k, v]) => [k, v.array]));
+export const factsOf = async (s, dir = process.env.SF_SHEETS || path.join(OUT, 'sheets')) => Object.fromEntries(Object.entries((await unpack(fs.readFileSync(path.join(dir, s, 'ground.bin'))))[0].data).map(([k, v]) => [k, v.array]));
 
 // flights: false leaves the stairs out, so that one sees what lies below them. at() gives null and kind() 255 where nothing is known.
 export async function groundOf(sheet, hand = null, { flights = true } = {}) {
-  const box = boxOf(sheet), steps = [], edges = []; if (sheet !== 'J3') {
+  const box = boxOf(sheet), steps = [], edges = []; if (sheet !== 'J3' || process.env.SF_SHEETS) {
     const D = await factsOf(sheet), pa = flights ? D.pa : D.pa.slice(); lines(D.pp, D.pn, (p, i) => { if (D.pa[i * 4] === PATH.STEPS) { steps.push(p.map(q => [...q])); if (!flights) pa[i * 4] = 99; } }); lines(D.lp, D.ln, (p, i) => edges.push([p, D.lk[i]]));
     const g = grow({ ...D, pa }, box, hand), lay = new Lay(g.lay.P, g.lay.I, g.lay.K, box); return { box, steps, edges, at: (x, z) => lay.at(x, z), kind: (x, z) => lay.kind(x, z), step: null };
   }

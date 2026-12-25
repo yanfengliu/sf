@@ -4,8 +4,9 @@ import path from 'node:path';
 import { RAW, WORK, toLocal } from '../data/lib.mjs';
 import { EXT, HERO, ClassGrid, Segments, area2, bbox, dist, inBox, inPoly, resample, round } from './lib.mjs';
 import * as T from './crooked-trace.mjs';
+import { amendBlocks, amendGround } from './home-streets.mjs';
 
-export const CLS = { ROAD: 0, WALK: 1, LOT: 2, BRICK: 3, BED: 4, DRIVE: 5, STAIR: 6 };
+export const CLS = { ROAD: 0, WALK: 1, LOT: 2, BRICK: 3, BED: 4, DRIVE: 5, STAIR: 6, CAP: 7 /* flat top of a wall, streets.mjs only */ };
 
 // The part of an edge between two x positions, with new points exactly there, so neighbours share their corner.
 const cutEdge = (edge, from, to) => { const o = [], on = (a, b, x) => { const t = (x - a[0]) / (b[0] - a[0]); return [x, a[1] + (b[1] - a[1]) * t]; }; edge.forEach((p, i) => { const a = edge[i - 1]; if (a) for (const x of a[0] < p[0] ? [from, to] : [to, from]) if ((a[0] - x) * (p[0] - x) < -1e-9) o.push(on(a, p, x)); if (p[0] >= from - 1e-6 && p[0] <= to + 1e-6) o.push(p); }); return o.filter((p, i) => !i || dist(p, o[i - 1]) > 0.04 || p[0] === from || p[0] === to); };
@@ -44,12 +45,13 @@ export function layout({ log = console.log, setbacks = true } = {}) {
   const iE = nearest(southA, sE.at(-1)), iW = nearest(southB, sW.at(-1));
   const southBlock = [...sE, ...southA.slice(iE + 1), ...southB.slice(0, iW), ...sW.slice().reverse(), ...cutEdge(X.south, 1.8, 126.8)];
 
-  const blocks = [];
+  let blocks = [];
   const add = (p, tag = {}) => { if (p.length < 4) return; if (area2(p) < 0) p = p.slice().reverse(); blocks.push({ p, box: bbox(p), ...tag }); };
   add([...westBlock, ...eastBlock], { crooked: true, name: 'north' });
   add(southBlock, { crooked: true, name: 'south' });
   // Everything else is one curb line per block. Pairs of open lines are the two sides of a block cut by an alley.
   for (const l of curbs) if (!l.used) add(xz(l.p), { island: l.island, open: !l.closed, snapped: l.snapped });
+  blocks = amendBlocks(blocks, { log }); // streets on two levels, never built, or drawn beside their place
   log('blocks', blocks.length, 'open', blocks.filter(b => b.open).length);
 
   const parcels = [];
@@ -67,9 +69,6 @@ export function layout({ log = console.log, setbacks = true } = {}) {
   const cls = new ClassGrid(EXT, 0.25);
   for (const b of blocks) cls.fill([b.p], CLS.WALK);
   for (const p of uniq.values()) cls.fill(p.rings, CLS.LOT, v => v === CLS.WALK);
-  // Francisco Street no longer runs through the reservoir site: it is all park now.
-  const park = [[-188.5, -287], [-187.5, -272], [-120, -287], [-58.5, -298], [-61.5, -312], [-122, -302.5]];
-  cls.fill([park], CLS.LOT, v => v === CLS.ROAD || v === CLS.WALK);
   // Open ground with no curb around it (piers, beach, parking lots by the water) is not street. Only keep road near a mapped centreline and sidewalk near a curb.
   const near = new Segments(8), S = streetLines(); for (const r of S.roads) near.line(r.p, false, r.kind === 'service' ? 5 : 13);
   const curbNear = new Segments(8); for (const b of blocks) curbNear.line(b.p, !b.open);
@@ -78,6 +77,7 @@ export function layout({ log = console.log, setbacks = true } = {}) {
     const c = cls.at(x, z); if (c === CLS.ROAD) { const n = near.near(x, z, 26); if (n.d > (n.tag ?? 0) + 8) to = CLS.LOT; } else if (c === CLS.WALK && curbNear.near(x, z, 9).d > 7.5) to = CLS.LOT;
     if (to >= 0) for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const o = (k + b) * cls.W + i + a; if (cls.v[o] === c) cls.v[o] = to; }
   }
+  amendGround(cls, CLS, (x, z, max) => curbNear.near(x, z, max).d); specks(cls, 40);
   // Paving stops at the walls, hedges and banks the scan shows, not at the lot line behind them (setback.mjs).
   const back = path.join(WORK, 'setbacks.json'), edges = setbacks && fs.existsSync(back) ? JSON.parse(fs.readFileSync(back)) : []; for (const e of edges) cls.fill([e.ring], CLS.LOT, v => v === CLS.WALK);
   // Inside the crooked block's right of way nothing is a plain sidewalk.
@@ -85,6 +85,11 @@ export function layout({ log = console.log, setbacks = true } = {}) {
   for (const d of X.drives) cls.fill([d.ring], CLS.DRIVE, v => v !== CLS.BRICK);
   for (const b of X.beds) cls.fill([b.ring], CLS.BED, v => v !== CLS.BRICK);
   return { curbs, blocks, parcels: [...uniq.values()], cls, X, S, setbacks: edges, lines: { mW, mE, nW, nE, sW, sE } };
+}
+
+// Scraps of roadway that no car could reach belong to the lots.
+function specks(cls, least) {
+  const { W, H, v, res } = cls, seen = new Uint8Array(W * H); for (let o = 0; o < v.length; o++) { if (v[o] !== CLS.ROAD || seen[o]) continue; const part = [o]; seen[o] = 1; for (let q = 0; q < part.length; q++) { const c = part[q], i = c % W; for (const n of [i ? c - 1 : -1, i < W - 1 ? c + 1 : -1, c - W, c + W]) if (n >= 0 && n < v.length && v[n] === CLS.ROAD && !seen[n]) { seen[n] = 1; part.push(n); } } if (part.length * res * res < least) for (const c of part) v[c] = CLS.LOT; }
 }
 
 export function streetLines() {

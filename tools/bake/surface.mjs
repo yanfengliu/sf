@@ -1,7 +1,8 @@
 // Heights for every surface, and the measured curb line of each block: road level, curb step, driveway cuts and corner ramps.
 import fs from 'node:fs'; import path from 'node:path';
 import { lidar, grid } from '../build/geo.mjs'; import { WORK } from '../data/lib.mjs';
-import { CLS } from './layout.mjs';
+import { CLS } from './layout.mjs'; import { seenIn } from './seen.mjs';
+import { burn, homeWalls, wallSegments } from './home-walls.mjs';
 import { EXT, HERO, Segments, clamp, dist, fitter, inBox, inPoly, normals, resample, smoothValues, smoothstep } from './lib.mjs';
 
 const SIGMA = { [CLS.ROAD]: 1.0, [CLS.WALK]: 0.4, [CLS.LOT]: 0.45, [CLS.BRICK]: 0.6, [CLS.BED]: 0.7, [CLS.DRIVE]: 1.1, [CLS.STAIR]: 0.4 };
@@ -10,12 +11,12 @@ export const heroMargin = (x, z) => Math.min(x - HERO[0], z - HERO[1], HERO[2] -
 const seenFile = path.join(WORK, 'paint.json'), SEEN = fs.existsSync(seenFile) ? (JSON.parse(fs.readFileSync(seenFile)).pads || []) : []; // ramp pads found by paint.mjs
 export function surfaces(cls) {
   cls.edges(8);
-  const G0 = lidar('hero', 'ground.f32'), G = lidar('hero', 'terrain.f32'), D = grid('dem_hero'), fG = fitter(G, cls), fD = fitter(D, cls), walled = (x, z) => [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([a, b]) => Math.abs(G.at(x + a, z + b) - G0.at(x + a, z + b)) > 0.04);
+  const G0 = lidar('hero', 'ground.f32'), G = lidar('hero', 'terrain.f32'), D = grid('dem_hero'), walls = homeWalls(), W = walls.length ? wallSegments(walls) : null; if (W) burn(D, walls); const sG = seenIn(G), sD = seenIn(D); for (let i = 0; i < sG.length; i++) if (Math.abs(G.v[i] - G0.v[i]) > 0.04) sG[i] = 255; /* set by hand or by setback.mjs */ const fG = fitter(G, cls, W, sG), fD = fitter(D, cls, W, sD), WIDE = { [CLS.WALK]: 8, [CLS.DRIVE]: 4, [CLS.LOT]: 2 }, walled = (x, z) => [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([a, b]) => Math.abs(G.at(x + a, z + b) - G0.at(x + a, z + b)) > 0.04);
   // Returns [height, slope x, slope z]. Laser scan inside the measured area, survey terrain outside, blended at the seam.
   function ground(c, x, z, sigma = SIGMA[c]) {
-    const m = heroMargin(x, z), a = m > 2 ? fG(c, x, z, sigma, 1, 12, c === CLS.STAIR || c === CLS.LOT || c === CLS.BED ? 0.95 : 0.46) : null, b = !a || m < 8 ? fD(c, x, z, c === CLS.ROAD ? 2.6 : 1.9, 1, 6) || [D.at(x, z), 0, 0] : null;
+    const m = heroMargin(x, z), a = m > 2 ? fG(c, x, z, sigma, 1, 12, c === CLS.STAIR || c === CLS.LOT || c === CLS.BED ? 0.95 : 0.46, WIDE[c] ?? 1) : null, b = !a || m < 8 ? fD(c, x, z, c === CLS.ROAD ? 2.6 : 1.9, 1, 6, 0.6, Math.min(2, WIDE[c] ?? 1)) || [D.at(x, z), 0, 0] : null;
     if (c !== CLS.ROAD && c !== CLS.BRICK) { // stray roof or wall returns: never leave the band the survey terrain spans nearby
-      let lo = 1e9, hi = -1e9; for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) { const v = D.at(x + i * 1.2, z + k * 1.2); if (v < lo) lo = v; if (v > hi) hi = v; }
+      let lo = 1e9, hi = -1e9, sure = false; for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) { const px = x + i * 1.2, pz = z + k * 1.2, v = D.at(px, pz); if (v < lo) lo = v; if (v > hi) hi = v; if (sD[clamp(Math.floor(pz - D.z0), 0, D.H - 1) * D.W + clamp(Math.floor(px - D.x0), 0, D.W - 1)] > 30) sure = true; } if (!sure) lo -= 4; // where nothing was seen the terrain is a guess, and too high beside houses
       if (hi > -50) { if (a && !walled(x, z)) a[0] = clamp(a[0], lo - 0.5, hi + 0.5); if (b) b[0] = clamp(b[0], lo - 0.5, hi + 0.5); }
     }
     if (!a) return b; if (!b) return a;
@@ -46,7 +47,7 @@ export function curbLines(L, ground, { log = console.log } = {}) {
   const T = lidar('hero', 'top.f32');
   // What the survey saw in the parking lane beside each curb point.
   const parked = (x, z, nx, nz, h) => { let car = 0, tree = 0, c = 0; for (let d = 0.5; d < 1.95; d += 0.25) { const v = T.at(x - nx * d, z - nz * d) - h; if (!(v > -5)) continue; c++; if (v > 0.55 && v < 2.5) car++; else if (v >= 2.5) tree++; } return !c ? '' : car / c > 0.55 ? 'car' : tree / c > 0.5 ? 'tree' : ''; };
-  const { blocks, cls, S } = L, crossings = S.crossings.filter(c => c.p.length > 1), out = [], seg = new Segments(3);
+  const W = wallSegments(), { blocks, cls, S } = L, crossings = S.crossings.filter(c => c.p.length > 1), out = [], seg = new Segments(3);
   for (const b of blocks) {
     if (!b.p.some(p => inBox(EXT, p[0], p[1], 1))) continue;
     const hero = b.p.some(p => heroMargin(p[0], p[1]) > 0), ds = hero ? 0.5 : 1.6, p = resample(b.p, ds, true); let N = normals(p, true, 2);
@@ -55,7 +56,7 @@ export function curbLines(L, ground, { log = console.log } = {}) {
     for (let i = 0; i < n; i++) {
       const [x, z] = p[i], [nx, nz] = N[i], out0 = cls.at(x - nx * 0.45, z - nz * 0.45), in0 = cls.at(x + nx * 0.45, z + nz * 0.45);
       // Edges that face brick, water or open ground are not street curbs.
-      kind[i] = out0 === CLS.ROAD && in0 !== CLS.ROAD ? 'curb' : out0 === CLS.BRICK ? 'brick' : 'none';
+      kind[i] = W.near(x, z, 0.35).tag ? 'wall' : out0 === CLS.ROAD && in0 !== CLS.ROAD ? 'curb' : out0 === CLS.BRICK ? 'brick' : 'none';
       const r = ground(out0 === CLS.BRICK ? CLS.BRICK : CLS.ROAD, x - nx * 0.35, z - nz * 0.35); hr[i] = r[0] + (r[1] * nx + r[2] * nz) * 0.35;
       if (heroMargin(x, z) > 4 && kind[i] === 'curb') { const w = ground(in0 === CLS.LOT ? CLS.LOT : CLS.WALK, x + nx * 0.4, z + nz * 0.4); hw[i] = w[0] - (w[1] * nx + w[2] * nz) * 0.4; raw[i] = clamp(hw[i] - hr[i], -0.05, 0.3); seen[i] = parked(x, z, nx, nz, hr[i]); } else { hw[i] = null; raw[i] = 0.15; }
     }

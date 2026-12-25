@@ -1,10 +1,8 @@
 // Streets with two levels. The city's curb lines say what belongs to a street, not that a wall, a planted bank or a whole wooded slope lies in the middle of it; the laser terrain does.
-// Here the terrain of a sheet (one height a metre) is searched for places too steep to be driven on. A narrow one is a retaining wall and becomes a line; a broad one is a bank and stops being roadway.
-// What then can no longer be reached from any street that is driven stops being roadway too. Used by tools/bake/sheet-ground.mjs, looked at with tools/bake/ground/levelpic.mjs.
-import { PLACE } from '../../../src/world/ground/facts.js';
+// Here the terrain of a sheet (one height a metre) is searched for places too steep to be driven on. A narrow one is a retaining wall and becomes a line; a broad one is a bank. amend.mjs decides what that means for the street.
 
 export const BAND = { NONE: 0, WALL: 1, BANK: 2 };
-const STEEP = 0.42, SURE = 0.5, /* rise per metre: steeper than any street of the city */ REACH = 12, THIN = 3.3, /* metres from foot to top up to which it is a wall */ LOW = 0.75; // the lowest wall worth drawing
+export const SURE = 0.5; const STEEP = 0.42, /* rise per metre: steeper than any street of the city */ REACH = 12, THIN = 3.3, /* metres from foot to top up to which it is a wall */ LOW = 0.75; // the lowest wall worth drawing
 
 export class Terrain {
   constructor({ v, W, H, x0, z0, res = 1 }) { Object.assign(this, { v, W, H, x0, z0, res }); }
@@ -24,13 +22,13 @@ export function bands(T, near = () => true) {
   return { kind, low, high, wide, slope };
 }
 
-// Retaining walls as lines with the higher ground on their right: where the ground passes half the height between foot and top. -> [{ p: [[x, z], …], h: [height of the step at each point] }]
+// Retaining walls as lines with the higher ground on their right: where the ground passes half the height between foot and top. -> [{ p: [[x, z], …], h: [height of the step at each point], lo: [foot], hi: [top] }]
 export function wallLines(T, B, keep) {
   const { W, H, x0, z0, v } = T, N = W * H, mid = new Float32Array(N).fill(NaN), step = new Float32Array(N), core = new Uint8Array(N);
   for (let o = 0; o < N; o++) if (B.kind[o] === BAND.WALL && keep(o)) core[o] = 1;
   // half the height, evened out along the wall and carried on to the cells beside it
   for (let k = 2; k < H - 2; k++) for (let i = 2; i < W - 2; i++) { let s = 0, m = 0, h = 0, first = null; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const I = i + a, K = k + b; if (I < 0 || K < 0 || I >= W || K >= H) continue; const d = a * a + b * b; if (d > 10) continue; const q = K * W + I; if (!core[q]) continue; const w = 1 / (0.6 + d); s += w; m += w * (B.low[q] + B.high[q]) / 2; h += w * (B.high[q] - B.low[q]); first ??= q; } if (first !== null) { const o = k * W + i; mid[o] = m / s; step[o] = h / s; } }
-  const next = new Map(), key = (a, b) => a + ',' + b, pts = new Map(), P = (o, q) => { const n = o < q ? o * 2 + (q === o + 1 ? 0 : 1) : q * 2 + (o === q + 1 ? 0 : 1); if (!pts.has(n)) { const f = v[o] - mid[o], g = v[q] - mid[q], t = f / (f - g), i = o % W, k = (o - i) / W, I = q % W, K = (q - I) / W; pts.set(n, [x0 + 0.5 + i + (I - i) * t, z0 + 0.5 + k + (K - k) * t, step[o] + (step[q] - step[o]) * t]); } return n; };
+  const next = new Map(), key = (a, b) => a + ',' + b, pts = new Map(), P = (o, q) => { const n = o < q ? o * 2 + (q === o + 1 ? 0 : 1) : q * 2 + (o === q + 1 ? 0 : 1); if (!pts.has(n)) { const f = v[o] - mid[o], g = v[q] - mid[q], t = f / (f - g), i = o % W, k = (o - i) / W, I = q % W, K = (q - I) / W; pts.set(n, [x0 + 0.5 + i + (I - i) * t, z0 + 0.5 + k + (K - k) * t, step[o] + (step[q] - step[o]) * t, mid[o] + (mid[q] - mid[o]) * t]); } return n; };
   for (let k = 0; k < H - 1; k++) for (let i = 0; i < W - 1; i++) {
     const a = k * W + i, b = a + 1, c = a + W + 1, d = a + W; if (Number.isNaN(mid[a]) || Number.isNaN(mid[b]) || Number.isNaN(mid[c]) || Number.isNaN(mid[d]) || !(core[a] || core[b] || core[c] || core[d])) continue;
     const u = o => v[o] > mid[o], A = u(a), D = u(b), E = u(c), F = u(d), n = A + D + E + F; if (!n || n === 4) continue; // corners a b / d c, seen from above with z to the south
@@ -40,24 +38,20 @@ export function wallLines(T, B, keep) {
   }
   const ends = new Set(next.values()), seen = new Set(), out = [], go = s => { const l = []; let q = s; while (q !== undefined && !seen.has(q)) { seen.add(q); l.push(pts.get(q)); q = next.get(q); } if (q === s && l.length > 3) l.push(l[0]); return l; };
   for (const s of [...next.keys()].filter(q => !ends.has(q)).concat([...next.keys()])) if (!seen.has(s)) { const l = go(s); if (l.length > 3) out.push(l); }
-  return out.map(l => { const q = even(even(even(l))); return { p: q.map(r => [r[0], r[1]]), h: q.map(r => r[2]) }; }).filter(l => long(l.p) >= 4);
+  return out.map(l => { const q = even(even(even(l))); return { p: q.map(r => [r[0], r[1]]), h: q.map(r => r[2]), lo: q.map(r => r[3] - r[2] / 2), hi: q.map(r => r[3] + r[2] / 2) }; }).filter(l => long(l.p) >= 4);
 }
 const long = p => { let l = 0; for (let i = 1; i < p.length; i++) l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return l; };
-const even = p => { const n = p.length, loop = n > 3 && p[0][0] === p[n - 1][0] && p[0][1] === p[n - 1][1]; return p.map((q, i) => { if (!loop && (!i || i === n - 1)) return q; const a = p[i ? i - 1 : n - 2], b = p[i < n - 1 ? i + 1 : 1]; return [0, 1, 2].map(k => (a[k] + 2 * q[k] + b[k]) / 4); }); };
+const even = p => { const n = p.length, loop = n > 3 && p[0][0] === p[n - 1][0] && p[0][1] === p[n - 1][1]; return p.map((q, i) => { if (!loop && (!i || i === n - 1)) return q; const a = p[i ? i - 1 : n - 2], b = p[i < n - 1 ? i + 1 : 1]; return [0, 1, 2, 3].map(k => (a[k] + 2 * q[k] + b[k]) / 4); }); };
 
 // Parts of a mask that hang together (over corners too). f(cells) of each.
 export function parts(on, W, H, f, corners = true) {
   const seen = new Uint8Array(W * H); for (let s = 0; s < W * H; s++) { if (seen[s] || !on(s)) continue; const all = [s]; seen[s] = 1; for (let j = 0; j < all.length; j++) { const o = all[j], i = o % W, k = (o - i) / W; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if (!a && !b || !corners && a && b) continue; const I = i + a, K = k + b, q = K * W + I; if (I < 0 || K < 0 || I >= W || K >= H || seen[q] || !on(q)) continue; seen[q] = 1; all.push(q); } } f(all); }
 }
 
-// What of the roadway is none. what: the class of every square metre, changed in place. ways: middle lines of the streets that are driven, [[x, z], …] with half widths hw; more: yards, lots, garages.
-// -> { walls, bank: cells taken as banks, cut: cells no street reaches, B }
-export function levels(T, what, { ways, more = [], bare = () => false, skip = () => false }) {
-  const { W, H, x0, z0 } = T, N = W * H, { ROAD, WALK, LOT } = PLACE, near = new Uint8Array(N); // near: roadway and three metres beside it
-  { const R = 3; for (let o = 0; o < N; o++) if (what[o] === ROAD) { const i = o % W, k = (o - i) / W; if (i && i < W - 1 && k && k < H - 1 && near[o] && what[o - 1] === ROAD && what[o + 1] === ROAD && what[o - W] === ROAD && what[o + W] === ROAD) continue; for (let b = Math.max(0, k - R); b <= Math.min(H - 1, k + R); b++) for (let a = Math.max(0, i - R); a <= Math.min(W - 1, i + R); a++) near[b * W + a] = 1; } }
-  const B = bands(T, o => near[o] && !skip(x0 + o % W + 0.5, z0 + Math.floor(o / W) + 0.5)), bank = new Uint8Array(N);
-  // Broad bands: every steep cell of the roadway in a patch of some size with something really steep in it.
-  parts(o => what[o] === ROAD && B.kind[o] === BAND.BANK, W, H, l => { if (l.length >= 10 && l.some(o => B.slope[o] >= SURE)) for (const o of l) bank[o] = 1; });
-  const walls = wallLines(T, B, o => { const i = o % W, k = (o - i) / W; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const I = i + a, K = k + b; if (I >= 0 && K >= 0 && I < W && K < H && what[K * W + I] === ROAD) return true; } return false; });
-  void LOT; void WALK; void ways; void more; void bare; return { walls, bank, B, cut: new Uint8Array(N) };
+// How far every free cell lies from the nearest seed, measured along free cells to eight neighbours. seeds: [cell, metres already gone, name]. -> { d, from: the seed's name }. What no seed reaches within `most` metres keeps 1e9 and -1.
+export function reach(T, free, seeds, most = 60) {
+  const { W, H } = T, d = new Float32Array(W * H).fill(1e9), from = new Int32Array(W * H).fill(-1), B = Array.from({ length: most * 4 }, () => []);
+  for (const [o, r, id] of seeds) if (r < d[o] && r < most) { d[o] = r; from[o] = id; B[Math.floor(r * 4)].push(o); }
+  for (let b = 0; b < B.length; b++) for (let j = 0; j < B[b].length; j++) { const o = B[b][j], e = d[o]; if (Math.floor(e * 4) !== b) continue; const i = o % W, k = (o - i) / W; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const I = i + p, K = k + q, t = K * W + I; if (!p && !q || I < 0 || K < 0 || I >= W || K >= H || !free(t)) continue; const f = e + (p && q ? 1.4142 : 1); if (f < d[t] - 1e-4) { d[t] = f; from[t] = from[o]; if (f * 4 < B.length) B[Math.floor(f * 4)].push(t); } } }
+  return { d, from };
 }

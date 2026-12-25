@@ -76,6 +76,8 @@ export class Segments {
     }
     return best ? { d: bd, a: best[0], b: best[1], tag: best[2] } : { d: max, tag: null };
   }
+  // All segments in the cells that a circle touches.
+  around(x, z, r) { const c = this.cell, ids = new Set(); for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) for (let k = Math.floor((z - r) / c); k <= Math.floor((z + r) / c); k++) for (const id of this.map.get(i * 100003 + k) ?? []) ids.add(id); return [...ids].map(id => ({ a: this.list[id][0], b: this.list[id][1], tag: this.list[id][2] })); }
 }
 
 // Byte raster with polygon fill. Used to say which surface each lidar cell belongs to.
@@ -91,6 +93,8 @@ export class ClassGrid {
     }
     return this;
   }
+  // f(number, x, z) for every cell whose middle lies in a box
+  each(box, f) { const { x0, z0, res, W, H } = this; for (let k = Math.max(0, Math.floor((box[1] - z0) / res)); k < Math.min(H, Math.ceil((box[3] - z0) / res)); k++) for (let i = Math.max(0, Math.floor((box[0] - x0) / res)); i < Math.min(W, Math.ceil((box[2] - x0) / res)); i++) f(k * W + i, x0 + (i + 0.5) * res, z0 + (k + 0.5) * res); }
   at(x, z) { const i = Math.floor((x - this.x0) / this.res), k = Math.floor((z - this.z0) / this.res); return i < 0 || k < 0 || i >= this.W || k >= this.H ? 255 : this.v[k * this.W + i]; }
   // Distance in cells to the nearest cell of another class, capped.
   edges(cap = 6) {
@@ -103,24 +107,27 @@ export class ClassGrid {
 }
 
 // Height of one surface class at a point: a plane fitted to nearby samples of that class only, so a curb never bleeds into the road.
-export function fitter(grid, cls) {
+// walls: Segments that separate two levels; what lies behind one does not count.
+const apart = (px, pz, qx, qz, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], u = dx * (pz - a[1]) - dz * (px - a[0]), v = dx * (qz - a[1]) - dz * (qx - a[0]); if (u * v >= 0) return false; const ex = qx - px, ez = qz - pz; return (ex * (a[1] - pz) - ez * (a[0] - px)) * (ex * (b[1] - pz) - ez * (b[0] - px)) <= 0; };
+// seen: how well each cell was seen (0 ... 255, seen.mjs); guessed cells count for almost nothing, and the search widens until enough ground was seen (`far` classes) before it settles for a guess.
+export function fitter(grid, cls, walls = null, seen = null) {
   const { res, W, H, v } = grid, ox = (grid.x0 - cls.x0) / cls.res, oz = (grid.z0 - cls.z0) / cls.res, rq = res / cls.res;
-  return function fit(c, x, z, sigma, erode = 1, minW = 12, maxG = 0.6) {
-    for (let grow = 1; grow <= 16; grow *= 2) {
+  return function fit(c, x, z, sigma, erode = 1, minW = 12, maxG = 0.6, wide = 1) {
+    let spare = null; for (let grow = 1; grow <= 16; grow *= 2) {
       const sg = sigma * grow, R = Math.ceil(sg * 2.4 / res), ci = Math.floor((x - grid.x0) / res), ck = Math.floor((z - grid.z0) / res), st = Math.max(1, Math.floor(R / 14)), inv = 1 / (2 * sg * sg);
-      let w = 0, sx = 0, sz = 0, sy = 0, xx = 0, xz = 0, zz = 0, xy = 0, zy = 0, n = 0;
+      const near = walls ? walls.around(x, z, sg * 2.4).filter(s => segDist(x, z, s.a, s.b) < sg * 2.4 + 0.3) : []; let w = 0, sx = 0, sz = 0, sy = 0, xx = 0, xz = 0, zz = 0, xy = 0, zy = 0, n = 0, sure = 0;
       for (let k = Math.max(0, ck - R); k <= Math.min(H - 1, ck + R); k += st) for (let i = Math.max(0, ci - R); i <= Math.min(W - 1, ci + R); i += st) {
         const o = k * W + i, cc = Math.floor((k + 0.5) * rq + oz) * cls.W + Math.floor((i + 0.5) * rq + ox); if (cls.v[cc] !== c || cls.d[cc] < (grow > 4 ? 0 : erode)) continue; const h = v[o]; if (!(h > -200)) continue;
-        const dx = grid.x0 + (i + 0.5) * res - x, dz = grid.z0 + (k + 0.5) * res - z, r2 = dx * dx + dz * dz, g = Math.exp(-r2 * inv); w += g; n++; sx += g * dx; sz += g * dz; sy += g * h; xx += g * dx * dx; xz += g * dx * dz; zz += g * dz * dz; xy += g * dx * h; zy += g * dz * h;
+        const dx = grid.x0 + (i + 0.5) * res - x, dz = grid.z0 + (k + 0.5) * res - z; if (near.length && near.some(s => apart(x, z, x + dx, z + dz, s.a, s.b))) continue; const r2 = dx * dx + dz * dz, g = Math.exp(-r2 * inv) * (seen ? 0.03 + seen[o] * 0.0038 : 1); w += g; n++; if (!seen || seen[o] > 40) sure++; sx += g * dx; sz += g * dz; sy += g * h; xx += g * dx * dx; xz += g * dx * dz; zz += g * dz * dz; xy += g * dx * h; zy += g * dz * h;
       }
-      if (n < minW || w < 1e-3) continue;
+      if (n < minW || w < 3e-5) continue; if (spare && sure < 10) { if (grow >= wide) return spare; continue; }
       // Solve the weighted plane, lightly regularised so thin strips stay stable.
       const mx = sx / w, mz = sz / w, my = sy / w, lam = 0.02 * sg * sg, a = xx / w - mx * mx + lam, b = xz / w - mx * mz, d = zz / w - mz * mz + lam, p = xy / w - mx * my, q = zy / w - mz * my, det = a * d - b * b, gx0 = (p * d - q * b) / det, gz0 = (q * a - p * b) / det;
       // Never extrapolate far or steeply: thin data at an edge would otherwise throw spikes.
       const gl = Math.hypot(gx0, gz0), gk = gl > maxG ? maxG / gl : 1, gx = gx0 * gk, gz = gz0 * gk, ml = Math.hypot(mx, mz), mk = ml > sg ? sg / ml : 1;
-      return [my - (gx * mx + gz * mz) * mk, gx, gz, n];
+      const plane = [my - (gx * mx + gz * mz) * mk, gx, gz, n]; if (sure >= 10 || grow >= wide) return sure >= 10 ? plane : spare ?? plane; spare ??= plane;
     }
-    return null;
+    return spare;
   };
 }
 
