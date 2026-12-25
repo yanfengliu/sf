@@ -17,7 +17,7 @@ Every house of San Francisco is grown from a few facts (outline, height, year, u
 | roofs, light wells, floor levels, street sides, bays | `levels.js`, `src/world/town/roof.js` |
 | walls, bays, cornices, doors | `house.js`, `parts.js`, `fronts.js` (stairs, porticos, crests, spandrels) |
 | a tower on its base, with an outline and axes of its own | `towers.js` |
-| how the 92 best known tall buildings are dressed | `skyline.js` |
+| how the 135 best known tall buildings are dressed | `skyline.js` |
 | what stands behind and on the roof: stairs, decks, porches, escapes, uneven windows, terraces, solar panels | `rears.js` |
 | front doors, gates and shop doors that open | `doors.js` (which leaves a house has), `swing.js` (their motion), `parted.js` |
 | shops: who is behind which glass, and how the front looks | `shops.js` (rules), `trades.js` (what a trade sells and is called), `front.js` (geometry) |
@@ -69,7 +69,7 @@ Fourteen buildings have no base left when the tower is taken out (it stands besi
 
 ## The skyline
 
-Above 60 m a building is seen from half the city, and everybody who lives here knows it. So the 92 best known have one line each in `skyline.js`: place, name, kind, look. Outline, height and steps still come from survey and scan; the line only says how it is dressed: colour and material, whether it has single windows, uprights before glass, level strips or a skin of glass, how far apart, how high a storey is, what is bare at the top, and crossed braces for One Maritime Plaza.
+Above 60 m a building is seen from half the city, and everybody who lives here knows it. So the 135 best known have one line each in `skyline.js`: place, name, kind, look. Outline, height and steps still come from survey and scan; the line only says how it is dressed: colour and material, whether it has single windows, uprights before glass, level strips or a skin of glass, how far apart, how high a storey is, what is bare at the top, and crossed braces for One Maritime Plaza.
 
 **How the looks were learned.** From free photographs, never by copying a picture. For five of them the camera was found by fitting known corners to the map (Coit Tower looking south, Tank Hill, Potrero Hill, over the bay from the east, Montgomery Street at Green): with that, a building in the picture can be named without guessing, and our page can look through the same lens. Storeys were counted against the city's inventory of tall buildings: 101 California 47 of 48, 333 Market 33 of 33, 575 Market 40 of 40, 44 Montgomery 42 of 43, 50 Fremont 42 of 43.
 
@@ -79,7 +79,11 @@ Above 60 m a building is seen from half the city, and everybody who lives here k
 
 **All round.** The side and rear walls of ordinary houses have fewer and wider spaced windows than the front. A listed building and every skin of glass has its front on all sides (`st.round`, bit 26 of word 15 in `massing.js`).
 
-**Coated glass.** Offices since the fifties and all glass towers have tinted or coated panes: by day one sees the sky in the colour of the glass and hardly any blinds. The pane has a metallic share for that (its mirror image is tinted), near and far with the same formula; after dark the lamps inside show through it.
+**Coated glass.** Offices since the fifties and all glass towers have tinted or coated panes: by day one sees the sky in the colour of the glass and hardly any blinds. The pane has a metallic share for that (its mirror image is tinted), near and far with the same formula, `coated()` in `lights.js`; after dark the lamps inside show through it. A colour read off a photograph already shows a blue sky. `coated()` takes that blue out again, or it counts twice and every tower turns teal. On a skin of glass the panels between the storeys are glass too, painted on the back: a little lighter than the panes, and they mirror as well (`METAL` with 200 as its third number).
+
+**Dressed all round.** Towers and glass houses wear their front on every side, also above the steps in their own outline (`allRound` in `house.js`). Other houses keep the sparse windows of a rear wall there.
+
+**One building, two outlines.** The survey cuts some towers in two and gives the smaller part to the outline next door. `HALVES` at the end of `skyline.js` dresses it like the larger one. With `aloft` only what stands on the roof wears that dress, and the old banking hall below stays what it is (One Sansome Street, Four Seasons).
 
 The towers at Transamerica, Salesforce, 555 California, Embarcadero Center and some others are built by hand in `src/world/assets/landmarks/towers.js` and belong to the lead session.
 
@@ -231,7 +235,8 @@ On 24 December 2026, with the state of this commit:
 - **Every house built.** All 166,228 at levels 1 and 2 and in the far version, 68,192 of them at level 0 (five of twelve parts of the city), the 1,891 surveyed ones at all levels: no error. Triangles a house, middle of the city to its edge: level 0 6,200 to 1,900, level 1 2,500 to 870, level 2 550 to 230, far 56 to 28.
 - **Openings.** 618,202 windows, doors, garages and fronts of 6,366 houses against the glass that is really drawn: 44 panes without a line, all in three houses; the glass of closed back porches (5,372 panes) is left out on purpose. 16 houses have no door.
 - **Changes of level.** The same view with all distances stretched: 1.36 of 255 in the Sunset, 0.11 % of the pixels by more than 20. Near and farthest version side by side at 40 m, where every difference shows: same outlines, floors, colours; walls of boards were 8 % too bright from afar and are not any more.
-- **The skyline beside photographs.** Through the fitted cameras from Coit Tower, over the bay, from Potrero Hill and Tank Hill: outlines, heights, colours and window patterns agree building by building. Not listed and dressed by kind and year only: 120 Montgomery, 555 Pine, 690 Market, 455 Market, 55 Second, 100 First, and the glass towers of Rincon Hill and Transbay.
+- **The skyline beside photographs.** Through the fitted cameras from Coit Tower, over the bay, from Potrero Hill and Tank Hill: outlines, heights, colours and window patterns agree building by building. Glass towers measured on the same spots of both pictures from Potrero Hill, after our darker sky is allowed for: brightness within a fifth (most within 3 %, 500 Folsom 19 % brighter), saturation 21 to 38 % against 20 to 42 %. Still dressed by kind and year only: 415 Natoma, 75 Hawthorne, 211 and 221 Main, 180 Sansome, 555 and 601 Montgomery, 30 Otis, the new blocks of Mission Rock and Treasure Island.
+- **Near beside far, by numbers.** Colour, kind of surface and share of the sun read straight from the layers of the picture, the same patch in the near and in the far version. Mean colour differs by 2 to 5 % downtown and by 2 to 3 % among wooden houses; it was up to 12 %. Three causes: far windows were too dark (behind near ones hang nets, blinds and drapes, 0.16 on average with a third of the sun), piers and deep reveals did not hide the glass when one looked along a wall, and near concrete had a yellow tint because its texture is not grey.
 - **Building the wall shader.** 1.5 to 1.7 s whole, 0.5 s light, where the first version took 6.7 s on the same clock. Limit: 2.5 s.
 - **Roofs against the aerials of 2022.** Twelve steps of brightness from 5 to 99 %: drawn 0.11 0.22 0.30 0.46 0.61 0.74 against measured 0.11 0.21 0.34 0.49 0.62 0.76.
 

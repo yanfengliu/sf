@@ -72,7 +72,7 @@ Pane paneAt(vec2 p, vec3 d, float hw, float hh, int cover, int room, float seed,
   Pane o; o.c = mix(r, cloth * sh * 0.55, k); o.sun = mix(0.02, 0.78, k); o.on = step(chance(seed, 7), room > 5 ? officeLit(room > 6) : homesLit()) * mix(1.0, by, k); return o;
 }
 // What coated glass gives back of the sky: its colour, a good fifth of the light at most.
-vec3 coated(vec3 c) { return c * min(0.8, 0.22 / max(lum(c), 0.01)); }
+// coated(c): see lights.js
 float row2(float y, float w) { return step(0.42, fract(y / w)); }
 vec3 ware(float r) { float k = fract(r * 17.3), b = fract(r * 7.31); vec3 c = k < 0.28 ? vec3(0.58, 0.56, 0.51) : k < 0.44 ? vec3(0.33, 0.21, 0.11) : k < 0.56 ? vec3(0.05, 0.05, 0.055) : k < 0.66 ? vec3(0.42, 0.06, 0.04) : k < 0.74 ? vec3(0.05, 0.10, 0.24) : mix(vec3(0.33), 0.5 + 0.5 * cos(6.2832 * (vec3(0.02, 0.36, 0.70) + r)), 0.45); return c * (0.4 + 0.6 * b); }
 // A shop behind its glass. p: metres from the middle of the front, the floor lies at -hh, hw: half its width, kind: see trades.js. Daylight fades with depth, lamps on the ceiling light the rest.
@@ -159,6 +159,7 @@ void main() {
   }
   if (m == NEON) aux = mix(0.4, ${LAMP_NEON}, uNight);
   if (m == PANE) { flag = ${FLAG.GLASS}.0; aux = 0.4; }
+  if (m == METAL && vS.z > 199.5) { vec2 q = floor(p / vec2(1.5, 2.0)) + seed * 40.0; c = min(coated(c) * 1.3, vec3(0.8)); metal = 0.6; rough = 0.07; flag = ${FLAG.GLASS}.0; aux = 1.0; tl = (vec2(h1(q.x * 3.1 + q.y * 7.7), h1(q.x * 5.3 + q.y * 1.9)) - 0.5) * 0.012; } // a skin of glass: the panels between its storeys are glass too, painted on the back
   if (m == LAMP) { aux = uNight * ${LAMP_BULB}; c *= mix(vec3(1.0), vec3(1.30, 0.86, 0.45), uNight); } // a warm bulb, 2700 kelvin beside the paint of its shade
   if (m == SHOP) { // a whole front drawn flat: base, glass, door, transom
     int w = int(vS.w + 0.5), sort = kind & 15; bool band_ = (w & 8) != 0; float y = p.y + h.y, dx = (float(kind >> 4) / 15.0 * 2.0 - 1.0) * h.x, dw = h.x > 4.0 ? 0.9 : 0.5, tr = band_ ? min(2.0 * h.y - 0.5, 2.55) : 2.0 * h.y - 0.06, door = band(abs(p.x - dx), -1.0, dw, px.x) * band(y, -2.0, 2.2, px.y), low = band(y, -9.0, 0.52, px.y) * (1.0 - door), P = 2.0 * h.x / max(1.0, floor(2.0 * h.x / 1.6 + 0.5)), x = mod(p.x + h.x, P), z = mod(p.x + h.x, 0.42);
@@ -242,7 +243,7 @@ void main() {
     float run = vnoise(vec2(p.x * 5.5 + seed * 70.0, p.y * 0.35)) * vnoise(vec2(p.x * 1.3 - seed * 20.0, 3.0)); c *= mix(vec3(1.0), vec3(0.80, 0.78, 0.74), sat(run * 1.7 - 0.2) * exp(-max(h.y, 0.0) * 0.55) * 0.75) * mix(vec3(1.0), vec3(0.74, 0.71, 0.66), sat(1.0 - h.x / (0.35 + 0.5 * vnoise(vec2(p.x * 2.0, seed * 9.0)))) * 0.55); }
   if (gone) discard;
   vec2 bev; panel(pq, ph, pb, bev); tl += bev * pk;
-  if (scl > 0.0) { Surf s = surf(L, p * scl, gx * scl, gy * scl); c = min(c * clamp(s.col / (L == ${SURF.CONCRETE} ? 0.37 : L == ${SURF.GRAVEL} ? 0.40 : L == ${SURF.CLAY} ? 0.44 : 0.485), 0.35, 1.9), vec3(0.86)); tl += s.n.xy * bump; cav *= s.cav; }
+  if (scl > 0.0) { Surf s = surf(L, p * scl, gx * scl, gy * scl); c = min(c * clamp(s.col / (L == ${SURF.CONCRETE} ? vec3(0.393, 0.380, 0.346) : vec3(L == ${SURF.GRAVEL} ? 0.40 : L == ${SURF.CLAY} ? 0.44 : 0.485)), 0.35, 1.9), vec3(0.86)); tl += s.n.xy * bump; cav *= s.cav; }
   writeG(min(c, vec3(plain ? 0.86 : 1.0)), normalize(N + T * tl.x + B * tl.y), rough, metal, flag, aux, (plain || m == GLASS || m == WINDOW || m == SHOP ? vAo : 1.0) * cav);
 }`;
 

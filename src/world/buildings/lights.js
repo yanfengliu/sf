@@ -31,6 +31,7 @@ float officeLit(bool late) { float a = nightHour(); return late ? 0.92 : a < 0.0
 vec3 lampOf(float h) { float q = fract(h * 17.3); return (0.4 + 1.2 * q * q) * (h < 0.50 ? vec3(1.94, 0.80, 0.19) : h < 0.78 ? vec3(1.77, 0.845, 0.272) : h < 0.93 ? vec3(1.36, 0.94, 0.56) : vec3(0.30, 0.42, 0.75)); }
 vec3 shopLampOf(float h) { return (0.35 + 0.95 * fract(h * 17.3)) * (h < 0.42 ? vec3(1.36, 0.94, 0.56) : h < 0.74 ? vec3(1.77, 0.845, 0.272) : vec3(1.12, 0.975, 0.78)); }
 const vec3 SHOPLAMP = vec3(1.18, 0.76, 0.43), OFFICELAMP = vec3(1.46, 0.92, 0.48);
+vec3 coated(vec3 c) { c /= vec3(0.82, 1.01, 1.28); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return mix(vec3(l), c, 0.5) * min(1.6, 0.42 / max(l, 0.01)); } // how coated glass mirrors. c: its colour as seen in the street, where it already shows a blue sky; that blue is taken out here, or it would count twice
 vec3 stained(vec3 c) { return c * c / max(max(c.r, max(c.g, c.b)), 0.004); } // light that has gone through coloured plastic or silk is purer than what the same stuff throws back by day: a red lantern is red at night, not pink
 float most(vec3 c) { return max(c.r, max(c.g, c.b)); } // a colour is stored below 1: what goes beyond that goes into the light given off, else red is cut off and warm light bleaches
 `;
