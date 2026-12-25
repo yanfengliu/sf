@@ -29,6 +29,8 @@ export const ACTS = {
   // what the city does together (customs.js): the words come from the list
   event: A('rest', 'at an event {at}', 'was at an event {at}'), active: A('sport', 'active {at}', 'was active {at}'), perform: A('work', 'playing for tips {at}', 'played for tips {at}'), dress: A('self', 'getting ready for the day', 'got ready for the day'), longer: A('work', 'still at work {at}', 'stayed on at work {at}'),
   quiz: A('rest', 'watching a game show', 'watched a game show'), docu: A('rest', 'watching a documentary', 'watched a documentary'), clips: A('rest', 'watching videos on the phone', 'watched videos on the phone'), seek: A('work', 'looking for a job', 'looked for a job'), bite: A('eat', 'eating something out of a paper bag in front of {at}', 'got something to eat {at} and ate it outside'),
+  // only for the page: how an outing in a park is drawn (words.js, outside)
+  grass: A('rest', 'sitting on the grass {at}', 'sat on the grass {at}'), onlook: A('rest', 'looking on {at}', 'looked on {at}'),
 };
 export const ACT = Object.keys(ACTS), act = Object.fromEntries(ACT.map((n, i) => [n, i]));
 // Reasons. The words are put together in words.js from the reason, the person or place it is about, and the hour.

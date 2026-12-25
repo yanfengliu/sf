@@ -14,7 +14,7 @@ export class Planner {
 
   // ---- finding a place
   windows(i) { return hoursOn(this.W.hours(i), this.date, this.W.kind(i)).map(([a, b]) => [ofMin(a), ofMin(b)]); }
-  #use(p, g) { const h = this.W.homeOf[p]; return g === 'pet' ? (h >= 0 && this.H.dog(h) ? 1.6 : 0.12) : g === 'smoke' ? (this.W.age(p) > 20 && roll(this.W.seed, 'smokes', p) < 0.2 ? 2 : 0.04) : USE[g] ?? 0.6; }
+  #use(p, g) { const h = this.W.homeOf[p]; return g === 'pet' ? (h >= 0 && this.H.dog(h) ? 1.6 : 0.12) : g === 'smoke' ? (this.W.age(p) > 20 && roll(this.W.seed, 'smokes', p) < 0.2 ? 2 : 0.04) : g === 'service' ? 0 : g === 'glasses' ? 0.05 : g === 'bridal' ? 0.01 : g === 'showroom' ? 0.05 : g === 'food' ? 0.3 : USE[g] ?? 0.6; }
   // One of the places a block knows for a need, open around t: the near ones and one's own favourites more often. → { loc, a, b } with the hours it is open, or null
   choose(p, need, from, t, dur, salt = 0, avoid = -1) {
     const W = this.W, l = W.near(W.blockOf(from), need); if (!l.length) return null; const food = KITCHEN[ORIGIN[W.origin(p)]], rich = W.f.income[W.r.family[W.rec[p]]] > 11e4, span = [], w = [];

@@ -3,7 +3,7 @@ import { roll } from '../../life/rand.js';
 export const ROLE = { look: 0, shoot: 1, pose: 2, chat: 3, phone: 4, wait: 5, eat: 6, play: 7, taichi: 8, idle: 9, mind: 10, call: 11, sport: 12, listen: 13 };
 // How the group stands; how long at one spot (seconds, from and to; 0: all the time at one); how far on to the next, metres; how fast they amble. null: not to be seen on the street.
 export const STYLE = {
-  sight: ['view', 150, 480, 24, 0.85], photo: ['photo', 0], wander: ['view', 60, 210, 70, 0.95], stroll: ['view', 20, 80, 90, 1.05], outing: ['ring', 420, 1100, 30, 0.9], dog: ['view', 25, 90, 40, 0.95], playground: ['mind', 120, 400, 8, 0.9], bench: ['ring', 0], beach: ['view', 240, 800, 40, 0.8], sit: ['ring', 0],
+  sight: ['view', 150, 480, 24, 0.85], photo: ['photo', 0], wander: ['view', 60, 210, 70, 0.95], stroll: ['view', 20, 80, 90, 1.05], outing: ['ring', 420, 1100, 30, 0.9], grass: ['ring', 420, 1100, 30, 0.9], onlook: ['view', 150, 480, 24, 0.9], dog: ['view', 25, 90, 40, 0.95], playground: ['mind', 120, 400, 8, 0.9], bench: ['ring', 0], beach: ['view', 240, 800, 40, 0.8], sit: ['ring', 0],
   stop: ['row', 0], hail: ['row', 0], waitfor: ['row', 0], wait: ['row', 0], bite: ['ring', 0], cone: ['ring', 0], eat: ['ring', 0], calls: ['alone', 0], call: ['alone', 0], perform: ['play', 0], taichi: ['taichi', 0], sport: ['sport', 9, 30, 7, 1.5], active: ['sport', 20, 60, 8, 1.2], event: ['view', 240, 700, 25, 0.8], work: ['work', 180, 600, 6, 0.9], swim: null, carline: null, sleep: null, inside: null,
 };
 export const styleOf = name => { const s = STYLE[name]; return s === undefined ? STYLE.work : s; };
@@ -13,7 +13,7 @@ export const MOVES = ['walk', 'look', 'chat', 'listen', 'phone', 'photo', 'call'
 export const SEAT = 0.45, seated = m => m >= M.sit && m <= M.nod, down = m => m > M.hold, AHEAD = 0.45, LAWN = 200; // whoever sits is drawn round the point below their hips, SEAT under the top of the seat; those of down() are on the ground. AHEAD: where they stand before they sit down. The last number of a piece of motion is minus the height of the seat in centimetres for people on a bench, -LAWN for those on the ground
 // Who sits down in the open: which share of the stays, or of the stops on a stroll, and on what: the first that is there and free.
 export const SITS = {
-  bench: [1, 'bench', 'lawn'], outing: [0.95, 'lawn', 'bench'], beach: [0.5, 'lawn'], event: [0.5, 'lawn'], playground: [0.65, 'bench'], bite: [0.8, 'bench', 'lawn'], cone: [0.5, 'bench'], stop: [0.6, 'bench'],
+  bench: [1, 'bench', 'lawn'], outing: [0.95, 'lawn', 'bench'], grass: [1, 'lawn', 'bench'], beach: [0.5, 'lawn'], event: [0.5, 'lawn'], playground: [0.65, 'bench'], bite: [0.8, 'bench', 'lawn'], cone: [0.5, 'bench'], stop: [0.6, 'bench'],
   waitfor: [0.4, 'bench'], wait: [0.45, 'bench'], calls: [0.4, 'bench'], sight: [0.14, 'bench'], stroll: [0.2, 'bench'], wander: [0.12, 'bench'], dog: [0.1, 'bench'],
 };
 // How member k of n sits there.

@@ -66,7 +66,7 @@ export async function bake(view, names = null, { dir = OUT, say = console.log, w
       } if (any && !A) note('walks from nowhere'); if (any && !B) note('walks to nowhere'); continue;
     }
     const l = a >= 0 ? a : S.home[p]; if (l < 0 || RIDES.has(what) || far(l) || l >= AT.STOP && l < AT.AWAY && T.kind[l - AT.STOP] > 0 && T.kind[l - AT.STOP] < 4 || !(DOORSTEP.has(what) || open(l)) || STYLE[ACT[what]] === null) continue; const A = touch(l, p); if (!A) { if (!box || hits(l, l)) note('stays without a place'); continue; }
-    if (!wanted[A.sheet]) continue; const R = out[A.sheet], m = party(p, (t0 + t1) / 2, [p]), mate = R.q.n; for (let q = 1; q < m.length; q++) R.q.push(m[q]); R.s.add(t0, t1, A.kind, A.no, p, mate, m.length - 1, what, why, i); stays++; ask[what]++;
+    if (!wanted[A.sheet]) continue; const R = out[A.sheet], m = party(p, (t0 + t1) / 2, [p]), mate = R.q.n; for (let q = 1; q < m.length; q++) R.q.push(m[q]); R.s.add(t0, t1, A.kind, A.no, p, mate, m.length - 1, view.words.outside(what, l, m), why, i); stays++; ask[what]++;
   } log(`${walks} pieces of walks, ${stays} stays; paces under 0.5, 0.8, 1.7, 2.2 and more m/s: ${paces.join(', ')}`); log(Object.entries(stat).map(q => q.join(' ')).join(', ')); log('stays: ' + [...ask.keys()].filter(k => ask[k]).sort((a, b) => ask[b] - ask[a]).slice(0, 24).map(k => `${ACT[k]} ${ask[k]}`).join(', '));
 
   const { cast, build, body, slow, age, dress, pace: own } = wear ?? await wardrobe(view), hours = new Hours({ day: day.day, people: W.nPeople, seed: W.seed, build, pace: own });
