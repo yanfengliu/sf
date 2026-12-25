@@ -31,5 +31,6 @@ export function under(y, c, L, above) {
 }
 // Single stations far from their neighbours are dropped, then the whole is made even.
 export function even(y, seen) { const n = y.length, v = Float64Array.from(y); for (let i = 0; i < n; i++) { if (Number.isNaN(y[i])) continue; const w = []; for (let k = -6; k <= 6; k++) if (k && i + k >= 0 && i + k < n && !Number.isNaN(y[i + k])) w.push([k, y[i + k]]); if (w.length < 5) continue; const sl = []; for (let a = 0; a < w.length; a++) for (let b = a + 1; b < w.length; b++) sl.push((w[b][1] - w[a][1]) / (w[b][0] - w[a][0])); sl.sort((a, b) => a - b); const m = sl[sl.length >> 1], r = w.map(([k, h]) => h - m * k).sort((a, b) => a - b), h = r[r.length >> 1]; if (Math.abs(h - y[i]) > 0.07) v[i] = NaN; } void seen; return v; }
-export function track(P, c, above) { const L = lineOf(c), lev = levels(P, L), f = follow(c, L, lev, above), y0 = even(f.y, f.seen), y = close(under(y0, c, L, above)); return { L, lev, raw: f.y, y: y && soft(y, 2.2), seen: Float32Array.from(y0, v => Number.isNaN(v) ? 0 : 1), kind: f.kind }; }
+// along: false for a street that crosses below a deck instead of following it.
+export function track(P, c, above, along = true) { const L = lineOf(c), lev = levels(P, L), f = follow(c, L, lev, above), y0 = even(f.y, f.seen), y = close(along ? under(y0, c, L, above) : y0); return { L, lev, raw: f.y, y: y && soft(y, 2.2), seen: Float32Array.from(y0, v => Number.isNaN(v) ? 0 : 1), kind: f.kind }; }
 export { chains, layerAt, inTunnel };

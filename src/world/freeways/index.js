@@ -5,6 +5,7 @@ import { open } from './recipe.js';
 import { deckMaterial } from './deck.js';
 import { partMaterial } from './parts.js';
 import { signMaterial } from './signs.js';
+import { wireMaterial } from './wire.js';
 import { FREE_HOLE, freeHoles, openHoles } from './hole.js';
 import { addLines, updateLines } from '../assets/landmarks/lines.js';
 
@@ -18,8 +19,8 @@ export function buildFreeways(engine) {
   const F = { recipe: null, stats: {}, meshes: {}, hole: { FREE_HOLE, freeHoles } };
   F.ready = grow().then(async ({ G, items, took }) => {
     growing = null; F.stats.grown = took;
-    F.recipe = open(items); const sign = signMaterial(G.signs), deck = deckMaterial(engine, G.table, sign.words), part = partMaterial(engine); await compiled(engine.r, deck.main, deck.shadow, part.main, part.shadow, sign.main, sign.shadow);
-    for (const [k, mat] of [['deck', deck], ['edge', part], ['under', part], ['girder', part], ['column', part], ['end', part], ['tube', part], ['foot', part], ['gear', sign]]) { const o = G[k]; if (!o?.index.length) continue; F.stats[k] = { points: o.position.length / 3, triangles: o.index.length / 3, pieces: o.start.length }; F.meshes[k] = new Tiles(engine, mat, geometry(o), o.ball, { name: `freeway-${k}`, order: 1 }); }
+    F.recipe = open(items); const sign = signMaterial(G.signs), deck = deckMaterial(engine, G.table, sign.words), part = partMaterial(engine), wire = wireMaterial(); await compiled(engine.r, deck.main, deck.shadow, part.main, part.shadow, sign.main, sign.shadow, wire.main);
+    for (const [k, mat] of [['deck', deck], ['edge', part], ['under', part], ['girder', part], ['column', part], ['end', part], ['tube', part], ['foot', part], ['gear', sign], ['wire', wire]]) { const o = G[k]; if (!o?.index.length) continue; F.stats[k] = { points: o.position.length / 3, triangles: o.index.length / 3, pieces: o.start.length }; F.meshes[k] = new Tiles(engine, mat, geometry(o), o.ball, { name: `freeway-${k}`, order: k === 'wire' ? 2 : 1, shadow: k !== 'wire' }); }
     // Pipes, posts and tubes: ribbons with their exact share of a pixel while they are thin, tubes from near.
     const lines = [addLines(engine, G.rods, { chunk: 300, order: 0 }), addLines(engine, G.bars, { chunk: 300, order: 0, round: false })]; F.stats.rods = G.rods.n + G.bars.n; (engine.sets ??= []).push({ main: cam => { sign.uPxM.value = cam.projectionMatrix.elements[5] * 0.5 * engine.h; sign.uHour.value = globalThis.sf?.time ?? 10.4; for (const l of lines) updateLines(l, cam, engine.h, engine); }, shadow() {}, flush() {} });
     // The lamps for the city's list of lights (things/lamps.js): kind, place of the light over the deck below it, where its arm points.

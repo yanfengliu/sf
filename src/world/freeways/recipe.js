@@ -23,8 +23,9 @@ export class Road {
   part(s) { const P = this.parts; let i = 0; while (i < P.length - 1 && s >= P[i].to) i++; return P[i]; }
 }
 export function open(items) {
-  const [head] = items, D = Object.fromEntries(Object.keys(head.data).map(k => [k, head.data[k].array])), roads = head.roads.map(m => m && new Road(m, D)); for (const r of roads) if (r) r.bents = [];
-  // Bents: where the columns stand; l: metres beside the line, foot: the ground there, cap: the ends of the beam across.
-  const { bi, bs, bl } = D; for (let i = 0, q = 0; i * 4 < bi.length; i++) { const [road, work, n, how] = bi.subarray(i * 4, i * 4 + 4), [s, deep, ch, c0, c1] = bs.subarray(i * 5, i * 5 + 5), l = [], foot = []; for (let k = 0; k < n; k++, q += 2) { l.push(bl[q]); foot.push(bl[q + 1]); } roads[road].bents.push({ s, work, deep, ch, l, foot, cap: how & 1 ? [c0, c1] : null, hung: !!(how & 2) }); }
-  return { D, roads, lines: head.lines, ends: head.ends, tubes: head.tubes ?? [], gear: head.gear ?? {}, fields: head.fields ?? [], marks: head.marks ?? [], total: head.total };
+  const [head] = items, D = Object.fromEntries(Object.keys(head.data).map(k => [k, head.data[k].array])); if (!D.rim) for (const k of ['rim', 'walk', 'curb']) D[k] = new Uint8Array(D.xz.length); /* a recipe from before the streets' bridges */ if (!D.lip) { D.lip = new Int8Array(D.xz.length); D.hard = new Uint8Array(D.xz.length); } const roads = head.roads.map(m => m && new Road(m, D)); for (const r of roads) if (r) r.bents = [];
+  // Bents: where the columns stand; l: metres beside the line, foot: the ground there, cap: the ends of the beam across, t: how far along the road their line moves for every metre to the right, guard: cars pass close by.
+  const { bi, bs, bl } = D, m = bs.length / (bi.length / 4 || 1); for (let i = 0, q = 0; i * 4 < bi.length; i++) { const [road, work, n, how] = bi.subarray(i * 4, i * 4 + 4), [s, deep, ch, c0, c1, t = 0] = bs.subarray(i * m, i * m + m), l = [], foot = []; for (let k = 0; k < n; k++, q += 2) { l.push(bl[q]); foot.push(bl[q + 1]); } roads[road].bents.push({ s, work, deep, ch, l, foot, cap: how & 1 ? [c0, c1] : null, hung: !!(how & 2), guard: !!(how & 4), t: Math.abs(t) < 0.02 ? 0 : t }); }
+  for (const [id, s, dir, t, low] of head.ends) if (t && roads[id]) (roads[id].abut ??= []).push({ s, dir, t, low }); // walls at the ends that lie aslant
+  return { D, roads, lines: head.lines, ends: head.ends, tubes: head.tubes ?? [], gear: head.gear ?? {}, fields: head.fields ?? [], tracks: head.tracks ?? [], marks: head.marks ?? [], total: head.total };
 }

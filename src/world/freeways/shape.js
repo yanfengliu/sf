@@ -14,9 +14,9 @@ export class Shape {
 }
 export const DECK = { position: ['f', 3], aRoad: ['f', 3], normal: ['b', 4] }, PART = { position: ['f', 3], normal: ['b', 4], aUv: ['f', 2], aTag: ['u', 4] };
 // What a surface of the structure is, for its material. aTag: kind, height above the ground in decimetres (steel: how open it lies, 0 to 250; tube, lamp and inner: metres behind the tunnel's mouth, plus 17), a number of its own, style.
-export const MADE = { barrier: 0, beam: 1, soffit: 2, column: 3, wall: 4, block: 5, steel: 6, rail: 7, cap: 8, fascia: 9, sign: 10, back: 11, hold: 12, bank: 13, tube: 14, red: 15, paint: 16, lamp: 17, inner: 18 };
+export const MADE = { barrier: 0, beam: 1, soffit: 2, column: 3, wall: 4, block: 5, steel: 6, rail: 7, cap: 8, fascia: 9, sign: 10, back: 11, hold: 12, bank: 13, tube: 14, red: 15, paint: 16, lamp: 17, inner: 18, walk: 19, kerb: 20, wire: 21, picket: 22, road: 23, track: 24 };
 // style: tone of the concrete | coat of the steel << 2 | parapet << 4 (0 plain, 1 with recesses, 2 cast in short pieces)
-export const styleOf = (W, wall = 0) => (W.tone ?? 0) | (W.coat ?? 0) << 2 | wall << 4;
+export const styleOf = (W, wall = 0) => (W.tone ?? 0) | (W.coat ?? 0) << 2 | wall << 4; // blue steel has the number 4 and reaches into the parapet's bits: never ask for both
 
 // ---- flat faces. P: corners around a convex face; N: where it looks; UV: a place in metres for every corner. The order of the corners does not matter.
 export function face(S, P, N, UV, kind, tag, seed = 0, style = 0) {
@@ -24,8 +24,9 @@ export function face(S, P, N, UV, kind, tag, seed = 0, style = 0) {
   for (let i = 0; i < n; i++) { const w = v + i, p = P[i]; A[w * 3] = p[0]; A[w * 3 + 1] = p[1]; A[w * 3 + 2] = p[2]; B[w * 4] = N[0] * 127; B[w * 4 + 1] = N[1] * 127; B[w * 4 + 2] = N[2] * 127; B[w * 4 + 3] = 0; U[w * 2] = UV[i][0]; U[w * 2 + 1] = UV[i][1]; T[w * 4] = kind; T[w * 4 + 1] = clamp(Math.round(typeof tag === 'function' ? tag(p) : tag), 0, 255); T[w * 4 + 2] = seed; T[w * 4 + 3] = style; }
   S.nv += n; for (let i = 1; i < n - 1; i++) if (turn) S.tri(v, v + i + 1, v + i); else S.tri(v, v + i, v + i + 1);
 }
-// A place on the ground plan of a road: p = { x, z, ux, uz } a point of its line, u metres along, l metres to the right.
-export const spot = (p, u, l) => [p.x + p.ux * u - p.uz * l, p.z + p.uz * u + p.ux * l], side = (p, u, l) => [p.ux * u - p.uz * l, 0, p.uz * u + p.ux * l];
+// A place on the ground plan of a road: p = { x, z, ux, uz } a point of its line, u metres along, l metres to the right. p.t: everything across lies aslant, t metres further along for every metre to the right, while its ends stay in line with the road.
+export const turned = (p, t) => { const m = Math.hypot(1, t); return { ...p, t: 0, ux: (p.ux + p.uz * t) / m, uz: (p.uz - p.ux * t) / m }; }; // the same point, looking square to such a line
+export const spot = (p, u, l) => { const q = p.t ? u + l * p.t : u; return [p.x + p.ux * q - p.uz * l, p.z + p.uz * q + p.ux * l]; }, side = (p, u, l) => { const q = p.t && u ? turned(p, p.t) : p; return [q.ux * u - q.uz * l, 0, q.uz * u + q.ux * l]; };
 // An upright column: ring = [[along, across], …] seen from its axis at l beside the line; smooth: round ones. grow: how much wider it is at the top.
 export function post(S, p, l, ring, y0, y1, { smooth = false, kind = MADE.column, foot = y0, seed = 0, style = 0, grow = 1, u0 = 0, top = false } = {}) {
   const n = ring.length, up = q => (q[1] - foot) * 10, at = ([a, b], y, g) => { const [x, z] = spot(p, u0 + a * g, l + b * g); return [x, y, z]; }; let w = 0;
@@ -64,3 +65,12 @@ export class Rods {
   seg(ax, ay, az, bx, by, bz, r) { if (this.n >= this.cap) this.#grow(this.cap * 2); const i = this.n++, j = i * 4, { A, B, K } = this; A[j] = ax; A[j + 1] = ay; A[j + 2] = az; A[j + 3] = r; B[j] = bx; B[j + 1] = by; B[j + 2] = bz; B[j + 3] = 1; K[i] = this.K0; }
   done() { return { A: this.A.slice(0, this.n * 4), B: this.B.slice(0, this.n * 4), K: this.K.slice(0, this.n), n: this.n }; }
 }
+const LONG = 96; // so many metres of a skin make one piece
+// A skin over rows of points [x, y, z, nx, ny, nz, u, v, tag], all of one length. Between two points that lie at the same place, and where skip(i) says so, there is no face. close: they are a piece of their own.
+export function skin(S, rows, kind, seed, style, skip = () => false, close = true) {
+  let prev = -1, from = 0, run = 0; const put = R => { S.need(R.length); const v = S.nv, { position: P, normal: N, aUv: U, aTag: T } = S.a; R.forEach((p, i) => { const w = v + i; P[w * 3] = p[0]; P[w * 3 + 1] = p[1]; P[w * 3 + 2] = p[2]; const m = 127 / (Math.hypot(p[3], p[4], p[5]) || 1); N[w * 4] = p[3] * m; N[w * 4 + 1] = p[4] * m; N[w * 4 + 2] = p[5] * m; N[w * 4 + 3] = 0; U[w * 2] = p[6]; U[w * 2 + 1] = p[7]; T[w * 4] = kind; T[w * 4 + 1] = p[8]; T[w * 4 + 2] = seed; T[w * 4 + 3] = style; }); S.nv += R.length; return v; };
+  rows.forEach((R, k) => { let v = put(R); if (k) { const Q = rows[k - 1]; for (let i = 0; i + 1 < R.length; i++) { if (skip(i)) continue; const a = Q[i], b = Q[i + 1], c = R[i], d = R[i + 1]; if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) + Math.hypot(c[0] - d[0], c[1] - d[1], c[2] - d[2]) < 1e-3) continue; const e = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], f = [c[0] - b[0], c[1] - b[1], c[2] - b[2]], turn = (e[1] * f[2] - e[2] * f[1]) * (a[3] + d[3]) + (e[2] * f[0] - e[0] * f[2]) * (a[4] + d[4]) + (e[0] * f[1] - e[1] * f[0]) * (a[5] + d[5]); if (turn > 0) S.quad(prev + i, prev + i + 1, v + i, v + i + 1); else S.quad(prev + i + 1, prev + i, v + i + 1, v + i); }
+      run += Math.hypot(R[0][0] - Q[0][0], R[0][2] - Q[0][2]); if (run - from > LONG && k < rows.length - 1) { S.piece(); v = put(R); from = run; } } prev = v; }); if (close) S.piece();
+}
+// Triangles of a flat shape. P: [a, b] around it.
+export function ears(P) { const L = P.filter((p, i) => { const q = P[(i + 1) % P.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-4; }), T = [], turn = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); const way = Math.sign(L.reduce((s, p, i) => { const q = L[(i + 1) % L.length]; return s + p[0] * q[1] - p[1] * q[0]; }, 0)) || 1; for (let guard = 0; L.length > 3 && guard < 60; guard++) { let cut = -1; for (let i = 0; i < L.length && cut < 0; i++) { const a = L[(i + L.length - 1) % L.length], b = L[i], c = L[(i + 1) % L.length]; if (turn(a, b, c) * way <= 1e-9) continue; if (!L.some(p => p !== a && p !== b && p !== c && turn(a, b, p) * way > 0 && turn(b, c, p) * way > 0 && turn(c, a, p) * way > 0)) cut = i; } if (cut < 0) { L.splice(L.findIndex((b, i) => Math.abs(turn(L[(i + L.length - 1) % L.length], b, L[(i + 1) % L.length])) <= 1e-9), 1); continue; } T.push([L[(cut + L.length - 1) % L.length], L[cut], L[(cut + 1) % L.length]]); L.splice(cut, 1); } if (L.length === 3) T.push(L.slice()); return T; }

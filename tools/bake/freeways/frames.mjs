@@ -52,7 +52,7 @@ export function mast(name, { soil }) {
   return out;
 }
 if (started(import.meta.url)) {
-  const t0 = Date.now(), R = kept('recipe'), ids = R.filter(Boolean).map(r => r.id), res = (await crew('./frames.mjs', 'job', ids, { big: i => R[i].n, helpers: 5 })).filter(Boolean), once = (list, d, at, worth) => { const out = []; for (const q of list.sort((a, b) => worth(b) - worth(a))) if (!out.some(o => Math.hypot(at(o)[0] - at(q)[0], at(o)[1] - at(q)[1]) < d(o, q))) out.push(q); return out; };
+  const t0 = Date.now(), R = kept('recipe'), ids = R.filter(r => r && !r.city).map(r => r.id), res = (await crew('./frames.mjs', 'job', ids, { big: i => R[i].n, helpers: 5 })).filter(Boolean), once = (list, d, at, worth) => { const out = []; for (const q of list.sort((a, b) => worth(b) - worth(a))) if (!out.some(o => Math.hypot(at(o)[0] - at(q)[0], at(o)[1] - at(q)[1]) < d(o, q))) out.push(q); return out; };
   const mid = f => [(f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2], F0 = res.flatMap(g => g.frames), L0 = res.flatMap(g => g.lamps), frames = once(F0, (a, b) => Math.abs((a.y0 + a.y1 - b.y0 - b.y1) / 2) < 3 ? 6 : 0, mid, f => f.n + (f.l1 - f.l0) * 20), posts = once(L0, () => 3, l => [l.x, l.z], l => l.n + (l.sure ? 1000 : 0)), M = (await crew('./frames.mjs', 'mast', fs.readdirSync(PTS), { helpers: 5 })).flat().filter(Boolean); keep('frames', { frames, lamps: posts, masts: M });
   console.log('trusses', frames.length, 'of', F0.length, 'lamps', posts.length, 'of', L0.length, 'with a post seen', posts.filter(l => l.sure).length, 'with two arms', posts.filter(l => l.arms.length > 1).length, 'masts', M.length, ((Date.now() - t0) / 1000).toFixed(1) + ' s');
 }

@@ -24,6 +24,6 @@ export function job(id, { R, P }) {
   return { id, posts, over, stubs };
 }
 if (started(import.meta.url)) {
-  const R = kept('recipe'), t0 = Date.now(), ids = R.filter(Boolean).map(r => r.id), res = await crew('./gear.mjs', 'job', ids, { big: i => R[i].n, helpers: 5 }), G = new Array(R.length).fill(null); for (const g of res) if (g) G[g.id] = g; keep('gear', G); const all = res.filter(Boolean), sum = k => all.reduce((s, g) => s + g[k].length, 0);
+  const R = kept('recipe'), t0 = Date.now(), ids = R.filter(r => r && !r.city).map(r => r.id), res = await crew('./gear.mjs', 'job', ids, { big: i => R[i].n, helpers: 5 }), G = new Array(R.length).fill(null); for (const g of res) if (g) G[g.id] = g; keep('gear', G); const all = res.filter(Boolean), sum = k => all.reduce((s, g) => s + g[k].length, 0);
   console.log('posts', sum('posts'), 'things over the lanes', sum('over'), 'of them thin', all.reduce((s, g) => s + g.over.filter(o => o.long <= 3.5).length, 0), 'stubs', sum('stubs'), ((Date.now() - t0) / 1000).toFixed(1) + ' s');
 }
