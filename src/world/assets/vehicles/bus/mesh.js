@@ -67,6 +67,9 @@ export function tube(buf, path, r, seg = 6, up = null, { caps = true, scale = nu
   if (caps) for (const [i, s] of [[0, -1], [n - 1, 1]]) { const t = T[i], id = []; for (let j = 0; j < seg; j++) { const k = (base + i * seg + j) * 3; id.push(buf.v(buf.P[k], buf.P[k + 1], buf.P[k + 2], t[0] * s, t[1] * s, t[2] * s)); } for (let j = 1; j < seg - 1; j++) if (s > 0) buf.t(id[0], id[j], id[j + 1]); else buf.t(id[0], id[j + 1], id[j]); }
 }
 
+// A line with its corners rounded: every point may carry its own distance from the corner at which the bend begins.
+export const bend = (P, r0 = 0.03, n = 2) => { const o = [P[0].slice(0, 3)]; for (let i = 1; i < P.length - 1; i++) { const p = P[i], u = [0, 1, 2].map(k => P[i - 1][k] - p[k]), w = [0, 1, 2].map(k => P[i + 1][k] - p[k]), lu = Math.hypot(...u), lw = Math.hypot(...w), r = p[3] ?? r0, d = Math.min(r, lu * 0.49, lw * 0.49); for (let k = 0; k <= n; k++) { const t = k / n; o.push([0, 1, 2].map(j => p[j] + u[j] / lu * d * (1 - t) ** 2 + w[j] / lw * d * t * t)); } } o.push(P.at(-1).slice(0, 3)); return o; };
+
 // ---------------------------------------------------------------- outlines in a chart, and rings along them
 // Rounded polygon from corners [a, b, radius, shrinking of the radius, pieces when near], counter-clockwise, moved inwards by d. All outlines of the same corners have the same number of points, so that rings of them can be joined. Returns points [a, b, inward a, inward b].
 export function outline(C, d = 0, seg = 4) {

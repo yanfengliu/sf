@@ -1,6 +1,7 @@
 // What is bolted onto the body: mirrors, wipers, bicycle rack, lamps and small boxes on the sides, flaps, mud flaps, the underside.
 // Places were met by the sight lines of two or three photographs (5759, 8806 and 8942 for the curb side, 5852 and 8886 for the driver's side); they agree within a centimetre.
-import { tube, sweep, box, sheet, spin, face, outline, rect, flatFill, ring, lift, label, wire, range, mixd } from './mesh.js';
+import { tube, sweep, box, sheet, spin, face, outline, rect, flatFill, ring, lift, label, wire, range, mixd, bend } from './mesh.js';
+export { bend };
 import { L } from './look.js';
 import { Y, HALF } from './plan.js';
 import { mask } from './mask.js';
@@ -50,8 +51,6 @@ function wipers(b, lod) {
 }
 
 // ---------------------------------------------------------------- bicycle rack, folded up: three staggered trays on two uprights, turning on a tube over the bumper
-// A line with its corners rounded: every point may carry its own distance from the corner at which the bend begins.
-export const bend = (P, r0 = 0.03, n = 2) => { const o = [P[0].slice(0, 3)]; for (let i = 1; i < P.length - 1; i++) { const p = P[i], u = [0, 1, 2].map(k => P[i - 1][k] - p[k]), w = [0, 1, 2].map(k => P[i + 1][k] - p[k]), lu = Math.hypot(...u), lw = Math.hypot(...w), r = p[3] ?? r0, d = Math.min(r, lu * 0.49, lw * 0.49); for (let k = 0; k <= n; k++) { const t = k / n; o.push([0, 1, 2].map(j => p[j] + u[j] / lu * d * (1 - t) ** 2 + w[j] / lw * d * t * t)); } } o.push(P.at(-1).slice(0, 3)); return o; };
 const POST_R = [[0.413, 1.300, -5.956], [0.407, 0.878, -5.968, 0.07], [0.590, 0.830, -5.964, 0.07], [0.582, 0.600, -5.953]], POST_L = [[-0.495, 1.300, -5.954], [-0.514, 1.075, -5.949, 0.06], [-0.433, 0.975, -5.936, 0.05], [-0.304, 0.655, -5.942]];
 const PIVOT = [[-0.312, 0.668, -5.942], [-0.195, 0.684, -5.940, 0.06], [-0.075, 0.625, -5.934, 0.06], [0.060, 0.626, -5.938, 0.06], [0.185, 0.682, -5.976, 0.07], [0.400, 0.680, -5.950, 0.06], [0.500, 0.616, -5.950, 0.05], [0.585, 0.616, -5.953]];
 // One bent tube per tray. o: outer end [x, upper y, lower y, z], p: where it is bolted to its post, q: the run behind the post, i: far end between the posts.
