@@ -34,7 +34,7 @@ export class Interiors {
   constructor(engine, recs, { known = [], helpers = 3, panes = () => true, range = NEAR, force = null, street = null, town = null, sheet } = {}) {
     Object.assign(this, { engine, stock: new Stock(recs, { known, panes, town, sheet }), range, force, houses: new Map(), queue: [], fresh: new Set(), tick: 0, time: 0, jobs: 0, dug: { k: '', x: 0, z: 0 }, most: 3, zoom: 1, here: null }); this.hinges = new Hinges(this, street); this.asks = new Map();
     this.light = new Light(engine); this.mats = roomMaterials(engine, this.light); this.glass = paneMaterials(engine, this.light); const L = this.light, G = this.glass;
-    this.ready = compiled(engine.r, ...this.mats.flatMap(m => [m.main, m.shadow]), G.out.main, G.within.main, L.pOut, L.pAir, L.pBack).then(() => this.paged(G)).then(() => { this.open = true; });
+    this.ready = compiled(engine.r, ...this.mats.flatMap(m => [m.main, m.shadow]), G.out.main, G.within.main, L.pOut, L.pAir, L.pBack, L.pGets).then(() => this.paged(G)).then(() => { this.open = true; });
     this.helpers = Array.from({ length: helpers }, () => this.hire()); this.slow = null;
   }
   // The buffers. What goes into a page that was made just now appears at once instead of dissolving into view, so the first page of every kind is ready before the first room, and the next one before the last is full (spare).
