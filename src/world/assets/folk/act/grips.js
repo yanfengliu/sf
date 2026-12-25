@@ -33,7 +33,7 @@ export function pad(h, q, f, back = .006, under = .007) {
   const n0 = T0 ? cross(g.H, g.d1).map((x, j) => x * cos(g.rest[0] + g.rest[1]) - g.d1[j] * sin(g.rest[0] + g.rest[1])) : lin(h, [-sin(g.rest[2]), 0, cos(g.rest[2])]); K.rot(rel, 0, ...n0, v); p = p.map((x, j) => x + v[j] * under * h.size); return [dot(p, h.F), dot(p, h.S), dot(p, h.N)];
 }
 // Thumb with its pad on a point: tried, measured and moved until it fits.
-function meet(h, q, p, out, ratio) { let t = p, r = null; for (let k = 0; k < 6; k++) { r = [...q, ...oppose(h, t, out, ratio)]; const w = pad(h, r, 4, .009, .0095); t = t.map((x, c) => x + p[c] - w[c]); } return r; }
+export function meet(h, q, p, out, ratio) { let t = p, r = null; for (let k = 0; k < 6; k++) { r = [...q, ...oppose(h, t, out, ratio)]; const w = pad(h, r, 4, .009, .0095); t = t.map((x, c) => x + p[c] - w[c]); } return r; }
 // The same against the pad of finger f, with something 2 r thick between them.
 const against = (h, q, r, f = 0, out = [0, 1, .4], slip = [0, 0, 0]) => { const a = pad(h, q, f, .006, .0078), n = unit(a.map((x, c) => x - pad(h, q, f, .006, 0)[c])); return meet(h, q, a.map((x, c) => x + n[c] * 2 * r + slip[c] * h.size), out); };
 const mid = (a, b, t = .5) => a.map((x, i) => x + (b[i] - x) * t), dir = (a, b) => unit(b.map((x, i) => x - a[i])), deg = L => L.map(f => { let s = 0; return f.map(a => (s += a) * D); }); // bends given joint by joint
@@ -45,6 +45,11 @@ function round(h, r, { tilt = 14 * D, f = null, beta = null, along = .020, press
 const shape = (bends, thumb, out, make, spread) => h => { const u = h.size, q0 = bones(h, deg(bends), spread), q = typeof thumb === 'function' ? thumb(h, q0) : [...q0, ...oppose(h, thumb.map(x => x * u), out)]; const g = { q, at: [.09 * u, 0, .03 * u], axis: [0, 1, 0], up: [0, 0, 1] }; return make ? Object.assign(g, make(h, q, u)) : g; };
 // Bends of a finger whose tip is to be x ahead of the wrist and n below the palm, the outer joint bending half as much as the middle one.
 const tipTo = (f, x, n) => { const dx = x - f.a[0], dy = n - f.a[2], D0 = hypot(dx, dy), end = b => [f.l[0] + f.l[1] * cos(b) + f.l[2] * cos(1.5 * b), f.l[1] * sin(b) + f.l[2] * sin(1.5 * b)]; let lo = 0, hi = 1.95; for (let k = 0; k < 26; k++) { const m = (lo + hi) / 2; if (hypot(...end(m)) > D0) lo = m; else hi = m; } const b = (lo + hi) / 2, [x1, y1] = end(b), a = atan2(dy, dx) - atan2(y1, x1); return [a, a + b, a + 2.5 * b]; };
+// A phone in one hand: it lies aslant on the fingers, its near edge in the palm, the pads of the fingers at its far edge, the thumb over the glass. Metres from the wrist to its middle; how far it stands across the fingers; how far its
+// far edge is raised out of the palm. KEYS: where the pad of the thumb is, from the middle of the glass towards the near edge, up, and off the glass: at rest above it, the beginning and the end of a stroke upwards, three keys and between them, along its edge.
+const PHONE = { at: [.102, .018, .033], lean: 24 * D, tilt: 15 * D, half: .0368, glass: .0045 }, KEYS = [[.016, -.002, .008], [.017, -.016, 0], [.013, .010, 0], [.022, -.028, 0], [.012, -.026, 0], [.004, -.018, 0], [.013, -.022, .008], [.034, .012, .001]];
+// Bends of finger f whose pad is to be x ahead of the wrist and n out of the palm; the outer joint bends .6 of the middle one.
+const padTo = (f, u, x, n) => { const q = f.l[2] / 1.08 - .006 * u, v = .0078 * u, R = b => [f.l[0] + f.l[1] * cos(b) + q * cos(1.6 * b) - v * sin(1.6 * b), f.l[1] * sin(b) + q * sin(1.6 * b) + v * cos(1.6 * b)], D0 = hypot(x - f.a[0], n - f.a[2]); let lo = .08, hi = 1.75; for (let k = 0; k < 22; k++) { const m = (lo + hi) / 2; if (hypot(...R(m)) > D0) lo = m; else hi = m; } const b = (lo + hi) / 2, [p, r] = R(b), a = clamp(atan2(n - f.a[2], x - f.a[0]) - atan2(r, p), -8 * D, 60 * D); return [a, a + b, a + 1.6 * b]; };
 // All the ways to hold something. Each is a function of the hand and, for bars, of the radius.
 export const GRIPS = {
   bar: (h, r = .014, o) => round(h, r, o), // broom, handle, saddle grip, rail
@@ -78,6 +83,12 @@ export const GRIPS = {
   // One finger on a touch pad or a screen, the others loosely bent; and a hand lying on a mouse.
   touch: h => { const u = h.size, E = [tipTo(h.finger[0], .140 * u, .040 * u), ...deg([[30, 34, 18], [40, 44, 24], [44, 46, 26]])], q = [...bones(h, E), ...oppose(h, [.096 * u, .050 * u, .040 * u], [0, 1, .3])]; return { q, at: pad(h, q, 0, .004, .0075), axis: [0, 1, 0], up: [0, 0, -1] }; },
   mouse: shape([[22, 26, 10], [24, 28, 12], [36, 38, 20], [42, 38, 20]], [.082, .042, .050], [0, 1, .2], (h, q, u) => ({ at: [.076 * u, -.002 * u, .031 * u], axis: [0, 1, 0], up: [0, 0, -1] })),
+  // axis: the way the phone stands up, up: out of its glass. r: which of KEYS the thumb is at.
+  phone: (h, r = 0) => {
+    const u = h.size, { at, lean, tilt, half, glass } = PHONE, c = cos(lean), s = sin(lean), X = [-c * cos(tilt), s * cos(tilt), -sin(tilt)], Y = [s, c, 0], Z = [-c * sin(tilt), s * sin(tilt), cos(tilt)], on = (x, y, z) => [0, 1, 2].map(j => (at[j] + X[j] * x + Y[j] * y + Z[j] * z) * u);
+    const edge = h.finger.map(f => { const p = on(-half, 0, 0), y = (f.a[1] - p[1]) / u / c; return on(-half, y, 0); }), aim = edge.map(p => [p[0], p[2]]); let q; for (let n = 0; n < 5; n++) { q = bones(h, h.finger.map((f, j) => padTo(f, u, ...aim[j]))); edge.forEach((p, j) => { const w = pad(h, q, j, .006, .0078); aim[j][0] += p[0] - w[0]; aim[j][1] += p[2] - w[2]; }); }
+    const [x, y, z] = KEYS[r]; return { q: meet(h, q, on(x, y, z + glass), [.2, .8, 1], .3), at: at.map(v => v * u), axis: Y, up: Z };
+  },
   // A flat thing lying on the fingers with the thumb on top: plate, book, tray, tablet.
   plate: shape([[24, 14, 6], [22, 14, 6], [20, 14, 6], [20, 12, 6]], [.092, .030, .058], [0, 1, .6], (h, q, u) => ({ at: [.120 * u, 0, .046 * u], axis: [0, 1, 0], up: [0, 0, 1] })), palm: shape([[10, 14, 6], [8, 12, 6], [8, 12, 6], [10, 14, 8]], [.084, .066, .020], [-.2, 1, .1], null, [.10, .02, -.08, -.18]),
 };
