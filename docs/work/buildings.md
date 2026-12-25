@@ -29,7 +29,7 @@ Every house of San Francisco is grown from a few facts (outline, height, year, u
 | what somebody knows about a house | `known.js` (kind, colours, front), `tools/bake/houses/outlines.mjs` (corners the survey drew wrong) |
 | far away: a wall is four numbers, windows and shops are drawn by the shader | `src/world/town/massing.js`, `town/material.js` |
 
-Level 0 reaches to 62 m, level 1 to 170 m, level 2 to 560 m, then the far version. `R` in `house.js` is one stream of random numbers that every level draws in the same order; details that only the closest level has take theirs from `Q`. Whoever adds something to a house has to keep to that, or the levels stop agreeing.
+Level 0 reaches to 62 m, level 1 to 170 m, level 2 to 560 m, then the far version. A block with a tower whose uprights stand closer than 2.6 m turns to the far version sooner, in proportion (`fine` in `town/index.js`; 50 California Street with 1.62 m at 350 m): as thin as a pixel, real uprights jumped from frame to frame. The far version fades them to their mean between five and two and a half pixels (`wp` in `town/material.js`). `flicker.mjs` from the water, 670 m away: 10.4 before, under 3 now. `R` in `house.js` is one stream of random numbers that every level draws in the same order; details that only the closest level has take theirs from `Q`. Whoever adds something to a house has to keep to that, or the levels stop agreeing.
 
 ## Kinds of houses
 
@@ -141,6 +141,16 @@ Measured on 25 December 2026 in five photographs (Outer Sunset, 24th Avenue, For
 - `glass.js`, shared with the real panes of the rooms (`../interiors/panes.js`): every sash leans by up to a degree, old glass is wavy, and dust lies in the corners and in the tracks of the rain; big shop panes are washed.
 - What the panes mirror is the light pass's work (`src/engine/bounce.js`): in the first area the houses as photographed from above, elsewhere the real skyline from the heights of the whole city.
 - The far version (`../town/material.js`) has the same mean and lets each pane lean, too.
+
+## What gathers on walls
+
+`fixtures.js` (25 December 2026, point 6 of the second pass; photographs c68332860, c177617814 and others of the Sunset, the Mission and Alamo Square). What a house has follows from its seed; the shares are estimates.
+
+- **Fronts** (`fitFront`): a downpipe with straps and a shoe at one end (46 percent of the older houses), the mast of the electric line behind the parapet at the other (44), a box with a cable along the foot of the main floor (42), slits near the ground (55), the hood of a fan (40), a dish (7); shelves on brackets under the windows of stucco houses (30). Garage doors have pairs of small vents in their lowest panel (70, in `parts.js`).
+- **Side walls** (`fitSide`): pipes, hoods, a pipe with wires, the meters of houses with more than two homes, and a line of tar where the wall rises above the neighbour's roof.
+- **Paint** (`age`): streaks below the ends of window sills, dark at the sill and gone at their foot, and patches of a slightly different tone, mostly within reach of the pavement. They wear the wall's own material and coordinates, so boards and grain run through them; nothing was added to the shader.
+- Small things stand only up to 62 m; pipes, tar, dish, shelves and the box of the meters are kept, plainer, up to 170 m. On average 510 triangles more per house at level 0, 23 more at level 1.
+- Not on glass fronts, nor on houses of six floors and more.
 
 ## Order of the bakes
 
