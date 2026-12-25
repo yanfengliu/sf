@@ -1,7 +1,7 @@
 // Draws rooms with their furniture from above, to look at: node tools/bake/interiors/top.mjs <house:room[,room...] ...> [--out file.png] [--width 1600]
 // Pieces grey with a mark at the front, windows blue, doors white with the way in, places to use as dots: blue sit, red work and sell, green sleep, orange wait, black the rest.
-import fs from 'node:fs'; import sharp from 'sharp'; import { records } from './pool.mjs'; import { openings } from '../../../src/world/buildings/openings.js'; import { layout } from '../../../src/world/interiors/inside.js'; import { box } from '../../../src/world/interiors/shape.js';
-const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args.splice(i, 2)[1]; }, out = opt('out', '.cache/int/top.png'), W0 = +opt('width', 1600), K = JSON.parse(fs.readFileSync('data/work/interiors.json', 'utf8')), all = records();
+import fs from 'node:fs'; import sharp from 'sharp'; import { records, facts } from './pool.mjs'; import { openings } from '../../../src/world/buildings/openings.js'; import { layout } from '../../../src/world/interiors/inside.js'; import { box } from '../../../src/world/interiors/shape.js';
+const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args.splice(i, 2)[1]; }, out = opt('out', '.cache/int/top.png'), W0 = +opt('width', 1600), K = facts(), all = records();
 const COL = { sit: '#26f', sleep: '#2a2', work: '#d22', sell: '#d22', cook: '#d22', wait: '#f80' }; let s = '', x0 = 6, y0 = 6, high = 0;
 for (const a of args) {
   const [id, list] = a.split(':'), r = all[+id], G = layout(r, openings(r), K[+id]), { P, W, F } = G; for (const q of list ? list.split(',').map(Number) : P.zones.filter(z => W.get(z.id)?.segs.length && z.area > 30).map(z => z.id)) {

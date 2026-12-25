@@ -4,13 +4,17 @@ import { zoomOf } from '../buildings/near.js';
 import { unpack } from '../pack.js';
 import { Interiors } from './index.js';
 import { Walker } from './enter.js';
+import { place } from './stock.js';
 
-const place = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2);
 // What the city's records say about each of these houses, in their order. Houses are found by where they stand, because their numbers change whenever outlines are baked anew; what is not found is guessed by the plan.
-export async function facts(recs) { let list; try { [{ list }] = await unpack(await (await fetch('/world/interiors.bin')).arrayBuffer()); } catch (e) { console.error('[sf] facts of the insides', e); return []; } const at = new Map(); for (const [x, z, e] of list) at.set(place(x, z), e); return recs.map(r => at.get(place(...r.o)) ?? null); }
+async function told(file) { const [{ list }] = await unpack(await (await fetch(file)).arrayBuffer()), at = new Map(); for (const [x, z, e] of list) at.set(place(x, z), e); return at; }
+export async function facts(recs) { try { const at = await told('/world/interiors.bin'); return recs.map(r => at.get(place(...r.o)) ?? null); } catch (e) { console.error('[sf] facts of the insides', e); return []; } }
 
-export async function open(sf, { helpers = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 3)) } = {}) {
-  if (sf.inside) return sf.inside; const e = sf.engine, H = sf.homes, it = sf.inside = new Interiors(e, H.recs, { known: await facts(H.recs), helpers, panes: (i, k, away) => H.panes(i, k, away), street: H.doors ?? null }), eye = e.camera.position, zoom = () => zoomOf(e.camera.fov); eyes(it, e);
+// However often it is asked for, there is one set of rooms: two would lie in each other, lit from one table.
+let soon = null;
+export const open = (sf, how) => soon ??= start(sf, how).catch(e => { soon = null; throw e; });
+async function start(sf, { helpers = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 3)) } = {}) {
+  const e = sf.engine, H = sf.homes, it = sf.inside = new Interiors(e, H.recs, { known: await facts(H.recs), helpers, panes: (i, k, away) => H.panes(i, k, away), street: H.doors ?? null, town: sf.town ?? null, sheet: name => told(`/world/interiors/${name}.bin`) }), eye = e.camera.position, zoom = () => zoomOf(e.camera.fov); eyes(it, e);
   const walker = it.walker = new Walker(sf, it), { stream, settle } = sf; sf.stream = () => { walker.tie(sf.controls); stream(); it.update(eye, zoom()); }; sf.settle = async first => { await settle(first); if (!first) { it.zoom = zoom(); await it.settle(eye); } }; await it.ready; return it;
 }
 

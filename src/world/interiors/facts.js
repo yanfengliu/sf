@@ -1,6 +1,9 @@
 // What a building is used for, how many homes it holds and how many rooms each has. What the records say wins; the rest follows from size, year and kind, and is marked as a guess.
 import { rng } from '../buildings/geo.js';
 
+// Malls, hospitals and halls that are too large and too jagged to plan while somebody walks by: thirty in the whole city. Their windows keep the painted rooms.
+export const vast = r => r.area * r.ring.length * r.h > 12e6;
+
 // known: what a bake found out beyond the record (tools/bake/interiors/facts.mjs): { main, units, kind, homes: [[bedrooms, baths, rooms, m²]], hall: what a hall is for, build }
 // S: the shell. What its fronts show wins over the records: a single floor behind shop windows is shops and nothing else, and where no shop window is to be seen there is no shop.
 export function factsOf(r, known = null, S = null) {

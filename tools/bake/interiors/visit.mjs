@@ -1,8 +1,8 @@
 // Can one really walk through the houses? node tools/bake/interiors/visit.mjs [step] [offset] | id,id,... - somebody starts on the pavement in front of every street door and tries every way in steps of 5 cm, with the walls, floors and stairs the page uses (ways.js).
 // Counts the rooms never reached, the street doors that let nobody in, and places where a walker would stand in a wall. Lists: .cache/interiors/visit.json
-import fs from 'node:fs'; import path from 'node:path'; import { isMainThread } from 'node:worker_threads'; import { fileURLToPath } from 'node:url'; import { ROOT, overAll, records } from './pool.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { isMainThread } from 'node:worker_threads'; import { fileURLToPath } from 'node:url'; import { ROOT, overAll, records, facts } from './pool.mjs';
 import { openings } from '../../../src/world/buildings/openings.js'; import { layout } from '../../../src/world/interiors/inside.js'; import { Ways, ways } from '../../../src/world/interiors/ways.js';
-const known = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/work/interiors.json'), 'utf8')), G = 0.05;
+const known = facts(), G = 0.05;
 // Doors and stairs between a room that is reached and one that is not, and what is in the way there.
 function whyNot({ P }, w, rooms, names) {
   const near = (x, z, y) => { let best = '', bd = 9; for (let i = 0; i < w.wall.length; i += 6) { const [ax, az, bx, bz, y0, y1] = w.wall.subarray(i, i + 6); if (y0 > y + 1.72 || y1 < y + 0.3) continue; const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d < bd) { bd = d; best = names[i / 6]; } } return best; };

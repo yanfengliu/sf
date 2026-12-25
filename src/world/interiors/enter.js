@@ -21,7 +21,7 @@ export class Walker {
   async workAt(x, z) { const i = this.it.houseAt(x, z); return i >= 0 && this.home(i, { work: [x, z] }); }
   fly(s) { const c = this.sf.controls; this.going = null; this.led = false; if (c.mode === 'walk') c.setMode('fly'); c.flyTo(s, () => c.setMode('walk')); return true; }
   // Are there rooms behind this street door? Answers at once, for a label under the pointer; true as well for a house that has not been planned yet.
-  can(d) { const h = this.it.houses.get(d?.home); return d?.home !== undefined && !!this.it.recs[d.home] && (!h?.ways || h.ways.gates.some(g => g.door === h.doors?.get(d.no))); }
+  can(d) { const i = this.it.stock.of(d), h = this.it.houses.get(i); return i >= 0 && (!h?.rooms || !!h.ways && h.ways.gates.some(g => g.door === h.doors?.get(d.no))); }
   // In through a street door somebody has clicked on (doors.hit() in ../buildings/swing.js): through the air to the pavement in front of it, then on foot through it and a few steps on. Any key or a turn of the view ends that. s: a way that goes on from there (home()).
   goIn(d, s = null) {
     const c = this.sf.controls, S = this.sf.solids; if (!c || !d || !s && !this.can(d)) return false; const at = [2.8, 2.2, 1.7, 1.3].map(k => k + (d.reach ?? 0)).map(k => [d.x + d.n[0] * k, d.z + d.n[1] * k]).find(p => !S?.inside(...p)); if (!at) return false; this.going = null; this.led = false; if (c.mode === 'walk' && this.h) c.setMode('fly');
@@ -30,7 +30,7 @@ export class Walker {
   // One frame of that walk. It waits at the door for as long as the rooms behind it take, at most six seconds (twenty on the way home).
   guide(c) {
     const g = this.going, home = g.s && !this.it.expect ? this.it.houses.get(g.s.i)?.rooms?.get(g.s.room) : null; if (home) this.it.expect = { i: g.s.i, home: home.home }; const p = c.cam.position, d = g.d, off = (p.x - d.x) * d.n[0] + (p.z - d.z) * d.n[1]; g.t += this.dt; if (c.mode !== 'walk' || c.trip || c.keys.size || c.drag?.moved > 3) { this.stop('left'); return; } if (g.s && this.h?.i === g.s.i) { this.led = true; this.lead(c, g); return; }
-    if (g.t > (g.s ? 20 : d.open > 0.3 ? 12 : 6)) { if (g.s) this.fly(g.s); this.stop('door'); return; } if (off < -1.5) { this.stop('there'); return; }
+    if (g.t > (g.s ? 20 : d.open > 0.3 ? 12 : 6)) { if (g.s) this.fly(g.s); this.stop('door'); return; } if (!g.s) { if (off < g.least - 0.04) { g.least = off; g.still = 0; } else g.still += this.dt; } if (off < -1.5 || !g.s && off < -0.4 && g.still > 0.6) { this.stop('there'); return; } // in, or as far in as the hall goes
     const to = off > 0.4 ? [d.x - p.x, d.z - p.z] : [-d.n[0], -d.n[1]], yaw = Math.atan2(-to[0], -to[1]), turn = Math.atan2(Math.sin(yaw - c.tyaw), Math.cos(yaw - c.tyaw)); c.tyaw += turn * ease(this.dt, 0.25); c.tpitch += (-0.04 - c.tpitch) * ease(this.dt, 0.5);
   }
   stop(why) { this.going = null; this.led = false; this.rise = undefined; this.ended = why; this.it.expect = null; } // how the last walk ended: 'there', 'left' by the visitor, a 'door' that did not open, 'stuck'
@@ -62,7 +62,7 @@ export class Walker {
       if (this.h && this.h !== h) continue; const [x, z] = W.toPlan(p.x, p.z), d = this.outside(g, x, z), [a, b] = W.toPlan(p.x + fx, p.z + fz), to = (a - x) * g.n[0] + (b - z) * g.n[1]; if (Math.abs((x - g.at[0]) * g.n[1] - (z - g.at[1]) * g.n[0]) > g.w / 2 + 0.3 || !(this.it.hinges.front(h.i, g.door)?.open > 0.35)) continue;
       if (to > 0.6 && d < 1.1 && d > -0.6) return h.rooms.get(g.room) ?? undefined; if (to < -0.6 && d > -0.9 && d < 0.6) return null; } return undefined;
   }
-  base(h = this.h) { return this.it.recs[h.i].y; }
+  base(h = this.h) { return h.y; }
   get doors() { return this.it.hinges.street; }
 
   before(c, dt) {
@@ -80,10 +80,10 @@ export class Walker {
   street(h) { const W = h.ways, g = this.ground, y = this.base(h); W.street ??= (a, b) => { const [u, v] = W.toWorld(a, b); return g(u, v, 1e9) - y; }; }
   leave() { if (this.h) { this.h = null; this.it.inside = -1; this.over = 1e9; } }
   // May the street door d of a house open? Only when the room behind it can be looked into.
-  may(d) { const h = d.home === undefined ? null : this.it.houses.get(d.home), id = h?.doors?.get(d.no), g = id === undefined ? null : h.ways?.gates.find(q => q.door === id); return !!g && !!h.rooms.get(g.room)?.live; }
+  may(d) { const h = this.it.houses.get(this.it.stock.of(d)), id = h?.doors?.get(d.no), g = id === undefined ? null : h.ways?.gates.find(q => q.door === id); return !!g && !!h.rooms.get(g.room)?.live; }
   // Street doors within reach, for somebody outside; the houses they belong to get their rooms ready.
   near(p) {
-    this.gates.length = 0; const G = this.it.guests; G.clear(); for (const [i, h] of this.it.houses) { const W = h.ways, b = this.it.ball[i]; if (!W || Math.hypot(b[0] - p.x, b[2] - p.z) > b[3] + 6) continue; const [x, z] = W.toPlan(p.x, p.z); this.street(h); for (const [k, g] of W.gates.entries()) { const d = Math.hypot(g.at[0] - x, g.at[1] - z); if (d > g.reach + 5.5) continue; this.gates.push({ h, W, g, k }); if (d < g.reach + 4) G.add(i); } }
+    this.gates.length = 0; const G = this.it.guests; G.clear(); for (const [i, h] of this.it.houses) { const W = h.ways, b = this.it.stock.ball(i); if (!W || Math.hypot(b[0] - p.x, b[2] - p.z) > b[3] + 6) continue; const [x, z] = W.toPlan(p.x, p.z); this.street(h); for (const [k, g] of W.gates.entries()) { const d = Math.hypot(g.at[0] - x, g.at[1] - z); if (d > g.reach + 5.5) continue; this.gates.push({ h, W, g, k }); if (d < g.reach + 4) G.add(i); } }
   }
   // ---- what the controls ask while they move somebody on foot
   floor(x, z, from) {

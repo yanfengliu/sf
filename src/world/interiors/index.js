@@ -1,6 +1,5 @@
 import { compiled } from '../../engine/common.js';
 import { Pages, turns } from '../../engine/batch.js';
-import { ballOf } from '../buildings/near.js';
 import { homesLit, nightHour, shopLight, windowLit } from '../buildings/lights.js';
 import { LAYOUT } from './pen.js';
 import { TABLE } from './cell.js';
@@ -10,6 +9,7 @@ import { PANE, glassOf, paneMaterials } from './panes.js';
 import { dig } from './under.js';
 import { Hinges } from './hinges.js';
 import { Ways } from './ways.js';
+import { Stock } from './stock.js';
 
 // The insides of houses near the camera, room by room, in three levels of detail. Helpers plan and build them; here they are chosen, sent to the graphics card a few at a time, and lit.
 // Level 0: this close, or in the house one stands in. 1: across the street. 2: as far as the last number. Beyond that the panes show painted rooms (house material).
@@ -17,7 +17,7 @@ import { Ways } from './ways.js';
 //   the painted panes of a house, one group for each of its four sides (sides.js), which dissolve into real glass (panes.js)
 //   the ways from room to room: as long as the next room is not there, a door shows only its light
 const NEAR = [9, 25, 56], KEEP = 1.1, SEND = 25000; // metres; a level is kept until one is 10% beyond its range; corners sent per frame, about a megabyte
-const FIELDS = ['position', 'aN', 'aCol', 'aUv', 'aSd', 'aVis'], RIPE = 8, FADE = 0.45, CELL = 64, BIG = 9000, KEYED = -2.2; // KEYED: brightness a room of 110 lux is shown with (log2). rounds of light a new room needs, seconds a dissolve takes, metres of the grid of houses, cubic metres of a house that is slow to plan
+const FIELDS = ['position', 'aN', 'aCol', 'aUv', 'aSd', 'aVis'], RIPE = 8, FADE = 0.45, BIG = 9000, KEYED = -2.2; // KEYED: brightness a room of 110 lux is shown with (log2). rounds of light a new room needs, seconds a dissolve takes, cubic metres of a house that is slow to plan
 const BUSY = /shop|office|class|club|library|museum|assembly|galley|treatment/; // rooms with their lamps on by day
 const QUIET = /^(bed|guest|bath|wc|closet|pantry|laundry|store|garage)$/, LUX = 0.000178; // rooms whose lamps go on only when somebody comes in; one lux in the unit of the engine
 // A record as a message can carry it.
@@ -27,12 +27,12 @@ const voted = (r, hour) => { if (r.votes.length < 2) return windowLit(r.seed, ho
 const luma = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], chance = (a, b) => { const v = Math.sin(a * 12.9 + b * 78.2) * 43758.5; return v - Math.floor(v); }, front = (w, eye) => (eye.x - w[0]) * w[3] + (eye.z - w[2]) * w[4];
 
 export class Interiors {
-  // recs: records of houses. known: what the city says about the homes in each (same order).
+  // recs: records of houses. known: what the city says about the homes in each (same order). town, sheet: the houses of the rest of the city, which follow in the numbers, and what is known about them (stock.js).
   // panes(i, k, away): asks the owner of the houses to dissolve the painted panes on side k of house i away or back; answers false if it cannot do so now (the house is not there in full detail yet).
   // force(room): a level for every room, whatever the distance, for test stages.
   // street: the street doors of the houses (../buildings/swing.js).
-  constructor(engine, recs, { known = [], helpers = 3, panes = () => true, range = NEAR, force = null, street = null } = {}) {
-    Object.assign(this, { engine, recs, known, panes, range, force, houses: new Map(), queue: [], fresh: new Set(), tick: 0, time: 0, jobs: 0, dug: { k: '', x: 0, z: 0 }, most: 3, zoom: 1, here: null, ball: recs.map(ballOf), grid: new Map() }); this.ball.forEach((b, i) => { const k = Math.floor(b[0] / CELL) + ',' + Math.floor(b[2] / CELL); if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(i); }); this.widest = Math.max(0, ...this.ball.map(b => b[3])); this.hinges = new Hinges(this, street); this.asks = new Map();
+  constructor(engine, recs, { known = [], helpers = 3, panes = () => true, range = NEAR, force = null, street = null, town = null, sheet } = {}) {
+    Object.assign(this, { engine, stock: new Stock(recs, { known, panes, town, sheet }), range, force, houses: new Map(), queue: [], fresh: new Set(), tick: 0, time: 0, jobs: 0, dug: { k: '', x: 0, z: 0 }, most: 3, zoom: 1, here: null }); this.hinges = new Hinges(this, street); this.asks = new Map();
     this.light = new Light(engine); this.mats = roomMaterials(engine, this.light); this.glass = paneMaterials(engine, this.light); const L = this.light, G = this.glass;
     this.ready = compiled(engine.r, ...this.mats.flatMap(m => [m.main, m.shadow]), G.out.main, G.within.main, L.pOut, L.pAir, L.pBack).then(() => this.paged(G)).then(() => { this.open = true; });
     this.helpers = Array.from({ length: helpers }, () => this.hire()); this.slow = null;
@@ -47,12 +47,12 @@ export class Interiors {
   spare() { for (const t of this.pages.flat()) { if (t.list.some(p => !p.tiles.soft.ready || p.spare.length > 24 && p.v.free.some(f => f[1] > t.verts * 0.35))) continue; t.page(); return; } }
   hire() { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.jobs = 0; w.onmessage = ({ data }) => { w.jobs--; this.jobs--; this.got(data); }; w.onerror = e => console.error('room helper: ' + e.message); return w; }
   // The big blocks take seconds to plan. They share one helper of their own, so that no other house waits for them.
-  helper(i) { const r = this.recs[i]; return r.area * r.h > BIG ? (this.slow ??= this.hire()) : this.helpers[i % this.helpers.length]; }
+  helper(i) { const r = this.stock.rec(i); return r.area * r.h > BIG ? (this.slow ??= this.hire()) : this.helpers[i % this.helpers.length]; }
   ask(w, m) { w.jobs++; this.jobs++; w.postMessage(m); }
   got(d) {
     const h = this.houses.get(d.i); if (d.ask !== undefined) { this.asks.get(d.ask)?.(d.spot ?? null); this.asks.delete(d.ask); return; } if (d.error) console.error('rooms of house', d.i, d.id ?? '', d.error); if (!h) return;
     if (d.id === undefined) {
-      h.rooms = new Map((d.rooms ?? []).map(r => { const o = { ...r, tall: r.h, i: d.i, h, slot: -1, lamps: 0, on: undefined, guest: false, live: false, leaving: false, since: -1, pane: null, sides: [...new Set(r.wins.map(w => w[5]))] }; o.parts = r.parts.map((ball, k) => ({ r: o, k, ball, lod: -1, asked: -1, h: null })); return [r.id, o]; }));
+      h.rooms = new Map((d.rooms ?? []).map(r => { const o = { ...r, tall: r.h + (r.use === 'stair' ? 0.45 : 0), i: d.i, h, slot: -1, lamps: 0, on: undefined, guest: false, live: false, leaving: false, since: -1, pane: null, sides: [...new Set(r.wins.map(w => w[5]))] }; o.parts = r.parts.map((ball, k) => ({ r: o, k, ball, lod: -1, asked: -1, h: null })); return [r.id, o]; }));
       h.sides = [0, 1, 2, 3].map(k => { const rooms = [...h.rooms.values()].filter(r => r.sides.includes(k)); return { k, open: false, want: false, shutAt: -9, rooms, wins: rooms.flatMap(r => r.wins.filter(w => w[5] === k)), blind: d.blinds?.[k] ?? null, bh: null }; }); h.foot = d.foot ?? null; h.ways = d.ways ? new Ways(d.ways) : null; h.street = new Map(d.street ?? []); h.doors = new Map((d.street ?? []).map(([id, no]) => [no, id])); return;
     }
     const r = h.rooms.get(d.id), p = r?.parts[d.part]; if (!p) return; p.asked = -1; if (d.c) this.queue.push([p, d.c]); else r.dead = true;
@@ -87,7 +87,7 @@ export class Interiors {
   ripen() { for (const r of this.fresh) { if (r.leaving || r.slot < 0) { this.fresh.delete(r); continue; } if (r.parts.some(p => p.lod < 0)) { r.since = -1; continue; } if (r.since < 0) r.since = this.time; if (this.time < r.since + FADE || this.light.age[r.slot] < RIPE) continue; this.fresh.delete(r); this.tell(r, true); } }
   // The panes on one side of a house: painted ones away and real glass there, or the other way round.
   turn(h, s, open) {
-    if (!this.panes(h.i, s.k, open)) return; s.open = open; if (!open) s.shutAt = this.time; for (const r of s.rooms) if (r.slot >= 0) this.light.glass(r.slot, s.k, open ? 1 : 0); if (!s.blind) return;
+    if (!this.stock.panes(h.i, s.k, open)) return; s.open = open; if (!open) s.shutAt = this.time; for (const r of s.rooms) if (r.slot >= 0) this.light.glass(r.slot, s.k, open ? 1 : 0); if (!s.blind) return;
     if (open) { const b = s.blind, g = { aRoom: b.aRoom, index: b.index.slice() }; for (const f of FIELDS) g[f] = b[f]; s.bh = this.pages[1][0].put(g, b.n, b.ball); } else if (s.bh) { this.pages[1][0].drop(s.bh); s.bh = null; }
   }
   // Lamps: by day in shops, offices and in halls and stairs that people share. After dark, one after the other, wherever the painted panes of the house show light (buildings/lights.js), so that nothing goes on or off when real rooms take their place; until the simulation says better through lamps(). Whoever comes near a room without a window, or walks through a hall, finds the light on.
@@ -103,15 +103,13 @@ export class Interiors {
     const q = this.here = this.where(eye), e = this.expect, me = q ? q.i + ':' + (q.home < 0 ? 'r' + q.id : q.home) : '', moved = me !== this.me, was = this.was; this.was = q?.i; this.me = me; for (const h of this.houses.values()) {
       const door = !!this.guests?.has(h.i), near = door || h.i === q?.i || h.i === e?.i; if (!h.rooms || !near && !moved && !h.hosts) continue; h.hosts = near; for (const r of h.rooms.values()) { const mine = near && (r === q || !!q && q.home >= 0 && r.i === q.i && r.home === q.home || !!e && e.i === r.i && e.home === r.home || door && r.shared), on = mine && this.gloomy(r) && (r === q || r.guest || !QUIET.test(r.name)); if (on !== r.guest || moved && r.dim < 1 && (r.i === was || r.i === q?.i)) { r.guest = on; if (r.slot >= 0) this.burn(r); } } }
   }
-  // Houses that may matter from here.
-  near(eye, far) { const out = new Set(this.houses.keys()), R = far + this.widest, a = Math.floor((eye.x - R) / CELL), b = Math.floor((eye.x + R) / CELL), c = Math.floor((eye.z - R) / CELL), d = Math.floor((eye.z + R) / CELL); for (let x = a; x <= b; x++) for (let z = c; z <= d; z++) for (const i of this.grid.get(x + ',' + z) ?? []) { const q = this.ball[i]; if (Math.hypot(q[0] - eye.x, q[1] - eye.y, q[2] - eye.z) - q[3] < far) out.add(i); } return out; }
   // The ground under the houses one can look into is gone before their panes are.
   clear(eye) { const feet = [], c = this.dug; let k = ''; for (const [i, h] of this.houses) if (h.foot && (h.in || h.guest || h.sides.some(s => s.open || this.time < s.shutAt + FADE))) { feet.push(h.foot); k += i + ','; } if (k === c.k && (!k || Math.hypot(eye.x - c.x, eye.z - c.z) < 24)) return; this.dug = { k, x: eye.x, z: eye.z }; dig(feet, eye); }
   // What is missing, nearest first, and what may go.
   plan(eye) {
     const todo = [], R = this.range[2] * this.zoom, far = R * KEEP, F = this.force, waiting = new Set(this.queue.map(q => q[0]));
-    for (const i of this.near(eye, far + 8)) {
-      const b = this.ball[i], d = Math.hypot(b[0] - eye.x, b[1] - eye.y, b[2] - eye.z) - b[3], h = this.houses.get(i); let left = 0; if (!h) { todo.push([1e3 + d, i, null]); continue; } if (!h.rooms) continue; h.in = this.here?.i === i || this.inside === i; h.guest = !!this.guests?.has(i);
+    for (const i of this.stock.near(eye, far + 8, new Set(this.houses.keys()))) {
+      const b = this.stock.ball(i), d = Math.hypot(b[0] - eye.x, b[1] - eye.y, b[2] - eye.z) - b[3], h = this.houses.get(i); let left = 0; if (!h) { if (this.stock.known(i) !== undefined) todo.push([1e3 + d, i, null]); continue; } if (!h.rooms) continue; h.in = this.here?.i === i || this.inside === i; h.guest = !!this.guests?.has(i);
       for (const s of h.sides) s.want = s.wins.length > 0 && (!!F || h.in || s.wins.some(w => front(w, eye) > (s.open ? -9 : -6) && Math.hypot(w[0] - eye.x, w[1] - eye.y, w[2] - eye.z) < (s.open ? far : R))); for (const s of h.sides) if (s.open && !s.want) this.turn(h, s, false);
       for (const r of h.rooms.values()) {
         r.need = r.sides.some(k => h.sides[k].want); r.seen = r.wins.some(w => front(w, eye) > -0.5); const L = r.parts.map(p => this.want(p, eye)); if (L.every(l => l < 0)) { if (!this.leave(r)) left++; continue; } left++; if (r.leaving) { r.leaving = false; r.since = -1; this.fresh.add(r); }
@@ -123,20 +121,18 @@ export class Interiors {
     this.clear(eye); todo.sort((a, b) => a[0] - b[0]); for (const [, i, p, l] of todo) { const w = p ? this.houses.get(i).w : this.helper(i); if (w.jobs >= this.most) continue; if (p) { p.asked = l; this.ask(w, { i, id: p.r.id, lod: l, part: p.k }); } else { this.start(i, w); } }
   }
   // Has house i planned by a helper.
-  start(i, w = this.helper(i)) { this.houses.set(i, { i, w, rooms: null, sides: [], in: false }); this.ask(w, { i, r: sent(this.recs[i]), known: this.known[i] }); }
+  start(i, w = this.helper(i)) { const r = this.stock.rec(i); this.houses.set(i, { i, y: r.y, w, rooms: null, sides: [], in: false }); this.ask(w, { i, r: sent(r), known: this.stock.known(i) }); }
   // The house whose outline holds a place of the world or comes closest to it, at most `far` metres away: its number, or -1.
-  houseAt(x, z, far = 6) {
-    let best = -1, bd = far; const a = Math.floor((x - this.widest) / CELL), b = Math.floor((x + this.widest) / CELL), c = Math.floor((z - this.widest) / CELL), d = Math.floor((z + this.widest) / CELL); for (let p = a; p <= b; p++) for (let q = c; q <= d; q++) for (const i of this.grid.get(p + ',' + q) ?? []) { const r = this.recs[i], B = this.ball[i]; if (Math.hypot(B[0] - x, B[2] - z) > B[3] + bd) continue; const s = Math.sin(r.a), k = Math.cos(r.a), dx = x - r.o[0], dz = z - r.o[1], u = dx * k - dz * s, v = dx * s + dz * k; let e = 1e9, on = false; for (let j = 0, l = r.ring.length - 1; j < r.ring.length; l = j++) { const [x0, z0] = r.ring[l], [x1, z1] = r.ring[j], w = x1 - x0, h = z1 - z0, t = Math.max(0, Math.min(1, ((u - x0) * w + (v - z0) * h) / (w * w + h * h || 1))); e = Math.min(e, Math.hypot(u - x0 - w * t, v - z0 - h * t)); if ((z0 > v) !== (z1 > v) && u < (x1 - x0) * (v - z0) / (z1 - z0) + x0) on = !on; } if (on) return i; if (e < bd) { bd = e; best = i; } } return best;
-  }
+  houseAt(x, z, far = 6) { return this.stock.at(x, z, far); }
   // A good place to stand in home `unit` of house i (a number as in inside().units, or what unitOf() in sights.js knows; its living room if it has one) and a direction to look: { at: [x, z], y, look: [x, y, z], fov, room }, heights above the sea, as the controls take it. Plans the house first if need be. null: there is no such home.
   // way: with `door` { x, y, z, n: the way out } and `way`, the corners of the way there on foot in metres of the plan (enter.js), where there is one.
-  async spot(i, unit = 0, way = false) { if (!this.recs[i]) return null; if (!this.houses.has(i)) this.start(i); const n = this.asked = (this.asked ?? 0) + 1, h = this.houses.get(i); h.kept = this.time + 60; return new Promise(ok => { this.asks.set(n, ok); this.ask(h.w, { i, spot: unit, ask: n, way }); }); }
+  async spot(i, unit = 0, way = false) { if (!this.stock.has(i)) return null; await this.stock.told(i); if (!this.houses.has(i)) this.start(i); const n = this.asked = (this.asked ?? 0) + 1, h = this.houses.get(i); h.kept = this.time + 60; return new Promise(ok => { this.asks.set(n, ok); this.ask(h.w, { i, spot: unit, ask: n, way }); }); }
   take(eye, most) { let v = 0; for (let k = 0; k < this.queue.length && v < most; k++) { const [p, c] = this.queue[k], l = this.want(p, eye); if (this.houses.get(p.r.i) !== p.r.h || p.r.leaving || c.lod !== (l < 0 ? 2 : l)) { this.queue.splice(k--, 1); continue; } if (this.busy(p)) continue; if (!this.put(p, c)) break; this.queue.splice(k--, 1); v += c.n; } return v; }
   // Every frame. zoom: longer lenses bring houses closer (buildings/near.js).
   update(eye, zoom = 1) { if (!this.open) return; if (this.tick % 24 === 0 && (this.here || this.expect || this.guests?.size)) this.light.peek(); this.time += this.engine.first ? 1 : Math.min(0.1, this.engine.dt || 0.016); this.zoom = zoom; if (this.tick % 10 === 0) this.guest(eye); if (this.tick % 30 === 0) this.dusk(); this.take(eye, SEND); this.ripen(); if (++this.tick % 6 === 0) this.plan(eye); else if (this.tick % 6 === 3) this.spare(); this.hinges.update(this.engine.first ? 1e9 : this.engine.dt || 0); this.light.update(); }
   // The room a point is in, or null.
   at(p) {
-    for (const [i, h] of this.houses) { const b = this.ball[i]; if (!h.rooms || Math.hypot(b[0] - p.x, b[1] - p.y, b[2] - p.z) > b[3] + 1) continue; const within = l => { let c = false; for (let a = 0, e = l.length - 1; a < l.length; e = a++) if ((l[a][1] > p.z) !== (l[e][1] > p.z) && p.x < (l[e][0] - l[a][0]) * (p.z - l[a][1]) / (l[e][1] - l[a][1]) + l[a][0]) c = !c; return c; }; for (const r of h.rooms.values()) if (r.sunk && p.y > r.y - r.sunk.deep - 0.05 && p.y < r.y && within(r.sunk.loop)) return r; for (const r of h.rooms.values()) { if (p.y < r.y - 0.05 || p.y > r.y + r.tall) continue; let inside = false; for (const l of r.loops) if (within(l)) inside = !inside; if (inside) return r; } }
+    for (const [i, h] of this.houses) { const b = this.stock.ball(i); if (!h.rooms || Math.hypot(b[0] - p.x, b[1] - p.y, b[2] - p.z) > b[3] + 1) continue; const within = l => { let c = false; for (let a = 0, e = l.length - 1; a < l.length; e = a++) if ((l[a][1] > p.z) !== (l[e][1] > p.z) && p.x < (l[e][0] - l[a][0]) * (p.z - l[a][1]) / (l[e][1] - l[a][1]) + l[a][0]) c = !c; return c; }; for (const r of h.rooms.values()) if (r.sunk && p.y > r.y - r.sunk.deep - 0.05 && p.y < r.y && within(r.sunk.loop)) return r; for (const r of h.rooms.values()) { if (p.y < r.y - 0.05 || p.y > r.y + r.tall) continue; let inside = false; for (const l of r.loops) if (within(l)) inside = !inside; if (inside) return r; } }
     return null;
   }
   // The room somebody is in; between two doors the one they come from. ahead: for their eyes, that is the room behind an open street door they are about to go through (null: the street).
@@ -162,7 +158,7 @@ export class Interiors {
   // Everything the view needs, now: for still pictures.
   async settle(eye, rounds = 28) {
     await this.ready; const was = this.most; this.most = 1e9;
-    for (let n = 0; n < 12; n++) { this.time += 1; this.guest(eye); this.dusk(); this.plan(eye); const busy = this.jobs || this.queue.length || this.fresh.size; while (this.jobs || this.queue.length) { this.engine.finish?.(); if (!this.take(eye, 1e9)) await new Promise(ok => setTimeout(ok, 5)); } this.engine.finish?.(); if (this.fresh.size) this.light.settle(RIPE); this.time += 1; this.ripen(); if (!busy && n > 2) break; if (this.here) this.light.peek(true); }
+    for (let n = 0; n < 12; n++) { this.time += 1; this.guest(eye); this.dusk(); this.plan(eye); const busy = this.jobs || this.queue.length || this.fresh.size || this.stock.loading; while (this.jobs || this.queue.length || this.stock.loading) { this.engine.finish?.(); if (!this.take(eye, 1e9)) await new Promise(ok => setTimeout(ok, 5)); } this.engine.finish?.(); if (this.fresh.size) this.light.settle(RIPE); this.time += 1; this.ripen(); if (!busy && n > 2) break; if (this.here) this.light.peek(true); }
     this.most = was; this.engine.finish?.(); this.hinges.update(1e9); this.light.settle(rounds);
   }
 }

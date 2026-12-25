@@ -3,7 +3,7 @@
 import { rng } from '../buildings/geo.js';
 import { contacts, spans, touching } from './plan.js';
 import { fitOf } from './trades.js';
-import { stepIn } from './stoop.js';
+import { floorAt, stepIn } from './stoop.js';
 import { area, box, holds, minus, parts, within, cutoff } from './shape.js';
 
 const size = q => (q[2] - q[0]) * (q[3] - q[1]) / 1e6, LEAF = 780; // width of a room door
@@ -19,7 +19,13 @@ export function nameRooms(P) {
   streetDoor(P); for (const z of P.zones.slice()) if (z.home < 0 && z.unit !== undefined) shopDoors(P, z.unit, [z, ...P.zones.filter(q => q !== z && q.k === z.k && q.home < 0 && q.public && /lobby|corridor/.test(q.use))]); for (const h of P.homes) frontDoor(P, h); commonDoors(P); reach(P); return P;
 }
 const near = (P, a, b) => P.near.get(a.id < b.id ? a.id * 65536 + b.id : b.id * 65536 + a.id) ?? [], long = (P, a, b) => near(P, a, b)[0]?.len ?? 0;
-function link(P, a, b) { if (a.b[0] > b.b[2] + 5 || b.b[0] > a.b[2] + 5 || a.b[1] > b.b[3] + 5 || b.b[1] > a.b[3] + 5) return; const c = contacts(a.loops, b.loops).filter(s => s.len > 480); const key = a.id < b.id ? a.id * 65536 + b.id : b.id * 65536 + a.id; if (c.length) P.near.set(key, c); else P.near.delete(key); }
+// What is left of a stretch of wall for doors. Nobody steps through a door into a strip that is hardly deeper than the wall, as it stays beside a stair along a slanted wall; and beside the steps behind the street door (stoop.js) the floor lies lower. s: on which side of the wall the room is.
+const DEEP = 360;
+function usable(c, z, s) {
+  const n = Math.max(2, Math.round(c.len / 50)), at = i => [0, 1].map(k => c.a[k] + (c.b[k] - c.a[k]) * i / n), X = c.n[0] * s, Z = c.n[1] * s, ok = i => { const p = at(i < 1 ? 0.6 : i > n - 1 ? n - 0.6 : i); return holds(z.loops, p[0] + X * DEEP, p[1] + Z * DEEP) && holds(z.loops, p[0] + X * 150, p[1] + Z * 150) && (!z.step || Math.abs(floorAt(z, p[0] + X * 200, p[1] + Z * 200) - z.y) < 0.06); };
+  if (!z.step && [0, 0.2, 0.4, 0.6, 0.8, 1].every(k => ok(k * n))) return [c]; const out = []; let from = -1; for (let i = 0; i <= n + 1; i++) { const on = i <= n && ok(i); if (on && from < 0) from = i; if (!on && from >= 0) { if (i - 1 > from) out.push([from <= 2 ? 0 : from, i - 1 >= n - 2 ? n : i - 1]); from = -1; } } return out.length === 1 && !out[0][0] && out[0][1] === n ? [c] : out.map(([i, j]) => ({ ...c, a: at(i), b: at(j), len: c.len * (j - i) / n }));
+}
+function link(P, a, b) { if (a.b[0] > b.b[2] + 5 || b.b[0] > a.b[2] + 5 || a.b[1] > b.b[3] + 5 || b.b[1] > a.b[3] + 5) return; const no = z => /stair|well|lift/.test(z.use), c = contacts(a.loops, b.loops).filter(s => s.len > 480).flatMap(s => (no(a) ? [s] : usable(s, a, -1))).flatMap(s => (no(b) ? [s] : usable(s, b, 1))).filter(s => s.len > 480).sort((s, t) => t.len - s.len); const key = a.id < b.id ? a.id * 65536 + b.id : b.id * 65536 + a.id; if (c.length) P.near.set(key, c); else P.near.delete(key); }
 function relink(P, z) { z.b = box(z.loops); for (const o of P.zones) if (o.k === z.k && o !== z) o.id < z.id ? link(P, o, z) : link(P, z, o); }
 // Does this place lie over a bath or kitchen of the floor below? 1 right over it, less the farther away; the lowest floor may put its pipes anywhere.
 function over(P, z) { const w = P.wets.get(z.k - 1); if (!w) return 0.5; let best = 0; for (const o of w) { const dx = Math.max(0, o.b[0] - z.b[2], z.b[0] - o.b[2]), dz = Math.max(0, o.b[1] - z.b[3], z.b[1] - o.b[3]); best = Math.max(best, 1 - Math.hypot(dx, dz) / 2500); } return best; }

@@ -1,7 +1,8 @@
 import { openings } from '../buildings/openings.js';
 import { marker } from '../regions.js';
 import { layout } from './inside.js';
-import { blinds, cell, place, rooms } from './cell.js';
+import { vast } from './facts.js';
+import { blinds, cell, misfit, place, rooms, unseen } from './cell.js';
 import { footOf } from './foot.js';
 import { Ways, ways } from './ways.js';
 import { porches } from './porch.js';
@@ -12,7 +13,7 @@ function lead(L, W, s) { const P = L.P, [x, z] = W.toPlan(...s.at), to = W.wayIn
 const houses = new Map(), marks = marker(); // what people corrected by hand in a house, may hold functions, which no message carries
 onmessage = async ({ data: d }) => {
   const mark = await marks; try {
-    if (d.drop) { houses.delete(d.i); return; } if (d.r) { const r = mark(d.r), ops = openings(r), L = layout(r, ops, d.known); houses.set(d.i, L); const foot = footOf(L.P, place), walk = ways(L); walk.porch = porches(r, walk.gates, walk.frame, r.y); postMessage({ i: d.i, rooms: rooms(L), blinds: blinds(L, ops), foot, ways: walk, street: L.P.doors.filter(q => q.swing).map(q => [q.id, q.swing.i]) }, foot ? [foot.a.buffer] : []); return; }
+    if (d.drop) { houses.delete(d.i); return; } if (d.r) { const r = mark(d.r); if (r.gone || vast(r)) { postMessage({ i: d.i, rooms: [] }); return; } const ops = openings(r), L = layout(r, ops, d.known), seen = unseen(L, ops); if (misfit(seen)) { postMessage({ i: d.i, rooms: [] }); return; } houses.set(d.i, L); const foot = footOf(L.P, place), walk = ways(L); walk.porch = porches(r, walk.gates, walk.frame, r.y); postMessage({ i: d.i, rooms: rooms(L), blinds: blinds(L, ops, seen.bare), foot, ways: walk, street: L.P.doors.filter(q => q.swing).map(q => [q.id, q.swing.i]) }, foot ? [foot.a.buffer] : []); return; }
     if (d.ask !== undefined) { const L = houses.get(d.i), W = L && new Ways(ways(L)), s = L ? spotOf(L, d.spot, place, W) : null; if (s && d.way) lead(L, W, s); postMessage({ i: d.i, ask: d.ask, spot: s }); return; }
     const L = houses.get(d.i), c = L && cell(L, d.id, d.lod, d.part); for (const q of c?.sets ?? []) for (let j = q.i; j < q.i + q.m; j++) c.index[j] -= q.v; /* each set goes on the card by itself and counts from its own first corner */ postMessage({ i: d.i, id: d.id, lod: d.lod, part: d.part, c }, c ? Object.values(c).filter(ArrayBuffer.isView).map(a => a.buffer) : []);
   } catch (e) { postMessage({ i: d.i, id: d.id, lod: d.lod, part: d.part, error: String(e?.stack || e) }); }

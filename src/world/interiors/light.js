@@ -30,8 +30,8 @@ float share(vec3 F, vec3 n) { float l = length(F); return max((l * l + dot(F, n)
 vec3 outside(int s, int i, float el, float soft) { vec4 S = wT(s, i, 0), W = wT(s, i, 1); vec3 G = wT(s, i, 2).rgb; return mix(mix(G, W.rgb, smoothstep(-soft, soft, el)), S.rgb, smoothstep(W.a - soft, W.a + soft, el)); }
 // Light from the windows and open doors, each a rectangle cut in three: ground, houses, sky. vis: share of the first four that is not hidden behind furniture.
 vec3 windows(int s, int n, vec3 p, vec3 nn, vec4 vis) {
-  vec3 E = vec3(0.0); for (int i = 0; i < ${T.LIGHTS}; i++) { if (i >= n) break; float see = i < 4 ? vis[i] : 1.0; if (see < 0.004) continue; int q = ${T.LIGHT} + i * 5; vec4 a = rT(s, q), b = rT(s, q + 1), c = rT(s, q + 2); vec3 m = vec3(c.x, 0.0, c.y), C = a.xyz - p, A = vec3(b.x, 0.0, b.y); float off = -dot(C, m); if (off < 0.03) C -= m * (0.03 - off);
-    if (dot(C, nn) + abs(dot(A, nn)) + b.z * abs(nn.y) < 0.0) continue; vec3 l = C - A, r = C + A; float y0 = C.y - b.z, y3 = C.y + b.z, sg = cross(A, vec3(0.0, 1.0, 0.0)).x * m.x + cross(A, vec3(0.0, 1.0, 0.0)).z * m.z > 0.0 ? 1.0 : -1.0;
+  vec3 E = vec3(0.0); for (int i = 0; i < ${T.LIGHTS}; i++) { if (i >= n) break; float see = i < 4 ? vis[i] : 1.0; if (see < 0.004) continue; int q = ${T.LIGHT} + i * 5; vec4 a = rT(s, q), b = rT(s, q + 1), c = rT(s, q + 2); vec3 m = vec3(c.x, 0.0, c.y), C = a.xyz - p, A = vec3(b.x, 0.0, b.y); float off = -dot(C, m); see *= smoothstep(-0.45, -0.25, off); if (see < 0.004) continue; if (off < 0.03) C -= m * (0.03 - off);
+    if (dot(C, nn) + abs(dot(A, nn)) + b.z * abs(nn.y) < 0.0) continue; vec3 l = C - A, r = C + A; float y0 = C.y - b.z, y3 = C.y + b.z, sg = cross(A, vec3(0.0, 1.0, 0.0)).x * m.x + cross(A, vec3(0.0, 1.0, 0.0)).z * m.z > 0.0 ? -1.0 : 1.0;
     vec3 L0 = normalize(vec3(l.x, y0, l.z)), R0 = normalize(vec3(r.x, y0, r.z)), L3 = normalize(vec3(l.x, y3, l.z)), R3 = normalize(vec3(r.x, y3, r.z)), e0 = edge(L0, R0), e3 = edge(L3, R3);
     if (a.w > 0.5 && a.w < 1.5) { E += wT(s, i, 0).rgb * (c.z * see * share((e0 + edge(R0, R3) - e3 + edge(L3, L0)) * sg, nn)); continue; }
     vec4 S = wT(s, i, 0), W = wT(s, i, 1); float y1 = clamp(0.0, y0, y3), y2 = clamp(W.a * length(C.xz), y1, y3); vec3 L1 = normalize(vec3(l.x, y1, l.z)), R1 = normalize(vec3(r.x, y1, r.z)), L2 = normalize(vec3(l.x, y2, l.z)), R2 = normalize(vec3(r.x, y2, r.z)), e1 = edge(L1, R1), e2 = edge(L2, R2);
@@ -79,7 +79,7 @@ void main() {
 
 // One round for a handful of rooms: from every place and direction a few rays to the walls, floor and ceiling, whose light is known from the windows, the lamps and the round before.
 const JOBS = 12, RAYS = 28, BOUNCE = /* glsl */`
-in vec2 vUv; out vec4 o; uniform float uJob[${JOBS}], uKeep[${JOBS}], uTurn; uniform vec3 uSun, uSunCol;
+in vec2 vUv; out vec4 o; uniform float uJob[${JOBS}], uKeep[${JOBS}], uTurn; uniform vec3 uSun, uSunCol; uniform highp sampler2D tDim;
 // Nearest thing a ray meets. Gives the distance, the normal and the colour.
 float trace(int s, vec3 p, vec3 d, vec4 r0, vec4 fl, vec4 wl, vec4 ce, out vec3 nn, out vec3 al) {
   float t = d.y > 1e-4 ? (r0.w - p.y) / d.y : d.y < -1e-4 ? -p.y / d.y : 1e6; nn = vec3(0.0, d.y > 0.0 ? -1.0 : 1.0, 0.0); al = d.y > 0.0 ? ce.rgb : fl.rgb; int n = int(ce.a + 0.5);
@@ -97,7 +97,21 @@ void main() {
   sum /= ${RAYS}.0; vec3 L = vec3(dot(uSun.xz, ax.xy), uSun.y, dot(uSun.xz, ax.zw)); // the sun in the plan of the house
   for (int k = 0; k < ${T.LIGHTS}; k++) { if (k >= nw || L.y < 0.01) break; int w = ${T.LIGHT} + k * 5; vec4 A = rT(s, w), B = rT(s, w + 1), C = rT(s, w + 2); if (A.w > 0.5) continue; vec3 m = vec3(C.x, 0.0, C.y); float cs = -dot(L, m), lit = wT(s, k, 0).a; if (cs < 0.02 || lit < 0.01) continue; vec3 flux = uSunCol * (cs * lit * C.z * 4.0 * length(B.xy) * B.z / 6.0);
     for (int j = 0; j < 6; j++) { vec3 f = A.xyz + vec3(B.x, 0.0, B.y) * (float(j % 3) - 1.0) * 0.66 + vec3(0.0, B.z * (j < 3 ? -0.5 : 0.5), 0.0) + m * 0.35, nn, al; float t = trace(s, f, -L, r0, fl, wl, ce, nn, al); if (t > 60.0) continue; vec3 v = f - L * t - p; float d2 = dot(v, v), c1 = dot(v, n), c2 = -dot(v, nn); if (c1 > 0.0 && c2 > 0.0) sum += al * flux * (c1 * c2 / ((d2 + 1e-3) * PI * PI * (d2 + 0.12))); } }
-  vec2 at = vec2(float(s & ${ACROSS - 1}) * ${TW}.0, float(s >> ${Math.log2(ACROSS)}) * ${TH}.0) + vec2(c) + 0.5; vec4 was = textureLod(tAir, at / vec2(${AW}.0, ${AH}.0), 0.0); o = vec4(mix(was.rgb, min(sum, vec3(8.0)) * weight, was.a > 0.01 ? uKeep[job] : 1.0), weight); }`;
+  vec2 at = vec2(float(s & ${ACROSS - 1}) * ${TW}.0, float(s >> ${Math.log2(ACROSS)}) * ${TH}.0) + vec2(c) + 0.5; vec4 was = textureLod(tAir, at / vec2(${AW}.0, ${AH}.0), 0.0); o = vec4(mix(was.rgb, min(sum, vec3(8.0)) * weight, was.a > 0.01 && texelFetch(tDim, ivec2(s, 0), 0).b < 0.5 ? uKeep[job] : 1.0), weight); }`;
+
+// How much light a room gets by its windows, open doors and lamps (tDim, one texel a room). r: the amount its bounced light stands for, an average like that one; g: by how much more or less it gets now; b: 1 if nothing useful is stored; a: the amount now.
+const GETS = /* glsl */`
+in vec2 vUv; out vec4 o; uniform highp sampler2D tDim; uniform float uAll, uDay, uJob[${JOBS}], uKeep[${JOBS}];
+void main() {
+  int s = int(gl_FragCoord.x); vec4 was = texelFetch(tDim, ivec2(s, 0), 0); o = vec4(0.0, 1.0, 0.0, 0.0); if (rT(s, 0).w <= 0.0) return; float f = 0.002 * uDay; int nw = int(rT(s, 3).a + 0.5), nl = int(rT(s, 4).a + 0.5);
+  for (int k = 0; k < ${JOBS}; k++) if (uJob[k] > -0.5 && int(uJob[k] + 0.5) == s) { was.r = mix(was.r, was.a, was.b > 0.5 ? 1.0 : uKeep[k]); was.b = 0.0; } // the round before this one
+  for (int i = 0; i < ${T.LIGHTS}; i++) { if (i >= nw) break; int q = ${T.LIGHT} + i * 5; vec4 b = rT(s, q + 1), c = rT(s, q + 2); float A = 4.0 * length(b.xy) * b.z; if (abs(rT(s, q).w - 1.0) < 0.5) f += lum(wT(s, i, 0).rgb) * c.z * A; else f += lum(wT(s, i, 3).rgb) * (c.z + c.w * lum(rT(s, q + 3).rgb)) * A; }
+  for (int i = 0; i < ${T.LAMPS}; i++) { if (i >= nl) break; vec4 b = rT(s, ${T.LAMP + 1} + i * 2); f += 4.0 * PI * lum(b.rgb) * b.w * uLampOn * pow(rT(s, ${T.LAMP} + i * 2).w, 2.0); }
+  float k = uAll > 0.5 && was.r > 0.0 ? f / was.r : 1.0; o = vec4(uAll > 0.5 || was.r <= 0.0 ? f : was.r, min(k, 64.0), was.r <= 0.0 || k > 64.0 ? 1.0 : was.b, f); }`;
+const ALONG = `uniform highp sampler2D tDim; out vec4 o; void main() { ivec2 c = ivec2(gl_FragCoord.xy); float f = texelFetch(tDim, ivec2(c.y / ${TH} * ${ACROSS} + c.x / ${TW}, 0), 0).g; o = vec4(f, f, f, 1.0); }`;
+const bright = c => 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z;
+// How far apart two states of the daylight are, 0 to 1. a: the sun as an arrow as long as it is bright, and the sky; b, at: the same in a longer list
+const apart = (a, b, at = 0) => { let d = 0, m = 1e-12, k = 1e-12; for (let i = 0; i < 4; i++) { d += Math.abs(a[i] - b[at + i]); m += Math.abs(a[i]); k += Math.abs(b[at + i]); } return Math.min(1, d / Math.max(m, k)); };
 
 export const half = x => { const m = x & 1023, k = x >> 10 & 31; return (x >> 15 ? -1 : 1) * (k ? 2 ** (k - 15) * (1 + m / 1024) : m * 2 ** -24); }; // a number of 16 bits as the graphics card keeps them
 
@@ -106,16 +120,19 @@ export class Light {
     this.engine = engine; const r = engine.r, near = { filter: THREE.NearestFilter }; this.data = new Float32Array(T.W * SLOTS * 4); const t = this.table = new THREE.DataTexture(this.data, T.W, SLOTS, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
     this.win = [rt(WW, SLOTS, near), rt(WW, SLOTS, near)]; this.now = 0; this.atlas = rt(AW, AH); this.work = rt(TW, TH * JOBS, near); for (const x of [...this.win, this.atlas, this.work]) { r.setRenderTarget(x); r.setClearColor(0, 0); r.clear(true, false, false); } r.setRenderTarget(null); this.atlas.scissorTest = true; for (const w of this.win) w.scissorTest = true;
     const b = engine.bounce, sky = engine.plain; /* daylight as it is; the light pass adds the gain of the night to everything a room gives off */ this.u = { tRoom: { value: t }, tWin: { value: this.win[0].texture }, tAir: { value: this.atlas.texture }, uLampOn: { value: 1 } };
-    this.pOut = new Pass(INDOORS + VIEW_OUT, { ...this.u, ...(b ? b.u : {}), uGain: { value: 1 }, ...sky, tWin: { value: null } }, { name: 'windows inside', defines: b ? { CITY: 1 } : {} });
-    this.pAir = new Pass(INDOORS + BOUNCE, { ...this.u, ...sky, uJob: { value: new Float32Array(JOBS) }, uKeep: { value: new Float32Array(JOBS) }, uTurn: { value: 0 } }, { name: 'bounced light inside' });
+    this.pOut = new Pass(INDOORS + VIEW_OUT, { ...this.u, ...(b ? b.u : {}), uLevel: { value: 1 }, uGain: { value: 1 }, ...sky, tWin: { value: null } }, { name: 'windows inside', defines: b ? { CITY: 1 } : {} });
+    this.pAir = new Pass(INDOORS + BOUNCE, { ...this.u, ...sky, uJob: { value: new Float32Array(JOBS) }, uKeep: { value: new Float32Array(JOBS) }, uTurn: { value: 0 }, tDim: { value: null } }, { name: 'bounced light inside' });
     this.pBack = new Pass(`uniform sampler2D tWork; uniform vec2 uFrom; out vec4 o; void main() { o = texelFetch(tWork, ivec2(gl_FragCoord.xy - uFrom), 0); }`, { tWork: { value: this.work.texture }, uFrom: { value: new THREE.Vector2() } }, { name: 'bounced light back' });
+    this.dim = [0, 1].map(() => rt(SLOTS, 1, { ...near, type: THREE.FloatType })); this.last = 0; for (const x of this.dim) { r.setRenderTarget(x); r.setClearColor(0, 0); r.clear(true, false, false); x.scissorTest = true; } r.setRenderTarget(null); this.along = 0; this.day = null; this.told = new Float32Array(SLOTS * 4);
+    this.pGets = new Pass(INDOORS + GETS, { ...this.u, tDim: { value: null }, uAll: { value: 0 }, uDay: { value: 0 }, uJob: this.pAir.uniforms.uJob, uKeep: this.pAir.uniforms.uKeep }, { name: 'light rooms get' });
+    this.pAlong = new Pass(ALONG, { tDim: { value: null } }, { name: 'bounced light along', blending: THREE.CustomBlending }); Object.assign(this.pAlong.material, { blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     this.goal = new Map(); this.free = Array.from({ length: SLOTS }, (_, i) => SLOTS - 1 - i); this.age = new Uint16Array(SLOTS); this.live = []; this.rows = 0; this.turn = 0; this.at = 0; this.view = new Uint16Array(WW * SLOTS * 4); this.seen = new Uint8Array(SLOTS); this.asked = false;
   }
   // A line of the tables for a room, or -1 if all are taken.
   take(table) { const s = this.free.pop(); if (s === undefined) return -1; this.data.set(table, s * T.W * 4); this.age[s] = 0; this.seen[s] = 0; this.live.push(s); this.rows = Math.max(this.rows, s + 1); this.line(s); this.wipe(s); return s; }
   give(s) { const o = s * T.W * 4; for (const g of this.goal.keys()) if (g >= o && g < o + T.W * 4) this.goal.delete(g); this.data.fill(0, o, o + 4); this.line(s); this.live.splice(this.live.indexOf(s), 1); this.free.push(s); }
   line(s) { this.table.addUpdateRange(s * T.W * 4, T.W * 4); this.table.needsUpdate = true; }
-  wipe(s) { const r = this.engine.r, A = this.atlas; A.scissor.set((s % ACROSS) * TW, Math.floor(s / ACROSS) * TH, TW, TH); r.setRenderTarget(A); r.setClearColor(0, 0); r.clear(true, false, false); r.setRenderTarget(null); }
+  wipe(s) { const r = this.engine.r, A = this.atlas; A.scissor.set((s % ACROSS) * TW, Math.floor(s / ACROSS) * TH, TW, TH); r.setRenderTarget(A); r.setClearColor(0, 0); r.clear(true, false, false); const D = this.dim[this.last]; D.scissor.set(s, 0, 1, 1); r.setRenderTarget(D); r.clear(true, false, false); r.setRenderTarget(null); }
   // The room behind door i of room s sits in line j, or is not there (-1).
   link(s, i, j) { this.data[(s * T.W + T.LIGHT + i * 5 + 1) * 4 + 3] = j; this.line(s); this.stir(s); }
   // How much light opening i of room s lets through. Doors that were shut when the room was built stand at the end of its list and count only from the first time one of them opens.
@@ -129,13 +146,19 @@ export class Light {
   way(s, j, on, now) { this.ease((s * T.W + T.SHUT) * 4 + j, on, now); }
   ease(o, on, now) { if (now) { this.goal.delete(o); this.data[o] = on; this.line(Math.floor(o / (T.W * 4))); } else if (this.data[o] === on) this.goal.delete(o); else this.goal.set(o, on); }
   // Nothing jumps on or off: lamps, glass and ways take as long as pieces take to dissolve.
-  glow(step) { for (const [o, on] of this.goal) { const d = on - this.data[o], s = Math.floor(o / (T.W * 4)), x = (o >> 2) - s * T.W; this.data[o] = Math.abs(d) <= step ? on : this.data[o] + Math.sign(d) * step; if (this.data[o] === on) this.goal.delete(o); this.line(s); if (x < T.STATE) this.stir(s); } }
+  glow(step) { for (const [o, on] of this.goal) { const d = on - this.data[o], s = Math.floor(o / (T.W * 4)), x = (o >> 2) - s * T.W; this.data[o] = Math.abs(d) <= step ? on : this.data[o] + Math.sign(d) * step; if (this.data[o] === on) this.goal.delete(o); this.line(s); if (x < T.STATE) { this.stir(s); this.along = Math.max(this.along, 3); } } }
   // Something has changed: let the average follow faster for a while.
   stir(s) { this.age[s] = Math.min(this.age[s], 4); }
+  // The daylight has changed, by the minute or because somebody has moved the clock, or a lamp goes on or off. The bounced light is an average over the last rounds and would hang on to the day for a minute after it has turned night, a hundred thousand times too bright. So what is stored goes along at once, in the measure in which the room gets more or less light than before; for a few pictures, until the news has come through the doors into the innermost rooms.
+  follow(now) {
+    if (!this.day || apart(now, this.day) > 0.01) { if (this.day) this.along = 5; this.day = now; } const go = this.along > 0, r = this.engine.r, G = this.pGets.uniforms, to = this.dim[this.last ^ 1]; if (go) this.along--; G.tDim.value = this.dim[this.last].texture; G.uAll.value = go ? 1 : 0; G.uDay.value = Math.hypot(now[0], now[1], now[2]) * 0.3 + now[3] * 0.5; to.scissor.set(0, 0, SLOTS, 1); this.pGets.render(r, to); this.last ^= 1; this.pAir.uniforms.tDim.value = to.texture;
+    if (go) { this.atlas.scissor.set(0, 0, AW, Math.ceil(this.rows / ACROSS) * TH); this.pAlong.uniforms.tDim.value = to.texture; this.pAlong.render(r, this.atlas); }
+  }
   // One round: what the windows see, then bounced light for up to twelve rooms.
   update(list = null) {
-    if (!this.live.length) return; if (!list) this.glow(this.engine.first ? 9 : Math.min(0.1, this.engine.dt || 0.016) / TURN); const r = this.engine.r, O = this.pOut.uniforms, W = this.win[this.now ^ 1]; O.tWin.value = this.win[this.now].texture; W.scissor.set(0, 0, WW, this.rows); this.pOut.render(r, W); this.now ^= 1; this.u.tWin.value = W.texture; this.pAir.uniforms.tWin.value = W.texture;
-    const A = this.pAir.uniforms, jobs = list ?? this.next(); A.uJob.value.fill(-1); jobs.forEach((s, i) => { A.uJob.value[i] = s; A.uKeep.value[i] = Math.max(0.06, 1 / (1 + this.age[s])); if (this.age[s] < 60000) this.age[s]++; }); A.uTurn.value = this.turn = (this.turn + 1) % 4096; this.pAir.render(r, this.work);
+    if (!this.live.length) return; if (!list) this.glow(this.engine.first ? 9 : Math.min(0.1, this.engine.dt || 0.016) / TURN); const e = this.engine, r = e.r; e.sky.update(); /* the clock may have moved since the last picture */ const P = e.plain, S = P.uSun.value, b = bright(P.uSunCol.value), sky = bright(P.uSH.value[0]) * 0.886, now = [S.x * b, S.y * b, S.z * b, sky], O = this.pOut.uniforms, W = this.win[this.now ^ 1]; if (e.bounce?.was) O.uLevel.value = Math.min((b * Math.max(S.y, 0) + sky + 1e-9) / e.bounce.was, 8); O.tWin.value = this.win[this.now].texture; W.scissor.set(0, 0, WW, this.rows); this.pOut.render(r, W); this.now ^= 1; this.u.tWin.value = W.texture; this.pAir.uniforms.tWin.value = W.texture; this.pGets.uniforms.tWin.value = W.texture;
+    this.follow(now);
+    const A = this.pAir.uniforms, jobs = list ?? this.next(); A.uJob.value.fill(-1); jobs.forEach((s, i) => { /* where the light falls has changed with the sun: newer rounds count more; the first ones know only few bounces and count less anyway */ const d = apart(now, this.told, s * 4); if (d > 0.02) this.age[s] = Math.min(this.age[s], Math.max(0, Math.round(0.7 / d - 2))); this.told.set(now, s * 4); A.uJob.value[i] = s; A.uKeep.value[i] = Math.max(0.06, 2 / (2 + this.age[s])); if (this.age[s] < 60000) this.age[s]++; }); A.uTurn.value = this.turn = (this.turn + 1) % 4096; this.pAir.render(r, this.work);
     jobs.forEach((s, i) => { const x = (s % ACROSS) * TW, y = Math.floor(s / ACROSS) * TH; this.atlas.scissor.set(x, y, TW, TH); this.pBack.uniforms.uFrom.value.set(x, y - i * TH); this.pBack.render(r, this.atlas); }); r.setRenderTarget(null);
   }
   // New rooms first, then all of them in turn.

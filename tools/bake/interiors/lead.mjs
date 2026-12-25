@@ -1,12 +1,12 @@
 // Does the guide bring a visitor home? For every home of a sample: from the front door along the way the helper finds (Ways.wayIn) to the place to stand in the living room, with the walker of src/world/interiors/enter.js itself, sixty frames a second, without a page. Doors count as open.
 //   node tools/heavy.mjs bake --as interiors -- node tools/bake/interiors/lead.mjs [step] [offset] | id,id:home,... [--most 6] [--list 30]
 // ids: numbers in data/work/buildings.json. --most: homes tried in one house, spread over its floors. Results: .cache/interiors/lead.json
-import path from 'node:path'; import fs from 'node:fs'; import { performance } from 'node:perf_hooks'; import { ROOT, overAll, records } from './pool.mjs';
+import path from 'node:path'; import fs from 'node:fs'; import { performance } from 'node:perf_hooks'; import { ROOT, overAll, records, facts } from './pool.mjs';
 import { openings } from '../../../src/world/buildings/openings.js'; import { layout } from '../../../src/world/interiors/inside.js'; import { Ways, ways } from '../../../src/world/interiors/ways.js'; import { spotOf } from '../../../src/world/interiors/sights.js'; import { place } from '../../../src/world/interiors/cell.js'; import { Walker } from '../../../src/world/interiors/enter.js';
 
 let known = null;
 export const each = (r, { homes, most }) => {
-  if (r.gone) return null; known ??= JSON.parse(fs.readFileSync(path.join(ROOT, 'data/work/interiors.json'), 'utf8')); const L = layout(r, openings(r), known[r.id]), P = L.P, W = new Ways(ways(L)), all = P.homes.map(h => h.id), pick = homes?.[r.id]?.length ? homes[r.id] : all.length <= most ? all : Array.from({ length: most }, (_, j) => all[Math.floor((j + 0.5) * all.length / most)]), dt = 1 / 60;
+  if (r.gone) return null; known ??= facts(); const L = layout(r, openings(r), known[r.id]), P = L.P, W = new Ways(ways(L)), all = P.homes.map(h => h.id), pick = homes?.[r.id]?.length ? homes[r.id] : all.length <= most ? all : Array.from({ length: most }, (_, j) => all[Math.floor((j + 0.5) * all.length / most)]), dt = 1 / 60;
   const h = { i: 0, ways: W, rooms: new Map() }, it = { recs: [r], houses: new Map([[0, h]]), ball: [[0, 0, 0, 1]], hinges: { street: null, front: () => ({ open: 1 }), open: () => 1, turn: () => true }, at: () => null };
   return pick.map(unit => {
     const s = spotOf(L, unit, place, W); if (!s) return null; const z = P.zones[s.room], [x, v] = W.toPlan(...s.at), t0 = performance.now(), to = W.wayIn(x, v, z.y, z.home, id => P.zones[id].home), out = { house: r.id, home: unit, room: z.name, floor: z.k, found: Math.round(performance.now() - t0) }; if (!to) return { ...out, why: 'no way' };

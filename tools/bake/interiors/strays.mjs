@@ -3,8 +3,8 @@
 //   node tools/bake/interiors/strays.mjs 286,376                  room by room
 // Counted is only what can be seen from inside: the front of a surface, more than 12 mm inside the room. Less than 100 square centimetres in a room do not count.
 import fs from 'node:fs'; import path from 'node:path'; import { isMainThread } from 'node:worker_threads'; import { fileURLToPath } from 'node:url';
-import { ROOT, overAll, records } from './pool.mjs'; import { build } from '../../../src/world/buildings/house.js'; import { Geo } from '../../../src/world/buildings/geo.js'; import { openings } from '../../../src/world/buildings/openings.js'; import { layout } from '../../../src/world/interiors/inside.js'; import { box, holds } from '../../../src/world/interiors/shape.js';
-const facts = path.join(ROOT, 'data/work/interiors.json'), known = fs.existsSync(facts) ? JSON.parse(fs.readFileSync(facts, 'utf8')) : [], key = r => r.seed + ':' + r.o.join(), place = new Map(records().map((r, i) => [key(r), i])), DEEP = 12, LEAST = 0.01;
+import { ROOT, overAll, records, facts } from './pool.mjs'; import { build } from '../../../src/world/buildings/house.js'; import { Geo } from '../../../src/world/buildings/geo.js'; import { openings } from '../../../src/world/buildings/openings.js'; import { layout } from '../../../src/world/interiors/inside.js'; import { box, holds } from '../../../src/world/interiors/shape.js';
+const known = facts(), key = r => r.seed + ':' + r.o.join(), place = new Map(records().map((r, i) => [key(r), i])), DEEP = 12, LEAST = 0.01;
 const off = (loops, x, z) => { let d = 1e9; for (const p of loops) for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], ex = b[0] - a[0], ez = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); d = Math.min(d, Math.hypot(a[0] + ex * k - x, a[1] + ez * k - z)); } return d; };
 
 // The lines of the generator that made the corners in want. n: corners of the whole house.
