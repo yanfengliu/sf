@@ -4,6 +4,7 @@ import { surfaces, SURF, SURF_GLSL } from '../surfaces.js';
 import { MAT } from './geo.js';
 import { drawing } from '../decals.js';
 import { TYPE_GLSL, letters } from './type/sheet.js';
+import { AJAR, leaves } from './swing.js';
 import { LAMP_BULB, LAMP_HOME, LAMP_NEON, LAMP_OFFICE, LAMP_SHOP, LAMP_SIGN, LAMP_SILK, LIGHTS } from './lights.js';
 
 // One shader for every part of a house. Pattern sizes are real: board exposures, brick courses, shingle rows, tile pans, all in metres.
@@ -18,14 +19,15 @@ flat out int vMat; flat out vec4 vS; out vec3 vCol; out vec4 vUv; out float vAo;
 #endif
 // Lanterns and the ropes they hang from swing with the wind (china.js): aUv.z how deep the rope hangs, aUv.w how far below it this corner is, aSd.x the beat of the rope, aSd.z of the lantern, aSd.w the way they swing.
 vec3 swing(float t) { float a = aSd.x * 0.37, b = aSd.z * 0.53, w = aSd.w * 0.02464; return vec3(cos(w), 0.0, sin(w)) * uWind.z * (aUv.z / 256.0 * (0.05 + 0.09 * sin(t * 1.15 + a) + 0.03 * sin(t * 2.7 + a * 1.7)) + aUv.w / 256.0 * (0.10 * sin(t * 2.1 + b) + 0.05 * sin(t * 3.3 + b * 1.3))); }
+${AJAR}
 void main() {
-  int m = int(aCol.a + 0.5); vec3 p = position, was = p; if (m == SILK) { p += swing(uTime); was += swing(uPrevTime); }
+  int m = int(aCol.a + 0.5); vec3 p = position, was = p, n = aN.xyz; if (m == SILK) { p += swing(uTime); was += swing(uPrevTime); } if (aN.w < 0.0) ajar(p, was, n, (int(0.5 - aN.w * 127.0) & 1) == 1);
 #ifndef SHADOW
-  vMat = m; vS = aSd; vCol = aCol.rgb / 255.0; vUv = aUv / 256.0; vAo = aN.w;
+  vMat = m; vS = aSd; vCol = aCol.rgb / 255.0; vUv = aUv / 256.0; vAo = abs(aN.w);
 #else
   if (m == SCREEN || m == BARS || m == LETTER) p = vec3(0.0); // railings seen from afar are drawn as mostly air, letters lie on what they are painted on
 #endif
-  emit(p, was, aN.xyz);
+  emit(p, was, n);
 }`;
 // What a material starts from. LOOK: roughness, how strongly the relief of its surface shows (0: not a surface but glass, letters, lamps), which surface, its scale (0: none). WASH: large faint clouds in its colour: how many a metre along and up, darkest, how much lighter
 const P = SURF.PAINTED, LOOK = { STUCCO: [0.93, 0.85, SURF.STUCCO, 1], SIDING: [0.64, 1, P, 1], SHINGLE: [0.86, 1, P, 1], BRICK: [0.88, 1, SURF.CLAY, 1], CONCRETE: [0.92, 1, SURF.CONCRETE, 1], TRIM: [0.55, 1, P, 1], METAL: [0.48, 1, P, 0], GLASS: [0.55, 0, 0, 0], DOOR: [0.45, 1, P, 1], GARAGE: [0.45, 1, P, 1], GRAVEL: [0.95, 1, SURF.GRAVEL, 1.3], MEMBRANE: [0.84, 0.5, P, 1], ROOF_SHINGLE: [0.93, 0.35, SURF.GRAVEL, 2.4], ROOF_TILE: [0.84, 1, SURF.CLAY, 1], STONE: [0.82, 0.85, SURF.CONCRETE, 1], WOOD: [0.8, 1, P, 1], DARK: [0.95, 1, P, 0], PANE: [0.06, 0, 0, 0], LAMP: [0.35, 0, 0, 0], NUMBER: [0.35, 0, 0, 0], SCREEN: [0.05, 0, 0, 0], LEAF: [0.7, 1, P, 1], WINDOW: [0.55, 0, 0, 0], BARS: [0.5, 0, 0, 0], LETTER: [0.45, 0, 0, 0], TILE: [0.23, 1, P, 0], CLOTH: [0.88, 1, P, 0], GOODS: [0.6, 1, P, 0], SHOP: [0.5, 0, 0, 0], SIGN: [0.42, 1, P, 0], NEON: [0.4, 0, 0, 0], SILK: [0.42, 1, P, 0] };
@@ -243,4 +245,4 @@ void main() {
 
 const digits = () => drawing('digits', 640, 96, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '600 92px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (let i = 0; i < 10; i++) x.fillText(String(i), i * 64 + 32, 50); }, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 });
 let mat = null;
-export const houseMaterial = engine => mat ??= gMaterial({ name: 'house', vert: VERT, frag: FRAG, uniforms: { ...surfaces(engine), tDigits: { value: digits() }, tType: { value: letters() } } });
+export const houseMaterial = engine => mat ??= gMaterial({ name: 'house', vert: VERT, frag: FRAG, uniforms: { ...surfaces(engine), tDigits: { value: digits() }, tType: { value: letters() }, ...leaves } });

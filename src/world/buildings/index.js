@@ -6,6 +6,7 @@ import { lettersReady } from './type/sheet.js';
 import { unpack } from '../pack.js';
 import { shopTable } from './shops.js';
 import { Away, balls } from './parted.js';
+import { doors } from './swing.js';
 
 // Houses at three levels of detail. The far level of every house sits in one buffer and is always there; nearer levels are built by a few helpers as you approach.
 const LAYOUT = { position: [Float32Array, 3, false], aN: [Int8Array, 4, true], aCol: [Uint8Array, 4, false], aUv: [Int16Array, 4, false], aSd: [Uint8Array, 4, false] };
@@ -14,7 +15,7 @@ const named = g => ({ position: g.pos, aN: g.nor, aCol: g.col, aUv: g.uv, aSd: g
 export class Houses {
   // The helpers fetch the records themselves and begin at once. from: { x, z, y or h, zoom }, the place where the visit starts.
   constructor(from = null) {
-    Object.assign(this, { near: new Map(), asked: new Map(), ready: [], pages: null, zoom: 1, tick: 0, away: new Away() }); const K = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 2));
+    Object.assign(this, { near: new Map(), asked: new Map(), ready: [], pages: null, zoom: 1, tick: 0, away: new Away(), doors }); const K = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 2));
     this.workers = Array.from({ length: K }, (_, k) => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.jobs = 0; w.light = new Promise((ok, no) => { w.done = new Promise((ok2, no2) => { const bad = m => { const e = new Error('house helper: ' + m); no(e); no2(e); console.error(e.message); }; w.onerror = e => bad(e.message); w.onmessage = ({ data }) => { if (data.error) bad(data.error); else if (data.part !== undefined) ok(data); else if (data.done) ok2(); else { if (this.asked.delete(data.i)) w.jobs--; this.ready.push(data); } }; }); w.done.catch(() => {}); }); w.light.catch(() => {}); w.postMessage({ part: k, of: K, from }); return w; });
   }
   // recs: the same records without those marked as gone.
@@ -28,9 +29,9 @@ export class Houses {
   // Levels dissolve into each other. Only two versions of a house share its pixels at a time, so the next change waits until the last one is over.
   busy(i) { const h = this.near.get(i); return this.far.busy(i) || (h && this.pages.busy(h)); }
   put(i, lod, g, parts) { const old = this.near.get(i), h = this.pages.put(named(g), g.pos.length / 3, balls(this.ball.subarray(i * 4, i * 4 + 4)), parts); this.near.set(i, h); this.away.keep(this.pages, h, i); if (old) this.pages.drop(old); else this.far.turn(i, false); this.level[i] = lod; }
-  drop(i) { const h = this.near.get(i); if (h) { this.pages.drop(h); this.near.delete(i); this.far.turn(i, true); } this.level[i] = 2; }
+  drop(i) { const h = this.near.get(i); doors.gone('h' + i); if (h) { this.pages.drop(h); this.near.delete(i); this.far.turn(i, true); } this.level[i] = 2; }
   // Puts the next finished house in place. Returns the number of vertices sent.
-  take(eye) { for (let k = 0; k < this.ready.length; k++) { const { i, lod, g, parts } = this.ready[k]; if (this.want(i, eye) !== lod || this.level[i] === lod) { this.ready.splice(k--, 1); continue; } if (this.busy(i)) continue; this.ready.splice(k, 1); this.put(i, lod, g, parts); return g.pos.length / 3; } return 0; }
+  take(eye) { for (let k = 0; k < this.ready.length; k++) { const { i, lod, g, parts, doors: list } = this.ready[k]; if (this.want(i, eye) !== lod || this.level[i] === lod) { this.ready.splice(k--, 1); continue; } if (this.busy(i)) continue; this.ready.splice(k, 1); this.put(i, lod, g, parts); doors.come('h' + i, { home: i }, list); return g.pos.length / 3; } return 0; }
   // For the rooms behind the windows (../interiors/): dissolves the painted panes on side k (../interiors/sides.js) of house i away, or back. Answers false if the house does not stand in full yet.
   panes(i, k, away) { return this.away.turn(this.pages, this.near.get(i), i, k, away); }
   // What is missing, nearest first, to whichever helper has least to do.
@@ -39,7 +40,7 @@ export class Houses {
     todo.sort((a, b) => a[0] - b[0]); for (const [, i, lod] of todo) { if (this.asked.size >= room) break; let w = this.workers[0]; for (const v of this.workers) if (v.jobs < w.jobs) w = v; w.jobs++; this.asked.set(i, lod); w.postMessage({ i, lod }); }
   }
   // Called every frame. A few uploads at a time keeps motion smooth.
-  update(eye, zoom = 1) { this.zoom = zoom; let v = 0; while (v < 24000) { const n = this.take(eye); if (!n) break; v += n; } if (++this.tick % 6 === 0) this.plan(eye, 10); }
+  update(eye, zoom = 1) { doors.update(this.engine.first ? 1e9 : this.engine.dt || 0); this.zoom = zoom; let v = 0; while (v < 24000) { const n = this.take(eye); if (!n) break; v += n; } if (++this.tick % 6 === 0) this.plan(eye, 10); }
   // Everything the view needs, right now: for the first picture and for still captures.
-  async settle(eye, zoom = 1) { this.zoom = zoom; await Promise.all(this.workers.map(w => w.done)); const all = () => { do this.engine.finish(); while (this.take(eye)); }; for (let n = 0; n < 6; n++) { all(); this.plan(eye, 1e9); if (!this.asked.size) return; while (this.asked.size) { all(); if (this.asked.size) await new Promise(r => setTimeout(r, 4)); } all(); } }
+  async settle(eye, zoom = 1) { this.zoom = zoom; doors.update(1e9); await Promise.all(this.workers.map(w => w.done)); const all = () => { do this.engine.finish(); while (this.take(eye)); }; for (let n = 0; n < 6; n++) { all(); this.plan(eye, 1e9); if (!this.asked.size) return; while (this.asked.size) { all(); if (this.asked.size) await new Promise(r => setTimeout(r, 4)); } all(); } }
 }

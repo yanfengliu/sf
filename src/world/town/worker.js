@@ -7,6 +7,7 @@ import { merge } from '../buildings/merge.js';
 import { marker } from '../regions.js';
 import { shopTable } from '../buildings/shops.js';
 import { parted } from '../buildings/parted.js';
+import { doorsOf } from '../buildings/doors.js';
 const withShops = (T, at, mark, { city, strings }, how = NEAR) => i => { const r = recordOf(T, i, at, how), s = city.get(i), l = strings.get(i); if (s) r.shops = s; if (l) r.strings = l; return mark(r); };
 // One of a few helpers off the main thread. { sections }: the light version of its share of the city, from files it fetches itself. { cell, T }: a block of houses in full. { house, lod, T }: a single one, close up. T: those houses.
 // A house that cannot be built is left out and named; the others stand.
@@ -24,6 +25,6 @@ async function light(sections) {
 onmessage = async ({ data: d }) => {
   try {
     if (d.sections) return await light(d.sections); const [at, mark, shops] = await Promise.all([heights(), marker(), shopTable(unpack)]), rec = withShops(d.T, at, mark, shops);
-    if (d.cell !== undefined) { const list = Array.from({ length: d.T.n }, (_, i) => d.T.from + i), g = merge(list.map(rec), 2, trouble); g.house = Uint32Array.from(list); postMessage({ cell: d.cell, g }, buffers(g)); } else { const r = rec(d.house), g = build(r, d.lod), parts = parted(g, r.a); postMessage({ house: d.house, lod: d.lod, g, parts }, buffers(g)); }
+    if (d.cell !== undefined) { const list = Array.from({ length: d.T.n }, (_, i) => d.T.from + i), g = merge(list.map(rec), 2, trouble); g.house = Uint32Array.from(list); postMessage({ cell: d.cell, g }, buffers(g)); } else { const r = rec(d.house), list = d.lod ? null : [], g = build(r, d.lod, list), parts = parted(g, r.a); postMessage({ house: d.house, lod: d.lod, g, parts, ...(list ? { doors: doorsOf(r, list) } : {}) }, buffers(g)); }
   } catch (e) { postMessage({ error: String(e?.stack || e) }); }
 };

@@ -7,7 +7,7 @@ const grow = (a, n) => { const b = new a.constructor(Math.max(n, a.length * 2));
 export const opens = { list: null };
 export function note(F, kind, s0, s1, y0, y1, d, more) { const a = F.p(s0, 0, d), b = F.p(s1, 0, d); F.g.open.push({ kind, a: [a[0], a[2]], b: [b[0], b[2]], n: [F.n[0], F.n[1]], y0, y1, w: s1 - s0, cover: 0, ...more, seed: more.seed & 255 }); }
 export class Geo {
-  constructor() { this.open = opens.list; this.n = 0; this.m = 0; this.pos = new Float32Array(6144); this.nor = new Int8Array(8192); this.col = new Uint8Array(8192); this.uv = new Int16Array(8192); this.sd = new Uint8Array(8192); this.idx = new Uint32Array(12288); this.c = [200, 200, 200]; this.mat = 0; this.s = [0, 0, 0, 0]; this.ao = 1; this.dim = null; this.swing = []; }
+  constructor() { this.open = opens.list; this.n = 0; this.m = 0; this.pos = new Float32Array(6144); this.nor = new Int8Array(8192); this.col = new Uint8Array(8192); this.uv = new Int16Array(8192); this.sd = new Uint8Array(8192); this.idx = new Uint32Array(12288); this.c = [200, 200, 200]; this.mat = 0; this.s = [0, 0, 0, 0]; this.ao = 1; this.dim = null; }
   // Set colour, material and the four free bytes for everything that follows. ao: how much of the sky it sees; dim(y), if set, says so for every height, as in a light well.
   pen(mat, col, s0 = 0, s1 = 0, s2 = 0, s3 = 0) { this.mat = mat; if (col) this.c = col; this.s[0] = s0; this.s[1] = s1; this.s[2] = s2; this.s[3] = s3; return this; }
   v(x, y, z, nx, ny, nz, a = 0, b = 0, c = 0, d = 0) {
@@ -16,8 +16,8 @@ export class Geo {
     const k = this.c, s = this.s; this.col[q] = k[0]; this.col[q + 1] = k[1]; this.col[q + 2] = k[2]; this.col[q + 3] = this.mat; const f = t => t > 127.9 ? 32742 : t < -127.9 ? -32742 : Math.round(t * 256); this.uv[q] = f(a); this.uv[q + 1] = f(b); this.uv[q + 2] = f(c); this.uv[q + 3] = f(d); this.sd[q] = s[0]; this.sd[q + 1] = s[1]; this.sd[q + 2] = s[2]; this.sd[q + 3] = s[3]; return i;
   }
   tri(a, b, c) { if (this.m + 3 > this.idx.length) this.idx = grow(this.idx, this.m + 3); this.idx[this.m++] = a; this.idx[this.m++] = b; this.idx[this.m++] = c; }
-  // Whatever make() draws moves with a street door: its leaf, the glass in it, the handle. swing: from where to where such triangles lie in idx (parted.js).
-  moves(make) { const m = this.m, l = this.swing; make(); if (this.m > m) { if (l.at(-1) === m) l[l.length - 1] = this.m; else l.push(m, this.m); } }
+  // Whatever make() draws moves with a street door: its leaf, the glass in it, the handle, an iron gate. Such corners are marked by a negative shade byte, its lowest bit says which of two leaves, and the shader turns them when the door opens (swing.js).
+  moves(make, leaf = 0) { const n = this.n; make(); for (let i = n; i < this.n; i++) this.nor[i * 4 + 3] = -(Math.max(1, this.nor[i * 4 + 3] >> 1) << 1 | leaf & 1); }
   // Four corners in order; the winding is fixed to match the normal.
   quad(a, b, c, d, n, t = null) {
     const e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2], e2x = d[0] - a[0], e2y = d[1] - a[1], e2z = d[2] - a[2], f = (e1y * e2z - e1z * e2y) * n[0] + (e1z * e2x - e1x * e2z) * n[1] + (e1x * e2y - e1y * e2x) * n[2];
@@ -30,7 +30,7 @@ export class Geo {
   finish(o, angle, y0) {
     const c = Math.cos(angle), s = Math.sin(angle), n = this.n; for (let i = 0; i < n; i++) { const p = i * 3, q = i * 4, u = this.pos[p], v = this.pos[p + 2], a = this.nor[q], b = this.nor[q + 2]; this.pos[p] = o[0] + u * c + v * s; this.pos[p + 1] += y0; this.pos[p + 2] = o[1] - u * s + v * c; this.nor[q] = Math.round(a * c + b * s); this.nor[q + 2] = Math.round(-a * s + b * c); }
     // (u, y, v) is mirrored against world axes by neither step, so winding is kept.
-    return { pos: this.pos.slice(0, n * 3), nor: this.nor.slice(0, n * 4), col: this.col.slice(0, n * 4), uv: this.uv.slice(0, n * 4), sd: this.sd.slice(0, n * 4), idx: this.idx.slice(0, this.m), swing: Uint32Array.from(this.swing) };
+    return { pos: this.pos.slice(0, n * 3), nor: this.nor.slice(0, n * 4), col: this.col.slice(0, n * 4), uv: this.uv.slice(0, n * 4), sd: this.sd.slice(0, n * 4), idx: this.idx.slice(0, this.m) };
   }
 }
 

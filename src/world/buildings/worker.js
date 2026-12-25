@@ -5,10 +5,11 @@ import { ballOf, level } from './near.js';
 import { marker } from '../regions.js';
 import { shopTable } from './shops.js';
 import { parted } from './parted.js';
+import { doorsOf } from './doors.js';
 // Builds houses off the main thread, one of a few helpers. It fetches the records itself, so it can begin before the page knows them.
 // { part, of, from }: the light version of its share of all houses, then its share of those around the place where the visit starts. { i, lod }: one house.
 let recs = null, ready = null; const file = async () => { const r = await fetch('/world/buildings.bin'); if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error('buildings.bin is missing'); const [mark, { hero }] = await Promise.all([marker(), shopTable(unpack)]); recs = (await unpack(await r.arrayBuffer()))[0].list.filter(h => !h.gone).map((h, i) => { if (hero.has(i)) h.shops = hero.get(i); return mark(h); }); };
-const send = (o, g) => postMessage({ ...o, g }, Object.values(g).filter(ArrayBuffer.isView).map(a => a.buffer)), one = (i, lod) => { const g = build(recs[i], lod), parts = parted(g, recs[i].a); send({ i, lod, parts }, g); };
+const send = (o, g) => postMessage({ ...o, g }, Object.values(g).filter(ArrayBuffer.isView).map(a => a.buffer)), one = (i, lod) => { const list = lod ? null : [], g = build(recs[i], lod, list), parts = parted(g, recs[i].a); send({ i, lod, parts, ...(list ? { doors: doorsOf(recs[i], list) } : {}) }, g); };
 onmessage = async ({ data: d }) => {
   try {
     await (ready ??= file()); if (d.i !== undefined) return one(d.i, d.lod); const n = recs.length, a = Math.floor(n * d.part / d.of), b = Math.floor(n * (d.part + 1) / d.of); send({ part: d.part, from: a }, merge(recs.slice(a, b), 2));

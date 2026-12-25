@@ -160,7 +160,17 @@ y.lampion([u, h, v], { r: 0.34 });  y.lampions(y.over(F, 3, h, 0.1), y.over(F, 3
 
 Near houses are drawn in five parts: the house, and the glass of its four sides. `sf.town.panes(i, k, away)` (house number `i`, side `k`) and `sf.homes.panes(i, k, away)` for the detailed ones dissolve the glass of a side in 0.4 s or bring it back; glass that is away throws no shadow, and stays away when the house changes its level. The glass of every pane that can go has a line in `openings`.
 
-**Doors that swing.** Whatever moves with a street door (leaf, glass, handle) is drawn inside `g.moves(() => …)` and becomes group 4 of `parted.js` as soon as `interiors/sides.js` exports `GROUPS = 5`: `panes(i, 4, away)` then takes all street doors of a house away. Nothing stands behind such a leaf. Its line in `openings` says `swing: 1` with hinge, colour and drawing of the leaf. An iron gate in front of it (`gate: 1`) does not move yet.
+**Doors that open** (`swing.js`). Every street door of a house swings on its hinge, iron gates in front of it and pairs of shop doors too. The leaf stays part of the house: whatever is drawn inside `g.moves(() => …, leaf)` gets a mark (a negative shade byte, whose lowest bit says which of two leaves), and the vertex shader turns marked corners that lie in a door standing open. So a shut door costs nothing, an open one eight numbers a leaf, and its shadow turns with it at every level of detail.
+
+```js
+import { doors } from 'src/world/buildings/swing.js'   // also sf.homes.doors and sf.town.doors
+doors.near(x, y, z, 2.5)        // street doors of the houses close to the camera, nearest first
+doors.hit(from, direction)      // the first door a ray meets, for clicks
+doors.open(door, 1)             // 0 shut … 1 wide open, takes about a second; at most 16 leaves at a time
+doors.pass(x, y, z, may)        // every frame, for whoever walks: opens before them if may(door), shuts behind them
+```
+
+A door knows its house (`home` or `town`) and `no`, its number in `openings(record)`, where its line says `swing: 1` with hinge, colour and drawing, `out: 1` if it opens outwards (shop doors in a recess deep enough for them) and `gate` for the iron gate. Nothing stands behind such a leaf. Its inner face and real panes in it belong to the rooms, which turn them by the same angle (`interiors/hinges.js`).
 
 ## Light at night
 
