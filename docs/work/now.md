@@ -2,7 +2,7 @@
 
 Kept by the lead, looked over at least every two hours. Your row is printed at the top of `node tools/own.mjs mine <role>`. Something wrong or missing in it? `node tools/own.mjs ask <you> lead "..."`.
 
-Updated 24 December 2026, 22:20, after the app was quit from 20:16 to 22:00 (every bake, test page and helper of that time ended; look for half-written files before you go on). Published at 19:30: everything up to cf143bf (info panel, Conservatory of Flowers, War Memorial, City Hall's square, false tower blocks gone, doors that can swing). Goes out next, as soon as it has been looked at: tunnels of the city's streets (59554c8) with the health centre above the Broadway Tunnel, Bill Graham Civic Auditorium (cc2c971), Palace of Fine Arts (ee3c7fc).
+Updated 25 December 2026, 00:05. Published at 19:30: everything up to cf143bf. **Goes out next, all in one piece, as soon as the run over the whole city is through (about 45 minutes from 23:56) and has been looked at:** the new ground of the whole city (streets on two levels, stairs that end at the roadway, streets that were never built off the map, red bus lanes, wet sand on Ocean Beach), 613,000 trees clear of walls, wires, lamps and cars, parked cars and poles that stand on their bridges, the tunnels, the first area's houses and the skyline (f46c215), Auditorium, Asian Art Museum, Palace of Fine Arts, de Young, Oracle Park, Fort Point, Cliff House, Castro Theatre, ten fronts on Stockton Street, and rooms one can walk into on Russian Hill (a7d07c7).
 
 **Usage: 53 % of the week was gone at 22:03 on 24 December; it resets on 29 December, 18:00.** So: few pictures and those as contact sheets, short logs, no helpers you can do without, and stop when your list below is done.
 
@@ -10,16 +10,16 @@ Updated 24 December 2026, 22:20, after the app was quit from 20:16 to 22:00 (eve
 
 | Role | Now | Then | Waits for | Others wait for |
 | --- | --- | --- | --- | --- |
-| life | homes, jobs, days, destinations, owners of parked cars for the panel (396, 405) | buses and streetcars with riders (bus40, trolley40, bus60, trolley60, lrv, pcc, milan are committed) | new footways and lanes: the last run of the ground | the panel's buttons |
-| interiors | "ready to publish" for Russian Hill (397): rooms behind the panes and walking in, with the lines `main.js` and `controls.js` need | the rest of the city | sills of some 80 doors (buildings) | the owner |
-| buildings | `city.mjs` again (it never ran), then the sills of the first area that stand below the ground the laser saw (426) | towers with their true shape | `layout.mjs` and `surface.mjs` of the lead before a new `buildings.mjs` | interiors: sills |
-| freeways | dips; four answers for streets | done after that | nothing | streets: the answers |
+| life | homes, jobs, days, destinations, owners of parked cars for the panel (396, 405); the table of homes with rooms is there (495) | buses and streetcars with riders (bus40, trolley40, bus60, trolley60, lrv, pcc, milan are committed; the California car once its tracks are laid) | new footways and lanes: I tell you when the run is released | the panel's buttons |
+| interiors | Russian Hill is ready (a7d07c7) and wired into the page | the rest of the city | nothing | the owner |
+| buildings | the skyline is ready (f46c215) | towers of Rincon Hill and Transbay | nothing | nobody |
+| freeways | cuts of the streetcars (484, 485) | one more bake after the new ground is released | the ground of the lead | the sea's cut-outs |
 | region:north-beach | the open houses | lower Filbert Steps, then done | nothing | |
-| region:soma, region:civic-center | Oracle Park | Asian Art Museum, Hallidie Plaza, then done | nothing | |
-| region:presidio, region:richmond, region:marina | Fort Point; Cliff House and Camera Obscura | Legion of Honor, then done | nothing | |
-| region:golden-gate-park, region:castro, region:mission | de Young | Castro, Mission Dolores, then done | round openings (430), grass on squares laid by hand (408) | |
+| region:soma, region:civic-center | Oracle Park and Asian Art Museum are ready | Hallidie Plaza, then done | nothing | |
+| region:presidio, region:richmond, region:marina | Cliff House and Fort Point are ready | Round House, café and Welcome Center at the toll plaza, Legion of Honor, then done | nothing | |
+| region:golden-gate-park, region:castro, region:mission | de Young and Castro Theatre are ready | Mission Dolores, then done | round openings (430), grass on squares laid by hand (408) | |
 | data | finished | keeps the sets, answers questions | | |
-| lead | the home area's streets with their walls; then streets with two levels, stairs off roadways and never-built streets in the whole city. Two subagents: trees clear of walls, wires and cars; the California cable car | one last run of everything that stands on the ground: trees, sheets, things, yards; rooms into the page; then dogs (395), work vehicles and cycles, bodies and ages | | everybody who places things on the ground |
+| lead | the run over the whole city: ground, trees, cars, things, yards; rooms into the page | publish; then the panel's Home and Work, buses and streetcars, dogs (395), work vehicles and cycles, bodies and ages | | everybody who places things |
 
 **The ground will change once more in the whole city** (curbs, sidewalks, steps, walls between two levels of a street, trees moved or trimmed). It comes as one piece; I say so here and as news. Until then report wrong places as a wish to `streets`, please don't patch them in a region's files. After it life bakes footways and lanes again, and interiors and regions look at what stands near a curb.
 
