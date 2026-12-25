@@ -12,6 +12,7 @@ export const KINDS = [
   { name: 'lamp_acorn', size: 0, label: 'Street light', r: 0.2, h: 4.8 },
   { name: 'lamp_tear', size: 1, label: 'Street light', r: 0.2, h: 8.3, arm: 1.7 },
   { name: 'lamp_tear2', size: 1, label: 'Street light', r: 0.2, h: 8.3, arm: 1.7 },
+  { name: 'lamp_bay', size: 1, label: 'Street light', r: 0.2, h: 8.3, arm: 1.7 }, // the Embarcadero's
   { name: 'lamp_globes', size: 1, label: 'Path of Gold lamp', r: 0.3, h: 10.0 },
   { name: 'lamp_dragon', size: 1, label: 'Dragon lamp', r: 0.25, h: 6.4 },
   // wooden poles

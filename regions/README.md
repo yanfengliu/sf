@@ -89,7 +89,7 @@ export default {
       pave: { stone: 'brick', bond: 'herringbone', turn: G, bands: { every: 6, wide: 0.6, colour: '#8f8d88', both: true } },
       edge: { stone: 'granite', size: [1.2, 0.5], bond: 'running' } }, // the upright faces where it ends higher or lower than what is beside it; plain concrete if you leave it out
     { name: 'Lawn', ring: [/* … */], up: 0.35, pave: 'lawn' },   // raised above what lies under it
-    { name: 'Tracks', ring: [/* … */], pave: { stone: 'cobble' } }, // neither y nor up: the ground keeps its shape and only looks different. On a roadway paint and rails stay on top. With only: 'walk' just the sidewalks inside the ring take the paving (Market Street's brick, src/world/ground/ways.js)
+    { name: 'Tracks', ring: [/* … */], pave: { stone: 'cobble' } }, // neither y nor up: the ground keeps its shape and only looks different. On a roadway paint and rails stay on top. With only: 'walk' just the sidewalks inside the ring take the paving (Market Street's brick, src/world/ground/ways.js), with only: 'lot' just yards and squares, with only: 'raised' both: such a ring may reach over the curb into the roadway
   ],
   walls: [{ line: [[1230, 700], [1236, 740]], top: { over: 0.45 }, thick: 0.3, pave: 'concrete', cap: { high: 0.08, out: 0.03 } }],
   steps: [{ line: [[1240, 742], [1238, 738]], wide: 5, cheeks: true, stone: 'granite' }],
