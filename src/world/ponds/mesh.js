@@ -33,6 +33,11 @@ export function surfaces(items) {
 }
 
 // The coarse ground beyond the streets is lowered under the lakes, so that water, not a plain at the same height, is seen from afar. F: heights every res metres, row by row.
+// Places where a region lays its own ground lower than the wide survey thinks: the drawn ground goes down by `by` metres inside the rings.
+export const LOWER = [{ by: 1.5, rings: [ // Fort Point: its shore from the boulders to the foot of the hill (EDGE and FOOT in regions/presidio/fort-shore-lines.js), and the fort itself
+  [[-4985, -904], [-4985, -916], [-4986, -927], [-4987, -939], [-4991, -955], [-4995, -969], [-5000, -985], [-5004, -998], [-5008, -1006], [-5014, -1014], [-5021, -1021], [-5034, -1027], [-5055, -1036], [-5070, -1039], [-5102, -1040], [-5122, -1036], [-5144, -1029], [-5146, -1003], [-5141, -991], [-5137, -978], [-5134, -969], [-5048, -947], [-5045, -944], [-5031, -935], [-5024, -929], [-5019, -924], [-5016, -918], [-5013, -910], [-5013, -904]],
+  [[-5094, -934], [-5042, -968], [-5043, -985], [-5036, -1000], [-5050, -999], [-5062, -1003], [-5094, -985], [-5100, -970]]] }];
 export function sink(F, { x0, z0, res, W, H }, list) {
+  for (const { by, rings } of LOWER) { const inn = rings.map(r => new Inside([r])), X = rings.flatMap(r => r.map(p => p[0])), Z = rings.flatMap(r => r.map(p => p[1])); for (let k = Math.max(0, Math.floor((Math.min(...Z) - z0) / res)); k <= Math.min(H - 1, Math.ceil((Math.max(...Z) - z0) / res)); k++) for (let i = Math.max(0, Math.floor((Math.min(...X) - x0) / res)); i <= Math.min(W - 1, Math.ceil((Math.max(...X) - x0) / res)); i++) if (inn.some(q => q.has(x0 + (i + 0.5) * res, z0 + (k + 0.5) * res))) F[k * W + i] -= by; }
   for (const o of list) { if (o.area < 150) continue; const inn = new Inside(o.rings), i0 = Math.max(0, Math.floor((o.box[0] - x0) / res)), i1 = Math.min(W - 1, Math.ceil((o.box[2] - x0) / res)), k0 = Math.max(0, Math.floor((o.box[1] - z0) / res)), k1 = Math.min(H - 1, Math.ceil((o.box[3] - z0) / res)); for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) { const x = x0 + (i + 0.5) * res, z = z0 + (k + 0.5) * res; if (inn.has(x, z)) F[k * W + i] = Math.min(F[k * W + i], o.level - 2.2); } }
 }

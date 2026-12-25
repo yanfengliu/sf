@@ -1,6 +1,6 @@
 // The ground of one sheet as the page draws it, for scripts that check or draw it: heights, what every spot is, its lines, its stairs. The home sheet comes from streets.bin, the others are grown.
 import fs from 'node:fs'; import path from 'node:path';
-import { WORK } from '../../data/lib.mjs'; import { OUT } from '../../build/geo.mjs'; import { unpack } from '../pack.mjs';
+import { WORK } from '../../data/lib.mjs'; import { OUT } from '../../build/geo.mjs'; import { unpack } from '../pack.mjs'; import { shore } from './shore.mjs';
 import { grow } from '../../../src/world/ground/grow.js'; import { Lay } from '../../../src/world/ground/lay.js'; import { PATH, PLACE, lines } from '../../../src/world/ground/facts.js'; import { boxOf } from '../../../src/world/sheets.js';
 
 export const factsOf = async (s, dir = process.env.SF_SHEETS || path.join(OUT, 'sheets')) => Object.fromEntries(Object.entries((await unpack(fs.readFileSync(path.join(dir, s, 'ground.bin'))))[0].data).map(([k, v]) => [k, v.array]));
@@ -19,9 +19,9 @@ export async function groundOf(sheet, hand = null, { flights = true } = {}) {
   return { box, steps, edges, at: (x, z) => { const i = cell(x, z); return i < 0 || Z[i] < -1e8 ? null : Z[i]; }, kind: (x, z) => { const i = cell(x, z); return i < 0 || K[i] === 255 ? 255 : as[K[i]] ?? PLACE.LOT; }, step: (x, z) => { const i = cell(x, z); return i >= 0 && F[i] > 0; } };
 }
 
-// The laser scan's terrain of a sheet, one value a metre, smoothly in between; with the street surfaces the survey had left out (repair.mjs), unless raw.
+// The laser scan's terrain of a sheet, one value a metre, smoothly in between; with the street surfaces the survey had left out (repair.mjs) and the ocean's beach under the surf (shore.mjs), unless raw.
 let lost = null;
 export function terrainOf(sheet, { raw = false } = {}) {
-  const f = path.join(WORK, 'raster', `dem_${sheet}`); if (!fs.existsSync(f + '.json')) return null; const j = JSON.parse(fs.readFileSync(f + '.json')), b = fs.readFileSync(f + '.f32'), v = new Float32Array(b.buffer, b.byteOffset, b.length / 4), { W, H, x0, z0, res = 1 } = j; if (!raw) { const f = path.join(WORK, 'raster/repair.json'); lost ??= fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {}; for (const [o, y] of lost[sheet] ?? []) v[o] = y; }
+  const f = path.join(WORK, 'raster', `dem_${sheet}`); if (!fs.existsSync(f + '.json')) return null; const j = JSON.parse(fs.readFileSync(f + '.json')), b = fs.readFileSync(f + '.f32'), v = new Float32Array(b.buffer, b.byteOffset, b.length / 4), { W, H, x0, z0, res = 1 } = j; if (!raw) { const f = path.join(WORK, 'raster/repair.json'); lost ??= fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {}; for (const [o, y] of lost[sheet] ?? []) v[o] = y; shore({ v, W, H, x0, z0, res }); }
   const at = (x, z) => { const u = Math.max(0, Math.min(W - 1.001, (x - x0) / res - 0.5)), w = Math.max(0, Math.min(H - 1.001, (z - z0) / res - 0.5)), i = u | 0, k = w | 0, f = u - i, g = w - k, o = k * W + i; return (v[o] * (1 - f) + v[o + 1] * f) * (1 - g) + (v[o + W] * (1 - f) + v[o + W + 1] * f) * g; }; return { v, W, H, x0, z0, res, at };
 }
