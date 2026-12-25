@@ -33,7 +33,7 @@ export const STREET = {
     [-4.4, 10.6, 10.88], [-6, 5, 10.94], [-16, 5, 11.1], [-24, 5, 11.26], [-32, 5, 11.36], [-40, 5, 11.41], [-28.4, 0, 11.43], [-34, -2, 11.46], [-27, -4.6, 11.44], [-24.6, -8, 11.49], [-19, -14, 11.54], [-14, -20, 11.6], [-9, -27, 11.66]],
 };
 // The same smooth skin as the ground makes of these places (a thin plate), so that kerbs and railings follow it.
-function skin(Q) {
+export function skin(Q) {
   const bend = d => d > 1e-12 ? d * Math.log(d) : 0, u0 = Q.reduce((a, q) => a + q[0], 0) / Q.length, v0 = Q.reduce((a, q) => a + q[1], 0) / Q.length, L = Q.map(([u, v, y]) => [u - u0, v - v0, y]), n = L.length + 3, m = L.length;
   const A = [...L.map((q, i) => [...L.map((r, j) => i === j ? 0 : bend((q[0] - r[0]) ** 2 + (q[1] - r[1]) ** 2)), 1, q[0], q[1], q[2]]), ...[0, 1, 2].map(k => [...L.map(q => k ? q[k - 1] : 1), 0, 0, 0, 0])];
   for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]]; for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c] / A[c][c]; if (f) for (let k = c; k <= n; k++) A[r][k] -= f * A[c][k]; } }
