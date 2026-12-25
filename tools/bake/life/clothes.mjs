@@ -1,0 +1,27 @@
+// What the bodies of the crowd wear: height of the hem between top and trousers (or skirt), main colour of both, and how much of each is one colour. Everybody of one body wears the same picture; with these numbers the page dyes it anew for each person (src/world/life/clothes.js).
+//   node tools/bake/life/clothes.mjs     prints the table that stands in src/world/life/clothes.js (one hem was put right by eye)
+import fs from 'node:fs'; import { pathToFileURL } from 'node:url'; import { unpack } from '../pack.mjs';
+
+const arr = v => v?.array ?? v, lin = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }), lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+// Colour as the eye sorts it: lightness and two axes of tint, both blind to how strongly the light falls.
+export const sort = c => { const l = Math.cbrt(0.4122 * c[0] + 0.5363 * c[1] + 0.0515 * c[2]), m = Math.cbrt(0.2119 * c[0] + 0.6807 * c[1] + 0.1074 * c[2]), s = Math.cbrt(0.0883 * c[0] + 0.2817 * c[1] + 0.63 * c[2]); return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.026 * l + 0.7828 * m - 0.8087 * s]; };
+
+export async function bodies() {
+  const { default: sharp } = await import('sharp'), cast = await unpack(fs.readFileSync('public/world/folk/cast.bin')), wear = await unpack(fs.readFileSync('public/world/folk/wear.bin')), raw = async (b, w, h) => new Uint8Array((await sharp(Buffer.from(b)).resize(w, h, { fit: 'fill' }).removeAlpha().raw().toBuffer())), out = [];
+  for (const it of cast) { const w = wear.find(q => q.id === it.id); if (!w || !it.levels) continue; const S = 512, c = await raw(arr(w.data.bodyC), S, S), g = await raw(arr(w.data.bodyG), S, S * 2), d = it.data, P = arr(d.P), wp = arr(d.wp), uv = arr(d.uv), kind = arr(d.kind), idx = arr(d.idx), at = v => { const q = wp[v] * 3; return [it.lo[0] + P[q] / 65535 * it.span[0], it.lo[1] + P[q + 1] / 65535 * it.span[1], it.lo[2] + P[q + 2] / 65535 * it.span[2]]; };
+    out.push({ id: it.id, it, S, c, g, at, uv, kind, idx, n: it.levels[0].n, H: it.H }); } return out;
+}
+// Points all over the clothes of a body: f(x, y, z, r, g, b (0–255), share of skin, kind)
+export function spread(B, step, f) {
+  const { idx, kind, uv, at, S, c, g } = B; for (let t = 0; t < B.n; t += 3) { const [i, j, k] = [idx[t], idx[t + 1], idx[t + 2]], a = at(i), b = at(j), e = at(k), l = Math.max(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), Math.hypot(a[0] - e[0], a[1] - e[1], a[2] - e[2]), Math.hypot(e[0] - b[0], e[1] - b[1], e[2] - b[2])), n = Math.max(1, Math.ceil(l / step)); for (let p = 0; p < n; p++) for (let q = 0; q + p < n; q++) { const u = (p + 0.33) / n, v = (q + 0.33) / n, w = 1 - u - v, X = m => a[m] * w + b[m] * u + e[m] * v, U = (uv[i * 2] * w + uv[j * 2] * u + uv[k * 2] * v) / 65535, V = (uv[i * 2 + 1] * w + uv[j * 2 + 1] * u + uv[k * 2 + 1] * v) / 65535, o = (Math.min(S - 1, Math.max(0, Math.floor(V * S))) * S + Math.min(S - 1, Math.max(0, Math.floor(U * S)))) * 3; f(X(0), X(1), X(2), c[o], c[o + 1], c[o + 2], g[o + S * S * 3] / 255, kind[i]); } }
+}
+const middle = l => { l.sort((a, b) => a - b); return l[l.length >> 1]; }, apart = (a, b) => Math.hypot((a[0] - b[0]) * 0.8, (a[1] - b[1]) * 3, (a[2] - b[2]) * 3);
+// The colour that most of a list of [linear r, g, b, …] is near to, and the share that is.
+function main(list) { if (!list.length) return { c: [0.1, 0.1, 0.1], share: 0 }; const L = list.length > 1500 ? list.filter((_, i) => i % Math.ceil(list.length / 1500) === 0) : list, O = L.map(q => sort(q)); let best = 0, at = 0; for (let i = 0; i < O.length; i += Math.max(1, O.length >> 7)) { let n = 0; for (const o of O) if (apart(o, O[i]) < 0.09) n++; if (n > best) { best = n; at = i; } } const near = L.filter((_, i) => apart(O[i], O[at]) < 0.13); return { c: [0, 1, 2].map(k => near.reduce((s, q) => s + q[k], 0) / near.length), share: near.length / L.length }; }
+export function measure(B) {
+  const pts = []; spread(B, 0.012, (x, y, z, r, g, b, skin, kind) => { if (kind === 0 && skin < 0.35) pts.push([lin[r], lin[g], lin[b], y, Math.abs(x), z]); }); const h = B.H / 1.75, trunk = pts.filter(q => q[4] < 0.26 * h && q[3] > 0.14 * h && q[3] < 1.35 * h); let hem = 0.95 * h, most = 0; for (let y = 0.35 * h; y < 1.2 * h; y += 0.01) { const a = trunk.filter(q => q[3] > y && q[3] < y + 0.14 * h), b = trunk.filter(q => q[3] < y && q[3] > y - 0.14 * h); if (a.length < 60 || b.length < 60) continue; const m = l => sort([0, 1, 2].map(k => middle(l.map(q => q[k])))), d = apart(m(a), m(b)); if (d > most) { most = d; hem = y; } }
+  const top = main(pts.filter(q => q[3] > hem + 0.05)), low = main(pts.filter(q => q[3] < hem - 0.03 && q[3] > 0.14 * h)); return { hem, most, top, low, apart: apart(sort(top.c), sort(low.c)), bare: pts.filter(q => q[3] < hem && q[3] > 0.14 * h).length };
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const all = await bodies(), rows = all.map(B => ({ B, m: measure(B) })), hex = c => '#' + c.map(v => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)).toString(16).padStart(2, '0')).join(''); for (const { B, m } of rows) console.log(`  ${B.id}: [${(m.hem / B.H).toFixed(3)}, '${hex(m.top.c)}', '${hex(m.low.c)}'], // ${m.most.toFixed(2)} at the hem, ${m.apart.toFixed(2)} apart, one colour ${(m.top.share * 100).toFixed(0)} % and ${(m.low.share * 100).toFixed(0)} %, below the hem ${m.bare}`);
+}

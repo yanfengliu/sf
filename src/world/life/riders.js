@@ -81,7 +81,7 @@ export class Riders {
   // Whoever drives it, and the conductor of a cable car.
   crew(A) { const { S, L } = this, { r, Q } = A, d = L.runs.d, id = d.rd[r] === 4294967295 ? FOREIGN + r : d.rd[r]; if (Q.driver && d.rh?.[r] && !S.people.has(id)) this.show(A, -1, { id, body: d.rg[r], tall: d.rh[r] }, Q.driver); if (Q.second && d.rch?.[r] && d.rc[r] !== 4294967295 && !S.people.has(d.rc[r])) this.show(A, -2, { id: d.rc[r], body: d.rcb[r], tall: d.rch[r] }, Q.second); }
   leg(A, k, i) { let j = -1; for (const [s, p] of A.legs[k]) if (s <= i) j = p; return j; }
-  show(A, k, q, place, t = this.now) { const { S } = this, p = { id: q.id, body: q.body, tall: q.tall, slot: S.free.pop() ?? S.top++, sent: t, party: null, k: 0, q: 0, x: NaN, z: NaN, bus: A, ride: k, at: place }; S.people.set(q.id, p); S.out.come.push([p.slot, p.id, p.body, p.tall, t]); A.who.set(k, p); this.rest(p, A, place, t); this.stats.seen++; return p; }
+  show(A, k, q, place, t = this.now) { const { S } = this, p = { id: q.id, body: q.body, tall: q.tall, slot: S.free.pop() ?? S.top++, sent: t, party: null, k: 0, q: 0, x: NaN, z: NaN, bus: A, ride: k, at: place }; S.people.set(q.id, p); S.out.come.push([p.slot, p.id, k < 0 ? p.body + 128 /* in uniform */ : p.body, p.tall, t]); A.who.set(k, p); this.rest(p, A, place, t); this.stats.seen++; return p; }
   shut(A) { for (const p of A.who.values()) if (p.bus === A) { p.bus = null; if (this.S.people.get(p.id) === p) this.S.gone(p, this.T); } this.near.delete(A.r); }
 
   // ---- motion inside. car: which vehicle and section the numbers belong to (stream.js, push)
