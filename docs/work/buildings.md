@@ -165,6 +165,8 @@ Rules (`shops.js`): the front is divided among the shops by the usual width of t
 
 **Behind the glass** (`shopAt` in `material.js`): the room is a box as wide as the front, and a ray finds its back wall, its furniture and the row of goods right behind the pane. What that is follows from `room` of the trade: up to four boards of goods above each other, dolls in clothes, a ledge with cakes, tables, a menu over a counter, machines, mirrors, pictures. What stands within a metre of the pane has the sun on it, whatever is deeper fades: without that every shop looks closed by day. Upright blinds have strips of 11 cm like the real ones `interiors` hangs there.
 
+Figures in clothes shops have hips, legs, arms, a skirt or trousers; in every other shop they have no heads. A row of goods mixes boxes, bottles and round things. A shop to let has its glass covered with sheets of paper from a roll. Names stand in the middle of one sheet of glass, notices hang beside the door from eye level down, and nothing covers anything else (`small()` in `front.js`).
+
 ## Shops by hand
 
 Region sessions can state for every house what stands in reality. In `regions/<region>/houses.js`:
@@ -251,7 +253,9 @@ A door knows its house (`home` or `town`) and `no`, its number in `openings(reco
 
 ## Light at night
 
-`lights.js` uses real numbers: one candela per square metre is 0.00017 in the unit of the engine, where a white wall in the noon sun is 5.7. White walls in a lit room are 80, in an office 75, in a shop 52 (darker towards the back, the goods in the window brighter), a lit sign is 150, a silk lantern 48, neon 800 and a bare bulb 4,000. Which windows are lit depends on the hour and the house: 36 % in the evening, 8 % at midnight, 26 % before dawn; shops 92 %, 36 %, 55 %. Far away, windows that share a pixel are joined in groups with the same mean and scatter, so the city twinkles at every distance and never gets brighter or darker. All of this waits for `uNight`, which the engine sets.
+`lights.js` uses real numbers: one candela per square metre is 0.00017 in the unit of the engine, where a white wall in the noon sun is 5.7. White walls in a lit room are 80, in an office 75, in a shop 36 at the back of the night (`LAMP_SHOP`), a lit sign is 150, a silk lantern 48, neon 800 and a bare bulb 4,000. Which windows are lit depends on the hour and the house: 36 % in the evening, 8 % at midnight, 26 % before dawn; shops 92 %, 34 %, 55 %. Far away, windows that share a pixel are joined in groups with the same mean and scatter, so the city twinkles at every distance and never gets brighter or darker. Homes and offices wait for `uNight`, which the engine sets.
+
+**Shops burn their lamps all day**, 300 to 500 lux in life. Until the sun is five degrees down they show all of that (`shopStrength`, 8.5 times the night's value), since the street outside is as light; then it goes down, as a camera set for the street at night would only see white glass. So at sunset a shop is about as light as the walls around it, in the blue hour three times as light. `skyWall()` says how bright the sky alone makes a white wall (measured for twelve heights of the sun); lamp and sky share the pixel in that ratio, so that nothing turns orange before its time. While the sun is up a pane stays glass and what the lamps add makes the room behind it paler; after that it gives light itself, each pane at its own moment.
 
 ## Checked
 
