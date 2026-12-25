@@ -11,7 +11,7 @@ export class Log {
   add(p, t, what, why, more, a, b, arg) { if ((this.n + 1) * W > this.a.length) { const c = new Int32Array(this.a.length * 2); c.set(this.a); this.a = c; } const o = this.n * W, q = this.a; q[o] = t; q[o + 1] = what | why << 8 | more << 16; q[o + 2] = a; q[o + 3] = b; q[o + 4] = arg; q[o + 5] = this.tail[p]; q[o + 6] = p; this.tail[p] = this.n++; }
   same(i, what, a) { const o = i * W; return (this.a[o + 1] & 255) === what && this.a[o + 2] === a; }
   // Things that did not happen, and why.
-  note(p, t, what, why, arg) { this.notes.push({ p, t, what, why, arg }); }
+  note(p, t, what, why, arg, how = 0) { this.notes.push({ p, t, what, why, arg, how }); }
   entry(i) { const o = i * W, q = this.a; return { t: q[o], what: q[o + 1] & 255, why: q[o + 1] >> 8 & 255, more: q[o + 1] >>> 16, a: q[o + 2], b: q[o + 3], arg: q[o + 4] }; }
   // Everything one person did, in order, each with its end.
   of(p, end = 86400) { const r = []; for (let i = this.tail[p]; i >= 0; i = this.a[i * W + 5]) r.push(this.entry(i)); r.reverse(); for (let i = 0; i < r.length; i++) r[i].end = i + 1 < r.length ? r[i + 1].t : Math.max(end, r[i].t); return r; }

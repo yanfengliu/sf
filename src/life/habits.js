@@ -15,7 +15,9 @@ export class Habits {
   coffee(p) { const a = this.W.age(p), u = this.u('coffee', p); return a < 16 ? 0 : a < 20 ? (u < 0.35 ? 1 : 0) : u < 0.7 ? 1 : 0; } // 1: drinks it
   licence(p) { const a = this.W.age(p); if (a < 17 || a > 92) return false; if (this.W.way(p) === 1) return true; const h = this.W.homeOf[p], cars = h < 0 ? 0 : this.W.f.cars[this.W.homeRec[h]]; return this.u('licence', p) < (a < 22 ? 0.45 : a < 75 ? cars ? 0.93 : 0.72 : cars ? 0.6 : 0.2) && !(this.W.get(p, 'hard') & HARD.out); }
   // A dog in every fifth household: more in houses and in families, few where people rent one room.
-  dog(h) { const W = this.W, f = W.homeRec[h], one = W.f.bld[f] === 2 || W.f.bld[f] === 3, n = W.first[h + 1] - W.first[h]; return roll(W.seed, 'dog', h) < (one ? 0.27 : 0.16) * (n > 1 ? 1.15 : 0.8) * (W.f.beds[f] < 1 ? 0.4 : 1); }
+  // Only homes where somebody can take it out have a dog.
+  dog(h) { const W = this.W, f = W.homeRec[h], one = W.f.bld[f] === 2 || W.f.bld[f] === 3, n = W.first[h + 1] - W.first[h]; return roll(W.seed, 'dog', h) < (one ? 0.27 : 0.16) * (n > 1 ? 1.15 : 0.8) * (W.f.beds[f] < 1 ? 0.4 : 1) && this.walker(h); }
+  walker(h) { const W = this.W; for (let p = W.first[h]; p < W.first[h + 1]; p++) if (W.age(p) >= 12 && !this.frail(p)) return true; return false; }
   dogName(h) { return DOGS[Math.floor(roll(this.W.seed, 'dog name', h) * DOGS.length)]; }
   // Who moves regularly, how, and on which days of the week (bits, Monday first).
   sport(p) {

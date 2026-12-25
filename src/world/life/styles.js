@@ -8,8 +8,19 @@ export const STYLE = {
 };
 export const styleOf = name => { const s = STYLE[name]; return s === undefined ? STYLE.work : s; };
 // The movements the far bodies know (distant.js), and what each role shows: movement for the first of a group and for the others.
-export const PIECE = 11; // numbers in a piece of motion: slot, movement, from x, z, y, time, to x, z, y, time, direction
-export const MOVES = ['walk', 'look', 'chat', 'listen', 'phone', 'photo', 'call', 'drink', 'idle'], M = Object.fromEntries(MOVES.map((n, i) => [n, i]));
+export const PIECE = 12; // numbers in a piece of motion: slot, movement, from x, z, y, time, to x, z, y, time, direction, and in what: 0 on the ground, otherwise slot of the bus * 4 + its body + 1, and places and direction are those inside it (riders.js)
+export const MOVES = ['walk', 'look', 'chat', 'listen', 'phone', 'photo', 'call', 'drink', 'idle', 'sit', 'sitphone', 'rest', 'watch', 'sittalk', 'sitlisten', 'read', 'nod', 'hold', 'grass', 'legs', 'picnic', 'squat', 'kneel'], M = Object.fromEntries(MOVES.map((n, i) => [n, i]));
+export const SEAT = 0.45, seated = m => m >= M.sit && m <= M.nod, down = m => m > M.hold, AHEAD = 0.45, LAWN = 200; // whoever sits is drawn round the point below their hips, SEAT under the top of the seat; those of down() are on the ground. AHEAD: where they stand before they sit down. The last number of a piece of motion is minus the height of the seat in centimetres for people on a bench, -LAWN for those on the ground
+// Who sits down in the open: which share of the stays, or of the stops on a stroll, and on what: the first that is there and free.
+export const SITS = {
+  bench: [1, 'bench', 'lawn'], outing: [0.95, 'lawn', 'bench'], beach: [0.5, 'lawn'], event: [0.5, 'lawn'], playground: [0.65, 'bench'], bite: [0.8, 'bench', 'lawn'], cone: [0.5, 'bench'], stop: [0.6, 'bench'],
+  waitfor: [0.4, 'bench'], wait: [0.45, 'bench'], calls: [0.4, 'bench'], sight: [0.14, 'bench'], stroll: [0.2, 'bench'], wander: [0.12, 'bench'], dog: [0.1, 'bench'],
+};
+// How member k of n sits there.
+export function sitOf(name, lawn, id, k, n, h = 0) {
+  const u = roll(5, 'sits', id, k + h * 16); if (lawn) return (name === 'outing' || name === 'bite') && u < 0.4 ? M.picnic : u < 0.72 ? M.grass : M.legs;
+  if (n > 1) return u < 0.12 ? M.sitphone : (k + h) % 2 ? M.sitlisten : M.sittalk; if (name === 'stop' || name === 'wait' || name === 'waitfor') return u < 0.5 ? M.sitphone : u < 0.82 ? M.watch : M.rest; return u < 0.32 ? M.sitphone : u < 0.62 ? M.rest : u < 0.95 ? M.watch : M.nod;
+}
 const hash = (a, b) => roll(5, 'pose', a, b);
 export function moveOf(role, id, k) {
   const u = hash(id, k); switch (role) {
@@ -27,5 +38,8 @@ export function form(how, n, x, z, face, room, seed, f) {
   if (how === 'taichi') { for (let k = 0; k < n; k++) at(k, (k % 3 - 1) * 1.5, -Math.floor(k / 3) * 1.6, face, ROLE.taichi); return; }
   if (how === 'sport' || how === 'play') { for (let k = 0; k < n; k++) at(k, (k - (n - 1) / 2) * 1.6, turn(k) * 1.2, face + turn(k + 5) * 1.5, BY[how]); return; }
   if (how === 'row') { const s = 0.72 * fit(n * 0.36); for (let k = 0; k < n; k++) at(k, (k - (n - 1) / 2) * s, turn(k) * 0.3, face + (u < 0.5 ? Math.sign((n - 1) / 2 - k) * 1.1 : 0) + turn(k + 5) * 0.8, u < 0.5 ? ROLE.chat : ROLE.wait); return; }
+  if (how === 'lawn' || how === 'slope') { // on the ground: side by side a little turned to each other, or in a ring; on a slope everybody looks down it
+    if (n === 2 || how === 'slope') { const m = Math.min(4, n); for (let k = 0; k < n; k++) { const c = k % m - (Math.min(m, n - k + k % m) - 1) / 2; at(k, c * 0.9, -Math.floor(k / m) * 1.6 + turn(k) * 0.2, face + (-c * (how === 'slope' ? 0.2 : 0.5)) * -1 + turn(k + 3) * 0.2, ROLE.idle); } return; }
+    const R = Math.max(0.85, 0.5 / Math.sin(Math.PI / n)); for (let k = 0; k < n; k++) { const b = face + (k + 0.5) / n * 2 * Math.PI + turn(k) * 0.3; f(k, x + Math.sin(b) * R, z + Math.cos(b) * R, b + Math.PI + turn(k + 9) * 0.3, ROLE.idle); } return; }
   const rows = n > 4 ? 2 : 1, m = Math.ceil(n / rows), s = 0.64 * fit(m * 0.32); for (let k = 0; k < n; k++) { const row = rows > 1 ? k % 2 : 0, c = rows > 1 ? k >> 1 : k; at(k, (c - (m - 1) / 2) * s + row * 0.3, -row * 0.72 + turn(k) * 0.12, face + ((m - 1) / 2 - c) * 0.16 + turn(k + 3) * 0.35, BY[how] ?? ROLE.look); }
 }

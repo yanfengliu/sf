@@ -17,6 +17,7 @@ const PLACES = [
   [/^the cable car turntable/, { r: 15, inner: 5.5, view: 'in', on: OPEN }],
   [/^Umbrella Alley/, { r: 16, on: OPEN }],
   [/^the corner of|^the steep block/, { r: 14, view: 'out', on: PAVED }],
+  [/^Painted Ladies$/, { r: 24, at: [-1197, 2806], view: [-1150, 2806], on: OPEN }], // on the lawn of Alamo Square, across the street from the houses
   [/^View on Golden Gate|^the Vallejo steps/, { r: 12, view: [-900, -1500], on: OPEN }],
 ];
 const KIND = { sight: { r: 16, on: OPEN }, spot: { r: 9, on: PAVED }, park: { r: 24, on: OPEN }, playground: { r: 12, on: OPEN, view: 'in' }, court: { r: 9, on: OPEN }, dogpark: { r: 18, on: OPEN }, beach: { r: 50, on: OPEN, low: 0.4 }, market: { r: 30, on: OPEN }, carpark: { r: 14, on: OPEN } };

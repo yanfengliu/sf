@@ -23,7 +23,7 @@ export async function ground(sheet) {
     for (const s of D.signs) disc(s.p[0], s.p[2], 0.12); for (const l of D.poles) for (const p of l.poles) disc(p[0], p[2], 0.2); const c = (await read('clear.bin'))?.[0]; if (c) occupied(c, (x, z) => disc(x, z, 0.05));
   }
   const houses = await load('outlines', { sheet, reach: 20 }), walls = [];
-  for (const b of houses) for (const poly of b.shape ?? []) { const ring = poly[0]; if (!ring || ring.length < 3) continue; walls.push({ ring, x: b.x, z: b.z, building: b.building }); fill(ring, (i, j) => { if (i >= 0 && j >= 0 && i < W && j < H) solid[j * W + i] = 2; }, box); }
+  for (const b of houses) if (b.more?.location !== 'underground') /* stations under the street are no walls */ for (const poly of b.shape ?? []) { const ring = poly[0]; if (!ring || ring.length < 3) continue; walls.push({ ring, x: b.x, z: b.z, building: b.building }); fill(ring, (i, j) => { if (i >= 0 && j >= 0 && i < W && j < H) solid[j * W + i] = 2; }, box); }
   const maps = {}, map = m => maps[m] ??= distances(m === 'any' ? solid : Uint8Array.from(kind, (k, o) => solid[o] || !MAY[m].has(k) ? 1 : 0), W, H, RES);
   const cell = (x, z) => { const i = Math.floor((x - box[0]) / RES), j = Math.floor((z - box[1]) / RES); return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i; };
   return { sheet, box, inner: B, W, H, cells: kind, solid, walls, inside, kind(x, z) { const o = cell(x, z); return o < 0 ? G.NONE : kind[o]; }, height(x, z) { const o = cell(x, z); return o < 0 ? NaN : high[o]; }, room(x, z, m = 'any') { const o = cell(x, z); return o < 0 ? 0 : map(m)[o] / 10; } };

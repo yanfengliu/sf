@@ -34,7 +34,7 @@ export class Rolling {
   // A bite a frame: heights of the road cost time, and the news is a second early.
   digest(most) {
     while (this.queue.length && most > 0) {
-      const [m, t0] = this.queue[0], base = this.half * HALF; if (!this.at) for (let i = 0; i < m.come.length; i += 5) this.come(base + m.come[i], this.names[m.come[i + 1]], m.come[i + 2], m.come[i + 3], m.come[i + 4] - m.zero + t0);
+      const [m, t0] = this.queue[0], base = this.half * HALF; if (!this.at) for (let i = 0; i < m.come.length; i += 5) if (m.come[i + 1] >= 0) this.come(base + m.come[i], this.names[m.come[i + 1]], m.come[i + 2], m.come[i + 3], m.come[i + 4] - m.zero + t0);
       const end = Math.min(m.n, this.at + most); for (let i = this.at; i < end; i++) this.state(base, m.states, i * STATE, t0); most -= end - this.at; this.at = end; if (end < m.n) return; for (let i = 0; i < m.go.length; i += 2) { const s = base + m.go[i]; if (this.on[s]) this.a1[s] = Math.max(this.a0[s], m.go[i + 1] - m.zero + t0); } this.queue.shift(); this.at = 0;
     }
   }

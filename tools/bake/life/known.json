@@ -31,6 +31,7 @@
     {"name": "", "held": true, "kind": "restaurant", "near": [-93, -478],"size":1.7,"seats":75,"level":3,"hours":"Mo,We-Su 17:00-22:00"},
     {"name":"Boudin Bakery & Museum","size":3.4,"seats":220,"hours":"Mo-Th,Su 08:00-21:00; Fr-Sa 08:00-22:00"},
     {"name":"Golden Gate Bridge","at":[-4884,-690],"kind":"sight"},
+    {"name":"Painted Ladies","at":[-1195,2806],"kind":"sight"},
     {"name":"Portsmouth Square","add":true,"near":[1253,730],"kind":"park","hours":"Mo-Su 05:00-24:00"},
     {"name":"Pier 7","add":true,"near":[2120,214],"kind":"sight","hours":"24/7"},
     {"name":"Pier 14","add":true,"near":[2548,820],"kind":"sight","hours":"24/7"},

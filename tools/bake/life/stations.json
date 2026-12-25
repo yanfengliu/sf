@@ -1,0 +1,16 @@
+{
+  "about": "Where people come out of the underground stations: x, z in page metres. A: north side of Market Street, B: south side, as BART letters its entrances. The bake moves each one onto free sidewalk near by.",
+  "src": "BART's entrances by name and corner (stops.txt of the Cal-ITP GTFS dataset, State of California, Creative Commons Attribution) and OpenStreetMap (ODbL). BART gives one position for two entrances that face each other; the second one of each pair (guess: true) is that position mirrored at the middle of the street.",
+  "stations": [
+    { "name": "Embarcadero", "exits": [{ "ref": "A1", "at": [2077, 854] }, { "ref": "B1", "at": [2101, 878], "guess": true }, { "ref": "A2", "at": [1988, 943] }, { "ref": "B2", "at": [2010, 965], "guess": true }, { "ref": "A3", "at": [1913, 1018] }, { "ref": "B3", "at": [1935, 1040], "guess": true }, { "ref": "lift", "at": [2009.7, 922.9] }] },
+    { "name": "Montgomery", "exits": [{ "ref": "A1", "at": [1533, 1405], "guess": true }, { "ref": "A2", "at": [1573, 1357] }, { "ref": "A3", "at": [1665, 1269] }, { "ref": "A4", "at": [1666, 1210] }, { "ref": "B1", "at": [1536.6, 1430.8] }, { "ref": "B2", "at": [1633, 1334] }, { "ref": "B3", "at": [1684, 1288], "guess": true }] },
+    { "name": "Powell", "exits": [{ "ref": "A1", "at": [1038, 1892] }, { "ref": "A2", "at": [1168, 1765], "guess": true }, { "ref": "A3", "at": [1236, 1701] }, { "ref": "B1", "at": [1055, 1926] }, { "ref": "B2", "at": [1079, 1893] }, { "ref": "B3", "at": [1177, 1793] }, { "ref": "B4", "at": [1256, 1722], "guess": true }] },
+    { "name": "Civic Center", "exits": [{ "ref": "A2", "at": [445, 2498] }, { "ref": "A3", "at": [506, 2405] }, { "ref": "A4", "at": [601, 2346], "guess": true }, { "ref": "B2", "at": [461.3, 2514.2] }, { "ref": "B3", "at": [536, 2447], "guess": true }, { "ref": "B4", "at": [615.6, 2360.1] }] },
+    { "name": "Van Ness", "exits": [{ "ref": "stairs", "at": [63.5, 2932], "guess": true }, { "ref": "lift", "at": [22.5, 2914.2] }] },
+    { "name": "Castro", "exits": [{ "ref": "stairs", "at": [-1360, 4315] }, { "ref": "lift", "at": [-1407.4, 4330.5] }] },
+    { "name": "16th Street", "exits": [{ "ref": "A", "at": [-20, 4078] }, { "ref": "B", "at": [44, 4019] }, { "ref": "lift", "at": [25.2, 4012.3] }] },
+    { "name": "24th Street", "exits": [{ "ref": "A", "at": [96, 5498] }, { "ref": "B", "at": [161, 5437] }, { "ref": "lift", "at": [141.5, 5428.2] }] },
+    { "name": "Balboa Park", "exits": [{ "ref": "A1", "at": [-2419, 8967] }, { "ref": "A2", "at": [-2409, 8837] }, { "ref": "B1", "at": [-2394, 8926] }] },
+    { "name": "Yerba Buena", "exits": [{ "ref": "stairs", "at": [1597, 2114] }, { "ref": "lift", "at": [1586.3, 2129.3] }] }
+  ]
+}
