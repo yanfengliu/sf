@@ -90,6 +90,11 @@ export const FOLIAGE = {
     shoots: (r, c) => range(3, k => shootOf(r, { len: [0.34, 0.42, 0.28][k], n: [9, 10, 8][k], w: 0.27, variants: 3, ang: [0.4, 0.95], arch: 0.14, r0: 0.0032, fold: 0.14, droop: 0.16 })), tuft: { n: 8, S: 0.82, up: 0.8 } },
 };
 
+// Coyote brush, the bush of the city's wild hills: leaves of a fingernail's size, dull grey green, close together on stiff twigs that all reach up.
+FOLIAGE.brush = { leaf: { type: 'blade', W: 0.40, a: 0.62, b: 0.60, fold: 0.22, curl: 0.12, serr: [0.10, 3], rows: 4, vein: [3, 0.6, 0.16, 0.012], top: '#56613c', bot: '#6b7350', veinC: '#7c8258', old: '#94804c', twig: '#77684c', trans: 0.30 },
+  cards: r => sprays(r, 3, { S: 0.19, asp: 0.80, twigs: 6, n: 24, kind: 'alt', L: [0.013, 0.023], ang: [0.45, 1.0], face: 0.6, stalk: 0.04, sr: 0.0013, reach: 0.84, base: 0.05, hue: 0.45, age: 0.05, droop: 0.05 }),
+  shoots: (r, c) => range(3, k => shootOf(r, { len: [0.27, 0.33, 0.22][k], n: [11, 12, 9][k], w: 0.19, variants: 3, ang: [0.3, 0.75], arch: 0.08, r0: 0.003, start: 0.05, fold: 0.10, droop: 0.04 })), tuft: { n: 8, S: 0.72, up: 1.1 } };
+
 // Coast redwood: the flat sprays of a yew, a fresher and lighter green.
 FOLIAGE.redwood = { ...FOLIAGE.yew, leaf: { ...FOLIAGE.yew.leaf, top: '#475d39', bot: '#64744d', veinC: '#66754b' } };
 

@@ -16,6 +16,7 @@ export class Dresser {
 }
 
 export async function trees(sf, engine) { const [{ buildTrees }, raw] = await Promise.all([code('trees'), load('trees.bin')]), data = await plant(Array.isArray(raw) ? raw.find(d => d.name === 'trees') : raw, sf.coarse, sf.groundAt); return buildTrees(engine, data, { groundAt: sf.groundAt, coarse: sf.coarse, paved: (x, z) => { let n = 0; for (let k = 0; k < 6; k++) { const q = sf.grid.kind(x + Math.cos(k * 1.047) * 0.8, z + Math.sin(k * 1.047) * 0.8); if (q === GROUND.WALK || q === GROUND.DRIVE) n++; } return n > 3; } }); }
+export async function bushes(sf, engine) { const [{ buildBushes }, raw] = await Promise.all([code('trees'), load('bushes.bin')]); return buildBushes(engine, raw, { coarse: sf.coarse }); }
 // What grows in each bed of the crooked block. Where bushes stand and how much soil shows was read off an overhead photograph, the colours off pictures taken in early summer.
 // bare: share of open soil. flowers: how often each colour comes up; every bush has one colour and neighbours tend to share it.
 const heads = (flowers, bare = 0.40, more = {}) => ({ flowers, bare, ...more }), BEDS = {

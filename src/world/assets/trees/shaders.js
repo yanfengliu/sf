@@ -211,6 +211,8 @@ export const BARK_S = DITHER + /* glsl */`out vec4 o; void main() { if (faded(dn
 export const IMP_V = /* glsl */`
 #ifdef SHADOW
 uniform float uFarS, uDeep, uMinR;
+#else
+uniform float uReach;
 #endif
 uniform float uPix; uniform vec4 uLod; uniform sampler2D tImp; ${DRAW_ID} ${ROWS} flat out uvec2 vCut;
 flat out vec4 vK; flat out vec4 vW3; flat out vec4 vF; flat out vec3 vV; flat out vec4 vGm; flat out vec2 vCs; flat out vec2 vHu; out vec3 vPt; flat out vec4 vF2; flat out vec4 vG2;
@@ -229,12 +231,12 @@ void main() {
 #ifdef SHADOW
   vec3 V = toLight(ctr); if (t >= 1.0 || G.y * sc.x < uMinR) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
 #else
-  vec3 V = normalize(uCam - ctr); if (t >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec3 V = normalize(uCam - ctr); float last = min((uReach - length(uCam - ctr)) / (uReach * 0.25), 1.0); if (t >= 1.0 || last <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
 #endif
 #ifdef SHADOW
   vF.w = d < uLod.z ? uDeep * G.y * sc.x : 0.0; // where the eye still sees real leaves, let the light in a little before the crown shades itself
 #else
-  vF.w = t <= 0.0 ? 1.0 : -max(0.001, t);
+  vF.w = t <= 0.0 ? max(last, 0.001) : -max(0.001, t);
 #endif
   vec3 vl = vec3(V.x * cs.x - V.z * cs.y, V.y, V.x * cs.y + V.z * cs.x); vl = normalize(vl * vec3(1.0, 1.0, 1.0)); vec3 vh = normalize(vec3(vl.x, max(vl.y, 0.0), vl.z));
   vec2 g = (hemi(vh) * 0.5 + 0.5) * ${(VIEWS - 1).toFixed(1)}, i = min(floor(g), vec2(${(VIEWS - 2).toFixed(1)})), f = g - i; vec3 w = f.x + f.y < 1.0 ? vec3(1.0 - f.x - f.y, f.x, f.y) : vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x); vec2 i0 = f.x + f.y < 1.0 ? i : i + 1.0, i1 = f.x + f.y < 1.0 ? i + vec2(1, 0) : i + vec2(1, 0), i2 = i + vec2(0, 1); if (f.x + f.y >= 1.0) { w = vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x); }

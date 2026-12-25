@@ -9,7 +9,7 @@
     "buildings": ["world/homes/**", "world/buildings.bin", "world/addresses.bin", "world/shops.bin", "world/letters.avif"],
     "freeways": ["world/freeways*"],
     "interiors": ["world/interiors*", "world/interiors/**", "world/rooms*", "world/rooms/**"],
-    "plants": ["world/trees.bin", "world/grown.bin"],
+    "plants": ["world/trees.bin", "world/grown.bin", "world/bushes.bin"],
     "things": ["world/things.bin", "world/nightlights.bin", "world/dress.bin", "world/headsigns.bin"],
     "people": ["world/folk/**"],
     "life": ["world/life*", "world/life/**"]
