@@ -26,7 +26,14 @@ vec3 skyRadiance(vec3 d) { vec3 c = textureLod(tSky, skyUV(d, uSun), 0.0).rgb * 
 vec3 aureole(vec3 d) { float a = degrees(acos(clamp(dot(d, uSun), -1.0, 1.0))); return uSunCol * vec3(0.96, 1.0, 1.06) * (9.0 * exp(-a / 0.55) + 0.9 * exp(-a / 2.2) + 0.10 * exp(-a / 7.0)) * smoothstep(-0.02, 0.01, d.y); } // scattered forward by haze and by the lens
 `;
 // Closed-form aerial perspective for low altitudes: exponential media integrated along the segment, sunlight constant.
+// The fog bank as whatever is drawn after it meets it (forward scene, FOGGY is set by the renderer): a colour = light of the fog in front of something this far away, a = what gets through. fogbank.js fills the two textures.
+export const FOGGED = /* glsl */`
+uniform sampler2D tFogA, tFogB;
+vec4 fogFront(float dist) { ivec2 q = min(ivec2(gl_FragCoord.xy) >> 1, textureSize(tFogA, 0) - 1); vec4 f = texelFetch(tFogA, q, 0); vec2 w = texelFetch(tFogB, q, 0).rg; float s = smoothstep(w.x - w.y, w.x + w.y, dist); return vec4(f.rgb * s, mix(1.0, f.a, s)); }
+`;
 export const AERIAL = /* glsl */`
+#ifdef FOGGY${'\n'}${FOGGED}
+#endif
 uniform vec4 uHazeR, uHazeM; uniform vec3 uHazeAmb, uHazeSun, uHazeDir; uniform vec4 uFogLayer;
 float optLen(float h0, float dy, float d, float H) { float a = h0 / H, k = dy * d / H; return exp(-max(a, -2.0)) * d * (abs(k) < 1e-3 ? 1.0 - 0.5 * k : (1.0 - exp(-k)) / k); }
 void aerial(vec3 cam, vec3 dir, float dist, out vec3 ins, out vec3 tr) {
@@ -35,6 +42,9 @@ void aerial(vec3 cam, vec3 dir, float dist, out vec3 ins, out vec3 tr) {
   float c = dot(dir, uHazeDir); const float g = 0.76; float pR = 3.0 / (16.0 * PI) * (1.0 + c * c), pM = 3.0 / (8.0 * PI) * (1.0 - g * g) / (2.0 + g * g) * (1.0 + c * c) / pow(1.0 + g * g - 2.0 * g * c, 1.5);
   vec3 src = (tauR * (pR * uHazeSun + uHazeAmb) + tauM * 0.92 * (pM * uHazeSun + uHazeAmb)) / max(tau, vec3(1e-7));
   ins = src * (1.0 - tr);
+#ifdef FOGGY
+  if (uFogLayer.x > 0.5) { vec4 f = fogFront(dist); ins = ins * f.a + f.rgb; tr *= f.a; }
+#endif
 }
 `;
 const half = (h) => { const s = h >> 15 ? -1 : 1, e = (h >> 10) & 31, f = h & 1023; return e === 0 ? s * f * 2 ** -24 : e === 31 ? 0 : s * (1 + f / 1024) * 2 ** (e - 15); };
@@ -68,7 +78,7 @@ export class Sky {
         o = vec4(l, 1.0); }`, u, { name: 'skyview' });
     this.CLOUDS = CLOUDS;
     this.pE = new Pass(SKY_SAMPLE + CLOUDS + `in vec2 vUv; out vec4 o; void main() { float az = vUv.x * 2.0 * PI, el = (vUv.y - 0.5) * PI; vec3 d = vec3(cos(el)*cos(az), sin(el), cos(el)*sin(az)); vec3 c = skyRadiance(vec3(d.x, max(d.y, 0.004), d.z)); if (d.y > 0.0) c = clouds(c, d); o = vec4(c, 1.0); }`, u, { name: 'env' });
-    this.sh = Array.from({ length: 9 }, () => new THREE.Vector3()); this.sunCol = u.uSunCol.value; this.plain = { uSun: u.uSun, uSunCol: { value: new THREE.Vector3() }, uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) } }; /* the same light without the gain, for whoever keeps light in a texture from one frame to the next */ this.haze = { uHazeR: { value: new THREE.Vector4() }, uHazeM: { value: new THREE.Vector4() }, uHazeAmb: { value: new THREE.Vector3() }, uHazeSun: { value: new THREE.Vector3() }, uHazeDir: { value: this.light }, uFogLayer: { value: new THREE.Vector4() } };
+    this.sh = Array.from({ length: 9 }, () => new THREE.Vector3()); this.sunCol = u.uSunCol.value; this.plain = { uSun: u.uSun, uSunCol: { value: new THREE.Vector3() }, uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) } }; /* the same light without the gain, for whoever keeps light in a texture from one frame to the next */ this.haze = { uHazeR: { value: new THREE.Vector4() }, uHazeM: { value: new THREE.Vector4() }, uHazeAmb: { value: new THREE.Vector3() }, uHazeSun: { value: new THREE.Vector3() }, uHazeDir: { value: this.light }, uFogLayer: { value: new THREE.Vector4() }, tFogA: { value: null }, tFogB: { value: null } };
   }
   setSun(v, moon = null) { if (this.sun.distanceToSquared(v) > 1e-10) { this.sun.copy(v); this.dirty = true; } if (moon && this.moon.dir.distanceToSquared(moon.dir) > 1e-10) { this.moon = moon; this.dirty = true; } }
   update() {

@@ -8,7 +8,11 @@ import { SEA } from './water.js';
 // Beyond 8 km everything sinks with the curve of the earth, by the same amount as the water in front of it (src/world/water.js).
 const material = () => gMaterial({ name: 'bay', uniforms: { ...naip }, vert: /* glsl */`in vec4 pos; in vec4 nrm;
   void main() { vec3 p = vec3(pos.x * 8.0 - 32768.0, pos.y / 20.0, pos.z * 8.0 - 32768.0); float r = max(distance(p.xz, uCam.xz) - 8000.0, 0.0); p.y -= r * r / 1.46e7; emit(p, p, normalize(nrm.xyz)); }`, frag: /* glsl */`${NAIP} ${CRAG}
-  void main() { vec3 n = normalize(vN), c = aerialPhotoG(vWorld.xz, dFdx(vWorld.xz), dFdy(vWorld.xz));
+  void main() { vec2 wx = dFdx(vWorld.xz), wy = dFdy(vWorld.xz); vec3 n = normalize(vN), c = earthy(aerialPhotoG(vWorld.xz, wx, wy)), V = normalize(uCam - vWorld);
+    // Towns: a pixel of the photo is the mean of roofs, streets and trees. From above they are told apart by their size; from across the water one looks at the crowns that stand before the houses, and little of the pale ground is seen.
+    float l = lum(c), town = smoothstep(0.075, 0.13, l) * smoothstep(0.55, 0.20, abs(c.r - c.b) / max(l, 0.01)) * smoothstep(0.30, 0.12, 1.0 - n.y), px = max(length(wx), length(wy)), crowns = mix(0.34, 0.80, smoothstep(0.30, 0.02, V.y)); vec2 p = vWorld.xz;
+    float a = vnoise(p / 23.0) * 0.6 + vnoise(p / 9.0 + 7.0) * 0.4, b = vnoise(p / 260.0 + 3.0), see = sat(1.5 - px / 14.0), leaf = mix(crowns, smoothstep(1.06 - crowns, 0.94 - crowns, a * 1.25 - 0.10), see) * (0.70 + 0.60 * b); vec3 roof = c * (0.80 + 0.55 * see * (vnoise(p / 14.0 + 40.0) - 0.5));
+    c = mix(c, mix(roof, vec3(0.040, 0.050, 0.026), sat(leaf)), town);
     float wet = 1.0 - smoothstep(0.2, 1.5, vWorld.y - ${SEA.toFixed(2)}), steep = 1.0 - n.y; c = mix(c, vec3(0.10, 0.092, 0.078), wet * 0.75); c = mix(c, vec3(0.20, 0.17, 0.13) * (0.8 + 0.4 * vnoise(vWorld.xz * 0.09 + vWorld.y * 0.21)), sat(steep * 2.6 - 0.75) * 0.6); // tide line, and bare rock where the bluffs are too steep for the photo to show
     writeG(c, n, 0.95, 0.0, 0.0, 0.0, 1.0); }` });
 

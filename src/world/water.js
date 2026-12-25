@@ -24,8 +24,8 @@ float chop(vec2 p, float r, vec2 m) { if (r > 2600.0) return 0.0; float gap = r 
 // For the pixels: what the wind has raised, and foam.
 export const RUFFLE = /* glsl */`uniform sampler2D tS0, tS1, tS2, tS3; uniform vec2 uGust; const vec2 W = ${W}; ${LAY}
 // Gusts darken and roughen long patches; between them the water lies smoother and lighter. Both drift with the wind.
-float gusty(vec2 p, inout vec4 m) { vec2 q = vec2(dot(p, W), dot(p, vec2(-W.y, W.x))) - uGust; float g0 = vnoise(q * vec2(0.0011, 0.0034)), g1 = vnoise(q * vec2(0.0052, 0.0170) + 31.0), g2 = vnoise(q * vec2(0.021, 0.060) + 77.0), gust = g0 * 0.5 + g1 * 0.32 + g2 * 0.18, lane = smoothstep(0.60, 0.74, vnoise(q * vec2(0.0017, 0.0105) + 13.0) * 0.72 + g1 * 0.28);
-  m *= vec4(0.86 + 0.3 * gust, 0.62 + 0.76 * gust, 0.42 + 1.16 * gust, 0.40 + 1.2 * gust); m.yzw *= 1.0 - lane * vec3(0.30, 0.55, 0.62); return gust; }
+float gusty(vec2 p, inout vec4 m) { vec2 q = vec2(dot(p, W), dot(p, vec2(-W.y, W.x))) - uGust; float g0 = vnoise(q * vec2(0.0011, 0.0034)), g1 = vnoise(q * vec2(0.0052, 0.0170) + 31.0), g2 = vnoise(q * vec2(0.021, 0.060) + 77.0), gust = g0 * 0.5 + g1 * 0.32 + g2 * 0.18, lane = smoothstep(0.50, 0.86, vnoise(q * vec2(0.0017, 0.0105) + 13.0) * 0.72 + g1 * 0.28);
+  m *= vec4(0.86 + 0.3 * gust, 0.62 + 0.76 * gust, 0.42 + 1.16 * gust, 0.40 + 1.2 * gust); m.yzw *= 1.0 - lane * vec3(0.20, 0.36, 0.40); return gust; }
 // Slope (xy), and the spread of slopes that this pixel cannot show (z)
 vec3 ruffle(vec2 p, vec2 w, float dist, vec4 m) {
   vec4 a = texture(tS0, p / ${S[0]}) * w.x + texture(tS0, p / ${S[0]} + SHIFT) * w.y, b = texture(tS1, p / ${S[1]}), c = texture(tS2, p / ${S[2]}), d = texture(tS3, p / ${S[3]}); a.z = texture(tS0, p / ${S[0]}).z * w.x * w.x + texture(tS0, p / ${S[0]} + SHIFT).z * w.y * w.y;
@@ -34,8 +34,8 @@ vec3 ruffle(vec2 p, vec2 w, float dist, vec4 m) {
 float ridge(vec2 p) { return 1.0 - abs(vnoise(p) * 2.0 - 1.0); }
 // Crests that the wind breaks far from any shore
 uniform sampler2D tFoam; float horses(vec2 p, vec2 w, float gust) { return (texture(tFoam, p / ${S[0]}).r * w.x * step(w.y, w.x) + texture(tFoam, p / ${S[0]} + SHIFT).r * w.y * step(w.x, w.y)) * smoothstep(0.50, 0.74, gust); }
-// The colour that comes back up out of deep water, greener where the rivers' mud drifts
-vec3 deep(vec2 p) { return mix(vec3(0.0105, 0.0330, 0.0345), vec3(0.0230, 0.0500, 0.0410), vnoise(p * 0.00062 + 3.0) * 0.6 + vnoise(p * 0.0021 + 8.0) * 0.4); }
+// The colour that comes back up out of deep water. The bay is shallow and carries the rivers' mud: a pale grey green, clearer and bluer only out in the Golden Gate, where the ocean comes in. Measured in five photographs.
+vec3 deep(vec2 p) { float mud = vnoise(p * 0.00062 + 3.0) * 0.6 + vnoise(p * 0.0021 + 8.0) * 0.4, sea = smoothstep(-2600.0, -8400.0, p.x); return mix(mix(vec3(0.038, 0.068, 0.062), vec3(0.066, 0.092, 0.074), mud), mix(vec3(0.014, 0.040, 0.044), vec3(0.026, 0.056, 0.052), mud), sea); }
 // Foam is a net of threads around holes, not a stripe of white. f: how much there is; far: how little of the net this pixel can show.
 float foamy(vec2 p, float f, float far) { float avg = smoothstep(0.22, 1.10, f); /* the share the net below covers, measured */ if (f < 0.02) return 0.0; if (far > 0.99) return avg; vec2 q = p + (vec2(vnoise(p * 0.8), vnoise(p * 0.8 + 40.0)) - 0.5) * 1.5; float n = ridge(q * 1.3) * 0.40 + ridge(q * 3.1 + 9.0) * 0.34 + ridge(q * 7.7 + 21.0) * 0.26; if (far < 0.12) n += (ridge(q * 21.0 + 5.0) - 0.5) * 0.16 * (1.0 - far / 0.12); return mix(smoothstep(1.02 - 0.72 * f, 1.24 - 0.72 * f, n), avg, far); }
 `;

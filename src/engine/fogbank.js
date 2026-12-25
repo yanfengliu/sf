@@ -1,0 +1,89 @@
+// The fog of San Francisco: a low layer of cloud, some two hundred metres thick, that lies over the ocean, comes through the Golden Gate as a tongue and dries up over the land.
+// ../../tools/bake/fog.mjs has worked out how long the way from the open ocean is to every spot; here the hour says how far the fog has got. So the front needs no drawing: it flows round the headlands by itself, and moves with the clock.
+// One pass at half the resolution walks along every line of sight that touches the layer and gathers light, a second one lays the result over the picture, minding the edges of whatever stands in front. Whoever looks elsewhere pays for a single look-up.
+import * as THREE from 'three';
+import { Pass, compiled, rt } from './common.js';
+import { VIEW } from './renderer.js';
+import { AERIAL, SKY_SAMPLE } from './sky.js';
+import { frame } from './materials.js';
+import { FIELD, fogU } from './fogfield.js';
+
+const TOP = 330, STEPS = 44, REACH = [[0, 2900], [4, 3100], [7, 2500], [10, 1900], [12, 1450], [14.5, 1200], [16.5, 1500], [18, 2100], [20.5, 2700], [24, 2900]]; // metres of way behind the open ocean by the hour of a June day
+const CLOUD = /* glsl */`
+// How thick the fog is at a place, 0 to 1.45: soft above, torn into wisps at the front.
+float puffs(vec3 p, float t) { vec2 q = p.xz + p.y * vec2(1.3, 0.7) + uMove.zw * 1.7; return mix(fogNoise(q, 340.0, t), fogNoise(q.yx + uMove.xy * 0.6, 97.0, t), 0.3); }
+float fogThick(vec3 p, float t) { vec3 l = fogLayer(p.xz, t); if (l.z <= 0.0 || p.y > l.x + 8.0) return 0.0;
+  float c = puffs(p, t), edge = fogEdge(l.z); return smoothstep(0.0, 34.0 + 26.0 * (1.0 - edge), l.x - (c - 0.35) * mix(62.0, 44.0, edge) - p.y) * smoothstep(-16.0, 16.0, p.y - l.y) * edge * (0.55 + 0.9 * c); }
+`;
+const MARCH = VIEW + SKY_SAMPLE + AERIAL + FIELD + CLOUD + /* glsl */`
+uniform float uNight;
+in vec2 vUv; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1; // the light of the fog and what gets through it; how far away it is and how deep
+void main() {
+  o1 = vec4(1e5, 1.0, 0.0, 0.0); ivec2 full = ivec2(gl_FragCoord.xy) * 2; float d = texelFetch(tDepth, min(full, textureSize(tDepth, 0) - 1), 0).r; vec2 uv = (vec2(full) + 0.5) / uRes; vec3 ray = rayAt(uv); float rl = length(ray), far = d <= 0.0 ? 60000.0 : min(linZ(d) * rl, 60000.0); vec3 dir = ray / rl; o = vec4(0.0, 0.0, 0.0, 1.0);
+  // the stretch of the line of sight between the sea and the highest fog
+  float t = 0.0, end = far; if (uCam.y > ${TOP}.0) { if (dir.y >= -1e-4) return; t = (${TOP}.0 - uCam.y) / dir.y; } else if (dir.y > 1e-4) end = min(end, (${TOP}.0 - uCam.y) / dir.y); if (t >= end) return;
+  float tr = 1.0, at = 0.0, sq = 0.0, sum = 0.0, n = ign(gl_FragCoord.xy, uFrame);
+  for (int i = 0; i < ${STEPS}; i++) {
+    vec3 p = uCam + dir * t; vec2 w = fogWay(p.xz); float dt;
+    if (w.y > 260.0) dt = w.y - 200.0; else {
+      vec3 l = fogLayer(p.xz, t); float gap = p.y - l.x - 26.0;
+      if (gap > 0.0) dt = max(max(14.0, 0.012 * t), 0.75 * gap / (abs(dir.y) + 0.10)); else {
+        /* thin fog in long steps, dense fog in short ones */ dt = 24.0 + 0.012 * t; float q = fogThick(uCam + dir * (t + dt * n), t); dt = clamp(0.42 / max(q * uFog.z, 1e-5), dt, max(dt, min(110.0 + 0.012 * t, 30.0 / max(abs(dir.y), 0.02)))); if (q > 0.0) { float a = (1.0 - exp(-q * uFog.z * min(dt, end - t))); sum += tr * a; float m = t + dt * n; at += tr * a * m; sq += tr * a * m * m; tr *= 1.0 - a; if (tr < 0.015) { tr = 0.0; break; } }
+      }
+    }
+    t += dt; if (t > end) break;
+  }
+  if (sum < 0.002) return; at /= sum; o1.rg = vec2(at, max(1.8 * sqrt(max(sq / sum - at * at, 0.0)), 6.0)); vec3 P = uCam + dir * at, L = uSun; vec2 g = normalize(L.xz + 1e-5); float e = 110.0;
+  // lit like a white, slightly rough blanket: by its slope, by what of it rises towards the sun, darker the deeper one looks into it
+  vec3 l0 = fogLayer(P.xz, at); vec3 F = vec3(P.x, l0.x, P.z); float n0 = puffs(F, at), hx = fogLayer(P.xz + vec2(e, 0.0), at).x - l0.x + (puffs(F + vec3(14.0, 0.0, 0.0), at) - n0) * 105.0, hz = fogLayer(P.xz + vec2(0.0, e), at).x - l0.x + (puffs(F + vec3(0.0, 0.0, 14.0), at) - n0) * 105.0, hs = fogLayer(P.xz + g * 260.0, at).x, low = max(l0.x - P.y, 0.0);
+  vec3 N = normalize(vec3(-hx, e * 0.5, -hz)); float up = max(L.y, 0.02), lit = sat((dot(N, L) + 0.18) / 1.18) * exp(-max(hs - P.y - 260.0 * up / max(length(L.xz), 0.05), 0.0) / 60.0) * exp(-low / 95.0), c = dot(dir, L);
+  vec3 sky = uHazeAmb / 0.19; sky = mix(vec3(lum(sky)), sky, 0.5) /* light that has bounced about inside a cloud has lost the blue of the sky */; sky *= mix(vec3(1.0), vec3(0.27, 0.225, 0.18), uNight); /* at night only the city below lights it */ vec3 rad = uSunCol * (0.215 * lit + 0.035 * pow(sat(c), 6.0) * (0.3 + tr)) + sky * mix(0.42, 0.95, exp(-low / 120.0));
+  vec3 ins, ta; aerial(uCam, dir, at, ins, ta); o = vec4((rad * ta + ins) * (1.0 - tr), tr);
+}`;
+const OVER = VIEW + /* glsl */`
+in vec2 vUv; uniform sampler2D tFog; out vec4 o;
+float zAt(ivec2 q) { float d = texelFetch(tDepth, min(q, textureSize(tDepth, 0) - 1), 0).r; return d <= 0.0 ? 60000.0 : min(linZ(d), 60000.0); }
+void main() {
+  ivec2 me = ivec2(gl_FragCoord.xy), m = textureSize(tFog, 0) - 1; vec2 f = vec2(me) * 0.5; ivec2 b = ivec2(floor(f)); vec2 w = f - vec2(b); float Z = zAt(me); vec4 s = vec4(0.0); float sum = 0.0;
+  for (int k = 0; k < 4; k++) { ivec2 q = b + ivec2(k & 1, k >> 1); float a = ((k & 1) == 0 ? 1.0 - w.x : w.x) * (k < 2 ? 1.0 - w.y : w.y); a = (a + 0.002) / (0.02 + abs(zAt(q * 2) - Z) / Z); s += texelFetch(tFog, clamp(q, ivec2(0), m), 0) * a; sum += a; }
+  o = s / sum; if (o.a > 0.9995) discard;
+}`;
+
+// A picture of clouds without seams, 256 x 256.
+function drift() {
+  const N = 256, v = new Float32Array(N * N); let seed = 7; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647; let amp = 1;
+  for (let c = 4; c <= 128; c *= 2) {
+    const g = Float32Array.from({ length: c * c }, R), s = N / c, q = (p, r) => g[(r % c) * c + p % c];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const fx = x / s, fy = y / s, i = Math.floor(fx), k = Math.floor(fy), u = fx - i, w = fy - k, a = u * u * (3 - 2 * u), b = w * w * (3 - 2 * w); v[y * N + x] += amp * ((q(i, k) * (1 - a) + q(i + 1, k) * a) * (1 - b) + (q(i, k + 1) * (1 - a) + q(i + 1, k + 1) * a) * b); }
+    amp *= 0.52;
+  }
+  let lo = 1e9, hi = -1e9; for (const q of v) { lo = Math.min(lo, q); hi = Math.max(hi, q); }
+  const t = new THREE.DataTexture(Uint8Array.from(v, q => (q - lo) / (hi - lo) * 255), N, N, THREE.RedFormat); return Object.assign(t, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, unpackAlignment: 1, needsUpdate: true });
+}
+
+export class FogBank {
+  constructor(engine, field) {
+    this.e = engine; const { W, H, x0, z0, res } = this.field = field; this.way = field.data.way.array; this.bytes = new Uint8Array(W * H * 2);
+    this.map = Object.assign(new THREE.DataTexture(this.bytes, W, H, THREE.RGFormat), { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, unpackAlignment: 1 });
+    this.u = fogU; fogU.tWay.value = this.map; fogU.tDrift.value = drift(); fogU.uWay.value.set(x0, z0, 1 / (W * res), 1 / (H * res));
+    this.march = new Pass(MARCH, { ...engine.view, ...engine.skyU, ...engine.sky.haze, ...this.u, uNight: frame.uNight }, { name: 'fog bank' });
+    this.over = new Pass(OVER, { ...engine.view, tFog: { value: null } }, { name: 'fog bank over', blending: THREE.CustomBlending }); Object.assign(this.over.material, { blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+    this.at = null;
+  }
+  // Where fog can be at all with the front at this place: the distance to it lets the lines of sight leap over everything else.
+  let(reach) {
+    if (this.at !== null && Math.abs(this.at - reach) < 40) return; this.at = reach; const { W, H, res } = this.field, N = W * H, d = new Float32Array(N), most = (reach + 560) / 50; for (let i = 0; i < N; i++) d[i] = this.way[i] <= most ? 0 : 1e6;
+    const go = (i, j, l) => { if (d[j] + l < d[i]) d[i] = d[j] + l; }, S = Math.SQRT2;
+    for (let k = 0; k < H; k++) for (let i = 0; i < W; i++) { const o = k * W + i; if (i) go(o, o - 1, 1); if (k) { go(o, o - W, 1); if (i) go(o, o - W - 1, S); if (i < W - 1) go(o, o - W + 1, S); } }
+    for (let k = H - 1; k >= 0; k--) for (let i = W - 1; i >= 0; i--) { const o = k * W + i; if (i < W - 1) go(o, o + 1, 1); if (k < H - 1) { go(o, o + W, 1); if (i) go(o, o + W - 1, S); if (i < W - 1) go(o, o + W + 1, S); } }
+    for (let i = 0; i < N; i++) { this.bytes[i * 2] = this.way[i]; this.bytes[i * 2 + 1] = Math.min(255, Math.max(0, (d[i] - 1.5) * res * 0.92 / 50)); } this.map.needsUpdate = true; this.u.uFog.value.x = reach;
+  }
+  clock(hour) { const i = Math.max(1, REACH.findIndex(q => q[0] >= hour)), [h0, a] = REACH[i - 1], [h1, b] = REACH[i]; this.let(a + (b - a) * (hour - h0) / (h1 - h0)); }
+  // Its shaders come after the first picture; then it draws in within a few seconds.
+  open(now = false) { return compiled(this.e.r, this.march, this.over).then(() => { this.amount = now ? 1 : 0; this.e.fog = this; }); }
+  size(w, h) { const a = Math.ceil(w / 2), b = Math.ceil(h / 2); if (this.out?.width === a && this.out.height === b) return; this.out?.dispose(); this.out = rt(a, b, { filter: THREE.NearestFilter, count: 2 }); const h2 = this.e.sky.haze; h2.tFogA.value = this.out.textures[0]; h2.tFogB.value = this.out.textures[1]; }
+  render(r, to) {
+    const flag = this.e.sky.haze.uFogLayer.value; flag.x = 0; if (this.at === null || this.off) return; flag.x = 1; this.size(to.width, to.height); const t = frame.uTime.value; this.amount = Math.min(1, this.amount + Math.max(0, t - frame.uPrevTime.value) / 6); this.u.uFog.value.z = 0.017 * this.amount * this.amount; this.u.uMove.value.set(-4.6 * t, 1.5 * t, -7.4 * t, 0.9 * t);
+    this.march.render(r, this.out); this.over.uniforms.tFog.value = this.out.texture; this.over.render(r, to);
+  }
+}

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { COMMON, GAIN, compiled } from './common.js';
 import { VIEW } from './renderer.js';
-import { LUX } from './sky.js';
+import { FOGGED, LUX } from './sky.js';
 import { frame } from './materials.js';
 import { STARS } from './stars.table.js';
 
@@ -32,14 +32,22 @@ void main() {
   float shake = 1.0 + min(0.045 * air, 0.40) * (sin(uTime * 17.3 + s) * 0.6 + sin(uTime * 29.1 + s * 1.7) * 0.4); // stars twinkle, the more the lower they stand
   vQ = position * 3.0; vC = aTone * aStar.w * shake * pow(vec3(10.0), -0.4 * vec3(0.18, 0.24, 0.40) * air) / (px * px * 6.2832 * 0.42); p.xy += position * 3.0 * 2.0 / uRes * p.w; gl_Position = p;
 }`;
-const FRAG = /* glsl */`in vec2 vQ; flat in vec3 vC; out vec4 o; void main() { if (texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > 0.0) discard; o = vec4(vC * uGain * exp(-dot(vQ, vQ) / 0.84), 0.0); }`;
+const FRAG = /* glsl */`
+#ifdef FOGGY
+uniform vec4 uFogLayer; ${FOGGED}
+#endif
+in vec2 vQ; flat in vec3 vC; out vec4 o; void main() { if (texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > 0.0) discard; o = vec4(vC * uGain * exp(-dot(vQ, vQ) / 0.84), 0.0);
+#ifdef FOGGY
+  if (uFogLayer.x > 0.5) o *= fogFront(1e6).a;
+#endif
+}`;
 
 export class Stars {
   constructor(engine) {
     this.engine = engine; const b = Uint8Array.from(atob(STARS), c => c.charCodeAt(0)), n = this.n = b.length / 6, star = this.star = new Float32Array((n + 4) * 4), tone = new Float32Array((n + 4) * 3), v = new DataView(b.buffer);
     for (let i = 0; i < n; i++) { const a = v.getUint16(i * 6, true) / 65536 * 2 * Math.PI, d = (v.getUint16(i * 6 + 2, true) / 65535 - 0.5) * Math.PI; star.set([Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d), this.light(b[i * 6 + 4] / 40 - 1.5)], i * 4); tone.set(toneOf(b[i * 6 + 5] / 100 - 0.4), i * 3); } planets(9675).forEach((p, i) => tone.set(toneOf(p[4]), (n + i) * 3));
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); this.at = new THREE.InstancedBufferAttribute(star, 4); g.setAttribute('aStar', this.at); g.setAttribute('aTone', new THREE.InstancedBufferAttribute(tone, 3)); g.instanceCount = n + 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
-    const m = this.mesh = new THREE.Mesh(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'stars', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, uniforms: { ...engine.view, uGain: frame.uGain, uTime: frame.uTime, uSkyTurn: { value: new THREE.Matrix3() } }, vertexShader: VERT, fragmentShader: COMMON + VIEW + GAIN + FRAG })); m.name = 'stars'; m.frustumCulled = false; m.renderOrder = -1; m.matrixAutoUpdate = false; m.visible = false; engine.forward.add(m); this.ready = false;
+    const m = this.mesh = new THREE.Mesh(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'stars', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, uniforms: { ...engine.view, ...engine.sky.haze, uGain: frame.uGain, uTime: frame.uTime, uSkyTurn: { value: new THREE.Matrix3() } }, vertexShader: VERT, fragmentShader: COMMON + VIEW + GAIN + FRAG })); m.name = 'stars'; m.frustumCulled = false; m.renderOrder = -1; m.matrixAutoUpdate = false; m.visible = false; engine.forward.add(m); this.ready = false;
   }
   light(mag) { return 2.54e-6 * 10 ** (-0.4 * mag) * LUX; } // lux at the top of the air
   async build() { await compiled(this.engine.r, this.mesh.material); this.ready = true; return this; }

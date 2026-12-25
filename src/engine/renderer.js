@@ -4,6 +4,7 @@ import { Sky, SKY_SAMPLE, AERIAL, LUX } from './sky.js';
 import { Shadows, SHADOW } from './shadows.js';
 import { frame } from './materials.js';
 import { SEALIGHT } from './sea.js';
+import { FIELD, fogU } from './fogfield.js';
 import { Columns } from './columns.js';
 import { Afar } from './afar.js';
 
@@ -37,7 +38,7 @@ export class Engine {
     r.capabilities.getMaxAnisotropy(); // the answer is kept; asked later, it would wait for everything the card has been given by then
     r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.sortObjects = false; r.info.autoReset = false;
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.12, 90000); this.opaque = new THREE.Scene(); this.casters = new THREE.Scene(); this.forward = new THREE.Scene(); this.water = new THREE.Scene();
-    this.scenes = [this.opaque, this.casters, this.forward, this.water]; for (const s of this.scenes) s.matrixWorldAutoUpdate = false; // what moves writes its own matrixWorld; everything else is placed once, see settle()
+    { const add = this.forward.add; this.forward.add = (...list) => { for (const o of list) o.traverse(({ material: m }) => { if (m?.isRawShaderMaterial && m.fragmentShader.includes('FOGGY')) (m.defines ??= {}).FOGGY = ''; }); return add.apply(this.forward, list); }; } /* what is drawn after the fog bank fades in it by itself */ this.scenes = [this.opaque, this.casters, this.forward, this.water]; for (const s of this.scenes) s.matrixWorldAutoUpdate = false; // what moves writes its own matrixWorld; everything else is placed once, see settle()
     this.sky = new Sky(r); this.shadows = new Shadows(r, shadowSize, (this.afar = new Afar(this)).u); this.frameNo = 0; this.scale = 1; this.jitter = true; this.first = true; this.debug = 0;
     const v = this.view = { tDepth: { value: null }, uProj: { value: new THREE.Vector4() }, uDz: { value: new THREE.Vector2() }, uCamRot: { value: new THREE.Matrix3() }, uCam: frame.uCam, uRes: { value: new THREE.Vector2() }, uFrame: { value: 0 } };
     this.g = { tG: { value: null } }; const S = this.sky, sk = { tSky: S.u.tSky, uSun: S.u.uSun, uSunCol: S.u.uSunCol, uSunE: S.u.uSunE, uTime: S.u.uTime, uCloud: S.u.uCloud, uCloudAt: S.u.uCloudAt }; this.skyU = sk; this.plain = S.plain;
@@ -119,7 +120,7 @@ export class Engine {
       in vec2 vUv; out vec4 o; uniform sampler2D tEnv; uniform vec3 uGroundCol, uSunDir; uniform float uDebug; uniform vec4 uLeaf, uCrown, uMoon; // living plants: saturation, then red, green, blue. uCrown: share of a leaf's colour that is shine on its surface, strength of that shine, how open crowns are, how open low plants are
       vec3 envAt(vec3 d, float rough) { float el = asin(clamp(d.y, -1.0, 1.0)); return textureLod(tEnv, vec2(atan(d.z, d.x) / (2.0 * PI), el / PI + 0.5), rough * 7.0).rgb; }
       ${AO_AT}
-      ${SEALIGHT}
+      ${SEALIGHT}${FIELD}
       vec3 fr(vec3 f0, float c) { return f0 + (1.0 - f0) * pow(1.0 - c, 5.0); }
       vec2 envBrdf(float r, float nv) { vec4 q = r * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; return vec2(-1.04, 1.04) * a + q.zw; }
       float ggx(vec3 N, vec3 V, vec3 L, float r) { vec3 H = normalize(V + L); float a = max(r * r, 0.0016), nh = sat(dot(N, H)), nl = sat(dot(N, L)), nv = abs(dot(N, V)) + 1e-4, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0, k = 0.5 * a; return a2 / (PI * d * d) * nl * 0.25 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k)); }
@@ -162,7 +163,7 @@ export class Engine {
         float Z = linZ(d); vec3 wp = uCam + ray * Z; vec4 A = gA(Q), B = gB(Q), C = gC(Q); vec3 alb = A.rgb * A.rgb, N = octDec(B.xy), V = -dir, L = uSun; float rough = clamp(B.z, 0.03, 1.0), metal = B.w, aux = C.z;
         if (uDebug > 8.5) { o = vec4(flag == 5 && wp.x > -200.0 && wp.x < 340.0 && wp.z > -330.0 && wp.z < 190.0 ? 1.0 : 0.0, 0.2, 0.2, 1.0); return; }
       #if PART == 1
-        float n0 = ign(gl_FragCoord.xy, uFrame), far = Z * rl, lit = L.y > -0.01 ? sunShadow(wp + vec3(0.0, 0.35, 0.0) /* the last film of water on a beach lies partly below the facets of the sand */, vec3(0.0, 1.0, 0.0), L, n0) : 0.0; vec3 w = seaLight(wp, V, N, B.z * 0.5, aux, alb, lit, Z, n0, B.w), i0, t0; aerial(uCam, dir, far, i0, t0); w = w * t0 + i0; if (uDebug > 0.5) w = uDebug < 1.5 ? alb * 8.0 : uDebug < 2.5 ? N * 0.5 + 0.5 : uDebug < 4.5 ? vec3(lit) : uDebug < 5.5 ? vec3(B.z) : vec3(aux); o = vec4(max(w, vec3(0.0)), 0.0);
+        float n0 = ign(gl_FragCoord.xy, uFrame), far = Z * rl, lit = L.y > -0.01 ? sunShadow(wp + vec3(0.0, 0.35, 0.0) /* the last film of water on a beach lies partly below the facets of the sand */, vec3(0.0, 1.0, 0.0), L, n0) * fogSun(wp, L, far) : 0.0; vec3 w = seaLight(wp, V, N, B.z * 0.5, aux, alb, lit, Z, n0, B.w), i0, t0; aerial(uCam, dir, far, i0, t0); w = w * t0 + i0; if (uDebug > 0.5) w = uDebug < 1.5 ? alb * 8.0 : uDebug < 2.5 ? N * 0.5 + 0.5 : uDebug < 4.5 ? vec3(lit) : uDebug < 5.5 ? vec3(B.z) : vec3(aux); o = vec4(max(w, vec3(0.0)), 0.0);
       }
       #else
         float ns = ign(gl_FragCoord.xy, uFrame), dist = Z * rl, ao = aoAt(Z), cav = C.w; bool room = flag == 10; if (room) { aux *= mix(1.0, ao, 0.85); flag = 0; } float many = leaf ? metal : 0.0; if (leaf) { metal = 0.0; float gr = lum(alb); alb = max(mix(vec3(gr), alb, uLeaf.x), vec3(0.0)) * vec3(uLeaf.y, uLeaf.z, uLeaf.w); alb = max(alb - uCrown.x, alb * 0.3); } // the body of a leaf is deep green; the grey that dilutes it is sky on its waxy surface, added below
@@ -178,8 +179,11 @@ export class Engine {
           // Shadow maps skip whatever stands within two texels of a leaf. In a far cascade that is most of its own crown's shade, so give back the share a medium of this density would cast; none when looking down the sunbeam.
           sun /= 1.0 + 3.0 * sqrt(1.0 - max(dot(V, L), 0.0)) * (1.0 - exp(-dens * (1.95 * tx + 0.004)));
           float mu = dot(V, L); if (many > 0.1) sun *= (many < 0.6 ? 0.88 : 1.00) + many * mu * (0.34 * mu - 0.50); // photographs of shoots keep fewer leaf angles than the shoots themselves: measured against the full model
-          float f = mix(sat(nl), 0.28 + 0.28 * nl, many), b = mix(sat(-nl), 0.33 - 0.33 * nl, many), fw = pow(sat(dot(dir, L)), 6.0); open = min(ao * cav * uCrown.z / (1.0 + 0.3 * (1.0 - exp(-max(dist - 12.0, 0.0) / 40.0))), 1.35); vec3 tc = alb * vec3(1.9, 2.2, 1.2) * aux, dim = mix(vec3(0.70, 1.06, 0.52), vec3(1.0), sat(open)); // dim: what reaches the inside of a crown has passed through leaves
-          c = dif * (sun * f / PI + (E * vis + bounce) * open * dim) + tc * (sun * b * (1.0 + 1.3 * fw) / PI + skyIrr(-N) * vis * open * 0.6) + alb * vec3(0.95, 1.0, 0.5) * uSunCol * max(L.y, 0.0) * 0.028 * sqrt(open); // last term: sunlight scattered from leaf to leaf inside the crown
+          float f = mix(sat(nl), 0.28 + 0.28 * nl, many), b = mix(sat(-nl), 0.33 - 0.33 * nl, many), fw = pow(sat(dot(dir, L)), 6.0); open = min(ao * cav * uCrown.z / (1.0 + 0.3 * (1.0 - exp(-max(dist - 12.0, 0.0) / 40.0))), 1.35);
+          // Crowns, not lawns: measured against eight photographs of sunlit street trees they were twice too bright and their insides far too green. The gaps between the shoots let little sun in, and what is dark in there is nearly grey.
+          float crown = step(0.001, dens); alb = mix(alb, max(mix(vec3(lum(alb)), alb, 0.85), vec3(0.0)) * vec3(0.78, 0.71, 0.71), crown); dif = alb; sun *= mix(1.0, smoothstep(0.10, 0.85, open), 0.55 * crown); open = pow(open, 1.0 + 0.4 * crown);
+          vec3 tc = alb * vec3(1.9, 2.2, 1.2) * aux * (1.0 - 0.4 * crown), dim = mix(mix(vec3(0.70, 1.06, 0.52), vec3(1.0), 0.65 * crown), vec3(1.0), sat(open)); // dim: what reaches the inside of a crown has passed through leaves
+          c = dif * (sun * f / PI + (E * vis + bounce) * open * dim) + tc * (sun * b * (1.0 + 1.3 * fw) / PI + skyIrr(-N) * vis * open * 0.6) + alb * vec3(0.95, 1.0, 0.5) * uSunCol * max(L.y, 0.0) * (0.028 - 0.018 * crown) * sqrt(open); // last term: sunlight scattered from leaf to leaf inside the crown
         } else if (leaf) { // thin leaves: light through the blade, warmer and more saturated than what reflects
           float wrap = sat((nl + 0.35) / 1.35), thru = sat(-nl * 0.75 + 0.35); float fw = pow(sat(dot(dir, L)), 5.0); vec3 tc = alb * vec3(1.9, 2.2, 1.2) * aux; open = min(aoT * uCrown.w, 1.35);
           amb = (E * vis + bounce) * open * mix(vec3(0.70, 1.06, 0.52), vec3(1.0), sat(open)); c = dif * (sun * wrap / PI + amb) + tc * (sun * (thru * 0.55 + fw * 0.9) / PI + skyIrr(-N) * vis * open * 0.55);
@@ -197,7 +201,7 @@ export class Engine {
         } else if (cloth) { // loose fibres: a soft edge to the light, and a pale bloom where the surface turns away from the eye
           float z = 1.0 - sat(dot(N, V)), fz = z * z * z * smoothstep(0.45, 0.8, rough); c = dif * (sun * sat((nl + 0.06) / 1.06) / PI + amb) + sqrt(alb) * fz * (sun * 0.40 * sat(nl * 0.7 + 0.3) / PI + amb * 0.20);
         } else if (flag == 2) c = dif * (sun * sat(nl) / PI * aux + amb * 0.9); else c = dif * (sun * sat(nl) / PI + amb);
-        float nv = sat(dot(N, V)); vec3 R = reflect(dir, N); R.y = max(R.y, -0.98); vec2 eb = envBrdf(rough, nv); float glossy = cloth ? mix(1.0, 0.30, smoothstep(0.5, 0.85, rough)) : 1.0; vec3 sp = (f0 * eb.x + (flag == 3 ? 0.0 : eb.y)) * glossy;
+        float nv = sat(dot(N, V)); vec3 R = reflect(dir, N); R.y = max(R.y, -0.98); vec2 eb = envBrdf(rough, nv); float glossy = cloth ? mix(1.0, 0.30, smoothstep(0.5, 0.85, rough)) : 1.0; vec3 sp = (f0 * eb.x + (flag == 3 ? 0.0 : eb.y)) * glossy; if (flag == 2) { float f1 = 0.04 + 0.96 * pow(1.0 - nv, 5.0); vec3 g = vec3(3.0 * f1 / (1.0 + 2.0 * f1)); /* three faces of glass on average: old single panes have two, new ones four. Straight on 11 percent, half at 75 degrees; what is mirrored does not come through */ sp = mix(g, sp, metal); c *= 1.0 - g * (1.0 - metal); }
         vec4 rf = vec4(0.0); if (!flesh && (flag == 2 || flag == 3 || (flag == 0 && rough < 0.2))) rf = mirror(wp, N, R, 170.0, ns); float so = sat(pow(nv + aoT, exp2(-16.0 * rough - 1.0)) - 1.0 + aoT);
         vec3 er = envAt(normalize(vec3(R.x, abs(R.y) * 0.85 + 0.02, R.z)), rough); er = mix(er, (uGroundCol * 1.1) * (uSunCol * max(L.y, 0.0) * 0.6 + uSH[0] * 0.886) / PI, sat(0.5 - R.y * 2.2) * 0.85) * mix(vis, 1.0, 0.15);
         float opp = canyon.w > 0.0 ? smoothstep(canyon.w * 1.25 + 0.02, canyon.w * 0.55, max(R.y, 0.0) / max(length(R.xz), 1e-3)) : 0.0; er = mix(er, canyon.rgb, opp * 0.85);
@@ -211,7 +215,7 @@ export class Engine {
         o = vec4(max(c, vec3(0.0)), 0.0); // the fourth number belongs to the lamps drawn on top: their light over their distance, see columns.js
       }
       #endif
-      #endif`, U = { ...this.view, ...this.g, ...this.skyU, ...this.sky.haze, ...this.shadows.uniforms, ...this.ambient, ...h.uniforms, tAO: { value: null }, tPrev: { value: null }, uPrevOn: { value: 0 }, tStand: { value: null }, tReach: { value: null }, uStand: { value: 0 }, uFit: { value: new THREE.Vector2(1, 1) }, tEnv: { value: this.sky.env.texture }, uDebug: { value: 0 }, uLeaf: this.leaf, uCrown: this.crown, uGain: frame.uGain, uSunDir: frame.uSunDir, uMoon: { value: new THREE.Vector4(0, -1, 0, 0) }, uShift: this.shift }, parts = ['sky', 'water', 'people', 'solid'].map((n, i) => new Pass(code(i), U, { name: 'light-' + n }));
+      #endif`, U = { ...this.view, ...this.g, ...this.skyU, ...this.sky.haze, ...fogU, ...this.shadows.uniforms, ...this.ambient, ...h.uniforms, tAO: { value: null }, tPrev: { value: null }, uPrevOn: { value: 0 }, tStand: { value: null }, tReach: { value: null }, uStand: { value: 0 }, uFit: { value: new THREE.Vector2(1, 1) }, tEnv: { value: this.sky.env.texture }, uDebug: { value: 0 }, uLeaf: this.leaf, uCrown: this.crown, uGain: frame.uGain, uSunDir: frame.uSunDir, uMoon: { value: new THREE.Vector4(0, -1, 0, 0) }, uShift: this.shift }, parts = ['sky', 'water', 'people', 'solid'].map((n, i) => new Pass(code(i), U, { name: 'light-' + n }));
     return { parts, uniforms: parts[0].uniforms, render(r, to) { for (const p of parts) p.render(r, to); } };
   }
   // Light by way of other surfaces, see bounce.js.
@@ -261,7 +265,7 @@ export class Engine {
     r.setRenderTarget(this.gb); r.setClearColor(0, 0); r.clear(true, true, false); r.render(this.opaque, cam); r.render(this.water, cam);
     this.pAO.render(r, this.ao); this.pAOb.uniforms.tIn.value = this.ao.texture; this.pAOb.render(r, this.aoB);
     const hist = this.hist[this.frameNo & 1], prev = this.old ?? this.hist[(this.frameNo + 1) & 1]; this.beforeLight?.(prev.texture, this.first); const l = this.pLight.uniforms; l.uStand.value = THREE.MathUtils.smoothstep(frame.uNight.value, 0.25, 0.9); if (l.uStand.value > 0) { this.columns ??= new Columns(this); this.columns.render(r, prev.texture); l.tStand.value = this.columns.out.textures[0]; l.tReach.value = this.columns.out.textures[1]; }
-    l.tAO.value = this.aoB.texture; l.tPrev.value = prev.texture; l.uPrevOn.value = this.first ? 0 : 1; l.uDebug.value = this.debug; this.pLight.render(r, this.hdr); if (!this.debug) this.lamps?.render(r, this.hdr);
+    l.tAO.value = this.aoB.texture; l.tPrev.value = prev.texture; l.uPrevOn.value = this.first ? 0 : 1; l.uDebug.value = this.debug; this.pLight.render(r, this.hdr); if (!this.debug) { this.lamps?.render(r, this.hdr); this.fog?.render(r, this.hdr); }
     r.setRenderTarget(this.hdr); r.sortObjects = true; r.render(this.forward, cam); r.sortObjects = false; for (const o of this.overlays) o(this.hdr);
     pm.elements[8] = p8; pm.elements[9] = p9;
     const t = this.pTAA.uniforms; t.tCur.value = this.hdr.texture; t.tHist.value = prev.texture; t.uReset.value = this.first ? 1 : 0; t.uWas.value.set(prev.width, prev.height); this.pTAA.render(r, hist); if (this.old) { this.old.dispose(); this.old = null; }
