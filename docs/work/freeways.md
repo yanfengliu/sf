@@ -4,7 +4,7 @@ Owner: `freeways` (`src/world/freeways/**`, `tools/bake/freeways.mjs`, `tools/ba
 
 ## What stands
 
-- 203 roads, 149 km. Freeways: US-101, I-280, I-80 with the approach to the Bay Bridge, the Central Freeway, Presidio Parkway, CA-1, all ramps. City streets: 70 bridges (below). The whole recipe is one file of 0.47 MB (`public/world/freeways.bin`), the page grows it in a helper in one to three seconds (60 MB on the graphics card, all of it in full detail at every distance, so nothing ever changes with distance).
+- 210 roads, 152 km. Freeways: US-101, I-280, I-80 with the approach to the Bay Bridge, the Central Freeway, Presidio Parkway, CA-1, all ramps. City streets: 70 bridges and seven roads through tunnels and underpasses (below). The whole recipe is one file of 0.48 MB (`public/world/freeways.bin`), the page grows it in a helper in one to three seconds (65 MB on the graphics card, all of it in full detail at every distance, so nothing ever changes with distance).
 - Decks with the true heights and cross slopes of the 2023 laser scan, painted lines read from the scan's brightness (edge lines, dashes, dots, exit lanes; the left edge of a one-way road is yellow), joints, tar in the cracks, tones from the aerial photographs. Whether a road is concrete or asphalt is told by the scan's light, not by the photograph: old asphalt is as pale as concrete from the air.
 - Painted marks (bars, arrows, words, diamonds, hatching) as a few numbers each; the deck's shader draws them with their exact share of a pixel.
 - Viaducts in the manner of their decade, after the National Bridge Inventory: mint steel girders on square steel columns (Bayshore Viaduct and old Central Freeway, 1955), dark girders on round beige columns (Central Freeway, 2005), hollow concrete boxes (I-280, I-80 of 2008), the double deck of I-280 with the lower road hung between the columns, slabs and tee beams. Parapets have the sections measured in the scan, the old ones carry a pipe on posts.
@@ -16,7 +16,13 @@ Owner: `freeways` (`src/world/freeways/**`, `tools/bake/freeways.mjs`, `tools/ba
 - Ramps begin and end on the line where the asphalt of the grown streets begins (105 mouths), slanted from corner to corner where the crossing is, and lie there on the ground the streets are grown on. Where two roads part or join, both follow the lines painted there.
 - What stands on them: 454 lamps where the scan has them (cobra heads on tall posts, the red arcs of Presidio Parkway, four high masts at the interchanges), 75 sign bridges with the true panels and their words (route shields, distances and exit numbers worked out from the map's own exits and destinations, not typed in), message boards with the state's texts and travel times, 39 exit signs at the noses, 40 entrance signs, 171 wrong-way signs, speed signs, crash cushions, cameras. The lamps light the roads at night through the city's own lamp system (`things`).
 
-- The bridges of the city's streets, 70 of them, over the freeways, over other streets and over water: 18th, 20th, 22nd, 23rd Street, Mariposa, Cesar Chavez with its ramps, 3rd and 4th Street at the creeks, Alemany, Geneva, San Jose and Ocean Avenue, Mission, Silver, Paulding, Paul, Oakdale, Fillmore over Geary, Hyde over Broadway, Market at Portola, Lincoln Way and Sloat over Sunset Boulevard, the bus ramps of the Transbay Terminal and others. Each has the sidewalks, kerbs, parapets and pipe rails that the scan shows, wire fences where points stand above the parapet (bent inwards where they are), rails of streetcars and cable cars in the deck, supports by make, year, spans and slant of the National Bridge Inventory, and end walls that lie as aslant as the road below. Every end meets the drawn street within a few centimetres.
+- The bridges of the city's streets, 70 of them, over the freeways, over other streets and over water: 18th, 20th, 22nd, 23rd Street, Mariposa, Cesar Chavez with its ramps, 3rd and 4th Street at the creeks, Alemany, Geneva, San Jose and Ocean Avenue, Mission, Silver, Paulding, Paul, Oakdale, Fillmore over Geary, Hyde over Broadway, Market at Portola, Lincoln Way and Sloat over Sunset Boulevard, the bus ramps of the Transbay Terminal and others. Each has the sidewalks, kerbs, parapets and pipe rails that the scan shows, wire fences where points stand above the parapet (bent inwards where they are), rails of streetcars and cable cars in the deck, supports by make, year, spans and slant of the National Bridge Inventory, and end walls that lie as aslant as the road below. Every end meets the drawn street within a few centimetres, its kerbs on the drawn kerbs, its walks on the drawn walks.
+- The tunnels and underpasses of the city's streets, with their open cuts:
+  - **Broadway Tunnel** (1952), from Larkin to Mason Street, 880 m. In the west the cut between high walls, the pier and the bridge of Hyde Street, two arches in front of the bores, four vents, the year on the pier. The bores in glazed yellow tiles to 3 m and small cream ones above, one bright line of lamps that mirrors in them, walks in two steps with dark red railings. In the east the flat tiled hall below the house on Mason Street with its columns and eight rows of tubes, the stucco front with a flood lamp, and the base of the house: piers, beam with drain pipe, ledge, bronze plaque, repainted panels. The house above (`buildings`) stands on it at 46.50 m.
+  - **Stockton Tunnel** (1914): both portals by hand after photographs (arch with mouldings and keystone, columns with bases and capitals, cornice, balustrade, side doors, round plaques), the terrace of Bush Street above the southern one. Inside dark brown concrete, a cream band under a bow of light every 4.2 m, the walls yellow in the south and red in the north, UNION SQUARE 聯合廣場 and CHINATOWN painted on them, walks behind walls with railings.
+  - **Geary Boulevard** under Masonic Avenue (a box with ramps, walls with fences, a barrier between the directions) and in its cut below Fillmore Street with the planted middle.
+  - Signs: clearances 13'-6" and 13'-0", the name of the Broadway Tunnel, QUIET THROUGH TUNNEL (also as the lit box over the arch), speed, bicycles.
+  - Light: lamps by day and night, the first metres behind a mouth lit by the day outside; whoever goes in sees the inside grow brighter as eyes do (`uInside` in `inside.js`).
 
 ## How it is made
 
@@ -39,15 +45,16 @@ Owner: `freeways` (`src/world/freeways/**`, `tools/bake/freeways.mjs`, `tools/ba
 | `taper.mjs` | free edges of neighbouring roads run into each other without steps, half a metre sideways per station at most |
 | `frames.mjs` | lamp posts, high masts and sign bridges in the raw points: feet, arms, panels, heights |
 | `signs.mjs` | what stands where and what every sign says; `Net.under(x, z)` tells which road lies at a place and how high (also used by `things` to clear the lanes) |
-| `crossings.mjs` | which street bridges the map has, where they begin and end, what passes over and under them |
+| `crossings.mjs` | which street bridges and tunnels the map has, where they begin and end, what passes over and under them |
 | `spans.mjs`, `section.mjs`, `cuts.mjs` | their cross section every 4 m from raw points: roadway, kerbs, walks, parapets, fences |
 | `laid.mjs`, `beside.mjs` | how high the streets' sheets draw the ground at the mouths and beside every edge (up to 1.5 m off the scan on steep places). Both run again when the sheets change |
 | `meet.mjs` | bridges meet streets, ramps and each other; twins share a seam |
+| `dips.mjs` | the city's streets that run below others: line, heights, kerbs, walls, walks and lanes, read from the rolled-out scan into tables (metres along the street, metres beside it) |
 | `tracks.mjs` | rails on the bridges |
 | `check.mjs` | overlaps, jumps, slopes and kinks of the whole net |
 | `../freeways.mjs` | packs the recipe |
 
-In the page: `recipe.js` opens it, `walls.js` tells what stands at the edges, `grow.js` makes decks and barriers, `tube.js` and `tunnels.js` the tunnels, `under.js` girders, columns and abutments, `mask.js` the ground's mask, `deck.js`, `parts.js` and `signs.js` the materials, `gear.js` lamps, sign bridges and signs, `signface.js` what a sign looks like, `works.js` the makes of viaducts with their parapets, `marks.js` painted marks, `plates.js` small solids, `toll.js` the gate.
+In the page: `recipe.js` opens it, `walls.js` tells what stands at the edges, `grow.js` makes decks and barriers, `tube.js` and `tunnels.js` the tunnels, `under.js` girders, columns and abutments, `mask.js` the ground's mask, `deck.js`, `parts.js` and `signs.js` the materials, `gear.js` lamps, sign bridges and signs, `signface.js` what a sign looks like, `works.js` the makes of viaducts with their parapets, `marks.js` painted marks, `plates.js` small solids, `toll.js` the gate, `portals.js` what is made by hand at the mouths of the city's tunnels, `hang.js` signs and painted words there, `street.js` kerbs, walks and railings of streets.
 
 ## Lessons
 
@@ -64,14 +71,25 @@ In the page: `recipe.js` opens it, `walls.js` tells what stands at the edges, `g
 - One station every 4 m is enough for the shape, but not for what changes from one station to the next: where a barrier turns into a slope, or an end wall into a deck in the air, two rows a hand apart half way between keep both closed. At a tunnel they stand at the mouth itself, on each side where its wall begins, because mouths lie aslant.
 - A viewer without the graphics card (depth buffer, 100 lines) shows a hand-made portal in a second and paints every face whose normal looks away in one loud colour. It found more than an hour of captures.
 
+- The curb map of the city (`curbs-city.json`) already holds the shift of the whole map. Shifting it once more put every kerb of mine 0.7 to 1.1 m beside the drawn one, and nobody saw it because the edges of the asphalt still met. What has to meet the drawn street must be measured against what the page draws.
+- A hole in the ground and the thing that covers it have to come from the same number. The road began five metres later, the hole did not, and a strip of sky lay across the street. The check for bare ground (every spot the mask opens and nothing covers) finds that in ten seconds.
+- A row of points right outside a mouth has to take the values of the outside, or the ground of the hillside comes back for the first metres.
+
 ## Measured
 
 - Heights: 90,118 places on the decks of the freeways against the scan's points, all within 3 cm. Decks of the street bridges against the drawn street at their mouths: 0 to 5 cm.
 - Widths of the street bridges against the National Bridge Inventory: 0.1 to 0.7 m apart. Slants of the end walls agree with it.
+- The house over Broadway's eastern mouth and its base meet on the planes agreed with `buildings` (y 46.50, faces at 22.23 and 20.98 m, seven joints). Mouth, columns and walls of the hall against raw points: within 10 cm.
+- Kerbs at 278 sides of mouths against the kerbs the page draws: middle 0.00 m, nine of ten within 0.25 m (before 0.75 and 1.10).
+- Painted lines of Stockton Street at both joints end on the lines the street draws.
 - Clear way over every lane (rays every 2 m, 0.5 to 4.3 m high): 40 places left on 149 km, each looked at (posts of Cesar Chavez, edges of parting ramps).
 - Ground beside the edges: of 100 km of edge, 80 m stand open by 3 to 10 cm and 16 m by up to 21 cm. Ground nobody covers: 75 m² in all, the largest spot 1.4 m².
 
 ## Weak
+
+- Between the two Presidio tunnels (north-bound, just after the exit) the outer wall of the southern one is only half as high as in the scan; from behind one can look over it into the vault.
+- Half a square metre of ground is missing beside the western pillar of Stockton's southern portal, and a low concrete wall stands before the first shops there, because the old hillside still lies under them.
+- The middle of Broadway's western cut is paved; in life young trees stand in it (wish to `plants` follows with the space for them).
 
 - 3rd Street at Mission Creek and 4th Street at the Channel are drawbridges with steel trusses above the road. The decks stand, the trusses do not (wish to `things`).
 - The upper parts of the bridges are bare: no lamps, no signs on their sides, no trolley wires where the streets' own wires leave a gap.
@@ -81,6 +99,9 @@ In the page: `recipe.js` opens it, `walls.js` tells what stands at the edges, `g
 - Columns stand where a rule puts them (spans of the inventory, streets kept free). They are not surveyed one by one, except the high ones the scan saw.
 
 ## For the film
+
+- Broadway at dusk, low over the street from Powell Street towards the lit hall below the house with the bronze fish-scale frieze, in between the columns, through the yellow bore with the lamp line running along the tiles, out into the cut and under Hyde Street.
+- Stockton Tunnel on foot height at night: bows of light on yellow, then red, UNION SQUARE behind, CHINATOWN ahead.
 
 - I-80 over South of Market at 25 m, past the clock tower, down the ramp at 5th Street.
 - Under the Central Freeway along 13th Street, columns left and right, light through the joint between the decks.

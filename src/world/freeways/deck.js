@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { gMaterial } from '../../engine/materials.js';
 import { SURF, SURF_GLSL, surfaces } from '../surfaces.js';
-import { INSIDE } from './inside.js';
+import { INSIDE, eyes } from './inside.js';
 import { LETTERS } from '../things/letters.js';
 
 // The surface of the decks. A table tells for every station (4 m) where the painted lines run, where the edge lines are and how light the deck is; the shader reads the two stations around a place.
@@ -22,7 +22,7 @@ void main() {
   uvec4 a0 = at(A), a1 = at(A + 1), a2 = at(A + 2), b0 = at(A + 3), b1 = at(A + 4), b2 = at(A + 5); if ((a2.y & 7u) != (b2.y & 7u) && (b2.y & 4u) != 0u) b2 = a2;
   float e0 = mix(off(a2.x), off(b2.x), t), e1 = mix(off(a2.x >> 13), off(b2.x >> 13), t);
   // ---- the lines: how much of this pixel is painted, and between which two of them it lies
-  float paint = 0.0, gold = 0.0, knob = 0.0, tape = 0.0; bool taped = (a2.y >> 18 & 1u) > 0u; float L0 = -99.0, L1 = 99.0; int lane = 0;
+  float paint = 0.0, gold = 0.0, knob = 0.0, tape = 0.0; bool taped = (a2.y >> 19 & 1u) > 0u; float L0 = -99.0, L1 = 99.0; int lane = 0;
   for (int k = 0; k < 8; k++) {
     uint a = k < 4 ? a0[k] : a1[k - 4], b = k < 4 ? b0[k] : b1[k - 4]; if ((a >> 24 & 1u) == 0u || (b >> 25 & 1u) == 0u) continue; float x = mix(off(a), off(b), t), d = l - x; uint kind = a >> 13 & 7u; if (d >= 0.0 && x > L0) { L0 = x; lane = k; } if (d < 0.0 && x < L1) L1 = x;
     float w = 0.5 * wl + 0.09; if (kind == 0u || abs(d) > w) continue; float on = band(d, -0.075, 0.075, wl);
@@ -56,7 +56,7 @@ void main() {
   // ---- paint: thermoplastic with glass beads, worn where wheels cross it. The left edge of a one-way road is yellow.
   float worn = smoothstep(0.30, 0.75, vnoise(vec2(l * 40.0, s * 9.0)) * 0.55 + n3 * 0.45 + 0.10); vec3 white = mix(vec3(0.66, 0.655, 0.63), vec3(0.60, 0.35, 0.055), gold) * (0.86 + 0.14 * n1); c = mix(c, vec3(0.030), tape * (1.0 - 0.45 * worn)); paint = max(paint, knob); paint *= mix(0.90, 0.72 + 0.28 * worn, near); c = mix(c, white, paint); rough = mix(rough, 0.62, paint * 0.8);
   vec3 nn = normalize(N + (vec3(q.n.x, 0.0, q.n.y)) * near * (1.0 - 0.7 * paint) * 0.8); float open = mix(1.0, cav, near * (1.0 - paint * 0.6)), aux = 0.0;
-  if ((a2.y | b2.y) >> 8 > 0u) { uint ua = a2.y >> 8 & 255u, ub = b2.y >> 8 & 255u; int kind = int((ua > 0u ? a2.y : b2.y) >> 16 & 3u); float da = ua > 0u ? float(ua) - 17.0 : -12.0, db = ub > 0u ? float(ub) - 17.0 : -12.0; vec2 light = inside(mix(da, db, t), kind); c *= lampHue(light, kind); aux = light.y; open *= light.x; } // in a tunnel
+  if ((a2.y | b2.y) >> 8 > 0u) { uint ua = a2.y >> 8 & 255u, ub = b2.y >> 8 & 255u; int kind = int((ua > 0u ? a2.y : b2.y) >> 16 & 7u); float da = ua > 0u ? float(ua) - 17.0 : -12.0, db = ub > 0u ? float(ub) - 17.0 : -12.0; vec2 light = inside(mix(da, db, t), kind); c *= lampHue(light, kind); aux = light.y * (kind > 2 ? 2.0 : 1.0); open *= light.x; } // in a tunnel. The lamps of the old ones hang over the road and shine straight down on it
   writeG(c, nn, rough, 0.0, 0.0, aux, open);
 }`;
-export function deckMaterial(engine, table, words) { const t = new THREE.DataTexture(table.data, table.W, table.H, THREE.RGBAIntegerFormat, THREE.UnsignedIntType); t.internalFormat = 'RGBA32UI'; t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; const u = { ...surfaces(engine), tTable: { value: t }, uMarks: { value: table.marks }, ...words }; return Object.assign(gMaterial({ vert: VERT, frag: FRAG, uniforms: u, side: THREE.FrontSide, shadowSide: THREE.DoubleSide, name: 'freeway' }), { table: t }); }
+export function deckMaterial(engine, table, words) { const t = new THREE.DataTexture(table.data, table.W, table.H, THREE.RGBAIntegerFormat, THREE.UnsignedIntType); t.internalFormat = 'RGBA32UI'; t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; const u = { ...surfaces(engine), tTable: { value: t }, uMarks: { value: table.marks }, ...words, ...eyes }; return Object.assign(gMaterial({ vert: VERT, frag: FRAG, uniforms: u, side: THREE.FrontSide, shadowSide: THREE.DoubleSide, name: 'freeway' }), { table: t }); }

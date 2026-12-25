@@ -12,7 +12,7 @@ in vec3 position; in vec4 normal, aTag; in vec2 aUv; uniform float uPxM; out vec
 void main() { vU = aUv; vT = ivec4(aTag + 0.5); float px = aTag.y * 0.1 * uPxM / max(distance(position, uCam), 0.5); vCut = aTag.y > 0.5 ? smoothstep(0.45, 1.15, px) : 1.0; emit(position, position, normal.xyz); if (vCut <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`;
 const FRAG = /* glsl */`
 in vec2 vU; flat in ivec4 vT; flat in float vCut; uniform highp sampler2D tSigns; uniform float uHour; ${LETTERS}
-const vec3 INK[11] = vec3[11](vec3(0.700, 0.710, 0.690), vec3(0.016), vec3(0.006, 0.142, 0.082), vec3(0.800, 0.470, 0.010), vec3(0.420, 0.014, 0.022), vec3(0.006, 0.046, 0.215), vec3(1.000, 0.470, 0.040), vec3(0.560, 0.800, 0.020), vec3(0.040, 1.000, 0.300), vec3(1.000, 0.180, 0.020), vec3(0.420, 0.055, 0.026));
+const vec3 INK[12] = vec3[12](vec3(0.700, 0.710, 0.690), vec3(0.016), vec3(0.006, 0.142, 0.082), vec3(0.800, 0.470, 0.010), vec3(0.420, 0.014, 0.022), vec3(0.006, 0.046, 0.215), vec3(1.000, 0.470, 0.040), vec3(0.560, 0.800, 0.020), vec3(0.040, 1.000, 0.300), vec3(1.000, 0.180, 0.020), vec3(0.420, 0.055, 0.026), vec3(0.420, 1.000, 0.930));
 vec4 part(int i) { return texelFetch(tSigns, ivec2(i & 1023, i >> 10), 0); }
 float band(float x, float a, float b, float w) { return clamp((min(x + 0.5 * w, b) - max(x - 0.5 * w, a)) / w, 0.0, 1.0); }
 float cover(float d, float w) { return clamp(0.5 - d / w, 0.0, 1.0); }
@@ -48,14 +48,15 @@ void main() {
     else if (m == ${STUFF.inox}) { c = vec3(0.500, 0.495, 0.480) * (0.86 + 0.2 * n1) * mix(1.0, 0.90 + 0.2 * vnoise(vec2(u.x * 160.0, u.y * 2.0)), near); rough = 0.34; metal = 0.75; }
     writeG(c, N, rough, metal, 0.0, aux, 1.0); return; }
   int f = vT.z | (vT.w & 3) << 8, how = vT.w >> 2; vec4 A = part(f * 2), B = part(f * 2 + 1); int first = int(A.z), n = int(A.w), bg = int(B.x); vec2 size = A.xy; bool led = B.w > 0.5 && B.w < 1.5, glow = B.w > 1.5, small = min(size.x, size.y) < 1.3;
-  vec3 c = INK[bg], ink = vec3(0.0); vec4 word = vec4(0.0); float cap = 1.0, best = 0.0, t = px * ${40}.0; vec2 foot = vec2(0.0);
+  vec3 c = bg < 0 ? vec3(0.0) : INK[bg], ink = vec3(0.0); float bare = 0.0; vec4 word = vec4(0.0); float cap = 1.0, best = 0.0, t = px * ${40}.0; vec2 foot = vec2(0.0);
   // The border: a white line that follows the edge.
   if (B.y > -0.5) { float in_ = small ? 0.016 : 0.045, w = small ? 0.016 : 0.050, R = small ? 0.045 : 0.24, d; if (B.z > 0.5) d = (abs(u.x - 0.5 * size.x) + abs(u.y - 0.5 * size.y) - 0.5 * size.x) * 0.7071; else { vec2 q = abs(u - 0.5 * size) - (0.5 * size - in_ - R); d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - R + in_ * 0.0; if (small && B.z < 0.5) d += 0.0; } float k = B.z > 0.5 ? band(d, -0.055, -0.030, px) : band(d, -w, 0.0, px); c = mix(c, INK[int(B.y)], k); }
   for (int i = 0; i < n; i++) {
     vec4 P = part(first + i * 2), Q = part(first + i * 2 + 1); int k = int(P.x); vec2 p = u - P.yz; vec3 col = INK[int(Q.x)]; float a = 0.0;
-    if (k == ${KIND.text}) { vec4 w = wordAt(int(Q.z)); float s = P.w; a = band(p.x, 0.0, w.z * s, wx) * band(p.y, 0.0, s, wy); float in_ = p.x > -0.15 * s && p.x < (w.z + 0.15) * s && p.y > -0.38 * s && p.y < 1.1 * s ? 1.0 + a : 0.0; if (in_ > best) { best = in_; word = w; foot = P.yz; cap = s; ink = col; } a *= w.w * smoothstep(6.0, 12.0, t / s); }
+    if (k == ${KIND.text}) { vec4 w = wordAt(int(Q.z)); float s = P.w; a = band(p.x, 0.0, w.z * s, wx) * band(p.y, 0.0, s, wy); float in_ = p.x > -0.15 * s && p.x < (w.z + 0.15) * s && p.y > -0.38 * s && p.y < 1.1 * s ? 1.0 + a : 0.0; if (in_ > best) { best = in_; word = w; foot = P.yz; cap = s; ink = col; } a *= w.w * smoothstep(6.0, 12.0, t / s); bare = max(bare, a); }
     else if (k == ${KIND.rect}) a = band(p.x, 0.0, Q.y, wx) * band(p.y, 0.0, P.w, wy);
     else if (k == ${KIND.arrow}) { float r = P.w, cs = cos(Q.y), sn = sin(Q.y); vec2 q = vec2(p.x * cs + p.y * sn, -p.x * sn + p.y * cs) / r; float shaft = max(abs(q.x) - 0.080, abs(q.y + 0.13) - 0.37), head = max(dot(vec2(abs(q.x), q.y - 0.5), vec2(0.794, 0.608)), 0.15 - 0.42 * abs(q.x) - q.y); a = cover(min(shaft, head) * r, px); }
+    else if (k == ${KIND.bar}) { float cs = cos(Q.y), sn = sin(Q.y); vec2 q = vec2(p.x * cs + p.y * sn, abs(-p.x * sn + p.y * cs)); a = cover(max(abs(q.x - 0.5 * P.w) - 0.5 * P.w, q.y - 0.5 * Q.w), px); }
     else if (k == ${KIND.disc}) a = cover(length(p) - 0.5 * P.w, px);
     else if (k == ${KIND.cross}) { vec2 q = abs(p); a = cover(max(abs(q.x - q.y) * 0.7071 - 0.12 * P.w, max(q.x, q.y) - 0.45 * P.w), px); }
     else if (k > ${KIND.arrow} && k < ${KIND.disc}) { vec2 z = vec2(Q.y, P.w); float d = badge(k, p, z), v = p.y / z.y; a = cover(d, px); col = INK[0]; if (k != ${KIND.us}) { float in_ = cover(d + 0.042 * z.y, px); vec3 field = k == ${KIND.ca} ? INK[2] : mix(mix(INK[5], INK[0], band(p.y, 0.715 * z.y, 2.0 * z.y, wy)), INK[4], band(p.y, 0.755 * z.y, 2.0 * z.y, wy)); col = mix(col, field, in_); } }
@@ -63,9 +64,10 @@ void main() {
   }
   if (glow) { float lit = max(c.r, max(c.g, c.b)); writeG(c, N, 0.3, 0.0, 0.0, smoothstep(0.05, 0.5, lit) * mix(2.4, 0.035, uNight), 1.0); return; } // a lane signal
   float on = 0.0; if (best > 0.0 && !led) { on = letters(word, (u - foot) / cap, gx / cap, gy / cap) * (1.0 - smoothstep(6.0, 12.0, t / cap)); c = mix(c, ink, on); }
+  if (bg < 0) { if (ign(gl_FragCoord.xy, uFrameNo) >= max(on, bare)) discard; writeG(ink * (1.0 + 0.5 * n1), N, 0.34, 0.0, 0.0, 0.0, 1.0); return; } // paint on a wall: only the letters are there
   if (led) { // rows of amber diodes behind dark glass: seven to a letter
     float g = cap / 7.0; vec2 q = (u - foot) / g, at = floor(q) + 0.5; float dots = sat(1.6 - px / g * 2.2), lit = 0.0; if (best > 0.0) { vec2 o = mix((u - foot) / cap, at * g / cap, dots); lit = letters(word, o, gx / cap, gy / cap); lit = mix(lit * 0.62, step(0.42, lit) * cover((length(q - at) - 0.36) * g, px), dots); }
-    c = mix(vec3(0.013) * (0.8 + 0.4 * n1), INK[6], lit); writeG(c, N, 0.95, 0.0, 0.0, lit * mix(1.5, 0.022, uNight), 1.0); return; }
+    c = mix(vec3(0.013) * (0.8 + 0.4 * n1), ink, lit); writeG(c, N, 0.95, 0.0, 0.0, lit * mix(1.5, 0.022, uNight), 1.0); return; }
   if (B.z > 1.5) { // the clock: its hands show the hour of the city
     vec2 q = u - 0.5 * size; for (int i = 0; i < 2; i++) { float a = (i == 0 ? uHour / 12.0 : fract(uHour)) * 2.0 * PI, L = i == 0 ? 0.62 : 0.93, w = i == 0 ? 0.052 : 0.036; vec2 d = vec2(sin(a), cos(a)); float v = dot(q, d), h = abs(dot(q, vec2(d.y, -d.x))); c = mix(c, INK[${COLOUR.orange}] * 0.8, cover(max(h - w * (1.0 - 0.45 * sat(v / L)), max(-v - 0.17, v - L)), px)); } c = mix(c, INK[${COLOUR.orange}], max(cover(length(q) - 0.075, px), band(length(q), 0.5 * size.x - 0.045, 9.0, px))); }
   // Sheeting that sends light back: bleached by the sun, dust below the edges; joints of the panels.

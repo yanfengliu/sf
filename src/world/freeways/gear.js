@@ -3,6 +3,7 @@
 import { Shape, PART, MADE, box } from './shape.js';
 import { STUFF, brick, clamp, disc, face, plate, pole, side, spot } from './plates.js';
 import { SAYS, toll } from './toll.js';
+import { HANGS, hang } from './hang.js';
 import { compose } from './signface.js';
 import { set, sheet } from '../things/letters.js';
 
@@ -62,11 +63,11 @@ function cushion(o, [x, z, y, ux, uz, wide]) {
 // ---- the table the shader reads the signs from: two texels a sign, then two texels for every piece of it; and the letters of all words
 function signs(says) {
   const W = 1024, no = new Map(), L = [], T = [], word = (s, track) => { const k = s + '|' + (track ?? ''); let i = no.get(k); if (i === undefined) { const w = set(s, track ? { track } : undefined); no.set(k, i = T.length / 4); T.push(L.length / 4, w.out.length, w.W, w.ink); for (const [c, x] of w.out) L.push(c, x, 0, 0); } return i; }, faces = says.map(o => ({ ...compose(o), kind: o.k ?? 'g' })), A = []; let at = faces.length * 2; const E = [];
-  for (const f of faces) { const el = [...f.el.filter(e => e.k), ...f.el.filter(e => !e.k)]; A.push(f.w, f.h, at, el.length, f.bg, f.rim, f.shape ?? 0, f.kind === 'm' ? 1 : f.kind === 'g' ? 2 : 0); for (const e of el) { E.push(e.k, e.x, e.y, e.c, e.col, e.w, e.k ? 0 : word(e.s, e.track), 0); at += 2; } }
+  for (const f of faces) { const el = [...f.el.filter(e => e.k), ...f.el.filter(e => !e.k)]; A.push(f.w, f.h, at, el.length, f.bg, f.rim, f.shape ?? 0, f.kind === 'm' ? 1 : f.kind === 'g' ? 2 : 0); for (const e of el) { E.push(e.k, e.x, e.y, e.c, e.col, e.w, e.k ? 0 : word(e.s, e.track), e.b ?? 0); at += 2; } }
   const pad = v => { const o = new Float32Array(W * 4 * Math.max(1, Math.ceil(v.length / 4 / W))); o.set(v); return o; }; return { faces, word: t => { const no = word(t); return { no, wide: T[no * 4 + 2] }; }, table: () => ({ signs: pad([...A, ...E]), words: pad(T), places: pad(L), sheet: sheet() }) };
 }
 // Everything. W, Q: the round and the square rods of the freeways, filled up here.
 export function gear(F, W, Q) {
-  const G = F.gear, says = [...(G.says ?? []), ...SAYS], { faces, table: made, word } = signs(says); for (const m of F.marks) if (m[1] === 'w') word(m[2]); const table = made(), o = { S: new Shape(PART), B: new Shape(PART), W, Q, faces, posts: [], masts: [] }; for (const q of G.lamps ?? []) lamp(o, q); for (const q of G.masts ?? []) mast(o, q); for (const q of G.trusses ?? []) truss(o, q); for (const q of G.stands ?? []) stand(o, q); for (const q of G.cams ?? []) camera(o, q); for (const q of G.gores ?? []) cushion(o, q); toll(o, F, says.length - SAYS.length);
+  const G = F.gear, says = [...(G.says ?? []), ...SAYS, ...HANGS], { faces, table: made, word } = signs(says); for (const m of F.marks) if (m[1] === 'w') word(m[2]); const table = made(), o = { S: new Shape(PART), B: new Shape(PART), W, Q, faces, posts: [], masts: [] }; for (const q of G.lamps ?? []) lamp(o, q); for (const q of G.masts ?? []) mast(o, q); for (const q of G.trusses ?? []) truss(o, q); for (const q of G.stands ?? []) stand(o, q); for (const q of G.cams ?? []) camera(o, q); for (const q of G.gores ?? []) cushion(o, q); toll(o, F, says.length - HANGS.length - SAYS.length); hang(o, F, says.length - HANGS.length);
   return { word, gear: o.S.done(), foot: o.B.done(), signs: { table: table.signs, words: table.words, places: table.places, sheet: table.sheet.a, W: table.sheet.W, H: table.sheet.H }, lights: { posts: Float32Array.from(o.posts), masts: Float32Array.from(o.masts) } };
 }

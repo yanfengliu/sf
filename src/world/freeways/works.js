@@ -54,7 +54,7 @@ export const WORKS = [
   { id: 'tee30', wall: 'solid', rail: 'solid', under: 'tee', deep: 1.35, gap: 2.3, span: 19, most: 38, col: 'rect', a: 0.38, b: 0.5, cap: 'drop', cw: 0.75, ch: 0.7, one: 4, every: 4.6, inset: 1.5, tone: TONE.warm },
   { id: 'blue53', wall: 'high', rail: 'picket', under: 'steel', deep: 1.55, gap: 2.1, span: 36, most: 56, col: 'round', a: 0.45, b: 0.45, cap: 'drop', cw: 1.1, ch: 1.1, one: 5, every: 5.6, inset: 1.7, coat: COAT.blue, tone: TONE.grey },
   { id: 'slab80', wall: 'steep', rail: 'plain', under: 'slab', deep: 0.75, span: 15, most: 27, col: 'round', a: 0.4, b: 0.4, cap: 'drop', cw: 1.0, ch: 0.9, one: 4, every: 4.6, inset: 1.6, tone: TONE.pale },
-  { id: 'frame52', wall: 'solid', rail: 'solid', under: 'slab', deep: 0.95, span: 11, most: 16, col: 'rect', a: 1.6, b: 0.45, cap: 'flush', one: 3, every: 6, inset: 3, tone: TONE.grey },
+  { id: 'frame52', wall: 'solid', rail: 'solid', under: 'slab', deep: 0.95, span: 11, most: 16, col: 'rect', a: 0.56, b: 9, cap: 'flush', one: 99, every: 6, inset: 3, tone: TONE.grey },
   { id: 'bus17', wall: 'steep', rail: 'plain', under: 'box', deep: 2.0, slope: 0.5, span: 38, most: 58, col: 'oct', a: 0.95, b: 1.35, cap: 'flush', one: 14, every: 8, inset: 3.6, tone: TONE.pale },
   { id: 'leaf33', wall: 'plain', rail: 'bare', under: 'steel', deep: 1.5, gap: 2.4, span: 40, most: 60, col: 'round', a: 0.9, b: 0.9, cap: 'drop', cw: 2.4, ch: 1.6, one: 5, every: 9, inset: 1.6, coat: COAT.slate, tone: TONE.grey },
   { id: 'foot', wall: 'steep', under: 'box', deep: 0.75, span: 24, most: 45, col: 'rect', a: 0.35, b: 0.6, cap: 'flush', one: 9, every: 4, inset: 1, tone: TONE.grey },
