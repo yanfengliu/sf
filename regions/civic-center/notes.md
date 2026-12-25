@@ -20,3 +20,47 @@ What is measured, what is guessed and what is weak, building by building. Height
 **Night.** Light behind the columns, brightest at the foot of the walls, gilding and lantern strongest, shell softly, attic and crossing nearly dark, as in the photograph at dusk. The real building changes its colours for holidays; ours stays white.
 
 **Weak.** Heads on the keystones and the carving in the metopes are simple shapes from near by. The ironwork of the doors has the right parts in the right places but coarser leaves. The ceiling of the porch and the rotunda inside are not there: the drum is closed. Basement doors on the north and south side are drawn as windows.
+
+## The square in front of City Hall (`plaza.js`, `playgrounds.js`, `flags.js`, `ground.js`, `trees.js`, `things.js`)
+
+**Axes** of City Hall, u to the east (Larkin Street), v to the south (Grove Street).
+
+**Measured.** Outlines of lawns, gravel court, paved axis and ramps from the aerial pictures of the USDA, May 2022 (public domain) and the city's survey of its parks; levels, places and heights of trees, masts, lamps, kiosk, pavilion and play equipment from the laser points of 2023. 190 planes in rows, each from OpenStreetMap, moved 0.6 m onto its laser points.
+
+**Flags.** Which flag hangs from which of the eighteen poles: OpenStreetMap. Drawn from scratch after the public patterns; the texts on them are left out where they are smaller than a pixel. The tall mast at the south-west corner carries the flag of the country, the short masts beside the lawns rainbow flags as on photographs of June.
+
+**Playgrounds** of 2018, by the office of Andrea Cochran with The Trust for Public Land ([TCLF](https://www.tclf.org/landscapes/civic-center-plaza-san-francisco); an article in [Landscape Architecture Aotearoa](https://landscapemagazine.squarespace.com/landscape-architecture-aotearoa/2019/6/26/san-franciscos-fog-provides-inspiration), June 2019, names the pieces: a funnel of nets, a lens-shaped carousel, domes to climb, a forest of slender poles, lights that twinkle at night). Places and heights from the laser points; shapes simplified, materials, colours and the fence guessed.
+
+**Weak.** The nets are single threads, too coarse from a metre away. The low shrubs along the fences are one kind of plant, guessed.
+
+## Hedges and moats round City Hall (`garden.js`, `hedge.js`)
+
+Lines and heights from the laser points. The kind of plant (box) and the rails on the edge of the moats are guessed after photographs. `hedge.js` is a copy of the tool written for the Conservatory's beds in `regions/golden-gate-park/garden.js`.
+
+## War Memorial Opera House and Veterans Building (`war-memorial.js`, `opera-house.js`, `veterans-building.js`)
+
+Twins of 1932 by Arthur Brown Jr.; one builder draws both, the two small files hold what differs: tail, steps, the stage tower and the canopy of the Opera House, the skylight of the Veterans Building.
+
+**Axes.** x to the right as one stands before the front, z out to Van Ness Avenue, turned like City Hall; all levels and outlines are written at the top of `war-memorial.js`.
+
+**Measured** in the laser points of 2023: outlines of the lower and the upper storey and of the attic, every level (terrace 20.75, belt 27.72, cornice 39.5, attic 43.43, roof 48.78), the stage tower (z -80.6 to -58.1, to 60.55, its roof to 65.4), the canopy towards Grove Street, the steps (eleven before the Opera House, two before its twin), the masts on the attics, the five awnings towards the court. Counted on photographs before measuring: seven bays of 6.40 m between eight pairs of fluted Doric columns and single ones at the corners, ten bays of 5.48 m on the long sides, seven at the rear, eleven courses in the lower storey.
+
+**After** Historic American Buildings Survey CA-2222-B-1 (public domain); Wikimedia Commons: `War Memorial Opera House side.jpg`, `War Memoria Opera House at night.jpg`, `War Memorial Veterans Building side.jpg` and `... entrance.jpg` (CC BY 3.0, 2008), `War Memorial Opera House, San Francisco - facade detail ...` and `... main entrances and stairs ...` (CC BY-SA 4.0, 2022), `San Francisco War Memorial and Performing Arts Center ...` (CC BY-SA 2.0, 2013), `Opera house.jpg` (CC BY-SA 4.0, 2014), `San Francisco (2018) - 151.jpg` (CC BY-SA 4.0, court and awnings), aerial view of City Hall (CC BY 2.0, roofs).
+
+**Tones.** In full sun the stone is as light as City Hall's and a little creamier. Roofs: under clouds four fifths as bright as the wall, in the March sun a little over half; with the higher sun of June they come out nearly as bright as the attic.
+
+**Guessed.** The doors under the canopy; the name on the northern twin; the north side of the Opera House as a mirror of its south side; the show cases before the piers carry plain fields of colour instead of posters; both masts carry the flags of country and state.
+
+**Night.** The loggia is lit from within its floor, the cornice above it softly, wall lanterns and foyers warm, attic, roof and stage tower dark, as in the photograph of 2008.
+
+**Weak.** Lions' heads and garlands are simple shapes; no ceiling lights in the foyers.
+
+## The court between them (`court.js`)
+
+Laid out by Thomas Church in 1936; the memorial in its middle is of 2014 ([Wikipedia](https://en.wikipedia.org/wiki/San_Francisco_Veterans_Memorial), [HLB Lighting](https://hlblighting.com/project/san-francisco-veterans-memorial-passage-of-remembrance/): polished basalt, strip lights along the passage).
+
+**Measured** in the laser points of 2023: curbs, spear heads 3.4 m and gate posts 5.8 m above them, lanterns 1.15 m out, twelve lamps, 52 small trees 3.7 m apart, clipped yews, outline and sloping tops of both stones, the low walls beside them, the rim of the pools (20.09 towards the lawn), the two steps towards Van Ness Avenue.
+
+**After** `San Francisco Veterans Memorial - Dec. 2025 - 1` to `- 4` (Wikimedia Commons, CC BY-SA 4.0), which show both gates, the memorial and the pollarded planes, and the two photographs of 2008 and 2018 named above. The place of the black ledge where the water runs over comes from the solved camera of number 4.
+
+**Simplified.** Strapwork and buds of the gate posts, the scrolls on the fence, the wreaths. The dedication on the east side is there, the verses in the passage are left out. The chain with yellow posts on Franklin Street is missing. The water is a still dark mirror.
