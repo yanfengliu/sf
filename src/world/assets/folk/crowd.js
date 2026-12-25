@@ -19,6 +19,7 @@ import { Reel, DOING, SITS } from './reel.js';
 import { Streets, TICK } from './streets.js';
 import { animate, attend, speaker, spell, turn } from './face.js';
 import { hold } from './hold.js';
+import { show, standIn, role, waits } from './change.js';
 // Whatever goes beyond standing, talking, sitting and walking lies in act/ and is loaded after the first picture, once somebody needs it.
 
 const { Q, T, I, ROW, Build } = K, D = Math.PI / 180, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, ease = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -38,17 +39,22 @@ export class Crowd extends Streets {
   person(o) {
     const v = this.variant(o.variant), row = this.free.pop() ?? this.n++, seed = o.seed ?? row * 7 + 3, it = v.it; this.draw.room(this.n); const tall = it.child ? .94 + .14 * rnd(seed, 21) : .945 + .115 * (rnd(seed, 21) + rnd(seed, 22)) / 2 * 1.0, b = new Build(it, o.tall ?? tall), p = { row, v, b, H: b.H, seed, x: o.x ?? 0, y: o.y ?? 0, z: o.z ?? 0, born: true, slot: -1, face: null, out: clamp((it.girth - .175) * 2.4, 0, .16) }; this.draw.list.push(p); return p;
   }
-  // Someone with a pose or a gait from act/: not there before that is loaded.
-  join(p, list, own) { if (own) { if (!this.acts) { this.draw.list.splice(this.draw.list.indexOf(p), 1); (this.wait ??= []).push([p, list]); this.more(); return p; } this.acts.join(p); if (list === this.walkers) this.enter(p); } list.push(p); for (const w of this.walkers) w.near = null; return p; }
-  more() { return this.coming ??= this.painted.then(() => import('./act/index.js')).then(m => m.open(this)).then(a => { this.acts = a; const l = this.wait ?? []; this.wait = null; for (const [p, list] of l) { this.draw.list.push(p); this.join(p, list, true); } }).catch(e => console.error('[sf] acts', e)); }
-  remove(p) { if (this.wait) this.wait = this.wait.filter(q => q[0] !== p); for (const l of [this.stands, this.walkers, this.riders, this.draw.list]) { const i = l.indexOf(p); if (i >= 0) l.splice(i, 1); } this.free.push(p.row); for (const w of this.walkers) w.near = null; }
+  // Someone with a pose or a gait from act/. Until that is loaded and their plan is made they stand or sit there, or walk as everybody walks (change.js).
+  join(p, list, own, seat = false) { if (own) { const a = this.acts, go = list === this.walkers; if (a) a.join(p); else { this.more(); if (go) (this.wait ??= []).push(p); } if (go) this.enter(p); else { const body = a ? a.body(p.clip) : seat ? 'sit' : 'stand'; p.was = body === 'lie' || body === 'ride' ? null : standIn(this.M, p, body === 'sit'); } } list.push(p); for (const w of this.walkers) w.near = null; return p; }
+  more() { return this.coming ??= this.painted.then(() => import('./act/index.js')).then(m => m.open(this)).then(a => { this.acts = a; const l = this.wait ?? []; this.wait = null; for (const p of l) { const w = p.ask.mate?.w ?? p.w, d = w.F[2].d + (w.r ? w.routes[0].L : 0), from = p.startAt; a.join(p); p.startAt = d; this.enter(p); p.startAt = from; } }).catch(e => console.error('[sf] acts', e)); }
+  remove(p) { if (this.wait) this.wait = this.wait.filter(q => q !== p); for (const l of [this.stands, this.walkers, this.riders, this.draw.list]) { const i = l.indexOf(p); if (i >= 0) l.splice(i, 1); } this.free.push(p.row); for (const w of this.walkers) w.near = null; }
 
   addStanding({ variant, clip = 'idle', x = 0, y = 0, z = 0, heading = 0, phase = 0, look = null, seed, drop = .45, ground = this.ground, tall, ...more } = {}) {
-    const p = this.person({ variant, x, y, z, seed, tall }); Object.assign(p, { clip, yaw: heading + Math.PI, phase, look, sits: SITS.has(clip), drop, ground, ...more, reel: new Reel(this.M, clip, p.v.it.sex, p.seed), K: [new Float32Array(ROW), new Float32Array(ROW)], k: null }); return this.join(p, this.stands, !DOING[clip]);
+    const p = this.person({ variant, x, y, z, seed, tall }); Object.assign(p, { clip, yaw: heading + Math.PI, phase, look, sits: SITS.has(clip), drop, ground, ...more, reel: new Reel(this.M, clip, p.v.it.sex, p.seed), K: [new Float32Array(ROW), new Float32Array(ROW)], k: null }); return this.join(p, this.stands, !DOING[clip], arguments[0]?.drop !== undefined);
   }
   // matrix: a Matrix4 (read every frame) or a function returning one. x, y, z, heading and pole are in that frame.
   addPassenger({ variant, clip = 'hold', matrix, x = 0, y = 0, z = 0, heading = 0, phase = 0, pole = null, look = null, seed, drop = .45, tall, ...more } = {}) {
-    const p = this.person({ variant, x, y, z, seed, tall }); Object.assign(p, { clip, yaw: heading + Math.PI, phase, pole, look, matrix, sits: SITS.has(clip), drop, ground: null, ...more, lx: x, ly: y, lz: z, reel: new Reel(this.M, clip, p.v.it.sex, p.seed), K: [new Float32Array(ROW), new Float32Array(ROW)], k: null }); return this.join(p, this.riders, !DOING[clip]);
+    const p = this.person({ variant, x, y, z, seed, tall }); Object.assign(p, { clip, yaw: heading + Math.PI, phase, pole, look, matrix, sits: SITS.has(clip), drop, ground: null, ...more, lx: x, ly: y, lz: z, reel: new Reel(this.M, clip, p.v.it.sex, p.seed), K: [new Float32Array(ROW), new Float32Array(ROW)], k: null }); return this.join(p, this.riders, !DOING[clip], arguments[0]?.drop !== undefined);
+  }
+  // Somebody standing or sitting turns to something else, here or a step away. They go on with what they did until that is planned, then pass over into it within a second. o: clip and whatever else addStanding takes for a place.
+  change(p, { heading, x, y, z, ...o }) {
+    if (!p.was || p.was.from !== undefined || !waits(p)) p.was = role(p); delete p.was.from; const at = { x, y, z }; for (const n in at) if (at[n] !== undefined) { p[n] = at[n]; if (p.matrix) p['l' + n] = at[n]; } Object.assign(p, { on: undefined, body: null, pole: null, hand: null }, o); if (heading !== undefined) p.yaw = heading + Math.PI;
+    p.sits = SITS.has(p.clip); p.done = p.k = null; p.reel = new Reel(this.M, p.clip, p.v.it.sex, p.seed); if (!DOING[p.clip]) this.more(); return p;
   }
   // These people belong together: they talk in turns and look at whoever speaks.
   group(L) { const g = { seed: L[0].seed * 13 + 5, all: L, others: L.map(p => L.filter(q => q !== p)) }; for (const p of L) { p.group = g; p.hear = new Reel(this.M, 'listen', p.v.it.sex, p.seed + 1, 7); p.speak = new Reel(this.M, 'talk', p.v.it.sex, p.seed + 2, 7); } return g; }
@@ -65,25 +71,29 @@ export class Crowd extends Streets {
 
   // --- every frame ---------------------------------------------------------------------------------------------------------------------------------------------
   update(dt, time) {
-    const c0 = performance.now(), dr = this.draw, cam = this.engine.camera.position; dr.begin(); dr.cull(this.engine.camera); const out = dr.out; this.time = time; this.dt = dt; dr.dt += dt; dr.time = time; this.spare = this.plan ?? 3;
+    const c0 = performance.now(), dr = this.draw, cam = this.engine.camera.position; dr.begin(); dr.cull(this.engine.camera); const out = dr.out; this.time = time; this.dt = dt; dr.dt += dt; dr.time = time; this.plans(time, cam);
     if (this.walkers.length) { if (this.simT === null || time < this.simT - TICK - 1e-9 || time > this.simT + 3) this.rewind(time); while (this.simT <= time) { this.tick(this.simT); this.simT += TICK; } const a = this.part = TICK - (this.simT - time); for (const p of this.walkers) { if (this.idle(p, 2.5)) continue; if ((p.far ?? Math.hypot(p.x - cam.x, p.z - cam.z)) > 22) this.stride(p, a, out, p.row * ROW); else { this.walk(p, p.w.view(a), time, out, p.row * ROW); p.end = null; } this.birth(p); } }
-    for (const p of this.stands) { if (this.idle(p, 2.5) || this.later(p, out)) continue; const d = p.far ?? Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z); if (d < 16) { this.still(p, time, out, p.row * ROW); p.k = null; } else this.keyed(p, time, d > 45 ? 6 : 15, out, p.row * ROW); this.birth(p); }
-    for (const p of this.riders) if (!this.idle(p, 7) && !this.later(p, out)) this.ride(p, time, cam, out);
+    for (const p of this.stands) { if (this.idle(p, 2.5)) continue; const d = p.far ?? Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z); if (d < 16 || p.was || waits(p)) { p.k = null; if (!show(this, p, time, out, p.row * ROW)) continue; } else this.keyed(p, time, d > 45 ? 6 : 15, out, p.row * ROW); this.birth(p); }
+    for (const p of this.riders) if (!this.idle(p, 7)) this.ride(p, time, cam, out);
     for (const p of dr.list) if (!p.asleep && !whole(out, p.row * ROW)) { dr.hold(p.row); if (!whole(out, p.row * ROW)) out.fill(0, p.row * ROW, (p.row + 1) * ROW); if ((this.broken = (this.broken ?? 0) + 1) === 1) console.error('[sf] broken pose', p.v.id, p.w ? 'walking' : p.clip, p.act?.clip ?? ''); } // a pose with a hole in its numbers would leave a head and boots without a body: better to stand still for a moment
     this.cost = lerp(this.cost || 0, performance.now() - c0, .05);
   }
   // Out of sight and not close by: no work. margin: metres to spare around them.
   idle(p, margin) { if (p.far === undefined || p.far < 24 || p.born || this.awake || this.draw.seen(p, margin)) { if (p.asleep) { p.asleep = false; p.born = true; p.k = p.end = null; } return false; } if (!p.asleep) { p.asleep = true; this.draw.hold(p.row); if (p.matrix) this.follow(p); } else if (p.matrix) this.follow(p); return true; }
-  // Whoever does something of their own is planned first, which takes some milliseconds. When a whole group turns up, a few are planned in every frame (plan: milliseconds for that), the others wait: unseen, or as they were.
-  later(p, out) { if (DOING[p.clip] || !this.acts || p.body?.name0 === p.clip) return false; if (this.spare <= 0) { if (p.body) this.draw.hold(p.row); else out.fill(0, p.row * ROW, (p.row + 1) * ROW); return true; } const t = performance.now(); this.acts.ready(p); this.spare -= performance.now() - t; return false; }
+  // Whoever does something of their own has to be planned for, which takes some milliseconds a person (act/index.js). In every frame a part of that is done (plan: so many milliseconds), for whoever is nearest and in sight.
+  plans(time, cam) {
+    const a = this.acts, L = this.next ??= []; if (!a) return; L.length = 0; for (const l of [this.stands, this.riders]) for (const p of l) if (waits(p) || p.body?.cold && p.far < 42) L.push(p); if (!L.length) return;
+    if (L.length > 1) { for (const p of L) p.rank = (p.far ?? Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z)) * (this.draw.seen(p, 3) ? 1 : 2); L.sort((p, q) => p.rank - q.rank); }
+    for (let i = 0, t = performance.now(), end = t + (this.plan ?? 1.2); i < L.length && t < end; i++, t = performance.now()) { const p = L[i]; if (!a.prepare(p, time, end)) return; p.done = p.clip; if (p.asleep) p.was = null; }
+  }
   follow(p) { const M = typeof p.matrix === 'function' ? p.matrix() : p.matrix, e = M?.elements; if (!e) return; const { lx, ly, lz } = p; p.x = e[0] * lx + e[4] * ly + e[8] * lz + e[12]; p.y = e[1] * lx + e[5] * ly + e[9] * lz + e[13]; p.z = e[2] * lx + e[6] * ly + e[10] * lz + e[14]; }
-  async settle(first) { await this.draw.settle(this.engine.camera, first); if (!first && this.coming) { await this.coming; await this.draw.settle(this.engine.camera); } }
+  async settle(first) { await this.draw.settle(this.engine.camera, first); if (!first && this.coming) { await this.coming; for (const l of [this.stands, this.riders]) for (const p of l) { if (waits(p)) { this.acts.ready(p); p.done = p.clip; } p.was = null; } /* for a still picture everybody is at it */ await this.draw.settle(this.engine.camera); } }
   // Where a walker is at this moment, for whoever walks beside them.
   now(p) { return p.w.view(this.part ?? 1e-6); }
   birth(p) { if (p.born) { p.born = false; this.draw.fresh(p.row); } }
   // In a vehicle: posed in its frame, then moved with it.
   ride(p, time, cam, out) {
-    const M = typeof p.matrix === 'function' ? p.matrix() : p.matrix, o = p.row * ROW, S = this.tmp ??= new Float32Array(ROW), e = M?.elements; p.x = p.lx; p.y = p.ly; p.z = p.lz; if (e) { const dx = e[12] - cam.x, dz = e[14] - cam.z; if (Math.hypot(dx, dz) < 20) { this.still(p, time, S, 0); p.k = null; } else this.keyed(p, time, 10, S, 0); } else this.still(p, time, S, 0);
+    const M = typeof p.matrix === 'function' ? p.matrix() : p.matrix, o = p.row * ROW, S = this.tmp ??= new Float32Array(ROW), e = M?.elements; p.x = p.lx; p.y = p.ly; p.z = p.lz; if (e) { const dx = e[12] - cam.x, dz = e[14] - cam.z; if (Math.hypot(dx, dz) < 20 || p.was || waits(p)) { p.k = null; if (!show(this, p, time, S, 0)) { this.follow(p); out.fill(0, o, o + ROW); return; } } else this.keyed(p, time, 10, S, 0); } else if (!show(this, p, time, S, 0)) { out.fill(0, o, o + ROW); return; }
     if (!e) out.set(S, o); else { for (let k = 0; k < ROW; k += 12) for (let r = 0; r < 3; r++) { const a = e[r], b = e[r + 4], c = e[r + 8], q = o + k + r * 4; for (let j = 0; j < 4; j++) out[q + j] = a * S[k + j] + b * S[k + 4 + j] + c * S[k + 8 + j]; out[q + 3] += e[r + 12]; } const { lx, ly, lz } = p; p.x = e[0] * lx + e[4] * ly + e[8] * lz + e[12]; p.y = e[1] * lx + e[5] * ly + e[9] * lz + e[13]; p.z = e[2] * lx + e[6] * ly + e[10] * lz + e[14]; } this.birth(p);
   }
   // People some way off: posed a few times a second and blended in between.

@@ -3,20 +3,23 @@
 // Each act is one entry { body, make(me), at(me, S, st, t, time) }: make works out what one person needs (its own course of strokes, from its number), at sketches the moment t into S (solve.js). No state in between:
 // the same person and time always give the same pose, so any frame can be drawn by itself.
 import { load } from '../../../load.js'; import { Clips } from '../motion.js'; import { DOING, Reel, SITS } from '../reel.js'; import { POSES, shown } from '../poses.js'; import { Body, stand } from './solve.js'; import { setOff, link, GAITS } from './gait.js'; import { Kit } from './kit.js'; import { limbs } from './limbs.js'; import { outline } from './touch.js';
-import * as table from './table.js'; import * as desk from './desk.js'; import * as lounge from './lounge.js'; import * as ground from './ground.js'; import * as lunch from './lunch.js'; import * as low from './low.js'; import * as garden from './garden.js';
-export const ACTS = { ...table.ACTS, ...desk.ACTS, ...lounge.ACTS, ...ground.ACTS, ...lunch.ACTS, ...low.ACTS, ...garden.ACTS }, LOADS = {};
+import * as table from './table.js'; import * as desk from './desk.js'; import * as lounge from './lounge.js'; import * as ground from './ground.js'; import * as lunch from './lunch.js'; import * as low from './low.js'; import * as garden from './garden.js'; import * as toys from './toys.js';
+export const ACTS = { ...table.ACTS, ...desk.ACTS, ...lounge.ACTS, ...ground.ACTS, ...lunch.ACTS, ...low.ACTS, ...garden.ACTS, ...toys.ACTS }, LOADS = {};
 export class Acts {
   constructor(crowd, sizes = {}, all = false) { this.C = crowd; this.sizes = sizes; this.all = all; } // sizes: how thick everybody is (tools/bake/folk/moves.mjs, fits). all: also what is not marked as made (for the review stage)
   name(n) { return this.all && POSES[n] && (ACTS[n] || GAITS[n] || LOADS[n]) ? n : shown(n); }
   // Sizes of a body that a pose wants to know, in metres as big as this person is.
   fits(p) { const f = this.sizes[p.v.it.id], k = p.b.k, by = x => typeof x === 'number' ? x * k : x.map(by), o = {}; for (const n in f) if (n !== 'O') o[n] = by(f[n]); o.belly = Math.max(...o.F.slice(1, 5)); return o; }
   outline(p) { return outline(p, this.sizes, this.C.A.by); }
-  still(p, time, out, o) { const b = this.ready(p); if (b) b.pose(time, out, o); return !!b; }
-  // The plan of somebody's act, made when it is first needed (a few milliseconds). null: the crowd shows them itself.
-  ready(p) {
+  still(p, time, out, o) { const b = this.ready(p); if (!b) return false; const d = time - b.then; b.then = time; if (p.far > 50 || d > 1 && p.far > 20) b.cold = true; if (d > 0 && d < .2) b.ahead(time); b.pose(time, out, o); return true; }
+  // The plan of somebody's act, made when it is first needed (some milliseconds; with `until`, a moment as performance.now() counts, only a part of it: undefined as long as it isn't done). null: the crowd shows them itself.
+  ready(p, until) {
     let b = p.body; if (!b || b.name0 !== p.clip) { const n = this.name(p.clip), def = ACTS[n]; if (!def) { if (n === p.clip) { p.clip = 'idle'; } else { p.clip = n; p.sits = SITS.has(n); } if (!DOING[p.clip]) p.clip = 'idle'; p.reel = new Reel(this.C.M, p.clip, p.v.it.sex, p.seed); return null; } b = p.body = new Body(this.C, p, def, n, { ...POSES[n]?.on, ...p.on }); b.name0 = p.clip; p.sits = def.body === 'sit'; }
-    return b;
+    if (b.plan && !b.work(until)) return undefined; return b;
   }
+  body(clip) { const n = this.name(clip); return ACTS[n]?.body ?? (SITS.has(n) ? 'sit' : 'stand'); }
+  // Somebody whose turn it is: the plan, and the elbows of the first moments, as far as that gets until a certain moment. True once they can begin. Who lies or rides has nobody to stand in for them and is planned in one go.
+  prepare(p, time, until) { const b = this.ready(p, /lie|ride/.test(this.body(p.clip)) ? Infinity : until); if (b === undefined) return false; if (b) { if (!b.warm(time, until)) return false; b.cold = p.far > 45; } return true; }
   // Somebody who walks: gives them the gait and the load they asked for.
   join(p) { limbs(p.b); const q = p.ask; if (!q) return; const g = q.gait ? this.name(q.gait) : null; if (g && GAITS[g]) setOff(this.C, p, g, q); const c = q.carry ? this.name(q.carry) : null; if (c && LOADS[c]) { p.load = LOADS[c](this.C, p, q); p.carry = null; } else p.carry = c && c !== 'walk' ? HELD[c] ?? c : null; if (q.mate) this.link(q.mate, p, q.side); }
   // Arms and things of somebody who walks, once legs and trunk are done.

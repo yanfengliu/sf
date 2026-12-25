@@ -23,7 +23,11 @@
 //                    fiddle with something small on the ground before them.
 //                    On the ground x and z are always the middle of the hips; when kneeling the knees are some .37 ahead of it, so .60 of free ground ahead, .45 behind.
 //                    picnic brings its sandwich, a paper bag and a bottle, standing beside the hip; laid: true leaves out bag and bottle.
+//                    dig brings trowel, plant and heap of earth; reach: where the hole is (.55 to .65; left out, .22 ahead of the knees). It needs flat, open soil: hole and heap are drawn on the ground.
+//   drop             belongs to every seat, not only to those at a table: it says at once that this one sits, before anything of act/ is loaded.
 //        Example: a chair 45 cm high at a table of 74 cm, its back 24 cm behind the hips, the plates drawn by the room:   { clip: 'eat', x, z, y: floor + .45, drop: .45, heading, on: { table: .74, reach: .38, back: .24, laid: true } }
+//        Somebody who does something else from now on: crowd.change(p, { clip: 'read', on: {} }), with x, y, z, heading, drop where they differ. It goes over within half a second to a second; for standing up and sitting down the caller
+//        chooses the moment. Every movement is worked out first, a little in each picture and the nearest first: until then (a few pictures; with thirty new ones at once up to two or three seconds) they stand or sit there quietly, and go over into it.
 // thing  what is in the hands (things.js). room [across, along]: free space in metres. pair: two people at `apart` metres facing each other, each says which part it plays.
 // as     what stands in until the pose is made. made: it can be used. Ask for any pose at any time: while it is not made, the stand-in is shown.
 const P = (body, more = {}) => ({ body, ...more }), old = (body, more = {}) => ({ body, made: true, ...more });

@@ -21,4 +21,4 @@ export class Track {
 // Slow wandering between -1 and 1, one bump per unit of t: how a hand in the air drifts, how a body sways.
 export const drift = (s, t) => { const k = Math.floor(t), f = t - k, u = f * f * (3 - 2 * f), a = rnd(s, k), b = rnd(s, k + 1); return (a + (b - a) * u) * 2 - 1; };
 // A row of dice of one's own.
-export const dice = seed => { let k = 0; const R = (a = 1, b) => { const u = rnd(seed, k++); return b === undefined ? u * a : a + (b - a) * u; }; R.pick = (...l) => l[Math.floor(R() * l.length) % l.length]; R.chance = p => R() < p; return R; };
+export const dice = seed => { let k = 0; const R = (a = 1, b) => { const u = rnd(seed, k++); return b === undefined ? u * a : a + (b - a) * u; }; R.pick = (...l) => l[Math.floor(R() * l.length) % l.length]; R.chance = p => R() < p; R.mark = () => k; R.back = n => { k = n; }; return R; };
