@@ -100,7 +100,7 @@ export class Panel {
   slotOf(id) { const R = this.people, F = R?.F; if (!F) return -1; const up = s => R.who.get(s) === id && F.on[s] && F.a1[s] > F.clock && F.many[s] > 0; if (this.slot !== undefined && up(this.slot)) return this.slot; this.slot = undefined; const t = performance.now(); if (this.sought === id && t - this.soughtAt < 250) return -1; this.sought = id; this.soughtAt = t; for (const s of R.who.keys()) if (up(s)) return this.slot = s; return -1; }
   walker(id) { return { sort: 'person', now: o => { const F = this.people?.F, s = this.slotOf(id); if (s < 0) return false; o.x = F.x[s]; o.y = F.y[s]; o.z = F.z[s]; o.dx = Math.sin(F.yaw[s]); o.dz = Math.cos(F.yaw[s]); return true; } }; }
   follow() {
-    const { one } = this, C = this.camera; if (!C || !one) return; this.mark(); this.hid = null; const who = one.kind === 'person' ? this.walker(one.id) : one.it.ring ? vehicle(one.it, this.sf.dress?.traffic?.roll) : null; if (!who || !C.start(who)) this.chase(true); this.row();
+    const { one } = this, C = this.camera; if (!C || !one) return; this.mark(); this.hid = null; const roll = this.sf.dress?.traffic?.roll, inside = one.kind === 'person' && one.seat?.it?.ring && this.slotOf(one.id) < 0 /* at the wheel: the car they sit in */, who = inside ? vehicle(one.seat.it, roll) : one.kind === 'person' ? this.walker(one.id) : one.it.ring ? vehicle(one.it, roll) : null; if (!who || !C.start(who)) this.chase(true); this.row();
   }
   // They are not to be seen: in a car, on a bus, behind a door, or too far away. The helper knows where.
   async chase(go = false) {
@@ -112,7 +112,7 @@ export class Panel {
     else if (w.at && go) this.sf.controls.flyTo({ at: [w.at[0] + 8, w.at[1] + 8], h: 5, look: [w.at[0], this.sf.groundAt(...w.at) + 1, w.at[1]], fov: 50 }, () => this.follow());
   }
   // The outline goes back to whom the panel is about.
-  mark() { const { one } = this, S = this.sf.select; if (!one) return; if (one.kind === 'person') { const s = this.slotOf(one.id), F = this.people?.F; if (s < 0) { S.mark(null); return; } const it = this.people.find({ x: F.x[s], y: F.y[s] + 1, z: F.z[s] }); if (it?.id === one.id) { one.it = it; S.mark(it); } } else S.mark(one.it); }
+  mark() { const { one } = this, S = this.sf.select; if (!one) return; if (one.kind === 'person') { const s = this.slotOf(one.id), F = this.people?.F; if (s < 0) { S.mark(one.seat?.it ?? null); return; } const it = this.people.find({ x: F.x[s], y: F.y[s] + 1, z: F.z[s] }); if (it?.id === one.id) { one.it = it; S.mark(it); } } else S.mark(one.it); }
   // To a house, a shop, an office, and outline it. The label names whose it is, never the number of the house.
   visit(p, title) {
     const c = this.sf.controls, S = this.sf.select; if (!c || p.x === undefined) return; const v = frame(this.sf, p), it = S.house?.(v.own); if (it) { it.text = [p.at, it.text].filter(Boolean).join('\n'); if (title) it.title = title; else if (!it.record.name) it.title = it.what; } S.mark(null); c.flyTo(v, () => { if (it && this.one) S.mark(it); }); this.row();

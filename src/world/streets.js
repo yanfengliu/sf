@@ -6,6 +6,7 @@ import { NAIP, naip, roads } from './city.js';
 import { SURF, SURF_GLSL, surfaces } from './surfaces.js';
 import { FREE_HOLE } from './freeways/hole.js';
 import { YARD, paving } from './ground/yards.card.js';
+import { UNDER_ROOMS, underRooms } from './interiors/under.js';
 
 // Ground of the detailed area: one material, in pieces of 64 m that are drawn together.
 export const hydeLine = { tHyde: { value: null }, uHyde: { value: new THREE.Vector3(-640, 1140, 256) }, tTone: { value: null }, tGRoad: { value: null }, tGWalk: { value: null }, tGKind: { value: null } }; // tTone: how light each block's asphalt is, tools/bake/tone.mjs; tG…: brightness and material every 0.25 m of the detailed area, tools/bake/ground.mjs
@@ -25,6 +26,7 @@ const float TC = 0.986564, TS = 0.163374; // the hill's street grid is turned 9.
 #define PAVE0 vec3(0.52, 0.505, 0.48)
 #define PAVE1 vec3(1.02, 1.01, 0.98)
 #endif
+${UNDER_ROOMS}
 vec2 toGrid(vec2 p) { return vec2(p.x * TC - p.y * TS, p.x * TS + p.y * TC); }
 vec3 gridN(vec2 n) { return vec3(n.x * TC + n.y * TS, 0.0, -n.x * TS + n.y * TC); }
 float sq(float x) { return x * x; }
@@ -37,11 +39,12 @@ vec4 cell2(vec2 p) { vec2 i = floor(p), f = fract(p); vec4 r = vec4(9.0, 9.0, 0.
 vec2 kinks(vec2 p) { vec2 i = floor(p), f = fract(p); return mix(mix(hash22(i), hash22(i + vec2(1, 0)), f.x), mix(hash22(i + vec2(0, 1)), hash22(i + vec2(1, 1)), f.x), f.y); } // bends sharply, unlike vnoise
 vec2 seam(vec2 p) { vec2 i = floor(p), f = fract(p), A = vec2(9.0), B = vec2(9.0), w = i; float a = 99.0, b = 99.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + hash22(i + g) - f; float d = dot(r, r); if (d < a) { b = a; B = A; a = d; A = r; w = i + g; } else if (d < b) { b = d; B = r; } } return vec2(dot(0.5 * (A + B), normalize(B - A)), hash12(w + 3.7)); } // distance to the line halfway between the two nearest points, and a number for the nearest one
 void main() {
-  int m = int(vT.x + 0.5), sub = int(vT.y + 0.5);
+  int m = int(vT.x + 0.5), sub = int(vT.y + 0.5); bool gone = underRoom(vWorld.xz); /* rooms below the ground (interiors/under.js) */
 #ifdef GROWN
   bool poured = sub > 15; sub &= 15; { float w = m == ${M.PAINT} || m == ${M.PATCH} ? 0.0 : vAxis; w = 0.164113 + w * 0.785398; TC = cos(w); TS = sin(w); }
-  if (freeHole(vWorld.xz)) discard; { vec2 q = (vWorld.xz - uHole.xy) / uHole.zw; if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0 && textureLod(tHole, q, 0.0).r > 0.5) discard; } // the wharf models bring their own ground
+  gone = gone || freeHole(vWorld.xz); { vec2 q = (vWorld.xz - uHole.xy) / uHole.zw; if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0 && textureLod(tHole, q, 0.0).r > 0.5) gone = true; } // the wharf models bring their own ground
 #endif
+  if (gone) discard;
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
 #ifdef GROWN
   bool pave = m == ${M.PAVE}, yard = false, parking = false; vec4 P0, P1, P2, P3, P4, P5, Q, QX, QY, QF; float yt = 1.0; if (pave) { int r = int(vT.z + 0.5) + 256 * int(vT.w + 0.5) + PAVE_HAND; P0 = texelFetch(tPave, ivec2(0, r), 0); P1 = texelFetch(tPave, ivec2(1, r), 0); P2 = texelFetch(tPave, ivec2(2, r), 0); P3 = texelFetch(tPave, ivec2(3, r), 0); P4 = texelFetch(tPave, ivec2(4, r), 0); P5 = texelFetch(tPave, ivec2(5, r), 0); }
@@ -246,7 +249,7 @@ void main() {
 
 // grown: for streets grown from facts (ground/sheets.js) instead of measured ones: tHole and uHole of the terrain; the fourth byte of the normal then turns the pattern of joints into the street's own direction.
 export function groundMaterial(engine, grown = null) {
-  return gMaterial({ name: grown ? 'grown' : 'ground', side: THREE.DoubleSide, defines: grown ? { GROWN: 1 } : {}, uniforms: { ...naip, ...surfaces(engine), ...hydeLine, ...(grown ? { ...roads, ...grown, ...paving } : {}) }, frag: FRAG, vert: /* glsl */`
+  return gMaterial({ name: grown ? 'grown' : 'ground', side: THREE.DoubleSide, defines: grown ? { GROWN: 1 } : {}, uniforms: { ...naip, ...surfaces(engine), ...hydeLine, ...underRooms, ...(grown ? { ...roads, ...grown, ...paving } : {}) }, frag: FRAG, vert: /* glsl */`
     in vec3 position; in vec4 normal; in vec4 aG; in vec4 aT;
     #ifndef SHADOW
     out vec4 vG; out float vCut; flat out vec4 vT;

@@ -5,7 +5,7 @@ import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node
 const LIVE = path.join(ROOT, '.cache', 'live'), at = f => { const p = path.join(RELEASED, f); return fs.existsSync(p) ? p : path.join(PUB, f); }, all = () => [...new Set([...files(PUB), ...files(RELEASED)])].filter(f => !f.endsWith('.new')), SITE = path.join(ROOT, '.cache', 'site');
 // What a first visit may fetch before the picture stands and everything near it is there, and what the whole city may weigh. Parts of the city are only fetched by those who go there.
 const FIRST = 100e6, WHOLE = 450e6;
-// Data that must not go out yet, with the reason: { "world/<file>": "why" }.
+// What must not go out yet, with the reason: { "world/<file>": "why", "commit <id>": "why" } (lib/steady.mjs takes the files of such a commit as they were before it).
 const HELD = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'held.json'), 'utf8'));
 const run = (...a) => new Promise((ok, no) => execFile(process.execPath, a, { cwd: ROOT, maxBuffer: 1e8 }, (e, out, err) => e ? no(new Error(`${a.join(' ')}: ${(err || out || e.message).slice(-1500)}`)) : ok(out.trim())));
 const same = (a, b) => { const s = fs.statSync(a), t = fs.existsSync(b) && fs.statSync(b); return t && t.size === s.size && Math.abs(t.mtimeMs - s.mtimeMs) < 2; };
@@ -23,7 +23,7 @@ export async function publish() {
     if (!MADE.every(f => fs.existsSync(path.join(PUB, f))) || !fs.existsSync(note) || fs.readFileSync(note, 'utf8') !== key) { console.log(await run('tools/prepare.mjs', url)); console.log(await run('tools/shaders.mjs', url)); fs.writeFileSync(note, key); }
     const old = s.sent; let got = 0; const { ms, laps, bad, notes } = await visit(url, { around: true, arrived: () => { got = s.sent - old; } }); if (bad.length) throw new Error('not published, the new version has faults:\n  ' + bad.join('\n  ')); if (notes.length) console.log('notes:\n  ' + notes.join('\n  ')); console.log(`a first visit takes ${(ms / 1000).toFixed(1)} s and fetches ${(got / 1e6).toFixed(1)} MB:  ${timeline(laps)}`); if (got > FIRST) throw new Error(`not published: a first visit fetches more than ${FIRST / 1e6} MB`);
   } finally { s.close(); s.closeAllConnections(); }
-  for (const [f, why] of Object.entries(HELD)) if (fs.existsSync(path.join(PUB, f))) console.log(`held back: ${f} (${why})`);
+  for (const [f, why] of Object.entries(HELD)) if (f.startsWith('commit ') || fs.existsSync(path.join(PUB, f))) console.log(`held back: ${f} (${why})`);
   const data = all().filter(f => f !== 'stamp.txt' && !HELD[f]), code = [...files(SITE)].filter(f => f.startsWith('assets/')), size = data.reduce((a, f) => a + fs.statSync(at(f)).size, 0) + [...files(SITE)].filter(f => !f.endsWith('.br')).reduce((a, f) => a + fs.statSync(path.join(SITE, f)).size, 0);
   console.log(`everything together ${(size / 1e6).toFixed(1)} MB`); if (size > WHOLE) throw new Error(`not published: more than ${WHOLE / 1e6} MB`);
   // Data first, then scripts, the page last. Pages that are still open may ask for scripts of the version before, so those stay for one more round; what is older goes.

@@ -3,6 +3,7 @@ import { gMaterial, FLAG } from '../engine/materials.js';
 import { Tiles, release } from '../engine/batch.js';
 import { SURF, SURF_GLSL, surfaces } from './surfaces.js';
 import { STREETS } from './places.js';
+import { UNDER_ROOMS, underRooms } from './interiors/under.js';
 
 // Background city: quantized massing with a facade drawn in the shader. Real footprints and heights, invented windows.
 export const naip = { tCity: { value: null }, tNear: { value: null }, tHero: { value: null }, uCityR: { value: new THREE.Vector4(-9600, -3600, 15360, 15360) }, uNearR: { value: new THREE.Vector4(-1536, -2048, 3072, 3072) }, uHeroR: { value: new THREE.Vector4(-420, -900, 1040, 1320) },
@@ -13,10 +14,16 @@ vec3 aerialPhoto(vec2 p) { vec2 h = (p - uHeroR.xy) / uHeroR.zw, n = (p - uNearR
   if (h.x > 0.0 && h.y > 0.0 && h.x < 1.0 && h.y < 1.0) col = texture(tHero, vec2(h.x, 1.0 - h.y)).rgb; else if (n.x > 0.0 && n.y > 0.0 && n.x < 1.0 && n.y < 1.0) col = texture(tNear, vec2(n.x, 1.0 - n.y)).rgb; else col = texture(tCity, vec2(c.x, 1.0 - c.y)).rgb;
   return col; }
 #ifndef INLAND
-uniform sampler2D tBay, tAngel, tYbi; uniform vec4 uBayR, uAngelR, uYbiR;
+uniform sampler2D tBay, tYbi; uniform vec4 uBayR, uAngelR, uYbiR;
+#ifndef GROWN
+uniform sampler2D tAngel; /* no street of ours lies on Angel Island, and a program holds sixteen pictures */
+#endif
 // Around the bay: two metres a pixel for Angel Island, Tiburon, Sausalito and Treasure Island, sixteen for the hills behind.
 vec3 shorePhoto(vec2 p, vec2 gx, vec2 gy) { const vec2 F = vec2(1, -1); vec2 a = (p - uAngelR.xy) / uAngelR.zw, y = (p - uYbiR.xy) / uYbiR.zw, b = (p - uBayR.xy) / uBayR.zw, e; vec3 o = textureGrad(tBay, vec2(b.x, 1.0 - b.y), gx / uBayR.zw * F, gy / uBayR.zw * F).rgb;
-  e = min(a, 1.0 - a) * uAngelR.zw; float k = sat(min(e.x, e.y) / 260.0); if (k > 0.0) o = mix(o, textureGrad(tAngel, vec2(a.x, 1.0 - a.y), gx / uAngelR.zw * F, gy / uAngelR.zw * F).rgb, k);
+  float k;
+#ifndef GROWN
+  e = min(a, 1.0 - a) * uAngelR.zw; k = sat(min(e.x, e.y) / 260.0); if (k > 0.0) o = mix(o, textureGrad(tAngel, vec2(a.x, 1.0 - a.y), gx / uAngelR.zw * F, gy / uAngelR.zw * F).rgb, k);
+#endif
   e = min(y, 1.0 - y) * uYbiR.zw; k = sat(min(e.x, e.y) / 60.0); if (k > 0.0) o = mix(o, textureGrad(tYbi, vec2(y.x, 1.0 - y.y), gx / uYbiR.zw * F, gy / uYbiR.zw * F).rgb, k); return o; }
 #endif
 // The photo of open ground as the eye would see it: without the pink of the camera, and with less of the evening's colour.
@@ -74,7 +81,7 @@ vec3 cragCol(vec3 p, float px, float h, vec3 low) { float a = vnoise3(p * 0.031 
 `;
 // vert, hole and uniforms: see terrain.js.
 export function terrainMaterial(engine, { vert, hole, uniforms }) {
-  return gMaterial({ name: 'terrain', defines: { INLAND: 1 }, uniforms: { ...naip, ...roads, ...afar, ...surfaces(engine), ...uniforms }, vert, shadowFrag: `${hole} in vec2 vQ; out vec4 o; void main() { if (hole(vQ)) discard; o = vec4(1.0); }`, frag: /* glsl */`${NAIP} ${CRAG} ${SURF_GLSL} ${hole} uniform sampler2D tRoads, tSoft, tSlope, tTones; uniform vec4 uRoads, uSlope; uniform highp usampler2D tCell;
+  return gMaterial({ name: 'terrain', defines: { INLAND: 1 }, uniforms: { ...naip, ...roads, ...afar, ...surfaces(engine), ...underRooms, ...uniforms }, vert, shadowFrag: `${hole} in vec2 vQ; out vec4 o; void main() { if (hole(vQ)) discard; o = vec4(1.0); }`, frag: /* glsl */`${NAIP} ${CRAG} ${SURF_GLSL} ${hole} ${UNDER_ROOMS} uniform sampler2D tRoads, tSoft, tSlope, tTones; uniform vec4 uRoads, uSlope; uniform highp usampler2D tCell;
 vec4 four(ivec2 q) { return vec4(uintBitsToFloat(texelFetch(tCell, q, 0).rg), uintBitsToFloat(texelFetch(tCell, q + ivec2(0, 1), 0).rg)); }
 float bars(float x, float P, float hw, float w) { vec2 X = vec2(x - 0.5 * w, x + 0.5 * w) + 0.5 * P, f = floor(X / P), I = f * 2.0 * hw + clamp(X - f * P, 0.5 * P - hw, 0.5 * P + hw); return (I.y - I.x) / w; }
 // Paint of the crosswalks here, white and yellow, as a share of the pixel: the same bars that ground/flat.js lays.
@@ -82,7 +89,7 @@ vec2 crosswalk(vec2 p, vec2 gx, vec2 gy) { vec2 o = vec2(0.0); uvec2 two = texel
     float s = dot(v, S), e = dot(v, E), ws = abs(dot(gx, S)) + abs(dot(gy, S)) + 1e-4, we = abs(dot(gx, E)) + abs(dot(gy, E)) + 1e-4, L = b.x + b.y, k = max(2.0, floor((L - 0.8) / 1.31)), s0 = -b.x + 0.5 * (L - (k - 1.0) * 1.31), c = 0.0; int kind = int(b.w) & 15;
     if (kind != 3) c = bars(s - s0, 1.31, min(0.6, 0.3 / abs(det)), ws) * band(s, s0 - 0.6, s0 + (k - 1.0) * 1.31 + 0.6, ws) * band(e, -b.z, b.z, we); if (kind != 1) c = max(c, (band(abs(e), b.z - 0.32, b.z + 0.01, we)) * band(s, -b.x + 0.2, b.y - 0.2, ws)); if (int(b.w) > 15) o.y = max(o.y, c); else o.x = max(o.x, c); } return o; }
 void main() {
-  vec2 p = vWorld.xz, gx = dFdx(p), gy = dFdy(p); if (hole(p)) discard; float px = max(length(gx), length(gy)); vec2 sl = textureGrad(tSlope, (p - uSlope.xy) / uSlope.zw, gx / uSlope.zw, gy / uSlope.zw).rg * 2.0 - 1.0; sl *= abs(sl) * 1.5; vec3 N = normalize(vec3(-sl.x, 1.0, -sl.y)), c = earthy(aerialPhotoG(p, gx, gy)), T = vec3(0.0); float rough = 0.92, ao = 1.0, fine = sat(1.3 - px * 1.6), detail = sat(1.25 - px * 9.0);
+  vec2 p = vWorld.xz, gx = dFdx(p), gy = dFdy(p); if (hole(p) || underRoom(p)) discard; float px = max(length(gx), length(gy)); vec2 sl = textureGrad(tSlope, (p - uSlope.xy) / uSlope.zw, gx / uSlope.zw, gy / uSlope.zw).rg * 2.0 - 1.0; sl *= abs(sl) * 1.5; vec3 N = normalize(vec3(-sl.x, 1.0, -sl.y)), c = earthy(aerialPhotoG(p, gx, gy)), T = vec3(0.0); float rough = 0.92, ao = 1.0, fine = sat(1.3 - px * 1.6), detail = sat(1.25 - px * 9.0);
   if (fine > 0.0) {
     vec2 uv = (p - uRoads.xy) / uRoads.zw; vec3 q = uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 ? vec3(textureLod(tRoads, uv, 0.0).rg, textureLod(tSoft, uv, 0.0).r) * 255.0 : vec3(255.0, 0.0, 0.0); float sd = (q.x - 128.0) * 0.1, wide = q.y * 0.16; bool curbed = wide > 0.35;
     float street = band(sd, -99.0, 0.0, px), walk = curbed ? band(sd, 0.0, wide, px) : 0.0, soil = smoothstep(45.0, 80.0, q.z), lawn = smoothstep(165.0, 215.0, q.z); int L = sd < 0.0 ? ${SURF.ASPHALT} : walk > 0.5 ? ${SURF.CONCRETE} : lawn > 0.5 ? ${SURF.GRASS} : soil > 0.5 ? ${SURF.MULCH} : ${SURF.CONCRETE}; // what the infrared picture found beside the street
