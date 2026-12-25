@@ -7,7 +7,7 @@
 // The laser terrain, the lines of the open map and the houses say what is there. amend() changes the classes, relines() then takes out curbs and lot lines that no longer divide anything and draws the new ones.
 import { LINE, PLACE } from '../../../src/world/ground/facts.js';
 import { Segments, dist, resample } from '../lib.mjs';
-import { BAND, SURE, bands, parts, reach } from './levels.mjs';
+import { BAND, SURE, bands, parts, reach } from './levels.mjs'; import { BYHAND } from './byhand.mjs'; import { redBusway } from './redlanes.mjs'; import { bbox, inPoly, project } from '../lib.mjs';
 
 const { ROAD, WALK, LOT, ISLE, GREEN } = PLACE, FAR = 13, ARM = 26, MOUTH = 6; // metres along the roadway from the nearest line somebody drives, rides or walks on: where it may no longer belong to that line, and where it certainly does not; MOUTH counts steps of 0.7 m along the line
 
@@ -24,6 +24,12 @@ export function amend({ T, what, streets, others, walks, built, stairs = [], ski
 
   // ---- banks: roadway too steep to drive on
   const left = new Uint8Array(N); for (let o = 0; o < N; o++) if (skip(X(o), Z(o))) left[o] = 1;
+  { const as = { road: ROAD, walk: WALK, lot: LOT }; let n = 0; for (const b of BYHAND) { const [a, c, d, e] = bbox(b.ring); if (a > x0 + W || d < x0 || c > z0 + H || e < z0) continue; for (let k = Math.max(0, Math.floor(c - z0)); k <= Math.min(H - 1, e - z0); k++) for (let i = Math.max(0, Math.floor(a - x0)); i <= Math.min(W - 1, d - x0); i++) if (inPoly(b.ring, x0 + i + 0.5, z0 + k + 0.5)) { const o = k * W + i; if (v[o] !== as[b.as]) n++; v[o] = as[b.as]; if (b.hold) left[o] = 1; } } if (n) say.byHand = n; }
+  // The curb map is older than the red bus lanes in the middle of a street: the lanes are free, and the planted strip there was lies between the two.
+  { const red = S.filter(redBusway), old = wider(v.map(c => c === ISLE || c === GREEN ? 1 : 0), W, H, 2.6), put = (x, z, c) => { const o = cell(x, z); if (o < 0 || left[o] || v[o] === c || v[o] === LOT) return 0; v[o] = c; return 1; }; let free = 0, strip = 0; const near = (w, x, z) => { let b = null; for (const u of red) { if (u === w) continue; const q = project(u.p, x, z); if (q.d < (b?.d ?? 11)) { const a = u.p[q.i], c = u.p[q.i + 1]; b = { d: q.d, x: a[0] + (c[0] - a[0]) * q.t, z: a[1] + (c[1] - a[1]) * q.t }; } } return b; };
+    for (const pass of [0, 1]) for (const w of red) along(w.p, 0.4, (x, z, dx, dz) => { if (pass) { for (let a = -1.6; a <= 1.6; a += 0.4) free += put(x - dz * a, z + dx * a, ROAD); return; }
+      const q = near(w, x, z); if (!q || q.d < 5.2) return; const ex = (q.x - x) / q.d, ez = (q.z - z) / q.d; if (Math.abs(ex * dx + ez * dz) > 0.35) return; for (let a = 1.9; a <= q.d - 1.9; a += 0.4) { const o = cell(x + ex * a, z + ez * a); if (o >= 0 && old[o]) strip += put(x + ex * a, z + ez * a, ISLE); } });
+    if (free + strip) { say.busLanes = free; say.busMedian = strip; } }
   const beside = wider(v.map(c => c === ROAD ? 1 : 0), W, H, 3), B = bands(T, o => (beside[o] || v[o] === WALK) && !left[o]), bank = new Uint8Array(N); let nb = 0;
   parts(o => v[o] === ROAD && B.kind[o] === BAND.BANK, W, H, l => { if (l.some(o => B.slope[o] >= SURE) && l.length >= (l.some(o => near4(o).some(t => v[t] !== ROAD)) ? 10 : 30)) for (const o of l) bank[o] = 1; });
   for (let pass = 0; pass < 2; pass++) { const was = bank.slice(); for (let o = 0; o < N; o++) { const i = o % W, k = (o - i) / W; if (v[o] !== ROAD || left[o] || !i || !k || i === W - 1 || k === H - 1) continue; const c = was[o - 1] + was[o + 1] + was[o - W] + was[o + W] + was[o - W - 1] + was[o - W + 1] + was[o + W - 1] + was[o + W + 1]; if (!was[o] && c >= 5) bank[o] = 1; else if (was[o] && c < 2) bank[o] = 0; } }
@@ -81,7 +87,7 @@ export function amend({ T, what, streets, others, walks, built, stairs = [], ski
     // narrow leftovers between a sidewalk and what was roadway are paved with it
     parts(o => v[o] === LOT && what[o] === ROAD, W, H, l => { if (l.length < 30 && !l.some(o => bank[o]) && l.some(o => near4(o).some(t => v[t] === WALK))) for (const o of l) v[o] = WALK; }); }
   // ---- specks belong to what is around them
-  { const seen = new Uint8Array(N); for (let s = 0; s < N; s++) { if (seen[s] || v[s] === what[s]) { seen[s] = 1; continue; } const c = v[s], l = [s], edge = new Map(); seen[s] = 1; for (let j = 0; j < l.length && l.length < 400; j++) for (const t of near4(l[j])) if (v[t] !== c) edge.set(v[t], (edge.get(v[t]) ?? 0) + 1); else if (!l.includes(t)) { seen[t] = 1; l.push(t); } if (l.length < 10 && edge.size) { const to = [...edge].sort((a, b) => b[1] - a[1])[0][0]; for (const o of l) v[o] = to; } } }
+  { const seen = new Uint8Array(N), by = new Uint8Array(N); for (let o = 0; o < N; o++) if (v[o] !== what[o]) { by[o] = 1; for (const t of near4(o)) by[t] = 1; } for (let s = 0; s < N; s++) { if (seen[s] || !by[s]) { seen[s] = 1; continue; } const c = v[s], l = [s], edge = new Map(); seen[s] = 1; for (let j = 0; j < l.length && l.length < 400; j++) for (const t of near4(l[j])) if (v[t] !== c) edge.set(v[t], (edge.get(v[t]) ?? 0) + 1); else if (!l.includes(t)) { seen[t] = 1; l.push(t); } if (l.length < 10 && edge.size) { const to = [...edge].sort((a, b) => b[1] - a[1])[0][0]; for (const o of l) v[o] = to; } } }
   const changed = new Uint8Array(N); let n = 0; for (let o = 0; o < N; o++) if (v[o] !== what[o]) { changed[o] = 1; n++; } say.changed = n; void ISLE; void GREEN; void resample;
   return { v, bank, cut, added, changed, B, left, d, say };
 }

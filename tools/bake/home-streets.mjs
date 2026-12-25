@@ -51,6 +51,10 @@ export const GROUND = [
   { why: 'planted bank along Francisco', as: 'lot', ring: [[-31, -262.6], [-27.5, -263.5], [-1.9, -265.6], [8.5, -268.9], [20.5, -271], [45, -273.6], [61.8, -277], [80.1, -281.4], [86, -281.6], [86, -277.4], [74, -274], [60, -271.4], [45, -269], [31.5, -266.4], [10, -264.1], [-5, -262.6], [-27, -261.2]] },
   { why: 'raised bed on the north side of Greenwich', as: 'lot', ring: [[-33, 46.8], [-32.5, 49.6], [-31.4, 51], [-29.5, 51], [-17.8, 48.4], [-2.5, 46.1], [1.4, 44.5], [1.4, 42.6], [-10.9, 44.6], [-27.1, 47.5]] },
   { why: 'raised bed on the south side of Greenwich', as: 'lot', ring: [[-30.9, 59.8], [-30.5, 57.6], [-27.1, 56.1], [-10.9, 53.8], [-0.5, 52.2], [2.2, 52.5], [3.8, 53.4], [2.6, 54.8], [-10.2, 56.8], [-24.8, 59.3]] },
+  { why: 'hedges and planted terrace before the eleven storeys on the south side of Greenwich: no sidewalk there', as: 'lot', ring: [[-31.6, 60.6], [-30.5, 57.6], [-27.1, 56.1], [-10.9, 53.8], [-0.5, 52.2], [2.2, 52.5], [3.8, 53.4], [3.4, 57], [1.5, 60.5], [-10, 62.5], [-29, 66]] },
+  { why: 'bank on the south side of Lombard west of Hyde: the sidewalk goes on straight before it', as: 'lot', ring: [[-111, -30.9], [-106, -32.6], [-104, -33.1], [-101, -33], [-99.6, -32.7], [-98.8, -33.8], [-98.4, -34.5], [-97, -34.5], [-97, -27], [-111, -27]] },
+  { why: 'behind the wall on the south side of Chestnut', as: 'lot', ring: [[2.7, -152.9], [17.95, -155.4], [18.2, -149], [2.6, -149]] },
+  { why: 'wall of the lot at the corner of Francisco and Leavenworth', as: 'lot', ring: [[84, -297.4], [91.6, -297.4], [91.6, -295.4], [87.3, -294.3], [84, -293.8]] },
   { why: 'nothing but lots between Warner, Sharp and Delgado Place', as: 'lot', ring: [[93.7, 279], [122, 292.6], [127.4, 293.2], [144, 290], [108.6, 320.6], [106.6, 312], [93.2, 284.5]] },
   { why: 'beside the path of Hamlin Street', as: 'lot', ring: [[141.5, 290], [146, 290], [152, 332], [148.4, 332]] },
   { why: 'behind the end of Hastings Terrace', as: 'lot', ring: [[78.5, 208], [124, 200], [126, 216], [79.5, 218.5]] },
@@ -63,9 +67,19 @@ export const GROUND = [
   { why: 'sidewalk of Leavenworth past the end of Greenwich', as: 'walk', ring: [[145.6, 11], [146.2, 14.8], [147.1, 17.5], [148, 22], [149, 27], [149.7, 31], [149.9, 33], [150.6, 38.4], [147.8, 38.8], [147.1, 33.4], [146.4, 27.6], [145.4, 22.6], [144.5, 18.2], [143.4, 15], [142.8, 11.4]] },
   { why: 'Mason Street beside the library: paved down the middle', as: 'walk', ring: band([[573.4, -147], [577, -127], [581.6, -101], [583.4, -95]], 8) },
   { why: 'Macondray Lane, path', as: 'walk', ring: band([[268, 271.4], [300, 266.2], [336, 260.2]], 1.9) },
+  { why: 'sidewalk of Hyde Street up to its wall', as: 'walk', ring: [[-44.2, -207], [-44.5, -214], [-45.0, -220], [-46.6, -230], [-48.25, -238.3], [-49.9, -247], [-50.3, -251], [-50.8, -254.5], [-51.3, -257], [-52.1, -260], [-52.35, -263], [-53.0, -266], [-53.3, -269], [-54.0, -272], [-54.4, -275], [-55.0, -278], [-55.5, -281], [-56.0, -284], [-56.9, -287], [-59.6, -290], [-52.7, -290], [-50, -287], [-49.1, -284], [-48.6, -281], [-48.1, -278], [-47.5, -275], [-47.1, -272], [-46.4, -269], [-46.1, -266], [-45.45, -263], [-45.2, -260], [-44.4, -257], [-43.9, -254.5], [-43.4, -251], [-43, -247], [-41.35, -238.3], [-39.7, -230], [-38.1, -220], [-37.6, -214], [-37.3, -207]] },
+  { why: 'Francisco Park below the wall of Hyde Street', as: 'lot', ring: [[-44.4, -207], [-44.7, -214], [-45.2, -220], [-46.8, -230], [-48.45, -238.3], [-50.1, -247], [-50.5, -251], [-51.0, -254.5], [-51.5, -257], [-52.3, -260], [-52.55, -263], [-53.2, -266], [-53.5, -269], [-54.2, -272], [-54.6, -275], [-55.2, -278], [-55.7, -281], [-56.2, -284], [-57.1, -287], [-59.8, -290], [-68.7, -290], [-66, -287], [-65.1, -284], [-64.6, -281], [-64.1, -278], [-63.5, -275], [-63.1, -272], [-62.4, -269], [-62.1, -266], [-61.45, -263], [-61.2, -260], [-60.4, -257], [-59.9, -254.5], [-59.4, -251], [-59, -247], [-57.35, -238.3], [-55.7, -230], [-54.1, -220], [-53.6, -214], [-53.3, -207]] },
   { why: 'Macondray Lane, path', as: 'walk', ring: band([[347, 258], [380, 252.4], [427, 244.6]], 1.9) },
 ];
 
+// What grows or lies on a yard where shade or a slope mislead the aerial picture: 5 lawn, 7 bushes and rough grass (the numbers of `kind` in yards.mjs).
+export const PAVED = [ // sidewalks where a hedge that hangs over them was taken for a planted strip (ground.mjs)
+  { why: 'south side of Lombard west of Hyde, at the foot of the tall wall', ring: [[-98, -36.6], [-89, -37], [-89, -33.6], [-98, -33.2]] },
+];
+export const LOOKS = [
+  { why: 'clipped hedges on the slope before the eleven storeys on Greenwich', kind: 7, ring: [[-32, 60.6], [-31, 57], [-27.1, 55.5], [-10.9, 53.2], [-0.5, 51.6], [3, 52], [4.4, 53.4], [3.8, 57], [1.5, 60.3], [-10, 62.2], [-29, 65.6]] },
+  { why: 'mound beside the upper end of the 58 steps', kind: 7, ring: [[-189.5, -240], [-182.5, -240], [-182.5, -230.8], [-189.5, -231.6]] },
+];
 // ---- walls that stand at the edge of a roadway, between two roadways, or in the ground: the upper level lies on the right of the line. Heights are measured (home-walls.mjs); wide: metres, over: most it may stand above the upper level
 export const WALLS = [
   { id: 'hedge', why: 'upper Francisco above the reservoir, overgrown', snap: 0.7, wide: 0.24, lip: 0.12, fixed: true, steep: [0.9, 0.08], line: [[-237.6, -231], [-235, -230.5], [-229.5, -229.8], [-225.7, -229.9], [-221.7, -229.8], [-217.7, -230.1], [-215.6, -230.9], [-214.4, -231.1]] },
@@ -76,6 +90,8 @@ export const WALLS = [
   { id: 'francisco2', why: 'Francisco below the bank, between the steps', snap: 1.7, wide: 0.3, lip: 0.3, steep: [0.1, 0.8], line: [[17.5, -270.4], [20.5, -271], [27.3, -272.2], [32, -272.3], [39, -273], [45, -273.6], [49.4, -275.1]] },
   { id: 'francisco3', why: 'Francisco below the bank, from the second steps to Leavenworth', snap: 1.7, wide: 0.3, lip: 0.3, steep: [0.1, 0.8], line: [[57.4, -276.7], [61.8, -277], [67, -277.2], [70, -277.8], [74, -280.4], [80.1, -281.4], [85.1, -281.8], [86.6, -279.4]] },
   { id: 'leavenworth', why: 'Francisco and Leavenworth on two levels', snap: 1, wide: 0.3, rail: 1.35, tall: [0.45, 1.9], near: [0.75, 1.6], steep: [0.3, 0.08], line: [[86.2, -291.2], [92.2, -292.1], [93.5, -290.4], [97.3, -284.6], [100.4, -283], [100.1, -279.3], [101.5, -275.7], [102, -270.4], [102.5, -267.1], [103, -262.7], [103.8, -256.8], [104.6, -251], [105.4, -248], [105.9, -245.4], [106.6, -241.5], [107.1, -238.8], [107.8, -236.4], [108.8, -232.7], [110.2, -227.9], [111.1, -224.6], [111.4, -221.4]] },
+  { id: 'hyde', why: 'Hyde Street above Francisco Park, tall wall with a balustrade', wide: 0.3, deck: 4.6, rail: 1, tall: [0.4, 1.7], steep: [0.9, 0.08], line: [[-44.3, -207], [-44.6, -214], [-45.1, -220], [-46.7, -230], [-48.35, -238.3], [-50, -247], [-50.4, -251], [-50.9, -254.5], [-51.4, -257], [-52.2, -260], [-52.45, -263], [-53.1, -266], [-53.4, -269], [-54.1, -272], [-54.5, -275], [-55.1, -278], [-55.6, -281], [-56.1, -284], [-57, -287], [-59.7, -290]] },
+  { id: 'chestnut', why: 'south side of Chestnut between Hyde and Leavenworth', fixed: true, straight: 2.6, wide: 0.24, lip: 0.12, steep: [0.1, 0.9], line: [[2.8, -152.9], [17.9, -155.4]] },
   { id: 'steps', why: 'outer side of the steps at the corner of Francisco and Leavenworth', wide: 0.26, rail: 0.95, line: [[87.3, -294.1], [92.9, -295.4], [97.3, -290.4]] },
 ];
 // Brick instead of asphalt or concrete.

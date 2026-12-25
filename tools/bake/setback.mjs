@@ -21,6 +21,7 @@ const straight = (x, y, tol) => { const keep = new Set([0, y.length - 1]), split
 // What stands right behind such an edge may be a house: then the edge is its front and no wall is built.
 const houses = new Map(); for (const f of footprints()) { const r = f.rings[0].map(q => [q[0] + 1.0, q[1] + 0.5]); if (!r.some(q => inBox(HERO, q[0], q[1]))) continue; const b = bbox(r); for (let i = Math.floor(b[0] / 16); i <= Math.floor(b[2] / 16); i++) for (let k = Math.floor(b[1] / 16); k <= Math.floor(b[3] / 16); k++) { const o = i * 4096 + k; if (!houses.has(o)) houses.set(o, []); houses.get(o).push(r); } }
 const housed = (x, z) => (houses.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)) || []).some(r => inPoly(r, x, z));
+const FRONTS = [[228.5, -211.6, 4]]; // [x, z, radius]: here the front of a house was taken for a wall, because the outline of the house lies too far back
 const known = wallSegments(homeWalls(), { all: true }), out = [], DS = 0.5, STEP = 0.125, FAR = 7;
 for (const b of L.blocks) {
   if (!b.p.some(p => p[0] > HERO[0] + 3 && p[0] < HERO[2] - 3 && p[1] > HERO[1] + 3 && p[1] < HERO[3] - 3)) continue;
@@ -52,7 +53,7 @@ for (const b of L.blocks) {
     const d = soft(f('d', 3), 2), foot = soft(f('foot', 5), 3), along = q.map(() => 0); for (let i = 1; i < q.length; i++) along[i] = along[i - 1] + DS;
     // Tops: the usual rise over some 12 m, then straight pieces, because a cast wall has a straight top that changes its slope only now and then.
     const rise0 = q.map((_, i) => { const w = Math.min(12, Math.max(i, q.length - 1 - i)), l = q.slice(Math.max(0, i - w), i + w + 1).map(o => o.g.top - o.g.foot).sort((a, b) => a - b); return l[l.length >> 1]; }), wide = (l, w, f) => l.map((_, i) => f(...l.slice(Math.max(0, i - w), i + w + 1))), shut = wide(wide(rise0, 8, Math.max), 8, Math.min) /* a wall runs on in front of a hollow in the bank */, top = straight(along, soft(shut, 4).map((h, i) => foot[i] + h), 0.16), line = q.map(({ i }, j) => [p[i][0] + N[i][0] * d[j], p[i][1] + N[i][1] * d[j], foot[j], top[j], d[j]]);
-    const back = q.map(({ i, g }) => { const e = Math.min(FAR, g.lot + 0.6); return [p[i][0] + N[i][0] * e, p[i][1] + N[i][1] * e]; }), rise = med(line.map(a => a[3] - a[2])); out.push({ line, ring: [...line.map(a => [a[0], a[1]]), ...back.reverse()], wall: rise > 0.3 }); };
+    const back = q.map(({ i, g }) => { const e = Math.min(FAR, g.lot + 0.6); return [p[i][0] + N[i][0] * e, p[i][1] + N[i][1] * e]; }), rise = med(line.map(a => a[3] - a[2])); out.push({ line, ring: [...line.map(a => [a[0], a[1]]), ...back.reverse()], wall: rise > 0.3 && !FRONTS.some(([x, z, r]) => line.some(q => Math.hypot(q[0] - x, q[1] - z) < r)) }); };
   const last = () => run.at(-1)?.g; for (let q = 0; q < n; q++) { const i = (Math.max(0, start) + q) % n, g = got[i]; if (!g || (last() && Math.abs(last().d - g.d) > 1.1)) flush(); if (g) run.push({ i, g }); } flush();
 }
 // ---- ground heights with real walls: the survey's ground runs as a ramp from the paving up to the first return behind the wall

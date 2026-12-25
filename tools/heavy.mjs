@@ -3,7 +3,7 @@
 //   node tools/heavy.mjs bake  [--as role] [--gb 12] -- <command>     anything that needs gigabytes of memory         as many as fit
 //   node tools/heavy.mjs alone [--as role] -- <command>     publishing: starts when nothing else runs, and nothing else starts meanwhile
 //   node tools/heavy.mjs list                               who runs and who waits
-// First come, first served within a kind. The command's own exit code comes back. A job whose process has died leaves the queue by itself.
+// First come, first served within a kind; only a small bake may pass a bigger one that still waits for memory. The command's own exit code comes back. A job whose process has died leaves the queue by itself.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn, execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), DIR = path.join(ROOT, '.cache/queue'), ROOM = 26, SPARE = 4; // gigabytes: for all bakes together, and what must stay free for everything else on this computer
 fs.mkdirSync(DIR, { recursive: true });
@@ -14,11 +14,11 @@ export function tickets() { const out = []; for (const f of fs.readdirSync(DIR))
 const ASK = "$o = Get-CimInstance Win32_OperatingSystem; $d = Get-CimInstance Win32_LogicalDisk -Filter \"DeviceID='$($env:SystemDrive)'\"; $p = (Get-CimInstance Win32_PageFileUsage | Measure-Object AllocatedBaseSize -Sum).Sum; \"$($o.FreeVirtualMemory * 1KB) $($o.TotalVisibleMemorySize * 1KB) $([int](Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile) $($d.FreeSpace) $($d.Size) $($p * 1MB)\"";
 export const room = (promised, memory, grows, disk, whole, file) => promised + (grows ? Math.max(0, Math.min(3 * memory, whole / 8, file + disk - 40 * 2 ** 30) - file) : 0);
 function free() { const real = os.freemem() / 2 ** 30; if (process.platform !== 'win32') return real; try { return Math.min(real, room(...execFileSync('powershell', ['-NoProfile', '-Command', ASK], { encoding: 'utf8', windowsHide: true }).trim().split(/\s+/).map(Number)) / 2 ** 30); } catch { return real; } }
-export function mayStart(me, all, left = free) {
+export function mayStart(me, all, left = free, now = Date.now()) {
   const run = all.filter(t => t.running), first = all.filter(t => !t.running && (t.since < me.since || t.since === me.since && t.pid < me.pid));
   if (run.some(t => t.kind === 'alone') || first.some(t => t.kind === 'alone')) return false; // a publisher that waits lets nobody pass
   if (me.kind === 'alone') return !run.length;
-  if (first.some(t => t.kind === me.kind)) return false;
+  if (first.some(t => t.kind === me.kind && !(me.kind === 'bake' && me.gb < t.gb && now - t.since < 20 * 60000))) return false; // a small bake may pass a bigger one that waits for memory, for twenty minutes
   if (me.kind === 'gpu') return !run.some(t => t.kind === 'gpu');
   const used = run.filter(t => t.kind === 'bake').reduce((s, t) => s + t.gb, 0); return used === 0 ? left() > Math.min(me.gb, 8) + SPARE : used + me.gb <= ROOM && left() > me.gb + SPARE;
 }
