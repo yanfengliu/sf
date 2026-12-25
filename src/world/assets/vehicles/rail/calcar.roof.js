@@ -1,0 +1,62 @@
+// Roof of the California car, front half: letter board with a black bead under it, canvas over the open ends, the raised roof with its row of frosted panes, bell and lamps; under it the varnished ceiling of the open part.
+import { weave, run, round3, abs, lerp, clamp, span, add, max, min, hash } from './shape.js';
+import { wall, board, bezel, rail, q4 } from './milan.shape.js';
+import { Y, eaves, loft, rim, deck, crown, PANEZ, CLERE, LOFT, LOFTX, CAB } from './calcar.shape.js';
+export const END = 3.545; // the great arched beam under the end of the raised roof; in front of it the ceiling is one vault from side to side
+const strip = (m, fr, sec, out) => weave(m, sec.map(([o, y]) => fr.map(({ p, n }) => [p[0] + n[0] * o, typeof y === 'function' ? y(p[2]) : y, p[2] + n[2] * o])), { out });
+const BEAD = r => [[-r, -0.002], [-r * 0.86, r * 0.52], [-r * 0.36, r * 0.94], [r * 0.36, r * 0.94], [r * 0.86, r * 0.52], [r, -0.002]];
+
+// Board round the roof: upright, with a small step where the letters begin; a cove leads back to the wall
+function letterboard(m, q, F) {
+  const fr = rail(eaves(0, q ? { n: 2, k: 3, cuts: [1.62, 3.49, 3.58] } : { n: 5, k: 7, cuts: [0.6, 1.2, 1.8, 2.4, 3.0, 3.48, 3.515, 3.55, 3.585, 4.0] }), 0), away = p => [p[0], 0, max(0, abs(p[2]) - 4.3) * -9], up = d => z => rim(z) + d;
+  m.use(F.maroon); strip(m, fr, [[0, 2.61], [0, 2.68], [0, up(-0.007)]], away); strip(m, fr, [[0, up(-0.007)], [-0.004, up(-0.001)], [-0.016, up(0)], [-0.05, up(-0.006)]], () => [0, 1, 0]);
+  strip(m, fr, q ? [[-0.004, 2.612], [-0.10, 2.576]] : [[-0.004, 2.612], [-0.010, 2.598], [-0.032, 2.584], [-0.10, 2.576]], p => [p[0] * 0.3, -1, p[2] < -4.3 ? -0.3 : 0]);
+  m.use(F.black); run(m, fr.map(f => ({ ...f, p: [f.p[0], Y.bead, f.p[2]] })), q ? [[-0.013, 0], [0, 0.014], [0.013, 0]] : BEAD(0.0145), { loop: false });
+}
+// Canvas from the board to the foot of the raised roof
+function canvas(m, q, F) {
+  const O = eaves(-0.045, q ? { n: 2, k: 3, cuts: [1.62, 3.49, 3.58] } : { n: 4, k: 6, cuts: [2.4, 3.48, 3.515, 3.55, 3.585, 4.0] }), C = O.map(([x, , z]) => [clamp(x, -CLERE + 0.01, CLERE - 0.01), max(z, -LOFT + 0.01)]), row = t => O.map(([x, , z], i) => { const X = lerp(x, C[i][0], t), Z = lerp(z, C[i][1], t); return [X, t ? deck(X, Z) : rim(Z) - 0.007, Z]; }); m.use(F.deck); weave(m, (q ? [0, 0.03, 0.5, 1] : [0, 0.02, 0.25, 0.5, 0.75, 1]).map(row), { out: [0, 1, 0] });
+}
+// Raised roof: side walls with frosted panes, end wall with two, the roof over them with its moulded edge
+function lantern(m, q, F) {
+  const y0 = 2.785, y1 = 3.012, P = [...PANEZ.slice(1).reverse(), 0];
+  for (const s of [1, -1]) {
+    const w = wall(s * CLERE, -LOFT, s * CLERE, 0), Z = P.map(z => LOFT - z); m.use(F.ochre); board(m, w, [0, w.L], [y0, Y.pane0], {}); board(m, w, [0, w.L], [Y.pane1, y1], {}); board(m, w, [0, Z[0] + 0.028], [Y.pane0, Y.pane1], {});
+    for (let i = 0; i < Z.length - 1; i++) { const a = Z[i] + (P[i] === 1.60 ? 0.05 : 0.028), b = Z[i + 1] - (P[i + 1] === 1.60 ? 0.05 : 0.028); board(m, w, [b, i === Z.length - 2 ? w.L : Z[i + 1] + (P[i + 1] === 1.60 ? 0.05 : 0.028)], [Y.pane0, Y.pane1], {}); if (!q) bezel(m, w, [a, b, Y.pane0, Y.pane1], [[0, -0.016], [0, 0]]); }
+    if (!q) { m.use(F.ochre2); for (let i = 0; i < Z.length - 1; i++) { const a = Z[i] + 0.028, b = Z[i + 1] - 0.028; bezel(m, w, [a + 0.016, b - 0.016, Y.pane0 + 0.012, Y.pane1 - 0.010], [[0, -0.022], [0, -0.012], [0.016, -0.012]]); } }
+    m.use(F.frostd); for (let i = 0; i < Z.length - 1; i++) board(m, w, [Z[i] + 0.028, Z[i + 1] - 0.028], [Y.pane0, Y.pane1], { d: -0.020 }); m.use(F.frostin); board(m, w, [0.05, Z[4], w.L], [Y.pane0 - 0.018, Y.pane1 + 0.018], { d: q ? -0.034 : -0.0235, back: true }); // seen from within the panes are one strip behind the posts
+    // inner side: long beam, posts, upper rail
+    m.use(F.lining); board(m, w, [0.05, w.L], [2.762, Y.pane0], { d: -0.03, back: true }); board(m, w, [0.05, w.L], [Y.pane1, 3.018], { d: -0.03, back: true }); q4(m, w.P(0.05, 2.762, -0.03), w.P(w.L, 2.762, -0.03), w.P(w.L, 2.762, 0.02), w.P(0.05, 2.762, 0.02), [0, -1, 0]); for (let i = 1; i < Z.length; i++) { const h = P[i] === 1.60 ? 0.05 : 0.028; board(m, w, [Z[i] - h, min(w.L, Z[i] + h)], [Y.pane0, Y.pane1], { d: -0.03, back: true }); } if (!q) for (let i = 0; i < Z.length - 1; i++) { const a = Z[i] + 0.028, b = Z[i + 1] - 0.028; q4(m, w.P(a, Y.pane0, -0.03), w.P(b, Y.pane0, -0.03), w.P(b, Y.pane0, -0.02), w.P(a, Y.pane0, -0.02), [0, 1, 0]); }
+  }
+  // end wall under the deep visor: two panes that follow the arch of the roof above and below, a small panel on either side
+  const up = (x, d) => crown(x, -LOFT) - 0.045 + d, X = q ? span(-CLERE, CLERE, 4) : span(-CLERE, CLERE, 8); m.use(F.ochre); weave(m, [X.map(x => [x, deck(x, -LOFT) - 0.015, -LOFT]), X.map(x => [x, up(x, 0.02), -LOFT])], { out: [0, 0, -1] }); 
+  const f = (x, y, d) => [x, y, -LOFT - d], lo = x => deck(x, -LOFT) + 0.014, hi = x => crown(x, -LOFT) - 0.118, T4 = (s, a, b, n) => span(s * a, s * b, n); if (!q) { m.use(F.ochre2); const T = span(-0.385, 0.385, 8); weave(m, [T.map(x => f(x, lo(x) - 0.02, 0.009)), T.map(x => f(x, hi(x) + 0.026, 0.009))], { out: [0, 0, -1] }); weave(m, [T.map(x => f(x, hi(x) + 0.026, 0.009)), T.map(x => f(x, hi(x) + 0.026, 0))], { out: [0, 1, 0] }); for (const s of [1, -1]) { const [a, b] = [s * 0.428, s * 0.538], k = 0.014, P = [[a, lo(a)], [b, lo(b)], [b, hi(b)], [a, hi(a)]], I = [[a + s * k, lo(a) + k], [b - s * k, lo(b) + k], [b - s * k, hi(b) - k], [a + s * k, hi(a) - k]]; P.forEach((p, i) => { const j = (i + 1) % 4; q4(m, f(...p, 0.001), f(...P[j], 0.001), f(...I[j], 0.006), f(...I[i], 0.006), [[0, -0.4, -1], [s * 0.4, 0, -1], [0, 0.4, -1], [-s * 0.4, 0, -1]][i]); }); m.use(F.ochre); q4(m, ...I.map(p => f(...p, 0.006)), [0, 0, -1]); m.use(F.ochre2); } }
+  for (const s of [1, -1]) { const T = T4(s, 0.028, 0.350, q ? 2 : 4); m.use(F.frostd); weave(m, [T.map(x => f(x, lo(x), 0.0105)), T.map(x => f(x, hi(x), 0.0105))], { out: [0, 0, -1] }); }
+  // roof
+  const fr = rail(loft(0, q ? { n: 2 } : { n: 5, cuts: [1.0, 2.0, 3.0] }), 0), R = (o, d) => fr.map(({ p, n }) => { const v = [p[0] + n[0] * o, 0, p[2] + n[2] * o]; v[1] = crown(clamp(p[0], -LOFTX, LOFTX), p[2]) + d; return v; }), side = p => [p[0], 0, min(0, p[2] + 3.7) * 6]; 
+  m.use(F.ochre); if (q) weave(m, [R(-0.01, -0.05), R(0, -0.03), R(0, -0.004)], { out: side }); else { weave(m, [R(-0.016, -0.052), R(-0.006, -0.050), R(-0.003, -0.034)], { out: side }); weave(m, [R(-0.003, -0.034), R(0.006, -0.031), R(0.0115, -0.022), R(0.0115, -0.010), R(0.004, -0.001), R(-0.008, 0.001)], { out: side }); }
+  const inn = (t, d) => fr.map(({ p }) => { const x = p[0] * t, z = lerp(max(p[2], -3.45), p[2], t); return [x, crown(x, z) + d, z]; }); m.use(F.canvas); weave(m, [R(-0.008, 0.001), ...(q ? [0.6, 0] : [0.88, 0.68, 0.42, 0.18, 0]).map(t => inn(t, 0.001))], { out: [0, 1, 0] });
+  const W = fr.map(({ p }) => [clamp(p[0], -CLERE + 0.01, CLERE - 0.01), 0, max(p[2], -LOFT + 0.01)]).map(([x, , z]) => [x, crown(x, z) - 0.047, z]); m.use(F.ochre); weave(m, [R(-0.016, -0.052), W], { out: [0, -1, 0] });
+  // ceiling under it: narrow boards along the car and a curved rib at every post
+  const zs = q ? [-LOFT + 0.05, 0] : [-LOFT + 0.05, -3.2, -2.4, -1.6, -0.8, 0], n = q ? 6 : 14, U = span(-0.578, 0.578, n); for (let i = 0; i < n; i++) { m.use(i % 2 ? F.ceil : F.ceil2); weave(m, [zs.map(z => [U[i], crown(U[i], 0) - 0.048, z]), zs.map(z => [U[i + 1], crown(U[i + 1], 0) - 0.048, z])], { out: [0, -1, 0] }); }
+  m.use(F.rib); for (const z of q ? [1.6, 2.81] : PANEZ.slice(1)) { const T = span(-0.575, 0.575, q ? 4 : 8), h = z === 1.60 ? 0.04 : 0.017; weave(m, [T.map(x => [x, crown(x, 0) - 0.085, -z - h]), T.map(x => [x, crown(x, 0) - 0.085, -z + h])], { out: [0, -1, 0] }); if (!q) for (const k of [-1, 1]) weave(m, [T.map(x => [x, crown(x, 0) - 0.085, -z + k * h]), T.map(x => [x, crown(x, 0) - 0.046, -z + k * h])], { out: [0, 0, k] }); }
+}
+// Bell on its post, amber lamps on the corners
+function gear(m, q, F) {
+  const x = 0, z = -3.22, c = crown(x, z), y = c + 0.115; m.use(F.iron); if (!q) { round3(m, [x, c - 0.004, z], [0, 1, 0], [[0.05, 0], [0.046, 0.012], [0.018, 0.016], [0.014, 0.022]], 10); m.rod([x + 0.02, c + 0.055, z - 0.02], [x + 0.095, c + 0.09, z - 0.05], 0.007, 5); m.sphere(0.017, 6, { at: [x + 0.10, c + 0.092, z - 0.052] }); } m.rod([x, c, z], [x, y + 0.07, z], 0.012, q ? 4 : 8, { caps: false });
+  m.use(F.bell); round3(m, [x, y, z], [0, 1, 0], q ? [[0.128, 0], [0.108, 0.04], [0, 0.08]] : [[0.124, -0.002], [0.130, 0.002], [0.126, 0.013], [0.113, 0.034], [0.090, 0.055], [0.058, 0.071], [0.026, 0.079], [0, 0.081]], q ? 10 : 20); m.use(F.gap); round3(m, [x, y + 0.001, z], [0, -1, 0], q ? [[0.126, 0], [0, -0.03]] : [[0.124, 0], [0.104, -0.028], [0.05, -0.058], [0, -0.066]], q ? 8 : 14); m.use(F.bell); m.sphere(0.015, q ? 4 : 8, { at: [x, y + 0.092, z] });
+  for (const s of [1, -1]) { const p = [s * 1.01, 2.711, -4.39]; m.use(F.ochre2); round3(m, p, [0, 1, 0], [[0.026, 0], [0.022, 0.016], [0, 0.018]], q ? 6 : 10); m.use(F.amber); round3(m, add(p, [0, 1, 0], 0.014), [0, 1, 0], q ? [[0.03, 0.014], [0.028, 0.034], [0, 0.05]] : [[0.018, 0.002], [0.029, 0.012], [0.026, 0.017], [0.0325, 0.025], [0.028, 0.030], [0.031, 0.038], [0.022, 0.050], [0, 0.056]], q ? 6 : 9); if (!q) { m.use(F.ochre); m.rod([s * 1.115, 2.735, -3.60], [s * 1.115, 2.79, -3.60], 0.011, 6, { caps: true }); } }
+}
+// Ceiling of the open part: varnished boards along the car, ribs over them; in front one vault, further back two strips beside the raised roof; the board inside the letters
+export function ceiling(m, q, F) {
+  const y = (x, z) => deck(x, z) - 0.030, slab = (x0, x1, n, Z, seed) => { const U = span(x0, x1, n), g = 0.0022; for (let i = 0; i < n; i++) { const k = hash(i + seed, 3); m.use(k > 0.55 ? F.ceil : k > 0.2 ? F.ceil2 : F.ceil3); weave(m, [Z.map(z => [U[i], y(U[i], z), z]), Z.map(z => [U[i + 1], y(U[i + 1], z), z])], { out: [0, -1, 0] }); if (!q && i) { m.use(F.groove); weave(m, [Z.map(z => [U[i] - g, y(U[i], z) - 0.0012, z]), Z.map(z => [U[i] + g, y(U[i], z) - 0.0012, z])], { out: [0, -1, 0] }); } } };
+  const rib = (z, X, h = 0.016, d = 0.030) => { m.use(F.rib); weave(m, [X.map(x => [x, y(x, z) - d, z - h]), X.map(x => [x, y(x, z) - d, z + h])], { out: [0, -1, 0] }); if (!q) for (const k of [-1, 1]) weave(m, [X.map(x => [x, y(x, z) - d, z + k * h]), X.map(x => [x, y(x, z) + 0.002, z + k * h])], { out: [0, 0, k] }); };
+  slab(-1.02, 1.02, q ? 8 : 26, q ? [-4.46, -4.1, -END] : [-4.46, -4.2, -3.95, -END], 1); for (const z of q ? [] : [4.276, 4.05, 3.822]) rib(-z, span(-1.02, 1.02, 14));
+  for (const s of [1, -1]) { slab(s * 1.02, s * 0.60, q ? 2 : 6, q ? [-END, -CAB] : [-END, -2.6, -CAB], s * 7); for (const z of q ? [] : [3.32, 3.06, 2.78, 2.50, 2.22, 1.94, 1.68]) rib(-z, span(s * 1.02, s * 0.60, 3)); }
+  // great beam from side to side where the raised roof opens; over it the end wall with its two panes, seen from behind
+  { const T = [...span(-1.02, -0.60, q ? 1 : 3), ...span(-0.598, 0.598, q ? 4 : 8), ...span(0.60, 1.02, q ? 1 : 3)], b = x => 2.712 - 0.114 * x * x, B = (h, k) => T.map(x => [x, h(x), -END + k * 0.03]); m.use(F.rib); weave(m, [B(b, -1), B(b, 1)], { out: [0, -1, 0] }); weave(m, [B(b, 1), B(x => (abs(x) < 0.599 ? crown(x, 3.5) - 0.05 : y(x, END) + 0.004), 1)], { out: [0, 0, 1] }); weave(m, [B(b, -1), B(x => y(x, END) + 0.004, -1)], { out: [0, 0, -1] }); if (!q) { m.use(F.frostin); for (const s of [1, -1]) { const X = span(s * 0.03, s * 0.335, 3); weave(m, [X.map(x => [x, deck(x, END) + 0.004, -END + 0.032]), X.map(x => [x, crown(x, 3.5) - 0.125, -END + 0.032])], { out: [0, 0, 1] }); } } }
+  // plate behind the letters, lettered on the inside, and the board over the front windows
+  m.use(F.lining); for (const s of [1, -1]) { const w = wall(s * 1.02, -4.42, s * 1.02, -CAB); board(m, w, q ? [0, w.L] : span(0, w.L, 4), [2.574, y(1.02, -3) + 0.004], { back: true }); q4(m, [s * 1.02, 2.574, -4.42], [s * 1.02, 2.574, -CAB], [s * 1.075, 2.574, -CAB], [s * 1.075, 2.574, -4.42], [0, -1, 0]); }
+  { const T = span(-1.02, 1.02, q ? 4 : 12), z = x => -(4.40 - 0.02 * (abs(x) > 0.3 ? (abs(x) - 0.3) / 0.72 : 0)); m.use(F.lining); weave(m, [T.map(x => [x, 2.60, z(x)]), T.map(x => [x, y(x, z(x)) + 0.004, z(x)])], { out: [0, 0, 1] }); }
+}
+export function roof(m, q, F) { letterboard(m, q, F); canvas(m, q, F); lantern(m, q, F); gear(m, q, F); ceiling(m, q, F); }

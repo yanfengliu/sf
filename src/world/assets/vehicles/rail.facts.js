@@ -82,4 +82,16 @@ export const RAIL = {
     // No surface of these cars takes the tint as its colour: [livery, fleet number, 0]. Livery 0 is yellow and white
     paint: [[0, 1807, 0], [0, 1811, 0]],
   },
+  calcar: {
+    family: 'rail', kind: 'rail', label: 'California Street cable car', length: 9.22, width: 2.45, height: 3.32, radius: 0.28,
+    sections: [{ guides: [-2.96, 2.96], ends: [-4.61, 4.61], wheels: axles([-2.96, 2.96], 0.79, 0.5685, 0.28) }],
+    // No doors: people get on between the benches and the cabin, on either side of either end. The gripman stands at his levers in front, so `driver` is a place on the floor (y counted as for a seat) and driverStands says so.
+    doors: [-1.98, 1.98].flatMap(z => [1, -1].map(side => ({ section: 0, side, z, width: 0.72, leaves: [] }))), driver: [0, 0, 1.215, -2.64, 0], driverStands: true,
+    seats: [...[1, -1].flatMap(side => [1, -1].flatMap(end => [0, 1, 2, 3, 4].map(i => [0, 0.61 * side, 1.205, r2(end * (2.55 + i * 0.412)), -side * Math.PI / 2]))), ...[1, -1].flatMap(side => [-3, -2, -1, 0, 1, 2, 3].map(i => [0, 0.79 * side, 1.205, r2(i * 0.447), side * Math.PI / 2]))],
+    // aisle of the cabin; on the boards outside, holding on to the poles
+    stands: [...[[0.08, -1.22, 0.3], [-0.1, -0.62, 2.8], [0.06, 0.05, 0.1], [-0.08, 0.66, 3.0], [0.1, 1.24, 0.2]].map(([x, z, yaw]) => [0, x, 0.765, z, yaw]), ...[1, -1].flatMap(side => [-3.98, -2.86, 2.92, 3.9].map((z, i) => [0, 1.17 * side, 0.407, z, r2(side * [1.2, 1.75, 1.5, 0.9][i])]))],
+    lamps: { front: [[0, 1.03, -4.47, 0.06]], rear: [[0.93, 0.512, 4.43, 0.026]] },
+    // Livery 0, maroon, white and light blue, with the fleet number: [livery, number, 0]. Cars 49 to 60; 55 wears other colours
+    paint: [59, 57, 58, 60, 49, 50, 51, 52, 53, 54, 56].map(n => [0, n, 0]),
+  },
 };
