@@ -27,7 +27,7 @@ vec3 shorePhoto(vec2 p, vec2 gx, vec2 gy) { const vec2 F = vec2(1, -1); vec2 a =
   e = min(y, 1.0 - y) * uYbiR.zw; k = sat(min(e.x, e.y) / 60.0); if (k > 0.0) o = mix(o, textureGrad(tYbi, vec2(y.x, 1.0 - y.y), gx / uYbiR.zw * F, gy / uYbiR.zw * F).rgb, k); return o; }
 #endif
 // The photo of open ground as the eye would see it: without the pink of the camera, and with less of the evening's colour.
-vec3 earthy(vec3 c) { float l = lum(c), pink = max(0.0, 0.5 * (c.r + c.b) - c.g); c += vec3(-0.35, 0.75, -0.55) * pink; c = mix(vec3(lum(c)), c, 0.78); return c * max(l, 0.034 + 0.35 * l) / max(lum(c), 1e-3); } /* no ground is darker than dense scrub: what is, was a shadow that day */
+vec3 earthy(vec3 c) { float l = lum(c), pink = max(0.0, 0.5 * (c.r + c.b) - c.g); float leaf = max(0.0, c.g - 0.5 * (c.r + c.b)); c += vec3(-0.35, 0.75, -0.55) * pink + vec3(0.50, -0.20, -0.32) * leaf; /* late in June the green of the hills is olive, not that of a golf course */ c = mix(vec3(lum(c)), c, 0.78); return c * max(l, 0.034 + 0.35 * l) / max(lum(c), 1e-3); } /* no ground is darker than dense scrub: what is, was a shadow that day */
 vec3 aerialPhotoG(vec2 p, vec2 gx, vec2 gy) { 
 #ifndef INLAND
   if (p.x < uCityR.x || p.y < uCityR.y || p.x > uCityR.x + uCityR.z || p.y > uCityR.y + uCityR.w) return shorePhoto(p, gx, gy);
