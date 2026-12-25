@@ -70,7 +70,7 @@ export class Surf {
         // The front moves with the wave; everything else stays where it is while the wave goes through below it
         vec3 pw = w; if (face || C.x < 0.0 && aC.y == 0.0 && aC.z == 1.0) pw = world(at, point(aC.xyz, s, uSurf.y, bed, a2, b2, e2));
         if (vA.x > 0.0) { float c = chop(w.xz, length(w.xz - uCam.xz), vec2(1.0)) * smoothstep(8.0, 200.0, vA.x); w.y += c; pw.y += c; } emit(w, pw, N);
-        if (vA.x <= 0.0) gl_Position = projectionMatrix * viewMatrix * vec4(mix(w, uCam, min(0.22 / max(length(w - uCam), 0.5), 0.3)), 1.0); // the film lies a finger's breadth over the sand: let it win
+        if (vA.x <= 0.0) gl_Position = projectionMatrix * viewMatrix * vec4(mix(w, uCam, max(min(0.22 / max(length(w - uCam), 0.5), 0.3), min(0.16 / max(uCam.y - w.y, 0.5), 0.2))), 1.0); // the film lies a finger's breadth over sand whose facets are a hand high: along the line of sight it comes forward until it wins, also when seen from afar and low
       }`, frag: /* glsl */`
       in vec4 vA, vB; in float vE; ${RUFFLE}${SURF}
       void main() {
