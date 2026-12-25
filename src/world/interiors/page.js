@@ -13,8 +13,10 @@ export async function facts(recs) { try { const at = await told('/world/interior
 // However often it is asked for, there is one set of rooms: two would lie in each other, lit from one table.
 let soon = null;
 export const open = (sf, how) => soon ??= start(sf, how).catch(e => { soon = null; throw e; });
+// After its first picture the page works on for some seconds, until sf.soft and a little longer for cars and lamps. Twenty at most: rooms are not to wait for something that has gone wrong.
+async function settled(sf) { const wait = ms => new Promise(ok => setTimeout(ok, ms)); for (let k = 0; !sf.soft && k < 200; k++) await wait(100); await wait(2000); }
 async function start(sf, { helpers = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 3)) } = {}) {
-  const e = sf.engine, H = sf.homes, it = sf.inside = new Interiors(e, H.recs, { known: await facts(H.recs), helpers, panes: (i, k, away) => H.panes(i, k, away), street: H.doors ?? null, town: sf.town ?? null, sheet: name => told(`/world/interiors/${name}.bin`) }), eye = e.camera.position, zoom = () => zoomOf(e.camera.fov); eyes(it, e);
+  const e = sf.engine, H = sf.homes, it = sf.inside = new Interiors(e, H.recs, { known: await facts(H.recs), helpers, panes: (i, k, away) => H.panes(i, k, away), street: H.doors ?? null, town: sf.town ?? null, sheet: name => told(`/world/interiors/${name}.bin`), quiet: sf.ready ? settled(sf) : null }), eye = e.camera.position, zoom = () => zoomOf(e.camera.fov); eyes(it, e);
   const walker = it.walker = new Walker(sf, it), { stream, settle } = sf; sf.stream = () => { walker.tie(sf.controls); stream(); it.update(eye, zoom()); }; sf.settle = async first => { await settle(first); if (!first) { it.zoom = zoom(); await it.settle(eye); } }; await it.ready; return it;
 }
 
