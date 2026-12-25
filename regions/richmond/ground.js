@@ -1,0 +1,51 @@
+import { BANK, EDGE, RIGHT, ROAD, SOUTH, WALK, at } from './cliff-lines.js';
+import { UNDER, UNDER_SLOPE } from './cliff-ground-scan.js';
+
+// Grounds of the famous places of the Richmond (format: regions/README.md). Heights from the laser scan of 2023.
+const lay = P => P.map(([u, v]) => at(u, v)), back = P => P.slice().reverse(), high = P => P.map(p => at(...p));
+
+// ---- the Cliff House: plaza over the rocks, stair and forecourt at the street, path to the lookout and back up to the sidewalk (axes: cliff-lines.js)
+const SLABS = { stone: 'concrete', colour: '#8b8478', size: [3.4, 3.4], joint: 0.018, vary: 0.22, turn: -25.4 }, CAST = { stone: 'concrete', colour: '#8f897d', size: [2.4, 2.4], joint: 0.012, vary: 0.12, turn: -25.4 }, TAR = { stone: 'concrete', colour: '#625e57', size: 0 }, face = { stone: 'concrete', colour: '#8d8677', size: 0 }, DIRT = { stone: 'soil', colour: '#6d5d43' }, ROCK = { stone: 'soil', colour: '#4f4535' };
+// Kelly's Cove: the map's coastline runs through the beach, and what lies outside it is drawn as asphalt. Here it is sand: dry as in the rest of the city, a damp band, then wet down to the water.
+const SAND = { stone: 'sand', colour: '#a79c88' }, DAMP = { stone: 'sand', colour: '#8c816c' }, WET = { stone: 'sand', colour: '#685e4c', gloss: 0.5 }, TIDE = [[8, 82], [2, 100], [-6, 120], [-15, 141], [-21, 160], [-25, 182], [-30, 206], [-37, 230], [-41, 254], [-45, 278], [-51, 302], [-58, 326], [-67, 350], [-76, 374], [-84, 398], [-92, 422], [-100, 446], [-108, 470]], SEA = [[-190, 470], [-190, 200], [-150, 40], [-90, 20], [-40, 30], [-20, 60]];
+const FOOT = [[14, 106], [15, 114], [18, 125], [20, 140], [22, 155], [25, 172], [29, 188], [34, 203], [40, 216], [46, 230], [51, 243], [53, 256], [53, 268], [66, 268], [66.4, 256], [64.2, 243], [59, 230], [53.2, 216], [47.6, 203], [42.6, 188], [38.6, 172], [35.8, 155], [34.2, 140], [31.3, 125], [26.5, 114], [22, 107]];
+const BEACH = [[14, 112, 3.52], [10, 100, 3.7], [22, 106, 3.6], [18, 125, 3.25], [22, 125, 3.16], [28, 125, 3.1], [20, 140, 3.14], [24, 140, 3.17], [30, 140, 3.35], [22, 155, 3.21], [26, 155, 3.32], [32, 155, 3.6], [25, 172, 3.79], [29, 172, 3.96], [35, 172, 3.85], [29, 188, 4.42], [33, 188, 4.52], [39, 188, 4.3], [34, 203, 5.3], [38, 203, 5.47], [44, 203, 5], [40, 216, 5.57], [44, 216, 5.61], [50, 216, 5.3], [46, 230, 5.45], [50, 230, 5.62], [56, 230, 5.5], [51, 243, 5.97], [55, 243, 6.13], [61, 243, 6.2], [53, 256, 5.99], [57, 256, 6.21], [63, 256, 6.8], [53, 268, 5.93], [57, 268, 6.16], [63, 268, 6.9]]; // the city's ground rises to the road here, the real beach is level up to the wall
+// Along the inner side of the road the hill itself comes down to the sidewalk: no wall between them.
+const HILL = [[-8260, 2520], [-8261, 2578], [-8258, 2594], [-8254, 2608], [-8246, 2629], [-8237.5, 2652], [-8224, 2668], [-8207, 2683], [-8185, 2706], [-8164, 2731], [-8148, 2751.5], [-8128, 2774], [-8116, 2787], [-8104, 2796], [-8094, 2804]], beside = d => HILL.map((p, i) => { const a = HILL[Math.max(0, i - 1)], b = HILL[Math.min(HILL.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] + (b[1] - a[1]) / l * d, p[1] - (b[0] - a[0]) / l * d]; });
+const SHORE = EDGE.findIndex(p => p[1] > 27), n = ROAD.length;
+// Lane of the outside stair: its inner side is the curved wall of the house, its outer side the low wall RIGHT that holds the slope.
+const lane = (a, b) => { const inner = v => { const W = [[14, -26], [15.2, -27.75], [16.1, -30], [16.6, -32], [16.8, -34.5], [16.85, -36.3], [16.75, -37.8], [16.4, -39.3], [15.9, -41.3], [15.1, -43.2], [14.15, -45.3], [13.2, -47.4], [12.9, -48]]; let i = 1; while (i < W.length - 1 && W[i][1] > v) i++; const t = (v - W[i - 1][1]) / (W[i][1] - W[i - 1][1]); return W[i - 1][0] + (W[i][0] - W[i - 1][0]) * t; }, outer = v => { let i = 1; while (i < RIGHT.length - 1 && RIGHT[i][1] < v) i++; const t = (v - RIGHT[i - 1][1]) / (RIGHT[i][1] - RIGHT[i - 1][1]); return RIGHT[i - 1][0] + (RIGHT[i][0] - RIGHT[i - 1][0]) * t; }, k = 4, V = Array.from({ length: k + 1 }, (_, i) => a + (b - a) * i / k); return lay([...V.map(v => [outer(v), v]), ...V.reverse().map(v => [inner(v), v])]); };
+const slope = (a, b, ya, yb) => [at(15, a, ya), at(19, a, ya), at(17, b, yb)]; // a plane that only climbs along the coast
+
+export default {
+  areas: [
+    { name: 'Kelly’s Cove, damp sand', pave: DAMP, ring: lay([...TIDE.map(([u, v], i) => [u + 4.5 + 1.5 * Math.sin(i * 1.7), v]), ...SEA]) },
+    { name: 'Kelly’s Cove, wet sand', pave: WET, ring: lay([...TIDE, ...SEA]) },
+    { name: 'Kelly’s Cove, foot of the sea wall', pave: SAND, edge: SAND, ring: lay(FOOT), y: high(BEACH) },
+    { name: 'Sutro Heights, slope above the road', pave: { stone: 'lawn', colour: '#565537' }, ring: [...beside(1.5), [-8092, 2782], [-8100, 2752], [-8116, 2724], [-8130, 2712], [-8148, 2690], [-8165, 2670], [-8180, 2655], [-8190, 2640], [-8205, 2630], [-8215, 2610], [-8228, 2590], [-8236, 2560], [-8238, 2520]] },
+    // under the rocks of cliff-rocks.js, a little inside them; first, so that plaza and path lie over their edge
+    { name: 'Under the cliffs of the Cliff House', pave: ROCK, edge: ROCK, ring: lay(UNDER.ring), up: -5 },
+    { name: 'Under the slope towards the Sutro Baths', pave: ROCK, edge: ROCK, ring: lay(UNDER_SLOPE.ring), y: high(UNDER_SLOPE.y) },
+    { name: 'Cliff House, slope above the old wall', pave: { stone: 'gravel', colour: '#82775f' }, edge: face, ring: lay([...ROAD.slice(0, n - 2), [16.2, 74], [15.6, 66], [15.4, 55], [15.6, 40], [15.8, 32], [16.6, 27], [16.8, 23.5]]), y: high([[6, 23.4, 21.08], [6.2, 26.8, 21.15], [8.4, 28.2, 22.05], [10.5, 30.1, 22.85], [11.6, 32.6, 23.1], [12.6, 40, 22.7], [12.5, 50, 22.1], [12.9, 60, 21.25], [13.4, 69, 20.6], [15.2, 75.4, 20], [16.4, 74, 19.9], [15.8, 62, 20.8], [15.4, 50, 21.95], [15.8, 40, 22.85], [15.6, 32, 23.55], [16.6, 25, 24.25], [11, 25, 22.75]]) },
+    { name: 'Plaza of the Cliff House', pave: SLABS, edge: face, ring: lay([...EDGE.slice(0, SHORE + 1), [7, 27.4], [6.2, 26.6], [6.2, 23], [4.3, 21.4], [4.3, 13.5], [-5.6, 13], [-5.6, -11], [-3.6, -13], [-3.6, -33], [9, -35.6], [11.6, -46.6], [13.1, -47.7], [16, -47.6]]), y: high([[0, -44, 17.48], [14, -51, 17.55], [-10, -30, 17.49], [-20, -8, 17.54], [-27, 8, 17.55], [-12, 13, 17.49], [0, 20, 17.55], [2, 28, 17.7]]) },
+    { name: 'Path to the lookout', pave: TAR, edge: face, ring: lay([...EDGE.slice(SHORE), [-2.2, 60], ...SOUTH, [14.4, 83.6], [16, 86.2], [18.7, 85], ...back(ROAD.slice(12, n - 1)), ...back(BANK).slice(2)]), y: high([[0, 28, 17.7], [6.5, 28, 17.98], [2, 31, 17.95], [8, 32, 18.02], [6, 35, 18.05], [8.5, 40, 18.1], [8, 48, 18.1], [8, 55, 18.02], [0, 60, 18], [10, 60, 18.02], [4, 64, 18.02], [10, 67, 18.1], [11.5, 72, 18.2], [13.5, 76, 18.25], [15, 80, 18.32], [15.5, 83, 18.48], [17, 85.4, 18.75]]) },
+    { name: 'Under the ice plants', pave: DIRT, edge: DIRT, ring: lay([...BANK, ...back(ROAD.slice(1, 13))]), y: 17.7 },
+    { name: 'Cliff House, foot of the stair', pave: SLABS, edge: face, ring: lane(-48, -47.2), y: 17.62 },
+    { name: 'Cliff House, under the lowest flight', pave: face, edge: face, ring: lane(-47.7, -41.2), y: slope(-47.7, -41.2, 17.42, 20.62) },
+    { name: 'Cliff House, lower landing', pave: CAST, edge: face, ring: lane(-41.3, -37.8), y: 20.85 },
+    { name: 'Cliff House, under the middle flight', pave: face, edge: face, ring: lane(-37.9, -32.9), y: slope(-37.9, -32.9, 20.6, 23.1) },
+    { name: 'Cliff House, upper landing', pave: CAST, edge: face, ring: lane(-33, -31.3), y: 23.35 },
+    { name: 'Cliff House, under the upper flight', pave: face, edge: face, ring: lane(-31.4, -27), y: slope(-31.4, -27, 23.1, 25.65) },
+    { name: 'Forecourt of the Cliff House', pave: CAST, edge: face, ring: lay([[9.2, -12.3], [9.2, -20.2], [9.8, -21], [12.2, -23.6], [14, -25.8], [14.8, -27.2], [19.2, -27.2], [22.55, -34.2], [24.2, -34.2], [24.2, -36], [25.2, -36], [25.6, -33.2], ...back(WALK.slice(0, 11)).map(([u, v]) => [u - 0.1, v]), [20.6, -22.8], [18.35, -22.8], [18.35, -12.3]]), y: 25.78 },
+    { name: 'Forecourt, strip along the wall', pave: CAST, edge: face, ring: lay([...back(WALK.slice(4, 12)).map(([u, v]) => [u - 0.12, v]), ...WALK.slice(4, 12).map(([u, v]) => [u - 0.85, v - 0.42])]), y: 26.02 },
+    { name: 'Cliff House, way to the bridge', pave: CAST, edge: face, ring: lay([[24.5, -36], [29.3, -36], [30.4, -35.4], [29.6, -33.4], [27.2, -34], [25.6, -33.2]]), y: high([[24.5, -34.5, 25.8], [25.5, -34.5, 25.95], [26.5, -34.8, 26.45], [27.4, -35, 26.95], [29, -35.2, 27.1], [30.4, -34.6, 27.12], [24.5, -36, 25.8], [27, -36, 26.75]]) },
+  ],
+  walls: [{ line: RIGHT.map(([u, v]) => at(u, v)), top: RIGHT.map(p => p[2] + 0.12), thick: 0.22, pave: face }],
+  steps: [
+    { line: [at(14.7, -47.75), at(17.35, -41.3)], wide: 2.3, foot: 17.62, head: 20.85, n: 19, stone: 'concrete' },
+    { line: [at(18.05, -37.8), at(18.05, -33)], wide: 2.35, foot: 20.85, head: 23.35, n: 15, stone: 'concrete' },
+    { line: [at(17.95, -31.3), at(17.1, -27.2)], wide: 2.3, foot: 23.35, head: 25.78, n: 15, stone: 'concrete' },
+    { line: [at(18.3, -15.2), at(19, -15.2)], wide: 5.4, foot: 25.78, head: 26.1, n: 2, stone: 'concrete' },
+  ],
+  drop: [{ ring: [...beside(5), ...back(beside(-5))], what: ['lots'] }, { ring: lay([[-38, -18], [-14, -60], [13, -60], [17.5, -50.5], [27, -39], [34, -36.5], [33, -33], [21, -21.5], [24.6, -18.8], [24.6, -17], [19.5, -14], [22.5, -2], [18.5, 10], [17, 24], [15.6, 60], [18, 78], [37, 82], [38, 86], [20, 92], [12, 90], [-14, 68], [-38, 20]]), what: ['paths', 'steps', 'lots'] }],
+};
