@@ -10,6 +10,17 @@ const pccSeats = [
 ];
 const pair = (shut, open, leaf) => ({ leaf, shut, open });
 
+// LRV4 of Muni Metro, the Siemens S200 (2017 on, cars 2001 to 2249): 22.86 m over the couplers, two sections on three bogies 7.40 m apart. One half of the car is described with z counted from the middle of its outer bogie;
+// section 0 is that half, section 1 the same turned round. The middle bogie belongs to section 0.
+const LRV = 3.70125, about = a => { const b = a + Math.PI; return b > 3.1416 ? r2(b - 2 * Math.PI) + 0 : b; }, turn = ([x, y, z, yaw = 0], s) => (s ? [r2(-x), y, r2(LRV - z), about(yaw)] : [x, y, r2(z - LRV), yaw]), half = f => [0, 1].flatMap(s => f(s)), DOORY = 0.305, STEP = [[1.29, 0.33], [1.018, 0.598]];
+// Each door has its leaves, which move out and slide along the wall, and two plates of the floor (step: true) that sink to steps; at a high platform they stay up, so only the others open there.
+const lrvDoors = half(s => [[-1.896, 1.0, [[-1.896, 0, 1.03]], 4], [4.148, 1.4, [[3.783, 1, -0.71], [4.513, 2, 0.71]], 5]].flatMap(([z, width, L, plate]) => [1, -1].map(side => {
+  const at = (x, y, v) => turn([x * side, y, v, side > 0 ? 0 : Math.PI], s); return { section: s, side: s ? -side : side, z: at(0, 0, z)[2], width, leaves: [...L.map(([c, kind, go]) => ({ leaf: side > 0 ? kind : 3 - kind, shut: at(1.325, DOORY, c), open: at(1.412, DOORY, c + go) })), ...STEP.map(([x, y], i) => ({ leaf: plate + (i ? 0 : 2), step: true, shut: at(x, 0.866, z), open: at(x, y, z) }))] }; })));
+
+// Seats of one half: four rows of two on the right that look ahead, a bench of six on the left that looks across, two rows of two behind the second door that look at the joint. The folding seats at the first window are tipped up.
+const lrvSeats = half(s => [...[0.56, 1.29, 2.02, 2.75].flatMap(z => [1.006, 0.588].map(x => [x, 1.3, z + 0.21, 0])), ...[0, 1, 2, 3, 4, 5].map(i => [-0.89, 1.3, 0.4225 + i * 0.485, -Math.PI / 2]), ...[5.42, 6.15].flatMap(z => [-1.006, -0.588].map(x => [x, 1.3, z, Math.PI]))].map(p => [s, ...turn(p, s)]));
+const lrvStands = half(s => [[-0.35, -2.05, -1.2], [0.4, -1.75, 1.4], [-0.12, -0.72, 0.3], [-0.2, 0.5, 1.4], [-0.15, 1.45, 3.0], [-0.2, 2.55, -0.1], [0.4, 3.95, 1.5], [-0.42, 4.4, -1.5], [0.6, 5.55, 2.2], [0.1, 6.3, 0.2]].map(([x, z, yaw]) => [s, ...turn([x, 0.866, z, yaw], s)]));
+
 export const RAIL = {
   pcc: {
     family: 'rail', kind: 'rail', label: 'F line streetcar', length: 14.17, width: 2.54, height: 3.49, radius: 0.33,
@@ -46,5 +57,10 @@ export const RAIL = {
       [0.4, 0.43, 0.2], // 1078 San Diego: olive green
     ],
   },
-  lrv: { family: 'rail', kind: 'rail', label: 'Muni Metro train', length: 22.86, width: 2.65, height: 3.5, radius: 0.33, sign: true, sections: [{ guides: [-3.75, 3.75], ends: [-7.65, 3.7], wheels: [] }, { guides: [-3.75, 3.75], ends: [-3.7, 7.65], wheels: [] }], doors: [], driver: [0, -0.5, 1.1, -6.6, 0], seats: [], stands: [], lamps: { front: [], rear: [] } },
+  lrv: {
+    family: 'rail', kind: 'rail', label: 'Muni Metro train', length: 22.86, width: 2.65, height: 3.51, radius: 0.31, sign: true,
+    sections: [{ guides: [-LRV, LRV], ends: [-7.73, LRV], wheels: [...axles([-LRV], 0.95, 0.7525, 0.31), ...axles([LRV], 0.95, 0.7525, 0.31).map(w => ({ ...w, front: false }))] }, { guides: [-LRV, LRV], ends: [-LRV, 7.73], wheels: axles([LRV], 0.95, 0.7525, 0.31).map(w => ({ ...w, front: false })) }],
+    couple: 8.055, // two cars in a train: distance from the last guide of the first to the first guide of the second; either car may stand either way round. Alone or in front, the car shows its lamps at both ends
+    doors: lrvDoors, driver: [0, 0, 1.42, -6.56, 0], seats: lrvSeats, stands: lrvStands, lamps: { front: [[0.48, 1.05, -7.36, 0.15]], rear: [[0.48, 1.1, 7.36, 0.12]] },
+  },
 };

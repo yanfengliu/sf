@@ -18,7 +18,7 @@ function lining(m, q, D) {
   const front = sAt(-6.62), endB = place.xr(0.83, 1.6);
   m.mirrorX((M, w) => {
     const right = w > 0, J = [DOOR.front[1] + 0.014, DOOR.mid[0] - 0.014, DOOR.mid[1] + 0.014], spans = right ? [[J[0], J[1]], [J[2], SR]] : [[front, SR]]; // the lining ends a little behind the jambs
-    { const C = along(SF, right ? DOOR.front[0] : front, 1); M.use(F.green); sheet(M, wall, C, [FL, 1.2, 1.57], { flip: -1 }); }
+    { const C = along(SF, right ? DOOR.front[0] - 0.02 : front, 1); M.use(F.green); sheet(M, wall, C, [FL, 1.2, 1.57], { flip: -1 }); }
     for (const [a, b] of spans) { // lower wall, the ledge below the windows, the panel over them
       const C = along(a, b, 1), e = min(b, sAt(5.81)); M.use(F.green); sheet(M, wall, C, [FL, 1.2, Y.sill], { flip: -1 });
       if (!q) { M.use(F.steel); for (let i = 0; i < C.length - 1; i++) { const p = wall(C[i], 0.99), r = wall(C[i + 1], 0.99); if (abs(p[2]) > 5.3 || abs(r[2]) > 5.3) continue; M.quad([p[0] - 0.09, 0.87, p[2]], [r[0] - 0.09, 0.87, r[2]], [r[0] - 0.09, 0.98, r[2]], [p[0] - 0.09, 0.98, p[2]], [-1, 0, 0]); M.quad([p[0] - 0.09, 0.98, p[2]], [r[0] - 0.09, 0.98, r[2]], [r[0], 1.02, r[2]], [p[0], 1.02, p[2]], UP); } }
@@ -36,7 +36,7 @@ function lining(m, q, D) {
     const G = REARGLASS(q ? 2 : 1); M.use(F.cream); pierced(M, wall, [sAt(5.81), endB], [Y.sill, 2.334], G, { flip: -1 });
     const back = (u, y) => [-u, y, glassR(-u, y) - 0.05], B = screenR(q ? 1 : 3, true).map(([x, y]) => [-x, y]); pierced(M, back, [-0.9, 0], [Y.sill, 2.334], B, { flip: -1 });
     // round the windscreen, green
-    const ahead = (x, y) => [x, y, glassF(x, y) + 0.045], A = screenF(q ? 2 : 4, true); M.use(F.green); pierced(M, ahead, [0, 0.96], [1.56, 2.34], A, { flip: -1 });
+    const ahead = (x, y) => [x, y, glassF(x, y) + 0.045], A = screenF(q ? 2 : 4, true); M.use(F.green); pierced(M, ahead, [0, right ? 0.9 : 0.96], [1.56, 2.34], A, { flip: -1 });
     if (!right) { const a = sAt(-6.78), b = sAt(-5.8); pierced(M, wall, [a, b], [Y.sill, 2.334], rounded(0.93, 0.66, 0.02, 1, [(sAt(-6.792, 1.98) + sAt(-5.898, 1.98)) / 2, 1.978]), { flip: -1 }); }
     // ceiling, racks with their cards, mouldings, ribs
     const Cc = along(SF, SR, 1), inner = Cc.filter(s => { const z = body(s, 2.394)[2]; return z > -6.3 && z < 6.2; }); M.use(F.ceiling); vault(M, Cc, q ? [RACK[0], 0.7, 1] : [RACK[2], 0.6, 0.78, 0.9, 1]); if (q) return; M.use(F.cream); vault(M, Cc, RACK);
@@ -98,20 +98,20 @@ function ground(m, q) {
     const c0 = p(0.07, 2.46, 0), c1 = p(0.07, 2.46, 1), yaw = Math.atan2(c1[0] - c0[0], c1[2] - c0[2]), len = hypot(c1[0] - c0[0], c1[2] - c0[2]); m.at({ p: [(c0[0] + c1[0]) / 2, 2.475, (c0[2] + c1[2]) / 2], r: [0, yaw, 0] }, () => { m.use(F.cream); brick(m, 0.19, 0.31, len, { at: [-0.03, 0, 0], bevel: 0.025 }); m.use(F.line); for (let i = 0; i < 6; i++) m.quad([-0.1262, -0.075 + (i % 2) * 0.05, -len / 2 + 0.2 + i * 0.2], [-0.1262, -0.075 + (i % 2) * 0.05, -len / 2 + 0.31 + i * 0.2], [-0.1262, -0.068 + (i % 2) * 0.05, -len / 2 + 0.31 + i * 0.2], [-0.1262, -0.068 + (i % 2) * 0.05, -len / 2 + 0.2 + i * 0.2], [-1, 0, 0]); m.use(F.iron); m.box(0.05, 0.03, 0.34, { at: [0.02, -0.17, 0] }); }); }
   if (q) return; // panels and rails beside the wells
   m.use(F.frame); for (const [z, x] of [[-5.04, 0.62], [0.36, 0.6], [2.0, 0.6]]) { m.box(1.18 - x, 0.62, 0.025, { at: [(1.18 + x) / 2, 1.25, z] }); }
-  m.use(F.steel); for (const [z, x] of [[-5.04, 0.6], [0.36, 0.58], [2.0, 0.58]]) { m.tube(bend([[x, FL, z], [x, 1.66, z], [1.17, 1.66, z]], 0.06, 2), 0.0155, 6); m.rod([x, 1.6, z], [x, 3.03, z], 0.0155, 6, { caps: false }); }
+  m.use(F.steel); for (const [z, x] of [[-5.04, 0.6], [0.36, 0.58], [2.0, 0.58]]) { m.tube(bend([[x, FL, z], [x, 1.66, z], [1.17, 1.66, z]], 0.06, 2), 0.0155, 6); m.rod([x, 1.6, z], [x, 2.985, z], 0.0155, 6, { caps: false }); }
   m.rod([0.5, FL, 1.18], [0.5, 3.04, 1.18], 0.0165, 7, { caps: false }); round3(m, [0.5, FL, 1.18], UP, [[0.045, 0], [0.04, 0.012], [0.018, 0.016]], 8);
 }
 
 // The operator's place: cabinet behind him with notices, seat, dash, farebox, mirrors, fan
 function cab(m, q, D) {
-  m.use(F.green); if (q) { m.box(0.7, 1.8, 0.18, { at: [-0.77, FL + 0.9, -5.11] }); m.box(1.7, 0.66, 0.34, { at: [-0.15, FL + 0.33, -6.72] }); m.use(F.leather); m.box(0.44, 0.1, 0.42, { at: [-0.56, 1.29, -5.86] }); m.box(0.42, 0.5, 0.07, { at: [-0.56, 1.6, -5.63] }); m.use(F.dark); m.box(0.24, 0.85, 0.28, { at: [0.1, FL + 0.43, -6.32] }); return; }
+  m.use(F.green); if (q) { m.box(0.7, 1.8, 0.18, { at: [-0.77, FL + 0.9, -5.11] }); m.box(1.58, 0.66, 0.3, { at: [-0.1, FL + 0.33, -6.7] }); m.use(F.leather); m.box(0.44, 0.1, 0.42, { at: [-0.56, 1.29, -5.86] }); m.box(0.42, 0.5, 0.07, { at: [-0.56, 1.6, -5.63] }); m.use(F.dark); m.box(0.24, 0.85, 0.28, { at: [0.1, FL + 0.43, -6.32] }); return; }
   m.box(0.57, 1.91, 0.16, { at: [-0.705, FL + 0.955, -5.12] }); m.box(0.17, 1.76, 0.155, { at: [-1.07, FL + 0.88, -5.12] }); m.use(F.steel); for (const x of [-0.425, -0.98]) brick(m, 0.03, 1.91, 0.17, { at: [x, FL + 0.955, -5.12], bevel: 0.004 }); m.box(0.6, 0.02, 0.006, { at: [-0.71, 1.62, -5.036] }); m.box(0.6, 0.02, 0.006, { at: [-0.71, 2.1, -5.036] });
   for (const [x, y, w, h, k, c] of [[-0.71, 1.86, 0.5, 0.42, 0, '#c4c1b2'], [-0.71, 2.33, 0.36, 0.38, 1, '#c4c1b2']]) { m.use({ ...F.card, color: c, ...(D?.notices?.[k] ? { decal: D.notices[k] } : {}) }); m.quad([x - w / 2, y - h / 2, -5.035], [x + w / 2, y - h / 2, -5.035], [x + w / 2, y + h / 2, -5.035], [x - w / 2, y + h / 2, -5.035], [0, 0, 1]); }
   m.use(F.steel); m.tube(bend([[-0.41, 1.3, -5.02], [-0.41, 1.3, -4.96], [-0.41, 1.95, -4.96], [-0.41, 1.95, -5.02]], 0.03, 2), 0.0155, 6, { up: [0.02, 0, 1] });
   // seat on a post
   m.use(F.iron); m.rod([-0.56, FL, -5.84], [-0.56, 1.26, -5.84], 0.05, 8, { caps: false }); m.use(F.dark); brick(m, 0.46, 0.09, 0.42, { at: [-0.56, 1.295, -5.86], bevel: 0.03 }); m.at({ p: [-0.56, 1.33, -5.65], r: [0.12, 0, 0] }, () => brick(m, 0.44, 0.52, 0.075, { at: [0, 0.29, 0], bevel: 0.03 }));
   // dash: a green cupboard under a dark sloping top, pedals, switches, a wheel for the brake
-  const X0 = -0.98, X1 = 0.56; m.use(F.green); m.box(X1 - X0, 0.62, 0.02, { at: [(X0 + X1) / 2, FL + 0.31, -6.62] }); m.quad([X1, FL, -6.62], [X1, FL, -6.95], [X1, 1.47, -6.95], [X1, 1.47, -6.62], [1, 0, 0]); m.use(F.dark); m.quad([X0, 1.49, -6.56], [X1, 1.49, -6.56], [X1, 1.585, -6.95], [X0, 1.585, -6.95], [0, 1, 0.2]); m.quad([X0, 1.44, -6.56], [X1, 1.44, -6.56], [X1, 1.49, -6.56], [X0, 1.49, -6.56], [0, 0, 1]); m.use(F.line); for (const x of [0.14, 0.35]) m.box(0.003, 0.55, 0.002, { at: [x, FL + 0.31, -6.609] });
+  const X0 = -0.98, X1 = 0.56; m.use(F.green); m.box(X1 - X0, 0.62, 0.02, { at: [(X0 + X1) / 2, FL + 0.31, -6.62] }); m.quad([X1, FL, -6.62], [X1, FL, -6.95], [X1, 1.47, -6.95], [X1, 1.47, -6.62], [1, 0, 0]); m.use(F.dark); m.quad([X0, 1.49, -6.56], [X1, 1.49, -6.56], [X1, 1.585, -6.95], [X0 + 0.14, 1.585, -6.95], [0, 1, 0.2]); m.quad([X0, 1.44, -6.56], [X1, 1.44, -6.56], [X1, 1.49, -6.56], [X0, 1.49, -6.56], [0, 0, 1]); m.use(F.line); for (const x of [0.14, 0.35]) m.box(0.003, 0.55, 0.002, { at: [x, FL + 0.31, -6.609] });
   m.use(F.iron); m.at({ p: [-0.56, 1.52, -6.62], r: [0.45, 0, 0] }, () => brick(m, 0.5, 0.05, 0.2, { bevel: 0.01 })); m.use(F.dial); for (const x of [-0.68, -0.56, -0.44]) round3(m, [x, 1.556, -6.607], [0, 0.9, 0.436], [[0.038, 0], [0.036, 0.006], [0, 0.006]], 8); for (let i = 0; i < 6; i++) { m.use(lamp(['#a01410', '#a01410', '#1c8a40', '#c07a10', '#c9c5b6', '#c9c5b6'][i], i < 4 ? 0.03 : 0.02)); m.box(0.018, 0.012, 0.018, { at: [-0.3 + i * 0.045, 1.52, -6.6] }); }
   // side desk with switches at the left hand
   m.use(F.green); m.box(0.2, 0.5, 0.72, { at: [-0.92, FL + 0.3, -5.98] }); m.use(F.dark); m.box(0.21, 0.02, 0.72, { at: [-0.92, FL + 0.56, -5.98] }); m.use(F.steel); for (let i = 0; i < 5; i++) m.rod([-0.9, FL + 0.57, -6.26 + i * 0.12], [-0.89, FL + 0.6, -6.27 + i * 0.12], 0.006, 4);

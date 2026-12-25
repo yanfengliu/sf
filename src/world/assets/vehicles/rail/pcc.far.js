@@ -5,7 +5,7 @@ import { LOOK as F, lamp } from './look.js';
 import { DOOR } from './pcc.body.js';
 import { xf, xb, sign } from './pcc.ends.js';
 import { PIVOT } from './pcc.roof.js';
-const PANE = { color: '#2b3235', kind: 'PLAIN', rough: 0.12 }, SHADE = { color: '#15130f', kind: 'PLAIN', rough: 1 }, ROOF = { ...F.roof, kind: 'PLAIN', rough: 0.6 };
+const PANE = { color: '#263632', kind: 'LAMP', metal: 7 / 255, aux: 3 / 255, rough: 0.12 } /* by night it shines as the lit cabin behind it does */, SHADE = { color: '#15130f', kind: 'PLAIN', rough: 1 }, ROOF = { ...F.roof, kind: 'PLAIN', rough: 0.6 };
 const lifted = (S, d) => (s, y) => add(S(s, y), normal(S, s, y), d), quad = (m, S, a, b, y0, y1) => sheet(m, S, [a, b], [y0, y1]);
 // Columns on the ends and along the side
 const cols = (a, b) => [SF, SF + 0.42, SF + 0.68, SF + 0.86, SF + 1.05, SF + 1.45, sAt(-5.6), ZF, -3.2, -1.2, 1.1, 3.2, ZR, sAt(5.9), SR - 1.12, SR - 0.88, SR - 0.62, SR - 0.32, SR].filter(s => s > a + 0.05 && s < b - 0.05).reduce((o, s) => (o.splice(o.length - 1, 0, s), o), [a, b]);
@@ -42,6 +42,6 @@ function gear(m) {
 // Level 3: five bands around the car, a dark strip for the windows, a dark mass below
 export function away(m) {
   const C = [SF, SF + 0.72, SF + 1.1, ZF, ZR, SR - 1.05, SR - 0.62, SR], strip = (M, S, look, Y0) => { M.use(look); sheet(M, S, C, Y0); };
-  m.mirrorX(M => { strip(M, body, F.tint, [0.4, 1.5]); strip(M, body, F.cream, [1.5, 1.66]); strip(M, body, { ...PANE, color: '#454740', rough: 0.35 }, [1.66, 2.08]); strip(M, body, F.cream, [2.08, 2.394]); strip(M, band, { ...F.tint }, [2.394, 2.74]); M.use(ROOF); weave(M, [tAt(2.74), 0.7, 1].map(t => C.map(s => roof(s, t))), { out: [0.2, 1, 0], fix: { 2: C.map(() => [0, 1, 0]) } }); });
+  m.mirrorX(M => { strip(M, body, F.tint, [0.4, 1.5]); strip(M, body, F.cream, [1.5, 1.66]); strip(M, body, { ...PANE, color: '#434740', aux: 2 / 255, rough: 0.35 }, [1.66, 2.08]); strip(M, body, F.cream, [2.08, 2.394]); strip(M, band, { ...F.tint }, [2.394, 2.74]); M.use(ROOF); weave(M, [tAt(2.74), 0.7, 1].map(t => C.map(s => roof(s, t))), { out: [0.2, 1, 0], fix: { 2: C.map(() => [0, 1, 0]) } }); });
   m.use(SHADE); m.box(1.7, 0.42, 9.2, { at: [0, 0.24, 0] }); m.use(ROOF); m.box(1.1, 0.26, 3.5, { at: [0, 3.26, 1.5] }); m.use({ color: '#24272a', kind: 'PLAIN', rough: 0.8 }); m.box(0.5, 0.1, 3.8, { at: [0, 3.15, -3.2] }); return m;
 }

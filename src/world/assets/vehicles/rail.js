@@ -1,7 +1,7 @@
 // Railcars by name. Each lives in a file of its own under rail/; build(name, lod) → { sections, wheel, leaves, pole } as build.js wants it.
 import { Mesher } from '../../kit.js';
 import { FACTS } from './facts.js';
-const FILES = { pcc: () => import('./rail/pcc.js') }, loaded = {};
+const FILES = { pcc: () => import('./rail/pcc.js'), lrv: () => import('./rail/lrv.js') }, loaded = {};
 await Promise.all(Object.entries(FILES).map(async ([k, f]) => { loaded[k] = await f(); }));
 export function build(name, lod) {
   if (loaded[name]) return loaded[name].build(lod);
