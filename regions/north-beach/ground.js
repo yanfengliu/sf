@@ -1,6 +1,7 @@
 // Ground laid out by hand in North Beach, Chinatown and downtown: squares, terraces, steps. Places in metres, x east, z south; heights above the sea. Format: regions/README.md.
 import { FENCE, FLIGHTS, LANDINGS, ROUND, aslant, hill, world } from './filbert-plan.js';
 import * as union from './union-plan.js';
+import { GROUND as pier39 } from './pier39-plan.js';
 const G = -9.56; // the streets here run 9.56 degrees west of north
 const turn = (X, Z, R) => (x, z) => [+(X + x * Math.cos(R) + z * Math.sin(R)).toFixed(3), +(Z - x * Math.sin(R) + z * Math.cos(R)).toFixed(3)];
 
@@ -91,6 +92,7 @@ const filbert = {
 export default {
   areas: [
     ...union.areas,
+    ...pier39.areas,
     ...filbert.areas,
     ...[[[416.15, 9.28], [512.1, 8.67], 0.43], [[546.7, 8.45], [644.8, 8.19], 0.49]].map(([a, b, half]) => ({ name: 'Columbus Avenue, median', ring: oval(a, b, half), pave: cobbles })),
     ...PALMS.map(([a, b]) => ({ ...STRIP, ring: between(a, b), up: 0.18 })),
@@ -104,13 +106,14 @@ export default {
     { name: "Old St. Mary's, bed right of the steps", ring: ring([[-2.85, 22.2], [0.2, 22.2], [0.2, 25.1], [-2.85, 25.1]]), y: 27.95, pave: 'mulch' },
     ...[-1, 1].map(s => ({ name: 'Dragon Gate, sidewalk', ring: platform(s), y: 23.93, pave: { stone: 'concrete', size: [1.4, 1.4], turn: G } })),
   ],
-  drop: [...filbert.drop, ...union.drop, { ring: [[-8, -9], [8, -9], [8, 2.9], [-8, 2.9]].map(([x, z]) => gate(x, z)), what: ['paint'] }], // no red curbs under the gate
+  drop: [...filbert.drop, ...union.drop, ...pier39.drop, { ring: [[-8, -9], [8, -9], [8, 2.9], [-8, 2.9]].map(([x, z]) => gate(x, z)), what: ['paint'] }], // no red curbs under the gate
   walls: [
     { line: ring([[-6.98, 25.45], [-9.7, 25.45], [-10.9, 24.7], [-11.5, 23.6], [-10.9, 22.7], [-10.4, 22.65]]), top: { over: 0.16 }, thick: 0.18, pave: { stone: 'concrete', colour: '#a8a297', size: 0 } },
     { line: ring([[-2.85, 25.1], [0.2, 25.1], [0.2, 23.6]]), top: 28.48, thick: 0.25, pave: { stone: 'concrete', colour: '#a8a297', size: 0 } },
   ],
   steps: [
     ...filbert.steps,
+    ...pier39.steps,
     ...[-1, 1].map(s => ({ line: [gate(s > 0 ? 4.4 : -4.24, 1.95), gate(s > 0 ? 4.4 : -4.24, 0.85)], wide: s > 0 ? 4.1 : 4.42, foot: 23.42, head: 23.93, n: 3, stone: 'concrete' })),
     { line: [church(-4.95, 26.25), church(-4.95, 22.95)], wide: 3.5, foot: 28.12, head: 30.29, n: 13, stone: 'concrete', colour: '#aba598', cheeks: true },
     { line: [church(1.65, 23.7), church(1.65, 19.22)], wide: 2.3, foot: 27.93, head: 30.4, n: 15, stone: 'concrete', colour: '#aba598', cheeks: true },

@@ -23,11 +23,14 @@ export function sculpt(f, [x0, y0, z0, x1, y1, z1], cell) {
   return { P, N, T, I };
 }
 // Sets a statue into a mesh: k size, turn about the upright axis, flip left for right, dark: how deep the hollows go.
-export function place(G, M, { x = 0, y = 0, z = 0, k = 1, turn = 0, flip = false, col = 0x999999, sty = STY.concrete, rough = 0.9, ex = 0, dark = 0.4, seed = 0 } = {}) {
-  const C = Array.from({ length: 9 }, (_, i) => { G.use(shade(col, dark + (1 - dark) * i / 8), { sty, rough, ex, seed }); return G.C; }), b = G.n, c = Math.cos(turn), s = Math.sin(turn), m = flip ? -1 : 1, { P, N, T, I } = M;
-  for (let i = 0; i < T.length; i++) { const p = P[i * 3] * k * m, q = P[i * 3 + 1] * k, r = P[i * 3 + 2] * k, n = N[i * 3] * m, o = N[i * 3 + 2]; G.C = C[Math.round(T[i] * 8)]; G.v(x + p * c + r * s, y + q, z - p * s + r * c, n * c + o * s, N[i * 3 + 1], -n * s + o * c, p + r, q); }
+export function place(G, M, { x = 0, y = 0, z = 0, k = 1, turn = 0, flip = false, col = 0x999999, sty = STY.concrete, rough = 0.9, ex = 0, dark = 0.4, seed = 0, coat } = {}) { // coat: a second colour { col, rough, at: (x, y, z) => share } that comes and goes over the body
+  const two = t => [16, 8, 0].reduce((v, s) => v | Math.round((col >> s & 255) + ((coat.col >> s & 255) - (col >> s & 255)) * t) << s, 0), C = Array.from({ length: coat ? 45 : 9 }, (_, i) => { const t = (i / 9 | 0) / 4; G.use(shade(t ? two(t) : col, dark + (1 - dark) * (i % 9) / 8), { sty, rough: t ? rough + (coat.rough - rough) * t : rough, ex, seed }); return G.C; }), b = G.n, c = Math.cos(turn), s = Math.sin(turn), m = flip ? -1 : 1, { P, N, T, I } = M;
+  for (let i = 0; i < T.length; i++) { const p = P[i * 3] * k * m, q = P[i * 3 + 1] * k, r = P[i * 3 + 2] * k, n = N[i * 3] * m, o = N[i * 3 + 2]; G.C = C[Math.round(T[i] * 8) + (coat ? 9 * Math.round(4 * cl(coat.at(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), 0, 1)) : 0)]; G.v(x + p * c + r * s, y + q, z - p * s + r * c, n * c + o * s, N[i * 3 + 1], -n * s + o * c, p + r, q); }
   for (let i = 0; i < I.length; i += 3) flip ? G.t(b + I[i], b + I[i + 2], b + I[i + 1]) : G.t(b + I[i], b + I[i + 1], b + I[i + 2]);
 }
+// A body for the far version: a tube with four sides through S = [[x, y, z, half width], ...]; `at` puts a point of the body into the world.
+export const husk = (G, S, at, flip) => { const b = G.n, o = at([0, 0, 0]); S.forEach(([x, y, z, r], i) => { const p = S[Math.max(0, i - 1)], q = S[Math.min(S.length - 1, i + 1)], l = H(q[1] - p[1], q[2] - p[2]), u = [0, (q[2] - p[2]) / l, -(q[1] - p[1]) / l]; for (const n of [[1, 0, 0], u, [-1, 0, 0], u.map(v => -v)]) { const d = at(n), m = d.map((v, k) => v - o[k]), k = H(...m); G.v(...at([x + n[0] * r, y + n[1] * r, z + n[2] * r]), m[0] / k, m[1] / k, m[2] / k, 0, i); } });
+  for (let i = 0; i + 1 < S.length; i++) for (let k = 0; k < 4; k++) { const a = b + i * 4 + k, c = b + i * 4 + (k + 1) % 4; if (flip) { G.t(a, a + 4, c); G.t(c, a + 4, c + 4); } else { G.t(a, c, a + 4); G.t(c, c + 4, a + 4); } } };
 const once = f => { let v; return () => v ??= f(); };
 
 // ---- guardian lion, sitting, 1.28 high, looking along +z; its left paw rests on the ball ----
