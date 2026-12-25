@@ -97,3 +97,11 @@ The laser scan of 2023 is the truth for every place and size. Everything else is
 - Noise that moves on by a fixed step per frame can stand still on a surface that moves at a matching speed. For people the step grows with the square of the frame number.
 - `tools/commons.py` cuts file names to 60 characters, so pictures of one series can share a name and all but the first are skipped.
 - `inBox(box, x, z, m)` in tools/bake/lib.mjs takes the margin inwards: +50 means 50 m inside. things.mjs passed +50 and +70 where it meant outside, so every thing within 50 m of a sheet's border was placed without knowing the crossings, stop lines, driveways and neighbouring curbs there. A thing that stands wrong near a border is a hint at the border, not at the thing: `WHY=x,z node tools/bake/things.mjs H3` says which line put it there.
+- A line measured only at its points says nothing about what lies between them: a lot line of 100 m has two. Walk along it metre by metre.
+- `cast`, `active`, `filter`, `common`, `half`, `sample`, `patch` and more are reserved words in GLSL. A shader with such a name fails to build, and everything it draws is gone without an error on the page: look at `sf.failed`.
+- A material that has a sampler for whole numbers needs its stand-in texture before the real one is there (`freeHoles`), else its draw calls are dropped.
+- Trimming lines at walls: a line with both ends at walls must be cut in the middle, not dropped. At the corner of a line two segments are equally near, and the endless line through one of them gives the wrong side.
+- One far shape with too many boxes (`src/world/things/shapes.js`: limits by size) switches off every thing in the city, not only itself.
+- A trial sheet beside an old neighbour looks wrong along their border. Judge a trial inside the sheet, or bake the neighbours as well.
+- The test page does not reload after a file has changed: a picture without a reload shows the old state and looks like a fix that did nothing.
+- One report of a wooden pole is enough for the list of overhead lines to believe in a whole street. Streets that were laid out anew are named in `BURIED` in `tools/bake/things.mjs`.

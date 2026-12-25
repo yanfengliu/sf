@@ -39,3 +39,15 @@ Still to do, in this order:
 - Cure: walk along every lot line metre by metre, make runs where the ground behind stands 0.45 m or more above (or below) the sidewalk and no house stands on the line, and hand them to the page as `LINE.WALL` like the walls of `stands.mjs` (foot, ground above, top), so the ground is level up to the wall on both sides.
 - Doors behind such a wall need a way through it: an opening with steps.
 - Afterwards: things, trees (seat, clear, check), wires, life's doors and footways, then publish.
+- Built and baked over the whole city (05dbe98, 47a2023). `tools/bake/ground/lotwalls.mjs` walks the lot lines; `madeOf` picks brick, stone, block, stucco or board-cast concrete by rule after photographs; `coping` lays the top level or in steps. Heights come from the laser survey, everything else about a wall is a guess.
+- Every front door found on the drawn houses gets its way: an opening in the wall with a flight between cheeks where the door lies higher, a paved path with a gate through the fence where it lies back (`tools/bake/yards/doorways.mjs`, records in `data/work/frontdoors/`).
+- Lots no car can climb, but whose house shows a garage, get the garage door in the wall itself (`data/work/gates/`, 111 in the city; models `wall_garage`, `wall_garage_boards`).
+- Banks steeper than a mower manages carry ground cover instead of lawn (`banked()` in `src/world/ground/yards.card.js`).
+- Upright ground has a shader of its own, `src/world/ground/masonry.js`; the street shader draws level surfaces only.
+- Left: some houses still show a garage door up on a bank; a street tree can stand before a door in a wall.
+
+## The Embarcadero (25 December)
+
+- `regions/embarcadero`: the tracks lie in cobbles at the height of the street between two raised strips with palms, as photographs from 2017 to 2020 show; high platforms with ramps and shelters at Folsom, Brannan, 2nd and King, 4th and King; one paving from the curb to the water.
+- `plan.js` is written by a script from the tracks of the open map, our curbs and the aerial picture. Lengths and places of the platforms are measured by eye in the aerial picture; the height of 0.86 m is that of the light rail cars' floor.
+- A paving can keep to raised ground (`only: 'raised'`), so its ring may reach over a curb into the roadway without colouring it.

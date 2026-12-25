@@ -2,23 +2,25 @@
 
 Kept by the lead, looked over at least every two hours. Your row is printed at the top of `node tools/own.mjs mine <role>`. Something wrong or missing in it? `node tools/own.mjs ask <you> lead "..."`.
 
-Updated 25 December 2026, 11:35. **Going out now (afb3422):** everything committed since 08:58: the residents' second pass (two days, drivers, groups), Harry Bridges Plaza, the sea wall and sand of Ocean Beach, sewn borders between the sheets of ground, sidewalk squares of different ages, signs and signals off crossings near those borders and 900 walkers' signals that were missing, wires with conduits at the houses, no garden fences across squares and parks, smooth shade on walkers, arms closer to the body, sweeping, riding and sleeping poses, box truck; step van, garbage truck and taxi as models.
+Updated 25 December 2026, 14:35. **Published 11:37 (1438813), first visit 8.2 s, 443.8 MB together:** everything committed since 08:58: the residents' second pass (two days, drivers, groups), Harry Bridges Plaza, the sea wall and sand of Ocean Beach, sewn borders between the sheets of ground, sidewalk squares of different ages, signs and signals off crossings near those borders and 900 walkers' signals that were missing, wires with conduits at the houses, no garden fences across squares and parks, smooth shade on walkers, arms closer to the body, sweeping, riding and sleeping poses, box truck; step van, garbage truck and taxi as models.
 
-**The ground of the whole city is out.** Whoever stores places on it (life: footways, lanes, doors) bakes now. The next whole bake of the ground is this evening at the earliest; region ground files that change now go out with it.
+**Goes out next (this afternoon):** retaining walls with steps, garage doors and planted banks behind the sidewalks, a paved way with its gate to every front door, tables and parklets outside cafés, step van, garbage truck and taxi in traffic, phones and cups, the Embarcadero with its cobbled tracks and platforms.
+
+**The ground of the whole city was baked anew and is released (14:15).** Whoever stores places on it (life: footways, lanes, doors) bakes now: `data/work/frontdoors/<sheet>.json` has the way from every sidewalk to its front door, `yard.bin` its paving. Afterwards the ground holds still until the evening.
 
 **The expert's 25 points** are in `docs/work/second-pass.md` with who does them and how far they are. They go before everything else.
 
-**Usage: 75 % of the week was gone at 11:22 on 25 December; it resets on 29 December, 18:00.** Everybody together must stay below 90 %, so that the last look and the report are certain. Finish the list below, then stop. Few pictures and those as contact sheets, short logs, no helpers.
+**Usage: 78 % of the week was gone at 14:26 on 25 December; it resets on 29 December, 18:00.** Everybody together must stay below 90 %, so that the last look and the report are certain. Finish the list below, then stop. Few pictures and those as contact sheets, short logs, no helpers.
 
 | Role | Now | Then | Waits for | Others wait for |
 | --- | --- | --- | --- | --- |
-| life | step van, garbage truck and taxi in traffic (691, 692, 705); phones, cups and a shade of hair per person (690) | places of tables outside cafés and their guests (`src/world/things/cafe.js`, data/work/life/tables.json) | nothing | the lead: tables.json |
+| life | the knots of people (Van Ness and Union), empty through roads such as 19th Avenue, stepping around a camera, riders on bicycles and scooters (710) | ways, steps and gates to the front doors; parked cars off the parklets; poses for crates, hand trucks, leaning | nothing | the lead: ready to publish |
 | interiors | done (fdcd79a, ea2af50) | | | |
 | buildings | everything delivered | done | nothing | |
 | soma | the lawn and the tree beside Hallidie Plaza (658, 674) | then done | nothing | |
 | north-beach | everything delivered (013c80b, 178e189) | done | nothing | |
 | freeways, civic-center, marina, presidio, richmond, golden-gate-park, castro, mission, data | finished, not running | | | |
-| lead | publish; tables, chairs, parasols and parklets outside cafés | bicycles and coach, poses for work, dogs, station entrances, report, the film | life: tables.json | everybody |
+| lead | the Embarcadero, then publish; the front buildings of its piers | station entrances, dogs, famous buildings, report, the film | life: ready to publish | everybody |
 
 Regions without a session: `regions/lake-merced` (causeway, footbridge, piers) and `regions/bayview` (the settling tanks) hold a few things of the lead's; sunset, west-portal, outer-mission, bernal, excelsior and the islands are empty. A card for them comes when the present ones are through their first list.
 

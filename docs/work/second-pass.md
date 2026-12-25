@@ -38,4 +38,6 @@ Not judged by the critic: movement, weather, interiors, running cable cars, City
 
 A point of our own, done: the borders between the 115 sheets of ground. Each sheet is grown on its own, and a wall or a crossing just beyond the border bent only one side: 2.8 km of cracks and steps, up to 2.5 m high (Taylor and Vallejo, Alemany). `tools/bake/ground/hem.mjs` measures both sides and lets them meet; it runs by itself after every bake of the ground.
 
+Two more, done: the hillsides. A lot that stands higher than its sidewalk was a smooth hump of lawn with concrete slabs across it; now a retaining wall stands there, with steps, gates, paved ways to every front door and garage doors where a car has no other way in (05dbe98, 47a2023). And the Embarcadero's middle, which was one level field: tracks in cobbles between raised strips with palms, platforms, one paving to the water (7c5bf3f).
+
 Another one: station entrances. The open map has 97 outdoor stairs that lead down from the street (level -1;0 and the like), in groups of one to three beside each other: 16th Street Mission (-10,4071) and (35,4020), UN Plaza (498,2410), Powell (1234,1705), Montgomery (1661,1274). Their ground is level now; each needs a pit that slopes with the stairs, walls with a parapet on three sides and a lit opening at the deep end.
