@@ -271,7 +271,6 @@ On 24 and 25 December 2026, with the state of this commit:
 - Some bungalows (Westwood Park) read as flat boxes where the scan fit a level roof better than a hipped one.
 - A few surveyed houses (records 136, 138, 147) need two to three times the triangles they should.
 - From far away the rooms behind shop windows are painted and rather plain; near the eye `interiors` puts real ones there.
-- Around Columbus Avenue thirteen houses built by hand show the room of the last shop of their front behind every pane (wish 555 to `region:north-beach`: 122 of 861 panes and doors).
 - 340 Fremont has the same white wall on every side; in reality its western half is dark glass. A tower has one look, not one for each side.
 - 345 California lacks the glass bridges in its open slot.
 - The Transit Center (2006, 1361) has a plain metal roof; in reality it carries a park with lawns and trees from end to end.
