@@ -120,6 +120,8 @@ The day of the whole city is computed once in Node and written down as files (`t
 
 **Buses** (`lines.js`, `fleet.js`, `riders.js`). Every bus trip of the timetable drives among the cars, with its line on the sign, its number, its operator, and its riders: they come from the stop through the doors, sit or stand, and get off where they meant to. Within 125 m the riders are to be seen.
 
+**Streetcars and light rail** (`rails.js`; the tracks from `tools/bake/life/tracks.mjs`). Every trip of the F, J, K, L, M, N and T runs on the tracks of OpenStreetMap: out of the tunnels and back into them, over the bridges, through the cuts, with the lights and behind whatever stands on the rails. The doors open on the side of the platform; at a high platform the steps stay up. Where the rails make a loop at the end of a line, the car goes around it, waits behind the one before and leaves again as its next trip.
+
 **After a click** (`cards.js`, `tell.js`). Who that is, what they are doing and why, who is with them, their home (street and neighborhood, never a number), their work, their car, and their day in about ten lines. For a car or bus also the driver, the riders, where it is going or its next stops; for a parked car its owner. The panel asks:
 
 | Question to the helper | Answer |
@@ -140,6 +142,7 @@ Slots are the page's own: `item[slot]` for cars, `fleet.by.get(slot)` for buses.
 | `<sheet>/<day>/<hour>.bin` | who walks and who stays in the open on that sheet in that hour |
 | `roads.bin`, `drives/<day>/` | lanes; trips by car in pieces of twenty minutes |
 | `lines.bin`, `lines/<day>.bin`, `lines/<day>/<k>.bin` | ways and stops of the bus lines; the trips of the day; their riders |
+| `rails.bin` | tracks of every line with heights, stops, side of the doors, loops at the ends |
 | `names.bin`, `cards/`, `cards/<day>/` | who everybody is, 512 people a file; visitors of a day |
 | `days/<day>.bin`, `days/<day>/` | the sentences of a day; the whole day of everybody, 512 people a file |
 | `parked/<day>/` | whose car stands at which space along the curbs (the spaces of `parked.bin`, and of `dress.bin` for the first area) |
@@ -171,9 +174,8 @@ A **sheet run** (`--sheet J3`) takes everybody with a reason to be there: reside
 | `card.js`, `short.js`, `reason.js` | who somebody is, the short day of the panel, why: shared by the simulation and the page |
 | `src/world/life/` | the page's side, see above; `cable.js` still runs the cable cars of the first sheet by itself |
 | `tools/bake/life/` | facts from raw data, in the order extract, osm, walk, drive, homes, people, places, transit, jobs, weld |
-| there: `lanes`, `lines`, `stage` (with `footways`, `doors`, `spots`, `seats`, `decks`, `looks`), `curbs` | the ground the page needs: lanes, bus ways, footways, places to stand and sit |
+| there: `lanes`, `lines`, `tracks`, `stage` (with `footways`, `doors`, `spots`, `seats`, `decks`, `looks`), `curbs` | the ground the page needs: lanes, bus ways, tracks, footways, places to stand and sit |
 | there: `page`, `drives`, `runs`, `cards`, `days`, `parked`, `about` | the files of a day |
-| there: `tracks`, and `src/world/life/rails.js` | streetcars and light rail on the mapped tracks; not on the page yet |
 | `tools/life/run.mjs` | one day of a sheet: diaries and the ledger; `--ask <port>` keeps it open for questions |
 | `tools/life/test.mjs` | rules that may never fail, read from the record and not from the simulation's own state |
 | `tools/life/compare.mjs`, `usual.mjs`, `sights.mjs` | totals next to published ones; usual crowds; how many see a sight |
@@ -184,6 +186,7 @@ A whole day for the page:
 ```
 node tools/bake/life/lanes.mjs
 node tools/bake/life/lines.mjs
+node tools/bake/life/tracks.mjs
 node tools/bake/life/page.mjs --day 179 --stage 4 --dir <new folder>
 ```
 
@@ -245,7 +248,7 @@ What the facts do not say and somebody had to decide. The number behind each sta
 - **Money:** rent and costs of businesses, taxes, what is bought where and for how much.
 - **Habits:** who has a dog, prays, plays, runs, gardens, plays an instrument; who calls whom and when; what people like to read and watch.
 - **Visitors:** how many go to which sight (`tools/life/sights.json`), how long they stay and rest, when hotel rooms are ready, tickets to Alcatraz every 35 minutes, prices at the door where only a listing was found.
-- **Muni:** which yard a line belongs to, the length of its buses, which lines have wires, how long a bus stands (5 seconds and 1.7 a person), station exits marked `guess`.
+- **Muni:** which yard a line belongs to, the length of its buses, which lines have wires, how long a bus stands (5 seconds and 1.7 a person), station exits marked `guess`; two cars on the K, L, M and N, every fifth car of the F from Milan; how fast trains run and brake; which platforms are high where the map does not say.
 - **Streets:** how hard people brake and how long they wait for a gap, no turn on red where walkers get a head start, 25 miles an hour nearly everywhere.
 - **On foot:** how people wait at a curb, queue at a door, step aside; who sits down and for how long; which footways lie on a bridge or in a tunnel.
 - **Cars at the curb:** which household owns which parked car (the nearest free space, longest stay first), who has a garage.
@@ -261,8 +264,8 @@ What the facts do not say and somebody had to decide. The number behind each sta
 
 ## Status
 
-**Done:** homes, jobs, shops, timetables, visitors for the whole city; a Tuesday in which all rules hold for J3, a Saturday likewise; people on foot, cars and buses on the page for the whole city on that Tuesday; whoever is clicked tells who they are, what they do and why, where they live and work, and their day.
+**Done:** homes, jobs, shops, timetables, visitors for the whole city; a Tuesday in which all rules hold for J3, a Saturday likewise; people on foot, cars, buses, streetcars and light rail on the page for the whole city on that Tuesday; whoever is clicked tells who they are, what they do and why, where they live and work, and their day.
 
-**Weak:** the misses above. Cars come and go out of sight instead of pulling out of a parking place. A parked car on the page stands there all day and does not look like the car its owner drives. People repeat 49 bodies and their clothes. Streetcars and cable cars are not simulated on the page yet. Trucks look like vans. Nobody buys gas or uses a shared bicycle. Children under four are not drawn, and no dogs. Visitors who stay with relatives or in rented flats, cruise passengers and tour buses are missing. People who sleep on the street are only counted as residents of shelters. A few people without a duty go long without a meal.
+**Weak:** the misses above. Cars come and go out of sight instead of pulling out of a parking place. A parked car on the page stands there all day and does not look like the car its owner drives. People repeat 49 bodies and their clothes. Cable cars run only on the first sheet, by themselves and with nobody known on board. Where a train has to change direction (N at Caltrain, T at Sunnydale, J at Balboa Park), it stands at its last stop until nobody looks. High platforms are not built, and the lanes of the cars do not follow the tracks yet, so that cars and trains get in each other's way. Every PCC car is lettered 1050 and every light rail car 2087, whatever the panel says. Trucks look like vans. Nobody buys gas or uses a shared bicycle. Children under four are not drawn, and no dogs. Visitors who stay with relatives or in rented flats, cruise passengers and tour buses are missing. People who sleep on the street are only counted as residents of shelters. A few people without a duty go long without a meal.
 
 **Not checked yet:** the rules over the whole city (only sheets); boardings by line for the whole city; people and buses beside photographs; the hour around four in the morning, when one day ends and the next begins.

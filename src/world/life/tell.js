@@ -65,7 +65,7 @@ export class Tell {
   // ---- somebody who has gone out of sight
   async where(id, { day, T, half = [0, 0] }) {
     const L = this.live(id, T), at = (c, k) => [c.slot + half[k] * HALF, c.key]; if (L?.bus) return { bus: at(L.bus, 1) }; if (L?.slot >= 0) return { slot: L.slot }; if (L?.c) return { car: at(L.c, 0) }; const { D, B } = this; if (id >= FOREIGN) return null;
-    const run = B?.aboard(id, T), e = D?.trips.find(run ? e => e.way && e.r === run.r : e => !e.way && !e.done && D.holds(e, id)); if (e?.car) return e.way ? { bus: at(e.car, 1) } : { car: at(e.car, 0) }; if (e) { const q = D.spot(e, T); if (q) return { at: q }; }
+    const run = B?.aboard(id, T), e = run ? D?.trips.find(e => e.way && e.r === run.r) ?? D?.tracks.trips.find(e => e.r === run.r) : D?.trips.find(e => !e.way && !e.done && D.holds(e, id)); if (e?.car) return e.way ? { bus: at(e.car, 1) } : { car: at(e.car, 0) }; if (e) { const q = D.spot(e, T); if (q) return { at: q }; }
     const o = await this.known(id, day), q = o && stay(o.lines, o.me, T); if (!q) return null; if (q.away !== undefined) return { away: q.away || true, until: q.until }; if (q.in) { const p = q.in, name = p.home ? o.me.visitor && o.me.home.x !== undefined ? o.me.home.name : `${o.me.name}’s home` : p.name; return p.x === undefined ? null : p.open ? { at: [p.x, p.z], until: q.until, then: q.then } : { in: { ...place(p), name }, until: q.until, then: q.then }; }
     const a = q.from.door ?? [q.from.x, q.from.z], b = q.to.door ?? [q.to.x, q.to.z]; return a[0] === undefined || b[0] === undefined ? null : { at: [a[0] + (b[0] - a[0]) * q.way, a[1] + (b[1] - a[1]) * q.way] };
   }

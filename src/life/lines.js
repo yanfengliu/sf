@@ -6,6 +6,8 @@ export const TYPES = { // room: people a vehicle takes before nobody else gets i
   bart: { room: 1100, seats: 460, crew: 1, len: 180 }, train: { room: 900, seats: 560, crew: 3, len: 180 }, ferry: { room: 400, seats: 380, crew: 5, len: 42 },
 };
 const W = 'Woods Division', K = 'Kirkland Division', R = 'Presidio Division', F = 'Flynn Division', I = 'Islais Creek Division', G = 'Green Division', E = 'Muni Metro East', B = 'Cable Car Barn', C = 'Cameron Beach Yard';
+// What the operators of a yard are called.
+export const CALLED = { [W]: 'bus driver', [K]: 'bus driver', [R]: 'bus driver', [F]: 'bus driver', [I]: 'bus driver', [G]: 'light rail operator', [E]: 'light rail operator', [B]: 'cable car gripman', [C]: 'streetcar operator' };
 export const YARDS = [W, K, R, F, I, G, E, B, C]; // Potrero is closed for rebuilding since February 2026; its lines are spread over the others here, which is an assumption
 const T = { [W]: '7 9 15 18 23 25 27 29 44 48 54 55 57 58 66 90 91', [K]: '12 19 28 28R 43 30X FBUS', [R]: '1 1X 2 5 5R 6 22 24 30 31 33 45', [F]: '9R 14 14L 14R 38R 49 714', [I]: '8 8AX 8BX 38 KBUS NBUS TBUS LOWL NOWL', [G]: 'J K L M', [E]: 'N T', [B]: 'PH PM CA', [C]: 'F' };
 const SMALL = '35 36 37 39 52 56 67', LONG = new Set('5R 8 8AX 8BX 9R 14 14R 30 38 38R 49 714 KBUS NBUS TBUS'.split(' ')), RAIL = { J: 'metro', K: 'metro', L: 'metro', M: 'metro', N: 'metro', T: 'metro', F: 'historic', PH: 'cable', PM: 'cable', CA: 'cablelong' }, YARD = new Map(); for (const [y, l] of Object.entries(T)) for (const n of l.split(' ')) YARD.set(n, y); for (const n of SMALL.split(' ')) YARD.set(n, W);

@@ -32,7 +32,7 @@ export class Stream {
   lasts(it) { const w = this.way(it); return w ? Math.max(1, it.free + it.f.W.wl[it.i]) : 1; }
   way(it) {
     if (it.way !== undefined) return it.way; const s = this.nets.get(it.f.name), n = s?.net, { W, cf } = it.f, i = it.i, k = W.wk[i], ka = k >> 1 & 3, kb = k >> 3 & 3; if (!n) return null; const back = k >> 5 & 1, e = ka === END.border ? W.wa[i] >> 1 : ka === END.door ? n.de[W.wa[i]] : n.ae[W.wa[i]], u0 = ka === END.door ? n.dt[W.wa[i]] / 255 : ka === END.area ? n.as[W.wa[i]] / 255 : -1, u1 = kb === END.door ? n.dt[W.wb[i]] / 255 : kb === END.area ? n.as[W.wb[i]] / 255 : -1;
-    const way = e === NOWHERE ? null : n.read(e * 2 + back, u0, W.wc, cf[i], cf[i + 1], u1); it.free = way ? way.reduce((q, [a, b, c]) => q + n.time(a, b, c), 0) : 0; return it.way = way;
+    const way = e === NOWHERE ? null : n.follow(e, u0, back, W.wc, cf[i], cf[i + 1], kb === END.door ? n.de[W.wb[i]] : kb === END.area ? n.ae[W.wb[i]] : -1, u1); it.free = way ? way.reduce((q, [a, b, c]) => q + n.time(a, b, c), 0) : 0; return it.way = way;
   }
   key(it) { const { P, W, S } = it.f; return (it.walk ? P.id[W.ww[it.i]] * 2 : P.id[S.sw[it.i]] * 2 + 1) * 131072 + this.t0(it); }
   ids(it) { const { P, W, S, wf, sf } = it.f, o = []; if (it.walk) { o.push(W.ww[it.i]); for (let k = wf[it.i]; k < wf[it.i + 1]; k++) o.push(W.wq[k]); } else { o.push(S.sw[it.i]); for (let k = sf[it.i]; k < sf[it.i + 1]; k++) o.push(S.sq[k]); } return o; } // rows of the hour's people, the leader first
@@ -145,8 +145,14 @@ export class Stream {
   // Somebody's party has nothing more to do: on to the next item, or out of sight.
   next(g, p, t) {
     const lead = p.k === 0 || !g.who[0].party || g.who[0].party !== g, it = lead ? this.after(p.id, g.end - 5, Math.max(g.end, t) + (g.crosses ? 90 : LEAD + 2)) : null; if (it) { const b = this.begin(it, g.crosses && it.walk ? t : Math.max(t, Math.min(this.t0(it), t + LEAD)), g); if (b) { if (p.party === g) this.gone(p, t); else this.emit(b, this.T, this.T + LEAD); return; } }
-    if (this.rides?.waits(g, p, t)) return;
+    if (this.rides?.waits(g, p, t) || g.it.walk && this.lingers(g, p, t)) return;
     if (!lead && g.who[0].party === g && t < this.T + LEAD) { p.sent = Math.max(p.sent, t); if (t < g.until + 30) return; } this.gone(p, t);
+  }
+
+  // A walk has led to a place from which the next one sets out some minutes later, with nothing said about the time between: a bus that did not come or was full. They stand there until then.
+  lingers(g, p, t) {
+    const { W } = g.it.f, i = g.it.i; if ((W.wk[i] >> 3 & 3) !== END.area || p.x !== p.x) return false; const it = this.after(p.id, g.end - 5, t + 900); if (!it?.walk || it.f.name !== g.it.f.name || (it.f.W.wk[it.i] >> 1 & 3) !== END.area || it.f.W.wa[it.i] !== W.wb[i]) return false;
+    const until = this.t0(it); let w = g.segs[g.segs.length - 1]; if (!w?.bus) g.segs.push(w = { stand: true, bus: true, at: [], t1: until }); w.at[p.k] ??= { x: p.x, z: p.z, dir: p.dir ?? 0, move: moveOf(ROLE.wait, p.id, p.k) }; p.q = g.segs.length - 1; p.sent = Math.max(p.sent, t); this.take(p.x, p.z, t, until, g); g.until = Math.max(g.until, until); return true;
   }
 
   // ---- ways
