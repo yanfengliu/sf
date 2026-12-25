@@ -2,10 +2,10 @@
 import { paneOf } from '../interiors/sides.js';
 const GROUPS = 4;
 export const PARTS = 1 + GROUPS; // the house itself, then its groups
-// Sorts the triangles of a finished house: first the house, then the groups one after the other. -> { start, count }: where each piece lies in the index.
+// Sorts the triangles of a finished house: first the house, then the groups one after the other. -> { start, count }: where each piece lies in the index. The towers on it (from index g.own on) have no rooms, so their panes stay with the house.
 export function parted(g, angle) {
-  const c = Math.cos(angle), s = Math.sin(angle), I = g.idx, n = I.length / 3, side = new Uint8Array(n), count = new Uint32Array(PARTS), start = new Uint32Array(PARTS);
-  for (let t = 0; t < n; t++) count[side[t] = 1 + paneOf(g, I[t * 3], c, s)] += 3; for (let k = 1; k < PARTS; k++) start[k] = start[k - 1] + count[k - 1];
+  const c = Math.cos(angle), s = Math.sin(angle), I = g.idx, n = I.length / 3, own = (g.own ?? I.length) / 3, side = new Uint8Array(n), count = new Uint32Array(PARTS), start = new Uint32Array(PARTS);
+  for (let t = 0; t < n; t++) count[side[t] = t < own ? 1 + paneOf(g, I[t * 3], c, s) : 0] += 3; for (let k = 1; k < PARTS; k++) start[k] = start[k - 1] + count[k - 1];
   const at = start.slice(), out = new Uint32Array(I.length); for (let t = 0; t < n; t++) { const k = side[t], o = at[k]; out[o] = I[t * 3]; out[o + 1] = I[t * 3 + 1]; out[o + 2] = I[t * 3 + 2]; at[k] += 3; } g.idx = out; return { start, count };
 }
 // One ball for all pieces of a house.

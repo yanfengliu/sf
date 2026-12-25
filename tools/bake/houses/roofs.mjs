@@ -46,7 +46,8 @@ export function roofOf(r, G) {
 export function heightAt(q, r, u, v, anywhere = false) { if (!anywhere) { let c = false; const R = r.ring; for (let i = 0, j = R.length - 1; i < R.length; j = i++) if ((R[i][1] > v) !== (R[j][1] > v) && u < (R[j][0] - R[i][0]) * (v - R[i][1]) / (R[j][1] - R[i][1]) + R[i][0]) c = !c; if (!c) return null; } let i = 0, j = 0; while (i < q.us.length && u > q.us[i]) i++; while (j < q.vs.length && v > q.vs[j]) j++; const k = q.kinds[Math.max(0, q.cell[j * (q.us.length + 1) + i])]; let h = k.h ?? Math.min(...k.p.map(([a, b, c]) => a * u + b * v + c)); if (anywhere) return h; for (const [a, b, w, d, t] of q.up) if (Math.abs(u - a) < w / 2 && Math.abs(v - b) < d / 2) h += t; return r.y + h; }
 
 // What the file keeps of a roof.
-const r2 = v => Math.round(v * 100) / 100, entry = (r, G) => { const q = roofOf(r, G); return q && [q.us.map(r2), q.vs.map(r2), q.cell, q.kinds.map(k => k.h !== undefined ? r2(k.h) : k.p.map(p => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000, r2(p[2])])), q.up.map(u => u.map(r2)), q.par === null ? null : r2(q.par), r2(q.off), q.n, Math.round(r.a * 1e5) / 1e5, r.y]; };
+const r2 = v => Math.round(v * 100) / 100, entry = (r, G) => entryOf(roofOf(r, G), r);
+export const entryOf = (q, r) => { return q && [q.us.map(r2), q.vs.map(r2), q.cell, q.kinds.map(k => k.h !== undefined ? r2(k.h) : k.p.map(p => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000, r2(p[2])])), q.up.map(u => u.map(r2)), q.par === null ? null : r2(q.par), r2(q.off), q.n, Math.round(r.a * 1e5) / 1e5, r.y]; };
 
 // ---- the whole city
 if (!isMainThread && workerData?.roofs) {

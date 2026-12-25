@@ -84,6 +84,11 @@ export function bar(g, a, b, r, sides = 4, up = [0, 1, 0]) {
   const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1e-6, t = d.map(v => v / l); if (Math.abs(t[1]) > 0.9) up = [1, 0, 0]; let x = [t[1] * up[2] - t[2] * up[1], t[2] * up[0] - t[0] * up[2], t[0] * up[1] - t[1] * up[0]]; const xl = Math.hypot(...x); x = x.map(v => v / xl); const z = [t[1] * x[2] - t[2] * x[1], t[2] * x[0] - t[0] * x[2], t[0] * x[1] - t[1] * x[0]];
   const off = sides === 4 ? Math.PI / 4 : 0, R = sides === 4 ? r * Math.SQRT2 : r; for (let k = 0; k < sides; k++) { const a0 = off + k / sides * 2 * Math.PI, a1 = off + (k + 1) / sides * 2 * Math.PI, am = (a0 + a1) / 2, q = (p, an) => [p[0] + (x[0] * Math.cos(an) + z[0] * Math.sin(an)) * R, p[1] + (x[1] * Math.cos(an) + z[1] * Math.sin(an)) * R, p[2] + (x[2] * Math.cos(an) + z[2] * Math.sin(an)) * R], n = [0, 1, 2].map(i => x[i] * Math.cos(am) + z[i] * Math.sin(am)); g.quad(q(a, a0), q(a, a1), q(b, a1), q(b, a0), n, [[0, 0, 0, 0], [r, 0, 0, 0], [r, l, 0, 0], [0, l, 0, 0]]); }
 }
+// Several finished pieces as one.
+export function glue(list) {
+  let v = 0, n = 0; for (const p of list) { v += p.pos.length / 3; n += p.idx.length; } const o = { pos: new Float32Array(v * 3), nor: new Int8Array(v * 4), col: new Uint8Array(v * 4), uv: new Int16Array(v * 4), sd: new Uint8Array(v * 4), idx: new Uint32Array(n) }; v = n = 0;
+  for (const p of list) { o.pos.set(p.pos, v * 3); for (const k of ['nor', 'col', 'uv', 'sd']) o[k].set(p[k], v * 4); for (let i = 0; i < p.idx.length; i++) o.idx[n + i] = p.idx[i] + v; v += p.pos.length / 3; n += p.idx.length; } return o;
+}
 export const rng = seed => { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const inPoly = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };

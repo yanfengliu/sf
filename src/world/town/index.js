@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ACROSS, CELL, SECTIONS, centre, join, part, recordOf, sampler } from './record.js';
+import { ACROSS, CELL, SECTIONS, centre, join, part, recordOf, sampler, towersAt } from './record.js';
 import { town, townMaterial } from './material.js';
 import { houseMaterial } from '../buildings/material.js';
 import { Tiles, Pages, dataTexture, release, spend } from '../../engine/batch.js';
@@ -8,6 +8,7 @@ import { unpack } from '../pack.js';
 import { shopTable } from '../buildings/shops.js';
 import { Away, balls } from '../buildings/parted.js';
 import { doors } from '../buildings/swing.js';
+import { towersOf } from '../buildings/towers.js';
 
 // The rest of San Francisco: 150,000 houses. From afar each is a handful of walls with its front drawn by the shader; around the camera whole blocks are built in full by a few workers,
 // with the same generator as the detailed streets, and the nearest houses down to their door handles.
@@ -21,8 +22,8 @@ export class Town {
   // grid: heights of the ground.
   async build(engine, grid) {
     this.engine = engine; this.ground = sampler(grid); marker().then(f => { this.mark = f; }); const names = shopTable(unpack).then(t => { this.shops = t.city; this.strings = t.strings; }), parts = await Promise.all(this.workers.map(w => w.first)); await names; const T = this.T = join(parts.map(p => p.T)), runs = this.runs = parts.flatMap(p => p.runs); parts.flatMap(p => p.cells).forEach((k, r) => { if (!this.at.has(k)) this.at.set(k, []); this.at.get(k).push(r); });
-    let nq = 0, ni = 0; for (const p of parts) { nq += p.quads.length / 4; ni += p.idx.length; } const Q = new Uint32Array(4096 * Math.ceil(nq / 4096) * 4), H = new Uint32Array(5120 * Math.ceil(T.n / 1024) * 4), I = new Uint32Array(ni), start = new Uint32Array(runs.length), count = new Uint32Array(runs.length), ball = this.ball = new Float32Array(runs.length * 4); let q = 0, i = 0, r = 0, h = 0;
-    for (const p of parts) { Q.set(p.quads, q * 4); H.set(p.homes, h); h += p.homes.length; const v = q * 4; for (let j = 0; j < p.idx.length; j++) I[i + j] = p.idx[j] + v; for (let j = 0; j < p.start.length; j++) { start[r + j] = p.start[j] + i; count[r + j] = p.count[j]; } ball.set(p.ball, r * 4); q += p.quads.length / 4; i += p.idx.length; r += p.start.length; }
+    let nq = 0, ni = 0; for (const p of parts) { nq += p.quads.length / 4; ni += p.idx.length; } const Q = new Uint32Array(4096 * Math.ceil(nq / 4096) * 4), H = new Uint32Array(5120 * Math.ceil((T.n + (T.tow?.n ?? 0)) / 1024) * 4) /* 20 words for every house, then for every tower */, I = new Uint32Array(ni), start = new Uint32Array(runs.length), count = new Uint32Array(runs.length), ball = this.ball = new Float32Array(runs.length * 4); let q = 0, i = 0, r = 0, h = 0;
+    for (const p of parts) { Q.set(p.quads, q * 4); const own = p.T.n * 20; H.set(p.homes.subarray(0, own), h); h += own; if (p.T.tow) H.set(p.homes.subarray(own), p.T.tow.first * 20); const v = q * 4; for (let j = 0; j < p.idx.length; j++) I[i + j] = p.idx[j] + v; for (let j = 0; j < p.start.length; j++) { start[r + j] = p.start[j] + i; count[r + j] = p.count[j]; } ball.set(p.ball, r * 4); q += p.quads.length / 4; i += p.idx.length; r += p.start.length; }
     const tex = (a, w) => spend(dataTexture(a, w, a.length / 4 / w, THREE.RGBAIntegerFormat, THREE.UnsignedIntType, 'RGBA32UI')); town.tQuad.value = tex(Q, 4096); town.tHome.value = tex(H, 5120);
     const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(I, 1)); this.show = new Uint8Array(runs.length).fill(1); this.far = new Tiles(this.engine, townMaterial(), { geo: g, start, count }, ball, { show: this.show, name: 'town', blend: true }); release(g); this.pages = new Pages(this.engine, houseMaterial(this.engine), LAYOUT, { verts: 1 << 19, slots: 4096, name: 'town-near' }); for (let k = 0; k < 3; k++) this.pages.page(); /* room set aside now, so that the first walk does not stall */ this.pieces = nq; this.triangles = ni / 3;
     for (const w of this.workers) { w.first = null; w.onerror = e => console.error('town worker', e.message); w.onmessage = ({ data }) => { if (data.trouble) { console.error('[houses]', data.trouble); return; } w.jobs--; this.ready.push(data); }; } return this;
@@ -53,7 +54,7 @@ export class Town {
   plain(q, j) { if (this.busy(q, j)) return; const h = q.near.get(j); if (h) { this.pages.drop(h); q.near.delete(j); doors.gone('t' + q.house[j]); this.pages.show(q.h, j, true); } q.lod[j] = 2; }
   // For the rooms behind the windows (../interiors/): dissolves the painted panes on side k (../interiors/sides.js) of house i away, or back. Answers false if the house does not stand in full yet.
   panes(i, k, away) { let a = 0, b = this.runs.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (this.runs[m][0] <= i) a = m; else b = m - 1; } return this.away.turn(this.pages, this.held.get(a)?.near.get(i - this.runs[a][0]), i, k, away); }
-  ballOf(i) { const T = this.T, [X, Z] = centre(T, i); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let s = T.start[i]; s < T.start[i + 1]; s++) { const x = T.p[s * 2] / 50, z = T.p[s * 2 + 1] / 50; a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } for (const q of this.strings?.get(i) ?? []) { a = Math.min(a, q.b[0]); b = Math.min(b, q.b[2]); c = Math.max(c, q.b[0]); d = Math.max(d, q.b[2]); } /* lanterns over the street */ const y0 = T.y[i * 3 + 2] / 50, y1 = T.y[i * 3 + 1] / 50; return [X + (a + c) / 2, (y0 + y1) / 2, Z + (b + d) / 2, Math.hypot(c - a, d - b, y1 - y0 + 6) / 2 + 1]; }
+  ballOf(i) { const T = this.T, [X, Z] = centre(T, i); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let s = T.start[i]; s < T.start[i + 1]; s++) { const x = T.p[s * 2] / 50, z = T.p[s * 2 + 1] / 50; a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } for (const q of this.strings?.get(i) ?? []) { a = Math.min(a, q.b[0]); b = Math.min(b, q.b[2]); c = Math.max(c, q.b[0]); d = Math.max(d, q.b[2]); } /* lanterns over the street */ const y0 = T.y[i * 3 + 2] / 50; let y1 = T.y[i * 3 + 1] / 50; for (let [k, e] = towersAt(T.tow, i); k < e; k++) y1 = Math.max(y1, y0 + T.tow.top[k] / 25); return [X + (a + c) / 2, (y0 + y1) / 2, Z + (b + d) / 2, Math.hypot(c - a, d - b, y1 - y0 + 6) / 2 + 1]; }
   // Every frame. At most one block, or a few houses, are sent to the graphics card at a time.
   update(eye, zoom = 1) { this.zoom = zoom; this.fetch(eye, 24000); if ((this.tick = (this.tick || 0) + 1) % 6 === 0) this.plan(eye, this.K * 2 + 2); }
   // Takes finished pieces in the order in which they came, up to so many vertices.
@@ -64,10 +65,13 @@ export class Town {
   async settle(eye, zoom = 1) { this.zoom = zoom; for (let n = 0; n < 8; n++) { this.engine.finish(); this.plan(eye, 1e9); if (!this.asked.size && !this.ready.length) return; while (this.asked.size || this.ready.length) { this.engine.finish(); this.fetch(eye, 1e12); if (this.asked.size) await new Promise(r => setTimeout(r, 4)); } } this.engine.finish(); }
 
   // ---- walls to bump into and names to show
-  // Outlines touching a square of the map.
+  // Outlines touching a square of the map, those of towers before that of the house they stand on.
   outlines(x, z, w) {
-    const T = this.T, out = [], m = 90, c = v => Math.floor(v / CELL); for (let b = c(z - m - T.z0); b <= c(z + w + m - T.z0); b++) for (let a = c(x - m - T.x0); a <= c(x + w + m - T.x0); a++) for (const r of (a >= 0 && a < ACROSS && this.at.get(b * ACROSS + a)) || []) for (let i = this.runs[r][0]; i < this.runs[r][1]; i++) { const o = this.shape(i); if (o.b[0] < x + w + 1 && o.b[2] > x - 1 && o.b[1] < z + w + 1 && o.b[3] > z - 1) out.push(o); } return out;
+    const T = this.T, out = [], m = 90, c = v => Math.floor(v / CELL); for (let b = c(z - m - T.z0); b <= c(z + w + m - T.z0); b++) for (let a = c(x - m - T.x0); a <= c(x + w + m - T.x0); a++) for (const r of (a >= 0 && a < ACROSS && this.at.get(b * ACROSS + a)) || []) for (let i = this.runs[r][0]; i < this.runs[r][1]; i++) { const o = this.shape(i); for (const q of [...o.towers, o]) if (q.b[0] < x + w + 1 && q.b[2] > x - 1 && q.b[1] < z + w + 1 && q.b[3] > z - 1) out.push(q); } return out;
   }
-  shape(i) { let o = this.shapes.get(i); if (o) return o; const T = this.T, [X, Z] = centre(T, i), p = [], b = [1e9, 1e9, -1e9, -1e9]; for (let s = T.start[i]; s < T.start[i + 1]; s++) { const x = X + T.p[s * 2] / 50, z = Z + T.p[s * 2 + 1] / 50; p.push([x, z]); b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z); } this.shapes.set(i, o = { p, b, top: T.y[i * 3 + 1] / 50, town: i }); return o; }
-  record(i) { const r = recordOf(this.T, i, this.ground), A = this.names, s = this.shops?.get(i); if (s) r.shops = s; const l = this.strings?.get(i); if (l) r.strings = l; this.mark?.(r); r.name ??= A?.data.no.array[i] ? `${A.data.no.array[i]} ${A.names[A.data.st.array[i]]}` : ''; return r; } // names: addresses.bin, which arrives last
+  shape(i) {
+    let o = this.shapes.get(i); if (o) return o; const T = this.T, W = T.tow, plan = (t, j, top) => { const [X, Z] = [T.x0 + t.o[j * 2] / 4, T.z0 + t.o[j * 2 + 1] / 4], p = [], b = [1e9, 1e9, -1e9, -1e9]; for (let s = t.start[j]; s < t.start[j + 1]; s++) { const x = X + t.p[s * 2] / 50, z = Z + t.p[s * 2 + 1] / 50; p.push([x, z]); b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z); } return { p, b, top, town: i }; };
+    o = plan(T, i, T.y[i * 3 + 1] / 50); o.towers = []; for (let [k, e] = towersAt(W, i); k < e; k++) o.towers.unshift(plan(W, k, T.y[i * 3 + 2] / 50 + W.top[k] / 25)); this.shapes.set(i, o); return o;
+  }
+  record(i) { const r = recordOf(this.T, i, this.ground), A = this.names, s = this.shops?.get(i); if (s) r.shops = s; const l = this.strings?.get(i); if (l) r.strings = l; this.mark?.(r); if (towersOf(r).length) r.h = r.tall; /* whoever points at it means the whole building */ r.name ??= A?.data.no.array[i] ? `${A.data.no.array[i]} ${A.names[A.data.st.array[i]]}` : ''; return r; } // names: addresses.bin, which arrives last
 }

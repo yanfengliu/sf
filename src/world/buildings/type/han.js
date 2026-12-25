@@ -5,4 +5,4 @@ export const HAN = {
   kongchowtemple: '岡州古廟', chineseconsolidatedbenevolentassociation: '中華總會館', chinatownstation: '郵局', unitedstatespostoffice: '郵局', dragongate: '天下為公', chineseculturecenter: '中華文化中心', chinesehistoricalsocietyofamerica: '美國華人歷史學會',
 };
 // Everything written in Chinese or Japanese on fronts without a known name, so that the lettering sheet holds the characters: see type/faces.js.
-export const EXTRA = '營業中開門大減價歡迎光臨新鮮每日出爐批發零售專業';
+export const EXTRA = '營業中開門大減價歡迎光臨新鮮每日出爐批發零售專業北醫療香港誠信儲蓄永洛旅寓招租利口福';

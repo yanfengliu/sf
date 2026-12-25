@@ -3,6 +3,7 @@ import { MAT, clamp, rng } from './geo.js';
 import { shade } from './parts.js';
 import { chinatown } from './china.js';
 import { quarter } from './shops.js';
+import { aloft } from './towers.js';
 import { ACCENTS, DOORS as FRONTDOORS, PAINTS, TILES, TYPES, WHITES as OFFWHITES, paintAt } from './types.js';
 
 const hex = s => [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16));
@@ -17,8 +18,9 @@ const PAINT = { // body colours by era, in the proportions seen across Telegraph
 const WHITES = ['F3F0E7', 'EFE9DA', 'F6F4EE', 'EAE3D2', 'E6E2D8'], SASH = ['F1EEE5', 'F1EEE5', 'EDE6D5', '2E3230', '3B2F28', '4A5250', '26302C', '5B2E26'], ACCENT = ['2F6F68', '8E3A2C', '39505E', '6B2F2A', '2F4F3C', '7A5A3A', '4A4F5C', '96513A', '3E3A36'], DOORS = ['3A2A20', '5A3A25', '7A5233', '26302E', '6B1F1C', '1F2C3A', 'E8E2D4', '2A2A2A', '8A6A44'];
 
 export function styleOf(r) {
+  if (r.base) return aloft(styleOf(r.base)); // a tower on a house
   if (r.type !== undefined && !r.o2?.kind) return typed(r, r.o2 || {});
-  const R = rng(r.seed * 7919 + 13), o = r.o2 || {}, year = o.year || r.year || (r.area > 420 ? 1927 : [1908, 1912, 1924, 1937, 1955][Math.floor(R() * 5)]), big = r.area > 430 || r.un >= 9 || r.h > 17.5;
+  const R = rng(r.seed * 7919 + 13), o = r.o2 || {}, year = o.year || r.year || (r.area > 420 ? 1927 : [1908, 1912, 1924, 1937, 1955][Math.floor(R() * 5)]), big = r.area > 430 || r.un >= 9 || (r.tall ?? r.h) > 17.5;
   let kind = o.kind || (big ? (year < 1945 ? 'apartment' : year < 1985 ? 'slab' : 'modern') : year < 1922 ? 'edwardian' : year < 1945 ? 'marina' : year < 1983 ? 'mid' : 'modern'); if (!o.kind && kind === 'edwardian' && R() < 0.16) kind = 'marina';
   const st = { kind, year, big, R, seed: r.seed }, white = hex(pick(R, WHITES)); const old = kind === 'edwardian', pal = old ? PAINT.old : kind === 'marina' || kind === 'apartment' ? PAINT.marina : kind === 'modern' ? PAINT.modern : PAINT.mid;
   st.wallCol = o.wall ? hex(o.wall) : shade(hex(pick(R, pal)), 0.94 + R() * 0.08); st.trimCol = o.trim ? hex(o.trim) : R() < 0.78 ? white : shade(st.wallCol, 0.8 + R() * 0.12); st.sash = o.sash ? hex(o.sash) : hex(pick(R, SASH));
@@ -66,7 +68,7 @@ function typed(r, o) {
   t.make({ st, W, R, one, own, red, hex: some, dim: k => shade(st.wallCol, k), y: year, year, r, wide: wideOf(r), yard: st.yard }); if (quarter(r.o[0], r.o[1]) === 'china') chinatown(st, r);
   if (st.upper) { st.baseMat ??= st.wallMat; st.baseCol ??= st.wallCol; st.sideMat ??= st.wallMat; st.sideCol ??= shade(st.wallCol, 0.97); st.wallMat = st.upper.mat; st.board = st.upper.board; st.wallCol = st.upper.col; } st.trimCol ??= some(OFFWHITES); st.sash ??= st.trimCol; st.accent ??= some(ACCENTS); st.tileCol ??= some(TILES); st.doorCol = R() < 0.18 ? st.accent : some(FRONTDOORS); st.doorKind = Math.floor(R() * 4); st.stepCol = one([[188, 182, 170], [150, 98, 78], [172, 168, 160], [134, 84, 70], [196, 190, 178]]);
   st.garCol ??= shade(st.trimCol, 0.94); st.garKind = Math.floor(R() * 5); st.baseMat ??= st.wallMat; st.baseCol ??= st.baseMat === st.wallMat || R() < 0.6 ? st.wallCol : shade(st.wallCol, 0.88); st.porchCol = shade(st.wallCol, 1.02); st.railCol = R() < 0.72 ? [32, 33, 35] : shade(st.trimCol, 0.95);
-  st.sideMat ??= st.kind === 'edwardian' ? (R() < 0.78 ? MAT.SIDING : MAT.STUCCO) : st.wallMat === MAT.WOOD || st.wallMat === MAT.BRICK ? MAT.STUCCO : st.wallMat; if (!st.sideCol) { const own = R() < 0.66, other = own ? null : shade(some(SIDES), 0.95); st.sideCol = own || r.h > 22 && st.sideMat === st.wallMat ? shade(st.wallCol, 0.97) : other; }
+  st.sideMat ??= st.kind === 'edwardian' ? (R() < 0.78 ? MAT.SIDING : MAT.STUCCO) : st.wallMat === MAT.WOOD || st.wallMat === MAT.BRICK ? MAT.STUCCO : st.wallMat; if (!st.sideCol) { const own = R() < 0.66, other = own ? null : shade(some(SIDES), 0.95); st.sideCol = own || (r.tall ?? r.h) > 22 && st.sideMat === st.wallMat ? shade(st.wallCol, 0.97) : other; }
   if (o.trim) st.trimCol = hex(o.trim); W.trimCol = st.trimCol; override(st, W, o); if (o.wall) st.wallCol = hex(o.wall); if (o.side) st.sideCol = hex(o.side); if (o.door) st.doorCol = hex(o.door); if (o.sash) W.sashCol = st.sash = hex(o.sash); if (o.trim) W.trimCol = st.trimCol = hex(o.trim); if (o.sideMat !== undefined) st.sideMat = o.sideMat;
   W.revealCol ??= (W.revealMat ?? MAT.TRIM) === MAT.TRIM ? st.trimCol : st.wallCol; return st;
 }

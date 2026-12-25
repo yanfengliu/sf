@@ -3,12 +3,15 @@
 //   node tools/bake/houses/first.mjs          after ../buildings.mjs, and again after types.mjs and tones.mjs, which read what it writes; then ../shops.mjs
 // Houses modelled or described by hand (o2) keep their looks, and so do the roofs of the first blocks, which were measured ten centimetres fine.
 import fs from 'node:fs'; import path from 'node:path';
-import { WORK } from '../../data/lib.mjs'; import { OUT } from '../../build/geo.mjs'; import { pack, unpack } from '../pack.mjs'; import { openScan, roofOf as scanned } from './roofs.mjs'; import { wellsOf } from './wells.mjs';
+import { WORK } from '../../data/lib.mjs'; import { OUT, lidar } from '../../build/geo.mjs'; import { pack, unpack } from '../pack.mjs'; import { footLines } from './foot.mjs'; import { openScan, roofOf as scanned } from './roofs.mjs'; import { wellsOf } from './wells.mjs';
 import { crown, fallOf, sampler } from '../../../src/world/town/record.js'; import { roofOf, sink } from '../../../src/world/buildings/levels.js'; import { TYPES } from '../../../src/world/buildings/types.js';
 const FILE = path.join(OUT, 'buildings.bin'), list = (await unpack(fs.readFileSync(FILE)))[0].list, own = f => { const p = path.join(WORK, 'houses', f); return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p)) : {}; }, KINDS = own('types.json'), TONES = own('tones.json'), WALLS = own('walls.json');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r2 = v => Math.round(v * 100) / 100, light = (a, b, c) => 0.2126 * (a / 255) ** 2.2 + 0.7152 * (b / 255) ** 2.2 + 0.0722 * (c / 255) ** 2.2, inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 const l = (await unpack(fs.readFileSync(path.join(OUT, 'land.bin')))).find(q => q.data.city), ground = sampler({ x0: l.x0, z0: l.z0, res: l.res, W: l.W, H: l.H, k: l.k, b: l.b, a: l.data.city.array });
-const say = { roofs: 0, wells: 0, kept: 0, kinds: 0, tones: 0, walls: 0, party: 0 };
+const say = { feet: 0, roofs: 0, wells: 0, kept: 0, kinds: 0, tones: 0, walls: 0, party: 0 };
+
+// ---- The ground along the walls, where the straight line from corner to corner will not do. Houses built by hand know their own.
+{ const J = lidar('J3', 'ground.f32'); for (const r of list) { if (r.gone || r.o2?.traced) continue; footLines(r, J).forEach((g, i) => { delete r.e[i].g; if (g) { r.e[i].g = g; say.feet++; } }); } }
 
 // ---- Roofs
 { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const { o } of list) { x0 = Math.min(x0, o[0]); z0 = Math.min(z0, o[1]); x1 = Math.max(x1, o[0]); z1 = Math.max(z1, o[1]); } const G = openScan([x0 - 60, z0 - 60, x1 + 60, z1 + 60]);

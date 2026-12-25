@@ -1,0 +1,9 @@
+// What stands on a house with an outline of its own: the round tower on its square base, the slab that is turned against the street. tools/bake/houses/towers.mjs finds them in the laser scan.
+// r.towers: [{ o, a, ring, plan, area, us, vs, cell, roof, up, top, h, e, g }], a record like that of a house but in the axes of the tower, heights over the foot of the house. plan: its outline in the axes of the house; g: how high the roof it stands on lies at each of its corners; e: its walls, those that stand against a neighbour are blind up to that one's roof.
+// Everything else a tower shares with the house below it, which may have been changed since by a region (../regions.js), so ask here when it is drawn. The tower's record knows that house as base, and is the nth on it.
+import { inPoly } from './geo.js';
+export const towersOf = r => !r.towers || r.gone || r.o2?.traced ? [] : r.towers.map((t, k) => ({ id: r.id, no: 0, st: '', year: r.year, fl: r.fl, un: r.un, use: r.use, hero: 0, seed: r.seed, rc: r.rc, rd: r.rd, wall: r.wall, style: r.style, type: r.type, yard: 0, mood: r.mood, ...t, y: r.y, base: r, nth: k + 1, o2: { ...r.o2, shop: 0 } }));
+// Does a point of the plan of a house lie under one of its towers?
+export const under = (r, u, v) => !!r.towers?.some(t => inPoly(t.plan, u, v));
+// The way a tower is dressed: like its house, without what belongs to the street, which are doors, shops, bays, gables, fire escapes and a base of stone. st: the style of the house, changed in place.
+export const aloft = st => Object.assign(st, { escape: false, gallery: null, brow: null, pent: st.pent?.part ? null : st.pent, lamps: null, sign: null, chim: null, crest: null, gable: null, bay: null, half: null, big: null, loggia: null, bays: 0, pergola: null, baseMat: st.wallMat, baseCol: st.wallCol, ...(st.tiers ? { tiers: { ...st.tiers, base: 0 } } : {}) });
