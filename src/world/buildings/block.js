@@ -4,8 +4,9 @@
 import { Kit, MAT, clamp, shade } from './kit.js';
 import { hyde } from './hyde.js';
 import { ladies } from './ladies.js';
+import { civic } from './health.js';
 
-const T = { ...hyde, ...ladies };
+const T = { ...hyde, ...ladies, ...civic };
 export const traced = (name, r, lod) => (typeof name === 'function' ? name : T[name])(r, lod); // a function: from regions/<region>/houses.js
 
 // 1033 Lombard: salmon stucco, a tiled eave over three arched windows, a bay with its own tiled hat, a timber terrace on the roof.

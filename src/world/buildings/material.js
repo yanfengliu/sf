@@ -181,7 +181,7 @@ void main() {
     if (tile && kind > 7) { c = kind == 8 ? mix(vec3(0.50, 0.49, 0.45), vec3(0.035), mix(0.14, step(0.86, id), near)) : kind == 9 ? mix(vec3(0.46, 0.45, 0.41), vec3(0.03), mix(0.5, mod(i.x + i.y, 2.0), near)) : kind == 10 ? vec3(0.27, 0.10, 0.055) * (0.8 + 0.4 * id) : mix(vec3(0.24, 0.27, 0.25), c, mix(0.5, id, near)); rough = 0.5; }
     if (tile && kind != 4 && kind < 8) { c *= mix(1.0, 0.82 + 0.34 * id, near); pk = 0.35 * fine; tl += (vec2(h1(id * 9.0), h1(id * 17.0)) - 0.5) * 0.025 * near; }
     c = mix(joint, c, body) * (tile && N.y > 0.5 ? 0.8 + 0.25 * n2 : 1.0); }
-  if (m == CONCRETE) c *= 1.0 - 0.30 * ln(mod(p.y + 0.4, 2.72), 0.0, 0.014, px.y);
+  if (m == CONCRETE) { vec2 P = vS.zw * 0.025; bool own = vS.w > 0.5; float y = own ? h.x : p.y + 0.4, H = own ? P.y : 2.72; c *= 1.0 - (own ? 0.42 : 0.30) * max(ln(mod(y + 0.1, H), 0.1, own ? 0.022 : 0.007, px.y) * step(0.05, own ? h.x : 1.0), own && vS.z > 0.5 ? ln(mod(p.x + 0.1, P.x), 0.1, 0.018, px.x) * step(0.05, p.x) : 0.0); } // joints of the formwork; vS.z, vS.w: their distances along the wall and above its foot in 1/40 m
   if (m == TRIM) c *= 1.0 - 0.16 * sat(N.y) * n2;
   if (m == SIGN) { c *= 1.0 - 0.10 * smoothstep(0.55, 0.9, n2); aux = vS.y / 255.0 * uNight * ${LAMP_SIGN}; c = mix(c, stained(c), sat(vS.y * 0.02) * uNight); if (vS.z > 0.5 && vS.z < 1.5) { L = ${SURF.STUCCO}; scl = 1.0; rough = 0.8; aux *= vAo * vAo; c *= mix(vec3(1.0), vec3(1.22, 0.76, 0.39), uNight * step(0.5, vS.y)); } // plaster under a warm lamp, dimmer where it sees less of it
 #ifndef LITE
