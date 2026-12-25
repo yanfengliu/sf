@@ -28,7 +28,9 @@ const facts = lot => {
   const units = m.recs.length > 1 ? m.recs.length : pick('number_of_units'), loc = (m.recs[0]?.property_location || '').trim(), no = m.no || +(loc.slice(5, 9)) || +loc.slice(0, 4) || 0;
   return { year: pick('year_property_built'), stories: pick('number_of_stories'), units: Math.max(1, units), use: m.recs[0]?.use_code || '', con: m.recs[0]?.construction_type || '', no, street: m.street || '' };
 };
-const roadSeg = new Segments(12); for (const r of S.roads) if (r.name) roadSeg.line(r.p, false, r.name.toUpperCase().replace(/ (STREET|AVENUE|TERRACE|PLACE|LANE|ALLEY|COURT|WAY)$/, ''));
+const bare = s => s.toUpperCase().replace(/ (STREET|AVENUE|TERRACE|PLACE|LANE|ALLEY|COURT|WAY)$/, ''), roadSeg = new Segments(12), laneSeg = new Segments(12); for (const r of S.roads) if (r.name) roadSeg.line(r.p, false, bare(r.name)); for (const w of S.osm.ways) if (w.t?.name && /^(residential|service|living_street|pedestrian|footway|path|steps)$/.test(w.t.highway || '')) laneSeg.line(w.p, false, bare(w.t.name));
+// Rooms, residents and colours are kept by the number of a house, so a better measured ground must not move the numbers: sheds that it brings in come last, and a garage dug into the slope stays, although little of it rises above the ground behind. Places as in rec.o.
+const LATE = [[-46, 333], [237, 266]], DUG = [[382, 290]], among = (l, c) => l.some(q => dist(q, c) < 4);
 
 // ---- outlines
 const all = [], move = mover(); for (const f of footprints()) { const r = move(f.rings), b = bbox(r[0]), c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; if (!inBox(EXT, c[0], c[1])) continue; const A = Math.abs(area2(r[0])) / 2; if (A < 9) continue; all.push({ ...f, rings: r, box: b, area: A, hero: inBox(HERO, b[0], b[1]) && inBox(HERO, b[2], b[3]) }); }
@@ -63,16 +65,17 @@ function roofLook(rec, ring, toW) {
 }
 const photo = (x, z) => { const i = clamp(Math.floor((x - EXT[0]) / (EXT[2] - EXT[0]) * nw), 0, nw - 1), j = clamp(Math.floor((z - EXT[1]) / (EXT[3] - EXT[1]) * nh), 0, nh - 1), o = (j * nw + i) * 3; return [naip.data[o], naip.data[o + 1], naip.data[o + 2]]; };
 
-// ---- garages: walk from each driveway cut straight into the block until a house is met
+// ---- garages: walk from each driveway cut straight into the block until a house is met. A long cut serves two or three doors side by side
 const GONE = new Set([...FOOTPRINT_IDS, ...REPLACED]); // drawn by the waterfront and landmark models instead
 const garages = new Map(), addGarage = (x, z, nx, nz, w, reach) => { for (let d = 0.6; d < reach; d += 0.25) { const i = houseAt(x + nx * d, z + nz * d, -1); if (i >= 0) { if (!garages.has(i)) garages.set(i, []); garages.get(i).push({ x: x + nx * (d - 0.2), z: z + nz * (d - 0.2), w }); return true; } } return false; };
-for (const c of streets.curbs) if (c.hero) { const n = c.flag.length; for (let i = 0; i < n; i++) if (c.flag[i] === 'd' && c.flag[(i + n - 1) % n] !== 'd') { let k = 0; while (c.flag[(i + k) % n] === 'd' && k < n) k++; const m = c.p[(i + (k >> 1)) % n]; addGarage(m[0], m[2], m[3], m[4], k * c.ds, 13); } }
+for (const c of streets.curbs) if (c.hero) { const n = c.flag.length; for (let i = 0; i < n; i++) if (c.flag[i] === 'd' && c.flag[(i + n - 1) % n] !== 'd') { let k = 0; while (c.flag[(i + k) % n] === 'd' && k < n) k++; const parts = k * c.ds > 5.9 ? Math.round(k * c.ds / 4) : 1, w = k * c.ds / parts; for (let q = 0; q < parts; q++) { const m = c.p[(i + Math.floor(k * (q + 0.5) / parts)) % n]; addGarage(m[0], m[2], m[3], m[4], w, 16); } } }
 for (const d of L.X?.drives || []) { const e = d.edge, m = d.back[d.back.length >> 1]; if (!e?.length) continue; const c = e[e.length >> 1], l = dist(c, m) || 1; addGarage(m[0], m[1], (m[0] - c[0]) / l, (m[1] - c[1]) / l, 3.2, 6); }
 
 // ---- records
-const out = [], stats = {}; let bays = 0;
-for (let id = 0; id < all.length; id++) {
-  const f = all[id], c = [(f.box[0] + f.box[2]) / 2, (f.box[1] + f.box[3]) / 2]; // main direction
+const out = [], stats = {}; let bays = 0, lanes = 0;
+const mid = f => [(f.box[0] + f.box[2]) / 2, (f.box[1] + f.box[3]) / 2], late = i => all[i].area < 60 && among(LATE, mid(all[i])) ? 1 : 0;
+for (const id of all.map((_, i) => i).sort((a, b) => late(a) - late(b) || a - b)) {
+  const f = all[id], c = mid(f); // main direction
   let sx = 0, sy = 0; for (let i = 0; i < f.rings[0].length; i++) { const a = f.rings[0][i], b = f.rings[0][(i + 1) % f.rings[0].length], l = dist(a, b), t = Math.atan2(-(b[1] - a[1]), b[0] - a[0]) * 4; sx += Math.cos(t) * l * l; sy += Math.sin(t) * l * l; }
   let ang = Math.atan2(sy, sx) / 4; for (const k of [-2, -1, 0, 1, 2]) if (Math.abs(ang + k * Math.PI / 2 - GRID) <= Math.PI / 4 + 1e-6) { ang += k * Math.PI / 2; break; } if (Math.abs(ang - GRID) < 0.045) ang = GRID;
   const cs = Math.cos(ang), sn = Math.sin(ang), toL = p => [(p[0] - c[0]) * cs - (p[1] - c[1]) * sn, (p[0] - c[0]) * sn + (p[1] - c[1]) * cs], toW = (u, v) => [c[0] + u * cs + v * sn, c[1] - u * sn + v * cs];
@@ -90,10 +93,12 @@ for (let id = 0; id < all.length; id++) {
     if (party / s >= 0.5) { e.k = 'p'; const o = nbh[nbh.length >> 1]; e.nb = o; } else if (front / s >= 0.5) { e.k = 'f'; e.d = dsum / front; e.st = Object.entries(names).sort((x, y) => y[1] - x[1])[0]?.[0] || ''; } else if ((far + party) / s >= 0.5) e.k = 'a'; else e.k = 'o';
     E.push(e);
   }
+  // No street side at all: the house stands on a path, a stair or a lane that the ground does not show as a street (Macondray Lane, Havens Street). The walls that look at such a line are its front, those on the line its address names before others.
+  if (!E.some(e => e.k === 'f')) { const seen = []; E.forEach((e, i) => { if (e.k === 'p' || e.l < 1.9) return; const a = ring[i], b = ring[(i + 1) % n], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], nu = (b[1] - a[1]) / e.l, nv = -(b[0] - a[0]) / e.l; for (let d = 0.5; d < 20; d += 0.5) { const [x, z] = toW(m[0] + nu * d, m[1] + nv * d); if (houseAt(x, z, id) >= 0) break; const st = laneSeg.near(x, z, 0.9)?.tag; if (st) { seen.push({ i, d, st }); break; } } }); const own = seen.filter(q => q.st === F.street), l = own.length ? own : seen, m = Math.min(...l.map(q => q.d)); for (const q of l) if (q.d < m + 5) { E[q.i] = { ...E[q.i], k: 'f', d: q.d, st: q.st }; lanes++; } }
   // short pieces between front pieces belong to the front (sides of bays)
   for (let r = 0; r < 2; r++) for (let i = 0; i < n; i++) if (E[i].k !== 'f' && E[i].k !== 'p' && E[i].l < 1.9) { const a = E[(i + n - 1) % n], b = E[(i + 1) % n]; if (a.k === 'f' && b.k === 'f' && a.st === b.st) { E[i] = { ...E[i], k: 'f', d: Math.min(a.d, b.d), st: a.st }; } }
   const rf = f.hero ? roofs(rings, toW) : null, hs = ring.map(p => { const q = [0, 1, 2, 3].map(k => gnd(p[0] + [0.5, -0.5, 0, 0][k], p[1] + [0, 0, 0.5, -0.5][k])); return Math.min(...q); }), y0 = Math.min(...hs), main = rf ? rf.main : y0 + clamp(f.h, 3, 80);
-  if (main - Math.max(...hs) < 1.9 && f.area < 60) continue; if (rf && !(main > 0)) continue;
+  if (main - Math.max(...hs) < 1.9 && f.area < 60 && !among(DUG, c)) continue; if (rf && !(main > 0)) continue;
   const rec = { id: out.length, lot: f.blklot, no: F.no, st: F.street, o: c.map(R2), a: +ang.toFixed(5), y: R2(y0), ring: ring.map(p => p.map(R2)), year: F.year, fl: F.stories, un: F.units, use: F.use, con: F.con, area: Math.round(f.area), hero: f.hero ? 1 : 0, seed: hashStr(f.id) % 100000, _i: id };
   if (rings.length > 1) rec.holes = rings.slice(1).map(r => r.map(p => p.map(R2)));
   rec.g = hs.map(h => R2(h - y0)); rec.e = E.map((e, i) => { const o = { k: e.k }; if (e.k === 'f') { o.d = R2(e.d); o.st = e.st; } if (e.k === 'p') o.nb = e.nb; if (rf?.rimLift) { const a = ring[i], b = ring[(i + 1) % n], l = dist(a, b); if (l > 1.2) { const v = rf.rimLift(a, b, [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]); if (v > 0.14) o.r = R2(Math.min(v, 1.5)); } } return o; });
@@ -108,4 +113,4 @@ for (let id = 0; id < all.length; id++) {
 for (const r of out) for (const e of r.e) if (e.nb != null) { const o = all[e.nb].rec; e.nb = o ? R2(o.y + o.h - r.y) : undefined; if (e.nb === undefined) { e.k = 'a'; delete e.nb; } }
 for (const r of out) delete r._i;
 fs.writeFileSync(path.join(WORK, 'buildings.json'), JSON.stringify(out)); fs.writeFileSync(path.join(OUT, 'buildings.bin'), pack([{ name: 'buildings', list: out, data: {} }])); const hero = out.filter(r => r.hero); void bays; void heroMargin; void rng;
-log('buildings', out.length, 'detailed', hero.length, 'edges', JSON.stringify(stats), 'pitched', hero.filter(r => r.roof.some(k => k.p)).length, 'garages', out.reduce((a, r) => a + (r.gar?.length || 0), 0), 'roof objects', out.reduce((a, r) => a + (r.up?.length || 0), 0), (fs.statSync(path.join(OUT, 'buildings.bin')).size / 1e6).toFixed(2) + ' MB');
+log('walls on a lane or stair', lanes); log('buildings', out.length, 'detailed', hero.length, 'edges', JSON.stringify(stats), 'pitched', hero.filter(r => r.roof.some(k => k.p)).length, 'garages', out.reduce((a, r) => a + (r.gar?.length || 0), 0), 'roof objects', out.reduce((a, r) => a + (r.up?.length || 0), 0), (fs.statSync(path.join(OUT, 'buildings.bin')).size / 1e6).toFixed(2) + ' MB');
