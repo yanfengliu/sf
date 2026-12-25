@@ -9,7 +9,7 @@ const flat = n => Array(n).fill(0), ring = p => ({ p, grow: flat(p.length) }), f
 const SPECIES = {
   pollard: 'London plane, pollarded', plane: 'London plane', ficus: 'Indian laurel fig', olive: 'Olive tree', pittosporum: 'Victorian box', privet: 'Glossy privet', lophostemon: 'Brisbane box', metrosideros: 'New Zealand Christmas tree',
   arbutus: 'Strawberry tree', plum: 'Purple-leaf plum', magnolia: 'Southern magnolia', bay: 'Sweet bay', shrub: 'Shrub', afrocarpus: 'Fern pine', juniper: 'Juniper', yew: 'Yew', cypress: 'Monterey cypress', pine: 'Monterey pine', redwood: 'Coast redwood',
-  eucalyptus: 'Blue gum eucalyptus', cordyline: 'Cabbage tree', fanpalm: 'Mexican fan palm', phoenix: 'Canary Island date palm',
+  eucalyptus: 'Blue gum eucalyptus', cordyline: 'Cabbage tree', fanpalm: 'Mexican fan palm', poplar: 'Lombardy poplar', stonepine: 'Italian stone pine', willow: 'Weeping willow', mayten: 'Mayten', phoenix: 'Canary Island date palm',
 };
 // The volume of tree i: a crown shaped like an egg, and a trunk below it.
 export function crown(F, i) { const D = F.D, d = i * 12, m = F.lib.models[F.M[i]], H = m.H * D[d + 6], R = m.R * D[d + 5], low = m.id === 'shrub' || m.id === 'juniper' || m.id === 'yew'; return { x: D[d], y: D[d + 1], z: D[d + 2], id: m.id, H, R: R * 1.08 + 0.15, cy: low ? H * 0.5 : H * 0.62, ry: low ? H * 0.56 : H * 0.45, trunk: Math.min(R * 0.5, 0.3 + H * 0.035) }; }
@@ -65,3 +65,12 @@ export const boatFinder = D => p => {
     const it = { title, near: 0.4, text: b.speed > 0.6 ? `${Math.round(b.speed * 1.944)} knots` : 'Alongside', follow: o => { o.ring = ring(corners(b.x, b.z, Math.atan2(-b.ux, -b.uz), w + (b.type.startsWith('sloop') ? 5 : 1), l + 1)); o.y0 = 1.05; o.y1 = h + 1; o.top = [b.x, h + 1.5, b.z]; } }; it.follow(it); return it; }
   return null;
 };
+
+// ---- front doors one can go in by, as soon as the rooms behind them are there (world/interiors)
+export function doorFinder(sf) {
+  return (p, ray, far) => {
+    const D = sf.homes?.doors, w = sf.inside?.walker; if (!D || !w) return null; const o = { x: p.x - ray.x * far, y: p.y - ray.y * far, z: p.z - ray.z * far }, d = D.hit(o, ray, far + 0.4); if (!d || d.t < far - 1 || !w.can(d)) return null;
+    const r = sf.homes.recs[d.home], it = r ? sf.select.house({ id: r.id }) : null, n = d.n, t = 0.12, P = [[d.a[0] + n[0] * t, d.a[1] + n[1] * t], [d.b[0] + n[0] * t, d.b[1] + n[1] * t], [d.b[0] - n[0] * t, d.b[1] - n[1] * t], [d.a[0] - n[0] * t, d.a[1] - n[1] * t]];
+    return { title: d.kind === 'shop' ? 'Entrance' : 'Front door', text: it?.title ?? '', top: [d.x, d.y1 + 0.25, d.z], y0: d.y0 - 0.05, y1: d.y1 + 0.05, near: 0.2, ring: { p: P, grow: [0.04, 0.04, 0.04, 0.04] }, enter: () => w.goIn(d) };
+  };
+}

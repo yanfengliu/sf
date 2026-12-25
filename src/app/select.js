@@ -39,7 +39,7 @@ export class Selection {
         float ev = uEV + clamp(-1.75 - texelFetch(tExp, ivec2(0), 0).r, -5.0, 9.0), L = exp2(-ev);
         o = c > 0.5 ? vec4(vec3(1.0, 0.72, 0.26) * 1.5 * L, 0.055 * uFade) : m > 0.01 ? vec4(vec3(1.0, 0.70, 0.20) * 2.6 * L, m * uFade) : vec4(vec3(0.05, 0.035, 0.02) * L, f * 0.55 * uFade);
       }`, { ...engine.view, tMask: { value: null }, tExp: { value: null }, uPx: { value: new THREE.Vector2() }, uEV: engine.exposure.uEV, uFade: { value: 0 } }, { name: 'pick outline', blending: THREE.NormalBlending });
-    engine.overlays.push(target => this.draw(target)); addEventListener('keydown', ev => { if (ev.code === 'Escape' && !ev.repeat) this.clear(); });
+    engine.overlays.push(target => this.draw(target)); addEventListener('keydown', ev => { if (ev.code === 'Escape' && !ev.repeat) this.clear(); }); card.querySelector('button')?.addEventListener('click', () => { const go = this.item && this.way(this.item); this.clear(); go?.(); });
   }
   add(find) { this.kinds.push(find); return this; }
   async click(x, y) {
@@ -63,7 +63,12 @@ export class Selection {
   }
   // Outline and label, nothing else.
   mark(it) {
-    this.item = it; this.card.classList.toggle('on', !!it); if (!it) return; this.fade = 0; this.card.classList.toggle('slim', !!this.sf.panel?.about(it)); this.card.children[0].textContent = it.title; this.card.children[1].textContent = it.text || ''; this.size = [this.card.offsetWidth, this.card.offsetHeight]; this.shape(it);
+    this.item = it; this.card.classList.toggle('on', !!it); if (!it) return; this.fade = 0; this.card.classList.toggle('slim', !!this.sf.panel?.about(it)); this.card.children[0].textContent = it.title; this.card.children[1].textContent = it.text || ''; this.card.classList.toggle('open', !!this.way(it)); this.size = [this.card.offsetWidth, this.card.offsetHeight]; this.shape(it);
+  }
+  // Is there a way in: through the door somebody clicked on, or into a house that has rooms (world/interiors)? -> what the button does, or null
+  way(it) {
+    if (it.enter) return it.enter; const w = this.sf.inside?.walker, r = it.record; if (!w || !r) return null; const i = this.sf.homes.recs.indexOf(r), [x, , z] = it.top; if (i < 0) return null; const ways = [{ home: 0 }, { work: [x, z] }]; if (!r.un && !/RES/.test(r.use ?? '')) ways.reverse();
+    return async () => { for (const u of ways) if (await w.home(i, u)) return; };
   }
   shape(it) {
     const u = this.u; u.uY.value.set(it.y0, it.y1); u.uSlope.value.set(...(it.slope ?? [0, 0, 0, 0])); u.uTilt.value = it.tilt ? 1 : 0; u.uHard.value = it.record || it.car || it.bus || it.parked ? 1 : 0; this.apart(it); if (it.tree) u.uTree.value.set(...it.tree, 1); else u.uTree.value.set(0, 0, 0, it.leafy ? 1 : 0); const B = [1e9, 1e9, -1e9, -1e9]; if (it.ring) { const { p, grow } = it.ring, a = this.ringTex.image.data; p.slice(0, EDGES).forEach((q, i) => { a.set([q[0], q[1], grow[i], 0], i * 4); B[0] = Math.min(B[0], q[0] - 1.5); B[1] = Math.min(B[1], q[1] - 1.5); B[2] = Math.max(B[2], q[0] + 1.5); B[3] = Math.max(B[3], q[1] + 1.5); }); u.uN.value = Math.min(EDGES, p.length); this.ringTex.needsUpdate = true; }
