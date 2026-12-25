@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Flight, Follow } from './follow.js';
 import { Zoom } from './zoom.js';
 
 // Getting around with mouse and keyboard, on foot or in the air.
@@ -16,7 +17,7 @@ const UP = new THREE.Vector3(0, 1, 0), _e = new THREE.Euler(), _a = new THREE.Ve
 export class Controls {
   constructor(sf, el, views = []) {
     Object.assign(this, { sf, el, views, cam: sf.engine.camera, keys: new Set(), mode: 'fly', drag: null, press: null, trip: null, used: false, touches: new Map(), drift: new THREE.Vector3() });
-    this.vel = new THREE.Vector3(); this.lead = new THREE.Vector3(); this.zooming = new Zoom(sf); this.slide = new THREE.Vector3(); this.spin = new THREE.Vector2(); this.turn = 0; this.lift = 0; this.fov = this.cam.fov;
+    this.vel = new THREE.Vector3(); this.lead = new THREE.Vector3(); this.zooming = new Zoom(sf); this.follow = new Follow(sf, this); this.slide = new THREE.Vector3(); this.spin = new THREE.Vector2(); this.turn = 0; this.lift = 0; this.fov = this.cam.fov;
     this.reach = { d: 60, at: new THREE.Vector3(), t: 0 }; this.pointer = [innerWidth / 2, innerHeight / 2]; this.sync(); this.listen();
   }
 
@@ -26,7 +27,7 @@ export class Controls {
       if (ev.target.closest?.('input, select, textarea') || ev.ctrlKey || ev.metaKey || ev.altKey) return;
       if (/^(Arrow|Space|Page)/.test(ev.code)) ev.preventDefault();
       this.keys.add(ev.code); if (ev.repeat) return; const n = /^(?:Digit|Numpad)([1-9])$/.exec(ev.code);
-      if (ev.code === 'KeyF') this.setMode(this.mode === 'fly' ? 'walk' : 'fly'); else if (n && this.views[n[1] - 1]) this.flyTo(this.views[n[1] - 1]); else if (/^(Key[WASDQE]|Arrow|Space|KeyC)/.test(ev.code)) this.interrupt();
+      if (ev.code === 'KeyF') this.setMode(this.mode === 'fly' ? 'walk' : 'fly'); else if (n && this.views[n[1] - 1]) this.flyTo(this.views[n[1] - 1]); else if (/^(Key[WASDQEC]|Arrow|Space|Page)/.test(ev.code)) { if (!/^Arrow[LR]/.test(ev.code)) this.follow.stop(); this.interrupt(); }
       this.touch();
     });
     on(window, 'keyup', ev => this.keys.delete(ev.code)); on(window, 'blur', () => this.keys.clear()); on(document, 'visibilitychange', () => this.keys.clear());
@@ -41,8 +42,8 @@ export class Controls {
     on(el, 'pointermove', ev => {
       if (ev.pointerType === 'touch') { if (!this.touches.has(ev.pointerId)) return; this.touches.set(ev.pointerId, [ev.clientX, ev.clientY]); }
       const [x, y] = this.pointer = this.middle(ev), q = this.press; if (q) q.far = Math.max(q.far, Math.hypot(x - q.x, y - q.y)); const kind = doing(ev);
-      if (kind !== (this.drag?.kind ?? null)) { this.let(ev); this.take(kind, x, y); } const h = this.drag; if (!h) return; const dx = x - h.x, dy = y - h.y; h.x = x; h.y = y; if (!dx && !dy && this.touches.size < 2) return; if ((h.moved += Math.hypot(dx, dy)) < 2) return; this.interrupt();
-      if (h.kind === 'turn') { const k = (ev.pointerType === 'touch' ? 0.0050 : 0.0032) * this.zoom(); this.aim(dx * k, dy * k); h.log.push([ev.timeStamp, dx * k, dy * k]); } else { this.haul(x, y); h.log.push([ev.timeStamp, h.to.x, h.to.y, h.to.z]); if (this.touches.size === 2) { const w = this.spread(); this.zoomBy(Math.log(this.pinch / w)); this.pinch = w; } }
+      if (kind !== (this.drag?.kind ?? null)) { this.let(ev); this.take(kind, x, y); } const h = this.drag; if (!h) return; const dx = x - h.x, dy = y - h.y; h.x = x; h.y = y; if (!dx && !dy && this.touches.size < 2) return; if ((h.moved += Math.hypot(dx, dy)) < 2) return; this.interrupt(); if (h.kind === 'pan' && this.touches.size < 2 && this.follow.on) { this.follow.stop(); h.to = null; this.grab(x, y); }
+      if (h.kind === 'turn') { const k = (ev.pointerType === 'touch' ? 0.0050 : 0.0032) * this.zoom(); this.aim(dx * k, dy * k); h.log.push([ev.timeStamp, dx * k, dy * k]); } else { if (!this.follow.on) { this.haul(x, y); h.log.push([ev.timeStamp, h.to.x, h.to.y, h.to.z]); } if (this.touches.size === 2) { const w = this.spread(); this.zoomBy(Math.log(this.pinch / w)); this.pinch = w; } }
       if (h.log.length > 16) h.log.shift();
     });
     const up = ev => {
@@ -56,7 +57,7 @@ export class Controls {
   }
   // n: change of the distance as a logarithm, positive away from the goal. A path holds until the cursor points at something else or the camera is moved in another way.
   zoomBy(n) {
-    const Z = this.zooming, [x, y] = this.spot(); if (Z.path && !Z.off && (n > 0 || Math.hypot(x - Z.mouse[0], y - Z.mouse[1]) < 7)) { Z.turn(n); return; }
+    if (this.follow.on) { this.follow.zoom(n); return; } const Z = this.zooming, [x, y] = this.spot(); if (Z.path && !Z.off && (n > 0 || Math.hypot(x - Z.mouse[0], y - Z.mouse[1]) < 7)) { Z.turn(n); return; }
     const lay = (rest, v) => { Z.lay(this.cam.position, this.ray(x, y), this.reachNow(), this.cam.getWorldDirection(new THREE.Vector3())); Z.mouse = [x, y]; Z.off = false; Z.v = v; Z.turn(rest); };
     const rest = Z.path ? Z.goal - Z.l : 0, was = Z.path?.d; lay((Math.sign(rest) === Math.sign(n) ? rest : 0) + n, Math.sign(Z.v) === Math.sign(n) ? Z.v * (was ? Math.min(1, was / this.reachNow()) : 1) : 0); const mine = Z.path;
     // The distance known at once may belong to where the cursor was a moment ago; a fresh reading arrives a frame or two later.
@@ -64,7 +65,7 @@ export class Controls {
   }
   touch() { if (!this.used) { this.used = true; this.sf.onUse?.(); } }
   zoom() { return Math.tan(this.cam.fov * Math.PI / 360) / Math.tan(25 * Math.PI / 180); }
-  aim(x, y) { this.zooming.off = true; this.tyaw -= x; this.tpitch = clamp(this.tpitch - y, -MAX_PITCH, MAX_PITCH); }
+  aim(x, y) { if (this.follow.on) { this.follow.aim(x, y); return; } this.zooming.off = true; this.tyaw -= x; this.tpitch = clamp(this.tpitch - y, -MAX_PITCH, MAX_PITCH); }
   spread() { const [a, b] = [...this.touches.values()]; return Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])); }
   middle(ev) { const t = [...this.touches.values()]; return t.length > 1 ? [(t[0][0] + t[1][0]) / 2, (t[0][1] + t[1][1]) / 2] : [ev.clientX, ev.clientY]; }
 
@@ -90,29 +91,32 @@ export class Controls {
 
   // ---- modes and trips
   setMode(m) {
-    if (m === this.mode) return; this.interrupt(); this.mode = m; const p = this.cam.position;
+    if (m === this.mode) return; this.follow.stop(); this.interrupt(); this.mode = m; const p = this.cam.position;
     if (m === 'walk') { this.foot = this.sf.groundAt(p.x, p.z); this.footV = 0; this.drop = { from: Math.max(0, p.y - this.foot - EYE), t: 0, T: clamp(0.35 + 0.16 * Math.sqrt(Math.max(0, p.y - this.foot - EYE)), 0.35, 2.4) }; this.zooming.drop(); this.fov = Math.max(this.fov, 50); } else this.drop = null;
     this.sf.onMode?.(m);
   }
-  // Glide to a viewpoint: rise a little on long trips, turn on the way, arrive at rest.
-  flyTo(v) {
-    if (this.mode === 'walk') { this.mode = 'fly'; this.sf.onMode?.('fly'); } const c = this.cam, y = v.y ?? this.sf.groundAt(v.at[0], v.at[1]) + (v.h ?? 1.7), b = new THREE.Vector3(v.at[0], y, v.at[1]), a = c.position.clone(), L = a.distanceTo(b), m = new THREE.Matrix4().lookAt(b, new THREE.Vector3(...v.look), UP);
-    this.trip = { a, b, qa: c.quaternion.clone(), qb: new THREE.Quaternion().setFromRotationMatrix(m), fa: c.fov, fb: v.fov || 50, t: 0, T: clamp(1.1 + 0.42 * Math.log1p(L / 12), 1.1, 4.2), arc: L > 25 ? Math.min(160, 6 + L * 0.16) : 0 }; this.vel.set(0, 0, 0); this.lead.set(0, 0, 0); this.zooming.drop(); this.slide.set(0, 0, 0); this.spin.set(0, 0); this.drift.set(0, 0, 0); this.sf.onTrip?.(v);
+  // Glide to a viewpoint: over the roofs on long trips, turning on the way, arriving at rest. then: called on arrival.
+  flyTo(v, then) {
+    this.follow.stop(); this.free(); const y = v.y ?? this.sf.groundAt(v.at[0], v.at[1]) + (v.h ?? 1.7), b = new THREE.Vector3(v.at[0], y, v.at[1]), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(b, new THREE.Vector3(...v.look), UP));
+    this.trip = { b, q, fov: v.fov || 50, then, way: new Flight(this.sf, this.cam, b) }; this.sf.onTrip?.(v);
   }
-  interrupt() { if (!this.trip) return; const T = this.trip; this.trip = null; this.sync(); this.fov = T.fb; this.vel.copy(T.v || _a.set(0, 0, 0)); this.lead.copy(this.vel); }
-  sync() { _e.setFromQuaternion(this.cam.quaternion, 'YXZ'); this.yaw = this.tyaw = _e.y; this.pitch = this.tpitch = _e.x; this.vel.set(0, 0, 0); this.lead.set(0, 0, 0); this.zooming.drop(); this.slide.set(0, 0, 0); this.spin.set(0, 0); this.drift.set(0, 0, 0); this.turn = 0; this.fov = this.cam.fov; const p = this.cam.position; this.foot = this.sf.groundAt(p.x, p.z); this.footV = 0; this.height = Math.max(0.5, p.y - this.foot); }
+  // Something else moves the camera from now on.
+  free() { if (this.mode === 'walk') { this.mode = 'fly'; this.drop = null; this.sf.onMode?.('fly'); } this.trip = null; for (const v of [this.vel, this.lead, this.slide, this.spin, this.drift]) v.set(0, 0, 0); this.turn = 0; this.zooming.drop(); this.fov = 50; }
+  interrupt() { if (!this.trip) return; const T = this.trip; this.trip = null; this.sync(); this.fov = T.fov; this.vel.copy(T.v || _a.set(0, 0, 0)); this.lead.copy(this.vel); }
+  sync() { _e.setFromQuaternion(this.cam.quaternion, 'YXZ'); this.yaw = this.tyaw = _e.y; this.pitch = this.tpitch = _e.x; this.roll = _e.z; /* stopped in the middle of a turn */ this.vel.set(0, 0, 0); this.lead.set(0, 0, 0); this.zooming.drop(); this.slide.set(0, 0, 0); this.spin.set(0, 0); this.drift.set(0, 0, 0); this.turn = 0; this.fov = this.cam.fov; const p = this.cam.position; this.foot = this.sf.groundAt(p.x, p.z); this.footV = 0; this.height = Math.max(0.5, p.y - this.foot); }
 
   // Metres per second. In the air: a slow drift at street level, growing in step with height.
   pace(fast) { return this.mode === 'walk' && !(this.drop?.from > 4) ? (fast ? RUN : WALK) : Math.min(1200, (2.6 + 0.55 * Math.max(0, this.height - 2)) * (fast ? 3 : 1)); }
 
   update(dt) {
     dt = clamp(dt, 0, 0.05); const c = this.cam, p = c.position, k = (...n) => n.some(q => this.keys.has(q)) ? 1 : 0; if (!dt) return;
-    if (this.trip) { const T = this.trip; T.t += dt; const u = Math.min(1, T.t / T.T), s = soft(u); _a.copy(p); p.lerpVectors(T.a, T.b, s); p.y += T.arc * Math.sin(Math.PI * s) ** 2; c.quaternion.slerpQuaternions(T.qa, T.qb, soft(Math.min(1, u * 1.04))); c.fov = T.fa + (T.fb - T.fa) * s; T.v = _b.subVectors(p, _a).divideScalar(dt).clone(); if (u >= 1) { this.trip = null; this.sync(); } return; }
+    if (this.trip) { const T = this.trip; _a.copy(p); const there = T.way.go(dt, c, T.b, T.q, T.fov); T.v = _b.subVectors(p, _a).divideScalar(dt).clone(); if (there) { this.trip = null; this.sync(); T.then?.(); } return; }
+    if (this.follow.on) { this.turn += ((k('ArrowLeft') - k('ArrowRight')) * 1.35 - this.turn) * ease(dt, 0.09); if (Math.abs(this.turn) > 1e-3) this.follow.aim(-this.turn * dt, 0); if (this.spin.lengthSq() > 1e-6) { this.follow.aim(this.spin.x * dt, this.spin.y * dt); this.spin.multiplyScalar(Math.exp(-dt / 0.10)); } return; } // follow.js places the camera once everybody has moved
 
     // Look. The shown angle trails the mouse by about two hundredths of a second, enough to hide uneven mouse reports.
     this.turn += ((k('ArrowLeft') - k('ArrowRight')) * 1.35 - this.turn) * ease(dt, 0.09); this.tyaw += this.turn * dt;
     if (this.spin.lengthSq() > 1e-6) { this.aim(this.spin.x * dt, this.spin.y * dt); this.spin.multiplyScalar(Math.exp(-dt / 0.10)); }
-    const q = ease(dt, 0.022); this.yaw += (this.tyaw - this.yaw) * q; this.pitch += (this.tpitch - this.pitch) * q; c.quaternion.setFromEuler(_e.set(this.pitch, this.yaw, 0, 'YXZ')); c.fov += (this.fov - c.fov) * ease(dt, 0.09);
+    const q = ease(dt, 0.022); this.yaw += (this.tyaw - this.yaw) * q; this.pitch += (this.tpitch - this.pitch) * q; this.roll = Math.abs(this.roll) > 1e-5 ? this.roll * Math.exp(-dt / 0.12) : 0; c.quaternion.setFromEuler(_e.set(this.pitch, this.yaw, this.roll, 'YXZ')); c.fov += (this.fov - c.fov) * ease(dt, 0.09);
 
     // Move. Two easing stages in a row: speed builds and fades without a jerk at either end.
     const walk = this.mode === 'walk', f = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), s = k('KeyD') - k('KeyA'), u = walk ? 0 : k('KeyE', 'Space', 'PageUp') - k('KeyQ', 'KeyC', 'PageDown'), fast = k('ShiftLeft', 'ShiftRight');
@@ -121,7 +125,7 @@ export class Controls {
     const from = _b.copy(p); p.addScaledVector(this.vel, dt); const h = this.drag;
     if (h?.kind === 'pan') { for (const q of [h.at, h.base, h.to]) q.addScaledVector(this.vel, dt); p.lerp(h.to, ease(dt, 0.028)); } else if (this.drift.lengthSq() > 1e-6) { p.addScaledVector(this.drift, dt); this.drift.multiplyScalar(Math.exp(-dt / 0.16)); }
     if (this.slide.lengthSq() > 1e-8) { const e = ease(dt, 0.035); p.addScaledVector(this.slide, e); this.slide.multiplyScalar(1 - e); }
-    const Z = this.zooming, own = this.vel.lengthSq() > 1e-5 || h || this.drift.lengthSq() > 1e-4; if (own || this.spin.lengthSq() > 1e-6 || Math.abs(this.turn) > 1e-3) Z.off = true; { const tip = Z.update(dt, _z); p.add(_z); if (tip) { this.tpitch = clamp(this.tpitch + tip, -MAX_PITCH, MAX_PITCH); this.pitch = clamp(this.pitch + tip, -MAX_PITCH, MAX_PITCH); c.quaternion.setFromEuler(_e.set(this.pitch, this.yaw, 0, 'YXZ')); } }
+    const Z = this.zooming, own = this.vel.lengthSq() > 1e-5 || h || this.drift.lengthSq() > 1e-4; if (own || this.spin.lengthSq() > 1e-6 || Math.abs(this.turn) > 1e-3) Z.off = true; { const tip = Z.update(dt, _z); p.add(_z); if (tip) { this.tpitch = clamp(this.tpitch + tip, -MAX_PITCH, MAX_PITCH); this.pitch = clamp(this.pitch + tip, -MAX_PITCH, MAX_PITCH); c.quaternion.setFromEuler(_e.set(this.pitch, this.yaw, this.roll, 'YXZ')); } }
 
     // Walls push you along them. On foot, ledges too high to step onto do the same.
     if (walk) { const g = this.sf.groundAt(p.x, p.z), mx = p.x - from.x, mz = p.z - from.z, L = Math.hypot(mx, mz); if (L > 1e-5) { const ax = p.x + mx / L * 0.3, az = p.z + mz / L * 0.3, h = this.sf.groundAt(ax, az); if (h - this.foot > 0.55) { const gx = this.sf.groundAt(ax + 0.25, az) - this.sf.groundAt(ax - 0.25, az), gz = this.sf.groundAt(ax, az + 0.25) - this.sf.groundAt(ax, az - 0.25), l = Math.hypot(gx, gz) || 1, up = (mx * gx + mz * gz) / l; if (up > 0) { p.x -= gx / l * up; p.z -= gz / l * up; if (this.sf.groundAt(p.x, p.z) - this.foot > 0.55) { p.x = from.x; p.z = from.z; } } } } void g; }

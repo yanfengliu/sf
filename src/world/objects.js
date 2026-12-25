@@ -26,7 +26,7 @@ export class Things {
 export const tilt = (sf, x, z, r = 0.7) => [(sf.groundAt(x + r, z) - sf.groundAt(x - r, z)) / (2 * r), (sf.groundAt(x, z + r) - sf.groundAt(x, z - r)) / (2 * r)];
 const within = (o, x, z, m) => { const [yaw, w, l] = o.box, c = Math.cos(yaw), s = Math.sin(yaw), dx = x - o.x, dz = z - o.z; return Math.abs(dx * c - dz * s) < w / 2 + m && Math.abs(dx * s + dz * c) < l / 2 + m; };
 export const corners = (x, z, yaw, w, l, m = 0.06) => { const c = Math.cos(yaw), s = Math.sin(yaw); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const u = a * (w / 2 + m), v = b * (l / 2 + m); return [x + u * c + v * s, z - u * s + v * c]; }); };
-const describe = (o, sf) => { const [title, text] = o.name(), g = o.slope ?? (sf ? tilt(sf, o.x, o.z) : [0, 0]); return { title, text, top: [o.x, o.y1 + 0.3, o.z], y0: (o.base ?? o.y0) + 0.05, slope: [g[0], g[1], o.x, o.z], y1: o.y1 + 0.05, near: 0.2, ...(o.box ? { ring: { p: corners(o.x, o.z, ...o.box), grow: [0, 0, 0, 0] } } : { round: [o.x, o.z, o.r + 0.1] }) }; };
+const describe = (o, sf) => { const [title, text] = o.name(), g = o.slope ?? (sf ? tilt(sf, o.x, o.z) : [0, 0]); return { title, text, ...(/^Parked/.test(title) ? { parked: [o.x, o.z] } : {}), top: [o.x, o.y1 + 0.3, o.z], y0: (o.base ?? o.y0) + 0.05, slope: [g[0], g[1], o.x, o.z], y1: o.y1 + 0.05, near: 0.2, ...(o.box ? { ring: { p: corners(o.x, o.z, ...o.box), grow: [0, 0, 0, 0] } } : { round: [o.x, o.z, o.r + 0.1] }) }; };
 
 // The plane a car stands on, from the way it is turned: nose up by pitch, right side up by roll.
 export const lean = (yaw, pitch, roll) => { const c = Math.cos(yaw), s = Math.sin(yaw), f = Math.tan(pitch), r = Math.tan(roll); return [-s * f + c * r, -c * f - s * r]; };

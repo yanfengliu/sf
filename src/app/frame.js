@@ -1,0 +1,14 @@
+import { through } from './finders.js';
+
+// Where to stand to see a house, a shop or an office well: across the street from its door, with nothing in between and few leaves in the way.
+//   frame(sf, { x, z, door }) → a view for controls.flyTo      x, z: somewhere inside; door: [x, z, heading out of it] when it is known
+const { hypot, sin, cos, max, min, abs, PI } = Math, clamp = (v, a, b) => min(b, max(a, v));
+export function frame(sf, { x, z, door = null }) {
+  const S = sf.solids, own = S.inside(x, z) ?? S.near(x, z)[0] ?? null, ring = own?.p, mid = ring ? ring.reduce((o, q) => [o[0] + q[0] / ring.length, o[1] + q[1] / ring.length], [0, 0]) : [x, z], g = sf.groundAt(door ? door[0] : mid[0], door ? door[1] : mid[1]), h = clamp((own?.top ?? g + 9) - g, 4, 260), up = h > 40 ? g + h * 0.42 : g + h * 0.46;
+  // The front: the wall with the door, or every wall in turn.
+  const fronts = []; if (door) fronts.push({ x: door[0], z: door[1], n: [-sin(door[2]), -cos(door[2])], w: 9 }); else if (ring) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], l = hypot(b[0] - a[0], b[1] - a[1]); if (l < 3) return; const c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; if (S.inside(c[0] + n[0] * 0.4, c[1] + n[1] * 0.4) === own) n = [-n[0], -n[1]]; fronts.push({ x: c[0], z: c[1], n, w: l }); }); if (!fronts.length) for (let i = 0; i < 8; i++) fronts.push({ x, z, n: [sin(i * PI / 4), cos(i * PI / 4)], w: 10 });
+  const wide = (a, b) => { let t = 0; const l = hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.ceil(l / 0.7); for (let i = 1; i < n; i++) { const u = i / n, px = a[0] + (b[0] - a[0]) * u, pz = a[2] + (b[2] - a[2]) * u, o = S.inside(px, pz); if (o && o !== own && o.top > a[1] + (b[1] - a[1]) * u) t++; } return t / n; }, sun = sf.engine.sky.sun, F = sf.dress?.trees?.forest; let best = null, low = 1e9;
+  for (const f of fronts) { const D = clamp(max(h * 1.22, min(f.w, 40) * 0.8, 13), 13, 95); for (const turn of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) for (const k of [1, 0.78, 1.25, 0.6]) { const c = cos(turn), s = sin(turn), nx = f.n[0] * c - f.n[1] * s, nz = f.n[0] * s + f.n[1] * c, d = D * k, X = f.x + nx * d, Z = f.z + nz * d, o = S.inside(X, Z), Y = max(sf.groundAt(X, Z) + 2.1, g + clamp(h * 0.42, 2.6, 34)); if (o && o.top > Y - 1.5) continue; const at = [X, Y, Z], a = [f.x + f.n[0] * 0.3, up, f.z + f.n[1] * 0.3], e = [f.x + f.n[0] * 0.5, g + 1.6, f.z + f.n[1] * 0.5], roof = [f.x + f.n[0] * 0.3, g + h * 0.92, f.z + f.n[1] * 0.3];
+    const v = abs(turn) * 0.9 + abs(k - 1) * 1.4 + (nx * sun.x + nz * sun.z < 0 ? 0.35 : 0) + 7 * wide(at, e) + 9 * wide(at, a) + 5 * wide(at, roof) + 0.8 * min(3, through(F, at, a).length) + 0.5 * min(3, through(F, at, e).length) - (door ? 0 : min(1.2, f.w / 20)); if (v < low) { low = v; best = { at: [X, Z], y: Y, look: a, fov: 50, own }; } } }
+  return best ?? { at: [x + 25, z + 25], y: g + h + 18, look: [x, up, z], fov: 50, own };
+}

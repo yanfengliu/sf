@@ -20,6 +20,7 @@ import { Solids } from './world/solids.js';
 import { Houses } from './world/buildings/index.js';
 import { zoomOf } from './world/buildings/near.js';
 import { Selection, buildingFinder } from './app/select.js';
+import { Panel } from './app/panel.js';
 import { Things, prepareObjects, prepareRails } from './world/objects.js';
 import { prepareCars } from './world/assets/cars.js';
 import { treeModels } from './world/assets/trees.js';
@@ -60,7 +61,7 @@ async function start() {
   const photos = Promise.all([sf.photos.opened,
     image.soft.then(b => { const t = curbs.tSoft.value = texture(b, { srgb: false, aniso: 1 }); t.format = THREE.RedFormat; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }),
     file.roads.then(c => { const t = curbs.tRoads.value = spend(new THREE.DataTexture(c.edge, c.W, c.H, THREE.RGFormat, THREE.UnsignedByteType)); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; })]);
-  sf.engine = e; sf.select = new Selection(sf, e, document.getElementById('card')); sf.things = new Things(sf); sf.pick = f => sf.select.add(f); sf.pick(sf.things.find); sf.onClick = (x, y) => sf.select.click(x, y); const D = sf.dress = new dress.Dresser(sf, e, PARTS); sf.tick = (dt, clock) => { D.update(dt, clock); if (D.boats) sf.water.wakes(D.boats.boats, clock); };
+  sf.engine = e; sf.select = new Selection(sf, e, document.getElementById('card')); sf.things = new Things(sf); sf.panel = new Panel(sf, document.getElementById('panel')); sf.pick = f => sf.select.add(f); sf.pick(sf.things.find); sf.onClick = (x, y) => sf.select.click(x, y); const D = sf.dress = new dress.Dresser(sf, e, PARTS); sf.tick = (dt, clock) => { D.update(dt, clock); if (D.boats) sf.water.wakes(D.boats.boats, clock); sf.controls?.follow.place(dt); sf.select.update(dt); sf.panel.update(); }; /* the camera that follows somebody, outline and label come after everybody has moved */
   const part = async (k, after) => { await after; if (want(k)) await D.part(k, () => dress[k](sf, e)); await mark(k); };
   // Things with their own surveyed heights go first; meanwhile the ground arrives, on which everything else stands.
   const plan = file.lines.then(([{ lines }]) => { sf.info = lines; }), alone = ALONE.map(k => part(k, k === 'objects' ? plan : null));
@@ -84,7 +85,7 @@ async function start() {
   if (!STILL) {
     const [{ Controls }, { Pacer }, { SunDial }] = await Promise.all([import('./app/controls.js'), import('./app/pacer.js'), import('./app/sundial.js')]); const c = sf.controls = new Controls(sf, canvas, Object.values(VIEWS)), pace = sf.pacer = new Pacer(e); let last = 0, seen = 0;
     const hint = document.getElementById('hint'); hint.classList.add('on'); sf.onUse = () => setTimeout(() => hint.classList.remove('on'), 1800); setTimeout(() => hint.classList.remove('on'), 9000); if (c.used) sf.onUse();
-    sf.sun = new SunDial(sf, document.getElementById('clock')); const loop = now => { requestAnimationFrame(loop); if (!pace.due(now)) return; const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60; last = now; c.update(dt); sf.sun.update(dt, c.keys); sf.select.update(dt); sf.stream(); pace.begin(); sf.step(1, dt); pace.end(now); if (++seen === 6) reveal(); }; requestAnimationFrame(loop);
+    sf.sun = new SunDial(sf, document.getElementById('clock')); const loop = now => { requestAnimationFrame(loop); if (!pace.due(now)) return; const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60; last = now; c.update(dt); sf.sun.update(dt, c.keys); sf.stream(); pace.begin(); sf.step(1, dt); pace.end(now); if (++seen === 6) reveal(); }; requestAnimationFrame(loop);
   }
 }
 // The picture that stood in for the city makes way for it.

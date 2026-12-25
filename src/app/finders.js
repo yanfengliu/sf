@@ -13,6 +13,12 @@ const SPECIES = {
 };
 // The volume of tree i: a crown shaped like an egg, and a trunk below it.
 export function crown(F, i) { const D = F.D, d = i * 12, m = F.lib.models[F.M[i]], H = m.H * D[d + 6], R = m.R * D[d + 5], low = m.id === 'shrub' || m.id === 'juniper' || m.id === 'yew'; return { x: D[d], y: D[d + 1], z: D[d + 2], id: m.id, H, R: R * 1.08 + 0.15, cy: low ? H * 0.5 : H * 0.62, ry: low ? H * 0.56 : H * 0.45, trunk: Math.min(R * 0.5, 0.3 + H * 0.035) }; }
+// Which crowns the straight way from a to b ([x, y, z]) goes through: for each the part of the way inside it, as shares [from, to].
+export function through(F, a, b) {
+  const out = [], C = 48; if (!F?.n) return out; const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(v[0], v[2]) || 1, lo = q => Math.min(a[q], b[q]) - 9, hi = q => Math.max(a[q], b[q]) + 9;
+  for (let i = Math.max(0, Math.floor(lo(0) / C) - F.cx0); i <= Math.floor(hi(0) / C) - F.cx0; i++) for (let k = Math.max(0, Math.floor(lo(2) / C) - F.cz0); k <= Math.floor(hi(2) / C) - F.cz0; k++) { const key = F.key(i, k); for (let t = F.start[key], e = F.start[key + 1]; t < e; t++) {
+    const dx = F.D[t * 12] - a[0], dz = F.D[t * 12 + 2] - a[2], along = (dx * v[0] + dz * v[2]) / L; if (along < -9 || along > L + 9 || Math.abs(dx * v[2] - dz * v[0]) / L > 9) continue; const c = crown(F, t), m = c.R / c.ry, q = [a[0] - c.x, (a[1] - c.y - c.cy) * m, a[2] - c.z], w = [v[0], v[1] * m, v[2]], A = w[0] ** 2 + w[1] ** 2 + w[2] ** 2 || 1e-9, B = q[0] * w[0] + q[1] * w[1] + q[2] * w[2], D = B * B - A * (q[0] ** 2 + q[1] ** 2 + q[2] ** 2 - c.R * c.R * 0.88); if (D <= 0) continue; const u0 = (-B - Math.sqrt(D)) / A, u1 = (-B + Math.sqrt(D)) / A; if (u1 > 0 && u0 < 1) out.push([u0, u1]); } } return out;
+}
 export const treeFinder = F => p => {
   const cell = 48, a = Math.floor(p.x / cell) - F.cx0, b = Math.floor(p.z / cell) - F.cz0; let best = null, bs = 1.35; const wide = F.bw * 8, high = F.bh * 8; void wide; void high;
   for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) { if (a + i < 0 || b + k < 0) continue; const key = F.key(a + i, b + k); for (let t = F.start[key], e = F.start[key + 1]; t < e; t++) { const dx = p.x - F.D[t * 12], dz = p.z - F.D[t * 12 + 2]; if (dx * dx + dz * dz > 400) continue; const c = crown(F, t), r = Math.hypot(dx, dz), y = p.y - c.y; if (y < 0.12 || y > c.H * 1.1) continue; const s = r < c.trunk && y < c.cy ? 0.2 * r / c.trunk : Math.hypot(r / c.R, (y - c.cy) / c.ry); if (s < bs) { bs = s; best = c; } } }
