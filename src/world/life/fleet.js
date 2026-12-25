@@ -1,12 +1,13 @@
 // Draws what runs on the streets by the timetable: buses, streetcars and light rail with everything they have inside, doors that open, wheels that turn, the sign with line and direction, lamps. One small group of draw calls for each model.
 // The helper (lines.js in near.worker.js) says where the axles are and how far the doors stand open, like for the cars (rolling.js). A jointed bus is towed: its second body hangs on the joint and ends at the third axle; the bellows between them are pleats set one by one along the bend.
 //   const B = new Fleet(engine, { ground });              ground(x, z): height of the road
+// Trucks with a model of their own come the same way (driving.js, MADE): { model, paint, truck: true, title }; their lamps burn from dusk on.
 //   B.take(m, t0), B.away(clock), B.update(dt, clock)      as in rolling.js; m.buses says what each new one is: [{ model, sign, number, paint, part, title }] (lines.js)
 //   await B.settle()                                       for stills: every model is built, everybody stands there wholly
 //   B.find(point) → card, B.ahead(…) as in rolling.js      B.get(slot) → the bus: M rows of the matrices of its bodies, door 0 to 1      B.card(bus) → the card without a point
 //   B.place(bus, clock, o)                                 where it is at that clock, for a camera that follows it: o.x, o.y, o.z the road under its middle, o.dx, o.dz where it faces; false when it is not there
 import { CopyData, Group, aim, merge, release, sees } from '../../engine/batch.js';
-import { DIPPED, HEAD, ROUND, TAIL } from '../../engine/beams.js';
+import { BACK, DIPPED, HEAD, ROUND, TAIL } from '../../engine/beams.js';
 import { assetMaterial, glassMaterial } from '../assets.js';
 import { cableCarModel } from '../assets/cablecar.js';
 import { LEVELS, prepareVehicles, vehicleParts } from '../assets/vehicles.js';
@@ -107,10 +108,10 @@ export class Fleet {
   lamps = (B, dusk) => {
     const evening = smooth(0, 0.4, 2.5 - dusk);
     for (const b of this.shown) {
-      const F = b.k.F, l = F.lamps, cabin = F.inside, on = b.alpha * (cabin ? evening : 1); if (!l || on <= 0) continue; const seen = on * (1 - smooth(820, 990, b.far)), near = on * (1 - smooth(105, 140, b.far)); if (seen <= 0) continue; const { M } = b, o = (b.k.sections.length - 1) * 12, at = (o, x, y, z) => [M[o] * x + M[o + 1] * y + M[o + 2] * z + M[o + 3], M[o + 4] * x + M[o + 5] * y + M[o + 6] * z + M[o + 7], M[o + 8] * x + M[o + 9] * y + M[o + 10] * z + M[o + 11]], f = [-M[2], -M[6], -M[10]], r = [M[o + 2], M[o + 6], M[o + 10]], two = 1 - smooth(38, 52, b.far), brake = !cabin && b.flags & 1, blink = b.flags >> 1 & 3, tick = (this.clock * 1.4 + b.slot * 0.37) % 1 < 0.5;
+      const F = b.k.F, l = F.lamps, cabin = F.inside, on = b.alpha * (cabin || b.q.truck ? evening : 1); if (!l || on <= 0) continue; const seen = on * (1 - smooth(820, 990, b.far)), near = on * (1 - smooth(105, 140, b.far)); if (seen <= 0) continue; const { M } = b, o = (b.k.sections.length - 1) * 12, at = (o, x, y, z) => [M[o] * x + M[o + 1] * y + M[o + 2] * z + M[o + 3], M[o + 4] * x + M[o + 5] * y + M[o + 6] * z + M[o + 7], M[o + 8] * x + M[o + 9] * y + M[o + 10] * z + M[o + 11]], f = [-M[2], -M[6], -M[10]], r = [M[o + 2], M[o + 6], M[o + 10]], two = 1 - smooth(38, 52, b.far), brake = !cabin && b.flags & 1, blink = b.flags >> 1 & 3, tick = (this.clock * 1.4 + b.slot * 0.37) % 1 < 0.5;
       const part = b.from > this.clock ? b.old : b.q.part, lead = part !== 2, tail = part !== 1, low = cabin ? 9000 : LOW, tone = cabin ? WARM : LED, reach = cabin ? 48 : 62; // where two cars are coupled no lamps burn
       for (const s of [1, -1]) { if (lead) for (const [x, y, z, q] of l.front) { if (!x && s < 0) continue; const p = at(0, x * s, y, z); B.disc(...p, ...f, HEAD, q, low * seen, tone); if (near * two > 0) B.beam(...p, ...f, DIPPED, reach, low * near * two, tone); } if (tail) l.rear.forEach(([x, y, z, q], i) => { const p = at(o, x * s, y, z), turn = tick && i === 1 && blink === (s > 0 ? 2 : 1); B.disc(...p, ...r, TAIL, q * 0.8, seen * (turn ? 90 : 5 + (brake ? 60 : 0)), turn ? AMBER : RED); }); }
-      if (lead && near * (1 - two) > 0) { const [, y, z] = l.front[0]; B.beam(...at(0, 0, y, z), ...f, DIPPED, reach, low * (l.front[0][0] ? 2 : 1) * near * (1 - two), tone); } if (cabin && near > 0) for (const [x, y, z, cd] of cabin) B.beam(...at(0, x, y, z), 0, -1, 0, ROUND, 5.2, cd * near, WARM); const glow = near * (1 - smooth(40, 70, b.far)); if (tail && glow > 0) { const [, y, z] = l.rear[0]; B.beam(...at(o, 0, y, z + 0.25), ...r, ROUND, 5.5, glow * (6 + (brake ? 55 : 0)), RED); }
+      if (lead && near * (1 - two) > 0) { const [, y, z] = l.front[0]; B.beam(...at(0, 0, y, z), ...f, DIPPED, reach, low * (l.front[0][0] ? 2 : 1) * near * (1 - two), tone); } if (cabin && near > 0) for (const [x, y, z, cd] of cabin) B.beam(...at(0, x, y, z), 0, -1, 0, ROUND, 5.2, cd * near, WARM); const glow = near * (1 - smooth(40, 70, b.far)); if (tail && glow > 0) { const [, y, z] = l.rear[0]; B.beam(...at(o, 0, y, z + 0.25), ...r, BACK, 5.5, glow * (6 + (brake ? 55 : 0)), RED); }
     }
   };
 

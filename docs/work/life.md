@@ -30,7 +30,7 @@ Read through `load()` of `tools/data/index.mjs` or cut out of the raw files by `
 | --- | --- | --- |
 | `blocks.json`, `pums.json`, `outside.json` | 5,954 census blocks; records of households and people whose traits go together; people from outside who work here | 2020 census (DHC), ACS microdata 2020 to 2024 (anonymous) |
 | `houses.json`, `households.json` | 151,104 buildings with homes or work and their door on the walking net; 364,399 homes with a household each | building records, assessor's roll, census |
-| `places.json` | 33,018 places: shops, kitchens, hotels, offices, schools, parks, sights, with kind, hours, size, seats, jobs | OpenStreetMap, business register, health permits (seats), licensed nurseries and homes, hotels' own room numbers, regions |
+| `places.json` | 33,020 places: shops, kitchens, hotels, offices, schools, parks, sights, with kind, hours, size, seats, jobs | OpenStreetMap, business register, health permits (seats), licensed nurseries and homes, hotels' own room numbers, regions |
 | `walk.bin`, `drive.bin` | sidewalks, crossings, stairs and paths with the time each way on that slope; streets with direction and lanes; hub lists for exact shortest ways | OpenStreetMap, laser heights |
 | `transit.bin` | 120 lines, 29,270 trips on a weekday without school, a Saturday and a Sunday, with vehicle blocks, running times, stops and tracks; stations of the region and the towns they serve | the operators' timetables as the State of California republishes them (Cal-ITP dataset, Creative Commons Attribution, meant for analysis and not for trip planners); exact stops and lines from the city |
 | `jobs.bin` | who works where: jobs counted, positions on rosters, visits to homes, commuters and the gate they come through | LODES 8 (2024), the census records' own way and minutes |
@@ -50,6 +50,10 @@ Read through `load()` of `tools/data/index.mjs` or cut out of the raw files by `
 **Ties.** Friends, relatives and colleagues are pairs that both sides can compute, so a meeting stands in both diaries or in neither.
 
 **Visitors.** Hotel guests fill real rooms at the season's occupancy; day visitors come from the region. Couples, families, friends, people travelling alone or on business, each with a hotel, a day of their stay, the parts of town they mean to see today and what they have seen already. Who comes before three leaves the bags at the desk and goes for lunch first.
+
+**People from around the bay** (`callers.js`). On a weekday about 100,000 come for something else than their job: a doctor, a meeting, relatives, the shops, an exhibition, a few hours outdoors; some 36,000 more only for the evening, for dinner with friends, a show or a bar. Another 37,000 drive through on the way from Marin to the peninsula or from Oakland to the airport, and stay at the wheel. Each has a town, a way that fits it (car, BART, ferry, Caltrain), and a whole day around the visit: who comes for the evening has worked at home first, and friends from one town each live alone.
+
+**Residents leave the city too.** Besides the 36,000 who drive to work outside, people take somebody to the airport, visit relatives in Oakland, shop at the big stores in Daly City or see a doctor in Berkeley (table `AWAY` in `plan.js`). In the morning the Bay Bridge is full, and a quarter to a third of those who would drive from the East Bay take the train.
 
 **People who work in the streets.** Letter carriers, parcel vans, refuse trucks, suppliers, parking officers, repair people with a route of real doors; taxi drivers and couriers who take the calls that come; the operators and conductors of every Muni trip.
 
@@ -86,11 +90,13 @@ A place needs so many people in each role at each hour (kind, size, hours, the j
 
 ## Transit
 
-Vehicles run the operators' own timetable: every trip of Muni, BART, Caltrain, the ferries and the neighbours' buses that touches the city. Late buses stay late, nobody overtakes, about six in ten arrive between one minute early and four late, as Muni counts it. A vehicle's day is cut into pieces, two pieces with a break make a duty, and each duty has an operator from the line's yard, a cable car a gripman and a conductor. Crews of BART, Caltrain, the ferries and other counties are not followed. Riders board while there is room. In a run for one sheet only the simulated people ride.
+Vehicles run the operators' own timetable: every trip of Muni, BART, Caltrain, the ferries and the neighbours' buses that touches the city. Late buses stay late, nobody overtakes, about six in ten arrive between one minute early and four late, as Muni counts it. A vehicle's day is cut into pieces, two pieces with a break make a duty, and each duty has an operator from the line's yard, a cable car a gripman and a conductor. Crews of BART, Caltrain, the ferries and other counties are not followed. Riders board while there is room. Whoever waits takes the first vehicle that goes their way, whatever its number, and thinks again when it is full: another line, on foot, a taxi, or home if what they wanted is not worth it. Nobody stands at a stop for longer than fifty minutes. Rides beyond the city cost what they cost there. In a run for one sheet only the simulated people ride.
 
 ## Cars and parking
 
-A trip by car has a driver with a licence and a reason. It starts where the car stands and ends with a search for a space whose length depends on place and hour. Taxis and rides have drivers with shifts; seven of ten come from other towns. Cars without a driver, which do exist in the city, are left out: the owner's rule is that no car drives without one. Bicycle share is left out too.
+A trip by car has a driver with a licence and a reason. It starts where the car stands and ends with a search for a space whose length depends on place and hour. Whether a round from home is done by car depends on the distance and on how hard it is to park there; what lies within twelve minutes is walked. Seven of ten single houses have a garage that is used for a car. Taxis and rides have drivers with shifts; seven of ten come from other towns; a ride costs more by day than it is worth to most, and late in the evening it is what people like best. Cars without a driver, which do exist in the city, are left out: the owner's rule is that no car drives without one. Bicycle share is left out too.
+
+The roads out of the city are gates with their own way in and out (`gates.js`): the Golden Gate Bridge, the Bay Bridge, Highway 101, Interstate 280, Skyline Boulevard, Mission Street and Bayshore Boulevard. `ROADS` says which of them people of a town take. The simulation counts the cars at each by hour (`tools/life/hours.mjs`), to be compared with the counts of the state.
 
 ## Markets, feasts, games, small customs
 
@@ -114,9 +120,9 @@ A function of day and hour (`weather.js`): low cloud in the night and morning, s
 
 The day of the whole city is computed once in Node and written down as files (`tools/bake/life/page.mjs`); the page reads the parts near the camera. A helper of the page (`src/world/life/near.worker.js`) thinks in steps of 0.2 s and sends short pieces of motion some seconds ahead; the page only moves and draws. Nobody on the sidewalks, in a car or on a bus is staged: each has the number of a person of the record.
 
-**On foot** (`stream.js`, `net.js`, `styles.js`, `distant.js`). People walk on footways that are measured against the drawn sidewalks, keep their lane, step aside, walk abreast with their own party, wait at the curb for the light of the drawn signal, form a line at doors, and stand where there is room, 1.5 m² a person at busy places. On street bridges and in the car tunnels they walk on the deck (`tools/bake/life/decks.mjs`). Who waits or rests may sit: on benches, in shelters, on lawns facing downhill. Whoever would be late hurries; nobody jumps.
+**On foot** (`stream.js`, `net.js`, `styles.js`, `distant.js`). People walk on footways that are measured against the drawn sidewalks, keep their lane, step aside, walk abreast with their own party, wait at the curb for the light of the drawn signal, form a line at doors, and stand where there is room, 1.5 m² a person at busy places. On street bridges and in the car tunnels they walk on the deck (`tools/bake/life/decks.mjs`). Who waits or rests may sit: on benches, in shelters, on lawns facing downhill. Whoever would be late hurries; nobody jumps. At a sight everybody stays with their own group of two to five, a metre or two from the next, turned this way and that: pictures of each other, one of all together, looking side by side, talking, one of them a few steps off (table `BUSY`); some sit down in the grass; after a minute or two they move on. Whoever strolls along shops goes into one every now and then and comes out again by the same door; where a place is full, people stand on the free ground beside it. The east sidewalk of the Golden Gate Bridge is walked where it is drawn (`tools/bake/life/gate.mjs`), with a look over Fort Point, at the south tower and in the middle.
 
-**Cars** (`roads.js`, `driving.js`, `rolling.js`). A trip follows the lanes painted on the street, keeps its distance, stops at lights, stop signs and for people on the crosswalk, and gives way. Its driver first walks to it, and nobody walks away from a car before it has arrived.
+**Cars** (`roads.js`, `driving.js`, `rolling.js`). A trip follows the lanes painted on the street, keeps its distance, stops at lights, stop signs and for people on the crosswalk, and gives way. Its driver first walks to it, and nobody walks away from a car before it has arrived. In every car sit the people of the record (`cabs.js`): whoever drives with both hands on the wheel, grown-ups beside, children and the passengers of a cab in the back. They are there within 82 metres of the camera; glass is clear within 70. The lanes lie on the drawn roadway between the curbs, on the tracks where streetcars run in the street, on the two big bridges where their decks are drawn (`tools/bake/life/spans.mjs`), and take their height from tunnels, bridges and cuts.
 
 **Buses** (`lines.js`, `fleet.js`, `riders.js`). Every bus trip of the timetable drives among the cars, with its line on the sign, its number, its operator, and its riders: they come from the stop through the doors, sit or stand, and get off where they meant to. Within 125 m the riders are to be seen.
 
@@ -139,20 +145,22 @@ Slots are the page's own: `item[slot]` for cars, `fleet.by.get(slot)` for buses.
 
 | File | Holds |
 | --- | --- |
-| `about.json` | days that exist, bodies, how many people |
+| `about.json` | days that exist, bodies, how many people, the floors of Pier 39 |
 | `<sheet>/net.bin` | footways, doors, places to stand and sit, room, decks, curbs |
 | `<sheet>/<day>/<hour>.bin` | who walks and who stays in the open on that sheet in that hour |
 | `folk/<day>.bin` | everybody of a day: body, height, pace; and the tables needed to read the hours |
-| `roads.bin`, `drives/<day>/` | lanes; trips by car in pieces of twenty minutes |
+| `roads.bin`, `drives/<day>/` | lanes; trips by car in pieces of twenty minutes, in the order of who drives (`trips.js`) |
 | `lines.bin`, `lines/<day>.bin`, `lines/<day>/<k>.bin` | ways and stops of the bus lines; the trips of the day; their riders |
 | `rails.bin` | tracks of every line with heights, stops, side of the doors, and how a car gets from the end of a line to its next trip: loop, change of direction, turntable |
 | `names.bin`, `cards/`, `cards/<day>/` | who everybody is, 512 people a file; visitors of a day |
 | `days/<day>.bin`, `days/<day>/` | the sentences of a day; the whole day of everybody, 512 people a file |
 | `parked/<day>/` | whose car stands at which space along the curbs (the spaces of `parked.bin`, and of `dress.bin` for the first area) |
 
-**Kept small** (`src/world/life/squeeze.js`, written by `tools/bake/life/squeeze.mjs`). What a program can find out again is not written down. Nearly nine walks in ten take the quickest way between two doors, so only the two doors are kept and the helper finds the way; when somebody arrives follows from the way and their own pace, and only the seconds that differ are kept; whoever lives or travels with the person before and does the same is written as "the same again". The rest is packed by how often each value turns up in the whole day (range coding with tables shared by all files of a day). The hours of the Tuesday take 36 instead of 79 MB, the days in words 56 instead of 82. Every file was compared with what it replaced: no way, no stay and no sentence differs.
+**Kept small** (`src/world/life/squeeze.js`, written by `tools/bake/life/squeeze.mjs`). What a program can find out again is not written down. Nearly nine walks in ten take the quickest way between two doors, so only the two doors are kept and the helper finds the way; when somebody arrives follows from the way and their own pace, and only the seconds that differ are kept; whoever lives or travels with the person before and does the same is written as "the same again". The rest is packed by how often each value turns up in the whole day (range coding with tables shared by all files of a day). The hours of the Tuesday take 36 instead of 79 MB, the trips by car 16 instead of 19. Every file was compared with what it replaced: no way, no stay and no sentence differs.
 
-One day of the whole city takes about 118 MB, what all days share about 27.
+**Left out** (`tools/bake/life/lean.mjs`, the last step of a day). Nobody can ask about somebody whom they cannot meet: the days in words of people who are neither in the open nor in a car nor have one at a curb that day are not written, and neither are small things at home and at work of less than about half an hour (a glass of water, a look at the phone); meals, cooking and reading stay. That takes the days in words from 59 to 50 MB.
+
+One day of the whole city takes 117 to 120 MB, what all days share about 27: 264 MB for the Tuesday and the Saturday, of the 285 that this part may use and the 450 of the whole city.
 
 ## What is computed when
 
@@ -161,8 +169,8 @@ One day of the whole city takes about 118 MB, what all days share about 27.
 | Bake, when data changes | facts, households, jobs, places, streets, timetable | about two minutes in Node (`bakeall`), plus walk and drive |
 | Opening | unpack, rosters, ties as functions | 1.5 s |
 | 04:00 of a day | plans of the households | the whole city about 65 s in one thread |
-| Every event | the next step of one person, vehicle or place | a Tuesday of the whole city: 18 million entries, about 5 minutes, 3 GB |
-| Page files | ground plans of 115 sheets, trips, riders, hours, cards, days, parked cars | about 40 minutes on the shared computer |
+| Every event | the next step of one person, vehicle or place | a Tuesday of the whole city: 20 million entries, 4 to 5 minutes, 3.5 GB |
+| Page files | ground plans of 117 sheets, trips, riders, hours, cards, days, parked cars, what can be left out | about 25 minutes a day on the shared computer |
 | When somebody looks | home hours, exact way, words | about a millisecond a person |
 
 A **sheet run** (`--sheet J3`) takes everybody with a reason to be there: residents, staff, visitors, guests, friends and the crews of its lines, about 100,000 people. The rest of the city exists as places and timetables. A **city run** takes everybody. A person's plan does not depend on which of the two is running.
@@ -175,27 +183,31 @@ A **sheet run** (`--sheet J3`) takes everybody with a reason to be there: reside
 | `world.js`, `net.js`, `transit.js`, `lines.js`, `gates.js`, `crew.js` | the city: places, streets, timetable, yards and crews, ways in and out |
 | `kinds.js`, `roles.js`, `roster.js`, `trades.js`, `needs.js`, `hours.js` | kinds of places, what they need, when they are open |
 | `work.js`, `care.js`, `ties.js`, `habits.js`, `origins.js`, `customs.js`, `calendar.js`, `weather.js`, `rates.js` | what a person's day depends on |
-| `plan.js`, `guests.js`, `sights.js`, `rounds.js`, `ways.js` | the plan of residents and commuters, of visitors, of people on rounds; how to get somewhere |
+| `plan.js`, `guests.js`, `callers.js`, `sights.js`, `rounds.js`, `ways.js` | the plan of residents and commuters, of visitors, of people from around the bay and those who drive through, of people on rounds; how to get somewhere |
 | `sim.js`, `fleet.js`, `money.js`, `stock.js`, `record.js` | the day happens; taxis; the ledger; goods; the record |
 | `home.js`, `leisure.js`, `shift.js`, `names.js`, `words.js`, `view.js`, `where.js` | looking closer: hours at home and at work, words, diaries, where somebody is at a second |
 | `card.js`, `short.js`, `reason.js`, `pace.js` | who somebody is, the short day of the panel, why, how fast somebody walks: shared by the simulation and the page |
-| `src/world/life/` | the page's side, see above; `clothes.js` gives everybody their own colours for a day (measured from the bodies' pictures by `tools/bake/life/clothes.mjs`) |
+| `src/world/life/` | the page's side, see above; `cabs.js` puts people into cars and trucks, `floors.js` knows the boards of Pier 39, `trips.js` packs the trips by car, `clothes.js` gives everybody their own colours for a day (measured from the bodies' pictures by `tools/bake/life/clothes.mjs`) |
 | `tools/bake/life/` | facts from raw data, in the order extract, osm, walk, drive, homes, people, places, transit, jobs, weld |
-| there: `lanes`, `lines`, `tracks` (with `turnback`), `stage` (with `footways`, `doors`, `spots`, `seats`, `decks`, `looks`, `offtrack`), `curbs` | the ground the page needs: lanes, bus ways, tracks, footways, places to stand and sit |
-| there: `page`, `drives`, `runs`, `cards`, `days`, `parked`, `about`, `squeeze` | the files of a day |
+| there: `tracks` (with `turnback`), `lanes` (with `spans`), `lines`, `stage` (with `footways`, `doors`, `spots`, `seats`, `decks`, `gate`, `pier`, `crowds`, `looks`, `offtrack`), `curbs` | the ground the page needs: lanes, bus ways, tracks, footways, places to stand and sit |
+| there: `page`, `drives`, `runs`, `cards`, `days`, `parked`, `about`, `squeeze`, `lean` | the files of a day |
 | `tools/life/run.mjs` | one day of a sheet: diaries and the ledger; `--ask <port>` keeps it open for questions |
 | `tools/life/test.mjs` | rules that may never fail, read from the record and not from the simulation's own state |
-| `tools/life/compare.mjs`, `usual.mjs`, `sights.mjs` | totals next to published ones; usual crowds; how many see a sight |
+| `tools/life/compare.mjs`, `hours.mjs`, `usual.mjs`, `sights.mjs` | totals next to published ones; who is where by hour, and the cars over the city line; what shops usually sell; how many see a sight (tunes the dice in `sights.js` after every change to the visitors' plans) |
+| `tools/life/passing.mjs` | people and cars within 60 m of a place by hour, read from the page's files |
 | `tools/life/stream.mjs`, `driving.mjs`, `riding.mjs`, `lights.mjs`, `asking.mjs` | the page's helper without a page: people, cars, buses with riders, lights, the panel's questions |
 
 A whole day for the page:
 
 ```
-node tools/bake/life/lanes.mjs
-node tools/bake/life/lines.mjs
-node tools/bake/life/tracks.mjs
+node tools/bake/life/tracks.mjs --dir <new folder>
+node tools/bake/life/lanes.mjs --dir <new folder>
+node tools/bake/life/lines.mjs --dir <new folder>
 node tools/bake/life/page.mjs --day 179 --stage 4 --dir <new folder>
+node tools/bake/life/lean.mjs --day 179 --dir <new folder>
 ```
+
+The ground plans need the crowds of all days that shall be shown (`data/work/life/crowds.json`, written by every run of the whole city). Before that `usual.mjs --sheet all`, when customers or prices have changed.
 
 ## Never
 
@@ -218,31 +230,40 @@ The page's helper has its own: nobody leaps, walks faster than they can, or sits
 
 ## Compared with published totals
 
-`compare.mjs` prints them side by side; the sources stand in `tools/life/published.json` and `local.json`. The numbers below are runs of sheet J3 alone: everybody who lives, works or spends time there, 109,618 people on Tuesday, June 28 and 144,442 on Saturday, July 9. Boardings are therefore only those of these people. The same table for the whole city is still to be made.
+`compare.mjs` prints them side by side; the sources stand in `tools/life/published.json` and `local.json`. The numbers are those of the whole city: 1,354,077 people on Tuesday, June 28 and 1,463,911 on Saturday, July 9, residents, commuters and visitors together. Two numbers with a stroke between them are Tuesday / Saturday.
 
 | what | published | here |
 |---|---|---|
-| asleep, hours a day | 8.76 | 8.56 |
-| at work | 4.26 | 5.33 |
-| leisure (television alone) | 4.60 (2.33) | 5.80 (1.90) |
-| eating | 1.16 | 1.57 |
-| household | 1.88 | 1.37 |
-| shopping | 0.67 | 0.37 |
-| caring for others | 0.53 | 0.14 |
-| ways a day | 4.48 | 4.51 |
-| on foot / car / transit / bicycle, % | 44 / 38 / 12 / 2 | 69 / 12 / 15 / 3 |
-| to work: car / transit / foot / bicycle / at home, % | 38 / 25 / 10 / 4 / 20 | 25 / 23 / 14 / 7 / 31 |
-| people passing Lombard and Hyde, Tuesday | 6,670 | 9,130 |
-| Hyde Street at the Wharf, Tuesday / Saturday | 16,806 / 23,622 | 22,368 / 39,001 |
-| Jefferson, Taylor to Jones, Tuesday / Saturday | 19,818 / 65,328 | 64,958 / 115,890 |
-| cars down the crooked block, Tuesday | 1,560 | 2,358 |
-| cars on Columbus, Tuesday | 11,900 | 4,653 |
-| boardings of the cable cars / the F line | 7,700 / 9,800 | 6,087 / 7,245 |
+| asleep, hours a day | 8.76 / 9.68 | 8.50 / 8.79 |
+| at work | 4.26 / 1.11 | 4.67 / 1.00 |
+| leisure (television alone) | 4.60 (2.33) / 6.48 (3.27) | 6.12 (1.97) / 8.54 (2.79) |
+| eating | 1.16 / 1.33 | 1.51 / 1.42 |
+| household | 1.88 / 2.26 | 1.41 / 1.86 |
+| shopping | 0.67 / 0.74 | 0.38 / 0.64 |
+| caring for others | 0.53 / 0.41 | 0.29 / 0.38 |
+| legs of ways a day, Tuesday | 4.48 | 4.72 |
+| on foot / car / transit / bicycle / taxi, %, Tuesday | 44 / 38 / 12 / 2.2 / 2.0 | 62 / 18 / 15 / 1.6 / 2.4 |
+| to work: car / transit / foot / bicycle / at home, % | 38 / 25 / 10 / 3.7 / 20 | 33 / 26 / 9.5 / 4.0 / 24 |
+| minutes to work | 33 | 31 |
+| boardings of Muni | 516,960 / 403,160 | 649,718 / 496,975 |
+| cable cars, the F line, Tuesday | 7,700, 9,800 | 10,923, 12,245 |
+| cars into the city over its line, all roads | 386,650 (average of a year) | 330,504 / 289,892 |
+| cars on the city streets that were counted, Tuesday | 100 % | 43 % |
+| cars on Columbus / down the crooked block, Tuesday | 11,900 / 1,560 | 9,246 / 2,325 |
+| people passing Lombard and Hyde, Tuesday | 6,670 | 8,448 |
+| Hyde Street at the Wharf | 16,806 / 23,622 | 18,358 / 33,373 |
+| Jones Street at the Wharf | 16,980 / 18,156 | 14,643 / 26,787 |
+| Jefferson, Taylor to Jones | 19,818 / 65,328 | 40,766 / 79,620 |
+| visitors of the crooked block, a summer day | 21,000 | 9,225 / 11,854 |
+| SFMOMA, Exploratorium, Academy of Sciences, de Young, Alcatraz, a day | 2,700, 2,000, 3,600, 3,000, 4,700 | 1,984, 1,791, 3,269, 2,088, 4,719 on the Tuesday |
 
 Misses and what is behind them:
 
-- **Cars.** The published shares are for the whole city; J3 is one of its densest corners, and visitors walk. Traffic that only passes through and trucks based outside the city are missing, which is why Columbus has less than half its cars.
-- **The Wharf is too full.** A third more on Hyde, two to three times as many on Jefferson as were counted in 2008. The number of visitors to its sights is my estimate, and parties go to and fro between shops and sights instead of along one line.
+- **Too much on foot, too little by car.** Nearly two thirds of all legs are walked, a fifth is driven. Whoever has a choice walks up to twelve minutes and more; the value people give to their time and the trouble of parking are my numbers.
+- **Streets with counters are too empty.** They carry 43 of a hundred counted cars: 19th Avenue four fifths, Lombard all, but Folsom, Howard, Masonic and Sunset only a tenth to a quarter. Ways prefer freeways and small streets to the arterials, and trucks based outside the city are missing.
+- **Transit is a quarter too full**, the cable cars a third.
+- **Evenings** are livelier than before and still quieter than the real ones. Within 60 m of Valencia and 18th 17 people walk and 4 stand at seven in the evening of the Tuesday, 5 and 1 at ten; before the Ferry Building 13 and 8 at seven, 3 and 2 at nine. Whoever sits at a table outside is missing, because no such tables are drawn. Late taxi rides stay below the published curve.
+- **The Wharf.** Jefferson Street has twice the people counted on a weekday of 2008 and a fifth more than on its Saturday; the crooked block has half the visitors that are told of it.
 - **Shopping and caring are too short.** Shops are visited quickly, and minding a child while doing something else counts as the other thing.
 - **Shops at the edges.** A few get no customers at all, others at the Wharf serve 250 people with one clerk.
 
@@ -255,10 +276,17 @@ What the facts do not say and somebody had to decide. The number behind each sta
 - **Money:** rent and costs of businesses, taxes, what is bought where and for how much.
 - **Habits:** who has a dog, prays, plays, runs, gardens, plays an instrument; who calls whom and when; what people like to read and watch.
 - **Visitors:** how many go to which sight (`tools/life/sights.json`), how long they stay and rest, when hotel rooms are ready, tickets to Alcatraz every 35 minutes, prices at the door where only a listing was found.
+- **Evenings:** who goes to bars by age and origin (nobody under 21), when dinner is, who steps outside a bar for some air (half of those under 45, 28 of a hundred older ones, 5 to 14 minutes), that half of the parties stand on the sidewalk for a few minutes before they part, which dinners and lunches are brought to the house, the last walk with the dog.
+- **Patience:** lines at a counter grow shorter in people's eyes with every one they have left; tills work up to twice as fast when the line is long; cars wait 8 to 50 minutes for the crooked block and turn away after that; at stops see Transit.
+- **Prices:** nine times the usual in the houses of the great fashion names, lunch a quarter cheaper than dinner, children half a portion.
+- **From around the bay:** how many come for an evening, a day, an errand, or only drive through (`callers.js`), and over which bridge.
+- **Hours:** an opening time like 10:00 to 06:00 at a shop is read as six in the evening.
+- **Nursing homes and shelters:** their day, hour by hour.
 - **Muni:** which yard a line belongs to, the length of its buses, which lines have wires, how long a bus stands (5 seconds and 1.7 a person), station exits marked `guess`; two cars on the K, L, M and N, every fifth car of the F from Milan; how fast trains run and brake; which platforms are high where the map does not say; where trains change direction (the nearest switch with room for the whole train, 25 seconds, 50 for two cars); half a turn on the turntable in 24 seconds and 7 before and after for the crew.
+- **Tracks and lanes:** where streetcars run in a street the inner lane lies on the track, or all lanes beside it; a lane is at least 2.55 m wide; strips with a raised border and tracks on ground of their own belong to no car.
 - **Streets:** how hard people brake and how long they wait for a gap, no turn on red where walkers get a head start, 25 miles an hour nearly everywhere.
 - **Clothes:** which colours people wear and how often (much black, grey, navy and denim).
-- **On foot:** how people wait at a curb, queue at a door, step aside; who sits down and for how long; which footways lie on a bridge or in a tunnel.
+- **On foot:** how people wait at a curb, queue at a door, step aside; who sits down and for how long; which footways lie on a bridge or in a tunnel; that two of three visitors of the Golden Gate Bridge walk out onto it, and how far; that groups at a sight stand as twos to fives with a metre or two between them; on Pier 39 people keep to the boards of the deck, nobody goes up to the walkways; that whoever strolls along shops spends about two thirds of the time inside.
 - **Cars at the curb:** which household owns which parked car (the nearest free space, longest stay first), who has a garage.
 - **The city is the city of about 2023**, as far as the sources go; every working day on the page is this Tuesday, every free day the Saturday.
 
@@ -272,8 +300,8 @@ What the facts do not say and somebody had to decide. The number behind each sta
 
 ## Status
 
-**Done:** homes, jobs, shops, timetables, visitors for the whole city; a Tuesday in which all rules hold for J3, a Saturday likewise; people on foot, cars, buses, streetcars, light rail and cable cars on the page for the whole city on that Tuesday; whoever is clicked tells who they are, what they do and why, where they live and work, and their day.
+**Done:** homes, jobs, shops, timetables, visitors for the whole city; a Tuesday and a Saturday of the whole city. All rules hold on both days for J3; over the whole city 13 of 1,354,077 people break one on the Tuesday and 19 of 1,463,911 on the Saturday (26 of these 32 sleep too little, some do not get to a post in the small hours because no bus goes, one child is not fetched from a nursery). Both days are on the page: people on foot, cars, box trucks, buses, streetcars, light rail and cable cars; whoever is clicked tells who they are, what they do and why, where they live and work, and their day.
 
-**Weak:** the misses above. Cars come and go out of sight instead of pulling out of a parking place. A parked car on the page stands there all day and does not look like the car its owner drives. There are 49 bodies with their faces and hair, dyed anew for every person; whoever drives for Muni wears navy, which is my guess at the uniform. High platforms are not built, and the lanes of the cars do not follow the tracks yet, so that cars and trains get in each other's way. The turntables are not drawn yet: the cars turn on the bare street. All cable cars of Powell Street wear one of three numbers and the sign of the Hyde line; every PCC car is lettered 1050 and every light rail car 2087, whatever the panel says. The queues for the cable cars are shorter than real ones at midday. Trucks look like vans. Nobody buys gas or uses a shared bicycle. Children under four are not drawn, and no dogs. Visitors who stay with relatives or in rented flats, cruise passengers and tour buses are missing. People who sleep on the street are only counted as residents of shelters. A few people without a duty go long without a meal.
+**Weak:** the misses above. Cars come and go out of sight instead of pulling out of a parking place. A parked car on the page stands there all day and does not look like the car its owner drives. There are 49 bodies with their faces and hair, dyed anew for every person; whoever drives for Muni wears navy, which is my guess at the uniform. High platforms are not built. Drivers are drawn within about eighty metres. Whoever takes a picture, calls, drinks or looks at the phone does it with an empty hand. There are no tables outside cafés, so nobody sits there, and nobody sits at the tables of Union Square and Pier 39 either. All cable cars of Powell Street wear one of three numbers and the sign of the Hyde line; every PCC car is lettered 1050 and every light rail car 2087, whatever the panel says. The queues for the cable cars are shorter than real ones at midday. Cars from other towns begin in the open where the map ends: north of the Golden Gate Bridge and on 101 and 280 south of the city line; the eastern span of the Bay Bridge has none. Some cars are taken out after a jam. Box trucks have a model of their own; parcel vans, garbage trucks and flatbeds still look like vans and pickups. Nobody buys gas or uses a shared bicycle. Children under four are not drawn, and no dogs. Visitors who stay with relatives or in rented flats, cruise passengers and tour buses are missing, and so are delivery trucks from outside the city. No weather and no news of the time in people's plans; the same handful of pastimes and first names comes back often; the pay of one trade varies widely; couples speak of each other rarely. People who sleep on the street are only counted as residents of shelters. A few people without a duty go long without a meal.
 
-**Not checked yet:** the rules over the whole city (only sheets); boardings by line for the whole city; people and buses beside photographs; the hour around four in the morning, when one day ends and the next begins.
+**Not checked yet:** a reader found something absurd in 22 of 50 random days; nearly all causes are repaired, but nobody has read fifty new days since. People, cars and buses beside photographs; days other than these two; the hour around four in the morning, when one day ends and the next begins.

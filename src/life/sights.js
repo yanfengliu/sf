@@ -1,20 +1,20 @@
 // How often visitors go to each part of town and look at each sight there, as dice. Written by tools/life/sights.mjs from the numbers of visits in tools/life/sights.json; what is not named here keeps the value in guests.js.
-export const WEIGHT = {"wharf":173.64,"lombard":13.17,"beach":1.52,"chinatown":3.68,"nob":0.65,"japan":1.47,"union":2.6,"ferry":4.88,"alcatraz":10.46,"bridge":269.56,"park":4.45,"west":12.38,"haight":9.32,"mission":3.04,"peaks":14.61,"soma":1.19,"bike":5,"out":8};
+export const WEIGHT = {"wharf":230.77,"lombard":15.91,"beach":3.74,"chinatown":5.22,"nob":0.94,"japan":1.81,"union":6.35,"ferry":6.38,"alcatraz":12.33,"bridge":75.61,"park":10.81,"west":26.58,"haight":17.56,"mission":5.81,"peaks":16.71,"soma":2.23,"bike":5,"out":8};
 export const SHARE = {
-  wharf: {"Pier 39":0.545,"Pier 39 Sea Lions":0.386,"Fisherman's Wharf":0.55,"Musée Mécanique":0.02,"Skystar Wheel - Fisherman’s Wharf":0.026,"Aquarium of the Bay":0.016,"USS Pampanito":0.022,"Red & White Fleet":0.055,"Pier 41 Gate 1":0.04,"Ghirardelli Square":0.325,"Aquatic Cove":0.191,"the cable car turntable at Hyde and Beach":0.134,"Hyde Street Harbor":0.056,"Umbrella Alley":0.048,"San Francisco Maritime Visitor Center":0.028,"National Maritime Museum":0.05,"Subpar Miniature Golf":0.006},
-  lombard: {"the top of the crooked block of Lombard Street":0.372,"the foot of the crooked block of Lombard Street":0.55,"George Sterling Park":0.002},
-  beach: {"Coit Tower":0.399,"Washington Square Park":0.55,"City Lights Booksellers":0.252,"Filbert Steps":0.214,"The Beat Museum":0.04},
-  chinatown: {"Dragon Gate":0.55,"Golden Gate Fortune Cookie Factory":0.048,"Portsmouth Square":0.105,"Old Saint Mary's Cathedral":0.076,"Tin How Temple":0.004,"Transamerica Redwood Park":0.052,"Chinese Historical Society of America":0.03},
-  nob: {"Grace Cathedral":0.268,"Huntington Park":0.27,"Cable Car Museum":0.55},
-  japan: {"Japan Town Peace Plaza":0.9},
-  union: {"Union Square":0.55,"Macy's":0.4,"Cable Car Turntable":0.539},
-  ferry: {"San Francisco Ferry Building":0.55,"Pier 14":0.127,"Rincon Park":0.129,"Pier 7":0.053,"Exploratorium":0.054,"Salesforce Park":0.073},
-  alcatraz: {"Ferry Alcatraz":0.9},
-  bridge: {"Golden Gate Bridge":0.324,"Golden Gate Overlook":0.091,"Fort Point":0.55,"Presidio Tunnel Tops":0.062,"Palace of Fine Arts":0.177,"Crissy Field":0.088,"Walt Disney Family Museum":0.018,"Baker Beach":0.049},
-  park: {"California Academy of Sciences":0.55,"de Young Museum":0.514,"Japanese Tea Garden":0.535,"Conservatory of Flowers":0.188,"San Francisco Botanical Garden":0.194,"Blue Heron Lake Boathouse & Bike Rental":0.383},
-  west: {"Sutro Baths":0.55,"Lands End Point":0.491,"Legion of Honor":0.238,"Ocean Beach":0.422},
-  haight: {"the corner of Haight and Ashbury":0.537,"Painted Ladies":0.55,"Alamo Square":0.263,"Buena Vista Park":0.033},
-  mission: {"Mission Dolores Park":0.55,"Mission Dolores Basilica":0.166,"Old Mission Dolores":0.125,"Clarion Alley":0.225,"Gilbert Baker Memorial Rainbow Flag":0.438},
-  peaks: {"Christmas Tree Point":0.9},
-  soma: {"San Francisco Museum of Modern Art":0.279,"Yerba Buena Gardens":0.9}
+  wharf: {"Pier 39":0.244,"Pier 39 Sea Lions":0.155,"Fisherman's Wharf":0.166,"Musée Mécanique":0.002,"Skystar Wheel - Fisherman’s Wharf":0.002,"Aquarium of the Bay":0.002,"USS Pampanito":0.01,"Red & White Fleet":0.027,"Pier 41 Gate 1":0.016,"Ghirardelli Square":0.125,"Aquatic Cove":0.091,"the cable car turntable at Hyde and Beach":0.072,"Hyde Street Harbor":0.017,"Umbrella Alley":0.015,"San Francisco Maritime Visitor Center":0.016,"National Maritime Museum":0.05,"Subpar Miniature Golf":0.002},
+  lombard: {"the top of the crooked block of Lombard Street":0.116,"the foot of the crooked block of Lombard Street":0.322,"George Sterling Park":0.003},
+  beach: {"Coit Tower":0.061,"Washington Square Park":0.08,"City Lights Booksellers":0.033,"Filbert Steps":0.021,"The Beat Museum":0.04},
+  chinatown: {"Dragon Gate":0.275,"Golden Gate Fortune Cookie Factory":0.022,"Portsmouth Square":0.062,"Old Saint Mary's Cathedral":0.032,"Tin How Temple":0.002,"Transamerica Redwood Park":0.028,"Chinese Historical Society of America":0.03},
+  nob: {"Grace Cathedral":0.126,"Huntington Park":0.091,"Cable Car Museum":0.192},
+  japan: {"Japan Town Peace Plaza":0.242},
+  union: {"Union Square":0.137,"Macy's":0.097,"Cable Car Turntable":0.109},
+  ferry: {"San Francisco Ferry Building":0.261,"Pier 14":0.061,"Rincon Park":0.056,"Pier 7":0.019,"Exploratorium":0.01,"Salesforce Park":0.028},
+  alcatraz: {"Ferry Alcatraz":0.242},
+  bridge: {"Golden Gate Bridge":0.159,"Golden Gate Overlook":0.1,"Fort Point":0.118,"Presidio Tunnel Tops":0.028,"Palace of Fine Arts":0.148,"Crissy Field":0.063,"Walt Disney Family Museum":0.012,"Baker Beach":0.03},
+  park: {"California Academy of Sciences":0.1,"de Young Museum":0.089,"Japanese Tea Garden":0.088,"Conservatory of Flowers":0.035,"San Francisco Botanical Garden":0.033,"Blue Heron Lake Boathouse & Bike Rental":0.056},
+  west: {"Sutro Baths":0.17,"Lands End Point":0.122,"Legion of Honor":0.055,"Ocean Beach":0.107},
+  haight: {"the corner of Haight and Ashbury":0.194,"Painted Ladies":0.2,"Alamo Square":0.093,"Buena Vista Park":0.004},
+  mission: {"Mission Dolores Park":0.172,"Mission Dolores Basilica":0.044,"Old Mission Dolores":0.025,"Clarion Alley":0.055,"Gilbert Baker Memorial Rainbow Flag":0.109},
+  peaks: {"Christmas Tree Point":0.242},
+  soma: {"San Francisco Museum of Modern Art":0.068,"Yerba Buena Gardens":0.143}
 };

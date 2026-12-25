@@ -31,10 +31,13 @@ export const ACTS = {
   quiz: A('rest', 'watching a game show', 'watched a game show'), docu: A('rest', 'watching a documentary', 'watched a documentary'), clips: A('rest', 'watching videos on the phone', 'watched videos on the phone'), seek: A('work', 'looking for a job', 'looked for a job'), bite: A('eat', 'eating something out of a paper bag in front of {at}', 'got something to eat {at} and ate it outside'),
   // only for the page: how an outing in a park is drawn (words.js, outside)
   grass: A('rest', 'sitting on the grass {at}', 'sat on the grass {at}'), onlook: A('rest', 'looking on {at}', 'looked on {at}'),
+  air: A('rest', 'standing outside {at}', 'stood outside {at}'),
 };
+// A visit over the dinner hour is a dinner.
+export const supper = (t, end) => end - t > 4200 && t < 16.2 * 3600 && end > 14.7 * 3600;
 export const ACT = Object.keys(ACTS), act = Object.fromEntries(ACT.map((n, i) => [n, i]));
 // Reasons. The words are put together in words.js from the reason, the person or place it is about, and the hour.
-export const WHY = ['none', 'duty', 'tired', 'hungry', 'habit', 'fridge', 'treat', 'child', 'dog', 'friend', 'partner', 'family', 'appointment', 'errand', 'air', 'body', 'curious', 'faith', 'clothes', 'gift', 'cash', 'letter', 'early', 'closed', 'full', 'queue', 'soldout', 'late', 'rain', 'alone', 'neighbor', 'holiday', 'home', 'bored', 'health', 'work', 'service', 'standin', 'transfer', 'trip', 'sick', 'lunch', 'study', 'company', 'money', 'sun', 'plan', 'sights', 'order', 'custom', 'rest', 'spare', 'firstlook'];
+export const WHY = ['none', 'duty', 'tired', 'hungry', 'habit', 'fridge', 'treat', 'child', 'dog', 'friend', 'partner', 'family', 'appointment', 'errand', 'air', 'body', 'curious', 'faith', 'clothes', 'gift', 'cash', 'letter', 'early', 'closed', 'full', 'queue', 'soldout', 'late', 'rain', 'alone', 'neighbor', 'holiday', 'home', 'bored', 'health', 'work', 'service', 'standin', 'transfer', 'trip', 'sick', 'lunch', 'study', 'company', 'money', 'sun', 'plan', 'sights', 'order', 'custom', 'rest', 'spare', 'firstlook', 'lastlook'];
 export const why = Object.fromEntries(WHY.map((n, i) => [n, i]));
 // Bits of a step.
 export const F = { FIX: 1, END: 2, KEEP: 4, OPEN: 8, RUN: 16, CAR: 32, BIKE: 64, MEET: 128, HOLD: 256, VAN: 512, STAFF: 1024, WITH: 2048, HOME: 4096, CABLE: 8192, LATE: 16384 };

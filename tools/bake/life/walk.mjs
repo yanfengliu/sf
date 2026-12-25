@@ -2,7 +2,7 @@
 // Sidewalks, crossings and stairs come from OpenStreetMap, where nearly all of them are drawn; streets without one are walked along the centre line of the city survey.
 // node tools/bake/life/walk.mjs        about a minute, most of it for the hub lists
 import fs from 'node:fs'; import path from 'node:path'; import { RAW, toLocal } from '../../data/lib.mjs'; import { pack } from '../pack.mjs'; import { hubs, search } from './hubs.mjs';
-import { DIR, read, height, length, weave, straighten, compact, parts, nearest, words, proper } from './weave.mjs'; import { WAY, SPEED, slowed, UNIT, CROSSING } from '../../../src/life/way.js';
+import { DIR, read, height, length, weave, straighten, compact, parts, nearest, words, proper } from './weave.mjs'; import { WAY, SPEED, slowed, UNIT, CROSSING } from '../../../src/life/way.js'; import { LINE, LOOK, MARK, NAME, high } from './gate.mjs';
 const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6) + ' s ', ...a), hyp = Math.hypot, W = words();
 
 // Centre lines of the city survey.
@@ -32,6 +32,9 @@ for (const [no, l] of TRUE.entries()) {
   for (const w of order) { const p = [], n = []; w.p.forEach((q, i) => { const s = i === 0 && moved.has(w.n[0]) ? moved.get(w.n[0]) : on(...q, s0, s0 + 26).s; for (let c = 0; i && c < l.length; c++) if (cum[c] > s0 + 0.15 && cum[c] < s - 0.15) { p.push(l[c]); n.push(`true${no}/${c}`); } p.push(place(s)); n.push(w.n[i]); moved.set(w.n[i], s); s0 = s; }); w.p = p; w.n = n; k++; }
   for (const w of ways) w.n.forEach((id, i) => { if (moved.has(id)) w.p[i] = place(moved.get(id)); }); log(`${k} pieces of measured stairs lie on their true line`);
 }
+// The sidewalk of the Golden Gate Bridge lies where the landmark draws it; above Fort Point, at the south tower and in the middle a step to the rail makes a corner where people stand and look.
+{ const old = ways.filter(w => w.t.name === NAME), ends = old.flatMap(w => [[w.n[0], w.p[0]], [w.n.at(-1), w.p.at(-1)]]).sort((a, b) => b[1][1] - a[1][1]), at = i => LINE[i].slice(0, 2), put = (p, n) => ways.push({ t: { highway: 'footway', name: NAME }, p, n, kind: WAY.PATH, name: 0 });
+  if (old.length) { for (const w of old) ways.splice(ways.indexOf(w), 1); put([ends[0][1], ...LINE.map((_, i) => at(i)), ends.at(-1)[1]], [ends[0][0], ...LINE.map((_, i) => 'gate/' + i), ends.at(-1)[0]]); for (const [k, i] of Object.entries(MARK)) put([at(i), LOOK[k]], ['gate/' + i, 'gate/' + k]); log(`the walk of the Golden Gate Bridge in place of ${old.length} pieces of the map`); } }
 for (const w of ways) { // its own name, else the street it runs along; crossings carry the street they cross
   if (w.t.name) { w.name = W.of(w.t.name); continue; } const p = w.p, i = p.length >> 1, a = p[Math.max(0, i - 1)], b = p[i], over = CROSSING(w.kind), s = w.kind === WAY.INDOOR ? null : street((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, b[0] - a[0], b[1] - a[1], !over, w.kind === WAY.WALK || over ? 26 : 9); if (s) w.name = W.of(s.name);
 }
@@ -60,8 +63,8 @@ for (const [reach, least] of [[30, 0], [150, 1500]]) for (let round = 0, links =
 
 // Time along each edge, every few metres on its slope; lights and street corners cost a wait.
 for (const e of g.edges) {
-  const wait = e.kind === WAY.SIGNAL ? 12 : e.kind === WAY.MARKED ? 2 : e.kind === WAY.PLAIN ? 3 : 0, L = length(e.p), n = Math.max(1, Math.round(L / 7)); let out = wait, back = wait, up = 0, down = 0, h0 = height(...e.p[0]);
-  if (e.kind === WAY.INDOOR) { out += L / SPEED; back += L / SPEED; } else for (let i = 1; i <= n; i++) { const h = height(...along(e.p, L * i / n)), dh = h - h0; h0 = h; if (dh > 0) up += dh; else down -= dh; out += slowed(L / n, dh, e.kind === WAY.STEPS); back += slowed(L / n, -dh, e.kind === WAY.STEPS); }
+  const wait = e.kind === WAY.SIGNAL ? 12 : e.kind === WAY.MARKED ? 2 : e.kind === WAY.PLAIN ? 3 : 0, L = length(e.p), n = Math.max(1, Math.round(L / 7)); const gate = W.list[e.name] === NAME, tall = (x, z) => { const y = gate ? high(x, z) : NaN; return y === y ? y : height(x, z); }; let out = wait, back = wait, up = 0, down = 0, h0 = tall(...e.p[0]);
+  if (e.kind === WAY.INDOOR) { out += L / SPEED; back += L / SPEED; } else for (let i = 1; i <= n; i++) { const h = tall(...along(e.p, L * i / n)), dh = h - h0; h0 = h; if (dh > 0) up += dh; else down -= dh; out += slowed(L / n, dh, e.kind === WAY.STEPS); back += slowed(L / n, -dh, e.kind === WAY.STEPS); }
   e.out = Math.max(1, Math.round(out / UNIT)); e.back = Math.max(1, Math.round(back / UNIT)); e.up = up; e.down = down; e.len = L;
 }
 const E = g.edges, N = g.X.length, flat = { n: N, a: E.map(e => e.a), b: E.map(e => e.b), out: E.map(e => e.out), back: E.map(e => e.back) }, H = hubs(flat, { log });

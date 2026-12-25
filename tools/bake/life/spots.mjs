@@ -2,11 +2,15 @@
 //   const A = await spots(sheet, g, W)         g: ground(sheet) of footways.mjs, W: the world of the simulation
 //   A.area(l)                                  → { cells: Float32Array of x, z, room …, n, view: [x, z] | 'in' | 'out' | null, reach } for a place in the open, or the sidewalk in front of a door
 //   A.free(x, z)                               may one stand here?       A.clear(ax, az, bx, bz) may one walk straight from here to there?
-import fs from 'node:fs'; import path from 'node:path'; import { ROOT } from '../../data/lib.mjs'; import { load } from '../../data/index.mjs'; import { AT } from '../../../src/life/world.js'; import { openAir } from '../../../src/life/where.js'; import { roll } from '../../../src/life/rand.js'; import { G } from './footways.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { ROOT } from '../../data/lib.mjs'; import { load } from '../../data/index.mjs'; import { AT } from '../../../src/life/world.js'; import { openAir } from '../../../src/life/where.js'; import { roll } from '../../../src/life/rand.js'; import { G } from './footways.mjs'; import { SPOTS } from './gate.mjs';
 const hyp = Math.hypot, PAVED = new Set([G.WALK, G.MADE, G.STAIR, G.APRON]), OPEN = new Set([...PAVED, G.LOT, G.GREEN]);
 const WALKED = new Set([G.WALK, G.MADE, G.STAIR]);
-// Named places that are more than a point. r: how far people spread, on: paved ground only or any; parts: [x, z, r] … where they stand if not all round one middle; at: the middle where the point of the map is in the water or on a roof; view: what they look at.
+// Named places that are more than a point. r: how far people spread, on: paved ground only or any; parts: [x, z, r] … where they stand if not all round one middle; at: the middle where the point of the map is in the water or on a roof; view: what they look at; cells: exactly these places.
 const PLACES = [
+  [/^(the )?Golden Gate Bridge$/, { r: 36, at: [-4909, -672], view: [-5140, -1350], on: OPEN }], // the visitor plaza
+  [/^the south tower of the Golden Gate/, { cells: SPOTS.tower, view: [1500, 900] }],
+  [/^the Golden Gate Bridge above Fort/, { cells: SPOTS.fort, view: [1500, 900] }],
+  [/^the middle of the Golden Gate/, { cells: SPOTS.middle, view: [1500, 900] }],
   [/^the top of the crooked block/, { r: 7, at: [2, -64], parts: [[1, -66, 7], [5, -49, 5], [13, -52, 5]], view: [62, -70], on: WALKED }],
   [/^the foot of the crooked block/, { r: 24, at: [131, -80], view: [66, -70], on: WALKED }],
   [/^Fisherman's Wharf$/, { r: 170, on: PAVED, z: [-790, -640] }],
@@ -17,6 +21,9 @@ const PLACES = [
   [/^the cable car turntable/, { r: 15, inner: 5.5, view: 'in', on: OPEN }],
   [/^Umbrella Alley/, { r: 16, on: OPEN }],
   [/^the corner of|^the steep block/, { r: 14, view: 'out', on: PAVED }],
+  [/^Pier 39$/, { r: 16, at: [791.3, -957], parts: [[827.1, -879.9, 16], [803.9, -929.8, 16], [791.3, -957, 16], [781.1, -990.8, 14], [768.4, -1018, 18], [756.4, -1081.9, 16], [813.6, -1077.6, 16]], on: OPEN }], // the street between the houses, the square with the carousel, the end of the pier
+  [/^Pier 39 Sea Lions/, { r: 22, at: [724, -1029.4], view: [686.4, -1011.9], on: OPEN }], // at the rail above the floats
+  [/^Pier 39 Marina/, { r: 14, at: [817.8, -1068.5], view: [900, -1000], on: OPEN }],
   [/^Painted Ladies$/, { r: 24, at: [-1197, 2806], view: [-1150, 2806], on: OPEN }], // on the lawn of Alamo Square, across the street from the houses
   [/^View on Golden Gate|^the Vallejo steps/, { r: 12, view: [-900, -1500], on: OPEN }],
 ];
@@ -46,6 +53,7 @@ export async function spots(sheet, g, W) {
   };
   const area = l => {
     let a = known.get(l); if (a) return a; const air = openAir(W, l), name = air ? W.names[W.place.pname[l]] : '', own = air ? PLACES.find(([r]) => r.test(name))?.[1] : null, kind = air ? W.kind(l) : '', [x, z] = own?.at ?? W.xz(l); let q = own ?? (air ? KIND[kind] : null), shape = null;
+    if (own?.cells) { a = { cells: Float32Array.from(own.cells), x, z, view: own.view, name, kind }; a.n = a.usual = a.cells.length / 3; known.set(l, a); return a; }
     if (!own && SHAPE[kind]) { const fits = [...grounds.filter(s => SHAPE[kind].test(s.kind) && kind !== 'park'), ...(kind === 'park' ? parks : [])].filter(s => holds(s.shape, x, z)); shape = fits[0]?.shape ?? null; }
     if (!q) { const s = W.spot(l), [u, v] = s >= 0 ? W.walk.at(s) : [x, z]; q = { r: l >= AT.STOP ? 6 : 9, on: PAVED, view: l >= AT.STOP ? 'road' : null }; a = { cells: gather(u, v, q), x: u, z: v }; if (a.cells.length < 18) a.cells = gather(u, v, { ...q, r: 18 }); }
     else { a = { cells: q.parts ? Float32Array.from(q.parts.flatMap(([u, v, r]) => [...gather(u, v, { ...q, r })])) : gather(x, z, { ...q, shape }), x, z }; for (let r = 30; a.cells.length < 30 && r < 130; r *= 1.7) a.cells = gather(x, z, { ...q, shape: null, inner: 0, r, on: OPEN }); }

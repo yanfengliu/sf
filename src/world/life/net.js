@@ -6,6 +6,7 @@
 //   n.path(e, u, e2, u2)                → the quickest way on this sheet, or null     n.quick(kinds, a, b) the same between two doors, places or edges at the border     n.time(e, u0, u1) seconds     n.near(x, z, reach) → [edge, share, distance]
 import { WAY } from '../../life/way.js';
 const hyp = Math.hypot, CELL = 16, FAST = 0.7;
+const FLOOR = new Set([0, 5, 6]); // way.js: sidewalks, paths and squares, where people may stand
 export const END = { door: 0, area: 1, border: 2 }, VIEW = { none: 0, in: 1, out: 2, road: 3, point: 4 }, NONE = -32768, NOWHERE = 65535;
 // Seconds that the times of the net allow for waiting at each kind of crossing (tools/bake/life/walk.mjs).
 export const WAIT = { [WAY.SIGNAL]: 12, [WAY.MARKED]: 2, [WAY.PLAIN]: 3 };
@@ -29,6 +30,8 @@ export class Net {
   read(from, u0, turns, a, b, u1) { const out = []; let h = from; for (let i = a; ; i++) { const back = h & 1, one = out.length === 0, last = i >= b; out.push([h >> 1, one && u0 >= 0 ? u0 : back, last && u1 >= 0 ? u1 : 1 - back]); if (last) return out; h = this.onward(h)[turns[i]]; if (h === undefined) return null; } }
   // The point at share u of edge e: x, z, room on both sides, direction from a to b.
   at(e, u, o = []) { const { first, xz, half } = this, a = first[e], b = first[e + 1] - 1; let d = u * this.len[e], i = a + 1; for (; i < b; i++) { const l = hyp(xz[i * 2] - xz[i * 2 - 2], xz[i * 2 + 1] - xz[i * 2 - 1]); if (d <= l) break; d -= l; } const dx = xz[i * 2] - xz[i * 2 - 2], dz = xz[i * 2 + 1] - xz[i * 2 - 1], l = hyp(dx, dz) || 1, t = Math.max(0, Math.min(1, d / l)); o[0] = xz[i * 2 - 2] + dx * t; o[1] = xz[i * 2 - 1] + dz * t; o[2] = (half[i - 1] + (half[i] - half[i - 1]) * t) / 100; o[3] = dx / l; o[4] = dz / l; o[5] = this.tall ? this.high(i, t) : NaN; return o; }
+  // The point s metres on from share u of edge e, around corners onto the footways that go on there; null where only a crossing, stairs or nothing follows. As from at(); o[6]: 1 when that is the way from a to b, -1 the other way; o[7] the edge.
+  along(e, u, s, o = []) { let h = e * 2 + (s < 0 ? 1 : 0), d = Math.abs(s), v = s < 0 ? u : 1 - u; for (let k = 0; k < 9; k++) { const l = this.len[h >> 1]; if (d <= v * l) { if (k && !FLOOR.has(this.kind[h >> 1])) return null; const t = 1 - v + d / (l || 1); this.at(h >> 1, h & 1 ? 1 - t : t, o); o[6] = h & 1 ? -1 : 1; o[7] = h >> 1; return o; } d -= v * l; h = this.onward(h).find(q => FLOOR.has(this.kind[q >> 1]) || this.kind[q >> 1] === 9) ?? -1; if (h < 0) return null; v = 1; } return null; }
   // Height at share t between the points i - 1 and i of a line; NaN: on the ground.
   high(i, t) { const a = this.tall.get(i - 1), b = this.tall.get(i); return a !== undefined && b !== undefined ? a + (b - a) * t : (t < 0.02 ? a : t > 0.98 ? b : undefined) ?? NaN; }
   // Corner points of edge e between two shares, in walking order: f(x, z, half, metres walked on this edge, height or NaN: the ground).
