@@ -114,7 +114,7 @@ The towers at Transamerica, Salesforce, 555 California, Embarcadero Center and s
 
 **Roofs.** `tools/bake/houses/tones.mjs` reads each roof off the aerial pictures of May 2022: it finds the roof in the picture (tall houses lean away from the flight line, three lines, 0.153 m a metre of height and kilometre), measures brightness against the asphalt around it and hue against the neutral grey of its flight line, and keeps one tone, or two with the share of the second where a part was laid anew. Walls that the camera saw at a slant (20,462 fronts) get their colour the same way.
 
-**Shapes.** `roofs.mjs` fits level and pitched pieces to the laser scan of 2023 for 165,769 houses. `wells.mjs` finds light wells and open corners in the same scan: 27,426 shafts, each with the depth the scan saw; a reading that only a glass front threw back (a mirror image below the ground) is left out. `first.mjs` brings kinds, tones and wells to the 1,947 hand-surveyed houses around Lombard.
+**Shapes.** `roofs.mjs` fits level and pitched pieces to the laser scan of 2023 for 165,769 houses. `wells.mjs` finds light wells and open corners in the same scan: 27,426 shafts, each with the depth the scan saw; a reading that only a glass front threw back (a mirror image below the ground) is left out. Under a freeway the scan saw the deck and not the roof. Where a measured roof comes nearer than 1.6 m to the deck above it (16 houses), `roofs.mjs` takes the deck out of the scan, measures what lies beside it and keeps the roof under the deck; the eight long sheds under I-280 at Cesar Chavez came down from 12 to 13 m to their real 3.4 to 4.1 m this way, and `decked.json` tells `types.mjs` that they are sheds. A building taller than the deck keeps its roof: the bus ramps lead into the Transit Center. `first.mjs` brings kinds, tones and wells to the 1,947 hand-surveyed houses around Lombard.
 
 **Paint and stuff.** Boards, shingles and brick have a paint of their own: old brick that was painted shows its joints but no red (`SURF.PAINTED`), shingles may be laid in two paints, poured concrete shows either a level joint every 2.7 m or the grid of its formwork. No two houses are equally old: `worn` gives each its own share of pale and dark runs and of streaks under its ledges, from none to three times the usual, without changing its colour as a whole. Net curtains have folds, twigs and leaves are cut out of flat pieces.
 
@@ -138,7 +138,7 @@ Each through `node tools/heavy.mjs bake --as buildings --gb N -- node --max-old-
 
 1. `houses/stock.mjs`: outlines, ages, uses, homes, buildings since 2010 (9 GB, 40 s)
 2. `city.mjs` (13 GB, 35 s), then garages and seats of the lead
-3. `houses/roofs.mjs` (6 GB, 6 min; single houses with `--only x0,z0,x1,z1` in seconds) and `houses/towers.mjs` (7 GB, 2 min), `city.mjs`
+3. `houses/roofs.mjs` (6 GB, 6 min; single houses with `--only x0,z0,x1,z1` in seconds; those under a freeway deck with `--decks` in one to two minutes) and `houses/towers.mjs` (7 GB, 2 min), `city.mjs`
 4. `houses/types.mjs` (9 GB, 10 s), `city.mjs`
 5. `houses/tones.mjs` and `houses/wells.mjs` (6 and 5 GB, 60 and 80 s, together)
 6. `houses/first.mjs`, `city.mjs`, `shops.mjs`, `houses/thresholds.mjs`
@@ -274,6 +274,8 @@ On 24 and 25 December 2026, with the state of this commit:
 - Around Columbus Avenue thirteen houses built by hand show the room of the last shop of their front behind every pane (wish 555 to `region:north-beach`: 122 of 861 panes and doors).
 - 340 Fremont has the same white wall on every side; in reality its western half is dark glass. A tower has one look, not one for each side.
 - 345 California lacks the glass bridges in its open slot.
+- The Transit Center (2006, 1361) has a plain metal roof; in reality it carries a park with lawns and trees from end to end.
+- Three houses reach with a corner of their parapet 0.7 to 0.9 m between the girders of a deck, below the roadway: 16301 (2065, 1662), 26544 (1772, 2377), 43626 (1034, 3626).
 - The second critic pass was not made with fresh eyes.
 - Seven towers rise less than a metre over their base: 11849, 18068, 24107, 41513, 43670, 46513, 158364.
 - Three doors of the first area have the ground more than 40 cm above their sill: 1265 (105, 85) and 1167 (399, 305), whose walls look at a slope and not at a street, and 2 (587, 361). In the city 1,773 of the 12,296 houses without a wall on a street have their entrance in a wall along which the ground falls more than a metre, though 1,119 of them have a level one: `back` in `levels.js` takes the longest. Changing it moves doors that `life` has baked.

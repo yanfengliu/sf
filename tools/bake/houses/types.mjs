@@ -3,7 +3,7 @@
 // Reads the houses city.mjs has written, so: city, types, city again. The houses around Lombard Street, which stand in buildings.bin, get theirs too, under b and their number (first.mjs puts them in). Facts from the assessor's roll and land use (2023), the list of tall buildings (USGS), the open map (since 2010 or with a name), the lots; the roof over the street from the scan. The rules stand in kinds.mjs.
 import fs from 'node:fs'; import path from 'node:path';
 import { load } from '../../data/index.mjs'; import { WORK } from '../../data/lib.mjs'; import { OUT } from '../../build/geo.mjs'; import { unpack } from '../pack.mjs'; import { kindOf, moodOf } from './kinds.mjs';
-import { SECTIONS, recordOf, sampler, unfold } from '../../../src/world/town/record.js'; import { openShops } from '../../../src/world/buildings/shops.js'; import { TYPES } from '../../../src/world/buildings/types.js';
+import { SECTIONS, recordOf, sampler, unfold } from '../../../src/world/town/record.js'; import { openShops } from '../../../src/world/buildings/shops.js'; import { T, TYPES } from '../../../src/world/buildings/types.js';
 const t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + ' s ', ...a), open = async f => unpack(fs.readFileSync(path.join(OUT, f)));
 const [B, roll, lots, pub, tall, map] = await Promise.all(['buildings', 'roll', 'lots', 'publicbuildings', 'tall', 'outlines'].map(n => load(n))); log('tables', B.length, roll.length, lots.length);
 
@@ -35,10 +35,11 @@ for (let s = 0; s < SECTIONS; s++) { const T = unfold(...await open(`homes/${s}.
   let n = 0; const found = []; for (const f of F) if (!f.y || !f.q) { const l = round(f), y = l.filter(([d, g]) => g.y && d < 90).slice(0, 9).map(([, g]) => g.y).sort((a, b) => a - b); found.push([f, y[y.length >> 1] ?? 0, l.find(([d, g]) => g.q && d < 70)?.[1].q ?? '']); } for (const [f, y, q] of found) { if (!f.y && y) { f.y = y; n++; } if (!f.q) f.q = q; } log('years taken from the neighbours', n); }
 
 // ---- The kinds
+const DECKED = new Set((() => { const f = path.join(WORK, 'houses/decked.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : []; })()); // sheds under a freeway (roofs.mjs)
 const mix = (a, b) => { let h = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b + 0x7F4A7C15 | 0, 0xC2B2AE35); h = Math.imul(h ^ h >>> 15, 0x2C1B3C6D); h = Math.imul(h ^ h >>> 12, 0x297A2D39); return ((h ^ h >>> 15) >>> 0) / 4294967296; };
 const out = {}, tally = {}, by = {}; for (const f of F) {
   // row: a step of 0.382 for every lot of 25 feet along the street, started anew in every cell of 160 m
-  const row = k => (f.along / 7.62 * 0.381966 + mix(Math.floor(f.x / 160) * 97 + Math.floor(f.z / 160), k * 2 + f.turn) + 1000) % 1, t = kindOf(f, k => mix(f.ix * 8 + k, f.iz), row); if (!TYPES[t]) throw new Error('no kind for ' + JSON.stringify(f)); out[f.key] = [t, f.yard, moodOf(f)]; const n = TYPES[t].name; tally[n] = (tally[n] ?? 0) + 1; ((by[f.q || '-'] ??= {}))[n] = (by[f.q || '-'][n] ?? 0) + 1;
+  const row = k => (f.along / 7.62 * 0.381966 + mix(Math.floor(f.x / 160) * 97 + Math.floor(f.z / 160), k * 2 + f.turn) + 1000) % 1, t = DECKED.has(f.key) ? T.SHED : kindOf(f, k => mix(f.ix * 8 + k, f.iz), row); if (!TYPES[t]) throw new Error('no kind for ' + JSON.stringify(f)); out[f.key] = [t, f.yard, moodOf(f)]; const n = TYPES[t].name; tally[n] = (tally[n] ?? 0) + 1; ((by[f.q || '-'] ??= {}))[n] = (by[f.q || '-'][n] ?? 0) + 1;
 }
 fs.writeFileSync(path.join(WORK, 'houses/types.json'), JSON.stringify(out)); log('kinds', Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));
 if (process.argv.includes('--say')) for (const [q, m] of Object.entries(by).sort()) { const s = Object.values(m).reduce((a, b) => a + b, 0); console.log(q.padEnd(34), String(s).padStart(5), Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([k, n]) => `${k.toLowerCase()} ${Math.round(100 * n / s)}`).join(', ')); }
