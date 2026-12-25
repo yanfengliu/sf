@@ -1,7 +1,7 @@
 // The helper that knows what everybody near the camera does: on foot (stream.js) and at the wheel (driving.js). The page says where it looks and what time it is; this fetches the files around and sends back motion.
 //   in   { open: { reach, most, cars, buses, lights } }               once. most, cars: how many people and cars at the same time; buses: somebody draws them (fleet.js)
 //        { jump: { day, T, x, z, off, epoch } }                        another day or hour. T: seconds after 04:00; off: clock of the page minus T
-//        { at: { T, x, z, look, rails } }                             about five times a second. look: { x, z, wide } where the camera looks and the cosine of half its angle, null when it looks down; rails: the cable cars (cable.js)
+//        { at: { T, x, z, look } }                             about five times a second. look: { x, z, wide } where the camera looks and the cosine of half its angle, null when it looks down
 //        { ask, near: [x, z, r], wheels }                             answered with { ask, near: [...] }: people, with `wheels` cars
 //        people inside a bus are among them: their pieces are in the frame of the bus (riders.js)
 //        { ask, tell: id } or { ask, car: [slot, key] }               answered with { ask, tell: { who, what, why, others, home, work, day … } }: all in words (tell.js), fetched when somebody or a car is clicked
@@ -25,7 +25,7 @@ function drop(k) { const [a, d, n] = k.split('/'); if (a === 'cars') D.drop(+n);
 function tidy(W) { const want = new Set(W), part = Math.floor(now.T / PART); for (const [k, v] of [...files]) { if (v !== 'here' || k === 'roads' || k === 'lines' || k === 'rails' || want.has(k)) continue; const [a, d, n] = k.split('/'), old = d !== undefined && +d !== now.day; if (a === 'runs' ? old : a === 'ride' ? true : a === 'cars' ? old || +n < part - 2 || +n > part + 1 : d === undefined ? gap(boxOf(a), now.x, now.z) > reach + 300 : old || +n < Math.floor(now.T / 3600)) drop(k); } }
 function fill() { // two at a time, so that the pictures and houses of the page are not held up
   if (!now || !about) return; const W = wanted(); tidy(W); for (const k of W) { if (loading >= 2) return; if (files.has(k)) continue; files.set(k, 'coming'); loading++; bring(k).catch(err => { files.set(k, 'gone'); console.warn('[sf] life:', err.message); }).finally(() => { loading--; fill(); }); }
-  if (!driving && D.R && hasCars() && W.every(k => !isCars(k) || files.get(k) === 'here' || files.get(k) === 'gone')) { driving = true; D.zero = now.T; D.off = now.off; D.rails = []; B?.reset(); D.jump(now.T, now.x, now.z); drive(true); }
+  if (!driving && D.R && hasCars() && W.every(k => !isCars(k) || files.get(k) === 'here' || files.get(k) === 'gone')) { driving = true; D.zero = now.T; D.off = now.off; B?.reset(); D.jump(now.T, now.x, now.z); drive(true); }
 }
 async function bring(k) {
   const items = await get(url(k)), [a, d] = k.split('/'); if (d !== undefined && +d !== now.day) { files.delete(k); return; } const first = FIRST[a] ?? (d === undefined ? null : a); // an hour waits for its footways, trips for the streets
@@ -40,7 +40,7 @@ function step() { // people who left when the clock was turned are told to the p
   const o = S.step(now.T, now.x, now.z, now.look?.zoom), pieces = o.pieces.slice(0, o.n * PIECE), come = Float64Array.from(o.come.flat()), go = Float64Array.from(o.go.flat()); let waiting = hasCars() && !driving ? 1 : 0; for (const v of files.values()) if (v === 'coming') waiting++; postMessage({ epoch: now.epoch, zero: S.zero, n: o.n, pieces, come, go, seen: S.seen, waiting }, [pieces.buffer, come.buffer, go.buffer]);
 }
 function drive(fresh = false) {
-  if (!driving || !D.R) return; D.rails = now.rails ?? []; D.railsAt = now.T; const o = D.step(now.T, now.x, now.z, now.look), states = o.states.slice(0, o.n * STATE), come = Float64Array.from(o.come.flat()), go = Float64Array.from(o.go.flat()); if (fresh || o.n || go.length) postMessage({ epoch: now.epoch, cars: { fresh, models: D.parts.values().next().value?.models ?? [], zero: D.zero, n: o.n, states, come, go, buses: o.buses, signs: o.signs } }, [states.buffer, come.buffer, go.buffer]);
+  if (!driving || !D.R) return; D.railsAt = now.T; const o = D.step(now.T, now.x, now.z, now.look), states = o.states.slice(0, o.n * STATE), come = Float64Array.from(o.come.flat()), go = Float64Array.from(o.go.flat()); if (fresh || o.n || go.length) postMessage({ epoch: now.epoch, cars: { fresh, models: D.parts.values().next().value?.models ?? [], zero: D.zero, n: o.n, states, come, go, buses: o.buses, signs: o.signs } }, [states.buffer, come.buffer, go.buffer]);
 }
 onmessage = async ({ data: m }) => {
   try {

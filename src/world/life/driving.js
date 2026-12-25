@@ -6,7 +6,7 @@
 //              signs: [slot, key, label] of a vehicle on rails that goes on with another trip (lines.js)
 //   states: slot, t (after `zero`), front axle x, z, rear axle x, z, heights of both (NaN: the ground), metres driven, steering (radians, right positive), 1 brake lights + 2 blinks left + 4 blinks right,
 //           (8: the doors on the left are open, not those on the right, 16: at a platform as high as the floor), third axle of a jointed bus x, z (NaN: none), how far the doors are open (0 to 1), height of the third axle
-//   D.tracks                           streetcars and light rail on their rails (rails.js); D.rails: x, z, direction and speed of the cable cars that the page itself moves, at D.railsAt
+//   D.tracks                           streetcars, light rail and cable cars on their rails (rails.js); D.railsAt: the time of this look
 //   D.lines                            the buses among them, by the timetable (lines.js); their vehicle in `come` is -1 - number in D.models
 import { roll } from '../../life/rand.js'; import { Roads, SIGN, TURN } from './roads.js'; import { SPECS } from '../assets/cars/specs.js'; import { Lines, busKey } from './lines.js'; import { Rails } from './rails.js';
 export const STATE = 15, TICK = 0.1, AHEAD = 1; const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, R7 = (what, a, b = 0) => roll(7, what, a, b);
@@ -14,7 +14,7 @@ const RUN = 26 /* seconds of driving before a jump shows */, PART = 1200, STOP =
 export const SIZE = Object.fromEntries(SPECS.map(o => [o.name, { L: o.L, W: o.W, wb: o.wb, fo: (o.L - o.wb) / 2, go: 1.7 }])); SIZE.taxi = SIZE.sedan; for (const n of ['boxtruck', 'stepvan', 'cargovan', 'garbage', 'flatbed']) SIZE[n] = { ...SIZE.van, go: 1.2 };
 const O = {}, Q = {}, Q1 = {}, SHOW = {}, CELL = 12, cell = (a, b) => (Math.imul(a, 73856093) ^ Math.imul(b, 19349663)) & 4095; // squares of 12 m, by a number out of 4096
 export class Driving {
-  constructor({ reach = 1100, most = 900, folk = null } = {}) { Object.assign(this, { reach, most, folk, R: null, radius: reach, parts: new Map(), rails: [], railsAt: 0, off: 0, T: 0, t: 0, x: 0, z: 0, look: null, zero: 0, live: false, stats: { came: 0, went: 0, arrived: 0, crossed: 0, red: 0, hard: 0, freed: 0, lost: 0 } }); this.models = []; this.lines = new Lines(this); this.tracks = new Rails(this); this.clear(); }
+  constructor({ reach = 1100, most = 900, folk = null } = {}) { Object.assign(this, { reach, most, folk, R: null, radius: reach, parts: new Map(), railsAt: 0, off: 0, T: 0, t: 0, x: 0, z: 0, look: null, zero: 0, live: false, stats: { came: 0, went: 0, arrived: 0, crossed: 0, red: 0, hard: 0, freed: 0, lost: 0 } }); this.models = []; this.lines = new Lines(this); this.tracks = new Rails(this); this.clear(); }
   clear() { if (this.R) for (const p of this.R.list) { p.q.length = 0; p.tail = null; p.side = null; } this.cars = []; this.free = []; this.top = 0; this.leaving = []; this.trips = []; this.busy = new Map(); this.strips = new Map(); this.head = new Int32Array(4096).fill(-1); this.next = new Int32Array(8192); this.marks = []; this.marked = 0; this.seen1 = []; this.beat = 0; for (const P of this.parts.values()) P.at = 0; this.lines.clear(); this.tracks.clear(); this.onTrack = []; this.tardy = []; this.in1 = new Map(); this.in1at = -9; }
   addRoads(items) {
     const R = this.R = new Roads(items), n = this.streets = new Uint8Array(R.n), plain = this.plain = new Uint8Array(R.n).fill(1); this.in = new Uint8Array(R.m); this.cx = NaN; this.cz = NaN; for (let e = 0; e < R.m; e++) { if (n[R.a[e]] < 255) n[R.a[e]]++; if (n[R.b[e]] < 255) n[R.b[e]]++; }
@@ -51,7 +51,7 @@ export class Driving {
     this.region(x, z); while (this.t < T + AHEAD - 1e-6) this.tick(TICK); return out;
   }
   tick(dt) {
-    const t = this.t += dt, B = this.beat++, { trips, cars } = this; for (const P of this.parts.values()) this.wake(P, t); if (B % 10 === 0 && this.tardy.length) this.await(t); this.lines.wake(t); this.tracks.wake(t); if (B % 5 === 0) this.tracks.enter(t); this.onTrack.length = 0; for (const v of this.rails) this.onTrack.push(v); this.tracks.points(t, this.railsAt, this.onTrack); // new trips; and a fifth of the others: is one now on a street near by?
+    const t = this.t += dt, B = this.beat++, { trips, cars } = this; for (const P of this.parts.values()) this.wake(P, t); if (B % 10 === 0 && this.tardy.length) this.await(t); this.lines.wake(t); this.tracks.wake(t); if (B % 5 === 0) this.tracks.enter(t); this.onTrack.length = 0; this.tracks.points(t, this.railsAt, this.onTrack); // new trips; and a fifth of the others: is one now on a street near by?
     if (this.quiet || B % 2 === 0) for (let i = (B >> 1) % 5; i < trips.length; i += 5) { const e = trips[i]; if (!e.car) this.go(e, t); if (e.done || t > e.end && !e.car) { trips[i] = trips[trips.length - 1]; trips.pop(); i -= 5; continue; } if (!e.car) this.enter(e, t); }
     this.head.fill(-1); this.marked = 0; for (const c of cars) this.mark(c);
     for (const c of cars) this.think(c, t, dt); for (let i = 0; i < cars.length; i++) { const c = cars[i]; this.move(c, t, dt); if (c.gone) { cars[i] = cars[cars.length - 1]; cars.pop(); i--; } }
@@ -168,8 +168,8 @@ export class Driving {
   onRails(c, t) {
     const Q = this.onTrack; let best = 1e9; for (let k = 0; k < Q.length; k += 5) {
       if (hyp(Q[k] - c.x, Q[k + 1] - c.z) > 45) continue; let d = 0.4, j = -1, p = c.piece, s = c.s + 0.4, i = 0; while (d < 32) {
-        while (p && s > p.len) { s -= p.len; p = c.plan[++j]; i = 0; } if (!p) break; while (i < p.n - 2 && p.s[i + 1] < s) i++; const u = (s - p.s[i]) / (p.s[i + 1] - p.s[i] || 1), go = Q[k + 4] * (t + d / Math.max(c.v, 2.2) - this.railsAt), x = p.x[i] + (p.x[i + 1] - p.x[i]) * u - Q[k] - Q[k + 2] * go, z = p.z[i] + (p.z[i + 1] - p.z[i]) * u - Q[k + 1] - Q[k + 3] * go;
-        if (Math.abs(x * Q[k + 2] + z * Q[k + 3]) < 4.7 && Math.abs(z * Q[k + 2] - x * Q[k + 3]) < 1.45 + c.W / 2) { best = Math.min(best, Math.max(0.1, d - 1.5)); break; } d += 1.5; s += 1.5; } } return best;
+        while (p && s > p.len) { s -= p.len; p = c.plan[++j]; i = 0; } if (!p) break; while (i < p.n - 2 && p.s[i + 1] < s) i++; const u = (s - p.s[i]) / (p.s[i + 1] - p.s[i] || 1), go = Q[k + 4] * (t + d / Math.max(c.v, 2.2) - this.railsAt), ux = p.x[i + 1] - p.x[i], uz = p.z[i + 1] - p.z[i], x = p.x[i] + ux * u - Q[k] - Q[k + 2] * go, z = p.z[i] + uz * u - Q[k + 1] - Q[k + 3] * go;
+        if (Math.abs(x * Q[k + 2] + z * Q[k + 3]) < 4.7 && Math.abs(z * Q[k + 2] - x * Q[k + 3]) < (ux * Q[k + 2] + uz * Q[k + 3] < -0.5 * hyp(ux, uz) ? 0.5 : 1.45) /* what comes the other way beside this lane passes, even if it is tight */ + c.W / 2) { best = Math.min(best, Math.max(0.1, d - 1.5)); break; } d += 1.5; s += 1.5; } } return best;
   }
 
   // Is something on rails where this car would be in lane p at s?

@@ -30,19 +30,19 @@ export class Tell {
 
   // ---- where they are among those who move here: with whom, in what, doing what
   live(id, T) {
-    const { S, D, B } = this, p = S?.people.get(id), ride = p && B?.ride(p); if (ride) return { bus: ride.c, driver: ride.driver, act: 'aboard', line: ride.driver ? '' : D.lines.about(ride.c).line, ids: [id, ...(ride.w ?? [])] };
+    const { S, D, B } = this, p = S?.people.get(id), ride = p && B?.ride(p); if (ride) return { bus: ride.c, driver: ride.driver || ride.conductor, second: ride.conductor, act: 'aboard', line: ride.driver || ride.conductor ? '' : D.lines.about(ride.c).line, ids: [id, ...(ride.w ?? [])] };
     if (p?.party) { const g = p.party, act = ACT[g.act], w = act === 'stop' ? B?.aboard(id, T, true) : null; return { slot: p.slot, act, line: w?.line, stop: w?.stop, ids: S.ids(g.it).map(row => g.it.f.P.id[row]) }; }
     const c = D?.cars.find(c => !c.bus && D.aboard(c).includes(id)); if (c) { const ids = D.aboard(c), act = ACT[c.e.P.d.dx[c.e.i]]; return { c, act: act === 'fare' && ids[0] !== id ? 'cab' : act, rides: ids[0] !== id, ids }; } return null;
   }
   async person(id, { day, T }) {
     const L = this.live(id, T); if (id >= FOREIGN) { if (!L?.bus) return null; const t = this.D.lines.about(L.bus); return { id, title: 'At the wheel', who: t.owner ? `Drives for ${t.owner} and lives outside San Francisco.` : 'Lives outside San Francisco.', what: this.drives(t), why: '', lead: true, others: [] }; }
-    const o = await this.known(id, day); if (!o) return null; const { me, lines } = o, q = L?.driver ? { what: this.drives(this.D.lines.about(L.bus)), why: '' } : L?.c?.own ? { what: this.parks1(ACT[L.c.e.P.d.dx[L.c.e.i]]), why: '' } : doing(lines, me, T, L), with_ = L?.driver ? [] : L ? L.ids : line(lines, T)?.mates ?? []; o.days ??= short(lines, me).map(e => e.door ? { ...e, x: half(inside(e)[0]), z: half(inside(e)[1]), door: door(e.door) } : e); const [others, car] = await Promise.all([this.names(with_.filter(q => q !== id), day), this.parks(o, { day, T })]);
+    const o = await this.known(id, day); if (!o) return null; const { me, lines } = o, q = L?.driver ? { what: this.drives(this.D.lines.about(L.bus), L.second), why: '' } : L?.c?.own ? { what: this.parks1(ACT[L.c.e.P.d.dx[L.c.e.i]]), why: '' } : doing(lines, me, T, L), with_ = L?.driver ? [] : L ? L.ids : line(lines, T)?.mates ?? []; o.days ??= short(lines, me).map(e => e.door ? { ...e, x: half(inside(e)[0]), z: half(inside(e)[1]), door: door(e.door) } : e); const [others, car] = await Promise.all([this.names(with_.filter(q => q !== id), day), this.parks(o, { day, T })]);
     if (q.to) { const g = q.to.home || q.to.work ? null : place(q.to); if (g?.x !== undefined) q.to = { x: g.x, z: g.z, door: g.door, at: g.name ?? g.at }; else delete q.to; } return { id, who: me.text, ...q, lead: !L || L.ids[0] === id, others, family: me.family.map(q => ({ id: q, name: me.called[me.ids.indexOf(q)], kin: me.kin(q) })), home: me.home && { ...place(me.home), ...(me.visitor && me.home.x !== undefined && { hotel: true }) }, work: this.work(o), car, day: o.days };
   }
   work({ me, lines }) { return lines.camp ? { ...place(lines.camp), school: true } : me.work && me.work.name !== 'at home' ? { ...place(me.work), ...(me.work.what && { what: me.work.what }) } : null; }
   // What the driver of a car does that has arrived and goes round the block.
   parks1(n) { return { fare: 'on the way to the next ride', tofare: 'waiting for a passenger', bringmeal: 'looking for a space to stop' }[n] ?? 'looking for a space to park'; }
-  drives(t) { return `driving ${t.line}${t.head ? ' to ' + t.head : ''}`; }
+  drives(t, second) { return `${second ? 'conductor on' : /cable car/.test(t.line) ? 'at the grip of' : 'driving'} ${t.line}${t.head ? ' to ' + t.head : ''}`; }
   // Where the car of the household stands at T: where the last of them who drove it got out.
   async parks({ me, lines }, { day, T }) {
     if (!me.car) return null; const all = me.car.many > 1 || !me.family.length ? [lines] : [lines, ...(await Promise.all(me.family.slice(0, 7).map(q => this.known(q, day)))).map(o => o?.lines ?? [])]; let last = null; for (const l of all) for (const q of l) if (q.way && q.means & CAR && q.t <= T && (!last || q.t > last.t)) last = q; if (last && last.end > T) return null; const at = curb(last ? last.to : me.home), q = at && await this.C.space([...new Set([...me.ids, ...me.family])], at.x, at.z, day, T); return q && { x: q[0], z: q[1] };

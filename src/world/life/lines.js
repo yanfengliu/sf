@@ -7,13 +7,13 @@
 //   L.label(c)                        what the page needs to draw a bus: { model, sign, number, paint, part, title } (part: 1 first, 2 last car of a train); L.about(c): what a click tells
 //   L.at(n, stop)                     → { x, z, dx, dz, open } while the bus of trip n stands at that stop of its pattern: for whoever wants to get on or off
 // A bus that is early waits at the stop, one that is late only lets people on and off. Trips are numbered as in public/world/life/lines/<day>.bin; their way and stops come from lines.bin (tools/bake/life/lines.mjs, runs.mjs).
-import { FACTS } from '../assets/vehicles/facts.js';
+import { FACTS } from './models.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, EARLY = 240 /* seconds before the start it stands at the first stop */, DOOR = 1.5 /* seconds a door takes */, LEAN = 0.17 /* metres to the side for each metre ahead when pulling over */, LONGEST = 75 /* seconds it stands at most for people who are still getting in */, KEY = 1e7;
-// Which model stands for each kind of vehicle of the timetable; the next best one while it is not built yet.
+// Which model stands for each kind of vehicle of the timetable; the next best one while it is not built yet. What runs on rails: rails.js.
 const MODEL = { small: ['cutaway', 'bus40'], bus: ['bus40'], long: ['bus60', 'bus40'], coach: ['coach', 'bus40'] }, TROLLEY = new Set('1 2 3 5 5R 6 14 14R 21 22 24 30 31 33 41 45 49'.split(' '));
 const has = n => FACTS[n]?.sections?.length > 0, first = l => l.find(has) ?? null;
 const OWNER = { samtrans: 'SamTrans', actransit: 'AC Transit', goldengate: 'Golden Gate Transit', presidio: 'the Presidio', parkshuttle: 'the shuttle of the park', missionbay: 'the Mission Bay shuttle' }; // whose drivers are not simulated
-export const MODELS = [...new Set(['trolley40', 'trolley60', ...Object.values(MODEL).flat()])].filter(has); // every model that drives by the timetable
+export const MODELS = [...new Set(['trolley40', 'trolley60', ...Object.values(MODEL).flat(), 'pcc', 'milan', 'lrv', 'calcar'])].filter(has); // every model that drives by the timetable, apart from the cable cars of Powell Street (assets/cablecar.js)
 // Size of a vehicle for driving: length, width, metres between its first two axles, how far the bumper is ahead of the front one; for a jointed bus how far behind the second axle the joint is and the third axle behind that.
 const size = name => { const F = FACTS[name], a = F.sections[0], b = F.sections[1]; return { L: F.length, W: F.width, wb: a.guides[1] - a.guides[0], fo: a.guides[0] - a.ends[0], go: 1.15, hitch: b ? (a.behind ?? 0) + (b.gap ?? 0) : 0, tl: b ? b.guides[1] - b.guides[0] : 0 }; };
 export class Lines {

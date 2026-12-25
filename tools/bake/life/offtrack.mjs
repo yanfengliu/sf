@@ -1,0 +1,22 @@
+// Nobody stops on the tracks: the ground where people stand (areas of net.bin) without the strips where streetcars and cable cars pass, and without the turntables.
+//   const T = await tracks(file)            the drawn tracks of rails.bin (tracks.mjs); null while there are none
+//   T.near(x, z)                            metres to the middle of the nearest track above ground, 99 beyond 6 m; on a turntable 0
+//   offTracks(items, T)                     items of a net.bin → how many places are gone; the items are changed. An area that would lose everything keeps what it has
+import fs from 'node:fs'; import { unpack } from '../pack.mjs';
+
+const CELL = 6, ROOM = 1.95 /* half a car and somebody's shoulder */, TABLE = 5.6 /* a car turns on it */, hyp = Math.hypot, key = (a, b) => (a + 4096) * 8192 + b + 4096, arr = v => v?.array ?? v;
+
+export async function tracks(file) {
+  if (!fs.existsSync(file)) return null; const items = await unpack(fs.readFileSync(file)), R = items.find(q => q.name === 'rails'), Q = items.find(q => q.name === 'turns'); if (!R) return null; const [x, z, v, wp, wn, wv] = ['tx', 'tz', 'tv', 'wp', 'wn', 'wv'].map(k => arr(R.data[k])), cells = new Map(), seen = new Set(), tables = [];
+  let o = 0; for (let w = 0; w < wp.length; w++) { for (let i = o + 1; i < o + wn[w]; i++) { const a = wv[i - 1], b = wv[i]; if (v[a] & 1 && v[b] & 1) continue; const k = a < b ? a * 65536 + b : b * 65536 + a; if (seen.has(k)) continue; seen.add(k); const l = [x[a] / 50, z[a] / 50, x[b] / 50, z[b] / 50], n = Math.max(1, Math.ceil(hyp(l[2] - l[0], l[3] - l[1]) / CELL * 2)); let last = NaN; for (let j = 0; j <= n; j++) { const c = key(Math.floor((l[0] + (l[2] - l[0]) * j / n) / CELL), Math.floor((l[1] + (l[3] - l[1]) * j / n) / CELL)); if (c === last) continue; last = c; if (cells.has(c)) cells.get(c).push(l); else cells.set(c, [l]); } } o += wn[w]; }
+  if (Q?.data.tk) { const [n, p, k, r] = ['tn', 'tp', 'tk', 'tr'].map(q => arr(Q.data[q])); let o = 0; for (let i = 0; i < n.length; i++) { if (k[i] === 2) { const a = p[o + r[i] - 1]; if (!tables.some(t => hyp(t[0] - x[a] / 50, t[1] - z[a] / 50) < 3)) tables.push([x[a] / 50, z[a] / 50]); } o += n[i]; } }
+  return { tables, near(px, pz) { for (const t of tables) if (hyp(px - t[0], pz - t[1]) < TABLE) return 0; let best = 99; const a = Math.floor(px / CELL), b = Math.floor(pz / CELL); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [ax, az, bx, bz] of cells.get(key(a + i, b + j)) ?? []) { const dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1))), d = hyp(ax + dx * u - px, az + dz * u - pz); if (d < best) best = d; } return best; } };
+}
+
+export function offTracks(items, T) {
+  const by = n => items.find(q => q.name === n), net = by('net'), A = by('areas'), seats = by('seats'), decks = by('decks'); if (!T || !A || !net) return 0; const [mx, mz] = net.mid, { afirst, an, cxz, cside } = A.data, first = arr(afirst), usual = arr(an), xz = arr(cxz), side = arr(cside), lawn = arr(seats?.data.lawn), keep = [], start = [0], many = Array.from(usual), at = new Map(); let gone = 0;
+  for (let a = 0; a + 1 < first.length; a++) { const l = [], n = Math.min(first[a + 1] - first[a], usual[a] || Infinity); let u = 0; for (let c = first[a]; c < first[a + 1]; c++) if (T.near(xz[c * 2] + mx, xz[c * 2 + 1] + mz) >= ROOM) { l.push(c); if (c - first[a] < n) u++; } const all = first[a + 1] - first[a]; if (!l.length) for (let c = first[a]; c < first[a + 1]; c++) l.push(c); else { gone += all - l.length; if (usual[a]) many[a] = Math.max(1, u); } for (const c of l) { at.set(c, keep.length); keep.push(c); } start.push(keep.length); }
+  if (!gone) return 0; const pick = (v, s = 1) => { const o = new v.constructor(keep.length * s); keep.forEach((c, i) => { for (let j = 0; j < s; j++) o[i * s + j] = v[c * s + j]; }); return o; }, put = (I, k, v) => { I.data[k] = I.data[k]?.array ? { ...I.data[k], array: v } : v; };
+  put(A, 'afirst', Uint32Array.from(start)); put(A, 'an', usual.constructor.from(many)); put(A, 'cxz', pick(xz, 2)); put(A, 'cside', pick(side)); if (lawn?.length) put(seats, 'lawn', pick(lawn));
+  if (decks && arr(decks.data.ci)?.length) { const ci = arr(decks.data.ci), cy = arr(decks.data.cy), i = [], y = []; ci.forEach((c, k) => { if (at.has(c)) { i.push(at.get(c)); y.push(cy[k]); } }); put(decks, 'ci', ci.constructor.from(i)); put(decks, 'cy', cy.constructor.from(y)); } return gone;
+}
