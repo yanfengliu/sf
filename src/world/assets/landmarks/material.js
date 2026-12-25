@@ -81,7 +81,7 @@ void main() {
       glow = mix(k < (home ? 0.25 : 0.65) ? vec3(1.36, 0.94, 0.56) : vec3(1.77, 0.845, 0.272), home ? vec3(1.67, 0.87, 0.34) : vec3(1.50, 0.91, 0.46), few) * pane * mix(on * (0.35 + 1.25 * r * r), p * 0.77, few) * see * (home ? ${(15 * LUX).toFixed(5)} : ${(30 * LUX).toFixed(5)}); }
   }
   { float g = max(glow.r, max(glow.g, glow.b)); if (g > 1e-6) { vec3 c = mix(alb, glow / g, g / (g + 2.0e-4)); writeG(c, N, rough, metal, 0.0, lum(glow) / max(lum(c), 0.01) * uNight, ao); return; } } // where a pixel holds wall and window, the light is right and the colour lies between the two
-  if (uNight > 0.01 && vG > 0.002) { writeG(alb * mix(vec3(1.0), vec3(1.0, 0.78, 0.50), sat(2.2 - vG * 4.0)), N, rough, metal, 0.0, 0.35 * vG * vG * vG * uNight, ao); return; } // Geo.use(colour, { ex }): glows at night in its own colour, smoothly from corner to corner, by the third power: 35 is a floodlit wall (6 candela per square metre, warm as its lamps), 60 a clock face (27), 120 a lit sign (210), 255 neon (2,000)
+  if (uNight > 0.01 && vG > 0.002) { vec3 lamp = mix(vec3(1.0, 0.78, 0.50), vec3(1.0, 0.50, 0.11), kind == 8 ? 0.0 : sat(W.w)); /* the fourth value of a plain style's weather: 0 warm white, 1 amber */ writeG(alb * mix(vec3(1.0), lamp, sat(2.2 - vG * 4.0)), N, rough, metal, 0.0, 0.35 * vG * vG * vG * uNight, ao); return; } // Geo.use(colour, { ex }): glows at night in its own colour, smoothly from corner to corner, by the third power: 35 is a floodlit wall (6 candela per square metre, warm as its lamps), 60 a clock face (27), 120 a lit sign (210), 255 neon (2,000)
   writeG(alb, N, rough, metal, ${FLAG.GLASS}.0, lit * sun, ao);
 }`;
 let mat = null;
