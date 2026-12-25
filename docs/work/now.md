@@ -2,21 +2,23 @@
 
 Kept by the lead, looked over at least every two hours. Your row is printed at the top of `node tools/own.mjs mine <role>`. Something wrong or missing in it? `node tools/own.mjs ask <you> lead "..."`.
 
-Updated 25 December 2026, 04:25. **Published at 03:43: everything up to bf26a01**, with the new ground of the whole city, the panel's facts, rooms on Russian Hill, streetcars and cable cars, Ocean Beach and all landmarks. The new ground is final: bake on it and release whenever you are ready.
+Updated 25 December 2026, 07:10. **Being published now: everything up to dcb4f29**: rooms and walking in for the whole city, the new ground (borders sealed, 313 of 1,159 places without roadway left, piers on piles, craters levelled), Union Square, Market and Powell, fuller shop windows and house fronts, bushes on the hills, the fog bank over the ocean, grey green bay, a shorter first visit.
 
-**Goes out next, this morning, as soon as the seven roofs under I-280 are lowered (557):** 4dbc380 (life, code and data together), ab12269 (houses), 62f9d8e, bushes on the wild hills, fences and wires clear of the freeways, a shorter first visit. Whoever has something ready by then sends a wish; nobody waits for anybody else.
+**The ground of the whole city is out.** Whoever stores places on it (life: footways, lanes, doors) bakes now. The next whole bake of the ground is this evening at the earliest; region ground files that change now go out with it.
 
-**Usage: 65 % of the week was gone at 04:23 on 25 December; it resets on 29 December, 18:00.** Everybody together must stay below 90 %, so that the last look and the report are certain. Finish the list below, then stop. Few pictures and those as contact sheets, short logs, no helpers.
+**The expert's 25 points** are in `docs/work/second-pass.md` with who does them and how far they are. They go before everything else.
 
-**What the owner has asked for last, so it goes before everything else:** (1) a click on any person or car opens a panel with Follow, Home, Work, Driver, Destination: done by life (f3d34d3), goes out with the next publish; (2) walking into houses and seeing their rooms: Russian Hill goes out now, the rest of the city is the next job of interiors; (3) no stairs on roadways, no streets that were never built; (4) trees clear of buildings and everything else.
+**Usage: 69 % of the week was gone at 07:05 on 25 December; it resets on 29 December, 18:00.** Everybody together must stay below 90 %, so that the last look and the report are certain. Finish the list below, then stop. Few pictures and those as contact sheets, short logs, no helpers.
 
 | Role | Now | Then | Waits for | Others wait for |
 | --- | --- | --- | --- | --- |
-| life | footways, lanes and doors on the new ground, for the whole city | the Saturday; fewer people on Jefferson Street; the tilted car at the south mouth of the Stockton Tunnel (521); then done | nothing | the owner |
-| interiors | rooms for the rest of the city | houses cut off behind their entrance, open leaves in dark halls; then done | nothing | the owner |
-| buildings | the seven roofs under I-280 (557); regions/north-beach/hand.js (555), it is yours now | what the critic finds on houses (comes as a wish this morning); then done | nothing | the lead's next publish |
-| freeways, north-beach, soma, civic-center, marina, presidio, richmond, golden-gate-park, castro, mission, data | finished, not running | | | |
-| lead | a fresh critic looks at the published city; its worst points become the second pass | work vehicles and cycles, dogs, night, report, the film | | everybody |
+| life | evening streets, drivers, groups instead of rows, the bus on the lawn, people at Ocean Beach (618) | footways, lanes and doors on the new ground; Jefferson Street, the tilted car (521); then done | nothing | the owner |
+| interiors | done (fdcd79a, ea2af50) | | | |
+| buildings | bare fronts done (ad68321); open leaf in dark halls (638), the tower that shimmers from the water and the St. Francis Hotel (631) | then done | nothing | |
+| soma | Chase Center (619); mirroring bricks and the grass beside Hallidie Plaza (639) | then done | nothing | |
+| north-beach | Pier 39, then the plaza before the Ferry Building (620) | then done | nothing | |
+| freeways, civic-center, marina, presidio, richmond, golden-gate-park, castro, mission, data | finished, not running | | | |
+| lead | the rest of the second pass: night light, people close up, hillsides, wires, Battery Spencer, station entrances | work vehicles and cycles, dogs, report, the film | | everybody |
 
 Regions without a session: `regions/lake-merced` (causeway, footbridge, piers) and `regions/bayview` (the settling tanks) hold a few things of the lead's; sunset, west-portal, outer-mission, bernal, excelsior and the islands are empty. A card for them comes when the present ones are through their first list.
 
