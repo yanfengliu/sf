@@ -1,12 +1,14 @@
 // Where fences and walls stand between the yards of a sheet: on the lot lines with open ground on both sides, across the gaps between houses, along yards that border a street, around empty lots and tennis courts.
 // y: what yard() in ../yards.mjs has found. Returns runs { a, b, kind, high, tone }: from a to b, metres.
 import { dist } from '../lib.mjs'; import { rng } from '../../build/geo.mjs';
-import { COURT, FENCE } from '../../../src/world/ground/yards.js';
+import { COURT, FENCE, SOFT } from '../../../src/world/ground/yards.js';
 const seed = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }, STEP = 0.3, RES = /^(MRES|SRES)$/;
 
 export function fences(y) {
   const { lots, lotOf, house, open, place, parked, builtOn, at, cell, drives, courts } = y, N = open.length, done = new Uint16Array(N), W = y.W, out = [], tally = { side: 0, gate: 0, street: 0, vacant: 0, court: 0 }, SIDE = 1, STREET = 2;
   const use = l => { const u = (l.parcels ?? []).map(p => p.use); return u.some(v => RES.test(v)) ? 'home' : u.some(v => /^(COM|IND)/.test(v)) ? 'trade' : 'other'; }, pick = (rand, list) => { let t = rand() * list.reduce((a, q) => a + q[1], 0); for (const [k, w] of list) if ((t -= w) < 0) return k; return list[0][0]; };
+  // Open country: a slope with grass or brush on both sides of a lot line belongs to nobody who would fence it; where no home is near, one side is enough (a road or a path through a park).
+  const wild = (x, z) => { const o = at(x, z), v = o < 0 ? 0 : y.id[o]; return v >= SOFT && y.soft[(v - SOFT) * 6 + 4] === 1; }, country = (x, z, nx, nz, homes) => { const a = wild(x + nx * 1.6, z + nz * 1.6), b = wild(x - nx * 1.6, z - nz * 1.6); return homes ? a && b : a || b; };
   lots.forEach((l, n) => { l.use1 = use(l); l.vacant = builtOn[n] * cell < 12; });
   const taken = (x, z, me) => { const o = at(x, z); if (o < 0) return false; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const v = done[o + b * W + a]; if (v && v !== me) return true; } return false; }, street = o => place[o] === 1 || place[o] === 0 || place[o] === 5, gapAt = (x, z, more = 0) => drives.some(d => Math.abs(d[0] - x) < 12 && Math.abs(d[1] - z) < 12 && Math.hypot(d[0] - x, d[1] - z) < d[2] + 2.2 + more);
   // How far each house stands back from its street: the strip in front of it is open ground.
@@ -20,7 +22,7 @@ export function fences(y) {
       // up to the wall it ends at
       const wall = (s, d) => { for (let t = 0; t < 1.3; t += 0.15) { const o = at(a[0] + dx * (s + d * t), a[1] + dz * (s + d * t)); if (o >= 0 && house[o]) return t; } return -1; }, w0 = wall(s0, -1), w1 = wall(s1, 1); if (w0 >= 0) s0 -= w0 + 0.25; else s0 = Math.max(0, s0 - 0.15); if (w1 >= 0) s1 += w1 + 0.25; else s1 = Math.min(len, s1 + 0.15); const L = s1 - s0, mid = (s0 + s1) / 2, mx = a[0] + dx * mid, mz = a[1] + dz * mid; if (L < (w0 >= 0 && w1 >= 0 || S[run[0] - 1]?.c || S[run[1] + 1]?.c ? 0.5 : 1.2) || y.apart && y.apart(mx, mz) < 9) continue; // no odd ends, and none in the front gardens made by hand
      
-      const nb = c === SIDE ? lots[S[run[0]].to - 1] : null, key = nb ? [String(l.lot), String(nb.lot)].sort().join('|') : `${l.lot}|street`, R = rng(seed(key)); let kind = -1, high = 1.85, what = '';
+      const nb = c === SIDE ? lots[S[run[0]].to - 1] : null, key = nb ? [String(l.lot), String(nb.lot)].sort().join('|') : `${l.lot}|street`, R = rng(seed(key)); let kind = -1, high = 1.85, what = '', lone = 0, asked = 0; for (let s = s0 + 0.3; s < s1; s += 0.9) { asked++; if (country(a[0] + dx * s, a[1] + dz * s, nx, nz, l.use1 === 'home' || nb?.use1 === 'home')) lone++; } if (lone * 2 > asked) continue;
       if (c === SIDE) { const homes = l.use1 === 'home' && nb.use1 === 'home', bare = l.vacant || nb.vacant, big = l.area > 2500 && nb.area > 2500; if (parked[at(mx + nx * 2, mz + nz * 2)] && parked[at(mx - nx * 2, mz - nz * 2)]) continue; kind = homes && !bare ? pick(R, [[FENCE.BOARDS, 60], [FENCE.LATTICE, 24], [FENCE.WALL, 8], [FENCE.MESH, 5], [FENCE.BARS, 2]]) : bare ? pick(R, [[FENCE.MESH, 5], [FENCE.BOARDS, 4], [FENCE.WALL, 2]]) : l.use1 === 'home' || nb.use1 === 'home' ? pick(R, [[FENCE.BOARDS, 5], [FENCE.WALL, 5], [FENCE.MESH, 2]]) : pick(R, big ? [[FENCE.MESH, 3], [-1, 6]] : [[FENCE.WALL, 4], [FENCE.MESH, 5], [-1, 2]]); high = kind === FENCE.WALL ? 1.5 + R() * 0.9 : kind === FENCE.MESH ? 1.8 + (R() < 0.3 ? 0.6 : 0) : 1.65 + R() * 0.45; what = 'side'; }
       else if (L < 3.4 && w0 >= 0 && w1 >= 0) { if (L < 0.7) continue; kind = R() < 0.86 ? FENCE.GATE : FENCE.BARS; high = 1.95 + R() * 0.4; what = 'gate'; } // the way past the house, shut
       else { // does the ground behind it end at a house of the same lot? Then it is a front garden, and those are open.
