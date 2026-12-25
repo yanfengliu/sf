@@ -1,7 +1,7 @@
 // The two side walls of an Xcelsior: panels with their joints, the red bands, framed windows, door openings, wheel arches.
 import { E, rect, poly, and, bool, ring, outline, moved, lift, flatFill, dress, drawn, label, box, face, range, mixd } from './mesh.js';
 import { L } from './look.js';
-import { Y, HALF, wallX, pillar, driveZ, SEAM } from './plan.js';
+import { Y, HALF, wallX, pillar, driveZ, SEAM, lean } from './plan.js';
 
 // ---------------------------------------------------------------- the wall as a surface: chart (z, y)
 // Sheet metal is never flat: slow waves, and a few dents low down. Only the normals move.
@@ -45,9 +45,9 @@ function drive(b, S, G, C, lod, seg) {
 
 // Upper panes, each in a frame of its own: the front one slides on the outer track, the rear one behind it. Somebody has pushed most of them a hand's width open.
 const AJAR = { 1: [[0, 0], [0, 0], [0.105, 0.170], [0.085, 0.140], [0, 0.090]], '-1': [[0, 0], [0, 0], [0, 0], [0, 0.120], [0.095, 0.150], [0, 0], [0.110, 0]] };
-const RAIL = m => [[0, -0.026, -1, 0, m], [0.0008, 0.0002, -0.6, 0.8, m], [0.0122, -0.0012, 0.12, 1, m], [0.0345, -0.0030, 0.3, 0.95, m], [0.0375, -0.0100, 0.9, 0.4, L.seal]];
+const RAIL = m => [[0, -0.026, -1, 0, m], [0.0008, 0.0002, -0.6, 0.8, m], [0.0345, -0.0030, 0.3, 0.95, m], [0.0375, -0.0100, 0.9, 0.4, L.seal]];
 function vents(b, sg, S, G, w, i, m, g) {
-  const [p, q] = AJAR[sg][i] ?? [0, 0], y0 = Y.bar1 + 0.001, y1 = Y.head - 0.0545, z0 = w[0] + 0.0535, z1 = w[1] - 0.0535, zm = mixd(z0, z1, 0.5 + 0.035 * Math.sin(i * 7 + sg)), r = 0.0855, one = 1;
+  const [p, q] = w[4] ?? AJAR[sg][i] ?? [0, 0], y0 = Y.bar1 + 0.001, y1 = Y.head - 0.0545, z0 = w[0] + 0.0535, z1 = w[1] - 0.0535, zm = mixd(z0, z1, 0.5 + 0.035 * Math.sin(i * 7 + sg)), r = 0.0855, one = 1;
   const A = [[z0 + p, y0, 0.003, 1, one], [zm + 0.018, y0, 0.003, 1, one], [zm + 0.018, y1, 0.003, 1, one], [z0 + p, y1, r, 1, 4]], B = [[zm - 0.018, y0, 0.003, 1, one], [z1 - q, y0, 0.003, 1, one], [z1 - q, y1, r, 1, 4], [zm - 0.018, y1, 0.003, 1, one]];
   for (const [C, h] of [[B, -0.0165], [A, -0.0035]]) { ring(b, lift(S, h), C, RAIL(m), 4); b.use(g); flatFill(b, lift(G, h - 0.0085), [outline(C, 0.0365, 4).map(p => [p[0], p[1], 0])], 0.8, 9); }
 }
@@ -75,8 +75,8 @@ const LIP = [[[-0.002, -0.001], [0.004, 0.0170], [0.050, 0.0295], [0.077, 0.0225
 export function flare(b, sg, z, lod, deep = 0.56) {
   const n = PIECES[lod], prof = LIP[lod].map(([d, h]) => [d, h ?? -deep]), last = lod === 2 ? 1 : prof.length - 4, R = prof.map(([d, h]) => around(d, n).map(p => [sg * (HALF + h), p[1], z + p[0], p[2], p[3]]));
   const dir = (p, q) => { const x = q[0] - p[0], y = p[1] - q[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; }, mean = (u, v) => { const x = u[0] + v[0], y = u[1] + v[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; }; // [outwards of the wall, away from the middle]
-  for (let k = 0; k < prof.length - 1; k++) { const far = k >= last && lod < 2, e = dir(prof[k], prof[k + 1]), na = !far && k > 0 && lod < 2 ? mean(e, dir(prof[k - 1], prof[k])) : e, nb = !far && k + 1 < last ? mean(e, dir(prof[k + 1], prof[k + 2])) : e; b.use(far ? L.dark : L.arch); const put = (v, [h, r]) => b.v(v[0], v[1], v[2], sg * h, r * v[4], r * v[3]), A = R[k].map(v => put(v, na)), B = R[k + 1].map(v => put(v, nb)); for (let i = 0; i < A.length - 1; i++) { face(b, A[i], A[i + 1], B[i + 1]); face(b, A[i], B[i + 1], B[i]); } }
-  if (lod < 2) { b.use(L.dark); const Q = around(-0.040, n), x0 = sg * (HALF - deep), c = b.v(x0, 0.35, z, sg, 0, 0), id = Q.map(p => b.v(x0, p[1], z + p[0], sg, 0, 0)); for (let i = 0; i < id.length - 1; i++) face(b, c, id[i], id[i + 1]); }
+  for (let k = 0; k < prof.length - 1; k++) { const far = k >= last && lod < 2, e = dir(prof[k], prof[k + 1]), na = !far && k > 0 && lod < 2 ? mean(e, dir(prof[k - 1], prof[k])) : e, nb = !far && k + 1 < last ? mean(e, dir(prof[k + 1], prof[k + 2])) : e; b.use(far ? L.dark : L.arch); const put = (v, [h, r]) => b.v(v[0], v[1], v[2], sg * h, r * v[4], r * v[3]), A = R[k].map(v => put(v, na)), B = R[k + 1].map(v => put(v, nb)); const st = lod === 0 && k === prof.length - 2 ? 2 : 1; for (let i = 0; i < A.length - 1; i += st) { face(b, A[i], A[i + st], B[i + st]); face(b, A[i], B[i + st], B[i]); } }
+  if (lod < 2) { b.use(L.dark); const Q = around(-0.040, n), x0 = sg * (HALF - deep), c = b.v(x0, 0.35, z, sg, 0, 0), id = Q.map(p => b.v(x0, p[1], z + p[0], sg, 0, 0)); const st = lod ? 1 : 2; for (let i = 0; i < id.length - 1; i += st) face(b, c, id[i], id[i + st]); }
 }
 
 // ---------------------------------------------------------------- panels
@@ -84,7 +84,7 @@ const GAPS = { [E.GAP]: [[0.0006, -0.0010, 0.5, 0.86, -1], [0.0050, -0.0085, 0.7
 const J = 0.0040; // half a joint
 // Fill panels and split them where the paint changes. `cut`: loops taken out of them (windows, arches, doors, lettering).
 export function panels(b, sg, P, cut, lod) {
-  const S = wall(sg, lod > 0), da = [0.42, 9, 9][lod], db = [0.34, 9, 9][lod]; for (const q of P) { let loops = [q]; for (const c of cut) loops = bool(loops, c, 'sub'); const y0 = Math.min(...q.map(p => p[1])), y1 = Math.max(...q.map(p => p[1]));
+  const S = wall(sg, lod > 0), da = [0.48, 9, 9][lod], db = [0.40, 9, 9][lod]; for (const q of P) { let loops = [q]; for (const c of cut) loops = bool(loops, c, 'sub'); const y0 = Math.min(...q.map(p => p[1])), y1 = Math.max(...q.map(p => p[1]));
     for (const [lo, hi, m] of [[-1, Y.red, L.red], [Y.red, Y.head + 0.02, L.silver], [Y.head + 0.02, 9, L.red]]) { if (y1 <= lo + 1e-4 || y0 >= hi - 1e-4) continue; const part = y0 >= lo - 1e-4 && y1 <= hi + 1e-4 ? loops : and(loops, poly(rect(-99, 99, lo, hi))); if (!part.length) continue; b.use(m); const R = flatFill(b, S, part, da, db); if (lod === 0) dress(b, R, GAPS); } }
 }
 function behind(b, sg, L0, w = 0.022) { b.use(L.dark); for (let i = 0; i < L0.length - 1; i++) { const [z0, y0] = L0[i], [z1, y1] = L0[i + 1], l = Math.hypot(z1 - z0, y1 - y0), a = -(y1 - y0) / l * w, c = (z1 - z0) / l * w, k = [[z0 + a, y0 + c], [z1 + a, y1 + c], [z1 - a, y1 - c], [z0 - a, y0 - c]].map(([z, y]) => b.v(sg * (wallX(y) - 0.0135), y, z, sg, 0, 0)); face(b, k[0], k[1], k[2]); face(b, k[0], k[2], k[3]); } }
@@ -92,26 +92,28 @@ const box4 = (a0, a1, b0, b1, f = [0, 0, 0, 0]) => [[a0, b0, f[0]], [a1, b0, f[1
 export function sides(b, P, lod, labels = []) {
   const G = E.GAP, n = PIECES[lod]; for (const [sg, side] of [[1, P.right], [-1, P.left]]) {
     const holes = side.windows.map(w => outline(corners(w), 0.004, [4, 2, 1][lod]).map(p => [p[0], p[1], 0])), arches = P.arches.map(z => arch(z, 0.004, n, 0.1)), H = side.doors.map(d => d.kind === 'front' ? [[pillar(0.2) - 0.3, 0.1, 0], [d.b, 0.1, 0], [d.b, Y.head + 0.006, 0], [pillar(Y.head) - 0.3, Y.head + 0.006, 0]] : poly(rect(d.a, d.b, 0.1, Y.head + 0.006)));
-    const lab = labels.filter(l => l.sg === sg && lod < 2), cuts = [...holes, ...arches, ...H, ...lab.map(l => poly(rect(Math.min(l.a0, l.a1), Math.max(l.a0, l.a1), l.b0, l.b1)))], left = P.front && sg < 0, at0 = y => !P.front ? P.z0 : left ? SEAM + 0.0035 : pillar(y) + 0.002, z0 = P.z0, zE = P.z1, W = [], low = [];
+    const lab = labels.filter(l => l.sg === sg && lod < 2), cuts = [...holes, ...arches, ...H, ...lab.map(l => poly(rect(Math.min(l.a0, l.a1), Math.max(l.a0, l.a1), l.b0, l.b1)))], left = P.front && sg < 0, lead = P.front ? () => 0 : lean, trail = P.rear ? () => 0 : lean, zp = P.upright?.[sg > 0 ? 0 : 1], top1 = Y.head + 0.02, // at a joint the walls end in a line that leans forward, in front of it stands a panel of its own, and the lower corner is cut off
+      at0 = y => !P.front ? P.z0 : left ? SEAM + 0.0035 : pillar(y) + 0.002, z0 = P.z0, zE = P.z1, W = [], low = [];
     // lower panels, joint at the window line; behind the last window the joint climbs along its cut corner
     const zc = sg > 0 ? 5.31 : P.grille, dz = sg > 0 ? 0 : -0.215, bow = [[4.985 + dz, 1.262], [5.075 + dz, 1.318], [5.16 + dz, 1.402]]; // the joint turns up in a soft curve
-    if (P.rear) low.push([[at0(Y.low), Y.low, 0], [zc - J, Y.low, G], [zc - J, 1.60, G], ...bow.slice().reverse().map(p => [p[0] + J, p[1] - J * 0.8, G]), [4.872 + dz, Y.line - J, G], [at0(Y.line), Y.line - J, 0]]); else low.push([[at0(Y.low), Y.low, 0], [zE, Y.low, 0], [zE, Y.line - J, G], [at0(Y.line), Y.line - J, 0]]);
-    const top = left ? [[-5.25, Y.head + 0.02, 0], [-5.25, Y.drive + J, G], [at0(1.3), Y.drive + J, 0]] : [[at0(Y.head), Y.head + 0.02, 0]];
-    if (P.rear) W.push([[at0(Y.line), Y.line + J, G], [4.868 + dz, Y.line + J, G], ...bow.map(p => [p[0] - J * 0.6, p[1] + J, G]), [zc - J * 0.4, 1.608, G], [zc + J, 1.36 + J, G], [zE - J, 1.36 + J, G], [zE - J, Y.head + 0.02, 0], ...top]); else W.push([[at0(Y.line), Y.line + J, G], [zE, Y.line + J, 0], [zE, Y.head + 0.02, 0], ...top]);
+    if (P.rear) low.push([[P.front ? at0(Y.low) : -0.76, Y.low, 0], [zc - J, Y.low, G], [zc - J, 1.60, G], ...bow.slice().reverse().map(p => [p[0] + J, p[1] - J * 0.8, G]), [4.872 + dz, Y.line - J, G], [at0(Y.line), Y.line - J, 0], ...(P.front ? [] : [[z0, 0.395, 0]])]); else low.push([[at0(Y.low), Y.low, 0], [2.85, Y.low, 0], [zE, 0.410, 0], [zE, Y.line - J, G], [at0(Y.line), Y.line - J, 0]]);
+    const top = left ? [[-5.25, Y.head + 0.02, 0], [-5.25, Y.drive + J, G], [at0(1.3), Y.drive + J, 0]] : P.front ? [[at0(Y.head), top1, 0]] : [[zp + J, top1, G]], w0 = P.front ? at0(Y.line) : zp + J;
+    if (P.rear) W.push([[w0, Y.line + J, G], [4.868 + dz, Y.line + J, G], ...bow.map(p => [p[0] - J * 0.6, p[1] + J, G]), [zc - J * 0.4, 1.608, G], [zc + J, 1.36 + J, G], [zE - J, 1.36 + J, G], [zE - J, Y.head + 0.02, 0], ...top]); else W.push([[w0, Y.line + J, G], [zp - J, Y.line + J, G], [zp - J, top1, 0], ...top], [[zp + J, Y.line + J, G], [zE, Y.line + J, 0], [zE, 1.30, 0], [zE + lean(top1), top1, 0], [zp + J, top1, G]]);
+    if (!P.front) W.push([[z0, Y.line + J, G], [zp - J, Y.line + J, G], [zp - J, top1, 0], [z0 + lean(top1), top1, 0], [z0, 1.30, 0]]);
     panels(b, sg, low, cuts, lod); panels(b, sg, W, cuts, lod);
-    if (lod === 1) { const up = bow.map(p => [p[0], p[1]]); behind(b, sg, [[at0(Y.line) + 0.05, Y.line], [P.rear ? 4.87 + dz : zE, Y.line], ...(P.rear ? [...up, [zc, 1.60]] : [])]); if (P.rear) { behind(b, sg, [[zc, 0.31], [zc, 1.66]]); behind(b, sg, [[zc, 1.3575], [6.357, 1.3575], [6.357, 0.45]]); behind(b, sg, [[6.017, 1.35], [6.017, 2.80]]); } }
+    if (lod === 1) { const up = bow.map(p => [p[0], p[1]]); behind(b, sg, [[at0(Y.line) + 0.05, Y.line], [P.rear ? 4.87 + dz : zE, Y.line], ...(P.rear ? [...up, [zc, 1.60]] : [])]); if (zp) behind(b, sg, [[zp, Y.line], [zp, Y.head]]); if (P.rear) { behind(b, sg, [[zc, 0.31], [zc, 1.66]]); behind(b, sg, [[zc, 1.3575], [6.357, 1.3575], [6.357, 0.45]]); behind(b, sg, [[6.017, 1.35], [6.017, 2.80]]); } }
     side.windows.forEach((w, i) => windowUnit(b, sg, w, lod, i)); for (const z of P.arches) flare(b, sg, z, lod);
     // rail over the windows, red band, painted strip along the edge of the roof
-    const band = P.front ? frontBand() : [[z0, Y.rail], [z0, Y.top]], zj = P.joint ?? 0.40;
-    const zr0 = !P.front ? z0 : left ? -5.305 : pillar(2.39) + 0.012, zr1 = zE - 0.004; if (lod < 2) rail(b, sg, zr0, zr1, lod ? [[Y.head + 0.004, 0], [Y.head + 0.006, 0.007], [Y.rail - 0.002, 0.007], [Y.rail, 0]] : [[Y.head + 0.004, 0], [Y.head + 0.006, 0.0090], [Y.head + 0.024, 0.0095], [Y.head + 0.0275, 0.0060], [Y.head + 0.031, 0.0085], [Y.rail - 0.003, 0.0080], [Y.rail, 0]], L.alu);
+    const band = P.front ? frontBand() : [[z0 + lead(Y.rail), Y.rail], [z0 + lead(Y.top), Y.top]], zj = P.joint ?? 0.40;
+    const zr0 = !P.front ? z0 + lead(2.4) : left ? -5.305 : pillar(2.39) + 0.012, zr1 = zE - 0.004 + trail(2.4); if (lod < 2) rail(b, sg, zr0, zr1, lod ? [[Y.head + 0.004, 0], [Y.head + 0.006, 0.007], [Y.rail - 0.002, 0.007], [Y.rail, 0]] : [[Y.head + 0.004, 0], [Y.head + 0.006, 0.0090], [Y.head + 0.024, 0.0095], [Y.head + 0.0275, 0.0060], [Y.head + 0.031, 0.0085], [Y.rail - 0.003, 0.0080], [Y.rail, 0]], L.alu);
     else { b.use(L.alu); label(b, wall(sg, true), zr0, zr1, Y.head + 0.02, Y.rail, null); }
     const parts = zj && lod === 0 ? [[-99, zj - J], [zj + J, 99]] : [[-99, 99]], bandP = band.slice().reverse().map(p => [p[0], p[1], 0]); // from the top down to the rail at the front
-    let loops = [[[zE - 0.002, Y.rail, 0], [zE - 0.002, Y.top, 0], ...bandP]]; for (const l of lab) if (l.b0 > Y.rail) loops = bool(loops, poly(rect(Math.min(l.a0, l.a1), Math.max(l.a0, l.a1), l.b0, l.b1)), 'sub');
+    let loops = [[[zE - 0.002 + trail(Y.rail), Y.rail, 0], [zE - 0.002 + trail(Y.top), Y.top, 0], ...bandP]]; for (const l of lab) if (l.b0 > Y.rail) loops = bool(loops, poly(rect(Math.min(l.a0, l.a1), Math.max(l.a0, l.a1), l.b0, l.b1)), 'sub');
     for (const [p, q] of parts) { const cutp = parts.length > 1 ? and(loops, box4(p, q, 2, 3, [0, q < 50 ? G : 0, 0, p > -50 ? G : 0])) : loops; b.use(L.red); const R = flatFill(b, wall(sg, lod > 0), cutp, [0.42, 9, 9][lod], [0.20, 9, 9][lod]); if (lod === 0) dress(b, R, GAPS); }
     if (lod === 2) for (const l of labels) if (l.sg === sg && Math.abs(l.a1 - l.a0) > 0.4) { b.use(l.m); label(b, lift(wall(sg, true), 0.006), l.a0, l.a1, l.b0, l.b1, l.R, { nu: 1, nv: 1 }); }
     for (const l of lab) { b.use(l.m); label(b, wall(sg, lod > 0), l.a0, l.a1, l.b0, l.b1, l.R, { nu: lod ? 1 : Math.max(1, Math.round(Math.abs(l.a1 - l.a0) / 0.24)), nv: 1 }); }
     if (left && lod < 2) { b.use(L.dark); const x = -HALF + 0.014, id = [[0.30, -5.408], [0.30, -5.366], [1.312, -5.366], [1.312, -5.408]].map(([y, z]) => b.v(x, y, z, -1, 0, 0)); face(b, id[0], id[1], id[2]); face(b, id[0], id[2], id[3]); } // behind the joint of the mask
-    if (lod < 2) rail(b, sg, P.front ? -3.245 : z0, zE, lod ? [[Y.top - 0.001, 0], [Y.drip - 0.006, 0.003], [Y.drip, -0.02]] : [[Y.top - 0.001, 0], [Y.top + 0.002, 0.0032], [Y.top + 0.012, 0.0040], [Y.top + 0.030, 0.0016], [Y.drip - 0.004, -0.0040], [Y.drip, -0.02]], L.silver, { n: lod ? 1 : 4, crease: 0.5 });
+    if (lod < 2) rail(b, sg, P.front ? P.cap - 0.005 : z0 + lead(2.83), zE + trail(2.83), lod ? [[Y.top - 0.001, 0], [Y.drip - 0.006, 0.003], [Y.drip, -0.02]] : [[Y.top - 0.001, 0], [Y.top + 0.002, 0.0032], [Y.top + 0.012, 0.0040], [Y.top + 0.030, 0.0016], [Y.drip - 0.004, -0.0040], [Y.drip, -0.02]], L.silver, { n: lod ? 1 : 4, crease: 0.5 });
   }
 }
 // Front end of the red band: from the rail it rises along the round corner of the front. [z, y] from bottom to top.

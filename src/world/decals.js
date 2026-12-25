@@ -13,9 +13,14 @@ export function openSheet({ list, pen, data }) {
 export function decal(key, w, h, draw) {
   const old = seen.get(key); if (old) return old; if (typeof document === 'undefined') throw new Error('the page has to draw this first: ' + key);
   if (!cv) { cv = document.createElement('canvas'); cv.width = cv.height = S; cx = cv.getContext('2d'); if (sheet) { console.warn(`[sf] lettering "${key}" is not on the finished sheet: run tools/prepare.mjs`); createImageBitmap(sheet).then(b => { cx.globalCompositeOperation = 'destination-over'; cx.drawImage(b, 0, 0); cx.globalCompositeOperation = 'source-over'; tex.needsUpdate = true; }); } show(cv, true); }
-  if (x + w + PAD > S) { x = PAD; y += row + PAD * 2; row = 0; } if (y + h + PAD > S) throw new Error(`no room on the lettering sheet for ${key}: run tools/prepare.mjs`);
-  cx.save(); cx.translate(x, y); cx.beginPath(); cx.rect(0, 0, w, h); cx.clip(); draw(cx, w, h); cx.restore();
-  const d = { u0: x / S, u1: (x + w) / S, v0: 1 - (y + h) / S, v1: 1 - y / S, layer: 0 }; seen.set(key, d); x += w + PAD * 2; row = Math.max(row, h); tex.needsUpdate = true; return d;
+  if (x + w + PAD > S) { x = PAD; y += row + PAD * 2; row = 0; } if (y + h + PAD > S) { const g = beside(w, h); if (!g) throw new Error(`no room on the lettering sheet for ${key}: run tools/prepare.mjs`); return put(key, w, h, draw, ...g); }
+  const d = put(key, w, h, draw, x, y); x += w + PAD * 2; row = Math.max(row, h); return d;
+}
+function put(key, w, h, draw, x, y) { cx.save(); cx.translate(x, y); cx.beginPath(); cx.rect(0, 0, w, h); cx.clip(); draw(cx, w, h); cx.restore(); const d = { u0: x / S, u1: (x + w) / S, v0: 1 - (y + h) / S, v1: 1 - y / S, layer: 0 }; seen.set(key, d); tex.needsUpdate = true; return d; }
+// When the rows are full: rows are as high as their highest piece, so beside the lower ones there is room left. The first place from the top where the new piece touches nobody.
+function beside(w, h) {
+  const R = [...seen.values()].map(d => [d.u0 * S, (1 - d.v1) * S, d.u1 * S, (1 - d.v0) * S]), m = PAD * 2, up = (a, b) => a - b, X = [...new Set([PAD, ...R.map(r => Math.ceil(r[2]) + m)])].sort(up), Y = [...new Set([PAD, ...R.map(r => Math.ceil(r[3]) + m)])].sort(up);
+  for (const b of Y) { if (b + h + PAD > S) break; const L = R.filter(r => b < r[3] + m && b + h + m > r[1]); for (const a of X) { if (a + w + PAD > S) break; if (!L.some(r => a < r[2] + m && a + w + m > r[0])) return [a, b]; } } return null;
 }
 export const decalTexture = texture;
 // A small picture that is a texture of its own, such as the figures for house numbers. Finished ones come with the sheet too.

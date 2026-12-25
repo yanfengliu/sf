@@ -4,7 +4,9 @@ import { mask, REAR, ofZ, ofX } from './mask.js';
 import { L } from './look.js';
 import { Y, wallX } from './plan.js';
 import { section, capTop } from './roof.js';
+import { sectionT, lipT, CAP } from './trolley.js';
 import { flatSign } from './front.js';
+import { wallEnd } from './joint.js';
 
 export function far(b, P) {
   const v = (p, n) => b.v(p[0], p[1], p[2], n[0], n[1], n[2]), fan = (id) => { for (let i = 1; i < id.length - 1; i++) face(b, id[0], id[i], id[i + 1]); }, fold = (Q, m, up) => { b.use(m); const [p, q, r] = Q, a = q.map((x, i) => x - p[i]), c = r.map((x, i) => x - p[i]); let n = [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]]; const l = (Math.hypot(...n) || 1) * (n[0] * up[0] + n[1] * up[1] + n[2] * up[2] < 0 ? -1 : 1); n = n.map(x => x / l); fan(Q.map(x => v(x, n))); };
@@ -18,16 +20,16 @@ export function far(b, P) {
     const disc = (z, r, n, m, h, w0 = 0, w1 = Math.PI * 2, y = 0.476) => { b.use(m); fan(Array.from({ length: n }, (_, i) => { const w = w0 + (w1 - w0) * i / (w1 - w0 > 6 ? n : n - 1); return v([sg * (1.295 + h), y + Math.sin(w) * r, z + Math.cos(w) * r], [sg, 0, 0]); })); };
     for (const [z, m, f] of P.wheelsAt) { disc(z, 0.585, 7, L.under, 0.003, -0.30, Math.PI + 0.30); disc(z, 0.487, 8, L.tyre, 0.005); disc(z, 0.285, 6, L[m], 0.007); const q = z + f * 0.40; fold([[sg * 0.98, 0, q], [sg * 1.29, 0, q], [sg * 1.29, 0.36, q], [sg * 0.98, 0.36, q]], L.tyre, [0, 0, f]); }
     // shroud along the edge of the roof: grows out of the cap, two facets, bent in at its end
-    const end = P.shroud[1] - 0.33, st = z => { const s = section(z, 4); return [s[0], s[2], s[4]].map(([x, y]) => [sg * x, y, z]); }, F = P.front ? [st(-4.45), st(-3.24), st(end)] : [st(Math.max(P.shroud[0], -3.24)), st(end)], out = [sg, 0.6, 0]; for (let i = 0; i < F.length - 1; i++) for (const k of [0, 1]) fold([F[i][k], F[i + 1][k], F[i + 1][k + 1], F[i][k + 1]], L.silver, out);
-    if (P.front) { const a = [sg * 0.80, 2.985, -4.90]; for (const k of [0, 1]) fold([a, F[0][k], F[0][k + 1]], L.silver, out); fold([[sg * wallX(Y.top), Y.top, Z0], [sg * 1.2495, Y.drip, -3.24], F[1][0], F[0][0]], L.silver, out); }
-    { const e = F.at(-1), p = [sg * 0.93, 2.90, end + 0.30]; for (const k of [0, 1]) fold([e[k], e[k + 1], p], L.silver, [sg * 0.4, 0.5, 1]); }
+    const end = P.shroud[1] - (P.joins > 0 ? 0 : P.trolley ? 0.14 : 0.33), st = z => { const s = (P.trolley ? sectionT : section)(z, 4); return [s[0], s[2], s[4]].map(([x, y]) => [sg * x, y, z]); }, F = P.trolley ? [st(CAP), st(0.50), st(1.40), st(end)] : P.front ? [st(-4.45), st(-3.24), st(end)] : [st(Math.max(P.shroud[0], -3.24)), st(end)], out = [sg, 0.6, 0]; for (let i = 0; i < F.length - 1; i++) for (const k of [0, 1]) fold([F[i][k], F[i + 1][k], F[i + 1][k + 1], F[i][k + 1]], L.silver, out);
+    if (P.front) { const T = P.trolley, a = T ? [sg * 0.992, 3.000, -4.80] : [sg * 0.80, 2.985, -4.90]; for (const k of [0, 1]) fold([a, F[0][k], F[0][k + 1]], L.silver, out); fold([[sg * wallX(Y.top), Y.top, Z0], [sg * 1.2495, Y.drip, P.cap], ...(T ? [a] : [F[1][0], F[0][0]])], L.silver, out); }
+    if (P.rear) { const e = F.at(-1), p = P.trolley ? [sg * 0.98, 2.95, P.shroud[1]] : [sg * 0.93, 2.90, end + 0.30]; for (const k of [0, 1]) fold([e[k], e[k + 1], p], L.silver, [sg * 0.4, 0.5, 1]); }
   }
-  { const z0 = P.front ? -4.7 : P.shroud[0], z1 = P.shroud[1] - 0.2; b.use(L.roofFar); fan([[-0.93, z0], [0.93, z0], [0.93, z1], [-0.93, z1]].map(([x, z]) => v([x, 3.02, z], [0, 1, 0]))); }
+  { const z0 = P.front ? -4.7 : P.shroud[0], z1 = P.shroud[1] - (P.rear ? 0.2 : 0); if (P.joins) wallEnd(b, P, 3); b.use(L.roofFar); const flat = (x0, x1, a, c, y) => fan([[x0, a], [x1, a], [x1, c], [x0, c]].map(([x, z]) => v([x, y, z], [0, 1, 0]))); flat(-0.93, 0.93, z0, z1, P.trolley ? 2.98 : 3.02); if (P.packs) { b.use(L.roofW); flat(-0.638, 0.872, P.packs[0][0], P.packs.at(-1)[1], 3.417); } }
   if (P.front) {
     const S = mask(), a = y => ofZ(-5.36, y), am = y => -a(y), c = 1.32; for (const g of [1, -1]) { const lo = g > 0 ? [c, a] : [am, -c]; patch(S, ...lo, 0.62, 1.70, L.silver); patch(S, ...lo, 1.70, 2.80, L.silver); const [q, r] = g > 0 ? [0, c] : [-c, 0]; patch(S, q, r, 0.62, 1.30, L.silver); patch(S, q, r, 1.30, 2.80, L.farW); patch(S, ...lo, 0.30, 0.655, L.bumper, 0.04); patch(S, q, r, 0.30, 0.655, L.bumper, 0.045); const [u, w] = [ofX(0.70, 0.9), ofX(1.14, 0.9)]; patch(S, Math.min(g * u, g * w), Math.max(g * u, g * w), 0.85, 1.00, L.beamFar, 0.006); for (const [y0, y1] of [[0.62, 1.70], [1.70, 2.80]]) { const e = y => S.at(g > 0 ? a(y) : am(y), y).slice(0, 3); fold([[...e(y0)], [g * wallX(y0), y0, Z0], [g * wallX(y1), y1, Z0], [...e(y1)]], y0 > 1 ? L.silver : L.silver, [g, 0, -0.3]); } }
     flatSign(b, S);
-    const U = [am(2.80), -c, 0, c, a(2.80)].map(s => { const H = S.at(s, 2.80); return [H[0], H[1], H[2]]; }), T = [[-1.08, 2.973, -4.45], capTop(-0.80), capTop(0), capTop(0.80), [1.08, 2.973, -4.45]]; for (let i = 0; i < 4; i++) fold([U[i], U[i + 1], T[i + 1], T[i]], L.silver, [0, 0.7, -0.7]);
-    for (const [x, y, z] of [[1.40, 2.20, -5.89], [-1.47, 2.05, -5.30]]) for (const f of [1, -1]) fold([[x - 0.09, y - 0.18, z], [x + 0.09, y - 0.18, z], [x + 0.09, y + 0.18, z], [x - 0.09, y + 0.18, z]], L.shell, [0, 0, f]);
+    const U = [am(2.80), -c, 0, c, a(2.80)].map(s => { const H = S.at(s, 2.80); return [H[0], H[1], H[2]]; }), T = P.trolley ? [[-0.992, 3.000, -4.80], lipT(-0.431), lipT(0), lipT(0.431), [0.992, 3.000, -4.80]] : [[-1.08, 2.973, -4.45], capTop(-0.80), capTop(0), capTop(0.80), [1.08, 2.973, -4.45]]; for (let i = 0; i < 4; i++) fold([U[i], U[i + 1], T[i + 1], T[i]], L.silver, [0, 0.7, -0.7]);
+    for (const [x, y, z] of [[1.40, 2.20, -5.89], [-1.47, 2.05, -5.30]]) fold([[x - 0.09, y - 0.18, z], [x + 0.09, y - 0.18, z], [x + 0.09, y + 0.18, z], [x - 0.09, y + 0.18, z]], L.shell, [0, 0, -1]);
   }
   if (P.rear) {
     const S = REAR.surface(), a = y => REAR.ofZ(ZR, y), am = y => -a(y), c = 1.18; for (const g of [1, -1]) { const co = g > 0 ? [c, a] : [am, -c]; patch(S, ...co, 0.60, 2.95, L.silver); patch(S, ...co, 0.44, 0.768, L.bumper, 0.045); }

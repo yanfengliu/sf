@@ -9,7 +9,7 @@ import { wall } from './shell.js';
 // A flat chart (z, y) at a place across; s: the way it faces along x. Sheet and glass swim a little.
 export const plane = (x, s = 1, k = 0.004, q = 0) => { const H = new Float64Array(6); return { frame: () => [0, 0, 1, 0, 1, 0], at(z, y) { const a = k * Math.sin(y * 5.3 + z * 3 + q), b = k * Math.sin(z * 7.1 + y * 2.7 - q); H[0] = x; H[1] = y; H[2] = z; H[3] = s; H[4] = a; H[5] = b; return H; } }; };
 const RIM = 8, SLOT = 7, EDGE = 1;
-function leaf(D, l, kind, lod, cell) {
+function leaf(D, l, kind, lod, cell, bare) {
   const b = new Buf(lod ? 256 : 1536, lod ? 768 : 6144), s = l.side, T = DOOR.thick, [y0, y1] = D.y, [p0, p1] = D.pane, far = y => mixd(l.far[0], l.far[1], (y - y0) / (y1 - y0)), pan = y => mixd(l.g1[0], l.g1[1], (y - p0) / (p1 - p0)), turn = C => s > 0 ? C : C.map(([d, ...r]) => [-d, ...r]).reverse(), F = plane(0), N = 0.0015;
   const body = turn([[l.seal, y0, 0.004], [far(y0), y0, 0.012], [far(y1), y1, kind === 'front' && s > 0 ? 0.045 : 0.010], [l.seal, y1, 0.004]]), hole = turn([[l.g0, p0, 0.006], [pan(p0), p0, 0.006], [pan(p1), p1, 0.006], [l.g0, p1, 0.006]]), loop = (C, d, n, f) => outline(C, d, n).map(p => [p[0], p[1], f]);
   if (lod === 2) { const flat = (C, m, h) => { b.use(m); flatFill(b, plane(h), [turn(C.map(p => [p[0], p[1], 0]))], 9, 9); }; flat([[l.seal, y0], [far(y0), y0], [far(Y.red), Y.red], [l.seal, Y.red]], L.red, 0); flat([[l.seal, Y.red], [far(Y.red), Y.red], [far(y1), y1], [l.seal, y1]], L.silver, 0); flat([[l.g0, p0], [pan(p0), p0], [pan(p1), p1], [l.g0, p1]], kind === 'front' ? L.farW : L.farSide, 0.004); flat([[0.001, y0 - 0.02], [l.seal, y0 - 0.02], [l.seal, y1], [0.001, y1]], L.trim, 0); return b; }
@@ -24,7 +24,7 @@ function leaf(D, l, kind, lod, cell) {
   const sec = [[0.001, -0.032], [0.001, -0.005], [0.006, 0.0012], [0.026, 0.0020], [0.028, -0.0008], [0.031, -0.0008], [0.033, 0.0020], [l.seal - 0.002, 0.0014], [l.seal, -0.002]]; upstand(b, sec, s, [y0 - 0.026, y1 + 0.006], L.trim); { b.use(L.trim); const q = turn([[0.001, y0 - 0.026, 0], [l.seal, y0 - 0.026, 0], [l.seal, y1 + 0.006, 0], [0.001, y1 + 0.006, 0]]); flatFill(b, plane(-0.032, -1), [q], 9, 9); }
   // inner face, black; brush along the lower edge
   b.use(L.black); dress(b, flatFill(b, plane(-T, -1, 0), sub([loop(body, 0.001, 2, 0)], loop(hole, -0.002, 1, RIM)), 9, 9), { [RIM]: [[0.0005, -0.026, 1, 0.1, L.black]] }); b.use(L.dark); box(b, -T / 2, y0 - 0.014, s * (l.seal + far(y0)) / 2, 0.012, 0.030, far(y0) - l.seal - 0.03);
-  bar(b, l, kind, 6); if (kind === 'rear') icons(b, l, s); notices(b, s, kind, cell); return b;
+  bar(b, l, kind, 6); if (kind === 'rear') icons(b, l, s); notices(b, s, kind, cell, bare); return b;
 }
 // Strip of a cross section [[d, x], …] standing upright.
 function upstand(b, sec, s, Yy, m) { b.use(m); for (let k = 0; k < sec.length - 1; k++) { const [a, c] = [sec[k], sec[k + 1]], nx = c[0] - a[0], nz = -(c[1] - a[1]), l = Math.hypot(nx, nz) || 1, id = [[a, Yy[0]], [c, Yy[0]], [c, Yy[1]], [a, Yy[1]]].map(([p, y]) => b.v(p[1], y, s * p[0], nx / l, 0, s * nz / l)); face(b, id[0], id[1], id[2]); face(b, id[0], id[2], id[3]); } }
@@ -37,8 +37,8 @@ function bar(b, l, kind, n) {
 function icons(b, l, s) { b.use(L.sticker); const x = -0.0078, y = 2.132, c = (l.g0 + l.g1[0]) / 2, V = p => p.map(([d, h]) => b.v(x, y + h, s * c + d, 1, 0, 0)); const t = V([[0.128, 0.036], [0.052, 0.036], [0.090, -0.038]]); face(b, t[0], t[1], t[2]); for (const d of [0, -0.080]) { const q = V(Array.from({ length: 10 }, (_, i) => [d + Math.cos(i * 0.6283) * 0.034, Math.sin(i * 0.6283) * 0.038])); for (let i = 1; i < 9; i++) face(b, q[0], q[i], q[i + 1]); } }
 // Notices behind the glass, read from outside; from inside one sees their backs. [picture, from, to (distance from where the leaves meet), below, above]
 const NOTICES = { front1: [['strip', 0.112, 0.390, 2.160, 2.200], ['notice', 0.1285, 0.3975, 1.687, 1.874]], 'front-1': [['zero', 0.318, 0.410, 1.175, 1.386]], rear1: [['sheet', 0.122, 0.300, 1.410, 1.600]], 'rear-1': [] };
-function notices(b, s, kind, cell) { for (const [k, d0, d1, y0, y1] of NOTICES[kind + s]) { const [p, q] = s > 0 ? [d1, d0] : [-d0, -d1]; b.use(L.sticker); label(b, plane(-0.0104, 1, 0), p, q, y0, y1, cell(k)); label(b, plane(-0.0112, -1, 0), q, p, y0, y1, null); } }
-export const leaves = (P, lod, cell) => { const o = []; if (lod < 3) for (const d of P.right.doors) for (const l of DOOR[d.kind].leaves) o.push(leaf(DOOR[d.kind], l, d.kind, lod, cell)); return o; };
+function notices(b, s, kind, cell, bare) { for (const [k, d0, d1, y0, y1] of bare ? [] : NOTICES[kind + s]) { const [p, q] = s > 0 ? [d1, d0] : [-d0, -d1]; b.use(L.sticker); label(b, plane(-0.0104, 1, 0), p, q, y0, y1, cell(k)); label(b, plane(-0.0112, -1, 0), q, p, y0, y1, null); } }
+export const leaves = (P, lod, cell) => { const o = []; if (lod < 3) for (const d of P.right.doors) for (const l of DOOR[d.kind].leaves) o.push(leaf(DOOR[d.kind], l, d.kind, lod, cell, P.joins && d.kind === 'rear')); return o; };
 
 // ---------------------------------------------------------------- frames in the wall
 export function doorways(b, P, lod) { for (const d of P.right.doors) (d.kind === 'front' ? frontWay : rearWay)(b, d, lod); if (P.front && lod < 2) pillarStrip(b, lod); }
@@ -60,8 +60,8 @@ function frontWay(b, d, lod) {
   if (lod < 1) { const S = plane(HALF - 0.008); for (let i = 0; i < 5; i++) { const z = -5.20 + i * 0.205; b.use(L.steel); quad(b, [[HALF - 0.0205, 2.3385, z - 0.0045], [HALF - 0.0205, 2.3385, z + 0.0045], [HALF - 0.0205, 2.3475, z + 0.0045], [HALF - 0.0205, 2.3475, z - 0.0045]], [1, 0.2, 0]); } void S; void bolt; }
 }
 function rearWay(b, d, lod) {
-  const D = DOOR.rear, A = () => d.a, B = () => d.b, yt = Y.head + 0.004, f = D.leaves[0].far[0]; if (lod === 2) { strip(b, HALF - 0.09, A, B, 0.28, yt, L.black); return; }
-  lining(b, A, B, 0.355, yt, 0.13, L.black); strip(b, HALF - 0.0315, A, () => D.m - f + 0.010, 0.355, yt, L.trim); strip(b, HALF - 0.0315, () => D.m + f - 0.010, B, 0.355, yt, L.trim); strip(b, HALF - 0.022, A, B, 2.327, yt, L.black); sill(b, d.a + 0.012, d.b - 0.012, 0.281, lod, null, [d.a + 0.020, d.b - 0.020]);
+  const D = DOOR.rear, m = D.m + d.a - 0.747, A = () => d.a, B = () => d.b, yt = Y.head + 0.004, f = D.leaves[0].far[0]; if (lod === 2) { strip(b, HALF - 0.09, A, B, 0.28, yt, L.black); return; }
+  lining(b, A, B, 0.355, yt, 0.13, L.black); strip(b, HALF - 0.0315, A, () => m - f + 0.010, 0.355, yt, L.trim); strip(b, HALF - 0.0315, () => m + f - 0.010, B, 0.355, yt, L.trim); strip(b, HALF - 0.022, A, B, 2.327, yt, L.black); sill(b, d.a + 0.012, d.b - 0.012, 0.281, lod, null, [d.a + 0.020, d.b - 0.020]);
 }
 // Silver strip along the leaning edge between front door and windscreen, with a groove.
 function pillarStrip(b, lod) {

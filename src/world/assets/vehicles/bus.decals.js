@@ -1,6 +1,6 @@
 // Lettering and notices of the buses, drawn once in the page: plain type and simple signs, no logos, a plate number that is never issued.
 import { decal } from '../../decals.js';
-import { AT, KEY, W, H, FIG, SILVER, RED as PAINT } from './bus/letters.js';
+import { AT, KEY, W, H, FIG, SILVER, WHITE, RED as PAINT } from './bus/letters.js';
 
 const SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif', RED = '#c0202b', INK = '#22242a';
 // One line that fills a width at a given height of its capitals. Letters on paint stand on a patch of that paint, so that their edges stay clean when seen from afar.
@@ -10,12 +10,14 @@ const lines = (c, x, y, w, n, d, color, seed = 1) => { c.fillStyle = color; for 
 const disc = (c, x, y, r, color) => { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }, round = (c, x, y, w, h, r, color) => { c.fillStyle = color; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
 // A small forbidding sign; kind chooses what is crossed out.
 function no(c, x, y, r, kind) { disc(c, x, y, r, '#f4f4f0'); c.strokeStyle = INK; c.fillStyle = INK; c.lineWidth = r * 0.22; if (kind === 0) { c.fillRect(x - r * 0.6, y - r * 0.1, r * 1.1, r * 0.2); } else if (kind === 1) { c.strokeRect(x - r * 0.3, y - r * 0.4, r * 0.6, r * 0.8); } else { c.beginPath(); c.arc(x, y, r * 0.35, 0, 5); c.stroke(); } c.strokeStyle = '#c4232c'; c.lineWidth = r * 0.24; c.beginPath(); c.arc(x, y, r * 0.86, 0, 7); c.moveTo(x - r * 0.6, y - r * 0.6); c.lineTo(x + r * 0.6, y + r * 0.6); c.stroke(); }
+function diodes(c, w, rim, base, dot, core) { const m = w / 2; ground(c, w, w, rim); disc(c, m, m, w * 0.42, base); const put = (x, y, r) => { disc(c, x, y, r, dot); disc(c, x, y, r * 0.5, core); }; for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.2; put(m + Math.cos(a) * w * 0.29, m + Math.sin(a) * w * 0.29, w * 0.062); } put(m - w * 0.05, m, w * 0.066); put(m + w * 0.06, m, w * 0.06); }
 // The wheelchair sign, inside a square of size s.
 function chair(c, x, y, s, color) { c.save(); c.translate(x, y); c.scale(s / 100, s / 100); disc(c, 42, 12, 9, color); c.strokeStyle = color; c.lineWidth = 10; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(44, 27); c.lineTo(47, 56); c.lineTo(72, 56); c.lineTo(82, 86); c.lineTo(92, 82); c.moveTo(46, 40); c.lineTo(66, 40); c.stroke(); c.lineWidth = 8; c.beginPath(); c.arc(46, 66, 25, 0.55, 4.1); c.stroke(); c.restore(); }
 const plain = (c, w, h, x, y, s, k) => { c.fillStyle = INK; c.strokeStyle = INK; c.lineWidth = 1.4; if (k === 0) { round(c, x, y + s * 0.2, s, s * 0.6, 3, INK); disc(c, x + s * 0.5, y + s * 0.5, s * 0.18, '#eee'); } else if (k === 1) { disc(c, x + s * 0.5, y + s * 0.16, s * 0.15, INK); round(c, x + s * 0.24, y + s * 0.34, s * 0.52, s * 0.62, 3, INK); } else if (k === 2) { c.beginPath(); c.arc(x + s * 0.5, y + s * 0.7, s * 0.42, Math.PI, 0); c.fill(); } else { round(c, x, y + s * 0.3, s, s * 0.45, 2, INK); } void w; void h; };
 
 const DRAW = {
-  cav(c, w, h) { ground(c, w, h, PAINT); line(c, 'Clean Air Vehicle', 11.4, h - 11.4, 836, 78.8, '#f4f4f1', 'italic bold'); },
+  cav(c, w, h) { ground(c, w, h, PAINT); line(c, 'Clean Air Vehicle', 9, h - 9, 660, 62.2, '#f4f4f1', 'italic bold'); },
+  sam(c, w, h) { ground(c, w, h, WHITE); line(c, 'SamTrans', 6, h - 5, w - 12, 13.5, '#24427f', 'bold'); },
   muni(c, w, h) { ground(c, w, h, SILVER); line(c, 'Muni', 5, h - 15, w - 10, 46, RED); },
   ca(c, w, h) { ground(c, w, h, PAINT); line(c, 'CA49819', 7, h - 5.5, 162, 30.6, '#f4f4f1'); },
   plate(c, w, h) { round(c, 0, 0, w, h, 5, '#e9eae8'); line(c, 'CA EXEMPT', w * 0.27, h * 0.24, w * 0.46, h * 0.13, '#b3262e'); line(c, '0042088', w * 0.08, h * 0.86, w * 0.84, h * 0.52, '#27376b', ''); for (const x of [0.2, 0.8]) for (const y of [0.1, 0.94]) disc(c, w * x, h * y, 1.8, '#8a8c8c'); },
@@ -24,30 +26,38 @@ const DRAW = {
   sheet(c, w, h) { ground(c, w, h, '#dfe0dc'); c.fillStyle = '#a93a3c'; c.fillRect(0, 0, w, h * 0.13); lines(c, 5, h * 0.03, w * 0.75, 1, 8, '#eddcd8', 2); lines(c, 5, h * 0.2, w - 10, 10, 6, '#5b5d5e', 4); },
   zero(c, w, h) { ground(c, w, h, '#d9dcd8'); c.fillStyle = '#b2474a'; c.fillRect(0, 0, w, h * 0.14); line(c, 'ZERO', 5, h * 0.12, w - 10, 7, '#f0ecea'); lines(c, 4, h * 0.2, w - 8, 12, 5.4, '#5a6462', 2); },
   icons(c, w, h) { ground(c, w, h, '#e8eae8'); [0, 1, 2, 3].forEach(k => { plain(c, w, h, 6, 5 + k * 20, 15, k); lines(c, 26, 9 + k * 20, 13, 2, 4, '#6f7070', k); }); },
-  discs(c, w, h) { faint(c, w, h, '150,190,186'); c.fillStyle = 'rgba(150,190,186,0.9)'; c.beginPath(); c.moveTo(2, 2); c.lineTo(32, 2); c.lineTo(17, 26); c.closePath(); c.fill(); for (const x of [52, 84]) disc(c, x, 14, 12.5, 'rgba(150,190,186,0.9)'); lines(c, 10, 7, 13, 1, 6, '#5b7a78', 1); lines(c, 44, 11, 16, 2, 5, '#5b7a78', 2); lines(c, 76, 11, 16, 2, 5, '#5b7a78', 3); },
   strip(c, w, h) { ground(c, w, h, '#dfe2de'); lines(c, 4, 4, 48, 2, 6, '#5a5c5c', 2); [64, 82, 100].forEach((x, i) => no(c, x, h / 2, 7.5, i)); },
   jack(c, w, h) { ground(c, w, h, '#e9e9e5'); lines(c, 6, 3, w - 12, 1, 6, '#77797a', 1); c.fillStyle = INK; c.fillRect(w / 2 - 2, 9, 4, 8); c.beginPath(); c.moveTo(w / 2 - 6, 16); c.lineTo(w / 2 + 6, 16); c.lineTo(w / 2, 24); c.fill(); },
   warn(c, w, h) { ground(c, w, h, '#eceae4'); c.fillStyle = '#d9791f'; c.fillRect(w * 0.32, 0, w * 0.68, h * 0.28); c.fillStyle = '#e8bd1c'; c.fillRect(0, 0, w * 0.32, h); c.fillStyle = INK; c.beginPath(); c.moveTo(w * 0.16, 4); c.lineTo(w * 0.28, h - 5); c.lineTo(w * 0.04, h - 5); c.fill(); lines(c, w * 0.37, h * 0.4, w * 0.58, 3, 5.4, '#55575a', 2); },
   maker(c, w, h) { round(c, 0, 0, w, h, 4, '#b4b3ae'); lines(c, 14, 4, w - 28, 1, 5, '#a8675f', 1); lines(c, 8, 13, w - 16, 1, 18, '#75767a', 3); },
   back(c, w, h) { ground(c, w, h, SILVER); line(c, 'Stop Back 5 Feet', 4, h - 3.5, w - 8, 17, '#a01e26'); },
-  web(c, w, h) { ground(c, w, h, SILVER); line(c, 'www.sfmta.com', 4, h - 5, w - 8, 13, '#2a2c30'); },
+  web(c, w, h) { ground(c, w, h, SILVER); line(c, 'www.sfmta.com', 4, h - 4, w - 8, 23, '#2a2c30'); },
   card0(c, w, h) { ground(c, w, h, '#dfe7ea'); c.fillStyle = '#2c6f9d'; c.fillRect(0, 0, w * 0.36, h); line(c, 'Hold on', 8, 22, 60, 11, '#eef2f4'); line(c, 'while riding', 8, 38, 62, 8, '#eef2f4', ''); lines(c, w * 0.41, 10, w * 0.5, 5, 7, '#58666e', 2); },
   card1(c, w, h) { ground(c, w, h, '#e4dfd2'); c.lineWidth = 4; c.lineCap = 'round'; [['#c0392b', 8], ['#2a7d57', 19], ['#d98a1f', 30], ['#3a5da8', 41]].forEach(([k, y], i) => { c.strokeStyle = k; c.beginPath(); c.moveTo(10, y); c.lineTo(70 + i * 12, y); c.lineTo(100 + i * 8, h / 2 + (i - 1.5) * 5); c.lineTo(w - 12, h / 2 + (i - 1.5) * 5); c.stroke(); for (let x = 20; x < 64; x += 14) disc(c, x, y, 1.6, '#f6f4ee'); }); },
   card2(c, w, h) { ground(c, w, h, '#7a3148'); disc(c, w * 0.17, h * 0.5, 17, '#e2b04a'); disc(c, w * 0.2, h * 0.46, 13, '#7a3148'); line(c, 'See something?', w * 0.36, 22, w * 0.52, 10, '#f1e9e2'); line(c, 'Say something.', w * 0.36, 38, w * 0.52, 10, '#e2b04a'); },
   steps(c, w, h) { ground(c, w, h, '#d9a917'); line(c, 'WATCH YOUR STEP', 12, h - 5, w - 24, 10, '#1d1d1c'); },
-  stop(c, w, h) { ground(c, w, h, '#0c0c0d'); line(c, 'STOP REQUESTED', 10, h - 7, w - 20, 10, '#7a1c16'); },
   exit(c, w, h) { ground(c, w, h, '#dedfdb'); line(c, 'EMERGENCY EXIT', 5, h - 4, w - 10, 8, '#b3262e'); },
-  seat(c, w, h) { ground(c, w, h, '#2b6fb8'); chair(c, 8, 6, 30, '#eef2f5'); line(c, 'Priority seat', 5, h - 10, w - 10, 6, '#eef2f5'); },
   fee(c, w, h) { ground(c, w, h, '#16324a'); c.fillStyle = '#7fc4d8'; c.fillRect(4, 4, w - 8, 12); lines(c, 6, 20, w - 14, 2, 5, '#cfe4ea', 3); },
   keys(c, w, h) { ground(c, w, h, '#1a1b1d'); for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) round(c, 5 + i * 15, 6 + j * 17, 10, 11, 1.5, ['#c8372f', '#d7a121', '#dfe0dd', '#3d8f56', '#dfe0dd', '#5d6165'][(i + j * 2) % 6]); },
-  map(c, w, h) { ground(c, w, h, '#eceae2'); c.strokeStyle = '#b9b6aa'; c.lineWidth = 0.8; for (let i = 0; i < 18; i++) { c.beginPath(); c.moveTo(i * 11 - 30, 0); c.lineTo(i * 11 + 10, h); c.moveTo(0, i * 8 - 20); c.lineTo(w, i * 8 + 14); c.stroke(); } c.lineWidth = 2.2; ['#c0392b', '#2a7d57', '#3a5da8', '#d98a1f'].forEach((k, i) => { c.strokeStyle = k; c.beginPath(); c.moveTo(6, 10 + i * 13); c.quadraticCurveTo(w * 0.5, 50 - i * 14, w - 6, 16 + i * 11); c.stroke(); }); },
+  vent(c, w, h) { ground(c, w, h, '#626466'); c.fillStyle = '#0b0b0c'; for (let x = 3; x < w - 8; x += 26) { c.fillRect(x, 2, 22, 4); c.fillRect(x, 8, 22, 4); } },
+  // tail lamps: diodes behind a red or an amber lens, ribs in front of the reversing lamp
+  led(c, w, h) { diodes(c, w, '#420a0e', '#8a1219', '#d12a2c', '#ef7a6c'); },
+  ledA(c, w, h) { diodes(c, w, '#5a2c10', '#8c4c1c', '#a8642a', '#c98a48'); },
+  ribs(c, w, h) { ground(c, w, h, '#7f8482'); for (let y = 1; y < h; y += 5) { c.fillStyle = '#c3c7c2'; c.fillRect(0, y, w, 1.6); c.fillStyle = '#4d5150'; c.fillRect(0, y + 2.6, w, 1.4); } },
+  fine(c, w, h) { ground(c, w, h, '#6d675f'); for (let y = 0; y < h; y += 5.2) { c.fillStyle = '#857e74'; c.fillRect(0, y, w, 2); c.fillStyle = '#433f38'; c.fillRect(0, y + 3.4, w, 1.4); } },
+  coil(c, w, h) { ground(c, w, h, '#a3a49f'); for (let y = 0; y < h; y += 5.5) { c.fillStyle = '#c0c1bc'; c.fillRect(0, y + 0.6, w, 1.8); c.fillStyle = '#74756f'; c.fillRect(0, y + 3.6, w, 1.7); } },
+  mesh(c, w, h) { ground(c, w, h, '#74777a'); const d = 6.4; for (let j = 0; j * d * 0.866 < h + d; j++) for (let i = 0; i * d < w + d; i++) disc(c, (i + (j & 1) / 2) * d, j * d * 0.866, 2.45, '#0c0c0d'); },
+  // perforated sheet pressed into louvres: one step from its bright lip over the shaded fold to the slope below
+  perf(c, w, h) { const web = [[0, '#7d8185'], [0.40, '#73777a'], [0.44, '#2c2e30'], [0.60, '#383a3c'], [0.66, '#5a5e61'], [1, '#676b6e']]; const g = c.createLinearGradient(0, 0, 0, h); for (const [t, k] of web) g.addColorStop(t, k); c.fillStyle = g; c.fillRect(0, 0, w, h); const d = w / 21, v = h / 6; for (let j = 0; j < 6; j++) for (let i = -1; i <= 21; i++) disc(c, (i + 0.5 + (j & 1) / 2) * d, (j + 0.5) * v, 3.75, '#0d0e0f'); },
+  note(c, w, h) { ground(c, w, h, '#f4f2d8'); c.fillStyle = '#d3d51f'; c.fillRect(1.5, 1.5, w - 3, h - 3); line(c, 'KEEP BUS LANES CLEAR', 11, 19, 138, 9.6, '#23250f', ''); line(c, 'CAMERA ENFORCED', 57, 39, 84, 7, '#23250f', ''); round(c, 18, 27, 33, 20, 3, '#23250f'); c.fillRect(27, 23, 13, 6); disc(c, 34.5, 37, 9, '#eef0d8'); disc(c, 34.5, 37, 7, '#23250f'); disc(c, 34.5, 37, 5, '#dfe3d2'); },
 };
+const DRAWN = { card0: [220, 50], card1: [220, 50], card2: [220, 50] }; // sizes these were drawn for
 const DOTS = [[14, 17, 17, 17, 17, 17, 14], [4, 12, 4, 4, 4, 4, 14], [14, 17, 1, 2, 4, 8, 31], [31, 2, 4, 2, 1, 17, 14], [2, 6, 10, 18, 31, 2, 2], [31, 16, 30, 1, 1, 17, 14], [6, 8, 16, 30, 17, 17, 14], [31, 1, 2, 4, 8, 8, 8], [14, 17, 17, 14, 17, 17, 14], [14, 17, 17, 15, 1, 2, 12]]; // figures of lamps, five by seven
 export const draw = () => decal(KEY, W, H, c => {
-  const put = (k, f, dx = 0) => { const [x, y, w, h] = AT[k]; c.save(); c.translate(x + dx, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); f(c, w, h); c.restore(); };
+  const put = (k, f) => { const [x, y, w, h] = AT[k], [a, b] = DRAWN[k] ?? [w, h]; c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); c.scale(w / a, h / b); f(c, a, b); c.restore(); };
   for (const k in DRAW) put(k, DRAW[k]);
   // rows of figures; their ground reaches a little further, because from afar the pixels take in what lies beside them
   const row = (k, back, one) => { const [x, y, w, h] = AT[k]; c.save(); c.translate(x, y); c.fillStyle = back; c.fillRect(-4, 0, w + 8, h); for (let d = 0; d < 10; d++) { c.save(); c.translate(d * FIG, 0); one(d, h); c.restore(); } c.restore(); };
-  for (const [k, back, ink] of [['number', PAINT, '#f4f4f1'], ['dark', SILVER, '#1e1f22']]) row(k, back, (d, h) => line(c, String(d), 0, h - 6.3, FIG, 36, ink));
+  for (const [k, back, ink] of [['number', PAINT, '#f4f4f1'], ['dark', SILVER, '#1e1f22'], ['lid', '#d9dad6', '#26282c']]) row(k, back, (d, h) => line(c, String(d), 0, h - 6.3, FIG, 36, ink));
   row('runs', '#000', (d, h) => DOTS[d].forEach((bits, j) => { for (let i = 0; i < 5; i++) if (bits >> (4 - i) & 1) disc(c, 5.5 + i * 4, h / 2 + (j - 3) * 4, 1.75, '#f0a032'); }));
 });

@@ -28,13 +28,13 @@ export function wheel(lod) {
   const lip = lod ? [[0.123, 0.3010], [0.1255, 0.2930], [0.094, 0.2720]] : [[0.1215, 0.3015], [0.1262, 0.2965], [0.1215, 0.2885], [0.094, 0.2720]]; at(lip, L.polish);
   if (lod) { // the openings become a dark ring
     at([[0.094, 0.272], [discX(0.262), 0.262]], L.polish); at([[discX(0.262), 0.262], [discX(0.218), 0.218]], L.wheelHole); at([[discX(0.218), 0.218], [0.180, 0.196], [0.183, 0.1405]], L.polish); at([[0.183, 0.1405], [0.13, 0.12], [0.138, 0.07], [0.138, 0]], L.hub, 10); at([[0.205, 0.180], [0.205, 0.155]], L.tag2, 10);
-    at(back(lip).slice(0), L.polish); at([[0.085, 0.262], [-0.094, 0.272]], L.polish); at([[0.160, 0.19], [0.085, 0.262]], L.wheelHole, 10); at([[0.045, 0], [0.045, 0.125], [0.150, 0.14], [0.160, 0.19]], L.hub, 10); return b;
+    at(back(lip).slice(0), L.polish); at([[0.085, 0.262], [-0.094, 0.272]], L.dish); at([[0.160, 0.19], [0.085, 0.262]], L.wheelHole, 10); at([[0.045, 0], [0.045, 0.125], [0.150, 0.14], [0.160, 0.19]], L.hubR, 10); return b;
   }
   // front face: dome, flat ring with the nuts, bore with the end of the axle
   cone(b, 1, 0.203, 0.272, L.polish, 0); at([[0.174, 0.203], [0.183, 0.190], [0.183, 0.1405], [0.150, 0.1385]], L.polish, 18); at([[0.150, 0.1390], [0.112, 0.128], [0.112, 0.096], [0.142, 0.090], [0.143, 0]], L.hub, 12); nuts(b, 1, 0.183, 0.034, L.nut, 6, true);
   for (let i = 0; i < 8; i++) { const w = i / 8 * TWO; b.use(L.steel); spin(b, [[0.112, 0.0105], [0.123, 0]], 5, { y: Math.cos(w) * 0.111, z: Math.sin(w) * 0.111 }); }
   // seen from behind: rim, barrel with its step, back of the disc, the rear axle's flange
-  at(back(lip), L.polish); at([[0.076, 0.2640], [0.016, 0.2640], [-0.094, 0.2720]], L.polish2, 20); cone(b, -1, 0.200, 0.266, L.polish2, -0.017); at([[0.166, 0.140], [0.166, 0.200]], L.polish2, 16); at([[0.043, 0], [0.043, 0.115], [0.166, 0.140]], L.hub, 12); nuts(b, -1, 0.166, 0.034, L.nut, 4, true);
+  at(back(lip), L.polish); at([[0.076, 0.2640], [0.016, 0.2640], [-0.094, 0.2720]], L.dish, 20); cone(b, -1, 0.200, 0.266, L.dish, -0.017); at([[0.166, 0.140], [0.166, 0.200]], L.dish, 16); at([[0.043, 0], [0.043, 0.115], [0.166, 0.140]], L.hubR, 12); nuts(b, -1, 0.166, 0.034, L.nut, 4, true);
   at([[discX(0.272) - 0.010, 0.272], [discX(0.200) - 0.010, 0.200]], L.dark, 10); // dark behind the openings, inside the thickness of the disc
   return b;
 }

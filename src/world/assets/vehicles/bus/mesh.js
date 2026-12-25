@@ -106,6 +106,8 @@ export function label(buf, S, a0, a1, b0, b1, R, { nu = 1, nv = 1, w = R ? 0 : -
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = id[j * (nu + 1) + i], b = a + 1, c = a + nu + 1, d = c + 1; face(buf, a, b, d); face(buf, a, d, c); }
 }
 // A triangle turned so that it faces the way its normals point.
+// Punched sheet behind an opening: the picture of its holes laid side by side, 30 cm wide and 7.5 cm high (da and db in the chart's own measure).
+export function wire(b, S, a0, a1, y0, y1, R, da = 0.30, db = 0.075) { for (let y = y0; y < y1 - 1e-6; y += db) for (let a = a0; a < a1 - 1e-6; a += da) { const c = Math.min(a1, a + da), d = Math.min(y1, y + db); label(b, S, a, c, y, d, { u0: R.u0, u1: mixd(R.u0, R.u1, (c - a) / da), v0: R.v0, v1: mixd(R.v0, R.v1, (d - y) / db), layer: R.layer }); } }
 export function face(buf, a, b, c) { const { P, N } = buf, i = a * 3, j = b * 3, k = c * 3, x0 = P[j] - P[i], y0 = P[j + 1] - P[i + 1], z0 = P[j + 2] - P[i + 2], x1 = P[k] - P[i], y1 = P[k + 1] - P[i + 1], z1 = P[k + 2] - P[i + 2]; if ((y0 * z1 - z0 * y1) * (N[i] + N[j] + N[k]) + (z0 * x1 - x0 * z1) * (N[i + 1] + N[j + 1] + N[k + 1]) + (x0 * y1 - y0 * x1) * (N[i + 2] + N[j + 2] + N[k + 2]) >= 0) buf.t(a, b, c); else buf.t(a, c, b); }
 
 // ---------------------------------------------------------------- simple solids
