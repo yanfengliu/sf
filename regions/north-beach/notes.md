@@ -16,8 +16,9 @@ Sheets K3, L3, K4, L4, M4. Owner: `region:north-beach`. Places are `x, z` in met
 | Columbus Avenue, Green to Union, both sides (`union.js`, `angolo.js`, `pink.js`), Union Street to the corner of Stockton (`joes.js`), the rear fronts on Stockton Street (`stockton.js`) | stands: 500 to 566 and 501 to 585 Columbus, 601 to 641 Union; compared with street pictures by day (15 h) and at night (22 h) |
 | Ground (`ground.js`) | Dragon Gate and Old St. Mary's; cobbles on the two medians of Columbus from Green to Filbert; six raised strips under the western palms of the Embarcadero, down to Folsom |
 | Stockton Street from Green to the club, east side (`tonys.js`, `row.js`, `gusto.js`, `peach.js`, `club.js`) | stands: 1512, 1520, 1534, 1548, 1554, 1556, 1570, the peach corner 1600 with Union Street, the Italian Athletic Club 1630; compared with street pictures of June 2016 by day (15 h) and at night |
+| Filbert Steps at Sansome Street (`famous.js`, `filbert.js`, `filbert-plan.js`, `filbert-cliff.js`, `filbert-green.js`; ground in `ground.js`) | stand: the plastered zigzag with its round landing and balcony, the open concrete stairs on their beam, the wooden steps to the first garden, pole, fence and the cliff with ivy, dry brush and the rock of the slide; one can walk up. Compared with photographs by day (10 h) and at night (22 h) |
 | Post office, two grey houses with Park Tavern, Washington Square Inn, Mama's, Liguria | outlines and measures ready (`outlines.js`, notes folder of the sessions: washington-square-houses.md), still houses by rule |
-| Chinatown, Portsmouth Square, lawn and statues of Washington Square, Jackson Square, steps | not begun |
+| Chinatown, Portsmouth Square, lawn and statues of Washington Square, Jackson Square, Filbert Steps above the first garden, Greenwich Steps | not begun |
 | Facts for the residents (`places.js`) | 32 entries with sources, read by the `life` reader without a complaint |
 | Trees (`trees.js`) | 342 stand where the scan shows them: 167 palms of the Embarcadero, the figs and medians of Columbus Avenue, Washington Square, Marini Plaza, Embarcadero Plaza; 408 guessed ones taken out. Steps and Portsmouth Square not begun |
 
@@ -86,6 +87,12 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - Stockton Street, Green to Filbert, east side: lot line at x 73.75 to 73.90 in the frame of Union and Stockton. Heights, bays and balconies from the laser; windows and colours from k3296848 to k3296875, k2039660, k2039661, u2432136 and u6151590, cameras solved to 5 to 20 pixels. Shapes come from the enlarged picture, places along the wall from the laser: a picture laid flat is up to 3 m off at the far end of a front.
 - Paint in the sun reads about a quarter brighter in a photograph than its colour here; blues have to be greyer and dark colours lighter than the photograph, because shade on the page is bluer.
 
+### Filbert Steps
+- Frame F1: origin (1420, -72), turned by 0.1668, x along Filbert Street to the east, z to the south. Plan, heights and number of steps from the laser scan of 2023 (cells of 5 cm for walls and landings, of 25 cm for the cliff); the numbers stand in `filbert-plan.js`.
+- Landings at 7.62, 10.03, 11.59, 15.22, 18.86, 22.50, the old wooden one at 24.00. The street ends at 5.95.
+- Camera of c178335354 (2025) solved from points of the scan: F1 (12.586, 7.237, 0.077), field of view 67.9 degrees; the upper flights lie within 2 % of the picture's width. With it the outlines of rock, ivy and dry brush were cast onto the scanned cliff.
+- Colours measured in the same picture against the plaster beside them: ivy 0.30 to 0.39 of its light, fig 0.13, dry brush 0.21 to 0.33, rock 0.53, pole 0.30.
+
 ### Trees
 - Crowns were split at their tops in the laser scan of 2023 (height above ground, radius); the kind comes from the city's list and from photographs, for the square from aerial pictures of May 2020. **They show 2023, not older photographs:** the two giant clipped figs before 1455 Stockton and 401 Columbus on pictures of 2016 were gone by then.
 - **A crown top is not a trunk.** Every trunk is set behind the page's own curb (0.75 m on sidewalks, 1.4 m in squares) and on the medians; measured trunk places come from the city's list and from laser points between car roofs and crowns.
@@ -100,12 +107,14 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - `kit.js` holds mouldings, arches, solid letters, clock hands, flags, floodlights (`glow`); `sculpt.js` makes figures out of distance functions (lions, the Madonna; meant for the statues in the squares too); `china.js` tiled roofs, brackets, dragons, fishes and brush characters from stroke lists.
 - The Hallidie is a house from the building kit (glass with rooms behind it, shops) and its iron is a landmark mesh. The pierced lace is drawn with its holes up to about 145 m; beyond that a version without holes in the average colour takes over exactly where a hole is smaller than a pixel.
 - Night: `ex` 30 to 40 is a floodlit wall beside a street under lamps, 60 a clock face, 255 neon. Above 60 a wall burns out.
+- The Filbert Steps are a famous place in two versions (`famous.js`). What grows is a coat of three layers (`filbert-green.js`): a lumpy skin in the mean colour of everything for afar, the same skin in the colour of the shade between the leaves, and the leaves one by one. The mean is reckoned from the other two and from the share the leaves hide, so the change does not show. The leaves stay until 0.2 m cover a pixel (about 240 m from the eye). From there on the fine net of the near version, a corner every 0.37 m, carries their grain as chance light and dark, which has evened out by itself where the far version takes over (480 m). Before that they went at 0.1 m: the mean colour was the same, but the slope turned from grainy to smooth before one's eyes.
 
 ## Measured quality
 
 - Flicker (`tools/flicker.mjs`, 8 frames, 1600 × 900, mean departure of 255): church walking 2.1, gate walking 5.5, Ferry Building flying past 7.6, Sentinel walking 2.3, Hallidie walking 8.9 (a tree over the camera makes most of it). In all heat maps leaves and near window edges are worse than the landmarks.
 - Columbus Avenue: walking past Molinari 6.3, past the Condor 5.0 (moving edges and the road surface, nothing blinks). With every switching distance stretched by 1.35 (`tools/swaptest.mjs`) 0.28 % of the pixels change by more than 20 looking up the avenue from Broadway, 0.88 % looking along Broadway; nearly all of it is street trees.
 - Crossing Columbus, Stockton and Green: with every switching distance stretched by 1.35, 0.13 % of the pixels change by more than 20, before 401 Columbus 0.08 %, in Washington Square 1.78 % (all of it leaves). Walking: mean 5.8 at the crossing, 9.3 in the square (leaves).
+- Filbert Steps: far version 3,755 triangles in about 45 ms, near version 218,043 in 240 to 400 ms. From the foot at 1920 x 1080 the card needs 8.3 and 8.7 ms with the near version, 8.6 and 8.9 ms with the far one. Walking towards the stairs 11.3, flying in from 230 m 7.4 (street trees beside the camera and window edges; the slope is among the calm parts). The two switches, compared by hand because `swaptest.mjs` does not wait for famous places: where the leaves go (225 m) the grain of ivy and dry ground differs by at most 8 % and the mean colour by 3 of 255; where the far version takes over (465 m) the grain by 8 % and the colour by less than 1; in the zoom film each switch shows in a single frame with 0.01 % of the picture. Zoom from the foot to the skyline and back: the eight worst places are all walls and panes that street trees uncover.
 - Green to Union: with every switching distance stretched by 1.35, 0.43 % and 0.69 % of the pixels change by more than 20 at the corner of Union Street, 0.97 % in Stockton Street under its plane trees (leaves). Walking past the pink corner: mean 5.4, worst 20.5, nothing blinks.
 - Stockton Street past the peach corner: with every switching distance stretched by 1.35, 0.69 % of the pixels change by more than 20 (mean 1.83 of 255): leaves, a patch in the road and two houses by rule, none of the hand-built fronts; walking past it: mean 4.7, worst 42 at a sign post close to the camera, then a van driving by, nothing blinks.
 - Hand-built houses: at most 39,600 / 8,900 / 1,500 triangles at the three levels (501 to 543 Columbus is the largest).
@@ -113,6 +122,7 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 
 ## Weak
 
+- Filbert Steps: the ground knows only closed steps, so a flight 0.28 m wide lies hidden under the treads of the open stairs and shows under the lower one as a thin spine, until `streets` offers open steps. The side platform with the bench and the balcony cannot be walked on: the ground knows no floor above another one. The yuccas are cordylines. The near version has 218,000 triangles, two thirds of them leaves. At night the outer wall of the second flight shows a row of dark teeth under its top edge: the two street lamps at the curb stand just behind its plane, and their shadow maps let light in there (reported to `engine`, wish 496). Until the trees are baked again a redwood and five pines of the old set stand in the steps and hide the view from the top landing.
 - Ferry Building: ground-floor openings are plain dark panes by day; the bay side stands on heaped terrain instead of a deck.
 - Old St. Mary's: stained glass is only leading; the brick parish house behind it is still a house by rule; pot tree and hedge missing.
 - Hobart Building: its two lowest storeys are guessed; the colour of its stone has not been compared on the page in full sun.
@@ -136,9 +146,11 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - Signs carry the names of the shops in plain letters. Pictures on signs and walls are my own compositions: no portraits of real people, no copied logos, no telephone numbers, no brands of goods.
 - The clocks show the city's time.
 - The tower and the building get today's colour, the warm grey-beige of 2023 and later (c145940494, c170110093), not the pale grey of older photographs.
+- Filbert Steps: the shape is the scan's of 2023, the growth that of 2025, after a piece of the cliff had come down behind the turn. Graffiti and rubbish of the photographs are left out.
 
 ## For the film
 
+- Up the Filbert Steps from the street: round the plastered landing, over the open treads with the ivy under one's feet, a turn at the bare rock, and from the top landing back down over the street to the bay.
 - Down Columbus Avenue from Washington Square: church towers behind, the green Sentinel in front of the Pyramid.
 - Broadway and Columbus at 22 h: from the Condor's neon sign over Big Al's marquee with its running bulbs to the Roaring 20's and the lit corner sign of the Hungry I; close under the marquee.
 - The mural house (606 Broadway) from the traffic island, then down to the lit windows of City Lights and through Jack Kerouac Alley.

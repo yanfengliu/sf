@@ -1,0 +1,56 @@
+import { shade, hex } from '../../src/world/assets/landmarks/mesh.js';
+import { STY, plain } from '../../src/world/assets/landmarks/styles.js';
+import { noise } from '../../src/world/assets/landmarks/kit.js';
+
+// Creepers and ivy that lie on a surface like a coat, and broken rock. Three layers: `mean`, a lumpy skin in the mean colour of all that grows there, the whole far version and what one sees from beyond some 240 metres;
+// `dark`, the same skin in the shade between the leaves; `leaf`, the leaves themselves. The mean is reckoned from the other two and from the share that so many leaves hide, so the change cannot be seen.
+plain('nbLeaf', 'concrete', { weather: [0.3, 0, 0.3, 0] });
+export const LEAF = 0.2; // metres: the leaves are drawn as long as this much covers a pixel. Less, and the slope turns from smooth to grainy before one's eyes
+const GAP = 0.7; // how much darker it is between the leaves
+const TWIG = [0x54483a, 0x9a8a6e], thick = size => 0.004 + 0.11 * size; // dead twigs, 0.3 to 0.7 m long
+export const dice = seed => { let a = (seed * 2654435761) >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+const each = (a, b, f) => { const g = s => Math.round(f((a >> s) & 255, (b >> s) & 255)); return (g(16) << 16) | (g(8) << 8) | g(0); };
+export const mix = (a, b, t) => each(a, b, (p, q) => p + (q - p) * t); // of two paints
+export const blend = (a, b, t) => each(a, b, (p, q) => 255 * ((p / 255) ** 2.2 * (1 - t) + (q / 255) ** 2.2 * t) ** (1 / 2.2)); // of their light
+export const soft = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const { hypot, PI } = Math, unit = (x, y, z) => { const l = hypot(x, y, z) || 1; return [x / l, y / l, z / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], less = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const layers = (ctx, near) => ({ near, mean: ctx.geo(), dark: near ? ctx.geo() : null, leaf: near ? ctx.geo() : null });
+export const raise = (ctx, T, name) => { if (!T.near) return void ctx.put(name, T.mean); ctx.put(`${name} from afar`, T.mean, { until: 0.8 / LEAF }); ctx.put(name, T.dark, { feature: LEAF }); ctx.put(`${name}, leaves`, T.leaf, { feature: LEAF }); };
+
+// One leaf on a surface whose outside is n. It hangs down the face, stands off by chance and rolls a little, so that each catches the light in its own way. kite: two triangles, for leaves that somebody passes at arm's length.
+function sprout(G, R, p, n, l, w, kite) {
+  const a = Math.abs(n[1]) > 0.94 ? [1, 0, 0] : unit(-n[2], 0, n[0]), b = cross(a, n), g = (R() - 0.5) * PI * (1.5 - hypot(n[0], n[2]) * 0.6), sg = b[1] > 0 ? -1 : 1, c = Math.sin(g), s = Math.cos(g) * sg, e = 0.08 + 0.5 * R(), ce = Math.cos(e), se = Math.sin(e);
+  const t = [a[0] * c + b[0] * s, a[1] * c + b[1] * s, a[2] * c + b[2] * s], d = [t[0] * ce + n[0] * se, t[1] * ce + n[1] * se, t[2] * ce + n[2] * se], u = unit(...cross(d, n)), o = (R() - 0.5) * 0.62, f = [n[0] * ce - t[0] * se, n[1] * ce - t[1] * se, n[2] * ce - t[2] * se], co = Math.cos(o), so = Math.sin(o), v = [u[0] * co + f[0] * so, u[1] * co + f[1] * so, u[2] * co + f[2] * so], m = unit(f[0] * co - u[0] * so + n[0] * 0.5, f[1] * co - u[1] * so + n[1] * 0.5, f[2] * co - u[2] * so + n[2] * 0.5);
+  const at = (along, side, fold = 0) => { const [x, y, z] = fold ? unit(m[0] + v[0] * fold, m[1] + v[1] * fold, m[2] + v[2] * fold) : m; return G.v(p[0] + d[0] * along + v[0] * side, p[1] + d[1] * along + v[1] * side, p[2] + d[2] * along + v[2] * side, x, y, z, side, along); }, h = w / 2, q = cross(v, d), back = q[0] * n[0] + q[1] * n[1] + q[2] * n[2] < 0;
+  if (!kite) { const i = G.v(p[0] - v[0] * h, p[1] - v[1] * h, p[2] - v[2] * h, m[0], m[1], m[2], -h, 0), j = G.v(p[0] + v[0] * h, p[1] + v[1] * h, p[2] + v[2] * h, m[0], m[1], m[2], h, 0), k = G.v(p[0] + d[0] * l, p[1] + d[1] * l, p[2] + d[2] * l, m[0], m[1], m[2], 0, l); if (back) G.t(i, k, j); else G.t(i, j, k); return; }
+  const i = at(0, 0), j = at(l * 0.38, h, 0.55), k = at(l, 0), r = at(l * 0.38, -h, -0.55); if (back) { G.t(i, k, j); G.t(i, r, k); } else { G.t(i, j, k); G.t(i, k, r); }
+}
+
+// fn(u, v): the surface, u running to the right and v downwards as seen from outside. U, V: the lines of its net. normal(p, u, v): its outside along the borders, where it meets another one, or left out.
+// look(p, n): { side: [dark, light] of the leaves, many (leaves to a square metre), size, slim, lift (how far they stand off), kite, twig (share of dead twigs), other: [[dark, light], share] (leaves of another colour among them), bloom: [colour, share]; col, bare (0 to 1): ground or rock that shows instead of shade; sty, rough, ao }.
+export function coat(T, fn, U, V, look, { seed = 1, normal } = {}) {
+  const nu = U.length, nv = V.length, P = [], N = [], L = [], R = dice(seed); for (const v of V) for (const u of U) P.push(fn(u, v));
+  const at = (i, j) => P[Math.max(0, Math.min(nv - 1, j)) * nu + Math.max(0, Math.min(nu - 1, i))];
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const p = P[j * nu + i], n = normal && (!i || !j || i === nu - 1 || j === nv - 1) ? normal(p, U[i], V[j]) : unit(...cross(less(at(i, j + 1), at(i, j - 1)), less(at(i + 1, j), at(i - 1, j)))), q = look(p, n), many = q.many ?? 0, size = q.size ?? LEAF; N.push(n);
+    const own = many ? mix(q.side[0], q.side[1], 0.41) : q.col, green = many && q.other ? blend(own, mix(q.other[0][0], q.other[0][1], 0.41), q.other[1]) : own, dead = (q.twig ?? 0) * 0.23 * thick(size), live = (1 - (q.twig ?? 0)) * 0.44 * size * size * (q.slim ?? 0.92), lit = dead ? blend(green, mix(TWIG[0], TWIG[1], 0.5), dead / (dead + live)) : green, hid = 1 - Math.exp(-many * (dead + live)); q.under = many ? blend(shade(lit, GAP), q.col ?? 0, q.bare ?? 0) : q.col; q.afar = blend(q.under, lit, many ? hid : 0); q.many = many; q.size = size; L.push(q); }
+  // grain: the fine net of the near version stands in for the leaves from the distance on at which they go, so it is as restless as they are; from still further away that evens out by itself
+  const skin = (G, key, grain = 0) => { const o = G.n, Q = dice(seed + 500); for (let k = 0; k < P.length; k++) { const q = L[k], c = grain * (1 - 0.6 * (q.twig ?? 0)); G.use(grain ? shade(q[key], (1 + c * (2 * Q() - 1)) ** (1 / 2.2)) : q[key], { sty: q.sty ?? STY.nbLeaf, rough: q.rough ?? 0.95, ao: q.ao ?? 0.95 }); G.v(...P[k], ...N[k], P[k][0], P[k][2]); } for (let j = 0; j + 1 < nv; j++) for (let i = 0; i + 1 < nu; i++) { const a = o + j * nu + i, b = a + 1, d = a + nu, c = d + 1; G.t(a, d, c); G.t(a, c, b); } };
+  const tones = new Map(), tone = (side, t) => { let l = tones.get(side); if (!l) tones.set(side, l = []); const i = Math.round(t * 32); return l[i] ??= hex(mix(side[0], side[1], i / 32), 0.88); };
+  skin(T.mean, 'afar', T.near ? 0.48 : 0); if (!T.near) return; skin(T.dark, 'under'); let left = 0; const G = T.leaf;
+  for (let j = 0; j + 1 < nv; j++) for (let i = 0; i + 1 < nu; i++) { const k = j * nu + i, a = P[k], b = P[k + 1], c = P[k + nu + 1], d = P[k + nu], ends = [L[k], L[k + 1], L[k + nu + 1], L[k + nu]]; if (!ends.some(e => e.many)) continue; left += hypot(...cross(less(c, a), less(d, b))) / 2 * (ends[0].many + ends[1].many + ends[2].many + ends[3].many) / 4;
+    for (; left >= 1; left--) { const s = R(), t = R(), w0 = (1 - s) * (1 - t), w1 = s * (1 - t), w2 = s * t, w3 = (1 - s) * t, A = N[k], B = N[k + 1], C = N[k + nu + 1], D = N[k + nu], p = [a[0] * w0 + b[0] * w1 + c[0] * w2 + d[0] * w3, a[1] * w0 + b[1] * w1 + c[1] * w2 + d[1] * w3, a[2] * w0 + b[2] * w1 + c[2] * w2 + d[2] * w3], n = unit(A[0] * w0 + B[0] * w1 + C[0] * w2 + D[0] * w3, A[1] * w0 + B[1] * w1 + C[1] * w2 + D[1] * w3, A[2] * w0 + B[2] * w1 + C[2] * w2 + D[2] * w3), e = ends[s > 0.5 ? (t > 0.5 ? 2 : 1) : t > 0.5 ? 3 : 0]; if (!e.many) continue;
+      const bloom = e.bloom && R() < e.bloom[1], twig = !bloom && e.twig && R() < e.twig, l = twig ? 0.3 + 0.4 * R() : bloom ? 0.06 : e.size * (0.7 + 0.6 * R()), lit = R(), off = 0.01 + (e.lift ?? 0) * lit, side = e.other && R() < e.other[1] ? e.other[0] : e.side; G.use(bloom ? shade(e.bloom[0], 0.8 + 0.4 * R()) : twig ? mix(TWIG[0], TWIG[1], lit) : tone(side, lit * lit * 0.55 + lit * 0.45), { sty: STY.nbLeaf, rough: twig ? 0.95 : 0.88, ao: 0.82 + 0.18 * lit });
+      sprout(G, R, [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off], n, l, twig ? thick(e.size) : bloom ? 0.055 : l * (e.slim ?? 0.92), e.kite && !twig); } }
+}
+
+// Broken rock: slabs with real edges, set into a surface. at(a, b): { p, n } place and outside of the surface, a and b in metres to the right and down. box: [a0, a1, b0, b1], size: [width, height] of a usual slab, inside(p): 0 to 1, how surely one lies there.
+export function slabs(G, at, [a0, a1, b0, b1], [w, h, deep = 0.25], inside, colours, seed = 1) {
+  const R = dice(seed), S = [], first = [], cut = (P, x, y, c) => { const o = []; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], d = x * p[0] + y * p[1] - c, e = x * q[0] + y * q[1] - c; if (d <= 0) o.push(p); if (d < 0 !== e < 0) { const t = d / (d - e); o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } return o; };
+  for (let b = b0, k = 0; b < b1; b += h, k++) for (let a = (first[k] = S.length, a0 + (k % 2) * w / 2); a < a1; a += w) S.push([a + (R() - 0.5) * w * 0.95, b + (R() - 0.5) * h * 0.95, k]);
+  for (const [x, y, row] of S) { const chance = R(), big = R(), t1 = (R() - 0.5) * 0.42, t2 = (R() - 0.62) * 0.42, tone = R(), c = at(x, y); if (inside(c.p) < 0.35 + chance * 0.45) continue;
+    let P = [[x - 2 * w, y - 2 * h], [x + 2 * w, y - 2 * h], [x + 2 * w, y + 2 * h], [x - 2 * w, y + 2 * h]]; for (let o = first[Math.max(0, row - 4)], end = first[row + 5] ?? S.length; o < end; o++) { const [p, q] = S[o], dx = p - x, dy = q - y; if ((dx || dy) && Math.abs(dx) < 3 * w && Math.abs(dy) < 3 * h && P.length) P = cut(P, dx, dy, (p * p + q * q - x * x - y * y) / 2); } if (P.length < 3) continue;
+    const n = c.n, a = unit(n[2], 0, -n[0] || 1e-6), d = cross(a, n), k = d[1] > 0 ? -1 : 1, out = 0.03 + deep * big * big, top = [], foot = []; for (const [p, q] of P) { const e = (p - x) * 0.97, f = (q - y) * 0.97 * k, g = Math.max(0.01, out + e * t1 + f * t2), m = [0, 1, 2].map(i => c.p[i] + a[i] * e + d[i] * f); top.push(m.map((v, i) => v + n[i] * g)); foot.push(m.map((v, i) => v - n[i] * 0.3)); }
+    const q = cross(less(top[1], top[0]), less(top[2], top[0])), turn = q[0] * n[0] + q[1] * n[1] + q[2] * n[2] < 0, col = mix(mix(colours[0], colours[1], tone), colours[2], Math.max(0, chance - 0.6) * 1.6), m = P.length; G.use(col, { sty: STY.boulder, rough: 0.95, seed: tone * 200 });
+    for (let i = 1; i + 1 < m; i++) if (turn) G.tri(...top[0], ...top[i + 1], ...top[i]); else G.tri(...top[0], ...top[i], ...top[i + 1]); G.use(shade(col, 0.9), { sty: STY.boulder, rough: 0.95, seed: tone * 200, ao: 0.8 }); for (let i = 0; i < m; i++) { const j = (i + 1) % m; if (turn) G.quad(...foot[j], ...foot[i], ...top[i], ...top[j]); else G.quad(...foot[i], ...foot[j], ...top[j], ...top[i]); } }
+}
+export { noise, unit };
