@@ -4,7 +4,7 @@ import { lampOf, shopLampOf } from '../buildings/lights.js';
 import { Pen, rgb } from './pen.js';
 import { chanceOf, finish, lin, sortOf } from './looks.js';
 import { shell, stairs } from './solids.js';
-import { drapeColour } from './fittings.js';
+import { BLIND, NET, drapeColour, netBehind, rollerColour } from './fittings.js';
 import { ALL } from './wares.js';
 import { rays } from './rays.js';
 import { box } from './shape.js';
@@ -37,10 +37,10 @@ const biggest = room => { let best = null, m = 0; for (const s of room.segs) for
 // What a window lets in, from what hangs in front of it. The shares are the same that curtain() in fittings.js draws.
 function light(l) {
   const c = chanceOf(l.seed ?? 0, 1), W = Math.hypot(l.a[0], l.a[2]), H = l.b[1], o = { ...l, w: W, h: H, T: 0.72, D: 0, cloth: [1, 1, 1], fw: 1, fh: 1 }; if (l.type === 1) return { ...o, T: l.share, seed: 0 }; if (l.type === 3) return { ...o, T: 0, D: 0.5 };
-  if (l.cover === 1) Object.assign(o, { T: 0.26, D: 0.38, cloth: lin('#f1efe8') });
-  else if (l.cover === 2) { const s = 0.28 + 0.42 * c; Object.assign(o, { a: l.a.map(v => v * (1 - s)), w: W * (1 - s), fw: 1 / (1 - s), D: 0.05, cloth: lin(drapeColour(l.seed)) }); }
-  else if (l.cover === 3) { const s = 0.18 + 0.72 * c, h = H * (1 - s); Object.assign(o, { c: [l.c[0], l.c[1] - H * s, l.c[2]], b: [0, h, 0], h, fh: 1 / (1 - s), D: 0.2, cloth: lin('#ebe4d2') }); }
-  else if (l.cover === 4) Object.assign(o, { T: 0.3, D: 0.16, cloth: lin('#ece9e0') });
+  if (l.cover === 1) Object.assign(o, { T: 0.26, D: 0.38, cloth: lin(NET) });
+  else if (l.cover === 2) { const s = 0.28 + 0.42 * c, net = netBehind(l.seed ?? 0); Object.assign(o, { a: l.a.map(v => v * (1 - s)), w: W * (1 - s), fw: 1 / (1 - s), ...(net ? { T: 0.26, D: 0.38 * (1 - s), cloth: lin(NET) } : { D: 0.05, cloth: lin(drapeColour(l.seed)) }) }); }
+  else if (l.cover === 3) { const s = 0.18 + 0.72 * c, h = H * (1 - s); Object.assign(o, { c: [l.c[0], l.c[1] - H * s, l.c[2]], b: [0, h, 0], h, fh: 1 / (1 - s), D: 0.2, cloth: lin(rollerColour(l.seed ?? 0)) }); }
+  else if (l.cover === 4) Object.assign(o, { T: 0.3, D: 0.16, cloth: lin(BLIND) });
   else if (l.cover === 5) Object.assign(o, { T: 0, D: 0 }); // the shutter is down
   else if (l.cover === 6) Object.assign(o, { T: 0, D: 0.2, cloth: lin('#cdb58c') }); // brown paper
   else if (l.win?.ribbed) Object.assign(o, { T: 0.2, D: 0.45, cloth: lin('#e6ebe4') });
@@ -150,10 +150,10 @@ export function rooms({ P, W, F }) {
   return out;
 }
 // Windows no room lies behind get a frame and a blind that is down, so that nobody looks into an empty shell. -> for each of the four sides of the house null or { n, arrays of LAYOUT, index, ball }
-// The panes of the house, and those of them with no room behind: { panes, bare: [number in openings(), ...] }
-export function unseen({ P, W }, ops) { const mine = new Set(), onDoor = new Map(P.doors.filter(d => d.swing).map(d => [d.swing.i, d])), bare = []; let panes = 0; for (const room of W.values()) for (const g of [...room.segs, ...(room.caps ?? []).map(c => c.seg)]) { for (const w of g.wins) if (w.win?.i !== undefined) mine.add(w.win.i); for (const d of g.doors) if (d.door?.glass) mine.add(d.door.glass.i); } ops.forEach((w, i) => { const shop = w.unit !== undefined; if (onDoor.has(i) && !shop || !(/window|shop/.test(w.kind) || w.glass) || w.open || shop && w.cover === 5) return; panes++; if (!mine.has(i)) bare.push(i); }); return { panes, bare }; }
-// A plan that leaves so many panes without a room does not fit its house, as happens with a few built by hand: such a house keeps its painted windows.
-export const misfit = ({ panes, bare }) => bare.length > 3 && bare.length > 0.2 * panes;
+// The panes of the house, and those of them with no room behind: { panes, bare: [number in openings(), ...], glass, lost (m²) }
+export function unseen({ P, W }, ops) { const mine = new Set(), onDoor = new Map(P.doors.filter(d => d.swing).map(d => [d.swing.i, d])), bare = []; let panes = 0, glass = 0, lost = 0; for (const room of W.values()) for (const g of [...room.segs, ...(room.caps ?? []).map(c => c.seg)]) { for (const w of g.wins) if (w.win?.i !== undefined) mine.add(w.win.i); for (const d of g.doors) if (d.door?.glass) mine.add(d.door.glass.i); } ops.forEach((w, i) => { const shop = w.unit !== undefined; if (onDoor.has(i) && !shop || !(/window|shop/.test(w.kind) || w.glass) || w.open || shop && w.cover === 5) return; const m2 = w.w * (w.y1 - w.y0); panes++; glass += m2; if (!mine.has(i)) { bare.push(i); lost += m2; } }); return { panes, bare, glass, lost }; }
+// A plan that leaves so much of the glass without a room does not fit its house, as happens with a few built by hand: such a house keeps its painted windows.
+export const misfit = ({ bare, glass, lost }) => bare.length > 3 && lost > 0.2 * glass;
 export function blinds({ P }, ops, bare) {
   const r = P.r, c = Math.cos(r.a), s = Math.sin(r.a), pens = [null, null, null, null];
   bare.forEach(i => {

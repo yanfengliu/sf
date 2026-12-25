@@ -119,9 +119,15 @@ export class Grid {
   window(loops) { const b = box(loops), i0 = Math.max(0, this.col(b[0])), j0 = Math.max(0, this.row(b[1])), i1 = Math.min(this.w - 1, this.col(b[2])), j1 = Math.min(this.h - 1, this.row(b[3])), s = this.step; if (i1 < i0 || j1 < j0) return null; const g = new Grid(loops, s, [this.x0 + i0 * s, this.z0 + j0 * s, this.x0 + i1 * s, this.z0 + j1 * s]); g.i0 = i0; g.j0 = j0; return g; }
   at(x, z) { const i = this.col(x), j = this.row(z); return i >= 0 && j >= 0 && i < this.w && j < this.h ? this.a[j * this.w + i] : 0; }
 }
+// Squares of 0.1 m where somebody who needs this much room (mm) can stand.
+function stands(loops, wide) { const g = new Grid(loops, 100), { w, h } = g, R = Math.floor(wide / 200), V = w + 1, sum = new Int32Array(V * (h + 1)), ok = new Uint8Array(w * h); for (let j = 0; j < h; j++) { let r = 0; for (let i = 0; i < w; i++) { r += g.a[j * w + i]; sum[(j + 1) * V + i + 1] = sum[j * V + i + 1] + r; } } for (let j = R; j < h - R; j++) for (let i = R; i < w - R; i++) if (sum[(j + R + 1) * V + i + R + 1] - sum[(j - R) * V + i + R + 1] - sum[(j + R + 1) * V + i - R] + sum[(j - R) * V + i - R] === (2 * R + 1) ** 2) ok[j * w + i] = 1; return { g, w, h, ok }; }
+// Which of some places one gets to from another one through gaps of at least this width. near: how far off (mm) one may stand and still be there. null: there is no room at the start
+export function gets(loops, from, to, wide = 700, near = 400) {
+  const { g, w, h, ok } = stands(loops, wide), D = Math.ceil(near / 100), spot = ([x, z]) => { const i = g.col(x), j = g.row(z); let best = -1, bd = 1e9; for (let b = Math.max(0, j - D); b <= Math.min(h - 1, j + D); b++) for (let a = Math.max(0, i - D); a <= Math.min(w - 1, i + D); a++) { const d = (a - i) ** 2 + (b - j) ** 2; if (ok[b * w + a] && d < bd && d <= D * D) { bd = d; best = b * w + a; } } return best; };
+  const s = spot(from), list = [s], goal = to.map(spot); if (s < 0) return null; ok[s] = 2; while (list.length) { const q = list.pop(); for (const o of [q - 1, q + 1, q - w, q + w]) if (ok[o] === 1) { ok[o] = 2; list.push(o); } } return goal.map(q => q >= 0 && ok[q] === 2);
+}
 // How much of a floor (m²) one only reaches through a gap narrower than wide (mm).
 export function cutoff(loops, wide = 700) {
-  const g = new Grid(loops, 100), { w, h } = g, R = Math.floor(wide / 200), V = w + 1, sum = new Int32Array(V * (h + 1)), ok = new Uint8Array(w * h); for (let j = 0; j < h; j++) { let r = 0; for (let i = 0; i < w; i++) { r += g.a[j * w + i]; sum[(j + 1) * V + i + 1] = sum[j * V + i + 1] + r; } } let all = 0, most = 0;
-  for (let j = R; j < h - R; j++) for (let i = R; i < w - R; i++) if (sum[(j + R + 1) * V + i + R + 1] - sum[(j - R) * V + i + R + 1] - sum[(j + R + 1) * V + i - R] + sum[(j - R) * V + i - R] === (2 * R + 1) ** 2) { ok[j * w + i] = 1; all++; }
+  const { w, ok } = stands(loops, wide); let all = 0, most = 0; for (let k = 0; k < ok.length; k++) all += ok[k];
   for (let k = 0; k < ok.length; k++) if (ok[k] === 1) { let n = 0; const list = [k]; ok[k] = 2; while (list.length) { const q = list.pop(); n++; for (const o of [q - 1, q + 1, q - w, q + w]) if (ok[o] === 1) { ok[o] = 2; list.push(o); } } most = Math.max(most, n); } return (all - most) / 100;
 }

@@ -90,13 +90,20 @@ export class Walker {
     if (this.h) return this.base() + (this.led ? this.rise ?? this.feet : this.feet); const y = this.ground(x, z, from); let top = y; for (const { h, W, g, k } of this.gates) { const [a, b] = W.toPlan(x, z); if (this.outside(g, a, b) < -0.1) continue; const q = W.before(k, a, b); if (q !== undefined && q < g.y + 0.31) top = Math.max(top, this.base(h) + q); } return top; // the steps in front of a door
   }
   push(p, r, dt) {
-    if (!this.h) { const g = this.gateway(p, dt); if (!g) return this.wall(p, r, dt); this.enter(g.h, ...g.from, g.feet); }
+    if (!this.h) { const g = this.gateway(p, dt); if (!g) { const a = p.x, b = p.z, hit = this.wall(p, r, dt), q = hit && this.aisle(a, b, p); if (!q) return hit; [p.x, p.z] = q; return null; } this.enter(g.h, ...g.from, g.feet); }
     const W = this.h.ways; if (this.led && this.going) { const q = this.step(this.going); if (this.h) Object.assign(this, { x: q.x, z: q.z, feet: q.y, room: q.room, over: q.over }); this.rise = (this.rise ?? q.y) + (q.y - (this.rise ?? q.y)) * ease(this.dt, 0.16); [p.x, p.z] = W.toWorld(q.x, q.z); return null; }
     const [x1, z1] = W.toPlan(p.x, p.z), dx = (x1 - this.x) * SLOW, dz = (z1 - this.z) * SLOW, [tx, tz] = this.pass(this.x + dx, this.z + dz); let q = W.walk(this.x, this.z, this.feet, tx, tz, BODY); const far = Math.hypot(tx - this.x, tz - this.z); if (far > 1e-4 && Math.hypot(q.x - this.x, q.z - this.z) < far * 0.35) { const s = W.walk(this.x, this.z, this.feet, tx, tz, SLIM); if (Math.hypot(s.x - this.x, s.z - this.z) > Math.hypot(q.x - this.x, q.z - this.z) + 1e-4) q = s; }
     Object.assign(this, { x: q.x, z: q.z, feet: q.y, room: q.room }); this.over = q.over; [p.x, p.z] = W.toWorld(q.x, q.z); if (q.gate) { const g = W.gates.find(g => this.outside(g, q.x, q.z) > g.reach + 0.38 && Math.hypot(g.at[0] - q.x, g.at[1] - q.z) < g.reach + 0.9); if (g) this.leave(); }
     if (!q.hit) return null; const f = W.frame; return [q.hit[0] * f[2] + q.hit[1] * f[4], q.hit[0] * f[3] + q.hit[1] * f[5]];
   }
   outside(g, x, z) { return (g.at[0] - x) * g.n[0] + (g.at[1] - z) * g.n[1]; } // how far in front of a street door, seen from inside
+  // The outline of a house built by hand may lie in front of its drawn door, and would keep everybody off it. Straight in front of a street door one gets as near as to any other. a, b: where somebody outside is, q: where the outlines push them. -> where they may stay, or null
+  aisle(a, b, q) {
+    for (const { W, g } of this.gates) {
+      const [x, z] = W.toPlan(a, b), d = this.outside(g, x, z), t = [-g.n[1], g.n[0]], u = (x - g.at[0]) * t[0] + (z - g.at[1]) * t[1], over = Math.abs(u) - Math.max(0.2, g.w / 2 + 0.05); if (d < g.reach || d > g.reach + 2.4 || over > 0.25 || this.outside(g, ...W.toPlan(q.x, q.z)) < d - 0.02) continue;
+      const e = Math.max(d, g.reach + 0.38), v = over > 0 ? u - Math.sign(u) * over : u; return W.toWorld(g.at[0] - g.n[0] * e + t[0] * v, g.at[1] - g.n[1] * e + t[1] * v);
+    } return null;
+  }
   // Is somebody outside about to step into the recess of a street door? Who comes a little beside it is led to its middle.
   gateway(p, dt) {
     const [ox, oz] = this.was; for (const { h, W, g } of this.gates) {

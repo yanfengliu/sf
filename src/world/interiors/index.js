@@ -1,6 +1,6 @@
 import { compiled } from '../../engine/common.js';
 import { Pages, turns } from '../../engine/batch.js';
-import { homesLit, nightHour, shopLight, windowLit } from '../buildings/lights.js';
+import { homesLit, nightHour, shopLight, shopStrength, windowLit } from '../buildings/lights.js';
 import { LAYOUT } from './pen.js';
 import { TABLE } from './cell.js';
 import { Light } from './light.js';
@@ -93,7 +93,7 @@ export class Interiors {
   // Lamps: by day in shops, offices and in halls and stairs that people share. After dark, one after the other, wherever the painted panes of the house show light (buildings/lights.js), so that nothing goes on or off when real rooms take their place; until the simulation says better through lamps(). Whoever comes near a room without a window, or walks through a hall, finds the light on.
   burn(r) {
     const sun = this.engine.sky.sun, c = chance(r.i, r.id), t = Math.max(0, Math.min(1, (0.02 - sun.y) / 0.11)), dark = t * t * (3 - 2 * t) > 0.1 + 0.8 * c, hour = nightHour(sun); // dark: uNight of the engine has passed this room's own moment
-    const lit = r.front ? (dark ? (r.front.cover === 6 ? 0 : shopLight(r.front.seed, hour)) : r.front.trade !== 'vacant' && r.front.cover < 5) : dark ? (r.seed === undefined ? r.shared || c < homesLit(hour) : voted(r, hour)) : r.shared ? !/store|laundry|garage/.test(r.name) : BUSY.test(r.name), on = r.on ?? (r.guest || lit), n = Math.min(r.lamps, TABLE.LAMPS), h = this.here, mine = h && h.i === r.i && (h === r || (h.home >= 0 && h.home === r.home)), full = mine || !(r.dim < 1) ? 1 : r.dim + (1 - r.dim) * Math.max(0, Math.min(1, (sun.y + 0.03) / 0.45)); for (let k = 0; k < n; k++) this.light.lamp(r.slot, k, full * (r.screen ? (k ? (r.on ?? r.guest ? 1 : 0) : dark && (lit || r.guest) ? 1 : 0) : on && on < 1 ? (k ? 0 : Math.min(1, on * n)) : on ? 1 : 0)); // the first light of some rooms is a television; a shop that has closed leaves one of its lamps on; full: see dimOf() in cell.js
+    const lit = r.front ? (dark ? (r.front.cover === 6 ? 0 : shopLight(r.front.seed, hour)) : r.front.trade !== 'vacant' && r.front.cover < 5) : dark ? (r.seed === undefined ? r.shared || c < homesLit(hour) : voted(r, hour)) : r.shared ? !/store|laundry|garage/.test(r.name) : BUSY.test(r.name), on = r.on ?? (r.guest || lit), n = Math.min(r.lamps, TABLE.LAMPS), h = this.here, mine = h && h.i === r.i && (h === r || (h.home >= 0 && h.home === r.home)), full = mine || !(r.dim < 1) ? 1 : r.front ? Math.min(1, r.dim * shopStrength(sun.y)) : r.dim + (1 - r.dim) * Math.max(0, Math.min(1, (sun.y + 0.03) / 0.45)); for (let k = 0; k < n; k++) this.light.lamp(r.slot, k, full * (r.screen ? (k ? (r.on ?? r.guest ? 1 : 0) : dark && (lit || r.guest) ? 1 : 0) : on && on < 1 ? (k ? 0 : Math.min(1, on * n)) : on ? 1 : 0)); // the first light of some rooms is a television; a shop that has closed leaves one of its lamps on; full: see dimOf() in cell.js
   }
   // Switches the lamps of a room, or of a whole home, on or off. id: room, or null with home: number of the home.
   lamps(i, { id = null, home = null }, on) { for (const r of this.houses.get(i)?.rooms?.values() ?? []) if (id === r.id || (id === null && r.home === home)) { r.on = on; if (r.slot >= 0) this.burn(r); } }

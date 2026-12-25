@@ -6,6 +6,7 @@ import { SKY_SAMPLE, AERIAL } from '../../engine/sky.js';
 import { SHADOW } from '../../engine/shadows.js';
 import { INDOORS } from './light.js';
 import { HUNG, hinges } from './hinges.js';
+import { PANES } from '../buildings/glass.js';
 import { TABLE as T } from './cell.js';
 
 // Glass one can see through, in front of the rooms that are really there. It takes the place of the painted panes of the houses (buildings/material.js) and mirrors the street exactly as the light pass does for those, so the change shows only behind the glass.
@@ -39,18 +40,18 @@ float bars(vec2 p, float hw, float hh, float id, vec2 px) {
 const OUTSIDE = HEAD + /* glsl */`
 uniform sampler2D tEnv; uniform vec3 uGroundCol;
 float h1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
-vec2 envBrdf(float r, float nv) { vec4 q = r * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; return vec2(-1.04, 1.04) * a + q.zw; }
+${PANES}vec2 envBrdf(float r, float nv) { vec4 q = r * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; return vec2(-1.04, 1.04) * a + q.zw; }
 float ggx(vec3 N, vec3 V, vec3 L, float r) { vec3 H = normalize(V + L); float a = max(r * r, 0.0016), nh = sat(dot(N, H)), nl = sat(dot(N, L)), nv = abs(dot(N, V)) + 1e-4, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0, k = 0.5 * a; return a2 / (PI * d * d) * nl * 0.25 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k)); }
 void main() {
   if (texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > gl_FragCoord.z * 1.0002) discard; vec2 p = vUv.xy, h = vUv.zw, gx = dFdx(p), gy = dFdy(p), px = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); float glass = (1.0 - bars(p, h.x, h.y, vS.y, px)) * vFade; if (glass < 0.004) discard;
   vec3 wp = vW, v = vW - uCam, L = uSun; float dist = length(v), ns = ign(gl_FragCoord.xy, uFrame); vec3 dir = v / dist, V = -dir, T = vec3(-vN.z, 0.0, vN.x), B = vec3(0.0, 1.0, 0.0);
-  float seed = vS.x / 255.0, wob = seed * 40.0 + step(0.0, p.y) * 3.0; vec2 w = (vec2(h1(wob), h1(wob + 1.0)) - 0.5) * 0.014 + (vec2(vnoise(p * 2.3 + wob), vnoise(p * 2.3 - wob)) - 0.5) * 0.012; vec3 N = normalize(vN + T * w.x + B * w.y); const float rough = 0.035; const bool leaf = false; const float f0 = 0.075;
+  float seed = vS.x / 255.0, du = dustOf(p, h, seed, px, vnoise(p * vec2(17.0, 1.3) + seed * 40.0)); vec2 w = leanOf(p, seed); vec3 N = normalize(vN + T * w.x + B * w.y); const float rough = 0.035; const bool leaf = false; const float f0 = 0.075;
   float vis = 1.0; vec3 bounce = vec3(0.0), E = vec3(0.0); vec4 canyon = vec4(0.0);
   @AMBIENT@
-  float nl = dot(N, L), nv = sat(dot(N, V)); vec3 R = reflect(dir, N); R.y = max(R.y, -0.98); vec2 eb = envBrdf(rough, nv); float sp = f0 * eb.x + eb.y; vec4 rf = mirror(wp, N, R, 170.0, ns);
+  float nl = dot(N, L), nv = sat(dot(N, V)); vec3 R = reflect(dir, N); R.y = max(R.y, -0.98); @STRENGTH@ vec4 rf = mirror(wp, N, R, 170.0, ns);
   vec3 q = normalize(vec3(R.x, abs(R.y) * 0.85 + 0.02, R.z)), er = textureLod(tEnv, vec2(atan(q.z, q.x) / (2.0 * PI), asin(clamp(q.y, -1.0, 1.0)) / PI + 0.5), rough * 7.0).rgb; er = mix(er, (uGroundCol * 1.1) * (uSunCol * max(L.y, 0.0) * 0.6 + uSH[0] * 0.886) / PI, sat(0.5 - R.y * 2.2) * 0.85) * mix(vis, 1.0, 0.15);
-  float opp = canyon.w > 0.0 ? smoothstep(canyon.w * 1.25 + 0.02, canyon.w * 0.55, max(R.y, 0.0) / max(length(R.xz), 1e-3)) : 0.0; er = mix(er, canyon.rgb, opp * 0.85); vec3 c = mix(er, rf.rgb, rf.a) * sp;
-  if (nl > 0.0 && L.y > -0.01) { float sh = sunShadow(wp, vN, L, ns); if (sh > 0.0) c += min(uSunCol * sh * ggx(N, V, L, rough) * (f0 + (1.0 - f0) * pow(1.0 - sat(dot(V, normalize(V + L))), 5.0)), vec3(400.0)); }
+  float opp = canyon.w > 0.0 ? smoothstep(canyon.w * 1.25 + 0.02, canyon.w * 0.55, max(R.y, 0.0) / max(length(R.xz), 1e-3)) : 0.0; er = mix(er, canyon.rgb, opp * 0.85); vec3 c = mix(er, rf.rgb, rf.a) * sp + du * 0.9 * (skyIrr(vN) * vis + bounce);
+  if (nl > 0.0 && L.y > -0.01) { float sh = sunShadow(wp, vN, L, ns); if (sh > 0.0) c += du * uSunCol * sh * nl / PI + min(uSunCol * sh * ggx(N, V, L, rough) * (f0 + (1.0 - f0) * pow(1.0 - sat(dot(V, normalize(V + L))), 5.0)), vec3(400.0)); }
   vec3 ins, tr; aerial(uCam, dir, dist, ins, tr); o = vec4(max(c, vec3(0.0)) * tr * glass, mix(1.0, 0.92 * (1.0 - sp), glass)); }`;
 const INSIDE = HEAD + GAIN + INDOORS + /* glsl */`
 void main() {
@@ -58,13 +59,15 @@ void main() {
   vec4 r0 = rT(vRoom, 0), r1 = rT(vRoom, 1); vec3 w = vW - r0.xyz, d = normalize(vW - uCam), R = reflect(d, -vN), P = vec3(dot(w.xz, r1.xy), w.y, dot(w.xz, r1.zw)), Q = vec3(dot(R.xz, r1.xy), R.y, dot(R.xz, r1.zw)); float f = 0.04 + 0.96 * pow(1.0 - sat(dot(d, vN)), 5.0), F = 2.0 * f / (1.0 + f); // both faces of the glass
   o = vec4(max(seen1(vRoom, P, Q, 0.002, 1.0, vec4(1.0)), vec3(0.0)) * uGain * F * glass, mix(1.0, 0.92 * (1.0 - F), glass)); }`;
 
+// How strongly a pane mirrors, as the light pass has it: with three faces of glass as soon as panes there follow their rays beyond the first area (mirrorFar), before that like a smooth surface.
+const strength = defs => (/mirrorFar/.test(defs) ? 'float f1 = 0.04 + 0.96 * pow(1.0 - nv, 5.0), sp = 3.0 * f1 / (1.0 + 2.0 * f1);' : 'vec2 eb = envBrdf(rough, nv); float sp = f0 * eb.x + eb.y;');
 let made = null;
 // -> { out, within }: materials for Pages (engine/batch.js), drawn after everything solid. Glass casts no shadow.
 export function paneMaterials(engine, light) {
   if (made) return made; const none = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'no shadow', vertexShader: 'void main() { gl_Position = vec4(2.0); }', fragmentShader: 'precision highp float; out vec4 o; void main() { o = vec4(1.0); }' }); none.visible = false;
   const one = (name, side, fragmentShader, uniforms) => ({ through: true, shadow: none, main: new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name, side, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, uniforms: { ...engine.view, ...hinges, ...uniforms }, vertexShader: VERT, fragmentShader }) }), H = engine.hooks;
   return made = {
-    out: one('glass from outside', THREE.FrontSide, COMMON + VIEW + SKY_SAMPLE + AERIAL + SHADOW + SHLIGHT + H.lightDefs + OUTSIDE.replace('@AMBIENT@', () => H.lightAmbient), { ...engine.skyU, ...engine.sky.haze, ...engine.shadows.uniforms, ...engine.ambient, ...H.uniforms, tEnv: { value: engine.sky.env.texture }, tRoom: light.u.tRoom }),
+    out: one('glass from outside', THREE.FrontSide, COMMON + VIEW + SKY_SAMPLE + AERIAL + SHADOW + SHLIGHT + H.lightDefs + OUTSIDE.replace('@AMBIENT@', () => H.lightAmbient).replace('@STRENGTH@', strength(H.lightDefs)), { ...engine.skyU, ...engine.sky.haze, ...engine.shadows.uniforms, ...engine.ambient, ...H.uniforms, tEnv: { value: engine.sky.env.texture }, tRoom: light.u.tRoom }),
     within: one('glass from inside', THREE.BackSide, COMMON + VIEW + INSIDE, { ...light.u, uGain: frame.uGain }),
   };
 }

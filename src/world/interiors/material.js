@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { FLAG, gMaterial } from '../../engine/materials.js';
+import { HEADS, SPREAD, lampU } from '../../engine/lamps.near.js';
+import { GRID, PHOTOCELL, REACH } from '../../engine/lamps.table.js';
 import { INDOORS } from './light.js';
 import { HUNG, hinges } from './hinges.js';
 import { M, SORTS } from './looks.js';
@@ -7,9 +9,21 @@ import { TABLE as T } from './cell.js';
 
 // One shader for everything inside a house: patterns in real sizes, then the light of the room (light.js). The result is handed on as light given off, because the light pass knows only outdoor light; sunlight that comes in through a window is added there, from the same shadow maps as in the street.
 const IDS = Object.entries(M).map(([k, v]) => `const int ${k} = ${v};`).join(' ');
+// What hangs in a window is lit by the lamps of the street as well, or it would turn black where the painted panes show it. Worked out at the corners: a lamp is far away beside the width of a window. N: out of the window.
+const STREET = /* glsl */`
+#if defined(PLAIN) && !defined(SHADOW)
+${PHOTOCELL} ${SPREAD} ${HEADS}
+uniform highp usampler2D tLampCell, tLampList; uniform float uLamps; uniform highp sampler2D tRoom; out vec3 vStreet;
+vec3 street(vec3 p, vec3 N) {
+  vec3 sum = vec3(0.0); if (uLamps < 0.5 || uDusk > -2.2) return sum; ivec2 c = ivec2(floor((p.xz - vec2(${GRID.x0}.0, ${GRID.z0}.0)) / ${GRID.cell}.0)); if (c.x < 0 || c.y < 0 || c.x >= ${GRID.n} || c.y >= ${GRID.n}) return sum; uint e = texelFetch(tLampCell, c, 0).r; int n = int(e & 127u), first = int(e >> 7);
+  for (int j = 0; j < n; j++) { int q = first + j, i = int(texelFetch(tLampList, ivec2(q & 2047, q >> 11), 0).r); vec4 H = headOf(i); vec3 l = H.xyz - p; float r2 = dot(l, l), nl = dot(N, l); if (nl <= 0.0 || r2 > ${(REACH * REACH).toFixed(1)}) continue; vec4 K = kindOf(i); float on = lampOn(K.y), t = r2 / ${(REACH * REACH).toFixed(1)}, r = sqrt(r2); t = 1.0 - t * t; sum += uTone[int(K.z) >> 3] * (on * t * t * sent(H, K, -l / r) * nl / (r * max(r2, 0.25))); }
+  return sum / PI; }
+#endif
+`;
 const VERT = /* glsl */`
 ${IDS}
 ${HUNG}
+${STREET}
 in vec3 position; in vec4 aN, aCol, aUv, aSd, aVis; in vec2 aRoom; flat out int vMat; flat out vec4 vS; out vec4 vUv;
 #ifndef SHADOW
 flat out int vRoom; out vec3 vCol; out vec4 vVis; out vec3 vNear;
@@ -20,6 +34,12 @@ void main() {
   vRoom = int(aRoom.x + 0.5); vCol = aCol.rgb / 255.0; vVis = aVis; vNear = vec3(mod(aRoom.y, 256.0) / 255.0, floor(aRoom.y / 256.0) / 255.0, aN.w < 0.0 ? 1.0 : aN.w);
 #endif
   vec3 p = position, was = p, n = aN.xyz; if (aN.w < 0.0) hung(int(0.5 - aN.w * 127.0), p, was, n); // the leaf of a door
+#if defined(PLAIN) && !defined(SHADOW)
+  vStreet = vec3(0.0); if (vMat == VEIL && aSd.w < 5.5) { vec4 ax = texelFetch(tRoom, ivec2(1, vRoom), 0), d = texelFetch(tRoom, ivec2(${T.LIGHT + 2} + int(aSd.w + 0.5) * 5, vRoom), 0); vec2 o = ax.xy * d.x + ax.zw * d.y; vStreet = street(p, -vec3(o.x, 0.0, o.y)); }
+#endif
+#ifdef SHADOW
+  if (vMat == VEIL) p -= toLight(p) * 0.3; // cloth does not stand in its own light: moved along the ray, its shadow in the room stays where it is
+#endif
   emit(p, was, n);
 }`;
 // Cloth in a window lets part of the sun through: a share of the texels of its shadow stays open.
@@ -191,6 +211,9 @@ void give(vec3 L, vec3 E, vec3 N, float rough, float nz) { float top = max(max(L
 #else
 #define LEAFY false
 #endif
+#ifdef PLAIN
+in vec3 vStreet;
+#endif
 void main() {
   int m = vMat, s = vRoom;
 #ifdef PLAIN
@@ -219,7 +242,7 @@ void main() {
     E += (b ? part : times > 1 ? 1.0 - part : 1.0) * (windows(r, b ? int(rT(r, 3).a + 0.5) : nw, q, n, b ? vec4(1.0) : vis) + lamps(r, b ? int(rT(r, 4).a + 0.5) : nl, q, n, b ? vec2(1.0) : near) + air(r, q, n, a2, a0.w) * ao); }
 #ifdef PLAIN
   if (m == VEIL) { // cloth in a window: lit by the room on this side and by the day on the other
-    int kind = int(vS.y + 0.5), i = int(vS.w + 0.5); if (kind == 5) { glow = wT(s, i, 0).rgb * lin(vCol) * 0.6 * step(float(i), 5.0); c *= 0.6; } else if (i < 6) { vec4 a = rT(s, ${T.LIGHT} + i * 5), d = rT(s, ${T.LIGHT} + i * 5 + 2); vec3 mm = vec3(d.x, 0.0, d.y), sun = vec3(dot(uLightDir.xz, r1.xy), uLightDir.y, dot(uLightDir.xz, r1.zw)), all = wT(s, i, 3).rgb, direct = uSunCol * max(-dot(sun, mm), 0.0) * wT(s, i, 0).a / PI; float th = kind == 1 ? 0.42 : kind == 2 ? 0.035 : kind == 3 ? 0.22 : 0.12, sl = abs(dot(n, mm)); if (kind < 3) th *= 0.35 + 0.65 * sl * sl; if (kind == 4) { if (dot(n, mm) > 0.0) glow = c * all * 0.18; else E += max(all - direct, vec3(0.0)) * (0.5 + 0.45 * sl); } else if (dot(n, mm) > 0.0) glow = c * all * th * 0.8; else { glow = c * E * th; E = max(all - direct, vec3(0.0)); ao = 1.0; } } }
+    int kind = int(vS.y + 0.5), i = int(vS.w + 0.5); if (kind == 5) { glow = wT(s, i, 0).rgb * lin(vCol) * 0.6 * step(float(i), 5.0); c *= 0.6; } else if (i < 6) { vec4 a = rT(s, ${T.LIGHT} + i * 5), d = rT(s, ${T.LIGHT} + i * 5 + 2); vec3 mm = vec3(d.x, 0.0, d.y), sun = vec3(dot(uLightDir.xz, r1.xy), uLightDir.y, dot(uLightDir.xz, r1.zw)), all = wT(s, i, 3).rgb, direct = uSunCol * max(-dot(sun, mm), 0.0) * wT(s, i, 0).a / PI, lamp = vStreet * 0.85; /* seen from the street cloth looks as it does on the painted pane, which loses nothing in the glass and lies nearer to the sun: head is how much of the opening the lintel leaves in the sun at the pane and at the cloth */ vec2 head = max(1.0 - vec2(0.1, kind == 2 ? 0.21 : 0.165) * abs(uLightDir.y) / (2.0 * rT(s, ${T.LIGHT} + i * 5 + 1).z * max(-dot(sun, mm), 0.02)), 0.0); vec3 outer = max(all - direct, vec3(0.0)) + direct * (head.x - head.y); float th = kind == 1 ? 0.42 : kind == 2 ? 0.035 : kind == 3 ? 0.22 : kind == 6 ? 0.21 : 0.12, sl = abs(dot(n, mm)), sd = vS.x / 255.0; if (kind < 3) th *= 0.35 + 0.65 * sl * sl; if (kind < 4) { float wide = vnoise(vec2(sd * 71.0 - 2.6 * p.x + 0.3 * p.y, p.y * 0.5 + sd * 9.0)); c = min(c * (kind == 1 ? 0.61 + 0.72 * wide : kind == 2 ? 0.67 + 0.50 * wide : 0.94 + 0.12 * wide), vec3(0.92)); } /* broad folds, the same as on the painted panes */ if (kind == 4) { if (dot(n, mm) > 0.0) glow = c * (all + lamp) * 0.18; else E += (outer * 1.45 + lamp * 1.35) * (0.5 + 0.45 * sl); } else if (dot(n, mm) > 0.0) glow = c * (all + lamp) * th * 0.8; else { glow = c * E * th; E = kind == 6 ? max(all - direct, vec3(0.0)) * 0.72 + lamp * 1.56 : (outer + lamp * 1.35) * (kind < 3 ? 0.63 + 0.77 * sl : 1.4); /* strips hang in shops, whose ledges keep off a steep sun */ ao = 1.0; } } }
   else if (m == GLOW) { int i = int(vS.y + 0.5) - 1; float t = vS.z / 255.0; if (i >= 0) { vec4 b = rT(s, ${T.LAMP + 1} + i * 2); glow = b.rgb * b.w * uLampOn * mix(0.10, 1.0, t * t * t) * (0.75 + 0.25 * nv); } else if (vS.w > 0.5) glow = c * 0.035; }
   else if (m == SCREEN) { k.gloss = 1.0; k.rough = 0.05; float on = vS.z > 200.0 ? 1.0 : vS.z > 1.0 ? sat(rT(s, ${T.LAMP + 1}).w * 1.2) : 0.0; if (on > 0.0) { vec2 h = max(vUv.zw, vec2(0.02)), q = p / h, w = 3.0 * px / h; vec3 t;
     if (vS.y < 0.5) { // television: every few seconds something else, a landscape or somebody who talks
@@ -238,4 +261,4 @@ void main() {
 
 let made = null;
 // One material for each sort, in the order of SORTS.
-export const roomMaterials = (engine, light) => made ??= Object.entries(SORTS).map(([name, l]) => gMaterial({ name: 'rooms ' + name, vert: VERT, frag: fragOf(l.split(' ')), shadowFrag: SHADE, shadowSide: THREE.DoubleSide, defines: name === 'plain' ? { PLAIN: 1 } : {}, uniforms: { ...light.u, ...hinges, uSunCol: engine.plain.uSunCol } }));
+export const roomMaterials = (engine, light) => made ??= Object.entries(SORTS).map(([name, l]) => gMaterial({ name: 'rooms ' + name, vert: VERT, frag: fragOf(l.split(' ')), shadowFrag: SHADE, shadowSide: THREE.DoubleSide, defines: name === 'plain' ? { PLAIN: 1 } : {}, uniforms: { ...light.u, ...hinges, ...lampU, uSunCol: engine.plain.uSunCol } }));
