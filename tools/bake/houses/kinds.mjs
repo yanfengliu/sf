@@ -94,8 +94,8 @@ function between(f, u, row) {
   if (sd < 0.14 && w > 8 || has(PARKS, f) && sd < 0.22) return pick(v, [T.BUNGALOW, (has(BUNGALOWS, f) ? 0.55 : 0.06) * (h < 8 ? 1 : 0.2) * (y < 1930 ? 1 : 0.3), T.VILLA, gable ? 0.2 : 0.45, T.TUDOR, gable ? 0.5 : 0.13, T.COLONIAL, y > 1932 ? 0.28 : 0.17, T.SHINGLED, y < 1924 ? 0.1 : 0, T.SUNSET_FRENCH, y > 1932 ? 0.08 : 0]);
   if (y < 1925) return pick(v, [T.BUNGALOW, gable ? 0.55 : has(BUNGALOWS, f) ? 0.4 : 0.22, T.SUNSET_PLAIN, gable ? 0.1 : 0.42, T.SUNSET_SPANISH, strip ? 0.4 : 0.16, T.EDWARD_HOUSE, y < 1920 ? 0.2 : 0.06, T.SUNSET_TUDOR, gable ? 0.25 : 0.03, T.STRIPPED, 0.05]);
   if (y < 1932) return pick(v, [T.SUNSET_SPANISH, strip ? 0.62 : gable ? 0.25 : 0.34, T.SUNSET_PLAIN, strip ? 0.12 : gable ? 0.08 : 0.36, T.SUNSET_TUDOR, gable ? 0.6 : 0.14, T.SUNSET_FRENCH, strip ? 0.14 : 0.06, T.BUNGALOW, gable ? 0.12 : 0.05, T.SUNSET_MODERNE, 0.03]);
-  if (y < 1938) return pick(v, [T.SUNSET_SPANISH, strip ? 0.36 : 0.22, T.SUNSET_FRENCH, strip ? 0.42 : gable ? 0.12 : 0.18, T.SUNSET_TUDOR, gable ? 0.62 : 0.14, T.SUNSET_MODERNE, strip || gable ? 0.04 : 0.2, T.SUNSET_PLAIN, strip ? 0.08 : 0.24]);
-  return pick(v, [T.SUNSET_MODERNE, strip || gable ? 0.08 : 0.32, T.SUNSET_FRENCH, strip ? 0.45 : 0.18, T.SUNSET_PLAIN, strip ? 0.12 : 0.3, T.SUNSET_SPANISH, strip ? 0.2 : 0.09, T.SUNSET_TUDOR, gable ? 0.45 : 0.06, T.POSTWAR_ROW, y > 1940 ? 0.22 : 0.05]);
+  if (y < 1938) return pick(v, [T.SUNSET_SPANISH, strip ? 0.36 : 0.29, T.SUNSET_FRENCH, strip ? 0.42 : gable ? 0.12 : 0.18, T.SUNSET_TUDOR, gable ? 0.62 : 0.17, T.SUNSET_MODERNE, strip || gable ? 0.04 : 0.09, T.SUNSET_PLAIN, strip ? 0.08 : 0.25]);
+  return pick(v, [T.SUNSET_MODERNE, strip || gable ? 0.08 : 0.14, T.SUNSET_FRENCH, strip ? 0.45 : 0.22, T.SUNSET_PLAIN, strip ? 0.12 : 0.34, T.SUNSET_SPANISH, strip ? 0.2 : 0.16, T.SUNSET_TUDOR, gable ? 0.45 : 0.1, T.POSTWAR_ROW, y > 1940 ? 0.22 : 0.05]);
 }
 
 // ---- Homes since the war

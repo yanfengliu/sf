@@ -2,6 +2,7 @@
 // Every sheet of glass that parted.js can take away has its line here, so whoever puts real glass into each of them leaves no hole.
 // -> [{ kind, a, b, n, y0, y1, w, cover, seed, … }], in the record's own axes (u, v) and metres above its foot. From a to b the inside of the house lies on the left, n points out of the house; a and b lie where the glass or the leaf stands, not on the wall's face.
 //   window: frame, col (sash and its panes, colour of the sash, as in parts.js), room; cover: 0 nothing, 1 sheer, 2 drapes, 3 roller blind, 4 slats. over: 1: the light above a door or in the top of an arch
+//           loft: 1: in a dormer, a stair house or a shed on the roof: it reaches above the roof behind it, no room of a storey lies there
 //   garage
 //   door:   door: 'home' or 'shop'; floor: height of its sill; glass: 1: a leaf of glass in a frame (the frame stays when the glass goes); leaves: how many
 //           swing: 1: it can open (swing.js turns its leaves with glass and handle) and nothing stands behind it; hinge: at a (0) or at b (1), two leaves hang at both ends; out: 1: it opens outwards; the handle is 5 to 9 cm from the other edge, 0.95 to 1.13 m above floor (shops: a bar from 0.86 to 1.20 m)

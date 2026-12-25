@@ -103,11 +103,17 @@ export function lineOf(r, f) {
   return { o, t, m, S, D, W, base, at, segs };
 }
 
+// Does the living room lie at the start of the wall w? Over the garage, where there is one.
+export function livingAt(r, f, ln, w) {
+  const n = r.ring.length, gar = f.gar.map(v => { const p = r.ring[v.e], q = r.ring[(v.e + 1) % n], k = v.s / (len(p, q) || 1); return (p[0] + (q[0] - p[0]) * k - ln.o[0]) * ln.t[0] + (p[1] + (q[1] - p[1]) * k - ln.o[1]) * ln.t[1]; }).filter(s => s > w.s0 && s < w.s1); return gar.length ? gar[0] < (w.s0 + w.s1) / 2 : rng(r.seed * 13 + f.i * 7 + 5)() < 0.5;
+}
+// The stretches of a front with the bays B of baysOf put in; changes segs.
+export function cutBays(segs, B) { if (!B.length) return segs; const w = B[0].w, list = []; let s = w.s0; for (const b of B) { if (b.s0 - s > 0.02) list.push({ k: 'main', s0: s, s1: b.s0, q: w.q }); list.push(b); s = b.s1; } if (w.s1 - s > 0.02) list.push({ k: 'main', s0: s, s1: w.s1, q: w.q }); segs.splice(segs.indexOf(w), 1, ...list); return segs; }
 // The bays that a house of a known kind (types.js) has and the outline of the survey leaves out: [{ s0, s1, d, p, w }] along the line ln = lineOf(r, f), in order; w is the wall they hang on. The house, its light version and the rooms all ask here.
 export function baysOf(r, lv, f, ln = lineOf(r, f)) {
   const { st } = lv, first = f === lv.main, half = first && !lv.shopTop && st.half, b = half || st.bay, out = []; if (st.type === undefined || !b || ln.segs.some(x => x.k === 'bay')) return out;
   const w = ln.segs.filter(x => x.k === 'main').sort((p, q) => q.s1 - q.s0 - p.s1 + p.s0)[0], n = r.ring.length; if (!w || lv.topFront - Math.max(lv.G, lv.shopTop) < 2.2) return out; const L = w.s1 - w.s0, R = rng(r.seed * 13 + f.i * 7 + 5), { at, base } = ln, luck = R();
-  const gar = f.gar.map(v => { const p = r.ring[v.e], q = r.ring[(v.e + 1) % n], k = v.s / (len(p, q) || 1); return (p[0] + (q[0] - p[0]) * k - ln.o[0]) * ln.t[0] + (p[1] + (q[1] - p[1]) * k - ln.o[1]) * ln.t[1]; }).filter(s => s > w.s0 && s < w.s1), start = gar.length ? gar[0] < (w.s0 + w.s1) / 2 : luck < 0.5; // does the living room lie at the start of the wall?
+  const gar = f.gar.map(v => { const p = r.ring[v.e], q = r.ring[(v.e + 1) % n], k = v.s / (len(p, q) || 1); return (p[0] + (q[0] - p[0]) * k - ln.o[0]) * ln.t[0] + (p[1] + (q[1] - p[1]) * k - ln.o[1]) * ln.t[1]; }).filter(s => s > w.s0 && s < w.s1), start = livingAt(r, f, ln, w);
   const add = (a, bw, p) => out.push({ k: 'bay', made: 1, half: half ? 1 : 0, w, q: w.q, s0: a, s1: a + bw, d: b.d, p });
   if (half) { // one half of the front stands forward, its free corner square or round
     if (L < 5 || L > 12) return out; const bw = clamp(b.q * L, 2.8, 5.4), a = start ? w.s0 : w.s1 - bw, c = Math.min(0.42, b.d * 0.8), arc = [[-c, 0], [-0.29 * c, -0.29 * c], [0, -c]], free = b.round ? arc : [[0, 0]], from = [at(a, base + b.d)], to = free.map(([s, d]) => at(a + bw + s, base + b.d + d));

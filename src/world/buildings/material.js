@@ -69,7 +69,7 @@ Pane paneAt(vec2 p, vec3 d, float hw, float hh, int cover, int room, float seed,
   if (cover == 2) { k = step(hw * (0.72 - 0.42 * open), abs(q.x)); sh = 0.62 + 0.55 * fold; by = 0.045; }
   if (cover == 3) { float low = hh - 2.0 * hh * (0.18 + 0.72 * open); k = step(low, q.y); cloth = mix(vec3(0.62, 0.59, 0.52), vec3(0.68), h1(seed + 2.2)); sh = 0.94 + 0.12 * cloud - 0.35 * ln(q.y, low + 0.015, 0.03, px.y); }
   if (cover == 4) { float t = 0.25 + 0.9 * open, s = fract(q.y / 0.05) * 0.05, cov = min(0.05, 0.048 * abs(sin(t) + d.y * slope * cos(t))), up = chance(seed, 2) < 0.35 ? 0.35 + 0.5 * open : 0.02, near = sat(1.5 - px.y * 30.0); k = mix(cov / 0.05, band(s, 0.0, cov, px.y), near) * step(2.0 * hh * up - hh, q.y); cloth = vec3(0.62, 0.60, 0.55); sh = 0.8 + 0.35 * mix(0.5, s / 0.05, near); }
-  Pane o; o.c = mix(r, cloth * sh * 0.55, k); o.sun = mix(0.02, 0.78, k); o.on = step(chance(seed, 7), room > 5 ? officeLit(room > 6) : homesLit()) * mix(1.0, by, k); return o;
+  Pane o; o.c = mix(r, cloth * sh * 0.66, k); o.sun = mix(0.02, 0.78, k); o.on = step(chance(seed, 7), room > 5 ? officeLit(room > 6) : homesLit()) * mix(1.0, by, k); return o;
 }
 // What coated glass gives back of the sky: its colour, a good fifth of the light at most.
 // coated(c): see lights.js
@@ -143,7 +143,7 @@ void main() {
     float b = id > 0 ? bars(p, h.x, h.y, id, px) : 0.0; Pane g = S; if (!shop) g = paneAt(p, d, h.x, h.y, cover, room, seed, px);
     if (shop && cover == 5) { g.c = mix(g.c, vec3(0.30, 0.34, 0.32), 0.35) * (0.85 + 0.25 * sin(p.x * 180.0) * fine); g.on *= 0.4; }
     if (shop && cover == 4) { g.c = mix(g.c, vec3(0.34, 0.33, 0.30) * (0.8 + 0.3 * fract(p.x / 0.11)), 0.85); g.sun = 0.5; g.on *= 0.25; }
-    if (shop && cover == 6) { g.c = mix(vec3(0.42, 0.34, 0.24), vec3(0.50, 0.49, 0.45), step(0.5, h1(seed * 9.0))) * (0.75 + 0.25 * n2); g.sun = 0.6; g.on = 0.0; }
+    if (shop && cover == 6) { g.c = mix(vec3(0.42, 0.34, 0.24), vec3(0.50, 0.49, 0.45), step(0.5, chance(seed, 9))) * (0.75 + 0.25 * n2); g.sun = 0.6; g.on = 0.0; }
     float glass = inside * (1.0 - b), wob = seed * 40.0 + step(0.0, p.y) * 3.0, veil = sat(g.sun * 1.3 - 0.026); bool office = !shop && room > 5, on = uNight > 0.0 && g.on > 0.0, paper = shop && cover > 6; if (coat && !on) g.c = mix(coated(trim), vec3(0.24), 0.5 * veil); c = mix(trim, mix(g.c, sash * mix(0.35, 1.0, lit), b), inside);
     if (glass > 0.5) { tl = (vec2(h1(wob), h1(wob + 1.0)) - 0.5) * 0.014 + (vec2(vnoise(p * 2.3 + wob), vnoise(p * 2.3 - wob)) - 0.5) * 0.012; vec3 l = shop ? lampS : office ? OFFICELAMP : lampOf(chance(seed, 5)); float k = most(l); // after dark the lamps inside show
       rough = paper ? 0.9 : 0.035; flag = paper || on ? 0.0 : ${FLAG.GLASS}.0; aux = on ? uNight * g.on * k * (shop ? ${LAMP_SHOP} : office ? ${LAMP_OFFICE} : ${LAMP_HOME}) : paper ? 0.0 : mix(1.0, g.sun * lit, glass); if (on) c = min(c * l / k, vec3(0.95)); if (coat) { if (on) aux *= 0.75; else metal = mix(0.85, 0.6, veil); } }
