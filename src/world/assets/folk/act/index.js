@@ -3,8 +3,8 @@
 // Each act is one entry { body, make(me), at(me, S, st, t, time) }: make works out what one person needs (its own course of strokes, from its number), at sketches the moment t into S (solve.js). No state in between:
 // the same person and time always give the same pose, so any frame can be drawn by itself.
 import { load } from '../../../load.js'; import { Clips } from '../motion.js'; import { DOING, Reel, SITS } from '../reel.js'; import { POSES, shown } from '../poses.js'; import { Body, stand } from './solve.js'; import { setOff, link, GAITS } from './gait.js'; import { Kit } from './kit.js'; import { limbs } from './limbs.js'; import { outline } from './touch.js';
-import * as table from './table.js'; import * as desk from './desk.js'; import * as lounge from './lounge.js'; import * as ground from './ground.js'; import * as lunch from './lunch.js'; import * as low from './low.js'; import * as garden from './garden.js'; import * as toys from './toys.js'; import * as pet from './pet.js'; import * as yoga from './yoga.js';
-export const ACTS = { ...table.ACTS, ...desk.ACTS, ...lounge.ACTS, ...ground.ACTS, ...lunch.ACTS, ...low.ACTS, ...garden.ACTS, ...toys.ACTS, ...pet.ACTS, ...yoga.ACTS }, LOADS = {};
+import * as table from './table.js'; import * as desk from './desk.js'; import * as lounge from './lounge.js'; import * as ground from './ground.js'; import * as lunch from './lunch.js'; import * as low from './low.js'; import * as garden from './garden.js'; import * as toys from './toys.js'; import * as pet from './pet.js'; import * as yoga from './yoga.js'; import * as lying from './lying.js'; import * as wheels from './wheels.js';
+export const ACTS = { ...table.ACTS, ...desk.ACTS, ...lounge.ACTS, ...ground.ACTS, ...lunch.ACTS, ...low.ACTS, ...garden.ACTS, ...toys.ACTS, ...pet.ACTS, ...yoga.ACTS, ...lying.ACTS, ...wheels.ACTS }, LOADS = {};
 export class Acts {
   constructor(crowd, sizes = {}, all = false) { this.C = crowd; this.sizes = sizes; this.all = all; } // sizes: how thick everybody is (tools/bake/folk/moves.mjs, fits). all: also what is not marked as made (for the review stage)
   name(n) { return this.all && POSES[n] && (ACTS[n] || GAITS[n] || LOADS[n]) ? n : shown(n); }
@@ -18,8 +18,8 @@ export class Acts {
     if (b.plan && !b.work(until)) return undefined; return b;
   }
   body(clip) { const n = this.name(clip); return ACTS[n]?.body ?? (SITS.has(n) ? 'sit' : 'stand'); }
-  // Somebody whose turn it is: the plan, and the elbows of the first moments, as far as that gets until a certain moment. True once they can begin. Who lies or rides has nobody to stand in for them and is planned in one go.
-  prepare(p, time, until) { const b = this.ready(p, /lie|ride/.test(this.body(p.clip)) ? Infinity : until); if (b === undefined) return false; if (b) { if (!b.warm(time, until)) return false; b.cold = p.far > 45; } return true; }
+  // Somebody whose turn it is: the plan, and the elbows of the first moments, as far as that gets until a certain moment. True once they can begin. Who lies or rides has nobody to stand in for them and is not seen before that.
+  prepare(p, time, until) { const b = this.ready(p, until); if (b === undefined) return false; if (b) { if (!b.warm(time, until)) return false; b.cold = p.far > 45; } return true; }
   // Somebody who walks: gives them the gait and the load they asked for.
   join(p) { limbs(p.b); const q = p.ask; if (!q) return; const g = q.gait ? this.name(q.gait) : null; if (g && GAITS[g]) setOff(this.C, p, g, q); const c = q.carry ? this.name(q.carry) : null; if (c && LOADS[c]) { p.load = LOADS[c](this.C, p, q); p.carry = null; } else p.carry = c && c !== 'walk' ? HELD[c] ?? c : null; if (q.mate) this.link(q.mate, p, q.side); }
   // Arms and things of somebody who walks, once legs and trunk are done.

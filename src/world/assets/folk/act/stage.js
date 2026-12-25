@@ -3,15 +3,15 @@
 //   stage.html?asset=folk&gaits=jog,aged&ids=…           the same on tracks
 //   &strip=8&dt=.25      one body per row, eight times, each .25 seconds (gaits: a stride divided by eight) later than the one before       &talls=.9,1.06   heights as factors      &on=table:.74,reach:.38
 // Views: <pose>-front|back|left|right|top (the whole row), <pose>-<n>-front|back|left|right|three|bust|bustR|side|sideR|over|hands|hands2|face|feet (one of them). They follow whoever moves.
-import * as THREE from 'three'; import { gMaterial } from '../../../../engine/materials.js'; import { POSES } from '../poses.js'; import { ROW } from '../pose.js'; import { B } from '../rig.js'; import { around, views, seatFor, VIEWS } from './scene.js';
+import * as THREE from 'three'; import { gMaterial } from '../../../../engine/materials.js'; import { POSES } from '../poses.js'; import { ROW } from '../pose.js'; import { B } from '../rig.js'; import { around, views, seatFor, spread, blanket, VIEWS } from './scene.js';
 export async function review(sf, engine, crowd, q) {
   const list = k => (q.get(k) ?? '').split(',').filter(Boolean), ids = list('ids'), talls = list('talls').map(Number), strip = +(q.get('strip') ?? 0), dt = +(q.get('dt') ?? .25), all = [], blocks = [], V = sf.views = {}, more = Object.fromEntries(list('on').map(s => { const [k, v] = s.split(':'); return [k, isNaN(+v) ? v : +v]; })); crowd.all = true; crowd.plan = 1e9; let row = 0; const seeds = list('seeds').map(Number);
   const keys = [], key = n => { let k = n, i = 1; while (keys.includes(k)) k = n + ++i; keys.push(k); return k; }; // a second row of the same pose is called eat2
   const wide = strip > 6 ? 1.15 : +(q.get('wide') ?? 1.7);
   for (const name of list('poses')) {
     const P = POSES[name] ?? { body: 'stand' }, on = { ...P.on, ...more }, n = strip || ids.length, z = -row * 3.2, L = []; for (let i = 0; i < n; i++) {
-      const x = (i - (n - 1) / 2) * (P.body === 'lie' ? Math.max(wide, 1.5) : wide), variant = ids[strip ? row % ids.length : i], tall = talls[strip ? row % ids.length : i], o = { variant, clip: name, x, z, heading: Math.PI, tall, on, seed: strip ? seeds[0] ?? 11 : seeds[i] ?? 11 + i * 7, phase: strip ? i * dt : 0 }; const seat = q.has('seat') ? +q.get('seat') : seatFor(name, on), r = around(name, on, { x, z, seat, drop: q.has('drop') ? +q.get('drop') : seat }); blocks.push(...r.blocks); if (r.y !== undefined) o.y = r.y; if (r.drop !== undefined) o.drop = r.drop;
-      const p = crowd.addStanding(o); p.n = i; L.push(p); all.push(p);
+      const { x, on: own } = strip ? { x: (i - (n - 1) / 2) * (P.body === 'lie' ? Math.max(wide, 1.5) : wide), on } : spread(name, on, i, n, wide, ids, talls), variant = ids[strip ? row % ids.length : i], tall = talls[strip ? row % ids.length : i], o = { variant, clip: name, x, z, heading: Math.PI, tall, on: own, seed: strip ? seeds[0] ?? 11 : seeds[i] ?? 11 + i * 7, phase: strip ? i * dt : 0 }; const seat = q.has('seat') ? +q.get('seat') : seatFor(name, on), r = around(name, on, { x, z, seat, drop: q.has('drop') ? +q.get('drop') : seat }); blocks.push(...r.blocks); if (r.y !== undefined) o.y = r.y; if (r.drop !== undefined) o.drop = r.drop;
+      const p = crowd.addStanding(o); p.n = i; if (on.blanket) blocks.push(...blanket(p)); L.push(p); all.push(p);
     } frames(key(name), L, z, false); row++;
   }
   // Tracks run along x; whoever walks there goes to the right and back again.
