@@ -3,22 +3,23 @@
 import { zoomOf } from '../buildings/near.js';
 import { unpack } from '../pack.js';
 import { Interiors } from './index.js';
+import { Walker } from './enter.js';
 
 const place = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2);
 // What the city's records say about each of these houses, in their order. Houses are found by where they stand, because their numbers change whenever outlines are baked anew; what is not found is guessed by the plan.
 export async function facts(recs) { let list; try { [{ list }] = await unpack(await (await fetch('/world/interiors.bin')).arrayBuffer()); } catch (e) { console.error('[sf] facts of the insides', e); return []; } const at = new Map(); for (const [x, z, e] of list) at.set(place(x, z), e); return recs.map(r => at.get(place(...r.o)) ?? null); }
 
 export async function open(sf, { helpers = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 3)) } = {}) {
-  if (sf.inside) return sf.inside; const e = sf.engine, H = sf.homes, it = sf.inside = new Interiors(e, H.recs, { known: await facts(H.recs), helpers, panes: (i, k, away) => H.panes(i, k, away) }), eye = e.camera.position, zoom = () => zoomOf(e.camera.fov); eyes(it, e);
-  const { stream, settle } = sf; sf.stream = () => { stream(); it.update(eye, zoom()); }; sf.settle = async first => { await settle(first); if (!first) { it.zoom = zoom(); await it.settle(eye); } }; await it.ready; return it;
+  if (sf.inside) return sf.inside; const e = sf.engine, H = sf.homes, it = sf.inside = new Interiors(e, H.recs, { known: await facts(H.recs), helpers, panes: (i, k, away) => H.panes(i, k, away), street: H.doors ?? null }), eye = e.camera.position, zoom = () => zoomOf(e.camera.fov); eyes(it, e);
+  const walker = it.walker = new Walker(sf, it), { stream, settle } = sf; sf.stream = () => { walker.tie(sf.controls); stream(); it.update(eye, zoom()); }; sf.settle = async first => { await settle(first); if (!first) { it.zoom = zoom(); await it.settle(eye); } }; await it.ready; return it;
 }
 
-// A camera in a room sets itself as Interiors.camera() says. The engine writes its exposure anew in every frame, so these values take their place right before the last pass; at a door one setting turns into the other within a second.
+// A camera in a room sets itself as Interiors.camera() says. The engine writes its exposure anew in every frame, so these values take their place right before the last pass; at a door one setting turns into the other within a second. What the engine measures of the picture lags behind for longer than that, so right after a door it counts for nothing and then more and more: nobody is dazzled by a room only because the street was dark.
 export function eyes(it, e) {
-  const last = e.pFinal, G = last.uniforms.uGrade.value, WB = last.uniforms.uWB.value, K = e.exposure.uKey.value, colour = G.y, glare = K.z, draw = last.render.bind(last), now = Array(8).fill(0); let k = 0;
+  const last = e.pFinal, G = last.uniforms.uGrade.value, WB = last.uniforms.uWB.value, K = e.exposure.uKey.value, colour = G.y, glare = K.z, draw = last.render.bind(last), now = Array(9).fill(0); let k = 0, was = null, calm = 9;
   last.render = (...a) => {
-    const room = it.open && it.at(e.camera.position), c = room && it.camera(room), t = it.still || !(e.dt > 1e-5) ? 1 : 1 - Math.exp(-e.dt / 0.28); K.z = glare; G.y = colour;
-    if (c) { const v = [...c.key, c.contrast, c.colour, ...c.wb], s = k < 0.01 ? 1 : t; for (let i = 0; i < 8; i++) now[i] += (v[i] - now[i]) * s; } k += ((c ? 1 : 0) - k) * t; if (k < 0.004) k = 0;
-    if (k) { const m = (x, y) => x + (y - x) * k; K.y = m(K.y, now[0]); K.z = m(glare, now[1]); K.w = m(K.w, now[2]); G.y = m(colour, now[4]); e.picture(m(G.x, now[3])); if (WB.y > 0.05) WB.set(WB.x * m(1, now[5]), WB.y * m(1, now[6]), WB.z * m(1, now[7])); } draw(...a);
+    const room = it.open && it.sight(e.camera.position), c = room && it.camera(room, e.camera.position), t = it.still || !(e.dt > 1e-5) ? 1 : 1 - Math.exp(-e.dt / 0.28); K.z = glare; G.y = colour; const to = c ? c.key[0] : K.x; calm = t === 1 || was === null ? 9 : (c || k) && Math.abs(to - was) > 1 ? 0 : calm + e.dt; was = to;
+    it.eye = c ? { raw: K.x, key: c.key } : null; if (c) { const v = [...c.key, c.contrast, c.colour, ...c.wb], s = k < 0.01 ? 1 : t; for (let i = 0; i < 9; i++) now[i] += (v[i] - now[i]) * s; } k += ((c ? 1 : 0) - k) * t; if (k < 0.004) k = 0;
+    if (k) { const m = (x, y) => x + (y - x) * k; K.x = m(K.x, now[0]); K.y = m(K.y, now[1]); K.z = m(glare, now[2]); K.w = m(K.w, now[3]); G.y = m(colour, now[5]); e.picture(m(G.x, now[4])); if (WB.y > 0.05) WB.set(WB.x * m(1, now[6]), WB.y * m(1, now[7]), WB.z * m(1, now[8])); } if (calm < 2.2) { const s = Math.max(0, Math.min(1, (calm - 0.2) / 2)), f = s * s * (3 - 2 * s); K.y *= f; K.z *= f; } draw(...a);
   };
 }

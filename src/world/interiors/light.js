@@ -48,7 +48,7 @@ float within1(float u, float w, float e) { return sat(smoothstep(-1.0, 1.0, (w -
 vec3 seen1(int s, vec3 p, vec3 r, float blur, float ao, vec4 vis) {
   vec4 o = rT(s, 0), bx = rT(s, 2), fl = rT(s, 3), wl = rT(s, 4), ce = rT(s, 5); int nw = int(fl.a + 0.5), nl = int(wl.a + 0.5); vec3 iv = 1.0 / (abs(r) + 1e-4); float tx = (r.x > 0.0 ? bx.x + bx.z - p.x : p.x - bx.x) * iv.x, tz = (r.z > 0.0 ? bx.y + bx.w - p.z : p.z - bx.y) * iv.z, ty = (r.y > 0.0 ? o.w - p.y : p.y) * iv.y, t = max(min(ty, min(tx, tz)), 0.0); vec3 q = p + r * t, nn = t == ty ? vec3(0.0, -sign(r.y), 0.0) : t == tx ? vec3(-sign(r.x), 0.0, 0.0) : vec3(0.0, 0.0, -sign(r.z));
   vec3 c = vec3(0.0); float soft = smoothstep(0.06, 0.25, blur); if (soft < 1.0) c = (t == ty ? (r.y > 0.0 ? ce.rgb : fl.rgb) : wl.rgb) * (air(s, q, nn, bx, o.w) + rough1(s, nw, q, nn) + lamps(s, nl, q, nn, vec2(1.0))); if (soft > 0.0) c = mix(c, air(s, p, r, bx, o.w), soft); c *= mix(0.55, 1.0, ao); float el = r.y / max(length(r.xz), 1e-3);
-  for (int i = 0; i < ${T.LIGHTS}; i++) { if (i >= nw) break; int k = ${T.LIGHT} + i * 5; vec4 a = rT(s, k), b = rT(s, k + 1), d = rT(s, k + 2); vec3 m = vec3(d.x, 0.0, d.y), C = a.xyz - p; float rn = dot(r, m); if (rn > -0.01) continue; float tt = dot(C, m) / rn; if (tt < 0.0 || tt > t + 0.8) continue; vec3 h = r * tt - C; float w = length(b.xy), u = abs(dot(h.xz, b.xy)) / w, e = blur * tt + 0.004, cv = within1(u, w, e) * within1(abs(h.y), b.z, e) * (i < 4 ? mix(1.0, vis[i], sat(blur * 8.0)) : 1.0); if (cv <= 0.001) continue; vec3 L; if (a.w > 0.5 && a.w < 1.5) L = wT(s, i, 0).rgb; else { L = outside(s, i, el, 0.03 + blur) * d.z; if (d.w > 0.0) L += d.w * rT(s, k + 3).rgb * wT(s, i, 3).rgb; } c = mix(c, L, cv); }
+  for (int i = 0; i < ${T.LIGHTS}; i++) { if (i >= nw) break; int k = ${T.LIGHT} + i * 5; vec4 a = rT(s, k), b = rT(s, k + 1), d = rT(s, k + 2); vec3 m = vec3(d.x, 0.0, d.y), C = a.xyz - p; float rn = dot(r, m); if (rn > -0.01) continue; float tt = dot(C, m) / rn; if (tt < 0.0) continue; float past = 1.0 - smoothstep(0.3, 0.9 + 2.0 * blur * tt, tt - t); if (past <= 0.0) continue; vec3 h = r * tt - C; float w = length(b.xy), u = abs(dot(h.xz, b.xy)) / w, e = blur * tt + 0.004, cv = within1(u, w, e) * within1(abs(h.y), b.z, e) * past * (i < 4 ? mix(1.0, vis[i], sat(blur * 8.0)) : 1.0); if (cv <= 0.001) continue; vec3 L; if (a.w > 0.5 && a.w < 1.5) L = wT(s, i, 0).rgb; else { L = outside(s, i, el, 0.03 + blur) * d.z; if (d.w > 0.0) L += d.w * rT(s, k + 3).rgb * wT(s, i, 3).rgb; } c = mix(c, L, cv); }
   for (int i = 0; i < ${T.LAMPS}; i++) { if (i >= nl) break; vec4 b = rT(s, ${T.LAMP + 1} + i * 2); if (b.w <= 0.0) continue; vec4 a = rT(s, ${T.LAMP} + i * 2); vec3 d = a.xyz - p; float g = dot(d, r); if (g <= 0.0) continue; float far = length(d - r * g), e = a.w + blur * g; c += b.rgb * b.w * uLampOn * smoothstep(e, e * 0.6, far) * a.w * a.w / (e * e); }
   return c; }
 `;
@@ -99,6 +99,8 @@ void main() {
     for (int j = 0; j < 6; j++) { vec3 f = A.xyz + vec3(B.x, 0.0, B.y) * (float(j % 3) - 1.0) * 0.66 + vec3(0.0, B.z * (j < 3 ? -0.5 : 0.5), 0.0) + m * 0.35, nn, al; float t = trace(s, f, -L, r0, fl, wl, ce, nn, al); if (t > 60.0) continue; vec3 v = f - L * t - p; float d2 = dot(v, v), c1 = dot(v, n), c2 = -dot(v, nn); if (c1 > 0.0 && c2 > 0.0) sum += al * flux * (c1 * c2 / ((d2 + 1e-3) * PI * PI * (d2 + 0.12))); } }
   vec2 at = vec2(float(s & ${ACROSS - 1}) * ${TW}.0, float(s >> ${Math.log2(ACROSS)}) * ${TH}.0) + vec2(c) + 0.5; vec4 was = textureLod(tAir, at / vec2(${AW}.0, ${AH}.0), 0.0); o = vec4(mix(was.rgb, min(sum, vec3(8.0)) * weight, was.a > 0.01 ? uKeep[job] : 1.0), weight); }`;
 
+export const half = x => { const m = x & 1023, k = x >> 10 & 31; return (x >> 15 ? -1 : 1) * (k ? 2 ** (k - 15) * (1 + m / 1024) : m * 2 ** -24); }; // a number of 16 bits as the graphics card keeps them
+
 export class Light {
   constructor(engine) {
     this.engine = engine; const r = engine.r, near = { filter: THREE.NearestFilter }; this.data = new Float32Array(T.W * SLOTS * 4); const t = this.table = new THREE.DataTexture(this.data, T.W, SLOTS, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
@@ -107,19 +109,23 @@ export class Light {
     this.pOut = new Pass(INDOORS + VIEW_OUT, { ...this.u, ...(b ? b.u : {}), uGain: { value: 1 }, ...sky, tWin: { value: null } }, { name: 'windows inside', defines: b ? { CITY: 1 } : {} });
     this.pAir = new Pass(INDOORS + BOUNCE, { ...this.u, ...sky, uJob: { value: new Float32Array(JOBS) }, uKeep: { value: new Float32Array(JOBS) }, uTurn: { value: 0 } }, { name: 'bounced light inside' });
     this.pBack = new Pass(`uniform sampler2D tWork; uniform vec2 uFrom; out vec4 o; void main() { o = texelFetch(tWork, ivec2(gl_FragCoord.xy - uFrom), 0); }`, { tWork: { value: this.work.texture }, uFrom: { value: new THREE.Vector2() } }, { name: 'bounced light back' });
-    this.goal = new Map(); this.free = Array.from({ length: SLOTS }, (_, i) => SLOTS - 1 - i); this.age = new Uint16Array(SLOTS); this.live = []; this.rows = 0; this.turn = 0; this.at = 0;
+    this.goal = new Map(); this.free = Array.from({ length: SLOTS }, (_, i) => SLOTS - 1 - i); this.age = new Uint16Array(SLOTS); this.live = []; this.rows = 0; this.turn = 0; this.at = 0; this.view = new Uint16Array(WW * SLOTS * 4); this.seen = new Uint8Array(SLOTS); this.asked = false;
   }
   // A line of the tables for a room, or -1 if all are taken.
-  take(table) { const s = this.free.pop(); if (s === undefined) return -1; this.data.set(table, s * T.W * 4); this.age[s] = 0; this.live.push(s); this.rows = Math.max(this.rows, s + 1); this.line(s); this.wipe(s); return s; }
+  take(table) { const s = this.free.pop(); if (s === undefined) return -1; this.data.set(table, s * T.W * 4); this.age[s] = 0; this.seen[s] = 0; this.live.push(s); this.rows = Math.max(this.rows, s + 1); this.line(s); this.wipe(s); return s; }
   give(s) { const o = s * T.W * 4; for (const g of this.goal.keys()) if (g >= o && g < o + T.W * 4) this.goal.delete(g); this.data.fill(0, o, o + 4); this.line(s); this.live.splice(this.live.indexOf(s), 1); this.free.push(s); }
   line(s) { this.table.addUpdateRange(s * T.W * 4, T.W * 4); this.table.needsUpdate = true; }
   wipe(s) { const r = this.engine.r, A = this.atlas; A.scissor.set((s % ACROSS) * TW, Math.floor(s / ACROSS) * TH, TW, TH); r.setRenderTarget(A); r.setClearColor(0, 0); r.clear(true, false, false); r.setRenderTarget(null); }
   // The room behind door i of room s sits in line j, or is not there (-1).
   link(s, i, j) { this.data[(s * T.W + T.LIGHT + i * 5 + 1) * 4 + 3] = j; this.line(s); this.stir(s); }
+  // How much light opening i of room s lets through. Doors that were shut when the room was built stand at the end of its list and count only from the first time one of them opens.
+  share(s, i, v) { const o = (s * T.W + T.LIGHT + i * 5 + 2) * 4 + 2, n = (s * T.W + 3) * 4 + 3, D = this.data; if (Math.abs(D[o] - v) < 2e-3 && v > 0 === D[o] > 0) return; D[o] = v; if (v > 0 && D[n] <= i) D[n] = i + 1; this.line(s); this.stir(s); }
   // How bright lamp i of room s burns, 0 to 1.
   lamp(s, i, on) { const o = (s * T.W + T.LAMP + i * 2 + 1) * 4 + 3; if (this.data[o] === on) this.goal.delete(o); else this.goal.set(o, on); }
   // How far the glass on side k of the house is there, and how far way out j of room s is open. now: at once.
   glass(s, k, on, now) { this.ease((s * T.W + T.STATE) * 4 + k, on, now); }
+  // The light of a stairwell goes on from storey to storey. k: 0 the room above, 1 the one below; j: its line; on: it is there and lit.
+  stack(s, k, j, on, now) { const o = (s * T.W + T.STACK) * 4; if (j >= 0) this.data[o + k] = j; this.line(s); this.ease(o + 2 + k, on ? 1 : 0, now); }
   way(s, j, on, now) { this.ease((s * T.W + T.SHUT) * 4 + j, on, now); }
   ease(o, on, now) { if (now) { this.goal.delete(o); this.data[o] = on; this.line(Math.floor(o / (T.W * 4))); } else if (this.data[o] === on) this.goal.delete(o); else this.goal.set(o, on); }
   // Nothing jumps on or off: lamps, glass and ways take as long as pieces take to dissolve.
@@ -134,6 +140,13 @@ export class Light {
   }
   // New rooms first, then all of them in turn.
   next() { const L = this.live, out = L.filter(s => this.age[s] < 10).sort((a, b) => this.age[a] - this.age[b]).slice(0, JOBS - 4); for (let k = 0; k < L.length && out.length < JOBS; k++) { const s = L[this.at++ % L.length]; if (!out.includes(s)) out.push(s); } return out; }
+  // The page learns what the windows see as well (texels of tWin, `view`), without waiting for the graphics card; seen[s]: room s is among them. now: at once, for still pictures.
+  peek(now = false) {
+    if (this.asked || !this.live.length) return; const r = this.engine.r, W = this.win[this.now], n = this.rows, list = this.live.filter(s => this.age[s] > 0), got = b => { this.view.set(b); for (const s of list) if (this.age[s] > 0) this.seen[s] = 1; }; if (now) { const b = new Uint16Array(WW * n * 4); r.readRenderTargetPixels(W, 0, 0, WW, n, b); got(b); return; }
+    this.asked = true; if (this.back?.length !== WW * n * 4) this.back = new Uint16Array(WW * n * 4); r.readRenderTargetPixelsAsync(W, 0, 0, WW, n, this.back).then(got, () => {}).then(() => { this.asked = false; });
+  }
+  // Colour of texel k of opening i of room s.
+  sight(s, i, k) { const o = (s * WW + i * PER + k) * 4, V = this.view; return [half(V[o]), half(V[o + 1]), half(V[o + 2])]; }
   // Everything until it hardly changes any more, for still pictures.
   settle(rounds = 24) { this.glow(9); for (let n = 0; n < rounds; n++) for (let i = 0; i < this.live.length; i += JOBS) this.update(this.live.slice(i, i + JOBS)); }
 }

@@ -1,4 +1,5 @@
 // Test stage for the insides: /stage.html?asset=interiors&id=811&t=13. One house with its real rooms, seen from the street, from the two best places in each room (views r12, r12b), from the street door inwards and back towards it (in, out).
+//   turn=0.5  inner doors stand half way between the way they were drawn and wide open
 //   rooms=3,4,5  only these rooms   floor=1  only this floor   lod=1  level of detail   bare  no house around the rooms   real  levels by distance and painted panes far away, as in the city; else every room is there at once
 import * as THREE from 'three';
 import { unpack } from '../pack.js';
@@ -11,6 +12,7 @@ import { layout } from './inside.js';
 import { rooms } from './cell.js';
 import { floorAt, free } from './stoop.js';
 import { paneOf } from './sides.js';
+import { sights } from './sights.js';
 import { Interiors } from './index.js';
 import { eyes } from './page.js';
 
@@ -32,16 +34,5 @@ export async function stage(sf, engine) {
     sf.views.in = eye(250, Math.min(far, 3800), 0.9); sf.views.out = eye(Math.max(900, far - 350), 100, 1.05); }
   const D = L.P.doors.find(d => d.kind === 'front' || d.kind === 'street') ?? L.P.doors[0], dp = D && W(...D.p), off = dp ? [dp[0] - r.o[0], dp[1] - r.o[1]] : [0, 1], far = Math.hypot(...off) || 1, dir = [off[0] / far, off[1] / far], out = f => [r.o[0] + dir[0] * f, r.o[1] + dir[1] * f], foot = r.y - 0.15; for (const [n, m, h, look] of [['street', 13, 1.7, 4.2], ['close', 6, 1.7, 2.4], ['high', 16, 9, 5]]) sf.views[n] = { at: out(far + m), y: foot + h, look: [out(far * 0.6)[0], foot + look, out(far * 0.6)[1]], fov: 50 };
   eyes(it, engine);
-  await it.settle({ x: r.o[0], y: r.y + 3, z: r.o[1] + (real ? 40 : 0) }, 4); if (real) await turns(engine).open(); sf.tick = () => it.update(engine.camera.position); sf.settle = async () => { engine.sky.update(); await it.settle(engine.camera.position, 24); };
-}
-
-// Two good places for a camera in a room: free of furniture and of the swing of doors, with the longest view, and the best view the other way. -> [[x, z, dx, dz], ...] in millimetres
-function sights(L, id) {
-  const { segs, loops } = L.W.get(id), tall = L.F.pieces.filter(p => p.room === id && (p.y ?? 0) + p.h > 1150 && (p.y ?? 0) < 1700 && p.kind !== 'curtain').map(p => { const e = Math.abs(p.n[1]), f = Math.abs(p.n[0]); const m = /lamp/.test(p.kind) ? 420 : 0; return [p.at[0] - (p.w * e + p.d * f) / 2 - m, p.at[1] - (p.w * f + p.d * e) / 2 - m, p.at[0] + (p.w * e + p.d * f) / 2 + m, p.at[1] + (p.w * f + p.d * e) / 2 + m]; }), N = 32, dir = Array.from({ length: N }, (_, i) => [Math.cos(i * 6.2832 / N), Math.sin(i * 6.2832 / N)]), xs = loops.flat().map(p => p[0]), zs = loops.flat().map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), step = Math.max(120, Math.sqrt((x1 - x0) * (z1 - z0)) / 22), all = [];
-  const holdsAt = (x, z) => { let o = false; for (const p of loops) for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) o = !o; return o; };
-  for (let gap = 280; gap >= 60 && !all.length; gap -= 110) for (let x = x0 + gap; x <= x1 - gap; x += step) for (let z = z0 + gap; z <= z1 - gap; z += step) {
-    if (!holdsAt(x, z) || segs.some(s => { const u = (x - s.a[0]) * s.t[0] + (z - s.a[1]) * s.t[1], v = (x - s.a[0]) * s.n[0] + (z - s.a[1]) * s.n[1]; return u > -gap && u < s.L + gap && Math.abs(v) < gap - 1 || s.doors.some(d => v < 950 && v > -10 && u > d.s0 - 200 && u < d.s1 + 200); }) || tall.some(b => x > b[0] - gap && x < b[2] + gap && z > b[1] - gap && z < b[3] + gap)) continue;
-    const far = dir.map(([dx, dz]) => { let t = 9000; for (const s of segs) { const ex = s.b[0] - s.a[0], ez = s.b[1] - s.a[1], k = dx * ez - dz * ex; if (Math.abs(k) < 1e-6) continue; const wx = s.a[0] - x, wz = s.a[1] - z, h = (wx * ez - wz * ex) / k, u = (wx * dz - wz * dx) / k; if (h > 0 && h < t && u >= 0 && u <= 1) t = h; } for (const b of tall) { const ix = 1 / (dx || 1e-9), iz = 1 / (dz || 1e-9), a = Math.max(Math.min((b[0] - x) * ix, (b[2] - x) * ix), Math.min((b[1] - z) * iz, (b[3] - z) * iz)), e = Math.min(Math.max((b[0] - x) * ix, (b[2] - x) * ix), Math.max((b[1] - z) * iz, (b[3] - z) * iz)); if (a < e && a > 0 && a < t) t = a; } return t; });
-    for (let i = 0; i < N; i++) { let v = 0, least = 1e9; for (let j = -3; j <= 3; j++) { const t = far[(i + j + N) % N]; v += t; least = Math.min(least, t); } all.push([v / 7 + least * 1.5, x, z, ...dir[i]]); } }
-  if (!all.length) return [[(x0 + x1) / 2, (z0 + z1) / 2, 1, 0]]; all.sort((a, b) => b[0] - a[0]); const one = all[0], two = all.find(v => v[3] * one[3] + v[4] * one[4] < -0.3) ?? one; return [one.slice(1), two.slice(1)];
+  await it.settle({ x: r.o[0], y: r.y + 3, z: r.o[1] + (real ? 40 : 0) }, 4); if (Q.has('turn')) for (const d of L.P.doors) if (d.b >= 0) it.hinges.turn(0, d.id, +Q.get('turn'), true); if (real) await turns(engine).open(); sf.tick = () => it.update(engine.camera.position); sf.settle = async () => { engine.sky.update(); await it.settle(engine.camera.position, 24); };
 }

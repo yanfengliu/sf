@@ -5,6 +5,7 @@ import { VIEW } from '../../engine/renderer.js';
 import { SKY_SAMPLE, AERIAL } from '../../engine/sky.js';
 import { SHADOW } from '../../engine/shadows.js';
 import { INDOORS } from './light.js';
+import { HUNG, hinges } from './hinges.js';
 import { TABLE as T } from './cell.js';
 
 // Glass one can see through, in front of the rooms that are really there. It takes the place of the painted panes of the houses (buildings/material.js) and mirrors the street exactly as the light pass does for those, so the change shows only behind the glass.
@@ -16,13 +17,14 @@ export function glassOf(list, slot) {
   const n = list.length * 4, g = { position: new Float32Array(n * 3), aN: new Int8Array(n * 4), aUv: new Int16Array(n * 4), aSd: new Uint8Array(n * 4), aRoom: new Uint16Array(n * 2), index: new Uint32Array(list.length * 6) }, b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
   list.forEach((p, i) => {
     const w = Math.hypot(p.a[0], p.a[2]), f = -p.a[0] * p.n[2] + p.a[2] * p.n[0] < 0 ? -1 : 1; // the pane's own u runs with the outside on the right, as on the painted ones
-    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([s, t], j) => { const v = i * 4 + j, x = [p.c[0] + p.a[0] * s * f, p.c[1] + p.h * t, p.c[2] + p.a[2] * s * f]; for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], x[k]); b[3 + k] = Math.max(b[3 + k], x[k]); } g.position.set(x, v * 3); g.aN.set([p.n[0] * 127, 0, p.n[2] * 127, 0].map(Math.round), v * 4); g.aUv.set([s * w, t * p.h, w, p.h].map(k => Math.round(k * 512)), v * 4); g.aSd.set([p.seed ?? 0, p.frame ?? 1, p.side ?? 0, 0], v * 4); g.aRoom[v * 2] = slot; });
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([s, t], j) => { const v = i * 4 + j, x = [p.c[0] + p.a[0] * s * f, p.c[1] + p.h * t, p.c[2] + p.a[2] * s * f]; for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], x[k]); b[3 + k] = Math.max(b[3 + k], x[k]); } g.position.set(x, v * 3); g.aN.set([p.n[0] * 127, 0, p.n[2] * 127, 0].map(Math.round), v * 4); g.aUv.set([s * w, t * p.h, w, p.h].map(k => Math.round(k * 512)), v * 4); g.aSd.set([p.seed ?? 0, p.frame ?? 1, p.side ?? 0, p.mark ?? 0], v * 4); g.aRoom[v * 2] = slot; });
     const k = i * 4, ax = p.a[0] * f, az = p.a[2] * f; g.index.set(-az * p.n[0] + ax * p.n[2] > 0 ? [k, k + 1, k + 2, k, k + 2, k + 3] : [k, k + 2, k + 1, k, k + 3, k + 2], i * 6);
   }); return { g, n, ball: [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2, Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2 + 0.05] };
 }
 
-const VERT = /* glsl */`precision highp float; precision highp sampler2D; in vec3 position; in vec4 aN, aUv, aSd; in vec2 aRoom; uniform mat4 projectionMatrix, viewMatrix; uniform sampler2D tRoom; out vec3 vW; flat out vec3 vN; out vec4 vUv; flat out vec4 vS; flat out int vRoom; flat out float vFade;
-void main() { vRoom = int(aRoom.x + 0.5); vW = position; vN = normalize(aN.xyz); vUv = aUv / 512.0; vS = aSd; vFade = texelFetch(tRoom, ivec2(${T.STATE}, vRoom), 0)[int(aSd.z + 0.5)]; gl_Position = vFade > 0.002 ? projectionMatrix * viewMatrix * vec4(position, 1.0) : vec4(2.0, 2.0, 2.0, 1.0); }`;
+const VERT = /* glsl */`precision highp float; precision highp sampler2D; ${HUNG}
+in vec3 position; in vec4 aN, aUv, aSd; in vec2 aRoom; uniform mat4 projectionMatrix, viewMatrix; uniform sampler2D tRoom; out vec3 vW; flat out vec3 vN; out vec4 vUv; flat out vec4 vS; flat out int vRoom; flat out float vFade;
+void main() { vRoom = int(aRoom.x + 0.5); vec3 p = position, was = p, n = normalize(aN.xyz); if (aSd.w > 0.5) hung(int(aSd.w + 0.5), p, was, n); vW = p; vN = n; vUv = aUv / 512.0; vS = aSd; vFade = texelFetch(tRoom, ivec2(${T.STATE}, vRoom), 0)[int(aSd.z + 0.5)]; gl_Position = vFade > 0.002 ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0); }`;
 const HEAD = /* glsl */`
 in vec3 vW; flat in vec3 vN; in vec4 vUv; flat in vec4 vS; flat in int vRoom; flat in float vFade; out vec4 o;
 float bnd(float x, float a, float b, float w) { w = max(w, 1e-5); return sat((min(x + 0.5 * w, b) - max(x - 0.5 * w, a)) / w); }
@@ -60,7 +62,7 @@ let made = null;
 // -> { out, within }: materials for Pages (engine/batch.js), drawn after everything solid. Glass casts no shadow.
 export function paneMaterials(engine, light) {
   if (made) return made; const none = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'no shadow', vertexShader: 'void main() { gl_Position = vec4(2.0); }', fragmentShader: 'precision highp float; out vec4 o; void main() { o = vec4(1.0); }' }); none.visible = false;
-  const one = (name, side, fragmentShader, uniforms) => ({ through: true, shadow: none, main: new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name, side, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, uniforms: { ...engine.view, ...uniforms }, vertexShader: VERT, fragmentShader }) }), H = engine.hooks;
+  const one = (name, side, fragmentShader, uniforms) => ({ through: true, shadow: none, main: new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name, side, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, uniforms: { ...engine.view, ...hinges, ...uniforms }, vertexShader: VERT, fragmentShader }) }), H = engine.hooks;
   return made = {
     out: one('glass from outside', THREE.FrontSide, COMMON + VIEW + SKY_SAMPLE + AERIAL + SHADOW + SHLIGHT + H.lightDefs + OUTSIDE.replace('@AMBIENT@', () => H.lightAmbient), { ...engine.skyU, ...engine.sky.haze, ...engine.shadows.uniforms, ...engine.ambient, ...H.uniforms, tEnv: { value: engine.sky.env.texture }, tRoom: light.u.tRoom }),
     within: one('glass from inside', THREE.BackSide, COMMON + VIEW + INSIDE, { ...light.u, uGain: frame.uGain }),

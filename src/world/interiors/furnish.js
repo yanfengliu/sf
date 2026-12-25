@@ -2,6 +2,7 @@
 // Homes, halls, stores and garages are here, shops and public rooms in sales.js, the search for places in placing.js. Pieces are placed one after the other, the most important first.
 import { rng } from '../buildings/geo.js';
 import { holds } from './shape.js';
+import { stairs } from './solids.js';
 import { Room, armchair, bookcase, chance, corner, desk, dot, offDoor, pick, shelves, side } from './placing.js';
 import { fixtures, heat } from './fixings.js';
 import { SALES, reception } from './sales.js';
@@ -16,7 +17,7 @@ export function tasteOf(P, h) {
 export function furnish(P, W) {
   const out = [], uses = [], tastes = P.homes.map(h => tasteOf(P, h)); P.tastes = tastes;
   const fill = (z, must = false) => { const room = W.get(z.id); if (!room?.segs.length || /well|lift|stair|void|loft/.test(z.use)) return null; const R = rng(P.r.seed * 17 + z.id * 131 + 9), t = z.home >= 0 ? tastes[z.home] : null, c = new Room(P, z, room, R, t, out, uses), f = ROOMS[z.name] ?? ROOMS.store; if (must) { c.must = bed(c, false); if (!c.must) return null; } bays(c); f(c); heat(c); c.dress(); fixtures(c); tuck(c); if (t && /living|studio|family|bed/.test(z.name)) { const m = `${z.home}`, D = P.free ??= {}; if (!D[m] && c.patch('move', 1900, 1)) D[m] = 1; if (t.kids && /living|family|bed/.test(z.name)) c.patch('play', 1300, 2); } return c; };
-  for (const z of P.zones) fill(z);
+  for (const z of P.zones) if (z.use === 'stair') stairLamp(P, W, z, out); else fill(z);
   // everybody has a bed: if there was no room for one, the sofa folds out, or a room is furnished again with the bed first
   for (const h of P.homes) { if (h.kind !== 'home' || uses.some(u => u.unit === h.id && u.kind === 'sleep')) continue; const zs = P.zones.filter(z => z.home === h.id && /studio|living|family|bed|guest|study|dining/.test(z.name)).sort((a, b) => b.area - a.area), sofa = out.find(p => p.kind === 'sofa' && p.w > 1390 && zs.some(z => z.id === p.room)), seat = sofa && uses.find(u => u.room === sofa.room && u.piece === 'sofa');
     if (sofa) { sofa.folds = true; uses.push({ id: 0, kind: 'sleep', room: sofa.room, unit: h.id, at: (seat?.at ?? sofa.at).slice(), n: sofa.n, places: 1, piece: 'sofa', lie: sofa.at.slice() }); continue; }
@@ -31,6 +32,15 @@ function bays(c) { for (const q of c.room.seats ?? []) { const soft = q.h < 640 
 function tuck(c) {
   const l = c.room.lid; if (!l) return; for (let i = c.out.length - 1; i >= c.from; i--) { const p = c.out[i]; if (p.kind === 'curtain' || p.loop) continue; const s = [p.n[1], -p.n[0]], low = Math.min(...[[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => l.at(p.at[0] + s[0] * a * p.w / 2 + p.n[0] * b * p.d / 2, p.at[1] + s[1] * a * p.w / 2 + p.n[1] * b * p.d / 2))), y = p.y ?? 0, over = y + p.h - low;
     if (p.kind === 'lamp') { if (low < c.H) p.low = (p.low ?? 0) + Math.round(c.H - low); } else if (p.kind === 'detector') p.y -= Math.max(0, Math.round(over)); else if (/^(exit|sign)$/.test(p.kind) && over > -30 && y - over > 2090) { p.y -= Math.round(over) + 40; if (p.drop) p.drop = 40; } else if (over > 5 && (y > 600 || p.h > 1700)) c.out.splice(i, 1); }
+}
+
+// Light on the stairs: a glass dome where the well ends under a ceiling, on every storey below that a lamp on the wall, over the lower part of the flight and clear of heads.
+function stairLamp(P, W, z, out) {
+  const room = W.get(z.id); if (!room?.segs.length) return; const kin = stairs(P, z), v = rng(P.r.seed * 17 + z.id * 131 + 9)(), put = (at, n, y, more) => out.push({ kind: 'lamp', room: z.id, k: z.k, at: at.map(Math.round), n, w: 160, d: 140, h: 240, y: 0, v, low: Math.round((z.h - y) * 1000), ...more }), top = kin.top ?? z.h, b = [1e9, 1e9, -1e9, -1e9]; for (const p of room.loops) for (const q of p) for (const i of [0, 1]) { b[i] = Math.min(b[i], q[i]); b[2 + i] = Math.max(b[2 + i], q[i]); }
+  const climb = (x, y) => { let h = 0; for (const f of kin.flights) for (let i = 0; i + 1 < f.path.length; i++) { const p = f.path[i], q = f.path[i + 1], dx = q[0] - p[0], dy = q[2] - p[2], l = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[2]) * dy) / l)); if (Math.hypot(x - p[0] - dx * t, y - p[2] - dy * t) < f.w / 2 + 150) h = Math.max(h, p[1] + (q[1] - p[1]) * t - z.y); } return h; }, mid = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; // climb: height of the steps at a place
+  if (kin.ceil && holds(room.loops, ...mid)) { put(mid, [0, 1], z.h, { style: 'dome', w: 380, d: 380, h: 140 }); return; }
+  let best = null; for (const [head, most] of [[1.95, top - 0.22], [1.78, top - 0.12], [1.78, top + 1.1]]) { if (best) break; for (const s of room.segs) { const shut = [...s.doors, ...s.wins].map(d => [d.s0, d.s1]).concat(kin.mouths(s).map(m => [m[0], m[1]])); for (let u = 260; u <= s.L - 260; u += 120) { if (shut.some(([a, c]) => u > a - 240 && u < c + 240)) continue; const at = [s.a[0] + s.t[0] * u + s.n[0] * 70, s.a[1] + s.t[1] * u + s.n[1] * 70], h = Math.max(2.05, climb(at[0] + s.n[0] * 250, at[1] + s.n[1] * 250) + head); if (h > most) continue; const v = (h - 2.05) + Math.hypot(at[0] - mid[0], at[1] - mid[1]) / 4000; if (!best || v < best.v) best = { v, at, n: s.n, h }; } } } // in a narrow well a little lower, or up where the next storey begins
+  if (best) put(best.at, best.n, best.h, { style: 'sconce' });
 }
 
 // ---- one function for each kind of room

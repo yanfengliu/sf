@@ -115,6 +115,8 @@ export class Grid {
     for (let j = 0; j < this.h; j++) { const z = this.z0 + (j + 0.5) * step, xs = []; for (const p of loops) for (let i = 0, k = p.length - 1; i < p.length; k = i++) if ((p[i][1] > z) !== (p[k][1] > z)) xs.push((p[k][0] - p[i][0]) * (z - p[i][1]) / (p[k][1] - p[i][1]) + p[i][0]); xs.sort((q, r) => q - r); for (let i = 0; i + 1 < xs.length; i += 2) { const s = Math.max(0, Math.ceil((xs[i] - this.x0) / step - 0.5)), e = Math.min(this.w, Math.ceil((xs[i + 1] - this.x0) / step - 0.5)); for (let q = s; q < e; q++) a[j * this.w + q] = 1; } }
   }
   col(x) { return Math.floor((x - this.x0) / this.step); } row(z) { return Math.floor((z - this.z0) / this.step); }
+  // The part of this raster where other loops lie, as a raster of its own: its square i, j is square i + i0, j + j0 here. null: they lie beside it.
+  window(loops) { const b = box(loops), i0 = Math.max(0, this.col(b[0])), j0 = Math.max(0, this.row(b[1])), i1 = Math.min(this.w - 1, this.col(b[2])), j1 = Math.min(this.h - 1, this.row(b[3])), s = this.step; if (i1 < i0 || j1 < j0) return null; const g = new Grid(loops, s, [this.x0 + i0 * s, this.z0 + j0 * s, this.x0 + i1 * s, this.z0 + j1 * s]); g.i0 = i0; g.j0 = j0; return g; }
   at(x, z) { const i = this.col(x), j = this.row(z); return i >= 0 && j >= 0 && i < this.w && j < this.h ? this.a[j * this.w + i] : 0; }
 }
 // How much of a floor (m²) one only reaches through a gap narrower than wide (mm).
