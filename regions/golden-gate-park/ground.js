@@ -1,4 +1,5 @@
 import { ARMS, AXIS, BOWS, COURT, DISCS, FORECOURT, FRAMES, LONG, RECTS, STAIR, W as V, WAYS, WHEELS, circle, crescent, oblong, ribbonOf, three } from './valley.plan.js';
+import { deYoung } from './de-young.ground.js';
 
 // Where the paths of Blue Heron Lake and McBean's pond run onto their bridges. Heights: the laser ground, meeting the decks of src/world/ponds/decks.js; outlines and colours: the aerial picture of 2022.
 // A bridge's own frame: s along it from the outer shore to the island, t to the right.
@@ -37,7 +38,7 @@ const valley = {
 
 export default {
   areas: [
-    ...valley.areas,
+    ...valley.areas, ...deYoung.areas,
     { name: 'Rustic Bridge, outer shore', pave: worn, edge: bank, ring: [R(-11.6, -2.9), R(-11.6, 0.95), R(-12.7, 1.5), R(-12.5, 3.2), R(-12.2, 6.2), R(-14.8, 6.4), R(-15.1, 2.6), R(-15.9, 0), R(-16.6, -3), R(-17.6, -6.2), R(-15.6, -7.4), R(-14.4, -5.2), R(-13.2, -3.5)],
       y: [R(-11.6, -2.9, 88.82), R(-11.6, 0.95, 88.82), R(-13, -1, 88.70), R(-13, 1.8, 88.62), R(-12.3, 6.3, 88.44), R(-14.8, 6.4, 88.36), R(-15.1, 2.6, 88.46), R(-15.9, 0, 88.40), R(-16.6, -3, 88.36), R(-17.6, -6.2, 88.30), R(-15.6, -7.4, 88.44), R(-13.6, -4, 88.62)] },
     { name: 'Rustic Bridge, island', pave: sandy, edge: bank, ring: [R(10.4, -2.9), R(10.4, 0.95), R(11.3, 2.2), R(11.8, 4.6), R(12.0, 8.8), R(14.6, 9.0), R(14.4, 4.4), R(14.3, 0.5), R(14.6, -3.6), R(15.4, -7.6), R(16.2, -11.2), R(13.4, -12.0), R(12.7, -8.2), R(11.9, -5.0), R(11.2, -3.6)],
@@ -49,5 +50,5 @@ export default {
     { name: 'Plank bridge, east', pave: { stone: 'asphalt', colour: '#6b6a68' }, edge: bank, ring: [M(0.8, -1.7), M(0.8, 1.7), M(-1.0, 2.0), M(-3.6, 1.9), M(-3.6, -1.9), M(-1.0, -2.0)], y: [M(0.8, -1.7, 72.22), M(0.8, 1.7, 72.22), M(-0.6, 0, 72.23), M(-3.6, 1.9, 72.12), M(-3.6, -1.9, 72.14)] },
     { name: 'Plank bridge, west', pave: { stone: 'soil', colour: '#6f5f49' }, edge: bank, ring: [M(16.8, -1.7), M(16.8, 1.7), M(18.6, 2.0), M(21.2, 1.9), M(21.2, -1.9), M(18.6, -2.0)], y: [M(16.8, -1.7, 72.25), M(16.8, 1.7, 72.25), M(18.4, 0, 72.27), M(21.2, 1.9, 72.32), M(21.2, -1.9, 72.36)] },
   ],
-  steps: valley.steps, drop: valley.drop,
+  steps: valley.steps, drop: [...valley.drop, ...deYoung.drop],
 };
