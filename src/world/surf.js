@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { gMaterial, FLAG } from '../engine/materials.js';
-import { CHOP, RUFFLE, SEA } from './water.js';
+import { compiled } from '../engine/common.js'; import { CHOP, RUFFLE, SEA } from './water.js';
 
 // Breaking waves on the ocean's beach, and the water that runs up the sand and back.
 // A crest starts far out, gets slower and steeper as the sea gets shallower, breaks where it is higher than about four fifths of the depth, on the sandbar or nearer in, and runs on as a wall of foam. Every stretch of every wave comes a little
@@ -37,7 +37,7 @@ export class Surf {
   constructor(engine, water, ocean) {
     this.e = engine; const n = this.n = ocean.n, at = ocean.data.at.array, bed = ocean.data.bed.array, z0 = at[1], dz = 8, m = Math.floor((at[(n - 1) * 4 + 1] - z0) / dz), W = Math.max(n, m), T = new Float32Array(W * 3 * 4); T.set(at.subarray(0, n * 4), 0); T.set(bed.subarray(0, n * 4), W * 4);
     for (let i = 0, k = 0; i < m; i++) { const z = z0 + i * dz; while (k + 2 < n && at[(k + 1) * 4 + 1] < z) k++; const t = (z - at[k * 4 + 1]) / (at[(k + 1) * 4 + 1] - at[k * 4 + 1]); T[(W * 2 + i) * 4] = at[k * 4] + (at[(k + 1) * 4] - at[k * 4]) * t; T[(W * 2 + i) * 4 + 1] = Math.abs(at[k * 4 + 2] + (at[(k + 1) * 4 + 2] - at[k * 4 + 2]) * t); }
-    const row = new THREE.DataTexture(T, W, 3, THREE.RGBAFormat, THREE.FloatType); row.needsUpdate = true; this.at = at; this.step = ocean.step; this.long = (n - 1) * ocean.step; water.u.tRow.value = row; water.u.uShore.value.set(z0, dz, m, 1);
+    const row = new THREE.DataTexture(T, W, 3, THREE.RGBAFormat, THREE.FloatType); row.needsUpdate = true; this.at = at; this.step = ocean.step; this.long = (n - 1) * ocean.step;
     const u = this.u = { tRow: { value: row }, uSurf: { value: new THREE.Vector4() }, uAlong: { value: new THREE.Vector4(0, 1.4, this.long, ocean.step) }, tS0: water.u.tS0, tS1: water.u.tS1, tS2: water.u.tS2, tS3: water.u.tS3, tFoam: water.u.tFoam, uGust: water.u.uGust };
     // Columns: which wave (-1: the wash), which part of it, where in that part. The fourth number: this row or the next.
     const cols = [0, 0.16, 0.32, 0.48, 0.62, 0.74, 0.84, 0.91, 0.96, 1].map(v => [-1, 0, v]).concat([0.02, 0.25, 0.5, 0.75, 1].map(v => [-1, 1, v])).reverse();
@@ -90,7 +90,9 @@ export class Surf {
         vec3 body = mix(mix(MUD, vec3(0.032, 0.060, 0.051), sqrt(smoothstep(0.0, 190.0, d))), deep(p), sea) + vec3(0.008, 0.030, 0.022) * sat((vWorld.y - ${SEA}) / max(vB.z, 0.4) * 1.3 - 0.45) * smoothstep(0.35, 0.08, abs(uCam.y - vWorld.y) / max(dist, 1.0)) * (1.0 - b);
         writeG(body, normalize(vec3(-s.x, 1.0, -s.y)), sqrt(r.z * 0.5) * 2.0, 0.0, ${FLAG.WATER}.0, sat(foam) * 0.96, 1.0); }` });
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('aC', new THREE.BufferAttribute(pos, 4)); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(C * 2 * 3), 3)); g.setIndex(idx); g.instanceCount = HALF * 2; { const a = [at[0], at[1]], b = [at[n * 4 - 4], at[n * 4 - 3]], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let r = 0; for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(at[i * 4] - m[0], at[i * 4 + 1] - m[1])); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(m[0], SEA, m[1]), r + OUT + 30); }
-    this.mesh = new THREE.Mesh(g, mat.main); this.mesh.name = 'surf'; engine.water.add(this.mesh); water.surf = this;
+    this.mesh = new THREE.Mesh(g, mat.main); this.mesh.name = 'surf';
+    // Until its shader is built the plain sea reaches up to the beach; then it makes room for the waves.
+    this.open = () => compiled(engine.r, mat.main).then(() => { water.u.tRow.value = row; water.u.uShore.value.set(z0, dz, m, 1); engine.water.add(this.mesh); water.surf = this; });
   }
   // Called once a frame, before anything is drawn.
   update(time) {
