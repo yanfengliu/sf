@@ -89,3 +89,10 @@ The laser scan of 2023 is the truth for every place and size. Everything else is
 - Haze read from the darkest spots of an aerial photo must leave out open water: it is darker than any shade and has less red, so every hillside beside it came out red-brown (yards.mjs, `wet`).
 - A mark in the surface buffer means one thing only. The landmarks gave GLASS to stone as well, to hand over their shade; when panes got a stronger mirror, all stone mirrored too. Check who else writes a flag before giving it a new meaning.
 - The desk hands out `export default null` for region files that are not committed and whose role is not named in its command: name `region:<id>` when starting it for a new region folder.
+- Two sheets that share a border agree in their height grids and still differ in everything derived from data near the border (walls, ramps, curbs). Measure the finished surface on both sides (`tools/bake/ground/hem.mjs`), not the input.
+- Helper threads that all unpack or tidy the same cache folder trip over each other (EPERM, ENOENT). Give each its own folder and rename it when it is complete.
+- Roadway triangles belong to the nearest middle line. Two shades or two materials next to each other therefore need a line of the plan between them, or a fade; otherwise the border runs along triangles.
+- A threshold per pixel inside a loop over scattered shapes (footprints, leaves) cuts the shapes along the contour of the threshold, with teeth. Test at the middle of each shape, or fade.
+- `sf.setView` starts the blending of frames anew. A picture taken right after it shows one raw, grainy frame: let the camera stand for 16 to 20 steps first.
+- Noise that moves on by a fixed step per frame can stand still on a surface that moves at a matching speed. For people the step grows with the square of the frame number.
+- `tools/commons.py` cuts file names to 60 characters, so pictures of one series can share a name and all but the first are skipped.

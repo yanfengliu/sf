@@ -5,6 +5,8 @@
 import zlib from 'node:zlib'; import { TYPES, MAGIC, unpack as open } from '../../src/world/pack.js';
 const nameOf = a => Object.keys(TYPES).find(k => a instanceof TYPES[k]), zz = v => (v << 1) ^ (v >> 31), def = (u, level = 9) => zlib.deflateRawSync(u, { level, memLevel: 9 });
 export const unpack = b => open(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), async u => new Uint8Array(zlib.inflateRawSync(u)));
+// The items of a packed file as pack() takes them, with their steps and rows: for adding something to a file.
+export async function again(b) { const { cols } = JSON.parse(zlib.inflateRawSync(b.subarray(12, 12 + b.readUInt32LE(4)))), items = await unpack(b); for (const it of items) for (const [k, d] of Object.entries(it.data)) { const c = cols[k], w = c.c?.find(e => e.w)?.w; if (c.q) d.step = c.q; if (w) d.row = w; } return items; }
 export function pack(items, { report, level = 9 } = {}) { // level: 1 for large files that stay on this machine; the last one takes many minutes for fifty million numbers
   const cols = {}, raws = []; let rl = 0; const bytes = a => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
   const head = items.map(it => { const o = { ...it, data: {} }; for (const [k, d] of Object.entries(it.data)) {

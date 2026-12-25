@@ -1,6 +1,6 @@
 // Streets, sidewalks, curbs, yards, the crooked block, tracks and markings for the detailed area.
 // Output: public/world/streets.bin (tiled ground meshes) and public/world/lines.bin (lines other builders and the page need).
-import fs from 'node:fs';
+import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import Delaunator from 'delaunator';
 import C from '@kninnug/constrainautor';
@@ -275,3 +275,5 @@ const lineH = (p, step = 1) => resample(p, step).map(q => { const h = roadD.heig
 const J = { median: lineH(median.filter(p => inBox(EXT, p[0], p[1], 1))), half: HALF, ...detail.json, ...marks, streets: ways.filter(w => w.name && w.p.some(p => heroMargin(p[0], p[1]) > -260)).map(w => ({ id: w.id, name: w.name, kind: w.kind, oneway: w.oneway, axis: w.axis, p: w.p })), curbs: curbs.list.map(r => ({ hero: r.hero, ds: r.ds, name: r.block.name, p: r.p.map((q, i) => [q[0], r.hr[i], q[1], r.N[i][0], r.N[i][1], r.top[i]]), flag: r.kind.map((k, i) => k !== 'curb' ? 'x' : r.cut[i] ? 'd' : r.ramp[i] ? 'r' : r.seen[i] === 'car' ? 'c' : r.seen[i] === 'tree' ? 't' : '-').join('') })) };
 { const s = JSON.stringify(J, (k, v) => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v); fs.writeFileSync(path.join(WORK, 'lines.json'), s); fs.writeFileSync(path.join(OUT, 'lines.bin'), pack([{ name: 'lines', lines: JSON.parse(s), data: {} }])); } // the first for the other scripts, the second for the page
 log('wrote', (buf.byteLength / 1e6).toFixed(1), 'MB', items.length, 'tiles', nv, 'vertices', Math.round(ni), 'triangles,', hidden, 'of them under the wharf');
+// The sheets around it meet its border where it lies now.
+execFileSync(process.execPath, ['--max-old-space-size=3000', fileURLToPath(new URL('./ground/hem.mjs', import.meta.url)), 'J3'], { stdio: 'inherit', env: { ...process.env, CREW: process.env.CREW ?? '4' } });

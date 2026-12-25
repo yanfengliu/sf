@@ -1,11 +1,13 @@
 // What the regions made by hand, for scripts in Node: regional('things') reads every regions/<region>/things.js; (await hands()).of('K4') is what their ground.js lays out on a sheet and goes into grow() as its last argument.
 // As last committed, so that nobody's half-finished edit gets into a bake. { disk: true } takes the files as they lie here: only for looking, never for what is published.
-import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { pathToFileURL } from 'node:url'; import { ROOT, git } from '../own.mjs'; import { made } from '../../src/world/ground/made.js'; import { laid, ponds } from '../../src/world/ponds/list.js'; import { unpack } from '../bake/pack.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { threadId } from 'node:worker_threads'; import { pathToFileURL } from 'node:url'; import { ROOT, git } from '../own.mjs'; import { made } from '../../src/world/ground/made.js'; import { laid, ponds } from '../../src/world/ponds/list.js'; import { unpack } from '../bake/pack.mjs';
 // The last commit's regions/ and src/ in a folder of their own: a region file may import its neighbours.
 export function committed() {
-  const key = git('rev-parse', 'HEAD:regions', 'HEAD:src').trim().split(/\s+/).map(h => h.slice(0, 10)).join('-'), all = path.join(ROOT, '.cache/head'), dir = path.join(all, key); if (fs.existsSync(path.join(dir, 'ready'))) return dir;
-  fs.mkdirSync(dir, { recursive: true }); const tar = path.join(dir, 'files.tar'); git('archive', '--format=tar', '-o', tar, 'HEAD', 'regions', 'src'); execFileSync('tar', ['-xf', 'files.tar'], { cwd: dir }); fs.rmSync(tar); fs.writeFileSync(path.join(dir, 'ready'), '');
-  for (const d of fs.readdirSync(all)) if (d !== key && Date.now() - fs.statSync(path.join(all, d)).mtimeMs > 864e5) fs.rmSync(path.join(all, d), { recursive: true, force: true }); return dir;
+  const key = git('rev-parse', 'HEAD:regions', 'HEAD:src').trim().split(/\s+/).map(h => h.slice(0, 10)).join('-'), all = path.join(ROOT, '.cache/head'), dir = path.join(all, key), ready = () => fs.existsSync(path.join(dir, 'ready')); if (ready()) return dir;
+  // Several helpers may ask at the same moment: each unpacks into a folder of its own, and the first one done gives it the name all of them use.
+  const own = path.join(all, `${key}.${process.pid}.${threadId}`), again = { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }; fs.mkdirSync(own, { recursive: true }); const tar = path.join(own, 'files.tar'); git('archive', '--format=tar', '-o', tar, 'HEAD', 'regions', 'src'); execFileSync('tar', ['-xf', 'files.tar'], { cwd: own }); fs.rmSync(tar, again); fs.writeFileSync(path.join(own, 'ready'), '');
+  for (let i = 0; ; i++) { if (ready()) { fs.rmSync(own, again); break; } try { fs.rmSync(dir, again); fs.renameSync(own, dir); break; } catch (e) { if (i > 20) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); } }
+  for (const d of fs.readdirSync(all)) if (d !== key && Date.now() - (fs.statSync(path.join(all, d), { throwIfNoEntry: false })?.mtimeMs ?? Infinity) > 864e5) fs.rmSync(path.join(all, d), again); return dir;
 }
 // What every region's file of this name exports: [{ region, value }].
 export async function regional(kind, { disk = false } = {}) {
