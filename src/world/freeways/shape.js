@@ -16,7 +16,7 @@ export const DECK = { position: ['f', 3], aRoad: ['f', 3], normal: ['b', 4] }, P
 // What a surface of the structure is, for its material. aTag: kind, height above the ground in decimetres (steel: how open it lies, 0 to 250; tube, lamp and inner: metres behind the tunnel's mouth, plus 17), a number of its own, style.
 export const MADE = { barrier: 0, beam: 1, soffit: 2, column: 3, wall: 4, block: 5, steel: 6, rail: 7, cap: 8, fascia: 9, sign: 10, back: 11, hold: 12, bank: 13, tube: 14, red: 15, paint: 16, lamp: 17, inner: 18, walk: 19, kerb: 20, wire: 21, picket: 22, road: 23, track: 24 };
 // style: tone of the concrete | coat of the steel << 2 | parapet << 4 (0 plain, 1 with recesses, 2 cast in short pieces)
-export const styleOf = (W, wall = 0) => (W.tone ?? 0) | (W.coat ?? 0) << 2 | wall << 4; // blue steel has the number 4 and reaches into the parapet's bits: never ask for both
+export const styleOf = (W, wall = 0) => (W.tone ?? 0) | (W.coat ?? 0) << 2 | wall << 4, PLASTER = 116 /* ochre red, on walls, caps and blocks */; // blue steel has the number 4 and reaches into the parapet's bits: never ask for both
 
 // ---- flat faces. P: corners around a convex face; N: where it looks; UV: a place in metres for every corner. The order of the corners does not matter.
 export function face(S, P, N, UV, kind, tag, seed = 0, style = 0) {

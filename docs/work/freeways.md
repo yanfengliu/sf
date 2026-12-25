@@ -4,7 +4,7 @@ Owner: `freeways` (`src/world/freeways/**`, `tools/bake/freeways.mjs`, `tools/ba
 
 ## What stands
 
-- 210 roads, 152 km. Freeways: US-101, I-280, I-80 with the approach to the Bay Bridge, the Central Freeway, Presidio Parkway, CA-1, all ramps. City streets: 70 bridges and seven roads through tunnels and underpasses (below). The whole recipe is one file of 0.48 MB (`public/world/freeways.bin`), the page grows it in a helper in one to three seconds (65 MB on the graphics card, all of it in full detail at every distance, so nothing ever changes with distance).
+- 216 roads, 154 km. Freeways: US-101, I-280, I-80 with the approach to the Bay Bridge, the Central Freeway, Presidio Parkway, CA-1, all ramps. City streets: 70 bridges, seven roads through tunnels and underpasses, and the six cuts in which the streetcars go below ground (below). The whole recipe is one file of 0.49 MB (`public/world/freeways.bin`), the page grows it in a helper in one to three seconds (65 MB on the graphics card, all of it in full detail at every distance, so nothing ever changes with distance).
 - Decks with the true heights and cross slopes of the 2023 laser scan, painted lines read from the scan's brightness (edge lines, dashes, dots, exit lanes; the left edge of a one-way road is yellow), joints, tar in the cracks, tones from the aerial photographs. Whether a road is concrete or asphalt is told by the scan's light, not by the photograph: old asphalt is as pale as concrete from the air.
 - Painted marks (bars, arrows, words, diamonds, hatching) as a few numbers each; the deck's shader draws them with their exact share of a pixel.
 - Viaducts in the manner of their decade, after the National Bridge Inventory: mint steel girders on square steel columns (Bayshore Viaduct and old Central Freeway, 1955), dark girders on round beige columns (Central Freeway, 2005), hollow concrete boxes (I-280, I-80 of 2008), the double deck of I-280 with the lower road hung between the columns, slabs and tee beams. Parapets have the sections measured in the scan, the old ones carry a pipe on posts.
@@ -23,6 +23,11 @@ Owner: `freeways` (`src/world/freeways/**`, `tools/bake/freeways.mjs`, `tools/ba
   - **Geary Boulevard** under Masonic Avenue (a box with ramps, walls with fences, a barrier between the directions) and in its cut below Fillmore Street with the planted middle.
   - Signs: clearances 13'-6" and 13'-0", the name of the Broadway Tunnel, QUIET THROUGH TUNNEL (also as the lit box over the arch), speed, bicycles.
   - Light: lamps by day and night, the first metres behind a mouth lit by the day outside; whoever goes in sees the inside grow brighter as eyes do (`uInside` in `inside.js`).
+- The cuts of the streetcars, each with its mouth and the first 60 m of the tunnel behind it (a bare shell, small lamps, rails):
+  - **Sunset Tunnel**, east at Duboce Park and west at Cole Street: walls of ochre red plaster with a coping, a band of long sunk panels and a moulding, red pipes with black bands across the cut, fences of flat bars; the headwall with its stepped round arch, keystone shield, panel, cornice, piers, steel door leaves and girder. In the west the walls sink to a kerb before the sidewalk of Cole Street.
+  - **Duboce Avenue**: two single tracks side by side in cuts of their own, the southern one five metres deeper; seven beams before its mouth, chain link along the outer walls.
+  - **Embarcadero** and **Fourth Street** (below I-80): concrete walls, railings, two tracks, down to 2.4 m below the level of the sea.
+  - Behind the walls a strip of pavement climbs to the ground as the streets draw it, and over each mouth lies a lid of the same surface.
 
 ## How it is made
 
@@ -32,12 +37,12 @@ Owner: `freeways` (`src/world/freeways/**`, `tools/bake/freeways.mjs`, `tools/ba
 | `levels.mjs`, `level.mjs`, `ridge.mjs` | the height of every road, also under other decks |
 | `roads.mjs`, `marks.mjs`, `lanes.mjs`, `gore.mjs` | painted lines, lanes, tips of the ramps |
 | `edges.mjs` | where every road ends on both sides, and how |
-| `recipe.mjs` | all of that at one station every 4 m; roads hidden under another deck |
-| `tidy.mjs` | hooks and flares of edges taken out; stretches the scan never saw laid on the bare ground |
+| `recipe.mjs` | all of that at one station every 4 m; roads hidden under another deck. With `--again` only the steps after the crew's work (20 s) |
+| `tidy.mjs` | hooks and flares of edges and dents of the surface taken out; stretches the scan never saw laid on the bare ground; below other decks the height that two strips of points agree on |
 | `joints.mjs` | places set by hand after the rolled-out scan (tips, gores, shared roadways), seams between neighbours, the joints with the two great bridges |
 | `tubes.mjs` | the tunnels: mouths, walls, the ground that gives way around them |
 | `above.mjs` | where a deck lies above another road: there it is a bridge, or it lies on a tunnel's roof |
-| `mouths.mjs`, `grown.mjs` | where a ramp meets a street, after the map of asphalt that the streets are drawn from. Runs last, so it has to be repeated (`recipe`) when the sheets of the streets change |
+| `mouths.mjs`, `grown.mjs` | where a ramp meets a street, after the map of asphalt that the streets are drawn from; edges marked as shared with a road that is not there. Runs last, so it has to be repeated (`recipe`) when the sheets of the streets change |
 | `bents.mjs` | what make every viaduct is, and where its columns stand (searched: between the streets, evenly spaced, in line with the deck above) |
 | `plaza.mjs` | the toll plaza in its own measure (u along the lanes, v across): edges, lines, marks, heights |
 | `stone.mjs` | concrete or asphalt, from the scan's light station by station |
@@ -50,7 +55,9 @@ Owner: `freeways` (`src/world/freeways/**`, `tools/bake/freeways.mjs`, `tools/ba
 | `laid.mjs`, `beside.mjs` | how high the streets' sheets draw the ground at the mouths and beside every edge (up to 1.5 m off the scan on steep places). Both run again when the sheets change |
 | `meet.mjs` | bridges meet streets, ramps and each other; twins share a seam |
 | `dips.mjs` | the city's streets that run below others: line, heights, kerbs, walls, walks and lanes, read from the rolled-out scan into tables (metres along the street, metres beside it) |
-| `tracks.mjs` | rails on the bridges |
+| `railcuts.mjs` | the lines of the streetcars' cuts, midway between their tracks; their cross sections are tables in `dips.mjs`, their mouths in `tubes.mjs` |
+| `tracks.mjs` | rails on the bridges and in the cuts |
+| `stand.mjs` | for others: which of my roads lies at a place, how high, and whether something may stand there (`Decks`) |
 | `check.mjs` | overlaps, jumps, slopes and kinks of the whole net |
 | `../freeways.mjs` | packs the recipe |
 
@@ -70,27 +77,42 @@ In the page: `recipe.js` opens it, `walls.js` tells what stands at the edges, `g
 - The ground as the streets draw it is not the ground of the scan. What closes the gap beside a road has to ask the drawn one, or steep places show the sky below their edge.
 - One station every 4 m is enough for the shape, but not for what changes from one station to the next: where a barrier turns into a slope, or an end wall into a deck in the air, two rows a hand apart half way between keep both closed. At a tunnel they stand at the mouth itself, on each side where its wall begins, because mouths lie aslant.
 - A viewer without the graphics card (depth buffer, 100 lines) shows a hand-made portal in a second and paints every face whose normal looks away in one loud colour. It found more than an hour of captures.
-
 - The curb map of the city (`curbs-city.json`) already holds the shift of the whole map. Shifting it once more put every kerb of mine 0.7 to 1.1 m beside the drawn one, and nobody saw it because the edges of the asphalt still met. What has to meet the drawn street must be measured against what the page draws.
 - A hole in the ground and the thing that covers it have to come from the same number. The road began five metres later, the hole did not, and a strip of sky lay across the street. The check for bare ground (every spot the mask opens and nothing covers) finds that in ten seconds.
 - A row of points right outside a mouth has to take the values of the outside, or the ground of the hillside comes back for the first metres.
 
+- A road has no short dents. Where a deck passes over another road, the points at its edge can belong to the lower one: both carriageways at the toll plaza sagged by 3.5 m over 28 m, and some thirty ramps by half a metre. Checks against the scan never showed it, because the scan was what misled them. What finds it is the shape alone: every height against its neighbours along the road.
+- What has to meet something at its end is bent by one number for each height, measured on the line where it ends. Following the ground under every station instead gave some ramps a hump of 70 cm four metres before their street, because the bare ground under a bridge's end is not the bridge.
+- A line made longer goes on as the scan does, not level.
+- An edge may only count as shared with another road if that road lies on this side of it. 150 m of viaduct had no barrier.
+- The bed between two rails is hollow. A rail takes its height where it lies, not in the middle of the track.
+- The sea is one sheet under the whole city. A cut that goes below its level fills with water unless the sea gives way there too.
+- The drawn ground sags towards a mouth. A lid over it has to take its heights four metres further back.
+
 ## Measured
 
-- Heights: 90,118 places on the decks of the freeways against the scan's points, all within 3 cm. Decks of the street bridges against the drawn street at their mouths: 0 to 5 cm.
+- Heights: 11,051 places on all freeways and ramps (every 24 m, three across) against the thickest layer of the scan's points: middle 0.5 cm, nine of ten within 1.5 cm, 99 of 100 within 10 cm. Of the 62 places over 15 cm most are trucks, walls and other decks in the scan; really off are the ramp from US-101 to I-280 below another deck (up to 0.4 m on 150 m) and one shoulder at the ramp to 7th Street. 19 places looked at one by one: middle 0.7 cm, largest 2.4 cm. Decks of the street bridges against the drawn street at their mouths: 0 to 5 cm.
+- Ramps against the street as drawn, on the line where they end: middle 0.7 cm, nine of ten within 6 cm. On their last 28 m 98 of 100 heights bend by less than 6 cm from one station to the next, the worst by 18 (before: 68).
+- Rails against the drawn decks: 1 to 3 cm above them on the cuts and bridges, but for the southern ends of the 3rd Street and San Jose Avenue bridges (some 40 m in all).
 - Widths of the street bridges against the National Bridge Inventory: 0.1 to 0.7 m apart. Slants of the end walls agree with it.
 - The house over Broadway's eastern mouth and its base meet on the planes agreed with `buildings` (y 46.50, faces at 22.23 and 20.98 m, seven joints). Mouth, columns and walls of the hall against raw points: within 10 cm.
-- Kerbs at 278 sides of mouths against the kerbs the page draws: middle 0.00 m, nine of ten within 0.25 m (before 0.75 and 1.10).
+- Kerbs at the mouths of the city's bridges and tunnels against the kerbs the page draws (150 of 290 sides have one near): middle 0.00 m, nine of ten within 0.30 m, the worst 3.4 m (left ends of Bryant Street and of San Jose Avenue).
 - Painted lines of Stockton Street at both joints end on the lines the street draws.
-- Clear way over every lane (rays every 2 m, 0.5 to 4.3 m high): 40 places left on 149 km, each looked at (posts of Cesar Chavez, edges of parting ramps).
-- Ground beside the edges: of 100 km of edge, 80 m stand open by 3 to 10 cm and 16 m by up to 21 cm. Ground nobody covers: 75 m² in all, the largest spot 1.4 m².
+- Zoom from the road to the skyline and back, without trees and cars, over I-80 in South of Market, US-101 in the Bayview, the crossing with I-280, the Presidio viaduct and the Sunset Tunnel: 0.4 to 2.6 % of one picture pops on the whole way, none of it on the freeways (shadows changing their level, houses coming up behind a railing); 8.5 to 11.6 ms a frame, graphics 6 to 12 ms.
+- Flicker from frame to frame while driving and walking at four of these places: the worst spots are passing cars, leaves and legs; nothing of the roads blinks.
+- Building my shaders for the first time: parts 1.6 s, signs 0.4 s, deck 0.2 s.
+- Clear way over every lane (rays every 2 m, 0.5 to 4.3 m high): 58 places left on 154 km, 51 of them known from before (columns at the rim of a lane on I-280, edges of parting ramps), seven at the new mouths, where the bed is as wide as the opening.
+- Ground beside the edges: of 100 km of edge, 80 m stand open by 3 to 10 cm and 16 m by up to 21 cm. Ground nobody covers: 84 m² in all, the largest spot 1.4 m² (three larger ones lie on the roof of the Stockton Tunnel and under a house over Broadway).
 
 ## Weak
 
 - Between the two Presidio tunnels (north-bound, just after the exit) the outer wall of the southern one is only half as high as in the scan; from behind one can look over it into the vault.
-- Half a square metre of ground is missing beside the western pillar of Stockton's southern portal, and a low concrete wall stands before the first shops there, because the old hillside still lies under them.
+- A low concrete wall stands before the first shops at Stockton's southern portal, because the old hillside still lies under them.
+- Embarcadero and Fourth Street: until the sea gives way (wish 484 to `engine`) water stands in the deep end of both cuts. Fences of the drawn yards cross the Embarcadero cut (wishes 336 and 485).
+- Between the end of a cut and the roadway the rails are missing, because the streets draw rails on roadways only (wish 485). The contact wires still follow the old ground over the cuts.
+- Duboce's and the Embarcadero's cuts are built after the scan and photographs from the air alone; no photograph shows their walls.
+- Where the drawn ground is wrong, ramps and bridges follow it at their ends: 3rd Street at Bayshore (its left edge sinks by 1.1 m, the rails with it) and the ramp to Cesar Chavez Street at (1283, 5804). Both are right again after a bake on ground that is right.
 - The middle of Broadway's western cut is paved; in life young trees stand in it (wish to `plants` follows with the space for them).
-
 - 3rd Street at Mission Creek and 4th Street at the Channel are drawbridges with steel trusses above the road. The decks stand, the trusses do not (wish to `things`).
 - The upper parts of the bridges are bare: no lamps, no signs on their sides, no trolley wires where the streets' own wires leave a gap.
 - Illinois Street over Islais Creek has walks outside its walls; the model has only the roadway and the walls.
@@ -98,11 +120,17 @@ In the page: `recipe.js` opens it, `walls.js` tells what stands at the edges, `g
 - The survey ends at z 11,750 for US-101 and 10,850 for I-280; south of that the roads lie on the bare ground with guessed edges.
 - Columns stand where a rule puts them (spans of the inventory, streets kept free). They are not surveyed one by one, except the high ones the scan saw.
 
+## Not done
+
+- Footbridges (some twenty, most of them at Golden Gateway, in Japantown and over US-101), railway bridges of Caltrain and BART, elevated tracks of BART and Muni, the station at West Portal, the mouths at Fort Mason and of Caltrain's tunnels.
+- Lanes as paths of their own: `life` takes heights from my file and lines from the map.
+- Ribbed walls and red struts of Presidio Parkway, the last ramp signals, drains, chevrons in every gore, roads of Yerba Buena Island.
+
 ## For the film
 
-- Broadway at dusk, low over the street from Powell Street towards the lit hall below the house with the bronze fish-scale frieze, in between the columns, through the yellow bore with the lamp line running along the tiles, out into the cut and under Hyde Street.
+- Broadway at dusk, low over the street from Powell Street towards the lit hall below the house with the dark dragon relief, in between the columns, through the yellow bore with the lamp line running along the tiles, out into the cut and under Hyde Street.
 - Stockton Tunnel on foot height at night: bows of light on yellow, then red, UNION SQUARE behind, CHINATOWN ahead.
-
+- The N line: out of the round mouth of the Sunset Tunnel at Duboce Park, between the red walls and under the banded pipes, up into the trees.
 - I-80 over South of Market at 25 m, past the clock tower, down the ramp at 5th Street.
 - Under the Central Freeway along 13th Street, columns left and right, light through the joint between the decks.
 - The double deck of I-280 along 6th Street and Mission Creek: the lower road between its columns, the towers of downtown in the gaps.

@@ -1,7 +1,7 @@
 import { gMaterial } from '../../engine/materials.js';
 import { SURF, SURF_GLSL, surfaces } from '../surfaces.js';
 import { NAIP, naip, roads } from '../city.js';
-import { MADE } from './shape.js';
+import { MADE, PLASTER } from './shape.js';
 import { YARD, paving } from '../ground/yards.card.js';
 import { INSIDE, eyes } from './inside.js';
 import * as THREE from 'three';
@@ -95,6 +95,8 @@ void main() {
   else if (k == ${MADE.road}) { // the strip of street behind the wall of a cut, in the asphalt of streets.js, as light as the photos show the street there
     vec2 p = vWorld.xz, gx = pX.xz, gy = pY.xz; float m1 = vnoise(p * 0.6 + 3.0), f1 = fbm(p * 0.085), g = max(length(gx), length(gy)), w = max(g, 6.0); Surf m = surf(${SURF.ASPHALT}, p, gx, gy); c = m.col * mix(vec3(1.02, 1.0, 0.96), vec3(0.94, 0.98, 1.04), m1) * (0.92 + 0.62 * (f1 - 0.25)) * (0.93 + 0.14 * m1) * roadView(sat(normalize(uCam - vWorld).y)) * clamp(lum(aerialPhotoG(p, vec2(w, 0.0), vec2(0.0, w))) / 0.17, 0.75, 1.5); rough = m.rough; q.cav = m.cav; tilt = m.n.xy * near * 0.8; }
   else { light = (0.84 + 0.28 * n1) * (1.0 - 0.25 * smoothstep(0.45, 0.8, streak)) * (1.0 - 0.25 * exp(-vUp * 2.0)); if (plain && k == ${MADE.block}) c *= vec3(0.451, 0.371, 0.270) / tone; } // plain: the cast stone of the house over Broadway
+  if (vT.w == ${PLASTER} && (k == ${MADE.hold} || k == ${MADE.cap} || k == ${MADE.block})) { // the cuts and mouths of the Sunset Tunnel: ochre red plaster, darker where it was painted over; block: long sunk panels in a row, u.y from their lower edge
+    c *= vec3(0.500, 0.196, 0.088) / tone * mix(1.0, 0.86, step(0.72, vnoise(floor(u * vec2(0.21, 0.55)) + 3.0))); if (k == ${MADE.block}) { float a = (fract(u.x / 3.66) - 0.5) * 3.66, x = band(a, -1.62, 1.62, wu), y = band(u.y, 0.09, 0.47, wv); light = (0.90 + 0.18 * n1) * (1.0 - 0.13 * x * y - 0.40 * x * band(u.y, 0.415, 0.47, wv) - 0.24 * y * band(a, -1.62, -1.56, wu) + 0.16 * x * band(u.y, 0.09, 0.115, wv)); } }
   c *= light; N = normalize(N + T * tilt.x + B * tilt.y); writeG(c, N, rough, 0.0, 0.0, 0.0, ao * mix(1.0, q.cav, near));
 }`;
 export function partMaterial(engine) { return gMaterial({ vert: VERT, frag: FRAG, uniforms: { ...naip, ...roads, ...paving, ...eyes, ...surfaces(engine) }, side: THREE.DoubleSide, name: 'freeway-parts' }); }
