@@ -10,7 +10,7 @@ import { Lay } from './ground/lay.js';
 import { lotsOf } from './ground/home.js';
 import { panels } from './ground/fences.js';
 import { growing } from './ground/yards.js';
-import { coats } from './ground/outlines.js';
+import { coats, within } from './ground/outlines.js';
 import { boxOf } from './sheets.js';
 import { ponds } from './ponds/list.js';
 import { sink, surfaces } from './ponds/mesh.js';
@@ -18,7 +18,9 @@ import { growReeds, marsh } from './ponds/belts.js';
 
 const plain = o => Object.fromEntries(Object.entries(o.data).map(([k, v]) => [k, v.array]));
 // What lies between the houses of a sheet (yard.bin), and its ground in buckets for asking heights.
-function yards(y, G, box) { const { P, I, K, x0, z0, cell, W, H, first, list } = G; return { yard: y ? { id: y.id, tone: y.tone, hard: y.hard, soft: y.soft } : null, turf: y ? growing(y, box) : null, coats: y ? coats(y, box) : null, fences: y ? panels(y, G, box) : null, lay: { P, I, K, x0, z0, cell, W, H, first, list } }; }
+function yards(y, G, box, softs = []) { const { P, I, K, x0, z0, cell, W, H, first, list } = G; return { yard: y ? { id: y.id, tone: y.tone, hard: y.hard, soft: y.soft } : null, turf: sown(y ? growing(y, box) : null, softs, box), coats: y ? coats(y, box) : null, fences: y ? panels(y, G, box) : null, lay: { P, I, K, x0, z0, cell, W, H, first, list } }; }
+// The same for lawns and beds laid by hand, whatever the map says about the place.
+function sown(turf, softs, [x0, z0, x1, z1]) { const w = x1 - x0, h = z1 - z0; for (const c of softs) for (let z = Math.max(0, Math.floor(c.z0 - z0)); z < Math.min(h, c.z1 - z0); z++) for (let x = Math.max(0, Math.floor(c.x0 - x0)); x < Math.min(w, c.x1 - x0); x++) if ([[0.5, 0.5], [0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]].some(([u, v]) => within(c, x0 + x + u, z0 + z + v))) { turf ??= new Uint8Array(Math.ceil(w * h / 8)); const k = z * w + x; turf[k >> 3] |= 1 << (k & 7); } return turf; }
 let lakes = null; // every lake and pond, once asked for
 const JOBS = {
   plain: items => items,
@@ -39,7 +41,7 @@ const JOBS = {
     return { ...out, start, count, ball, hero, outer, steps };
   },
   // The streets of one sheet of the map, grown from the facts about them, with what lies between the houses (yard.bin), and the ground's triangles in buckets for asking heights.
-  async sheet([it], path, hand) { const box = boxOf(path.split('/')[1]), y = marsh(await fetched(path.replace('ground.bin', 'yard.bin')).then(l => plain(l[0]), () => null), box, await (lakes ??= fetched('ponds.bin').then(ponds, () => []))), { lay, say, ...out } = grow(plain(it), box, hand, y); return { ...out, say, ...yards(y, new Lay(lay.P, lay.I, lay.K, box), box) }; },
+  async sheet([it], path, hand) { const box = boxOf(path.split('/')[1]), y = marsh(await fetched(path.replace('ground.bin', 'yard.bin')).then(l => plain(l[0]), () => null), box, await (lakes ??= fetched('ponds.bin').then(ponds, () => []))), { lay, say, ...out } = grow(plain(it), box, hand, y); return { ...out, say, ...yards(y, new Lay(lay.P, lay.I, lay.K, box), box, out.softs) }; },
   // The same for the detailed sheet, whose ground is there already: only its lots are drawn anew.
   async lots([it], path) { const box = boxOf(path.split('/')[1]), y = { ...plain(it), W: it.W, H: it.H }, { lay, ...out } = lotsOf(await fetched('streets.bin'), y, box); return { ...out, ...yards(y, lay, box) }; },
   // Trees grown beforehand: the numbers and shoots of each, and all their wood in one buffer, three pieces to a tree (near, middle, far).

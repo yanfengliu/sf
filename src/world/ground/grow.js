@@ -204,7 +204,8 @@ export function grow(D, box, hand = null, yard = null) {
 
   const ctx = { laidAt: (x, z) => { const s = made ? made.at(x, z) : -1; return s >= 0 && !made.stacks[s].only && !!made.stacks[s].pave; }, yard, D, O, lay, H, box, ways, cross, curbs, cv, axis, under, surface, beside, onCurb, inside, WL, wref, LL, J, PLACE, dropped, LIP, say };
   flat(ctx); if (yard) lots(yard, ctx); say.flat = Math.round(performance.now() - t0); if (made || stands.length) for (let i = 0; i < lay.K.length; i++) if (lay.K[i] === MADE) lay.K[i] = WALK; else if (lay.K[i] === TOP) lay.K[i] = LOT; /* until here, so that nothing is strewn over a square */ stairs(ctx); say.stairs = Math.round(performance.now() - t0); if (hand) { build(hand, ctx); say.byHand = made ? made.stacks.length : 0; }
-  const out = tiles(O, box); say.ms = Math.round(performance.now() - t0); say.verts = O.n; say.tris = O.i / 3; return { ...out, lay: { P: lay.P, I: lay.I, K: lay.K }, say };
+  const out = tiles(O, box); say.ms = Math.round(performance.now() - t0); say.verts = O.n; say.tris = O.i / 3; const softs = made ? made.areas.filter(a => a.pave?.soft).map(a => ({ id: a.pave.id, rings: [a.ring, ...(a.holes ?? [])], x0: a.box[0], z0: a.box[1], x1: a.box[2], z1: a.box[3] })) : [];
+  return { ...out, softs, lay: { P: lay.P, I: lay.I, K: lay.K }, say };
 }
 
 // The triangles sorted into tiles that are drawn or left out as a whole.

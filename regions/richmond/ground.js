@@ -7,8 +7,8 @@ const lay = P => P.map(([u, v]) => at(u, v)), back = P => P.slice().reverse(), h
 
 // ---- the Cliff House: plaza over the rocks, stair and forecourt at the street, path to the lookout and back up to the sidewalk (axes: cliff-lines.js)
 const SLABS = { stone: 'concrete', colour: '#8b8478', size: [3.4, 3.4], joint: 0.018, vary: 0.22, turn: -25.4 }, CAST = { stone: 'concrete', colour: '#8f897d', size: [2.4, 2.4], joint: 0.012, vary: 0.12, turn: -25.4 }, TAR = { stone: 'concrete', colour: '#625e57', size: 0 }, face = { stone: 'concrete', colour: '#8d8677', size: 0 }, DIRT = { stone: 'soil', colour: '#6d5d43' }, ROCK = { stone: 'soil', colour: '#4f4535' };
-// Kelly's Cove: the map's coastline runs through the beach, and what lies outside it is drawn as asphalt. Here it is sand: dry as in the rest of the city, a damp band, then wet down to the water.
-const SAND = { stone: 'sand', colour: '#a79c88' }, DAMP = { stone: 'sand', colour: '#8c816c' }, WET = { stone: 'sand', colour: '#685e4c', gloss: 0.5 }, TIDE = [[8, 82], [2, 100], [-6, 120], [-15, 141], [-21, 160], [-25, 182], [-30, 206], [-37, 230], [-41, 254], [-45, 278], [-51, 302], [-58, 326], [-67, 350], [-76, 374], [-84, 398], [-92, 422], [-100, 446], [-108, 470]], SEA = [[-190, 470], [-190, 200], [-150, 40], [-90, 20], [-40, 30], [-20, 60]];
+// Kelly's Cove: dry sand at the foot of the wall. Damp and wet sand, foam and water are drawn by the surf (src/world/surf.js).
+const SAND = { stone: 'sand', colour: '#9b9081' };
 const FOOT = [[14, 106], [15, 114], [18, 125], [20, 140], [22, 155], [25, 172], [29, 188], [34, 203], [40, 216], [46, 230], [51, 243], [53, 256], [53, 268], [66, 268], [66.4, 256], [64.2, 243], [59, 230], [53.2, 216], [47.6, 203], [42.6, 188], [38.6, 172], [35.8, 155], [34.2, 140], [31.3, 125], [26.5, 114], [22, 107]];
 const BEACH = [[14, 112, 3.52], [10, 100, 3.7], [22, 106, 3.6], [18, 125, 3.25], [22, 125, 3.16], [28, 125, 3.1], [20, 140, 3.14], [24, 140, 3.17], [30, 140, 3.35], [22, 155, 3.21], [26, 155, 3.32], [32, 155, 3.6], [25, 172, 3.79], [29, 172, 3.96], [35, 172, 3.85], [29, 188, 4.42], [33, 188, 4.52], [39, 188, 4.3], [34, 203, 5.3], [38, 203, 5.47], [44, 203, 5], [40, 216, 5.57], [44, 216, 5.61], [50, 216, 5.3], [46, 230, 5.45], [50, 230, 5.62], [56, 230, 5.5], [51, 243, 5.97], [55, 243, 6.13], [61, 243, 6.2], [53, 256, 5.99], [57, 256, 6.21], [63, 256, 6.8], [53, 268, 5.93], [57, 268, 6.16], [63, 268, 6.9]]; // the city's ground rises to the road here, the real beach is level up to the wall
 // Along the inner side of the road the hill itself comes down to the sidewalk: no wall between them.
@@ -36,8 +36,6 @@ const legion = [
 export default {
   areas: [
     ...legion,
-    { name: 'Kelly’s Cove, damp sand', pave: DAMP, ring: lay([...TIDE.map(([u, v], i) => [u + 4.5 + 1.5 * Math.sin(i * 1.7), v]), ...SEA]) },
-    { name: 'Kelly’s Cove, wet sand', pave: WET, ring: lay([...TIDE, ...SEA]) },
     { name: 'Kelly’s Cove, foot of the sea wall', pave: SAND, edge: SAND, ring: lay(FOOT), y: high(BEACH) },
     { name: 'Sutro Heights, slope above the road', pave: { stone: 'lawn', colour: '#565537' }, ring: [...beside(1.5), [-8092, 2782], [-8100, 2752], [-8116, 2724], [-8130, 2712], [-8148, 2690], [-8165, 2670], [-8180, 2655], [-8190, 2640], [-8205, 2630], [-8215, 2610], [-8228, 2590], [-8236, 2560], [-8238, 2520]] },
     // under the rocks of cliff-rocks.js, a little inside them; first, so that plaza and path lie over their edge

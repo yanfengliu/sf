@@ -3,8 +3,8 @@ import { COMMON, compiled, Pass } from '../engine/common.js';
 
 // Close-range surface detail, computed on the GPU once at load and shared by streets and buildings.
 // Two texture arrays: colour (square-root encoded linear albedo) with height, and normal with roughness and cavity. Every layer tiles.
-export const SURF = { ASPHALT: 0, CONCRETE: 1, SLAB: 2, CLAY: 3, SOIL: 4, GRASS: 5, STUCCO: 6, PAINTED: 7, GRAVEL: 8, MULCH: 9, TRACK: 10 };
-export const SURF_SIZE = [1.1, 1.6, 1.3, 0.9, 1.4, 1.5, 1.3, 1.2, 1.2, 1.3, 1.4]; // metres covered by one tile
+export const SURF = { ASPHALT: 0, CONCRETE: 1, SLAB: 2, CLAY: 3, SOIL: 4, GRASS: 5, STUCCO: 6, PAINTED: 7, GRAVEL: 8, MULCH: 9, TRACK: 10, SAND: 11 };
+export const SURF_SIZE = [1.1, 1.6, 1.3, 0.9, 1.4, 1.5, 1.3, 1.2, 1.2, 1.3, 1.4, 3.2]; // metres covered by one tile
 const N = SURF_SIZE.length, SIZE = 1024;
 
 const NOISE = /* glsl */`
@@ -59,6 +59,15 @@ float surface(vec2 u, out vec3 col, out float rough, out float cav) {
     vec4 a = cells(u + 0.13, 132.0, 1.0), b = cells(u + 0.21, 262.0, 1.0); float sa = smoothstep(0.06, 0.22, a.y - a.x + (g - 0.5) * 0.16) * step(0.30, a.w), sb = smoothstep(0.08, 0.30, b.y - b.x) * (1.0 - sa) * step(0.25, b.w), t = mix(b.z, a.z, step(0.01, sa));
     vec3 st = mix(vec3(0.270, 0.240, 0.198), vec3(0.560, 0.518, 0.440), t); if (a.w > 0.90) st = mix(st, vec3(0.78, 0.75, 0.69), sa * 0.8); else if (a.w < 0.42) st = mix(st, vec3(0.155, 0.138, 0.128), sa * 0.75);
     col = vec3(0.385, 0.352, 0.296) * (0.72 + 0.56 * g); col = mix(col, st, max(sa, sb * 0.75) * 0.78) * (0.84 + 0.32 * m) * (1.0 - 0.80 * nick) * vec3(0.985, 1.0, 1.045); h = g * 0.0004 + sa * 0.0009 + sb * 0.0005 - nick * 0.0024; rough = 0.90; cav = (0.86 + 0.14 * sa) * (1.0 - 0.6 * nick);
+#elif LAYER == 11 // dry sand that many feet have crossed: hollow beside hollow with a soft crest between them, here and there a print that is still sharp; ripples of the wind where nobody walked
+    float g = pn(u * 512.0, 512.0), g2 = pn(u * 256.0 + 9.0, 256.0), m = pf(u, 4.0, 4), lo = 0.0, calm = smoothstep(0.55, 0.68, pf(u + 0.7, 3.0, 2)); vec2 b = u + (vec2(pn(u * 6.0, 6.0), pn(u * 6.0 + 3.0, 6.0)) - 0.5) * 0.10 + (vec2(pn(u * 17.0, 17.0), pn(u * 17.0 + 3.0, 17.0)) - 0.5) * 0.02, v2 = u + (vec2(pn(u * 13.0, 13.0), pn(u * 13.0 + 5.0, 13.0)) - 0.5) * 0.045 + (vec2(pn(u * 40.0, 40.0), pn(u * 40.0 + 5.0, 40.0)) - 0.5) * 0.010; float rp = fract(b.x * 38.0); rp = rp < 0.68 ? rp / 0.68 : (1.0 - rp) / 0.32;
+    float c1 = cells(v2, 11.0, 1.0).x, c2 = cells(v2 + 0.37, 18.0, 1.0).x, tread = min(c1 * c1, 0.62) * 0.074 + min(c2 * c2, 0.62) * 0.030; lo = (1.0 - calm) * smoothstep(0.45, 0.05, c1) * 0.7;
+    h = (pf(u + 0.3, 3.0, 4) - 0.5) * 0.045 + (pf(u + 0.1, 24.0, 2) - 0.5) * 0.006 + (1.0 - 0.94 * calm) * tread + calm * 0.0050 * rp * rp;
+    for (int k = 0; k < 3; k++) { float n = 8.0 + float(k); vec2 q = u * n, i = floor(q), f = fract(q); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = vec2(x, y), w = wrap(i + c, n) + float(k) * 71.0, r = hash22(w), t = hash22(w + 33.1), v = hash22(w + 57.7); float keep = smoothstep(-0.07, 0.07, mix(0.36, 0.14, calm) - v.x); if (keep <= 0.0) continue; // wind fills the prints at the edge of a calm place bit by bit
+      vec2 d = (f - c - r) / n * 3.2; float an = 1.5708 + (t.x - 0.5) * (t.y < 0.6 ? 1.6 : 6.2832) + (v.y < 0.5 ? 3.1416 : 0.0), age = sqrt(fract(t.y * 7.3)) * 0.85, size = 0.82 + 0.30 * fract(v.y * 9.1); d = mat2(cos(an), -sin(an), sin(an), cos(an)) * d / size; d += (vec2(pn(u * 43.0, 43.0), pn(u * 43.0 + 5.0, 43.0)) - 0.5) * 0.05 * (0.3 + age);
+      float a = d.x / 0.135, wide = 0.047 + 0.012 * smoothstep(-0.1, 0.6, a) - 0.010 * exp(-14.0 * (a + 0.12) * (a + 0.12)) + 0.012 * age, e = length(vec2(a, d.y / wide)), in_ = keep * smoothstep(1.05 + 0.35 * age, 0.95 - 0.70 * age, e), rim = keep * exp(-(e - 1.38) * (e - 1.38) / 0.07), deep = mix(0.032, 0.020, age) * (0.7 + 0.6 * r.x) * (1.0 + 0.25 * smoothstep(0.2, 0.9, abs(a)));
+      h = mix(h, h * 0.35 + 0.010, in_) - deep * in_ + deep * 0.34 * rim; lo = max(lo * (1.0 - 0.6 * rim), in_ * (1.0 - 0.5 * age)); } }
+    vec4 s = cells(u, 210.0, 1.0), t = cells(v2 + 0.4, 160.0, 1.0); col = vec3(0.5) * (0.88 + 0.20 * m) * (0.84 + 0.22 * g + 0.10 * g2) * (1.0 - 0.17 * lo); col = mix(col, vec3(0.84, 0.82, 0.78), smoothstep(0.28, 0.12, s.x + (g - 0.5) * 0.12) * step(0.990, s.z)); col = mix(col, vec3(0.16, 0.13, 0.10), smoothstep(0.10 + 0.20 * t.w, 0.04, t.x + (g - 0.5) * 0.16) * step(0.986, t.z)); h += g * 0.0007 + g2 * 0.0005; rough = 0.95; cav = 1.0 - 0.36 * lo;
 #else // bark mulch with fallen leaves and twigs: split chips with straight sides and broken ends, lying over one another
     float g = pn(u * 420.0, 420.0), m = pf(u, 13.0, 4), top = 0.08 + 0.10 * m; vec3 c = vec3(0.050, 0.034, 0.023) * (0.35 + 0.6 * m + 0.5 * g); h = 0.002 * m + 0.0008 * g;
     for (int k = 0; k < 7; k++) { float n = k == 0 ? 97.0 : k == 1 ? 73.0 : k == 2 ? 55.0 : k == 3 ? 41.0 : k == 4 ? 31.0 : k == 5 ? 21.0 : 12.0, fill = k < 2 ? 0.80 : k < 5 ? 0.62 : k == 5 ? 0.30 : 0.34; vec2 q = u * n, i = floor(q), f = fract(q);
