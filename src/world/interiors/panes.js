@@ -24,10 +24,10 @@ export function glassOf(list, slot) {
 }
 
 const VERT = /* glsl */`precision highp float; precision highp sampler2D; ${HUNG}
-in vec3 position; in vec4 aN, aUv, aSd; in vec2 aRoom; uniform mat4 projectionMatrix, viewMatrix; uniform sampler2D tRoom; out vec3 vW; flat out vec3 vN; out vec4 vUv; flat out vec4 vS; flat out int vRoom; flat out float vFade;
-void main() { vRoom = int(aRoom.x + 0.5); vec3 p = position, was = p, n = normalize(aN.xyz); if (aSd.w > 0.5) hung(int(aSd.w + 0.5), p, was, n); vW = p; vN = n; vUv = aUv / 512.0; vS = aSd; vFade = texelFetch(tRoom, ivec2(${T.STATE}, vRoom), 0)[int(aSd.z + 0.5)]; gl_Position = vFade > 0.002 ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0); }`;
+in vec3 position; in vec4 aN, aUv, aSd; in vec2 aRoom; uniform mat4 projectionMatrix, viewMatrix; uniform sampler2D tRoom; out vec3 vW; flat out vec3 vN; out vec4 vUv; flat out vec4 vS; flat out int vRoom; flat out float vFade; flat out vec4 vOut; // the way out of the house, and how far the leaf this glass sits in has turned into the hall
+void main() { vRoom = int(aRoom.x + 0.5); vec3 p = position, was = p, n = normalize(aN.xyz), n0 = n; if (aSd.w > 0.5) hung(int(aSd.w + 0.5), p, was, n); vOut = vec4(n0, clamp(-dot(hungBy, n0.xz), 0.0, 1.0)); vW = p; vN = n; vUv = aUv / 512.0; vS = aSd; vFade = texelFetch(tRoom, ivec2(${T.STATE}, vRoom), 0)[int(aSd.z + 0.5)]; gl_Position = vFade > 0.002 ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0); }`;
 const HEAD = /* glsl */`
-in vec3 vW; flat in vec3 vN; in vec4 vUv; flat in vec4 vS; flat in int vRoom; flat in float vFade; out vec4 o;
+in vec3 vW; flat in vec3 vN; in vec4 vUv; flat in vec4 vS; flat in int vRoom; flat in float vFade; flat in vec4 vOut; out vec4 o;
 float bnd(float x, float a, float b, float w) { w = max(w, 1e-5); return sat((min(x + 0.5 * w, b) - max(x - 0.5 * w, a)) / w); }
 float ln(float x, float at, float w, float px) { return bnd(x, at - w * 0.5, at + w * 0.5, px); }
 // Share of the pixel that is frame or bar and not glass: the same numbers as bars() on the painted panes, and as the sashes in solids.js.
@@ -48,9 +48,9 @@ void main() {
   float seed = vS.x / 255.0, du = dustOf(p, h, seed, px, vnoise(p * vec2(17.0, 1.3) + seed * 40.0)); vec2 w = leanOf(p, seed); vec3 N = normalize(vN + T * w.x + B * w.y); const float rough = 0.035; const bool leaf = false; const float f0 = 0.075;
   float vis = 1.0; vec3 bounce = vec3(0.0), E = vec3(0.0); vec4 canyon = vec4(0.0);
   @AMBIENT@
-  float nl = dot(N, L), nv = sat(dot(N, V)); vec3 R = reflect(dir, N); R.y = max(R.y, -0.98); @STRENGTH@ vec4 rf = mirror(wp, N, R, 170.0, ns);
+  float nl = dot(N, L), nv = sat(dot(N, V)); vec3 R = reflect(dir, N); R.y = max(R.y, -0.98); @STRENGTH@ sp *= mix(1.0, smoothstep(-0.05, 0.35, dot(R, vOut.xyz)), vOut.w); /* in the hall it mirrors the street only where the ray leaves through the doorway */ vec4 rf = mirror(wp, N, R, 170.0, ns);
   vec3 q = normalize(vec3(R.x, abs(R.y) * 0.85 + 0.02, R.z)), er = textureLod(tEnv, vec2(atan(q.z, q.x) / (2.0 * PI), asin(clamp(q.y, -1.0, 1.0)) / PI + 0.5), rough * 7.0).rgb; er = mix(er, (uGroundCol * 1.1) * (uSunCol * max(L.y, 0.0) * 0.6 + uSH[0] * 0.886) / PI, sat(0.5 - R.y * 2.2) * 0.85) * mix(vis, 1.0, 0.15);
-  float opp = canyon.w > 0.0 ? smoothstep(canyon.w * 1.25 + 0.02, canyon.w * 0.55, max(R.y, 0.0) / max(length(R.xz), 1e-3)) : 0.0; er = mix(er, canyon.rgb, opp * 0.85); vec3 c = mix(er, rf.rgb, rf.a) * sp + du * 0.9 * (skyIrr(vN) * vis + bounce);
+  float opp = canyon.w > 0.0 ? smoothstep(canyon.w * 1.25 + 0.02, canyon.w * 0.55, max(R.y, 0.0) / max(length(R.xz), 1e-3)) : 0.0; er = mix(er, canyon.rgb, opp * 0.85); vec3 c = mix(er, rf.rgb, rf.a) * sp + du * 0.9 * (1.0 - 0.8 * vOut.w) * (skyIrr(vN) * vis + bounce);
   if (nl > 0.0 && L.y > -0.01) { float sh = sunShadow(wp, vN, L, ns); if (sh > 0.0) c += du * uSunCol * sh * nl / PI + min(uSunCol * sh * ggx(N, V, L, rough) * (f0 + (1.0 - f0) * pow(1.0 - sat(dot(V, normalize(V + L))), 5.0)), vec3(400.0)); }
   vec3 ins, tr; aerial(uCam, dir, dist, ins, tr); o = vec4(max(c, vec3(0.0)) * tr * glass, mix(1.0, 0.92 * (1.0 - sp), glass)); }`;
 const INSIDE = HEAD + GAIN + INDOORS + /* glsl */`

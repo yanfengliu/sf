@@ -3,12 +3,12 @@
 // An open door lets light through: its line in the table of lights (light.js) grows with the gap.
 const MOST = 32, OPENS = 0.62, SHUTS = 1.0, WIDE = 1.46; // leaves that can stand turned at a time; seconds; the angle of a door that is wide open
 export const hinges = { uHung: { value: new Float32Array(MOST * 12) }, uHungs: { value: 0 } };
-// uHung, three for each leaf: its hinge in plan, how far it is turned now and one frame ago | from the hinge to its free edge in plan, as drawn, foot and head | its mark. p, was: a corner now and one frame ago, as drawn; n: its normal.
-export const HUNG = /* glsl */`uniform highp vec4 uHung[${MOST * 3}]; uniform int uHungs;
+// uHung, three for each leaf: its hinge in plan, how far it is turned now and one frame ago | from the hinge to its free edge in plan, as drawn, foot and head | its mark. p, was: a corner now and one frame ago, as drawn; n: its normal. hungBy: how far the free edge has moved, in widths of the leaf.
+export const HUNG = /* glsl */`uniform highp vec4 uHung[${MOST * 3}]; uniform int uHungs; vec2 hungBy = vec2(0.0);
 vec2 about(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(v.x * c - v.y * s, v.x * s + v.y * c); }
 void hung(int mark, inout vec3 p, inout vec3 was, inout vec3 n) {
   for (int i = 0; i < uHungs; i++) { if (int(uHung[3 * i + 2].x + 0.5) != mark) continue; vec4 A = uHung[3 * i], B = uHung[3 * i + 1]; vec2 d = p.xz - A.xy; float w = length(B.xy), s = dot(d, B.xy) / w, e = (d.x * B.y - d.y * B.x) / w;
-    if (s > -0.2 && s < w + 0.2 && abs(e) < 0.4 && p.y > B.z - 0.3 && p.y < B.w + 0.3) { p.xz = A.xy + about(d, A.z); was.xz = A.xy + about(d, A.w); n.xz = about(n.xz, A.z); return; } }
+    if (s > -0.2 && s < w + 0.2 && abs(e) < 0.4 && p.y > B.z - 0.3 && p.y < B.w + 0.3) { p.xz = A.xy + about(d, A.z); was.xz = A.xy + about(d, A.w); n.xz = about(n.xz, A.z); hungBy = (about(B.xy, A.z) - B.xy) / w; return; } }
 }
 `;
 const smooth = v => v * v * (3 - 2 * v);

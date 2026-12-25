@@ -1,8 +1,8 @@
 // Is there a hole in a room? From where people stand and all along the stairs rays go out in every direction; each has to meet the front of some surface of the rooms or leave through a window or a street door. Where it meets nothing one looks into black.
-//   node tools/bake/interiors/holes.mjs [step] [offset]      or   ids 3,17      --list 40   places by house and room
+//   node tools/bake/interiors/holes.mjs [step] [offset]      or   ids 3,17      --list 40   places by house and room      --lod 1 or 2   the same for a coarser level of detail
 import path from 'node:path'; import { isMainThread } from 'node:worker_threads'; import { fileURLToPath } from 'node:url';
 import { overAll, records, facts } from './pool.mjs'; import { openings } from '../../../src/world/buildings/openings.js'; import { layout } from '../../../src/world/interiors/inside.js'; import { cell, place } from '../../../src/world/interiors/cell.js'; import { box, holds } from '../../../src/world/interiors/shape.js'; import { M } from '../../../src/world/interiors/looks.js';
-const known = facts(), all = records(), RAYS = 420, EYE = 1.6;
+const known = facts(), all = records(), RAYS = 420, EYE = 1.6, LOD = +(process.env.LOD ?? 0);
 
 // Boxes in boxes over a list of triangles, T: 9 numbers each.
 export class Tree {
@@ -44,7 +44,7 @@ export class Tree {
 
 export function holesOf(L) {
   const { P, W } = L, r = P.r, bare = { ...L, F: { ...L.F, pieces: L.F.pieces.filter(p => p.kind === 'bayseat') } }, parts = []; let n = 0;
-  for (const z of P.zones) { const c = cell(bare, z.id, 0); if (!c) continue; const real = c.index.filter((_, i) => c.aCol[c.index[i - i % 3] * 4 + 3] !== M.SHUT), t = new Float64Array(real.length * 3); /* without the covers that dissolve as soon as the next room is there */ real.forEach((v, i) => { for (let k = 0; k < 3; k++) t[i * 3 + k] = c.position[v * 3 + k]; }); parts.push(t); n += t.length; }
+  for (const z of P.zones) { const c = cell(bare, z.id, LOD); if (!c) continue; const real = c.index.filter((_, i) => c.aCol[c.index[i - i % 3] * 4 + 3] !== M.SHUT), t = new Float64Array(real.length * 3); /* without the covers that dissolve as soon as the next room is there */ real.forEach((v, i) => { for (let k = 0; k < 3; k++) t[i * 3 + k] = c.position[v * 3 + k]; }); parts.push(t); n += t.length; }
   if (!n) return { eyes: 0, rays: 0, holes: [] }; const T = new Float64Array(n); n = 0; for (const t of parts) { T.set(t, n); n += t.length; } const tree = new Tree(T), world = (x, y, z) => { const p = place(P, x, z); return [p[0], r.y + y, p[1]]; };
   // Windows, street doors and garage doors as upright rectangles.
   const outs = []; for (const z of P.zones) { const w = W.get(z.id); if (!w) continue; for (const s of w.segs) for (const q of [...s.wins, ...s.doors.filter(d => d.garage || d.door && d.door.b < 0)]) { const a = world(s.a[0] + s.t[0] * (q.s0 - 40), 0, s.a[1] + s.t[1] * (q.s0 - 40)), b = world(s.a[0] + s.t[0] * (q.s1 + 40), 0, s.a[1] + s.t[1] * (q.s1 + 40)); outs.push([a[0], a[2], b[0], b[2], r.y + z.y + Math.max(0, q.sill ?? 0) / 1000 - 0.3, r.y + z.y + (q.top ?? z.h * 1000) / 1000 + 0.3]); } }
@@ -68,7 +68,7 @@ export function each(r) {
 }
 
 if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const A = process.argv.slice(2), at = A.indexOf('--list'), most = at < 0 ? 0 : +A.splice(at, 2)[1], ids = A[0] === 'ids' ? A[1].split(',').map(Number) : all.map((_, i) => i).filter(i => i % +(A[0] ?? 1) === +(A[1] ?? 0)), t = performance.now(), R = (await overAll(fileURLToPath(import.meta.url), {}, ids)).filter(Boolean), bad = R.filter(q => q.error), ok = R.filter(q => !q.error), hit = ok.filter(q => q.n).sort((a, b) => b.n - a.n), S = f => ok.reduce((s, q) => s + f(q), 0), ms = ok.map(q => q.ms).sort((a, b) => a - b);
+  const A = process.argv.slice(2), lo = A.indexOf('--lod'); if (lo >= 0) process.env.LOD = A.splice(lo, 2)[1]; const at = A.indexOf('--list'), most = at < 0 ? 0 : +A.splice(at, 2)[1], ids = A[0] === 'ids' ? A[1].split(',').map(Number) : all.map((_, i) => i).filter(i => i % +(A[0] ?? 1) === +(A[1] ?? 0)), t = performance.now(), R = (await overAll(fileURLToPath(import.meta.url), {}, ids)).filter(Boolean), bad = R.filter(q => q.error), ok = R.filter(q => !q.error), hit = ok.filter(q => q.n).sort((a, b) => b.n - a.n), S = f => ok.reduce((s, q) => s + f(q), 0), ms = ok.map(q => q.ms).sort((a, b) => a - b);
   console.log(`${ok.length} houses in ${((performance.now() - t) / 1000).toFixed(0)} s, ${S(q => q.eyes)} places, ${S(q => q.rays)} rays, into black ${S(q => q.n)} (${(100 * S(q => q.n) / Math.max(1, S(q => q.rays))).toFixed(3)} %) in ${hit.length} houses; time per house: middle ${ms[ms.length >> 1]?.toFixed(0)} ms, longest ${ms.at(-1)?.toFixed(0)}`); for (const q of bad.slice(0, 5)) console.log('! ' + q.error);
   for (const q of hit.slice(0, most)) console.log(q.k, q.n, 'of', q.rays, '|', q.by.sort((a, b) => b[1] - a[1]).slice(0, 4).map(b => `${b[0]} x${b[1]} from ${b[2].join(' ')} to ${b[3].join(' ')}`).join(' | '));
 }
