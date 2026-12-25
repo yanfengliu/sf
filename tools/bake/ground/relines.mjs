@@ -1,5 +1,5 @@
 // After amend.mjs has changed what some square metres of a sheet are, the lines have to follow: curbs along a roadway that is none, lot lines behind a sidewalk that is none, new edges along banks and cut-off ground.
-//   relines(lines, { v, what, W, H, x0, z0 }, bare)   -> { lines, kept, turned, gone, drawn, bridged }      Where a side street's mouth was closed, the curb runs on straight past it; v gets sidewalk behind that curb.
+//   relines(lines, { v, what, hand, W, H, x0, z0 }, bare)   -> { lines, kept, turned, gone, drawn, bridged }      Where a side street's mouth was closed, the curb runs on straight past it; v gets sidewalk behind that curb.
 // lines: { k: LINE, p: [[x, z], …], back? } with the block on the right of the way. v: PLACE of every square metre now, what: before. bare(x, z): has the road there no curbs?
 import { LINE, PLACE } from '../../../src/world/ground/facts.js';
 import { dist, resample } from '../lib.mjs';
@@ -17,7 +17,7 @@ function kindOf(right, left, was) {
   return null;
 }
 
-export function relines(lines, { v, what, W, H, x0, z0 }, bare = () => false) {
+export function relines(lines, { v, what, hand, W, H, x0, z0 }, bare = () => false) {
   const at = (m, x, z) => { const i = Math.floor(x - x0), k = Math.floor(z - z0); return i < 0 || k < 0 || i >= W || k >= H ? 255 : m[k * W + i]; }, near = new Uint8Array(W * H), out = [], say = { kept: 0, turned: 0, gone: 0, drawn: 0 };
   for (let o = 0; o < W * H; o++) if (v[o] !== what[o]) { const i = o % W, k = (o - i) / W; for (let b = Math.max(0, k - 2); b <= Math.min(H - 1, k + 2); b++) for (let a = Math.max(0, i - 2); a <= Math.min(W - 1, i + 2); a++) near[b * W + a] = 1; }
   // ---- the old lines, step by step
@@ -36,7 +36,7 @@ export function relines(lines, { v, what, W, H, x0, z0 }, bare = () => false) {
   const lined = (x, z, r) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) for (const q of has.get((Math.floor(x / 4) + a) * 100003 + Math.floor(z / 4) + b) ?? []) if (Math.hypot(q[0] - x, q[1] - z) < r) return true; return false; };
   const draw = (want, kind) => { for (const p of borders(v, W, H, want, o => v[o] === ROAD, x0, z0)) { const q = soft(p); let run = []; const flush = () => { let l = 0; for (let i = 1; i < run.length; i++) l += dist(run[i - 1], run[i]); if (l > 2.5) { out.push({ k: kind, p: run, fresh: true }); say.drawn += l; } run = []; }; for (const c of q) { if (at(near, ...c) !== 1 || lined(...c, 1.7)) flush(); else run.push(c); } flush(); } };
   draw(o => v[o] === LOT && !bare(x0 + o % W + 0.5, z0 + Math.floor(o / W) + 0.5), LINE.PARK); draw(o => v[o] === LOT && bare(x0 + o % W + 0.5, z0 + Math.floor(o / W) + 0.5), LINE.VERGE); draw(o => v[o] === WALK, LINE.CURB); draw(o => v[o] === ISLE, LINE.ISLAND);
-  say.bridged = bridge(out, { v, at, W, H, x0, z0 });
+  say.bridged = bridge(out, { v, at, hand, W, H, x0, z0 });
   return { lines: out, ...say };
 }
 // How much of a line belongs to a street corner at its beginning, and which way the line runs behind it. S: places every half metre, from the end inwards. -> [length to cut off, place there, direction towards the end], or null
@@ -50,11 +50,11 @@ export function curve(a, b) {
   const p = [], m = Math.max(2, Math.round(g / 1.5)); for (let i = 0; i <= m; i++) { const t = i / m, t2 = t * t, t3 = t2 * t, h = [2 * t3 - 3 * t2 + 1, t3 - 2 * t2 + t, -2 * t3 + 3 * t2, t3 - t2], k = g * 0.9; p.push([0, 1].map(c => h[0] * a[1][c] + h[1] * a[2][c] * k + h[2] * b[1][c] - h[3] * b[2][c] * k)); } return p;
 }
 // A mouth that was closed leaves the two corners of the side street and, between them, a border as ragged as the raster. The curb of the main street comes in at one end and goes on at the other: both corners go, and one even curve joins them.
-function bridge(lines, { v, at, W, H, x0, z0 }) {
+function bridge(lines, { v, at, hand, W, H, x0, z0 }) {
   const length = p => { let l = 0; for (let i = 1; i < p.length; i++) l += dist(p[i - 1], p[i]); return l; }, curbs = lines.filter(l => l.k === LINE.CURB && !l.fresh && l.p.length > 1); let n = 0; const gone = new Set();
   const cut = (p, end) => { const q = end ? p.slice().reverse() : p, L = length(q), m = Math.min(16, L - 0.5); return m < 6 ? null : corner(resample(piece(q, 0, m + 0.01), 0.5)); };
   for (const f of lines.filter(l => l.fresh && (l.k === LINE.CURB || l.k === LINE.PARK || l.k === LINE.VERGE))) {
-    if (length(f.p) > 45) continue; const [s, e] = [f.p[0], f.p.at(-1)], pick = (q, end) => { let b = null, bd = 4; for (const l of curbs) if (!gone.has(l)) { const d = dist(end ? l.p.at(-1) : l.p[0], q); if (d < bd) { bd = d; b = l; } } return b; }, A = pick(s, true), B = pick(e, false); if (!A || !B || A === B && length(A.p) < 30) continue;
+    if (length(f.p) > 45 || hand && f.p.filter(q => at(hand, ...q) === 1).length > 3) continue; const [s, e] = [f.p[0], f.p.at(-1)], pick = (q, end) => { let b = null, bd = 4; for (const l of curbs) if (!gone.has(l)) { const d = dist(end ? l.p.at(-1) : l.p[0], q); if (d < bd) { bd = d; b = l; } } return b; }, A = pick(s, true), B = pick(e, false); if (!A || !B || A === B && length(A.p) < 30) continue;
     const a = cut(A.p, true), b = cut(B.p, false), p = a && b && curve(a, b); if (!p) continue;
     if (f.p.some(q => { let best = 1e9; for (const c of p) best = Math.min(best, dist(c, q)); return best > 5; })) continue;
     // no roadway behind it, and none of the closed ground in front of it

@@ -49,10 +49,10 @@ export function sort({ nat, kind, big, crown, L, warm, leaf, index, refl, tidy, 
   // Dry grass is lighter than the photo says, which sees the shade between the blades as well (the blades we draw throw that shade themselves).
   // Tones: grass in three (dry, half dry, green), scrub in two, everything else in one. Its brightness from spot to spot goes on in mul.
   const groups = new Map();
-  for (let o = 0; o < N; o++) { if (!wild(o)) continue; const k = kind[o], dry = g[o] < 0.10 ? 0 : g[o] < 0.21 ? 1 : 2, t = nat[o] * 100 + (k === WILD.GRASS ? 80 + dry : k === WILD.SCRUB ? 90 + (g[o] < 0.52 ? 0 : 1) : k === WILD.EARTH && h[o] < 0.11 ? 70 : k); let q = groups.get(t); if (!q) groups.set(t, q = { k, dry, dune: nat[o] === 2, list: [] }); q.list.push(o); }
+  for (let o = 0; o < N; o++) { if (!wild(o)) continue; const k = kind[o], dry = g[o] < 0.10 ? 0 : g[o] < 0.21 ? 1 : 2, t = nat[o] * 100 + (k === WILD.GRASS ? 80 + dry : k === WILD.SCRUB ? 90 + (g[o] < 0.52 ? 0 : 1) : k === WILD.EARTH && h[o] < 0.11 ? 70 : k); let q = groups.get(t); if (!q) groups.set(t, q = { k, dry, dune: nat[o] === 2, bank: nat[o] === 3, list: [] }); q.list.push(o); }
   const mid = (list, v) => { const a = new Float32Array(Math.ceil(list.length / 3)); for (let i = 0, j = 0; i < list.length; i += 3) a[j++] = v[list[i]]; a.sort(); return a[a.length >> 1]; };
   return [...groups.values()].map(q => {
-    const y = refl(mid(q.list, l)), w = mid(q.list, h), G = (1 + mid(q.list, f)) / 3, straw = q.k === WILD.GRASS ? [0.80, 0.68, 0.42][q.dry] : q.k === WILD.SCRUB ? 0.12 : 0;
+    const y = refl(mid(q.list, l)), w = Math.max(mid(q.list, h), q.bank && q.k === WILD.EARTH ? 0.17 : -1) /* the soil of a bank between houses is brown: grey is the shade in the photo */, G = (1 + mid(q.list, f)) / 3, straw = q.k === WILD.GRASS ? [0.80, 0.68, 0.42][q.dry] : q.k === WILD.SCRUB ? 0.12 : 0;
     let c = [(1 - G + w) / 2, G, (1 - G - w) / 2].map((e, i) => e * (1 - straw) + STRAW[i] / 2.42 * straw); const s = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; c = c.map(e => e / s * y);
     if (q.k === WILD.SCRUB) { const up = Math.max(1.4, 0.044 / y); c = c.map(e => e * up / 1.4); }
     if (q.dune && (q.k === WILD.GRASS || q.k === WILD.SCRUB)) { const up = Math.max(1, 0.095 / y); c = c.map((e, i) => (e * up + ICE[i]) / 2); }

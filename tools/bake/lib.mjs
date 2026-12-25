@@ -17,6 +17,7 @@ export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const smoothstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+// m: metres the point must lie inside; negative lets it lie that far outside.
 export const inBox = (b, x, z, m = 0) => x > b[0] + m && z > b[1] + m && x < b[2] - m && z < b[3] - m;
 
 export function length(p) { let l = 0; for (let i = 1; i < p.length; i++) l += dist(p[i - 1], p[i]); return l; }
