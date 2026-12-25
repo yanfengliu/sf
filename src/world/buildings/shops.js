@@ -1,6 +1,6 @@
 // Who has a shop where, how the ground floor is divided among them, and what each front looks like. Pure rules without geometry: near houses (front.js), far houses (../town/), rooms (openings.js) and Node all ask here and get the same answer.
 // Real shops come from public/world/shops.bin (tools/bake/shops.mjs); where a house with shops has none on record, plain trades stand in.
-import { clamp, rng } from './geo.js'; import { TRADES, tradeOf } from './trades.js';
+import { clamp, rng } from './geo.js'; import { TRADES, tradeOf } from './trades.js'; import { cutOff, lineOf } from './levels.js';
 
 // The table of the bake -> for each house number its shops: { e: wall, s: metres along it, trade, name, han, no, street }.
 export function openShops(items) {
@@ -19,12 +19,12 @@ const mixed = s => (Math.imul(s ^ 0x5bd1e995, 0x9E3779B1) >>> 0) / 4294967296, h
 // Height of a ground floor with shops, span: from the ground to the roof. 0: the house has one floor only and the shop fills it.
 export function shopFloor(r, st, span) { const one = span < 6.3 || r.fl === 1 && span < 9; if (one) return 0; const old = st.year < 1945, want = trading(r) === LOBBY ? st.gh : Math.max(r.o2?.gh ?? 0, (old ? 3.75 : 3.6) + 0.75 * mixed(r.seed)); return Math.min(want, span * 0.62); }
 
-// Street corners that point outwards, with shops on at least one of the two sides: [{ a, b, own }], b follows a along the outline. A corner belongs to one shop only, own is the side it stands on:
+// Street corners that point outwards, with shops on at least one of the two sides: [{ a, b, own, cut }], b follows a along the outline, cut: the wall that cuts the corner off, where the corner shop has its door. A corner belongs to one shop only, own is the side it stands on:
 // where both sides sell, the one whose known shop is nearer to the corner (within 7 m), else the one that comes first in faces. The other side shows a window of that shop.
 export function corners(r, faces) {
   const n = r.ring.length, P = i => r.ring[i % n], gap = i => Math.hypot(P(i + 1)[0] - P(i)[0], P(i + 1)[1] - P(i)[1]), way = f => { const p = P(f.i), q = P(f.i + f.m), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; }, out = [];
   const claim = (f, end) => Math.min(7, ...f.shops.map(q => { if (q.e === undefined) return 2; const k = (q.e - f.i + n) % n; let d = end ? gap(q.e) - q.s : q.s; for (let j = end ? k + 1 : 0; j < (end ? f.m : k); j++) d += gap(f.i + j); return d; }));
-  faces.forEach((a, i) => faces.forEach((b, j) => { if (i === j || !(a.sells || b.sells) || b.i !== (a.i + a.m) % n) return; const p = way(a), q = way(b); if (p[1] * q[0] - p[0] * q[1] > -0.35) return; const x = a.sells ? claim(a, 1) : 99, y = b.sells ? claim(b, 0) : 99; out.push({ a, b, own: x < y - 0.5 ? a : y < x - 0.5 ? b : i < j ? a : b }); })); return out;
+  faces.forEach((a, i) => faces.forEach((b, j) => { if (i === j || !(a.sells || b.sells) || b.i !== (a.i + a.m) % n) return; const p = way(a), q = way(b); if (p[1] * q[0] - p[0] * q[1] > -0.35) return; const x = a.sells ? claim(a, 1) : 99, y = b.sells ? claim(b, 0) : 99; const free = (f, w) => f.m > 1 && cutOff(r.ring, w) && gap(w) > 1.45 && lineOf(r, f).segs.some(x => x.k === 'side' && (f.i + x.q) % n === w), last = (a.i + a.m - 1) % n, cut = free(a, last) ? last : free(b, b.i) ? b.i : undefined; out.push({ a, b, own: x < y - 0.5 ? a : y < x - 0.5 ? b : i < j ? a : b, ...(cut !== undefined ? { cut } : {}) }); })); return out;
 }
 // The order in which the sides have to be built, so that the owner of a corner stands before the other side asks for its shop.
 export function inOrder(faces, meets) { const l = [...faces]; for (let k = 0; k < 4; k++) for (const { a, b, own } of meets) { const x = l.indexOf(own), y = l.indexOf(own === a ? b : a); if (x > y) { l.splice(x, 1); l.splice(y, 0, own); } } return l; }

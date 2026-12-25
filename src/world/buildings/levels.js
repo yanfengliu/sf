@@ -46,11 +46,14 @@ export function stepsOf(r, roof = roofOf(r)) {
   }); return out;
 }
 
+// Is wall i the cut-off corner of a house: short, and the outline turns outwards at both of its ends?
+export function cutOff(ring, i) { const n = ring.length, D = k => { const a = ring[((k % n) + n) % n], b = ring[(((k + 1) % n) + n) % n], l = len(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, l]; }, p = D(i - 1), c = D(i), q = D(i + 1), turn = (a, b) => a[0] * b[1] - a[1] * b[0]; return c[2] <= 3.4 && p[2] > c[2] * 0.8 && q[2] > c[2] * 0.8 && turn(p, c) > 0.3 && turn(c, q) > 0.3; }
+
 // The street sides of a plan, each a run of m walls from wall i on, L metres long. e: { k: 'f' for a wall on the street, st: which street } per wall. The bake of the shops counts with the same sides.
 export function sidesOf(ring, e) {
   const n = ring.length, P = i => ring[((i % n) + n) % n], runs = []; { let i0 = 0; while (i0 < n && e[i0].k === 'f' && e[(i0 + n - 1) % n].k === 'f' && e[(i0 + n - 1) % n].st === e[i0].st) i0++; if (i0 === n) i0 = 0; for (let k = 0; k < n;) { const i = (i0 + k) % n, w = e[i]; if (w.k !== 'f') { k++; continue; } let m = 1; while (k + m < n && e[(i + m) % n].k === 'f' && e[(i + m) % n].st === w.st) m++; runs.push({ i, m, st: w.st }); k += m; } }
   // A long wrap-around run on one street name is split where it turns a corner.
-  const faces = []; for (const w of runs) { let s = 0; const dir = q => Math.atan2(P(w.i + q + 1)[1] - P(w.i + q)[1], P(w.i + q + 1)[0] - P(w.i + q)[0]); for (let q = 1; q <= w.m; q++) { if (q === w.m) { faces.push({ ...w, i: (w.i + s) % n, m: w.m - s }); break; } const a = len(P(w.i + q), P(w.i + q + 1)), prev = len(P(w.i + q - 1), P(w.i + q)); if (a > 3.2 && (prev > 3.2 || q - s > 2)) { let L0 = 0, d0 = 0; for (let z = s; z < q; z++) { const l = len(P(w.i + z), P(w.i + z + 1)); if (l > L0) { L0 = l; d0 = dir(z); } } const t = Math.abs(Math.sin(dir(q) - d0)); if (t > 0.8 && L0 > 3.2) { faces.push({ ...w, i: (w.i + s) % n, m: q - s }); s = q; } } } }
+  const faces = []; for (const w of runs) { let s = 0; const dir = q => Math.atan2(P(w.i + q + 1)[1] - P(w.i + q)[1], P(w.i + q + 1)[0] - P(w.i + q)[0]); for (let q = 1; q <= w.m; q++) { if (q === w.m) { faces.push({ ...w, i: (w.i + s) % n, m: w.m - s }); break; } const a = len(P(w.i + q), P(w.i + q + 1)), prev = len(P(w.i + q - 1), P(w.i + q)); if (a > 3.2 && (prev > 3.2 || q - s > 2 || q - s === 2 && cutOff(ring, w.i + q - 1))) { let L0 = 0, d0 = 0; for (let z = s; z < q; z++) { const l = len(P(w.i + z), P(w.i + z + 1)); if (l > L0) { L0 = l; d0 = dir(z); } } const t = Math.abs(Math.sin(dir(q) - d0)); if (t > 0.8 && L0 > 3.2) { faces.push({ ...w, i: (w.i + s) % n, m: q - s }); s = q; } } } }
   for (const f of faces) { f.L = 0; for (let q = 0; q < f.m; q++) f.L += len(P(f.i + q), P(f.i + q + 1)); } return faces;
 }
 
