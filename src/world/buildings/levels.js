@@ -88,7 +88,7 @@ export function sidesOf(ring, e) {
 
 // The same sides, the one with the address first; f.gar: its garages, f.sells: does it have shop windows (known shops, or without any the main side; an office lobby looks on every street).
 export function facesOf(r) {
-  const n = r.ring.length, faces = sidesOf(r.ring, r.e), on = (f, q) => ((q.e - f.i + n) % n) < f.m; for (const f of faces) { f.gar = (r.gar || []).filter(q => on(f, q)); f.shops = r.shops ? r.shops.filter(q => on(f, q)) : []; f.score = f.gar.length * 3 + (f.st && r.st && f.st.startsWith(r.st) ? 4 : 0) + (r.e[f.i].d < 6 ? 1 : 0) + Math.min(f.L, 12) * 0.05 - (f.L < 3 ? 6 : 0) + f.shops.length * 4; } faces.sort((a, b) => b.score - a.score);
+  const n = r.ring.length, faces = sidesOf(r.ring, r.e), on = (f, q) => ((q.e - f.i + n) % n) < f.m; for (const f of faces) { f.gar = (r.gar || []).filter(q => on(f, q)); f.shops = r.shops ? r.shops.filter(q => on(f, q)) : []; f.score = f.gar.length * 3 + (f.st && r.st && f.st.startsWith(r.st) ? 4.5 : f.st ? 0.5 : 0) + /* a wall without a street's name may look at a slope or a yard */ (r.e[f.i].d < 6 ? 1 : 0) + Math.min(f.L, 12) * 0.05 - (f.L < 3 ? 6 : 0) + f.shops.length * 4; } faces.sort((a, b) => b.score - a.score);
   const t = trading(r); faces.forEach((f, i) => { if (r.shops) f.shops.push(...r.shops.filter(q => q.e === undefined && (q.side ?? 0) === i)); }); const any = faces.some(f => f.shops.length); faces.forEach((f, i) => { f.sells = t === LOBBY ? f.L > 4 : !!t && (any ? f.shops.length > 0 : i === 0); }); return faces;
 }
 

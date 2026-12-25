@@ -15,16 +15,17 @@ Every house of San Francisco is grown from a few facts (outline, height, year, u
 | 57 kinds of houses with their proportions, windows, bays, colours | `src/world/buildings/types.js` |
 | what this one of its kind looks like | `style.js` |
 | roofs, light wells, floor levels, street sides, bays | `levels.js`, `src/world/town/roof.js` |
-| walls, bays, cornices, doors | `house.js`, `parts.js`, `fronts.js` (stairs, porticos, crests, spandrels) |
+| walls, bays, cornices, doors | `house.js`, `parts.js`, `fronts.js` (stairs, porticos, crests, spandrels, balconies and belts of towers) |
+| strips of tiles, gables and hips over the fronts of the builder rows | `rooflines.js` |
 | a tower on its base, with an outline and axes of its own | `towers.js` |
-| how the 135 best known tall buildings are dressed | `skyline.js` |
+| how the best known tall buildings are dressed (141 lines) | `skyline.js` |
 | what stands behind and on the roof: stairs, decks, porches, escapes, uneven windows, terraces, solar panels | `rears.js` |
 | front doors, gates and shop doors that open | `doors.js` (which leaves a house has), `swing.js` (their motion), `parted.js` |
 | shops: who is behind which glass, and how the front looks | `shops.js` (rules), `trades.js` (what a trade sells and is called), `front.js` (geometry) |
 | lettering | `type/` |
 | surfaces, painted rooms, notices, tiles, neon | `material.js` |
 | what burns at night, in real units | `lights.js` |
-| houses built by hand | `block.js`, `hyde.js`, `ladies.js`, `kavanaugh.js`, `health.js`, with the tools of `kit.js` and `carpentry.js`, and `regions/*/` |
+| houses built by hand | `block.js`, `hyde.js`, `ladies.js`, `kavanaugh.js`, `health.js`, `pagodas.js`, with the tools of `kit.js` and `carpentry.js`, and `regions/*/` |
 | what somebody knows about a house | `known.js` (kind, colours, front), `tools/bake/houses/outlines.mjs` (corners the survey drew wrong) |
 | far away: a wall is four numbers, windows and shops are drawn by the shader | `src/world/town/massing.js`, `town/material.js` |
 
@@ -35,6 +36,10 @@ Level 0 reaches to 62 m, level 1 to 170 m, level 2 to 560 m, then the far versio
 `types.js` holds 57 kinds, from the Italianate of 1870 to the glass towers of 2020, each with the shares of its variants. Which house is which decides `tools/bake/houses/kinds.mjs` from facts only: year, floors, width of the front, homes, use, class of the assessor, the material the city's survey names, whether neighbours touch, and the quarter. The builder rows of the Sunset are found as rows: the same builder's year, width and height side by side. The variant (gable or false front, bay left or right, arched or square, which crest) comes from the seed, which comes from the place, so a new bake does not change a house. Neighbours that would come out alike are pushed apart, except where one builder really built them alike.
 
 The shares inside a kind are estimates from photographs, not counts.
+
+**Rooflines of the builder rows.** Hardly any house of the Sunset shows the street its flat roof, and no two neighbours have the same outline. `st.roofs = { strip, gable }` says what a front wears: a strip of tiles or slates that climbs over the parapet (`over: 'all' | 'half'`), a gable or a hip over the half with the living room. `split` in `types.js` gives a front one wide living-room window and one narrow opening beside it, `juliet` a tall door behind a small iron railing, `pairs` makes the two flats over a garage that builders put up by the hundred after 1936 (two wide windows a floor, the half over the garage a step forward). The detailed house, its light version and the far version all ask `roofsOf` in `rooflines.js`.
+
+**What a record carries beyond outline, height and roof:** `type` (kind), `yard` (depth of the front yard in metres) and `fall` (how much higher the ground lies at its end than at the door), `mood` (which set of colours), `wall` (colour of the front as the aerials saw it, in Lab, not RGB), `rd` (the second tone of the roof and its share), `wells` (light wells, for the far version), `shops` and `strings` (lanterns), `towers` and `tall` (how high the whole building is). Every wall `e[i]` has its sort `k`: `f` on a street, `o` open, `a` beside a house nearby (`tight` within 3 m), `p` against a neighbour (`nb` how high he is), and `g`, the line of the ground along it.
 
 ## Houses somebody knows
 
@@ -73,9 +78,9 @@ Above 60 m a building is seen from half the city, and everybody who lives here k
 
 **How the looks were learned.** From free photographs, never by copying a picture. For five of them the camera was found by fitting known corners to the map (Coit Tower looking south, Tank Hill, Potrero Hill, over the bay from the east, Montgomery Street at Green): with that, a building in the picture can be named without guessing, and our page can look through the same lens. Storeys were counted against the city's inventory of tall buildings: 101 California 47 of 48, 333 Market 33 of 33, 575 Market 40 of 40, 44 Montgomery 42 of 43, 50 Fremont 42 of 43.
 
-**The words of a look:** `wall`, `mat`, `w`, `h`, `gap`, `sill`, `fh` (window, space between two, storey) · `P`, `pw`, `pd` (uprights: distance, width, depth), `over: 1` when they stand before one continuous strip of glass · `dark` (panels between two storeys) · `blind` (metres of bare wall under the roof) · `brace` (crossed braces) · `glazed` (a skin of glass, then `wall` is the colour of the glass) · `sash`, `base`, `side`, `balcony`.
+**The words of a look:** `wall`, `mat`, `w`, `h`, `gap`, `sill`, `fh` (window, space between two, storey) · `P`, `pw`, `pd` (uprights: distance, width, depth), `over: 1` when they stand before one continuous strip of glass · `dark` (panels between two storeys) · `blind` (metres of bare wall under the roof) · `brace` (crossed braces) · `glazed` (a skin of glass, then `wall` is the colour of the glass) · `sash`, `base`, `side`, `balcony` · on skins of glass `fins` (uprights of metal), `edge: 1` (a light line at every storey), `belts: n` (a broad one every n storeys) · `decks: [P, w]` (balconies above each other in columns, w wide, every P metres).
 
-**Tops** that a grid of levels cannot hold are words of the same line, in metres over the foot of the building: `hat` (a steep roof with or without a spire: 505 Montgomery, 580 California, Hunter-Dulin), `lid` (what the scan saw above this height is only masts) and `needles` (the two masts of 345 California). `topped` puts them into the roof before a record gets it, so near, far, shadow and collision all have them. `ends` are solid piers at both ends of the highest body, higher than its roof. `flat` is for the one tower whose outline the scan got wrong: at the Hilton on Portsmouth Square the beam went through the glass and came back from the ribs between, so the outline was a comb of teeth 2 to 4 m deep; `combed` (`bodies.mjs`) lays a straight wall through them. Ten more towers have such combs, but regular ones that may be real bays, so they stay as the scan has them.
+**Tops** that a grid of levels cannot hold are words of the same line, in metres over the foot of the building: `hat` (a steep roof with or without a spire: 505 Montgomery, 580 California, Hunter-Dulin), `lid` (what the scan saw above this height is only masts) `needles` (slender pyramids), `masts` (round the two of 345 California: `[x, z, [[half width, up to] …]]`, each step thinner than the one below) and `slot` (an open cut between two masts, down to this height). `topped` puts them into the roof before a record gets it, so near, far, shadow and collision all have them. `ends` are solid piers at both ends of the highest body, higher than its roof. `flat` is for the one tower whose outline the scan got wrong: at the Hilton on Portsmouth Square the beam went through the glass and came back from the ribs between, so the outline was a comb of teeth 2 to 4 m deep; `combed` (`bodies.mjs`) lays a straight wall through them. Ten more towers have such combs, but regular ones that may be real bays, so they stay as the scan has them.
 
 **All round.** The side and rear walls of ordinary houses have fewer and wider spaced windows than the front. A listed building and every skin of glass has its front on all sides (`st.round`, bit 26 of word 15 in `massing.js`).
 
@@ -84,6 +89,10 @@ Above 60 m a building is seen from half the city, and everybody who lives here k
 **Dressed all round.** Towers and glass houses wear their front on every side, also above the steps in their own outline (`allRound` in `house.js`). Other houses keep the sparse windows of a rear wall there.
 
 **One building, two outlines.** The survey cuts some towers in two and gives the smaller part to the outline next door. `HALVES` at the end of `skyline.js` dresses it like the larger one. With `aloft` only what stands on the roof wears that dress, and the old banking hall below stays what it is (One Sansome Street, Four Seasons).
+
+**How dark is glass?** Measured against the sky beside it, on the same spots of a photograph and of our page looking through the same lens: the shaded side of a glass tower gives back a quarter of the sky, a third at most. Ours gave back 40 to 60 % more and looked like painted slabs. The colours in the table are set so that the shares agree. The sun then needs something to light, which is what fins, storey lines, belts and slabs are for. And what a front mirrors is not one even sky: `sheen()` in `lights.js` makes it lighter and darker in large patches (clouds) and darker near the ground (the houses opposite), the same near and far.
+
+**Higher than 128 m.** Surface coordinates are stored in 16 bits with a step of 1/256 m, so they end at 128 m. Every corner above that got the same number, the texture lost its scale, and the upper walls of all towers broke up into sparkling dots. Now a piece beyond 128 m, up or along, begins anew at a multiple of 65.28 m (24 level joints of 2.72 m, so the joints run through): `near` and `wall` in `geo.js`.
 
 The towers at Transamerica, Salesforce, 555 California, Embarcadero Center and some others are built by hand in `src/world/assets/landmarks/towers.js` and belong to the lead session.
 
@@ -107,7 +116,7 @@ The towers at Transamerica, Salesforce, 555 California, Embarcadero Center and s
 
 **Shapes.** `roofs.mjs` fits level and pitched pieces to the laser scan of 2023 for 165,769 houses. `wells.mjs` finds light wells and open corners in the same scan: 27,426 shafts, each with the depth the scan saw; a reading that only a glass front threw back (a mirror image below the ground) is left out. `first.mjs` brings kinds, tones and wells to the 1,947 hand-surveyed houses around Lombard.
 
-**Paint and stuff.** Boards, shingles and brick have a paint of their own: old brick that was painted shows its joints but no red (`SURF.PAINTED`), shingles may be laid in two paints, poured concrete shows either a level joint every 2.7 m or the grid of its formwork. Net curtains have folds, twigs and leaves are cut out of flat pieces.
+**Paint and stuff.** Boards, shingles and brick have a paint of their own: old brick that was painted shows its joints but no red (`SURF.PAINTED`), shingles may be laid in two paints, poured concrete shows either a level joint every 2.7 m or the grid of its formwork. No two houses are equally old: `worn` gives each its own share of pale and dark runs and of streaks under its ledges, from none to three times the usual, without changing its colour as a whole. Net curtains have folds, twigs and leaves are cut out of flat pieces.
 
 **Backs.** Bushes and fences hide decks and stairs from the scan, so `rears.js` goes by rule: which kind of house has what behind it, where it fits (it must stand outside, reach a floor, and leave the house next door alone). Of the houses with a free wall behind them, wooden flats of three floors get the switchback stair with landings most often, single houses a deck, some an enclosed porch, brick blocks an iron escape. The windows at the back are uneven as they are in reality: kitchen, bath, bedroom, each in its column. All levels ask the same function, so the far version shows the stair in the same place.
 
@@ -143,6 +152,8 @@ The last log of `city.mjs` should name about 165,800 roofs of the scan, 402 towe
 `tools/bake/shops.mjs` puts 12,354 shops into 7,907 houses. It takes the open map first (name, trade, position), then the city's list of kitchens and its register of businesses for houses the map says nothing about, finds the house by position or address, the wall by the nearest street side, and the place along the wall in metres. Owners' names are never used. The table holds only name, trade, place and a few bits; the front is grown from them.
 
 Rules (`shops.js`): the front is divided among the shops by the usual width of their trade, a door to the floors above keeps its place at one end, a corner belongs to one shop only, which looks into both streets: the known one nearest to it, else the one on the main side (`corners` in `shops.js`; the house builds the side of the owner first). Material, frame, base, transom, recess, awning, sign, blade sign, goods on the sidewalk and typeface follow from trade, decade of the house and quarter: Chinatown gets tall signs with characters, box awnings and crates of vegetables, North Beach green, white and red cloth and gilded letters, the Mission bright boards and folding gates, Union Street painted wood and slim letters. Well-known places have their real colours in `CHAINS`, without their logos.
+
+**Behind the glass** (`shopAt` in `material.js`): the room is a box as wide as the front, and a ray finds its back wall, its furniture and the row of goods right behind the pane. What that is follows from `room` of the trade: up to four boards of goods above each other, dolls in clothes, a ledge with cakes, tables, a menu over a counter, machines, mirrors, pictures. What stands within a metre of the pane has the sun on it, whatever is deeper fades: without that every shop looks closed by day. Upright blinds have strips of 11 cm like the real ones `interiors` hangs there.
 
 ## Shops by hand
 
@@ -192,7 +203,9 @@ y.upright(F, '書店', s, y1, size);                                            
 
 ## Chinatown
 
-`china.js` makes the parts, all of them at three levels: eaves of glazed tiles with rafters and turned-up corners, scrolled and tiered brackets, painted iron balconies with fret, cross or picket railings, round columns, silk lanterns and strings of them. `chinatown(st, r)` at its end decides which ordinary house wears what: it asks for the street (Grant Avenue, Waverly Place, Stockton Street, near Grant, elsewhere), then draws an eave, balconies, a tiled roof over the shops, painted walls and lanterns with the chances in `CHANCE`, in one of eight sets of colours. Of the 602 houses of the quarter 136 wear at least one of the parts, on Grant Avenue 42 of 92. A string of lanterns hangs over Grant Avenue every nine or ten metres from Bush Street to Broadway, 44 in all, none over a crossing; `tools/bake/shops.mjs` finds the walls they hang from and stores both ends as the third item of `shops.bin`, the record of the house has them as `r.strings`.
+`china.js` makes the parts, all of them at three levels: eaves of glazed tiles with rafters and turned-up corners, scrolled and tiered brackets, painted iron balconies with fret, cross or picket railings, round columns, silk lanterns and strings of them. `chinatown(st, r)` at its end decides which ordinary house wears what: it asks for the street (Grant Avenue, Waverly Place, Stockton Street, near Grant, elsewhere), then draws an eave, balconies, a tiled roof over the shops, painted walls and lanterns with the chances in `CHANCE`, in one of eight sets of colours. Of the 602 houses of the quarter 144 wear at least one of the parts, on Grant Avenue 46 of 92. Over the shops are rooms and clubs with curtains, no offices with ceiling lights. A string of lanterns hangs over Grant Avenue every nine or ten metres from Bush Street to Broadway, 44 in all, none over a crossing; `tools/bake/shops.mjs` finds the walls they hang from and stores both ends as the third item of `shops.bin`, the record of the house has them as `r.strings`.
+
+**The corners with pagoda roofs** everybody knows the street by are built by hand in `pagodas.js`: the former bank at Sacramento Street, Sing Fat and Sing Chong on both sides of Grant at California Street, the brick house at Pine Street. Heights and plans of their towers come from the scan, windows, brackets and lettering from photographs. No free picture shows Sing Chong: its towers stand where the scan has them, the rest follows its twin across the street, by the same architects. The version for more than 560 m gets their tiers from `stack` in `known.js`. Three of these outlines were wrong in the survey and are set right in `outlines.mjs` (`MOVE`: a corner put elsewhere).
 
 For houses built with `kit.js` (heights in metres above the sea, colours as hex, every word of `o` in `china.js`):
 
@@ -210,6 +223,8 @@ y.lampion([u, h, v], { r: 0.34 });  y.lampions(y.over(F, 3, h, 0.1), y.over(F, 3
 
 `import { openings } from 'src/world/buildings/openings.js'` runs the generator and returns every window, door, garage and shop front as it was drawn, hand-made houses included, in 2 ms a house. One entry: `{ kind, a, b, n, y0, y1, w, cover, seed, … }` in the axes of the record, a → b with the inside of the house on the left, `n` outward, a and b where glass or leaf stand. The whole list of words is at the top of that file. `levelsOf(r, styleOf(r))` in `levels.js` gives the floor levels.
 
+Windows of one room (side by side, less than 0.9 m apart, or round one bay) share `seed`, `cover` and lamp, so a living room never has one lit and one dark pane; offices built after the war keep a lamp for every window. `loft: 1` marks windows of dormers, stair houses and sheds, which stand above the roof line on purpose.
+
 Near houses are drawn in five parts: the house, and the glass of its four sides. `sf.town.panes(i, k, away)` (house number `i`, side `k`) and `sf.homes.panes(i, k, away)` for the detailed ones dissolve the glass of a side in 0.4 s or bring it back; glass that is away throws no shadow, and stays away when the house changes its level. The glass of every pane that can go has a line in `openings`.
 
 **Doors that open** (`swing.js`). Every street door of a house swings on its hinge, iron gates in front of it and pairs of shop doors too. The leaf stays part of the house: whatever is drawn inside `g.moves(() => …, leaf)` gets a mark (a negative shade byte, whose lowest bit says which of two leaves), and the vertex shader turns marked corners that lie in a door standing open. So a shut door costs nothing, an open one eight numbers a leaf, and its shadow turns with it at every level of detail.
@@ -226,18 +241,20 @@ A door knows its house (`home` or `town`) and `no`, its number in `openings(reco
 
 ## Light at night
 
-`lights.js` uses real numbers: one candela per square metre is 0.00017 in the unit of the engine, where a white wall in the noon sun is 5.7. White walls in a lit room would be 80, in a shop 95 (darker towards the back), a lit sign is 150, a silk lantern 48, neon 800 and a bare bulb 4,000. Which windows are lit depends on the hour and the house: 36 % in the evening, 8 % at midnight, 26 % before dawn; shops 92 %, 36 %, 55 %. Far away, windows that share a pixel are joined in groups with the same mean and scatter, so the city twinkles at every distance and never gets brighter or darker. All of this waits for `uNight`, which the engine sets.
+`lights.js` uses real numbers: one candela per square metre is 0.00017 in the unit of the engine, where a white wall in the noon sun is 5.7. White walls in a lit room are 80, in an office 75, in a shop 52 (darker towards the back, the goods in the window brighter), a lit sign is 150, a silk lantern 48, neon 800 and a bare bulb 4,000. Which windows are lit depends on the hour and the house: 36 % in the evening, 8 % at midnight, 26 % before dawn; shops 92 %, 36 %, 55 %. Far away, windows that share a pixel are joined in groups with the same mean and scatter, so the city twinkles at every distance and never gets brighter or darker. All of this waits for `uNight`, which the engine sets.
 
 ## Checked
 
-On 24 December 2026, with the state of this commit:
+On 24 and 25 December 2026, with the state of this commit:
 
-- **Every house built.** All 166,228 at levels 1 and 2 and in the far version, 68,192 of them at level 0 (five of twelve parts of the city), the 1,891 surveyed ones at all levels: no error. Triangles a house, middle of the city to its edge: level 0 6,200 to 1,900, level 1 2,500 to 870, level 2 550 to 230, far 56 to 28.
+- **Every house built.** All 166,228 at level 2 and in the far version, about nine tenths of them at level 1 and more than half at level 0, the 1,891 surveyed ones at all levels: no error. Triangles a house, middle of the city to its edge: level 0 6,200 to 1,900, level 1 2,500 to 870, level 2 550 to 230, far 56 to 28.
 - **Openings.** 618,202 windows, doors, garages and fronts of 6,366 houses against the glass that is really drawn: 44 panes without a line, all in three houses; the glass of closed back porches (5,372 panes) is left out on purpose. 16 houses have no door.
 - **Changes of level.** The same view with all distances stretched: 1.36 of 255 in the Sunset, 0.11 % of the pixels by more than 20. Near and farthest version side by side at 40 m, where every difference shows: same outlines, floors, colours; walls of boards were 8 % too bright from afar and are not any more.
 - **The skyline beside photographs.** Through the fitted cameras from Coit Tower, over the bay, from Potrero Hill and Tank Hill: outlines, heights, colours and window patterns agree building by building. Glass towers measured on the same spots of both pictures from Potrero Hill, after our darker sky is allowed for: brightness within a fifth (most within 3 %, 500 Folsom 19 % brighter), saturation 21 to 38 % against 20 to 42 %. Still dressed by kind and year only: 415 Natoma, 75 Hawthorne, 211 and 221 Main, 180 Sansome, 555 and 601 Montgomery, 30 Otis, the new blocks of Mission Rock and Treasure Island.
 - **Near beside far, by numbers.** Colour, kind of surface and share of the sun read straight from the layers of the picture, the same patch in the near and in the far version. Mean colour differs by 2 to 5 % downtown and by 2 to 3 % among wooden houses; it was up to 12 %. Three causes: far windows were too dark (behind near ones hang nets, blinds and drapes, 0.16 on average with a third of the sun), piers and deep reveals did not hide the glass when one looked along a wall, and near concrete had a yellow tint because its texture is not grey.
-- **Building the wall shader.** 1.5 to 1.7 s whole, 0.5 s light, where the first version took 6.7 s on the same clock. Limit: 2.5 s.
+- **A picky critic, twice.** First a helper who got nothing but our pictures beside photographs. Its three worst points, all repaired: Chinatown without its pagoda corners, rows of the Sunset without rooflines, far towers as blank slabs. Then the same pairs once more, by the session itself: speckled walls above 128 m, flat fronts on Grant Avenue, half-empty shop windows with no sun on the goods, office ceilings over Chinese shops, blinds without strips, paint that looked equally new everywhere, five entrances on a slope instead of the street. What it liked from the start: the Painted Ladies, the Pyramid, the places of the towers, the grain of the city from Twin Peaks.
+- **Doors and the ground.** Of 2,893 street doors around Russian Hill the ground lies more than 5 cm above the sill at 8, more than 12 cm at 6, more than half a metre at 2; it was 41 at 5 cm. Of 313 garages 1, 0 and 0.
+- **Building the wall shader.** 1.7 to 2.2 s whole, 0.5 to 0.8 s light, where the first version took 6.7 s on the same clock. Limit: 2.5 s.
 - **Roofs against the aerials of 2022.** Twelve steps of brightness from 5 to 99 %: drawn 0.11 0.22 0.30 0.46 0.61 0.74 against measured 0.11 0.21 0.34 0.49 0.62 0.76.
 
 - **Corners.** Cornices of two street sides that meet at a corner at the same height are one moulding with a mitre since 24 December; before, a square was missing at every street corner.
@@ -253,12 +270,21 @@ On 24 December 2026, with the state of this commit:
 - The colour of a street front is measured for 20,462 houses. The rest follow the shares of their kind.
 - Some bungalows (Westwood Park) read as flat boxes where the scan fit a level roof better than a hipped one.
 - A few surveyed houses (records 136, 138, 147) need two to three times the triangles they should.
-- Rooms behind shop windows are painted, bright and rather plain at night.
+- From far away the rooms behind shop windows are painted and rather plain; near the eye `interiors` puts real ones there.
+- Around Columbus Avenue thirteen houses built by hand show the room of the last shop of their front behind every pane (wish 555 to `region:north-beach`: 122 of 861 panes and doors).
+- 340 Fremont has the same white wall on every side; in reality its western half is dark glass. A tower has one look, not one for each side.
+- 345 California lacks the glass bridges in its open slot.
+- The second critic pass was not made with fresh eyes.
+- Seven towers rise less than a metre over their base: 11849, 18068, 24107, 41513, 43670, 46513, 158364.
+- Three doors of the first area have the ground more than 40 cm above their sill: 1265 (105, 85) and 1167 (399, 305), whose walls look at a slope and not at a street, and 2 (587, 361). In the city 1,773 of the 12,296 houses without a wall on a street have their entrance in a wall along which the ground falls more than a metre, though 1,119 of them have a level one: `back` in `levels.js` takes the longest. Changing it moves doors that `life` has baked.
 
 ## For the film
 
 - **Downtown from Coit Tower (1210, -105), at the height of its gallery, looking south:** the Pyramid between Bank of America, the masts of 345 California and the roofs of 505 Montgomery and 580 California, street by street as in reality.
 - **Between two Golden Gateway towers at One Maritime Plaza (1850, 470), 40 m up:** the crossed braces run over the dark glass while the sky slides along in it.
+- **Downtown at night from the south (1500, 2100), 220 m up, looking at (1800, 1300):** lit storeys in the dark glass of the new towers, the old stone ones with single windows.
+- **The bank at Grant and Sacramento (1191, 898), eye level, looking up; then the brick corner at Pine (1212, 1093):** red pagoda roofs with turned-up corners against the towers.
+- **A row in the Sunset (-6519, 4913), eye level, two in the afternoon:** gables, strips of red tiles, arched entrances, no two alike.
 - **The Painted Ladies from Alamo Square (-1199, 2833), eye level, half past three in the afternoon:** the seven gables in a row against the towers of downtown; then closer (-1172, 2806) along the balconies with their fretwork.
 - **722 Steiner from the corner (-1163, 2783), night:** through the big panes of the porch at the white panels under the hanging lamp, the dark door behind them, garlands and scales above.
 - **Backs near Duboce Park from above the yards (-994, 3536), looking south, 16 m up:** a redwood stair winds down a brick-red house, fences and brick paths below, the hills behind.
