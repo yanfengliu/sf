@@ -147,7 +147,7 @@ function rails(y, D) {
 // Freeways, ramps and the cuts of the streetcars are drawn by a system of their own: no fence runs across their lanes, only below the high ones.
 let DECKS = null;
 function clearOfRoads(runs, D, box) {
-  DECKS ??= new Decks(); const h = D.h.array, W2 = D.h.row, X0 = box[0] - 10, Z0 = box[1] - 10, ground = (x, z) => h[Math.max(0, Math.min(h.length - 1, Math.floor((z - Z0) / 2) * W2 + Math.floor((x - X0) / 2)))], out = [];
+  DECKS ??= new Decks(); const h = D.h.array, W2 = Math.round((box[2] - box[0]) / 2) + 10 /* a height every two metres, from 10 m outside the sheet on */, X0 = box[0] - 10, Z0 = box[1] - 10, ground = (x, z) => h[Math.max(0, Math.min(h.length - 1, Math.floor((z - Z0) / 2) * W2 + Math.floor((x - X0) / 2)))], out = [];
   for (const r of runs) { const L = dist(r.a, r.b), n = Math.max(1, Math.ceil(L / 0.8)), P = t => [r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t], hit = Array.from({ length: n + 1 }, (_, k) => { const p = P(k / n); return DECKS.car(p[0], p[1], 0, 0, ground(...p)) !== null; }); if (!hit.includes(true)) { out.push(r); continue; }
     for (let k = 0; k <= n;) { if (hit[k]) { k++; continue; } let e = k; while (e < n && !hit[e + 1]) e++; if (e > k) out.push({ ...r, a: P(k / n), b: P(e / n) }); k = e + 1; } }
   return out;
