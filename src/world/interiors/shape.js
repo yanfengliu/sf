@@ -31,6 +31,9 @@ export const join = shapes => sew(shapes.flatMap(edgesOf)); // of shapes that to
 // What is left of a shape when others that lie in it are taken out; slivers from rounding on slanted walls are dropped.
 export const rest = (loops, others) => { const all = sew([...edgesOf(loops), ...others.flatMap(o => edgesOf(o).map(([a, b, c, d]) => [c, d, a, b]))]); return parts(all.filter(p => Math.abs(area([p])) > 0.004)).filter(p => area(p) > 0.02); };
 
+// The same for one shape that lies in the other, with every sliver kept.
+export const peel = (loops, p) => sew([...edgesOf(loops), ...edgesOf(p).map(([a, b, c, d]) => [c, d, a, b])]);
+
 // The part of a shape on one side of the line x = c (axis 0) or z = c (axis 1): side -1 below c, 1 above.
 export function cut(loops, axis, c, side) { let hit = false; const out = []; for (const p of loops) { const r = half(p, axis, c, side); if (r !== p) hit = true; if (r.length > 2) out.push(r); } return hit ? sew(edgesOf(out)) : loops; }
 // One loop cut along such a line; what runs to and fro on the line drops out when the edges are sewn.

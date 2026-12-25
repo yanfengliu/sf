@@ -5,15 +5,23 @@ import { planOf } from './plan.js';
 import { nameRooms } from './rooms.js';
 import { roomsOf } from './walls.js';
 import { furnish } from './furnish.js';
-import { area, box, holds } from './shape.js';
+import { area, box, holds, within } from './shape.js';
 import { STEP, ceiling } from './lids.js';
 
 // Everything that belongs to one house, in the millimetres of its plan. The geometry is built from this.
 export function layout(r, ops = openings(r), known = null) { const P = lower(nameRooms(planOf(r, ops, known))), W = roomsOf(P), F = furnish(P, W); return { P, W, F }; }
 
 // Rooms under a low part of the roof. Where more than half of a room lies under one flat roof, its whole ceiling goes under it, as far as its windows allow; everywhere else the ceiling follows the roof (lids.js).
+// Where the floor above lies deeper than its storey - the steps behind a street door, or a whole lobby at the height of the street - the ceiling below goes down with it.
+function sunk(P) {
+  if (P.S.traced) return; for (const q of P.zones ?? []) { if (/well|void|lift|stair/.test(q.use) || !q.loops.length) continue; const up = P.at.get(q.k), low = q.step?.up > 0 ? q.step.sill : q.y; if (up.y - low < 0.06) continue; const l = P.S.levels.filter(l => l.k < q.k).at(-1); if (!l || l.y + l.h < low - 0.2) continue;
+    const s = q.step?.up > 0 ? q.step : null, h = (low - 0.2 - l.y) * 1000, bits = []; if (!s) bits.push([q.loops, [0, 0, h]]); else { const c = v => (s.side ? s.at - s.side * v : s.at + v), R = s.rect, to = v => (s.side ? (s.side > 0 ? [Math.max(R[0], c(v[1])), R[1], Math.min(R[2], c(v[0])), R[3]] : [Math.max(R[0], c(v[0])), R[1], Math.min(R[2], c(v[1])), R[3]]) : [R[0], Math.max(R[1], c(v[0])), R[2], Math.min(R[3], c(v[1]))]), k = s.up * 1000 / (s.len - s.land); bits.push([within(q.loops, to([-1e4, s.land])), [0, 0, h]], [within(q.loops, to([s.land, 1e5])), s.side ? [-s.side * k, 0, h + s.side * k * c(s.land)] : [0, k, h - k * c(s.land)]]); } // level under the landing, then the slope of the steps
+    for (const [loops, plane] of bits) { const xs = [...new Set(loops.flat().map(v => v[0]))].sort((a, b) => a - b); for (let i = 0; i + 1 < xs.length; i++) for (const p of within(loops, [xs[i], -1e9, xs[i + 1], 1e9])) if (area([p]) > 0.005 && Math.max(...p.map(v => plane[0] * v[0] + plane[1] * v[1] + plane[2])) > 1200) (l.over ??= []).push({ loop: wider(p, xs[i], xs[i + 1]), h: Infinity, p: plane }); } }
+}
+// A strip with two upright sides, a hand's breadth bigger all round: it has to cover the walls beneath it, too.
+const wider = (p, x0, x1) => p.map(([x, z]) => { const same = p.filter(v => v[0] === x).map(v => v[1]), lo = Math.min(...same), hi = Math.max(...same); return [x === x0 ? x - 100 : x === x1 ? x + 100 : x, lo === hi ? z : z === lo ? z - 100 : z === hi ? z + 100 : z]; });
 function lower(P) {
-  const S = P.S; for (const z of P.zones ?? []) { if (/well|void|lift/.test(z.use)) continue; const l = P.at.get(z.k), head = () => Math.max(0, ...l.wins.filter(w => holds(z.loops, w.at[0] - w.n[0] * 200, w.at[1] - w.n[1] * 200)).map(w => w.head / 1000 + l.y - z.y));
+  const S = P.S; sunk(P); for (const z of P.zones ?? []) { if (/well|void|lift/.test(z.use)) continue; const l = P.at.get(z.k), head = () => Math.max(0, ...l.wins.filter(w => holds(z.loops, w.at[0] - w.n[0] * 200, w.at[1] - w.n[1] * 200)).map(w => w.head / 1000 + l.y - z.y));
     if (S.traced) { if (S.solid) { const y = S.solid.high(z.loops, z.y, z.h + 0.12, 0.985); if (y < 1e8) z.h = Math.min(z.h, Math.max(2.05, y - 0.22 - z.y)); continue; } if (z.use === 'stair') continue; const y = S.roofOver(z.loops, z.y + z.h + 0.12); if (y < 1e8) z.h = Math.min(z.h, Math.max(2.05, head() + 0.06, y - 0.14 - z.y)); continue; }
     if (z.use === 'stair') { const b = box(z.loops), c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; if (P.zones.some(q => q.k === z.k + 1 && q.use === 'stair' && holds(q.loops, c[0], c[1]))) continue; } // goes on up
     const look = () => ceiling(S.tops, l.over ?? [], z.loops, z.y * 1000, z.h * 1000); let c = look(); if (!c) continue; const high = p => Math.max(...p.loops.flat().map(v => p.p[0] * v[0] + p.p[1] * v[1] + p.p[2])), all = c.parts.map(p => [high(p), Math.abs(area(p.loops)), !p.p[0] && !p.p[1]]).sort((a, b) => a[0] - b[0]), sum = all.reduce((a, q) => a + q[1], 0); const wide = all.filter(q => q[1] > sum * 0.03), least = head() * 1000 + 60; let h = (wide.at(-1) ?? all.at(-1))[0], got = 0; for (const q of wide) if (q[2] && q[0] > h - STEP && q[0] >= least) { h = q[0]; break; } for (const q of all) { got += q[1]; if (q[2] && got > sum * 0.55) { h = Math.min(h, Math.max(q[0], least)); break; } if (!q[2] && got > sum * 0.02) break; }

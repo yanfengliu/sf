@@ -1,4 +1,5 @@
 // The panes of a house are shown and hidden in four groups, by the way they face. Shared by whoever draws the house and by the rooms behind the panes.
+export const GROUPS = 4;
 const GLASS = 7; // MAT.GLASS in buildings/geo.js
 // n: the way out of the house, in the record's own axes (u, v). The borders between the groups lie at angles where no wall stands, so rounding never moves the slanted pane of a bay from one group to another.
 export const sideOf = ([u, v]) => Math.floor((Math.atan2(v, u) + 0.655) / (Math.PI / 2)) & 3;

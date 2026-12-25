@@ -23,6 +23,12 @@ function fit(loops, ent, up, one = null) {
   let best = null; for (const dir of [1, -1]) { let a = -1e9, b = 1e9; for (const v of [60, 360, 660, 940]) { const s = free(loops, at + v, 0, c); a = s ? Math.max(a, s[0]) : 1; b = s ? Math.min(b, s[1]) : 0; } if (b - a < 2500) continue; const far = dir > 0 ? a : b, edge = dir > 0 ? ent.x0 : ent.x1, out = Math.abs(edge - far) < 1500 ? far : edge - dir * 110, t = lane(loops, -dir, out, at + 500, at - 40, at + 1000, up, Math.abs((dir > 0 ? ent.x1 : ent.x0) + dir * 110 - out)); if (t && (!best || t.deep > best.deep)) best = t; }
   return best;
 }
+// How wide and how deep the floor below can make room for the steps without losing one of its own windows or doors. -> [u0, u1, v]; nothing left when an opening lies right under the door; a window in the side wall beside the steps stays without a room
+function beside(l, side, at, q, v) {
+  let [a, b] = q.u; const deep = p => (side ? (at - p[0]) * side : p[1] - at); for (const w of [...l.wins, ...l.doors]) { const m = side ? w.at[1] : w.at[0], d = deep(w.at), half = w.w * 500 + 130, front = Math.abs(side ? w.n[0] : w.n[1]) > 0.7; if (m < q.u[0] - 250 - half || m > q.u[1] + 250 + half || d < -650 || d > v + 250 + half) continue;
+    if (front) { if (d > 600) { if (Math.abs(m - q.c) < 420 + half) v = Math.min(v, d - 300); } else if (m - half > q.c - 60) b = Math.min(b, m - half); else if (m + half < q.c + 60) a = Math.max(a, m + half); else return [0, 0, 0]; } else if (w.kind !== 'window' && m > q.u[0] - 250 && m < q.u[1] + 250) v = Math.min(v, d - half); }
+  return v < 600 ? [0, 0, 0] : [a, b, v];
+}
 const PLACE = ['side', 'x', 'z', 'x0', 'x1', 'z0', 'z1'], NONE = 'no room for the steps at the door';
 
 // A shed has one floor where its door is, whatever the storeys of the record say.
@@ -30,12 +36,13 @@ export function flush(P) { const { S, ent } = P, l = P.at.get(ent.k), up = l.y -
 
 // hall: the floor of the door is a garage floor or a cellar, and the way in is a hall of its own there; it lies as high as the door, and whoever goes from there to the garage takes the steps. one: only the door with this number needs the steps, the other one has a stair right behind it.
 export function stoop(P, { hall = false, one = null } = {}) {
-  const { ent } = P, l = P.at.get(ent.k), up = l.y - (ent.sill ?? ent.y); ent.sill ??= ent.y; ent.at ??= ent.side ? ent.x : ent.z; if (ent.sells || Math.abs(up) < LEVEL) return null; if (hall) { P.raise = true; return null; }
-  const q = fit(l.loops, ent, up, one), miss = () => { P.notes.push(NONE); return null; }; if (!q) return miss(); const { side, at, u: [u0, u1], rect: R } = q, inner = side ? [along(side, at, 400), q.c] : [q.c, along(side, at, 400)], main = parts(within(l.loops, R)).find(p => holds(p, ...inner)); if (!main || area(main) < (u1 - u0 - 80) * q.len / 1e6 * 0.85) return miss();
-  const was = { loops: l.loops, m2: l.m2, ent: { ...ent }, below: null }; l.loops = parts(minus(l.loops, R)).flat(); l.m2 = area(l.loops); P.keep.push(R); ent.y = l.y;
+  const { ent } = P, l = P.at.get(ent.k), up = l.y - (ent.sill ?? ent.y); ent.sill ??= ent.y; ent.at ??= ent.side ? ent.x : ent.z + (ent.more ?? 0); if (ent.sells || Math.abs(up) < LEVEL) return null; if (hall) { P.raise = true; return null; }
+  const q = fit(l.loops, ent, up, one), miss = () => { P.notes.push(NONE); return null; }; if (!q) return miss(); const { side, at, u: [u0, u1], rect: R } = q, inner = side ? [along(side, at, 400), q.c] : [q.c, along(side, at, 400)], own = ent.in && !side ? [R[0], Math.round(ent.z) - 120, R[2], R[3]] : R, main = parts(within(l.loops, own)).find(p => holds(p, ...inner)); if (!main || area(main) < (u1 - u0 - 80) * q.len / 1e6 * 0.85) return miss();
+  const was = { loops: l.loops, m2: l.m2, ent: { ...ent }, below: null }; l.loops = parts(minus(l.loops, own)).flat(); l.m2 = area(l.loops); P.keep.push(own); // behind a slanted door the corner up to the leaf goes with the steps
+  ent.y = l.y;
   if (side) { if (!ent.side) [ent.z0, ent.z1] = q.in; ent.side = side; ent.x = along(side, at, q.len); } else ent.z = along(side, at, q.len);
   // the floor below ends where the steps hang lower than a head
-  const under = P.S.levels.find(o => o.k === ent.k - 1); if (under && l.y - under.y < 4.6 && up > 0.35) { const y0 = ent.sill - 0.25 - under.y; if (y0 < HEAD) { const v = Math.min(q.len, q.land + (HEAD - y0) / up * (q.len - q.land)), N = boxOf(side, at, u0, -400, u1, v), G = [N[0] - 250, N[1] - 250, N[2] + 250, N[3] + 250]; if ([...under.wins, ...under.doors].some(w => w.at[0] > G[0] && w.at[0] < G[2] && w.at[1] > G[1] && w.at[1] < G[3])) P.notes.push('steps above an opening of the floor below'); else { const rest = parts(minus(under.loops, N)).filter(p => area(p) > 1.2); if (rest.length) { was.below = [under, under.loops, under.m2]; under.loops = rest.flat(); under.m2 = area(under.loops); } } } }
+  const under = P.S.levels.find(o => o.k === ent.k - 1); if (under && l.y - under.y < 4.6 && up > 0.35) { const y0 = ent.sill - 0.25 - under.y; if (y0 < HEAD) { const [a, b, v] = beside(under, side, at, q, Math.min(q.len, q.land + (HEAD - y0) / up * (q.len - q.land))), N = boxOf(side, at, a, -400, b, v); if (b - a < 700) P.notes.push('steps above an opening of the floor below'); else { const rest = parts(minus(under.loops, N)).filter(p => area(p) > 1.2); if (rest.length) { was.below = [under, under.loops, under.m2]; under.loops = rest.flat(); under.m2 = area(under.loops); } } } }
   P.stoop = { ...q, k: ent.k, sill: ent.sill, loops: main, whole: was.loops, m2: was.m2, door: Object.fromEntries(PLACE.map(k => [k, was.ent[k]])) }; return () => { l.loops = was.loops; l.m2 = was.m2; for (const k of PLACE) ent[k] = was.ent[k]; ent.y = was.ent.y; if (was.below) { was.below[0].loops = was.below[1]; was.below[0].m2 = was.below[2]; } P.keep.pop(); P.stoop = null; };
 }
 // Steps inside a room that already stands, behind a door that leads into it at another height. door: { side, at, x0, x1 or z0, z1 }
@@ -46,7 +53,8 @@ const stepOf = (q, sill) => ({ rect: q.rect, c: q.c, u: q.u, side: q.side, at: q
 export function rejoin(P, zone) {
   const { ent } = P, q = P.stoop, l = P.at.get(ent.k), zs = P.zones.filter(z => z.k === ent.k && !/stair|well|lift/.test(z.use)), at = (side, o, c, v) => zs.find(z => holds(z.loops, ...(side ? [along(side, o, v), c] : [c, along(side, o, v)])));
   if (P.raise) {
-    const s = ent.side ?? 0, c = s ? (ent.z0 + ent.z1) / 2 : (ent.x0 + ent.x1) / 2, z = at(s, ent.at, c, 260) ?? at(s, ent.at, c, 500); if (z && /hall|lobby|corridor/.test(z.use)) { z.y = ent.sill; z.h = l.y + l.h - z.y; for (const f of P.zones) if (f.k === ent.k && f.use === 'stair' && P.stairs.some(s => s.id === f.stair && s.from === f.k && Math.abs(s.y0 - ent.sill) < 0.01)) { f.y = z.y; f.h = z.h; } return; }
+    const s = ent.side ?? 0, c = s ? (ent.z0 + ent.z1) / 2 : (ent.x0 + ent.x1) / 2, z = at(s, ent.at, c, 260) ?? at(s, ent.at, c, 500); const ends = P.stairs.flatMap(s => [...(s.from === ent.k ? [[s.path[0], s.path[1]]] : []), ...(s.to === ent.k ? [[s.path.at(-1), s.path.at(-2)]] : [])]).filter(([a, b]) => { const d = Math.hypot(a[0] - b[0], a[2] - b[2]) || 1; return z && [120, 300, 500].some(v => holds(z.loops, a[0] + (a[0] - b[0]) / d * v, a[2] + (a[2] - b[2]) / d * v)); }).map(e => [e[0][1]]), low = ends.some(e => Math.abs(e[0] - ent.sill) < 0.01), even = ends.some(e => Math.abs(e[0] - l.y) < 0.01);
+    if (z && /hall|lobby|corridor/.test(z.use) && !(even && !low)) { z.y = ent.sill; z.h = l.y + l.h - z.y; for (const f of P.zones) if (f.k === ent.k && f.use === 'stair' && P.stairs.some(s => s.id === f.stair && s.from === f.k && Math.abs(s.y0 - ent.sill) < 0.01)) { f.y = z.y; f.h = z.h; } return; }
     // the door opens straight into the garage or a workshop: the steps stand in there, and no stair begins at the height of the door
     for (const f of P.stairs) if (f.from === ent.k && Math.abs(f.y0 - ent.sill) < 0.01) { const k = (f.y1 - l.y) / (f.y1 - f.y0); for (const p of f.path) p[1] = f.y1 - (f.y1 - p[1]) * k; f.y0 = l.y; f.n = Math.max(3, Math.round((f.y1 - f.y0) / RISE)); }
     if (z) stepIn(P, z, ent, ent.sill); return;
