@@ -16,6 +16,7 @@ const DRAW = {
   keep(c, w, h) { faint(c, w, h, '20,20,22'); line(c, 'KEEP BACK 50 FEET', 5, 19, w - 10, 14.5, '#16171a', '900'); },
   clear(c, w, h) { faint(c, w, h, '20,20,22'); line(c, 'STAY CLEAR WHILE LOADING', 5, 13, w - 10, 9.5, '#16171a', '700'); },
   unit(c, w, h) { faint(c, w, h, '20,20,22'); line(c, '2417', 6, 28, w - 12, 22, '#16171a', '900'); },
+  holes(c, w, h) { faint(c, w, h, '26,24,22'); c.fillStyle = '#1d1b19'; for (let j = -1; j < 6; j++) for (let i = -1; i < 6; i++) { c.beginPath(); c.arc(0.5 + (i + (j & 1) / 2 + 0.25) * 9, 0.5 + (j + 0.5) * 8, 3.05, 0, 7); c.fill(); } }, // punched sheet, one tile of 36 x 32 dots that repeats
   taxi(c, w, h) { faint(c, w, h, '20,20,22'); line(c, 'TAXI', 8, 34, w - 16, 26, '#16171a', '900'); },
   cab(c, w, h) { faint(c, w, h, '20,20,22'); line(c, '1047', 5, 26, w - 10, 20, '#16171a', '900'); },
 };

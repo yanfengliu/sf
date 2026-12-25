@@ -11,4 +11,9 @@ export const TRUCKS = {
     sections: [{ guides: [-2.285, 2.285], ends: [-3.37, 4.84], wheels: [...wheels(-2.285, 0.412, 1.0165, true), ...wheels(2.285, 0.412, 1.0235, false)] }],
     doors: [1, -1].map((sg, leaf) => ({ section: 0, side: sg, z: -1.488, width: 1.02, leaves: [{ leaf, shut: [sg * 1.140, 0, -1.488, 0], open: [sg * 1.140, 0, -0.613, 0] }] })),
     driver: [0, -0.52, 1.335, -1.50, 0], seats: [], stands: [], lamps: { front: [[0.726, 1.270, -3.330, 0.09]], rear: [[1.066, 1.545, 4.596, 0.05], [1.066, 1.395, 4.596, 0.05]] } },
+  // rear loader on three axles: low cab ahead of the front axle, body of 25 cubic yards, tailgate with its hopper
+  garbage: { family: 'work', kind: 'truck', label: 'Garbage truck', length: 10.04, width: 2.54, height: 3.49, radius: 0.521, paint: [[0.80, 0.80, 0.78], [0.10, 0.22, 0.15], [0.10, 0.16, 0.30], [0.62, 0.64, 0.65], [0.13, 0.30, 0.20]],
+    sections: [{ guides: [-2.595, 2.595], ends: [-4.40, 5.64], wheels: [...wheels(-2.595, 0.521, 1.075, true), ...wheels(1.935, 0.521, 1.085, false), ...wheels(3.255, 0.521, 1.085, false)] }],
+    doors: [1, -1].map((sg, leaf) => ({ section: 0, side: sg, z: -3.510, width: 0.84, leaves: [{ leaf, shut: [sg * 1.150, 0, -3.905, 0], open: [sg * 1.195, 0, -3.925, sg * 1.15] }] })),
+    driver: [0, -0.62, 1.50, -3.33, 0], seats: [[0, 0.62, 1.50, -3.33, 0]], stands: [], lamps: { front: [[0.998, 0.9365, -4.313, 0.08]], rear: [[1.128, 0.722, 5.450, 0.052], [0.984, 0.722, 5.450, 0.052], [1.020, 3.245, 4.095, 0.052]] } },
 };
