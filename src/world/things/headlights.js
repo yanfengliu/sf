@@ -1,7 +1,7 @@
 // The lamps of everything that drives, after dark: dipped headlamps that light the road, rear lamps, brake lights, and the lit cabin of the cable cars.
 // Drivers switch on one by one around sunset, a few minutes apart. Headlamps are halogen or LED, by the car's own number.
 import * as THREE from 'three';
-import { DIPPED, HEAD, ROUND, TAIL } from '../../engine/beams.js';
+import { BACK, DIPPED, HEAD, ROUND, TAIL } from '../../engine/beams.js';
 import { carLamps } from '../assets/cars.js';
 import { pose } from '../objects.js';
 
@@ -21,7 +21,7 @@ export function carLights(engine, cars) {
         rear.forEach(([x, y, z, q], i) => { if (i > 1) return; at(M, x * s, y, z); B.disc(p.x, p.y, p.z, -f.x, -f.y, -f.z, TAIL, q * 0.8, seen * (5 + 60 * brake * (i ? 1 : 0.6)), RED); });
       }
       if (near * (1 - two) > 0) { at(M, 0, front[0][1], front[0][2]); B.beam(p.x, p.y, p.z, f.x, f.y, f.z, DIPPED, 62, LOW * 2 * near * (1 - two), tone); }
-      const glow = near * (1 - smooth(40, 70, d)); if (glow > 0) { const [, y, z] = rear[0]; at(M, 0, y, z + 0.25); B.beam(p.x, p.y, p.z, -f.x, -f.y, -f.z, ROUND, 5.5, glow * (6 + 55 * brake), RED); }
+      const glow = near * (1 - smooth(40, 70, d)); if (glow > 0) { const [, y, z] = rear[0]; at(M, 0, y, z + 0.25); B.beam(p.x, p.y, p.z, -f.x, -f.y, -f.z, BACK, 5.5, glow * (6 + 55 * brake), RED); }
     }
   };
 }

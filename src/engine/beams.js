@@ -8,7 +8,7 @@ import { AERIAL, LUX, SKY_SAMPLE } from './sky.js';
 import { frame } from './materials.js';
 import { dataTexture } from './batch.js';
 
-export const CONE = 0, DIPPED = 1, ROUND = 2; // manner of a beam: a cone with soft edges, a car's dipped headlamp, the same in all directions
+export const CONE = 0, DIPPED = 1, ROUND = 2, BACK = 3; // manner of a beam: a cone with soft edges, a car's dipped headlamp, the same in all directions, only to the side it faces
 export const ANY = 0, HEAD = 1, TAIL = 2; // lobe of a disc: seen the same from all sides, as bright as a headlamp straight ahead, a rear lamp
 
 const BEAM_VERT = /* glsl */`precision highp float; precision highp int; precision highp sampler2D; uniform mat4 projectionMatrix, viewMatrix; uniform sampler2D tBeam; in vec3 position; flat out vec4 vA, vB, vC;
@@ -24,7 +24,7 @@ float ggx(vec3 N, vec3 V, vec3 L, float a, float size) { float w = min(a + size,
 float dipped(vec3 v) { vec3 s = normalize(cross(vB.xyz, vec3(0, 1, 0))), u = cross(s, vB.xyz); float f = dot(v, vB.xyz); if (f < 0.05) return 0.0; float a = degrees(atan(dot(v, s), f)), e = -degrees(asin(clamp(dot(v, u), -1.0, 1.0))), q = max(e - 1.3, 0.0), g = max(e - 2.0, 0.0); return exp(-a * a / 80.0) * smoothstep(-0.4, 0.9, e) * exp(-q * q / 5.0) + 0.26 * exp(-a * a / 620.0) * smoothstep(-0.3, 1.6, e) * exp(-g * g / 70.0) + 0.006 * smoothstep(60.0, 20.0, abs(a)); }
 void main() {
   float d = texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r; if (d <= 0.0) discard; vec2 uv = gl_FragCoord.xy / uRes; uvec4 Q = gAt(uv); int flag = int(Q.x >> 24); if (flag == 5 || flag == 10) discard; vec3 ray = rayAt(uv); float Z = linZ(d), rl = length(ray), dist = Z * rl; vec3 dir = ray / rl, wp = uCam + ray * Z, l = vA.xyz - wp; float r2 = dot(l, l), t = r2 / (vA.w * vA.w); if (t > 1.0) discard; float r = sqrt(r2); vec3 L = l / max(r, 1e-3), V = -dir; t = 1.0 - t * t; t *= t;
-  float I = vB.w < 0.5 ? smoothstep(inversesqrt(1.0 + vC.w * vC.w), inversesqrt(1.0 + 0.16 * vC.w * vC.w), dot(-L, vB.xyz)) : vB.w < 1.5 ? dipped(-L) : 1.0; I *= t / max(r2, 0.03); if (I <= 0.0) discard;
+  float I = vB.w < 0.5 ? smoothstep(inversesqrt(1.0 + vC.w * vC.w), inversesqrt(1.0 + 0.16 * vC.w * vC.w), dot(-L, vB.xyz)) : vB.w < 1.5 ? dipped(-L) : vB.w < 2.5 ? 1.0 : smoothstep(0.0, 0.35, dot(-L, vB.xyz)); I *= t / max(r2, 0.03); if (I <= 0.0) discard;
   vec4 A = gA(Q), B = gB(Q), C = gC(Q); vec3 alb = A.rgb * A.rgb, N = octDec(B.xy); bool leaf = flag == 1, flesh = flag == 4 || flag == 7 || flag == 8; float rough = clamp(B.z, 0.045, 1.0), metal = leaf || flesh ? 0.0 : B.w, thru = leaf ? C.z : 0.0; if (leaf) { float g = lum(alb); alb = max(mix(vec3(g), alb, uLeaf.x), vec3(0.0)) * uLeaf.yzw; }
   vec3 dif = alb * (1.0 - metal), f0 = mix(vec3(flag == 2 ? 0.075 : 0.04), alb, metal), sum; float nl = dot(N, L), a = rough * rough;
   if (leaf) sum = (dif * sat((nl + 0.35) / 1.35) + alb * vec3(1.9, 2.2, 1.2) * thru * (sat(0.35 - nl * 0.75) * 0.55 + 0.5 * pow(sat(dot(dir, L)), 5.0))) / PI; else { sum = dif * (flesh ? sat((nl + 0.2) / 1.2) : sat(nl)) / PI; if (nl > 0.0) { float f = pow(1.0 - sat(dot(V, normalize(V + L))), 5.0); sum += min(ggx(N, V, L, a, 0.08 / r), 40.0) * (f0 + (1.0 - f0) * f); if (flag == 3) sum += min(ggx(N, V, L, 0.010, 0.08 / r), 40.0) * (0.04 + 0.96 * f); } }
