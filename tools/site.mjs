@@ -1,13 +1,13 @@
 // The finished site: bundles the page and hands it out together with the data in public/.
 //   node tools/site.mjs [port] [names]     build and serve it, to try out what publishing would bring; names: functions keep their names, for looking at what takes time (tools/visit.mjs <address> again profile)
 // It is built from the last commit, never from files somebody is still working on.
-import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url'; import { steady } from './lib/steady.mjs'; import { PUB, RELEASED } from './own.mjs';
+import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url'; import { steady } from './lib/steady.mjs'; import { checkNames } from './names.mjs'; import { PUB, RELEASED } from './own.mjs';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function* files(dir, base = dir) { for (const f of fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []) { const p = path.join(dir, f.name); if (f.isDirectory()) yield* files(p, base); else yield path.relative(base, p).replaceAll('\\', '/'); } }
 
 // Scripts and page into `out`, small copies beside them for browsers that take brotli. The data stays where it is.
 export async function build(out, { names = false } = {}) {
-  const { build: run } = await import('vite'); await run({ root: ROOT, logLevel: 'warn', plugins: [steady()], worker: { plugins: () => [steady()] }, build: { outDir: out, emptyOutDir: true, copyPublicDir: false, minify: !names } });
+  const { build: run } = await import('vite'); await run({ root: ROOT, logLevel: 'warn', plugins: [steady(), checkNames()], worker: { plugins: () => [steady(), checkNames()] }, build: { outDir: out, emptyOutDir: true, copyPublicDir: false, minify: !names } });
   for (const f of files(out)) if (/\.(js|css|html|svg)$/.test(f)) { const b = fs.readFileSync(path.join(out, f)); fs.writeFileSync(path.join(out, f + '.br'), zlib.brotliCompressSync(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: b.length } })); } return out;
 }
 
