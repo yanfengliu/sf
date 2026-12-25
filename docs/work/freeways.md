@@ -93,7 +93,8 @@ In the page: `recipe.js` opens it, `walls.js` tells what stands at the edges, `g
 - An end can fit the ground in every number and still be wrong: some ramps ended square in the air above a street, one inside a bank of earth. Ask what lies behind the end, not only at it.
 - An end wall of a bridge stands clear of the lanes below before anything else. Moved away from a kerb, one had stepped into the lane beside it.
 - Ground reaches up into decks on columns as well, not only into those that rest on it. What cuts it away has to end exactly at the deck's own edge: ten centimetres more, and one looks through beside it.
-- Every new release of the streets' ground moves things by metres in a few places. Bake and measure all of it again, not only the sheets that changed.
+- Every new ground of the streets moves things by metres in a few places, and it changes with their code as well as with their files: a new rule for gutters beside walls moved it in thirty sheets whose files stayed the same. Bake and measure all of it again, and ask right before reporting whether anything is newer than the bake (`find public/world/sheets src/world/ground \( -name ground.bin -o -name '*.js' \) -newer data/work/freeways/laid.v8`).
+- A rule that looks only at the line where a ramp ends misses what begins two metres behind it.
 
 ## Measured
 
@@ -110,7 +111,7 @@ In the page: `recipe.js` opens it, `walls.js` tells what stands at the edges, `g
 - Building my shaders for the first time: parts 1.6 s, signs 0.4 s, deck 0.2 s.
 - Clear way over every lane (rays every 2 m, 0.5 to 4.3 m high): 59 places left on 154 km: columns at the rim of a lane on I-280, edges of parting ramps, and seven at the mouths of the cuts, where the bed is as wide as the opening.
 - Ground beside the edges (measured on the ground before this one): of 100 km of edge, 80 m stand open by 3 to 10 cm and 16 m by up to 21 cm. Ground nobody covers: 92 m² in all, the largest spot 1.4 m² (three larger ones lie on the roof of the Stockton Tunnel and under a house over Broadway).
-- Ground that reaches up into decks on columns: 866 m² in 80 places before it gave way there, now 45 m² in 19 places, mostly at the outer tips of ramps and up to 0.4 m high; one square metre beside San Jose Avenue at (-1042, 7583) stands 1.5 m high.
+- Ground that reaches up into decks on columns: 866 m² in 80 places before it gave way there, now 44 m² in 18 places, mostly at the outer tips of ramps and up to 0.4 m high; one square metre beside San Jose Avenue at (-1042, 7583) stands 1.5 m high.
 
 ## Weak
 
