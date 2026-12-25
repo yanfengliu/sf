@@ -2,6 +2,7 @@
 // what they are comes from the city's list of street trees and from photographs (Washington Square: aerial pictures of May 2020). Each row: x, z, height, crown radius.
 // Not right yet: the Lombardy poplars of the square stand here as slender redwoods until there is a model for them; stone pines as pines.
 import { TREES as UNION, world as union } from './union-plan.js';
+import { PLANES, world as harry } from './harry-plan.js';
 const row = (species, list, o) => list.map(([x, z, h, r, y]) => ({ species, at: [x, z], h, r, ...(y ? { y } : {}), ...o })); // y: height of its foot, where it does not simply stand on the ground
 
 const add = [
@@ -82,4 +83,7 @@ const drop = [[753.9, 8.7, 0.6], [755.3, 17, 0.6], [756.3, 115.4, 34], [765.9, 4
 drop.push(...[-42, -21, 0, 21, 42].flatMap(u => [-19, 19].map(v => [...union(u, v), 23.5]))); // Union Square: everything the rules planted there
 drop.push([908.4, -755.6, 2], [919, -750.6, 2]); // Pier 39: two trees on the lane of cabs and buses
 
+// Harry Bridges Plaza: planes on both sides of the platforms and before the Ferry Building, measured one by one
+drop.push(...Array.from({ length: 12 }, (_, i) => -88 + i * 16).flatMap(u => [22, 38, 54].map(v => [...harry(u, v), 11.4])));
+add.push(...row('plane', PLANES.map(([u, v, h, r]) => [...harry(u, v), h, r])));
 export default { drop, add };

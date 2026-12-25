@@ -2,7 +2,9 @@
 import { FENCE, ROUND, world } from './filbert-plan.js';
 import { AT, CAFES, MASTS, PLINTHS, TABLES, world as union } from './union-plan.js';
 import { AQUARIUM as AQUARIUM39, CAFE as CAFE39, DECK as DECK39, FLOATS as FLOATS39, OCTAGON as HALL39, part as pier39 } from './pier39-plan.js';
+import { COLUMNS as POSTERS, PYLONS, TOTEM, WEST, world as harry } from './harry-plan.js';
 const R39 = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]], OCTAGON39 = Array.from({ length: 8 }, (_, i) => { const a = (HALL39.turn + i * 45) * Math.PI / 180; return [HALL39.at[0] + HALL39.r * Math.cos(a), HALL39.at[1] + HALL39.r * Math.sin(a)]; });
+const polygon = (u, v, r, n) => Array.from({ length: n }, (_, i) => { const a = (i + 0.5) * 2 * Math.PI / n, R = r / Math.cos(Math.PI / n); return [u + R * Math.cos(a), v + R * Math.sin(a)]; });
 const lay = l => l.map(p => world(...p)), strip = (R, w) => { const L = R.map((p, i) => { const a = R[Math.max(0, i - 1)], b = R[Math.min(R.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] + (b[1] - a[1]) / l * w, p[1] - (b[0] - a[0]) / l * w]; }); return lay([...R, ...L.reverse()]); }, round = ({ at: [x, z] }, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [x + r * Math.cos(a), z + r * Math.sin(a)]; });
 
 export default [
@@ -24,4 +26,6 @@ export default [
   { id: 'pier-39-bend', name: 'Pier 39', text: 'Opened on 4 October 1978 on an old cargo pier\nIts frame holds timber of two older piers, 3 and 34', ...pier39('bend'), top: 13.8, face: [-0.907, 0.421], open: async () => ({ default: (await import('./pier39.js')).bend }) },
   { id: 'pier-39-bay', name: 'Pier 39', text: 'Opened on 4 October 1978 on an old cargo pier\nIts frame holds timber of two older piers, 3 and 34', ...pier39('bay'), top: 13.8, face: [-0.421, -0.907], open: async () => ({ default: (await import('./pier39.js')).bay }) },
   { id: 'pier-39-deck', name: 'Pier 39', text: 'Opened on 4 October 1978 on an old cargo pier\nIts frame holds timber of two older piers, 3 and 34', ...pier39('deck', [DECK39]), ground: -1.6, top: 13.4, face: [-0.421, -0.907], open: async () => ({ default: (await import('./pier39-plaza.js')).deck }) },
+  { id: 'harry-bridges-plaza', name: 'Harry Bridges Plaza', text: 'Named for the labor leader Harry Bridges\nUntil 1991 a freeway on two decks stood here, before the Ferry Building\nStreetcars stop between two towers of light', at: harry(5, 58), ground: 3.2, r: 66, top: 24.9, face: [-0.803, 0.596], free: true,
+    ring: [[-60, 37], [60, 37], [68, 41], [68, 65], [56, 68.5], [40, 72.4], [20, 75.6], [0, 77], [-20, 76], [-44, 72.3], [-60, 68.3]].map(p => harry(...p)), walls: [...PYLONS.map(([u, v]) => polygon(u, v, 2.66, 8)), ...[TOTEM, ...POSTERS].map(([u, v], k) => polygon(u, v, k ? 0.56 : 1.02, 8))].map(P => P.map(p => harry(...p))), open: () => import('./harry.js') },
 ];
