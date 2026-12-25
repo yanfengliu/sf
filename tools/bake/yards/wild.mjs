@@ -18,7 +18,7 @@ export async function natural({ S, load, fillRings, away, high, G, W, H, size })
   for (const q of n) if (/^(scrub|heath|grassland|nature_reserve)$/.test(q.kind)) fill(q, o => { nat[o] = 1; any = true; });
   for (const q of [...await load('grounds', { sheet: S, reach: 40 })]) if (q.shape && /natural resource|non-landscaped/.test(q.kind)) fill(q, o => { nat[o] = 1; any = true; });
   const [bx, bz] = boxOf(S); for (const [x0, z0, x1, z1] of WHOLE) for (let k = Math.max(0, Math.floor((z0 - bz) / size)); k < Math.min(H, (z1 - bz) / size); k++) for (let i = Math.max(0, Math.floor((x0 - bx) / size)); i < Math.min(W, (x1 - bx) / size); i++) if (high(k * W + i) > 2.2) { nat[k * W + i] = 1; any = true; } // not the water around it
-  if (sea) { const d = away(sandy, Math.ceil(130 / size)), dune = S[0] < 'E' && +S.slice(1) > 4 ? 130 / size : 45 / size; for (let o = 0; o < W * H; o++) if (sandy[o] || nat[o] && d[o] < dune) { nat[o] = 2; any = true; } }
+  if (sea) { const d = away(sandy, Math.ceil(130 / size)), dune = S[0] < 'E' && +S.slice(1) > 4 ? 130 / size : 45 / size; const low = S[0] < 'E' && +S.slice(1) > 4 ? 1e9 : 7, tilt = o => { const x = o % W, y = (o - x) / W; return x > 1 && y > 1 && x < W - 2 && y < H - 2 ? Math.hypot(high(o + 2) - high(o - 2), high(o + 2 * W) - high(o - 2 * W)) / (4 * size) : 0; }; for (let o = 0; o < W * H; o++) if (sandy[o] || nat[o] && d[o] < dune && high(o) < low && (low > 99 || tilt(o) < 0.42)) { nat[o] = 2; any = true; } } // the sand of a beach does not climb the cliff behind it
   return any ? nat : null;
 }
 
@@ -42,6 +42,11 @@ export function sort({ nat, kind, big, crown, L, warm, leaf, index, refl, tidy, 
     kind[o] = g[o] > 0.34 ? WILD.SCRUB : g[o] < 0.07 && (l[o] > 1.22 || l[o] > 1.26 * round[o]) ? WILD.EARTH : WILD.GRASS;
   }
   const wild = o => mine[o] === 1 && kind[o] > 7; tidy(kind, 14, wild);
+  // Grass thins out towards a bare patch: over three metres on either side of its edge it stands in tufts, closer and closer together.
+  { const was = kind.slice(), chance = (a, b) => { let t = Math.imul(a * 73856093 ^ b * 19349663, 0x2C1B3C6D); t = Math.imul(t ^ t >>> 15, 0x297A2D39); return ((t ^ t >>> 13) >>> 0) / 4294967296; }, soft = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j; return (chance(i, j) * (1 - f) + chance(i + 1, j) * f) * (1 - g) + (chance(i, j + 1) * (1 - f) + chance(i + 1, j + 1) * f) * g; }, bare = k => k === WILD.EARTH, R = 5;
+    for (let y = R; y < H - R; y++) for (let x = R; x < W - R; x++) { const o = y * W + x; if (!wild(o) || nat[o] === 2) continue; let edge = false; for (const [u, v] of [[R, 0], [-R, 0], [0, R], [0, -R], [3, 3], [-3, 3], [3, -3], [-3, -3], [2, 0], [0, 2], [-2, 0], [0, -2]]) if (wild(o + v * W + u) && bare(was[o + v * W + u]) !== bare(was[o])) { edge = true; break; } if (!edge) continue;
+      let n = 0, b = 0, other = 0; for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) { const q = o + v * W + u; if (u * u + v * v > R * R || !wild(q) || nat[q] === 2) continue; n++; if (bare(was[q])) b++; else other = was[q]; } const f = b / n; kind[o] = f > 0.12 + 0.76 * (0.45 * chance(x, y) + 0.55 * soft(x / 2.4, y / 2.4)) ? WILD.EARTH : other || was[o]; } }
+  // Dry grass is lighter than the photo says, which sees the shade between the blades as well (the blades we draw throw that shade themselves).
   // Tones: grass in three (dry, half dry, green), scrub in two, everything else in one. Its brightness from spot to spot goes on in mul.
   const groups = new Map();
   for (let o = 0; o < N; o++) { if (!wild(o)) continue; const k = kind[o], dry = g[o] < 0.10 ? 0 : g[o] < 0.21 ? 1 : 2, t = nat[o] * 100 + (k === WILD.GRASS ? 80 + dry : k === WILD.SCRUB ? 90 + (g[o] < 0.52 ? 0 : 1) : k === WILD.EARTH && h[o] < 0.11 ? 70 : k); let q = groups.get(t); if (!q) groups.set(t, q = { k, dry, dune: nat[o] === 2, list: [] }); q.list.push(o); }
@@ -51,7 +56,7 @@ export function sort({ nat, kind, big, crown, L, warm, leaf, index, refl, tidy, 
     let c = [(1 - G + w) / 2, G, (1 - G - w) / 2].map((e, i) => e * (1 - straw) + STRAW[i] / 2.42 * straw); const s = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; c = c.map(e => e / s * y);
     if (q.k === WILD.SCRUB) { const up = Math.max(1.4, 0.044 / y); c = c.map(e => e * up / 1.4); }
     if (q.dune && (q.k === WILD.GRASS || q.k === WILD.SCRUB)) { const up = Math.max(1, 0.095 / y); c = c.map((e, i) => (e * up + ICE[i]) / 2); }
-    const [stone, col] = q.k === WILD.DUFF ? ['soil', [0.092, 0.070, 0.047]] : q.k === WILD.GRASS ? ['wild', c.map(e => e * 1.25)] : q.k === WILD.DUNE ? ['dune', SHORE] : q.k === WILD.SAND ? ['sand', SHORE] : q.k === WILD.SCRUB ? ['wild', c.map(e => e * 1.4)] : ['soil', c.map(e => Math.min(0.34, e * 1.05))];
+    const [stone, col] = q.k === WILD.DUFF ? ['soil', [0.092, 0.070, 0.047]] : q.k === WILD.GRASS ? ['wild', c.map(e => e / y * (y * 1.25 + Math.max(0, [0.150, 0.125, 0.095][q.dry] - y * 1.25) * 0.6))] : q.k === WILD.DUNE ? ['dune', SHORE] : q.k === WILD.SAND ? ['sand', SHORE] : q.k === WILD.SCRUB ? ['wild', c.map(e => e * 1.4)] : ['soil', c.map(e => Math.min(0.34, e * 1.05))];
     return { stone, col, list: q.list, mul: q.k === WILD.SAND || q.k === WILD.DUNE || q.k === WILD.DUFF ? null : q.list.map(o => Math.max(0.62, Math.min(1.6, (refl(l[o]) / y) ** (q.k === WILD.SCRUB ? 0.6 : 1)))) };
   });
 }
