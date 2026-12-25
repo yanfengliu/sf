@@ -227,7 +227,7 @@ Windows of one room (side by side, less than 0.9 m apart, or round one bay) shar
 
 Near houses are drawn in five parts: the house, and the glass of its four sides. `sf.town.panes(i, k, away)` (house number `i`, side `k`) and `sf.homes.panes(i, k, away)` for the detailed ones dissolve the glass of a side in 0.4 s or bring it back; glass that is away throws no shadow, and stays away when the house changes its level. The glass of every pane that can go has a line in `openings`.
 
-**Doors that open** (`swing.js`). Every street door of a house swings on its hinge, iron gates in front of it and pairs of shop doors too. The leaf stays part of the house: whatever is drawn inside `g.moves(() => …, leaf)` gets a mark (a negative shade byte, whose lowest bit says which of two leaves), and the vertex shader turns marked corners that lie in a door standing open. So a shut door costs nothing, an open one eight numbers a leaf, and its shadow turns with it at every level of detail.
+**Doors that open** (`swing.js`). Every street door of a house swings on its hinge, iron gates in front of it and pairs of shop doors too. The leaf stays part of the house: whatever is drawn inside `g.moves(() => …, leaf)` gets a mark (a negative shade byte, whose lowest bit says which of two leaves), and the vertex shader turns marked corners that lie in a door standing open. So a shut door costs nothing, an open one eight numbers a leaf, and its shadow turns with it at every level of detail. A leaf that has turned into the hall sees the sky only through the doorway and keeps a fifth of its light and of its mirror image; one that opens towards the street keeps all of it.
 
 ```js
 import { doors } from 'src/world/buildings/swing.js'   // also sf.homes.doors and sf.town.doors

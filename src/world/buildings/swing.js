@@ -14,12 +14,14 @@ import { leavesOf } from './doors.js';
 
 const MOST = 16, OPENS = 0.95, SHUTS = 1.25, WIDE = 1.5; // leaves that can stand open at a time; seconds; the angle of a door that is wide open
 export const leaves = { uLeaf: { value: new Float32Array(MOST * 8) }, uLeaves: { value: 0 } };
-// uLeaf, two for each leaf: its hinge in plan, the angle now and the angle one frame ago; from the hinge to the free edge in plan, foot (10,000 more for the second of two leaves) and head. p, was: a corner now and one frame ago, both in the shut door; n: its normal.
+// uLeaf, two for each leaf: its hinge in plan, the angle now and the angle one frame ago; from the hinge to the free edge in plan, foot (10,000 more for the second of two leaves) and head (10,000 more for a leaf that opens outwards). p, was: a corner now and one frame ago, both in the shut door; n: its normal.
+// ajarBy: how far the leaf has turned into the house, 0 to 1. What stands in the hall sees the sky only through the doorway, so the shader of the houses takes four fifths of the sky and of its mirror image away; a gate that opens towards the street keeps all of it.
 export const AJAR = /* glsl */`uniform highp vec4 uLeaf[${MOST * 2}]; uniform int uLeaves;
+float ajarBy = 0.0;
 vec2 spun(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(v.x * c - v.y * s, v.x * s + v.y * c); }
 void ajar(inout vec3 p, inout vec3 was, inout vec3 n, bool second) {
-  for (int i = 0; i < uLeaves; i++) { vec4 A = uLeaf[2 * i], B = uLeaf[2 * i + 1]; if (B.z > 5000.0 != second) continue; float foot = second ? B.z - 10000.0 : B.z; vec2 d = p.xz - A.xy; float w = length(B.xy), s = dot(d, B.xy) / w, e = (d.x * B.y - d.y * B.x) / w;
-    if (s > -0.03 && s < w + 0.03 && abs(e) < 0.14 && p.y > foot - 0.06 && p.y < B.w + 0.06) { p.xz = A.xy + spun(d, A.z); was.xz = A.xy + spun(d, A.w); n.xz = spun(n.xz, A.z); return; } }
+  for (int i = 0; i < uLeaves; i++) { vec4 A = uLeaf[2 * i], B = uLeaf[2 * i + 1]; if (B.z > 5000.0 != second) continue; float foot = second ? B.z - 10000.0 : B.z; bool outwards = B.w > 5000.0; float head = outwards ? B.w - 10000.0 : B.w; vec2 d = p.xz - A.xy; float w = length(B.xy), s = dot(d, B.xy) / w, e = (d.x * B.y - d.y * B.x) / w;
+    if (s > -0.03 && s < w + 0.03 && abs(e) < 0.14 && p.y > foot - 0.06 && p.y < head + 0.06) { ajarBy = outwards ? 0.0 : min(abs(A.z) / 1.5, 1.0); p.xz = A.xy + spun(d, A.z); was.xz = A.xy + spun(d, A.w); n.xz = spun(n.xz, A.z); return; } }
 }
 `;
 

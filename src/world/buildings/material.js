@@ -15,7 +15,7 @@ const VERT = /* glsl */`
 ${M}
 in vec3 position; in vec4 aN; in vec4 aCol; in vec4 aUv; in vec4 aSd;
 #ifndef SHADOW
-flat out int vMat; flat out vec4 vS; out vec3 vCol; out vec4 vUv; out float vAo;
+flat out int vMat; flat out vec4 vS; out vec3 vCol; out vec4 vUv; out float vAo; out float vHall;
 #endif
 // Lanterns and the ropes they hang from swing with the wind (china.js): aUv.z how deep the rope hangs, aUv.w how far below it this corner is, aSd.x the beat of the rope, aSd.z of the lantern, aSd.w the way they swing.
 vec3 swing(float t) { float a = aSd.x * 0.37, b = aSd.z * 0.53, w = aSd.w * 0.02464; return vec3(cos(w), 0.0, sin(w)) * uWind.z * (aUv.z / 256.0 * (0.05 + 0.09 * sin(t * 1.15 + a) + 0.03 * sin(t * 2.7 + a * 1.7)) + aUv.w / 256.0 * (0.10 * sin(t * 2.1 + b) + 0.05 * sin(t * 3.3 + b * 1.3))); }
@@ -23,7 +23,7 @@ ${AJAR}
 void main() {
   int m = int(aCol.a + 0.5); vec3 p = position, was = p, n = aN.xyz; if (m == SILK) { p += swing(uTime); was += swing(uPrevTime); } if (aN.w < 0.0) ajar(p, was, n, (int(0.5 - aN.w * 127.0) & 1) == 1);
 #ifndef SHADOW
-  vMat = m; vS = aSd; vCol = aCol.rgb / 255.0; vUv = aUv / 256.0; vAo = abs(aN.w);
+  vMat = m; vS = aSd; vCol = aCol.rgb / 255.0; vUv = aUv / 256.0; vAo = abs(aN.w); vHall = 1.0 - 0.8 * ajarBy;
 #else
   if (m == SCREEN || m == BARS || m == LETTER) p = vec3(0.0); // railings seen from afar are drawn as mostly air, letters lie on what they are painted on
 #endif
@@ -38,7 +38,7 @@ const SIZES = [0.108, [0.152, 0.076], 0.305, 0.051, [0.71, 0.46], 0.108, 0.108, 
 const TABLES = [list('LOOK', LOOK, [0.7, 1, P, 1]), list('WASH', WASH, [1, 1, 1, 0]), `const vec2 TILES[${SIZES.length}] = vec2[${SIZES.length}](${SIZES.join(', ')});`].join('\n');
 const FRAG = /* glsl */`
 ${M}
-flat in int vMat; flat in vec4 vS; in vec3 vCol; in vec4 vUv; in float vAo; uniform sampler2D tDigits;
+flat in int vMat; flat in vec4 vS; in vec3 vCol; in vec4 vUv; in float vAo; in float vHall; uniform sampler2D tDigits;
 ${SURF_GLSL}
 ${TYPE_GLSL}
 ${LIGHTS}
@@ -245,7 +245,7 @@ void main() {
   if (gone) discard;
   vec2 bev; panel(pq, ph, pb, bev); tl += bev * pk;
   if (scl > 0.0) { Surf s = surf(L, p * scl, gx * scl, gy * scl); c = min(c * clamp(s.col / (L == ${SURF.CONCRETE} ? vec3(0.393, 0.380, 0.346) : vec3(L == ${SURF.GRAVEL} ? 0.40 : L == ${SURF.CLAY} ? 0.44 : 0.485)), 0.35, 1.9), vec3(0.86)); tl += s.n.xy * bump; cav *= s.cav; }
-  writeG(min(c, vec3(plain ? 0.86 : 1.0)), normalize(N + T * tl.x + B * tl.y), rough, metal, flag, aux, (plain || m == GLASS || m == WINDOW || m == SHOP ? vAo : 1.0) * cav);
+  writeG(min(c, vec3(plain ? 0.86 : 1.0)), normalize(N + T * tl.x + B * tl.y), rough, metal, flag, aux, (plain || m == GLASS || m == WINDOW || m == SHOP ? vAo : 1.0) * cav * vHall); // vHall: a door that stands open in the hall
 }`;
 
 const digits = () => drawing('digits', 640, 96, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '600 92px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (let i = 0; i < 10; i++) x.fillText(String(i), i * 64 + 32, 50); }, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 });
