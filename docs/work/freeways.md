@@ -58,7 +58,7 @@ Owner: `freeways` (`src/world/freeways/**`, `tools/bake/freeways.mjs`, `tools/ba
 | `dips.mjs` | the city's streets that run below others: line, heights, kerbs, walls, walks and lanes, read from the rolled-out scan into tables (metres along the street, metres beside it) |
 | `railcuts.mjs` | the lines of the streetcars' cuts, midway between their tracks; their cross sections are tables in `dips.mjs`, their mouths in `tubes.mjs` |
 | `tracks.mjs` | rails on the bridges and in the cuts |
-| `stand.mjs` | for others: which of my roads lies at a place, how high, and whether something may stand there (`Decks`) |
+| `stand.mjs` | for others: which of my roads lies at a place, how high its pavement and how low its underside, and whether something may stand there (`Decks`) |
 | `check.mjs` | overlaps, jumps, slopes and kinks of the whole net |
 | `../freeways.mjs` | packs the recipe |
 
