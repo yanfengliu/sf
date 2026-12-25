@@ -1,15 +1,11 @@
 // Columbus Avenue between Vallejo and Green Street, south-west side: the long pale-yellow house of 1907 that fills the whole block to its tip, with bays over a row of Italian kitchens and Caffè Greco in the middle.
 // As photographs of 2016 to 2023 show it, sizes from the laser scan of 2023. x: metres from the left end of a front as somebody sees it from the street; heights: metres above the sea.
 import { House, MAT, bar, col, shade, sweep } from './hand.js';
-import { DH, NONE, bulbs, faces, flowers } from './bits.js';
+import { DH, NONE, bulbs, faces, flowers, fringe, grooves } from './bits.js';
 import { disc, stroke } from './mural.js';
 import { spot } from './orders.js';
 
 const F0 = [1214.8, 478.6, 2.426]; // the avenue's measuring frame
-// Grooves scored into the plaster, n of them, gap apart: single shadow lines near by, from the second level on one band as dark as the lines and the plaster between them.
-function grooves(h, line, y, n, gap, c, { w = 0.03, dark = 0.5 } = {}) {
-  const far = h.lod > 0, C = col(c); for (let i = 0; i < (far ? 1 : n); i++) { h.pen(MAT.STUCCO, shade(C, far ? 1 - (1 - dark) * w / gap : dark), 3); const H = far ? gap * n / 2 : w / 2; sweep(h.g, line, [[0.007, -H], [0.007, H]], { y: h.y(far ? y - gap * (n - 1) / 2 : y - i * gap), ends: false }); }
-}
 // The crown of the house: a thin grey coping, two grooves close below it, three farther down; from far away one band as dark as all of them.
 function crest(h, line, top, c, low) {
   h.pen(MAT.METAL, '8D8C87', 3); sweep(h.g, line, [[[0, -0.06], [0.05, -0.06], [0.05, 0.03], [-0.26, 0.03]], [[0.05, -0.06], [0.05, 0.03], [-0.26, 0.03]], [[0.05, -0.06], [-0.26, 0.03]]][h.lod], { y: h.y(top) });
@@ -21,8 +17,6 @@ function niche(f, x0, x1, y0, y1, deep, slant, c) {
     if (h.lod > 1) { h.pen(MAT.STUCCO, shade(col(c), 0.72), 3); F.front(s0, s1, a, b, 0.012); return; } g.ao = 0.7; face([B, -deep], [s1, -deep], F.out, 0.95); face([s0, 0], [B, -deep], [F.t[0] * deep + F.n[0] * slant, 0, F.t[1] * deep + F.n[1] * slant], 1); face([s1, -deep], [s1, 0], [-F.t[0], 0, -F.t[1]], 1);
     for (const [y, k] of [[a, 1], [b, -1]]) { h.pen(MAT.STUCCO, shade(col(c), 0.9), 3); g.poly([[s0, 0], [s1, 0], [s1, -deep], [B, -deep]].map(([s, z]) => P(s, y, z)), [0, k, 0], q => [q[0], q[2], 0, 0]); } g.ao = 1; } });
 }
-// A hanging edge of striped cloth
-function fringe(f, x0, x1, y0, y1, d, c, on = 0xff) { const h = f.h, { F, s0, s1 } = f.at(x0, x1), P = [[s0, y0], [s1, y0], [s1, y1], [s0, y1]].map(([s, y]) => F.p(s, h.y(y), d)); for (const k of h.lod ? [1] : [1, -1]) { h.pen(MAT.CLOTH, k > 0 ? c : shade(col(c), 0.6), 7, 2, on, 0); h.g.poly(P, F.out.map(v => v * k), q => [(q[0] - F.a[0]) * F.t[0] + (q[2] - F.a[1]) * F.t[1], q[1], 0, 0]); } }
 // Tubes of neon along the wall
 function tube(f, x0, x1, y, d, c, lit = true) { const h = f.h; if (h.lod > 1) return; const { F, s0, s1 } = f.at(x0, x1); h.pen(lit ? MAT.NEON : MAT.TRIM, c, 3); bar(h.g, F.p(s0, h.y(y), d), F.p(s1, h.y(y), d), 0.02, h.lod ? 3 : 4); }
 

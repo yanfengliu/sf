@@ -21,6 +21,9 @@ const CROWN = {
 };
 const BAND = [[0, -0.09], [0.03, -0.075], [0.055, -0.02], [0.06, 0.02], [0, 0.045]];
 
+// Openings over each other share an upright strip of the wall, the wall between two strips is one piece. The pieces overlap by a hair, so no light shines through their joints.
+const columns = (holes, p, q, e) => { const C = []; for (const w of [...holes].sort((a, b) => a.s0 - b.s0)) { const l = C.at(-1); if (l && w.s0 < l[1] + 0.1) { l[1] = Math.max(l[1], w.s1); l[2].push(w); } else C.push([w.s0, w.s1, [w]]); } const o = []; let s = p; for (const c of C) { if (c[0] - s > 0.02) o.push([Math.max(p, s - e), c[0] + e, []]); else c[0] = s; o.push(c); s = c[1]; } if (q - s > 0.02) o.push([Math.max(p, s - e), q, []]); else if (o.length) o.at(-1)[1] = q; return o; };
+
 // o: wall trim sash side roof (colours), mat sideMat (materials), painted (its bricks wear paint, joints too), win (what all windows share), floors (heights of the floors, for windows in the other walls)
 export class House extends Kit {
   constructor(r, lod, o) { super(r, lod, o.wall, o.trim ?? 'F1EEE6'); this.o = o; this.wallMat = o.mat ?? MAT.STUCCO; this.sideCol = col(o.side ?? o.wall); this.sideMat = o.sideMat ?? MAT.STUCCO; this.near = lod === 0; this.tops = new Map(); this.caps = []; this.rf = roofOf(r); }
@@ -31,6 +34,8 @@ export class House extends Kit {
     const t = q.trim ?? 0; if (!t || t > Math.min(room, 0.08) || (Array.isArray(q.n) ? q.n.length : q.n ?? 1) !== 1 || q.seg || q.arch || q.trans || q.head || !q.trimCol || String(col(q.trimCol)) !== String(col(q.sashCol ?? q.trimCol))) return 0;
     q.trim = 0; q.stile = (q.stile ?? 0.05) + t; if (q.sill) q.sill = { ...(q.sill === true ? {} : q.sill), w: (q.sill.w ?? 0.05) - 0.04 }; return t;
   }
+  // ... and its bars are painted on one pane, the way the houses of the whole city draw them at that distance
+  panes(F, h, d, sc) { const v = Array.isArray(h.n) ? h.n.length === 1 && h.n[0] : h.n === 1 && {}, nx = v?.nx ?? h.nx ?? 1, ny = v?.ny ?? h.ny ?? 1; if (this.lod !== 1 || h.t !== 'win' || !v || v.split || h.trans || h.arch || h.seg || nx !== 1 || ny > 2) return super.panes(F, h, d, sc); const cs = (h.s0 + h.s1) / 2, cy = (h.y0 + h.y1) / 2; this.g.pen(MAT.GLASS, sc, h.seed, h.cover, h.room, ny > 1 ? 9 : 12); F.front(h.s0, h.s1, h.y0, h.y1, d - 0.02, (s, y) => [s - cs, y - cy, (h.s1 - h.s0) / 2, (h.y1 - h.y0) / 2]); }
   sill(F, h, tc) { const k = h.sill === true ? {} : h.sill, t = h.trim || 0.04, w = k.w ?? 0.05, p = k.out ?? 0.1; if (this.lod !== 1 || p > 0.15) return super.sill(F, h, tc); this.pen(MAT.TRIM, k.col ?? tc, h.seed, 0); F.box(h.s0 - t - w, h.s1 + t + w, h.y0 - (k.h ?? 0.1), h.y0, 0, p, 'FT'); }
   P(i) { const n = this.r.ring.length; return this.r.ring[((i % n) + n) % n]; }
   // Places of the world [x, z], or of a frame [X, Z, turn] in which a photograph was measured, in the plan of the record.
@@ -62,13 +67,17 @@ export class House extends Kit {
     // only what no other wall stands on
     const free = this.caps.filter(c => !this.caps.some(o => { if (o === c) return false; const s = spot(o, on(c.a, c.b, 0.5)); return s !== null && Math.abs(o.y0 - at(c, c.L / 2)) < 0.08 && at(o, s) > at(c, c.L / 2) + 0.05; }));
     for (const c of free) {
-      const F = this.face(c.a, c.b), N = [-F.n[0], 0, -F.n[1]], roof = s => { const q = F.p(clamp(s, 0.05, c.L - 0.05), 0, -w - 0.12); return Y + rf.at(q[0], q[2]); }, side = this.o.back ?? this.sideCol, top = this.o.cope ?? shade(col(c.col), 0.95), T = c.line.filter((p, i, l) => !i || p[0] - l[i - 1][0] > 1e-4 || Math.abs(p[1] - l[i - 1][1]) > 1e-4);
+      const F = this.face(c.a, c.b), N = [-F.n[0], 0, -F.n[1]], roof = s => { const q = F.p(clamp(s, 0.05, c.L - 0.05), 0, -w - 0.12); return Y + rf.at(q[0], q[2]); }, side = this.o.back ?? this.sideCol, top = c.cope ?? this.o.cope ?? shade(col(c.col), 0.95), T = c.line.filter((p, i, l) => !i || p[0] - l[i - 1][0] > 1e-4 || Math.abs(p[1] - l[i - 1][1]) > 1e-4);
       for (let i = 0; i + 1 < T.length; i++) {
         const [s0, h0] = T[i], [s1, h1] = T[i + 1]; if (s1 - s0 < 1e-3) { const a = Math.min(h0, h1), b = Math.max(h0, h1), k = h1 > h0 ? -1 : 1; if (b - a > 0.02) { this.pen(c.mat, c.col, 3); g.quad(F.p(s0, this.y(a), 0), F.p(s0, this.y(a), -w), F.p(s0, this.y(b), -w), F.p(s0, this.y(b), 0), [F.t[0] * k, 0, F.t[1] * k]); } continue; }
         const r0 = Math.min(roof(s0), roof((s0 + s1) / 2), roof(s1)) - 0.05; if (Math.max(h0, h1) < r0 + 0.08) continue; const lo = Math.min(r0, h0, h1); this.pen(this.sideMat, side, 3); g.quad(F.p(s1, this.y(lo), -w), F.p(s0, this.y(lo), -w), F.p(s0, this.y(h0), -w), F.p(s1, this.y(h1), -w), N);
         const l = Math.hypot(s1 - s0, h1 - h0), up = [-(h1 - h0) / l * F.t[0], (s1 - s0) / l, -(h1 - h0) / l * F.t[1]]; if (c.capped) continue; this.pen(MAT.TRIM, top, 3); if (Math.abs(h1 - h0) < 0.02 && this.lod < 2) { const e = this.o.lip ?? 0.03; F.box(s0, s1, this.y(h0) - 0.05, this.y(h0) + 0.02, -w - 0.025, e, 'FT'); g.quad(F.p(s0, this.y(h0) - 0.05, -w - 0.025), F.p(s1, this.y(h0) - 0.05, -w - 0.025), F.p(s1, this.y(h0) + 0.02, -w - 0.025), F.p(s0, this.y(h0) + 0.02, -w - 0.025), N); } else g.quad(F.p(s0, this.y(h0), 0), F.p(s1, this.y(h1), 0), F.p(s1, this.y(h1), -w), F.p(s0, this.y(h0), -w), up);
       }
       for (const [s, k] of [[0, -1], [c.L, 1]]) { const p = F.p(s, 0, 0), h = at(c, s), n = Math.max(roof(s) - 0.05, ...free.map(o => { if (o === c) return -1e9; const q = spot(o, [p[0], p[2]]); return q === null ? -1e9 : at(o, q); })); if (h - n > 0.06) { this.pen(c.mat, c.col, 3); g.quad(F.p(s, this.y(n), 0), F.p(s, this.y(n), -w), F.p(s, this.y(h), -w), F.p(s, this.y(h), 0), [F.t[0] * k, 0, F.t[1] * k]); } }
+    }
+    // bays that rise into the coping: the wall behind them, seen from the roof
+    for (const f of this.fronts ?? []) for (const b of f.bays) if (b.full) {
+      const F = b.g.f, [u, , v] = F.p((b.s0 + b.s1) / 2, 0, -w - 0.12), lo = this.y(Y + rf.at(u, v) - 0.05), hi = this.y(b.top) - 0.01; if (hi < lo + 0.1) continue; this.pen(this.sideMat, this.o.back ?? this.sideCol, 3); g.quad(F.p(b.s1, lo, -w), F.p(b.s0, lo, -w), F.p(b.s0, hi, -w), F.p(b.s1, hi, -w), [-F.n[0], 0, -F.n[1]]); if (this.lod > 1) continue; this.pen(MAT.TRIM, this.o.cope ?? shade(this.wallCol, 0.95), 3); g.quad(F.p(b.s0, hi, 0), F.p(b.s1, hi, 0), F.p(b.s1, hi, -w), F.p(b.s0, hi, -w), [0, 1, 0]);
     } return this;
   }
   // A part of the house that is higher than its record says, behind a front built by hand. pts: its plan, from the front's right corner over its left one and round the back; y: its flat roof; par: how far its walls rise over that
@@ -92,14 +101,14 @@ export class House extends Kit {
     }
     for (const { p, q, L, parts } of stepsOf(r, rf)) { if (L < 0.1) continue; const low = Math.min(...parts.map(w => Math.min(w[4], w[5]))); this.wall(p, q, Y + low - 0.05, parts.flatMap(([s0, s1, t0, t1, , , f], i) => [[i ? s0 + 0.004 : s0, Y + t0 + (f ? 0.12 : 0)], [s1, Y + t1 + (f ? 0.12 : 0)]]), [], { mat: this.sideMat, col: this.sideCol }); }
     // inner side and coping of the walls that rise over the roof
-    for (let i = 0; i < n; i++) { const a = this.P(i), b = this.P(i + 1), L = len(a, b); if (L < 0.06 || this.tops.has(i)) continue; const pr = roofLine(r, rf, a, b); for (let k = 0; k + 1 < pr.length; k += 1) { const [s0, h0, f0] = pr[k], [s1, h1] = pr[k + 1]; if (s1 - s0 < 0.05 || Math.abs(h1 - h0) > 0.05 || !f0) continue; if (par(i) > 0.06) this.parapet([on(a, b, s0 / L), on(a, b, s1 / L)], Y + h0, par(i), { w: 0.18, col: this.sideCol, mat: this.sideMat }); } }
+    for (let i = 0; i < n; i++) { const a = this.P(i), b = this.P(i + 1), L = len(a, b); if (L < 0.06 || this.tops.has(i)) continue; const pr = roofLine(r, rf, a, b); for (let k = 0; k + 1 < pr.length; k += 1) { const [s0, h0, f0] = pr[k], [s1, h1] = pr[k + 1]; if (s1 - s0 < 0.05 || Math.abs(h1 - h0) > 0.05 || !f0) continue; if (lod > 1) { const F = this.face(a, b), y = Y + h0, t = par(i), u = Math.hypot(t, 0.18); this.pen(this.sideMat, shade(this.sideCol, 0.95), 3); g.quad(F.p(s0, y + t, 0), F.p(s1, y + t, 0), F.p(s1, y, -0.18), F.p(s0, y, -0.18), [-F.n[0] * t / u, 0.18 / u, -F.n[1] * t / u]); } else if (par(i) > 0.06) this.parapet([on(a, b, s0 / L), on(a, b, s1 / L)], Y + h0, par(i), { w: 0.18, col: this.sideCol, mat: this.sideMat }); } }
     this.rims();
     // what stands on the roof
     for (const [u, w, a, d, h, base] of r.up ?? []) {
       if (!inPoly(r.ring, u, w) || this.caps.some(c => { const t = [(c.b[0] - c.a[0]) / c.L, (c.b[1] - c.a[1]) / c.L], x = u - c.a[0], z = w - c.a[1], s = x * t[0] + z * t[1], R = Math.hypot(a, d) / 2; return Math.abs(x * t[1] - z * t[0]) < R + 0.3 && s > -R && s < c.L + R; })) continue; const y = rf.at(u, w); if (Math.abs(y - base) > 1.2) continue; const A = a * d, y0 = Y + y, seed = this.Q();
       if (A < 0.75 && h > 0.75) { const s = clamp(Math.min(a, d), 0.42, 0.8) / 2; this.box(u - s, w - s, u + s, w + s, y0, y0 + h, seed < 0.5 ? MAT.BRICK : MAT.STUCCO, seed < 0.5 ? '8C5442' : shade(this.sideCol, 0.95)); this.box(u - s - 0.05, w - s - 0.05, u + s + 0.05, w + s + 0.05, y0 + h, y0 + h + 0.09, MAT.CONCRETE, '968F86'); this.pipe([u, y0 + h, w], [u, y0 + h + 0.32, w], 0.1, '6E4636', 8); }
       else if (A < 0.6) this.vent(u, w, y0, Math.max(0.35, h), 0.055); else if (h < 0.75 && A < 6) this.skylight(u - a / 2, w - d / 2, u + a / 2, w + d / 2, y0, 0.24);
-      else { this.box(u - a / 2, w - d / 2, u + a / 2, w + d / 2, y0, y0 + h, h > 1.7 ? this.sideMat : MAT.METAL, h > 1.7 ? this.sideCol : 'A9ABA6'); if (h > 1.7) { this.box(u - a / 2 - 0.04, w - d / 2 - 0.04, u + a / 2 + 0.04, w + d / 2 + 0.04, y0 + h, y0 + h + 0.1, MAT.METAL, shade(this.sideCol, 0.86)); } }
+      else { this.box(u - a / 2, w - d / 2, u + a / 2, w + d / 2, y0, y0 + h, h > 1.7 ? this.sideMat : MAT.METAL, h > 1.7 ? this.sideCol : 'A9ABA6'); if (h > 1.7 && lod < 2) { this.box(u - a / 2 - 0.04, w - d / 2 - 0.04, u + a / 2 + 0.04, w + d / 2 + 0.04, y0 + h, y0 + h + 0.1, MAT.METAL, shade(this.sideCol, 0.86)); } }
     } return this;
   }
 }
@@ -167,8 +176,8 @@ class Front {
       const from = o.to === undefined ? 0 : clamp(this.L - o.to - g.s0, 0, g.L), to = o.from === undefined ? g.L : clamp(this.L - o.from - g.s0, 0, g.L), strips = []; let s = from; if (to - from < 0.02) continue;
       for (const b of this.bays.filter(b => b.g === g && b.y0 < hi - 0.02 && b.y1 > yb + 0.02 && b.s1 > from && b.s0 < to).sort((p, q) => p.s0 - q.s0)) { if (b.s0 - s > 0.02) strips.push([s, b.s0, yb, 0]); if (b.y0 > yb + 0.02) strips.push([b.s0, b.s1, yb, b.y0]); if (b.y1 < hi - 0.02) strips.push([b.s0, b.s1, b.y1, 0]); s = b.s1; } if (to - s > 0.02) strips.push([s, to, yb, 0]);
       for (const [p, q, y0, cut] of strips) {
-        const line = cut ? cut : list ? edge(top.map(([x, y]) => [this.L - x - g.s0, y]).reverse(), p, q) : top, tall = Array.isArray(line) ? Math.max(...line.map(v => v[1])) : line, mine = this.holes.filter(w => w.g === g && w.s0 >= p - 0.02 && w.s1 <= q + 0.02 && (w.t === 'shop' ? w.top <= tall + 0.02 && w.top > y0 + 1 : w.y1 <= tall + 0.02 && w.y1 > y0 + 0.05)); this.holes = this.holes.filter(w => !mine.includes(w));
-        const a = on(g.a, g.b, p / g.L), b = on(g.a, g.b, q / g.L), lo = h.low(on(a, b, 0.5)), F = h.wall(a, b, y0, line, mine.map(w => ({ ...w, s0: w.s0 - p, s1: w.s1 - p })), { ...o, low: lo, ground: s => h.low(on(a, b, clamp(s / (q - p), 0, 1))) }); if (!cut) h.caps.push({ a, b, L: q - p, y0, line: list ? line : [[0, line], [q - p, line]], mat: o.mat ?? h.wallMat, col: o.col ?? h.wallCol, capped: o.capped }); for (const w of mine) w.after?.(F, w.s0 - p, w.s1 - p, o);
+        const lineOf = (u, v) => cut ? cut : list ? edge(top.map(([x, y]) => [this.L - x - g.s0, y]).reverse(), u, v) : top, line = lineOf(p, q), tall = Array.isArray(line) ? Math.max(...line.map(v => v[1])) : line, mine = this.holes.filter(w => w.g === g && w.s0 >= p - 0.02 && w.s1 <= q + 0.02 && (w.t === 'shop' ? w.top <= tall + 0.02 && w.top > y0 + 1 : w.y1 <= tall + 0.02 && w.y1 > y0 + 0.05)); this.holes = this.holes.filter(w => !mine.includes(w));
+        const a = on(g.a, g.b, p / g.L), b = on(g.a, g.b, q / g.L); if (!cut) h.caps.push({ a, b, L: q - p, y0, line: list ? line : [[0, line], [q - p, line]], mat: o.mat ?? h.wallMat, col: o.col ?? h.wallCol, capped: o.capped, cope: o.cope }); for (const [u, v, own] of h.lod < 2 ? columns(mine, p, q, h.lod ? 0.003 : 0.001) : [[p, q, mine]]) { const a = on(g.a, g.b, u / g.L), b = on(g.a, g.b, v / g.L), F = h.wall(a, b, y0, lineOf(u, v), own.map(w => ({ ...w, s0: w.s0 - u, s1: w.s1 - u })), { ...o, low: h.low(on(a, b, 0.5)), ground: s => h.low(on(a, b, clamp(s / (v - u), 0, 1))) }); for (const w of own) w.after?.(F, w.s0 - u, w.s1 - u, o); }
       }
     } return this;
   }
@@ -185,7 +194,7 @@ class Front {
     const wall = P.map(p => { const t = ((p[0] - F.a[0]) * F.t[0] + (p[1] - F.a[1]) * F.t[1]); return at(t, 0); }); if (foot) h.corbel(P, wall, y0, y0 - foot, shade(col(wc), 0.92)); else h.ceiling([...P].reverse(), y0, shade(col(wc), 0.8), wm);
     for (const y of belts) h.strip(P, y); if (!full) { if (h.lod > 1) h.strip(P, y1 - 0.02, lid ?? h.trimCol, 1.6); else h.crown(P, y1 + 0.05, 'mould', { c: lid ?? h.trimCol }); }
     h.pen(MAT.MEMBRANE, '969288', 1); h.g.poly(P.map(p => [p[0], h.y(full ? y1 - 0.01 : y1 + 0.05), p[1]]), [0, 1, 0]); // its flat top
-    this.bays.push({ g, s0, s1, y0: foot ? y0 - foot : y0, y1: full ? 1e9 : y1, P, full, fronts: (R ? R.flatMap((q, i) => q[1] < 0 ? [] : [i]) : round ? [] : [2, 1, 0]).sort((a, b) => b - a).map(i => [P[i], P[i + 1]]) }); return this;
+    this.bays.push({ g, s0, s1, y0: foot ? y0 - foot : y0, y1: full ? 1e9 : y1, top: y1, P, full, fronts: (R ? R.flatMap((q, i) => q[1] < 0 ? [] : [i]) : round ? [] : [2, 1, 0]).sort((a, b) => b - a).map(i => [P[i], P[i + 1]]) }); return this;
   }
   // The outline of the front in plan between x0 and x1, round all bays that reach the cornice.
   line(x0 = 0, x1 = this.L) { const o = [], p0 = this.L - x1, p1 = this.L - x0, put = p => { if (!o.length || len(o.at(-1), p) > 0.04) o.push(p); }; for (const g of this.segs) { const a = Math.max(0, p0 - g.s0), b = Math.min(g.L, p1 - g.s0); if (b - a < 0.02) continue; put(on(g.a, g.b, a / g.L)); for (const q of this.bays.filter(q => q.g === g && q.full && q.s0 > a - 0.01 && q.s1 < b + 0.01).sort((p, q) => p.s0 - q.s0)) q.P.forEach(put); put(on(g.a, g.b, b / g.L)); } return o; }
@@ -224,11 +233,11 @@ class Front {
   }
   // An awning over x0..x1 from height y1 on the wall down to y0 at its edge. kind: 'slope', 'dome'; val: height of its hanging edge, words on it.
   // ends: are its sides at the left and at the right open to view
-  awning(x0, x1, y0, y1, out, c, { kind = 'slope', val = 0.2, words = '', face = 'serif', ink = 'F2ECDC', stripe = 0, ends = [1, 1] } = {}) {
-    const h = this.h, g = h.g, { F, s0, s1 } = this.at(x0, x1), N = kind === 'dome' ? (h.lod > 1 ? 3 : h.lod ? 5 : 7) : 1, a = h.y(y0), b = h.y(y1), at = i => { const t = i / N; return kind === 'dome' ? [0.03 + out * Math.sin(t * Math.PI / 2), a + (b - a) * Math.cos(t * Math.PI / 2)] : [0.03 + out * t, b + (a - b) * t]; }, C = col(c), both = (pts, n, uv) => { h.pen(MAT.CLOTH, C, 7, stripe ? 3 : 0, 0xff, 0); g.poly(pts, n, uv); if (h.lod) return; h.pen(MAT.CLOTH, shade(C, 0.55), 7, stripe ? 3 : 0, 0xff, 0); g.poly(pts, n.map(v => -v), uv); };
+  awning(x0, x1, y0, y1, out, c, { kind = 'slope', val = 0.2, words = '', face = 'serif', ink = 'F2ECDC', stripe = 0, ends = [1, 1], edge = null } = {}) {
+    const h = this.h, g = h.g, { F, s0, s1 } = this.at(x0, x1), N = kind === 'dome' ? (h.lod > 1 ? 3 : h.lod ? 5 : 7) : 1, a = h.y(y0), b = h.y(y1), at = i => { const t = i / N; return kind === 'dome' ? [0.03 + out * Math.sin(t * Math.PI / 2), a + (b - a) * Math.cos(t * Math.PI / 2)] : [0.03 + out * t, b + (a - b) * t]; }, C = col(c), both = (pts, n, uv, C = col(c)) => { h.pen(MAT.CLOTH, C, 7, stripe ? 3 : 0, 0xff, 0); g.poly(pts, n, uv); if (h.lod) return; h.pen(MAT.CLOTH, shade(C, 0.55), 7, stripe ? 3 : 0, 0xff, 0); g.poly(pts, n.map(v => -v), uv); };
     for (let i = 0; i < N; i++) { const [z0, p] = at(i), [z1, q] = at(i + 1), l = Math.hypot(z1 - z0, p - q) || 1, u = (p - q) / l, v = (z1 - z0) / l; both([F.p(s0, p, z0), F.p(s1, p, z0), F.p(s1, q, z1), F.p(s0, q, z1)], [F.n[0] * u, v, F.n[1] * u], w => [(w[0] - F.a[0]) * F.t[0] + (w[2] - F.a[1]) * F.t[1], w[1], 0, 0]); }
-    const z = 0.03 + out; if (val) both([F.p(s0, a - val, z), F.p(s1, a - val, z), F.p(s1, a, z), F.p(s0, a, z)], F.out, w => [(w[0] - F.a[0]) * F.t[0] + (w[2] - F.a[1]) * F.t[1], w[1], 0, 0]); for (const [s, k, open] of [[s0, -1, ends[1]], [s1, 1, ends[0]]]) if (open) both([F.p(s, a - val * 0.4, 0.03), ...(val ? [F.p(s, a - val, z)] : []), ...Array.from({ length: N + 1 }, (_, i) => { const [e, y] = at(N - i); return F.p(s, y, e); })], [F.t[0] * k, 0, F.t[1] * k], () => [0, 0, 0, 0]);
-    if (words && h.lod < 2) h.letters(F, words, (s0 + s1) / 2, y0 - val * 0.78, val * 0.55, { face, col: ink, on: c, d: z + 0.006, max: (s1 - s0) * 0.85 }); return this;
+    const z = 0.03 + out; if (val) both([F.p(s0, a - val, z), F.p(s1, a - val, z), F.p(s1, a, z), F.p(s0, a, z)], F.out, w => [(w[0] - F.a[0]) * F.t[0] + (w[2] - F.a[1]) * F.t[1], w[1], 0, 0], col(edge ?? c)); for (const [s, k, open] of [[s0, -1, ends[1]], [s1, 1, ends[0]]]) if (open) both([F.p(s, a - val * 0.4, 0.03), ...(val ? [F.p(s, a - val, z)] : []), ...Array.from({ length: N + 1 }, (_, i) => { const [e, y] = at(N - i); return F.p(s, y, e); })], [F.t[0] * k, 0, F.t[1] * k], () => [0, 0, 0, 0]);
+    if (words && h.lod < 2) h.letters(F, words, (s0 + s1) / 2, y0 - val * 0.78, val * 0.55, { face, col: ink, on: edge ?? c, d: z + 0.006, max: (s1 - s0) * 0.85 }); return this;
   }
   // Half a dome of cloth over a round-headed opening, its stripes running down from the top, with a fringe. ink: colour of the stripes, n: how many
   shell(x0, x1, y0, y1, out, c, { ink = null, n = 9, val = 0.09, fringe = '4A4038' } = {}) {
