@@ -1,12 +1,12 @@
-// What walkers have in both hands: a crate before the belly.
+// What walkers have in both hands: a crate before the belly. (What they push: push.js)
 // Each load is thought out once for its bearer, on a body that stands as it will while it carries: where the thing is, which way each hand lies on it (the one that costs the wrist least) and how the elbow is turned. On the way the
 // thing goes with the trunk as one piece and the hands go with it, so nothing slips in the grip; legs and hips stay those of the walk (walk.js).
 import * as K from '../pose.js'; import { B, MOVED } from '../rig.js'; import { S, stand, reach, things, spin, pointAt, heading } from './solve.js'; import { grip } from './grips.js'; import { Hand, spot } from './hand.js'; import { Flesh, scan, settle } from './flesh.js'; import { dice, drift } from './track.js'; import { joint } from './posture.js'; import { within, placed } from './work.js'; import { CRATE } from './goods.work.js';
 const { I } = K, { sin, cos, max, asin, atan2, sqrt, hypot, PI } = Math, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, ease = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, D = PI / 180, NONE = Float64Array.of(0, 0, 0, 1), V = new Float64Array(3), up = (L, i, a) => spin(L, i, 1, 0, 0, a);
 // Who carries goes a little slower, with somewhat shorter steps set a little wider.
-const going = (p, s) => { const [, a, b, c] = s.F; return ease(.15, .75, (hypot(b.x - a.x, b.z - a.z) * (1 - s.p) + hypot(c.x - b.x, c.z - b.z) * s.p) / p.w.L0); }; // how much somebody walks (1) or stands (0): by the length of the step
-const slower = (p, v, l, wide) => { const w = p.w, st = w.st = { ...w.st }; st.speed *= v; st.width += wide * p.b.k; w.L0 *= sqrt(v) * l; };
-class Load {
+export const going = (p, s) => { const [, a, b, c] = s.F; return ease(.15, .75, (hypot(b.x - a.x, b.z - a.z) * (1 - s.p) + hypot(c.x - b.x, c.z - b.z) * s.p) / p.w.L0); }; // how much somebody walks (1) or stands (0): by the length of the step
+export const slower = (p, v, l, wide) => { const w = p.w, st = w.st = { ...w.st }; st.speed *= v; st.width += wide * p.b.k; w.L0 *= sqrt(v) * l; };
+export class Load {
   constructor(C, p, q) { const b = p.b; this.me = { p, b, C, on: { ...q?.on }, it: p.v.it, fit: C.acts.fits(p), def: {} }; this.R = dice(p.seed * 173 + 61); this.s = p.seed; this.H = []; this.rel = []; this.miss = 0; this.arms = [0, 1]; this.A = b.limbs.arm.map(l => l.L1 + l.L2); }
   // The body that everything is thought out with; raised: both thighs come forward so far.
   probe(raised = 0) { const { b } = this.me, L = new Float64Array(MOVED * 4); for (let i = 3; i < L.length; i += 4) L[i] = 1; this.hold(L); for (const i of I.thigh) up(L, i, -raised); K.forward(b, L, 0, b.pelvisY - .02 * b.k, 0, 0); stand(0, 0, 0, 0); return { T: Float64Array.from(K.T), Q: Float64Array.from(K.Q) }; }

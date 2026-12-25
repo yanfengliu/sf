@@ -45,6 +45,9 @@
 //                    that stands (halt 1). side: 1 the left foot comes down, -1 the right one; lean: how far the bicycle leans to that side; left out, both are as halting(seed) says. The person stays upright, only the bicycle leans, about the
 //                    line where its wheels touch the ground: draw it leaning by side * lean * halt (to the left if positive) and bring the right crank to halting(seed).crank (turn has to say the same).
 //                    scoot: the scooter leans by .05 to the foot that is down.
+//   box, full, tint  for walkers with a crate, addWalker({ carry: 'box', on }): 'crate' (wood) or 'bin' (painted, tint 1 to 10); what is in it: 'fruit', 'greens', 'loaves', 'none'. Left out: by the person.
+//   load, tint       for walkers with a hand truck, addWalker({ carry: 'handtruck', on }): 'cartons', 'cases', 'none'; the colour of its frame. The person brings it. It reaches 1.4 ahead of them and .45 across, leans towards them as suits
+//                    their height (handle and reach, metres above the ground and ahead of the hips, if it has to be otherwise), and its wheels follow the slope of the path. laid: true: somebody else draws it, act/push.js says where it is.
 //   drop             belongs to every seat, not only to those at a table: it says at once that this one sits, before anything of act/ is loaded.
 //        Example: a chair 45 cm high at a table of 74 cm, its back 24 cm behind the hips, the plates drawn by the room:   { clip: 'eat', x, z, y: floor + .45, drop: .45, heading, on: { table: .74, reach: .38, back: .24, laid: true } }
 //        Somebody who does something else from now on: crowd.change(p, { clip: 'read', on: {} }), with x, y, z, heading, drop where they differ. It goes over within half a second to a second; for standing up and sitting down the caller
@@ -78,7 +81,7 @@ export const POSES = {
   walk: old('walk'), stroll: old('walk'), brisk: old('walk'), jog: old('walk'), run: old('walk'), aged: old('walk'), cane: old('walk', { thing: 'cane' }), rollator: P('walk', { as: 'walk', thing: 'rollator' }), toddle: old('walk'), romp: old('walk'), handinhand: old('walk', { pair: true, apart: 0.55 }), // two side by side, holding hands: a couple, or an adult and a child. The second one: addWalker({ gait, with: the first })
   // ---- on the move: what they have with them (carry)
   'text-walk': old('walk', { thing: 'phone' }), box: P('walk', { made: true, as: 'bag', thing: 'box' }), tray: P('walk', { as: 'drink', thing: 'tray' }), backpack: P('walk', { as: 'walk', thing: 'backpack' }), suitcase: P('walk', { as: 'bag', thing: 'suitcase' }), groceries: P('walk', { as: 'bag', thing: 'groceries' }), flowers: P('walk', { as: 'bag', thing: 'flowers' }), umbrella: P('walk', { as: 'drink', thing: 'umbrella' }), child: P('walk', { as: 'walk', thing: 'baby' }), case: P('walk', { as: 'bag', thing: 'case' }),
-  stroller: P('walk', { as: 'walk', on: { handle: 1.02, reach: 0.42 } }), cart: P('walk', { as: 'walk', on: { handle: 1.00, reach: 0.45 } }), handtruck: P('walk', { as: 'walk', on: { handle: 1.05, reach: 0.38 } }), leash: P('walk', { as: 'walk', on: { collar: 0.45, reach: 1.4 } }),
+  stroller: P('walk', { as: 'walk', on: { handle: 1.02, reach: 0.42 } }), cart: P('walk', { as: 'walk', on: { handle: 1.00, reach: 0.45 } }), handtruck: P('walk', { made: true, as: 'walk', thing: 'handtruck', on: {}, room: [0.7, 2.1] }), leash: P('walk', { as: 'walk', on: { collar: 0.45, reach: 1.4 } }),
 };
 
 // Which pose shows an activity of src/life/acts.js: the usual one first, others that fit as well after it. Whoever wants variety takes one by the person's number.
