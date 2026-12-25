@@ -4,12 +4,14 @@ export const TYPE = 7, HAND = 8, SOFT = 16; // rim: its type, whether a railing 
 // Q.shut: the profile gets a face at a mouth as well, because the grown street may have no strip or walk there that would go on.
 const DARK = 0x4a1f1a; // the red of the railings in the city's tunnels
 const wallOf = (o, f) => (o.rim[f] & TYPE) === RIM.rail ? WALLS.bare : wallAt(WORKS[o.work], o.walk[f]), stretch = (o, f, wall) => (o.rim[f] & TYPE) === RIM.rail ? 1 : clamp(o.tall[f] / wall.tall, 0.7, 1.35);
+const BRICK = 2; // coat: the walks are of red brick (parts.js draws a walk that way when it is marked as plain)
 const GUARD = 0.85; // height of the low wall between roadway and walk in the Stockton Street Tunnel
 // The back of a barrier, a parapet or a walk that goes up to the ground behind it: a low wall. w: where the barrier begins, a and h: where its top ends.
 export function raised(Q, w, a, h, o, f, foot) { const t = Math.max(h + 0.02, Math.min(o.lip[f] + 0.05, (o.lid?.[f] ?? 99) - 0.1)), b = w + Math.max(a + 0.02, 0.1); Q.push([b, h, MADE.hold], [b + 0.01, t, MADE.fascia], [b + 0.17, t, MADE.fascia], [b + 0.2, foot, 0]); Q.key += 'r'; }
 export function street(o, f) {
   const type = o.rim[f] & TYPE; if (!type || o.stand & 4 || o.kind[f] === EDGE.seam) return null; const w = o.walk[f], h = o.curb[f], W = WORKS[o.work], up = o.up[f], nose = o.nose?.[f], c = nose ? Math.min(1, w / 0.4) : 1 /* the round end of a median: everything draws together towards its tip */, rise = h + 0.015 * w + (o.fall?.[f] ?? 0), foot = clamp(Math.min(o.soil[f ? 2 : 0], o.bank[f]) - 0.6, -14, -0.45), Q = []; let name = ''; if (nose && o.dip) return null;
   if (w > 0.03 || nose) { Q.push([0, -0.05, MADE.kerb]); const two = o.dips && o.rim[f] & HAND ? clamp((h - 0.45) / 0.45, 0, 1) : -1; /* the high walk of Broadway rises in two steps, a low one only in name */ if (two < 0) Q.push([0.015 * c, h - 0.03, MADE.kerb]); else { const m = Math.min(0.5, h / 2); Q.push([0.015, m, MADE.kerb], [0.015 + 0.075 * two, m + 0.01, MADE.kerb], [0.015 + 0.085 * two, h - 0.03, MADE.kerb]); } Q.push([(0.045 + 0.075 * Math.max(two, 0)) * c, h, MADE.kerb]); if (w > 0.4 || nose) Q.push([0.165 * c, h + 0.002, MADE.walk]); }
+  if (o.coat === BRICK) Q.style = 128;
   if (type === RIM.kerb) { if (o.lift[f] && !up && o.gap[f] >= 12.5) raised(Q, w - 0.16, 0, rise, o, f, foot); else if (o.gap[f] < 12.5) { const y = rise + o.step[f] / 2; Q.push([w, y, MADE.walk], [w + 0.1 * c, y - 0.02, MADE.fascia], [w + 0.12 * c, y - 0.3, 0]); } else Q.push([w, rise, MADE.fascia], [w + 0.02, up ? -0.4 : foot, 0]); }
   else if (type === RIM.cut && o.stand & 2) Q.push([w, w > 0.03 ? rise : -0.05, MADE.barrier], [w + 0.02, h, MADE.barrier], [w + 0.35, h, 0]); // below a roof the tunnel's own wall stands there
   else if (type === RIM.cut && o.dips) { // a wall with a coping, behind it a strip of pavement as far as the drawn ground needs to come back to its place

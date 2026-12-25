@@ -27,5 +27,5 @@ export function open(items) {
   // Bents: where the columns stand; l: metres beside the line, foot: the ground there, cap: the ends of the beam across, t: how far along the road their line moves for every metre to the right, guard: cars pass close by.
   const { bi, bs, bl } = D, m = bs.length / (bi.length / 4 || 1); for (let i = 0, q = 0; i * 4 < bi.length; i++) { const [road, work, n, how] = bi.subarray(i * 4, i * 4 + 4), [s, deep, ch, c0, c1, t = 0] = bs.subarray(i * m, i * m + m), l = [], foot = []; for (let k = 0; k < n; k++, q += 2) { l.push(bl[q]); foot.push(bl[q + 1]); } roads[road].bents.push({ s, work, deep, ch, l, foot, cap: how & 1 ? [c0, c1] : null, hung: !!(how & 2), guard: !!(how & 4), t: Math.abs(t) < 0.02 ? 0 : t }); }
   for (const [id, s, dir, t, low] of head.ends) if (t && roads[id]) (roads[id].abut ??= []).push({ s, dir, t, low }); // walls at the ends that lie aslant
-  return { D, roads, lines: head.lines, ends: head.ends, tubes: head.tubes ?? [], gear: head.gear ?? {}, fields: head.fields ?? [], tracks: head.tracks ?? [], marks: head.marks ?? [], total: head.total };
+  return { D, roads, lines: head.lines, ends: head.ends, tubes: head.tubes ?? [], gear: head.gear ?? {}, fields: head.fields ?? [], tracks: head.tracks ?? [], dig: head.dig ?? [], marks: head.marks ?? [], total: head.total };
 }
