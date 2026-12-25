@@ -6,7 +6,7 @@
 //   cabin(model) → { front: [place, …], back: [place, …], H }        places { x, y, z } in the frame of the car: x to the right of whoever drives, z backwards from its middle, y: see SEAT in styles.js
 // The last number of a piece of motion says in which car somebody sits: (CARS + slot) * 4 + 1; numbers below that are the buses, and the trucks that are drawn like them.
 import { SPECS } from '../assets/cars/specs.js'; import { TRUCKS } from '../assets/vehicles/work.facts.js'; import { ACT } from '../../life/acts.js'; import { roll } from '../../life/rand.js'; import { M, SEAT } from './styles.js'; import { tallOf } from './bodies.js';
-export const CARS = 4096, AS = { taxi: 'liftback', stepvan: 'van', cargovan: 'van', garbage: 'van', flatbed: 'pickup' }; // taxis and the vans and trucks of the firms wear one of the car models until their own are there (vehicles.js)
+export const CARS = 4096, AS = { cargovan: 'van', flatbed: 'pickup' }; // vans and trucks without a model of their own wear one of the car models (vehicles.js)
 const NEAR = 82 /* metres: farther away the glass of the models is dark (rolling.js) */, KEEP = 16, STRANGER = 7e9 /* numbers of those nobody knows: whoever drives a called taxi or gives a colleague a lift */, SINK = 0.02, SEATS = { front: [2.12, 0.52], rear: [2.93, 0.55] } /* as in assets/cars/model.js */, WHEEL = 0.53 /* metres from the hips to the middle of the steering wheel */, hyp = Math.hypot, R = (what, a, b = 0) => roll(13, what, a, b);
 
 const cabins = new Map(), at = (l, y0) => { for (let i = 1; i < l.length; i++) if (l[i][0] >= y0) return l[i - 1][1] + (l[i][1] - l[i - 1][1]) * (y0 - l[i - 1][0]) / (l[i][0] - l[i - 1][0]); return l.at(-1)[1]; };
