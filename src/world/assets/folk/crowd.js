@@ -20,6 +20,7 @@ import { Streets, TICK } from './streets.js';
 import { animate, attend, speaker, spell, turn } from './face.js';
 import { hold } from './hold.js';
 import { show, standIn, role, waits } from './change.js';
+import { hang } from './act/hang.js';
 // Whatever goes beyond standing, talking, sitting and walking lies in act/ and is loaded after the first picture, once somebody needs it.
 
 const { Q, T, I, ROW, Build } = K, D = Math.PI / 180, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, ease = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -113,8 +114,8 @@ export class Crowd extends Streets {
   end(p, b, kind, out, o, share = 1) { const h = kind && !(p.far > 90) ? hold(p, b, L, kind, share) : null; K.finish(b, out, o); if (h) { p.thing = this.A.things[h.thing]; p.thingMode = h.mode; p.grasp = h.at; out.set(h.m, o + B.propR * 12); } else p.thing = p.grasp = null; }
   // In conversation: talking with the hands while it is their turn, listening otherwise.
   converse(p, time, t) { const g = p.group, s = speaker(g, time), on = k => k === g.all.indexOf(p) ? 1 : 0, now = on(s.i), u = time - s.a; let w = now; if (u < .8) { const old = on(turn(g, s.k - 1)); w = old + (now - old) * ease(0, .8, u); } if (w < 1) p.hear.at(t, L, P, 1 - w, true); if (w > 0) { const x = P[0], y = P[1], z = P[2]; p.speak.at(t, L, P, w, w >= 1); if (w < 1) { P[0] = x + (P[0] - x) * w; P[1] = y + (P[1] - y) * w; P[2] = z + (P[2] - z) * w; } } }
-  // Small differences between bodies: arms clear of wider hips.
-  shape(p, L1 = L) { const L = L1; if (p.out > .01) for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, k = I.arm[i] * 4; K.about(q4, 0, 0, 1, s * p.out); K.mul(q5, 0, q4, 0, L, k); L[k] = q5[0]; L[k + 1] = q5[1]; L[k + 2] = q5[2]; L[k + 3] = q5[3]; } }
+  // Differences between bodies: arms that hang lie at the own sides, others keep clear of wider hips (act/hang.js).
+  shape(p, L1 = L, hangs = !p.sits) { hang(p, L1, hangs); }
   // Puts the feet of a standing pose on uneven ground: the hips sink until both reach, then each leg bends as it must.
   feet(p, b) {
     const g = p.ground; if (!g) return; const f = FT; let low = 0, high = -9; for (let i = 0; i < 2; i++) { const k = I.foot[i] * 3, h = g(T[k], T[k + 2]), d = clamp(h - p.y, -.35, .35); f[i].d = d; f[i].x = T[k]; f[i].y = T[k + 1] + d; f[i].z = T[k + 2]; low = Math.min(low, d); high = Math.max(high, d); } const drop = Math.min(0, low + .012) + Math.min(0, high) * 0; if (!drop && high < .003) return;
