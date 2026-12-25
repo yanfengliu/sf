@@ -20,13 +20,14 @@ Reconstruct from measurement, then add architecture. Sources: USGS 2023 lidar at
 
 Fake or primitive trees and houses, tidy uniform yards, people sliding or passing through things, shimmer when the camera moves, black frames, slow first load, panels shown before they are asked for.
 
-## Wild ground: dunes and natural hills (next after the publish of 25 December)
+## Wild ground: dunes and natural hills
 
-Why: the dunes behind Ocean Beach and the natural hills (Bernal, Twin Peaks, Corona Heights, Glen Canyon, Bayview Hill, McLaren Park, the Presidio's bluffs, Fort Funston) are drawn as mown green lawn. In late June the grass there is straw-coloured, knee-high and patchy, with dark coyote brush and lupine in the hollows; dunes are sand with tufts of grey-green marram grass and mats of ice plant.
+Done on 25 December for the whole city: `tools/bake/yards/wild.mjs` marks natural places (the city's natural areas, dunes, bluffs, the Marin headland, Alcatraz, Yerba Buena) and sorts them by the aerial picture into dry grass, half dry grass, brush, bare earth, rock, dune and sand; `wildAt` and `wildCol` in `src/world/ground/yards.card.js` draw them, `turf.js` grows the blades. Ice plant colours the bluffs at Fort Funston. Inside natural places steep ground stays what it is, elsewhere a steep bank is grown over.
 
-1. `src/world/ground/yards.js`: two more stones at the end of `STONE.names`, `dune` (14) and `wild` (15), both also in `STONE.soft` and in the green list of `growing()`. `yards.card.js`: two more rows of `LAYER` (dune like sand, wild like soil) and two cases of `coverAt`.
-2. `src/world/streets.js` line 207 (`kind > 8 && kind < 12`): dune = its own sand with grass over it by `coverAt`; wild = like lawn, `col` is the colour of the grass there, patches of green and straw by the noises of 9 m and 1.7 m, flag FOLIAGE. No new texture: that stage is full. The same in `src/world/freeways/parts.js` (theirs: a wish).
-3. `src/world/ground/turf.js`: for 14 and 15 tall blades (dune 0.4 to 0.9 m, wild 0.2 to 0.5 m) drawn together into clumps on a jittered grid of about 0.45 m, bent by the wind; they shrink into the ground between 15 and 22 m like all others.
-4. `tools/bake/yards.mjs`: inside `grounds` of the kind "natural resource management area", `nature` of the kinds scrub, heath, grassland, and the grown parts of beaches and sand (Ocean Beach, Sunset Dunes, Baker Beach, Fort Funston) the kinds 5 and 7 become `wild` or `dune`; the colour of `wild` comes from the aerial picture, so that north slopes stay green.
-5. Shrubs as trees of the species `shrub` where the aerial picture shows dark spots of 1 to 4 m in those areas (`tools/bake/trees`), for the outline of the hills.
-6. Look at: dunes `-7995,~1.7,5230;-7960,~2,5190;60` and `-7900,~14,5300;-7990,~4,5200;60`, Bernal Hill (449, 6466), Twin Peaks, Corona Heights (-1668, 4046), Glen Canyon (-2019, 6732).
+Still to do, in this order:
+
+1. Bushes as real plants: a step after `tools/bake/trees/clear.mjs` that finds bushes in the laser scan (at least 1 m high, inside natural places, off paths, roads and houses) and adds them as the species `shrub` at the end of `trees.bin`: about 100,000, for the outline of the hills.
+2. Beach grass as real blades between 22 and 80 m: the dunes at Ocean Beach have too few tufts.
+3. Corona Heights: hard edges between green and brown patches.
+4. The same colours for the slopes beside freeways (`src/world/freeways/parts.js`, the freeways session's file: a wish).
+5. Look at Golden Gate Park's rough ground, McLaren Park and the Presidio's bluffs.

@@ -30,18 +30,19 @@ export async function handmade() {
 let one = null; export const marker = () => one ??= handmade().catch(e => { warn('houses', e); return r => r; });
 
 // Trees by hand: takes out those near the places in `drop` ([x, z, radius]) and puts in those in `add` ({ species, at: [x, z], h, r, y?, street?, pit? }). F: the entry of trees.bin.
-// Nobody else's trees change: a tree's shape follows from its number, so what is taken out keeps its place in the list and what is new goes to the end.
+// Nobody else's trees change: a tree's shape follows from its number, so what is taken out keeps its place in the list and what is new goes to the end (from number `own` on; those take their looks from their place).
+// A tree of the city within half a crown of one planted here is the same tree, or stands in its way: it goes too. Where a crown is cut back beside a wall is in trees.bin for these as well, by their places (tools/bake/trees/clear.mjs).
+export const TWIN = t => Math.max(1, 0.5 * (t.r ?? (t.h ?? 8) * 0.32));
 export async function plant(F, coarse, groundAt) {
   const all = await collect('trees'), D = F.data, P = D.at.array, n = F.n, add = []; let kind = D.kind.array;
-  // Circles in which trees go: a coarse map says where there are any, so the 350,000 others cost a glance each.
-  const drops = all.flatMap(({ value }) => value.drop ?? []); if (drops.length) {
+  for (const { region, value } of all) for (const t of value.add ?? []) if (Array.isArray(t.at) && F.species.includes(t.species)) add.push(t); else warn(`${region}/trees.js`, `no such tree: ${t.species} at ${t.at}. There are ${F.species.join(', ')}`);
+  // Circles in which trees go: a coarse map says where there are any, so the 600,000 others cost a glance each.
+  const drops = [...all.flatMap(({ value }) => value.drop ?? []), ...add.map(t => [...t.at, TWIN(t)])]; if (drops.length) {
     const C = 64, X = -16384, Z = -16384, W = 512, map = new Uint8Array(W * W), near = new Map(); for (const d of drops) for (let k = Math.floor((d[1] - d[2] - Z) / C); k <= Math.floor((d[1] + d[2] - Z) / C); k++) for (let j = Math.floor((d[0] - d[2] - X) / C); j <= Math.floor((d[0] + d[2] - X) / C); j++) { const c = k * W + j; if (!(c >= 0 && c < W * W)) continue; map[c] = 1; if (near.has(c)) near.get(c).push(d); else near.set(c, [d]); }
     for (let i = 0; i < n; i++) { const x = P[i * 2], z = P[i * 2 + 1], c = Math.floor((z - Z) / C) * W + Math.floor((x - X) / C); if (map[c] !== 1) continue; for (const [a, b, r] of near.get(c)) if ((x - a) ** 2 + (z - b) ** 2 < r * r) { if (kind === D.kind.array) kind = kind.slice(); kind[i * 4] = 255; kind[i * 4 + 2] = 0; break; } }
   }
-  for (const { region, value } of all) {
-    for (const t of value.add ?? []) if (Array.isArray(t.at) && F.species.includes(t.species)) add.push(t); else warn(`${region}/trees.js`, `no such tree: ${t.species} at ${t.at}. There are ${F.species.join(', ')}`);
-  }
   if (!add.length) return kind === D.kind.array ? F : { ...F, data: { ...D, kind: { ...D.kind, array: kind } } };
   const more = (c, size, fill, from = c.array) => { const a = new c.array.constructor((n + add.length) * size); a.set(from); add.forEach((t, j) => a.set(fill(t), (n + j) * size)); return { ...c, array: a }; };
-  return { ...F, n: n + add.length, data: { ...D, at: more(D.at, 2, t => t.at), size: more(D.size, 2, t => [t.h ?? 8, t.r ?? (t.h ?? 8) * 0.32]), kind: more(D.kind, 4, t => [F.species.indexOf(t.species), t.street ? 0 : 1, Math.round((t.pit ?? 0) * 50), 0], kind), ...(D.rise ? { rise: more(D.rise, 1, t => [Math.round(((t.y ?? groundAt(...t.at)) - coarse(...t.at)) * 100)]) } : {}) } };
+  const knives = new Map(), mark = (x, z) => Math.round(x * 16) + ',' + Math.round(z * 16); if (D.handAt) for (let i = 0, c = 0, A = D.handAt.array, m = D.handCuts.array; i < m.length; c += m[i++]) knives.set(mark(A[i * 2], A[i * 2 + 1]), D.handCut.array.subarray(c * 3, (c + m[i]) * 3)); const cut = add.map(t => knives.get(mark(...t.at)) ?? []), old = D.cut?.array, all3 = old ? new Uint8Array(old.length + cut.reduce((a, c) => a + c.length, 0)) : null; if (old) { all3.set(old); let o = old.length; for (const c of cut) { all3.set(c, o); o += c.length; } }
+  return { ...F, n: n + add.length, own: n, data: { ...D, ...(old ? { cuts: more({ array: D.cuts.array }, 1, t => [cut[add.indexOf(t)].length / 3]), cut: { ...D.cut, array: all3 } } : {}), at: more(D.at, 2, t => t.at), size: more(D.size, 2, t => [t.h ?? 8, t.r ?? (t.h ?? 8) * 0.32]), kind: more(D.kind, 4, t => [F.species.indexOf(t.species), t.street ? 0 : 1, Math.round((t.pit ?? 0) * 50), 0], kind), ...(D.rise ? { rise: more(D.rise, 1, t => [Math.round(((t.y ?? groundAt(...t.at)) - coarse(...t.at)) * 100)]) } : {}) } };
 }
