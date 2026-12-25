@@ -86,3 +86,6 @@ The laser scan of 2023 is the truth for every place and size. Everything else is
 - The open map often has a crossing twice, once as a line across the street and once per half beside an island: 992 of 10,833 painted crossings lay on another one. Compare direction and overlap before painting.
 - What is drawn after the G-buffer (cables, lamps, glass, stars) must fade in the fog bank by itself: aerial() does it when FOGGY is defined, and the forward scene defines it for every material that is added to it.
 - public/world/trees.bin was once replaced by a fresh run of trees.mjs without the last clearing, and 2,598 trees stood in houses again. Compare its number of trees with .cache/released/world/trees.bin before baking on it.
+- Haze read from the darkest spots of an aerial photo must leave out open water: it is darker than any shade and has less red, so every hillside beside it came out red-brown (yards.mjs, `wet`).
+- A mark in the surface buffer means one thing only. The landmarks gave GLASS to stone as well, to hand over their shade; when panes got a stronger mirror, all stone mirrored too. Check who else writes a flag before giving it a new meaning.
+- The desk hands out `export default null` for region files that are not committed and whose role is not named in its command: name `region:<id>` when starting it for a new region folder.

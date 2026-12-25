@@ -13,7 +13,7 @@ Coordinates are x,z in metres. State: open, doing, done.
 | 3 | Window panes are flat navy or grey sheets; car paint looks like rubber; a van drives with an empty cab | everywhere | buildings (panes), things (cars), life (drivers) | done (panes and car paint mirror sky, houses and trees); life: drivers |
 | 4 | Empty streets in the evening: two people at Valencia and 18th at 19:48, one or two on Castro at 20:36, none at the Ferry Building at 21:30, no moving car on I-80 or Van Ness. Real: hundreds. Café tables, parklets, queues | every shopping street, freeways | life | open |
 | 5 | Concrete and pale walls burn out in the sun, spotless, one or two identical dots per slab. Real sidewalks: mid grey, patched, black with gum | everywhere | streets | doing: sidewalks 13 % darker, still nearly white in full sun |
-| 6 | Bare house fronts: smooth plaster, long blank side walls. Real: downpipes, house numbers, vents, a dish, patched paint, weeds; hedges, bins | all residential streets | buildings; streets (front yards) | open |
+| 6 | Bare house fronts: smooth plaster, long blank side walls. Real: downpipes, house numbers, vents, a dish, patched paint, weeds; hedges, bins | all residential streets | buildings; streets (front yards) | done (ad68321): pipes, vents, meters, dishes, patched paint. Left: hedges and bins (streets) |
 | 7 | Shop windows: figures of three blocks, notes over the shop's own letters, blank beige panes; Castro's shops are dark at 20:36 | every shopping street | buildings | done (bc50b9e) |
 | 8 | Sky: deep blue with thin streaks in every picture. Late in June the western half often lies under fog in the morning. A fog bank from the ocean, paler blue, softer light | everywhere | engine | doing: fog bank over ocean and strait by the hour (src/engine/fogbank.js); the sky itself matches the photographs |
 | 9 | Trees: lime crowns lit evenly, no dark inside; lemon under street lamps; conifers at Hallidie Plaza (1034,1903) and Union Square; a crown swallows a walker's head (1206,973) | everywhere | plants | doing: crowns done; left: conifers at Hallidie Plaza and Union Square, the crown at (1206,973) |
@@ -22,7 +22,7 @@ Coordinates are x,z in metres. State: open, doing, done.
 | 12 | Bay water: holiday blue, long satin streaks, noise near the bank; from above pale blotches with hard holes. Real: grey green, short steep waves, ferries, freighters | whole waterfront | engine | done |
 | 13 | Crowds on parade: forty in one row at Lombard (135,-73), sixty shoulder to shoulder at Steiner (-1180,2805). Real: twos to fives, sitting, facing each other | at the sights | life | open |
 | 14 | Paint, rails and lanes collide: zebra bars over streetcar rails (1030,1915), two crossings overlap (-5323,4264), a bus on the lawn (798,116) | many crossings | streets; life (bus) | done (992 doubled crossings cleared, rails above the paint); life: bus on the lawn |
-| 15 | Hillsides red brown with black tufts; real in June: blond grass and grey green scrub | Twin Peaks (-2420,5626), Stow Lake | streets | doing |
+| 15 | Hillsides red brown with black tufts; real in June: blond grass and grey green scrub | Twin Peaks (-2420,5626), Stow Lake | streets | done: beside water the haze was read off the dark sea and tinted the photo red; now from land only (yards.mjs), dry grass lighter, bare patches with soft edges, no sand on cliffs (wild.mjs). Left: inky blots at Stow Lake, to be looked at |
 | 16 | The far shore: Oakland and Berkeley are bare pinkish desert | every view east from a height | engine | done |
 | 17 | Wires: a kink in empty air (-1331,4332), house lines end in bare plaster, Union and Columbus lacks most of its net | all trolley streets | things | open |
 | 18 | Saw teeth on shadow edges under viaducts at night (1355,7620); a wooden fence closes I-80 (2308,1887) | viaducts | engine; streets (fence: done) | open |
@@ -32,7 +32,7 @@ Coordinates are x,z in metres. State: open, doing, done.
 | 22 | In front of the Ferry Building (2240,700): a field of asphalt with a red box. Real: a paved plaza, streetcar tracks, palms | one place | streets, region:north-beach | open |
 | 23 | Pier 39 (853,-804): anonymous sheds, saplings, three people. Real: a huge sign, flags, weathered timber, crowds | one place | region:north-beach | open |
 | 24 | Ocean Beach: a smooth brown sheet without footprints, ripples, kelp or people; a ditch (-8078,3540) where the sea wall belongs | one place | streets, life | open |
-| 25 | Views of the bridge: Battery Spencer (-5508,-2897) is white pyramids with grass through them; Pier 14 (2495,857) a dyke of gravel; the Golden Gate Bridge too bright from afar | three places | streets, engine | doing: Pier 14 done; left: Battery Spencer, the red of the bridge from afar |
+| 25 | Views of the bridge: Battery Spencer (-5508,-2897) is white pyramids with grass through them; Pier 14 (2495,857) a dyke of gravel; the Golden Gate Bridge too bright from afar | three places | streets, engine | done: Pier 14; Battery Spencer by hand (regions/headlands), 10,600 guessed trees taken off the Marin hills and the groves of Kirby Cove planted (trees/marin.mjs). Left: the red of the bridge from afar (engine) |
 
 Not judged by the critic: movement, weather, interiors, running cable cars, City Hall, Oracle Park, Fisherman's Wharf, Broadway and Columbus.
 
