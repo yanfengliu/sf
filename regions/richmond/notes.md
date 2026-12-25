@@ -7,7 +7,7 @@ Sheets B5 to G5. Owner: `region:richmond` (same session as Marina and Presidio).
 | part | state |
 | --- | --- |
 | Cliff House with plaza, stair, forecourt, path to the lookout (`cliff-house`, `cliff-house-plaza`), its cliffs (`cliff-house-rocks`), viaduct and sea wall of the road (`beach-road`), rock faces of Sutro Heights, sand of Kelly's Cove, Camera Obscura (`camera-obscura`) | stand, compared with photographs by day and at night |
-| Legion of Honor with the Thinker | building stands, its forecourt is on the way; comes with the next commit |
+| Legion of Honor (`legion-of-honor`) with the Thinker (`the-thinker`) and its forecourt (`legion-forecourt`): walk, lawns, balustrades, lions, El Cid, Joan of Arc, rim of the basin | stand, compared with photographs by day and at night |
 | Sutro Baths' ruins, Lands End Lookout, Sutro Heights, Temple Emanu-El, Holy Virgin Cathedral, St. Ignatius and the university, Balboa and Alexandria Theatres, rows on Clement Street and Geary | not begun |
 
 ## Cliff House (-8302, 2607)
@@ -35,6 +35,31 @@ Sheets B5 to G5. Owner: `region:richmond` (same session as Marina and Presidio).
 **Left out.** The wind turbine of 2017 (gone), benches and signs on the plaza, Seal Rocks beyond what the terrain shows.
 
 **Weak.** The house is closed since the end of 2020, here some of its rooms are lit. The sea is flat where it meets the sand, without surf (water is the lead's). The slope north of the hand-made one, down to the baths, is still the city's lawn with a fence that is not there: it belongs to the Sutro Baths, the next piece here.
+
+## Legion of Honor (-7137, 1921), 1924
+
+Drawn at rest: x to the right as seen from the drive, z towards the drive, 0 on the axis through gateway, Thinker, pyramid, portico and rotunda; `PLACE` in `legion-stone.js` turns it into the city. The right half is drawn, the left one is its mirror image; single things come after that.
+
+| file | what |
+| --- | --- |
+| `legion-stone.js`, `kit.js` | axes, surfaces, colours, profiles; ashlar, orders, balustrades, garlands, copies |
+| `legion-front.js`, `legion-gate.js` | pavilions towards the drive, triumphal gateway with its vault |
+| `legion-court.js` | colonnades, portico, floor laid stone by stone, glass pyramid, pedestal |
+| `legion-walls.js`, `legion-rotunda.js` | long sides, rear front, roofs; rotunda with its dome |
+| `legion-figures.js`, `legion-boughs.js`, `legion-busts.js`, `legion-sculpt.js` | reliefs, Fames, branches, busts, statues; soft solids laid into triangles |
+| `legion-thinker.js` | the Thinker, an entry of his own with his own label |
+| `legion-lines.js` | the forecourt's lines and heights; building, ground and trees read them from here |
+| `legion-forecourt.js` | an entry of its own: balustrade round the lawns, rails and lamps of the walk, hedges and flowers, pedestals, signs of the parking places, rim of the basin |
+| `legion-riders.js` | El Cid, Joan of Arc, the lions: one list of solids for each, carved near by, drawn as prisms far away |
+| `ground.js`, `trees.js` | walk with its slabs, lawns, beds, steps, parking places, wood chips up to the drive, ground under the court (0.3 m below its floor); shrubs where the scan shows them, no trees on the lawns. Bare beds are `sand` and `gravel` in earth colours: `soil` and `mulch` grow weeds of their own |
+
+**Sources.** Laser scan of 2023: outline, heights, roofs; in the forecourt the balustrade's round ends (radius 13.73, fitted to 5 cm), the lawns' heights every five metres, height, length and place of every sculpture. Photographs of 2008 to 2023 (exterior series of 3 January 2015, rear front, court, night) and the pictures of the Library of Congress. The Thinker: four photographs whose standpoints were solved from the columns behind him, 330 points of his outline (about 1 cm). El Cid: two photographs from his right side, his outline from the left; Joan of Arc: her outline against the morning sun; the right lion from the drive (365 pixels a metre).
+
+**Night.** Boxes on the lawn light pavilions and gateway (420 and 460 candela: more washes the amber out), bollards the walk; at the head of the steps stand two lamps on each side (one of them amber), at their foot and low at the rails small ones: all as in the photograph at night. Loggias and court are paler than the front, small spots the loggias, a cove the portico (photograph `Legion_of_Honor_at_night.jpg`).
+
+**Guesses.** Everything behind the doors (dark), the long sides' basement below the trees, colours in even light. In the forecourt: slabs of 1.83 by 1.22 m (from the perspective of one photograph), flowers beside the walk; the left lion is the right one mirrored; Joan's horse is El Cid's at two thirds with another neck, head and tail, her face and armour are plain.
+
+**Weak.** The busts in the round shells are plainer than the real ones, the relief of trophies under them is rounder; both are seen from ten metres and more. The riders have no inscriptions on their pedestals and no mail or ornament on their clothes. The basin's water is the city's: dark, without its jet (asked of the lead). 249,000 triangles near by, the most a building may have; the forecourt adds 151,000.
 
 ## Next, in this order
 

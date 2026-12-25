@@ -1,0 +1,68 @@
+import { shade } from '../../src/world/assets/landmarks/kit.js';
+
+// Figures as soft solids: limbs, eggs and blocks that melt into each other, laid into triangles on a grid (surface nets). Only the solids near a block of the grid are asked, so a figure of a hundred solids is ready in some ten milliseconds.
+// A solid is { f: distance, b: ball around it [x, y, z, r], k: how softly it joins what came before it, cut: it is taken away }; a list of solids with a k of its own is a solid too: bunch(k, …).
+const H = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c), cl = (x, a, b) => x < a ? a : x > b ? b : x, add = (a, b, t = 1) => [a[0] + b[0] * t, a[1] + b[1] * t, a[2] + b[2] * t];
+export const unit = v => { const l = H(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+// Tube from a to b; r: radius, or [at a, half way, at b]. n, q: pressed flat along n to q times its thickness.
+export function limb(a, b, r, k = 0.03, { n = null, q = 1 } = {}) {
+  const [r0, rm, r1] = Array.isArray(r) ? r.length > 2 ? r : [r[0], (r[0] + r[1]) / 2, r[1]] : [r, r, r], X = b[0] - a[0], Y = b[1] - a[1], Z = b[2] - a[2], s = X * X + Y * Y + Z * Z || 1e-9, c1 = 4 * rm - 3 * r0 - r1, c2 = 2 * r0 + 2 * r1 - 4 * rm, w = 1 / (q * q) - 1, N = n && unit(n), R = Math.max(r0, rm, r1) * Math.max(1, q), ax = a[0], ay = a[1], az = a[2], xs = X / s, ys = Y / s, zs = Z / s;
+  const f = N ? (x, y, z) => { x -= ax; y -= ay; z -= az; let t = x * xs + y * ys + z * zs; t = t < 0 ? 0 : t > 1 ? 1 : t; x -= X * t; y -= Y * t; z -= Z * t; const g = x * N[0] + y * N[1] + z * N[2]; return Math.sqrt(x * x + y * y + z * z + g * g * w) - r0 - t * (c1 + t * c2); }
+    : (x, y, z) => { x -= ax; y -= ay; z -= az; let t = x * xs + y * ys + z * zs; t = t < 0 ? 0 : t > 1 ? 1 : t; x -= X * t; y -= Y * t; z -= Z * t; return Math.sqrt(x * x + y * y + z * z) - r0 - t * (c1 + t * c2); };
+  return { f, k, b: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, Math.sqrt(s) / 2 + R] };
+}
+// Egg with half axes [p, q, s] along the axes A = [ax, ay, az] (the city's if left out).
+export function egg(c, [p, q, s], k = 0.03, A = null) {
+  const m = Math.min(p, q, s), P = 1 / p, Q = 1 / q, S = 1 / s; const f = (x, y, z) => { let u = x - c[0], v = y - c[1], w = z - c[2]; if (A) { const [a, b, e] = A, i = u * a[0] + v * a[1] + w * a[2], j = u * b[0] + v * b[1] + w * b[2]; w = u * e[0] + v * e[1] + w * e[2]; u = i; v = j; } u *= P; v *= Q; w *= S; const l = Math.sqrt(u * u + v * v + w * w); return l < 1e-3 ? -m : l * (l - 1) / Math.sqrt(u * u * P * P + v * v * Q * Q + w * w * S * S); };
+  return { f, k, b: [...c, Math.max(p, q, s)] };
+}
+export function block(c, [p, q, s], r = 0.01, k = 0.03, A = null) {
+  const f = (x, y, z) => { let u = x - c[0], v = y - c[1], w = z - c[2]; if (A) { const [a, b, e] = A, i = u * a[0] + v * a[1] + w * a[2], j = u * b[0] + v * b[1] + w * b[2]; w = u * e[0] + v * e[1] + w * e[2]; u = i; v = j; } u = Math.abs(u) - p + r; v = Math.abs(v) - q + r; w = Math.abs(w) - s + r; return H(Math.max(u, 0), Math.max(v, 0), Math.max(w, 0)) + Math.min(Math.max(u, v, w), 0) - r; };
+  return { f, k, b: [...c, H(p, q, s)] };
+}
+// Trunk along stations [[x, y, z], half width, half depth, direction to the side]: an oval that changes from one to the next.
+export function trunk(S, k = 0.03) {
+  const seg = []; for (let i = 0; i + 1 < S.length; i++) { const [a, b0, d0, n0] = S[i], [b, b1, d1, n1] = S[i + 1], v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], m = unit(n0), n = unit(n1); seg.push(Float64Array.of(...a, ...v, 1 / (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), b0, b1 - b0, d0, d1 - d0, ...m, n[0] - m[0], n[1] - m[1], n[2] - m[2])); }
+  const f = (x, y, z) => { let best = 1e3; for (let i = 0; i < seg.length; i++) { const g = seg[i]; let p = x - g[0], q = y - g[1], r = z - g[2], t = (p * g[3] + q * g[4] + r * g[5]) * g[6]; t = t < 0 ? 0 : t > 1 ? 1 : t; p -= g[3] * t; q -= g[4] * t; r -= g[5] * t; const B = g[7] + g[8] * t, D = g[9] + g[10] * t, s = p * (g[11] + g[14] * t) + q * (g[12] + g[15] * t) + r * (g[13] + g[16] * t), S2 = s * s, E2 = Math.max(0, p * p + q * q + r * r - S2), b = 1 / (B * B), d = 1 / (D * D), l = Math.sqrt(S2 * b + E2 * d), o = l < 1e-3 ? -D : l * (l - 1) / Math.sqrt(S2 * b * b + E2 * d * d); if (o < best) best = o; } return best; };
+  const c = S.reduce((q, s) => add(q, s[0], 1 / S.length), [0, 0, 0]); return { f, k, b: [...c, Math.max(...S.map(s => H(s[0][0] - c[0], s[0][1] - c[1], s[0][2] - c[2]) + Math.max(s[1], s[2])))] };
+}
+export const cut = s => ({ ...s, cut: true });
+// Several solids that first join among themselves and then, with the softness k, the rest.
+export function bunch(k, ...L) { const c = [0, 1, 2].map(i => L.reduce((q, s) => q + s.b[i], 0) / L.length); return { list: L, k, b: [...c, Math.max(...L.filter(s => !s.cut).map(s => H(s.b[0] - c[0], s.b[1] - c[1], s.b[2] - c[2]) + s.b[3]))] }; }
+const near = (L, x, y, z, r) => { const O = []; for (const s of L) { const e = r + s.k; if (H(x - s.b[0], y - s.b[1], z - s.b[2]) - s.b[3] > e) continue; if (s.list) { const l = near(s.list, x, y, z, r); if (l.length && !l[0].cut) O.push({ list: l, k: s.k, b: s.b }); } else if (s.f(x, y, z) < e * 1.2 + 0.005) O.push(s); } return O; };
+const ask = (L, x, y, z) => { let d = 1e3; for (const s of L) { const e = s.list ? ask(s.list, x, y, z) : s.f(x, y, z), k = s.k; if (s.cut) { const a = -d, h = k - Math.abs(a - e); d = -((a < e ? a : e) - (h > 0 ? h * h / (4 * k) : 0)); } else { const h = k - Math.abs(d - e); d = (d < e ? d : e) - (h > 0 ? h * h / (4 * k) : 0); } } return d; };
+
+// Soft noise between 0 and 1, one bump a unit.
+const grain = (i, j, k) => { let h = Math.imul(i, 0x27d4eb2d) ^ Math.imul(j, 0x165667b1) ^ Math.imul(k, 0x1b873593); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export function noise(x, y, z) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), m = (a, b, t) => a + (b - a) * t; x -= i; y -= j; z -= k; x *= x * (3 - 2 * x); y *= y * (3 - 2 * y); z *= z * (3 - 2 * z);
+  return m(m(m(grain(i, j, k), grain(i + 1, j, k), x), m(grain(i, j + 1, k), grain(i + 1, j + 1, k), x), y), m(m(grain(i, j, k + 1), grain(i + 1, j, k + 1), x), m(grain(i, j + 1, k + 1), grain(i + 1, j + 1, k + 1), x), y), z);
+}
+
+// The surface of the solids L inside a box, cells as wide as `cell`. Gives points, normals, how open every point lies (0 deep in a fold … 1 free) and triangles. open: as far out the surroundings are felt. rough(x, y, z): metres added to the surface. holes: boxes (as whole() rounds them) in which a finer piece shows the same solids; there this one stays away, and next to their borders a hair below, so that no seam is seen. step: over what distance the direction of the surface is taken, the same for pieces that meet.
+const S = 4;
+export const whole = ([x0, y0, z0, x1, y1, z1], cell) => { const q = S * cell, n = (a, b) => a + Math.ceil((b - a) / q - 1e-6) * q; return [x0, y0, z0, n(x0, x1), n(y0, y1), n(z0, z1)]; };
+export function carve(L, [x0, y0, z0, x1, y1, z1], cell, { open = 0.07, rough = null, holes = [], step = cell * 0.35 } = {}) {
+  const bx = Math.ceil((x1 - x0) / cell / S - 1e-6), by = Math.ceil((y1 - y0) / cell / S - 1e-6), bz = Math.ceil((z1 - z0) / cell / S - 1e-6), nx = bx * S, ny = by * S, nz = bz * S, A = nx + 1, B = ny + 1, V = new Float32Array(A * B * (nz + 1)).fill(1), h = S * cell / 2, D = h * 1.7321, lists = new Array(bx * by * bz), done = new Uint8Array(A * B * (nz + 1)), id = (i, j, k) => i + A * (j + B * k), todo = [], wide = new Array(bx * by * bz), rooms = new Map();
+  const deep = (b, x, y, z) => Math.min(x - b[0], y - b[1], z - b[2], b[3] - x, b[4] - y, b[5] - z), sink = (l, x, y, z) => { let m = 0; for (const b of l) m = Math.max(m, Math.min(1, (deep(b, x, y, z) - 0.015) / 0.02)); return m * 0.005; };
+  const lim = cell * 1.8, full = rough ? (l, x, y, z) => { const d = ask(l, x, y, z); return d > lim || d < -lim ? d : d + rough(x, y, z); } : ask, val = holes.length ? (l, x, y, z) => l.holes ? full(l, x, y, z) + sink(l.holes, x, y, z) : full(l, x, y, z) : full, touch = (l, x, y, z) => { const q = holes.filter(b => deep(b, x, y, z) > -h - cell); if (q.length) l.holes = q; };
+  const room = (i, j, k) => { const n = (i >> 2) + 512 * ((j >> 2) + 512 * (k >> 2)); let l = rooms.get(n); if (!l) { const q = 4 * S * cell, c = v => ((v >> 2) + 0.5) * q; rooms.set(n, l = near(L, x0 + c(i), y0 + c(j), z0 + c(k), q * 0.8661 + open)); } return l; }; // the solids of 4 x 4 x 4 blocks
+  for (let k = 0; k < bz; k++) for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) { const x = x0 + (i * S) * cell + h, y = y0 + (j * S) * cell + h, z = z0 + (k * S) * cell + h; if (holes.some(b => deep(b, x, y, z) > h + cell * 0.6)) continue; const o = near(room(i, j, k), x, y, z, D + open); if (!o.length || o[0].cut) continue; const l = near(o, x, y, z, D); if (!l.length || l[0].cut) continue; touch(l, x, y, z); const d = val(l, x, y, z); if (Math.abs(d) < D * 1.7) { const n = i + bx * (j + by * k); lists[n] = l; wide[n] = o; todo.push(i, j, k); } else if (d < 0) for (let c = k * S; c <= k * S + S; c++) for (let b = j * S; b <= j * S + S; b++) for (let a = i * S; a <= i * S + S; a++) V[id(a, b, c)] = -1; }
+  for (let q = 0; q < todo.length; q += 3) { const l = lists[todo[q] + bx * (todo[q + 1] + by * todo[q + 2])]; for (let h = 0; h < 8; h++) { // eighths of a block: where the surface is too far off to cross one, its middle speaks for all its points
+    const i = todo[q] * S + (h & 1) * 2, j = todo[q + 1] * S + (h & 2), k = todo[q + 2] * S + (h >> 2) * 2, m = val(l, x0 + (i + 1) * cell, y0 + (j + 1) * cell, z0 + (k + 1) * cell), off = Math.abs(m) > cell * 2.2;
+    for (let c = k; c <= k + 2; c++) for (let b = j; b <= j + 2; b++) for (let a = i; a <= i + 2; a++) { const n = id(a, b, c); if (done[n]) continue; if (off) V[n] = m; else { done[n] = 1; V[n] = a === i + 1 && b === j + 1 && c === k + 1 ? m : val(l, x0 + a * cell, y0 + b * cell, z0 + c * cell); } } } }
+  const P = [], N = [], T = [], I = [], C = new Int32Array(nx * ny * nz).fill(-1), at = (i, j, k) => C[i + nx * (j + ny * k)], e = step, Q = new Float64Array(8);
+  for (let q = 0; q < todo.length; q += 3) { const at = todo[q] + bx * (todo[q + 1] + by * todo[q + 2]), l = lists[at], o = wide[at]; for (let k = todo[q + 2] * S; k < todo[q + 2] * S + S; k++) for (let j = todo[q + 1] * S; j < todo[q + 1] * S + S; j++) for (let i = todo[q] * S; i < todo[q] * S + S; i++) {
+    let neg = 0; for (let n = 0; n < 8; n++) { Q[n] = V[id(i + (n & 1), j + (n >> 1 & 1), k + (n >> 2))]; if (Q[n] < 0) neg++; } if (!neg || neg === 8) continue; let x = 0, y = 0, z = 0, m = 0; for (let n = 0; n < 8; n++) for (let b = 1; b < 5; b <<= 1) { if (n & b) continue; const u = Q[n], v = Q[n | b]; if (u < 0 === v < 0) continue; const t = u / (u - v); x += (n & 1) + (b === 1 ? t : 0); y += (n >> 1 & 1) + (b === 2 ? t : 0); z += (n >> 2) + (b === 4 ? t : 0); m++; }
+    let X = x0 + (i + x / m) * cell, Y = y0 + (j + y / m) * cell, Z = z0 + (k + z / m) * cell; const a = val(l, X + e, Y - e, Z - e), b = val(l, X - e, Y - e, Z + e), c = val(l, X - e, Y + e, Z - e), d = val(l, X + e, Y + e, Z + e); let u = a - b - c + d, v = c + d - a - b, w = b + d - a - c; const g = H(u, v, w) || 1, s = cl((a + b + c + d) / 4, -cell / 2, cell / 2) / Math.max(0.5, g / (4 * e)); u /= g; v /= g; w /= g; X -= u * s; Y -= v * s; Z -= w * s;
+    C[i + nx * (j + ny * k)] = P.length / 3; P.push(X, Y, Z); N.push(u, v, w); T.push(cl(ask(o, X + u * open, Y + v * open, Z + w * open) / open, 0, 1)); } }
+  const quad = (a, b, c, d, turn) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (turn) { const q = b; b = d; d = q; } const l = (p, q) => H(P[p * 3] - P[q * 3], P[p * 3 + 1] - P[q * 3 + 1], P[p * 3 + 2] - P[q * 3 + 2]); if (l(a, c) <= l(b, d)) I.push(a, b, c, a, c, d); else I.push(a, b, d, b, c, d); };
+  for (let q = 0; q < todo.length; q += 3) for (let k = todo[q + 2] * S; k < todo[q + 2] * S + S; k++) for (let j = todo[q + 1] * S; j < todo[q + 1] * S + S; j++) for (let i = todo[q] * S; i < todo[q] * S + S; i++) { const v = V[id(i, j, k)] < 0; if (j && k && v !== V[id(i + 1, j, k)] < 0) quad(at(i, j - 1, k - 1), at(i, j, k - 1), at(i, j, k), at(i, j - 1, k), !v); if (i && k && v !== V[id(i, j + 1, k)] < 0) quad(at(i - 1, j, k - 1), at(i - 1, j, k), at(i, j, k), at(i, j, k - 1), !v); if (i && j && v !== V[id(i, j, k + 1)] < 0) quad(at(i - 1, j - 1, k), at(i, j - 1, k), at(i, j, k), at(i - 1, j, k), !v); }
+  return { P, N, T, I };
+}
+// Sets a carved figure into a mesh: k size, turn about the upright axis, flip left for right; dark: how deep the folds go.
+export function set(G, M, { x = 0, y = 0, z = 0, k = 1, turn = 0, flip = false, col = 0x999999, sty = 0, rough = 0.9, dark = 0.45, seed = 0, tone = null } = {}) {
+  const K = Array.from({ length: 17 }, (_, i) => { G.use(shade(col, dark + (1 - dark) * i / 16), { sty, rough, seed }); return G.C; }), b = G.n, c = Math.cos(turn), s = Math.sin(turn), m = flip ? -1 : 1, { P, N, T, I } = M;
+  for (let i = 0; i < T.length; i++) { const p = P[i * 3] * k * m, q = P[i * 3 + 1] * k, r = P[i * 3 + 2] * k, n = N[i * 3] * m, o = N[i * 3 + 2]; G.C = K[cl(Math.round((tone ? T[i] * tone(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3 + 1]) : T[i]) * 16), 0, 16)]; G.ao = Math.round((0.3 + 0.7 * T[i]) * 127); G.v(x + p * c + r * s, y + q, z - p * s + r * c, n * c + o * s, N[i * 3 + 1], -n * s + o * c, 0.5 + (p + r) * 0.01, 0.5 + q * 0.01); }
+  G.ao = 127; for (let i = 0; i < I.length; i += 3) flip ? G.t(b + I[i], b + I[i + 2], b + I[i + 1]) : G.t(b + I[i], b + I[i + 1], b + I[i + 2]);
+}

@@ -1,5 +1,6 @@
 import { BANK, EDGE, RIGHT, ROAD, SOUTH, WALK, at } from './cliff-lines.js';
 import { UNDER, UNDER_SLOPE } from './cliff-ground-scan.js';
+import { HEIGHTS, LAWN, PAVED, W, walkY } from './legion-lines.js';
 
 // Grounds of the famous places of the Richmond (format: regions/README.md). Heights from the laser scan of 2023.
 const lay = P => P.map(([u, v]) => at(u, v)), back = P => P.slice().reverse(), high = P => P.map(p => at(...p));
@@ -17,8 +18,24 @@ const SHORE = EDGE.findIndex(p => p[1] > 27), n = ROAD.length;
 const lane = (a, b) => { const inner = v => { const W = [[14, -26], [15.2, -27.75], [16.1, -30], [16.6, -32], [16.8, -34.5], [16.85, -36.3], [16.75, -37.8], [16.4, -39.3], [15.9, -41.3], [15.1, -43.2], [14.15, -45.3], [13.2, -47.4], [12.9, -48]]; let i = 1; while (i < W.length - 1 && W[i][1] > v) i++; const t = (v - W[i - 1][1]) / (W[i][1] - W[i - 1][1]); return W[i - 1][0] + (W[i][0] - W[i - 1][0]) * t; }, outer = v => { let i = 1; while (i < RIGHT.length - 1 && RIGHT[i][1] < v) i++; const t = (v - RIGHT[i - 1][1]) / (RIGHT[i][1] - RIGHT[i - 1][1]); return RIGHT[i - 1][0] + (RIGHT[i][0] - RIGHT[i - 1][0]) * t; }, k = 4, V = Array.from({ length: k + 1 }, (_, i) => a + (b - a) * i / k); return lay([...V.map(v => [outer(v), v]), ...V.reverse().map(v => [inner(v), v])]); };
 const slope = (a, b, ya, yb) => [at(15, a, ya), at(19, a, ya), at(17, b, yb)]; // a plane that only climbs along the coast
 
+// ---- the Legion of Honor: walk between two lawns, steps down to the parking places, beds before the balustrade (axes and heights: legion-lines.js)
+const SLAB = { stone: 'concrete', colour: '#8d897f', size: [1.83, 1.22], joint: 0.01, vary: 0.1, bond: 'running', turn: 48.72 }, POUR = { stone: 'concrete', colour: '#8f8a7e', size: 0 }, GRASS = { stone: 'lawn', colour: '#50622f' }, EARTH = { stone: 'sand', colour: '#5f5140' }, CHIPS = { stone: 'gravel', colour: '#5c544d' }; // soil and mulch would grow weeds of their own
+const lie = (P, s = 1) => P.map(([x, z]) => W(s * x, z)), tops = (P, s = 1) => P.map(([x, z, y]) => [...W(s * x, z), y]), walk = (a, b, d = 0) => [[-4, a], [4, a], [0, b]].map(([x, z]) => [...W(x, z), walkY(z) + d]);
+const legion = [
+  { name: 'Legion of Honor, under the floor of the court', pave: POUR, edge: POUR, ring: lie([[-21, 2], [21, 2], [21, 50.6], [-21, 50.6]]), y: 116.3 },
+  { name: 'Legion of Honor, parking before the steps', pave: 'asphalt', edge: POUR, ring: lie([[-20.2, 92], [20.2, 92], [20.2, 105.6], [-20.2, 105.6]]), y: tops(PAVED) },
+  ...[1, -1].flatMap((s, i) => [
+    { name: `Legion of Honor, ${i ? 'left' : 'right'} lawn`, pave: GRASS, edge: EARTH, ring: lie(LAWN, s), y: tops(HEIGHTS[i], s) },
+    { name: `Legion of Honor, bed beside the walk, ${i ? 'left' : 'right'}`, pave: EARTH, edge: EARTH, ring: lie([[4.7, 55.5], [8.2, 55.5], [8.2, 88.6], [17.3, 88.6], [17.3, 90.55], [4.7, 90.55]], s), y: walk(55.5, 90.5, -0.06) },
+    { name: `Legion of Honor, bed before the balustrade, ${i ? 'left' : 'right'}`, pave: CHIPS, ring: lie([[20.2, 92.1], [29.2, 92.1], [29.2, 95.1], [41.6, 95.1], [41.6, 92.1], [46, 91.4], [50, 89.4], [53.5, 86.2], [56, 81], [60, 84], [62, 93], [58, 98], [54, 101.6], [47, 104.4], [43, 105.8], [20.2, 105.8]], s) },
+  ]),
+  { name: 'Legion of Honor, walk', pave: SLAB, edge: POUR, ring: lie([[-4.85, 56], [4.85, 56], [4.85, 104.2], [-4.85, 104.2]]), y: walk(56, 104) },
+  { name: 'Legion of Honor, head of the walk', pave: SLAB, edge: POUR, ring: lie([[-8.2, 50.5], [8.2, 50.5], [8.2, 55.5], [4.85, 56], [-4.85, 56], [-8.2, 55.5]]), y: walk(50.5, 56) },
+];
+
 export default {
   areas: [
+    ...legion,
     { name: 'Kelly’s Cove, damp sand', pave: DAMP, ring: lay([...TIDE.map(([u, v], i) => [u + 4.5 + 1.5 * Math.sin(i * 1.7), v]), ...SEA]) },
     { name: 'Kelly’s Cove, wet sand', pave: WET, ring: lay([...TIDE, ...SEA]) },
     { name: 'Kelly’s Cove, foot of the sea wall', pave: SAND, edge: SAND, ring: lay(FOOT), y: high(BEACH) },
@@ -42,10 +59,11 @@ export default {
   ],
   walls: [{ line: RIGHT.map(([u, v]) => at(u, v)), top: RIGHT.map(p => p[2] + 0.12), thick: 0.22, pave: face }],
   steps: [
+    ...[1, -1].map(s => ({ line: [W(s * 12.8, 92.2), W(s * 12.8, 90.5)], wide: 8.9, foot: 113.12, head: 113.84, n: 5, stone: 'concrete' })),
     { line: [at(14.7, -47.75), at(17.35, -41.3)], wide: 2.3, foot: 17.62, head: 20.85, n: 19, stone: 'concrete' },
     { line: [at(18.05, -37.8), at(18.05, -33)], wide: 2.35, foot: 20.85, head: 23.35, n: 15, stone: 'concrete' },
     { line: [at(17.95, -31.3), at(17.1, -27.2)], wide: 2.3, foot: 23.35, head: 25.78, n: 15, stone: 'concrete' },
     { line: [at(18.3, -15.2), at(19, -15.2)], wide: 5.4, foot: 25.78, head: 26.1, n: 2, stone: 'concrete' },
   ],
-  drop: [{ ring: [...beside(5), ...back(beside(-5))], what: ['lots'] }, { ring: lay([[-38, -18], [-14, -60], [13, -60], [17.5, -50.5], [27, -39], [34, -36.5], [33, -33], [21, -21.5], [24.6, -18.8], [24.6, -17], [19.5, -14], [22.5, -2], [18.5, 10], [17, 24], [15.6, 60], [18, 78], [37, 82], [38, 86], [20, 92], [12, 90], [-14, 68], [-38, 20]]), what: ['paths', 'steps', 'lots'] }],
+  drop: [{ ring: lie([[-56, 50.4], [56, 50.4], [56, 95], [48, 106], [-48, 106], [-56, 95]]), what: ['paths', 'steps', 'lots'] }, { ring: [...beside(5), ...back(beside(-5))], what: ['lots'] }, { ring: lay([[-38, -18], [-14, -60], [13, -60], [17.5, -50.5], [27, -39], [34, -36.5], [33, -33], [21, -21.5], [24.6, -18.8], [24.6, -17], [19.5, -14], [22.5, -2], [18.5, 10], [17, 24], [15.6, 60], [18, 78], [37, 82], [38, 86], [20, 92], [12, 90], [-14, 68], [-38, 20]]), what: ['paths', 'steps', 'lots'] }],
 };
