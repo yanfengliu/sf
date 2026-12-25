@@ -60,7 +60,7 @@ const plaza = PLAZA.flatMap(({ curb, inner, y, foot, bank, edge, back, walk, out
   ...out.map(p => ({ name: 'Embarcadero Plaza, bed in the sidewalk', ring: square(p, 1.1, i ? 0.64 : 1.09), pave: SAND })),
   { name: 'Embarcadero Plaza, grass bank', ring: between(foot, edge), y: level(foot, edge, bank), pave: 'lawn', edge: WALL },
   { name: 'Embarcadero Plaza, walk', ring: between(edge, back), y: over, pave: WALK, edge: WALL },
-  ...palms.map(p => ({ name: 'Embarcadero Plaza, sandy bed', ring: round(p, 1.25), y: over, pave: SAND, edge: WALL })),
+  ...palms.map(p => ({ name: 'Embarcadero Plaza, sandy bed', ring: round(p, 1.25), clip: true, y: over, pave: SAND, edge: WALL })),
 ]; });
 
 // The lower Filbert Steps (filbert-plan.js): the cliff where the map lets the road climb it, the road's dead end with its walks, the landings and the flights. What one sees of the open stairs is built in filbert.js;
