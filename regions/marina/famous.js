@@ -1,0 +1,16 @@
+const ngon = (x, z, r, n) => Array.from({ length: n }, (_, i) => { const a = -i / n * Math.PI * 2; return [+(x + r * Math.cos(a)).toFixed(2), +(z + r * Math.sin(a)).toFixed(2)]; });
+// Famous buildings of the Marina, Cow Hollow and Pacific Heights; notes.md says where every measure comes from.
+const PALACE = { name: 'Palace of Fine Arts', text: 'Built for the world\'s fair of 1915, cast again in concrete 1964 to 1974\nArchitect: Bernard Maybeck\nSculptures: Bruno Zimm, Ulric Ellerhusen', face: [0.986, -0.164], walls: [] };
+// The palace's own axes: x north along the lagoon, z towards it (palace.js).
+const AT = (x, z) => { const a = 99.45 * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [+(-2541.88 + x * c + z * s).toFixed(2), +(-142.31 - x * s + z * c).toFixed(2)]; }, arm = m => { const P = [[25, -31], [31, -33], [45, -26], [60, -17], [72, -5], [79, 8], [83, 9], [101, 9], [111, 9], [111, 31], [107, 36], [101, 36], [83, 35], [76, 34.5], [73, 31], [73, 13], [66, 1], [50, -13], [31, -24], [25, -28]].map(([x, z]) => AT(m * x, z)); return m < 0 ? P.reverse() : P; };
+// Plan of the exhibition hall: a third of a ring with corner blocks.
+const HALL = (() => { const L = [], p = (r, t) => L.push(AT(r * Math.sin(t), 61.72 - r * Math.cos(t))), e = 0.98; for (let i = 0; i <= 24; i++) p(156.1, -e + 2 * e * i / 24); const E = [[155.35, 2.25], [149.4, 9.4], [146.45, 9.15], [146.45, 7], [124.45, 7], [124.45, 8.1], [115.3, 7.6]], c = Math.cos(33.3 * Math.PI / 180), s = Math.sin(33.3 * Math.PI / 180), at = ([u, v], m) => AT(m * (u * c + v * s), 62 - u * s + v * c); for (const q of E) L.push(at(q, 1)); for (let i = 0; i <= 18; i++) p(114.7, e - 2 * e * i / 18); for (const q of E.slice().reverse()) L.push(at(q, -1)); return L; })();
+export default [
+  { ...PALACE, id: 'fine-arts', at: [-2541.88, -142.31], ground: 2.8, r: 27.5, top: 49.2, over: [[-2541.9, -142.3]], ring: ngon(-2541.88, -142.31, 27, 32), open: () => import('./fine-arts.js') },
+  { ...PALACE, id: 'fine-arts-terraces', at: [-2541.88, -142.31], ground: 2.8, r: 38.5, top: 9.6, free: true, ring: ngon(-2541.88, -142.31, 38, 32), open: () => import('./fine-arts-terraces.js') },
+  { ...PALACE, id: 'fine-arts-north', at: AT(68.1, -0.3), ground: 2.8, r: 53.4, top: 22.9, over: [[-2575.3, -168.4], [-2546, -247.6]], ring: arm(1), open: () => import('./fine-arts-north.js') },
+  { ...PALACE, id: 'fine-arts-south', at: AT(-68.1, -0.3), ground: 2.8, r: 53.4, top: 22.9, over: [[-2514.4, -65.9], [-2512, -41.5]], ring: arm(-1), open: () => import('./fine-arts-south.js') },
+  { ...PALACE, id: 'fine-arts-garden', name: 'Lagoon of the Palace of Fine Arts', at: AT(0, 47), ground: 1.6, r: 131, top: 3.2, free: true, walls: [], open: () => import('./fine-arts-garden.js') },
+  { ...PALACE, id: 'fine-arts-lakeside', name: 'Lagoon of the Palace of Fine Arts', at: AT(0, 47), ground: 1.6, r: 131, top: 3.2, free: true, walls: [], open: () => import('./fine-arts-lakeside.js') },
+  { ...PALACE, id: 'fine-arts-hall', text: 'Exhibition hall of 1915, for decades the home of the Exploratorium\nArchitect: Bernard Maybeck', at: AT(0, -30), ground: 2.8, r: 134.5, top: 18, over: [[-2608.5, -106.3]], ring: HALL, walls: [HALL], open: () => import('./fine-arts-hall.js') },
+];
