@@ -63,9 +63,9 @@ void main() {
     if (kind == 6) { metal = 0.35; rough = 0.05; }
   } else {
     vec4 O = texelFetch(tSty, ivec2(1, id), 0), B = texelFetch(tSty, ivec2(2, id), 0), G = texelFetch(tSty, ivec2(3, id), 0), F = texelFetch(tSty, ivec2(4, id), 0), R = texelFetch(tSty, ivec2(5, id), 0), Q = texelFetch(tSty, ivec2(6, id), 0);
-    vec3 T = normalize(vec3(N.z, 0.0, -N.x) + vec3(1e-6, 0.0, 0.0)), U = cross(N, T); vec3 v = vec3(dot(V, T), dot(V, U), max(dot(V, N), 0.06)), s = vec3(dot(L, T), dot(L, U), max(dot(L, N), 0.04)); vec2 c = t0.xy, vs = clamp(t0.z * v.xy / v.z / c, vec2(-1.0), vec2(1.0)), ss = clamp(-t0.z * s.xy / s.z / c, vec2(-1.0), vec2(1.0)); float yt = O.w;
-    if (F.w > 0.0) { float hw = 0.5 * (O.z - O.x), xr = clamp((fract(vT.x) - 0.5 * (O.x + O.z)) / hw, -1.0, 1.0); yt -= F.w * mix(1.0 - sqrt(1.0 - xr * xr), 0.2146, smoothstep(0.25, 0.8, fw.x)); }
-    vec4 A = vec4(O.xy, O.z, yt), g = vec4(max(A.xy, A.xy + vs), min(A.zw, A.zw + vs)), l = vec4(max(g.xy, A.xy + vs + ss), min(g.zw, A.zw + vs + ss));
+    vec3 T = normalize(vec3(N.z, 0.0, -N.x) + vec3(1e-6, 0.0, 0.0)), U = cross(N, T); vec3 v = vec3(dot(V, T), dot(V, U), max(dot(V, N), 0.06)), s = vec3(dot(L, T), dot(L, U), max(dot(L, N), 0.04)); vec2 c = t0.xy, vs = clamp(t0.z * v.xy / v.z / c, vec2(-1.0), vec2(1.0)), ss = clamp(-t0.z * s.xy / s.z / c, vec2(-1.0), vec2(1.0)); float yb = O.y, yt = O.w; /* a round head, or below zero a round opening */
+    if (F.w != 0.0) { float hw = 0.5 * (O.z - O.x), xr = clamp((fract(vT.x) - 0.5 * (O.x + O.z)) / hw, -1.0, 1.0); float k = abs(F.w) * mix(1.0 - sqrt(1.0 - xr * xr), 0.2146, smoothstep(0.25, 0.8, fw.x)); yt -= k; if (F.w < 0.0) yb += k; }
+    vec4 A = vec4(O.x, yb, O.z, yt), g = vec4(max(A.xy, A.xy + vs), min(A.zw, A.zw + vs)), l = vec4(max(g.xy, A.xy + vs + ss), min(g.zw, A.zw + vs + ss));
     float cO = cov(vT.x, fw.x, A.x, A.z) * cov(vT.y, fw.y, A.y, A.w), cG = cov(vT.x, fw.x, g.x, g.z) * cov(vT.y, fw.y, g.y, g.w), cL = cov(vT.x, fw.x, l.x, l.z) * cov(vT.y, fw.y, l.y, l.w); cG = min(cG, cO); cL = min(cL, cG); float rev = cO - cG;
     // Back plane: glass rows, mullions, spandrel.
     vec2 q = vT - vs, os = vec2(O.z - O.x, O.w - O.y), pn = B.xy / os, pq = (q - O.xy) * pn, pw = fw * pn, bt = B.zw / (c / pn); float m = 1.0 - (1.0 - bars(pq.x, pw.x, bt.x)) * (1.0 - bars(pq.y, pw.y, bt.y)), gr = R.x <= 0.0 && R.y >= 1.0 ? 1.0 : cov(q.y, fw.y, R.x, R.y), far = smoothstep(0.3, 0.9, max(fw.x, fw.y));

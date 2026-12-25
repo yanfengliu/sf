@@ -58,6 +58,9 @@ They dissolve into each other in front of everybody's eyes. So the outline, the 
 - Colours are albedo in even light. A sunlit photograph shows a wall one to two steps too light and too yellow: granite and limestone 0xb5b0a4 to 0xc9c4b6, white paint 0xd9d6cc, terracotta tile 0x9a5f45, green copper 0x6f8f7f. Compare beside a photograph, in sun and in shade.
 - No two faces in one plane (at least 5 mm apart), no holes one can look through, nothing that ends in the air. Set the foot of the walls at least 1 m below the lowest ground around.
 - Clocks: `ctx.hands(name, faces, colour)`. Floodlights: a lit wall is right at 6 to 12 cd/m², a clock 60, a sign 150 to 300. They throw no shadows: tilt the normals of what lies above them, or keep the reach short.
+- Openings of a wall style (`win`): `arch` is the height of a round head as a share of the cell; below zero the opening is round at both ends, so `open` as a square with `arch: -radius` gives a round hole (`regions/golden-gate-park/copper.js`, the skin of the de Young).
+- `regions/golden-gate-park/coarse.js`: `coarse(G, 0.35, { rot })` makes the far version of a rich model by itself. `src/world/assets/landmarks/{rocks,timber}.js`: boulders and wooden beams for anybody. After dark `ctx.flood(from, to, { cd, wide, reach })` and `ctx.glow(at, { cd, reach })` are lamps that light what stands around them; `Geo.use(colour, { ex })` makes a surface glow by itself (35 a floodlit wall, 120 a lit sign), warm white or, with 1 as the fourth value of a plain style's `weather`, amber.
+- `landmark.mjs` compares outlines only: windows or doors missing from the far version, or missing from both, pass unnoticed, so look at both versions side by side on the stage. The far version is built first and in the same module: a cache filled with `??=` must never keep a result that belongs to one version only.
 
 ## Measuring
 
@@ -95,7 +98,7 @@ Regions and their sheets are in `docs/work/full-city.md`. The places are in the 
 
 | Session | Region | Buildings, in the order in which they are missed |
 | --- | --- | --- |
-| 1 | civic-center | City Hall (37, 2463) with its square; War Memorial Opera House and Veterans Building with the court between them; Davies Symphony Hall; Main Library, Asian Art Museum, Bill Graham Auditorium; St. Mary's Cathedral; the Painted Ladies (houses.js) and Alamo Square; Japantown's Peace Plaza; the federal and state buildings; Glide, Fillmore, Great American Music Hall |
+| 1 | civic-center | City Hall (37, 2463) with its square; War Memorial Opera House and Veterans Building with the court between them; Davies Symphony Hall; Main Library, Asian Art Museum, Bill Graham Auditorium; St. Mary's Cathedral; Japantown's Peace Plaza; the federal and state buildings; Glide, Fillmore, Great American Music Hall |
 | 1 | soma | Oracle Park (2679, 2524); Chase Center (2827, 3699); SFMOMA (1644, 1743), Yerba Buena Gardens, Moscone Center, Metreon, Contemporary Jewish Museum, St. Patrick's; Salesforce Transit Center with the park on its roof; Old Mint; Caltrain station and yard; Rincon Center; the piers of the Embarcadero, the drawbridge on Third Street, the sign and the bow and arrow on Rincon Park |
 | 2 | marina | Palace of Fine Arts (-2559, -140) with its lagoon; Fort Mason; the yacht harbour with St. Francis Yacht Club and Wave Organ; Haas-Lilienthal House; Lyon Street Steps, Swedenborgian Church, the mansions along Broadway |
 | 2 | presidio | Fort Point (-5064, -969); Main Post with barracks and Officers' Club; Letterman Digital Arts Center; Crissy Field's hangars; Presidio Tunnel Tops; the cemetery; Battery Chamberlin and Baker Beach; Lands End's lookouts |
