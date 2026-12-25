@@ -257,6 +257,7 @@ void main() {
   if (gone) discard;
   vec2 bev; panel(pq, ph, pb, bev); tl += bev * pk;
   if (scl > 0.0) { Surf s = surf(L, p * scl, gx * scl, gy * scl); c = min(c * clamp(s.col / (L == ${SURF.CONCRETE} ? vec3(0.393, 0.380, 0.346) : vec3(L == ${SURF.GRAVEL} ? 0.40 : L == ${SURF.CLAY} ? 0.44 : 0.485)), 0.35, 1.9), vec3(0.86)); tl += s.n.xy * bump; cav *= s.cav; }
+  if (vHall < 0.6 && flag > 1.5 && flag < 2.5) flag = aux = 0.0; rough = mix(rough, 1.0, sat(1.25 - 1.25 * vHall)); // the leaf in the hall is seen nearly edge on: neither its paint nor its pane may mirror a sky that does not shine in there
   writeG(min(c, vec3(plain ? 0.86 : 1.0)), normalize(N + T * tl.x + B * tl.y), rough, metal, flag, aux, (plain || m == GLASS || m == WINDOW || m == SHOP ? vAo : 1.0) * cav * vHall); // vHall: a door that stands open in the hall
 }`;
 
