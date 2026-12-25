@@ -70,7 +70,7 @@ export const boatFinder = D => p => {
 export function doorFinder(sf) {
   return (p, ray, far) => {
     const D = sf.homes?.doors, w = sf.inside?.walker; if (!D || !w) return null; const o = { x: p.x - ray.x * far, y: p.y - ray.y * far, z: p.z - ray.z * far }, d = D.hit(o, ray, far + 0.4); if (!d || d.t < far - 1 || !w.can(d)) return null;
-    const r = sf.homes.recs[d.home], it = r ? sf.select.house({ id: r.id }) : null, n = d.n, t = 0.12, P = [[d.a[0] + n[0] * t, d.a[1] + n[1] * t], [d.b[0] + n[0] * t, d.b[1] + n[1] * t], [d.b[0] - n[0] * t, d.b[1] - n[1] * t], [d.a[0] - n[0] * t, d.a[1] - n[1] * t]];
+    const r = sf.homes.recs[d.home], it = r ? sf.select.house({ id: r.id }) : d.town !== undefined ? sf.select.house({ town: d.town }) : null, n = d.n, t = 0.12, P = [[d.a[0] + n[0] * t, d.a[1] + n[1] * t], [d.b[0] + n[0] * t, d.b[1] + n[1] * t], [d.b[0] - n[0] * t, d.b[1] - n[1] * t], [d.a[0] - n[0] * t, d.a[1] - n[1] * t]];
     return { title: d.kind === 'shop' ? 'Entrance' : 'Front door', text: it?.title ?? '', top: [d.x, d.y1 + 0.25, d.z], y0: d.y0 - 0.05, y1: d.y1 + 0.05, near: 0.2, ring: { p: P, grow: [0.04, 0.04, 0.04, 0.04] }, enter: () => w.goIn(d) };
   };
 }

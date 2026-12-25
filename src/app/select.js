@@ -30,15 +30,16 @@ export class Selection {
         }
         o = vec4((ins && !cut) || rim ? 1.0 : 0.0);
       }`, this.u, { name: 'pick mask' });
-    this.edge = new Pass(VIEW + /* glsl */`
-      in vec2 vUv; out vec4 o; uniform sampler2D tMask, tExp; uniform vec2 uPx; uniform float uEV, uFade;
+    this.edge = new Pass(VIEW + GBUF + /* glsl */`
+      in vec2 vUv; out vec4 o; uniform sampler2D tMask, tExp; uniform vec2 uPx; uniform float uEV, uFade, uHard;
       void main() {
         // A light line hugging the thing, with a thin dark one outside it, so it reads against sunlit walls as well as in shade.
         float c = textureLod(tMask, vUv, 0.0).r, m = 0.0, f = 0.0, z = linZ(textureLod(tDepth, vUv, 0.0).r); // what stands in front of the chosen thing keeps its own edge clean
-        if (c < 0.5) for (int i = 0; i < 24; i++) { bool far = i > 11; float a = float(i) * 0.5236 + (far ? 0.26 : 0.0); vec2 q = vUv + vec2(cos(a), sin(a)) * uPx * (far ? 1.75 : i % 2 == 0 ? 1.0 : 0.55); float k = textureLod(tMask, q, 0.0).r; if (k < 0.01 || z < linZ(textureLod(tDepth, q, 0.0).r) * 0.985 - 0.12) continue; if (far) f = max(f, k); else m = max(m, k); }
+        float kind = gA(gAt(vUv)).a; bool leaf = uHard > 0.5 && kind > 0.5 && kind < 1.5; // and so do leaves that touch a house
+        if (c < 0.5) for (int i = 0; i < 24; i++) { bool far = i > 11; float a = float(i) * 0.5236 + (far ? 0.26 : 0.0); vec2 q = vUv + vec2(cos(a), sin(a)) * uPx * (far ? 1.75 : i % 2 == 0 ? 1.0 : 0.55); float k = textureLod(tMask, q, 0.0).r; if (k < 0.01) continue; float zq = linZ(textureLod(tDepth, q, 0.0).r); if (leaf ? z < zq + 1.5 : z < zq * 0.985 - 0.12) continue; if (far) f = max(f, k); else m = max(m, k); }
         float ev = uEV + clamp(-1.75 - texelFetch(tExp, ivec2(0), 0).r, -5.0, 9.0), L = exp2(-ev);
         o = c > 0.5 ? vec4(vec3(1.0, 0.72, 0.26) * 1.5 * L, 0.055 * uFade) : m > 0.01 ? vec4(vec3(1.0, 0.70, 0.20) * 2.6 * L, m * uFade) : vec4(vec3(0.05, 0.035, 0.02) * L, f * 0.55 * uFade);
-      }`, { ...engine.view, tMask: { value: null }, tExp: { value: null }, uPx: { value: new THREE.Vector2() }, uEV: engine.exposure.uEV, uFade: { value: 0 } }, { name: 'pick outline', blending: THREE.NormalBlending });
+      }`, { ...engine.view, ...engine.g, uHard: this.u.uHard, tMask: { value: null }, tExp: { value: null }, uPx: { value: new THREE.Vector2() }, uEV: engine.exposure.uEV, uFade: { value: 0 } }, { name: 'pick outline', blending: THREE.NormalBlending });
     engine.overlays.push(target => this.draw(target)); addEventListener('keydown', ev => { if (ev.code === 'Escape' && !ev.repeat) this.clear(); }); card.querySelector('button')?.addEventListener('click', () => { const go = this.item && this.way(this.item); this.clear(); go?.(); });
   }
   add(find) { this.kinds.push(find); return this; }
@@ -67,8 +68,8 @@ export class Selection {
   }
   // Is there a way in: through the door somebody clicked on, or into a house that has rooms (world/interiors)? -> what the button does, or null
   way(it) {
-    if (it.enter) return it.enter; const w = this.sf.inside?.walker, r = it.record; if (!w || !r) return null; const i = this.sf.homes.recs.indexOf(r), [x, , z] = it.top; if (i < 0) return null; const ways = [{ home: 0 }, { work: [x, z] }]; if (!r.un && !/RES/.test(r.use ?? '')) ways.reverse();
-    return async () => { for (const u of ways) if (await w.home(i, u)) return; };
+    if (it.enter || it.shut) return it.enter ?? null; const w = this.sf.inside?.walker, r = it.record; if (!w || !r) return null; const i = r.town === undefined ? this.sf.homes.recs.indexOf(r) : this.sf.inside.stock.first + r.town /* the rest of the city */, [x, , z] = it.top; if (i < 0) return null; const ways = [{ home: 0 }, { work: [x, z] }]; if (!r.un && !/RES/.test(r.use ?? '')) ways.reverse();
+    return async () => { const n = w.calls ?? 0; for (const [k, u] of ways.entries()) { if (await w.home(i, u)) return; if (w.calls !== n + k + 1) return; /* somebody clicked elsewhere meanwhile */ } if (!this.item) this.mark({ ...it, text: 'No way in from the street', shut: true }); };
   }
   shape(it) {
     const u = this.u; u.uY.value.set(it.y0, it.y1); u.uSlope.value.set(...(it.slope ?? [0, 0, 0, 0])); u.uTilt.value = it.tilt ? 1 : 0; u.uHard.value = it.record || it.car || it.bus || it.parked ? 1 : 0; this.apart(it); if (it.tree) u.uTree.value.set(...it.tree, 1); else u.uTree.value.set(0, 0, 0, it.leafy ? 1 : 0); const B = [1e9, 1e9, -1e9, -1e9]; if (it.ring) { const { p, grow } = it.ring, a = this.ringTex.image.data; p.slice(0, EDGES).forEach((q, i) => { a.set([q[0], q[1], grow[i], 0], i * 4); B[0] = Math.min(B[0], q[0] - 1.5); B[1] = Math.min(B[1], q[1] - 1.5); B[2] = Math.max(B[2], q[0] + 1.5); B[3] = Math.max(B[3], q[1] + 1.5); }); u.uN.value = Math.min(EDGES, p.length); this.ringTex.needsUpdate = true; }
@@ -97,7 +98,7 @@ const TITLE = s => s.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).rep
 const plural = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`;
 export function buildingFinder(sf) {
   const names = new Map(); for (const s of sf.info.streets) if (s.name) { const k = s.name.toUpperCase().replace(/ (STREET|AVENUE|TERRACE|PLACE|COURT|LANE|ALLEY|WAY|DRIVE|ROAD|PATH|STEPS|BOULEVARD)$/, ''); if (!names.has(k) || /Street$/.test(s.name)) names.set(k, s.name); }
-  const byId = new Map(sf.houses.map(r => [r.id, r])), recOf = o => o.town === undefined ? byId.get(o.id) : o.gone ? null : o.rec ??= sf.town.record(o.town), street = s => names.get(s) || TITLE(s) + ' Street';
+  const byId = new Map(sf.houses.map(r => [r.id, r])), recOf = o => o.town === undefined ? byId.get(o.id) : o.gone ? null : o.rec ??= Object.assign(sf.town.record(o.town), { town: o.town }), street = s => names.get(s) || TITLE(s) + ' Street';
   const kind = r => { const n = r.un || 0; if (n > 1) return `${n > 5 ? 'Apartments' : 'Flats'}, ${n} homes`; return { SRES: 'House', MRES: 'Flats', COMH: 'Hotel', COMO: 'Offices', COMR: 'Shops', COMM: 'Commercial building', IND: 'Workshop', MISC: 'Building' }[r.use] || 'Building'; };
   // The outline and label of one house.
   const item = r => {
