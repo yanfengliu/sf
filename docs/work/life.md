@@ -126,6 +126,12 @@ The day of the whole city is computed once in Node and written down as files (`t
 
 **Cars** (`roads.js`, `driving.js`, `rolling.js`). A trip follows the lanes painted on the street, keeps its distance, stops at lights, stop signs and for people on the crosswalk, and gives way. The simulation finds ways without knowing how many others want the same street; `tools/bake/life/spread.mjs` then counts the cars on every piece of street in twenty minutes against its lanes and its share of green, and whoever meets a full one looks for another way there, a third of all trips. Private cars keep off the closed part of Market Street. Its driver first walks to it, and nobody walks away from a car before it has arrived. In every car sit the people of the record (`cabs.js`): whoever drives with both hands on the wheel, grown-ups beside, children and the passengers of a cab in the back. They are there within 82 metres of the camera; glass is clear within 70. Whoever works from a van or truck drives the one of their round (`rig()` in `drives.mjs`): step vans for parcels, box trucks for goods and furniture, garbage trucks; one called car in seven is a taxi. At the customer's door trucks stand a minute or two in the second row with all blinkers on, not on the arteries. The lanes lie on the drawn roadway between the curbs, on the tracks where streetcars run in the street, on the two big bridges where their decks are drawn (`tools/bake/life/spans.mjs`), and take their height from tunnels, bridges and cuts. The two directions of a divided street share its roadway by halves; stop lines lie before rails that cross.
 
+**Bicycles** (`cycles.js`, `driving.js` with `wheels: true`, `tools/bake/life/bikes.mjs`). Whoever goes by bicycle in the simulation rides it on the page: 58,860 trips on the Tuesday, 28,402 on the Saturday, a seventh of the riders on a rented e-bike. The way is chosen by what riders like: painted lanes, the city's numbered routes and level streets are worth a detour, big streets without a lane and hills over eight percent are avoided (`TASTE`, fitted to the city's own counts at 89 junctions). They ride in the painted lane where the ground has one; elsewhere a door's width beside the parked cars, or 0.8 m from the curb, and they keep that line from block to block instead of swerving into every gap. Where the strip is too narrow they share the lane, and cars wait or go around them.
+
+Bicycles and cars are two worlds of the same kind that step together and see each other. A car leaves 0.92 m where it can and does not pass with less than 0.36 m. Riders stop at red lights, go to the front where there is room, roll through a stop sign when nobody comes, lean in curves, let the pedals rest downhill and before a stop, and stand on one foot while they wait. A rider appears on the bicycle or not at all: a bicycle is drawn once its rider is known.
+
+Curves of all vehicles are a straight piece, a round arc and another straight piece; the front axle follows the mean of the way two meters before and behind it, so that nobody jerks sideways. Streets that begin with a piece of a few meters at a crossing (416 directions) have their stop line on the street before it.
+
 **Buses** (`lines.js`, `fleet.js`, `riders.js`). Every bus trip of the timetable drives among the cars, with its line on the sign, its number, its operator, and its riders: they come from the stop through the doors, sit or stand, and get off where they meant to. Within 125 m the riders are to be seen.
 
 **Streetcars, light rail and cable cars** (`rails.js`, sizes and places inside in `models.js`; the tracks from `tools/bake/life/tracks.mjs`). Every trip of the F, J, K, L, M, N and T and of the three cable car lines runs on the tracks of OpenStreetMap: out of the tunnels and back into them, over the bridges, through the cuts, with the lights and behind whatever stands on the rails. The doors open on the side of the platform; at a high platform the steps stay up. A cable car goes as fast as its cable, 9.5 miles an hour; people sit on the benches that face the street and stand on the running boards, and get on from the street.
@@ -151,7 +157,7 @@ Slots are the page's own: `item[slot]` for cars, `fleet.by.get(slot)` for buses.
 | `<sheet>/net.bin` | footways, doors, places to stand and sit, seats at café tables, room, decks, curbs |
 | `<sheet>/<day>/<hour>.bin` | who walks and who stays in the open on that sheet in that hour |
 | `folk/<day>.bin` | everybody of a day: body, height, pace; and the tables needed to read the hours |
-| `roads.bin`, `drives/<day>/` | lanes; trips by car in pieces of twenty minutes, in the order of who drives (`trips.js`) |
+| `roads.bin`, `drives/<day>/` | lanes, and where one rides beside them (`bikes`); trips by car in pieces of twenty minutes, in the order of who drives (`trips.js`), and in the same files the trips by bicycle |
 | `lines.bin`, `lines/<day>.bin`, `lines/<day>/<k>.bin` | ways and stops of the bus lines; the trips of the day; their riders |
 | `rails.bin` | tracks of every line with heights, stops, side of the doors, and how a car gets from the end of a line to its next trip: loop, change of direction, turntable |
 | `names.bin`, `cards/`, `cards/<day>/` | who everybody is, 512 people a file; visitors of a day |
@@ -205,11 +211,14 @@ A whole day for the page:
 ```
 node tools/bake/life/tracks.mjs --dir <new folder>
 node tools/bake/life/lanes.mjs --dir <new folder>
+node tools/bake/life/bikes.mjs --dir <new folder>
 node tools/bake/life/lines.mjs --dir <new folder>
 node tools/bake/life/page.mjs --day 179 --stage 4 --dir <new folder>
 node tools/bake/life/spread.mjs --day 179 --dir <new folder>
 node tools/bake/life/lean.mjs --day 179 --dir <new folder>
 ```
+
+`bikes.mjs` measures against the painted lines and the parked cars (`parked.bin`): run it again when either has changed; the trips stay as they are.
 
 Trips are written as turns at the crossings of `roads.bin`; its stamp changes when the order of the exits does, and trips and bus lines of another stamp are refused.
 
@@ -295,6 +304,7 @@ What the facts do not say and somebody had to decide. The number behind each sta
 - **Streets:** how hard people brake and how long they wait for a gap, no turn on red where walkers get a head start, 25 miles an hour nearly everywhere.
 - **Full streets:** a lane lets 1,650 cars an hour through while its light is green, 600 at a stop sign, 360 in a residential street; people look for another way from 85 % of that on.
 - **Trucks and taxis:** which vehicle belongs to which round, how long trucks stand at a door (half a minute to a bit over two), that one called car in seven is a taxi (some 1,290 of them on the Tuesday; 1,400 are licensed).
+- **Bicycles:** 85 to 160 watts by age and slope, 14 % of riders on a rented e-bike, how much a detour is worth to them, children from twelve on ride themselves; 0.92 and 0.36 m of air; 2.8 m/s through a stop sign when the way is free; sideways 2.6 m/s² at most in a car and 2.1 on a bicycle; lamps on every rented and four of five other bicycles.
 - **Clothes and hair:** which colours people wear and how often (much black, grey, navy and denim); shades of hair by the body's own (a blond body stays blond in 15 of 100 people).
 - **On foot:** how people wait at a curb, queue at a door, step aside; who sits down and for how long; which footways lie on a bridge or in a tunnel; that two of three visitors of the Golden Gate Bridge walk out onto it, and how far; that groups at a sight stand as twos to fives with a metre or two between them; on Pier 39 people keep to the boards of the deck, nobody goes up to the walkways; that whoever strolls along shops spends about two thirds of the time inside.
 - **Tables outside:** how many a place puts out and which chairs; how many of its guests sit there at which hour (6 % before seven and after half past ten, 55 % in the morning, 72 % around noon, 38 % in the evening); that two of three eat or drink all the time and the others talk or look at the phone.
@@ -307,6 +317,7 @@ What the facts do not say and somebody had to decide. The number behind each sta
 - The first cable car leaves the barn with two people on it. Bread is carried into a restaurant that is still dark. Exercises in the fog on Washington Square.
 - Windows light up one by one in the evening, each because somebody came home.
 - The last guest leaves, the till is counted, the chairs go up.
+- Valencia Street at half past five: a dozen riders wait at the light, one foot on the ground, and set off together.
 - One person from morning to night: the first of the house to fall asleep, the last to switch off the light.
 
 ## Status

@@ -5,6 +5,7 @@
 //   B.take(m, t0), B.away(clock), B.update(dt, clock)      as in rolling.js; m.buses says what each new one is: [{ model, sign, number, paint, part, title }] (lines.js)
 //   await B.settle()                                       for stills: every model is built, everybody stands there wholly
 //   B.find(point) → card, B.ahead(…) as in rolling.js      B.get(slot) → the bus: M rows of the matrices of its bodies, door 0 to 1      B.card(bus) → the card without a point
+// cycles.js draws bicycles with it: levels, mid (height of the middle), poise() before a body is placed and fit() for its pieces are there to be changed.
 //   B.place(bus, clock, o)                                 where it is at that clock, for a camera that follows it: o.x, o.y, o.z the road under its middle, o.dx, o.dz where it faces; false when it is not there
 import { CopyData, Group, aim, merge, release, sees } from '../../engine/batch.js';
 import { BACK, DIPPED, HEAD, ROUND, TAIL } from '../../engine/beams.js';
@@ -26,8 +27,8 @@ function frame(M, o, ax, ay, az, bx, by, bz, g, tilt) { // z runs from the front
   let zx = bx - ax, zy = by - ay, zz = bz - az, l = Math.sqrt(zx * zx + zy * zy + zz * zz) || 1; zx /= l; zy /= l; zz /= l; l = hyp(zz, zx) || 1; let xx = zz / l, xy = 0, xz = -zx / l, yx = zy * xz, yy = zz * xx - zx * xz, yz = -zy * xx; if (tilt) { const c = Math.cos(tilt), s = Math.sin(tilt), ux = xx * c + yx * s, uy = yy * s, uz = xz * c + yz * s; yx = yx * c - xx * s; yy = yy * c; yz = yz * c - xz * s; xx = ux; xy = uy; xz = uz; }
   M[o] = xx; M[o + 1] = yx; M[o + 2] = zx; M[o + 3] = ax - zx * g; M[o + 4] = xy; M[o + 5] = yy; M[o + 6] = zy; M[o + 7] = ay - zy * g; M[o + 8] = xz; M[o + 9] = yz; M[o + 10] = zz; M[o + 11] = az - zz * g;
 }
-function within(M, o, a, L) { for (let i = 0; i < 3; i++) { const p = M[a + i * 4], q = M[a + i * 4 + 1], r = M[a + i * 4 + 2]; for (let j = 0; j < 4; j++) M[o + i * 4 + j] = p * L[j] + q * L[4 + j] + r * L[8 + j]; M[o + i * 4 + 3] += M[a + i * 4 + 3]; } }
-const L = new Float64Array(12), turned = (yaw, x, y, z, roll = 0) => { const c = Math.cos(yaw), s = Math.sin(yaw), cr = Math.cos(roll), sr = Math.sin(roll); L[0] = c; L[1] = s * sr; L[2] = s * cr; L[3] = x; L[4] = 0; L[5] = cr; L[6] = -sr; L[7] = y; L[8] = -s; L[9] = c * sr; L[10] = c * cr; L[11] = z; return L; };
+export function within(M, o, a, L) { for (let i = 0; i < 3; i++) { const p = M[a + i * 4], q = M[a + i * 4 + 1], r = M[a + i * 4 + 2]; for (let j = 0; j < 4; j++) M[o + i * 4 + j] = p * L[j] + q * L[4 + j] + r * L[8 + j]; M[o + i * 4 + 3] += M[a + i * 4 + 3]; } }
+const L = new Float64Array(12); export const turned = (yaw, x, y, z, roll = 0) => { const c = Math.cos(yaw), s = Math.sin(yaw), cr = Math.cos(roll), sr = Math.sin(roll); L[0] = c; L[1] = s * sr; L[2] = s * cr; L[3] = x; L[4] = 0; L[5] = cr; L[6] = -sr; L[7] = y; L[8] = -s; L[9] = c * sr; L[10] = c * cr; L[11] = z; return L; };
 
 // The pleats of a jointed bus, on the smooth curve that leaves the wall of the first body and meets that of the second square: the same as pleatAt() in vehicles.js, written straight into the rows.
 function pleats(M, p, f) {
@@ -37,11 +38,11 @@ function pleats(M, p, f) {
 
 export class Fleet {
   constructor(engine, { ground }) {
-    Object.assign(this, { engine, ground, clock: 0, dt: 0, half: 0, kinds: new Map(), by: new Map(), shown: [], queue: [], at: 0, frame: 1, moves: true, ask: null, lit: false, signs: null }); this.data = new CopyData(512, true); this.own = { tCopy: this.data.uniform }; headsigns().then(s => { this.signs = s; }).catch(() => {}); (engine.sets ??= []).push(this);
+    Object.assign(this, { engine, ground, clock: 0, dt: 0, half: 0, kinds: new Map(), by: new Map(), shown: [], queue: [], at: 0, frame: 1, moves: true, ask: null, lit: false, signs: null, levels: LEVELS, mid: 1.6 }); this.data = new CopyData(512, true); this.own = { tCopy: this.data.uniform }; headsigns().then(s => { this.signs = s; }).catch(() => {}); (engine.sets ??= []).push(this);
   }
 
   // ---- models: built by the helpers of the page when the first bus of that kind comes; until then it is not drawn, then it blends in
-  kind(name) { let k = this.kinds.get(name); if (!k) { const no = NUMBERS[name]; this.kinds.set(name, k = { name, F: FACTS[name], at: no ? POWELL : LEVELS, since: Infinity, ready: false, asked: null }); k.asked = (no ? cableCarModel(no).then(m => this.build(k, powell(m))) : prepareVehicles([name]).then(() => this.build(k))).catch(e => console.error('[sf] vehicle', name, e)); } return k; }
+  kind(name) { let k = this.kinds.get(name); if (!k) { const no = NUMBERS[name]; this.kinds.set(name, k = { name, F: FACTS[name], at: no ? POWELL : this.levels, since: Infinity, ready: false, asked: null }); k.asked = (no ? cableCarModel(no).then(m => this.build(k, powell(m))) : prepareVehicles([name]).then(() => this.build(k))).catch(e => console.error('[sf] vehicle', name, e)); } return k; }
   build(k, parts = vehicleParts) {
     const { engine } = this, { F } = k, solid = [], glass = [], add = (l, g) => g ? (l.indexOf(g) + 1 || l.push(g)) - 1 : -1, P = LEVELS.map((_, lod) => parts(k.name, { lod })); k.levels = P.map(p => ({ body: p.sections.map(s => add(solid, s.body)), pane: p.sections.map(s => add(glass, s.glass)), wheel: add(solid, p.wheel?.body), leaf: p.leaves.map(l => add(solid, l?.body)), leafPane: p.leaves.map(l => add(glass, l?.glass)), pole: add(solid, p.pole?.body), fold: F.fold ? add(solid, p.fold?.body) : -1, foldPane: F.fold ? add(glass, p.fold?.glass) : -1 }));
     // Bodies first, then wheels, door leaves, poles and pleats: each is a copy of its own.
@@ -81,15 +82,23 @@ export class Fleet {
     for (const [s, b] of this.by) {
       if (C > b.a1 + SOFT) { this.by.delete(s); continue; } while (b.n > 1 && b.t[(b.h + 1) % RING] <= C) { b.h = (b.h + 1) % RING; b.n--; } const { k } = b; if (!b.n || !k.ready) continue; const i = b.h, o = i * W, Q = b.Q; for (let j = 0; j < 15; j++) I[j] = Q[o + j];
       if (b.n > 1) { const j = (i + 1) % RING, p = j * W, dt = b.t[j] - b.t[i] || 1, u = clamp((C - b.t[i]) / dt, 0, 1); b.v = (Q[p + 11] - Q[o + 11]) / dt; for (let m = 0; m < 14; m++) I[m] += (Q[p + m] - I[m]) * u; } else if (C > b.t[i]) { const g = Math.min(0.4, C - b.t[i]); for (let m = 0; m < 6; m++) I[m] += b.V[m] * g; I[11] += b.v * g; } // the helper is late: straight on for a moment
-      b.flags = I[14]; b.door = I[13]; const M0 = b.M ??= new Float32Array(k.parts * 12), M = b.was ??= new Float32Array(k.parts * 12); b.M = M; b.was = M0; // the matrices of the last frame become those of the one before
+      b.flags = I[14]; b.door = I[13]; this.poise(b, I); const M0 = b.M ??= new Float32Array(k.parts * 12), M = b.was ??= new Float32Array(k.parts * 12); b.M = M; b.was = M0; // the matrices of the last frame become those of the one before
       const S = k.sections, a = S[0], n = S.length; frame(M, 0, I[0], I[6], I[1], I[2], I[7], I[3], a.guides[0], I[9]); if (n > 1) { const q = (a.behind ?? 0) + (S[1].gap ?? 0), l = hyp(I[2] - I[0], I[3] - I[1]) || 1, jx = I[2] + (I[2] - I[0]) / l * q, jz = I[3] + (I[3] - I[1]) / l * q, jy = I[7] + (I[7] - I[6]) / l * q; frame(M, 12, jx, jy, jz, I[4], I[8], I[5], S[1].guides[0], I[10]); }
-      const last = (n - 1) * 12, z0 = a.ends[0], z1 = S[n - 1].ends[1], nx = M[3] + M[2] * z0, ny = M[7] + M[6] * z0 + 1.6, nz = M[11] + M[10] * z0, ex = M[last + 3] + M[last + 2] * z1 - nx, ey = M[last + 7] + M[last + 6] * z1 + 1.6 - ny, ez = M[last + 11] + M[last + 10] * z1 - nz, u = clamp(((e.x - nx) * ex + (e.y - ny) * ey + (e.z - nz) * ez) / (ex * ex + ey * ey + ez * ez || 1), 0, 1); b.x = nx + ex / 2; b.y = ny + ey / 2 - 1.6; b.z = nz + ez / 2;
-      b.dist = hyp(nx + ex * u - e.x, ny + ey * u - e.y, nz + ez * u - e.z); b.far = b.dist * zoom; b.see = sees(b.x, b.y + 1.6, b.z, k.radius) >= 0; const fresh = b.last !== frameNo - 1 || this.dt === 0 || M0[2] * M[2] + M0[10] * M[10] < 0; /* the last: what was behind is in front now, nothing has moved */ b.last = frameNo; if (b.far > LEVELS[3] || !b.see && b.dist > SHADE) { b.last = 0; continue; }
+      const last = (n - 1) * 12, z0 = a.ends[0], z1 = S[n - 1].ends[1], nx = M[3] + M[2] * z0, ny = M[7] + M[6] * z0 + this.mid, nz = M[11] + M[10] * z0, ex = M[last + 3] + M[last + 2] * z1 - nx, ey = M[last + 7] + M[last + 6] * z1 + this.mid - ny, ez = M[last + 11] + M[last + 10] * z1 - nz, u = clamp(((e.x - nx) * ex + (e.y - ny) * ey + (e.z - nz) * ez) / (ex * ex + ey * ey + ez * ez || 1), 0, 1); b.x = nx + ex / 2; b.y = ny + ey / 2 - this.mid; b.z = nz + ez / 2;
+      b.dist = hyp(nx + ex * u - e.x, ny + ey * u - e.y, nz + ez * u - e.z); b.far = b.dist * zoom; b.see = sees(b.x, b.y + this.mid, b.z, k.radius) >= 0; const fresh = b.last !== frameNo - 1 || this.dt === 0 || M0[2] * M[2] + M0[10] * M[10] < 0; /* the last: what was behind is in front now, nothing has moved */ b.last = frameNo; if (b.far > k.at[3] || !b.see && b.dist > SHADE) { b.last = 0; continue; }
       b.alpha = Math.min(clamp((C - Math.max(b.a0, k.since)) / SOFT, 0, 1), b.a1 < 1e300 ? clamp(1 - (C - b.a1) / SOFT, 0, 1) : 1); b.near = k.fine >= 0 && b.far < k.at[k.fine]; b.copy = copy; let parts = n;
-      if (b.near) { let p = n * 12; for (const w of k.wheels) { within(M, p, w.section * 12, turned((w.side < 0 ? Math.PI : 0) + (w.front ? I[12] : 0), w.x, w.y, w.z, -I[11] / k.F.radius * w.side % TURN)); p += 12; } const wide = smooth(0, 1, b.door), left = b.flags & 8 ? -1 : 1, high = b.flags & 16; for (const { shut: q, open: r, section, side, step } of k.leaves) { const v = k.both && side !== left || step && high ? 0 : wide; within(M, p, section * 12, turned(q[3] + (r[3] - q[3]) * v, q[0] + (r[0] - q[0]) * v, q[1] + (r[1] - q[1]) * v, q[2] + (r[2] - q[2]) * v)); p += 12; } for (const q of k.poles) { within(M, p, q.section * 12, turned(q.yaw ?? 0, ...q.at, q.pitch)); p += 12; } if (k.pleats) pleats(M, p, k.F.fold); parts = k.parts; }
+      if (b.near) { this.fit(b, M, I); parts = k.parts; }
       const before = fresh || b.near && !b.wasNear ? M : M0; b.before = fresh ? M : M0; const tint = k.F.sign ? null : k.F.paint?.[(b.q.paint ?? b.q.number) % k.F.paint.length] ?? null; b.wasNear = b.near; for (let p = 0; p < parts; p++) { const d = (copy + p) * 32, f = p * 12; for (let j = 0; j < 12; j++) { D[d + j] = M[f + j]; D[d + 16 + j] = before[f + j]; } const body = p < n, leaf = p >= n + k.wheels.length && p < n + k.wheels.length + k.leaves.length; if (body && k.F.sign) { D[d + 12] = b.sign ??= this.signs?.of(b.q.sign) ?? 0; D[d + 13] = b.q.number; D[d + 14] = 0; } else if (tint && (body || leaf)) { D[d + 12] = tint[0]; D[d + 13] = tint[1]; D[d + 14] = tint[2]; } else D[d + 12] = D[d + 13] = D[d + 14] = 1; D[d + 15] = 1; } copy += parts; shown.push(b);
     }
     if (copy) { const tex = this.data.uniform.value, row = 4096 * 4; tex.clearUpdateRanges(); for (let a = 0; a < copy * 32; a += row) tex.addUpdateRange(a, Math.min(row, copy * 32 - a)); tex.needsUpdate = true; }
+  }
+  // Tilt and steering of a vehicle, before its bodies are placed: here they stay as the ground and the driver make them.
+  poise() {}
+  // Wheels, door leaves, poles and pleats, behind the bodies in M.
+  fit(b, M, I) {
+    const { k } = b; let p = k.sections.length * 12; for (const w of k.wheels) { within(M, p, w.section * 12, turned((w.side < 0 ? Math.PI : 0) + (w.front ? I[12] : 0), w.x, w.y, w.z, -I[11] / k.F.radius * w.side % TURN)); p += 12; }
+    const wide = smooth(0, 1, b.door), left = b.flags & 8 ? -1 : 1, high = b.flags & 16; for (const { shut: q, open: r, section, side, step } of k.leaves) { const v = k.both && side !== left || step && high ? 0 : wide; within(M, p, section * 12, turned(q[3] + (r[3] - q[3]) * v, q[0] + (r[0] - q[0]) * v, q[1] + (r[1] - q[1]) * v, q[2] + (r[2] - q[2]) * v)); p += 12; }
+    for (const q of k.poles) { within(M, p, q.section * 12, turned(q.yaw ?? 0, ...q.at, q.pitch)); p += 12; } if (k.pleats) pleats(M, p, k.F.fold);
   }
   put(b, l, fade, G, P) {
     const { k, copy } = b, q = k.levels[l], n = k.sections.length, g = fade < 0 ? 1 + fade : fade; for (let i = 0; i < n; i++) { G.put(q.body[i], copy + i, fade); if (P && q.pane[i] >= 0) P.put(q.pane[i], copy + i, g); } if (!b.near) return; let c = copy + n; if (q.wheel >= 0) for (let i = 0; i < k.wheels.length; i++) G.put(q.wheel, c + i, fade); c += k.wheels.length;
@@ -100,9 +109,9 @@ export class Fleet {
   }
   shadow(cam, eye, what) {
     const { cams, size } = this.engine.shadows, c = cams.indexOf(cam); for (const k of this.kinds.values()) if (k.ready) for (const g of k.casts) g.visible = false; if (c < 0 || what === 'still') return; const wide = cam.right - cam.left; aim(cam); for (const k of this.kinds.values()) if (k.ready) k.casts[c].begin();
-    for (const b of this.shown) { if (b.alpha < 0.5 || b.k.radius < wide / size * 1.2 || sees(b.x, b.y + 1.6, b.z, b.k.radius) < 0) continue; const far = hyp(b.x - eye.x, b.y - eye.y, b.z - eye.z) * 2, { at } = b.k, l = far < at[0] ? 0 : far < at[1] ? 1 : far < at[2] ? 2 : 3; this.put(b, l, 1, b.k.casts[c], null); } for (const k of this.kinds.values()) if (k.ready) k.casts[c].end();
+    for (const b of this.shown) { if (b.alpha < 0.5 || b.k.radius < wide / size * 1.2 || sees(b.x, b.y + this.mid, b.z, b.k.radius) < 0) continue; const far = hyp(b.x - eye.x, b.y - eye.y, b.z - eye.z) * 2, { at } = b.k, l = far < at[0] ? 0 : far < at[1] ? 1 : far < at[2] ? 2 : 3; this.put(b, l, 1, b.k.casts[c], null); } for (const k of this.kinds.values()) if (k.ready) k.casts[c].end();
   }
-  movers(f) { for (const b of this.shown) if (b.dist < SHADE) f(b.x, b.y + 1.6, b.z, b.k.radius); }
+  movers(f) { for (const b of this.shown) if (b.dist < SHADE) f(b.x, b.y + this.mid, b.z, b.k.radius); }
 
   // ---- lamps after dark: a bus drives with its headlamps on all day, a cable car lights its one and those of the cabin at dusk
   lamps = (B, dusk) => {

@@ -1,7 +1,7 @@
 // Makes the texts of a day leaner, once everything else of that day is written: what nobody can ever read on the page goes out of the files of days.mjs.
 //   node tools/bake/life/lean.mjs --day 179 [--dir folder] [--trifle 25]          await lean(dir, day, { trifle, say })
 // Two things go:
-//   the days (and as visitors, the cards) of people whom nobody can meet: they have no body on that day (folk/<day>.bin), ride in no car of drives/<day> and own no car that stands along a curb (parked/<day>). Of a party everybody keeps the card as long as one of them can be met.
+//   the days (and as visitors, the cards) of people whom nobody can meet: they have no body on that day (folk/<day>.bin), ride in no car and on no bicycle of drives/<day> and own no car that stands along a curb (parked/<day>). Of a party everybody keeps the card as long as one of them can be met.
 //   trifles in a room: a few minutes at the same place of something nobody would tell, fewer than `trifle` minutes once they are weighted (WORTH, short.js), for things that weigh less than others (a rest, a snack, a chat, the laundry), three fifths of that for ordinary ones; meals, cooking, reading and whatever else weighs more stay. Only at home and at work: elsewhere, where one can be seen at it, every line stays. The line before goes on; after sleep the next one begins earlier. days.mjs has the same rule with a lower limit.
 // The sentences for all stay as they are. Run again, it finds nothing more to do.
 import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url'; import { pack, unpack } from '../pack.mjs'; import { Often, Read, Said, Tables, day as lines, folk } from '../../../src/world/life/squeeze.js'; import { open as trips } from '../../../src/world/life/trips.js'; import { ACT, act } from '../../../src/life/acts.js'; import { WORTH } from '../../../src/life/short.js'; import { LIFE } from './cards.mjs'; import { days as small } from './squeeze.mjs';
@@ -11,7 +11,7 @@ const arrays = it => { const { data, ...o } = it; for (const [k, v] of Object.en
 // Everybody who can be met on that day, as a list of 0 and 1 by number.
 export async function met(dir, day) {
   const [F, T] = await open(path.join(dir, 'folk', `${day}.bin`)), who = folk(new Read(F.b, Tables.open(T_(T))), {}, new Set(Object.keys(F.build.small).map(Number))), on = new Uint8Array(who.n); for (let p = 0; p < who.n; p++) on[p] = who.body[p] ? 1 : 0;
-  const add = l => { for (const p of l) if (p < on.length) on[p] = 1; }; for (const f of numbered(path.join(dir, 'drives', String(day)))) { const d = trips((await unpack(fs.readFileSync(path.join(dir, 'drives', String(day), f))))[0]); add(d.dw); add(d.dr); } for (const f of numbered(path.join(dir, 'parked', String(day)))) for (const q of await open(path.join(dir, 'parked', String(day), f))) if (q.po) add(q.po); return on;
+  const add = l => { for (const p of l) if (p < on.length) on[p] = 1; }; for (const f of numbered(path.join(dir, 'drives', String(day)))) for (const it of await unpack(fs.readFileSync(path.join(dir, 'drives', String(day), f)))) { const d = trips(it); add(d.dw); add(d.dr); } for (const f of numbered(path.join(dir, 'parked', String(day)))) for (const q of await open(path.join(dir, 'parked', String(day), f))) if (q.po) add(q.po); return on;
 }
 const T_ = o => Object.fromEntries(['tf', 'tc', 'tn', 'ts', 'tq'].map(k => [k, o[k]]));
 

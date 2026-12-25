@@ -1,6 +1,6 @@
 // What the helper answers to a click (src/app/panel.js asks): who somebody is, what they do and why, where they live and work, their day; who drives a car and where to; where somebody is who has gone out of sight; whose parked car that is.
 //   const A = new Tell(get)                        get(file) → the items of a file under world/life/, null when there is none
-//   A.open({ S, D, B, people })                    S: everybody on foot (stream.js), D: everything that drives (driving.js), B: who rides in the buses (riders.js), people: how many residents there are
+//   A.open({ S, D, B, Y, K, people })              Y: those on bicycles (null: none), K: their bodies (cabs.js), S: everybody on foot (stream.js), D: everything that drives (driving.js), B: who rides in the buses (riders.js), people: how many residents there are
 //   await A.person(id, { day, T })                 { id, who, what, why, lead, others, family, home, work, car, day }      T: seconds after 04:00
 //      to               { x, z, door, at } of somebody who is under way to a place that is neither their home nor their work
 //      others, riders   [{ id, text }]             home, work   { x, z, door, at, name }, hotel: true for visitors, school: true for the camp or nursery of a child; { town } outside the city; null
@@ -23,7 +23,7 @@ const curb = p => p?.x === undefined ? null : p.door ? { x: p.door[0] + Math.sin
 
 export class Tell {
   constructor(get) { this.C = new Cards(get); this.kept = new Map(); }
-  open({ S = null, D = null, B = null, people }) { Object.assign(this, { S, D, B }); this.C.people = people; }
+  open({ S = null, D = null, B = null, Y = null, K = null, people }) { Object.assign(this, { S, D, B, Y, K }); this.C.people = people; }
   // The card and the lines of a day of somebody, kept for a while: the panel asks again every second.
   known(id, day) { const k = day + '/' + id; let p = this.kept.get(k); if (p) return p; p = (async () => { const me = await this.C.card(id, day); return me && { me, lines: await this.C.day(id, day, me) ?? [], days: null }; })().catch(e => { console.warn('[sf] life:', e.message); return null; }); this.kept.set(k, p); p.then(o => { if (!o) this.kept.delete(k); }); if (this.kept.size > KEEP) this.kept.delete(this.kept.keys().next().value); return p; }
   async names(ids, day) { return (await Promise.all(ids.map(async id => ({ id, text: (await this.C.card(id, day))?.text ?? '' })))).filter(q => q.text); }
@@ -32,7 +32,8 @@ export class Tell {
   live(id, T) {
     const { S, D, B } = this, p = S?.people.get(id), ride = p && B?.ride(p); if (ride) return { bus: ride.c, driver: ride.driver || ride.conductor, second: ride.conductor, act: 'aboard', line: ride.driver || ride.conductor ? '' : D.lines.about(ride.c).line, ids: [id, ...(ride.w ?? [])] };
     if (p?.party) { const g = p.party, act = ACT[g.act], w = act === 'stop' ? B?.aboard(id, T, true) : null; return { slot: p.slot, act, line: w?.line, stop: w?.stop, ids: S.ids(g.it).map(row => g.it.f.P.id[row]) }; }
-    const c = D?.cars.find(c => !c.bus && D.aboard(c).includes(id)); if (c) { const ids = D.aboard(c), act = ACT[c.e.P.d.dx[c.e.i]]; return { c, act: act === 'fare' && ids[0] !== id ? 'cab' : act, rides: ids[0] !== id, ids }; } return null;
+    const c = D?.cars.find(c => !c.bus && D.aboard(c).includes(id)); if (c) { const ids = D.aboard(c), act = ACT[c.e.P.d.dx[c.e.i]]; return { c, act: act === 'fare' && ids[0] !== id ? 'cab' : act, rides: ids[0] !== id, ids }; }
+    const y = this.Y?.R && this.Y.cars.find(c => !c.own && this.Y.aboard(c).includes(id)); if (y) { const ids = this.Y.aboard(y); return { y, slot: this.K?.near.get(y)?.who[0], act: 'bike', rides: ids[0] !== id, ids }; } return null;
   }
   async person(id, { day, T }) {
     const L = this.live(id, T); if (id >= FOREIGN) { if (!L?.bus) return null; const t = this.D.lines.about(L.bus); return { id, title: 'At the wheel', who: t.owner ? `Drives for ${t.owner} and lives outside San Francisco.` : 'Lives outside San Francisco.', what: this.drives(t), why: '', lead: true, others: [] }; }
@@ -65,7 +66,7 @@ export class Tell {
   // ---- somebody who has gone out of sight
   async where(id, { day, T, half = [0, 0] }) {
     const L = this.live(id, T), at = (c, k) => [c.slot + half[k] * HALF, c.key]; if (L?.bus) return { bus: at(L.bus, 1) }; if (L?.slot >= 0) return { slot: L.slot }; if (L?.c) return L.c.made ? { bus: at(L.c, 1) } /* a truck, drawn with the buses */ : { car: at(L.c, 0) }; const { D, B } = this; if (id >= FOREIGN) return null;
-    const run = B?.aboard(id, T), e = run ? D?.trips.find(e => e.way && e.r === run.r) ?? D?.tracks.trips.find(e => e.r === run.r) : D?.trips.find(e => !e.way && !e.done && D.holds(e, id)); if (e?.car) return e.way ? { bus: at(e.car, 1) } : { car: at(e.car, 0) }; if (e) { const q = D.spot(e, T); if (q) return { at: q }; }
+    const run = B?.aboard(id, T), e = run ? D?.trips.find(e => e.way && e.r === run.r) ?? D?.tracks.trips.find(e => e.r === run.r) : D?.trips.find(e => !e.way && !e.done && D.holds(e, id)); if (e?.car) return e.way ? { bus: at(e.car, 1) } : { car: at(e.car, 0) }; if (e) { const q = D.spot(e, T); if (q) return { at: q }; } const { Y } = this, w = Y?.R && Y.trips.find(e => !e.done && Y.holds(e, id)), at1 = w && Y.spot(w, T); if (at1) return { at: at1 }; // on a bicycle, out of sight
     const o = await this.known(id, day), q = o && stay(o.lines, o.me, T); if (!q) return null; if (q.away !== undefined) return { away: q.away || true, until: q.until }; if (q.in) { const p = q.in, name = p.home ? o.me.visitor && o.me.home.x !== undefined ? o.me.home.name : `${o.me.name}’s home` : p.name; return p.x === undefined ? null : p.open ? { at: [p.x, p.z], until: q.until, then: q.then } : { in: { ...place(p), name }, until: q.until, then: q.then }; }
     const a = q.from.door ?? [q.from.x, q.from.z], b = q.to.door ?? [q.to.x, q.to.z]; return a[0] === undefined || b[0] === undefined ? null : { at: [a[0] + (b[0] - a[0]) * q.way, a[1] + (b[1] - a[1]) * q.way] };
   }
