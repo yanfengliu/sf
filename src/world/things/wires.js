@@ -53,5 +53,5 @@ export class Wires {
     this.group = new Group(engine, engine.forward, g, mat, { start: PART.map(() => 0), count: PART.map(p => p.n * 6) }, { name: 'things-wire', room: 4096 }); this.group.renderOrder = 5;
   }
   // The furthest first: a near wire lies over a far one.
-  draw(eye, zoom) { const L = []; for (const r of this.runs) { const d = Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z); if (d - r.r > r.far / zoom || sees(r.x, r.y, r.z, r.r) < 0) continue; r.d = d; L.push(r); } L.sort((a, b) => b.d - a.d); const G = this.group; G.spans(true); for (const r of L.length > 4096 ? L.slice(-4096) : L) { G.next = -1; G.span(r.part, r.a, r.n * PART[r.part].wires); } G.spans(false); this.shown = L.length; }
+  draw(eye, zoom) { const L = []; for (const r of this.runs) { const d = Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z); if (d - r.r > r.far / zoom || sees(r.x, r.y, r.z, r.r) < 0) continue; r.d = d; L.push(r); } L.sort((a, b) => b.d - a.d); const G = this.group; G.spans(true); for (const r of L) { G.next = -1; G.span(r.part, r.a, r.n * PART[r.part].wires); } G.spans(false); this.shown = L.length; }
 }

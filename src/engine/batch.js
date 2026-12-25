@@ -160,7 +160,7 @@ export const COPY_BITS = 20, WIDE = 2048;
 // Vertex shader side. `copyIn()` at the top of main() fills instanceMatrix, iTint (alpha: how far the level is dissolved) and, for things that move, iPrev.
 export const DRAW_ID = /* glsl */`
 ${DRAW_ID_ONLY}uniform highp usampler2D tList;
-uint drawn() { return texelFetch(tList, ivec2(DRAW, 0), 0).r; } // first copy in the low bits, number of the part above them
+uint drawn() { return texelFetch(tList, ivec2(DRAW & ${WIDE - 1}, DRAW >> ${Math.log2(WIDE)}), 0).r; } // first copy in the low bits, number of the part above them
 uint listed() { uint k = (drawn() & 0xFFFFFu) + uint(gl_InstanceID); return texelFetch(tList, ivec2(int(k & ${WIDE - 1}u), 1 + int(k >> ${Math.log2(WIDE)})), 0).r; }
 float fadeOf(uint e) { return float(int(e >> 20) - 2047) / 2047.0; }
 `;
@@ -193,7 +193,8 @@ export class Group extends Grouped {
   put(part, copy, fade) { if (this.k >= this.P.length) this.hold(this.P.length * 2); this.P[this.k] = part; this.V[this.k++] = copy | (Math.round(fade * 2047) + 2047) << COPY_BITS; this.per[part]++; }
   run(part, a, b) { const n = b - a; while (this.k + n > this.P.length) this.hold(this.P.length * 2); const { P, V } = this, solid = 4094 << COPY_BITS; let k = this.k; for (let i = a; i < b; i++) { P[k] = part; V[k++] = i | solid; } this.k = k; this.per[part] += n; }
   // Copies that lie side by side in the data need no list: span() names the first and how many. The shader then uses drawn() + gl_InstanceID.
-  span(part, a, n) { const d = this._multiDrawCount; if (d && this.next === a && this.last === part) this.num[d - 1] += n; else { this._multiDrawStarts[d] = this.first[part] * this.bytes; this._multiDrawCounts[d] = this.len[part]; this.num[d] = n; this.list[d] = a | part << COPY_BITS; this._multiDrawCount = d + 1; } this.next = a + n; this.last = part; }
+  span(part, a, n) { const d = this._multiDrawCount; if (d && this.next === a && this.last === part) this.num[d - 1] += n; else { if (d >= this.num.length) this.more(); this._multiDrawStarts[d] = this.first[part] * this.bytes; this._multiDrawCounts[d] = this.len[part]; this.num[d] = n; this.list[d] = a | part << COPY_BITS; this._multiDrawCount = d + 1; } this.next = a + n; this.last = part; }
+  more() { const n = this.num.length * 2, big = a => { const b = new Int32Array(n); b.set(a); return b; }; this._multiDrawStarts = big(this._multiDrawStarts); this._multiDrawCounts = big(this._multiDrawCounts); this._multiDrawStarts.copies = this.num = big(this.num); if (n > this.list.length) { const old = this.list; this.hold(n); this.list.set(old); } } // a view over the whole city names thousands
   spans(on) { if (on) { this._multiDrawCount = 0; this.next = -1; } else { this.visible = this._multiDrawCount > 0; if (this.visible) this.own.tList.value.needsUpdate = true; } }
   end() {
     const { P, V, k, per, at, list, table } = this, S = this._multiDrawStarts, C = this._multiDrawCounts; let d = 0, o = 0, sum = k; for (let p = 0; p < this.parts; p++) { const n = per[p]; if (!n) continue; at[p] = o; S[d] = this.first[p] * this.bytes; C[d] = this.len[p]; this.num[d] = n; list[d++] = o | (table ? table[p] : p) << COPY_BITS; o += n; sum = Math.imul(sum, 31) + (p << 16 ^ n) | 0; }

@@ -8,7 +8,9 @@ import { H, LAYERS, SOFT, STONE, TONE, W } from './yards.js';
 const BANK = 255, WHERE = 256 * LAYERS, HAND = WHERE + Math.ceil(GRID.cols * GRID.rows / 24), COLS = 6, TW = W / 4, TH = H / 4, BELOW = TW * TH / W, lin = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 // Which surface of surfaces.js a stone is made of, in the order of STONES (made.js), and how much of its own colours it shows.
 const LAYER = [[SURF.CONCRETE, 1], [SURF.CONCRETE, 0.35], [SURF.CLAY, 1], [SURF.CONCRETE, 0.8], [SURF.SLAB, 0.8], [SURF.PAINTED, 0.5], [SURF.ASPHALT, 1], [SURF.GRAVEL, 1], [SURF.STUCCO, 0.6], [SURF.SOIL, 1], [SURF.MULCH, 1], [SURF.GRASS, 1], [SURF.PAINTED, 0.5], [SURF.STUCCO, 0.5]];
-export const paving = { tPave: { value: null }, tYard: { value: null } };
+// Until the first yards arrive an empty map stands in: without one of whole numbers the graphics card refuses to draw whatever reads it (the freeways are there before the yards).
+const none = new THREE.DataArrayTexture(new Uint8Array(1), 1, 1, 1); none.format = THREE.RedIntegerFormat; none.internalFormat = 'R8UI'; none.minFilter = none.magFilter = THREE.NearestFilter; none.unpackAlignment = 1; none.needsUpdate = true;
+export const paving = { tPave: { value: null }, tYard: { value: none } };
 let table = null, room = 0;
 function rows(n) { if (table && n <= room) return table; const a = new Float32Array(COLS * (HAND + n) * 4), t = new THREE.DataTexture(a, COLS, HAND + n, THREE.RGBAFormat, THREE.FloatType); if (table) { a.set(table.subarray(0, Math.min(a.length, table.length))); paving.tPave.value.dispose(); } else a.fill(-1, WHERE * COLS * 4, HAND * COLS * 4); t.needsUpdate = true; paving.tPave.value = t; room = n; return table = a; }
 // Every look of a paving that somebody chose by hand, in the order of their numbers.
