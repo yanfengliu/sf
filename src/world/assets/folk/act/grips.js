@@ -6,7 +6,7 @@ import { B } from '../rig.js'; import * as K from '../pose.js'; import { palms }
 const D = Math.PI / 180, { cos, sin, hypot, atan2, asin, min, max } = Math, clamp = (x, a, b) => x < a ? a : x > b ? b : x, NAMES = ['index', 'mid', 'ring', 'pinky'];
 // Hinges of the two outer joints of each finger, and of the thumb, in the right hand's frame as measured in the clips. Bent fingers lean towards the root of the thumb.
 const HINGE = [[-.02, .98, .21], [.09, 1, -.05], [.14, .98, -.12], [.20, .96, -.19]], THUMB = [.46, .32, -.83], FAT = [.0098, .0088, .0078], THUMB_FAT = .0100;
-const quat = () => new Float64Array(4), lin = (h, v) => [0, 1, 2].map(c => h.F[c] * v[0] + h.S[c] * v[1] + h.N[c] * v[2]);
+const quat = () => new Float64Array(4); export const lin = (h, v) => [0, 1, 2].map(c => h.F[c] * v[0] + h.S[c] * v[1] + h.N[c] * v[2]);
 export function hands(b) {
   if (b.hands) return b.hands; const P = palms(b); return b.hands = [0, 1].map(i => {
     const s = i ? 'R' : 'L', { F, S, N } = P[i], at = n => [0, 1, 2].map(c => (b.b[B[n + s] * 3 + c] - b.b[B['hand' + s] * 3 + c]) * b.k), loc = v => [dot(v, F), dot(v, S), dot(v, N)], sg = i ? 1 : -1, axis = v => unit(lin({ F, S, N }, v).map(x => x * sg)); // a rotation axis changes its sign in a mirror
@@ -72,6 +72,8 @@ export const GRIPS = {
   bowl: shape([[30, 34, 12], [28, 34, 12], [28, 34, 12], [30, 32, 12]], [.066, .058, .066], [-.2, 1, .8], (h, q, u) => ({ at: [.086 * u, .004 * u, .073 * u], axis: [0, 0, 1], up: [1, 0, 0] }), [.10, .03, -.05, -.14]),
   // Fingertips in a row on four neighbouring keys, the thumb over the space bar. turn: how far the hand points inwards, against the rows. rows: what a finger adds to reach a key one row further, one row nearer [root, middle joint].
   keys: (h, turn = .2) => { const u = h.size, n = .050 * u, x = j => (.119 + Math.tan(turn) * (h.finger[j].a[1] / u + .011)) * u, E = [0, 1, 2, 3].map(j => tipTo(h.finger[j], x(j), n)), q0 = bones(h, E), q = [...q0, ...oppose(h, [.086 * u, .046 * u, .046 * u], [0, 1, .35])], a = pad(h, q, 0, .004, .0075), b = pad(h, q, 3, .004, .0075), rows = [1, -1].map(s => E.map((e, j) => { const w = tipTo(h.finger[j], x(j) + s * .012, n); return [w[0] - e[0], (w[1] - w[0]) - (e[1] - e[0])]; })); return { q, at: mid(a, b), axis: dir(b, a), up: [0, 0, -1], rows }; },
+  // On the fingertips: the wrist .100 (times size) above the ground, the hand sloping down by .40 to the spread fingers.
+  tent: h => { const u = h.size, x = [.146, .150, .144, .118], q0 = bones(h, x.map((v, j) => tipTo(h.finger[j], v * u, (.0915 * u - v * u * sin(.40)) / cos(.40))), [.13, .03, -.08, -.20]), t = .080 * u; return { q: [...q0, ...oppose(h, [t, .064 * u, (.0915 * u - t * sin(.40)) / cos(.40)], [.3, 1, 0])], at: [.090 * u, 0, .030 * u], axis: [0, 1, 0], up: [0, 0, 1] }; },
   // One finger on a touch pad or a screen, the others loosely bent; and a hand lying on a mouse.
   touch: h => { const u = h.size, E = [tipTo(h.finger[0], .140 * u, .040 * u), ...deg([[30, 34, 18], [40, 44, 24], [44, 46, 26]])], q = [...bones(h, E), ...oppose(h, [.096 * u, .050 * u, .040 * u], [0, 1, .3])]; return { q, at: pad(h, q, 0, .004, .0075), axis: [0, 1, 0], up: [0, 0, -1] }; },
   mouse: shape([[22, 26, 10], [24, 28, 12], [36, 38, 20], [42, 38, 20]], [.082, .042, .050], [0, 1, .2], (h, q, u) => ({ at: [.076 * u, -.002 * u, .031 * u], axis: [0, 1, 0], up: [0, 0, -1] })),
