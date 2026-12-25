@@ -65,6 +65,29 @@ Wish 619, point 19. The place the wish calls "the Emporium's front", (1070, 1912
 
 **Guesses**: the Ellis Street front of the Flood Building (rhythm from its length), how its shops are divided, the windows of its court; One Powell's west ground floor, parts of the portal, its northern walls; the Mission Street and Jessie Street sides of the Emporium's block (no free photograph found: plain modern walls with a glazed middle); the Fifth Street side of the Centre (the bays of Market Street go on round the corner); all floodlights; the planks of the turntable. No real shop has its name there: over the great arch stands only EMPORIUM.
 
-**Checked**: `landmark.mjs` for all five; near and far version side by side at the distance where they change, day and night; beside the photographs from Market Street, from the plaza and from Powell Street; the whole corner with Hallidie Plaza in the city, day and night.
+**Checked**: `landmark.mjs` for all five; near and far version side by side at the distance where they change, day and night; beside the photographs from Market Street, from the plaza and from Powell Street; the whole corner with Hallidie Plaza in the city, day and night. Once more by day on the ground that was baked afterwards (25 December): no gap between brick, sidewalks and lots.
 
 **Weak**: shop windows show no goods, only light; the expert asks for a clock on the Emporium, but the photographs show none there, the ring in the arch next door is what looks like one; trees of Powell Street stand where the lead's list has them, two of them in the bands of setts; the kerb of Market Street in front of the turntable lies up to 4 m further out than ours, so the brick there runs on over a strip of roadway.
+
+## Chase Center (`chase/`: ids `chase-center`, `chase-center-plaza`)
+
+Wish 619, point 21. The wish puts the giant screen over the eastern plaza; the photographs show it over the western one, towards Third Street, and there it stands.
+
+**Files**: `plan.js` (every measured number: the ribbons of the hall as curves of radius and height by angle, 0 = east, 90 = south; outlines and heights of the offices, shops, pavilion and plaza), `hall.js` (the hall), `blocks.js` (two offices, pavilion, shops on the terraces, great stairs), `ground.js` (plazas, terrace, slopes, beds, eight flights of steps). Hall and blocks are two entries so that each stays under 6,000 triangles from afar.
+
+**Measured** in the laser points of 2023 and on the public aerial photograph (NAIP):
+- Hall: round about (2854.5, 3711), unrolled by angle and read in bands. A drum that leans outwards, over it ribbons that climb round the building and end free: the brow over the eastern front, the beak in the north-east, the hood in the west. Reaches 91.7 m out and 41 m above the plaza at its feet; flat dome to 44.75 m above the sea.
+- Offices: garden on the lower part at 30.5 and 30.7 m, roofs of the towers at 52.9 and 53.1, parapets 54.1 and 54.3, plant to 57.7 and 58. Ten storeys, counted on the photograph: a tall ground floor, four of 4.55 m, five more. Lawns, red decks and cooling units are drawn after the aerial photograph.
+- Ground: the western plaza lies at 6.5 to 7 m, three metres above Third Street, the terrace over South Street and Terry Francois Boulevard at 10 to 12 m, the eastern plaza at street level (3.8 m). The stairs at the corner of South Street and Terry Francois Boulevard climb by landings at 4.7, 7.2 and 8.5 m to 11.3. All of it is built over garages, which the ground class of the laser leaves out; `trace.mjs check` therefore warns of 10.1 m here, and is wrong.
+
+**From photographs** (looked at only, all from Wikimedia Commons): Chase Center - East Side - San Francisco, 7 September 2019 (Tony Wasserman, CC BY-SA 2.0); Chase Center San Francisco, 19 September 2019 (Dale Cruse, CC BY 2.0); Chase Center Thrive City & West Plaza and Chase Center Thrive City, West Plaza, and Gatehouse, 31 May 2025 (9yz, CC BY 4.0); Chase Center - July 2019, numbers 7561, 7571, 7576, 7605, 7659, 7691, 7721, 7753, 7783, 7831, 7904, 7935, 7980 and 8001, 27 July 2019 (Gregory Varnum, CC BY-SA 4.0).
+
+**Guesses**: everything after dark (three searches found no free photograph of the outside at night): foyers lit as whole decks, soft light on the drum, warm light under the brow; the height of the stone foot and the drum below its crease; the north side under the beak below 30 m, which the laser does not see; slopes of the soffits; places of the columns and of the single slots; body of the pavilion; ground floors of the offices; which shrub stands where in the gardens.
+
+**Left out on purpose**: all lettering and logos on walls and roof, advertisements on the band of the pavilion (it shows plain blues), and the mirror balls on the eastern plaza, which are a living artist's work. The picture on the screen is our own: a basketball and stripes.
+
+**Gone**: the rule houses on the block (drum, tenement, houses on the plaza; `over` in `famous.js`) and what the open map draws as roads across the plaza, which are ramps of the garage below (`drop` in `chase/ground.js`).
+
+**Checked**: `landmark.mjs` for both; `names.mjs`; near and far version side by side at the distance where they change, day and night (at most 49 of 186,003 pixels differ clearly); beside the photographs from Third Street, from above it, from the eastern front, from the corners at South Street and at 16th Street; the block in the city, day and night. Colours were judged before the change of the reflections in `bd66f89`, which since then makes every landmark mirror like a pane (wish 652): brown ceilings look white and dark metal blue until that is put right.
+
+**Weak**: round corners of the offices are drawn with few facets; foyers show no people and no stairs behind the glass; trees and beds of the western plaza are fewer than in 2025, palms are missing; the garage has no entrances; wooden poles with wires stand along Terry Francois Boulevard, where the photographs show none (placed by the bake, not here); trees, lamps and people keep the old heights until the next bake, so some stand in or above the raised plaza.
