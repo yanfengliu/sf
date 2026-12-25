@@ -64,3 +64,19 @@ Laid out by Thomas Church in 1936; the memorial in its middle is of 2014 ([Wikip
 **After** `San Francisco Veterans Memorial - Dec. 2025 - 1` to `- 4` (Wikimedia Commons, CC BY-SA 4.0), which show both gates, the memorial and the pollarded planes, and the two photographs of 2008 and 2018 named above. The place of the black ledge where the water runs over comes from the solved camera of number 4.
 
 **Simplified.** Strapwork and buds of the gate posts, the scrolls on the fence, the wreaths. The dedication on the east side is there, the verses in the passage are left out. The chain with yellow posts on Franklin Street is missing. The water is a still dark mirror.
+
+## Bill Graham Civic Auditorium (`auditorium.js`, `palace.js`)
+
+Built as the Exposition Auditorium for the fair of 1915. `palace.js` holds what the palaces round the square share: windows with sashes, hoods, balconies, brackets, balustrades, a Doric frieze, channelled courses, cornice, urns.
+
+**Axes.** x to the right as one stands before the front, z out to Grove Street, turned like City Hall; heights are metres above the sea.
+
+**Measured** in the laser points of 2023: pavement 18.75 in front, 17.6 to 18.4 along Polk Street; plinth 20.42, eleven channelled courses to 27.75, bases of the columns 29.1, tops of the capitals 37.4, cornice 39.42, attic 43.85, attic of the pavilions 44.4, their cartouches 45.1, tops of the poles 55.0; three arches 16.45 m apart with a glass radius of 4.05 m, pairs of columns 8.22 and 24.7 m from the middle, pavilions to 35.2 m; the octagon of the roof (inner radius 30 m, eave 42.5, lantern 55.25), the long canopy on the pavement.
+
+**After** Wikimedia Commons: `Bill Graham Civic Auditorium from NE.JPG`, `... from Larkin and Grove St, SF.jpg`, `... (San Francisco).JPG`, `... 1 2018-09-19.jpg` (all CC BY-SA 4.0), `... lit for France honoring the Paris Climate Accord (50713011296).jpg`, `... California (10754276295).jpg`, `Exposition Auditorium (9615942845).jpg` (all CC BY-SA 2.0), `San Francisco Civic Auditorium side view.jpg` (CC BY 3.0), `Zan 266 - Civic Auditorium, San Francisco, California.jpg` (public domain). Aerial picture of May 2022 (USDA, public domain) for the roofs.
+
+**Night.** The coloured light follows one evening of September 2018: violet and blue behind the columns, pink in the arches.
+
+**Guessed.** Posters (plain shapes, no real shows), blind windows and pilasters at the rear in Hayes Street, colours of the machine rooms, colours of the pennants (as on a photograph of 2013).
+
+**Weak.** Railings of the fire stairs look a little darker than the pale real ones. The roof's tone is a guess between the aerial picture and a grey sky.
