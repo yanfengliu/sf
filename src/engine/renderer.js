@@ -116,7 +116,7 @@ export class Engine {
   // The lighting pass is rebuilt when world systems (bounce volume, reflections) register code with it.
   // Four programs, each for its own kind of pixel: sky, water, people (skin, hair, eyes), everything else. One for all of it took the driver five seconds to build, and visitors wait for that; these take one, side by side.
   lightPass() {
-    const h = this.hooks, code = part => `#define PART ${part}\n` + VIEW + GBUF + SKY_SAMPLE + this.sky.CLOUDS + AERIAL + SHADOW + SHLIGHT + GAIN + h.lightDefs + /* glsl */`
+    const h = this.hooks, code = part => `#define PART ${part}\n#define SUN_FIND ${part === 2 ? 24 : 8}\n#define SUN_TAPS ${part === 2 ? 36 : 14} // shade that glides over a moving face never settles from one frame to the next: it has to be smooth at once\n` + VIEW + GBUF + SKY_SAMPLE + this.sky.CLOUDS + AERIAL + SHADOW + SHLIGHT + GAIN + h.lightDefs + /* glsl */`
       in vec2 vUv; out vec4 o; uniform sampler2D tEnv; uniform vec3 uGroundCol, uSunDir; uniform float uDebug; uniform vec4 uLeaf, uCrown, uMoon; // living plants: saturation, then red, green, blue. uCrown: share of a leaf's colour that is shine on its surface, strength of that shine, how open crowns are, how open low plants are
       vec3 envAt(vec3 d, float rough) { float el = asin(clamp(d.y, -1.0, 1.0)); return textureLod(tEnv, vec2(atan(d.z, d.x) / (2.0 * PI), el / PI + 0.5), rough * 7.0).rgb; }
       ${AO_AT}
@@ -156,9 +156,9 @@ export class Engine {
       #if PART == 1
         if (flag != 5) discard;
       #elif PART == 2
-        bool skin = flag == 4, hair = flag == 7, eye = flag == 8; if (!skin && !hair && !eye) discard; const bool leaf = false, cloth = false, flesh = true;
+        bool skin = flag == 4, hair = flag == 7, eye = flag == 8, cloth = flag == 9, flesh = !cloth; if (!skin && !hair && !eye && !cloth) discard; const bool leaf = false;
       #else
-        if (flag == 4 || flag == 5 || flag == 7 || flag == 8) discard; bool leaf = flag == 1, cloth = flag == 9; const bool skin = false, hair = false, eye = false, flesh = false;
+        if (flag == 4 || flag == 5 || flag == 7 || flag == 8 || flag == 9) discard; bool leaf = flag == 1; const bool cloth = false, skin = false, hair = false, eye = false, flesh = false;
       #endif
         float Z = linZ(d); vec3 wp = uCam + ray * Z; vec4 A = gA(Q), B = gB(Q), C = gC(Q); vec3 alb = A.rgb * A.rgb, N = octDec(B.xy), V = -dir, L = uSun; float rough = clamp(B.z, 0.03, 1.0), metal = B.w, aux = C.z;
         if (uDebug > 8.5) { o = vec4(flag == 5 && wp.x > -200.0 && wp.x < 340.0 && wp.z > -330.0 && wp.z < 190.0 ? 1.0 : 0.0, 0.2, 0.2, 1.0); return; }
@@ -168,7 +168,10 @@ export class Engine {
       #else
         float ns = ign(gl_FragCoord.xy, uFrame), dist = Z * rl, ao = aoAt(Z), cav = C.w; bool room = flag == 10; if (room) { aux *= mix(1.0, ao, 0.85); flag = 0; } float many = leaf ? metal : 0.0; if (leaf) { metal = 0.0; float gr = lum(alb); alb = max(mix(vec3(gr), alb, uLeaf.x), vec3(0.0)) * vec3(uLeaf.y, uLeaf.z, uLeaf.w); alb = max(alb - uCrown.x, alb * 0.3); } // the body of a leaf is deep green; the grey that dilutes it is sky on its waxy surface, added below
         float open = 1.0; uint X = Q.w >> 8; vec3 N2 = N, from = wp; if (flesh) { metal = 0.0; aux = 0.0; if (!hair) N2 = oct8(X); from += (hair ? N : N2) * 0.004 + L * (hair ? 0.012 : 0.005); }
-        float nl = dot(N, L), sh = 1.0; float back = leaf || hair ? 1.0 : skin ? step(-0.45, dot(N2, L)) : step(0.0, nl); if (back > 0.0 && L.y > -0.01) { sh = sunShadow(from, leaf || flesh ? L : N, L, ns); if (sh > 0.0 && dist < 260.0 && !hair && !(wp.y < 2.6 && wp.x < -7900.0) /* on the ocean's wet sand the film of water, which is drawn a little nearer than it lies, would count as a wall */) sh *= contact(wp + N2 * 0.01, L, Z, ns); }
+        float nl = dot(N, L), sh = 1.0; float back = leaf || hair ? 1.0 : skin ? step(-0.45, dot(N2, L)) : step(0.0, nl); if (back > 0.0 && L.y > -0.01) { sh = sunShadow(from, leaf || flesh ? L : N, L, PART == 2 ? fract(ign(gl_FragCoord.xy, 0.0) + 0.618034 * mod(uFrame, 64.0) * mod(uFrame, 64.0)) /* in steps that no steady movement can match, or the noise would travel along with a face */ : ns); if (PART != 2 /* people are drawn finely enough in the nearest map, and the march's yes or no would sprinkle a moving face */ && sh > 0.0 && dist < 260.0 && !hair && !(wp.y < 2.6 && wp.x < -7900.0) /* on the ocean's wet sand the film of water, which is drawn a little nearer than it lies, would count as a wall */) sh *= contact(wp + N2 * 0.01, L, Z, ns); }
+      #if PART == 2
+        { float same = abs(dFdx(float(flag))) + abs(dFdy(float(flag))), flat_ = (abs(dFdx(Z)) + abs(dFdy(Z))) / Z; vec2 q = vec2(ivec2(gl_FragCoord.xy) & 1) - 0.5; float m = sh - dFdx(sh) * q.x; m -= dFdy(m) * q.y; if (same < 0.5 && flat_ < 0.03) sh = m; } // four neighbours share what they have found out about the sun: four times the samples
+      #endif
         if (flag == 6) sh *= aux; vec3 sun = uSunCol * sh, f0 = mix(vec3(flag == 2 ? 0.075 : flag == 3 ? 0.0 : 0.04), alb, metal), dif = alb * (1.0 - metal);
         float vis = 1.0; vec3 bent = N; vec3 bounce = uGroundCol * (uSunCol * max(L.y, 0.0) + uSH[0] * 0.886) / PI * sat(0.55 - 0.45 * N.y) * 0.9; vec3 E = skyIrr(N); vec4 canyon = vec4(0.0); // what the houses opposite look like in a mirror, and how high they reach (tangent)
         ${h.lightAmbient}

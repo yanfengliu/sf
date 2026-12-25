@@ -5,6 +5,11 @@ import { frame } from './materials.js';
 // Four stable cascades in one depth atlas. The nearest is drawn every frame. The others take turns, whichever is most out of date, so no frame pays for all of them.
 export const SHADOW = AFAR + /* glsl */`
 uniform sampler2D tShadow; uniform mat4 uShM[4]; uniform vec4 uShP[4]; uniform vec2 uShC[4]; uniform float uShOn;
+// SUN_FIND, SUN_TAPS: how often the map is asked for what stands in the way, and for how much of the sun it hides
+#ifndef SUN_TAPS
+#define SUN_FIND 8
+#define SUN_TAPS 14
+#endif
 // uShP: texel size in metres, depth range, atlas scale, validity. uShC: where in its map the middle of each cascade ought to be now
 const vec2 ATL[4] = vec2[4](vec2(0.0), vec2(0.5, 0.0), vec2(0.0, 0.5), vec2(0.5, 0.5));
 float shDepth(int c, vec2 uv) { return (1.0 - texelFetch(tShadow, ivec2((uv * 0.5 + ATL[c]) * vec2(textureSize(tShadow, 0))), 0).r) * uShP[c].y; }
@@ -13,12 +18,16 @@ float shadowAt(int c, vec3 wp, vec3 N, vec3 L, float noise, float softScale) {
   float tx = uShP[c].x, nl = sat(dot(N, L)); vec3 p = wp + N * tx * (1.2 + 1.6 * sqrt(1.0 - nl * nl)) + L * tx * 0.4;
   vec4 s = uShM[c] * vec4(p, 1.0); float z = s.z, ext = tx * float(textureSize(tShadow, 0).x) * 0.5; float phi = noise * 6.2831853;
   float bias = tx * 0.35 + 0.004, sr = clamp(0.35 * softScale, tx * 2.0, 0.9) / ext, sum = 0.0, n = 0.0;
-  for (int i = 0; i < 8; i++) { vec2 o = vogel(i, 8, phi) * sr; float d = shDepth(c, s.xy + o); if (d < z - bias && length(o) * ext < (z - d) * 0.024 * softScale + tx * 1.5) { sum += d; n += 1.0; } } // whatever is too close to spread its shade this far does not count
+  for (int i = 0; i < SUN_FIND; i++) { vec2 o = vogel(i, SUN_FIND, phi) * sr; float d = shDepth(c, s.xy + o); if (d < z - bias && length(o) * ext < (z - d) * 0.024 * softScale + tx * 1.5) { sum += d; n += 1.0; } } // whatever is too close to spread its shade this far does not count
   for (int i = 0; i < 4; i++) { float d = shDepth(c, s.xy + vogel(i, 4, phi + 0.8) * tx * 1.2 / ext); if (d < z - bias) { sum += d; n += 1.0; } }
+#if SUN_TAPS > 20
+  if (n < 0.5) { sum = z - 6.0; n = 1.0; } // a leaf that the search has missed still throws its shade
+#else
   if (n < 0.5) return 1.0;
+#endif
   float pen = clamp((z - sum / n) * 0.0095 * softScale, tx * 0.9, 0.9) / ext, lit = 0.0;
-  for (int i = 0; i < 14; i++) { float d = shDepth(c, s.xy + vogel(i, 14, phi + 1.7) * pen); lit += step(z - bias - pen * ext * 0.25, d); }
-  return lit / 14.0;
+  for (int i = 0; i < SUN_TAPS; i++) { float d = shDepth(c, s.xy + vogel(i, SUN_TAPS, phi + 1.7) * pen); lit += step(z - bias - pen * ext * 0.25, d); }
+  return lit / float(SUN_TAPS);
 }
 float sunShadow(vec3 wp, vec3 N, vec3 L, float noise) {
   if (uShOn < 0.5) return 1.0;
