@@ -1,7 +1,7 @@
 // Tools for houses modelled one by one from photographs. Plan positions are in the record's own axes (u east along the street, v south),
 // heights are metres above the sea. A face runs with its outside on the right: west to east for a north wall, north to south for an east wall.
 import earcut from 'earcut';
-import { Face, Geo, MAT, bar, clamp, note, rng, sweep } from './geo.js';
+import { Face, Geo, MAT, bar, clamp, inPoly, note, rng, sweep } from './geo.js';
 import { shade as dim, windowUnit } from './parts.js';
 import { dress } from './shops.js';
 import { measure, shopFront } from './front.js';
@@ -13,6 +13,8 @@ const col = c => (typeof c === 'string' ? hex(c) : c);
 const shade = (c, k) => dim(col(c), k);
 const TILES = ['C2754F', 'B8694A', 'CB8560', 'A95B43', 'D09470', 'BD6F55', 'C98A6E', '9F5640', 'B77C5E'].map(hex);
 
+const covered = (gone, s, y) => gone.some(c => s > c.s0 && s < c.s1 && y > c.y0 && y < c.y1);
+
 export class Kit {
   constructor(r, lod, wall, trim = 'F1EEE6') { this.g = new Geo(); this.r = r; this.lod = lod; this.R = rng(r.seed + 211); this.Q = rng(r.seed + 977); this.base = r.y; this.wallMat = MAT.STUCCO; this.wallCol = col(wall); this.trimCol = col(trim); this.sd = r.seed & 255; }
   y(v) { return v - this.base; }
@@ -21,16 +23,31 @@ export class Kit {
   face(a, b) { return new Face(this.g, a, b); }
 
   // ---- walls
+  // A body of the house: a closed outline ([[u, v] …], or [u0, v0, u1, v1]) from y0 to y1. Walls and boxes drawn afterwards leave out what would stand inside a body, so that no outer wall runs through a room: the wall of a tall part ends on the roof of the wing beside it, a front wall is open where a bay begins.
+  mass(p, y0, y1) { (this.bodies ??= []).push([typeof p[0] === 'number' ? [[p[0], p[1]], [p[2], p[1]], [p[2], p[3]], [p[0], p[3]]] : p, this.y(y0), this.y(y1)]); return this; }
+  // The parts of a face that have a body in front of them, as openings with nothing in them. The wall goes 2 cm further, so nobody looks through the joint.
+  buried(F, y0, y1) {
+    const out = [], j = 0.02, at = s => [F.a[0] + F.t[0] * s + F.n[0] * 0.06, F.a[1] + F.t[1] * s + F.n[1] * 0.06], o = at(0);
+    for (const [p, lo, hi] of this.bodies) {
+      if (lo >= y1 - j || hi <= y0 + j) continue; const S = [0, F.L]; let run = null;
+      p.forEach((a, i) => { const b = p[(i + 1) % p.length], x = b[0] - a[0], z = b[1] - a[1], D = F.t[0] * z - F.t[1] * x; if (Math.abs(D) < 1e-9) return; const s = ((a[0] - o[0]) * z - (a[1] - o[1]) * x) / D, q = ((a[0] - o[0]) * F.t[1] - (a[1] - o[1]) * F.t[0]) / D; if (q > -1e-6 && q < 1 + 1e-6 && s > 0 && s < F.L) S.push(s); }); S.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < S.length; i++) { const a = S[i], b = S[i + 1]; if (b - a < 1e-4) continue; if (!inPoly(p, ...at((a + b) / 2))) { run = null; continue; } if (run) run.s1 = b; else out.push(run = { t: 'none', cut: true, s0: a, s1: b, y0: lo > y0 ? lo + j : y0 - 1, y1: hi < y1 ? hi - j : y1 + 1 }); }
+    }
+    for (const h of out) { h.s0 = h.s0 > 0 ? h.s0 + j : -1; h.s1 = h.s1 < F.L ? h.s1 - j : F.L + 1; } return out.filter(h => h.s1 - h.s0 > 0.03);
+  }
+  // What is left of a plain face beside such openings.
+  rest(F, y0, y1, gone) { const cut = (l, a, b) => [a, ...l.filter(v => v > a + 0.005 && v < b - 0.005).sort((p, q) => p - q), b].filter((v, i, m) => !i || v - m[i - 1] > 0.004), S = cut(gone.flatMap(c => [c.s0, c.s1]), 0, F.L), Y = cut(gone.flatMap(c => [c.y0, c.y1]), y0, y1); for (let i = 0; i + 1 < S.length; i++) for (let j = 0; j + 1 < Y.length; j++) if (!covered(gone, (S[i] + S[i + 1]) / 2, (Y[j] + Y[j + 1]) / 2)) F.front(S[i], S[i + 1], Y[j], Y[j + 1], 0); }
   // top: height, or [[s, y] …]. holes: made by win(), door() … ; opt: mat, col, low (ground height for the dirt line)
   wall(a, b, yb, top, holes = [], opt = {}) {
     const F = this.face(a, b), pts = Array.isArray(top) ? top.map(p => [p[0], this.y(p[1])]) : this.y(top), hs = holes.map(h => h.t === 'shop' ? this.front(F, h, yb, opt) : { ...h, y0: this.y(h.y0), y1: this.y(h.y1), ...(h.spring !== undefined ? { spring: this.y(h.spring) } : {}) }).filter(Boolean);
-    const lo = Array.isArray(pts) ? Math.min(...pts.map(p => p[1])) : pts, mat = opt.mat ?? this.wallMat, c = col(opt.col ?? this.wallCol); this.pen(mat, c, this.sd, opt.board || 1); F.wall(0, F.L, this.y(yb), pts, this.lod > 1 ? hs.filter(h => h.cut) : hs, { gnd: this.y(opt.low ?? yb), cap: lo });
-    for (const h of hs) this.fill(F, h, mat, c, opt.board || 1); return F;
+    const lo = Array.isArray(pts) ? Math.min(...pts.map(p => p[1])) : pts, mat = opt.mat ?? this.wallMat, c = col(opt.col ?? this.wallCol); this.pen(mat, c, this.sd, opt.board || 1, opt.lap ?? 0, opt.row ?? 0); const gone = this.bodies ? this.buried(F, this.y(yb), Array.isArray(pts) ? Math.max(...pts.map(p => p[1])) : pts) : [], left = gone.length ? hs.filter(h => !covered(gone, (h.s0 + h.s1) / 2, (h.y0 + h.y1) / 2)) : hs;
+    F.wall(0, F.L, this.y(yb), pts, [...(this.lod > 1 ? left.filter(h => h.cut) : left), ...gone], { gnd: this.y(opt.low ?? yb), cap: lo });
+    for (const h of left) this.fill(F, h, mat, c, opt.board || 1); return F;
   }
   ring(pts, yb, top, opt = {}) { for (let i = 0; i < pts.length; i++) if (!opt.skip?.includes(i)) this.wall(pts[i], pts[(i + 1) % pts.length], yb, top, opt.holes?.[i] || [], opt); }
   // Box with walls and top, corners at (u0, v0) and (u1, v1).
   box(u0, v0, u1, v1, y0, y1, mat, c, opt = {}) {
-    this.pen(mat, c, opt.seed ?? this.sd, opt.kind ?? 1); const q = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], a = this.y(y0), b = this.y(y1); for (let i = 0; i < 4; i++) if (!opt.skip?.includes(i)) { const f = this.face(q[i], q[(i + 1) % 4]); f.box(0, f.L, a, b, 0, 0, 'F'); }
+    this.pen(mat, c, opt.seed ?? this.sd, opt.kind ?? 1); const q = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], a = this.y(y0), b = this.y(y1); for (let i = 0; i < 4; i++) if (!opt.skip?.includes(i)) { const f = this.face(q[i], q[(i + 1) % 4]), gone = this.bodies ? this.buried(f, a, b) : []; if (gone.length) this.rest(f, a, b, gone); else f.box(0, f.L, a, b, 0, 0, 'F'); }
     if (!opt.open) this.g.quad([u0, b, v0], [u1, b, v0], [u1, b, v1], [u0, b, v1], [0, 1, 0], [[u0, v0, 0, 0], [u1, v0, 0, 0], [u1, v1, 0, 0], [u0, v1, 0, 0]]); if (opt.under) this.g.quad([u0, a, v0], [u1, a, v0], [u1, a, v1], [u0, a, v1], [0, -1, 0]); return this;
   }
 
@@ -49,10 +66,10 @@ export class Kit {
   fill(F, h, mat, wc, board) {
     const g = this.g, L = this.lod, { s0, s1, y0, y1 } = h, W = s1 - s0, cs = (s0 + s1) / 2, tc = col(h.trimCol ?? this.trimCol), sc = col(h.sashCol ?? h.trimCol ?? this.trimCol), r = h.depth;
     if (h.t === 'none') return; if (h.t === 'shop') { shopFront(F, h.u, h.st, L, h.env); return; }
-    if (g.open && (L < 2 || h.t !== 'win') && h.t !== 'dark') { const top = h.t !== 'garage' && h.spring !== undefined ? h.spring : y1, win = h.t === 'win', light = (v0, k, cover) => note(F, 'window', s0, s1, v0, y1, k, { seed: h.seed, cover, room: h.room ?? 1, col: sc, frame: 0, over: 1 }); if (h.t === 'door' && !h.glass && top < y1) light(top, -r + 0.01, 1); if (win && h.arch && h.fan !== 'panel') light(top, -r - 0.026, 0); note(F, win ? 'window' : h.t, s0, s1, y0, top, win || h.glass ? -r - 0.026 : -r, { seed: h.seed, cover: h.t === 'win' ? h.cover : 0, ...(h.t === 'win' ? { room: h.room, col: sc, frame: 0 } : h.t === 'door' ? { door: 'home', floor: y0, ...(h.glass ? { glass: 1 } : {}) } : {}) }); }
+    if (g.open && (L < 2 || h.t !== 'win') && h.t !== 'dark') { const top = h.t !== 'garage' && h.spring !== undefined ? h.spring : y1, win = h.t === 'win', light = (v0, k, cover) => note(F, 'window', s0, s1, v0, y1, k, { seed: h.seed, cover, room: h.room ?? 1, col: sc, frame: 0, over: 1 }); if (h.t === 'door' && !h.glass && top < y1) light(top, -r + 0.01, 1); if (win && h.arch && h.fan !== 'panel') light(top, -r - 0.026, 0); note(F, win ? 'window' : h.t, s0, s1, y0, top, win || h.glass ? -r - 0.026 : -r, { seed: h.seed, cover: h.t === 'win' ? h.cover : 0, ...(h.t === 'win' ? { room: h.room, col: sc, frame: 0 } : h.t === 'door' ? { door: 'home', floor: y0, swing: 1, hinge: 0, col: col(h.col ?? '3A2C24'), look: h.kind ?? 0, leaves: Array.isArray(h.n) ? h.n.length : h.n ?? 1, ...(h.glass ? { glass: 1, grid: [h.nx ?? 2, h.ny ?? 5], stile: h.stile ?? 0.05 } : {}) } : {}) }); }
     if (h.t === 'dark') { const dc = col(h.col ?? shade(wc, 0.8)); g.ao = 0.6; this.pen(h.mat ?? mat, dc, h.seed, board); F.reveal(s0, s1, y0, y1, -r); g.ao = 0.4; F.front(s0, s1, y0, y1, -r); g.ao = 1; return; }
     if (h.t === 'garage') { if (L < 2) { this.pen(mat, wc, h.seed, board); g.ao = 0.7; F.reveal(s0, s1, y0, y1, -r); g.ao = 1; } this.pen(MAT.GARAGE, h.col ?? 'ECEAE4', h.seed, h.kind); F.front(s0, s1, y0, y1, L > 1 ? 0.015 : -r, (s, y) => [s - cs, y - (y0 + y1) / 2, W / 2, (y1 - y0) / 2]); if (h.trim) this.casing(F, h, tc); return; }
-    if (h.t === 'door') { if (L < 2) { this.pen(mat, h.revealCol ?? wc, h.seed, board); g.ao = 0.7; F.reveal(s0, s1, y0, y1, -r); g.ao = 1; } const top = h.spring ?? y1; if (h.glass) this.panes(F, { ...h, n: h.n ?? 1, nx: h.nx ?? 2, ny: h.ny ?? 5 }, -r, col(h.col)); else { this.pen(MAT.DOOR, h.col ?? '3A2C24', h.seed, h.kind ?? 0); const n = h.n ?? 1; for (let i = 0; i < n; i++) { const a = s0 + W * i / n, b = s0 + W * (i + 1) / n, m = (a + b) / 2; F.front(a, b, y0, top, -r, (s, y) => [s - m, y - (y0 + top) / 2, (b - a) / 2, (top - y0) / 2]); } if (top < y1) { this.pen(MAT.GLASS, [30, 34, 38], h.seed, 1, 1); F.front(s0, s1, top, y1, -r + 0.01, (s, y) => [s - cs, y - (top + y1) / 2, W / 2, (y1 - top) / 2]); } } if (h.arch) this.arch(F, h, mat, wc, board, tc); else if (h.trim) this.casing(F, h, tc); return; }
+    if (h.t === 'door') { if (L < 2) { this.pen(mat, h.revealCol ?? wc, h.seed, board); g.ao = 0.7; F.reveal(s0, s1, y0, y1, -r); g.ao = 1; } const top = h.spring ?? y1; if (h.glass) g.moves(() => this.panes(F, { ...h, n: h.n ?? 1, nx: h.nx ?? 2, ny: h.ny ?? 5 }, -r, col(h.col))); else { this.pen(MAT.DOOR, h.col ?? '3A2C24', h.seed, h.kind ?? 0); const n = h.n ?? 1; for (let i = 0; i < n; i++) { const a = s0 + W * i / n, b = s0 + W * (i + 1) / n, m = (a + b) / 2; g.moves(() => F.front(a, b, y0, top, -r, (s, y) => [s - m, y - (y0 + top) / 2, (b - a) / 2, (top - y0) / 2])); } if (top < y1) { this.pen(MAT.GLASS, [30, 34, 38], h.seed, 1, 1); F.front(s0, s1, top, y1, -r + 0.01, (s, y) => [s - cs, y - (top + y1) / 2, W / 2, (y1 - top) / 2]); } } if (h.arch) this.arch(F, h, mat, wc, board, tc); else if (h.trim) this.casing(F, h, tc); return; }
     // windows
     if (h.arch) { this.archWin(F, h, mat, wc, board, tc, sc); return; }
     if (L > 1) { const st = { trim: h.trim, trimCol: tc, sashCol: sc, depth: r, nx: h.nx, ny: h.ny, sill: h.sill, head: h.head }; windowUnit(F, { ...h, k: Array.isArray(h.n) || h.n > 1 ? 'cas' : 'fx' }, st, 2); return; }
@@ -162,7 +179,7 @@ export class Kit {
   // Scrolled bracket under a ledge.
   bracket(F, s, y, w, h, d, c = this.trimCol) { if (this.lod > 1) return this; const a = this.y(y); this.pen(MAT.TRIM, c, 3); F.box(s - w / 2, s + w / 2, a - h * 0.35, a, 0, d); F.box(s - w / 2, s + w / 2, a - h * 0.7, a - h * 0.35, 0, d * 0.62); F.box(s - w / 2, s + w / 2, a - h, a - h * 0.7, 0, d * 0.3); return this; }
   // Straight flight between two plan points at the middle of its ends.
-  steps(a, b, y0, y1, w, c, n = Math.max(2, Math.round(Math.abs(y1 - y0) / 0.18)), mat = MAT.CONCRETE, foot = null) { const d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(d[0], d[1]), t = [d[0] / L, d[1] / L], q = [t[1], -t[0]]; this.pen(mat, c, 5); for (let i = 0; i < n; i++) { const p = i / n, e = (i + 1) / n, h = this.y(y0 + (y1 - y0) * (y1 > y0 ? e : p)), l = this.y(y0 + (y1 - y0) * (y1 > y0 ? p : e)), P = (k, s, z) => [a[0] + d[0] * k + q[0] * s * w / 2, z, a[1] + d[1] * k + q[1] * s * w / 2], f = y1 > y0 ? p : e, m = y1 > y0 ? -1 : 1; this.g.quad(P(p, -1, h), P(e, -1, h), P(e, 1, h), P(p, 1, h), [0, 1, 0], [[0, p * L, 0, 0], [0, e * L, 0, 0], [w, e * L, 0, 0], [w, p * L, 0, 0]]); this.g.quad(P(f, -1, l), P(f, 1, l), P(f, 1, h), P(f, -1, h), [t[0] * m, 0, t[1] * m]); for (const s of [-1, 1]) this.g.quad(P(p, s, foot === null ? l - 0.4 : this.y(foot)), P(e, s, foot === null ? l - 0.4 : this.y(foot)), P(e, s, h), P(p, s, h), [q[0] * s, 0, q[1] * s]); } return this; }
+  steps(a, b, y0, y1, w, c, n = Math.max(2, Math.round(Math.abs(y1 - y0) / 0.18)), mat = MAT.CONCRETE, foot = null, hid = 0) { const d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(d[0], d[1]), t = [d[0] / L, d[1] / L], q = [t[1], -t[0]]; this.pen(mat, c, 5); for (let i = 0; i < n; i++) { const p = i / n, e = (i + 1) / n, h = this.y(y0 + (y1 - y0) * (y1 > y0 ? e : p)), l = this.y(y0 + (y1 - y0) * (y1 > y0 ? p : e)), P = (k, s, z) => [a[0] + d[0] * k + q[0] * s * w / 2, z, a[1] + d[1] * k + q[1] * s * w / 2], f = y1 > y0 ? p : e, m = y1 > y0 ? -1 : 1; this.g.quad(P(p, -1, h), P(e, -1, h), P(e, 1, h), P(p, 1, h), [0, 1, 0], [[0, p * L, 0, 0], [0, e * L, 0, 0], [w, e * L, 0, 0], [w, p * L, 0, 0]]); this.g.quad(P(f, -1, l), P(f, 1, l), P(f, 1, h), P(f, -1, h), [t[0] * m, 0, t[1] * m]); for (const s of [-1, 1]) if (s !== hid) this.g.quad(P(p, s, foot === null ? l - 0.4 : this.y(foot)), P(e, s, foot === null ? l - 0.4 : this.y(foot)), P(e, s, h), P(p, s, h), [q[0] * s, 0, q[1] * s]); } return this; }
   // ---- Chinatown (china.js says what every word of o means; colours as elsewhere, china.GLAZE and china.PAINT have the usual ones)
   get K() { return { g: this.g, lod: this.lod, sd: this.sd, turn: this.r.a }; }
   // Eave of glazed tiles whose corners turn up, along the points of line; y: height of the wall's top, where the tiles end under a ridge.

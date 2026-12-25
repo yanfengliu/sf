@@ -19,6 +19,16 @@ const mixed = s => (Math.imul(s ^ 0x5bd1e995, 0x9E3779B1) >>> 0) / 4294967296, h
 // Height of a ground floor with shops, span: from the ground to the roof. 0: the house has one floor only and the shop fills it.
 export function shopFloor(r, st, span) { const one = span < 6.3 || r.fl === 1 && span < 9; if (one) return 0; const old = st.year < 1945, want = trading(r) === LOBBY ? st.gh : Math.max(r.o2?.gh ?? 0, (old ? 3.75 : 3.6) + 0.75 * mixed(r.seed)); return Math.min(want, span * 0.62); }
 
+// Street corners that point outwards, with shops on at least one of the two sides: [{ a, b, own }], b follows a along the outline. A corner belongs to one shop only, own is the side it stands on:
+// where both sides sell, the one whose known shop is nearer to the corner (within 7 m), else the one that comes first in faces. The other side shows a window of that shop.
+export function corners(r, faces) {
+  const n = r.ring.length, P = i => r.ring[i % n], gap = i => Math.hypot(P(i + 1)[0] - P(i)[0], P(i + 1)[1] - P(i)[1]), way = f => { const p = P(f.i), q = P(f.i + f.m), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; }, out = [];
+  const claim = (f, end) => Math.min(7, ...f.shops.map(q => { if (q.e === undefined) return 2; const k = (q.e - f.i + n) % n; let d = end ? gap(q.e) - q.s : q.s; for (let j = end ? k + 1 : 0; j < (end ? f.m : k); j++) d += gap(f.i + j); return d; }));
+  faces.forEach((a, i) => faces.forEach((b, j) => { if (i === j || !(a.sells || b.sells) || b.i !== (a.i + a.m) % n) return; const p = way(a), q = way(b); if (p[1] * q[0] - p[0] * q[1] > -0.35) return; const x = a.sells ? claim(a, 1) : 99, y = b.sells ? claim(b, 0) : 99; out.push({ a, b, own: x < y - 0.5 ? a : y < x - 0.5 ? b : i < j ? a : b }); })); return out;
+}
+// The order in which the sides have to be built, so that the owner of a corner stands before the other side asks for its shop.
+export function inOrder(faces, meets) { const l = [...faces]; for (let k = 0; k < 4; k++) for (const { a, b, own } of meets) { const x = l.indexOf(own), y = l.indexOf(own === a ? b : a); if (x > y) { l.splice(x, 1); l.splice(y, 0, own); } } return l; }
+
 // Divides a stretch of wall. L: its length, busy: what is taken already (garages, the door to the flats), known: shops with their place c on it, wide: usual width of a shop here.
 export function divide({ L, busy = [], known = [], seed, wide = 6.2, edge = 0.18, lobby = false }) {
   const R = rng(seed), free = []; let c = edge; for (const b of [...busy].sort((p, q) => p.s0 - q.s0)) { if (b.s0 - c > 2.3) free.push([c, b.s0 - 0.12]); c = Math.max(c, b.s1 + 0.12); } if (L - edge - c > 2.3) free.push([c, L - edge]); if (!free.length) return [];
@@ -26,7 +36,7 @@ export function divide({ L, busy = [], known = [], seed, wide = 6.2, edge = 0.18
   const fill = (a, b) => { const W = b - a; if (W < 2.3) return; const n = lobby ? Math.max(1, Math.round(W / 9)) : Math.max(1, Math.round(W / (wide * (0.9 + 0.25 * R())))); let x = a; for (let i = 0; i < n; i++) { const e = i === n - 1 ? b : a + W * (i + 1) / n + (R() - 0.5) * 0.12 * W / n; out.push({ s0: x, s1: e }); x = e; } };
   for (const [f, l] of of) {
     if (!l.length) { fill(...f); continue; } while (l.length > 1 && (f[1] - f[0]) / l.length < 2.7) l.pop(); const W = q => Math.min(TRADES[q.trade].w, 16), cut = [f[0]]; l.forEach((q, i) => { if (!i) return; const p = l[i - 1], m = p.c + (q.c - p.c) * W(p) / (W(p) + W(q)); cut.push(m); }); cut.push(f[1]);
-    for (let i = 1; i < l.length; i++) cut[i] = clamp(cut[i], cut[i - 1] + 2.6, f[1] - 2.6 * (l.length - i)); // nobody gets less than a door and a window
+    const least = Math.min(3.4, (f[1] - f[0]) / l.length); for (let i = 1; i < l.length; i++) cut[i] = clamp(cut[i], cut[i - 1] + least, f[1] - least * (l.length - i)); // nobody gets less than a door and a window
     l.forEach((q, i) => { let a = cut[i], b = cut[i + 1]; const most = W(q) * 1.6 + 1.5; if (b - a > most + 3.2) { const lo = clamp(q.c - most / 2, a, b - most), hi = lo + most, x = lo - a < 3.2 ? a : lo, y = b - hi < 3.2 ? b : hi; fill(a, x); out.push({ ...q, s0: x, s1: y }); fill(y, b); } else out.push({ ...q, s0: a, s1: b }); });
   }
   return out.sort((a, b) => a.s0 - b.s0);
@@ -45,9 +55,9 @@ export function share({ r, st, L, busy = [], known = [], own, flat, bias = 0, se
   if (own) units = divide({ L, busy: door ? [...busy, door] : busy, known, seed, wide: st.year < 1945 ? 6.0 : 7.4, lobby }); return { door, units, R };
 }
 // What is left of the shops of a side from far away: their mean width in metres, and up to six of them in order as [kind, colour]: 0 no sign, 1 a sign, 2 a sloping awning, 3 a box awning with the sign on it.
-export function glance({ r, st, f, n, gh, other }) {
+export function glance({ r, st, f, n, gh, other, meets = [] }) {
   const off = q => { let o = 0; for (let e = f.i; e !== q.e; e = (e + 1) % n) o += Math.hypot(r.ring[(e + 1) % n][0] - r.ring[e][0], r.ring[(e + 1) % n][1] - r.ring[e][1]); return o + q.s; }, lobby = trading(r) === LOBBY, known = f.shops.map(q => q.e === undefined ? q : { ...q, c: off(q) });
-  const { units } = share({ r, st, L: f.L, busy: f.gar.map(q => ({ s0: off(q) - q.w / 2, s1: off(q) + q.w / 2 })), known, own: true, flat: gh > 1 && !lobby && (!other || f.L > 16), seed: r.seed * 5 + f.i * 97 + 3, lobby: lobby && !known.length }); if (!units.length) return null;
+  const { units } = share({ r, st, L: f.L, busy: f.gar.map(q => ({ s0: off(q) - q.w / 2, s1: off(q) + q.w / 2 })), known, own: true, flat: gh > 1 && !lobby && (!other || f.L > 16), bias: (meets.some(q => q.b === f && q.a.sells) ? -1 : 0) + (meets.some(q => q.a === f && q.b.sells) ? 1 : 0), seed: r.seed * 5 + f.i * 97 + 3, lobby: lobby && !known.length }); if (!units.length) return null;
   return { wide: f.L / units.length, list: units.slice(0, 6).map((u, i) => { const d = dress(u, { r, st, i, side: 0 }), face = blend(d.board, d.ink, 0.19); return d.sign === 'boxawning' ? [3, face] : d.awning ? [2, d.cloth] : d.sign === 'none' || d.sign === 'letters' ? [0, face] : [1, face]; }) };
 }
 // Two colours mixed as light mixes, for whatever is too small to be seen by itself.

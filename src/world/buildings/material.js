@@ -61,7 +61,7 @@ float chance(float seed, int salt) { return float((((int(seed * 255.0 + 0.5) * 1
 const vec3 DRAPES[8] = vec3[8](vec3(0.322, 0.272, 0.204), vec3(0.535, 0.442, 0.314), vec3(0.217, 0.265, 0.227), vec3(0.314, 0.127, 0.101), vec3(0.628, 0.558, 0.428), vec3(0.142, 0.189, 0.254), vec3(0.433, 0.314, 0.156), vec3(0.708, 0.652, 0.535));
 Pane paneAt(vec2 p, vec3 d, float hw, float hh, int cover, int room, float seed, vec2 px) {
   float slope = 1.0 / max(0.12, -d.z), open = chance(seed, 1), k = 0.0, sh = 1.0, by = 0.10; vec2 q = p + d.xy * slope * 0.075; vec3 r = roomAt(p, d, hw, hh, room, seed * 17.0 + float(room)), cloth = DRAPES[int(chance(seed, 3) * 7.99)];
-  float cloud = vnoise(cover == 3 ? q * 9.0 : vec2(q.x * 6.0 + seed * 40.0, q.y * 0.6)), fold = mix(0.5, 0.5 + 0.5 * sin(q.x * (52.0 + 30.0 * h1(seed)) + 2.5 * cloud), sat(1.0 - px.x * 40.0));
+  float cloud = vnoise(cover == 3 ? q * 9.0 : vec2(q.x * 6.0 + seed * 40.0, q.y * 0.6)), fold = mix(0.5, 0.5 + (0.26 + 0.34 * cloud) * sin(q.x * (52.0 + 30.0 * h1(seed)) + 3.4 * sin(q.x * 6.3 + seed * 40.0) + 3.0 * cloud), sat(1.0 - px.x * 40.0)); // folds, some wide and some narrow
   if (cover == 1) { r = vec3(0.030, 0.028, 0.025); k = 0.62 + 0.16 * fold; cloth = vec3(0.66, 0.65, 0.61); sh = 0.86 + 0.2 * fold; }
   if (cover == 2) { k = step(hw * (0.72 - 0.42 * open), abs(q.x)); sh = 0.62 + 0.55 * fold; by = 0.045; }
   if (cover == 3) { float low = hh - 2.0 * hh * (0.18 + 0.72 * open); k = step(low, q.y); cloth = mix(vec3(0.62, 0.59, 0.52), vec3(0.68), h1(seed + 2.2)); sh = 0.94 + 0.12 * cloud - 0.35 * ln(q.y, low + 0.015, 0.03, px.y); }
@@ -123,6 +123,9 @@ void main() {
 
   if (m == SCREEN || m == BARS) { float x = fract(p.x / 0.125) * 0.125, cov = m == SCREEN ? 0.30 : vS.y > 1.5 ? 0.62 : min(1.0, band(x, 0.0, 0.016, px.x) + ln(p.y, h.x - 0.03, 0.05, px.y) + ln(p.y, 0.08, 0.03, px.y)); gone = dither > cov; flag = m == SCREEN ? ${FLAG.GLASS}.0 : 0.0; aux = m == SCREEN ? 0.3 : 0.0; }
 
+  if (m == LEAF && kind > 1) { // a twig on a flat piece: pairs of small leaves along a stem, kind: how many. Far away half of it is air
+    float up = step(0.0, p.y), x = p.x - 0.5 * up, i = floor(x), s = 1.12 - 0.55 * i / float(kind), y = abs(p.y), o = i < 0.0 || i > float(kind) - 0.5 ? 1.0 : length(vec2((x - i - 0.22 - 0.5 * y) / (0.40 * s), (y / s - 0.5) * 2.0)) - 1.0, w = pm * 2.5; gone = dither > mix(max(1.0 - smoothstep(-w, w, o), 1.0 - smoothstep(0.03, 0.04 + pm, y)), 0.60, sat(pm * 3.0 - 0.5)); c *= 0.78 + 0.44 * h1(i * 3.7 + up * 5.1 + seed * 9.0); }
+
   // The inside of a shop is asked for in two places below. Worked out once, here.
   bool shop = m == GLASS && vS.z > 15.5; float openS = max(step(chance(seed, 6), shopsLit()), 0.07 * step(chance(seed, 9), 0.5)); vec3 lampS = shopLampOf(chance(seed, 5)); Pane S = Pane(vec3(0.045, 0.043, 0.04), 0.1, openS); // a shop that has closed leaves one lamp on, or none
 #ifndef LITE
@@ -151,7 +154,7 @@ void main() {
   }
   if (m == NEON) aux = mix(0.4, ${LAMP_NEON}, uNight);
   if (m == PANE) { flag = ${FLAG.GLASS}.0; aux = 0.4; }
-  if (m == LAMP) aux = uNight * ${LAMP_BULB};
+  if (m == LAMP) { aux = uNight * ${LAMP_BULB}; c *= mix(vec3(1.0), vec3(1.30, 0.86, 0.45), uNight); } // a warm bulb, 2700 kelvin beside the paint of its shade
   if (m == SHOP) { // a whole front drawn flat: base, glass, door, transom
     int w = int(vS.w + 0.5), sort = kind & 15; bool band_ = (w & 8) != 0; float y = p.y + h.y, dx = (float(kind >> 4) / 15.0 * 2.0 - 1.0) * h.x, dw = h.x > 4.0 ? 0.9 : 0.5, tr = band_ ? min(2.0 * h.y - 0.5, 2.55) : 2.0 * h.y - 0.06, door = band(abs(p.x - dx), -1.0, dw, px.x) * band(y, -2.0, 2.2, px.y), low = band(y, -9.0, 0.52, px.y) * (1.0 - door), P = 2.0 * h.x / max(1.0, floor(2.0 * h.x / 1.6 + 0.5)), x = mod(p.x + h.x, P), z = mod(p.x + h.x, 0.42);
     float b = max(max(ln(y, tr, 0.10, px.y), ln(y, 0.54, 0.06, px.y) * (1.0 - door)), max(1.0 - band(abs(p.x), -1.0, h.x - 0.05, px.x), ln(abs(p.x - dx), dw, 0.07, px.x) * step(y, tr))); b = max(b, max(ln(min(x, P - x), 0.0, 0.05, px.x) * (1.0 - door), band_ && y > tr ? ln(min(z, 0.42 - z), 0.0, 0.03, px.x) : 0.0));
@@ -161,12 +164,13 @@ void main() {
   if (m == STUCCO && kind == 2) { bump = 0.12; float q = vnoise(p * 0.7 + seed * 9.0) * 0.5 + vnoise(p * 1.9 + 7.0) * 0.3 + vnoise(p * 5.3 + 3.0) * 0.2, k = vnoise(vec2(p.x * 3.1, p.y * 0.16) + seed * 5.0); c *= 0.74 + 0.5 * q; c = mix(c, vec3(0.42, 0.42, 0.41), 0.3 * smoothstep(0.66, 0.9, k) * smoothstep(0.35, 0.7, q)); }
   if (m == WOOD || m == SIDING && kind > 3) { bool deck = m == WOOD; float e = deck ? 0.14 : 0.203, line = band(fract(p.x / e) * e, 0.0, deck ? 0.006 : 0.011, px.x), id = h1(floor(p.x / e) * 1.7 + seed * 20.0); c *= (1.0 - 0.55 * line) * (deck ? 0.8 + 0.4 * id : 0.965 + 0.07 * id); cav = 1.0 - (deck ? 0.0 : 0.3) * line; } // planks and upright boards
   if (m == SIDING && kind < 4 || m == SHINGLE && kind < 5 || m == ROOF_SHINGLE) { // rows that lap over each other: boards, shingles on a wall, shingles on a roof
-    bool board = m == SIDING, wood = m == SHINGLE, drop = board && kind == 2; float e = board ? (kind < 2 ? 0.114 : drop ? 0.152 : 0.092) : wood ? 0.135 : 0.143, w = board ? 3.7 : wood ? 0.125 : 0.305, y = p.y / e, r = floor(y), f = fract(y) * e, line = band(f, e - (drop ? 0.020 : 0.011), e, px.y), a = wood ? 0.6 : 0.0;
+    bool board = m == SIDING, wood = m == SHINGLE, drop = board && kind == 2; float e = board ? (kind < 2 ? 0.114 : drop ? (vS.z > 0.5 ? vS.z * 0.01 : 0.152) : 0.092) : wood ? 0.135 : 0.143, w = board ? 3.7 : wood ? 0.125 : 0.305, y = p.y / e, r = floor(y), f = fract(y) * e, line = band(f, e - (drop ? 0.020 : 0.011), e, px.y), a = wood ? 0.6 : 0.0;
     float x = p.x / w + h1(r + (board ? seed * 9.0 : seed * 7.0)) * 9.0, i = floor(x); if (x < i + (h1(i * 3.1 + r * 17.0) - 0.5) * a) i -= 1.0; float gap = band((x - i - (h1(i * 3.1 + r * 17.0) - 0.5) * a) * w, 0.0, board ? 0.004 : wood ? 0.003 : 0.007, px.x), id = h1((board ? 0.0 : i * 5.3) + r * 11.0 + seed); vec4 k = board ? vec4(0.975, 0.05, 0.62, 0.45) : wood ? vec4(0.86, 0.26, 0.60, 0.60 * fine) : vec4(0.80, 0.36, 0.45, 0.35 * fine);
     c *= (k.x + k.y * id) * (1.0 - k.z * line) * (1.0 - k.w * gap); cav = 1.0 - (board ? 0.35 : 0.0) * line; tl.y += (drop ? (f > e - 0.034 ? -0.45 : 0.0) : board ? 0.10 : wood ? 0.12 : 0.0) * sat(1.4 - px.y / e * 3.0); }
-  if (m == SHINGLE && kind > 4) { // fish scales, rows of rounded ends
-    float e = 0.127, R = 0.5 * e, r = floor(p.y / e), f = p.y - r * e, x = p.x / e + 0.5 * mod(r, 2.0), i = floor(x), z = (x - i - 0.5) * e, o = f < R ? length(vec2(z, f - R)) - R : abs(z) - R, near = sat(1.7 - pm / e * 2.2); if (o > 0.0) { r -= 1.0; i = floor(p.x / e + 0.5 * mod(r, 2.0)); }
-    c *= mix(0.86, (0.88 + 0.22 * h1(i * 5.3 + r * 11.0 + seed)) * (1.0 - 0.55 * (1.0 - smoothstep(0.001, 0.006 + px.x, abs(o)))) * (o > 0.0 ? 0.74 : 1.0), near); tl.y += 0.10 * near; }
+  if (m == SHINGLE && kind > 4) { // fish scales, rows of rounded ends; the third and fourth byte: their width and the height of a row in centimetres
+    float e = vS.z > 0.5 ? vS.z * 0.01 : 0.127, hr = vS.w > 0.5 ? vS.w * 0.01 : e, r = floor(p.y / hr), f = p.y - r * hr, x = p.x / e + 0.5 * mod(r, 2.0), i = floor(x), z = (x - i - 0.5) * e, R = e * (kind > 5 && mod(r, 2.0) > 0.5 ? 0.37 : 0.5), H = kind > 5 ? hr * 0.85 : R, o = f < H ? length(vec2(z, (f - H) * R / H)) - R : abs(z) - R, near = sat(1.7 - pm / e * 2.2); if (o > 0.0) { r -= 1.0; i = floor(p.x / e + 0.5 * mod(r, 2.0)); }
+    vec3 two = kind < 6 ? vec3(1.0) : mod(r, 2.0) < 0.5 ? vec3(0.70, 0.60, 0.50) : vec3(1.55, 1.73, 1.88); // 6: every other row narrower and in a second paint, blue between slate
+    c *= mix(vec3(0.86), two * (0.88 + 0.22 * h1(i * 5.3 + r * 11.0 + seed)) * (1.0 - 0.55 * (1.0 - smoothstep(0.001, 0.006 + px.x, abs(o)))) * (o > 0.0 ? 0.74 : 1.0), near); tl.y += 0.10 * near; }
   if (m == BRICK || m == TILE || m == STONE && wall) { // cells with joints: bricks (6: painted, bricks and joints in one colour whose mean is the paint), blocks of stone, glazed tiles on the base of a shop, slabs of marble, mosaic on the floor of a doorway
     bool brick = m == BRICK, tile = m == TILE; vec2 z = brick ? vec2(0.2135, 0.0677) : tile ? TILES[kind] : vec2(0.9, 0.42); float g = brick ? 0.005 : !tile ? 0.0075 : kind > 7 && kind != 10 ? 0.0012 : 0.0018, r = floor(p.y / z.y); vec2 q = vec2(p.x + (tile && kind != 1 ? 0.0 : 0.5 * z.x * mod(r, 2.0)), p.y), i = vec2(floor(q.x / z.x), r); float body = rowOf(q.x, z.x, g, z.x - g, px.x) * rowOf(q.y, z.y, g, z.y - g, px.y), id = h1(i.x * 7.7 + i.y * 13.1 + seed), near = sat(1.5 - pm / z.x * 2.0), light = smoothstep(0.20, 0.42, lum(c)); vec3 joint = tile ? vec3(0.20, 0.19, 0.17) : vec3(0.36, 0.34, 0.30); pq = q - (i + 0.5) * z; ph = z * 0.5 - 0.003;
     if (brick) { c *= kind > 5 ? 1.01 + 0.06 * id : mix(0.72 + 0.5 * id, 0.875 + 0.2 * id, light); if (kind > 5) joint = c * 0.8; else if (id > 0.90) c *= mix(vec3(0.62, 0.60, 0.66), vec3(0.90, 0.88, 0.86), light); pb = 0.006; pk = 0.55 * fine; cav = 0.7 + 0.3 * body; }
@@ -179,7 +183,7 @@ void main() {
     c = mix(joint, c, body) * (tile && N.y > 0.5 ? 0.8 + 0.25 * n2 : 1.0); }
   if (m == CONCRETE) c *= 1.0 - 0.30 * ln(mod(p.y + 0.4, 2.72), 0.0, 0.014, px.y);
   if (m == TRIM) c *= 1.0 - 0.16 * sat(N.y) * n2;
-  if (m == SIGN) { c *= 1.0 - 0.10 * smoothstep(0.55, 0.9, n2); aux = vS.y / 255.0 * uNight * ${LAMP_SIGN}; c = mix(c, stained(c), sat(vS.y * 0.02) * uNight); if (vS.z > 0.5 && vS.z < 1.5) { L = ${SURF.STUCCO}; scl = 1.0; rough = 0.8; }
+  if (m == SIGN) { c *= 1.0 - 0.10 * smoothstep(0.55, 0.9, n2); aux = vS.y / 255.0 * uNight * ${LAMP_SIGN}; c = mix(c, stained(c), sat(vS.y * 0.02) * uNight); if (vS.z > 0.5 && vS.z < 1.5) { L = ${SURF.STUCCO}; scl = 1.0; rough = 0.8; aux *= vAo * vAo; c *= mix(vec3(1.0), vec3(1.22, 0.76, 0.39), uNight * step(0.5, vS.y)); } // plaster under a warm lamp, dimmer where it sees less of it
 #ifndef LITE
     if (vS.z > 1.5) { vec3 was = c; // a notice: a heading or a picture, then small print; the shop behind the glass (vS.w: its seed) shines through the paper
       aux = step(chance(vS.w / 255.0, 6), shopsLit()) * uNight * ${LAMP_SHOP} * 0.2; rough = 0.7; vec2 q = p + h; bool upper = q.y / (2.0 * h.y) > 0.52, pic = upper && vS.z > 2.5; float w = upper ? 0.044 : 0.0155, r = floor(q.y / w), nr = sat(1.6 - pm * 160.0), in_ = band(abs(p.x), -1.0, h.x - 0.014, px.x) * band(abs(p.y), -1.0, h.y - 0.014, px.y), x = floor(upper ? q.x / 0.01364 + seed * 18.0 : q.x * 210.0);

@@ -79,7 +79,8 @@ export function recordOf(T, id, ground, how = NEAR) {
     small(put); if (up.length) rec.up = up;
   }
   // Garages: two at most, each the wall, how far along it and how wide, in 0.1 m. They stand where the city's survey has a driveway; where it has not looked (255) a rule decides.
-  if (T.gar[i * 6 + 2] !== 255) { const g = [0, 3].map(q => ({ e: T.gar[i * 6 + q], s: T.gar[i * 6 + q + 1] / 10, w: T.gar[i * 6 + q + 2] / 10 })).filter(q => q.w); if (g.length) rec.gar = g; }
+  if (told?.gar) rec.gar = told.gar.map(([e, s, w]) => ({ e, s, w }));
+  else if (T.gar[i * 6 + 2] !== 255) { const g = [0, 3].map(q => ({ e: T.gar[i * 6 + q], s: T.gar[i * 6 + q + 1] / 10, w: T.gar[i * 6 + q + 2] / 10 })).filter(q => q.w); if (g.length) rec.gar = g; }
   else if (res && front.length && h > 5) { const P0 = y0 < 1916 ? 0.62 : 0.92, big = front.map(e => [e, Math.hypot(ring[(e + 1) % n][0] - ring[e][0], ring[(e + 1) % n][1] - ring[e][1])]).filter(q => q[1] > 3.3).sort((a, b) => b[1] - a[1]); if (big.length && R() < P0) { const [e, L] = big[0], two = L > 8 && R() < 0.2, w = two ? 4.6 : 2.6, side = R() < 0.5; rec.gar = [{ e, s: L < 4.6 ? L / 2 : side ? w / 2 + 0.55 : L - w / 2 - 0.55, w }]; if (L > 14 && area > 300) rec.gar.push({ e, s: L / 2, w: 2.6 }); } }
   return rec;
 }

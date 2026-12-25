@@ -21,7 +21,8 @@ Every house of San Francisco is grown from a few facts (outline, height, year, u
 | lettering | `type/` |
 | surfaces, painted rooms, notices, tiles, neon | `material.js` |
 | what burns at night, in real units | `lights.js` |
-| houses built by hand | `block.js`, `hyde.js`, `kit.js`, and `regions/*/` |
+| houses built by hand | `block.js`, `hyde.js`, `ladies.js`, `kavanaugh.js`, with the tools of `kit.js` and `carpentry.js`, and `regions/*/` |
+| what somebody knows about a house | `known.js` (kind, colours, front), `tools/bake/houses/outlines.mjs` (corners the survey drew wrong) |
 | far away: a wall is four numbers, windows and shops are drawn by the shader | `src/world/town/massing.js`, `town/material.js` |
 
 Level 0 reaches to 62 m, level 1 to 170 m, level 2 to 560 m, then the far version. `R` in `house.js` is one stream of random numbers that every level draws in the same order; details that only the closest level has take theirs from `Q`. Whoever adds something to a house has to keep to that, or the levels stop agreeing.
@@ -31,6 +32,26 @@ Level 0 reaches to 62 m, level 1 to 170 m, level 2 to 560 m, then the far versio
 `types.js` holds 57 kinds, from the Italianate of 1870 to the glass towers of 2020, each with the shares of its variants. Which house is which decides `tools/bake/houses/kinds.mjs` from facts only: year, floors, width of the front, homes, use, class of the assessor, the material the city's survey names, whether neighbours touch, and the quarter. The builder rows of the Sunset are found as rows: the same builder's year, width and height side by side. The variant (gable or false front, bay left or right, arched or square, which crest) comes from the seed, which comes from the place, so a new bake does not change a house. Neighbours that would come out alike are pushed apart, except where one builder really built them alike.
 
 The shares inside a kind are estimates from photographs, not counts.
+
+## Houses somebody knows
+
+Three ways to say what stands there in reality, from the cheapest to the dearest:
+
+- **Facts.** `known.js`: `{ at: [x, z], type, name, front, set }`, found by the middle of the outline (2.5 m). `set` overrides any field of the record. Regions do the same in `regions/<region>/houses.js` and win.
+- **Outline.** `outlines.mjs` takes single corners out of an outline of the survey, for example the front stairs that were mapped as part of the house. Number, order and place key of every house stay. Then `city.mjs`; the roof of single houses again with `roofs.mjs --only x0,z0,x1,z1` (seconds).
+- **By hand.** `set: { traced: 'name' }` hands the house to a function: `name(record, level)` returns the finished geometry.
+
+**Bodies.** A house built by hand from several boxes has walls inside its own rooms. `k.mass([[u, v], …], y0, y1)` (or `[u0, v0, u1, v1]`) says before the walls are drawn: here the house is solid. `k.wall` and `k.box` then leave out what lies inside a body, and nothing else changes. For the eleven houses on Lombard and Hyde that took 540 m² of hidden walls down to 22 m², while 2,600 rays a house from outside hit the same surfaces as before (`tools/bake/interiors/strays.mjs` measures it).
+
+## The Painted Ladies
+
+710 to 722 Steiner Street, built by hand from photographs under free licences, in `ladies.js` (the six sisters of 1894 and 1895) and `kavanaugh.js` (722, the corner house of 1892, where the carpenter Matthew Kavanaugh lived himself).
+
+- **Measuring.** A panorama of 2022 (Wikimedia Commons, 10,545 pixels wide) gives the widths along the row. Its heights are stretched by 5 %, which shows only when both ends are known: the ridges from the laser scan and the foot of the stairs from the terrain. 722 was measured again from two photographs whose cameras were found by fitting eleven corners of the house; a view from the same place lies on the photograph almost line on line.
+- **`carpentry.js`** is the tool box of a carpenter of 1890 and works on any front: `new Site(k, o, a, n, W, m)` counts x along the front, d out of it and heights above the sea. Boards, panels, turned posts, brackets, dentils, sunbursts, garlands, fretwork, spindles, gables with their barge boards, finials, iron fences, stairs, bushes and beds. Lines of a face run so that the outside is outside: left side from back to front, front from small to large x, right side from front to back.
+- The six sisters share one function, `sister()`, and differ in a table: depth, width, roof, mirrored or not, what fills the gable, which balcony, which columns, eight to fourteen paints each. Paints are the ones that show the colour of the photograph under our sun, not the ones that a pipette takes from it.
+- 722 has a glazed porch one can look through (`MAT.SCREEN`): white panelled walls, the house door, a hanging lamp that lights them at night. Its shingles were counted on the photograph: 17 cm wide, 11 cm a row, every other row narrower and in a second paint.
+- Level 0 has 14,700 to 22,300 triangles a sister and 38,500 for the corner house, level 1 4,400 to 7,900, level 2 430 to 920.
 
 ## Colours and roofs
 
@@ -69,7 +90,7 @@ The last log of `city.mjs` should name about 165,800 roofs of the scan and 32,00
 
 `tools/bake/shops.mjs` puts 12,170 shops with 10,371 different names into 7,860 houses. It takes the open map first (name, trade, position), then the city's list of kitchens and its register of businesses for houses the map says nothing about, finds the house by position or address, the wall by the nearest street side, and the place along the wall in metres. Owners' names are never used. The table holds only name, trade, place and a few bits; the front is grown from them.
 
-Rules (`shops.js`): the front is divided among the shops by the usual width of their trade, a door to the floors above keeps its place at one end, a corner shop looks into both streets. Material, frame, base, transom, recess, awning, sign, blade sign, goods on the sidewalk and typeface follow from trade, decade of the house and quarter: Chinatown gets tall signs with characters, box awnings and crates of vegetables, North Beach green, white and red cloth and gilded letters, the Mission bright boards and folding gates, Union Street painted wood and slim letters. Well-known places have their real colours in `CHAINS`, without their logos.
+Rules (`shops.js`): the front is divided among the shops by the usual width of their trade, a door to the floors above keeps its place at one end, a corner belongs to one shop only, which looks into both streets: the known one nearest to it, else the one on the main side (`corners` in `shops.js`; the house builds the side of the owner first). Material, frame, base, transom, recess, awning, sign, blade sign, goods on the sidewalk and typeface follow from trade, decade of the house and quarter: Chinatown gets tall signs with characters, box awnings and crates of vegetables, North Beach green, white and red cloth and gilded letters, the Mission bright boards and folding gates, Union Street painted wood and slim letters. Well-known places have their real colours in `CHAINS`, without their logos.
 
 ## Shops by hand
 
@@ -139,6 +160,8 @@ y.lampion([u, h, v], { r: 0.34 });  y.lampions(y.over(F, 3, h, 0.1), y.over(F, 3
 
 Near houses are drawn in five parts: the house, and the glass of its four sides. `sf.town.panes(i, k, away)` (house number `i`, side `k`) and `sf.homes.panes(i, k, away)` for the detailed ones dissolve the glass of a side in 0.4 s or bring it back; glass that is away throws no shadow, and stays away when the house changes its level. The glass of every pane that can go has a line in `openings`.
 
+**Doors that swing.** Whatever moves with a street door (leaf, glass, handle) is drawn inside `g.moves(() => …)` and becomes group 4 of `parted.js` as soon as `interiors/sides.js` exports `GROUPS = 5`: `panes(i, 4, away)` then takes all street doors of a house away. Nothing stands behind such a leaf. Its line in `openings` says `swing: 1` with hinge, colour and drawing of the leaf. An iron gate in front of it (`gate: 1`) does not move yet.
+
 ## Light at night
 
 `lights.js` uses real numbers: one candela per square metre is 0.00017 in the unit of the engine, where a white wall in the noon sun is 5.7. White walls in a lit room would be 80, in a shop 95 (darker towards the back), a lit sign is 150, a silk lantern 48, neon 800 and a bare bulb 4,000. Which windows are lit depends on the hour and the house: 36 % in the evening, 8 % at midnight, 26 % before dawn; shops 92 %, 36 %, 55 %. Far away, windows that share a pixel are joined in groups with the same mean and scatter, so the city twinkles at every distance and never gets brighter or darker. All of this waits for `uNight`, which the engine sets.
@@ -150,13 +173,17 @@ On 24 December 2026, with the state of this commit:
 - **Every house built.** All 166,228 at levels 1 and 2 and in the far version, 68,192 of them at level 0 (five of twelve parts of the city), the 1,889 surveyed ones at all levels: no error. Triangles a house, middle of the city to its edge: level 0 6,200 to 1,900, level 1 2,500 to 870, level 2 550 to 230, far 56 to 28.
 - **Openings.** 618,202 windows, doors, garages and fronts of 6,366 houses against the glass that is really drawn: 44 panes without a line, all in three houses; the glass of closed back porches (5,372 panes) is left out on purpose. 16 houses have no door.
 - **Changes of level.** The same view with all distances stretched: 1.36 of 255 in the Sunset, 0.11 % of the pixels by more than 20. Near and farthest version side by side at 40 m, where every difference shows: same outlines, floors, colours; walls of boards were 8 % too bright from afar and are not any more.
-- **Building the wall shader.** 1.5 s whole, 0.5 s light, where the published one takes 6.7 s on the same clock.
+- **Building the wall shader.** 1.6 to 2.0 s whole, 0.5 s light, where the first version took 6.7 s on the same clock. Limit: 2.5 s.
 - **Roofs against the aerials of 2022.** Twelve steps of brightness from 5 to 99 %: drawn 0.11 0.22 0.30 0.46 0.61 0.74 against measured 0.11 0.21 0.34 0.49 0.62 0.76.
 
 - **Corners.** Cornices of two street sides that meet at a corner at the same height are one moulding with a mitre since 24 December; before, a square was missing at every street corner.
 
+- **Corners of shops.** 485 houses have shops on both sides of a street corner; in 60 of the 156 in the first area two shops claimed the same corner, now none.
+- **Doors.** 1,894 street doors of 632 houses at two levels: each has its own leaf where `openings` says it is, no triangle got lost.
+
 ## What is weak
 
+- Two houses of the first area stand partly in the ground: 162 (571, 410), one block in the survey, in reality terraced houses and a tennis court on a slope of 25 m, and 1760 (212, -320), where the aerial shows a garden.
 - Which kind a house is follows from its facts. A single house may be of another kind in reality; the row and the block should be right.
 - Shares inside a kind (how many false gables, how many arched windows) and what stands behind a house are estimates from photographs.
 - The colour of a street front is measured for 20,462 houses. The rest follow the shares of their kind.
@@ -166,6 +193,8 @@ On 24 December 2026, with the state of this commit:
 
 ## For the film
 
+- **The Painted Ladies from Alamo Square (-1199, 2833), eye level, half past three in the afternoon:** the seven gables in a row against the towers of downtown; then closer (-1172, 2806) along the balconies with their fretwork.
+- **722 Steiner from the corner (-1163, 2783), night:** through the big panes of the porch at the white panels under the hanging lamp, the dark door behind them, garlands and scales above.
 - **Backs near Duboce Park from above the yards (-994, 3536), looking south, 16 m up:** a redwood stair winds down a brick-red house, fences and brick paths below, the hills behind.
 - **West slope of Bernal Heights, over the gardens (258, 6082), 12 m up:** clapboard backs in pale blue, sand and yellow step down the slope, each with its own stair.
 - **The Sunset from 50 m (-6440, 5000):** rows of flat roofs, white, grey and red, solar panels, a ladder of fenced yards between them.
