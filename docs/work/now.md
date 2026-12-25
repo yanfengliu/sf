@@ -2,20 +2,26 @@
 
 Kept by the lead, looked over at least every two hours. Your row is printed at the top of `node tools/own.mjs mine <role>`. Something wrong or missing in it? `node tools/own.mjs ask <you> lead "..."`.
 
-Updated 24 December 2026, 14:15. Published: everything up to 35ce8cc (13:10); the first visit takes 7.0 s, 61 MB. Goes out next, as soon as it has been looked at: residents in every street (1fbef4a), lakes and ponds (6169b81), 694ce70, 221c915, 397dc85.
+Updated 24 December 2026, 18:15. Published at 17:15: everything up to a7a8ef8 (lakes, residents and moving cars in every street, Painted Ladies, City Hall). Goes out next, as soon as it has been looked at: the info panel for people and cars (3043b2e), shop doors in cut-off corners (3d89a9f), 70 bridges of the city's streets (2d5f07d), the health centre over the Broadway Tunnel (820fb07).
+
+**What the owner has asked for last, so it goes before everything else:** (1) a click on any person or car opens a panel with Follow, Home, Work, Driver, Destination; (2) walking into houses and seeing their rooms; (3) no stairs on roadways, no streets that were never built; (4) no trees in walls, wires, lamps or cars.
 
 | Role | Now | Next | Waits for | Others wait for |
 | --- | --- | --- | --- | --- |
-| buildings | the Painted Ladies (710 to 722 Steiner Street); shop lamps by seed, pieces of houses inside rooms (wishes 313, 318, 322) | doors that open, for the rooms one can walk into | nothing | interiors: wishes 313, 318, 322, doors |
-| interiors | real rooms that open in the city page (`src/world/interiors/page.js`), compared with the painted ones | "ready to publish", then the lead switches them on; walking in; insides of City Lights, Vesuvio, Saints Peter and Paul, the hall of the Ferry Building | doors from buildings | life: uses in every room |
-| life | moving cars, then Muni | people who sit (benches, stops, terraces: eighteen poses are ready), the Saturday, then ways as recipes (wish 326). Everything of life together at most 285 MB | nothing: the PCC streetcar is ready, buses and LRV4 come today | everybody: moving traffic |
-| freeways | the tunnels and underpasses of the city's streets: Broadway, Stockton Street, Fort Mason, Sunset, Twin Peaks with West Portal, Geary at Fillmore and at Masonic | | nothing | |
-| region:north-beach | Chinatown and Washington Square: houses, trees, ground, the crossing of Columbus Avenue | Jackson Square, the steps, the piers; places and habits for life | nothing | life: `places.js` |
+| life | the facts for the panel: homes, jobs, days, destinations, owners of parked cars (wishes 396, 405) | buses with riders (bus40 and trolley40 are finished and committed, 58cf8e1; the light rail car lrv too), the Saturday; people and cars on the street bridges (401) | nothing | the panel's buttons Home and Work |
+| interiors | "ready to publish" for Russian Hill: rooms behind the panes and walking in (397). The ground leaves out what lies below it since today (406) | the rest of the city; insides of City Lights, Vesuvio, Saints Peter and Paul, the hall of the Ferry Building | doors from buildings | the owner |
+| buildings | front doors that open (`src/world/buildings/swing.js`), before everything else (398) | domes and wings at an angle of the big buildings | nothing | interiors: doors |
+| freeways | tunnels and underpasses of the city's streets; first the mouth of the Broadway Tunnel, the house above it stands already (393, 410) | Stockton Street, Geary, Duboce portal | nothing | the house over the tunnel floats until its base is there |
+| region:north-beach | Washington Square, Columbus Avenue, Jackson Square: houses, ground, things | the steps of Telegraph Hill, the piers, the raised palm strip of the Embarcadero north of Folsom Street | nothing | |
+| region:civic-center, region:soma | St. Mary's Cathedral; Oracle Park | Market Street's theatres, Chase Center, SFMOMA, Caltrain's yard, the palm strip south of Folsom Street | nothing | |
+| region:marina, region:presidio, region:richmond | Palace of Fine Arts; Fort Point; Legion of Honor | what their notes list | nothing | |
+| region:golden-gate-park, region:castro, region:mission | Conservatory of Flowers and its valley | de Young, Academy of Sciences, Castro Theatre, Mission Dolores | grass on squares laid by hand (408) | |
 | data | finished | keeps the sets, answers questions | | |
-| lead | bridges, piers and walkways over the lakes; checks for the next publish. Three subagents at work: Muni's buses, Muni's trains and streetcars (`docs/work/vehicles.md`), everything people do (`docs/work/people.md`) | true heights and crowns of all trees from the laser scan; work vehicles and cycles; bodies, ages, work clothes; animals | | life: vehicles, bodies |
-| regions to come (cards offered to the owner) | civic-center + soma; marina + presidio + richmond; golden-gate-park + castro + mission | the rest of the city | | |
+| lead | streets with two levels, stairs off roadways, streets that were never built; the panel; rooms into the page. Four subagents at work: Muni's buses, Muni's trains and streetcars (`docs/work/vehicles.md`), everything people do (`docs/work/people.md`), trees clear of walls, wires and cars | one last run of everything that stands on the ground: trees, sheets, things, yards; then dogs (395), work vehicles and cycles, bodies and ages | | everybody who places things on the ground |
 
-Small things a region's session will find in its folder already: `regions/golden-gate-park` (both stone bridges of Blue Heron Lake, a plank bridge), `regions/lake-merced` (causeway, footbridge, piers), `regions/bayview` (the settling tanks). They are the lead's until a session takes the region over.
+**The ground will change once more in the whole city** (curbs, sidewalks, steps, walls between two levels of a street, trees moved or trimmed). It comes as one piece; I say so here and as news. Until then report wrong places as a wish to `streets`, please don't patch them in a region's files. After it life bakes footways and lanes again, and interiors and regions look at what stands near a curb.
+
+Regions without a session: `regions/lake-merced` (causeway, footbridge, piers) and `regions/bayview` (the settling tanks) hold a few things of the lead's; sunset, west-portal, outer-mission, bernal, excelsior and the islands are empty. A card for them comes when the present ones are through their first list.
 
 ## Times when something must hold still
 
