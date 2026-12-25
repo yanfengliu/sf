@@ -3,9 +3,9 @@
 import fs from 'node:fs'; import path from 'node:path'; import { ROOT, RELEASED, owner, maker, changed, git } from '../own.mjs';
 const PART = /^(src\/|regions\/|index\.html$|stage\.html$)/, rel = id => path.relative(ROOT, id.split('?')[0]).replaceAll('\\', '/');
 
-// A commit that has to wait for somebody else's ("commit 820fb07": "why" in tools/held.json): its files go out as they were before it. -> Map file -> where to take it from
+// What has to wait for somebody else's work, in tools/held.json: a whole commit ("commit 820fb07": "why") or one file of it, where a list switches something on ("file src/world/buildings/known.js 820fb07": "why"). Those files go out as they were before it. -> Map file -> where to take it from
 export function before() {
-  const m = new Map(); for (const [k, why] of Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/held.json'), 'utf8')))) { const c = /^commit (\w+)$/.exec(k)?.[1]; if (!c) continue; const id = git('rev-parse', c).trim(); for (const l of git('diff-tree', '--no-commit-id', '--name-status', '-r', c).trim().split('\n')) { const [s, f] = l.split('\t'); if (s === 'A' || !PART.test(f)) continue; /* nobody asks for a file that was new in it */ const last = git('log', '-1', '--format=%H', '--', f).trim(); if (last !== id) throw new Error(`${f} was changed again after ${c}, which is held back (${why})`); m.set(f, c + '^'); } }
+  const m = new Map(); for (const [k, why] of Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/held.json'), 'utf8')))) { const [, one, c] = /^(?:commit|file (\S+)) (\w+)$/.exec(k) ?? []; if (!c) continue; const id = git('rev-parse', c).trim(); for (const l of git('diff-tree', '--no-commit-id', '--name-status', '-r', c).trim().split('\n')) { const [s, f] = l.split('\t'); if (s === 'A' || !PART.test(f) || one && f !== one) continue; /* nobody asks for a file that was new in it */ const last = git('log', '-1', '--format=%H', '--', f).trim(); if (last !== id) throw new Error(`${f} was changed again after ${c}, which is held back (${why})`); m.set(f, c + '^'); } }
   return m;
 }
 
