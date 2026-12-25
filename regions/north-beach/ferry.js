@@ -12,7 +12,7 @@ win('fbProm', { cell: [2.17, 3.2], open: [0.02, 0.03, 0.98, 0.97], depth: 0.04, 
 
 export function ferryBuilding(ctx) {
   const f = frame(2288.6, 658.1, -0.9322), G = ctx.geo(0, 1 << 15), F = ctx.geo(0, 1 << 15), E = ctx.geo(0, 1 << 15), at = (x = 0, z = 0, r = 0) => { f(G, x, z, r); f(F, x, z, r); f(E, x, z, r); }; at();
-  const S = 0xc8bda3, D = shade(S, 0.93), TOP = 0xcbc1a8, ROOF = 0x6f675c, LEAD = 0x8d8b83, BRONZE = 0x54483a, GLOW = 58, Z = 4.58, W = 4.34;
+  const S = 0xc8c1b8, D = shade(S, 0.93), TOP = 0xcac4bb, ROOF = 0x6f675c, LEAD = 0x8d8b83, BRONZE = 0x54483a, GLOW = 58, Z = 4.58, W = 4.34;
   const wall = (g = G, k = 1, sty = STY.nbStone) => g.use(shade(S, k), { sty, seed: 3 }), grid = (g, cx, cy, r, z, step, x) => { // X-braced glazing of a half round window
     const clip = (a, b, c, d) => { const dx = c - a, dy = d - b, A = dx * dx + dy * dy, B = 2 * (a * dx + b * dy), C = a * a + b * b - r * r, q = B * B - 4 * A * C; if (q <= 0) return null; const s = Math.sqrt(q), t0 = Math.max(0, (-B - s) / (2 * A)), t1 = Math.min(1, (-B + s) / (2 * A)); return t1 - t0 < 0.05 ? null : [[cx + a + dx * t0, cy + b + dy * t0], [cx + a + dx * t1, cy + b + dy * t1]]; };
     const n = Math.round(2 * r / step), s = 2 * r / n; g.use(shade(S, 0.86), { sty: STY.nbPaint, rough: 0.6 }); for (let i = 1; i < n; i++) { const p = clip(-r + i * s, 0, -r + i * s, r); p && ribbon(g, p, 0.055, z); } for (let j = 1; j * s < r; j++) { const p = clip(-r, j * s, r, j * s); p && ribbon(g, p, 0.055, z); } if (x) for (let i = 0; i < n; i++) for (let j = 0; j * s < r; j++) for (const [a, b, c, d] of [[0, 0, 1, 1], [0, 1, 1, 0]]) { const p = clip(-r + (i + a) * s, (j + b) * s, -r + (i + c) * s, (j + d) * s); p && ribbon(g, p, 0.035, z - 0.01); } };
