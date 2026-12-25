@@ -5,9 +5,10 @@
 //   R.lane(link, i)                     → piece from behind the junction to the stop line, i = 0 the lane next to the middle
 //   R.curve(link, i, next, j)           → piece across the junction
 //   piece = { id, x, z, s, v, n, len, q }     corners, metres along, speed one can drive there; q: whoever is on it, the first one first (driving.js); lanes also have ins: the curves that lead into them, and keep: [from, to] where people cross
-//   R.clash(A, B)                       → [from, to on A, from, to on B] where two curves come closer than two cars are wide, or null
+//   R.clash(A, B)                       → [from, to on A, from, to on B] where two curves come closer than those on them are wide, or null
+//   const P = new Paths(items)          the same streets for bicycles (tools/bake/life/bikes.mjs): one line in each direction, at the edge or in the painted lane; P.grade(link) how steep it goes up; legs(grade, motor) how fast one rides there, m/s
 export const TURN = { left: 0, ahead: 1, right: 2, back: 3 }, SIGN = { none: 0, stop: 1, light: 2 };
-const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, SIDE = 2.2 /* m/s² sideways */, SLOW = 1.5 /* m/s² when slowing down for a bend */, APART = 2.35, STEP = 1.3;
+const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, SIDE = 2.2 /* m/s² sideways */, SLOW = 1.5 /* m/s² when slowing down for a bend */, STEP = 1.3;
 export class Roads {
   constructor(items) {
     const of = n => Object.fromEntries(Object.entries(items.find(i => i.name === n).data).map(([k, v]) => [k, v.array ?? v])), E = of('edges'), N = of('nodes'); Object.assign(this, { nx: N.nx, a: E.ea, b: E.eb, f: E.ef, p: E.ep, el: E.el, eh: E.eh, eo: E.eo, kind: E.ek, ev: E.ev, et: E.et, es: E.es, eg: E.eg, y: E.ey ?? null, xf: E.xf ?? null, xs: E.xs, stamp: items.find(i => i.name === 'nodes').stamp ?? 0 }); const m = this.m = E.ea.length, n = this.n = N.nx.length / 2; this.len = new Float32Array(m); this.pieces = new Map(); this.list = []; this.pairs = new Map(); this.lit = null; this.lights = new Map();
@@ -15,6 +16,8 @@ export class Roads {
     const first = this.first = new Uint32Array(n + 1); for (let l = 0; l < m * 2; l++) if (this.lanes(l)) first[this.from(l) + 1]++; for (let v = 0; v < n; v++) first[v + 1] += first[v]; this.next = new Uint32Array(first[n]); { const at = first.slice(0, n); for (let l = 0; l < m * 2; l++) if (this.lanes(l)) this.next[at[this.from(l)]++] = l; }
     const into = this.into = new Uint32Array(n + 1); for (let l = 0; l < m * 2; l++) if (this.lanes(l)) into[this.to(l) + 1]++; for (let v = 0; v < n; v++) into[v + 1] += into[v]; this.come = new Uint32Array(into[n]); { const at = into.slice(0, n); for (let l = 0; l < m * 2; l++) if (this.lanes(l)) this.come[at[this.to(l)]++] = l; } this.ex = new Array(m * 2);
   }
+  get base() { return 0; } // numbers of the pieces: those of the bicycles lie above, so that clash() can take one of each
+  get wide() { return 1.175; } // half of what two cars keep between their middles
   from(l) { return l & 1 ? this.b[l >> 1] : this.a[l >> 1]; }
   to(l) { return l & 1 ? this.a[l >> 1] : this.b[l >> 1]; }
   lanes(l) { return this.el[l]; } // columns: ahead, back
@@ -40,7 +43,7 @@ export class Roads {
   piece(x, z, top, y = null) {
     const n = x.length, s = new Float32Array(n), v = new Float32Array(n); for (let i = 1; i < n; i++) s[i] = s[i - 1] + hyp(x[i] - x[i - 1], z[i] - z[i - 1]);
     for (let i = 0; i < n; i++) { let k = 0; if (i && i < n - 1) { const ax = x[i] - x[i - 1], az = z[i] - z[i - 1], bx = x[i + 1] - x[i], bz = z[i + 1] - z[i], a = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz)); k = a / Math.max(3, Math.min(9, (s[i + 1] - s[i - 1]) / 2)); } v[i] = Math.min(top, Math.sqrt(SIDE / Math.max(k, 1e-4))); }
-    for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * SLOW * (s[i + 1] - s[i]))); const p = { id: this.list.length, x: Float32Array.from(x), z: Float32Array.from(z), y, s, v, n, len: s[n - 1], q: [], link: -1, lane: 0, node: -1 }; this.list.push(p); return p;
+    for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * SLOW * (s[i + 1] - s[i]))); const p = { id: this.base + this.list.length, wide: this.wide, x: Float32Array.from(x), z: Float32Array.from(z), y, s, v, n, len: s[n - 1], q: [], link: -1, lane: 0, node: -1 }; this.list.push(p); return p;
   }
   // The middle line of a link between two places, moved to the right.
   line(l, d0, d1, off) {
@@ -70,7 +73,7 @@ export class Roads {
   // A place on a piece.
   at(p, s, o) { const S = p.s, n = p.n; let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (S[m] <= s) a = m; else b = m; } const u = (s - S[a]) / (S[b] - S[a] || 1); o.x = p.x[a] + (p.x[b] - p.x[a]) * u; o.z = p.z[a] + (p.z[b] - p.z[a]) * u; o.v = p.v[a] + (p.v[b] - p.v[a]) * clamp(u, 0, 1); o.dx = p.x[b] - p.x[a]; o.dz = p.z[b] - p.z[a]; o.y = p.y ? p.y[a] + (p.y[b] - p.y[a]) * clamp(u, 0, 1) : NaN; return o; }
   clash(A, B) {
-    if (A === B) return null; const k = A.id * 1048576 + B.id; let r = this.pairs.get(k); if (r !== undefined) return r; let a0 = 1e9, a1 = -1, b0 = 1e9, b1 = -1; for (let i = 0; i < A.n; i++) for (let j = 0; j < B.n; j++) { const dx = A.x[i] - B.x[j], dz = A.z[i] - B.z[j]; if (dx * dx + dz * dz > APART * APART) continue; if (A.s[i] < a0) a0 = A.s[i]; if (A.s[i] > a1) a1 = A.s[i]; if (B.s[j] < b0) b0 = B.s[j]; if (B.s[j] > b1) b1 = B.s[j]; } r = a1 < 0 ? null : [a0, a1, b0, b1]; this.pairs.set(k, r); this.pairs.set(B.id * 1048576 + A.id, r && [b0, b1, a0, a1]); return r;
+    if (A === B) return null; const k = A.id * 1048576 + B.id; let r = this.pairs.get(k); if (r !== undefined) return r; const near = (A.wide + B.wide) ** 2; let a0 = 1e9, a1 = -1, b0 = 1e9, b1 = -1; for (let i = 0; i < A.n; i++) for (let j = 0; j < B.n; j++) { const dx = A.x[i] - B.x[j], dz = A.z[i] - B.z[j]; if (dx * dx + dz * dz > near) continue; if (A.s[i] < a0) a0 = A.s[i]; if (A.s[i] > a1) a1 = A.s[i]; if (B.s[j] < b0) b0 = B.s[j]; if (B.s[j] > b1) b1 = B.s[j]; } r = a1 < 0 ? null : [a0, a1, b0, b1]; this.pairs.set(k, r); this.pairs.set(B.id * 1048576 + A.id, r && [b0, b1, a0, a1]); return r;
   }
 
   // ---- the lights that are drawn: at (x, z), d (direction of the busier street), length of a round and of both slots, seconds walkers go ahead, when the round begins
@@ -78,4 +81,20 @@ export class Roads {
   light(l) { let q = this.lights.get(l); if (q !== undefined) return q; q = null; const L = this.lit; if (L) { const v = this.to(l), x = this.nx[v * 2], z = this.nx[v * 2 + 1], i = Math.floor(x / 40), j = Math.floor(z / 40), [dx, dz] = this.heading(l, 1); let low = 32; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const k of this.grid.get((i + a) * 4096 + j + b) ?? []) { const d = hyp(L.at[k * 2] - x, L.at[k * 2 + 1] - z); if (d < low) { low = d; q = { no: k, street: Math.abs(dx * L.d[k * 2] + dz * L.d[k * 2 + 1]) > 0.7 ? 0 : 1 }; } } } this.lights.set(l, q); return q; }
   // What it shows at t (clock of the page): 0 red, 1 yellow, 2 green. left: seconds until that changes. The same rule as Plan in things/signals.js.
   shows(q, t, o) { const L = this.lit, k = q.no, round = L.round[k], a = L.a[k], b = L.b[k], u = (((t - L.from[k]) % round) + round) % round, own = q.street ? u - a : u, slot = q.street ? b : a, stop = slot - 4.6; if (own < 0 || own >= slot) { o.left = (own < 0 ? -own : round - own) + L.ahead[k]; return 0; } if (own < L.ahead[k]) { o.left = L.ahead[k] - own; return 0; } if (own < stop) { o.left = stop - own; return 2; } if (own < stop + 3.4) { o.left = stop + 3.4 - own; return 1; } o.left = round; return 0; }
+}
+
+// How fast one rides where the street rises by this much (0.05: five metres in a hundred), with the legs alone or with a motor: 85 watts on the flat, up to 160 uphill, the motor adds 330 up to its limit; against weight, tyres and air. Downhill they let it roll and brake where it gets steep.
+export function legs(g, motor = 0) {
+  if (g < -0.012) return Math.min(g < -0.14 ? 5 : g < -0.09 ? 6.5 : 7.8, 5.3 + (-g - 0.012) * 55); const P = 85 + 75 * Math.min(1, Math.max(0, g) / 0.04) + (motor ? 330 : 0), F = (motor ? 100 : 85) * 9.81 * (Math.max(0, g) + 0.008); let a = 0, b = 12; for (let i = 0; i < 14; i++) { const v = (a + b) / 2; if (F * v + 0.33 * v * v * v < P) a = v; else b = v; } return clamp(a, 1.4, motor ? 6.6 : 5.3);
+}
+export class Paths extends Roads {
+  constructor(items) { super(items); const q = items.find(i => i.name === 'bikes'), d = k => q.data[k].array ?? q.data[k]; this.bikes = !!q; if (q) Object.assign(this, { bo: d('bo'), bg: d('bg'), bl: d('bl') }); }
+  get base() { return 524288; }
+  get wide() { return 0.47; }
+  lanes(l) { return this.el[l] ? 1 : 0; }
+  off(l) { return this.bo[l] / 100; }
+  painted(l) { return (this.bl[l >> 3] >> (l & 7) & 1) !== 0; }
+  grade(l) { return (l & 1 ? -this.bg[l >> 1] : this.bg[l >> 1]) / 100; }
+  speed(l) { return Math.max(legs(this.grade(l)), legs(this.grade(l), 1)); } // the fastest of them; each one's own legs: driving.js
+  cost(l) { return this.len[l >> 1] / legs(this.grade(l)) + (this.sign(l) ? 5 : 0); }
 }

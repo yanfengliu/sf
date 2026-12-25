@@ -4,12 +4,12 @@ export const ROLE = { look: 0, shoot: 1, pose: 2, chat: 3, phone: 4, wait: 5, ea
 // How the group stands; how long at one spot (seconds, from and to; 0: all the time at one); how far on to the next, metres; how fast they amble. null: not to be seen on the street.
 export const STYLE = {
   sight: ['view', 150, 480, 24, 0.85], photo: ['photo', 50, 150, 6, 0.9], wander: ['view', 60, 210, 70, 0.95], stroll: ['view', 20, 80, 90, 1.05], outing: ['ring', 420, 1100, 30, 0.9], grass: ['ring', 420, 1100, 30, 0.9], onlook: ['view', 150, 480, 24, 0.9], dog: ['view', 25, 90, 40, 0.95], playground: ['mind', 120, 400, 8, 0.9], bench: ['ring', 0], beach: ['view', 240, 800, 40, 0.8], sit: ['ring', 0],
-  stop: ['row', 0], hail: ['row', 0], waitfor: ['row', 0], wait: ['row', 0], bite: ['ring', 0], air: ['air', 0], cone: ['ring', 0], eat: ['ring', 0], calls: ['alone', 0], call: ['alone', 0], perform: ['play', 0], taichi: ['taichi', 0], sport: ['sport', 9, 30, 7, 1.5], active: ['sport', 20, 60, 8, 1.2], event: ['view', 240, 700, 25, 0.8], work: ['work', 180, 600, 6, 0.9], swim: null, carline: null, sleep: null, inside: null,
+  stop: ['row', 0], hail: ['row', 0], waitfor: ['row', 0], wait: ['row', 0], bite: ['ring', 0], coffee: ['ring', 0], drinks: ['ring', 0], ice: ['ring', 0], buffet: ['ring', 0], air: ['air', 0], cone: ['ring', 0], eat: ['ring', 0], calls: ['alone', 0], call: ['alone', 0], perform: ['play', 0], taichi: ['taichi', 0], sport: ['sport', 9, 30, 7, 1.5], active: ['sport', 20, 60, 8, 1.2], event: ['view', 240, 700, 25, 0.8], work: ['work', 180, 600, 6, 0.9], swim: null, carline: null, sleep: null, inside: null,
 };
 export const styleOf = name => { const s = STYLE[name]; return s === undefined ? STYLE.work : s; };
 // The movements the far bodies know (distant.js), and what each role shows: movement for the first of a group and for the others.
 export const PIECE = 12; // numbers in a piece of motion: slot, movement, from x, z, y, time, to x, z, y, time, direction, and in what: 0 on the ground, otherwise slot of the bus * 4 + its body + 1, and places and direction are those inside it (riders.js)
-export const MOVES = ['walk', 'look', 'chat', 'listen', 'phone', 'photo', 'call', 'drink', 'idle', 'sit', 'sitphone', 'rest', 'watch', 'sittalk', 'sitlisten', 'read', 'nod', 'hold', 'grass', 'legs', 'picnic', 'squat', 'kneel', 'drive', 'aboard'], M = Object.fromEntries(MOVES.map((n, i) => [n, i]));
+export const MOVES = ['walk', 'look', 'chat', 'listen', 'phone', 'photo', 'call', 'drink', 'idle', 'sit', 'sitphone', 'rest', 'watch', 'sittalk', 'sitlisten', 'read', 'nod', 'hold', 'grass', 'legs', 'picnic', 'squat', 'kneel', 'drive', 'aboard', 'eat', 'coffee'], M = Object.fromEntries(MOVES.map((n, i) => [n, i]));
 export const SEAT = 0.45, seated = m => m >= M.sit && m <= M.nod || m >= M.drive, down = m => m > M.hold && m < M.drive, AHEAD = 0.45, LAWN = 200; // whoever sits is drawn round the point below their hips, SEAT under the top of the seat; those of down() are on the ground. AHEAD: where they stand before they sit down. The last number of a piece of motion is minus the height of the seat in centimetres for people on a bench, -LAWN for those on the ground
 // Who sits down in the open: which share of the stays, or of the stops on a stroll, and on what: the first that is there and free.
 export const SITS = {
@@ -21,6 +21,8 @@ export function sitOf(name, lawn, id, k, n, h = 0) {
   const u = roll(5, 'sits', id, k + h * 16); if (lawn) return (name === 'outing' || name === 'bite') && u < 0.4 ? M.picnic : u < 0.72 ? M.grass : M.legs;
   if (n > 1) return u < 0.12 ? M.sitphone : (k + h) % 2 ? M.sitlisten : M.sittalk; if (name === 'stop' || name === 'wait' || name === 'waitfor') return u < 0.5 ? M.sitphone : u < 0.82 ? M.watch : M.rest; return u < 0.32 ? M.sitphone : u < 0.62 ? M.rest : u < 0.95 ? M.watch : M.nod;
 }
+// At a table outside a café: most eat or drink as long as they sit there (the pose talks as well), some have finished: those talk in turns, or look at the phone when nobody is with them. id: of the seat, k: which of the n at the table, slot: number of the half minute.
+export const TURN = 31; export function atTable(name, id, k, n, slot) { const u = roll(5, 'table', id); return u < 0.68 ? name === 'eat' || name === 'buffet' ? M.eat : M.coffee : n > 1 ? (slot + k) % 2 ? M.sitlisten : M.sittalk : u < 0.9 ? M.sitphone : M.watch; }
 const hash = (a, b) => roll(5, 'pose', a, b);
 export function moveOf(role, id, k) {
   const u = hash(id, k); switch (role) {
