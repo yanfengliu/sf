@@ -1,7 +1,7 @@
 // For whoever puts parked cars (or anything else that stands along a kerb) on the ground: where a road of this system lies, the ground is not the place to stand on.
 //   const D = new Decks();
 //   D.car(x, z, dx, dz, ground) -> { y, along, across }  it stands on a road of ours that runs its way: a bridge, a cut, a tunnel's mouth. y: height of the pavement; along, across: how it rises in the direction (dx, dz) and to the right of it, metres a metre
-//                               -> false                 nobody parks there: a freeway or a ramp at the height of the ground, a cut whose lanes run another way
+//                               -> false                 nobody parks there: a freeway or a ramp at the height of the ground, a cut whose lanes run another way, the bed of the streetcars before a tunnel
 //                               -> null                  nothing of ours is in the way: the ground, also the one below a viaduct or above a tunnel
 import { kept } from './crew.mjs'; import { lineOf, surface } from './recipe.mjs';
 const EVERY = 4, CELL = 16, NEAR = 2.6, WAY = 0.86; // up to so many metres apart ground and road are the same place; cosine of the angle that still counts as along the road
@@ -15,7 +15,8 @@ export class Decks {
     return out.sort((a, b) => b.y - a.y);
   }
   car(x, z, dx, dz, ground) {
-    const all = this.under(x, z), way = w => Math.abs(w.ux * dx + w.uz * dz) > WAY, own = all.find(w => w.r.city && !(w.r.stand[w.i] & 2) && way(w)); // the street itself, on its bridge or in its cut
+    const all = this.under(x, z); if (all.some(w => w.r.rail)) return false;
+    const way = w => Math.abs(w.ux * dx + w.uz * dz) > WAY, own = all.find(w => w.r.city && !(w.r.stand[w.i] & 2) && way(w)); // the street itself, on its bridge or in its cut
     if (own) { const { r, s, l } = own, end = (r.n - 1) * EVERY, a = Math.max(0, s - 1), b = Math.min(end, s + 1), i = own.i, m = Math.max(r.e[0][i] + 0.6, Math.min(r.e[1][i] - 0.6, l)), rise = (surface(r, b, m) - surface(r, a, m)) / (b - a), fall = (surface(r, s, m + 0.5) - surface(r, s, m - 0.5)), c = own.ux * dx + own.uz * dz, d = own.ux * dz - own.uz * dx; return { y: own.y, along: rise * c + fall * d, across: fall * c - rise * d }; }
     for (const w of all) if (Math.abs(w.y - ground) < NEAR || w.y < ground && !(w.r.stand[w.i] & 2)) return false;
     return null;
