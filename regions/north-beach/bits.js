@@ -105,3 +105,11 @@ export function shrub(f, x, d, y, w, deep, high, tone, { n = 70, size = 0.11, tw
     g.pen(MAT.LEAF, (S && q(i, 8) < share ? S : T).map(v => Math.min(255, v * b)), Math.floor(q(i, 9) * 256), twig); g.quad(at(-1, -1), at(-1, 1), at(1, 1), at(1, -1), N, [[0, -1, 0, 0], [0, 1, 0, 0], [twig + 0.5, 1, 0, 0], [twig + 0.5, -1, 0, 0]]);
   } return f;
 }
+
+// A pole on a roof with a flag that hangs down in still air. u, v: its place, y0 to y1: its height; kind: 'usa', 'italy' or colours from the pole outwards; seed turns the flag and lays its folds. W: length of the cloth, H: its height at the pole.
+export function limp(h, u, v, y0, y1, kind, seed = 1, { W = 1.6, H = 1, pole = 'D8D5CC' } = {}) {
+  const g = h.g, far = h.lod > 1, top = h.y(y1); h.pen(MAT.METAL, pole, 3); bar(g, [u, h.y(y0), v], [u, top, v], far ? 0.05 : 0.04, far ? 3 : h.lod ? 4 : 7); if (!h.lod) bar(g, [u, top, v], [u, top + 0.1, v], 0.07, 6);
+  const usa = kind === 'usa', fly = usa ? null : kind === 'italy' ? FLAG.italy[0] : kind, nu = usa ? 5 : fly.length * (h.lod ? 1 : 3), nv = usa ? (far ? 2 : h.lod ? 7 : 13) : h.lod ? 1 : 3, a = seed * 2.4, D = [Math.cos(a), Math.sin(a)];
+  const at = (i, j) => { const p = i / nu, q = j / nv, o = 0.04 + W * 0.42 * (1 - Math.exp(-2 * p)), e = far ? 0 : Math.sin(p * 8 + q * 1.7 + seed * 3) * 0.08 * (0.25 + p); return [u + D[0] * o - D[1] * e, top - 0.12 - W * 0.68 * p ** 1.35 - H * q * (1 - 0.38 * p), v + D[1] * o + D[0] * e]; };
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const A = at(i, j), B = at(i + 1, j), C = at(i + 1, j + 1), E = at(i, j + 1), s = B.map((q, k) => q - A[k]), t = E.map((q, k) => q - A[k]), n = [s[1] * t[2] - s[2] * t[1], s[2] * t[0] - s[0] * t[2], s[0] * t[1] - s[1] * t[0]], l = Math.hypot(...n) || 1, b = usa ? ((i + 0.5) / nu < 0.4 && (j + 0.5) / nv < 0.56 ? '3C4870' : far ? 'C2918E' : j % 2 ? 'E4E0D8' : 'A83E44') : fly[Math.floor((i + 0.5) / nu * fly.length)]; for (const k of [1, -1]) { h.pen(MAT.CLOTH, b, 7, 0, 0xff, 0); g.quad(A, B, C, E, n.map(q => q / l * k)); } }
+}

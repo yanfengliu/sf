@@ -15,7 +15,9 @@ Sheets K3, L3, K4, L4, M4. Owner: `region:north-beach`. Places are `x, z` in met
 | 401 to 431 Columbus (`greco.js`), 1455 Stockton and 580 Green (`crossing.js`) | stand: the long house with Caffè Greco between two corner towers, the bank under its red tiles, the shop under three shells; compared with street pictures by day (15 h) and at night (22 h) |
 | Columbus Avenue, Green to Union, both sides (`union.js`, `angolo.js`, `pink.js`), Union Street to the corner of Stockton (`joes.js`), the rear fronts on Stockton Street (`stockton.js`) | stands: 500 to 566 and 501 to 585 Columbus, 601 to 641 Union; compared with street pictures by day (15 h) and at night (22 h) |
 | Ground (`ground.js`) | Dragon Gate and Old St. Mary's; cobbles on the two medians of Columbus from Green to Filbert; six raised strips under the western palms of the Embarcadero, down to Folsom |
-| Chinatown, Portsmouth Square, Washington Square, Jackson Square, steps | not begun |
+| Stockton Street from Green to the club, east side (`tonys.js`, `row.js`, `gusto.js`, `peach.js`, `club.js`) | stands: 1512, 1520, 1534, 1548, 1554, 1556, 1570, the peach corner 1600 with Union Street, the Italian Athletic Club 1630; compared with street pictures of June 2016 by day (15 h) and at night |
+| Post office, two grey houses with Park Tavern, Washington Square Inn, Mama's, Liguria | outlines and measures ready (`outlines.js`, notes folder of the sessions: washington-square-houses.md), still houses by rule |
+| Chinatown, Portsmouth Square, lawn and statues of Washington Square, Jackson Square, steps | not begun |
 | Facts for the residents (`places.js`) | 32 entries with sources, read by the `life` reader without a complaint |
 | Trees (`trees.js`) | 342 stand where the scan shows them: 167 palms of the Embarcadero, the figs and medians of Columbus Avenue, Washington Square, Marini Plaza, Embarcadero Plaza; 408 guessed ones taken out. Steps and Portsmouth Square not begun |
 
@@ -81,6 +83,7 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - **Fronts**: floor heights, bays and cornices from horizontal and vertical cuts through the laser points; what stands out of a wall (signs, balconies, awnings) is taken from the laser too, because a slanting picture shifts it along the wall. Window rows, colours and lettering from KartaView and Commons pictures whose cameras were solved against the skyline of the laser grid.
 - Union Street, Stockton Street: frame U0, origin 851, 132, turned by 0.1668, x east, z south. South side of Union: the page's lot line runs at z −0.40 to −0.20; the scan shows the walls themselves 0.3 to 0.6 m behind it (the page's sidewalk is that much narrower than the real one). They stand on the page's line.
 - Rear fronts on Stockton: camera of k3296854 solved with the windows of 500 Columbus and the crest of Stockton Street (z −220, 32.6 m); arches of 532 every 3.09 m, springing 38.25, cornice edge 41.0; the bay of 526 bends out 0.5 m at 2.85 m from the left and runs back to the pillar.
+- Stockton Street, Green to Filbert, east side: lot line at x 73.75 to 73.90 in the frame of Union and Stockton. Heights, bays and balconies from the laser; windows and colours from k3296848 to k3296875, k2039660, k2039661, u2432136 and u6151590, cameras solved to 5 to 20 pixels. Shapes come from the enlarged picture, places along the wall from the laser: a picture laid flat is up to 3 m off at the far end of a front.
 - Paint in the sun reads about a quarter brighter in a photograph than its colour here; blues have to be greyer and dark colours lighter than the photograph, because shade on the page is bluer.
 
 ### Trees
@@ -104,6 +107,7 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - Columbus Avenue: walking past Molinari 6.3, past the Condor 5.0 (moving edges and the road surface, nothing blinks). With every switching distance stretched by 1.35 (`tools/swaptest.mjs`) 0.28 % of the pixels change by more than 20 looking up the avenue from Broadway, 0.88 % looking along Broadway; nearly all of it is street trees.
 - Crossing Columbus, Stockton and Green: with every switching distance stretched by 1.35, 0.13 % of the pixels change by more than 20, before 401 Columbus 0.08 %, in Washington Square 1.78 % (all of it leaves). Walking: mean 5.8 at the crossing, 9.3 in the square (leaves).
 - Green to Union: with every switching distance stretched by 1.35, 0.43 % and 0.69 % of the pixels change by more than 20 at the corner of Union Street, 0.97 % in Stockton Street under its plane trees (leaves). Walking past the pink corner: mean 5.4, worst 20.5, nothing blinks.
+- Stockton Street past the peach corner: with every switching distance stretched by 1.35, 0.69 % of the pixels change by more than 20 (mean 1.83 of 255): leaves, a patch in the road and two houses by rule, none of the hand-built fronts; walking past it: mean 4.7, worst 42 at a sign post close to the camera, then a van driving by, nothing blinks.
 - Hand-built houses: at most 39,600 / 8,900 / 1,500 triangles at the three levels (501 to 543 Columbus is the largest).
 - All landmarks together: 417,000 triangles, built in 0.4 s in Node (not timed in the page).
 
@@ -115,6 +119,7 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - Columbus Avenue: the Broadway side of 325 Columbus (four kitchens under one roof) was not compared with photographs; the mural house's figures are simpler than the real ones; painted brick (331 Columbus) looks patchy in the shade; two small houses by rule stand between the hand-built ones on Broadway (west of the mural house, east of the Beat Museum).
 - 401 Columbus: the ground floor on Vallejo Street is simplified, trees hide it in every photograph. 1455 Stockton: its Green Street front is concluded from the Stockton one. Luke's Local wears the blue band of 2016.
 - Green to Union, concluded from neighbours because no picture shows it: the ground floor of 501 Columbus towards Green Street west of the pub's door, the order of its shops in the middle, the windows of its flats 3, 4, 7 and 8; the middle shops of 585 Columbus on Union Street; left window and door of the blue house on Union Street; at 601 Union the windows behind bays and fire escapes, the western half of its ground floor and the south end on Stockton Street; at 532 Columbus the shop front on Stockton Street behind the plane trees.
+- Stockton Street: the fire escape of the clinic is 0.95 m deep instead of 1.38 m and its Chinese line waits for the letter sheet; the places of the hanging signs at 1548 come from one picture; on the Union side of the peach corner the ground floor is right to about half a metre; the raised letters on the club cannot be read in any free picture, "ITALIAN ATHLETIC CLUB" is my reading.
 - Cars stand on the new palm strips until cars, lamps and palms are seated anew.
 - Trees: the Lombardy poplars of the square, of Marini Plaza and of Embarcadero Plaza stand as slender redwoods, stone pines as pines, until `plants` has models for them; 14 palms south of Folsom Street have an assumed height.
 - The floodlights have one strength per triangle as long as the landmark material keeps the glow flat (asked `things`).
@@ -126,6 +131,7 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - **Time shown: 2023**, the year of the scan. So Portsmouth Square is open and has its bridge over Kearny (closed for rebuilding since June 2026, bridge taken down in August 2026).
 - 401 to 431 Columbus carries the shops of 2023 on the fronts as photographed in 2016: Cassava where a trattoria was, Hi-Way Burger & Fry with the red-brown boards and neon lines of the café before it, Caffè Greco unchanged, plain PINSA · PIZZA at 431. A tailor on Vallejo Street is invented.
 - 500 to 585 Columbus: fronts and shops as photographed in 2016, except where a shop of 2023 is known (Red Window, Flour + Water Pizzeria, North Beach Gyros, iL Cilentano). The billboard over 566 Columbus shows an own picture for the North Beach Festival, the round sign of Original Joe's an own cook.
+- 1512 to 1630 Stockton: fronts and shops of June 2016. The gelato shop at 576 Union has its red awning of August 2016. The owner's name on the pizza signs is left out.
 - **585 Columbus / 659 Union, the Verdi Building of 1914, stands whole**, with its brick, its red bay and its shops of 2016. In truth it burned in 2013 and 2018 and has been a shell since; in our city people live in it. Sources: https://www.cbsnews.com/sanfrancisco/news/san-francisco-historic-verdi-building-uncertain-future, https://socketsite.com/archives/2023/12/prominent-north-beach-corner-hits-the-market.html, https://sfyimby.com/2026/04/partial-demolition-permits-filed-for-verdi-building-san-francisco.html.
 - Signs carry the names of the shops in plain letters. Pictures on signs and walls are my own compositions: no portraits of real people, no copied logos, no telephone numbers, no brands of goods.
 - The clocks show the city's time.
@@ -140,6 +146,8 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - Between the two palm rows towards the clock tower of the Ferry Building, by day and at 22 h.
 - Caffè Greco's red awning, then up over the street with the Pyramid behind it; the crossing at Green Street from the bank's tiled roof.
 - The corner of Columbus and Union: from the pink house's round tower down to the café, across the avenue to the Verdi Building; then round Original Joe's corner under the golden awnings into Stockton Street.
+- Round the peach corner of Union and Stockton: hanging arches under the cornice, the pointed doorway of rust-red rolls, the giant fork, the painted garden, the ice-cream cone; then the club's red ribs, its balcony and the winged shield.
+- Down Stockton Street at 22 h: the bulbs over the slice house, the drum sign, the wall of red silk flowers, the café's neon sign that reaches over the sidewalk.
 - Washington Square from under the tall trees round Franklin's statue to the white church.
 - From the bay towards the Ferry Building at dusk: red letters, lit clocks, reflections.
 - Through the Dragon Gate up Grant Avenue: close past the lions, under the red beams and brackets, the dragons on the ridge against the sky.

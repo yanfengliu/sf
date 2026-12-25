@@ -49,11 +49,11 @@ export function joes(r, lod) {
   return h.rest().done();
 }
 
-// A round sign that stands out from the wall at x, its middle y high and d metres before it: a drum with a ring and a cook on both faces. frame: half the height of the crossed iron frame that holds it
-function roundel(f, x, y, d, r, { t = 0.07, c, ring, face, frame = 0 }) {
+// A round sign that stands out from the wall at x, its middle y high and d metres before it: a drum with a ring and a cook on both faces, or art(x, y, r): other shapes for Front.paint round that middle. frame: half the height of the crossed iron frame that holds it
+export function roundel(f, x, y, d, r, { t = 0.07, c, ring, face, frame = 0, art = null }) {
   const h = f.h, { F, s0 } = f.at(x), Y = h.y(y), n = h.lod ? (h.lod > 1 ? 8 : 16) : 32, P = (k, a, q = r) => F.p(s0 + k, Y + Math.sin(a) * q, d + Math.cos(a) * q); h.pen(MAT.METAL, c, 3);
   for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319, m = (a + b) / 2; h.g.quad(P(-t, a), P(-t, b), P(t, b), P(t, a), [F.n[0] * Math.cos(m), Math.sin(m), F.n[1] * Math.cos(m)]); }
-  for (const k of faces(f, x, d - r, d + r, t)) k.paint([[ring, disc(r, y, r, n)], [face, disc(r, y, r * 0.88, n)], ...cook(r * 1.0, y - r * 0.6, r * 1.05)], { d: 0.004, big: 3, mat: MAT.TRIM });
+  for (const k of faces(f, x, d - r, d + r, t)) k.paint([[ring, disc(r, y, r, n)], [face, disc(r, y, r * 0.88, n)], ...(art ? art(r, y, r) : cook(r * 1.0, y - r * 0.6, r * 1.05))], { d: 0.004, big: 3, mat: MAT.TRIM });
   if (h.lod > 1) return; const at = (z, e) => F.p(s0, Y + e, z), e = d - r; if (frame) { const q = frame, a = 0.02, b = e + 0.12; for (const [p, w] of [[[a, q], [b, q]], [[a, -q], [b, -q]], [[a, q], [b, -q]], [[a, -q], [b, q]], [[b, -q], [b, q]]]) bar(h.g, at(...p), at(...w), 0.018, h.lod ? 3 : 5); } else bar(h.g, at(e - 0.6, 0), at(e + 0.05, 0), 0.03, h.lod ? 3 : 6);
 }
 
