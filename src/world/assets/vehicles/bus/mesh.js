@@ -2,8 +2,8 @@
 // Trimming, sweeping and turning come from the cars (../../cars/mesh.js); those tools only use v, t, q, room, m and the arrays P, N, M, I.
 import * as THREE from 'three';
 import { KIND } from '../../../kit.js';
-import { fill, plain, range, dress as strips } from '../../cars/mesh.js';
-export { E, area, reverse, ccw, inside, bool, sub, and, inset, simplify, shrink, bounds, plain, range, fill, sheet, spin, box, sweep, circle } from '../../cars/mesh.js';
+import { fill, plain, range, dress as strips, box as solid } from '../../cars/mesh.js';
+export { E, area, reverse, ccw, inside, bool, sub, and, inset, simplify, shrink, bounds, plain, range, fill, sheet, spin, sweep, circle } from '../../cars/mesh.js';
 
 const MATS = [], byKey = new Map();
 // Number of a surface. `cd`: for LAMP, brightness by night in candela per square metre. `lux`: for INTERIOR, the light falling on it by night (see inside.js).
@@ -18,7 +18,7 @@ const WARM = [0.13, 0.03, -0.16]; // takes the blue of the open sky out of surfa
 export const hue = w => w < 0 ? Math.round(-w * 88) + 1 : Math.round(90 + Math.min(1, w) * 165);
 
 export class Buf {
-  constructor(nv = 4096, ni = 16384) { this.nv = 0; this.ni = 0; this.P = new Float32Array(nv * 3); this.N = new Float32Array(nv * 3); this.M = new Uint16Array(nv); this.S = new Uint8Array(nv); this.W = new Uint8Array(nv); this.I = new Uint32Array(ni); this.D = []; this.m = 0; this.s = 128; }
+  constructor(nv = 4096, ni = 16384) { this.nv = 0; this.ni = 0; this.P = new Float32Array(nv * 3); this.N = new Float32Array(nv * 3); this.M = new Uint16Array(nv); this.S = new Uint8Array(nv); this.W = new Uint8Array(nv); this.I = new Uint32Array(ni); this.D = []; this.m = 0; this.s = 128; this.slim = false; } // slim: for the jointed buses, which are half as long again: tubes with one side less, rings with one point less in their corners, small boxes with sharp edges
   room(v, i) {
     if (this.nv + v > this.M.length) { const n = Math.max(this.M.length * 2, this.nv + v); for (const [k, c, A] of [['P', 3, Float32Array], ['N', 3, Float32Array], ['M', 1, Uint16Array], ['S', 1, Uint8Array], ['W', 1, Uint8Array]]) { const a = new A(n * c); a.set(this[k]); this[k] = a; } }
     if (this.ni + i > this.I.length) { const a = new Uint32Array(Math.max(this.I.length * 2, this.ni + i)); a.set(this.I); this.I = a; }
@@ -56,9 +56,10 @@ export class Buf {
 // Strips along the edge of a filled loop. Where the material changes the strip gets vertices of its own, otherwise the new colour would fade in from the edge.
 const CRISP = new WeakMap(), crisp = S => { let c = CRISP.get(S); if (c) return c; c = {}; for (const k in S) { const o = []; let m = -1, p = [0, 0]; for (const w of S[k]) { if (w[4] !== m) o.push([p[0], p[1], w[2], w[3], w[4], true]); o.push(w); m = w[4]; p = w; } c[k] = o; } CRISP.set(S, c); return c; };
 export const dress = (buf, loops, styles) => strips(buf, loops, crisp(styles));
+export const box = (b, x, y, z, w, h, d, r = 0, seg = 1) => solid(b, x, y, z, w, h, d, b.slim && r < 0.013 ? 0 : r, seg);
 // Round bar along a path, shaded round however few sides it has. `scale`: thickness at each point.
 export function tube(buf, path, r, seg = 6, up = null, { caps = true, scale = null, loop = false } = {}) {
-  const n = path.length, unit = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; }, T = path.map((p, i) => { const a = i > 0 ? path[i - 1] : loop ? path[n - 1] : null, c = i < n - 1 ? path[i + 1] : loop ? path[0] : null, u = a && unit(a, p), v = c && unit(p, c); if (!u) return v; if (!v) return u; const x = u[0] + v[0], y = u[1] + v[1], z = u[2] + v[2], l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; });
+  if (buf.slim && seg > 4) seg--; const n = path.length, unit = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; }, T = path.map((p, i) => { const a = i > 0 ? path[i - 1] : loop ? path[n - 1] : null, c = i < n - 1 ? path[i + 1] : loop ? path[0] : null, u = a && unit(a, p), v = c && unit(p, c); if (!u) return v; if (!v) return u; const x = u[0] + v[0], y = u[1] + v[1], z = u[2] + v[2], l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; });
   const t0 = T[0], ok = up && Math.abs(up[0] * t0[0] + up[1] * t0[1] + up[2] * t0[2]) < 0.95 * Math.hypot(...up); let R = ok ? up.slice() : Math.abs(t0[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], first; const turnTo = t => { const d = R[0] * t[0] + R[1] * t[1] + R[2] * t[2], x = R[0] - t[0] * d, y = R[1] - t[1] * d, z = R[2] - t[2] * d, l = Math.hypot(x, y, z) || 1; R = [x / l, y / l, z / l]; }, base = buf.nv; buf.room(n * seg + 2 * seg, n * seg * 6 + seg * 6);
   for (let i = 0; i < n; i++) { const t = T[i], p = path[i], q = r * (scale ? scale[i] : 1); turnTo(t); first ??= R; const ux = t[1] * R[2] - t[2] * R[1], uy = t[2] * R[0] - t[0] * R[2], uz = t[0] * R[1] - t[1] * R[0]; for (let j = 0; j < seg; j++) { const w = j / seg * Math.PI * 2, c = Math.cos(w), s = Math.sin(w), x = R[0] * c + ux * s, y = R[1] * c + uy * s, z = R[2] * c + uz * s; buf.v(p[0] + x * q, p[1] + y * q, p[2] + z * q, x, y, z); } }
   const join = (a, c, k) => { for (let j = 0; j < seg; j++) { const j1 = (j + 1) % seg; buf.q(a + j, a + j1, c + (j1 + k) % seg, c + (j + k) % seg); } }; for (let i = 0; i < n - 1; i++) join(base + i * seg, base + (i + 1) * seg, 0);
@@ -86,7 +87,7 @@ const _e = 1e-3; // Directions of the chart lines in space, [ax ay az, bx by bz]
 export function frame(S, a, b) { if (S.frame) return S.frame(a, b); const d = (da, db) => { const p = S.at(a + da, b + db), x = p[0], y = p[1], z = p[2], q = S.at(a - da, b - db), u = [x - q[0], y - q[1], z - q[2]], l = Math.hypot(...u) || 1; return u.map(v => v / l); }; return [...d(_e, 0), ...d(0, _e)]; }
 // Band of rings along an outline: rows [inwards, height above the surface, inward part of the normal, its upward part, material, brightness]. Two rows at one place make an edge.
 export function ring(buf, S, C, rows, seg = 4) {
-  const at = typeof C === 'function' ? C : d => outline(C, d, seg), L = rows.map(w => at(w[0])), n = L[0].length, F = [], id = []; let sg = 0;
+  if (buf.slim && seg > 2 && !(C[0]?.length > 4)) seg--; const at = typeof C === 'function' ? C : d => outline(C, d, seg), L = rows.map(w => at(w[0])), n = L[0].length, F = [], id = []; let sg = 0;
   for (let j = 0; j < n; j++) F.push(frame(S, L[0][j][0], L[0][j][1]));
   rows.forEach((w, k) => { buf.m = w[4]; buf.s = w[5] ?? 128; id.push(L[k].map((p, j) => { const H = S.at(p[0], p[1]), f = F[j], ix = f[0] * p[2] + f[3] * p[3], iy = f[1] * p[2] + f[4] * p[3], iz = f[2] * p[2] + f[5] * p[3], [x, y, z, nx, ny, nz] = H; if (!sg) { const c0 = f[1] * f[5] - f[2] * f[4], c1 = f[2] * f[3] - f[0] * f[5], c2 = f[0] * f[4] - f[1] * f[3]; sg = c0 * nx + c1 * ny + c2 * nz > 0 ? 1 : -1; } return buf.v(x + nx * w[1], y + ny * w[1], z + nz * w[1], ix * w[2] + nx * w[3], iy * w[2] + ny * w[3], iz * w[2] + nz * w[3]); })); });
   for (let k = 0; k < rows.length - 1; k++) { if (Math.abs(rows[k][0] - rows[k + 1][0]) + Math.abs(rows[k][1] - rows[k + 1][1]) < 1e-6) continue; const B = id[k + 1]; let A = id[k]; if (rows[k][4] !== rows[k + 1][4]) { buf.m = rows[k + 1][4]; buf.s = rows[k][5] ?? 128; A = A.map(q => { const j = q * 3; return buf.v(buf.P[j], buf.P[j + 1], buf.P[j + 2], buf.N[j], buf.N[j + 1], buf.N[j + 2]); }); } for (let j = 0; j < n; j++) { const i = (j + 1) % n; if (sg > 0) buf.q(A[j], A[i], B[i], B[j]); else buf.q(A[j], B[j], B[i], A[i]); } }

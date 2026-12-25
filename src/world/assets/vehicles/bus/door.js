@@ -9,12 +9,12 @@ import { wall } from './shell.js';
 // A flat chart (z, y) at a place across; s: the way it faces along x. Sheet and glass swim a little.
 export const plane = (x, s = 1, k = 0.004, q = 0) => { const H = new Float64Array(6); return { frame: () => [0, 0, 1, 0, 1, 0], at(z, y) { const a = k * Math.sin(y * 5.3 + z * 3 + q), b = k * Math.sin(z * 7.1 + y * 2.7 - q); H[0] = x; H[1] = y; H[2] = z; H[3] = s; H[4] = a; H[5] = b; return H; } }; };
 const RIM = 8, SLOT = 7, EDGE = 1;
-function leaf(D, l, kind, lod, cell, bare) {
-  const b = new Buf(lod ? 256 : 1536, lod ? 768 : 6144), s = l.side, T = DOOR.thick, [y0, y1] = D.y, [p0, p1] = D.pane, far = y => mixd(l.far[0], l.far[1], (y - y0) / (y1 - y0)), pan = y => mixd(l.g1[0], l.g1[1], (y - p0) / (p1 - p0)), turn = C => s > 0 ? C : C.map(([d, ...r]) => [-d, ...r]).reverse(), F = plane(0), N = 0.0015;
+function leaf(D, l, kind, lod, cell, bare, slim) {
+  const b = new Buf(lod ? 256 : 1536, lod ? 768 : 6144); b.slim = slim; const s = l.side, T = DOOR.thick, [y0, y1] = D.y, [p0, p1] = D.pane, far = y => mixd(l.far[0], l.far[1], (y - y0) / (y1 - y0)), pan = y => mixd(l.g1[0], l.g1[1], (y - p0) / (p1 - p0)), turn = C => s > 0 ? C : C.map(([d, ...r]) => [-d, ...r]).reverse(), F = plane(0), N = 0.0015;
   const body = turn([[l.seal, y0, 0.004], [far(y0), y0, 0.012], [far(y1), y1, kind === 'front' && s > 0 ? 0.045 : 0.010], [l.seal, y1, 0.004]]), hole = turn([[l.g0, p0, 0.006], [pan(p0), p0, 0.006], [pan(p1), p1, 0.006], [l.g0, p1, 0.006]]), loop = (C, d, n, f) => outline(C, d, n).map(p => [p[0], p[1], f]);
   if (lod === 2) { const flat = (C, m, h) => { b.use(m); flatFill(b, plane(h), [turn(C.map(p => [p[0], p[1], 0]))], 9, 9); }; flat([[l.seal, y0], [far(y0), y0], [far(Y.red), Y.red], [l.seal, Y.red]], L.red, 0); flat([[l.seal, Y.red], [far(Y.red), Y.red], [far(y1), y1], [l.seal, y1]], L.silver, 0); flat([[l.g0, p0], [pan(p0), p0], [pan(p1), p1], [l.g0, p1]], kind === 'front' ? L.farW : L.farSide, 0.004); flat([[0.001, y0 - 0.02], [l.seal, y0 - 0.02], [l.seal, y1], [0.001, y1]], L.trim, 0); return b; }
   if (lod) { const n = 1, O = loop(body, 0, n, 0), I = loop(hole, 0, n, 0); for (const [a, c, m] of [[-1, Y.red, L.red], [Y.red, 9, L.silver]]) { b.use(m); flatFill(b, F, and(sub([O], I), poly(rect(-2, 2, a, c))), 9, 9); } b.use(lod === 1 ? L.glass : L.farSide); flatFill(b, plane(-0.009), [I], 9, 9); b.use(L.trim); const q = [[0.001, y0 - 0.02], [l.seal, y0 - 0.02], [l.seal, y1], [0.001, y1]]; flatFill(b, F, [turn(q.map(p => [...p, 0]))], 9, 9);
-    if (lod === 1) { b.use(L.black); flatFill(b, plane(-T, -1), sub([O], I), 9, 9); flatFill(b, plane(-T, -1), [turn(q.map(p => [...p, 0]))], 9, 9); bar(b, l, kind, 3); } return b; }
+    if (lod === 1) { b.use(L.dark); flatFill(b, plane(-T / 2), [turn([[0.001, 0.360, 0], [far(y0), 0.360, 0], [far(y0), y0 + 0.002, 0], [0.001, y0 + 0.002, 0]])], 9, 9); b.use(L.black); flatFill(b, plane(-T, -1), sub([O], I), 9, 9); flatFill(b, plane(-T, -1), [turn(q.map(p => [...p, 0]))], 9, 9); bar(b, l, kind, 3); } return b; }
   // outer face with its slots for the guide rollers, edges, black bead round the pane
   const ys = kind === 'front' ? [[0.437, 0.487]] : [[0.436, 0.486], [2.266, 2.314]], long = kind === 'front' ? 0.255 : 0.378, cuts = ys.map(([a, c]) => loop(turn([[far(a) - long, a, 0.004], [far(a) - 0.004, a, 0.004], [far(c) - 0.004, c, 0.004], [far(c) - long, c, 0.004]]), 0, 1, SLOT)), O = loop(body, 0, 2, EDGE), I = loop(hole, 0, 2, RIM), style = { [EDGE]: [[0.0015, -N, 0.6, 0.8, -1], [0.0018, -T, 1, 0.05, L.black]], [RIM]: [[0.0014, -0.0016, 0.6, 0.8, -1], [0.0024, -0.0046, 0.2, 1, L.seal], [0.0085, -0.0052, 0, 1, L.seal], [0.0095, -0.0095, 0.95, 0.3, L.seal]], [SLOT]: [[0.0012, -0.0150, 0.9, 0.3, L.dark]] };
   for (const [a, c, m] of [[-1, Y.red, L.red], [Y.red, 9, L.silver]]) { b.use(m); dress(b, flatFill(b, F, and(sub([O], I, ...cuts), poly(rect(-2, 2, a, c))), 0.6, 0.55), style); }
@@ -23,7 +23,7 @@ function leaf(D, l, kind, lod, cell, bare) {
   // black seal: hollow rubber with a nose, a groove along it
   const sec = [[0.001, -0.032], [0.001, -0.005], [0.006, 0.0012], [0.026, 0.0020], [0.028, -0.0008], [0.031, -0.0008], [0.033, 0.0020], [l.seal - 0.002, 0.0014], [l.seal, -0.002]]; upstand(b, sec, s, [y0 - 0.026, y1 + 0.006], L.trim); { b.use(L.trim); const q = turn([[0.001, y0 - 0.026, 0], [l.seal, y0 - 0.026, 0], [l.seal, y1 + 0.006, 0], [0.001, y1 + 0.006, 0]]); flatFill(b, plane(-0.032, -1), [q], 9, 9); }
   // inner face, black; brush along the lower edge
-  b.use(L.black); dress(b, flatFill(b, plane(-T, -1, 0), sub([loop(body, 0.001, 2, 0)], loop(hole, -0.002, 1, RIM)), 9, 9), { [RIM]: [[0.0005, -0.026, 1, 0.1, L.black]] }); b.use(L.dark); box(b, -T / 2, y0 - 0.014, s * (l.seal + far(y0)) / 2, 0.012, 0.030, far(y0) - l.seal - 0.03);
+  b.use(L.black); dress(b, flatFill(b, plane(-T, -1, 0), sub([loop(body, 0.001, 2, 0)], loop(hole, -0.002, 1, RIM)), 9, 9), { [RIM]: [[0.0005, -0.026, 1, 0.1, L.black]] }); b.use(L.dark); box(b, -T / 2, (y0 + 0.361) / 2, s * (l.seal + far(y0)) / 2, 0.012, y0 - 0.359, far(y0) - l.seal - 0.03);
   bar(b, l, kind, 6); if (kind === 'rear') icons(b, l, s); notices(b, s, kind, cell, bare); return b;
 }
 // Strip of a cross section [[d, x], …] standing upright.
@@ -38,7 +38,7 @@ function icons(b, l, s) { b.use(L.sticker); const x = -0.0078, y = 2.132, c = (l
 // Notices behind the glass, read from outside; from inside one sees their backs. [picture, from, to (distance from where the leaves meet), below, above]
 const NOTICES = { front1: [['strip', 0.112, 0.390, 2.160, 2.200], ['notice', 0.1285, 0.3975, 1.687, 1.874]], 'front-1': [['zero', 0.318, 0.410, 1.175, 1.386]], rear1: [['sheet', 0.122, 0.300, 1.410, 1.600]], 'rear-1': [] };
 function notices(b, s, kind, cell, bare) { for (const [k, d0, d1, y0, y1] of bare ? [] : NOTICES[kind + s]) { const [p, q] = s > 0 ? [d1, d0] : [-d0, -d1]; b.use(L.sticker); label(b, plane(-0.0104, 1, 0), p, q, y0, y1, cell(k)); label(b, plane(-0.0112, -1, 0), q, p, y0, y1, null); } }
-export const leaves = (P, lod, cell) => { const o = []; if (lod < 3) for (const d of P.right.doors) for (const l of DOOR[d.kind].leaves) o.push(leaf(DOOR[d.kind], l, d.kind, lod, cell, P.joins && d.kind === 'rear')); return o; };
+export const leaves = (P, lod, cell) => { const o = []; if (lod < 3) for (const d of P.right.doors) for (const l of DOOR[d.kind].leaves) o.push(leaf(DOOR[d.kind], l, d.kind, lod, cell, P.joins && d.kind === 'rear', !!P.joins)); return o; };
 
 // ---------------------------------------------------------------- frames in the wall
 export function doorways(b, P, lod) { for (const d of P.right.doors) (d.kind === 'front' ? frontWay : rearWay)(b, d, lod); if (P.front && lod < 2) pillarStrip(b, lod); }

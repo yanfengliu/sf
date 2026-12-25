@@ -30,7 +30,12 @@ const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3
 // Matrix of a section whose guides stand at a (the front one) and b, both [x, y, z] on the ground.
 export function place(a, b, out = new THREE.Matrix4()) { _z.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); _x.crossVectors(UP, _z).normalize(); _y.crossVectors(_z, _x); return out.makeBasis(_x, _y, _z).setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); }
 // Matrices of all sections with the first guide at `s` metres along a line; at(s) → [x, y, z]. Sections follow one another: the front guide of each one hangs on the joint behind the one ahead, or shares its bogie.
-export function string(name, at, s) { const out = []; for (const q of FACTS[name].sections) { const l = q.guides[1] - q.guides[0], f = s - (q.gap ?? 0); out.push(place(at(f), at(f - l))); s = f - l - (q.behind ?? 0); } return out; }
+export function string(name, at, s) {
+  const out = []; let joint = null; for (const q of FACTS[name].sections) {
+    const l = q.guides[1] - q.guides[0], f = s - (q.gap ?? 0), b = at(f - l); let a = at(f), e = b; if (joint && !q.gap) { const k = l / Math.hypot(b[0] - joint[0], b[1] - joint[1], b[2] - joint[2]); a = joint; e = a.map((v, i) => v + (b[i] - v) * k); } // a joint behind the last axle swings out with the section ahead: the front guide hangs there and not on the line
+    out.push(place(a, e)); s = f - l - (q.behind ?? 0); joint = q.behind ? _x.set(0, 0, q.guides[1] + q.behind).applyMatrix4(out.at(-1)).toArray() : null;
+  } return out;
+}
 
 // Matrix of one pleat of the bellows (`fold`, z = 0 in its middle) at t = 0 … 1 between two sections that stand at M and N; f: facts.fold. The pleats lie on the smooth curve that leaves the wall of the first section (`from`) and meets that of the second (`to`) square.
 export function pleatAt(M, N, f, t, out = new THREE.Matrix4()) {

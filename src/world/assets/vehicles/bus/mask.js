@@ -3,10 +3,10 @@
 import { curve } from './mesh.js';
 import { wallX } from './plan.js';
 
-// zc: where the middle lies, k: how much the bow bulges, r: radius of the corners; g -1 for the front, +1 for the rear.
-export function bow({ Z, K, R, g }) {
+// X: half width of the vehicle at a height. zc: where the middle lies, k: how much the bow bulges, r: radius of the corners; g -1 for the front, +1 for the rear.
+export function bow({ Z, K, R, g, X = wallX }) {
   let ly = NaN, zc, k, r, xw, xt, zt, th, st, se, za;
-  function plan(y) { ly = y; zc = Z(y); k = K(y); r = R(y); xw = wallX(y); // the arc touches the bow at xt and the wall at za
+  function plan(y) { ly = y; zc = Z(y); k = K(y); r = R(y); xw = X(y); // the arc touches the bow at xt and the wall at za
     xt = xw - r * 0.8; for (let i = 0; i < 4; i++) { th = Math.atan(2 * k * xt); xt = xw - r + r * Math.sin(th); } zt = zc - g * k * xt * xt; st = xt * (1 + 2 / 3 * k * k * xt * xt); se = st + r * (Math.PI / 2 - th); za = zt - g * r * Math.cos(th); }
   // Point of the bare shape; `o` receives x, y, z.
   const bare = (s, y, o) => { if (y !== ly) plan(y); const a = Math.abs(s), q = s < 0 ? -1 : 1; let x, z; if (a < st) { x = a * (1 - 2 / 3 * k * k * a * a); z = zc - g * k * x * x; } else if (a < se) { const w = th + (a - st) / r; x = xw - r + r * Math.sin(w); z = za + g * r * Math.cos(w); } else { x = xw; z = za - g * (a - se); } o[0] = q * x; o[1] = y; o[2] = z; return o; };

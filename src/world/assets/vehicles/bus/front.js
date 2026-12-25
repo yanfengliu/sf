@@ -26,11 +26,11 @@ function scoops(b, S) { // [corners of a face; numbers from 20 on are the deep o
 }
 const FEAT = [feature(SHELF, 0.011, 0.0115), feature(SMILE, 0.009, -0.0135)];
 export const relief = FEAT => (s, y) => { let h = 0; for (const f of FEAT) { if (s < f.x0 || s > f.x1 || y < f.y0 || y > f.y1) continue; const d = side(f.P, s, y); if (d > -f.w) h += f.h * smooth(-f.w, f.w, d); } return h + 0.0006 * Math.sin(s * 7 + y * 9); };
-const LINES = f => [-1, -0.36, 0.36, 1].map(k => inset(f.P, () => k * f.w));
+const LINES = (f, slim) => (slim > 1 ? [-1, 0, 1] : [-1, -0.36, 0.36, 1]).map(k => inset(f.P, () => k * f.w));
 
 // Fill loops so that every crease has vertices on both of its sides.
 export function creased(b, S, loops, grid, F) {
-  let parts = [loops]; for (const f of F) { const cut = LINES(f), next = []; for (const P of parts) { let rest = P; for (const c of cut) { const out = bool(rest, c, 'sub'); if (out.length) next.push(out); rest = and(rest, c); if (!rest.length) break; } if (rest.length) next.push(rest); } parts = next; }
+  let parts = [loops]; for (const f of F) { const cut = LINES(f, b.slim), next = []; for (const P of parts) { let rest = P; for (const c of cut) { const out = bool(rest, c, 'sub'); if (out.length) next.push(out); rest = and(rest, c); if (!rest.length) break; } if (rest.length) next.push(rest); } parts = next; }
   const R = []; for (const P of parts) R.push(...fill(b, S, P, grid)); return R;
 }
 const GAP0 = { [G]: [[0.0006, -0.0010, 0.5, 0.86, -1], [0.0045, -0.0095, 0.7, 0.7, L.dark]], [E.SOFT]: [[0.0022, -0.0012, 0.6, 0.8, -1]] };
@@ -50,7 +50,7 @@ export function front(b, P, lod, lab) {
   const lo = lod > 0, S = mask(lo ? null : relief(FEAT)), seg = lo ? 2 : 4, O = outline(OUTER, 0.0015, seg).map(p => [p[0], p[1], 0]);
   // silver
   const R = maskLoop(1), Q = maskLoop(-1), sT = R.at(-1)[0], nT = lo ? 12 : 40, top = []; for (let i = 1; i < nT; i++) { const s = sT * (1 - 2 * i / nT); top.push([s, capBase(s), 0]); } const M = [...R, ...top, ...Q.map((p, i) => [-p[0], p[1], i ? Q[i - 1][2] : 0]).reverse()], pane = ccw(outline(corners(P.left.windows[0]), 0.004, lo ? 2 : 4).map(p => [-ofZ(p[0], p[1]), p[1], 0]));
-  const lamps = [1, -1].map(g => ccw(spline(LAMP, lo ? 1 : 2).map(p => [p[0] * g, p[1], 0]))), A = lo ? [-1.46, -1.36, -1.27, -1.18, -0.6, 0, 0.6, 1.18, 1.27, 1.36, 1.46] : [...range(-1.46, -1.16, 0.05), ...range(-1.16, 1.16, 0.2).slice(1, -1), ...range(1.16, 1.46, 0.05)], B = lo ? [0.29, 1.2, 2.0, 2.45, 2.65, 2.85] : [0.29, 0.6, ...range(0.72, 1.3, 0.12), ...range(1.3, 2.4, 0.36).slice(1), ...range(2.4, 2.86, 0.092).slice(1)], grid = plain(A, B);
+  const lamps = [1, -1].map(g => ccw(spline(LAMP, lo ? 1 : 2).map(p => [p[0] * g, p[1], 0]))), A = lod === 2 && b.slim ? [-1.46, -1.32, -1.19, 0, 1.19, 1.32, 1.46] : lo ? [-1.46, -1.36, -1.27, -1.18, -0.6, 0, 0.6, 1.18, 1.27, 1.36, 1.46] : [...range(-1.46, -1.16, b.slim ? 0.075 : 0.05), ...range(-1.16, 1.16, b.slim ? 0.29 : 0.2).slice(1, -1), ...range(1.16, 1.46, b.slim ? 0.075 : 0.05)], B = lo ? [0.29, 1.2, 2.0, 2.45, 2.65, 2.85] : [0.29, 0.6, ...range(0.72, 1.3, b.slim ? 0.18 : 0.12), ...range(1.3, 2.4, 0.36).slice(1), ...range(2.4, 2.86, 0.092).slice(1)], grid = plain(A, B);
   b.use(L.silver); const labels = lab.filter(l => l.on === 'mask'), holes = lo ? [] : labels.map(l => poly(rect(Math.min(l.a0, l.a1), Math.max(l.a0, l.a1), l.b0, l.b1))), D = lo ? null : DOOR.map(p => [p[0], p[1], p[1] < 0.62 ? 0 : G]);
   let skin = [M]; skin = sub(skin, O, pane, ...lamps, ...holes); if (!lo) skin = sub(skin, ...[1, -1].map(g => ccw(SCOOP.map(p => [p[0] * g, p[1], E.SOFT])))); if (D) skin = sub(skin, D); dress(b, creased(b, S, skin, grid, lo ? [] : FEAT), lo ? {} : GAP0);
   if (D) { b.use(L.silver); dress(b, creased(b, S, sub([ccw(DOOR.map(p => [p[0] * (1 - 0.0065 / 0.8), p[1] > 1.2 ? p[1] - 0.0065 : p[1] > 1.05 ? p[1] - 0.006 : p[1], p[1] < 0.62 ? 0 : G]))], ...holes), grid, FEAT), GAP0); }
@@ -136,5 +136,5 @@ function bumper(b, lod) {
   const piece = (g, t0, t1, n) => { const Q = path(Math.abs(t0), Math.abs(t1), n), W = Q.map(([x, z, t]) => { const y = 0.66, sI = Math.min(1.44, x < 1.10 ? x * 1.003 : 1.10 + (t - 5.0) * 0.072); bare(sI, y, foot); return { x, z, ix: foot[0] - (x > 1.2 ? 0.02 : 0), iz: foot[2] + 0.02, t }; }); const pt = (i, j) => { const w = W[i], [k, y, up] = prof[j], q = up === 1 ? mixd(k, 0.996, smooth(8.6, 9.6, w.t)) : k; return [g * mixd(w.ix, w.x, q), TOPS[up](w.t) + y, mixd(w.iz, w.z, q)]; }; b.use(L.bumper); sheet(b, W.length, prof.length, pt, { flip: g < 0 });
     for (const [i, sg] of [[0, -1], [W.length - 1, 1]]) { if (lo && i === 0) continue; b.use(i ? L.bumper : L.dark); const p = i ? W.length - 2 : 1, a = pt(i, 1), c = pt(p, 1), l = Math.hypot(a[0] - c[0], a[2] - c[2]), nx = (a[0] - c[0]) / l, nz = (a[2] - c[2]) / l, id = prof.map((_, j) => b.v(...pt(i, j), nx, 0, nz)), m = b.v(...pt(i, 0).map((v, q) => (v + pt(i, prof.length - 1)[q]) / 2), nx, 0, nz); void sg; for (let j = 0; j < id.length - 1; j++) face(b, m, id[j], id[j + 1]); } };
   if (lod === 2) { for (const g of [1, -1]) piece(g, 0, end, 5); return; } if (lo) { for (const g of [1, -1]) piece(g, 0, end, 9); return; }
-  for (const g of [1, -1]) { piece(g, 2.012, end, 13); piece(g, 0, 1.99, 2); }
+  for (const g of [1, -1]) { piece(g, 2.012, end, b.slim ? 10 : 13); piece(g, 0, 1.99, 2); }
 }
