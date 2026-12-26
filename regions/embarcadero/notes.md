@@ -18,6 +18,8 @@ What stands here: the promenade with the streetcar tracks in cobbles, platforms 
 - Heights of the decks: `data/work/piers.json`.
 - Cruise terminal on Pier 27 (`cruise.plan.js`): the folds of both roofs, eaves, the spine with its flat roofs, walls, columns, gangway, shelter, pergola, the yard's walls and the frame of the boarding bridge from the survey, to about 5 to 20 cm. The south side with panes, mullions, doors, sign and letters after a photograph of 2019 whose camera was worked out from six points (within 17 of 1,900 pixels).
 
+- The plaza before the cruise terminal (`plaza.plan.js`): lawn, paths, beds and lamps traced from the aerial photograph of 2022, the wall towards the promenade and the ledge behind it cut from the survey every five metres; which plants stand in the beds after the photograph of 2019 (flax, golden grass; the blue green cushions are a guess from their colour).
+
 ## Guessed or made by rule
 
 - The rhythm of doors and windows along the sheds, which of them stand open, vents, wall lamps, small ornament, the exact fields of solar panels.

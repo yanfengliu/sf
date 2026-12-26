@@ -3,6 +3,7 @@ import { FRONTS, KINDS, layOf } from './piers.plan.js';
 import { SHEDS, HALLS, startOf, cornersOf } from './sheds.plan.js';
 import { MISSION, P38, ANNEX, BLOCKS } from './mission.plan.js';
 import { CRUISE, at as pier27 } from './cruise.plan.js';
+import { PLAZA } from './plaza.plan.js';
 
 // The houses of the map that give way, by a point inside each.
 const OVER = { 35: [[1166, -646]], 33: [[1250, -595], [1276, -579]], 31: [[1345, -524]], 29: [], 23: [[1705, -170]], 19: [], 15: [[1884, 23]], 9: [[1917, 141]], 5: [[2031, 320]], 3: [[2108, 410]], 1: [] };
@@ -29,6 +30,6 @@ const cruise = (id, name, text, ring, over, top, r, mid, doors, what) => ({ id, 
 const terminal = [
   cruise('cruise-terminal', 'James R. Herman Cruise Terminal', 'Pier 27, opened in 2014\nPassengers of cruise ships check in on the upper floor', [[-0.4, 0], [39.1, 3.5], [39.1, 132.7], [20, 132.7], [20, 158.7], [9.2, 158.7], [9.2, 118.5], [-0.4, 118.5]], [[1629.3, -472.8]], 16, 110, [16, 87], [[29.4, 4], [5.8, 0.6]].map(q => { const [x, z] = pier27(...q); return [x, CRUISE.g, z, 186]; }), 'terminal'),
   cruise('cruise-terminal-yard', 'Pier 27', 'Boarding bridge and yard of the cruise terminal', [[9.4, 159], [38.4, 133], [42, 164], [50.8, 164], [50.8, 212.4], [34.2, 223.9], [19.2, 223.9], [9.4, 186.5]], [], 15.5, 52, [31, 178], [], 'yard'),
-  { ...cruise('cruise-terminal-fence', 'Pier 27', 'Fence of the cruise terminal', [], [], 3.4, 58, [38.7, -47], [], 'fence'), ring: undefined, walls: [[[...pier27(38.7, -103)], [...pier27(38.7, 9)]]] },
+  { id: 'cruise-plaza', name: 'Cruise Terminal Plaza', text: 'Lawn and beds before the cruise terminal, opened in 2014', at: [1588, -313], ground: CRUISE.g, r: 84, top: 10.4, face: [-0.7, 0.7], over: [], free: true, ring: PLAZA.ring, walls: [[pier27(38.7, -103), pier27(38.7, 9)]], doors: [], open: () => import('./plaza.js') },
 ];
 export default [...[35, 33, 31, 29, 23, 19, 15, 9, 5, 3, 1].map(front), ...[26, 28].map(mission), pier38, ...[24, 26].map(annex), ...['3', '1.5'].map(offices), ...[35, 33, 31, 29, 23, 19, 17, 15, 9, 1, 26, 28, 38].map(shed), ...Object.keys(HALLS).map(hall), ...terminal];

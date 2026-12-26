@@ -14,9 +14,9 @@ win('crSlit', { ...pane, cell: [5.2, 4], open: [0.2, 0.5, 0.62, 0.66], panes: [2
 win('crGang', { ...pane, cell: [2.45, 3.1], open: [0.03, 0.3, 0.97, 0.78], panes: [1, 1], bar: [0.05, 0.05], frame: '#9da2a4', depth: 0.06, lit: -0.5 });
 
 const RIB = 0xa9adaf, EVEN = 0xb3b7b8, EDGE = 0xa8acad, DARK = 0x4d5256, SOFFIT = 0x3d4144, ROOF = 0x949a98, BLUE = 0x1f62c6, STEEL = 0x1f3f78, F0 = G0 - 1.4;
-const rnd = n => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5; return s - Math.floor(s); };
+export const rnd = n => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5; return s - Math.floor(s); };
 
-class Hall {
+export class Hall {
   constructor(ctx, near) { Object.assign(this, { ctx, near }); this.H = frame(O[0], O[1], TURN); this.G = ctx.geo(); this.F = near ? ctx.geo() : null; for (const g of [this.G, this.F]) if (g) this.H(g); }
   use(col, sty = STY.crFlat, o = {}, G = this.G) { G.use(col, { sty, rough: 0.5, ...o }); return G; }
   // A wall from (v0, u0) to (v1, u1), left to right seen from outside; nu, nv: windows along and up, else metres.
@@ -82,15 +82,6 @@ class Hall {
     const s = C.sign, L = this.near ? this.F : this.G, z = -s.z; this.use(0xc2c5c6, STY.crRib); this.block(s.x[0], s.x[1], s.z, s.z + 0.3, F0, s.y); const zf = z + 0.02; void zf; this.use(BLUE, STY.crFlat, { rough: 0.4 }, L); letters(L, '27', 15.75, G0 + 2.05, z + 0.16, 1.66, { t: 0.21, d: 0.1, gap: 0.17, back: this.near });
     const R = { quad: (...q) => { for (let i = 0; i < 12; i += 3) { const p = q[i], y = q[i + 1]; q[i] = 13.86 + y; q[i + 1] = G0 + 3.72 - p; } L.quad(...q); } }; letters(R, 'PIER', 0, 0, z + 0.16, 0.6, { t: 0.2, d: 0.1, a: 0, gap: 0.2, back: this.near });
     this.use(0xd2d5d6, STY.crFlat, { rough: 0.45 }, L); letters(L, 'JAMES R. HERMAN CRUISE TERMINAL', 13.35, s.y + 0.04, z - 0.08, 0.4, { t: 0.13, d: 0.06, gap: 0.2, wide: 0.78, back: this.near });
-    // beds before it: New Zealand flax and tufts of grass
-    { const b = C.bed; this.use(0x9b9890, STY.concrete, { rough: 0.9 }); for (const [p, q, c, d] of [[b.x[0], b.x[1], b.u[0], b.u[0] + 0.3], [b.x[0], b.x[1], b.u[1] - 0.3, b.u[1]], [b.x[0], b.x[0] + 0.3, b.u[0] + 0.3, b.u[1] - 0.3], [b.x[1] - 0.3, b.x[1], b.u[0] + 0.3, b.u[1] - 0.3]]) this.block(p, q, c, d, G0 - 1.2, G0 + 0.62); this.use(0x4a3d30, STY.concrete, { rough: 1 }); this.flat(b.x[0] + 0.3, b.x[1] - 0.3, b.u[0] + 0.3, b.u[1] - 0.3, G0 + 0.5); }
-    // One plant: blades that rise, arch over and hang; a: how far out, b: how much they hang.
-    const tuft = (v, u, y, h, n, cols, wide, k, parts, far, hang) => { for (let i = 0; i < n; i++) { const a = rnd(k + i * 1.7) * 6.283, r = Math.sqrt(rnd(k + i * 2.9)), l = h * (0.72 + 0.42 * rnd(k + i * 4.1)) * (1.12 - 0.42 * r), o = h * far * (0.12 + r), c = Math.cos(a), t = Math.sin(a), w = wide * (0.7 + 0.6 * rnd(k + i * 5.3)), at = q => [v + c * (h * 0.09 + o * q ** 1.5), y + l * (1 - (1 - q) ** 1.9) - hang * l * r * q ** 3, -u + t * (h * 0.09 + o * q ** 1.5)]; L.use(cols[Math.floor(rnd(k + i * 7.7) * cols.length)], { sty: STY.crLeaf, rough: 0.6 }); let e = at(0), we = w * 0.8;
-      for (let j = 1; j <= parts; j++) { const q = j / parts, f = at(q), wf = j === parts ? 0 : w * (1 - 0.55 * q), A = [e[0] - t * we, e[1], e[2] + c * we], B = [e[0] + t * we, e[1], e[2] - c * we], C0 = [f[0] + t * wf, f[1], f[2] - c * wf], D = [f[0] - t * wf, f[1], f[2] + c * wf]; if (wf) { L.quad(...A, ...B, ...C0, ...D); L.quad(...B, ...A, ...D, ...C0); } else { L.tri(...A, ...B, ...f); L.tri(...B, ...A, ...f); } e = f; we = wf; } } };
-    const FLAX = [0x5b3a2b, 0x7a5232, 0x4d3a2a, 0x8a4c31, 0x6d6238, 0x5e4a2c, 0x9a6a44], HAY = [0x8f8a45, 0xa39a52, 0x7c7d3d, 0xb0a35e, 0x99924b], N = this.near, b = C.bed, W = 7.1, D = b.u[1] - b.u[0] - 1.2;
-    for (let k = 0; k < 24; k += N ? 1 : 2) tuft(b.x[0] + 0.6 + W * ((k % 8) + 0.5 * (k >> 3 & 1) + rnd(k) * 0.5) / 8, b.u[0] + 0.7 + D * ((k >> 3) + rnd(k + 40) * 0.5) / 2.4, G0 + 0.45, 1.75 + rnd(k + 9) * 0.45, N ? 46 : 12, FLAX, N ? 0.04 : 0.11, k * 13.1, N ? 4 : 2, 0.78, 0.75);
-    if (N) for (let k = 0; k < 6; k++) { const v = 3 + k * 1.6 + rnd(k) * 0.8, u = -14 + rnd(k + 5) * 1.6, h = G0 + 2.9 + rnd(k + 8) * 0.8; this.use(0x3f2c22, STY.crLeaf, { rough: 0.7 }, L); L.tube(v, G0 + 0.5, -u, v + 0.25 * rnd(k + 3), h, -u + 0.2, 0.018, 0.012, 4); for (let j = 0; j < 7; j++) { const q = h - 0.12 - j * 0.11, a = j * 2.4; L.tube(v + 0.2 * rnd(k + 3), q, -u + 0.17, v + 0.2 * rnd(k + 3) + 0.12 * Math.cos(a), q + 0.09, -u + 0.17 + 0.12 * Math.sin(a), 0.014, 0.006, 3); } } // stalks with seeds
-    const g = C.grass; for (let k = 0; k < (N ? 34 : 17); k++) tuft(g.x[0] + 0.5 + (g.x[1] - g.x[0] - 1) * ((k % 17) + rnd(k + 70) * 0.6) / 17, g.u[0] + 0.7 + (k >= 17 ? 1.5 : 0) + rnd(k + 90) * 0.5, G0 + 0.02, 0.92 + rnd(k + 33) * 0.28, N ? 90 : 12, HAY, N ? 0.011 : 0.07, 300 + k * 17.7, N ? 3 : 2, 0.95, 0.7);
   }
 
   gangway() {
@@ -133,4 +124,3 @@ export function terminal(ctx, near) {
 export function yard(ctx, near) {
   const h = new Hall(ctx, near); if (near) h.W = ctx.thin(); h.yard(); h.bridge(); ctx.put('yard', h.G); if (near) { ctx.put('yardfine', h.F, { feature: 0.1 }); ctx.wires('braces', h.W, { round: true }); } for (const u of [140, 160, 180]) ctx.glow(h.world(36.4, 8.7, u), { cd: 200, reach: 12 });
 }
-export function fence(ctx, near) { const h = new Hall(ctx, near); h.fence(); ctx.put('fence', h.G); if (near) ctx.put('posts', h.F, { feature: 0.08 }); }
