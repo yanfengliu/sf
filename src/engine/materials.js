@@ -38,7 +38,7 @@ void writeG(vec3 albedo, vec3 n, float rough, float metal, float flag, float aux
   vec2 dn = rough < 0.25 ? vec2(ign(gl_FragCoord.xy, uFrameNo), ign(gl_FragCoord.yx + 37.0, uFrameNo)) : vec2(0.5); // mirrors show the steps of a stored direction: spread them over time
   uvec3 a = uvec3(sqrt(clamp(albedo, 0.0, 1.0)) * 255.0 + 0.5); uvec2 e = uvec2(clamp(octEnc(n) * 0.5 + 0.5, 0.0, 1.0) * 4095.0 + dn); bool leaf = flag == 1.0;
   oG = uvec4(a.r | a.g << 8 | a.b << 16 | uint(flag + 0.5) << 24, e.x | e.y << 12 | uint(clamp(ao, 0.0, 1.0) * 255.0 + 0.5) << 24, packHalf2x16(v),
-    uint(clamp(rough, 0.0, 1.0) * 255.0 + 0.5) | uint(leaf ? clamp(metal, 0.0, 63.98) * 64.0 : clamp(metal, 0.0, 1.0) * 4095.0 + 0.5) << 8 | uint(sqrt(clamp(aux, 0.0, 64.0) / 64.0) * 4095.0 + 0.5) << 20);
+    uint(clamp(rough, 0.0, 1.0) * 255.0 + 0.5) | uint(leaf ? clamp(metal, 0.0, 63.98) * 64.0 : clamp(metal, 0.0, 1.0) * 4095.0 + 0.5) << 8 | uint(sqrt(clamp(aux, 0.0, 64.0) / 64.0) * 4095.0 + (flag == 0.0 && aux < 0.05 ? ign(gl_FragCoord.xy + 11.0, uFrameNo) : 0.5)) << 20); // the steps of a faint glow, spread over time as well
 #endif
 }
 // Skin, hair and eyes need more than two numbers: 24 bits of their own in place of metal and aux.

@@ -2,6 +2,7 @@
 import { FRONTS, KINDS, layOf } from './piers.plan.js';
 import { SHEDS, HALLS, startOf, cornersOf } from './sheds.plan.js';
 import { MISSION, P38, ANNEX, BLOCKS } from './mission.plan.js';
+import { CRUISE, at as pier27 } from './cruise.plan.js';
 
 // The houses of the map that give way, by a point inside each.
 const OVER = { 35: [[1166, -646]], 33: [[1250, -595], [1276, -579]], 31: [[1345, -524]], 29: [], 23: [[1705, -170]], 19: [], 15: [[1884, 23]], 9: [[1917, 141]], 5: [[2031, 320]], 3: [[2108, 410]], 1: [] };
@@ -23,4 +24,11 @@ const mission = no => { const p = MISSION[no], L = layOf(p); return made(`pier-$
 const annex = no => { const p = ANNEX[no], L = layOf(p), P = [[0, p.v[0]], [L.l, p.v[1]], ...(p.ring ? p.ring.slice(1) : [[L.l, -p.deep], [0, -p.deep]])]; return made(`pier-${no}-annex`, p.name, p, P.map(q => L.at(...q)), 10.5, L.out, L.at(L.l / 2, 4), 'annex', no); };
 const pier38 = made('pier-38', 'Pier 38', P38, [[2796.4, 2061.6], [2793.7, 2093.3], [2794.2, 2103.3], [2798.3, 2157.6], [2809.5, 2156.9], [2806.1, 2108.7], [2807.6, 2094], [2809.4, 2062.3]], 22.5, layOf(P38.pavilion).out, layOf(P38.pavilion).at(7.4, 2.4), 'deco');
 const offices = no => made(no === '3' ? 'pier-3-offices' : 'pier-1-half-offices', BLOCKS[no].name, BLOCKS[no], BLOCKS[no].ring, 14.5, [0.65, -0.76], null, 'offices', no);
-export default [...[35, 33, 31, 29, 23, 19, 15, 9, 5, 3, 1].map(front), ...[26, 28].map(mission), pier38, ...[24, 26].map(annex), ...['3', '1.5'].map(offices), ...[35, 33, 31, 29, 23, 19, 17, 15, 9, 1, 26, 28, 38].map(shed), ...Object.keys(HALLS).map(hall)];
+// The cruise terminal on Pier 27 and the yard with the boarding bridge behind it: cruise.plan.js, cruise.js.
+const cruise = (id, name, text, ring, over, top, r, mid, doors, what) => ({ id, name, text, at: pier27(...mid), ground: CRUISE.g, r, top, face: [-0.11, 0.994], over, ...(over.length ? {} : { free: true }), ring: ring.map(q => pier27(...q)), doors, open: async () => { const m = await import('./cruise.js'); return { default: (ctx, near) => m[what](ctx, near) }; } });
+const terminal = [
+  cruise('cruise-terminal', 'James R. Herman Cruise Terminal', 'Pier 27, opened in 2014\nPassengers of cruise ships check in on the upper floor', [[-0.4, 0], [39.1, 3.5], [39.1, 132.7], [20, 132.7], [20, 158.7], [9.2, 158.7], [9.2, 118.5], [-0.4, 118.5]], [[1629.3, -472.8]], 16, 110, [16, 87], [[29.4, 4], [5.8, 0.6]].map(q => { const [x, z] = pier27(...q); return [x, CRUISE.g, z, 186]; }), 'terminal'),
+  cruise('cruise-terminal-yard', 'Pier 27', 'Boarding bridge and yard of the cruise terminal', [[9.4, 159], [38.4, 133], [42, 164], [50.8, 164], [50.8, 212.4], [34.2, 223.9], [19.2, 223.9], [9.4, 186.5]], [], 15.5, 52, [31, 178], [], 'yard'),
+  { ...cruise('cruise-terminal-fence', 'Pier 27', 'Fence of the cruise terminal', [], [], 3.4, 58, [38.7, -47], [], 'fence'), ring: undefined, walls: [[[...pier27(38.7, -103)], [...pier27(38.7, 9)]]] },
+];
+export default [...[35, 33, 31, 29, 23, 19, 15, 9, 5, 3, 1].map(front), ...[26, 28].map(mission), pier38, ...[24, 26].map(annex), ...['3', '1.5'].map(offices), ...[35, 33, 31, 29, 23, 19, 17, 15, 9, 1, 26, 28, 38].map(shed), ...Object.keys(HALLS).map(hall), ...terminal];
