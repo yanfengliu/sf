@@ -1,0 +1,59 @@
+import { ribbonOf } from './valley.plan.js';
+import { at, ponds, ring, zen } from './tea-garden.plan.js';
+
+// Paths, courts, beds and the basins of the ponds of the Japanese Tea Garden. Shores, stairs and heights: laser scan of 2023; paths: the open map, moved by up to 1.5 m to where the scan has them; stones: photographs (notes.md).
+const strip = (line, wide) => ring(ribbonOf(line, wide)), H = L => L.map(([u, v, y]) => [...at(u, v), y]), frame = (u, v, a) => { const c = Math.cos(a), s = Math.sin(a); return (x, z, y) => [...at(u + x * c + z * s, v - x * s + z * c), ...(y === undefined ? [] : [y])]; };
+const TAR = { stone: 'asphalt', colour: '#545250' }, SANDY = { stone: 'gravel', colour: '#857a6b' }, MUD = { stone: 'soil', colour: '#4a4133' }, BED = { stone: 'mulch', colour: '#58483a' }, MOSS = { stone: 'lawn' }, bank = { stone: 'soil', colour: '#57493a' };
+const GRANITE = { stone: 'granite', colour: '#a39f96', other: '#99958c', share: 0.4, vary: 0.2, size: [0.75, 1.5], joint: 0.008, grout: '#7a766d', bond: 'running' };
+const gate = frame(88.65, -4.06, Math.PI / 4), south = frame(65.7, 53.1, Math.PI / 4), pag = frame(14.02, 9.52, 1.2078), square = (f, a, b, c, d) => [f(a, c), f(a, d), f(b, d), f(b, c)];
+
+const LOW = [ // the lower garden: asphalt, [line, width]
+  [[[87.0, -4.6], [84.0, -6.0], [80.8, -7.6], [73.9, -11.2], [63.9, -13.4], [57.6, -11.6]], 2.4], [[[84.2, -10.4], [86.4, -15.3], [90, -25.4], [93.7, -33.7]], 2.2], [[[93.7, -33.7], [85.1, -34.5], [76.3, -34.4], [74.1, -29.8], [69.6, -28.2], [66.4, -31.6]], 2.1],
+  [[[57.6, -11.6], [64.6, -4.6], [63.6, -1.9], [63.15, 0.6]], 1.8], [[[63.6, -1.9], [67, 2.3], [71.6, 2.9], [74.5, 2.2], [77.2, 0.3], [76.6, -2.6], [80.8, -7.4]], 1.7], [[[57.6, -11.8], [55.5, -19.2], [55.5, -25.9], [59.2, -28.9], [63.3, -32.2]], 2],
+  [[[41.4, -12.6], [43.2, -14.8], [48.1, -17.1], [55.5, -19.2]], 2.1], [[[31.4, -8.5], [38.6, -4.4], [41.4, -2.4], [43.0, 0.4], [43.6, 3.2], [43.6, 5.6], [42.9, 8.1], [40.3, 12.0], [38.4, 16.4], [37.5, 18.2], [38.4, 20.4], [40.6, 24.4], [41.3, 25.6]], 2],
+  [[[43.4, 8.6], [44.2, 8.6]], 1.7], [[[48.2, 8.7], [49.2, 8.6]], 1.7], [[[29.8, -24.2], [30.0, -20.3], [30.8, -15.2], [31.4, -8.5]], 1.9], [[[53.2, -37.1], [49.2, -34.5], [41.6, -33.7], [38.1, -32.5], [32.9, -32.2], [29.9, -28.4], [29.8, -24.2]], 1.9],
+  [[[61.5, 6.6], [58.6, 7.0], [52.0, 7.3], [49.2, 7.8], [48.9, 10.6], [50.2, 14.6], [52.4, 20.8], [56.4, 25.0], [61.9, 30.2], [62.4, 33.6], [60.5, 37.0], [59.8, 42.6], [57.8, 45.4], [55.6, 48.7], [51.9, 48.4], [47.1, 46.0], [42.6, 43.0], [39.0, 41.7], [35.2, 41.6], [31.1, 42.4], [25.3, 44.6]], 2], [[[25.3, 44.6], [26.6, 41.6], [27.6, 39.2]], 1.9], [[[55.6, 48.7], [60, 50.6], [64.9, 53.0]], 2.4],
+];
+const HIGH = [ // the terrace round the pagoda: fine sandy gravel
+  [[[29.4, 1.9], [27.6, 4.4], [26.9, 7.4], [24.9, 13.6], [22.6, 18.8], [22.75, 25.4], [21.3, 29.3], [20.2, 33], [19.2, 38], [18.4, 42], [21.2, 45.0], [25.3, 44.6]], 2], [[[24.9, 13.6], [28.2, 15.1], [32.5, 16.7]], 1.8], [[[26.9, 6.6], [18.3, 2.0], [13.2, 0.4], [10.3, -1.4], [7.9, -6], [3.4, -9], [0.4, -15]], 1.9], [[[22.6, 19.6], [12.7, 18.8], [-1.6, 11.4]], 1.8],
+  [[[3.4, -9], [0.4, -3.0], [0.5, 6.8], [-1.6, 11.4], [-3.3, 15.1], [-7.3, 18.0], [-13.8, 16.7], [-16.9, 10.7], [-12.4, 0.9], [-5.7, -8.9], [0.4, -15.0], [2.6, -21.8], [10.9, -29.4], [19.9, -34.7], [30.3, -41.4], [34.4, -42.2], [40.9, -41.0], [42.3, -38.3], [41.6, -33.7]], 1.9], [[[10.3, -1.4], [17.8, -6.7], [24.0, -8.9], [31.4, -8.5]], 1.9],
+];
+const RAKED = { stone: 'concrete', colour: '#9b988f', other: '#938f86', share: 0.5, vary: 0.25, size: [0.113, 30], joint: 0.03, grout: '#6f6c64', bond: 'stack', turn: 92 };
+
+// A bank along part of a shore: from the land as it is down to the water within `wide` metres; it narrows to nothing at both ends.
+const bankAt = (name, from, to, level, wide = 0.95) => {
+  const P = ponds[name], n = P.length, s = Math.sign(P.reduce((a, p, i) => a + p[0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * p[1], 0)), I = Array.from({ length: to - from + 1 }, (_, i) => (from + i) % n);
+  const off = (i, d) => { const a = P[(i + n - 1) % n], b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [P[i][0] + s * d * (b[1] - a[1]) / l, P[i][1] - s * d * (b[0] - a[0]) / l]; }, out = I.map((i, k) => off(i, k && k < I.length - 1 ? wide : 0.06));
+  return { name: 'Tea Garden, bank', pave: BED, ring: ring([...out, ...I.slice().reverse().map(i => off(i, -0.2))]), y: level + 0.1, melt: { line: ring(out), wide: wide * 0.95 } };
+};
+
+export const teaGarden = {
+  areas: [
+    { name: 'Tea Garden, beds between bridge and pond', pave: BED, ring: ring([[44.9, 8.4], [48, 9.2], [48.2, 11], [49.6, 15.6], [49.4, 19.6], [48.2, 18.6], [47.4, 13.6], [46.8, 10], [44.9, 9.2]]) }, bankAt('MAIN', 28, 38, 74.8), bankAt('UPPER', 3, 9, 75.3), bankAt('TEA', 4, 12, 75.9),
+    { name: 'Tea Garden, hillside', pave: BED, ring: ring([[41.0, 7.4], [38.2, 11.4], [35.6, 15.0], [33.4, 15.4], [33.0, 19.6], [32.6, 23.4], [29.4, 26.6], [25.2, 29.6], [22.4, 33.4], [21.8, 38.6], [25.4, 39.4], [26.4, 35.8], [28.2, 32.0], [31.2, 28.4], [31.6, 26.2], [35.2, 26.6], [40.2, 25.6], [39.4, 24.0], [37.2, 20.6], [36.4, 18.6], [37.4, 16.0], [39.4, 11.6], [42.0, 8.0]]) },
+    { name: 'Tea Garden, beds in the south-west', pave: BED, ring: ring([[20.6, 27], [28, 27.4], [22.4, 33.4], [21.8, 40], [20.4, 40], [21.4, 33.6]]) },
+    { name: 'Tea Garden, beds round the bridge', pave: BED, ring: ring([[45.0, -2.4], [47, -8.2], [56.4, -8.6], [62.6, -3.6], [62.2, 0.4], [58, 0.2], [54, -1.4], [50, -1.9]]) }, { name: 'Tea Garden, beds east of the bridge', pave: BED, ring: ring([[65.4, -2.4], [66, -5.4], [68.6, -8.9], [75, -6], [75.6, -2.8], [75.4, 0], [71.4, 1.7], [67.6, 1.2]]) },
+    { name: 'Tea Garden, beds at the drive', pave: BED, ring: ring([[51.4, 12.4], [54, 20.4], [58, 24.6], [63.6, 29.4], [64.2, 34], [62.2, 38], [61.2, 43.4], [59.4, 46.4], [62, 49.4], [69.6, 46.4], [79, 33], [86.6, 21], [89.6, 12], [84, 9], [74, 6.4], [64, 8.4], [54, 9.2]]) },
+    ...LOW.map(([l, w]) => ({ name: 'Tea Garden, path', pave: TAR, ring: strip(l, w) })), { name: 'Tea Garden, terrace', pave: SANDY, ring: ring([[25.6, 5.2], [29.6, 1.6], [31.6, 6], [33.2, 11.6], [33.4, 17], [29.6, 18.6], [27.6, 21], [23.9, 25.2], [21.4, 27], [18.4, 23.4], [18.6, 19.2], [21, 18.8]]) }, ...HIGH.map(([l, w]) => ({ name: 'Tea Garden, gravel path', pave: SANDY, ring: strip(l, w) })),
+    { name: 'Tea Garden, court behind the gate', pave: { ...GRANITE, stone: 'concrete', colour: '#66635e', other: '#615e59', size: [1.2, 1.2] }, ring: ring([[76.4, -9.6], [77.4, -13.2], [81, -15], [86, -14.6], [87.6, -10.4], [89.4, -7.2], [86.2, -4.0], [83.4, -4.4], [79.2, -6.4]]) },
+    { name: 'Tea Garden, bed in the court', pave: BED, edge: { stone: 'granite', colour: '#8f8a80' }, ring: ring(Array.from({ length: 14 }, (_, i) => [83.2 + 1.45 * Math.cos(i * 0.4488), -8.6 + 1.2 * Math.sin(i * 0.4488)])) },
+    { name: 'Tea Garden, terrace at the shop', pave: { stone: 'brick', colour: '#94705f', other: '#8a6656', share: 0.5, vary: 0.35, size: [0.1, 0.2], joint: 0.006, grout: '#8b8278', bond: 'herringbone' }, ring: ring([[48, -40], [61, -43.4], [63.4, -37.6], [63.6, -31.6], [58.4, -31.4], [53.6, -36], [49.4, -35.6]]) },
+    // the main gate: granite under it, three broad steps to the drive
+    { name: 'Tea Garden, main gate', pave: GRANITE, edge: { stone: 'granite', colour: '#a39f96' }, ring: square(gate, -3.4, 3.8, -3.3, 4.1), y: [gate(-3.4, -3.3, 75.96), gate(3.8, -3.3, 75.96), gate(3.8, 4.1, 75.93), gate(-3.4, 4.1, 75.93)] },
+    // the south gate and the little stone bridge before it
+    { name: 'Tea Garden, south gate', pave: GRANITE, edge: { stone: 'granite', colour: '#a39f96' }, ring: square(south, -2.55, 2.55, -3, 4.5), y: [south(-2.5, -3, 75.05), south(2.5, -3, 75.05), south(-2.5, 4.5, 75.04), south(2.5, 4.5, 75.04)] },
+    { name: 'Tea Garden, beds at the south gate', pave: BED, ring: [south(-7, 1.4), south(-7, 4.6), south(-1.7, 4.4), south(-1.35, 3.2), south(-1.75, 2), south(-2.6, 1.4)] }, { name: 'Tea Garden, beds at the south gate', pave: BED, ring: [south(2.65, 1.4), south(1.95, 3), south(2.1, 4.4), south(7, 4.6), south(7, 1.4)] },
+    ...[-1, 1].map(s => ({ name: 'Tea Garden, dry stream at the south gate', pave: { stone: 'gravel', colour: '#7d776c' }, edge: bank, ring: [south(s * 2.7, 4.6), south(s * 2.7, 7.6), south(s * 4.4, 7.4), south(s * 5.6, 6.2), south(s * 4.6, 4.8)], y: 74.42 })),
+    { name: 'Tea Garden, bridge at the south gate', pave: { stone: 'concrete', colour: '#a29a8a', size: 0 }, edge: { stone: 'concrete', colour: '#a29a8a' }, ring: square(south, -2.62, 2.62, 4.4, 8.2), y: [[4.4, 75.04], [5.2, 75.15], [6.2, 75.21], [7, 75.11], [7.6, 74.99], [8.2, 74.87]].flatMap(([z, y]) => [south(-2.6, z, y), south(2.6, z, y)]) }, { name: 'Tea Garden, way to the south gate', pave: { stone: 'concrete', colour: '#99938a', size: [1.5, 1.5] }, ring: [south(-2.7, 8.2), south(-3.6, 12.6), south(3, 12.6), south(2.7, 8.2)] },
+    // the pagoda: white gravel inside its fence, dark pebbles in a kerb of stone, slabs to the door
+    { name: 'Tea Garden, pagoda, gravel', pave: { stone: 'gravel', colour: '#b9b4a8' }, ring: ring([[10.7, 1.3], [25.1, 6.6], [20.3, 18.2], [6.3, 13.3]]) }, { name: 'Tea Garden, pagoda, kerb', pave: { stone: 'granite', colour: '#a5a198', size: 0 }, ring: square(pag, -3.05, 3.05, -3.05, 3.05) }, { name: 'Tea Garden, pagoda, pebbles', pave: { stone: 'gravel', colour: '#56544f' }, ring: square(pag, -2.85, 2.85, -2.85, 2.85) }, { name: 'Tea Garden, pagoda, slabs', pave: { ...GRANITE, size: [0.6, 1.2], turn: 110.8 }, ring: square(pag, -0.6, 0.6, 2.2, 10.2) },
+    // the dry garden: moss round gravel raked in straight lines
+    { name: 'Tea Garden, dry garden, moss', pave: MOSS, ring: ring([[8, 53.6], [8, 46.0], [11, 42.6], [16.4, 41.8], [21.4, 46.2], [25.6, 45.8], [28, 48], [28.2, 53.6]]) }, { name: 'Tea Garden, dry garden, gravel', pave: RAKED, ring: ring([[9.6, 51.6], [10.2, 47.4], [12.6, 45.2], [16.6, 44.0], [20.0, 46.4], [24.4, 46.8], [26.2, 48.6], [26.0, 51.0], [18, 51.4]]), y: [[9.6, 51.6], [12.6, 45.2], [20, 46.4], [26.2, 48.6], [26, 51]].map(p => [...at(...p), zen.mid - 0.02]) },
+    // the basins of the ponds, the islands in them, the tongue of land with the path to the stepping stones
+    ...[['MAIN', 74.25], ['SOUTH', 74.3], ['UPPER', 74.75], ['TEA', 75.2]].map(([k, y]) => ({ name: `Tea Garden, pond ${k.toLowerCase()}`, pave: MUD, edge: bank, clip: true, ring: ring(ponds[k]), y })),
+    { name: 'Tea Garden, tongue in the pond', pave: MOSS, edge: bank, clip: true, ring: ring(ponds.TONGUE), y: H([[31.2, 34.2, 74.98], [34.4, 31.0, 75.06], [40.6, 28.7, 75.12], [44, 27.8, 75.12], [45.2, 33.8, 75.06], [38.4, 34.6, 75.03]]) }, ...[['ISLE', 75.24], ['MISL', 75.1], ['ROCKS', 75.0], ['UISLE', 75.45], ['TISLE', 75.98]].map(([k, y]) => ({ name: 'Tea Garden, island', pave: MOSS, edge: bank, clip: true, ring: ring(ponds[k]), y })),
+    { name: 'Tea Garden, path on the tongue', pave: TAR, edge: bank, clip: true, ring: strip([[41.9, 27.9], [42.5, 30.2], [41.4, 32.2], [37.4, 32.7], [34.4, 33.0], [32.3, 34.0]], 1.7), y: H([[31.6, 34.2, 75.0], [34.4, 33, 75.08], [38, 32.6, 75.09], [42.4, 30.2, 75.15], [41.9, 27.6, 75.16], [36, 33.6, 75.07]]) },
+  ],
+  walls: [], steps: [{ line: [at(35.43, 17.76), at(32.44, 16.62)], wide: 1.6, foot: 75.3, head: 78.3, n: 15, stone: 'granite', colour: '#8f8a7e' }, { line: [gate(0.2, 5.7), gate(0.2, 4.1)], wide: 7.2, foot: 75.3, head: 75.93, n: 3, stone: 'granite', colour: '#a5a198' }],
+  drop: [{ ring: ring([[86.6, -1.8], [80, 12], [66, 36], [59.6, 53], [49.7, 54.4], [21, 56.6], [4, 56], [-20, 22], [-28, 4], [-23, -22], [2, -40], [36, -46], [52, -44], [64, -44], [78, -36], [95, -35], [90.6, -13]]), what: ['paths'] }, { ring: ring([[36.4, 16.2], [35.4, 19.4], [28.6, 17.2], [29.6, 14]]), what: ['steps', 'paths'] }],
+};

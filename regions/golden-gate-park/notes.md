@@ -40,3 +40,20 @@ The places from which the photographs of 2012, 2014, 2018, 2019 and 2023 were ta
 **For the film.** The front from the drive in the morning, when the sun runs along the sheets; around the corner to the side entrance at magnolia time; the tower from the fountains in the evening with its lit floors.
 
 **Tools.** `coarse.js` makes the far version of a richly modelled house: corners closer together than a cell fall onto the most important one, colours and directions stay. The Castro Theatre and the basilica of Mission Dolores use it.
+
+## Japanese Tea Garden
+
+**Files.** `japan.js` tools for Japanese timber building: curved roofs with skin, soffit, two rows of rafters, hips and ridges, brackets, lattices, cusped windows, railings with onion posts; `tea-pagoda.js`, `tea-temple-gate.js`, `tea-gates.js` (main gate, south gate, ticket booths), `tea-bridges.js` (Drum Bridge, long footbridge, stone slabs), `tea-house.js` (tea house, garden shop, shelter); `tea-garden.js` pines, clipped shrubs, rocks, lanterns, stepping stones, Buddha, dry garden, fences; `tea-garden.plan.js` where each of them stands; `tea-garden.ground.js` paths, courts, basins, banks, islands, steps; trees in `trees.js`.
+
+**Axes.** u = x + 4470, v = z - 3500 for the garden; every building has its own frame (constants `PLACE`, `MAIN`, `SOUTH`, `DRUM`, `FOOT`, `HOUSE`, `SHOP`).
+
+**Measured** in the laser scan of 2023 (USGS, public domain): place, turn, eaves and ridges of pagoda (top 94.9), temple gate, both gates, tea house, shop and shelter; the arch of the Drum Bridge; deck and piers of the footbridge; shores, islands, tongue and water levels of the ponds; terrace, stairs and floors; height and place of trees, pines and rocks where the scan shows them. Paths come from the open map, moved by up to 1.5 m to where the scan has them.
+
+**Counted and traced** (bays, brackets, rafters, doors, lattices, rails, steps, stepping stones) after photographs from Wikimedia Commons. Those with many fixed points were solved for their camera (rest errors 3 to 9 pixels) and our pictures laid beside them:
+- Tobias Kleinlercher 2016 (CC BY-SA 3.0): temple gate TK1 to TK3 and TK6, main gate TK1 and TK2, Drum Bridge TK3 and TK4, tea house TK6, footbridge TK17; Daderot, 5 November 2013 (CC0): DSC00154 Buddha, 157, 163, 164 stepping stones, 166, 251 dry garden, 260 tea house; Dennis G. Jarvis, 7 August 2011 (CC BY-SA 2.0): pagoda; Elisa.rolle 2008 (CC BY-SA 3.0) and Jrozwado (CC BY-SA 4.0): pagoda; BrokenSphere, 8 November 2009 (CC BY-SA 3.0): both gates; Dyer9380, 2009 (CC0) and kevinmcgill (CC BY-SA 2.0): main gate; Leonard G., 2005 (CC SA 1.0): Drum Bridge; Selena N., 2008 (CC BY 2.0): temple gate; Yelderberry, 24 November 2026 (CC BY-SA 4.0): the present colours. All titles and links: `data/raw/photos/landmarks/tea-garden/credits.json`.
+
+**Chosen freely.** Which plant stands where between the shores is drawn by lot, as dense as the photographs show; the board fence along the drive; the walls of the shop; details of the two booths; the places of some lanterns; the right half of the stone bridge at the south gate mirrored from the left; the three carved boards over the south gate (waves and clouds of our own); the stones and mounds of the dry garden, laid after one photograph; the stones of paths and terrace. The character board on the main gate is left without a readable name. Light by night: no free photograph shows any; warm lamps under the eaves of pagoda and temple gate, in the tea house and under the main gate's balcony are ours.
+
+**Weak.** Close up (under 3 m) the leaves of the clipped shrubs are single small triangles. Pines stand on simple curved trunks. In the real garden more ferns, irises and moss cover the banks. The rooms of tea house and shop are dark. Until the lead's ponds follow the new shores (wish), the open map's basin with its concrete rim stands in the great pond, and the narrow waters at the stepping stones, the Drum Bridge and the tea house lie dry.
+
+**For the film.** Over the pond to the pagoda in the morning; from the slabs towards the Drum Bridge; the stepping stones; pagoda and temple gate mirrored in the pond at night.
