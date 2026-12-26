@@ -14,8 +14,8 @@ State of 26 December 2026. The expert's list and what was done about it is in [s
 ## People and traffic
 
 - Residents, their names and days are invented; the panel names street and neighborhood, never a house number. There are two kinds of day, a Tuesday and a Saturday in June.
-- Crowds at open sights are too large on Saturday noons; the evenings on Market Street and in the Mission are quieter than real ones.
-- Cars: the counted streets carry 58 % of the counts of 2008 to 2019. What is missing are trips inside the city. Around Hyde and Lombard one car in twelve gets stuck in a queue and is taken away when nobody looks; at a few crossings queues stand for a minute or two while you watch.
+- Yerba Buena Gardens, Alamo Square and the lookout on Twin Peaks hold a believable number of people since 26 December; other open sights were not counted and may be too full on Saturday noons. The evenings on Market Street and in the Mission are quieter than real ones.
+- Cars: the counted streets carry 58 % of the counts of 2008 to 2019. What is missing are trips inside the city. Around Hyde and Lombard about one car in fourteen gets stuck in a queue and is taken away when nobody looks; at a few crossings queues stand for a minute or two while you watch.
 - Two thirds of all trips are walked and Muni has a quarter too many riders. Nobody carries crates, pushes hand trucks or leans on a wall yet.
 - 162 buildings added on 26 December have no shops on record and no residents yet.
 - Three parked cars stand in parklets: (-4089.8, 6838.7), (-410.5, 4432.5), (1193.8, 456.9).
