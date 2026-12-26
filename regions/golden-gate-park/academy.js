@@ -14,7 +14,7 @@ plain('caPanel', 'concrete', { joint: [RIB / 2, 3.35, 0.02, 0.34], weather: [0.1
 plain('caCell', 'brick', { joint: [RIB / 7, RIB / 7, 0.016, 0.26], weather: [0.03, 0, 0.04, 0] });
 plain('caRibs', 'stone', { joint: [RIB, 0, 0.09, 0.7], weather: [0.03, 0, 0.03, 0] }); // the ribs under the glass, from far away
 plain('caWave', 'stone', { joint: [1.25, 0.62, 0.11, 0.85], weather: [0.03, 0, 0.03, 0] }); // the ceiling of the hall: rows of white panels with dark gaps
-win('caHall', { cell: [RIB * 2, 10.3], open: [0, 0, 1, 1], depth: 0.02, panes: [1, 4], bar: [0.05, 0.018], glass: '#12181a', shine: 0.1, frame: '#5c6160', blinds: 0, lit: 3.35, tilt: 0.004, rough: 0.05, kind: 'metal', weather: [0, 0, 0, 0] });
+win('caHall', { cell: [RIB * 2, 10.3], open: [0, 0, 1, 1], depth: 0.02, panes: [1, 4], bar: [0.05, 0.018], glass: '#12181a', shine: 0.1, frame: '#5c6160', blinds: 0, lit: 3.13, tilt: 0.004, rough: 0.05, kind: 'metal', weather: [0, 0, 0, 0] });
 win('caOffice', { cell: [RIB * 2, 3.4], open: [0.02, 0.16, 0.98, 0.98], depth: 0.1, panes: [2, 1], bar: [0.04, 0.05], glass: '#1c2528', shine: 0.25, frame: '#6a6f6d', blinds: 0.55, lit: 0.3, tilt: 0.006, rough: 0.06, kind: 'metal', weather: [0.05, 0.08, 0.04, 0] });
 
 const { PI, abs, cos, max, min, round, sin } = Math, STEEL = 0x6f7473, POST = 0x9aa09f, LIME = 0x98907e, CAST = 0x85817a, WT = 87, RED = 0x8e1f22, ORANGE = 0x9c281c, DARK = 0x1a1c1c;
@@ -149,5 +149,5 @@ export default (ctx, near) => {
   const H = ctx.geo(); F(H); entrance(E, H, near); banners(G, near); pylon(G); furniture(E, wire, near); if (near) signs(ctx, F, near);
   roof(ctx, near, F, wire); ctx.put('walls', G, {}); ctx.put('canopy', E, {}); ctx.put('solar cells', S, {}); ctx.put('glass of the canopy', C, { shadow: false }); ctx.put('hall', H, near ? { feature: 0.5 } : {}); ctx.wires('rails and rods', W, {});
   // after dark: the bells along the walk, lamps under the canopy, the hall behind its glass
-  const at = (x, y, z) => { const [a, b] = F.w(x, z); return [a, y, b]; }; for (const [x, z] of LAMPS) for (const s of [-1, 1]) { ctx.glow(at(x + s * 0.42, 79.9, z), { cd: 60, tone: 0, reach: 9, seen: 0.12 }); ctx.flood(at(x + s * 0.42, 79.95, z), at(x + s * 0.3, 75, z), { cd: 420, tone: 0, wide: 74, reach: 11 }); } for (const x of [-7.3, 0, 7.3]) ctx.flood(at(x, 81.5, 46.6), at(x, 88.4, 43), { cd: 1500, tone: 0, wide: 62, reach: 13 }); for (const [x, z] of [[-5, 29], [5, 29], [0, 12], [0, -4]]) ctx.glow(at(x, 84, z), { cd: 700, tone: 1, reach: 20 });
+  const at = (x, y, z) => { const [a, b] = F.w(x, z); return [a, y, b]; }; for (const [x, z] of LAMPS) for (const s of [-1, 1]) { ctx.glow(at(x + s * 0.42, 79.9, z), { cd: 60, tone: 0, reach: 9, seen: 0.12 }); ctx.flood(at(x + s * 0.42, 79.95, z), at(x + s * 0.3, 75, z), { cd: 320, tone: 0, wide: 74, reach: 11 }); } for (const x of [-7.3, 0, 7.3]) ctx.flood(at(x, 81.5, 46.6), at(x, 88.4, 43), { cd: 1500, tone: 0, wide: 62, reach: 13 }); for (const [x, z] of [[-5, 29], [5, 29], [0, 12], [0, -4]]) ctx.glow(at(x, 84, z), { cd: 700, tone: 1, reach: 20 });
 };
