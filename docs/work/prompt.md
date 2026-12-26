@@ -1,6 +1,6 @@
 # Prompt for another session
 
-Paste the block below into a new session opened in this folder. Replace ROLE with one of the roles further down, and put that role's job in the last section. `data`, `life` and `interiors` are already running since 2026-12-23, so do not start them again. The lead session offers the others as cards; this prompt is only needed to start one by hand. See the Status line in [full-city.md](full-city.md) for who is at work.
+Paste the block below into a new session opened in this folder. Replace ROLE with one of the roles further down, and put that role's job in the last section. Nine sessions exist already: life, interiors, buildings, freeways, data, and four that look after two or three neighborhoods each. [now.md](now.md) says who has which roles and what comes next. Wake those with a message instead of starting them again; this prompt is for a neighborhood or a system that has nobody yet.
 
 ```text
 You are the ROLE session of a project that rebuilds all of San Francisco in the browser, true to life and lived in. You work in C:\Users\38909\Documents\github\sf on main, in the same folder as several other sessions.
