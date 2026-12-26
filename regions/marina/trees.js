@@ -9,7 +9,7 @@ const chance = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.545
 export default {
   drop: [[0, 0, 52], [0, 62, 62], [46, 12, 50], [-46, 12, 50], [82, 30, 42], [-82, 30, 42], [100, 88, 38], [-100, 88, 37], [112, 112, 14], [-124, 112, 14], [-122, 46, 17], [118, 46, 17], [-124, 8, 16], [60, 110, 17], [-60, 110, 17], [116, 6, 12], [30, 110, 17], [-30, 110, 17], [84, 112, 14], [-88, 112, 14]].map(([x, z, r]) => [...W(x, z).map(v => +v.toFixed(1)), r]),
   add: [
-    ...TREES.map(([species, x, z, h, r]) => ({ species: species === 'willow' ? 'olive' : species, at: W(x, z).map(v => +v.toFixed(2)), h, r, ...(wet(x, z) ? { y: 2.1 } : {}) })),
+    ...TREES.map(([species, x, z, h, r]) => ({ species, at: W(x, z).map(v => +v.toFixed(2)), h, r, ...(wet(x, z) ? { y: 2.1 } : {}) })),
     ...SHRUBS.map(([x, z], i, l) => i % 2 ? null : low(x, z, ...l[i + 1])).filter(Boolean), ...bushes.map(b => low(...b)), ...hedge.map(([x, z]) => low(x, z, 1.9, 1.3, 'privet')),
   ],
 };
