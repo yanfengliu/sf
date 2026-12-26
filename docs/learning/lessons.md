@@ -105,3 +105,13 @@ The laser scan of 2023 is the truth for every place and size. Everything else is
 - A trial sheet beside an old neighbour looks wrong along their border. Judge a trial inside the sheet, or bake the neighbours as well.
 - The test page does not reload after a file has changed: a picture without a reload shows the old state and looks like a fix that did nothing.
 - One report of a wooden pole is enough for the list of overhead lines to believe in a whole street. Streets that were laid out anew are named in `BURIED` in `tools/bake/things.mjs`.
+- Ground is judged from above, beside the aerial picture, at one glance for six places: that showed in ten minutes what weeks of views at eye level had not (lawns lush where the fairway is straw, asphalt on a beach, a concrete slab in a park road).
+- One colour for all lawns makes a city look like a golf brochure. The infrared picture knows how dry each one is: 0.65 is watered, 0.3 is straw.
+- The laser takes a closed thicket for smooth ground and a mown lawn for smooth ground too. Neither height nor smoothness alone tells them apart: ask what surrounds the patch.
+- Gaps between two maps get the default surface, and the default was asphalt: the strip between the mapped beach and the mapped bluff lay cracked and grey under the cliffs. Where two outlines do not meet, the colour of the picture decides.
+- Is a small bridge concrete or asphalt? The laser's brightness says concrete too often for short decks in haze. The road on both sides of it is the better witness.
+- Reading a layer of a texture back from the graphics card (`.cache/fam/surfpic.mjs`) upsets the page: load it afresh before the next picture.
+- Outlines without a height in the city's survey were building sites in 2010 and are never drawn. Whoever asks "does a house stand here already?" must skip them, or 173 newer buildings, a whole hospital among them, stay out of the city. Found by comparing the open map with the houses by covered area, not by centres.
+- Houses found later go to the end of the files or take the number of a house that made way (`late`, `instead` in `houses/stock.mjs`): residents, shops and addresses know houses by their numbers.
+- `city.mjs` writes `addresses.bin` into `public/world` even when `HOMES` sends the houses elsewhere.
+- A heightfield cliff looks like a heap of sand. Rocks one and a half times as large as the gaps between them, sunk by two thirds, make a broken face of it; small ones look like a dry stone wall.
