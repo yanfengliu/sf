@@ -126,7 +126,9 @@ The day of the whole city is computed once in Node and written down as files (`t
 
 **From the door to the sidewalk** (`porches.mjs`) people take the paved way of the front yard where one is drawn: 15,397 of 175,024 doors have one.
 
-**Gardens and squares laid by hand** (`spots.mjs`). Beds, water, raked gravel and the ground under stairs are no place to stand, a lawn only in parks, on squares and beaches; islands are land, lakes are not. In the Japanese Tea Garden people keep to its paths, terraces and courts, at most 150 at once; whoever comes when these are full is in the tea house or in the shop until they leave (`GARDENS`); it has a fence and a ticket, so no resident strolls or walks a dog there.
+**Gardens and squares laid by hand** (`spots.mjs`). Beds, water, raked gravel and the ground under stairs are no place to stand, a lawn only in parks, on squares and beaches; islands are land, lakes are not. In the Japanese Tea Garden people keep to its paths, terraces and courts, at most 150 at once; whoever comes when these are full is in the tea house or in the shop until they leave (`GARDENS`); it has a fence and a ticket, so no resident strolls or walks a dog there. The lawns of Yerba Buena Gardens hold 70 before half past eleven, 260 at lunch, 150 in the afternoon (on free days 1.6 times as many); all others are in the cafés and shops around, Target or the cinema. A square on the roof of its garage (St. Mary's Square, the terrace above the waterfall of Yerba Buena Gardens) is ground and no house: `footways.mjs` leaves out what the page leaves out (`GONE`) wherever ground is laid by hand on it. The terrace belongs to the gardens, about every ninth of their places lies there. The passage that the map has behind the waterfall does not exist here; people walk by in front of its basin.
+
+**Walls** (`residents.js`, `distant.js`). Some footways of the map cross a wall because the stairs are missing in the model: beside Metreon and at the south-west edge of the terrace in Yerba Buena Gardens, at the mouths of the Stockton Tunnel, behind some houses on slopes. Where the ground leaps by more than 1.6 m within a hand's breadth, nobody climbs through the air: people walk up to the wall, fade within a third of a second and appear on top the same way. As soon as somebody builds stairs or a ramp there, they walk on it; nothing has to be worked out again.
 
 **Water, sand and rocks** (`water.mjs`, `rocks.mjs`, `spots.mjs`). Nobody stands in a pond or lake of `ponds.bin`, only on decks, piers and the tops of walls above it, and friends who stop on the shore all stay on land. A footway that the map leads over a corner of the water goes round it along the shore, or over the footbridge a few metres beside it and no wider than its planks; on a street's bridge without sidewalks (Mason Street) it has the height of the bridge. The outlines of all waters lie in `net.bin`, so on the page nobody strolls straight across one either. On the beaches whose waterline is known (`data/work/shore.json`) whoever sits is at least 25 m away from it, and a few stand on the wet sand 3 to 12 m up. In the ruins of the Sutro Baths people are on the lookout, on the trails, on the terrace before the caves, on the sand and up on the sea wall and the walls between the basins, whose heights come from regions/lands-end/plan.js; its rocks are found by running the region's own builders, and nobody stands inside one. Left as they are: a trail over the stepping stones of the Tea Garden's pond and one through the memorial pool of Yerba Buena Gardens.
 
@@ -277,8 +279,8 @@ The page's helper has its own: nobody leaps, walks faster than they can, or sits
 | on foot / car / transit / bicycle / taxi, %, Tuesday | 44 / 38 / 12 / 2.2 / 2.0 | 62 / 18 / 15 / 1.6 / 2.4 |
 | to work: car / transit / foot / bicycle / at home, % | 38 / 25 / 10 / 3.7 / 20 | 33 / 26 / 9.5 / 4.0 / 24 |
 | minutes to work | 33 | 31 |
-| boardings of Muni | 516,960 / 403,160 | 649,718 / 496,975 |
-| cable cars, the F line, Tuesday | 7,700, 9,800 | 10,923, 12,245 |
+| boardings of Muni | 516,960 / 403,160 | 649,914 / 498,496 |
+| cable cars, the F line, Tuesday | 7,700, 9,800 | 11,225, 12,186 |
 | cars into the city over its line, all roads | 386,650 (average of a year) | 330,504 / 289,892 |
 | cars on the city streets that were counted (2008 to 2019), Tuesday | 100 % | 58 % |
 | cars on Columbus / down the crooked block, Tuesday | 11,900 / 1,560 | 9,246 / 2,325 |
@@ -286,8 +288,10 @@ The page's helper has its own: nobody leaps, walks faster than they can, or sits
 | Hyde Street at the Wharf | 16,806 / 23,622 | 18,358 / 33,373 |
 | Jones Street at the Wharf | 16,980 / 18,156 | 14,643 / 26,787 |
 | Jefferson, Taylor to Jones | 19,818 / 65,328 | 40,766 / 79,620 |
-| visitors of the crooked block, a summer day | 21,000 | 9,225 / 11,854 |
-| SFMOMA, Exploratorium, Academy of Sciences, de Young, Alcatraz, a day | 2,700, 2,000, 3,600, 3,000, 4,700 | 1,984, 1,791, 3,269, 2,088, 4,719 on the Tuesday |
+| visitors of the crooked block, a summer day | 21,000 | 9,709 / 12,438 |
+| SFMOMA, Exploratorium, Academy of Sciences, de Young, Alcatraz, a day | 2,700, 2,000, 3,600, 3,000, 4,700 | 1,721, 1,692, 3,152, 2,255, 4,694 on the Tuesday |
+
+Visitors, museums, Muni and ways are those of the days of 26 December; the counts of streets, of the Wharf and of time spent are from the days before, with more visitors at the Sutro Baths and Fort Point and earlier in the day in the west of the city.
 
 Misses and what is behind them:
 
@@ -307,7 +311,7 @@ What the facts do not say and somebody had to decide. The number behind each sta
 - **Work:** staff by size of the place, pay by role, shifts from opening hours, how many work at home on which day, homes and hours of drivers from outside.
 - **Money:** rent and costs of businesses, taxes, what is bought where and for how much.
 - **Habits:** who has a dog, prays, plays, runs, gardens, plays an instrument; who calls whom and when; what people like to read and watch.
-- **Visitors:** how many go to which sight (`tools/life/sights.json`; what is shut on the fitted day keeps its dice), that four in five see the west of the city late in the day, 280 a weekday at the Sutro Baths so that 40 to 80 are there at once in the morning, Alamo Square open from five to midnight although the map gives office hours, how long they stay and rest, when hotel rooms are ready, tickets to Alcatraz every 35 minutes, prices at the door where only a listing was found.
+- **Visitors:** how many Yerba Buena Gardens hold at which hour; how many go to which sight (`tools/life/sights.json`; what is shut on the fitted day keeps its dice), that four in five see the west of the city late in the day, 280 a weekday at the Sutro Baths so that 40 to 80 are there at once in the morning, Alamo Square open from five to midnight although the map gives office hours, how long they stay and rest, when hotel rooms are ready, tickets to Alcatraz every 35 minutes, prices at the door where only a listing was found.
 - **Evenings:** who goes to bars by age and origin (nobody under 21), when dinner is, who steps outside a bar for some air (half of those under 45, 28 of a hundred older ones, 5 to 14 minutes), that half of the parties stand on the sidewalk for a few minutes before they part, which dinners and lunches are brought to the house, the last walk with the dog.
 - **Patience:** lines at a counter grow shorter in people's eyes with every one they have left; tills work up to twice as fast when the line is long; cars wait 8 to 50 minutes for the crooked block and turn away after that; at stops see Transit.
 - **Prices:** nine times the usual in the houses of the great fashion names, lunch a quarter cheaper than dinner, children half a portion.

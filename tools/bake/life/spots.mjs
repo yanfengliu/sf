@@ -7,9 +7,10 @@ const hyp = Math.hypot, PAVED = new Set([G.WALK, G.MADE, G.STAIR, G.APRON]), OPE
 const WALKED = new Set([G.WALK, G.MADE, G.STAIR]);
 // Of what was laid by hand: 1 one walks on it, 2 a lawn, 3 nobody stands there (beds, water, raked gravel, the ground under stairs).
 const NEVER = /\b(lake|pond|pool|fountain|basin|reservoir|lagoon|marsh|tank|baths|creek)\b|^water|dry (garden|stream)|pagoda, (gravel|kerb)|grating|light well|under the net|kerb of|slope|streetcar tracks|under the (?!trees)/i, AROUND = /\b(round|over|beside|before) the\b/i, TROD = /\b(trodden|trail|path)\b/i, LAWN = STONES.indexOf('lawn'), sort = (a, paves) => a.holes ? 3 /* water of ponds.bin */ : a.pave?.soft ? TROD.test(a.name) ? 1 : paves[a.pave.id]?.stone === LAWN ? 2 : 3 : NEVER.test(a.name) && !(AROUND.test(a.name) && !/^fountain/i.test(a.name)) ? 3 : 1;
-// Gardens with a fence. paths: the names of what one walks on there; most: how many are out on them at once; rooms: where all others are at that time (page.mjs).
-export const GARDENS = [{ name: /^Japanese Tea Garden$/, r: 64, at: [-4432, 3508], paths: /^Tea Garden, (path|gravel path|terrace|terrace at the shop|court behind the gate|pagoda, slabs|path on the tongue|way to the south gate)$/, most: 150, rooms: /^(Tea House|Japanese Tea Garden Gift Shop)$/ }];
-// Named places that are more than a point. r: how far people spread, on: paved ground only or any; parts: [x, z, r] … where they stand if not all round one middle; at: the middle where the point of the map is in the water or on a roof; view: what they look at; cells: exactly these places.
+// Gardens that hold only so many. paths: the names of what one walks on there, if not everywhere; most: how many are out at once, a number or by the minute after midnight and whether it is a free day; rooms: where all others are at that time (page.mjs).
+export const GARDENS = [{ name: /^Japanese Tea Garden$/, r: 64, at: [-4432, 3508], paths: /^Tea Garden, (path|gravel path|terrace|terrace at the shop|court behind the gate|pagoda, slabs|path on the tongue|way to the south gate)$/, most: 150, rooms: /^(Tea House|Japanese Tea Garden Gift Shop)$/ },
+  { name: /^Yerba Buena Gardens$/, most: (m, free) => (m < 690 ? 70 : m < 840 ? 260 : m < 1080 ? 150 : 60) * (free ? 1.6 : 1), rooms: /^(Starbucks|Heytea|Target|Sharetea|Fresca Garden|West Coast Sourdough|Nick The Greek|Super Duper Burgers|AMC Loews Metreon 16|Yerba Buena Center for the Arts)$/ }];
+// Named places that are more than a point. r: how far people spread, on: paved ground only or any; parts: [x, z, r] … where they stand if not all round one middle; at: the middle where the point of the map is in the water or on a roof; view: what they look at; cells: exactly these places; keep: the park's outline on the map all the same, and also: parts beside it.
 // Places along a line [[x, z], …], one every step metres, by turns so far to its left and right.
 const rows = (line, step, off) => { const out = []; let k = 0, left = step / 2; for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1], [bx, bz] = line[i], d = hyp(bx - ax, bz - az); for (; left < d; left += step) { const s = k++ % 2 ? off : -off, u = left / d; out.push(ax + (bx - ax) * u - (bz - az) / d * s, az + (bz - az) * u + (bx - ax) / d * s, 0.5); } left -= d; } return out; };
 const wall = name => WALLS.find(w => w[0] === name)[1];
@@ -18,11 +19,13 @@ const PLACES = [
   [/^Sutro Baths$/, { r: 14, at: [-8306, 2352], lawn: false, full: true, view: [-8345, 2410], on: OPEN, parts: [[-8326, 2314, 14, 260], [-8295, 2359, 11, 90], [-8289, 2480, 8, 120], [-8275, 2384, 7, 30]],
     more: [...rows(wall('sea wall'), 1.4, 0.35), ...rows(wall('pool, north'), 2.5, 0.2), ...rows(wall('small pool, south'), 2.2, 0.3), ...rows(wall('between basin and pool'), 2.5, 0.2), ...rows(wall('jetty'), 0.9, 1.1),
       ...rows([[-8232, 2358], [-8262, 2350], [-8290, 2341]], 2.5, 0.8), ...rows([[-8222, 2385], [-8240, 2374], [-8261, 2365]], 2.5, 0.8), ...rows([[-8225, 2447], [-8224, 2433], [-8223, 2386]], 2.5, 0.8)] }],
-  ...GARDENS.map(q => [q.name, { r: q.r, at: q.at, paths: q.paths, on: OPEN }]),
+  ...GARDENS.filter(q => q.paths).map(q => [q.name, { r: q.r, at: q.at, paths: q.paths, on: OPEN }]),
   [/^(the )?Golden Gate Bridge$/, { r: 36, at: [-4909, -672], view: [-5140, -1350], on: OPEN }], // the visitor plaza
   [/^the south tower of the Golden Gate/, { cells: SPOTS.tower, view: [1500, 900] }],
   [/^the Golden Gate Bridge above Fort/, { cells: SPOTS.fort, view: [1500, 900] }],
   [/^the middle of the Golden Gate/, { cells: SPOTS.middle, view: [1500, 900] }],
+  // The terrace above the waterfall lies outside the outline of the gardens on the map (regions/squares).
+  [/^Yerba Buena Gardens$/, { r: 24, on: OPEN, lawn: true, keep: true, also: [[1545, 1880, 13, 330], [1566, 1859, 11, 260], [1523, 1895, 9, 140], [1584, 1851, 7, 110]] }],
   [/^the top of the crooked block/, { r: 7, at: [2, -64], parts: [[1, -66, 7], [5, -49, 5], [13, -52, 5]], view: [62, -70], on: WALKED }],
   [/^the foot of the crooked block/, { r: 24, at: [131, -80], view: [66, -70], on: WALKED }],
   [/^Fisherman's Wharf$/, { r: 170, on: PAVED, z: [-790, -640] }],
@@ -71,9 +74,9 @@ export async function spots(sheet, g, W) {
   const area = l => {
     let a = known.get(l); if (a) return a; const air = openAir(W, l), name = air ? W.names[W.place.pname[l]] : '', own = air ? PLACES.find(([r]) => r.test(name))?.[1] : null, kind = air ? W.kind(l) : '', [x, z] = own?.at ?? W.xz(l); let q = own ? { lawn: true, ...own } : air ? KIND[kind] : null, shape = null;
     if (own?.cells) { a = { cells: Float32Array.from(own.cells), x, z, view: own.view, name, kind }; a.n = a.usual = a.cells.length / 3; known.set(l, a); return a; }
-    if (!own && SHAPE[kind]) { const fits = [...grounds.filter(s => SHAPE[kind].test(s.kind) && kind !== 'park'), ...(kind === 'park' ? parks : [])].filter(s => holds(s.shape, x, z)); shape = fits[0]?.shape ?? null; }
+    if ((!own || own.keep) && SHAPE[kind]) { const fits = [...grounds.filter(s => SHAPE[kind].test(s.kind) && kind !== 'park'), ...(kind === 'park' ? parks : [])].filter(s => holds(s.shape, x, z)); shape = fits[0]?.shape ?? null; }
     if (!q) { const s = W.spot(l), [u, v] = s >= 0 ? W.walk.at(s) : [x, z]; q = { r: l >= AT.STOP ? 6 : 9, on: PAVED, view: l >= AT.STOP ? 'road' : null }; a = { cells: gather(u, v, q), x: u, z: v }; if (a.cells.length < 18) a.cells = gather(u, v, { ...q, r: 18 }); }
-    else { a = { cells: q.parts ? Float32Array.from([...(q.more ?? []).filter((_, i, l) => !inside(l[i - i % 3], l[i - i % 3 + 1])), ...q.parts.flatMap(([u, v, r, most]) => { const l = [...gather(u, v, { ...q, r })], n = l.length / 3; return !(n > most) ? l : Array.from({ length: most }, (_, i) => Math.floor((i + 0.5) * n / most) * 3).flatMap(i => l.slice(i, i + 3)); })]) : gather(x, z, { ...q, shape }), x, z }; for (let r = 30; a.cells.length < 30 && r < 130; r *= 1.7) a.cells = gather(x, z, { ...q, shape: null, inner: 0, r, on: OPEN }); }
+    else { const part = ([u, v, r, most]) => { const l = [...gather(u, v, { ...q, r })], n = l.length / 3; return !(n > most) ? l : Array.from({ length: most }, (_, i) => Math.floor((i + 0.5) * n / most) * 3).flatMap(i => l.slice(i, i + 3)); }; a = { cells: q.parts ? Float32Array.from([...(q.more ?? []).filter((_, i, l) => !inside(l[i - i % 3], l[i - i % 3 + 1])), ...q.parts.flatMap(part)]) : q.also ? Float32Array.from([...gather(x, z, { ...q, shape }), ...q.also.flatMap(part)]) : gather(x, z, { ...q, shape }), x, z }; for (let r = 30; a.cells.length < 30 && r < 130; r *= 1.7) a.cells = gather(x, z, { ...q, shape: null, inner: 0, r, on: OPEN }); }
     a.view = q.view ?? null; a.name = name; a.kind = kind; if (a.cells.length) wider(a, l, q, shape, q.parts ?? [[a.x, a.z, shape ? 1e3 : q.r]]); a.n = a.cells.length / 3; known.set(l, a); return a;
   };
   return { area, free, clear, known, damp };
