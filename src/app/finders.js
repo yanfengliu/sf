@@ -40,11 +40,10 @@ const MARKS = {
 };
 const strip = (x0, z0, x1, z1, w) => { const l = Math.hypot(x1 - x0, z1 - z0), a = -(z1 - z0) / l * w, b = (x1 - x0) / l * w; return [[x0 + a, z0 + b], [x1 + a, z1 + b], [x1 - a, z1 - b], [x0 - a, z0 - b]]; };
 const LINE = { 'golden gate': strip(-5099.9, -904.4, -5313.1, -3075, 24), 'bay west': strip(2564.7, 1664, 4778.9, -976.8, 24) }; // bridges run slantwise, so a box would take in half the bay
-const HOTELS = [['Mark Hopkins Hotel', 'Opened 1926', 842, 1118, 60], ['Fairmont Hotel tower', 'Opened 1961', 873.8, 961.1, 60]];
 export function landmarkFinder(engine) {
   let L = null; const collect = () => { L = []; for (const [k, [title, text]] of Object.entries(MARKS)) { const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (const o of engine.opaque.children) { if (!o.name?.startsWith(k) || !o.geometry || o.geometry.isInstancedBufferGeometry) continue; if (!o.geometry.boundingBox) { if (!o.geometry.attributes.position?.array) continue; o.geometry.computeBoundingBox(); } const { min, max } = o.geometry.boundingBox; [min.x, min.y, min.z].forEach((v, i) => { b[i] = Math.min(b[i], v); }); [max.x, max.y, max.z].forEach((v, i) => { b[i + 3] = Math.max(b[i + 3], v); }); } if (b[0] < b[3]) L.push({ title, text, b, line: LINE[k] }); } };
   return p => {
-    if (!L) collect(); for (const [title, text, x, z, r] of HOTELS) if (Math.hypot(p.x - x, p.z - z) < r && p.y > 88) return { title, text, top: [x, 166, z], y0: 60, y1: 175, near: 0.9, round: [x, z, r] };
+    if (!L) collect();
     for (const { title, text, b, line } of L) { const m = 1.5; if (p.x < b[0] - m || p.x > b[3] + m || p.z < b[2] - m || p.z > b[5] + m || p.y < b[1] - 1 || p.y > b[4] + 25) continue; const R = line ?? [[b[0] - m, b[2] - m], [b[3] + m, b[2] - m], [b[3] + m, b[5] + m], [b[0] - m, b[5] + m]]; if (line && !inside(line, p.x, p.z)) continue; return { title, text, top: line ? [p.x, Math.max(p.y, 90) + 8, p.z] : [(b[0] + b[3]) / 2, b[4] + 4, (b[2] + b[5]) / 2], y0: Math.max(1.2, b[1] - 1), y1: b[4] + 25, near: 0.9, ring: ring(R) }; }
     return null;
   };
