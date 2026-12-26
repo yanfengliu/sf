@@ -111,3 +111,7 @@ The bus station of 2018 with the garden on its roof, 435 m long. It carries the 
 **Drawn simply**: the holes of the skin are round and lie in a grid that turns from panel to panel; in truth they follow a pattern of five-pointed stars. The jets of the fountain stand still and are only there close by. The bus deck between hall and park is not drawn, one sees only a dark floor through the bracing.
 
 **Gone**: the measured house of the rules (one block with loose roof pieces); three trees of the list that were crowns of the park or stood on the square.
+
+**After dark**: white light rises along the skin at every wave, the ground floor and doors shine warm, the tall lamps light both walks, three spots stand under the stage wall, the glass domes glow from below.
+
+**Beside it, not mine**: the pale teal box at the foot of 181 Fremont is the plain podium in `src/world/assets/landmarks/towers.js` drawn over the tower's own glass; the ribbon was a loose piece of roof of the house the rules had set here, gone with it. The laser points show the tower without any podium: an L whose north-east wing leans in and ends at about 140 m (corners at twelve heights in the shared notes, `181-fremont.md`).
