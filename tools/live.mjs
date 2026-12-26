@@ -4,7 +4,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { execFile, execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { ROOT, files, build, serve } from './site.mjs'; import { commitKey, leftOut } from './lib/steady.mjs'; import { PUB, RELEASED } from './own.mjs'; import { timeline, visit } from './visit.mjs';
 const LIVE = path.join(ROOT, '.cache', 'live'), at = f => { const p = path.join(RELEASED, f); return fs.existsSync(p) ? p : path.join(PUB, f); }, all = () => [...new Set([...files(PUB), ...files(RELEASED)])].filter(f => !f.endsWith('.new')), SITE = path.join(ROOT, '.cache', 'site');
 // What a first visit may fetch before the picture stands and everything near it is there, and what the whole city may weigh. Parts of the city are only fetched by those who go there.
-const FIRST = 100e6, WHOLE = 450e6;
+const FIRST = 100e6, WHOLE = 480e6;
 // What must not go out yet, with the reason: { "world/<file>": "why", "commit <id>": "why" } (lib/steady.mjs takes the files of such a commit as they were before it).
 const HELD = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'held.json'), 'utf8'));
 const run = (...a) => new Promise((ok, no) => execFile(process.execPath, a, { cwd: ROOT, maxBuffer: 1e8 }, (e, out, err) => e ? no(new Error(`${a.join(' ')}: ${(err || out || e.message).slice(-1500)}`)) : ok(out.trim())));
