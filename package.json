@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "San Francisco in the browser, built from public survey data. Proof of concept: Russian Hill around Lombard and Hyde.",
+  "description": "San Francisco in the browser, built from public survey data, with residents who live there.",
   "engines": {
     "node": ">=24"
   },
