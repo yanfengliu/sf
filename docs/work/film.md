@@ -48,7 +48,7 @@ Lens, aperture, speed and the rest run smoothly from point to point and never be
 | Event | What it does |
 | --- | --- |
 | `{ "t": 1, "say": "San Francisco", "place": "middle", "for": 3, "size": 1 }` | words on the picture; `place` bottom, middle or corner |
-| `{ "t": 0, "fog": 0.8, "over": 6 }` | fog rolls in: 0 it stays out at sea, 0.2 to 0.5 an ordinary June day, 1 it covers the western half |
+| `{ "t": 0, "fog": 0.8, "over": 6 }` | fog rolls in: 0 it stays out at sea, 0.1 to 0.3 an ordinary June day, 0.5 it lies on the Golden Gate, the Richmond and the Marina, 1 only hills and towers look out of it |
 | `{ "t": 0, "person": { "at": [x, z], "faces": 90, "does": "photo" } }` | somebody stands there and does something. `does` is a name from `DOING` in `src/world/assets/folk/reel.js` or a pose from `poses.js` beside it; `faces` in degrees, 0 north, 90 east |
 | `{ "t": 2, "person": { "walk": [[x, z], [x, z]], "pace": 1, "carry": "box" } }` | somebody walks along those points from that second on |
 

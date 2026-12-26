@@ -53,9 +53,10 @@ export class Film {
     set(c.position, v.at); c.up.set(0, 1, 0); set(_v, v.look); c.quaternion.setFromRotationMatrix(_m.lookAt(c.position, _v, c.up)); if (v.roll) c.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), -v.roll * D)); c.fov = v.fov; const wide = v.wide / 2;
     if (lens && wide > 0) { const ox = lens.x * wide, oy = lens.y * wide, P = 1 / tan(v.fov * D / 2), w = this.e.w, h = this.e.h; c.translateX(ox); c.translateY(oy); c.setViewOffset(w, h, -P / c.aspect * ox * w / (2 * v.focus), P * oy * h / (2 * v.focus), w, h); } else if (c.view?.enabled) c.clearViewOffset(); c.updateMatrixWorld(); return v;
   }
-  light(q, s, all = false) {
-    const h = q.dial.hour(s) ?? q.hour + ((q.lead ?? 0) + q.world(s)) / 3600, sf = this.sf, e = this.e; if (!all && this.lit !== null && abs(h - this.lit) < EVERY) return; if (all && abs(h - sf.time) < EVERY) { this.lit = h; return; } this.lit = h; const day = q.day + Math.floor(h / 24), H = (h % 24 + 24) % 24;
-    e.sky.setSun(sunAt(H, day), moonAt(H, day)); if (all) { e.bounce?.relight(3); e.afar.relight(true); } else { if (!e.bounce?.job) e.bounce?.relight(0); if (!e.afar.job) e.afar.relight(); } if (!this.stage?.fog.length) sf.fog?.clock(H);
+  // exact: for a finished picture, which has the time to work out all light that comes back from ground and walls
+  light(q, s, all = false, exact = false) {
+    const h = q.dial.hour(s) ?? q.hour + ((q.lead ?? 0) + q.world(s)) / 3600, sf = this.sf, e = this.e; if (!all && this.lit !== null && abs(h - this.lit) < EVERY) return; if (all && abs(h - sf.time) < EVERY) { this.lit = h; this.litAt = s; return; } const passed = this.lit === null || all ? 0 : abs(h - this.lit) * 3600; if (passed > 20 * abs(s - (this.litAt ?? s))) e.passed = passed; /* the sun runs ahead of the film: eyes get used to the light as fast as it changes */ this.lit = h; this.litAt = s; const day = q.day + Math.floor(h / 24), H = (h % 24 + 24) % 24;
+    e.sky.setSun(sunAt(H, day), moonAt(H, day)); if (all || exact) { e.bounce?.relight(all ? 3 : 1); e.afar.relight(true); } else { if (!e.bounce?.job) e.bounce?.relight(0); if (!e.afar.job) e.afar.relight(); } if (!this.stage?.fog.length) sf.fog?.clock(H);
   }
   // Lets the city go on to second s of the shot.
   pass(q, s, dt) { const w = q.world(s), d = max(0, w - this.gone); this.gone = max(this.gone, w); this.sf.clock += d; this.stage?.update(s, dt); if (!q.own) this.place(q, s, null, dt); this.sf.tick?.(d, this.sf.clock); }
@@ -84,7 +85,7 @@ export class Film {
   // ---- finished pictures
   // Picture number k of a shot, added up from many moments: what a camera would have caught while its shutter was open.
   async shoot(q, k, n = this.F.samples) {
-    const { sf, e } = this, T = 1 / this.F.fps, s0 = k * T; e.shutter ??= new Shutter(); this.light(q, s0); const v = this.place(q, s0, null, T), open = v.shutter / 360 * T, still = open * v.speed < 1e-6 && !v.wide; sf.stream(); if (!await gather(sf)) this.late = (this.late ?? 0) + 1; n = q.shot.samples ?? n; if (still) n = max(8, n >> 1); if (v.wide) { const blur = v.wide * e.h / (2 * tan(v.fov * D / 2) * v.focus); n = min(n * 4, max(n, Math.ceil((blur / 2) ** 2))); } /* enough points of the lens that a blurred lamp is a disc and not a handful of dots */
+    const { sf, e } = this, T = 1 / this.F.fps, s0 = k * T; e.shutter ??= new Shutter(); this.light(q, s0, false, true); const v = this.place(q, s0, null, T), open = v.shutter / 360 * T, still = open * v.speed < 1e-6 && !v.wide; sf.stream(); if (!await gather(sf)) this.late = (this.late ?? 0) + 1; n = q.shot.samples ?? n; if (still) n = max(8, n >> 1); if (v.wide) { const blur = v.wide * e.h / (2 * tan(v.fov * D / 2) * v.focus); n = min(n * 4, max(n, Math.ceil((blur / 2) ** 2))); } /* enough points of the lens that a blurred lamp is a disc and not a handful of dots */
     e.shutter.open(n, T); e.exposure.uEV.value = v.ev; const S = this.spots?.length === n ? this.spots : this.spots = spread(n); for (const m of S) { const s = s0 + m.t * open; this.pass(q, s, T / n); this.place(q, s, m, 0); e.render(T / n, sf.clock); }
     this.picture = e.r.domElement;
   }

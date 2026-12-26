@@ -60,9 +60,9 @@ export class Stage {
     for (const p of this.people) if (!p.it && s >= p.t) p.it = p.make(); for (const e of this.q.events) if (typeof e.run === 'function' && s >= e.t && !this.done.has(e)) { this.done.add(e); e.run(this.sf, s); }
     if (this.fog.length) { let k = this.first ??= this.now(); for (const f of this.fog) { if (f.t > s) break; k += (f.fog - k) * soft(clamp((s - f.t) / max(0.01, f.over ?? 5), 0, 1)); } this.cover(k); } void dt;
   }
-  // How far the fog has come: 0 it stays out over the ocean, 0.2 to 0.5 as on most days of June, 1 it lies over the western half of the city.
-  now() { return ((this.sf.fog?.u.uFog.value.x ?? 1500) - 300) / 5700; }
-  cover(k) { const f = this.sf.fog, m = 300 + 5700 * k; if (!f) return; f.let(m); f.u.uFog.value.x = m; /* let() moves in steps, the front itself glides */ this.foggy = true; }
+  // How far the fog has come: 0 it stays out over the ocean, 0.1 to 0.3 as on most days of June, 0.5 it lies on the Golden Gate, the Richmond and the Marina, 1 only hills and towers look out.
+  now() { return ((this.sf.fog?.u.uFog.value.x ?? 1500) - 300) / 9200; }
+  cover(k) { const f = this.sf.fog, m = 300 + 9200 * k; if (!f) return; f.let(m); f.u.uFog.value.x = m; /* let() moves in steps, the front itself glides */ this.foggy = true; }
   leave() { const C = this.sf.dress.people; for (const p of this.people) if (p.it) C.remove(p.it); this.people = []; if (this.foggy) this.sf.fog?.clock(this.sf.time); }
 }
 
