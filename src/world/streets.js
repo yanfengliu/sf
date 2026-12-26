@@ -91,7 +91,7 @@ void main() {
   } else if (planted) { photo = aerialPhotoG(p, vec2(max(px, 1.0), 0.0), vec2(0.0, max(px, 1.0))); lot = lum(photo); green = (photo.g * 2.0 - photo.r - photo.b) / (lot + 0.05) + (n2 - 0.5) * 0.16 + (n3 - 0.5) * 0.12; L = kinds.g > 0.75 || green + (n1 - 0.5) * 0.12 > 0.05 ? ${SURF.GRASS} : ${SURF.MULCH}; uv = p; uX = pX; uY = pY; frm = 0; }
   else if (m == ${M.WALK}) { dc = vG.z; fs = 0.7; crk = smoothstep(0.56, 0.68, vnoise(p * 0.19 + 23.0)); }
   else if (m == ${M.DRIVE}) crk = 0.8 * smoothstep(0.45, 0.6, vnoise(p * 0.3));
-  else if (m == ${M.SOIL}) { L = ${SURF.MULCH}; uv = p; uX = pX; uY = pY; frm = 0; }
+  else if (m == ${M.SOIL}) { L = sub == 1 ? ${SURF.SOIL} : ${SURF.MULCH}; uv = p; uX = pX; uY = pY; frm = 0; }
 #ifdef GROWN
   else if (pave) { uv = Q.xy; uX = QX.xy; uY = QY.xy; L = int(P4.z + 0.5); frm = N.y < 0.6 && !yard ? 2 : 1; fs = 0.6; if (P3.x == 0.0 && L == ${SURF.ASPHALT} || L == ${SURF.CONCRETE} && P3.x > 1.2) crk = 0.8 * smoothstep(0.56, 0.68, vnoise(p * 0.19 + 23.0)); }
   // Yards and parks: how light and what colour, the aerial photo says; what it is made of, the infrared picture (lawn, soil or paving), so near and far always agree.
@@ -217,6 +217,9 @@ void main() {
     else if (L == ${SURF.MULCH}) c = mix(vec3(0.062, 0.046, 0.033), vec3(0.150, 0.120, 0.086), smoothstep(0.05, 0.19, lot)) * mix(vec3(1.0), s.col / vec3(0.0524, 0.0347, 0.0231), 0.85) * (0.7 + 0.6 * f1);
     else if (inG) { vec3 ch = photo / max(lum(photo), 0.02); float hi = max(photo.r, max(photo.g, photo.b)), lo = min(photo.r, min(photo.g, photo.b)); vec2 sl = abs(fract(g / 1.52 + hash12(floor(p / 17.0))) - 0.5) * 1.52; c = c / 0.379 * refl * mix(vec3(1.03, 1.0, 0.93), clamp(ch, 0.5, 1.7), 0.8 * smoothstep(0.30, 0.52, (hi - lo) / (hi + 0.02))) * (0.86 + 0.28 * f1) * (1.0 - 0.30 * max(band(0.76 - sl.x, 0.0, 0.006, px), band(0.76 - sl.y, 0.0, 0.006, px))); }
     else { vec2 sl = abs(fract(g / vec2(1.5, 1.2) + hash12(floor(p / 11.0))) - 0.5) * vec2(1.5, 1.2); c = vec3(0.335, 0.318, 0.290) * mix(0.62, 1.10, smoothstep(0.16, 0.55, lot)) * s.col / 0.37 * (0.72 + 0.5 * f1) * (1.0 - 0.35 * max(band(0.75 - sl.x, 0.0, 0.006, px), band(0.6 - sl.y, 0.0, 0.006, px))); } }
+  else if (m == ${M.SOIL} && sub == 1) { // a trail: earth and fine gravel trodden pale in the middle, its edges frayed. vG: metres from the middle, half the width
+    float e = vG.y - abs(vG.x), fine = 1.0 - smoothstep(0.12, 0.55, px); if (e < (0.16 + 0.34 * (vnoise(p * 1.3 + 9.0) - 0.35) + 0.10 * (vnoise(p * 6.1) - 0.5)) * min(1.0, vG.y * 1.1) * fine) discard;
+    c = mix(vec3(0.205, 0.160, 0.110), mix(vec3(0.300, 0.246, 0.178), vec3(0.372, 0.318, 0.240), n1), smoothstep(0.10, 0.62, e / max(vG.y, 0.3) + (n2 - 0.5) * 0.35)) * mix(vec3(1.0), s.col / vec3(0.087, 0.0617, 0.0419), 0.55) * (0.84 + 0.30 * f1); }
   else if (m == ${M.SOIL}) c = s.col / vec3(0.0524, 0.0347, 0.0231) * mix(vec3(0.066, 0.043, 0.026), vec3(0.098, 0.066, 0.041), n1) * (0.80 + 0.40 * f1);
   else if (m == ${M.COVER}) {
     vec2 u = vG.xy; vec3 iron = mix(vec3(0.040, 0.034, 0.032), vec3(0.082, 0.068, 0.060), n3) * (0.8 + 0.4 * n4); metal = 0.20; rough = 0.62; nn = vec3(0); cav = 1.0;
@@ -250,7 +253,11 @@ export function groundMaterial(engine, grown = null) {
     #elif defined(GROWN)
       vQ = position.xz;
     #endif
-      emit(position, position, normalize(normal.xyz)); }`, shadowFrag: grown ? `${FREE_HOLE}in vec2 vQ; out vec4 o; void main() { if (freeHole(vQ)) discard; o = vec4(1.0); }` : undefined });
+      emit(position, position, normalize(normal.xyz));
+    #ifdef SHADOW
+      if (aT.x > ${M.SOIL - 0.5} && aT.x < ${M.SOIL + 0.5}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // trails and tree pits lie flat on the ground: they throw no shadow, their frayed edges would show it
+    #endif
+    }`, shadowFrag: grown ? `${FREE_HOLE}in vec2 vQ; out vec4 o; void main() { if (freeHole(vQ)) discard; o = vec4(1.0); }` : undefined });
 }
 // streets: what the `streets` job of load.worker.js returns.
 export function buildStreets(engine, streets, info, tone, maps = []) {
