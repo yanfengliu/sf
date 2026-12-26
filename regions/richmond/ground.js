@@ -40,10 +40,19 @@ const E = (u, v) => [-3527.7 + 0.99803 * u + 0.06279 * v, 1568.05 - 0.06279 * u 
   { name: 'Temple Emanu-El, under the steps of the gate', pave: 'concrete', ring: [[-2.8, 54.4], [2.8, 54.4], [2.8, 60.3], [-2.8, 60.3]].map(p => E(...p)), y: [[60.3, 66.38], [55.95, 68.5], [54.4, 68.5]].flatMap(([v, y]) => [-2, 2].map(u => [...E(u, v), y])) },
 ];
 
+// Holy Virgin Cathedral, in the axes of virgin-parts.js: steps and raised walk belong to the building, the ground lies 5 cm below them.
+const V = (u, v) => [-5859.22 + 0.99803 * u + 0.06279 * v, 2381.7 - 0.06279 * u + 0.99803 * v].map(q => +q.toFixed(2)), virgin = [
+  { name: 'Holy Virgin Cathedral, forecourt', pave: 'concrete', melt: { line: [V(-29.35, 16.15), V(12.75, 16.15)], wide: 0.6 }, ring: [[-29.35, 15.3], [-13.1, 15.3], [-13.1, 13.4], [12.75, 13.4], [12.75, 16.15], [-29.35, 16.15]].map(p => V(...p)), y: [[-29, 15.9, 51.12], [-24, 15.9, 50.98], [-19, 15.9, 50.87], [-14, 15.9, 50.76], [-12, 13.5, 50.73], [-9, 15.9, 50.67], [-4, 15.9, 50.59], [0, 15.9, 50.52], [4, 15.9, 50.48], [8, 13.6, 50.42], [8, 15.9, 50.38], [12.5, 13.6, 50.4], [12.5, 15.9, 50.22]].map(([u, v, y]) => [...V(u, v), y]) },
+  { name: 'Holy Virgin Cathedral, at the door', pave: 'concrete', ring: [[-2.85, 13.6], [2.85, 13.6], [2.85, 15], [-2.85, 15]].map(p => V(...p)), y: 51.17 },
+  { name: 'Holy Virgin Cathedral, under the steps', pave: 'concrete', ring: [[-6.6, 13.95], [-2.86, 13.95], [-2.86, 15.01], [2.86, 15.01], [2.86, 13.95], [6.6, 13.95], [6.6, 15.45], [-6.6, 15.45]].map(p => V(...p)), y: 50.87 },
+  { name: 'Holy Virgin Cathedral, walk to the side door', pave: 'concrete', ring: [[-10.45, -3.3], [-9.15, -3.3], [-9.15, 13.9], [-10.45, 13.9]].map(p => V(...p)), y: [[-3.3, 51.07], [0, 51.07], [13.9, 50.73]].flatMap(([v, y]) => [-10.4, -9.2].map(u => [...V(u, v), y])) },
+];
+
 export default {
   areas: [
     ...legion,
     ...temple,
+    ...virgin,
     { name: 'Kelly’s Cove, foot of the sea wall', pave: SAND, edge: SAND, ring: lay(FOOT), y: high(BEACH) },
     { name: 'Sutro Heights, slope above the road', pave: { stone: 'lawn', colour: '#565537' }, ring: [...beside(1.5), [-8092, 2782], [-8100, 2752], [-8116, 2724], [-8130, 2712], [-8148, 2690], [-8165, 2670], [-8180, 2655], [-8190, 2640], [-8205, 2630], [-8215, 2610], [-8228, 2590], [-8236, 2560], [-8238, 2520]] },
     // under the rocks of cliff-rocks.js, a little inside them; first, so that plaza and path lie over their edge

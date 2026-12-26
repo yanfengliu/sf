@@ -87,8 +87,25 @@ Drawn at rest: x to the right as seen from the drive, z towards the drive, 0 on 
 
 **Weak.** Carving is simplified: corbels without their faces, friezes of the portal as rows of small brackets, the tables of the law with plain strokes instead of letters. The mosaic floor behind the door is not shown. 134,500 triangles near by.
 
+## Holy Virgin Cathedral (-5859, 2382), 1961 to 1977
+
+`holy-virgin.js` puts it together in three parts (domes, body, yard). `virgin-parts.js` colours, styles, arches and mouldings along an arch, one bay of the scalloped walls, onion, cross; `virgin-domes.js` the drums: one twelfth drawn flat, bent round, laid twelve times; `virgin-front.js` front with mosaics and portal, the two sides, roofs, back, yard. Axes: `PLACE`, 3.6 degrees, fitted from the great dome, the four small ones and all walls of the scan (within 5 cm).
+
+**Gold.** `hvGold` is a window style without a window: panes of 7 cm, each a trace out of line, with a share of metal. That is what makes the domes glitter from the street; from afar the same style runs smooth, so nothing changes.
+
+**Sources.** Laser survey of 2023 (USGS, public domain): profiles of domes and drums at half-metre steps, outlines of the parapets, roof, steps, walk, ground. Photographs of Wikimedia Commons, `data/raw/photos/landmarks/holy-virgin/credits.json`: from the south-west (2012, CC BY-SA 4.0) and the south-east (2017, CC BY-SA 4.0), their standpoints computed from the scan (misses of a few pixels), two frontal ones by Carol M. Highsmith (public domain), one of 2018 (CC BY-SA 4.0), one of 2013 (CC BY 3.0). Years, architect: Wikipedia and Clio.
+
+**Colours** are those since the repainting of 2015: white with red bands, doors brown, ground of the cross dark green. Pictures before that show it white all over with golden doors.
+
+**Mosaics** are fields of colour in the tones of the real ones: green and brown-red ground, a bell-shaped field, a golden disc; in the portal gold with a red field and small ones beside it. No figure is copied, and the band over the door has strokes instead of letters.
+
+**Around it.** Wall on Geary, return, gates, lamp pillar and the passage in the east stand where the laser points have them: six pillars 3 m apart at v 15.57, coping at 52.93, caps at 53.2, gates at v 13.7. Pattern of the pierced blocks from the photograph of 2012: in every block a diagonal and two half circles, four blocks make a star. `ground.js` paves the forecourt from the wall to the sidewalk at the heights of the scan. `houses.js` gives the parish building next door its real colours.
+
+**Guesses.** Everything at the back (only the scan shows it) with its windows, the side door in the west after a picture of 2012, inside of the four lanterns (empty), scrolls of the gates; the store behind the corner of the wall and the box at the end of the raised walk, of which the scan has only the tops. Lights: no photograph after dark was found; two lanterns, one lamp at the gate, soft floods on domes and front.
+
+**Weak.** The robes of the mosaics are simpler than the real pattern. The parish building is a house of the rules: no dormers, no arched windows, no recessed corner entrance. 51,600 triangles near by.
+
 ## Next, in this order
 
 1. Sutro Baths' ruins with the slope, the paths and the lookout; the scan of the place is there (`at_-8270_2490`).
-2. Holy Virgin Cathedral on Geary (-5838, 2386) with its gilded domes; its scan is there too.
-3. Balboa (-6889, 2890) and Alexandria Theatre (-5090, 2316), Clement Street.
+2. Balboa (-6889, 2890) and Alexandria Theatre (-5090, 2316), Clement Street.

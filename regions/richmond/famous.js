@@ -16,6 +16,14 @@ export default [
     open: () => import('./temple-emanu-el.js'),
   },
   {
+    id: 'holy-virgin', name: 'Holy Virgin Cathedral', text: '6210 Geary Boulevard, cathedral of the Russian Orthodox Church outside Russia\nBegun in 1961, consecrated in 1977, architect: Oleg N. Ivanitsky\nFive domes of gold mosaic, the cross of the largest rises 38 metres above the street',
+    at: [-5868.98, 2382.61], ground: 49.8, r: 27.5, top: 39.4, face: [0.0628, 0.998],
+    over: [[-5858.9, 2386.8]],
+    ring: [[-5867.58, 2397], [-5849.01, 2395.84], [-5850.68, 2369.34], [-5851.66, 2366.5], [-5856.9, 2366.02], [-5863.49, 2366.44], [-5868.73, 2367.57], [-5869.24, 2370.51]], walls: [[[-5867.58, 2397], [-5849.01, 2395.84], [-5850.68, 2369.34], [-5851.66, 2366.5], [-5856.9, 2366.02], [-5863.49, 2366.44], [-5868.73, 2367.57], [-5869.24, 2370.51]], [[-5869.42, 2396.32], [-5868.77, 2396.28], [-5869.87, 2378.91], [-5870.51, 2378.95]], [[-5887.28, 2397.49], [-5887.25, 2398.09], [-5869.23, 2396.96], [-5869.27, 2396.36]]],
+    doors: [[-5858.26, 51.2, 2396.97, 176.4]],
+    open: () => import('./holy-virgin.js'),
+  },
+  {
     id: 'the-thinker', name: 'The Thinker', text: 'Auguste Rodin, bronze\nModelled about 1880 as the poet above the Gates of Hell, cast about 1904\nGiven to the city by Alma de Bretteville Spreckels; in the court of the Legion of Honor since 1924',
     at: [-7116.37, 1902.77], ground: 116.3, r: 2.1, top: 4.2, face: [0.7515, -0.6598], near: 7,
     free: true, walls: [[[-7115.87, 1900.94], [-7114.54, 1902.45], [-7116.87, 1904.6], [-7118.2, 1903.09]]],

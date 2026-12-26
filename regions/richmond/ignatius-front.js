@@ -16,7 +16,7 @@ const farDoor = (G, x) => { stone(G, C.gold, 7); leaf(G, x, Y.floor, 110.9, 1.42
 export function middle(G, D, B, S, P, near) {
   const f = Y.floor, w = 0.6;
   // steps, cheeks, floor, pedestals
-  G.use(C.step, { sty: STY.concrete, rough: 0.9 }); const L = []; for (let k = 11; k > 0; k--) L.push([4.45 + 0.345 * k, f - 0.154 * k - (k === 11 ? 0.6 : 0)], [4.45 + 0.345 * k, f - 0.154 * (k - 1)]); draw(G, 0, 9.8, near ? [...L, [4.45, f], [w, f]] : [[8.2, 103], [4.45, f], [w, f]]);
+  G.use(near ? C.step : 0x54524d, { sty: STY.concrete, rough: 0.9 }); const L = []; for (let k = 11; k > 0; k--) L.push([4.45 + 0.345 * k, f - 0.154 * k - (k === 11 ? 0.6 : 0)], [4.45 + 0.345 * k, f - 0.154 * (k - 1)]); draw(G, 0, 9.8, near ? [...L, [4.45, f], [w, f]] : [[8.2, 103], [4.45, f], [w, f]]);
   stone(G, C.base); G.box(9.8, Y.foot, 4.4, 10.4, f + 0.5, 7.4, 'b'); const foot = [[0.66, f - 0.4], [0.66, f + 0.2], [0.58, f + 0.28], [0.58, Y.base - 0.24], [0.62, Y.base - 0.2], [0.68, Y.base - 0.08], [0.68, Y.base]];
   for (const x of [1.83, 5.49, 9.2]) { stone(G, C.base); if (near) squares(G, x, 3.75, foot, { top: true }); else G.box(x - 0.65, f - 0.3, 3, x + 0.65, Y.base, 4.4, 'bk'); stamp(G, P.low(), x, 0, 3.75); if (near) { stamp(D, P.lowEnds(), x, 0, 3.75); stamp(D.afar, P.lowBlocks(), x, 0, 3.75); } }
   // wall with the doors, ceiling
