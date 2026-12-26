@@ -9,7 +9,7 @@ export const KINDS = [
   { name: 'lamp_concrete', size: 1, label: 'Street light', r: 0.2, h: 8.9, arm: 2.7 },
   { name: 'lamp_twin', size: 1, label: 'Street light', r: 0.18, h: 10.2, arm: 2.8 },
   { name: 'lamp_lantern', size: 0, label: 'Street light', r: 0.2, h: 4.9 },
-  { name: 'lamp_acorn', size: 0, label: 'Street light', r: 0.2, h: 4.8 },
+  { name: 'lamp_acorn', size: 0, label: 'Street light', r: 0.2, h: 4.8 }, { name: 'lamp_acorn_bay', size: 0, label: 'Street light', r: 0.2, h: 4.8 },
   { name: 'lamp_tear', size: 1, label: 'Street light', r: 0.2, h: 8.3, arm: 1.7 },
   { name: 'lamp_tear2', size: 1, label: 'Street light', r: 0.2, h: 8.3, arm: 1.7 },
   { name: 'lamp_bay', size: 1, label: 'Street light', r: 0.2, h: 8.3, arm: 1.7 }, // the Embarcadero's

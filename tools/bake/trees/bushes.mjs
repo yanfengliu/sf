@@ -5,7 +5,7 @@
 //   node tools/heavy.mjs bake --gb 4 --as plants -- node --max-old-space-size=3500 tools/bake/trees/bushes.mjs [H7 J8 …] [--write] [--pic out x z half]
 // It counts them; --write: -> public/world/bushes.bin (after clear.mjs), columns as in trees.bin; --pic: a list for a picture (out.json).
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import sharp from 'sharp';
-import { unpack } from '../pack.mjs'; import { openScan } from '../houses/roofs.mjs'; import { groundOf, terrainOf } from '../ground/read.mjs'; import { boxOf } from '../../../src/world/sheets.js'; import { sampler } from '../../../src/world/town/record.js'; import { FINE, tints, written } from './tint.mjs';
+import { unpack } from '../pack.mjs'; import { openScan } from '../houses/roofs.mjs'; import { groundOf, terrainOf } from '../ground/read.mjs'; import { piers } from '../ground/piers.mjs'; import { inPoly } from '../lib.mjs'; import { boxOf } from '../../../src/world/sheets.js'; import { sampler } from '../../../src/world/town/record.js'; import { FINE, tints, written } from './tint.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'), SOFT = 170, SPOT = 0.65, LEAST = 0.7, MOST = 4.6, REACH = 3.2, APART = 2.3, LUSH = 0.27;
 
 const chance = (a, b, k) => { let t = Math.imul(a * 73856093 ^ b * 19349663 ^ k * 83492791, 0x2C1B3C6D); t = Math.imul(t ^ t >>> 15, 0x297A2D39); return ((t ^ t >>> 13) >>> 0) / 4294967296; };
@@ -24,9 +24,9 @@ export async function bushes(S, { trees = [] } = {}) {
   for (let i = 0; i * 6 < soft.length; i++) if (soft[i * 6 + 4] === 1) wild[SOFT + i] = soft[i * 6] === 15 && soft[i * 6 + 2] > soft[i * 6 + 1] && !dunes ? 2 : 1; // 2: closed scrub. On the dunes of the ocean the green is ice plant, a hand high
   let any = 0; const own = new Uint8Array(w * d); for (let o = 0; o < own.length; o++) if (own[o] = wild[id[o]]) any++; if (any < 200) return [];
   const scan = openScan([x0 - 8, z0 - 8, x1 + 8, z1 + 8]), { res, W, H } = scan, h = new Float32Array(W * H).fill(-9), shut = new Uint8Array(W * H);
-  const green = dunes ? () => 0 : await greens(S);
+  const green = dunes ? () => 0 : await greens(S), planks = piers(boxOf(S)), afloat = (x, z) => planks.some(p => x > p.box[0] && x < p.box[2] && z > p.box[1] && z < p.box[3] && inPoly(p.ring, x, z)); // nothing grows on the deck of a pier
   // A spot counts as wild when its neighbours are wild too: nothing grows over the edge of a path, a road or a yard
-  const free = (x, z) => { const i = Math.floor((x - x0) / SPOT), j = Math.floor((z - z0) / SPOT); if (i < 1 || j < 1 || i >= w - 1 || j >= d - 1) return false; const o = j * w + i; return own[o] && own[o - 1] && own[o + 1] && own[o - w] && own[o + w] && land.at(x, z) > 2.4; }; // nor below the tide line, where the scan saw the water
+  const free = (x, z) => { const i = Math.floor((x - x0) / SPOT), j = Math.floor((z - z0) / SPOT); if (i < 1 || j < 1 || i >= w - 1 || j >= d - 1) return false; const o = j * w + i; return own[o] && own[o - 1] && own[o + 1] && own[o - w] && own[o + w] && land.at(x, z) > 2.4 && !afloat(x, z); }; // nor below the tide line, where the scan saw the water
   for (const [x, z, r] of trees) { const R = r + 0.3, i0 = Math.max(0, Math.floor((x - R - scan.x0) / res)), i1 = Math.min(W - 1, Math.ceil((x + R - scan.x0) / res)), j0 = Math.max(0, Math.floor((z - R - scan.z0) / res)), j1 = Math.min(H - 1, Math.ceil((z + R - scan.z0) / res)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot(scan.x0 + (i + 0.5) * res - x, scan.z0 + (j + 0.5) * res - z) < R) shut[j * W + i] = 1; }
   for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) { const v = scan.cell(i, j); if (!(v > -20)) continue; const x = scan.x0 + (i + 0.5) * res, z = scan.z0 + (j + 0.5) * res, gx = land.at(x + 0.7, z) - land.at(x - 0.7, z), gz = land.at(x, z + 0.7) - land.at(x, z - 0.7); h[j * W + i] = v - land.at(x, z) - Math.hypot(gx, gz) / 1.4 * 0.35; }
   // What rises higher is a tree or a pole: its edge is no bush

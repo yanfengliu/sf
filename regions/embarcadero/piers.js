@@ -1,6 +1,7 @@
 import { STY, plain, win, mould, pierce, arc, letters, width, dentils, flag, pole, slope } from '../../src/world/assets/landmarks/kit.js';
 import { frame } from '../../src/world/assets/landmarks/parts.js';
 import { FRONTS, KINDS, NARROW, DEEP, layOf } from './piers.plan.js';
+import { cut, flat, fill, along } from './shapes.js';
 
 // The bulkhead buildings of the piers: long stuccoed wings with grooved pilasters, and in their middle a portal with one great arch. All of 1915 to 1938 follow one scheme, so one set of tools draws them; what sets them apart stands in piers.plan.js.
 const PI = Math.PI, dirt = [0.05, 0.12, 0.05, 0], IRON = 0x2b2c2a, STEP = 0.66; // height of a course of the grooved piers, on the page the same everywhere
@@ -13,20 +14,6 @@ win('piGrid', { ...glass, cell: [1.25, 1.3], panes: [1, 1], bar: [0.09, 0.09], o
 win('piBack', { ...glass, cell: [4.7, 5.2], panes: [3, 4], bar: [0.05, 0.05], open: [0.3, 0.26, 0.7, 0.8], depth: 0.2, lit: -0.2, kind: 'concrete', weather: dirt });
 
 // ---- shapes ----
-// Wall in the plane z from x0 to x1 and y0 up to top(x) with one hole: straight jambs from `sill`, closed by the line H [[x, y], …] from the left springing to the right one.
-function cut(G, x0, x1, y0, top, z, H, sill, depth) {
-  const q = (a, b, c, d, e, f, g, h) => { if (c - a > 1e-4) G.quad8(a, b, z, c, d, z, e, f, z, g, h, z, a, b, c, d, e, f, g, h); }, l = H[0][0], r = H.at(-1)[0]; q(x0, y0, l, y0, l, top(l), x0, top(x0)); q(r, y0, x1, y0, x1, top(x1), r, top(r)); if (sill > y0) q(l, y0, r, y0, r, sill, l, sill);
-  for (let i = 0; i + 1 < H.length; i++) { const [a, b] = H[i], [c, d] = H[i + 1]; q(a, b, c, d, c, top(c), a, top(a)); if (depth) G.quad(a, b, z - depth, c, d, z - depth, c, d, z, a, b, z); }
-  if (depth) { G.quad(l, sill, z, l, sill, z - depth, l, H[0][1], z - depth, l, H[0][1], z, 0, sill, depth, H[0][1]); G.quad(r, sill, z - depth, r, sill, z, r, H.at(-1)[1], z, r, H.at(-1)[1], z - depth, 0, sill, depth, H.at(-1)[1]); G.quad(l, sill, z, r, sill, z, r, sill, z - depth, l, sill, z - depth); }
-}
-// Flat arch over an opening w wide that rises by h.
-const flat = (x, spring, w, h, n) => { const R = (w * w / 4 + h * h) / (2 * h), a = Math.asin(w / 2 / R); return Array.from({ length: n + 1 }, (_, i) => { const t = -a + 2 * a * i / n; return [x + R * Math.sin(t), spring + h - R + R * Math.cos(t)]; }); };
-// What fills a hole, as a fan of upright strips.
-const fill = (G, H, sill, z, nx, ny, y1 = null) => { const l = H[0][0], w = H.at(-1)[0] - l, h = (y1 ?? Math.max(...H.map(p => p[1]))) - sill, U = x => (x - l) / w * nx, V = y => (y - sill) / h * ny; for (let i = 0; i + 1 < H.length; i++) { const [a, b] = H[i], [c, d] = H[i + 1], p = y1 ? Math.min(b, y1) : b, q = y1 ? Math.min(d, y1) : d; if (p <= sill + 1e-3 && q <= sill + 1e-3) continue; G.quad8(a, sill, z, c, sill, z, c, q, z, a, p, z, U(a), 0, U(c), 0, U(c), V(q), U(a), V(p)); } };
-// A section [[outward from the edge of the opening, z], …] from the outside in, drawn along jambs and round head of a great arch.
-function along(G, x, r, spring, y0, S, seg) {
-  const at = o => { const R = r + o; return [[x - R, y0], ...arc(x, spring, R, R, 180, 0, seg), [x + R, y0]]; }; for (let k = 0; k + 1 < S.length; k++) { const A = at(S[k][0]), B = at(S[k + 1][0]), za = S[k][1], zb = S[k + 1][1], d = Math.hypot(S[k + 1][0] - S[k][0], zb - za); let s = 0; for (let i = 0; i + 1 < A.length; i++) { const l = Math.hypot(A[i + 1][0] - A[i][0], A[i + 1][1] - A[i][1]); G.quad(A[i][0], A[i][1], za, B[i][0], B[i][1], zb, B[i + 1][0], B[i + 1][1], zb, A[i + 1][0], A[i + 1][1], za, 0, s, d, s + l); s += l; } }
-}
 // The writer turned by the angle a round (cx, cy) in the plane of the wall: letters on an arc.
 const turned = (G, cx, cy, a) => { const c = Math.cos(a), s = Math.sin(a), o = { use: (...v) => (G.use(...v), o), quad: (...q) => { for (let i = 0; i < 12; i += 3) { const x = q[i], y = q[i + 1]; q[i] = cx + x * c + y * s; q[i + 1] = cy - x * s + y * c; } return G.quad(...q); } }; return o; };
 function sign(G, text, x, y, z, h, R, col) { // dots stand between the words, as on every pier
