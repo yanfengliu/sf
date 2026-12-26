@@ -2,6 +2,8 @@
 
 San Francisco in the browser: 166,000 buildings, 2,000 km of streets, about 600,000 trees, and residents who have a home, a job and a plan for the day. Drawn with three.js on WebGL2. It runs on static files; there is no server behind it.
 
+![A cable car climbs Hyde Street, Alcatraz behind it: a frame of the page, not a photograph](docs/hyde-street.jpg)
+
 ## Look at it
 
 ```
