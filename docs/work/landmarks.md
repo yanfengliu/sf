@@ -20,6 +20,9 @@ export default [{
   ring: [[x, z], …],                        // its ground plan, for the outline a click draws. Left out: that of the largest house in `over`
   walls: [[[x, z], …], …],                  // what nobody walks through. Left out: the ring. [] for something open like an arcade
   doors: [[x, y, z, heading], …],           // the entrances that are in use, main one first; heading: degrees clockwise from north in which one looks when stepping out. The residents will use them
+  near: 4,                                  // only if needed: from how many pixels a metre covers the near version is wanted (2)
+  flat: true,                               // for what lies flat (tracks): no sunlight map of its own. There are 192 of these for the whole city; a landmark under 5 m needs none either
+  along: [[x, z], …], wide: 22,             // for what is long and winding: places on it and how far around them it reaches, instead of the distance to a circle
   open: () => import('./city-hall.js'),
 }];
 ```

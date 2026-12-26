@@ -14,16 +14,16 @@ const NEAR = 2, STAY = 0.75, MOST = 14, ASKED = 2, PORTION = 1 << 20, SEEN = 0.8
 export class Works {
   // list: entries of famous.js with the name of their region. get: asks a helper for a version.
   constructor(ctx, list, get) {
-    Object.assign(this, { ctx, e: ctx.e, get, busy: 0, open: false, late: [], only: null, bad: new Map() }); this.list = list.map(q => ({ ...q, c: [q.at[0], q.ground + q.top / 2, q.at[1]], R: Math.hypot(q.r, q.top / 2), close: q.near ?? NEAR, q: 0, px: 0, far: null, near: null, tile: 0 }));
+    Object.assign(this, { ctx, e: ctx.e, get, busy: 0, open: false, late: [], only: null, bad: new Map() }); this.list = list.map(q => ({ ...q, c: [q.at[0], q.ground + q.top / 2, q.at[1]], R: Math.hypot(q.r, q.top / 2), close: q.near ?? NEAR, q: 0, px: 0, far: null, near: null, tile: 0, flat: q.flat || Math.hypot(q.r, q.top / 2) < 5 })); // flat: without a sunlight map of its own, for what is flat or small (there are 192 of them for the whole city)
     const pages = (name, verts, slots) => new Pages(this.e, structure(), LAYOUT, { verts, slots, name }); this.pages = { far: pages('landmarks', 1 << 18, 512), near: pages('landmarks', 1 << 18, 128) };
   }
   // How large everything is for an eye at p. k: pixels a metre covers at one metre.
-  size(p, k) { for (const w of this.list) { const flat = Math.hypot(p.x - w.at[0], p.z - w.at[1]), d = Math.max(1, Math.hypot(Math.max(0, flat - w.r), Math.max(0, p.y - w.ground - w.top, w.ground - p.y))); w.q = k / d; w.px = 2 * w.R * k / Math.max(w.R, Math.hypot(flat, p.y - w.c[1])); } }
+  size(p, k) { for (const w of this.list) { const flat = Math.hypot(p.x - w.at[0], p.z - w.at[1]); let side = flat - w.r; if (w.along) { side = 1e9; for (const q of w.along) side = Math.min(side, Math.hypot(p.x - q[0], p.z - q[1]) - w.wide); } const d = Math.max(1, Math.hypot(Math.max(0, side), Math.max(0, p.y - w.ground - w.top, w.ground - p.y))); w.q = k / d; w.px = 2 * w.R * k / Math.max(w.R, Math.hypot(flat, p.y - w.c[1])); } }
   // What the first picture shows is asked for at once. view: { at, look, fov }.
   begin({ at, look, fov = 50 }) { this.size({ x: at[0], y: 60, z: at[1] }, 540 / Math.tan(fov * Math.PI / 360)); const a = Math.atan2(look[0] - at[0], look[2] - at[1]), wide = fov * Math.PI / 180 + 0.25; this.first = this.list.filter(w => { const dx = w.at[0] - at[0], dz = w.at[1] - at[1], b = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - a), Math.cos(Math.atan2(dx, dz) - a))); return w.px > 5 && b < wide + Math.atan2(w.r, Math.hypot(dx, dz)); }).sort((a, b) => b.px - a.px); for (const w of this.first) this.ask(w, 'far'); }
   ask(w, k) { w[k] = { state: 'asked' }; this.busy++; return this.get({ region: w.region, id: w.id, near: k === 'near' }).then(d => { this.busy--; this.land(w, k, d); }, err => { this.busy--; w[k] = { state: 'bad' }; this.bad.set(`${w.region}/${w.id} ${k}`, err); console.error(`[landmarks] ${w.region}/${w.id}, ${k} version:`, err.message); }); }
   land(w, k, d) {
-    if (!w.tile) { w.tile = this.ctx.sun.reserve(new THREE.Sphere(new THREE.Vector3(...w.c), w.R), 1, true); } const S = d.styles.map(styleId), T = new Uint8Array(32).fill(w.tile); structure(); // the new styles go to the graphics card
+    if (!w.tile && !w.flat) { w.tile = this.ctx.sun.reserve(new THREE.Sphere(new THREE.Vector3(...w.c), w.R), 1, true); } const S = d.styles.map(styleId), T = new Uint8Array(32).fill(w.tile); structure(); // the new styles go to the graphics card
     w[k] = { state: 'coming', S, T, h: this.pages[k].hold(d.position.length / 3, d.index.length, d.ball, d), ball: d.ball, feature: d.feature, until: d.until, on: new Uint8Array(d.start.length), names: d.names, tris: d.index.length / 3, lines: d.lines ? new Strand(this.e, d.lines, 'landmark-lines') : null, hands: d.hands, lights: d.lights, todo: Object.keys(LAYOUT).concat('index').map(n => [n, d[n], 0]) };
   }
   // A portion of what has arrived goes to the graphics card.
@@ -33,7 +33,7 @@ export class Works {
       v.state = 'here'; v.S = v.T = null; if (k === 'far') this.stand(w, v); }
   }
   // The far version has arrived: it throws the shade for the landmark's own sunlight map, and brings the lights and the hands of the clocks.
-  stand(w, v) { const g = v.h.p.g, s = v.h.s.map(q => v.h.p.tiles.start[q]), n = [...v.h.count]; this.ctx.sun.cast(w.tile, stretch(g, structure().shadow, s, n)); this.late.push([g, s, n]); for (const k in v.lights) this.ctx.lights[k].push(...v.lights[k]); for (const h of v.hands) clock(this.ctx, h.name, h.faces, h.col, 0.12); v.lights = v.hands = null; }
+  stand(w, v) { const g = v.h.p.g, s = v.h.s.map(q => v.h.p.tiles.start[q]), n = [...v.h.count]; if (w.tile) this.ctx.sun.cast(w.tile, stretch(g, structure().shadow, s, n)); this.late.push([g, s, n]); for (const k in v.lights) this.ctx.lights[k].push(...v.lights[k]); for (const h of v.hands) clock(this.ctx, h.name, h.faces, h.col, 0.12); v.lights = v.hands = null; }
   set(v, k, j, on) { if (!!v.on[j] === on) return; v.on[j] = on ? 1 : 0; this.pages[k].show(v.h, j, on); }
   // Shows of a version whatever is large enough to be seen, or nothing of it.
   show(w, k, on, p, m) { const v = w[k], n = v.on.length; for (let j = 0; j < n; j++) { let want = on; if (on && (v.feature[j] || v.until[j])) { const q = j * 4, s = m / Math.max(1, Math.hypot(v.ball[q] - p.x, v.ball[q + 1] - p.y, v.ball[q + 2] - p.z) - v.ball[q + 3]); if (v.feature[j]) want = v.feature[j] * s > SEEN * (v.on[j] ? 0.85 : 1); if (v.until[j]) want &&= s < v.until[j] * (v.on[j] ? 1.1 : 1); } this.set(v, k, j, want); } }

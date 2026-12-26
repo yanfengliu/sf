@@ -1,0 +1,5 @@
+// The station at 4th and King, measured in the laser scan of 2023 and the open map. s: metres along the platforms from the glass hall into the yard, t: metres across them from Townsend Street towards King Street.
+export const A = [2210, 2788.6], TURN = Math.atan2(-0.7096, -0.7046), U = [-0.7046, 0.7096], V = [-0.7096, -0.7046], place = (s, t) => [A[0] + U[0] * s + V[0] * t, A[1] + U[1] * s + V[1] * t], back = (x, z) => [(x - A[0]) * U[0] + (z - A[1]) * U[1], (x - A[0]) * V[0] + (z - A[1]) * V[1]];
+export const FLOOR = 3.74, PLATFORMS = [-1.45, 10.04, 21.6, 33.1, 44.8, 56.3], HALF = 2.33, FAR = 183, TRACK = 4.07; // middle lines of the platforms, half their width, their length, and how far off the middle a track lies
+export const box = (s0, t0, s1, t1) => [place(s0, t0), place(s1, t0), place(s1, t1), place(s0, t1)], bed = (s, t) => 3.42 - 0.0023 * s - 0.0021 * t - 0.000022 * s * Math.max(0, t) * 0.6, deck = s => FLOOR - 0.0019 * Math.max(0, s), BED = [1.2, -8.6, 188, 63.4]; // height of the ballast between the platforms, and of the platforms
+export const inBed = (s, t) => s > BED[0] && s < BED[2] && t > BED[1] && t < BED[3];
