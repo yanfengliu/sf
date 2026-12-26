@@ -352,7 +352,16 @@ What the facts do not say and somebody had to decide. The number behind each sta
 
 - **New buildings.** 790 buildings of `data/work/houses/stock.json` came after my list of houses. Behind the doors of 176 somebody lives or works already, because the ground plans of 26 December look for the nearest door as it is drawn: 392 homes at MIRA, 223 at 222 Taylor, 126 at Vance, the hospital on Van Ness. 614 are empty, 19 of them with more than 3,000 m² of floor, among them the Four Seasons Residences, the newest house of Trinity Place and Pride Hall. 420 lots with 5,202 homes (1.2 %) had no drawn house in my list; 38 of them use the door of a new building now, at the others people step out at the address.
 - **Stockton Tunnel:** its new stairs as walks (`WALKS` in `regions/north-beach/tunnel-plan.js`); until then people fade out below and in above.
-- **Fewer visits, later in the day,** to Yerba Buena Gardens, the Painted Ladies, Alamo Square and the lookout on Twin Peaks (`tools/life/sights.json`); then `unseen` in `spots.mjs` can go. On the Tuesday 5,945 visitors of these places are not shown, on the Saturday 7,980. Other open sights were not counted.
+- **Fewer visits, later in the day,** to open sights (`tools/life/sights.json`), so that whoever finds no room goes elsewhere in the plan and nobody has to be left out; then `unseen` in `spots.mjs` can go. On the Tuesday 5,945 visitors are not shown, on the Saturday 7,980. How many are plausible at once, by the lead's estimate, beside what is live since 26 December:
+
+| Open sight | Tuesday, wanted | Tuesday, now | Saturday noon, wanted | Saturday 12:24, now |
+| --- | --- | --- | --- | --- |
+| Alamo Square with the Painted Ladies | 15 in the morning | 97 at 10:24 | 50 | 252 |
+| Lookout on Twin Peaks | 30 in the morning | 80 at 10:24 | 80 | 116 |
+| Sutro Baths | 25 in the morning | 56 at 10:24 | 80 | about 285 |
+| Lawn of Yerba Buena Gardens | 40 before noon, 150 at lunch | 49 at 10:24, 148 at 12:24 | 200 | 254 |
+
+  Other viewpoints alike; they were not counted. By the way my visitors spread over the day, that means about 500 visits on the Tuesday and 1,900 on the Saturday to Alamo Square instead of 12,145 and 15,868, and about 510 and 2,200 to Twin Peaks instead of 5,953 and 9,058. So the two days need a goal each; today there is one number per sight.
 - **After it:** runners, bicycles and dogs on the promenade of Crissy Field; hand trucks, crates and people who lean at a wall; bicycles at the racks; riders for the trains at 4th and King; the parked cars once more when the parklets have been cleared.
 
 **Tried at junctions and dropped:** whoever drives into a crossing needs the next one too when no car can stand between the two (239 cars taken out instead of 179 around Hyde and Lombard); whoever waits for room in a full street is let in (no difference). Left as they are: long queues at turns into full streets, and cars that stand in the offset crossing at (−92, 280).
