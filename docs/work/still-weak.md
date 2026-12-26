@@ -9,7 +9,7 @@ State of 26 December 2026. The expert's list and what was done about it is in [s
 - No station entrances of BART and Muni, no turntables at Beach and Bay Street, no trusses on two drawbridges, no poles at stops of companies other than Muni, no dogs, scooters or bicycles at racks in the streets, no kelp and driftwood.
 - Many famous buildings still wear a front made by rule: Main Library, Davies Symphony Hall, Palace Hotel, Moscone Center, the Balboa and the Alexandria Theatre and others (list in [landmarks.md](landmarks.md)).
 - 19 fountains run, five more wait until the residents know of them (wish 785: Ghirardelli Square, Tortoises, Botanical Garden and two others). Their basins are as large as in the aerial picture, their walls and jets are made by rule; figures are missing (the mermaids of Ghirardelli Square, the tortoises on Nob Hill, the dandelions). About 25 more on the map are hidden under trees or roofs in the picture and are left out, Lotta's Fountain on Market Street among them.
-- The film over the whole city is not made; it comes when the city is done, with what the owner wants in it. The tool for it works ([film.md](film.md)): no sound, only cuts and fades between shots.
+- The film over the whole city is not made; it comes when the city is done, with what the owner wants in it. The tool for it works ([film.md](film.md)), tried with placed people, fog, a running sun and 4K: no sound, only cuts and fades between shots, and every take meets other traffic.
 
 ## People and traffic
 
