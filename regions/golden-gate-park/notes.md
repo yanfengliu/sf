@@ -50,10 +50,40 @@ The places from which the photographs of 2012, 2014, 2018, 2019 and 2023 were ta
 **Measured** in the laser scan of 2023 (USGS, public domain): place, turn, eaves and ridges of pagoda (top 94.9), temple gate, both gates, tea house, shop and shelter; the arch of the Drum Bridge; deck and piers of the footbridge; shores, islands, tongue and water levels of the ponds; terrace, stairs and floors; height and place of trees, pines and rocks where the scan shows them. Paths come from the open map, moved by up to 1.5 m to where the scan has them.
 
 **Counted and traced** (bays, brackets, rafters, doors, lattices, rails, steps, stepping stones) after photographs from Wikimedia Commons. Those with many fixed points were solved for their camera (rest errors 3 to 9 pixels) and our pictures laid beside them:
-- Tobias Kleinlercher 2016 (CC BY-SA 3.0): temple gate TK1 to TK3 and TK6, main gate TK1 and TK2, Drum Bridge TK3 and TK4, tea house TK6, footbridge TK17; Daderot, 5 November 2013 (CC0): DSC00154 Buddha, 157, 163, 164 stepping stones, 166, 251 dry garden, 260 tea house; Dennis G. Jarvis, 7 August 2011 (CC BY-SA 2.0): pagoda; Elisa.rolle 2008 (CC BY-SA 3.0) and Jrozwado (CC BY-SA 4.0): pagoda; BrokenSphere, 8 November 2009 (CC BY-SA 3.0): both gates; Dyer9380, 2009 (CC0) and kevinmcgill (CC BY-SA 2.0): main gate; Leonard G., 2005 (CC SA 1.0): Drum Bridge; Selena N., 2008 (CC BY 2.0): temple gate; Yelderberry, 24 November 2026 (CC BY-SA 4.0): the present colours. All titles and links: `data/raw/photos/landmarks/tea-garden/credits.json`.
+- Tobias Kleinlercher 2016 (CC BY-SA 3.0): temple gate TK1 to TK3 and TK6, main gate TK1 and TK2, Drum Bridge TK3 and TK4, tea house TK6, footbridge TK17; Daderot, 5 November 2013 (CC0): DSC00154 Buddha, 157, 163, 164 stepping stones, 166, 251 dry garden, 260 tea house; Dennis G. Jarvis, 7 August 2015 (CC BY-SA 2.0): pagoda; Elisa.rolle 2008 (CC BY-SA 3.0) and Jrozwado (CC BY-SA 4.0): pagoda; BrokenSphere, 8 November 2009 (CC BY-SA 3.0): both gates; Dyer9380, 2009 (CC0) and kevinmcgill (CC BY-SA 2.0): main gate; Leonard G., 2005 (CC SA 1.0): Drum Bridge; Selena N., 2008 (CC BY 2.0): temple gate; Yelderberry, 24 November 2026 (CC BY-SA 4.0): the present colours. All titles and links: `data/raw/photos/landmarks/tea-garden/credits.json`.
 
 **Chosen freely.** Which plant stands where between the shores is drawn by lot, as dense as the photographs show; the board fence along the drive; the walls of the shop; details of the two booths; the places of some lanterns; the right half of the stone bridge at the south gate mirrored from the left; the three carved boards over the south gate (waves and clouds of our own); the stones and mounds of the dry garden, laid after one photograph; the stones of paths and terrace. The character board on the main gate is left without a readable name. Light by night: no free photograph shows any; warm lamps under the eaves of pagoda and temple gate, in the tea house and under the main gate's balcony are ours.
 
 **Weak.** Close up (under 3 m) the leaves of the clipped shrubs are single small triangles. Pines stand on simple curved trunks. In the real garden more ferns, irises and moss cover the banks. The rooms of tea house and shop are dark. Until the lead's ponds follow the new shores (wish), the open map's basin with its concrete rim stands in the great pond, and the narrow waters at the stepping stones, the Drum Bridge and the tea house lie dry.
 
 **For the film.** Over the pond to the pagoda in the morning; from the slabs towards the Drum Bridge; the stepping stones; pagoda and temple gate mirrored in the pond at night.
+
+## Dutch Windmill with the Queen Wilhelmina Tulip Garden
+
+**Files.** `windmill.js` what both mills share: bodies through rings, shingles laid one by one, concrete with the marks of its boards or its layers, sails that twist along their stocks, the wheel at the tail, the floor of the gallery; `dutch-windmill.js`; `mill-pumphouse.js`; `tulips.plan.js` places and heights, `tulips.ground.js` paths, lawn and soil, `tulips.js` what grows there.
+
+**Measured** in the laser scan of 2023 (USGS, public domain): axis (-7892.9, 3491.035); radius 4.34 m at 17.05, 9.7 cm less with every metre up, 8.8 cm more with every metre down; gallery at 17.05 with a radius of 9.17, rail 18.06; cap turned 4.8 degrees from the west to the south, its shape from a table of half widths, top 34.79; shaft 9.1 degrees up; sails 15.4 m long, 2.25 m of lattice with 36 bars, twist from 30 degrees near the shaft to 16 at the tip; wheel 6.95 m behind the axis at 34.8. Garden: aerial picture of 2022, ground from the survey of 2023. Pump house: place, size, eaves (10.0) and hipped roof (11.6).
+
+**Counted and traced** after photographs from Wikimedia Commons: windows, plaques, 16 struts, 40 sides and 20 posts of the gallery, 28 copper diamonds round the dome, 64 blades. Gregory Varnum, 11 March 2018 (CC BY-SA 4.0, ten pictures; the camera of number 1757 was solved from the mill itself, our picture lies on it); BrokenSphere, 10 February 2008 (CC BY-SA 1.0 and 3.0); Sarah Stierch, 31 December 2011 (CC BY 4.0); Daderot, 18 May 2026 (CC0). Garden: Junipercypress, 6 April 2021, Harry Cutts, 26 October 2019 (both CC BY-SA 4.0), Mutante (CC BY-SA 3.0).
+
+**The sails stand still.** They have the same place in the photographs of 2008, 2011, 2018 and 2021 and in the scan of 2023. So they do not turn here either.
+
+**Chosen freely.** The garden is in bloom as in March and April the whole year. Where trees hide the beds from above their ends are a guess. Walls, door and louvres of the pump house: no photograph shows them.
+
+**Weak.** The far version of the beds is a soft carpet; tulips and leaves come from about 60 m on. Nothing moves in the wind.
+
+**For the film.** From the bed at the path over the lawn to the mill (22.8, 44.5 in the axes of `tulips.plan.js`, eye 1.6 m); from the Great Highway with the sails over the trees.
+
+## Murphy Windmill with the millwright's cottage
+
+**Files.** `murphy-windmill.js`, `millwright-cottage.js`, `murphy.ground.js`.
+
+**Measured** in the laser scan of 2023: axis (-7826.10, 4094.73); tower with eight sides, 4.76 m from the axis at 17.35 and 3.38 m at 29.35; gallery at 15.45, 10.98 m from the axis; cap with eight corners from 31.05 to 34.8, looking north-west; shaft 11 degrees up; sails 17.4 m long at 54 degrees and every 90 from there, twist from 24 degrees to 8; wheel with a radius of 2.65 at 35.5, 0.89 m beside the axis and 6.94 m behind it. Cottage: axis of the ridge, eaves (12.8) and ridge (16.5), slope of 44 degrees, three dormers to the front, one wide one behind, chimneys. Paths and lawns: aerial picture of 2022.
+
+**Counted and traced** after photographs from Wikimedia Commons: Gregory Varnum, 11 March 2018 (CC BY-SA 4.0: cap, sails, windows, door of 1905 with its inscription, shutters, front of the cottage); Allie_Caulfield, 13 January 2013 (CC BY 2.0: foot, struts, gable of the cottage); Laika ac, 11 August 2014 (CC BY-SA 2.0); Yair Haklai, 3 June 2012 (CC BY-SA 4.0). The openings of the cottage were read from the solved view of its front, good to about 10 cm.
+
+**The sails stand still** as well: the same X in 2012, 2018 and in the scan. In January 2013 the cap looked the other way.
+
+**Chosen freely.** Openings of the foot on the sides no photograph shows; the back of the cottage apart from its dormer; which flowers stand before it. The trees round both mills are the city's own; two of them were sails which the scan had taken for trees (`trees.js`, `drop`).
+
+**Weak.** No rooms behind the windows of the cottage. The gears and winches at the tail are left out, only its beams, platform and wheel are there.

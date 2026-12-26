@@ -1,0 +1,65 @@
+import { bed, bush, dice, layers, pieces, strip } from './garden.js';
+import { stand } from './japan.js';
+import { STY, shingles, timber } from './windmill.js';
+import { pierce } from '../../src/world/assets/landmarks/kit.js';
+import { plain } from '../../src/world/assets/landmarks/styles.js';
+
+// The millwright's cottage beside the Murphy Windmill, 1909: brick, a slate roof with three small gabled dormers to the front and one wide one behind, white frames, green sashes, a porch with an arch on four columns.
+// Roof, dormers and chimneys: laser scan of 2023; openings: photographs of 2013 and 2018 (notes.md); the back is a guess apart from its dormer.
+// x along the house to the south-east, z to the front, towards the mill, y above the sea.
+plain('mcBrick', 'brick', { joint: [0.215, 0.077, 0.008, 0.24], weather: [0.5, 0.06, 0.3, 0] });
+export const PLACE = [-7804.83, 4075.6, -0.9028];
+const { PI, abs, hypot, min, max } = Math, END = 8.15, DEEP = 3.5, EAVE = 3.86, RIDGE = 16.5, K = 0.951, roof = z => RIDGE - K * abs(z);
+const BRICK = 0x482b21, SLATE = 0x2b3036, TONES = [0x30363c, 0x282d33, 0x3a3f44, 0x23272c], WHITE = 0xb9b7ad, SASH = 0x3d7263, GLASS = 0x151b1e, PIPE = 0x3a201b, POT = 0x8a4d2c;
+const GROUND = [[-9, 8.56], [-6, 8.95], [-3, 9.12], [0, 9.3], [3, 9.45], [6, 9.4], [9, 9.15]], front = x => { for (let i = 0; i + 1 < GROUND.length; i++) if (x <= GROUND[i + 1][0]) { const [a, p] = GROUND[i], [b, q] = GROUND[i + 1]; return p + (q - p) * max(0, (x - a) / (b - a)); } return 9.15; };
+const FLOOR = 9.45, DOOR = -0.34, BIG = { sill: 9.86, spring: 11.5 }, SMALL = { sill: 10.42, spring: 11.26 };
+const FRONT = [{ x: -5.42, w: 1.1, nx: 4, ...BIG }, { x: -2.2, w: 0.56, nx: 3, small: true, ...SMALL }, { x: DOOR, w: 0.94, sill: FLOOR, spring: 11.5, door: true }, { x: 1.62, w: 0.56, nx: 3, small: true, ...SMALL }, { x: 5.1, w: 1.38, nx: 5, ...BIG }];
+const BACK = [{ x: -5.4, w: 1.1, nx: 4, ...BIG }, { x: -1.6, w: 0.7, nx: 3, ...BIG }, { x: 1.7, w: 0.7, nx: 3, ...BIG }, { x: 5.3, w: 1.1, nx: 4, ...BIG }], SIDE = [{ x: -1.74, w: 0.8, nx: 4, ...BIG }, { x: 0, w: 0.6, nx: 3, sill: 13.7, spring: 14.74 }, { x: 1.74, w: 0.8, nx: 4, ...BIG }];
+
+export default (ctx, near) => {
+  const C = stand(...PLACE), G = ctx.geo(), W = ctx.thin(), paint = (col, o) => G.use(col, { sty: STY.wmPaint, rough: 0.72, ...o }), wire = (p, q, r, col) => { const [ax, az] = C.w(p[0], p[2]), [bx, bz] = C.w(q[0], q[2]); W.use(col); W.seg(ax, p[1], az, bx, q[1], bz, r); };
+  // a sash window in an opening of the wall z = 0 of the present place, white boards round it
+  const sash = (o, d = 0.13, board = 0.25) => { const { x, w, sill: a, spring: b, nx = 3 } = o, l = x - w / 2, r = x + w / 2, mid = (a + b) / 2, z = -d;
+    paint(WHITE); G.box(l - board, a, -0.02, l, b, 0.035); G.box(r, a, -0.02, r + board, b, 0.035); G.box(l - board, b, -0.02, r + board, b + board * 0.86, 0.04, ''); G.box(l - board - 0.04, a - 0.17, -0.02, r + board + 0.04, a, 0.07, '');
+    G.use(GLASS, { sty: STY.wmPaint, rough: 0.12 }); G.quad(l, a, z, r, a, z, r, b, z, l, b, z); paint(SASH, { rough: 0.6 }); const bar = (x0, y0, x1, y1, t) => G.box(x0, y0, z, x1, y1, z + t);
+    bar(l, a, l + 0.05, b, 0.05); bar(r - 0.05, a, r, b, 0.05); bar(l, b - 0.05, r, b, 0.05); bar(l, a, r, a + 0.07, 0.05); bar(l, mid - 0.025, r, mid + 0.025, 0.06);
+    if (near) { const rows = o.small || b - a < 1.2 ? [[mid, b], [a + 0.05, mid]] : [[mid, b]]; for (const [p, q] of rows) { for (let i = 1; i < nx; i++) { const u = l + 0.05 + (w - 0.1) * i / nx; bar(u - 0.009, p, u + 0.009, q, 0.03); } bar(l, (p + q) / 2 - 0.009, r, (p + q) / 2 + 0.009, 0.03); } } };
+  const door = o => { const l = o.x - o.w / 2, r = o.x + o.w / 2, a = o.sill, b = o.spring, z = -0.14; paint(WHITE); G.box(l - 0.26, a, -0.02, l, b, 0.05); G.box(r, a, -0.02, r + 0.26, b, 0.05); G.box(l - 0.26, b, -0.02, r + 0.26, b + 0.24, 0.055, ''); paint(0x2c5648); G.quad(l, a, z, r, a, z, r, b, z, l, b, z);
+    if (near) { paint(0x346454); for (const [x0, y0, x1, y1] of [[l, a, l + 0.12, b], [r - 0.12, a, r, b], [l, a, r, a + 0.2], [l, a + 0.86, r, a + 1.0], [l, b - 0.12, r, b]]) G.box(x0, y0, z, x1, y1, z + 0.025); for (const s of [-1, 1]) timber(G, [o.x - s * (o.w / 2 - 0.1), a + 1.0, z + 0.01], [o.x + s * (o.w / 2 - 0.1), b - 0.1, z + 0.01], 0.05, 0.03, [0, 0, 1]); G.use(0x8f7a45, { sty: STY.wmIron, rough: 0.4 }); G.box(r - 0.1, a + 0.98, z, r - 0.06, a + 1.06, z + 0.07); } };
+  const wall = (place, x0, x1, top, holes, tip) => { place(); G.use(BRICK, { sty: STY.mcBrick, rough: 0.94 }); pierce(G, x0, x1, 8.0, top, 0, holes, { depth: 0.13 }); if (tip) G.tri(-tip, top(tip), 0, tip, top(tip), 0, 0, top(0), 0); for (const o of holes) o.door ? door(o) : sash(o); };
+  const low = () => 12.62, gable = x => roof(x) - 0.02;
+  wall(() => C(G, 0, 0, DEEP, 0), -END, END, low, FRONT); wall(() => C(G, 0, 0, -DEEP, PI), -END, END, low, BACK); for (const s of [1, -1]) wall(() => C(G, s * END, 0, 0, s * PI / 2), -DEEP, DEEP, gable, SIDE, 0.3);
+
+  // eaves with their returns, boards up the gables, pipes
+  C(G); for (const s of [1, -1]) { const z = (a, b) => s > 0 ? [a, b] : [-b, -a], box = (x0, y0, a, x1, y1, b, skip) => { const [p, q] = z(a, b); G.box(x0, y0, p, x1, y1, q, skip); }; paint(WHITE); box(-END - 0.02, 12.3, DEEP - 0.02, END + 0.02, 12.6, DEEP + 0.05, ''); box(-END - 0.26, 12.6, DEEP - 0.55, END + 0.26, 12.7, EAVE - 0.12, ''); box(-END - 0.32, 12.7, DEEP - 0.6, END + 0.32, 12.83, EAVE, '');
+    for (const e of [1, -1]) { const x = e * (END + 0.07); timber(G, [x, roof(EAVE) - 0.05, s * EAVE], [x, RIDGE - 0.12, 0], 0.16, 0.22); paint(PIPE); if (near) G.tube(e * (END - 0.2), front(e * 8) - 0.5, s * (DEEP + 0.08), e * (END - 0.2), 12.62, s * (DEEP + 0.08), 0.045, 0.045, 6); else wire([e * (END - 0.2), 8.4, s * (DEEP + 0.08)], [e * (END - 0.2), 12.62, s * (DEEP + 0.08)], 0.045, PIPE); paint(WHITE); } }
+
+  // the roof
+  const X = END + 0.17, long = hypot(EAVE, K * EAVE), ny = EAVE / long, nz = K * EAVE / long; for (const s of [1, -1]) { const z0 = s * EAVE, y0 = roof(EAVE), d = near ? 0.03 : 0.045, a = [-s * X, y0 + d, z0], b = [s * X, y0 + d, z0]; G.use(near ? 0x14171a : SLATE, { sty: near ? STY.wmSplit : STY.wmSlate, rough: 0.8 }); G.quad(...a, ...b, s * X, RIDGE + d, 0, -s * X, RIDGE + d, 0, 0, 0, 2 * X, long);
+    if (near) shingles(G, { y0: 0, y1: long, step: 0.15, wide: [0.17, 0.3], at: (f, t, out) => [s * (f - 0.5) * 2 * X, y0 + 0.036 + t * nz + out * ny, s * (EAVE - t * ny + out * nz)], span: () => 2 * X, facing: () => [0, ny, s * nz], cols: TONES, seed: 70 + s, thick: 0.009, rough: 0.78, loose: 0.4, under: 1 });
+    G.use(0x1d2023, { sty: STY.wmPaint, rough: 0.85 }); for (const e of [1, -1]) timber(G, [e * (X - 0.02), y0 + 0.0, z0], [e * (X - 0.02), RIDGE, 0], 0.05, 0.07); G.box(-X, y0 - 0.02, min(z0, z0 - s * 0.05), X, y0 + 0.05, max(z0, z0 - s * 0.05), ''); }
+  G.use(0x34393e, { sty: STY.wmIron, rough: 0.7 }); timber(G, [-X, RIDGE + 0.055, 0], [X, RIDGE + 0.055, 0], 0.16, 0.05);
+
+  // three dormers to the front
+  for (const x of [-4.95, 0.1, 5.24]) { const z = 3.1, y0 = roof(z), w = 0.63, e = 14.87, top = 15.42, o = { x, w: 0.86, nx: 4, sill: 13.74, spring: 14.72 }; C(G, 0, 0, z, 0); G.use(WHITE, { sty: STY.wmPaint, rough: 0.72 }); G.box(x - w, y0 - 0.1, -0.12, x + w, 13.74, 0); sash(o, 0.09, 0.2); paint(WHITE); G.box(x - w, 14.72, -0.1, x + w, e, 0.03, ''); G.tri(x - 0.74, e, 0.02, x + 0.74, e, 0.02, x, top - 0.05, 0.02); C(G);
+    for (const s of [1, -1]) { G.use(SLATE, { sty: STY.wmSlate, rough: 0.82 }); const zb = (RIDGE - e) / K, u = x + s * w, P = [[u, y0 - 0.1, z], [u, y0, z - 0.1], [u, e, zb], [u, e, z]]; s > 0 ? G.quad(...P[0], ...P[1], ...P[2], ...P[3], 0, 0, 1.3, 1.3) : G.quad(...P[1], ...P[0], ...P[3], ...P[2], 0, 0, 1.3, 1.3);
+      const f = z + 0.16, zt = (RIDGE - top) / K, v = x + s * 0.8, A = [v, e, f], B = [x, top, f], D = [x, top, zt - 0.08], E = [v, e, zb - 0.08]; s > 0 ? G.quad(...A, ...E, ...D, ...B, 0, 0, 1.6, 0.98) : G.quad(...E, ...A, ...B, ...D, 0, 0, 1.6, 0.98); paint(WHITE); timber(G, [v, e - 0.06, f - 0.07], [x, top - 0.075, f - 0.07], 0.13, 0.1); G.box(min(v, x + s * 0.6), e - 0.06, zb, max(v, x + s * 0.6), e - 0.012, f, ''); } }
+  // the wide one behind
+  { const z = 2.76, y0 = roof(z), x0 = -2, x1 = 2, top = 15.06, L = [-1.25, 0, 1.25].map(x => ({ x, w: 0.78, nx: 3, small: true, sill: 14.06, spring: 14.84 })); C(G, 0, 0, -z, PI); G.use(SLATE, { sty: STY.wmSlate, rough: 0.82 }); pierce(G, x0, x1, y0 - 0.1, top, 0, L, { depth: 0.09 }); for (const o of L) sash(o, 0.09, 0.1); C(G); const zb = (RIDGE - 15.7) / K, za = z + 0.16, slant = zz => 15.7 - (zz - zb) * 0.29;
+    G.use(SLATE, { sty: STY.wmSlate, rough: 0.82 }); G.quad(x1 + 0.12, slant(za), -za, x0 - 0.12, slant(za), -za, x0 - 0.12, 15.74, -zb, x1 + 0.12, 15.74, -zb, 0, 0, 4.2, 2.2); for (const [x, s] of [[x1, 1], [x0, -1]]) { const P = [[x, y0 - 0.1, -z], [x, slant(z), -z], [x, 15.7, -zb], [x, y0, -z + 0.1]]; s > 0 ? G.quad(...P[0], ...P[1], ...P[2], ...P[3], 0, 0, 1.4, 1.4) : G.quad(...P[3], ...P[2], ...P[1], ...P[0], 0, 0, 1.4, 1.4); } paint(WHITE); G.box(x0 - 0.12, slant(za) - 0.13, -za, x1 + 0.12, slant(za) - 0.012, -za + 0.05, ''); for (const x of [x0 - 0.12, x1 + 0.08]) timber(G, [x + 0.02, slant(za) - 0.07, -za], [x + 0.02, 15.64, -zb], 0.04, 0.11); }
+  // chimneys
+  for (const x of [-2.95, 2.6]) { G.use(BRICK, { sty: STY.mcBrick, rough: 0.94 }); G.box(x - 0.4, 15.9, -0.31, x + 0.4, 16.78, 0.31); G.box(x - 0.44, 16.78, -0.35, x + 0.44, 16.93, 0.35, ''); G.use(0x4a4d4f, { sty: STY.wmIron, rough: 0.7 }); G.box(x - 0.42, 16.0, -0.33, x + 0.42, 16.24, 0.33, 'bt'); G.use(POT, { sty: STY.wmPaint, rough: 0.85 }); for (const s of [-0.18, 0.18]) { G.lathe(x + s, 0, [[0.13, 16.93], [0.12, 17.02], [0.145, 17.04], [0.12, 17.08], [0.12, 17.16], [0.145, 17.18], [0.12, 17.22], [0.11, 17.27]], near ? 12 : 6); G.lathe(x + s, 0, [[0.11, 17.27], [0.02, 17.26]], near ? 12 : 6); } }
+
+  // the porch: landing and steps of brick, four columns, a gable cut out in an arch
+  { const x = DOOR, h = 1.28; C(G, x, 0, 0, 0); G.use(BRICK, { sty: STY.mcBrick, rough: 0.94 }); G.box(-1.5, 8.4, DEEP - 0.05, 1.5, FLOOR, 5.02); G.box(-1.1, 8.4, 5.02, 1.1, FLOOR - 0.16, 5.4); G.box(-1.1, 8.4, 5.4, 1.1, FLOOR - 0.31, 5.78); paint(WHITE); for (const s of [-1, 1]) for (const z of [DEEP + 0.13, 4.78]) { G.box(s * h - 0.12, FLOOR, z - 0.12, s * h + 0.12, FLOOR + 0.07, z + 0.12); G.lathe(s * h, z, [[0.115, FLOOR + 0.07], [0.085, FLOOR + 0.13], [0.088, FLOOR + 0.7], [0.072, 11.2], [0.1, 11.24], [0.11, 11.28]], near ? 16 : 7, { smooth: true }); G.box(s * h - 0.12, 11.28, z - 0.12, s * h + 0.12, 11.35, z + 0.12, ''); }
+    for (const s of [-1, 1]) { G.box(s * h - 0.11, 11.35, DEEP, s * h + 0.11, 11.54, 4.9, ''); G.box(s * h - 0.19, 11.54, DEEP, s * h + 0.19, 11.64, 4.98, ''); } const T = u => 12.52 - 0.62 * abs(u); C(G, x, 0, 4.88, 0); paint(WHITE); pierce(G, -1.42, 1.42, 11.62, T, 0, [{ x: 0, w: 2.34, sill: 11.62, spring: 11.63, rise: 0.52, point: 0, seg: 10 }], { depth: 1.38 }); C(G, x);
+    for (const s of [-1, 1]) { const f = 5.03, A = [s * 1.6, 11.64, f], B = [0, 12.63, f], D = [0, 12.63, DEEP], E = [s * 1.6, 11.64, DEEP]; G.use(SLATE, { sty: STY.wmSlate, rough: 0.82 }); s > 0 ? G.quad(...A, ...E, ...D, ...B, 0, 0, 1.5, 1.88) : G.quad(...E, ...A, ...B, ...D, 0, 0, 1.5, 1.88); paint(WHITE); timber(G, [s * 1.6, 11.58, f - 0.08], [0, 12.57, f - 0.08], 0.16, 0.1); G.box(min(s * 1.6, s * 1.2), 11.58, DEEP, max(s * 1.6, s * 1.2), 11.625, f, ''); }
+    G.use(0x1c1c1a, { sty: STY.wmIron, rough: 0.6 }); G.box(-0.07, 11.72, 4.13, 0.07, 11.95, 4.27, ''); C(G); for (const s of [-1, 1]) { const u = x + s * 1.02, g = front(x) + 0.05; wire([u, FLOOR + 0.86, 4.9], [u, FLOOR + 0.5, 5.95], 0.018, 0x1d1c1a); wire([u, FLOOR, 4.95], [u, FLOOR + 0.86, 4.9], 0.014, 0x1d1c1a); wire([u, g - 0.2, 5.95], [u, FLOOR + 0.5, 5.95], 0.014, 0x1d1c1a); } }
+  ctx.glow([...(p => [p[0], 11.8, p[1]])(C.w(DOOR, 4.2))], { cd: 70, tone: 0, reach: 9 });
+
+  // poppies before the wall, a dark clipped shrub at the corner
+  const T = layers(ctx, near); for (const g of [T.mean, T.dark, T.leaf]) if (g) C(g); const BLADE = [0x55703a, 0x8a9c5c], poppy = cols => ({ cols, head: 'cup', r: 0.034, per: 40, up: 0.24, leaf: BLADE, leaves: 60, size: [0.2, 0.03] }), sorts = [poppy([0xe0a90f, 0xeabf2a]), poppy([0xd9660f, 0xe27a1e]), poppy([0xe6cf5a, 0xeedd86])], R = dice(4), pick = (x, z) => Math.floor(abs(Math.sin(Math.floor(x * 3.1) * 12.98 + Math.floor(z * 3.7) * 78.2) * 43758.5) % 1 * 3);
+  for (const [line, wide] of [[[[1.6, 4.35], [6.4, 4.35]], 1.35], [[[1.45, 5.1], [1.35, 6.3]], 0.9], [[[-6.7, 4.1], [-2.3, 4.1]], 0.8]]) bed(T, strip(line, wide), { ground: x => front(x) + 0.03, high: 0.12, seed: 3 + Math.floor(R() * 90), sorts, plan: pick, soil: 0x43352a });
+  bush(T, 7.25, 4.3, front(7.25), 0.5, 0.86, { cols: [0x231412, 0x3a201d], size: 0.045, seed: 6, many: 900, rich: true });
+  ctx.put('cottage', G, {}); ctx.wires('rails', W, {}); for (const [name, g, o] of pieces(T, 0.05, 'poppies')) if (g?.n) ctx.put(name, g, o);
+};

@@ -38,6 +38,6 @@ const tea = (species, list) => list.map(([u, v, h, r]) => ({ species, at: [Math.
 add.push(...tea('broadleaf', [[50.1, 1.7, 8.8, 3.5], [54.8, 9.1, 9, 3.5], [57.9, 9, 9.7, 2.4]]), ...tea('plum', [[72.1, -6.9, 4.8, 2.9], [81.6, -14.4, 4.7, 2.8]]));
 
 export default {
-  drop: [...teaDrop.map(([u, v]) => [u - 4470, v + 3500, 0.6]), ...yard.map(([u, v, r]) => [...world([[u, v]])[0], r]), ...lawn.map(([u, v, r]) => [...W(u, v), r]), [...W(-2.4, 112.6), 2], [...W(4.6, 112.6), 2], [...W(-15, 92.4), 2.5], [...W(40, 28.2), 2.5], [...W(-4.2, -56.6), 2]].map(([x, z, r]) => [Math.round(x * 100) / 100, Math.round(z * 100) / 100, r]), // bowls and parapets of the underpass that were taken for trees; twins of what is planted above; the great eucalyptus behind the dome, felled between the scan and August 2023
+  drop: [[-7898.6, 3474.9, 1], [-7823.31, 4080.5, 1], /* sails of the two windmills, taken for trees in the scan */ ...teaDrop.map(([u, v]) => [u - 4470, v + 3500, 0.6]), ...yard.map(([u, v, r]) => [...world([[u, v]])[0], r]), ...lawn.map(([u, v, r]) => [...W(u, v), r]), [...W(-2.4, 112.6), 2], [...W(4.6, 112.6), 2], [...W(-15, 92.4), 2.5], [...W(40, 28.2), 2.5], [...W(-4.2, -56.6), 2]].map(([x, z, r]) => [Math.round(x * 100) / 100, Math.round(z * 100) / 100, r]), // bowls and parapets of the underpass that were taken for trees; twins of what is planted above; the great eucalyptus behind the dome, felled between the scan and August 2023
   add,
 };
