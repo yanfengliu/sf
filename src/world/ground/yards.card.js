@@ -59,14 +59,18 @@ int yardLayer(inout vec2 q, out float tone) { /* q: a place in the world, afterw
   vec2 u = q * vec2(${TW}.0, ${TH}.0) - 0.5, f = fract(u); ivec2 i = ivec2(floor(u)); tone = exp2((mix(mix(yardTone(i, l), yardTone(i + ivec2(1, 0), l), f.x), mix(yardTone(i + ivec2(0, 1), l), yardTone(i + ivec2(1, 1), l), f.x), f.y) - 128.0) / ${TONE}.0); return l; }
 int yardRow(vec2 p, int id, out float tone) { int l = yardLayer(p, tone); return l < 0 ? -1 : l * 256 + id; } /* for a coat, which knows its look */
 float hump(float d) { d = abs(d); return d < 0.5 ? 0.75 - d * d : 0.5 * max(0.0, 1.5 - d) * max(0.0, 1.5 - d); }
+bool natural(int r) { int w = int(texelFetch(tPave, ivec2(3, r), 0).w + 0.5), k = w >> 3; return k > 13 || k > 6 && k < 12 && (w & 7) == 1; } /* a hillside or a dune, where steep ground stays what it is */
+uvec4 yardFour(ivec2 i, int l) { ivec2 z = ivec2(0), m = ivec2(${W - 1}, ${H - 1}); return uvec4(texelFetch(tYard, ivec3(clamp(i, z, m), l), 0).r, texelFetch(tYard, ivec3(clamp(i + ivec2(1, 0), z, m), l), 0).r, texelFetch(tYard, ivec3(clamp(i + ivec2(0, 1), z, m), l), 0).r, texelFetch(tYard, ivec3(clamp(i + ivec2(1, 1), z, m), l), 0).r); }
+bool yardWild(uvec4 k, int l) { return all(greaterThanEqual(k, uvec4(${SOFT}u))) && natural(l * 256 + int(k.x)) && natural(l * 256 + int(k.w)); }
 int yardAt(vec2 p, vec2 wob, out float tone) {
   vec2 q = p, u; int l = yardLayer(q, tone); if (l < 0) return -1; u = q * vec2(${W}.0, ${H}.0) - 0.5; ivec2 i = ivec2(floor(u)), z = ivec2(0), m = ivec2(${W - 1}, ${H - 1});
-  uvec4 k = uvec4(texelFetch(tYard, ivec3(clamp(i, z, m), l), 0).r, texelFetch(tYard, ivec3(clamp(i + ivec2(1, 0), z, m), l), 0).r, texelFetch(tYard, ivec3(clamp(i + ivec2(0, 1), z, m), l), 0).r, texelFetch(tYard, ivec3(clamp(i + ivec2(1, 1), z, m), l), 0).r); uint b = k.x;
+  uvec4 k = yardFour(i, l);
+  if (yardWild(k, l)) { vec2 v = u + wob * 2.0 + 3.0 * (vec2(vnoise(p * 0.8 + 5.0), vnoise(p * 0.8 + 47.0)) - 0.5); ivec2 j = ivec2(floor(v)); uvec4 n = yardFour(j, l); if (yardWild(n, l)) { u = v; i = j; k = n; wob = vec2(0); } } /* where one kind of wild ground meets the next, tufts of each stand a metre out in the other */
+  uint b = k.x;
   if (k.y != b || k.z != b || k.w != b) {
     ivec2 c = ivec2(floor(u + 0.5)); if (any(greaterThanEqual(k, uvec4(${SOFT}u)))) u += wob * (all(greaterThanEqual(k, uvec4(${SOFT}u))) ? 0.42 : 0.10); vec4 t = vec4(0);
     for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { ivec2 o = c + ivec2(x, y); t += hump(float(o.x) - u.x) * hump(float(o.y) - u.y) * vec4(equal(k, uvec4(texelFetch(tYard, ivec3(clamp(o, z, m), l), 0).r))); }
     float e = t.x; if (t.y > e) { e = t.y; b = k.y; } if (t.z > e) { e = t.z; b = k.z; } if (t.w > e) b = k.w; }
   return b == 0u ? -1 : l * 256 + int(b); }
-bool natural(int r) { int w = int(texelFetch(tPave, ivec2(3, r), 0).w + 0.5), k = w >> 3; return k > 13 || k > 6 && k < 12 && (w & 7) == 1; } /* a hillside or a dune, where steep ground stays what it is */
 bool banked(int r, vec2 p, float ny) { return r >= 0 && r < PAVE_HAND && ny < ((r & 255) < ${SOFT} ? 0.905 : 0.875) + 0.03 * (vnoise(p * 1.7) - 0.5) && !natural(r); } /* stone lies on slopes of up to 25 degrees, lawn on up to 29; what is steeper is held by planting. ny: how upright the normal stands */
 `;
