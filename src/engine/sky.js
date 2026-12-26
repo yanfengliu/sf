@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Pass, rt } from './common.js';
+import { Pass, compiled, rt } from './common.js';
 
 // Physically based sky after Hillaire 2020: transmittance and multiple scattering tables, then a sky-view table.
 // Distances here are kilometres. The marine haze over the bay is extra Mie density with a low scale height.
@@ -81,18 +81,24 @@ export class Sky {
     this.pE = new Pass(SKY_SAMPLE + CLOUDS + `in vec2 vUv; out vec4 o; void main() { float az = vUv.x * 2.0 * PI, el = (vUv.y - 0.5) * PI; vec3 d = vec3(cos(el)*cos(az), sin(el), cos(el)*sin(az)); vec3 c = skyRadiance(vec3(d.x, max(d.y, 0.004), d.z)); if (d.y > 0.0) c = clouds(c, d); o = vec4(c, 1.0); }`, u, { name: 'env' });
     this.sh = Array.from({ length: 9 }, () => new THREE.Vector3()); this.sunCol = u.uSunCol.value; this.plain = { uSun: u.uSun, uSunCol: { value: new THREE.Vector3() }, uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) } }; /* the same light without the gain, for whoever keeps light in a texture from one frame to the next */ this.haze = { uHazeR: { value: new THREE.Vector4() }, uHazeM: { value: new THREE.Vector4() }, uHazeAmb: { value: new THREE.Vector3() }, uHazeSun: { value: new THREE.Vector3() }, uHazeDir: { value: this.light }, uFogLayer: { value: new THREE.Vector4() }, tFogA: { value: null }, tFogB: { value: null } };
   }
-  setSun(v, moon = null) { if (this.sun.distanceToSquared(v) > 1e-10) { this.sun.copy(v); this.dirty = true; } if (moon && this.moon.dir.distanceToSquared(moon.dir) > 1e-10) { this.moon = moon; this.dirty = true; } }
-  update() {
-    if (!this.dirty) return; this.dirty = false; const r = this.r, u = this.u; u.uMie.value = this.mie; u.uMieH.value = this.mieH; u.uSunE.value = this.E;
+  setSun(v, moon = null) { if (this.sun.distanceToSquared(v) > 1e-10) { this.sun.copy(v); this.dirty = true; this.run = null; } if (moon && this.moon.dir.distanceToSquared(moon.dir) > 1e-10) { this.moon = moon; this.dirty = true; this.run = null; } }
+  // Light of sun and sky and the haze, for where the sun stands now. Two numbers come back from the graphics card, and asking for them stops the page until the card has done all it was given before.
+  update() { if (!this.dirty) return; this.dirty = false; this.run = null; const s = this.steps(); let q = s.next(); while (!q.done) { const [t, x, y, w, h] = q.value, b = new Uint16Array(w * h * 4); this.r.readRenderTargetPixels(t, x, y, w, h, b); q = s.next(Float32Array.from(b, half)); } }
+  // The same without stopping anything, while the city is still on its way. Whoever needs the sky before that is done calls update() and gets it the short way.
+  async prepare() {
+    await compiled(this.r, this.pT, this.pM, this.pS, this.pE); if (!this.dirty) return; const run = this.run = {}, s = this.steps(); let q = s.next();
+    while (!q.done) { const [t, x, y, w, h] = q.value, b = new Uint16Array(w * h * 4); this.r.setRenderTarget(null); await this.r.readRenderTargetPixelsAsync(t, x, y, w, h, b); if (this.run !== run) return; q = s.next(Float32Array.from(b, half)); } this.r.setRenderTarget(null); this.dirty = false; this.run = null;
+  }
+  *steps() {
+    const r = this.r, u = this.u; u.uMie.value = this.mie; u.uMieH.value = this.mieH; u.uSunE.value = this.E;
     const smooth = THREE.MathUtils.smoothstep, S = this.sun, M = this.moon, G = this.gain = 2 ** (10 * (1 - smooth(S.y, -0.13, 0.06))), byMoon = S.y < -0.07 && M.dir.y > 0.012 && M.share > 1e-9; this.light.copy(byMoon ? M.dir : S);
     { const a0 = Math.atan2(this.light.z, this.light.x), rel = (o, v, w) => { const h = Math.hypot(v.x, v.z), a = Math.atan2(v.z, v.x) - a0; o.set(h * Math.cos(a), v.y, h * Math.sin(a), w); }; rel(u.uSkyA.value, S, S.y > -0.33 ? G : 0); rel(u.uSkyB.value, M.dir, M.dir.y > -0.1 && S.y < 0.03 ? M.share * G : 0); u.uTurn.value.set(Math.cos(a0), Math.sin(a0)); u.uGlow.value.set(1.12, 1.0, 0.86).multiplyScalar(this.glow * LUX / this.E * G * smooth(-S.y, -0.02, 0.09)); }
     this.pT.render(r, this.tT); this.pM.render(r, this.tM); this.pS.render(r, this.tS);
     // Sunlight at ground level through the transmittance table.
-    const rd = (t, x, y, w = 1, h = 1) => { const b = new Uint16Array(w * h * 4); r.readRenderTargetPixels(t, x, y, w, h, b); return Float32Array.from(b, half); };
     const RG = 6360, RT = 6460, rr = RG + 0.05, mu = this.light.y, H = Math.sqrt(RT * RT - RG * RG), rho = Math.sqrt(rr * rr - RG * RG), d = -rr * mu + Math.sqrt(rr * rr * (mu * mu - 1) + RT * RT), a = RT - rr, x = (d - a) / (rho + H - a), y = rho / H;
-    const px = rd(this.tT, Math.min(255, Math.max(0, Math.floor(x * 256))), Math.min(63, Math.floor(y * 64))), vis = smooth(mu, -0.012, 0.006) * (byMoon ? M.share * smooth(-S.y, 0.07, 0.12) : 1);
+    const px = yield [this.tT, Math.min(255, Math.max(0, Math.floor(x * 256))), Math.min(63, Math.floor(y * 64)), 1, 1], vis = smooth(mu, -0.012, 0.006) * (byMoon ? M.share * smooth(-S.y, 0.07, 0.12) : 1);
     this.sunCol.set((px[0] + px[1]) / 2, px[2], px[3]).multiplyScalar(this.E * vis * G);
-    this.pE.render(r, this.env); this.integrate(rd(this.tS, 0, 0, 384, 192));
+    this.pE.render(r, this.env); this.integrate(yield [this.tS, 0, 0, 384, 192]);
     const amb = this.avgUp, s = 1e-3; // per metre
     this.haze.uHazeR.value.set(7.09e-3 * s, 13.76e-3 * s, 33.1e-3 * s, 8000); const m = 4.44e-3 * s * this.mie; this.haze.uHazeM.value.set(m * 0.82, m, m * 1.22, this.mieH * 1000);
     this.haze.uHazeSun.value.copy(this.sunCol); this.haze.uHazeAmb.value.copy(amb).multiplyScalar(0.19).addScaledVector(u.uGlow.value, 7 * this.E); this.plain.uSunCol.value.copy(this.sunCol).divideScalar(G); this.sh.forEach((v, i) => this.plain.uSH.value[i].copy(v).divideScalar(G)); // haze at night is lit from below
