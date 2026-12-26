@@ -4,6 +4,8 @@ import { flat } from './flat.js';
 
 const item = ({ radiusAt, ...it }) => ({ ...it, lods: it.lods.map(l => ({ ...l, geo: flat(l.geo), glass: l.glass ? flat(l.glass) : null })) });
 export const MODELS = {
+  // The net of threads in the sea's foam.
+  async lace(px) { return (await import('./lace.js')).lace(px); },
   // One kind of car: four whole levels, the two near ones again with the front wheels turned either way, and three levels in pieces for traffic.
   async car({ name, rects, curbed }) {
     const { SPECS } = await import('./assets/cars/specs.js'), { build, forget } = await import('./assets/cars/model.js');

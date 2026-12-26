@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Pass, rt } from '../engine/common.js';
 import { gMaterial, frame, FLAG } from '../engine/materials.js';
 import { FREE_HOLE, freeHoles } from './freeways/hole.js';
+import { work } from './load.js'; import { LACE } from './lace.js';
 
 // The bay. Four square tiles of waves, from 20 m seas down to 6 cm ripples, are worked out afresh every frame as sums of sines that fit their tile a whole
 // number of times. The surface is an ordinary mesh in the geometry buffer; what light does on it is in engine/sea.js.
@@ -31,16 +32,25 @@ vec3 ruffle(vec2 p, vec2 w, float dist, vec4 m) {
   vec4 a = texture(tS0, p / ${S[0]}) * w.x + texture(tS0, p / ${S[0]} + SHIFT) * w.y, b = texture(tS1, p / ${S[1]}), c = texture(tS2, p / ${S[2]}), d = texture(tS3, p / ${S[3]}); a.z = texture(tS0, p / ${S[0]}).z * w.x * w.x + texture(tS0, p / ${S[0]} + SHIFT).z * w.y * w.y;
   vec2 s = a.xy * m.x + b.xy * m.y + c.xy * m.z + d.xy * m.w; float v = max(a.z - dot(a.xy, a.xy), 0.0) * m.x * m.x + max(b.z - dot(b.xy, b.xy), 0.0) * m.y * m.y + max(c.z - dot(c.xy, c.xy), 0.0) * m.z * m.z + max(d.z - dot(d.xy, d.xy), 0.0) * m.w * m.w;
   float near = smoothstep(26.0, 5.0, dist); if (near > 0.0) { vec4 r = texture(tS3, mat2(0.809, 0.588, -0.588, 0.809) * p / 0.53); s += r.xy * 0.62 * m.w * near; } return vec3(s, v + 0.0004 + 0.011 * m.w * m.w * (1.0 - 0.5 * near)); }
-float ridge(vec2 p) { return 1.0 - abs(vnoise(p) * 2.0 - 1.0); }
 // Crests that the wind breaks far from any shore
 uniform sampler2D tFoam; float horses(vec2 p, vec2 w, float gust) { return (texture(tFoam, p / ${S[0]}).r * w.x * step(w.y, w.x) + texture(tFoam, p / ${S[0]} + SHIFT).r * w.y * step(w.x, w.y)) * smoothstep(0.50, 0.74, gust); }
 // The colour that comes back up out of deep water. The bay is shallow and carries the rivers' mud: a pale grey green, clearer and bluer only out in the Golden Gate, where the ocean comes in. Measured in five photographs.
 vec3 deep(vec2 p) { float mud = vnoise(p * 0.00062 + 3.0) * 0.6 + vnoise(p * 0.0021 + 8.0) * 0.4, sea = smoothstep(-2600.0, -8400.0, p.x); return mix(mix(vec3(0.038, 0.068, 0.062), vec3(0.066, 0.092, 0.074), mud), mix(vec3(0.014, 0.040, 0.044), vec3(0.026, 0.056, 0.052), mud), sea); }
-// Foam is a net of threads around holes, not a stripe of white. f: how much there is; far: how little of the net this pixel can show.
-float foamy(vec2 p, float f, float far) { float avg = smoothstep(0.22, 1.10, f); /* the share the net below covers, measured */ if (f < 0.02) return 0.0; if (far > 0.99) return avg; vec2 q = p + (vec2(vnoise(p * 0.8), vnoise(p * 0.8 + 40.0)) - 0.5) * 1.5; float n = ridge(q * 1.3) * 0.40 + ridge(q * 3.1 + 9.0) * 0.34 + ridge(q * 7.7 + 21.0) * 0.26; if (far < 0.12) n += (ridge(q * 21.0 + 5.0) - 0.5) * 0.16 * (1.0 - far / 0.12); return mix(smoothstep(1.02 - 0.72 * f, 1.24 - 0.72 * f, n), avg, far); }
+// Foam is a net of threads around holes (lace.js), not a stripe of white. f: how much there is; far: how little of the net this pixel can show. Two nets lie on each other, a small and a large one; thin foam lets the water through.
+uniform sampler2D tLace; float foamy(vec2 p, float f, float far) { f = smoothstep(0.22, 1.10, f); if (f < 0.004) return 0.0; float avg = 0.5 * f + (f < 0.35 ? f * f * f * (4.08 - 5.83 * f) : 0.5 * f - 0.0875); if (far > 0.99) return avg; // the share the net covers, times how white it is there on average
+  vec2 q = p / ${LACE.toFixed(1)}; q += (vec2(vnoise(p * 0.21), vnoise(p * 0.21 + 40.0)) - 0.5) * 0.55; float m = min(texture(tLace, q).r, texture(tLace, mat2(0.31, 0.27, -0.27, 0.31) * q + 0.37).r * 0.9 + 0.1), over = f - m * (2.0 - m), w = mix(0.06, 0.6, far);
+  if (far < 0.25) { vec2 b = texture(tLace, q * 2.9).rg; over += ((b.x - 0.5) * 0.20 + (b.y - 0.45) * 0.34) * (1.0 - far * 4.0) * smoothstep(-0.25, 0.0, over) * smoothstep(0.75, 0.2, over); } // up close the threads are rafts of bubbles with ragged edges
+  float c = smoothstep(-0.2 * w, w, over) * (0.45 + 0.55 * smoothstep(0.0, 0.40, over)); return mix(c, avg, far); }
 `;
-// Where the surf is drawn, this water stays away. tRow, third line: x of the waterline and the cosine of its bend, every uShore.y metres of z from uShore.x on (surf.js)
-const OFFSHORE = /* glsl */`uniform highp sampler2D tRow; uniform vec4 uShore; float offshore(vec2 p) { float i = (p.y - uShore.x) / uShore.y; if (i < 0.0 || i >= uShore.z - 1.0) return 1e4; int k = int(i); vec2 m = mix(texelFetch(tRow, ivec2(k, 2), 0).xy, texelFetch(tRow, ivec2(k + 1, 2), 0).xy, fract(i)); return (m.x - p.x) * m.y; }
+// Where the surf is drawn, this water stays away. tRow: a line for each beach, place of the waterline and the way out to sea every few metres along it (surf.js). uShore, two for each beach: z of its two ends, rows, metres between two rows; x of its two ends.
+// The row a place belongs to is found by stepping along the beach: from a first guess on the straight line between its ends six times nearer.
+// All beaches' waterlines in one picture, a line for each
+const shoreRows = rows => { const W = Math.max(...rows.map(r => r[2])), T = new Float32Array(W * BEACHES * 4); for (const [i, d, n] of rows) T.set(d.subarray(0, n * 4), W * 4 * i); const t = new THREE.DataTexture(T, W, BEACHES, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
+const BEACHES = 2, OFFSHORE = /* glsl */`uniform highp sampler2D tRow; uniform vec4 uShore[${BEACHES * 2}]; float offshore(vec2 p) {
+  for (int b = 0; b < ${BEACHES}; b++) { vec4 S = uShore[b * 2]; float f = (p.y - S.x) / (S.y - S.x); if (S.z < 2.0 || p.y < S.x - 360.0 || p.y > S.y + 360.0 || abs(p.x - mix(uShore[b * 2 + 1].x, uShore[b * 2 + 1].y, f)) > 1500.0) continue;
+    float k = clamp(f, 0.0, 1.0) * (S.z - 1.0); vec4 r; for (int j = 0; j < 7; j++) { k = clamp(k, 0.0, S.z - 1.001); int i = int(k); r = mix(texelFetch(tRow, ivec2(i, b), 0), texelFetch(tRow, ivec2(i + 1, b), 0), k - float(i)); r.zw = normalize(r.zw); if (j < 6) k += dot(p - r.xy, vec2(r.w, -r.z)) / S.w; }
+    if (abs(dot(p - r.xy, vec2(r.w, -r.z))) > 1.5) continue; return dot(p - r.xy, r.zw); } // beyond its ends a beach has no surf
+  return 1e4; }
 `;
 
 // Shared by the vertex and the pixel stage. tLee: r how much open water lies upwind (log scale), g distance to the natural shore.
@@ -64,6 +74,9 @@ function waves(T, rnd) {
 }
 
 export class Water {
+  beaches = [];
+  // From now on the surf of beach number i is drawn, and this water stays away from there.
+  beach(i, surf) { const { at, n, step, u } = surf, S = this.u.uShore.value, l = (n - 1) * 4; this.beaches.push(surf); (this.rows ??= []).push([i, u.tRow.value.image.data, n]); S[i * 2].set(at[1], at[l + 1], n, step); S[i * 2 + 1].set(at[0], at[l], 0, 0); this.u.tRow.value = shoreRows(this.rows); }
   constructor(engine) {
     this.e = engine; const rnd = kit(); this.sets = TILES.map(T => waves(T, rnd)); this.phase = new Float32Array(ROW * TILES.length * 4); const tK = this.tK = new THREE.DataTexture(this.phase, ROW, TILES.length, THREE.RGBAFormat, THREE.FloatType);
     this.out = TILES.map(T => { const t = rt(T.px, T.px, { mips: true, wrap: THREE.RepeatWrapping, count: 2 }); for (const x of t.textures) { x.anisotropy = 16; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; } return t; });
@@ -78,7 +91,8 @@ export class Water {
     this.pFoam = new Pass(/* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D tW, tOld; uniform vec2 uKeep; void main() { vec2 px = 1.0 / vec2(textureSize(tOld, 0)), a = vec2(${(-WIND[1]).toFixed(3)}, ${WIND[0]}) * px * 1.3, b = vec2(${WIND[0]}, ${WIND[1]}) * px; float d = textureLod(tW, vUv, 0.0).g, u = uKeep.y * 7.0, v = uKeep.y * 1.6; // foam spreads along the crest that made it, hardly at all with the wind
       float f = textureLod(tOld, vUv, 0.0).r * (1.0 - 2.0 * (u + v)) + u * (textureLod(tOld, vUv + a, 0.0).r + textureLod(tOld, vUv - a, 0.0).r) + v * (textureLod(tOld, vUv + b, 0.0).r + textureLod(tOld, vUv - b, 0.0).r); o = vec4(max(f * uKeep.x, smoothstep(0.852, 0.79, d)), 0.0, 0.0, 1.0); }`, { tW: { value: this.out[0].textures[1] }, tOld: { value: null }, uKeep: { value: new THREE.Vector2(1, 0) } }, { name: 'whitecaps' });
     const one = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); one.needsUpdate = true;
-    const u = this.u = { ...freeHoles, tRow: { value: one }, uShore: { value: new THREE.Vector4(0, 1, 0, 0) }, tS0: { value: this.out[0].textures[0] }, tS1: { value: this.out[1].textures[0] }, tS2: { value: this.out[2].textures[0] }, tS3: { value: this.out[3].textures[0] }, tFoam: { value: null }, tLee: { value: one }, tLeeN: { value: one }, uLee: { value: new THREE.Vector4(-1e6, -1e6, 1, 1) }, uLeeN: { value: new THREE.Vector4(-1e6, -1e6, 1, 1) }, uWkA: { value: Array.from({ length: MAXW }, () => new THREE.Vector4()) }, uWkB: { value: Array.from({ length: MAXW }, () => new THREE.Vector4(0, 1, 1, 0)) }, uWkN: { value: 0 }, uGust: { value: new THREE.Vector2() }, uCalm: { value: 1 } };
+    const u = this.u = { ...freeHoles, tRow: { value: one }, uShore: { value: Array.from({ length: BEACHES * 2 }, () => new THREE.Vector4(0, 1, 0, 1)) }, tS0: { value: this.out[0].textures[0] }, tS1: { value: this.out[1].textures[0] }, tS2: { value: this.out[2].textures[0] }, tS3: { value: this.out[3].textures[0] }, tFoam: { value: null }, tLace: { value: one }, tLee: { value: one }, tLeeN: { value: one }, uLee: { value: new THREE.Vector4(-1e6, -1e6, 1, 1) }, uLeeN: { value: new THREE.Vector4(-1e6, -1e6, 1, 1) }, uWkA: { value: Array.from({ length: MAXW }, () => new THREE.Vector4()) }, uWkB: { value: Array.from({ length: MAXW }, () => new THREE.Vector4(0, 1, 1, 0)) }, uWkN: { value: 0 }, uGust: { value: new THREE.Vector2() }, uCalm: { value: 1 } };
+    (engine.baking ??= []).push(work('lace', 512).then(a => { const t = new THREE.DataTexture(a, 512, 512, THREE.RGFormat, THREE.UnsignedByteType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; u.tLace.value = t; }));
     this.mat = gMaterial({ name: 'water', uniforms: u, side: THREE.DoubleSide, vert: /* glsl */`
       in vec3 position; ${CHOP}${FORCE}
       void main() { float r = length(position.xz); vec2 p = position.xz + uCam.xz; float h = r < 2600.0 ? chop(p, r, strengthOf(leeAt(p).x).xy) : 0.0;
@@ -111,7 +125,7 @@ export class Water {
   // Called once a frame before anything is drawn.
   update(time) {
     const r = this.e.r, P = this.phase; let o = 0; for (let i = 0; i < TILES.length; i++) { o = i * ROW * 4; for (const w of this.sets[i]) { P[o++] = w.kx; P[o++] = w.kz; P[o++] = w.a; P[o++] = (w.p - w.w * time) % (Math.PI * 2); } } this.tK.needsUpdate = true;
-    for (let i = 0; i < TILES.length; i++) this.pTile[i].render(r, this.out[i]); const dt = this.last === undefined ? 0 : Math.min(0.2, Math.max(0, time - this.last)); this.last = time; const f = this.pFoam.uniforms, a = this.foam[this.flip], b = this.foam[this.flip ^= 1]; f.tOld.value = a.texture; f.uKeep.value.set(Math.exp(-dt / 2.2), Math.min(dt, 0.025)); this.pFoam.render(r, b); this.u.tFoam.value = b.texture; this.u.uGust.value.set(time * 4.5, 0); this.surf?.update(time);
+    for (let i = 0; i < TILES.length; i++) this.pTile[i].render(r, this.out[i]); const dt = this.last === undefined ? 0 : Math.min(0.2, Math.max(0, time - this.last)); this.last = time; const f = this.pFoam.uniforms, a = this.foam[this.flip], b = this.foam[this.flip ^= 1]; f.tOld.value = a.texture; f.uKeep.value.set(Math.exp(-dt / 2.2), Math.min(dt, 0.025)); this.pFoam.render(r, b); this.u.tFoam.value = b.texture; this.u.uGust.value.set(time * 4.5, 0); for (const l of this.beaches) l.update(time);
   }
   // Boats under way: position, course and speed now, and how much the course has bent.
   wakes(boats, clock) {

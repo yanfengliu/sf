@@ -9,14 +9,14 @@ import { compiled } from '../engine/common.js'; import { CHOP, RUFFLE, SEA } fro
 // along the shore (rows) a point every metre and a half near the camera, wider and wider further off. d: metres out from the waterline, s: metres along it, from north to south (tools/bake/surf.mjs).
 const WAVES = 9, HALF = 260, OUT = 340, PERIOD = 11.5;
 const SURF = /* glsl */`
-uniform highp sampler2D tRow; uniform vec4 uSurf, uAlong; // uSurf: seconds until wave number z reaches the sand, now (x) and a frame ago (y); uAlong: place of the camera along the beach, spacing there, length, metres between two rows of the table
+uniform highp sampler2D tRow; uniform vec4 uSurf, uAlong; // uSurf: seconds until wave number z reaches the sand, now (x) and a frame ago (y), height of the waves here against the open ocean (w); uAlong: place of the camera along the beach, spacing there, length, metres between two rows of the table
 const float TW = ${PERIOD.toFixed(2)}, BED = 0.014, SHAL = 0.5, RG = 3.1321, OUT = ${OUT.toFixed(1)}; // the sea gets deeper by 1.4 m in a hundred; what the waves do near the sand allows for half a metre more
 float depthAt(float d) { return SHAL + BED * max(d, 0.0); }
 float trip(float d) { return 2.0 / (BED * RG) * (sqrt(depthAt(d)) - sqrt(SHAL)); } // seconds a crest needs from here to the sand
 float spot(float r) { float q = max(r, 0.0) * BED * RG * 0.5 + sqrt(SHAL); return (q * q - SHAL) / BED; } // where a crest is so many seconds before it gets there
 float ends(float s) { return smoothstep(0.0, 150.0, min(s, uAlong.z - s)); } // the surf dies away towards the rocks at both ends
 float late(float n, float s) { return 3.6 * (hash12(vec2(n, 1.7)) - 0.5) + 4.6 * (vnoise(vec2(s / 260.0, n * 7.31)) - 0.5) + 1.7 * (vnoise(vec2(s / 71.0 + 9.0, n * 3.17)) - 0.5) + 7.0 * (vnoise(vec2(s / 1700.0, 3.3)) - 0.5); }
-float tall(float n, float s) { return 1.4 * (0.50 + 0.80 * vnoise(vec2(n * 0.31, 5.5))) * (0.34 + 1.05 * vnoise(vec2(s / 150.0 + n * 3.7, n * 5.1)) + 0.34 * vnoise(vec2(s / 41.0 + n * 1.9, n * 2.3))) * ends(s); } // height out at sea; sets of higher waves come every minute or two
+float tall(float n, float s) { return 1.4 * (0.50 + 0.80 * vnoise(vec2(n * 0.31, 5.5))) * (0.34 + 1.05 * vnoise(vec2(s / 150.0 + n * 3.7, n * 5.1)) + 0.34 * vnoise(vec2(s / 41.0 + n * 1.9, n * 2.3))) * ends(s) * uSurf.w; } // height out at sea; sets of higher waves come every minute or two
 float swell(float a, float d) { return a * sqrt(sqrt(4.7 / depthAt(d))); }
 float over(float a, float d) { float o = (d - 232.0) / 30.0; return swell(a, d) / (0.78 * (depthAt(d) - 1.45 * exp(-o * o))); } // more than 1: too high for the depth. The bar lies 232 m out.
 float broke(float a, float d) { return smoothstep(0.98, 1.22, over(a, d)); }
@@ -34,11 +34,10 @@ vec4 wash(float n, float s, float base) { float t = -(base + (n - uSurf.z) * TW 
 `;
 
 export class Surf {
-  constructor(engine, water, ocean) {
-    this.e = engine; const n = this.n = ocean.n, at = ocean.data.at.array, bed = ocean.data.bed.array, z0 = at[1], dz = 8, m = Math.floor((at[(n - 1) * 4 + 1] - z0) / dz), W = Math.max(n, m), T = new Float32Array(W * 3 * 4); T.set(at.subarray(0, n * 4), 0); T.set(bed.subarray(0, n * 4), W * 4);
-    for (let i = 0, k = 0; i < m; i++) { const z = z0 + i * dz; while (k + 2 < n && at[(k + 1) * 4 + 1] < z) k++; const t = (z - at[k * 4 + 1]) / (at[(k + 1) * 4 + 1] - at[k * 4 + 1]); T[(W * 2 + i) * 4] = at[k * 4] + (at[(k + 1) * 4] - at[k * 4]) * t; T[(W * 2 + i) * 4 + 1] = Math.abs(at[k * 4 + 2] + (at[(k + 1) * 4 + 2] - at[k * 4 + 2]) * t); }
-    const row = new THREE.DataTexture(T, W, 3, THREE.RGBAFormat, THREE.FloatType); row.needsUpdate = true; this.at = at; this.step = ocean.step; this.long = (n - 1) * ocean.step;
-    const u = this.u = { tRow: { value: row }, uSurf: { value: new THREE.Vector4() }, uAlong: { value: new THREE.Vector4(0, 1.4, this.long, ocean.step) }, tS0: water.u.tS0, tS1: water.u.tS1, tS2: water.u.tS2, tS3: water.u.tS3, tFoam: water.u.tFoam, uGust: water.u.uGust };
+  constructor(engine, water, ocean, place = 0) {
+    this.e = engine; const n = this.n = ocean.n, at = ocean.data.at.array, bed = ocean.data.bed.array, T = new Float32Array(n * 2 * 4); T.set(at.subarray(0, n * 4), 0); T.set(bed.subarray(0, n * 4), n * 4); this.high = ocean.high ?? 1;
+    const row = new THREE.DataTexture(T, n, 2, THREE.RGBAFormat, THREE.FloatType); row.needsUpdate = true; this.at = at; this.step = ocean.step; this.long = (n - 1) * ocean.step;
+    const u = this.u = { tRow: { value: row }, uSurf: { value: new THREE.Vector4() }, uAlong: { value: new THREE.Vector4(0, 1.4, this.long, ocean.step) }, tS0: water.u.tS0, tS1: water.u.tS1, tS2: water.u.tS2, tS3: water.u.tS3, tFoam: water.u.tFoam, tLace: water.u.tLace, uGust: water.u.uGust };
     // Columns: which wave (-1: the wash), which part of it, where in that part. The fourth number: this row or the next.
     const cols = [0, 0.16, 0.32, 0.48, 0.62, 0.74, 0.84, 0.91, 0.96, 1].map(v => [-1, 0, v]).concat([0.02, 0.25, 0.5, 0.75, 1].map(v => [-1, 1, v])).reverse();
     cols.push([0, 0, -1]); /* the waterline once more, from the sea's side */ for (let k = 0; k < WAVES; k++) { for (const v of [0, 0.5, 0.86]) cols.push([k, 0, v]); for (const v of [2.6, 1.9, 1.4, 1.0, 0.68, 0.4, 0.18, 0]) cols.push([k, 1, v]); for (const v of [0.1, 0.28, 0.6, 1.05, 1.7]) cols.push([k, 2, v]); for (const v of [0.45, 1]) cols.push([k, 3, v]); }
@@ -75,7 +74,7 @@ export class Surf {
       in vec4 vA, vB; in float vE; ${RUFFLE}${SURF}
       void main() {
         vec2 p = vWorld.xz; float dist = length(vWorld - uCam), d = vA.x, far = smoothstep(0.10, 0.75, max(length(dFdx(p)), length(dFdy(p)) * 0.35)); vec3 N = normalize(vN); const vec3 SAND = vec3(0.112, 0.092, 0.066), MUD = vec3(0.150, 0.146, 0.108); float patchy = 0.72 + 0.5 * vnoise(vec2(vA.y / 9.0, d / 26.0 + 11.0));
-        vec2 q = vec2(vA.y * 0.62, (d + vE * exp(-max(d + vE, 0.0) / 25.0)) * 1.15 + 0.12 * uTime); // threads of foam ride up the beach with the water and back, torn longer the further it runs
+        vec2 q = vec2(vA.y * 0.80, (d + vE * exp(-max(d + vE, 0.0) / 42.0)) * 1.10 + 0.12 * uTime); // threads of foam ride up the beach with the water and back, torn longer the further it runs
         if (d <= 0.0) { float up = -d, deep = vB.x - up - (0.42 * vnoise(vec2(vA.y * 1.9, vB.x * 0.6)) + 0.16 * vnoise(vec2(vA.y * 6.3, vB.x * 1.7))) * smoothstep(0.0, 1.5, vB.x), w = vB.w, t = vB.y;
           if (deep <= 0.0) { if (ign(gl_FragCoord.xy, uFrameNo) > w * 1.5) discard; writeG(SAND, N, mix(0.34, 0.03, sat(w * 1.6)), 1.0, ${FLAG.WATER}.0, 0.0, 1.0); return; } // sand the water has just left: a mirror until it dries
           // Up the beach runs a lip of foam; behind it the water is clear, with threads of foam that tear as it goes back.
@@ -83,6 +82,7 @@ export class Surf {
           vec3 r = ruffle(p, lay(p), dist, vec4(0.0, 0.04, 0.10, 0.30)); writeG(mix(SAND, MUD, max(1.0 - exp(-max(vB.z, 0.0) * 5.0), smoothstep(5.0, 0.0, up))), normalize(N + vec3(-r.x, 0.0, -r.y)), sqrt(r.z * mix(0.5, 0.12, smoothstep(0.0, 5.0, up))) * 2.0, 0.0, ${FLAG.WATER}.0, sat(foam) * 0.96, 1.0); return; }
         // Foam: the roller, lumpy and tumbling down its face, and the net behind it
         float x = vA.z, b = vA.w, age = max(trip(d) - vB.y, 0.0), roller = b * smoothstep(-3.4, -1.7, x / max(vB.w, 0.2)) * smoothstep(1.2 + 1.3 * vB.z, 0.1, x), lump = vnoise(vec2(vA.y * 1.3, x * 1.9 + uTime * 1.7)) * 0.5 + vnoise(vec2(vA.y * 3.7, x * 4.6 - uTime * 2.3)) * 0.3 + vnoise(vec2(vA.y * 9.1, x * 9.7 + uTime * 3.1)) * 0.2, big = vnoise(vec2(vA.y * 0.45, x * 0.8 + uTime * 0.9)) * 0.6 + vnoise(vec2(vA.y * 0.17, x * 0.4 + 7.0)) * 0.4;
+        if (far < 0.5 && roller > 0.01) { vec2 g = vec2(vA.y * 0.36 + 0.10 * big, x * 0.27 + uTime * 0.31); vec2 h = texture(tLace, g).rg, k = texture(tLace, g * 3.1 + vec2(0.0, uTime * 0.23)).rg; lump = mix(lump, 0.30 + 0.45 * lump + 0.42 * (1.0 - h.x) * (0.55 + 0.45 * lump) + 0.24 * (k.y - 0.4) - 0.16 * k.x, 1.0 - 2.0 * far); } // up close: clots, holes and spray instead of cotton wool
         float net = foamy(q, min((trail(age) * broke(vB.x, d) + rest(d, vA.y)) * patchy, 0.92), far), foam = max(net * (0.60 + 0.33 * exp(-age / 6.0)), smoothstep(0.16, 0.60, roller * (0.55 + 0.9 * lump)) * mix(0.42 + 0.75 * lump, 0.80, far) * (0.56 + 0.75 * big) * (0.50 + 0.50 * smoothstep(-3.0, -0.8, x / max(vB.w, 0.2))));
         vec4 m = vec4(1.0); float gust = gusty(p, m), sea = max(smoothstep(150.0, 325.0, d), 1.0 - ends(vA.y)); m = mix(vec4(0.0, 0.04, 0.10, 0.30), m * mix(vec4(0.12, 0.45, 0.75, 0.8), vec4(1.0), smoothstep(20.0, 260.0, d)), smoothstep(0.0, 26.0, d)); vec2 w = lay(p); vec3 r = ruffle(p, w, dist, m); foam += horses(p, w, gust) * 1.2 * sea;
         N.xz += (vec2(vnoise(vec2(vA.y * 1.7, x * 2.1 + uTime)), vnoise(vec2(vA.y * 1.7 + 50.0, x * 2.1 + uTime))) + 0.5 * vec2(vnoise(vec2(vA.y * 6.1, x * 6.7 + uTime * 2.0)), vnoise(vec2(vA.y * 6.1 + 50.0, x * 6.7 + uTime * 2.0))) - 0.75) * 1.1 * roller; vec2 s = -N.xz / max(N.y, 0.25) + r.xy; s *= min(1.0, 2.4 / max(length(s), 1e-4));
@@ -92,11 +92,11 @@ export class Surf {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('aC', new THREE.BufferAttribute(pos, 4)); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(C * 2 * 3), 3)); g.setIndex(idx); g.instanceCount = HALF * 2; { const a = [at[0], at[1]], b = [at[n * 4 - 4], at[n * 4 - 3]], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let r = 0; for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(at[i * 4] - m[0], at[i * 4 + 1] - m[1])); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(m[0], SEA, m[1]), r + OUT + 30); }
     this.mesh = new THREE.Mesh(g, mat.main); this.mesh.name = 'surf';
     // Until its shader is built the plain sea reaches up to the beach; then it makes room for the waves.
-    this.open = () => compiled(engine.r, mat.main).then(() => { water.u.tRow.value = row; water.u.uShore.value.set(z0, dz, m, 1); engine.water.add(this.mesh); water.surf = this; });
+    this.open = () => compiled(engine.r, mat.main).then(() => { water.beach(place, this); engine.water.add(this.mesh); });
   }
   // Called once a frame, before anything is drawn.
   update(time) {
-    const { x, z } = this.e.camera.position, A = this.at, last = this.last ?? time; this.last = time; const n = Math.floor(time / PERIOD), base = n * PERIOD; this.u.uSurf.value.set(base - time, base - last, n % 4096, 0);
+    const { x, z } = this.e.camera.position, A = this.at, last = this.last ?? time; this.last = time; const n = Math.floor(time / PERIOD), base = n * PERIOD; this.u.uSurf.value.set(base - time, base - last, n % 4096, this.high);
     // the nearest place on the beach
     const i = Math.min(this.n - 1, Math.max(0, Math.round((z - A[1]) / (A[(this.n - 1) * 4 + 1] - A[1]) * (this.n - 1)))); let best = 1e9, k = i; for (let j = Math.max(0, i - 60); j <= Math.min(this.n - 1, i + 60); j++) { const d = Math.hypot(x - A[j * 4], z - A[j * 4 + 1]); if (d < best) { best = d; k = j; } }
     const gap = 1.4 * 2 ** Math.min(4, Math.max(0, Math.floor(Math.log2(best / 110)))); this.u.uAlong.value.x = Math.round(k * this.step / gap) * gap; this.u.uAlong.value.y = gap; this.mesh.visible = best < 16000;
