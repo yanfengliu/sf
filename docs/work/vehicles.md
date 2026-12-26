@@ -69,3 +69,20 @@ The page `http://localhost:5306/` shows these files as they lie on disk; it belo
 4. Nothing flickers when the camera moves slowly along it: no coplanar faces, no slivers, no patterns finer than a pixel at 20 m that don't fade.
 5. By night the inside is lit, signs and lamps glow, and nothing glares.
 6. A short report: what was built from which sources, triangles and milliseconds, what is still weak, the names of the best pictures.
+
+## Standing already
+
+Triangles at the four levels. All of them drive in the city except the coach, which is held back (`vehicles/bus/coach/`: far levels broken, windows too clear, no night lights yet).
+
+| Vehicle | 0 | 1 | 2 | 3 | Weak |
+| --- | --- | --- | --- | --- | --- |
+| `bus40`, `trolley40`, `bus60`, `trolley60` | 59,290 | 10,818 | 2,338 | 234 | seats angular |
+| `boxtruck` | 23,355 | 2,489 | 644 | 232 | |
+| `stepvan` | 23,281 | 1,577 | 452 | 226 | grille shimmers beyond 10 m; front and sides measured in one photograph, rear after another make |
+| `garbage` | 40,694 | 3,501 | 1,014 | 249 | cab of one maker with the body of another |
+| `taxi` | 53,000 | 11,804 | 1,700 | 786 | doors stay shut |
+| `bicycle` | 30,754 | 2,160 | 452 | 106 | cables stay stiff, tyres without tread |
+| `ebike` | 30,963 | 2,395 | 696 | 234 | the same |
+| `scooter` | 43,989 | 3,104 | 630 | 177 | the same |
+
+Lamps (`LAMP`) burn on every one of a kind from dusk on: parked bicycles cannot be dark yet, that needs a switch for each one in `src/world/assets.js`.

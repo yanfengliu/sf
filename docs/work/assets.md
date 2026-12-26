@@ -45,3 +45,9 @@ Reference photos, for study only and never for textures, are in the session's sc
 - Each place keeps to one colour for its chairs, parasols and planters (`coat(shop, kind)`, colours in `tints` of `src/world/things/kinds.js`).
 - A parklet's bulbs are a lamp of their own (`parklet_roof` in `src/world/things/lamps.job.js`), so the deck and the guests are lit after dark.
 - Try a list of your own: `TABLES=<file> node tools/heavy.mjs bake --gb 6 --as things -- node --max-old-space-size=5000 tools/bake/things.mjs`, and bake again without it before a release. New lettering (the menu boards) needs `node tools/prepare.mjs` once, else no thing in the city gets its near model.
+
+## Doors in walls, alarm boxes, lamps of the waterfront
+
+- Garage doors set into the retaining walls of hillside lots: `wall_garage` and `wall_garage_boards` in `src/world/assets/furniture/gates.js`. Which wall gets one is decided by the ground bake (`tools/bake/ground/lotwalls.mjs`, list in `data/work/gates/<sheet>.json`): a house on a bank no car can climb, with a door for a car.
+- Fire alarm boxes: `fire_alarm` (red post with the round lamp on top) and `fire_alarm_flap`, after two photographs. The city's list says where they stand, not which kind; three in five are of the first kind by lot.
+- The Embarcadero's lamps: `lamp_bay` and the acorn lamps `lamp_acorn_bay`, blue grey after photographs of 2017 to 2020.

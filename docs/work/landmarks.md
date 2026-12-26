@@ -115,10 +115,10 @@ Every entry of `regions/*/famous.js` and `src/world/assets/landmarks/`. What a s
 | Region | Stands |
 | --- | --- |
 | civic-center | City Hall with garden and plaza, Opera House, Veterans Building and their court, Civic Auditorium, Asian Art Museum, St. Mary's Cathedral, Peace Pagoda |
-| soma, Market Street | Oracle Park, Chase Center with its plaza, Flood Building, One Powell, Emporium and San Francisco Centre, Hallidie Plaza, the turntable at Powell Street, Transit Center with the garden on its roof, square and gondola |
-| north-beach, downtown | Union Square, Dewey Monument, Pier 39 (ten entries), plaza before the Ferry Building, Filbert Steps, stairs at the south portal of the Stockton Tunnel |
-| embarcadero | Fronts of Piers 35, 33, 31, 29, 23, 19, 17, 15, 9, 5, 3, 1½, 1, 26, 28 and 38, thirteen sheds, two halls, two annexes, office blocks; the cruise terminal on Pier 27 with its yard and boarding bridge; promenade with tracks, platforms and shelters |
-| marina, presidio, richmond | Palace of Fine Arts, Fort Point, visitor plaza of the Golden Gate Bridge (Round House, Welcome Center, café, rest rooms, shelter), Legion of Honor with The Thinker, Cliff House with Camera Obscura and rocks |
-| golden-gate-park, castro, mission | Conservatory of Flowers, de Young, two stone bridges at Stow Lake, Castro Theatre, Mission Dolores (old church, basilica, garden) |
+| soma, Market Street | Oracle Park, Chase Center with its plaza, Flood Building, One Powell, Emporium and San Francisco Centre, Hallidie Plaza, the turntable at Powell Street, Transit Center with the garden on its roof, square and gondola, 181 Fremont, the San Francisco Museum of Modern Art |
+| north-beach, downtown | Union Square, Dewey Monument, Pier 39 (ten entries), plaza before the Ferry Building, Filbert Steps, stairs at the south portal of the Stockton Tunnel, the Fairmont and the Mark Hopkins on Nob Hill |
+| embarcadero | Fronts of Piers 35, 33, 31, 29, 23, 19, 17, 15, 9, 5, 3, 1½, 1, 26, 28 and 38, thirteen sheds, two halls, two annexes, office blocks; the cruise terminal on Pier 27 with its yard, boarding bridge and the plaza before it; promenade with tracks, platforms and shelters |
+| marina, presidio, richmond | Palace of Fine Arts, Fort Point, visitor plaza of the Golden Gate Bridge (Round House, Welcome Center, café, rest rooms, shelter), Legion of Honor with The Thinker, Cliff House with Camera Obscura and rocks, St. Ignatius, Temple Emanu-El |
+| golden-gate-park, castro, mission | Conservatory of Flowers, de Young, two stone bridges at Stow Lake, the Japanese Tea Garden, Castro Theatre, Mission Dolores (old church, basilica, garden) |
 | ocean-beach, headlands | Sea wall, promenade and sand; Battery Spencer |
 | built into the page | Golden Gate and Bay Bridge, Alcatraz, Coit Tower, Transamerica Pyramid and the tall towers, Sutro Tower, Ferry Building, Grace Cathedral, Saints Peter and Paul, Ghirardelli Square, the island in the bay |

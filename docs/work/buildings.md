@@ -163,6 +163,8 @@ Each through `node tools/heavy.mjs bake --as buildings --gb N -- node --max-old-
 5. `houses/tones.mjs` and `houses/wells.mjs` (6 and 5 GB, 60 and 80 s, together)
 6. `houses/first.mjs`, `city.mjs`, `shops.mjs`, `houses/thresholds.mjs`
 
+**After every new ground of the whole city** (`sheet-ground.mjs`): `tools/bake/seat.mjs` measures the ground at every corner of every house, then `city.mjs` writes it into the homes files, then the yards. Left out once on 25 December 2026, 5,036 houses hung 0.4 m and more over or in the ground, with shop fronts climbing the walls. `node --max-old-space-size=3500 .cache/fam/seatdiff.mjs 0.4` counts them; right is none.
+
 The first area alone, after a new ground: `buildings.mjs` (9 GB, 25 s), then `types`, `tones`, `first`, `shops`, `thresholds`, two and a half minutes together.
 
 The last log of `city.mjs` should name about 165,800 roofs of the scan, 402 towers and 27,400 light wells.
