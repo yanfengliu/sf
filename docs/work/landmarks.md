@@ -107,3 +107,18 @@ Regions and their sheets are in `docs/work/full-city.md`. The places are in the 
 | 3 | castro | Castro Theatre (-1334, 4391); the flag at Harvey Milk Plaza; Pink Triangle's slope; Corona Heights with the Randall Museum; Twin Peaks' lookout; UCSF on Parnassus; Haight Street's corner houses; Kite Hill |
 | 3 | mission | Mission Dolores and its basilica; the Women's Building with its mural; the Armory; Roxie, New Mission and Victoria Theatres; Dolores Park's bridge, bell and tennis courts; General Hospital; Balmy Alley and Clarion Alley (own paintings in their spirit, no copies); Anchor's old brewery; 16th and 24th Street plazas |
 | later | sunset, west-portal, lake-merced, outer-mission, bernal, excelsior, bayview, islands | Zoo and Fleishhacker's bathhouse portal; West Portal station and theatre; San Francisco State, Stonestown, Fort Funston; Cow Palace, McLaren Park's amphitheatre, Bernal Hill's sutrito tower; City College, Balboa Park; Hunters Point's crane, Opera House of Bayview, Candlestick; Treasure Island's Building 1 and hangars, Yerba Buena's lighthouse |
+
+## Standing already
+
+Every entry of `regions/*/famous.js` and `src/world/assets/landmarks/`. What a session adds goes here with its commit.
+
+| Region | Stands |
+| --- | --- |
+| civic-center | City Hall with garden and plaza, Opera House, Veterans Building and their court, Civic Auditorium, Asian Art Museum, St. Mary's Cathedral, Peace Pagoda |
+| soma, Market Street | Oracle Park, Chase Center with its plaza, Flood Building, One Powell, Emporium and San Francisco Centre, Hallidie Plaza, the turntable at Powell Street, Transit Center with the garden on its roof, square and gondola |
+| north-beach, downtown | Union Square, Dewey Monument, Pier 39 (ten entries), plaza before the Ferry Building, Filbert Steps, stairs at the south portal of the Stockton Tunnel |
+| embarcadero | Fronts of Piers 35, 33, 31, 29, 23, 19, 17, 15, 9, 5, 3, 1½, 1, 26, 28 and 38, thirteen sheds, two halls, two annexes, office blocks; promenade with tracks, platforms and shelters |
+| marina, presidio, richmond | Palace of Fine Arts, Fort Point, visitor plaza of the Golden Gate Bridge (Round House, Welcome Center, café, rest rooms, shelter), Legion of Honor with The Thinker, Cliff House with Camera Obscura and rocks |
+| golden-gate-park, castro, mission | Conservatory of Flowers, de Young, two stone bridges at Stow Lake, Castro Theatre, Mission Dolores (old church, basilica, garden) |
+| ocean-beach, headlands | Sea wall, promenade and sand; Battery Spencer |
+| built into the page | Golden Gate and Bay Bridge, Alcatraz, Coit Tower, Transamerica Pyramid and the tall towers, Sutro Tower, Ferry Building, Grace Cathedral, Saints Peter and Paul, Ghirardelli Square, the island in the bay |

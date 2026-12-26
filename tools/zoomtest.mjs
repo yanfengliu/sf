@@ -9,6 +9,7 @@ const ROUTES = {
   beds: { pos: [40, '~6', -66], look: [62, 76, -72], fov: 50, cursor: [0.5, 0.55] }, crooked: { view: 'crooked', cursor: [0.5, 0.6] },
   beach: { pos: [905, '~1.8', 118], look: [830, 22, 0], fov: 50, cursor: [0.5, 0.6] }, mission: { pos: [-327, '~1.8', 4700], look: [-327, 20, 4600], fov: 55, cursor: [0.5, 0.6] }, over: { pos: [60, '~30', 40], look: [20, 80, -80], fov: 50, cursor: [0.5, 0.5] },
   sunset: { pos: [-5437, '~1.8', 5600], look: [-5428, 60, 5735], fov: 60, cursor: [0.5, 0.6] }, soma: { pos: [2208, '~1.8', 2256], look: [2150, 8, 2200], fov: 60, cursor: [0.5, 0.6] },
+  pier: { pos: [2797, '~1.8', 1470], look: [2831, 9, 1487], fov: 60, cursor: [0.5, 0.55] }, transit: { pos: [1838, '~1.8', 1500], look: [1880, 16, 1470], fov: 60, cursor: [0.5, 0.55] },
   pagoda: { pos: [-880, '~1.8', 1790], look: [-896.6, 58, 1828], fov: 55, cursor: [0.5, 0.55] }, // a famous building that changes from its near to its far version and back
 };
 const W = +(o.w || 1920), H = +(o.h || 1080), out = path.join(ROOT, '.cache/shots/zoom'); fs.mkdirSync(out, { recursive: true });

@@ -21,6 +21,8 @@ if (isMainThread) await main(); else serve();
 async function main() {
   const only = process.argv.slice(2).filter(a => /^[A-O]\d+$/.test(a)), names = fs.readdirSync(path.join(OUT, 'sheets')).filter(n => fs.existsSync(path.join(OUT, 'sheets', n, 'ground.bin'))), hand = await hands(), jobs = new Map(names.map(n => [n, { sheet: n, hand: hand.of(n), pieces: [], rule: [], stalls: [], trees: [], houses: [] }])), jobAt = (x, z) => inBox(EXT, x, z) ? null : jobs.get(sheetAt(x, z));
   const { load } = await import('../data/index.mjs'), curbs = load('curbs');
+  // where a café has its parklet nobody parks: life's list of tables says where
+  const TABLES = path.join(WORK, 'life/tables.json'); if (fs.existsSync(TABLES)) for (const p of JSON.parse(fs.readFileSync(TABLES, 'utf8')).places) for (const e of p.entries) if (e.as === 'parklet') { const u = Math.cos(e.turn) * 2.9, w = -Math.sin(e.turn) * 2.9; curbs.push({ id: -1, x: e.x, z: e.z, length: 5.8, cars: 0, kind: 'parklet', line: [[e.x - u, e.z - w], [e.x + u, e.z + w]] }); }
   // Angled parking, where the open map knows of it.
   const roads = new Segments(12), DRIVEN = /^(residential|tertiary|secondary|primary|unclassified|living_street)/; for (const r of load('roads')) if (DRIVEN.test(r.kind) && r.line) roads.line(r.line, false, r);
   const angle = (x, z) => { const n = roads.near(x, z, 16); if (!n.tag?.parking) return 0; const left = (n.b[0] - n.a[0]) * (z - n.a[1]) - (n.b[1] - n.a[1]) * (x - n.a[0]) < 0, v = n.tag.parking[left ? 0 : 1]; return /^perp/i.test(v) ? 2 : /^diag/i.test(v) ? 1 : 0; };

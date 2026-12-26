@@ -38,7 +38,7 @@ export const KINDS = [
   { name: 'hydrant_high', size: 0, label: 'Fire hydrant', r: 0.3, h: 0.9 },
   { name: 'hydrant_high_red', size: 0, label: 'Fire hydrant', r: 0.3, h: 0.9 },
   { name: 'hydrant_high_black', size: 0, label: 'Fire hydrant', r: 0.3, h: 0.9 },
-  { name: 'fire_alarm_box', size: 0, label: 'Fire alarm box', r: 0.2, h: 1.6 },
+  { name: 'fire_alarm_box', size: 0, label: 'Fire alarm box', r: 0.2, h: 1.6 }, { name: 'fire_alarm_flap', size: 0, label: 'Fire alarm box', r: 0.2, h: 1.6 },
   { name: 'parking_meter', size: 0, label: 'Parking meter', r: 0.12, h: 1.4, room: 128 },
   { name: 'pay_station', size: 0, label: 'Parking pay station', r: 0.2, h: 1.7 },
   { name: 'bike_rack', size: 0, label: 'Bike rack', r: 0.4, h: 0.9 },
