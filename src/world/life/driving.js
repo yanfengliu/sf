@@ -30,7 +30,7 @@ export class Driving {
   }
   setLights(L, off = 0) { this.lit = L; this.off = off; this.R?.setLights(L); }
   addTrips(part, items) {
-    const [h] = items; if (h.stamp !== undefined && h.stamp !== this.R.stamp) throw new Error('these trips were made with another table of streets'); const d = opened(h), n = d.dt.length, first = new Uint32Array(n + 1); for (let i = 0; i < n; i++) first[i + 1] = first[i] + d.dn[i] + 1; const links = new Uint16Array(first[n]); let c = 0; for (let i = 0; i < n; i++) { this.R.read(d.de[i], d.dc, c, c + d.dn[i], links, first[i]); c += d.dn[i]; }
+    const [h] = items; if (h.stamp !== undefined && h.stamp !== this.R.stamp) throw new Error('these trips were made with another table of streets'); const d = opened(h, this.R), n = d.dt.length, first = new Uint32Array(n + 1); for (let i = 0; i < n; i++) first[i + 1] = first[i] + d.dn[i] + 1; const links = new Uint16Array(first[n]); let c = 0; for (let i = 0; i < n; i++) { this.R.read(d.de[i], d.dc, c, c + d.dn[i], links, first[i]); c += d.dn[i]; }
     const seat = new Uint32Array(n + 1); if (d.dk) for (let i = 0; i < n; i++) seat[i + 1] = seat[i] + d.dk[i]; const P = { part, n, first, links, d, seat, at: 0, models: h.models, sizes: h.models.map(m => SIZE[m] ?? SIZE.sedan) }; this.parts.set(part, P); if (this.live) this.wake(P, this.t);
   }
   drop(part) { this.parts.delete(part); }
@@ -288,6 +288,7 @@ export class Driving {
   aboard(c) { const { P, i } = c.e ?? c; if (c.own) return [P.d.dw[i]]; /* it has arrived and lets everybody out */ return [P.d.dw[i], ...(P.d.dr?.subarray(P.seat[i], P.seat[i + 1]) ?? [])]; }
   holds(e, id) { const { P, i } = e; if (P.d.dw[i] === id) return true; for (let k = P.seat[i]; k < P.seat[i + 1]; k++) if (P.d.dr[k] === id) return true; return false; }
   // Where the trip of a car ends, and when it will be there at the pace of the simulated day.
+  ends(c) { const { P, i } = c.e, { R } = this, p = v => [R.nx[v * 2], R.nx[v * 2 + 1]]; return [p(R.from(P.links[P.first[i]])), p(R.to(P.links[P.first[i + 1] - 1]))]; } // where this trip begins and ends
   goal(c, T) { const { P, i, scale } = c.e, f = P.first[i], z = P.first[i + 1] - 1, l = P.links[z], [x, y] = this.R.point(l, this.R.len[l >> 1] * 0.6); let left = 0; for (let k = f + Math.min(c.k, z - f); k <= z; k++) left += this.R.cost(P.links[k]) * scale; if (!c.own) left -= this.R.cost(c.piece.link) * scale * Math.min(1, c.s / Math.max(1, c.piece.len)); return { x, z: y, t: Math.round(T + Math.max(5, left)) }; }
   // Where a trip or a bus that is too far away to be driven here should be at T: [x, z].
   spot(e, T) { if (e.way?.rail) return this.tracks.spot(e, T); this.go(e, T); if (e.way) return this.R.point(e.way.links[e.k], e.d - e.way.cum[e.k]); const l = e.P.links[e.P.first[e.i] + e.k], c = this.R.cost(l) * e.scale; return this.R.point(l, this.R.len[l >> 1] * clamp(1 - (e.u - T) / Math.max(0.1, c), 0, 1)); }

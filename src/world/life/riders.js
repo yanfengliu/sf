@@ -10,7 +10,7 @@
 //   B.next(c, run), B.ends(c, t), B.push(c, turn), B.turned(c, t)   at the end of a line (rails.js): the vehicle goes on as another trip; whoever drives walks to the other end, or the crew gets off and pushes the car round on the turntable; the way round has changed
 // Places inside are in the frame of the vehicle (assets/vehicles.js): x to the right of the driver, z backwards; the sections of the second car of a train follow those of the first, and nobody walks from one car to the other. Who sits where is worked out from the first stop on, so it is the same whenever one looks.
 import { roll } from '../../life/rand.js'; import { FACTS } from './models.js'; import { swing } from './rails.js'; import { END } from './net.js'; import { M, ROLE, moveOf } from './styles.js';
-const hyp = Math.hypot, OPEN = 0.75 /* how far a door has to be open */, NEAR = 125 /* metres within which one sees who sits in a bus */, TRIPS = 256, FOREIGN = 5e9 /* numbers of drivers from outside the city, who are in no other file */, LATE = 900 /* seconds somebody waits for a bus that is late */, LOOK = 20 /* seconds they look around after getting off when the bus was early */, WALK = 1.15, STEP = 0.14 /* the curb */, OUT = 2.0 /* from the middle of the bus to the first step on the sidewalk */, R = (what, a, b = 0) => roll(11, what, a, b);
+const hyp = Math.hypot, OPEN = 0.75 /* how far a door has to be open */, NEAR = 125 /* metres within which one sees who sits in a bus */, TRIPS = 256, FOREIGN = 5e9 /* numbers of drivers from outside the city, who are in no other file */, LATE = 900 /* seconds somebody waits for a bus that is late */, LOOK = 20 /* seconds they look around after getting off when the bus was early */, WALK = 1.15, STEP = 0.14 /* the curb */, DECK = 0.86 /* a high platform above the rails */, OUT = 2.0 /* from the middle of the bus to the first step on the sidewalk */, R = (what, a, b = 0) => roll(11, what, a, b);
 
 // The places of a kind of vehicle: seats first, then where people stand, then closer together. floor(section, z): height of the floor.
 // On cable cars some benches and the running boards face the street (out: on which side): one gets there from outside, along the board.
@@ -32,7 +32,7 @@ export function seating(riders, Q) {
 }
 
 const fits = (D, q) => !D.bench || q?.out === D.side; // from the bench straight down to the street, everybody else at the steps
-const within = c => room(c.bus.name, c.rear ? 2 : 1), sideOf = c => c.bus.side & 8 ? -1 : 1; // the doors that open: on the side of the platform
+const within = c => room(c.bus.name, c.rear ? 2 : 1), sideOf = c => c.bus.side & 8 ? -1 : 1, highOf = c => (c.bus.side & 16) > 0; // the doors that open: on the side of the platform
 
 export class Riders {
   constructor(S, D) { Object.assign(this, { S, D, L: D.lines, parts: new Map(), by: new Map(), near: new Map(), on: new Map(), loose: new Map(), waiting: new Set(), todo: [], live: false, T: 0, now: 0, zoom: 1, stats: { on: 0, off: 0, seen: 0, dropped: 0 } }); S.rides = this; }
@@ -90,10 +90,10 @@ export class Riders {
   // Along points [section, x, y, z]; returns when they are there.
   go(p, A, pts, t, speed = WALK) { let [s, x, y, z] = pts[0]; for (const [s1, x1, y1, z1] of pts.slice(1)) { const d = hyp(x1 - x, z1 - z); if (s1 === s && d > 0.03) { const e = t + d / speed; this.S.push(p.slot, M.walk, x, z, y, t, x1, z1, y1, e, Math.atan2(x1 - x, z1 - z), this.car(A, s)); t = e; } s = s1; x = x1; y = y1; z = z1; } p.sent = t; return t; }
   // From a place along the aisle to a door: the last point is out on the sidewalk.
-  path(Q, q, d) {
+  path(Q, q, d, high = false) {
     const f = Q.floor, D = Q.doors[d], H = Q.halls, out = [[q.s, q.x, q.y, q.z]], hall = (s, z) => out.push([s, 0, f(s, z), z]); if (q.out) { this.along(Q, q, out, D.side, D.z); out.push([D.s, D.side * OUT, Q.foot, D.z]); return out; } hall(q.s, q.z); if (q.s < D.s) { hall(q.s, H[q.s][1]); hall(D.s, H[D.s][0]); } else if (q.s > D.s) { hall(q.s, H[q.s][0]); hall(D.s, H[D.s][1]); }
     // up or down the steps of the raised rear part
-    const a = out[out.length - 1], y = f(D.s, D.z); if (Math.abs(a[2] - y) > 0.2) { let u = a[3], v = D.z; for (let i = 0; i < 9; i++) { const m = (u + v) / 2; if (Math.abs(f(D.s, m) - a[2]) < 0.1) u = m; else v = m; } const w = Math.sign(D.z - a[3]) * 0.3; out.push([D.s, 0, a[2], u - w], [D.s, 0, y, u + w]); } hall(D.s, D.z); out.push([D.s, D.side * (D.steps.length ? D.steps[0][0] - 0.28 : 1.05), y, D.z], ...D.steps.map(([x, y]) => [D.s, D.side * x, y, D.z]), [D.s, D.side * OUT, Q.foot, D.z]); return out;
+    const a = out[out.length - 1], y = f(D.s, D.z); if (Math.abs(a[2] - y) > 0.2) { let u = a[3], v = D.z; for (let i = 0; i < 9; i++) { const m = (u + v) / 2; if (Math.abs(f(D.s, m) - a[2]) < 0.1) u = m; else v = m; } const w = Math.sign(D.z - a[3]) * 0.3; out.push([D.s, 0, a[2], u - w], [D.s, 0, y, u + w]); } hall(D.s, D.z); if (high) { out.push([D.s, D.side * 1.05, y, D.z], [D.s, D.side * OUT, DECK, D.z]); return out; } out.push([D.s, D.side * (D.steps.length ? D.steps[0][0] - 0.28 : 1.05), y, D.z], ...D.steps.map(([x, y]) => [D.s, D.side * x, y, D.z]), [D.s, D.side * OUT, Q.foot, D.z]); return out;
   }
   // From an outer bench or the running board along the board to z on one side, through between the benches and the cabin when that is the other side.
   along(Q, q, out, side, z) {
@@ -104,7 +104,7 @@ export class Riders {
     const { S, L, now } = this, b = c.bus, Q = within(c), V = this.visit(c, i), nd = V.free.length, side = sideOf(c); if (!nd) return;
     if (!V.off) { V.off = true; if (A) {
       const out = []; for (const [k, p] of A.who) if (k >= 0 && A.R[k].z <= i) { const q = p.at; let d = 0, low = 1e9; Q.doors.forEach((o, j) => { if (o.side !== side || o.car !== q.car || !fits(o, q)) return; const l = Math.abs(o.z - q.z) + (o.s === q.s ? 0 : 6) + (j === 0 && nd > 1 && nd < 5 ? 1.2 : 0); if (l < low) { low = l; d = j; } }); out.push([low, k, p, d]); }
-      for (const [, k, p, d] of out.sort((u, v) => u[0] - v[0])) { const w = this.path(Q, p.at, d); let l = 0; for (let j = 1; j < w.length - 1; j++) l += w[j][0] === w[j - 1][0] ? hyp(w[j][1] - w[j - 1][1], w[j][3] - w[j - 1][3]) : 0; const come = Math.max(now + 0.1 + l / WALK, V.free[d]); V.free[d] = come + 0.95; const t = this.go(p, A, w, come - l / WALK); this.out(p, c, d, t, A.R[k].z === i); A.who.delete(k); }
+      for (const [, k, p, d] of out.sort((u, v) => u[0] - v[0])) { const w = this.path(Q, p.at, d, highOf(c)); let l = 0; for (let j = 1; j < w.length - 1; j++) l += w[j][0] === w[j - 1][0] ? hyp(w[j][1] - w[j - 1][1], w[j][3] - w[j - 1][3]) : 0; const come = Math.max(now + 0.1 + l / WALK, V.free[d]); V.free[d] = come + 0.95; const t = this.go(p, A, w, come - l / WALK); this.out(p, c, d, t, A.R[k].z === i); A.who.delete(k); }
       for (const [k, p] of A.who) if (k >= 0) { const j = this.leg(A, k, i); if (j >= 0 && Q.P[j] !== p.at) this.shift(p, A, Q, Q.P[j], now + 1.2 + R('shift', p.id, i)); } } }
     const W = V.W ??= A?.R ?? this.riders(b.r); if (!W) return; const plan = L.time(b.r, i); for (const [k, q] of W.entries()) {
       if (q.a !== i || V.done.has(k)) continue; if (!q.tall) { V.done.add(k); continue; } const p = S.people.get(q.id); if (p?.bus || p && this.loose.has(p)) { V.done.add(k); continue; } const g = p?.party;
@@ -113,7 +113,7 @@ export class Riders {
     }
   }
   // Out on the sidewalk at time t. The walk that follows begins there (holds()).
-  out(p, c, d, t, right) { const D = within(c).doors[d], [x, z] = this.world(c, D.s, D.side * OUT, D.z), [x0, z0] = this.world(c, D.s, 0, D.z); p.bus = null; p.at = null; p.x = x; p.z = z; p.sent = t; p.dir = Math.atan2(x - x0, z - z0); p.trail = []; c.bus.hold = Math.max(c.bus.hold ?? 0, t - 0.6); this.stats.off++; this.S.push(p.slot, M.look, x, z, NaN, t, x, z, NaN, t + 6, p.dir); if (right) this.loose.set(p, t); else this.S.gone(p, t + 0.4); }
+  out(p, c, d, t, right) { const D = within(c).doors[d], [x, z] = this.world(c, D.s, D.side * OUT, D.z), [x0, z0] = this.world(c, D.s, 0, D.z); p.bus = null; p.at = null; p.x = x; p.z = z; p.sent = t; const y = p.y = highOf(c) ? this.S.deck(x, z) : NaN; p.dir = Math.atan2(x - x0, z - z0); p.trail = []; c.bus.hold = Math.max(c.bus.hold ?? 0, t - 0.6); this.stats.off++; this.S.push(p.slot, M.look, x, z, y, t, x, z, y, t + 6, p.dir); if (right) this.loose.set(p, t); else this.S.gone(p, t + 0.4); }
   // Over to another place, through the joint too.
   shift(p, A, Q, q, t) {
     const o = p.at; if (o.out || q.out) { // along the running board
@@ -122,8 +122,8 @@ export class Riders {
   }
   // From where somebody stands at the stop (at) to a door, and in.
   enter(p, at, c, A, Q, k, V) {
-    const { S, now } = this, j0 = A ? this.leg(A, k, V.i) : -1, car = j0 >= 0 ? Q.P[j0].car : -1, side = sideOf(c), many = Q.doors.length > 4; let d = 0, best = Infinity, X = 0, Z = 0; Q.doors.forEach((D, j) => { if (D.side !== side || car >= 0 && D.car !== car || !fits(D, Q.P[j0])) return; const [x, z] = this.world(c, D.s, D.side * OUT, D.z), t = Math.max(V.free[j], now + hyp(x - at.x, z - at.z) / 1.3) + (j && !many ? 1.1 : 0); if (t < best) { best = t; d = j; X = x; Z = z; } }); const l = hyp(X - at.x, Z - at.z), come = Math.max(V.free[d], now + 0.1 + l / 1.3), t0 = come - l / 1.3, dir = Math.atan2(X - at.x, Z - at.z); V.free[d] = come + (d ? 1.05 : 1.35); if (t0 > now + 0.12) S.push(p.slot, moveOf(ROLE.wait, p.id, p.k), at.x, at.z, NaN, now + 0.02, at.x, at.z, NaN, t0, p.dir ?? dir); S.leave(p); if (l > 0.05) { S.push(p.slot, M.walk, at.x, at.z, NaN, t0, X, Z, NaN, come, dir); S.goes(at.x, at.z, t0, X, Z, come, null, p); } p.x = X; p.z = Z; p.dir = dir; p.sent = come; this.stats.on++; c.bus.hold = Math.max(c.bus.hold ?? 0, come + 0.9);
-    const j = A ? this.leg(A, k, V.i) : -1; if (!A || j < 0) { S.gone(p, come + 0.15); return; } p.bus = A; p.ride = k; p.x = p.z = NaN; p.trail = null; A.who.set(k, p); this.rest(p, A, Q.P[j], this.go(p, A, this.path(Q, Q.P[j], d).reverse(), come));
+    const { S, now } = this, j0 = A ? this.leg(A, k, V.i) : -1, car = j0 >= 0 ? Q.P[j0].car : -1, side = sideOf(c), many = Q.doors.length > 4; let d = 0, best = Infinity, X = 0, Z = 0; Q.doors.forEach((D, j) => { if (D.side !== side || car >= 0 && D.car !== car || !fits(D, Q.P[j0])) return; const [x, z] = this.world(c, D.s, D.side * OUT, D.z), t = Math.max(V.free[j], now + hyp(x - at.x, z - at.z) / 1.3) + (j && !many ? 1.1 : 0); if (t < best) { best = t; d = j; X = x; Z = z; } }); const l = hyp(X - at.x, Z - at.z), come = Math.max(V.free[d], now + 0.1 + l / 1.3), t0 = come - l / 1.3, dir = Math.atan2(X - at.x, Z - at.z); const yb = highOf(c) ? S.deck(X, Z) : NaN, ya = yb === yb && p.y > -9000 ? p.y : yb; V.free[d] = come + (d ? 1.05 : 1.35); if (t0 > now + 0.12) S.push(p.slot, moveOf(ROLE.wait, p.id, p.k), at.x, at.z, ya, now + 0.02, at.x, at.z, ya, t0, p.dir ?? dir); S.leave(p); if (l > 0.05) { S.push(p.slot, M.walk, at.x, at.z, ya, t0, X, Z, yb, come, dir); S.goes(at.x, at.z, t0, X, Z, come, null, p); } p.x = X; p.z = Z; p.y = yb; p.dir = dir; p.sent = come; this.stats.on++; c.bus.hold = Math.max(c.bus.hold ?? 0, come + 0.9);
+    const j = A ? this.leg(A, k, V.i) : -1; if (!A || j < 0) { S.gone(p, come + 0.15); return; } p.bus = A; p.ride = k; p.x = p.z = NaN; p.trail = null; A.who.set(k, p); this.rest(p, A, Q.P[j], this.go(p, A, this.path(Q, Q.P[j], d, highOf(c)).reverse(), come));
   }
   pop(c, A, Q, k, q, V) { const j = this.leg(A, k, V.i); if (j < 0) return; const p = this.show(A, k, q, Q.P[j]); void p; }
 
@@ -164,7 +164,7 @@ export class Riders {
     if (it.walk && (it.f.W.wk[it.i] >> 1 & 3) !== END.area) return t; const { S, T } = this, { P } = it.f; let when = t; for (const row of S.ids(it)) {
       const id = P.id[row]; if (!P.tall[row] || !this.by.has(id)) continue; const p = S.people.get(id); if (p?.bus) return true; if (p && this.loose.has(p)) { if (p.sent > T + 3.2) return true; when = Math.max(when, p.sent); continue; } if (T > t + LATE) continue; const q = this.find(id, t, true, 75, 75), c = q && this.on.get(q.r); if (!c || this.passed(c, q.z)) continue; if (this.index(c) < q.z || !this.open(c)) return true;
       if (p) continue; // the bus stands there with open doors, too far away to see who sits in it: out through its doors
-      const V = this.visit(c, q.z), { doors } = within(c), side = sideOf(c), open = doors.flatMap((o, j) => o.side === side && !o.bench ? [j] : []), d = open.length > 3 ? open[Math.floor(R('door', id) * open.length)] : open.length > 1 && R('door', id) < 0.7 ? open[1] : open[0], D = doors[d], [x, z] = this.world(c, D.s, D.side * OUT, D.z), out = V.free[d] = Math.max(this.now, V.free[d]) + 0.95, o = { id, body: P.body[row], tall: P.tall[row], slot: -1, sent: out, party: null, k: 0, q: 0, x, z, out }; S.people.set(id, o); this.loose.set(o, out); c.bus.hold = Math.max(c.bus.hold ?? 0, out - 0.5); when = Math.max(when, out); this.stats.off++; }
+      const V = this.visit(c, q.z), { doors } = within(c), side = sideOf(c), open = doors.flatMap((o, j) => o.side === side && !o.bench ? [j] : []), d = open.length > 3 ? open[Math.floor(R('door', id) * open.length)] : open.length > 1 && R('door', id) < 0.7 ? open[1] : open[0], D = doors[d], [x, z] = this.world(c, D.s, D.side * OUT, D.z), out = V.free[d] = Math.max(this.now, V.free[d]) + 0.95, o = { id, body: P.body[row], tall: P.tall[row], slot: -1, sent: out, party: null, k: 0, q: 0, x, z, y: highOf(c) ? S.deck(x, z) : NaN, out }; S.people.set(id, o); this.loose.set(o, out); c.bus.hold = Math.max(c.bus.hold ?? 0, out - 0.5); when = Math.max(when, out); this.stats.off++; }
     return when;
   }
 }

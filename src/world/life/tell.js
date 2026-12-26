@@ -10,7 +10,7 @@
 //   await A.parked([x, z], { day, T })             the owner of the car along the curb there: like person(), what: since when it stands there, why: what the owner is doing now; null when nobody knows
 // where() gives the numbers of cars and buses as the page counts them: half: [of the cars, of the buses], which half of its places the page uses now (rolling.js, fleet.js).
 // The heading of a door is the page's here, like that of a camera: 0 looks north, a quarter turn to the west.
-import { Cards } from './cards.js'; import { doing, now as line, short, stay } from '../../life/short.js'; import { ACT } from '../../life/acts.js';
+import { Cards } from './cards.js'; import { doing, now as line, short, stay } from '../../life/short.js'; import { ACT } from '../../life/acts.js'; import { gateAt, said, stranger } from '../../life/strangers.js';
 const TAU = Math.PI * 2, DAY = 86400, FOREIGN = 5e9 /* drivers from outside the city have numbers from here on, and no card */, KEEP = 80, CAR = 2 /* bit of MEANS */, HALF = 2048 /* places in one half (rolling.js) */;
 const hour = s => { const m = Math.round(s / 60) + 240, h = Math.floor(m / 60) % 24; return `${(h + 11) % 12 + 1}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
 // 'the Hotel Zelos' → 'Hotel Zelos', 'the sea lions at Pier 39' → 'The sea lions at Pier 39': names stand alone in the panel.
@@ -51,7 +51,7 @@ export class Tell {
 
   // ---- cars and buses
   async car([slot, key], { day, T }) {
-    const { D } = this, c = D?.bySlot(slot); if (!c || c.key !== key) return null; if (c.bus) return this.bus(c, { day, T }); const t = D.trip(c), n = ACT[t.act], ids = D.aboard(c), end = D.goal(c, T), hired = n === 'cab' || n === 'lift' /* the driver is nobody known: whoever is in the file rides */, o = await this.known(ids[0], day); if (!o) return null;
+    const { D } = this, c = D?.bySlot(slot); if (!c || c.key !== key) return null; if (c.bus) return this.bus(c, { day, T }); const t = D.trip(c), n = ACT[t.act], ids = D.aboard(c), end = D.goal(c, T); if (stranger(ids[0])) { /* a driver from another town, of whom only the way is known */ const [a, b] = D.ends(c); return { ...said(ids[0], gateAt(...a), gateAt(...b)), to: { x: end.x, z: end.z }, arrives: end.t, riders: [] }; } const hired = n === 'cab' || n === 'lift' /* the driver is nobody known: whoever is in the file rides */, o = await this.known(ids[0], day); if (!o) return null;
     const { me, lines } = o, { aim, to: next, ...q } = doing(lines, me, T, { act: n }), w = line(lines, T), goal = next ?? (w?.way ? w.to : null), at = aim ?? (goal?.town !== undefined ? goal.town : goal?.name && !goal.home ? goal.name : goal?.at) ?? (n === 'crooked' ? 'Lombard Street, Russian Hill' : undefined), to = { x: end.x, z: end.z, ...(at && { at }) }; if (c.own) { q.what = this.parks1(n); q.why = ''; } if (hired) return { who: n === 'cab' ? 'A taxi driver from outside the city.' : 'A colleague from work.', what: `driving ${me.name}${w?.way && w.now ? ' ' + w.now : ''}`, why: q.why, to, arrives: end.t, riders: await this.names(ids, day) };
     const riders = await this.names(ids.slice(1), day); return { id: ids[0], who: me.text, ...q, to, ...(!c.own && { arrives: end.t }), riders, others: riders, home: me.home && { ...place(me.home), ...(me.visitor && me.home.x !== undefined && { hotel: true }) }, work: this.work(o) };
   }
