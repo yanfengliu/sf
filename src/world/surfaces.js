@@ -19,6 +19,7 @@ vec4 cells(vec2 u, float n, float jit) { vec2 p = u * n, i = floor(p), f = fract
 const LAYERS = /* glsl */`
 const vec3 ASPH = vec3(1.196, 1.197, 1.204); // brings the finished layer to the average the street shader divides by
 const vec3 GRASSY = vec3(1.201, 1.255, 1.286); // the same for grass
+const vec3 EARTHY = vec3(1.019, 1.018, 1.009); // and for earth
 float surface(vec2 u, out vec3 col, out float rough, out float cav) {
   col = vec3(0.5); rough = 0.9; cav = 1.0; float h = 0.0;
 #if LAYER == 0 // aged asphalt: crushed stone of two sizes, worn level, in a dark binder that has crumbled back between the stones
@@ -38,9 +39,12 @@ float surface(vec2 u, out vec3 col, out float rough, out float cav) {
     col = vec3(0.442, 0.402, 0.336) * (0.82 + 0.34 * m) * (0.80 + 0.26 * g + 0.14 * g2); col = mix(col, mix(vec3(0.175, 0.152, 0.128), vec3(0.51, 0.455, 0.38), b.w), sb * (0.22 + 0.42 * wear)); col *= 1.0 - 0.52 * low; h = g * 0.0004 + sb * 0.0005 - groove * 0.0020 - pit * 0.0022; rough = 0.92; cav = 1.0 - 0.42 * low;
 #elif LAYER == 3 // fired clay
     float m = pf(u, 9.0, 5), g = pn(u * 460.0, 460.0); vec4 p = cells(u, 90.0, 1.0); float pit = smoothstep(0.22, 0.08, p.x) * step(0.62, p.z), st = pn2(u * vec2(24.0, 200.0), vec2(24.0, 200.0)); col = vec3(0.5) * (0.72 + 0.44 * m) * (0.88 + 0.24 * g) * (1.0 - 0.35 * pit) * (0.94 + 0.12 * st); h = m * 0.0012 + g * 0.0003 - pit * 0.0012; rough = 0.86; cav = 1.0 - 0.4 * pit;
-#elif LAYER == 4 // garden soil
-    u += (vec2(pn(u * 9.0, 9.0), pn(u * 9.0 + 5.0, 9.0)) - 0.5) * 0.09 + (vec2(pn(u * 31.0, 31.0), pn(u * 31.0 + 3.0, 31.0)) - 0.5) * 0.026; // bend the noise lattice so no rows show
-    float m = pf(u, 7.0, 6), c = pf(u + 0.3, 40.0, 4); vec4 a = cells(u, 46.0, 1.0), b = cells(u + 0.5, 120.0, 1.0); float cl = smoothstep(0.55, 0.2, a.x) * a.z; col = mix(vec3(0.052, 0.036, 0.024), vec3(0.115, 0.082, 0.056), c) * (0.7 + 0.6 * m); col = mix(col, vec3(0.19, 0.15, 0.11), smoothstep(0.25, 0.1, b.x) * step(0.86, b.z)); h = m * 0.010 + cl * 0.008 + c * 0.004; rough = 0.95; cav = 0.55 + 0.45 * sat(cl + c * 0.6);
+#elif LAYER == 4 // earth, loose or trodden: crumbs of three sizes in finer grit, a few small stones
+    float g = pn(u * 512.0, 512.0), g2 = pn(u * 233.0 + 7.0, 233.0), m = pf(u, 5.0, 5), lump = pf(u + 0.3, 13.0, 5); vec2 w = u + (vec2(pn(u * 47.0, 47.0), pn(u * 47.0 + 5.0, 47.0)) - 0.5) * 0.009; vec4 a = cells(w, 37.0, 1.0), b = cells(w + 0.5, 79.0, 1.0), d = cells(w + 0.21, 163.0, 1.0);
+    float ca = smoothstep(0.46, 0.14, a.x + (g2 - 0.5) * 0.30) * step(0.70, a.z), cb = smoothstep(0.50, 0.16, b.x + (g - 0.5) * 0.30) * step(0.52, b.z), cd = smoothstep(0.52, 0.18, d.x) * step(0.30, d.z), st = 0.0, sk = 0.0;
+    for (int k = 0; k < 2; k++) { float n = k == 0 ? 31.0 : 67.0; vec2 z = u * n, i = floor(z), f = fract(z); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 e = vec2(x, y), c = wrap(i + e, n) + float(k) * 71.0, r = hash22(c), t = hash22(c + 33.1), v = hash22(c + 57.7); if (t.y < 0.84) continue; vec2 o = f - e - r; float an = t.x * 6.283, big = 0.07 + 0.20 * v.x * v.x, l = 0.0; o = mat2(cos(an), -sin(an), sin(an), cos(an)) * o * vec2(1.0, 1.0 + 0.7 * v.y); for (int j = 0; j < 6; j++) { float a2 = float(j) * 1.0472 + (hash12(c + float(j) * 3.7) - 0.5) * 0.8; l = max(l, dot(o, vec2(cos(a2), sin(a2))) * (0.86 + 0.34 * hash12(c + float(j) * 5.1))); } float on = smoothstep(big, big * 0.72, l + (g - 0.5) * 0.03); if (on > st) { st = on; sk = fract(v.x * 7.3 + v.y); } } } // small stones, broken edges
+    col = mix(vec3(0.052, 0.036, 0.024), vec3(0.122, 0.087, 0.060), 0.40 * lump + 0.32 * g2 + 0.28 * g) * (0.74 + 0.52 * m) * (1.0 + 0.30 * ca * (a.w - 0.4) + 0.26 * cb * (b.w - 0.4) + 0.16 * (cd - 0.4)); col *= 0.80 + 0.34 * sat(0.5 * lump + 0.45 * cb + 0.40 * ca + 0.12 * cd); col = mix(col, mix(vec3(0.088, 0.072, 0.056), vec3(0.200, 0.172, 0.138), sk) * (0.8 + 0.4 * g2), st * 0.85) * EARTHY;
+    h = lump * 0.0050 + m * 0.0030 + ca * 0.0030 * a.w + cb * 0.0021 + cd * 0.0010 + g * 0.0004 + st * 0.0026; rough = 0.95; cav = 0.70 + 0.30 * sat(0.5 * lump + 0.35 * cb + 0.35 * ca + 0.15 * cd);
 #elif LAYER == 5 // mown grass seen from above: blades in every direction lying over one another, clippings and shade between them
     float m = pf(u, 6.0, 4), g = pn(u * 400.0, 400.0), top = 0.10 + 0.06 * g; vec3 c = mix(vec3(0.026, 0.030, 0.011), vec3(0.060, 0.056, 0.024), g * g); h = 0.0015 * g;
     for (int k = 0; k < 13; k++) { float n = 33.0 + 2.0 * float(k); vec2 q = u * n, i = floor(q), f = fract(q);

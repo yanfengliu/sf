@@ -8,8 +8,17 @@ const deck = (name, d, colour, turn) => { const [r, l] = strip(d), n = d.line.le
   return { name, ring: [...l, ...r.slice().reverse()], clip: true, y: d.y.flatMap((y, i) => at(i / (d.y.length - 1)).map(p => [...p, y])), pave: { stone: 'wood', colour, size: [0.19, 60], joint: 0.008, vary: 0.35, bond: 'stack', turn: turn + 90 }, edge: { stone: 'wood', colour: '#5d5346', size: 0, vary: 0.2 }, hang: 0.19 }; };
 const bearing = ({ line }) => { const a = line[0], b = line.at(-1); return Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180 / Math.PI; };
 
+// The old Coast Guard station of 1915, traced from the aerial picture (which lies 0.57 m too far west): dry lawns, the lot behind the sea wall, the apron before the boathouse.
+const at = list => list.map(([x, z]) => [x + 0.57, z]);
+const YARD = at([[-4231.5, -459.5], [-4240, -457.5], [-4248.5, -446.5], [-4252, -441.5], [-4243, -431], [-4226, -415], [-4213, -404], [-4200, -393.5], [-4180, -379.5], [-4168, -392], [-4161, -400], [-4157.5, -407], [-4167, -417.5], [-4182.5, -431], [-4199.5, -435.5], [-4213, -446], [-4221, -452]]);
+const LOT = at([[-4224, -471], [-4170.5, -431.6], [-4174, -428.5], [-4183.5, -430], [-4186, -426.5], [-4191, -431], [-4194, -430.4], [-4197.5, -430], [-4212, -410.8], [-4216, -413.8], [-4202, -432.5], [-4199.6, -435.6], [-4204, -440], [-4213, -446.4], [-4221, -452.2], [-4231, -459.8], [-4231.8, -461.6], [-4229.4, -465.1]]);
+const APRON = at([[-4170.5, -431.6], [-4160.6, -424.4], [-4167, -417.5], [-4174, -421], [-4183.5, -430], [-4174, -428.5]]), BACK = at([[-4170, -414.2], [-4157.6, -407], [-4161.4, -400.4], [-4173.6, -400.4]]);
+
 export default {
   areas: [
+    { name: 'Lawns of the Coast Guard station', ring: YARD, clip: true, only: 'lot', pave: { stone: 'lawn', colour: '#746a4a' } },
+    ...[LOT, BACK].map(ring => ({ name: 'Parking lot of the Coast Guard station', ring, clip: true, only: 'lot', pave: { stone: 'asphalt', colour: '#6d6e6c' } })),
+    { name: 'Apron before the boathouse', ring: APRON, clip: true, only: 'lot', pave: { stone: 'concrete', colour: '#a7a296' } },
     ...area('Airfield', FIELD, { stone: 'lawn', colour: '#5f6142' }),
     ...area('Mud of the marsh', MUD, { stone: 'sand', colour: '#776b56' }),
     ...area('Salt grass and pickleweed', MAT, { stone: 'wild', colour: '#57503a' }),
@@ -22,5 +31,6 @@ export default {
     { name: 'Sand at the inlet', ring: [[-3092, -431], [-3080, -431.5], [-3066.5, -433], [-3064, -446], [-3063, -478], [-3065, -496], [-3078, -494], [-3082, -470], [-3094, -446]], clip: true, only: 'lot', pave: { stone: 'sand', colour: '#a4957a' } },
     deck('Bridge of the promenade', BRIDGE, '#8a8171', bearing(BRIDGE)), deck('Boardwalk over the marsh', MARSH, '#8b8272', bearing(MARSH)), deck('Gangway of the Coast Guard pier', PIER, '#857c6d', bearing(PIER)),
   ],
+  walls: [{ line: at([[-4229.4, -465.1], [-4224, -471.2], [-4160.6, -424.6]]), top: { over: 0.5 }, thick: 0.3, pave: { stone: 'concrete', colour: '#b9b4a8' } }],
   drop: PROMENADE.map(ring => ({ ring, what: ['paths'] })),
 };
