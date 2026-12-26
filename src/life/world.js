@@ -44,7 +44,9 @@ export class World {
   // ---- places
   workers(i) { return this.wlist.subarray(this.wfirst[i], this.wfirst[i + 1]); }
   kind(i) { return this.kinds[this.place.pkind[i]]; }
-  hours(i) { return this.place.hours[this.place.phours[i]]; }
+  hours(i) { return this.mended.get(i) ?? this.place.hours[this.place.phours[i]]; }
+  // Hours that the map has wrong, of places where nobody works: a roster goes by the hours, so all others are mended in tools/bake/life/known.json before the jobs are made.
+  get mended() { return this.right ??= new Map(Array.from({ length: this.nPlaces }, (_, i) => i).filter(i => this.kind(i) === 'sight' && this.placeName(i) === 'Alamo Square').map(i => [i, 'Mo-Su 05:00-24:00'])); }
   // The boards of a fitness trail stand on the map as parks: TOUCH TOES, SIT & REACH.
   board(i) { return this.kind(i) === 'park' && /^[^a-z]{6,}$/.test(this.names[this.place.pname[i]] ?? ''); }
   placeName(i) { if (this.board(i)) return ''; return this.names[this.place.pname[i]]; }
@@ -59,7 +61,9 @@ export class World {
   roster(i) { let r = this.rosters.get(i); if (!r) this.rosters.set(i, r = roster({ id: i, kind: this.kind(i), hours: this.hours(i), size: this.place.psize[i] })); return r; }
   seats(i) { return this.place.pseats[i] || Math.max(1, Math.round((KINDS[this.kind(i)].seats ?? 20) * this.place.psize[i])); }
   // Places of a need that a block knows, best first.
-  near(block, need) { const k = block * this.nNeeds + this.needAt[need], a = this.known.kfirst[k], b = this.known.kfirst[k + 1]; return this.known.kplace.subarray(a, b); }
+  near(block, need) { const k = block * this.nNeeds + this.needAt[need], a = this.known.kfirst[k], b = this.known.kfirst[k + 1], l = this.known.kplace.subarray(a, b); return need === 'sight' && l.some(i => this.fenced.has(i)) ? l.filter(i => !this.fenced.has(i)) : l; }
+  // Gardens with a fence and a ticket: nobody who lives here strolls through or walks a dog there.
+  get fenced() { return this.shut ??= new Set(Array.from({ length: this.nPlaces }, (_, i) => i).filter(i => /^Japanese Tea Garden$/.test(this.placeName(i) ?? ''))); }
   blockOf(loc) { const k = locKind(loc); if (k === 'place') { const b = this.place.pblock[loc]; if (b >= 0) return b; const h = this.place.phouse[loc]; return h >= 0 ? this.house.hblock[h] : this.#blockAt(loc); } if (k === 'home') return this.house.hblock[this.homeHouse[loc - AT.HOME]]; if (k === 'hall') return this.house.hblock[this.halls.hallhouse[loc - AT.HALL]]; if (k === 'site') return this.house.hblock[loc - AT.SITE]; if (k === 'room') { if (!(loc >= AT.ROOM)) throw new Error('no such place: ' + loc); return this.blockOf(roomPlace(loc)); } return this.#blockAt(loc); }
   #blockAt(loc) { if (!this.blockCache) this.blockCache = new Map(); let b = this.blockCache.get(loc); if (b !== undefined) return b; const [x, z] = this.xz(loc); let d = 1e12; for (let i = 0; i < this.blocks; i++) { if (this.bmid[i] < 0) continue; const e = (this.bxz[i * 2] - x) ** 2 + (this.bxz[i * 2 + 1] - z) ** 2; if (e < d) { d = e; b = i; } } this.blockCache.set(loc, b); return b; }
   xz(l) { const k = locKind(l); if (k === 'place') return [this.place.pxz[l * 2], this.place.pxz[l * 2 + 1]]; if (k === 'home') { const h = this.homeHouse[l - AT.HOME]; return [this.house.hxz[h * 2], this.house.hxz[h * 2 + 1]]; } if (k === 'hall') { const h = this.halls.hallhouse[l - AT.HALL]; return [this.house.hxz[h * 2], this.house.hxz[h * 2 + 1]]; } if (k === 'site') return [this.house.hxz[(l - AT.SITE) * 2], this.house.hxz[(l - AT.SITE) * 2 + 1]]; if (k === 'gate') return [this.gates[l - AT.GATE].x, this.gates[l - AT.GATE].z]; if (k === 'room') return this.xz(roomPlace(l)); if (k === 'stop') { const q = l - AT.STOP; return [this.transit.xz[q * 2], this.transit.xz[q * 2 + 1]]; } const t = l - AT.AWAY; return l === AT.FAR ? [9000, 14000] : [this.transit.txz[t * 2], this.transit.txz[t * 2 + 1]]; }
