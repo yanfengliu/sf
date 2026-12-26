@@ -9,6 +9,8 @@ export const spoken = n => n && n.replace(/ ([A-Z][a-z])$/, (a, k) => KINDS[k] ?
 // Each kind of thing registers find(point, ray) and returns { title, text, top: [x, y, z], ring?: { p: [[x, z]], grow: [metres per edge] }, round?: [x, z, r], tree?: [crown height, half crown height, trunk radius], leafy?, y0, y1, slope?: [rise per metre along x, along z, x, z] }. With a slope, y0 holds at that x, z and the floor of the volume tilts with the ground; `tilt` tilts its top as well.
 // The outline comes from the depth buffer: every visible pixel lying inside the thing's volume belongs to it, so leaves, bays and railings are traced exactly.
 const EDGES = 256, _v = new THREE.Vector3();
+// Small things and whoever moves. A leaf before or behind one of them is not part of it, except on these two, which carry plants of their own.
+const GREEN = /^(Planter|Parklet)$/, bare = it => (it.near ?? 1) <= 0.3 && !GREEN.test(it.title);
 export class Selection {
   constructor(sf, engine, card) {
     Object.assign(this, { sf, e: engine, card, kinds: [], item: null }); this.ringTex = new THREE.DataTexture(new Float32Array(EDGES * 4), EDGES, 1, THREE.RGBAFormat, THREE.FloatType);
@@ -45,7 +47,7 @@ export class Selection {
   add(find) { this.kinds.push(find); return this; }
   async click(x, y) {
     const quick = this.movingAt(x, y); let D; for (let i = 0; i < 20 && !(D = await this.e.pickAround(x / innerWidth, 1 - y / innerHeight, 3.5 * devicePixelRatio)); i++) await new Promise(r => setTimeout(r, 4)); if (!D) return;
-    const cam = this.e.camera, find = ([d, dx, dy]) => { if (!d) return null; const ray = _v.set((x + dx) / innerWidth * 2 - 1, 1 - (y + dy) / innerHeight * 2, 0.5).unproject(cam).sub(cam.position).normalize().clone(), p = cam.position.clone().addScaledVector(ray, d); let best = null; for (const f of this.kinds) { const it = f(p, ray, d); if (it && (!best || (it.near ?? 1) < (best.near ?? 1))) best = it; } return best; };
+    const cam = this.e.camera, find = ([d, dx, dy, leaf]) => { if (!d) return null; const ray = _v.set((x + dx) / innerWidth * 2 - 1, 1 - (y + dy) / innerHeight * 2, 0.5).unproject(cam).sub(cam.position).normalize().clone(), p = cam.position.clone().addScaledVector(ray, d); let best = null; for (const f of this.kinds) { const it = f(p, ray, d); if (it && !(leaf && bare(it)) && (!best || (it.near ?? 1) < (best.near ?? 1))) best = it; } return best; };
     let best = find(D[0]); if ((best?.near ?? 1) > 0.3) for (const s of D.slice(1)) { const it = find(s); if (it && (!best || (it.near ?? 1) <= 0.3)) { best = it; if ((it.near ?? 1) <= 0.3) break; } } // a person, sign or lamp a few pixels off beats the wall behind it, and anything at all beats nothing: edges are thin and leaves move
     if (quick && (!D[0][0] || D[0][0] > quick.d - 0.9)) best = quick.item() ?? best; // the depth comes a few frames after the click, and they do not wait for it
     this.set(best);
@@ -72,7 +74,7 @@ export class Selection {
     return async () => { const n = w.calls ?? 0; for (const [k, u] of ways.entries()) { if (await w.home(i, u)) return; if (w.calls !== n + k + 1) return; /* somebody clicked elsewhere meanwhile */ } if (!this.item) this.mark({ ...it, text: 'No way in from the street', shut: true }); };
   }
   shape(it) {
-    const u = this.u; u.uY.value.set(it.y0, it.y1); u.uSlope.value.set(...(it.slope ?? [0, 0, 0, 0])); u.uTilt.value = it.tilt ? 1 : 0; u.uHard.value = it.record || it.car || it.bus || it.parked ? 1 : 0; this.apart(it); if (it.tree) u.uTree.value.set(...it.tree, 1); else u.uTree.value.set(0, 0, 0, it.leafy ? 1 : 0); const B = [1e9, 1e9, -1e9, -1e9]; if (it.ring) { const { p, grow } = it.ring, a = this.ringTex.image.data; p.slice(0, EDGES).forEach((q, i) => { a.set([q[0], q[1], grow[i], 0], i * 4); B[0] = Math.min(B[0], q[0] - 1.5); B[1] = Math.min(B[1], q[1] - 1.5); B[2] = Math.max(B[2], q[0] + 1.5); B[3] = Math.max(B[3], q[1] + 1.5); }); u.uN.value = Math.min(EDGES, p.length); this.ringTex.needsUpdate = true; }
+    const u = this.u; u.uY.value.set(it.y0, it.y1); u.uSlope.value.set(...(it.slope ?? [0, 0, 0, 0])); u.uTilt.value = it.tilt ? 1 : 0; u.uHard.value = it.record || it.car || it.bus || it.parked || bare(it) ? 1 : 0; this.apart(it); if (it.tree) u.uTree.value.set(...it.tree, 1); else u.uTree.value.set(0, 0, 0, it.leafy ? 1 : 0); const B = [1e9, 1e9, -1e9, -1e9]; if (it.ring) { const { p, grow } = it.ring, a = this.ringTex.image.data; p.slice(0, EDGES).forEach((q, i) => { a.set([q[0], q[1], grow[i], 0], i * 4); B[0] = Math.min(B[0], q[0] - 1.5); B[1] = Math.min(B[1], q[1] - 1.5); B[2] = Math.max(B[2], q[0] + 1.5); B[3] = Math.max(B[3], q[1] + 1.5); }); u.uN.value = Math.min(EDGES, p.length); this.ringTex.needsUpdate = true; }
     else { const [x, z, r] = it.round; u.uN.value = 0; u.uRound.value.set(x, z, r); B[0] = x - r; B[1] = z - r; B[2] = x + r; B[3] = z + r; } u.uBox.value.set(...B);
   }
   // Who stands so close to the chosen person that the outline has to tell them apart.
