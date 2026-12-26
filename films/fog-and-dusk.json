@@ -1,0 +1,35 @@
+{
+ "name": "Fog and dusk",
+ "size": [1920, 1080],
+ "fps": 60,
+ "samples": 16,
+ "hour": 8.6,
+ "day": 179,
+ "shots": [
+  {
+   "name": "The fog comes through the Golden Gate",
+   "length": 8,
+   "fade": { "in": 0.8, "out": 0.5 },
+   "camera": [
+    { "t": 0, "at": [-5562, 168, -2905], "look": [-3300, 58, -900], "lens": 24, "speed": 25 },
+    { "t": 8, "at": [-5534, 184, -2884], "look": [-3300, 66, -900], "lens": 26, "speed": 25 }
+  ],
+   "events": [
+    { "t": 0, "fog": 0.1, "over": 0.01 },
+    { "t": 0.6, "fog": 0.39, "over": 7.2 }
+  ]
+  },
+  {
+   "name": "Night falls over Market Street",
+   "length": 8,
+   "fade": { "in": 0.5, "out": 1 },
+   "camera": [
+    { "t": 0, "at": [-2330, "~8", 5060], "look": [1400, 60, 900], "lens": 40, "hour": 19.9, "speed": 12 },
+    { "t": 8, "at": [-2296, "~9", 5022], "look": [1400, 62, 900], "lens": 48, "hour": 21.6, "speed": 12 }
+  ],
+   "events": [
+    { "t": 5, "say": "© OpenStreetMap contributors, City and County of San Francisco, USGS", "place": "bottom", "for": 2.4, "size": 0.62 }
+  ]
+  }
+ ]
+}

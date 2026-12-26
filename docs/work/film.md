@@ -10,7 +10,7 @@ A film is a plan: shots, camera points, a lens, the speed of time and events. Th
 4. Click a dot to change its second, lens, aperture, sharpness, speed of time, lean or brightness. Click a shot to change its length, time of day, day, fades, words, fog, or what has to pass by.
 5. "Record video" writes an MP4 (H.264) into your downloads. "Save" keeps the plan as a file that "Open" and `tools/film.mjs` read. The page remembers the last plan by itself.
 
-`?film=sample` in the address opens a film from `films/` at once.
+`?film=sample` in the address opens a film from `films/` at once. `?film=fog-and-dusk` shows two more things a plan can do: fog that comes in, and a sun that runs.
 
 ## Make one without a window
 
@@ -56,6 +56,9 @@ Lens, aperture, speed and the rest run smoothly from point to point and never be
 
 - The hour of a shot brings everything with it: light, fog, who is in the street, which windows are lit.
 - A shot takes 10 to 20 seconds to get ready, more with a cue. A picture of 1920 by 1080 with 16 moments takes about a fifth of a second on an RTX 4090. With an open lens the number of moments goes up by itself, or the blur would show rings.
+- The first film after the page opens waits until everything is there, 10 to 20 seconds.
+- With a moving `hour` the light of every finished picture is worked out anew and the eye keeps up, however fast the sun runs. The city itself keeps its own pace: give it `speed` 10 to 30 as well, or cars creep while night falls.
+- Fog from 0.35 on lies higher than most lookouts. Watch that it doesn't swallow the camera.
 - Recording needs Chrome or Edge. There is no sound. Shots follow one another with a cut or a fade.
 - A film that is shown to others needs "© OpenStreetMap contributors" in it once, see the last shot of the sample. The timetables say "for analysis purposes only": look at that before anything is made public.
 

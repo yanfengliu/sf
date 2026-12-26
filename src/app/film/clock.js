@@ -13,6 +13,7 @@ export async function gather(sf, most = 6000) {
 // Arrives somewhere: everything around is there, wholly, the light has settled and nothing is left of the last picture.
 // The rooms behind the panes come as they do in the page, nearest first: all of them, down to the last flat across the bay, would take minutes.
 export async function arrive(sf, hour, day, rooms = 5000) {
+  await Promise.race([sf.whole, nap(60000)]); if (sf.fog) sf.fog.amount = 1; // right after its first picture the page still works on full shaders, fog, fountains and the finer street furniture; none of that may turn up in the middle of a film
   const e = sf.engine, at = () => [e.camera.position, zoomOf(e.camera.fov)], D = sf.dress; if (hour !== sf.time || day !== sf.day) sf.setTime(hour, day);
   await Promise.all(e.baking ?? []); await sf.sheets?.settle(...at()); await Promise.all([sf.homes?.settle(...at()), sf.town?.settle(...at()), D?.landmarks?.settle?.(), D?.people?.settle?.(), sf.photos?.sharpen(true)]);
   const R = sf.inside, t0 = performance.now(), idle = () => !R || !(R.jobs || R.queue?.length || R.stock?.loading); for (let calm = 0; R && calm < 4 && performance.now() - t0 < rooms;) { sf.stream(); calm = idle() ? calm + 1 : 0; await nap(8); }

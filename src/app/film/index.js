@@ -55,7 +55,7 @@ export class Film {
   }
   // exact: for a finished picture, which has the time to work out all light that comes back from ground and walls
   light(q, s, all = false, exact = false) {
-    const h = q.dial.hour(s) ?? q.hour + ((q.lead ?? 0) + q.world(s)) / 3600, sf = this.sf, e = this.e; if (!all && this.lit !== null && abs(h - this.lit) < EVERY) return; if (all && abs(h - sf.time) < EVERY) { this.lit = h; this.litAt = s; return; } const passed = this.lit === null || all ? 0 : abs(h - this.lit) * 3600; if (passed > 20 * abs(s - (this.litAt ?? s))) e.passed = passed; /* the sun runs ahead of the film: eyes get used to the light as fast as it changes */ this.lit = h; this.litAt = s; const day = q.day + Math.floor(h / 24), H = (h % 24 + 24) % 24;
+    const h = q.dial.hour(s) ?? q.hour + ((q.lead ?? 0) + q.world(s)) / 3600, sf = this.sf, e = this.e; if (!all && this.lit !== null && abs(h - this.lit) < (exact ? 0.0002 : EVERY)) return; if (all && abs(h - sf.time) < EVERY) { this.lit = h; this.litAt = s; return; } const passed = this.lit === null || all ? 0 : abs(h - this.lit) * 3600; if (passed > 20 * abs(s - (this.litAt ?? s))) e.passed = passed; /* the sun runs ahead of the film: eyes get used to the light as fast as it changes */ this.lit = h; this.litAt = s; const day = q.day + Math.floor(h / 24), H = (h % 24 + 24) % 24;
     e.sky.setSun(sunAt(H, day), moonAt(H, day)); if (all || exact) { e.bounce?.relight(all ? 3 : 1); e.afar.relight(true); } else { if (!e.bounce?.job) e.bounce?.relight(0); if (!e.afar.job) e.afar.relight(); } if (!this.stage?.fog.length) sf.fog?.clock(H);
   }
   // Lets the city go on to second s of the shot.
