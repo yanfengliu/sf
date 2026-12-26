@@ -42,6 +42,8 @@ State of 26 December 2026. The expert's list and what was done about it is in [s
 
 - Ground under viaducts has the color of the deck above; small steps at some borders between sheets; bridges in streets have only their yellow line; falling water shows dotted edges when magnified; faint specks on the Academy's roof from the air.
 - Yerba Buena Island was one big building site when the city was surveyed: curbs, walks and lanes around Yerba Buena Road are a jumble of slabs with gaps. It needs the new roads drawn by hand. Along Terry A Francois Boulevard lies a wide strip of bare gravel.
+- Grass stands on a white path in the courtyard south of the ramps of the Bay Bridge (2597, 1826).
+- The terrace of the Grand Hyatt at Union Square is a flat roof with a fountain on it, not yet a plaza with steps, hedges and tables (wish to the downtown session).
 - Two silos near Bay and Mason Street still look like stair towers with windows. The other tanks of the city are tanks since 26 December (regions/tanks).
 
 ## Not checked
