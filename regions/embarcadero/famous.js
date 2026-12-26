@@ -1,0 +1,18 @@
+// Famous places of this region that come in two versions, one for afar and one for close by (docs/work/landmarks.md): the fronts of the piers and the sheds behind them. Numbers in piers.plan.js, drawing in piers.js.
+import { FRONTS, KINDS, layOf } from './piers.plan.js';
+import { SHEDS, HALLS, startOf, cornersOf } from './sheds.plan.js';
+
+// The houses of the map that give way, by a point inside each.
+const OVER = { 35: [[1166, -646]], 33: [[1250, -595], [1276, -579]], 31: [[1345, -524]], 29: [], 23: [[1705, -170]], 19: [], 15: [[1884, 23]], 9: [[1917, 141]], 5: [[2031, 320]], 3: [[2108, 410]], 1: [] };
+const front = no => {
+  const p = FRONTS[no], L = layOf(p), k = KINDS[p.kind], D = p.deep, xs = [p.wings[0][0], p.wings.at(-1)[1]], m = (xs[0] + xs[1]) / 2, ring = [[xs[0], 0], [p.mid - k.w, 0], [p.mid - k.w, 1.1], [p.mid + k.w, 1.1], [p.mid + k.w, 0], [xs[1], 0], [xs[1], -D], [xs[0], -D]].map(q => L.at(...q).map(v => +v.toFixed(2))), [x, z] = L.at(m, -D / 2), door = L.at(p.mid, 1.9);
+  return { id: `pier-${no}`, name: p.name ?? `Pier ${no}`, text: `Built in ${p.year}\n${p.text}`, at: [+x.toFixed(2), +z.toFixed(2)], ground: p.g, r: +(Math.hypot((xs[1] - xs[0]) / 2 + 0.7, D / 2 + 2.4) + 0.1).toFixed(1), top: k.mast + 0.5 - p.g, face: L.out.map(v => +v.toFixed(3)), over: OVER[no], ring, doors: [[+door[0].toFixed(2), p.g, +door[1].toFixed(2), Math.round((Math.atan2(L.out[0], -L.out[1]) * 180 / Math.PI + 360) % 360)]], open: async () => { const m = await import('./piers.js'); return { default: (ctx, near) => m.front(ctx, near, no) }; } };
+};
+// The sheds behind them; what stood on the map instead goes too.
+const GONE = { 35: [[1178, -678], [1145, -933], [1147, -682]], 33: [[1341, -794]], 31: [[1433, -632]], 29: [[1568, -570]], 1: [[2240, 440]] };
+const shed = no => {
+  const s = SHEDS[no], [l, w] = s.walls, a = startOf(no), right = typeof w === 'number' ? [[a(w), w], [s.end, w]] : w.map(([u, v]) => [Math.max(u, a(v)), v]), at = (u, v) => [+(s.o[0] + s.d[0] * u - s.d[1] * v).toFixed(2), +(s.o[1] + s.d[1] * u + s.d[0] * v).toFixed(2)], ring = [at(a(l), l), at(s.end, l), ...right.reverse().map(([u, v]) => at(u, v))], v = (l + right[0][1]) / 2, m = at((s.end + Math.min(a(l), a(right[0][1]))) / 2, v), out = at(s.end + 0.3, v);
+  return { id: `shed-${no}`, name: no === 15 ? 'Exploratorium' : `Pier ${no}`, text: `Shed for ships' cargo, ${s.year}\n${s.text}`, at: m, ground: s.g, r: +(Math.max(...ring.map(p => Math.hypot(p[0] - m[0], p[1] - m[1]))) + 2).toFixed(1), top: 18, face: s.d, over: GONE[no] ?? [], ...(GONE[no] ? {} : { free: true }), ring, doors: [[...[out[0], s.g, out[1]], Math.round((Math.atan2(s.d[0], -s.d[1]) * 180 / Math.PI + 360) % 360)]], open: async () => { const k = await import('./sheds.js'); return { default: (ctx, near) => k.shed(ctx, near, no) }; } };
+};
+const hall = id => { const h = HALLS[id], ring = cornersOf(h).map(p => p.map(v => +v.toFixed(2))), x = ring.map(p => p[0]), z = ring.map(p => p[1]), at = [(Math.min(...x) + Math.max(...x)) / 2, (Math.min(...z) + Math.max(...z)) / 2]; return { id: `hall-${id}`, name: h.name, text: `Shed for ships' cargo, ${h.year}\n${h.text}`, at, ground: h.g, r: +(Math.max(...ring.map(p => Math.hypot(p[0] - at[0], p[1] - at[1]))) + 1).toFixed(1), top: 14, face: [0.65, -0.76], over: h.over ?? [], ...(h.over ? {} : { free: true }), ring, doors: [], open: async () => { const k = await import('./sheds.js'); return { default: (ctx, near) => k.hall(ctx, near, id) }; } }; };
+export default [...[35, 33, 31, 29, 23, 19, 15, 9, 5, 3, 1].map(front), ...[35, 33, 31, 29, 23, 19, 17, 15, 9, 1].map(shed), ...Object.keys(HALLS).map(hall)];
