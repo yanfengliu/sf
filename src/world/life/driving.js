@@ -22,7 +22,7 @@ const STANDS = { stepvan: [55, 115], garbage: [28, 55], boxtruck: [70, 140] }, B
 const O = {}, Q = {}, Q1 = {}, SHOW = {}, QF = [], QP = [], QD = [], SIDE1 = { d: 0, l: 0 }, CELL = 12, cell = (a, b) => (Math.imul(a, 73856093) ^ Math.imul(b, 19349663)) & 4095; // squares of 12 m, by a number out of 4096
 export class Driving {
   constructor({ reach = 1100, most = 900, folk = null, wheels = false } = {}) { Object.assign(this, { reach, most, folk, wheels, other: null, low: Math.min(300, reach / 2), out: null, R: null, radius: reach, parts: new Map(), railsAt: 0, off: 0, T: 0, t: 0, x: 0, z: 0, look: null, zero: 0, live: false, stats: { came: 0, went: 0, arrived: 0, crossed: 0, red: 0, hard: 0, freed: 0, lost: 0 } }); this.models = []; this.lines = new Lines(this); this.tracks = new Rails(this); this.clear(); }
-  clear() { if (this.R) for (const p of this.R.list) { p.q.length = 0; p.tail = null; p.side = null; } this.cars = []; this.free = []; this.top = 0; this.leaving = []; this.trips = []; this.busy = new Map(); this.strips = new Map(); this.head = new Int32Array(4096).fill(-1); this.next = new Int32Array(8192); this.marks = []; this.marked = 0; this.seen1 = []; this.beat = 0; for (const P of this.parts.values()) P.at = 0; this.lines.clear(); this.tracks.clear(); this.onTrack = []; this.tardy = []; this.in1 = new Map(); this.in1at = -9; }
+  clear() { if (this.R) for (const p of this.R.list) { p.q.length = 0; p.tail = null; p.side = null; } this.cars = []; this.free = []; this.top = 0; this.leaving = []; this.trips = []; this.busy = new Map(); this.turns = new Map(); this.strips = new Map(); this.head = new Int32Array(4096).fill(-1); this.next = new Int32Array(8192); this.marks = []; this.marked = 0; this.seen1 = []; this.beat = 0; for (const P of this.parts.values()) P.at = 0; this.lines.clear(); this.tracks.clear(); this.onTrack = []; this.tardy = []; this.in1 = new Map(); this.in1at = -9; }
   addRoads(items) {
     const R = this.R = this.wheels ? new Paths(items) : new Roads(items), n = this.streets = new Uint8Array(R.n), plain = this.plain = new Uint8Array(R.n).fill(1); this.in = new Uint8Array(R.m); this.cx = NaN; this.cz = NaN; for (let e = 0; e < R.m; e++) { if (n[R.a[e]] < 255) n[R.a[e]]++; if (n[R.b[e]] < 255) n[R.b[e]]++; }
     // plain: a place where nobody has to stop: a bend, the end of a street, or freeways that part and meet
@@ -133,7 +133,7 @@ export class Driving {
     if (sign === SIGN.stop || sign === SIGN.none && this.minor(l, node)) must = true;
     if (must && c.wheel && sign !== SIGN.light) { if (d > 4 || c.v > 3) return false; if (c.since < 0) c.since = t; } /* they roll up to a stop sign, look and go */ else if (must) { if (d > 2.4) return false; if (c.since < 0) { if (c.v > 0.3) return false; c.since = t; } if (t - c.since < 0.4 + 1.1 * R7('halts', c.key, node)) return false; }
     if (R.narrow(r.link) && c.held < 60 && !this.alone(r.link)) { if (c.v < 0.5 && d < 4) c.held += dt; return false; }
-    const urge = c.held; if (!this.empty(c, r) || urge < 70 && !this.room(c, r) || urge < 26 && !this.yields(c, r, d, t, sign, must)) { if (c.v < 0.5 && d < 4) c.held += dt; return false; }
+    const urge = c.held, clear = this.empty(c, r); if (sign !== SIGN.light && this.turnOf(c, r, d, t, clear) || !clear || urge < 70 && !this.room(c, r) || urge < 26 && !this.yields(c, r, d, t, sign, must)) { if (c.v < 0.5 && d < 4) c.held += dt; return false; }
     if (must || d < brake + 2.5 || c.v < 2 && d < 5) { this.lock(c, r); this.stats.crossed++; if (urge > 26) this.stats.freed++; c.held = 0; c.since = -1; } return true;
   }
   // Everybody on their way into curve x, with the metres to its end.
@@ -141,6 +141,11 @@ export class Driving {
   litAt(node) { const { R } = this; for (let i = R.into[node]; i < R.into[node + 1]; i++) if (R.sign(R.come[i]) === SIGN.light) return true; return false; }
   // A small street without a sign gives way to a bigger one.
   minor(l, node) { const { R } = this, k = R.rank(l); if (k < 6) return false; for (let i = R.into[node]; i < R.into[node + 1]; i++) { const m = R.come[i]; if (m >> 1 !== l >> 1 && R.rank(m) < k && R.rank(m) < 7) return true; } return false; }
+  // At a junction without lights whoever has stood at the line for long gets the next turn: when there is room behind it, nobody whose way crosses theirs and who can still stop sets out any more. A turn that comes to nothing lapses after a quarter of a minute and may begin again as much later. true: it is somebody else's turn.
+  turnOf(c, r, d, t, clear) {
+    const q = this.turns.get(r.node), now = q && t - q.t < 0.6; if (now && q.c !== c) return t - q.since < 15 && q.c.held > c.held && q.r.from !== r.from && d > c.v * c.v / 6 && !!this.R.clash(r, q.r);
+    if (!clear && c.held > 20 && d < 4 && this.room(c, r)) { if (!now) this.turns.set(r.node, { c, r, t, since: t }); else { q.t = t; q.r = r; if (t - q.since > 30) q.since = t; } } return false;
+  }
   // Nobody in the junction whose way crosses theirs.
   empty(c, r) { for (const k of this.busy.get(r.node) ?? []) { if (k.c === c || k.path === r || k.path.from === r.from) continue; const w = this.R.clash(r, k.path); if (w && (k.passed >= 0 ? k.c.run - k.passed : 0) - k.c.L <= w[3]) return false; }
     if (this.other?.R) for (const k of this.other.busy.get(r.node) ?? []) { if (k.path.from.link === r.from.link && k.path.turn === r.turn) continue; const w = this.R.clash(r, k.path); if (w && (k.passed >= 0 ? k.c.run - k.passed : 0) - k.c.L <= w[3]) return false; } return true; }
