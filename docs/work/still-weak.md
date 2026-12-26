@@ -14,7 +14,9 @@ State of 26 December 2026. The expert's list and what was done about it is in [s
 ## People and traffic
 
 - Residents, their names and days are invented; the panel names street and neighborhood, never a house number. There are two kinds of day, a Tuesday and a Saturday in June.
-- Yerba Buena Gardens, Alamo Square and the lookout on Twin Peaks hold a believable number of people since 26 December; other open sights were not counted and may be too full on Saturday noons. The evenings on Market Street and in the Mission are quieter than real ones.
+- The lawn of Yerba Buena Gardens holds about as many people as it would. Other open sights got emptier on 26 December but are still too full, above all at Saturday noon: Alamo Square has 252 people where the lead's estimate is 50, the Sutro Baths about 285 instead of 80, Twin Peaks 116 instead of 80; on the Tuesday morning Alamo Square has 97 instead of 15.
+- When a sight is full, whoever comes by car or finds no cafe open is not shown at all: 5,945 people on the Tuesday, 7,980 on the Saturday. Both points need the next whole run of the simulation ([life.md](life.md), Status).
+- The evenings on Market Street and in the Mission are quieter than real ones.
 - Cars: the counted streets carry 58 % of the counts of 2008 to 2019. What is missing are trips inside the city. Around Hyde and Lombard about one car in fourteen gets stuck in a queue and is taken away when nobody looks; at a few crossings queues stand for a minute or two while you watch.
 - Two thirds of all trips are walked and Muni has a quarter too many riders. Nobody carries crates, pushes hand trucks or leans on a wall yet.
 - 162 buildings added on 26 December have no shops on record and no residents yet.
