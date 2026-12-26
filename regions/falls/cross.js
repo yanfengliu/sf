@@ -1,0 +1,45 @@
+import { STY, letters, plain, width } from '../../src/world/assets/landmarks/kit.js';
+import { frame } from '../../src/world/assets/landmarks/parts.js';
+
+// The Prayer Book Cross above Rainbow Falls: a Celtic cross of brown sandstone on a pedestal of rough blocks. Every width, depth and height from the raw laser points of 2023; relief and inscription after three photographs on Commons (two CC0, one CC BY-SA 3.0). That the inscription looks east is read from the light in one of them.
+// Local axes: x along the face to the north, z out of it to the east, y above the sea.
+plain('crossStone', 'stone', { joint: [2.9, 1.42, 0.022, 0], weather: [0.55, 0.6, 0.3, 0] }); plain('crossRough', 'stone', { joint: [1.15, 0.62, 0.045, 0.5], weather: [0.55, 0.65, 0.35, 0] });
+const STONE = 0x584e45, PALE = 0x655a4e, ROUGH = 0x4e463e, GREEN = 0x46614f, MID = 108.45, HX = 3.33, HY = 1.15, UP = 3.55, DOWN = 2.06, BAR = 1.09, RING = 2.33, DEEP = 1.0, rad = Math.PI / 180;
+const LINES = [
+  { y: [100.72, 102.36], lines: ['PRIEST OF THE', 'CHVRCH OF EN', 'GLAND CHAP', 'LAIN OF SIR F', 'RANCIS DRAKE', 'CHRONICLER OF', 'THE SERVICE'] },
+  { y: [102.46, 103.82], lines: ['SAINT JOHN', 'BAPTISTS DAY', 'JVNE 24 ANNO', 'DOMINI 1579', 'BY FRANCIS', 'FLETCHER'] },
+  { y: [103.92, 105.12], lines: ['A MEMORIAL', 'OF THE', 'SERVICE HELD', 'ON THE SHORE', 'OF DRAKES', 'BAY ABOVT'] },
+  { y: [105.22, 106.30], lines: ['PRESENTED', 'TO GOLDEN GA', 'TE PARK AT TH', 'E OPENING OF', 'THE MIDWINT', 'ER FAIR JANVA', 'RY 1 A D 1894 AS'] },
+];
+// how far the outline lies from the middle of the crossing, by angle in one quarter; up: the arm above it is longer than the shaft below
+const edge = (a, up) => { const c = Math.cos(a), s = Math.sin(a), top = up ? UP : DOWN; if (HY / s > RING && HX / c >= 0) { const r = Math.min(HX / c, HY / Math.max(s, 1e-6)); if (r > RING || a < 0.5) return Math.max(RING * (a > Math.asin(HY / RING) ? 1 : 0), r); } if (BAR / c > RING) return Math.min(BAR / Math.max(c, 1e-6), top / s); return RING; };
+const hole = a => { const k = Math.abs(a / rad - 45) / 23; return k >= 1 ? null : 0.36 * (1 - k ** 3.2) ** (1 / 2.4); }, CORE = 1.31; // half the width of an opening
+export default (ctx, near) => {
+  const G = ctx.geo(), F = ctx.geo(), P = frame(-5156.66, 3333.65, Math.PI / 2); P(G); P(F);
+  const rect = (w, d) => [[-w, d], [w, d], [w, -d], [-w, -d]], eight = (w, d, c) => [[-w + c, d], [w - c, d], [w, d - c], [w, -d + c], [w - c, -d], [-w + c, -d], [-w, -d + c], [-w, d - c]];
+  const stack = (shape, rows, last = true) => { for (let i = 1; i < rows.length; i++) G.loft(shape(...rows[i - 1].slice(1)), rows[i - 1][0], shape(...rows[i].slice(1)), rows[i][0]); if (last) G.cap2(shape(...rows.at(-1).slice(1)), rows.at(-1)[0]); };
+  G.use(ROUGH, { sty: STY.crossRough, rough: 0.95 }); stack(rect, [[95.5, 2.84, 2.54], [98.60, 2.52, 2.26]]); G.use(PALE, { sty: STY.crossStone, rough: 0.92 }); stack(rect, [[98.58, 2.60, 2.34], [98.86, 2.58, 2.32], [98.94, 2.50, 2.24]]);
+  G.use(STONE, { sty: STY.crossStone, rough: 0.9 }); stack(rect, [[98.90, 1.74, 1.50], [99.10, 1.72, 1.48], [99.26, 1.58, 1.34], [99.46, 1.48, 1.25], [99.72, 1.43, 1.20], [100.42, 1.41, 1.18], [100.50, 1.34, 1.13]]);
+  const at = y => { const k = (y - 100.5) / (106.39 - 100.5); return [1.32 + (1.10 - 1.32) * k, 1.12 + (0.98 - 1.12) * k]; }; stack(eight, [[100.48, ...at(100.48), 0.27], [106.44, ...at(106.44), 0.24]], false);
+  // the head: four quarters around the crossing, each with its opening
+  const cuts = [...new Set([0, 19.05, 29.57, 62.1, 72.93, 90, ...Array.from({ length: near ? 24 : 9 }, (_, i, n = near ? 23 : 8) => +(22.05 + 45.9 * i / n).toFixed(3))])].sort((a, b) => a - b).map(v => v * rad), at2 = (a, r, sx, sy) => [sx * Math.cos(a) * r, MID + sy * Math.sin(a) * r];
+  for (const sx of [1, -1]) for (const sy of [1, -1]) for (let i = 1; i < cuts.length; i++) { const a = cuts[i - 1], b = cuts[i], up = sy > 0, A = edge(a + 1e-5, up), B = edge(b - 1e-5, up), ha = hole(a), hb = hole(b), turn = sx * sy > 0; const p = (t, r) => at2(t, r, sx, sy);
+    const face = (q, w, e, r) => { for (const z of [DEEP, -DEEP]) { const f = turn === z > 0 ? [q, w, e, r] : [r, e, w, q]; G.quad(...f.flatMap(([x, y]) => [x, y, z]), f[0][0], f[0][1], f[2][0], f[2][1]); } }, side = (q, w, out) => { const f = turn === out ? [q, w] : [w, q]; G.quad(f[0][0], f[0][1], DEEP, f[0][0], f[0][1], -DEEP, f[1][0], f[1][1], -DEEP, f[1][0], f[1][1], DEEP, 0, 0, 2 * DEEP, Math.hypot(q[0] - w[0], q[1] - w[1])); };
+    if (ha || hb) { const x = ha ?? 0, y = hb ?? 0; face(p(a, 0), p(a, CORE - x), p(b, CORE - y), p(b, 0)); face(p(a, CORE + x), p(a, A), p(b, B), p(b, CORE + y)); side(p(a, CORE - x), p(b, CORE - y), true); side(p(a, CORE + x), p(b, CORE + y), false); } else face(p(a, 0), p(a, A), p(b, B), p(b, 0));
+    if (up || a < 62 * rad) side(p(a, A), p(b, B), true); }
+  // the arm above ends in a roof, its ridge along the face
+  const R = [[DEEP, MID + UP], [0.93, 112.42], [0.74, 112.82], [0.42, 113.14], [0, 113.28]]; for (let i = 1; i < R.length; i++) for (const s of [1, -1]) { const [d0, y0] = R[i - 1], [d1, y1] = R[i]; s > 0 ? G.quad(-BAR, y0, d0, BAR, y0, d0, BAR, y1, d1, -BAR, y1, d1) : G.quad(BAR, y0, -d0, -BAR, y0, -d0, -BAR, y1, -d1, BAR, y1, -d1); s > 0 ? G.quad(BAR, y0, d0, BAR, y0, -d0, BAR, y1, -d1, BAR, y1, d1) : G.quad(-BAR, y0, -d0, -BAR, y0, d0, -BAR, y1, d1, -BAR, y1, -d1); }
+  ctx.put('cross', G); if (!near) return;
+  const bar = (x0, y0, x1, y1, z, t = 0.03) => F.box(x0, y0, z - 0.05, x1, y1, z + t, 'k'), rim = (x0, y0, x1, y1, z, w = 0.05, t = 0.03) => { bar(x0, y0, x1, y0 + w, z, t); bar(x0, y1 - w, x1, y1, z, t); bar(x0, y0 + w, x0 + w, y1 - w, z, t); bar(x1 - w, y0 + w, x1, y1 - w, z, t); };
+  F.use(STONE, { sty: STY.smooth, rough: 0.92 });
+  for (const s of [1, -1]) { const Q = frame(-5156.66, 3333.65, Math.PI / 2 * s); Q(F); F.use(STONE, { sty: STY.smooth, rough: 0.92 });
+    for (const [x0, y0, x1, y1] of [[2.42, -0.98, 3.17, 0.98], [-3.17, -0.98, -2.42, 0.98], [-0.92, 2.50, 0.92, 3.40]]) rim(x0, MID + y0, x1, MID + y1, DEEP, 0.09, 0.035);
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) for (let i = 0; i < 6; i++) { const a = (31 + 30 * i / 6) * rad, b = (31 + 30 * (i + 1) / 6) * rad, z = DEEP + 0.035, q = [[a, 1.80], [a, 2.22], [b, 2.22], [b, 1.80]].map(([t, r]) => at2(t, r, sx, sy)), f = sx * sy > 0 ? q : [...q].reverse(); F.quad(...f.flatMap(([x, y]) => [x, y, z])); for (const [u, v] of sx * sy > 0 ? [[0, 3], [2, 1]] : [[3, 0], [1, 2]]) F.quad(...q[u], z, ...q[u], z - 0.06, ...q[v], z - 0.06, ...q[v], z); }
+    F.use(GREEN, { sty: STY.smooth, rough: 0.6 }); for (const [x, y, r] of [[0, 0, 0.21], [2.8, 0, 0.13], [-2.8, 0, 0.13], [0, 2.95, 0.13]]) for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * Math.PI, b = (i + 1) / 12 * 2 * Math.PI, u = [x + r * Math.cos(a), MID + y + r * Math.sin(a)], v = [x + r * Math.cos(b), MID + y + r * Math.sin(b)]; F.tri(...u, DEEP + 0.01, ...v, DEEP + 0.01, x, MID + y, DEEP + 0.10); } for (let i = 0; i < 4; i++) { const c = Math.cos(i * Math.PI / 2), n = Math.sin(i * Math.PI / 2); F.box(Math.min(c * 0.2, c * 0.38) - 0.05 * Math.abs(n), MID + Math.min(n * 0.2, n * 0.38) - 0.05 * Math.abs(c), DEEP - 0.02, Math.max(c * 0.2, c * 0.38) + 0.05 * Math.abs(n), MID + Math.max(n * 0.2, n * 0.38) + 0.05 * Math.abs(c), DEEP + 0.05, 'k'); }
+    // four carved tablets on the shaft
+    LINES.forEach(({ y: [y0, y1], lines }) => { const w = at((y0 + y1) / 2)[0] * 0.60, z = at(y0)[1] + 0.004; F.use(STONE, { sty: STY.smooth, rough: 0.92 }); rim(-w, y0, w, y1, z, 0.045, 0.035); if (s < 0) return; F.use(PALE, { sty: STY.smooth, rough: 0.92 }); const n = lines.length, step = (y1 - y0 - 0.14) / n, h = step * 0.76; lines.forEach((t, i) => letters(F, t, 0, y1 - 0.07 - step * (i + 1) + step * 0.12, z + 0.022, h, { t: 0.13, d: 0.05, gap: 0.16, wide: Math.min(1.1, (2 * w - 0.17) / width(t, h, 0.16)) })); });
+    F.use(PALE, { sty: STY.smooth, rough: 0.92 }); for (let i = 0; i < 20; i++) { const a = i / 20 * 2 * Math.PI, b = (i + 1) / 20 * 2 * Math.PI, z = at(106.4)[1] + 0.09, e = (t, k) => [0.24 * k * Math.cos(t), 106.62 + 0.31 * k * Math.sin(t)]; F.quad(...e(a, 0.78), z, ...e(a, 1), z, ...e(b, 1), z, ...e(b, 0.78), z); F.quad(...e(a, 1), z, ...e(a, 1), z - 0.12, ...e(b, 1), z - 0.12, ...e(b, 1), z); F.tri(...e(a, 0.78), z, ...e(b, 0.78), z, 0, 106.62, z - 0.03); }
+    // the key pattern on the narrow sides
+    const K = frame(-5156.66, 3333.65, Math.PI / 2 + Math.PI / 2 * s); K(F); F.use(STONE, { sty: STY.smooth, rough: 0.92 }); const z = y => at(y)[0] + 0.002; rim(-0.42, 100.8, 0.42, 106.2, z(103.6) , 0.06, 0.06); for (let i = 0; i < 14; i++) { const y = 100.92 + i * 0.372, m = i % 2 ? -1 : 1, b = (x0, y0, x1, y1) => bar(Math.min(m * x0, m * x1), y + y0, Math.max(m * x0, m * x1), y + y1, z(y), 0.03); b(-0.32, 0, -0.26, 0.33); b(-0.26, 0.27, 0.10, 0.33); b(0.04, 0.09, 0.10, 0.27); b(-0.14, 0.09, 0.04, 0.15); b(0.20, 0, 0.26, 0.33); b(-0.14, 0, 0.20, 0.05); } }
+  ctx.put('relief', F, { feature: 0.05 });
+};

@@ -115,3 +115,7 @@ The laser scan of 2023 is the truth for every place and size. Everything else is
 - Houses found later go to the end of the files or take the number of a house that made way (`late`, `instead` in `houses/stock.mjs`): residents, shops and addresses know houses by their numbers.
 - `city.mjs` writes `addresses.bin` into `public/world` even when `HOMES` sends the houses elsewhere.
 - A heightfield cliff looks like a heap of sand. Rocks one and a half times as large as the gaps between them, sunk by two thirds, make a broken face of it; small ones look like a dry stone wall.
+- A park on top of a garage and the crown of a wide tree both look like a building to the laser. Before a found house is kept, look at the share of green on its roof in the infrared picture (`.cache/fam/lategreen.mjs`): roofs are never green all over.
+- Where a street bridge begins, the ground falls away below the road. That step is an abutment, not a wall across the street: `tools/bake/ground/ends.mjs` lowers every such wall below the deck.
+- The ground of a wood is neither a lawn nor a flower bed. The photo shows only the tops of the trees, the laser finds too few points between them: what lies below is litter, ivy and thin grass by rule (`below()` in `tools/bake/yards/wild.mjs`).
+- Plants chosen by one noise in bands (0 to 0.4 ivy, to 0.54 periwinkle, to 0.63 nasturtium) draw a rim of the middle kind around every patch. Give the rare kind a noise of its own.

@@ -2,5 +2,5 @@
 export default {
   name: 'Waterfalls of Golden Gate Park',
   sheets: ['E6'],
-  known: 'Huntington Falls and Rainbow Falls, ledge by ledge after the laser scan',
+  known: 'Huntington Falls and Rainbow Falls, ledge by ledge after the laser scan; the Prayer Book Cross',
 };
