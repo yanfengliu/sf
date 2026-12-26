@@ -75,9 +75,20 @@ Drawn at rest: x to the right as seen from the drive, z towards the drive, 0 on 
 
 **Weak.** Doors without panels in relief; the wreath over the side door has garlands instead of its two cherubs; windows without their pictures; the capitals of the drum's strips are plain blocks except on the three gabled fronts. 238,000 triangles near by, close to the limit.
 
+## Temple Emanu-El (-3528, 1590), 1926
+
+`temple-emanu-el.js` puts it together in three parts (dome, court, hall), each with its fine work in pieces of its own. `emanu-parts.js` colours, styles, tiled slopes, eaves, gables, vaults, columns; `emanu-dome.js` dome, drum, stepped block, four arms with the great windows, apse; `emanu-porch.js` porch with its niche, portal, pylons, wings, floor and fountain; `emanu-court.js` cloisters, range and gatehouse on Lake Street, assembly wing, awning. Axes: `PLACE`, 3.6 degrees, axis of the dome fitted in the scan.
+
+**Tiles.** `tiles(G, corners)` lays a slope: in the near version real rows of half-round tiles 0.42 m apart lie on it (`G.caps`, a piece with feature 0.14, with their ends at the eave), the pattern of the flat surface runs in the same rows, so nothing jumps when they go. The dome has twelve such rows to each of its sixteen fields.
+
+**Sources.** Laser survey of 2023 (USGS, public domain): all planes, ridges, eaves, piers, the drum storey by storey, the three steps of the piers in the east window. Three photographs of Wikimedia Commons, `data/raw/photos/landmarks/temple-emanu-el/credits.json`: Lake Street (CC BY-SA 3.0) and Arguello Boulevard (public domain), whose standpoints were computed from the scan so that windows, arches and bands could be read off in metres; the portal in the court (CC BY-SA 4.0). Year, architects: NoeHill and PCAD.
+
+**Guesses.** The wall below the trees on Lake Street (doors and railings partly hidden), the lane side in the west, the apse in the north, the paving of the court, rooms behind doors and windows (closed), capitals of the cloister. Night: no photograph after dark was found, so only lanterns in gate, portal and cloisters and a soft light in the niche.
+
+**Weak.** Carving is simplified: corbels without their faces, friezes of the portal as rows of small brackets, the tables of the law with plain strokes instead of letters. The mosaic floor behind the door is not shown. 134,500 triangles near by.
+
 ## Next, in this order
 
 1. Sutro Baths' ruins with the slope, the paths and the lookout; the scan of the place is there (`at_-8270_2490`).
 2. Holy Virgin Cathedral on Geary (-5838, 2386) with its gilded domes; its scan is there too.
-3. Temple Emanu-El: its dome stands at (-3527.7, 1568.05), turned 3.6 degrees; the scan is there (`at_-3524_1584`).
-4. Balboa (-6889, 2890) and Alexandria Theatre (-5090, 2316), Clement Street.
+3. Balboa (-6889, 2890) and Alexandria Theatre (-5090, 2316), Clement Street.

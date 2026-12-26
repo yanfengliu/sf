@@ -33,9 +33,17 @@ const legion = [
   { name: 'Legion of Honor, head of the walk', pave: SLAB, edge: POUR, ring: lie([[-8.2, 50.5], [8.2, 50.5], [8.2, 55.5], [4.85, 56], [-4.85, 56], [-8.2, 55.5]]), y: walk(50.5, 56) },
 ];
 
+// Temple Emanu-El, in the axes of emanu-parts.js: the building brings the floors of its court along, the ground lies a little below them and falls with the steps under the gate.
+const E = (u, v) => [-3527.7 + 0.99803 * u + 0.06279 * v, 1568.05 - 0.06279 * u + 0.99803 * v].map(q => +q.toFixed(2)), temple = [
+  { name: 'Temple Emanu-El, under the terrace', pave: 'concrete', ring: [[-8.5, 22.9], [8.5, 22.9], [8.5, 36.5], [-8.5, 36.5]].map(p => E(...p)), y: 69 },
+  { name: 'Temple Emanu-El, under court and cloisters', pave: 'concrete', ring: [[-17.2, 35], [-8.6, 35], [-8.6, 36.5], [8.6, 36.5], [8.6, 35], [17.2, 35], [17.2, 54.4], [-17.2, 54.4]].map(p => E(...p)), y: 68.5 },
+  { name: 'Temple Emanu-El, under the steps of the gate', pave: 'concrete', ring: [[-2.8, 54.4], [2.8, 54.4], [2.8, 60.3], [-2.8, 60.3]].map(p => E(...p)), y: [[60.3, 66.38], [55.95, 68.5], [54.4, 68.5]].flatMap(([v, y]) => [-2, 2].map(u => [...E(u, v), y])) },
+];
+
 export default {
   areas: [
     ...legion,
+    ...temple,
     { name: 'Kelly’s Cove, foot of the sea wall', pave: SAND, edge: SAND, ring: lay(FOOT), y: high(BEACH) },
     { name: 'Sutro Heights, slope above the road', pave: { stone: 'lawn', colour: '#565537' }, ring: [...beside(1.5), [-8092, 2782], [-8100, 2752], [-8116, 2724], [-8130, 2712], [-8148, 2690], [-8165, 2670], [-8180, 2655], [-8190, 2640], [-8205, 2630], [-8215, 2610], [-8228, 2590], [-8236, 2560], [-8238, 2520]] },
     // under the rocks of cliff-rocks.js, a little inside them; first, so that plaza and path lie over their edge
