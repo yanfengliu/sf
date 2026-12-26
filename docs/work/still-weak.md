@@ -1,0 +1,55 @@
+# What is still weak, guessed or unchecked
+
+State of 26 December 2026. The expert's list and what was done about it is in [second-pass.md](second-pass.md); every place built by hand has its own `regions/<name>/notes.md` with what was measured and what was not.
+
+## Missing
+
+- South of the county line (Daly City, Brisbane) thousands of houses are missing. Some lots in the south of the city (sheet E11) are empty. Hunters Point, Treasure Island, the ground under I-80, the Potrero bus yard and the port are wide and bare; Angel Island is bare.
+- Three pieces have land but no detailed ground: 137 ha at the southern city line, 110 ha beside it, and 0.8 ha of the freight wharf (x 3745 to 3865, z 5445 to 5685), where a small house stands in the water.
+- No station entrances of BART and Muni, no turntables at Beach and Bay Street, no trusses on two drawbridges, no poles at stops of companies other than Muni, no dogs, scooters or bicycles at racks in the streets, no kelp and driftwood.
+- Many famous buildings still wear a front made by rule: Main Library, Davies Symphony Hall, Palace Hotel, Moscone Center, the Balboa and the Alexandria Theatre and others (list in [landmarks.md](landmarks.md)).
+- About thirty fountains stand still or have no basin.
+- The film over the whole city is planned ([full-city.md](full-city.md), "The film") and not made; it comes when the city is done.
+
+## People and traffic
+
+- Residents, their names and days are invented; the panel names street and neighborhood, never a house number. There are two kinds of day, a Tuesday and a Saturday in June.
+- Crowds at open sights are too large on Saturday noons; the evenings on Market Street and in the Mission are quieter than real ones.
+- Cars: the counted streets carry 58 % of the counts of 2008 to 2019. What is missing are trips inside the city. Around Hyde and Lombard one car in twelve gets stuck in a queue and is taken away when nobody looks; at a few crossings queues stand for a minute or two while you watch.
+- Two thirds of all trips are walked and Muni has a quarter too many riders. Nobody carries crates, pushes hand trucks or leans on a wall yet.
+- 162 buildings added on 26 December have no shops on record and no residents yet.
+- Three parked cars stand in parklets: (-4089.8, 6838.7), (-410.5, 4432.5), (1193.8, 456.9).
+- Films and shops at the Castro Theatre, menus, cab and bus advertising are invented.
+
+## Made by rule or by eye, not measured
+
+- Fronts, rooms and yards of ordinary houses; retaining walls, front steps and garage doors (some doors sit on banks no car can climb); about 37 doorways have earth inside; where wires meet houses; tables and parklets outside cafés; parking lots without an outline on the map (63 km of aisles).
+- Which bush is which kind; where hills are mown or wild; what grows under closed woods; which paths are bare earth (15 km, by their color from the air); steps of timber in the woods (236 flights); fences where a garden falls steeply. How dry a lawn is comes from one summer day.
+- About 880 sidewalk trees got the kind of their nearest listed neighbor. Trees and bushes on the Marin side and heights there were not measured by laser.
+- Fog, surf and waterfalls: place, size and timing are modeled, not a forecast. No tide anywhere. No surf at China Beach and at the Sutro Baths.
+- All light after dark, except where a photograph showed it.
+- Piers: shapes and heights are measured, doors and windows follow the Port's nomination and photographs of 1977; Pier 38 has no photograph. The cruise terminal's water side, west wall and night light are guessed.
+- Railway: tracks from the map, heights from the survey, trains by eye after six photographs. Five trains stand, none runs, nobody gets on; the tunnels have no tracks.
+- Point Lobos and Seal Rocks: heights measured, blocks laid by lot. Tunnel mouths are only dark openings. Louis' and the Cliff House: sides towards the sea assumed; the Cliff House is partly lit although it has been closed since 2020.
+- Prayer Book Cross, Rainbow and Huntington Falls: shape after the survey, carving and stones by eye. Yerba Buena: planting, seats and boulders by eye, the walk behind the falls only a recess, stairs to the north-east missing. St. Mary's Square lacks the statue (a work under copyright) and the kiosk.
+- Backs, courts and night light of SFMOMA, Fairmont, Mark Hopkins, Temple Emanu-El, St. Ignatius, Holy Virgin Cathedral, the Academy of Sciences, the windmills and the Transit Center are partly guessed; 450 Hayes and 555 Fulton are simple masses, for the hospital on Van Ness no photograph was found.
+- Heights of the masts on San Bruno Mountain and of Sutro Tower's beacons, the second stone bridge in the park, the text of small signs.
+- Captions of the railway and of a few other places were written from memory and not looked up.
+
+## Seen and not mended
+
+- A black slot in the floor of Union Square; dark blots at the edge of Stow Lake; ground under viaducts has the color of the deck above; small steps at some borders between sheets; bridges in streets have only their yellow line; falling water shows dotted edges when magnified; faint specks on the Academy's roof from the air.
+
+## Not checked
+
+- Any graphics card but an RTX 4090; Firefox and Safari; touch; a slow connection; a 4K screen at 120 Hz at street level.
+- Frame times on a machine that does nothing else: other sessions were always working beside the tests.
+- Flicker and zoom were tested place by place (about thirty places), not on a flight over the whole published city. The shader of the grown streets still takes 3.9 s to compile on a cold start, the aim is 2.5.
+- The 57 kinds of houses in full night, reflections at night, most tunnels and most of the 70 street bridges close up, the first seconds after "Go inside" in the buildings added last.
+- The residents' days have not been laid beside films or photographs of real corners.
+
+## Rules and accidents
+
+- `tools/build/` may not be changed in this project's settings, so two old scripts in it still write files nobody reads. `rm -rf` is refused too, so old folders of these sessions still lie in `.cache/`.
+- A helper emptied a small file `C:\Users\38909\AppData\Local\Temp\x` of 22 December through a mistyped redirect. Its content is not known and cannot be brought back; two of these sessions used that name for scratch, so it was most likely ours.
+- The timetables (Cal-ITP, Creative Commons Attribution) carry the state's remark "for analysis purposes only". Look at that before the page is ever shown to the public ([data.md](data.md)).

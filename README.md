@@ -23,7 +23,7 @@ serves the published copy at http://localhost:5210. It needs a real graphics car
 - **Made by rule from facts:** the front of an ordinary house (from its year, use, storeys, width and neighbourhood), its rooms, what lies in its yard, the bushes on the hills.
 - **Invented:** the residents, their names and their days. They follow the census, surveys of how people spend their time and counts of traffic, but nobody in here is a real person.
 
-What is still weak stands in [docs/work/second-pass.md](docs/work/second-pass.md), and what is being worked on in [docs/work/now.md](docs/work/now.md).
+What is missing, guessed or unchecked stands in [docs/work/still-weak.md](docs/work/still-weak.md), and who works on what in [docs/work/now.md](docs/work/now.md).
 
 ## Build it
 
