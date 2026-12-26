@@ -33,11 +33,11 @@ Updated 26 December 2026, 11:40. **Published 26 December, 11:34 (fede55e), first
 | marina, presidio, richmond | St. Ignatius, Temple Emanu-El, Holy Virgin Cathedral, willows | the Balboa and the Alexandria Theatre, Clement Street | after the reset | nothing |
 | soma, civic-center | Hallidie Plaza, Transit Center's garden, SFMOMA, 181 Fremont | Main Library, Davies Symphony Hall, Palace Hotel, Moscone; station entrances on Market Street | after the reset | nothing |
 | north-beach | Stockton Tunnel, Fairmont, Mark Hopkins | the turntables at Beach and at Bay Street with the lead (531) | after the reset | nothing |
-| buildings | 57 kinds of houses, 166,388 buildings | the helpers' bug with shared buffers (786); Daly City and Brisbane (their ground is there now); shops and addresses of the new buildings; no garage doors on banks no car can climb | after the reset | nothing |
+| buildings | 57 kinds of houses, 166,388 buildings | Daly City and Brisbane (their ground is there now); shops and addresses of the new buildings; no garage doors on banks no car can climb | after the reset | nothing |
 | interiors | rooms behind every wall | the first seconds after "Go inside"; rooms of the new buildings | after the reset | nothing |
 | freeways | freeways, bridges, tunnels | steel of the two drawbridges (403); wires inside decks | after the reset | nothing |
 | data | 68 sets | nothing asked | | |
-| lead (engine, streets, plants, things, people, caltrain, crissy-field, embarcadero, falls, headlands, lands-end, ocean-beach, russian-hill, squares) | see "Published" | trees, bushes, lamps and poles on the new squares N7, K12, L12; station entrances with soma; new roads of Yerba Buena Island; first visit towards 6.6 s (freeways and city are the last parts before the first picture, 6.3 of 7.6 s; freeways are not in it and could come after); the showcase film at the very end, with what the owner wants in it | after the reset | buildings: more than six helpers (786) |
+| lead (engine, streets, plants, things, people, caltrain, crissy-field, embarcadero, falls, headlands, lands-end, ocean-beach, russian-hill, squares) | see "Published" | trees, bushes, lamps and poles on the new squares N7, K12, L12; station entrances with soma; new roads of Yerba Buena Island; first visit towards 6.6 s (only less work before the first picture helps, see "Loading" below); the showcase film at the very end, with what the owner wants in it | after the reset | nothing |
 
 Regions without a session: `regions/lake-merced` (causeway, footbridge, piers) and `regions/bayview` (the settling tanks) hold a few things of the lead's; sunset, west-portal, outer-mission, bernal, excelsior and the islands are empty. A card for them comes after the reset.
 
@@ -59,3 +59,11 @@ The lead publishes everything that is ready together, after the reset again two 
 - A **wish** (`ask`) asks for something and stays until it is done. **News** (`tell`) asks for nothing and goes away by itself. Answers are news: no thanks needed.
 - Long runs belong in `node tools/heavy.mjs bake`: it gives them the processor's spare time, so tests and the owner's page stay smooth.
 - Something others are waiting for: `urgent` instead of `ask`; the job queue reads it out to a session that is deep in its work. Two sessions about to touch the same thing: ask the lead at once.
+
+## Loading, measured on 26 December
+
+A first visit (7.4 s) is limited by the processor's total work, not by the order of things: about 120 seconds of processor time on all cores before the first picture, of which shaders 47 (street 6, freeway parts 5, light on sky, people and solids 8, town, landmarks and grass 2 each), models and files of the crew 30, the far houses 20. A second visit, without the shaders, takes 4.6 s.
+
+Tried without any gain: several jobs per helper, twelve builders of far houses instead of six, boats and piers after the ground, shaders in groups of 6 to 24 with the longest first. What came earlier in one place came later in another.
+
+What should help, for the owners after the reset: freeways only after the picture where none is in sight from the first view (shader and growth), landmarks' models of the first view lighter or baked (8 jobs of about a second), cars and furniture for the first view only.
