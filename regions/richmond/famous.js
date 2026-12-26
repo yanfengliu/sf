@@ -1,6 +1,13 @@
 // Famous buildings of the Richmond, modelled by hand (docs/work/landmarks.md). Plain numbers only: this list is read when the page starts.
 export default [
   {
+    id: 'st-ignatius', name: 'St. Ignatius Church', text: 'Church of the Jesuits and of the University of San Francisco, dedicated on 2 August 1914\nArchitect: Charles J. I. Devlin\nWith their crosses the towers rise 66 metres above Fulton Street',
+    at: [-2882.2, 2900.7], ground: 103.5, r: 49, top: 66.8, face: [0.165, 0.9863],
+    over: [[-2883, 2900]],
+    doors: [[-2875.2, 103.6, 2942.4, 170.5], [-2906.1, 104.9, 2909.5, 260.5]],
+    open: () => import('./st-ignatius.js'),
+  },
+  {
     id: 'the-thinker', name: 'The Thinker', text: 'Auguste Rodin, bronze\nModelled about 1880 as the poet above the Gates of Hell, cast about 1904\nGiven to the city by Alma de Bretteville Spreckels; in the court of the Legion of Honor since 1924',
     at: [-7116.37, 1902.77], ground: 116.3, r: 2.1, top: 4.2, face: [0.7515, -0.6598], near: 7,
     free: true, walls: [[[-7115.87, 1900.94], [-7114.54, 1902.45], [-7116.87, 1904.6], [-7118.2, 1903.09]]],

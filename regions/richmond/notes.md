@@ -61,9 +61,23 @@ Drawn at rest: x to the right as seen from the drive, z towards the drive, 0 on 
 
 **Weak.** The busts in the round shells are plainer than the real ones, the relief of trophies under them is rounder; both are seen from ten metres and more. The riders have no inscriptions on their pedestals and no mail or ornament on their clothes. The basin's water is the city's: dark, without its jet (asked of the lead). 249,000 triangles near by, the most a building may have; the forecourt adds 151,000.
 
+## St. Ignatius (-2882, 2901), 1914
+
+`st-ignatius.js` puts it together: right half first, then its mirror image, then what stands once. `ignatius-parts.js` colours, styles, columns, cornices, balusters; `ignatius-front.js` portico, upper order, pediment, small lantern, statue, square parts of the towers; `ignatius-high.js` octagons, belfries, caps, spires; `ignatius-nave.js` aisles, clerestory, choir, drum, dome, bell tower. Axes: `PLACE`, 9.5 degrees, fitted from dome, both towers and the nave's walls, all within 5 cm.
+
+**Three layers.** The near version is seen up to 500 m, its carved detail (feature 0.08) only up to about 100 m. `D.afar` therefore draws the same things in plain shapes for the way between, with the very code of the far version: windows with their columns, yellow rings and pilasters, capitals.
+
+**Sources.** Sizes: laser survey of 2023 (USGS, public domain), every storey at 10 cm steps; scaffolding of that year at the east tower and west of the dome left out. Forms and colours: Wikimedia Commons, `data/raw/photos/landmarks/st-ignatius/credits.json`: 21 pictures of 27 January 2018 (CC BY-SA 4.0), one from the south-east (CC BY-SA 3.0), one from afar of 2012 (CC BY-SA 4.0), the dome of January 2024 (CC0), the lights of 30 April 2024 before dawn (CC BY 4.0). Year and architect: Wikipedia and the university's own page.
+
+**Lights** after that night picture: amber in the portico and on the upper order, pale light on the towers from their cornices, violet on the three pediments, rose in the three lanterns. That year nets hung round the belfries; here they are open and lit from inside.
+
+**Guesses.** East side below the balustrade (plain brick with shallow arches: only the scan shows it), north front, everything behind doors and windows, louvres and bell in the bell tower (left empty).
+
+**Weak.** Doors without panels in relief; the wreath over the side door has garlands instead of its two cherubs; windows without their pictures; the capitals of the drum's strips are plain blocks except on the three gabled fronts. 238,000 triangles near by, close to the limit.
+
 ## Next, in this order
 
 1. Sutro Baths' ruins with the slope, the paths and the lookout; the scan of the place is there (`at_-8270_2490`).
 2. Holy Virgin Cathedral on Geary (-5838, 2386) with its gilded domes; its scan is there too.
-3. Temple Emanu-El (-3496, 1580), St. Ignatius (-2841, 2835); scans are there.
+3. Temple Emanu-El: its dome stands at (-3527.7, 1568.05), turned 3.6 degrees; the scan is there (`at_-3524_1584`).
 4. Balboa (-6889, 2890) and Alexandria Theatre (-5090, 2316), Clement Street.
