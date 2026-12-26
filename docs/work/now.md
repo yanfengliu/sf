@@ -2,31 +2,42 @@
 
 Kept by the lead, looked over at least every two hours. Your row is printed at the top of `node tools/own.mjs mine <role>`. Something wrong or missing in it? `node tools/own.mjs ask <you> lead "..."`.
 
-Updated 25 December 2026, 22:20, after the app was restarted. **Published 14:54 (7bcb1b2), first visit 7.6 s, 445.7 MB together:** retaining walls with steps, garage doors and planted banks behind the sidewalks, paved ways to every front door, tables and parklets outside cafés with their guests, step van, garbage truck and taxi in traffic, phones and cups, the Embarcadero with cobbled tracks and platforms.
+Updated 26 December 2026, 05:07. **Published 26 December, 05:12 (bd3ced2), first visit 8.0 s / 73.2 MB, everything together 452.7 MB of 480 MB:** every building session's first list (Transit Center with its garden, SFMOMA, 181 Fremont, Fairmont, Mark Hopkins, the stairs of the Stockton Tunnel, St. Ignatius, Temple Emanu-El, Holy Virgin Cathedral, the windmills, the Japanese Tea Garden, the Academy of Sciences), all piers of the Embarcadero with the cruise terminal, Crissy Field, Lands End with the Sutro Baths, waves at Baker Beach, trodden trails, brush and dry grass where nobody mows or waters, parking lots along their aisles, 162 buildings that were missing, traffic on the through roads, people on bicycles, the line with the sources, running water (Huntington and Rainbow Falls, the waterfall of Yerba Buena, jets in the fountains), the Prayer Book Cross, floors of litter and ivy in the woods, the railway from 4th and King to the city line with its yard, trains and freight tracks, nobody in ponds or in the surf.
 
-**Goes out next (26 December, about noon):** people on bicycles (c34ab5c), the piers of the Embarcadero with their real fronts and sheds, and whatever below is ready by 11:00.
+**Goes out next:** only repairs, until the week's usage starts anew.
 
-**The ground holds still.** Nobody bakes ground, yards, trees or things but the lead; ask with a wish, the lead bakes everybody's sheets together before each publish.
+**The ground holds still.** Nobody bakes ground, yards, trees, bushes or things but the lead; ask with a wish, the lead bakes everybody's sheets together before each publish.
 
-**The expert's 25 points** are in `docs/work/second-pass.md`; nearly all are done. What is missed most now are famous buildings that still stand as ordinary houses.
+**The expert's 25 points** are in `docs/work/second-pass.md`; nearly all are done. What is missed most now are the famous buildings listed in `docs/work/landmarks.md` under "nobody yet", and Daly City and Brisbane south of the county line, where thousands of houses are missing.
 
-**Usage: 79 % of the week was gone at 22:10 on 25 December; it resets on 29 December, 18:00.** Everybody together must stay below 90 %, so that the last look and the report are certain. The shares are in the table. Whoever sees the account at 88 % commits what works and stops, wherever they are (`get_usage`). Few pictures and those as contact sheets, stage pages instead of the city wherever they do, short logs, no helpers.
+**Usage: 87 % of the week was gone at 05:07 on 26 December; it resets on 29 December, 18:00.** Everybody together must stay below 90 %, so that the last look and the report are certain. Whoever sees the account at 88 % commits what works and stops, wherever they are (`get_usage`). Nobody but life and the lead starts anything before the reset.
 
-| Session (roles) | Now, in this order | Share | Waits for | Others wait for |
+**News everybody should know**
+
+- Buildings 166,228 to 166,387 are new (`src/world/buildings/known.js`, `tools/bake/houses/stock.mjs`). All old numbers stayed, but thirteen now belong to a new building in the same place: 5416, 20146, 40818, 41677, 46315, 46363, 46371, 47951, 47952, 52746, 74015, 74044, 136939.
+- `regions/caltrain` and `regions/falls` are new, so the port of every region after them in the alphabet has moved by one or two: read it from what `tools/desk.mjs` prints.
+- A landmark that lies flat takes `flat: true`, a long winding one `along` and `wide` (`docs/work/landmarks.md`): there are only 192 sunlight maps for the whole city.
+- Houses were seated anew on the ground; whoever stores a house's height bakes once more.
+- `seat.mjs` keeps parked cars out of parklets now. Three old ones stay until its next run, after which life must hand out the cars again.
+
+| Session (roles) | Done, live | Next | When | Waits for |
 | --- | --- | --- | --- | --- |
-| life | walkers step around a camera at eye height (begun); empty through roads such as 19th Avenue; then ways and steps to the front doors, people on the Embarcadero's platforms, hand trucks, crates, leaning | 2 % | nothing | the lead: ready to publish |
-| golden-gate-park, castro, mission | Japanese Tea Garden (two houses of the map stand in it today); both windmills with their sails; Academy of Sciences with the living roof | 2 % | nothing | |
-| marina, presidio, richmond | St. Ignatius; Temple Emanu-El; Holy Virgin Cathedral; the willows (500) | 1.5 % | nothing | |
-| soma, civic-center | the lawn and the tree beside Hallidie Plaza (658); the park on the Transit Center's roof; SFMOMA | 1.5 % | nothing | |
-| north-beach | the stairs beside the south portal of the Stockton Tunnel (542); the Fairmont and the Mark Hopkins | 1 % | nothing | |
-| interiors, buildings, freeways, data | everything delivered, not running; next for freeways: the steel of the two drawbridges (403), for interiors: the first seconds after "Go inside", both after 29 December | | | |
-| lead (engine, streets, plants, things, people, other regions) | the piers of the Embarcadero; covers out of tree pits; night, zoom and flicker of everything new; publish; report; the film | 3 % | everybody: ready to publish | everybody |
+| life | walkers step round a camera, through roads carry 58 % of the counts, visitors of gardens, baths, ponds and beaches where people really go | residents and jobs for the 162 new buildings; at most as many people at an open sight as the lead's letter of 26 December names (Yerba Buena's lawn, Alamo Square, Twin Peaks); hand trucks, crates, leaning, bicycles at racks; riders for the trains at 4th and King | the first while usage allows, the rest after the reset | nothing |
+| golden-gate-park, castro, mission | Tea Garden, windmills, Academy of Sciences | de Young's round pond; the black path at Kezar Drive | after the reset | nothing |
+| marina, presidio, richmond | St. Ignatius, Temple Emanu-El, Holy Virgin Cathedral, willows | the Balboa and the Alexandria Theatre, Clement Street | after the reset | nothing |
+| soma, civic-center | Hallidie Plaza, Transit Center's garden, SFMOMA, 181 Fremont | Main Library, Davies Symphony Hall, Palace Hotel, Moscone; station entrances on Market Street | after the reset | nothing |
+| north-beach | Stockton Tunnel, Fairmont, Mark Hopkins | the turntables at Beach and at Bay Street with the lead (531) | after the reset | nothing |
+| buildings | 57 kinds of houses, 166,388 buildings | Daly City and Brisbane; shops and addresses of the new buildings; no garage doors on banks no car can climb | after the reset | nothing |
+| interiors | rooms behind every wall | the first seconds after "Go inside"; rooms of the new buildings | after the reset | nothing |
+| freeways | freeways, bridges, tunnels | steel of the two drawbridges (403); wires inside decks | after the reset | nothing |
+| data | 68 sets | nothing asked | | |
+| lead (engine, streets, plants, things, people, caltrain, crissy-field, embarcadero, falls, headlands, lands-end, ocean-beach, russian-hill, squares) | see "Published" | looks over the live city by day, at night, zooming; report; after the reset station entrances, the missing corner of the freight port (sheet N7), basins of the other fountains, first visit towards 6.6 s; the film at the very end | now | nothing |
 
-Regions without a session: `regions/lake-merced` (causeway, footbridge, piers) and `regions/bayview` (the settling tanks) hold a few things of the lead's; sunset, west-portal, outer-mission, bernal, excelsior and the islands are empty. A card for them comes when the present ones are through their first list.
+Regions without a session: `regions/lake-merced` (causeway, footbridge, piers) and `regions/bayview` (the settling tanks) hold a few things of the lead's; sunset, west-portal, outer-mission, bernal, excelsior and the islands are empty. A card for them comes after the reset.
 
 ## Times when something must hold still
 
-Nothing at the moment. The outlines are done since 11:01: houses, trees, ground, things and yards of the whole city stand on the corrected outlines. Keys made of a house's centre changed with them and building numbers may have, so look houses up by place. Whoever stores places relative to a house bakes once more: interiors (facts), life (doors, places).
+Nothing at the moment.
 
 ## Before you say "ready to publish"
 
@@ -35,7 +46,7 @@ Nothing at the moment. The outlines are done since 11:01: houses, trees, ground,
 3. **The first visit does not get slower.** No shader of yours takes more than 2.5 seconds to build: `node tools/shadertime.mjs --port <your capture port> [name]`. If it must be larger, put what a first picture can do without between `#ifndef LITE` and `#endif` and mix it in by `uFull` (`src/engine/drafts.js`); then only the light version counts. No more than about 5 ms of the main thread at once.
 4. One wish to the lead: what is new, commit, what was checked, what is weak.
 
-The lead publishes two to four times a day, everything that is ready together.
+The lead publishes everything that is ready together, after the reset again two to four times a day.
 
 ## Rules of the house
 
