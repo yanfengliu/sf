@@ -12,6 +12,8 @@ Sheets K3, L3, K4, L4, M4. Owner: `region:north-beach`. Places are `x, z` in met
 | Pier 39 (`pier39*.js`, ten entries in `famous.js`) | stands, compared with photographs by day and at 21 h; needs the change in the waterfront's files named in the hand-over note pier39-waterfront.md |
 | Harry Bridges Plaza before the Ferry Building (`harry.js`, `harry-plan.js`; ground, trees and street furniture in `ground.js`, `trees.js`, `things.js`) | stands, compared with photographs by day and at night (at dusk only looked over by eye, without a photograph); signals, white lamp posts and the new lanes are asked of `things` and `life` |
 | Stairs at the south portal of the Stockton Tunnel (`tunnel-stairs.js`, `tunnel-plan.js`; Bush Street above them in `ground.js`) | stand, compared with one photograph at night, by day only looked over; the tunnel wall and the walk over the arch open for them with stockton-stairs.patch, handed to the lead |
+| Fairmont Hotel (`fairmont.js`), its tower, roof garden and corner pavilion (`fairmont-tower.js`) | stand; the front compared with one photograph by day, at night only looked over; no free sharp photograph shows tower, garden or Powell Street |
+| Mark Hopkins Hotel (`mark-hopkins.js`); forecourts, garden and plants of both hotels (`nob-plan.js`) | stands, compared with three photographs by day, at night only looked over; needs the patch nob-hill-towers.patch (the old towers of both hotels still stand in `src/world/assets/landmarks/towers.js`) and a bake of sheet K4 |
 | Hobart Building (`hobart.js`) and two of its neighbours | stands; the two lowest storeys and the portal are guessed around belts measured by laser, no free photograph shows them |
 | Mills, Kohl, banks, pier fronts | not begun |
 | Columbus Avenue, Pacific to Vallejo, both sides, with 540 to 626 Broadway | stands, 26 houses, compared with street pictures by day (15 h) and at night (22 h) |
@@ -128,6 +130,13 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - Guessed: everything below the landing: a second flight of 16 steps, a turn, a third flight back to a door in the side wall of the tunnel right behind the portal. The heights add up (31 to 32 steps of 15.6 cm), the open map draws the turn at about the same place, no free photograph shows it.
 - Caption: https://en.wikipedia.org/wiki/Stockton_Street_Tunnel.
 
+### Nob Hill: the Fairmont and the Mark Hopkins
+- Sources: raw laser points of 2023 within 62 m of (815, 1010), 34 m of (877, 962) and 60 m of (825, 1114); photographs on Wikimedia Commons: The Fairmont, San Francisco, CA (cropped).JPG (Basil D Soufi, 2012), InterContinental Mark Hopkins SF.jpg (Dead.rabbit, 2021), InterContinental Mark Hopkins San Francisco.jpg (Supercarwaar, 2015), all CC BY-SA 4.0, and 2009-0722-MarkHopkinsHotel (upright).jpg (Mliu92, CC BY-SA 4.0). Captions: pcad.lib.washington.edu/building/3313 (Reid Brothers, Morgan, tower and lift of 1961 by Mario Gaidano, roof garden by Lawrence Halprin), Wikipedia "Fairmont San Francisco" and "Mark Hopkins Hotel".
+- Both stand in one direction: x along California Street, z along Mason Street, turned by 0.16389; origins (815, 1010) and (825, 1114). The tower of the Mark Hopkins has a frame of its own, turned by another 135 degrees.
+- Fairmont, measured: walls at x -22.35 to 40.85 and z -45.95 to 35.25 with the breaks of all four sides, court x -2.5 to 21, storeys of 3.72 m from 101.35, belts at 89.3, 97.3 and 101.1, cornice 118.8 to 119.6, crest every 1.25 m up to 120, six columns, all window axes, portico, marquee, penthouses. From the photograph: ornament, pediments, flags, lamps.
+- Fairmont tower, measured: slab 29.5 x 20.6 m, storeys of 2.975 m, six bays, glazed top storey 158.3 to 161, lift block to 169.5, recess of the outside lift, its round cap to 172, levels of the garden, pavilion with its two crossed vaults (crown 93.7), heights of the palms.
+- Mark Hopkins, measured: wings at x -27.85 and z -37.8, storeys of 3.3 m with sills at 99.7, 103.0 and so on, belts at 98 and 132, crown to 139.9, tower front 22.8 m wide with double windows every 4.07 m, balcony at 139.3, glazed bar 151.4 to 153.7, roof to 166.4, mast to 182.6, marquee 91.3, balustrades at x -31.9 and z -41.9 (top 88.2), gate pylons. From photographs: which windows are double, arches, portal, shields, pinnacles, colours, flags.
+
 ### Trees
 - Crowns were split at their tops in the laser scan of 2023 (height above ground, radius); the kind comes from the city's list and from photographs, for the square from aerial pictures of May 2020. **They show 2023, not older photographs:** the two giant clipped figs before 1455 Stockton and 401 Columbus on pictures of 2016 were gone by then.
 - **A crown top is not a trunk.** Every trunk is set behind the page's own curb (0.75 m on sidewalks, 1.4 m in squares) and on the medians; measured trunk places come from the city's list and from laser points between car roofs and crowns.
@@ -159,6 +168,7 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - Stockton Street past the peach corner: with every switching distance stretched by 1.35, 0.69 % of the pixels change by more than 20 (mean 1.83 of 255): leaves, a patch in the road and two houses by rule, none of the hand-built fronts; walking past it: mean 4.7, worst 42 at a sign post close to the camera, then a van driving by, nothing blinks.
 - Hand-built houses: at most 39,600 / 8,900 / 1,500 triangles at the three levels (501 to 543 Columbus is the largest).
 - All landmarks together: 417,000 triangles, built in 0.4 s in Node (not timed in the page).
+- Nob Hill: Fairmont far 5,999 (limit 6,000) and near 68,789 triangles, its tower 1,380 and 8,280, Mark Hopkins 5,978 and 36,575; each built in under 0.1 s. Far and near versions laid side by side on the stage: alike in outline, colour and rhythm. Zoom from the corner of California and Mason Street to 1,900 m and back: no frame in which more than 0.3 % of the picture popped, 2.5 % in all, frames 9.4 ms apart, one of 50 ms. Flicker (8 frames, 1280 x 800, mean departure of 255): walking towards the Mark Hopkins 1.0, flying past both 3.2, turning on the spot before the Fairmont 12.5; the same turn before the Hobart Building gives 10.5, and the close-ups show edges that move with the turn, nothing that blinks.
 
 ## Weak
 
@@ -176,6 +186,10 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - Stairs at the Stockton Tunnel: without the change in the freeways' files (stockton-stairs.patch) the openings stay closed. Until the next bake residents cross the west opening in the air, one walks through the pier beside the eastern door, and a car stands too low at the west end. Colour of the rims as in 2013. The region check calls the area "Stockton Street before the tunnel" 8 m too low: its laser ground there is the terrace over the sidewalk.
 - Harry Bridges Plaza: the crossings have no signals yet, the lamp posts are dark instead of white, and the lamp at the promenade has one globe instead of two (asked `things`). Until the next bake of trees, things and lanes the red alarm box, meters and racks stand in their old places, old trees stand beside the new ones, and cars follow the curbs of the city's map. The round end of the low wall is square; the dark stripes on the lower half of the roofs are paler than in the photograph. The scan has something 0.55 m high at u 4.2, v 96.2 that no photograph shows; it is left out.
 - Trees: the Lombardy poplars of the square, of Marini Plaza and of Embarcadero Plaza stand as slender redwoods, stone pines as pines, until `plants` has models for them; 14 palms south of Folsom Street have an assumed height.
+- Fairmont: north and east side follow the laser but their ornament is copied from the west and south; the garage walls on Powell and Sacramento Street with their pilasters and drives are guessed, and so are the planting and the furniture of the roof garden. The marquee carries plain letters instead of the hotel's script.
+- Mark Hopkins: the sides that look to the south and east (windows, ballrooms, garage on Pine Street) are guessed around measured edges. The upper sashes lack their thin bars. The four forecourt flags stand on upright poles.
+- A baked fence still runs through the gate of the Mark Hopkins. The yard bake counts laid ground as common ground, so it should go when K4 is baked again; not tried. A parked car hangs into the wall on California Street.
+- Not looked at on Nob Hill: Pine Street from close by, rain and fog, and the page with the patch for towers.js really applied (my page ran without the call of the old towers).
 
 ## Decisions
 
@@ -217,3 +231,4 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - Along the golden lace of the Hallidie Building, then up its glass wall to the pinnacles.
 - Up the Sentinel Building's copper bays to the dome, best at 21 h with the lamps on every ledge.
 - Up the tower of Old St. Mary's: Madonna, inscription, clock, pierced belfry.
+- Nob Hill in the afternoon: up California Street with the cable car, between the columns and flags of the Fairmont and the brick cliff of the Mark Hopkins; then up along its tower to the glazed bar, with the bay behind it. At night the bar glows as a ring over the dark hill.

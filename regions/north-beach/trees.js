@@ -3,9 +3,12 @@
 // Not right yet: the Lombardy poplars of the square stand here as slender redwoods until there is a model for them; stone pines as pines.
 import { TREES as UNION, world as union } from './union-plan.js';
 import { PLANES, world as harry } from './harry-plan.js';
+import { trees as nobHill } from './nob-plan.js';
 const row = (species, list, o) => list.map(([x, z, h, r, y]) => ({ species, at: [x, z], h, r, ...(y ? { y } : {}), ...o })); // y: height of its foot, where it does not simply stand on the ground
 
 const add = [
+  // Nob Hill: yews and shrubs before the Fairmont, palms and beds of its roof garden
+  ...nobHill,
   // Union Square: palms in the corners, two groves of planes towards Post Street, shrubs in the planters
   ...Object.entries(UNION).flatMap(([species, list]) => row(species, list.map(([u, v, h, r]) => [...union(u, v), +h.toFixed(2), +r.toFixed(2)]), species === 'plane' ? { street: true } : {})),
   // The Embarcadero: Canary Island date palms, 13 m tall with 8 m of bare trunk, on the median, and in two rows on the plazas in front of the Ferry Building
