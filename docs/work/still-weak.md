@@ -55,5 +55,5 @@ State of 26 December 2026. The expert's list and what was done about it is in [s
 ## Rules and accidents
 
 - `tools/build/` may not be changed in this project's settings, so two old scripts in it still write files nobody reads. `rm -rf` is refused too, so old folders of these sessions still lie in `.cache/`.
-- A helper emptied a small file `C:\Users\38909\AppData\Local\Temp\x` of 22 December through a mistyped redirect. Its content is not known and cannot be brought back; two of these sessions used that name for scratch, so it was most likely ours.
+- A helper emptied a small file called `x` in the computer's folder for temporary files of 22 December through a mistyped redirect. Its content is not known and cannot be brought back; two of these sessions used that name for scratch, so it was most likely ours.
 - The timetables (Cal-ITP, Creative Commons Attribution) carry the state's remark "for analysis purposes only". Look at that before the page is ever shown to the public ([data.md](data.md)).
