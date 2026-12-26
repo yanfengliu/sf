@@ -29,7 +29,8 @@ export const treeFinder = F => p => {
 export function bedFinder(sf) {
   // Each bed gets the plane that fits the ground in it best, so the outline follows the slope.
   const beds = sf.info.beds.map(b => { let n = 0, x = 0, z = 0, y = 0; const q = b.ring.map(([a, c]) => [a, c, sf.groundAt(a, c)]); for (const [a, c, h] of q) { x += a; z += c; y += h; n++; } x /= n; z /= n; y /= n; let xx = 0, xz = 0, zz = 0, xy = 0, zy = 0; for (const [a, c, h] of q) { const p = a - x, r = c - z, t = h - y; xx += p * p; xz += p * r; zz += r * r; xy += p * t; zy += r * t; } const D = xx * zz - xz * xz || 1, gx = (xy * zz - zy * xz) / D, gz = (zy * xx - xy * xz) / D; return { b, x, y, z, gx, gz }; });
-  return p => { for (const q of beds) { const g = q.y + q.gx * (p.x - q.x) + q.gz * (p.z - q.z); if (p.y > g - 0.8 && p.y < g + 1.9 && inside(q.b.ring, p.x, p.z)) return { title: 'Hydrangeas', text: 'Planting bed on the crooked block', top: [q.x, q.y + 2, q.z], y0: q.y - 0.8, y1: q.y + 1.9, near: 0.8, ring: ring(q.b.ring), slope: [q.gx, q.gz, q.x, q.z], tilt: true }; } return null; };
+  const over = (R, x, z) => { for (let i = 0, k = R.length - 1; i < R.length; k = i++) { const [a, c] = R[k], u = R[i][0] - a, w = R[i][1] - c, t = Math.min(1, Math.max(0, ((x - a) * u + (z - c) * w) / (u * u + w * w || 1))); if (Math.hypot(x - a - u * t, z - c - w * t) < 0.35) return true; } return false; }; // plants hang over the edge
+  return p => { for (const q of beds) { const g = q.y + q.gx * (p.x - q.x) + q.gz * (p.z - q.z); if (p.y > g - 0.8 && p.y < g + 1.9 && (inside(q.b.ring, p.x, p.z) || p.y > sf.groundAt(p.x, p.z) + 0.12 && over(q.b.ring, p.x, p.z))) return { title: 'Hydrangeas', text: 'Planting bed on the crooked block', top: [q.x, q.y + 2, q.z], y0: q.y - 0.8, y1: q.y + 1.9, near: 0.8, ring: ring(q.b.ring), slope: [q.gx, q.gz, q.x, q.z], tilt: true }; } return null; };
 }
 
 // ---- landmarks. The key is how the names of its meshes begin.

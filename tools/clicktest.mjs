@@ -18,10 +18,10 @@ const CASES = {
   sky: { view: 'corner', at: [-19, 300, -260], want: /^nothing$/ }, road: { view: 'corner', at: () => [-14, sf.groundAt(-14, -53), -53], want: /^nothing$/ },
 };
 let bad = 0; for (const [n, c] of Object.entries(CASES)) {
-  if (only && !only.includes(n)) continue; let got, x, y; for (let k = 0; k < 4 && !c.want.test(got ?? ''); k++) { // something may be passing or standing in front: try again, or another one
+  if (only && !only.includes(n)) continue; let got, x, y, tries = 0; for (let k = 0; k < 4 && !c.want.test(got ?? ''); k++) { tries++; // something may be passing or standing in front: try again, or another one
     await p.evaluate(async ([v, k]) => { window.__try = k; sf.select.clear(); sf.setView(v.startsWith('(') ? await (0, eval)(v)() : JSON.parse(v)); }, [typeof c.view === 'function' ? `(${c.view})` : JSON.stringify(c.view), k]); await p.waitForTimeout(k ? 1500 : 800);
     if (c.part) { await p.waitForTimeout(1500); [x, y] = [c.part[0] * 1600, c.part[1] * 900]; } else [x, y] = await p.evaluate(a => { const q = a.startsWith('(') ? (0, eval)(a)() : JSON.parse(a), v = new sf.THREE.Vector3(...q).project(sf.engine.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, typeof c.at === 'function' ? `(${c.at})` : JSON.stringify(c.at));
     await p.mouse.click(x + (c.off?.[0] || 0), y + (c.off?.[1] || 0)); await p.waitForTimeout(400); await p.waitForFunction(() => !sf.select.item || sf.select.item.title.trim(), null, { timeout: 3000 }).catch(() => {}); /* people's cards come from a helper */ got = await p.evaluate(() => sf.select.item ? `${sf.select.item.title}: ${(sf.select.item.text || '').replace(/\n/g, ', ')}` : 'nothing'); }
-  const ok = c.want.test(got); if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', n.padEnd(9), got, `(${x.toFixed(0)}, ${y.toFixed(0)})`); await p.screenshot({ path: `.cache/shots/sel-${n}.jpg`, type: 'jpeg', quality: 85 });
+  const ok = c.want.test(got); if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', n.padEnd(9), got, `(${x.toFixed(0)}, ${y.toFixed(0)})`, tries > 1 ? `at try ${tries}` : ''); /* more than one try now and then is somebody walking past; often the same one is a fault (flowers over the edge of their bed, 26 December) */ await p.screenshot({ path: `.cache/shots/sel-${n}.jpg`, type: 'jpeg', quality: 85 });
 }
 console.log(bad ? `${bad} failed` : 'all ok', errs.length ? errs : ''); await b.close();

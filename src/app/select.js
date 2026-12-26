@@ -46,7 +46,7 @@ export class Selection {
   async click(x, y) {
     const quick = this.movingAt(x, y); let D; for (let i = 0; i < 20 && !(D = await this.e.pickAround(x / innerWidth, 1 - y / innerHeight, 3.5 * devicePixelRatio)); i++) await new Promise(r => setTimeout(r, 4)); if (!D) return;
     const cam = this.e.camera, find = ([d, dx, dy]) => { if (!d) return null; const ray = _v.set((x + dx) / innerWidth * 2 - 1, 1 - (y + dy) / innerHeight * 2, 0.5).unproject(cam).sub(cam.position).normalize().clone(), p = cam.position.clone().addScaledVector(ray, d); let best = null; for (const f of this.kinds) { const it = f(p, ray, d); if (it && (!best || (it.near ?? 1) < (best.near ?? 1))) best = it; } return best; };
-    let best = find(D[0]); if ((best?.near ?? 1) > 0.3) for (const s of D.slice(1)) { const it = find(s); if (it && (it.near ?? 1) <= 0.3) { best = it; break; } } // a person, sign or lamp a few pixels off beats the wall behind it
+    let best = find(D[0]); if ((best?.near ?? 1) > 0.3) for (const s of D.slice(1)) { const it = find(s); if (it && (!best || (it.near ?? 1) <= 0.3)) { best = it; if ((it.near ?? 1) <= 0.3) break; } } // a person, sign or lamp a few pixels off beats the wall behind it, and anything at all beats nothing: edges are thin and leaves move
     if (quick && (!D[0][0] || D[0][0] > quick.d - 0.9)) best = quick.item() ?? best; // the depth comes a few frames after the click, and they do not wait for it
     this.set(best);
   }
