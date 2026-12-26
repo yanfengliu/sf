@@ -9,3 +9,5 @@ Owner: the lead. Nobody else writes here.
 - **Tunnels**: the two mouths stand at their places, but nobody can walk in; behind them is only darkness.
 - **Louis'** (`louis.js`): outline and roof from the survey, the street front after one photograph of 2003; the windows towards the sea are assumed, the sign is left out.
 - **Missing**: graffiti, the low brick ruins on the slope, surf on the small beach before the sea wall (the page's surf knows Ocean Beach and Baker Beach only), low tide.
+
+**Broken faces (26 December 2026).** The cliff, the rock before the baths and the Seal Rocks are blocks cut along one bed and two joints (`GRAIN` in cliff.js), the same directions everywhere, each a little off, with broken corners. Every block is set into the slope along its own normal (plane through the eight nearest measured points) and stands out by 0.7 to 1.8 m, the rest is in the hill. Before, they were balls cut by random planes and looked like a heap of boulders. Heights are measured; the directions of bed and joints and which block lies where are not.
