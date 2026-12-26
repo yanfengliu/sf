@@ -38,13 +38,13 @@ State of 26 December 2026. The expert's list and what was done about it is in [s
 
 ## Seen and not mended
 
-- A black slot in the floor of Union Square; dark blots at the edge of Stow Lake; ground under viaducts has the color of the deck above; small steps at some borders between sheets; bridges in streets have only their yellow line; falling water shows dotted edges when magnified; faint specks on the Academy's roof from the air.
+- Ground under viaducts has the color of the deck above; small steps at some borders between sheets; bridges in streets have only their yellow line; falling water shows dotted edges when magnified; faint specks on the Academy's roof from the air.
 
 ## Not checked
 
 - Any graphics card but an RTX 4090; Firefox and Safari; touch; a slow connection; a 4K screen at 120 Hz at street level.
 - Frame times on a machine that does nothing else: other sessions were always working beside the tests.
-- Flicker and zoom were tested place by place (about thirty places), not on a flight over the whole published city. The shader of the grown streets still takes 3.9 s to compile on a cold start, the aim is 2.5.
+- Flicker and zoom were tested place by place (about thirty places), not on a flight over the whole published city. If the page is opened far from any houses (Sutro Baths), the first long zoom out has one single frame of about 40 ms; from Hyde Street none is longer than 26. The shader of the grown streets still takes 3.9 s to compile on a cold start, the aim is 2.5.
 - The 57 kinds of houses in full night, reflections at night, most tunnels and most of the 70 street bridges close up, the first seconds after "Go inside" in the buildings added last.
 - The residents' days have not been laid beside films or photographs of real corners.
 
