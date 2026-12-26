@@ -18,13 +18,13 @@ def main():
             for p in ask(generator='search', gsrsearch=q, gsrnamespace=6, gsrlimit=50).get('query', {}).get('pages', {}).values():
                 i = p.get('imageinfo', [{}])[0]; m = i.get('extmetadata', {})
                 if p['title'] in seen or not re.search(r'\.(jpe?g|png|tiff?)$', p['title'], re.I): continue
-                seen.add(p['title']); print(p['title'][:110], '|', i.get('width'), 'x', i.get('height'), '|', m.get('LicenseShortName', {}).get('value'), '|', plain(m.get('DateTimeOriginal', {}).get('value'))[:20])
+                seen.add(p['title']); print(p['title'], '|', i.get('width'), 'x', i.get('height'), '|', m.get('LicenseShortName', {}).get('value'), '|', plain(m.get('DateTimeOriginal', {}).get('value'))[:20])
     elif len(a) > 3 and a[0] == 'fetch':
         out = 'data/raw/photos/' + a[1]; os.makedirs(out, exist_ok=True); cf = out + '/credits.json'; C = json.load(open(cf, encoding='utf8')) if os.path.exists(cf) else {}
         for t in a[3:]:
             p = list(ask(titles=t, iiurlwidth=int(a[2]))['query']['pages'].values())[0]
             if 'imageinfo' not in p: print('missing:', t); continue
-            i = p['imageinfo'][0]; m = i['extmetadata']; n = re.sub(r'[^A-Za-z0-9]+', '_', t[5:].rsplit('.', 1)[0]).strip('_')[:60] + '.jpg'; v = lambda k: plain(m.get(k, {}).get('value'))
+            i = p['imageinfo'][0]; m = i['extmetadata']; n = re.sub(r'[^A-Za-z0-9]+', '_', t[5:].rsplit('.', 1)[0]).strip('_'); n = (n if len(n) <= 60 else n[:34] + '_' + n[-25:]) + '.jpg'; v = lambda k: plain(m.get(k, {}).get('value'))
             for k in range(5):
                 if os.path.exists(out + '/' + n): break
                 try: d = urllib.request.urlopen(urllib.request.Request(i.get('thumburl') or i['url'], headers=UA), timeout=60).read(); open(out + '/' + n, 'wb').write(d)

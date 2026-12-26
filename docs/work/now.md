@@ -2,25 +2,25 @@
 
 Kept by the lead, looked over at least every two hours. Your row is printed at the top of `node tools/own.mjs mine <role>`. Something wrong or missing in it? `node tools/own.mjs ask <you> lead "..."`.
 
-Updated 25 December 2026, 14:35. **Published 11:37 (1438813), first visit 8.2 s, 443.8 MB together:** everything committed since 08:58: the residents' second pass (two days, drivers, groups), Harry Bridges Plaza, the sea wall and sand of Ocean Beach, sewn borders between the sheets of ground, sidewalk squares of different ages, signs and signals off crossings near those borders and 900 walkers' signals that were missing, wires with conduits at the houses, no garden fences across squares and parks, smooth shade on walkers, arms closer to the body, sweeping, riding and sleeping poses, box truck; step van, garbage truck and taxi as models.
+Updated 25 December 2026, 22:20, after the app was restarted. **Published 14:54 (7bcb1b2), first visit 7.6 s, 445.7 MB together:** retaining walls with steps, garage doors and planted banks behind the sidewalks, paved ways to every front door, tables and parklets outside cafés with their guests, step van, garbage truck and taxi in traffic, phones and cups, the Embarcadero with cobbled tracks and platforms.
 
-**Goes out next (this afternoon):** retaining walls with steps, garage doors and planted banks behind the sidewalks, a paved way with its gate to every front door, tables and parklets outside cafés, step van, garbage truck and taxi in traffic, phones and cups, the Embarcadero with its cobbled tracks and platforms.
+**Goes out next (26 December, about noon):** people on bicycles (c34ab5c), the piers of the Embarcadero with their real fronts and sheds, and whatever below is ready by 11:00.
 
-**The ground of the whole city was baked anew and is released (14:15).** Whoever stores places on it (life: footways, lanes, doors) bakes now: `data/work/frontdoors/<sheet>.json` has the way from every sidewalk to its front door, `yard.bin` its paving. Afterwards the ground holds still until the evening.
+**The ground holds still.** Nobody bakes ground, yards, trees or things but the lead; ask with a wish, the lead bakes everybody's sheets together before each publish.
 
-**The expert's 25 points** are in `docs/work/second-pass.md` with who does them and how far they are. They go before everything else.
+**The expert's 25 points** are in `docs/work/second-pass.md`; nearly all are done. What is missed most now are famous buildings that still stand as ordinary houses.
 
-**Usage: 78 % of the week was gone at 14:26 on 25 December; it resets on 29 December, 18:00.** Everybody together must stay below 90 %, so that the last look and the report are certain. Finish the list below, then stop. Few pictures and those as contact sheets, short logs, no helpers.
+**Usage: 79 % of the week was gone at 22:10 on 25 December; it resets on 29 December, 18:00.** Everybody together must stay below 90 %, so that the last look and the report are certain. The shares are in the table. Whoever sees the account at 88 % commits what works and stops, wherever they are (`get_usage`). Few pictures and those as contact sheets, stage pages instead of the city wherever they do, short logs, no helpers.
 
-| Role | Now | Then | Waits for | Others wait for |
+| Session (roles) | Now, in this order | Share | Waits for | Others wait for |
 | --- | --- | --- | --- | --- |
-| life | the knots of people (Van Ness and Union), empty through roads such as 19th Avenue, stepping around a camera, riders on bicycles and scooters (710) | ways, steps and gates to the front doors; parked cars off the parklets; poses for crates, hand trucks, leaning | nothing | the lead: ready to publish |
-| interiors | done (fdcd79a, ea2af50) | | | |
-| buildings | everything delivered | done | nothing | |
-| soma | the lawn and the tree beside Hallidie Plaza (658, 674) | then done | nothing | |
-| north-beach | everything delivered (013c80b, 178e189) | done | nothing | |
-| freeways, civic-center, marina, presidio, richmond, golden-gate-park, castro, mission, data | finished, not running | | | |
-| lead | the Embarcadero, then publish; the front buildings of its piers | station entrances, dogs, famous buildings, report, the film | life: ready to publish | everybody |
+| life | walkers step around a camera at eye height (begun); empty through roads such as 19th Avenue; then ways and steps to the front doors, people on the Embarcadero's platforms, hand trucks, crates, leaning | 2 % | nothing | the lead: ready to publish |
+| golden-gate-park, castro, mission | Japanese Tea Garden (two houses of the map stand in it today); both windmills with their sails; Academy of Sciences with the living roof | 2 % | nothing | |
+| marina, presidio, richmond | St. Ignatius; Temple Emanu-El; Holy Virgin Cathedral; the willows (500) | 1.5 % | nothing | |
+| soma, civic-center | the lawn and the tree beside Hallidie Plaza (658); the park on the Transit Center's roof; SFMOMA | 1.5 % | nothing | |
+| north-beach | the stairs beside the south portal of the Stockton Tunnel (542); the Fairmont and the Mark Hopkins | 1 % | nothing | |
+| interiors, buildings, freeways, data | everything delivered, not running; next for freeways: the steel of the two drawbridges (403), for interiors: the first seconds after "Go inside", both after 29 December | | | |
+| lead (engine, streets, plants, things, people, other regions) | the piers of the Embarcadero; covers out of tree pits; night, zoom and flicker of everything new; publish; report; the film | 3 % | everybody: ready to publish | everybody |
 
 Regions without a session: `regions/lake-merced` (causeway, footbridge, piers) and `regions/bayview` (the settling tanks) hold a few things of the lead's; sunset, west-portal, outer-mission, bernal, excelsior and the islands are empty. A card for them comes when the present ones are through their first list.
 
