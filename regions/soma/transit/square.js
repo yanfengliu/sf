@@ -1,0 +1,31 @@
+// The square at Mission and Fremont Street in front of the Transit Center: the gondola that climbs from it into the park, bollards, a curved bench, lamps. All places from the laser points of 2023, in the building's axes (plan.js); the looks from photographs (../notes.md).
+import { STY } from '../../../src/world/assets/landmarks/styles.js';
+import { face } from './skin.js';
+
+const STEEL = 0xc9ccca, DARK = 0x46423c, LAMPS = [-77, -67.7, -59, -50, -41], floor = (u, v) => 4.6 + 0.0078 * (v + 52) - 0.006 * (u - 85); // the square rises towards the building and the tower
+const BENCH = [[[96.75, -74], [95.6, -71], [95.2, -68], [95.35, -65]], [[95.5, -61.9], [96.2, -59], [96.75, -56], [97.6, -53], [98.55, -50], [99.65, -47], [100.9, -43.9]]];
+const POSTS = [...Array.from({ length: 12 }, (_, i) => [67.2 + 1.53 * i, -82.7]), ...Array.from({ length: 4 }, (_, i) => [84.1, -81.1 + 1.52 * i]), ...Array.from({ length: 16 }, (_, i) => [85.2 + 1.5 * i, -75.4]), ...Array.from({ length: 32 }, (_, i) => [109.3 - 0.032 * i, -74 + 1.52 * i])];
+
+// a girder of rectangular section along [v, y] at one u
+function girder(G, u, L, w, h) { const e = L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l * h / 2, (b[0] - a[0]) / l * h / 2]; }), P = (i, s, t) => [u + s * w / 2, L[i][1] + t * e[i][1], L[i][0] + t * e[i][0]];
+  for (let i = 0; i + 1 < L.length; i++) for (const [s0, t0, s1, t1, n] of [[-1, 1, 1, 1, [0, 1, 0]], [-1, -1, 1, -1, [0, -1, 0]], [-1, -1, -1, 1, [-1, 0, 0]], [1, -1, 1, 1, [1, 0, 0]]]) face(G, P(i, s0, t0), P(i, s1, t1), P(i + 1, s1, t1), P(i + 1, s0, t0), n); for (const [i, d] of [[0, L[0][0] - L[1][0]], [L.length - 1, L.at(-1)[0] - L.at(-2)[0]]]) face(G, P(i, -1, -1), P(i, 1, -1), P(i, 1, 1), P(i, -1, 1), [0, 0, d]); }
+
+export function square(ctx, near, setup) {
+  const G = setup(ctx.geo()), F = setup(ctx.geo()), W = ctx.thin();
+  // ---- the lower station: two white girders that rise towards the building, the cabin between them, the engine behind
+  G.use(STEEL, { sty: STY.smooth, rough: 0.45 }); for (const u of [100.35, 103.7]) { girder(G, u, [[-69.6, 6], [-66, 7.3], [-63, 8.72], [-60.9, 9.75], [-59.4, 10]], 0.66, 0.72); G.box(u - 0.22, 3.6, -62.05, u + 0.22, 8.9, -61.45); G.box(u - 0.3, 3.6, -69.7, u + 0.3, 5.9, -69); }
+  G.use(0x595d5c, { sty: STY.tcClad, rough: 0.6 }); G.box(99.3, 3.6, -70.5, 104.4, 6.6, -68.5); G.use(0x9fb0b0, { sty: STY.tcHall, rough: 0.35 }); G.prism([[103.25, -68], [100.8, -68], [100.8, -64.9], [103.25, -64.9]], 4.62, 6.95, { cell: [1.2, 3.3], floors: 1, cap: false }); G.use(STEEL, { sty: STY.smooth, rough: 0.45 }); G.box(100.72, 6.95, -68.1, 103.33, 7.18, -64.8, ''); G.box(100.72, 4.3, -68.1, 103.33, 4.66, -64.8, '');
+  // ---- the upper station over the edge of the skin: a glass room under a flat roof, the same girders reaching out
+  for (const u of [99.75, 103.1]) girder(G, u, [[-20.4, 28.75], [-23, 29.02], [-25.2, 29.1], [-26.9, 28.35], [-28.5, 27.45]], 0.6, 0.62); G.box(98.9, 25.35, -27.7, 104.1, 26.44, -24.6, ''); G.box(98.9, 26.1, -24.6, 104.1, 26.44, -19.4, 'b'); G.box(98.7, 29.2, -25.5, 104.2, 29.55, -19.4, ''); G.box(99.5, 29.55, -24, 103, 30.2, -20.6); for (const u of [98.95, 103.83]) for (const v of [-25.3, -22.6, -19.75]) G.box(u, 26.4, v, u + 0.22, 29.2, v + 0.22, 'bt');
+  G.use(0x9fb0b0, { sty: STY.tcHall, rough: 0.35 }); for (const [u, a, b] of [[99.06, -25.1, -19.6], [103.94, -19.6, -25.1]]) { G.wall(u, a, u, b, 26.44, 29.2, 0, 0, 4, 1); G.wall(u, b, u, a, 26.44, 29.2, 0, 0, 4, 1); }
+  for (const u of [100.35, 103.7]) for (const d of [-0.16, 0.16]) { let p = null; for (let i = 0; i <= 10; i++) { const t = i / 10, q = G.place(u - 0.6 * t + d, 10.2 + 17.4 * t - 2.4 * t * (1 - t), -59.4 + 30.9 * t); if (p) W.use(0x2f3233).seg(...p, ...q, 0.022); p = q; } }
+  // ---- bollards, bench, seats, the round kiosk, lamps
+  const n = near ? 12 : 6; G.use(0xa3a6a5, { sty: STY.smooth, rough: 0.42 }); for (const [u, v] of POSTS) { const y = floor(u, v); G.cyl(u, v, 0.13, y - 0.3, y + 0.92, n); }
+  G.use(0xa9a7a0, { sty: STY.stone, rough: 0.8 }); for (const L of BENCH) { const e = L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l * 0.4, (b[0] - a[0]) / l * 0.4]; }), P = (i, s, h) => [L[i][0] + s * e[i][0], floor(...L[i]) + h, L[i][1] + s * e[i][1]]; for (let i = 0; i + 1 < L.length; i++) { face(G, P(i, -1, 0.48), P(i, 1, 0.48), P(i + 1, 1, 0.48), P(i + 1, -1, 0.48), [0, 1, 0]); for (const s of [-1, 1]) face(G, P(i, s, -0.3), P(i + 1, s, -0.3), P(i + 1, s, 0.48), P(i, s, 0.48), [s * e[i][0], 0, s * e[i][1]]); } for (const [i, k] of [[0, 1], [L.length - 1, L.length - 2]]) face(G, P(i, -1, -0.3), P(i, 1, -0.3), P(i, 1, 0.48), P(i, -1, 0.48), [L[i][0] - L[k][0], 0, L[i][1] - L[k][1]]); }
+  for (const v of [-57.5, -54.3, -49.3, -46.1]) { const y = floor(87.8, v); G.cyl(87.8, v, 0.62, y - 0.3, y + 0.66, near ? 20 : 8); }
+  { const y = floor(77.2, -29.5); G.use(0x4b4f52, { sty: STY.smooth, rough: 0.5 }); G.cyl(77.2, -29.5, 1.06, y - 0.4, y + 0.35, near ? 28 : 12); G.cyl(77.2, -29.5, 1.1, y + 3.2, y + 3.42, near ? 28 : 12); G.use(0x35458c, { sty: STY.smooth, rough: 0.4 }); G.cyl(77.2, -29.5, 1.02, y + 0.35, y + 3.2, near ? 28 : 12, false); }
+  G.use(DARK, { sty: STY.smooth, rough: 0.5 }); for (const v of LAMPS) { const y = floor(105.7, v); G.tube(105.7, y - 0.3, v, 105.7, y + 11.3, v, 0.11, 0.06, near ? 8 : 5); G.box(105.1, y + 11.28, v - 0.15, 105.8, y + 11.4, v + 0.15, ''); ctx.glow(G.place(105.4, y + 11, v), { cd: 1500, tone: 0, reach: 24, seen: 0.16 }); }
+  if (near) { F.use(0x33383a, { sty: STY.smooth, rough: 0.5 }); for (const u of [99.4, 104.6]) for (let v = -64; v < -59; v += 1.6) F.cyl(u, v, 0.025, 4.2, 5.5, 6); for (const u of [99.4, 104.6]) F.box(u - 0.02, 5.46, -64, u + 0.02, 5.5, -59.2, ''); }
+  ctx.glow(G.place(102, 6.6, -66.4), { cd: 160, tone: 0, reach: 7 }); ctx.glow(G.place(101.5, 28.8, -22.5), { cd: 160, tone: 0, reach: 8 });
+  ctx.put('gondola', G); if (near) ctx.put('gondola, rails', F, { feature: 0.05 }); ctx.wires('gondola, cables', W, { round: true });
+}
