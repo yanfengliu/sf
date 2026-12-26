@@ -87,3 +87,24 @@ The places from which the photographs of 2012, 2014, 2018, 2019 and 2023 were ta
 **Chosen freely.** Openings of the foot on the sides no photograph shows; the back of the cottage apart from its dormer; which flowers stand before it. The trees round both mills are the city's own; two of them were sails which the scan had taken for trees (`trees.js`, `drop`).
 
 **Weak.** No rooms behind the windows of the cottage. The gears and winches at the tail are left out, only its beams, platform and wheel are there.
+
+## California Academy of Sciences
+
+**Files.** `academy.plan.js` axes, sizes, the shape of the roof, places of skylights and posts; `academy.js` canopy, walls, entrance with the hall behind it, pylon, lamps, bridge; `academy-roof.js` the planted roof with its skylights, the glass roof over the court, the platform for visitors; `academy-garden.js` ferns, rows of shrubs, ropes; `academy.ground.js` forecourt, steps, ramps, gardens, light well. The palms are in `trees.js`.
+
+**Axes.** Middle of the house at (-4076.47, 3538.97); x to the right for somebody who stands before the entrance, z towards the Music Concourse, turned by 3.8781.
+
+**Measured** in the laser scan of 2023 (USGS, public domain): the canopy (160.4 by 102.5 m, corners cut out, top 88.5) and its posts, 7.3 m apart; the planted field at 88.9 with its seven hills, two of 7.4 m, one of 5.6, four of 2.6: the model lies 9 cm from the scan (median; nine points in ten within 26 cm); 97 round skylights, the long windows in the two small hills, plant rooms; the glass roof over the court and its lantern; platform and lift tower (94.7); six lamp posts and the red pylon (84.0); the floor (77.08); every height of forecourt, steps, ramps, beds, benches and light well; the crowns of the palms.
+
+**Counted and traced** after photographs from Wikimedia Commons; the cameras of the first two were solved from known points (rest errors 6 and 7 pixels) and our pictures laid beside them:
+- Yelderberry, 15 March 2026, no. 1 (CC BY-SA 4.0): front, banners, niche, lift, steps; Alfred Twu, 21 September 2021 (CC0): view from the west with roof and gardens; Carol M. Highsmith, 3 June 2012 (public domain) and King of Hearts, 1 December 2016 (CC BY-SA 4.0): the front after dark, the hall behind its glass; Joe Mabel, 12 July 2017 (CC BY 4.0) and torbakhopper, 10 July 2011 (CC BY 2.0): from the tower of the de Young; Tobias Kleinlercher 2016, TK1 and TK2 (CC BY-SA 3.0), Gianluca Cogoli 2015 (CC BY 3.0), Fastily 2016 to 2024 (CC BY-SA 4.0), Coro 2008 (CC BY-SA 3.0): canopy, walls, right corner.
+
+**Chosen freely.** The back between the offices and the middle, and the hall there: no free photograph shows them. The pictures on the three banners are our own (a hill with its round lights, a fish, a planet), the emblem of the house is left out, only its name is written. Desks, beams and cloths in the hall are simple shapes in their right colours. Which plant stands where in a row is drawn by lot. The two white boxes stand where they stood in 2021 and 2026.
+
+**How the light works.** The clear glass casts no shadow, the panes with solar cells do. The undersides of all panes lie 1 cm above the upper sides. Those of the canopy take their light from the north (`north()` in `academy-roof.js`): half sky, half sunlit ground. With normals that point up, the renderer's short contact shadow blackens every sheet lit from behind that is nearer than 90 m and leaves a white slit beside each rib. From far away every second rib is a single plate, for its shade on the walls. The hall behind the entrance is the same in the far version, in fewer pieces.
+
+**The meadow round the platform.** `meadow()` in `academy-roof.js`: blades, low leaves and flowers in drifts, dense at the railing and thinning out within 20 m; beyond that coarse cushions (`plants()`). It is a piece of its own that ends where a blade is thinner than a pixel. `soil(x, z)` gives the height of the soil as it is drawn; everything planted stands on it.
+
+**Weak.** The back is guessed. Clear glass has no reflections, so the entrance looks open by day where the photographs show mirrored trees. The hall holds a few simple shapes and no exhibits; planetarium and rain forest are not there. The glass lift is an opaque box with red bars. Small letters on pylon and banner are hard to read beyond 15 m. In the meadow single blades are flat triangles, seen as such from under 2 m, and nothing moves in the wind. The Academy's service ramp in the east is smoothed over by the city's ground there: the right side of the house stands on level soil.
+
+**For the film.** Over the forecourt between the lamps to the entrance after dark; along the canopy's edge in the afternoon, when the ribs draw stripes on the walls; from the platform over the meadow to the two great hills in the morning.
