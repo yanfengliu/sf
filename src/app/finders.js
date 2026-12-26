@@ -34,7 +34,7 @@ export function bedFinder(sf) {
 
 // ---- landmarks. The key is how the names of its meshes begin.
 const MARKS = {
-  coit: ['Coit Tower', '210 ft tall\nOpened 1933'], transamerica: ['Transamerica Pyramid', '853 ft tall\nOpened 1972'], salesforce: ['Salesforce Tower', '1,070 ft tall\nOpened 2018'], '555 california': ['555 California Street', '779 ft tall\nOpened 1969'], '181 fremont': ['181 Fremont', '803 ft tall\nOpened 2018'],
+  coit: ['Coit Tower', '210 ft tall\nOpened 1933'], transamerica: ['Transamerica Pyramid', '853 ft tall\nOpened 1972'], salesforce: ['Salesforce Tower', '1,070 ft tall\nOpened 2018'], '555 california': ['555 California Street', '779 ft tall\nOpened 1969'],
   millennium: ['Millennium Tower', '645 ft tall\nOpened 2009'], rincon: ['One Rincon Hill', 'Residential towers'], embarcadero: ['Embarcadero Center', 'Office towers, 1971 to 1982'], russ: ['Russ Building', '435 ft tall\nOpened 1927'], ghirardelli: ['Ghirardelli Square', 'Former chocolate factory'],
   'saints peter and paul': ['Saints Peter and Paul Church', 'North Beach'], 'grace cathedral': ['Grace Cathedral', 'Nob Hill'], alcatraz: ['Alcatraz', 'Federal prison from 1934 to 1963'], 'golden gate': ['Golden Gate Bridge', 'Opened 1937\nMain span 4,200 ft'], 'bay west': ['Bay Bridge, west span', 'Opened 1936'], 'bay east': ['Bay Bridge, east span', 'Opened 2013'],
 };

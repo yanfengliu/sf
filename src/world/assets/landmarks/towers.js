@@ -17,9 +17,6 @@ win('calR', { cell: [4.0, 4.346], open: [0.25, 0.4, 0.995, 0.93], depth: 0.16, p
 win('calL', { cell: [4.0, 4.346], open: [0.005, 0.4, 0.75, 0.93], depth: 0.16, panes: [2, 1], bar: [0.07, 0.06], ...bronze, ...granite });
 win('calP', { cell: [4.4, 4.346], open: [0.14, 0.4, 0.86, 0.93], depth: 0.16, panes: [2, 1], bar: [0.07, 0.06], ...bronze, ...granite });
 win('calM', { cell: [2.0, 8.69], open: [0.24, 0.1, 0.76, 0.9], depth: 0.55, panes: [1, 1], glass: '#1b1918', shine: 0, frame: '#2a2523', blinds: 0, lit: 0, ...granite });
-win('f181', { lit: -0.28, cell: [1.52, 3.1], open: [0.025, 0.05, 0.975, 0.97], depth: 0.08, glass: '#33606a', shine: 0.6, frame: '#6f8a8f', blinds: 0.12, tilt: 0.014, rough: 0.05, kind: 'metal', weather: [0.02, 0.02, 0, 0] });
-win('f181o', { cell: [3.04, 4.2], open: [0.015, 0.12, 0.985, 0.97], depth: 0.08, panes: [2, 1], bar: [0.06, 0.05], glass: '#3d6a73', shine: 0.6, frame: '#6f8a8f', blinds: 0.12, tilt: 0.012, rough: 0.05, kind: 'metal', weather: [0.02, 0.02, 0, 0] });
-win('f181c', { cell: [1.52, 3.1], open: [0.16, 0.04, 0.84, 0.97], depth: 0.5, glass: '#5f8288', shine: 0.25, frame: '#a7b2b3', blinds: 0, lit: 0, kind: 'metal' });
 win('millH', { lit: -0.32, cell: [3.0, 3.2], open: [0, 0.17, 1, 0.96], depth: 0.12, panes: [2, 1], bar: [0.06, 0.05], glass: '#447390', shine: 0.6, frame: '#7d97a5', blinds: 0.14, tilt: 0.014, rough: 0.05, kind: 'metal', weather: [0.02, 0.02, 0, 0] });
 win('millV', { lit: -0.32, cell: [1.5, 3.2], open: [0.13, 0.03, 0.9, 0.98], depth: 0.16, panes: [1, 2], bar: [0.05, 0.1], glass: '#3f6d8b', shine: 0.6, frame: '#6c8b9b', blinds: 0.14, tilt: 0.012, rough: 0.05, kind: 'metal', weather: [0.02, 0.02, 0, 0] });
 win('rincG', { lit: -0.34, cell: [3.0, 3.1], open: [0, 0.17, 1, 0.985], depth: 0.14, panes: [3, 1], bar: [0.06, 0.05], glass: '#3d7f83', shine: 0.5, frame: '#6d9291', blinds: 0.2, tilt: 0.014, rough: 0.06, kind: 'metal', weather: [0.03, 0.03, 0, 0] });
@@ -116,21 +113,6 @@ function california(ctx) {
   const W = ctx.thin(); W.use(0xb9bbb9); for (const [x, z, h] of [[-20, 4, 7], [-14, -3, 5], [-9, 6, 8.5], [2, -7, 6], [13, -8, 5], [19, 2, 6.5]]) { W.seg(c[0] + x, B + 235.4, c[1] + z, c[0] + x, B + 237 + h, c[1] + z, 0.07); ctx.beacon([c[0] + x, B + 237.2 + h, c[1] + z], x === -9 ? { cd: 2000, every: 2.25, size: 0.2 } : {}); } ctx.wires('555 california', W); ctx.put('555 california', G, { tile }); ctx.put('555 california', F, { tile, feature: 2 });
 }
 
-// ---- 181 Fremont: folded glass shaft in a white steel frame, open amenity floor, raking crown and spire (244 m) ----
-function fremont(ctx) {
-  const X = 2139.6, Z = 1288.4, B = 4.4, G = ctx.geo(0), at = [[-24.9, 1.9], [0.6, 26.8], [19.2, 7.9], [-6.3, -17]], m = centroid(at), s = tab([[0, 1], [22, 0.985], [88, 0.93], [160, 0.835], [166.5, 0.825], [217, 0.7], [231, 0.665]]), P = (k, y) => { const b = at[(k + 4) % 4], t = s(y); return [m[0] + (b[0] - m[0]) * t, y, m[1] + (b[1] - m[1]) * t]; }, WH = 0xc9d0d1, HT = [230.4, 217, 219.5, 225.5]; G.at(X, B, Z);
-  const glass = (k, y0, y1, name, t0 = y0, y2 = y1, in0 = 0) => { const a = P(k, y0), b = P(k + 1, t0), c = P(k + 1, y1), d = P(k, y2), L = Math.hypot(a[0] - b[0], a[2] - b[2]), h = CELL[name][1], n = Math.round(L / CELL[name][0]); G.use(0x9fb0b2, { sty: STY[name], rough: 0.3, seed: k * 17 + Math.round(y0) }); G.quad8(...a, ...b, ...c, ...d, 0, y0 / h, n, t0 / h, n, y1 / h, 0, y2 / h); };
-  for (let k = 0; k < 4; k++) { glass(k, -2, 22, 'f181o'); glass(k, 22, 88, 'f181o'); glass(k, 88, 160, 'f181o'); glass(k, 166.5, 206.8, 'f181'); glass(k, 206.8, HT[(k + 1) % 4] - 0.6, 'f181c', 206.8, HT[k] - 0.6); }
-  { const y0 = 160, y1 = 166.5, Q = [0, 1, 2, 3].map(k => P(k, y0)).map(p => [p[0], p[2]]), I = scale(Q, 0.8); G.use(0x3b4142, { sty: STY.concrete }); G.cap2(Q, y0 + 0.05); G.cap2([0, 1, 2, 3].map(k => P(k, y1)).map(p => [p[0], p[2]]), y1 - 0.05, false); G.use(0x50585a, { sty: STY.f181o }); for (let k = 0; k < 4; k++) facade(G, I[k], I[(k + 1) % 4], y0, y1, 'f181o', { fh: 3.25 }); }
-  G.use(0x7d8283, { sty: STY.roof }); G.cap2([0, 1, 2, 3].map(k => P(k, 206.8)).map(p => [p[0], p[2]]), 206.9); plant(G, [[-6, 207, 6, 9, 5, 8], [3, 207, 4, 6, 7, 6]], 0x8f9596);
-  // Frame: corner columns, belts and one diagonal per storey-group, turning round the tower.
-  G.use(WH, { sty: STY.plate, rough: 0.42, seed: 8 }); const bm = (a, b, w, h = w) => { const d = [(a[0] + b[0]) / 2 - m[0], (a[2] + b[2]) / 2 - m[1]], l = Math.hypot(...d) || 1; G.beam(...a, ...b, w, h, d[0] / l, 0, d[1] / l); }; const L = [0, 22, 88, 160, 166.5];
-  for (let k = 0; k < 4; k++) { for (const [y0, y1] of [[-2, 22], [22, 88], [88, 160], [160, 166.5], [166.5, 217], [217, HT[k]]]) if (y1 > y0) bm(P(k, y0), P(k, y1), 1.5); for (const y of L.slice(1)) bm(P(k, y), P(k + 1, y), 0.9, 1.7); bm(P(k, HT[k]), P(k + 1, HT[(k + 1) % 4]), 1.0, 1.7); const f = k % 2; for (const [y0, y1, r] of [[0, 88, f], [88, 160, 1 - f], [160, 166.5, f], [160, 166.5, 1 - f]]) r ? bm(P(k, y0), P(k + 1, y1), 0.9, 1.35) : bm(P(k + 1, y0), P(k, y1), 0.9, 1.35); f ? bm(P(k, 166.5), P(k + 1, HT[(k + 1) % 4] - 1), 0.9, 1.35) : bm(P(k + 1, 166.5), P(k, HT[k] - 1), 0.9, 1.35); }
-  { const a = P(0, 229), b = P(0, 231); G.tube(a[0], 226, a[2], b[0], 234, b[2], 0.75, 0.55, 8); G.tube(b[0], 234, b[2], b[0], 244.4, b[2], 0.55, 0.09, 8); } G.use(0x8fa0a3, { sty: STY.concrete }); { const E = ccw(rel(O.f181, [X, Z])); G.prism(E, -2, 17, { cell: CELL.f181o, blank: STY.panel, roof: 0x8a8c88 }); }
-  { const b = P(0, 231); ctx.beacon(G.place(b[0], 244.6, b[2]), { cd: 2000, every: 2.0, size: 0.2 }); for (const k of [1, 2, 3]) { const q = P(k, HT[k]); ctx.beacon(G.place(q[0], HT[k] + 0.6, q[2])); } }
-  ctx.put('181 fremont', G);
-}
-
 // ---- Millennium Tower: blue glass slab pair with a raking crown (197 m) ----
 function millennium(ctx) {
   const c = [2063.7, 1217.4], B = 4.1, G = ctx.geo(0), P = ccw(rel(O.mill, c)), WH = 0xbccbd2, RF = 176; G.at(c[0], B, c[1]); G.use(WH, { sty: STY.smooth, rough: 0.35, seed: 5 });
@@ -192,4 +174,4 @@ function nobHill(ctx) {
   ctx.put('nob hill', G, { tile }); ctx.put('nob hill', F, { tile, feature: 0.9 });
 }
 
-export function towers(ctx) { transamerica(ctx); salesforce(ctx); california(ctx); fremont(ctx); millennium(ctx); rincon(ctx); embarcadero(ctx); russ(ctx); nobHill(ctx); }
+export function towers(ctx) { transamerica(ctx); salesforce(ctx); california(ctx); millennium(ctx); rincon(ctx); embarcadero(ctx); russ(ctx); nobHill(ctx); }
