@@ -89,7 +89,7 @@ export class Selection {
   }
   draw(target) {
     if (this.item) this.place(this.item); if (!this.item) return; const { r, w, h } = this.e; if (!this.tex || this.tex.width !== w || this.tex.height !== h) { this.tex?.dispose(); this.tex = rt(w, h, { type: THREE.UnsignedByteType, format: THREE.RedFormat }); }
-    this.mask.render(r, this.tex); const u = this.edge.uniforms, k = 2.4 * h / innerHeight; u.tMask.value = this.tex.texture; u.tExp.value = this.e.exp[(this.e.frameNo + 1) & 1].texture; u.uPx.value.set(k / w, k / h); this.edge.render(r, target);
+    this.mask.render(r, this.tex); const u = this.edge.uniforms, k = 2.4 * h / innerHeight; u.tMask.value = this.tex.texture; u.tExp.value = this.e.exp[this.e.eye ?? 0].texture; u.uPx.value.set(k / w, k / h); this.edge.render(r, target);
   }
 }
 

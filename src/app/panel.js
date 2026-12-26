@@ -15,7 +15,7 @@ const parted = who => { const m = /^([^,.]+)(?:, (\d+))?[,.]?\s*(.*)$/s.exec(who
 // Where a thing with an outline stands and which way it faces.
 const placed = it => o => { if (it.follow && it.follow(it) === false || !it.ring) return false; const p = it.ring.p, x = (p[0][0] + p[2][0]) / 2, z = (p[0][1] + p[2][1]) / 2, dx = (p[0][0] + p[1][0]) / 2 - x, dz = (p[0][1] + p[1][1]) / 2 - z, l = Math.hypot(dx, dz) || 1; o.x = x; o.z = z; o.y = it.y0 - 0.05; o.dx = dx / l; o.dz = dz / l; return true; };
 // Where a moving car is at this very moment. The cars themselves are only moved when the picture is drawn, after the camera has been set; a camera that took their last place would tremble behind them.
-const rolled = (C, b) => o => {
+export const rolled = (C, b) => o => {
   const s = b.s, R = C.t.length / C.on.length, W = C.Q.length / C.t.length, { t, Q, clock: T } = C; if (C.item[s] !== b || C.a1[s] < T) return false; let h = C.head[s], c = C.many[s]; if (!c) return false; while (c > 1 && t[s * R + (h + 1) % R] <= T) { h = (h + 1) % R; c--; }
   const i = s * R + h, j = s * R + (h + 1) % R, u = c > 1 ? Math.min(1, Math.max(0, (T - t[i]) / (t[j] - t[i] || 1))) : 0, late = c > 1 ? 0 : Math.min(0.4, Math.max(0, T - t[i])), at = k => Q[i * W + k] + (c > 1 ? (Q[j * W + k] - Q[i * W + k]) * u : k < 4 ? C.speed[s * 4 + k] * late : 0), fx = at(0), fz = at(1), rx = at(2), rz = at(3), yf = at(4), yr = at(5), l = Math.hypot(rx - fx, rz - fz) || 1, m = C.models[C.kind[s]], k = (m.front + m.rear) / 2 / (m.rear - m.front || 1);
   o.x = (fx + rx) / 2 - (rx - fx) * k; o.z = (fz + rz) / 2 - (rz - fz) * k; o.y = (yf + yr) / 2 - (yr - yf) * k; o.dx = (fx - rx) / l; o.dz = (fz - rz) / l; return true;

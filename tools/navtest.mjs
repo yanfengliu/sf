@@ -35,7 +35,7 @@ out.click = []; for (const [x, y] of [[560, 330], [980, 520], [700, 640]]) { awa
 }
 if (on('wheel')) {
 // wheel toward a point on the ground: each notch should cover the same share of the way
-await set({ at: [230, 150], y: 200, look: [-20, 60, -140] }); await wait(700); await p.mouse.move(800, 560); await wait(400); const dist = () => p.evaluate(() => sf.engine.pick(0.5, 1 - 560 / 900)); const ds = [await dist()]; for (let i = 0; i < 6; i++) { await p.mouse.wheel(0, -100); await wait(450); ds.push(await dist()); } out.wheel = ds.map(d => Math.round(d)); await p.mouse.wheel(0, 600); await wait(700); out.wheelBack = Math.round(await dist());
+await set({ at: [230, 150], y: 200, look: [-20, 60, -140] }); await wait(700); await p.mouse.move(800, 560); await wait(400); const dist = async () => { for (let i = 0; i < 12; i++) { const d = await p.evaluate(() => sf.engine.pick(0.5, 1 - 560 / 900)); if (d != null) return d; await wait(25); } /* the page may be asking the same at this moment */ }; const ds = [await dist()]; for (let i = 0; i < 6; i++) { await p.mouse.wheel(0, -100); await wait(450); ds.push(await dist()); } out.wheel = ds.map(d => Math.round(d)); await p.mouse.wheel(0, 600); await wait(700); out.wheelBack = Math.round(await dist());
 }
 if (on('walk')) {
 // on foot: pace, eye height on the hill, walking into a house

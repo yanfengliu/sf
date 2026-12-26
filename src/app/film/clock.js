@@ -1,0 +1,20 @@
+// Waiting for the city while a film is made: a picture is taken only once everything that belongs in it has arrived. Nothing is finished by force: whatever changes its detail does so softly, in the time of the film.
+import { zoomOf } from '../../world/buildings/near.js';
+
+// How many pieces are still under way for where the camera stands now. What has come but waits until a change of detail before it is over does not count: that ends with the pictures.
+const under = o => Math.max(0, (o?.asked?.size ?? 0) - (o?.ready?.length ?? 0)), all = sf => (sf.town?.asked?.size ?? 0) + (sf.homes?.asked?.size ?? 0) + (sf.sheets?.asked?.size ?? 0);
+export function missing(sf) { return under(sf.town) + under(sf.homes) + (sf.sheets?.asked?.size ?? 0); }
+const nap = ms => new Promise(ok => setTimeout(ok, ms));
+
+// Loads for the camera's place without letting time pass. False when something did not come in time.
+export async function gather(sf, most = 6000) {
+  const t0 = performance.now(); let last = -1; for (;;) { sf.stream(); const n = all(sf); if (!missing(sf) && n === last) return true; last = n; if (performance.now() - t0 > most) return false; await nap(missing(sf) ? 3 : 0); }
+}
+// Arrives somewhere: everything around is there, wholly, the light has settled and nothing is left of the last picture.
+// The rooms behind the panes come as they do in the page, nearest first: all of them, down to the last flat across the bay, would take minutes.
+export async function arrive(sf, hour, day, rooms = 5000) {
+  const e = sf.engine, at = () => [e.camera.position, zoomOf(e.camera.fov)], D = sf.dress; if (hour !== sf.time || day !== sf.day) sf.setTime(hour, day);
+  await Promise.all(e.baking ?? []); await sf.sheets?.settle(...at()); await Promise.all([sf.homes?.settle(...at()), sf.town?.settle(...at()), D?.landmarks?.settle?.(), D?.people?.settle?.(), sf.photos?.sharpen(true)]);
+  const R = sf.inside, t0 = performance.now(), idle = () => !R || !(R.jobs || R.queue?.length || R.stock?.loading); for (let calm = 0; R && calm < 4 && performance.now() - t0 < rooms;) { sf.stream(); calm = idle() ? calm + 1 : 0; await nap(8); }
+  e.bounce?.relight(3); e.afar.relight(true); e.reset();
+}

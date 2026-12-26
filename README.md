@@ -15,6 +15,7 @@ serves the published copy at http://localhost:5210. It needs a real graphics car
 - W A S D moves, faster the higher you are. The wheel zooms, right-drag turns, middle-drag pans.
 - A click selects a house, person, car, bus or tree and says what it is. People and cars have buttons: follow, home, work.
 - F walks at eye height. Doors open when you walk up to them. "Go inside" is on the card of every house.
+- V opens the film desk: planned camera moves, lens, focus, slow motion and events, recorded to a video file ([how](docs/work/film.md)).
 - 1 to 9 jump to places. `[` and `]` change the hour. `?t=21.5` in the address starts at half past nine in the evening, `?day=190` on a Saturday.
 
 ## What is measured, and what is made up
@@ -36,7 +37,7 @@ The data are not in git: `data/` holds what was downloaded (about 40 GB), `publi
 | `src/engine/` | the renderer: sky, sun, shadows, bounced light, lamps, fog, water |
 | `src/world/` | the city: ground, houses, rooms, trees, street things, freeways, vehicles, people |
 | `src/life/`, `src/world/life/` | who lives here and what they do at any minute |
-| `src/app/` | camera, selection, panels |
+| `src/app/` | camera, selection, panels, films (`src/app/film/`, plans in `films/`) |
 | `regions/` | places built by hand, one folder a neighbourhood |
 | `tools/` | data, bakes, tests, captures |
 | [docs/work/full-city.md](docs/work/full-city.md) | the plan, and how several sessions build side by side |

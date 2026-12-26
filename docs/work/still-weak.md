@@ -5,11 +5,11 @@ State of 26 December 2026. The expert's list and what was done about it is in [s
 ## Missing
 
 - South of the county line (Daly City, Brisbane) thousands of houses are missing. Some lots in the south of the city (sheet E11) are empty. Hunters Point, Treasure Island, the ground under I-80, the Potrero bus yard and the port are wide and bare; Angel Island is bare.
-- Three pieces have land but no detailed ground: 137 ha at the southern city line, 110 ha beside it, and 0.8 ha of the freight wharf (x 3745 to 3865, z 5445 to 5685), where a small house stands in the water.
+- The two squares south of the city line (K12, L12) and the freight wharf (N7) have their ground since 26 December, but no lamps, poles or signs yet, and few bushes.
 - No station entrances of BART and Muni, no turntables at Beach and Bay Street, no trusses on two drawbridges, no poles at stops of companies other than Muni, no dogs, scooters or bicycles at racks in the streets, no kelp and driftwood.
 - Many famous buildings still wear a front made by rule: Main Library, Davies Symphony Hall, Palace Hotel, Moscone Center, the Balboa and the Alexandria Theatre and others (list in [landmarks.md](landmarks.md)).
-- About thirty fountains stand still or have no basin.
-- The film over the whole city is planned ([full-city.md](full-city.md), "The film") and not made; it comes when the city is done.
+- 19 fountains run, five more wait until the residents know of them (wish 785: Ghirardelli Square, Tortoises, Botanical Garden and two others). Their basins are as large as in the aerial picture, their walls and jets are made by rule; figures are missing (the mermaids of Ghirardelli Square, the tortoises on Nob Hill, the dandelions). About 25 more on the map are hidden under trees or roofs in the picture and are left out, Lotta's Fountain on Market Street among them.
+- The film over the whole city is not made; it comes when the city is done, with what the owner wants in it. The tool for it works ([film.md](film.md)): no sound, only cuts and fades between shots.
 
 ## People and traffic
 
