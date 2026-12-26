@@ -12,15 +12,29 @@ const SIDE = [[1.36, 0.38], [1.5, 0.55], [1.5, 1.16], [1.5, 1.24], [1.5, 3.98], 
 const LEVEL = [[0.45, 0.35, 1.44], [0.75, 0.18, 1.5], [1.1, 0.10, 1.5], [1.5, 0.02, 1.5], [1.95, 0.10, 1.5], [2.6, 0.55, 1.5], [3.3, 1.15, 1.5], [3.85, 1.75, 1.5], [4.25, 2.35, 1.46], [4.55, 3.0, 1.36], [4.72, 3.6, 1.16]], ACROSS = [[0, 0], [0.62, 0.06], [1.05, 0.22], [1.26, 0.42], [1.43, 0.85], [1.5, 1.6]], NOSE = 4.6;
 const FACE = ['kkwwww', 'kkkwww', 'wllwww', 'wwwrrr', 'ggwrrr', 'ggwrrr', 'ggwrrr', 'ddwrrr', 'sswrrr', 'sswrrr'], INK = { k: BLACK, w: WHITE, r: RED, l: 0x1a1d1f, g: BLACK, d: 0x2a2e31, s: SILVER };
 
+// The front is one smooth shell through the points of LEVEL and ACROSS: `fine` pieces between two of them, light and mirror images run on over the joints; the colours keep to the lines between the points.
+const across = y => { for (let i = 1; i < SIDE.length; i++) if (y <= SIDE[i][1]) { const [z0, y0] = SIDE[i - 1], [z1, y1] = SIDE[i]; return z0 + (z1 - z0) * Math.max(0, (y - y0) / (y1 - y0)); } return 0; }; // half the width of the car behind it at height y
+const slope = (a, b) => a * b <= 0 ? 0 : 2 * a * b / (a + b), bend = (a, b, c, d, t) => { const m = slope(b - a, c - b), k = slope(c - b, d - c), t2 = t * t, t3 = t2 * t; return b * (2 * t3 - 3 * t2 + 1) + m * (t3 - 2 * t2 + t) + c * (3 * t2 - 2 * t3) + k * (t3 - t2); };
+const node = (i, j) => { const a = Math.abs(i), e = j < 0 ? 0 : j > 10 ? 10 : j, [y, n0, w] = LEVEL[e], f = j - e, near = LEVEL[e + (j > 10 ? -1 : 1)] ?? LEVEL[e], [z, dn] = ACROSS[Math.min(a, 5)]; return [a > 5 ? NOSE + a - 6 : Math.min(NOSE - 0.02, n0 + dn), y + Math.abs(f) * (y - near[0]), a > 5 ? Math.sign(i) * across(y) : Math.sign(i) * z * w / 1.5]; };
+const shell = (u, v) => { const i = Math.min(5, Math.floor(u)), j = Math.min(9, Math.floor(v)), row = e => [0, 1, 2].map(k => bend(...[-1, 0, 1, 2].map(d => node(i + d, j + e)[k]), u - i)), R = [-1, 0, 1, 2].map(row); return [0, 1, 2].map(k => bend(R[0][k], R[1][k], R[2][k], R[3][k], v - j)); };
+function nose(G, s, fine, ink) {
+  const I = 6 * fine, J = 10 * fine, P = [], N = []; for (let j = 0; j <= J; j++) for (let i = 0; i <= I; i++) { const [n, y, z] = shell(i / fine, j / fine); P.push([-n, y, s * z]); N.push([0, 0, 0]); }
+  const id = (i, j) => j * (I + 1) + i, add = (a, b, c) => { const p = P[a], u = P[b].map((q, k) => q - p[k]), v = P[c].map((q, k) => q - p[k]); let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; if (n[0] + n[2] * s < 0) n = n.map(q => -q); for (const q of [a, b, c]) for (let k = 0; k < 3; k++) N[q][k] += n[k]; };
+  for (let j = 0; j < J; j++) for (let i = 0; i < I; i++) { add(id(i, j), id(i + 1, j), id(i + 1, j + 1)); add(id(i, j), id(i + 1, j + 1), id(i, j + 1)); }
+  for (let j = 0; j <= J; j++) { N[id(0, j)][2] = 0; N[id(I, j)][0] = 0; } for (const n of N) { const l = Math.hypot(...n) || 1; for (let k = 0; k < 3; k++) n[k] /= l; }
+  for (let j = 0; j < 10; j++) for (let i = 0; i < 6; i++) { ink(FACE[j][i]); const at = []; for (let v = 0; v <= fine; v++) for (let u = 0; u <= fine; u++) { const q = id(i * fine + u, j * fine + v); at.push(G.v(...P[q], ...N[q], -P[q][0], P[q][1])); }
+    for (let v = 0; v < fine; v++) for (let u = 0; u < fine; u++) { const a = at[v * (fine + 1) + u], b = at[v * (fine + 1) + u + 1], c = at[(v + 1) * (fine + 1) + u + 1], d = at[(v + 1) * (fine + 1) + u]; if (s > 0) { G.t(d, c, b); G.t(d, b, a); } else { G.t(a, b, c); G.t(a, c, d); } } }
+}
+
 function car(G, near, L, cab) {
   const skin = { sty: STY.emuSkin, rough: 0.46 }, from = cab ? NOSE : 0, side = (n0, y0, n1, y1, z, s) => s > 0 ? G.quad(-n1, y0, z, -n0, y0, z, -n0, y1, z, -n1, y1, z, 0, 0, n1 - n0, y1 - y0) : G.quad(-n0, y0, -z, -n1, y0, -z, -n1, y1, -z, -n0, y1, -z, 0, 0, n1 - n0, y1 - y0), both = (n0, y0, n1, y1, z = 1.507) => { side(n0, y0, n1, y1, z, 1); side(n0, y0, n1, y1, z, -1); };
   for (let i = 1; i < SIDE.length; i++) { const [z0, y0] = SIDE[i - 1], [z1, y1] = SIDE[i], cuts = cab && i < 4 ? [[from, 8.6, WHITE], [8.6, L, PAINT[i - 1]]] : [[from, L, PAINT[i - 1]]]; for (const [a, b, col] of cuts) { G.use(col, col === GREY ? { sty: STY.emuLow, rough: 0.55 } : skin); G.quad(-b, y0, z0, -a, y0, z0, -a, y1, z1, -b, y1, z1, a, y0, b, y1); G.quad(-a, y0, -z0, -b, y0, -z0, -b, y1, -z1, -a, y1, -z1, a, y0, b, y1); } }
   const wall = (n, out) => { G.use(BLACK, skin); for (const s of [1, -1]) for (let i = 1; i < SIDE.length; i++) { const [z0, y0] = SIDE[i - 1], [z1, y1] = SIDE[i], q = [[-n, y0, 0], [-n, y0, s * z0], [-n, y1, s * z1], [-n, y1, 0]]; G.quad(...((s > 0) === out ? [...q].reverse() : q).flat()); } }; wall(L, false); if (!cab) wall(0, true);
   if (cab) {
-    const pt = (i, j, s) => { const [y, n0, w] = LEVEL[j], [z, dn] = ACROSS[Math.min(i, 5)]; return [i > 5 ? -NOSE : -(n0 + dn), y, s * z * w / 1.5]; };
-    for (const s of [1, -1]) for (let j = 0; j < 10; j++) for (let i = 0; i < 6; i++) { const k = FACE[j][i], q = [pt(i, j, s), pt(i + 1, j, s), pt(i + 1, j + 1, s), pt(i, j + 1, s)]; G.use(INK[k], k === 'g' ? { sty: STY.emuScreen, rough: 0.05 } : skin); G.quad(...(s > 0 ? [...q].reverse() : q).flat()); }
-    G.use(ROOF, skin); for (let i = 0; i < 6; i++) G.quad(...pt(i, 10, 1), ...pt(i + 1, 10, 1), ...pt(i + 1, 10, -1), ...pt(i, 10, -1)); G.use(BLACK, skin); for (let i = 0; i < 6; i++) G.quad(...pt(i, 0, -1), ...pt(i + 1, 0, -1), ...pt(i + 1, 0, 1), ...pt(i, 0, 1));
-    G.use(RED, skin); G.tri(-7.6, 3.985, 1.505, -NOSE, 1.83, 1.505, -NOSE, 3.985, 1.505); G.tri(-NOSE, 3.985, -1.505, -NOSE, 1.83, -1.505, -7.6, 3.985, -1.505);
+    const pt = (i, j, s) => { const [n, y, z] = node(i, j); return [-n, y, s * z]; };
+    for (const s of [1, -1]) nose(G, s, near ? 3 : 1, k => G.use(INK[k], k === 'g' ? { sty: STY.emuScreen, rough: 0.05 } : skin));
+    G.use(ROOF, skin); for (let i = 0; i < 5; i++) G.quad(...pt(i, 10, -1), ...pt(i + 1, 10, -1), ...pt(i + 1, 10, 1), ...pt(i, 10, 1)); { const e = across(4.72); G.quad(-NOSE, 4.72, e, -NOSE, 4.72, -e, ...pt(5, 10, -1), ...pt(5, 10, 1)); G.tri(-NOSE, 4.72, e, -NOSE, 4.72, -e, -NOSE, 4.8, 0); } G.use(BLACK, skin); for (let i = 0; i < 6; i++) G.quad(...pt(i, 0, 1), ...pt(i + 1, 0, 1), ...pt(i + 1, 0, -1), ...pt(i, 0, -1));
+    G.use(RED, skin); G.tri(-7.6, 3.985, 1.505, -NOSE, 1.5, 1.505, -NOSE, 3.985, 1.505); G.tri(-NOSE, 3.985, -1.505, -NOSE, 1.5, -1.505, -7.6, 3.985, -1.505);
     G.use(BLACK, { sty: STY.emuScreen, rough: 0.05 }); G.quad(-5.55, 2.38, 1.512, -3.35, 2.52, 1.512, -4.1, 3.22, 1.512, -5.55, 3.22, 1.512); G.quad(-3.35, 2.52, -1.512, -5.55, 2.38, -1.512, -5.55, 3.22, -1.512, -4.1, 3.22, -1.512);
   }
   const doors = cab ? [11.6, 20.7] : [1.9, 17.9], up = cab ? [11.4, 21.12] : [3.2, 17.78], low = cab ? [13.75, 20.23] : [4.1, 17.06];

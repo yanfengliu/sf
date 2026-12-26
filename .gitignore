@@ -159,3 +159,6 @@ vite.config.ts.timestamp-*
 # Downloaded source data and the binaries built from it
 /data/
 /public/world/
+
+# final pictures, too large for git
+renders/
