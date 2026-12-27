@@ -98,3 +98,21 @@ The city's main library of 1917 (George Kelham), a museum since 2003 (Gae Aulent
 **Guessed.** Walls of the two courts, machines on the roofs as plain boxes, the rear of the pavilion, glass and handles of the doors, café tables.
 
 **Weak.** The pavilion has no doors or signs and its art terrace on the roof is empty. The three poles stand in the points of 2023, but not on the photograph of 2026. The walls behind the glazed passage are bare. The garden bed on the corner of Hyde Street has no trees yet.
+
+## San Francisco Public Library, Main Library (`library/`: `plan.js`, `fronts.js`, `modern.js`, `roofs.js`, `index.js`)
+
+Opened in 1996 (Pei Cobb Freed; Simon Martin-Vegue Winkelstein Moris). Two fronts answer the old palaces round City Hall (Larkin and Fulton Street), two answer Market Street (Grove and Hyde Street).
+
+**Axes.** Those of City Hall: u east along Fulton Street, v south, origin (43.389, 2465.57), turned by 0.16511. Everything follows one panel of granite, 0.92 m wide and high; the steel block is turned by 33.2 degrees.
+
+**Measured** in the raw laser points of 2023: every wall plane, roof 42.05, parapet 42.28, cornice 1.03 m out, stair tower 45.95 with an open plant deck, low building on Hyde Street 28.5, terrace behind the open frames on Grove Street 33.2, triangular court 37.6, the well over the hall (radius 10.4, middle (293.8, 65.7)) with its cone of 24 ribs, the folded roof beside it (corners 44.95 and 46.3 to 47.2), both vaulted galleries with their ridge of glass, the vault of the steel block, ramp walls on Fulton Street.
+
+**Counted and measured in photographs** (three cameras solved, mean error 2 to 3 pixels of 1,920): seven bays on Larkin Street with four steel columns, fifteen on Fulton Street, tall windows three panes wide and four and three high under one white row, crosses in them outside the middle, one bronze or tan panel with a small window under each; on Grove Street five by four square windows, two narrower rows, seven slits, two open frames, entrance; small windows of the steel block every second panel in five rows; four lamps before the doors.
+
+**After** Wikimedia Commons: `San Francisco Public Library - Main Branch, exterior, from Grove Street / Larkin Street / Market Street / McAllister and Larkin Street.jpg` (SparkFun Electronics, CC BY 2.0), `SFPL Main Branch Exterior from Grove & Hyde St.jpg` (ECTran71, CC BY-SA 4.0), `SF Public Library Main Branch Larkin St. entrance.JPG`, `... south entrance.JPG`, `... south side.JPG` (BrokenSphere, CC BY-SA 4.0), `SFPL Main Library Full Exterior.jpg` (J. Ash Bowie, CC BY-SA 3.0), `San Francisco Public Library Main Branch Facade.jpg` (aomarks, public domain).
+
+**Guessed.** The night: no free photograph shows it, so the halls behind the doors, some of the windows, the ridges of the galleries and the cone are lit and the columns are lit softly from below. Back walls of the court and the terrace, plant on the roofs, the bed in the forecourt, what the two banners say (only the word LIBRARY; the real ones change and carry the library's sign).
+
+**Weak.** The ramp on Fulton Street does not go down: the ground of the city is level there. Stains on the steel sheets are single browner sheets, not runs. The hall of the library cannot be entered.
+
+**For the film.** From the plaza at (190, 2440), 6 in the evening in June: the low sun on the columns and the panels under the windows. From the air at (250, 2580) and 110 m: the glass cone in its well, the folded roof, the two ridges of light after dark.
