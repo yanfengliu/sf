@@ -3,6 +3,7 @@
 //   ring   outline, or
 //   line   middle line with its width in metres (wide)
 //   hold   true: no rule may take this roadway away again
+import { KERBS } from '../../../regions/soma/entrances/kerbs.js'; // the sidewalk of Market Street beside the ways down into its stations
 const band = (line, wide) => { const n = line.map((_, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l * wide / 2, (b[0] - a[0]) / l * wide / 2]; }); return [...line.map((q, i) => [q[0] + n[i][0], q[1] + n[i][1]]), ...line.map((q, i) => [q[0] - n[i][0], q[1] - n[i][1]]).reverse()]; };
 const cesar = [[-1400, 6027.4], [-1390, 6025.2], [-1350, 6021.9], [-1290.5, 6017.1]], north = (l, d) => l.map(([x, z]) => [x, z - d]);
 const francois = [[2961.5, 3824], [2947.1, 3857.5], [2938.2, 3882.8], [2917.6, 3936], [2909.8, 3951.4], [2868.7, 4013.5], [2829.5, 4073]]; // western curb since the boulevard was moved for the park; the city's curb lines still show the old one, 8 m further east
@@ -22,4 +23,5 @@ export const BYHAND = [
   { why: 'its narrow sidewalk at the foot of the bank', as: 'walk', ring: [...essex, ...essex.map(([x, z]) => [x - 1.65, z + 1.65]).reverse()] },
   { why: 'bank between the end of Ord Street and Market Street', as: 'lot', ring: [[-1789, 4508], [-1773.5, 4502], [-1769.5, 4500.6], [-1769.5, 4511], [-1784, 4511.5]] },
   { why: 'sidewalk of Market Street above it', as: 'walk', ring: band([[-1791, 4506.1], [-1774, 4500.1], [-1767, 4497.6]], 3) },
+  ...KERBS,
 ];
