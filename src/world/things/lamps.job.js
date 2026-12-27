@@ -10,6 +10,7 @@ export const LIGHTS = {
   // a parklet's two strings of nine small bulbs, about 90 lumens each (assets/furniture/cafe.js)
   parklet_roof: { at: [[-1.45, 2.26, 0], [1.45, 2.26, 0]], as: GLOBE, lm: 800, tone: 3 },
   lamp_lantern: { at: [[0, 4.30, 0]], as: LANTERN, lm: 3600, tone: 3 }, lamp_dragon: { at: [[0, 4.97, 0]], as: LANTERN, lm: 3400, tone: 3 }, lamp_acorn: { at: [[0, 4.20, 0]], as: GLOBE, lm: 4400, tone: 0 }, lamp_acorn_bay: { at: [[0, 4.20, 0]], as: GLOBE, lm: 4400, tone: 0 }, lamp_tear: { at: [[0, 7.24, -1.4]], as: PENDANT, lm: 7200, tone: 0 }, lamp_tear2: { at: [[0, 7.24, -1.4], [0, 7.24, 1.4]], as: PENDANT, lm: 7200, tone: 0 }, lamp_bay: { at: [[0, 7.24, -1.4], [0, 7.24, 1.4]], as: PENDANT, lm: 7200, tone: 0 }, lamp_globes: { at: [[0, 9.36, 0], [-0.62, 8.84, 0], [0.62, 8.84, 0]], as: GLOBE, lm: 4600, tone: 3 },
+  lamp_lot: { at: [[0, 7.14, -0.48]], as: LED, lm: 13000, tone: 1 }, lamp_lot2: { at: [[0, 7.14, -0.48], [0, 7.14, 0.48]], as: LED, lm: 11000, tone: 1 },
 };
 // On the freeways (src/world/freeways): a post gives the place of the light itself above the roadway; the masts carry a ring of floodlights 30 m up.
 for (const h of [9, 10, 11, 12, 13]) LIGHTS['freeway_' + h] = { at: [[0, h, 0]], as: LED, lm: 17000, tone: 1 }; LIGHTS.freeway_mast = { at: [[0, 0, 0]], as: LED, lm: 160000, tone: 1 };

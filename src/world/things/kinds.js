@@ -15,6 +15,7 @@ export const KINDS = [
   { name: 'lamp_bay', size: 1, label: 'Street light', r: 0.2, h: 8.3, arm: 1.7 }, // the Embarcadero's
   { name: 'lamp_globes', size: 1, label: 'Path of Gold lamp', r: 0.3, h: 10.0 },
   { name: 'lamp_dragon', size: 1, label: 'Dragon lamp', r: 0.25, h: 6.4 },
+  { name: 'lamp_lot', size: 0, label: 'Parking lot light', r: 0.25, h: 7.3, arm: 0.8 }, { name: 'lamp_lot2', size: 0, label: 'Parking lot light', r: 0.25, h: 7.3, arm: 0.8 }, // tools/bake/lots.mjs
   // wooden poles
   { name: 'pole_light', size: 2, label: 'Utility pole', r: 0.2, h: 10.8, arm: 2.6 },
   { name: 'pole_plain', size: 2, label: 'Utility pole', r: 0.2, h: 11.4 },

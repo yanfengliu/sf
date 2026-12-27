@@ -69,6 +69,15 @@ def('pole_trolley', FAR, k => { const q = k.q, n = round(q); worn(k, 0.6, '#6f6a
 // ---- lamps
 const steel = (k, h, r0, r1, m = GREY) => { const n = round(k.q); worn(k, 0.6, '#6f6a60'); k.use(m).lathe([[r0, -0.5], [r0, 0.02], ...(k.q ? [] : [[lerp(r0, r1, 0.05), h * 0.05], [lerp(r0, r1, 0.2), h * 0.2], [lerp(r0, r1, 0.5), h * 0.5]]), [r1, h - 0.03], [r1 + 0.004, h - 0.03], [r1 + 0.004, h], [r1 * 0.6, h + 0.025], [0, h + 0.03]], n, { crease: 0.4 }); k.fx = null; flange(k, r0, m); if (k.q < 2) k.use(m).at({ r: [0, PI, 0] }, () => k.bx(0.11, 0.22, 0.02, 0, 0.55, r0 * 0.94, k.q ? 0 : 0.005)); };
 def('lamp_twin', FAR, k => { steel(k, 9.7, 0.13, 0.068); for (const s of [0, PI]) k.at({ r: [0, s, 0] }, () => toRoad(k, () => arm(k, GREY, { y: 8.95, r0: 0.07, reach: 2.0, slope: 46, head: led, drop: 0.9 }))); });
+// Light of a parking lot: a square steel pole on a concrete foot that keeps the bumpers off, with one or two flat heads right at its top.
+const lot = n => k => {
+  const q = k.q, B = { color: '#3d352d', rough: 0.5, metal: 0.25 }; k.fx = q ? null : mixfx(foot(0.45, 0.45, '#5f574a'), blotch(0.4, '#7d776a', 18, 0.55, 0.75), blotch(0.3, '#c4bfb2', 26, 0.6, 0.8)); k.fine = q ? 0 : 0.10; k.use(STONE).lathe([[0.23, -0.5], [0.23, 0.70], [0.212, 0.728], [0, 0.735]], [24, 12, 7][q], { crease: 0.4 }); k.fine = 0; k.fx = null;
+  k.use(B).bx(0.105, 6.6, 0.105, 0, 4.03, 0, q ? 0 : 0.012); if (q < 2) { k.bx(0.27, 0.075, 0.27, 0, 0.772, 0, q ? 0 : 0.012); k.bx(0.112, 0.02, 0.112, 0, 7.335, 0, q ? 0 : 0.004); k.at({ r: [0, PI, 0] }, () => k.bx(0.075, 0.15, 0.012, 0, 1.18, 0.055, q ? 0 : 0.003)); }
+  for (const s of [0, PI].slice(0, n)) k.at({ r: [0, s, 0] }, () => toRoad(k, () => {
+    k.use(B).bx(0.15, 0.055, 0.075, 0.12, 7.2, 0, q ? 0 : 0.008); k.bx(0.58, 0.09, 0.34, 0.47, 7.2, 0, q ? 0 : 0.014); if (q > 1) return; k.use({ color: '#d2d6d0', rough: q ? 0.2 : 0.12, kind: 'LAMP', aux: 0.95, tone: 1 }).bx(0.40, 0.004, 0.26, 0.50, 7.1545, 0);
+    if (q) return; k.use({ color: '#e0dfd2', rough: 0.3, kind: 'LAMP', aux: 1, tone: 1 }); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) k.bx(0.024, 0.002, 0.024, 0.34 + i * 0.064, 7.1522, (j - 1.5) * 0.062); k.use(B); for (let i = 0; i < 9; i++) k.bx(0.30, 0.02, 0.005, 0.50, 7.252, (i - 4) * 0.030, 0.001); }));
+};
+def('lamp_lot', FAR, lot(1)); def('lamp_lot2', FAR, lot(2));
 def('lamp_concrete', FAR, k => {
   const q = k.q, n = [24, 12, 6][q]; k.fx = q ? null : mixfx(foot(0.7, 0.45, '#5f574a'), blotch(0.5, '#7d776a', 22, 0.55, 0.75), blotch(0.35, '#c4bfb2', 30, 0.6, 0.8), (o, x, y, z) => { const t = 1 - 0.16 * noise(x * 5, y * 0.7, z * 5); o[0] *= t; o[1] *= t; o[2] *= t; }); k.fine = q ? 0 : 0.12; k.use(STONE).lathe([[0.155, -0.5], [0.155, 0.02], [0.088, 8.3], [0.06, 8.34], [0, 8.35]], n, { crease: 0.4 }); k.fine = 0; k.fx = null;
   if (q < 2) k.use({ color: '#8d897f', rough: 0.7 }).at({ r: [0, PI, 0] }, () => k.bx(0.12, 0.24, 0.02, 0, 0.8, 0.146, 0.004)); toRoad(k, () => arm(k, GREY, { y: 7.75, r0: 0.09, reach: 1.95, slope: 48, head: led, drop: 0.8 }));
