@@ -1,6 +1,14 @@
 // Famous buildings of the Richmond, modelled by hand (docs/work/landmarks.md). Plain numbers only: this list is read when the page starts.
 export default [
   {
+    id: 'alexandria-theatre', name: 'Alexandria Theatre', text: '5400 Geary Boulevard, opened on 26 November 1923\nArchitects: James and Merritt Reid, in an Egyptian manner\nDark since February 2004; its tower and tall sign came down in January 2023',
+    at: [-5091.59, 2322.92], ground: 45.6, r: 32.6, top: 17.9, face: [0.72, 0.694],
+    over: [[-5093, 2322.5]],
+    ring: [[-5103.42, 2350.14], [-5085.14, 2348.99], [-5079.21, 2349.25], [-5078.48, 2342.09], [-5078.86, 2342.06], [-5079.51, 2331.73], [-5079.85, 2331.75], [-5081.03, 2313.04], [-5080.69, 2313.02], [-5081.34, 2302.74], [-5087.07, 2292.88], [-5100.79, 2293.74], [-5105.52, 2303.76]], walls: [[[-5103.42, 2350.14], [-5085.14, 2348.99], [-5079.21, 2349.25], [-5078.48, 2342.09], [-5078.86, 2342.06], [-5079.51, 2331.73], [-5079.85, 2331.75], [-5081.03, 2313.04], [-5080.69, 2313.02], [-5081.34, 2302.74], [-5087.07, 2292.88], [-5100.79, 2293.74], [-5105.52, 2303.76]]],
+    doors: [],
+    open: () => import('./alexandria-theatre.js'),
+  },
+  {
     id: 'balboa-theatre', name: 'Balboa Theatre', text: '3630 Balboa Street, opened on 27 February 1926\nArchitects: James and Merritt Reid\nA neighborhood cinema that still plays every night under its old neon',
     at: [-6897.05, 2871.12], ground: 55.2, r: 27.4, top: 13.7, face: [0.0628, 0.998],
     over: [[-6890, 2878.1], [-6894.6, 2859.6]],

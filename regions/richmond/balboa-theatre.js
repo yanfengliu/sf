@@ -1,7 +1,6 @@
 import { frame } from '../../src/world/assets/landmarks/parts.js';
 import { STY, plain, win, ribbon, pierce, pane, head, skyline } from '../../src/world/assets/landmarks/kit.js';
-import { settle, settleLines } from './kit.js';
-import { aim, paint } from './signs.js';
+import { workshop, aim, paint } from './signs.js';
 import { marquee, blade, poster, MAROON } from './balboa-signs.js';
 
 // Balboa Theatre, 1926 by the Reid brothers: a low house with two shops, in its middle a stage-like tower with a curved top, before it the wedge of the marquee and the blade with six letters (balboa-signs.js); behind it the hall, which ends on 38th Avenue.
@@ -18,10 +17,7 @@ win('baShop', { cell: [1.02, 2.5], open: [0.03, 0.17, 0.97, 0.98], depth: 0.05, 
 const plaster = (G, c = CREAM, seed = 1) => G.use(c, { sty: STY.baPlaster, rough: 0.9, seed }), roof = (G, seed = 3) => G.use(ROOF, { sty: STY.baRoof, rough: 0.92, seed });
 
 export default (ctx, near) => {
-  const part = (name, build) => {
-    const G = ctx.geo(), g = () => near ? ctx.geo() : G, T = { G, D: g(), M: g(), W: ctx.thin(), near }; aim(T); build(T); ctx.put(name, settle(G, PLACE)); if (!near) return;
-    if (T.D.n) ctx.put(`${name}, details`, settle(T.D, PLACE), { feature: 0.08 }); if (T.M.n) ctx.put(`${name}, details, simple`, settle(T.M, PLACE), { until: 10 }); if (T.W.n) ctx.wires(`${name}, frame`, settleLines(T.W, PLACE), { round: true });
-  };
+  const part = workshop(ctx, near, PLACE);
   part('balboa house', T => { wings(T); tower(T); entrance(T); hall(T); });
   part('balboa marquee', marquee);
   part('balboa blade', blade);
