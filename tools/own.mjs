@@ -28,6 +28,24 @@ export const git = (...a) => execFileSync('git', ['-c', 'core.safecrlf=false', '
 // [state, path] of everything that differs from the last commit; a renamed file counts as one gone and one new
 export const changed = () => git('status', '--porcelain', '--no-renames', '-uall').split('\n').filter(Boolean).map(l => [l.slice(0, 2).trim(), l.slice(3).replace(/^"|"$/g, '')]);
 const known = role => { if (!roles().includes(role)) { console.error(`no such role: ${role}. There are ${roles().join(', ')}`); process.exit(2); } return role; };
+// now.md groups several roles in a single row. Give each of them the whole order,
+// including the start date and the meaning of "as above" when read in isolation.
+export function plans(board = fs.readFileSync(path.join(ROOT, 'docs/work/now.md'), 'utf8')) {
+  const result = new Map(), owners = roles();
+  let headings, previous;
+  for (const line of board.split(/\r?\n/)) {
+    if (!line.startsWith('|')) { headings = undefined; continue; }
+    const [session, ...cells] = line.split('|').slice(1, -1).map(s => s.trim());
+    if (session === 'Session (roles)') { headings = cells; previous = []; continue; }
+    if (!headings || /^:?-+:?$/.test(session)) continue;
+    const values = cells.map((s, i) => s === 'as above' ? previous[i] : s);
+    const order = headings.map((label, i) => `${label} — ${values[i] || 'open'}`).join('\n');
+    const names = session.replaceAll('**', '').split(/[,()]/).map(s => s.trim());
+    for (const role of owners) if (names.includes(role) || names.includes(role.replace(/^region:/, ''))) result.set(role, order);
+    previous = values;
+  }
+  return result;
+}
 const wait = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 // One at a time through git's index: the lock is a folder, which only one process can make.
 export function alone(name, f) {
@@ -53,7 +71,11 @@ if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   else if (what === 'urgent') { known(role); known(text[0]); console.log('asked:', ask(role, text[0], text.slice(1).join(' '), false, true)); }
   else if (what === 'tell') { known(role); for (const to of text[0] === 'all' ? roles().filter(r => r !== role) : [known(text[0])]) ask(role, to, text.slice(1).join(' '), true); console.log('told'); }
   else if (what === 'done') { const q = asks().find(a => a.n === role); if (!q) { console.error('no such wish: ' + role); process.exit(2); } fs.rmSync(path.join(ASKS, role + '.json')); if (text[0] && !news(q)) ask(q.to, q.from, `Answer to "${q.text.slice(0, 80)}": ${text.join(' ')}`, true); console.log('done'); }
-  else if (what === 'mine') { known(role); for (const l of fs.readFileSync(path.join(ROOT, 'docs/work/now.md'), 'utf8').split('\n')) if (l.startsWith(`| ${role} |`)) { const [, , now, next, waits, others] = l.split('|').map(x => x.trim()); console.log(`the plan for you (docs/work/now.md): now ${now}. Next ${next || 'open'}.${waits ? ` You wait for ${waits}.` : ''}${others ? ` Others wait for you: ${others}.` : ''}`); } for (const q of asks().filter(a => a.to === role)) { const f = path.join(ASKS, q.n + '.json'); if (!news(q)) { console.log(`wish ${q.n} from ${q.from} (${q.at})${q.urgent ? ', URGENT' : ''}: ${q.text}`); continue; } if (q.seen && Date.now() - q.seen > 3 * 3600e3) { fs.rmSync(f, { force: true }); continue; } console.log(`news from ${q.from} (${q.at}): ${q.text}`); if (!q.seen) fs.writeFileSync(f, JSON.stringify({ ...q, n: undefined, seen: Date.now() })); } const all = changed(), mine = all.filter(([, f]) => owner(f) === role), rest = {}; for (const [, f] of all) if (owner(f) !== role) (rest[owner(f)] ??= []).push(f); console.log(mine.length ? 'yours:\n' + mine.map(([s, f]) => `  ${s.padEnd(3)}${f}`).join('\n') : 'nothing of yours has changed'); { const d = unreleased(role); if (d.length) console.log(`your data, not released yet (goes out with your next commit): ${few(d)}`); } for (const k in rest) console.log(`open at ${k}: ${rest[k].length} (${rest[k].slice(0, 4).join(', ')}${rest[k].length > 4 ? ', …' : ''})`); }
+  else if (what === 'mine') {
+    known(role);
+    const order = plans().get(role);
+    if (order) console.log(order);
+    for (const q of asks().filter(a => a.to === role)) { const f = path.join(ASKS, q.n + '.json'); if (!news(q)) { console.log(`wish ${q.n} from ${q.from} (${q.at})${q.urgent ? ', URGENT' : ''}: ${q.text}`); continue; } if (q.seen && Date.now() - q.seen > 3 * 3600e3) { fs.rmSync(f, { force: true }); continue; } console.log(`news from ${q.from} (${q.at}): ${q.text}`); if (!q.seen) fs.writeFileSync(f, JSON.stringify({ ...q, n: undefined, seen: Date.now() })); } const all = changed(), mine = all.filter(([, f]) => owner(f) === role), rest = {}; for (const [, f] of all) if (owner(f) !== role) (rest[owner(f)] ??= []).push(f); console.log(mine.length ? 'yours:\n' + mine.map(([s, f]) => `  ${s.padEnd(3)}${f}`).join('\n') : 'nothing of yours has changed'); { const d = unreleased(role); if (d.length) console.log(`your data, not released yet (goes out with your next commit): ${few(d)}`); } for (const k in rest) console.log(`open at ${k}: ${rest[k].length} (${rest[k].slice(0, 4).join(', ')}${rest[k].length > 4 ? ', …' : ''})`); }
   else if (what === 'release') { known(role); const l = release(role); console.log(l.length ? `released: ${few(l)}` : 'no new data of yours'); }
   else if (what === 'commit') {
     known(role); if (!text[0]) { console.error('a commit needs a title'); process.exit(2); }
