@@ -173,8 +173,10 @@ House 105 of the city: the hotel of December 1909 (Trowbridge & Livingston) on t
 
 **Left out**: the name on the roof: the frame carries the plain word HOTEL; flags and flagpoles, the red awning at the corner (seen in 2008), the ornament of brackets and panels in detail, the inside of the Garden Court (the renderer has no clear glass: one sees the roof from above, lit after dark), the downpipes.
 
-**Near and far**: 59,000 and 5,820 triangles; where they change (5 pixels a metre) the mean difference is 3.9 of 255 by day and 2.8 at night, mostly brackets and balconies that the far one lacks.
+**Near and far**: 59,000 and 5,820 triangles; where they change (5 pixels a metre) the mean difference is 4.1 of 255 by day and 2.8 at night, mostly brackets and balconies that the far one lacks.
 
-**For the film**: from the roof garden over Montgomery Street, (1524, 29, 1372) looking to (1540, 27, 1450), the round corner with both long fronts; New Montgomery Street at dusk from (1615, 11.4, 1466) looking to (1585, 15, 1462), towards the lit canopies.
+**Looked at** in the city by day (11:30) and at night (21:30) from Montgomery Street, from Lotta's Fountain, in New Montgomery Street and from above; beside four photographs by day. No free photograph of the outside at night was found; the change from far to near was compared in still pictures only, not in motion.
+
+**For the film**: from the roof garden over Montgomery Street, (1524, 29, 1372) looking to (1540, 27, 1450), the round corner with both long fronts; New Montgomery Street at dusk from (1615, 11.4, 1466) looking to (1585, 15, 1462), towards the lit canopies; from Lotta's Fountain at dusk, (1417, 18, 1506) looking to (1501, 36, 1478), the corner of Annie Street with the letters over the roof; from above over the three lit glass roofs, (1521, 100, 1515) looking to (1567, 26, 1505).
 
 **Sources**: 13 photographs from Wikimedia Commons, seven of them from outside (CC BY 2.0 and 3.0, CC BY-SA 3.0 and 4.0; authors and pages in `data/raw/photos/landmarks/palace/credits.json`), for study only; laser points USGS 2023; outline and year: city data.
