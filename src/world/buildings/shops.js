@@ -7,10 +7,10 @@ export function openShops(items) {
   const one = t => { const m = new Map(), D = t.data, at = k => D[k].array; for (let i = 0; i < t.n; i++) { const h = at('house')[i], q = { e: at('wall')[i], s: at('at')[i] / 10, trade: tradeOf(at('trade')[i]), name: t.names[at('word')[i]], han: t.han[i] ?? '', no: at('no')[i], street: t.streets?.[at('street')[i]] ?? '', zh: at('zh')?.[i] ?? 0 }; (m.get(h) ?? m.set(h, []).get(h)).push(q); } return m; };
   // strings of lanterns that begin at a house (china.js): both ends as [x, height, z], metres from its middle and foot
   const strings = new Map(), S = items[2]; if (S) for (let i = 0; i < S.n; i++) { const e = Array.from(S.data.ends.array.subarray(i * 6, i * 6 + 6), v => v / 100), h = S.data.house.array[i]; (strings.get(h) ?? strings.set(h, []).get(h)).push({ a: [e[0], e[2], e[1]], b: [e[3], e[5], e[4]], beat: S.data.beat.array[i] }); }
-  return { city: one(items[0]), hero: one(items[1]), strings };
+  return { city: one(items[0]), hero: one(items[1]), strings, south: items[3] ? one(items[3]) : new Map() /* beyond the county line, numbered on after the city's houses */ };
 }
 // The page and its helpers fetch the table themselves; without it the houses stand there with plain trades. unpack: ../pack.js
-let table = null; export const shopTable = unpack => table ??= fetch('/world/shops.bin').then(async r => { if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error('missing'); return openShops(await unpack(await r.arrayBuffer())); }).catch(e => { console.error('[sf] shops.bin:', e.message); return { city: new Map(), hero: new Map(), strings: new Map() }; });
+let table = null; export const shopTable = unpack => table ??= fetch('/world/shops.bin').then(async r => { if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error('missing'); const t = openShops(await unpack(await r.arrayBuffer())); for (const [h, l] of t.south) t.city.set(h, l); return t; }).catch(e => { console.error('[sf] shops.bin:', e.message); return { city: new Map(), hero: new Map(), strings: new Map() }; });
 export const NONE = 0, SHOPS = 1, LOBBY = 2;
 // Does the ground floor look on the street with shop windows? LOBBY: an office house where nobody is known to sell anything.
 const office = r => r.style === 7 || r.style === 8, sells = r => r.o2 ? r.o2.shop : r.type !== undefined && (r.style === 5 || office(r));

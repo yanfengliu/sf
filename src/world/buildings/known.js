@@ -30,7 +30,7 @@ export const KNOWN = [
   { at: [-238.25, 1715.5], type: T.CLINIC, name: 'CPMC Van Ness Campus', set: { wall: 'C9C7C0' } }, { at: [1485, 1707.25], type: T.TOWER_NEW, name: 'Four Seasons Private Residences' }, { at: [541.5, 2565.5], type: T.TOWER_NEW, name: '33 8th at Trinity Place' },
   { at: [956.5, 2064.75], type: T.OFFICE_GLASS, name: 'Livat Mall' }, { at: [-3407, 4177.5], type: T.PARKING, name: 'UCSF Main Parking Garage' }, { at: [-529.75, 2593], type: T.CONDO_NEW, name: '555 Fulton' },
   { at: [794, 1881.5], type: T.CONDO_NEW, name: '222 Taylor' }, { at: [-522.75, 1753.25], type: T.APT_SLAB, name: 'Cathedral Hill Plaza' }, { at: [727, 86.25], type: T.CONDO_NEW, name: 'The Palace at Washington Square' },
-  { at: [1571.25, 1894.25], type: T.OFFICE_GLASS, name: 'Moscone Center North' }, { at: [966.5, 4178], type: T.SHED, name: 'Potrero Trolley Coach Division' }, { at: [1322.5, 1053], type: T.OFFICE_GLASS },
+  { at: [1571.25, 1894.25], type: T.OFFICE_GLASS, name: 'Moscone Center North' }, { at: [966.5, 4178], type: T.SHED, name: 'Potrero Trolley Coach Division' }, { at: [181, 10529], type: T.SHED, name: 'Cow Palace', set: { wall: 'DAD2C0', side: 'DAD2C0', trim: 'C4BAA4', roof: 'B4AFA4' } }, { at: [1322.5, 1053], type: T.OFFICE_GLASS },
   { at: [-363, 2717.25], type: T.CONDO_NEW, name: '450 Hayes' }, { at: [-3320.75, 4148], type: T.CLINIC }, { at: [-2336.5, 3318.25], type: T.CLINIC, name: 'The Urban School of San Francisco' },
   { at: [994.75, 752], type: T.CLINIC, name: 'Chinatown–Rose Pak Station' },
 ];

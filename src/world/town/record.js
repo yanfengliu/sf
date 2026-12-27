@@ -8,7 +8,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), inside = (r, x, y) => { 
 // The corners of a house are stored as what remains after a guess: the fourth corner of a rectangle follows from the other three.
 export const foretell = (P, i, k) => i === 0 ? 0 : i < 3 ? P[(i - 1) * 2 + k] : P[(i - 3) * 2 + k] + P[(i - 1) * 2 + k] - P[(i - 2) * 2 + k];
 // The houses come in files of about equal size, public/world/homes/0.bin and so on, each a run of whole cells, so that every helper unpacks only its own (tools/bake/city.mjs).
-export const SECTIONS = 12;
+// South of the county line stand houses of their own files (tools/bake/houses/south.mjs), which the page fetches when one could see them.
+export const SECTIONS = 12, SOUTH = [12, 13];
 // Unfolds one of them in place. from: number of its first house. o: centre; y: foundation, eave, ground; p: corners, all in 1/50 m; k: per wall its kind and the height from which it is seen; rise: at each corner how far the ground as drawn lies above the coarse one, in 5 cm; rc: roof colour and how far the top stands above it; rd: a second tone on the same roof, from bit 4 its share in 1/30, below that how many half stops lighter (8: none, less: darker); wc: the colour of the street front where the aerial shows it (0: it does not), see WALL_L. typed: byte 1 of m is a kind of buildings/types.js (tools/bake/houses/types.mjs), in older files the coarse STYLE; lot: depth of the front yard in 0.4 m, and from bit 4 the mood of the paint.
 // towers: the second item of the file, if it has one: what stands on these houses with an outline of its own (../buildings/towers.js). of: the house; on: which of its towers a tower stands on, 255 for its own roof; top: height over the foot of the house in 1/25 m; walls and roofs as those of houses.
 const plans = (D, n, m, every) => { // the corners and walls of n plans; m: how many corners each has, in every so many'th place

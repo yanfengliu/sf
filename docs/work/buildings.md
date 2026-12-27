@@ -10,7 +10,7 @@ Every house of San Francisco is grown from a few facts (outline, height, year, u
 
 | Step | File |
 |---|---|
-| facts of 166,228 houses → `public/world/homes/*.bin` | `tools/bake/city.mjs`, read by `src/world/town/record.js`; what goes into them: *Order of the bakes* below |
+| facts of 166,388 houses → `public/world/homes/*.bin` | `tools/bake/city.mjs`, read by `src/world/town/record.js`; what goes into them: *Order of the bakes* below |
 | facts of the shops → `public/world/shops.bin` | `tools/bake/shops.mjs`, read by `src/world/buildings/shops.js` |
 | 57 kinds of houses with their proportions, windows, bays, colours | `src/world/buildings/types.js` |
 | what this one of its kind looks like | `style.js` |
@@ -162,12 +162,25 @@ Each through `node tools/heavy.mjs bake --as buildings --gb N -- node --max-old-
 4. `houses/types.mjs` (9 GB, 10 s), `city.mjs`
 5. `houses/tones.mjs` and `houses/wells.mjs` (6 and 5 GB, 60 and 80 s, together)
 6. `houses/first.mjs`, `city.mjs`, `shops.mjs`, `houses/thresholds.mjs`
+7. `houses/late.mjs` (7 GB, 20 s), `city.mjs`, `shops.mjs`: use, homes, address and shops of the 173 buildings that were found late. They come from the city's address points, the open map and, where neither says anything, from a table by hand in the script
+8. South of the county line, only after a change of the open map or of the kinds: `HOMES=.cache/south … city.mjs --south`, `HOMES=.cache/south … houses/roofs.mjs --south --only -8048,10380,5520,10740`, `city.mjs --south`, `shops.mjs` (12 s, 80 s, 12 s, 14 s)
 
 **After every new ground of the whole city** (`sheet-ground.mjs`): `tools/bake/seat.mjs` measures the ground at every corner of every house, then `city.mjs` writes it into the homes files, then the yards. Left out once on 25 December 2026, 5,036 houses hung 0.4 m and more over or in the ground, with shop fronts climbing the walls. `node --max-old-space-size=3500 .cache/fam/seatdiff.mjs 0.4` counts them; right is none.
 
 The first area alone, after a new ground: `buildings.mjs` (9 GB, 25 s), then `types`, `tones`, `first`, `shops`, `thresholds`, two and a half minutes together.
 
 The last log of `city.mjs` should name about 165,800 roofs of the scan, 402 towers and 27,400 light wells.
+
+## South of the county line
+
+In Daly City and Brisbane 6,891 more houses stand, as far as the ground reaches (z 11,745): `public/world/homes/12.bin` and `13.bin`, 0.25 MB together. `tools/bake/houses/south.mjs` says where everything comes from:
+
+- **Outlines and streets:** the open map. The first 300 m past the line belong to the city's own survey, 2,247 of these houses stood already.
+- **Heights and roofs:** the laser scan as far as it reaches (819 houses). Each house beyond borrows the scanned roof of a house of nearly the same plan on a like slope, from the strip along the line or from the city's southern quarters: 5,896 of 5,949. So these roofs are of the right sort and not the true ones.
+- **Age and kind:** from the quarter. Westlake is by the builder of the Sunset, 1949 to 1962; Daly City around Mission Street 1912 to 1948; Crocker, Bayshore and Brisbane in between. No assessor's roll of that county was used.
+- **Shops:** 71 in 52 houses, those the open map knows; other houses on the main streets have fronts without a name.
+
+On the page they are one more lot of blocks (`more()` in `src/world/town/index.js`). It is fetched when the camera is in the southern half of the city or more than 150 m up, never with a first visit, and dissolves into view. The houses count on after those of the city, but `T.n` stays the number of the city's houses: nobody lives there, no door opens and no room is behind the windows.
 
 ## Shops
 
