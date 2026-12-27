@@ -19,7 +19,7 @@ const SIDE = [['fl', 'hl', 'al', 'gl', 'el', 'kl'], ['fr', 'hr', 'ar', 'gr', 'er
 export function draw(me, S, K, t, { hold = ['rest', 'rest'], sat = false, r = [undefined, undefined], still = 1 } = {}) {
   const b = me.b, k = b.H / 1.75, v = n => line(K, n, t, K.round); S.stay = still; S.quiet = still; S.sway = 0; S.balance = 0; S.help = 0; S.work = 0; S.x = (v('x') ?? 0) * k; S.z = (v('z') ?? 0) * k; S.y = sat ? .105 * b.k + (v('y') ?? 0) * k : b.pelvisY - .012 * b.L + (v('y') ?? 0) * k; for (const n of ['pitch', 'yaw', 'roll', 'bend', 'turn', 'side', 'nod', 'shake', 'tilt', 'low']) S[n] = v(n) ?? 0;
   for (let i = 0; i < 2; i++) {
-    const [f, h, a, g, e, q] = SIDE[i], F = v(f), H = v(h); if (F) { S.foot[i].set(F[0] * k, F[1] * k, F[3] ?? 0, (F[2] ?? 0) * k, F[4] ?? 0, F[5] ?? 0); const p = v(q); if (p) S.foot[i].knee(...unit(p)); } if (!H) continue;
+    const [f, h, a, g, e, q] = SIDE[i], F = v(f), H = v(h); if (F) { S.foot[i].set(F[0] * k, F[1] * k, F[3] ?? 0, (F[2] ?? 0) * k, -(F[4] ?? 0) /* in the drawings a raised heel is positive, in solve.js negative */, F[5] ?? 0); const p = v(q); if (p) S.foot[i].knee(...unit(p)); } if (!H) continue;
     const A = S.arm[i], w = A.g = grip(b, i, hold[i], r[i]); A.w = 1; A.close = 1; A.own = .35; A.to(H[0] * k, H[1] * k, H[2] * k); const y = unit(v(a) ?? [0, 1, 0]), z = unit(v(g) ?? [0, 0, 1]); along(w, y[0], y[1], y[2], z[0], z[1], z[2], A.q); const p = v(e) ?? [i ? -.6 : .6, -.7, -.3]; A.pole[0] = p[0]; A.pole[1] = p[1]; A.pole[2] = p[2];
   } return S;
 }
