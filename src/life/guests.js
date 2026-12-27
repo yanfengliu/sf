@@ -4,7 +4,7 @@
 //   .name(p), .sex(p), .age(p), .party(p) → [people], .text(p) → who they are, in a sentence or two
 // Then the drivers who work here with a car of their own, and those who come from the towns around the bay for an errand or an evening, or only drive through (callers.js).
 // A visitor's number is W.nPeople plus the place in the list of the day. The list is the same whichever part of the city is simulated.
-import { F } from './acts.js'; import { AT, roomLoc } from './world.js'; import { TOWN, townOf } from './gates.js'; import { roll, bell, pick } from './rand.js'; import { pace, slowOf } from './pace.js'; import { nameOf, ORIGIN } from './origins.js'; import { dateOf, ofMin } from './calendar.js'; import { hoursOn, always } from './hours.js'; import { KINDS } from './kinds.js'; import { WEIGHT, SHARE } from './sights.js'; import { COME, PASS, AIR, ERRANDS, caller, passer, about } from './callers.js';
+import { F } from './acts.js'; import { AT, roomLoc } from './world.js'; import { TOWN, townOf } from './gates.js'; import { roll, bell, pick } from './rand.js'; import { pace, slowOf } from './pace.js'; import { nameOf, ORIGIN } from './origins.js'; import { dateOf, ofMin } from './calendar.js'; import { hoursOn, always } from './hours.js'; import { KINDS } from './kinds.js'; import { WEIGHT, SHARE, FREE } from './sights.js'; import { COME, PASS, AIR, ERRANDS, caller, passer, about } from './callers.js';
 // Whoever comes from another town for a meal does not come for a chain; whoever comes for the shops goes where there are many, and not for telephones or nails.
 const CHAIN = /McDonald|Burger King|KFC|Popeyes|Subway|Taco Bell|Wendy|Jack in the Box|Carl's|Domino|Little Caesar|Pizza Hut|Starbucks|Krispy|Panda Express|Wingstop|Quiznos|Dunkin|7-Eleven/i, DRAW = { home: 1, books: 1, play: 1, body: 1, sport: 0.6, tools: 0, smoke: 0, tech: 0.1 };
 const M = 60, H = 3600, D = 86400, AIRPORT = AT.AWAY + TOWN.findIndex(t => t.name === 'the airport'), O = Object.fromEntries(ORIGIN.map((o, i) => [o, i]));
@@ -40,7 +40,7 @@ export const AREAS = {
   bike: { w: 5, kids: 0.5, again: 0.5, day: 0.4, eat: 0.3, stops: [] }, // rents bicycles at the Wharf, rides to the bridge and back
   out: { w: 8, kids: 0.9, again: 0.8, day: 0, eat: 0, stops: [] }, // Muir Woods, Sausalito or the wine country
 };
-const AREA = Object.keys(AREAS); export const tune = (weight, share) => { for (const k of AREA) { AREAS[k].w = weight[k] ?? AREAS[k].w; for (const q of AREAS[k].stops) q.share = share[k]?.[q.name] ?? q.share; } }; for (const k of AREA) { AREAS[k].born = AREAS[k].w; for (const q of AREAS[k].stops) q.born = q.share; } /* what was thought at first: tools/life/sights.mjs keeps to it how many sights of a part of town a party looks at */ tune(WEIGHT, SHARE); // the dice as tools/life/sights.mjs has set them
+const AREA = Object.keys(AREAS); export const tune = (weight, share) => { for (const k of AREA) { AREAS[k].w = weight[k] ?? AREAS[k].w; for (const q of AREAS[k].stops) q.share = share[k]?.[q.name] ?? q.share; } }; for (const k of AREA) { AREAS[k].born = AREAS[k].w; for (const q of AREAS[k].stops) q.born = q.share; } /* what was thought at first: tools/life/sights.mjs keeps to it how many sights of a part of town a party looks at */ tune(WEIGHT, SHARE); // the dice as tools/life/sights.mjs has set them: a working day has others than a free one
 // The sights as places, found once for a city.
 function sights(W) {
   if (W.sights) return W.sights; const by = new Map(); for (let i = W.nPlaces - 1; i >= 0; i--) { const n = W.placeName(i); if (n) { const l = by.get(n); if (l) l.push(i); else by.set(n, [i]); } }
@@ -50,7 +50,7 @@ function sights(W) {
 }
 export class Guests {
   constructor(life, day) {
-    this.life = life; const W = this.W = life.W; this.day = day; this.date = dateOf(day); this.base = W.nPeople; this.at = sights(W); this.list = []; this.of = []; this.n = 0; const season = this.date.tourists;
+    this.life = life; const W = this.W = life.W; this.day = day; this.date = dateOf(day); this.base = W.nPeople; { const free = this.date.off || this.date.wd > 4 ? 1 : 0; if (W.dice !== 'by hand' && W.dice !== free) { free ? tune(FREE.WEIGHT, FREE.SHARE) : tune(WEIGHT, SHARE); W.dice = free; W.sights = null; } } this.at = sights(W); this.list = []; this.of = []; this.n = 0; const season = this.date.tourists;
     // Hotel rooms night by night: who left this morning, who stays, who arrives today.
     const taken = Math.min(0.97, VISIT.nights * (0.35 + 0.65 * season) * [0.93, 0.98, 1, 0.99, 1.04, 1.08, 0.97][this.date.wd]); for (const i of this.at.hotels) { const R = Math.min(1023, W.place.prooms[i]); for (let r = 0; r < R; r++) this.#room(i, r, taken); }
     const people = VISIT.dayYear / 365 * season * VISIT.week[this.date.holiday ? 6 : this.date.wd]; for (let k = 0; this.n - this.#hotelGuests < people; k++) this.#tripper(k); const own = life.customs?.today ?? []; for (const c of own) { const { n, trip } = life.customs.crowd(c); if (trip) for (let k = 0, m = this.n + n * 0.8; this.n < m; k++) this.#fan(c, k); } this.around = this.#around(own); this.visitors = this.n; for (const job of ['taxi', 'meals']) for (let k = 0, m = DRIVERS[job] * DRIVERS.week[this.date.wd]; k < m; k++) this.#driver(job, k); this.#names = new Map();

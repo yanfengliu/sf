@@ -75,7 +75,7 @@ export const KINDS = {
   park: K('city', { hours: ['Mo-Su 06:00-22:00'], staff: [], serve: { how: 'free', stay: [15, 75] }, seats: 400, spend: 0, sells: 'none' }),
   playground: K('city', { hours: ['Mo-Su 06:00-22:00'], staff: [], serve: { how: 'free', stay: [35, 90] }, seats: 60, spend: 0, sells: 'none' }),
   dogpark: K('city', { hours: ['Mo-Su 06:00-22:00'], staff: [], serve: { how: 'free', stay: [15, 40] }, seats: 40, spend: 0, sells: 'none' }),
-  court: K('city', { hours: ['Mo-Su 08:00-20:00'], staff: [], serve: { how: 'free', stay: [55, 95] }, seats: 24, spend: 0, sells: 'none' }),
+  court: K('city', { hours: ['Mo-Su 07:00-21:00'], staff: [], serve: { how: 'free', stay: [55, 95] }, seats: 24, spend: 0, sells: 'none' }),
   beach: K('city', { hours: ['24/7'], staff: [], serve: { how: 'free', stay: [20, 100] }, seats: 800, spend: 0, sells: 'none' }),
   sight: K('city', { hours: ['24/7'], staff: [], serve: { how: 'free', stay: [6, 30] }, seats: 500, spend: 0, sells: 'none', pass: 1 }),
   pool: K('city', { must: ['lifeguard'], hours: ['Mo-Fr 06:30-20:00; Sa 09:00-16:30'], staff: [['lifeguard', 3, 3, 20, 15], ['clerk', 1, 1, 20, 10]], serve: { how: 'free', stay: [35, 65] }, seats: 70, spend: 7, sells: 'none' }),

@@ -32,6 +32,8 @@ export const ACTS = {
   // only for the page: how an outing in a park is drawn (words.js, outside)
   grass: A('rest', 'sitting on the grass {at}', 'sat on the grass {at}'), onlook: A('rest', 'looking on {at}', 'looked on {at}'),
   air: A('rest', 'standing outside {at}', 'stood outside {at}'),
+  // games, each on its own kind of ground (games.js); hoops and kick: a few people with a ball
+  tennis: A('sport', 'playing tennis {at}', 'played tennis {at}'), pickle: A('sport', 'playing pickleball {at}', 'played pickleball {at}'), basket: A('sport', 'playing basketball {at}', 'played basketball {at}'), soccer: A('sport', 'playing soccer {at}', 'played soccer {at}'), hoops: A('sport', 'shooting hoops {at}', 'shot hoops {at}'), kick: A('sport', 'kicking a ball about {at}', 'kicked a ball about {at}'), softball: A('sport', 'playing softball {at}', 'played softball {at}'), volley: A('sport', 'playing volleyball {at}', 'played volleyball {at}'), bowls: A('sport', 'playing bowls {at}', 'played bowls {at}'), skate: A('sport', 'skateboarding {at}', 'went skateboarding {at}'), fit: A('sport', 'working out in the open {at}', 'worked out in the open {at}'),
 };
 // A visit over the dinner hour is a dinner.
 export const supper = (t, end) => end - t > 4200 && t < 16.2 * 3600 && end > 14.7 * 3600;

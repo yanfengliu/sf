@@ -1,0 +1,13 @@
+// The courts of the city as the simulation wants them: which game is played at which of its places, and on how many courts side by side. From what the page draws (public/world/play.json, tools/bake/play.mjs).
+//   node tools/life/courts.mjs      writes data/work/life/courts.json: for each place (placeKey in open.mjs) [[number of the game in GAMES (src/life/games.js), courts side by side], ...]. Again when play.json or the places are made anew.
+import fs from 'node:fs'; import path from 'node:path'; import { LIFE, ROOT, open, placeKey } from './open.mjs'; import { SPORT } from '../../src/world/play/courts.js'; import { Playing } from '../../src/world/play/playing.js'; import { GAMES } from '../../src/life/games.js';
+const AS = { [SPORT.TENNIS]: 0, [SPORT.SINGLES]: 0, [SPORT.PICKLEBALL]: 1, [SPORT.BASKETBALL]: 2, [SPORT.HALF]: 2, [SPORT.SOCCER]: 3 };
+function courts(W) {
+  const J = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/world/play.json'), 'utf8')), P = new Playing(J), at = new Map(), spots = []; for (let i = 0; i < W.nPlaces; i++) { const k = W.kind(i), rank = k === 'court' ? 0 : k === 'park' ? 12 : k === 'playground' ? 20 : -1; if (rank >= 0) { const [x, z] = W.xz(i); spots.push([x, z, i, rank]); } }
+  for (const g of P.games) { const s = AS[g.sport]; if (s === undefined) continue; let best = -1, low = 1e9; for (const [x, z, i, rank] of spots) { const d = Math.hypot(x - g.x, z - g.z) + rank; if (d < low) { low = d; best = i; } } if (best < 0 || !P.courts(...W.xz(best))?.includes(g)) continue; const k = best * 16 + s; at.set(k, (at.get(k) ?? 0) + 1); }
+  // Ball fields, sand for volleyball, bowling greens, skateparks (three groups side by side), corners with bars to work out on.
+  const KIND = { ball: 4, volley: 5, bowls: 6, bocce: 6, petanque: 6, skate: 7, bike: 7, fit: 8 }; for (const [kind, x, z] of J.spots ?? []) { const s = KIND[kind]; if (s === undefined) continue; let best = -1, low = s === 4 ? 75 : 60; for (const [px, pz, i, rank] of spots) { const d = Math.hypot(px - x, pz - z) + rank; if (d < low) { low = d; best = i; } } if (best >= 0) { const k = best * 16 + s; at.set(k, Math.min(3, (at.get(k) ?? 0) + (s === 7 ? 3 : 1))); } }
+  return [...at].map(([k, n]) => ({ sport: k & 15, place: k >> 4, n })).sort((a, b) => a.place - b.place || a.sport - b.sport);
+}
+const { W } = await open(1), out = {}, sum = GAMES.map(() => 0), at = GAMES.map(() => 0); for (const { sport, place, n } of courts(W)) { (out[placeKey(W, place)] ??= []).push([sport, n]); sum[sport] += n; at[sport]++; }
+fs.writeFileSync(path.join(LIFE, 'courts.json'), JSON.stringify(out)); console.log(`grounds at ${Object.keys(out).length} places: ${GAMES.map((g, s) => `${g} ${sum[s]} at ${at[s]}`).join(', ')}`);

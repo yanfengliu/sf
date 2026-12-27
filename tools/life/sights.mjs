@@ -1,10 +1,11 @@
-// Sets the dice of the visitors so that their plans for an ordinary weekday meet the numbers of visits in sights.json: how often each part of town (WEIGHT) and each sight there (SHARE) is chosen → src/life/sights.js
+// Sets the dice of the visitors so that their plans meet the numbers of visits in sights.json, on an ordinary weekday (--day 179) and on a Saturday (--day 190), one after the other: how often each part of town (WEIGHT) and each sight there (SHARE) is chosen → src/life/sights.js
 //   node tools/life/sights.mjs [--day 179] [--rounds 9] [--part 5] [--write]     part: only every fifth party is planned while the dice are being set; --hours "Sutro Baths": how many are there at once, hour by hour; without --write nothing is written: the dice belong to every day already computed, and all of its files have to be made anew after a change
 //   node tools/life/sights.mjs --rounds 0 --part 1                      prints what the plans give with the dice as they are
 import fs from 'node:fs'; import path from 'node:path'; import { ROOT, args, memory, open } from './open.mjs'; import { AREAS, Guests, tune } from '../../src/life/guests.js'; import { AT } from '../../src/life/world.js'; import { ACT } from '../../src/life/acts.js'; import { week } from '../../src/life/hours.js';
-const day = +(args.day ?? 179), rounds = +(args.rounds ?? 9), part = +(args.part ?? 5), T0 = performance.now(), log = s => console.log(((performance.now() - T0) / 1000).toFixed(1).padStart(6) + ' s ', s), GOAL = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/life/sights.json'), 'utf8')), OUT = path.join(ROOT, 'src/life/sights.js');
-const EXACT = /^published$/, exact = (k, s) => EXACT.test(GOAL[k][s][1]); // tickets are counted: these numbers hold as they are
-const life = await open(1), W = life.W, clamp = (v, a, b) => Math.min(b, Math.max(a, v)); let G = null;
+const day = +(args.day ?? 179), rounds = +(args.rounds ?? 9), part = +(args.part ?? 5), T0 = performance.now(), log = s => console.log(((performance.now() - T0) / 1000).toFixed(1).padStart(6) + ' s ', s), GOAL = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/life/sights.json'), 'utf8')), OUT = path.join(ROOT, 'src/life/sights.js'), KEPT = await import('../../src/life/sights.js');
+const EXACT = /^(published$|as it is)/, exact = (k, s) => EXACT.test(GOAL[k][s][1]); // tickets are counted: these numbers hold as they are
+const life = await open(1), W = life.W, free = life.K.date(day).off || life.K.date(day).wd > 4; W.dice = 'by hand'; for (const [k, l] of Object.entries(GOAL)) if (k !== 'about') for (const s in l) if (free && l[s][2] !== undefined) l[s][0] = l[s][2]; if (!rounds) free ? tune(KEPT.FREE.WEIGHT, KEPT.FREE.SHARE) : tune(KEPT.WEIGHT, KEPT.SHARE);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)); let G = null;
 // Shut on this day: the few who come all the same to look at it from outside say nothing about the other days.
 const shut = (k, s) => { const l = G.at.areas[k]?.stops.find(q => q.name === s)?.loc; return l >= 0 && l < W.nPlaces && !week(W.hours(l))[life.K.date(day).wd]?.length; };
 // Everybody's plans: visits per area and sight, and what the time goes to.
@@ -23,10 +24,13 @@ let much = 1, step = 1; /* how many sights a party looks at in a part of town, a
     if (k === 'about') continue; const have = Object.entries(l).filter(([s]) => r.n[k + '|' + s] > 0 && !shut(k, s)); /* what is closed today keeps its dice */ if (!have.length) continue; const goal = (s, v) => exact(k, s) ? v : v * level, want = have.reduce((q, [s, [v]]) => q + goal(s, v), 0), f = Math.exp(have.reduce((q, [s, [v]]) => q + goal(s, v) * Math.log(goal(s, v) / r.n[k + '|' + s]), 0) / want); // a part of town that is too rarely seen is chosen more often; what its sights are off by besides, their own dice take up: one that cannot get more (closed early, too far for most) does not pull at the others
     for (const [s, [v]] of have) share[k][s] = clamp(share[k][s] * clamp((goal(s, v) / r.n[k + '|' + s] / f) ** pull, 0.5, 2) * step, 0.002, 1); weight[k] = clamp(weight[k] * clamp(f, 0.5, 2) ** pull, born[k] / 30, born[k] * 30); }
 }
-if (rounds && !args.write) log('nothing written: add --write'); else if (rounds) { const num = (v, d) => +v.toFixed(d); fs.writeFileSync(OUT, `// How often visitors go to each part of town and look at each sight there, as dice. Written by tools/life/sights.mjs from the numbers of visits in tools/life/sights.json; what is not named here keeps the value in guests.js.
-export const WEIGHT = ${JSON.stringify(Object.fromEntries(Object.entries(weight).map(([k, v]) => [k, num(v, 2)])))};
-export const SHARE = {
-${Object.entries(share).filter(([, l]) => Object.keys(l).length).map(([k, l]) => `  ${k}: ${JSON.stringify(Object.fromEntries(Object.entries(l).map(([s, v]) => [s, num(v, 3)])))}`).join(',\n')}
+if (rounds && !args.write) log('nothing written: add --write'); else if (rounds) { const num = (v, d) => +v.toFixed(d); const text = (w, l, by) => [`{ ${Object.entries(w).map(([k, v]) => `${k}: ${num(v, 2)}`).join(', ')} }`, `{\n${Object.entries(l).filter(([, q]) => Object.keys(q).length).map(([k, q]) => `${by}  ${k}: ${JSON.stringify(Object.fromEntries(Object.entries(q).map(([s, v]) => [s, num(v, 3)])))}`).join(',\n')}\n${by}}`], mine = [weight, share], [w0, s0] = text(...free ? [KEPT.WEIGHT, KEPT.SHARE] : mine, ''), [w1, s1] = text(...free ? mine : [KEPT.FREE.WEIGHT, KEPT.FREE.SHARE], '  ');
+  fs.writeFileSync(OUT, `// How often visitors go to each part of town and look at each sight there, as dice: on working days, and (FREE) on Saturdays, Sundays and holidays. Written by tools/life/sights.mjs from the numbers of visits in tools/life/sights.json; what is not named here keeps the value in guests.js.
+export const WEIGHT = ${w0};
+export const SHARE = ${s0};
+export const FREE = {
+  WEIGHT: ${w1},
+  SHARE: ${s1},
 };
 `); log('written: src/life/sights.js'); }
 tune(weight, share); W.sights = null; const r = plans(rounds ? 2 : part); table(r, true); if (args.hours) for (const k in r.once) if (k.endsWith('|' + args.hours)) console.log(k + ', at once: ' + Array.from({ length: 19 }, (_, i) => `${i + 5} h ${Math.round(r.once[k][(i + 1) * 6 + 2] * r.step)}`).join(', ')); console.log('visits to sights a person and day: ' + (Object.values(r.n).reduce((a, b) => a + b, 0) / r.people).toFixed(2)); console.log('minutes a person: ' + Object.entries(r.spent).sort((a, b) => b[1] - a[1]).slice(0, 26).map(([k, v]) => `${k} ${(v / r.sample).toFixed(0)} (${(r.count[k] / r.sample).toFixed(2)})`).join(', ')); log(memory());

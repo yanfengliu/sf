@@ -18,3 +18,4 @@ export const SHARE = {
   peaks: {"Christmas Tree Point":0.264},
   soma: {"San Francisco Museum of Modern Art":0.073,"Yerba Buena Gardens":0.157}
 };
+export const FREE = { WEIGHT, SHARE };
