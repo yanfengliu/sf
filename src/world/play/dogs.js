@@ -123,6 +123,6 @@ export class Pack {
     D.end(); this.lines.end(); if (m) this.mat.main.uniforms.tAt.value.needsUpdate = true; this.n = n;
   }
   main() { } shadow() { } movers() { } // dogs and leashes stand in the picture themselves
-  at(x, z, r = 0.8) { let best = null, low = r; for (const d of this.dogs.values()) { const e = hypot(d.x - x, d.z - z); if (e < low) { low = e; best = d; } } return best && { slot: best.slot, kind: best.K.name, whose: best.whose }; }
+  at(x, z, r = 0.8, y = NaN) { let best = null, low = r; for (const d of this.dogs.values()) { const e = hypot(d.x - x, d.z - z); if (e < low && !(abs(d.y + 0.4 - y) > 0.9)) { low = e; best = d; } } return best && { slot: best.slot, kind: best.K.name, whose: best.whose }; }
 }
 const HAND = [0, 0, 0], NECK = [0, 0, 0], ONCE = [0, 0, 0];
