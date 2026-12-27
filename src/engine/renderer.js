@@ -37,7 +37,7 @@ export class Engine {
     r.extensions.has('WEBGL_multi_draw'); // asking switches it on, and that must happen before the first shader is built: a shader built without it cannot tell the parts of a grouped draw apart
     r.capabilities.getMaxAnisotropy(); // the answer is kept; asked later, it would wait for everything the card has been given by then
     r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.sortObjects = false; r.info.autoReset = false;
-    this.camera = new THREE.PerspectiveCamera(50, 1, 0.12, 90000); this.opaque = new THREE.Scene(); this.casters = new THREE.Scene(); this.forward = new THREE.Scene(); this.water = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(50, 1, 0.12, 600000); this.opaque = new THREE.Scene(); this.casters = new THREE.Scene(); this.forward = new THREE.Scene(); this.water = new THREE.Scene();
     { const add = this.forward.add; this.forward.add = (...list) => { for (const o of list) o.traverse(({ material: m }) => { if (m?.isRawShaderMaterial && m.fragmentShader.includes('FOGGY')) (m.defines ??= {}).FOGGY = ''; }); return add.apply(this.forward, list); }; } /* what is drawn after the fog bank fades in it by itself */ this.scenes = [this.opaque, this.casters, this.forward, this.water]; for (const s of this.scenes) s.matrixWorldAutoUpdate = false; // what moves writes its own matrixWorld; everything else is placed once, see settle()
     this.sky = new Sky(r); this.shadows = new Shadows(r, shadowSize, (this.afar = new Afar(this)).u); this.frameNo = 0; this.scale = 1; this.jitter = true; this.first = true; this.debug = 0;
     const v = this.view = { tDepth: { value: null }, uProj: { value: new THREE.Vector4() }, uDz: { value: new THREE.Vector2() }, uCamRot: { value: new THREE.Matrix3() }, uCam: frame.uCam, uRes: { value: new THREE.Vector2() }, uFrame: { value: 0 } };
@@ -150,7 +150,7 @@ export class Engine {
         float d = textureLod(tDepth, vUv, 0.0).r; vec3 ray = rayAt(vUv); float rl = length(ray); vec3 dir = ray / rl;
       #if PART == 0
         if (d > 0.0) discard; if (uDebug > 8.5) { o = vec4(dir.y < -0.02 ? 1.0 : 0.0, 0.0, 0.0, 1.0); return; } // view 9: red where one looks down and sees nothing, a hole in the ground
-        vec3 c = skyRadiance(vec3(dir.x, max(dir.y, -0.004), dir.z)); c = clouds(c, dir); float sd = dot(dir, uSun); c += aureole(dir); if (dot(uSun, uSunDir) > 0.999) c += uSunCol * 900.0 * smoothstep(0.999985, 0.9999915, sd) * smoothstep(-0.01, 0.0, dir.y); if (dot(dir, uMoon.xyz) > 0.99997) c += moon(dir); o = vec4(c, 0.0); }
+        vec3 up = skyward(dir, uCam.y - 0.95), c = clouds(skyRadiance(up), up); float sd = dot(dir, uSun); c += aureole(dir); if (dot(uSun, uSunDir) > 0.999) c += mix(vec3(dot(uSunCol, vec3(0.2126, 0.7152, 0.0722))), uSunCol, 0.3) /* so bright that film and eye see it nearly white; its full colour would come out lime green */ * 900.0 * smoothstep(0.999985, 0.9999915, sd) * smoothstep(0.0, 0.004, dir.y + horizonDip(uCam.y - 0.95)); if (dot(dir, uMoon.xyz) > 0.99997) c += moon(dir); o = vec4(c, 0.0); }
       #else
         if (d <= 0.0) discard; uvec4 Q = gAt(vUv); int flag = int(Q.x >> 24);
       #if PART == 1
@@ -163,7 +163,7 @@ export class Engine {
         float Z = linZ(d); vec3 wp = uCam + ray * Z; vec4 A = gA(Q), B = gB(Q), C = gC(Q); vec3 alb = A.rgb * A.rgb, N = octDec(B.xy), V = -dir, L = uSun; float rough = clamp(B.z, 0.03, 1.0), metal = B.w, aux = C.z;
         if (uDebug > 8.5) { o = vec4(flag == 5 && wp.x > -200.0 && wp.x < 340.0 && wp.z > -330.0 && wp.z < 190.0 ? 1.0 : 0.0, 0.2, 0.2, 1.0); return; }
       #if PART == 1
-        float n0 = ign(gl_FragCoord.xy, uFrame), far = Z * rl, lit = L.y > -0.01 ? sunShadow(wp + vec3(0.0, 0.35, 0.0) /* the last film of water on a beach lies partly below the facets of the sand */, vec3(0.0, 1.0, 0.0), L, n0) * fogSun(wp, L, far) : 0.0; vec3 w = seaLight(wp, V, N, B.z * 0.5, aux, alb, lit, Z, n0, B.w), i0, t0; aerial(uCam, dir, far, i0, t0); w = w * t0 + i0; if (uDebug > 0.5) w = uDebug < 1.5 ? alb * 8.0 : uDebug < 2.5 ? N * 0.5 + 0.5 : uDebug < 4.5 ? vec3(lit) : uDebug < 5.5 ? vec3(B.z) : vec3(aux); o = vec4(max(w, vec3(0.0)), 0.0);
+        float n0 = ign(gl_FragCoord.xy, uFrame), far = Z * rl, lit = L.y > -0.01 ? sunShadow(wp + vec3(0.0, 0.35, 0.0) /* the last film of water on a beach lies partly below the facets of the sand */, vec3(0.0, 1.0, 0.0), L, n0) * fogSun(wp, L, far) : 0.0; vec3 w = seaLight(wp, V, N, B.z * 0.5, aux, alb, lit, Z, n0, B.w), i0, t0; aerial(uCam, dir, min(far, 80000.0) /* the haze of longer ways would turn violet and draw a line along the horizon */, i0, t0); w = w * t0 + i0; if (uDebug > 0.5) w = uDebug < 1.5 ? alb * 8.0 : uDebug < 2.5 ? N * 0.5 + 0.5 : uDebug < 4.5 ? vec3(lit) : uDebug < 5.5 ? vec3(B.z) : vec3(aux); o = vec4(max(w, vec3(0.0)), 0.0);
       }
       #else
         float ns = ign(gl_FragCoord.xy, uFrame), dist = Z * rl, ao = aoAt(Z), cav = C.w; bool room = flag == 10; if (room) { aux *= mix(1.0, ao, 0.85); flag = 0; } float many = leaf ? metal : 0.0; if (leaf) { metal = 0.0; float gr = lum(alb); alb = max(mix(vec3(gr), alb, uLeaf.x), vec3(0.0)) * vec3(uLeaf.y, uLeaf.z, uLeaf.w); alb = max(alb - uCrown.x, alb * 0.3); } // the body of a leaf is deep green; the grey that dilutes it is sky on its waxy surface, added below

@@ -24,6 +24,9 @@ export const SKY_SAMPLE = SKYUV + /* glsl */`
 uniform sampler2D tSky; uniform vec3 uSun, uSunCol; uniform float uSunE;
 // Film and camera sensors record a deeper blue than the bare spectrum gives; away from the hazy horizon the visible sky gets that extra depth.
 vec3 skyRadiance(vec3 d) { vec3 c = textureLod(tSky, skyUV(d, uSun), 0.0).rgb * uSunE; float k = smoothstep(0.0, 0.32, d.y); return max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + 0.36 * k) * mix(vec3(1.0), vec3(1.04, 0.95, 1.07), k), 0.0); }
+// How far below the level line sea and sky meet for an eye that is so high: the sea sinks by r r / 14600 km beyond eight kilometres (src/world/water.js). The sky was made for an eye at the shore, so its horizon is let down to that line.
+float horizonDip(float high) { return 2.0 * (sqrt(6.4e7 + 1.46e7 * max(high, 0.0)) - 8000.0) / 1.46e7; }
+vec3 skyward(vec3 d, float high) { float dip = horizonDip(high), y = d.y + dip; return vec3(d.x, max(y - dip * smoothstep(0.0, 0.35, y), 0.0021), d.z); }
 vec3 aureole(vec3 d) { float a = degrees(acos(clamp(dot(d, uSun), -1.0, 1.0))); return uSunCol * vec3(0.96, 1.0, 1.06) * (9.0 * exp(-a / 0.55) + 0.9 * exp(-a / 2.2) + 0.10 * exp(-a / 7.0)) * smoothstep(-0.02, 0.01, d.y); } // scattered forward by haze and by the lens
 `;
 // Closed-form aerial perspective for low altitudes: exponential media integrated along the segment, sunlight constant.
