@@ -22,7 +22,7 @@ Six steps down to the same flower bed on Lombard Street. In the page it is one t
 
 ![The rows of the Sunset District, Golden Gate Park and downtown behind them](docs/pictures/sunset.jpg)
 
-The Sunset, with Golden Gate Park and downtown eleven kilometres away. In the whole city stand 166,000 buildings, 613,000 trees of 30 kinds, 394,000 bushes, 300,000 parked cars and 146,000 lamps, signs, hydrants and other street things. All of it is 455 MB; a first visit loads 70.
+The Sunset, with Golden Gate Park and downtown eleven kilometres away. In the whole city stand 166,000 buildings, 613,000 trees of 30 kinds, 394,000 bushes, 300,000 parked cars and 153,000 lamps, signs, hydrants, bicycles and other street things. All of it is 457 MB; a first visit loads 70.
 
 | ![The seven Painted Ladies on Alamo Square with downtown behind them](docs/pictures/ladies.jpg) | ![Shingles, brackets and spindles on two of their gables](docs/pictures/facade.jpg) |
 | --- | --- |
@@ -70,7 +70,7 @@ What is missing, guessed or unchecked stands in [docs/work/still-weak.md](docs/w
 
 Node 24. `npm install`, then `npm run dev` for the page while you work on it. `node tools/live.mjs publish` tests, builds and swaps the copy on port 5210.
 
-The data are not in git: `data/` holds what was downloaded (about 40 GB), `public/world/` what the bakes make of it (about 455 MB, of which a first visit loads 70). [docs/work/data.md](docs/work/data.md) names every source with its licence and the script that fetches it. The bakes are in `tools/bake/`.
+The data are not in git: `data/` holds what was downloaded (about 40 GB), `public/world/` what the bakes make of it (about 457 MB, of which a first visit loads 70). [docs/work/data.md](docs/work/data.md) names every source with its licence and the script that fetches it. The bakes are in `tools/bake/`.
 
 | Where | What |
 | --- | --- |
