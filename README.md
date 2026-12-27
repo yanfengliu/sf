@@ -38,6 +38,12 @@ The Sunset, with Golden Gate Park and downtown eleven kilometres away. In the wh
 | ![The Ferry Building after sunset, seen across the water](docs/pictures/ferry-dusk.jpg) | ![Children on the swings in Dolores Park](docs/pictures/playground.jpg) |
 | The Ferry Building after sunset | Children on the swings in Dolores Park. A click tells who they are and where they live |
 
+## Inside
+
+![A living room: bookshelf, two green armchairs, fruit on the table, trees outside the window, the dining room behind an open door](docs/pictures/room.jpg)
+
+Behind the windows are rooms. "Go inside" on the card of a house takes you in, "Go outside" takes you out again. They are furnished by rule, from the age, the width and the use of the building; none of them copies somebody's real home.
+
 ## Look at it
 
 ```
