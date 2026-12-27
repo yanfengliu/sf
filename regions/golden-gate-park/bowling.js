@@ -12,9 +12,9 @@ const { PI, hypot, atan2, round } = Math, RAD = PI / 180, GREEN = 0x234a33, IRON
 const frame = g => stand(g.at[0], g.at[1], -g.turn * RAD), [NORTH, SOUTH, EAST] = GREENS;
 
 // Boards along the ditch, a lighter cap on them.
-function boards(G, g, near) {
+function boards(G, g) {
   const a = g.l / 2 + DITCH.wide - 0.02, b = g.w / 2 + DITCH.wide - 0.02, t = DITCH.board, y0 = g.y - DITCH.deep - 0.15, y1 = g.y + DITCH.over; G.use(PLINTH, { sty: STY.spWood, rough: 0.8 });
-  G.box(-a - t, y0, -b - t, a + t, y1, -b, 'b'); G.box(-a - t, y0, b, a + t, y1, b + t, 'b'); G.box(-a - t, y0, -b, -a, y1, b, 'bfk'); G.box(a, y0, -b, a + t, y1, b, 'bfk'); if (!near) return;
+  G.box(-a - t, y0, -b - t, a + t, y1, -b, 'b'); G.box(-a - t, y0, b, a + t, y1, b + t, 'b'); G.box(-a - t, y0, -b, -a, y1, b, 'bfk'); G.box(a, y0, -b, a + t, y1, b, 'bfk');
   G.use(0x50301f, { sty: STY.spWood, rough: 0.75 }); const c = 0.03; G.box(-a - t - c, y1, -b - t - c, a + t + c, y1 + 0.03, -b + c, ''); G.box(-a - t - c, y1, b - c, a + t + c, y1 + 0.03, b + t + c, ''); G.box(-a - t - c, y1, -b + c, -a + c, y1 + 0.03, b - c, 'fk'); G.box(a - c, y1, -b + c, a + t + c, y1 + 0.03, b - c, 'fk');
 }
 // The bench that runs the whole length of the path: slats on solid supports. It looks to +z.
@@ -55,7 +55,7 @@ function club(G, near) {
 
 export default (ctx, near) => {
   const G = ctx.geo(), H = ctx.geo(), W = ctx.thin(), T = layers(ctx, near), at = (F, y, P) => P.map(([u, v, h]) => { const [x, z] = F.w(u, v); return [x, h ?? y, z]; });
-  for (const g of GREENS) { frame(g)(G); boards(G, g, near); }
+  for (const g of GREENS) { frame(g)(G); boards(G, g); }
   const S = frame(SOUTH), N = frame(NORTH), E = frame(EAST), y = WALK.y; S(G); long(G, WALK.u0 + 0.4, WALK.u1 - 0.9, WALK.v0 + 0.42, y, true);
   // single benches: beside the railing of the south green, round the others; the last number turns them (0 looks to +z of the green)
   const seat = (F, u, v, h, t, l = 2.4) => { F(G, u, 0, v, t); bench(G, 0, 0, h, l, { wood: GREEN, iron: IRON, supports: 2 }); };

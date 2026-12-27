@@ -43,10 +43,11 @@ export const DOGS = { big: [[-6984, 3382.6], [-6978.6, 3400], [-6976.8, 3421], [
   y: [(x, z) => r2(34.94 - (x + 7022) * 0.0256 - (z - 3412) * 0.0099), (x, z) => r2(35.08 - (x + 7037) * 0.0285 - (z - 3451) * 0.0303)] };
 
 // ---- petanque: six pistes of 4 by 15 m on pale grit
-export const PETANQUE = { at: [-6922, 3413], turn: -20, l: 27, w: 15.4, pistes: 6, y: 34.51 }; PETANQUE.f = axes(...PETANQUE.at, PETANQUE.turn);
+export const PETANQUE = { at: [-6922.4, 3414], turn: 20, l: 27, w: 13, pistes: 4, y: 34.51 }; PETANQUE.f = axes(...PETANQUE.at, PETANQUE.turn);
 
 // ---- fences of wire, in the form of tools/bake/yards/known.mjs: the front of both stands at Big Rec, the two yards for dogs. Posts and rails stand already (ball-fields.js, games.js).
 const front = q => { const L = q.stand.inner; return L.slice(1).map((b, i) => ({ line: [L[i], b], high: r2(q.fence - q.y - 0.75), foot: r2(q.y + 0.75), gate: [0, 0] })); };
 export const FENCES = { bigRec: FIELDS.flatMap(front), dogs: [{ ring: DOGS.big, high: DOGS.high, gate: DOGS.gates[0] }, { ring: DOGS.small, high: DOGS.high, gate: DOGS.gates[1] }] };
 // Trees of the city's list that stand on turf, track or court by mistake: [x, z, radius].
-export const BARE = [[-3461.8, 3639.5, 17.5], [-3525.9, 3645.2, 17], [-3540.1, 3684.4, 17], ...[-62, -31, 0, 31, 62].map(u => [...KEZAR.f(u, 0), 34]), ...[-21, -7, 7, 21].map(u => [...SHOES.f(u, 0), 7.2]), [-7714, 3512, 20], [-7684, 3504, 17], [-7662, 3532, 9], [-7000, 3405, 17], [-7035, 3418, 14]];
+export const BARE = [[-3461.8, 3639.5, 17.5], [-3525.9, 3645.2, 17], [-3540.1, 3684.4, 17], ...[-62, -31, 0, 31, 62].map(u => [...KEZAR.f(u, 0), 34]), ...[-21, -7, 7, 21].map(u => [...SHOES.f(u, 0), 7.2]), [-7714, 3512, 20], [-7684, 3504, 17], [-7662, 3532, 9], [-7000, 3405, 17], [-7035, 3418, 14],
+  ...FIELDS.flatMap(q => q.stand.inner.slice(1).flatMap((b, i) => { const a = q.stand.inner[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5)); return Array.from({ length: n + 1 }, (_, j) => [r2(a[0] + (b[0] - a[0]) * j / n), r2(a[1] + (b[1] - a[1]) * j / n), 6.2]); }))]; // the last ones: the survey took the tall fences of the ball fields for trees
