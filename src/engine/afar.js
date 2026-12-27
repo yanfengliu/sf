@@ -8,12 +8,14 @@ import { stretch } from './batch.js';
 // and how high the surroundings are on average. Both stay valid until the sun moves, so a frame pays for one or two lookups.
 export const AFAR = /* glsl */`
 uniform sampler2D tFar0, tFar1; uniform vec4 uFar0, uFar1; uniform float uFarOn; // west, north, size, texel: 4 to 5 km around Russian Hill, then the whole city
+// Sea and far land sink with the curve of the earth from eight kilometres on (src/world/water.js, bay.js), the measured heights do not: whatever lies below the sea is asked for at its level.
+vec3 afloat(vec3 p) { return vec3(p.x, max(p.y, 0.95), p.z); }
 bool farAt(vec3 p, vec2 n, out vec2 s, out float tx) {
   tx = uFar0.w; vec2 q = (p.xz + n * tx * 1.4 - uFar0.xy) / uFar0.z; vec2 e = min(q, 1.0 - q); if (min(e.x, e.y) > 0.004) { s = textureLod(tFar0, vec2(q.x, 1.0 - q.y), 0.0).rg; return true; }
   tx = uFar1.w; q = (p.xz + n * tx * 0.8 - uFar1.xy) / uFar1.z; e = min(q, 1.0 - q); if (min(e.x, e.y) > 0.004) { s = textureLod(tFar1, vec2(q.x, 1.0 - q.y), 0.0).rg; return true; } return false; }
-float farSun(vec3 p, vec3 N, vec3 L) { vec2 s; float tx; if (uFarOn < 0.5 || !farAt(p, N.xz, s, tx)) return 1.0; float leaf = step(0.9995, dot(N, L)); return smoothstep(-0.15 - 0.62 * tx, 0.05, p.y + leaf * (1.0 + tx) - s.x); }
+float farSun(vec3 p, vec3 N, vec3 L) { vec2 s; float tx; if (uFarOn < 0.5 || !farAt(p, N.xz, s, tx)) return 1.0; p = afloat(p); float leaf = step(0.9995, dot(N, L)); return smoothstep(-0.15 - 0.62 * tx, 0.05, p.y + leaf * (1.0 + tx) - s.x); }
 // Share of the sky a surface sees between the houses around it: a street is about as deep as they are high on average.
-float farSky(vec3 p, vec3 N) { vec2 s; float tx; if (uFarOn < 0.5 || !farAt(p, N.xz * 2.0, s, tx)) return 1.0; float m = max(s.y - p.y, 0.0) / 4.6; return inversesqrt(1.0 + m * m); }
+float farSky(vec3 p, vec3 N) { vec2 s; float tx; if (uFarOn < 0.5 || !farAt(p, N.xz * 2.0, s, tx)) return 1.0; p = afloat(p); float m = max(s.y - p.y, 0.0) / 4.6; return inversesqrt(1.0 + m * m); }
 `;
 const LEVELS = [{ box: [-2560, -2560, 5120], px: 4096, reach: 10 }, { box: [-9600, -3600, 15360], px: 3072, reach: 10 }];
 

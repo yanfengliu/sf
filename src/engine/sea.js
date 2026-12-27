@@ -16,7 +16,7 @@ vec4 mirrored(vec3 wp, vec3 R, float Z, float ns, float lake) {
     t0 = t; t *= k; }
   return vec4(0.0); }
 // What the picture does not show: trees and houses round a lake, from the heights of everything as seen from above (afar.js). How much of the sky they hide in this direction.
-float bank(vec3 wp, vec3 R, float ns) { float b = 0.0, d = 11.0 * (1.0 + 0.6 * ns); for (int i = 0; i < 6; i++) { vec2 s; float tx; vec3 p = wp + R * d; if (farAt(p, vec2(0.0), s, tx)) b = max(b, smoothstep(-0.8, 2.2 + 0.02 * d, s.y - p.y)); d *= 1.85; } return b; }
+float bank(vec3 wp, vec3 R, float ns) { float b = 0.0, d = 11.0 * (1.0 + 0.6 * ns); for (int i = 0; i < 6; i++) { vec2 s; float tx; vec3 p = afloat(wp) + R * d; if (farAt(p, vec2(0.0), s, tx)) b = max(b, smoothstep(-0.8, 2.2 + 0.02 * d, s.y - p.y)); d *= 1.85; } return b; }
 // By night, instead: all the light that stands above this spot in the last picture (columns.js), added up along the line on which it would be mirrored, step by step from the water's edge upwards, each step weighted by how many faces have the tilt that would show it.
 // m: mean slope, vh: level direction towards the eye, vc: across it, s: spread of the slopes. rgb: light, a: the part of all mirrored light that has something solid in its way.
 float part(float x) { float y = abs(x) * 0.70711; return 0.5 + 0.5 * sign(x) * sqrt(1.0 - exp(-y * y * (1.27324 + 0.147 * y * y) / (1.0 + 0.147 * y * y))); }
