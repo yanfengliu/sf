@@ -48,13 +48,22 @@ function railing(T, e) {
   if (e.shape === 'arc') for (const [d, y] of [[-1.55, 0.2], [-0.75, 0.42]]) { const O = closed(e, d, n), I = closed(e, 0.05, n); G.use(0x827f78, { sty: STY.concrete, rough: 0.88 }); for (let i = 0; i < n; i++) { const [p, q] = [O[i], O[i + 1]], [r, s] = [I[i], I[i + 1]], Y = w => street(e, ...w) + y; G.quad(r[0], Y(r), r[1], s[0], Y(s), s[1], q[0], Y(q), q[1], p[0], Y(p), p[1]); G.quad(p[0], Y(p) - y - 0.2, p[1], p[0], Y(p), p[1], q[0], Y(q), q[1], q[0], Y(q) - y - 0.2, q[1]); } for (const [p, r, f] of [[O[0], I[0], 1], [O[n], I[n], 0]]) { const Y = w => street(e, ...w) + y, k = f ? [p, r] : [r, p]; G.quad(k[1][0], Y(k[1]) - y - 0.2, k[1][1], k[1][0], Y(k[1]), k[1][1], k[0][0], Y(k[0]), k[0][1], k[0][0], Y(k[0]) - y - 0.2, k[0][1]); } }
 }
 
+// Two lamps at the far corners of the railing: blue posts with a hanging bell at 16th Street, grey ones with a flat box at 24th Street.
+function lamps({ ctx, G, near }, e) {
+  const blue = e.rail === 'panels'; for (const s of [-1, 1]) {
+    const v = s < 0 ? e.left - 0.45 : e.right + 0.45, u = e.shape === 'circle' ? 8.6 : e.side - 1.2, w = e.shape === 'circle' ? s * (e.r - 0.6) : v, y = street(e, u, w), h = blue ? 4.5 : 4.1; G.use(blue ? BLUE : 0x5d5c58, { sty: STY.metal, rough: 0.5 }); G.cyl(u, w, 0.055, y - 0.2, y + h, near ? 8 : 5, false); G.cyl(u, w, 0.11, y - 0.2, y + 0.35, near ? 8 : 5, true);
+    if (blue) { G.beam(u, y + h - 0.12, w, u, y + h - 0.12, w - s * 0.62, 0.05, 0.05); G.lathe(u, w - s * 0.62, [[0.05, y + h - 0.14], [0.09, y + h - 0.24], [0.25, y + h - 0.46]], near ? 10 : 6); } else G.box(u - 0.2, y + h - 0.02, w - 0.3, u + 0.2, y + h + 0.16, w + 0.3, 'b');
+    const z = blue ? w - s * 0.62 : w, b = blue ? y + h - 0.44 : y + h - 0.03, q = blue ? 0.16 : 0.18; G.use(0xfff0d2, { sty: STY.smooth, ex: 190 }); G.quad(u - q, b, z - q, u + q, b, z - q, u + q, b, z + q, u - q, b, z + q); ctx.glow(at(e, u, z, b - 0.15), { cd: 520, tone: 3, reach: 15 });
+  }
+}
+
 export const plaza = id => (ctx, near) => {
   const all = near ? null : ctx.geo(), L = ctx.thin();
   for (const o of PLAZAS[id]) {
     const e = { ...o, station: id, moving: true, half: 4 }, G = all ?? ctx.geo(), F = near ? ctx.geo() : null, n = L.n; e.steps = treads(e); const T = { ctx, near, G, F, L }; for (const g of [G, F]) g?.at(e.x, 0, e.z, -e.turn * RAD); const [m, p, q] = e.lanes, ring = e.shape === 'circle';
     mover(T, e, m[0], m[1]); for (const l of [p, q]) stairs(T, { ...e, tint: [0x8a5545, 0x77483a] }, l[0], l[1]);
     bulk(T, e, m[1], p[0], 1.0, -1.35, [1]); bulk(T, e, p[1], q[0], 1.0, -1.35, [-1, 1]); if (ring) { bulk(T, e, e.left, m[0], 1.0, -1.35, null); bulk(T, e, q[1], e.right, 1.0, -1.35, [-1]); } else { bulk(T, e, e.left + WALL, m[0], 0.62, 0, null); bulk(T, e, q[1], e.right - WALL, 0.95, 0, [-1]); }
-    inside(T, e, id); railing(T, e);
+    inside(T, e, id); railing(T, e); lamps(T, e);
     const c = Math.cos(e.turn * RAD), s = Math.sin(e.turn * RAD); for (let i = n; i < L.n; i++) for (const Q of [L.A, L.B]) { const j = i * 4, u = Q[j], v = Q[j + 2]; Q[j] = e.x + u * c - v * s; Q[j + 2] = e.z + u * s + v * c; }
     G.at(); F?.at(); if (near) { ctx.put(`way down ${e.name}`, G); ctx.put(`way down ${e.name}, small`, F, { feature: 0.03 }); }
   }
