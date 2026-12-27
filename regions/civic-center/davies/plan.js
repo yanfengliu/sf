@@ -9,7 +9,7 @@ export const BAY = 1.985, EDGE = 44.3, FINS = Array.from({ length: 21 }, (_, k) 
 export const EAR0 = 49.53;
 export const both = L => [...L.map(t => -t).reverse(), ...L];
 
-export const CONCRETE = 0xb3ad9e, GROOVE = 0x3a3936, ROOF = 0x35342f, FLAT = 0x7f7e79, BRONZE = 0x45423d, GOLD = 0xc79a3a, EARTH = 0x4a4a33;
+export const CONCRETE = 0xb3ad9e, GROOVE = 0x3a3936, ROOF = 0x282723, FLAT = 0x7f7e79, BRONZE = 0x45423d, GOLD = 0xf0c763, EARTH = 0x4a4a33;
 const rain = [0.09, 0.2, 0.07, 0];
 plain('dvWide', 'concrete', { joint: [2 * BAY, 0, 0.035, 0.7], weather: rain });    // the big slabs of the front
 plain('dvSlab', 'concrete', { joint: [BAY, 0, 0.035, 0.7], weather: rain });        // the narrower ones of the sides
