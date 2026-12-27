@@ -48,7 +48,6 @@ State of 27 December 2026. The expert's list and what was done about it is in [s
 - Yerba Buena Island was one big building site when the city was surveyed: curbs, walks and lanes around Yerba Buena Road are a jumble of slabs with gaps. It needs the new roads drawn by hand. Along Terry A Francois Boulevard lies a wide strip of bare gravel.
 - Whoever turns round in the first seconds after opening the page sees the city behind without its far houses, and the freeways about ten seconds later.
 - The solar field on the Sunset Reservoir lies flat, a hand's breadth above the roof; rows, blocks and walkways are by eye.
-- Cars park at a few red curbs of Market Street, where nobody may.
 - The terrace of the Grand Hyatt at Union Square is a flat roof with a fountain on it, not yet a plaza with steps, hedges and tables (wish to the downtown session).
 - Two silos near Bay and Mason Street still look like stair towers with windows. The other tanks of the city are tanks since 26 December (regions/tanks).
 
