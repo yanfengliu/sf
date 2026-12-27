@@ -119,6 +119,7 @@ Measured
 - Greens: 37 by 35, 36 by 37 and 38 by 37.5 m, dead level at 77.05, 78.11 and 75.90 m. The path between the western ones lies at 78.2 m. Clubhouse 15.3 by 16.5 m, 3.8 m high; bays of its front from the photograph, set to scale by its width.
 - Big Rec: home plates, bases and mounds from the aerial picture (0.5 m), base lines 27.43 m, arc of the infield 28 m. Terraces from 72.9 to 75.6 m on both fields, the wire in front of them up to 79.0 m.
 - Kezar: inner edge of the track 36.6 m from the centres of the bends, straights 83 m, axis turned by 0.8 degrees. Terraces 78.75 to 83.75 m in the north, to 84.5 m in the south; order of red and grey blocks from the aerial picture; masts up to 115 m above the sea with lamps 5.8 m wide. Arch 15.1 m wide, 13.5 m high, opening 6 m wide and 7.5 m high, base at 82.75 m.
+- Bank east of Kezar's track with two paths of asphalt between low curbs of reddish concrete, and the pale walk through the meadow between Kezar Drive and Lincoln Way: lines from the aerial picture, colours of the curbs from the photograph of 2016.
 - Skatin' Place: ovals 28 m long, 7.8 and 4.2 m wide. Horseshoe pits: field of 50 by 18 m. Dog yards and archery meadow: outlines from the aerial picture.
 
 Guessed
@@ -132,6 +133,7 @@ Guessed
 Weak
 - The wire of the fences is missing until they are baked with the fences of the yards (`FENCES` in `sport.plan.js`); posts and rails stand.
 - The lanes in the bends are straight pieces of six degrees; from half a metre one can tell. No staggered starts and lane numbers.
+- A throwing sector from the open map lies as a darker fan on the meadow at Kezar Drive; the aerial picture shows none. The masts of the stadium give no light at night.
 - The gardeners' yard behind the greens and the hall of the handball courts are houses of the rules.
 
 For the film

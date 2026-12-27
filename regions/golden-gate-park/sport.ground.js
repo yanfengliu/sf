@@ -79,10 +79,15 @@ const OUTER = [[-3084.5, 3813.5], [-3080, 3818.7], [-3075.2, 3824.2], [-3071.4, 
 const red2 = plain('concrete', '#6e5448'), path = plain('asphalt', '#3f4042'), slope = plain('lawn', '#4a5a30'), BANK = [...arc(k, K.half, 0, K.r1 + 1.2, -66, 66, 24), ...OUTER.slice().reverse().map(([x, z]) => [x + 3.4, z])];
 const bank = [{ name: 'Kezar, east bank', pave: slope, ring: BANK }, { name: 'Kezar, ramp of the east bank', pave: red2, ring: [[-3101.2, 3878], [-3084.9, 3878.4], [-3084.9, 3881.4], [-3101.2, 3880.9]] }, ...[[INNER, 3.7], [OUTER, 5.1]].map(([L, w]) => ({ name: 'Kezar, curbs of a path', pave: red2, edge: red2, ring: ribbon(L, w), up: 0.1 })), ...[[INNER, 3.0], [OUTER, 4.4]].map(([L, w]) => ({ name: 'Kezar, path on the east bank', pave: path, edge: red2, ring: ribbon(L, w), up: -0.1 })), { name: 'Kezar, where the paths meet', pave: path, ring: [[-3073, 3853.6], [-3068, 3850.6], [-3068, 3864.6], [-3073.6, 3861.6]] }];
 
+// The meadow between Kezar Drive and Lincoln Way: one lawn, and the pale walk of concrete through it with its branch to the crossing. Aerial picture of 2022.
+const WALKS = [[[-3417.6, 3837.6], [-3410.2, 3848.1], [-3400.3, 3857.9], [-3391.7, 3867.7], [-3389.3, 3877.5], [-3387.4, 3887.3], [-3385.4, 3894], [-3381.5, 3901.1], [-3378.7, 3909], [-3377.9, 3918.8], [-3378.3, 3929.4]], [[-3386, 3894.2], [-3396.4, 3898], [-3408.2, 3901.1], [-3418, 3904.2], [-3427.8, 3909.7], [-3437.7, 3914.1], [-3440, 3917.4]]];
+const MEADOW = [[-3421, 3841.6], [-3411.4, 3849.4], [-3401.5, 3859.2], [-3393, 3868.6], [-3390.7, 3878], [-3388.8, 3888], [-3387, 3892.8], [-3397, 3896.4], [-3409, 3899.5], [-3419, 3902.6], [-3429, 3908], [-3440, 3912.4], [-3462, 3915], [-3488, 3911], [-3493, 3905], [-3478, 3888], [-3462, 3872], [-3446, 3859], [-3432, 3849]];
+const meadow = [{ name: 'Meadow at Kezar Drive', pave: slope, ring: MEADOW }, ...WALKS.map(L => ({ name: 'Walk through the meadow at Kezar Drive', pave: { stone: 'concrete', colour: '#77736a', size: [3, 3], joint: 0.012 }, ring: ribbon(L, 2.9) }))];
+
 // Under the terraces of concrete the ground lies lower than their steps.
 const under = [...FIELDS.map(q => ({ name: `${q.id}, under the terraces`, pave: kerb, edge: kerb, clip: true, ring: [...q.stand.inner, ...q.stand.outer.slice().reverse()], y: q.y - 0.25 })), ...K.stands.map(q => ({ name: 'Kezar, under the terraces', pave: kerb, edge: kerb, clip: true, ring: q.side === 'north' ? oblong(k, K.blocks.u0, K.blocks.u1, -q.v1, -q.v0) : oblong(k, K.blocks.u0, K.blocks.u1, q.v0, q.v1), y: 78 }))];
 
 export const sport = {
-  areas: [...bowls, ...FIELDS.flatMap(field), ...kezar, ...skate, ...shoes, ...handball, ...rest, ...bank, ...under],
-  drop: [oblong(h, -U - 2, U + 2, -9.8, 9.6), oblong(south.f, -20, 27, -62, 20), stadium(k, K.half, K.r1 + 1, 12), BANK].map(r => ({ ring: r, what: ['steps', 'paths'] })),
+  areas: [...bowls, ...FIELDS.flatMap(field), ...kezar, ...skate, ...shoes, ...handball, ...rest, ...bank, ...meadow, ...under],
+  drop: [oblong(h, -U - 2, U + 2, -9.8, 9.6), oblong(south.f, -20, 27, -62, 20), stadium(k, K.half, K.r1 + 1, 12), BANK, [[-3425, 3838.5], [-3408, 3836.5], [-3380, 3862], [-3370, 3890], [-3371, 3930], [-3384, 3930], [-3390, 3904], [-3440, 3921], [-3448, 3912], [-3398, 3890]]].map(r => ({ ring: r, what: ['steps', 'paths'] })),
 };
