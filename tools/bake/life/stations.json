@@ -6,7 +6,7 @@
     { "name": "Montgomery", "exits": [{ "ref": "A1", "at": [1533, 1405], "guess": true }, { "ref": "A2", "at": [1573, 1357] }, { "ref": "A3", "at": [1665, 1269] }, { "ref": "A4", "at": [1666, 1210] }, { "ref": "B1", "at": [1536.6, 1430.8] }, { "ref": "B2", "at": [1633, 1334] }, { "ref": "B3", "at": [1684, 1288], "guess": true }] },
     { "name": "Powell", "exits": [{ "ref": "A1", "at": [1038, 1892] }, { "ref": "A2", "at": [1168, 1765], "guess": true }, { "ref": "A3", "at": [1236, 1701] }, { "ref": "B1", "at": [1055, 1926] }, { "ref": "B2", "at": [1079, 1893] }, { "ref": "B3", "at": [1177, 1793] }, { "ref": "B4", "at": [1256, 1722], "guess": true }] },
     { "name": "Civic Center", "exits": [{ "ref": "A2", "at": [445, 2498] }, { "ref": "A3", "at": [506, 2405] }, { "ref": "A4", "at": [601, 2346], "guess": true }, { "ref": "B2", "at": [461.3, 2514.2] }, { "ref": "B3", "at": [536, 2447], "guess": true }, { "ref": "B4", "at": [615.6, 2360.1] }] },
-    { "name": "Van Ness", "exits": [{ "ref": "stairs", "at": [63.5, 2932], "guess": true }, { "ref": "lift", "at": [22.5, 2914.2] }] },
+    { "name": "Van Ness", "exits": [{ "ref": "lift", "at": [22.5, 2914.2] }] },
     { "name": "Castro", "exits": [{ "ref": "stairs", "at": [-1360, 4315] }, { "ref": "lift", "at": [-1407.4, 4330.5] }] },
     { "name": "16th Street", "exits": [{ "ref": "A", "at": [-20, 4078] }, { "ref": "B", "at": [44, 4019] }, { "ref": "lift", "at": [25.2, 4012.3] }] },
     { "name": "24th Street", "exits": [{ "ref": "A", "at": [96, 5498] }, { "ref": "B", "at": [161, 5437] }, { "ref": "lift", "at": [141.5, 5428.2] }] },

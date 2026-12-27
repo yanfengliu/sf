@@ -60,7 +60,7 @@ vec3 dyed(vec3 c, inout vec3 mean, int body, int pick, float up) {
 }`;
 // Hair of another shade keeps its strands; which are lighter than the rest and by how much is softened, so that dark hair turned grey does not get speckled. loose: 1 a loose strand, 0 on the head
 export const MANE = /* glsl */`
-vec3 maned(vec3 c, int body, int shade, float loose) { vec4 h = texelFetch(tDye, ivec2(2, body + 1), 0); float own = mix(h.x, h.y, loose); return own > 0.0 ? texelFetch(tDye, ivec2(${SHADES.length - 1} + shade, 0), 0).rgb * pow(clamp(lum(c) / own, 0.02, 8.0), 0.78) : c; }`;
+vec3 maned(vec3 c, int body, int shade, float loose) { vec4 h = texelFetch(tDye, ivec2(2, body + 1), 0); float own = mix(h.x, h.y, loose); if (own <= 0.0) return c; vec3 m = texelFetch(tDye, ivec2(${SHADES.length - 1} + shade, 0), 0).rgb * pow(clamp(lum(c) / own, 0.02, 8.0), 0.78); float l = lum(m); return m / sqrt(1.0 + l * l / 0.4225); }`; // no strand is whiter than 0.65
 // The same for one colour in plain JavaScript, for looking at it without a page.
 export function dyed(C, c, body, pick, up) {
   const D = C.data, o = (body + 1) * C.wide * 4, clamp = v => v < -1 ? -1 : v > 1 ? 1 : v, step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, q = c.map(Math.sqrt), g = v => 0.3 * v[0] + 0.55 * v[1] + 0.15 * v[2], l = g(q), un = m => { const k = g(m); return Math.hypot(...m.map((v, i) => q[i] / (l + 0.06) - v / (k + 0.06))) * 0.3 + Math.abs(l - k) * 0.85; };
