@@ -33,6 +33,7 @@ void main() {
 #else
   mat4 M = modelMatrix, P = uPrevModel; vec4 tint = uTint;
 #endif
+  float fleetNo = tint.g; if (tint.b > 1.5) { fleetNo = floor(tint.b * 0.5); tint.b -= 2.0 * fleetNo; } // a vehicle whose tint is a paint carries its number in the third part: blue + 2 x number
   vFade = tint.a; vec3 w = (M * vec4(position, 1.0)).xyz, n = normalize(mat3(M) * normal.xyz);
 #ifndef SHADOW
   vCol = aCol; vTint = tint; vMat = aMat; if (abs(aMat.z - ${KIND.LAMP}.0) < 0.5) {
@@ -50,8 +51,8 @@ void main() {
     float k = floor(hash12(tint.rg * 91.7 + floor(M[3].xz * 7.0)) * 32.0);
     #endif
     vUv.xy += vec2(mod(k, 8.0), -floor(k / 8.0)) * vec2(192.0, 96.0) / 4096.0; }
-  else if (aUv.z < 0.0 && aUv.z > -0.45 && tint.g > 0.5) { // one figure of a fleet number (vehicles/bus/letters.js): tint.g is the number, the third part says which figure it is and what stands there without one; 0 to 9 follow each other on the sheet, 27 dots apart
-    float q = floor(-aUv.z * 100.0 - 0.5), p = floor(q / 10.0); vUv.x += (mod(floor(tint.g / pow(10.0, p) + 0.001), 10.0) - mod(q, 10.0)) * 27.0 / 4096.0; }
+  else if (aUv.z < 0.0 && aUv.z > -0.45 && fleetNo > 1.5) { // one figure of a fleet number (vehicles/bus/letters.js): tint.g is the number, or what the paint brings along; the third part says which figure it is and what stands there without one; 0 to 9 follow each other on the sheet, 27 dots apart
+    float q = floor(-aUv.z * 100.0 - 0.5), p = floor(q / 10.0); vUv.x += (mod(floor(fleetNo / pow(10.0, p) + 0.001), 10.0) - mod(q, 10.0)) * 27.0 / 4096.0; }
 #endif
   emit(w, (P * vec4(position, 1.0)).xyz, n);
 }`;

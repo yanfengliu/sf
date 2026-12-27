@@ -91,6 +91,6 @@ export function rails(m, q, D) {
   // free place behind the second door on the right: bulge of the heater, steel panel
   m.use(IN.wall); weave(m, span(-PI / 2, PI / 2, 5).map(a => [5.02, 6.5].map(z => [W - cos(a) * 0.085, 1.44 + sin(a) * 0.1, z])), { out: [-1, 0, 0] }); m.use(IN.panel); m.quad([W - 0.006, 0.96, 5.12], [W - 0.006, 0.96, 6.4], [W - 0.006, 1.28, 6.4], [W - 0.006, 1.28, 5.12], [-1, 0, 0]); m.use(IN.steel); m.box(0.12, 0.13, 0.01, { at: [1.135, 1.33, PORT - 0.006] }); m.use(IN.wall); weave(m, [[0.6, 1.02], [0.7, 1.03], [W, 1.08]].map(([x, y]) => [[x, FL, 6.54], [x, y - 0.03, 6.55], [x, y, 6.6], [x, y + 0.09, PORT]]), { out: [0, 0.4, -1] }); m.quad([0.6, FL, PORT], [0.6, 1.02, 6.6], [0.6, 0.99, 6.55], [0.6, FL, 6.54], [-1, 0, 0]);
 }
-export const number = (m, q, D) => { if (!q && D.lrvno) { m.use({ ...IN.black, decal: D.lrvno }); surf(m, (x, y) => [x, y, CAB + 0.004], [-0.38, -0.12], [2.74, 2.81]); } return m; };
+export const number = (m, q, D) => { if (!q) for (const c of D.lrvno ?? []) { m.use({ ...IN.black, decal: c.decal }); surf(m, (x, y) => [x, y, CAB + 0.004], [-0.38 + 0.26 * c.a, -0.38 + 0.26 * c.b], [2.74, 2.81]); } return m; };
 export const PARTS = { room, seats, rails, number };
 void table; void round3; void stadium; void F; void sin;

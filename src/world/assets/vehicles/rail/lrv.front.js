@@ -76,7 +76,7 @@ export function screen(m, q, D, B) {
   const pane = (x, y) => add(glass(x, y), [0, 0, -1], q ? 0.004 : 0.0015); m.use({ color: '#1b2027', kind: 'PLAIN', rough: 0.09 }); sheet(m, pane, q ? [-0.762, -0.545, -0.27, 0.005, 0.28, 0.555, 0.762] : span(-0.762, 0.762, 8), [2.752, 2.935]);
   const lit = (x, y) => add(glass(x, y), [0, 0, -1], q ? 0.008 : 0.003); m.use({ color: '#ffac33', rough: 0.35, kind: 'SCREEN' }); surf(m, lit, span(0.555, -0.545, q ? 4 : 6), [2.79, 2.926]);
   m.use(B); for (const s of [-1, 1]) sheet(m, lit, s > 0 ? [0.638, 0.694] : [-0.688, -0.63], [2.797, 2.93]);
-  if (D.lrvno) { m.use({ ...F.band, decal: D.lrvno }); surf(m, lit, q ? [0.222, 0, -0.222] : span(0.222, -0.222, 3), [2.984, 3.1]); }
+  for (const c of D.lrvno ?? []) { m.use({ ...F.band, decal: c.decal }); surf(m, lit, [0.222 - 0.444 * c.a, 0.222 - 0.444 * c.b], [2.984, 3.1]); }
   if (q) return;
   // wipers: two rods from the middle of the lower edge to a blade that stands upright on the left of the car
   const on = (x, y, d) => add(glass(x, y), [0, 0, -1], d); m.use(F.black); hose(m, [on(-0.175, 1.41, 0.02), on(-0.18, 1.44, 0.045), on(-0.6, 1.885, 0.05)], 0.0075, 6); hose(m, [on(-0.225, 1.4, 0.02), on(-0.23, 1.43, 0.04), on(-0.655, 1.87, 0.05)], 0.0065, 6); m.rod(on(-0.56, 1.9, 0.052), on(-0.69, 1.86, 0.052), 0.011, 6); m.rod(on(-0.612, 1.45, 0.014), on(-0.575, 2.47, 0.014), 0.0065, 5); m.rod(on(-0.612, 1.62, 0.03), on(-0.585, 2.2, 0.03), 0.009, 5); m.box(0.02, 0.05, 0.04, { at: on(-0.6, 1.9, 0.035) });

@@ -25,6 +25,7 @@ const lrvStands = half(s => [[-0.35, -2.05, -1.2], [0.4, -1.75, 1.4], [-0.12, -0
 const rise = z => 0.065 * Math.min(1, Math.max(0, (Math.abs(z) - 0.8) / 3.9)), bench = (side, Z, N) => N.flatMap((n, i) => Array.from({ length: n }, (_, k) => { const z = Z[i] + (Z[i + 1] - Z[i]) * (k + 0.5) / n; return [0, 0.82 * side, r2(1.28 + rise(z)), r2(z), side * Math.PI / 2]; }));
 const boards = (up, down) => [[8, ...up], [9, ...down]].map(([leaf, a, b]) => ({ ...pair(a, b, leaf), step: true })); // the white board of the end doors: upright while they are shut, flat as a step when they open
 
+const PCC = [1050, 1040, 1052, 1053, 1055, 1057, 1058, 1059, 1060, 1061, 1062, 1063, 1070, 1071, 1073, 1074, 1075, 1076, 1077, 1078]; // numbers of the liveries below, in their order; src/world/life/rails.js names the cars by the same list
 export const RAIL = {
   pcc: {
     family: 'rail', kind: 'rail', label: 'F line streetcar', length: 14.17, width: 2.54, height: 3.49, radius: 0.33,
@@ -59,7 +60,7 @@ export const RAIL = {
       [0.12, 0.45, 0.48], // 1076 Washington: blue green (coral belt)
       [0.05, 0.12, 0.1], // 1077 Birmingham: green black (red belt)
       [0.4, 0.43, 0.2], // 1078 San Diego: olive green
-    ],
+    ].map((c, i) => [c[0], c[1], c[2] + 2 * PCC[i]]), // blue brings the number along (../../assets.js), so that every car is lettered with its own
   },
   lrv: {
     family: 'rail', kind: 'rail', label: 'Muni Metro train', length: 22.86, width: 2.65, height: 3.51, radius: 0.31, sign: true,

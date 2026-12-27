@@ -59,7 +59,7 @@ function screwed(m, sd, D) {
 // Lettering: number over the first window, MUNI below it, an address on the left side of the cab, a round notice on the red ring
 export function letters(m, q, D) {
   const put = (s, z0, z1, y0, y1, look, d, S = side, lift = q ? 0.006 : 0.0016) => { if (!d) return; m.use({ ...look, decal: d }); surf(m, (z, y) => { const p = S(z, y); return [s * (p[0] + lift), p[1], p[2]]; }, S === cab ? span(z0, z1, 6) : s > 0 ? [z1, z0] : [z0, z1], [y0, y1]); };
-  for (const s of [1, -1]) { put(s, -1.41, -0.975, 2.99, 3.108, F.white, D.lrvside); put(s, -1.198, -0.678, 1.155, 1.397, F.white, D.muni); } put(-1, -2.955, -2.59, 1.268, 1.342, F.white, D.site, cab, 0.0045); if (!q) put(-1, -2.757, -2.594, 1.084, 1.262, F.white, D.tax, cab, 0.0045);
+  for (const s of [1, -1]) { for (const c of D.lrvside ?? []) { const z = t => s > 0 ? lerp(-0.975, -1.41, t) : lerp(-1.41, -0.975, t); put(s, s > 0 ? z(c.b) : z(c.a), s > 0 ? z(c.a) : z(c.b), 2.99, 3.108, F.white, c.decal); } put(s, -1.198, -0.678, 1.155, 1.397, F.white, D.muni); } put(-1, -2.955, -2.59, 1.268, 1.342, F.white, D.site, cab, 0.0045); if (!q) put(-1, -2.757, -2.594, 1.084, 1.262, F.white, D.tax, cab, 0.0045);
   if (q || !D.walk) return m; const i0 = 2.5, r = 0.0725, c = -0.026, T = span(c + r, c - r, 6); m.use({ ...F.red, decal: D.walk }); for (const s of [1, -1]) surf(m, (t, i) => { const p = skin(i, t); return [s * (p[0] + 0.0026), p[1], p[2] - 0.0018]; }, s > 0 ? T : [...T].reverse(), [i0 - r / 0.22, i0, i0 + r / 0.22]);
   return m;
 }
