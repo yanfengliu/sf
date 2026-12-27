@@ -5,7 +5,6 @@ import { LAMP_HOME, LAMP_OFFICE, LIGHTS } from '../buildings/lights.js';
 
 // Far houses. No vertex data at all: a corner's number says which piece of which house it belongs to, and both are read from two textures.
 // Everything drawn on the walls is measured exactly over the width of a pixel, so patterns fade to their true average with distance instead of shimmering.
-export const town = { tQuad: { value: null }, tHome: { value: null } };
 const VERT = /* glsl */`
 uniform highp usampler2D tQuad, tHome;
 #ifndef SHADOW
@@ -109,4 +108,5 @@ void main() {
     vec2 salt = vec2(s2 * 53.0, s1 * 171.0); float size = clamp(log2(1.3 * max(w.x / clamp(cell, 0.8, 6.0), w.y / max(fh, 1.0))), 0.0, 9.0), some = homesLit(), on = shop > 0.02 ? shop * shopsLit() : win * mix(lamps(vec2(colId, fk), some, floor(size), salt), lamps(vec2(colId, fk), some, floor(size) + 1.0, salt), smoothstep(0.2, 0.8, fract(size))); bool office = vE.x >> 31 != 0u && shop < 0.02; if (office) { float up = clamp(log2(1.3 * w.y / max(fh, 1.0)) + 1.0, 0.0, 7.0), q = officeLit(false), f = up < 1.0 ? mix(lateFloor(s1, fk) ? 1.0 : 0.0, lamps(vec2(0.0, fk), 0.2, 1.0, salt), up) : mix(lamps(vec2(0.0, fk), 0.2, floor(up), salt), lamps(vec2(0.0, fk), 0.2, floor(up) + 1.0, salt), fract(up)); on = win * mix(lamps(vec2(colId, fk), q, floor(size), salt), f > 0.0 && size < 1.0 ? mix(step(h.y, 0.92), 0.92, size) : 0.92, min(f, 1.0)) * max(f, 1.0); } float at = office ? 0.60 * ${LAMP_OFFICE} : 0.35 * ${LAMP_HOME}; vec3 warm = shop > 0.02 ? 0.23 * SHOPLAMP : office ? 0.16 * OFFICELAMP : 0.16 * mix(vec3(1.80, 0.84, 0.27), lampOf(hash22(vec2(fk * 5.3 + s2 * 91.0, colId * 7.7 + s1 * 37.0)).x), near); float A = on * (shop > 0.02 ? shopLamps() * (1.0 - smoothstep(-0.01, 0.02, uSunDir.y)) : uNight * at), E = skyWall(); if (A > 0.0) { c = min(c, vec3(0.85)); writeG((c * E + mix(c, warm, sat(on * 2.5)) * A) / (E + A), glass ? hung : N, glass ? 0.05 : 0.8, 0.0, 0.0, A, 1.0); return; } } /* as much as the lamps (A) and what is left of the day (E, see skyWall) give together; a dark pane goes on being a mirror */
   writeG(min(c, vec3(0.85)), glass ? hung : N, glass ? 0.05 : mix(0.88, 0.45, win), glass ? 0.8 * mirror : 0.0, glass ? ${FLAG.GLASS}.0 : ${FLAG.SHADED}.0, glass ? mix(mix(1.0, 0.66, coat ? mirror : 1.0), 0.11, shade) : 1.0 - 0.94 * shade, 1.0);
 }`;
-export const townMaterial = () => gMaterial({ name: 'town', side: THREE.DoubleSide, vert: VERT, frag: FRAG, uniforms: { ...town } });
+// Every lot of blocks brings its own two tables.
+export const townMaterial = (tQuad, tHome) => gMaterial({ name: 'town', side: THREE.DoubleSide, vert: VERT, frag: FRAG, uniforms: { tQuad: { value: tQuad }, tHome: { value: tHome } } });

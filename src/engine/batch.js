@@ -82,21 +82,21 @@ function softened(mat) {
 }
 class Soft {
   constructor(engine, tiles, geo, mat, { shadow, name, order }) {
-    Object.assign(this, { engine, tiles, turning: new Map(), ready: false }); const m = softened(mat), W = 1024, table = this.table = dataTexture(new Float32Array(W * 4), W, 4, THREE.RedFormat, THREE.FloatType, 'R32F'), w = wide(geo.index); this.meshes = [];
+    Object.assign(this, { engine, tiles, turning: new Map(), ready: false }); this.opened = new Promise(ok => { this.ok = ok; }); const m = softened(mat), W = 1024, table = this.table = dataTexture(new Float32Array(W * 4), W, 4, THREE.RedFormat, THREE.FloatType, 'R32F'), w = wide(geo.index); this.meshes = [];
     for (const [scene, q] of [[engine.opaque, m.main], [engine.casters, m.shadow]]) { if (scene === engine.casters && !shadow) continue; const o = new Grouped(geo, q, W * 4); o.name = name; o.renderOrder = order; o.visible = false; o.onBeforeRender = (r, s, cam) => { this.cull(o, cam, w); q.uniforms.tTurn.value = table; q.uniformsNeedUpdate = true; }; this.meshes.push(o); o.scene = scene; }
     turns(engine).add(this, m);
   }
   cull(o, cam, w) {
     aim(cam); const { start, count, ball } = this.tiles, S = o._multiDrawStarts, C = o._multiDrawCounts, F = this.table.image.data; let k = 0; for (const [i, t] of this.turning) { if (k >= S.length) break; const q = i * 4; if (!count[i] || sees(ball[q], ball[q + 1], ball[q + 2], ball[q + 3]) < 0) continue; S[k] = start[i] * w; C[k] = count[i]; F[k++] = t.sign > 0 ? t.v : t.v - 1; } o._multiDrawCount = k; if (k) this.table.needsUpdate = true;
   }
-  open() { for (const o of this.meshes) o.scene.add(o); this.ready = true; }
+  open() { for (const o of this.meshes) o.scene.add(o); this.ready = true; this.ok(); }
   turn(i, on, done) { const T = this.tiles, t = this.turning.get(i); if (!this.ready) { T.show[i] = on ? 1 : 0; done?.(); return; } if (t) { t.on = on; t.done = done; return; } if (!!T.show[i] === on) { done?.(); return; } T.show[i] = 0; this.turning.set(i, { sign: on ? -1 : 1, v: on ? 0 : 1, on, done }); this.shown(); }
   shown() { for (const m of this.meshes) m.visible = this.turning.size > 0; }
   advance(dt) { if (!this.turning.size) return; for (const [i, t] of this.turning) { t.v += (t.on ? 1 : -1) * dt / TURN; if (t.v > 0 && t.v < 1) continue; this.turning.delete(i); this.tiles.show[i] = t.on ? 1 : 0; t.done?.(); } this.shown(); }
 }
 // Moves all dissolves on once a frame. After a jump of the camera nothing dissolves: the new view is simply there.
 // The shaders for it are built after the first picture, when open() is called, so that no visitor waits for them; until then pieces switch at once.
-class Turns { constructor(engine) { this.engine = engine; this.list = []; this.wait = []; (engine.sets ??= []).push(this); } add(s, m) { this.list.push(s); if (this.wait) this.wait.push([s, m]); else this.build([[s, m]]); } open() { const w = this.wait; this.wait = null; return w ? this.build(w) : Promise.resolve(); } build(l) { return Promise.all(l.map(([s, m]) => compiled(this.engine.r, m.main, m.shadow).then(() => s.open()))); } flush() { const dt = this.engine.first ? 1e9 : this.engine.dt || 0; for (const s of this.list) s.advance(dt); } main() {} shadow() {} }
+class Turns { constructor(engine) { this.engine = engine; this.list = []; this.wait = []; (engine.sets ??= []).push(this); } add(s, m) { this.list.push(s); if (this.wait) this.wait.push([s, m]); else this.build([[s, m]]); } open() { const w = this.wait; this.wait = null; return w ? this.build(w) : Promise.resolve(); } /* is anything dissolving? */ dissolving() { return this.list.some(s => s.turning.size > 0); } /* those of one Tiles ahead of the others */ hurry(s) { const k = this.wait?.findIndex(w => w[0] === s) ?? -1; if (k >= 0) this.build(this.wait.splice(k, 1)); return s.opened; } build(l) { return Promise.all(l.map(([s, m]) => compiled(this.engine.r, m.main, m.shadow).then(() => s.open()))); } flush() { const dt = this.engine.first ? 1e9 : this.engine.dt || 0; for (const s of this.list) s.advance(dt); } main() {} shadow() {} }
 const dissolves = new WeakMap(); export const turns = engine => { let t = dissolves.get(engine); if (!t) dissolves.set(engine, t = new Turns(engine)); engine.finish = () => { for (const s of t.list) s.advance(1e9); }; return t; };
 // Pieces handed in one by one while the scene is put together. Each material's pieces become one Tiles before the next frame.
 class Heap {

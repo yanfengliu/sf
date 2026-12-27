@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { houseMaterial } from './material.js';
 import { Tiles, Pages, release } from '../../engine/batch.js';
-import { ballOf, level } from './near.js';
+import { ASIDE, ballOf, level, shown } from './near.js';
 import { lettersReady } from './type/sheet.js';
 import { unpack } from '../pack.js';
 import { shopTable } from './shops.js';
@@ -13,9 +13,10 @@ const LAYOUT = { position: [Float32Array, 3, false], aN: [Int8Array, 4, true], a
 const named = g => ({ position: g.pos, aN: g.nor, aCol: g.col, aUv: g.uv, aSd: g.sd, index: g.idx });
 
 export class Houses {
-  // The helpers fetch the records themselves and begin at once. from: { x, z, y or h, zoom }, the place where the visit starts.
+  // The helpers fetch the records themselves and begin at once. from: { x, z, y or h, zoom }, the place where the visit starts; view: what that visit sees first (shown() in near.js). Then the other houses around it stay simple until all() is called.
+  // Three helpers: each has to warm up, and six of them took half as much processor time again for the same houses.
   constructor(from = null) {
-    Object.assign(this, { near: new Map(), asked: new Map(), ready: [], pages: null, zoom: 1, tick: 0, away: new Away(), doors }); const K = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 2));
+    Object.assign(this, { near: new Map(), asked: new Map(), ready: [], pages: null, zoom: 1, tick: 0, away: new Away(), doors, view: from?.view ?? null }); const K = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2));
     this.workers = Array.from({ length: K }, (_, k) => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.jobs = 0; w.light = new Promise((ok, no) => { w.done = new Promise((ok2, no2) => { const bad = m => { const e = new Error('house helper: ' + m); no(e); no2(e); console.error(e.message); }; w.onerror = e => bad(e.message); w.onmessage = ({ data }) => { if (data.error) bad(data.error); else if (data.part !== undefined) ok(data); else if (data.done) ok2(); else { if (this.asked.delete(data.i)) w.jobs--; this.ready.push(data); } }; }); w.done.catch(() => {}); }); w.light.catch(() => {}); w.postMessage({ part: k, of: K, from }); return w; });
   }
   // recs: the same records without those marked as gone.
@@ -36,9 +37,11 @@ export class Houses {
   panes(i, k, away) { return this.away.turn(this.pages, this.near.get(i), i, k, away); }
   // What is missing, nearest first, to whichever helper has least to do.
   plan(eye, room) {
-    const todo = []; for (let i = 0; i < this.n; i++) { const w = this.want(i, eye); if (w === this.level[i]) continue; if (w === 2) { if (!this.busy(i)) this.drop(i); continue; } if (!this.asked.has(i)) { const q = i * 4; todo.push([w * 1e4 + Math.hypot(this.ball[q] - eye.x, this.ball[q + 2] - eye.z), i, w]); } }
+    const todo = []; for (let i = 0; i < this.n; i++) { const w = this.want(i, eye); if (w === this.level[i]) continue; if (w === 2) { if (!this.busy(i)) this.drop(i); continue; } if (!this.asked.has(i)) { const q = i * 4; if (this.view && !shown(this.view, this.ball[q], this.ball[q + 2], this.ball[q + 3] + ASIDE)) continue; todo.push([w * 1e4 + Math.hypot(this.ball[q] - eye.x, this.ball[q + 2] - eye.z), i, w]); } }
     todo.sort((a, b) => a[0] - b[0]); for (const [, i, lod] of todo) { if (this.asked.size >= room) break; let w = this.workers[0]; for (const v of this.workers) if (v.jobs < w.jobs) w = v; w.jobs++; this.asked.set(i, lod); w.postMessage({ i, lod }); }
   }
+  // From now on whatever is near, on all sides.
+  all() { this.view = null; }
   // Called every frame. A few uploads at a time keeps motion smooth.
   update(eye, zoom = 1) { doors.update(this.engine.first ? 1e9 : this.engine.dt || 0); this.zoom = zoom; let v = 0; while (v < 24000) { const n = this.take(eye); if (!n) break; v += n; } if (++this.tick % 6 === 0) this.plan(eye, 10); }
   // Everything the view needs, right now: for the first picture and for still captures.

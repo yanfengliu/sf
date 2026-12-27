@@ -6,7 +6,7 @@ import { plant } from './regions.js';
 
 // The code of the parts, asked for as soon as the page opens. A broken part still only takes itself down.
 const CODE = { trees: () => import('./assets/trees.js'), garden: () => import('./assets/garden.js'), bay: () => import('./bay.js'), landmarks: () => import('./assets/landmarks.js'), waterfront: () => import('./assets/waterfront.js'), parked: () => import('./town/parked.js'), cars: () => import('./assets/cars.js'), freeways: () => import('./freeways/index.js'), things: () => import('./things/index.js') }, got = {};
-export const code = k => got[k] ??= CODE[k](), fetchCode = () => { for (const k in CODE) code(k).then(m => { if (k === 'freeways') m.grow?.().catch(() => {}); }).catch(() => {}); };
+export const code = k => got[k] ??= CODE[k](), fetchCode = (later = []) => { for (const k in CODE) if (!later.includes(k)) code(k).then(m => { if (k === 'freeways') m.grow?.().catch(() => {}); }).catch(() => {}); };
 
 export class Dresser {
   constructor(sf, engine, names) { this.sf = sf; this.engine = engine; this.names = names; this.laps = {}; this.problems = []; this.ticks = []; }
@@ -36,7 +36,7 @@ export async function shores(sf, engine) {
   const [{ Bay }, data] = await Promise.all([code('bay'), load('bay.bin', 'bay')]); return new Bay(engine, data);
 }
 export async function landmarks(sf, engine) { const m = await code('landmarks'), L = m.buildLandmarks(engine, sf.first); await L.ready; return L; }
-export async function freeways(sf, engine) { const m = await code('freeways'), F = m.buildFreeways(engine, { groundAt: sf.groundAt, coarse: sf.coarse }); await F.ready; return F; }
+export async function freeways(sf, engine, stands) { const m = await code('freeways'), F = m.buildFreeways(engine, { stands }); await F.ready; return F; }
 export async function waterfront(sf, engine) { const m = await code('waterfront'), w = m.buildWaterfront(engine); return w; }
 export async function boats(sf, engine) { const m = await code('waterfront'); return m.placeBoats(engine); }
 

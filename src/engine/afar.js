@@ -30,14 +30,18 @@ export class Afar {
     this.pOut = new Pass(`in vec2 vUv; uniform sampler2D tS, tM; out vec4 o; void main() { o = vec4(textureLod(tS, vUv, 0.0).r, textureLod(tM, vUv, 0.0).r, 0.0, 1.0); }`, { tS: { value: null }, tM: { value: null } }, { name: 'far done' });
   }
   // skip(mesh): bridges and wires would throw the shade of a solid wall. ground(mesh): the land itself. trees: { n, C, D } as kept by the forest (centre and radius, foot).
-  measure(skip, trees, ground) {
-    const e = this.e, r = e.r, was = frame.uCam.value.clone(), sc = r.autoClear; for (const s of e.sets) s.flush?.(); e.settle?.(); let dots = null;
+  measure(skip, trees, ground) { this.how = { skip, trees, ground }; for (const _ of this.steps(true)) void _; }
+  // Much has been put up since: everything is measured once more, a step with every frame, and then the shade follows (relight). Until that is done the old numbers stay in force.
+  again() { if (this.ready) this.redo = this.steps(false); }
+  *steps(first) {
+    const { skip, trees, ground } = this.how, e = this.e, r = e.r, was = new THREE.Vector3(), sc = r.autoClear, pause = () => { frame.uCam.value.copy(was); r.setRenderTarget(null); }; let dots = null; was.copy(frame.uCam.value);
+    if (first) { for (const s of e.sets) s.flush?.(); e.settle?.(); } else for (let n = 0; n < 90 && e.sets.some(s => s.dissolving?.()); n++) yield; // a house that is just dissolving into view would have holes
     if (trees?.n) { const a = new Float32Array(trees.n * 5); for (let i = 0; i < trees.n; i++) { const H = (trees.C[i * 4 + 1] - trees.D[i * 12 + 1]) * 2, q = trees.C[i * 4 + 3] / 1.05; a.set([trees.C[i * 4], trees.D[i * 12 + 1], trees.C[i * 4 + 2], H, Math.sqrt(Math.max(1, q * q - H * H / 4))], i * 5); }
       const b = new THREE.InterleavedBuffer(a, 5), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.InterleavedBufferAttribute(b, 3, 0)); g.setAttribute('size', new THREE.InterleavedBufferAttribute(b, 2, 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
       const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uB: { value: new THREE.Vector4() } }, vertexShader: `precision highp float; in vec3 position; in vec2 size; uniform vec4 uB; flat out vec2 vS; void main() { vec2 q = (position.xz - uB.xy) / uB.z; gl_Position = vec4(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, 0.5, 1.0); gl_PointSize = max(2.0 * size.y / uB.w, 1.0); vS = vec2(position.y, size.x); }`, fragmentShader: `precision highp float; flat in vec2 vS; out vec4 o; void main() { vec2 c = gl_PointCoord * 2.0 - 1.0; float d = dot(c, c); if (d > 1.0) discard; o = vec4(vS.x + vS.y * (0.62 + 0.38 * sqrt(1.0 - d)) - 0.4); }`, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
       dots = new THREE.Points(g, m); dots.frustumCulled = false; }
     for (const L of this.levels) {
-      const Y = 2000, range = 2050, cam = new THREE.OrthographicCamera(-L.s / 2, L.s / 2, L.s / 2, -L.s / 2, 0, range); cam.position.set(L.x + L.s / 2, Y, L.z + L.s / 2); cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0))); cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.updateProjectionMatrix();
+      if (!first) { yield; was.copy(frame.uCam.value); } const Y = 2000, range = 2050, cam = new THREE.OrthographicCamera(-L.s / 2, L.s / 2, L.s / 2, -L.s / 2, 0, range); cam.position.set(L.x + L.s / 2, Y, L.z + L.s / 2); cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0))); cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.updateProjectionMatrix();
       const look = (px, to, wants) => { // heights of everything wanted, seen from above
         const t = new THREE.WebGLRenderTarget(px, px, { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true }); t.depthTexture = new THREE.DepthTexture(px, px, THREE.FloatType); t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.NearestFilter;
         const all = e.casters.children.map(o => [o, o.visible]); for (const [o, v] of all) o.visible = v && wants(o); r.setRenderTarget(t); r.clear(true, true, false); r.render(e.casters, cam); for (const [o, v] of all) o.visible = v;
@@ -45,11 +49,12 @@ export class Afar {
       };
       frame.uCam.value.copy(cam.position); frame.uBeam.value.set(0, 1, 0, 0); for (const s of e.sets) s.shadow?.(cam, cam.position); look(L.px, L.h, o => !skip(o));
       if (dots) { dots.material.uniforms.uB.value.set(L.x, L.z, L.s, L.tx); const s = new THREE.Scene(); s.add(dots); r.autoClear = false; r.setRenderTarget(L.h); r.render(s, cam); r.autoClear = sc; }
+      if (!first) { pause(); yield; was.copy(frame.uCam.value); frame.uCam.value.copy(cam.position); }
       // How high things stand on average within some 25 m, put on top of the land right here: a hillside does not hide the sky from its own foot. From a quarter of the resolution.
       const q = L.px / 4, R = { format: THREE.RedFormat }, a = rt(q, q, R), mean = rt(q, q, R), low = rt(q, q, R), flat = rt(q, q, R), m = this.pMean.uniforms, d = Math.max(1.6 * L.tx * 4, 6.5) / L.s, blur = (from, to) => { m.tS.value = from.texture; m.uGo.value.set(d, 0, 0); this.pMean.render(r, a); m.tS.value = a.texture; m.uGo.value.set(0, d, 0); this.pMean.render(r, to); };
-      look(q, low, ground); blur(L.h, mean); blur(low, flat); const u = this.pUp.uniforms; u.tS.value = mean.texture; u.tLow.value = low.texture; u.tFlat.value = flat.texture; this.pUp.render(r, L.mean); for (const t of [a, mean, low, flat]) t.dispose();
+      look(q, low, ground); blur(L.h, mean); blur(low, flat); const u = this.pUp.uniforms; u.tS.value = mean.texture; u.tLow.value = low.texture; u.tFlat.value = flat.texture; this.pUp.render(r, L.mean); for (const t of [a, mean, low, flat]) t.dispose(); pause();
     }
-    if (dots) { dots.geometry.dispose(); dots.material.dispose(); } frame.uCam.value.copy(was); r.setRenderTarget(null); e.first = true; this.ready = true;
+    if (dots) { dots.geometry.dispose(); dots.material.dispose(); } if (first) e.first = this.ready = true;
   }
   // Something large has been put up since: only its own heights are added. list: [[geometry, starts, counts], …], stretches of its index.
   more(list) {
@@ -60,7 +65,7 @@ export class Afar {
   // The sun has moved. now: finish at once instead of a few passes per frame.
   relight(now = false) { if (!this.ready) return; if (!this.work) this.work = this.levels.map(L => [0, 1].map(() => rt(L.px, L.px, { format: THREE.RedFormat }))); this.job = { l: 0, k: -1 }; if (now) while (this.job) this.advance(); }
   advance() {
-    if (!this.job) return; const r = this.e.r, sun = this.e.sky.light;
+    if (this.redo) { if (this.redo.next().done) { this.redo = null; this.relight(); } return; } if (!this.job) return; const r = this.e.r, sun = this.e.sky.light;
     for (let n = 0; n < 3 && this.job; n++) {
       const j = this.job, L = this.levels[j.l], W = this.work[j.l], flat = Math.hypot(sun.x, sun.z) || 1e-4, dx = sun.x / flat, dz = sun.z / flat, rise = Math.max(sun.y, 0.012) / flat, go = (u, t) => u.uGo.value.set(dx * t / L.s, -dz * t / L.s, t * rise);
       if (j.k < 0) { const u = this.pFirst.uniforms; u.tS.value = L.h.texture; go(u, 0.8 * L.tx); this.pFirst.render(r, W[0]); j.k = 0; }

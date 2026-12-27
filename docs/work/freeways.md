@@ -64,6 +64,20 @@ Owner: `freeways` (`src/world/freeways/**`, `tools/bake/freeways.mjs`, `tools/ba
 
 In the page: `recipe.js` opens it, `walls.js` tells what stands at the edges, `grow.js` makes decks and barriers, `tube.js` and `tunnels.js` the tunnels, `under.js` girders, columns and abutments, `mask.js` the ground's mask, `deck.js`, `parts.js` and `signs.js` the materials, `gear.js` lamps, sign bridges and signs, `signface.js` what a sign looks like, `works.js` the makes of viaducts with their parapets, `marks.js` painted marks, `plates.js` small solids, `toll.js` the gate, `portals.js` what is made by hand at the mouths of the city's tunnels, `hang.js` signs and painted words there, `street.js` kerbs, walks and railings of streets.
 
+## What comes after the first picture
+
+An ordinary visit by day begins on Hyde Street and looks at the bay. Measured on 26 December: the time until that picture is processor work, and a third of it went into things that stand behind the visitor. Since 27 December they are made while the first picture already stands (`FIRST` in `src/main.js`):
+
+- **Far houses** (`src/world/town`): one helper makes the 13 blocks which the first view may show (38 houses). All others follow as two lots, nearer ones first; the houses south of the county line are a further lot, only for those who go there. `town.whole` resolves when all are there: whoever asks the town for houses once and remembers the answer has to wait for it (as `famous` does).
+- **Freeways** (`src/world/freeways/index.js`, `stands`): grown before the picture is up if the processor has time, sent to the graphics card after it. The ground opens (`openHoles`) only once the decks are there in full.
+- **Houses close by** that the first view does not show stay simple until the picture stands (`Houses.all()`).
+- Nothing pops: `trickle(engine)` sends 3 MB with every frame, `turns(engine).hurry(tiles.soft)` builds the shaders of one dissolve ahead of all others, then the pieces dissolve in. Then `afar.again()` measures heights and shade of far away once more, a step with every frame.
+- Everything before the first picture, as it used to be: `?all`, still pictures, films, another `?view=`, visits at night.
+
+Two pages built side by side, old and new, with processor time per process: `.cache/freeways-load/pair.sh`, `lab.mjs`, `air.mjs` (not in git). Compare processor time, not seconds, while others work on this computer. A picture taken with the browser's own screenshot at `sf.ready` shows the poster, not the page: take it right after `pFinal` has drawn.
+
+**What is left on the way to the first picture:** the shader of the ground (1.8 s alone, up to 7.6 s when crowded) now decides when it comes; `house` is so far the only one with a light version (`#ifndef LITE`).
+
 ## Lessons
 
 - The scan cannot see a road below another one: there the lower deck needs edges from its lines, and columns come from a rule.

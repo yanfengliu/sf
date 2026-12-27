@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { ACROSS, CELL, SECTIONS, centre, join, part, recordOf, sampler, towersAt } from './record.js';
-import { town, townMaterial } from './material.js';
+import { ACROSS, CELL, SECTIONS, SOUTH, centre, join, part, recordOf, sampler, towersAt } from './record.js';
+import { townMaterial } from './material.js';
 import { houseMaterial } from '../buildings/material.js';
-import { Tiles, Pages, dataTexture, release, spend } from '../../engine/batch.js';
+import { Tiles, Pages, dataTexture, release, spend, turns } from '../../engine/batch.js';
+import { trickle } from '../../engine/trickle.js';
 import { marker } from '../regions.js';
 import { unpack } from '../pack.js';
 import { shopTable } from '../buildings/shops.js';
@@ -14,28 +15,58 @@ import { towersOf } from '../buildings/towers.js';
 // with the same generator as the detailed streets, and the nearest houses down to their door handles.
 const NEAR = 62, MID = 170, BLOCK = 560, KEEP = 1.10;
 const LAYOUT = { position: [Float32Array, 3, false], aN: [Int8Array, 4, true], aCol: [Uint8Array, 4, false], aUv: [Int16Array, 4, false], aSd: [Uint8Array, 4, false] };
-const named = g => ({ position: g.pos, aN: g.nor, aCol: g.col, aUv: g.uv, aSd: g.sd, index: g.idx });
+const STILL = typeof location !== 'undefined' && new URLSearchParams(location.search).has('still'), named = g => ({ position: g.pos, aN: g.nor, aCol: g.col, aUv: g.uv, aSd: g.sd, index: g.idx }), buffers = o => Object.values(o ?? {}).filter(ArrayBuffer.isView).map(a => a.buffer);
 
 export class Town {
-  // The workers fetch and unpack the houses themselves and begin with the light version of the whole city, so make them early.
-  constructor() { Object.assign(this, { zoom: 1, held: new Map(), asked: new Map(), ready: [], at: new Map(), shapes: new Map(), names: null, away: new Away(), doors }); const K = this.K = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 2)); this.workers = Array.from({ length: K }, (_, k) => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.jobs = 0; w.first = new Promise((ok, no) => { w.onerror = e => no(new Error('town worker: ' + e.message)); w.onmessage = ({ data }) => data.trouble ? console.error('[houses]', data.trouble) : data.error ? no(new Error('town worker: ' + data.error)) : ok(data); }); w.first.catch(() => {}); const cut = q => Math.floor(SECTIONS * q / K); w.postMessage({ sections: Array.from({ length: cut(k + 1) - cut(k) }, (_, j) => cut(k) + j) }); return w; }); }
+  // The workers fetch and unpack the houses themselves and begin with the light version, so make them early.
+  // view: { x, z, u: direction on the map, wide: tangent of half its width }, the first view of an ordinary visit. Then only the blocks which it may show are made at first, by a single worker, and the rest once rest() is called: every worker costs as much time to warm up as a twelfth of the city to build.
+  constructor(view = null) {
+    Object.assign(this, { view, zoom: 1, held: new Map(), asked: new Map(), ready: [], at: new Map(), shapes: new Map(), names: null, away: new Away(), doors, T: null, runs: [], ball: new Float32Array(0), fine: new Float32Array(0), order: [], lots: [], workers: [], jobs: new Map(), pieces: 0, triangles: 0 });
+    this.K = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 2)); this.most = view ? Math.min(2, this.K) : this.K; const cut = q => Math.floor(SECTIONS * q / this.K);
+    this.first = this.lot(view ? [{ sections: [0], view }] /* the northern shore, all that lies ahead */ : Array.from({ length: this.K }, (_, k) => ({ sections: Array.from({ length: cut(k + 1) - cut(k) }, (_, j) => cut(k) + j) }))); this.first.catch(() => {}); if (!view) this.whole = this.first;
+  }
+
+  // ---- the workers. keep: so many of the first ones are left to the blocks around the camera
+  worker(keep = 0) {
+    let w = null; for (let k = keep; k < this.workers.length; k++) if (!w || this.workers[k].jobs < w.jobs) w = this.workers[k]; if (w && (!w.jobs || this.workers.length >= this.most)) { w.jobs++; return w; }
+    w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.jobs = 1; this.workers.push(w); w.onerror = e => { console.error('town worker', e.message); for (const j of this.jobs.values()) if (j.w === w) j.no(new Error('town worker: ' + e.message)); };
+    w.onmessage = ({ data: d }) => { if (d.trouble) { console.error('[houses]', d.trouble); return; } w.jobs--; const j = this.jobs.get(d.job); if (!j) { this.ready.push(d); return; } this.jobs.delete(d.job); if (d.error) j.no(new Error('town worker: ' + d.error)); else j.ok(d); }; return w;
+  }
+  ask(msg, transfer = [], keep = 0) { return new Promise((ok, no) => { const w = this.worker(keep), job = this.last = (this.last ?? 0) + 1; this.jobs.set(job, { w, ok, no }); w.postMessage({ ...msg, job }, transfer); }); }
+  // The light version of a lot of blocks, made in shares side by side.
+  async lot(shares, keep = 0) { const parts = await Promise.all(shares.map(s => this.ask(s, [], keep))); return parts.length > 1 ? this.ask({ glue: parts }, [...new Set(parts.flatMap(p => [...buffers(p), ...buffers(p.T)]))] /* arrays of one file share its memory */, keep) : parts[0]; }
+
   // grid: heights of the ground.
   async build(engine, grid) {
-    this.engine = engine; this.ground = sampler(grid); marker().then(f => { this.mark = f; }); const names = shopTable(unpack).then(t => { this.shops = t.city; this.strings = t.strings; }), parts = await Promise.all(this.workers.map(w => w.first)); await names; const T = this.T = join(parts.map(p => p.T)), runs = this.runs = parts.flatMap(p => p.runs); parts.flatMap(p => p.cells).forEach((k, r) => { if (!this.at.has(k)) this.at.set(k, []); this.at.get(k).push(r); });
-    let nq = 0, ni = 0; for (const p of parts) { nq += p.quads.length / 4; ni += p.idx.length; } const Q = new Uint32Array(4096 * Math.ceil(nq / 4096) * 4), H = new Uint32Array(5120 * Math.ceil((T.n + (T.tow?.n ?? 0)) / 1024) * 4) /* 20 words for every house, then for every tower */, I = new Uint32Array(ni), start = new Uint32Array(runs.length), count = new Uint32Array(runs.length), ball = this.ball = new Float32Array(runs.length * 4); let q = 0, i = 0, r = 0, h = 0;
-    for (const p of parts) { Q.set(p.quads, q * 4); const own = p.T.n * 20; H.set(p.homes.subarray(0, own), h); h += own; if (p.T.tow) H.set(p.homes.subarray(own), p.T.tow.first * 20); const v = q * 4; for (let j = 0; j < p.idx.length; j++) I[i + j] = p.idx[j] + v; for (let j = 0; j < p.start.length; j++) { start[r + j] = p.start[j] + i; count[r + j] = p.count[j]; } ball.set(p.ball, r * 4); q += p.quads.length / 4; i += p.idx.length; r += p.start.length; }
-    // Where a tower has uprights closer than 2.6 m, its block turns to the far version sooner: real uprights as thin as a pixel jump from frame to frame, the far version fades them to their mean (material.js). See H[o + 15] in massing.js.
-    this.fine = new Float32Array(runs.length).fill(1); runs.forEach(([a, b], k) => { const see = r => { const w = H[r * 20 + 15]; if (!(w >>> 31) && w & 2047) this.fine[k] = Math.max(0.36, Math.min(this.fine[k], (w & 2047) / 52)); }; for (let i = a; i < b; i++) { see(i); for (let [j, e] = towersAt(T.tow, i); j < e; j++) see(T.tow.first + j); } });
-    const tex = (a, w) => spend(dataTexture(a, w, a.length / 4 / w, THREE.RGBAIntegerFormat, THREE.UnsignedIntType, 'RGBA32UI')); town.tQuad.value = tex(Q, 4096); town.tHome.value = tex(H, 5120);
-    const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(I, 1)); this.show = new Uint8Array(runs.length).fill(1); this.far = new Tiles(this.engine, townMaterial(), { geo: g, start, count }, ball, { show: this.show, name: 'town', blend: true }); release(g); this.pages = new Pages(this.engine, houseMaterial(this.engine), LAYOUT, { verts: 1 << 19, slots: 4096, name: 'town-near' }); for (let k = 0; k < 3; k++) this.pages.page(); /* room set aside now, so that the first walk does not stall */ this.pieces = nq; this.triangles = ni / 3;
-    for (const w of this.workers) { w.first = null; w.onerror = e => console.error('town worker', e.message); w.onmessage = ({ data }) => { if (data.trouble) { console.error('[houses]', data.trouble); return; } w.jobs--; this.ready.push(data); }; } return this;
+    this.engine = engine; this.ground = sampler(grid); marker().then(f => { this.mark = f; }); const names = shopTable(unpack).then(t => { this.shops = t.city; this.strings = t.strings; }), lot = await this.first; await names; this.put(lot, this.tiles(lot, new THREE.BufferAttribute(lot.idx, 1), 1));
+    this.pages = new Pages(this.engine, houseMaterial(this.engine), LAYOUT, { verts: 1 << 19, slots: 4096, name: 'town-near' }); for (let k = 0; k < 3; k++) this.pages.page(); /* room set aside now, so that the first walk does not stall */ return this;
   }
+  tables({ quads, homes }) { return [[quads, 4096], [homes, 5120]].map(([a, w]) => dataTexture(a, w, a.length / 4 / w, THREE.RGBAIntegerFormat, THREE.UnsignedIntType, 'RGBA32UI')); }
+  tiles(lot, index, show, tab = this.tables(lot).map(spend)) { const g = new THREE.BufferGeometry(); g.setIndex(index); const T = new Tiles(this.engine, townMaterial(...tab), { geo: g, start: lot.start, count: lot.count }, lot.ball, { show: new Uint8Array(lot.start.length).fill(show), name: 'town', blend: true }); if (index.array) release(g); return T; }
+  // The blocks of a lot get the numbers after those already there.
+  put(lot, tiles) {
+    const from = this.runs.length, more = (a, b) => { const o = new Float32Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; }; this.lots.push({ tiles, from }); for (const r of lot.runs) this.runs.push(r); this.ball = more(this.ball, lot.ball); this.fine = more(this.fine, lot.fine); lot.cells.forEach((c, k) => { if (!this.at.has(c)) this.at.set(c, []); this.at.get(c).push(from + k); });
+    if (lot.T) this.T = this.T ? join([this.T, lot.T]) : lot.T; this.order = Array.from(this.runs, (_, k) => k).sort((a, b) => this.runs[a][0] - this.runs[b][0]); this.pieces += lot.nq; this.triangles += lot.idx.length / 3;
+  }
+  // The far version of block k: which lot it belongs to, and its number there.
+  lotOf(k) { let l = this.lots.length - 1; while (this.lots[l].from > k) l--; return this.lots[l]; }
+  far = { turn: (k, on) => { const l = this.lotOf(k); l.tiles.turn(k - l.from, on); }, busy: k => { const l = this.lotOf(k); return l.tiles.busy(k - l.from); } };
+  // All other blocks, the nearer ones first. stands: resolves when the first picture is up; nothing goes to the graphics card before that. Each lot dissolves into view as a whole. more(): called after each.
+  rest(stands, more = () => {}) {
+    if (!this.view) return this.whole; this.most = this.K; const keep = this.K > 2 ? 1 : 0, all = [[{ sections: [0], but: this.view }, { sections: [1] }, { sections: [2] }, { sections: [3] }], Array.from({ length: SECTIONS - 4 }, (_, k) => ({ sections: [k + 4] }))].map(shares => this.lot(shares, keep));
+    return this.whole = (async () => { await stands; const open = turns(this.engine).hurry(this.lots[0].tiles.soft); for (const l of all) { await this.late(await l, open); more(); } })();
+  }
+  async late(lot, open) { const T = trickle(this.engine), tab = this.tables(lot), [index, sent] = T.buffer(lot.idx, { index: true }); await Promise.all([sent, ...tab.map(t => T.texture(t)), open]); const tiles = this.tiles(lot, index, 0, tab); await turns(this.engine).hurry(tiles.soft); this.put(lot, tiles); for (let k = 0; k < lot.runs.length; k++) tiles.turn(k, true); }
+  // The houses south of the county line (tools/bake/houses/south.mjs) are one more lot. It comes when one could see it, from the southern half of the city or from high up, and never with a first visit. They count on after the houses of the city, but T.n stays the number of these: residents, rooms and shops know no others.
+  sees(eye) { return !this.south && this.whole && (eye.z > 3600 || eye.y > 150); }
+  more(now) { return this.south ??= (async () => { await this.whole; const n = this.T.n, lot = await this.lot(SOUTH.map(k => ({ sections: [k], first: n }))); if (now) this.put(lot, this.tiles(lot, new THREE.BufferAttribute(lot.idx, 1), 1)); else await this.late(lot); this.T.n = n; })().catch(e => console.error('[houses] south of the city', e)); }
+  async awaited() { let on = true; this.more(true).then(() => { on = false; }); while (on) { trickle(this.engine).flush(); await new Promise(r => setTimeout(r, 4)); } }
   gap(k, eye) { const q = k * 4, b = this.ball; return Math.hypot(b[q] - eye.x, b[q + 1] - eye.y, b[q + 2] - eye.z) - b[q + 3]; }
 
   // ---- in full around the camera: blocks within BLOCK metres, single houses nearer still
   want(q, j, eye) { const b = q.ball, o = j * 4, z = this.zoom, d = Math.hypot(b[o] - eye.x, b[o + 1] - eye.y, b[o + 2] - eye.z) - b[o + 3] * 0.8, cur = q.lod[j]; return d < NEAR * z * (cur === 0 ? KEEP : 1) ? 0 : d < MID * z * (cur < 2 ? KEEP : 1) ? 1 : 2; }
   wide(k) { return BLOCK * this.fine[k] * this.zoom * (this.held.has(k) ? KEEP : 1); }
-  send(key, job, msg) { let w = this.workers[0]; for (const v of this.workers) if (v.jobs < w.jobs) w = v; w.jobs++; this.asked.set(key, job); w.postMessage(msg, Object.values(msg.T).filter(ArrayBuffer.isView).map(a => a.buffer)); }
+  send(key, job, msg) { this.asked.set(key, job); this.worker().postMessage(msg, buffers(msg.T)); }
   // What is missing, nearest first.
   plan(eye, room) {
     const todo = [], z = this.zoom; for (const k of [...this.held.keys()]) if (this.gap(k, eye) > this.wide(k)) this.leave(k);
@@ -47,7 +78,7 @@ export class Town {
   take(d, eye) {
     if (d.error) { console.error('town worker', d.error); return 0; }
     const g = d.g, nv = g.pos.length / 3; if (d.cell !== undefined) { if (this.far.busy(d.cell)) return -1; this.asked.delete(d.cell); if (this.gap(d.cell, eye) > this.wide(d.cell) * KEEP) return 0; this.enter(d.cell, g); return nv; }
-    const key = -1 - d.house, [k, j] = this.asked.get(key), q = this.held.get(k); if (q && this.busy(q, j)) return -1; this.asked.delete(key); if (!q || this.want(q, j, eye) !== d.lod) return 0; const old = q.near.get(j), h = this.pages.put(named(g), nv, balls(q.ball.subarray(j * 4, j * 4 + 4)), d.parts); q.near.set(j, h); this.away.keep(this.pages, h, d.house); doors.come('t' + d.house, { town: d.house }, d.doors); if (old) this.pages.drop(old); else this.pages.show(q.h, j, false); q.lod[j] = d.lod; return nv;
+    const key = -1 - d.house, [k, j] = this.asked.get(key), q = this.held.get(k); if (q && this.busy(q, j)) return -1; this.asked.delete(key); if (!q || this.want(q, j, eye) !== d.lod) return 0; const old = q.near.get(j), h = this.pages.put(named(g), nv, balls(q.ball.subarray(j * 4, j * 4 + 4)), d.parts); q.near.set(j, h); this.away.keep(this.pages, h, d.house); if (d.house < this.T.n) doors.come('t' + d.house, { town: d.house }, d.doors); if (old) this.pages.drop(old); else this.pages.show(q.h, j, false); q.lod[j] = d.lod; return nv;
   }
   // Is house j of a block still dissolving into another version?
   busy(q, j) { const h = q.near.get(j); return h ? this.pages.busy(h) : this.pages.busy(q.h, j); }
@@ -55,16 +86,16 @@ export class Town {
   leave(k) { const q = this.held.get(k); if (this.far.busy(k) || q.house.length && q.lod.some((_, j) => this.busy(q, j))) return; for (const [j, h] of q.near) { this.pages.drop(h); doors.gone('t' + q.house[j]); } if (q.h) this.pages.drop(q.h); this.held.delete(k); this.far.turn(k, true); }
   plain(q, j) { if (this.busy(q, j)) return; const h = q.near.get(j); if (h) { this.pages.drop(h); q.near.delete(j); doors.gone('t' + q.house[j]); this.pages.show(q.h, j, true); } q.lod[j] = 2; }
   // For the rooms behind the windows (../interiors/): dissolves the painted panes on side k (../interiors/sides.js) of house i away, or back. Answers false if the house does not stand in full yet.
-  panes(i, k, away) { let a = 0, b = this.runs.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (this.runs[m][0] <= i) a = m; else b = m - 1; } return this.away.turn(this.pages, this.held.get(a)?.near.get(i - this.runs[a][0]), i, k, away); }
+  panes(i, k, away) { let a = 0, b = this.order.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (this.runs[this.order[m]][0] <= i) a = m; else b = m - 1; } const r = this.order[a]; return this.away.turn(this.pages, this.held.get(r)?.near.get(i - this.runs[r][0]), i, k, away); }
   ballOf(i) { const T = this.T, [X, Z] = centre(T, i); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let s = T.start[i]; s < T.start[i + 1]; s++) { const x = T.p[s * 2] / 50, z = T.p[s * 2 + 1] / 50; a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } for (const q of this.strings?.get(i) ?? []) { a = Math.min(a, q.b[0]); b = Math.min(b, q.b[2]); c = Math.max(c, q.b[0]); d = Math.max(d, q.b[2]); } /* lanterns over the street */ const y0 = T.y[i * 3 + 2] / 50; let y1 = T.y[i * 3 + 1] / 50; for (let [k, e] = towersAt(T.tow, i); k < e; k++) y1 = Math.max(y1, y0 + T.tow.top[k] / 25); return [X + (a + c) / 2, (y0 + y1) / 2, Z + (b + d) / 2, Math.hypot(c - a, d - b, y1 - y0 + 6) / 2 + 1]; }
   // Every frame. At most one block, or a few houses, are sent to the graphics card at a time.
-  update(eye, zoom = 1) { this.zoom = zoom; this.fetch(eye, 24000); if ((this.tick = (this.tick || 0) + 1) % 6 === 0) this.plan(eye, this.K * 2 + 2); }
+  update(eye, zoom = 1) { this.zoom = zoom; this.fetch(eye, 24000); if ((this.tick = (this.tick || 0) + 1) % 6 === 0) { this.plan(eye, this.K * 2 + 2); if (this.tick > 180 && this.sees(eye)) this.more(); } }
   // Takes finished pieces in the order in which they came, up to so many vertices.
   fetch(eye, room) { let v = 0; const R = this.ready; for (let i = 0; i < R.length && v < room;) { const n = this.take(R[i], eye); if (n < 0) i++; else { R.splice(i, 1); v += n; } } }
   // The blocks around the place where the visit starts, while the rest of the page is still being put together.
   begin(eye, zoom = 1) { this.zoom = zoom; this.plan(eye, 1e9); }
   // All of it, right now. For still pictures.
-  async settle(eye, zoom = 1) { this.zoom = zoom; for (let n = 0; n < 8; n++) { this.engine.finish(); this.plan(eye, 1e9); if (!this.asked.size && !this.ready.length) return; while (this.asked.size || this.ready.length) { this.engine.finish(); this.fetch(eye, 1e12); if (this.asked.size) await new Promise(r => setTimeout(r, 4)); } } this.engine.finish(); }
+  async settle(eye, zoom = 1) { this.zoom = zoom; if ((STILL || this.tick) && this.sees(eye)) await this.awaited(); for (let n = 0; n < 8; n++) { this.engine.finish(); this.plan(eye, 1e9); if (!this.asked.size && !this.ready.length) return; while (this.asked.size || this.ready.length) { this.engine.finish(); this.fetch(eye, 1e12); if (this.asked.size) await new Promise(r => setTimeout(r, 4)); } } this.engine.finish(); }
 
   // ---- walls to bump into and names to show
   // Outlines touching a square of the map, those of towers before that of the house they stand on.

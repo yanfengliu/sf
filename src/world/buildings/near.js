@@ -9,3 +9,6 @@ export function ballOf(r) {
 export const level = (d, zoom, cur = 2) => d < NEAR * zoom * (cur === 0 ? KEEP : 1) ? 0 : d < MID * zoom * (cur < 2 ? KEEP : 1) ? 1 : 2;
 // Longer lenses bring houses closer, so they get their detail from further away.
 export const zoomOf = fov => Math.max(1, Math.min(3, Math.tan(25 * Math.PI / 180) / Math.tan(fov * Math.PI / 360)));
+export const ASIDE = 12; // metres beside a view: a house there may still throw its shadow into it, though that of its simple version is much the same
+// May a view show something at x, z that reaches r metres around? view: { x, z, u: its direction on the map, wide: tangent of half its width }.
+export const shown = (view, x, z, r) => { const a = x - view.x, b = z - view.z, { u: [p, q], wide } = view, along = a * p + b * q; return along > -r && Math.abs(a * q - b * p) < Math.max(along, 0) * wide + r * Math.hypot(1, wide); };
