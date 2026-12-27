@@ -28,7 +28,7 @@ The laser scan of 2023 is the truth for every place and size. Everything else is
 - Curb pieces of the survey that already touch are joined first; only what is left over can be the mouth of an alley.
 - An alley may not be wider than the room between the lots on both sides. Block-long parking records have to be cut into spaces.
 - Concrete or asphalt: read it off the raw aerial photograph, relative to the streets around it, never from the street's class.
-- Whenever `yards.mjs` has run on a sheet, `tools/bake/yards/bare.mjs <sheets> --write` runs after `trees.mjs` and `trees/bushes.mjs`: brush ground where no bush was planted is as dark as wet asphalt until then.
+- Brush ground where no bush was planted is as dark as wet asphalt until `tools/bake/yards/bare.mjs` has run. `yards.mjs` starts it by itself at its end since the step was forgotten twice (the second time it went out to the city on 27 December, 07:53): **a step that must follow another one belongs into that one, not into a note.** Only when bushes are to be planted anew: `yards.mjs … --plant`, then `trees.mjs`, `trees/bushes.mjs`, then `bare.mjs … --write` by hand.
 - After a change of the street field, bake in this order: `photos.mjs near city`, `trees.mjs`, `city.mjs`, `sheet-ground.mjs all`, `seat.mjs`, `city.mjs` again.
 - A plane fitted across a wall climbs the wall. Fit each side by itself.
 - What lifts the ground beside something may never lift it above the edge it comes up to.

@@ -47,7 +47,7 @@ export const YARD = /* glsl */`
 uniform highp sampler2D tPave; uniform highp usampler2DArray tYard;
 float dryness(float a, float b, float c) { return smoothstep(0.56, 0.80, a * 0.6 + b * 0.4 + 0.22 * (c - 0.5)); } /* of a lawn: noise of 9 m, 1.7 m and 0.35 m */
 float unparched(vec3 c) { return 1.0 - smoothstep(0.80, 1.12, c.r / max(c.g, 1e-3)); } /* a lawn that is straw already (yards.mjs) gets no drier */
-float coverAt(int kind, float a, float b) { float n = a * 0.62 + b * 0.38; return kind == 10 ? 0.30 + 0.70 * smoothstep(0.30, 0.46, n) : kind == 9 ? 0.6 * smoothstep(0.58, 0.70, n) : 0.0; } /* how much of a bed or of bare soil low plants have covered */
+float coverAt(int kind, float a, float b) { float n = a * 0.62 + b * 0.38; return kind == 10 ? 0.30 + 0.70 * smoothstep(0.30, 0.46, n) : kind == 9 ? 0.6 * smoothstep(0.53, 0.76, n) : 0.0; } /* how much of a bed or of bare soil low plants have covered */
 /* Ground that nobody mows (14 dune, 15 wild): how much of it grass covers, and the colour of that grass. n1, n2: noise of 1.7 m and 0.35 m */
 float wildAt(int kind, vec2 p, float n1, float n2) { return kind == 14 ? 0.88 * smoothstep(0.34, 0.56, vnoise(p * 0.085 + 17.0) * 0.35 + n1 * 0.45 + n2 * 0.20) : 0.62 + 0.38 * smoothstep(0.30, 0.50, n1 * 0.6 + n2 * 0.4); }
 vec3 wildCol(int kind, vec2 p, vec3 col, float n1, float n2) { if (kind == 14) { float mat_ = smoothstep(0.62, 0.68, vnoise(p * 0.12 + 90.0 + 0.6 * vec2(n1 - 0.5, n2 - 0.5)) + 0.05 * (n2 - 0.5)); return mix(mix(vec3(0.100, 0.116, 0.060), vec3(0.200, 0.176, 0.098), smoothstep(0.35, 0.70, vnoise(p * 0.21 + 40.0))) * (0.82 + 0.36 * n2), mix(vec3(0.052, 0.070, 0.026), vec3(0.128, 0.062, 0.032), smoothstep(0.45, 0.70, n1)), mat_); }
