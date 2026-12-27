@@ -1,6 +1,6 @@
 // Opens the simulation in Node: the files of data/work/life as the modules want them, and the box of a map sheet.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { Life } from '../../src/life/index.js';
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), LIFE = path.join(ROOT, 'data/work/life');
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), LIFE = process.env.LIFE_FACTS ?? path.join(ROOT, 'data/work/life') /* another folder for a trial */;
 export const files = async name => { const b = fs.readFileSync(path.join(LIFE, name + '.bin')); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 // A place is found again after a new bake by where it is and what it is.
 export const placeKey = (W, i) => { const [x, z] = W.xz(i); return `${W.kind(i)} ${Math.round(x)} ${Math.round(z)}`; };

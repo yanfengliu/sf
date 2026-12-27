@@ -1,7 +1,7 @@
 // From single ways to a graph: joining them where they share a point, dropping points where nothing meets, finding what hangs together. Heights and the names of streets come from here too.
 import fs from 'node:fs'; import path from 'node:path'; import { WORK } from '../../data/lib.mjs'; import { unpack } from '../pack.mjs';
 const hyp = Math.hypot;
-export const DIR = path.join(WORK, 'life'), read = n => JSON.parse(fs.readFileSync(path.join(DIR, n), 'utf8'));
+export const DIR = process.env.LIFE_FACTS ?? path.join(WORK, 'life') /* another folder for a trial */, read = n => JSON.parse(fs.readFileSync(path.join(DIR, n), 'utf8'));
 
 // The surveyed ground, a height every 7.5 m.
 const land = (await unpack(fs.readFileSync(path.join(WORK, '../../public/world/land.bin')))).find(i => i.name === 'land'), G = land.data.city.array;

@@ -1,8 +1,8 @@
 // The streets as one walks them, for the whole city: corners and what joins them (sidewalks, crossings, stairs, paths), with the time each way on that slope and hub lists (hubs.mjs) → data/work/life/walk.bin
-// Sidewalks, crossings and stairs come from OpenStreetMap, where nearly all of them are drawn; streets without one are walked along the centre line of the city survey.
+// Sidewalks, crossings and stairs come from OpenStreetMap; where it has none, most of the south of the city, two sidewalks are laid along the ones we draw (sides.mjs); only streets that have none there either are walked along the centre line of the city survey.
 // node tools/bake/life/walk.mjs        about a minute, most of it for the hub lists
 import fs from 'node:fs'; import path from 'node:path'; import { RAW, toLocal } from '../../data/lib.mjs'; import { pack } from '../pack.mjs'; import { hubs, search } from './hubs.mjs';
-import { DIR, read, height, length, weave, straighten, compact, parts, nearest, words, proper } from './weave.mjs'; import { WAY, SPEED, slowed, UNIT, CROSSING } from '../../../src/life/way.js'; import { LINE, LOOK, MARK, NAME, high } from './gate.mjs';
+import { DIR, read, height, length, weave, straighten, compact, parts, nearest, words, proper } from './weave.mjs'; import { WAY, SPEED, slowed, UNIT, CROSSING } from '../../../src/life/way.js'; import { LINE, LOOK, MARK, NAME, high } from './gate.mjs'; import { drawn, sidewalks } from './sides.mjs';
 const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6) + ' s ', ...a), hyp = Math.hypot, W = words();
 
 // Centre lines of the city survey.
@@ -40,12 +40,14 @@ for (const w of ways) { // its own name, else the street it runs along; crossing
 }
 log(`${ways.length} ways on foot, ${ways.filter(w => w.name).length} with the name of a street`);
 
-// Streets without a drawn sidewalk: nothing on foot within 19 m at two of three points along them.
+// Streets without a sidewalk on the map: nothing on foot within 19 m at two of three points along them.
 const near = new Map(); for (const w of ways) if (w.kind === WAY.WALK || w.kind === WAY.PLAZA || w.kind === WAY.PATH || w.kind === WAY.STEPS) for (let i = 1; i < w.p.length; i++) { const [ax, az] = w.p[i - 1], [bx, bz] = w.p[i], n = Math.max(1, Math.ceil(hyp(bx - ax, bz - az) / 8)); for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, q = Math.floor(x / 10) * 65536 + Math.floor(z / 10), l = near.get(q); if (l) l.push(x, z); else near.set(q, [x, z]); } }
 const beside = (x, z, r) => { for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) { const l = near.get(Math.floor(x / 10 + i) * 65536 + Math.floor(z / 10 + k)); if (l) for (let j = 0; j < l.length; j += 2) if (hyp(l[j] - x, l[j + 1] - z) < r) return true; } return false; };
 const along = (p, d) => { for (let i = 1; ; i++) { const l = hyp(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (d <= l || i === p.length - 1) { const t = Math.min(1, d / (l || 1)); return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t]; } d -= l; } };
-let added = 0, km = 0; for (const c of centre) { const L = length(c.p); if (L < 12 || [0.3, 0.5, 0.7].filter(f => beside(...along(c.p, L * f), 19)).length >= 2) continue; added++; km += L / 1000; ways.push({ t: {}, p: c.p, n: ['c' + c.a, ...c.p.slice(1, -1).map((_, i) => 'm' + c.id + '/' + i), 'c' + c.b], kind: WAY.ROAD, name: W.of(c.name) }); }
-log(`${added} streets (${km.toFixed(0)} km) without a drawn sidewalk go along their centre line`);
+const bare = centre.filter(c => { const L = length(c.p); return L >= 3 && [0.3, 0.5, 0.7].filter(f => beside(...along(c.p, L * f), 19)).length < 2; }), lights = read('corners.json').filter(c => signal.has(c.id)).map(c => [c.x, c.z]), sides = sidewalks({ all: centre, lines: bare, ways, kind: await drawn(), name: W.of, lights });
+ways.push(...sides.ways); { const q = sides.said; log(`${bare.length} streets without a sidewalk on the map: ${q.both} have one on both sides as they are drawn, ${q.one} on one, ${q.none} have none, ${q.never} of them not even a roadway (nobody walks there); ${q.km.toFixed(0)} km of new sidewalks, ${q.corners} corners, ${q.crossings} crossings, ${q.ties} corners and ${q.ends} paths tied to what the map has`); }
+let added = 0, km = 0; for (const c of centre) { const L = length(c.p); if (L < 12 || !sides.left.has(c)) continue; added++; km += L / 1000; const p = sides.left.get(c); ways.push({ t: {}, p, n: ['c' + c.a, ...p.slice(1, -1).map((_, i) => 'm' + c.id + '/' + i), 'c' + c.b], kind: WAY.ROAD, name: W.of(c.name) }); }
+log(`${added} streets (${km.toFixed(0)} km) without a drawn sidewalk go along their rim`);
 
 const g = weave(ways), link = (a, b) => g.edges.push({ a, b, p: [[g.X[a], g.Z[a]], [g.X[b], g.Z[b]]], kind: WAY.LINK, name: 0, w: {} }); straighten(g); compact(g);
 // Loose ends join what lies next to them.
@@ -55,7 +57,7 @@ for (const [reach, least] of [[30, 0], [150, 1500]]) for (let round = 0, links =
   for (let v = 0; v < g.X.length; v++) { const c = find(v); if (c === main || size.get(c) < least) continue; const u = look(g.X[v], g.Z[v], q => find(q) !== c && size.get(find(q)) >= least, reach); if (u < 0) continue; const d = hyp(g.X[u] - g.X[v], g.Z[u] - g.Z[v]), b = best.get(c); if (!b || d < b.d) best.set(c, { d, u, v }); }
   for (const { u, v } of best.values()) { link(v, u); links++; } if (links) log(`${links} loose parts tied on`);
 }
-{ // Streets along their centre line touch the corners around each of their ends.
+{ // Streets without sidewalks touch the corners around each of their ends.
   const look = nearest(g.X, g.Z, 25), ends = new Set(), foot = new Uint8Array(g.X.length); let k = 0; for (const e of g.edges) if (e.kind === WAY.ROAD) { ends.add(e.a); ends.add(e.b); } else if (e.kind !== WAY.LINK) foot[e.a] = foot[e.b] = 1;
   for (const v of ends) { if (foot[v]) continue; const got = new Set(); for (let i = 0; i < 4; i++) { const u = look(g.X[v], g.Z[v], q => q !== v && foot[q] && !got.has(q), 22); if (u < 0) break; got.add(u); link(v, u); k++; } } log(`${k} links from centre lines to corners`);
 }
