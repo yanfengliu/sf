@@ -1,6 +1,6 @@
 # Prompt for another session
 
-Paste the block below into a new session opened in this folder. Replace ROLE with one of the roles further down, and put that role's job in the last section. Nine sessions exist already: life, interiors, buildings, freeways, data, and four that look after two or three neighborhoods each. [now.md](now.md) says who has which roles and what comes next. Wake those with a message instead of starting them again; this prompt is for a neighborhood or a system that has nobody yet.
+Paste the block below into a new session opened in this folder. Replace ROLE with one of the roles further down, and put that role's job in the last section. Nine sessions exist already: life, interiors, buildings, freeways, data, and four that look after two or three neighborhoods each. [now.md](now.md) says who has which roles and what comes next. Wake those with a message instead of starting them again; this prompt is for a neighborhood or a system that has nobody yet. Whoever takes over the lead itself uses [handoff.md](handoff.md).
 
 ```text
 You are the ROLE session of a project that rebuilds all of San Francisco in the browser, true to life and lived in. You work on main in the folder of this repository, together with several other sessions.
