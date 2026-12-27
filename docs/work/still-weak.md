@@ -30,7 +30,7 @@ State of 27 December 2026. The expert's list and what was done about it is in [s
 
 - Fronts, rooms and yards of ordinary houses; retaining walls, front steps and garage doors (some doors sit on banks no car can climb); about 37 doorways have earth inside; where wires meet houses; tables and parklets outside cafés; parking lots without an outline on the map (63 km of aisles).
 - Which bush is which kind; where hills are mown or wild; what grows under closed woods; which paths are bare earth (15 km, by their color from the air); steps of timber in the woods (236 flights); fences where a garden falls steeply. How dry a lawn is comes from one summer day.
-- About 880 sidewalk trees got the kind of their nearest listed neighbor. Trees and bushes on the Marin side and heights there were not measured by laser.
+- About 880 sidewalk trees got the kind of their nearest listed neighbor. Trees and bushes on the Marin side and heights there were not measured by laser. North of Vista Point the brush on the hills is only painted on the ground; it has no height of its own.
 - Fog, surf and waterfalls: place, size and timing are modeled, not a forecast. No tide anywhere. No surf at China Beach and at the Sutro Baths.
 - All light after dark, except where a photograph showed it, the 5,296 lamps of the parking lots among it. Cars leave offices and shops in the evening by a curve for every kind of neighborhood; the cars along the curbs are the same all day.
 - Piers: shapes and heights are measured, doors and windows follow the Port's nomination and photographs of 1977; Pier 38 has no photograph. The cruise terminal's water side, west wall and night light are guessed.
@@ -57,7 +57,7 @@ State of 27 December 2026. The expert's list and what was done about it is in [s
 - Memory: the page takes about 5 GB in the browser tab and 6 GB in the browser's graphics process after visits to 24 places, and does not grow on a second round. It was never tried on a computer with less than 64 GB of memory or a small graphics card.
 - Any graphics card but an RTX 4090; Firefox and Safari; touch; a slow connection; a 4K screen at 120 Hz at street level.
 - Frame times on a machine that does nothing else: other sessions were always working beside the tests.
-- Flicker and zoom were tested place by place (about thirty places), not on a flight over the whole published city. If the page is opened far from any houses (Sutro Baths), the first long zoom out has one single frame of about 40 ms; from Hyde Street none is longer than 26. The shader of the grown streets still takes 3.9 s to compile on a cold start, the aim is 2.5.
+- Flicker and zoom were tested place by place (about thirty places), not on a flight over the whole published city. If the page is opened far from any houses (Sutro Baths), the first long zoom out has one single frame of about 40 ms; from Hyde Street none is longer than 26. The shader of the grown streets still takes 3.9 s to compile on a cold start, the aim is 2.5. Bars and window rows as fine as the dots of the picture stand still since 27 December as long as the camera does; while walking they can still shimmer.
 - The 57 kinds of houses in full night, reflections at night, most tunnels and most of the 70 street bridges close up, the first seconds after "Go inside" in the buildings added last.
 - The residents' days have not been laid beside films or photographs of real corners.
 
