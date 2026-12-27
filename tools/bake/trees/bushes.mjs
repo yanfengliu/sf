@@ -6,7 +6,8 @@
 // Behind the beaches of the bay and the strait the scrub of the open map is grey and low: the infrared picture hardly sees it, but it is darker than the sand between it. What a region lays out by hand (ground.js) decides as well: brush: 0…1 on an area = how much of it bushes cover; no bush on its pavings.
 // It counts them; --write: -> public/world/bushes.bin (after clear.mjs), columns as in trees.bin; --pic: a list for a picture (out.json).
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import sharp from 'sharp';
-import { unpack } from '../pack.mjs'; import { openScan } from '../houses/roofs.mjs'; import { groundOf, terrainOf } from '../ground/read.mjs'; import { piers } from '../ground/piers.mjs'; import { inPoly } from '../lib.mjs'; import { Decks } from '../freeways/stand.mjs'; import { boxOf } from '../../../src/world/sheets.js'; import { sampler } from '../../../src/world/town/record.js'; import { FINE, byte, tints, written } from './tint.mjs'; import { regional } from '../../lib/hand.mjs'; import { load } from '../../data/index.mjs';
+import { PLACE } from '../../../src/world/ground/facts.js';
+import { unpack } from '../pack.mjs'; import { openScan } from '../houses/roofs.mjs'; import { groundOf, terrainOf } from '../ground/read.mjs'; import { piers } from '../ground/piers.mjs'; import { inPoly } from '../lib.mjs'; import { Decks } from '../freeways/stand.mjs'; import { boxOf } from '../../../src/world/sheets.js'; import { sampler } from '../../../src/world/town/record.js'; import { FINE, byte, tints, written } from './tint.mjs'; import { hands, regional } from '../../lib/hand.mjs'; import { load } from '../../data/index.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'), SOFT = 170, SPOT = 0.65, LEAST = 0.7, MOST = 4.6, REACH = 3.2, APART = 2.3, LUSH = 0.27, LOW = 1.55 /* metres from one bush of the dunes to the next */; let laidOut = null, spans = null;
 
 const chance = (a, b, k) => { let t = Math.imul(a * 73856093 ^ b * 19349663 ^ k * 83492791, 0x2C1B3C6D); t = Math.imul(t ^ t >>> 15, 0x297A2D39); return ((t ^ t >>> 13) >>> 0) / 4294967296; };
@@ -58,7 +59,31 @@ export async function bushes(S, { trees = [] } = {}) {
     const g = rolling(x * 1.9, z * 1.9), c = Math.floor((x - scan.x0) / res), e = Math.floor((z - scan.z0) / res); if (shut[e * W + c] || g < 0.62 - 0.07 * k || green(x, z, true) > 157) continue; let top = 0; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) top = Math.max(top, h[(e + q) * W + c + p] ?? 0);
     const v = Math.min(1.9, Math.max(Math.min(top, 1.7) + 0.1, 0.42 + 0.62 * rolling(x, z)) * (0.8 + 0.4 * chance(i, j, 13))), r = v * (0.95 + 0.45 * chance(i, j, 14)); if (!crowded(x, z, r, 0.5) && !onPath(x, z, r)) plant(Object.assign([x, z, v, r, 0], { dune: true }));
   }
-  return out;
+  if (!out.length) return out;
+  // A green spot in the yard map can lie under a street (Bellevue Avenue).
+  // Test the packed position on the finished triangles, including the regions' work.
+  const g = await groundOf(S, (await (plans ??= hands())).of(S));
+  return out.filter(b => {
+    const x = packed(b[0]), z = packed(b[1]);
+    if (bushConflict(g, x, z, Math.round(b[3] * FINE) / FINE)) return false;
+    b.y = g.at(x, z);
+    return b.y != null;
+  });
+}
+
+let plans;
+const packed = v => Math.round(v * 16) / 16;
+const around = Array.from({ length: 8 }, (_, i) => [0.6 * Math.cos(i * Math.PI / 4), 0.6 * Math.sin(i * Math.PI / 4)]);
+// Preserve planted islands. At a verge keep the body of the bush clear of the lane,
+// using the same fraction of its radius as for paths.
+export function bushConflict(g, x, z, r, k = g.kind(x, z)) {
+  if (k === PLACE.GREEN) return null;
+  if (k !== PLACE.LOT) return 'centre';
+  // The quay lines stop at the borders of N7. NAIP shows the north-east
+  // corner of the freight wharf paved to the water on both sides.
+  if (x >= 3740 && x <= 3885 && z >= 5430 && z < 5700) return 'wharf';
+  for (const [dx, dz] of around) if (g.kind(x + dx * r, z + dz * r) === PLACE.ROAD) return 'over road';
+  return null;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -68,12 +93,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const [x0, z0, x1, z1] = boxOf(S), trees = []; for (let i = 0; i < T.n; i++) if (K[i * 4] !== 255 && A[i * 2] > x0 - 12 && A[i * 2] < x1 + 12 && A[i * 2 + 1] > z0 - 12 && A[i * 2 + 1] < z1 + 12) trees.push([A[i * 2], A[i * 2 + 1], Z[i * 2 + 1]]); const L = await bushes(S, { trees }); if (!L.length) continue; all += L.length;
     const M = L.map(b => b[2]).sort((a, b) => a - b), q = f => M[Math.floor(M.length * f)].toFixed(1); console.log(`${S}: ${L.length} bushes, ${L.filter(b => b[4]).length} of them measured; height ${q(0.05)} … ${q(0.5)} … ${q(0.95)} m; trees ${trees.length}`);
     if (P) { const [file, x, z, r] = [P[0], +P[1], +P[2], +P[3]], in_ = b => Math.abs(b[0] - x) < r && Math.abs(b[1] - z) < r; fs.writeFileSync(file + '.json', JSON.stringify({ S, box: [x - r, z - r, x + r, z + r], bushes: L.filter(in_).map(b => b.map(v => +v.toFixed(2))), trees: trees.filter(in_) })); }
-    if (write) { const g = await groundOf(S); for (const b of L) B.push(Object.assign([...b, g.at(b[0], b[1])], { dune: b.dune })); }
+    if (write) for (const b of L) B.push(Object.assign([...b, b.y], { dune: b.dune }));
   }
   if (write) {
     const [l] = await unpack(fs.readFileSync(path.join(ROOT, 'public/world/land.bin'))), coarse = sampler({ x0: l.x0, z0: l.z0, res: l.res, W: l.W, H: l.H, k: l.k, b: l.b, a: l.data.city.array }), n = B.length, at = new Float32Array(n * 2), size = new Float32Array(n * 2), kind = new Uint8Array(n * 4), rise = new Int16Array(n);
     B.sort((a, b) => Math.floor(a[0] / 48) - Math.floor(b[0] / 48) || a[1] - b[1]); // neighbours follow each other: that packs best
-    B.forEach(([x, z, v, r, , y], i) => { x = at[i * 2] = Math.round(x * 16) / 16; z = at[i * 2 + 1] = Math.round(z * 16) / 16; size[i * 2] = Math.round(v * FINE) / FINE; size[i * 2 + 1] = Math.round(r * FINE) / FINE; kind[i * 4] = chance(Math.round(x * 4), Math.round(z * 4), 7) < (v > 2.3 ? 0.75 : rolling(x / 2.6 + 400, z / 2.6) > 0.64 ? 0.7 : 0.06) ? 1 : 0; kind[i * 4 + 1] = 2; rise[i] = Math.round((y - coarse(x, z) - 0.07 * v) * 100); }); // most of it is coyote brush; the tall ones and some patches are toyon, ceanothus, elder. They sit a hand deep in the grass
+    B.forEach(([x, z, v, r, , y], i) => { x = at[i * 2] = packed(x); z = at[i * 2 + 1] = packed(z); size[i * 2] = Math.round(v * FINE) / FINE; size[i * 2 + 1] = Math.round(r * FINE) / FINE; kind[i * 4] = chance(Math.round(x * 4), Math.round(z * 4), 7) < (v > 2.3 ? 0.75 : rolling(x / 2.6 + 400, z / 2.6) > 0.64 ? 0.7 : 0.06) ? 1 : 0; kind[i * 4 + 1] = 2; rise[i] = Math.round((y - coarse(x, z) - 0.07 * v) * 100); }); // most of it is coyote brush; the tall ones and some patches are toyon, ceanothus, elder. They sit a hand deep in the grass
     const E = { name: 'trees', n, species: ['brush', 'shrub'], data: { at: { array: at }, size: { array: size }, kind: { array: kind }, seed: { array: new Uint16Array(0) }, rise: { array: rise } } }, t = await tints(E), u = written(E, (B.forEach((b, i) => { if (!b.dune) return; const x = Math.round(b[0] * 4), z = Math.round(b[1] * 4), c = chance(x, z, 21), a = chance(x, z, 22); t[i] = c < 0.62 ? byte(0.55 + 0.65 * a, 1.18 + 0.22 * chance(x, z, 23)) : c < 0.84 ? byte(1.2, 0.86 + 0.22 * a) : byte(-0.35 + 0.4 * a, 1.3 + 0.1 * a); }), t)) /* the scrub of the dunes: mostly the yellow green of new leaves, between it brown twigs and silvery lupine */, to = process.env.OUT_BUSHES ?? path.join(ROOT, 'public/world/bushes.bin'); fs.writeFileSync(to + '.new', u); fs.renameSync(to + '.new', to); console.log(`${path.basename(to)} ${(u.length / 1e6).toFixed(2)} MB`);
   }
   console.log(`${all} bushes on ${names.length} sheets in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
