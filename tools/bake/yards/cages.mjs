@@ -1,0 +1,35 @@
+// How far the paint around the lines of a court goes; around those for tennis as far as the fence. Green paint throws back as much infrared light as leaves do, so every test for plants takes it for a lawn; its colour gives it away. The photograph shows where it ends, on each of the four sides.
+//   cages(list, { cell, tone, free, crown })   list: courts as ./courts.mjs lists them. Those with a cage get theirs as the paint shows it: cage = [length, width, middle along, middle across], and ring: its corners, cut where the ground of the next court begins. Those without one get a ring too where the ground around them is painted green or blue; the others stay as they are.
+//   cell(x, z) → number of a spot or -1, tone(o) → its colour, sunlit street = 1, free(o): open ground that nobody has mapped as something else, crown[o]: under a tree
+const STEP = 0.5, FAR = [8.5, 6.5], NEAR = [5.0, 4.0], USUAL = [5.0, 2.9], LIKE = 0.05, painted = r => r && (r[1] > r[0] + 0.03 && r[2] > 0.275 || r[2] > r[1] + 0.02); // a lawn has less blue than any green paint: 0.2 to 0.25 of its light
+const mid = v => { const s = [...v].sort((a, b) => a - b); return s[s.length >> 1]; }, share = t => { const s = t[0] + t[1] + t[2] || 1; return [t[0] / s, t[1] / s, t[2] / s]; };
+export const local = (c, x, z) => { const u = x - c.x, w = z - c.z; return [u * c.dx + w * c.dz, -u * c.dz + w * c.dx]; };
+export const caged = (c, x, z, m = 0) => { const [u, v] = local(c, x, z); return Math.abs(u - (c.cage[2] ?? 0)) < c.cage[0] / 2 - m && Math.abs(v - (c.cage[3] ?? 0)) < c.cage[1] / 2 - m; };
+const on = (c, x, z, m = 0) => { const [u, v] = local(c, x, z); return Math.abs(u) < c.L / 2 + m && Math.abs(v) < c.B / 2 + m; };
+const cut = (R, nx, nz, d) => { const o = []; for (let i = 0; i < R.length; i++) { const a = R[i], b = R[(i + 1) % R.length], p = a[0] * nx + a[1] * nz - d, q = b[0] * nx + b[1] * nz - d; if (p <= 0) o.push(a); if (p < 0 && q > 0 || p > 0 && q < 0) { const t = p / (p - q); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return o; };
+export function cages(list, { cell, tone, free, crown }) {
+  const say = []; let C = list.filter(c => c.cage || c.hard);
+  for (const c of C) { c.fence = !!c.cage;
+    const hu = c.L / 2, hv = c.B / 2, P = c.spot = (u, v) => [c.x + c.dx * u - c.dz * v, c.z + c.dz * u + c.dx * v], T = [], look = (u, v) => { const p = P(u, v), o = cell(...p); if (o >= 0 && free(o) && !crown[o] && !list.some(q => q !== c && on(q, ...p, 0.3))) T.push(share(tone(o))); };
+    for (const e of [1.2, 1.9]) { for (let u = -hu - e; u <= hu + e; u += 0.6) { look(u, -hv - e); look(u, hv + e); } for (let v = -hv; v <= hv; v += 0.6) { look(-hu - e, v); look(hu + e, v); } }
+    const ref = T.length > 24 ? [0, 1, 2].map(i => mid(T.map(t => t[i]))) : null, grey = !ref || Math.abs(ref[1] - 1 / 3) < 0.014 && Math.abs(ref[0] - ref[2]) < 0.03; c.paint = ref; c.grey = grey; c.no = !c.fence && (grey || !painted(ref)); if (c.no) continue;
+    const side = (across, sign) => { const h = across ? hv : hu, w = across ? hu : hv, most = grey ? USUAL[+across] : (c.fence ? FAR : NEAR)[+across]; let last = 0, miss = 0;
+      for (let e = STEP; e <= 7.5; e += 0.25) { let n = 0, hit = 0; for (let t = -w; t <= w; t += 0.65) { n++; const p = across ? P(t, sign * (h + e)) : P(sign * (h + e), t); if (list.some(q => q !== c && on(q, ...p, 0.05))) hit++; } if (hit > n * 0.2) return { e: e / 2, next: true }; }
+      for (let e = STEP; e <= most + 0.01; e += STEP) { let n = 0, like = 0, shut = 0; for (let t = -w; t <= w; t += 0.65) { const p = across ? P(t, sign * (h + e)) : P(sign * (h + e), t), o = cell(...p); n++; if (o < 0 || !free(o)) shut++; else if (crown[o]) n--; else if (grey || share(tone(o)).reduce((s, v, i) => s + Math.abs(v - ref[i]), 0) < LIKE) like++; }
+        if (n < 6 ? e <= USUAL[+across] : like >= n * 0.6 && shut <= n * 0.25) { last = e; miss = 0; } else if (++miss > 1) break; }
+      return { e: last, next: false }; };
+    c.sides = [side(false, -1), side(false, 1), side(true, -1), side(true, 1)]; for (const [i, s] of c.sides.entries()) if (s.e < 1.2 && !s.next && !grey && c.fence) { const across = i > 1, sign = i % 2 ? 1 : -1, h = across ? hv : hu, w = across ? hu : hv; for (let e = STEP; e <= USUAL[+across] + 0.01; e += STEP) { let n = 0, shut = 0; for (let t = -w; t <= w; t += 0.65) { const o = cell(...(across ? P(t, sign * (h + e)) : P(sign * (h + e), t))); n++; if (o < 0 || !free(o)) shut++; } if (shut > n * 0.25) break; s.e = Math.max(s.e, e); } }
+  }
+  C = C.filter(c => !c.no);
+  // courts side by side stand on one piece of ground: they get one and the same line at each end
+  const seen = new Set(), beside = (a, b) => { if (a.fence !== b.fence || Math.abs(a.B - b.B) > 4 || Math.abs(a.dx * b.dx + a.dz * b.dz) < 0.996) return false; const [u, v] = local(a, b.x, b.z); return Math.abs(u) < 3 && Math.abs(v) < (a.B + b.B) / 2 + 9; };
+  for (const c of C) { if (seen.has(c)) continue; const G = [c]; seen.add(c); for (let i = 0; i < G.length; i++) for (const q of C) if (!seen.has(q) && beside(G[i], q)) { seen.add(q); G.push(q); } c.group = G; if (G.length < 2) continue;
+    const ends = [-1, 1].map(s => mid(G.map(q => { const f = Math.sign(q.dx * c.dx + q.dz * c.dz), [u] = local(c, q.x, q.z); return s * u + q.L / 2 + q.sides[f * s > 0 ? 1 : 0].e; }))); for (const q of G) { const f = Math.sign(q.dx * c.dx + q.dz * c.dz), [u] = local(c, q.x, q.z); for (const [i, s] of [-1, 1].entries()) q.sides[f * s > 0 ? 1 : 0].e = Math.max(0.5, ends[i] - s * u - q.L / 2); } }
+  for (const c of C) { const [a, b, d, e] = c.sides.map(s => s.e); c.cage = [c.L + a + b, c.B + d + e, (b - a) / 2, (e - d) / 2]; }
+  for (const c of C) { const [l, w, ou, ov] = c.cage; let R = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => c.spot(ou + s * l / 2, ov + t * w / 2));
+    for (const q of C) { if (q === c || Math.hypot(q.x - c.x, q.z - c.z) > 50) continue; const [ql, qw, qu, qv] = q.cage, Q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => q.spot(qu + s * ql / 2, qv + t * qw / 2)), axes = [[c.dx, c.dz], [-c.dz, c.dx], [q.dx, q.dz], [-q.dz, q.dx]], span = (S, n) => { const v = S.map(p => p[0] * n[0] + p[1] * n[1]); return [Math.min(...v), Math.max(...v)]; }, lines = k => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => k.spot(s * k.L / 2, t * k.B / 2));
+      if (axes.some(n => { const a = span(R, n), b = span(Q, n); return a[1] <= b[0] + 0.02 || b[1] <= a[0] + 0.02; })) continue; let best = null; for (const n of axes) for (const s of [1, -1]) { const m = [n[0] * s, n[1] * s], a = span(lines(c), m), b = span(lines(q), m), gap = b[0] - a[1]; if (!best || gap > best.gap) best = { gap, m, d: (a[1] + b[0]) / 2 }; } if (best.gap > 0) R = cut(R, ...best.m, best.d); }
+    c.ring = R; say.push(`${c.fence ? 'cage' : 'free'} ${c.code} ${c.grey ? 'grey ' : 'paint'} ${(c.paint ?? []).map(v => v.toFixed(3)).join(' ')}  ${c.sides.map(s => s.e.toFixed(1) + (s.next ? '|' : '')).join(' ')}  at ${c.x.toFixed(0)} ${c.z.toFixed(0)}`); }
+  for (const c of C) if (!c.fence) c.cage = null;
+  return { C, say };
+}

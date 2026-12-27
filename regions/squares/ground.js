@@ -7,6 +7,8 @@ const bed = (name, ring, brush = 0.5, stone = 'soil') => ({ name, ring, clip: tr
 export default {
   areas: [
     { name: "St. Mary's Square", ring: GARAGE, y: SURFACE, pave: { stone: 'slate', colour: '#7a6f69', other: '#6c625d', share: 0.4, vary: 0.3, size: [0.62, 0.92], joint: 0.012 }, edge: { stone: 'concrete', colour: '#b3ada2' } },
+    // The stone circle on the lawn of Yerba Buena Gardens, thirteen metres across in the aerial picture of 2022, mottled light and dark; two paths end at it
+    { name: 'Yerba Buena Gardens, stone circle', ring: round(1524.3, 1822.5, 6.6, 44), clip: true, pave: { stone: 'granite', colour: '#a09f98', other: '#83827d', share: 0.42, vary: 0.35, size: [0.45, 0.75], joint: 0.014 }, edge: { stone: 'concrete', colour: '#b9b5ab' } },
     // the public terrace before 650 California Street, five metres higher
     { name: 'Terrace of 650 California Street', ring: [[1276.6, 996.2], [1289.6, 994.1], [1295.2, 1028.0], [1281.9, 1030.2]], clip: true, y: 35.0, pave: { stone: 'granite', colour: '#8f9298', size: [0.6, 1.2], bond: 'running' }, edge: { stone: 'concrete', colour: '#c2bdb2' } },
     { name: 'Old playground', ring: [[1259, 1000.4], [1267.5, 1000], [1266, 1008], [1271, 1015], [1276.4, 1019], [1278.6, 1029], [1270, 1029], [1266, 1016], [1262, 1009]], clip: true, pave: { stone: 'rubber', colour: '#5a6b67' } },
