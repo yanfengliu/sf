@@ -7,7 +7,7 @@ import { LIFTS, SLOPE, STATIONS, WALL, outline, place, round, street } from './p
 const RAD = Math.PI / 180, RISE = 0.17, TREAD = RISE / SLOPE, FAR = 2.4; // FAR: how far the passage goes on behind the closed end
 const weather = [0.06, 0.1, 0.06, 0.02];
 plain('seSlab', 'stone', { joint: [1.22, 0, 0.008, 0.5], weather }); plain('seTile', 'stone', { joint: [0.13, 0.13, 0.012, 0.3], weather }); plain('seCourse', 'stone', { joint: [0.42, 0.105, 0.008, 0.35], weather }); plain('seWall', 'concrete', { joint: [1.22, 2.44, 0.014, 0.4], weather: [0.12, 0.26, 0.1, 0.06] }); plain('seComb', 'metal', { joint: [0.034, 0, 0.012, 0.5] });
-const GRANITE = 0x2c3036, STEEL = 0x9a9b99, DULL = 0x777873, BRONZE = 0x4b4740, KERB = 0x9a948a, CREAM = 0xc9c3b2, WHITE = 0xd6d3c9, STONE = 0x8d897f, INK = 0x17191b;
+const GRANITE = 0x2c3036, STEEL = 0x9a9b99, DULL = 0x777873, BRONZE = 0x5b554b, POST = 0x857d70, BLOCK = 0x73706b, KERB = 0x9a948a, CREAM = 0xc9c3b2, WHITE = 0xd6d3c9, STONE = 0x8d897f, INK = 0x17191b;
 const NAME = { embarcadero: 'EMBARCADERO', montgomery: 'MONTGOMERY', powell: 'POWELL STREET', civic: 'CIVIC CENTER', vanness: 'VAN NESS', church: 'CHURCH', castro: 'CASTRO' };
 // landing half way: its depth and length
 const REST = { embarcadero: [2.12, 1.1], montgomery: [3.23, 2.9], powell: [3.23, 2.9], civic: [2.38, 1.1], vanness: [2.04, 1.0] };
@@ -57,9 +57,9 @@ function mover({ G, F, L, near }, e, v0, v1) {
 // The inside of the hole and the passage behind it: walls, the end hanging down like a curtain with the name on it, ceiling, lamps.
 function inside(T, e) {
   const { ctx, G, F, near } = T, w = e.half - WALL - 0.02, s0 = street(e, 0, 0), bent = round(e), a = bent ? e.end - e.half : e.end - WALL - 0.02, stop = e.end + FAR, lid = s0 - 0.92, slab = e.kind === 'square' || e.kind === 'round', diamond = e.kind === 'square' || e.kind === 'glass', B = u => s0 - Math.max(0, u) * SLOPE - 0.6;
-  const skin = o => e.kind === 'bars' ? [0x9d978b, { sty: STY.seWall, rough: 0.85, ...o }] : diamond ? [CREAM, { sty: STY.seTile, rough: 0.35, ...o }] : [0xb1aa9a, { sty: STY.seCourse, rough: 0.45, ...o }], top = (u, v) => street(e, u, v) + (slab ? e.high - 0.1 : 0.005), first = slab ? (e.station === 'vanness' ? -e.front : 1.95 - e.front) : 0;
+  const skin = o => e.kind === 'bars' ? [0x9d978b, { sty: STY.seWall, rough: 0.85, ...o }] : diamond ? [CREAM, { sty: STY.seTile, rough: 0.35, ...o }] : [0xb1aa9a, { sty: STY.seCourse, rough: 0.45, ...o }], top = (u, v) => street(e, u, v) + (slab ? e.high - 0.1 : 0.005);
   for (const s of [-1, 1]) {
-    G.use(...skin({ ao: 0.85 })); if (first < 0) side(G, -s, s * w, first, 0, street(e, first, s * w) - 0.05, top(first, s * w), street(e, 0, s * w) - 0.05, top(0, s * w), diamond);
+    const first = slab ? begin(e, s) + 0.02 : 0; G.use(...skin({ ao: 0.85 })); if (first < 0) side(G, -s, s * w, first, 0, street(e, first, s * w) - 0.05, top(first, s * w), street(e, 0, s * w) - 0.05, top(0, s * w), diamond);
     const n = near ? 4 : 2; for (let i = 0; i < n; i++) { const p = a * i / n, q = a * (i + 1) / n; G.use(...skin({ ao: 0.85 - 0.12 * i })); side(G, -s, s * w, p, q, B(p), top(p, s * w), B(q), top(q, s * w), diamond); }
     G.use(...skin({ ao: 0.22 })); side(G, -s, s * w, a, stop, B(a), lid, B(stop), lid, diamond);
   }
@@ -74,6 +74,8 @@ const at = (e, u, v, y) => { const [x, z] = place(e)(u, v); return [x, y, z]; };
 // a word on a face that looks to -u, letters upright: [u, y] of its foot
 function flatWord(ctx, G, text, [u, y], h, col = 0xf1efe6) { const T = ctx.geo(); T.use(col, { sty: STY.smooth }); letters(T, text, 0, 0, 0, h, { t: 0.17, d: 0 }); G.use(col, { sty: STY.smooth, ex: 120 }); const b = G.n; for (let i = 0; i < T.n; i++) G.v(u, y + T.P[i * 3 + 1], T.P[i * 3], -1, 0, 0, 0, 0); for (let i = 0; i < T.m; i += 3) G.t(b + T.I[i], b + T.I[i + 1], b + T.I[i + 2]); }
 
+// where a parapet of stone begins on the left (s < 0) and on the right: before it stands a panel of bars, at Montgomery and Powell on the right the sign with the name
+const begin = (e, s) => e.station === 'vanness' ? -e.front : e.kind === 'square' && s > 0 ? 0.3 - e.front : 1.9 - e.front;
 const path = (e, d, u0, n) => outline(e, d, u0, n).map(([u, v]) => [u, v, street(e, u, v)]);
 // Panels of upright steel bars with a boxy post at either end, beside the landing.
 function gate({ G, L, near }, e, a, b, v, col, high) { G.use(col, { sty: STY.metal, rough: 0.4 }); const y = u => street(e, u, v); for (const u of [a + 0.1, b - 0.1]) G.box(u - 0.1, y(u) - 0.1, v - 0.13, u + 0.1, y(u) + high, v + 0.13, 'b'); for (const h of [0.14, high - 0.1]) G.beam(a + 0.2, y(a) + h, v, b - 0.2, y(b) + h, v, 0.06, 0.06); L.use(col); if (near) { const n = Math.round((b - a - 0.4) / 0.15); for (let i = 1; i < n; i++) { const u = a + 0.2 + (b - a - 0.4) * i / n; L.seg(u, y(u) + 0.14, v, u, y(u) + high - 0.1, v, 0.02); } } else for (const h of [0.4, 0.7]) L.seg(a + 0.2, y(a) + h, v, b - 0.2, y(b) + h, v, 0.06); }
@@ -84,11 +86,11 @@ function parapet(T, e) {
     const u0 = -e.front, K = path(e, WALL, u0, n); G.use(KERB, { sty: STY.concrete, rough: 0.85 }); strip(G, K, near ? [[-0.04, -0.5], [-0.04, 0.15], [-0.02, 0.17], [WALL - 0.02, 0.17], [WALL, 0.15], [WALL, -0.25]] : [[-0.04, -0.5], [-0.04, 0.17], [WALL, 0.17], [WALL, -0.25]]);
     const R = path(e, WALL / 2, u0 + 0.3, n); G.use(BRONZE, { sty: STY.metal, rough: 0.5 }); strip(G, R, bar(0.1, h - 0.05, h), { shut: near }); if (near) strip(G, R, bar(0.05, 0.27, 0.32), { shut: true }); L.use(BRONZE);
     if (near) for (const [u, v] of along(R, 0.155)) { const y = street(e, u, v); L.seg(u, y + 0.29, v, u, y + h - 0.03, v, 0.021); } else for (let i = 0; i + 1 < R.length; i++) for (const k of [0.42, 0.68, 0.94]) L.seg(R[i][0], R[i][2] + k, R[i][1], R[i + 1][0], R[i + 1][2] + k, R[i + 1][1], 0.055);
-    for (const v of [-w, w, ...(e.moving ? [0.02] : [])]) { const y = street(e, u0 + 0.2, v); G.use(BRONZE, { sty: STY.metal, rough: 0.45 }); G.box(u0, y - 0.05, v - 0.17, u0 + 0.38, y + h + 0.03, v + 0.17, 'b'); if (near) { F.use(0x322f2a, { sty: STY.metal, rough: 0.5 }); for (const s of [-1, 1]) F.box(u0 + 0.05, y + 0.2, v + s * 0.171 - 0.004, u0 + 0.33, y + h - 0.12, v + s * 0.171 + 0.004, ''); } }
+    for (const v of [-w, w, ...(e.moving ? [0.02] : [])]) { const y = street(e, u0 + 0.2, v); G.use(POST, { sty: STY.metal, rough: 0.36 }); G.box(u0, y - 0.05, v - 0.17, u0 + 0.38, y + h + 0.03, v + 0.17, 'b'); if (near) { F.use(0x322f2a, { sty: STY.metal, rough: 0.5 }); for (const s of [-1, 1]) F.box(u0 + 0.05, y + 0.2, v + s * 0.171 - 0.004, u0 + 0.33, y + h - 0.12, v + s * 0.171 + 0.004, ''); } }
     return;
   }
-  const open = e.station === 'vanness', u0 = open ? -e.front : 1.9 - e.front; G.use(GRANITE, { sty: STY.seSlab, rough: 0.32 }); strip(G, path(e, WALL, u0, n), [[-0.02, h - 0.1], [-0.02, h], [WALL, h], [WALL, -0.3]]);
-  for (const s of [-1, 1]) { G.use(GRANITE, { sty: STY.seSlab, rough: 0.32 }); const v0 = s > 0 ? e.half - WALL - 0.03 : -e.half, v1 = v0 + WALL + 0.03, y = street(e, u0, s * w); G.wall(u0, v0, u0, v1, y - 0.2, y + h - 0.001); if (!open) gate(T, e, -e.front, u0 - 0.02, s * w, STEEL, h - 0.03); }
+  const K = path(e, WALL, begin(e, -1), n), z = K.length - 1; K[z] = [begin(e, 1), K[z][1], street(e, begin(e, 1), K[z][1])]; G.use(GRANITE, { sty: STY.seSlab, rough: 0.32 }); strip(G, K, [[-0.02, h - 0.1], [-0.02, h], [WALL, h], [WALL, -0.3]]);
+  for (const s of [-1, 1]) { const u0 = begin(e, s); G.use(GRANITE, { sty: STY.seSlab, rough: 0.32 }); const v0 = s > 0 ? e.half - WALL - 0.03 : -e.half, v1 = v0 + WALL + 0.03, y = street(e, u0, s * w); G.wall(u0, v0, u0, v1, y - 0.2, y + h - 0.001); if (u0 > 0.5 - e.front) gate(T, e, -e.front, u0 - 0.02, s * w, STEEL, h - 0.03); }
   // the name on a white box at the right hand of somebody arriving
   if (e.kind === 'square') { const u = -e.front - 0.03, v = w, y = street(e, u, v), t = h + 0.08; G.use(0x85877f, { sty: STY.metal, rough: 0.4 }); G.box(u, y - 0.05, v - 0.24, u + 0.34, y + t, v + 0.24, 'b'); G.use(0xe6e4dc, { sty: STY.smooth, rough: 0.5, ex: 100 }); G.quad(u - 0.008, y + 0.1, v - 0.2, u - 0.008, y + 0.1, v + 0.2, u - 0.008, y + t - 0.05, v + 0.2, u - 0.008, y + t - 0.05, v - 0.2); if (near) { const H = Math.min(0.17, 0.17 * (t - 0.3) / width(NAME[e.station], 0.17)); word(ctx, F, NAME[e.station], [u - 0.012, v, y + (t + 0.05) / 2 + width(NAME[e.station], H) / 2], H, '-u', INK); } }
 }
@@ -102,9 +104,9 @@ function house(T, e) {
   const rim = (P, y, hgt) => { for (let i = 0; i < 4; i++) { const p = P[(i + 1) % 4], q = P[i]; G.quad(p[0], y(p) - hgt, p[1], q[0], y(q) - hgt, q[1], q[0], y(q), q[1], p[0], y(p), p[1]); } }; G.use(0x3d4042, { sty: STY.metal, rough: 0.5 }); rim(out, p => Y(p[1]), EDGE);
   G.use(0xf3f0e7, { sty: STY.smooth, rough: 0.7, ex: 26 }); for (let i = 0; i < 4; i++) { const p = out[i], q = out[(i + 1) % 4], r = inn[(i + 1) % 4], s = inn[i]; G.quad(p[0], Y(p[1]) - EDGE, p[1], q[0], Y(q[1]) - EDGE, q[1], r[0], belly, r[1], s[0], belly, s[1]); } G.quad(inn[0][0], belly, inn[0][1], inn[1][0], belly, inn[1][1], inn[2][0], belly, inn[2][1], inn[3][0], belly, inn[3][1]);
   // block with the name, columns
-  const bv = side_ * (w + 0.02), top = y0 + 3.02; G.use(0x8c8c87, { sty: STY.metal, rough: 0.38 }); G.box(front - 0.05, y0 - 0.15, bv - 0.28, front + 1.25, top, bv + 0.28, 'b'); const col = (u, v, foot, r = 0.115) => { G.use(0x9fa09c, { sty: STY.metal, rough: 0.35 }); G.cyl(u, v, r, foot, belly + 0.06, seg, false); };
+  const bv = side_ * (w + 0.02), top = y0 + 3.02; G.use(BLOCK, { sty: STY.metal, rough: 0.36 }); G.box(front - 0.05, y0 - 0.15, bv - 0.28, front + 1.25, top, bv + 0.28, 'b'); const col = (u, v, foot, r = 0.115) => { G.use(0x9fa09c, { sty: STY.metal, rough: 0.35 }); G.cyl(u, v, r, foot, belly + 0.06, seg, false); };
   col(front + 0.25, bv, top - 0.02); col(front + 0.85, bv, top - 0.02); col(front + 0.1, -bv, street(e, front, -bv) - 0.05); for (const u of [back - 0.35, back - 0.95]) for (const s of [-1, 1]) col(u, s * (w - 0.02), street(e, u, s * w) - 0.05, 0.09);
-  if (near) { const H = 0.17, s = NAME[e.station], l = width(s, H); word(ctx, F, s, [front - 0.06, bv, y0 + 0.45 + l], H, '-u', 0x2c2e30); word(ctx, F, s, [front + 0.2, bv + side_ * 0.29, y0 + 0.45 + l], H, side_ > 0 ? '+v' : '-v', 0x2c2e30); }
+  if (near) { const H = 0.17, s = NAME[e.station], l = width(s, H); word(ctx, F, s, [front - 0.06, bv, y0 + 0.45 + l], H, '-u', 0xe4e2da); word(ctx, F, s, [front + 0.2, bv + side_ * 0.29, y0 + 0.45 + l], H, side_ > 0 ? '+v' : '-v', 0xe4e2da); }
   // plinth and clear walls: posts, a rail on top, one at hand height
   const W = [[front + (side_ < 0 ? 1.25 : 0.2), -w], [back, -w], [back, w], [front + (side_ > 0 ? 1.25 : 0.2), w]]; G.use(0x7f807b, { sty: STY.metal, rough: 0.45 });
   for (let i = 0; i < 3; i++) { const [p, q] = W[i], [r, s] = W[i + 1], l = Math.hypot(r - p, s - q), n = Math.max(2, Math.round(l / 1.5)), yp = street(e, p, q), yr = street(e, r, s); G.beam(p, yp + 0.06, q, r, yr + 0.06, s, 0.12, 0.3); G.beam(p, y0 + 2.66, q, r, y0 + 2.66, s, 0.07, 0.07); L.use(0x8b8c87); for (let k = 0; k <= n; k++) { const u = p + (r - p) * k / n, v = q + (s - q) * k / n; L.seg(u, yp, v, u, y0 + 2.66, v, near ? 0.028 : 0.035); } L.seg(p, yp + 1.05, q, r, yr + 1.05, s, 0.02); }
