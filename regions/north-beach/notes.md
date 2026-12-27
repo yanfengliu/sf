@@ -135,7 +135,7 @@ Everything is laid out in the square's own axes: centre (1258, 731), x' along Cl
 
 ### Cable car turntables
 
-- Beach and Hyde Street: middle (-152.15, -613.8), floor 9.17; the bay round it has its middle at (-150.3, -615.2) and a radius of 11 m, five lamps stand on its rim (laser). Bay and Taylor Street: middle (377.2, -416.3), floor 4.34; bollards along both sidewalks (laser), the steel rail round the end after a photograph of 2015. Tracks and tables from the open map (ODbL). Radius of both tables 4.4 m, about as at Powell Street: assumed. The ground there is the hand-made one of the first block, so the bay keeps its asphalt; the table at Beach Street lies up to 8 cm proud of it.
+- Beach and Hyde Street: middle (-152.15, -613.8), floor 9.17; the bay round it has its middle at (-150.3, -615.2) and a radius of 11 m, five lamps stand on its rim (laser). Bay and Taylor Street: middle (377.2, -416.3), floor 4.34; bollards along both sidewalks (laser), the steel rail round the end after a photograph of 2015. Tracks and tables from the open map (ODbL). Radius of both tables 4.4 m, about as at Powell Street: assumed. The ground there is the hand-made one of the first block, so the bay keeps its asphalt; the table at Beach Street lies 5 to 13 cm proud of it, the one at Bay Street 1 to 5 cm. Tracks, lamps and posts stand on that ground, asked from the page along the tracks (`sf.groundAt`), nine of ten points within 6 mm.
 - Not built: the arch with the name at Beach and Hyde Street (its place is not known). The tables do not turn yet under the car. Parked cars stand on the table at Bay Street until the next bake of the parking spaces leaves it free.
 
 ### Stairs at the south portal of the Stockton Tunnel
@@ -185,6 +185,8 @@ Everything is laid out in the square's own axes: centre (1258, 731), x' along Cl
 - Hand-built houses: at most 39,600 / 8,900 / 1,500 triangles at the three levels (501 to 543 Columbus is the largest).
 - All landmarks together: 417,000 triangles, built in 0.4 s in Node (not timed in the page).
 - Nob Hill: Fairmont far 5,999 (limit 6,000) and near 68,789 triangles, its tower 1,380 and 8,280, Mark Hopkins 5,978 and 36,575; each built in under 0.1 s. Far and near versions laid side by side on the stage: alike in outline, colour and rhythm. Zoom from the corner of California and Mason Street to 1,900 m and back: no frame in which more than 0.3 % of the picture popped, 2.5 % in all, frames 9.4 ms apart, one of 50 ms. Flicker (8 frames, 1280 x 800, mean departure of 255): walking towards the Mark Hopkins 1.0, flying past both 3.2, turning on the spot before the Fairmont 12.5; the same turn before the Hobart Building gives 10.5, and the close-ups show edges that move with the turn, nothing that blinks.
+
+- Portsmouth Square: walking over the plaza mean 3.4 of 255, flying over it 8.4 (leaves); far and near version differ by at most 4 % of their outline. Compared with photographs by day (15 h) and looked at by night (21 h and 22 h).
 
 ## Weak
 
