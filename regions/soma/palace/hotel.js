@@ -2,8 +2,8 @@ import { STY, plain, win, letters } from '../../../src/world/assets/landmarks/ki
 import { Front, track, spread, arc, ribbon, FRAME } from '../market/front.js';
 
 // The Palace Hotel at Market and New Montgomery Street (1909, Trowbridge & Livingston; the glass roof of the Garden Court from the same year). Outline, window axes, sills, cornices and roofs from the laser scan of 2023, forms from the photographs named in notes.md.
-const TRIM = 0xc3baab, BRICK = 0xa7967f, REAR = 0xaaa290, IRON = 0x1d211f, SLAB = 0x7c7973, soot = [0.09, 0.18, 0.07, 0];
-plain('phBrick', 'brick', { joint: [0.42, 0.14, 0.022, 0.2], weather: soot }); plain('phBands', 'stone', { joint: [0, 0.58, 0.27, 0.34], weather: soot }); plain('phFlute', 'stone', { joint: [0.27, 0, 0.1, 0.34], weather: soot }); plain('phNet', 'stone', { joint: [0.46, 0.46, 0.12, 0.34], weather: soot });
+const TRIM = 0xc3baab, BRICK = 0xa7967f, SHADE = 0x99886f, REAR = 0xaaa290, IRON = 0x1d211f, SLAB = 0x7c7973, soot = [0.09, 0.18, 0.07, 0];
+plain('phBrick', 'brick', { joint: [0.32, 0.1, 0.02, 0.26], weather: soot }); plain('phBands', 'stone', { joint: [0, 0.58, 0.27, 0.19], weather: soot }); plain('phLintel', 'brick', { joint: [0.13, 0.5, 0.022, 0.3], weather: soot }); plain('phFlute', 'stone', { joint: [0.27, 0, 0.1, 0.34], weather: soot }); plain('phNet', 'stone', { joint: [0.46, 0.46, 0.12, 0.34], weather: soot });
 win('phCourt', { cell: [3.4, 4.07], open: [0.3, 0.2, 0.7, 0.78], depth: 0.2, panes: [1, 2], bar: [0.06, 0.07], glass: '#20272b', shine: 0.12, frame: '#4a463e', blinds: 0.4, lit: -0.3, tilt: 0.012, rough: 0.08, kind: 'brick', joint: [0.215, 0.076, 0.011, 0.2], weather: [0.14, 0.2, 0.1, 0] });
 win('phGlass', { cell: [1.32, 1.5], open: [0.05, 0.05, 0.95, 0.95], depth: 0.03, panes: [2, 1], bar: [0.05, 0.04], glass: '#8d9a98', shine: 0.3, frame: '#c3c5bd', blinds: 0, lit: 0.5, tilt: 0.02, rough: 0.14, kind: 'metal', weather: [0.05, 0.06, 0.03, 0] });
 
@@ -36,8 +36,10 @@ function storeys(F) {
   for (let i = 0; i + 1 < axes.length; i++) { const a = axes[i] + WIN / 2 + 0.42, b = axes[i + 1] - WIN / 2 - 0.42, w = Math.min(1.05, b - a), c = (a + b) / 2; if (w < 0.35) continue; for (const p of b - a > 3.2 ? [c - 1.1, c + 1.1] : [c]) { G.use(0x8f8676, { sty: STY.phNet }); G.quad(p - w / 2, 39.95, 0.09, p + w / 2, 39.95, 0.09, p + w / 2, 41.5, 0.09, p - w / 2, 41.5, 0.09, 0, 0, w, 1.55); if (near) { F.frame(p, w - 0.1, 40, 41.4, 0.04, 0.17, 0.11); F.E.use(TRIM, { sty: STY.mkCarve }); F.E.quad(p - w * 0.24, 40.3, 0.13, p + w * 0.24, 40.3, 0.13, p + w * 0.24, 41.15, 0.13, p - w * 0.24, 41.15, 0.13); } } }
   if (!near) return;
   for (const x of axes) {
-    for (const [j, y] of SILLS.entries()) { F.sill(x, WIN + 0.3, y, 0, { feet: false, h: 0.14, d: 0.16 }); F.frame(x, WIN, y, y + HIGH, 0, 0.1, 0.03); if (j) grille(F, x, y); } F.sill(x, WIN + 0.3, 39.72, 0.04, { feet: false, h: 0.14, d: 0.18 }); grille(F, x, 39.72); F.frame(x, WIN, 39.72, 41.62, 0.04, 0.16, 0.05);
-    F.sill(x, WIN + 0.5, 43.12, 0, { feet: false, h: 0.16, d: 0.18 }); grille(F, x, 43.12); F.band(x, 44.62, WIN / 2, 0.24, 0, 0.09, 12); for (const s of [-1, 1]) F.block(x + s * (WIN / 2 + 0.12) - 0.12, x + s * (WIN / 2 + 0.12) + 0.12, 43.12, 44.62, 0, 0.09, { G: F.E }); F.bracket(x, 45.42, 46.3, 0, 0.36, 0.5, { seg: 4 }); F.bracket(x, 37.72, 38.66, 0, 0.4, 0.62, { seg: 4 });
+    F.col = SHADE; for (const [j, y] of SILLS.entries()) { F.sill(x, WIN + 0.34, y, 0, { feet: false, h: 0.13, d: 0.13 }); F.block(x - WIN / 2 - 0.2, x + WIN / 2 + 0.2, y + HIGH, y + HIGH + 0.36, 0, 0.025, { G: F.E, col: SHADE, sty: STY.phLintel, skip: 'bk' }); if (j) grille(F, x, y); }
+    F.sill(x, WIN + 0.7, 43.12, 0, { feet: false, h: 0.16, d: 0.18 }); grille(F, x, 43.12); F.band(x, 44.62, WIN / 2, 0.36, 0, 0.05, 12); for (const s of [-1, 1]) F.block(x + s * (WIN / 2 + 0.18) - 0.18, x + s * (WIN / 2 + 0.18) + 0.18, 43.12, 44.62, 0, 0.05, { G: F.E, col: SHADE }); F.col = TRIM;
+    F.sill(x, WIN + 0.3, 39.72, 0.04, { feet: false, h: 0.14, d: 0.18 }); grille(F, x, 39.72); F.frame(x, WIN, 39.72, 41.62, 0.04, 0.16, 0.05);
+    for (const [y0, y1, w, d] of [[45.38, 46.78, 0.52, 0.34], [37.5, 38.72, 0.58, 0.36]]) { F.bracket(x, y0, y1, 0, d, w, { seg: 6 }); for (const s of [-1, 1]) F.bracket(x + s * w * 0.62, y0 + 0.3, y1 - 0.12, 0, d * 0.6, w * 0.36, { seg: 4 }); }
   }
 }
 // A low balcony of wrought iron before a window.

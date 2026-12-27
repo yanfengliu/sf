@@ -161,6 +161,20 @@ Street trees before the front: three slender ones that the rules took for redwoo
 
 **Sources**: 46 photographs from Wikimedia Commons (CC0, CC BY 2.0 to 4.0, CC BY-SA 2.0 to 4.0; authors and pages in `data/raw/photos/landmarks/entrances/credits.json`), for study only; laser points USGS 2023; places of the entrances: open map.
 
-## Not built yet: the Palace Hotel
+## Palace Hotel (`palace/hotel.js`, id `palace-hotel`)
 
-House 105 of the city (key 840 in `load('buildings')`): 1909, nine storeys, 551 rooms, 37 m over a ground of 8.7 m. The lot has its corners at (1492.2, 1487.0), (1551.5, 1427.2), (1626.0, 1500.9) and (1566.7, 1560.8): 84 m on Market Street, 105 m on New Montgomery Street. The corner with the tower of 15 storeys at (1583, 1415) across New Montgomery Street belongs to another house (54600). City landmark number 18 with its Garden Court, whose glass roof one sees from the air. Next steps: raw laser points (`tools/data/fetch-lidar.mjs palace 1470 1405 1650 1585 <depth>`), free photographs of both street fronts, bays counted before sizes.
+House 105 of the city: the hotel of December 1909 (Trowbridge & Livingston) on the ground of the first Palace Hotel of 1875, city landmark number 18 with its Garden Court. 81 m on Market Street, 105 m on New Montgomery Street, cornice 39 m over the corner.
+
+**Measured** (raw laser points of 2023, 145 a square metre; own axes u along Market Street, v into the block): outline with round corners of 2.6 m; every window axis from the sills in the laser front: 3 + 13 + 3 on Market Street (3.66 m apart in the middle, 2.7 m in the groups of three), 23 on New Montgomery Street (threes at the ends, then pairs and single windows in turn), 13 on Annie Street, 3 on Jessie Street, one in each round corner; seven rows of sills at 19.05, 22.99, 27.03, 31.14, 35.24, 39.72 and 43.12 m; courses at 18.6, 39.3 and 42.6 m, edge of the cornice at 49.74 m and 0.7 m out; leaves on the cornice every 2.78 m; three canopies of 4.55 m, 2.5 m deep, crown at 14.5 m; roofs of the wings 48.9 m, upper storeys 51 to 57.4 m; the light courts; glass roof of the Garden Court (34 by 20 m, eight sides, from 22.3 up to 27 m); glass vaults over the arcade (26 m) and over the pool on the lower south-western block (35.2 m); two steel frames on the roof.
+
+**Seen in photographs**: buff brick with fine joints, white stone below the first course and round the seventh floor with framed panels, arched windows on the eighth, strips of alternating stone and brick beside the round corners and between the parts, low iron balconies on all rows but the lowest, brackets like shells over the two upper rows, fluted band and leaves at the cornice; dark iron shop fronts with three panes; portal with a stone frame in Market Street; three arches under vaults of iron and glass in New Montgomery Street.
+
+**Guessed**: shop fronts of Market Street west of the first portal (trees hide them: five equal ones between the measured edges), windows towards the light courts (one storey like the next), doors and windows in Jessie Street behind their measured outlines, everything at night (lamps under the canopies and at the portals, soft light on the strips).
+
+**Left out**: the name on the roof: the frame carries the plain word HOTEL; flags and flagpoles, the red awning at the corner (seen in 2008), the ornament of brackets and panels in detail, the inside of the Garden Court (the renderer has no clear glass: one sees the roof from above, lit after dark), the downpipes.
+
+**Near and far**: 59,000 and 5,820 triangles; where they change (5 pixels a metre) the mean difference is 3.9 of 255 by day and 2.8 at night, mostly brackets and balconies that the far one lacks.
+
+**For the film**: from the roof garden over Montgomery Street, (1524, 29, 1372) looking to (1540, 27, 1450), the round corner with both long fronts; New Montgomery Street at dusk from (1615, 11.4, 1466) looking to (1585, 15, 1462), towards the lit canopies.
+
+**Sources**: 13 photographs from Wikimedia Commons, seven of them from outside (CC BY 2.0 and 3.0, CC BY-SA 3.0 and 4.0; authors and pages in `data/raw/photos/landmarks/palace/credits.json`), for study only; laser points USGS 2023; outline and year: city data.
