@@ -11,20 +11,19 @@ State of 27 December 2026. The expert's list and what was done about it is in [s
 - United Nations Plaza has its brick, its beds, the skate floor and the fountain; the statue of Simón Bolívar and the pillars with the names of the member states are missing.
 - The turntables of the cable cars at Powell and Market, Beach and Hyde and Bay Street are built but do not turn, and the arch at Beach and Hyde is missing (its place is not known).
 - The relief on Lotta's Fountain is suggested (leaves, lions, three figures at work), not copied; its inscriptions are lines, not letters.
-- 24 fountains run. Their basins are as large as in the aerial picture, their walls and jets are made by rule; figures are missing (the mermaids of Ghirardelli Square, the tortoises on Nob Hill, the dandelions). About 25 more on the map are hidden under trees or roofs in the picture and are left out, Lotta's Fountain on Market Street among them.
+- 24 fountains run. Their basins are as large as in the aerial picture, their walls and jets are made by rule; figures are missing (the mermaids of Ghirardelli Square, the tortoises on Nob Hill, the dandelions). About 24 more on the map are hidden under trees or roofs in the picture and are left out.
 - The film over the whole city is not made; it comes when the city is done, with what the owner wants in it. The tool for it works ([film.md](film.md)), tried with placed people, fog, a running sun and 4K: no sound, only cuts and fades between shots, and every take meets other traffic.
 
 ## People and traffic
 
 - Residents, their names and days are invented; the panel names street and neighborhood, never a house number. There are two kinds of day, a Tuesday and a Saturday in June.
-- The lawn of Yerba Buena Gardens holds about as many people as it would. Other open sights got emptier on 26 December but are still too full, above all at Saturday noon: Alamo Square has 252 people where the lead's estimate is 50, the Sutro Baths about 285 instead of 80, Twin Peaks 116 instead of 80; on the Tuesday morning Alamo Square has 97 instead of 15.
-- When a sight is full, whoever comes by car or finds no cafe open is not shown at all: 5,945 people on the Tuesday, 7,980 on the Saturday. Both points need the next whole run of the simulation ([life.md](life.md), Status).
-- In the south of the city (Excelsior, Portola, Bayview, Ingleside, Diamond Heights) people walk along the middle of the street, 484 km of ways: the map has no sidewalks there. Found on 27 December, being mended (life).
+- Visitors come after the counts since 27 December, nobody is left out any more when a sight is full. Compared with the table of the counts ([life.md](life.md)): Lands End and the Sutro Baths 1.0 to 1.3 times, Dolores Park 1.1 to 1.5, Twin Peaks 1.6 to 1.8, Alamo Square 1.6 on the Saturday and 2.4 on the Tuesday, Fort Point only half.
+- In the south of the city people walk on drawn sidewalks since 27 December. 47 km of ways still run in the roadway, mostly in parks and in the Presidio where there is no sidewalk.
+- The four openings of the stations at 16th and 24th Street Mission are built, but residents do not use them yet; the other 29 they do.
 - The evenings on Market Street and in the Mission are quieter than real ones.
 - Cars: the counted streets carry 58 % of the counts of 2008 to 2019. What is missing are trips inside the city. Around Hyde and Lombard about one car in fourteen gets stuck in a queue and is taken away when nobody looks; at a few crossings queues stand for a minute or two while you watch.
 - Two thirds of all trips are walked and Muni has a quarter too many riders. Nobody carries crates, pushes hand trucks or leans on a wall yet.
-- 162 buildings added on 26 December have no shops on record and no residents yet.
-- Three parked cars stand in parklets: (-4089.8, 6838.7), (-410.5, 4432.5), (1193.8, 456.9).
+- Of 162 buildings added on 26 December, the homes got residents (66 homes); shops in them are not on record.
 - Films and shops at the Castro Theatre, menus, cab and bus advertising are invented.
 
 ## Made by rule or by eye, not measured
@@ -54,6 +53,7 @@ State of 27 December 2026. The expert's list and what was done about it is in [s
 
 ## Not checked
 
+- Memory: the page takes about 5 GB in the browser tab and 6 GB in the browser's graphics process after visits to 24 places, and does not grow on a second round. It was never tried on a computer with less than 64 GB of memory or a small graphics card.
 - Any graphics card but an RTX 4090; Firefox and Safari; touch; a slow connection; a 4K screen at 120 Hz at street level.
 - Frame times on a machine that does nothing else: other sessions were always working beside the tests.
 - Flicker and zoom were tested place by place (about thirty places), not on a flight over the whole published city. If the page is opened far from any houses (Sutro Baths), the first long zoom out has one single frame of about 40 ms; from Hyde Street none is longer than 26. The shader of the grown streets still takes 3.9 s to compile on a cold start, the aim is 2.5.
