@@ -26,7 +26,7 @@ float shadowAt(int c, vec3 wp, vec3 N, vec3 L, float noise, float softScale) {
 #else
   if (n < 0.5) return 1.0;
 #endif
-  float pen = clamp((z - sum / n) * 0.0095 * softScale, tx * 0.9, 0.9) / ext, lit = 0.0;
+  float pen = clamp((z - sum / n) * 0.0095 * softScale, tx * mix(1.7, 0.9, smoothstep(0.08, 0.45, nl)) /* where the light grazes, one cell of the map covers metres of a roof: its corners would show like the teeth of a comb */, 0.9) / ext, lit = 0.0;
   for (int i = 0; i < SUN_TAPS; i++) { float d = shDepth(c, s.xy + vogel(i, SUN_TAPS, phi + 1.7) * pen); lit += step(z - bias - pen * ext * 0.25, d); }
   return lit / float(SUN_TAPS);
 }
