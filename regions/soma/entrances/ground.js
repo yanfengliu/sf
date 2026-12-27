@@ -13,12 +13,24 @@ const strip = (e, key, y, pave) => {
   return [{ name: key + ', curb', clip: true, ring: at([[a, into], [a + t, out], [b - t, out], [b, into]]), y: slope, pave: CURB, edge: CURB }, { name: key + ', strip before the curb', clip: true, ring: at([[a - 0.03, into - 0.02], [a + k, out - 0.16], [b - k, out - 0.16], [b + 0.03, into - 0.02]]), y: slope, pave, edge: CURB }];
 };
 
+// The heights of the city lie on a raster of 2 m, and beside these a stairwell drags them down by up to 2 m. Here the sidewalk gets its plane back and, beyond a curb of NARROW, the roadway its own; both melt into the land outside. What the ground looks like stays. The number: how much lower the roadway lies beside the curb (laser), or 0 and the side of the street, where the wider sidewalk keeps its curb.
+const SUNK = { 'embarcadero B2': 0.22, 'montgomery A4': 0.2, 'powell B3': 0.18, 'powell B1': 0.14, 'civic A2': 0.14, 'vanness NW': 0.09, 'vanness SW': 0.14, 'vanness SE': 0.16, 'montgomery A2': [0, 1], 'montgomery B2': [0, -1], 'montgomery B3': [0, 1], 'civic B3': [0, -1], 'castro NE': [0, -1] };
+const DEEP = { 'embarcadero B2': 2.8, 'civic A2': 2.1, 'vanness SW': 2.1 }; // how far the roadway sinks beyond the curb there, elsewhere 1.6 m
+const bay = (e, key) => { const [s, out, into] = NARROW[key], t = (out - into) * 0.9; return [-e.front - 2.4 + t, e.end + 3.4 - t, s, out]; }; // the piece of roadway beside a strip
+const brickRing = (e, key, a, o, b) => { const all = [[a, -o], [b, -o], [b, o], [a, o]]; if (!(SUNK[key] > 0)) return lay(e, all); const [c, d, s, out] = bay(e, key), cut = s * (out - 0.04); return lay(e, s > 0 ? [[a, -o], [b, -o], [b, o], [d, o], [d, cut], [c, cut], [c, o], [a, o]] : [[a, -o], [c, -o], [c, cut], [d, cut], [d, -o], [b, -o], [b, o], [a, o]]); }; // the brick leaves the levelled roadway free
+const level = (e, key, y) => {
+  const S = SUNK[key]; if (S === undefined) return []; const V = place(e), at = l => l.map(([u, v]) => V(u, v)), o = e.half + 2.9, near = e.half + 1.25, [p, q] = !Array.isArray(S) ? [-o, o] : S[1] > 0 ? [-o, near] : [-near, o], a = -1.6, b = e.end + 3.3, ring = [[a, p], [b, p], [b, q], [a, q]];
+  const walk = { name: key + ', sidewalk levelled', only: 'raised', ring: at(ring), y: ring.map(([u, v]) => y(u, v)), melt: { line: at([...ring, ring[0]]), wide: 0.9 } }; if (Array.isArray(S)) return [walk];
+  const [c, d, s, out] = bay(e, key), deep = DEEP[key] ?? 1.6, far = out + deep, R = [[c, s * (out - 0.04)], [c, s * far], [d, s * far], [d, s * (out - 0.04)]], low = ([u, v]) => { const [x, z, h] = y(u, v); return [x, z, h - S]; };
+  return [walk, { name: key + ', roadway levelled', clip: true, pave: 'asphalt', edge: 'asphalt', ring: at(R), y: R.map(low), melt: { line: at(R), wide: deep * 0.45 } }];
+};
+
 export const areas = [...WIDE.areas, ...ALL.flatMap(e => {
   const V = place(e), y = (u, v) => [...V(u, v), +street(e, u, v).toFixed(3)], fall = (u, v) => [...V(u, v), +(street(e, 0, v) - 0.24 - Math.min(SLOPE, 5.35 / (e.end - WALL)) * u).toFixed(3)]; // long flights have a landing, so the ground may fall less
   const key = `${e.station} ${e.name}`, w = e.half - WALL, L = e.end - WALL, a = e.end - (round(e) ? e.half : WALL) - 0.06, b = e.end + 2.6, o = e.half + 0.04;
   return [
-    ...(CONCRETE.has(key) ? [] : [{ name: key + ', brick round about', only: 'raised', ring: lay(e, box(-6.5, -o - 3.5, b + 2.5, o + 3.5)), pave: brick }]),
-    ...strip(e, key, y, CONCRETE.has(key) ? plain : brick),
+    ...(CONCRETE.has(key) ? [] : [{ name: key + ', brick round about', only: 'raised', ring: brickRing(e, key, -6.5, o + 3.5, b + 2.5), pave: brick }]),
+    ...level(e, key, y), ...strip(e, key, y, CONCRETE.has(key) ? plain : brick),
     { name: key + ', landing', ring: lay(e, box(-e.front - 0.05, -w, 0.03, w)), pave: { ...(DARK.has(e.station) ? flag : plate), turn: (90 + e.turn) % 180 } },
     { name: key + ', sidewalk over the passage', ring: lay(e, box(a, -o, b, o)), y: [y(a, -o), y(a, o), y(b, o), y(b, -o)], hang: 0.3, melt: { line: lay(e, [[a, -o], [b, -o], [b, o], [a, o]]), wide: 1 }, pave: CONCRETE.has(key) ? plain : brick, edge: dark },
     { name: key + ', flight', clip: true, ring: lay(e, outline(e, WALL, 0)), y: [fall(0, -w), fall(0, w), fall(L, w), fall(L, -w)], pave: dark, edge: dark },

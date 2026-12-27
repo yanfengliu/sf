@@ -161,6 +161,8 @@ Street trees before the front: three slender ones that the rules took for redwoo
 
 **Sources**: 46 photographs from Wikimedia Commons (CC0, CC BY 2.0 to 4.0, CC BY-SA 2.0 to 4.0; authors and pages in `data/raw/photos/landmarks/entrances/credits.json`), for study only; laser points USGS 2023; places of the entrances: open map.
 
+**Level ground beside the stairs**: the heights of the city lie on a raster of 2 m, and at 13 of the 29 entrances of Market Street the depth of the stairwell pulls the ground beside it down by up to 2 m (`SUNK` in `entrances/ground.js`). There the sidewalk gets its plane back and, where the strip before the curb is narrow, the roadway its height from the laser points (0.09 to 0.22 m under the sidewalk); both melt into the land outside. The levelled roadway is plain asphalt, 1.6 to 2.8 m wide, a little lighter than the old one beside it. All parapets reach 0.8 m into the ground.
+
 ## Palace Hotel (`palace/hotel.js`, id `palace-hotel`)
 
 House 105 of the city: the hotel of December 1909 (Trowbridge & Livingston) on the ground of the first Palace Hotel of 1875, city landmark number 18 with its Garden Court. 81 m on Market Street, 105 m on New Montgomery Street, cornice 39 m over the corner.
