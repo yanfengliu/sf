@@ -24,7 +24,7 @@ class Kid extends Programme {
   constructor(g, id, t, q) { super(g, id, t, q.at[0], q.at[1], q.dir ?? 0, q.back); this.small = q.small; this.until = q.until; this.fast = q.small ? 1.75 : 2.35 + 0.7 * roll(11, 'fast', id); this.last = ''; this.minder = null; }
   next() {
     const g = this.g, left = this.until - this.t, D = w => this.dice(w); if (left < 6) return this.add(M.look, Math.max(0.5, left + 0.5)); const W = [];
-    if (g.swings.length && left > 40) W.push(['swing', this.last === 'swing' ? 0.3 : 2.6]); if (g.slides.length && !this.small && left > 75) W.push(['slide', this.last === 'slide' ? 1.1 : 2.4]); if (g.domes.length) W.push(['dome', this.last === 'dome' ? 0.9 : 1.5]); if (g.sand?.length) W.push(['dig', this.last === 'dig' ? 0 : this.small ? 2.4 : 0.6]); W.push(['run', this.last === 'run' ? 0.5 : 1.6], ['rest', this.last === 'rest' || this.n < 3 ? 0 : 0.35]);
+    if (g.swings.length && left > 40) W.push(['swing', this.last === 'swing' ? 0.3 : 2.6]); if (g.slides.length && !this.small && left > 75) W.push(['slide', this.last === 'slide' ? 1.1 : 2.4]); if (g.domes.length) W.push(['dome', this.last === 'dome' ? 0.9 : 1.5]); if (g.sand?.length) W.push(['dig', this.last === 'dig' ? 0 : this.small ? 2.4 : 0]); W.push(['run', this.last === 'run' ? 0.5 : 1.6], ['rest', this.last === 'rest' || this.n < 3 ? 0 : 0.35]);
     let s = 0; for (const q of W) s += q[1]; let v = D('what') * s, what = 'run'; for (const q of W) if ((v -= q[1]) <= 0) { what = q[0]; break; } this.last = what; if (this[what]() === false) { this.last = 'run'; this.run(); }
   }
   swing() {
@@ -73,8 +73,8 @@ export class Playing {
   constructor(baked) { this.balls = []; this.set(baked); }
   // What stands where, once it has been fetched (play.json).
   set(baked) { this.list = grounds(baked?.grounds).map(g => new Ground(g)); this.games = games(baked?.courts, this.balls); this.grid = new Map(); for (const g of this.games) { const r = hyp(g.L, g.W) / 2 + 2; for (let i = Math.floor((g.x - r) / 40); i <= Math.floor((g.x + r) / 40); i++) for (let j = Math.floor((g.z - r) / 40); j <= Math.floor((g.z + r) / 40); j++) { const k = i * 65536 + j; if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(g); } } }
-  // Is this point on a court where people play?
-  over(x, z) { for (const g of this.grid.get(Math.floor(x / 40) * 65536 + Math.floor(z / 40)) ?? []) { const [u, v] = g.uv(x, z); if (Math.abs(u) < g.L / 2 + 1.2 && Math.abs(v) < g.W / 2 + 0.9) return true; } return false; }
+  // Is this point on a court where people play, or where the equipment of a playground stands?
+  over(x, z) { for (const g of this.grid.get(Math.floor(x / 40) * 65536 + Math.floor(z / 40)) ?? []) { const [u, v] = g.uv(x, z); if (Math.abs(u) < g.L / 2 + 1.2 && Math.abs(v) < g.W / 2 + 0.9) return true; } for (const g of this.list) if (Math.abs(g.x - x) < 30 && Math.abs(g.z - z) < 30) for (const [X, Z, r] of g.rounds) if (hyp(X - x, Z - z) < r) return true; return false; }
   clear() { for (const g of this.list) { g.held.clear(); g.stands.length = 0; g.runs = null; } for (const g of this.games) g.clear(); this.balls.length = 0; }
   // What the balls did since the last time, as one row of numbers.
   take() { const a = Float64Array.from(this.balls.flat()); this.balls.length = 0; return a; }

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { gMaterial } from '../../engine/materials.js';
 import { DRAW_ID, EXT, Group, aim, dataTexture, sees } from '../../engine/batch.js';
-import { PARTS } from './kit.js'; import { grounds } from './places.js'; import { SIZE, SPORT } from './courts.js';
+import { PARTS } from './kit.js'; import { TINTS } from './kits.js'; import { grounds } from './places.js'; import { SIZE, SPORT } from './courts.js';
 import { PUSHED, PUSHER, swung, wide } from './swing.js';
 
 const WIDE = 1024, STEP = 8 /* texels of one copy */, ROW = WIDE / STEP, BALLS = 256, SWINGS = 1024, FAR = 260, FADE = 0.16, SHADE = 120, NEAR = 46, SEEN = 460, REACH = [95, 280, 260, 100] /* metres at which a ball is lost to the eye */, G = 9.81, O = {};
@@ -42,7 +42,7 @@ export class Play {
   set(b) {
     const old = this.swings; this.swings = []; for (const g of grounds(b?.grounds)) for (const s of g.swings) this.swings[s.n] = old[s.n] ?? { ...s, a: 0, a0: 0, p: 0, t0: 0, long: 0, big: 0, seen: -9 }; const items = this.items = [], stand = (part, x, y, z, dir, size = 1, one, two) => items.push({ part: this.part[part], far: this.part[part + '-far'], x, y, z, dir, size, one, two }), S = SPORT;
     for (const [s, x, z, t, L, W, y] of b?.courts ?? []) { const c = Math.cos(t), n = Math.sin(t); if (s === S.BASKETBALL || s === S.HALF) for (const e of s === S.HALF ? [-1] : [-1, 1]) { const k = Math.min(1, Math.max(0.7, W / 15.24)), u = e * (L / 2 - 1.575 * k); stand('hoop', x + u * c, y, z + u * n, Math.atan2(-e * c, -e * n)); } else if (s === S.SOCCER) for (const e of [-1, 1]) stand(W > 42 ? 'goal' : 'smallgoal', x + e * L / 2 * c, y, z + e * L / 2 * n, Math.atan2(-e * c, -e * n)); }
-    for (const [part, x, y, z, dir, one, two] of b?.items ?? []) if (this.part[part] !== undefined) stand(part, x, y, z, dir, 1, one, two);
+    for (const g of b?.grounds ?? []) for (const [part, x, y, z, dir, size] of g.kit) stand(part, x, y, z, dir, size, ...TINTS[g.tint % TINTS.length]);
     const rows = Math.ceil((BALLS + SWINGS + items.length) / ROW), A = this.at = new Float32Array(WIDE * rows * 4), put = (i, x, y, z, dir, L, size, one, two) => A.set([x, y, z, dir, 0, 0, L, size, x, y, z, 0, ...lin(one), 0, ...lin(two), 0], i * STEP * 4); this.swings.forEach((s, i) => put(BALLS + i, s.x, s.y + s.L, s.z, s.dir, s.L, 1)); items.forEach((s, i) => put(BALLS + SWINGS + i, s.x, s.y, s.z, s.dir, 0, s.size, s.one, s.two)); this.tAt.value?.dispose(); this.tAt.value = dataTexture(A, WIDE, rows, THREE.RGBAFormat, THREE.FloatType);
   }
   ride(n, what, clock, dt, t0, t1, o) {
