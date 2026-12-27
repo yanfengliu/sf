@@ -18,6 +18,7 @@ State of 27 December 2026. The expert's list and what was done about it is in [s
 - Residents, their names and days are invented; the panel names street and neighborhood, never a house number. There are two kinds of day, a Tuesday and a Saturday in June.
 - The lawn of Yerba Buena Gardens holds about as many people as it would. Other open sights got emptier on 26 December but are still too full, above all at Saturday noon: Alamo Square has 252 people where the lead's estimate is 50, the Sutro Baths about 285 instead of 80, Twin Peaks 116 instead of 80; on the Tuesday morning Alamo Square has 97 instead of 15.
 - When a sight is full, whoever comes by car or finds no cafe open is not shown at all: 5,945 people on the Tuesday, 7,980 on the Saturday. Both points need the next whole run of the simulation ([life.md](life.md), Status).
+- In the south of the city (Excelsior, Portola, Bayview, Ingleside, Diamond Heights) people walk along the middle of the street, 484 km of ways: the map has no sidewalks there. Found on 27 December, being mended (life).
 - The evenings on Market Street and in the Mission are quieter than real ones.
 - Cars: the counted streets carry 58 % of the counts of 2008 to 2019. What is missing are trips inside the city. Around Hyde and Lombard about one car in fourteen gets stuck in a queue and is taken away when nobody looks; at a few crossings queues stand for a minute or two while you watch.
 - Two thirds of all trips are walked and Muni has a quarter too many riders. Nobody carries crates, pushes hand trucks or leans on a wall yet.
@@ -31,7 +32,7 @@ State of 27 December 2026. The expert's list and what was done about it is in [s
 - Which bush is which kind; where hills are mown or wild; what grows under closed woods; which paths are bare earth (15 km, by their color from the air); steps of timber in the woods (236 flights); fences where a garden falls steeply. How dry a lawn is comes from one summer day.
 - About 880 sidewalk trees got the kind of their nearest listed neighbor. Trees and bushes on the Marin side and heights there were not measured by laser.
 - Fog, surf and waterfalls: place, size and timing are modeled, not a forecast. No tide anywhere. No surf at China Beach and at the Sutro Baths.
-- All light after dark, except where a photograph showed it.
+- All light after dark, except where a photograph showed it. Parking lots have no lights yet and lie in the dark.
 - Piers: shapes and heights are measured, doors and windows follow the Port's nomination and photographs of 1977; Pier 38 has no photograph. The cruise terminal's water side, west wall and night light are guessed.
 - Railway: tracks from the map, heights from the survey, trains by eye after six photographs. Five trains stand, none runs, nobody gets on; the tunnels have no tracks.
 - Point Lobos and Seal Rocks: heights measured, blocks laid by lot. Tunnel mouths are only dark openings. Louis' and the Cliff House: sides towards the sea assumed; the Cliff House is partly lit although it has been closed since 2020.
