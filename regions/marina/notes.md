@@ -64,3 +64,17 @@ All in `data/raw/photos/landmarks/fine-arts*`, with authors in `credits.json`. B
 - Baker Street at the horseshoe hedge, eye (−2424.5, 3.7, −98.8) towards (−2541.9, 24, −142.3): gunnera in front, the rotunda in the water, sun from the left until noon.
 - Through the west arch from the hall's middle door, eye (−2587, 4.4, −136) towards the lagoon.
 - Under the dome, eye (−2533.7, 4.5, −147.7) up to (−2556, 30, −130), at night.
+
+## Marina Green: places for sport
+
+Numbers for the lead, who gives these places their people. Kind, middle, direction of the long side (radians, as in play.json), length, width.
+
+| kind | x, z | direction | length, width | where from |
+| --- | --- | --- | --- | --- |
+| fit | -1461.9, -562.6 | 3.019 | 10.1, 9.7 | measured (data session) |
+| fit | -1374.4, -506.2 | 0.663 | 10.4, 9.6 | measured (data session) |
+| volley | -1648.2, -566.5 | 1.4073 | 18, 9 | placed by hand |
+| volley | -1632.4, -569.1 | 1.4073 | 18, 9 | placed by hand |
+| volley | -1616.6, -571.7 | 1.4073 | 18, 9 | placed by hand |
+
+The nets are portable ones that players bring, so they belong there in the late afternoon and at weekends only. Their places are a guess: side by side on the middle line of the big lawn, which is 57 m wide there; the tree list has no tree within 15 m.
