@@ -68,7 +68,13 @@ export const boatFinder = D => p => {
 
 // ---- front doors one can go in by, as soon as the rooms behind them are there (world/interiors)
 export function doorFinder(sf) {
+  // The same doors seen from inside, as the way out, whether they stand open or not: whatever is seen through the doorway is outside.
+  const back = (p, ray, far, h) => {
+    const W = h.ways; if (!W) return null; const [x0, z0] = W.toPlan(p.x - ray.x * far, p.z - ray.z * far), [x1, z1] = W.toPlan(p.x + ray.x * 0.4, p.z + ray.z * 0.4), y0 = p.y - ray.y * far - h.y, y1 = p.y + ray.y * 0.4 - h.y; for (const g of W.gates) { const [a, b] = g.at, [n, m] = g.n, w = g.w / 2, d0 = (x0 - a) * n + (z0 - b) * m, d1 = (x1 - a) * n + (z1 - b) * m; if (d0 <= 0 || d1 > 0) continue; const t = d0 / (d0 - d1), x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, y = y0 + (y1 - y0) * t; if (Math.abs((z - b) * n - (x - a) * m) > w + 0.08 || y < g.y - 0.05 || y > g.y + 2.3) continue;
+      const P = [[-w, 0.1], [w, 0.1], [w, -0.1], [-w, -0.1]].map(([s, d]) => W.toWorld(a - m * s + n * d, b + n * s + m * d)), [X, Z] = W.toWorld(a, b); return { title: g.shop ? 'Entrance' : 'Front door', text: '', top: [X, h.y + g.y + 2.2, Z], y0: h.y + g.y - 0.05, y1: h.y + g.y + 2.15, near: 0.06, through: true, ring: { p: P, grow: [0.04, 0.04, 0.04, 0.04] }, enter: sf.select.leave }; } return null;
+  };
   return (p, ray, far) => {
+    if (sf.exit?.h) { const it = back(p, ray, far, sf.exit.h); if (it) return it; }
     const D = sf.homes?.doors, w = sf.inside?.walker; if (!D || !w) return null; const o = { x: p.x - ray.x * far, y: p.y - ray.y * far, z: p.z - ray.z * far }, d = D.hit(o, ray, far + 0.4); if (!d || d.t < far - 1 || !w.can(d)) return null;
     const r = sf.homes.recs[d.home], it = r ? sf.select.house({ id: r.id }) : d.town !== undefined ? sf.select.house({ town: d.town }) : null, n = d.n, t = 0.12, P = [[d.a[0] + n[0] * t, d.a[1] + n[1] * t], [d.b[0] + n[0] * t, d.b[1] + n[1] * t], [d.b[0] - n[0] * t, d.b[1] - n[1] * t], [d.a[0] - n[0] * t, d.a[1] - n[1] * t]];
     return { title: d.kind === 'shop' ? 'Entrance' : 'Front door', text: it?.title ?? '', top: [d.x, d.y1 + 0.25, d.z], y0: d.y0 - 0.05, y1: d.y1 + 0.05, near: 0.2, ring: { p: P, grow: [0.04, 0.04, 0.04, 0.04] }, enter: () => w.goIn(d) };

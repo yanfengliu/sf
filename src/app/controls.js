@@ -27,7 +27,7 @@ export class Controls {
       if (ev.target.closest?.('input, select, textarea') || ev.ctrlKey || ev.metaKey || ev.altKey) return;
       if (/^(Arrow|Space|Page)/.test(ev.code)) ev.preventDefault();
       this.keys.add(ev.code); if (ev.repeat) return; const n = /^(?:Digit|Numpad)([1-9])$/.exec(ev.code);
-      if (ev.code === 'KeyF') this.setMode(this.mode === 'fly' ? 'walk' : 'fly'); else if (n && this.views[n[1] - 1]) this.flyTo(this.views[n[1] - 1]); else if (/^(Key[WASDQEC]|Arrow|Space|Page)/.test(ev.code)) { if (!/^Arrow[LR]/.test(ev.code)) this.follow.stop(); this.interrupt(); }
+      if (ev.code === 'KeyF') { if (!this.sf.exit?.leave({ fly: true })) this.setMode(this.mode === 'fly' ? 'walk' : 'fly'); } else if (n && this.views[n[1] - 1]) this.flyTo(this.views[n[1] - 1]); else if (/^(Key[WASDQEC]|Arrow|Space|Page)/.test(ev.code)) { if (!/^Arrow[LR]/.test(ev.code)) this.follow.stop(); this.interrupt(); }
       this.touch();
     });
     on(window, 'keyup', ev => this.keys.delete(ev.code)); on(window, 'blur', () => this.keys.clear()); on(document, 'visibilitychange', () => this.keys.clear());
@@ -97,7 +97,7 @@ export class Controls {
   }
   // Glide to a viewpoint: over the roofs on long trips, turning on the way, arriving at rest. then: called on arrival.
   flyTo(v, then) {
-    this.follow.stop(); this.free(); const y = v.y ?? this.sf.groundAt(v.at[0], v.at[1]) + (v.h ?? 1.7), b = new THREE.Vector3(v.at[0], y, v.at[1]), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(b, new THREE.Vector3(...v.look), UP));
+    this.sf.exit?.out(v); this.follow.stop(); this.free(); const y = v.y ?? this.sf.groundAt(v.at[0], v.at[1]) + (v.h ?? 1.7), b = new THREE.Vector3(v.at[0], y, v.at[1]), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(b, new THREE.Vector3(...v.look), UP));
     this.trip = { b, q, fov: v.fov || 50, then, way: new Flight(this.sf, this.cam, b) }; this.sf.onTrip?.(v);
   }
   // Something else moves the camera from now on.

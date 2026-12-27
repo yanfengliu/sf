@@ -10,7 +10,7 @@ export const spoken = n => n && n.replace(/ ([A-Z][a-z])$/, (a, k) => KINDS[k] ?
 // The outline comes from the depth buffer: every visible pixel lying inside the thing's volume belongs to it, so leaves, bays and railings are traced exactly.
 const EDGES = 256, _v = new THREE.Vector3();
 // Small things and whoever moves. A leaf before or behind one of them is not part of it, except on these two, which carry plants of their own.
-const GREEN = /^(Planter|Parklet)$/, bare = it => (it.near ?? 1) <= 0.3 && !GREEN.test(it.title);
+const GREEN = /^(Planter|Parklet)$/, bare = it => (it.near ?? 1) <= 0.3 && !GREEN.test(it.title) && !it.through; // through: a doorway, whatever one sees in it
 export class Selection {
   constructor(sf, engine, card) {
     Object.assign(this, { sf, e: engine, card, kinds: [], item: null }); this.ringTex = new THREE.DataTexture(new Float32Array(EDGES * 4), EDGES, 1, THREE.RGBAFormat, THREE.FloatType);
@@ -66,13 +66,16 @@ export class Selection {
   }
   // Outline and label, nothing else.
   mark(it) {
-    this.item = it; this.card.classList.toggle('on', !!it); if (!it) return; this.fade = 0; this.card.classList.toggle('slim', !!this.sf.panel?.about(it)); this.card.children[0].textContent = it.title; this.card.children[1].textContent = it.text || ''; this.card.classList.toggle('open', !!this.way(it)); this.size = [this.card.offsetWidth, this.card.offsetHeight]; this.shape(it);
+    this.item = it; this.card.classList.toggle('on', !!it); if (!it) return; this.fade = 0; this.card.classList.toggle('slim', !!this.sf.panel?.about(it)); this.card.children[0].textContent = it.title; this.card.children[1].textContent = it.text || ''; const go = this.way(it); this.card.classList.toggle('open', !!go); this.card.children[2].textContent = go && go === this.leave ? 'Go outside' : 'Go inside'; this.size = [this.card.offsetWidth, this.card.offsetHeight]; this.shape(it);
   }
   // Is there a way in: through the door somebody clicked on, or into a house that has rooms (world/interiors)? -> what the button does, or null
   way(it) {
-    if (it.enter || it.shut) return it.enter ?? null; const w = this.sf.inside?.walker, r = it.record; if (!w || !r) return null; const i = r.town === undefined ? this.sf.homes.recs.indexOf(r) : this.sf.inside.stock.first + r.town /* the rest of the city */, [x, , z] = it.top; if (i < 0) return null; const ways = [{ home: 0 }, { work: [x, z] }]; if (!r.un && !/RES/.test(r.use ?? '')) ways.reverse();
+    if (it.enter || it.shut) return it.enter ?? null; const w = this.sf.inside?.walker, r = it.record; if (!w || !r) return null; const i = this.numberOf(r), [x, , z] = it.top; if (i < 0) return null; if (this.sf.exit?.h?.i === i) return this.leave; /* the house one is in */ const ways = [{ home: 0 }, { work: [x, z] }]; if (!r.un && !/RES/.test(r.use ?? '')) ways.reverse();
     return async () => { const n = w.calls ?? 0; for (const [k, u] of ways.entries()) { if (await w.home(i, u)) return; if (w.calls !== n + k + 1) return; /* somebody clicked elsewhere meanwhile */ } if (!this.item) this.mark({ ...it, text: 'No way in from the street', shut: true }); };
   }
+  leave = () => this.sf.exit.leave();
+  // The number a house has among those with rooms (world/interiors/stock.js).
+  numberOf(r) { return r.town === undefined ? this.sf.homes.recs.indexOf(r) : this.sf.inside.stock.first + r.town /* the rest of the city */; }
   shape(it) {
     const u = this.u; u.uY.value.set(it.y0, it.y1); u.uSlope.value.set(...(it.slope ?? [0, 0, 0, 0])); u.uTilt.value = it.tilt ? 1 : 0; u.uHard.value = it.record || it.car || it.bus || it.parked || bare(it) ? 1 : 0; this.apart(it); if (it.tree) u.uTree.value.set(...it.tree, 1); else u.uTree.value.set(0, 0, 0, it.leafy ? 1 : 0); const B = [1e9, 1e9, -1e9, -1e9]; if (it.ring) { const { p, grow } = it.ring, a = this.ringTex.image.data; p.slice(0, EDGES).forEach((q, i) => { a.set([q[0], q[1], grow[i], 0], i * 4); B[0] = Math.min(B[0], q[0] - 1.5); B[1] = Math.min(B[1], q[1] - 1.5); B[2] = Math.max(B[2], q[0] + 1.5); B[3] = Math.max(B[3], q[1] + 1.5); }); u.uN.value = Math.min(EDGES, p.length); this.ringTex.needsUpdate = true; }
     else { const [x, z, r] = it.round; u.uN.value = 0; u.uRound.value.set(x, z, r); B[0] = x - r; B[1] = z - r; B[2] = x + r; B[3] = z + r; } u.uBox.value.set(...B);
@@ -112,7 +115,7 @@ export function buildingFinder(sf) {
   return (p, ray) => {
     let r = null, near = 1; for (const [k, dy] of [[0.12, 0], [0, 0], [-0.4, 0]]) { const x = p.x + ray.x * k, z = p.z + ray.z * k, o = sf.solids.inside(x, z); if (o && p.y < o.top + 6 && recOf(o) && p.y > recOf(o).y + dy - 2) { r = recOf(o); break; } }
     if (!r) for (const o of sf.solids.near(p.x, p.z)) { const rec = recOf(o); if (!rec) continue; const c = Math.cos(rec.a), s = Math.sin(rec.a), X = p.x - rec.o[0], Z = p.z - rec.o[1], u = X * c - Z * s, v = X * s + Z * c, g = groundIn(rec, u, v); if (p.y < rec.y + g + 0.4 || p.y > o.top + 6) continue; for (let i = 0; i < rec.ring.length; i++) { const a = rec.ring[i], b = rec.ring[(i + 1) % rec.ring.length], ex = b[0] - a[0], ez = b[1] - a[1], L = Math.hypot(ex, ez) || 1, t = ((u - a[0]) * ex + (v - a[1]) * ez) / L, d = ((u - a[0]) * ez - (v - a[1]) * ex) / L, m = rec.e[i].k === 'p' ? 0 : rec.e[i].k === 'a' ? 0.2 : 1.2; if (t > -0.3 && t < L + 0.3 && d >= 0 && d < Math.min(m, near)) { near = d; r = rec; } } }
-    return r && item(r);
+    return r && !(sf.exit?.h && sf.select.numberOf(r) === sf.exit.h.i) /* whoever is inside has no use for the outline of the whole house */ ? item(r) : null;
   };
 }
 const groundIn = (r, u, v) => { let w = 0, h = 0; r.ring.forEach((q, i) => { const k = 1 / (0.05 + (q[0] - u) ** 2 + (q[1] - v) ** 2); w += k; h += r.g[i] * k; }); return h / w; };

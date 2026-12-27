@@ -16,7 +16,7 @@ const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Quat
 export class Follow {
   constructor(sf, controls) { Object.assign(this, { sf, c: controls, who: null, on: false, lost: 0, room: 1, lift: 0 }); this.t = { x: 0, y: 0, z: 0, dx: 0, dz: -1 }; this.o = { ...REST }; }
   start(who) {
-    const S = who.sort === 'person' ? PERSON : vehicle(who.L, who.H), t = this.t; if (!who.now(t)) return false; const again = this.on && this.who.sort === who.sort && who.sort === 'person'; this.S = S; this.who = who; this.on = true; this.lost = 0; this.was = { ...t }; this.v = null; Object.assign(this.o, REST); this.goal = undefined;
+    const S = who.sort === 'person' ? PERSON : vehicle(who.L, who.H), t = this.t; if (!who.now(t)) return false; this.sf.exit?.out({ at: [t.x, t.z], y: t.y }); /* out of the house first */ const again = this.on && this.who.sort === who.sort && who.sort === 'person'; this.S = S; this.who = who; this.on = true; this.lost = 0; this.was = { ...t }; this.v = null; Object.assign(this.o, REST); this.goal = undefined;
     if (!again) { this.heading = Math.atan2(-t.dx, -t.dz); this.off = this.yaw = 0; this.pitch = this.pitchTo = -S.pitch; this.dist = this.distTo = S.dist; this.lift = 0; this.room = 1; }
     this.c.free(); this.way = new Flight(this.sf, this.sf.engine.camera, { x: t.x, y: t.y + 3, z: t.z }); return true;
   }
