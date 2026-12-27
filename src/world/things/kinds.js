@@ -65,5 +65,10 @@ export const KINDS = [
   // in the retaining walls of hillside lots, see tools/bake/ground/lotwalls.mjs
   { name: 'wall_garage', size: 0, label: 'Garage door', r: 1.5, h: 2.35, room: 24, tints: ['#cfc8b8', '#8c918f', '#6b4b36', '#445a50', '#7b8c9b', '#b4ada0', '#e0ddd3'] },
   { name: 'wall_garage_boards', size: 0, label: 'Garage door', r: 1.5, h: 2.35, room: 24, tints: ['#8a6a4c', '#5f4532', '#3f4f47', '#6d726f', '#c3b9a4'] },
+  // locked to the racks (assets/furniture/bikes.js); which rack has one is decided by tools/bake/things.mjs
+  { name: 'bicycle', size: 2, label: 'Bicycle', r: 0.35, h: 1.06, near: 64, steps: [0.11, 0.55, 1], room: 96, tints: ['#212426', '#33455c', '#9ea3a6', '#59361c', '#29544d', '#9e1f1a', '#dbdbd4', '#4d7a99', '#c7611a'] },
+  { name: 'bicycle_rent', size: 2, label: 'Rented e-bike', r: 0.35, h: 1.05, near: 64, steps: [0.11, 0.55, 1], room: 48, tints: ['#131415', '#0d299e', '#ccd1d4'] },
+  { name: 'scooter_rent', size: 0, label: 'Shared e-scooter', r: 0.3, h: 1.18, near: 64, steps: [0.11, 0.55, 1], room: 48, tints: ['#0a8085', '#0d7078', '#1a8c8c'] },
 ];
+export const BESIDE = 0.14; // metres from the plane of a bike rack to the wheels of what leans on it
 const at = new Map(KINDS.map((k, i) => [k.name, i])); export const id = name => { const i = at.get(name); if (i === undefined) throw new Error('no such thing: ' + name); return i; };

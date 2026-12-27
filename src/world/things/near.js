@@ -12,7 +12,7 @@ export class Near {
   // Built by the helpers once the first picture stands. gently: one part after the other, with frames in between.
   async build(gently = true) {
     const names = KINDS.map(k => k.name), signs = { stop_sign: { code: ['STOP'], clear: 2.1 } }, plain = names.filter(n => !signs[n] && !KINDS.find(k => k.name === n).flat), F = await furnitureFor({ things: plain, signs }); this.pools = KINDS.map(() => null); this.used = KINDS.map(() => 0); const e = this.T.engine;
-    for (let i = 0; i < KINDS.length; i++) { const k = KINDS[i], it = F.signs[k.name] ?? F.things[k.name]; if (!it) continue; const g = it.lods[0].geo; if (!g.boundingSphere) g.computeBoundingSphere(); const c = [0, k.h / 2, 0], b = g.boundingSphere, r = b.radius + b.center.distanceTo(new THREE.Vector3(...c)), R = nearOf(k), n = it.lods.length; it.lods.forEach((l, j) => { l.far = [0.28, 0.6, 1][j + 3 - n] * R; });
+    for (let i = 0; i < KINDS.length; i++) { const k = KINDS[i], it = F.signs[k.name] ?? F.things[k.name]; if (!it) continue; const g = it.lods[0].geo; if (!g.boundingSphere) g.computeBoundingSphere(); const c = [0, k.h / 2, 0], b = g.boundingSphere, r = b.radius + b.center.distanceTo(new THREE.Vector3(...c)), R = nearOf(k), n = it.lods.length; it.lods.forEach((l, j) => { l.far = (k.steps ?? [0.28, 0.6, 1])[j + 3 - n] * R; });
       const s = this.pools[i] = new LodSet(e, it.lods, Array.from({ length: ROOM(k) }, () => ({ m: NONE, tint: WHITE })), { radius: r, center: c, fade: BAND, loose: true, far: R, shadowFar: R }); s.steps = s.F.slice(); s.reach = R; if (gently && i % 9 === 8) await new Promise(q => setTimeout(q, 30)); }
     this.at.x = 1e9; this.up = gently ? 0 : 1; this.last = performance.now();
   }
