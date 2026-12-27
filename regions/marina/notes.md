@@ -77,4 +77,4 @@ Numbers for the lead, who gives these places their people. Kind, middle, directi
 | volley | -1632.4, -569.1 | 1.4073 | 18, 9 | placed by hand |
 | volley | -1616.6, -571.7 | 1.4073 | 18, 9 | placed by hand |
 
-The nets are portable ones that players bring, so they belong there in the late afternoon and at weekends only. Their places are a guess: side by side on the middle line of the big lawn, which is 57 m wide there; the tree list has no tree within 15 m.
+The nets are portable ones that players bring, so they belong there in the late afternoon and at weekends only. Their places are a guess: side by side on the middle line of the big lawn, which is 57 m wide there; the tree list has no tree between x -1666 and -1598, z -588 and -548.
