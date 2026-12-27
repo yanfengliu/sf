@@ -120,6 +120,8 @@ Two pages built side by side, old and new, with processor time per process: `.ca
 
 - A railing belongs to its own stretch, not to the whole road: where a street with one kind led to a bridge with another, the first kind found ruled for both and the second was never drawn.
 - The scan takes the steel of a truss for a fence above the walk. A make of bridge can say that there is none (`clear` in `works.js`).
+- The first picture of a first visit can hang on a single shader. That of the measured ground was ready up to 1.9 s after everything else; now two halves share its pixels until the picture stands (`src/world/streets.js`), which are built side by side in less than half the time.
+- Handing the helpers their next job without asking the busy page (a small worker in between) brought nothing: 7.65 s without it, 7.87 s with it, three first visits each. The processor is full by then. Models of things came sooner and the houses later. What helps is less work before the picture, not less waiting.
 
 ## Measured
 

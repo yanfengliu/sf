@@ -11,6 +11,15 @@ import { UNDER_ROOMS, underRooms } from './interiors/under.js'; import { masonry
 // Ground of the detailed area: one material, in pieces of 64 m that are drawn together.
 export const hydeLine = { tHyde: { value: null }, uHyde: { value: new THREE.Vector3(-640, 1140, 256) }, tTone: { value: null }, tGRoad: { value: null }, tGWalk: { value: null }, tGKind: { value: null } }; // tTone: how light each block's asphalt is, tools/bake/tone.mjs; tG…: brightness and material every 0.25 m of the detailed area, tools/bake/ground.mjs
 
+const ROAD = `m == ${M.ASPHALT} || m == ${M.PAINT} || m == ${M.PATCH}`, PAVER = `m == ${M.BRICK} || (m == ${M.WALK} && sub == 2)`, KINDS = `bool road = ${ROAD}, paver = ${PAVER};`;
+// On a first visit two shaders share the pixels of the measured ground: LITE 1 draws the roadways, LITE 2 everything else (engine/drafts.js). Side by side they are built in less than half the time the whole one needs, and the picture is the same.
+const HALVES = `
+#ifdef LITE
+  if ((${ROAD}) != (LITE == 1)) discard; const bool road = LITE == 1; bool paver = !road && (${PAVER});
+#else
+  ${KINDS}
+#endif
+ `;
 const FRAG = /* glsl */`
 in vec4 vG; in float vCut; flat in vec4 vT; ${NAIP} ${SURF_GLSL}
 uniform sampler2D tHyde, tTone, tGRoad, tGWalk, tGKind; uniform vec3 uHyde;
@@ -60,7 +69,7 @@ void main() {
     if (int(P3.w + 0.5) >> 3 == 6) { parking = true; yard = pave = false; m = ${M.ASPHALT}; sub = 0; } /* asphalt is the same stuff as on the streets */ } }
 #endif
   int L = ${SURF.CONCRETE}, frm = 1; vec2 uv = g, uX = qX, uY = qY; float fs = 0.8, spotK = 2.6, crk = 0.0, cell = 2.3, cw = 0.0045; // frm: 0 world axes, 1 grid axes, 2 upright face
-  bool road = m == ${M.ASPHALT} || m == ${M.PAINT} || m == ${M.PATCH}, paver = m == ${M.BRICK} || (m == ${M.WALK} && sub == 2); vec3 photo = vec3(0.3); float green = 0.0, brown = 0.0, lot = 0.3;
+  ${KINDS} vec3 photo = vec3(0.3); float green = 0.0, brown = 0.0, lot = 0.3;
   // What the laser survey saw here: how much light the ground returns, and what it is made of.
 #ifdef GROWN
   const bool inG = false; const vec2 kinds = vec2(0.0); float refl = 0.27, vup = normalize(uCam - vWorld).y, street = m == ${M.PAINT} || m == ${M.PATCH} ? 1.0 + vAxis : vCut / 128.0; bool mono = road && poured; const bool planted = false; if (parking) street = lum(P0.rgb) * yt / 0.128;
@@ -234,7 +243,7 @@ void main() {
 
 // grown: for streets grown from facts (ground/sheets.js) instead of measured ones: tHole and uHole of the terrain; the fourth byte of the normal then turns the pattern of joints into the street's own direction.
 export function groundMaterial(engine, grown = null) {
-  return gMaterial({ name: grown ? 'grown' : 'ground', side: THREE.DoubleSide, defines: grown ? { GROWN: 1 } : {}, uniforms: { ...naip, ...surfaces(engine), ...hydeLine, ...underRooms, ...(grown ? { ...roads, ...grown, ...paving } : {}) }, frag: FRAG, vert: /* glsl */`
+  return gMaterial({ name: grown ? 'grown' : 'ground', side: THREE.DoubleSide, defines: grown ? { GROWN: 1 } : {}, uniforms: { ...naip, ...surfaces(engine), ...hydeLine, ...underRooms, ...(grown ? { ...roads, ...grown, ...paving } : {}) }, frag: grown ? FRAG : FRAG.replace(KINDS, HALVES), vert: /* glsl */`
     in vec3 position; in vec4 normal; in vec4 aG; in vec4 aT;
     #ifndef SHADOW
     out vec4 vG; out float vCut; flat out vec4 vT;
@@ -267,6 +276,6 @@ export function buildStreets(engine, streets, info, tone, maps = []) {
   const n = 256, d = new Float32Array(n), C = 0.986564, S = 0.163374, g = info.median.map(p => [p[0] * C - p[2] * S, p[0] * S + p[2] * C]).sort((a, b) => a[1] - b[1]);
   for (let i = 0, k = 0; i < n; i++) { const v = hydeLine.uHyde.value.x + (i + 0.5) / n * hydeLine.uHyde.value.y; while (k < g.length - 2 && g[k + 1][1] < v) k++; const t = (v - g[k][1]) / (g[k + 1][1] - g[k][1]); d[i] = t < -20 || t > 20 ? 999 : g[k][0] + (g[k + 1][0] - g[k][0]) * t; }
   const t = new THREE.DataTexture(d, n, 1, THREE.RedFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; hydeLine.tHyde.value = t;
-  const m = groundMaterial(engine); for (const [o, mat, name] of [[streets, m, 'ground'], [streets.up, masonry(engine), 'ground walls']]) { const geo = new THREE.BufferGeometry(); for (const [k, size, norm] of [['position', 3, false], ['normal', 4, true], ['aG', 4, false], ['aT', 4, false]]) geo.setAttribute(k, new THREE.BufferAttribute(o[k], size, norm)); geo.setIndex(new THREE.BufferAttribute(o.index, 1)); new Tiles(engine, mat, { geo, start: o.start, count: o.count }, o.ball, { name }); release(geo); } return { material: m };
+  const m = groundMaterial(engine); for (const [o, mat, name] of [[streets, m, 'ground'], [streets.up, masonry(engine), 'ground walls']]) { const geo = new THREE.BufferGeometry(); for (const [k, size, norm] of [['position', 3, false], ['normal', 4, true], ['aG', 4, false], ['aT', 4, false]]) geo.setAttribute(k, new THREE.BufferAttribute(o[k], size, norm)); geo.setIndex(new THREE.BufferAttribute(o.index, 1)); new Tiles(engine, mat, { geo, start: o.start, count: o.count }, o.ball, { name }); if (mat.main.defines.LITE && mat === m) { const { uniforms, vertexShader, fragmentShader, defines, side } = m.main, rest = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader, fragmentShader, defines: { ...defines, LITE: 2 }, side }); rest.name = name; const T = new Tiles(engine, { main: rest }, { geo, start: o.start, count: o.count }, o.ball, { name, shadow: false }); m.main.userData.other = () => { for (const q of T.meshes) q.removeFromParent(); rest.dispose(); }; } release(geo); } return { material: m };
 }
 

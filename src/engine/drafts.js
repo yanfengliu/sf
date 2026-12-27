@@ -12,7 +12,7 @@ export const drafts = {
     light = false; if (!engine.sets.includes(soft)) engine.sets.push(soft); soft.engine = engine;
     await Promise.all(waiting.splice(0).map(async m => {
       const { LITE, ...defines } = m.defines, whole = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines, side: m.side }); whole.name = m.name; await compiled(engine.r, whole);
-      m.defines = defines; m.needsUpdate = true; m.userData.whole = whole; /* keeps the program until the material has been drawn with it */ if (atOnce) m.uniforms.uFull.value = 1; else coming.push(m.uniforms.uFull);
+      m.defines = defines; m.needsUpdate = true; m.userData.whole = whole; /* keeps the program until the material has been drawn with it */ m.userData.other?.(); /* the one that drew the other half of the pixels until now (world/streets.js) */ if (atOnce) m.uniforms.uFull.value = 1; else coming.push(m.uniforms.uFull);
     }));
   },
 };
