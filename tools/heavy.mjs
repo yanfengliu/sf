@@ -21,7 +21,7 @@ export function mayStart(me, all, left = free, now = Date.now(), space = card) {
   const run = all.filter(t => t.running), first = all.filter(t => !t.running && (t.since < me.since || t.since === me.since && t.pid < me.pid));
   if (run.some(t => t.kind === 'alone') || first.some(t => t.kind === 'alone')) return false; // a publisher that waits lets nobody pass
   if (me.kind === 'alone') return !run.length;
-  if (first.some(t => t.kind === me.kind && !(me.kind === 'bake' && me.gb < t.gb && now - t.since < 20 * 60000))) return false; // a small bake may pass a bigger one that waits for memory, for twenty minutes
+  if (first.some(t => t.kind === me.kind && !(me.kind === 'bake' && me.gb < t.gb && (me.gb <= 4 || now - t.since < 20 * 60000)))) return false; // a small bake may pass a bigger one that waits for memory, for twenty minutes; one of up to 4 GB always, it is soon done
   if (me.kind === 'gpu') return !run.some(t => t.kind === 'gpu' || t.kind === 'look') && !first.some(t => t.kind === 'look');
   if (me.kind === 'look') { const n = run.filter(t => t.kind === 'look').length; return !run.some(t => t.kind === 'gpu') && !first.some(t => t.kind === 'gpu') && n < 3 && (!n || space() > 5500); }
   const used = run.filter(t => t.kind === 'bake').reduce((s, t) => s + t.gb, 0); return used === 0 ? left() > Math.min(me.gb, 8) + SPARE : used + me.gb <= ROOM && left() > me.gb + SPARE;
