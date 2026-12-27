@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TURN, Tiles, release, turns } from '../../engine/batch.js';
+import { TURN, Tiles, release, softened, turns } from '../../engine/batch.js';
 import { trickle } from '../../engine/trickle.js';
 import { compiled } from '../../engine/common.js';
 import { open } from './recipe.js';
@@ -25,7 +25,8 @@ export function buildFreeways(engine, { stands = null } = {}) {
   F.ready = grow().then(async ({ G, items, took }) => {
     growing = null; F.stats.grown = took;
     F.recipe = open(items); await stands; const T = stands && trickle(engine), sent = [], sign = signMaterial(G.signs), deck = deckMaterial(engine, G.table, sign.words), part = partMaterial(engine), wire = wireMaterial(), parts = [['deck', deck], ['edge', part], ['under', part], ['girder', part], ['column', part], ['end', part], ['tube', part], ['foot', part], ['gear', sign], ['wire', wire]].filter(([k]) => G[k]?.index.length).map(([k, mat]) => [k, mat, G[k], geometry(G[k], T, sent)]);
-    await Promise.all([compiled(engine.r, deck.main, deck.shadow, part.main, part.shadow, sign.main, sign.shadow, wire.main), ...sent]);
+    // The shaders for dissolving into view are asked for together with the others, not after them: the driver would do them last of all. The page that records the list of shaders needs them too.
+    const soften = T || globalThis.sf?.shaders ? [deck, part, sign, wire].map(softened) : []; await Promise.all([compiled(engine.r, deck.main, deck.shadow, part.main, part.shadow, sign.main, sign.shadow, wire.main, ...soften.flatMap((m, i) => i < 3 ? [m.main, m.shadow] : [m.main])), ...sent]);
     for (const [k, mat, o, geo] of parts) { F.stats[k] = { points: o.position.length / 3, triangles: o.index.length / 3, pieces: o.start.length }; F.meshes[k] = new Tiles(engine, mat, geo, o.ball, { name: `freeway-${k}`, order: k === 'wire' ? 2 : 1, shadow: k !== 'wire', blend: !!T, show: T ? new Uint8Array(o.start.length) : null }); }
     const soft = T ? Object.values(F.meshes) : [], show = T ? { value: 0 } : null; await Promise.all(soft.map(t => turns(engine).hurry(t.soft)));
     // Pipes, posts and tubes: ribbons with their exact share of a pixel while they are thin, tubes from near.

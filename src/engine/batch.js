@@ -73,7 +73,7 @@ export class Tiles {
 // Everything else keeps the plain shader, which the graphics card can cull early.
 export const TURN = 0.4; // seconds
 const DITHER = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrameNo, vec2(0.06711056, 0.00583715))))', MAIN = 'void main() {';
-function softened(mat) {
+export function softened(mat) {
   if (mat.soft) return mat.soft; const one = (m, shadow) => {
     let { vertexShader: v, fragmentShader: f } = m; if (!v.includes(MAIN) || !f.includes(MAIN)) throw new Error(`cannot dissolve ${m.name}`); const put = (s, t) => { const i = s.lastIndexOf(MAIN); return s.slice(0, i) + t + s.slice(i + MAIN.length); };
     v = EXT + put(v, `${DRAW_ID_ONLY} flat out float vTurn; uniform highp sampler2D tTurn; ${MAIN} vTurn = texelFetch(tTurn, ivec2(DRAW & 1023, DRAW >> 10), 0).r;`); f = put(f, `flat in float vTurn; ${/uniform[^;]*\buFrameNo\b/.test(f) ? '' : 'uniform float uFrameNo; '}${MAIN} { float n = ${DITHER}; if (vTurn > 0.0 ? n > vTurn : n < -vTurn) discard; }`);
