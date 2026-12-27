@@ -8,11 +8,14 @@ const CELL = 64, KEPT = 400; // metres of the grid of houses; records kept
 // A house is found by where its middle stands, because numbers change whenever outlines are baked anew.
 export const place = (x, z) => Math.round(x * 4) + ',' + Math.round(z * 4);
 
+// Does house j of the town (../town/index.js) stand there in its near version?
+function near(t, j) { let a = 0, b = t.runs.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (t.runs[m][0] <= j) a = m; else b = m - 1; } return !!t.held.get(a)?.near.has(j - t.runs[a][0]); }
+
 export class Stock {
-  // recs, known: records of the detailed streets and what is known about each. panes(i, k, away): dissolves the painted panes on side k of one of them away or back.
+  // recs, known: records of the detailed streets and what is known about each. panes(i, k, away): dissolves the painted panes on side k of one of them away or back. whole(i): does one of them stand there in full detail?
   // town: the rest of the city (class Town), or null. sheet(name): promise of a Map from place() to what is known, for the houses of the town on that sheet.
-  constructor(recs, { known = [], panes = () => true, town = null, sheet = async () => new Map() } = {}) {
-    Object.assign(this, { recs, facts: known, first: recs.length, shut: panes, town, sheet, sheets: new Map(), loading: 0, kept: new Map(), balls: recs.map(ballOf), far: new Map(), grid: new Map() });
+  constructor(recs, { known = [], panes = () => true, whole = () => true, town = null, sheet = async () => new Map() } = {}) {
+    Object.assign(this, { recs, facts: known, first: recs.length, shut: panes, stood: whole, town, sheet, sheets: new Map(), loading: 0, kept: new Map(), balls: recs.map(ballOf), far: new Map(), grid: new Map() });
     this.balls.forEach((b, i) => { const k = Math.floor(b[0] / CELL) + ',' + Math.floor(b[2] / CELL); if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(i); }); this.widest = Math.max(0, ...this.balls.map(b => b[3]));
   }
   has(i) { return i >= 0 && (i < this.first || !!this.town && i - this.first < this.town.T.n); }
@@ -23,6 +26,8 @@ export class Stock {
   // The sphere around a house: x, y, z, radius.
   ball(i) { if (i < this.first) return this.balls[i]; let b = this.far.get(i); if (!b) { if (this.far.size > 4000) this.far.clear(); this.far.set(i, b = this.town.ballOf(i - this.first)); } return b; }
   panes(i, k, away) { return i < this.first ? this.shut(i, k, away) : this.town.panes(i - this.first, k, away); }
+  // Does house i stand there in full detail, and not as its far version, whose walls one sees from inside as well?
+  whole(i) { return i < this.first ? this.stood(i) : near(this.town, i - this.first); }
   // The house a street door (../buildings/swing.js) belongs to: its number, or -1.
   of(door) { return door?.home !== undefined ? door.home : door?.town !== undefined && this.town ? this.first + door.town : -1; }
   key(i) { return i < this.first ? 'h' + i : 't' + (i - this.first); }

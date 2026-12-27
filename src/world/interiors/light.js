@@ -126,7 +126,7 @@ export class Light {
     this.dim = [0, 1].map(() => rt(SLOTS, 1, { ...near, type: THREE.FloatType })); this.last = 0; for (const x of this.dim) { r.setRenderTarget(x); r.setClearColor(0, 0); r.clear(true, false, false); x.scissorTest = true; } r.setRenderTarget(null); this.along = 0; this.day = null; this.told = new Float32Array(SLOTS * 4);
     this.pGets = new Pass(INDOORS + GETS, { ...this.u, tDim: { value: null }, uAll: { value: 0 }, uDay: { value: 0 }, uJob: this.pAir.uniforms.uJob, uKeep: this.pAir.uniforms.uKeep }, { name: 'light rooms get' });
     this.pAlong = new Pass(ALONG, { tDim: { value: null } }, { name: 'bounced light along', blending: THREE.CustomBlending }); Object.assign(this.pAlong.material, { blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
-    this.goal = new Map(); this.free = Array.from({ length: SLOTS }, (_, i) => SLOTS - 1 - i); this.age = new Uint16Array(SLOTS); this.live = []; this.rows = 0; this.turn = 0; this.at = 0; this.view = new Uint16Array(WW * SLOTS * 4); this.seen = new Uint8Array(SLOTS); this.asked = false;
+    this.goal = new Map(); this.free = Array.from({ length: SLOTS }, (_, i) => SLOTS - 1 - i); this.age = new Uint16Array(SLOTS); this.live = []; this.rows = 0; this.turn = 0; this.at = 0; this.first = -1; /* the room somebody is on the way to */ this.view = new Uint16Array(WW * SLOTS * 4); this.seen = new Uint8Array(SLOTS); this.asked = false;
   }
   // A line of the tables for a room, or -1 if all are taken.
   take(table) { const s = this.free.pop(); if (s === undefined) return -1; this.data.set(table, s * T.W * 4); this.age[s] = 0; this.seen[s] = 0; this.live.push(s); this.rows = Math.max(this.rows, s + 1); this.line(s); this.wipe(s); return s; }
@@ -138,13 +138,13 @@ export class Light {
   // How much light opening i of room s lets through. Doors that were shut when the room was built stand at the end of its list and count only from the first time one of them opens.
   share(s, i, v) { const o = (s * T.W + T.LIGHT + i * 5 + 2) * 4 + 2, n = (s * T.W + 3) * 4 + 3, D = this.data; if (Math.abs(D[o] - v) < 2e-3 && v > 0 === D[o] > 0) return; D[o] = v; if (v > 0 && D[n] <= i) D[n] = i + 1; this.line(s); this.stir(s); }
   // How bright lamp i of room s burns, 0 to 1.
-  lamp(s, i, on) { const o = (s * T.W + T.LAMP + i * 2 + 1) * 4 + 3; if (this.data[o] === on) this.goal.delete(o); else this.goal.set(o, on); }
+  lamp(s, i, on) { on = Math.fround(on); /* as the table keeps it: a goal between two such numbers is never reached, and the light of the room would never settle */ const o = (s * T.W + T.LAMP + i * 2 + 1) * 4 + 3; if (this.data[o] === on) this.goal.delete(o); else this.goal.set(o, on); }
   // How far the glass on side k of the house is there, and how far way out j of room s is open. now: at once.
   glass(s, k, on, now) { this.ease((s * T.W + T.STATE) * 4 + k, on, now); }
   // The light of a stairwell goes on from storey to storey. k: 0 the room above, 1 the one below; j: its line; on: it is there and lit.
   stack(s, k, j, on, now) { const o = (s * T.W + T.STACK) * 4; if (j >= 0) this.data[o + k] = j; this.line(s); this.ease(o + 2 + k, on ? 1 : 0, now); }
   way(s, j, on, now) { this.ease((s * T.W + T.SHUT) * 4 + j, on, now); }
-  ease(o, on, now) { if (now) { this.goal.delete(o); this.data[o] = on; this.line(Math.floor(o / (T.W * 4))); } else if (this.data[o] === on) this.goal.delete(o); else this.goal.set(o, on); }
+  ease(o, on, now) { on = Math.fround(on); if (now) { this.goal.delete(o); this.data[o] = on; this.line(Math.floor(o / (T.W * 4))); } else if (this.data[o] === on) this.goal.delete(o); else this.goal.set(o, on); }
   // Nothing jumps on or off: lamps, glass and ways take as long as pieces take to dissolve.
   glow(step) { for (const [o, on] of this.goal) { const d = on - this.data[o], s = Math.floor(o / (T.W * 4)), x = (o >> 2) - s * T.W; this.data[o] = Math.abs(d) <= step ? on : this.data[o] + Math.sign(d) * step; if (this.data[o] === on) this.goal.delete(o); this.line(s); if (x < T.STATE) { this.stir(s); this.along = Math.max(this.along, 3); } } }
   // Something has changed: let the average follow faster for a while.
@@ -162,7 +162,7 @@ export class Light {
     jobs.forEach((s, i) => { const x = (s % ACROSS) * TW, y = Math.floor(s / ACROSS) * TH; this.atlas.scissor.set(x, y, TW, TH); this.pBack.uniforms.uFrom.value.set(x, y - i * TH); this.pBack.render(r, this.atlas); }); r.setRenderTarget(null);
   }
   // New rooms first, then all of them in turn.
-  next() { const L = this.live, out = L.filter(s => this.age[s] < 10).sort((a, b) => this.age[a] - this.age[b]).slice(0, JOBS - 4); for (let k = 0; k < L.length && out.length < JOBS; k++) { const s = L[this.at++ % L.length]; if (!out.includes(s)) out.push(s); } return out; }
+  next() { const L = this.live, f = this.first, out = L.filter(s => this.age[s] < (s === f ? 40 : 10)).sort((a, b) => (b === f) - (a === f) || this.age[a] - this.age[b]).slice(0, JOBS - 4); for (let k = 0; k < L.length && out.length < JOBS; k++) { const s = L[this.at++ % L.length]; if (!out.includes(s)) out.push(s); } return out; }
   // The page learns what the windows see as well (texels of tWin, `view`), without waiting for the graphics card; seen[s]: room s is among them. now: at once, for still pictures.
   peek(now = false) {
     if (this.asked || !this.live.length) return; const r = this.engine.r, W = this.win[this.now], n = this.rows, list = this.live.filter(s => this.age[s] > 0), got = b => { this.view.set(b); for (const s of list) if (this.age[s] > 0) this.seen[s] = 1; }; if (now) { const b = new Uint16Array(WW * n * 4); r.readRenderTargetPixels(W, 0, 0, WW, n, b); got(b); return; }

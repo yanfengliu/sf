@@ -2,6 +2,7 @@
 // while controls.update() moves somebody on foot, sf.groundAt() answers with the floor of the house they are in, outside with the steps up to its doors as well, and sf.solids.push() with its walls, doors and furniture. For everybody else both stay as they were.
 // Doors open by themselves for whoever walks towards them, and close behind them. A door stays shut until the rooms on both of its sides are there.
 const BODY = 0.24, SLIM = 0.18, EYE = 1.68, SLOW = 0.78, AHEAD = 1.15, WIDE = 0.55; // half the width of a body, and with the shoulders turned; height of the eyes; indoors one walks slower; seconds a door is opened ahead; how far open it has to be to pass
+const NEARLY = 0.8, SOON = 200, LATE = 1.3, MOST = 90; // the way in through the air: that part of the flight is enough once the room stands; milliseconds the flight waits to learn where it leads; seconds after its end until a label says that it takes a moment, and until nobody waits any longer
 const PACE = 1.4, CLIMB = 0.62, LONG = 26; // the guide: metres a second on the level, that part of it on stairs, and no way takes much longer than so many seconds
 const ease = (dt, tau) => 1 - Math.exp(-dt / tau), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), round = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -11,16 +12,48 @@ export class Walker {
     this.ground = sf.groundAt; sf.groundAt = (x, z, from) => (this.on ? this.floor(x, z, from) : this.ground(x, z, from)); const S = sf.solids; if (S) { this.wall = S.push.bind(S); S.push = (p, r, dt) => (this.on ? this.push(p, r, dt) : this.wall(p, r, dt)); }
   }
   // Once a frame, before anything else asks: takes hold of the controls as soon as the page has them.
-  tie(c) { if (!c || this.tied === c) return; this.tied = c; const update = c.update.bind(c); c.update = dt => { this.before(c, dt); const w = this.going && !this.led && !c.keys.has('KeyW'); if (w) c.keys.add('KeyW'); try { update(dt); } finally { if (w) c.keys.delete('KeyW'); this.after(c, dt); } }; }
-  // Home: through the air to the pavement, through the front door and on foot up to a good place in the living room (or whatever room home `unit` of house i has instead), counted as in inside().units. Where no way on foot was found it goes there through the air. -> promise: false if there is no such home
-  async home(i, unit = 0) {
-    this.it.hurry();
-    const c = this.sf.controls, n = this.calls = (this.calls ?? 0) + 1, s = await this.it.spot(i, unit, true); if (!c || !s || n !== this.calls) return false; this.ended = null; this.it.expect = { i, home: this.it.houses.get(i)?.rooms?.get(s.room)?.home ?? -2 }; return (s.way && this.goIn(s.door, { i, ...s })) || this.fly(s);
+  tie(c) { if (!c || this.tied === c) return; this.tied = c; const update = c.update.bind(c); c.update = dt => { this.before(c, dt); const w = this.going?.d && !this.led && !c.keys.has('KeyW'); if (w) c.keys.add('KeyW'); try { update(dt); } finally { if (w) c.keys.delete('KeyW'); this.after(c, dt); } }; }
+  // Home: towards the house through the air while the room is made ready, then the picture dissolves into a good place in the living room (or whatever room home `unit` of house i has instead), counted as in inside().units. -> promise: false if there is no such home
+  // foot: the whole way as a visitor would go, over the pavement, through the front door and up the stairs, which takes up to half a minute (films, tests).
+  async home(i, unit = 0, { foot = false } = {}) {
+    this.it.hurry(); const c = this.sf.controls, n = this.calls = (this.calls ?? 0) + 1; if (!c) return false; this.asking = n; try {
+      const asked = this.it.spot(i, unit, foot); let g = null, s = await (foot ? asked : Promise.race([asked, new Promise(ok => setTimeout(ok, SOON))])); if (n !== this.calls) return false; this.ended = this.trouble = null;
+      if (s === undefined) { g = this.setOut(i, null); s = await asked; if (n !== this.calls) return false; if (this.going !== g) return true; /* somebody has taken over meanwhile */ } if (!s) { if (this.going?.i === i && this.going.air) this.going.none = this.going.t; return false; }
+      s = { i, ...s }; this.it.expect = { i, home: this.it.houses.get(i)?.rooms?.get(s.room)?.home ?? -2 }; if (foot && s.way && this.goIn(s.door, s)) return true; this.it.aimAt(i, s); g = this.setOut(i, s); g.s = s; g.none = undefined; return true;
+    } finally { if (this.asking === n) this.asking = 0; }
+  }
+  // Sets out for house i, or goes on if somebody is on the way there already. s: the place in it, as soon as it is known. The flight ends where the house is seen well (view); where there is no such place one waits where one is.
+  setOut(i, s) {
+    const c = this.sf.controls; if (this.going?.air && this.going.i === i) return this.going; const v = this.h?.i === i ? null : this.view(i, s), g = { air: true, i, s, t: 0, here: !v, at: c.cam.position.clone(), trip: null, late: this.had?.i === i ? this.had.it : null, label: this.sf.select?.item ?? null }; this.led = false; if (this.it.aim?.i !== i) this.it.aim = { i, at: null, room: -1 };
+    if (v) { c.flyTo(v, () => { g.here = true; g.at.copy(c.cam.position); }); g.trip = c.trip; } this.going = g; return g;
+  }
+  // The walk led nowhere: on through the air.
+  other(s, why) { this.stop(why); this.trouble = why; this.it.expect = { i: s.i, home: this.it.houses.get(s.i)?.rooms?.get(s.room)?.home ?? -2 }; this.it.aimAt(s.i, s); this.setOut(s.i, s); }
+  // Where to see house i from while its room is made: in front of a window of that room, or of the street door, or, as long as nobody knows, of a wall towards the street or this way. Nothing may stand in between; where there is no such place, from above the roofs. It has to be near, or the house would not get its full detail (stands in index.js). -> a view for controls.flyTo, or null if one is there already
+  view(i, s) {
+    const p = this.sf.controls.cam.position, S = this.sf.solids, r = this.it.stock.rec(i), at = [], own = s && this.it.houses.get(i)?.rooms?.get(s.room); for (const w of own?.wins ?? []) at.push([w[0], w[1], w[2], w[3], w[4], 0]); if (s?.door) at.push([s.door.x, s.door.y + 1.6, s.door.z, ...s.door.n, 0.8]);
+    if (!at.length) { const c = Math.cos(r.a), n = Math.sin(r.a), ring = r.ring.map(([u, v]) => [r.o[0] + u * c + v * n, r.o[1] - u * n + v * c]), m = [0, 1].map(k => ring.reduce((a, q) => a + q[k] / ring.length, 0)); ring.forEach((a, k) => { const b = ring[(k + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 3) return; const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; let u = (b[1] - a[1]) / l, v = -(b[0] - a[0]) / l; if ((x - m[0]) * u + (z - m[1]) * v < 0) { u = -u; v = -v; } at.push([x, r.y + Math.min(r.h * 0.45, 14), z, u, v, r.e?.[k]?.k === 'f' ? 0 : 1]); }); }
+    let best = null, low = 1e9; for (const [x, y, z, u, v, less] of at) { const l = Math.hypot(p.x - x, p.z - z) || 1, turned = 1 - ((p.x - x) * u + (p.z - z) * v) / l; for (const [k, d] of [9, 7, 5.2, 3.6].entries()) { const X = x + u * d, Z = z + v * d, Y = Math.max(y + 0.5, this.ground(X, Z) + 1.8); let free = true, out = false; for (let e = 0.7; free && e <= d + 0.6; e += 0.7) { const o = S?.inside(x + u * e, z + v * e); if (!(o && o.top > Math.min(y, Y) - 0.8)) out = true; else if (out || e > 2.5) free = false; /* a window may lie behind the outline of its house */ } if (!free) continue; const worth = turned + less + k * 0.15 + Math.abs(y - p.y) * 0.004; if (worth < low) { low = worth; best = { at: [X, Z], y: Y, look: [x, y, z], fov: 50 }; } break; } }
+    if (!best) { const [X, Y, Z, R] = this.it.stock.ball(i), l = Math.hypot(p.x - X, p.z - Z) || 1, x = X + (p.x - X) / l * (R + 6), z = Z + (p.z - Z) / l * (R + 6), top = r.y + r.h; best = { at: [x, z], y: Math.max(top, S?.inside(x, z)?.top ?? -1e9, this.ground(x, z)) + 5, look: [X, Math.max(Y, top - 4), Z], fov: 50 }; }
+    return Math.hypot(best.at[0] - p.x, best.y - p.y, best.at[1] - p.z) > 2.5 ? best : null;
+  }
+  // One frame of the way through the air. Whoever takes the controls, flies elsewhere or clicks on something else stays outside.
+  air(c, g) {
+    g.t += this.dt; const p = c.cam.position, S = this.sf.select; if (g.here ? c.trip || c.keys.size || c.drag?.moved > 3 || p.distanceTo(g.at) > 0.4 : c.trip !== g.trip) { this.stop('left'); return; } const l = S?.item ?? null; if (l !== g.label) { if (l || g.told) { this.stop('left'); return; } g.label = null; } /* the label somebody came from closes by itself */ if (g.t > MOST || g.t > g.none + 0.5) { this.stop('door'); return; }
+    const on = g.s ? this.it.stands(g.i, g.s.room) : 0; if (on) g.on = (g.on ?? 0) + this.dt; if (on && (on > 1 || g.on > 0.6) && (g.here || g.trip.way.t > g.trip.way.T * NEARLY)) { this.put(g.s); return; }
+    if (g.here) g.wait = (g.wait ?? 0) + this.dt; if (g.wait > LATE && !g.told && g.late && S && !S.item) { S.mark({ ...g.late, text: 'Getting the rooms ready', shut: true }); g.told = g.label = S.item; }
+  }
+  // Into the room: the picture dissolves (app/exit.js).
+  put(s) { const { sf } = this, c = sf.controls; if (this.going?.told) { this.going.told = null; sf.select.mark(null); } if (sf.exit) sf.exit.cut(s); else sf.setView(s); this.stop('there'); c.setMode('walk'); }
+  // While a label with the button "Go inside" is open, its house is planned and the room behind the button is made, so that a click finds both ready.
+  async watch() {
+    const S = this.sf.select, it = S?.item ?? null, A = this.it; if (!A.open) { if (it?.record || it?.enter) A.hurry(); return; } if (it === this.item) return; this.item = it; if (this.going || this.asking) return; A.aim = null; if (!it || it.shut) return; const r = it.record, i = r ? S.numberOf(r) : it.enter && it.enter !== S.leave ? A.houseAt(it.top[0], it.top[2]) : -1; if (i < 0 || i === this.h?.i) return; this.had = { i, it };
+    if (!r) { await A.spot(i, -1); const h = A.houses.get(i), W = h?.ways; if (this.item !== it || this.going || !W?.gates.length) return; const [x, z] = W.toPlan(it.top[0], it.top[2]), far = g => Math.hypot(g.at[0] - x, g.at[1] - z) + Math.abs(g.y + h.y + 2.3 - it.top[1]), g = W.gates.reduce((a, b) => (far(b) < far(a) ? b : a)); A.aimAt(i, { at: W.toWorld(...g.at), y: h.y + g.y + EYE, room: g.room }); return; } // a street door: the room behind it
+    const ways = [{ home: 0 }, { work: [it.top[0], it.top[2]] }]; if (!r.un && !/RES/.test(r.use ?? '')) ways.reverse(); /* in the order of the button (way() in app/select.js) */ for (const u of ways) { const s = await A.spot(i, u); if (this.item !== it || this.going || this.asking) return; if (s) { A.aimAt(i, s); return; } }
   }
   // The same for somebody who knows only where a house stands: homeAt: its n-th home from the lowest floor up (round again where there are fewer); workAt: the shop, office or workshop nearest to x, z. -> promise: false where no house with rooms stands there, or none of that kind
   async homeAt(x, z, n = 0) { const i = this.it.houseAt(x, z); return i >= 0 && this.home(i, { home: n }); }
   async workAt(x, z) { const i = this.it.houseAt(x, z); return i >= 0 && this.home(i, { work: [x, z] }); }
-  fly(s) { const c = this.sf.controls; this.going = null; this.led = false; if (c.mode === 'walk') c.setMode('fly'); c.flyTo(s, () => c.setMode('walk')); return true; }
   // Are there rooms behind this street door? Answers at once, for a label under the pointer; true as well for a house that has not been planned yet.
   can(d) { const i = this.it.stock.of(d), h = this.it.houses.get(i); return i >= 0 && (!h?.rooms || !!h.ways && h.ways.gates.some(g => g.door === h.doors?.get(d.no))); }
   // In through a street door somebody has clicked on (doors.hit() in ../buildings/swing.js): through the air to the pavement in front of it, then on foot through it and a few steps on. Any key or a turn of the view ends that. s: a way that goes on from there (home()).
@@ -30,11 +63,12 @@ export class Walker {
   }
   // One frame of that walk. It waits at the door for as long as the rooms behind it take, at most six seconds (twenty on the way home), three times that while the page is still getting rooms ready at all.
   guide(c) {
+    if (this.going.air) { this.air(c, this.going); return; }
     const g = this.going, home = g.s && !this.it.expect ? this.it.houses.get(g.s.i)?.rooms?.get(g.s.room) : null; if (home) this.it.expect = { i: g.s.i, home: home.home }; const p = c.cam.position, d = g.d, off = (p.x - d.x) * d.n[0] + (p.z - d.z) * d.n[1]; g.t += this.it.open ? this.dt : this.dt / 3; if (c.mode !== 'walk' || c.trip || c.keys.size || c.drag?.moved > 3) { this.stop('left'); return; } if (g.s && this.h?.i === g.s.i) { this.led = true; this.lead(c, g); return; }
-    if (g.t > (g.s ? 20 : d.open > 0.3 ? 12 : 6)) { if (g.s) this.fly(g.s); this.stop('door'); return; } if (!g.s) { if (off < g.least - 0.04) { g.least = off; g.still = 0; } else g.still += this.dt; } if (off < -1.5 || !g.s && off < -0.4 && g.still > 0.6) { this.stop('there'); return; } // in, or as far in as the hall goes
+    if (g.t > (g.s ? 20 : d.open > 0.3 ? 12 : 6)) { if (g.s) this.other(g.s, 'door'); else this.stop('door'); return; } if (!g.s) { if (off < g.least - 0.04) { g.least = off; g.still = 0; } else g.still += this.dt; } if (off < -1.5 || !g.s && off < -0.4 && g.still > 0.6) { this.stop('there'); return; } // in, or as far in as the hall goes
     const to = off > 0.4 ? [d.x - p.x, d.z - p.z] : [-d.n[0], -d.n[1]], yaw = Math.atan2(-to[0], -to[1]), turn = Math.atan2(Math.sin(yaw - c.tyaw), Math.cos(yaw - c.tyaw)); c.tyaw += turn * ease(this.dt, 0.25); c.tpitch += (-0.04 - c.tpitch) * ease(this.dt, 0.5);
   }
-  stop(why) { this.going = null; this.led = false; this.rise = undefined; this.ended = why; this.it.expect = null; } // how the last walk ended: 'there', 'left' by the visitor, a 'door' that did not open, 'stuck'
+  stop(why) { if (this.going?.told && this.sf.select.item === this.going.told) this.sf.select.mark(null); this.going = null; this.led = false; this.rise = undefined; this.ended = why; this.it.expect = null; } // how the last way in ended: 'there', 'left' by the visitor, a 'door' that did not open or a home there is not, 'stuck'
   // The eyes of whoever is led: on the way a good step ahead, up or down the stairs, and at the end on the best view of the room.
   lead(c, g) {
     const W = this.h.ways, w = g.s.way, p = c.cam.position, dt = this.dt; let x = this.x, z = this.z, y = this.feet, left = 1.4; for (let k = g.k; k < w.length && left > 0; k++) { const q = w[k], l = Math.hypot(q[0] - x, q[1] - z), f = l > left ? left / l : 1; x += (q[0] - x) * f; z += (q[1] - z) * f; y += (q[2] - y) * f; left -= l; }
@@ -50,7 +84,7 @@ export class Walker {
   step(g) {
     const w = g.s.way, dt = this.dt, last = w.length - 1, here = { x: this.x, z: this.z, y: this.feet, room: this.room, over: this.over }; if (g.there !== undefined) return here; g.rail ??= this.rail(g, g.k, this.x, this.z, this.feet, 1.5); g.at ??= 0;
     const q = w[g.k], l = Math.hypot(q[0] - this.x, q[1] - this.z), up = Math.abs(q[2] - this.feet); let rest = l; for (let k = g.k; k < last; k++) rest += Math.hypot(w[k + 1][0] - w[k][0], w[k + 1][1] - w[k][1]); g.long ??= rest;
-    if (rest < g.least - 0.05) { g.least = rest; g.still = 0; } else if (!g.rail || (g.still += dt) > 8) { this.fly(g.s); this.stop('stuck'); return here; } if (!g.rail) return here;
+    if (rest < g.least - 0.05) { g.least = rest; g.still = 0; } else if (!g.rail || (g.still += dt) > 8) { this.other(g.s, 'stuck'); return here; } if (!g.rail) return here;
     const pace = Math.max(PACE, Math.min(2.6, g.long / LONG)) * (up > 0.12 && up > l * 0.3 ? CLIMB : 1) * clamp(1.15 - Math.abs(g.turn ?? 0) * 0.9, 0.18, 1), v = g.k === last ? Math.min(pace, 0.2 + l * 1.5) : pace; g.v += (v - g.v) * ease(dt, 0.22);
     let s = g.v * dt, { x, z, y } = here, n = g.at; const R = g.rail; for (; n < R.length; n++) { const p = R[n], d = Math.hypot(p[0] - x, p[1] - z); if (d > s) { const f = s / d; x += (p[0] - x) * f; z += (p[1] - z) * f; y += (p[2] - y) * f; break; } s -= d; [x, z, y] = p; }
     const [a, b] = this.pass(x, z); if (Math.hypot(a - x, b - z) > 0.002) { g.v = 0; return here; } const on = n !== g.at, p = R[Math.min(n, R.length - 1)]; g.at = n;
@@ -67,7 +101,7 @@ export class Walker {
   get doors() { return this.it.hinges.street; }
 
   before(c, dt) {
-    const p = c.cam.position; this.on = false; this.dt = Math.max(1e-3, Math.min(0.05, dt || 0.016)); if (this.going) this.guide(c); if (c.mode !== 'walk' || c.trip || c.follow?.on) { this.leave(); this.gates.length = 0; if (this.it.guests.size) this.it.guests.clear(); if (this.passing) { this.passing = false; this.doors?.pass(1e9, 0, 1e9); } return; }
+    const p = c.cam.position; this.on = false; this.dt = Math.max(1e-3, Math.min(0.05, dt || 0.016)); this.watch(); if (this.going) this.guide(c); if (c.mode !== 'walk' || c.trip || c.follow?.on) { this.leave(); this.gates.length = 0; if (this.it.guests.size) this.it.guests.clear(); if (this.passing) { this.passing = false; this.doors?.pass(1e9, 0, 1e9); } return; }
     if (this.h && (this.it.houses.get(this.h.i) !== this.h || Math.hypot(...this.h.ways.toWorld(this.x, this.z).map((v, i) => v - (i ? p.z : p.x))) > 1)) this.leave(); // somebody else has moved the camera
     if (!this.h) { const r = this.it.at(p), W = r?.h.ways; if (W) { const [x, z] = W.toPlan(p.x, p.z), f = W.floor(x, z, Math.max(r.y - this.base(r.h) - 0.1, p.y - this.base(r.h) - EYE + 0.1)); if (f) { this.enter(r.h, x, z, f.y); Object.assign(c, { foot: this.base() + f.y, footV: 0, drop: null }); } } }
     this.near(p, c); this.was = [p.x, p.z]; this.on = true;
@@ -76,7 +110,7 @@ export class Walker {
     if (!this.on) return; this.on = false; const p = c.cam.position, t = ease(this.dt, 0.08); let want = 0; if (this.h) want = Math.max(0, p.y - (this.base() + this.over - 0.13)); this.duck += (want - this.duck) * (want > this.duck ? ease(this.dt, 0.04) : t); if (this.duck < 1e-3) this.duck = 0; p.y -= this.duck; void dt; // under low ceilings and beams one stoops
     const feet = this.h ? this.base() + this.feet : this.floor(p.x, p.z); this.passing = true; this.doors?.pass(p.x, feet, p.z, d => this.may(d)); for (const [key, d] of this.held) { if (this.h === d.h && Math.hypot(d.at[0] - this.x, d.at[1] - this.z) < 2.2 && Math.abs(d.y - this.feet) < 1.5) continue; this.it.hinges.turn(d.h.i, d.id, 0); this.held.delete(key); }
   }
-  enter(h, x, z, feet) { Object.assign(this, { h, x, z, feet, over: 1e9 }); this.street(h); this.it.inside = h.i; }
+  enter(h, x, z, feet) { Object.assign(this, { h, x, z, feet, over: 1e9 }); this.street(h); this.it.inside = h.i; if (this.it.aim?.i === h.i) this.it.aim = null; }
   // The walking map of a house learns how high the ground outside is.
   street(h) { const W = h.ways, g = this.ground, y = this.base(h); W.street ??= (a, b) => { const [u, v] = W.toWorld(a, b); return g(u, v, 1e9) - y; }; }
   leave() { if (this.h) { this.h = null; this.it.inside = -1; this.over = 1e9; } }
