@@ -11,6 +11,6 @@ export class Programme {
   toward(x, z) { return Math.atan2(x - this.x, z - this.z); }
   at(t, o) {
     while (this.L.length > 1 && this.L[0][1] <= t + 0.004) this.L.shift(); let guard = 0; while (!this.L.length || this.L[this.L.length - 1][1] <= t + 0.004) { if (this.L.length) this.L.shift(); if (this.t >= t) this.back = false; else if (!this.back && this.t < t - 0.5) this.t = t; this.n++; const was = this.t; this.next(); if (this.t < was + 0.05) this.add(M.look, 1.5); if (guard++ > 60) break; while (this.L.length > 1 && this.L[0][1] <= t + 0.004) this.L.shift(); }
-    const [a, b, move, x, z, x1, z1, dir, y0, y1, on] = this.L[0], u = clamp((t - a) / (b - a), 0, 1), cut = on < PLAYS && move <= M.halt && b - t > STEP ? t + STEP : b, v = clamp((cut - a) / (b - a), 0, 1); o.x = x + (x1 - x) * u; o.z = z + (z1 - z) * u; o.x1 = x + (x1 - x) * v; o.z1 = z + (z1 - z) * v; o.y = y0 + (y1 - y0) * u; o.y1 = y0 + (y1 - y0) * v; o.until = cut; o.move = move; o.dir = dir; o.on = on; o.soon = o.hid = false; return o;
+    const [a, b, move, x, z, x1, z1, dir, y0, y1, on] = this.L[0], u = clamp((t - a) / (b - a), 0, 1), cut = on < PLAYS && move <= M.halt && b - t > STEP ? t + STEP : b, v = clamp((cut - a) / (b - a), 0, 1); o.x = x + (x1 - x) * u; o.z = z + (z1 - z) * u; o.x1 = x + (x1 - x) * v; o.z1 = z + (z1 - z) * v; o.y = y0 + (y1 - y0) * u; o.y1 = y0 + (y1 - y0) * v; o.from = a; o.until = cut; o.move = move; o.dir = dir; o.on = on; o.soon = o.hid = false; return o;
   }
 }

@@ -54,6 +54,12 @@ State of 26 December 2026. The expert's list and what was done about it is in [s
 - The 57 kinds of houses in full night, reflections at night, most tunnels and most of the 70 street bridges close up, the first seconds after "Go inside" in the buildings added last.
 - The residents' days have not been laid beside films or photographs of real corners.
 
+## Play and sport, 26 December
+
+- Baseball, volleyball, skateparks, places for exercise, bowling greens and dog areas have no fitting activity yet; 33 play areas have no equipment ([play.md](play.md)).
+- Players come in everyday clothes, and on a weekday morning there are few of them.
+- Visitors on their way elsewhere may walk through a swing set.
+
 ## Rules and accidents
 
 - `tools/build/` may not be changed in this project's settings, so two old scripts in it still write files nobody reads. `rm -rf` is refused too, so old folders of these sessions still lie in `.cache/`.

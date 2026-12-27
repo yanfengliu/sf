@@ -131,3 +131,8 @@ The laser scan of 2023 is the truth for every place and size. Everything else is
 - `sf.step` with large steps runs the traffic far ahead of what a visitor ever sees and can lock a crossing for good. Judge jams with `tools/life/driving.mjs` at normal steps; for a picture take the minute from the timetable (`Driving.jump`), not from fast forward.
 - A curved nose made of flat quads shows every joint in a 4K picture. Give the shell its own points through a smooth curve and normals averaged over the joints; `Geo.quad` always shades flat, `Geo.v` with `Geo.t` does not.
 - Check which way a closing face looks (`Geo.quad` goes round against the clock seen from outside). The trains' roofs had a hole behind the nose for a day because it faced down.
+- The test page of `tools/desk.mjs` shows files of roles that are not in its list as they were committed. "My change does nothing" is then no error in the change: add the owner's role to the list and start it again.
+- `page.screenshot` of Playwright sometimes shows the canvas black. Copy the canvas inside a `requestAnimationFrame` callback instead (`tools/insidetest.mjs`).
+- A test on paper only finds what it asks for. The matches passed for hours while every ball left the ankles, because the test looked at speeds and gaps but not at where racket, hands and foot are when the ball leaves.
+- `hash(a, …)` that starts with `seed ^ a` and then mixes in `a` cancels it: all playgrounds got one colour and one arrangement.
+- `addUpdateRange` of a data texture may not reach over the end of a row: three.js sends each range as one line, and the graphics card refuses more ("invalid unpack params combination"). Add one range for every row. The check of `tools/live.mjs publish` finds it.
