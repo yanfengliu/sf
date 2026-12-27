@@ -43,6 +43,7 @@ Still to do, in this order:
 - Every front door found on the drawn houses gets its way: an opening in the wall with a flight between cheeks where the door lies higher, a paved path with a gate through the fence where it lies back (`tools/bake/yards/doorways.mjs`, records in `data/work/frontdoors/`).
 - Lots no car can climb, but whose house shows a garage, get the garage door in the wall itself (`data/work/gates/`, 111 in the city; models `wall_garage`, `wall_garage_boards`).
 - Banks steeper than a mower manages carry ground cover instead of lawn (`banked()` in `src/world/ground/yards.card.js`).
+- Around the lines of a court the ground is painted as far as the fence (`tools/bake/yards/cages.mjs`): 249 courts in cages and 253 without one get their extent and colour from the aerial picture; fences of neighbouring courts meet.
 - Upright ground has a shader of its own, `src/world/ground/masonry.js`; the street shader draws level surfaces only.
 - Left: some houses still show a garage door up on a bank; a street tree can stand before a door in a wall.
 
