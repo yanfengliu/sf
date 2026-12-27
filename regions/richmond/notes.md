@@ -139,3 +139,7 @@ Drawn at rest: x to the right as seen from the drive, z towards the drive, 0 on 
 **Weak.** Cables, wires and small boxes on the walls are missing; netting under the marquee is not shown; carved leaves are lines, not relief.
 
 **For the film.** Geary Boulevard and 18th Avenue from the south-east corner (-5060, 2368) at dusk: the last light on the round corner, below it one bulb behind the bars; then cut to the Balboa, whose tower has just turned red.
+
+## Clement Street
+
+Looked at on 26 December, noon, before the markets near 4th, 7th and 8th Avenue: the shared shop fronts already set slanted stands with fruit and crates on the sidewalk wherever the shop table says greengrocer. Nothing was built by hand. In the table are 7th and Clement (-3996, 2070), New Lien Hing (-3863, 2064), Yin Xing (-4116, 2105) and El Rio (-5581, 2171). Whoever wants more stands gives a shop its trade there, not here.
