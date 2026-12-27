@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { DRAW_ID, EXT, Group, aim, sees, dataTexture, spend } from '../engine/batch.js';
 import { terrainMaterial } from './city.js';
-import { PATCH } from './heights.js';
+import { PATCH, heightIn } from './heights.js';
 import { GRID, boxOf } from './sheets.js';
 import { FREE_HOLE, freeHoles } from './freeways/hole.js';
 
@@ -42,11 +42,19 @@ export class Terrain {
     const mask = new THREE.DataTexture(h.a, h.w, h.h, THREE.RedFormat, THREE.UnsignedByteType); Object.assign(mask, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true });
     const I = new Uint16Array(CELLS * CELLS * 6); let e = 0; for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) { const p = j * (CELLS + 1) + i, d = p + CELLS + 1; I.set([p, d, p + 1, p + 1, d, d + 1], e); e += 6; } const geo = new THREE.BufferGeometry(); geo.setIndex(new THREE.BufferAttribute(I, 1));
     this.holes = { tHole: { value: mask }, uHole: { value: new THREE.Vector4(h.box[0], h.box[1], h.w, h.h) }, ...freeHoles };
-    const mat = terrainMaterial(engine, { vert: VERT, hole: HOLE, uniforms: { ...this.holes, tList: { value: null }, tLand: { value: spend(dataTexture(F, W, H, THREE.RedFormat, THREE.FloatType)) }, uLand: { value: new THREE.Vector4(x0, z0, res, 0) }, uEye: { value: new THREE.Vector4() }, uReach: { value: REACH }, tSlope: { value: slope }, uSlope: { value: new THREE.Vector4(x0, z0, W * res, H * res) }, uLeft: { value: this.left = new Float32Array(Math.ceil(GRID.cols * GRID.rows / 4) * 4).fill(1) } } }); this.gone = new Map(); for (const x of [mat.main, mat.shadow]) x.vertexShader = EXT + x.vertexShader;
+    const mat = terrainMaterial(engine, { vert: VERT, hole: HOLE, uniforms: { ...this.holes, tList: { value: null }, tLand: { value: this.tLand = spend(dataTexture(F, W, H, THREE.RedFormat, THREE.FloatType)) }, uLand: { value: new THREE.Vector4(x0, z0, res, 0) }, uEye: { value: new THREE.Vector4() }, uReach: { value: REACH }, tSlope: { value: slope }, uSlope: { value: new THREE.Vector4(x0, z0, W * res, H * res) }, uLeft: { value: this.left = new Float32Array(Math.ceil(GRID.cols * GRID.rows / 4) * 4).fill(1) } } }); this.gone = new Map(); for (const x of [mat.main, mat.shadow]) x.vertexShader = EXT + x.vertexShader;
     const group = (scene, m, name) => new Group(engine, scene, geo, m, { start: [0], count: [I.length] }, { name, uniforms: { uEye: { value: new THREE.Vector4() } } }); this.view = group(engine.opaque, mat.main, 'terrain'); this.casts = engine.shadows.cams.map((_, i) => group(engine.casters, mat.shadow, 'terrain-shadow' + i)); this.engine = engine; this.land = land; (engine.sets ??= []).push(this);
   }
   // The sheet of this name has streets of its own, seen to this share (0 to 1).
   cover(name, share) { const [x0, z0, x1, z1] = boxOf(name), k = Math.round((z0 - GRID.z0) / GRID.h) * GRID.cols + Math.round((x0 - GRID.x0) / GRID.w), a = this.left; if (a[k] === 1 - share) return; a[k] = 1 - share; if (share < 1) this.gone.delete(name); else this.gone.set(name, [x0, z0, x1, z1]); }
+  // At the outer edge of the map this ground meets that of a sheet, which is surveyed more finely. It takes on the height of that edge and returns to its own within thirty metres.
+  // k: 2 the edge runs from west to east at z = at, 0 from north to south at x = at. line: [[x or z, height], ...] along it, in order.
+  meet(k, at, line) {
+    const { x0, z0, res, W, H, a, k: step, b } = this.land, u0 = k ? x0 : z0, v0 = k ? z0 : x0, nu = k ? W : H, nv = k ? H : W, R = 30, i0 = Math.max(0, Math.ceil((line[0][0] - u0) / res - 0.5)), i1 = Math.min(nu - 1, Math.floor((line.at(-1)[0] - u0) / res - 0.5)), j0 = Math.max(0, Math.ceil((at - R - v0) / res - 0.5)), j1 = Math.min(nv - 1, Math.floor((at + R - v0) / res - 0.5)), n = i1 - i0 + 1, m = j1 - j0 + 1; if (n < 1 || m < 1) return;
+    let q = 0; const off = new Float32Array(n); for (let i = 0; i < n; i++) { const u = u0 + (i0 + i + 0.5) * res; while (q < line.length - 2 && line[q + 1][0] < u) q++; const [ua, ya] = line[q], [ub, yb] = line[q + 1], y = ya + (yb - ya) * Math.max(0, Math.min(1, (u - ua) / Math.max(ub - ua, 1e-6))), own = heightIn(this.land, k ? u : at, k ? at : u); off[i] = Math.min(y, own) < 1.2 ? 0 : Math.max(-8, Math.min(8, y - own)); }
+    const w = k ? n : m, h = k ? m : n, D = new Float32Array(w * h); for (let j = 0; j < m; j++) { const s = Math.max(0, Math.abs(v0 + (j0 + j + 0.5) * res - at) / R - 0.16) / 0.84, f = 1 - s * s * (3 - 2 * s); for (let i = 0; i < n; i++) { const o = k ? (j0 + j) * W + i0 + i : (i0 + i) * W + j0 + j; a[o] = Math.max(0, Math.min(65535, Math.round(a[o] + off[i] * f / step))); D[k ? j * n + i : i * m + j] = a[o] * step + b; } }
+    const t = new THREE.DataTexture(D, w, h, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; this.engine.r.copyTextureToTexture(t, this.tLand, null, new THREE.Vector2(k ? i0 : j0, k ? j0 : i0)); t.dispose();
+  }
   fill(G, eye, zoom) {
     const { land: { x0, z0 }, at, lo, hi } = this; G.own.uEye.value.set(eye.x, eye.y, eye.z, zoom); G.begin();
     const visit = (l, x, z) => { const i = at[l] + z * (SIDE >> l) + x, a = lo[i], b = hi[i], s = FINE * 2 ** l, X = x0 + x * s, Z = z0 + z * s; if (b < SEA - 1.5 || sees(X + s / 2, (a + b) / 2, Z + s / 2, Math.hypot(s * 0.7072, (b - a) / 2 + 1)) < 0) return;
