@@ -50,6 +50,8 @@ State of 27 December 2026. The expert's list and what was done about it is in [s
 - Whoever turns round in the first seconds after opening the page sees the city behind without its far houses, and the freeways about ten seconds later.
 - Whoever jumps to a far place in the first twenty seconds after opening the page stands on plain gravel there for some seconds: the painted ground of that square (courts, paths, beds) is still on its way (seen at the tennis center, 27 December: missing after 19 s, there after 27 s).
 - The three mouths of the garage under Union Square on Geary Street are flat black panels (wish 867).
+- Going inside takes 3 to 8 seconds, but in the largest blocks 20 to 50, because their rooms are planned only then (6 of 502 houses in a sample needed more than 4 seconds for the plan). Hospitals have rooms like offices, no wards. In 17 of the buildings added on 26 December the number of homes is clearly wrong (706 Mission Street 405 instead of 116, 480 Potrero Avenue 1 instead of 75).
+- A few bushes stand on the deck of the closed Municipal Pier, where the laser scan saw something a meter high.
 - The solar field on the Sunset Reservoir lies flat, a hand's breadth above the roof; rows, blocks and walkways are by eye.
 - The terrace of the Grand Hyatt at Union Square is a flat roof with a fountain on it, not yet a plaza with steps, hedges and tables (wish to the downtown session).
 - Two silos near Bay and Mason Street still look like stair towers with windows. The other tanks of the city are tanks since 26 December (regions/tanks).
