@@ -5,6 +5,7 @@ import { shade } from '../../src/world/assets/landmarks/mesh.js';
 
 // ---- surfaces of this region ----
 plain('nbPaint', 'concrete', { weather: [0.05, 0.1, 0.04, 0] });
+plain('pqRib', 'ribbed', { joint: [0.17, 0, 0.03, 0.34], weather: [0.2, 0.3, 0.2, 0] }); // concrete cast against upright ribs: Portsmouth Square
 plain('nbStone', 'stone', { joint: [1.25, 0.61, 0.014, 0.17], weather: [0.06, 0.11, 0.05, 0] });
 plain('nbRustic', 'stone', { joint: [1.45, 0.62, 0.035, 0.34], weather: [0.07, 0.12, 0.05, 0] });
 plain('nbPatina', 'metal', { weather: [0.34, 0.5, 0.14, 0] });

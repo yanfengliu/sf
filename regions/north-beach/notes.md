@@ -24,9 +24,10 @@ Sheets K3, L3, K4, L4, M4. Owner: `region:north-beach`. Places are `x, z` in met
 | Stockton Street from Green to the club, east side (`tonys.js`, `row.js`, `gusto.js`, `peach.js`, `club.js`) | stands: 1512, 1520, 1534, 1548, 1554, 1556, 1570, the peach corner 1600 with Union Street, the Italian Athletic Club 1630; compared with street pictures of June 2016 by day (15 h) and at night |
 | Filbert Steps at Sansome Street (`famous.js`, `filbert.js`, `filbert-plan.js`, `filbert-cliff.js`, `filbert-green.js`; ground in `ground.js`) | stand: the plastered zigzag with its round landing and balcony, the open concrete stairs on their beam, the wooden steps to the first garden, pole, fence and the cliff with ivy, dry brush and the rock of the slide; one can walk up. Compared with photographs by day (10 h) and at night (22 h) |
 | Post office, two grey houses with Park Tavern, Washington Square Inn, Mama's, Liguria | outlines and measures ready (`outlines.js`, notes folder of the sessions: washington-square-houses.md), still houses by rule |
-| Chinatown, Portsmouth Square, lawn and statues of Washington Square, Jackson Square, Filbert Steps above the first garden, Greenwich Steps | not begun |
+| Portsmouth Square (`portsmouth-plan.js` with all places as numbers, `portsmouth-roofs.js`, `portsmouth-bridge.js`, `portsmouth-square.js`; ground in `ground.js`, trees in `trees.js`, benches in `things.js`) | stands as it was in 2023: both terraces with stairs, slopes and ramps, the double pavilion, the footbridge with the clubhouse, 17 tables for cards and Chinese chess with 56 seats, lamps, railings, the figure with the torch, memorial stones, restrooms, trellis, rocks and slide, the mouths of the garage |
+| Chinatown, lawn and statues of Washington Square, Jackson Square, Filbert Steps above the first garden, Greenwich Steps | not begun |
 | Facts for the residents (`places.js`) | 32 entries with sources, read by the `life` reader without a complaint |
-| Trees (`trees.js`) | 380 stand where the scan shows them: 167 palms of the Embarcadero, 38 planes on Harry Bridges Plaza, the figs and medians of Columbus Avenue, Washington Square, Marini Plaza, Embarcadero Plaza; 408 guessed ones taken out. Steps and Portsmouth Square not begun |
+| Trees (`trees.js`) | 380 stand where the scan shows them: 167 palms of the Embarcadero, 38 planes on Harry Bridges Plaza, the figs and medians of Columbus Avenue, Washington Square, Marini Plaza, Embarcadero Plaza; 408 guessed ones taken out. Portsmouth Square: 33 trees and 64 shrubs, places and heights from the scan, 22 guessed ones out. Steps not begun |
 
 ## What makes each place recognizable, and what was most wrong (23 December 2026, before any work here)
 
@@ -122,6 +123,15 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - Caption: https://en.wikipedia.org/wiki/Embarcadero_Plaza and https://en.wikipedia.org/wiki/California_State_Route_480 (freeway on two decks until 1991, plaza made with the renewal of the shore), https://foundsf.org/The_Embarcadero_Reborn.
 - Guessed: the paving north of u -50 and south of u 60, where trees hide it (pattern continued); the words on the information tower and the poster columns; the colours of the hired bicycles; the brick at the north end of the city's side; the strength of the lamps.
 
+### Portsmouth Square
+
+Everything is laid out in the square's own axes: centre (1258, 731), x' along Clay Street (80.6° from north), z' along Kearny Street. `at(x', z')` in `portsmouth-plan.js` turns it into the city's metres.
+
+- From laser points (2023): upper plaza 18.72 at the west to 17.67 at the terrace wall (3.1 cm on a metre), pavilion floor 18.19, lower terrace 14.9 to 15.5, landing of the stairs 16.74, drive of the garage 11.85 to 12.3; difference to the scan's ground below 0.1 m on open floor.
+- Pavilion: two halls (x' -16.8 to -7.4) with the red trellis between them, eaves 21.55, tiles climbing 1.08 m to the raised ridge, highest tier of the trellis 25.0, 22 columns. The bridge: axis z' -19.8, deck 18.62 at the plaza, 19.23 in the middle, 18.8 at the hotel; 8 pairs of lanterns, piers at x' 17.4, 26.7 and 49.4.
+- Restrooms: walls to 22.2, roof 22.35 to 23.8, four round columns. Lamps: 9 from the points, 7 from the view down from the hotel (c56282366, 2013), one from a photograph of the restrooms. Railings from points at 1.07 m over the floor.
+- Tables: photographs of 2007 to 2022 show boards on milk crates, folding tables, folding chairs, stools and crates with cardboard; the players bring them. Places under the pavilion, beside it, on the plaza, at the four granite blocks and along the railing of the lower terrace follow the photographs; each single one is made up.
+
 ### Stairs at the south portal of the Stockton Tunnel
 
 - Axes: u out of the tunnel to the south, l to the west, origin in the middle of the arch, the same as `FRONT.south` in `src/world/freeways/portals.js`; `WALKS` in `tunnel-plan.js` holds both ways up as points with heights.
@@ -191,11 +201,13 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - A baked fence still runs through the gate of the Mark Hopkins. The yard bake counts laid ground as common ground, so it should go when K4 is baked again; not tried. A parked car hangs into the wall on California Street.
 - Not looked at on Nob Hill: Pine Street from close by, rain and fog, and the page with the patch for towers.js really applied (my page ran without the call of the old towers).
 
+- Portsmouth Square: the figure with the torch, the rocks and the ship on the memorial are own shapes, only size and place are true; the plaques carry the facts in own words; lamps and tables between the laser points are placed after photographs. The flagpole at the northern end is missing (its place is not known). The rail of the upper playground's castle comes from the shared kits.
+
 ## Decisions
 
 - Houses seen from afar as landmarks stand in `landmarks.js` (no change of level at any distance); the rules' house in the same place is taken out in `houses.js` with `gone`.
 - Shop fronts, awnings and lettering come from the `buildings` session (trades, lettering sheet). This region adds the facts: who is where, colours, signs, and the pieces that exist once.
-- **Time shown: 2023**, the year of the scan. So Portsmouth Square is open and has its bridge over Kearny (closed for rebuilding since June 2026, bridge taken down in August 2026).
+- **Time shown: 2023**, the year of the scan. So Portsmouth Square is open and has its bridge over Kearny (closed for rebuilding since 10 June 2026, bridge taken down in August 2026, reopening announced for autumn 2028). Checked again on 26 December 2026: a building pit has no players, and everything round it shows 2023 as well.
 - 401 to 431 Columbus carries the shops of 2023 on the fronts as photographed in 2016: Cassava where a trattoria was, Hi-Way Burger & Fry with the red-brown boards and neon lines of the café before it, Caffè Greco unchanged, plain PINSA · PIZZA at 431. A tailor on Vallejo Street is invented.
 - 500 to 585 Columbus: fronts and shops as photographed in 2016, except where a shop of 2023 is known (Red Window, Flour + Water Pizzeria, North Beach Gyros, iL Cilentano). The billboard over 566 Columbus shows an own picture for the North Beach Festival, the round sign of Original Joe's an own cook.
 - 1512 to 1630 Stockton: fronts and shops of June 2016. The gelato shop at 576 Union has its red awning of August 2016. The owner's name on the pizza signs is left out.
@@ -210,6 +222,8 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - Filbert Steps: the shape is the scan's of 2023, the growth that of 2025, after a piece of the cliff had come down behind the turn. Graffiti and rubbish of the photographs are left out.
 
 ## For the film
+
+- Portsmouth Square: from the hotel down on the terraces, then low over the plaza to the pavilion, between its red columns to a table: hands, cards, the red and black men on the board.
 
 - Up the Filbert Steps from the street: round the plastered landing, over the open treads with the ivy under one's feet, a turn at the bare rock, and from the top landing back down over the street to the bay.
 - Pier 39: from the water low over the floats with the sea lions, up over the rail, between the houses under the bridge and once around the carousel; the same at 21 h, when its lamps burn.

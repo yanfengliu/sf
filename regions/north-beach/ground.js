@@ -5,6 +5,7 @@ import { GROUND as pier39 } from './pier39-plan.js';
 import * as harry from './harry-plan.js';
 import { areas as tunnel } from './tunnel-plan.js';
 import { areas as nobHill, drops as nobDrops } from './nob-plan.js';
+import { areas as portsmouth, drops as portsmouthDrops, steps as portsmouthSteps } from './portsmouth-plan.js';
 const G = -9.56; // the streets here run 9.56 degrees west of north
 const turn = (X, Z, R) => (x, z) => [+(X + x * Math.cos(R) + z * Math.sin(R)).toFixed(3), +(Z - x * Math.sin(R) + z * Math.cos(R)).toFixed(3)];
 
@@ -103,7 +104,7 @@ export default {
     { ...STRIP, ring: [[1525.7, -310.4], [1526.9, -310.8], [1530.3, -306.9], [1530.2, -304.9], [1528.9, -304.2], [1525.3, -308.5]], y: 3.7 }, // a single palm at Bay Street
     ...plaza,
     ...harry.areas,
-    ...tunnel, ...nobHill,
+    ...tunnel, ...nobHill, ...portsmouth,
     { name: 'Embarcadero, sidewalk at Drumm Street', ring: [[2112, 543.6], [2115.7, 542.5], [2119.8, 545.5], [2124.5, 552.3], [2128.8, 558.8], [2133.4, 565], [2138, 571.9], [2142.6, 578.8], [2140.8, 579.2], [2131, 570.7], [2122, 563], [2116.5, 556.5], [2112.5, 549.5]], y: [[2114.5, 544.5, 2.88], [2120, 547.2, 2.85], [2128, 559.4, 2.86], [2113.5, 550, 2.92], [2119, 557.5, 3.02], [2124, 563.5, 3.04], [2128, 565, 2.95], [2134.5, 571.5, 3], [2141, 579, 3.05]], pave: SLABS, edge: { stone: 'granite' } },
     { name: 'Dragon Gate, brick roadway', ring: [[-1.97, -20], [2.7, -20], [2.7, 2.1], [2.8, 2.9], [-2.1, 2.9], [-1.97, 2]].map(([x, z]) => gate(x, z)), pave: { stone: 'brick', colour: '#594f51', other: '#655a5c', share: 0.4, bond: 'running', turn: G + 90 } },
     { name: "Old St. Mary's, forecourt", ring: ring([[-18.4, 18.45], [-6.95, 18.45], [-6.95, 23], [-10.9, 22.7], [-11.5, 23.6], [-10.9, 24.7], [-9.7, 25.5], [-17.4, 25.4], [-18.5, 24.2]]), pave: { stone: 'concrete', colour: '#a19b90', size: [1.52, 1.52], turn: G, from: church(-18.4, 18.45) } },
@@ -111,7 +112,7 @@ export default {
     { name: "Old St. Mary's, bed right of the steps", ring: ring([[-2.85, 22.2], [0.2, 22.2], [0.2, 25.1], [-2.85, 25.1]]), y: 27.95, pave: 'mulch' },
     ...[-1, 1].map(s => ({ name: 'Dragon Gate, sidewalk', ring: platform(s), y: 23.93, pave: { stone: 'concrete', size: [1.4, 1.4], turn: G } })),
   ],
-  drop: [...nobDrops, ...filbert.drop, ...union.drop, ...pier39.drop, ...harry.drop, { ring: [[-8, -9], [8, -9], [8, 2.9], [-8, 2.9]].map(([x, z]) => gate(x, z)), what: ['paint'] }], // no red curbs under the gate
+  drop: [...nobDrops, ...portsmouthDrops, ...filbert.drop, ...union.drop, ...pier39.drop, ...harry.drop, { ring: [[-8, -9], [8, -9], [8, 2.9], [-8, 2.9]].map(([x, z]) => gate(x, z)), what: ['paint'] }], // no red curbs under the gate
   walls: [...harry.walls, 
     { line: ring([[-6.98, 25.45], [-9.7, 25.45], [-10.9, 24.7], [-11.5, 23.6], [-10.9, 22.7], [-10.4, 22.65]]), top: { over: 0.16 }, thick: 0.18, pave: { stone: 'concrete', colour: '#a8a297', size: 0 } },
     { line: ring([[-2.85, 25.1], [0.2, 25.1], [0.2, 23.6]]), top: 28.48, thick: 0.25, pave: { stone: 'concrete', colour: '#a8a297', size: 0 } },
@@ -120,6 +121,7 @@ export default {
     ...filbert.steps,
     ...pier39.steps,
     ...harry.steps,
+    ...portsmouthSteps,
     ...[-1, 1].map(s => ({ line: [gate(s > 0 ? 4.4 : -4.24, 1.95), gate(s > 0 ? 4.4 : -4.24, 0.85)], wide: s > 0 ? 4.1 : 4.42, foot: 23.42, head: 23.93, n: 3, stone: 'concrete' })),
     { line: [church(-4.95, 26.25), church(-4.95, 22.95)], wide: 3.5, foot: 28.12, head: 30.29, n: 13, stone: 'concrete', colour: '#aba598', cheeks: true },
     { line: [church(1.65, 23.7), church(1.65, 19.22)], wide: 2.3, foot: 27.93, head: 30.4, n: 15, stone: 'concrete', colour: '#aba598', cheeks: true },
