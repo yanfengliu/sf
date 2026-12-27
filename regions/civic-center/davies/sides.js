@@ -1,0 +1,73 @@
+// What lies behind the round front of the hall: two side walls that mirror each other, the pointed stage house, low wings, the rehearsal hall, terraces with stairs, and the roofs.
+import { line, mould } from '../../../src/world/assets/landmarks/kit.js';
+import { cheeks, pierced } from '../library/plan.js';
+import { BRONZE, C, CONCRETE, EARTH, END, FLAT, GROOVE, R, W, along, at, flank, steps, strip, tube, whole } from './plan.js';
+import { LEDGE } from './front.js';
+
+const TOP = 49.66, FOOT = 16.6, PI = Math.PI, DEEP = 37, NORTH = C[1] - R, WEST = C[0] - W, SOUTH = C[1] + W, EAST = C[0] + R; // depth of a side wall from the corner to the stage house
+const STAGE = [[WEST, NORTH + DEEP], [-169.65, 177.63], [-154.66, 192.62], [EAST - DEEP, SOUTH]], WING = [[-174.23, 198.06], [-109.94, 198.06], [-109.94, SOUTH]], YARD = [[WEST, 132.5], [-175.5, 132.5], [-175.5, 165.4]], HALL2 = [[-212.35, 165.2], [-212.35, 199.1], [-174.2, 199.1], [-174.2, 165.2]];
+
+export function sides(G, near, use) {
+  const con = (s = 'dvPlain', o) => use(CONCRETE, s, o);
+  // ---- the two side walls. d: distance from the front corner, k: which of the two
+  for (const k of [-1, 1]) {
+    flank(G, k); const X = (a, b) => k > 0 ? [a, b] : [-b, -a], hole = (a, b, y0, y1) => [...X(a, b), y0, y1], w = (a, b, y0, y1, z = 0) => { const [p, q] = X(a, b); G.wall(p, z, q, z, y0, y1, p, y0, q, y1); }, tall = hole(4.53, 6.43, 31.75, 36.6), arch = hole(3.38, 7.38, 38.35, 40.9), way = hole(2.5, 8.3, 23, 27.4);
+    con('dvSlab'); near ? pierced(G, ...X(0, 9), 30.4, 41.85, 0, [tall, arch], 0, 0) : w(0, 9, 30.4, 41.85); w(9, DEEP, 30.4, 41.85); use(GROOVE, 'dark'); w(0, DEEP, 41.85, 41.95);
+    con('dvSlab'); { const e = [[0, 42.62], [0.97, 42.72], [0.97, 43.15], [8.9, 49.1], [9.15, TOP], [DEEP, TOP]]; for (let i = 0; i + 1 < e.length; i++) { const [a, b] = k > 0 ? [e[i], e[i + 1]] : [e[i + 1], e[i]]; if (a[0] !== b[0]) G.quad8(k * a[0], 41.95, 0, k * b[0], 41.95, 0, k * b[0], b[1], 0, k * a[0], a[1], 0, k * a[0], 41.95, k * b[0], 41.95, k * b[0], b[1], k * a[0], a[1]); }
+      use(BRONZE, 'metal', { rough: 0.6 }); for (const [p, q] of [[e[2], e[3]], [e[4], e[5]]]) { const [a, b] = k > 0 ? [p, q] : [q, p]; G.quad(k * a[0], a[1] - 0.17, 0.06, k * b[0], b[1] - 0.17, 0.06, k * b[0], b[1] + 0.03, 0.06, k * a[0], a[1] + 0.03, 0.06); G.quad(k * a[0], a[1] + 0.03, 0.06, k * b[0], b[1] + 0.03, 0.06, k * b[0], b[1] + 0.03, -0.35, k * a[0], a[1] + 0.03, -0.35); } }
+    // tall window, half-round window; both dark by day
+    const z = near ? -0.45 : 0.012; use(0x5b5a55, 'dvGlass', { seed: 5 }); G.wall(tall[0], z, tall[1], z, 31.75, 36.6, 0, 0, 1, 1); const m = (arch[0] + arch[1]) / 2, n = near ? 20 : 8, y = 38.9, P = Array.from({ length: n + 1 }, (_, i) => [m + 2 * Math.cos(PI * i / n), y + 2 * Math.sin(PI * i / n)]); G.quad(m - 2, 38.35, z, m + 2, 38.35, z, m + 2, y, z, m - 2, y, z, 0.05, 0.4, 0.95, 0.5); for (let i = 0; i < n; i++) { const o = G.v(m, y, z, 0, 0, 1, 0.5, 0.5); for (const p of [P[i], P[i + 1]]) G.v(p[0], p[1], z, 0, 0, 1, 0.5 + (p[0] - m) * 0.22, 0.5 + (p[1] - y) * 0.2); G.t(o, o + 1, o + 2); }
+    if (near) { con(); cheeks(G, tall, 0, z); for (let i = 0; i < n; i++) { const [a, b] = [P[i], P[i + 1]], l = i < n / 2 ? m + 2 : m - 2; G.quad(b[0], b[1], z, a[0], a[1], z, a[0], a[1], 0, b[0], b[1], 0); con('dvSlab'); G.tri(l, 40.9, 0, b[0], b[1], 0, a[0], a[1], 0); con(); } G.tri(m + 2, 40.9, 0, m, 40.9, 0, m, 40.9, 0); G.quad(m - 2, 38.35, 0, m + 2, 38.35, 0, m + 2, 38.35, z, m - 2, 38.35, z); }
+    // moulding and ledge come round the corner; under them a wall with the way in from the terrace
+    con(); strip(G, k > 0 ? [0.4, DEEP] : [-DEEP, -0.4], tube(0.05, 37.4, 0.58, near ? 10 : 4, -1.75, 1.75), (j, r) => [j, r, 0, 1], { soft: true }); { const L = near ? LEDGE : [LEDGE[0], [0.86, 28.62], [0.94, 29.6], [1.04, 30.42], ...LEDGE.slice(7)]; for (let i = 0; i + 2 < L.length; i++) { const [p, q] = [L[i], L[i + 1]], f = 9; k > 0 ? G.quad(-p[0], p[1], p[0], f, p[1], p[0], f, q[1], q[0], -q[0], q[1], q[0], 0, p[1], f, q[1]) : G.quad(-f, p[1], p[0], p[0], p[1], p[0], q[0], q[1], q[0], -f, q[1], q[0], 0, p[1], f, q[1]); } }
+    con('dvSlab'); pierced(G, ...X(0, 9), FOOT, 28.62, 0, [way], 0, 0); use(0xb9a582, 'smooth', { rough: 0.9, ex: 20, ao: 0.3 }); cheeks(G, way, 0, -2.6); use(CONCRETE, 'dvDoor', { seed: 8 }); G.wall(way[0], -2.6, way[1], -2.6, 23, 27.4, 0, 0, 6, 1.6);
+  }
+  // ---- stage house: three walls that meet in two blunt points
+  whole(G); con('dvSlab'); line(G, STAGE, 30.4, 41.85); use(GROOVE, 'dark'); line(G, STAGE, 41.85, 41.95); con('dvSlab'); line(G, STAGE, 41.95, TOP); use(BRONZE, 'metal', { rough: 0.6 }); mould(G, STAGE, [[0.06, TOP - 0.17], [0.06, TOP + 0.03], [-0.35, TOP + 0.03]]);
+  // ---- low wings with the ledge of the front as their cornice
+  const eaves = near ? [[0.64, 28.62], [0.86, 28.62], [0.86, 29.5], [0.74, 29.5], [0.74, 29.62], [1.04, 29.62], [1.04, 30.42], [-0.95, 31.5], [-1, 30.5]] : [[0.64, 28.62], [0.9, 28.62], [1.04, 30.42], [-0.95, 31.5], [-1, 30.5]]; con(); mould(G, WING, eaves); mould(G, YARD, eaves);
+  con('dvBase'); mould(G, WING, [[0.64, FOOT], [0.64, 23.4]]); con('dvSlab'); mould(G, WING, [[0.64, 23.4], [0.64, 28.62]]); mould(G, YARD, [[0.64, FOOT], [0.64, 28.62]]);
+  for (let g = 0; g < 7; g++) { const x = -168 + g * 7.86, z = 198.712; use(CONCRETE, 'dvStrip', { seed: 20 + g }); for (const [y0, y1] of [[23.5, 25.95], [26.45, 28.5]]) G.wall(x, z, x + 7.36, z, y0, y1, 0, 0, 4, 1); con(); G.box(x - 0.1, 26.1, z - 0.02, x + 7.46, 26.38, 199.4, 'k'); }
+  use(CONCRETE, 'dvGrid'); G.wall(-109.288, 196.3, -109.288, 189.4, 24.95, 28.55, 0, 0, 23, 12); // the pierced screen beside the terrace
+  use(FLAT, 'seamed', { rough: 0.8 }); G.quad(-174.3, 30.62, 197.1, -110.9, 30.62, 197.1, -110.9, 30.62, 185.9, -174.3, 30.62, 185.9); use(FLAT, 'roof'); G.quad(-174.6, 31.1, 186, -154.6, 31.1, 186, -154.6, 31.1, 165, -174.6, 31.1, 165); G.quad(-174.6, 31.1, 165, WEST, 31.1, 165, WEST, 31.1, 141, -174.6, 31.1, 141); G.quad(-174.6, 31.1, 134, WEST, 31.1, 134, WEST, 31.1, 133.4, -174.6, 31.1, 133.4);
+  use(0x8d8b85, 'tile'); G.quad(-174.6, 27.7, 141, WEST, 27.7, 141, WEST, 27.7, 134, -174.6, 27.7, 134); con(); G.wall(-174.6, 134, WEST, 134, 27.7, 31.1); G.wall(-174.6, 141, -174.6, 134, 27.7, 31.4); G.wall(WEST, 134, WEST, 141, 27.7, 31.1); G.wall(WEST, 141, -174.6, 141, 27.7, 31.1);
+  use(0xa7a8a5, 'metal'); for (const [x, z, y, a = 3, b = 2.2] of [[-171.9, 147.6, 32.3], [-166.5, 151, 32.3], [-171.9, 156, 32.35], [-165, 157.8, 32.3, 2.6, 2.4], [-168, 164, 32.3, 3.2, 4], [-168.3, 169.4, 32.1, 2.6, 2.6], [-134.9, 188.7, 32, 2.8, 2.8], [-142.9, 190.8, 32, 2.8, 2.6], [-147.6, 190.8, 31.9, 2.4, 2.2]]) G.box(x - a / 2, 30.5, z - b / 2, x + a / 2, y, z + b / 2);
+  // ---- rehearsal hall at the corner of Franklin Street
+  con('dvBase'); mould(G, HALL2, [[0, FOOT], [0, 21.8]], { closed: true }); con('dvSlab'); mould(G, HALL2, [[0, 21.8], [0, 35.88]], { closed: true }); con(); mould(G, HALL2, near ? [[0.02, 29.05], [0.02, 29.13]] : [[0, 35.8], [0, 35.88]], { closed: true }); mould(G, HALL2, [[0, 35.88], [-1.65, 36.9], [-1.7, 35.85]], { closed: true }); use(FLAT, 'roof'); G.quad(-210.7, 35.87, 197.5, -175.8, 35.87, 197.5, -175.8, 35.87, 166.8, -210.7, 35.87, 166.8);
+  use(0xa7a8a5, 'metal'); G.box(-199.6, 35.8, 186.2, -198, 38.05, 197); G.box(-197.6, 35.8, 186.2, -195.9, 37.5, 197); G.box(-179.4, 35.8, 170, -177.6, 37.8, 184.5); use(0x9aa0a0, 'skylight'); for (const [x, z] of [[-208, 173.4], [-208, 178.2], [-208, 183], [-184, 173.4], [-184, 178.2], [-184, 183], [-194.3, 183]]) G.box(x - 1.6, 35.8, z - 1.1, x + 1.6, 36.25, z + 1.1);
+  use(CONCRETE, 'dvDoor', { seed: 12 }); G.wall(-212.365, 186, -212.365, 190.9, 18.7, 21.5, 0, 0, 5, 1); con(); G.box(-213.6, 21.55, 185.7, -212.35, 21.8, 191.2, 'r');
+
+  terraces(G, near, use); roof(G, near, use);
+}
+
+// Stairs that climb from a to b along x or z; from afar a slope. side: the other two edges
+function flight(G, near, axis, a, ya, b, yb, s0, s1) {
+  const n = near ? Math.round((yb - ya) / 0.165) : 1, q = (...p) => { const L = p.map(([d, y, s]) => axis === 'x' ? [d, y, s] : [s, y, d]), [A, B, C1] = L, nx = (B[1] - A[1]) * (C1[2] - A[2]) - (B[2] - A[2]) * (C1[1] - A[1]), ny = (B[2] - A[2]) * (C1[0] - A[0]) - (B[0] - A[0]) * (C1[2] - A[2]), nz = (B[0] - A[0]) * (C1[1] - A[1]) - (B[1] - A[1]) * (C1[0] - A[0]), g = Math.sign(b - a), f = ny + (axis === 'x' ? -nx : -nz) * g; G.quad(...(f > 0 ? L : [L[1], L[0], L[3], L[2]]).flat()); };
+  if (!near) return q([a, ya, s0], [a, ya, s1], [b, yb, s1], [b, yb, s0]);
+  for (let i = 0; i < n; i++) { const d0 = a + (b - a) * i / n, d1 = a + (b - a) * (i + 1) / n, y0 = ya + (yb - ya) * i / n, y1 = ya + (yb - ya) * (i + 1) / n; q([d0, y0 - 0.02, s0], [d0, y0 - 0.02, s1], [d0, y1, s1], [d0, y1, s0]); q([d0, y1, s0], [d0, y1, s1], [d1, y1, s1], [d1, y1, s0]); }
+}
+
+function terraces(G, near, use) {
+  whole(G); const con = (s = 'dvBase', o) => use(CONCRETE, s, o), floor = (x0, z0, x1, z1, y = 22.9) => { use(0x8d8b85, 'tile'); G.quad(x0, y, z1, x1, y, z1, x1, y, z0, x0, y, z0, x0, z0, x1, z1); };
+  // towards Van Ness Avenue and Hayes Street
+  con(); G.box(-109.2, FOOT, 198.1, -95.1, 24, 199, 'bl'); G.box(-96, FOOT, 181, -95.1, 24, 198.1, 'bf'); floor(-109.2, 185.4, -96, 198.1); { const e = [[175, 20.35], [181, 24]]; G.quad8(-95.1, FOOT, 181, -95.1, FOOT, 175, -95.1, e[0][1], 175, -95.1, e[1][1], 181, 0, FOOT, 6, FOOT, 6, e[0][1], 0, e[1][1]); con(); G.quad8(-95.1, FOOT, 181, -95.1, FOOT, 175, -95.1, e[0][1], 175, -95.1, e[1][1], 181, 0, FOOT, 6, FOOT, 6, e[0][1], 0, e[1][1]); G.quad8(-96, FOOT, 175, -96, FOOT, 181, -96, 24, 181, -96, e[0][1], 175, 0, FOOT, 6, FOOT, 6, 24, 0, e[0][1]); G.wall(-95.1, 175, -96, 175, FOOT, e[0][1]); con('dvPlain'); G.quad(-96, 24, 181, -95.1, 24, 181, -95.1, e[0][1], 175, -96, e[0][1], 175); }
+  use(0x96948e, 'stone'); flight(G, near, 'z', 175.3, 18.6, 179.7, 20.9, -100.4, -96); flight(G, near, 'z', 181.2, 20.9, 185.5, 22.9, -100.4, -96); floor(-100.4, 179.7, -96, 181.2, 20.9);
+  con('dvPlain'); G.box(-106, 22.8, 191.3, -102.6, 23.4, 194.8); use(EARTH, 'dark'); G.quad(-105.7, 23.42, 194.5, -102.9, 23.42, 194.5, -102.9, 23.42, 191.6, -105.7, 23.42, 191.6);
+  use(0x34332f, 'dark'); G.wall(-95.088, 190.6, -95.088, 188, 18, 20.9); use(0x1d2c4a, 'paint', { rough: 0.5 }); G.wall(-99.9, 199.012, -98.8, 199.012, 18, 20.4);
+  // towards Grove Street: a thick wall before it, stairs at both ends
+  con(); G.box(-181.2, FOOT, 114.9, -156.2, 23.65, 118.7); G.box(-177, FOOT, 122.4, -175.95, 24, 131.9); floor(-175.95, 118.7, WEST, 131.9); floor(-178.5, 118.7, -175.95, 122.4); floor(-163, 118.7, -158.5, 123.5);
+  con(); G.box(-180.4, FOOT, 122.4, -177, 24, 123.6); for (const [a, ya, b, yb] of [[-187, 21.4, -184.6, 21.4], [-184.6, 21.4, -180.4, 24]]) { G.quad8(a, FOOT, 123.6, b, FOOT, 123.6, b, yb, 123.6, a, ya, 123.6, a, FOOT, b, FOOT, b, yb, a, ya); G.quad8(b, FOOT, 122.4, a, FOOT, 122.4, a, ya, 122.4, b, yb, 122.4, b, FOOT, a, FOOT, a, ya, b, yb); G.quad(a, ya, 123.6, b, yb, 123.6, b, yb, 122.4, a, ya, 122.4); } G.wall(-187, 122.4, -187, 123.6, FOOT, 21.4); G.box(-187, FOOT, 117.9, -181.2, 21.4, 118.7, 'br');
+  { const e = [[-156.2, 23.65], [-152.3, 21.4]]; for (const [z, a, b] of [[118, e[1], e[0]], [118.9, e[0], e[1]]]) G.quad8(a[0], FOOT, z, b[0], FOOT, z, b[0], b[1], z, a[0], a[1], z, a[0], FOOT, b[0], FOOT, b[0], b[1], a[0], a[1]); G.wall(-152.3, 118.9, -152.3, 118, FOOT, 21.4); con('dvPlain'); G.quad(e[0][0], e[0][1], 118.9, e[1][0], e[1][1], 118.9, e[1][0], e[1][1], 118, e[0][0], e[0][1], 118); }
+  use(0x96948e, 'stone'); flight(G, near, 'x', -184.8, 19.75, -178.5, 22.9, 118.7, 122.4); flight(G, near, 'x', -152.2, 19.6, -158.5, 22.9, 118.9, 123.45); con('dvPlain'); G.box(-172.7, 22.8, 125.3, -169.3, 23.4, 128.9); use(EARTH, 'dark'); G.quad(-172.4, 23.42, 128.6, -169.6, 23.42, 128.6, -169.6, 23.42, 125.6, -172.4, 23.42, 125.6);
+}
+
+// The great roof: a rim all round, inside it a round roof 3 m deeper that runs out into the stage house
+function roof(G, near, use) {
+  whole(G); const n = near ? 72 : 36, c = [C[0] - 0.6, C[1] + 0.6], hit = (P, a) => { const x = Math.cos(a), z = Math.sin(a); let best = 1e9; for (let i = 0; i < P.length; i++) { const [p, q] = [P[i], P[(i + 1) % P.length]], ex = q[0] - p[0], ez = q[1] - p[1], d = x * ez - z * ex; if (Math.abs(d) < 1e-9) continue; const px = p[0] - c[0], pz = p[1] - c[1], t = (px * ez - pz * ex) / d, s = (px * z - pz * x) / d; if (t > 0.1 && s > -1e-6 && s < 1 + 1e-6) best = Math.min(best, t); } return [c[0] + x * best, c[1] + z * best]; };
+  const O = [...steps(-END, END, near ? 1 : 2).map(t => at(t, -9.45).slice(0, 2)), ...STAGE].reverse(), I = []; for (let i = 0; i <= 64; i++) { const a = -PI * 0.985 + PI * 1.47 * i / 64; I.push([c[0] + 25.5 * Math.cos(a), c[1] + 25.5 * Math.sin(a)]); } I.push([-150.5, 189.75], [-166.75, 173.9]);
+  const A = Array.from({ length: n }, (_, i) => i / n * PI * 2 - PI); for (const p of [...STAGE, [C[0] - W, C[1] - R + 9.45], [C[0] + R - 9.45, C[1] + W], ...I.slice(-2)]) A.push(Math.atan2(p[1] - c[1], p[0] - c[0])); A.sort((a, b) => a - b); const Q = A.map(a => [hit(O, a), hit(I, a)]);
+  for (let i = 0; i < Q.length; i++) { const [a, d] = Q[i], [b, e] = Q[(i + 1) % Q.length]; use(FLAT, 'roof'); G.quad(b[0], 49.28, b[1], a[0], 49.28, a[1], d[0], 49.28, d[1], e[0], 49.28, e[1], 0, 0, 2, 2); use(CONCRETE, 'dvPlain'); G.wall(d[0], d[1], e[0], e[1], 46.35, 49.28);
+    use(0x74736e, 'dvRibs', { rough: 0.8 }); const o = G.n; for (const p of [c, e, d]) G.v(p[0], 46.4, p[1], 0, 1, 0, (p[0] - p[1]) / 1.4142, (p[0] + p[1]) / 1.4142); G.t(o, o + 1, o + 2); }
+  // hoods over the smoke vents, ten round the edge
+  use(0x8b8a85, 'metal'); for (const d of [-58.6, -38.6, -20, 3.5, 38, 52, 86.5, 110, 128.6, 148.6]) { const a = d * PI / 180, s = Math.sin(a), k = -Math.cos(a), w = Math.abs(d - 45) < 10 ? 0.8 : 1.15, p = (r, e) => [c[0] + s * r - k * e, c[1] + k * r + s * e], [x0, x1, x2, x3] = [p(21.6, -w), p(21.6, w), p(25.3, w), p(25.3, -w)]; const y0 = 46.35, y1 = 47.6, y2 = 48.35; G.quad(x0[0], y0, x0[1], x1[0], y0, x1[1], x1[0], y1, x1[1], x0[0], y1, x0[1]); G.quad(x1[0], y0, x1[1], x0[0], y0, x0[1], x0[0], y1, x0[1], x1[0], y1, x1[1]); for (const [a1, b1] of [[x0, x3], [x3, x0], [x1, x2], [x2, x1]]) { const ya = a1 === x0 || a1 === x1 ? y1 : y2, yb = b1 === x0 || b1 === x1 ? y1 : y2; G.quad(a1[0], y0, a1[1], b1[0], y0, b1[1], b1[0], yb, b1[1], a1[0], ya, a1[1]); } G.quad(x0[0], y1, x0[1], x1[0], y1, x1[1], x2[0], y2, x2[1], x3[0], y2, x3[1]); G.quad(x1[0], y1, x1[1], x0[0], y1, x0[1], x3[0], y2, x3[1], x2[0], y2, x2[1]); }
+}

@@ -1,0 +1,66 @@
+// The round front of the hall: plinth with planters, two storeys of glass with a lit foyer behind it, fins, the round moulding that swings out into two disc balconies, slabs, small windows, golden letters, roof.
+import { letters, width } from '../../../src/world/assets/landmarks/kit.js';
+import { BAY, BRONZE, CONCRETE, EARTH, EDGE, END, FINS, GOLD, GROOVE, POTS, ROOF, along, around, at, both, stand, steps, tube, whole } from './plan.js';
+
+export const LEDGE = [[-1, 28.62], [0.86, 28.62], [0.86, 29.5], [0.74, 29.5], [0.74, 29.62], [1.04, 29.62], [1.04, 30.42], [0.02, 31.02], [-0.52, 31.29]], EAR = 49.53, STRIP = 5.5 * BAY;
+const PI = Math.PI, BACK = -8, WARM = 0xdcdccb, SEA = 0x75897f, ROSE = 0xe4835c;
+
+export function front(G, near, use) {
+  const T = steps(-END, END, near ? 1 : 2), M = steps(-EDGE, EDGE, near ? 1 : 2), con = (s = 'dvPlain', o) => use(CONCRETE, s, o);
+  // ---- plinth: wall with half-round pots before it, an upper bed, a step under the glass
+  con('dvBase'); along(G, steps(-39, 39, near ? 1 : 2), [[2.7, 16.6], [2.7, 22.1]]); con(); along(G, steps(-39, 39, near ? 1 : 2), [[2.7, 22.1], [2.3, 22.1]]); use(EARTH, 'dark'); along(G, steps(-39, 39, 2), [[2.3, 22.02], [0.9, 22.02]]);
+  con('dvBase'); along(G, M, [[0.9, 16.6], [0.9, 22.98]]); con(); along(G, M, [[0.9, 23], [-1, 23]]); for (const s of [-1, 1]) { const [a, b] = [at(s * 39, 0.9), at(s * 39, 2.7)]; con('dvBase'); s > 0 ? G.wall(b[0], b[1], a[0], a[1], 16.6, 22.1) : G.wall(a[0], a[1], b[0], b[1], 16.6, 22.1); }
+  for (const t of both(POTS)) { con('dvBase'); around(G, t, 3.1, [[2.5, 16.6], [2.5, 21.25]], near ? 14 : 6, -PI / 2, PI / 2); con(); around(G, t, 3.1, [[2.5, 21.25], [2.15, 21.25]], near ? 14 : 6, -PI / 2, PI / 2); use(EARTH, 'dark'); around(G, t, 3.1, [[2.15, 21.17], [0, 21.17]], near ? 14 : 6, -PI / 2, PI / 2);
+    stand(G, t, 2.7); con('dvBase'); G.wall(-2.5, 0, -2.5, 0.42, 16.6, 21.25); G.wall(2.5, 0.42, 2.5, 0, 16.6, 21.25); use(EARTH, 'dark'); G.quad(-2.5, 21.17, 0.42, 2.5, 21.17, 0.42, 2.5, 21.17, 0, -2.5, 21.17, 0); }
+  // the doors to the box office, in the bay between two pots
+  stand(G, 8.02, 2.7); use(CONCRETE, 'dvDoor', { seed: 3 }); G.wall(-1.47, 0.03, 1.47, 0.03, 18.95, 21.45, 0, 0, 3, 1); con(); G.box(-1.75, 21.45, 0, 1.75, 21.6, 0.25, 'k');
+  // ---- ledge between the storeys, round both corners
+  con(); along(G, T, near ? LEDGE : [LEDGE[0], [0.86, 28.62], [0.94, 29.6], [1.04, 30.42], ...LEDGE.slice(7)]); if (near) { use(GROOVE, 'dark'); along(G, T, [[0.752, 29.51], [0.752, 29.61]]); }
+  foyer(G, near, use);
+  // ---- fins, their feet cut off at a slant
+  for (const t of both(FINS)) { stand(G, t); con(); const w = 0.14, a = -0.38, b = 0, y = 33.8, z = 33.5, top = 36.65; G.wall(-w, b, w, b, y, top); G.quad8(-w, z, a, -w, y, b, -w, top, b, -w, top, a, 0, z, 0.9, y, 0.9, top, 0, top); G.quad8(w, y, b, w, z, a, w, top, a, w, top, b, 0, y, 0.9, z, 0.9, top, 0, top); G.quad(-w, z, a, w, z, a, w, y, b, -w, y, b); if (near) { use(0x1c1c1b, 'metal', { rough: 0.4 }); for (const h of [33.9, 34.9, 35.9]) G.cbox(0, h, -0.43, 0.09, 0.13, 0.1); } }
+  // ---- end piers with the half circle that answers the disc above it, and the wall beside the stairs
+  for (const s of [-1, 1]) { const J = s < 0 ? [-END, -EDGE] : [EDGE, END]; con('dvSlab'); along(G, J, [[0, 31.02], [0, 38.3]]); con('dvSlab'); along(G, J, [[0, 16.6], [0, 28.62]]); const f = at(s * EDGE, 0); for (const [y0, y1, r] of [[31.02, 36.8, -0.52], [23, 28.62, -1]]) { const e = at(s * EDGE, r); con(); s > 0 ? G.wall(e[0], e[1], f[0], f[1], y0, y1) : G.wall(f[0], f[1], e[0], e[1], y0, y1); }
+    stand(G, s * EAR, 0.012); use(GROOVE, 'dark'); const n = near ? 24 : 10; for (let i = 0; i < n; i++) { const p = PI + PI * i / n, q = PI + PI * (i + 1) / n, c = [Math.cos(p), Math.sin(p), Math.cos(q), Math.sin(q)], a = 4.55, b = 4.47, y = 36.85; G.quad(c[0] * a, y + c[1] * a, 0, c[2] * a, y + c[3] * a, 0, c[2] * b, y + c[3] * b, 0, c[0] * b, y + c[1] * b, 0); } }
+  // ---- slabs over the glass, small windows, the groove, the edge of the roof
+  const wall = -0.12, IN = steps(-47, 47, near ? 1 : 2), cut = IN.filter(t => t < -STRIP - 0.2).concat(-STRIP), rest = [STRIP, ...IN.filter(t => t > STRIP + 0.2)], corner = [[-END, -53.4], [53.4, END]];
+  con('dvWide'); along(G, T, [[wall, 37.5], [wall, 38.35]]); for (const J of [cut, rest, ...corner]) along(G, J, [[wall, 38.35], [wall, 41]]); along(G, T, [[wall, 41], [wall, 41.85]]); use(GROOVE, 'dark'); along(G, T, [[near ? -0.22 : wall, 41.85], [near ? -0.22 : wall, 41.95]]); con(); if (near) along(G, T, [[wall, 41.85], [-0.22, 41.85]].reverse()); along(G, T, [...near ? [[-0.22, 41.95]] : [], [0, 41.95], [0, 42.62], [-0.85, 42.68]]);
+  use(0x6a4334, 'metal', { rough: 0.7 }); along(G, T, [[-0.98, 42.6], [-0.98, 43.13]]); use(ROOF, 'dvSeam', { rough: 0.95 }); along(G, T, [[-0.96, 43.13], [-8.9, 49.1]]); use(BRONZE, 'metal', { rough: 0.6 }); along(G, T, [[-8.86, 49.06], [-8.98, 49.66], [-9.45, 49.66], [-9.45, 49.28]]);
+  { const J = Array.from({ length: near ? 23 : 12 }, (_, i, n = near ? 22 : 11) => -STRIP + 2 * STRIP * i / n); const glow = (r, a, b) => { use(ROSE, 'smooth', { rough: 0.5, ex: 33, ao: 0.04 }); along(G, a, [[r, 39.42], [r, b]]); use(0x6b5048, 'smooth', { rough: 0.5, ex: 27, ao: 0.04 }); along(G, a, [[r, 38.4], [r, 39.36]]); }; if (near) { glow(-0.5, J, 41); use(0x2b2a28, 'metal'); along(G, J, [[-0.49, 39.36], [-0.49, 39.42]]); con(); along(G, J, [[wall, 38.35], [-0.5, 38.42]]); along(G, J, [[-0.5, 40.95], [wall, 41]]); for (const t of J) { stand(G, t); con(); G.box(-0.185, 38.36, -0.5, 0.185, 41, -0.15, 'btk'); } } else { glow(-0.3, [-STRIP, 0, STRIP].flatMap((t, i, L) => i < 2 ? [t, t + STRIP / 3, t + STRIP * 2 / 3] : [t]), 41); con(); along(G, [-STRIP, -STRIP / 2, 0, STRIP / 2, STRIP], [[wall, 38.35], [-0.3, 38.4]]); for (let i = 0; i <= 22; i++) { const t = -STRIP + i * BAY / 2; stand(G, t); con(); G.wall(-0.185, -0.12, 0.185, -0.12, 38.36, 41); } } }
+  // ---- the round moulding; before each end it leaves the wall and runs round a disc balcony
+  { const k = near ? 10 : 4; con('dvWide'); along(G, steps(-EAR + 5.45, EAR - 5.45, near ? 1 : 2), tube(0.05, 37.4, 0.58, k, -1.75, 1.75), { soft: true }); con('dvPlain'); along(G, M, [[-0.52, 36.65], [0, 36.65], [0, 36.95]]);
+    for (const s of [-1, 1]) { const t = s * EAR, n = near ? 30 : 12; con(); around(G, t, 0.55, tube(5.45, 37.4, 0.575, near ? 12 : 4, -PI, PI), n, -PI / 2 - (s < 0 ? 0.24 : 0.09), PI / 2 + (s < 0 ? 0.09 : 0.24), { soft: true }); around(G, t, 0.55, near ? [[0, 37.02], [2.75, 37.02], [2.8, 37.1], [4.42, 37.55], [4.5, 37.7], [4.5, 38.22], [4.35, 38.3]] : [[0, 37.02], [2.8, 37.06], [4.5, 37.62], [4.5, 38.25]], n, -PI / 2 - 0.13, PI / 2 + 0.13); use(0x8d8b85, 'tile'); around(G, t, 0.55, [[4.35, 38.3], [0, 38.3]], n, -PI / 2, PI / 2);
+      stand(G, t, 0.55); con(); for (const a of [-1.2, -0.72, -0.24, 0.24, 0.72, 1.2]) { const c = Math.cos(a), q = Math.sin(a), w = 0.3, p = (r, y, e) => [q * r + c * w * e, y, c * r - q * w * e]; if (!near && Math.abs(a) > 1) continue; G.quad(...p(5.2, 37.75, -1), ...p(5.2, 37.75, 1), ...p(4.4, 37.75, 1), ...p(4.4, 37.75, -1)); G.quad(...p(4.4, 37.3, -1), ...p(4.4, 37.3, 1), ...p(5.2, 37.3, 1), ...p(5.2, 37.3, -1)); if (near) { G.quad(...p(4.4, 37.3, -1), ...p(5.2, 37.3, -1), ...p(5.2, 37.75, -1), ...p(4.4, 37.75, -1)); G.quad(...p(5.2, 37.3, 1), ...p(4.4, 37.3, 1), ...p(4.4, 37.75, 1), ...p(5.2, 37.75, 1)); } }
+      // the opening behind it: a low lit room with a glass wall
+      const x0 = s < 0 ? -3.87 : EDGE + 2.7 - EAR, x1 = s < 0 ? -(EDGE + 2.7 - EAR) : 3.87; stand(G, t); use(ROSE, 'smooth', { rough: 0.9, ex: 28, ao: 0.06 }); G.quad(x0, 41, -3.2, x1, 41, -3.2, x1, 41, -0.12, x0, 41, -0.12); use(0xc77a55, 'smooth', { rough: 0.9, ex: 25, ao: 0.06 }); G.wall(x0, -3.2, x1, -3.2, 38.3, 41); G.wall(x0, -0.12, x0, -3.2, 38.3, 41); G.wall(x1, -3.2, x1, -0.12, 38.3, 41); use(0x8d8b85, 'tile'); G.quad(x0, 38.3, -0.12, x1, 38.3, -0.12, x1, 38.3, -3.2, x0, 38.3, -3.2); con(); G.wall(x0, -0.11, x1, -0.11, 40.82, 41.01); } }
+  // ---- six banners between the fins and one on each pier: colours and one word of our own
+  for (const [k, c, d] of [[-10, 0x9a2f22, 0xf0d9a8], [-6, 0xd9a53a, 0x6d1f1a], [-2, 0xb5482a, 0xf5e2b8], [2, 0xb5482a, 0xf5e2b8], [6, 0xd9a53a, 0x6d1f1a], [10, 0x9a2f22, 0xf0d9a8]]) banner(G, near, use, k * BAY, 0.16, 0.82, 31.9, 36.6, c, d, 'SYMPHONY');
+  for (const s of [-1, 1]) banner(G, near, use, s * EAR, 0.2, 0.42, 32.1, 36.2, 0xd9a53a, 0x6d1f1a, 'MUSIC');
+  // ---- the name along the edge of the roof
+  { const text = 'LOUISE M DAVIES SYMPHONY HALL', h = 0.74, gap = 0.36, L = 26, w = width(text, h, gap), k = L / w; let u = -L / 2; use(GOLD, 'smooth', { rough: 0.45, ex: 34 }); for (const c of text) { const a = width(c, h, gap) * k, g = c === ' ' ? 0.42 * h * k : a + gap * h * k; if (c !== ' ') { stand(G, u + a / 2, -0.55); letters(G, c, 0, 43.05, 0, h, { t: 0.15, d: near ? 0.07 : 0, wide: 1.12 }); } u += g; } use(0xe0a94e, 'smooth', { ex: 30, ao: 0.6 }); along(G, steps(-L / 2 - 0.4, L / 2 + 0.4, near ? 1 : 3), [[-0.94, 42.72], [-0.94, 42.98]]); use(BRONZE, 'metal'); along(G, steps(-L / 2 - 0.4, L / 2 + 0.4, near ? 1 : 3), [[-0.5, 42.86], [-0.5, 42.96], [-0.6, 42.96]]); }
+}
+
+// What one sees behind the glass: two storeys with light posts along the inner wall, round columns, stairs, clusters of lamps. It glows by itself after dark.
+function foyer(G, near, use) {
+  const E = EDGE + 1.6, T = steps(-E, E, near ? 1 : 2), lit = (c, ex, o = {}) => use(c, 'dvLit', { rough: 0.9, ex, ao: 0.05, ...o });
+  for (const [y0, y1, e, r1] of [[23, 28.62, 1, -0.97], [31.1, 36.6, 0.9, -0.53]]) {
+    lit(SEA, 18 * e, { ao: 0.4 }); along(G, T, [[BACK, y0], [BACK, y1]]); lit(WARM, 25 * e); along(G, T, [[BACK, y1], [r1, y1]]); lit(0x6b3a2a, 14 * e); along(G, T, [[r1, y0], [BACK, y0]]);
+    lit(WARM, 37 * e); const n = near ? 148 : 74, d = 2 * E / n; for (let i = 0; i < n; i++) { const t = -E + (i + 0.5) * d, w = near ? 0.2 : 0.4, up = y0 > 30 && Math.abs(t) > 13 && Math.abs(t) < 24; along(G, [t - w, t + w], [[BACK + 0.25, up ? y0 + 1.6 : y0], [BACK + 0.25, y1]]); }
+    for (const s of [-1, 1]) { const a = at(s * E, BACK), b = at(s * E, r1); lit(WARM, 22 * e); s < 0 ? G.wall(b[0], b[1], a[0], a[1], y0, y1) : G.wall(a[0], a[1], b[0], b[1], y0, y1); }
+    for (let k = -5; k <= 5; k++) { stand(G, k * 4 * BAY, -3.1); lit(0xd2d2c5, 25 * e, { ao: 0.16 }); G.cyl(0, 0, 0.42, y0, y1, near ? 14 : 6, false); }
+    for (let k = -10; k < 10; k++) { stand(G, (k + 0.5) * 2 * BAY, -2.1); const y = y0 + 2.3; use(0xfff2d6, 'smooth', { rough: 0.4, ex: 205, ao: 0.15 }); for (const [x, z] of near ? [[0, 0], [0.42, 0.1], [-0.42, 0.1], [0.2, -0.35], [-0.2, -0.35]] : [[0, 0]]) near ? bulb(G, x, y + (x ? 0 : 0.18), z, 0.15) : G.quad(-0.5, y, 0, 0, y - 0.2, 0, 0.5, y, 0, 0, y + 0.33, 0); if (near) { use(0x57483a, 'metal'); G.cyl(0, -0.08, 0.035, y0, y, 5, false); } }
+  }
+  // stairs: white parapets that climb from the middle to both sides
+  const flight = (t0, y0, t1, y1, r) => { const n = 5; for (let i = 0; i < n; i++) { let a = i / n, b = (i + 1) / n; const p = q => [...at(t0 + (t1 - t0) * q, r), y0 + (y1 - y0) * q]; let A = p(a), B = p(b); if (t1 < t0) [A, B] = [B, A]; G.quad(A[0], A[4], A[1], B[0], B[4], B[1], B[0], B[4] + 1.15, B[1], A[0], A[4] + 1.15, A[1]); } };
+  whole(G); lit(0xe3e0cc, 36, { ao: 0.1 }); for (const s of [-1, 1]) { flight(s * 5.5, 31.1, s * 15, 35.8, -5.2); flight(s * 27, 23, s * 18, 27.4, -5.2); flight(s * 5.5, 31.3, s * 15, 36, -6.4); } lit(0x9c2f24, 36); along(G, steps(-3.2, 3.2), [[-5.8, 31.9], [-5.8, 32.75]]);
+}
+
+const bulb = (G, x, y, z, r) => { const V = [[r, 0, 0], [0, 0, r], [-r, 0, 0], [0, 0, -r]]; for (let i = 0; i < 4; i++) { const a = V[i], b = V[(i + 1) % 4]; G.tri(x + b[0], y, z + b[2], x + a[0], y, z + a[2], x, y + r, z); G.tri(x + a[0], y, z + a[2], x + b[0], y, z + b[2], x, y - r, z); } };
+
+// A cloth on two bars, both sides seen, with a word that reads upwards
+function banner(G, near, use, t, r, w, y0, y1, c, d, word) {
+  stand(G, t, r); use(c, 'paint', { rough: 0.9, ex: 20 }); G.wall(-w, 0, w, 0, y0, y1); G.wall(w, -0.02, -w, -0.02, y0, y1); if (near) { use(0x9b9a94, 'metal'); for (const y of [y0 - 0.09, y1]) G.box(-w - 0.16, y, -0.3, w + 0.16, y + 0.09, 0.05, 'k'); }
+  use(d, 'paint', { rough: 0.9, ex: 26 }); const h = w * 0.82, n0 = G.n, L = width(word, h, 0.16), k = Math.min(1, (y1 - y0 - 0.5) / L), o = [G.ox, G.oz], co = G.c, si = G.s; if (!near) { const n = word.length, l = L * k / n; for (let i = 0; i < n; i++) G.quad(-h * 0.36, (y0 + y1) / 2 - L * k / 2 + i * l + l * 0.14, 0.012, h * 0.36, (y0 + y1) / 2 - L * k / 2 + i * l + l * 0.14, 0.012, h * 0.36, (y0 + y1) / 2 - L * k / 2 + i * l + l * 0.72, 0.012, -h * 0.36, (y0 + y1) / 2 - L * k / 2 + i * l + l * 0.72, 0.012); return; } // from afar a row of blocks as dense as the letters
+  letters(G, word, 0, -h / 2, 0.012, h, { t: 0.15, d: 0, wide: k });
+  const P = G.P; for (let i = n0 * 3; i < G.n * 3; i += 3) { const X = P[i] - o[0], Z = P[i + 2] - o[1], x = X * co - Z * si, z = X * si + Z * co, y = -P[i + 1]; P[i] = o[0] + y * co + z * si; P[i + 1] = (y0 + y1) / 2 + x; P[i + 2] = o[1] - y * si + z * co; } // a quarter turn in its own plane
+}

@@ -116,3 +116,25 @@ Opened in 1996 (Pei Cobb Freed; Simon Martin-Vegue Winkelstein Moris). Two front
 **Weak.** The ramp on Fulton Street does not go down: the ground of the city is level there. Stains on the steel sheets are single browner sheets, not runs. The hall of the library cannot be entered.
 
 **For the film.** From the plaza at (190, 2440), 6 in the evening in June: the low sun on the columns and the panels under the windows. From the air at (250, 2580) and 110 m: the glass cone in its well, the folded roof, the two ridges of light after dark.
+
+## Louise M. Davies Symphony Hall (`davies/`: `plan.js`, `front.js`, `sides.js`, `index.js`)
+
+Opened in 1980 (Skidmore, Owings & Merrill with Pietro Belluschi). A round front of concrete towards the crossing of Van Ness Avenue and Grove Street, a stage house that ends in two blunt points, low wings and a rehearsal hall behind.
+
+**Axes.** Those of City Hall (u east, v south). The house mirrors itself in the diagonal through (-135.8, 158.8): a quarter circle of radius 35.38 with a straight wall of 27.18 on either side, sides cut off square. `at(t, r)` gives a place t metres along the front from its middle and r metres before the wall.
+
+**Measured** in the raw laser points of 2023, the front unrolled along its curve: plinth with ten half-round pots, ledge at 28.62 to 31.0, round moulding 1.16 thick at 37.4, slabs to 41.85, groove, edge of the roof 43.15, roof to 49.1, rim 49.65, the two disc balconies (radius 4.4, ring of 5.5, floor 38.3), side walls, stage house, sunk round roof at 46.35 with ten hoods, wings 31.5, rehearsal hall 36.9, both terraces at 22.9 with their stairs.
+
+**Counted and measured in photographs** (three cameras solved, mean error 2.3 to 5.7 pixels of 1,920): 43 bays, 1.985 m each on the curve and 2.15 m on the straight parts; 42 fins of 0.28 by 0.38 m whose feet are cut at a slant, glass directly behind them; 22 small windows in 10 bays and a half; joints of the slabs at every second fin; six banners, one more on each pier; the name, 26 m long, on the edge of the roof; half-round window and tall window in the sides; pierced screen, sun ledge.
+
+**The foyer** is open behind the thin bars of the glass: two storeys, an inner wall of light posts, round columns, stairs that climb to both sides, clusters of globe lamps. It is dark by day and glows golden after dark. There is no real glass before it.
+
+**After** Wikimedia Commons: `Louise M. Davies Symphony Hall-San Francisco.jpg` (Yair Haklai, CC BY-SA 3.0), `SF Symphony Hall (11146749383).jpg` (GPS from San Francisco, CC BY-SA 2.0), `Louise M. Davies Symphony Hall, San Francisco, California.jpg` (Ken Lund, CC BY-SA 2.0), `San Francisco Davies Symphony Hall 1.jpg` and `2.jpg` (Andreas Praefcke, CC BY 3.0), `Louise M. Davies Symphony Hall at night.jpg` (Prayitno, CC BY 2.0), `Daviessymphonyhall.jpg` (J. Ash Bowie, CC BY-SA 3.0), `Louise M. Davies Symphony Hall, San Francisco (2013) - 2.JPG` (Another Believer, CC BY-SA 3.0).
+
+**Guessed.** The walls towards Franklin Street (no free photograph: plain slabs with joints, one door), the doors in the terrace walls, plan of the foyer behind the glass, the colours of the banners (own ones with the words SYMPHONY and MUSIC; the real ones show portraits and change).
+
+**Left out.** The bronze by Henry Moore on its pedestal before the front: a protected work.
+
+**Weak.** The glass of the foyer mirrors nothing. The hall itself cannot be entered. The city's trees stand where the city has them, not in the row of the photographs.
+
+**For the film.** From the crossing of Van Ness Avenue and Grove Street, (14, 2556), 21:30: the whole front glows, traffic passes before it. From the air over the plaza at (105, 2475) and 120 m after dark: two rings of golden light, City Hall beside them.
