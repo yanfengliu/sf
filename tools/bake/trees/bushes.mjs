@@ -74,7 +74,7 @@ export async function bushes(S, { trees = [] } = {}) {
 let plans;
 const packed = v => Math.round(v * 16) / 16;
 const around = Array.from({ length: 8 }, (_, i) => [0.6 * Math.cos(i * Math.PI / 4), 0.6 * Math.sin(i * Math.PI / 4)]);
-// Preserve planted islands. At a verge keep the body of the bush clear of the lane,
+// Preserve planted islands. Keep the body of each bush clear of the sidewalk and lane,
 // using the same fraction of its radius as for paths.
 export function bushConflict(g, x, z, r, k = g.kind(x, z)) {
   if (k === PLACE.GREEN) return null;
@@ -82,7 +82,11 @@ export function bushConflict(g, x, z, r, k = g.kind(x, z)) {
   // The quay lines stop at the borders of N7. NAIP shows the north-east
   // corner of the freight wharf paved to the water on both sides.
   if (x >= 3740 && x <= 3885 && z >= 5430 && z < 5700) return 'wharf';
-  for (const [dx, dz] of around) if (g.kind(x + dx * r, z + dz * r) === PLACE.ROAD) return 'over road';
+  for (const [dx, dz] of around) {
+    const near = g.kind(x + dx * r, z + dz * r);
+    if (near === PLACE.ROAD) return 'over road';
+    if (near === PLACE.WALK || near === PLACE.APRON) return 'over walk';
+  }
   return null;
 }
 
