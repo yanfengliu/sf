@@ -1,8 +1,42 @@
 # sf
 
-San Francisco in the browser: 166,000 buildings, 2,000 km of streets, about 600,000 trees, and residents who have a home, a job and a plan for the day. Drawn with three.js on WebGL2. It runs on static files; there is no server behind it.
+San Francisco in the browser: 166,000 buildings with rooms behind their windows, 2,000 km of streets, 613,000 trees, and 815,000 residents who have a home, a job and a plan for the day. Drawn with three.js on WebGL2. It runs on static files; there is no server behind it.
 
-![A cable car climbs Hyde Street, Alcatraz behind it: a frame of the page, not a photograph](docs/hyde-street.jpg)
+![Both towers of the Golden Gate Bridge stand out of the fog, the whole city behind them](docs/pictures/golden-gate.jpg)
+
+Every picture on this page is a frame of the city as the browser draws it. None is a photograph and none was painted over.
+
+## From the whole peninsula to one flower
+
+Six steps down to the same flower bed on Lombard Street. In the page it is one turn of the mouse wheel, without a cut or a loading screen.
+
+| ![The peninsula from high above the bay, fog over the ocean](docs/pictures/zoom-1.jpg) | ![Thousands of houses on Russian Hill and the curved pier of Aquatic Park](docs/pictures/zoom-2.jpg) |
+| --- | --- |
+| **3,700 m up.** The whole peninsula, Golden Gate Park as a dark strip, fog on the ocean | **1,100 m.** Russian Hill, North Beach and the curved pier of Aquatic Park |
+| ![Blocks around Lombard Street with gardens behind the houses](docs/pictures/zoom-3.jpg) | ![The crooked block of Lombard Street from the air](docs/pictures/zoom-4.jpg) |
+| **270 m.** Every roof has its own shape, every block its gardens | **110 m.** The crooked block and its eight turns |
+| ![Flower beds, a red car in a bend and a pink house, seen from the sidewalk](docs/pictures/zoom-5.jpg) | ![One hydrangea in the bed with the veins of its petals](docs/pictures/zoom-6.jpg) |
+| **On the sidewalk.** A car comes down between the beds | **One hydrangea,** down to the veins of its petals |
+
+## Scale and detail
+
+![The rows of the Sunset District, Golden Gate Park and downtown behind them](docs/pictures/sunset.jpg)
+
+The Sunset, with Golden Gate Park and downtown eleven kilometres away. In the whole city stand 166,000 buildings, 613,000 trees of 30 kinds, 394,000 bushes, 300,000 parked cars and 146,000 lamps, signs, hydrants and other street things. All of it is 455 MB; a first visit loads 70.
+
+| ![The seven Painted Ladies on Alamo Square with downtown behind them](docs/pictures/ladies.jpg) | ![Shingles, brackets and spindles on two of their gables](docs/pictures/facade.jpg) |
+| --- | --- |
+| The Painted Ladies on Alamo Square | Two of their gables: shingles, brackets, spindles |
+| ![The Bay Bridge leads to downtown](docs/pictures/bay-bridge.jpg) | ![A cable car crosses Hyde and Lombard Street](docs/pictures/cable-car.jpg) |
+| The Bay Bridge and downtown in the morning | A cable car on Hyde Street, the gripman at the lever |
+| ![Sutro Tower and Twin Peaks, fog on the bay behind downtown](docs/pictures/hills-fog.jpg) | ![The rotunda of the Palace of Fine Arts mirrored in its lagoon](docs/pictures/fine-arts.jpg) |
+| Sutro Tower, Twin Peaks and a bay full of fog | The Palace of Fine Arts and its reflection |
+| ![The city at night with Market Street as a line of light](docs/pictures/dusk-market.jpg) | ![The Castro Theatre with its neon sign and marquee lit](docs/pictures/castro.jpg) |
+| Night over Market Street, seen from the hills | The Castro Theatre once its neon is on |
+| ![City Hall at dusk behind rows of pollarded trees](docs/pictures/city-hall.jpg) | ![The gate of Chinatown with green tiles, dragons and lanterns up Grant Avenue](docs/pictures/dragon-gate.jpg) |
+| City Hall at dusk | The gate of Chinatown, lanterns up Grant Avenue |
+| ![The Ferry Building after sunset, seen across the water](docs/pictures/ferry-dusk.jpg) | ![Children on the swings in Dolores Park](docs/pictures/playground.jpg) |
+| The Ferry Building after sunset | Children on the swings in Dolores Park. A click tells who they are and where they live |
 
 ## Look at it
 
@@ -30,7 +64,7 @@ What is missing, guessed or unchecked stands in [docs/work/still-weak.md](docs/w
 
 Node 24. `npm install`, then `npm run dev` for the page while you work on it. `node tools/live.mjs publish` tests, builds and swaps the copy on port 5210.
 
-The data are not in git: `data/` holds what was downloaded (about 40 GB), `public/world/` what the bakes make of it (about 450 MB, of which a first visit loads 73). [docs/work/data.md](docs/work/data.md) names every source with its licence and the script that fetches it. The bakes are in `tools/bake/`.
+The data are not in git: `data/` holds what was downloaded (about 40 GB), `public/world/` what the bakes make of it (about 455 MB, of which a first visit loads 70). [docs/work/data.md](docs/work/data.md) names every source with its licence and the script that fetches it. The bakes are in `tools/bake/`.
 
 | Where | What |
 | --- | --- |
