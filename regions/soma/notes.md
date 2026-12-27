@@ -150,3 +150,7 @@ Street trees before the front: three slender ones that the rules took for redwoo
 - Embarcadero (L4): A3 (1914.5, 1018.5), B3 (1930.9, 1034.3), A2 (1988.7, 943.1), (2009.7, 922.9), B2 (2013.6, 951.0), A1 (2077.6, 854.4), B1 (2092.4, 871.4)
 
 **What it takes.** One kit (stairs, moving stairs, parapet, rails, lamp, the newer glass roofs, a post with a plain word and no logo) with length, width and direction per entrance, measured in the raw laser points of 2023. Every entrance is a hole in the pavement: outlines in `ground.js` (as at Hallidie Plaza), a new bake of J5, K5, K4 and L4 by the lead, and the walking map of `life` has to keep people out of the holes and may let them come up the stairs. So agree with both before starting.
+
+## Not built yet: the Palace Hotel
+
+House 105 of the city (key 840 in `load('buildings')`): 1909, nine storeys, 551 rooms, 37 m over a ground of 8.7 m. The lot has its corners at (1492.2, 1487.0), (1551.5, 1427.2), (1626.0, 1500.9) and (1566.7, 1560.8): 84 m on Market Street, 105 m on New Montgomery Street. The corner with the tower of 15 storeys at (1583, 1415) across New Montgomery Street belongs to another house (54600). City landmark number 18 with its Garden Court, whose glass roof one sees from the air. Next steps: raw laser points (`tools/data/fetch-lidar.mjs palace 1470 1405 1650 1585 <depth>`), free photographs of both street fronts, bays counted before sizes.
