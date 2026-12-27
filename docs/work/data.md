@@ -233,8 +233,8 @@ Weak: the hours in `when` marked [g] are guesses, [s] has a source. The water pl
 | set | what | rows |
 | --- | --- | ---: |
 | [`laser`](#laser) | Laser scan of 2023 as grids of heights | 6 sheets |
-| [`aerial`](#aerial) | Aerial photographs of single sheets, colour and infrared | 6 sheets |
-| [`terrain`](#terrain) | Bare ground without houses and trees, 1 m | 114 sheets |
+| [`aerial`](#aerial) | Aerial photographs of single sheets, colour and infrared | 118 sheets |
+| [`terrain`](#terrain) | Bare ground without houses and trees, 1 m | 118 sheets |
 | [`photos`](#photos) | Freely licensed photographs: Wikimedia Commons, and the survey of historic buildings in the Library of Congress. The most useful of a sheet come first | 28,034 |
 | [`views`](#views) | Street photographs every few metres, taken from cars and bicycles: KartaView and Panoramax | 156,318 |
 <!-- /index -->
@@ -2399,7 +2399,7 @@ Gaps:
 
 Aerial photographs of single sheets, colour and infrared.
 
-6 sheets: I3, J3, K3, L3, J4, K4. One object for a sheet.
+118 sheets: E1, J1, M1, N1, O1, N2, O2, E3, F3, G3, H3, I3, J3, K3, L3, N3, O3, C4, D4, E4, F4, G4, H4, I4, J4, K4, L4, M4, B5, C5, D5, E5, F5, G5, H5, I5, J5, K5, L5, M5, B6, C6, D6, E6, F6, G6, H6, I6, J6, K6, L6, M6, B7, C7, D7, E7, F7, G7, H7, I7, J7, K7, L7, M7, N7, B8, C8, D8, E8, F8, G8, H8, I8, J8, K8, L8, M8, N8, C9, D9, E9, F9, G9, H9, I9, J9, K9, L9, M9, N9, O9, C10, D10, E10, F10, G10, H10, I10, J10, K10, L10, M10, N10, O10, C11, D11, E11, F11, G11, H11, I11, J11, K11, L11, M11, N11, K12, L12. One object for a sheet.
 
 Sources: [USGS National Map, NAIP aerial photographs](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer) (public domain (work of the United States government), fetched 2026-12-24).
 
@@ -2416,7 +2416,7 @@ Sources: [USGS National Map, NAIP aerial photographs](https://imagery.nationalma
 | infrared | file of the picture with near-infrared, red, green: plants are bright red |  |
 | day | day they were taken |  |
 | photographs | names of the photographs the picture is joined from |  |
-| move | [east, south] metres to add to a place read off the picture to be in the frame of the laser scan, measured on paint and grass |  |
+| move | [east, south] metres to add to a place read off the picture to be in the frame of the laser scan, measured on paint and grass for I3, J3, K3, L3, J4 and K4 (0.04 to 0.5 m); null on the other sheets: not measured |  |
 
 Gaps:
 - The photographs have 0.6 m a pixel by nature; finer pixels are interpolated.
@@ -2428,7 +2428,7 @@ Gaps:
 
 Bare ground without houses and trees, 1 m.
 
-114 sheets: J1, M1, N1, O1, N2, O2, E3, F3, G3, H3, I3, J3, K3, L3, N3, O3, C4, D4, E4, F4, G4, H4, I4, J4, K4, L4, M4, B5, C5, D5, E5, F5, G5, H5, I5, J5, K5, L5, M5, B6, C6, D6, E6, F6, G6, H6, I6, J6, K6, L6, M6, B7, C7, D7, E7, F7, G7, H7, I7, J7, K7, L7, M7, B8, C8, D8, E8, F8, G8, H8, I8, J8, K8, L8, M8, N8, C9, D9, E9, F9, G9, H9, I9, J9, K9, L9, M9, N9, O9, C10, D10, E10, F10, G10, H10, I10, J10, K10, L10, M10, N10, O10, C11, D11, E11, F11, G11, H11, I11, J11, K11, L11, M11, N11. One object for a sheet.
+118 sheets: E1, J1, M1, N1, O1, N2, O2, E3, F3, G3, H3, I3, J3, K3, L3, N3, O3, C4, D4, E4, F4, G4, H4, I4, J4, K4, L4, M4, B5, C5, D5, E5, F5, G5, H5, I5, J5, K5, L5, M5, B6, C6, D6, E6, F6, G6, H6, I6, J6, K6, L6, M6, B7, C7, D7, E7, F7, G7, H7, I7, J7, K7, L7, M7, N7, B8, C8, D8, E8, F8, G8, H8, I8, J8, K8, L8, M8, N8, C9, D9, E9, F9, G9, H9, I9, J9, K9, L9, M9, N9, O9, C10, D10, E10, F10, G10, H10, I10, J10, K10, L10, M10, N10, O10, C11, D11, E11, F11, G11, H11, I11, J11, K11, L11, M11, N11, K12, L12. One object for a sheet.
 
 Sources: [USGS 3DEP elevation, 1 m](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer) (public domain (work of the United States government), fetched 2026-12-24).
 

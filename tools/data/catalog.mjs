@@ -175,7 +175,7 @@ export const TOLD = {
   },
   aerial: {
     title: 'Aerial photographs of single sheets, colour and infrared', maker: 'grids', key: 'sheet', grid: true,
-    has: { x0: 'west edge', z0: 'north edge', x1: 'east edge', z1: 'south edge', res: 'metres a pixel, 0.4 (J3 0.3)', W: 'pixels across', H: 'pixels down', colour: 'file of the picture (png)', infrared: 'file of the picture with near-infrared, red, green: plants are bright red', day: 'day they were taken', photographs: 'names of the photographs the picture is joined from', move: '[east, south] metres to add to a place read off the picture to be in the frame of the laser scan, measured on paint and grass' },
+    has: { x0: 'west edge', z0: 'north edge', x1: 'east edge', z1: 'south edge', res: 'metres a pixel, 0.4 (J3 0.3)', W: 'pixels across', H: 'pixels down', colour: 'file of the picture (png)', infrared: 'file of the picture with near-infrared, red, green: plants are bright red', day: 'day they were taken', photographs: 'names of the photographs the picture is joined from', move: '[east, south] metres to add to a place read off the picture to be in the frame of the laser scan, measured on paint and grass for I3, J3, K3, L3, J4 and K4 (0.04 to 0.5 m); null on the other sheets: not measured' },
     gaps: ['The photographs have 0.6 m a pixel by nature; finer pixels are interpolated.', 'Tall houses lean, because each photograph is taken from one point: roofs lie off their footprints, only the ground is right (to about 0.2 m after `move`).', 'Taken in May 2022, a year before the laser scan: houses and trees of the time between differ.', 'The whole city in 1.9 m a pixel: data/work/raster/naip_city.png and nir_city.png.'],
   },
   terrain: {
