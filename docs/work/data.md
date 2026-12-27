@@ -95,6 +95,31 @@ No prepared file is meant to hold the name of a private person.
 
 Not fetched, but there on the city's map server if somebody needs it: storm drains, sidewalk widths (16,174), bus shelters (3,468), crosswalks (9,678), public stairs (392), taxi stands, 3D buildings of 2019 (85,986). Closed or refused and left alone: the city's newer map of low-pressure hydrants, sf-fire.org, foundsf.org.
 
+## People at the sights and in the parks, by hour
+
+File: [tools/data/visitors.json](../../tools/data/visitors.json), made by `node tools/data/visitors.mjs` (inputs, sources and sums stand there). People on foot who are there at the same time, for every hour, on a weekday in late June and on a Saturday in early July with ordinary weather. `hours` times the two numbers in `times` is the honest range; `share` tells how many of them are at one spot, such as the lookout.
+
+| Place | weekday 10, 13, 17 o'clock | Saturday 10, 13, 17 o'clock | range | what is known |
+| --- | --- | --- | --- | --- |
+| Golden Gate Bridge, east sidewalk | 260, 570, 260 | 550, 1,000, 550 | x 0.64 to 1.55 | people who come: counted; stay: a guess |
+| Golden Gate Bridge, viewing places at the south end | 15, 20, 15 | 30, 50, 35 | x 0.7 to 1.4 | busiest time: counted; other hours: a guess |
+| Fort Point | 35, 50, 45 | 70, 120, 85 | x 0.7 to 1.4 | busiest time: counted; other hours: a guess |
+| Crissy Field: beach, promenade, airfield and picnic area | 280, 430, 370 | 730, 1,200, 850 | x 0.7 to 1.4 | busiest time and people a day: counted; other hours: a guess |
+| The crooked block of Lombard Street | 230, 230, 290 | 270, 300, 420 | x 0.75 to 1.3 | counted; a Tuesday follows from Friday and Saturday |
+| Landing of the Alcatraz boats, Pier 33 | 310, 300, 80 | 320, 310, 85 | x 0.6 to 1.5 | people a day: published; the rest worked out |
+| Lands End, lookout and trail | 160, 370, 180 | 290, 580, 340 | x 0.61 to 1.63 | people in two days: a survey, told second-hand; the rest worked out |
+| Ruins of the Sutro Baths | 30, 55, 25 | 50, 85, 45 | x 0.5 to 2.02 | worked out: one in three visitors of Lands End goes down |
+| Twin Peaks, lookout and both summits | 65, 65, 80 | 80, 90, 130 | x 0.49 to 1.86 | cars and people on foot: counted; the rest worked out |
+| Alamo Square | 35, 55, 60 | 100, 160, 110 | x 0.47 to 2.07 | nobody counted here: worked out |
+| Mission Dolores Park | 65, 160, 240 | 290, 1,150, 910 | x 0.47 to 2.08 | people on a Saturday: an estimate of the city; the rest worked out |
+| Yerba Buena Gardens, both blocks | 180, 380, 240 | 190, 360, 210 | x 0.49 to 1.58 | people a year: published without a word on how; the rest worked out |
+
+- **Surest:** the crooked block (529 people seen at once on a Saturday at 15:00; the table gives 510 for that hour), the bridge (everybody who stepped onto it was counted; how long people stay is a guess), Crissy Field and Fort Point (people counted at the busiest time of the day).
+- **Weakest:** Alamo Square, where nobody seems to have counted: it may be half or twice the number. Next to it Yerba Buena Gardens, whose five million people a year are published without a word on how they were counted, and weekdays in Dolores Park.
+- **Old numbers:** Crissy Field is of 2011, Lombard Street and the bridge of 2015, cars on Twin Peaks of 2015 to 2018, when its road was still open from the north. Only the bridge has a count of today: 209,034 people on foot in June 2026.
+- **Weather** (a guess): a warm Saturday doubles Dolores Park, fog leaves a third. The other places change less.
+- The downloads are in `data/raw/visitors/`, one folder for each source.
+
 ## All sets
 
 <!-- index -->

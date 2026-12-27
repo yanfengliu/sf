@@ -1,0 +1,382 @@
+{
+ "about": "People at the same time at sights and in parks of San Francisco, on foot, hour by hour (0 to 23, mean of the hour), on a weekday in late June and on a Saturday in early July with ordinary weather. \"hours\" x \"times\" gives the honest range. \"day\" = people who come in the whole day. \"known\" says what was counted and what was worked out. \"share\" = part of the people who are at that spot. x, z and reach in metres of the project. \"stay\" in minutes: least, usual, most. Made by tools/data/visitors.mjs.",
+ "made": "2026-12-26",
+ "places": [
+  {
+   "id": "bridge",
+   "name": "Golden Gate Bridge, east sidewalk",
+   "x": -5184,
+   "z": -2011,
+   "reach": 1400,
+   "known": "people who come: counted; stay: a guess",
+   "weekday": {
+    "day": 5500,
+    "dayRange": [4600, 7000],
+    "times": [0.64, 1.55],
+    "hours": [0, 0, 0, 0, 0, 5, 45, 75, 50, 150, 260, 560, 620, 570, 490, 400, 330, 260, 180, 120, 55, 9, 0, 0]
+   },
+   "saturday": {
+    "day": 10500,
+    "dayRange": [8400, 13400],
+    "times": [0.63, 1.55],
+    "hours": [0, 0, 0, 0, 0, 0, 10, 45, 150, 360, 550, 820, 1000, 1000, 1050, 990, 870, 550, 320, 150, 50, 7, 0, 0]
+   },
+   "stay": [30, 45, 65],
+   "sources": [
+    "Golden Gate Bridge District, Bicycle Safety Study, October 2020, table 1 and figures 4 and 6: everybody who stepped onto the bridge at its four ends, 12 to 16 September 2015, 5:00 to 21:00. goldengate.org/assets/1/14/gg_bridge_bicycle_safety_study_final_oct2020.pdf",
+    "Golden Gate Bridge District, monthly sidewalk counters: 209,034 people on foot in June 2026, 282,984 in July 2026, 189,167 in September 2025 (marked as estimated). goldengate.org/bridge/history-research/statistics-data/monthly-traffic-crossings/"
+   ],
+   "note": "Counted in September 2015: 4,619 people on foot on a weekday, 8,360 on the Saturday, most of them between ten and five. Raised to June and July by the monthly counters; July 2026 may be unusually full. Bicycles come on top: about 3,000 a weekday, on weekends 5,500 on the west sidewalk."
+  },
+  {
+   "id": "bridge-plaza",
+   "name": "Golden Gate Bridge, viewing places at the south end",
+   "x": -4930,
+   "z": -670,
+   "reach": 170,
+   "known": "busiest time: counted; other hours: a guess",
+   "weekday": {
+    "times": [0.7, 1.4],
+    "hours": [0, 0, 0, 0, 0, 1, 3, 6, 8, 10, 15, 15, 20, 20, 20, 20, 20, 15, 15, 10, 5, 2, 1, 0]
+   },
+   "saturday": {
+    "times": [0.7, 1.4],
+    "hours": [0, 0, 0, 0, 0, 1, 3, 6, 15, 20, 30, 40, 50, 50, 50, 50, 45, 35, 25, 15, 8, 3, 1, 0]
+   },
+   "sources": [
+    "National Park Service, 34th America's Cup environmental assessment, appendix D: people at one time and passers, counted on days without races, 24 to 28 August and 7 to 11 September 2011, 9 to 11, 13 to 15 and 16:30 to 18:30 o'clock. parkplanning.nps.gov/showFile.cfm?sfid=135642&projectID=38234"
+   ],
+   "note": "Two viewing places only, not the whole plaza with its shop and bus stops."
+  },
+  {
+   "id": "fort-point",
+   "name": "Fort Point",
+   "x": -5055,
+   "z": -969,
+   "reach": 120,
+   "known": "busiest time: counted; other hours: a guess",
+   "weekday": {
+    "times": [0.7, 1.4],
+    "hours": [0, 0, 0, 0, 0, 2, 8, 15, 20, 25, 35, 40, 45, 50, 50, 50, 45, 45, 35, 25, 15, 4, 2, 0]
+   },
+   "saturday": {
+    "times": [0.7, 1.4],
+    "hours": [0, 0, 0, 0, 0, 1, 6, 15, 30, 50, 70, 95, 110, 120, 120, 120, 110, 85, 60, 35, 20, 6, 2, 0]
+   },
+   "sources": [
+    "National Park Service, 34th America's Cup environmental assessment, appendix D: people at one time and passers, counted on days without races, 24 to 28 August and 7 to 11 September 2011, 9 to 11, 13 to 15 and 16:30 to 18:30 o'clock. parkplanning.nps.gov/showFile.cfm?sfid=135642&projectID=38234"
+   ],
+   "note": "1,860 people a weekday and 3,800 a weekend day pass on Marine Drive, about a third of them on bicycles."
+  },
+  {
+   "id": "crissy",
+   "name": "Crissy Field: beach, promenade, airfield and picnic area",
+   "x": -3740,
+   "z": -421,
+   "reach": 1300,
+   "known": "busiest time and people a day: counted; other hours: a guess",
+   "weekday": {
+    "day": 5520,
+    "times": [0.7, 1.4],
+    "hours": [0, 0, 0, 0, 0, 15, 65, 130, 170, 220, 280, 340, 390, 430, 430, 410, 390, 370, 300, 220, 110, 35, 15, 0]
+   },
+   "saturday": {
+    "day": 10450,
+    "times": [0.7, 1.4],
+    "hours": [0, 0, 0, 0, 0, 10, 60, 150, 310, 490, 730, 980, 1150, 1200, 1200, 1200, 1100, 850, 610, 370, 180, 60, 25, 0]
+   },
+   "parts": [
+    {
+     "name": "East: beach, marsh, promenade",
+     "x": -2948,
+     "z": -482,
+     "reach": 450,
+     "share": {
+      "weekday": 0.35,
+      "saturday": 0.3
+     }
+    },
+    {
+     "name": "West: airfield, beach, promenade",
+     "x": -3916,
+     "z": -310,
+     "reach": 500,
+     "share": {
+      "weekday": 0.23,
+      "saturday": 0.27
+     }
+    },
+    {
+     "name": "Picnic area and Warming Hut",
+     "x": -4552,
+     "z": -716,
+     "reach": 200,
+     "share": {
+      "weekday": 0.42,
+      "saturday": 0.43
+     }
+    }
+   ],
+   "sources": [
+    "National Park Service, 34th America's Cup environmental assessment, appendix D: people at one time and passers, counted on days without races, 24 to 28 August and 7 to 11 September 2011, 9 to 11, 13 to 15 and 16:30 to 18:30 o'clock. parkplanning.nps.gov/showFile.cfm?sfid=135642&projectID=38234"
+   ],
+   "note": "The promenade carries 440 people in its busiest hour on a weekday and 820 on a weekend day, a fifth to a quarter of them on bicycles. The people a day of the three parts are added up: whoever walks through all of them is in it three times. Counted in late August and early September; June has more wind."
+  },
+  {
+   "id": "lombard",
+   "name": "The crooked block of Lombard Street",
+   "x": 74,
+   "z": -69,
+   "reach": 120,
+   "known": "counted; a Tuesday follows from Friday and Saturday",
+   "weekday": {
+    "day": 10100,
+    "dayRange": [8300, 12000],
+    "times": [0.75, 1.3],
+    "hours": [0, 0, 0, 0, 0, 0, 5, 20, 60, 130, 230, 240, 240, 230, 270, 330, 400, 290, 240, 150, 95, 45, 15, 1]
+   },
+   "saturday": {
+    "day": 14400,
+    "dayRange": [11500, 16500],
+    "times": [0.74, 1.27],
+    "hours": [0, 0, 0, 0, 0, 0, 6, 25, 65, 200, 270, 280, 340, 300, 410, 510, 470, 420, 390, 270, 170, 90, 35, 3]
+   },
+   "stay": [14, 17.25, 21],
+   "parts": [
+    {
+     "name": "The block itself",
+     "x": 74,
+     "z": -69,
+     "reach": 60,
+     "share": 0.57
+    },
+    {
+     "name": "Corner of Hyde Street",
+     "x": 16,
+     "z": -59,
+     "reach": 30,
+     "share": 0.2
+    },
+    {
+     "name": "Corner of Leavenworth Street",
+     "x": 162,
+     "z": -82,
+     "reach": 30,
+     "share": 0.23
+    }
+   ],
+   "sources": [
+    "San Francisco County Transportation Authority, Lombard Study, existing conditions, September 2016, table 2, table 4, figures 11 and 12: cameras and observers, July 2015. sfcta.org/sites/default/files/2019-03/Lombard_existing_conditions_report_092816.pdf",
+    "Transportation Authority and Arup, Crooked Street data collection summary, January 2019, table 2: cameras, 28 August to 16 October 2018. sfcta.org/sites/default/files/2019-06/2019-01-10%20Lombard%20Crooked%20Street%20Data%20Collection%20Summary.pdf"
+   ],
+   "note": "Day = people who step onto the block, some of them twice. 529 people were there on Saturday, 25 July 2015, at 15:00: 304 on the block itself, 103 at Hyde Street, 122 at Leavenworth Street. A Tuesday is taken as 0.88 of the Friday counted, after the cameras of 2018. People in cars come on top: 230 cars in the busiest hour with 3.4 people each."
+  },
+  {
+   "id": "alcatraz",
+   "name": "Landing of the Alcatraz boats, Pier 33",
+   "x": 1338,
+   "z": -585,
+   "reach": 90,
+   "known": "people a day: published; the rest worked out",
+   "weekday": {
+    "day": 4700,
+    "dayRange": [4000, 5000],
+    "times": [0.6, 1.5],
+    "hours": [0, 0, 0, 0, 0, 0, 0, 6, 240, 290, 310, 260, 280, 300, 290, 190, 0, 80, 60, 0, 0, 0, 0, 0],
+    "island": [0, 0, 0, 0, 0, 0, 0, 0, 30, 510, 1100, 1400, 1450, 1500, 1450, 1450, 1300, 710, 380, 290, 200, 70, 2, 0]
+   },
+   "saturday": {
+    "day": 4900,
+    "dayRange": [4500, 5000],
+    "times": [0.6, 1.5],
+    "hours": [0, 0, 0, 0, 0, 0, 0, 7, 260, 300, 320, 280, 300, 310, 300, 200, 0, 85, 60, 0, 0, 0, 0, 0],
+    "island": [0, 0, 0, 0, 0, 0, 0, 0, 30, 530, 1100, 1450, 1500, 1550, 1550, 1500, 1350, 740, 390, 310, 210, 70, 2, 0]
+   },
+   "sources": [
+    "Associated Press, 15 March 2021: as many as 5,000 people on a day before the pandemic; National Park Service, Alcatraz, plan your visit: boats every 30 to 40 minutes, two to three hours for a visit"
+   ],
+   "note": "At the landing (\"hours\"): whoever goes with the next boat comes about half an hour before. On the island (\"island\"): two and a half hours. Boats every 35 minutes from 8:40 to 15:50, two in the evening, the times the residents' day uses. In summer the boats are sold out, so weekday and Saturday differ little."
+  },
+  {
+   "id": "lands-end",
+   "name": "Lands End, lookout and trail",
+   "x": -7603,
+   "z": 1652,
+   "reach": 900,
+   "known": "people in two days: a survey, told second-hand; the rest worked out",
+   "weekday": {
+    "day": 2700,
+    "dayRange": [1800, 4000],
+    "times": [0.61, 1.63],
+    "hours": [0, 0, 0, 0, 0, 3, 25, 45, 35, 90, 160, 340, 410, 370, 330, 270, 220, 180, 120, 85, 40, 9, 0, 0]
+   },
+   "saturday": {
+    "day": 4500,
+    "dayRange": [3000, 6500],
+    "times": [0.61, 1.6],
+    "hours": [0, 0, 0, 0, 0, 0, 4, 20, 75, 190, 290, 440, 560, 580, 610, 570, 510, 340, 200, 95, 35, 7, 0, 0]
+   },
+   "stay": [45, 60, 80],
+   "sources": [
+    "Richmond District Blog, 21 April 2010, about a grant for Lands End: more than a million visitors a year; a survey of the National Park Service saw almost 5,800 people within 48 hours (which days is not said). Kept at web.archive.org/web/20200719015902/https://richmondsfblog.com/2010/04/21/5-million-grant-awarded-for-lands-end-improvements/"
+   ],
+   "note": "Everybody between the lookout above the Sutro Baths and Eagles Point. Shape of the day as counted on the bridge."
+  },
+  {
+   "id": "sutro",
+   "name": "Ruins of the Sutro Baths",
+   "x": -8277,
+   "z": 2410,
+   "reach": 170,
+   "known": "worked out: one in three visitors of Lands End goes down",
+   "weekday": {
+    "day": 950,
+    "dayRange": [600, 1600],
+    "times": [0.5, 2.02],
+    "hours": [0, 0, 0, 0, 0, 1, 6, 7, 5, 15, 30, 60, 60, 55, 45, 35, 30, 25, 15, 10, 4, 0, 0, 0]
+   },
+   "saturday": {
+    "day": 1600,
+    "dayRange": [1000, 2700],
+    "times": [0.5, 2.02],
+    "hours": [0, 0, 0, 0, 0, 0, 1, 4, 15, 35, 50, 75, 85, 85, 90, 85, 70, 45, 25, 10, 3, 0, 0, 0]
+   },
+   "stay": [15, 25, 40],
+   "sources": [
+    "Richmond District Blog, 21 April 2010, about a grant for Lands End: more than a million visitors a year; a survey of the National Park Service saw almost 5,800 people within 48 hours (which days is not said). Kept at web.archive.org/web/20200719015902/https://richmondsfblog.com/2010/04/21/5-million-grant-awarded-for-lands-end-improvements/"
+   ],
+   "note": "Part of the people of Lands End, not on top of them."
+  },
+  {
+   "id": "twin-peaks",
+   "name": "Twin Peaks, lookout and both summits",
+   "x": -2342,
+   "z": 5229,
+   "reach": 350,
+   "known": "cars and people on foot: counted; the rest worked out",
+   "weekday": {
+    "day": 2900,
+    "dayRange": [1600, 4500],
+    "times": [0.49, 1.86],
+    "hours": [1, 0, 0, 0, 0, 0, 1, 6, 15, 35, 65, 65, 65, 65, 70, 90, 110, 80, 65, 40, 50, 45, 20, 8]
+   },
+   "saturday": {
+    "day": 4700,
+    "dayRange": [2800, 7000],
+    "times": [0.52, 1.81],
+    "hours": [2, 0, 0, 0, 0, 0, 2, 8, 20, 60, 80, 85, 110, 90, 130, 160, 140, 130, 120, 85, 95, 80, 40, 15]
+   },
+   "stay": [12, 18, 28],
+   "parts": [
+    {
+     "name": "Lookout at Christmas Tree Point",
+     "x": -2339,
+     "z": 5124,
+     "reach": 70,
+     "share": 0.65
+    }
+   ],
+   "sources": [
+    "SFMTA, Twin Peaks Figure 8 final report, 2018: 1,500 vehicles a day or fewer on winter weekdays, 2,500 to 3,100 on weekends in summer and fall, most in the afternoon and early evening, 5 in 100 of them large. sfmta.com/media/11199/download",
+    "SFMTA, Twin Peaks for All, 2020: more than 800 visitors on a weekday and more than 1,100 on a weekend day on foot and by bicycle, while the gates were shut to cars. sfmta.com/node/22993"
+   ],
+   "note": "A car there and back is two of the vehicles counted; seven in ten taken as visitors, with 2.3 people on a weekday and 2.6 on a Saturday; large vehicles with 20."
+  },
+  {
+   "id": "alamo",
+   "name": "Alamo Square",
+   "x": -1282,
+   "z": 2793,
+   "reach": 190,
+   "known": "nobody counted here: worked out",
+   "weekday": {
+    "day": 1500,
+    "dayRange": [800, 2700],
+    "times": [0.47, 2.07],
+    "hours": [0, 0, 0, 0, 0, 0, 15, 30, 35, 30, 35, 45, 55, 55, 55, 55, 55, 60, 55, 45, 30, 10, 2, 0]
+   },
+   "saturday": {
+    "day": 2900,
+    "dayRange": [1500, 5000],
+    "times": [0.45, 1.97],
+    "hours": [0, 0, 0, 0, 0, 0, 10, 25, 50, 75, 100, 130, 150, 160, 170, 160, 140, 110, 80, 60, 35, 20, 4, 0]
+   },
+   "stay": [17, 26, 40],
+   "staySaturday": [19, 30, 45],
+   "parts": [
+    {
+     "name": "Lawn across from the Painted Ladies",
+     "x": -1172,
+     "z": 2809,
+     "reach": 60,
+     "share": 0.5
+    }
+   ],
+   "sources": [
+    "No public count found. Two yardsticks: 20 minutes for a photograph of the houses (a travel guide); the list of free photographs (set photos) shows Alamo Square on 70 different days and Fort Point on 55, where the park service counted 50 and 120 people at the busiest time"
+   ],
+   "note": "Two thirds visitors on a stop of 20 minutes, one third people of the neighbourhood, many with dogs. Tour buses have been kept out of the streets around it since November 2013."
+  },
+  {
+   "id": "dolores",
+   "name": "Mission Dolores Park",
+   "x": -628,
+   "z": 4653,
+   "reach": 230,
+   "known": "people on a Saturday: an estimate of the city; the rest worked out",
+   "weekday": {
+    "day": 1900,
+    "dayRange": [1000, 3500],
+    "times": [0.47, 2.08],
+    "hours": [0, 0, 0, 0, 0, 0, 15, 45, 55, 55, 65, 95, 140, 160, 150, 170, 210, 240, 220, 160, 85, 30, 10, 1]
+   },
+   "saturday": {
+    "day": 5000,
+    "dayRange": [3700, 9000],
+    "times": [0.65, 1.94],
+    "hours": [0, 0, 0, 0, 0, 0, 0, 25, 90, 180, 290, 500, 820, 1150, 1400, 1400, 1200, 910, 620, 390, 190, 60, 7, 0]
+   },
+   "stay": [40, 60, 90],
+   "staySaturday": [80, 110, 150],
+   "sources": [
+    "Recreation and Park Department, told to NBC Bay Area in 2014: more than 3,700 people on a typical Saturday. nbcbayarea.com/news/local/San-Franciscos-Dolores-Park-Breaks-Ground-on-Improvement-Project-248048631.html",
+    "City officials in 2016, as Wikipedia (Mission Dolores Park) gives it: 7,000 to 10,000 on a sunny day of a weekend"
+   ],
+   "note": "On a warm Saturday twice as many, in fog a third."
+  },
+  {
+   "id": "yerba-buena",
+   "name": "Yerba Buena Gardens, both blocks",
+   "x": 1512,
+   "z": 1821,
+   "reach": 170,
+   "known": "people a year: published without a word on how; the rest worked out",
+   "weekday": {
+    "day": 14500,
+    "dayRange": [8000, 18000],
+    "times": [0.49, 1.58],
+    "hours": [0, 0, 0, 0, 0, 0, 25, 110, 200, 190, 180, 260, 430, 380, 260, 220, 210, 240, 160, 100, 50, 20, 2, 0]
+   },
+   "saturday": {
+    "day": 13500,
+    "dayRange": [8000, 20000],
+    "times": [0.52, 1.76],
+    "hours": [0, 0, 0, 0, 0, 0, 0, 25, 50, 100, 190, 270, 330, 360, 370, 340, 290, 210, 120, 90, 50, 20, 2, 0]
+   },
+   "stay": [8, 12, 18],
+   "parts": [
+    {
+     "name": "Lawn and benches of the Esplanade",
+     "x": 1525,
+     "z": 1793,
+     "reach": 60,
+     "share": 0.4
+    }
+   ],
+   "sources": [
+    "Yerba Buena Gardens Conservancy, 2026: more than five million people a year walk through the gardens (how it was counted is not said). yerbabuenagardens.org/about/careers/"
+   ],
+   "note": "Three in four only walk through, in four minutes; the fourth sits down for half an hour. A concert on the lawn (May to November) brings several hundred more."
+  }
+ ]
+}
