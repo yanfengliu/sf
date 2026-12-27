@@ -108,3 +108,35 @@ The places from which the photographs of 2012, 2014, 2018, 2019 and 2023 were ta
 **Weak.** The back is guessed. Clear glass has no reflections, so the entrance looks open by day where the photographs show mirrored trees. The hall holds a few simple shapes and no exhibits; planetarium and rain forest are not there. The glass lift is an opaque box with red bars. Small letters on pylon and banner are hard to read beyond 15 m. In the meadow single blades are flat triangles, seen as such from under 2 m, and nothing moves in the wind. The Academy's service ramp in the east is smoothed over by the city's ground there: the right side of the house stands on level soil.
 
 **For the film.** Over the forecourt between the lamps to the entrance after dark; along the canopy's edge in the afternoon, when the ribs draw stripes on the walls; from the platform over the meadow to the two great hills in the morning.
+
+## Places for sport and games
+
+Files: `sport.plan.js` (all numbers), `sport.places.js` (one list for those who send people there, with the ball fields, dog runs and skate parks of the Castro and the Mission), `sport.ground.js` (surfaces and lines), `bowling.js`, `ball-fields.js`, `kezar.js`, `games.js`.
+
+Sources: outlines of OpenStreetMap; aerial picture of 2022 (NAIP, public domain); laser scan of 2023 (USGS, public domain); photographs of Wikimedia Commons, for study only: the greens on 14 June 2014 (CC BY-SA 3.0) and the clubhouse on 19 August 2007 (CC BY 2.0); Kezar Stadium on 10 August 2016 and an evening on its track (both CC BY 2.0); the notice board at Sixth Avenue in 2015 (CC BY 3.0). Sizes of bases, plates, lanes, goals, stakes and targets are those of the rule books.
+
+Measured
+- Greens: 37 by 35, 36 by 37 and 38 by 37.5 m, dead level at 77.05, 78.11 and 75.90 m. The path between the western ones lies at 78.2 m. Clubhouse 15.3 by 16.5 m, 3.8 m high; bays of its front from the photograph, set to scale by its width.
+- Big Rec: home plates, bases and mounds from the aerial picture (0.5 m), base lines 27.43 m, arc of the infield 28 m. Terraces from 72.9 to 75.6 m on both fields, the wire in front of them up to 79.0 m.
+- Kezar: inner edge of the track 36.6 m from the centres of the bends, straights 83 m, axis turned by 0.8 degrees. Terraces 78.75 to 83.75 m in the north, to 84.5 m in the south; order of red and grey blocks from the aerial picture; masts up to 115 m above the sea with lamps 5.8 m wide. Arch 15.1 m wide, 13.5 m high, opening 6 m wide and 7.5 m high, base at 82.75 m.
+- Skatin' Place: ovals 28 m long, 7.8 and 4.2 m wide. Horseshoe pits: field of 50 by 18 m. Dog yards and archery meadow: outlines from the aerial picture.
+
+Guessed
+- Sixteen horseshoe courts (the field has room for them at the usual 3 m), the boards behind the pits, their numbers.
+- Four handball courts of 20 by 34 feet on the slab and the painted wall: the aerial picture shows only the slab and some white lines. The wall belongs to the old hall, which is still the house of the rules.
+- Chalk lines and batter's boxes on both ball fields as on a day of play; benches of the teams.
+- Two gates of the dog yards, all benches there and at the petanque court, the frames of the archery targets. Their places are read from bright spots in the aerial picture.
+- Sides of the clubhouse: pairs of windows like the one visible at the corner of the photograph.
+- The rows of flowers on the bank west of the north green: colours by eye, four rows.
+
+Weak
+- The wire of the fences is missing until they are baked with the fences of the yards (`FENCES` in `sport.plan.js`); posts and rails stand.
+- The lanes in the bends are straight pieces of six degrees; from half a metre one can tell. No staggered starts and lane numbers.
+- The gardeners' yard behind the greens and the hall of the handball courts are houses of the rules.
+
+For the film
+- The greens from the corner by the flagpole at 78 m, looking west along the long bench, at 14:00: players in white on both sides, their shadows on the stripes.
+- Kezar from the east bank at 17:00: low sun along the red lanes, runners against the clock, the cream arch at the end of the axis.
+- Skatin' Place on a Sunday at 15:00 from the slope in the east: skaters going round in the two ovals.
+- Horseshoe pits at 11:00 from the restroom's steps: a shoe turning in the air between two rows of stakes.
+

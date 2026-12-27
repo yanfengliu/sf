@@ -1,6 +1,7 @@
 import { W } from './valley.plan.js';
 import { world } from './de-young.plan.js';
 import { spot as hall } from './academy.plan.js';
+import { BARE } from './sport.plan.js';
 
 // Trees of the park one by one. Places, heights and crowns were measured in the laser scan of 2023; what they are was read from photographs and from the aerial picture of 2022.
 // Conservatory valley: places along the house (u to the east, v towards the drive), height, radius of the crown.
@@ -44,6 +45,6 @@ add.push(...academy('phoenix', [[-50.4, 61.5, 13.6, 3.8], [-41.5, 55.8, 12.1, 3.
   ...academy('fanpalm', [[-52.4, 42.2, 9.05, 1.6], [-42.5, 43, 8.15, 1.55], [-30.2, 43, 8.95, 1.55], [31.6, 43.2, 8.75, 1.5], [38.6, 43, 7.25, 1.6], [49.6, 42, 9.15, 1.55], [53, 43, 7.35, 1.6], [56.4, 42.4, 4.75, 1.65], [60, 43.1, 3.65, 1.5]]), ...academy('cordyline', [[56.6, 55.6, 4.4, 1.5]]), ...academy('olive', [[58.6, 51.8, 5.6, 2.8]]), ...academy('broadleaf', [[-58.6, 53.4, 5.8, 3.2]]));
 
 export default {
-  drop: [...hallDrop.map(([x, z]) => [...hall(x, z), 0.8]), [-7898.6, 3474.9, 1], [-7823.31, 4080.5, 1], /* sails of the two windmills, taken for trees in the scan */ ...teaDrop.map(([u, v]) => [u - 4470, v + 3500, 0.6]), ...yard.map(([u, v, r]) => [...world([[u, v]])[0], r]), ...lawn.map(([u, v, r]) => [...W(u, v), r]), [...W(-2.4, 112.6), 2], [...W(4.6, 112.6), 2], [...W(-15, 92.4), 2.5], [...W(40, 28.2), 2.5], [...W(-4.2, -56.6), 2]].map(([x, z, r]) => [Math.round(x * 100) / 100, Math.round(z * 100) / 100, r]), // bowls and parapets of the underpass that were taken for trees; twins of what is planted above; the great eucalyptus behind the dome, felled between the scan and August 2023
+  drop: [...BARE, ...hallDrop.map(([x, z]) => [...hall(x, z), 0.8]), [-7898.6, 3474.9, 1], [-7823.31, 4080.5, 1], /* sails of the two windmills, taken for trees in the scan */ ...teaDrop.map(([u, v]) => [u - 4470, v + 3500, 0.6]), ...yard.map(([u, v, r]) => [...world([[u, v]])[0], r]), ...lawn.map(([u, v, r]) => [...W(u, v), r]), [...W(-2.4, 112.6), 2], [...W(4.6, 112.6), 2], [...W(-15, 92.4), 2.5], [...W(40, 28.2), 2.5], [...W(-4.2, -56.6), 2]].map(([x, z, r]) => [Math.round(x * 100) / 100, Math.round(z * 100) / 100, r]), // bowls and parapets of the underpass that were taken for trees; twins of what is planted above; the great eucalyptus behind the dome, felled between the scan and August 2023
   add,
 };
