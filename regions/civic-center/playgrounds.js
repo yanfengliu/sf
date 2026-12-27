@@ -41,7 +41,7 @@ function cloud(G, L, u, v, a, b, y, h, posts, near) {
 }
 function swings(G, L, u, v0, v1, h, bays, near) {
   const y = lie(u, (v0 + v1) / 2), s = (v1 - v0) / bays; L.use(STEEL); L.seg(u, y + h, v0, u, y + h, v1, 0.055); for (let i = 0; i <= bays; i++) for (const e of [-1, 1]) L.seg(u + e * 0.95, y - 0.1, v0 + i * s, u, y + h, v0 + i * s, 0.042);
-  if (near) for (let i = 0; i < bays; i++) for (const k of [0.3, 0.7]) { const v = v0 + (i + k) * s; L.use(0x8b8f90); for (const e of [-0.22, 0.22]) L.seg(u, y + h, v + e, u, y + 0.52, v + e, 0.011); G.use(0x22282c, { sty: STY.smooth }); G.box(u - 0.09, y + 0.48, v - 0.25, u + 0.09, y + 0.52, v + 0.25, ''); }
+  // Seats and chains hang where src/world/play draws them: they swing.
 }
 // A rail of rope at the height of a hand along a walk f(t), with a second one below it; open: parts of it left out for the ways on and off.
 function rope(L, f, n, open = () => false) { L.use(ROPE); for (let i = 0; i < n; i++) { const p = f(i / n), q = f((i + 1) / n); if (open(i / n)) continue; L.seg(...p, p[0], p[1] + 0.92, p[2], 0.012); for (const [h, r] of [[0.92, 0.02], [0.46, 0.011]]) L.seg(p[0], p[1] + h, p[2], q[0], q[1] + h, q[2], r); } }
