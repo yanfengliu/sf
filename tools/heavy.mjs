@@ -1,5 +1,6 @@
 // The queue for heavy work. Several sessions share one graphics card and one memory; this lets their jobs run one after the other instead of on top of each other.
-//   node tools/heavy.mjs gpu   [--as role] -- <command>     anything that draws: captures, tests with a browser      one at a time
+//   node tools/heavy.mjs look  [--as role] -- <command>     anything that only takes pictures and measures no time     up to three side by side, while the graphics card has room
+//   node tools/heavy.mjs gpu   [--as role] -- <command>     anything that measures time or jumps, tests with a browser  one at a time, and nobody looks meanwhile
 //   node tools/heavy.mjs bake  [--as role] [--gb 12] -- <command>     anything that needs gigabytes of memory         as many as fit
 //   node tools/heavy.mjs alone [--as role] -- <command>     publishing: starts when nothing else runs, and nothing else starts meanwhile
 //   node tools/heavy.mjs list                               who runs and who waits
@@ -14,18 +15,21 @@ export function tickets() { const out = []; for (const f of fs.readdirSync(DIR))
 const ASK = "$o = Get-CimInstance Win32_OperatingSystem; $d = Get-CimInstance Win32_LogicalDisk -Filter \"DeviceID='$($env:SystemDrive)'\"; $p = (Get-CimInstance Win32_PageFileUsage | Measure-Object AllocatedBaseSize -Sum).Sum; \"$($o.FreeVirtualMemory * 1KB) $($o.TotalVisibleMemorySize * 1KB) $([int](Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile) $($d.FreeSpace) $($d.Size) $($p * 1MB)\"";
 export const room = (promised, memory, grows, disk, whole, file) => promised + (grows ? Math.max(0, Math.min(3 * memory, whole / 8, file + disk - 40 * 2 ** 30) - file) : 0);
 function free() { const real = os.freemem() / 2 ** 30; if (process.platform !== 'win32') return real; try { return Math.min(real, room(...execFileSync('powershell', ['-NoProfile', '-Command', ASK], { encoding: 'utf8', windowsHide: true }).trim().split(/\s+/).map(Number)) / 2 ** 30); } catch { return real; } }
-export function mayStart(me, all, left = free, now = Date.now()) {
+// Megabytes free on the graphics card. A page takes three to five thousand.
+function card() { try { return Math.min(...execFileSync('nvidia-smi', ['--query-gpu=memory.free', '--format=csv,noheader,nounits'], { encoding: 'utf8', windowsHide: true }).trim().split(/\s+/).map(Number)); } catch { return Infinity; } }
+export function mayStart(me, all, left = free, now = Date.now(), space = card) {
   const run = all.filter(t => t.running), first = all.filter(t => !t.running && (t.since < me.since || t.since === me.since && t.pid < me.pid));
   if (run.some(t => t.kind === 'alone') || first.some(t => t.kind === 'alone')) return false; // a publisher that waits lets nobody pass
   if (me.kind === 'alone') return !run.length;
   if (first.some(t => t.kind === me.kind && !(me.kind === 'bake' && me.gb < t.gb && now - t.since < 20 * 60000))) return false; // a small bake may pass a bigger one that waits for memory, for twenty minutes
-  if (me.kind === 'gpu') return !run.some(t => t.kind === 'gpu');
+  if (me.kind === 'gpu') return !run.some(t => t.kind === 'gpu' || t.kind === 'look') && !first.some(t => t.kind === 'look');
+  if (me.kind === 'look') { const n = run.filter(t => t.kind === 'look').length; return !run.some(t => t.kind === 'gpu') && !first.some(t => t.kind === 'gpu') && n < 3 && (!n || space() > 5500); }
   const used = run.filter(t => t.kind === 'bake').reduce((s, t) => s + t.gb, 0); return used === 0 ? left() > Math.min(me.gb, 8) + SPARE : used + me.gb <= ROOM && left() > me.gb + SPARE;
 }
 if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   const at = process.argv.indexOf('--'), opts = process.argv.slice(2, at < 0 ? undefined : at), kind = opts[0], cmd = at < 0 ? [] : process.argv.slice(at + 1), opt = n => { const i = opts.indexOf('--' + n); return i < 0 ? null : opts[i + 1]; }, since = Date.now(), min = ms => (ms / 60000).toFixed(1) + ' min';
   if (kind === 'list') { const all = tickets(); if (!all.length) console.log('nothing runs, nobody waits'); for (const t of all) console.log(`${t.running ? 'runs ' : 'waits'} ${t.kind.padEnd(5)} ${(t.as || '?').padEnd(20)} ${min(Date.now() - (t.running || t.since)).padStart(9)}  ${t.what}`); process.exit(); }
-  if (!['gpu', 'bake', 'alone'].includes(kind) || !cmd.length) { console.error('node tools/heavy.mjs gpu|bake|alone [--as role] [--gb n] -- <command>, or list'); process.exit(2); }
+  if (!['look', 'gpu', 'bake', 'alone'].includes(kind) || !cmd.length) { console.error('node tools/heavy.mjs look|gpu|bake|alone [--as role] [--gb n] -- <command>, or list'); process.exit(2); }
   // A job started from inside another one belongs to it and does not queue again.
   const inside = process.env.SF_HEAVY, me = { kind, as: opt('as') || process.env.SF_ROLE || '', gb: +(opt('gb') || 12), pid: process.pid, since, running: 0, what: cmd.join(' ').slice(0, 160) }, file = path.join(DIR, `${since}-${process.pid}.json`), write = () => { fs.writeFileSync(file + '.new', JSON.stringify(me)); for (let k = 0; ; k++) try { return fs.renameSync(file + '.new', file); } catch (e) { if (k > 20) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25); } } /* another session may be reading it */, leave = () => fs.rmSync(file, { force: true });
   if (!inside) { write(); process.on('exit', leave); let told = 0; for (;;) { const all = tickets(); if (mayStart(me, all)) { me.running = Date.now(); write(); const again = tickets().filter(t => t.pid !== me.pid); if (mayStart(me, again.filter(t => !t.running || t.running < me.running || t.running === me.running && t.pid < me.pid))) break; me.running = 0; write(); } if (Date.now() - told > 60000) { told = Date.now(); const r = all.find(t => t.running); console.error(`waiting${r ? ` for ${r.as || 'someone'}: ${r.what.slice(0, 90)}` : ' for memory'}`); } await new Promise(r => setTimeout(r, 700 + Math.random() * 600)); } }
