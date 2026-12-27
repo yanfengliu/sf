@@ -139,17 +139,27 @@ Photographs, Wikimedia Commons: 2017 SFMOMA from Yerba Buena Gardens, 19 April 2
 
 Street trees before the front: three slender ones that the rules took for redwoods are Brisbane box like their neighbours (`trees.js`).
 
-## Not built yet: the station entrances on Market Street
+## Ways down into the stations (`entrances/`, ids `station-embarcadero`, `-montgomery`, `-powell`, `-civic`, `-vanness`, `-church`, `-castro`, `-sixteenth`, `-twentyfourth`)
 
-**Where they are.** `load('rails').filter(r => r.kind === 'subway_entrance')` (`tools/data/index.mjs`, OpenStreetMap) gives 71 for the whole city, each with place, exit number and mostly a name. On Market Street, exit numbers A on the north side, B on the south side:
+33 ways down and four lifts, one entry for each station so that the page keeps few of them. Two kits: `kit.js` (sizes in `plan.js`) for the narrow flights in the sidewalk of Market Street, `plazas.js` (sizes in `plazas.plan.js`) for the wide ones at 16th and 24th Street Mission. `ground.js` cuts the holes: the ground falls a little below the steps, at the closed end a strip of sidewalk hangs free (`hang: 0.3`), and the passage below it is part of the model.
 
-- Van Ness (sheet J5): (10.9, 2934.5), (17.5, 2966.3), (22.5, 2914.2), (68.1, 2877.4), (73.9, 2909.8)
-- Civic Center (J5): A2 (446.0, 2498.2), B2 (461.3, 2514.2), A3 (507.1, 2405.7) in United Nations Plaza, (530.6, 2412.5), B3 (542.1, 2433.7), A4 (599.0, 2344.1), B4 (615.6, 2360.1)
-- Powell Street (K5, K4): B1 (1005.9, 1967.1), Hallidie Plaza A1 (stands), B2 (1079.5, 1892.9), (1134.9, 1847.4), A2 (1163.8, 1774.7), A3 (1169.2, 1734.6), (1170.7, 1769.7), B3 (1177.7, 1793.5), A4 (1237.0, 1700.8), B4 (1254.3, 1716.3)
-- Montgomery Street (K4, L4): A1 (1522.7, 1394.6), B1 (1536.6, 1430.8), A2 (1574.3, 1357.2), B2 (1634.2, 1333.7), A3 (1666.5, 1269.0), A4 (1667.0, 1210.1), B3 (1681.7, 1286.3) and two without a name
-- Embarcadero (L4): A3 (1914.5, 1018.5), B3 (1930.9, 1034.3), A2 (1988.7, 943.1), (2009.7, 922.9), B2 (2013.6, 951.0), A1 (2077.6, 854.4), B1 (2092.4, 871.4)
+**Measured** (raw laser points of 2023, public domain): axis, first step, width, end, parapet, slope (30 degrees), landings and floors of all 27 open flights, within a few centimetres; six of the ten glass roofs (6.2 m wide, 14.4 to 17.3 m long, top 5.05 m above the sidewalk towards the street, 4.7 m towards the houses); four lifts (2.45 m square, 4.15 m high); lanes, dividing walls and beds at 16th and 24th Street; the curb beside 28 entrances every 2 m.
 
-**What it takes.** One kit (stairs, moving stairs, parapet, rails, lamp, the newer glass roofs, a post with a plain word and no logo) with length, width and direction per entrance, measured in the raw laser points of 2023. Every entrance is a hole in the pavement: outlines in `ground.js` (as at Hallidie Plaza), a new bake of J5, K5, K4 and L4 by the lead, and the walking map of `life` has to keep people out of the holes and may let them come up the stairs. So agree with both before starting.
+**Seen in photographs**: Embarcadero has flat bronze bars on a round pale curb and a post between moving stair and steps; Montgomery and Powell slabs of dark granite, cream tiles laid as diamonds, a panel of bars on the left, the name on a white box on the right; Civic Center the same slabs with a round end, long grey tiles, two panels of bars, a dark granite floor; Van Ness dark slabs with a round end. The glass houses (since 2018): roof with a thin dark edge and a smooth pale underside on round steel columns, a steel block with the name on the side of the street. 16th Street: piers with blue caps, coloured sheets between them, a blue rail, two broad steps to sit on, grey chequered paving; 24th Street: ribbed concrete, white pickets that bend inwards, brown brick; in both, red-brown steps between thick sloping walls.
+
+**Guessed**: the flights under the four roofs that hide them (laid out like the open ones), the look of Church and Castro (no free photograph: built like Civic Center), the depth of the passages behind the closed end, the paving of three of the four plazas in the Mission, the pattern in the coloured sheets (the real ones are an artist's work: plain diamonds here), lamps and brightness at night.
+
+**Left out**: logos (the photographs show those of both companies on every sign), the white reliefs in the stairs of the Mission stations (artworks), glass itself (the renderer has no clear panes: only posts and rails stand), the north-east entrance of Van Ness (covered over since 2021), entrances inside buildings, exit A1 of Montgomery (a sunken court of eight sides, 4.1 m deep, now a plain hollow), exit A3 of Civic Center (belongs to United Nations Plaza), the main entrance of Castro (Harvey Milk Plaza).
+
+**The curb.** Beside 21 entrances the city's curb lines run 0.5 to 4 m too close to the houses: the sidewalk of Market Street widens where a stair comes up. `kerbs.js` holds the missing strips as finished rings for `tools/bake/ground/byhand.mjs`. Until they are in, those parapets stand in the roadway.
+
+**The sea** lies at 0.95 m, and the six stairs of Embarcadero go down to -1.4 m: they need a place in the cut of `src/world/freeways/hole.js`, or the bay stands in them.
+
+**Checked** by day at 11:30 and 14:12 and at night at 21:30, from the street and from above; near against far where they change (5 pixels a metre): mean difference 0.3 to 1 of 255 on Market Street, up to 3 at the round court.
+
+**For the film**: down the steps of 24th Street south-west from (94, 25.5, 5502) looking to (104, 21, 5492), the round court with its pickets; Montgomery A3 at night from (1669, 9.7, 1265) with the lit name; under the glass roof of Powell A2 along Market Street.
+
+**Sources**: 46 photographs from Wikimedia Commons (CC0, CC BY 2.0 to 4.0, CC BY-SA 2.0 to 4.0; authors and pages in `data/raw/photos/landmarks/entrances/credits.json`), for study only; laser points USGS 2023; places of the entrances: open map.
 
 ## Not built yet: the Palace Hotel
 
