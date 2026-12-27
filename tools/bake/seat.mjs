@@ -6,13 +6,13 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import { WORK } from '../data/lib.mjs'; import { OUT, rng } from '../build/geo.mjs';
 import { EXT, Segments, clamp, dist, inBox } from './lib.mjs';
 import { pack, unpack } from './pack.mjs'; import { hands } from '../lib/hand.mjs';
+import { factsOf } from './ground/read.mjs'; import { schoolParking } from './ground/bellevue.mjs';
 import { grow } from '../../src/world/ground/grow.js'; import { Lay } from '../../src/world/ground/lay.js'; import { CROSS, LINE, isCurb, PLACE, WAY, lines, turnOf } from '../../src/world/ground/facts.js';
 import { boxOf, sheetAt } from '../../src/world/sheets.js'; import { FINE, TURN } from '../../src/world/ground/yards.js'; import { KIND, SECTIONS, centre, sampler, unfold } from '../../src/world/town/record.js';
 
 const MODELS = ['hatch', 'sedan', 'boxy', 'liftback', 'crossover', 'suv', 'pickup', 'ev', 'van'], MIX = [13, 20, 5, 9, 24, 13, 5, 9, 2], LEN = [4.26, 4.86, 4.7, 4.46, 4.58, 5.02, 5.39, 4.16, 5.6], WID = [1.79, 1.83, 1.74, 1.745, 1.84, 1.97, 1.89, 1.765, 2.05], BASE = [2.63, 2.78, 2.72, 2.7, 2.66, 2.87, 3.235, 2.6, 3.45];
 const t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + ' s ', ...a), unit = (a, b) => { const l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
 const landOf = async () => { const [l] = await unpack(fs.readFileSync(path.join(OUT, 'land.bin'))); return sampler({ x0: l.x0, z0: l.z0, res: l.res, W: l.W, H: l.H, k: l.k, b: l.b, a: l.data.city.array }); };
-const factsOf = async s => Object.fromEntries(Object.entries((await unpack(fs.readFileSync(path.join(OUT, 'sheets', s, 'ground.bin'))))[0].data).map(([k, v]) => [k, v.array]));
 // How often a space of this kind is taken on a weekday morning; ordinary parking is judged by the neighbourhood.
 const TAKEN = { 'goods loading': 0.4, 'passenger loading': 0.25, 'truck loading': 0.4, loading: 0.3, 'disabled parking': 0.5, 'special permit': 0.7 };
 
@@ -95,7 +95,9 @@ async function seat({ sheet, hand, pieces, rule, stalls, trees, houses }, land) 
   };
   const modelOf = (max, work, van) => { const mix = MIX.map((v, i) => LEN[i] > max ? 0 : v * (i === 8 ? 1 + work * 5 + (van ? 40 : 0) : i === 6 ? 1 + work * 1.5 + (van ? 6 : 0) : 1)); let t = R() * mix.reduce((a, b) => a + b, 0); for (let i = 0; i < mix.length; i++) if (mix[i] && (t -= mix[i]) <= 0) return i; return 7; };
   // ---- the surveyed pieces of curb: metered ones have a painted space for every car, elsewhere people fit in as they can
-  pieces.sort((a, b) => b.paid - a.paid || b.n - a.n); let asked = 0; for (const p of pieces) {
+  pieces.sort((a, b) => b.paid - a.paid || b.n - a.n);
+  if (sheet === 'H11') pieces.push(...schoolParking());
+  let asked = 0; for (const p of pieces) {
     const P = p.line, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + dist(P[i - 1], P[i])); const L = cum.at(-1); if (L < 3.3) continue; const on = s => { let i = 1; while (i < P.length - 1 && cum[i] < s) i++; const l = cum[i] - cum[i - 1] || 1, t = (s - cum[i - 1]) / l; return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t]; };
     // A point of the piece, moved onto the curb as it is drawn; n points into the block.
     const curb = s => { const q = on(s), c = own.near(q[0], q[1], 3.4); if (!c.tag) return null; const d = unit(c.a, c.b), l = dist(c.a, c.b), t = clamp((q[0] - c.a[0]) * d[0] + (q[1] - c.a[1]) * d[1], 0, l); return { x: c.a[0] + d[0] * t, z: c.a[1] + d[1] * t, d, n: [-d[1], d[0]] }; };
