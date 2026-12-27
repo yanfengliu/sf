@@ -2,7 +2,7 @@
 import { clamp, face, side, spot } from './shape.js';
 
 // aTag of a face: what it is made of | how thick it is in decimetres (0: never fades) | a number | another. For signs the two numbers are the face (10 bits) and how it is lit (<< 2: 0 by cars, 1 from lamps below, 2 by itself).
-export const STUFF = { sign: 0, zinc: 1, sheet: 2, lens: 3, wood: 4, red: 5, dark: 6, nose: 7, board: 8, guard: 9, orange: 10, shell: 11, glass: 12, stone: 13, yellow: 14, white: 15, kerb: 16, mover: 17, amber: 18, inox: 19 };
+export const STUFF = { sign: 0, zinc: 1, sheet: 2, lens: 3, wood: 4, red: 5, dark: 6, nose: 7, board: 8, guard: 9, orange: 10, shell: 11, glass: 12, stone: 13, yellow: 14, white: 15, kerb: 16, mover: 17, amber: 18, inox: 19, boards: 20, shingle: 21, pane: 22 };
 // A box on the plan of a frame: u along, l across.
 export function brick(S, M, u0, u1, l0, l1, y0, y1, stuff, size, seed = 0, faces = 'fblrtu') {
   const V = (u, l, y) => { const [x, z] = spot(M, u, l); return [x, y, z]; }, F = (P, N, UV) => face(S, P, N, UV, stuff, size, seed, 0), h = y1 - y0;
