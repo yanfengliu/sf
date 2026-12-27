@@ -4,7 +4,8 @@ import { LIFTS, SLOPE, STATIONS, WALL, outline, place, round, street } from './p
 
 // The ways down into the stations of Market Street, one kit for all: steps, moving stairs, parapets, the passage under the sidewalk, the glass houses with their floating roofs, posts with the name, lifts. The holes are ground (ground.js), sizes come from plan.js.
 // Every part is drawn in the entrance's own axes: x = u down the stairs, z = v to the right hand of somebody walking down, y metres above the sea.
-const RAD = Math.PI / 180, RISE = 0.17, TREAD = RISE / SLOPE, FAR = 2.4; // FAR: how far the passage goes on behind the closed end
+export const FAR = 2.4;
+const RAD = Math.PI / 180, RISE = 0.17, TREAD = RISE / SLOPE; // FAR: how far the passage goes on behind the closed end
 const weather = [0.06, 0.1, 0.06, 0.02];
 plain('seSlab', 'stone', { joint: [1.22, 0, 0.008, 0.5], weather }); plain('seTile', 'stone', { joint: [0.13, 0.13, 0.012, 0.3], weather }); plain('seCourse', 'stone', { joint: [0.42, 0.105, 0.008, 0.35], weather }); plain('seWall', 'concrete', { joint: [1.22, 2.44, 0.014, 0.4], weather: [0.12, 0.26, 0.1, 0.06] }); plain('seComb', 'metal', { joint: [0.034, 0, 0.012, 0.5] });
 const GRANITE = 0x2c3036, STEEL = 0x9a9b99, DULL = 0x777873, BRONZE = 0x5b554b, POST = 0x857d70, BLOCK = 0x73706b, KERB = 0x9a948a, CREAM = 0xc9c3b2, WHITE = 0xd6d3c9, STONE = 0x8d897f, INK = 0x17191b;
@@ -14,30 +15,30 @@ const REST = { embarcadero: [2.12, 1.1], montgomery: [3.23, 2.9], powell: [3.23,
 const POSTS = { 'embarcadero A3': [-3.4, -1.75], 'montgomery B3': [-3.6, 1.8], 'powell B3': [-5.9, 1.8], 'civic A2': [12.4, 0] };
 
 // every tread: from, to, depth below the street at the first step
-function treads(e) { const L = REST[e.station], stop = e.end + FAR, out = []; let u = 0, d = 0, rest = !L; while (u < stop) { d += RISE; let w = TREAD; if (!rest && d > L[0] - 0.05) { w = L[1]; rest = true; } out.push([u, u + w, d]); u += w; } return out; }
+export function treads(e) { const L = e.rest ?? REST[e.station], stop = e.end + FAR, out = []; let u = 0, d = 0, rest = !L; while (u < stop) { d += RISE; let w = TREAD; if (!rest && d > L[0] - 0.05) { w = L[1]; rest = true; } if (e.floor && d > e.floor - 0.05) w = stop - u; out.push([u, u + w, d]); u += w; } return out; }
 const depth = (e, u) => u <= 0 ? 0 : (e.steps.find(s => u < s[1]) ?? e.steps.at(-1))[2];
 // An upright face at v, from u = a to b, between two heights at either end. It looks to +v (s > 0) or to -v. slant: tiles laid as diamonds.
-function side(G, s, v, a, b, a0, a1, b0, b1, slant = false) { if (s < 0) [a, b, a0, a1, b0, b1] = [b, a, b0, b1, a0, a1]; const t = slant ? (u, y) => [(u + y) * Math.SQRT1_2, (y - u) * Math.SQRT1_2] : (u, y) => [u, y]; G.quad8(a, a0, v, b, b0, v, b, b1, v, a, a1, v, ...t(a, a0), ...t(b, b0), ...t(b, b1), ...t(a, a1)); }
+export function side(G, s, v, a, b, a0, a1, b0, b1, slant = false) { if (s < 0) [a, b, a0, a1, b0, b1] = [b, a, b0, b1, a0, a1]; const t = slant ? (u, y) => [(u + y) * Math.SQRT1_2, (y - u) * Math.SQRT1_2] : (u, y) => [u, y]; G.quad8(a, a0, v, b, b0, v, b, b1, v, a, a1, v, ...t(a, a0), ...t(b, b0), ...t(b, b1), ...t(a, a1)); }
 // A band across v from a to b along the line Q of [u, y], its light running smoothly round the bends; outside is to the left of the way.
-function band(G, Q, a, b) { let p = -1; Q.forEach(([x, y], j) => { const A = Q[Math.max(0, j - 1)], B = Q[Math.min(Q.length - 1, j + 1)], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, nx = -(B[1] - A[1]) / l, ny = (B[0] - A[0]) / l, i = G.v(x, y, b, nx, ny, 0, j * 0.1, b), k = G.v(x, y, a, nx, ny, 0, j * 0.1, a); if (p >= 0) { G.t(p, i, k); G.t(p, k, p + 1); } p = i; }); }
+export function band(G, Q, a, b) { let p = -1; Q.forEach(([x, y], j) => { const A = Q[Math.max(0, j - 1)], B = Q[Math.min(Q.length - 1, j + 1)], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, nx = -(B[1] - A[1]) / l, ny = (B[0] - A[0]) / l, i = G.v(x, y, b, nx, ny, 0, j * 0.1, b), k = G.v(x, y, a, nx, ny, 0, j * 0.1, a); if (p >= 0) { G.t(p, i, k); G.t(p, k, p + 1); } p = i; }); }
 // A word that runs downwards, letters lying on their side. face: '-u' (seen by somebody arriving), '+v', '-v'. at: [u, v, y] of its upper end, in the middle of the letters.
 function word(ctx, G, text, [u, v, y], h, face, col, o = {}) {
   const T = ctx.geo(), W = { '-u': (x, a, z) => [-z, -x, a], '+v': (x, a, z) => [a, -x, z], '-v': (x, a, z) => [-a, -x, -z] }[face]; T.use(col, { sty: STY.smooth }); letters(T, text, 0, -h / 2, 0, h, { a: 0, t: 0.17, d: 0, ...o }); G.use(col, { sty: STY.smooth, rough: 0.6 });
   const b = G.n, q = (N, s) => (N << s >> 24) / 127; for (let i = 0; i < T.n; i++) { const p = W(T.P[i * 3], T.P[i * 3 + 1], T.P[i * 3 + 2]), N = T.N[i], n = W(q(N, 24), q(N, 16), q(N, 8)); G.v(u + p[0], y + p[1], v + p[2], ...n, 0, 0); } for (let i = 0; i < T.m; i += 3) G.t(b + T.I[i], b + T.I[i + 1], b + T.I[i + 2]);
 }
 
-function stairs({ G, F, L, near }, e, v0, v1) {
+export function stairs({ G, F, L, near }, e, v0, v1) {
   const y0 = street(e, 0, (v0 + v1) / 2), face = { sty: STY.concrete, rough: 0.85 };
-  if (near) for (const [a, b, d] of e.steps) { const y = y0 - d; G.use(STONE, { ...face, ao: a > e.end - 1 ? 0.3 : 0.85 }); G.quad(a, y, v1, b, y, v1, b, y, v0, a, y, v0, a, v1, b, v0); G.use(0x7d796f, { ...face, ao: a > e.end - 1 ? 0.3 : 0.75 }); G.quad(b, y - RISE - 0.01, v0, b, y - RISE - 0.01, v1, b, y, v1, b, y, v0); F.use(d < 0.2 ? 0xc9a52c : 0x35342f, { sty: STY.smooth, rough: 0.8 }); F.quad(b - 0.055, y + 0.004, v1 - 0.03, b - 0.005, y + 0.004, v1 - 0.03, b - 0.005, y + 0.004, v0 + 0.03, b - 0.055, y + 0.004, v0 + 0.03); }
-  else { G.use(0x837f75, { ...face, ao: 0.7 }); const r = REST[e.station], K = [[0, RISE * 0.6]]; if (r) { const a = r[0] / SLOPE; K.push([a, r[0]], [a + r[1], r[0]]); } K.push([e.end + FAR, e.steps.at(-1)[2]]); for (let i = 0; i + 1 < K.length; i++) { const [a, d] = K[i], [b, f] = K[i + 1]; if (b > a) G.quad(a, y0 - d, v1, b, y0 - f, v1, b, y0 - f, v0, a, y0 - d, v0); } }
+  if (near) for (const [a, b, d] of e.steps) { const y = y0 - d; G.use(e.tint?.[0] ?? STONE, { ...face, ao: a > e.end - 1 ? 0.3 : 0.85 }); G.quad(a, y, v1, b, y, v1, b, y, v0, a, y, v0, a, v1, b, v0); G.use(e.tint?.[1] ?? 0x7d796f, { ...face, ao: a > e.end - 1 ? 0.3 : 0.75 }); G.quad(b, y - RISE - 0.01, v0, b, y - RISE - 0.01, v1, b, y, v1, b, y, v0); F.use(d < 0.2 ? 0xc9a52c : 0x35342f, { sty: STY.smooth, rough: 0.8 }); F.quad(b - 0.055, y + 0.004, v1 - 0.03, b - 0.005, y + 0.004, v1 - 0.03, b - 0.005, y + 0.004, v0 + 0.03, b - 0.055, y + 0.004, v0 + 0.03); }
+  else { G.use(e.tint?.[1] ?? 0x837f75, { ...face, ao: 0.7 }); const r = e.rest ?? REST[e.station], K = [[0, RISE * 0.6]]; if (r) { const a = r[0] / SLOPE; K.push([a, r[0]], [a + r[1], r[0]]); } if (e.floor) K.push([e.steps.at(-1)[0], e.steps.at(-1)[2]]); K.push([e.end + FAR, e.steps.at(-1)[2]]); for (let i = 0; i + 1 < K.length; i++) { const [a, d] = K[i], [b, f] = K[i + 1]; if (b > a) G.quad(a, y0 - d, v1, b, y0 - f, v1, b, y0 - f, v0, a, y0 - d, v0); } }
   // handrails: at the wall and, between two walls, one down the middle
   if (!near) return; L.use(0x8f8f8b); const rail = v => { const P = [[-0.35, y0 + 0.92, v]]; let last = null; for (const [a, b, d] of e.steps) { if (b - a > 0.5 || !last) P.push([a, y0 - d + 0.92 + (last ? 0 : RISE), v]); if (b - a > 0.5) P.push([b, y0 - d + 0.92, v]); last = [b, y0 - d + 0.92, v]; } P.push(last); L.path(P, 0.022); return P; };
   rail(v1 - 0.09); if (!e.moving) { rail(v0 + 0.09); rail(0); for (const u of [-0.35, 0.05, 1.7, 3.4, 5.2, 7]) if (u < e.end) L.seg(u, y0 - depth(e, u), 0, u, y0 - depth(e, u) + 0.9, 0, 0.02); }
 }
 
 // One moving stair between two balustrades of steel with round ends and black handrails. v0 lies at the wall, v1 towards the steps.
-function mover({ G, F, L, near }, e, v0, v1) {
-  const start = e.station === 'montgomery' || e.station === 'powell' ? 1.65 : 2.0, stop = e.end + FAR, y0 = street(e, start, (v0 + v1) / 2), H = 0.95, r = 0.42, seg = near ? 10 : 3, c = [start - 0.95, y0 + H - r], fall = u => y0 - Math.max(0, u - start) * SLOPE, steel = { sty: STY.metal, rough: 0.34 };
+export function mover({ G, F, L, near }, e, v0, v1) {
+  const start = e.first ?? (e.station === 'montgomery' || e.station === 'powell' ? 1.65 : 2.0), stop = e.end + FAR, y0 = street(e, start, (v0 + v1) / 2), H = 0.95, r = 0.42, seg = near ? 10 : 3, c = [start - 0.95, y0 + H - r], fall = u => y0 - Math.max(0, u - start) * SLOPE, steel = { sty: STY.metal, rough: 0.34 };
   const nose = Array.from({ length: seg + 1 }, (_, i) => { const a = (270 - 180 * i / seg) * RAD; return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]; }), run = [[start - 0.1, y0 + H], ...(near ? [[start + 0.28, y0 + H - 0.07]] : []), [start + 0.6, fall(start + 0.6) + H], [stop, fall(stop) + H]], Q = [...nose, ...run], below = u => street(e, 0, v1) - Math.max(0, u) * SLOPE - 0.35;
   for (const [a, b, out] of [[v0, v0 + 0.26, false], [v1 - 0.3, v1, true]]) {
     G.use(STEEL, steel); band(G, Q, a, b);
@@ -70,9 +71,9 @@ function inside(T, e) {
   if (near && e.kind !== 'bars') { const u = (bent ? e.end - WALL - 0.02 : a) - 0.03, h = 0.09, x = width(NAME[e.station], h) / 2 + 0.12, y = lid + 0.2; F.use(INK, { sty: STY.smooth, rough: 0.5 }); F.box(u - 0.05, y, -x, u, y + 0.2, x, ''); flatWord(ctx, F, NAME[e.station], [u - 0.055, y + 0.055], h); }
   ctx.glow(at(e, e.end + 0.7, 0, lid - 0.5), { cd: 260, tone: 1, reach: 9 });
 }
-const at = (e, u, v, y) => { const [x, z] = place(e)(u, v); return [x, y, z]; };
+export const at = (e, u, v, y) => { const [x, z] = place(e)(u, v); return [x, y, z]; };
 // a word on a face that looks to -u, letters upright: [u, y] of its foot
-function flatWord(ctx, G, text, [u, y], h, col = 0xf1efe6) { const T = ctx.geo(); T.use(col, { sty: STY.smooth }); letters(T, text, 0, 0, 0, h, { t: 0.17, d: 0 }); G.use(col, { sty: STY.smooth, ex: 120 }); const b = G.n; for (let i = 0; i < T.n; i++) G.v(u, y + T.P[i * 3 + 1], T.P[i * 3], -1, 0, 0, 0, 0); for (let i = 0; i < T.m; i += 3) G.t(b + T.I[i], b + T.I[i + 1], b + T.I[i + 2]); }
+export function flatWord(ctx, G, text, [u, y], h, col = 0xf1efe6) { const T = ctx.geo(); T.use(col, { sty: STY.smooth }); letters(T, text, 0, 0, 0, h, { t: 0.17, d: 0 }); G.use(col, { sty: STY.smooth, ex: 120 }); const b = G.n; for (let i = 0; i < T.n; i++) G.v(u, y + T.P[i * 3 + 1], T.P[i * 3], -1, 0, 0, 0, 0); for (let i = 0; i < T.m; i += 3) G.t(b + T.I[i], b + T.I[i + 1], b + T.I[i + 2]); }
 
 // where a parapet of stone begins on the left (s < 0) and on the right: before it stands a panel of bars, at Montgomery and Powell on the right the sign with the name
 const begin = (e, s) => e.station === 'vanness' ? -e.front : e.kind === 'square' && s > 0 ? 0.3 - e.front : 1.9 - e.front;
