@@ -10,6 +10,7 @@ State of 27 December 2026. The expert's list and what was done about it is in [s
 - Many famous buildings still wear a front made by rule: Palace Hotel (its outline and first facts are in `regions/soma/notes.md`), Moscone Center and others (list in [landmarks.md](landmarks.md)).
 - United Nations Plaza has its brick, its beds, the skate floor and the fountain; the statue of Simón Bolívar and the pillars with the names of the member states are missing.
 - The turntables of the cable cars at Powell and Market, Beach and Hyde and Bay Street are built but do not turn, and the arch at Beach and Hyde is missing (its place is not known).
+- The relief on Lotta's Fountain is suggested (leaves, lions, three figures at work), not copied; its inscriptions are lines, not letters.
 - 24 fountains run. Their basins are as large as in the aerial picture, their walls and jets are made by rule; figures are missing (the mermaids of Ghirardelli Square, the tortoises on Nob Hill, the dandelions). About 25 more on the map are hidden under trees or roofs in the picture and are left out, Lotta's Fountain on Market Street among them.
 - The film over the whole city is not made; it comes when the city is done, with what the owner wants in it. The tool for it works ([film.md](film.md)), tried with placed people, fog, a running sun and 4K: no sound, only cuts and fades between shots, and every take meets other traffic.
 

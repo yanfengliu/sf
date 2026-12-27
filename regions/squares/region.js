@@ -2,5 +2,5 @@
 export default {
   name: 'Squares downtown',
   sheets: ['K4', 'K5', 'J3', 'J5'],
-  known: "St. Mary's Square, a garden on the roof of a garage between Chinatown and the bank towers; United Nations Plaza, brick from Hyde to Market Street",
+  known: "St. Mary's Square, a garden on the roof of a garage between Chinatown and the bank towers; United Nations Plaza, brick from Hyde to Market Street; Lotta's Fountain on its island at Kearny Street",
 };

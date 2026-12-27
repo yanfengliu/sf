@@ -23,5 +23,8 @@ export const BYHAND = [
   { why: 'its narrow sidewalk at the foot of the bank', as: 'walk', ring: [...essex, ...essex.map(([x, z]) => [x - 1.65, z + 1.65]).reverse()] },
   { why: 'bank between the end of Ord Street and Market Street', as: 'lot', ring: [[-1789, 4508], [-1773.5, 4502], [-1769.5, 4500.6], [-1769.5, 4511], [-1784, 4511.5]] },
   { why: 'sidewalk of Market Street above it', as: 'walk', ring: band([[-1791, 4506.1], [-1774, 4500.1], [-1767, 4497.6]], 3) },
+  // The island of Lotta's Fountain where Kearny, Geary and Market Street meet: the city's curb lines still have an older, smaller one. Outline from the laser scan of 2023.
+  { why: 'roadway around the island of Lotta\'s Fountain', as: 'road', hold: true, ring: [[1429.2, 1493.2], [1447.6, 1490.4], [1449.4, 1492.6], [1448.6, 1494.6], [1437.4, 1505.6], [1433.6, 1508.6], [1431, 1507], [1429.4, 1497]] },
+  { why: 'island of Lotta\'s Fountain', as: 'walk', ring: [[1430.95, 1496], [1431.15, 1495.25], [1431.75, 1494.65], [1433.25, 1494.25], [1437.5, 1493.6], [1442, 1492.9], [1446.5, 1492.12], [1447.1, 1492.3], [1447.42, 1492.8], [1447.35, 1493.4], [1446.75, 1494.12], [1444, 1496.75], [1441.5, 1499.25], [1438.9, 1501.9], [1436.7, 1504], [1436.1, 1504.9], [1435.5, 1505.45], [1434.25, 1506.5], [1433.7, 1506.8], [1433.15, 1506.75], [1432.6, 1506], [1432.1, 1503], [1431.5, 1499.25]] },
   ...KERBS,
 ];
