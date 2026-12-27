@@ -46,6 +46,7 @@ State of 27 December 2026. The expert's list and what was done about it is in [s
 
 - Ground under viaducts has the color of the deck above; small steps at some borders between sheets; bridges in streets have only their yellow line; falling water shows dotted edges when magnified; faint specks on the Academy's roof from the air.
 - Yerba Buena Island was one big building site when the city was surveyed: curbs, walks and lanes around Yerba Buena Road are a jumble of slabs with gaps. It needs the new roads drawn by hand. Along Terry A Francois Boulevard lies a wide strip of bare gravel.
+- In the first ten to fifteen seconds after opening the page the picture is sharp but not as even as later (about 40 pictures a second): the script still prepares movements and sends the rest of the city to the graphics card. A helper thread for the movements (`Distant.poses`) would take that off the page.
 - Whoever turns round in the first seconds after opening the page sees the city behind without its far houses, and the freeways about ten seconds later.
 - The solar field on the Sunset Reservoir lies flat, a hand's breadth above the roof; rows, blocks and walkways are by eye.
 - The terrace of the Grand Hyatt at Union Square is a flat roof with a fountain on it, not yet a plaza with steps, hedges and tables (wish to the downtown session).
