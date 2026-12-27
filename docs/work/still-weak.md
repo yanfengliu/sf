@@ -4,10 +4,10 @@ State of 26 December 2026. The expert's list and what was done about it is in [s
 
 ## Missing
 
-- South of the county line (Daly City, Brisbane) thousands of houses are missing. Some lots in the south of the city (sheet E11) are empty. Hunters Point, Treasure Island, the ground under I-80, the Potrero bus yard and the port are wide and bare; Angel Island is bare.
+- South of the county line (Daly City, Brisbane) stand 6,891 houses since 27 December; nobody lives in them yet, and their yards are plain. Some lots in the south of the city (sheet E11) are empty. Hunters Point, Treasure Island, the ground under I-80, the Potrero bus yard and the port are wide and bare; Angel Island is bare.
 - The two squares south of the city line (K12, L12) and the freight wharf (N7) have their ground since 26 December, but no lamps, poles or signs yet, and few bushes.
-- No station entrances of BART and Muni, no turntables at Beach and Bay Street, no trusses on two drawbridges, no poles at stops of companies other than Muni, no dogs, scooters or bicycles at racks in the streets, no kelp and driftwood.
-- Many famous buildings still wear a front made by rule: Main Library, Davies Symphony Hall, Palace Hotel, Moscone Center, the Balboa and the Alexandria Theatre and others (list in [landmarks.md](landmarks.md)).
+- No station entrances of BART and Muni, no trusses on two drawbridges, no poles at stops of companies other than Muni, no scooters or bicycles at racks in the streets, no kelp and driftwood.
+- Many famous buildings still wear a front made by rule: Palace Hotel, Moscone Center and others (list in [landmarks.md](landmarks.md)).
 - 19 fountains run, five more wait until the residents know of them (wish 785: Ghirardelli Square, Tortoises, Botanical Garden and two others). Their basins are as large as in the aerial picture, their walls and jets are made by rule; figures are missing (the mermaids of Ghirardelli Square, the tortoises on Nob Hill, the dandelions). About 25 more on the map are hidden under trees or roofs in the picture and are left out, Lotta's Fountain on Market Street among them.
 - The film over the whole city is not made; it comes when the city is done, with what the owner wants in it. The tool for it works ([film.md](film.md)), tried with placed people, fog, a running sun and 4K: no sound, only cuts and fades between shots, and every take meets other traffic.
 
@@ -54,9 +54,10 @@ State of 26 December 2026. The expert's list and what was done about it is in [s
 - The 57 kinds of houses in full night, reflections at night, most tunnels and most of the 70 street bridges close up, the first seconds after "Go inside" in the buildings added last.
 - The residents' days have not been laid beside films or photographs of real corners.
 
-## Play and sport, 26 December
+## Play and sport, 27 December
 
-- Baseball, volleyball, skateparks, places for exercise, bowling greens and dog areas have no fitting activity yet; 33 play areas have no equipment ([play.md](play.md)).
+- Softball, volleyball, bowls, skateboards, roller skates and exercise have their movements, drawn by rule and measured on several bodies; only three were laid beside photographs, none beside film. Golf, fishing, kites, model boats and chess tables wait for the next run of life; 33 play areas have no equipment ([play.md](play.md)).
+- Dogs: twelve breeds by eye, not laid beside photographs; their heads and tails on slopes were not judged. Two people of one household can be out with two different dogs.
 - Players come in everyday clothes, and on a weekday morning there are few of them.
 - Visitors on their way elsewhere may walk through a swing set.
 

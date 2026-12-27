@@ -2,7 +2,7 @@
 // whoever comes to such a place gets a programme of what is done there, made up as it goes.
 //   spots(list, balls)      list: [kind, x, z, turn, length, width, y, name, kit] … from play.json; kit: [[part, x, y, z, dir, size]] what stands there (kits.js, fittings)
 import { roll } from '../../life/rand.js'; import { M } from '../life/styles.js'; import { Programme } from './programme.js'; import { BALL, Game, HIT, LONG, Man, SIZE } from './courts.js'; import { BAR } from './kits.js'; import { HELD, HITS, SECONDS } from '../assets/folk/act/meet.js';
-const { sin, cos, atan2, min, max, abs, PI, floor, sqrt, hypot: hyp } = Math, TAU = 2 * PI, G = 9.81, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { a %= TAU; return a > PI ? a - TAU : a < -PI ? a + TAU : a; };
+const { sin, cos, atan2, min, max, abs, PI, floor, ceil, sqrt, hypot: hyp } = Math, TAU = 2 * PI, G = 9.81, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { a %= TAU; return a > PI ? a - TAU : a < -PI ? a + TAU : a; };
 // How long a movement takes, when and where the ball is met in it, [share, left, up, ahead] of somebody 1.75 m tall, and its way while it is in the hand: ../assets/folk/act/meet.js.
 export const TAKES = { ...SECONDS, ollie: 1.35, boardpush: 2.4 }, MEET = HITS, HIP = [0.30, 0.97, 0.03]; // HIP: a volleyball carried under the left arm
 
@@ -18,12 +18,30 @@ class Place {
 
 // ---- skateparks: a push or two, a long roll in curves over the concrete, a jump where there is room, a rest at the edge. Nobody rolls where somebody else is going to be, or through a ledge
 export class Skatepark extends Place {
-  constructor(s, id) { super(s, id); this.closed = 0.2; this.room = 12; this.most = clamp(floor(s[4] * s[5] / 120), 2, 6); this.blocks = this.kit.flatMap(([part, x, , z, dir]) => [-1, 0, 1].map(i => [x + cos(dir) * i * 1.3, z - sin(dir) * i * 1.3, part === 'rail' ? 0.75 : 0.95])); }
-  man(id, t, q) { this.men = this.men.filter(m => m.until > t - 60); const m = new Skater(this, id, t, q); this.men.push(m); return m; }
+  constructor(s, id) { super(s, id); this.closed = 0.2; this.room = 12; this.most = clamp(floor(s[4] * s[5] / 120), 2, 6); this.boards = clamp(floor(s[4] * s[5] / 50), 3, 10); /* so many skate, whoever else comes looks on */ this.rims = new Map(); this.blocks = this.kit.flatMap(([part, x, , z, dir]) => [-1, 0, 1].map(i => [x + cos(dir) * i * 1.3, z - sin(dir) * i * 1.3, part === 'rail' ? 0.75 : 0.95])); }
+  man(id, t, q) { this.men = this.men.filter(m => m.until > t - 60); const m = this.men.filter(o => o instanceof Skater && o.until > t).length < this.boards ? new Skater(this, id, t, q) : new Onlooker(this, id, t, q); this.men.push(m); return m; }
+  clear() { super.clear(); this.rims.clear(); }
+  // A free spot outside the edge, in one of the small groups that stand round the park: [x, z, until, middle of the group]. keen: how much nearness counts
+  rim(id, x, z, t, keen = 0.05) {
+    for (const [i, q] of this.rims) if (i === id || q[2] < t) this.rims.delete(i);
+    if (!this.knots) { this.knots = []; const L = this.L / 2, W = this.W / 2, P = 4 * (L + W), n = max(4, floor(P / 3.6)); for (let i = 0; i < n; i++) { const d = w => roll(13, 'knot', this.id, i * 7 + w); let s = (i + 0.35 * d(0)) / n * P, u, v; const out = 1.5 + 1.7 * d(1) * d(1); if (s < 2 * L) [u, v] = [s - L, -W - out]; else if ((s -= 2 * L) < 2 * W) [u, v] = [L + out, s - W]; else if ((s -= 2 * W) < 2 * L) [u, v] = [L - s, W + out]; else [u, v] = [-L - out, W - (s - 2 * L)]; const [X, Z] = this.w(u, v), many = 1 + floor(3.4 * d(2)), a = TAU * d(3); this.knots.push(Array.from({ length: many }, (_, k) => { const r = many < 2 ? 0 : 0.42 + 0.13 * many + 0.12 * roll(13, 'seat', this.id * 97 + i, k), b = a + (k + 0.25 * roll(13, 'bend', this.id * 97 + i, k)) / max(2, many) * TAU; return [X + sin(b) * r, Z + cos(b) * r, X, Z]; })); } }
+    let best = null, low = Infinity; for (const [i, k] of this.knots.entries()) { const on = k.map(s => [...this.rims.values()].some(q => q[0] === s[0] && q[1] === s[1])), n = on.filter(Boolean).length; if (n === k.length) continue; const c = hyp(k[0][2] - x, k[0][3] - z) * keen + 1.2 * roll(13, 'with', id, i) - (n ? 0.5 : 0); if (c < low) { low = c; best = k[on.indexOf(false)]; } }
+    const [X, Z, a, b] = best ?? [x, z, x, z], q = [X, Z, t + 90, a, b]; this.rims.set(id, q); return q;
+  }
+  pair(q) { for (const o of this.rims.values()) if (o !== q && o[3] === q[3] && o[4] === q[4]) return true; return false; } // is there anybody to talk to?
   // Where the others are at a moment, as far as they have planned.
   note(id, t, x, z) { const k = floor(t * 4); let l = this.plans.get(k); if (!l) { this.plans.set(k, l = []); if (this.plans.size > 400) for (const q of this.plans.keys()) if (q < k - 160) this.plans.delete(q); } l.push([id, x, z]); }
   busy(id, t, x, z) { let b = 0; for (const [i, X, Z] of this.plans.get(floor(t * 4)) ?? []) if (i !== id) { const d = hyp(X - x, Z - z); if (d < 1.9) b += 1.9 - d; } return b; }
   rolling(t) { return this.men.filter(m => m.rolls > t).length; }
+}
+// Whoever comes when all boards are taken: stands at the edge, looks on, talks.
+class Onlooker extends Programme {
+  constructor(g, id, t, q) { super(g, id, t, q.at[0], q.at[1], q.dir ?? 0, q.fresh ? 12 : 0); this.until = q.until; this.n = floor(roll(13, 'at', id) * 50); const p = this.spot = g.rim(id, q.at[0], q.at[1], t); if (q.fresh) [this.x, this.z] = p; else this.way = p; }
+  next() {
+    const g = this.g, D = w => this.dice(w), left = this.until - this.t; if (this.way) { const [x, z] = this.way; this.way = null; this.goes(x, z, 1.2, M.walk); return; } if (left < 5) return this.add(M.look, max(0.6, left + 0.4));
+    const s = this.spot; s[2] = max(s[2], this.t + 90); g.rims.set(this.id, s); const u = D('does'), talks = u > 0.5 && g.pair(s), [u0, v0] = g.uv(this.x, this.z), [X, Z] = talks ? [s[3], s[4]] : g.w(clamp(u0, 3 - g.L / 2, g.L / 2 - 3), clamp(v0, 3 - g.W / 2, g.W / 2 - 3) * 0.3);
+    this.add(talks ? (u < 0.74 ? M.chat : M.listen) : u < 0.62 ? M.look : u < 0.88 ? M.idle : M.phone, min(left, 8 + 22 * D('for')), this.x, this.z, this.toward(X, Z) + (D('turned') - 0.5) * (talks ? 0.3 : 0.9));
+  }
 }
 const RIM = 0.9, PUSHED = 8 /* metres of one boardpush (street.js, ROLL) */;
 class Skater extends Programme {
@@ -34,9 +52,10 @@ class Skater extends Programme {
   ride(move, sec, far) { const n = max(1, Math.round(sec / 0.25)), x = this.x, z = this.z, X = x + sin(this.dir) * far, Z = z + cos(this.dir) * far; for (let i = 0; i < n; i++) this.g.note(this.id, this.t + sec * i / n, x + (X - x) * i / n, z + (Z - z) * i / n); this.add(move, sec, X, Z, this.dir); }
   next() {
     const g = this.g, D = w => this.dice(w), left = this.until - this.t; if (left < 5) return this.add(this.on ? M.board : M.look, max(0.6, left + 0.4));
-    if (this.v < 0.7) { // standing: on the board at the edge, looking on, until there is room
-      const [u, v] = g.uv(this.x, this.z), out = abs(u) > g.L / 2 - 0.3 || abs(v) > g.W / 2 - 0.3; if (out) { const [x, z] = g.w(clamp(u, 1.2 - g.L / 2, g.L / 2 - 1.2), clamp(v, 1.2 - g.W / 2, g.W / 2 - 1.2)); this.goes(x, z, 1.3, M.walk); }
-      if (g.rolling(this.t) >= g.most || !this.fled && D('rest') < 0.75) { this.fled = true; const long = 3 + 11 * D('long'), to = this.toward(g.x, g.z); g.note(this.id, this.t, this.x, this.z); for (let s = 0; s < long; s += 0.25) g.note(this.id, this.t + s, this.x, this.z); this.on = true; return this.add(M.board, long, this.x, this.z, to + (D('turned') - 0.5) * 1.2); }
+    if (this.v < 0.7) { // standing: aside with the board in the hand, looking on, until there is room
+      const [u, v] = g.uv(this.x, this.z), out = abs(u) > g.L / 2 - 0.3 || abs(v) > g.W / 2 - 0.3, walks = (x, z) => { const t0 = this.t, a = this.x, b = this.z; this.goes(x, z, 1.3, M.walk); for (let s = t0; s < this.t; s += 0.25) { const f = (s - t0) / (this.t - t0); g.note(this.id, s, a + (x - a) * f, b + (z - b) * f); } };
+      if (g.rolling(this.t) >= g.most || !this.fled && D('rest') < 0.75) { this.fled = true; const long = 3 + 11 * D('long'); if (!out && long > 5) walks(...g.rim(this.id, this.x, this.z, this.t, 0.3).slice(0, 2)); const to = this.toward(g.x, g.z); g.note(this.id, this.t, this.x, this.z); for (let s = 0; s < long; s += 0.25) g.note(this.id, this.t + s, this.x, this.z); this.on = false; return this.add(D('talks') < 0.3 ? M.chat : M.look, long, this.x, this.z, to + (D('turned') - 0.5) * 1.2); }
+      if (out) walks(...g.w(clamp(u, 1.2 - g.L / 2, g.L / 2 - 1.2), clamp(v, 1.2 - g.W / 2, g.W / 2 - 1.2)));
       let best = null, low = Infinity; for (let i = 0; i < 16; i++) { this.dir = i / 16 * TAU; const b = this.clear(PUSHED * this.k + 2) + 0.3 * roll(13, 'to', this.id * 31 + this.n, i) + 0.02 * abs(wrap(this.dir - this.toward(g.x, g.z))); if (b < low) { low = b; best = this.dir; } } this.dir = best; if (low > 1.2) { this.fled = false; return this.add(M.board, 1.5); } this.fled = false; this.rolls = this.t + 3; const go = 2.7 + 1.1 * this.nerve; this.ride(M.boardpush, PUSHED * this.k / go, PUSHED * this.k); this.v = go; return;
     }
     this.rolls = this.t + 2; const ahead = this.v * TAKES.ollie + 1.6; if (this.v > 2.2 && D('jumps') < 0.05 + 0.22 * this.nerve && this.jumped !== this.n - 1 && this.clear(ahead) < 0.05) { this.jumped = this.n; this.ride(M.ollie, TAKES.ollie, this.v * TAKES.ollie); this.v *= 0.94; return; }
