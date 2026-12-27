@@ -108,7 +108,7 @@ Drawn at rest: x to the right as seen from the drive, z towards the drive, 0 on 
 ## Next, in this order
 
 1. Sutro Baths' ruins with the slope, the paths and the lookout; the scan of the place is there (`at_-8270_2490`).
-2. Alexandria Theatre (-5090, 2316), Clement Street.
+2. Clement Street.
 
 ## Balboa Theatre (3630 Balboa Street)
 
@@ -123,3 +123,19 @@ Drawn at rest: x to the right as seen from the drive, z towards the drive, 0 on 
 **Weak.** The real letters light up one after the other, B-A-L-B-O-A, by a mechanical switch; here they simply glow, the kit has no blinking light.
 
 **For the film.** Balboa Street and 37th Avenue, from the south-east on the opposite sidewalk (-6868, 2907), 20:30 to 23:00: the whole tower stands in the red of its sign, white light falls out of the entrance on the people who come for the late show.
+
+## Alexandria Theatre (5400 Geary Boulevard)
+
+`alexandria-theatre.js` (hall, front, long side, round corner), `alexandria-signs.js` (marquee, entrance, bars); letters from `signs.js`. Replaces house 25177 of the rules; the newer flats north of it stay.
+
+**Which state.** That of the laser scan of 2023, which is today's as far as papers tell: closed on 16 February 2004, empty since, tower and tall sign taken down in January 2023 after a storm, marquee still hanging without light, shops shut. Permits for a new house on the site were being examined in March 2026; no report says that anything was torn down. So it stands dark and peeling a mile and a quarter from the glowing Balboa, by the same architects.
+
+**Sources.** Scan for outline, roofs, dome, gates, pilasters, drum and marquee. Measured drawings of the existing building of January 2011 in the papers of the city's Historic Preservation Commission: right in plan, 3 to 4 % too tall. One photograph whose standpoint was computed from scan points (error 5 to 30 cm in the wall): "Alexandria", 30 January 2019, Wikimedia Commons 76222981, CC BY-SA 3.0.
+
+**Measured.** Hall 25 by 56 m, parapet 14.9 m over the sidewalk, flat dome 63.2 m over the sea. Gates: slab 9.3 m long at 58.7 to 59.35, roll at 57.4. Drum: wall radius 5.45, slab 6.53, six columns every 17.2 degrees, capitals 56.1 to 56.9. Marquee: circle of 10.8 m radius, 10.2 m long front, 48.85 to 51.14, crest to 51.81.
+
+**Guesses.** North and west walls (plain), what closes the four shops, doors on 18th Avenue, everything behind the bars, colours in even light, the one bare bulb at the entrance (invented: without it nothing at all would burn there).
+
+**Weak.** Cables, wires and small boxes on the walls are missing; netting under the marquee is not shown; carved leaves are lines, not relief.
+
+**For the film.** Geary Boulevard and 18th Avenue from the south-east corner (-5060, 2368) at dusk: the last light on the round corner, below it one bulb behind the bars; then cut to the Balboa, whose tower has just turned red.

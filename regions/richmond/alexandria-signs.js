@@ -1,9 +1,9 @@
-import { STY, plain, mould, ribbon, arc } from '../../src/world/assets/landmarks/kit.js';
+import { STY, plain, mould, shift, ribbon, arc } from '../../src/world/assets/landmarks/kit.js';
 import { rnd } from './kit.js';
 import { aim, paint, flat, fan, block } from './signs.js';
 
 // The dead signs of the Alexandria Theatre: the marquee of 1942 over the corner of Geary Boulevard and 18th Avenue, its boards empty and holed, the N of the name fallen; under it the entrance behind bars.
-const RED = 0x82402f, DARK = 0x43201a, YELLOW = 0xc29a5e, BOARD = 0xb3b2b2, RAIL = 0xa8a49b, CREAM = 0xc9c0aa, IRON = 0x2b2724, LOW = 48.85, RAD = Math.PI / 180;
+const RED = 0x8f4b2b, DARK = 0x4c2815, YELLOW = 0xc79c58, BOARD = 0xb5b2ac, RAIL = 0xa8a49b, CREAM = 0xc9c0aa, IRON = 0x2b2724, LOW = 48.85, RAD = Math.PI / 180;
 plain('alSoot', 'concrete', { weather: [0.1, 0.12, 0.06, 0] });
 // The long front is part of a circle; s runs along it in metres from its middle. The two ends run back to the walls in flat curves (corners from the laser scan).
 const CX = 5.96, CZ = 24.57, R = 10.8, A0 = 44.2 * RAD, HALF = 5.12, on = (s, r = R) => [CX + r * Math.sin(A0 + s / R), CZ + r * Math.cos(A0 + s / R)];
@@ -37,9 +37,10 @@ export function marquee(T) {
   // the boards: sheets of metal, rails for the letters, streaks, three holes
   paint(D, 0x77757a, { rough: 0.6 }); for (let i = -6; i <= 6; i++) { set(T, i * 0.69, R - 0.06); D.box(-0.01, 49.46, 0, 0.01, 50.72, 0.012, 'k'); }
   aim(T); for (let i = 1; i < 6; i++) { paint(D, 0x8f8d8c, { rough: 0.5 }); mould(D, row(-4.45, 4.45, 36, R - 0.06), [[0, 49.46 + i * 0.21], [0.016, 49.465 + i * 0.21], [0.016, 49.478 + i * 0.21], [0, 49.483 + i * 0.21]], { soft: 24 }); }
+  for (const P of [SOUTH, EAST]) { const B = shift(P, -0.06); paint(D, 0x8f8d8c, { rough: 0.5 }); for (let i = 1; i < 6; i++) mould(D, B, [[0, 49.46 + i * 0.21], [0.014, 49.465 + i * 0.21], [0.014, 49.478 + i * 0.21], [0, 49.483 + i * 0.21]]); paint(D, 0x77757a, { rough: 0.6 }); for (let i = 1; i + 1 < B.length; i++) { const [x, z] = B[i], q = B[i + 1]; aim(T, x, 0, z, Math.atan2(-(q[1] - z), q[0] - x)); D.box(-0.01, 49.46, 0, 0.01, 50.72, 0.014, 'k'); } aim(T); }
   for (let i = 0; i < 44; i++) { const s = -4.4 + 8.8 * rnd(i, 1, 3), y = 49.6 + 1.05 * rnd(i, 2, 3), l = 0.12 + 0.35 * rnd(i, 4, 3), w = 0.012 + 0.03 * rnd(i, 5, 3); set(T, s, R - 0.06); paint(D, i % 3 ? 0xc9c8c6 : 0x94908a, { rough: 0.6 }); D.quad(-w * 0.4, Math.max(49.47, y - l), 0.005, w * 0.4, Math.max(49.47, y - l), 0.005, w, y, 0.005, -w, y, 0.005); }
   paint(D, 0x141210, { rough: 0.9 }); for (const [s, y, k] of [[-3.75, 49.62, 0.12], [-1.55, 49.85, 0.13], [1.3, 49.72, 0.17]]) { set(T, s, R - 0.06); fan(D, Array.from({ length: 7 }, (_, j) => { const a = j / 7 * Math.PI * 2, r = k * (0.6 + 0.4 * rnd(j, Math.round(s * 9) + 60)); return [Math.cos(a) * r, y + Math.sin(a) * r * 1.2]; }), 0.018); }
-  for (let i = 0; i < 40; i++) { set(T, -4.9 + 9.8 * rnd(i, 1, 8), R); const top = i % 2, y = top ? 51.12 : 49.42, l = 0.08 + 0.2 * rnd(i, 2, 8), w = 0.02 + 0.06 * rnd(i, 3, 8); paint(D, i % 3 ? 0x5e2c21 : 0x9a5f48, { rough: 0.7 }); D.quad(-w * 0.5, y - l, 0.017, w * 0.5, y - l, 0.017, w, y, 0.017, -w, y, 0.017); }
+  for (let i = 0; i < 40; i++) { set(T, -4.9 + 9.8 * rnd(i, 1, 8), R); const top = i % 2, y = top ? 51.12 : 49.42, l = 0.08 + 0.2 * rnd(i, 2, 8), w = 0.02 + 0.06 * rnd(i, 3, 8); paint(D, i % 3 ? 0x7a3f26 : 0xa06a48, { rough: 0.7 }); D.quad(-w * 0.5, y - l, 0.017, w * 0.5, y - l, 0.017, w, y, 0.017, -w, y, 0.017); }
   // the plaster of the underside is gone: joists
   aim(T); paint(D, 0x5d4c3c, { rough: 0.9 }); for (let i = -9; i <= 9; i++) { const [x, z] = on(i * 0.54, R - 0.12), [u, v] = on(i * 0.3, 7.4); D.beam(u, LOW - 0.04, v, x, LOW - 0.04, z, 0.07, 0.1); }
   W.use(0x6e5b4b, 0.8); for (const s of [-4.7, -2.6, 2.6, 4.7]) { const [x, z] = on(s, R - 0.3), [u, v] = on(s * 0.62, 5.75); W.seg(x, 51.14, z, u, 53.1, v, 0.013); }

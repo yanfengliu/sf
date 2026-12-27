@@ -8,12 +8,12 @@ import { marquee, entrance } from './alexandria-signs.js';
 // Shown as the laser saw it in 2023: empty since 2004, boarded up, the paint peeling, no letter lit, the tower and the tall sign taken down in January of that year.
 // Drawn at rest: x runs east, z south towards Geary Boulevard, y metres above the sea. Sizes from the scan, from measured drawings of 2011 and from a photograph whose standpoint was computed from both.
 const PLACE = frame(-5093, 2318, 3.6 * Math.PI / 180), HALF = Math.PI / 2;
-const CREAM = 0xd5c496, SHADE = 0xc3b285, LOWER = 0xddcfa8, STAIN = 0xb6a271, BARE = 0x98917f, RUST = 0x8f5a33, ROOF = 0xa39f95, TOP = 60.88;
-plain('alPlaster', 'concrete', { weather: [0.11, 0.15, 0.1, 0] });
+const CREAM = 0xdccc9c, SHADE = 0xcab98b, LOWER = 0xe2d6b0, STAIN = 0xb9a573, BARE = 0xbdb59d, RUST = 0x8d5e3c, ROOF = 0xa39f95, TOP = 60.88;
+plain('alPlaster', 'concrete', { weather: [0.07, 0.11, 0.06, 0] });
 plain('alRoof', 'concrete', { joint: [2.2, 0, 0.02, 0.08], weather: [0.16, 0.06, 0.16, 0] });
 plain('alShutter', 'smooth', { joint: [0, 0.11, 0.022, 0.4], weather: [0.1, 0.12, 0.05, 0] });
 plain('alBoards', 'smooth', { joint: [1.22, 2.44, 0.014, 0.5], weather: [0.14, 0.16, 0.04, 0] });
-win('alBlocks', { cell: [0.94, 1.41], open: [0.03, 0.03, 0.97, 0.97], depth: 0.03, bar: [0.022, 0.022], panes: [5, 7], glass: '#7c857f', frame: '#5b564b', blinds: 0, lit: 0, tilt: 0.06, rough: 0.3, kind: 'metal', weather: [0.06, 0.08, 0, 0] });
+win('alBlocks', { cell: [0.94, 1.41], open: [0.03, 0.03, 0.97, 0.97], depth: 0.03, bar: [0.022, 0.022], panes: [5, 7], glass: '#8a8878', frame: '#5b564b', blinds: 0, lit: 0, tilt: 0.06, rough: 0.8, kind: 'metal', weather: [0.06, 0.08, 0, 0] });
 win('alShop', { cell: [1.24, 2.5], open: [0.05, 0.2, 0.95, 0.97], depth: 0.05, bar: [0, 0], panes: [1, 1], glass: '#1a1714', frame: '#4c3222', blinds: 0, lit: 0, tilt: 0.02, rough: 0.4, kind: 'metal', weather: [0.05, 0.06, 0, 0] });
 const plaster = (G, c = CREAM, seed = 1) => G.use(c, { sty: STY.alPlaster, rough: 0.92, seed });
 
@@ -52,21 +52,21 @@ function blind(T, x, y, z, w = 0.55, h = 1) {
   plaster(D); ribbon(D, [[x - w / 2, y], [x + w / 2, y], [x + w / 2, y + h], [x - w / 2, y + h]], 0.07, z + 0.045, 0.045, { closed: true });
 }
 // Where the paint came off, and where rust ran down: only near by.
-const patch = (D, x, y, z, s, i, c = BARE) => { plaster(D, c, 30 + i); fan(D, Array.from({ length: 9 }, (_, j) => { const a = j / 9 * Math.PI * 2, r = s * (0.55 + 0.45 * rnd(i, j, 5)); return [x + Math.cos(a) * r * 1.25, y + Math.sin(a) * r * 0.8]; }), z); };
-const TINT = [0xb08a55, 0x9d6d3f, RUST, 0xbca06b];
-const streak = (D, x, y, z, i, long = 0.6) => { const w = 0.015 + 0.05 * rnd(i, 1), l = long * (0.35 + 0.65 * rnd(i, 2)); plaster(D, TINT[Math.floor(rnd(i, 3) * 4)], 40 + i); D.quad(x - w * 0.4, y - l, z, x + w * 0.4, y - l, z, x + w, y, z, x - w, y, z); };
+const patch = (D, x, y, z, s, i, c = BARE) => { plaster(D, c, 30 + i); fan(D, Array.from({ length: 9 }, (_, j) => { const a = j / 9 * Math.PI * 2, r = s * (0.35 + 0.65 * rnd(i, j, 5)); return [x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 1.15]; }), z); };
+const TINT = [0xc2a26c, 0xb5905a, 0xa57d4e, 0xc9ad78];
+const streak = (D, x, y, z, i, long = 0.6) => { const w = 0.008 + 0.022 * rnd(i, 1), l = long * (0.45 + 0.55 * rnd(i, 2)); plaster(D, TINT[Math.floor(rnd(i, 3) * 4)], 40 + i); D.quad(x - w * 0.6, y - l, z, x + w * 0.6, y - l, z, x + w, y, z, x - w, y, z); };
 
 // ---- the front on Geary Boulevard ----
 const COL = [-7, -2.95, 1.1], MID = [-9.05, -4.97, -0.92, 3.1];
 function front(T) {
   const { G, D, near } = T, Z = 31.42, shops = [[-9.8, 3.9], [-5.83, 3.75], [-1.33, 3.85], [2.8, 3.7]];
   plaster(G, LOWER, 8); pierce(G, -12.42, 5.9, 44.6, 50, Z, shops.map(([x, w], i) => ({
-    x, w, sill: 45.5, spring: 48.45, depth: 0.3, back: (g, o, z) => {
+    x, w, sill: 45.5, spring: 48.45, depth: 0.21, back: (g, o, z) => {
       const l = x - w / 2, r = x + w / 2, q = (y0, y1, ...uv) => g.quad(l, y0, z, r, y0, z, r, y1, z, l, y1, z, ...uv);
       if (i === 0) { g.use(0x4c3222, { sty: STY.alShop, rough: 0.35, seed: 21 }); q(45.7, 48.45, 0, 0, 3, 1); paint(g, 0x4c3222, { rough: 0.6 }); q(45.5, 45.7); } else { g.use([0, 0x8f8a7d, 0x9a8460, 0x747b79][i], { sty: i === 2 ? STY.alBoards : STY.alShutter, rough: 0.7, seed: 20 + i }); q(45.5, 48.45, 0, 0, w, 2.95); }
     },
   })));
-  plaster(G); pierce(G, -12.42, 5.9, 50, 54.2, Z, MID.flatMap((m, i) => [-0.68, 0.68].map(o => ({ x: m + o, w: 0.94, sill: 51.24, spring: 52.65, depth: 0.09, back: (g, h, z) => { g.use(0x5b564b, { sty: STY.alBlocks, rough: 0.35, seed: 50 + i * 2 + (o > 0) }); g.quad(h.x - 0.47, 51.24, z, h.x + 0.47, 51.24, z, h.x + 0.47, 52.65, z, h.x - 0.47, 52.65, z, 0, 0, 1, 1); } }))));
+  plaster(G); pierce(G, -12.42, 5.9, 50, 54.2, Z, MID.flatMap((m, i) => [-0.68, 0.68].map(o => ({ x: m + o, w: 0.94, sill: 51.24, spring: 52.65, depth: 0.09, back: (g, h, z) => { g.use(0x5b564b, { sty: STY.alBlocks, rough: 0.8, seed: 50 + i * 2 + (o > 0) }); g.quad(h.x - 0.47, 51.24, z, h.x + 0.47, 51.24, z, h.x + 0.47, 52.65, z, h.x - 0.47, 52.65, z, 0, 0, 1, 1); } }))));
   plaster(G); G.wall(-12.42, Z, 5.9, Z, 54.2, 58.8); G.wall(5.9, Z, 5.9, 30.3, 48.5, 58.8); gate(T, -12.8, 5.8, Z, 0.82, 0.27);
   for (const i of [0, 1, 3]) blind(T, MID[i], 55.2, Z, 0.52);
   // ledge under the panes of glass brick, mouldings over the shops, three slim columns with a ball on top
@@ -83,7 +83,7 @@ function front(T) {
   plaster(G, LOWER, 9); G.wall(-13.95, Z - 0.08, -12.42, Z - 0.08, 44.6, 48.6); G.quad(-13.95, 48.6, Z - 0.08, -12.42, 48.6, Z - 0.08, -12.42, 48.6, Z - 0.5, -13.95, 48.6, Z - 0.5); paint(G, 0x6d5f49, { rough: 0.7 }); G.box(-13.7, 45.6, Z - 0.08, -12.7, 47.75, Z - 0.03, 'k');
   const F = [[-12.42, 57.3], [-12.72, 53.6], [-13.05, 51], [-13.32, 50.2], [-13.9, 49.5], [-13.9, 48.6]]; plaster(G); for (let i = 0; i + 1 < F.length; i++) { const [a, y] = F[i], [b, v] = F[i + 1]; G.quad(b, v, Z, -12.42, v, Z, -12.42, y, Z, a, y, Z); G.quad(b, v, Z - 0.4, b, v, Z, a, y, Z, a, y, Z - 0.4); }
   if (!near) return;
-  for (let i = 0; i < 26; i++) streak(D, -12.5 + 18 * rnd(i, 9), 59.33, Z + 0.703, i, 0.55); for (const [x, y, s] of [[-10.6, 53.4, 0.35], [-3.9, 54.3, 0.28], [4.3, 53.5, 0.42], [0.2, 50.5, 0.3], [-11.9, 51.9, 0.3]]) patch(D, x, y, Z + 0.006, s, Math.round(x * 7 + 200));
+  for (let i = 0; i < 40; i++) streak(D, -12.5 + 18 * rnd(i, 9), 59.33, Z + 0.703, i, 0.55); for (const [x, y, s] of [[-10.6, 53.4, 0.35], [-3.9, 54.3, 0.28], [4.3, 53.5, 0.42], [0.2, 50.5, 0.3], [-11.9, 51.9, 0.3]]) patch(D, x, y, Z + 0.006, s, Math.round(x * 7 + 200));
 }
 
 // ---- the long side on 18th Avenue ----
@@ -109,7 +109,7 @@ function east(T) {
     W.use(0xb5a578, 0.8); const S = (x0, y0, z0, x1, y1, z1, r) => W.seg(z0, y0, -x0, z1, y1, -x1, r), rail = (x0, x1, y, z, h, n) => { for (const v of [0.5, 1]) S(x0, y + h * v, z, x1, y + h * v, z, 0.02); for (let i = 0; i <= n; i++) S(x0 + (x1 - x0) * i / n, y, z, x0 + (x1 - x0) * i / n, y + h, z, i % 6 ? 0.009 : 0.022); };
     rail(a, b, F, B + 1.2, 1.05, 30); rail(-19.7, -16.1, 48.9, B + 1.06, 0.95, 5); for (const x of [a, b]) for (const v of [0.53, 1.05]) S(x, F + v, B, x, F + v, B + 1.2, 0.02);
     for (const x of [a + 0.3, b - 0.3]) S(x, F - 0.1, B + 1.1, x, F - 1.15, B, 0.035); for (const x of [-19.2, -16.6]) { S(x, 48.84, B + 1, x, 48.1, B, 0.03); S(x, 48.84, B, x, 48.84, B + 1, 0.03); } for (const z of [B + 0.36, B + 1.02]) S(-20.35, F + 0.85, z, -18.9, 49.8, z, 0.02);
-    for (let i = 0; i < 34; i++) { const g = i % 2; streak(D, (g ? 4.9 : -24.4) + 9 * rnd(i, 19), 59.33, B + 0.853, 70 + i, 0.55); } for (const [x, y, s, z] of [[-16.6, 53.1, 0.4, B], [-13.4, 51.4, 0.5, P], [-7.2, 58.8, 0.3, P], [1.6, 51.7, 0.45, P], [7.4, 52.9, 0.5, B], [12.4, 54.2, 0.35, B], [-23.2, 50.2, 0.4, B]]) patch(D, x, y, z + 0.007, s, Math.round(x * 5 + 300));
+    for (let i = 0; i < 56; i++) { const g = i % 2; streak(D, (g ? 4.9 : -24.4) + 9 * rnd(i, 19), 59.33, B + 0.853, 70 + i, 0.55); } for (const [x, y, s, z] of [[-16.6, 53.1, 0.4, B], [-13.4, 51.4, 0.5, P], [-7.2, 58.8, 0.3, P], [1.6, 51.7, 0.45, P], [7.4, 52.9, 0.5, B], [12.4, 54.2, 0.35, B], [-23.2, 50.2, 0.4, B]]) patch(D, x, y, z + 0.007, s, Math.round(x * 5 + 300));
   }
   aim(T);
 }
@@ -140,6 +140,6 @@ function drum(T) {
     for (let k = -3; k <= 3; k++) { at(5.4, m + k * 0.155 / 5.5 / RAD); plaster(G, k === 1 || i === 3 ? 0xcfc4a2 : CREAM, 23 + i); if (k % 2) G.box(-0.1, 59.55, 0, 0.1, 60.78, 0.2); else for (const [y, v] of [[59.55, 59.9], [60.6, 60.78]]) G.box(-0.064, y, 0.005, 0.064, v, 0.195); }
     plaster(D, 0xa99868, 7); for (let k = 0; k < 13; k++) { at(5.53, m - 5.4 + k * 0.9); D.box(-0.026, 58.31, 0, 0.026, 58.41, 0.03, 'k'); }
   }
-  if (near) for (let i = 0; i < 60; i++) { at(6.53, -5 + 100 * rnd(i, 29)); streak(D, 0, 59.54, 0.004 + (i % 5) * 0.0006, 120 + i, 0.66); if (i < 8) patch(D, 0, 59.2 + 0.15 * rnd(i, 31), 0.008, 0.12 + 0.13 * rnd(i, 32), 90 + i, i % 2 ? BARE : 0xa8966a); }
+  if (near) for (let i = 0; i < 110; i++) { at(6.53, -5 + 100 * rnd(i, 29)); streak(D, 0, 59.54, 0.004 + (i % 5) * 0.0006, 120 + i, 0.66); if (i < 8) patch(D, 0, 59.2 + 0.15 * rnd(i, 31), 0.008, 0.12 + 0.13 * rnd(i, 32), 90 + i, i % 2 ? BARE : 0xb09c6c); }
   aim(T);
 }
