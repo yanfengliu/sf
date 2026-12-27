@@ -9,4 +9,6 @@ const LESS = {
 // Points that stand wrong for the same reason, and where they belong: the true corner of the walls below such a roof.
 const MOVE = { '201006.0007990_0': [[[1179.72, 887.11], [1178.62, 886.07]]], '201006.0004867_0': [[[1200.68, 1007.02], [1199.72, 1009.6]]], '201006.0007771_0': [[[1228.18, 1110.1], [1228.39, 1111.57]]] };
 const near = (p, q, d) => Math.hypot(p[0] - q[0], p[1] - q[1]) < d;
-export const outlineOf = (id, ring) => { const l = LESS[id], m = MOVE[id]; return l || m ? ring.flatMap(p => { const to = m?.find(q => near(p, q[0], 0.3)); return to ? [to[1]] : l?.some(q => near(p, q, 1.5)) ? [] : [p]; }) : ring; };
+// Outlines the survey has of the building site only: the whole house, as the scan shows it on its lot.
+const WHOLE = { '201006.0166109_0': [[2653.9, 4123.6], [2683.2, 4121.2], [2684.1, 4131.6], [2654.6, 4134.1]] }; // 595 Mariposa Street
+export const outlineOf = (id, ring) => { if (WHOLE[id]) return WHOLE[id]; const l = LESS[id], m = MOVE[id]; return l || m ? ring.flatMap(p => { const to = m?.find(q => near(p, q[0], 0.3)); return to ? [to[1]] : l?.some(q => near(p, q, 1.5)) ? [] : [p]; }) : ring; };
