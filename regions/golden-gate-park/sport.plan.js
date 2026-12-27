@@ -46,7 +46,7 @@ export const DOGS = { big: [[-6984, 3382.6], [-6978.6, 3400], [-6976.8, 3421], [
 export const PETANQUE = { at: [-6922.4, 3414], turn: 20, l: 27, w: 13, pistes: 4, y: 34.51 }; PETANQUE.f = axes(...PETANQUE.at, PETANQUE.turn);
 
 // ---- fences of wire, in the form of tools/bake/yards/known.mjs: the front of both stands at Big Rec, the two yards for dogs. Posts and rails stand already (ball-fields.js, games.js).
-const front = q => { const L = q.stand.inner; return L.slice(1).map((b, i) => ({ line: [L[i], b], high: r2(q.fence - q.y - 0.75), foot: r2(q.y + 0.75), gate: [0, 0] })); };
+const front = q => { const L = q.stand.inner; return L.slice(1).map((b, i) => { const a = L[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = (b[1] - a[1]) / l * 0.12, v = -(b[0] - a[0]) / l * 0.12; return { line: [[r2(a[0] + u), r2(a[1] + v)], [r2(b[0] + u), r2(b[1] + v)]], high: r2(q.fence - q.y), foot: r2(q.y + 0.75), gate: [0, 0] }; }); }; // foot: top of the wall; a fence that begins on the ground is as good, its lowest part is hidden in the concrete
 export const FENCES = { bigRec: FIELDS.flatMap(front), dogs: [{ ring: DOGS.big, high: DOGS.high, gate: DOGS.gates[0] }, { ring: DOGS.small, high: DOGS.high, gate: DOGS.gates[1] }] };
 // Trees of the city's list that stand on turf, track or court by mistake: [x, z, radius].
 export const BARE = [[-3461.8, 3639.5, 17.5], [-3525.9, 3645.2, 17], [-3540.1, 3684.4, 17], ...[-62, -31, 0, 31, 62].map(u => [...KEZAR.f(u, 0), 34]), ...[-21, -7, 7, 21].map(u => [...SHOES.f(u, 0), 7.2]), [-7714, 3512, 20], [-7684, 3504, 17], [-7662, 3532, 9], [-7000, 3405, 17], [-7035, 3418, 14],

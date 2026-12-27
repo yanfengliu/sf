@@ -8,7 +8,7 @@ const lines = (p, f, u, v, across, along, colour = WHITE, joint = 0.1) => ({ ...
 const ring = (f, u, v, r, n = 48) => arc(f, u, v, r, 0, 360 - 360 / n, n - 1), stadium = (f, h, r, n = 24) => [...arc(f, h, 0, r, -90, 90, n), ...arc(f, -h, 0, r, 90, 270, n)], grown = (g, d) => oblong(g.f, -g.l / 2 - d, g.l / 2 + d, -g.w / 2 - d, g.w / 2 + d), deg = r => r * 180 / Math.PI;
 
 // ---- the bowling greens: turf mown to a few millimetres in stripes that cross, a strip of sand round it, gravel behind the boards
-const turf = plain('rubber', '#3a4722', { bands: { every: 4.65, wide: 2.3, colour: '#3e4c26', both: true } }), grit = plain('gravel', '#4a4740'), sand = plain('sand', '#71644f'), south = GREENS[1];
+const turf = plain('rubber', '#3a4722', { bands: { every: 4.65, wide: 2.3, colour: '#3d4b25' } }), grit = plain('gravel', '#4a4740'), sand = plain('sand', '#71644f'), south = GREENS[1];
 const bowls = [
   ...GREENS.map(g => ({ name: `Bowling, walk round the ${g.id}`, pave: grit, ring: grown(g, 2.6) })),
   { name: 'Bowling, below the path', pave: grit, edge: kerb, ring: oblong(south.f, -13, 26, -23.6, WALK.v0), y: 77.14 },
