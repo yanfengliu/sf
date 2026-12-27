@@ -32,6 +32,8 @@ const known = role => { if (!roles().includes(role)) { console.error(`no such ro
 // including the start date and the meaning of "as above" when read in isolation.
 export function plans(board = fs.readFileSync(path.join(ROOT, 'docs/work/now.md'), 'utf8')) {
   const result = new Map(), owners = roles();
+  // A standing notice on the board stays visible even after mailbox news expires.
+  const notice = board.match(/^\*\*All sessions\.\*\* (.+)$/m)?.[1];
   let headings, previous;
   for (const line of board.split(/\r?\n/)) {
     if (!line.startsWith('|')) { headings = undefined; continue; }
@@ -41,7 +43,8 @@ export function plans(board = fs.readFileSync(path.join(ROOT, 'docs/work/now.md'
     const values = cells.map((s, i) => s === 'as above' ? previous[i] : s);
     const order = headings.map((label, i) => `${label} — ${values[i] || 'open'}`).join('\n');
     const names = session.replaceAll('**', '').split(/[,()]/).map(s => s.trim());
-    for (const role of owners) if (names.includes(role) || names.includes(role.replace(/^region:/, ''))) result.set(role, order);
+    const message = notice ? notice + '\n' + order : order;
+    for (const role of owners) if (names.includes(role) || names.includes(role.replace(/^region:/, ''))) result.set(role, message);
     previous = values;
   }
   return result;

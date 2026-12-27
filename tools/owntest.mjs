@@ -20,6 +20,8 @@ assert.match(orders.get('region:richmond'), /Done means — photos/);
 assert.match(orders.get('region:squares'), /Tuesday — curbs/);
 assert.equal(orders.get('lead'), orders.get('streets'));
 assert.ok(!orders.has('region:mission'));
+const withNotice = plans('**All sessions.** Report to the lead.\r\n\r\n' + sample);
+for (const [role, order] of orders) assert.equal(withNotice.get(role), 'Report to the lead.\n' + order);
 
 const board = plans();
 for (const role of roles().filter(r => !r.startsWith('region:'))) assert.ok(board.has(role), 'Missing order for ' + role);

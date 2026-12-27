@@ -12,18 +12,18 @@ READ FIRST, in this order
 4. docs/learning/lessons.md and docs/learning/defect-register.md: traps already paid for, and the faults the owner has named.
 5. regions/README.md, and the guide in docs/work/ for what you touch: life, people, play, vehicles, landmarks, assets, interiors, freeways, buildings, data, film.
 
-WHERE IT STANDS (27 December 2026, 09:00)
+HANDOVER (27 December 2026, see now.md for later changes)
 - The whole city is live on this computer at http://localhost:5210, published 27 December, 08:30. If the page does not answer: node tools/live.mjs
-- Everything is committed and pushed to origin/main, except src/world/assets/vehicles/bus/coach/stage.js, an unfinished tour coach. Leave it or finish it, do not delete it.
-- A first visit loads 70 MB and takes 6.4 to 8 seconds on a quiet computer; the goal is 6.6. All together 457 MB of an allowed 480.
-- Nine sessions exist, all idle, all with an order on the board. Their titles begin with "SF"; list_sessions shows them.
+- At 09:00 main matched origin/main. Check git status -sb and git log origin/main..HEAD before resuming. Leave src/world/assets/vehicles/bus/coach/stage.js, the unfinished tour coach, in place or finish it.
+- The 08:30 publish measured 70 MB and 6.4 to 8 seconds for a first visit on a quiet computer. The goal is 6.6. All together 457 MB of an allowed 480. See now.md for later timings.
+- The nine original sessions are in Claude Desktop. Their titles begin with "SF". The board and the project mailboxes are shared across tools.
 - The expert critique was made once, its 25 points are nearly all done (docs/work/second-pass.md).
 - The weekly allowance was 97 % used and starts anew on 29 December at 18:00. Before that do small things only.
 
 FIRST STEPS
 1. Look at the date, get_usage, git status, and the live page itself.
-2. The timer "sf-carry-on-after-reset" wakes the FORMER lead on 29 December at 18:10. Switch it off once you have taken over, so that two leads never work at once. If you start before the reset, make a timer of your own.
-3. When the allowance is there, send every session its order from now.md, and tell it that you are the lead now: notes about their finished turns still go to the former lead, so each one has to report to you by message.
+2. The original wake-up was disabled at the handover on 27 December. Check now.md for the current lead and restart arrangements. Keep one active lead.
+3. When the sessions' allowance has reset, give each session its order from now.md. The command node tools/own.mjs mine <role> prints that order and the current reporting instructions. Automatic completion notes go to the original lead. Each session should report through node tools/own.mjs ask <role> lead "commit, checks, weaknesses, data released". Read their messages with node tools/own.mjs mine lead.
 
 WHAT THE OWNER WANTS (all still valid)
 - "At the level of quality where someone who does this for a living would be impressed." Make the creative calls yourself; the owner is rarely there to answer. Look at your own pictures, compare them with real photos, fix the worst thing, look again.
