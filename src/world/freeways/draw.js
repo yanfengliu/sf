@@ -1,14 +1,18 @@
 // The two drawbridges over Mission Creek, member by member: Strauss's bascules of 1933 at 3rd Street and of 1916 at 4th Street. Their joints are read from the laser points of 2023, the make of the members from photographs (docs/work/freeways.md).
 // Places are [u, v, y]: metres along the bridge, across it, and up. Plates and boxes are solids, lacing and railings thin rods that keep their share of a pixel at any distance: there is no second version for afar. Pure, for the helper.
 import { MADE, ears, face, side, spot } from './shape.js';
-import { STUFF, brick } from './plates.js';
+import { STUFF, brick, plate } from './plates.js';
+
+// What stands written on them
+const SIGNS = { notice: { k: 'p', t: ['30 MINUTES ADVANCE', 'NOTICE REQUIRED', 'FOR BRIDGE OPENINGS'], c: 0.132, w: 1.95, h: 1.0 }, fourth: { k: 'p', t: ['4TH ST BRIDGE', 'PETER R MALONEY'], c: 0.092, w: 1.16, h: 0.60 }, year: { k: 'p', t: ['4TH ST', 'BRIDGE', '1916'], c: 0.15, w: 0.70, h: 1.02 }, danger: { k: 'p', t: ['DANGER', 'SUBMERGED PILINGS', 'NO DOCKING'], c: 0.15, w: 1.9, h: 1.05 } };
+const NAMES = Object.keys(SIGNS); export const BOARDS = Object.values(SIGNS);
 
 const IRON = 0x393b3f, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], size = a => Math.hypot(a[0], a[1], a[2]), unit = a => { const m = size(a) || 1; return [a[0] / m, a[1] / m, a[2] / m]; };
 const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t), go = (p, ...q) => { const o = [p[0], p[1], p[2]]; for (let i = 0; i < q.length; i += 2) for (let k = 0; k < 3; k++) o[k] += q[i][k] * q[i + 1]; return o; };
 const round = (u, y, r, n = 14) => Array.from({ length: n }, (_, i) => [u + Math.cos(i / n * 2 * Math.PI) * r, y + Math.sin(i / n * 2 * Math.PI) * r]);
 
 class Steel {
-  constructor({ B, S, W, Q }, M, deck) { Object.assign(this, { B, S, W, Q, M, deck }); W.use(IRON); Q.use(IRON); }
+  constructor({ B, S, W, Q, faces, first }, M, deck) { Object.assign(this, { B, S, W, Q, faces, first, M, deck }); W.use(IRON); Q.use(IRON); }
   at([u, v, y]) { const [x, z] = spot(this.M, u, v); return [x, y, z]; }
   flat(P, N, UV, open = 180, seed = 0, kind = MADE.iron, style = 0) { const n = side(this.M, N[0], N[1]); face(this.B, P.map(p => this.at(p)), [n[0], N[2], n[2]], UV, kind, open, seed, style); }
   // s: sideways, n: the other way across a member from a to b. r: the direction s keeps closest to; by itself across the bridge
@@ -54,6 +58,10 @@ class Steel {
     brick(S, M, a, b, c, d, eave - 0.14, eave, STUFF.boards, 0, 1, 'fblru'); const E = [[a, c, eave], [b, c, eave], [b, d, eave], [a, d, eave]], T = (P, N, w) => F(P, N, P.length === 3 ? [[0, 0], [w, 0], [w / 2, k]] : [[0, 0], [w, 0], [w - m, k], [m, k]], STUFF.shingle, 0);
     if (long) { T([E[0], E[1], R[1], R[0]], [0, -out, up], b - a); T([E[2], E[3], R[0], R[1]], [0, out, up], b - a); T([E[1], E[2], R[1]], [out, 0, up], d - c); T([E[3], E[0], R[0]], [-out, 0, up], d - c); } else { T([E[1], E[2], R[1], R[0]], [out, 0, up], d - c); T([E[3], E[0], R[0], R[1]], [-out, 0, up], d - c); T([E[0], E[1], R[0]], [0, -out, up], b - a); T([E[2], E[3], R[1]], [0, out, up], b - a); }
   }
+  // A sign with its middle at u, v, its lower edge at y. to: 'r' or 'l' it looks across the bridge to that side, 'b': back along it
+  board(name, u, v, y, to = 'r') { const { M } = this, f = this.faces[this.first + NAMES.indexOf(name)], [x, z] = spot(M, u, v), a = to === 'r' ? [M.ux, M.uz] : to === 'l' ? [-M.ux, -M.uz] : [-M.uz, M.ux], R = { x, z, ux: a[0], uz: a[1] }; plate(this.S, R, -f.w / 2, y, f, this.first + NAMES.indexOf(name), 0.03, to === 'b' ? 0 : 3, 0); brick(this.S, R, -f.w / 2, f.w / 2, -0.012, 0.02, y, y + f.h, STUFF.zinc, 0, 0, 'fblrtu'); }
+  // Piles in the water, [[u, v], …], and the timbers that hold them together
+  piles(P, y, r, tint, timber) { this.W.use(tint); for (const [u, v] of P) this.rod([u, v, -1.6], [u, v, y], r); this.W.use(IRON); for (const [a, b, h] of timber) this.beam([...a, h], [...b, h], 0.3, 0.32, { ends: true, open: 120 }); }
   close() { this.B.piece(); this.S.piece(); }
 }
 
@@ -96,7 +104,39 @@ function third(o) {
   // the bridge tender's houses, the red booth beside the northern one, the gates
   T.hut(34, 41, 8.4, 12.6, 3.9, 6.75, 8.2, { panes: [['b', 9.0, 10.1, 1.0, 2.2, 2], ['r', 34.9, 36.2, 1.0, 2.2, 1], ['r', 37.4, 38.7, 1.0, 2.2, 1], ['l', 36.2, 37.5, 1.0, 2.2, 1]], doors: [['b', 11.1, 12.0], ['l', 39.2, 40.1]] }); T.hut(-24.6, -18.4, 8.4, 12.6, 3.9, 7.15, 8.4, { coat: 1, panes: [['f', 9.6, 11.2, 1.0, 2.3, 1], ['r', -23.4, -22.0, 1.0, 2.3, 0], ['r', -21.0, -19.6, 1.0, 2.3, 0], ['l', -21.0, -19.6, 1.0, 2.3, 0]], doors: [['l', -23.6, -22.7]] }); T.hut(41.7, 43.6, 11.2, 13.1, 3.9, 6.4, 6.95, { coat: 3, over: 0.1, panes: [['r', 42.0, 43.3, 0.9, 2.3, 0], ['b', 11.5, 12.8, 0.9, 2.3, 0]] });
   for (const [u, v] of [[41.4, 5.0], [41.4, -9.2], [-22.6, 5.0], [-22.6, -9.2]]) T.gate(u, v, 3.95, 7.4, v > MID ? 0.05 : -0.05); T.close();
+  // the recesses between piers and quays, where neither water nor ground goes on, and the piers below the houses
+  const cast = { kind: MADE.block, style: 3 }; T.slab(22.4, 28.2, -15.2, 8.3, -2.5, 3.02, { ...cast, seed: 17 }); T.slab(-29, -22.4, -15.4, 9.3, -2.5, 3.0, { ...cast, seed: 41 }); T.slab(-24.7, -18.3, 8.0, 12.8, 2.9, 3.92, { ...cast, seed: 23 }); for (const u of [-23.6, -19.4]) T.slab(u - 0.3, u + 0.3, 11.7, 12.3, -2.5, 2.9, { ...cast, seed: 5 }); T.close();
+  const row = [13.2, 14.6, 16.0, 17.4, 18.8], P2 = row.flatMap(u => [[u, 10.4], [u, 12.2], [u, 13.6]]); T.piles(P2, 1.75, 0.17, 0x453a30, [[[12.9, 10.2], [19.1, 10.2], 1.5], [[12.9, 13.85], [19.1, 13.85], 1.5], [[12.9, 13.85], [19.1, 13.85], 0.8], ...row.map(u => [[u, 10.1], [u, 13.9], 1.72])]); T.board('danger', 16.0, 14.02, 1.75); for (const u of [15.2, 16.8]) T.rod([u, 13.95, 1.5], [u, 13.95, 2.8], 0.05); T.board('notice', 2.1, E + 0.38, 6.6); T.board('notice', 2.1, W - 0.38, 6.6, 'l'); T.close();
 }
 
-// Both bridges. o: { B: solids in the material of the freeways, S: small things in that of the signs, W, Q: round and square rods }
-export function draw(o, F) { if (F.roads[205] && F.roads[212]) third(o); }
+// ---- 4th Street: two low trusses, and behind their trunnions a tail that carries one block of concrete on two legs; arms from a tower keep the block upright while the leaf turns
+function fourth(o) {
+  const T = new Steel(o, { x: 2412, z: 2922, ux: 0.7044, uz: 0.7098 }, 3.7), { S, M } = T, UP = [0, 0, 1], LEGS = [9.9, -6.0], ends = { ends: true };
+  for (const v of [9.0, -5.1]) { const out = v > 0 ? 1 : -1, J = (u, y, dv = 0) => [u, v + dv * out, y];
+    T.beam(J(2.2, 6.2), J(-18.2, 6.2), 0.56, 0.6); T.beam(J(-18.0, 6.2), J(-22.2, 6.9), 0.56, 0.7); T.beam(J(6.4, 3.75), J(1.7, 6.35), 0.56, 0.52); T.beam(J(6.6, 3.45), J(-22.6, 3.45), 0.5, 0.75, ends);
+    for (const [a, b] of [[-2.2, 2.0], [-2.2, -6.4], [-10.6, -6.4], [-10.6, -14.8], [-19.0, -14.8]]) T.laced(J(a, 3.7), J(b, 6.05), 0.46, 0.44); for (let u = 2.0; u > -20; u -= 4.2) T.beam(J(u, 3.7), J(u, 6.0), 0.36, 0.42); for (const u of [2.0, -6.4, -14.8]) T.gusset(v, 0.56, [u, 6.15], [[-1.45, 0.25], [-1.15, -0.4], [-0.5, -0.8], [0.5, -0.8], [1.15, -0.4], [1.45, 0.25]]);
+    for (const [a, b] of [[-17.5, -8.8], [-8.0, 1.4]]) T.rod(J(a, 6.62, 0.1), J(b, 6.62, 0.1), 0.055); T.prism([[-9.0, 6.5], [-7.9, 6.5], [-7.9, 6.85], [-9.0, 6.85]], v - 0.2, v + 0.2); T.close();
+    // the tail, the leg of the block, the arm that holds its head
+    T.prism([[-27.3, 7.6], [-26.2, 7.25], [-24.4, 7.0], [-22.4, 7.55], [-20.6, 6.6], [-20.6, 3.9], [-23.2, 3.9], [-25.2, 5.3], [-27.4, 6.3]], v - 0.24, v + 0.24, { seed: 255 }); T.prism(round(-27.2, 6.95, 0.74, 18), v - 0.42, v + 0.42); T.prism(round(-27.2, 6.95, 0.3, 10), v - 0.52, v + 0.52); T.prism(round(-22.2, 6.95, 0.62, 16), v - 0.46, v + 0.46);
+    T.beam(J(-27.2, 7.0), J(-27.2, 9.95), 0.52, 0.5); T.beam(J(-27.7, 16.72, -0.25), J(-22.2, 16.2, -0.25), 0.42, 0.6, ends); T.prism(round(-27.7, 16.74, 0.38, 12), v - 0.25 * out - 0.3, v - 0.25 * out + 0.3); T.close();
+  }
+  // the tower: two broad legs, a lattice between them above the road, a walk along its top
+  for (const v of LEGS) { T.beam([-22.2, v, 3.6], [-22.2, v, 16.45], 0.5, 0.86, ends); T.slab(-23.0, -21.4, v - 0.6, v + 0.6, 3.3, 3.95); T.beam([-22.2, v - Math.sign(v) * 0.2, 8.4], [-22.2, v - Math.sign(v) * 1.8, 10.0], 0.26, 0.3); } T.beam([-22.2, 9.9, 16.15], [-22.2, -6.0, 16.15], 0.8, 0.55, { r: [1, 0, 0] }); T.beam([-22.2, 9.9, 10.1], [-22.2, -6.0, 10.1], 0.6, 0.45, { r: [1, 0, 0] });
+  for (let i = 0; i < 5; i++) { const v = 9.9 - i * 3.18, w = v - 3.18; T.laced([-22.2, v, 10.2], [-22.2, w, 15.9], 0.3, 0.3); T.laced([-22.2, v, 15.9], [-22.2, w, 10.2], 0.3, 0.3); if (i) T.laced([-22.2, v, 10.2], [-22.2, v, 15.9], 0.36, 0.3); } T.laced([-22.2, 9.9, 13.05], [-22.2, -6.0, 13.05], 0.34, 0.3, { r: UP }); T.deckAt(-22.65, -21.75, -7.5, 10.15, 16.52); T.crook([-22.2, 9.9, 16.5], 1.6); T.close();
+  // the counterweight: a cornice, and a sunk panel in its face
+  const stone = { kind: MADE.block, style: 1 }, body = u => [[-28.1, 16.4], [-25.7, 16.05], [-25.7, 9.7], [u, 9.9], [u, 13.7], [-28.1, 14.7]]; T.prism(body(-27.42), -5.4, -4.7, { ...stone, seed: 3 }); T.prism(body(-27.42), 9.0, 9.7, { ...stone, seed: 3 }); T.prism(body(-27.24), -4.7, 9.0, { ...stone, seed: 11 }); T.prism([[-25.7, 15.95], [-24.0, 14.95], [-24.0, 9.7], [-25.7, 9.7]], -4.1, 8.3, { ...stone, seed: 5 }); T.close();
+  // frames for the wires of the T line at both ends
+  for (const [u, a, b] of [[-30, 9.35, -5.25], [6.9, 9.0, -5.3], [8.9, 9.0, -5.3]]) { for (const v of [a, b]) { T.beam([u, v, 3.6], [u, v, 9.7], 0.34, 0.34, ends); T.slab(u - 0.28, u + 0.28, v - 0.28, v + 0.28, 3.6, 3.9); } T.beam([u, a + 0.17, 9.55], [u, b - 0.17, 9.55], 0.32, 0.42, ends); } for (const [u0, u1, v] of [[-31.2, -28.4, -1.3], [-31.2, -28.4, 2.2], [6.4, 10.0, -1.6], [6.4, 10.0, 2.0]]) T.beam([u0, v, 9.24], [u1, v, 9.24], 0.16, 0.18, ends); for (const v of [9.0, -5.3]) T.beam([6.8, v, 9.35], [2.4, v, 6.4], 0.26, 0.28); T.close();
+  // the house of the bridge tender with its stairs, the store across the road, the little house at the other end
+  const w = (a, b, l) => ['r', a, b, 1.35, 2.7, l]; T.hut(-24, -18.95, 9.95, 13.7, 3.75, 7.0, 7, { coat: 1, roof: false, panes: [w(-22.8, -22.0, 0), w(-21.8, -21.05, 1), w(-20.9, -20.1, 1), w(-19.8, -19.1, 0), ['b', 11.6, 12.4, 1.35, 2.7, 0]] });
+  T.hut(-24, -20, 9.95, 13.7, 7.0, 9.8, 10.85, { coat: 1, panes: [['r', -22.8, -22.0, 0.85, 2.2, 2], ['r', -21.8, -21.05, 0.85, 2.2, 2], ['r', -20.9, -20.15, 0.85, 2.2, 2], ['f', 10.5, 11.3, 0.85, 2.2, 2], ['f', 11.6, 12.4, 0.85, 2.2, 2], ['l', -23.4, -22.4, 0.85, 2.2, 2], ['l', -21.7, -20.7, 0.85, 2.2, 2], ['b', 11.0, 11.8, 0.85, 2.2, 2]], doors: [['b', 12.5, 13.35, 2.0]] }); T.rail([[-19.95, 13.6, 7.0], [-19.0, 13.6, 7.0], [-19.0, 10.05, 7.0]], { h: 0.95, bars: 2 }); T.rod([-21, 11.5, 10.2], [-21, 11.5, 11.3], 0.075); T.rod([-21, 11.5, 11.25], [-21, 11.5, 11.38], 0.13);
+  for (const v of [12.45, 13.45]) { T.beam([-28.7, v, 3.75], [-24.9, v, 6.9], 0.05, 0.24); T.rail([[-28.6, v, 3.85], [-24.9, v, 7.0], [-24.0, v, 7.0]], { h: 0.95, bars: 2, every: 1.4 }); } for (let i = 0; i < 16; i++) { const t = (i + 0.5) / 16; T.slab(-28.6 + 3.7 * t - 0.13, -28.6 + 3.7 * t + 0.13, 12.47, 13.43, 3.8 + 3.15 * t, 3.84 + 3.15 * t); } T.slab(-24.95, -24.0, 12.4, 13.5, 6.9, 7.0);
+  T.hut(-29.6, -19.2, -10.7, -7.1, 3.7, 7.42, 0, { coat: 2, roof: false }); for (let u = -29.6; u < -19; u += 1.71) brick(S, M, u, u + 0.24, -7.1, -7.0, 3.7, 7.1, STUFF.boards, 0, 2, 'fbrt'); brick(S, M, -29.72, -19.08, -10.82, -6.96, 7.2, 7.46, STUFF.boards, 0, 2); T.hut(14.9, 21.3, -10.5, -7.4, 3.7, 6.25, 7.25, { coat: 1, over: 0.2, doors: [['r', 16.0, 16.9]], panes: [['r', 18.2, 19.4, 0.9, 2.0, 0], ['f', -9.6, -8.4, 0.9, 2.0, 0]] });
+  for (const [u, v] of [[-29.0, -4.95], [-29.0, 8.9], [11.6, -5.9], [11.6, 9.5]]) { T.gate(u, v, 3.7, 6.6, v > 0 ? 0.05 : -0.05); T.gate(u + 0.12, v + (v > 0 ? 0.42 : -0.42), 3.7, 3.6, 0); } T.close();
+  const cast = { kind: MADE.block, style: 0 }; T.slab(-24.6, -18.9, 11.4, 13.84, -2.5, 3.74, { ...cast, seed: 19 }); T.slab(-24.6, -19.1, -10.72, -7.8, -2.5, 3.7, { ...cast, seed: 31 });
+  const P2 = [[-23.3, 15.6], [-21.4, 15.6], [-20.8, 15.6], [-19.2, 15.4], [-18.6, 15.2], [-17.4, 14.8], [-16.8, 14.6], [-16.2, 14.3], [-15.6, 13.9], [-15.1, 13.4], [-14.7, 12.8]]; T.piles(P2, 1.95, 0.27, 0x2a2b2d, [[[-24, 16.05], [-19.4, 15.9], 0.6], [[-19.4, 15.9], [-16.2, 14.85], 0.6], [[-16.2, 14.85], [-14.2, 12.9], 0.6], [[-14.2, 12.9], [-14.0, 11.9], 0.6]]);
+  T.board('notice', -5.4, 9.42, 6.62); T.board('fourth', -6.4, 9.36, 5.62); T.board('notice', -5.4, -5.52, 6.62, 'l'); T.board('fourth', -6.4, -5.46, 5.62, 'l'); T.board('year', -27.3, 1.8, 10.7, 'b'); T.close();
+}
+
+// Both bridges. o: { B: solids in the material of the freeways, S: small things in that of the signs, W, Q: round and square rods, faces: all signs }, first: the number of the first of theirs
+export function draw(o, F, first) { o = { ...o, first }; if (F.roads[212]) third(o); if (F.roads[205]) fourth(o); }

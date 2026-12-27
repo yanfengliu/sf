@@ -77,7 +77,7 @@ void main() {
     vec2 q = u - 0.5 * size; for (int i = 0; i < 2; i++) { float a = (i == 0 ? uHour / 12.0 : fract(uHour)) * 2.0 * PI, L = i == 0 ? 0.62 : 0.93, w = i == 0 ? 0.052 : 0.036; vec2 d = vec2(sin(a), cos(a)); float v = dot(q, d), h = abs(dot(q, vec2(d.y, -d.x))); c = mix(c, INK[${COLOUR.orange}] * 0.8, cover(max(h - w * (1.0 - 0.45 * sat(v / L)), max(-v - 0.17, v - L)), px)); } c = mix(c, INK[${COLOUR.orange}], max(cover(length(q) - 0.075, px), band(length(q), 0.5 * size.x - 0.045, 9.0, px))); }
   // Sheeting that sends light back: bleached by the sun, dust below the edges; joints of the panels.
   float grey = dot(c, vec3(0.3, 0.6, 0.1)); c = mix(c, vec3(grey * 1.15 + 0.015), 0.05 + 0.10 * n1) * (0.93 + 0.10 * n1) * (1.0 - 0.10 * smoothstep(0.5, 0.9, vnoise(vec2(u.x * 4.0, u.y * 0.6 + float(f))))); if (!small) c *= 1.0 - 0.22 * band(line(u.x, 1.22), -0.003, 0.003, wx);
-  float lux = how == 1 ? 3.0 + 17.0 * exp(-u.y / 1.3) * (0.70 + 0.30 * cos((u.x / 3.0 - 0.5) * 2.0 * PI)) : 2.2; writeG(c, N, 0.86, 0.0, 0.0, lux * 5.45e-5 * uNight, 1.0);
+  float lux = how == 1 ? 3.0 + 17.0 * exp(-u.y / 1.3) * (0.70 + 0.30 * cos((u.x / 3.0 - 0.5) * 2.0 * PI)) : how == 3 ? 0.12 : 2.2; writeG(c, N, 0.86, 0.0, 0.0, lux * 5.45e-5 * uNight, 1.0);
 }`;
 export function signMaterial(G) {
   const F = THREE.FloatType, RGBA = THREE.RGBAFormat, table = a => ({ value: spend(dataTexture(a, 1024, a.length / 4096, RGBA, F)) }), letters = spend(Object.assign(new THREE.DataTexture(G.sheet, G.W, G.H, THREE.RGFormat, THREE.UnsignedByteType), { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true })), uPxM = { value: 1000 }, uHour = { value: 10.4 };

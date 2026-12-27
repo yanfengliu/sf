@@ -29,6 +29,7 @@ export const WALLS = {
   plain: { tall: 0.90, in: [[0, 0], [0.01, 0.90]], out: [[0.26, 0.90], [0.28, 0.04], [0.40, 0.00], [0.40, -0.50]] },
   picket: { tall: 1.28, in: [[0, 0], [0.02, 0.36]], out: [[0.24, 0.36], [0.26, -0.28]], pipes: [[0.12, 1.26, 0.034], [0.12, 0.46, 0.022]], post: 2.6, bars: 0, picket: [0.12, 0.46, 1.26], skin: 0xa08d6e },
   bare: { tall: 1.22, in: [[0, 0], [0.02, 0.30]], out: [[0.22, 0.30], [0.24, -0.34]], pipes: [[0.10, 1.20, 0.032], [0.10, 0.92, 0.022], [0.10, 0.62, 0.022]], post: 2.0, skin: 0x5d6063 },
+  spars: { tall: 1.38, in: [[0, 0], [0.02, 0.24]], out: [[0.20, 0.24], [0.22, -0.55]], pipes: [[0.10, 1.36, 0.027], [0.10, 1.20, 0.011], [0.10, 1.06, 0.011], [0.10, 0.92, 0.011], [0.10, 0.78, 0.011], [0.10, 0.64, 0.011], [0.10, 0.50, 0.011], [0.10, 0.36, 0.011]], post: 2.1, skin: 0x26282b }, // the drawbridges: black, with thin rails
   walk: { tall: 1.12, in: [[-0.44, 0], [-0.40, 0.21], [-0.06, 0.24], [-0.02, 0.62]], out: [[0.27, 0.62], [0.30, -0.04], [0.68, -0.06], [0.68, -0.45]], pipe: [0.12, 1.09, 0.055], post: 2.44 }
 };
 // Edges of streets, on bridges and in cuts: a kerb, a walk behind it, and at the walk's outer edge ...
@@ -56,7 +57,7 @@ export const WORKS = [
   { id: 'slab80', wall: 'steep', rail: 'plain', under: 'slab', deep: 0.75, span: 15, most: 27, col: 'round', a: 0.4, b: 0.4, cap: 'drop', cw: 1.0, ch: 0.9, one: 4, every: 4.6, inset: 1.6, tone: TONE.pale },
   { id: 'frame52', wall: 'solid', rail: 'solid', under: 'slab', deep: 0.95, span: 11, most: 16, col: 'rect', a: 0.56, b: 9, cap: 'flush', one: 99, every: 6, inset: 3, tone: TONE.grey },
   { id: 'bus17', wall: 'steep', rail: 'plain', under: 'box', deep: 2.0, slope: 0.5, span: 38, most: 58, col: 'oct', a: 0.95, b: 1.35, cap: 'flush', one: 14, every: 8, inset: 3.6, tone: TONE.pale },
-  { id: 'leaf33', wall: 'plain', rail: 'bare', under: 'steel', deep: 1.5, gap: 2.4, span: 40, most: 60, col: 'round', a: 0.9, b: 0.9, cap: 'drop', cw: 2.4, ch: 1.6, one: 5, every: 9, inset: 1.6, coat: COAT.slate, tone: TONE.grey },
+  { id: 'leaf33', wall: 'spars', rail: 'spars', clear: true /* no fence: what the scan sees over the walk is the bridge's own steel */, under: 'steel', deep: 1.5, gap: 2.4, span: 40, most: 60, col: 'round', a: 0.9, b: 0.9, cap: 'drop', cw: 2.4, ch: 1.6, one: 5, every: 9, inset: 1.6, coat: COAT.slate, tone: TONE.grey },
   { id: 'foot', wall: 'steep', under: 'box', deep: 0.75, span: 24, most: 45, col: 'rect', a: 0.35, b: 0.6, cap: 'flush', one: 9, every: 4, inset: 1, tone: TONE.grey },
   { id: 'track', wall: 'steep', under: 'box', deep: 1.8, span: 24, most: 36, col: 'oct', a: 0.8, b: 1.1, cap: 'flush', one: 12, every: 6, inset: 2, tone: TONE.grey },
   { id: 'steel70', wall: 'steep', rail: 'plain', under: 'steel', deep: 1.9, gap: 2.5, span: 37, most: 56, col: 'round', a: 0.55, b: 0.55, cap: 'drop', cw: 1.4, ch: 1.3, one: 5, every: 5.4, inset: 1.6, coat: COAT.slate, tone: TONE.grey }

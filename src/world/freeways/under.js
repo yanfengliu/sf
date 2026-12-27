@@ -2,7 +2,7 @@
 import { EDGE, EVERY } from './recipe.js'; import { MADE, PART, RING, Shape, box, clamp, crossbeam, face, post, spot, styleOf, turned } from './shape.js'; import { WORKS, wallAt, RIM, WALLS } from './works.js';
 const standing = o => o.stand & 1 && !(o.stand & 6), SLAB = 0.30; // metres from the deck's surface to the underside of the plate on girders
 // The lowest edge of the parapet, from where the underside goes on: [outward, up].
-const sole = (o, f, W) => ((o.rim[f] & 7) === RIM.rail ? WALLS.bare : wallAt(W, o.rim[f] ? o.walk[f] : 0)).out.at(-1), free = (o, f) => o.kind[f] !== EDGE.seam && (o.rim[f] & 7) !== 1;
+const sole = (o, f, W) => ((o.rim[f] & 7) === RIM.rail ? W.clear ? WALLS.spars : WALLS.bare : wallAt(W, o.rim[f] ? o.walk[f] : 0)).out.at(-1), free = (o, f) => o.kind[f] !== EDGE.seam && (o.rim[f] & 7) !== 1;
 // ---- the underside, carried along the rows. Boxes and slabs are closed below; on girders only the plate between them is drawn here.
 function profile(o, W, a = free(o, 0), b = free(o, 1)) {
   const w = o.l[4] - o.l[0] + o.walk[0] + o.walk[1], D = o.deep, [so, sy] = sole(o, 0, W), [to, ty] = sole(o, 1, W), L = []; // measured from the outer edge of the left walk

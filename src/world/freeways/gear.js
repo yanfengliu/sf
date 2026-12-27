@@ -4,7 +4,7 @@ import { Shape, PART, MADE, box } from './shape.js';
 import { STUFF, brick, clamp, disc, face, plate, pole, side, spot } from './plates.js';
 import { SAYS, toll } from './toll.js';
 import { HANGS, hang } from './hang.js';
-import { draw } from './draw.js';
+import { BOARDS, draw } from './draw.js';
 import { compose } from './signface.js';
 import { set, sheet } from '../things/letters.js';
 
@@ -69,6 +69,6 @@ function signs(says) {
 }
 // Everything. W, Q: the round and the square rods of the freeways, filled up here.
 export function gear(F, W, Q) {
-  const G = F.gear, says = [...(G.says ?? []), ...SAYS, ...HANGS], { faces, table: made, word } = signs(says); for (const m of F.marks) if (m[1] === 'w') word(m[2]); const table = made(), o = { S: new Shape(PART), B: new Shape(PART), W, Q, faces, posts: [], masts: [] }; for (const q of G.lamps ?? []) lamp(o, q); for (const q of G.masts ?? []) mast(o, q); for (const q of G.trusses ?? []) truss(o, q); for (const q of G.stands ?? []) stand(o, q); for (const q of G.cams ?? []) camera(o, q); for (const q of G.gores ?? []) cushion(o, q); toll(o, F, says.length - HANGS.length - SAYS.length); hang(o, F, says.length - HANGS.length); draw(o, F);
+  const G = F.gear, own = G.says?.length ?? 0, says = [...(G.says ?? []), ...SAYS, ...HANGS, ...BOARDS], { faces, table: made, word } = signs(says); for (const m of F.marks) if (m[1] === 'w') word(m[2]); const table = made(), o = { S: new Shape(PART), B: new Shape(PART), W, Q, faces, posts: [], masts: [] }; for (const q of G.lamps ?? []) lamp(o, q); for (const q of G.masts ?? []) mast(o, q); for (const q of G.trusses ?? []) truss(o, q); for (const q of G.stands ?? []) stand(o, q); for (const q of G.cams ?? []) camera(o, q); for (const q of G.gores ?? []) cushion(o, q); toll(o, F, own); hang(o, F, own + SAYS.length); draw(o, F, own + SAYS.length + HANGS.length);
   return { word, gear: o.S.done(), foot: o.B.done(), signs: { table: table.signs, words: table.words, places: table.places, sheet: table.sheet.a, W: table.sheet.W, H: table.sheet.H }, lights: { posts: Float32Array.from(o.posts), masts: Float32Array.from(o.masts) } };
 }
