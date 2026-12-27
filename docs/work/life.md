@@ -244,7 +244,7 @@ node tools/bake/life/lean.mjs --day 179 --dir <new folder>
 
 `outside.mjs` finds out how much each street is liked on the Tuesday; the Saturday takes that over with `--likes 179`. `porches.mjs` is run again whenever yards are baked anew. `bikes.mjs` measures against the painted lines and the parked cars (`parked.bin`): run it again when either has changed; the trips stay as they are.
 
-Trips are written as turns at the crossings of `roads.bin`; its stamp changes when the order of the exits does, and trips and bus lines of another stamp are refused.
+Trips are written as turns at the crossings of `roads.bin`; its stamp changes when the order of the exits does, and trips and bus lines of another stamp are refused. When the ground changes under finished trips (a curb moves), measure the lanes anew into another folder (`lanes.mjs`, `bikes.mjs`) and let `keep.mjs <old roads.bin> <new> <out>` hold the order of the exits: the result can take the old one's place at once.
 
 The ground plans (`stage`) measure against the houses, sidewalks and things as they are drawn, and take the tables outside cafés as they stand in `tables.json`. When houses, sidewalks or street things change, `terraces.mjs` comes first; then the furniture (`tools/bake/things.mjs`) and the ground plans, nets and hours have to follow, or people sit where no chair is.
 
@@ -375,7 +375,7 @@ What the facts do not say and somebody had to decide. The number behind each sta
 **For the next whole run:**
 
 - **New buildings:** the homes of `data/work/houses/late.json` are lived in (66 the assessor's roll did not have; the others stand on lots whose people were there already). Offices and shops in the new houses have no workers and customers of their own yet.
-- **Wider sidewalks on Market Street** at 21 places (`KERBS` in regions/soma/entrances/kerbs.js), when the ground has been baked with them: lanes, bus stops and parked cars there move out.
+- **Wider sidewalks on Market Street** at 21 places: the lanes keep clear of them since 27 December, 05:15; bus stops and footways still follow the older ground. The four openings at 16th and 24th Street (`regions/soma/entrances/plazas.plan.js`) are not in the ground plans yet.
 - **Then:** the players and the morning groups of Portsmouth Square and Washington Square (`regions/north-beach/portsmouth-plan.js`); runners, bicycles and dogs on the promenade of Crissy Field; hand trucks, crates and people who lean at a wall; bicycles at the racks; riders for the trains at 4th and King; the parked cars once more when the parklets have been cleared.
 
 **Tried at junctions and dropped:** whoever drives into a crossing needs the next one too when no car can stand between the two (239 cars taken out instead of 179 around Hyde and Lombard); whoever waits for room in a full street is let in (no difference). Left as they are: long queues at turns into full streets, and cars that stand in the offset crossing at (−92, 280).
