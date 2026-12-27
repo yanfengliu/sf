@@ -1,13 +1,15 @@
 # What is still weak, guessed or unchecked
 
-State of 26 December 2026. The expert's list and what was done about it is in [second-pass.md](second-pass.md); every place built by hand has its own `regions/<name>/notes.md` with what was measured and what was not.
+State of 27 December 2026. The expert's list and what was done about it is in [second-pass.md](second-pass.md); every place built by hand has its own `regions/<name>/notes.md` with what was measured and what was not.
 
 ## Missing
 
 - South of the county line (Daly City, Brisbane) stand 6,891 houses since 27 December; nobody lives in them yet, and their yards are plain. Some lots in the south of the city (sheet E11) are empty. Hunters Point, Treasure Island, the ground under I-80, the Potrero bus yard and the port are wide and bare; Angel Island is bare.
 - The two squares south of the city line (K12, L12) and the freight wharf (N7) have their ground since 26 December, but no lamps, poles or signs yet, and few bushes.
 - No station entrances of BART and Muni, no trusses on two drawbridges, no poles at stops of companies other than Muni, no scooters or bicycles at racks in the streets, no kelp and driftwood.
-- Many famous buildings still wear a front made by rule: Palace Hotel, Moscone Center and others (list in [landmarks.md](landmarks.md)).
+- Many famous buildings still wear a front made by rule: Palace Hotel (its outline and first facts are in `regions/soma/notes.md`), Moscone Center and others (list in [landmarks.md](landmarks.md)).
+- United Nations Plaza has its brick, its beds and the western pile of the fountain; the lower blocks, the water, the statue of Simón Bolívar, the pillars with the names of the member states and the stairs of the station are missing.
+- The turntables of the cable cars at Powell and Market, Beach and Hyde and Bay Street lie in the street but do not turn, the arch at Beach and Hyde is missing, and a few parked cars stand on the one at Bay Street until the next run for parked cars.
 - 19 fountains run, five more wait until the residents know of them (wish 785: Ghirardelli Square, Tortoises, Botanical Garden and two others). Their basins are as large as in the aerial picture, their walls and jets are made by rule; figures are missing (the mermaids of Ghirardelli Square, the tortoises on Nob Hill, the dandelions). About 25 more on the map are hidden under trees or roofs in the picture and are left out, Lotta's Fountain on Market Street among them.
 - The film over the whole city is not made; it comes when the city is done, with what the owner wants in it. The tool for it works ([film.md](film.md)), tried with placed people, fog, a running sun and 4K: no sound, only cuts and fades between shots, and every take meets other traffic.
 
@@ -36,6 +38,7 @@ State of 26 December 2026. The expert's list and what was done about it is in [s
 - Prayer Book Cross, Rainbow and Huntington Falls: shape after the survey, carving and stones by eye. Yerba Buena: planting, seats and boulders by eye, the walk behind the falls only a recess, stairs to the north-east missing. St. Mary's Square lacks the statue (a work under copyright) and the kiosk.
 - Backs, courts and night light of SFMOMA, Fairmont, Mark Hopkins, Temple Emanu-El, St. Ignatius, Holy Virgin Cathedral, the Academy of Sciences, the windmills and the Transit Center are partly guessed; 450 Hayes and 555 Fulton are simple masses, for the hospital on Van Ness no photograph was found.
 - Heights of the masts on San Bruno Mountain and of Sutro Tower's beacons, the second stone bridge in the park, the text of small signs.
+- Main Library and Davies Symphony Hall: walls towards Franklin Street and the library at night are guessed, the glass of the foyer mirrors nothing, the ramp on Fulton Street does not go down, neither building can be entered.
 - Captions of the railway and of a few other places were written from memory and not looked up.
 
 ## Seen and not mended
