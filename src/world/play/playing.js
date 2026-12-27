@@ -2,7 +2,7 @@
 // a parent watches from the edge, near where the child is, talks to other parents, or pushes the swing of a small one. No two are ever given the same seat, and nobody runs through what stands there.
 //   const P = new Playing(baked);   P.ground(x, z)   the playground there or null;   P.kid(ground, id, t, { small, at, until, mid }), P.minder(ground, id, t, { at, until, kids })
 //   prog.at(t, o)                   the piece of motion at t: { x, z, y, x1, z1, y1, until, move, dir, on }
-import { roll } from '../../life/rand.js'; import { M } from '../life/styles.js'; import { ALONE, PLAYS, PUSHED, PUSHER } from './swing.js'; import { Programme } from './programme.js'; import { games } from './courts.js'; import { SEAT, grounds } from './places.js';
+import { roll } from '../../life/rand.js'; import { M } from '../life/styles.js'; import { ALONE, PLAYS, PUSHED, PUSHER } from './swing.js'; import { Programme } from './programme.js'; import { games } from './courts.js'; import { spots } from './spots.js'; import { SEAT, grounds } from './places.js';
 const hyp = Math.hypot, NEAR = 24, COURT = 34, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 class Ground {
@@ -72,14 +72,14 @@ class Minder extends Programme {
 export class Playing {
   constructor(baked) { this.balls = []; this.set(baked); }
   // What stands where, once it has been fetched (play.json).
-  set(baked) { this.list = grounds(baked?.grounds).map(g => new Ground(g)); this.games = games(baked?.courts, this.balls); this.grid = new Map(); for (const g of this.games) { const r = hyp(g.L, g.W) / 2 + 7; for (let i = Math.floor((g.x - r) / 40); i <= Math.floor((g.x + r) / 40); i++) for (let j = Math.floor((g.z - r) / 40); j <= Math.floor((g.z + r) / 40); j++) { const k = i * 65536 + j; if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(g); } } }
+  set(baked) { this.list = grounds(baked?.grounds).map(g => new Ground(g)); this.games = games(baked?.courts, this.balls); this.spots = spots(baked?.spots, this.balls); this.grid = new Map(); for (const g of [...this.games, ...this.spots.filter(g => g.closed)]) { const r = hyp(g.L, g.W) / 2 + 7; for (let i = Math.floor((g.x - r) / 40); i <= Math.floor((g.x + r) / 40); i++) for (let j = Math.floor((g.z - r) / 40); j <= Math.floor((g.z + r) / 40); j++) { const k = i * 65536 + j; if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(g); } } }
   // Is this point on a court where people play, or where the equipment of a playground stands?
-  over(x, z) { for (const g of this.grid.get(Math.floor(x / 40) * 65536 + Math.floor(z / 40)) ?? []) { const [u, v] = g.uv(x, z); const far = !g.racket ? 1.4 : g.L > 20 ? 5.2 : 2; if (Math.abs(u) < g.L / 2 + far && Math.abs(v) < g.W / 2 + (g.racket ? far * 0.52 : far)) /* with the ground the players need behind the lines */ return true; } for (const g of this.list) if (Math.abs(g.x - x) < 30 && Math.abs(g.z - z) < 30) for (const [X, Z, r] of g.rounds) if (hyp(X - x, Z - z) < r) return true; return false; }
-  clear() { for (const g of this.list) { g.held.clear(); g.stands.length = 0; g.runs = null; } for (const g of this.games) g.clear(); this.balls.length = 0; }
+  over(x, z) { for (const g of this.grid.get(Math.floor(x / 40) * 65536 + Math.floor(z / 40)) ?? []) { const [u, v] = g.uv(x, z); const far = g.closed ?? (!g.racket ? 1.4 : g.L > 20 ? 5.2 : 2); if (Math.abs(u) < g.L / 2 + far && Math.abs(v) < g.W / 2 + (g.racket ? far * 0.52 : far)) /* with the ground the players need behind the lines */ return true; } for (const g of this.list) if (Math.abs(g.x - x) < 30 && Math.abs(g.z - z) < 30) for (const [X, Z, r] of g.rounds) if (hyp(X - x, Z - z) < r) return true; return false; }
+  clear() { for (const g of this.list) { g.held.clear(); g.stands.length = 0; g.runs = null; } for (const g of [...this.games, ...this.spots]) g.clear(); this.balls.length = 0; }
   // What the balls did since the last time, as one row of numbers.
   take() { const a = Float64Array.from(this.balls.flat()); this.balls.length = 0; return a; }
   // The courts round a point, or null. pick: the one where n more people make the best game.
-  courts(x, z) { const l = this.games.filter(g => hyp(g.x - x, g.z - z) < COURT + (g.L > 40 ? g.L / 2 : 0)); return l.length ? l : null; }
+  courts(x, z) { const l = [...this.games, ...this.spots].filter(g => hyp(g.x - x, g.z - z) < COURT + (g.L > 40 ? g.L / 2 : 0)); return l.length ? l : null; }
   // The court for n more people who came to x, z: near where they came to, with somebody to play against if there is one, not too full.
   pick(l, n, t, id, x, z) { let best = l[0], low = Infinity; for (const g of l) { const m = g.here(t), all = m + n, v = (all > g.room ? 100 + all : g.racket ? (all === 1 ? 0.4 : all % 2 ? 1.2 : 0) + (m ? 0 : 0.1) : m ? -Math.min(all, 6) * 0.05 : 0.4) + Math.max(0, hyp(g.x - x, g.z - z) - g.L / 2) / 9 + 0.3 * roll(11, 'court', id, g.id); if (v < low) { low = v; best = g; } } return best; }
   ground(x, z) { let best = null, low = NEAR; for (const g of this.list) { const d = hyp(g.x - x, g.z - z); if (d < low) { low = d; best = g; } } return best; }

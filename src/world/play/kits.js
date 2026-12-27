@@ -12,6 +12,14 @@ export const KITS = {
   mound: { box: [-1.5, -1.5, 1.5, 1.5], domes: [[0, 0, 1, MOUND]] },
   sandbox: { box: [-2, -2, 2, 2], sand: [[-0.7, -0.6], [0.75, -0.5], [-0.5, 0.75], [0.8, 0.8]], blocks: [[0, 0, 1.95]] },
 };
+// What stands at the places made for one thing (spots.js): [[part, x, z, dir, size]] for a kind of place, its middle, the direction of its length, its length and width. The bake adds the heights. BAR: the pull-up bar, and the low one for a heel while stretching, so far ahead of whoever stretches there (../assets/folk/act/street.js, HITS).
+export const BAR = { high: 2.30, low: 0.75, ahead: 0.80 };
+export function fittings(kind, x, z, turn, L, W, what = L > 9 ? 'both' : 'bars') { // what: bars, lowbar, both or ground at a place for exercise
+  const c = Math.cos(turn), s = Math.sin(turn), at = (u, v) => [x + u * c - v * s, z + u * s + v * c], along = -turn /* a piece's x axis along the length */, o = [], put = (part, u, v, dir = along, size = 1) => o.push([part, ...at(u, v), dir, size]);
+  if (kind === 'fit' && L > 4 && W > 2.4) { const two = what === 'both'; if (two || what === 'bars') put('bars', two ? -L * 0.22 : 0, 0); if (two || what === 'lowbar') put('lowbar', two ? Math.max(1.6, L * 0.26) : 0, two ? W * 0.12 : 0); } else if (kind === 'volley' && W > 7.6) put('volleynet', 0, 0, along + Math.PI / 2, W / 9);
+  else if (kind === 'skate') { const n = L > 60 ? 3 : L > 30 ? 2 : 1; for (let i = 0; i < n; i++) { const u = (i + 0.5) / n * L - L / 2; put(i % 2 ? 'rail' : 'ledge', u, (i % 2 ? 1 : -1) * W * 0.14); if (W > 14) put(i % 2 ? 'ledge' : 'rail', u + L / n * 0.28, (i % 2 ? -1 : 1) * W * 0.26); } }
+  else if (kind === 'ball') { const d = L * Math.SQRT1_2; for (const [u, v] of [[d, d], [d, -d], [L * Math.SQRT2, 0]]) put('base', u, v, along + Math.PI / 4); put('plate', 0, 0); put('rubber', L * 0.62, 0); put('backstop', -5.2, 0, along + Math.PI / 2); } return o;
+}
 // Posts and rails, and roofs, slides and rubber.
 export const TINTS = [[0x3d5c48, 0xb58c35], [0x2f5a86, 0xa33a2b], [0x85765a, 0x2f7a6c], [0x595f63, 0xb2622b], [0x4d4268, 0x5c7630], [0x2c6a6f, 0xd2b04a], [0x6d3a33, 0x3f6fa0]];
 // What the pieces [name, x, y, z, dir, size] of a playground offer, in the city.

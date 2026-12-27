@@ -17,9 +17,18 @@ People at places made for something do what the place is for. Owner's wish of 26
 - `node tools/life/games.mjs 12` plays twelve matches without a page and fails on people who jump or run too fast, balls that break off, and balls that do not leave racket, hands or foot.
 - `node .cache/fam/watch.mjs` (not in git) waits until somebody makes a given movement and photographs it.
 
+## Ball fields, skateparks, exercise, dogs
+
+- `tools/bake/spots.mjs` writes the list `spots` of `play.json` from `tools/data/purposes.json`: 83 ball fields with home plate, direction and base paths, 69 places for exercise, 29 volleyball courts (three of them the nets people put up on Marina Green), 9 skateparks, 2 bike parks, the skating ground at Sixth Avenue, 14 greens and courts for bowls, 57 dog areas. `--look` draws every ball field on its aerial photograph. Run it again after `play.mjs`, then release `things`.
+- `src/world/play/spots.js` has the programmes: softball with batter, pitcher and fielders in gloves, volleyball, bowls and bocce, rounds on a skateboard with ollies, and exercise in turns (pull-ups at the bar, push-ups, squats, lunges, sit-ups, stretching at the low bar). `kit.js` draws bases, plate, backstop, net and bars.
+- The movements are in `src/world/assets/folk/act/{street,field}.js`. When and where ball, bat, board and bar are met, how long a movement lasts and where the ball lies in the hand until then stands in `act/meet.js` (`HITS`, `SECONDS`, `HELD`), and `spots.js` reads it there. A softball that has been caught is out of sight in the glove until the next throw; a volleyball is carried under the arm.
+- What somebody plays with (racket, bat, glove, board) stays with them between two strokes (`TAKES`, `GEAR` in `src/world/life/distant.js`). Quick strokes have their pictures where the arm swings (`QUICK`).
+- Dogs: `src/world/play/walkies.js` finds in the files of life who is out because of the dog, also on the way home. `src/world/play/dogs.js` is what the dog does: at the owner's side on a hanging leash, sniffing, waiting, sitting down; in a dog area it runs free, chases others and comes back. `src/world/assets/dogs.js` draws twelve breeds. A household keeps the same dog for ever.
+
 ## Not there yet
 
-- Baseball and softball fields (39), volleyball (4), skateparks (6), places for exercise (14), bowling greens, dog areas: people still stand, walk or talk there.
+- Fishing piers, golf courses, surf, kites, model boats, chess tables: known (`purposes.json`), but nobody goes there for it yet. That is for the next run of life.
+- Horseshoes, handball, archery, bike polo and disc golf have no programme.
 - 33 play areas have no equipment: no walkable ground in the residents' map, or trees and shrubs all over.
 - Few people come to the courts on a Tuesday morning, so big soccer fields are mostly empty and matches are small. The next run of life should send more, in groups, and in clothes for sport.
 - Visitors on their way to somewhere else may still walk through a swing set; the residents' map of walkable ground does not know the equipment.

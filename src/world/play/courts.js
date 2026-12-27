@@ -4,14 +4,17 @@
 //   m.at(t, o)                                                                 the piece of motion at t, as in playing.js
 //   balls: [number, kind, x0, h0, z0, t0, x1, h1, z1, t1, how]                 h: metres of its middle above the ground; how: 0 straight, 1 thrown (gravity), 2 lying there, 3 gone into somebody's hand
 import { roll } from '../../life/rand.js'; import { M } from '../life/styles.js'; import { Programme } from './programme.js';
-export const SPORT = { TENNIS: 0, PICKLEBALL: 1, BASKETBALL: 2, HALF: 3, VOLLEYBALL: 4, SOCCER: 5, FOUR_SQUARE: 6, SINGLES: 7 }, BALL = { tennis: 0, basket: 1, soccer: 2, paddle: 3 }, SIZE = [0.034, 0.12, 0.11, 0.037];
+export const SPORT = { TENNIS: 0, PICKLEBALL: 1, BASKETBALL: 2, HALF: 3, VOLLEYBALL: 4, SOCCER: 5, FOUR_SQUARE: 6, SINGLES: 7 }, BALL = { tennis: 0, basket: 1, soccer: 2, paddle: 3, softball: 4, volley: 5, bowl: 6, bocce: 7 }, SIZE = [0.034, 0.12, 0.11, 0.037, 0.049, 0.105, 0.061, 0.053];
 const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { a %= 6.283185307; return a > Math.PI ? a - 6.283185307 : a < -Math.PI ? a + 6.283185307 : a; }, sum = a => a.reduce((x, y) => x + y, 0);
 // How long a movement takes, at which share of it the ball is met or leaves the hand, and where it is then: left, up and ahead of somebody 1.75 m tall (../assets/folk/act/play.js).
 export const LONG = { forehand: 1.15, backhand: 1.15, service: 1.9, shoot: 1.25, pass: 0.9, kick: 1.0 }, HIT = { forehand: [0.5, -0.91, 0.98, 0.57], backhand: [0.5, 0.69, 0.96, 0.59], service: [0.62, -0.13, 2.55, 0.41], toss: [0.32, 0.14, 1.90, 0.40], shoot: [0.6, -0.14, 2.32, 0.36], pass: [0.45, 0, 1.26, 0.72], kick: [0.5, -0.06, 0.11, 0.40] }, HELD = [0, 1.06, 0.40], HAND = [-0.36, 0.86, 0.36], FOOT = [-0.06, 0.11, 0.42], RIM = 3.05, BEAT = 0.62;
 
-class Man extends Programme {
-  constructor(g, id, t, q) { super(g, id, t, q.at[0], q.at[1], q.dir ?? 0); this.k = q.k ?? 1; this.until = q.until; this.fresh = !!q.fresh; this.on = false; this.end = this.team = 0; }
+const BEGAN = 13; // seconds a game has been going on already when the page opens on it
+export class Man extends Programme {
+  constructor(g, id, t, q) { super(g, id, t, q.at[0], q.at[1], q.dir ?? 0, q.fresh && g.T <= t ? BEGAN : 0); this.k = q.k ?? 1; this.f = !!q.f /* a woman: shorter arms (meet.js, HELD) */; this.until = q.until; this.fresh = !!q.fresh; this.on = false; this.end = this.team = 0; this.arms = g.racket || g.stance; }
   next() { this.g.more(this); }
+  // Whoever comes to play tennis has the racket in the hand from the first moment on, and on a ball field the glove (distant.js shows it once it has seen them hold it).
+  at(t, o) { super.at(t, o); if (this.arms && !o.on && (o.move === M.idle || o.move === M.look)) { this.arms = false; o.move = this.g.stance ?? M.racket; o.until = Math.min(o.until, t + 0.5); } else if (o.move === (this.g.stance ?? M.racket)) this.arms = false; return o; }
   till(move, t1, x, z, dir) { this.add(move, t1 - this.t, x, z, dir); }
   stay(t1, move = M.idle, dir = this.dir) { if (t1 > this.t) this.add(move, t1 - this.t, this.x, this.z, dir); return this; }
   // To a place at v m/s, faster if that is what it takes to be there by then. look: which way they keep looking when it is only some steps to the side.
@@ -40,7 +43,7 @@ export class Game {
   fly(a, t0, b, t1, how = 1, n = this.ball) { if (!(t1 > t0)) return; const w = this.now; if (w && w.n === n && hyp(w.p[0] - a[0], w.p[1] - a[1], w.p[2] - a[2]) < 1.4) { if (t0 - w.t < 0.03) a = w.p; else if (t0 - w.t < 20) this.balls.push([this.id * 8 + n, this.kind, w.p[0], w.p[1], w.p[2], w.t, a[0], a[1], a[2], t0, 0]); /* somebody waited with it in their hands */ if (how === 2) b = a; } this.now = { n, t: t1, p: b }; this.balls.push([this.id * 8 + n, this.kind, a[0], a[1], a[2], t0, b[0], b[1], b[2], t1, how]); }
   gone(t, n = this.ball) { if (this.now?.n === n) this.now = null; this.balls.push([this.id * 8 + n, this.kind, 0, 0, 0, t, 0, 0, 0, t, 3]); }
   // It bounces on from a point of the ground, lower and lower, rolls and lies there. d: the way it goes, v: how fast. Returns where and when.
-  spend(p, t, [dx, dz], v, high = 0.7) { const r = SIZE[this.kind], far = this.racket ? [this.L / 2 + 4.6, this.W / 2 + 2.2] : [this.L / 2 + 1, this.W / 2 + 1]; let [x, , z] = p; const on = l => { let [u, w] = this.uv(x + dx * l, z + dz * l); u = clamp(u, -far[0], far[0]); w = clamp(w, -far[1], far[1]); return this.w(u, w); }; for (let i = 0; i < 4 && high > 0.05; i++) { const T = 2 * Math.sqrt(2 * high / 9.81), [X, Z] = on(v * T); this.fly([x, r, z], t, [X, r, Z], t + T); t += T; x = X; z = Z; high *= 0.36; v *= 0.72; } const [X, Z] = on(v * 0.9); this.fly([x, r, z], t, [X, r, Z], t + 1.5, 0); this.fly([X, r, Z], t + 1.5, [X, r, Z], t + 90, 2); return { x: X, z: Z, t: t + 1.5, n: this.ball }; }
+  spend(p, t, [dx, dz], v, high = 0.7) { const r = SIZE[this.kind], far = this.racket ? [this.L / 2 + 4.6, this.W / 2 + 2.2] : this.edge ?? [this.L / 2 + 1, this.W / 2 + 1]; let [x, , z] = p; const on = l => { let [u, w] = this.uv(x + dx * l, z + dz * l); u = clamp(u, -far[0], far[0]); w = clamp(w, -far[1], far[1]); return this.w(u, w); }; for (let i = 0; i < 4 && high > 0.05; i++) { const T = 2 * Math.sqrt(2 * high / 9.81), [X, Z] = on(v * T); this.fly([x, r, z], t, [X, r, Z], t + T); t += T; x = X; z = Z; high *= 0.36; v *= 0.72; } const [X, Z] = on(v * 0.9); this.fly([x, r, z], t, [X, r, Z], t + 1.5, 0); this.fly([X, r, Z], t + 1.5, [X, r, Z], t + 90, 2); return { x: X, z: Z, t: t + 1.5, n: this.ball }; }
 
   // ---- who plays and who waits
   more(m) {
