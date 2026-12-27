@@ -138,3 +138,15 @@ Photographs, Wikimedia Commons: 2017 SFMOMA from Yerba Buena Gardens, 19 April 2
 **Left out**: the letters of the museum and its banners (a real logo), sculptures on the terraces, the louvred roof over the machine court.
 
 Street trees before the front: three slender ones that the rules took for redwoods are Brisbane box like their neighbours (`trees.js`).
+
+## Not built yet: the station entrances on Market Street
+
+**Where they are.** `load('rails').filter(r => r.kind === 'subway_entrance')` (`tools/data/index.mjs`, OpenStreetMap) gives 71 for the whole city, each with place, exit number and mostly a name. On Market Street, exit numbers A on the north side, B on the south side:
+
+- Van Ness (sheet J5): (10.9, 2934.5), (17.5, 2966.3), (22.5, 2914.2), (68.1, 2877.4), (73.9, 2909.8)
+- Civic Center (J5): A2 (446.0, 2498.2), B2 (461.3, 2514.2), A3 (507.1, 2405.7) in United Nations Plaza, (530.6, 2412.5), B3 (542.1, 2433.7), A4 (599.0, 2344.1), B4 (615.6, 2360.1)
+- Powell Street (K5, K4): B1 (1005.9, 1967.1), Hallidie Plaza A1 (stands), B2 (1079.5, 1892.9), (1134.9, 1847.4), A2 (1163.8, 1774.7), A3 (1169.2, 1734.6), (1170.7, 1769.7), B3 (1177.7, 1793.5), A4 (1237.0, 1700.8), B4 (1254.3, 1716.3)
+- Montgomery Street (K4, L4): A1 (1522.7, 1394.6), B1 (1536.6, 1430.8), A2 (1574.3, 1357.2), B2 (1634.2, 1333.7), A3 (1666.5, 1269.0), A4 (1667.0, 1210.1), B3 (1681.7, 1286.3) and two without a name
+- Embarcadero (L4): A3 (1914.5, 1018.5), B3 (1930.9, 1034.3), A2 (1988.7, 943.1), (2009.7, 922.9), B2 (2013.6, 951.0), A1 (2077.6, 854.4), B1 (2092.4, 871.4)
+
+**What it takes.** One kit (stairs, moving stairs, parapet, rails, lamp, the newer glass roofs, a post with a plain word and no logo) with length, width and direction per entrance, measured in the raw laser points of 2023. Every entrance is a hole in the pavement: outlines in `ground.js` (as at Hallidie Plaza), a new bake of J5, K5, K4 and L4 by the lead, and the walking map of `life` has to keep people out of the holes and may let them come up the stairs. So agree with both before starting.
