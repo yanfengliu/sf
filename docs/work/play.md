@@ -4,7 +4,7 @@ People at places made for something do what the place is for. Owner's wish of 26
 
 ## How it works
 
-- `tools/bake/play.mjs` writes `public/world/play.json`: 1,093 courts from the yards (sport, middle, direction, length, width) and 116 playgrounds with their equipment. A "dog play area" of the city's list is none of them (until 27 December 22 of those had swings and castles among the dogs). Run it again after `yards.mjs`, `trees.mjs`, `bushes.mjs`, `things.mjs` or a new run of life (it needs `life/<sheet>/net.bin`), then `node tools/own.mjs release things`.
+- `tools/bake/play.mjs` writes `public/world/play.json`: 1,093 courts from the yards (sport, middle, direction, length, width) and 116 playgrounds with their equipment. A "dog play area" of the city's list is none of them (until 27 December 22 of those had swings and castles among the dogs). What stands stays where it is when it runs again (the residents' map has holes around the equipment it knew; `anew` chooses all places again, and then that map has to follow). Run it again after `yards.mjs`, `trees.mjs`, `bushes.mjs`, `things.mjs` or a new run of life (it needs `life/<sheet>/net.bin`), then `node tools/own.mjs release things`.
 - The two playgrounds before City Hall are modelled by hand (`regions/civic-center/playgrounds.js`); where one swings, slides and climbs there stands in `src/world/play/places.js`.
 - `src/world/play/kits.js` holds every piece of equipment as numbers: the ground it needs, the way up, the way down, the seats. `kit.js` draws the same numbers. A new piece needs both, and a line in `WISH` of the bake.
 - `src/world/play/playing.js` makes the programmes of children (swing, slide, mound, sand, running, back to the parent) and of those who mind them (watch, talk, push a swing). `courts.js` plays tennis, pickleball, basketball and soccer: who serves, where the ball lands, who gets there in time, who scores. Both run in the helper (`src/world/life/near.worker.js`), half a minute ahead.
@@ -29,7 +29,7 @@ People at places made for something do what the place is for. Owner's wish of 26
 
 - Fishing piers, golf courses, surf, kites, model boats, chess tables: known (`purposes.json`), but nobody goes there for it yet. That is for the next run of life.
 - Horseshoes, handball, archery, bike polo and disc golf have no programme.
-- 33 play areas have no equipment: no walkable ground in the residents' map, or trees and shrubs all over.
+- 18 play areas have no equipment: no walkable ground in the residents' map, or trees and shrubs all over.
 - Few people come to the courts on a Tuesday morning, so big soccer fields are mostly empty and matches are small. The next run of life should send more, in groups, and in clothes for sport.
 - Visitors on their way to somewhere else may still walk through a swing set; the residents' map of walkable ground does not know the equipment.
 - `folktest.mjs` feeds seconds and not shares, so it does not check the new movements.

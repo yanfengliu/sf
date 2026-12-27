@@ -4,13 +4,13 @@ State of 27 December 2026. The expert's list and what was done about it is in [s
 
 ## Missing
 
-- South of the county line (Daly City, Brisbane) stand 6,891 houses since 27 December; nobody lives in them yet, and their yards are plain. Some lots in the south of the city (sheet E11) are empty. Hunters Point, Treasure Island, the ground under I-80, the Potrero bus yard and the port are wide and bare; Angel Island is bare.
+- South of the county line (Daly City, Brisbane) stand 6,891 houses since 27 December; nobody lives in them yet, their yards are plain, and the streets there have no lamps, poles or signs. Whoever flies further south finds houses on bare ground. Some lots in the south of the city (sheet E11) are empty. Hunters Point, Treasure Island, the ground under I-80, the Potrero bus yard and the port are wide and bare; Angel Island is bare.
 - The two squares south of the city line (K12, L12) and the freight wharf (N7) have their ground since 26 December, but no lamps, poles or signs yet, and few bushes.
-- No station entrances of BART and Muni, no trusses on two drawbridges, no poles at stops of companies other than Muni, no scooters or bicycles at racks in the streets, no kelp and driftwood.
+- 33 ways down into the stations between Embarcadero and Castro and at 16th and 24th Street stand since 27 December; Glen Park, Balboa Park, Forest Hill and the stations of the Central Subway have none yet, and nobody stands on a moving stair, everybody takes the steps. No poles at stops of companies other than Muni, no scooters or bicycles at racks in the streets, no kelp and driftwood.
 - Many famous buildings still wear a front made by rule: Palace Hotel (its outline and first facts are in `regions/soma/notes.md`), Moscone Center and others (list in [landmarks.md](landmarks.md)).
-- United Nations Plaza has its brick, its beds and the western pile of the fountain; the lower blocks, the water, the statue of Simón Bolívar, the pillars with the names of the member states and the stairs of the station are missing.
-- The turntables of the cable cars at Powell and Market, Beach and Hyde and Bay Street lie in the street but do not turn, the arch at Beach and Hyde is missing, and a few parked cars stand on the one at Bay Street until the next run for parked cars.
-- 19 fountains run, five more wait until the residents know of them (wish 785: Ghirardelli Square, Tortoises, Botanical Garden and two others). Their basins are as large as in the aerial picture, their walls and jets are made by rule; figures are missing (the mermaids of Ghirardelli Square, the tortoises on Nob Hill, the dandelions). About 25 more on the map are hidden under trees or roofs in the picture and are left out, Lotta's Fountain on Market Street among them.
+- United Nations Plaza has its brick, its beds, the skate floor and the fountain; the statue of Simón Bolívar and the pillars with the names of the member states are missing.
+- The turntables of the cable cars at Powell and Market, Beach and Hyde and Bay Street are built but do not turn, and the arch at Beach and Hyde is missing (its place is not known).
+- 24 fountains run. Their basins are as large as in the aerial picture, their walls and jets are made by rule; figures are missing (the mermaids of Ghirardelli Square, the tortoises on Nob Hill, the dandelions). About 25 more on the map are hidden under trees or roofs in the picture and are left out, Lotta's Fountain on Market Street among them.
 - The film over the whole city is not made; it comes when the city is done, with what the owner wants in it. The tool for it works ([film.md](film.md)), tried with placed people, fog, a running sun and 4K: no sound, only cuts and fades between shots, and every take meets other traffic.
 
 ## People and traffic
@@ -32,7 +32,7 @@ State of 27 December 2026. The expert's list and what was done about it is in [s
 - Which bush is which kind; where hills are mown or wild; what grows under closed woods; which paths are bare earth (15 km, by their color from the air); steps of timber in the woods (236 flights); fences where a garden falls steeply. How dry a lawn is comes from one summer day.
 - About 880 sidewalk trees got the kind of their nearest listed neighbor. Trees and bushes on the Marin side and heights there were not measured by laser.
 - Fog, surf and waterfalls: place, size and timing are modeled, not a forecast. No tide anywhere. No surf at China Beach and at the Sutro Baths.
-- All light after dark, except where a photograph showed it. Parking lots have no lights yet and lie in the dark.
+- All light after dark, except where a photograph showed it, the 5,296 lamps of the parking lots among it. Cars leave offices and shops in the evening by a curve for every kind of neighborhood; the cars along the curbs are the same all day.
 - Piers: shapes and heights are measured, doors and windows follow the Port's nomination and photographs of 1977; Pier 38 has no photograph. The cruise terminal's water side, west wall and night light are guessed.
 - Railway: tracks from the map, heights from the survey, trains by eye after six photographs. Five trains stand, none runs, nobody gets on; the tunnels have no tracks.
 - Point Lobos and Seal Rocks: heights measured, blocks laid by lot. Tunnel mouths are only dark openings. Louis' and the Cliff House: sides towards the sea assumed; the Cliff House is partly lit although it has been closed since 2020.
@@ -46,7 +46,9 @@ State of 27 December 2026. The expert's list and what was done about it is in [s
 
 - Ground under viaducts has the color of the deck above; small steps at some borders between sheets; bridges in streets have only their yellow line; falling water shows dotted edges when magnified; faint specks on the Academy's roof from the air.
 - Yerba Buena Island was one big building site when the city was surveyed: curbs, walks and lanes around Yerba Buena Road are a jumble of slabs with gaps. It needs the new roads drawn by hand. Along Terry A Francois Boulevard lies a wide strip of bare gravel.
-- Grass stands on a white path in the courtyard south of the ramps of the Bay Bridge (2597, 1826).
+- Whoever turns round in the first seconds after opening the page sees the city behind without its far houses, and the freeways about ten seconds later.
+- The solar field on the Sunset Reservoir lies flat, a hand's breadth above the roof; rows, blocks and walkways are by eye.
+- Cars park at a few red curbs of Market Street, where nobody may.
 - The terrace of the Grand Hyatt at Union Square is a flat roof with a fountain on it, not yet a plaza with steps, hedges and tables (wish to the downtown session).
 - Two silos near Bay and Mason Street still look like stair towers with windows. The other tanks of the city are tanks since 26 December (regions/tanks).
 
@@ -60,7 +62,7 @@ State of 27 December 2026. The expert's list and what was done about it is in [s
 
 ## Play and sport, 27 December
 
-- Softball, volleyball, bowls, skateboards, roller skates and exercise have their movements, drawn by rule and measured on several bodies; only three were laid beside photographs, none beside film. Golf, fishing, kites, model boats and chess tables wait for the next run of life; 33 play areas have no equipment ([play.md](play.md)).
+- Softball, volleyball, bowls, skateboards, roller skates and exercise have their movements, drawn by rule and measured on several bodies; only three were laid beside photographs, none beside film. Golf, fishing, kites, model boats and chess tables wait for the next run of life; 18 play areas have no equipment ([play.md](play.md)).
 - Dogs: twelve breeds by eye, not laid beside photographs; their heads and tails on slopes were not judged. Two people of one household can be out with two different dogs.
 - Players come in everyday clothes, and on a weekday morning there are few of them.
 - Visitors on their way elsewhere may walk through a swing set.
