@@ -4,7 +4,11 @@ import * as THREE from 'three';
 export const fogU = { tWay: { value: null }, tDrift: { value: null }, uWay: { value: new THREE.Vector4(0, 0, 1, 1) }, uFog: { value: new THREE.Vector4(0, 235, 0, 1) }, uMove: { value: new THREE.Vector4() } }; // uFog: reach, thickness, density per metre
 export const FIELD = /* glsl */`
 uniform sampler2D tWay, tDrift; uniform vec4 uWay, uFog, uMove;
-vec2 fogWay(vec2 p) { return textureLod(tWay, (p - uWay.xy) * uWay.zw, 0.0).rg * 12750.0; } // metres of way behind the ocean; metres to the nearest fog
+// Metres of way behind the ocean; metres to the nearest fog. Beyond the map the coast runs on, south-southeast towards Half Moon Bay and northwest to Point Reyes, and the front wanders in and out; from far above it would otherwise look drawn with a ruler.
+vec2 fogWay(vec2 p) {
+  float s = max(p.y - 14400.0, 0.0), n = max(-13400.0 - p.y, 0.0), o = s + n;
+  if (o > 0.0) p.x += n * 0.55 - s * 0.24 + (textureLod(tDrift, p / 41000.0 + 0.31, 2.0).r - 0.5) * min(o * 1.1, 15000.0) + (textureLod(tDrift, p / 13000.0, 3.0).r - 0.5) * min(o * 0.6, 4200.0);
+  vec2 w = textureLod(tWay, (p - uWay.xy) * uWay.zw, 0.0).rg * 12750.0; return o > 0.0 ? vec2(w.x, w.y * 0.45) : w; }
 float fogNoise(vec2 p, float size, float t) { return textureLod(tDrift, p / size, max(0.0, log2(t * 0.0022 * 256.0 / size))).r; }
 // Upper side, lower side, and how far inside the front (metres).
 vec3 fogLayer(vec2 p, float t) {
