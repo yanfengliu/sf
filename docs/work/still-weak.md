@@ -48,6 +48,8 @@ State of 27 December 2026. The expert's list and what was done about it is in [s
 - Yerba Buena Island was one big building site when the city was surveyed: curbs, walks and lanes around Yerba Buena Road are a jumble of slabs with gaps. It needs the new roads drawn by hand. Along Terry A Francois Boulevard lies a wide strip of bare gravel.
 - In the first ten to fifteen seconds after opening the page the picture is sharp but not as even as later (about 40 pictures a second): the script still prepares movements and sends the rest of the city to the graphics card. A helper thread for the movements (`Distant.poses`) would take that off the page.
 - Whoever turns round in the first seconds after opening the page sees the city behind without its far houses, and the freeways about ten seconds later.
+- Whoever jumps to a far place in the first twenty seconds after opening the page stands on plain gravel there for some seconds: the painted ground of that square (courts, paths, beds) is still on its way (seen at the tennis center, 27 December: missing after 19 s, there after 27 s).
+- The three mouths of the garage under Union Square on Geary Street are flat black panels (wish 867).
 - The solar field on the Sunset Reservoir lies flat, a hand's breadth above the roof; rows, blocks and walkways are by eye.
 - The terrace of the Grand Hyatt at Union Square is a flat roof with a fountain on it, not yet a plaza with steps, hedges and tables (wish to the downtown session).
 - Two silos near Bay and Mason Street still look like stair towers with windows. The other tanks of the city are tanks since 26 December (regions/tanks).
