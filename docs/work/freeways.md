@@ -12,11 +12,15 @@ Owner: `freeways` (`src/world/freeways/**`, `tools/bake/freeways.mjs`, `tools/ba
 - Eight tunnels and underpasses, measured at their mouths in the raw scan: the four vaults of Presidio Parkway with leaning collars, the MacArthur Tunnel with its turquoise headwalls, the box of I-280 in Daly City, the underpasses at the toll plaza and at Glen Park. Inside, the light comes from the lamps and from the distance to the mouth (`inside.js`), because no probe and no shadow of the page knows about it.
 - Presidio Parkway's own guard: a kerb with two red square rails, also in the tunnels.
 - The toll plaza of the Golden Gate Bridge by hand after the rolled-out scan: the whole pavement between the gate, the two view areas and Lincoln Boulevard as one surface, 40 lines and 60 marks where they really lie, the gate itself (two roofs, grooved orange towers, booths without anybody, islands, cushions, boards, lane signals, lane numbers, the clock that tells the page's time), the movable barrier in steel shells of one metre with the machine that moves it, red kerbs, the bridge's orange lamps.
-- A mask that makes the ground give way where a road lies on it, and below the middle of a tunnel's shell where the wide cells of the terrain would cut through the vault (`hole.js`).
+- A mask that makes the ground give way where a road lies on it, and below the middle of a tunnel's shell where the wide cells of the terrain would cut through the vault (`hole.js`). It also keeps the sea out of the six stairs to Embarcadero station that lead below its level (`PITS` and `passages` in `grow.js`, from the outlines in `regions/soma/entrances/plan.js`).
 - Ramps begin and end on the line where the asphalt of the grown streets begins (114 mouths), slanted from corner to corner where the crossing is, and lie there on the ground the streets are grown on. An end that would hang over a street or stop in a bank of earth goes on, up to 34 m, to the first line where all five of its heights fit. Where two roads part or join, both follow the lines painted there.
 - What stands on them: 454 lamps where the scan has them (cobra heads on tall posts, the red arcs of Presidio Parkway, four high masts at the interchanges), 75 sign bridges with the true panels and their words (route shields, distances and exit numbers worked out from the map's own exits and destinations, not typed in), message boards with the state's texts and travel times, 39 exit signs at the noses, 40 entrance signs, 171 wrong-way signs, speed signs, crash cushions, cameras. The lamps light the roads at night through the city's own lamp system (`things`).
 
 - The bridges of the city's streets, 70 of them, over the freeways, over other streets and over water: 18th, 20th, 22nd, 23rd Street, Mariposa, Cesar Chavez with its ramps, 3rd and 4th Street at the creeks, Alemany, Geneva, San Jose and Ocean Avenue, Mission, Silver, Paulding, Paul, Oakdale, Fillmore over Geary, Hyde over Broadway, Market at Portola, Lincoln Way and Sloat over Sunset Boulevard, the bus ramps of the Transbay Terminal and others. Each has the sidewalks, kerbs, parapets and pipe rails that the scan shows, wire fences where points stand above the parapet (bent inwards where they are), rails of streetcars and cable cars in the deck, supports by make, year, spans and slant of the National Bridge Inventory, and end walls that lie as aslant as the road below. Every end meets the drawn street within a few centimetres, its kerbs on the drawn kerbs, its walks on the drawn walks.
+- **The two drawbridges of Mission Creek**, member by member (`draw.js`), both of Strauss's make. The joints are read from the raw laser points of 2023, the make of the members from free photographs (list at the end).
+  - **3rd Street** (1933): two trusses that turn about their heels, a tower over the road with the house of the machines, and on top of it a second pair of trusses with two blocks of concrete at the far end, 4.3 m wide in the west and 3.2 m in the east, as the scan has them. Laced braces, joint plates, catwalks, small lamps; on the quays the bridge tender's houses, the red booth and the gates.
+  - **4th Street** (1916): two low riveted trusses, behind them a tail that carries one block of concrete, a lattice tower above the road. The bridge tender's house with its stairs, the store across the road, the little house at the other end, frames for the wires of the T line, gates, notice boards, piles in the water.
+  - One version for every distance: plates and boxes are solids (4,700 triangles), lacing and railings 5,000 thin rods that keep their exact share of a pixel, rivets are drawn by the shader. Nothing is exchanged when the picture zooms.
 - Cyril Magnin Street over Hallidie Plaza: walks of red brick in herringbone and no barrier, for the plaza's own bronze railing stands there (`regions/soma/hallidie`). Below it nothing of mine stands from 44.75 to 55.25 m, where the plaza's passage runs.
 - The tunnels and underpasses of the city's streets, with their open cuts:
   - **Broadway Tunnel** (1952), from Larkin to Mason Street, 880 m. In the west the cut between high walls, the pier and the bridge of Hyde Street, two arches in front of the bores, four vents, the year on the pier. The bores in glazed yellow tiles to 3 m and small cream ones above, one bright line of lamps that mirrors in them, walks in two steps with dark red railings. In the east the flat tiled hall below the house on Mason Street with its columns and eight rows of tubes, the stucco front with a flood lamp, and the base of the house: piers, beam with drain pipe, ledge, bronze plaque, repainted panels. The house above (`buildings`) stands on it at 46.50 m.
@@ -62,7 +66,7 @@ Owner: `freeways` (`src/world/freeways/**`, `tools/bake/freeways.mjs`, `tools/ba
 | `check.mjs` | overlaps, jumps, slopes and kinks of the whole net |
 | `../freeways.mjs` | packs the recipe |
 
-In the page: `recipe.js` opens it, `walls.js` tells what stands at the edges, `grow.js` makes decks and barriers, `tube.js` and `tunnels.js` the tunnels, `under.js` girders, columns and abutments, `mask.js` the ground's mask, `deck.js`, `parts.js` and `signs.js` the materials, `gear.js` lamps, sign bridges and signs, `signface.js` what a sign looks like, `works.js` the makes of viaducts with their parapets, `marks.js` painted marks, `plates.js` small solids, `toll.js` the gate, `portals.js` what is made by hand at the mouths of the city's tunnels, `hang.js` signs and painted words there, `street.js` kerbs, walks and railings of streets.
+In the page: `recipe.js` opens it, `walls.js` tells what stands at the edges, `grow.js` makes decks and barriers, `tube.js` and `tunnels.js` the tunnels, `under.js` girders, columns and abutments, `mask.js` the ground's mask, `deck.js`, `parts.js` and `signs.js` the materials, `gear.js` lamps, sign bridges and signs, `signface.js` what a sign looks like, `works.js` the makes of viaducts with their parapets, `marks.js` painted marks, `plates.js` small solids, `toll.js` the gate, `portals.js` what is made by hand at the mouths of the city's tunnels, `hang.js` signs and painted words there, `draw.js` the two drawbridges, `street.js` kerbs, walks and railings of streets.
 
 ## What comes after the first picture
 
@@ -114,6 +118,9 @@ Two pages built side by side, old and new, with processor time per process: `.ca
 - A file that is program and library at once starts its helper part only on a mark of its own. `scan.mjs` listened in every helper that imported it.
 - A scan from above gives a house below a deck the height of the deck. The free part of its footprint still shows the roof.
 
+- A railing belongs to its own stretch, not to the whole road: where a street with one kind led to a bridge with another, the first kind found ruled for both and the second was never drawn.
+- The scan takes the steel of a truss for a fence above the walk. A make of bridge can say that there is none (`clear` in `works.js`).
+
 ## Measured
 
 - Everything here on the ground of 25 December, 02:37, the last one.
@@ -143,7 +150,7 @@ Two pages built side by side, old and new, with processor time per process: `.ca
 - Beside walls the drawn ground is still off the scan by one to four metres in a few places: 3rd Street at Bayshore, (1930, 9420) and (1950, 9410), and the ramp to Cesar Chavez Street, (1283, 5800). My roads no longer follow it there, but the slope beside them does.
 - Small ones: a column at the left rim of I-280 at (-2060, 8129), 1.5 m without a barrier where two roads meet at (-1104, 7600), a ragged apron at (-1290, 7690) where one deck ends and Monterey Boulevard's begins, the paved strips of the rails on Ocean Avenue ending 3 m apart.
 - The middle of Broadway's western cut is paved; in life young trees stand in it (wish to `plants` follows with the space for them).
-- 3rd Street at Mission Creek and 4th Street at the Channel are drawbridges with steel trusses above the road. The decks stand, the trusses do not (wish to `things`).
+- The drawbridges stay down; nothing opens them. No free photograph shows the roadway on the leaf of 3rd Street, so it is paved like the streets beside it.
 - The upper parts of the bridges are bare: no lamps, no signs on their sides, no trolley wires where the streets' own wires leave a gap.
 - Illinois Street over Islais Creek has walks outside its walls; the model has only the roadway and the walls.
 - A strip along the front wall of a deck's gore is square where two decks part; in life some are pointed.
@@ -158,6 +165,7 @@ Two pages built side by side, old and new, with processor time per process: `.ca
 
 ## For the film
 
+- Mission Creek in the late afternoon: low over the water from the ballpark, under the two hanging blocks of the 3rd Street bridge, through the bars of its tower and over the leaf, up the creek to the 4th Street bridge. At dusk the small lamps on the steel come on.
 - Broadway at dusk, low over the street from Powell Street towards the lit hall below the house with the dark dragon relief, in between the columns, through the yellow bore with the lamp line running along the tiles, out into the cut and under Hyde Street.
 - Stockton Tunnel on foot height at night: bows of light on yellow, then red, UNION SQUARE behind, CHINATOWN ahead.
 - The N line: out of the round mouth of the Sunset Tunnel at Duboce Park, between the red walls and under the banded pipes, up into the trees.
@@ -167,3 +175,18 @@ Two pages built side by side, old and new, with processor time per process: `.ca
 - Through the tunnels of Presidio Parkway with the red rails, out into the light above Crissy Field.
 - The toll plaza at 6:30 in the evening with the orange lamps, the movable barrier and its machine.
 - 18th Street over the freeway at night: the pipe rail in front of the moving lights.
+
+## Photographs of the drawbridges
+
+Studied for shapes and colours only; none of them is part of the page.
+
+- Mike Peel (www.mikepeel.net), CC BY-SA 4.0: [Lefty O'Doul Bridge 2016 4](https://commons.wikimedia.org/wiki/File:Lefty_O%27Doul_Bridge_2016_4.jpg), [Lefty O'Doul Bridge 2016 5](https://commons.wikimedia.org/wiki/File:Lefty_O%27Doul_Bridge_2016_5.jpg), [Lefty O'Doul Bridge 2016 6](https://commons.wikimedia.org/wiki/File:Lefty_O%27Doul_Bridge_2016_6.jpg), [Lefty O'Doul Bridge 2016 7](https://commons.wikimedia.org/wiki/File:Lefty_O%27Doul_Bridge_2016_7.jpg), [Lefty O'Doul Bridge 2016 8](https://commons.wikimedia.org/wiki/File:Lefty_O%27Doul_Bridge_2016_8.jpg)
+- Daniel Ramirez from Honolulu, USA, CC BY 2.0: [The 3rd Street Bridge (4438954745)](https://commons.wikimedia.org/wiki/File:The_3rd_Street_Bridge_%284438954745%29.jpg), [The 3rd Street Bridge (4439730846)](https://commons.wikimedia.org/wiki/File:The_3rd_Street_Bridge_%284439730846%29.jpg), [The Counterweights at the 3rd Street Bridge (4438954125)](https://commons.wikimedia.org/wiki/File:The_Counterweights_at_the_3rd_Street_Bridge_%284438954125%29.jpg)
+- John Martinez Pavliga from San Pablo, USA, CC BY 2.0: [McCovey Cove Stitch (6157466165)](https://commons.wikimedia.org/wiki/File:McCovey_Cove_Stitch_%286157466165%29.jpg)
+- Dllu, CC BY-SA 4.0: [Panorama of AT&T Park at night](https://commons.wikimedia.org/wiki/File:Panorama_of_AT%26T_Park_at_night.jpg)
+- Pi.1415926535, CC BY-SA 3.0: [T Third Street train on 4th Street bridge, April 2018](https://commons.wikimedia.org/wiki/File:T_Third_Street_train_on_4th_Street_bridge,_April_2018.JPG), [4th Street bridge, San Francisco, April 2018](https://commons.wikimedia.org/wiki/File:4th_Street_bridge,_San_Francisco,_April_2018.JPG), [4th Street bridge showing counterweight, April 2018](https://commons.wikimedia.org/wiki/File:4th_Street_bridge_showing_counterweight,_April_2018.JPG), [Mission Creek from 4th Street, April 2018](https://commons.wikimedia.org/wiki/File:Mission_Creek_from_4th_Street,_April_2018.JPG)
+- res8qr6m, CC BY 2.0: [T Third Street train crossing Mission Creek, May 2008](https://commons.wikimedia.org/wiki/File:T_Third_Street_train_crossing_Mission_Creek,_May_2008.jpg)
+- 9yz, CC BY 4.0: [SF Muni T Third Street - Crossing 4th St. Bridge](https://commons.wikimedia.org/wiki/File:SF_Muni_T_Third_Street_-_Crossing_4th_St._Bridge.jpg), [Waymo Jaguar I-Pace - Front Quarter View 01](https://commons.wikimedia.org/wiki/File:Waymo_Jaguar_I-Pace_-_Front_Quarter_View_01.jpg)
+- Lexi Mattick, CC BY 4.0: [Mission Creek from Berry Street Pathway](https://commons.wikimedia.org/wiki/File:Mission_Creek_from_Berry_Street_Pathway.jpg)
+- Fastily, CC BY-SA 4.0: [Mission Bay, San Francisco 1 2023-12-29](https://commons.wikimedia.org/wiki/File:Mission_Bay,_San_Francisco_1_2023-12-29.jpg)
+- LFaraone, CC BY-SA 3.0: [Mission bay channel bridge at night](https://commons.wikimedia.org/wiki/File:Mission_bay_channel_bridge_at_night.jpg)
