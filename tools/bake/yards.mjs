@@ -180,10 +180,12 @@ export async function yard(S, { look: picture = false } = {}) {
   // Common ground: parks and squares belong to everybody, and so does what somebody has laid by hand. The odd lots of old plats that lie in them are nobody's garden.
   out.common = new Uint8Array(N); for (const q of [...await load('parks', { sheet: S, reach: 40 })]) if (q.shape && !/community garden|library|zoolog|concession/.test(q.kind)) for (const poly of q.shape) fillRings(poly, G, o => { out.common[o] = 1; });
   for (const { value } of await regional('ground')) for (const a of value?.areas ?? []) if (a.ring?.some(q => near(q[0], q[1], 80))) fillRings([a.ring, ...(a.holes ?? [])], G, o => { out.common[o] = 1; });
-  out.fences = fences(out); rails(out, ground.data); { const g = gaps(clearOfRoads(out.fences.runs, ground.data, box), through(ground.data, doors.ways), FENCE.GATE, k => k === FENCE.BOARDS || k === FENCE.LATTICE); out.fences.runs = g.runs; say.gates = g.gates; } out.ways = doors.ways; out.coats = coats; out.stalls = stalls(out, PARK);
+  out.fences = fences(out); rails(out, ground.data); out.fences.runs = out.fences.runs.filter(r => !DRAWBRIDGES.some(([p, q]) => [r.a, r.b, [(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2]].some(m => off(m, p, q) < 11))); { const g = gaps(clearOfRoads(out.fences.runs, ground.data, box), through(ground.data, doors.ways), FENCE.GATE, k => k === FENCE.BOARDS || k === FENCE.LATTICE); out.fences.runs = g.runs; say.gates = g.gates; } out.ways = doors.ways; out.coats = coats; out.stalls = stalls(out, PARK);
   if (picture) await show(out, rgb); return out;
 }
 // Where one could fall from a street or a walk over a retaining wall that ends at one's feet, a railing stands on it.
+// The drawbridges of Mission Creek have gates and railings of their own (src/world/freeways/draw.js): their axes, and how far a place is from one.
+const DRAWBRIDGES = [[[2646, 2797], [2572, 2682]], [[2379, 2889], [2444, 2954]]], off = (m, p, q) => { const dx = q[0] - p[0], dz = q[1] - p[1], t = Math.max(0, Math.min(1, ((m[0] - p[0]) * dx + (m[1] - p[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(m[0] - p[0] - dx * t, m[1] - p[1] - dz * t); };
 function rails(y, D) {
   let o = 0, w = 0, sum = 0; const decks = piers(y.box).filter(p => p.open && p.wide < 14) /* piers one may walk out on have a railing */, out = y.fences.runs, street = q => q >= 0 && (y.place[q] === 1 || y.place[q] === 0 || y.place[q] === 5);
   for (let i = 0; i < D.ln.array.length; i++) { const n = D.ln.array[i], from = o; o += n; if (D.lk.array[i] !== LINE.WALL) continue; const at = w; w += n; let run = [];

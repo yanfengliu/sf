@@ -5,4 +5,5 @@ export const ISLAND_BOX = [-590, -3040, -60, -2560];
 export const GONE = [[-5334,-3072.3],[-5291,-3075.8],[-5317.5,-2973.3],[-5288.3,-2975.8],[-5124.3,-1017.5],[-5093.5,-1020.5],[-5113.5,-904.3],[-5084,-908.3],[-2347,5230.3],[5197,9023],[2117.5,216.5],[4370.5,-1636],
   [1562.25,1878.75], // the terrace of Yerba Buena Gardens on the roof of Moscone Center: regions/squares
   [1271.5,1039.25],[1278.25,1077.25], // St. Mary's Square: a park on the roof of its garage, level with Quincy Street
+  [2401.13,2898.41],[2431.07,2928.44],[2623.45,2742.43], // beside the drawbridges of Mission Creek stand the tenders' real houses (src/world/freeways/draw.js)
   [-291,8546.75],[4257.5,-2235.75],[-5631.5,1726.5],[-4772.5,5005.75],[-3725.25,5747],[-6132.5,1616.75],[-2824.5,4061],[-2350.5,1167.25]]; // trees the laser took for sheds
