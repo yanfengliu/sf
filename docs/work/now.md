@@ -10,7 +10,7 @@ Updated 26 December 2026, 22:50. **Published 26 December, 22:46, first visit 7.8
 
 **GitHub:** the lead pushes `main` after every finished piece (the owner's wish of 26 December). So nothing goes into a commit that may not leave this computer: no keys, no names from city records, no local paths, no pictures under a licence that forbids it.
 
-**Goes out next:** a publish about every three to four hours, with whatever has been reported ready by then (one wish to the lead, see below). The first one is planned for about 02:00 on 27 December. What is missing, guessed or unchecked stands in `docs/work/still-weak.md`.
+**Goes out next:** the publish of about 00:45 on 27 December, with whatever is committed, released and reported ready by 00:35 (one wish to the lead, see below). One more follows when the whole run of life is released. What is missing, guessed or unchecked stands in `docs/work/still-weak.md`.
 
 **The ground holds still.** Nobody bakes ground, yards, trees, bushes or things but the lead; ask with a wish, the lead bakes everybody's sheets together before each publish.
 
