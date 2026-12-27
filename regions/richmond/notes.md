@@ -108,4 +108,18 @@ Drawn at rest: x to the right as seen from the drive, z towards the drive, 0 on 
 ## Next, in this order
 
 1. Sutro Baths' ruins with the slope, the paths and the lookout; the scan of the place is there (`at_-8270_2490`).
-2. Balboa (-6889, 2890) and Alexandria Theatre (-5090, 2316), Clement Street.
+2. Alexandria Theatre (-5090, 2316), Clement Street.
+
+## Balboa Theatre (3630 Balboa Street)
+
+`balboa-theatre.js` (house, tower, entrance, hall), `balboa-signs.js` (marquee, blade, posters), `signs.js` (tubes, channel letters, boards with loose letters: for any old cinema). Replaces the houses 32665 and 32663 of the rules.
+
+**Sources.** Laser scan of 2023 for outline, roofs, curve of the tower, wedge and blade. Two photographs whose standpoints were computed from scan points (error about 10 cm in the wall): Wikimedia Commons, "Balboa Theatre (1).jpg", Bitofdust, CC BY-SA 3.0, and the night picture in the city's Legacy Business report of 2018 (for study only, not in the repository). "Balboa Theatre San Francisco.jpg", Tero Koistinen, CC BY-SA 4.0, for the two wings.
+
+**Measured.** Tower 7.95 m wide between two turrets 1.45 m wide, top of the curve 10.8 m above the sidewalk; blade 0.51 by 1.05 m, from 5.8 to 13.2 m; six letters 0.73 m high every 1.056 m; wedge 3.7 m deep, its faces 4.6 by 1.76 m, turned 42.4 degrees, three rows of 0.42 m; entrance 5.5 m wide and 3.6 m deep, its floor climbs 0.6 m to five doors.
+
+**Guesses.** The end of the hall on 38th Avenue (its gable and shoulders are in the scan, doors and colours are not known), shops (dark in every photograph), posters and film titles (invented), colours in even light. The west wing is the east one mirrored; it is 1.1 m wider.
+
+**Weak.** The real letters light up one after the other, B-A-L-B-O-A, by a mechanical switch; here they simply glow, the kit has no blinking light.
+
+**For the film.** Balboa Street and 37th Avenue, from the south-east on the opposite sidewalk (-6868, 2907), 20:30 to 23:00: the whole tower stands in the red of its sign, white light falls out of the entrance on the people who come for the late show.

@@ -1,6 +1,14 @@
 // Famous buildings of the Richmond, modelled by hand (docs/work/landmarks.md). Plain numbers only: this list is read when the page starts.
 export default [
   {
+    id: 'balboa-theatre', name: 'Balboa Theatre', text: '3630 Balboa Street, opened on 27 February 1926\nArchitects: James and Merritt Reid\nA neighborhood cinema that still plays every night under its old neon',
+    at: [-6897.05, 2871.12], ground: 55.2, r: 27.4, top: 13.7, face: [0.0628, 0.998],
+    over: [[-6890, 2878.1], [-6894.6, 2859.6]],
+    ring: [[-6898.42, 2891.93], [-6892.53, 2891.56], [-6892.52, 2891.73], [-6891.29, 2891.65], [-6891.52, 2887.96], [-6886.04, 2887.62], [-6885.81, 2891.31], [-6884.58, 2891.23], [-6884.59, 2891.06], [-6879.80, 2890.76], [-6881.27, 2867.38], [-6881.18, 2867.37], [-6882.23, 2850.55], [-6916.79, 2852.73], [-6915.73, 2869.54], [-6898.94, 2868.49], [-6898.69, 2872.43], [-6899.64, 2872.49]], walls: [[[-6898.42, 2891.93], [-6892.53, 2891.56], [-6892.52, 2891.73], [-6891.29, 2891.65], [-6891.52, 2887.96], [-6886.04, 2887.62], [-6885.81, 2891.31], [-6884.58, 2891.23], [-6884.59, 2891.06], [-6879.80, 2890.76], [-6881.27, 2867.38], [-6881.18, 2867.37], [-6882.23, 2850.55], [-6916.79, 2852.73], [-6915.73, 2869.54], [-6898.94, 2868.49], [-6898.69, 2872.43], [-6899.64, 2872.49]]],
+    doors: [[-6888.54, 55.27, 2891.63, 176.4]],
+    open: () => import('./balboa-theatre.js'),
+  },
+  {
     id: 'st-ignatius', name: 'St. Ignatius Church', text: 'Church of the Jesuits and of the University of San Francisco, dedicated on 2 August 1914\nArchitect: Charles J. I. Devlin\nWith their crosses the towers rise 66 metres above Fulton Street',
     at: [-2882.2, 2900.7], ground: 103.5, r: 49, top: 66.8, face: [0.165, 0.9863],
     over: [[-2883, 2900]],
