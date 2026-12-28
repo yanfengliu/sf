@@ -20,7 +20,29 @@ export const FAN = { nw: [-45.3, -24.5], ne: [45.3, -24.5], se: [45.35, 24.4], s
 export const SE = { r: [4.5, 6.3, 7.3, 9.8, 10.7, 13.1], h: [22.12, 21.37, 20.32, 19.27], n: [5, 7, 7] }; // three flights in a quarter circle: radii where each begins and ends, heights between them
 const outline = [[60.6, 34.5], [56, 39.3], [-56, 39.3], [-60.6, 34.5], [-60.6, -34.5], [-56, -39.3], [56, -39.3], [60.6, -34.5]];
 const arcs = (name, at, r0, r1, n, h0, h1, a0, a1, from = null) => flight(name, k => { const h = h0 + (h1 - h0) * k / n, [b0, b1] = from ? from(h) : [a0, a1]; return fan(at, r0 + (r1 - r0) * k / (n - 1), b0, b1); }, n, h0, h1);
-const walk = [[-48, 23, 23.0], [-42, 23, 23.07], [0, 22, 22.62], [45, 23, 22.13]], S = (u, v) => 23.07 - (u + 42) * 0.0108; // the walk above Geary Street falls gently to the east
+// The Geary walk falls to the south as well as to the east. Sample both
+// long edges so the profile meets the garden paths and stair landings.
+const walk = [
+  [-48, 23.06, 22.96], [-42, 23.09, 23], [-32, 23.04, 22.96], [-19, 22.88, 22.77],
+  [-11, 22.76, 22.68], [0, 22.64, 22.57], [11.4, 22.51, 22.43], [16.4, 22.46, 22.37],
+  [22.7, 22.38, 22.33], [38.6, 22.21, 22.17], [45.4, 22.14, 22.1],
+].flatMap(([u, a, b]) => [[u, 21.1, a], [u, 25.2, b]]);
+
+// Inside the lawn gaps the two sets of steps start together. The
+// pavement slopes east, so one has six risers at its foot, one eight.
+const garden = (u, n, foot) => {
+  const span = (a, b) => box(u - 0.8, a, u + 0.8, b);
+  const level = (a, b, top, low) => area('garden path', span(a, b),
+    [[u - 0.8, a, top], [u + 0.8, a, top], [u - 0.8, b, low], [u + 0.8, b, low]], BEIGE, RISER);
+  return [
+    level(25.2, 28.57, u < -25 ? 22.93 : 22.75, 22.67),
+    ...flight('garden steps', k => span(28.57, 28.57 + k * 0.32), 2, 22.67, 22.34),
+    level(28.89, 31.72, 22.34, 22.28),
+    ...flight('garden steps', k => span(31.72, 31.72 + k * 0.31), 4, 22.28, 21.65),
+    level(32.65, 36.04, 21.65, 21.58),
+    ...flight('garden steps', k => span(36.04, 36.04 + k * 0.31), n, 21.58, foot),
+  ];
+};
 
 export const areas = [
   area('sidewalks', outline, null, GREY),
@@ -52,14 +74,22 @@ export const areas = [
   area('east side', box(37.5, -18.6, 53.8, 18.4), 23.75, GREY), ...pen('terrace on Stockton Street, north', 53.6, -18, 59.8, -3, 22.7), ...pen('upper terrace on Stockton Street, north', 53.6, -18, 57.4, -3, 23.95), ...pen('terrace on Stockton Street, south', 53.6, 3, 59.8, 18.4, 22.3), ...pen('upper terrace on Stockton Street, south', 53.6, 3, 57.4, 18.4, 23.95),
   area('east stairs, foot', box(49.6, -2.8, 59.8, 2.8), [[53, 0, 22.12], [56, -2.8, 22.02], [56, 2.8, 22.02]], GREY), ...flight('east stairs, lower flight', k => box(55.9, -2.8, 55.9 + k * 0.36, 2.8), 9, 22.02, 20.68), ...flight('east stairs, upper flight', k => box(49.7, -2.8, 49.7 + k * 0.33, 2.8), 11, 23.75, 22.12),
   // south: the walk, planters with the steps between them, stair in the east, ramp in the west
-  area('south walk', box(-48, 21.1, 45.4, 25.2), walk, GREY), area('landing', box(-4.6, 15.2, 4.7, 21.2), 23.14, DARK), ...flight('lower steps to the walk', k => box(-4.6, 19.5, 4.7, 19.5 + k * 0.5), 3, 23.14, 22.62), ...flight('upper steps to the walk', k => box(-4.6, 15.2, 4.7, 15.2 + k * 0.45), 3, 23.66, 23.14),
+  area('south walk', box(-48, 21.1, 45.4, 25.2), walk, GREY),
+  // The lower landing reaches the walk. Both it and the first step
+  // share the same edge with their neighbour, including the last riser.
+  area('centre, head', box(-4.6, 15.2, 4.7, 15.91), 23.66, DARK),
+  ...flight('upper steps to the walk', k => box(-4.6, 15.91, 4.7, 15.91 + k * 0.46), 3, 23.66, 23.16),
+  area('landing', box(-4.6, 16.83, 4.7, 19.71), [[-4.6, 16.83, 23.16], [4.7, 16.83, 23.16], [0, 19.71, 23.11]], DARK),
+  ...flight('lower steps to the walk', k => box(-4.6, 19.71, 4.7, 19.71 + k * 0.46), 3, 23.11, 22.64),
+  area('centre, foot', box(-4.6, 20.63, 4.7, 21.1), 22.64, GREY),
   ...pen('west planter', -36.6, 15.2, -4.6, 21.1, [[-36, 15.5, 24.08], [-5, 15.5, 24.02], [-20, 21, 23.42]]), ...pen('east planter', 4.7, 15.2, 36.8, 21.1, [[5, 15.5, 24.02], [36, 15.5, 24.02], [20, 21, 22.98]]),
-  area('ramp to the walk', box(-43, 15.2, -36.95, 21.2), [[-43, 15.2, 23.7], [-37, 15.2, 23.68], [-40, 21.2, 23.05]], GREY, BLACK), ...flight('stair to the walk', k => box(37.15, 16, 41.9, 16 + k * 0.42), 10, 23.7, 22.2), area('head of the stair', box(37.15, 15.1, 45.4, 16), 23.72, GREY), ...pen('bed beside the stair', 41.9, 16, 46, 21.2, 23.9),
+  area('ramp to the walk', box(-43, 15.2, -36.95, 21.2), [[-43, 15.2, 23.7], [-37, 15.2, 23.68], [-40, 21.2, 23.05]], GREY, BLACK), area('foot of the stair', box(37.15, 19.78, 41.9, 21.1), 22.21, GREY), ...flight('stair to the walk', k => box(37.15, 16, 41.9, 16 + k * 0.42), 10, 23.7, 22.2), area('head of the stair', box(37.15, 15.1, 45.4, 16), 23.72, GREY), ...pen('bed beside the stair', 41.9, 16, 46, 21.2, 23.9),
   // gardens on three levels down to Geary Street
   area('south-west garden, foot', box(-40.1, 25.2, -11.2, 37.3), [[-40, 33, 21.55], [-11.2, 33, 21.5], [-25, 37.3, 21.5]], BEIGE, BLACK), area('south-west garden, middle', box(-40.1, 25.2, -11.2, 32.4), 22.14, BEIGE, BLACK), area('south-west garden, top', box(-40.1, 25.2, -11.2, 29.4), [[-40, 25.2, 22.96], [-11.2, 25.2, 22.68], [-25, 29.4, 22.74]], BEIGE, BLACK),
-  ...[[-39.8, -33], [-31.2, -20.2], [-18.3, -11.5]].flatMap(([a, b]) => [area('lawn', box(a, 25.7, b, 29.1), [[a, 25.7, 23.02 - (a + 40) * 0.0095], [b, 25.7, 23.02 - (b + 40) * 0.0095], [a, 29.1, 22.86]], 'lawn', { stone: 'granite' }), area('lower lawn', box(a, 32.9, b, 36.9), 21.68, 'lawn', { stone: 'granite' })]), ...[-32.1, -19.25].flatMap(u => [...flight('garden steps', k => box(u - 0.8, 29.4, u + 0.8, 29.4 + k * 0.35), 4, 22.74, 22.14), ...flight('garden steps', k => box(u - 0.8, 32.4, u + 0.8, 32.4 + k * 0.35), 4, 22.14, 21.52), ...flight('garden steps', k => box(u - 0.8, 36.2, u + 0.8, 36.2 + k * 0.32), 7, 21.52, 20.5)]),
+  ...[[-39.8, -33], [-31.2, -20.2], [-18.3, -11.5]].flatMap(([a, b]) => [area('lawn', box(a, 25.7, b, 29.1), [[a, 25.7, 23.02 - (a + 40) * 0.0095], [b, 25.7, 23.02 - (b + 40) * 0.0095], [a, 29.1, 22.86]], 'lawn', { stone: 'granite' }), area('lower lawn', box(a, 32.9, b, 36.9), 21.68, 'lawn', { stone: 'granite' })]),
+  ...garden(-32.1, 6, 20.66), ...garden(-19.25, 8, 20.38),
   area('south-east garden, foot', box(11.4, 25.2, 22.7, 37.3), 21.05, BEIGE, BLACK), area('south-east garden, middle', box(11.4, 25.2, 22.7, 32.8), 21.7, BEIGE, BLACK), area('south-east garden, top', box(11.4, 25.2, 22.7, 28.8), 22.34, BEIGE, BLACK), ...[[11.7, 15.2], [17.6, 22.4]].flatMap(([a, b]) => [area('lawn', box(a, 25.7, b, 28.5), 22.46, 'lawn', { stone: 'granite' }), area('lawn', box(a, 29.3, b, 32.5), 21.82, 'lawn', { stone: 'granite' }), area('lawn', box(a, 33.3, b, 36.9), 21.17, 'lawn', { stone: 'granite' })]),
-  ...flight('garden steps', k => box(15.6, 28.8, 17.2, 28.8 + k * 0.33), 4, 22.34, 21.7), ...flight('garden steps', k => box(15.6, 32.8, 17.2, 32.8 + k * 0.33), 4, 21.7, 21.05), ...flight('garden steps', k => box(15.6, 35.9, 17.2, 35.9 + k * 0.32), 8, 21.05, 19.85),
+  ...flight('garden steps', k => box(15.6, 28.8, 17.2, 28.8 + k * 0.33), 4, 22.34, 21.7), ...flight('garden steps', k => box(15.6, 32.8, 17.2, 32.8 + k * 0.33), 4, 21.7, 21.05), ...flight('garden steps', k => box(15.6, 35.9, 17.2, 35.9 + k * 0.31), 10, 21.05, 19.65),
   area('garage, mouth on Geary Street', box(-10.95, 25.4, 11.15, 39), [[-10.9, 26, 19.46], [11.1, 26, 19.38], [-10.9, 38.8, 20.0], [11.1, 38.8, 19.66]], RAMP, { stone: 'granite', colour: '#7a6a60', size: [1.5, 0.8] }),
   // corners in the south: the great stairs at Geary and Stockton Street, steps to Powell Street
   ...arcs('great stairs, lower flight', FAN.se, SE.r[4] + 0.05, SE.r[5], 7, SE.h[2], SE.h[3], 0, 90), area('great stairs, lower landing', fan(FAN.se, SE.r[4], 0, 90), SE.h[2], GREY, RISER), ...arcs('great stairs, middle flight', FAN.se, SE.r[2] + 0.05, SE.r[3], 7, SE.h[1], SE.h[2], 0, 90), area('great stairs, upper landing', fan(FAN.se, SE.r[2], 0, 90), SE.h[1], GREY, RISER), ...arcs('great stairs, upper flight', FAN.se, SE.r[0] + 0.05, SE.r[1], 5, SE.h[0], SE.h[1], 0, 90), area('great stairs, head', fan(FAN.se, SE.r[0], 0, 90), SE.h[0], GREY, RISER),

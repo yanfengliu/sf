@@ -116,7 +116,7 @@ export default (ctx, near) => {
   G.use(0x8a8375, { sty: STY.usStone, rough: 0.8 }); G.box(-11, 21.95, 25.3, 11.2, 22.42, 25.62); for (const u of [-10.85, -3.75, 3.95, 11.05]) G.box(u - 0.3, 18.4, 25.3, u + 0.3, 21.95, 25.56); G.use(0xc79a2a, { sty: STY.usPaint, rough: 0.6 }); for (const u of [-7.5, 0.1, 7.7]) G.box(u - 2.9, 21.62, 25.7, u + 2.9, 21.74, 25.76, '');
   for (const u of [-11.4, 11.14]) { G.use(BLACK, { sty: STY.usStone, rough: 0.4 }); G.box(u, 19, 25.3, u + 0.27, u < 0 ? 23.65 : 23.15, 29.2); G.box(u, 19, 29.2, u + 0.27, 22.75, 32.6); G.box(u, 18.6, 32.6, u + 0.27, 22.1, 37.4); }
   if (near) { F.use(0xd8d5cb, { sty: STY.smooth, rough: 0.5, ex: 30 }); letters(F, 'UNION SQUARE GARAGE', 0.1, 22.07, 25.64, 0.24, { t: 0.17, d: 0.03, gap: 0.22 }); }
-  { const P = (u, h) => f.w(u, walkway(u) + h, 25.22); W.use(0x9ca2a0); for (const h of near ? [0.16, 0.33, 0.5, 0.67, 0.84, 1.06] : [0.5, 1.06]) W.seg(...P(-11.1, h), ...P(11.3, h), h > 1 ? 0.027 : 0.013); if (near) for (let i = 0; i <= 12; i++) { const u = -11.1 + 22.4 * i / 12; W.seg(...P(u, -0.05), ...P(u, 1.06), 0.022); } }
+  { const P = (u, h) => f.w(u, 22.57 - u * 0.0112 + h, 25.11); W.use(0x9ca2a0); for (const h of near ? [0.16, 0.33, 0.5, 0.67, 0.84, 1.06] : [0.5, 1.06]) W.seg(...P(-11.1, h), ...P(11.3, h), h > 1 ? 0.027 : 0.013); if (near) for (let i = 0; i <= 12; i++) { const u = -11.1 + 22.4 * i / 12; W.seg(...P(u, -0.05), ...P(u, 1.06), 0.022); } }
 
   // rails of bent tube beside steps and ramps: [u, v, floor] …; both ends curl down
   const rail = (P, two = true) => { W.use(0xa4a9a7); const Q = (p, h) => f.w(p[0], p[2] + h, p[1]), n = P.length - 1; for (let i = 0; i < n; i++) { const a = P[i], b = P[i + 1], l = hypot(b[0] - a[0], b[1] - a[1]), m = max(1, Math.round(l / 1.7)); W.seg(...Q(a, 0.93), ...Q(b, 0.93), 0.022); if (!near) continue; if (two) W.seg(...Q(a, 0.52), ...Q(b, 0.52), 0.016); for (let k = i ? 1 : 0; k <= m; k++) { const p = [0, 1, 2].map(q => mix(a[q], b[q], k / m)); W.seg(...Q(p, -0.03), ...Q(p, 0.93), 0.018); } } if (!near) return;
@@ -124,9 +124,11 @@ export default (ctx, near) => {
   const fan = ([a, b], deg, list) => list.map(([r, y]) => [a + r * cos(deg * PI / 180), b + r * sin(deg * PI / 180), y]), [h0, h1, h2, h3] = SE.h, great = [[4.3, h0], [6.3, h1], [7.3, h1], [9.8, h2], [10.7, h2], [13.1, h3]]; for (const a of [3, 24, 45, 66, 87]) rail(fan(FAN.se, a, great));
   for (const a of [98, 118, 136]) rail(fan(FAN.sw, a, [[10, 22.62], [13, 21.15]])); for (const a of [320, 340, 357]) rail(fan(FAN.ne, a, [[9.8, 23.42], [13.1, a > 350 ? 21.75 : 22.1]])); for (const a of [222, 262]) rail(fan(FAN.nw, a, [[6.6, 25.35], [4.7, 24.92]]));
   for (const v of [-2.6, 0, 2.6]) rail([[49.4, v, 23.75], [53.3, v, 22.12], [55.8, v, 22.02], [59.3, v, 20.66]]); for (const u of [-12.2, -6.6, 6.8, 12.4]) rail([[u, -11.8, 24.87], [u, -9.2, 23.78]]); for (const u of [-36.4, -32.8, -28.6]) rail([[u, -15.8, 24.72], [u, -13.6, 23.77]]);
-  for (const u of [-4.4, 0, 4.5]) rail([[u, 15, 23.66], [u, 16.7, 23.14], [u, 19.3, 23.14], [u, 21.2, 22.62]]); for (const u of [37.4, 41.65]) rail([[u, 15.8, 23.72], [u, 20.3, 22.2]]); rail([[-37.1, 15.3, 23.7], [-37.1, 21.1, 23.05]], false); rail([[-42.8, 15.3, 23.72], [-42.8, 21.1, 23.07]], false);
+  for (const u of [-4.4, 0, 4.5]) rail([[u, 15.73, 23.66], [u, 16.99, 23.16], [u, 19.54, 23.11], [u, 20.83, 22.64]]);
+  for (const u of [37.4, 41.65]) rail([[u, 15.8, 23.72], [u, 17.12, 23.25], [u, 18.38, 22.8], [u, 20.3, 22.2]]);
+  rail([[-37.1, 15.3, 23.7], [-37.1, 21.1, 23.05]], false); rail([[-42.8, 15.3, 23.72], [-42.8, 21.1, 23.07]], false);
   rail([[-28.4, -12.55, 23.79], [-12.6, -12.55, 24.85]]); rail([[12.8, -12.55, 24.85], [30.3, -12.55, 23.8]]); rail([[12.8, -17.15, 24.87], [30.3, -17.15, 23.8]]); for (const u of [-49, -43.8]) rail([[u, -7.2, 24.66], [u, -5.1, 23.92]]); rail([[-43.4, -15.8, 24.76], [-41.7, -12, 24.45], [-40.6, -8, 24.15], [-39.9, -3.4, 23.86]]);
-  for (const u of [-32.95, -31.25, -20.1, -18.4]) for (const [a, b, y, z] of [[29.3, 30.9, 22.74, 22.14], [32.3, 33.9, 22.14, 21.52]]) rail([[u, a, y], [u, b, z]], false);
+  for (const u of [-32.86, -31.34, -20.01, -18.49]) for (const [a, b, y, z] of [[28.4, 29.06, 22.67, 22.34], [31.55, 32.82, 22.28, 21.65]]) rail([[u, a, y], [u, b, z]], false);
 
   ctx.put('Union Square', G); if (near) ctx.put('Union Square, details', F, { feature: 0.03, shadow: false }); ctx.wires('Union Square, rails', W, { round: true }); ctx.wires('Union Square, slats', S, { round: false });
 };

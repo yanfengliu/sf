@@ -21,7 +21,7 @@ export const areas = [
   // Four shallow steps from the garden. A ramp reaches the same landing
   // from the east, next to the palm bed of the great stairs.
   area('upper landing', rect(west, 25.04, east, seam), top, paving),
-  area('garden approach', rect(22.41, 24.01, 23.38, 25.69), (u, v) => 22.55 - (v - 24.01) * 0.137, paving),
+  area('garden approach', rect(22.41, 24.01, 23.38, 25.69), (u, v) => 22.35 - (v - 24.01) * 0.022, paving),
   area('garden entrance', rect(22.91, 25.73, step, 28.78), rise(0), paving),
   // The narrow shoulder beside the garden climbs across the bank. It
   // ends at the portal instead of falling lengthwise into the pavement.
@@ -33,7 +33,7 @@ export const areas = [
     return area('garden steps', rect(u, 25.73, u + wide, 28.78), rise(i + 1), paving, riser);
   }),
   area('ramp entrance', rect(37.99, 24.21, east, 26.3),
-    (u, v) => 22.29 + (26.3 - v) * 0.046, paving, riser),
+    (u, v) => 22.29 - (26.3 - v) * 0.053, paving, riser),
   area('lower turn', [[37.99, 26.3], [east, 26.3], [east, 28.62], [38.16, 28.62],
     [38.16, 27.08], [37.11, 27.08]], 22.29, paving),
   area('ramp', rect(31.05, 27.08, 38.16, 28.62), ramp, paving),
