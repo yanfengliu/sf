@@ -127,7 +127,7 @@ function profile(T, l, i, fine = false) {
   const depth = [...hits.values()].reduce((s, v) => s + v, 0), trips = u.trips[lane];
   const score = (remaining + depth * .7) * (trips ? 1 + Math.min(3, Math.log10(trips + 1)) * .13 : .15)
     + [...trucks.values()].reduce((s, v) => s + .1 + v * .05, 0);
-  return { p, o: cm(T.off(l, i)), hits, trucks, centres, edges, outside, rail, missing, remaining, depth, score };
+  return { p, o: cm(T.off(l, i)), hits, trucks, centres, edges, outside, rail, missing, remaining, score };
 }
 function safe(a, b, fine = false) {
   if (fine && a.p.n === b.p.n && a.p.x.every((x, j) => x === b.p.x[j] && a.p.z[j] === b.p.z[j])) return true;
@@ -174,6 +174,8 @@ function pair(l, step) {
   for (const v of a.options.values()) for (const w of b.options.values()) {
     const space = v.o + w.o;
     if (narrow ? space !== old : space < Math.min(clear, old) || space > Math.max(360, old) || Math.min(v.o, w.o) < -115) continue;
+    // A lateral shift changes how early two cars can meet at the next junction.
+    if (R.rank(l) < 5 && a.ref.remaining + b.ref.remaining <= v.remaining + w.remaining) continue;
     const gain = a.ref.score + b.ref.score - cost(a.ref, v) - cost(b.ref, w);
     if (gain > best) { best = gain; result = [v.o, w.o, step]; }
   }
@@ -189,7 +191,7 @@ function parallel(l, old) {
   const both = sides.every(s => s.length);
   function sets(d, step) {
     const list = sides[d], q = l + d, choices = [];
-    if (!list.length) return [{ start: old[d], score: 0, gain: 0, depth: 0 }];
+    if (!list.length) return [{ start: old[d], score: 0, gain: 0 }];
     for (const start of list[0].options.keys()) {
       if (both && start < 85) continue;
       const v = list.map((p, i) => p.options.get(start + step * i));
@@ -198,8 +200,7 @@ function parallel(l, old) {
       if (V.trips[q * 8] && outer > B.off(q) + .001 && outer > R.off(q, v.length - 1)) continue;
       choices.push({
         start, score: v.reduce((s, p, i) => s + cost(list[i].ref, p), 0),
-        gain: v.reduce((s, p, i) => s + list[i].ref.remaining - p.remaining, 0),
-        depth: v.reduce((s, p, i) => s + list[i].ref.depth - p.depth, 0)
+        gain: v.reduce((s, p, i) => s + list[i].ref.remaining - p.remaining, 0)
       });
     }
     return choices;
@@ -210,10 +211,12 @@ function parallel(l, old) {
     const right = sets(0, h), left = sets(1, h);
     for (const a of right) for (const b of left) {
       if (both && a.start + b.start < old[0] + old[1]) continue;
+      // Moving parallel lanes can delay a turn even when the overlap is shallower.
+      if (a.gain + b.gain <= 0) continue;
       const gain = previous - a.score - b.score - .002 * (old[2] - h);
       if (gain > best) {
         best = gain;
-        result = (a.gain + b.gain > 0 || a.depth + b.depth >= 1) ? [a.start, b.start, h] : null;
+        result = [a.start, b.start, h];
       }
     }
   }
@@ -235,7 +238,10 @@ for (const { l, car } of rows) {
   const before = check();
   install(next);
   const after = check();
-  if (after.every((v, i) => safe(before[i], v, true))) record('car', before, after);
+  // Check the gain again with the finer samples and without the search margin.
+  const count = a => a.reduce((n, v) => n + v.hits.size, 0);
+  const clears = single && R.rank(l) >= 5 || count(after) < count(before);
+  if (clears && after.every((v, i) => safe(before[i], v, true))) record('car', before, after);
   else install(old);
 }
 

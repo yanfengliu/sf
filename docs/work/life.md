@@ -275,6 +275,8 @@ node tools/heavy.mjs bake --as life --gb 4 -- node tools/life/home-lanes.mjs --d
 
 Use the checked J3 fit in place of the curb fit for both days. Its `parked.bin` stays identical. The only changes to `roads.bin` are lane offsets, including the spacing between parallel lanes. The check follows the new ends of neighbouring bicycle routes as well. Boarding positions, travel directions, costs and the order of exits must stay fixed. The clearance checks apply to lanes. Turns, overtaking and vehicles pulling in still need traffic replays.
 
+A change to a main road or to parallel lanes has to clear at least one parked car. On a minor two-way street with one lane each way, a smaller overlap can still help. In six Tuesday replays on and around J3, the guarded fit removed 228 car, 369 bicycle and 25 truck contacts with parked cars, with the same boarding counts and bus delays. Moving vehicles overlapped for 193 seconds in total, down from 202. Hard braking rose from 1,424 to 1,445 events. These are sums over the camera runs, including a three-minute extension of the evening scene. They count encounters again on a repeat visit. The pedestrian checks at three locations gave the same contact counts before and after.
+
 Use `--fitted <fit>` for both days to keep the bicycle paths used for the parking check. The page job compares the new folder’s `roads.bin` and the installed `parked.bin` byte for byte with the approved pair. It verifies the path columns and turn order before planning and again before packing bicycle trips. A saved fit keeps both files together. An installed world keeps the matching road file in its `life` folder. Without this option a fresh survey still measures where bicycles ride.
 
 ### Generating the two days

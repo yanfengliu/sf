@@ -106,6 +106,7 @@ function audit(p, u, key, bike) {
 for (const [A, Z, u, bike] of [[R, S, use[0], false], [B, C, use[1], true]]) {
   assert.equal(A.mark(), A.stamp);
   assert.equal(Z.mark(), A.stamp);
+  const cleared = new Map();
   let links = 0, turns = 0, altered = 0, shifts = 0, hits = 0, left = 0, wide = 0, remaining = 0;
   for (let l = 0; l < A.m * 2; l++) {
     assert.equal(A.lanes(l), Z.lanes(l));
@@ -147,12 +148,19 @@ for (const [A, Z, u, bike] of [[R, S, use[0], false], [B, C, use[1], true]]) {
           assert.ok(d <= (a.contacts[i].get(id) ?? 0) + .001, 'New or deeper parking overlap on ' + l);
         }
       }
+      // Count actual bodies per street across both directions. A change on a
+      // busier road or a multi-lane approach has to clear at least one car.
+      if (moved && !bike && (A.rank(l) < 5 || A.lanes(l) !== 1 || A.lanes(l ^ 1) !== 1)) {
+        const street = l >> 1;
+        cleared.set(street, (cleared.get(street) ?? 0) + a.contacts[0].size - b.contacts[0].size);
+      }
       hits += a.contacts[0].size;
       left += b.contacts[0].size;
       wide += a.contacts[1].size;
       remaining += b.contacts[1].size;
     }
   }
+  for (const [street, n] of cleared) assert.ok(n > 0, 'No parked-car conflict cleared on ' + (street * 2));
   assert.ok(left <= hits && remaining <= wide);
   console.log(bike ? 'Bicycles' : 'Cars', links, 'directions,', turns, 'exits,', A.stamp, 'stamp,',
     shifts, 'offsets,', altered, 'lanes including neighbours,', hits, 'to', left, 'contacts,', wide, 'to', remaining, 'widest');
