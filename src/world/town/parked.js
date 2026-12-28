@@ -68,6 +68,21 @@ void main() {
   c *= 0.88 + 0.12 * vI.y; if (dot(N, vWorld - uCam) > 0.0) N = -N; writeG(c, N, rough, 0.0, flag, 0.0, kind == 0 ? mix(0.45, 1.0, sat(vP.y * 1.6)) : 1.0);
 }`;
 
+// Keep contiguous street cells together, in the same order they are drawn.
+// Each row's ball contains the full bounds of every cell, including gaps.
+export function parkingRows(list) {
+  const out = [];
+  for (let a = 0, b; a < list.length; a = b) {
+    const first = list[a]; b = a + 1;
+    while (b < list.length && b < a + 8 && Math.abs(list[b].x - first.x) < 1400 && Math.abs(list[b].z - first.z) < CELL) b++;
+    const last = list[b - 1], x = (first.x + last.x) / 2, y = (first.y + last.y) / 2, z = (first.z + last.z) / 2;
+    let d = 0;
+    for (let i = a; i < b; i++) { const r = list[i]; d = Math.max(d, Math.hypot(r.x - x, r.y - y, r.z - z) + r.r); }
+    out.push({ a, b, x, y, z, r: d + 0.01 });
+  }
+  return out;
+}
+
 export class Parked {
   // groundAt(x, z): height of the ground as drawn. coarse(x, z): the coarse ground of the whole city, above which the file gives the seat of each car. busy: how full the streets are, 1 = a weekday morning.
   // now(): hour of the day and day of the year, for the lots that empty in the evening.
@@ -78,6 +93,7 @@ export class Parked {
       D[o] = x; D[o + 1] = y; D[o + 2] = z; D[o + 3] = a; D[o + 4] = tip[i * 2] / 200; D[o + 5] = tip[i * 2 + 1] / 200; D[o + 6] = m | (item.models[m] === 'van' ? WHITE : paintAt(u)) << 4 | (lot?.[i] ?? 0) << 9; D[o + 7] = (u * 37.7) % 1;
       const c = Math.floor((z + 3600) / CELL) * ACROSS + Math.floor((x + 9600) / CELL); if (c !== last) { runs.set(c, run = { a: i, b: i, x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 }); list.push(run); last = c; } if (turn[i] < 100 * busy) run.b = i + 1; /* within a cell they come in the order in which the spaces fill */ run.x0 = Math.min(run.x0, x); run.x1 = Math.max(run.x1, x); run.y0 = Math.min(run.y0, y); run.y1 = Math.max(run.y1, y); run.z0 = Math.min(run.z0, z); run.z1 = Math.max(run.z1, z); }
     for (const r of list) { r.x = (r.x0 + r.x1) / 2; r.y = (r.y0 + r.y1) / 2 + 0.8; r.z = (r.z0 + r.z1) / 2; r.r = Math.hypot(r.x1 - r.x0, r.y1 - r.y0 + 2, r.z1 - r.z0) / 2 + 3; }
+    this.rows = parkingRows(list);
     const pool = carModels({ far: [22, 70, NEAR] }), least = carModels({ far: [1, 2, 3, 4] }), S = new Float32Array(VERTS * 4 * least.length); least.forEach((m, i) => S.set(shape(m.lods[3].geo, carSizes[i]), i * VERTS * 4));
     const none = new THREE.Matrix4().makeScale(0, 0, 0); this.pools = pool.map(m => new LodSet(engine, m.lods, Array.from({ length: ROOM }, () => ({ m: none, tint: [1, 1, 1] })), { ...m.opts, loose: true })); this.used = pool.map(() => 0); this.none = none;
     const mat = this.mat = gMaterial({ name: 'parked', side: THREE.DoubleSide, vert: VERT, frag: FRAG, uniforms: { tList: { value: null }, tCar: { value: dataTexture(D, 4096, D.length / 16384, THREE.RGBAFormat, THREE.FloatType) }, tShape: { value: dataTexture(S, VERTS, least.length, THREE.RGBAFormat, THREE.FloatType) }, uSpan: { value: new THREE.Vector3(NEAR, FAR, 0) }, uLots: { value: 1 }, uPaint: { value: paints.map(p => new THREE.Vector3(...p.tint)) }, uSize: { value: carSizes.map(s => new THREE.Vector4(s.length, s.width, s.height, s.wheelbase)) } } }); for (const x of [mat.main, mat.shadow]) x.vertexShader = EXT + x.vertexShader;
@@ -94,7 +110,19 @@ export class Parked {
     const cam = this.engine.camera, eye = cam.position, zoom = Math.max(1, Math.tan(cam.fov * Math.PI / 360) / WIDE); if (this.at.distanceTo(eye) < 7 && Math.abs(zoom - this.zoom) < 0.02) return; this.at.copy(eye); this.zoom = zoom; let R = NEAR / zoom; const ground = this.ground(eye.x, eye.z), up = Math.max(0, eye.y - ground), flat = up < R ? Math.sqrt(R * R - up * up) : 0, near = flat ? this.around(eye.x, eye.z, flat + 16) : [], D = this.D, n = this.pools.map(() => 0);
     for (const [d, i] of near) { const m = D[i * 8 + 6] & 15; if (n[m] >= ROOM) { R = Math.min(R, Math.hypot(d, up)); break; } this.pools[m].set(n[m]++, this.matrix(i), paints[D[i * 8 + 6] >> 4 & 31].tint); } this.pools.forEach((p, m) => { for (let k = n[m]; k < this.used[m]; k++) p.set(k, this.none); this.used[m] = n[m]; }); this.mat.main.uniforms.uSpan.value.x = R; this.mat.main.uniforms.uSpan.value.y = FAR * 1;
   }
-  draw(G, reach, eye) { G.spans(true); for (const r of this.list) { if (Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z) - r.r > reach || sees(r.x, r.y, r.z, r.r) < 0) continue; G.span(0, r.a, r.b - r.a); } G.spans(false); }
+  draw(G, reach, eye) {
+    G.spans(true);
+    for (const row of this.rows) {
+      const inside = sees(row.x, row.y, row.z, row.r);
+      if (inside < 0 || Math.hypot(row.x - eye.x, row.y - eye.y, row.z - eye.z) - row.r > reach) continue;
+      for (let i = row.a; i < row.b; i++) {
+        const r = this.list[i];
+        if ((!inside && sees(r.x, r.y, r.z, r.r) < 0) || Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z) - r.r > reach) continue;
+        G.span(0, r.a, r.b - r.a);
+      }
+    }
+    G.spans(false);
+  }
   main(cam) { aim(cam); this.mat.main.uniforms.uSpan.value.y = FAR * WIDE / Math.tan(cam.fov * Math.PI / 360); this.draw(this.view, this.mat.main.uniforms.uSpan.value.y, cam.position); }
   shadow(cam, eye) { const n = this.engine.shadows.cams.indexOf(cam); this.casts.forEach(g => { g.visible = false; }); const G = this.casts[n]; if (!G || cam.right < 100 && !cam.isPerspectiveCamera) return; aim(cam); this.draw(G, 1e9, eye); }
   find = p => { for (const [, i] of this.around(p.x, p.z, 4)) { const D = this.D, o = i * 8, m = D[o + 6] & 15, s = carSizes[m], a = D[o + 3], c = Math.cos(a), q = Math.sin(a), dx = p.x - D[o], dz = p.z - D[o + 2]; if (Math.abs(dx * c - dz * q) > s.width / 2 + 0.15 || Math.abs(dx * q + dz * c) > s.length / 2 + 0.15 || p.y > D[o + 1] + s.height + 0.5 || p.y < D[o + 1] - 1) continue;
