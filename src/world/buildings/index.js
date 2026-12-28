@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { houseMaterial } from './material.js';
-import { Tiles, Pages, release } from '../../engine/batch.js';
+import { Tiles, Pages, release, merge } from '../../engine/batch.js';
 import { ASIDE, ballOf, level, shown } from './near.js';
 import { lettersReady } from './type/sheet.js';
 import { unpack } from '../pack.js';
@@ -22,9 +22,24 @@ export class Houses {
   // recs: the same records without those marked as gone.
   async build(engine, recs) {
     const n = recs.length; Object.assign(this, { engine, recs, n, mat: houseMaterial(engine), level: new Uint8Array(n).fill(2), plain: new Uint8Array(n).fill(1), ball: new Float32Array(n * 4) }); recs.forEach((r, i) => this.ball.set(ballOf(r), i * 4));
-    const letters = Promise.all([lettersReady(), shopTable(unpack).then(({ hero }) => { for (const [i, s] of hero) if (recs[i]) recs[i].shops = s; })]), parts = (await Promise.all(this.workers.map(w => w.light))).sort((a, b) => a.from - b.from).map(p => p.g), sum = k => parts.reduce((a, p) => a + p[k].length, 0), all = k => { const o = new parts[0][k].constructor(sum(k)); let i = 0; for (const p of parts) { o.set(p[k], i); i += p[k].length; } return o; };
-    const g = new THREE.BufferGeometry(), a = named({ pos: all('pos'), nor: all('nor'), col: all('col'), uv: all('uv'), sd: all('sd'), idx: all('idx') }), start = all('start'), count = all('count'); let v = 0, i = 0, h = 0; for (const p of parts) { if (v) { for (let j = i; j < i + p.idx.length; j++) a.index[j] += v; for (let j = h; j < h + p.start.length; j++) start[j] += i; } v += p.pos.length / 3; i += p.idx.length; h += p.start.length; }
-    for (const [k, [, m, norm]] of Object.entries(LAYOUT)) g.setAttribute(k, new THREE.BufferAttribute(a[k], m, norm)); g.setIndex(new THREE.BufferAttribute(a.index, 1)); this.far = new Tiles(engine, this.mat, { geo: g, start, count }, this.ball, { show: this.plain, name: 'houses-far', blend: true }); release(g); this.pages = new Pages(engine, this.mat, LAYOUT, { verts: 1 << 18, slots: 1024, name: 'houses-near' }); for (const w of this.workers) w.light = null; await letters; return this;
+    const letters = Promise.all([lettersReady(), shopTable(unpack).then(({ hero }) => { for (const [i, s] of hero) if (recs[i]) recs[i].shops = s; })]), parts = (await Promise.all(this.workers.map(w => w.light))).sort((a, b) => a.from - b.from).map(p => p.g);
+    // Keep the helpers' arrays separate. The merge reserves one set of buffers and
+    // fills them in order, including the houses behind the opening camera.
+    const chunks = parts.map(p => {
+      const g = new THREE.BufferGeometry(), a = named(p);
+      for (const [k, [, size, norm]] of Object.entries(LAYOUT)) g.setAttribute(k, new THREE.BufferAttribute(a[k], size, norm));
+      return g.setIndex(new THREE.BufferAttribute(a.index, 1));
+    });
+    const { geo: g, start: base, supply } = merge(chunks, engine), start = new Uint32Array(n), count = new Uint32Array(n);
+    let h = 0;
+    parts.forEach((p, i) => {
+      for (let j = 0; j < p.start.length; j++) start[h + j] = p.start[j] + base[i];
+      count.set(p.count, h); h += p.start.length;
+    });
+    if (supply) supply(new Uint8Array(parts.length).fill(1), false);
+    else release(g);
+    this.far = new Tiles(engine, this.mat, { geo: g, start, count }, this.ball, { show: this.plain, name: 'houses-far', blend: true });
+    this.pages = new Pages(engine, this.mat, LAYOUT, { verts: 1 << 18, slots: 1024, name: 'houses-near' }); for (const w of this.workers) w.light = null; await letters; return this;
   }
   want(i, eye) { const q = i * 4, b = this.ball; return level(Math.hypot(b[q] - eye.x, b[q + 1] - eye.y, b[q + 2] - eye.z) - b[q + 3] * 0.8, this.zoom, this.level[i]); }
   // Levels dissolve into each other. Only two versions of a house share its pixels at a time, so the next change waits until the last one is over.
