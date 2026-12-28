@@ -8,7 +8,10 @@ export function distances(a, W, H, res = AREA.res) {
   const s = res * 10, d = s * Math.SQRT2, D = new Float32Array(W * H); for (let i = 0; i < D.length; i++) D[i] = a[i] ? 0 : FAR + 1;
   for (let j = 0; j < H; j++) for (let i = 0, o = j * W; i < W; i++, o++) { let v = D[o]; if (!v) continue; if (i) v = Math.min(v, D[o - 1] + s); if (j) { v = Math.min(v, D[o - W] + s); if (i) v = Math.min(v, D[o - W - 1] + d); if (i < W - 1) v = Math.min(v, D[o - W + 1] + d); } D[o] = v; }
   for (let j = H; j--;) for (let i = W, o = j * W + W - 1; i--; o--) { let v = D[o]; if (!v) continue; if (i < W - 1) v = Math.min(v, D[o + 1] + s); if (j < H - 1) { v = Math.min(v, D[o + W] + s); if (i < W - 1) v = Math.min(v, D[o + W + 1] + d); if (i) v = Math.min(v, D[o + W - 1] + d); } D[o] = v; }
-  return Uint8Array.from(D, v => Math.min(FAR, Math.round(v)));
+  // Round straight into the byte map. Array.from with a callback can first collect millions of floats in a temporary list.
+  const out = new Uint8Array(D.length);
+  for (let i = 0; i < D.length; i++) out[i] = Math.min(FAR, Math.round(D[i]));
+  return out;
 }
 
 export class Clear {
