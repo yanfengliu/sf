@@ -39,16 +39,32 @@ export class Afar {
     const { skip, trees, ground } = this.how, e = this.e, r = e.r, was = new THREE.Vector3(), sc = r.autoClear, pause = () => { frame.uCam.value.copy(was); r.setRenderTarget(null); }; let dots = null; was.copy(frame.uCam.value);
     if (first) { for (const s of e.sets) s.flush?.(); e.settle?.(); } else for (let n = 0; n < 90 && e.sets.some(s => s.dissolving?.()); n++) yield; // a house that is just dissolving into view would have holes
     if (trees?.n) {
-      // The second survey runs while the camera moves. Write straight into the buffer to avoid a temporary array for every tree.
-      const { C, D, n } = trees, a = new Float32Array(n * 5);
+      // The forest already has every foot on the graphics card in survey order.
+      // Other sets of trees can still supply their centres and feet alone.
+      const { C, D, n, positions } = trees, image = positions?.texture?.image;
+      const packed = image && image.width === positions.across * positions.stride && image.height * positions.across >= n;
+      const a = new Float32Array(n * (packed ? 2 : 5));
       for (let i = 0, j = 0, k = 0, p = 0; i < n; i++, j += 4, k += 12) {
         const H = (C[j + 1] - D[k + 1]) * 2, q = C[j + 3] / 1.05;
-        a[p++] = C[j]; a[p++] = D[k + 1]; a[p++] = C[j + 2]; a[p++] = H; a[p++] = Math.sqrt(Math.max(1, q * q - H * H / 4));
+        if (!packed) { a[p++] = C[j]; a[p++] = D[k + 1]; a[p++] = C[j + 2]; }
+        a[p++] = H; a[p++] = Math.sqrt(Math.max(1, q * q - H * H / 4));
       }
-      const b = new THREE.InterleavedBuffer(a, 5), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.InterleavedBufferAttribute(b, 3, 0)); g.setAttribute('size', new THREE.InterleavedBufferAttribute(b, 2, 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
-      // These two shaders belong to the survey. A later pass changes the
-      // tree buffer or the building ranges, and can reuse the same programs.
-      const m = this.dotMaterial ??= new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uB: { value: new THREE.Vector4() } }, vertexShader: `precision highp float; in vec3 position; in vec2 size; uniform vec4 uB; flat out vec2 vS; void main() { vec2 q = (position.xz - uB.xy) / uB.z; gl_Position = vec4(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, 0.5, 1.0); gl_PointSize = max(2.0 * size.y / uB.w, 1.0); vS = vec2(position.y, size.x); }`, fragmentShader: `precision highp float; flat in vec2 vS; out vec4 o; void main() { vec2 c = gl_PointCoord * 2.0 - 1.0; float d = dot(c, c); if (d > 1.0) discard; o = vec4(vS.x + vS.y * (0.62 + 0.38 * sqrt(1.0 - d)) - 0.4); }`, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+      const g = new THREE.BufferGeometry();
+      if (packed) { g.setAttribute('size', new THREE.BufferAttribute(a, 2)); g.setDrawRange(0, n); }
+      else {
+        const b = new THREE.InterleavedBuffer(a, 5);
+        g.setAttribute('position', new THREE.InterleavedBufferAttribute(b, 3, 0));
+        g.setAttribute('size', new THREE.InterleavedBufferAttribute(b, 2, 3));
+      }
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+      const coord = packed ? 'uniform highp usampler2D tTree; uniform ivec2 uRows;' : 'in vec3 position;';
+      const lookup = packed ? 'int y = gl_VertexID / uRows.x; vec3 position = uintBitsToFloat(texelFetch(tTree, ivec2((gl_VertexID - y * uRows.x) * uRows.y, y), 0).xyz); ' : '';
+      const m = this[packed ? 'crownMaterial' : 'dotMaterial'] ??= new THREE.RawShaderMaterial({ name: packed ? 'tree crowns' : '', glslVersion: THREE.GLSL3, uniforms: { uB: { value: new THREE.Vector4() }, tTree: { value: null }, uRows: { value: new THREE.Vector2() } }, vertexShader: `precision highp float; ${coord} in vec2 size; uniform vec4 uB; flat out vec2 vS; void main() { ${lookup}vec2 q = (position.xz - uB.xy) / uB.z; gl_Position = vec4(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, 0.5, 1.0); gl_PointSize = max(2.0 * size.y / uB.w, 1.0); vS = vec2(position.y, size.x); }`, fragmentShader: `precision highp float; flat in vec2 vS; out vec4 o; void main() { vec2 c = gl_PointCoord * 2.0 - 1.0; float d = dot(c, c); if (d > 1.0) discard; o = vec4(vS.x + vS.y * (0.62 + 0.38 * sqrt(1.0 - d)) - 0.4); }`, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+      if (packed) {
+        m.uniforms.tTree.value = positions.texture;
+        m.uniforms.uRows.value.set(positions.across, positions.stride);
+        m.uniformsNeedUpdate = true;
+      }
       dots = new THREE.Points(g, m); dots.frustumCulled = false; }
     for (const L of this.levels) {
       if (!first) { yield; was.copy(frame.uCam.value); } const Y = 2000, range = 2050, cam = new THREE.OrthographicCamera(-L.s / 2, L.s / 2, L.s / 2, -L.s / 2, 0, range); cam.position.set(L.x + L.s / 2, Y, L.z + L.s / 2); cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0))); cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.updateProjectionMatrix();
