@@ -7,7 +7,7 @@ import path from 'node:path';
 import { unpack } from '../bake/pack.mjs';
 import { ground } from '../bake/life/footways.mjs';
 import { tracks } from '../bake/life/offtrack.mjs';
-import { args, LIFE } from './open.mjs';
+import { args, LIFE, ROOT } from './open.mjs';
 import { connections, standingRoom, onBank, edgeOfBeds, plazaLinks, stairSheets } from '../bake/life/public-stairs.mjs';
 import { Net, END } from '../../src/world/life/net.js';
 import { Stream } from '../../src/world/life/stream.js';
@@ -16,13 +16,20 @@ import { parkWalls, byParkDeck } from '../../regions/russian-hill/francisco.edge
 import { byCourtStairs, courtAt, courtHeight, courtPath } from '../../regions/russian-hill/court.plan.js';
 import { world, top, foot, plaza, flights, height, TURN, west as westLane } from '../../regions/north-beach/stockton-plan.js';
 import { courtWalls } from '../../regions/russian-hill/court.edges.js';
+import { local, world as union, west, east, mouth, seam } from '../../regions/north-beach/subway/geary-plan.js';
+import { geary } from '../../regions/north-beach/subway/geary-site.js';
+import { hands } from '../lib/hand.mjs';
+import { factsOf } from '../bake/ground/read.mjs';
+import { boxOf } from '../../src/world/sheets.js';
+import { grow } from '../../src/world/ground/grow.js';
+import { Lay } from '../../src/world/ground/lay.js';
 
 const get = (...p) => unpack(fs.readFileSync(path.join(...p)));
 const point = (n, i) => [n.xz[i * 2] + n.mid[0], n.xz[i * 2 + 1] + n.mid[1]];
 const distance = ([x, z], [a, b]) => Math.hypot(x - a, z - b);
 
 function compare(before, after, name, raw) {
-  const changed = new Set(name === 'K4' ? ['first', 'xz', 'half', 'pi', 'py', 'out', 'back'] : ['cxz', 'cside']);
+  const changed = new Set(name === 'K4' ? ['first', 'xz', 'half', 'pi', 'py', 'out', 'back', 'cxz', 'cside', 'lawn'] : ['cxz', 'cside']);
   if (name === 'J3') for (const k of ['first', 'xz', 'half', 'ddir', 'dxz', 'dt', 'dy', 'pi', 'py']) changed.add(k);
   assert.equal(before.length + (after.some(q => q.name === 'decks') && !before.some(q => q.name === 'decks') ? 1 : 0), after.length);
   for (const item of before) {
@@ -53,9 +60,11 @@ function checkCells(before, n, stage, rails, g) {
       assert.ok(Math.hypot(u - px, v - pz) < .036, 'standing cell order ' + i);
       assert.ok(free.clear(px, pz), 'occupied point ' + n.name + '/' + j);
       const dx = n.cxz[j * 2] - before.cxz[j * 2], dz = n.cxz[j * 2 + 1] - before.cxz[j * 2 + 1];
+      if (!dx && !dz) assert.equal(before.lawn[j], n.lawn[j]);
       if (dx || dz) {
         assert.ok(!free.clear(px - dx, pz - dz));
         assert.equal(D.cside.array[i], n.cside[j]);
+        assert.equal(D.lawn.array[i], n.lawn[j]);
         groups.add(a);
         moved++;
         furthest = Math.max(furthest, Math.hypot(dx, dz));
@@ -330,10 +339,117 @@ async function visits(parts, areas, g, sheet, day) {
   assert.ok(samples && !through && !bank && !beds && !missing);
 }
 
+// Rebuild the visible terraces, including the station apron under the roof.
+// An area walk can find a shorter way to the chosen position, even when
+// the written route never names a garden path. Replay those visits too.
+async function gardenChecks(stream, areas, day) {
+  const name = 'K4', sheet = stream.nets.get(name), n = sheet.net;
+  const box = boxOf(name), ground = await factsOf(name, path.join(ROOT, 'public/world/sheets'));
+  const { lay } = grow(ground, box, (await hands({ disk: !!args.disk })).of(name));
+  const surface = new Lay(lay.P, lay.I, lay.K, box);
+  const walls = geary.walls.map((ring, i) => {
+    const points = ring.map(p => local(...p)), x = points.map(p => p[0]), z = points.map(p => p[1]);
+    return [Math.min(...x), Math.max(...x), Math.min(...z), Math.max(...z), geary.wallBases[i], geary.wallTops[i]];
+  });
+  // Rails at the centre and the two western garden paths. The fourth
+  // side of the garage opening sits below the south walk.
+  const rails = [
+    ...[-4.4, 0, 4.5].map(x => [x, 15.73, 20.83]),
+    ...[-32.86, -31.34, -20.01, -18.49].flatMap(x => [[x, 28.4, 29.06], [x, 31.55, 32.82]])
+  ];
+  let clearance = Infinity;
+  const here = new Set();
+  for (let e = 0; e < n.m; e++) {
+    const [x, z] = local(...point(n, n.first[e]));
+    if (x >= -47 && x <= 40 && z >= 14 && z <= 43) here.add(e);
+  }
+  assert.equal(n.landings?.size, 3);
+  for (const [e, levels] of n.landings) {
+    for (const u of levels) {
+      assert.ok(u > 0 && u < 1);
+      const [x, z] = n.at(e, u);
+      assert.ok(!n.blocked(x, z, x, z), 'No landing on link ' + e);
+    }
+  }
+  const area = (kind, i) => kind === END.area && areas.has(i);
+  let parties = 0, people = 0, walks = 0, samples = 0, worst = 0, steps = 0;
+  function check(it, path) {
+    const { W } = it.f, k = W.wk[it.i];
+    if (!area(k >> 1 & 3, W.wa[it.i]) && !area(k >> 3 & 3, W.wb[it.i]) && !path.some(([e]) => here.has(e))) return;
+    stream.clear();
+    stream.T = stream.t0(it);
+    const group = stream.begin(it, stream.T, null);
+    assert.ok(group, 'Could not replay a Union Square walk');
+    const s = group.segs[0], p = [];
+    walks++;
+    people += group.who.length;
+    if (group.who.length > 1) parties++;
+    for (let j = 0; j < group.who.length; j++) {
+      let a = null;
+      for (let i = 0; i < s.n; i++) {
+        stream.place(s, j, i, p);
+        const b = local(p[0], p[1]), c = a;
+        a = b;
+        if (!c || Math.min(b[0], c[0]) > 49 || Math.max(b[0], c[0]) < -49 ||
+          Math.min(b[1], c[1]) > 39 || Math.max(b[1], c[1]) < 13.5) continue;
+        const m = Math.max(1, Math.ceil(distance(c, b) / .12));
+        let prior = null;
+        for (let l = 0; l <= m; l++) {
+          const u = c[0] + (b[0] - c[0]) * l / m, v = c[1] + (b[1] - c[1]) * l / m;
+          const fan = u > 39.9 && u < 48.05 && v > 21.8 && v < 26.55;
+          const hall = u > 22.3 && u < 40.9 && v > 24.76 && v < 38.4;
+          const garden = u > 10.7 && u <= 22.3 && v > 24.76 && v < 38.4;
+          const south = u > -48.5 && u <= 45.4 && v > 21.2 && v <= 25.21;
+          const centre = u > -48.5 && u < 41 && v >= 14.1 && v <= 21.2;
+          const westGarden = u > -48.5 && u <= 10.7 && v > 25.21 && v < 39;
+          if (!fan && !hall && !garden && !south && !centre && !westGarden) { prior = null; continue; }
+          if (centre && Math.abs(u) < 5 || westGarden && u < -17) {
+            for (const [x, a, b] of rails) {
+              clearance = Math.min(clearance, Math.hypot(u - x, Math.max(a - v, 0, v - b)));
+            }
+          }
+          if (v > 24 && v < 26.2) {
+            clearance = Math.min(clearance, Math.hypot(v - 25.11, Math.max(-11.1 - u, 0, u - 11.3)));
+          }
+          assert.ok(clearance >= .26, 'Too near the railing at ' + u + ', ' + v);
+          const y = surface.at(...union(u, v));
+          assert.ok(Number.isFinite(y), 'Missing ground in Union Square');
+          if (prior !== null) {
+            worst = Math.max(worst, Math.abs(y - prior));
+            assert.ok(worst <= .29, 'Large step at ' + u + ', ' + v + ' from ' + prior + ' to ' + y);
+          }
+          prior = y;
+          samples++;
+          if (fan) {
+            assert.ok(!(u > 45.2 && v < 24.5 || u > 40.05 && u < 45.5 && v > 25),
+              'Crossed a palm bed at ' + u + ', ' + v);
+            if (u >= 45.3 && u < 45.55) steps++;
+          }
+          if (hall) {
+            assert.ok(!(u > west && u < east && v > seam && v < mouth), 'Shortcut over the Geary roof');
+            for (const [x, r, z, t, low, high] of walls) {
+              if (low !== null && y + 1.65 <= low || y >= high - .06) continue;
+              assert.ok(u <= x - .18 || u >= r + .18 || v <= z - .18 || v >= t + .18,
+                'Too close to a wall at ' + u + ', ' + v);
+            }
+          }
+        }
+      }
+    }
+  }
+  return {
+    check,
+    report() {
+      console.log('Union Square', day, { walks, parties, people, samples, steps, worst, clearance });
+      assert.ok(samples && steps && parties && clearance < 1 && worst <= .29);
+    }
+  };
+}
+
 // The Stockton stair links moved east, to the edge of the roof. Check
 // that no intermediate address uses a fraction of a link whose duration
 // changed. Check the actual time and choices of every affected walk.
-async function square(old, parts, stage, day) {
+async function square(old, parts, stage, day, areas) {
   const base = args.hours || args.dir;
   const people = await get(base, 'folk', day + '.bin');
   const player = data => {
@@ -346,6 +462,7 @@ async function square(old, parts, stage, day) {
     return [s, net];
   };
   const [a] = player(old), [b, after] = player(parts);
+  const garden = await gardenChecks(b, areas, day);
   const names = plazaLinks(after), active = new Set(Object.values(names));
   const { north, south, lowerN, lowerS, upperN, upperS, stub, bend } = names;
   const combined = [[lowerS, south, upperS], [upperN, north, lowerN], [stub, bend]];
@@ -404,6 +521,7 @@ async function square(old, parts, stage, day) {
       if (!prior) continue;
       walks++;
       assert.ok(prior.every(([e, u, v], j) => e === current[j][0] && u === current[j][1] && v === current[j][2]));
+      garden.check(q, current);
       if (!current.some(([e]) => active.has(e))) continue;
       for (const group of combined) {
         const cut = current.filter(([e]) => group.includes(e));
@@ -422,6 +540,7 @@ async function square(old, parts, stage, day) {
       path(g);
     }
   }
+  garden.report();
   console.log('K4', day, { walks, affected, peopleOnPath, parties, atStop, samples, high, side, west, sidewalk, closest });
   assert.ok(affected && parties && samples && high < .16 && side < .46);
   assert.ok(west && sidewalk && closest >= 7.63);
@@ -439,7 +558,11 @@ for (const sheet of stairSheets()) {
   if (sheet === 'K4') {
     assert.deepEqual(plazaLinks(before), plazaLinks(after));
     for (let h = 0; h < 2 * before.m; h++) assert.deepEqual(before.onward(h), after.onward(h), 'K4 exit ' + h);
-    if (args.days) for (const day of String(args.days).split(',')) await square(old, current, revised[0], +day);
+    const areas = checkCells(before, after, revised[0], trams, null);
+    if (args.days) for (const day of String(args.days).split(',')) {
+      await square(old, current, revised[0], +day, areas);
+      if (areas.size) await visits(current, areas, null, sheet, +day);
+    }
     continue;
   }
   const g = sheet === 'J3' ? await ground(sheet) : null;

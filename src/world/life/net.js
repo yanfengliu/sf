@@ -19,6 +19,11 @@ export class Net {
     this.tall = this.lift = null; if (K) { const { pi, py, ci, cy } = A(K); this.tall = new Map(Array.from(pi, (p, i) => [p, py[i] / 50])); if (ci?.length) { this.lift = new Map(Array.from(ci, (c, i) => [c, cy[i] / 50])); const f = this.afirst; this.raised = new Map(); for (const c of ci) { let a = 0, b = f.length - 1; while (b - a > 1) { const m = a + b >> 1; if (f[m] <= c) a = m; else b = m; } this.raised.set(a, (this.raised.get(a) ?? 0) + 1); } } } // points on the walk of a bridge or in a tunnel: their height; all others are on the ground
     const rails = K?.data.barriers;
     if (rails) this.barriers = rails.array ?? rails;
+    if (K?.data.landings) {
+      const { landings } = A(K);
+      this.landings = new Map();
+      for (let i = 0; i < landings.length; i += 4) this.landings.set(landings[i], landings.subarray(i + 1, i + 4));
+    }
     // A company can stand astride the edge of a planted bank even when
     // its centre is on level ground. Check each member at quarter metres.
     if (K?.data.noStand) {
@@ -126,7 +131,19 @@ export class Net {
         if (!(q[1] < low)) continue;
         if (this.barriers) {
           const p = this.at(e, q[0]);
-          if (this.blocked(x, z, p[0], p[1])) continue;
+          if (this.blocked(x, z, p[0], p[1])) {
+            // A retaining wall beside a flight can block the nearest tread
+            // while a landing on the same terrace is in clear view.
+            const levels = this.landings?.get(e);
+            if (levels) for (const u of levels) {
+              const [a, b] = this.at(e, u, p);
+              const distance = hyp(a - x, b - z);
+              if (distance >= low || this.blocked(x, z, a, b)) continue;
+              best = [e, u, distance];
+              low = distance;
+            }
+            continue;
+          }
         }
         low = q[1];
         best = [e, q[0], q[1]];
