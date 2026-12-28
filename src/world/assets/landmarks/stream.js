@@ -68,7 +68,18 @@ export class Works {
     this.open = was; if (this.e.afar?.ready && this.late.length) { this.e.afar.more(this.late); this.late = []; } this.update(this.e.camera, this.e.h); this.e.finish?.();
   }
   // What nobody walks through: the walls an entry names, or else its ground plan. plan(w): that of the houses it stands for.
-  walls(plan) { return this.list.flatMap(w => (w.walls ?? [w.ring ?? plan(w)]).filter(Boolean).map(p => ({ p, top: w.ground + w.top }))); }
+  // wallTops gives each outline its own height above sea level, for example
+  // a low planting bed in front of a high wall. Keep the indices of empty rings.
+  walls(plan, townAt) {
+    return this.list.flatMap(w => (w.walls ?? [w.ring ?? plan(w)]).map((p, i) => {
+      if (!p) return null;
+      const wall = { p, top: w.wallTops?.[i] ?? w.ground + w.top };
+      const at = w.wallHouses?.[i];
+      if (at && townAt) wall.town = townAt(at);
+      return wall;
+    }).filter(Boolean));
+  }
   // For a click: the landmark a point belongs to.
-  find(plan, ring) { const inside = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; }, m = 1.5; return p => { for (const w of this.list) { if (Math.hypot(p.x - w.at[0], p.z - w.at[1]) > w.r + m || p.y < w.ground - 3 || p.y > w.ground + w.top + 3) continue; const R = w.ring ?? plan(w); if (R && !inside(R, p.x, p.z) && !inside(R, p.x + (w.at[0] - p.x) * 0.06, p.z + (w.at[1] - p.z) * 0.06)) continue; return { title: w.name, text: w.text ?? '', top: [w.at[0], w.ground + w.top + 3, w.at[1]], y0: w.ground - 1, y1: w.ground + w.top + 2, near: 0.45, ...(R ? { ring: ring(R) } : { round: [w.at[0], w.at[1], w.r] }) }; } return null; }; }
+  // The small allowance beyond an outline must not reach onto the walls of a retained building.
+  find(plan, ring) { const inside = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; }, m = 1.5; return p => { for (const w of this.list) { if (Math.hypot(p.x - w.at[0], p.z - w.at[1]) > w.r + m || p.y < w.ground - 3 || p.y > w.ground + w.top + 3) continue; const R = w.ring ?? plan(w); if (R && !inside(R, p.x, p.z) && (w.openGround || !inside(R, p.x + (w.at[0] - p.x) * 0.06, p.z + (w.at[1] - p.z) * 0.06))) continue; return { title: w.name, text: w.text ?? '', top: [w.at[0], w.ground + w.top + 3, w.at[1]], y0: w.ground - 1, y1: w.ground + w.top + 2, near: 0.45, ...(R ? { ring: ring(R) } : { round: [w.at[0], w.at[1], w.r] }) }; } return null; }; }
 }
