@@ -95,8 +95,8 @@ export class Works {
   // What nobody walks through: the walls an entry names, or else its ground plan. plan(w): that of the houses it stands for.
   // wallTops gives each outline its own height above sea level, for example
   // a low planting bed in front of a high wall. Keep the indices of empty rings.
-  walls(plan, townAt) {
-    return this.list.flatMap(w => (w.walls ?? [w.ring ?? plan(w)]).map((p, i) => {
+  walls(plan, townAt, list = this.list) {
+    return list.flatMap(w => (w.walls ?? [w.ring ?? plan(w)]).map((p, i) => {
       if (!p) return null;
       const wall = { p, top: w.wallTops?.[i] ?? w.ground + w.top };
       if (w.wallBases?.[i] != null) wall.base = w.wallBases[i];
