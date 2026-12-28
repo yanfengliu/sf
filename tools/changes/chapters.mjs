@@ -32,4 +32,6 @@ export const chapters = [
   ['geary-garage', '3e2e192', 'usDay', 'Beneath Union Square', 'Below the walkway, three ramps descend beneath rows of ceiling lights.'],
   ['court-paint', '754ef27', 'alice', 'Alice Marble courts', 'Watch the strips between the tennis courts and the basketball sidelines as the overlapping paint disappears.'],
   ['door-swings', 'bee30d5', 'hall-open', 'A clear way to the bathroom', 'The entrance opens clear of the next doorway. Inside, the bathroom door clears the towels and fixtures.'],
+  ['alley-and-twins', 'e606f0a', 'passage', 'Southern entrances', 'Trace the steps from the pavement through the narrow passage and up to the paired doors.'],
+  ['painted-ladies', '6f606c2', 'stepLip', 'The Grove Street corner', 'The painted steps clear the fence and the garage threshold follows the slope of the sidewalk.'],
 ];
