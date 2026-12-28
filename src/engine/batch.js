@@ -9,7 +9,8 @@ import { compiled } from './common.js';
 
 // ---- culling: aim at a camera, then ask what it sees
 const planes = new Float64Array(24), _f = new THREE.Frustum(), _m = new THREE.Matrix4();
-export function aim(cam) { _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth); _f.planes.forEach((p, i) => { planes[i * 4] = p.normal.x; planes[i * 4 + 1] = p.normal.y; planes[i * 4 + 2] = p.normal.z; planes[i * 4 + 3] = p.constant; }); }
+export function aim(cam) { _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth); readPlanes(_f); }
+function readPlanes(f) { f.planes.forEach((p, i) => { planes[i * 4] = p.normal.x; planes[i * 4 + 1] = p.normal.y; planes[i * 4 + 2] = p.normal.z; planes[i * 4 + 3] = p.constant; }); }
 // A ball against the camera: -1 out of view, 0 partly in view, 1 wholly in view.
 export function sees(x, y, z, r) { let s = 1; for (let i = 0; i < 24; i += 4) { const d = planes[i] * x + planes[i + 1] * y + planes[i + 2] * z + planes[i + 3]; if (d < -r) return -1; if (d < r) s = 0; } return s; }
 
@@ -52,15 +53,32 @@ uniform int _gl_DrawID;
 #define DRAW _gl_DrawID
 #endif
 `;
+// The renderer has already extracted this camera's planes. Give it the list of visible pieces
+// while it decides what to draw, so an empty mesh never makes the draw list.
+function pieces(o, parts, w, hook) {
+  let later = true;
+  o.frustumCulled = true;
+  o.intersectsFrustum = f => {
+    later = !f.planes;
+    if (later) return true; // an array of cameras supplies its own frusta
+    readPlanes(f); parts.cull(o, w);
+    return o._multiDrawCount > 0;
+  };
+  o.onBeforeRender = (r, s, cam) => {
+    if (!o.frustumCulled || later) { aim(cam); parts.cull(o, w); } // includes the upload pass in Engine.send
+    hook?.(cam, o, r);
+  };
+}
+
 // ---- fixed pieces
 export class Tiles {
   // ball: x, y, z, radius per piece. show: one byte per piece, 0 hides it. hook(camera, mesh) runs before each draw. blend: pieces may dissolve, see turn().
   constructor(engine, mat, { geo, start, count }, ball, { shadow = true, show = null, hook = null, name = '', order = 0, blend = false } = {}) {
     if (blend) show ??= new Uint8Array(start.length).fill(1); Object.assign(this, { start, count, ball, show, n: start.length }); this.meshes = []; const w = wide(geo.index); if (blend) this.soft = new Soft(engine, this, geo, mat, { shadow, name, order });
-    for (const [scene, m] of [[mat.through ? engine.forward : engine.opaque, mat.main], [engine.casters, mat.shadow]]) { if (scene === engine.casters && !shadow) continue; const o = new Grouped(geo, m, this.n); o.name = name; o.renderOrder = order; o.onBeforeRender = (r, s, cam) => { this.cull(o, cam, w); hook?.(cam, o, r); }; scene.add(o); this.meshes.push(o); }
+    for (const [scene, m] of [[mat.through ? engine.forward : engine.opaque, mat.main], [engine.casters, mat.shadow]]) { if (scene === engine.casters && !shadow) continue; const o = new Grouped(geo, m, this.n); o.name = name; o.renderOrder = order; pieces(o, this, w, hook); scene.add(o); this.meshes.push(o); }
   }
-  cull(o, cam, w) {
-    aim(cam); const { start, count, ball, show } = this, S = o._multiDrawStarts, C = o._multiDrawCounts; let k = -1, end = -1;
+  cull(o, w) {
+    const { start, count, ball, show } = this, S = o._multiDrawStarts, C = o._multiDrawCounts; let k = -1, end = -1;
     for (let i = 0, n = this.n; i < n; i++) { if (show && !show[i] || !count[i]) continue; const q = i * 4; if (sees(ball[q], ball[q + 1], ball[q + 2], ball[q + 3]) < 0) continue; if (start[i] === end) C[k] += count[i]; else { S[++k] = start[i] * w; C[k] = count[i]; } end = start[i] + count[i]; } o._multiDrawCount = k + 1; // neighbours in the buffer are drawn in one go
   }
   set visible(v) { for (const m of this.meshes) m.visible = v; }
@@ -83,11 +101,11 @@ export function softened(mat) {
 class Soft {
   constructor(engine, tiles, geo, mat, { shadow, name, order }) {
     Object.assign(this, { engine, tiles, turning: new Map(), ready: false }); this.opened = new Promise(ok => { this.ok = ok; }); const m = softened(mat), W = 1024, table = this.table = dataTexture(new Float32Array(W * 4), W, 4, THREE.RedFormat, THREE.FloatType, 'R32F'), w = wide(geo.index); this.meshes = [];
-    for (const [scene, q] of [[engine.opaque, m.main], [engine.casters, m.shadow]]) { if (scene === engine.casters && !shadow) continue; const o = new Grouped(geo, q, W * 4); o.name = name; o.renderOrder = order; o.visible = false; o.onBeforeRender = (r, s, cam) => { this.cull(o, cam, w); q.uniforms.tTurn.value = table; q.uniformsNeedUpdate = true; }; this.meshes.push(o); o.scene = scene; }
+    for (const [scene, q] of [[engine.opaque, m.main], [engine.casters, m.shadow]]) { if (scene === engine.casters && !shadow) continue; const o = new Grouped(geo, q, W * 4); o.name = name; o.renderOrder = order; o.visible = false; pieces(o, this, w, () => { q.uniforms.tTurn.value = table; q.uniformsNeedUpdate = true; }); this.meshes.push(o); o.scene = scene; }
     turns(engine).add(this, m);
   }
-  cull(o, cam, w) {
-    aim(cam); const { start, count, ball } = this.tiles, S = o._multiDrawStarts, C = o._multiDrawCounts, F = this.table.image.data; let k = 0; for (const [i, t] of this.turning) { if (k >= S.length) break; const q = i * 4; if (!count[i] || sees(ball[q], ball[q + 1], ball[q + 2], ball[q + 3]) < 0) continue; S[k] = start[i] * w; C[k] = count[i]; F[k++] = t.sign > 0 ? t.v : t.v - 1; } o._multiDrawCount = k; if (k) this.table.needsUpdate = true;
+  cull(o, w) {
+    const { start, count, ball } = this.tiles, S = o._multiDrawStarts, C = o._multiDrawCounts, F = this.table.image.data; let k = 0; for (const [i, t] of this.turning) { if (k >= S.length) break; const q = i * 4; if (!count[i] || sees(ball[q], ball[q + 1], ball[q + 2], ball[q + 3]) < 0) continue; S[k] = start[i] * w; C[k] = count[i]; F[k++] = t.sign > 0 ? t.v : t.v - 1; } o._multiDrawCount = k; if (k) this.table.needsUpdate = true;
   }
   open() { for (const o of this.meshes) o.scene.add(o); this.ready = true; this.ok(); }
   turn(i, on, done) { const T = this.tiles, t = this.turning.get(i); if (!this.ready) { T.show[i] = on ? 1 : 0; done?.(); return; } if (t) { t.on = on; t.done = done; return; } if (!!T.show[i] === on) { done?.(); return; } T.show[i] = 0; this.turning.set(i, { sign: on ? -1 : 1, v: on ? 0 : 1, on, done }); this.shown(); }
