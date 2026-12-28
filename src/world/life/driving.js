@@ -102,9 +102,31 @@ export class Driving {
 
   drop1(c, k) { c.locks.splice(c.locks.indexOf(k), 1); const l = this.busy.get(k.node), j = l ? l.indexOf(k) : -1; if (j >= 0) l.splice(j, 1); if (l && !l.length) this.busy.delete(k.node); }
 
+  // At the stop line a turning driver can see that the queue beyond
+  // the corner has stopped moving. Look one lane farther over, once
+  // a second, only while stopped and before entering the junction.
+  turnLane(c, t) {
+    const { R } = this, p = c.piece, r = c.plan[0];
+    if (p.curve || p.len - c.s >= 5 || !r?.curve || r.from !== p || r.turn === TURN.ahead || r.turn === TURN.back) return;
+    if (R.lanes(r.link) < 2 || c.locks.some(k => k.passed < 0) || r.lane !== R.onto(p.link, p.lane, r.link) || this.room(c, r)) return;
+    const light = R.sign(p.link) === SIGN.light && R.light(p.link);
+    if (light && R.shows(light, t + this.off, SHOW) !== 2) return;
+    const j = r.lane + (r.turn === TURN.left ? 1 : -1), lane = R.lane(r.link, j), tail = lane.q.at(-1);
+    if (lane.len <= 20 || tail && tail.s - tail.L <= c.L + 4) return;
+    const curve = R.curve(p.link, p.lane, r.link, j);
+    if (!this.empty(c, curve) || this.railed(c, lane, c.L + 1)) return;
+    // Rejoin the very same route. Reservations already made by other
+    // drivers also count against the space in this lane.
+    const old = c.plan, ahead = c.ahead;
+    c.plan = [curve, lane]; this.extend(c);
+    if (!this.room(c, curve)) { c.plan = old; c.ahead = ahead; }
+  }
+
   // ---- what each driver decides
   think(c, t, dt) {
-    if (c.rail) return this.tracks.think(c, t, dt); const { R } = this, p = c.piece, v = c.v, q = p.q, i = q.indexOf(c), f = i > 0 ? q[i - 1] : null, ab = 2 * Math.sqrt(c.go * STOP); R.at(p, Math.min(p.len, c.s + v * 0.4), O); let top = (c.wheel ? Math.min(O.v, this.leg(c, p)) : O.v) * c.pace, a = 9, lead = f;
+    if (c.rail) return this.tracks.think(c, t, dt);
+    if (!c.bus && !c.wheel && c.stuck > 9 && c.v < 0.5 && (this.beat + c.key) % 5 === 0) this.turnLane(c, t);
+    const { R } = this, p = c.piece, v = c.v, q = p.q, i = q.indexOf(c), f = i > 0 ? q[i - 1] : null, ab = 2 * Math.sqrt(c.go * STOP); R.at(p, Math.min(p.len, c.s + v * 0.4), O); let top = (c.wheel ? Math.min(O.v, this.leg(c, p)) : O.v) * c.pace, a = 9, lead = f;
     const near = (g, dv, s0, T) => { const w = s0 + Math.max(0, v * T + v * dv / ab), r = w / Math.max(0.1, g); return c.go * (1 - r * r); }, hold = (g, dv, s0, T) => { const b = near(g, dv, s0, T); if (b < a) a = b; };
     const zip = (r, mine) => { const B = R.lane(r.link, r.lane); if (B.ins.length < 2) return; const see = (o, his) => { const g = mine - his; if (o === c || g < 0 || g === 0 && o.key > c.key) return; const b = Math.max(-3, near(Math.max(0.8, g - o.L), v - o.v, c.gap, c.T)); if (b < a) { a = b; lead = o; } }; for (const x of B.ins) if (x !== r) this.before(x, see); };
     if (lead && !p.curve && p.keep.length && lead.v < 2.5) { const to = lead.s - lead.L - c.gap; for (const [k0, k1] of p.keep) if (to > k0 - 0.2 && to - c.L < k1 && c.s < k0) { hold(k0 - 0.3 - c.s, v, 0.3, 0.4); break; } }
