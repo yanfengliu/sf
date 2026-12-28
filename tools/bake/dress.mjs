@@ -1,13 +1,16 @@
 // Where everyday things stand: parked cars, street lights, signs, hydrants, utility poles, bins and benches -> public/world/dress.bin
 //   node --max-old-space-size=8000 tools/bake/dress.mjs
+//   --refit updates parked cars and bins on new ground, preserving every other placement.
 // Parked cars stand where the laser scan saw cars. Signs come from the city's inventory, benches and letterboxes from OpenStreetMap; lamps stand where signs are listed on a light pole,
 // with more in between at the usual spacing. Hydrants, utility poles and bins are plausible, not surveyed.
 import fs from 'node:fs'; import path from 'node:path';
 import { pack, unpack } from './pack.mjs'; import { heightGrid, GROUND } from '../../src/world/heights.js'; import { carSizes } from '../../src/world/assets/cars.js'; import { faceFor } from '../../src/world/assets/furniture/signs.js';
-import { RAW, WORK, toLocal } from '../data/lib.mjs'; import { OUT, lidar, rng } from '../build/geo.mjs'; import { EXT, HERO, fromGrid, inBox, inPoly, resample, toGrid } from './lib.mjs'; import * as CORNER from './corner.mjs';
+import { RAW, WORK, toLocal } from '../data/lib.mjs'; import { OUT, lidar, rng } from '../build/geo.mjs'; import { EXT, HERO, fromGrid, inBox, resample, toGrid } from './lib.mjs'; import * as CORNER from './corner.mjs';
 
+import { homeWalls } from './ground/clearance.mjs';
+const trial = process.env.SF_HOME_STREETS;
 let J_nodes = []; const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(5) + 's', ...a), read = f => JSON.parse(fs.readFileSync(f)), bin = n => unpack(fs.readFileSync(path.join(OUT, n)));
-const I = read(path.join(WORK, 'lines.json')), homes = read(path.join(WORK, 'buildings.json')), G = heightGrid(await bin('streets.bin'), EXT, 0.25), top = lidar('hero', 'top.f32'), osm = read(path.join(WORK, 'osm/hero.json')), R = rng(41); log('ground ready');
+const I = read(path.join(trial || WORK, 'lines.json')), homes = read(path.join(WORK, 'buildings.json')), G = heightGrid(trial ? await unpack(fs.readFileSync(path.join(trial, 'streets.bin'))) : await bin('streets.bin'), EXT, 0.25), top = lidar('hero', 'top.f32'), osm = read(path.join(WORK, 'osm/hero.json')), R = rng(41); log('ground ready');
 const at = (x, z) => G.at(x, z), hyp = Math.hypot, near = (list, x, z, d) => list.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < d * d), yawTo = (dx, dz) => Math.atan2(-dx, -dz), r3 = v => Math.round(v * 1000) / 1000;
 const [treeItem] = await bin('trees.bin'), trees = []; { const P = treeItem.data.at.array, K = treeItem.data.kind.array; for (let i = 0; i < P.length / 2; i++) if (inBox(EXT, P[i * 2], P[i * 2 + 1])) trees.push([P[i * 2], P[i * 2 + 1], K[i * 4]]); }
 const treeCells = new Map(); for (const t of trees) { const k = Math.floor(t[0] / 4) * 4096 + Math.floor(t[1] / 4); if (!treeCells.has(k)) treeCells.set(k, []); treeCells.get(k).push(t); }
@@ -77,6 +80,13 @@ function heroIn(q) { return q[0] > HERO[0] + 2 && q[0] < HERO[2] - 2 && q[2] > H
 { // no two cars in one spot (neighbouring runs can meet at a corner)
   const keep = []; const cell = new Map(); for (const c of cars) { const k = Math.floor(c[1] / 8) * 4096 + Math.floor(c[3] / 8); let hit = false; for (let a = -1; a <= 1 && !hit; a++) for (let b = -1; b <= 1 && !hit; b++) for (const o of cell.get(k + a * 4096 + b) || []) { const L = (carSizes[c[0]].length + carSizes[o[0]].length) / 2 + 0.25, dx = o[1] - c[1], dz = o[3] - c[3], fx = -Math.sin(c[4]), fz = -Math.cos(c[4]), al = Math.abs(dx * fx + dz * fz), si = Math.abs(dx * -fz + dz * fx), par = Math.abs(Math.cos(c[4] - o[4])) > 0.7; if (par ? al < L && si < 1.9 : hyp(dx, dz) < 3.4) { hit = true; break; } } if (hit) continue; keep.push(c); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(c); } log('cars', keep.length, 'of', cars.length, '- from the scan', seen, 'filled in', filled, 'square-on runs', straightIn); cars.length = 0; cars.push(...keep); }
 
+// Keep the order and random sequence of every other car. A laser return
+// can be a bay window, a porch or a car whose street has since moved.
+const walls = homeWalls(homes);
+const clear = cars.filter(([model, x, y, z, turn]) => !walls.hit(x, z, turn, model, y));
+log('parking spaces crossing a wall', cars.length - clear.length);
+cars.length = 0; cars.push(...clear);
+
 // ---- things: name -> [x, y, z, turn] ...
 const things = {}, put = (name, x, z, dx, dz, o = {}) => { const y = o.y ?? at(x, z); if (y == null) return false; (things[name] ??= []).push([r3(x), r3(y), r3(z), r3(yawTo(dx, dz) + (o.wobble ? (R() - 0.5) * o.wobble : 0))]); return true; }, solid = [];
 const free = (x, z, d) => !near(solid, x, z, d) && !treeNear(x, z, d * 0.8), behind = (q, d) => [q.p[0] + q.p[3] * d, q.p[2] + q.p[4] * d];
@@ -134,4 +144,30 @@ const facePath = (x, z) => { const s = streetAt(x, z); return s ? [s.uz, -s.ux] 
 for (const n of osm.nodes) { const [x, z] = n.p, t = n.t; if (!inBox(EXT, x, z, 4)) continue; const g = facePath(x, z), q = snap(x, z, 5); const out = q ? [-q.p[3], -q.p[4]] : g; if (t.amenity === 'post_box' && q) { const [a, b] = behind(q, 0.7); put('letterbox', a, b, ...out); } else if (t.amenity === 'bench') put(t.material === 'concrete' ? 'bench_concrete' : 'bench_wood', x, z, ...g, { wobble: 0.4 }); else if (t.amenity === 'waste_basket') put('litter_bin', x, z, ...out); else if (t.barrier === 'bollard') put('bollard_cast', x, z, 0, 1); else if (t.highway === 'street_lamp') put('light_straight', x, z, ...g); }
 let carts = 0; for (const h of homes) for (const g of (h.gar || []).slice(0, 1)) { if (!h.hero || R() < 0.42) continue; const i = g.e, a = h.ring[i], b = h.ring[(i + 1) % h.ring.length]; if (!a || !b) continue; const L = hyp(b[0] - a[0], b[1] - a[1]), du = (b[0] - a[0]) / L, dv = (b[1] - a[1]) / L, nu = dv, nv = -du, ca = Math.cos(h.a), sa = Math.sin(h.a); if (L < g.w + 1.6) continue; const left = g.s - g.w / 2 > L - g.s - g.w / 2; let s = left ? g.s - g.w / 2 - 0.55 : g.s + g.w / 2 + 0.55; for (const name of ['cart_black', 'cart_blue', 'cart_green'].slice(0, 1 + (R() * 3 | 0))) { if (s < 0.4 || s > L - 0.4) break; const u = a[0] + du * s + nu * 0.55, v = a[1] + dv * s + nv * 0.55, x = h.o[0] + u * ca + v * sa, z = h.o[1] - u * sa + v * ca; if (put(R() < 0.06 && name === 'cart_black' ? 'cart_black_open' : name, x, z, nu * ca + nv * sa, -nu * sa + nv * ca, { wobble: 0.35 })) carts++; s += left ? -0.66 : 0.66; } }
 log('things', Object.entries(things).map(([k, v]) => k + ' ' + v.length).join(', '), '; carts', carts);
-const J = { cars, things, signs: signList, poles: poleLines, drops, lanes, nodes: J_nodes.map(n => [r3(n.x), r3(n.z)]), models: carSizes.map(c => c.name) }; { const s = JSON.stringify(J), b = pack([{ name: 'dress', list: JSON.parse(s), data: {} }]); fs.writeFileSync(path.join(WORK, 'dress.json'), s); fs.writeFileSync(path.join(OUT, 'dress.bin'), b); log('wrote', (b.length / 1e6).toFixed(2), 'MB'); } void inPoly;
+// A central sample can fall on top of a knee wall, leaving both wheels
+// of a recycling cart in midair. Check support around the whole base.
+let rejected = 0;
+for (const name of Object.keys(things)) if (name.startsWith('cart_')) {
+  things[name] = things[name].filter(([x, y, z, a]) => {
+    const c = Math.cos(a), s = Math.sin(a);
+    for (const u of [-0.28, 0, 0.28]) for (const v of [-0.28, 0, 0.28]) {
+      const base = at(x + u * c + v * s, z - u * s + v * c);
+      if (base == null || Math.abs(y - base) > 0.15) { rejected++; return false; }
+    }
+    return true;
+  });
+}
+log('carts without a firm base', rejected);
+const J = { cars, things, signs: signList, poles: poleLines, drops, lanes, nodes: J_nodes.map(n => [r3(n.x), r3(n.z)]), models: carSizes.map(c => c.name) };
+if (process.argv.includes('--refit')) {
+  const old = (await bin('dress.bin'))[0].list;
+  if (String(old.models) !== String(J.models)) throw new Error('Check car numbering before a refit');
+  const bins = Object.entries(things).filter(([k]) => k.startsWith('cart_'));
+  Object.assign(J, old, { cars });
+  for (const k of Object.keys(J.things)) if (k.startsWith('cart_')) delete J.things[k];
+  Object.assign(J.things, Object.fromEntries(bins));
+}
+const json = JSON.stringify(J), bytes = pack([{ name: 'dress', list: JSON.parse(json), data: {} }]);
+fs.writeFileSync(path.join(trial || WORK, 'dress.json'), json);
+fs.writeFileSync(path.join(trial || OUT, 'dress.bin'), bytes);
+log('wrote', (bytes.length / 1e6).toFixed(2), 'MB');
