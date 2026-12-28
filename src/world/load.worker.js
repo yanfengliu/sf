@@ -62,7 +62,15 @@ const JOBS = {
   photos: async items => Object.fromEntries(await Promise.all(items.map(async ({ name, data }) => [name, await createImageBitmap(new Blob([data.avif.array], { type: 'image/avif' }), { colorSpaceConversion: 'none', imageOrientation: 'flipY' })]))),
   // Free space on the sidewalks: from one bit a cell to distances.
   clear([{ data, W, H, box, res }]) { const b = data.bits.array, a = new Uint8Array(W * H); for (let i = 0; i < a.length; i++) a[i] = b[i >> 3] >> (i & 7) & 1; return { W, H, box, res, d: distances(a, W, H, res) }; },
-  bay: items => ({ ground: ground(items.find(i => i.name === 'ground')), houses: houses(items.find(i => i.name === 'houses')) }),
+  bay: items => {
+    const land = items.find(i => i.name === 'ground');
+    return { ground: ground(land), houses: houses(items.find(i => i.name === 'houses')), peninsula: land.peninsula };
+  },
+  async peninsula([item, image]) {
+    const h = houses(item);
+    if (image) h.cover = await createImageBitmap(new Blob([image.data.avif.array], { type: 'image/avif' }), { colorSpaceConversion: 'none', imageOrientation: 'flipY' });
+    return h;
+  },
 };
 void GROUND;
 const buffers = (o, out = new Set()) => { if (ArrayBuffer.isView(o)) out.add(o.buffer); else if (o instanceof ImageBitmap) out.add(o); else if (o && typeof o === 'object') for (const k in o) buffers(o[k], out); return out; };
