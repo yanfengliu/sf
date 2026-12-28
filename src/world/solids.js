@@ -8,7 +8,17 @@ export class Solids {
     } this.base = new Map(this.map); this.out = []; this.walls = [];
   }
   // Houses that are gone because something made by hand stands in their place, by a point inside each ([x, z]), and the walls of that: { p: [[x, z], …], top }.
-  change(out, walls) { this.out = this.out.concat(out); for (const { p, top } of walls) { const b = [1e9, 1e9, -1e9, -1e9]; for (const q of p) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); } this.walls.push({ p, b, top }); } this.map = new Map(this.base); this.asked.clear(); }
+  change(out, walls) {
+    this.out = this.out.concat(out);
+    for (const { p, top, town } of walls) {
+      const b = [1e9, 1e9, -1e9, -1e9];
+      for (const q of p) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); }
+      const wall = { p, b, top };
+      if (town !== undefined) wall.town = town; // the retained wing of a building can still be selected
+      this.walls.push(wall);
+    }
+    this.map = new Map(this.base); this.asked.clear();
+  }
   // town: hands out the outlines of the rest of the city, a square at a time, the first time anyone comes near.
   near(x, z) { const i = Math.floor(x / this.cell), k = Math.floor(z / this.cell), q = i * 65536 + k; if (this.town && !this.asked.has(q)) { this.asked.add(q); const c = this.cell, x0 = i * c, z0 = k * c, o = this.town.outlines(x0, z0, c).filter(o => !this.out.some(([a, b]) => a > o.b[0] && a < o.b[2] && b > o.b[1] && b < o.b[3] && inPoly(o.p, a, b))).concat(this.walls.filter(o => o.b[0] < x0 + c + 1 && o.b[2] > x0 - 1 && o.b[1] < z0 + c + 1 && o.b[3] > z0 - 1)); if (o.length) this.map.set(q, (this.map.get(q) || []).concat(o)); } return this.map.get(q) || []; }
   inside(x, z) { return this.near(x, z).find(o => inPoly(o.p, x, z)); }
