@@ -12,7 +12,7 @@ const ease = (dt, tau) => 1 - Math.exp(-dt / tau); // share of the remaining way
 // Critically damped spring: no jolt at a curb, no bounce after it.
 const spring = (o, k, target, dt, w) => { const x = o[k] - target, v = o[k + 'V'] || 0, e = Math.exp(-w * dt), t = (v + w * x) * dt; o[k + 'V'] = (v - w * t) * e; o[k] = target + (x + t) * e; };
 const soft = t => t * t * t * (t * (t * 6 - 15) + 10);
-const UP = new THREE.Vector3(0, 1, 0), _e = new THREE.Euler(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _z = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0), _e = new THREE.Euler(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _z = new THREE.Vector3(), _move = new THREE.Vector3();
 
 export class Controls {
   constructor(sf, el, views = []) {
@@ -109,21 +109,54 @@ export class Controls {
   pace(fast) { return this.mode === 'walk' && !(this.drop?.from > 4) ? (fast ? RUN : WALK) : Math.min(1200, (2.6 + 0.55 * Math.max(0, this.height - 2)) * (fast ? 3 : 1)); }
 
   update(dt) {
-    dt = clamp(dt, 0, 0.05); const c = this.cam, p = c.position, k = (...n) => n.some(q => this.keys.has(q)) ? 1 : 0; if (!dt) return;
+    dt = clamp(dt, 0, 0.05); const c = this.cam, p = c.position, k = (a, b, c) => this.keys.has(a) || b && this.keys.has(b) || c && this.keys.has(c) ? 1 : 0; if (!dt) return;
     if (this.trip) { const T = this.trip; _a.copy(p); const there = T.way.go(dt, c, T.b, T.q, T.fov); T.v = _b.subVectors(p, _a).divideScalar(dt).clone(); if (there) { this.trip = null; this.sync(); T.then?.(); } return; }
-    if (this.follow.on) { this.turn += ((k('ArrowLeft') - k('ArrowRight')) * 1.35 - this.turn) * ease(dt, 0.09); if (Math.abs(this.turn) > 1e-3) this.follow.aim(-this.turn * dt, 0); if (this.spin.lengthSq() > 1e-6) { this.follow.aim(this.spin.x * dt, this.spin.y * dt); this.spin.multiplyScalar(Math.exp(-dt / 0.10)); } return; } // follow.js places the camera once everybody has moved
-
-    // Look. The shown angle trails the mouse by about two hundredths of a second, enough to hide uneven mouse reports.
-    this.turn += ((k('ArrowLeft') - k('ArrowRight')) * 1.35 - this.turn) * ease(dt, 0.09); this.tyaw += this.turn * dt;
-    if (this.spin.lengthSq() > 1e-6) { this.aim(this.spin.x * dt, this.spin.y * dt); this.spin.multiplyScalar(Math.exp(-dt / 0.10)); }
-    const q = ease(dt, 0.022); this.yaw += (this.tyaw - this.yaw) * q; this.pitch += (this.tpitch - this.pitch) * q; this.roll = Math.abs(this.roll) > 1e-5 ? this.roll * Math.exp(-dt / 0.12) : 0; c.quaternion.setFromEuler(_e.set(this.pitch, this.yaw, this.roll, 'YXZ')); c.fov += (this.fov - c.fov) * ease(dt, 0.09);
-
-    // Move. Two easing stages in a row: speed builds and fades without a jerk at either end.
-    const walk = this.mode === 'walk', f = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), s = k('KeyD') - k('KeyA'), u = walk ? 0 : k('KeyE', 'Space', 'PageUp') - k('KeyQ', 'KeyC', 'PageDown'), fast = k('ShiftLeft', 'ShiftRight');
-    const want = _a.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); if (!walk) want.multiplyScalar(Math.cos(this.pitch)).setY(Math.sin(this.pitch)); want.multiplyScalar(f).addScaledVector(_b.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), s); want.y += u; if (want.lengthSq() > 1) want.normalize();
-    this.speed = (this.speed || 2) * Math.exp((Math.log(this.pace(fast)) - Math.log(this.speed || 2)) * ease(dt, 0.16)); want.multiplyScalar(this.speed); const tau = walk ? 0.045 : 0.065; this.lead.lerp(want, ease(dt, tau)); this.vel.lerp(this.lead, ease(dt, tau)); if (!f && !s && !u && this.vel.lengthSq() < 1e-6) this.vel.set(0, 0, 0);
-    const from = _b.copy(p); p.addScaledVector(this.vel, dt); const h = this.drag;
-    if (h?.kind === 'pan') { for (const q of [h.at, h.base, h.to]) q.addScaledVector(this.vel, dt); p.lerp(h.to, ease(dt, 0.028)); } else if (this.drift.lengthSq() > 1e-6) { p.addScaledVector(this.drift, dt); this.drift.multiplyScalar(Math.exp(-dt / 0.16)); }
+    // Integrate steering and acceleration in short equal intervals.
+    // At 60, 120 and 240 Hz these are the same steps. Sample input,
+    // resolve obstacles and draw the world once per displayed frame.
+    const steps = Math.max(1, Math.round(dt * 240)), step = dt / steps;
+    const steer = (k('ArrowLeft') - k('ArrowRight')) * 1.35, steerBy = ease(step, .09);
+    const walk = this.mode === 'walk', f = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), s = k('KeyD') - k('KeyA');
+    const u = walk ? 0 : k('KeyE', 'Space', 'PageUp') - k('KeyQ', 'KeyC', 'PageDown'), fast = k('ShiftLeft', 'ShiftRight');
+    const look = ease(step, .022), accel = ease(step, walk ? .045 : .065);
+    const pace = Math.log(this.pace(fast)), adjust = ease(step, .16);
+    const delta = _move.set(0, 0, 0);
+    let logSpeed = Math.log(this.speed || 2);
+    for (let i = 0; i < steps; i++) {
+      this.turn += (steer - this.turn) * steerBy;
+      if (this.follow.on) {
+        if (Math.abs(this.turn) > 1e-3) this.follow.aim(-this.turn * step, 0);
+      } else this.tyaw += this.turn * step;
+      if (this.spin.lengthSq() > 1e-6) {
+        this.aim(this.spin.x * step, this.spin.y * step);
+        this.spin.multiplyScalar(Math.exp(-step / .1));
+      }
+      if (this.follow.on) continue;
+      this.yaw += (this.tyaw - this.yaw) * look; this.pitch += (this.tpitch - this.pitch) * look;
+      const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), want = _a.set(-sn, 0, -cs);
+      if (!walk) want.multiplyScalar(Math.cos(this.pitch)).setY(Math.sin(this.pitch));
+      want.multiplyScalar(f).addScaledVector(_b.set(cs, 0, -sn), s); want.y += u;
+      if (want.lengthSq() > 1) want.normalize();
+      logSpeed += (pace - logSpeed) * adjust;
+      this.speed = Math.exp(logSpeed);
+      this.lead.lerp(want.multiplyScalar(this.speed), accel);
+      this.vel.lerp(this.lead, accel);
+      if (!f && !s && !u && this.vel.lengthSq() < 1e-6) this.vel.set(0, 0, 0);
+      delta.addScaledVector(this.vel, step);
+    }
+    if (this.follow.on) return; // follow.js places the camera once everybody has moved
+    this.roll = Math.abs(this.roll) > 1e-5 ? this.roll * Math.exp(-dt / .12) : 0;
+    c.quaternion.setFromEuler(_e.set(this.pitch, this.yaw, this.roll, 'YXZ'));
+    c.fov += (this.fov - c.fov) * ease(dt, .09);
+    const from = _b.copy(p); p.add(delta); const h = this.drag;
+    if (h?.kind === 'pan') {
+      h.at.add(delta); h.base.add(delta); h.to.add(delta);
+      p.lerp(h.to, ease(dt, .028));
+    } else if (this.drift.lengthSq() > 1e-6) {
+      const t = ease(dt, .16);
+      p.addScaledVector(this.drift, .16 * t);
+      this.drift.multiplyScalar(1 - t);
+    }
     if (this.slide.lengthSq() > 1e-8) { const e = ease(dt, 0.035); p.addScaledVector(this.slide, e); this.slide.multiplyScalar(1 - e); }
     const Z = this.zooming, own = this.vel.lengthSq() > 1e-5 || h || this.drift.lengthSq() > 1e-4; if (own || this.spin.lengthSq() > 1e-6 || Math.abs(this.turn) > 1e-3) Z.off = true; { const tip = Z.update(dt, _z); p.add(_z); if (tip) { this.tpitch = clamp(this.tpitch + tip, -MAX_PITCH, MAX_PITCH); this.pitch = clamp(this.pitch + tip, -MAX_PITCH, MAX_PITCH); c.quaternion.setFromEuler(_e.set(this.pitch, this.yaw, this.roll, 'YXZ')); } }
 
