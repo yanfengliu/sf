@@ -114,7 +114,18 @@ function make(r, lod, room) {
     const L = b - a, top = Math.min(tf(a + 0.02), tf(b - 0.02)); if (st.spandrel) spandrels(K, F, hs, floors, st.winH); if (st.shut) shutters(K, F, hs.filter(h => !h.big)); if (st.corner) { g.pen(MAT.TRIM, st.trimCol, K.sd, 0); if (a < 0.03) F.box(a, a + 0.12, y0, tf(a + 0.02) - 0.02, 0, 0.026, lod ? 'F' : 'FR'); if (b > F.L - 0.03) F.box(b - 0.12, b, y0, tf(b - 0.02) - 0.02, 0, 0.026, lod ? 'F' : 'FL'); }
     if (st.strip && lod < 2) { g.pen(MAT.TRIM, st.trimCol, K.sd, 0); const v = new Set(); for (const h of hs) for (const s of [h.s0 - st.win.trim - 0.06, h.s1 + st.win.trim + 0.06]) if (s > a + 0.2 && s < b - 0.2) v.add(Math.round(s * 20) / 20); for (const s of v) F.box(s - 0.045, s + 0.045, y0, top - 0.1, 0, 0.022, lod ? 'F' : 'FLR'); }
     if (st.sign === 'HOTEL' && !w.sign && nf > 2 && L > 1.6) { w.sign = true; hotel(K, F, r.seed % 2 ? a + 0.4 : b - 0.4, G + 0.7, Math.min(top - 1.2, G + 6), r.seed); }
-    if (st.chim && !w.chim) { const busy = [...hs, ...(w.ups ?? []), ...(F === doorFace && doorway.y1 > y0 && !r.survey && faces.length > 1 && faces.some(f => lineOf(r, f).segs.some(returns)) ? [doorway] : [])].map(h => [h.s0 - 0.62, h.s1 + 0.62]), s = [0.6, L - 0.6, L * 0.5].map(q => a + q).find(q => q > a + 0.5 && q < b - 0.5 && busy.every(([p, e]) => q < p || q > e)); if (s !== undefined) { w.chim = true; chimney(K, F, s, y0, tf(s) + (st.roofs?.strip ? Math.min(0.7, st.roofs.strip.up) : 0)); } }
+    if (st.chim && !w.chim) {
+      const busy = [...hs, ...(w.ups ?? [])];
+      const s = [0.6, L - 0.6, L * 0.5].map(q => a + q).find(q => q > a + 0.5 && q < b - 0.5 && busy.every(h => q < h.s0 - 0.62 || q > h.s1 + 0.62));
+      if (s !== undefined) {
+        // Check the lower entrance as well as the upper windows.
+        // Omit this optional stack when it conflicts. Moving it to
+        // another slot could cover a meter or a downpipe.
+        w.chim = true;
+        if (F === doorFace && doorway.y1 > y0 && s >= doorway.s0 - 0.62 && s <= doorway.s1 + 0.62) return;
+        chimney(K, F, s, y0, tf(s) + (st.roofs?.strip ? Math.min(0.7, st.roofs.strip.up) : 0));
+      }
+    }
   }
 
   // ---- a street face: ground floor on the building line, bays hung above it, cornice around the lot
