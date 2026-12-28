@@ -119,7 +119,7 @@ export class Walker {
     const pace = Math.max(PACE, Math.min(2.6, g.long / LONG)) * (up > 0.12 && up > l * 0.3 ? CLIMB : 1) * clamp(1.15 - Math.abs(g.turn ?? 0) * 0.9, 0.18, 1), v = g.k === last ? Math.min(pace, 0.2 + l * 1.5) : pace; g.v += (v - g.v) * ease(dt, 0.22);
     let s = g.v * dt, { x, z, y } = here, n = g.at; const R = g.rail; for (; n < R.length; n++) { const p = R[n], d = Math.hypot(p[0] - x, p[1] - z); if (d > s) { const f = s / d; x += (p[0] - x) * f; z += (p[1] - z) * f; y += (p[2] - y) * f; break; } s -= d; [x, z, y] = p; }
     const [a, b] = this.pass(x, z); if (Math.hypot(a - x, b - z) > 0.002) { g.v = 0; return here; } const on = n !== g.at, p = R[Math.min(n, R.length - 1)]; g.at = n;
-    if (n >= R.length && g.k === last) g.there = 0; else if (n >= R.length) { g.k++; g.at = 0; g.rail = this.rail(g, g.k, x, z, y); } else if (on && n && g.k < last && l < 0.9) { const o = R[n - 1], next = this.rail(g, g.k + 1, ...o, 0); if (next) { g.k++; g.at = 0; g.rail = next; } }
+    if (n >= R.length && g.k === last) g.there = 0; else if (n >= R.length) { g.k++; g.at = 0; g.rail = this.rail(g, g.k, x, z, y); } else if (on && n && g.k < last && l < 0.9) { const o = R[n - 1], next = this.rail(g, g.k + 1, o[0], o[1], o[2], 0); if (next) { g.k++; g.at = 0; g.rail = next; } }
     return { x, z, y, room: p[3], over: p[4] };
   }
   // Eyes get used to the light behind an open street door while one goes up to it, and to the day when one goes out. -> that room, null for the street, undefined where there is nothing of the kind
