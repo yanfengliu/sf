@@ -66,6 +66,14 @@ export class Plan {
     // The raster has square corners and the lines do not: a scrap between lines that no line parts from its neighbour belongs to it. The narrow tops of walls (7) keep out of this.
     const patch = new Int32Array(m).fill(-1), all = []; for (let s = 0; s < m; s++) { if (patch[s] >= 0) continue; const q = { part: [s], size: 0, by: null }; patch[s] = all.length; for (let h = 0; h < q.part.length; h++) { const t = q.part[h], a = T[t * 3] * 2, b = T[t * 3 + 1] * 2, c = T[t * 3 + 2] * 2; q.size += Math.abs((P[b] - P[a]) * (P[c + 1] - P[a + 1]) - (P[b + 1] - P[a + 1]) * (P[c] - P[a])) / 2; for (let e = t * 3; e < t * 3 + 3; e++) { const o = E[e]; if (o < 0 || edge[e] >= 0) continue; const u = (o / 3) | 0; if (cls[u] === cls[t]) { if (patch[u] < 0) { patch[u] = all.length; q.part.push(u); } } else { const g = T[e] * 2, j = T[e % 3 === 2 ? e - 2 : e + 1] * 2; (q.by ??= new Float64Array(8))[cls[u]] += Math.hypot(P[g] - P[j], P[g + 1] - P[j + 1]); } } } all.push(q); }
     for (const q of all.filter(q => q.by && q.size < 8 && cls[q.part[0]] !== 7).sort((a, b) => a.size - b.size)) { const c = cls[q.part[0]]; q.by.fill(0); let l = 0; for (const t of q.part) for (let e = t * 3; e < t * 3 + 3; e++) { const o = E[e]; if (o < 0 || edge[e] >= 0) continue; const k = cls[(o / 3) | 0]; if (k !== c) { const g = T[e] * 2, j = T[e % 3 === 2 ? e - 2 : e + 1] * 2; q.by[k] += Math.hypot(P[g] - P[j], P[g + 1] - P[j + 1]); } } let to = -1; for (let k = 0; k < 7; k++) if (q.by[k] > l) { l = q.by[k]; to = k; } if (to >= 0) for (const t of q.part) cls[t] = to; }
+    // A triangle surrounded by the cap of a retaining wall is part of
+    // the cap. A metre raster may read street or garden between the two
+    // rails. No upright faces are drawn on these interior, unmarked edges.
+    for (const q of all) if (q.by?.[7] && q.part.length === 1) {
+      const t = q.part[0], e = t * 3;
+      if (insideCap(e) && insideCap(e + 1) && insideCap(e + 2)) cls[t] = 7;
+    }
+    function insideCap(e) { return edge[e] < 0 && E[e] >= 0 && cls[(E[e] / 3) | 0] === 7; }
     return { T, E, cls, edge, m };
   }
 }
