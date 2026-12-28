@@ -15,18 +15,75 @@ export class Pictures {
   put(array, z, bytes) { return this.fill(array, z, [bytes]); }
   fill(array, z, list) {
     if (!this.rush || !array.info.block) return Promise.all(list.map((bytes, i) => this.hand(array, z + i, 1, job => { this.queue.push({ job, bytes, kind: array.info.kind, raw: !array.info.block }); this.feed(); }))); const parts = [];
-    for (let i = 0; i < list.length; i += 24) { const some = list.slice(i, i + 24).map(b => b.slice()); parts.push(this.hand(array, z + i, some.length, job => this.quick({ job, list: some, kind: array.info.kind }))); } return Promise.all(parts); // slice(): a copy of just these pictures, a view would take the whole file along
+    for (let i = 0; i < list.length; i += 24) { const some = list.slice(i, i + 24); parts.push(this.hand(array, z + i, some.length, job => this.quick({ job, list: some, kind: array.info.kind }))); } return Promise.all(parts);
   }
   // A first version of layers 0 to n from one sheet of small tiles. least(): the largest size the card may look at, 0 for all, until better pictures are there.
   sheet(array, bytes, n, size, across) { return this.hand(array, 0, n, job => { this.queue.push({ job, bytes, kind: array.info.kind, raw: !array.info.block, tiles: n, size, across }); this.feed(); }); }
   least(array, lod) { const gl = this.gl, st = this.r.state; st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D_ARRAY, array.info.t); gl.texParameterf(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_LOD, lod); st.unbindTexture(); }
   hand(array, z, n, send) { return new Promise((ok, no) => { const job = this.next++; this.jobs.set(job, { array, z, n, ok, no }); send(job); }); }
   got(d) { const j = this.jobs.get(d.job); this.jobs.delete(d.job); if (d.error) j.no(new Error(d.error)); else this.up.push({ ...j, ...d, l: 0 }); }
-  quick(q) {
-    this.card ??= new Promise(ok => { const w = new Worker(new URL('./pictures.card.js', import.meta.url), { type: 'module' }), rest = () => { this.card = null; w.terminate(); }; w.left = 0; w.onerror = () => ok(null); w.onmessage = ({ data }) => { if (data.ready !== undefined) { if (!data.ready) rest(); ok(data.ready ? w : null); return; } this.got(data); w.left--; clearTimeout(w.rest); if (!w.left) w.rest = setTimeout(rest, 5000); }; });
-    this.card.then(w => { if (w) { w.left++; w.postMessage(q, q.list.map(b => b.buffer)); return; } const j = this.jobs.get(q.job); this.jobs.delete(q.job); this.rush = false; this.fill(j.array, j.z, q.list).then(j.ok, j.no); }); // no second drawing surface to be had: the plain way
+  // The worker receives copies. Until it answers, keep the originals for the CPU path.
+  retry(q) {
+    const j = this.jobs.get(q.job); this.jobs.delete(q.job); this.rush = false;
+    this.fill(j.array, j.z, q.list).then(j.ok, j.no);
   }
-  feed() { while (this.queue.length) { if (this.pool.filter(q => q.busy).length >= this.crew) return; let w = this.pool.find(q => !q.busy); if (!w) { w = new Worker(new URL('./pictures.worker.js', import.meta.url), { type: 'module' }); w.onmessage = e => { w.busy = false; this.got(e.data); this.feed(); }; w.onerror = e => console.error('[sf] picture worker', e.message); this.pool.push(w); } w.busy = true; const q = this.queue.shift(); q.bytes = q.bytes.slice(); w.postMessage(q, [q.bytes.buffer]); } } // a copy of just this picture: a view would take the whole file along
+  quick(q) {
+    const card = this.card ??= new Promise(ok => {
+      let w;
+      try { w = new Worker(new URL('./pictures.card.js', import.meta.url), { type: 'module' }); }
+      catch { ok(null); return; }
+      const sent = w.sent = new Map();
+      const rest = () => {
+        clearTimeout(w.timer); w.removeEventListener('messageerror', w.fail); w.onerror = w.onmessage = null;
+        this.card = null; w.terminate();
+      };
+      w.fail = w.onerror = () => {
+        rest(); ok(null);
+        for (const part of sent.values()) this.retry(part);
+        sent.clear();
+      };
+      w.addEventListener('messageerror', w.fail);
+      // Restart the deadline with each answer. Idle workers have a shorter lease.
+      w.wait = () => { clearTimeout(w.timer); w.timer = setTimeout(w.fail, 30000); };
+      w.wait();
+      w.onmessage = ({ data }) => {
+        if (data.ready !== undefined) { clearTimeout(w.timer); if (data.ready) ok(w); else w.fail(); return; }
+        const part = sent.get(data.job); if (!part) return;
+        sent.delete(data.job);
+        if (data.error) this.retry(part); else this.got(data);
+        if (sent.size) w.wait(); else { clearTimeout(w.timer); w.timer = setTimeout(rest, 5000); }
+      };
+    });
+    card.then(w => {
+      if (!w || card !== this.card) { if (this.card === card) this.card = null; this.retry(q); return; }
+      w.wait(); w.sent.set(q.job, q);
+      try { const list = q.list.map(b => b.slice()); w.postMessage({ ...q, list }, list.map(b => b.buffer)); }
+      catch { w.fail(); }
+    });
+  }
+  feed() {
+    while (this.queue.length) {
+      if (this.pool.filter(q => q.busy).length >= this.crew) return;
+      const q = this.queue.shift(); let w = this.pool.find(q => !q.busy);
+      if (!w) {
+        try { w = new Worker(new URL('./pictures.worker.js', import.meta.url), { type: 'module' }); }
+        catch (e) { this.got({ job: q.job, error: String(e) }); continue; }
+        w.onmessage = e => { w.busy = false; this.got(e.data); this.feed(); };
+        w.onerror = e => {
+          w.removeEventListener('messageerror', w.onerror); w.onmessage = w.onerror = null;
+          this.pool.splice(this.pool.indexOf(w), 1); w.terminate();
+          if (w.busy) this.got({ job: w.job, error: e.message || 'picture worker failed' });
+          this.feed();
+        };
+        w.addEventListener('messageerror', w.onerror);
+        this.pool.push(w);
+      }
+      w.busy = true; w.job = q.job;
+      // Copy just this picture. A view would take the whole file along.
+      try { q.bytes = q.bytes.slice(); w.postMessage(q, [q.bytes.buffer]); }
+      catch (e) { w.busy = false; this.got({ job: q.job, error: String(e) }); }
+    }
+  }
   // Copies what has arrived; call once a frame. all: no limit (loading, stills).
   flush(all = false) {
     if (!this.up.length) return; const gl = this.gl, st = this.r.state; let left = all ? 1e12 : BUDGET; st.activeTexture(gl.TEXTURE0); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);

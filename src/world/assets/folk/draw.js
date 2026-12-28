@@ -105,9 +105,10 @@ export class FolkDraw {
   // first: everybody dressed is enough, the close-up pictures may come a moment later.
   async settle(cam, first = false) { const L = this.L; await L.dressed; if (first) return; await L.sharpen(true); const crew = L.pic.crew; L.rush = L.pic.rush = true; L.pic.crew = 8; for (let i = 0; i < 400; i++) { this.choose(cam); L.pic.flush(true); if (!L.slots.some(s => s.busy)) break; await new Promise(r => setTimeout(r, 15)); } for (const s of L.slots) if (s.t0 !== undefined) s.t0 = -1e6; L.rush = L.pic.rush = false; L.pic.crew = crew; }
   // Once a frame, after the poses are written and before anything is drawn (the engine calls it).
-  flush() { if (this.list.length) this.deform(this.engine.camera); }
+  // Map sharpening waits for the clothing uploads, even when no one is in view.
+  flush() { this.L.pic.flush(); if (this.list.length) this.deform(this.engine.camera); }
   deform(cam) {
-    this.L.pic.flush(); this.choose(cam); const D = this.deformer; D.frame(this.slots.filter(Boolean), this.young, this.out, this.tex[this.k], this.tex[this.k ^ 1], this.dt, this.time); this.dt = 0;
+    this.choose(cam); const D = this.deformer; D.frame(this.slots.filter(Boolean), this.young, this.out, this.tex[this.k], this.tex[this.k ^ 1], this.dt, this.time); this.dt = 0;
     for (const m of [this.mat.main, this.mat.shadow]) { m.uniforms.tPos.value = D.now; m.uniforms.tOld.value = D.old; }
   }
   put(o, p, l, f) { const k = o._multiDrawCount++, L = p.v.lods[l], d = o.draws, i = k * 8, q = p.pic; o._multiDrawStarts[k] = L.start; o._multiDrawCounts[k] = L.count; d[i] = p.row; d[i + 1] = f; d[i + 2] = p.v.k; d[i + 3] = p.row * .137 % 1; d[i + 4] = p.slot >= 0 && l < 2 ? p.slot : -1; d[i + 5] = q ? q.z : 0; d[i + 6] = q ? Math.min(1, (performance.now() - q.t0) / 500) : 0; d[i + 7] = p.lids ? Math.round(p.lids[0] * 255) + Math.round(p.lids[1] * 255) * 256 : 0; }
