@@ -186,7 +186,9 @@ export class Distant {
     if (!this.helper) {
       const w = this.helper = new Worker(new URL('./poses.worker.js', import.meta.url), { type: 'module' });
       w.onmessage = ({ data }) => { if (data.error) this.stop(data.error); else this.arrived = data.done; };
-      w.onerror = e => { e.preventDefault(); this.stop(e.message); }; w.onmessageerror = () => this.stop('unreadable movement');
+      w.onerror = e => { e.preventDefault(); this.stop(e.message); };
+      // Some browsers dispatch this event without exposing an onmessageerror property.
+      w.addEventListener('messageerror', () => this.stop('unreadable movement'));
       message.open = { people: this.people.map(({ k, it, id }) => ({ k, it, id })), things: C.A.things, clips: clips(C.M, C.M.list.slice(0, this.basic)) };
     }
     if (!this.extra && jobs.some(([, m]) => m >= M.sit)) {

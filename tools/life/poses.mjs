@@ -46,10 +46,23 @@ if (!isMainThread) {
     return F;
   }
   const page = make(), assisted = make();
+  // An unreadable first reply must let the page take over every pending request.
+  globalThis.sf = { ready: true };
+  let stopped = 0;
+  globalThis.Worker = class extends EventTarget {
+    postMessage({ jobs }) { assert.ok(jobs.length); }
+    terminate() { stopped++; }
+  };
+  page.sample(2);
+  assert.ok(page.busy && page.helper && !page.local);
+  page.helper.dispatchEvent(new Event('messageerror'));
+  assert.equal(stopped, 1);
+  assert.ok(page.local && !page.helper && !page.busy);
+  assert.equal(page.asked.size, bodies.length * K);
   page.sample(1e9);
   // Send the real messages and transfer the real buffers across a thread boundary.
-  globalThis.sf = { ready: true };
   globalThis.Worker = class extends Thread {
+    addEventListener(name, listener) { this.on(name, listener); }
     constructor(url) {
       assert.match(url.pathname, /\/life\/poses\.worker\.js$/);
       super(new URL(import.meta.url));
