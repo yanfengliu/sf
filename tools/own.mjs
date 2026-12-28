@@ -2,6 +2,7 @@
 //   node tools/own.mjs who <path> ...            whose files these are
 //   node tools/own.mjs mine <role>               what has changed: yours, and what others have open
 //   node tools/own.mjs commit <role> "title" ["more text" ...]     commits all your changed files and nothing else, and releases your data files with them
+//   Append --files path ... for an exact subset. Data stays local if other files of that role remain open.
 //   node tools/own.mjs release <role>            only the data: what your scripts wrote into public/ now goes to everybody else's page and to the published city
 //   node tools/own.mjs check                     the table itself: every pattern still fits something, no two owners tie
 //   node tools/own.mjs ask <from> <to> "text"     a wish for another owner's files; it shows whenever that session runs `mine`
@@ -27,6 +28,17 @@ export const numberOf = role => number[role] ?? 20 + roles().filter(r => r.start
 export const git = (...a) => execFileSync('git', ['-c', 'core.safecrlf=false', '-c', 'core.quotepath=false', ...a], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e9, stdio: ['ignore', 'pipe', 'pipe'] });
 // [state, path] of everything that differs from the last commit; a renamed file counts as one gone and one new
 export const changed = () => git('status', '--porcelain', '--no-renames', '-uall').split('\n').filter(Boolean).map(l => [l.slice(0, 2).trim(), l.slice(3).replace(/^"|"$/g, '')]);
+// Match literal outstanding paths. An omitted path may be an unfinished asset
+// or a different piece being checked by a helper for the same owner.
+export function forCommit(role, changes, messages) {
+  const all = changes.filter(([, f]) => owner(f) === role), sep = messages.indexOf('--files');
+  if (sep < 0) return { mine: all, notes: messages, complete: true };
+  const paths = messages.slice(sep + 1), names = new Set(paths);
+  const mine = all.filter(([, f]) => names.has(f));
+  if (!sep || !paths.length || paths.length !== names.size || mine.length !== paths.length)
+    throw new Error('Give a title and distinct changed paths belonging to ' + role);
+  return { mine, notes: messages.slice(0, sep), complete: mine.length === all.length };
+}
 const known = role => { if (!roles().includes(role)) { console.error(`no such role: ${role}. There are ${roles().join(', ')}`); process.exit(2); } return role; };
 // now.md groups several roles in a single row. Give each of them the whole order,
 // including the start date and the meaning of "as above" when read in isolation.
@@ -84,10 +96,14 @@ if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
     known(role); if (!text[0]) { console.error('a commit needs a title'); process.exit(2); }
     alone('commit', () => {
       const branch = git('branch', '--show-current').trim(); if (branch !== 'main') throw new Error(`this folder is on ${branch}, not on main`);
-      const mine = changed().filter(([, f]) => owner(f) === role); if (!mine.length) { console.log('nothing of yours has changed'); return; }
+      const { mine, notes, complete } = forCommit(role, changed(), text); if (!mine.length) { console.log('nothing of yours has changed'); return; }
       const bad = faults(mine); if (bad.length) { console.error('not committed:\n  ' + bad.join('\n  ')); process.exitCode = 1; return; }
       const list = path.join(ROOT, '.cache/locks/paths.txt'); fs.writeFileSync(list, mine.map(q => q[1]).join('\0'));
-      git('add', '--all', '--pathspec-from-file=' + list, '--pathspec-file-nul'); git('commit', '--only', '--quiet', ...text.flatMap(t => ['-m', t]), '--pathspec-from-file=' + list, '--pathspec-file-nul'); console.log(git('log', '--oneline', '-1').trim(), `(${mine.length} files)`); const l = release(role); if (l.length) console.log(`data released with it: ${few(l)}`);
+      git('--literal-pathspecs', 'add', '--all', '--pathspec-from-file=' + list, '--pathspec-file-nul');
+      git('--literal-pathspecs', 'commit', '--only', '--quiet', ...notes.flatMap(t => ['-m', t]), '--pathspec-from-file=' + list, '--pathspec-file-nul');
+      console.log(git('log', '--oneline', '-1').trim(), `(${mine.length} files)`);
+      if (!complete) return console.log('Other files of this role are open. Data held for a later release.');
+      const l = release(role); if (l.length) console.log(`data released with it: ${few(l)}`);
     });
   } else if (what === 'check') {
     const files = git('ls-files').split('\n').filter(Boolean), bad = [], n = {}; for (const f of files) { n[owner(f)] = (n[owner(f)] || 0) + 1; const fit = RULES.filter(q => q.re.test(f)), top = Math.max(...fit.map(q => q.bare)), who = new Set(fit.filter(q => q.bare === top).map(q => q.who)); if (who.size > 1) bad.push(`${f}: ${[...who].join(' and ')} tie`); }

@@ -1,6 +1,15 @@
 // node tools/owntest.mjs — read the board without marking anyone's news as seen.
 import assert from 'node:assert/strict';
-import { plans, roles } from './own.mjs';
+import { forCommit, plans, roles } from './own.mjs';
+
+const draft = ['??', 'src/world/assets/vehicles/bus/coach/stage.js'], checked = ['M', 'src/world/assets/landmarks.js'];
+const changes = [draft, checked, ['M', 'tools/own.mjs']], notes = ['title', 'checks'];
+const select = (...paths) => forCommit('things', changes, [...notes, '--files', ...paths]);
+assert.deepEqual(forCommit('things', changes, notes), { mine: [draft, checked], notes, complete: true });
+assert.deepEqual(select(checked[1]), { mine: [checked], notes, complete: false });
+assert.equal(select(checked[1], draft[1]).complete, true);
+for (const request of [[], ['tools/own.mjs'], ['src/world/assets/*'], [checked[1], checked[1]], [checked[1], 'missing.js']])
+  assert.throws(() => select(...request), /distinct changed paths/);
 
 const sample = [
   '| Session (roles) | First, from Tuesday | Then | Done means | Waits for |',
