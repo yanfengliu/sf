@@ -31,4 +31,5 @@ export const chapters = [
   ['hillside-homes', '8acfeff', 'long', 'Homes on the bank', 'The flights now reach the sidewalk. The full gallery follows the route through the front door.'],
   ['geary-garage', '3e2e192', 'usDay', 'Beneath Union Square', 'Below the walkway, three ramps descend beneath rows of ceiling lights.'],
   ['court-paint', '754ef27', 'alice', 'Alice Marble courts', 'Watch the strips between the tennis courts and the basketball sidelines as the overlapping paint disappears.'],
+  ['door-swings', 'bee30d5', 'hall-open', 'A clear way to the bathroom', 'The entrance opens clear of the next doorway. Inside, the bathroom door clears the towels and fixtures.'],
 ];
