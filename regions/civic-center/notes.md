@@ -138,3 +138,21 @@ Opened in 1980 (Skidmore, Owings & Merrill with Pietro Belluschi). A round front
 **Weak.** The glass of the foyer mirrors nothing. The hall itself cannot be entered. The city's trees stand where the city has them, not in the row of the photographs.
 
 **For the film.** From the crossing of Van Ness Avenue and Grove Street, (14, 2556), 21:30: the whole front glows, traffic passes before it. From the air over the plaza at (105, 2475) and 120 m after dark: two rings of golden light, City Hall beside them.
+
+## United Nations Plaza
+
+The promenade in `nations/plan.js` uses the axes of the brick paving in `regions/squares/nations.ground.js`. It adds no fill to the ground and changes no buildings. The small closed outlines in `nations/entries.js` leave room to walk between the standards and outside the plinth. The marker beside the fountain has its own orientation.
+
+**Measured.** The [2023 USGS point cloud](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/CA_SanFrancisco_1_B23/ept.json) is public domain. The window x 396 to 623, z 2288 to 2454 contains 3,549,129 returns. Sections through the two rows locate sixteen square shafts, their globes and the gap in the middle. The shaft centres lie 5.85 to 5.93 m either side of the axis. The usual interval is about 11.8 m, with 15.9 m between the two groups. Both staffs rise about 25 m from the paving. The cut face of the dark stone rises toward the back. The monument base spans 7.16 by 4.52 m. Its upper ledge is at 19.69 m and the highest points cluster near 23.5 m. Bases meet the J5 ground individually.
+
+**History and materials.** [San Francisco Planning, Civic Center landscape features, p. 7](https://default.sfplanning.org/Preservation/cultural_landscape/CivicCenter_CL_Features.pdf#page=7) and [Better Market Street, cultural resources, Appendix 6](https://sfmea.sfplanning.org/Appendix%206%20-%20Cultural%20Resources%20Supporting%20Material.pdf#page=255) describe the light standards, their later globes and the monuments. The [San Francisco Arts Commission collection](https://kiosk.sfartscommission.org/objects-1/list?page=2&query=Portfolios+%3D+%22451%22&records=25&sort=52) identifies the bronze mounted figure and concrete base, accession 1984.70.
+
+**Photographs studied.** Commons titles link to the original pages and credits. The local records are in `data/raw/photos/landmarks/federal/credits.json`. No photographs or textures from them ship with the model.
+
+- [2017 50 United Nations Plaza Federal Office Building](https://commons.wikimedia.org/wiki/File:2017_50_United_Nations_Plaza_Federal_Office_Building.jpg) and [view from Hyde Street](https://commons.wikimedia.org/wiki/File:2017_50_United_Nations_Plaza_Federal_Office_Building_from_Hyde_Street.jpg), 22 April 2017, CC BY-SA 4.0.
+- [50 UN Plaza San Francisco outside](https://commons.wikimedia.org/wiki/File:50_UN_Plaza_San_Francisco_outside.JPG), 1 October 2015, CC BY-SA 4.0.
+- [UN Plaza, San Francisco](https://commons.wikimedia.org/wiki/File:UN_Plaza,_San_Francisco_-_panoramio.jpg), 7 May 2011, CC BY 3.0.
+
+**Interpretation.** The equestrian silhouette, reliefs and folds are original modelling. The face has no portrait detail. Broad lines suggest inscriptions. No heraldry or emblems are reproduced. The floodlight fittings, thickness of the globe straps, bronze colours and illumination are estimates. The masts are shown bare as in the survey. Flags vary. No changes were made to the neighbouring fountain.
+
+**Check.** Run `node tools/landmark.mjs civic-center bolivar-monument nations-pillars nations-stone` for both distances. Inspect the bases on the real slope, the view west from the Market Street end at dusk, both sides of the horse and the upper face of the marker from the air.
