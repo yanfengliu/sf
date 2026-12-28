@@ -1,0 +1,61 @@
+// Replay display callbacks and a measured workload. These are scheduling
+// decisions, independent of how fast a particular GPU actually draws.
+import assert from 'node:assert/strict';
+import { Pacer } from '../src/app/pacer.js';
+
+function screen(hz, compute, cpu = 1) {
+  let measured;
+  const gl = {
+    getExtension: () => compute ? {} : null,
+    QUERY_RESULT_AVAILABLE: 1, QUERY_RESULT: 2, createQuery: () => ({}),
+    beginQuery() {}, endQuery() {}, getParameter: () => false,
+    getQueryParameter: (q, key) => key === 1 || measured * 1e6
+  };
+  const e = { r: { getContext: () => gl }, scale: 1, resize() {} };
+  const p = new Pacer(e);
+  let now = 10, start = 0;
+  function frame(d = 1000 / hz, cost = compute) {
+    now += d;
+    if (!p.due(now)) return false;
+    measured = cost * (.4 + .6 * e.scale ** 2);
+    p.begin();
+    p.cpu = cpu; p.t0 = performance.now() - cpu;
+    p.end(now);
+    return true;
+  }
+  for (let n = 0; n < 32 * hz; n++) {
+    const d = 1000 / hz * (n && n % 137 === 0 ? 2 : 1);
+    frame(d + (n % 3 - 1) * .016);
+  }
+  const every = p.every;
+  for (let n = 1; n <= hz; n++) if (frame()) {
+    if (start) assert.equal(n - start, every);
+    start = n;
+  }
+  assert.ok(start && Math.abs(p.refresh - 1000 / hz) < .03);
+  assert.ok(p.list.length <= 48 && p.deltas.length <= 90);
+  return { p, frame };
+}
+
+for (const hz of [60, 120, 240]) {
+  for (const load of [2, 6, 16]) {
+    const { p } = screen(hz, load);
+    assert.equal(p.every, load === 2 ? 1 : load === 6 ? Math.max(1, hz / 120) : hz / 60);
+    if (load < 16) assert.equal(p.e.scale, 1);
+    else assert.ok(p.e.scale >= .75 && p.e.scale < 1);
+    console.log(hz, 'Hz,', load, 'ms native cost, divisor', p.every, 'scale', p.e.scale);
+  }
+}
+assert.equal(screen(240, 10).p.every, 3); // 80 Hz
+assert.equal(screen(120, 2, 10).p.every, 2); // CPU limit
+assert.equal(screen(240, 0, 5).p.every, 2); // no timer extension
+const reduced = screen(60, 22).p;
+assert.equal(reduced.every, 1);
+assert.ok(reduced.e.scale >= .55 && reduced.e.scale < 1);
+const { p, frame } = screen(240, 16);
+for (let i = 0; i < 12; i++) frame(1000 / 60);
+assert.equal(p.every, 1);
+for (let i = 0; i < 1280; i++) frame(1000 / 120);
+assert.equal(p.every, 2);
+for (let i = 0; i < 800; i++) frame(1000 / 120, 1.8);
+assert.equal(p.every, 1);
