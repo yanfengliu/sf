@@ -5,6 +5,7 @@ import { FLAG, gMaterial } from '../../engine/materials.js';
 import { DRAW_ID, EXT, Group, aim, sees } from '../../engine/batch.js';
 import { compiled } from '../../engine/common.js';
 import { boxOf } from '../sheets.js';
+import { FREE_HOLE, freeHoles } from '../freeways/hole.js';
 import { inBore } from '../../../regions/islands/tunnel.js';
 import { PLACE } from './facts.js';
 import { STONE } from './yards.js'; import { within } from './outlines.js';
@@ -17,6 +18,7 @@ const VERT = /* glsl */`
 ${DRAW_ID}
 uniform highp sampler2D tTurf; uniform ivec2 uBase; uniform vec2 uPixel; // uPixel: size of a pixel one metre away; seconds
 ${YARD}
+${FREE_HOLE}
 ${MANY}
 out vec4 vC; out vec3 vL; // vL: across a leaf, along it (-1 to 1 both), and its shape: 0 blade, 1 ivy, 2 oval, 3 round, 4 clover, 5 flower
 float gust(vec2 p, float t) { vec2 q = p * 0.021 - uWind.xy * t * 0.16; return 0.35 + 0.9 * vnoise(q) + 0.35 * vnoise(q * 2.7 + 9.1); }
@@ -27,6 +29,9 @@ void main() {
   vec2 u = f * 3.0; ivec2 i = min(ivec2(u), ivec2(2)); u -= vec2(i); vec4 A = texelFetch(tTurf, ivec2(q.x * 5 + i.y, q.y), 0), B = texelFetch(tTurf, ivec2(q.x * 5 + i.y + 1, q.y), 0), y = vec4(A[i.x], A[i.x + 1], B[i.x], B[i.x + 1]), w = vec4((1.0 - u.x) * (1.0 - u.y), u.x * (1.0 - u.y), (1.0 - u.x) * u.y, u.x * u.y) * step(vec4(-900.0), y);
   float sum = w.x + w.y + w.z + w.w; if (sum < 0.35) return; vec4 v = mix(vec4(1e6), y, step(vec4(-900.0), y)); float lo = min(min(v.x, v.y), min(v.z, v.w)), hi = max(max(y.x, y.y), max(y.z, y.w)), g; vec3 N0 = vec3(0, 1, 0); bool step_ = hi - lo > 0.27; if (step_ && all(greaterThan(y, vec4(-900.0)))) { /* a curb or a wall, or only a steep slope? There the ground rises evenly over the whole square metre. */ float x0 = A.x, x1 = A.w, z0 = texelFetch(tTurf, ivec2(q.x * 5, q.y), 0)[i.x], z1 = texelFetch(tTurf, ivec2(q.x * 5 + 3, q.y), 0)[i.x]; vec2 all_ = vec2(x1 - x0, z1 - z0) / 3.0, own_ = vec2(y.y - y.x, y.z - y.x); if (min(min(x0, x1), min(z0, z1)) > -900.0 && all(lessThan(abs(own_ - all_), 0.35 * abs(all_) + 0.06))) step_ = false; } if (step_) { float m = max(max(w.x, w.y), max(w.z, w.w)); g = w.x == m ? y.x : w.y == m ? y.y : w.z == m ? y.z : y.w; } else { g = dot(w, y) / sum; if (all(greaterThan(y, vec4(-900.0)))) N0 = normalize(vec3((y.x + y.z - y.y - y.w) * 1.5, 1.0, (y.x + y.y - y.z - y.w) * 1.5)); }
   vec3 root = vec3(p.x, g, p.y), e = root - uCam; float d = length(e), want = many(d), live = sat((want - float(b)) / (0.28 * want + 1.0)) * smoothstep(0.0, 0.6, uPixel.y - texelFetch(tTurf, ivec2(q.x * 5 + 4, q.y), 0).x); if (live <= 0.0 || N0.y < 0.55) return;
+  // Use the root height for a tunnel. Grass can grow on top of it.
+  vWorld = root;
+  if (freeHole(p)) return;
   float tone = 1.0; int hand = int(texelFetch(tTurf, ivec2(q.x * 5 + 4, q.y), 0).y), r = hand < 0 ? yardAt(p, ragged(p), tone) : hand + PAVE_HAND; vec2 nq = texelFetch(tTurf, ivec2(q.x * 5 + 4, q.y), 0).zw; bool bank = banked(r, p, nq.x < 0.0 ? N0.y + 0.008 : mix(mix(floor(nq.x / 4096.0), mod(nq.x, 4096.0), f.x), mix(floor(nq.y / 4096.0), mod(nq.y, 4096.0), f.x), f.y) / 4095.0 + 0.003 /* as steep as the streets' shader takes it */); if (bank) { r |= 255; tone = 1.0; } int kind = r < 0 ? 0 : int(texelFetch(tPave, ivec2(3, r), 0).w + 0.5) >> 3; if (kind < ${LAWN - 2} || kind > ${LAWN} && kind < 14) return; vec3 col = texelFetch(tPave, ivec2(0, r), 0).rgb * tone;
   vec2 r1 = hash22(vec2(float(b) * 0.37 + 1.7, o.x * 0.13 + o.y * 0.71)), r2 = hash22(vec2(float(b) * 0.53 + 9.1, o.x * 0.57 - o.y * 0.29)); vec2 r3 = hash22(vec2(float(b) * 0.71 + 3.3, o.x * 0.37 + o.y * 0.43)); float an = r1.y * 6.2831853; vec2 dir = vec2(cos(an), sin(an)); float a0 = gust(p, uTime) + 0.35 * sin(uTime * 5.3 + r1.x * 6.28), a1 = gust(p, uPrevTime) + 0.35 * sin(uPrevTime * 5.3 + r1.x * 6.28);
   if (kind > 13) { // knee-high grass of dunes and of hillsides nobody mows: it grows in clumps, every blade leans out of its own
@@ -66,7 +71,7 @@ void main() { // up close a leaf has its outline and its veins, farther away it 
 export class Turf {
   constructor(engine, sheets) {
     Object.assign(this, { engine, sheets }); this.a = new Float32Array(N * 5 * N * 4).fill(-999); this.key = new Float64Array(N * N).fill(NaN); this.on = new Uint8Array(N * N); this.top = new Float32Array(N * N); const t = this.tex = new THREE.DataTexture(this.a, N * 5, N, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true;
-    this.u = { tList: { value: null }, tTurf: { value: t }, uBase: { value: new THREE.Vector2() }, uPixel: { value: new THREE.Vector2(0.0009, 0) }, ...paving }; const mat = this.mat = gMaterial({ name: 'turf', side: THREE.DoubleSide, vert: VERT, frag: FRAG, uniforms: this.u }).main; mat.vertexShader = EXT + mat.vertexShader;
+    this.u = { tList: { value: null }, tTurf: { value: t }, uBase: { value: new THREE.Vector2() }, uPixel: { value: new THREE.Vector2(0.0009, 0) }, ...paving, ...freeHoles }; const mat = this.mat = gMaterial({ name: 'turf', side: THREE.DoubleSide, vert: VERT, frag: FRAG, uniforms: this.u }).main; mat.vertexShader = EXT + mat.vertexShader;
     const I = [], start = [], count = []; for (const n of NEAR) { start.push(0); count.push(n * 9); } for (let b = 0; b < NEAR[0]; b++) { const o = b * 5; I.push(o, o + 1, o + 3, o, o + 3, o + 2, o + 2, o + 3, o + 4); } for (const n of FAR) { start.push(I.length); count.push(n * 3); } for (let b = 0; b < FAR[0]; b++) { const o = NEAR[0] * 5 + b * 3; I.push(o, o + 1, o + 2); }
     const geo = new THREE.BufferGeometry(); geo.setIndex(new THREE.BufferAttribute(new Uint16Array(I), 1)); this.group = new Group(engine, engine.opaque, geo, mat, { start, count }, { name: 'turf', room: N * N }); this.ready = false; this.wait = compiled(engine.r, mat).then(() => { this.ready = true; }); (engine.sets ??= []).push(this);
   }
