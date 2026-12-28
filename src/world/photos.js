@@ -20,13 +20,62 @@ export class Photos {
   // The sharp ones. now: nothing is being drawn that would move them along (stills).
   sharpen(now = false) { this.sharp ??= this.opened.then(() => this.all()); if (!now) return this.sharp; const pump = setInterval(() => this.flush(8), 4); return this.sharp.finally(() => clearInterval(pump)); }
   async all() {
-    const t0 = performance.now(), w = this.F && await new Promise(ok => { const w = new Worker(new URL('./photos.card.js', import.meta.url), { type: 'module' }); w.onerror = () => ok(null); w.onmessage = ({ data }) => ok(data.ready ? w : null); });
-    for (const k in OF) { const b = await picture(`naip_${k}.avif`); if (!b) continue; const u = naip[OF[k]], old = u.value; if (!w) u.value = this.plain(b); else try { await this.fill(w, this.room[k], b); u.value = new THREE.ExternalTexture(this.room[k]); } catch (e) { console.error('[sf] picture from above', k, e); continue; } old.dispose(); }
-    w?.terminate(); console.log(`[sf] pictures from above sharp after ${(performance.now() - t0).toFixed(0)} ms${w ? '' : ', as plain pixels'}`);
+    const t0 = performance.now(); let w = this.F && await card();
+    const unused = () => {
+      for (const k in this.room) {
+        // Keep maps already on screen. Drop the compressed reservations before loading plain pixels.
+        if (naip[OF[k]].value.sourceTexture === this.room[k]) continue;
+        this.gl.deleteTexture(this.room[k]); delete this.room[k];
+      }
+    };
+    if (!w) unused();
+    try {
+      for (const k in OF) {
+        const name = `naip_${k}.avif`; let b = await picture(name); if (!b) continue;
+        const u = naip[OF[k]], old = u.value;
+        if (w?.dead) { w = null; unused(); }
+        if (w) {
+          try { await this.fill(w, this.room[k], b); u.value = new THREE.ExternalTexture(this.room[k]); }
+          catch {
+            this.queue = this.queue.filter(q => q.w !== w);
+            if (!w.dead) w.terminate(); w = null; unused();
+            // The worker may already own the bitmap. Read a fresh one for the plain texture.
+            if (!b.width) { b = await picture(name); if (!b) continue; }
+          }
+        }
+        if (!w) u.value = this.plain(b);
+        old.dispose();
+      }
+    } finally { if (w && !w.dead) w.terminate(); unused(); }
+    console.log(`[sf] pictures from above sharp after ${(performance.now() - t0).toFixed(0)} ms${w ? '' : ', as plain pixels'}`);
   }
-  fill(w, t, bitmap) { return new Promise((ok, no) => { w.onmessage = ({ data: d }) => { if (d.error) no(new Error(d.error)); else this.queue.push({ ...d, t, w, ok }); }; w.postMessage({ bitmap }, [bitmap]); }); }
+  fill(w, t, bitmap) {
+    return new Promise((ok, no) => {
+      w.reject = no;
+      w.onmessage = ({ data: d }) => { clearTimeout(w.timer); if (d.error) no(new Error(d.error)); else this.queue.push({ ...d, t, w, ok }); };
+      w.wait(); w.postMessage({ bitmap }, [bitmap]);
+    }).finally(() => { clearTimeout(w.timer); w.reject = null; });
+  }
   // Copies what has arrived, one tile; call once a frame.
   flush(most = 1) {
-    const { gl, r, F } = this, st = r.state; for (let k = 0; k < most && this.queue.length; k++) { const { parts, last, t, w, ok } = this.queue.shift(); st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D, t); for (const p of parts) gl.compressedTexSubImage2D(gl.TEXTURE_2D, p.l, p.x, p.y, p.w, p.h, F, p.data); st.unbindTexture(); if (last) ok(); else w.postMessage({ next: true }); }
+    const { gl, r, F } = this, st = r.state; for (let k = 0; k < most && this.queue.length; k++) { const { parts, last, t, w, ok } = this.queue.shift(); st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D, t); for (const p of parts) gl.compressedTexSubImage2D(gl.TEXTURE_2D, p.l, p.x, p.y, p.w, p.h, F, p.data); st.unbindTexture(); if (last) ok(); else try { w.wait(); w.postMessage({ next: true }); } catch (e) { w.fail(e); } }
   }
+}
+
+// A failed graphics worker releases both the startup wait and any tile in flight.
+function card() {
+  return new Promise(ok => {
+    let w;
+    try { w = new Worker(new URL('./photos.card.js', import.meta.url), { type: 'module' }); }
+    catch { ok(null); return; }
+    w.fail = w.onerror = e => {
+      if (w.dead) return;
+      clearTimeout(w.timer); w.dead = true; w.onmessage = w.onerror = null; w.terminate(); w.reject?.(new Error(e?.message || 'picture worker failed')); ok(null);
+    };
+    w.addEventListener('messageerror', w.fail);
+    // A lost context can stop reporting altogether. Time only requests, never a queued tile.
+    w.wait = () => { w.timer = setTimeout(w.fail, 30000); };
+    w.wait();
+    w.onmessage = ({ data }) => { clearTimeout(w.timer); if (data.ready) ok(w); else w.fail(data); };
+  });
 }
