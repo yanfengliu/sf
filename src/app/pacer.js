@@ -25,7 +25,11 @@ export class Pacer {
       }
     }
     this.last = now;
-    if (++this.tick < this.every) return false;
+    // A busy browser can miss one callback while drawing. Count the
+    // refreshes that passed, then begin a fresh interval on the next
+    // draw. Never issue extra frames to catch up after a long pause.
+    this.tick += d > 1.5 * this.refresh ? Math.round(d / this.refresh) : 1;
+    if (this.tick < this.every) return false;
     this.tick = 0;
     return true;
   }
