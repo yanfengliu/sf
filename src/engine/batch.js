@@ -187,6 +187,60 @@ function staged(engine, list, geo, names, start, count, nv, ni) {
   }
   return { geo, start, count, supply };
 }
+// A close look can leave hundreds of megabytes of empty pages. Keep the
+// pages and their place in the draw order, but release the buffers after
+// a pause. put() and hold() restore the original capacity on first use.
+const cooling = new WeakMap();
+function storage(engine, p, keep) {
+  const attributes = [p.g.index, ...Object.values(p.g.attributes)];
+  if (keep) raw(engine, gl => {
+    for (const a of attributes) {
+      const target = a === p.g.index ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER;
+      a.buffer = gl.createBuffer(); a.needsUpdate = true;
+      gl.bindBuffer(target, a.buffer);
+      gl.bufferData(target, a.count * a.itemSize * a.elementSize, gl.STATIC_DRAW);
+    }
+  });
+  else {
+    // Resizing a buffer to zero may keep all of its storage. Release the
+    // renderer's bindings and any buffers it never had a reason to bind.
+    const gl = engine.r.getContext();
+    p.g.dispose();
+    for (const a of attributes) { gl.deleteBuffer(a.buffer); a.buffer = null; }
+  }
+  p.cold = !keep;
+}
+function trim(engine, wait) {
+  if (!wait.size) return;
+  for (const [p, owner] of wait) {
+    if (engine.frameNo < p.after) break;
+    wait.delete(p);
+    // Keep the first two spares for a quick return, plus any pages reserved up front.
+    let left = 2;
+    for (const q of owner.list) {
+      if (q === p || q.used || q.reserved || q.cold || wait.has(q)) continue;
+      if (--left) continue;
+      storage(engine, p.order > q.order ? p : q, false);
+      return; // at most one release per frame across all the pools
+    }
+  }
+}
+function restPage(owner, p) {
+  if (p.reserved) return;
+  const engine = owner.engine;
+  let wait = cooling.get(engine);
+  if (!wait) {
+    cooling.set(engine, wait = new Map());
+    (engine.sets ??= []).push({ main() {}, shadow() {}, flush() { trim(engine, wait); } });
+  }
+  p.after = engine.frameNo + 240;
+  wait.set(p, owner);
+}
+function wakePage(engine, p) {
+  if (p.used || p.reserved) return;
+  cooling.get(engine)?.delete(p);
+  if (p.cold) storage(engine, p, true);
+}
 export class Pages {
   // layout: { name: [array type, items per vertex, normalized] }
   constructor(engine, mat, layout, { verts = 1 << 17, slots = 256, name = '', blend = true } = {}) { Object.assign(this, { engine, mat, layout, verts, slots, name, blend, list: [] }); }
@@ -194,12 +248,12 @@ export class Pages {
   page(nv = 0, ni = 0, slots = 0) {
     const V = Math.max(this.verts, nv), I = Math.max(V * 2, ni), S = Math.max(this.slots, slots), g = new THREE.BufferGeometry(); this.raw(gl => {
       for (const [k, [T, n, norm]] of Object.entries(this.layout)) g.setAttribute(k, reserve(gl, gl.ARRAY_BUFFER, T, n, V, norm)); g.setIndex(reserve(gl, gl.ELEMENT_ARRAY_BUFFER, Uint32Array, 1, I)); });
-    const p = { g, v: new Room(V), i: new Room(I), spare: Array.from({ length: S }, (_, k) => S - 1 - k), used: 0 }; p.tiles = new Tiles(this.engine, this.mat, { geo: g, start: new Uint32Array(S), count: new Uint32Array(S) }, new Float32Array(S * 4), { name: this.name, blend: this.blend }); p.tiles.show?.fill(0); p.tiles.limit = 0; p.tiles.visible = false; this.list.push(p); return p;
+    const p = { g, reserved: !nv && !ni && !slots, order: this.list.length, v: new Room(V), i: new Room(I), spare: Array.from({ length: S }, (_, k) => S - 1 - k), used: 0 }; p.tiles = new Tiles(this.engine, this.mat, { geo: g, start: new Uint32Array(S), count: new Uint32Array(S) }, new Float32Array(S * 4), { name: this.name, blend: this.blend }); p.tiles.show?.fill(0); p.tiles.limit = 0; p.tiles.visible = false; this.list.push(p); return p;
   }
   raw(f) { raw(this.engine, f); }
   // Room for a big piece whose data arrives bit by bit: hold() reserves it, fill() sends one stretch of one array, open() lets all its parts dissolve into view together.
   hold(nv, ni, ball, parts) {
-    const m = parts.start.length; for (let k = 0; ; k++) { const p = this.list[k] ?? this.page(nv, ni, m); if (p.spare.length < m) continue; const v = p.v.take(nv); if (v < 0) continue; const i = p.i.take(ni); if (i < 0) { p.v.give(v, nv); continue; }
+    const m = parts.start.length; for (let k = 0; ; k++) { const p = this.list[k] ?? this.page(nv, ni, m); if (p.spare.length < m) continue; const v = p.v.take(nv); if (v < 0) continue; const i = p.i.take(ni); if (i < 0) { p.v.give(v, nv); continue; } wakePage(this.engine, p);
       const s = p.spare.splice(-m).reverse(), T = p.tiles; s.forEach((q, j) => { if (q >= T.limit) T.limit = q + 1; T.start[q] = i + parts.start[j]; T.count[q] = parts.count[j]; for (let c = 0; c < 4; c++) T.ball[q * 4 + c] = ball[j * 4 + c]; }); p.used++; T.visible = true; return { p, s, v, nv, i, ni, count: parts.count }; }
   }
   fill(h, name, from, data) { const { p } = h; if (name === 'index') { if (h.v) for (let j = 0; j < data.length; j++) data[j] += h.v; this.raw(gl => pass(gl, gl.ELEMENT_ARRAY_BUFFER, p.g.index.buffer, (h.i + from) * 4, data)); } else { const [T, size] = this.layout[name]; this.raw(gl => pass(gl, gl.ARRAY_BUFFER, p.g.attributes[name].buffer, (h.v * size + from) * T.BYTES_PER_ELEMENT, data)); } }
@@ -209,7 +263,7 @@ export class Pages {
   // arrays: { name: array, ..., index }, used up by the call. parts: { start, count } index ranges that are culled one by one and can be hidden; `ball` then has four numbers for each. The pieces dissolve into view. Returns a handle for drop() and show().
   put(arrays, nv, ball, parts = { start: [0], count: [arrays.index.length] }) {
     const ni = arrays.index.length, m = parts.start.length; for (let k = 0; ; k++) {
-      const p = this.list[k] ?? this.page(nv, ni, m); if (p.spare.length < m) continue; const v = p.v.take(nv); if (v < 0) continue; const i = p.i.take(ni); if (i < 0) { p.v.give(v, nv); continue; }
+      const p = this.list[k] ?? this.page(nv, ni, m); if (p.spare.length < m) continue; const v = p.v.take(nv); if (v < 0) continue; const i = p.i.take(ni); if (i < 0) { p.v.give(v, nv); continue; } wakePage(this.engine, p);
       const s = p.spare.splice(-m).reverse(), T = p.tiles, X = arrays.index instanceof Uint32Array ? arrays.index : new Uint32Array(arrays.index); if (v) for (let j = 0; j < ni; j++) X[j] += v;
       this.raw(gl => { for (const [n, [T, size]] of Object.entries(this.layout)) { const a = arrays[n]; pass(gl, gl.ARRAY_BUFFER, p.g.attributes[n].buffer, v * size * T.BYTES_PER_ELEMENT, a instanceof T ? a : new T(a)); } pass(gl, gl.ELEMENT_ARRAY_BUFFER, p.g.index.buffer, i * 4, X); });
       s.forEach((q, j) => { if (q >= T.limit) T.limit = q + 1; T.start[q] = i + parts.start[j]; T.count[q] = parts.count[j]; for (let c = 0; c < 4; c++) T.ball[q * 4 + c] = ball[j * 4 + c]; if (this.blend) T.turn(q, true); }); p.used++; T.visible = true; return { p, s, v, nv, i, ni, count: parts.count };
@@ -220,7 +274,7 @@ export class Pages {
   busy(h, j) { if (!this.blend) return false; const T = h.p.tiles; return j === undefined ? h.s.some(q => T.busy(q)) : T.busy(h.s[j]); }
   // Its room is free again once the last piece has dissolved.
   drop(h) {
-    const { p, s } = h, T = p.tiles, free = () => { for (let j = s.length - 1; j >= 0; j--) { T.count[s[j]] = 0; p.spare.push(s[j]); } while (T.limit && !T.count[T.limit - 1]) T.limit--; p.v.give(h.v, h.nv); p.i.give(h.i, h.ni); if (!--p.used) T.visible = false; };
+    const { p, s } = h, T = p.tiles, free = () => { for (let j = s.length - 1; j >= 0; j--) { T.count[s[j]] = 0; p.spare.push(s[j]); } while (T.limit && !T.count[T.limit - 1]) T.limit--; p.v.give(h.v, h.nv); p.i.give(h.i, h.ni); if (!--p.used) { T.visible = false; restPage(this, p); } };
     if (!this.blend) { free(); return; } let left = s.length; for (const q of s) T.turn(q, false, () => { if (!--left) free(); });
   }
 }
