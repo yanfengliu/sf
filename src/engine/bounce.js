@@ -118,15 +118,27 @@ vec3 frontAt(vec2 c, vec2 o, float eye) { float h0 = eye, D = 8.0; for (int k = 
 vec4 mirrorFar(vec3 p, vec3 n, vec3 d, bool pane) {
   float away = dot(d, n); if (uFarOn < 0.5 || away < 0.02) return vec4(0.0); vec2 e = abs((p.xz - uFar0.xy) / uFar0.z - 0.5); bool fine = max(e.x, e.y) < 0.47; vec4 B = fine ? uFar0 : uFar1; vec2 s0 = vec2(p.x - B.x, B.y + B.z - p.z) / B.z, ds = vec2(d.x, -d.z) / B.z;
   float t = B.w * 1.6 / max(away, 0.25), a = t, o = 0.0, low = p.y - 1.0; vec2 top = vec2(0.0); vec3 m = -normalize(vec3(n.x, 0.0, n.z) + 1e-5); vec2 T = vec2(-m.z, m.x), Tm = vec2(T.x, -T.y) / B.z; bool lots = pane && !fine; vec2 O = (floor(p.xz / 64.0) + 0.5) * 64.0; /* measured from near by: the stored direction of a pane trembles a little, and kilometres away that is whole houses */ float u0 = dot(p.xz - O, T), ud = dot(d.xz, T), dim = distance(p, uCam), I0 = dot(O, vec2(0.71, 0.37));
+  // A ray can find the first row of houses directly or reach a wall farther back.
+  // Share the paint, windows and lighting below so the driver only builds them once.
+  bool house = false; vec3 q = vec3(0.0); float id = 0.0, u = 0.0;
   if (lots) { vec2 h = -m.xz; float ah = max(dot(d.xz, h), 0.02), tf = 22.0 / ah, L = 0.0; vec3 F = vec3(0.0); for (int k = 0; k < 3; k++) { L = floor((u0 + ud * tf) / 7.6); F = frontAt(O + T * (L + 0.5) * 7.6 + h * dot(p.xz - O, h), h, p.y); tf = min(F.x, 52.0) / ah; }
-    if (F.x < 900.0 && tf < 120.0 && floor((u0 + ud * tf) / 7.6) == L /* else the ray goes between two fronts */) { vec3 q = p + d * tf; if (q.y < F.z + 0.4) return vec4(0.0); if (q.y < F.y) return opposite(q, m, T, clamp(u0 + ud * tf, L * 7.6 + 0.05, L * 7.6 + 7.55), L + 31.0 * floor(F.x / 24.0) + I0, F.y, F.z, tf + dim, false, true, B.w); t = a = tf + 9.0 / ah; } }
+    if (F.x < 900.0 && tf < 120.0 && floor((u0 + ud * tf) / 7.6) == L /* else the ray goes between two fronts */) {
+      q = p + d * tf; if (q.y < F.z + 0.4) return vec4(0.0);
+      if (q.y < F.y) { u = clamp(u0 + ud * tf, L * 7.6 + 0.05, L * 7.6 + 7.55); id = L + 31.0 * floor(F.x / 24.0) + I0; low = F.z; top.r = F.y; t = tf; house = true; }
+      else t = a = tf + 9.0 / ah;
+    }
+  }
 #define LOT(t) (lots ? Tm * ((floor((u0 + ud * (t)) / 7.6) + 0.5) * 7.6 - (u0 + ud * (t))) : vec2(0.0))
 #define FARH(t) (fine ? textureLod(tFarH0, s0 + ds * (t), 0.0).rg : textureLod(tFarH1, s0 + ds * (t) + LOT(t), 0.0).rg)
-  for (int i = 0; i < 28; i++) { top = FARH(t); o = p.y + d.y * t - top.r; if (o < 0.0 || t > 170.0) break; low = min(low, top.r); a = t; t += lots ? B.w * (t < 62.0 ? 0.9 : 1.8) : max(0.9 * B.w, (pane ? 0.15 : 0.24) * t); }
-  if (o >= 0.0) return vec4(0.0); // open sky, or the street itself: as before
-  for (int i = 0; i < (pane ? 5 : 3); i++) { float c = 0.5 * (a + t); vec2 h = FARH(c); if (p.y + d.y * c < h.r) { t = c; top = h; } else a = c; } // the very edge, however long the last step was: else the image is grainy
-  vec3 q = p + d * t; if (q.y < low + 0.5) return vec4(0.0); if (!pane && !fine && top.g <= top.r - 0.5 && top.r - textureLod(tFarH1, s0 + ds * max(t - 1.7 * B.w, a * 0.5), 0.0).r < 2.6) return vec4(vec3(0.115, 0.108, 0.060) * (uSunCol * max(uSun.y, 0.0) + uSH[0] * 0.886) / PI, 1.0); /* it rises slowly: a hillside, no wall */ if (top.g > top.r - 0.5) return vec4(vec3(0.045, 0.062, 0.018) * (uSunCol * max(uSun.y, 0.0) * 0.7 + uSH[0] * 0.886) / PI, 1.0); // a crown
-  float u = dot(q.xz - O, T); return opposite(q, m, T, u, floor(u / 7.6) + 31.0 * floor(dot(q.xz - O, m.xz) / 24.0) + I0, top.r, low, t + dim, fine, lots, B.w); }
+  if (!house) {
+    for (int i = 0; i < 28; i++) { top = FARH(t); o = p.y + d.y * t - top.r; if (o < 0.0 || t > 170.0) break; low = min(low, top.r); a = t; t += lots ? B.w * (t < 62.0 ? 0.9 : 1.8) : max(0.9 * B.w, (pane ? 0.15 : 0.24) * t); }
+    if (o >= 0.0) return vec4(0.0); // open sky, or the street itself: as before
+    for (int i = 0; i < (pane ? 5 : 3); i++) { float c = 0.5 * (a + t); vec2 h = FARH(c); if (p.y + d.y * c < h.r) { t = c; top = h; } else a = c; } // the very edge, however long the last step was: else the image is grainy
+    q = p + d * t; if (q.y < low + 0.5) return vec4(0.0); if (!pane && !fine && top.g <= top.r - 0.5 && top.r - textureLod(tFarH1, s0 + ds * max(t - 1.7 * B.w, a * 0.5), 0.0).r < 2.6) return vec4(vec3(0.115, 0.108, 0.060) * (uSunCol * max(uSun.y, 0.0) + uSH[0] * 0.886) / PI, 1.0); /* it rises slowly: a hillside, no wall */ if (top.g > top.r - 0.5) return vec4(vec3(0.045, 0.062, 0.018) * (uSunCol * max(uSun.y, 0.0) * 0.7 + uSH[0] * 0.886) / PI, 1.0); // a crown
+    u = dot(q.xz - O, T); id = floor(u / 7.6) + 31.0 * floor(dot(q.xz - O, m.xz) / 24.0) + I0;
+  }
+  return opposite(q, m, T, u, id, top.r, low, t + dim, fine, lots, B.w);
+}
 // Mirror image of the neighbourhood in a pane or polished paint: march, shade what is hit, give the facade opposite its windows.
 vec4 mirror(vec3 p, vec3 n, vec3 d, float far, float ns) { float thru = 1.0; vec3 q; if (insideBox(p.xz, 80.0) < 0.5 || uPOn < 0.5) { bool pane = far > 168.0; /* paint: cells of five metres would stand on a car's roof as a comb, so every pixel looks three ways around its mark, others each frame */ if (pane) return mirrorFar(p, n, d, true); vec3 u = normalize(cross(d, vec3(0.31, 0.11, 0.94))), v = cross(d, u); vec4 s = vec4(0.0); for (int i = 0; i < 3; i++) { float f = 6.2831853 * fract(ns * 7.13) + 2.399963 * float(i), w = 0.085 * sqrt((float(i) + fract(ns * 3.71 + 0.37)) / 3.0); s += mirrorFar(p, n, normalize(d + (u * cos(f) + v * sin(f)) * w), false); } return s / 3.0; } float t = walk(p + n * 0.7, d, 0.9 + 0.5 * ns, 1.105, 44, far, thru, q); vec3 leaf = vec3(0.045, 0.062, 0.018) * (uSunCol * max(uSun.y, 0.0) * 0.7 + uSH[0] * 0.886) / PI; if (t < 0.0) return vec4(leaf * (1.0 - thru), 1.0 - thru);
   vec3 m, alb; surfaceAt(q, d, m, alb); if (m.y < 0.3) { const vec2 G = vec2(0.986564, 0.163374); vec2 g = vec2(m.x * G.x - m.z * G.y, m.x * G.y + m.z * G.x), a = abs(g); if (a.x > 2.0 * a.y) g = vec2(sign(g.x), 0.0); else if (a.y > 2.0 * a.x) g = vec2(0.0, sign(g.y)); m = vec3(g.x * G.x + g.y * G.y, 0.0, g.y * G.x - g.x * G.y); } /* walls follow the street grid */ vec3 r = q + m * 0.9; float s = sunSoft(r), sv, op, ok; vec3 li; probeLight(q + m * 1.6, m, sv, li, op, ok); vec3 sk = skyIrr(m) * mix(0.55, sv, ok) + li * ok; if (m.y < 0.3) { float u = dot(q.xz, vec2(-m.z, m.x)) / 2.6, v = (q.y - groundY(q.xz)) / 3.1; vec2 f = abs(fract(vec2(u, v)) - vec2(0.5, 0.55)); if (f.x < 0.21 && f.y < 0.27 && v > 0.9) alb *= 0.32; }
