@@ -22,10 +22,10 @@ export const BARK = {
 export const BARKS = Object.keys(BARK);
 
 const PAINT = /* glsl */`
-in vec2 vUv; out vec4 o; uniform vec3 uC[4]; uniform vec2 uF; uniform float uSeed;
+in vec2 vUv; out vec4 o; uniform vec3 uC[4]; uniform vec2 uF; uniform float uSeed; uniform int uOctaves;
 float ph(vec2 i, vec2 p) { return hash12(mod(i, p) + uSeed * 7.0 + 0.5); }
 float pn(vec2 q, vec2 p) { vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(ph(i, p), ph(i + vec2(1, 0), p), f.x), mix(ph(i + vec2(0, 1), p), ph(i + vec2(1, 1), p), f.x), f.y); }
-float pf(vec2 u, vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * pn(u * p, p); p *= 2.0; a *= 0.5; u += 0.0; } return s / 0.97; }
+float pf(vec2 u, vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < uOctaves; i++) { s += a * pn(u * p, p); p *= 2.0; a *= 0.5; u += 0.0; } return s / 0.97; }
 // Nearest and second nearest cell point, and the cell's own random number.
 vec3 pv(vec2 q, vec2 p) { vec2 i = floor(q), f = fract(q); float a = 9.0, b = 9.0, id = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), c = i + g, o = vec2(ph(c, p), ph(c + 17.3, p)); float d = length(g + 0.15 + 0.7 * o - f); if (d < a) { b = a; a = d; id = ph(c + 5.7, p); } else if (d < b) b = d; } return vec3(a, b, id); }
 // Interlacing ridges running along the trunk.
@@ -72,7 +72,7 @@ void main() { vec4 a = texture(tA, vUv); vec2 g = vec2(H(vec2(1, 0)) - H(vec2(-1
 export async function bakeBark(engine, ArrayRT, size = 512) {
   // Roughness is constant across each tile. Only colour and height need painting.
   const r = engine.r, gl = r.getContext(), dst = new ArrayRT(size, BARKS.length, { wrap: THREE.RepeatWrapping, aniso: 8 }), opt = { type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, colorSpace: THREE.NoColorSpace }, tmp = new THREE.WebGLRenderTarget(size, size, opt);
-  const paints = new Map(); for (const { style: STYLE } of Object.values(BARK)) if (!paints.has(STYLE)) paints.set(STYLE, new Pass(PAINT, { uC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uF: { value: new THREE.Vector2() }, uSeed: { value: 0 } }, { name: 'bark-paint', defines: { STYLE } })); // a program for each: the driver builds them side by side
+  const paints = new Map(); for (const { style: STYLE } of Object.values(BARK)) if (!paints.has(STYLE)) paints.set(STYLE, new Pass(PAINT, { uC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uF: { value: new THREE.Vector2() }, uSeed: { value: 0 }, uOctaves: { value: 5 } }, { name: 'bark-paint', defines: { STYLE } })); // a program for each: the driver builds them side by side
   const relief = new Pass(RELIEF, { tA: { value: tmp.texture }, uRough: { value: 0 }, uD: { value: 0 }, uN: { value: size } }, { name: 'bark-relief' }); await compiled(r, ...paints.values(), relief);
   BARKS.forEach((k, i) => {
     const b = BARK[k], paint = paints.get(b.style), u = paint.uniforms;
