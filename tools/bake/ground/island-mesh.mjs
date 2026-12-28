@@ -1,6 +1,6 @@
 // The same triangles for the clearance tests and the vegetation bake.
 // A vertical ray can encounter several decks at the same XY position.
-import { eastAxes } from '../../../src/world/assets/landmarks/bridges.js';
+import { eastAxes, bayEast } from '../../../src/world/assets/landmarks/bridges.js';
 import { Geo } from '../../../src/world/assets/landmarks/mesh.js';
 import { STY } from '../../../src/world/assets/landmarks/styles.js';
 import { approach } from '../../../regions/islands/approach.js';
@@ -13,16 +13,11 @@ class Trial extends Geo {
     this.road = surface?.sty === STY.lanes5 || surface?.sty === STY.asphalt;
     return super.use(colour, surface);
   }
-  tri(...args) {
+  // Road strips, ramp wedges and tower sections use different face
+  // helpers. All finish by recording the indices of one triangle.
+  t(a, b, c) {
     if (this.road) this.pavement.add(this.m);
-    return super.tri(...args);
-  }
-  quad8(...args) {
-    if (this.road) {
-      this.pavement.add(this.m);
-      this.pavement.add(this.m + 3);
-    }
-    return super.quad8(...args);
+    return super.t(a, b, c);
   }
   cyl(x, z, radius, bottom, top, ...args) {
     if (bottom === 0) this.piers.push([...this.place(x, top, z), radius]);
@@ -33,7 +28,25 @@ class Trial extends Geo {
 const key = (x, z) => x * 10000 + z;
 export function bridge() {
   const { sw, se } = eastAxes(), model = new Trial(1 << 15);
-  const paths = approach(model, sw, se), faces = new Map();
+  return inspect(model, approach(model, sw, se));
+}
+
+// Keep the surface of the long crossing, including the last pieces of
+// each ramp. No wires, lights or textures are needed for a height test.
+export function eastDeck() {
+  let deck;
+  bayEast({
+    geo: (_, size) => new Trial(size),
+    put(name, model) { if (name === 'bay east deck') deck = model; },
+    tile: () => 0,
+    thin: () => ({ use() {}, seg() {} }),
+    wires() {}, lamp() {}, flood() {}, beacon() {},
+  });
+  return inspect(deck, null);
+}
+
+function inspect(model, paths) {
+  const faces = new Map();
   const { P, I, piers, pavement } = model, cells = new Map();
   for (let i = 0; i < model.m; i += 3) {
     const a = 3 * I[i], b = 3 * I[i + 1], c = 3 * I[i + 2];
