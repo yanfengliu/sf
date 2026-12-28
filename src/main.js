@@ -106,6 +106,9 @@ async function start() {
   // while the last programs build. A still waits for the nearby sheets.
   if (FIRST && e.bounce) glow.ground(sf.groundAt);
   await compiling; await mark('shaders'); await sf.settle(!STILL); for (const s of e.sets) s.flush?.(); await mark('settled');
+  // Bring the controls in while the first picture draws. Report any error when attaching them below.
+  const input = STILL ? null : Promise.all([import('./app/controls.js'), import('./app/pacer.js'), import('./app/sundial.js'), import('./app/exit.js')]);
+  input?.catch(() => {});
   if (e.bounce) {
     if (!FIRST) glow.ground(sf.groundAt);
     glow.photograph(new Set(Object.values(D.trees?.forest.view ?? {}).filter(Boolean)), o => /^(asset|folk|wire|spars|glass)/.test(o.material?.name || ''), STILL, reach());
@@ -123,7 +126,7 @@ async function start() {
   for (const o of [file, image]) for (const k in o) delete o[k]; /* everything in them is on the graphics card by now */ (D.people?.draw.L.sharpen() ?? Promise.resolve()).catch(() => {}).finally(() => sf.photos.sharpen()); /* one after the other: both at once make the picture stutter */ sf.whole = Promise.resolve(sf.rest?.()).then(() => Promise.all([drafts.finish(e, STILL), turns(e).open(), sf.ponds?.open(), STILL ? null : sea()])).then(() => STILL ? null : brush()).then(() => STILL ? null : springs()).then(() => soon).catch(err => console.error('[sf] dissolves', err)).then(() => { sf.soft = true; if (!STILL) return D.things?.detail(true); }).then(() => { if (!dark) return lights(); }).catch(err => console.error('[sf] detailed things', err)); load('addresses.bin').then(([a]) => { sf.town.names = a; }).catch(() => {});
   if (Q.has('clear')) sf.scan = async say => (await import('./world/clear.scan.js')).scan(sf, say); // tools/prepare.mjs
   if (!STILL) {
-    const [{ Controls }, { Pacer }, { SunDial }, { Exit }] = await Promise.all([import('./app/controls.js'), import('./app/pacer.js'), import('./app/sundial.js'), import('./app/exit.js')]); const c = sf.controls = new Controls(sf, canvas, Object.values(VIEWS)), pace = sf.pacer = new Pacer(e); let last = 0, seen = 0;
+    const [{ Controls }, { Pacer }, { SunDial }, { Exit }] = await input; const c = sf.controls = new Controls(sf, canvas, Object.values(VIEWS)), pace = sf.pacer = new Pacer(e); let last = 0, seen = 0;
     const hint = document.getElementById('hint'); hint.classList.add('on'); sf.onUse = () => setTimeout(() => hint.classList.remove('on'), 1800); setTimeout(() => hint.classList.remove('on'), 9000); if (c.used) sf.onUse();
     sf.sun = new SunDial(sf, document.getElementById('clock')); sf.exit = new Exit(sf, document.getElementById('out')); /* out of the houses again */ sf.cinema = async () => sf.film ??= new (await import('./app/film/index.js')).Film(sf); // films: V, or ?film=name
     const cinema = () => import('./app/film/desk.js').then(m => m.toggle(sf, Q.get('film'))).catch(err => console.error('[sf] film', err)); addEventListener('keydown', ev => { if (ev.code === 'KeyV' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) cinema(); }); if (Q.get('film')) setTimeout(cinema, 900);
