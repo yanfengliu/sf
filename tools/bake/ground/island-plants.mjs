@@ -12,6 +12,8 @@ import { hands } from '../../lib/hand.mjs';
 import { OUT } from '../../build/geo.mjs';
 import { groundOf } from './read.mjs';
 import { again, pack, unpack } from '../pack.mjs';
+import { inPoly } from '../lib.mjs';
+import { macalla } from '../../../regions/islands/parking.js';
 import { bushConflict } from '../trees/bushes.mjs';
 import { stand, GONE, SRC } from '../trees/stand.mjs';
 import { FINE } from '../trees/tint.mjs';
@@ -73,7 +75,8 @@ function check(items, tree) {
     assert.ok(Number.isFinite(y) && Number.isFinite(h) && Number.isFinite(r));
     counts.total++;
     const pit = t?.src === SRC.STREET && t.pit > 0 && k === PLACE.WALK;
-    if (t ? !pit && k !== PLACE.LOT && k !== PLACE.GREEN && k !== PLACE.ISLE : bushConflict(g, x, z, r, k)) {
+    const blocked = t ? !pit && k !== PLACE.LOT && k !== PLACE.GREEN && k !== PLACE.ISLE : bushConflict(g, x, z, r, k);
+    if (blocked || inPoly(macalla, x, z)) {
       counts.pavement++;
       omit[i] = 1;
       continue;

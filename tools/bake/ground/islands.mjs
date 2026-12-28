@@ -250,6 +250,31 @@ function abutment(hh, { W, H, x0, z0 }) {
   }
 }
 
+// The west edge of Healy has parking straight off the road. The automatic
+// walk crosses these bays, and the coarse height grid extends the steep
+// bank several metres into them. Measure along and across the retaining
+// edge, then follow the low laser returns up to the foot of the bank.
+function healy(x, z) {
+  const a = x - 4987.33, b = z + 1110.27;
+  return [a * .41861 + b * .90817, a * .90817 - b * .41861];
+}
+function turnout(x, z) {
+  if (x < 4980 || x > 5022 || z < -1125 || z > -1061) return false;
+  const [d, u] = healy(x, z);
+  return d > -5.5 && d < 42 && u > 1.2 && u < (d > 15 ? 10.7 + .14 * (d - 15) : 10.7);
+}
+function shelf(hh, { W, H, x0, z0 }) {
+  for (let j = Math.max(0, Math.floor((-1128 - z0) / 2)); j < H && z0 + 2 * j < -1058; j++) {
+    for (let i = Math.max(0, Math.floor((4976 - x0) / 2)); i < W && x0 + 2 * i < 5025; i++) {
+      const [d, u] = healy(x0 + 2 * i + 1, z0 + 2 * j + 1);
+      const weight = smoothstep(-8, -4, d) * (1 - smoothstep(41, 45, d)) *
+        smoothstep(-.55, 1.35, u) * (1 - smoothstep(8, 12, u));
+      const k = j * W + i;
+      if (weight > 0) hh[k] = step(hh[k], 7.26 - .013 * d - .023 * u, weight);
+    }
+  }
+}
+
 // Replace only the narrow strip in the height map beneath the measured
 // road. Use the same coordinates on both sides of a sheet boundary.
 export function islandLevels(hh, grid, ways) {
@@ -314,6 +339,7 @@ export function islandLevels(hh, grid, ways) {
     }
     hh[k] = step(hh[k], level, weight);
   }
+  shelf(hh, grid);
   westViaduct(hh, grid);
   cutTunnel(hh, grid);
   abutment(hh, grid);
@@ -340,6 +366,19 @@ export function islandRoads(lines, grid, { ways, built, simplify, clip }) {
       continue;
     }
     const points = resample(l.p, 0.35);
+    if ((l.k === LINE.CURB || l.k === LINE.LOT) && points.some(q => turnout(...q))) {
+      let run = [points[0]], k = l.k;
+      const save = () => {
+        if (k !== null && run.length > 1) keep.push({ ...l, k, p: simplify(run, .045), fresh: true });
+      };
+      for (let i = 1; i < points.length; i++) {
+        const next = turnout(...points[i]) ? l.k === LINE.CURB ? LINE.VERGE : null : l.k;
+        if (next !== k) { save(); run = [points[i - 1]]; k = next; }
+        run.push(points[i]);
+      }
+      save();
+      continue;
+    }
     if (!points.some(q => used(...q))) { keep.push(l); continue; }
     let p = [];
     const end = () => {
@@ -352,6 +391,7 @@ export function islandRoads(lines, grid, { ways, built, simplify, clip }) {
   for (let z = Math.max(z0, north); z < Math.min(box[3], south); z++) {
     for (let x = Math.max(x0, west); x < Math.min(box[2], east); x++) {
       const X = x + 0.5, Z = z + 0.5, i = index(X, Z), k = (z - z0) * W + x - x0;
+      if (grid.v[k] === PLACE.WALK && turnout(X, Z)) grid.v[k] = PLACE.LOT;
       if (back[i] > fringe(X, Z) || !within(X, Z)) continue;
       if (built(X, Z)) { if (road[i] < 0) n.blocked++; continue; }
       const kind = road[i] < 0 ? PLACE.ROAD : back[i] < 0 ? PLACE.WALK : PLACE.LOT;
