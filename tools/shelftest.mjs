@@ -66,5 +66,14 @@ for (const T of [Uint16Array, Uint32Array]) {
   assert(bytes > one);
   const full = bytes; draw(shadow, pieces.map((_, i) => i));
   assert.equal(bytes, full); assert.equal(full - start, size(a.geo));
-  console.log(T.name, full - start, 'bytes match with no repeat uploads');
+  // Distant houses fill every worker's range at once. A fresh geometry may use the
+  // same chunks again, and must not accumulate offsets in the source indices.
+  const again = merge(pieces, engine), all = new Uint8Array(pieces.length).fill(1);
+  again.supply(all, false); again.supply(all, false);
+  assert.equal(bytes - full, size(a.geo));
+  assert.deepEqual(again.start, a.start);
+  assert.deepEqual(again.count, a.count);
+  check(a.geo.index, again.geo.index, 0, a.geo.index.count);
+  for (const [k, attr] of Object.entries(a.geo.attributes)) check(attr, again.geo.attributes[k], 0, attr.count);
+  console.log(T.name, full - start, 'bytes match for staged and complete uploads');
 }
