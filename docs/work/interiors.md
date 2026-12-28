@@ -36,6 +36,12 @@ Every building gets floors, homes, rooms, stairs, doors, furniture and places to
 9. **Doors** (hinges.js): the inner side of a street door turns with its leaf outside (`../buildings/swing.js`), glass in it mirrors the street only where the ray leaves through the doorway, inner doors open for whoever walks towards them or is led through them, and let light through as they open.
 10. **On foot** (ways.js, porch.js, enter.js, sights.js): walls, doors, stairs and heavy furniture as plain numbers; the steps of the drawn house in front of each door; the walker, and the guide that leads a visitor home (straight in front of a street door the drawn front stops one, not the outline in the city's files, which lies up to 1.5 m further out at houses built by hand: `aisle`); the way from anywhere to anywhere (`Ways.route`), from the street to a home (`Ways.wayIn`); places for a camera.
 
+## Homes around a court
+
+For the island block marked with `o2.podium`, `shell.js` reads the raised court straight from the house’s roof cells. A full-height cut through the centre would also remove the lobby. `court.js` generates five levels of homes around the opening. The hall follows the court and two stairs connect it to the shared entrance level. The garden walk has its own higher landing. Only doors onto a lobby with a matching sill become extra public entrances.
+
+The helper finds the doors and stairs in reverse order from a visit, then tries the walk forward through the public halls. At each point it checks the ordinary walking radius and rejects shortcuts through a different home. The [building check](buildings.md#a-courtyard-on-treasure-island) tries all 148 visits. The room plans are entirely fictional.
+
 ## What `life` gets
 
 `inside(record, openings(record), known) → { kind, guess, year, entrances, floors, units, rooms, doors, steps, stairs, lift, uses, lack }`. Positions are `[u, y, v]` in metres in the axes of the record, `toWorld(record, [u, y, v])` turns them into the city's. `known` is the entry of the same number in `data/work/interiors.json`, made by `tools/bake/interiors/facts.mjs`.
@@ -90,6 +96,7 @@ The test stage: `/stage.html?asset=interiors&id=811&t=13`, options at the head o
 
 Details worth flying into, kept up to date while rooms are made.
 
+- From the avenue on Treasure Island, enter the double doors at (4007, -2192). The staircase rises opposite the entrance. Follow a guided visit to the kitchen and broad windows of generated home 3 in `c259`.
 - In through a front door: the leaf swings, the hall is dim, the stair climbs to a landing with light from the flat above.
 - Through a kitchen window as coffee is poured, out again over a light well full of laundry.
 - Up a Romeo stair from landing to landing, a different home behind every door.

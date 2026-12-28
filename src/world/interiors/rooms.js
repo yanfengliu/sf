@@ -16,7 +16,9 @@ export function nameRooms(P) {
   for (const w of P.zones) if (w.use === 'well') for (const z of P.zones) if (z.k === w.k && z !== w && !/well|stair|lift/.test(z.use) && long(P, w, z) > 640) { z.lit += 0.9; (z.shafts ??= []).push(w.id); }
   for (const h of P.homes) { const zs = P.zones.filter(z => z.home === h.id && !/stair|well|lift/.test(z.use)); if (h.kind === 'home') dwell(P, h, zs); else if (h.kind === 'guest') guest(P, h, zs); else if (h.sells) sale(P, h, zs); else trade(P, h, zs); }
   for (const z of P.zones) if (z.home < 0 || !z.name) z.name ??= common(P, z);
-  streetDoor(P); for (const z of P.zones.slice()) if (z.home < 0 && z.unit !== undefined) shopDoors(P, z.unit, [z, ...P.zones.filter(q => q !== z && q.k === z.k && q.home < 0 && q.public && /lobby|corridor/.test(q.use))]); for (const h of P.homes) frontDoor(P, h); commonDoors(P); reach(P); return P;
+  streetDoor(P);
+  if (P.r.o2?.podium) arcade(P);
+  for (const z of P.zones.slice()) if (z.home < 0 && z.unit !== undefined) shopDoors(P, z.unit, [z, ...P.zones.filter(q => q !== z && q.k === z.k && q.home < 0 && q.public && /lobby|corridor/.test(q.use))]); for (const h of P.homes) frontDoor(P, h); commonDoors(P); reach(P); return P;
 }
 const near = (P, a, b) => P.near.get(a.id < b.id ? a.id * 65536 + b.id : b.id * 65536 + a.id) ?? [], long = (P, a, b) => near(P, a, b)[0]?.len ?? 0;
 // What is left of a stretch of wall for doors. Nobody steps through a door into a strip that is hardly deeper than the wall, as it stays beside a stair along a slanted wall; and beside the steps behind the street door (stoop.js) the floor lies lower. s: on which side of the wall the room is.
@@ -102,6 +104,21 @@ function streetDoor(P) {
   if (P.ent.sells) return; const e = P.ent, side = e.side, at = e.in ?? (side ? [e.x - side * 260, (e.z0 + e.z1) / 2] : [(e.x0 + e.x1) / 2, e.z + 260]), zs = P.zones.filter(z => z.k === e.k && !/stair|well|lift/.test(z.use)), find = (x, z) => zs.find(q => holds(q.loops, x, z)); const put = (x0, x1, leaf, top) => { const z = (e.in ? find(...e.in) : null) ?? find((x0 + x1) / 2, at[1]) ?? find((x0 + x1) / 2, at[1] + 500); const g = e.drawn && P.S.gate?.askew && P.S.gate.doors[leaf], line = g ? [g.a, g.b].sort((u, v) => u[0] - v[0]).map(u => [Math.round(u[0] - g.n[0] * 110), Math.round(u[1] - g.n[1] * 110)]) : [[x0, e.z], [x1, e.z]]; if (z) P.doors.push({ id: P.doors.length, k: e.k, a: z.id, b: -1, kind: 'street', w: g ? Math.round(Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1])) : x1 - x0, p: line[0], q: line[1], leaf, assumed: !e.drawn, ...swing(e.drawn && P.S.gate?.doors[leaf]), ...sill(z), ...(top ? { top } : {}) }); return z; }, swing = w => (w?.hinge ? { swing: { i: w.i, n: w.leaves ?? 1, hinge: w.hinge, line: w.line, side: w.side, glass: w.glass } } : {}), sill = z => (z.step || Math.abs(z.y - e.sill) < 0.02 ? { y: e.sill } : {});
   if (side) { const z = find(...at); if (z) P.doors.push({ id: P.doors.length, k: e.k, a: z.id, b: -1, kind: 'street', w: Math.min(e.z1 - e.z0, 2400), p: [e.x, e.z0], q: [e.x, e.z1], assumed: !e.drawn, ...(P.S.sideGate?.doors.length === 1 ? swing(e.drawn && P.S.sideGate.doors[0]) : {}), ...sill(z) }); else P.lack.push('street door'); return; } const D = e.doors.length ? e.doors : [[e.x0, e.x1]], got = D.map((d, i) => put(d[0], d[1], i, d[2])); if (!got.some(Boolean)) { const z = zs.slice().sort((a, b) => Math.hypot(a.b[0] - at[0], a.b[1] - at[1]) - Math.hypot(b.b[0] - at[0], b.b[1] - at[1]))[0]; if (z) P.doors.push({ id: P.doors.length, k: e.k, a: z.id, b: -1, kind: 'street', w: 900, p: [e.x0, e.z], q: [e.x1, e.z], assumed: true, off: true }); else P.lack.push('street door'); }
 }
+// Additional public entrances where a low residential podium crosses
+// the block. The doorline must actually land on a public lobby.
+function arcade(P) {
+  for (const l of P.levels) for (const d of l.doors) {
+    if (d.kind !== 'door' || !d.hinge || P.doors.some(o => o.swing?.i === d.i)) continue;
+    const e = l.edges[d.edge], [x, z] = d.at, [nx, nz] = d.n;
+    const hall = P.zones.find(q => q.k === l.k && q.public && q.use === 'lobby' && holds(q.loops, x - nx * 200, z - nz * 200));
+    if (!hall || Math.abs(hall.y - d.y0) > 0.05) continue;
+    const end = s => [Math.round(x + s * e.t[0]), Math.round(z + s * e.t[1])];
+    P.doors.push({ id: P.doors.length, k: l.k, a: hall.id, b: -1, kind: 'street', w: Math.round(d.w * 1000),
+      p: end(-d.w * 500), q: end(d.w * 500), y: d.y0, head: Math.round((d.y1 - d.y0) * 1000),
+      swing: { i: d.i, n: d.leaves ?? 1, hinge: d.hinge, line: d.line, side: d.side, glass: d.glass } });
+  }
+}
+
 // The front door of each home on the landing, the corridor or the lobby.
 function frontDoor(P, h) {
   const zs = P.zones.filter(z => z.home === h.id && !/stair|well|lift/.test(z.use)); if (h.front && shopDoors(P, h.front.unit, zs)) return; if (!zs.length || zs.some(z => P.doors.some(d => d.kind === 'street' && d.a === z.id)) && h.door?.leaf === undefined && P.homes.length === 1) return; let best = null; for (const z of zs) for (const p of P.zones) if (p.k === z.k && p.public && !/stair|well|lift|garage|store/.test(p.use)) { const c = long(P, z, p); if (c < 800) continue; const s = (z.use === 'hall' ? 4 : /living|studio|shop|office|class|guestroom|assembly/.test(z.name) ? 3 : z.name === 'kitchen' ? 1.5 : /bath|wc|closet/.test(z.name) ? -6 : 0.5) + (z.k === h.door?.k ? 2 : 0) + Math.min(1, c / 3000); if (!best || s > best.s) best = { s, z, p }; } if (best) door(P, best.z, best.p, 'front'); else if (h.door?.street && zs.length) shopDoor(P, h, zs);

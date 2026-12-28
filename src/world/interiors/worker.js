@@ -6,10 +6,11 @@ import { blinds, cell, misfit, place, rooms, unseen } from './cell.js';
 import { footOf } from './foot.js';
 import { Ways, ways } from './ways.js';
 import { porches } from './porch.js';
+import { courtWay } from './court.js';
 import { spotOf } from './sights.js';
 // Plans houses and builds their rooms off the main thread. One house always goes to the same helper, which keeps its plan.
 // { i, r, known }: plan house i, answers with the list of its rooms, the blinds of windows without a room, where one can walk (ways.js), and which opening of the house each street door is: [[door, number in openings()], ...]. { i, spot, ask, way }: a good place to stand in home `spot`, with way: also the street door and the way there on foot. { i, id, lod, part }: build one part of a room. { i, drop }: forget the house.
-function lead(L, W, s) { const P = L.P, [x, z] = W.toPlan(...s.at), to = W.wayIn(x, z, P.zones[s.room].y, P.zones[s.room].home, id => P.zones[id].home); if (!to) return; const g = to.gate, a = W.toWorld(...g.at), b = W.toWorld(g.at[0] - g.n[0], g.at[1] - g.n[1]); Object.assign(s, { way: to.way, body: to.body, door: { id: g.door, x: a[0], z: a[1], y: P.r.y + g.y, n: [b[0] - a[0], b[1] - a[1]], reach: g.reach } }); }
+function lead(L, W, s) { const P = L.P, [x, z] = W.toPlan(...s.at), to = (P.r.o2?.podium && courtWay(P, W, s)) || W.wayIn(x, z, P.zones[s.room].y, P.zones[s.room].home, id => P.zones[id].home); if (!to) return; const g = to.gate, a = W.toWorld(...g.at), b = W.toWorld(g.at[0] - g.n[0], g.at[1] - g.n[1]); Object.assign(s, { way: to.way, body: to.body, door: { id: g.door, x: a[0], z: a[1], y: P.r.y + g.y, n: [b[0] - a[0], b[1] - a[1]], reach: g.reach } }); }
 const houses = new Map(), marks = marker(); // what people corrected by hand in a house, may hold functions, which no message carries
 onmessage = async ({ data: d }) => {
   const mark = await marks; try {

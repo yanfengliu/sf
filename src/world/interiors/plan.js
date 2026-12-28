@@ -1,5 +1,6 @@
 // From the hollow shell to homes, stairs, halls and rooms. Every floor is divided without gaps: each piece of it belongs to exactly one zone, zones share their border lines (the middle of a wall).
 // Stairs, light shafts and halls stand above one another; the floor that is hardest to light is laid out first and the others follow it.
+import { courtyard } from './court.js';
 import { shellOf } from './shell.js';
 import { factsOf, homeProgram } from './facts.js';
 import { spine, WELL } from './spine.js';
@@ -160,6 +161,7 @@ function living(P) {
   return [up, low];
 }
 function homes(P) {
+  if (P.r.o2?.podium && courtyard(P, { zone, home, doorsOff, landing, turning })) return;
   const { ent } = P, [up, low] = living(P); { const flats = up.filter(l => !l.fronts), sum = flats.reduce((a, l) => a + l.m2, 0), wide = sum / Math.max(1, flats.length), each = sum * 0.84 / Math.max(1, P.F.units); if (flats.length > 1 && each > 190 && (wide > 500 || wide > 260 && each > 330 && P.F.units > 1)) { P.F.said = P.F.units; P.F.units = Math.round(sum * 0.84 / (P.r.o2?.approach?.flatArea ?? 118)); P.F.guess.units = true; P.notes.push('more homes than the record can mean'); } }
   const u = P.F.units, per = up.reduce((a, l) => a + l.m2, 0) / Math.max(1, u), mean = up.reduce((a, l) => a + l.m2, 0) / up.length;
   if (up[0].fronts && up.length > 1) { if (u / (up.length - 1) <= 2.01 && mean < 260) return walkUp(P, up, low, u + 1, 1); return corridor(P, up, low, u, { ground: true }); }
