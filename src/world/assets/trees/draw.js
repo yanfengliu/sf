@@ -23,6 +23,27 @@ const instAttr = (g, ib) => { for (let i = 0; i < 3; i++) g.setAttribute('aI' + 
 const dense = S => Math.floor((S.dense ?? 3) * 4) + Math.min(0.99, S.rough ?? 0.52);
 
 // ---- Models ----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// Distant leaf cards write per-pixel depth. The driver has to shade even
+// those that a building completely hides. Save the farthest opaque depth
+// in each 4 by 4 block just before the first forest draws its cards.
+function cover(engine) {
+  // Some mobile drivers offer only half-float color targets.
+  if (!engine.r.extensions.has('EXT_color_buffer_float')) return null;
+  const pass = new Pass(SH.COVER, { tSolid: null }, { name: 'tree-cover' });
+  const target = new THREE.WebGLRenderTarget(1, 1, { format: THREE.RedFormat, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+  let frame = -1;
+  return () => {
+    const { gb, r, frameNo } = engine;
+    if (frame !== frameNo || pass.uniforms.tSolid.value !== gb.depthTexture) {
+      target.setSize(Math.ceil(gb.width / 4), Math.ceil(gb.height / 4));
+      pass.uniforms.tSolid.value = gb.depthTexture;
+      try { pass.render(r, target); } finally { r.setRenderTarget(gb); }
+      frame = frameNo;
+    }
+    return target.texture;
+  };
+}
+
 export class TreeLib {
   constructor(engine) { this.engine = engine; this.uPix = { value: 0.001 }; this.uLod = { value: new THREE.Vector4(25, 80, 250, 0.1) }; this.lodScale = 1; }
   async load(ids = Object.keys(SPECIES)) {
@@ -42,7 +63,9 @@ export class TreeLib {
     this.tModel = dataTex(mt, 8, this.models.length * 3, THREE.FloatType, THREE.RGBAFormat);
     const U = { tModel: { value: this.tModel }, tShoot: { value: this.tShoot }, tCard: { value: this.tCard }, tNearA: { value: L.near.textures[0] }, tNearB: { value: L.near.textures[1] }, tFarA: { value: L.far.textures[0] }, tFarB: { value: L.far.textures[1] }, tBarkA: { value: this.bark.textures[0] }, tBarkB: { value: this.bark.textures[1] }, uPix: this.uPix, uLod: this.uLod }; this.U = U;
     const lists = { tTree: { value: null }, tList: { value: null } }, many = o => { const m = gMaterial({ ...o, uniforms: { ...o.uniforms, ...lists } }); for (const x of [m.main, m.shadow]) x.vertexShader = EXT + x.vertexShader; return m; }; this.many = many;
-    const leaf = d => many({ name: 'tree-leaf', vert: SH.LEAF_V, frag: SH.LEAF_F, shadowFrag: SH.LEAF_S, uniforms: U, defines: d, side: THREE.DoubleSide }); this.leafMat = leaf({}); this.farMat = leaf({ FAR: 1 }); this.barkMat = many({ name: 'tree-bark', vert: SH.BARK_V, frag: SH.BARK_F, shadowFrag: SH.BARK_S, uniforms: U }); mark('tables'); await this.capture(); mark('impostors'); log.total = +(performance.now() - T0).toFixed(0); for (const m of this.models) m.g = { counts: m.g.counts, tufts: m.g.tufts, trunk: m.g.trunk }; return this;
+    const leaf = d => many({ name: 'tree-leaf', vert: SH.LEAF_V, frag: SH.LEAF_F, shadowFrag: SH.LEAF_S, uniforms: U, defines: d, side: THREE.DoubleSide }); this.leafMat = leaf({}); this.farMat = leaf({ FAR: 1 }); this.barkMat = many({ name: 'tree-bark', vert: SH.BARK_V, frag: SH.BARK_F, shadowFrag: SH.BARK_S, uniforms: U });
+    this.cover = cover(e); Object.assign(this.farMat.main.uniforms, { tBlock: { value: null }, uBlock: { value: false } });
+    mark('tables'); await this.capture(); mark('impostors'); log.total = +(performance.now() - T0).toFixed(0); for (const m of this.models) m.g = { counts: m.g.counts, tufts: m.g.tufts, trunk: m.g.trunk }; return this;
   }
   // Everything in shared buffers, part = model * 3 + level: all bark in one, the index lists of the leaves in another.
   shared() {
@@ -102,6 +125,13 @@ export class Forest {
     this.stats = {}; this.impostors = impostors; this.reach = reach; const table = { tTree: { value: dataTex(G, ROW * PER, rows, THREE.UnsignedIntType, THREE.RGBAIntegerFormat, 'RGBA32UI') } }, S = lib.shared(), set = (scene, pass) => { const g = (q, mat, room, more) => new Group(e, scene, q.geo, mat[pass], q, { uniforms: { ...table, ...more }, name: mat[pass].name, room }); return { bark: g(S.bark, lib.barkMat), near: g(S.leaf, lib.leafMat), far: g(S.leaf, lib.farMat), imp: impostors ? g(S.quad, lib.impMat, 2048, { uFarS: { value: 1e5 }, uMinR: { value: 0 }, uReach: { value: 1e9 } }) : null }; };
     this.positions = { texture: table.tTree.value, across: ROW, stride: PER };
     this.view = set(e.opaque, 'main'); this.casts = e.shadows.cams.map(() => set(e.casters, 'shadow'));
+    const far = this.view.far, before = far.onBeforeRender;
+    far.onBeforeRender = (r, scene, cam, geo, mat) => {
+      const { tBlock, uBlock } = lib.farMat.main.uniforms;
+      uBlock.value = !!lib.cover && scene === e.opaque && cam === e.camera && cam.reversedDepth && r.getRenderTarget() === e.gb && mat === lib.farMat.main;
+      if (uBlock.value) tBlock.value = lib.cover();
+      before(r, scene, cam, geo, mat);
+    };
     this.ms = performance.now() - T0; (e.sets ??= []).push(this);
   }
   key(cx, cz) { return keyIn(this.bw, cx, cz); }

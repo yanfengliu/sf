@@ -131,8 +131,26 @@ vec4 leafTex(out vec4 m, float n, float bias) { vec2 gx = dFdx(vU.xy) * bias, gy
 #endif
   gLod = log2(max(max(length(gx), length(gy)) * sz, 1e-4)); float k = sat(gLod * 0.7), sharp = sat((a.a - 0.5) / max(fwidth(a.a), 1e-3) + 0.5), cov = mix(sharp, a.a, k); if (cov <= mix(0.5, n, k)) discard; return a; }
 `;
-export const LEAF_F = SAMPLE + DITHER + /* glsl */`in vec3 vT; flat in vec4 vO;
+export const COVER = /* glsl */`
+uniform highp sampler2D tSolid; out float z;
 void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy) * 4, end = textureSize(tSolid, 0) - 1;
+  z = 1.0;
+  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) z = min(z, texelFetch(tSolid, min(p + ivec2(x, y), end), 0).r);
+}`;
+export const LEAF_F = SAMPLE + DITHER + /* glsl */`in vec3 vT; flat in vec4 vO;
+#if defined(FAR) && !defined(CAPTURE)
+uniform highp sampler2D tBlock; uniform bool uBlock;
+#endif
+void main() {
+#if defined(FAR) && !defined(CAPTURE)
+  if (uBlock) {
+    // The relief in tFarB is premultiplied by coverage, so it can move
+    // a point at most half a card forward. Leave an extra card of margin.
+    float closest = projectionMatrix[3].z / max(1.0 / gl_FragCoord.w - 1.5 * vG.x, 0.05) - projectionMatrix[2].z;
+    if (texelFetch(tBlock, ivec2(gl_FragCoord.xy) / 4, 0).r > closest * 1.0001 + 1e-7) discard;
+  }
+#endif
 #ifdef CAPTURE
   clipTile(); float n = 0.5;
 #else
