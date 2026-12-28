@@ -279,6 +279,13 @@ function facts(city, name, entries = null) {
     palmWalls(lines);
     palmCurb(name, lines, map, big[0], big[1], cross);
   }
+  // The surveyed mouth on Grove is offset to the west of the corner
+  // house's inset garage. Keep its west end and clear both jambs.
+  if (name === 'I5') for (const d of drives)
+    if (Math.hypot(d[0] + 1156.1, d[1] - 2777.25) < .3) {
+      d[0] = -1155.5; d[1] = 2777.15; d[2] = 2.7;
+      d[3] = -1153.65; d[4] = 2780.85;
+    }
   // ---- pack
   const F32 = l => Float32Array.from(l), U8 = l => Uint8Array.from(l), U16 = l => Uint16Array.from(l), pts = l => F32(l.flatMap(o => o.p.flatMap(q => [q[0], q[1]]))), P2 = { size: 2, step: 0.02 }, P5 = { size: 2, step: 0.05 }, ang = d => Math.round(((Math.atan2(d[1], d[0]) / (2 * Math.PI)) % 1 + 1) % 1 * 4096) % 4096, W2 = ways.filter(w => boxHit(bboxOf(w.p), ...big)), dm = v => clamp(Math.round(v * 10), 0, 255);
   // Keep the exact landing, including the depth of a recessed door. A

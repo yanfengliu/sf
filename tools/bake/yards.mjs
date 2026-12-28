@@ -234,6 +234,15 @@ export async function yard(S, { look: picture = false } = {}) {
   out.fences = fences(out);
   out.fences.runs = await clearFences(S, out.fences.runs, HOMES, openings ?? []);
   rails(out, ground.data); out.fences.runs = out.fences.runs.filter(r => !DRAWBRIDGES.some(([p, q]) => [r.a, r.b, [(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2]].some(m => off(m, p, q) < 11))); { const g = gaps(clearOfRoads(out.fences.runs, ground.data, box), through(ground.data, doors.ways), FENCE.GATE, k => k === FENCE.BOARDS || k === FENCE.LATTICE); out.fences.runs = g.runs; say.gates = g.gates; } out.ways = doors.ways; out.coats = coats; out.stalls = stalls(out, PARK);
+  if (S === 'I5') {
+    // At the Painted Ladies the blue corner garden has its own ironwork
+    // and the red stair has cheeks. The short lot lines cross both.
+    out.fences.runs = out.fences.runs.filter(({ kind, a, b }) => {
+      if (kind !== FENCE.BOARDS && kind !== FENCE.LATTICE) return true;
+      const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2;
+      return Math.hypot(x + 1158.26, z - 2782.35) > .8 && Math.hypot(x + 1154.36, z - 2805.66) > .8;
+    });
+  }
   if (S === 'O2') out.stalls.rows = out.stalls.rows.filter(keepIslandRow);
   out.stalls.rows.push(...islandBays(box));
   out.sport = await markings(S, out.hard);
