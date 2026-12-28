@@ -1,5 +1,6 @@
 // node tools/groundtest.mjs — street triangles, including the ones kept only for walking heights.
 import assert from 'node:assert/strict';
+import { Plan } from '../src/world/ground/plan.js';
 import { apart } from '../src/world/ground/apart.js';
 import { GROUND as M } from '../src/world/heights.js';
 
@@ -34,3 +35,15 @@ for (const n of [0, 3]) {
   check(flat, n ? [0, 1, 2] : [], n ? [0, 1, 2] : [], [n, 0, 0, 0, 0], [0, 1, 2, 3, 4]);
 }
 console.log('Street meshes match for mixed, empty and level blocks');
+
+// A raster sample in the middle of a narrow wall can read the yard below.
+// Protect surveyed boundaries even when all three neighbours are at the top.
+for (const marked of [false, true]) {
+  const plan = new Plan([-3, -4, 7, 6]);
+  for (const [x, z] of [[0, 0], [4, 0], [2, 3.5], [2, -3], [6, 3], [-2, 3]]) plan.point(x, z);
+  if (marked) plan.line(0, 1, 7, 1);
+  const { cls, m } = plan.cut((x, z) => Math.abs(x - 2) < 0.5 && Math.abs(z - 1) < 0.5 ? 1 : 7);
+  assert.equal(m, 4);
+  assert.equal(cls.filter(c => c === 1).length, marked ? 1 : 0);
+}
+console.log('Retaining walls stay closed without crossing surveyed edges');
