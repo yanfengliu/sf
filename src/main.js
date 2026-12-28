@@ -99,9 +99,16 @@ async function start() {
   if (D.trees) sf.pick(treeFinder(D.trees.forest)); if (D.landmarks) { sf.pick(landmarkFinder(e)); Promise.all([D.landmarks.listed, town.whole.catch(() => {})]).then(() => famous(sf, D.landmarks.works)); } if (D.waterfront) sf.pick(shipFinder); if (D.boats) sf.pick(boatFinder(D.boats)); sf.pick(bedFinder(sf)); if (D.parked) sf.pick(D.parked.find); if (D.freeways?.find) sf.pick(D.freeways.find); if (D.things) sf.pick(D.things.find); console.log('[sf] parts', JSON.stringify(D.laps), D.problems.join('; '));
   // Street lamps shine as soon as it gets dark. By day they can wait until the picture stands.
   const lights = async () => { try { e.stars = await new (await import('./engine/stars.js')).Stars(e).build(); { const [{ Beams }, { drive }, F, { Ropes }, { ShoreLights }, far] = await Promise.all([import('./engine/beams.js'), import('./world/things/headlights.js'), import('./world/things/floods.js'), import('./engine/ropes.js'), import('./world/things/shorelights.js'), D.shores ? load('nightlights.bin') : null]), b = new Beams(e), L = D.landmarks?.ctx.lights; drive(sf, b); if (L) { b.sources.push(F.floodLights(e, L, sf.town ? F.roofLamps(sf.town.T) : [])); if (L.ropes.length) e.glows.push(await new Ropes(e, L.ropes, [1.12, 0.98, 0.80]).build()); } if (far) e.glows.push(await new ShoreLights(e, far[0]).build()); e.beams = await b.build(); }  if (D.things && sf.town) { e.lamps = await (await import('./world/things/lamps.js')).light(sf, D.things); e.lamps.shade.whole = STILL; /* a still picture waits until every lamp has its shadows */ } } catch (err) { console.error('[sf] street lamps', err); } }, dark = STILL || e.sky.sun.y < 0.12; if (dark) await lights();
-  if (STILL) { await D.things?.detail(false).catch(err => console.error('[sf] detailed things', err)); await sf.ponds?.open().catch(err => console.error('[sf] lakes', err)); await springs().catch(err => console.error('[sf] fountains', err)); await brush(); } arrange(e); await e.compile(); await mark('shaders'); await sf.settle(!STILL); for (const s of e.sets) s.flush?.(); await mark('settled');
+  if (STILL) { await D.things?.detail(false).catch(err => console.error('[sf] detailed things', err)); await sf.ponds?.open().catch(err => console.error('[sf] lakes', err)); await springs().catch(err => console.error('[sf] fountains', err)); await brush(); }
+  arrange(e);
+  const compiling = e.compile();
+  // Around Hyde the hill and street grids are already in place. Sample them
+  // while the last programs build. A still waits for the nearby sheets.
+  if (FIRST && e.bounce) glow.ground(sf.groundAt);
+  await compiling; await mark('shaders'); await sf.settle(!STILL); for (const s of e.sets) s.flush?.(); await mark('settled');
   if (e.bounce) {
-    glow.ground(sf.groundAt); glow.photograph(new Set(Object.values(D.trees?.forest.view ?? {}).filter(Boolean)), o => /^(asset|folk|wire|spars|glass)/.test(o.material?.name || ''), STILL, reach());
+    if (!FIRST) glow.ground(sf.groundAt);
+    glow.photograph(new Set(Object.values(D.trees?.forest.view ?? {}).filter(Boolean)), o => /^(asset|folk|wire|spars|glass)/.test(o.material?.name || ''), STILL, reach());
     // The shelter map can fail to load even when the lettering arrived. Only the preparation page needs a copy.
     const lee = await file.lee ?? sf.water.survey(sf.groundAt, glow);
     sf.water.setShelter(lee);
