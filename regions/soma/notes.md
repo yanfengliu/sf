@@ -23,6 +23,10 @@ What is measured, what is guessed and what is weak, building by building. Height
 
 ## Hallidie Plaza (`hallidie/`, id `hallidie-plaza`)
 
+**Where the street crosses the station.** The 2023 USGS returns at (u 56.14, v 4.80) include both the concourse at 4.67 m and the street at 11.30 m. At (52.26, 3.10) seven returns average 4.56 m over the final tread at 4.50 m. The two brick pavements over the entrance belong to `hallidie/station.js`. The lower surface, built in `hallidie/ground.js`, reaches into the station. The single-height grid in `node tools/trace.mjs check soma` flags both levels where they overlap, including areas that later treads replace. Keep the lower path clear.
+
+**Checking a landing.** The map rounds each corner to the nearest millimetre. This once left a hairline gap above the lower floor at the heads of four flights. The last tread of every flight now extends 3 mm into its landing. On K5, sample the finished triangles at the top edge of each flight, from 22 cm inside one rail to 22 cm inside the other. Use 33 points across the flight and advance in 2 mm increments from 16 mm before the end to 12 cm beyond it. All 429 lines now stay on the landing. The seven broad steps into the station descend 1.25 m in equal rises. Look across the passage from (1010, 7.4, 1902) and from the foot of the lift at dusk.
+
 The sunken square at Powell Street: Lawrence Halprin & Associates, 1973; lift tower Michael Willis & Associates, 1997. Two pits on both sides of Cyril Magnin Street, joined by a passage under it.
 
 **Files**: `plan.js` (the measured plan, used by the ground and by the building, so that both agree), `ground.js` (pits, walls, thirteen flights, beds, passage floor, the brick around; read by `../ground.js`), `bars.js` (kerbs, railings, handrails along a line), `station.js` (way into the station, sidewalk over the hall, bridge faces, passage), `lift.js` (tower, escalators), `yard.js` (coffee stand, tables, bowls, lamp posts, steel box, lanterns), `index.js` (puts it together, night light). Trees in `../trees.js`, lamp posts to take away and bus shelters in `../things.js`.

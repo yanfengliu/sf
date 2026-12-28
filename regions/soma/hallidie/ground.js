@@ -24,6 +24,12 @@ export default {
     area('west, bed', LEVEL.bedLowW, 7.84, soil), area('west, bed', LEVEL.bedTopW, 8.74, soil), area('west, escalators', ramp(MOVING.west), slope(MOVING.west), tread, smooth),
     ...KERBS.map(([line, y]) => area('kerb of a bed', beside(line, 0.32), y, cap)), ...PARAPETS.map(line => area('parapet', beside(line, 0.42), Y.rail, cap)),
   ],
-  steps: Object.values(FLIGHTS).map(([a, b, wide, foot, head, n]) => ({ line: [V(...a), V(...b)], wide, foot, head, n, stone: 'granite', colour: '#9b968c' })),
+  steps: Object.values(FLIGHTS).map(([a, b, wide, foot, head, n]) => {
+    // The edges of each landing round to millimetres in V. Give the last
+    // tread 3 mm of bearing so a step across the join never samples the
+    // lower floor through a hairline gap between the two triangles.
+    const A = V(...a), B = V(...b), dx = B[0] - A[0], dz = B[1] - A[1], k = 0.003 / Math.hypot(dx, dz);
+    return { line: [A, [B[0] + dx * k, B[1] + dz * k]], wide, foot, head, n, stone: 'granite', colour: '#9b968c' };
+  }),
   drop: [RING.east, RING.west].map(r => ({ ring: lay(r), what: ['steps', 'paths', 'lots', 'pits', 'drives'] })),
 };
