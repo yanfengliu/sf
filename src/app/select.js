@@ -108,7 +108,10 @@ export function buildingFinder(sf) {
   // The outline and label of one house.
   const item = r => {
     const c = Math.cos(r.a), s = Math.sin(r.a), W = ([u, v]) => [r.o[0] + u * c + v * s, r.o[1] - u * s + v * c], ring = r.ring.map(W), n = ring.length, top = r.y + r.h; let cx = 0, cz = 0; for (const q of ring) { cx += q[0] / n; cz += q[1] / n; }
-    const what = kind(r), title = spoken(r.name) || (r.no ? `${r.no} ${street(r.st)}` : what), text = [title === what ? '' : what, [r.year ? `Built ${r.year}` : '', r.fl > 1 ? plural(r.fl, 'floor') : '', !r.year && r.fl < 2 ? `${Math.round(r.h)} m tall` : ''].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+    // The detailed blocks have a separate house number. In the town
+    // table it can be the first word of a label. Keep numbered streets.
+    const name = r.name?.replace(/^\s*\d+[a-z]?(?:[-–]\d+[a-z]?)?(?:\s+1\/2)?(?:\s+|$)/i, '');
+    const what = kind(r), title = spoken(name) || (r.st ? street(r.st) : what), text = [title === what ? '' : what, [r.year ? `Built ${r.year}` : '', r.fl > 1 ? plural(r.fl, 'floor') : '', !r.year && r.fl < 2 ? `${Math.round(r.h)} m tall` : ''].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
     return { title, text, what, top: [cx, top + 1.5, cz], y0: r.y - 1, y1: top + 6, near: 0.5, record: r, ring: { p: ring, grow: r.e.map(e => e.k === 'p' ? (e.nb > r.h ? -0.05 : 0.05) : e.k === 'a' ? 0.15 : 0.95) } };
   };
   sf.select.house = o => { const r = o && recOf(o); return r ? item(r) : null; }; // o: an outline of sf.solids
