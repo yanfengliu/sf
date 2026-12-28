@@ -1,6 +1,7 @@
 // Street names on their posts and signal arms, with the first number of the block above them, and the numbers of the lines on the plates of the bus stops.
 // Words are not pictures: the shader sets them letter by letter (letters.js), so each of the city's 26,000 plates can be read at any distance at which a real one could.
 import * as THREE from 'three';
+import { NearRuns } from './runs.js';
 import { gMaterial } from '../../engine/materials.js'; import { DRAW_ID, EXT, Group, dataTexture, sees } from '../../engine/batch.js'; import { work } from '../load.js';
 import { FLAG } from '../assets/furniture/city.js'; import { LETTERS } from './letters.js'; import { KINDS } from './kinds.js';
 
@@ -59,11 +60,12 @@ export class Plates {
     }
     run = null; for (let i = 0; i < A.stopA.length; i++) { const p = A.stopA[i], o = p * 8, a = D[o + 3], [w, rows] = stop.get(A.stopW[i]); if (!rows) continue; add(p, D[o] + Math.cos(a) * FLAG.x, D[o + 1] + FLAG.y - FLAG.head / 2, D[o + 2] - Math.sin(a) * FLAG.x, a, w, rows, STYLE.STOP, FLAG.w / 2 - 0.004, (FLAG.h - FLAG.head) / 2 - 0.004, 0.094, 0); }
     for (const r of this.runs) { r.x = (r.x0 + r.x1) / 2; r.y = (r.y0 + r.y1) / 2; r.z = (r.z0 + r.z1) / 2; r.r = Math.hypot(r.x1 - r.x0, r.y1 - r.y0, r.z1 - r.z0) / 2 + 1.6; } this.n = at; delete this.H;
+    this.nearRuns = new NearRuns(this.runs, 1);
     const F = THREE.FloatType, RGBA = THREE.RGBAFormat, tex = Object.assign(new THREE.DataTexture(L.a, L.W, L.H, THREE.RGFormat, THREE.UnsignedByteType), { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true }), I = new Uint16Array(54); for (let f = 0; f < 9; f++) I.set([0, 1, 2, 0, 2, 3].map(v => v + f * 4), f * 6); const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(I, 1));
     const mat = gMaterial({ name: 'things-plate', side: THREE.DoubleSide, vert: VERT, frag: FRAG, uniforms: { tList: { value: null }, uZoom: T.uZoom, tPlate: { value: dataTexture(P, 3072, P.length / 12288, RGBA, F) }, tLetters: { value: tex }, tPlaces: { value: dataTexture(L.letters, 1024, L.letters.length / 4096, RGBA, F) }, tWords: { value: dataTexture(L.words, 1024, L.words.length / 4096, RGBA, F) } } }); for (const m of [mat.main, mat.shadow]) m.vertexShader = EXT + m.vertexShader; const part = { start: [0], count: [54] };
     this.group = new Group(engine, engine.opaque, g, mat.main, part, { name: 'things-plate', room: 256 }); this.cast = engine.shadows.cams.map((_, i) => new Group(engine, engine.casters, g, mat.shadow, part, { name: 'things-plate-shadow' + i, room: 256 })); this.ready = true;
   }
-  fill(G, eye, far) { G.spans(true); let k = 0; for (const r of this.runs) { if (Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z) - r.r > far || sees(r.x, r.y, r.z, r.r) < 0 || ++k > 256) continue; G.span(0, r.a, r.n); } G.spans(false); }
+  fill(G, eye, far) { G.spans(true); let k = 0; for (const r of this.nearRuns.around(eye, far)) { if (Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z) - r.r > far || sees(r.x, r.y, r.z, r.r) < 0 || ++k > 256) continue; G.span(0, r.a, r.n); } G.spans(false); }
   draw(eye, zoom) { if (this.ready) this.fill(this.group, eye, FAR / zoom); }
   shadow(i, eye) { if (!this.ready) return; const G = this.cast[i]; if (i > 2) G.visible = false; else this.fill(G, eye, 160); }
 }

@@ -2,6 +2,7 @@
 // The file only says which pole is joined to which; where on the pole a wire sits, how thick it is and how deep it hangs follow from here (as in assets/furniture/poles.js).
 // Every wire is a ribbon that faces the eye and covers of each pixel as much as the wire does. It is gone from the picture before its share could flicker.
 import * as THREE from 'three';
+import { NearRuns } from './runs.js';
 import { frame } from '../../engine/materials.js'; import { DRAW_ID, EXT, Group, dataTexture, sees } from '../../engine/batch.js';
 import { COMMON, SHLIGHT } from '../../engine/common.js'; import { VIEW } from '../../engine/renderer.js'; import { AERIAL, SKY_SAMPLE } from '../../engine/sky.js';
 
@@ -54,10 +55,11 @@ export class Wires {
     // Contact wires: point after point. w: kind (0 a pair, 1 single), + 4 at the first point of a piece, + 8 at its last.
     const m = A.wireUp.length, Y = new Float32Array(2048 * Math.max(1, Math.ceil(m / 2048)) * 4); start(WIRE); at = 0; for (let i = 0, k = 0; i < A.wireN.length; i++) { const N = A.wireN[i], pts = []; for (let j = 0; j < N; j++, k++) { const x = A.wireAt[k * 2], z = A.wireAt[k * 2 + 1], y = T.coarse(x, z) + A.wireUp[k] / 100 + CONTACT; Y.set([x, y, z, A.wireK[i] + (j ? 0 : 4) + (j < N - 1 ? 0 : 8)], k * 4); pts.push([x, y, z]); } take(Math.floor((pts[0][2] + 3600) / CELL) * ACROSS + Math.floor((pts[0][0] + 9600) / CELL), pts, N); }
     for (const r of this.runs) { r.x = (r.x0 + r.x1) / 2; r.y = (r.y0 + r.y1) / 2; r.z = (r.z0 + r.z1) / 2; r.r = Math.hypot(r.x1 - r.x0, r.y1 - r.y0, r.z1 - r.z0) / 2 + 2; r.far = PART[r.part].far; r.d = 0; } this.ends = E; this.way = Y; this.count = { spans: nS, drops: nD, ropes: nR, contact: m };
+    this.nearRuns = new NearRuns(this.runs);
     const F = THREE.FloatType, RGBA = THREE.RGBAFormat, most = Math.max(...PART.map(p => p.n)), I = []; for (let i = 0; i < most; i++) I.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2); const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(new Uint16Array(I), 1));
     const mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'things-wire', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, uniforms: { ...engine.view, ...engine.skyU, ...engine.sky.haze, uFrameNo: frame.uFrameNo, tList: { value: null }, tThing: T.own.tThing, tReach: T.own.tReach, uZoom: T.uZoom, uPxW: T.uPxW, tEnds: { value: dataTexture(E, 2048, E.length / 8192, RGBA, F) }, tWay: { value: dataTexture(Y, 2048, Y.length / 8192, RGBA, F) } }, vertexShader: EXT + VERT, fragmentShader: COMMON + VIEW + SKY_SAMPLE + AERIAL + SHLIGHT + FRAG });
     this.group = new Group(engine, engine.forward, g, mat, { start: PART.map(() => 0), count: PART.map(p => p.n * 6) }, { name: 'things-wire', room: 4096 }); this.group.renderOrder = 5;
   }
   // The furthest first: a near wire lies over a far one.
-  draw(eye, zoom) { const L = []; for (const r of this.runs) { const d = Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z); if (d - r.r > r.far / zoom || sees(r.x, r.y, r.z, r.r) < 0) continue; r.d = d; L.push(r); } L.sort((a, b) => b.d - a.d); const G = this.group; G.spans(true); for (const r of L) { G.next = -1; G.span(r.part, r.a, r.n * PART[r.part].wires); } G.spans(false); this.shown = L.length; }
+  draw(eye, zoom) { const L = []; for (const r of this.nearRuns.around(eye, 1 / zoom)) { const d = Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z); if (d - r.r > r.far / zoom || sees(r.x, r.y, r.z, r.r) < 0) continue; r.d = d; L.push(r); } L.sort((a, b) => b.d - a.d); const G = this.group; G.spans(true); for (const r of L) { G.next = -1; G.span(r.part, r.a, r.n * PART[r.part].wires); } G.spans(false); this.shown = L.length; }
 }
