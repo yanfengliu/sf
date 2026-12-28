@@ -1,7 +1,7 @@
 // Packs a large picture into the graphics card's own block format on the card itself, but in a corner of its own and one tile at a time, so that the page goes on drawing undisturbed.
 //   in: { bitmap } begins a picture, { next: true } asks for its next piece      out: { ready } once, then for every piece { parts: [{ l, x, y, w, h, data }], last } (l: which size, 0 the full one), or { error }
 // Every tile gives its share of the two largest sizes and leaves a copy at a quarter of the size; from these the last piece makes all the smaller ones.
-import { LINE } from '../engine/blocks.js';
+import { LINE, packPrograms } from '../engine/blocks.js';
 const gl = new OffscreenCanvas(1, 1).getContext('webgl2', { antialias: false, depth: false, powerPreference: 'high-performance' }), T2 = 0x0DE1, TILE = 1024, SMALL = 1536;
 const FRAG = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; uniform sampler2D tSrc; uniform ivec3 uAt; uniform ivec2 uTop; out uvec4 o; // uAt: corner in the target, which size; uTop: last pixel
@@ -28,6 +28,6 @@ async function next() {
 }
 self.onmessage = async ({ data: { bitmap: b } }) => { try { if (b) { const W = b.width, H = b.height; if (W % 4 || H % 4 || W > SMALL * 4 || H > SMALL * 4) throw new Error(`a picture of ${W} x ${H} cannot be packed`); const small = texture(gl.SRGB8_ALPHA8, W / 4, H / 4, sizes(W / 4, H / 4)); job = { b, W, H, k: 0, small, smallF: frame(small) }; } await next(); } catch (e) { self.postMessage({ error: String(e) }); } };
 try {
-  if (!gl) throw new Error('no graphics off the page'); gl.disable(gl.DITHER); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.bindVertexArray(gl.createVertexArray()); prog = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) { const h = gl.createShader(k); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(prog, h); } gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'packing program');
+  if (!gl) throw new Error('no graphics off the page'); gl.disable(gl.DITHER); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.bindVertexArray(gl.createVertexArray()); [prog] = await packPrograms(gl, VERT, FRAG);
   at = gl.getUniformLocation(prog, 'uAt'); top = gl.getUniformLocation(prog, 'uTop'); tile = texture(gl.SRGB8_ALPHA8, TILE, TILE, 3); tileF = frame(tile, 2); out = texture(gl.RGBA32UI, SMALL / 4, SMALL / 2 + 16, 1, gl.NEAREST); outF = frame(out); self.postMessage({ ready: true });
 } catch (e) { self.postMessage({ ready: false, error: String(e) }); }
