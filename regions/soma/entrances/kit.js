@@ -30,7 +30,16 @@ function word(ctx, G, text, [u, v, y], h, face, col, o = {}) {
 
 export function stairs({ G, F, L, near }, e, v0, v1) {
   const y0 = street(e, 0, (v0 + v1) / 2), face = { sty: STY.concrete, rough: 0.85 };
-  if (near) for (const [a, b, d] of e.steps) { const y = y0 - d; G.use(e.tint?.[0] ?? STONE, { ...face, ao: a > e.end - 1 ? 0.3 : 0.85 }); G.quad(a, y, v1, b, y, v1, b, y, v0, a, y, v0, a, v1, b, v0); G.use(e.tint?.[1] ?? 0x7d796f, { ...face, ao: a > e.end - 1 ? 0.3 : 0.75 }); G.quad(b, y - RISE - 0.01, v0, b, y - RISE - 0.01, v1, b, y, v1, b, y, v0); F.use(d < 0.2 ? 0xc9a52c : 0x35342f, { sty: STY.smooth, rough: 0.8 }); F.quad(b - 0.055, y + 0.004, v1 - 0.03, b - 0.005, y + 0.004, v1 - 0.03, b - 0.005, y + 0.004, v0 + 0.03, b - 0.055, y + 0.004, v0 + 0.03); }
+  if (near) for (const [a, b, d] of e.steps) {
+    const y = y0 - d;
+    G.use(e.tint?.[0] ?? STONE, { ...face, ao: a > e.end - 1 ? 0.3 : 0.85 });
+    G.quad(a, y, v1, b, y, v1, b, y, v0, a, y, v0, a, v1, b, v0);
+    // Each riser faces downhill (+u), up to the previous tread or the sloping sidewalk.
+    G.use(e.tint?.[1] ?? 0x7d796f, { ...face, ao: a > e.end - 1 ? 0.3 : 0.75 });
+    G.quad(a, y - 0.01, v1, a, y - 0.01, v0, a, a ? y + RISE : street(e, 0, v0), v0, a, a ? y + RISE : street(e, 0, v1), v1);
+    F.use(d < 0.2 ? 0xc9a52c : 0x35342f, { sty: STY.smooth, rough: 0.8 });
+    F.quad(b - 0.055, y + 0.004, v1 - 0.03, b - 0.005, y + 0.004, v1 - 0.03, b - 0.005, y + 0.004, v0 + 0.03, b - 0.055, y + 0.004, v0 + 0.03);
+  }
   else { G.use(e.tint?.[1] ?? 0x837f75, { ...face, ao: 0.7 }); const r = e.rest ?? REST[e.station], K = [[0, RISE * 0.6]]; if (r) { const a = r[0] / SLOPE; K.push([a, r[0]], [a + r[1], r[0]]); } if (e.floor) K.push([e.steps.at(-1)[0], e.steps.at(-1)[2]]); K.push([e.end + FAR, e.steps.at(-1)[2]]); for (let i = 0; i + 1 < K.length; i++) { const [a, d] = K[i], [b, f] = K[i + 1]; if (b > a) G.quad(a, y0 - d, v1, b, y0 - f, v1, b, y0 - f, v0, a, y0 - d, v0); } }
   // handrails: at the wall and, between two walls, one down the middle
   if (!near) return; L.use(0x8f8f8b); const rail = v => { const P = [[-0.35, y0 + 0.92, v]]; let last = null; for (const [a, b, d] of e.steps) { if (b - a > 0.5 || !last) P.push([a, y0 - d + 0.92 + (last ? 0 : RISE), v]); if (b - a > 0.5) P.push([b, y0 - d + 0.92, v]); last = [b, y0 - d + 0.92, v]; } P.push(last); L.path(P, 0.022); return P; };
