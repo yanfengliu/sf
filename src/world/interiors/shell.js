@@ -102,6 +102,16 @@ function askew(inner, w, side, from, to) {
 const side0 = w => (w.kind === 'garage' ? 160 : 120);
 export function shellOf(r, ops) {
   const lv = levelsOf(r), ring = r.ring, n = ring.length, traced = !!r.o2?.traced, fronts = lv.faces.map(f => front(r, lv, f)); let F = fronts[lv.faces.indexOf(lv.main)];
+  // Some hillsides can only be approached from a side or back wall.
+  // Read the plan in that door's axes. Leave the whole survey and the
+  // floors of the house in their usual coordinates.
+  if (r.o2?.approach?.hall) {
+    const leaf = ops.find(w => w.kind === 'door' && w.unit === undefined);
+    if (leaf) {
+      const m = leaf.n, o = [(leaf.a[0] + leaf.b[0]) / 2, (leaf.a[1] + leaf.b[1]) / 2];
+      F = { o, t: [-m[1], m[0]], m, base: r.o2.approach.hall, W: 0, segs: [], bays: [], fit: true };
+    }
+  }
   if (!F) { // nobody drives past: the side with the most window and door width counts as the front
     let best = null; for (const m0 of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let s = 0; const lines = new Map(); for (const w of ops) if (w.n[0] * m0[0] + w.n[1] * m0[1] > 0.9) s += w.kind === 'door' ? 6 : w.w; ring.forEach((p, i) => { const q = ring[(i + 1) % n], l = len(p, q), out = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l]; if (out[0] * m0[0] + out[1] * m0[1] > 0.95) { const d = Math.round((p[0] * m0[0] + p[1] * m0[1]) * 5) / 5; lines.set(d, (lines.get(d) || 0) + l); if (r.e[i].k === 'o') s += l * 0.3; } }); if (lines.size && (!best || s > best.s)) best = { s, m0, base: [...lines].sort((a, b) => b[1] - a[1])[0][0] }; }
     const m0 = best?.m0 ?? [0, 1]; F = { o: [0, 0], t: [-m0[1], m0[0]], m: m0, base: best?.base ?? 0, W: 0, segs: [], bays: [] };

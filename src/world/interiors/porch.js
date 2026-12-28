@@ -5,11 +5,30 @@ export const CELL = 0.1, WIDE = 2.6, FAR = 5.2, BACK = 0.3; // metres: size of a
 // g: a gate of ways.js (its place in metres of the plan, n pointing in), y: height of its sill; frame: plan to world (ways.js). base: height of the record's foot above the sea.
 // -> for each gate { x0, z0, w, h, y: heights above the foot of the house, NaN where nothing of the house can be stood on }, in cells of the plan
 export function porches(r, gates, frame, base) {
-  if (!gates.length) return []; const f = frame, turn = f[2] * f[2] + f[3] * f[3] || 1, G = build(r, 0), P = G.pos, N = G.nor, I = G.idx, maps = gates.map(g => { const s = [-g.n[1], g.n[0]], c = [[-WIDE, -FAR], [WIDE, -FAR], [WIDE, BACK], [-WIDE, BACK]].map(([u, v]) => [g.at[0] + s[0] * u + g.n[0] * v, g.at[1] + s[1] * u + g.n[1] * v]), x0 = Math.min(...c.map(p => p[0])), z0 = Math.min(...c.map(p => p[1])), w = Math.ceil((Math.max(...c.map(p => p[0])) - x0) / CELL), h = Math.ceil((Math.max(...c.map(p => p[1])) - z0) / CELL); return { x0, z0, w, h, top: g.y + 0.3, low: g.y - 4.2, x: Math.abs(s[0]) > 0.5, y: new Float32Array(w * h).fill(NaN) }; });
+  if (!gates.length) return []; const access = r.o2?.approach, far = access ? 6 : FAR;
+  const f = frame, turn = f[2] * f[2] + f[3] * f[3] || 1, G = build(r, 0), P = G.pos, N = G.nor, I = G.idx, maps = gates.map(g => { const s = [-g.n[1], g.n[0]], c = [[-WIDE, -far], [WIDE, -far], [WIDE, BACK], [-WIDE, BACK]].map(([u, v]) => [g.at[0] + s[0] * u + g.n[0] * v, g.at[1] + s[1] * u + g.n[1] * v]), x0 = Math.min(...c.map(p => p[0])), z0 = Math.min(...c.map(p => p[1])), w = Math.ceil((Math.max(...c.map(p => p[0])) - x0) / CELL), h = Math.ceil((Math.max(...c.map(p => p[1])) - z0) / CELL); return { x0, z0, w, h, top: g.y + 0.3, low: g.y - 4.2, x: Math.abs(s[0]) > 0.5, y: new Float32Array(w * h).fill(NaN) }; });
+  // A return flight can pass below the landing at its own door.
+  // Map it independently so the higher slab does not hide the way up.
+  const below = access?.turn ? maps.map(m => ({ ...m, y: new Float32Array(m.w * m.h).fill(NaN), top: m.top - 1.2 })) : null;
+  if (access) for (const gate of gates) gate.rise = null; // all treads are present
   const X = new Float64Array(3), Z = new Float64Array(3), Y = new Float64Array(3); for (let t = 0; t < I.length; t += 3) {
     if (N[I[t] * 4 + 1] < 90 || N[I[t] * 4 + 3] < 0) continue; /* leaves and gates move */ for (let k = 0; k < 3; k++) { const q = I[t + k] * 3, a = P[q] - f[0], b = P[q + 2] - f[1]; X[k] = (a * f[2] + b * f[3]) / turn; Z[k] = (a * f[4] + b * f[5]) / turn; Y[k] = P[q + 1] - base; }
-    for (const m of maps) lay(m, X, Y, Z); }
-  for (const m of maps) { close(m); broad(m); } return maps.map(({ x0, z0, w, h, y }) => ({ x0, z0, w, h, y }));
+    for (const m of maps) lay(m, X, Y, Z); if (below) for (const m of below) lay(m, X, Y, Z); }
+  // A straightened room wall can stand farther back than the outer
+  // door. Carry the sill through this reveal to the interior floor.
+  // The exterior mesh alone ends at the leaf.
+  if (access?.hall) for (const [k, gate] of gates.entries()) {
+    const length = gate.reach - access.hall;
+    if (length < 0.25) continue;
+    const m = maps[k], [u, v] = gate.n;
+    for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) {
+      const x = m.x0 + (i + 0.5) * CELL - gate.at[0], z = m.z0 + (j + 0.5) * CELL - gate.at[1];
+      const d = -x * u - z * v;
+      if (d >= 0 && d <= length + CELL && Math.abs(z * u - x * v) < gate.w / 2) m.y[j * m.w + i] = gate.y;
+    }
+  }
+  const finish = m => { close(m); broad(m); const { x0, z0, w, h, y } = m; return { x0, z0, w, h, y }; };
+  return maps.map((m, k) => below ? { ...finish(m), lower: finish(below[k]) } : finish(m));
 }
 // Writes one triangle that faces up into a map: the highest surface counts.
 function lay(m, X, Y, Z) {
