@@ -14,33 +14,17 @@ import { gMaterial, FLAG } from '../../engine/materials.js';
 import { DRAW_ID, EXT, Group, aim, dataTexture, sees } from '../../engine/batch.js';
 import { KIND } from '../assets/folk/cast.js';
 import { POINTS } from '../assets/folk/deform.js';
-import { COUNT } from '../assets/folk/rig.js';
-import { Build, I, Q as TURN, ROW, T as JOINT, rot } from '../assets/folk/pose.js'; import { B } from '../assets/folk/rig.js'; import { grip, lin } from '../assets/folk/act/grips.js'; import { ready as held } from '../assets/folk/act/solve.js';
-import { Route, Walker, rnd } from '../assets/folk/walk.js';
-import { DOING, Reel } from '../assets/folk/reel.js';
-import { setOff } from '../assets/folk/act/gait.js';
-import { POSES, halting, mount } from '../assets/folk/poses.js';
+import { B, COUNT } from '../assets/folk/rig.js';
+import { ROW } from '../assets/folk/pose.js';
+import { FIRST, FRAMES, HOW, KIT, LAST, LEAN, PER, ROUND, SECOND, SHARE, pose } from './poses.js';
 import { STUFF_GLSL } from '../assets/folk/things.js';
-import { CYCLES } from '../assets/vehicles/cycle.facts.js';
 import { MOVES, M, SEAT, down, seated } from './styles.js';
 import { Clothes, DYE, MANE } from './clothes.js';
 import { CARS } from './cabs.js';
-import { Dishes, noted } from './dishes.js';
+import { Dishes } from './dishes.js';
 import { PLAYS, PUSHER } from '../play/swing.js';
 
-// For each movement: how many pictures of it, over how many seconds (0: one round of two steps), and the clip of the crowd that shows it.
-const FRAMES = [16, 8, 12, 8, 6, 8, 8, 8, 6, 4, 5, 4, 5, 8, 5, 4, 5, 5, 5, 4, 7, 4, 5, 8, 5, 12, 12, 12, 5, 8, 2, 12, 8, 8, 9, 6, 2, 8, 11, 11, 13, 6, 10, 6, 8,
-  8, 24, 14, 8, 8, 8, 12, 8, 6, 24, 8, 10, 5, 5, 19, 18, 15, 9, 13, 4, 10, 9, 13, 14, 13, 11, 12, 11, 6, 5], LAST = [0, 11, 9, 9, 10, 7, 9, 8, 9, 9, 10, 9, 11, 9, 9, 10, 8, 9, 10, 9, 11, 8, 9, 9, 11, 9.5, 11, 0, 11, 0, 1.4, 0, 0, 0, 0, 0, 0.9, 0, 0, 0, 0, 0, 0, 0, 0, ...Array(MOVES.length - 45).fill(0)], CLIP = [null, 'look', 'talk', 'listen', 'phone', 'photo', 'call', 'drink', 'idle', 'sit', 'sitphone', 'rest', 'watch', 'sittalk', 'sitlisten', 'read', 'nod', 'hold', 'grass', 'legs', 'picnic', 'squat', 'kneel', POSES.drive.made ? 'drive' : 'type', 'watch', 'eat', 'coffee', 'cycle', 'halt', ...MOVES.slice(M.swing).map(n => n === 'fielding' ? 'ready' : n)];
-// The table of poses: a row for each picture of each body. A texture can be no higher than 16384 rows, so there are two columns side by side: what is done at courts and in parks stands in the second. A row's number says which: from SECOND on.
-// In a stroke or a throw the arm goes round in a fraction of the time: there the pictures stand closer together. [from, to, which part of them lies in between]; SHARE: when each picture is taken, 0 … 1.
-const QUICK = { bat: [0.34, 0.57, 0.66], pitch: [0.38, 0.68, 0.62], throw: [0.42, 0.66, 0.52], serveup: [0.40, 0.66, 0.5], spike: [0.24, 0.52, 0.6] }, SHARE = MOVES.map((n, m) => { const q = QUICK[n]; if (!q) return null; const N = FRAMES[m] - 1, [a, b, s] = q, k = (1 - s) / (a + 1 - b), p0 = a * k; return Float32Array.from({ length: N + 1 }, (_, i) => { const p = i / N; return i === N ? 1 : p < p0 ? p / k : p < p0 + s ? a + (p - p0) / s * (b - a) : b + (p - p0 - s) / k; }); });
-const SECOND = 16384, FILLED = [0, 0], FIRST = FRAMES.map((n, m) => { const c = m > M.kick ? 1 : 0, o = FILLED[c] + c * SECOND; FILLED[c] += n; return o; }), PER = Math.max(...FILLED);
-// Which picture is shown at a moment. 0: by the clock, there and back. 1: by the way that is covered, round and round, so many metres a round for somebody 1.75 m tall (0: measured, this.gait). 2: once through over the whole piece. 3: with the swing. 4: round and round, so many times a second.
-const HOW = new Uint8Array(MOVES.length), ROUND = new Float32Array(MOVES.length); for (const [n, h, r = 0] of [['walk', 1], ['run', 1], ['crawl', 1, 0.86], ['climb', 1, 0.72], ['shuffle', 1, 0.9], ['hop', 2], ['forehand', 2], ['backhand', 2], ['service', 2], ['shoot', 2], ['pass', 2], ['kick', 2], ['swing', 3], ['pushswing', 3], ['dribble', 2],
-  ['board', 4, 0.25], ['boardpush', 2], ['ollie', 2], ['pullup', 4, 1 / 2.4], ['pushup', 4, 1 / 1.7], ['squats', 4, 0.5], ['lunge', 4, 1 / 2.8], ['situp', 4, 1 / 2.6], ['stretchleg', 4, 1 / 12], ['taichi', 4, 1 / 20], ['guitar', 4, 1 / 4], ['rollskate', 1, 5], ['ready', 4, 1 / 3.2], ['fielding', 4, 1 / 3.2], ['batwait', 4, 1 / 2.8], ['bat', 2], ['pitch', 2], ['throw', 2], ['catch', 2], ['field', 2], ['crouch', 4, 0.25], ['bump', 2], ['set', 2], ['spike', 2], ['serveup', 2], ['bowl', 2], ['toss', 2], ['frisbee', 2], ['cheer', 2], ['clap', 4, 1 / 0.36]]) { HOW[M[n]] = h; ROUND[M[n]] = r; }
-// In a car: the floor is higher and everybody leans back. Until the crowd has a pose for the wheel both hands lie where its rim is, as on a keyboard.
-const LEAN = 0.19, FOOT = 0.3, ON = { [M.drive]: POSES.drive.made ? { wheel: [0.38, 0.53, 0.365] } : { table: 0.58, reach: 0.53, laid: true, back: 0.24 }, [M.aboard]: { posture: 'lap', back: 0.24 }, [M.eat]: { table: 0.735, reach: 0.38, back: 0.24 }, [M.coffee]: { table: 0.735, reach: 0.38, back: 0.24 } };
-const HOLDS = new Set([M.phone, M.photo, M.call, M.drink, M.sitphone]), KIT = ['phone', 'camera', 'cup', 'racket', 'glove', 'bat', 'skateboard', 'guitar', 'skates', 'gloveball', 'bowlball', 'frisbee'], SWUNG = 105 /* metres at which a racket or a bat is seen */, REACH = 48, BAND = 16, FINE = 4.5, HANDS = 512;
+const SWUNG = 105 /* metres at which a racket or a bat is seen */, REACH = 48, BAND = 16, FINE = 4.5, HANDS = 512;
 const BERTH = 0.8 /* metres somebody keeps from the viewer's eye */, RING = 16, W = 13, WIDE = 4096, LEVELS = [0, 13, 36, 95, 1100], FADE = 0.14, SOFT = 0.35, SLOW = 0.9 /* seconds of a change of posture, and of sitting down or getting up */, FOOT_DOWN = 0.7 /* from the saddle to the ground */, OFF = 0.30, DOWN = 0.72 /* shares of a hop spent on the way up and in the air (act/play.js) */, perched = m => m === M.swing || m === M.slide /* drawn round the seat, not round the feet */, SHADE_FAR = 170, wrap = a => { a %= 6.283185307179586; return a > Math.PI ? a - 6.283185307179586 : a < -Math.PI ? a + 6.283185307179586 : a; }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 const VERT = /* glsl */`precision highp int; precision highp usampler2D; in uvec4 aI; in vec2 aUv; uniform highp sampler2D tMen, tAtlas, tWho, tDye;${POINTS}${DRAW_ID}
@@ -81,7 +65,7 @@ const SHADE = /* glsl */`precision highp int; in vec2 vUv; flat in ivec2 vK; fla
 const ORDER = [M.walk, M.idle, M.look, M.phone, M.chat, M.listen, M.photo, M.call, M.drink, M.sit, M.sitphone, M.drive, M.aboard, M.cycle, M.halt, M.hold, M.watch, M.rest, M.sittalk, M.sitlisten, M.read, M.nod, M.grass, M.legs, M.picnic, M.squat, M.kneel, M.eat, M.coffee, M.run, M.swing, M.crawl, M.climb, M.slide, M.hop, M.pushswing, M.racket, M.shuffle, M.forehand, M.backhand, M.service, M.dribble, M.shoot, M.pass, M.kick]; // which movements are worked out first when nobody near the camera is waiting for one
 const INSTEAD = { [M.run]: M.walk, [M.rollskate]: M.walk, ...Object.fromEntries([M.racket, M.shuffle, M.forehand, M.backhand, M.service, M.dribble, M.shoot, M.pass, M.kick, M.pushswing, M.hop, M.stretchleg, M.taichi, M.guitar, M.ready, M.fielding, M.batwait, M.bat, M.pitch, M.throw, M.catch, M.field, M.crouch, M.bump, M.set, M.spike, M.serveup, M.bowl, M.toss, M.frisbee, M.cheer, M.clap].map(m => [m, M.idle])) }; // what is shown until such a movement is known
 // What somebody has with them for as long as they play: [its number in KIT, the bit of a row in which it has its place]. Bit 1: in the right hand like a racket, 2: over the left hand, 4: under the feet.
-const GEAR = [null, [3, 1], [4, 2], [5, 1], [6, 4], [7, 1], [8, 4]], BIT = { racket: 1, glove: 2, bat: 1, skateboard: 4, guitar: 1, skates: 4 }, NONE = 255, TAKES = new Uint8Array(MOVES.length).fill(NONE, M.swing); // by the movement: 0 whatever they had, NONE nothing
+const GEAR = [null, [3, 1], [4, 2], [5, 1], [6, 4], [7, 1], [8, 4]], NONE = 255, TAKES = new Uint8Array(MOVES.length).fill(NONE, M.swing); // by the movement: 0 whatever they had, NONE nothing
 for (const [g, ...l] of [[0, 'run', 'shuffle', 'cheer', 'clap'], [1, 'racket', 'forehand', 'backhand', 'service'], [2, 'fielding', 'pitch', 'throw', 'catch', 'field', 'crouch'], [3, 'batwait', 'bat'], [4, 'board', 'boardpush', 'ollie'], [5, 'guitar'], [6, 'rollskate']]) for (const n of l) TAKES[M[n]] = g;
 const CLUBS = new Set([M.walk, M.idle, M.look, M.run, M.chat, M.listen, M.racket, M.shuffle, M.forehand, M.backhand, M.service]), MITTS = new Set([M.walk, M.idle, M.look, M.run, M.chat, M.listen, M.shuffle, M.fielding, M.crouch, M.cheer, M.clap]); // movements in whose rows a racket or a bat, and a glove, get their place from the hand
 const W0 = {}; // where a swing is
@@ -89,7 +73,7 @@ const W0 = {}; // where a swing is
 export class Distant {
   constructor(engine, crowd, { ground = () => 0 } = {}) {
     const A = crowd.A, P = this.people = A.people, n = P.length; Object.assign(this, { engine, crowd, ground, moves: true, top: 0, room: 0, n: 0, clock: 0, dt: 0, frame: 1, count: 0, fleet: null, cars: null, cycles: null, high: A.items.map(q => q.H), bus: [], sits: false, asked: new Map(), day: 0, free: null, eye: new THREE.Vector3(), way: { x: 0, z: 0, turn: 0 } }); this.need(512); const W = this.clothes = new Clothes(A.items.map(q => q.id), A.items.map(q => q.H)); this.tDye = dataTexture(W.data, W.wide, W.high, THREE.RGBAFormat, THREE.FloatType);
-    this.atlas = new Uint16Array(COUNT * 24 * PER * n); this.tAtlas = dataTexture(this.atlas, COUNT * 6, PER * n, THREE.RGBAFormat, THREE.HalfFloatType); this.ready = new Uint8Array(n * MOVES.length); this.gait = new Float32Array(n * 2).fill(1.3); /* metres in one round of two steps, walking and running */ this.play = null; /* swings (../play) */ this.work = this.poses(); this.men = new Float32Array(WIDE * 4); this.tMen = dataTexture(this.men, WIDE, 1, THREE.RGBAFormat, THREE.FloatType);
+    this.atlas = new Uint16Array(COUNT * 24 * PER * n); this.tAtlas = dataTexture(this.atlas, COUNT * 6, PER * n, THREE.RGBAFormat, THREE.HalfFloatType); this.ready = new Uint8Array(n * MOVES.length); this.gait = new Float32Array(n * 2).fill(1.3); /* metres in one round of two steps, walking and running */ this.play = null; /* swings (../play) */ this.basic = crowd.M.list.length; this.cursor = 0; this.men = new Float32Array(WIDE * 4); this.tMen = dataTexture(this.men, WIDE, 1, THREE.RGBAFormat, THREE.FloatType);
     const S = crowd.draw.shared, u = v => ({ value: v }), mat = this.mat = gMaterial({ name: 'residents', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: { tList: u(null), tMen: u(this.tMen), tAtlas: u(this.tAtlas), tPt: S.tPt, tBw: S.tBw, tWho: S.tWho, tDye: u(this.tDye), tSC: S.tSC, tSN: S.tSN, uFew: S.uFew } }); for (const m of [mat.main, mat.shadow]) m.vertexShader = EXT + m.vertexShader;
     const bytes = A.geo.index.elementSize ?? A.geo.index.array.BYTES_PER_ELEMENT, start = [], count = [], table = []; P.forEach(p => { for (let l = 1; l < 5; l++) { start.push(p.lods[l].start / bytes); count.push(p.lods[l].count); table.push(p.k); } }); this.kit = start.length; for (const k of KIT) for (const l of (A.things[k] ?? A.things.racket).lods) { start.push(l.start / bytes); count.push(l.count); table.push((A.things[k] ?? A.things.racket).k); } this.thing = new Uint8Array(2 * SECOND); this.mode = new Uint8Array(2 * SECOND); this.club = new Uint8Array(2 * SECOND); /* rows with a place for what is carried: bits of GEAR */ this.goods = new Array(2 * SECOND); this.dish = null; /* what lies before those who eat and drink, by the row of the atlas */ this.hands = { n: 0, of: new Uint32Array(HANDS), row: new Int32Array(HANDS), part: new Uint8Array(HANDS), keep: new Uint8Array(HANDS), mode: new Uint8Array(HANDS), fade: new Float32Array(HANDS) }; const group = (scene, m, name) => new Group(engine, scene, A.geo, m, { start, count }, { name, table });
     this.view = group(engine.opaque, mat.main, 'residents'); this.casts = engine.shadows.cams.map((_, i) => group(engine.casters, mat.shadow, 'residents-shadow' + i)); for (const g of [this.view, ...this.casts]) g.moves = true; (engine.sets ??= []).push(this);
@@ -161,15 +145,86 @@ export class Distant {
   // The person whose body is at a point of the picture. A dog that runs free leads to whoever it belongs to.
   at(p, reach = 0.6) { let best = -1, low = reach; for (let i = 0; i < this.n; i++) { const s = this.who[i]; const wheels = this.rides(s); if (this.riding[s] > CARS * 4 && !wheels) continue; /* then the car is meant */ const d = Math.hypot(p.x - this.x[s], p.z - this.z[s]) * (wheels ? 0.6 : 1); if (d < low && p.y > this.y[s] - 0.5 && p.y < this.y[s] + 2.1 && this.held[s] < 0.5) { low = d; best = s; } } if (best < 0) { const g = this.pack?.at?.(p.x, p.z, 0.6, p.y); if (g && this.on[g.slot]) best = g.slot; } return best; }
 
-  // ---- the movements, worked out a few milliseconds at a time while the page is already running
-  sample(ms) { if (!this.work) return; const t = performance.now(); while (performance.now() - t < ms) { const q = this.work.next(); if (q.value) break; if (q.done) { this.work = null; console.log(`[sf] residents: ${PER * this.people.length} poses ready`); break; } } }
+  // The page chooses what is needed next. Finish every part of a movement before letting anybody use its rows.
+  next(pending) {
+    const K = MOVES.length, n = this.people.length, acts = this.sits && this.crowd.acts, e = this.engine.camera.position;
+    let best = -1, low = Infinity;
+    for (const [k, [x, z]] of this.asked) {
+      if (this.ready[k]) { this.asked.delete(k); continue; }
+      if (pending?.has(k) || (k % K >= M.sit && !acts)) continue;
+      const d = (x - e.x) ** 2 + (z - e.z) ** 2; if (d < low) { low = d; best = k; }
+    }
+    if (best >= 0) {
+      const m = best % K, base = best - m;
+      // The racket and glove must first be fitted to the hand of this body.
+      const first = m === M.batwait || m === M.bat || (m > M.halt && m !== M.shuffle && CLUBS.has(m)) ? M.racket : m === M.fielding || m === M.crouch ? M.catch : m;
+      return this.ready[base + first] || pending?.has(base + first) ? best : base + first;
+    }
+    for (let i = this.cursor; i < ORDER.length * n; i++) {
+      const m = ORDER[Math.floor(i / n)], k = i % n * K + m;
+      if (this.ready[k]) { if (i === this.cursor) this.cursor++; continue; }
+      if (m >= M.sit && !acts) break; // the second set of clips comes once somebody sits down
+      if (!pending?.has(k)) return k;
+    }
+    return -1;
+  }
+  // The helper gets the clips as they came from the file. The extra set is joined into the same list on demand.
+  batch() {
+    if (this.busy || (!this.asked.size && this.cursor >= ORDER.length * this.people.length)) return;
+    const pending = new Set(), jobs = [];
+    while (jobs.length < 3) {
+      const k = this.next(pending); if (k < 0) break;
+      pending.add(k); jobs.push([Math.floor(k / MOVES.length), k % MOVES.length]);
+    }
+    if (!jobs.length) return;
+    const C = this.crowd, message = { jobs, eye: this.engine.camera.position.toArray() };
+    if (!this.helper) {
+      const w = this.helper = new Worker(new URL('./poses.worker.js', import.meta.url), { type: 'module' });
+      w.onmessage = ({ data }) => { if (data.error) this.stop(data.error); else this.arrived = data.done; };
+      w.onerror = e => { e.preventDefault(); this.stop(e.message); }; w.onmessageerror = () => this.stop('unreadable movement');
+      message.open = { people: this.people.map(({ k, it, id }) => ({ k, it, id })), things: C.A.things, clips: clips(C.M, C.M.list.slice(0, this.basic)) };
+    }
+    if (!this.extra && jobs.some(([, m]) => m >= M.sit)) {
+      const list = C.M.list.slice(this.basic);
+      message.more = { clips: clips(list.find(c => c.home)?.home, list), sizes: C.acts.sizes, all: C.acts.all }; this.extra = true;
+    }
+    this.busy = true; this.helper.postMessage(message);
+  }
+  stop(reason) {
+    this.helper?.terminate(); this.helper = null; this.local = true; this.busy = false;
+    console.warn('[sf] preparing poses on the page:', reason);
+  }
+  sample(ms) {
+    if (this.arrived) { for (const p of this.arrived) this.install(p); this.arrived = null; this.busy = false; }
+    if (!this.local && ms < 1e9 && typeof Worker !== 'undefined') {
+      if (globalThis.sf?.ready) { try { this.batch(); return; } catch (err) { this.stop(err.message); } }
+      else if (!this.asked.size) return; // let the first picture stand before starting work nobody has asked for
+    }
+    // Stills and a browser without helpers use exactly the same solver. Only the latter needs to spread the work over frames.
+    const t = performance.now();
+    while (performance.now() - t < ms) {
+      if (!this.work) { const k = this.next(); if (k < 0) break; this.work = pose(this.crowd, this.people[Math.floor(k / MOVES.length)], k % MOVES.length); }
+      const q = this.work.next(); if (q.done) { this.install(q.value); this.work = null; }
+    }
+  }
   // For stills: every movement that is wanted is there.
   async whole() { if (this.sits) await this.crowd.more(); this.sample(1e9); }
   where(r) { return ((r & 16383) * 2 + (r >> 14)) * COUNT * 12; } // where a row of the table begins
-  write(r, S) { const o = this.where(r), A = this.atlas; for (let i = 0; i < ROW; i++) A[o + i] = THREE.DataUtils.toHalfFloat(S[i]); this.tAtlas.addUpdateRange(o, ROW); this.tAtlas.needsUpdate = true; }
-  // Something keeps its place in a hand: W, three rows, says where it is in the pose S. Gives a function that puts it there in any other row.
-  fixed(S, hand, prop, W, bit) {
-    const H = hand * 12, P = prop * 12, D = THREE.DataUtils, k = 1 / (S[H] ** 2 + S[H + 4] ** 2 + S[H + 8] ** 2), R = [0, 1, 2].map(j => [0, 1, 2, 3].map(c => k * [0, 1, 2].reduce((s, e) => s + S[H + e * 4 + j] * (W[e][c] - (c === 3 ? S[H + e * 4 + 3] : 0)), 0)));
+  install({ body, m, rows, thing, mode, club, goods, gait, fists, racket, mitt }) {
+    const K = MOVES.length, k = body * K + m; if (this.ready[k]) return; // a still may have finished it while the helper was busy
+    const v = this.people[body], base = body * PER + FIRST[m];
+    for (let i = 0; i < FRAMES[m]; i++) {
+      const r = base + i, o = this.where(r); this.atlas.set(rows.subarray(i * ROW, (i + 1) * ROW), o); this.tAtlas.addUpdateRange(o, ROW);
+      this.thing[r] = thing[i]; this.mode[r] = mode[i]; this.club[r] = club[i]; this.goods[r] = goods[i];
+    }
+    this.tAtlas.needsUpdate = true;
+    if (gait) this.gait[body * 2 + (m === M.run ? 1 : 0)] = gait;
+    if (racket) v.club = this.fixed(racket); if (mitt) v.mitt = this.fixed(mitt); v.fists ??= fists; this.ready[k] = 1;
+    for (const [set, from, put] of [[CLUBS, M.racket, v.club], [MITTS, M.catch, v.mitt]]) if (put) for (const q of m === from ? set : set.has(m) ? [m] : []) if (this.ready[v.k * K + q]) for (let i = 0; i < FRAMES[q]; i++) put(v.k * PER + FIRST[q] + i);
+  }
+  // Once fitted to a hand, a prop can be put into every row in which somebody carries it.
+  fixed({ H, P, R, bit }) {
+    const D = THREE.DataUtils;
     return r => { const q = this.where(r), A = this.atlas, m = i => D.fromHalfFloat(A[q + H + i]); for (let i = 0; i < 3; i++) for (let c = 0; c < 4; c++) { let s = c === 3 ? m(i * 4 + 3) : 0; for (let e = 0; e < 3; e++) s += m(i * 4 + e) * R[e][c]; A[q + P + i * 4 + c] = D.toHalfFloat(s); } this.tAtlas.addUpdateRange(q + P, 12); this.tAtlas.needsUpdate = true; this.club[r] |= bit; };
   }
   // Where the hand of person i of this frame is, for what hangs from it: side 0 left, 1 right.
@@ -177,38 +232,12 @@ export class Distant {
     const F = this.men, q = i * 16, D = THREE.DataUtils, A = this.atlas, h = (side ? B.handR : B.handL) * 12, p = this.people[this.body[this.who[i]]].fists?.[side], c = F[q + 11] >= 4 ? SECOND : 0, k = F[q + 11] % 4; if (!p) return null; let x = 0, y = 0, z = 0; const add = (r, w) => { if (w < 0.01) return; const o = this.where(r) + h, m = i => D.fromHalfFloat(A[o + i]); x += w * (m(0) * p[0] + m(1) * p[1] + m(2) * p[2] + m(3)); y += w * (m(4) * p[0] + m(5) * p[1] + m(6) * p[2] + m(7)); z += w * (m(8) * p[0] + m(9) * p[1] + m(10) * p[2] + m(11)); };
     const w = F[q + 13], f = F[q + 10]; add((F[q + 8] & 16383) + c, (1 - f) * (1 - w)); add((F[q + 9] & 16383) + c, f * (1 - w)); add(Math.floor(F[q + 12]), w); const s = Math.sin(F[q + 3]), g = Math.cos(F[q + 3]); out[0] = F[q] + (g * x + s * z) * k; out[1] = F[q + 1] + y * k; out[2] = F[q + 2] + (g * z - s * x) * k; return out;
   }
-  // How a racket lies in the right hand of this body, taken from the stance in which it is held; then it is put into the hand in every row where somebody may carry one.
-  wield(v, b, S) {
-    const g = held(grip(b, 1, 'hammer', 0.0165)), h = I.hand[1], V = new Float64Array(3), at = r => { rot(TURN, h * 4, r[0], r[1], r[2], V); return [V[0], V[1], V[2]]; }, unit = r => { const l = Math.hypot(...r); return r.map(x => x / l); }, Y = unit(at(g.a3)), n0 = at(lin(g.hand, [0, 0, 1])), d = n0[0] * Y[0] + n0[1] * Y[1] + n0[2] * Y[2], Z = unit(n0.map((x, i) => x - d * Y[i])), X = [Y[1] * Z[2] - Y[2] * Z[1], Y[2] * Z[0] - Y[0] * Z[2], Y[0] * Z[1] - Y[1] * Z[0]], o = at(g.at3).map((x, i) => x + JOINT[h * 3 + i]); v.club = this.fixed(S, B.handR, B.propR, [0, 1, 2].map(i => [X[i], Y[i], Z[i], o[i]]), 1);
-  }
-  *poses() {
-    yield; const S = new Float32Array(ROW), K = MOVES.length, n = this.people.length; this.tAtlas.clearUpdateRanges(); let i = 0;
-    for (;;) {
-      const acts = this.sits && this.crowd.acts, e = this.engine.camera.position; let best = -1, low = Infinity; for (const [k, [x, z]] of this.asked) { if (this.ready[k]) { this.asked.delete(k); continue; } if (k % K >= M.sit && !acts) continue; const d = (x - e.x) ** 2 + (z - e.z) ** 2; if (d < low) { low = d; best = k; } }
-      if (best >= 0) { const v = Math.floor(best / K), m = best % K; const bat = m === M.batwait || m === M.bat; yield* this.pose(S, this.people[v], (bat || m > M.halt && m !== M.shuffle && CLUBS.has(m)) && !this.ready[v * K + M.racket] ? M.racket /* first how the racket lies in the hand */ : (m === M.fielding || m === M.crouch) && !this.ready[v * K + M.catch] ? M.catch : m); continue; }
-      while (i < ORDER.length * n && this.ready[i % n * K + ORDER[Math.floor(i / n)]]) i++; if (i === ORDER.length * n) { yield true; continue; } /* the others once somebody does them */ const m = ORDER[Math.floor(i / n)]; if (m >= M.sit && !acts) { yield true; continue; } /* the poses on a seat are fetched once somebody sits down */ yield* this.pose(S, this.people[i % n], m);
-    }
-  }
-  // What somebody of the crowd has to work out for an act (act/index.js) is done a millisecond at a time: no picture of the page waits for it.
-  *plan(p) { const A = this.crowd.acts; if (A && !DOING[p.clip]) while (A.ready(p, performance.now() + 1) === undefined) yield; }
   // Somebody at this place will soon need this movement: it is worked out before the others, the nearest to the camera first.
   ask(b, m, x, z) { const k = b * MOVES.length + m; if (this.ready[k]) return; const e = this.engine.camera.position, q = this.asked.get(k); if (!q || Math.hypot(x - e.x, z - e.z) < Math.hypot(q[0] - e.x, q[1] - e.z)) this.asked.set(k, [x, z]); }
-  // One movement of one body.
-  *pose(S, v, m) {
-    const C = this.crowd, K = MOVES.length; {
-      const b = new Build(v.it, 1), it = v.it, seed = v.k * 7 + 3, p = { v, b, H: b.H, seed, row: 0, x: 0, y: 0, z: 0, yaw: 0, far: m >= M.eat /* and on a bicycle */ ? 30 : HOLDS.has(m) ? 80 : 1000, slot: -1, face: null, carry: null, look: null, out: clamp((it.girth - 0.175) * 2.4, 0, 0.16) }, base = v.k * PER + FIRST[m]; let slid = 0; /* how far the pose was moved along z after the joints were worked out */
-      if (m === M.walk) { // one round of two steps on level ground, taken out of a walk that has found its rhythm
-        const road = [[0, 0, 0], [0, 0, 16]], routes = [new Route(road), new Route([...road].reverse())], h = p.H / 1.75, fem = it.sex === 'f', names = C.M.names(it.age > 60 ? /^walk_(slow|stroll)_0\d$/ : it.child ? /^walk_neutral(_0\d)?$/ : /^walk_(neutral(_0\d)?|stroll_0\d|slow_0\d|cool_0\d|self-assured)$/, it.sex), a = C.M.get(names[Math.floor(rnd(seed, 11) * names.length)]), a2 = C.M.get(names[Math.floor(rnd(seed, 16) * names.length)]); p.gait = [a, a2, 0.35 * rnd(seed, 17)]; const D = Math.PI / 180, speed = clamp(a.gait.len / a.gait.dur * 0.92 * 1.02, 0.95, 1.36) * (it.child ? 0.92 : 1);
-        const w = p.w = new Walker(b, routes, { speed, width: (fem ? 0.07 : 0.10) * h + 0.03 * rnd(seed, 12) * h, toe: (fem ? 4 : 7) * D + 5 * rnd(seed, 13) * D, sway: 0, lean: 0, arms: 1, slump: 0, stride: 1, bent: 0, knee: 0, lane: 0, half: 0.3, pause: 0, stops: 0 }, seed); p.idle = new Reel(C.M, 'look', it.sex, seed, 5); w.start(3); const steps = []; let was = w.F[2]; for (let i = 0; i < 400 && steps.length < 4; i++) { w.move(1 / 30, null); if (w.F[2] !== was) { was = w.F[2]; steps.push({ F: [...w.F], len: w.len }); } }
-        const use = steps.slice(-2), Q = {}; let z0 = 0; for (let i = 0; i < 16; i++) { const q = use[i >> 3], s = { F: q.F, p: (i & 7) / 8, len: q.len, v: speed }; C.walk(p, s, 100, S, 0); w.where(Q, s); if (!i) z0 = Q.z; for (let k = 0; k < COUNT; k++) S[k * 12 + 11] -= Q.z; slid = -Q.z; this.write(base + i, S); } this.gait[v.k * 2] = use[0].len + use[1].len; void z0;
-      } else if (m === M.run) { // the same of somebody who runs
-        const w = setOff(C, p, 'run', { path: [[0, 0, 0], [0, 0, 40]], stops: 0, lane: 0 }), steps = [], Q = {}, N = FRAMES[m]; w.start(6); let was = w.F[2]; for (let i = 0; i < 600 && steps.length < 5; i++) { w.move(1 / 60, null); if (w.F[2] !== was) { was = w.F[2]; steps.push({ F: [...w.F], len: w.len, v: w.st.speed }); } } const use = steps.slice(-2); for (let i = 0; i < N; i++) { const h = N / 2, q = use[i < h ? 0 : 1], s = { F: q.F, p: i % h / h, len: q.len, v: q.v }; C.walk(p, s, 100, S, 0); w.where(Q, s); for (let k = 0; k < COUNT; k++) S[k * 12 + 11] -= Q.z; slid = -Q.z; this.write(base + i, S); yield; } this.gait[v.k * 2 + 1] = use[0].len + use[1].len;
-      } else if (m > M.halt) { // at play: act/play.js. Those that go round end where they begin
-        const N = FRAMES[m], how = HOW[m]; Object.assign(p, { clip: CLIP[m], phase: 0, y: 0, sits: false, drop: 0, on: {}, ground: null, pole: null, reel: null, far: 30 }); yield* this.plan(p); for (let i = 0; i < N; i++) { C.still(p, how === 2 ? SHARE[m]?.[i] ?? i / (N - 1) : how ? i / N : i / 2, S, 0); this.write(base + i, S); if (m === M.racket && !i) this.wield(v, b, S); const bit = BIT[p.thing?.id]; if (bit) this.club[base + i] |= bit; else if (p.thing) { this.thing[base + i] = 1 + KIT.indexOf(p.thing.id); this.mode[base + i] = 0; } /* a glove with the ball in it, a bowl until it is let go */ if (m === M.catch && bit && !v.mitt) { const o = B.propL * 12; v.mitt = this.fixed(S, B.handL, B.propL, [0, 1, 2].map(r => [...S.subarray(o + r * 4, o + r * 4 + 4)]), 2); } yield; }
-      } else if (m >= M.cycle) { // on a bicycle: one round of the cranks, and the wait at a light. They stand where the middle between the wheels is, not where the saddle is
-        const q = mount(CYCLES.bicycle.rider, p.H, it.sex), crank = Object.assign(() => a, { *[Symbol.iterator]() { yield 0.04; yield 0.34; } }) /* riding.js reads the axis of the bar under the same name */; let a = halting(seed).crank; Object.assign(p, { clip: CLIP[m], phase: 0, sits: false, drop: 0, on: { ...q.on, turn: crank, ...(m === M.halt && { halt: 1 }) }, ground: null, pole: null, reel: null }); yield* this.plan(p); for (let i = 0; i < FRAMES[m]; i++) { if (m === M.cycle) a = i / FRAMES[m] * 2 * Math.PI; C.still(p, m === M.cycle ? 2 : 1 + i * LAST[m] / (FRAMES[m] - 1), S, 0); for (let k = 0; k < COUNT; k++) S[k * 12 + 11] += q.z; slid = q.z; this.write(base + i, S); yield; }
-      } else { const sits = seated(m), rides = m === M.drive || m === M.aboard, left = rnd(seed, 21) < 0.5; Object.assign(p, { clip: CLIP[m], phase: 0, y: sits ? SEAT : 0, sits, drop: rides ? FOOT : SEAT, on: ON[m], ground: null, pole: m === M.hold ? [left ? 0.26 : -0.26, 1.52, 0.30] : null, reel: down(m) || sits && m !== M.sit && m !== M.sitphone ? null : new Reel(C.M, CLIP[m], it.sex, seed + m) }); yield* this.plan(p); for (let i = 0; i < FRAMES[m]; i++) { C.still(p, 1 + i * LAST[m] / (FRAMES[m] - 1), S, 0); this.write(base + i, S); if (m >= M.eat) this.goods[base + i] = noted(p, S); if (HOLDS.has(m) && p.thing) { this.thing[base + i] = 1 + KIT.indexOf(p.thing.id); this.mode[base + i] = p.thingMode; } if (m >= M.sit) yield; } }
-      this.ready[v.k * K + m] = 1; v.fists ??= [0, 1].map(i => { const o = (i ? B.handR : B.handL) * 12, h = I.hand[i] * 3, d = [0, 1, 2].map(r => JOINT[h + r] + (r === 2 ? slid : 0) - S[o + r * 4 + 3]), k = 1 / (S[o] ** 2 + S[o + 4] ** 2 + S[o + 8] ** 2); return [0, 1, 2].map(c => k * (S[o + c] * d[0] + S[o + 4 + c] * d[1] + S[o + 8 + c] * d[2])); }); /* the joint of each hand before anything was posed */ for (const [set, from, put] of [[CLUBS, M.racket, v.club], [MITTS, M.catch, v.mitt]]) if (put) for (const q of m === from ? set : set.has(m) ? [m] : []) if (this.ready[v.k * K + q]) for (let i = 0; i < FRAMES[q]; i++) put(v.k * PER + FIRST[q] + i); yield;
-    }
-  }
+}
+
+// A clip that has already been sampled no longer points back to its second file. If all of them have been sampled, send those samples.
+function clips(source, list) {
+  const items = list.map(({ home, rot, pel, ...c }) => source ? c : { ...c, rot, pel });
+  return { items, step: source?.step, data: { d: { array: source?.d } } };
 }
