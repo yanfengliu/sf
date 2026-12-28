@@ -9,7 +9,15 @@ export const seedOf = i => Math.imul(i, 0x9E3779B1) >>> 16, seedAt = (x, z) => {
 // The individuals of a kind as pick() wants them. list: models with k, H, R and lee, vary (or S, their entry in species.js).
 export const cast = list => list.map(m => ({ m, h: Math.log(m.H), r: Math.log(m.R / m.H), o: m.k * 0.618, lee: (m.S ?? m).lee ?? 0, v: (m.S ?? m).vary ?? [0.35, 0.10] }));
 // The one whose size and proportions fit best; ties go to the seed.
-export function pick(c, H, R, sd) { const lh = Math.log(H), lr = Math.log(R) - lh; let b = null, bc = 1e9; for (const q of c) { const w = Math.abs(lh - q.h) + 0.6 * Math.abs(lr - q.r) + ((sd * 0.12084 + q.o) % 1) * 0.35; if (w < bc) { bc = w; b = q; } } return b; }
+export function pick(c, H, R, sd) {
+  const lh = Math.log(H), lr = Math.log(R) - lh, t = sd * 0.12084;
+  let b = null, bc = 1e9;
+  for (const q of c) {
+    const j = t + q.o, w = Math.abs(lh - q.h) + 0.6 * Math.abs(lr - q.r) + (j - Math.trunc(j)) * 0.35;
+    if (w < bc) { bc = w; b = q; }
+  }
+  return b;
+}
 // How far it is stretched across; its height is always the one asked for.
 export const across = (m, H, R) => { const sy = H / m.H; return clamp(R / m.R, sy * 0.72, sy * 1.35); };
 // Which way it faces. Trees that grew in the wind (lee) face the same way, give or take.
