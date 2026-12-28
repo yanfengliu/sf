@@ -10,4 +10,10 @@
 //   shop:   one stretch of show window; cover: 0 open to the eye, 4 slats, 5 shutter down, 6 papered over; open: 1: no glass at all, the front stands open; over: 1: the lights above the show windows or above the door, ribbed: 1: of ribbed glass
 // Everything that belongs to a shop carries unit (its number in the house; the window round the corner has the same), trade (a name of trades.js), name, lobby (1: the entrance of an office block or a hotel), floor (height of its floor), from and to (its party walls on the wall line) and line (the front in plan, with the recess of the door: the room begins behind it).
 import { build } from './house.js';
-export function openings(r) { const list = []; build(r, 1, list); return list; }
+// The retaining wall survey needs the original garage positions, even
+// after the visible doors have moved down the bank to the sidewalk.
+export function openings(r, options) {
+  const list = [];
+  build(options?.survey ? { ...r, bank: 0, survey: true } : r, 1, list);
+  return list;
+}
