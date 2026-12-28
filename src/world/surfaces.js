@@ -90,11 +90,41 @@ let cache = null;
 export function surfaces(engine) {
   if (cache) return cache; const r = engine.r;
   const make = () => { const t = new THREE.WebGLArrayRenderTarget(SIZE, SIZE, N, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace }); const x = t.texture; x.wrapS = x.wrapT = THREE.RepeatWrapping; x.minFilter = THREE.LinearMipmapLinearFilter; x.magFilter = THREE.LinearFilter; x.anisotropy = 12; return t; };
-  // Two steps: colour and height, then roughness and cavity (one after the other, because on Windows a shader with two outputs is compiled a second time at its first draw, while everybody waits), then normals from the height.
-  const A = make(), B = make(), T = [0, 1].map(() => new THREE.WebGLRenderTarget(SIZE, SIZE, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, colorSpace: THREE.NoColorSpace }));
-  const P = SURF_SIZE.map((_, LAYER) => new Pass(NOISE + LAYERS + /* glsl */`in vec2 vUv; out vec4 o; uniform int uPart; void main() { vec3 c; float r, a, h = surface(vUv, c, r, a); o = uPart == 0 ? vec4(sqrt(sat(c)), h) : vec4(r, a, 0, 1); }`, { uPart: { value: 0 } }, { name: 'surfaces', defines: { LAYER } }));
-  const f = new Pass(/* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D t0, t1; uniform float uM, uOut; float H(ivec2 d) { return texelFetch(t0, (ivec2(gl_FragCoord.xy) + d + ${SIZE}) % ${SIZE}, 0).a; } void main() { vec4 c = texelFetch(t0, ivec2(gl_FragCoord.xy), 0), q = texelFetch(t1, ivec2(gl_FragCoord.xy), 0); float k = ${SIZE}.0 / (2.0 * uM); vec3 n = normalize(vec3(-(H(ivec2(1, 0)) - H(ivec2(-1, 0))) * k, -(H(ivec2(0, 1)) - H(ivec2(0, -1))) * k, 1.0)); o = uOut < 0.5 ? vec4(c.rgb, sat(c.a * 60.0 + 0.2)) : vec4(n.xy * 0.5 + 0.5, q.xy); }`, { t0: { value: T[0].texture }, t1: { value: T[1].texture }, uM: { value: 1 }, uOut: { value: 0 } }, { name: 'surfaces-n' });
-  (engine.baking ??= []).push(compiled(r, ...P, f).then(() => { for (let i = 0; i < N; i++) { T.forEach((t, k) => { P[i].uniforms.uPart.value = k; P[i].render(r, t); }); f.uniforms.uM.value = SURF_SIZE[i]; for (const [t, k] of [[A, 0], [B, 1]]) { f.uniforms.uOut.value = k; t.texture.generateMipmaps = i === N - 1; f.render(r, t, i); } } r.setRenderTarget(null); for (const q of [...P, f]) { q.material.dispose(); Pass.all.delete(q); } T.forEach(t => t.dispose()); })); // blank until then
+  // One temporary image for both steps. Height must remain a float for the
+  // normal calculation. Store it and cavity unchanged in the last two words.
+  const A = make(), B = make(), T = new THREE.WebGLRenderTarget(SIZE, SIZE, { type: THREE.UnsignedIntType, format: THREE.RGBAIntegerFormat, internalFormat: 'RGBA32UI', minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, colorSpace: THREE.NoColorSpace });
+  // Colour and roughness end up as bytes. Keep the first 15 fractional
+  // bits and one bit for values just above a rounding boundary. This keeps
+  // both fixed-point and round-to-nearest conversions on the same side.
+  const P = SURF_SIZE.map((_, LAYER) => new Pass(NOISE + LAYERS + /* glsl */`
+    in vec2 vUv; out highp uvec4 o;
+    void main() {
+      vec3 c; float r, a, h = surface(vUv, c, r, a);
+      vec4 v = vec4(sqrt(sat(c)), sat(r)), lo = min(floor(v * 32768.0), 32767.0);
+      vec4 up = roundEven(v * 255.0) - roundEven(lo * (255.0 / 32768.0));
+      uvec4 p = uvec4(2.0 * lo + up);
+      o = uvec4(p.xy | (p.zw << 16u), floatBitsToUint(a), floatBitsToUint(h));
+    }`, {}, { name: 'surfaces', defines: { LAYER } }));
+  const f = new Pass(/* glsl */`
+    in vec2 vUv; out vec4 o; uniform highp usampler2D t0; uniform float uM, uOut;
+    float H(ivec2 d) { return uintBitsToFloat(texelFetch(t0, (ivec2(gl_FragCoord.xy) + d + ${SIZE}) % ${SIZE}, 0).a); }
+    void main() {
+      uvec4 c = texelFetch(t0, ivec2(gl_FragCoord.xy), 0), p = uvec4(c.xy & 65535u, c.xy >> 16u);
+      vec4 lo = vec4(p >> 1u) / 32768.0;
+      // The last float before the next interval is still in the same interval.
+      vec4 hi = uintBitsToFloat(floatBitsToUint(lo + 1.0 / 32768.0) - 1u);
+      vec4 v = mix(lo, hi, vec4(p & 1u));
+      float k = ${SIZE}.0 / (2.0 * uM);
+      vec3 n = normalize(vec3(-(H(ivec2(1, 0)) - H(ivec2(-1, 0))) * k, -(H(ivec2(0, 1)) - H(ivec2(0, -1))) * k, 1.0));
+      o = uOut < 0.5 ? vec4(v.xyz, sat(uintBitsToFloat(c.a) * 60.0 + 0.2)) : vec4(n.xy * 0.5 + 0.5, v.w, uintBitsToFloat(c.z));
+    }`, { t0: { value: T.texture }, uM: { value: 1 }, uOut: { value: 0 } }, { name: 'surfaces-n' });
+  (engine.baking ??= []).push(compiled(r, ...P, f).then(() => {
+    for (let i = 0; i < N; i++) {
+      P[i].render(r, T); f.uniforms.uM.value = SURF_SIZE[i];
+      for (const [t, k] of [[A, 0], [B, 1]]) { f.uniforms.uOut.value = k; t.texture.generateMipmaps = i === N - 1; f.render(r, t, i); }
+    }
+    r.setRenderTarget(null); for (const q of [...P, f]) { q.material.dispose(); Pass.all.delete(q); } T.dispose();
+  }));
   return cache = { tSurfA: { value: A.texture }, tSurfN: { value: B.texture } };
 }
 // Derivatives are passed in, never taken here: the Windows shader compiler evaluates every branch that contains one.
