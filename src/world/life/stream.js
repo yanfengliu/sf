@@ -53,7 +53,7 @@ export class Stream {
   deck(x, z) { let low = 60, y = NaN; for (const { net: n, x: x0, z: z0 } of this.nets.values()) if (n.ramps) for (const a of n.ramps.keys()) { const d = hyp(n.aat[a * 2] - x + x0, n.aat[a * 2 + 1] - z + z0); if (d < low) { low = d; y = n.stands(a, x - x0, z - z0); } } return y; }
   addNet(name, items) { const n = new Net(items); this.nets.set(name, { name, net: n, x: n.mid[0], z: n.mid[1], lights: new Map(), near: new Map() }); }
   addFolk(items) { this.folk = new Folk(items); } // before the first hour of a day
-  addHour(name, hour, items) { const f = open(items, this.folk); f.key = name + '/' + hour; f.name = name; this.files.set(f.key, f); if (this.live) this.catchUp(f); }
+  addHour(name, hour, items) { const f = open(items, this.folk); f.key = name + '/' + hour; f.name = name; this.files.set(f.key, f); if (this.live) this.catchUp(f, true); }
   drop(name, hour) { if (hour === undefined) { for (const [k, f] of [...this.files]) if (f.name === name) { this.files.delete(k); /* who was out there is out again when it comes back */ for (const walk of [true, false]) for (let i = 0, n = walk ? f.W.wt.length : f.S.st.length; i < n; i++) this.begun.delete(this.key({ f, i, walk })); } this.late = this.late.filter(it => it.f.name !== name); this.nets.delete(name); for (const g of [...this.parties]) if (g.sheet.name === name) this.end(g, this.T); for (const [k, l] of this.busyAt) { const m = l.filter(q => q[4]?.sheet.name !== name); if (m.length) this.busyAt.set(k, m); else this.busyAt.delete(k); } for (const k of [...this.sat.keys()]) if (k.startsWith(name + ':')) this.sat.delete(k); } else this.files.delete(name + '/' + hour); }
   // The drawn traffic lights: at (x, z), d (direction of the busier street), length of a round and of both slots, seconds walkers go ahead, when the round begins. off: clock of the page minus T.
   setLights(L, off = 0) { this.lit = L; this.off = off; const g = this.lightGrid = new Map(); for (let i = 0; i < L.round.length; i++) { const k = Math.floor(L.at[i * 2] / 40) * 4096 + Math.floor(L.at[i * 2 + 1] / 40), l = g.get(k); if (l) l.push(i); else g.set(k, [i]); } for (const s of this.nets.values()) s.lights.clear(); }
@@ -80,7 +80,7 @@ export class Stream {
     if (x !== undefined && to > T) { const come = new Map(), left = this.left, P = []; this.left = null; for (let t = T; t < to - 0.01; t += 0.5) { const o = this.step(t, x, z); for (const q of o.go) if (come.delete(q[0])) { let m = 0; for (const r of P) if (r[0] !== q[0]) P[m++] = r; P.length = m; } for (const q of o.come) come.set(q[0], q); for (let i = 0; i < o.n; i++) if (o.pieces[i * PIECE + 9] + this.zero > to) P.push(o.pieces.slice(i * PIECE, i * PIECE + PIECE)); } this.T = to; this.left = left; this.early = { come: [...come.values()].map(q => [q[0], q[1], q[2], q[3], Math.max(q[4], to)]), P: P.filter(q => come.has(q[0])) }; }
   }
   // A file has come while the clock runs: whoever is out now is there at once.
-  catchUp(f) { const T = this.T; for (const walk of [true, false]) { const A = walk ? f.W.wt : f.S.st; for (let i = 0; i < A.length && A[i] <= T; i++) { const it = { f, i, walk }; if (this.begun.has(this.key(it))) continue; if (walk ? A[i] < T - 7200 : A[i] + f.S.sd[i] <= T) continue; if (walk && f.W.wn[i] === 255 && A[i] < T - 200) { const over = this.glance(it); if (over <= T) { this.begun.set(this.key(it), over); continue; } } if (this.t1(it) <= T) { if (walk) this.begun.set(this.key(it), this.t1(it)); continue; } this.begin(it, A[i], null); } if (walk) f.wi = 0; else f.si = 0; } }
+  catchUp(f, joining = false) { const T = this.T; for (const walk of [true, false]) { const A = walk ? f.W.wt : f.S.st; for (let i = 0; i < A.length && A[i] <= T; i++) { const it = { f, i, walk, joining }; if (this.begun.has(this.key(it))) continue; if (walk ? A[i] < T - 7200 : A[i] + f.S.sd[i] <= T) continue; if (walk && f.W.wn[i] === 255 && A[i] < T - 200) { const over = this.glance(it); if (over <= T) { this.begun.set(this.key(it), over); continue; } } if (this.t1(it) <= T) { if (walk) this.begun.set(this.key(it), this.t1(it)); continue; } this.begin(it, A[i], null); } if (walk) f.wi = 0; else f.si = 0; } }
   step(T, x, z, zoom = 1) {
     this.T = T; this.x = x; this.z = z; const out = this.out = { come: [], go: [], n: 0, pieces: this.buffer ??= new Float32Array(PIECE * 4096) }, ahead = T + LEAD; if (!this.live) return out; const left = this.left; this.left = null; if (this.early) { const { come, P } = this.early; this.early = null; out.come.push(...come); for (const q of P) this.push(q[0], q[1], q[2], q[3], q[4], q[5] + this.zero, q[6], q[7], q[8], q[9] + this.zero, q[10], q[11]); }
     while (this.leaving.length && this.leaving[0][1] < T - 1.5) this.free.push(this.leaving.shift()[0]); this.rides?.step(T, x, z, zoom); this.cabs?.step(T, x, z, zoom);
@@ -119,6 +119,7 @@ export class Stream {
     for (const p of g.who) {
       if (p.party !== g) continue; if (p.slot >= 0 && p.x === p.x && hyp(p.x - this.x, p.z - this.z) > this.R + 90) { this.out.go.push([p.slot, T]); this.leaving.push([p.slot, T]); p.slot = -1; p.sent = -1; p.x = NaN; continue; } let t = Math.max(p.sent, T, g.t0); if (t >= ahead) continue; let X = this.mine(g, p, t); if (X?.hid) { this.inside(p, X, t); t = X.until; if (t >= ahead) continue; X = this.mine(g, p, t); if (X?.hid) continue; } if (!X) { this.next(g, p, g.it.walk && p.k === 0 && p.sent > 0 ? Math.max(T, p.sent) /* there, whatever was reckoned with */ : Math.max(T, g.until, p.sent)); continue; }
       const d = hyp(X.x - this.x, X.z - this.z); if (p.slot >= 0 && p.sent > 0 && t > p.sent + 0.03 && p.x === p.x) { this.push(p.slot, M.idle, p.x, p.z, p.y ?? NaN, p.sent, p.x, p.z, p.y ?? NaN, t, p.dir ?? 0); p.sent = t; } if (p.slot < 0) { if (d > this.R || X.soon) { p.sent = d <= this.R && p.x === p.x ? X.until : -1; continue; } if (p.x === p.x && Math.abs(p.sent - t) > 0.05) p.x = NaN; /* where they went in long ago is not where they are */ p.slot = this.free.pop() ?? this.top++; this.out.come.push([p.slot, p.id, p.body, p.tall, Math.max(t, T)]); } else if (d > this.R + 80) { this.out.go.push([p.slot, T]); this.leaving.push([p.slot, T]); p.slot = -1; p.sent = -1; continue; }
+      if (g.it.joining && p.sent < 0 && p.x !== p.x && X.move === M.walk) X = this.joinWalk(g, p, X, g.segs[p.q], t) ?? X;
       let guard = 0, q = X; while (t < ahead && q && guard++ < 40) { const seg = g.segs[p.q]; if (!q.belt && q.move === M.walk && !seg.stand && p.slot >= 0 && p.x === p.x && Math.abs(p.sent - t) < 0.05) this.dodge(g, p, q, seg); else if (!q.belt && !seg.stand && p.slot >= 0 && p.x === p.x) { const far = hyp(q.x - p.x, q.z - p.z); if (far < 0.3) { q.x = q.x1 = p.x; q.z = q.z1 = p.z; } else if (far < 25) { const dt = q.until - t; if (dt < far / 1.9) { const m = far / 1.5 - dt; this.later(g, seg, m, seg.rank[p.k]); q.until += m; } q.x1 = q.x; q.z1 = q.z; q.x = p.x; q.z = p.z; q.move = M.walk; q.dir = Math.atan2(q.x1 - q.x, q.z1 - q.z); q.until = Math.min(q.until, t + far / 1.1); } } else if (seg.stand && !seg.at[p.k]?.play && q.move !== M.walk && p.slot >= 0 && p.x === p.x) { /* held up on the way: they still have to walk to where they stand or sit now */ const far = hyp(q.x - p.x, q.z - p.z); if (far > 0.25 && far < 25) { q.x1 = q.x; q.z1 = q.z; q.y1 = q.y; q.x = p.x; q.z = p.z; q.y = p.y ?? NaN; q.on = 0; q.move = M.walk; q.dir = Math.atan2(q.x1 - q.x, q.z1 - q.z); q.until = t + far / 1.1; } } const e = q.until, s = e - t; if (q.move === M.walk) this.goes(q.x, q.z, t, q.x1, q.z1, e, g, p); if (s > 0.02) { this.push(p.slot, q.move, q.x, q.z, q.y, q.on >= PLAYS && q.from < t ? q.from /* in the middle of a turn on the swing, not at its beginning */ : t, q.x1, q.z1, q.y1, e, q.dir, q.on); const l = p.trail ??= []; while (l.length && l[0][5] < T - 0.3) l.shift(); l.push([q.x, q.z, t, q.x1, q.z1, e]); } p.x = q.x1; p.z = q.z1; p.y = q.y1; p.dir = q.dir; t = e; p.sent = t; if (t < ahead) { q = this.mine(g, p, t); if (!q) { this.next(g, p, t); break; } if (q.hid) { this.inside(p, q, t); break; } } }
     }
   }
@@ -166,6 +167,43 @@ export class Stream {
     s.W = []; const n = s.n, ends = s.D[n - 1]; for (let k = 0; k < count; k++) { const r = s.rank[k]; if (!r) { s.W[k] = s.T; continue; } const w = s.W[k] = new Float64Array(n), own = s.first?.[k]; for (let i = 0; i < n; i++) {
       const row = Math.floor(r / (s.wait[i] && s.Q?.[i] || s.C[i])), want = s.T[i] + (n > 2 && (i || !own) ? row * (s.wait[i] ? 0.45 : 0.72) : 0) + (s.inA ? r * 0.85 * Math.max(0, 1 - s.D[i] / 12) : 0) + (s.inB ? r * 0.7 * Math.max(0, 1 - (ends - s.D[i]) / 10) : 0); if (!i) { w[0] = want; continue; }
       this.place(s, k, i - 1, OA); this.place(s, k, i, OB); const d = hyp(OB[0] - OA[0], OB[1] - OA[1]), dt = s.T[i] - s.T[i - 1], v = dt > 0.05 ? Math.min(2.4, Math.max(1.3, 1.3 * hyp(s.X[i] - s.X[i - 1], s.Z[i] - s.Z[i - 1]) / dt)) : 1.6; w[i] = Math.max(want, w[i - 1] + d / v); } }
+  }
+  // An hour that arrives after a jump misses the walking warm-up. When
+  // two parties enter side by side on the same path, let the second party
+  // follow just behind on its own line, without changing its speed.
+  joinWalk(g, p, q, s, t) {
+    if (!g.it.walk || p.k || !Number.isFinite(q.y + q.y1) || q.belt || s.stand || s.approach || s.sig || t < g.t0 + 1 || q.until - t < 0.15 || g.who.some(a => a.party !== g || a.sent >= 0 || g.segs[a.q] !== s)) return;
+    const i = s.i[0], dx = q.x1 - q.x, dz = q.z1 - q.z, l = hyp(dx, dz);
+    if (!i || i + 2 >= s.n || l < 0.15 || Math.abs(q.y1 - q.y) > 0.08 * l || s.H[i] < 0.38 || s.wait[i] || s.hold?.[i] || s.W.length < g.who.length) return;
+    const near = this.around(q.x, q.z, q.x, q.z, t, t + 0.02, g, p);
+    const point = (o, j) => o[j] + (o[j + 3] - o[j]) * ((t - o[2]) / (o[5] - o[2] || 1));
+    if (!near.some(o => o[7] && o[2] <= t && Math.abs(q.y - o[7].y) < 1.6
+      && hyp(q.x - point(o, 0), q.z - point(o, 1)) < 0.45
+      && dx * (o[3] - o[0]) + dz * (o[4] - o[1]) > 0.8 * l * hyp(o[3] - o[0], o[4] - o[1]))) return;
+    const earlier = (k, late) => {
+      const u = t - late, W = s.W[k];
+      if (!W) return false;
+      let j = 1;
+      while (j < s.n - 1 && W[j + 1] <= u + 0.005) j++;
+      if (j + 2 >= s.n || W[j] > u || W[j + 1] - W[j] < 0.05) return false;
+      for (let r = j; r < s.n; r++) {
+        if (s.wait[r] || s.hold?.[r] || s.H[r] < 0.38 || !Number.isFinite(s.Y[r])) return false;
+        if (W[r] > t + 0.005) break;
+      }
+      const a = this.place(s, k, j, OA), b = this.place(s, k, j + 1, OB);
+      const f = (u - W[j]) / (W[j + 1] - W[j] || 1), x = a[0] + f * (b[0] - a[0]), z = a[1] + f * (b[1] - a[1]);
+      const span = hyp(b[0] - a[0], b[1] - a[1]);
+      if (hyp(x - q.x, z - q.z) > 2.5 || span < 0.12 || Math.abs(s.Y[j + 1] - s.Y[j]) > span * 0.08) return false;
+      if (this.around(x, z, x, z, t, t + 0.02, g, p).some(o => o[2] <= t && hyp(x - point(o, 0), z - point(o, 1)) < 0.6)) return false;
+      return j;
+    };
+    for (const late of [0.4, 0.55, 0.7, 0.85]) {
+      const at = g.who.map(a => earlier(a.k, late));
+      if (at.some(j => !j)) continue;
+      for (let k = 0; k < at.length; k++) s.i[k] = at[k];
+      this.later(g, s, late, 0);
+      return this.mine(g, p, t);
+    }
   }
   // Around others: a step aside from those who come or stand in the way, and back again. p.d: metres to the right of the lane of their own.
   dodge(g, p, q, s) {
