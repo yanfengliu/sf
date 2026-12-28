@@ -28,11 +28,17 @@ const level = (e, key, y) => {
 export const areas = [...WIDE.areas, ...ALL.flatMap(e => {
   const V = place(e), y = (u, v) => [...V(u, v), +street(e, u, v).toFixed(3)], fall = (u, v) => [...V(u, v), +(street(e, 0, v) - 0.24 - Math.min(SLOPE, 5.35 / (e.end - WALL)) * u).toFixed(3)]; // long flights have a landing, so the ground may fall less
   const key = `${e.station} ${e.name}`, w = e.half - WALL, L = e.end - WALL, a = e.end - (round(e) ? e.half : WALL) - 0.06, b = e.end + 2.6, o = e.half + 0.04;
+  // At B2 the coarse survey takes the bottom of the stair for the sidewalk
+  // under the canopy. The 2023 returns give 3.56 to 3.60 m to the right of
+  // the parapet. Keep this side of the slab level right across to the shop
+  // wall (v = 5.3 m). Only blend back into the street past the stairwell.
+  const b2 = key === 'embarcadero B2', apron = b2 && box(2, 1.85, 15, 5.55);
   return [
     ...(CONCRETE.has(key) ? [] : [{ name: key + ', brick round about', only: 'raised', ring: brickRing(e, key, -6.5, o + 3.5, b + 2.5), pave: brick }]),
     ...level(e, key, y), ...strip(e, key, y, CONCRETE.has(key) ? plain : brick),
     { name: key + ', landing', ring: lay(e, box(-e.front - 0.05, -w, 0.03, w)), pave: { ...(DARK.has(e.station) ? flag : plate), turn: (90 + e.turn) % 180 } },
-    { name: key + ', sidewalk over the passage', ring: lay(e, box(a, -o, b, o)), y: [y(a, -o), y(a, o), y(b, o), y(b, -o)], hang: 0.3, melt: { line: lay(e, [[a, -o], [b, -o], [b, o], [a, o]]), wide: 1 }, pave: CONCRETE.has(key) ? plain : brick, edge: dark },
+    { name: key + ', sidewalk over the passage', ring: lay(e, box(a, -o, b, o)), y: [y(a, -o), y(a, o), y(b, o), y(b, -o)], hang: 0.3, clip: b2, melt: b2 ? undefined : { line: lay(e, [[a, -o], [b, -o], [b, o], [a, o]]), wide: 1 }, pave: CONCRETE.has(key) ? plain : brick, edge: dark },
+    ...(b2 ? [{ name: key + ', sidewalk beside the stair', clip: true, ring: lay(e, apron), y: apron.map(([u, v]) => y(u, v)), melt: { line: lay(e, apron.slice(1, 3)), wide: 1.5 }, pave: brick, edge: dark }] : []),
     { name: key + ', flight', clip: true, ring: lay(e, outline(e, WALL, 0)), y: [fall(0, -w), fall(0, w), fall(L, w), fall(L, -w)], pave: dark, edge: dark },
   ];
 })];
