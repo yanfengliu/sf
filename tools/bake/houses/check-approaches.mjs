@@ -20,8 +20,9 @@ import { doorsOf } from '../../../src/world/buildings/doors.js';
 import { RISER, TREAD } from '../../../src/world/buildings/fronts.js';
 import { place } from '../../../src/world/interiors/stock.js';
 import { layout } from '../../../src/world/interiors/inside.js';
-import { rooms, unseen, misfit } from '../../../src/world/interiors/cell.js';
-import { ways, Ways } from '../../../src/world/interiors/ways.js';
+import { spotOf } from '../../../src/world/interiors/sights.js';
+import { rooms, unseen, misfit, place as worldAt } from '../../../src/world/interiors/cell.js';
+import { BODY, ways, Ways } from '../../../src/world/interiors/ways.js';
 import { porches } from '../../../src/world/interiors/porch.js';
 import { Walker } from '../../../src/world/interiors/enter.js';
 import { boxOf, sheetAt } from '../../../src/world/sheets.js';
@@ -43,18 +44,16 @@ for await (const { table, south } of houseSections()) {
     const id = i + table.from, r = recordOf(table, id, surface), tenants = (south ? shops.south : shops.city).get(id);
     if (tenants) r.shops = tenants;
     const list = openings(r), leaves = doorsOf(r, list);
-    assert.equal(leaves.length, 1);
-    const [d] = leaves, x = (d.a[0] + d.b[0]) / 2, z = (d.a[1] + d.b[1]) / 2, y = d.y0;
-    const sheet = sheetAt(x, z), rows = sites.get(sheet) ?? [];
-    sites.set(sheet, rows);
+    const entries = spec.alley ? leaves.filter(d => d.kind !== 'shop') : leaves;
+    assert.equal(entries.length, spec.twin ? 2 : 1);
     // Before the adjustment, the same seed drew this many openings in
     // this order. Only the shifted door and the light above it may move.
     const base = { ...r, o2: { ...r.o2, approach: undefined } }, old = openings(base);
     assert.equal(old.length, list.length);
-    assert.equal(d.no, doorsOf(base, old)[0].no);
+    assert.deepEqual(leaves.map(d => d.no), doorsOf(base, old).map(d => d.no));
     for (const [j, w] of old.entries()) {
       assert.equal(w.kind, list[j].kind);
-      if (!(spec.side && (j === d.no || w.over))) {
+      if (!(spec.side && (j === entries[0].no || w.over))) {
         for (const key of ['a', 'b', 'n', 'y0', 'y1']) assert.deepEqual(list[j][key], w[key]);
       }
     }
@@ -63,16 +62,81 @@ for await (const { table, south } of houseSections()) {
       const [{ list }] = await read('interiors/' + sheetAt(...at));
       facts = new Map(list.map(([x, z, record]) => [place(x, z), record])).get(place(...at));
     }
-    const L = layout(r, list, facts), W = new Ways(ways(L)), gate = W.gates[0];
-    assert(!misfit(unseen(L, list)) && rooms(L).length && gate);
-    assert.equal(L.P.doors[gate.door].swing?.i, d.no, 'Interior must use the visible leaf');
-    const homes = new Set(L.P.homes.map(h => h.id));
-    for (const h of layout(base, old, facts).P.homes) assert(homes.has(h.id), 'Missing unit ' + h.id);
+    const L = layout(r, list, facts), W = new Ways(ways(L));
+    assert(!misfit(unseen(L, list)) && rooms(L).length);
+    const match = d => W.gates.find(g => L.P.doors[g.door].swing?.i === d.no);
+    assert(leaves.every(match), 'Interior must use every visible leaf');
+    if (spec.twin) assert.equal(L.P.homes.length, L.P.F.units);
+    if (spec.wingStair) assert(L.P.stairs.some(s => s.from === 1 && s.to === 2));
+    const homes = new Set(L.P.homes.map(h => h.id + '/' + h.kind));
+    for (const h of layout(base, old, facts).P.homes) assert(homes.has(h.id + '/' + h.kind), 'Missing unit ' + h.id);
     W.porch = porches(r, W.gates, W.frame, r.y);
-    rows.push({ r, W, d, x, z, y, depth: doorReach(r, list[d.no]), spec });
+    if (spec.twin || spec.wingStair) checkVisits(L, W);
+    for (const d of entries) {
+      const x = (d.a[0] + d.b[0]) / 2, z = (d.a[1] + d.b[1]) / 2, y = d.y0;
+      const sheet = sheetAt(x, z), rows = sites.get(sheet) ?? [];
+      sites.set(sheet, rows);
+      for (const side of spec.alley ? [-1, 1] : [0]) {
+        rows.push({ r, W, gate: match(d), d, x, z, y, depth: doorReach(r, list[d.no]), spec, side });
+      }
+    }
   }
 }
-assert.equal(hits.size, 18);
+assert.equal(hits.size, 20);
+
+// Replay the generated routes for every home and workplace in the
+// two buildings where fixing a threshold changed the room layout.
+function checkVisits(L, W) {
+  const { P } = L;
+  let steps = 0, highest = 0, lowest = Infinity, back = 0;
+  for (const home of P.homes) {
+    const spot = spotOf(L, home.id, worldAt, W);
+    assert(spot && P.zones[spot.room].home === home.id, 'Missing visit ' + home.id);
+    const z = P.zones[spot.room];
+    const path = W.wayIn(...W.toPlan(...spot.at), z.y, z.home, id => P.zones[id].home);
+    assert(path, 'No connected entrance for ' + home.id);
+    // The guide uses the best radius for each route and can
+    // turn the visitor sideways at the final point.
+    const walker = { h: { ways: W }, room: path.gate.room };
+    let [x, v, y] = path.way[0];
+    const walked = [[x, v, y]];
+    for (let k = 1; k < path.way.length; k++) {
+      const trail = Walker.prototype.rail.call(walker, { s: path }, k, x, v, y);
+      assert(trail?.length, 'Obstructed route ' + home.id);
+      for (const [u, w, top, room, over] of trail) {
+        const owner = P.zones[room]?.home;
+        assert(!(owner >= 0 && owner !== home.id), 'Shortcut through another home');
+        highest = Math.max(highest, Math.abs(top - y));
+        lowest = Math.min(lowest, over - top);
+        walker.room = room;
+        x = u; v = w; y = top;
+        walked.push([x, v, y]);
+        steps++;
+      }
+    }
+    const end = W.toWorld(x, v);
+    assert(Math.hypot(end[0] - spot.at[0], end[1] - spot.at[1]) < 0.06);
+    // Retrace each stride to the same door using ordinary walking.
+    for (let j = walked.length - 2; j >= 0; j--) {
+      const [a, b, h] = walked[j], trail = [];
+      const q = W.walk(x, v, y, a, b, BODY, trail);
+      // A turn may slide along a jamb by less than half a shoulder.
+      // The final stride must return to the door itself.
+      assert(Math.hypot(q.x - a, q.z - b) < (j ? BODY / 2 : 0.04) && Math.abs(q.y - h) < 0.21, 'Blocked return ' + home.id);
+      for (const [, , top, room, over] of trail) {
+        const owner = P.zones[room]?.home;
+        assert(!(owner >= 0 && owner !== home.id), 'Shortcut out through another home');
+        highest = Math.max(highest, Math.abs(top - y));
+        lowest = Math.min(lowest, over - top);
+        y = top;
+        back++;
+      }
+      x = q.x; v = q.z; y = q.y;
+    }
+  }
+  console.log(P.homes.length, 'visits,', rooms(L).length, 'rooms,', steps, 'in,', back, 'out, rise', highest.toFixed(3), 'm, headroom', lowest.toFixed(3), 'm');
+  assert(highest <= 0.21 && lowest >= 2);
+}
 
 // Project the near triangles into the plane of the road. On a return
 // flight the slab above the visitor is the ceiling, not the next tread.
@@ -83,8 +147,9 @@ function probe({ pos: P, nor: N, idx: I }, { x, y, z, d: { n: [u, v] } }) {
   };
   const tris = [];
   for (let k = 0; k < I.length; k += 3) {
+    if (N[I[k] * 4 + 3] < 0) continue; // the leaf and its gate swing clear
     const [a, b, c] = axis(I[k]), [p, q, h] = axis(I[k + 1]), [j, l, H] = axis(I[k + 2]);
-    if (Math.min(a, p, j) > 7 || Math.max(a, p, j) < 0 || Math.min(b, q, l) > 2 || Math.max(b, q, l) < -2) continue;
+    if (Math.min(a, p, j) > 7 || Math.max(a, p, j) < 0 || Math.min(b, q, l) > 3 || Math.max(b, q, l) < -3) continue;
     const m = p - a, n = q - b, f = j - a, g = l - b, area = m * g - f * n;
     if (Math.abs(area) > 1e-8) tris.push({ a, b, c, m, n, f, g, area, h, H, normal: N[I[k] * 4 + 1] });
   }
@@ -103,11 +168,11 @@ function probe({ pos: P, nor: N, idx: I }, { x, y, z, d: { n: [u, v] } }) {
 
 // Metres out from the leaf, then to its right. Each neighbouring
 // track follows the same turns, including the one under the upper slab.
-function track({ spec: p, depth: d }, offset, back) {
+function track({ spec: p, depth: d, side }, offset, back) {
   const x = p.turn * (p.corner ? 0.95 : 1.05);
   const a = d + (p.corner ? 0.39 : 0.454), b = d + (p.corner ? 2.47 : 2.663);
   const end = p.bridge ?? (p.landing ?? 1.15) + Math.ceil((p.flight ?? p.drop) / RISER - 0.01) * (p.tread ?? TREAD);
-  const path = p.turn ? [[0.08, 0], [a, 0], [a, x], [b, x], [b, 0], [a, 0], [a, -x], [d + 3.506, -x]] : [[0.08, 0], [d + end + 0.35, 0]];
+  const path = side ? [[0.08, 0], [d + 0.51, 0], [d + 0.51, side * 2.84]] : p.turn ? [[0.08, 0], [a, 0], [a, x], [b, x], [b, 0], [a, 0], [a, -x], [d + 3.506, -x]] : [[0.08, 0], [d + end + 0.35, 0]];
   const points = path.map(([s, t], j) => {
     const [l, near] = path[j - 1] ?? path[j], [r, far] = path[j + 1] ?? path[j];
     return [s - offset * Math.sign(far - near), t + offset * Math.sign(r - l)];
@@ -127,7 +192,7 @@ function test(site, ground) {
   walker.street(h);
   // Walk right through the gateway. In this short strip the interior
   // floor map, not the bare street, supplies the height of the sill.
-  const gate = W.gates[0], [a, b] = gate.at, [U, V] = gate.n;
+  const gate = site.gate, [a, b] = gate.at, [U, V] = gate.n;
   let here = { x: a - U * (gate.reach + 0.25), z: b - V * (gate.reach + 0.25), y: gate.y };
   for (const d of [0.45, -gate.reach - 0.25]) {
     const X = a + U * d, Z = b + V * d;
@@ -198,4 +263,4 @@ for (const [sheet, rows] of sites) {
   for (const row of rows) test(row, ground);
 }
 assert(insideFlights >= 2, 'Missing the two short halls before an indoor flight');
-console.log(hits.size, 'entrances,', runs, 'tracks, highest step', rise.toFixed(3), 'm, lowest ceiling', clearance.toFixed(3), 'm');
+console.log(hits.size, 'buildings,', runs, 'tracks, highest step', rise.toFixed(3), 'm, lowest ceiling', clearance.toFixed(3), 'm');

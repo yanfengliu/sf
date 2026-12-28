@@ -7,6 +7,15 @@ import { RISER, TREAD, landing, stairs } from './fronts.js';
 
 export function approach(K, F, h, p) {
   const c = (h.s0 + h.s1) / 2;
+  if (p.alley) return alley(K, F, c, h.floor);
+  if (p.twin) {
+    const a = h.s0 - 0.045, b = h.s1 + 0.045, y = h.floor, n = Math.ceil(p.flight / RISER - 0.01);
+    // The uphill edge meets the earth part way down. Leave full risers
+    // in the ground there, and a rail on the exposed downhill edge.
+    stairs(K, F, a, b, 0, p.tread * n, y - p.flight, y, { free: '' });
+    guard(K, F, [b - 0.035, 0, y], [b - 0.035, p.tread * n, y - p.flight]);
+    return;
+  }
   if (p.turn) return winding(K, F, c, h.floor, p);
   if (p.bridge) return bridge(K, F, c, h.floor, p);
   const y1 = h.floor, y0 = y1 - p.drop, d0 = p.landing, d1 = d0 + TREAD * Math.ceil(p.drop / RISER - 0.01);
@@ -28,6 +37,24 @@ export function approach(K, F, h, p) {
     bar(g, at(0, 1.015), at(1, 1.015), 0.022);
     const n = lod > 1 ? 1 : Math.ceil((d1 - d0) / 1.3);
     for (let i = 0; i <= n; i++) bar(g, at(i / n, 0.82), at(i / n, 1.015), 0.019);
+  }
+}
+
+// The passage is 1.2 m wide. Come and go at either end of a landing
+// along the back wall. The west end is 30 cm lower than the east end.
+function alley(K, F, c, y) {
+  const { g, sd, st } = K, width = 1.075, edge = width - 0.05, pitch = 0.55;
+  g.pen(MAT.STONE, st.stepCol, sd, 9);
+  F.box(c - pitch, c + pitch, y - 1.9, y, -0.01, width, 'FLRT');
+  guard(K, F, [c - pitch, edge, y], [c + pitch, edge, y]);
+  for (const [side, drop, n, tread] of [[-1, 1.34, 8, 0.24], [1, 1.10, 6, 0.27]]) {
+    g.pen(MAT.STONE, st.stepCol, sd, 9);
+    const at = i => c + side * (pitch + i * tread);
+    for (let i = 0; i < n; i++) {
+      const a = at(i), b = at(i + 1);
+      F.box(Math.min(a, b), Math.max(a, b), y - 1.9, y - drop * i / n, -0.01, width, 'FLRT');
+    }
+    guard(K, F, [at(0), edge, y], [at(n), edge, y - drop]);
   }
 }
 

@@ -84,7 +84,7 @@ function make(r, lod, room) {
       h.steps.y0 = h.steps.y1 - access.flight;
       h.steps.d1 = h.steps.d0 + (access.tread ?? TREAD) * Math.ceil(access.flight / RISER - 0.01);
     }
-    if (access?.turn) approach(K, F, h, access);
+    if (access?.turn || access?.twin) approach(K, F, h, access);
     else if (h.steps) { const q = h.steps, e = q.y1 - q.y0 > 0.7 ? 0.12 : 0; stairs(K, F, h.s0 - e, h.s1 + e, q.d0, q.d1, q.y0, q.y1, { solid: st.kind !== 'edwardian', free: e ? 'LR' : '' }); }
     if (!access?.turn && h.p > 0.3 && h.porch !== 'portico') landing(K, F, h, h.p, h.foot);
     // The tread is narrower than the landing. Bed their two edges
