@@ -62,3 +62,17 @@ For a close comparison, look east across the stair from the public arrival point
 - [North exit from Union Square Market Street station](https://commons.wikimedia.org/wiki/File:North_exit_from_Union_Square_Market_Street_station,_November_2022.jpg), 15 November 2022, CC BY-SA 4.0
 
 Run `node tools/landmark.mjs north-beach union-square union-square-station` and `node regions/soma/entrances/check-steps.mjs` for both viewing distances and the moving stair.
+
+## Powell and Union Square, Ellis Street
+
+[BART’s public station map](https://www.bart.gov/sites/default/files/documents/station/HSP_POWL-station.pdf) marks this corner entrance A3. The [Historic Preservation Commission staff report of 15 June 2016](https://commissions.sfplanning.org/hpcpackets/2015-014090PTA.pdf) describes a building of two tall storeys with a station vestibule beneath their south-east corner, recessed glazing and the proposed changes to the exterior. The proposed finishes are supporting evidence only. The 2023 USGS returns locate the rooflight and the outer roof. The walls inside, the bottom landing and the first turn below street level are estimates. The model ends at the lower landing. There is no connecting tunnel, platform or ride. Street trips retain the existing destinations and times.
+
+The axes in `ellis-plan.js` start at the mapped upper landing, turned 9.42° as at Union Square. The model puts the stair axis about 3.5 m north of that point to keep the existing corner doorway and the three entrances along Ellis open. The fifth doorway faces Stockton. The street slopes south to Ellis. Inside the entry two metres of paving meet a landing at 12.99 m. Twenty-two rises of 0.17 m reach the lower landing at 9.25 m.
+
+The rooflight at local (−8.197, −9.772) has a radius of 5.055 m. Its plane at 25.21 m slopes by 0.155 m per metre. The office retains its original location and entrances. The setting `keepLevels` holds the two tall floors at the measured spacing while the room plan leaves a recess for the station on the lower floor. The room layout is an estimate. Selecting the public entrance should offer a visit to the stair. Selecting the window above it or one of the commercial doors should offer a visit to the building.
+
+- [Ellis Street entrance to Powell and Union Square Market Street station](https://commons.wikimedia.org/wiki/File:Ellis_Street_entrance_to_Powell_and_Union_Square_Market_Street_station,_November_2022.jpg), 19 November 2022, CC BY-SA 4.0
+- [South fare lobby at Union Square Market Street station](https://commons.wikimedia.org/wiki/File:South_fare_lobby_at_Union_Square_Market_Street_station,_November_2022.jpg), 19 November 2022, CC BY-SA 4.0
+- [Powell St station exit at Stockton-Ellis intersection (December 2025)](https://commons.wikimedia.org/wiki/File:Powell_St_station_exit_at_Stockton-Ellis_intersection_%28December_2025%29.jpg), 2025-12-26, CC BY-SA 4.0
+
+Run `node tools/landmark.mjs north-beach ellis-station`, `node regions/soma/entrances/check-picks.mjs` and `node regions/soma/entrances/check-steps.mjs`. Walk out of the landing, down either side of the centre rail and back up the moving stair. Verify the corner door separately from the A3 entry and check that the upper window opens the office, even from across Stockton.
