@@ -260,18 +260,45 @@ export class Group extends Grouped {
     if (this.loop) this.onAfterRender = () => { delete this.gl.drawElements; };
   }
   hold(n) { // room for n list entries
-    const h = 1 + Math.ceil(n / WIDE); if (h <= (this.rows || 0)) return; this.rows = h; const P = this.P, V = this.V, room = (h - 1) * WIDE; this.P = new Uint16Array(room); this.V = new Uint32Array(room); if (P) { this.P.set(P); this.V.set(V); } this.list = new Uint32Array(WIDE * h); this.own.tList.value?.dispose(); this.own.tList.value = dataTexture(this.list, WIDE, h, THREE.RedIntegerFormat, THREE.UnsignedIntType, 'R32UI'); this.sum = -1;
+    const h = 1 + Math.ceil(n / WIDE); if (h <= (this.rows || 0)) return; this.rows = h; const P = this.P, V = this.V, room = (h - 1) * WIDE; this.P = new Uint16Array(room); this.V = new Uint32Array(room); if (P) { this.P.set(P); this.V.set(V); } this.list = new Uint32Array(WIDE * h); this.own.tList.value?.dispose(); this.own.tList.value = dataTexture(this.list, WIDE, h, THREE.RedIntegerFormat, THREE.UnsignedIntType, 'R32UI');
   }
   begin() { this.k = 0; this.per.fill(0); }
   put(part, copy, fade) { if (this.k >= this.P.length) this.hold(this.P.length * 2); this.P[this.k] = part; this.V[this.k++] = copy | (Math.round(fade * 2047) + 2047) << COPY_BITS; this.per[part]++; }
   run(part, a, b) { const n = b - a; while (this.k + n > this.P.length) this.hold(this.P.length * 2); const { P, V } = this, solid = 4094 << COPY_BITS; let k = this.k; for (let i = a; i < b; i++) { P[k] = part; V[k++] = i | solid; } this.k = k; this.per[part] += n; }
   // Copies that lie side by side in the data need no list: span() names the first and how many. The shader then uses drawn() + gl_InstanceID.
-  span(part, a, n) { const d = this._multiDrawCount; if (d && this.next === a && this.last === part) this.num[d - 1] += n; else { if (d >= this.num.length) this.more(); this._multiDrawStarts[d] = this.first[part] * this.bytes; this._multiDrawCounts[d] = this.len[part]; this.num[d] = n; this.list[d] = a | part << COPY_BITS; this._multiDrawCount = d + 1; } this.next = a + n; this.last = part; }
+  span(part, a, n) {
+    const d = this._multiDrawCount;
+    if (d && this.next === a && this.last === part) this.num[d - 1] += n;
+    else {
+      if (d >= this.num.length) this.more();
+      this._multiDrawStarts[d] = this.first[part] * this.bytes; this._multiDrawCounts[d] = this.len[part]; this.num[d] = n;
+      const v = a | part << COPY_BITS;
+      this.changed |= this.list[d] ^ v; this.list[d] = v; this._multiDrawCount = d + 1;
+    }
+    this.next = a + n; this.last = part;
+  }
   more() { const n = this.num.length * 2, big = a => { const b = new Int32Array(n); b.set(a); return b; }; this._multiDrawStarts = big(this._multiDrawStarts); this._multiDrawCounts = big(this._multiDrawCounts); this._multiDrawStarts.copies = this.num = big(this.num); if (n > this.list.length) { const old = this.list; this.hold(n); this.list.set(old); } } // a view over the whole city names thousands
-  spans(on) { if (on) { this._multiDrawCount = 0; this.next = -1; } else { this.visible = this._multiDrawCount > 0; if (this.visible) this.own.tList.value.needsUpdate = true; } }
+  spans(on) {
+    if (on) { this._multiDrawCount = 0; this.next = -1; this.changed = 0; }
+    else { this.visible = this._multiDrawCount > 0; if (this.visible && this.changed) this.own.tList.value.needsUpdate = true; }
+  }
+  // Compare the words the shader will read. Two different lists can have the
+  // same running sum. Once a bit differs it must stay marked until the upload.
   end() {
-    const { P, V, k, per, at, list, table } = this, S = this._multiDrawStarts, C = this._multiDrawCounts; let d = 0, o = 0, sum = k; for (let p = 0; p < this.parts; p++) { const n = per[p]; if (!n) continue; at[p] = o; S[d] = this.first[p] * this.bytes; C[d] = this.len[p]; this.num[d] = n; list[d++] = o | (table ? table[p] : p) << COPY_BITS; o += n; sum = Math.imul(sum, 31) + (p << 16 ^ n) | 0; }
-    for (let i = 0; i < k; i++) { const v = V[i], j = at[P[i]]++; list[WIDE + j] = v; sum = Math.imul(sum, 31) + v ^ j | 0; } this._multiDrawCount = d; this.visible = d > 0; if (d && sum !== this.sum) { this.sum = sum; this.own.tList.value.needsUpdate = true; } // an unchanged list is not sent again
+    const { P, V, k, per, at, list, table } = this, S = this._multiDrawStarts, C = this._multiDrawCounts;
+    let d = 0, o = 0, changed = 0;
+    for (let p = 0; p < this.parts; p++) {
+      const n = per[p]; if (!n) continue;
+      at[p] = o; S[d] = this.first[p] * this.bytes; C[d] = this.len[p]; this.num[d] = n;
+      const v = o | (table ? table[p] : p) << COPY_BITS;
+      changed |= list[d] ^ v; list[d++] = v; o += n;
+    }
+    for (let i = 0; i < k; i++) {
+      const v = V[i], j = WIDE + at[P[i]]++;
+      changed |= list[j] ^ v; list[j] = v;
+    }
+    this._multiDrawCount = d; this.visible = d > 0;
+    if (d && changed) this.own.tList.value.needsUpdate = true;
   }
 }
 // Matrices and tints of copies in a texture. Things that move store last frame's matrix as well.
