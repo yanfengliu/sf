@@ -2,7 +2,7 @@
 // ways(layout) is made by the helper that planned the house; the numbers are typed arrays that a message can hand over. Everything is in metres of the plan, heights above the foot of the house (record.y).
 import { box } from './shape.js';
 import { splitStair, stairs } from './solids.js';
-import { floorAt } from './stoop.js';
+import { between, floorAt } from './stoop.js';
 
 // Height of a map of steps (porch.js, squares of 0.1 m) at a place of the plan (metres), NaN where it has none.
 export const heightOf = (m, x, z) => { const i = Math.floor((x - m.x0) / 0.1), j = Math.floor((z - m.z0) / 0.1); return i < 0 || j < 0 || i >= m.w || j >= m.h ? NaN : m.y[j * m.w + i]; };
@@ -15,7 +15,18 @@ export function ways({ P, W, F }, names = null) { // names: gets one word for ev
   let what = ''; const wall = [], strip = [], edge = [], room = [], lid = [], doors = [], gates = [], steps = {}, r = P.r, S = P.S, m = v => v / 1000, side = (a, b, y0, y1) => { if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 1) wall.push(m(a[0]), m(a[1]), m(b[0]), m(b[1]), y0, y1), names?.push(what); }, seat = loops => { const e = edge.length / 4; for (const p of loops) p.forEach((a, i) => { const b = p[(i + 1) % p.length]; edge.push(m(a[0]), m(a[1]), m(b[0]), m(b[1])); }); return [e, edge.length / 4, ...box(loops).map(m)]; }, along = (s, u, d = 0) => [s.a[0] + s.t[0] * u + s.n[0] * d, s.a[1] + s.t[1] * u + s.n[1] * d];
   const wallOf = (z, s, u0, u1, low, top) => { if (!s.top) return side(along(s, u0), along(s, u1), low, top); for (const [a, b, h0, h1] of s.top) if (Math.min(b, u1) - Math.max(a, u0) > 1) side(along(s, Math.max(a, u0)), along(s, Math.min(b, u1)), low, Math.min(top, z.y + Math.max(h0, h1) / 1000)); }; // as high as the ceiling over it
   for (const z of P.zones) { const w = W.get(z.id); if (!w?.segs.length) continue; const kin = stairs(P, z), y = z.y, top = y + (kin.top ?? z.h), low = y + (kin.low ?? 0), stair = z.use === 'stair'; what = `${z.name}${z.id}`;
-    room.push(...seat(w.loops), y, z.h, z.id, kin.floor && !SHUT.test(z.use) ? 1 : 0); if (z.step) steps[z.id] = { y: z.y, step: z.step };
+    room.push(...seat(w.loops), y, z.h, z.id, kin.floor && !SHUT.test(z.use) ? 1 : 0); if (z.step) {
+      steps[z.id] = { y: z.y, step: z.step };
+      // The handrails along the open sides of the inset stair must
+      // constrain the guide as well as the visitor on foot.
+      if (r.o2?.approach?.wingStair && z.step.up > 0.45) {
+        const t = between(z, w.loops), q = z.step;
+        const base = Math.min(q.sill, z.y) - 0.05, top = Math.max(q.sill, z.y) + 0.85;
+        for (const [i, u] of [t.lo, t.hi].entries()) {
+          if (!t.shut[i]) side(t.put(u, 0), t.put(u, q.len), base, top);
+        }
+      }
+    }
     if (w.lid) for (const { loops, p } of w.lid.parts) lid.push(...seat(loops), p[0], p[1], y + p[2] / 1000);
     for (const s of w.segs) { const gap = s.doors.filter(d => !d.garage).map(d => [d.s0, d.s1]); for (const p of s.parts) if (p.to >= 0 && P.zones[p.to].use === 'stair') for (const [a, b, k] of splitStair(P, z, s, p)) if (k === 'open') gap.push([a, b]); if (stair) for (const [a, b] of kin.mouths(s)) gap.push([a, b]); // a rail is a wall to somebody on foot
       let u = 0; for (const [a, b] of gap.sort((p, q) => p[0] - q[0])) { if (a > u) wallOf(z, s, u, a, low, top); u = Math.max(u, b); } if (u < s.L) wallOf(z, s, u, s.L, low, top); }

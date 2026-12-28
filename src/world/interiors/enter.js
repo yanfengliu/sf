@@ -73,8 +73,9 @@ export class Walker {
     // Stop a direct walk on the level part of a short vestibule.
     // A home visit has its own measured route up the stairs.
     const into = s ? 1.5 : access?.hallDepth ?? 1.5;
-    const turned = !!access?.turn, landing = turned || !!access?.flight || !!access?.side?.wing;
-    const reach = d.reach ?? (turned && !access.corner ? 0.95 : landing ? 0.4 : 0);
+    const service = access?.alley && (s ? this.it.houses.get(s.i)?.ways?.gates.some(g => g.door === d.id && !g.shop) : d.kind !== 'shop');
+    const turned = !!access?.turn, landing = turned || !!access?.flight || !!access?.side?.wing || service;
+    const reach = d.reach ?? (service ? 0.3 : access?.twin ? access.hall : turned && !access.corner ? 0.95 : landing ? 0.4 : 0);
     const at = (access?.tread ? [0.17, 0.21] : landing ? [0.52, 0.65] : [2.8, 2.2, 1.7, 1.3]).map(k => k + reach).map(k => [d.x + d.n[0] * k, d.z + d.n[1] * k]).find(p => !S?.inside(...p)); if (!at) return false; this.going = null; this.led = false; if (c.mode === 'walk' && this.h) c.setMode('fly');
     c.flyTo({ at, y: (landing || access?.bridge ? d.y : Math.max(this.ground(...at), Math.min(d.y, this.ground(...at) + 0.9))) + EYE, look: [d.x, d.y + 1.45, d.z], fov: 60 }, () => { c.setMode('walk'); if (landing || access?.bridge) Object.assign(c, { foot: d.y, footV: 0, drop: null }); this.going = { d, t: 0, s, landing, into, k: 0, v: 0, least: 1e9, still: 0 }; }); return true;
   }

@@ -11,6 +11,7 @@ export function porches(r, gates, frame, base) {
   // Map it independently so the higher slab does not hide the way up.
   const below = access?.turn ? maps.map(m => ({ ...m, y: new Float32Array(m.w * m.h).fill(NaN), top: m.top - 1.2 })) : null;
   if (access) for (const gate of gates) {
+    if (access.alley && gate.shop) continue;
     gate.rise = null; // all treads are present
     if (access.flight) gate.range = far;
   }
