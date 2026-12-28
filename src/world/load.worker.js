@@ -50,7 +50,11 @@ const JOBS = {
   // The streets of one sheet of the map, grown from the facts about them, with what lies between the houses (yard.bin), and the ground's triangles in buckets for asking heights.
   async sheet([it], path, hand) { const box = boxOf(path.split('/')[1]), y = marsh(await fetched(path.replace('ground.bin', 'yard.bin')).then(l => plain(l[0]), () => null), box, await (lakes ??= fetched('ponds.bin').then(ponds, () => []))), D = plain(it), bare = slabs(D), { lay, say, ...out } = grow(D, box, hand, y); return { ...apart(out), say, ...yards(y, Object.assign(new Lay(lay.P, lay.I, lay.K, box), { N: lay.N }), box, out.softs, bare) }; },
   // The same for the detailed sheet, whose ground is there already: only its lots are drawn anew.
-  async lots([it], path) { const box = boxOf(path.split('/')[1]), y = { ...plain(it), W: it.W, H: it.H }, { lay, ...out } = lotsOf(await fetched('streets.bin'), y, box); return { ...apart(out), ...yards(y, lay, box) }; },
+  async lots([it], path, args) {
+    const items = args?.streets ? await unpack(args.streets) : await fetched('streets.bin');
+    const box = boxOf(path.split('/')[1]), y = { ...plain(it), W: it.W, H: it.H }, { lay, ...out } = lotsOf(items, y, box);
+    return { ...apart(out), ...yards(y, lay, box) };
+  },
   // Trees grown beforehand: the numbers and shoots of each, and all their wood in one buffer, three pieces to a tree (near, middle, far).
   grown(items) {
     const trees = [], wood = []; for (const it of items) { if (!it.id) { wood.push(it.data); continue; } const { data, ...t } = it; trees.push({ ...t, data: data.shoots.array.slice() }); } const start = new Uint32Array(wood.length), count = new Uint32Array(wood.length); let nv = 0, ni = 0; wood.forEach((d, i) => { start[i] = ni; ni += count[i] = d.index.array.length; nv += d.position.array.length / 3; });
@@ -74,7 +78,24 @@ const JOBS = {
 };
 void GROUND;
 const buffers = (o, out = new Set()) => { if (ArrayBuffer.isView(o)) out.add(o.buffer); else if (o instanceof ImageBitmap) out.add(o); else if (o && typeof o === 'object') for (const k in o) buffers(o[k], out); return out; };
-const fetched = async name => { const r = await fetch('/world/' + name); if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error(`${name} is missing: run its script in tools/bake`); return unpack(await r.arrayBuffer()); };
+const download = async name => { const r = await fetch('/world/' + name); if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error(`${name} is missing: run its script in tools/bake`); return r.arrayBuffer(); };
+const fetched = async name => unpack(await download(name));
 onmessage = async ({ data: { id, name, job, args } }) => {
-  try { if (!name) { const out = await (await import('./models.js')).MODELS[job](args); postMessage({ id, out }, [...buffers(out)]); return; } if (job !== 'picture') { const out = await JOBS[job](await fetched(name), name, args); postMessage({ id, out }, [...buffers(out)]); return; } const r = await fetch('/world/' + name); { const out = !r.ok || !/image/.test(r.headers.get('content-type') || '') ? null : await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', imageOrientation: 'flipY' }); postMessage({ id, out }, out ? [out] : []); } } catch (e) { postMessage({ id, error: String(e?.stack || e) }); }
+  try {
+    if (!name) {
+      const out = await (await import('./models.js')).MODELS[job](args);
+      postMessage({ id, out }, [...buffers(out)]);
+    } else if (job !== 'picture') {
+      // Keep only the compressed file for the later yard job. The street
+      // meshes and walking grids go straight to the page as before.
+      const streets = job === 'streets' && name === 'streets.bin' ? await download(name) : null;
+      const out = await JOBS[job](streets ? await unpack(streets) : await fetched(name), name, args), send = buffers(out);
+      if (streets) send.add(streets);
+      postMessage({ id, out, streets }, [...send]);
+    } else {
+      const r = await fetch('/world/' + name);
+      const out = !r.ok || !/image/.test(r.headers.get('content-type') || '') ? null : await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', imageOrientation: 'flipY' });
+      postMessage({ id, out }, out ? [out] : []);
+    }
+  } catch (e) { postMessage({ id, error: String(e?.stack || e) }); }
 };

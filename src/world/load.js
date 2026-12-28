@@ -4,10 +4,31 @@
 // Earlier requests come first, except those marked as urgent. early() asks for a file or a picture long before the part that wants it runs; that part's own load() or picture() then gets what is already on its way.
 const crew = [], wait = [], asked = new Map(); let next = 0; export const diary = []; // [what, asked, begun, done] in ms since the page was opened
 const most = Math.max(2, Math.min(10, (navigator.hardwareConcurrency || 4) - 2));
+// The first yard on Hyde Street needs the same street tiles. Pass the packed
+// file on once, or release it with the loading crew if the visitor goes elsewhere.
+let streets = null;
 function feed() {
   while (wait.length) {
-    let w = crew.find(q => !q.busy); if (!w) { if (crew.length >= most) return; w = new Worker(new URL('./load.worker.js', import.meta.url), { type: 'module' }); crew.push(w); w.onmessage = ({ data }) => { w.busy = 0; clearTimeout(w.rest); w.rest = setTimeout(() => { crew.splice(crew.indexOf(w), 1); w.terminate(); }, 8000); const q = asked.get(data.id); asked.delete(data.id); feed(); diary.push([q.what, q.t, q.t1, performance.now()].map(v => typeof v === 'number' ? Math.round(v) : v)); if (data.error) q.no(new Error(data.error)); else q.ok(data.out); }; w.onerror = e => { const q = asked.get(w.busy); w.busy = 0; q?.no(new Error('loading helper: ' + e.message)); }; }
-    const m = wait.shift(); clearTimeout(w.rest); w.busy = m.id; asked.get(m.id).t1 = performance.now(); w.postMessage(m);
+    let w = crew.find(q => !q.busy);
+    if (!w) {
+      if (crew.length >= most) return;
+      w = new Worker(new URL('./load.worker.js', import.meta.url), { type: 'module' });
+      crew.push(w);
+      w.onmessage = ({ data }) => {
+        w.busy = 0; clearTimeout(w.rest);
+        w.rest = setTimeout(() => { crew.splice(crew.indexOf(w), 1); w.terminate(); if (!crew.length) streets = null; }, 8000);
+        if (data.streets) streets = data.streets;
+        const q = asked.get(data.id); asked.delete(data.id); feed();
+        diary.push([q.what, q.t, q.t1, performance.now()].map(v => typeof v === 'number' ? Math.round(v) : v));
+        if (data.error) q.no(new Error(data.error)); else q.ok(data.out);
+      };
+      w.onerror = e => { const q = asked.get(w.busy); w.busy = 0; q?.no(new Error('loading helper: ' + e.message)); };
+    }
+    const m = wait.shift(); clearTimeout(w.rest); w.busy = m.id; asked.get(m.id).t1 = performance.now();
+    if (m.job === 'lots' && streets) {
+      w.postMessage({ ...m, args: { ...m.args, streets } }, [streets]);
+      streets = null;
+    } else w.postMessage(m);
   }
 }
 const ask = (m, urgent) => new Promise((ok, no) => { m.id = ++next; asked.set(m.id, { ok, no, what: m.name ?? `${m.job} ${m.args.name ?? m.args.number ?? ''}`, t: performance.now() }); if (urgent) wait.unshift(m); else wait.push(m); feed(); });
