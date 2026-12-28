@@ -2,11 +2,16 @@
 // Each part is loaded on its own, so the page can show the streets first and a broken part never takes the rest down.
 import { GROUND } from './heights.js';
 import { load } from './load.js';
-import { plant } from './regions.js';
+import { collect, plant } from './regions.js';
 
 // The code of the parts, asked for as soon as the page opens. A broken part still only takes itself down.
 const CODE = { trees: () => import('./assets/trees.js'), garden: () => import('./assets/garden.js'), bay: () => import('./bay.js'), landmarks: () => import('./assets/landmarks.js'), waterfront: () => import('./assets/waterfront.js'), parked: () => import('./town/parked.js'), cars: () => import('./assets/cars.js'), freeways: () => import('./freeways/index.js'), things: () => import('./things/index.js') }, got = {};
-export const code = k => got[k] ??= CODE[k](), fetchCode = (later = []) => { for (const k in CODE) if (!later.includes(k)) code(k).then(m => { if (k === 'freeways') m.grow?.().catch(() => {}); }).catch(() => {}); };
+export const code = k => got[k] ??= CODE[k](), fetchCode = (later = []) => {
+  for (const k in CODE) if (!later.includes(k)) code(k).then(m => {
+    if (k === 'freeways') return m.grow?.();
+    if (k === 'trees') return collect('trees'); // fetch the regional lists now, plant them once the ground is ready
+  }).catch(() => {});
+};
 
 export class Dresser {
   constructor(sf, engine, names) { this.sf = sf; this.engine = engine; this.names = names; this.laps = {}; this.problems = []; this.ticks = []; }
