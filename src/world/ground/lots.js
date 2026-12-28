@@ -1,14 +1,28 @@
 // What is painted on parking lots and courts of a grown sheet, from its yard.bin: the lines between the stalls, the lines of the games. Off the main thread, after the streets (grow.js).
 import { GROUND as M } from '../heights.js';
 import { LIFT, PAINT } from './flat.js';
-import earcut from 'earcut'; import { COURT, FINE, TURN } from './yards.js'; import { coats, within } from './outlines.js';
+import { visibleCoats } from './coats.js';
+import { COURT, FINE, TURN } from './yards.js'; import { coats } from './outlines.js';
 import { fields, pastEdge } from './fields.js';
 export function lots(Y, { O, lay: street, box, PLACE }) {
   const lay = pastEdge(Y, street, PLACE.LOT);
   const [x0, z0] = box, ok = k => k === PLACE.LOT || k === PLACE.GREEN, line = (x, z, dx, dz, hl, hw, wear, seed) => { const P = (u, v) => [x + dx * u - dz * v, z + dz * u + dx * v, v, u], a = hl + 0.015, b = hw + 0.015; return lay.over([P(-a, -b), P(a, -b), P(a, b), P(-a, b)], ok, (q, nx, nz) => { const id = q.map(p => O.v(p[0], p[1] + LIFT.paint, p[2], nx, 1, nz, 0, p[3], p[4], hw, hl, M.PAINT, PAINT.ON_BRICK, wear, seed)); for (let i = 1; i < id.length - 1; i++) O.face(id[0], id[i], id[i + 1], nx, 1, nz); }); };
-  // Coats: courts, playgrounds, pools with their true outlines, each a little above the ones it lies on.
+  // Only one coat reaches a given point, even where the court and
+  // the surrounding paint overlap several older outlines.
   const C = coats(Y, box);
-  C.forEach((c, n) => { const [mx, mz] = c.rings[0][0], under = C.slice(0, n).filter(q => within(q, mx, mz)).length, up = c.field ? 0.003 : LIFT.coat + 0.0008 * Math.min(2, under), flat = [], holes = [], at = []; for (const r of c.rings) { if (at.length) holes.push(at.length); for (const p of r) { at.push(p); flat.push(p[0], p[1]); } } const T = earcut(flat, holes); for (let i = 0; i < T.length; i += 3) { const [a, b, d] = [at[T[i]], at[T[i + 1]], at[T[i + 2]]], q = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) > 0 ? [a, b, d] : [a, d, b]; lay.over(q.map(p => [p[0], p[1], 0, 0]), ok, (v, nx, nz) => { const id = v.map(p => O.v(p[0], p[1] + up, p[2], nx, 1, nz, 0, 0, 0, 9, 0, M.LOT, 1, c.look, 128)); for (let k = 1; k < id.length - 1; k++) O.face(id[0], id[k], id[k + 1], nx, 1, nz); }); } });
+  visibleCoats(C, (ring, c) => {
+    const up = c.field ? .003 : LIFT.coat;
+    lay.over(ring.map(p => [p[0], p[1], 0, 0]), ok, (v, nx, nz) => {
+      const id = v.map(p => O.v(p[0], p[1] + up, p[2], nx, 1, nz, 0, 0, 0, 9, 0, M.LOT, 1, c.look, 128));
+      // Intersections can coincide after rounding to the vertex buffer.
+      const P = O.P, a = 3 * id[0];
+      for (let k = 1; k < id.length - 1; k++) {
+        const b = 3 * id[k], d = 3 * id[k + 1];
+        if ((P[b] - P[a]) * (P[d + 2] - P[a + 2]) !== (P[b + 2] - P[a + 2]) * (P[d] - P[a]))
+          O.face(id[0], id[k], id[k + 1], nx, 1, nz);
+      }
+    });
+  });
   // The lines of these fields are fibres in the turf. A narrow coat
   // stays visible from the stands even when the street paint has worn off.
   if (Y.football) {
