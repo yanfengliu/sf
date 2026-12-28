@@ -40,6 +40,28 @@ function racket(b, S) {
 
 // Yield between frames so the page can also do this in short steps when a helper is unavailable.
 function* plan(C, p) { const A = C.acts; if (A && !DOING[p.clip]) while (A.ready(p, performance.now() + 1) === undefined) yield; }
+// A hand brushes the opposite shoulder and drops again in less than the
+// interval between pictures of somebody at rest. Catch the reach and the
+// return too. Blending straight from shoulder to hip cuts through the chest.
+// These are the three marks on each recording, as fractions of its length.
+const BRUSH = { f: [0.32, 0.60, 0.68], m: [0.28, 0.66, 0.72] };
+const RIGHT = [B.clavR, B.armR, B.foreR, B.handR];
+function idleArms(reel, sex) {
+  if (!reel.L.some(s => s.c.name === 'idle_dust_01')) return reel;
+
+  const step = LAST[M.idle] / (FRAMES[M.idle] - 1), arm = new Float64Array(COUNT * 4), hip = [0, 0, 0];
+  return { at(t, L, P) {
+    reel.at(t, L, P);
+    this.now = reel.now; this.nowT = reel.nowT;
+    if (this.now.name !== 'idle_dust_01') return;
+    const d = this.now.dur, i = 1 + Math.round((this.nowT - 0.5) * d / step);
+    if (i < 0 || i > 2) return;
+    reel.at(t % reel.total + d * (BRUSH[sex][i] - this.nowT), arm, hip);
+    // Replay just the right arm. The feet, balance and gaze keep their time.
+    for (const j of RIGHT) L.set(arm.subarray(j * 4, j * 4 + 4), j * 4);
+  } };
+}
+
 export function* pose(C, v, m) {
   const n = FRAMES[m], S = new Float32Array(ROW), rows = new Uint16Array(ROW * n);
   const out = { body: v.k, m, rows, thing: new Uint8Array(n), mode: new Uint8Array(n), club: new Uint8Array(n), goods: [] };
@@ -55,7 +77,7 @@ export function* pose(C, v, m) {
     const N = FRAMES[m], how = HOW[m]; Object.assign(p, { clip: CLIP[m], phase: 0, y: 0, sits: false, drop: 0, on: {}, ground: null, pole: null, reel: null, far: 30 }); yield* plan(C, p); for (let i = 0; i < N; i++) { C.still(p, how === 2 ? SHARE[m]?.[i] ?? i / (N - 1) : how ? i / N : i / 2, S, 0); write(i); if (m === M.racket && !i) out.racket = racket(b, S); const bit = BIT[p.thing?.id]; if (bit) out.club[i] |= bit; else if (p.thing) { out.thing[i] = 1 + KIT.indexOf(p.thing.id); out.mode[i] = 0; } /* a glove with the ball in it, a bowl until it is let go */ if (m === M.catch && bit && !out.mitt) { const o = B.propL * 12; out.mitt = fixed(S, B.handL, B.propL, [0, 1, 2].map(r => [...S.subarray(o + r * 4, o + r * 4 + 4)]), 2); } yield; }
   } else if (m >= M.cycle) { // on a bicycle: one round of the cranks, and the wait at a light. They stand where the middle between the wheels is, not where the saddle is
     const q = mount(CYCLES.bicycle.rider, p.H, it.sex), crank = Object.assign(() => a, { *[Symbol.iterator]() { yield 0.04; yield 0.34; } }) /* riding.js reads the axis of the bar under the same name */; let a = halting(seed).crank; Object.assign(p, { clip: CLIP[m], phase: 0, sits: false, drop: 0, on: { ...q.on, turn: crank, ...(m === M.halt && { halt: 1 }) }, ground: null, pole: null, reel: null }); yield* plan(C, p); for (let i = 0; i < FRAMES[m]; i++) { if (m === M.cycle) a = i / FRAMES[m] * 2 * Math.PI; C.still(p, m === M.cycle ? 2 : 1 + i * LAST[m] / (FRAMES[m] - 1), S, 0); for (let k = 0; k < COUNT; k++) S[k * 12 + 11] += q.z; slid = q.z; write(i); yield; }
-  } else { const sits = seated(m), rides = m === M.drive || m === M.aboard, left = rnd(seed, 21) < 0.5; Object.assign(p, { clip: CLIP[m], phase: 0, y: sits ? SEAT : 0, sits, drop: rides ? FOOT : SEAT, on: ON[m], ground: null, pole: m === M.hold ? [left ? 0.26 : -0.26, 1.52, 0.30] : null, reel: down(m) || sits && m !== M.sit && m !== M.sitphone ? null : new Reel(C.M, CLIP[m], it.sex, seed + m) }); yield* plan(C, p); for (let i = 0; i < FRAMES[m]; i++) { C.still(p, 1 + i * LAST[m] / (FRAMES[m] - 1), S, 0); write(i); if (m >= M.eat) out.goods[i] = noted(p, S); if (HOLDS.has(m) && p.thing) { out.thing[i] = 1 + KIT.indexOf(p.thing.id); out.mode[i] = p.thingMode; } if (m >= M.sit) yield; } }
+  } else { const sits = seated(m), rides = m === M.drive || m === M.aboard, left = rnd(seed, 21) < 0.5; Object.assign(p, { clip: CLIP[m], phase: 0, y: sits ? SEAT : 0, sits, drop: rides ? FOOT : SEAT, on: ON[m], ground: null, pole: m === M.hold ? [left ? 0.26 : -0.26, 1.52, 0.30] : null, reel: down(m) || sits && m !== M.sit && m !== M.sitphone ? null : new Reel(C.M, CLIP[m], it.sex, seed + m) }); if (m === M.idle) p.reel = idleArms(p.reel, it.sex); yield* plan(C, p); for (let i = 0; i < FRAMES[m]; i++) { C.still(p, 1 + i * LAST[m] / (FRAMES[m] - 1), S, 0); write(i); if (m >= M.eat) out.goods[i] = noted(p, S); if (HOLDS.has(m) && p.thing) { out.thing[i] = 1 + KIT.indexOf(p.thing.id); out.mode[i] = p.thingMode; } if (m >= M.sit) yield; } }
   out.fists = [0, 1].map(i => { const o = (i ? B.handR : B.handL) * 12, h = I.hand[i] * 3, d = [0, 1, 2].map(r => JOINT[h + r] + (r === 2 ? slid : 0) - S[o + r * 4 + 3]), k = 1 / (S[o] ** 2 + S[o + 4] ** 2 + S[o + 8] ** 2); return [0, 1, 2].map(c => k * (S[o + c] * d[0] + S[o + 4 + c] * d[1] + S[o + 8 + c] * d[2])); }); /* the joint of each hand before anything was posed */
   return out;
 }
