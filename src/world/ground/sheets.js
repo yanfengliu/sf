@@ -23,7 +23,28 @@ export class Sheets {
   // ponds: the lakes, whose shores are cut into the ground (world/ponds).
   constructor(engine, terrain, names, ponds = null) { Object.assign(this, { engine, terrain, ponds, names: new Set([...names, HOME]), held: new Map(), asked: new Set(), bad: new Set(), here: [], onChange: null }); this.mat = groundMaterial(engine, terrain.holes); this.stone = masonry(engine, terrain.holes); }
   // The shader takes a while to build and nobody needs it for the first picture. Until it is there nothing is drawn.
-  prepare() { return this.ready ??= Promise.all([compiled(this.engine.r, this.mat.main, this.mat.shadow), compiled(this.engine.r, this.stone.main, this.stone.shadow), collect('ground').then(l => { this.hand = made(l, warn, this.ponds?.laid); pavings(this.hand.paves); })]).then(() => { this.yards = new Yards(this.engine); this.fences = new Fences(this.engine); this.turf = new Turf(this.engine, this); this.pages = new Pages(this.engine, this.mat, LAYOUT, { verts: 1 << 20, slots: 480, name: 'grown' }); this.walls = new Pages(this.engine, this.stone, LAYOUT, { verts: 1 << 19, slots: 480, name: 'grown walls' }); this.open = true; }); }
+  prepare(eye) {
+    if (this.ready) return this.ready;
+    const r = this.engine.r, hand = collect('ground').then(l => {
+      this.hand = made(l, warn, this.ponds?.laid); pavings(this.hand.paves);
+      if (eye) this.aheadOf(eye);
+    });
+    return this.ready = Promise.all([compiled(r, this.mat.main, this.mat.shadow, ...(this.mat.early ?? [])), compiled(r, this.stone.main, this.stone.shadow), hand]).then(() => {
+      this.yards = new Yards(this.engine); this.fences = new Fences(this.engine); this.turf = new Turf(this.engine, this);
+      this.pages = new Pages(this.engine, this.mat, LAYOUT, { verts: 1 << 20, slots: 480, name: 'grown' });
+      this.walls = new Pages(this.engine, this.stone, LAYOUT, { verts: 1 << 19, slots: 480, name: 'grown walls' });
+      this.open = true;
+    });
+  }
+  // Grow the sheet underfoot while the driver builds its shader. Only one
+  // at a time, because each result takes many megabytes.
+  aheadOf(eye) {
+    if (!this.hand || this.ahead) return;
+    const n = sheetAt(eye.x, eye.z);
+    if (!this.names.has(n)) return;
+    const next = this.ahead = { n, job: this.read(n) }, done = () => { next.done = true; };
+    next.job.then(done, done); // ask handles a failure if this sheet is still wanted
+  }
   // The outer edge of the map: beyond it lies the plain ground, whose heights are coarser, and through the step between the two one could see the sky. The plain ground comes to meet the edge (terrain.js), and a narrow wall closes what is left, in the colours of the ground it hangs from.
   hem(box, { position: P, normal: N, aG: G, aT: T, index: I }) {
     const mx = (box[0] + box[2]) / 2, mz = (box[1] + box[3]) / 2, open = [[0, box[0], box[0] - 9, mz], [0, box[2], box[2] + 9, mz], [2, box[1], mx, box[1] - 9], [2, box[3], mx, box[3] + 9]].filter(([, , x, z]) => !this.names.has(sheetAt(x, z))); if (!open.length) return null;
@@ -38,12 +59,8 @@ export class Sheets {
     const reach = REACH * Math.min(2, zoom), a = this.ahead;
     if (a && (this.open || a.done) && this.gap(a.n, eye) > reach) this.ahead = null;
     if (!this.open) {
-      this.prepare();
-      // A helper can grow the sheet underfoot while the driver builds its shader. Only one: the result is many megabytes.
-      if (this.hand && !this.ahead) {
-        const n = sheetAt(eye.x, eye.z);
-        if (this.names.has(n)) { const next = this.ahead = { n, job: this.read(n) }, done = () => { next.done = true; }; next.job.then(done, done); } // ask handles a failure if the sheet is still wanted
-      }
+      this.prepare(eye);
+      this.aheadOf(eye);
       return;
     }
     if (!this.asked.size) for (const n of sheetsNear(eye.x, eye.z, reach)) if (this.names.has(n) && !this.held.has(n) && !this.bad.has(n)) { this.ask(n); break; }
