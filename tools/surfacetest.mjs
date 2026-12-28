@@ -30,6 +30,7 @@ function recorder() {
     },
     render(scene) {
       const m = scene.children[0].material, u = m.uniforms;
+      if (m.name === 'bark-paint') assert.equal(u.uOctaves.value, 5);
       draws.push({ name: m.name, target, layer, mip: target.texture.generateMipmaps,
         tile: m.defines.LAYER, part: u.uOut?.value, style: m.defines.STYLE, seed: u.uSeed?.value, rough: u.uRough?.value });
     }
