@@ -29,8 +29,10 @@ for (let p = 0; p < buf.length;) {
 }
 console.log('nodes', nodes.size, 'tagged', ntags.length, 'ways', ways.size, 'relations', rels.length);
 // Keep the approach to the streets at the last houses (z = 11745), not just their first blocks.
-const boxes = { hero: [-420, -900, 620, 420], alcatraz: [-1200, -3400, 600, -2200], city: [-9500, -3600, 5200, 11820], gate: [-7500, -5200, -3800, 700], bay: [-9000, -9500, 9000, 2500], shores: [-40000, -40000, 40000, 40000] };
+const boxes = { hero: [-420, -900, 620, 420], alcatraz: [-1200, -3400, 600, -2200], city: [-9500, -3600, 5200, 11820], peninsula: [-7800, 11640, 2800, 12420], gate: [-7500, -5200, -3800, 700], bay: [-9000, -9500, 9000, 2500], shores: [-40000, -40000, 40000, 40000] };
 const keep = { hero: () => true, alcatraz: () => true, city: t => t.highway || t.natural || t.leisure || t.landuse === 'cemetery' || t.man_made === 'pier' || /^(cable_car|tram|light_rail|rail)$/.test(t.railway || '') || t.amenity === 'school' || t.barrier || t.height > 60, gate: t => t.bridge || t.man_made || t.highway || t.natural || t.barrier, bay: t => t.natural === 'coastline' || t.man_made === 'pier' || t.man_made === 'bridge' || t.natural === 'water' || t.place === 'island' || t['bridge:support'],
+  // Road widths for the aerial view beyond the last city streets.
+  peninsula: t => !!t.highway && !t.indoor && t.tunnel !== 'yes',
   shores: t => t.building && t.building !== 'no' }; // buildings outside the city, whose own come from DataSF
 const loc = id => { const n = nodes.get(id); if (!n) return null; const [x, z] = toLocal(n[0], n[1]); return [+x.toFixed(2), +z.toFixed(2)]; };
 const POINT = ['highway', 'emergency', 'amenity', 'crossing', 'kerb', 'barrier', 'public_transport', 'railway', 'power', 'natural', 'leisure', 'shop', 'tourism', 'office', 'craft', 'man_made', 'historic', 'entrance']; // what is kept of single points in the whole city
