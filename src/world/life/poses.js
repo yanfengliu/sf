@@ -67,12 +67,33 @@ export function* pose(C, v, m) {
   const out = { body: v.k, m, rows, thing: new Uint8Array(n), mode: new Uint8Array(n), club: new Uint8Array(n), goods: [] };
   const write = i => { const o = i * ROW; for (let j = 0; j < ROW; j++) rows[o + j] = DataUtils.toHalfFloat(S[j]); };
   const b = new Build(v.it, 1), it = v.it, seed = v.k * 7 + 3, p = { v, b, H: b.H, seed, row: 0, x: 0, y: 0, z: 0, yaw: 0, far: m >= M.eat /* and on a bicycle */ ? 30 : HOLDS.has(m) ? 80 : 1000, slot: -1, face: null, carry: null, look: null, out: clamp((it.girth - 0.175) * 2.4, 0, 0.16) }; let slid = 0; /* how far the pose was moved along z after the joints were worked out */
+  // One repeatable pair of prints. Measuring a curving hip path includes
+  // sideways sway in the speed. Unequal steps also leave a gap at the wrap.
+  // Repeat the same two contacts, sampled at equal forward distances.
+  const cycle = (steps, speed) => {
+    const [a, b] = steps.slice(-2), N = FRAMES[m];
+    const [one, two] = a.F[2].side ? [b, a] : [a, b]; // left contact first
+    const A = one.F[2], B = two.F[2], length = (a.F[4].z - a.F[2].z) / 2;
+    const F = Array.from({ length: 6 }, (_, i) => {
+      const f = i % 2 ? B : A, z = (i - 1.5) * length;
+      return { ...f, z, cz: z, d: z };
+    });
+    const halves = [F.slice(0, 5), F.slice(1)];
+    for (let i = 0; i < N; i++) {
+      const t = i * 2 / N, first = t < 1;
+      C.walk(p, { F: halves[first ? 0 : 1], p: first ? t : t - 1, len: length, v: speed ?? (first ? one.v : two.v) }, 100, S, 0);
+      slid = -t * length;
+      for (let k = 0; k < COUNT; k++) S[k * 12 + 11] += slid;
+      write(i);
+    }
+    out.gait = length * 2;
+  };
   if (m === M.walk) { // one round of two steps on level ground, taken out of a walk that has found its rhythm
     const road = [[0, 0, 0], [0, 0, 16]], routes = [new Route(road), new Route([...road].reverse())], h = p.H / 1.75, fem = it.sex === 'f', names = C.M.names(it.age > 60 ? /^walk_(slow|stroll)_0\d$/ : it.child ? /^walk_neutral(_0\d)?$/ : /^walk_(neutral(_0\d)?|stroll_0\d|slow_0\d|cool_0\d|self-assured)$/, it.sex), a = C.M.get(names[Math.floor(rnd(seed, 11) * names.length)]), a2 = C.M.get(names[Math.floor(rnd(seed, 16) * names.length)]); p.gait = [a, a2, 0.35 * rnd(seed, 17)]; const D = Math.PI / 180, speed = clamp(a.gait.len / a.gait.dur * 0.92 * 1.02, 0.95, 1.36) * (it.child ? 0.92 : 1);
-    const w = p.w = new Walker(b, routes, { speed, width: (fem ? 0.07 : 0.10) * h + 0.03 * rnd(seed, 12) * h, toe: (fem ? 4 : 7) * D + 5 * rnd(seed, 13) * D, sway: 0, lean: 0, arms: 1, slump: 0, stride: 1, bent: 0, knee: 0, lane: 0, half: 0.3, pause: 0, stops: 0 }, seed); p.idle = new Reel(C.M, 'look', it.sex, seed, 5); w.start(3); const steps = []; let was = w.F[2]; for (let i = 0; i < 400 && steps.length < 4; i++) { w.move(1 / 30, null); if (w.F[2] !== was) { was = w.F[2]; steps.push({ F: [...w.F], len: w.len }); } }
-    const use = steps.slice(-2), Q = {}; let z0 = 0; for (let i = 0; i < 16; i++) { const q = use[i >> 3], s = { F: q.F, p: (i & 7) / 8, len: q.len, v: speed }; C.walk(p, s, 100, S, 0); w.where(Q, s); if (!i) z0 = Q.z; for (let k = 0; k < COUNT; k++) S[k * 12 + 11] -= Q.z; slid = -Q.z; write(i); } out.gait = use[0].len + use[1].len; void z0;
+    const w = p.w = new Walker(b, routes, { speed, width: (fem ? 0.07 : 0.10) * h + 0.03 * rnd(seed, 12) * h, toe: (fem ? 4 : 7) * D + 5 * rnd(seed, 13) * D, sway: 0, lean: 0, arms: 1, slump: 0, stride: 1, bent: 0, knee: 0, lane: 0, half: 0.3, pause: 0, stops: 0 }, seed); p.idle = new Reel(C.M, 'look', it.sex, seed, 5); w.start(3); const steps = []; let was = w.F[2]; for (let i = 0; i < 400 && steps.length < 4; i++) { w.move(1 / 30, null); if (w.F[2] !== was) { was = w.F[2]; steps.push({ F: [...w.F] }); } }
+    cycle(steps, speed);
   } else if (m === M.run) { // the same of somebody who runs
-    const w = setOff(C, p, 'run', { path: [[0, 0, 0], [0, 0, 40]], stops: 0, lane: 0 }), steps = [], Q = {}, N = FRAMES[m]; w.start(6); let was = w.F[2]; for (let i = 0; i < 600 && steps.length < 5; i++) { w.move(1 / 60, null); if (w.F[2] !== was) { was = w.F[2]; steps.push({ F: [...w.F], len: w.len, v: w.st.speed }); } } const use = steps.slice(-2); for (let i = 0; i < N; i++) { const h = N / 2, q = use[i < h ? 0 : 1], s = { F: q.F, p: i % h / h, len: q.len, v: q.v }; C.walk(p, s, 100, S, 0); w.where(Q, s); for (let k = 0; k < COUNT; k++) S[k * 12 + 11] -= Q.z; slid = -Q.z; write(i); yield; } out.gait = use[0].len + use[1].len;
+    const w = setOff(C, p, 'run', { path: [[0, 0, 0], [0, 0, 40]], stops: 0, lane: 0 }), steps = []; w.start(6); let was = w.F[2]; for (let i = 0; i < 600 && steps.length < 5; i++) { w.move(1 / 60, null); if (w.F[2] !== was) { was = w.F[2]; steps.push({ F: [...w.F], v: w.st.speed }); } } cycle(steps); yield;
   } else if (m >= M.stone && m <= M.crate) {
     const act = player(C, p, m);
     for (let i = 0; i < n; i++) {
