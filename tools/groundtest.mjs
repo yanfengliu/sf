@@ -1,0 +1,36 @@
+// node tools/groundtest.mjs — street triangles, including the ones kept only for walking heights.
+import assert from 'node:assert/strict';
+import { apart } from '../src/world/ground/apart.js';
+import { GROUND as M } from '../src/world/heights.js';
+
+// Five blocks. One empty, one with only uprights, two sharing vertices across parts.
+const tags = [M.ASPHALT, M.WALK, M.LOT, M.CURB, M.WALL, M.STAIR, M.KERB, M.PAVE, M.WALL];
+const values = (n, Type) => Type.from({ length: n * tags.length }, (_, i) => i - 9);
+const d = {
+  position: values(3, Float32Array), normal: values(4, Int8Array), aG: values(4, Float32Array), aT: values(4, Uint8Array),
+  index: Uint32Array.of(0, 1, 2, 3, 1, 0, 4, 2, 1, 8, 8, 8, 1, 0, 1, 5, 4, 0, 6, 4, 5, 7, 0, 2),
+  start: Uint32Array.of(0, 12, 12, 15, 21), count: Uint32Array.of(9, 0, 3, 6, 3),
+  ball: Float32Array.from({ length: 20 }, (_, i) => i / 4), name: 'street'
+};
+tags.forEach((t, i) => { d.aT[4 * i] = t; });
+function check(part, vertices, indices, counts, blocks) {
+  for (const key of ['position', 'normal', 'aG', 'aT']) {
+    const a = d[key], n = key === 'position' ? 3 : 4;
+    assert.deepEqual(part[key], a.constructor.from(vertices.flatMap(i => [...a.subarray(i * n, (i + 1) * n)])), key);
+  }
+  assert.deepEqual(part.index, Uint32Array.from(indices));
+  assert.deepEqual(part.count, Uint32Array.from(counts));
+  let start = 0;
+  assert.deepEqual(part.start, Uint32Array.from(counts, n => { start += n; return start - n; }));
+  assert.deepEqual(part.ball, Float32Array.from(blocks.flatMap(b => [...d.ball.subarray(4 * b, 4 * b + 4)])));
+}
+const both = apart(d);
+assert.equal(both.name, d.name);
+check(both, [0, 1, 2, 7], [0, 1, 2, 1, 0, 1, 3, 0, 2], [3, 0, 3, 0, 3], [0, 1, 2, 3, 4]);
+check(both.up, [3, 1, 0, 4, 2, 5, 6], [0, 1, 2, 3, 4, 1, 5, 3, 2, 6, 3, 5], [6, 6], [0, 3]);
+for (const n of [0, 3]) {
+  const flat = apart({ ...d, count: Uint32Array.of(n, 0, 0, 0, 0) });
+  assert.equal(flat.up, null);
+  check(flat, n ? [0, 1, 2] : [], n ? [0, 1, 2] : [], [n, 0, 0, 0, 0], [0, 1, 2, 3, 4]);
+}
+console.log('Street meshes match for mixed, empty and level blocks');
