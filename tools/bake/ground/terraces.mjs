@@ -3,6 +3,7 @@
 // support the streets show terraces there. At four more groups of houses
 // a corner needs more than the 6.35 m the house file allows. Sample the
 // local surface at city pixel centres, feathering the outer 42 metres.
+import { palmGrade } from './palms.mjs';
 import { grid } from '../../build/geo.mjs';
 import { sheetAt } from '../../../src/world/sheets.js';
 
@@ -16,6 +17,7 @@ export const TERRACES = [
 export function cityGrid() {
   const city = grid('dem_city'), sheets = new Map();
   for (const box of TERRACES) apply(city, sheets, box);
+  palmGrade(city);
   return city;
 }
 
