@@ -56,7 +56,7 @@ if (STILL) bar.remove(); else { const get = () => fetch('/stamp.txt', { cache: '
 
 // Compile the dissolves, lakes, surf and ground sheets after the first picture. The daytime Hyde view
 // also gets its freeways, yards, street-name plates and dogs then, before their first use.
-const NIGHT = /^(lamps|lamp-points|stars|beams|beam-lamps|shore-lights|ropes|columns)$/, later = n => /-turn|^grown|^pond|^reeds|^surf$|^jets$|^falls$|^fog bank/.test(n) || day && NIGHT.test(n) || FIRST && /^(freeway|fence|turf|things-plate|dogs|leash)/.test(n);
+const NIGHT = /^(lamps|lamp-points|stars|beams|beam-lamps|shore-lights|ropes|columns)$/, later = n => /-turn|^grown|^pond|^reeds|^surf$|^jets$|^falls$|^fog bank/.test(n) || day && NIGHT.test(n) || FIRST && /^(freeway|fence|turf|things-plate|dogs|leash|moving stairs)/.test(n);
 // The largest shaders open in a light version (engine/drafts.js) if this browser has not built the whole ones before. A still picture always has the whole ones; the tool that lists the shaders needs both.
 const built = l => { try { return localStorage.getItem('shaders') === l; } catch { return false; } }, note = l => { try { localStorage.setItem('shaders', l); } catch {} };
 async function start() {
@@ -70,7 +70,16 @@ async function start() {
   if (want('trees')) treeModels(e).catch(() => {}); if (want('people')) loadCast(e).catch(() => {}); if (want('cars') || want('traffic') || want('parked')) prepareCars().catch(() => {}); if (want('objects')) { prepareObjects().catch(() => {}); file.lines.then(([{ lines }]) => prepareRails(lines.rails)).catch(() => {}); } if (want('traffic')) dress.prepareCableCars().catch(() => {});
   const photos = Promise.all([sf.photos.opened,
     image.soft.then(b => { const t = curbs.tSoft.value = texture(b, { srgb: false, aniso: 1 }); t.format = THREE.RedFormat; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }),
-    file.roads.then(c => { const t = curbs.tRoads.value = spend(new THREE.DataTexture(c.edge, c.W, c.H, THREE.RGFormat, THREE.UnsignedByteType)); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; })]);
+    Promise.all([file.roads, file.sheets]).then(([c, [all]]) => {
+      const south = all.data.south?.array;
+      if (south) {
+        c.edge.set(south, c.edge.length - south.length);
+        c.H = c.edge.length / (2 * c.W);
+        delete all.data.south;
+      }
+      const t = curbs.tRoads.value = spend(new THREE.DataTexture(c.edge, c.W, c.H, THREE.RGFormat, THREE.UnsignedByteType));
+      t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+    })]);
   if (LATER.includes('freeways')) e.decks = 0; /* cars wait for their freeway (world/freeways) */ sf.engine = e; sf.select = new Selection(sf, e, document.getElementById('card')); sf.things = new Things(sf); sf.panel = new Panel(sf, document.getElementById('panel')); sf.pick = f => sf.select.add(f); sf.pick(sf.things.find); sf.onClick = (x, y) => sf.select.click(x, y); const D = sf.dress = new dress.Dresser(sf, e, PARTS); sf.tick = (dt, clock) => { D.update(dt, clock); if (D.boats) sf.water.wakes(D.boats.boats, clock); sf.jets?.update(clock); sf.controls?.follow.place(dt); sf.select.update(dt); sf.panel.update(); }; /* the camera that follows somebody, outline and label come after everybody has moved */
   const part = async (k, after) => { await after; if (want(k)) await D.part(k, () => dress[k](sf, e)); await mark(k); };
   // Things with their own surveyed heights go first; meanwhile the ground arrives, on which everything else stands.

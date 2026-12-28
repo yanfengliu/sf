@@ -2,7 +2,7 @@
 import { unpack } from './pack.js';
 import { GROUND, raster, relief } from './heights.js';
 import { ground, houses } from './shores.js';
-import { HERO, EXT } from './places.js';
+import { HERO, EXT, STREETS } from './places.js';
 import { distances } from './clear.js';
 import { assemble, wear } from './assets/folk/assemble.js';
 import { grow } from './ground/grow.js'; import { apart } from './ground/apart.js';
@@ -30,7 +30,14 @@ const JOBS = {
   ponds: surfaces,
   reeds: items => growReeds(ponds(items)),
   // Distance to the curb and width of the sidewalk, side by side as the shader wants them.
-  roads([it]) { const { W, H } = it, d = it.data.d.array, w = it.data.w.array, e = new Uint8Array(W * H * 2); for (let i = 0; i < d.length; i++) { e[i * 2] = d[i]; e[i * 2 + 1] = w[i]; } return { W, H, edge: e }; },
+  roads([it]) {
+    const { W, H } = it, d = it.data.d.array, w = it.data.w.array;
+    // Leave room for the southern streets. Reuse this buffer on the
+    // page so it never has to copy the whole map to add a few rows.
+    const e = new Uint8Array(W * Math.max(H, STREETS.farH / it.res) * 2);
+    for (let i = 0; i < d.length; i++) { e[i * 2] = d[i]; e[i * 2 + 1] = w[i]; }
+    return { W, H, edge: e };
+  },
   // Everything in one buffer, one piece per tile. Tiles whose ground partly belongs to the wharf models end with the triangles that are not drawn (it.keep), which still count for heights.
   streets(items) {
     const n = items.length, start = new Uint32Array(n), count = new Uint32Array(n), ball = new Float32Array(n * 4), box = [], INF = Infinity; let nv = 0, ni = 0;
