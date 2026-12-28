@@ -62,6 +62,16 @@ Lens, aperture, speed and the rest run smoothly from point to point and never be
 - Recording needs Chrome or Edge. There is no sound. Shots follow one another with a cut or a fade.
 - A film that is shown to others needs "© OpenStreetMap contributors" in it once, see the last shot of the sample. The timetables say "for analysis purposes only": look at that before anything is made public.
 
+## Keeping a record for the city film
+
+Open `renders/changes/index.html` locally to slide between earlier and later views. Arrow keys move the divider. The chapter menu follows Git dates in Pacific time. Each entry identifies the change or its test report, and links to the full gallery with the trial results. A view can come from a trial made before the commit. Only matching camera records are shown as a shared camera. Some older frames lack a camera log.
+
+1. For a visual change, reuse a fixed view on both sides. Save just the selected original pairs under `renders/YYYY-MM-DD-place/` as `side-before.jpg` and `side-after.jpg`, for example. Keep the gallery in `index.html`, plus a compact `cameras.json` array with one row per shared view. Include `id` (here `side`), `name`, `pos`, `look`, `fov`, `time`, `day`, `size` and the two trial or revision references. Keep the real conditions and note any differences in the gallery.
+2. Add the folder suffix, change, lead view, title and a detail worth seeing in `tools/changes/chapters.mjs`. Run `node tools/changes.mjs` and then `node tools/changes.mjs --check` on the machine with the originals. Check the slider and the full pictures before retiring scratch files.
+3. Back up the local galleries together with `renders/changes/homes.json`, the older camera log. Git holds the chapter list and viewer. The index points to the originals without making another image set. Keep renders and video exports out of Git.
+
+Use the shared camera or the original pictures when cutting an iteration sequence. Movement and traffic can differ between takes. Keep the credits and limits above in mind before sharing one.
+
 ## How it works
 
 `src/app/film/plan.js` turns a plan into curves, `index.js` plays them, `clock.js` waits until everything around the camera has loaded, `events.js` finds, follows and stages, `record.js` and `mp4.js` write the file, `desk.js` is the strip at the bottom. `src/engine/shutter.js` averages the moments of a picture in linear light before glare, exposure and colour are worked out. That gives true blur of movement and of depth at the full size, without the help of earlier pictures.
