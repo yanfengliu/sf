@@ -174,7 +174,12 @@ function make(r, lod, room) {
       if (st.brow && dressed && split && f.sells && L > 1.5 && browAt() > 0.3) pagoda(K, [at(w.s0 + 0.03), at(w.s1 - 0.03)], top0 + browAt(), brow());
       if (lod < 2 && !st.glazed && nf < TALL) fitFront(F, { lod, L, lo, top: s => Math.min(...profile(at(w.s0 + Math.max(0.01, s - 0.06)), at(w.s0 + Math.min(L - 0.01, s + 0.06)), lift).map(p => p[1])), belt: top0 ?? G, holes: F.cut ?? [], bays: w.x.filter(x => x.k === 'bay').map(x => [x.s0 - w.s0, x.s1 - w.s0]), wall: st.wallCol, trim: st.trimCol, seed: r.seed, turn: r.a, year: r.o2?.year || r.year || 1925, kind: st.kind, floors: nf, sells: f.sells });
       for (const q of gabs) gableWall(F, q, mid); if (T) trims(w, F, L, at, topOf, split ? top0 : yb + 0.7, lift);
-      if (split && st.belt && L > 2 && lod < 2) { const prof = BELT; g.pen(MAT.TRIM, st.trimCol, 1); let s = 0; const flat = st.kind !== 'edwardian' && st.kind !== 'apartment', under = st.kind === 'marina' ? [[0, -0.07], [0.035, -0.052], [0, -0.052]] : [[0, -0.2], [0.03, -0.18], [0.035, -0.06], [0, -0.055]]; for (const [a, b, m] of [...thru.map(h => [h.s0 - 0.1, h.s1 + 0.1]), ...mouths.map(([a, b]) => [a, b, 1])].sort((p, q) => p[0] - q[0])) { if (a - s > 0.1) sweep(g, [at(w.s0 + s), at(w.s0 + a)], prof, { y: top0 }); if (m && flat) sweep(g, [at(w.s0 + a), at(w.s0 + b)], under, { y: top0, ends: false }); s = Math.max(s, b); } if (L - s > 0.1) sweep(g, [at(w.s0 + s), at(w.s1)], prof, { y: top0 }); }
+      if (split && st.belt && L > 2 && lod < 2) {
+        // Raised doors belong to the upper wall. Their thresholds also
+        // intersect the moulding along the head of the lower wall.
+        const breaks = ups.length ? thru.concat(ups) : thru;
+        const prof = BELT; g.pen(MAT.TRIM, st.trimCol, 1); let s = 0; const flat = st.kind !== 'edwardian' && st.kind !== 'apartment', under = st.kind === 'marina' ? [[0, -0.07], [0.035, -0.052], [0, -0.052]] : [[0, -0.2], [0.03, -0.18], [0.035, -0.06], [0, -0.055]]; for (const [a, b, m] of [...breaks.map(h => [h.s0 - 0.1, h.s1 + 0.1]), ...mouths.map(([a, b]) => [a, b, 1])].sort((p, q) => p[0] - q[0])) { if (a - s > 0.1) sweep(g, [at(w.s0 + s), at(w.s0 + a)], prof, { y: top0 }); if (m && flat) sweep(g, [at(w.s0 + a), at(w.s0 + b)], under, { y: top0, ends: false }); s = Math.max(s, b); } if (L - s > 0.1) sweep(g, [at(w.s0 + s), at(w.s1)], prof, { y: top0 });
+      }
     }
     for (const x of segs) if (x.k === 'side' && !x.done) { const i = (f.i + x.q) % n; if (!nook(x, i)) plain(x.a, x.b, i, true); }
     // cornice follows the upper outline, bays included
@@ -262,10 +267,22 @@ function make(r, lod, room) {
 
   // Dark boards over stucco: sill and head lines, posts beside the windows and braces in the blank panels.
   function timbers(F, a, b, y0, top, hs) {
-    const w = 0.075, d = 0.028; g.pen(MAT.TRIM, st.timber, 6); const S = lod ? 'F' : 'FLRTB', v = new Set([a, b]); for (const h of hs) { v.add(h.s0 - 0.12); v.add(h.s1 + 0.12); } let xs = [...v].filter(s => s >= a && s <= b).sort((p, q) => p - q); xs = xs.flatMap((s, i) => i && s - xs[i - 1] > 1.5 ? [...Array.from({ length: Math.floor((s - xs[i - 1]) / 1.0) }, (_, k, n = Math.floor((s - xs[i - 1]) / 1.0)) => xs[i - 1] + (s - xs[i - 1]) * (k + 1) / (n + 1)), s] : [s]);
+    const w = 0.075, d = 0.028, brace = 0.055; g.pen(MAT.TRIM, st.timber, 6); const S = lod ? 'F' : 'FLRTB', v = new Set([a, b]); for (const h of hs) { v.add(h.s0 - 0.12); v.add(h.s1 + 0.12); } let xs = [...v].filter(s => s >= a && s <= b).sort((p, q) => p - q); xs = xs.flatMap((s, i) => i && s - xs[i - 1] > 1.5 ? [...Array.from({ length: Math.floor((s - xs[i - 1]) / 1.0) }, (_, k, n = Math.floor((s - xs[i - 1]) / 1.0)) => xs[i - 1] + (s - xs[i - 1]) * (k + 1) / (n + 1)), s] : [s]);
     const lv = [y0, ...floors.filter(f => f > y0 + 0.8 && f < top - 0.8), top]; for (let k = 0; k + 1 < lv.length; k++) {
-      const p = lv[k], q = lv[k + 1]; F.box(a, b, p - 0.02, p + 0.14, 0, d + 0.006, S); const inRow = hs.filter(h => h.y0 > p - 0.2 && h.y1 < q + 0.4);
-      for (let i = 0; i < xs.length; i++) { const s = clamp(xs[i], a + w, b - w); if (!inRow.some(h => s > h.s0 - 0.06 && s < h.s1 + 0.06)) F.box(s - w, s + w, p + 0.14, q, 0, d, S); if (i + 1 < xs.length) { const e = xs[i + 1]; if (e - s > 0.55 && !inRow.some(h => h.s0 < e - 0.05 && h.s1 > s + 0.05)) { const up = (i + k) % 2, A = F.p(s + w, up ? p + 0.14 : q, 0.012), B = F.p(e - w, up ? q : p + 0.14, 0.012); bar(g, A, B, 0.055); } } }
+      const p = lv[k], q = lv[k + 1];
+      // A roof below the first belt can leave no panel on a steep lot.
+      if (q <= p) continue;
+      // Stop the sill board at the jambs of a recessed entrance.
+      const door = hs.find(h => h.t === 'entry' && h.floor < p + 0.14 && h.y1 > p - 0.02);
+      if (!door || door.s0 > a + 0.001) F.box(a, door?.s0 ?? b, p - 0.02, p + 0.14, 0, d + 0.006, S);
+      if (door && door.s1 < b - 0.001) F.box(door.s1, b, p - 0.02, p + 0.14, 0, d + 0.006, S);
+      if (q <= p + 0.14) continue;
+      // Leave room for the round ends of the diagonals on either side
+      // of the floor line. The door can span two rows of boards.
+      const inRow = hs.filter(h => h.t === 'entry'
+        ? h.floor < q + brace && h.y1 > p + 0.14 - brace
+        : h.y0 > p - 0.2 && h.y1 < q + 0.4);
+      for (let i = 0; i < xs.length; i++) { const s = clamp(xs[i], a + w, b - w); if (!inRow.some(h => s > h.s0 - 0.06 && s < h.s1 + 0.06)) F.box(s - w, s + w, p + 0.14, q, 0, d, S); if (i + 1 < xs.length) { const e = xs[i + 1]; if (e - s > 0.55 && !inRow.some(h => h.s0 < e - 0.05 && h.s1 > s + 0.05)) { const up = (i + k) % 2, A = F.p(s + w, up ? p + 0.14 : q, 0.012), B = F.p(e - w, up ? q : p + 0.14, 0.012); bar(g, A, B, brace); } } }
       for (const h of inRow) if (!h.t) for (const y of [h.y0 - 0.17, h.y1 + 0.1]) F.box(h.s0 - 0.12, h.s1 + 0.12, y, y + 0.09, 0, d, S);
     }
   }
