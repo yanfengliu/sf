@@ -130,7 +130,18 @@ async function start() {
     const hint = document.getElementById('hint'); hint.classList.add('on'); sf.onUse = () => setTimeout(() => hint.classList.remove('on'), 1800); setTimeout(() => hint.classList.remove('on'), 9000); if (c.used) sf.onUse();
     sf.sun = new SunDial(sf, document.getElementById('clock')); sf.exit = new Exit(sf, document.getElementById('out')); /* out of the houses again */ sf.cinema = async () => sf.film ??= new (await import('./app/film/index.js')).Film(sf); // films: V, or ?film=name
     const cinema = () => import('./app/film/desk.js').then(m => m.toggle(sf, Q.get('film'))).catch(err => console.error('[sf] film', err)); addEventListener('keydown', ev => { if (ev.code === 'KeyV' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) cinema(); }); if (Q.get('film')) setTimeout(cinema, 900);
-    const loop = now => { requestAnimationFrame(loop); if (!pace.due(now)) return; const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60; last = now; if (sf.film?.leads) { const live = sf.film.live; if (live) pace.begin(); sf.film.frame(dt); if (live) pace.end(now); return; } c.update(dt); sf.sun.update(dt, c.keys); sf.stream(); pace.begin(); sf.step(1, dt); pace.end(now); sf.exit.update(dt); if (++seen === 6) { reveal(); setTimeout(() => import('./world/interiors/page.js').then(m => m.open(sf)).catch(err => console.error('[sf] insides', err)), 1200); /* rooms behind the panes, and walking in */ } }; requestAnimationFrame(loop);
+    const flyHint = hint.innerHTML;
+    let hideHelp;
+    sf.onMode = mode => {
+      clearTimeout(hideHelp);
+      if (mode === 'walk') {
+        hint.innerHTML = '<b>W A S D</b> move<i>·</i><b>Shift</b> run<i>·</i><b>Right-drag</b> look<i>·</i><b>C</b> ' +
+          (c.firstPerson ? 'third person' : 'first person') + '<i>·</i><b>F</b> fly';
+      } else hint.innerHTML = flyHint;
+      hint.classList.add('on');
+      hideHelp = setTimeout(() => hint.classList.remove('on'), 4800);
+    };
+    const loop = now => { requestAnimationFrame(loop); if (!pace.due(now)) return; const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60; last = now; if (sf.film?.leads) { const live = sf.film.live; if (live) pace.begin(); sf.film.frame(dt); if (live) pace.end(now); return; } c.update(dt); c.shoulder?.place(c, dt); sf.sun.update(dt, c.keys); sf.stream(); pace.begin(); sf.step(1, dt); pace.end(now); sf.exit.update(dt); if (++seen === 6) { reveal(); setTimeout(() => import('./world/interiors/page.js').then(m => m.open(sf)).catch(err => console.error('[sf] insides', err)), 1200); /* rooms behind the panes, and walking in */ } }; requestAnimationFrame(loop);
   }
 }
 // The picture that stood in for the city makes way for it.

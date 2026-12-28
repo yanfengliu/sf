@@ -27,6 +27,12 @@ export class Controls {
       if (ev.target.closest?.('input, select, textarea') || ev.ctrlKey || ev.metaKey || ev.altKey) return;
       if (/^(Arrow|Space|Page)/.test(ev.code)) ev.preventDefault();
       this.keys.add(ev.code); if (ev.repeat) return; const n = /^(?:Digit|Numpad)([1-9])$/.exec(ev.code);
+      if (ev.code === 'KeyC' && this.mode === 'walk') {
+        this.firstPerson = !this.firstPerson;
+        this.perspective();
+        this.sf.onMode?.('walk');
+        return;
+      }
       if (ev.code === 'KeyF') { if (!this.sf.exit?.leave({ fly: true })) this.setMode(this.mode === 'fly' ? 'walk' : 'fly'); } else if (n && this.views[n[1] - 1]) this.flyTo(this.views[n[1] - 1]); else if (/^(Key[WASDQEC]|Arrow|Space|Page)/.test(ev.code)) { if (!/^Arrow[LR]/.test(ev.code)) this.follow.stop(); this.interrupt(); }
       this.touch();
     });
@@ -51,12 +57,13 @@ export class Controls {
     };
     on(el, 'pointerup', up); on(el, 'pointercancel', up); on(el, 'lostpointercapture', ev => { if (this.drag || this.press) up(ev); });
     on(el, 'wheel', ev => {
-      ev.preventDefault(); this.touch(); this.interrupt(); const n = clamp(ev.deltaY * (ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 300 : 1), -300, 300) / 100; if (this.mode === 'walk') { this.fov = clamp(this.fov * Math.exp(n * 0.09), 16, 72); return; }
+      ev.preventDefault(); this.touch(); this.interrupt(); const n = clamp(ev.deltaY * (ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 300 : 1), -300, 300) / 100; if (this.shoulder) { this.shoulder.zoom(n * .15); return; } if (this.mode === 'walk') { this.fov = clamp(this.fov * Math.exp(n * 0.09), 16, 72); return; }
       this.zoomBy((ev.ctrlKey && Math.abs(ev.deltaY) < 50 ? 1.2 : 0.2) * n * (ev.shiftKey ? 2 : 1)); // a notch changes the distance to what is under the cursor by a fifth; two fingers on a touchpad arrive as small steps with Ctrl
     }, { passive: false });
   }
   // n: change of the distance as a logarithm, positive away from the goal. A path holds until the cursor points at something else or the camera is moved in another way.
   zoomBy(n) {
+    if (this.shoulder) { this.shoulder.zoom(n); return; }
     if (this.follow.on) { this.follow.zoom(n); return; } const Z = this.zooming, [x, y] = this.spot(); if (Z.path && !Z.off && (n > 0 || Math.hypot(x - Z.mouse[0], y - Z.mouse[1]) < 7)) { Z.turn(n); return; }
     const lay = (rest, v) => { Z.lay(this.cam.position, this.ray(x, y), this.reachNow(), this.cam.getWorldDirection(new THREE.Vector3())); Z.mouse = [x, y]; Z.off = false; Z.v = v; Z.turn(rest); };
     const rest = Z.path ? Z.goal - Z.l : 0, was = Z.path?.d; lay((Math.sign(rest) === Math.sign(n) ? rest : 0) + n, Math.sign(Z.v) === Math.sign(n) ? Z.v * (was ? Math.min(1, was / this.reachNow()) : 1) : 0); const mine = Z.path;
@@ -85,15 +92,41 @@ export class Controls {
 
   // ---- what is under the cursor, and how far
   spot() { return this.pointer; }
-  ray(x, y) { return new THREE.Vector3(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, 0.5).unproject(this.cam).sub(this.cam.position).normalize(); }
+  ray(x, y) { return new THREE.Vector3(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, 0.5).unproject(this.sf.engine.camera).sub(this.sf.engine.camera.position).normalize(); }
   async look(x, y) { const at = this.cam.position.clone(), d = await this.sf.engine.pick(x / innerWidth, 1 - y / innerHeight); if (d === undefined) return; this.reach = { d: d > 0 ? d : Math.max(40, this.height * 3), at, t: performance.now() }; }
   reachNow() { return Math.max(0.6, this.reach.d - this.cam.position.distanceTo(this.reach.at) * Math.sign(_d.subVectors(this.cam.position, this.reach.at).dot(this.ray(...this.spot())) || 1)); }
 
   // ---- modes and trips
+  // On foot the navigation eye stays with the feet. Only the display
+  // eye moves around them. Picking always uses the actual picture.
+  perspective() {
+    const want = this.mode === 'walk' && !this.firstPerson;
+    if (!want) {
+      if (this.shoulder) {
+        const real = this.sf.engine.camera;
+        if (this.mode === 'walk') {
+          real.position.copy(this.cam.position); real.quaternion.copy(this.cam.quaternion);
+          real.fov = this.cam.fov; this.fov = 54;
+        }
+        this.shoulder.stop(this);
+        this.shoulder = null;
+      }
+    } else if (!this.shoulder) {
+      if (!this.arm) {
+        this.loading ??= import('./shoulder.js').then(({ Shoulder }) => {
+          this.arm = new Shoulder();
+          this.perspective();
+        }).catch(e => { this.loading = null; console.error('[sf] walking view', e); });
+      } else {
+        this.shoulder = this.arm;
+        this.arm.start(this);
+      }
+    }
+  }
   setMode(m) {
     if (m === this.mode) return; this.follow.stop(); this.interrupt(); this.mode = m; const p = this.cam.position;
     if (m === 'walk') { this.foot = this.sf.groundAt(p.x, p.z, this.sf.dress?.landmarks?.works?.nearDeck?.(p.x, p.z) ? p.y : 1e9); this.footV = 0; this.drop = { from: Math.max(0, p.y - this.foot - EYE), t: 0, T: clamp(0.35 + 0.16 * Math.sqrt(Math.max(0, p.y - this.foot - EYE)), 0.35, 2.4) }; this.zooming.drop(); this.fov = Math.max(this.fov, 50); } else this.drop = null;
-    this.sf.onMode?.(m);
+    this.perspective(); this.sf.onMode?.(m);
   }
   // Glide to a viewpoint: over the roofs on long trips, turning on the way, arriving at rest. then: called on arrival.
   flyTo(v, then) {
@@ -101,12 +134,23 @@ export class Controls {
     this.trip = { b, q, fov: v.fov || 50, then, way: new Flight(this.sf, this.cam, b) }; this.sf.onTrip?.(v);
   }
   // Something else moves the camera from now on.
-  free() { if (this.mode === 'walk') { this.mode = 'fly'; this.drop = null; this.sf.onMode?.('fly'); } this.trip = null; for (const v of [this.vel, this.lead, this.slide, this.spin, this.drift]) v.set(0, 0, 0); this.turn = 0; this.zooming.drop(); this.fov = 50; }
+  free() { if (this.mode === 'walk') { this.mode = 'fly'; this.drop = null; this.perspective(); this.sf.onMode?.('fly'); } this.trip = null; for (const v of [this.vel, this.lead, this.slide, this.spin, this.drift]) v.set(0, 0, 0); this.turn = 0; this.zooming.drop(); this.fov = 50; }
   interrupt() { if (!this.trip) return; const T = this.trip; this.trip = null; this.sync(); this.fov = T.fov; this.vel.copy(T.v || _a.set(0, 0, 0)); this.lead.copy(this.vel); }
-  sync() { _e.setFromQuaternion(this.cam.quaternion, 'YXZ'); this.yaw = this.tyaw = _e.y; this.pitch = this.tpitch = _e.x; this.roll = _e.z; /* stopped in the middle of a turn */ this.vel.set(0, 0, 0); this.lead.set(0, 0, 0); this.zooming.drop(); this.slide.set(0, 0, 0); this.spin.set(0, 0); this.drift.set(0, 0, 0); this.turn = 0; this.fov = this.cam.fov; const p = this.cam.position; this.foot = this.sf.groundAt(p.x, p.z, this.sf.dress?.landmarks?.works?.nearDeck?.(p.x, p.z) ? p.y : 1e9); this.footV = 0; this.height = Math.max(0.5, p.y - this.foot); }
+  sync() {
+    if (this.shoulder) {
+      this.shoulder.stop(this);
+      this.shoulder.start(this);
+    }
+    _e.setFromQuaternion(this.cam.quaternion, 'YXZ'); this.yaw = this.tyaw = _e.y; this.pitch = this.tpitch = _e.x; this.roll = _e.z; /* stopped in the middle of a turn */ this.vel.set(0, 0, 0); this.lead.set(0, 0, 0); this.zooming.drop(); this.slide.set(0, 0, 0); this.spin.set(0, 0); this.drift.set(0, 0, 0); this.turn = 0; this.fov = this.cam.fov; const p = this.cam.position; this.foot = this.sf.groundAt(p.x, p.z, this.sf.dress?.landmarks?.works?.nearDeck?.(p.x, p.z) ? p.y : 1e9); this.footV = 0; this.height = Math.max(0.5, p.y - this.foot); }
 
   // Metres per second. In the air: a slow drift at street level, growing in step with height.
-  pace(fast) { return this.mode === 'walk' && !(this.drop?.from > 4) ? (fast ? RUN : WALK) : Math.min(1200, (2.6 + 0.55 * Math.max(0, this.height - 2)) * (fast ? 3 : 1)); }
+  pace(fast) {
+    if (this.mode === 'walk' && !(this.drop?.from > 4)) {
+      if (this.shoulder?.driver?.steps > 0) return fast ? 1.65 : 1.2;
+      return fast ? RUN : WALK;
+    }
+    return Math.min(1200, (2.6 + 0.55 * Math.max(0, this.height - 2)) * (fast ? 3 : 1));
+  }
 
   update(dt) {
     dt = clamp(dt, 0, 0.05); const c = this.cam, p = c.position, k = (a, b, c) => this.keys.has(a) || b && this.keys.has(b) || c && this.keys.has(c) ? 1 : 0; if (!dt) return;
