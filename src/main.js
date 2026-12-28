@@ -34,7 +34,7 @@ import { EXT } from './world/places.js';
 import { treeFinder, bedFinder, landmarkFinder, famous, shipFinder, boatFinder, doorFinder } from './app/finders.js';
 
 const sf = window.sf = { ready: false, THREE, diary }, Q = new URLSearchParams(location.search), STILL = Q.has('still'), canvas = document.getElementById('c');
-const skip = new Set((Q.get('skip') || '').split(',')), first = sf.first = VIEWS[Q.get('view')] ?? VIEWS.hyde;
+const skip = new Set((Q.get('skip') || '').split(',')), first = VIEWS[Q.get('view')] ?? VIEWS.hyde;
 
 // An ordinary visit by day begins on Hyde Street and looks at the bay. The city behind that view and the freeways are not in the picture: they are made while it already stands, and dissolve into view.
 // Still pictures, films, other views, visits at night and the tools that record something have everything before the first picture, and so has ?all.
@@ -43,6 +43,7 @@ const seen = () => { const x = first.look[0] - first.at[0], z = first.look[2] - 
 
 // Everything the city is made of starts on its way at once, before anything else is done, in the order in which it is needed. Files are unpacked and models built by helpers off the main thread.
 const view = FIRST ? seen() : null, town = new Town(view), homes = new Houses({ x: first.at[0], z: first.at[1], y: first.y, h: first.h ?? 1.7, zoom: zoomOf(first.fov), view });
+sf.first = view ? { ...first, wide: view.wide } : first; // give landmarks the same horizontal field as the houses
 const file = { shaders: Q.has('shaders') ? null : fetch('/world/shaders.bin').then(async r => (await unpack(await r.arrayBuffer()))[0]).catch(() => null), /* small, and everything waits for it: read here instead of queueing for a helper */ decals: Q.has('prepare') ? null : load('decals.bin').catch(() => null), lee: Q.has('prepare') ? null : load('lee.bin').catch(() => null), streets: load('streets.bin', 'streets'), land: load('land.bin', 'land'), lines: load('lines.bin'), sheets: load('sheets/all.bin'), buildings: load('buildings.bin'), tone: load('tone.bin'), roads: load('roads.bin', 'roads'), ponds: load('ponds.bin').catch(() => []), surf: load('surf.bin').catch(() => null), fog: load('fog.bin').catch(() => null) };
 for (const [n, job] of [['dress.bin'], ['things.bin'], ['trees.bin'], ['bay.bin', 'bay'], ['parked.bin'], ['folk/cast.bin', 'cast'], ['folk/moves.bin'], ['grown.bin', 'grown'], ['photos.bin', 'photos'], ['clear.bin', 'clear']]) early(n, job); dress.fetchCode(LATER);
 const image = Object.fromEntries(['soft.avif', 'ground-road.webp', 'ground-walk.webp', 'ground-kind.webp'].map(n => [n.split('.')[0], picture(n)]));
