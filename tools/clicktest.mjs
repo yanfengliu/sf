@@ -1,8 +1,22 @@
 // Clicks on one of everything through real mouse events and checks what gets selected. node tools/clicktest.mjs [case,case...]   Pictures go to .cache/shots/sel-*.jpg
+// With "pagoda --delay-town", leave a distant city file in transit
+// until the pagoda has been clicked. Its own outline is already here.
 import { chromium } from 'playwright';
+import { SECTIONS } from '../src/world/town/record.js';
+const delay = process.argv.includes('--delay-town');
+if (delay && process.argv[2] !== 'pagoda') throw Error('Use pagoda --delay-town');
+let release, held = false;
 const only = process.argv[2]?.split(','), b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] });
 try {
   const p = await b.newPage({ viewport: { width: 1600, height: 900 } }), errs = []; p.on('pageerror', e => errs.push(e.message.slice(0, 300)));
+  if (delay) {
+    const wait = new Promise(ok => { release = ok; });
+    await p.context().route(url => url.pathname.endsWith('/world/homes/' + (SECTIONS - 1) + '.bin'), async r => {
+      held = true;
+      await wait;
+      await r.continue().catch(() => {});
+    });
+  }
   await p.goto((process.env.SF_PAGE ?? 'http://localhost:5211') + '/'); await p.waitForFunction(() => window.sf?.controls || window.sf?.failed, null, { timeout: 100000 }); await p.waitForTimeout(1200);
   // view: where to stand. at: the world point to click (or a function that finds it when the time comes). off: miss by this many pixels.
   const CASES = {
@@ -22,6 +36,10 @@ try {
   let bad = 0; for (const [n, c] of Object.entries(CASES)) {
     if (only && !only.includes(n)) continue; let got, x, y, tries = 0; for (let k = 0; k < 4 && !c.want.test(got ?? ''); k++) { tries++; // something may be passing or standing in front: try again, or another one
       await p.evaluate(async ([v, k]) => { window.__try = k; sf.select.clear(); sf.setView(v.startsWith('(') ? await (0, eval)(v)() : JSON.parse(v)); }, [typeof c.view === 'function' ? `(${c.view})` : JSON.stringify(c.view), k]); await p.waitForTimeout(k ? 1500 : 800);
+      if (delay && !k) {
+        await p.waitForFunction(() => sf.town.lots.length >= 2 && sf.dress.landmarks.works?.list.find(w => w.id === 'peace-pagoda')?.near?.state === 'here', null, { timeout: 60000 });
+        if (!held) throw Error('The distant file was not delayed');
+      }
       if (c.part) { await p.waitForTimeout(1500); [x, y] = [c.part[0] * 1600, c.part[1] * 900]; } else [x, y] = await p.evaluate(a => { const q = a.startsWith('(') ? (0, eval)(a)() : JSON.parse(a), v = new sf.THREE.Vector3(...q).project(sf.engine.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, typeof c.at === 'function' ? `(${c.at})` : JSON.stringify(c.at));
       await p.mouse.click(x + (c.off?.[0] || 0), y + (c.off?.[1] || 0)); await p.waitForTimeout(400); await p.waitForFunction(() => !sf.select.item || sf.select.item.title.trim(), null, { timeout: 3000 }).catch(() => {}); /* people's cards come from a helper */ got = await p.evaluate(() => sf.select.item ? `${sf.select.item.title}: ${(sf.select.item.text || '').replace(/\n/g, ', ')}` : 'nothing'); }
     const ok = c.want.test(got); if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', n.padEnd(9), got, `(${x.toFixed(0)}, ${y.toFixed(0)})`, tries > 1 ? `at try ${tries}` : ''); /* more than one try now and then is somebody walking past; often the same one is a fault (flowers over the edge of their bed, 26 December) */ await p.screenshot({ path: `.cache/shots/sel-${n}.jpg`, type: 'jpeg', quality: 85 });
@@ -29,5 +47,6 @@ try {
   console.log(bad ? `${bad} failed` : 'all ok', errs.length ? errs : '');
   if (bad || errs.length) process.exitCode = 1;
 } finally {
+  release?.();
   await b.close();
 }

@@ -52,7 +52,24 @@ export function landmarkFinder(engine) {
 
 // The famous buildings that come and go (world/assets/landmarks/stream.js): what a click finds, and walls instead of those of the houses they stand for.
 export function famous(sf, works) {
-  const plans = new Map(), plan = w => { if (!plans.has(w)) { let best = null, most = 0; for (const [x, z] of w.over ?? []) for (const o of sf.town?.outlines(x - 1, z - 1, 2) ?? []) { if (!inside(o.p, x, z)) continue; let a = 0; o.p.forEach((q, i) => { const s = o.p[(i + 1) % o.p.length]; a += q[0] * s[1] - s[0] * q[1]; }); if (Math.abs(a) > most) { most = Math.abs(a); best = o.p; } } plans.set(w, best); } return plans.get(w); };
+  // The pagoda can already be on screen while the far districts load.
+  // Use independent outlines straight away. For a landmark that borrows
+  // a house's footprint, don't cache a miss or select its entire radius
+  // while the corresponding town records are still in transit.
+  let complete = false;
+  const plans = new Map(), plan = w => {
+    if (plans.has(w)) return plans.get(w);
+    let best = null, most = 0;
+    for (const [x, z] of w.over ?? []) for (const o of sf.town.outlines(x - 1, z - 1, 2)) {
+      if (!inside(o.p, x, z)) continue;
+      let a = 0;
+      o.p.forEach((q, i) => { const s = o.p[(i + 1) % o.p.length]; a += q[0] * s[1] - s[0] * q[1]; });
+      if (Math.abs(a) > most) { most = Math.abs(a); best = o.p; }
+    }
+    if (complete) plans.set(w, best);
+    else if (!best && w.over?.length) return [];
+    return best;
+  };
   sf.pick(works.find(plan, ring));
   // A walkable setback can replace the walls at street level while the
   // building behind it keeps its own outline, door and click target.
@@ -63,7 +80,19 @@ export function famous(sf, works) {
     }
     return owners.get(at);
   };
-  sf.solids.change(works.list.flatMap(w => w.openGround ?? w.over ?? []), works.walls(plan, townAt));
+  const install = list => {
+    if (list.length) sf.solids.change(list.flatMap(w => w.openGround ?? w.over ?? []), works.walls(plan, townAt, list));
+  };
+  const now = [], later = [];
+  for (const w of works.list) {
+    if (!w.wallHouses && (w.ring || w.walls)) now.push(w);
+    else later.push(w);
+  }
+  install(now);
+  sf.town.whole.catch(() => {}).then(() => {
+    complete = true;
+    install(later);
+  });
 }
 
 // ---- along the water: historic ships as moored (stern x, z, bow x, z, beam, height), piers, and boats under way
