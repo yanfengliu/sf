@@ -266,6 +266,8 @@ node tools/heavy.mjs bake --as life --gb 4 -- node tools/life/curb-space.mjs --p
 
 Use the checked `<fit>/parked.bin` for the world and `<fit>/roads.bin` for the new life folder with the measured `rails.bin`. Keep the original survey and measurements for any repeat. Check lot classifications with `tools/bake/lotcars.mjs`, then lamps with `tools/bake/lots.mjs` and refresh `things.mjs` when the list changes. Run `lines.mjs` again to recompute pull-ins. Remeasuring lanes on the adjusted parking would change the reference paths.
 
+Use `--fitted <fit>` for both days to keep the bicycle paths used for the parking check. The page job compares the new folder’s `roads.bin` and the installed `parked.bin` byte for byte with the approved pair. It verifies the path columns and turn order before planning and again before packing bicycle trips. A saved fit keeps both files together. An installed world keeps the matching road file in its `life` folder. Without this option a fresh survey still measures where bicycles ride.
+
 ### Generating the two days
 
 Run the following after terraces, furniture and parking agree. A changed lamp or street object affects every sheet within 12 m. A partial update can pass the affected sheets to `stage.mjs` with `--sheets` separated by commas. That command joins the nets and refreshes the affected curbs.
@@ -273,11 +275,12 @@ Run the following after terraces, furniture and parking agree. A changed lamp or
 ```
 node tools/bake/life/lines.mjs --dir <new folder>
 node tools/bake/life/stage.mjs --jobs 3 --dir <new folder>
-node --max-old-space-size=12500 tools/bake/life/page.mjs --day 179 --check --dir <new folder>
+node tools/life/fitted.mjs --dir <new folder> --fitted <fit>
+node --max-old-space-size=12500 tools/bake/life/page.mjs --day 179 --check --dir <new folder> --fitted <fit>
 node tools/bake/life/outside.mjs --day 179 --jobs 2 --dir <new folder>
 node tools/bake/life/spread.mjs --day 179 --jobs 2 --dir <new folder>
 node tools/bake/life/lean.mjs --day 179 --dir <new folder>
-node --max-old-space-size=12500 tools/bake/life/page.mjs --day 190 --check --dir <new folder>
+node --max-old-space-size=12500 tools/bake/life/page.mjs --day 190 --check --dir <new folder> --fitted <fit>
 node tools/bake/life/porches.mjs --dir <new folder>
 node tools/bake/life/outside.mjs --day 190 --jobs 2 --likes 179 --dir <new folder>
 node tools/bake/life/spread.mjs --day 190 --jobs 2 --likes 179 --dir <new folder>

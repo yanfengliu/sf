@@ -1,5 +1,6 @@
 // The people of a day as the page loads them: for every sheet and hour who is in the open, on which way or in which place, in which body. Exact spots, lights and lanes are worked out by the helper of the page (src/world/life/stream.js).
 //   node tools/bake/life/page.mjs --day 179 [--stage 5]   the whole city; with --stage the ground plans of all sheets are made again first, with room for the crowds of this day
+//   --fitted <folder>   reuse the checked pair of roads.bin and parked.bin from curb-space.mjs
 //   --check       test this day's record before packing. Keep the files for inspection, but return failure if a rule broke.
 //   node tools/bake/life/page.mjs --day 179 --sheets J3    only that sheet: the day happens for the sheet alone (others may be added: J3,K3 lets it happen for the first one)
 //   await bake(view, ['J3'], { dir, say })                 the same from a day that has happened already
@@ -114,8 +115,37 @@ export async function bake(view, names = null, { dir = OUT, say = console.log, w
   } log('counted'); const file = hours.write(dir, { n: body.length, body: Uint8Array.from(body, b => b + 1), slow, age }); for (const a of about) Object.assign(a, file.sheets.find(q => q.name === a.name)); about.sort((a, b) => b.bytes - a.bytes); log(`${persons} people in the open, ${(file.bytes / 1e6).toFixed(1)} MB for the day and ${Math.round(file.folk / 1000)} KB for everybody; ${(file.quick / file.walks * 100).toFixed(1)} % of the ways are the quickest; largest hour ${Math.round(Math.max(...about.map(a => a.most)) / 1000)} KB; ${about.slice(0, 12).map(a => `${a.name} ${a.walks}/${a.stays} ${(a.bytes / 1e6).toFixed(2)}`).join(', ')}`);
   const { floors } = await pier(); aboutFile(dir, o => { o.floors = floors; o.bodies = cast.map(c => c.id); o.people = W.nPeople; /* ids from here on are visitors */ const was = o.days[day.day]; o.days[day.day] = { ...was, words: day.life.K.date(day.day).words, sheets: [...new Set([...(was?.sheets ?? []), ...few.map(s => s.name)])].sort() }; }); return { J, net, out, about, stat };
 }
+// Measure strips against the unfitted survey only. Once curb-space has fitted the
+// parking to these paths, measuring them again can put riders back inside parked cars.
+export async function fittedLanes(dir, fit, read = fs.readFileSync) {
+  if (typeof fit !== 'string' || !fit.trim()) throw Error('Give --fitted the folder with the paired roads.bin and parked.bin');
+  const world = path.join(ROOT, 'public/world'), folder = path.resolve(fit);
+  // A saved fit holds both files together. An installed world also has an
+  // unrelated roads.bin at its root, so use the one under life in that layout.
+  const roads = fs.existsSync(path.join(folder, 'life', 'roads.bin')) ? path.join(folder, 'life') : folder;
+  function same(name, current, approved) {
+    const bytes = read(path.join(current, name));
+    if (!bytes.equals(read(path.join(approved, name)))) throw Error(name + ' differs from the parking fit');
+    return bytes;
+  }
+  const bytes = same('roads.bin', dir, roads);
+  same('parked.bin', world, folder);
+  const { Paths } = await import('../../../src/world/life/roads.js');
+  const items = await unpack(bytes), bikes = items.find(it => it.name === 'bikes')?.data;
+  if (!bikes?.bo || !bikes.bg || !bikes.bl) throw Error('Missing or incomplete fitted bicycle paths');
+  const B = new Paths(items);
+  if (B.bo.length !== B.m * 2 || B.bg.length !== B.m || B.bl.length !== Math.ceil(B.m / 4)) {
+    throw Error('Missing or incomplete fitted bicycle paths');
+  }
+  if (B.mark() !== B.stamp) throw Error('Bicycle turns differ from the street table');
+  return B.stamp;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { open, box, args, memory } = await import('../../life/open.mjs'), { View } = await import('../../../src/life/view.js'), number = +(args.day ?? 179), list = args.sheets && args.sheets !== true ? String(args.sheets).split(',') : null, t0 = performance.now(), life = await open(+(args.seed ?? 1)), day = life.day(number, { box: list ? box(list[0]) : null, books: false }); console.log(`planned after ${((performance.now() - t0) / 1000).toFixed(0)} s; ${memory()}`); day.run(); console.log(`the day has happened after ${((performance.now() - t0) / 1000).toFixed(0)} s; ${memory()}`); const view = new View(day);
+  const { open, box, args, memory } = await import('../../life/open.mjs');
+  const dir = args.dir ? path.resolve(String(args.dir)) : OUT;
+  if (args.fitted) await fittedLanes(dir, args.fitted);
+  const { View } = await import('../../../src/life/view.js'), number = +(args.day ?? 179), list = args.sheets && args.sheets !== true ? String(args.sheets).split(',') : null, t0 = performance.now(), life = await open(+(args.seed ?? 1)), day = life.day(number, { box: list ? box(list[0]) : null, books: false }); console.log(`planned after ${((performance.now() - t0) / 1000).toFixed(0)} s; ${memory()}`); day.run(); console.log(`the day has happened after ${((performance.now() - t0) / 1000).toFixed(0)} s; ${memory()}`); const view = new View(day);
   if (args.check) {
     const { check } = await import('../../life/test.mjs');
     if (check(day, { sheet: list?.[0] ?? 'all', show: args.show ?? 0 })) process.exitCode = 1;
@@ -125,7 +155,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!list) { const f = path.join(FACTS, 'crowds.json'), W = life.W, T = W.transit, old = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}, all = old.of === W.nPlaces ? old : { of: W.nPlaces, days: {} }, C = all.days[number] = crowds(view); fs.writeFileSync(f, JSON.stringify(all)); console.log('most people at once: ' + Object.entries(C).sort((a, b) => b[1] - a[1]).slice(0, 50).map(([k, n]) => `${n} ${+k >= 2e6 ? 'at the stop ' + T.names[+k - 2e6] : W.placeName(+k) || W.kind(+k) + ' at ' + W.xz(+k).map(Math.round)}`).join(', '));
     if (args.stage) { const r = spawnSync(process.execPath, ['--max-old-space-size=6000', path.join(ROOT, 'tools/bake/life/stage.mjs'), '--jobs', String(args.stage), ...(args.dir ? ['--dir', String(args.dir)] : [])], { stdio: ['ignore', 'ignore', 'inherit'] }); console.log(`ground plans after ${((performance.now() - t0) / 1000).toFixed(0)} s, ${r.status ? 'some FAILED' : 'all well'}`); if (r.status) process.exit(1); } }
   // The trips by car come from the same day, so that nobody drives who is on foot at that moment.
-  const dir = args.dir ? path.resolve(String(args.dir)) : OUT, { drives } = await import('./drives.mjs'), { ridden, runs } = await import('./runs.mjs'), { cards } = await import('./cards.mjs'), { days } = await import('./days.mjs'), { parked } = await import('./parked.mjs'); const cars = await drives(view, { dir }), wear = await wardrobe(view), lead = leads(day.S); for (const p of cars.who) wear.dress(p); { const { bikes, strips } = await import('./bikes.mjs'); await strips({ dir }); await bikes(view, { dir, wear, lead }); } // those on bicycles stand in the same files, behind the cars
+  const { drives } = await import('./drives.mjs'), { ridden, runs } = await import('./runs.mjs'), { cards } = await import('./cards.mjs'), { days } = await import('./days.mjs'), { parked } = await import('./parked.mjs'); const cars = await drives(view, { dir }), wear = await wardrobe(view), lead = leads(day.S); for (const p of cars.who) wear.dress(p);
+  const { bikes, strips } = await import('./bikes.mjs');
+  // Check once more after the simulation, in case either input changed during the run.
+  if (args.fitted) await fittedLanes(dir, args.fitted);
+  else await strips({ dir });
+  await bikes(view, { dir, wear, lead }); // those on bicycles stand in the same files, behind the cars
   // The buses and everybody in them; lines.bin (lines.mjs) has to fit the present table of streets.
   await ridden(view, { wear, lead }); await runs(number, { dir }); await bake(view, list, { dir, wear, lead }); console.log(memory()); if (args.hours) process.exit(process.exitCode ?? 0); // --hours: the footways and hours alone
   // Who they all are, and their whole day in words.
