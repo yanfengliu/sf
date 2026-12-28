@@ -65,7 +65,21 @@ export class TreeLib {
   pick(id, H, R, seed) { let b = null, bc = 1e9; for (const m of this.species[id] ?? []) { const c = Math.abs(Math.log(H / m.H)) + 0.6 * Math.abs(Math.log((R / H) / (m.R / m.H))) + ((seed * 7919 + m.k * 0.618) % 1) * 0.35; if (c < bc) { bc = c; b = m; } } return b; }
   forest(list, o) { return new Forest(this, list, o); }
   // Everything a helper needs to lay out a forest; the answer goes to forest() as `laid`. -> arguments of layout()
-  async order(src, more) { const it = toLay(this, src, more); for (;;) { const { value, done } = it.next(); if (done) return value; await new Promise(r => setTimeout(r, 0)); } }
+  // The first picture waits for these heights. Give the browser a turn about
+  // every 8 ms, then resume ahead of other loading jobs if possible. Later
+  // woods leave time for the moving picture after every batch.
+  async order(src, more, opening = false) {
+    const it = toLay(this, src, more);
+    let since = performance.now();
+    for (;;) {
+      const { value, done } = it.next();
+      if (done) return value;
+      if (opening && performance.now() - since < 8) continue;
+      if (opening && globalThis.scheduler?.yield) await globalThis.scheduler.yield();
+      else await new Promise(r => setTimeout(r, 0));
+      since = performance.now();
+    }
+  }
 }
 
 // What layout() needs to know, all of it plain, so that a helper can do it. Only the page knows where the ground is: it works out the foot of every tree, and in the measured streets round Lombard and Hyde which of them stand on a sidewalk.
