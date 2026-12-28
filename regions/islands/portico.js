@@ -30,3 +30,13 @@ export const lobby = { e: 1, at: [26.668, johnson(26.668)], aim: outward, width:
 export const main = { e: 10, at: [4.2, 41.4], aim: [-1, 0], width: 2.2, y: front };
 export const garden = { e: 4, at: [55, 34.2], aim: [1, 0], width: 1.9, y: rear };
 export const garage = { e: 2, at: [43.6, johnson(43.6)], aim: outward, width: 6.1, y: 4.24 };
+
+// Measured along Johnson Street from the middle of the garage.
+export function johnsonPoint(along, out) {
+  const [u, v] = garage.at, [a, b] = garage.aim;
+  return world(u + out * a - along * b, v + out * b + along * a);
+}
+export function johnsonSlot(x, z) {
+  const [u, v] = garage.at, [a, b] = garage.aim, [r, t] = local(x, z);
+  return [-(r - u) * b + (t - v) * a, (r - u) * a + (t - v) * b];
+}
