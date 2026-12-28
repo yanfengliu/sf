@@ -36,12 +36,16 @@ export class Engine {
     r.debug.checkShaderErrors = !!import.meta.env?.DEV || /[?&](still|shaders|check)\b/.test(location.search); // asking after errors stops the page once for every shader; tools/shaders.mjs does it before anything is published
     r.extensions.has('WEBGL_multi_draw'); // asking switches it on, and that must happen before the first shader is built: a shader built without it cannot tell the parts of a grouped draw apart
     r.capabilities.getMaxAnisotropy(); // the answer is kept; asked later, it would wait for everything the card has been given by then
+    // Remember WebGL's defaults before the first partial texture upload. Looking them up
+    // mid-frame would wait for the driver to finish the work already queued.
+    { const gl = r.getContext(); for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS]) r.state.pixelStorei(k, 0); }
     r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.sortObjects = false; r.info.autoReset = false;
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.12, 600000); this.opaque = new THREE.Scene(); this.casters = new THREE.Scene(); this.forward = new THREE.Scene(); this.water = new THREE.Scene();
     { const add = this.forward.add; this.forward.add = (...list) => { for (const o of list) o.traverse(({ material: m }) => { if (m?.isRawShaderMaterial && m.fragmentShader.includes('FOGGY')) (m.defines ??= {}).FOGGY = ''; }); return add.apply(this.forward, list); }; } /* what is drawn after the fog bank fades in it by itself */ this.scenes = [this.opaque, this.casters, this.forward, this.water]; for (const s of this.scenes) s.matrixWorldAutoUpdate = false; // what moves writes its own matrixWorld; everything else is placed once, see settle()
     this.sky = new Sky(r); this.shadows = new Shadows(r, shadowSize, (this.afar = new Afar(this)).u); this.frameNo = 0; this.scale = 1; this.jitter = true; this.first = true; this.debug = 0;
     const v = this.view = { tDepth: { value: null }, uProj: { value: new THREE.Vector4() }, uDz: { value: new THREE.Vector2() }, uCamRot: { value: new THREE.Matrix3() }, uCam: frame.uCam, uRes: { value: new THREE.Vector2() }, uFrame: { value: 0 } };
     const none = new THREE.DataTexture(new Uint32Array(4), 1, 1, THREE.RGBAIntegerFormat, THREE.UnsignedIntType); none.internalFormat = 'RGBA32UI'; none.needsUpdate = true; this.g = { tG: { value: none } }; /* whole numbers from the start: whatever draws before the first frame would be refused otherwise */ const S = this.sky, sk = { tSky: S.u.tSky, uSun: S.u.uSun, uSunCol: S.u.uSunCol, uSunE: S.u.uSunE, uTime: S.u.uTime, uCloud: S.u.uCloud, uCloudAt: S.u.uCloudAt }; this.skyU = sk; this.plain = S.plain;
+    this.pPick = new Pass(VIEW + GBUF + `in vec2 vUv; out vec4 o; uniform vec2 uAt, uStep; void main() { vec2 at = uAt + (floor(gl_FragCoord.xy) - 1.0) * uStep; float d = textureLod(tDepth, at, 0.0).r; vec3 r = rayAt(at); float L = length(r), t = d <= 0.0 ? 0.0 : linZ(d) * L, w = r.y < -1e-4 && uCam.y > 1.0 ? (uCam.y - 0.95) * L / -r.y : 0.0; float k = gA(gAt(at)).a; o = vec4(t > 0.0 && w > 0.0 ? min(t, w) : max(t, w), t > 0.0 && (w <= 0.0 || t < w) && k > 0.5 && k < 1.5 ? 1.0 : 0.0, 0, 1); }`, { ...this.view, ...this.g, uAt: { value: new THREE.Vector2() }, uStep: { value: new THREE.Vector2() } }, { name: 'pick' });
     this.ambient = { uSH: { value: S.sh }, uGroundCol: { value: new THREE.Vector3(0.11, 0.105, 0.095) } };
     this.hooks = { lightDefs: 'vec4 mirror(vec3 p, vec3 n, vec3 d, float far, float ns) { return vec4(0.0); }\n', lightAmbient: '', uniforms: {} }; this.sets = []; this.overlays = []; this.glows = []; /* whatever only shines at night and draws itself: shore lights, strings of lamps */
     this.leaf = { value: new THREE.Vector4(1.0, 1.06, 0.97, 0.97) }; this.crown = { value: new THREE.Vector4(0.028, 0.05, 4, 5) }; // both fitted to drone photographs of the crooked block under an overcast sky
@@ -238,7 +242,12 @@ export class Engine {
     this.targets = [this.gb, this.ao, this.aoB, this.hdr, ...this.hist, this.lumT, ...this.bloom.flat()]; this.blank = true; /* made anew, nothing drawn into them yet */ const w0 = this.warm; if (!keep) { this.reset(); if (w0 > 4) this.warm = w0; } this.onResize?.(iw, ih);
   }
   // Compile everything at once instead of one after another at first use: the driver works on them in parallel.
-  compile() { const r = this.r, all = new Set(); r.setRenderTarget(this.hdr); for (const [s, cam] of [...Pass.all].map(p => [p.scene, Pass.camera]).concat([this.opaque, this.casters, this.water, this.forward].map(s => [s, this.camera]))) for (const m of r.compile(s, cam)) all.add(m); r.setRenderTarget(null); return built(r, [...all]); }
+  async compile() {
+    const r = this.r, all = new Set(); r.setRenderTarget(this.hdr); for (const [s, cam] of [...Pass.all].map(p => [p.scene, Pass.camera]).concat([this.opaque, this.casters, this.water, this.forward].map(s => [s, this.camera]))) for (const m of r.compile(s, cam)) all.add(m); r.setRenderTarget(null); await built(r, [...all]);
+    // The first control update reads the depth under the pointer. Cache the pick program's
+    // uniform locations now, while the driver has caught up, before drawing the city.
+    r.properties.get(this.pPick.material).currentProgram?.getUniforms();
+  }
   // Sends the geometry and tables of everything new in the scenes to the graphics card at once, instead of all together at the first picture. Draws nothing: the camera looks at empty space, no triangle is asked for.
   send() {
     const r = this.r, list = []; let seen = this.sent; if (!seen) { seen = this.sent = new WeakSet(); list.push(new THREE.Mesh(new THREE.PlaneGeometry(1, 1))); } const tex = t => { if (!t?.isTexture || seen.has(t) || t.isRenderTargetTexture || t.isExternalTexture || !t.version) return; seen.add(t); r.initTexture(t); };
@@ -254,7 +263,6 @@ export class Engine {
   async pickAround(x, y, step) { const b = await this.readAt(x, y, step), k = step / this.dpr; return b && [4, 1, 3, 5, 7, 0, 2, 6, 8].map(i => [b[i], (i % 3 - 1) * k, -(Math.floor(i / 3) - 1) * k, b.leaf[i]]); }
   async readAt(x, y, step) {
     if (this.picking || this.first || this.blank) return undefined; /* a buffer without a picture has no texture yet, and the graphics card would refuse the reading */ this.picking = true; this.pickT ??= rt(3, 3, { type: THREE.FloatType, filter: THREE.NearestFilter });
-    this.pPick ??= new Pass(VIEW + GBUF + `in vec2 vUv; out vec4 o; uniform vec2 uAt, uStep; void main() { vec2 at = uAt + (floor(gl_FragCoord.xy) - 1.0) * uStep; float d = textureLod(tDepth, at, 0.0).r; vec3 r = rayAt(at); float L = length(r), t = d <= 0.0 ? 0.0 : linZ(d) * L, w = r.y < -1e-4 && uCam.y > 1.0 ? (uCam.y - 0.95) * L / -r.y : 0.0; float k = gA(gAt(at)).a; o = vec4(t > 0.0 && w > 0.0 ? min(t, w) : max(t, w), t > 0.0 && (w <= 0.0 || t < w) && k > 0.5 && k < 1.5 ? 1.0 : 0.0, 0, 1); }`, { ...this.view, ...this.g, uAt: { value: new THREE.Vector2() }, uStep: { value: new THREE.Vector2() } }, { name: 'pick' });
     this.pPick.uniforms.uAt.value.set(x, y); this.pPick.uniforms.uStep.value.set(step / this.outW, step / this.outH); this.pPick.render(this.r, this.pickT); this.r.setRenderTarget(null); const b = new Float32Array(36); let ok = true; try { await this.r.readRenderTargetPixelsAsync(this.pickT, 0, 0, 3, 3, b); } catch { ok = false; } this.picking = false; return ok ? Object.assign(Array.from({ length: 9 }, (_, i) => b[i * 4]), { leaf: Array.from({ length: 9 }, (_, i) => b[i * 4 + 1] > 0.5) }) : undefined;
   }
   render(dt, time) {
