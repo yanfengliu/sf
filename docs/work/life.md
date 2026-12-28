@@ -293,6 +293,15 @@ Tuesday establishes the street preferences used by Saturday. Both page jobs rewr
 
 Use a separate refit folder so the check can compare the originals. After it passes, copy `J3/net.bin`, `K4/net.bin` and `J5/net.bin` from the refit into the new folder and `stage/J3.bin`, `stage/K4.bin` and `stage/J5.bin` into the matching life facts folder. Preserve each stage and its net together. The public files use the same edge, area and door numbers as the two days. The check reads the J3 and K4 turn tables, plays the walks using the flights and nearby parks and samples up to four standing formations per affected visit on J3 and J5. For an individual comparison, use the same `--sheets` list in both commands.
 
+When moving parked cars after both days are complete, keep the inventory unchanged. Use a JSON array with one `{"old":[x,z],"next":[x,z]}` per space using the original and replacement coordinates in metres. Include unassigned spaces. A move may cross a sheet boundary. The owner files use the nearest decimetre within a sheet, so the check compares the full parking survey, each owner’s schedule and the click result at the start and last second of every moved stay.
+
+```
+node tools/bake/life/park-moves.mjs --dir <new folder> --moves <moves.json> --out <parking refit>
+node tools/life/park-moves.mjs --dir <new folder> --moves <moves.json> --after <parking refit> --from <old parked.bin> --to <new parked.bin>
+```
+
+Run this once on the original schedules. Install only the checked `parked/<day>/<sheet>.bin` files from the refit together with the matching `parked.bin`.
+
 Trips are written as turns at the crossings of `roads.bin`; its stamp changes when the order of the exits does, and trips and bus lines of another stamp are refused. When the ground changes under finished trips (a curb moves), measure the lanes anew into another folder (`lanes.mjs`, `bikes.mjs`) and let `keep.mjs <old roads.bin> <new> <out>` hold the order of the exits: the result can take the old one's place at once.
 
 The ground plans (`stage`) measure against the houses, sidewalks and things as they are drawn, and take the tables outside cafés as they stand in `tables.json`. When houses, sidewalks or street things change, `terraces.mjs` comes first; then the furniture (`tools/bake/things.mjs`) and the ground plans, nets and hours have to follow, or people sit where no chair is.
@@ -423,6 +432,7 @@ What the facts do not say and somebody had to decide. The number behind each sta
 
 **For the next whole run:**
 
+- At Chinatown station on K4, use the public hall and plaza at (994.75, 752) when assigning homes and jobs. The old footprint still has 24 simulated households with 29 residents and an office with six workers. Keep their north entrance near (993.70, 731.70) until those assignments and both days have been rebuilt together. Match the site by position because the door number changes between surveys.
 - **New buildings:** the homes of `data/work/houses/late.json` are lived in (66 the assessor's roll did not have; the others stand on lots whose people were there already). Offices and shops in the new houses have no workers and customers of their own yet.
 - **Wider sidewalks on Market Street** at 21 places: the lanes keep clear of them since 27 December, 05:15 (`keep.mjs`; five values beside the island of Lotta's Fountain stand there by hand: at the next whole run measure the lanes anew before the trips are written and look whether they are still needed); bus stops and footways still follow the older ground. The four openings at 16th and 24th Street (`regions/soma/entrances/plazas.plan.js`) are not in the ground plans yet.
 - **Then:** the players and the morning groups of Portsmouth Square and Washington Square (`regions/north-beach/portsmouth-plan.js`); runners, bicycles and dogs on the promenade of Crissy Field; hand trucks, crates and people who lean at a wall; bicycles at the racks; riders for the trains at 4th and King; the parked cars once more when the parklets have been cleared.
