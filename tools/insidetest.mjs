@@ -12,6 +12,29 @@ try {
   try { await context?.close(); } finally { await b?.close(); }
 }
 
+// The GL camera takes a different subpixel sample on every draw. The
+// button must stay still while the player and its anchor are stationary.
+// Count distinct renders so skipped display callbacks cannot mask motion.
+async function travelOfLabel(p, count) {
+  return p.evaluate(count => new Promise(resolve => {
+    const el = document.querySelector('#card button'), e = sf.engine;
+    const xs = [], ys = [], start = performance.now();
+    let last = e.frameNo;
+    function measure() {
+      if (last !== e.frameNo) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width && rect.height) { xs.push(rect.x); ys.push(rect.y); }
+        last = e.frameNo;
+      }
+      if (xs.length === count || performance.now() - start > 6000) {
+        const span = a => a.length < count ? Infinity : Math.max(...a) - Math.min(...a);
+        resolve({ x: span(xs), y: span(ys) });
+      } else requestAnimationFrame(measure);
+    }
+    requestAnimationFrame(measure);
+  }), count);
+}
+
 async function visits(p) {
 await p.goto((process.env.SF_PAGE ?? 'http://localhost:5211') + '/'); await p.waitForFunction(() => window.sf?.inside?.open && sf.exit || window.sf?.failed, null, { timeout: 100000 });
 const HYDE = "sf.houses.find(r => r.no == 2310 && /HYDE/i.test(r.st))", near = (a, b, d) => Math.hypot(...a.map((v, i) => v - b[i])) < d;
@@ -34,12 +57,22 @@ let bad = 0; for (const [n, c] of Object.entries(CASES)) {
   if (only && !only.includes(n)) continue; const why = [];
   await p.evaluate(([v, h, foot]) => { sf.select.clear(); sf.controls.free(); sf.setView(v); if (foot) sf.controls.setMode('walk'); window.__house = h ? (0, eval)(h) : { o: [0, 0] }; window.__door = null; }, [c.from, c.house, !!c.from.foot]); await p.waitForTimeout(700); const from = await state(); if (from.button) why.push('the button shows outside');
   const t0 = Date.now(); if (c.about) { // a house near a place, by where it stands
-    const where = await p.evaluate(async ([[x, z], tall, work]) => { const I = sf.inside, end = Date.now() + 25000; for (;;) { const seen = new Map(); for (let r = 0; r < (tall ? 130 : 60); r += 4) for (let a = 0; a < 6.28; a += 4 / Math.max(4, r)) { const X = x + Math.sin(a) * r, Z = z + Math.cos(a) * r, i = I.houseAt(X, Z); if (i < 0 || seen.has(i)) continue; const S = sf.solids.inside(X, Z); seen.set(i, [tall ? (S ? S.top - sf.groundAt(X, Z) : 0) : 1000 - r, X, Z, i]); } for (const best of [...seen.values()].sort((a, b) => b[0] - a[0]).slice(0, 12)) { window.__house = { o: [best[1], best[2]] }; const ok = work ? await I.walker.workAt(best[1], best[2]) : await I.walker.homeAt(best[1], best[2], tall ? 40 : 0); if (ok) return { ok, at: best.slice(1).map(v => Math.round(v)), high: tall ? Math.round(best[0]) : undefined }; } if (Date.now() > end) return null; await new Promise(f => setTimeout(f, 500)); } }, [c.about, !!c.tall, !!c.work]); if (!where?.ok) why.push(`no way in: ${JSON.stringify(where)}`); await p.waitForFunction(() => sf.exit.h && !sf.controls.trip && !sf.inside.walker.going, null, { timeout: 45000 }).catch(() => why.push('never got in')); await p.evaluate(() => { const h = sf.exit.h, d = h && sf.exit.door(h); window.__door = d ? [d.x, d.z] : null; }); if (c.tall) console.log('  the tall house:', JSON.stringify(where));
+    const where = await p.evaluate(async ([[x, z], tall, work]) => { const I = sf.inside, end = Date.now() + 25000; for (;;) { const seen = new Map(); for (let r = 0; r < (tall ? 130 : 60); r += 4) for (let a = 0; a < 6.28; a += 4 / Math.max(4, r)) { const X = x + Math.sin(a) * r, Z = z + Math.cos(a) * r, i = I.houseAt(X, Z); if (i < 0 || seen.has(i)) continue; const S = sf.solids.inside(X, Z); seen.set(i, [tall ? (S ? S.top - sf.groundAt(X, Z) : 0) : 1000 - r, X, Z, i]); } for (const best of [...seen.values()].sort((a, b) => b[0] - a[0]).slice(0, 12)) { window.__house = { o: [best[1], best[2]] }; const ok = work ? await I.walker.workAt(best[1], best[2]) : await I.walker.homeAt(best[1], best[2], tall ? 40 : 0); if (ok) return { ok, at: best.slice(1).map(v => Math.round(v)), high: tall ? Math.round(best[0]) : undefined }; } if (Date.now() > end) return null; await new Promise(f => setTimeout(f, 500)); } }, [c.about, !!c.tall, !!c.work]); if (!where?.ok) why.push(`no way in: ${JSON.stringify(where)}`); await p.waitForFunction(() => sf.exit.h && !sf.controls.trip && !sf.inside.walker.going, null, { timeout: 45000 }).catch(() => why.push('never got in'));
+    await p.evaluate(() => { const h = sf.exit.h, d = h && sf.exit.door(h); window.__door = d ? [d.x, d.z] : null; }); if (c.tall) console.log('  the tall house:', JSON.stringify(where));
   } else if (c.walk) { // on foot to the door, then in with W
     if (c.first) await p.keyboard.press('c');
     const ok = await p.evaluate(async deep => { let i = sf.homes.recs.indexOf(window.__house); await sf.inside.spot(i, { home: 0 }, true); if (deep) for (const [k, r] of sf.homes.recs.map((r, k) => [k, r]).filter(([, r]) => r.o && Math.hypot(r.o[0] + 8, r.o[1] + 60) < 170).slice(0, 60)) { await sf.inside.spot(k, { home: 0 }, true); const h = sf.inside.houses.get(k), g = h?.ways?.gates[0]; if (!g) continue; const rooms = [0.7, 1.3, 1.9, 2.5, 3.1].map(d => { const [x, z] = h.ways.toWorld(g.at[0] + g.n[0] * (g.reach + d), g.at[1] + g.n[1] * (g.reach + d)); return sf.inside.at({ x, y: h.y + g.y + 1.6, z }); }); if (rooms.every(q => q && q === rooms[0])) { i = k; window.__house = r; break; } } const W = sf.inside.houses.get(i).ways, g = W.gates[0], [x, z] = W.toWorld(g.at[0] - g.n[0] * (g.reach + 1.6), g.at[1] - g.n[1] * (g.reach + 1.6)), [a, b] = W.toWorld(...g.at); window.__door = [a, b]; sf.setView({ at: [x, z], h: 1.68, look: [a, sf.groundAt(x, z) + 1.6, b], fov: 60 }); return true; }, c.out === 'door'); await p.waitForTimeout(2500); await p.keyboard.down('w'); await p.waitForFunction(() => sf.exit.h, null, { timeout: 15000 }).catch(() => why.push('could not walk in')); if (c.out === 'door') await p.waitForFunction(() => Math.hypot(sf.controls.cam.position.x - window.__door[0], sf.controls.cam.position.z - window.__door[1]) > 2.2, null, { timeout: 6000 }).catch(() => {}); else await p.waitForTimeout(500); await p.keyboard.up('w'); await p.waitForTimeout(400); void ok;
   } else { // a label with a button, as after a click on the house
-    await p.evaluate(() => { sf.select.mark(sf.select.house({ id: window.__house.id })); }); await p.waitForTimeout(250); await p.click('#card button', { timeout: 4000 }).catch(() => why.push('no button "Go inside"')); await p.waitForFunction(() => sf.exit.h && !sf.controls.trip && !sf.inside.walker.going, null, { timeout: 60000 }).catch(() => why.push('never got in')); await p.evaluate(() => { const h = sf.exit.h, d = h && sf.exit.door(h); window.__door = d ? [d.x, d.z] : null; });
+    await p.evaluate(() => { sf.select.mark(sf.select.house({ id: window.__house.id })); });
+    await p.waitForTimeout(250);
+    const span = await travelOfLabel(p, 16);
+    if (Math.max(span.x, span.y) > 0.1) why.push(`entry label moved by ${span.x.toFixed(2)}, ${span.y.toFixed(2)} px`);
+    const clicked = await p.click('#card button', { timeout: 4000 }).then(() => true, e => {
+      why.push('entry click failed: ' + e.message.replace(/\s+/g, ' ').slice(0, 320));
+      return false;
+    });
+    if (clicked) await p.waitForFunction(() => sf.exit.h && !sf.controls.trip && !sf.inside.walker.going, null, { timeout: 60000 }).catch(() => why.push('never got in'));
+    await p.evaluate(() => { const h = sf.exit.h, d = h && sf.exit.door(h); window.__door = d ? [d.x, d.z] : null; });
   } const light = await p.evaluate(() => new Promise(ok => { const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), L = [], draw = sf.engine.draw ?? null; c.width = 32; c.height = 18; void draw; const tick = () => { g.drawImage(document.querySelector('canvas'), 0, 0, 32, 18); const d = g.getImageData(0, 0, 32, 18).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; L.push(Math.round(s / d.length * 4 / 3)); if (L.length < 40) requestAnimationFrame(tick); else ok(L); }; requestAnimationFrame(tick); })); console.log('  light after arriving:', light.join(' ')); await p.waitForTimeout(300); const inside = await state(); await p.screenshot({ path: `.cache/shots/out-${n}-1.jpg`, type: 'jpeg', quality: 85 }); if (inside.inside === null) why.push('not inside'); if (!inside.button) why.push('no button inside');
   const t1 = Date.now(); if (c.out === 'button') await p.click('#out', { timeout: 4000 }).catch(() => why.push('the button cannot be clicked')); else if (c.out === 'door') { await p.mouse.click(300, 200); await p.waitForTimeout(600); const it = await p.evaluate(() => sf.select.item?.title); if (it) why.push(`the wall is ${it}`);
     const [x, y] = await p.evaluate(async first => {
@@ -55,7 +88,13 @@ let bad = 0; for (const [n, c] of Object.entries(CASES)) {
       if (!(Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && Math.abs(v.z) < 1)) throw Error('Door missing from the display');
       return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
     }, !!c.first);
-    await p.mouse.click(x, y); await p.waitForTimeout(700); const text = await p.evaluate(() => document.querySelector('#card.on.open button')?.textContent ?? 'none'); if (text !== 'Go outside') why.push(`the label offers: ${text}, ${await p.evaluate(([x, y]) => { const c = sf.controls.cam.position, h = sf.exit.h, d = sf.exit.door(h), W = h.ways, r = v => v.map(q => +q.toFixed(2)); return JSON.stringify({ it: sf.select.item?.title, click: r([x, y]), cam: r([c.x, c.y, c.z]), door: r([d.x, d.y, d.z]), plan: r(W.toPlan(c.x, c.z)), gates: W.gates.map(g => r([...g.at, ...g.n, g.w, g.y, g.reach])), hy: h.y, turned: r([sf.controls.yaw ?? 0, sf.controls.tyaw]) }); }, [x, y])}`); await p.screenshot({ path: `.cache/shots/out-${n}-label.jpg`, type: 'jpeg', quality: 85 }); const slid = await p.evaluate(() => new Promise(ok => { const b = document.querySelector('#card button'), L = [], tick = () => { const r = b.getBoundingClientRect(); L.push([r.x, r.y]); if (L.length < 50) requestAnimationFrame(tick); else ok({ x: Math.max(...L.map(q => q[0])) - Math.min(...L.map(q => q[0])), y: Math.max(...L.map(q => q[1])) - Math.min(...L.map(q => q[1])) }); }; requestAnimationFrame(tick); })); await p.screenshot({ path: `.cache/shots/out-${n}-view.jpg`, type: 'jpeg', quality: 85 }); console.log('  the label moves within 50 pictures by', slid.x.toFixed(2), slid.y.toFixed(2)); if (slid.x > 3 || slid.y > 3) why.push('the label does not keep still'); await p.click('#card button', { timeout: 3000, force: true }).catch(e => why.push('no button on the label: ' + e.message.replace(/\s+/g, ' ').slice(0, 300))); } else await p.keyboard.press(c.out);
+    await p.mouse.click(x, y); await p.waitForTimeout(700); const text = await p.evaluate(() => document.querySelector('#card.on.open button')?.textContent ?? 'none'); if (text !== 'Go outside') why.push(`the label offers: ${text}, ${await p.evaluate(([x, y]) => { const c = sf.controls.cam.position, h = sf.exit.h, d = sf.exit.door(h), W = h.ways, r = v => v.map(q => +q.toFixed(2)); return JSON.stringify({ it: sf.select.item?.title, click: r([x, y]), cam: r([c.x, c.y, c.z]), door: r([d.x, d.y, d.z]), plan: r(W.toPlan(c.x, c.z)), gates: W.gates.map(g => r([...g.at, ...g.n, g.w, g.y, g.reach])), hy: h.y, turned: r([sf.controls.yaw ?? 0, sf.controls.tyaw]) }); }, [x, y])}`); await p.screenshot({ path: `.cache/shots/out-${n}-label.jpg`, type: 'jpeg', quality: 85 });
+    const slid = await travelOfLabel(p, 50);
+    await p.screenshot({ path: `.cache/shots/out-${n}-view.jpg`, type: 'jpeg', quality: 85 });
+    console.log('  the label moves within 50 pictures by', slid.x.toFixed(2), slid.y.toFixed(2));
+    if (slid.x > 3 || slid.y > 3) why.push('the label does not keep still');
+    await p.click('#card button', { timeout: 3000 }).catch(e => why.push('no button on the label: ' + e.message.replace(/\s+/g, ' ').slice(0, 300)));
+  } else await p.keyboard.press(c.out);
   await p.waitForTimeout(60); const first = await state(); if (first.inside !== null && c.out !== 'button') why.push('still inside after the first picture'); for (const [k, t] of [[2, 120], [3, 220], [4, 500]]) { await p.waitForTimeout(t); await p.screenshot({ path: `.cache/shots/out-${n}-${k}.jpg`, type: 'jpeg', quality: 85 }); }
   await p.waitForFunction(() => !sf.controls.trip, null, { timeout: 15000 }).catch(() => why.push('the flight does not end')); const took = (Date.now() - t1) / 1000; await p.waitForTimeout(600); const s = await state(); await p.screenshot({ path: `.cache/shots/out-${n}-5.jpg`, type: 'jpeg', quality: 85 });
   if (c.walk && s.mode === 'walk') {

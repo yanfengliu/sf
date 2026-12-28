@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Pass, rt } from '../engine/common.js';
+import { frame } from '../engine/materials.js';
 import { VIEW, GBUF } from '../engine/renderer.js';
 // The city's lists shorten the kind of street to two letters.
 const KINDS = { St: 'Street', Av: 'Avenue', Wy: 'Way', Dr: 'Drive', Ct: 'Court', Pl: 'Place', Te: 'Terrace', Bl: 'Boulevard', Ln: 'Lane', Al: 'Alley', Cr: 'Circle', Rd: 'Road', Pz: 'Plaza', Pk: 'Park', Rw: 'Row', Hw: 'Highway', Wk: 'Walk', Hl: 'Hill' };
@@ -94,7 +95,9 @@ export class Selection {
   // Once cars and people stand where this picture shows them: the outline and the label go exactly there.
   place(it) {
     if (it.follow) { if (it.follow(it) === false) { this.mark(null); return; } this.shape(it); }
-    const v = _v.set(...(it.pin ?? it.top)).project(this.e.camera), [w, h] = this.size, ahead = v.z > -1 && v.z < 1 && Math.abs(v.x) < 1.6 && Math.abs(v.y) < 2.5; this.card.classList.toggle('on', ahead); if (!ahead) return;
+    // The overlay sees a camera shifted by a fraction of a pixel for
+    // antialiasing. Anchor the clickable label to the unshifted view.
+    const v = _v.set(...(it.pin ?? it.top)).applyMatrix4(frame.uCurVP.value), [w, h] = this.size, ahead = v.z > -1 && v.z < 1 && Math.abs(v.x) < 1.6 && Math.abs(v.y) < 2.5; this.card.classList.toggle('on', ahead); if (!ahead) return;
     const x = THREE.MathUtils.clamp((v.x + 1) / 2 * innerWidth - w / 2, 12, innerWidth - w - 12), y = THREE.MathUtils.clamp((1 - v.y) / 2 * innerHeight - h - 14, 12, innerHeight - h - 12); this.card.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
   }
   draw(target) {
