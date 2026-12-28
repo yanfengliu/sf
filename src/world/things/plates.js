@@ -65,7 +65,7 @@ export class Plates {
     const mat = gMaterial({ name: 'things-plate', side: THREE.DoubleSide, vert: VERT, frag: FRAG, uniforms: { tList: { value: null }, uZoom: T.uZoom, tPlate: { value: dataTexture(P, 3072, P.length / 12288, RGBA, F) }, tLetters: { value: tex }, tPlaces: { value: dataTexture(L.letters, 1024, L.letters.length / 4096, RGBA, F) }, tWords: { value: dataTexture(L.words, 1024, L.words.length / 4096, RGBA, F) } } }); for (const m of [mat.main, mat.shadow]) m.vertexShader = EXT + m.vertexShader; const part = { start: [0], count: [54] };
     this.group = new Group(engine, engine.opaque, g, mat.main, part, { name: 'things-plate', room: 256 }); this.cast = engine.shadows.cams.map((_, i) => new Group(engine, engine.casters, g, mat.shadow, part, { name: 'things-plate-shadow' + i, room: 256 })); this.ready = true;
   }
-  fill(G, eye, far) { G.spans(true); let k = 0; for (const r of this.nearRuns.around(eye, far)) { if (Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z) - r.r > far || sees(r.x, r.y, r.z, r.r) < 0 || ++k > 256) continue; G.span(0, r.a, r.n); } G.spans(false); }
+  fill(G, eye, far) { G.spans(true); let k = 0; for (const r of this.nearRuns.around(eye, far, far < FAR)) { if (Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z) - r.r > far || sees(r.x, r.y, r.z, r.r) < 0 || ++k > 256) continue; G.span(0, r.a, r.n); } G.spans(false); }
   draw(eye, zoom) { if (this.ready) this.fill(this.group, eye, FAR / zoom); }
   shadow(i, eye) { if (!this.ready) return; const G = this.cast[i]; if (i > 2) G.visible = false; else this.fill(G, eye, 160); }
 }
