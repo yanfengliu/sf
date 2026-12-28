@@ -243,7 +243,7 @@ function trafficCheck() {
 // Use both outer wheel positions of a wide vehicle as well as the
 // axle centre. On a bend the road mesh has its own section normals.
 function spanCheck() {
-  const { cast } = eastDeck();
+  const { cast, touches } = eastDeck();
   const R = new Roads(network), { east, west } = eastSpan();
   for (const [p, q] of [[east[0], R.corners(13320).at(-1)], [west.at(-1), R.corners(30372)[0]]]) {
     // lanes.mjs stores plan coordinates in 5 cm steps and heights
@@ -252,7 +252,7 @@ function spanCheck() {
     assert.deepEqual(p.map((a, i) => Math.fround(Math.round(a / steps[i]) * steps[i])), q, 'eastern road join');
   }
   for (const [name, path] of [['eastbound', east], ['westbound', west]]) {
-    let sample = 0, longest = 0, distance = 0;
+    let sample = 0, longest = 0, distance = 0, clear = 0;
     for (let i = 1; i < path.length; i++) {
       const [x, z, y] = path[i - 1], b = path[i], u = b[0] - x, v = b[1] - z;
       const length = Math.hypot(u, v), count = Math.ceil(length * 2);
@@ -263,6 +263,12 @@ function spanCheck() {
         for (let lane = -2; lane <= 2; lane++) for (const offset of [-1.18, 0, 1.18]) {
           const r = lane * 3.7 + offset;
           const a = x + t * u - r * v / length, c = z + t * v + r * u / length;
+          if (!offset && a < 5130) {
+            // The shoulder of a crosshead can project over the near lane.
+            // Check the full width between the wheel rays on both levels.
+            check(!touches(a, c, 1.31, h + .25, h + 4.08), 'crosshead above lane', a, c);
+            clear++;
+          }
           const hits = cast(a, c).filter(f => f.deck);
           const dy = Math.min(...hits.map(f => Math.abs(f.y - h)));
           check(dy < .015, 'east span wheel', a, c);
@@ -271,8 +277,8 @@ function spanCheck() {
         }
       }
     }
-    console.log(name, distance.toFixed(1), 'm,', sample, 'wheel samples, max', longest.toFixed(4), 'm');
-    assert.ok(distance > 3600 && sample > 100000);
+    console.log(name, distance.toFixed(1), 'm,', sample, 'wheel samples, max', longest.toFixed(4), 'm,', clear, 'clearances');
+    assert.ok(distance > 3600 && sample > 100000 && clear > 3000);
   }
 }
 
