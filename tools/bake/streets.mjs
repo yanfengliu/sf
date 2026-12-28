@@ -11,6 +11,7 @@ import { pack, inOrder } from './pack.mjs';
 import { CLS, layout } from './layout.mjs';
 import { surfaces, curbLines, curbAt, heroMargin, runs } from './surface.mjs';
 import { Drape } from './drape.mjs';
+import { lowerRecesses } from './houses/recesses.mjs';
 import { bedLid, bedLoops, crookedDetail, crookedPlan, edgeHeights, roadside, seat } from './crooked.mjs';
 import { cheapest } from './ground/cheapest.mjs'; import { homeWalls, on, onTop, wallSegments, wallTops } from './home-walls.mjs'; import { BRICKS } from './home-streets.mjs';
 import { bankWalls, edgeSide } from './bankwall.mjs'; import { cornerHedges } from './corner.mjs'; import { markings } from './markings.mjs'; import { REDS } from './surveyed-marks.mjs';
@@ -265,15 +266,21 @@ const marks = markings({ S, L, X, curbs, median, HALF, ways, roadD, walkD, brick
 // ---- walls hanging from the outer border hide any gap against the coarser terrain beyond
 for (let e = 0; e < D.triangles.length; e++) if (D.halfedges[e] < 0) { const t = Math.floor(e / 3), c = tc[t]; if (c === 255 || c === CLS.STAIR) continue; const i = D.triangles[e], j = D.triangles[e % 3 === 2 ? e - 2 : e + 1], p = P[i], q = P[j]; if (wet(i, c) && wet(j, c)) continue; const l = dist(p, q) || 1, nx = -(q[1] - p[1]) / l, nz = (q[0] - p[0]) / l; for (const s of [1, -1]) tileOf(p[0], p[1]).face([[p[0], height(i, c) - 4, p[1]], [q[0], height(j, c) - 4, q[1]], [q[0], height(j, c), q[1]], [p[0], height(i, c), p[1]]], [nx * s, 0, nz * s], [[0, 0, 9, 9]], [MAT.LOT, 0, 0, 0]); }
 
-const items = []; let nv = 0, ni = 0; for (const m of tiles.values()) { if (!m.i.length) continue; nv += m.count; ni += m.i.length / 3; items.push(m.item()); }
+const items = []; for (const m of tiles.values()) if (m.i.length) items.push(m.item());
+log('ground inside doors', lowerRecesses(items, DOORS));
+let nv = 0, ni = 0;
+for (const it of items) { nv += it.data.position.array.length / 3; ni += it.data.index.array.length / 3; }
 // Where the wharf models bring their own ground the triangles still count for heights but are not drawn: they stand at the end of their tile, after the first `keep` numbers.
 let hidden = 0; for (const it of items) { const I = it.data.index.array, p = it.data.position.array, on = [], off = []; for (let i = 0; i < I.length; i += 3) { const x = (p[I[i] * 3] + p[I[i + 1] * 3] + p[I[i + 2] * 3]) / 3, z = (p[I[i] * 3 + 2] + p[I[i + 1] * 3 + 2] + p[I[i + 2] * 3 + 2]) / 3; (x > -690 && x < 1040 && z > -1180 && z < -525 && covers(x, z) ? off : on).push(I[i], I[i + 1], I[i + 2]); } if (off.length) { it.keep = on.length; hidden += off.length / 3; it.data.index.array = I.constructor.from([...on, ...off]); } }
 for (const it of items) { const d = it.data, o = inOrder(d.index.array, { position: [d.position.array, 3], normal: [d.normal.array, 4], aG: [d.aG.array, 4], aT: [d.aT.array, 4] }); it.data = { position: { array: o.position, size: 3, step: [1 / 256, 1 / 1024, 1 / 256] }, normal: { array: o.normal, size: 4, norm: true }, aG: { array: o.aG, size: 4, step: 1 / 128 }, aT: { array: o.aT, size: 4 }, index: { array: Uint16Array.from(o.index) } }; }
-const buf = pack(items, { report: true }); fs.writeFileSync(path.join(OUT, 'streets.bin'), buf);
+// A trial leaves the public streets, shared line cache and neighbouring sheets alone.
+const trial = process.env.SF_HOME_STREETS;
+if (trial) fs.mkdirSync(trial, { recursive: true });
+const buf = pack(items, { report: true }); fs.writeFileSync(path.join(trial || OUT, 'streets.bin'), buf);
 // ---- lines for the page: tracks with heights, curbs for parking, kerbs and beds for planting
 const lineH = (p, step = 1) => resample(p, step).map(q => { const h = roadD.height(q[0], q[1]) ?? ground(CLS.ROAD, q[0], q[1])[0]; return [q[0], h, q[1]]; });
 const J = { median: lineH(median.filter(p => inBox(EXT, p[0], p[1], 1))), half: HALF, ...detail.json, ...marks, streets: ways.filter(w => w.name && w.p.some(p => heroMargin(p[0], p[1]) > -260)).map(w => ({ id: w.id, name: w.name, kind: w.kind, oneway: w.oneway, axis: w.axis, p: w.p })), curbs: curbs.list.map(r => ({ hero: r.hero, ds: r.ds, name: r.block.name, p: r.p.map((q, i) => [q[0], r.hr[i], q[1], r.N[i][0], r.N[i][1], r.top[i]]), flag: r.kind.map((k, i) => k !== 'curb' ? 'x' : r.cut[i] ? 'd' : r.ramp[i] ? 'r' : r.seen[i] === 'car' ? 'c' : r.seen[i] === 'tree' ? 't' : '-').join('') })) };
-{ const s = JSON.stringify(J, (k, v) => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v); fs.writeFileSync(path.join(WORK, 'lines.json'), s); fs.writeFileSync(path.join(OUT, 'lines.bin'), pack([{ name: 'lines', lines: JSON.parse(s), data: {} }])); } // the first for the other scripts, the second for the page
+{ const s = JSON.stringify(J, (k, v) => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v); fs.writeFileSync(path.join(trial || WORK, 'lines.json'), s); fs.writeFileSync(path.join(trial || OUT, 'lines.bin'), pack([{ name: 'lines', lines: JSON.parse(s), data: {} }])); } // the first for the other scripts, the second for the page
 log('wrote', (buf.byteLength / 1e6).toFixed(1), 'MB', items.length, 'tiles', nv, 'vertices', Math.round(ni), 'triangles,', hidden, 'of them under the wharf');
 // The sheets around it meet its border where it lies now.
-execFileSync(process.execPath, ['--max-old-space-size=3000', fileURLToPath(new URL('./ground/hem.mjs', import.meta.url)), 'J3'], { stdio: 'inherit', env: { ...process.env, CREW: process.env.CREW ?? '4' } });
+if (!trial) execFileSync(process.execPath, ['--max-old-space-size=3000', fileURLToPath(new URL('./ground/hem.mjs', import.meta.url)), 'J3'], { stdio: 'inherit', env: { ...process.env, CREW: process.env.CREW ?? '4' } });
