@@ -6,6 +6,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'; import sharp from 'sharp';
 import { ROOT, WORK } from '../data/lib.mjs'; import { clamp, smoothstep, dist, inPoly } from './lib.mjs'; import { OUT, rng } from '../build/geo.mjs'; import { pack, unpack } from './pack.mjs';
 import { HOME, boxOf } from '../../src/world/sheets.js'; import { LOOKS } from './home-streets.mjs'; import { Decks } from './freeways/stand.mjs'; import { streetBox, LINE, PATH } from '../../src/world/ground/facts.js'; import { GROUND as M, raster } from '../../src/world/heights.js'; import { centre } from '../../src/world/town/record.js';
+import { palmYard } from './yards/palms.mjs';
 import { clearFences, southernLots } from './yards/south.mjs';
 import { markings } from './yards/fields.mjs';
 import { parkBeds } from '../../regions/russian-hill/park.beds.js';
@@ -236,6 +237,7 @@ export async function yard(S, { look: picture = false } = {}) {
   if (S === 'O2') out.stalls.rows = out.stalls.rows.filter(keepIslandRow);
   out.stalls.rows.push(...islandBays(box));
   out.sport = await markings(S, out.hard);
+  palmYard(out);
   if (picture) await show(out, rgb); return out;
 }
 // Where one could fall from a street or a walk over a retaining wall that ends at one's feet, a railing stands on it.
