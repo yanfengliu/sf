@@ -11,7 +11,24 @@ const dice = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 
 export function flat({ laidAt, yard, D, O, lay, box, ways, cross, curbs, axis, under, surface, beside, onCurb, WL, wref, J, PLACE, dropped }) {
   const { ROAD, WALK, LOT, ISLE, GREEN, APRON } = PLACE, onRoad = k => k === ROAD, onWalk = k => k === WALK || k === ISLE || k === APRON, onLot = k => k === LOT || k === GREEN, at = (x, z) => [Math.round(x * 2), Math.round(z * 2)];
   const wayAt = (x, z, max = 14) => { const q = WL.near(x, z, max); return q < 0 ? null : ways[wref[q][0]]; };
-  const put = (poly, ok, mat, sub, lift, c = 0, d = 0, t = 128, w = 0) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of poly) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); } if (x1 < box[0] || x0 > box[2] || z1 < box[1] || z0 > box[3]) return 0; const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, onAsphalt = mat === M.PAINT || mat === M.PATCH; if (mat === M.PATCH && laidAt(cx, cz)) return 0; /* nobody mends brick with asphalt */ const own = onAsphalt ? surface(under(cx, cz)) : null, ax = onAsphalt ? Math.max(-127, Math.min(127, Math.round(((own?.tone ?? 128) / 128 - 1) * 127))) : axis(cx, cz); if (own?.concrete) sub += POURED; // on the street's own ground, dark or light, asphalt or concrete
+  const put = (poly, ok, mat, sub, lift, c = 0, d = 0, t = 128, w = 0) => {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const p of poly) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+    if (x1 < box[0] || x0 > box[2] || z1 < box[1] || z0 > box[3]) return 0;
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, onAsphalt = mat === M.PAINT || mat === M.PATCH;
+    if (mat === M.PATCH) {
+      if (laidAt(cx, cz)) return 0; // nobody mends brick with asphalt
+      // On a re-centred approach the two estimates of the lane width can
+      // disagree. One continuous trench then becomes two offset rectangles.
+      // Only lay a repair if it fits on one side of the surveyed cut.
+      if (D.pins?.length && (x0 < box[0] || z0 < box[1] || x1 > box[2] || z1 > box[3])) {
+        for (let i = 0; i < D.pins.length; i += 4) {
+          const u = D.pins[i + 2], v = D.pins[i + 3];
+          if (u >= x0 - 15 && u <= x1 + 15 && v >= z0 - 15 && v <= z1 + 15) return 0;
+        }
+      }
+    }
+    const own = onAsphalt ? surface(under(cx, cz)) : null, ax = onAsphalt ? Math.max(-127, Math.min(127, Math.round(((own?.tone ?? 128) / 128 - 1) * 127))) : axis(cx, cz); if (own?.concrete) sub += POURED; // on the street's own ground, dark or light, asphalt or concrete
     return lay.over(poly, ok, (q, nx, nz) => { const id = q.map(p => O.v(p[0], p[1] + lift, p[2], nx, 1, nz, ax, p[3], p[4], c, d, mat, sub, t, w)); for (let i = 1; i < id.length - 1; i++) O.face(id[0], id[i], id[i + 1], nx, 1, nz); }); };
   // A rectangle: middle, direction of its length, half length, half width. The shader wants to know how far each spot is from the middle.
   const quad = (x, z, dx, dz, hl, hw, ok, mat, sub, lift, t = 128, w = 0, pad = 0) => { const a = hl + pad, b = hw + pad, P = (s, r) => [x + dx * s - dz * r, z + dz * s + dx * r, r, s]; return put([P(-a, -b), P(a, -b), P(a, b), P(-a, b)], ok, mat, sub, lift, hw, hl, t, w); };

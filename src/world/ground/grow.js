@@ -3,7 +3,7 @@
 import { GROUND as M } from '../heights.js';
 import { Lines, Plan, chart } from './plan.js';
 import { Lay } from './lay.js';
-import { LINE, isCurb, streetBox, MARGIN, PLACE, STEP, FLAG, TRACK, WAY, lines, turnOf } from './facts.js'; import { hemOf, pinsOf } from './hem.js';
+import { LINE, isCurb, streetBox, MARGIN, PLACE, STEP, FLAG, TRACK, WAY, lines, turnOf } from './facts.js'; import { hemOf, pinsOf, curbEnds } from './hem.js';
 import { flat } from './flat.js';
 import { lots } from './lots.js';
 import { landings } from './sills.js';
@@ -189,7 +189,9 @@ export function grow(D, box, hand = null, yard = null) {
     const bump = (x, z, s) => { const a = H(x, z), b = H(x + s, z), c = H(x, z + s), d = H(x + s, z + s), m = s / 2; return Math.max(Math.abs(H(x + m, z + m) - (a + b + c + d) / 4), Math.abs(H(x + m, z) - (a + b) / 2), Math.abs(H(x, z + m) - (a + c) / 2), Math.abs(H(x + m, z + s) - (c + d) / 2), Math.abs(H(x + s, z + m) - (b + d) / 2)); }, split = (x, z, s) => { add(x, z, LOT, Math.min(2.4, s * 0.3 + 0.4), s * 0.45); if (s > 2 && (bump(x, z, s) > (s > 8 ? 0.15 : s > 4 ? 0.22 : 0.35) || s > 8 && bump(x, z, s / 2) + bump(x + s / 2, z + s / 2, s / 2) > 0.35)) for (const a of [0, 1]) for (const b of [0, 1]) split(x + a * s / 2, z + b * s / 2, s / 2); };
     for (let z = Math.floor(box[1] / 16) * 16; z < box[3]; z += 16) for (let x = Math.floor(box[0] / 16) * 16; x < box[2]; x += 16) split(x, z, 16);
     if (mine0) for (const a of made.areas) if (a.y ? a.y.p : a.up) for (let z = a.box[1], r = 0; z < a.box[3]; z += 2.2, r++) for (let x = a.box[0] + (r & 1) * 1.25; x < a.box[2]; x += 2.5) add(x, z, MADE, 0.8, 1.5); }
-  const done = plan.cut(what), mine = claim(done), { T: tri, E: half, cls, edge, m } = done, px = plan.x, pz = plan.z, np = px.length; say.points = np; say.lost = plan.lost; say.cut = Math.round(performance.now() - t0); grow.peek?.({ T: tri, E: half, cls, edge, m, X: px, Z: pz, plan, mine, lost: plan.lost }); // for scripts that check it
+  const done = plan.cut(what);
+  curbEnds(done, plan, D, cv, cvOf);
+  const mine = claim(done), { T: tri, E: half, cls, edge, m } = done, px = plan.x, pz = plan.z, np = px.length; say.points = np; say.lost = plan.lost; say.cut = Math.round(performance.now() - t0); grow.peek?.({ T: tri, E: half, cls, edge, m, X: px, Z: pz, plan, mine, lost: plan.lost }); // for scripts that check it
 
   // ---- heights. A curb's corner stands for three places: the gutter, the top, and the sidewalk's edge a hand behind it.
   const CL = new Lines(big), clref = []; for (let s = 0; s < plan.a.length; s++) if (plan.tag[s] >= 0 && plan.tag[s] < EDGE) { const a = cv[cvOf[plan.a[s]]], b = cv[cvOf[plan.b[s]]]; if (a && b) clref[CL.add(a.x, a.z, b.x, b.z)] = [a, b]; }

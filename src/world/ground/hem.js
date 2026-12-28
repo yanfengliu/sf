@@ -1,3 +1,5 @@
+import { LINE, PLACE } from './facts.js';
+
 // Where two sheets meet. Each grows its ground on its own, and a wall, a bank or a ramp that lies just beyond the border bends only one of them.
 // `hm` (tools/bake/ground/hem.mjs) says for every metre of the border how far this side has to rise to meet its neighbour, apart for roadways, for sidewalks and whatever is raised like them, and for lots.
 // Inwards that fades away: a few centimetres within eight metres, a metre within thirty, and small wiggles along the border are gone sooner than what holds for a longer stretch.
@@ -48,4 +50,57 @@ export function pinsOf(data) {
       }
     }
   };
+}
+
+// At matched street contours a sheet cut passes through the roadway,
+// then the sidewalk, then the lot. Keep the labels from the actual
+// curb on both sides of that cut. A one-metre raster can lose a narrow
+// triangle here or assign an isolated strip of sidewalk to the garden.
+export function curbEnds({ T, E, edge, cls }, plan, D, cv, cvOf) {
+  if (!D.pins?.length) return;
+  const { ROAD, WALK, LOT } = PLACE;
+  const { x, z } = plan;
+  const roots = new Set();
+  // A pin pairs the two simplified outlines. The opposite curb may
+  // already agree exactly and have no pin. Inspect both sides of the
+  // street, but leave unrelated cuts in the same sheet alone.
+  const paired = q => {
+    if (cv[cvOf[q]]?.c.k !== LINE.CURB) return false;
+    for (let i = 0; i < D.pins.length; i += 4) {
+      const dx = Math.abs(x[q] - D.pins[i + 2]), dz = Math.abs(z[q] - D.pins[i + 3]);
+      if (Math.min(dx, dz) < .002 && dx + dz < 15) return true;
+    }
+    return false;
+  };
+  for (let i = 0; i < plan.tag.length; i++) if (plan.tag[i] === -2) {
+    if (paired(plan.a[i])) roots.add(plan.a[i]);
+    if (paired(plan.b[i])) roots.add(plan.b[i]);
+  }
+  if (!roots.size) return;
+  const following = e => e % 3 === 2 ? e - 2 : e + 1;
+  for (let e = 0; e < T.length; e++) {
+    const s = edge[e];
+    if (s < 0 || plan.l[s] !== ROAD || plan.r[s] !== WALK) continue;
+    const a = T[e], b = T[following(e)], q = roots.has(a) ? a : roots.has(b) ? b : -1;
+    if (q < 0) continue;
+    const c = T[following(following(e))], v = cv[cvOf[q]];
+    const k = (x[c] - x[q]) * v.nx + (z[c] - z[q]) * v.nz > 0 ? WALK : ROAD;
+    // Carry the curb's side through unmarked splits only. Stay within
+    // a paving panel of the corner, never past a surveyed edge.
+    const start = (e / 3) | 0, pending = [start];
+    for (const t of pending) {
+      if (cls[t] !== WALK && cls[t] !== ROAD && cls[t] !== LOT) continue;
+      cls[t] = k;
+      for (let j = t * 3; j < t * 3 + 3; j++) {
+        if (E[j] < 0 || edge[j] >= 0) continue;
+        const next = (E[j] / 3) | 0;
+        if (pending.includes(next)) continue;
+        const r = T[following(following(E[j]))];
+        if (Math.abs(x[r] - x[q]) > 3.1 || Math.abs(z[r] - z[q]) > 3.1) continue;
+        const d = (x[r] - x[q]) * v.nx + (z[r] - z[q]) * v.nz;
+        if (k === ROAD ? d > 0.08 || d < -1.6 : d < -0.08 || d > 2.04) continue;
+        pending.push(next);
+      }
+    }
+  }
 }
