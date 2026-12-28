@@ -75,8 +75,34 @@ function samples(a, b, step, visit) {
   }
 }
 
+// A diagonal curb used to leave the street open at the join in front
+// of the garage. Include the rounded lip and lowered driveway triangles,
+// which the coarse walking mesh omits. Both sheets may reach over the cut.
+const seam = [], cut = -3540, middle = 10837.69;
+function readCut({ position, index }) {
+  const both = new Lay(position, index, [], [cut - 1, middle - 15, cut + 1, middle + 15]);
+  const at = (x, z) => both.find(x, z) < 0 ? -Infinity : both.y;
+  seam.push(Array.from({ length: 1793 }, (_, i) => {
+    const z = middle + (i - 896) / 64;
+    return [at(cut - 0.002, z), at(cut + 0.002, z)];
+  }));
+}
+function checkCut() {
+  assert.equal(seam.length, 2);
+  for (let i = 0; i < seam[0].length; i++) {
+    const z = middle + (i - 896) / 64;
+    const left = Math.max(seam[0][i][0], seam[1][i][0]);
+    const right = Math.max(seam[0][i][1], seam[1][i][1]);
+    // A ray on either side of the actual curb can differ by its full rise.
+    const limit = Math.abs(z - 10837.018) < 0.01 ? 0.16 : 0.02;
+    if (!(Math.abs(left - right) <= limit)) report('openCurb', cut, z);
+    add('pairedStreetSamples');
+  }
+}
+
 for (const n of names) {
-  const D = await factsOf(n), b = boxOf(n), { lay } = grow(D, b, hand.of(n));
+  const D = await factsOf(n), b = boxOf(n), ground = grow(D, b, hand.of(n)), { lay } = ground;
+  if (n === 'F11' || n === 'G11') readCut(ground);
   const g = new Lay(lay.P, lay.I, lay.K, b);
   const own = (x, z) => z >= COUNTY && z <= END && sheetAt(x, z) === n;
   const drives = new Segments(8), paint = new Segments(8), ramps = new Segments(8), curb = new Segments(8);
@@ -178,6 +204,7 @@ for (const n of names) {
   }
 }
 
+checkCut();
 console.log(Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, Math.round(v)])));
 if (Object.keys(faults).length) console.log(JSON.stringify(faults));
 assert.ok(totals.curbMetres > 150000 && totals.nearCurb / totals.residentialMetres > 0.99);
