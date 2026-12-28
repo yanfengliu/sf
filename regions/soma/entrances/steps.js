@@ -3,6 +3,8 @@ import { gMaterial } from '../../../src/engine/materials.js';
 import { SLOPE } from './plan.js';
 import { movingTime, PITCH, PERIOD } from './rise.js';
 
+// The sign of iAxis.w carries direction. Upward flights keep their original
+// positive drop. Reversing both phases keeps the previous frame aligned.
 // Positions of the tread and the upright just below it. The treads level out
 // under both combs and shorten where they slip under the plates. At the end
 // of a period the first one is gone and a new one comes out at the foot.
@@ -14,10 +16,11 @@ uniform vec2 uSteps;
 out vec4 vStep;
 #endif
 const float pitch = ${PITCH}, slope = ${SLOPE};
+float midAt(float phase) { return iStep.x - (iAxis.w < 0.0 ? 1.0 - phase : phase) * pitch; }
 vec3 atStep(float phase) {
-  float mid = iStep.x - phase * pitch;
+  float mid = midAt(phase);
   float u = clamp(mid + position.x * pitch, iStep.y, iStep.z);
-  float d = clamp((mid + position.z * pitch - iStep.w) * slope, 0.0, iAxis.w);
+  float d = clamp((mid + position.z * pitch - iStep.w) * slope, 0.0, abs(iAxis.w));
   vec2 p = iPlace.xy + u * iAxis.xy + (iPlace.w + position.y * iAxis.z) * vec2(-iAxis.y, iAxis.x);
   return vec3(p.x, iPlace.z - d, p.y);
 }
@@ -25,8 +28,8 @@ void main() {
   bool front = gl_VertexID >= 4;
   vec3 n = front ? vec3(iAxis.x, 0.0, iAxis.y) : vec3(0.0, 1.0, 0.0);
 #ifndef SHADOW
-  float edge = min(iStep.z, iStep.x - uSteps.x * pitch + 0.5 * pitch);
-  float u = clamp(iStep.x - uSteps.x * pitch + position.x * pitch, iStep.y, iStep.z);
+  float edge = min(iStep.z, midAt(uSteps.x) + 0.5 * pitch);
+  float u = clamp(midAt(uSteps.x) + position.x * pitch, iStep.y, iStep.z);
   vStep = vec4(edge - u, position.y * iAxis.z, iAxis.z, front ? 1.0 : 0.0);
 #endif
   emit(atStep(uSteps.x), atStep(uSteps.y), n);
@@ -67,7 +70,7 @@ export function movingSteps(ctx, name, flights) {
   for (const f of flights) {
     const axis = f.turn * Math.PI / 180, c = Math.cos(axis), s = Math.sin(axis);
     for (let i = 0; i < f.count + 2; i++) {
-      places.push(f.x, f.z, f.y, f.left); axes.push(c, s, f.right - f.left, f.drop);
+      places.push(f.x, f.z, f.y, f.left); axes.push(c, s, f.right - f.left, f.down ? -f.drop : f.drop);
       steps.push(f.top + i * PITCH, f.top, f.foot, f.start);
     }
     const u = (f.top + f.foot) / 2, v = (f.left + f.right) / 2;
