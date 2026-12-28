@@ -1,5 +1,6 @@
 // Where one can walk in a house: its walls, doors, stairs and heavy furniture as plain numbers, and the two questions of somebody on foot: may I stand here, how high is the floor. Pure, without three.js.
 // ways(layout) is made by the helper that planned the house; the numbers are typed arrays that a message can hand over. Everything is in metres of the plan, heights above the foot of the house (record.y).
+import { driveAt } from './drive.js';
 import { box } from './shape.js';
 import { splitStair, stairs } from './solids.js';
 import { between, floorAt } from './stoop.js';
@@ -14,7 +15,7 @@ const CELL = 1, THIN = 190, LIGHT = /curtain|lamp|picture|uppers|rug|chair|stool
 export function ways({ P, W, F }, names = null) { // names: gets one word for every wall, for the test
   let what = ''; const wall = [], strip = [], edge = [], room = [], lid = [], doors = [], gates = [], steps = {}, r = P.r, S = P.S, m = v => v / 1000, side = (a, b, y0, y1) => { if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 1) wall.push(m(a[0]), m(a[1]), m(b[0]), m(b[1]), y0, y1), names?.push(what); }, seat = loops => { const e = edge.length / 4; for (const p of loops) p.forEach((a, i) => { const b = p[(i + 1) % p.length]; edge.push(m(a[0]), m(a[1]), m(b[0]), m(b[1])); }); return [e, edge.length / 4, ...box(loops).map(m)]; }, along = (s, u, d = 0) => [s.a[0] + s.t[0] * u + s.n[0] * d, s.a[1] + s.t[1] * u + s.n[1] * d];
   const wallOf = (z, s, u0, u1, low, top) => { if (!s.top) return side(along(s, u0), along(s, u1), low, top); for (const [a, b, h0, h1] of s.top) if (Math.min(b, u1) - Math.max(a, u0) > 1) side(along(s, Math.max(a, u0)), along(s, Math.min(b, u1)), low, Math.min(top, z.y + Math.max(h0, h1) / 1000)); }; // as high as the ceiling over it
-  for (const z of P.zones) { const w = W.get(z.id); if (!w?.segs.length) continue; const kin = stairs(P, z), y = z.y, top = y + (kin.top ?? z.h), low = y + (kin.low ?? 0), stair = z.use === 'stair'; what = `${z.name}${z.id}`;
+  for (const z of P.zones) { const w = W.get(z.id); if (!w?.segs.length) continue; const kin = stairs(P, z), y = z.y, top = y + (kin.top ?? z.h), low = y + (z.ramp?.rows[0][1] ?? kin.low ?? 0), stair = z.use === 'stair'; what = `${z.name}${z.id}`;
     room.push(...seat(w.loops), y, z.h, z.id, kin.floor && !SHUT.test(z.use) ? 1 : 0); if (z.step) {
       steps[z.id] = { y: z.y, step: z.step };
       // The handrails along the open sides of the inset stair must
@@ -26,6 +27,11 @@ export function ways({ P, W, F }, names = null) { // names: gets one word for ev
           if (!t.shut[i]) side(t.put(u, 0), t.put(u, q.len), base, top);
         }
       }
+    }
+    if (z.ramp) {
+      steps[z.id] = { y, ramp: z.ramp };
+      const [x, a, b] = z.ramp.rail;
+      side([x * 1000, a * 1000], [x * 1000, b * 1000], low, y + 0.96);
     }
     if (w.lid) for (const { loops, p } of w.lid.parts) lid.push(...seat(loops), p[0], p[1], y + p[2] / 1000);
     for (const s of w.segs) { const gap = s.doors.filter(d => !d.garage).map(d => [d.s0, d.s1]); for (const p of s.parts) if (p.to >= 0 && P.zones[p.to].use === 'stair') for (const [a, b, k] of splitStair(P, z, s, p)) if (k === 'open') gap.push([a, b]); if (stair) for (const [a, b] of kin.mouths(s)) gap.push([a, b]); // a rail is a wall to somebody on foot
@@ -75,7 +81,7 @@ export class Ways {
   // The floor somebody whose feet are at this height finds here: { y, room (or -1 on stairs and sills), gate } or null.
   floor(x, z, feet) {
     const c = this.cell(x, z); if (c < 0) return null; let y = -1e9, room = -1, kind = -1, over = 1e9; const { start, item, room: R, strip: T, lid: C } = this;
-    for (let i = start[c]; i < start[c + 1]; i++) { const k = item[i] >> 2, q = item[i] & 3; if (q === 1) { const o = k * 10; if (!R[o + 9] || R[o + 6] - feet > 4 || feet - R[o + 6] > 6 || x < R[o + 2] || x > R[o + 4] || z < R[o + 3] || z > R[o + 5] || !this.within(R[o], R[o + 1], x, z)) continue; const s = this.steps[R[o + 8]], h = s ? floorAt(s, x * 1000, z * 1000) : R[o + 6]; if (h <= feet + STEP) { if (h > y) { y = h; room = R[o + 8]; kind = 0; over = R[o + 6] + R[o + 7]; } } }
+    for (let i = start[c]; i < start[c + 1]; i++) { const k = item[i] >> 2, q = item[i] & 3; if (q === 1) { const o = k * 10; if (!R[o + 9] || R[o + 6] - feet > 4 || feet - R[o + 6] > 6 || x < R[o + 2] || x > R[o + 4] || z < R[o + 3] || z > R[o + 5] || !this.within(R[o], R[o + 1], x, z)) continue; const s = this.steps[R[o + 8]], h = !s ? R[o + 6] : s.ramp ? s.y + driveAt(s.ramp, x, z) : floorAt(s, x * 1000, z * 1000); if (h <= feet + STEP) { if (h > y) { y = h; room = R[o + 8]; kind = 0; over = R[o + 6] + R[o + 7]; } } }
       else if (q === 2) { const o = k * 9, h = this.on(o, x, z); if (h <= feet + STEP) { if (h > y + 0.001) { y = h; room = -1; kind = 1 + T[o + 8]; over = 1e9; } } } }
     if (y < -1e8) return null; for (let i = start[c]; i < start[c + 1]; i++) { const k = item[i] >> 2, q = item[i] & 3; if (q === 2) { const o = k * 9; if (T[o + 8] !== 1 && T[o + 8] !== 2) continue; const h = this.on(o, x, z); if (h > y + STEP) over = Math.min(over, h - 0.2); } else if (q === 3) { const o = k * 9; if (Math.abs(C[o + 8] - y) > 9 || !this.within(C[o], C[o + 1], x, z)) continue; const h = C[o + 6] * x + C[o + 7] * z + C[o + 8]; if (h > y + 0.3) over = Math.min(over, h); } }
     return { y, room, gate: kind === 4, over };

@@ -4,6 +4,7 @@ import { openings } from '../buildings/openings.js';
 import { planOf } from './plan.js';
 import { nameRooms } from './rooms.js';
 import { roomsOf } from './walls.js';
+import { fitDrive } from './drive.js';
 import { fitDoors } from './hang.js';
 import { furnish } from './furnish.js';
 import { area, box, holds, within } from './shape.js';
@@ -11,8 +12,12 @@ import { STEP, ceiling } from './lids.js';
 
 // Everything that belongs to one house, in the millimetres of its plan. The geometry is built from this.
 export function layout(r, ops = openings(r), known = null) {
-  const P = lower(nameRooms(planOf(r, ops, known))), W = roomsOf(P), F = furnish(P, W);
+  // Trace the same level sill that set the basement outline. The
+  // sloping concrete is fitted to that floor after furnishing.
+  const survey = r.o2?.groveApron ? { ...r, survey: true } : r;
+  const P = lower(nameRooms(planOf(survey, ops, known))), W = roomsOf(P), F = furnish(P, W);
   const L = { P, W, F };
+  if (r.o2?.groveApron) fitDrive(L);
   fitDoors(L);
   return L;
 }
