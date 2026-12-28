@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { EYE } from './controls.js';
+import { through } from './finders.js';
 import { frame } from './frame.js';
 
 // The way out of a building. While the camera is in a room the page shows one button, and that or Esc leads outside at once: the room dissolves into the house as it looks from the street. Nobody has to find the front door, and nobody flies through a ceiling.
@@ -72,7 +73,44 @@ export class Exit {
   nearest(h) { const W = h.ways, p = this.sf.controls.cam.position; if (!W?.gates.length) return null; const [x, z] = W.toPlan(p.x, p.z), far = g => hypot(g.at[0] - x, g.at[1] - z) + abs(g.y - (p.y - EYE - h.y)) * 2; return W.gates.reduce((a, b) => (far(b) < far(a) ? b : a)); }
   // The street door to leave by: the one somebody came in by, seen in the world. n: the way out.
   door(h) { const W = h.ways, g = W?.gates.includes(this.gate) ? this.gate : this.nearest(h); if (!g) return null; const [x, z] = W.toWorld(...g.at), [a, b] = W.toWorld(g.at[0] - g.n[0], g.at[1] - g.n[1]); return { x, z, y: h.y + g.y, n: [a - x, b - z], reach: g.reach }; }
-  pavement(d) { const S = this.sf.solids, at = [2.4, 1.9, 1.5, 1.2].map(k => k + d.reach).map(k => [d.x + d.n[0] * k, d.z + d.n[1] * k]), p = at.find(q => !S?.inside(...q)) ?? at.at(-1), y = this.sf.groundAt(...p) + EYE; return { at: p, y, look: [p[0] + d.n[0] * 10, y - 0.4, p[1] + d.n[1] * 10], fov: 60 }; }
+  pavement(d) {
+    const sf = this.sf, S = sf.solids, [nx, nz] = d.n;
+    const trees = sf.dress?.trees?.forest, bushes = sf.dress?.bushes;
+    let best, cost = Infinity;
+    // Prefer the normal view straight out from the entrance. A garden
+    // may leave a walk along the facade with a hedge on either side.
+    // Test both the first step and the space behind the walker for the
+    // camera. This search runs once on exit, never during a frame of walking.
+    for (const distance of [2.4, 2, 1.6, 1.2]) {
+      const x = d.x + nx * (distance + d.reach), z = d.z + nz * (distance + d.reach);
+      if (S?.inside(x, z)) continue;
+      const y = sf.groundAt(x, z) + EYE;
+      for (const angle of [0, .55, -.55, 1, -1, 1.35, -1.35, Math.PI / 2, -Math.PI / 2]) {
+        const a = Math.cos(angle), b = Math.sin(angle), u = nx * a - nz * b, v = nz * a + nx * b;
+        let score = abs(angle) * .18 + (2.4 - distance) * .4;
+        if (score >= cost) continue;
+        for (const k of [.45, 1.1, 1.8]) {
+          const X = x + k * u, Z = z + k * v;
+          if (S?.inside(X, Z) || abs(sf.groundAt(X, Z) + EYE - y) > .25 + k * .42) { score += 8 / k; break; }
+        }
+        if (score >= cost) continue;
+        const eye = [x, y - .28, z], ahead = [x + u * 3, y - .13, z + v * 3];
+        const back = [x - u * 3.25 - v * .31, y - .14, z - v * 3.25 + u * .31];
+        for (const f of [trees, bushes]) {
+          for (const [l, r] of through(f, eye, ahead)) score += 6 * (Math.min(1, r) - Math.max(0, l));
+          for (const [l, r] of through(f, eye, back)) score += 4 * (Math.min(1, r) - Math.max(0, l));
+        }
+        if (score < cost) {
+          cost = score;
+          best = { at: [x, z], y, look: [x + u * 10, y - .4, z + v * 10], fov: 60 };
+          if (!score) return best;
+        }
+      }
+    }
+    if (best) return best;
+    const x = d.x + nx * (.8 + d.reach), z = d.z + nz * (.8 + d.reach), y = sf.groundAt(x, z) + EYE;
+    return { at: [x, z], y, look: [x + nx * 10, y - .4, z + nz * 10], fov: 60 };
+  }
   // From across the street, with the foot of the door in the picture: a house that climbs a hill is much taller than its front.
   front(h, d) {
     const p = this.sf.controls.cam.position, v = frame(this.sf, { x: p.x, z: p.z, door: d && [d.x, d.z, atan2(-d.n[0], -d.n[1])] }); if (!d) return v;

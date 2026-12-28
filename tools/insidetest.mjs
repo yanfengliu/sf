@@ -58,6 +58,22 @@ let bad = 0; for (const [n, c] of Object.entries(CASES)) {
     await p.mouse.click(x, y); await p.waitForTimeout(700); const text = await p.evaluate(() => document.querySelector('#card.on.open button')?.textContent ?? 'none'); if (text !== 'Go outside') why.push(`the label offers: ${text}, ${await p.evaluate(([x, y]) => { const c = sf.controls.cam.position, h = sf.exit.h, d = sf.exit.door(h), W = h.ways, r = v => v.map(q => +q.toFixed(2)); return JSON.stringify({ it: sf.select.item?.title, click: r([x, y]), cam: r([c.x, c.y, c.z]), door: r([d.x, d.y, d.z]), plan: r(W.toPlan(c.x, c.z)), gates: W.gates.map(g => r([...g.at, ...g.n, g.w, g.y, g.reach])), hy: h.y, turned: r([sf.controls.yaw ?? 0, sf.controls.tyaw]) }); }, [x, y])}`); await p.screenshot({ path: `.cache/shots/out-${n}-label.jpg`, type: 'jpeg', quality: 85 }); const slid = await p.evaluate(() => new Promise(ok => { const b = document.querySelector('#card button'), L = [], tick = () => { const r = b.getBoundingClientRect(); L.push([r.x, r.y]); if (L.length < 50) requestAnimationFrame(tick); else ok({ x: Math.max(...L.map(q => q[0])) - Math.min(...L.map(q => q[0])), y: Math.max(...L.map(q => q[1])) - Math.min(...L.map(q => q[1])) }); }; requestAnimationFrame(tick); })); await p.screenshot({ path: `.cache/shots/out-${n}-view.jpg`, type: 'jpeg', quality: 85 }); console.log('  the label moves within 50 pictures by', slid.x.toFixed(2), slid.y.toFixed(2)); if (slid.x > 3 || slid.y > 3) why.push('the label does not keep still'); await p.click('#card button', { timeout: 3000, force: true }).catch(e => why.push('no button on the label: ' + e.message.replace(/\s+/g, ' ').slice(0, 300))); } else await p.keyboard.press(c.out);
   await p.waitForTimeout(60); const first = await state(); if (first.inside !== null && c.out !== 'button') why.push('still inside after the first picture'); for (const [k, t] of [[2, 120], [3, 220], [4, 500]]) { await p.waitForTimeout(t); await p.screenshot({ path: `.cache/shots/out-${n}-${k}.jpg`, type: 'jpeg', quality: 85 }); }
   await p.waitForFunction(() => !sf.controls.trip, null, { timeout: 15000 }).catch(() => why.push('the flight does not end')); const took = (Date.now() - t1) / 1000; await p.waitForTimeout(600); const s = await state(); await p.screenshot({ path: `.cache/shots/out-${n}-5.jpg`, type: 'jpeg', quality: 85 });
+  if (c.walk && s.mode === 'walk') {
+    // Coordinates alone passed even with a hedge filling the picture.
+    // Check what the depth buffer actually shows at the walker's chest.
+    const visible = await p.evaluate(async first => {
+      const a = sf.controls.shoulder?.driver, e = sf.engine;
+      if (first === !!a) return false;
+      const t = a && new sf.THREE.Vector3(a.x, a.y + 1.24, a.z);
+      const length = t?.distanceTo(e.camera.position), v = t?.project(e.camera);
+      if (v && (Math.abs(v.x) >= 1 || Math.abs(v.y) >= 1 || Math.abs(v.z) >= 1)) return false;
+      const samples = await e.pickAround(t ? (v.x + 1) / 2 : .5, t ? (v.y + 1) / 2 : .5, 4);
+      return !!samples && samples.filter(([depth, , , leaf]) =>
+        first ? depth === 0 || depth > 1 : !leaf && Math.abs(depth - length) < .4
+      ).length >= 5;
+    }, !!c.first);
+    if (!visible) why.push('obstructed view on returning outside');
+  }
   if (s.inside !== null) why.push('still inside'); if (s.wall) why.push('in a wall'); if (s.button) why.push('the button stays'); if (!c.want(s, from)) why.push('in the wrong place'); if (why.length) bad++; console.log(why.length ? 'FAIL' : 'ok  ', n.padEnd(7), `in after ${((t1 - t0) / 1000).toFixed(1)} s, out after ${took.toFixed(1)} s`, JSON.stringify({ mode: s.mode, at: s.at, door: s.far }), why.join('; '));
 }
 console.log(bad ? `${bad} failed` : 'all ok', errs.length ? errs : ''); if (bad || errs.length) process.exitCode = 1;
