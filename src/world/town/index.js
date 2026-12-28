@@ -53,8 +53,15 @@ export class Town {
   far = { turn: (k, on) => { const l = this.lotOf(k); l.tiles.turn(k - l.from, on); }, busy: k => { const l = this.lotOf(k); return l.tiles.busy(k - l.from); } };
   // All other blocks, the nearer ones first. stands: resolves when the first picture is up; nothing goes to the graphics card before that. Each lot dissolves into view as a whole. more(): called after each.
   rest(stands, more = () => {}) {
-    if (!this.view) return this.whole; this.most = this.K; const keep = this.K > 2 ? 1 : 0, all = [[{ sections: [0], but: this.view }, { sections: [1] }, { sections: [2] }, { sections: [3] }], Array.from({ length: SECTIONS - 4 }, (_, k) => ({ sections: [k + 4] }))].map(shares => this.lot(shares, keep));
-    return this.whole = (async () => { await stands; const open = turns(this.engine).hurry(this.lots[0].tiles.soft); for (const l of all) { await this.late(await l, open); more(); } })();
+    if (!this.view) return this.whole;
+    this.most = this.K;
+    const keep = this.K > 2 ? 1 : 0, open = stands.then(() => turns(this.engine).hurry(this.lots[0].tiles.soft));
+    // Each helper fetches several files in parallel. If we send them all at
+    // once, a distant block can keep the downtown skyline waiting for seconds.
+    const first = this.lot([{ sections: [0], but: this.view }, { sections: [1] }, { sections: [2] }, { sections: [3] }], keep);
+    const near = Promise.all([first, stands]).then(([lot]) => this.late(lot, open)).then(more);
+    const far = first.then(() => this.lot(Array.from({ length: SECTIONS - 4 }, (_, k) => ({ sections: [k + 4] })), keep));
+    return this.whole = Promise.all([near, far]).then(([, lot]) => this.late(lot, open)).then(more);
   }
   async late(lot, open) { const T = trickle(this.engine), tab = this.tables(lot), [index, sent] = T.buffer(lot.idx, { index: true }); await Promise.all([sent, ...tab.map(t => T.texture(t)), open]); const tiles = this.tiles(lot, index, 0, tab); await turns(this.engine).hurry(tiles.soft); this.put(lot, tiles); for (let k = 0; k < lot.runs.length; k++) tiles.turn(k, true); }
   // The houses south of the county line (tools/bake/houses/south.mjs) are one more lot. It comes when one could see it, from the southern half of the city or from high up, and never with a first visit. They count on after the houses of the city, but T.n stays the number of these: residents, rooms and shops know no others.
