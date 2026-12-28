@@ -34,4 +34,13 @@ for (let i = 0; i < 80; i++) {
   if (!i) { assert.equal(got[3].length, 256); assert(near[0].around(eye).length < rows.length / 2); }
   for (const group of got) pieces += group.length;
 }
+
+// Turning back from a narrow lens must shrink the shortlist. A shadow camera
+// has a shorter reach even while zoomed in, and must leave the lens list alone.
+const close = new NearRuns(rows, 1), signs = { nearRuns: close }, g = { spans() {}, span() {} };
+const fill = far => Plates.prototype.fill.call(signs, g, eye, far);
+eye.set(0, 0, 0);
+fill(3200); const wide = close.near.length;
+fill(160); assert.equal(close.near.length, wide);
+fill(320); assert(close.near.length < wide / 2);
 console.log('Street runs match the full scan for', pieces, 'draw ranges');
