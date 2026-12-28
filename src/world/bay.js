@@ -21,10 +21,10 @@ const material = south => gMaterial({ name: 'bay', uniforms: { ...naip, ...south
     vec2 q = p - vec2(-7700.0, 11760.0);
     if (uSouth > 0.0 && q.x > 0.0 && q.x < 10400.0 && q.y >= 0.0 && q.y < 540.0) {
       const vec2 size = vec2(10400.0, -540.0);
-      vec3 land = earthy(textureGrad(tSouth, q / size + vec2(0, 1), wx / size, wy / size).rgb);
+      vec3 land = textureGrad(tSouth, q / size + vec2(0, 1), wx / size, wy / size).rgb;
       float k = smoothstep(0.0, 150.0, min(min(q.x, 10400.0 - q.x), 540.0 - q.y));
-      float leaf = smoothstep(0.0, 0.050, land.g - land.b);
-      vec3 detail = mix(land * (0.92 + 0.16 * vnoise(p * 1.2)), scrub(land, p, px), leaf);
+      // This strip already carries the yard colours and the street widths.
+      vec3 detail = land * (1.0 + (vnoise(p * 1.2) - 0.5) * 0.22 * sat(1.0 - px));
       c = mix(c, detail, uSouth * k);
     }
     float wet = 1.0 - smoothstep(0.2, 1.5, vWorld.y - ${SEA.toFixed(2)}), steep = 1.0 - n.y; c = mix(c, vec3(0.10, 0.092, 0.078), wet * 0.75); c = mix(c, vec3(0.20, 0.17, 0.13) * (0.8 + 0.4 * vnoise(vWorld.xz * 0.09 + vWorld.y * 0.21)), sat(steep * 2.6 - 0.75) * 0.6); // tide line, and bare rock where the bluffs are too steep for the photo to show
