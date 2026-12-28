@@ -14,7 +14,8 @@ import { islandRoads, islandLevels, islandWay, clearedOnIsland } from './ground/
 import { KIND, centre } from '../../src/world/town/record.js';
 import { houseSections } from './ground/sections.mjs';
 import { GRID, HOME, boxOf } from '../../src/world/sheets.js'; import { EXT, STREETS } from '../../src/world/places.js'; import { homeLines } from './ground/home.mjs';
-import { LINE, MARGIN, MARK, CROSS, PATH, PLACE, RAIL, PAINTED, TRACK, FLAG, WAY } from '../../src/world/ground/facts.js';
+import { palmGrade, palmWalls, palmDrive, palmCurb, palmSills } from './ground/palms.mjs';
+import { LINE, STEP, MARGIN, MARK, CROSS, PATH, PLACE, RAIL, PAINTED, TRACK, FLAG, WAY } from '../../src/world/ground/facts.js';
 import { terrainOf } from './ground/read.mjs'; import { trails } from './ground/trails.mjs'; import { abut } from './ground/ends.mjs'; import { Terrain } from './ground/levels.mjs'; import { mapLines } from './ground/lines.mjs'; import { amend } from './ground/amend.mjs'; import { medians, redBusway, redOf } from './ground/redlanes.mjs'; import { OWNSTAIRS } from './ground/byhand.mjs'; import { relines } from './ground/relines.mjs'; import { seal } from './ground/seal.mjs'; import { frontDoors, lotwalls } from './ground/lotwalls.mjs'; import { hands } from '../lib/hand.mjs'; import { ashore, land, sides } from './ground/piers.mjs'; import { driven } from './ground/driven.mjs'; import { courts, inCourt } from './ground/courts.mjs'; import { Roadbed } from './ground/roadbed.mjs'; import { clear, paint as beside, stands } from './ground/stands.mjs'; import { flights } from './ground/flights.mjs';
 
 const OUT = 'public/world', t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + ' s ', ...a);
@@ -260,6 +261,7 @@ function facts(city, name, entries = null) {
   if (entries && say.south) say.south.ramps = southernDrives(drives, entries.doors, { hits, segs, fronts, wallSegs, cross, demAt, steep });
   // Alleys and yards open onto the street over a ramp in the curb. Behind the sidewalk an alley's own surface begins.
   for (const g of gaps) if (!drives.some(d => dist(d, g) < d[2] + g[2] * 0.6)) drives.push([g[0], g[1], Math.max(0.6, g[2] - 0.35), 0, 0]);
+  palmDrive(name, drives);
   for (const w of [...near(city.service), ...ways.filter(w => !w.busy)]) for (let i = 1; i < w.p.length; i++) { const a = w.p[i - 1], b = w.p[i]; for (const q of hits(segs, a, b)) { if (q.tag.k !== LINE.CURB && q.tag.k !== LINE.PARK) continue; const e = q.e, n = [-e[1], e[0]], p = q.p, alley = w.t.highway !== 'service' || !!w.t.name || w.t.service === 'alley', half = alley ? clamp((w.hw?.[0] ?? 3) - 0.4, 1.6, 4) : w.t.service === 'driveway' ? 1.7 : 2.4; // n points into the block
       if (!drives.some(d => dist(d, p) < d[2] + half * 0.6)) drives.push([...p, half, 0, 0]); } } 
   { let n = 0, m = 0; const walled = d => { const vx = d[3] - d[0], vz = d[4] - d[1], l = Math.hypot(vx, vz) || 1, ux = vx / l, uz = vz / l, h = Math.min(d[2], 2.6) - 0.1; return [-1, 0, 1].some(e => ray(lotSegs, d[0] - uz * e * h, d[1] + ux * e * h, ux, uz, l - 0.3, t => t.lot)); }; for (const d of drives) if (d[3] && steep.some(g => dist([g.x, g.z], [d[3], d[4]]) < 1.2)) { d[3] = d[4] = 0; n++; } else if (d[3] && walled(d)) { d[3] = d[4] = 0; m++; } if (say.lots) { say.lots.undriven = n; say.lots.walled = m; } } // nothing is paved up a bank that no car could climb, nor through a wall
@@ -272,12 +274,17 @@ function facts(city, name, entries = null) {
   // ---- walls behind the sidewalk: how far the ground steps up or down at a lot line where no house stands on it
   let walls = 0; for (const l of lines) { l.up = l.p.map((q, i) => { if (l.k !== LINE.LOT && l.k !== LINE.VERGE) return 0; const d = unit(l.p[Math.max(0, i - 1)], l.p[Math.min(l.p.length - 1, i + 1)]), n = [-d[1], d[0]]; if ([0.4, 0.9, 1.5].some(s => built.at(q[0] + n[0] * s, q[1] + n[1] * s))) return 0; const v = demAt(q[0] + n[0] * 2.2, q[1] + n[1] * 2.2) - demAt(q[0] - n[0] * 0.9, q[1] - n[1] * 0.9); return Math.abs(v) < 0.45 || v > 0 && entries /* lotwalls.mjs made those */ ? 0 : clamp(v - Math.sign(v) * 0.15, -3, 6); }); walls += l.up.filter(Boolean).length; } say.walls = walls;
   for (const l of lines) if (l.k === LINE.WALL && l.y) say.abutted = (say.abutted ?? 0) + abut(l.p, l.y);
+  if (name === 'N1' || name === 'N2') {
+    palmGrade({ v: h, x0: big[0], z0: big[1], W, H, res: STEP });
+    palmWalls(lines);
+    palmCurb(name, lines, map, big[0], big[1], cross);
+  }
   // ---- pack
   const F32 = l => Float32Array.from(l), U8 = l => Uint8Array.from(l), U16 = l => Uint16Array.from(l), pts = l => F32(l.flatMap(o => o.p.flatMap(q => [q[0], q[1]]))), P2 = { size: 2, step: 0.02 }, P5 = { size: 2, step: 0.05 }, ang = d => Math.round(((Math.atan2(d[1], d[0]) / (2 * Math.PI)) % 1 + 1) % 1 * 4096) % 4096, W2 = ways.filter(w => boxHit(bboxOf(w.p), ...big)), dm = v => clamp(Math.round(v * 10), 0, 255);
   // Keep the exact landing, including the depth of a recessed door. A
   // negative half width marks garages, whose floor also meets the drive.
   // A negative depth seats both sides of a pedestrian doorstep as well.
-  const sills = entries?.doors.filter(d => d.z >= COUNTY && d.x > big[0] - 2 && d.x < big[2] + 2 && d.z > big[1] - 2 && d.z < big[3] + 2);
+  const sills = [...palmSills(name), ...(entries?.doors.filter(d => d.z >= COUNTY && d.x > big[0] - 2 && d.x < big[2] + 2 && d.z > big[1] - 2 && d.z < big[3] + 2) ?? [])];
   const items = [{ name: 'ground', sheet: name, v: 2, box, data: {
     ...(sills?.length ? { sill: { array: F32(sills.flatMap(d => [d.x, d.z, d.y, ...d.out, (d.kind === 'garage' ? -0.5 : 0.5) * d.width, d.pad ? -d.recess : d.recess])), size: 7, step: 0.01 } } : {}),
     h: { array: h, step: 0.02, row: W }, what: { array: map.v, row: map.W }, lp: { array: pts(lines), ...P2 }, ln: U16(lines.map(l => l.p.length)), lk: U8(lines.map(l => l.k)), lh: Int8Array.from(lines.flatMap(l => l.made ?? l.up.map(v => Math.round(v * 20)))), wy: { array: F32(lines.flatMap(l => l.y?.flat() ?? [])), size: 3, step: 0.02 },
