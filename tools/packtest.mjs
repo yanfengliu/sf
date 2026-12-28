@@ -24,6 +24,21 @@ for (const [t, T] of Object.entries(TYPES)) for (const m of ['d', 'g']) for (con
     for (let plane = 0; plane < p; plane++) for (const code of codes) bytes.push(code >>> (8 * plane) & 255);
   }
 }
+// A height grid uses both byte planes, including 0xffff for a -32768 step.
+// Compute expected cells directly from the three neighbours, wrapping at 16 bits.
+const width = 3, codes = [];
+for (const { id, data } of items) {
+  const a = expected[id].heights = new Int16Array(lengths[id]);
+  data.heights = { n: a.length };
+  for (let i = 0; i < a.length; i++) {
+    const d = [-32768, 32767, 128, -1, 0, 257, -130][(i + id) % 7];
+    const left = i % width !== 0, top = i - width;
+    a[i] = d + (left ? a[i - 1] : 0) + (a[top] ?? 0) - (left ? a[top - 1] ?? 0 : 0);
+    codes.push((d << 1) ^ (d >> 31));
+  }
+}
+cols.heights = { t: 'i16', s: 1, n: codes.length, c: [{ m: 'g', p: 2, w: width, o: bytes.length }] };
+bytes.push(...codes.map(n => n & 255), ...codes.map(n => n >> 8));
 const head = deflateRawSync(Buffer.from(JSON.stringify({ items, cols }))), body = deflateRawSync(Uint8Array.from(bytes));
 const file = new Uint8Array(12 + head.length + body.length), view = new DataView(file.buffer);
 view.setUint32(0, MAGIC, true); view.setUint32(4, head.length, true); view.setUint32(8, body.length, true); file.set(head, 12); file.set(body, 12 + head.length);

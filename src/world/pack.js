@@ -60,14 +60,14 @@ async function readPair(it, cols, body, { first, grid, key, allocate }) {
 // One component of one array: p byte planes, N apart. How each number was foretold: n and u not at all, d by the one before, e by the last two, v by the highest so far (triangles), g by the ones to the left and above in rows of w.
 // First the bytes are put together, then the prediction is undone; plain loops over plain arrays, because millions of numbers pass through here while somebody waits.
 let room = new Int32Array(0);
-// Undo first differences, or differences to the left and above in rows of w. A single byte plane with no scaling can go straight to the result.
-// For the curb map's 48 million cells this avoids keeping another 242 MB on the helper between jobs.
-function differences(src, o, dst, n, w) {
+// Undo first differences, or differences to the left and above in rows of w. Single byte fields and two-byte grids with no scaling go straight to the result.
+// A height grid's two planes are hi entries apart. Decoding straight into the result saves 21 MB of scratch space for heights and 242 MB for the curb map.
+function differences(src, o, dst, n, w, hi = 0) {
   if (!w) { let x = 0; for (let i = 0; i < n; i++) { const v = src[o + i]; dst[i] = x = (x + ((v >>> 1) ^ -(v & 1))) | 0; } return; }
   const row = new Int32Array(w);
   for (let i = 0; i < n; i += w) {
     const e = Math.min(w, n - i); let r = 0;
-    for (let c = 0; c < e; c++) { const v = src[o + i + c]; r = (r + ((v >>> 1) ^ -(v & 1))) | 0; dst[i + c] = row[c] = (row[c] + r) | 0; }
+    for (let c = 0; c < e; c++) { const v = src[o + i + c] | (hi ? src[o + hi + i + c] << 8 : 0); r = (r + ((v >>> 1) ^ -(v & 1))) | 0; dst[i + c] = row[c] = (row[c] + r) | 0; }
   }
 }
 function column(Z, o, N, p, m, a, j, s, n, q, b, w) {
@@ -75,6 +75,7 @@ function column(Z, o, N, p, m, a, j, s, n, q, b, w) {
     if (m === 'u') { a.set(Z.subarray(o, o + n)); return; }
     if (m === 'd' || m === 'g') return differences(Z, o, a, n, m === 'g' ? w : 0);
   }
+  if (p === 2 && !q && s === 1 && m === 'g' && w) return differences(Z, o, a, n, w, N);
   if (room.length < n) room = new Int32Array(n + (n >> 2)); const z = room, o1 = o + N, o2 = o1 + N, o3 = o2 + N;
   if (p === 1) for (let i = 0; i < n; i++) z[i] = Z[o + i]; else if (p === 2) for (let i = 0; i < n; i++) z[i] = Z[o + i] | Z[o1 + i] << 8; else if (p === 3) for (let i = 0; i < n; i++) z[i] = Z[o + i] | Z[o1 + i] << 8 | Z[o2 + i] << 16; else for (let i = 0; i < n; i++) z[i] = Z[o + i] | Z[o1 + i] << 8 | Z[o2 + i] << 16 | Z[o3 + i] << 24;
   if (m === 'f') { const f = new Float32Array(z.buffer, 0, n); for (let i = 0, k = j; i < n; i++, k += s) a[k] = f[i]; return; }
