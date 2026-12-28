@@ -1,6 +1,7 @@
 // Stands things on the grown streets of the whole city, once and for all: the parked cars in the curb's real spaces, the trees, the corners of the houses.
 // Every sheet is grown here just as the page grows it, so what stands on it has its exact height before, while and after its streets appear.
 // node tools/bake/seat.mjs [K3 …]     Order: city.mjs, sheet-ground.mjs all, seat.mjs, city.mjs. Needs data/work/parked-rule.json (roads.mjs) for places without a curb survey.
+// --moved=H11,H12 only applies tree moves from those rebuilt sheets when reusing an existing stand.
 // -> public/world/parked.bin, public/world/trees.bin (heights), data/work/seat/houses.json (heights of the drawn ground at the corners of houses above the coarse ground, in steps of 5 cm, for city.mjs)
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { WORK } from '../data/lib.mjs'; import { OUT, rng } from '../build/geo.mjs';
@@ -8,21 +9,32 @@ import { EXT, Segments, clamp, dist, inBox } from './lib.mjs';
 import { pack, unpack } from './pack.mjs'; import { hands } from '../lib/hand.mjs';
 import { factsOf } from './ground/read.mjs'; import { schoolParking } from './ground/bellevue.mjs';
 import { grow } from '../../src/world/ground/grow.js'; import { Lay } from '../../src/world/ground/lay.js'; import { CROSS, LINE, isCurb, PLACE, WAY, lines, turnOf } from '../../src/world/ground/facts.js';
-import { boxOf, sheetAt } from '../../src/world/sheets.js'; import { FINE, TURN } from '../../src/world/ground/yards.js'; import { KIND, SECTIONS, centre, sampler, unfold } from '../../src/world/town/record.js';
+import { boxOf, sheetAt } from '../../src/world/sheets.js'; import { FINE, TURN } from '../../src/world/ground/yards.js'; import { KIND, centre, sampler } from '../../src/world/town/record.js';
+import { houseSections } from './ground/sections.mjs';
+import { parkingWalls } from './ground/clearance.mjs';
+import { COUNTY } from './ground/south.mjs';
+import { GONE } from './trees/stand.mjs';
+import { parkingLimits, southernParking } from './ground/southparking.mjs';
 
 const MODELS = ['hatch', 'sedan', 'boxy', 'liftback', 'crossover', 'suv', 'pickup', 'ev', 'van'], MIX = [13, 20, 5, 9, 24, 13, 5, 9, 2], LEN = [4.26, 4.86, 4.7, 4.46, 4.58, 5.02, 5.39, 4.16, 5.6], WID = [1.79, 1.83, 1.74, 1.745, 1.84, 1.97, 1.89, 1.765, 2.05], BASE = [2.63, 2.78, 2.72, 2.7, 2.66, 2.87, 3.235, 2.6, 3.45];
 const t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + ' s ', ...a), unit = (a, b) => { const l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
-const landOf = async () => { const [l] = await unpack(fs.readFileSync(path.join(OUT, 'land.bin'))); return sampler({ x0: l.x0, z0: l.z0, res: l.res, W: l.W, H: l.H, k: l.k, b: l.b, a: l.data.city.array }); };
+const landOf = async () => { const [l] = await unpack(fs.readFileSync(process.env.SF_LAND || path.join(OUT, 'land.bin'))); return sampler({ x0: l.x0, z0: l.z0, res: l.res, W: l.W, H: l.H, k: l.k, b: l.b, a: l.data.city.array }); };
 // How often a space of this kind is taken on a weekday morning; ordinary parking is judged by the neighbourhood.
 const TAKEN = { 'goods loading': 0.4, 'passenger loading': 0.25, 'truck loading': 0.4, loading: 0.3, 'disabled parking': 0.5, 'special permit': 0.7 };
+
+function turnIndex(yaw) { return Math.round((((yaw / (2 * Math.PI)) % 1 + 1) % 1) * 1440) % 1440; }
 
 if (isMainThread) await main(); else serve();
 
 async function main() {
-  const only = process.argv.slice(2).filter(a => /^[A-O]\d+$/.test(a)), names = fs.readdirSync(path.join(OUT, 'sheets')).filter(n => fs.existsSync(path.join(OUT, 'sheets', n, 'ground.bin'))), hand = await hands(), jobs = new Map(names.map(n => [n, { sheet: n, hand: hand.of(n), pieces: [], rule: [], stalls: [], trees: [], houses: [] }])), jobAt = (x, z) => inBox(EXT, x, z) ? null : jobs.get(sheetAt(x, z));
+  const only = process.argv.slice(2).filter(a => /^[A-O]\d+$/.test(a)), dir = process.env.SF_SHEETS || path.join(OUT, 'sheets');
+  if (!only.length && (process.env.SF_SHEETS || process.env.SF_HOMES || process.env.SF_LAND)) throw new Error('Give the sheet names for a seating trial');
+  const names = fs.readdirSync(dir).filter(n => fs.existsSync(path.join(dir, n, 'ground.bin'))), hand = await hands(), jobs = new Map(names.map(n => [n, { sheet: n, hand: hand.of(n), pieces: [], rule: [], stalls: [], trees: [], houses: [] }])), jobAt = (x, z) => inBox(EXT, x, z) ? null : jobs.get(sheetAt(x, z));
   const { load } = await import('../data/index.mjs'), curbs = load('curbs');
   // where a café has its parklet nobody parks: life's list of tables says where
   const TABLES = path.join(WORK, 'life/tables.json'); if (fs.existsSync(TABLES)) for (const p of JSON.parse(fs.readFileSync(TABLES, 'utf8')).places) for (const e of p.entries) if (e.as === 'parklet') { const u = Math.cos(e.turn) * 2.9, w = -Math.sin(e.turn) * 2.9; curbs.push({ id: -1, x: e.x, z: e.z, length: 5.8, cars: 0, kind: 'parklet', line: [[e.x - u, e.z - w], [e.x + u, e.z + w]] }); }
+  const stops = load('stops');
+  for (const j of jobs.values()) if (boxOf(j.sheet)[3] > COUNTY) j.limits = parkingLimits(boxOf(j.sheet), curbs, stops);
   // Angled parking, where the open map knows of it.
   const roads = new Segments(12), DRIVEN = /^(residential|tertiary|secondary|primary|unclassified|living_street)/; for (const r of load('roads')) if (DRIVEN.test(r.kind) && r.line) roads.line(r.line, false, r);
   const angle = (x, z) => { const n = roads.near(x, z, 16); if (!n.tag?.parking) return 0; const left = (n.b[0] - n.a[0]) * (z - n.a[1]) - (n.b[1] - n.a[1]) * (x - n.a[0]) < 0, v = n.tag.parking[left ? 0 : 1]; return /^perp/i.test(v) ? 2 : /^diag/i.test(v) ? 1 : 0; };
@@ -41,24 +53,90 @@ async function main() {
   const known = new Set(); for (const c of curbs) { known.add(Math.floor(c.x / 25) * 4096 + Math.floor(c.z / 25)); if (!c.cars || c.length < 3.4) continue; const j = jobAt(c.x, c.z); if (!j) continue; const a = around(c.x, c.z); for (const q of cutUp(c)) j.pieces.push({ line: q.line, n: q.n, paid: q.whole && c.kind === 'parking' && c.spaces > 0 && c.rules?.some(r => r[6] > 0) ? c.spaces : 0, taken: TAKEN[c.kind] ?? 1, van: /goods|truck/.test(c.kind), angle: angle(c.x, c.z), ...a }); }
   for (const c of JSON.parse(fs.readFileSync(path.join(WORK, 'parked-rule.json')))) { const i = Math.floor(c[0] / 25), k = Math.floor(c[1] / 25); let seen = false; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) seen ||= known.has((i + a) * 4096 + k + b); if (!seen) jobAt(c[0], c[1])?.rule.push([...c, around(c[0], c[1]).full]); }
   // The stalls of parking lots, from the yards of each sheet: corner, direction in which they follow each other, how many, width, depth; the cars' noses point away from the aisle.
-  for (const n of names) { const f = path.join(OUT, 'sheets', n, 'yard.bin'); if (!fs.existsSync(f)) continue; const d = (await unpack(fs.readFileSync(f)))[0].data, b = boxOf(n), j = jobs.get(n); for (let i = 0; i < d.sk.array.length / 4; i++) { const x = b[0] + d.sa.array[i * 3] / FINE, z = b[1] + d.sa.array[i * 3 + 1] / FINE, t = d.sa.array[i * 3 + 2] / TURN, dx = Math.cos(t), dz = Math.sin(t), w = d.sk.array[i * 4 + 1] / 50, deep = d.sk.array[i * 4 + 2] / 25; for (let k = 0; k < d.sk.array[i * 4]; k++) { const u = (k + 0.5) * w, X = x + dx * u - dz * deep / 2, Z = z + dz * u + dx * deep / 2; if (!inBox(EXT, X, Z)) j.stalls.push([X, Z, -dz, dx, around(X, Z)]); } } }
-  const [T] = await unpack(fs.readFileSync(path.join(OUT, 'trees.bin'))); replant(T); const at = T.data.at.array; for (let i = 0; i < T.n; i++) jobAt(at[i * 2], at[i * 2 + 1])?.trees.push(i, at[i * 2], at[i * 2 + 1]);
+  for (const n of names) { const f = path.join(dir, n, 'yard.bin'); if (!fs.existsSync(f)) continue; const d = (await unpack(fs.readFileSync(f)))[0].data, b = boxOf(n), j = jobs.get(n); for (let i = 0; i < d.sk.array.length / 4; i++) { const x = b[0] + d.sa.array[i * 3] / FINE, z = b[1] + d.sa.array[i * 3 + 1] / FINE, t = d.sa.array[i * 3 + 2] / TURN, dx = Math.cos(t), dz = Math.sin(t), w = d.sk.array[i * 4 + 1] / 50, deep = d.sk.array[i * 4 + 2] / 25; for (let k = 0; k < d.sk.array[i * 4]; k++) { const u = (k + 0.5) * w, X = x + dx * u - dz * deep / 2, Z = z + dz * u + dx * deep / 2; if (!inBox(EXT, X, Z)) j.stalls.push([X, Z, -dz, dx, around(X, Z)]); } } }
+  const [T] = await unpack(fs.readFileSync(path.join(OUT, 'trees.bin'))); replant(T); const at = T.data.at.array; for (let i = 0; i < T.n; i++) if (T.data.kind.array[4 * i] !== GONE) jobAt(at[i * 2], at[i * 2 + 1])?.trees.push(i, at[i * 2], at[i * 2 + 1]);
   // Corners of houses, each a little in front of the wall: before the front wherever a corner belongs to one.
-  const owner = []; for (let k = 0; k < SECTIONS; k++) { const H = unfold((await unpack(fs.readFileSync(path.join(OUT, `homes/${k}.bin`))))[0]); for (let i = 0; i < H.n; i++) { const [x, z] = centre(H, i), j = jobAt(x, z); if (!j) continue; const s = H.start[i], n = H.start[i + 1] - s, p = Array.from({ length: n }, (_, e) => [x + H.p[(s + e) * 2] / 50, z + H.p[(s + e) * 2 + 1] / 50]), k = Array.from({ length: n }, (_, e) => H.k[(s + e) * 2] & 7); let a = 0; p.forEach((q, e) => { const r = p[(e + 1) % n]; a += q[0] * r[1] - r[0] * q[1]; }); const side = a > 0 ? 1 : -1; owner.push([`${H.o[i * 2]},${H.o[i * 2 + 1]}`, j.sheet, j.houses.length / 4, n]);
-    for (let e = 0; e < n; e++) { const b = (e + n - 1) % n, next = k[e] === KIND.FRONT || k[b] !== KIND.FRONT, q = p[e], o = next ? p[(e + 1) % n] : p[b], d = unit(q, o), l = Math.min(0.25, dist(q, o) / 2), m = next ? side : -side; j.houses.push(q[0] + d[0] * l + d[1] * m * 0.15, q[1] + d[1] * l - d[0] * m * 0.15, q[0], q[1]); } } }
+  const walls = parkingWalls(), owner = []; for await (const { table: H } of houseSections()) { for (let i = 0; i < H.n; i++) { const [x, z] = centre(H, i), j = jobAt(x, z); if (!j) continue; const s = H.start[i], n = H.start[i + 1] - s, p = Array.from({ length: n }, (_, e) => [x + H.p[(s + e) * 2] / 50, z + H.p[(s + e) * 2 + 1] / 50]), k = Array.from({ length: n }, (_, e) => H.k[(s + e) * 2] & 7);
+    if (p.some(q => q[1] >= COUNTY - 4)) walls.add(p, H.from + i);
+    let a = 0; p.forEach((q, e) => { const r = p[(e + 1) % n]; a += q[0] * r[1] - r[0] * q[1]; }); const side = a > 0 ? 1 : -1; const other = [];
+    owner.push([`${H.o[i * 2]},${H.o[i * 2 + 1]}`, j.sheet, j.houses.length / 4, n, other]);
+    for (let e = 0; e < n; e++) { const b = (e + n - 1) % n, next = k[e] === KIND.FRONT || k[b] !== KIND.FRONT, q = p[e], o = next ? p[(e + 1) % n] : p[b], d = unit(q, o), l = Math.min(0.25, dist(q, o) / 2), m = next ? side : -side; const u = q[0] + d[0] * l + d[1] * m * 0.15, v = q[1] + d[1] * l - d[0] * m * 0.15;
+      j.houses.push(u, v, q[0], q[1]);
+      // A long building may cross a sheet boundary. Sample on the sheet
+      // under this corner as well, instead of clipping it to the seam.
+      const there = jobAt(u, v);
+      if (there && there !== j) {
+        other.push([e, there.sheet, there.houses.length / 4]);
+        there.houses.push(u, v, q[0], q[1]);
+      }
+    }
+  } }
   // Growing goes on in a few helpers.
   const todo = [...jobs.values()].filter(j => (!only.length || only.includes(j.sheet)) && (j.pieces.length || j.trees.length || j.houses.length || j.rule.length || j.stalls.length)), done = new Map(); log('sheets', todo.length, 'pieces', todo.reduce((a, j) => a + j.pieces.length, 0), 'trees', todo.reduce((a, j) => a + j.trees.length / 3, 0));
   await Promise.all(Array.from({ length: Math.min(6, todo.length, os.cpus().length) }, () => new Promise((ok, no) => { const w = new Worker(fileURLToPath(import.meta.url), { resourceLimits: { maxOldGenerationSizeMb: 6000 } }), next = () => { const j = todo.shift(); if (j) w.postMessage(j); else { w.terminate(); ok(); } }; w.on('error', no); w.on('message', r => { if (r.error) return no(new Error(r.error)); done.set(r.sheet, r); log(r.sheet, JSON.stringify(r.say)); next(); }); next(); })));
-  if (only.length) { fs.mkdirSync(path.join(WORK, 'seat'), { recursive: true }); for (const r of done.values()) fs.writeFileSync(path.join(WORK, 'seat', r.sheet + '.json'), JSON.stringify(r.cars)); return log('a trial: nothing in public/ was changed'); }
+  // Test all spaces, including those left empty in the morning. Check the
+  // stored position to the nearest 1/32 m and the stored quarter-degree turn.
+  let removed = 0;
+  for (const r of done.values()) r.cars = r.cars.filter(([x, z, a, m]) => {
+    if (z < COUNTY) return true;
+    const packed = v => Math.round(Math.fround(v) * 32) / 32;
+    if (!walls.hit(packed(x), packed(z), turnIndex(a) * Math.PI / 720, m)) return true;
+    removed++;
+    return false;
+  });
+  log('spaces through walls beyond the survey', removed);
+  function heights(dest) {
+    const H = {};
+    for (const [k, s, from, m, other] of owner) {
+      const r = done.get(s);
+      if (!r) continue;
+      H[k] = Array.from(r.houses.subarray(from, from + m));
+      for (const [corner, sheet, i] of other) {
+        const height = done.get(sheet)?.houses[i];
+        if (height != null && height !== -32768) H[k][corner] = height;
+      }
+    }
+    fs.mkdirSync(dest, { recursive: true });
+    fs.writeFileSync(path.join(dest, 'houses.json'), JSON.stringify(H));
+    log('houses', Object.keys(H).length);
+  }
+  if (only.length) {
+    const dest = process.env.SF_SHEETS ? path.join(dir, 'seat') : path.join(WORK, 'seat');
+    fs.mkdirSync(dest, { recursive: true });
+    for (const r of done.values()) fs.writeFileSync(path.join(dest, r.sheet + '.json'), JSON.stringify(r.cars));
+    if (process.env.SF_SHEETS) {
+      heights(dest);
+      placedTrees(dir, true);
+    }
+    return log('a trial: nothing in public/ was changed');
+  }
   // ---- cars on a bridge or in a cut stand on that road, not on the ground below or above it
   { const { Decks } = await import('./freeways/stand.mjs'), D = new Decks(), land = await landOf(); let up = 0, off = 0; for (const r of done.values()) r.cars = r.cars.filter(c => { const q = D.car(c[0], c[1], -Math.sin(c[2]), -Math.cos(c[2]), c[4] + land(c[0], c[1])); if (q === false) { off++; return false; } if (q) { up++; c[4] = q.y - land(c[0], c[1]); c[5] = Math.atan(q.along); c[6] = Math.atan(q.across); } return true; }); log('cars on bridges and in cuts', up, 'taken off freeways', off); }
   // ---- cars: a cell at a time, in the order in which its spaces fill up. turn: 100 = the last to be taken on a weekday morning; what lies above is empty then
   const CELL = 160, G = 96, cars = [...done.values()].flatMap(r => r.cars), cellOf = c => Math.floor((c[1] + 3600) / CELL) * G + Math.floor((c[0] + 9600) / CELL); cars.forEach(c => { c.cell = cellOf(c); c.turn = Math.min(255, Math.round(c[7] / c[8] * 100)); }); cars.sort((a, b) => a.cell - b.cell || a.turn - b.turn); const n = cars.length, cat = new Float32Array(n * 2), yaw = new Int16Array(n), kind = new Uint8Array(n), up = new Int16Array(n), lean = new Int8Array(n * 2), turn = new Uint8Array(n);
-  cars.forEach((c, i) => { cat.set([c[0], c[1]], i * 2); yaw[i] = Math.round((((c[2] / (2 * Math.PI)) % 1 + 1) % 1) * 1440) % 1440; kind[i] = c[3]; up[i] = Math.round(c[4] * 100); lean.set([clamp(Math.round(c[5] * 200), -127, 127), clamp(Math.round(c[6] * 200), -127, 127)], i * 2); turn[i] = c.turn; });
+  cars.forEach((c, i) => { cat.set([c[0], c[1]], i * 2); yaw[i] = turnIndex(c[2]); kind[i] = c[3]; up[i] = Math.round(c[4] * 100); lean.set([clamp(Math.round(c[5] * 200), -127, 127), clamp(Math.round(c[6] * 200), -127, 127)], i * 2); turn[i] = c.turn; });
   const bin = pack([{ name: 'parked', n, models: MODELS, cell: CELL, data: { at: { array: cat, size: 2, step: 1 / 32 }, yaw, kind, up, lean: { array: lean, size: 2 }, turn } }], { report: true }); fs.writeFileSync(path.join(OUT, 'parked.bin'), bin); log('spaces', n, 'taken in the morning', cars.filter(c => c.turn < 100).length, 'parked.bin', (bin.length / 1e6).toFixed(2), 'MB');
   // ---- trees: a column of heights above the coarse ground in centimetres; -32768: not on a grown sheet
-  const rise = new Int16Array(T.n).fill(-32768); let off = 0; for (const r of done.values()) for (let i = 0; i < r.trees.length; i += 2) { rise[r.trees[i]] = r.trees[i + 1]; if (Math.abs(r.trees[i + 1]) > 60) off++; } const { at: A, size, kind: K, seed } = T.data, tb = pack([{ name: 'trees', species: T.species, n: T.n, hero: T.hero, data: { at: { array: A.array, size: 2, step: 1 / 16 }, size: { array: size.array, size: 2, step: 1 / 20 }, kind: { array: K.array, size: 4 }, seed: seed.array, rise, ...(T.data.tint ? { tint: T.data.tint.array } : {}), ...planes(T.data) } }], { report: true }); fs.writeFileSync(path.join(OUT, 'trees.bin'), tb); log('trees', T.n, 'more than 0.6 m off the coarse ground', off, (tb.length / 1e6).toFixed(2), 'MB');
-  const H = {}; for (const [k, s, from, m] of owner) { const r = done.get(s); if (r) H[k] = Array.from(r.houses.subarray(from, from + m)); } fs.mkdirSync(path.join(WORK, 'seat'), { recursive: true }); fs.writeFileSync(path.join(WORK, 'seat/houses.json'), JSON.stringify(H)); log('houses', Object.keys(H).length);
+  function placedTrees(dest, trial) {
+    const rise = trial && T.data.rise ? T.data.rise.array.slice() : new Int16Array(T.n).fill(-32768);
+    let off = 0;
+    for (const r of done.values()) for (let i = 0; i < r.trees.length; i += 2) {
+      rise[r.trees[i]] = r.trees[i + 1];
+      if (Math.abs(r.trees[i + 1]) > 60) off++;
+    }
+    const { at: A, size, kind: K, seed } = T.data;
+    // Keep the row so that no later tree changes its shape or colour.
+    for (const r of done.values()) for (const i of r.inRoad) K.array[4 * i] = GONE;
+    const tb = pack([{ name: 'trees', species: T.species, n: T.n, hero: T.hero, data: {
+      at: { array: A.array, size: 2, step: 1 / 16 }, size: { array: size.array, size: 2, step: 1 / 20 },
+      kind: { array: K.array, size: 4 }, seed: seed.array, rise,
+      ...(T.data.tint ? { tint: T.data.tint.array } : {}), ...planes(T.data)
+    } }], { report: true });
+    fs.writeFileSync(path.join(dest, 'trees.bin'), tb);
+    log('trees', T.n, 'more than 0.6 m off the coarse ground', off, (tb.length / 1e6).toFixed(2), 'MB');
+  }
+  placedTrees(OUT, false);
+  heights(path.join(WORK, 'seat'));
 }
 
 function serve() {
@@ -69,12 +147,42 @@ function serve() {
 function planes({ cuts, cut, handAt, handCuts, handCut }) { return cuts ? { cuts: cuts.array, cut: { array: cut.array, size: 3 }, ...(handAt ? { handAt: { array: handAt.array, size: 2 }, handCuts: handCuts.array, handCut: { array: handCut.array, size: 3 } } : {}) } : {}; }
 // What tools/bake/sheet-ground.mjs found out about the trees: which ones move into their pit or behind the lot line, which ones go. Trees are known by the place they had.
 function replant(T) {
-  const dir = path.join(WORK, 'trees-moved'); if (!fs.existsSync(dir)) return; const move = new Map(), drop = new Set(), key = (x, z) => Math.round(x * 16) + ',' + Math.round(z * 16); for (const f of fs.readdirSync(dir)) { const d = JSON.parse(fs.readFileSync(path.join(dir, f))); for (const m of d.move) move.set(key(m[0], m[1]), m); for (const q of d.drop) drop.add(key(q[0], q[1])); }
-  const { at, size, kind, seed, tint } = T.data, keep = []; let moved = 0; for (let i = 0; i < T.n; i++) { const x = at.array[i * 2], z = at.array[i * 2 + 1], k = key(x, z); if (!inBox(EXT, x, z)) { if (drop.has(k)) continue; const m = move.get(k); if (m) { moved++; at.array[i * 2] = m[2]; at.array[i * 2 + 1] = m[3]; if (m[4]) { kind.array[i * 4 + 1] &= ~3; if (!kind.array[i * 4 + 2]) kind.array[i * 4 + 2] = 45; } } } keep.push(i); }
-  const few = (q, l) => { const s = q.size ?? 1, a = q.array, b = new a.constructor(l.length * s); l.forEach((i, j) => { for (let e = 0; e < s; e++) b[j * s + e] = a[i * s + e]; }); q.array = b; }; for (const q of [at, size, kind, tint]) if (q) few(q, keep); if (T.data.cuts) { const { cuts, cut } = T.data, from = new Uint32Array(cuts.array.length + 1), l = []; cuts.array.forEach((n, i) => { from[i + 1] = from[i] + n; }); for (const i of keep) for (let e = from[i]; e < from[i + 1]; e++) l.push(e); few({ get array() { return cut.array; }, set array(v) { cut.array = v; }, size: 3 }, l); few(cuts, keep); } if (seed) few(seed, keep.filter(i => i < seed.array.length)); /* only the first trees have a seed of their own */ log('trees moved', moved, 'gone', T.n - keep.length); T.n = keep.length;
+  const dir = path.join(process.env.SF_SHEETS || WORK, 'trees-moved');
+  const list = process.argv.find(a => a.startsWith('--moved='))?.slice(8).split(',');
+  if (!list && !fs.existsSync(dir)) return;
+  const files = list ? list.map(s => {
+    if (!/^[A-O]\d+$/.test(s)) throw new Error('Invalid sheet for tree placement');
+    return s + '.json';
+  }) : fs.readdirSync(dir).filter(f => f.endsWith('.json'));
+  const move = new Map(), drop = new Set(), key = (x, z) => Math.round(x * 16) + ',' + Math.round(z * 16);
+  for (const f of files) {
+    const d = JSON.parse(fs.readFileSync(path.join(dir, f)));
+    for (const m of d.move) move.set(key(m[0], m[1]), m);
+    for (const q of d.drop) drop.add(key(q[0], q[1]));
+  }
+  // A finished tree's shape and direction use its index. Repacking
+  // a few sheets must not change the trees on every later sheet.
+  const { at, kind } = T.data;
+  let moved = 0, gone = 0;
+  for (let i = 0; i < T.n; i++) {
+    const x = at.array[2 * i], z = at.array[2 * i + 1];
+    if (kind.array[4 * i] === GONE || inBox(EXT, x, z)) continue;
+    const k = key(x, z);
+    if (drop.has(k)) { kind.array[4 * i] = GONE; gone++; continue; }
+    const m = move.get(k);
+    if (!m) continue;
+    moved++;
+    at.array[2 * i] = Math.round(m[2] * 16) / 16;
+    at.array[2 * i + 1] = Math.round(m[3] * 16) / 16;
+    if (m[4]) {
+      kind.array[4 * i + 1] &= ~3;
+      if (!kind.array[4 * i + 2]) kind.array[4 * i + 2] = 45;
+    }
+  }
+  log('trees moved', moved, 'gone', gone);
 }
 
-async function seat({ sheet, hand, pieces, rule, stalls, trees, houses }, land) {
+async function seat({ sheet, hand, pieces, rule, stalls, trees, houses, limits }, land) {
   const box = boxOf(sheet), D = await factsOf(sheet), g = grow(D, box, hand), lay = new Lay(g.lay.P, g.lay.I, g.lay.K, box), say = {}, R = rng(sheet.charCodeAt(0) * 131 + +sheet.slice(1) * 17 + 5), at = (x, z) => lay.at(x, z), cars = [], why = {}, no = k => { why[k] = (why[k] ?? 0) + 1; return false; };
   // ---- the edge of the roadway, with the block on the right of its direction; painted crosswalks; streets with their direction
   const edge = new Segments(4), own = new Segments(4); lines(D.lp, D.ln, (p, i) => { const k = D.lk[i]; if (isCurb(k) || k === LINE.VERGE) { edge.line(p, dist(p[0], p.at(-1)) < 0.01, k); if (k !== LINE.VERGE) own.line(p, false, { p, k }); } });
@@ -97,6 +205,11 @@ async function seat({ sheet, hand, pieces, rule, stalls, trees, houses }, land) 
   // ---- the surveyed pieces of curb: metered ones have a painted space for every car, elsewhere people fit in as they can
   pieces.sort((a, b) => b.paid - a.paid || b.n - a.n);
   if (sheet === 'H11') pieces.push(...schoolParking());
+  if (limits) {
+    const extra = southernParking(D, box, lay, pieces, limits, houses);
+    pieces.push(...extra);
+    say.extra = extra.reduce((n, q) => n + q.n, 0);
+  }
   let asked = 0; for (const p of pieces) {
     const P = p.line, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + dist(P[i - 1], P[i])); const L = cum.at(-1); if (L < 3.3) continue; const on = s => { let i = 1; while (i < P.length - 1 && cum[i] < s) i++; const l = cum[i] - cum[i - 1] || 1, t = (s - cum[i - 1]) / l; return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t]; };
     // A point of the piece, moved onto the curb as it is drawn; n points into the block.
@@ -108,10 +221,22 @@ async function seat({ sheet, hand, pieces, rule, stalls, trees, houses }, land) 
     asked += spots.length; for (const [s, m] of spots) { const a = curb(clamp(s - BASE[m] / 2, 0, L)), b = curb(clamp(s + BASE[m] / 2, 0, L)); if (!a || !b) { no('no curb'); continue; } const c = curb(clamp(s, 0, L)) ?? a, d = dist([a.x, a.z], [b.x, b.z]) > 1 ? unit([a.x, a.z], [b.x, b.z]) : a.d, dir = d[0] * a.d[0] + d[1] * a.d[1] < 0 ? [-d[0], -d[1]] : d, n = [-dir[1], dir[0]], gap = WID[m] / 2 + 0.13 + R() * R() * 0.32, way = ways.near(c.x, c.z, 14), one = way.tag?.one ? unit(way.a, way.b).map(v => v * (way.tag.one === 2 ? -1 : 1)) : null, flip = one && one[0] * dir[0] + one[1] * dir[1] < -0.5 ? -1 : 1, mid = [(a.x + b.x) / 2, (a.z + b.z) / 2]; // at the far curb of a one-way street cars stand with the curb on their left
       const e = [mid[0] - n[0] * gap, mid[1] - n[1] * gap], sag = Math.max(0, (e[0] - c.x) * n[0] + (e[1] - c.z) * n[1] + gap); stand(e[0] - n[0] * sag, e[1] - n[1] * sag, Math.atan2(-dir[0] * flip, -dir[1] * flip) + (R() - 0.5) * 0.035, m, full); }
   }
-  say.cars = cars.length; say.asked = asked; for (const [x, z, a, m, , full] of rule) stand(x, z, a, m, full * 0.8); say.byRule = cars.length - say.cars;
+  say.cars = cars.length; say.asked = asked; for (const [x, z, a, m, , full] of rule) if (z < COUNTY || own.near(x, z, 3.5).tag === null) stand(x, z, a, m, full * 0.8); say.byRule = cars.length - say.cars;
   { const c0 = cars.length; for (const [x, z, fx, fz, a] of stalls) { const m = modelOf(5.1, a.work, false), back = R() < 0.18 ? -1 : 1, off = (R() - 0.5) * 0.35, side = (R() - 0.5) * 0.3; stand(x + fx * off - fz * side, z + fz * off + fx * side, Math.atan2(-fx * back, -fz * back) + (R() - 0.5) * 0.05, m, clamp(0.35 + 0.45 * a.work + 0.15 * R(), 0.2, 0.9), { tight: 0.15, angled: true, lot: true }); } say.inLots = cars.length - c0; } say.why = why;
   // ---- trees and houses
-  const T = new Int32Array(trees.length / 3 * 2); let lost = 0; for (let i = 0; i < trees.length; i += 3) { const y = at(trees[i + 1], trees[i + 2]); if (y === null) lost++; T[i / 3 * 2] = trees[i]; T[i / 3 * 2 + 1] = y === null ? 0 : Math.round((y - land(trees[i + 1], trees[i + 2])) * 100); } say.trees = trees.length / 3; if (lost) say.treesWithoutGround = lost;
+  const T = new Int32Array(trees.length / 3 * 2), inRoad = [];
+  let lost = 0;
+  for (let i = 0; i < trees.length; i += 3) {
+    const x = trees[i + 1], z = trees[i + 2], y = at(x, z);
+    if (y === null) lost++;
+    // The one-metre mask used to find a pit can miss a road edge.
+    if (z >= COUNTY && y !== null && lay.k === PLACE.ROAD) inRoad.push(trees[i]);
+    T[i / 3 * 2] = trees[i];
+    T[i / 3 * 2 + 1] = y === null ? 0 : Math.round((y - land(x, z)) * 100);
+  }
+  say.trees = trees.length / 3;
+  if (lost) say.treesWithoutGround = lost;
+  if (inRoad.length) say.inRoad = inRoad.length;
   const H = new Int16Array(houses.length / 4); for (let i = 0; i < H.length; i++) { const x = houses[i * 4], z = houses[i * 4 + 1], y = at(x, z) ?? at(clamp(x, box[0] + 0.05, box[2] - 0.05), clamp(z, box[1] + 0.05, box[3] - 0.05)); H[i] = y === null ? -32768 : Math.round((y - land(houses[i * 4 + 2], houses[i * 4 + 3])) * 20); } say.corners = H.length;
-  return { sheet, cars, trees: T, houses: H, say };
+  return { sheet, cars, trees: T, inRoad, houses: H, say };
 }
