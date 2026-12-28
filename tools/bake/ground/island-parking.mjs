@@ -12,7 +12,7 @@ import { again, unpack, pack } from '../pack.mjs';
 import { Walk, spot } from '../../../src/life/net.js';
 import { Roads, Paths } from '../../../src/world/life/roads.js';
 import { heightIn } from '../../../src/world/heights.js';
-import { Shape } from '../../../src/world/assets/cars/body.js';
+import { wheelFit } from './wheel-fit.mjs';
 import { SPECS } from '../../../src/world/assets/cars/specs.js';
 import { grid, body, gap, corridors, clearance, berths } from '../life/traffic-geometry.mjs';
 import { ground, streets, survey } from './isle-drive.mjs';
@@ -66,7 +66,7 @@ for (const [link] of streets) for (const l of [link, link ^ 1]) for (let lane = 
     if (!p.len) continue;
     for (let j = 0, n = Math.ceil(p.len / .6); j <= n; j++) {
       const { x, y, z, dx, dz } = R.at(p, j * p.len / n, {}), mag = Math.hypot(dx, dz); if (mag < .001) continue;
-      curves.add({ x, z, y, dx: dx / mag, dz: dz / mag, l: 2.4, w: Math.max(.94, usage[0].width[k] / 2000), link: l, to: m }, 8);
+      curves.add({ x, z, y, dx: dx / mag, dz: dz / mag, l: 2.4, w: Math.max(.94, usage[0].broad[k] / 2000), link: l, to: m }, 8);
     }
   }
 }
@@ -140,8 +140,11 @@ function hit(q, near) {
     if (a * a + b * b < (p.w + .05) ** 2) return p.type;
   }
 }
-function issue(q, current = false) {
+function issue(q, current = false, margin = .06) {
   const { x, z, dx, dz, l, w, lot } = q, kind = lot ? 2 : 0;
+  // No parking between the opposing carriageways or on the shoulders
+  // beside the cycleway and overlook on the causeway.
+  if (!lot && x >= 4240 && x < 4290 && z <= -1389) return 'causeway';
   // No curb parking on either side of the linked exit and entrance roads.
   // Include the triangular shoulder and the branch up to the lookout trail.
   if (!lot && x >= 4850 && x < 4968 && z > -1166 && z < -875) return 'ramp';
@@ -154,11 +157,13 @@ function issue(q, current = false) {
   for (const p of lanes.near(x, z)) {
     // An unused lane still needs room for a car. Leaving only the
     // centreline clear allowed three rows across Sims Road.
-    const width = p.trips ? Math.max(p.broad / 2000, p.kind ? .42 : .94) : 1.06;
+    // corridors already converted the widest vehicle to half-width in
+    // metres. The turn samples above read raw millimetres instead.
+    const width = p.trips ? Math.max(p.broad, p.kind ? .42 : .94) : 1.06;
     const b = { ...p, w: width };
-    if (gap(q, b) < .06 && (!p.deck || clearance(q, p, lay) < 1.85)) return p.trips ? 'lane' : 'empty';
+    if (gap(q, b) < margin && (!p.deck || clearance(q, p, lay) < 1.85)) return p.trips ? 'lane' : 'empty';
   }
-  if (curves.near(x, z).some(p => (!Number.isFinite(p.y) || Math.abs(q.y - p.y) < 1.85) && gap(q, p) < .06)) return 'turn';
+  if (curves.near(x, z).some(p => (!Number.isFinite(p.y) || Math.abs(q.y - p.y) < 1.85) && gap(q, p) < margin)) return 'turn';
   if (stops.near(x, z).some(p => gap(q, p) < .08)) return 'bus';
   const raised = hit(q, obstacles.near(x, z));
   if (raised) return raised;
@@ -189,39 +194,7 @@ function stopAt(q, x, z, a, lot) {
 const test = pairs.filter(q => inside(q.x, q.z));
 assert(test.length > 0 && park.cell === 160);
 
-// Use the front overhang and track of the actual model. Roll, then pitch
-// and finally yaw, in the same order as the parked-car vertex shader.
-const wheels = SPECS.map(o => {
-  const t = o.track ?? new Shape(o).track;
-  const f = o.L / 2 - o.fa;
-  return [[f, -t], [f, t], [f - o.wb, -t], [f - o.wb, t]];
-});
-function supports(q, p, r) {
-  const cp = Math.cos(p), sp = Math.sin(p), cr = Math.cos(r), sr = Math.sin(r);
-  return wheels[q.model].map(([f, t]) => {
-    const side = t * cr - .001 * sr, y = t * sr + .001 * cr, front = f * cp - y * sp;
-    const [h] = at(q.x + q.dx * front - q.dz * side, q.z + q.dz * front + q.dx * side, true);
-    return h - f * sp - y * cp;
-  });
-}
-function balance(q) {
-  const ref = base(q.x, q.z), [[, b]] = wheels[q.model];
-  const raw = supports(q, 0, 0), wb = SPECS[q.model].wb;
-  const a = Math.atan2((raw[0] + raw[1] - raw[2] - raw[3]) / 2, wb);
-  const r = Math.atan2((raw[1] + raw[3] - raw[0] - raw[2]) / 2, -2 * b);
-  let best;
-  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
-    const pitch = (Math.round(a * 200) + i) / 200, roll = (Math.round(r * 200) + j) / 200;
-    if (Math.abs(pitch) > .245 || Math.abs(roll) > .22) continue;
-    const levels = supports(q, pitch, roll);
-    const low = Math.min(...levels), high = Math.max(...levels);
-    const y = ref + Math.round(((low + high) / 2 - ref - .004) * 100) / 100;
-    if (!Number.isFinite(y) || Math.abs(y - q.y) > .09) continue;
-    const err = Math.max(y - low + .004, high - y - .004);
-    if (!best || err < best.err) best = { y, pitch, roll, err, gap: y - low, sink: high - y };
-  }
-  return best;
-}
+const { supports, balance } = wheelFit(at, base);
 
 // On this hill a short distance on the map may cost an extra lap of
 // Macalla. Use the same walking network as the daily timetable. The
@@ -270,7 +243,8 @@ async function fit() {
   const report = [...fixed.values()];
   assert(report.every(q => q.gap < .03 && q.sink < .04), 'some tyres need reseating');
   console.log('worst gap', Math.max(...report.map(q => q.gap)), 'sink', Math.max(...report.map(q => q.sink)));
-  exchange(fixed);
+  // Leave other owners alone if every assigned car stayed by its old curb.
+  if (left.some(p => p.stays.length)) exchange(fixed);
   await write(fixed, changes(fixed, visits));
 }
 
@@ -321,8 +295,8 @@ function routeCost(q, p) {
 // increasing order of translation and change in bearing.
 function list(lot) {
   const steps = [];
-  const side = lot ? [0, .12, -.12, .24, -.24] : [0, .21, -.21, .42, -.42, .66, -.66, .9, -.9, 1.15, -1.15, 1.4, -1.4, 1.7, -1.7, 2, -2, 2.4, -2.4, 2.8, -2.8, 3.2, -3.2];
-  const along = lot ? [0, .12, -.12, .24, -.24, .35, -.35] : [0, .45, -.45, 1, -1, 1.65, -1.65, 2.45, -2.45, 3.35, -3.35];
+  const side = lot ? [0, .12, -.12, .24, -.24] : [0, .21, -.21, .36, -.36, .42, -.42, .48, -.48, .66, -.66, .9, -.9, 1.15, -1.15, 1.4, -1.4, 1.7, -1.7, 2, -2, 2.4, -2.4, 2.8, -2.8, 3.2, -3.2];
+  const along = lot ? [0, .12, -.12, .24, -.24, .35, -.35] : [0, .12, -.12, .45, -.45, 1, -1, 1.65, -1.65, 2.45, -2.45, 3.35, -3.35];
   for (const a of along) for (const b of side) for (const c of (lot ? [0, 7, -7] : [0, 10, -10, 20, -20, 36, -36, 56, -56])) {
     steps.push([a, b, c, Math.hypot(a, b) + .02 * Math.abs(c)]);
   }
@@ -335,12 +309,18 @@ function nudge(invalid, fixed) {
   function priority(q) { return (q.lot ? 0 : 200) + (q.turn >= 100 ? 100 : 0) + q.turn / 4; }
   invalid.sort((a, b) => priority(a) - priority(b));
   for (const q of invalid) {
+    if (q.bad === 'causeway') continue;
     if (q.bad === 'ramp' && q.x > 4855 && q.x < 4963 && q.z > -1161 && q.z < -880) continue;
-    for (const [a, b, k] of steps[+!!q.lot]) {
+    // Reserve extra space beside passing lorries when a short shift
+    // within the same bay is enough. Validate after rounding to 1/32 m.
+    const local = q.bad === 'lane' && !q.lot;
+    const tries = steps[+!!q.lot];
+    const first = local ? tries.filter(([a, b]) => Math.hypot(a, b) <= .75) : [];
+    for (const [a, b, k, , margin = .06] of [...first.map(p => [...p, .20]), ...tries]) {
       const x = q.x + a * q.dx - b * q.dz, z = q.z + a * q.dz + b * q.dx;
       const p = stopAt(q, x, z, q.a + k * Math.PI / 720, q.lot);
       if (!inside(p.x, p.z)) continue;
-      if (issue(p) || !Number.isFinite(routeCost(q, p))) continue;
+      if (issue(p, false, margin) || !Number.isFinite(routeCost(q, p))) continue;
       fixed.set(q.i, p);
       places.add(p, 8);
       moved++;
