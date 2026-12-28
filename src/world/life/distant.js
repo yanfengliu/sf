@@ -18,7 +18,7 @@ import { B, COUNT } from '../assets/folk/rig.js';
 import { ROW } from '../assets/folk/pose.js';
 import { FIRST, FRAMES, HOW, KIT, LAST, LEAN, PER, ROUND, SECOND, SHARE, pose } from './poses.js';
 import { STUFF_GLSL } from '../assets/folk/things.js';
-import { MOVES, M, SEAT, down, seated } from './styles.js';
+import { MOVES, M, SEAT, TREAD, down, seated } from './styles.js';
 import { Clothes, DYE, MANE } from './clothes.js';
 import { CARS } from './cabs.js';
 import { Dishes } from './dishes.js';
@@ -97,7 +97,7 @@ export class Distant {
   // The exact ground of a sheet has come: whoever stands on the coarse one gets the new height, in every piece that is still to come.
   relay([x0, z0, x1, z1], old, now) {
     const Q = this.Q, within = (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1, fix = i => { const x = Q[i], z = Q[i + 2]; if (within(x, z) && Math.abs(Q[i + 1] - old(x, z)) < 0.03) Q[i + 1] = now(x, z); };
-    for (let s = 0; s < this.top; s++) { if (!this.on[s]) continue; for (let j = 0; j < this.many[s]; j++) { const i = (s * RING + (this.head[s] + j) % RING) * W; if (Q[i + 12] <= 0) { fix(i + 2); fix(i + 5); } } const x = this.ex[s], z = this.ez[s]; if (within(x, z) && Math.abs(this.end[s] - old(x, z)) < 0.03) this.end[s] = now(x, z); }
+    for (let s = 0; s < this.top; s++) { if (!this.on[s]) continue; for (let j = 0; j < this.many[s]; j++) { const i = (s * RING + (this.head[s] + j) % RING) * W; if (Q[i + 12] <= 0 && Q[i + 12] !== TREAD) { fix(i + 2); fix(i + 5); } } const x = this.ex[s], z = this.ez[s]; if (this.in[s] !== TREAD && within(x, z) && Math.abs(this.end[s] - old(x, z)) < 0.03) this.end[s] = now(x, z); }
   }
   clear() { this.on.fill(0); this.top = 0; }
 
@@ -108,7 +108,9 @@ export class Distant {
     for (let s = 0; s < this.top; s++) {
       if (!on[s]) continue; if (C > a1[s] + SOFT) { on[s] = 0; continue; } let h = head[s], c = many[s], o = (s * RING + h) * W; while (c > 1 && Q[o + 1] <= C) { h = (h + 1) % RING; c--; o = (s * RING + h) * W; } head[s] = h; many[s] = c; if (!c) continue; all++;
       const t0 = Q[o], t1 = Q[o + 1], u = t1 > t0 ? clamp((C - t0) / (t1 - t0), 0, 1) : 1, go = u > 0 && u < 1 && dt > 0 ? Math.min(dt, C - t0) / (t1 - t0) : 0, dx = Q[o + 5] - Q[o + 2], dy = Q[o + 6] - Q[o + 3], dz = Q[o + 7] - Q[o + 4], car = Q[o + 12]; let x = Q[o + 2] + dx * u, y = Q[o + 3] + dy * u, z = Q[o + 4] + dz * u, x0 = x - dx * go, y0 = y - dy * go, z0 = z - dz * go, ahead = Q[o + 8], tx = 0, tz = 0, thin = 1, lie = 0, phase = 0;
-      if (car < 0) { // on a bench: down onto it and up from it as smoothly as the pose changes. On a slope the legs lie along it
+      if (car === TREAD) { // stand on one tread, even with the viewer in the way
+        this.ox[s] = this.oz[s] = this.vx[s] = this.vz[s] = this.side[s] = 0;
+      } else if (car < 0) { // on a bench: down onto it and up from it as smoothly as the pose changes. On a slope the legs lie along it
         let v = 1; const sits = seated(Q[o + 9]); if (dx || dz) { const w0 = Math.max(0, u - go), w = w0 * w0 * (3 - 2 * w0); v = u * u * (3 - 2 * u); x = Q[o + 2] + dx * v; y = Q[o + 3] + dy * v; z = Q[o + 4] + dz * v; x0 = Q[o + 2] + dx * w; y0 = Q[o + 3] + dy * w; z0 = Q[o + 4] + dz * w; } if (car > -400) { const low = (-car / 100 - SEAT * tall[s]) * (sits ? v : 1 - v); y += low; y0 += low; } else if (down(Q[o + 9])) { const g = -car / 1000 - 1; lie = -0.75 * g / Math.sqrt(1 + g * g); }
       } else if (car >= PLAYS) { // on a swing or behind it: the seat goes round its bar
         const q = this.play?.ride(car - PLAYS >> 2, car & 3, C, dt, t0, t1, W0); if (!q) { last[s] = 0; continue; } phase = q.p; if ((car & 3) !== PUSHER) { const sx = Math.sin(ahead), cx = Math.cos(ahead), a = q.L * Math.sin(q.a), a0 = q.L * Math.sin(q.a0); x += sx * a; z += cx * a; y += q.L * (1 - Math.cos(q.a)); x0 += sx * a0; z0 += cx * a0; y0 += q.L * (1 - Math.cos(q.a0)); tx = -Math.sin(q.a) * sx; tz = -Math.sin(q.a) * cx; }
@@ -118,7 +120,7 @@ export class Distant {
       } else if (seated(Q[o + 9])) { const low = SEAT * (tall[s] - 1); y -= low; y0 -= low; }
       else if (Q[o + 9] === M.hop) { const w = clamp((u - OFF) / (DOWN - OFF), 0, 1), w0 = clamp((u - go - OFF) / (DOWN - OFF), 0, 1); x = Q[o + 2] + dx * w; z = Q[o + 4] + dz * w; y = Q[o + 3] + dy * w * w; x0 = Q[o + 2] + dx * w0; z0 = Q[o + 4] + dz * w0; y0 = Q[o + 3] + dy * w0 * w0; } // off with both feet, and down
       else if (dy * dy > 2 && dy * dy > 1.7 * (dx * dx + dz * dz)) { const k = Math.min(SOFT, (t1 - t0) / 2), first = C - t0 < t1 - C; y = y0 = first ? Q[o + 3] : Q[o + 6]; thin = clamp(1 - (first ? C - t0 : t1 - C) / k, 0, 1); } // steeper than any stairs: a wall (residents.js). They fade at its foot and come back on top
-      if (car <= 0 && (Q[o + 9] < M.swing || Q[o + 9] === M.run) && (this.ox[s] !== 0 || this.oz[s] !== 0 || calm && Math.abs(e.x - x) < 5 && Math.abs(e.z - z) < 5 && e.y - y > 0.2 && e.y - y < 2.4)) { const w = this.pass(s, x, y, z, dx, dz, car, calm && e.y - y > 0.2 && e.y - y < 2.4 ? e : null, last[s] !== frame - 1, dt, t1 - t0); x += this.ox[s]; z += this.oz[s]; x0 += w.x; z0 += w.z; ahead += w.turn; }
+      if (car <= 0 && car !== TREAD && (Q[o + 9] < M.swing || Q[o + 9] === M.run) && (this.ox[s] !== 0 || this.oz[s] !== 0 || calm && Math.abs(e.x - x) < 5 && Math.abs(e.z - z) < 5 && e.y - y > 0.2 && e.y - y < 2.4)) { const w = this.pass(s, x, y, z, dx, dz, car, calm && e.y - y > 0.2 && e.y - y < 2.4 ? e : null, last[s] !== frame - 1, dt, t1 - t0); x += this.ox[s]; z += this.oz[s]; x0 += w.x; z0 += w.z; ahead += w.turn; }
       const px = X[s], py = Y[s], pz = Z[s]; X[s] = x; Y[s] = y; Z[s] = z; const d = Math.hypot(x - e.x, y + 0.9 - e.y, z - e.z), fd = d * zoom; if (fd > LEVELS[4] || held[s] >= 1) continue; const v = sees(x, y + 0.9, z, 1.4) >= 0; if (!v && d > SHADE_FAR + 5) continue;
       const b = body[s]; let m = Q[o + 9]; if (m === M.cycle && bus[s]?.halts) m = M.halt; if ((m === M.eat || m === M.coffee) && !ready[b * K + m]) m = ready[b * K + M.sitlisten] ? M.sitlisten : M.sit; if (!ready[b * K + m]) { if (m >= M.sit && !(m in INSTEAD)) { a0[s] = C; last[s] = 0; continue; } m = INSTEAD[m] ?? M.idle; if (!ready[b * K + m]) m = ready[b * K + M.idle] ? M.idle : M.walk; } if (!ready[b * K + m]) continue; const fresh = last[s] !== frame - 1, w0 = fresh ? ahead : yaw[s], w1 = fresh ? w0 : m === M.cycle || m === M.halt ? ahead : w0 + wrap(ahead - w0) * turn; yaw[s] = w1; if (mv[s] !== m) { const l = mv[s], j = s * 3; if (!fresh && l !== 255 && (perched(l) || perched(m)) && Math.hypot(px - x, py - y, pz - z) < 1.4) { leap[j] = px - x; leap[j + 1] = py - y; leap[j + 2] = pz - z; } else leap[j] = leap[j + 1] = leap[j + 2] = 0; if (!fresh && l !== 255) { old[s] = row[s]; oldT[s] = C; soft[s] = m === M.cycle || m === M.halt ? FOOT_DOWN : seated(l) !== seated(m) || down(l) !== down(m) || perched(l) || perched(m) ? SLOW : SOFT; } else oldT[s] = -9; mv[s] = m; } if (car <= 0) { const l = tilt[s] = fresh ? lie : tilt[s] + (lie - tilt[s]) * turn * 0.5; if (Math.abs(l) > 0.002) { tx = Math.sin(w1) * l; tz = Math.cos(w1) * l; } } last[s] = frame;
       { const g = TAKES[Q[o + 9]]; if (g && (g === NONE ? 0 : g) !== gear[s]) { gear[s] = g === NONE ? 0 : g; since[s] = C; } } // who plays tennis has the racket in hand from then on

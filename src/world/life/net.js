@@ -19,8 +19,27 @@ export class Net {
     this.tall = this.lift = null; if (K) { const { pi, py, ci, cy } = A(K); this.tall = new Map(Array.from(pi, (p, i) => [p, py[i] / 50])); if (ci?.length) { this.lift = new Map(Array.from(ci, (c, i) => [c, cy[i] / 50])); const f = this.afirst; this.raised = new Map(); for (const c of ci) { let a = 0, b = f.length - 1; while (b - a > 1) { const m = a + b >> 1; if (f[m] <= c) a = m; else b = m; } this.raised.set(a, (this.raised.get(a) ?? 0) + 1); } } } // points on the walk of a bridge or in a tunnel: their height; all others are on the ground
     // The ramps at the ends of high platforms: number of the place → [{ foot: [x, z, height], top }, …].
     this.ramps = null; if (V) { const { ra, rxz, ry } = A(V), r = this.ramps = new Map(); ra.forEach((a, i) => { const l = r.get(a) ?? r.set(a, []).get(a), q = [0, 2].map(k => [rxz[i * 4 + k], rxz[i * 4 + k + 1], ry[i * 2 + k / 2] / 50]); l.push({ foot: q[0], top: q[1] }); }); }
-    // Stairs down into a station: number of the door at their lower end → four corners from the street down, [x, z, height; NaN: the ground].
-    this.flights = null; if (F) { const { fd, fxz, fy } = A(F); this.flights = new Map(Array.from(fd, (d, i) => [d, [0, 1, 2, 3].map(k => [fxz[i * 8 + k * 2], fxz[i * 8 + k * 2 + 1], fy[i * 4 + k] === NONE ? NaN : fy[i * 4 + k] / 50])])); }
+    // Stairs down into a station: door at the lower end → corners [x, z, height].
+    // On a plaza, turn to face down the steps before reaching the parapets.
+    this.flights = null;
+    if (F) {
+      const { fd, fxz, fy, approach, md, steps } = A(F);
+      this.flights = new Map();
+      if (md) {
+        this.movers = new Map();
+        md.forEach((d, i) => this.movers.set(d, Array.from({ length: 7 }, (_, j) => {
+          const k = 3 * (7 * i + j); return [steps[k], steps[k + 1], steps[k + 2] === NONE ? NaN : steps[k + 2]];
+        })));
+      }
+      fd.forEach((d, i) => {
+        const points = [0, 1, 2, 3].map(k => [fxz[i * 8 + k * 2], fxz[i * 8 + k * 2 + 1], fy[i * 4 + k] === NONE ? NaN : fy[i * 4 + k] / 50]);
+        if (approach?.[i]) {
+          const [a, b] = points, x = a[0] - b[0], z = a[1] - b[1], scale = approach[i] / (100 * Math.hypot(x, z));
+          points.unshift([a[0] + x * scale, a[1] + z * scale, NaN]);
+        }
+        this.flights.set(d, points);
+      });
+    }
     let n = 0; for (let e = 0; e < m; e++) n = Math.max(n, this.a[e] + 1, this.b[e] + 1); this.n = n; const nf = this.nf = new Uint32Array(n + 1); for (let e = 0; e < m; e++) { nf[this.a[e] + 1]++; nf[this.b[e] + 1]++; } for (let v = 0; v < n; v++) nf[v + 1] += nf[v]; const at = nf.slice(0, n), ne = this.ne = new Uint16Array(m * 2); for (let e = 0; e < m; e++) { ne[at[this.a[e]]++] = e; ne[at[this.b[e]]++] = e; } this.order = new Map(); this.grid = null;
   }
   // Seconds from share u0 to share u1 of an edge, waits at crossings included.
