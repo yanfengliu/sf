@@ -67,35 +67,42 @@ export class Walker {
   // In through a street door somebody has clicked on (doors.hit() in ../buildings/swing.js): through the air to the pavement in front of it, then on foot through it and a few steps on. Any key or a turn of the view ends that. s: a way that goes on from there (home()).
   goIn(d, s = null) {
     const c = this.sf.controls, S = this.sf.solids; if (!c || !d || !s && !this.can(d)) return false; this.it.hurry();
-    // A folded flight has no straight walk to its door from the
-    // pavement. Alight on its upper landing, facing into the recess.
+    // At a steep or folded flight the usual approach can put a visitor
+    // inside the lower steps. Alight on its upper landing instead.
     const access = this.it.stock.rec(s?.i ?? this.it.stock.of(d))?.o2?.approach;
-    const turned = !!access?.turn, reach = d.reach ?? (turned ? 0.95 : 0);
-    const at = (turned ? [0.52, 0.65] : [2.8, 2.2, 1.7, 1.3]).map(k => k + reach).map(k => [d.x + d.n[0] * k, d.z + d.n[1] * k]).find(p => !S?.inside(...p)); if (!at) return false; this.going = null; this.led = false; if (c.mode === 'walk' && this.h) c.setMode('fly');
-    c.flyTo({ at, y: (turned || access?.bridge ? d.y : Math.max(this.ground(...at), Math.min(d.y, this.ground(...at) + 0.9))) + EYE, look: [d.x, d.y + 1.45, d.z], fov: 60 }, () => { c.setMode('walk'); if (turned || access?.bridge) Object.assign(c, { foot: d.y, footV: 0, drop: null }); this.going = { d, t: 0, s, turned, k: 0, v: 0, least: 1e9, still: 0 }; }); return true;
+    // Stop a direct walk on the level part of a short vestibule.
+    // A home visit has its own measured route up the stairs.
+    const into = s ? 1.5 : access?.hallDepth ?? 1.5;
+    const turned = !!access?.turn, landing = turned || !!access?.flight || !!access?.side?.wing;
+    const reach = d.reach ?? (turned && !access.corner ? 0.95 : landing ? 0.4 : 0);
+    const at = (access?.tread ? [0.17, 0.21] : landing ? [0.52, 0.65] : [2.8, 2.2, 1.7, 1.3]).map(k => k + reach).map(k => [d.x + d.n[0] * k, d.z + d.n[1] * k]).find(p => !S?.inside(...p)); if (!at) return false; this.going = null; this.led = false; if (c.mode === 'walk' && this.h) c.setMode('fly');
+    c.flyTo({ at, y: (landing || access?.bridge ? d.y : Math.max(this.ground(...at), Math.min(d.y, this.ground(...at) + 0.9))) + EYE, look: [d.x, d.y + 1.45, d.z], fov: 60 }, () => { c.setMode('walk'); if (landing || access?.bridge) Object.assign(c, { foot: d.y, footV: 0, drop: null }); this.going = { d, t: 0, s, landing, into, k: 0, v: 0, least: 1e9, still: 0 }; }); return true;
   }
   // One frame of that walk. It waits at the door for as long as the rooms behind it take, at most six seconds (twenty on the way home), three times that while the page is still getting rooms ready at all.
   guide(c) {
     if (this.going.air) { this.air(c, this.going); return; }
     const g = this.going, home = g.s && !this.it.expect ? this.it.houses.get(g.s.i)?.rooms?.get(g.s.room) : null; if (home) this.it.expect = { i: g.s.i, home: home.home }; const p = c.cam.position, d = g.d, off = (p.x - d.x) * d.n[0] + (p.z - d.z) * d.n[1]; g.t += this.it.open ? this.dt : this.dt / 3; if (c.mode !== 'walk' || c.trip || c.keys.size || c.drag?.moved > 3) { this.stop('left'); return; } if (g.s && this.h?.i === g.s.i) { this.led = true; this.lead(c, g); return; }
-    if (g.t > (g.s ? 20 : d.open > 0.3 ? 12 : 6)) { if (g.s) this.other(g.s, 'door'); else this.stop('door'); return; } if (!g.s) { if (off < g.least - 0.04) { g.least = off; g.still = 0; } else g.still += this.dt; } if (off < -1.5 || !g.s && off < -0.4 && g.still > 0.6) {
-      if (g.turned && off >= -1.5 && this.h) this.faceHall(c, d);
+    if (g.t > (g.s ? 20 : d.open > 0.3 ? 12 : 6)) { if (g.s) this.other(g.s, 'door'); else this.stop('door'); return; } if (!g.s) { if (off < g.least - 0.04) { g.least = off; g.still = 0; } else g.still += this.dt; } if (off < -g.into || !g.s && off < -0.4 && g.still > 0.6) {
+      if (g.landing && off >= -1.5 && this.h) this.faceHall(c, d);
       this.stop('there'); return;
     } // in, or as far in as the hall goes
     const to = off > 0.4 ? [d.x - p.x, d.z - p.z] : [-d.n[0], -d.n[1]], yaw = Math.atan2(-to[0], -to[1]), turn = Math.atan2(Math.sin(yaw - c.tyaw), Math.cos(yaw - c.tyaw)); c.tyaw += turn * ease(this.dt, 0.25); c.tpitch += (-0.04 - c.tpitch) * ease(this.dt, 0.5);
   }
-  // The short vestibule at a folded stair may end in a blank wall.
-  // Look along the longer free passage without moving the visitor.
+  // A short vestibule may end at a stair or a blank wall. Look along
+  // the longer hallway without moving the visitor. Prefer a level view
+  // if the way straight ahead immediately climbs.
   faceHall(c, d) {
     const W = this.h.ways, [x, z] = W.toWorld(this.x, this.z), [u, v] = d.n;
-    let far = 0.6;
-    for (const side of [-1, 1]) {
-      const [a, b] = W.toPlan(x - 2 * v * side, z + 2 * u * side);
+    let far = 1.1;
+    for (const side of [0, -1, 1]) {
+      const U = side ? -v * side : -u, V = side ? u * side : -v;
+      const [a, b] = W.toPlan(x + 3 * U, z + 3 * V);
       const q = W.walk(this.x, this.z, this.feet, a, b, BODY);
-      const [X, Z] = W.toWorld(q.x, q.z), clear = ((Z - z) * u - (X - x) * v) * side;
+      const [X, Z] = W.toWorld(q.x, q.z);
+      const clear = (X - x) * U + (Z - z) * V - Math.min(1.5, Math.abs(q.y - this.feet));
       if (clear > far) {
         c.tyaw += round(Math.atan2(x - X, z - Z) - c.tyaw);
-        far = clear;
+        far = clear + (side ? 0 : 0.25);
       }
     }
   }
@@ -149,7 +156,7 @@ export class Walker {
   may(d) { const h = this.it.houses.get(this.it.stock.of(d)), id = h?.doors?.get(d.no), g = id === undefined ? null : h.ways?.gates.find(q => q.door === id); return !!g && !!h.rooms.get(g.room)?.live; }
   // Street doors within reach, for somebody outside; the houses they belong to get their rooms ready.
   near(p) {
-    this.gates.length = 0; const G = this.it.guests; G.clear(); for (const [i, h] of this.it.houses) { const W = h.ways, b = this.it.stock.ball(i); if (!W || Math.hypot(b[0] - p.x, b[2] - p.z) > b[3] + 6) continue; const [x, z] = W.toPlan(p.x, p.z); this.street(h); for (const [k, g] of W.gates.entries()) { const d = Math.hypot(g.at[0] - x, g.at[1] - z); if (d > g.reach + 5.5) continue; this.gates.push({ h, W, g, k }); if (d < g.reach + 4) G.add(i); } }
+    this.gates.length = 0; const G = this.it.guests; G.clear(); for (const [i, h] of this.it.houses) { const W = h.ways, b = this.it.stock.ball(i); if (!W || Math.hypot(b[0] - p.x, b[2] - p.z) > b[3] + 6) continue; const [x, z] = W.toPlan(p.x, p.z); this.street(h); for (const [k, g] of W.gates.entries()) { const d = Math.hypot(g.at[0] - x, g.at[1] - z); if (d > g.reach + (g.range ?? 5.5)) continue; this.gates.push({ h, W, g, k }); if (d < g.reach + 4) G.add(i); } }
   }
   // ---- what the controls ask while they move somebody on foot
   floor(x, z, from) {
