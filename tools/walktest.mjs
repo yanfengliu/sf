@@ -34,9 +34,35 @@ try {
     }
     return q;
   }
+  // Hit the divider head-on, continue through its gap in both directions,
+  // then stop at a tennis net. All runs use the heights of the actual park.
+  async function cross(x, z, dx, dz, open) {
+    const n = Math.hypot(dx, dz); dx /= n; dz /= n;
+    await page.evaluate(({ x, z, dx, dz }) => {
+      const c = sf.controls;
+      c.free();
+      sf.setView({ at: [x - dx * 1.85, z - dz * 1.85], h: 1.68, look: [x + dx, 100.6, z + dz], fov: 58 });
+    }, { x, z, dx, dz });
+    await key.press('f');
+    await page.waitForFunction(() => sf.controls.shoulder?.driver && !sf.controls.drop);
+    await key.down('ShiftLeft'); await key.down('w');
+    await page.waitForFunction(() => sf.controls.shoulder.driver.v > 1);
+    await wait(850);
+    await key.up('w'); await key.up('ShiftLeft');
+    await page.waitForFunction(() => !sf.controls.shoulder.driver.active);
+    const q = await page.evaluate(() => sf.controls.cam.position.toArray());
+    const d = dx * (q[0] - x) + dz * (q[2] - z);
+    assert.ok(open ? d > .5 : d > -.5 && d < -.33, 'signed distance ' + d);
+    await state();
+  }
+  await cross(-57, 15.8 - 17.4 * 8.2 / 54.4, -8.2, -54.4, false);
+  for (const dir of [-1, 1]) await cross(-34, 9.7, dir * 8.2, dir * 54.4, true);
+  await cross(-57.4, -3.9, .15, 1, false);
+  await key.press('f');
+  await wait(200);
   await page.evaluate(() => {
     sf.controls.free();
-    sf.setView({ at: [-57, 13], h: 1.69, look: [-57, 99.58, -6], fov: 55 });
+    sf.setView({ at: [-57, 10], h: 1.69, look: [-57, 99.58, -6], fov: 55 });
   });
   await key.press('f');
   await page.waitForFunction(() => sf.controls.shoulder?.driver);
@@ -79,7 +105,7 @@ try {
   await state();
   await key.press('Escape'); await wait(1350);
   assert.equal((await state()).inside, undefined);
-  console.log('Walk, sprint, stop, zoom, repeated view switches, fly, enter, turn and exit passed.');
+  console.log('Fences, gate, net, walk, sprint, stop, zoom, repeated view switches, fly, enter, turn and exit passed.');
 } finally {
   try { await context?.close(); } finally { await browser?.close(); }
 }

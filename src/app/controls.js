@@ -207,7 +207,8 @@ export class Controls {
     // Walls push you along them. On foot, ledges too high to step onto do the same.
     const floorFrom = walk && this.sf.dress?.landmarks?.works?.nearDeck?.(p.x, p.z) ? p.y : 1e9;
     if (walk) { const mx = p.x - from.x, mz = p.z - from.z, L = Math.hypot(mx, mz); if (L > 1e-5) { const ax = p.x + mx / L * 0.3, az = p.z + mz / L * 0.3, h = this.sf.groundAt(ax, az, floorFrom); if (h - this.foot > 0.55) { const gx = this.sf.groundAt(ax + 0.25, az, floorFrom) - this.sf.groundAt(ax - 0.25, az, floorFrom), gz = this.sf.groundAt(ax, az + 0.25, floorFrom) - this.sf.groundAt(ax, az - 0.25, floorFrom), l = Math.hypot(gx, gz) || 1, up = (mx * gx + mz * gz) / l; if (up > 0) { p.x -= gx / l * up; p.z -= gz / l * up; if (this.sf.groundAt(p.x, p.z, floorFrom) - this.foot > 0.55) { p.x = from.x; p.z = from.z; } } } } }
-    const hit = (walk || own) && this.sf.solids?.push(p, walk ? 0.38 : 0.6, dt); if (hit) // the wheel's path keeps clear of walls by itself
+    const court = walk && !this.sf.inside?.walker?.h && this.sf.sheets?.fences?.block(from, p, this.foot);
+    const hit = (walk || own) && this.sf.solids?.push(p, walk ? 0.38 : 0.6, dt) || court; if (hit) // the wheel's path keeps clear of walls by itself
       { const into = this.vel.x * hit[0] + this.vel.z * hit[1]; if (into < 0) { this.vel.x -= into * hit[0]; this.vel.z -= into * hit[1]; } }
 
     if (walk) this.sf.ponds?.waters.push(p, 0.45, dt);
