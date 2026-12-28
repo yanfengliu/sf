@@ -59,3 +59,19 @@ for (let i = 0; i < 1280; i++) frame(1000 / 120);
 assert.equal(p.every, 2);
 for (let i = 0; i < 800; i++) frame(1000 / 120, 1.8);
 assert.equal(p.every, 1);
+
+// Drop callbacks inside a drawing interval. The next picture should
+// still arrive at its usual time, including after switching screens.
+for (const [hz, ms] of [[60, 16], [120, 16], [240, 6], [240, 10], [240, 16]]) {
+  const { p, frame } = screen(hz, ms);
+  const period = 1000 / hz, n = p.every;
+  for (let i = 0; i <= n; i++) if (frame()) break;
+  for (let lost = 0; lost < n; lost++) {
+    for (let i = 0; i < n - lost - 1; i++) assert.equal(frame(), false);
+    assert.equal(frame(period * (lost + 1) - .04), true);
+    assert.equal(frame(period * (lost + 1) + .04), lost === n - 1);
+    for (let i = lost + 1; i < n; i++) assert.equal(frame(), i === n - 1);
+  }
+  assert.equal(frame(800), true);
+  for (let i = 1; i <= n; i++) assert.equal(frame(), i === n);
+}
