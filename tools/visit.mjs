@@ -7,12 +7,40 @@ const ARGS = { channel: 'chromium', headless: true, args: ['--use-angle=d3d11', 
 // Life in the streets, also for somebody who flies away and comes back: [place, people within 150 m, moving cars within 250 m] at each stop. A stop waits until nothing is on its way any more, at most 15 seconds.
 const TRIP = [['Hyde Street', -8, -40, 100], ['Market Street', 1010, 1968, 100], ['the Mission', 478, 5030, 8], ['Hyde Street again', -8, -40, 100]];
 const trip = (p, stops) => p.evaluate(async stops => { const R = sf.dress?.people?.residents, out = [], wait = ms => new Promise(r => setTimeout(r, ms)); if (!R) return out; let left = 1; const hear = ({ data: m }) => { if (m.pieces) left = m.waiting; }; R.W.addEventListener('message', hear); for (const [name, x, z] of stops) { sf.setView({ at: [x, z], h: 1.7, look: [x + 20, sf.groundAt(x, z) + 1.5, z + 5], fov: 60 }); sf.controls?.sync?.(); await wait(1500); for (let i = 0; i < 27 && left; i++) await wait(500); await wait(500); out.push([name, (await R.near(x, z, 150, 999)).length, (await R.cars(x, z, 250, 999)).filter(c => c.v > 1).length]); } R.W.removeEventListener('message', hear); return out; }, stops);
+// The 3D canvas can be bright underneath an opaque exit transition.
+// With the poster gone, check the image the browser actually displays.
+async function visiblePicture(p, bad) {
+  const { default: sharp } = await import('sharp');
+  const ready = await p.waitForFunction(() => !!window.sf?.exit && !document.getElementById('poster'), null, { timeout: 15000 }).catch(() => null);
+  if (!ready) { bad.push('the opening picture did not give way to the live view'); return; }
+  const covered = await p.evaluate(() => [...document.querySelectorAll('canvas[hidden]')].some(c => c.getClientRects().length));
+  if (covered) bad.push('a hidden canvas still occupies the page');
+  const pixels = await sharp(await p.screenshot()).resize(64, 36, { fit: 'fill' }).greyscale().raw().toBuffer();
+  const mean = pixels.reduce((n, v) => n + v, 0) / pixels.length;
+  const spread = Math.sqrt(pixels.reduce((n, v) => n + (v - mean) ** 2, 0) / pixels.length);
+  if (!(mean > 40 && mean < 225 && spread > 15)) bad.push(`the visible page looks empty (${mean.toFixed(0)}, ${spread.toFixed(0)})`);
+}
+
 export async function visit(url, { profile, context, around, arrived } = {}) {
-  const { chromium } = await import('playwright'), b = context ?? await chromium.launch(ARGS), p = await b.newPage(context ? undefined : SIZE), bad = [], notes = new Set(), cdp = profile && await p.context().newCDPSession(p); p.setDefaultTimeout(120000);
+  const { chromium } = await import('playwright'), b = context ?? await chromium.launch(ARGS);
+  let page;
+  try {
+    page = await b.newPage(context ? undefined : SIZE);
+    return await inspect(page, url, { profile, context, around, arrived });
+  } finally {
+    if (context) await page?.close();
+    else await b.close();
+  }
+}
+
+async function inspect(p, url, { profile, context, around, arrived }) {
+  const bad = [], notes = new Set(), cdp = profile && await p.context().newCDPSession(p); p.setDefaultTimeout(120000);
   p.on('pageerror', e => bad.push(e.message.slice(0, 300))); p.on('console', m => { if (/GL_INVALID|INVALID_OPERATION/.test(m.text())) { bad.push('the graphics card refuses a drawing: ' + m.text().replace(/\[\.WebGL-\w+\]\s*/, '').slice(0, 200)); return; } if (m.type() !== 'error' || /stamp\.txt|404/.test(m.text() + m.location().url)) return; if (/needs the page itself/.test(m.text())) notes.add(m.text().split('\n')[0].slice(0, 160)); else bad.push(m.text().slice(0, 300)); }); // the note: a landmark that no helper can build is built by the page instead, which is slower but right (src/world/assets/landmarks.js) p.on('response', r => { if (r.status() >= 400 && !/stamp\.txt/.test(r.url())) bad.push(`${r.status()} ${new URL(r.url()).pathname}`); });
   if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
   await p.goto(url); await p.waitForFunction(() => window.sf?.ready || window.sf?.failed, null, { timeout: 110000 }); const r = await p.evaluate(() => ({ failed: sf.failed, problems: sf.dress?.problems ?? [], onPage: sf.dress?.landmarks?.page ?? [], laps: { ...sf.laps }, jobs: [...(sf.diary ?? [])], ms: Math.round(sf.laps.picture), people: sf.dress?.people?.stands?.length ?? 0 })); if (cdp) fs.writeFileSync(profile, JSON.stringify((await cdp.send('Profiler.stop')).profile)); await p.waitForTimeout(3000);
-  const seen = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; sf.step(1); const x = c.getContext('2d'); x.drawImage(document.getElementById('c'), 0, 0, 64, 36); const d = x.getImageData(0, 0, 64, 36).data; let m = 0, q = 0; for (let i = 0; i < d.length; i += 4) { const v = (d[i] + d[i + 1] + d[i + 2]) / 3; m += v; q += v * v; } m /= 2304; return { mean: m, spread: Math.sqrt(q / 2304 - m * m) }; }); if (context) await p.waitForFunction(() => window.sf?.soft, null, { timeout: 110000 }).catch(() => {}); arrived?.(); const life = around ? await trip(p, TRIP) : null; if (life) for (const [i, [name, , , least]] of TRIP.entries()) if (!(life[i]?.[1] >= least)) bad.push(`only ${life[i]?.[1] ?? 'no'} people at ${name}, there should be more than ${least}`); await (context ? p : b).close();
+  const seen = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; sf.step(1); const x = c.getContext('2d'); x.drawImage(document.getElementById('c'), 0, 0, 64, 36); const d = x.getImageData(0, 0, 64, 36).data; let m = 0, q = 0; for (let i = 0; i < d.length; i += 4) { const v = (d[i] + d[i + 1] + d[i + 2]) / 3; m += v; q += v * v; } m /= 2304; return { mean: m, spread: Math.sqrt(q / 2304 - m * m) }; }); if (context) await p.waitForFunction(() => window.sf?.soft, null, { timeout: 110000 }).catch(() => {}); arrived?.();
+  if (!r.failed && !new URL(url).searchParams.has('still')) await visiblePicture(p, bad);
+  const life = around ? await trip(p, TRIP) : null; if (life) for (const [i, [name, , , least]] of TRIP.entries()) if (!(life[i]?.[1] >= least)) bad.push(`only ${life[i]?.[1] ?? 'no'} people at ${name}, there should be more than ${least}`);
   if (r.failed) bad.push(r.failed); bad.push(...r.problems); if (!(seen.mean > 40 && seen.mean < 225 && seen.spread > 15)) bad.push(`the picture looks empty (${seen.mean.toFixed(0)}, ${seen.spread.toFixed(0)})`); return { ms: r.ms, laps: r.laps, jobs: r.jobs, life, bad: [...new Set(bad)], notes: [...(life ? ['people and moving cars: ' + life.map(q => `${q[0]} ${q[1]} and ${q[2]}`).join(', ')] : []), ...notes, ...(r.onPage.length ? [`built by the page itself: ${r.onPage.join(', ')}`] : [])] };
 }
 export const timeline = laps => Object.entries(laps).sort((a, b) => a[1] - b[1]).map(([k, v]) => `${k} ${(v / 1000).toFixed(1)}`).join('  ');
