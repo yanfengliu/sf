@@ -5,10 +5,10 @@
 import fs from 'node:fs'; import path from 'node:path';
 import { load } from '../data/index.mjs'; import { ROOT, WORK } from '../data/lib.mjs'; import { readPbf } from '../data/pbf.mjs'; import { pack, unpack } from './pack.mjs';
 import { SECTIONS, SOUTH, centre, join, recordOf, sampler, styleAt, unfold, KIND } from '../../src/world/town/record.js'; import { roofOf, sidesOf } from '../../src/world/buildings/levels.js'; import { STREETS } from '../../src/world/buildings/china.js'; import { TRADES, FROM_MAP, FROM_CITY, BY_WORD, tradeNo } from '../../src/world/buildings/trades.js'; import { HAN } from '../../src/world/buildings/type/han.js';
-const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6) + ' s ', ...a), OUT = path.join(ROOT, 'public/world'), open = async f => unpack(fs.readFileSync(path.join(OUT, f)));
+const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6) + ' s ', ...a), OUT = path.join(ROOT, 'public/world'), folder = process.env.HOMES ?? path.join(OUT, 'homes'), open = async f => unpack(fs.readFileSync(path.join(OUT, f)));
 
 // ---- Houses: the ring of each in metres, and which walls look on a street
-const from = async files => join((await Promise.all(files.map(k => open(`homes/${k}.bin`)))).map(([it]) => unfold(it))), T = await from(Array.from({ length: SECTIONS }, (_, k) => k)), beyond = fs.existsSync(path.join(OUT, `homes/${SOUTH[0]}.bin`)) ? await from(SOUTH) : null, hero = (await open('buildings.bin'))[0].list, land = await open('land.bin');
+const from = async files => join((await Promise.all(files.map(k => unpack(fs.readFileSync(path.join(folder, `${k}.bin`)))))).map(([it]) => unfold(it))), T = await from(Array.from({ length: SECTIONS }, (_, k) => k)), beyond = fs.existsSync(path.join(folder, `${SOUTH[0]}.bin`)) ? await from(SOUTH) : null, hero = (await open('buildings.bin'))[0].list, land = await open('land.bin');
 const homes = [], C = 24, cells = new Map(), key = (i, j) => (i + 1000) * 65536 + j + 1000;
 function put(h) {
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, z] of h.p) { a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } h.b = [a, b, c, d]; const k = homes.push(h) - 1;
@@ -111,7 +111,7 @@ const strings = (() => {
   } return { name: 'strings', n: out.length, data: { house: Uint32Array.from(out, q => q[0]), ends: Int16Array.from(out.flatMap(q => q.slice(1, 7))), beat: Uint8Array.from(out, q => q[7]) } };
 })();
 log(strings.n, 'strings of lanterns over Grant Avenue');
-const A = table('shops', list.filter(h => !h.hero && !h.south)), S = { ...table('south', list.filter(h => h.south)), first: T.n }, B = table('hero', list.filter(h => h.hero)), bin = pack([A, B, strings, S], { report: true }); fs.writeFileSync(path.join(OUT, 'shops.bin'), bin);
+const A = table('shops', list.filter(h => !h.hero && !h.south)), S = { ...table('south', list.filter(h => h.south)), first: T.n }, B = table('hero', list.filter(h => h.hero)), bin = pack([A, B, strings, S], { report: true }); fs.writeFileSync(path.join(process.env.HOMES ?? OUT, 'shops.bin'), bin);
 log(A.n + B.n, 'shops in the city and', S.n, 'south of it, in', list.length, 'houses,', A.names.length, 'names,', Object.keys(A.han).length, 'in other scripts,', (bin.length / 1e3).toFixed(0), 'KB'); const tally = {}; for (const h of list) for (const q of h.shops) tally[q.trade] = (tally[q.trade] || 0) + 1; log(JSON.stringify(tally));
-fs.writeFileSync( // the same as a list to look things up in
+if (!process.env.HOMES) fs.writeFileSync( // the same as a list to look things up in
 path.join(WORK, 'shops/list.json'), JSON.stringify(list.filter(h => !h.south).flatMap(h => h.shops.map(q => { const a = h.p[q.e], b = h.p[(q.e + 1) % h.p.length], t = q.s / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1), r = v => +v.toFixed(1); return { house: (h.hero ? 'h' : 'c') + h.i, x: r(a[0] + (b[0] - a[0]) * t), z: r(a[1] + (b[1] - a[1]) * t), wall: q.e, s: r(q.s), l: r(q.l), name: q.name, zh: q.zh, trade: q.trade, no: q.no, street: q.street, from: ['map', 'kitchen', 'register'][q.from] }; }))));

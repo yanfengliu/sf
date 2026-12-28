@@ -18,12 +18,17 @@ const QUARTERS = [
 // Houses of one street went up together: the year changes slowly from place to place, and by a little from house to house.
 const slow = (x, z, g, k) => { const u = x / g, v = z / g, i = Math.floor(u), j = Math.floor(v), s = t => t * t * (3 - 2 * t), a = s(u - i), b = s(v - j), n = (p, q) => mix(i + p, j + q, k); return (n(0, 0) * (1 - a) + n(1, 0) * a) * (1 - b) + (n(0, 1) * (1 - a) + n(1, 1) * a) * b; };
 
-const DRIVEN = /^(residential|secondary|primary|tertiary|unclassified|living_street|trunk)$/, roads = load('roads').filter(r => DRIVEN.test(r.kind ?? '') && r.line?.some(p => p[1] > LINE - 120 && p[1] < END + 60));
+const DRIVEN = /^(residential|secondary|primary|tertiary|unclassified|living_street|trunk)$/;
+export const ways = load('roads').filter(r => r.line?.some(p => p[1] > LINE - 120 && p[1] < END + 60));
+const roads = ways.filter(r => DRIVEN.test(r.kind ?? '') && !r.bridge && !r.tunnel);
 export const streets = () => roads.map(r => ({ line: 1, layer: '', p: r.line }));
 const BUSY = roads.filter(r => /primary|secondary|trunk/.test(r.kind)).flatMap(r => r.line.slice(1).map((q, i) => [r.line[i], q])), busy = (x, z) => BUSY.some(([a, b]) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < 34; });
 
 // What city.mjs reads instead of the survey: the city's own houses along the line, which only stand in the way, then those of the south.
-export function* stock(footprints, move, ground) {
+export function* stock(footprints, move, ground, added) {
+  // The newer outlines kept by houses/stock.mjs already have city numbers.
+  // Keep them here as neighbours and examples for height, never as a second house.
+  const printed = new Set(added.map(o => o.id)); let same = 0;
   const own = []; for (const b of footprints()) { if (b.rings[0].every(p => p[1] < LINE - 90)) continue; const raw = move(b.rings)[0]; own.push([bbox(raw), raw]); yield { ...b, raw, city: 1 }; }
   const G = openScan([-8048, LINE - 40, 5520, SEEN + 10]), list = [], seen = [], tally = { city: 0, gone: 0, scan: 0, map: 0, alike: 0 };
   for (const o of load('outlines')) {
@@ -36,8 +41,9 @@ export function* stock(footprints, move, ground) {
   for (const v of list) {
     const { o, A, q, lo } = v, k = o.kind ?? '', main = A > 90 && busy(o.x, o.z), r = mix(o.x * 4, o.z * 4, 3); if (v.h === undefined) { const l = by[size(A)], t = clamp(slow(o.x, o.z, 90, 5) * 0.75 + 0.05 + 0.2 * r, 0, 0.98); if (o.height || o.floors) { v.h = o.height || o.floors * 3.1 + 0.6; tally.map++; } else { v.h = l[Math.floor(l.length * t)] ?? 5.5; tally.alike++; } v.peak = v.h; }
     const works = o.x > -700 && o.z > 11640 || o.x > 850 && o.z < 11300, year = Math.round(q.years[0] + (q.years[1] - q.years[0]) * clamp(slow(o.x, o.z, 170, 1) * 1.3 - 0.15 + (r - 0.5) * 0.12, 0, 1)), use = /^(apart|resid|house|detach|terrace|dorm|semi)/.test(k) ? (A > 330 ? 'MRES' : 'SRES') : /office/.test(k) ? 'COMO' : /hotel/.test(k) ? 'COMH' : /retail|commercial|supermarket/.test(k) ? 'COMR' : /indust|warehouse|storage|hangar/.test(k) ? 'IND' : /school|univ|college|hospital|public|civic|church|government|fire/.test(k) ? 'GOVT' : works && A > 190 ? 'IND' : main && (o.name || A > 230 || r < 0.35) ? 'COMR' : A < 330 ? 'SRES' : A > 1600 ? 'COMR' : 'MRES';
-    yield { id: v.id, blklot: '', gnd: lo, top: lo + v.h, h: v.h, hmax: Math.max(v.h, v.peak), raw: v.ring, more: { use, year: A > 900 ? year + 12 : year, units: use === 'MRES' ? Math.max(3, Math.round(A * Math.max(1, Math.round(v.h / 3.1)) / 95)) : use === 'SRES' ? 1 : 0, facts: { ok: k || undefined, on: o.name ?? undefined, q: q.like, yard: q.yard } } }; }
-  console.log('south:', list.length, 'houses', JSON.stringify(tally));
+    const city = printed.has(o.id); if (city) same++;
+    yield { city, id: v.id, blklot: '', gnd: lo, top: lo + v.h, h: v.h, hmax: Math.max(v.h, v.peak), raw: v.ring, more: { use, year: A > 900 ? year + 12 : year, units: use === 'MRES' ? Math.max(3, Math.round(A * Math.max(1, Math.round(v.h / 3.1)) / 95)) : use === 'SRES' ? 1 : 0, facts: { ok: k || undefined, on: o.name ?? undefined, q: q.like, yard: q.yard } } }; }
+  console.log('south:', list.length - same, 'houses,', same, 'already numbered by the city', JSON.stringify(tally));
 }
 // The kind of a house, by the rules for the quarter of the city it looks like. -> [kind, front yard in 0.4 m, mood of the paint], as in types.json
 export function kindFor(b, fl, shops = 0) {
