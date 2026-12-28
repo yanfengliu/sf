@@ -220,7 +220,11 @@ function stacked(G, W) {
       G.cyl(0, t, 1.18, 0, h - head, 16, false);
       G.cyl(0, t, 1.34, h - head - 0.85, h - head + 0.03, 16, true);
     }
-    G.box(-1.45, h - head, Math.min(-10, a - 1.4), 1.45, h + 0.12, Math.max(9.8, b + 1.4));
+    // Past the fork the lower traffic passes the short end of the cap.
+    // Seat the cap under the web with a 70 cm setback. Extend it across
+    // both decks only where its outer column stands beyond the roadway.
+    const end = b > 12 ? b + 1.4 : 6.8;
+    G.box(-1.45, h - head, Math.min(-10, a - 1.4), 1.45, h + 0.12, end);
   }
 }
 
