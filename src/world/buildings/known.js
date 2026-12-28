@@ -13,7 +13,7 @@
 import { SKYLINE } from './skyline.js';
 import { T } from './types.js';
 // The Painted Ladies on Alamo Square, 710 to 720 Steiner Street, by Matthew Kavanaugh; photographs at the top of ladies.js.
-const lady = (no, x, z, year, wall, trim, sash, door, roof, ...gar) => ({ at: [x, z], type: T.QUEEN_ANNE, gar: [gar], name: `Painted Lady, ${no} Steiner Street`, front: [-0.9876, 0.157], set: { traced: 'lady' + no, year, wall, side: wall, trim, sash, door, roof, winW: 0.9, winH: 1.85 } });
+const lady = (no, x, z, year, wall, trim, sash, door, roof, edge, center, width, extra) => ({ at: [x, z], type: T.QUEEN_ANNE, gar: [[edge, center, width]], name: `Painted Lady, ${no} Steiner Street`, front: [-0.9876, 0.157], set: { ...extra, traced: 'lady' + no, year, wall, side: wall, trim, sash, door, roof, winW: 0.9, winH: 1.85 } });
 export const KNOWN = [
   // Southern sills, matched to the finished ground and the measured lot lines.
   // The stairs themselves are inferred. drop and landing are metres, turn is
@@ -51,7 +51,7 @@ export const KNOWN = [
   { at: [-3786.25, 11239.75], set: { approach: { alley: true, wingStair: true } } },
   // A pair of doors in one deep recess across a steep crossfall.
   { at: [-2842.5, 11219.75], set: { approach: { twin: true, flight: 1.44, landing: 0, tread: 0.26, hall: 0.95, planScale: 0.5 } } },
-  lady(722, -1148.25, 2784.25, 1892, '3B4860', 'D2D5DC', '3B5665', '6E1518', '574E46', 10, 2.97, 2.3), lady(720, -1148.75, 2793.5, 1894, '827A5C', 'C8C18F', '2F3D45', '3E3A2E', '5C5650', 2, 5, 2.5), lady(718, -1148, 2800.25, 1894, '827E69', 'E2E0D5', '2B3036', '4B3327', '5C5650', 0, 1.35, 2.5), lady(716, -1145.5, 2807.25, 1894, 'CBA76B', 'ECEBE5', 'E4E4E0', 'E6E3DA', '6F5348', 0, 1.46, 2.5),
+  lady(722, -1148.25, 2784.25, 1892, '3B4860', 'D2D5DC', '3B5665', '6E1518', '574E46', 10, 2.97, 2.3, { groveApron: true }), lady(720, -1148.75, 2793.5, 1894, '827A5C', 'C8C18F', '2F3D45', '3E3A2E', '5C5650', 2, 5, 2.5), lady(718, -1148, 2800.25, 1894, '827E69', 'E2E0D5', '2B3036', '4B3327', '5C5650', 0, 1.35, 2.5), lady(716, -1145.5, 2807.25, 1894, 'CBA76B', 'ECEBE5', 'E4E4E0', 'E6E3DA', '6F5348', 0, 1.46, 2.5),
   lady(714, -1144, 2814.25, 1894, 'E0D6C8', 'D2C3A4', 'DCD2B4', '3A2320', '735648', 0, 1.46, 2.5), lady(712, -1142.5, 2821.25, 1895, '90BDC5', 'E8E5DB', '436C80', '35536E', '4D4C4F', 0, 1.46, 2.5), lady(710, -1141.5, 2828.25, 1895, '6C5D47', 'EFEBE2', 'EFEBE2', 'E4DCCB', '675F56', 0, 1.59, 2.7),
   // The health centre over the east mouth of the Broadway Tunnel (photographs at the top of health.js); the colours are for the far version.
   { at: [709, 473.25], type: T.CIVIC, name: 'Chinatown Public Health Center', from: 46.5, front: [-0.9866, 0.163], set: { traced: 'health', year: 1968, wall: 'B3A48E', side: 'B3A48E', trim: 'E4E0D8', sash: '46484B', roof: '7D766C', cornice: 'eave', gh: 3.0, fh: 4.0, winW: 1.19, winH: 3.5, sillH: 0.3, gap: 0.3, glazed: true } },

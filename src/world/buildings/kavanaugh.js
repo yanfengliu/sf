@@ -50,9 +50,18 @@ const sills = (o, line, Y) => { const { S, L, T } = o; if (L < 2) S.mould(line, 
 // ---- the long side on Grove Street
 function north(o) {
   const { S, k, L, T, wood, scale, dark, stone, plain, low } = o, A = [0, B1], Z = [0, 0], t = d => d - B1, win = (a, b, y0, y1, x) => k.win(t(a), t(b), y0, y1, plain(x));
-  // basement: boards down to a white foot, dark concrete below it, a door in a dark recess
-  const G = S.wall(A, Z, low, FOOT + 0.04, [win(-9.26, -8.58, 62.05, 63.6, { trim: 0.15 }), { ...k.garage(t(-4.12), t(-1.82), o.gnd(0, -3) - 0.03, 63.36, { kind: 0, col: '27313F', trim: 0.17, trimCol: '222B3A', depth: 0.42 }), cut: true }], wood), ya = o.gnd(0, -3) - 0.05;
-  for (const [a, b] of [[B1, -4.3], [-1.64, 0]]) { S.pen(C.stone, MAT.STUCCO, 1); S.box(G, t(a), t(b), low, SILL, 0, 0.03, 'FTLR'); S.pen(T); S.box(G, t(a), t(b), SILL, SILL + 0.2, 0, 0.035, L ? 'F' : 'FTB'); } if (L < 2) { S.pen(T); S.box(G, t(-0.2), t(0), SILL, FOOT, 0, 0.04, 'FL'); S.pen('E3E6D8', MAT.SIGN, 0, 2); S.box(G, t(-1.42), t(-1.26), 62.1, 62.75, 0, 0.012, 'F'); } void ya;
+  // The walk on Grove rises 25 cm across the garage. Set the bottom
+  // seal just inside it and follow that crossfall through the recess.
+  const floor = o.gnd(0, -3) - 0.03, apron = !k.r.survey;
+  const left = -4.12, right = -1.82, lowLip = 60.79, highLip = 61.04, recess = 0.42;
+  const G = S.wall(A, Z, low, FOOT + 0.04, [win(-9.26, -8.58, 62.05, 63.6, { trim: 0.15 }), { ...k.garage(t(left), t(right), apron ? lowLip - 0.05 : floor, 63.36, { floor, kind: 0, col: '27313F', trim: 0.17, trimCol: '222B3A', depth: recess }), cut: true }], wood);
+  if (apron && L < 2) {
+    const slab = '858484';
+    S.slope([[0, left, lowLip], [0, right, highLip], [recess, right, highLip + 0.04], [recess, left, lowLip + 0.04]], slab, MAT.STONE);
+    S.pen(slab, MAT.STONE);
+    S.shape(G, [[t(left), lowLip], [t(right), highLip], [t(right), highLip - 0.05], [t(left), lowLip - 0.05]], 0);
+  }
+  for (const [a, b] of [[B1, -4.3], [-1.64, 0]]) { S.pen(C.stone, MAT.STUCCO, 1); S.box(G, t(a), t(b), low, SILL, 0, 0.03, 'FTLR'); S.pen(T); S.box(G, t(a), t(b), SILL, SILL + 0.2, 0, 0.035, L ? 'F' : 'FTB'); } if (L < 2) { S.pen(T); S.box(G, t(-0.2), t(0), SILL, FOOT, 0, 0.04, 'FL'); S.pen('E3E6D8', MAT.SIGN, 0, 2); S.box(G, t(-1.42), t(-1.26), 62.1, 62.75, 0, 0.012, 'F'); }
   { const R = S.wall([0, -16.47], [0, B0], low, FOOT + 0.04, [], wood); S.pen(C.stone, MAT.STUCCO, 1); S.box(R, 0, 1.62, low, SILL, 0, 0.03, 'FT'); S.pen(T); S.box(R, 0, 1.62, SILL, SILL + 0.2, 0, 0.035, 'F'); const U = S.wall([0, B0], [0, B1], low, FOOT + 0.04, [k.win(1.25, 1.93, 62.05, 63.5, plain({ trim: 0.15 }))], wood); S.pen(C.stone, MAT.STUCCO, 1); S.box(U, 0, B1 - B0, low, SILL, 0, 0.03, 'FT'); S.pen(T); S.box(U, 0, B1 - B0, SILL, SILL + 0.2, 0, 0.035, 'F'); }
   // first floor: boards, a square window with corner blocks, a tall narrow one
   const F = S.wall(A, Z, FOOT, BELT, [win(-5.68, -4.69, 66.6, 67.24, { trim: 0.16, n: [{ w: 1, nx: 1, ny: 1 }], cover: 0 }), win(-8.96, -8.32, 65.66, 67.22, { trim: 0.12 })], { ...wood, low: FOOT }); S.wall([0, -16.47], [0, B0], FOOT, BELT, [], { ...wood, low: FOOT }); if (L < 2) { S.pen(T); S.box(F, t(-0.2), t(0), BASE - 0.05, 67.8, 0, 0.04, 'FL'); S.box(F, 0, t(0), 67.71, 67.86, 0, 0.036, L ? 'F' : 'FB'); }
