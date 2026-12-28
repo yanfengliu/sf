@@ -112,7 +112,17 @@ export function entry(F, op, st, lod, R) {
   const rise = floor - gnd, k = Math.max(1, Math.round(rise / 0.17)); g.pen(MAT.STONE, st.stepCol, sd, 9); g.ao = 0.85; if (rise > 0.2 && (r - 0.55) / k < 0.2) { // no room for them inside: a stoop in front of the wall
     F.box(s0, s1, gnd - 0.4, floor, -r, 0.02, 'FT'); for (let i = 0; i < k - 1; i++) F.box(s0 - 0.1, s1 + 0.1, gnd - 0.7, gnd + rise * (i + 1) / k, 0, 0.28 * (k - 1 - i) + 0.02, 'FLRT'); }
   else if (rise > 0.06) { const run = Math.min(0.28, (r - 0.55) / k); for (let i = 0; i < k; i++) { const y = gnd + rise * (i + 1) / k, d1 = -run * i + 0.02, d0 = i === k - 1 ? -r : -run * (i + 1); F.box(s0, s1, y - rise / k - (i ? 0 : 0.6), y, d0, d1, 'FT'); } } else F.box(s0, s1, gnd - 0.4, floor, -r, 0.0, 'FT'); }
-  g.ao = 1; if (!lod) { g.pen(MAT.LAMP, [240, 226, 190], sd); const c = P(cs, y1 - 0.14, -r * 0.5); for (const q of [[0.075, 0.075]]) { const a = q[0]; const v = (x, y, z) => [c[0] + x, c[1] + y, c[2] + z]; g.quad(v(-a, -a, -a), v(a, -a, -a), v(a, a, -a), v(-a, a, -a), [0, 0, -1]); g.quad(v(-a, -a, a), v(a, -a, a), v(a, a, a), v(-a, a, a), [0, 0, 1]); g.quad(v(-a, -a, -a), v(-a, -a, a), v(-a, a, a), v(-a, a, -a), [-1, 0, 0]); g.quad(v(a, -a, -a), v(a, -a, a), v(a, a, a), v(a, a, -a), [1, 0, 0]); g.quad(v(-a, -a, -a), v(a, -a, -a), v(a, -a, a), v(-a, -a, a), [0, -1, 0]); } }
+  g.ao = 1;
+  if (!lod && r > 0.04) {
+    // Set the light against the soffit. Keep it above the door and
+    // behind the grille, using a shallower lens in a low opening.
+    g.pen(MAT.LAMP, [240, 226, 190], sd);
+    const inset = op.gate ? Math.min(0.14, r * 0.6) : 0;
+    const d = -(r + inset) * 0.5, half = Math.min(0.075, (r - inset) * 0.38);
+    const a = cs - 0.075, b = cs + 0.075, lip = y1 - clamp(y1 - floor - 2.08, 0.012, 0.15);
+    F.box(a, b, lip, y1, d - half, d + half, 'FLRB');
+    g.quad(P(a, lip, d - half), P(b, lip, d - half), P(b, y1, d - half), P(a, y1, d - half), [-n[0], 0, -n[2]]);
+  }
   if (op.gate) gates.forEach(([p, q], leaf) => g.moves(() => { g.pen(MAT.METAL, [26, 27, 28], sd); { const w = q - p, m = Math.max(3, Math.round(lod ? 5 / gates.length : w / 0.115)); for (let i = 0; i <= m; i++) { const s = p + 0.02 + (w - 0.04) * i / m; F.box(s - 0.009, s + 0.009, low, y1 - 0.06, -0.11, -0.092, 'FLR'); } for (const y of [floor + 0.12, floor + 1.05, y1 - 0.1]) F.box(p, q, y - 0.016, y + 0.016, -0.115, -0.085, 'FTB'); } }, leaf));
   void R;
 }
