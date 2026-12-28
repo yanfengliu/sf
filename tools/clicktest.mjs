@@ -8,7 +8,12 @@ if (delay && process.argv[2] !== 'pagoda') throw Error('Use pagoda --delay-town'
 let release, held = false;
 const only = process.argv[2]?.split(','), b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] });
 try {
-  const p = await b.newPage({ viewport: { width: 1600, height: 900 } }), errs = []; p.on('pageerror', e => errs.push(e.message.slice(0, 300)));
+  const p = await b.newPage({ viewport: { width: 1600, height: 900 } }), errs = [];
+  let where = 'start';
+  p.on('pageerror', e => {
+    console.log('ERR', where, e.stack || e.message);
+    errs.push(e.message.slice(0, 300));
+  });
   if (delay) {
     const wait = new Promise(ok => { release = ok; });
     await p.context().route(url => url.pathname.endsWith('/world/homes/' + (SECTIONS - 1) + '.bin'), async r => {
@@ -34,7 +39,9 @@ try {
     sky: { view: 'corner', at: [-19, 300, -260], want: /^nothing$/ }, road: { view: 'corner', at: () => [-14, sf.groundAt(-14, -53), -53], want: /^nothing$/ },
   };
   let bad = 0; for (const [n, c] of Object.entries(CASES)) {
-    if (only && !only.includes(n)) continue; let got, x, y, tries = 0; for (let k = 0; k < 4 && !c.want.test(got ?? ''); k++) { tries++; // something may be passing or standing in front: try again, or another one
+    if (only && !only.includes(n)) continue;
+    where = n;
+    let got, x, y, tries = 0; for (let k = 0; k < 4 && !c.want.test(got ?? ''); k++) { tries++; // something may be passing or standing in front: try again, or another one
       await p.evaluate(async ([v, k]) => { window.__try = k; sf.select.clear(); sf.setView(v.startsWith('(') ? await (0, eval)(v)() : JSON.parse(v)); }, [typeof c.view === 'function' ? `(${c.view})` : JSON.stringify(c.view), k]); await p.waitForTimeout(k ? 1500 : 800);
       if (delay && !k) {
         await p.waitForFunction(() => sf.town.lots.length >= 2 && sf.dress.landmarks.works?.list.find(w => w.id === 'peace-pagoda')?.near?.state === 'here', null, { timeout: 60000 });
@@ -48,5 +55,5 @@ try {
   if (bad || errs.length) process.exitCode = 1;
 } finally {
   release?.();
-  await b.close();
+  try { await Promise.all(b.contexts().map(c => c.close())); } finally { await b.close(); }
 }
