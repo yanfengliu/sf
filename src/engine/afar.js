@@ -38,7 +38,13 @@ export class Afar {
   *steps(first) {
     const { skip, trees, ground } = this.how, e = this.e, r = e.r, was = new THREE.Vector3(), sc = r.autoClear, pause = () => { frame.uCam.value.copy(was); r.setRenderTarget(null); }; let dots = null; was.copy(frame.uCam.value);
     if (first) { for (const s of e.sets) s.flush?.(); e.settle?.(); } else for (let n = 0; n < 90 && e.sets.some(s => s.dissolving?.()); n++) yield; // a house that is just dissolving into view would have holes
-    if (trees?.n) { const a = new Float32Array(trees.n * 5); for (let i = 0; i < trees.n; i++) { const H = (trees.C[i * 4 + 1] - trees.D[i * 12 + 1]) * 2, q = trees.C[i * 4 + 3] / 1.05; a.set([trees.C[i * 4], trees.D[i * 12 + 1], trees.C[i * 4 + 2], H, Math.sqrt(Math.max(1, q * q - H * H / 4))], i * 5); }
+    if (trees?.n) {
+      // The second survey runs while the camera moves. Write straight into the buffer to avoid a temporary array for every tree.
+      const { C, D, n } = trees, a = new Float32Array(n * 5);
+      for (let i = 0, j = 0, k = 0, p = 0; i < n; i++, j += 4, k += 12) {
+        const H = (C[j + 1] - D[k + 1]) * 2, q = C[j + 3] / 1.05;
+        a[p++] = C[j]; a[p++] = D[k + 1]; a[p++] = C[j + 2]; a[p++] = H; a[p++] = Math.sqrt(Math.max(1, q * q - H * H / 4));
+      }
       const b = new THREE.InterleavedBuffer(a, 5), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.InterleavedBufferAttribute(b, 3, 0)); g.setAttribute('size', new THREE.InterleavedBufferAttribute(b, 2, 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
       const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uB: { value: new THREE.Vector4() } }, vertexShader: `precision highp float; in vec3 position; in vec2 size; uniform vec4 uB; flat out vec2 vS; void main() { vec2 q = (position.xz - uB.xy) / uB.z; gl_Position = vec4(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, 0.5, 1.0); gl_PointSize = max(2.0 * size.y / uB.w, 1.0); vS = vec2(position.y, size.x); }`, fragmentShader: `precision highp float; flat in vec2 vS; out vec4 o; void main() { vec2 c = gl_PointCoord * 2.0 - 1.0; float d = dot(c, c); if (d > 1.0) discard; o = vec4(vS.x + vS.y * (0.62 + 0.38 * sqrt(1.0 - d)) - 0.4); }`, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
       dots = new THREE.Points(g, m); dots.frustumCulled = false; }
