@@ -1,17 +1,16 @@
-// What stands on Union Square besides column, trees and paving: four pavilions of white steel in the corners, the canopy over the stage, four light columns of red granite, lamps with white discs, the hall of the subway station,
+// What stands on Union Square besides column, trees and paving: four pavilions of white steel in the corners, the canopy over the stage, four light columns of red granite, lamps with white discs,
 // painted hearts on their blocks of granite, tables and parasols, rails. Places and heights: laser scan of 2023 (union-plan.js); shapes from photographs of 2009 to 2026. The hearts wear patterns of my own.
 import { STY, ball, letters, plain, shade, win } from '../../src/world/assets/landmarks/kit.js';
 import { bounds, ccw, offset, rect } from '../../src/world/assets/landmarks/mesh.js';
-import { disc, frame } from '../../src/world/assets/landmarks/parts.js';
+import { frame } from '../../src/world/assets/landmarks/parts.js';
 import { body, limb, sculpt, twin } from './sculpt.js';
 import { AT, CAFES, DISCS, FAN, HEARTS, MASTS, PAVILIONS, PLINTHS, SE, TABLES, TURN } from './union-plan.js';
 
 plain('usPaint', 'metal', { weather: [0.05, 0.14, 0.05, 0] });
 plain('usStone', 'concrete', { weather: [0.1, 0.12, 0.08, 0] });
-plain('usPanel', 'concrete', { joint: [1.42, 0.96, 0.02, 0.34], weather: [0.07, 0.1, 0.06, 0] });
 win('usCafe', { cell: [1.5, 2.8], open: [0.02, 0.015, 0.98, 0.985], depth: 0.05, panes: [1, 3], bar: [0.05, 0.05], glass: '#26302e', shine: 0.4, frame: '#a9ada8', blinds: 0, lit: 1, rough: 0.08, kind: 'metal', weather: [0.03, 0.05, 0.02, 0] });
 const { PI, abs, atan2, ceil, cos, floor, hypot, max, min, sin } = Math, clamp = (x, a, b) => min(b, max(a, x)), mix = (a, b, t) => a + (b - a) * t;
-const WHITE = 0xb9bbb5, STEEL = 0x858b8a, BLACK = 0x2c3134, BROWN = 0x76655a, WARM = 0x9a8671, RED = 0x75402f;
+const WHITE = 0xb9bbb5, STEEL = 0x858b8a, BLACK = 0x2c3134, WARM = 0x9a8671, RED = 0x75402f;
 const sides = list => [[0, 1], [1, 0], [0, -1], [-1, 0]].flatMap(([a, b]) => list.map(([d, l]) => [a * d + b * l, b * d - a * l])); // an outline with four like sides: points [out, along], left to right seen from outside
 const smooth = (P, n) => P.slice(0, -1).flatMap((b, i) => { const a = P[i - 1] ?? b, c = P[i + 1], d = P[i + 2] ?? c; return Array.from({ length: n }, (_, k) => { const t = k / n; return [0, 1].map(q => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3)); }); }).concat([P.at(-1)]);
 const orb = (G, x, y, z, r, seg, near) => near ? ball(G, x, y, z, r, seg) : G.lathe(x, z, [[0, y - r], [r * 0.84, y - r * 0.5], [r * 0.84, y + r * 0.5], [0, y + r]], 6, { smooth: true });
@@ -25,7 +24,7 @@ function pavilion(G, W, S, f, { street, curve, low }, near) {
   S.use(shade(WHITE, 0.96)); for (let v = v0 + 0.3; v < v1 - 0.1; v += 0.42) { const L = cross(v); for (let i = 0; i + 1 < L.length; i += 2) if (L[i + 1] - L[i] > 0.3) S.seg(...f.w(L[i], up(L[i]) - 0.01, v), ...f.w(L[i + 1], up(L[i + 1]) - 0.01, v), 0.05); }
   const posts = [...street, ...street.flatMap((a, i) => { const b = street[i + 1]; return b && hypot(b[0] - a[0], b[1] - a[1]) > 8 ? [[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]] : []; }), ...curve.slice(1, -1)].map(([u, v]) => { const l = hypot(m[0] - u, m[1] - v); return [u + (m[0] - u) / l * 0.6, v + (m[1] - v) / l * 0.6]; });
   paint(WHITE); W.use(WHITE); for (const [u, v] of posts) { W.seg(...f.w(u, 22.7, v), ...f.w(u, up(u) - 0.1, v), 0.085); if (near) { G.cyl(u, v, 0.15, 23.7, 23.8, 12); for (const s of [-1, 1]) G.beam(u, up(u) - 0.95, v, u + s * 0.75, up(u) - 0.3, v, 0.05, 0.07); } }
-  if (near) for (const [u, v] of posts.filter((_, i) => i % 3 === 1)) { const L = cross(v); if (L.length > 1) G.beam(L[0], up(L[0]) - 0.24, v, L.at(-1), up(L.at(-1)) - 0.24, v, 0.09, 0.2); }
+  for (const [u, v] of posts.filter((_, i) => i % 3 === 1)) { const L = cross(v); if (L.length > 1) G.beam(L[0], up(L[0]) - 0.24, v, L.at(-1), up(L.at(-1)) - 0.24, v, 0.09, 0.2); }
   // the low roof: a slab on posts
   { const [a, b, c, d] = low; paint(WHITE); G.box(a, 26.36, b, c, 26.58, d, ''); G.use(0x6c716f, { sty: STY.usPaint, rough: 0.7 }); G.box(a + 0.12, 26.3, b + 0.12, c - 0.12, 26.37, d - 0.12, 't'); paint(WHITE); const n = max(1, ceil((d - b - 0.8) / 4)); for (let i = 0; i <= n; i++) for (const u of [a + 0.4, c - 0.4]) G.cyl(u, b + 0.4 + (d - b - 0.8) * i / n, 0.07, 22.6, 26.32, near ? 10 : 4, false); }
 }
@@ -77,26 +76,6 @@ function paint(G, M, x, y, z, turn, pattern, wide) {
   for (let i = 0; i < I.length; i += 3) G.t(b + I[i], b + I[i + 1], b + I[i + 2]);
 }
 
-// Hall of the station below the deck: front of brown granite, a door that tilts up to an awning, white walls, escalators
-function station(G, F, W, f, near) {
-  const stone = () => G.use(BROWN, { sty: STY.usPanel, rough: 0.55, seed: 4 }), y0 = 18.35, top = 23.22; stone(); for (const [a, b] of [[22.86, 25.38], [32.62, 40.24]]) { G.wall(a, 37.56, b, 37.56, y0, top); G.wall(b, 37.56, b, 37.2, y0, top); G.wall(a, 37.2, a, 37.56, y0, top); }
-  G.wall(25.38, 37.56, 32.62, 37.56, 22.35, top); G.use(shade(BROWN, 1.06), { sty: STY.usStone, rough: 0.6 }); G.cap2(rect(31.55, 37.38, 17.38, 0.36), top); G.wall(40.24, 37.2, 22.86, 37.2, 22.7, top); for (const u of [22.86, 40.24 - 0.3]) G.box(u, 22.7, 25.4, u + 0.3, top, 37.21, 'bf');
-  G.use(0x5f6062, { sty: STY.usStone, rough: 0.85 }); G.box(25.35, 22.4, 28.55, 32.65, 22.872, 37.5, 'b');
-  G.use(0xcfcfc9, { sty: STY.usStone, rough: 0.7, ex: 26 }); G.wall(25.44, 28.66, 32.56, 28.66, 16.5, 22.32); G.wall(25.44, 37.5, 25.44, 28.66, 18.4, 22.32); G.wall(32.56, 28.66, 32.56, 37.5, 18.4, 22.32); G.cap2(rect(29, 33.08, 7.12, 8.84), 22.32, false);
-  G.use(0xf2f1ea, { sty: STY.smooth, rough: 0.5, ex: 90 }); for (let v = 29.6; v < 37; v += 1.5) G.cap2(rect(29, v, 6.4, 0.16), 22.312, false);
-  // the box with lift and machines beside it, two panes with coloured bubbles
-  stone(); G.prism(rect(36.25, 36.15, 6.7, 4.3), y0, 24.62, { cap: false, blank: STY.usPanel, min: 0 }); G.use(0x6d6c69, { sty: STY.usStone, rough: 0.9 }); G.cap2(rect(36.25, 36.15, 6.7, 4.3), 24.62);
-  G.use(0x9fb4b8, { sty: STY.smooth, rough: 0.12, ex: 14 }); for (const [a, b] of [[33.35, 34.85], [36.1, 37.6]]) G.wall(a, 38.315, b, 38.315, 19.75, 22.2); if (near) for (let i = 0; i < 26; i++) { const p = i % 2 ? 36.1 : 33.35, r = 0.05 + 0.17 * dice(i + 3) ** 2; F.use([0xc8472e, 0xe0a82e, 0x2f77a8, 0x4b9a6a, 0x23324f][i % 5], { sty: STY.smooth, rough: 0.15, ex: 10 }); disc(F, p + r + 0.08 + (1.34 - 2 * r) * dice(i * 5 + 1), 19.95 + r + (2.0 - 2 * r) * dice(i * 11 + 2), 38.322 + i * 0.0006, r, 18); }
-  G.use(0xa3252b, { sty: STY.smooth, rough: 0.35, ex: 24 }); disc(G, 38.75, 23.75, 38.36, 0.36, near ? 28 : 12); G.use(0x8d2026, { sty: STY.smooth, rough: 0.4 }); G.box(38.47, 23.47, 38.25, 39.03, 24.03, 38.352, 'k'); if (near) { F.use(0xe9e6de, { sty: STY.smooth, rough: 0.4, ex: 34 }); letters(F, 'MUNI', 38.75, 23.665, 38.37, 0.17, { t: 0.19, d: 0.006, gap: 0.2 }); F.use(0x33373a, { sty: STY.smooth, rough: 0.5 }); f(F, 25.45, 0, PI / 2); letters(F, 'UNION SQUARE / MARKET STREET STATION', -33.6, 21.35, 0.012, 0.17, { t: 0.15, d: 0.004, gap: 0.2 }); f(F); }
-  // door: a frame with mesh, tilted up over the pavement, its lower half folded back
-  { const S = 0x3c4448, A = [22.28, 37.62], B = [22.05, 39.2], C = [21.62, 37.75], use = (c, r = 0.55) => G.use(c, { sty: STY.metal, rough: r }); for (const [p, q] of [[A, B], [C, B]]) { use(0x4a5256, 0.7); const e = 0.012; G.quad(25.7, q[0], q[1], 32.3, q[0], q[1], 32.3, p[0], p[1], 25.7, p[0], p[1]); G.quad(32.3, q[0] - e, q[1], 25.7, q[0] - e, q[1], 25.7, p[0] - e, p[1], 32.3, p[0] - e, p[1]); use(S); for (let u = 25.7; u < 32.4; u += near ? 1.1 : 3.3) G.beam(u, p[0], p[1], u, q[0], q[1], 0.07, 0.1, 0, 1, 0, true); for (const t of near ? [0, 0.5, 1] : [0, 1]) G.beam(25.66, mix(p[0], q[0], t), mix(p[1], q[1], t), 32.34, mix(p[0], q[0], t), mix(p[1], q[1], t), 0.08, 0.1, 0, 1, 0, true); } for (const u of [25.47, 32.53]) G.box(u - 0.07, 18.5, 37.6, u + 0.07, 22.36, 37.74); }
-  if (near) { // escalators: glass-dark sides, black handrails, steps
-    for (const u of [29.35, 31.35]) { for (const s of [-0.62, 0.62]) { G.use(0x4d5456, { sty: STY.metal, rough: 0.3 }); G.beam(u + s, 19.75, 33.6, u + s, 19.75, 32.5, 0.06, 0.85, 0, 1, 0, true); G.beam(u + s, 19.75, 32.5, u + s, 17.55, 28.7, 0.06, 0.85, 0, 1, 0, true); G.use(0x17191a, { sty: STY.smooth, rough: 0.4 }); G.beam(u + s, 20.2, 33.75, u + s, 20.2, 32.45, 0.09, 0.06, 0, 1, 0, true); G.beam(u + s, 20.2, 32.45, u + s, 18.0, 28.7, 0.09, 0.06, 0, 1, 0, true); } G.use(0x5d6264, { sty: STY.metal, rough: 0.45 }); for (let i = 0; i < 9; i++) G.box(u - 0.5, 16.9, 28.7 + i * 0.42, u + 0.5, 17.38 + i * 0.235, 29.12 + i * 0.42, 'b'); }
-  }
-  // rail on top of the front
-  const rail = (a, b) => { const l = hypot(b[0] - a[0], b[1] - a[1]), n = ceil(l / 1.6), P = (t, y) => f.w(mix(a[0], b[0], t), y, mix(a[1], b[1], t)); W.use(0xa9aeac); for (const y of near ? [23.45, 23.62, 23.79, 23.98] : [23.98]) W.seg(...P(0, y), ...P(1, y), y > 23.9 ? 0.024 : 0.011); if (near) for (let i = 0; i <= n; i++) W.seg(...P(i / n, 23.1), ...P(i / n, 23.98), 0.022); }; rail([23.02, 25.5], [23.02, 37.35]); rail([23.02, 37.35], [32.8, 37.35]); rail([39.7, 37.35], [40.08, 37.35]); rail([40.08, 37.35], [40.08, 25.5]);
-}
-
 // Tables with chairs of blue steel, some under a parasol
 function table(G, W, f, [u, v, y, k], near) {
   const blue = 0x2c4c8e, n = near ? 22 : 7, paint = c => G.use(c, { sty: STY.usPaint, rough: 0.45, seed: 1 }), turn = k * 0.9 + u; paint(blue); G.lathe(u, v, near ? [[0.44, y + 0.7], [0.46, y + 0.715], [0.46, y + 0.735], [0, y + 0.738]] : [[0.46, y + 0.69], [0.46, y + 0.735], [0, y + 0.738]], n); if (near) { G.lathe(u, v, [[0, y + 0.7], [0.44, y + 0.7]].reverse(), n); G.lathe(u, v, [[0.27, y - 0.02], [0.26, y + 0.02], [0.06, y + 0.05], [0.036, y + 0.12], [0.036, y + 0.7]], 12, { smooth: true }); }
@@ -108,15 +87,15 @@ function table(G, W, f, [u, v, y, k], near) {
 
 export default (ctx, near) => {
   const f = frame(...AT, TURN), G = ctx.geo(0, near ? 1 << 16 : 1 << 14), F = ctx.geo(), W = ctx.thin(), S = ctx.thin(); f(G); f(F);
-  for (const p of Object.values(PAVILIONS)) pavilion(G, W, S, f, p, near); for (const p of CAFES) cafe(G, p); canopy(G, S, f, near); MASTS.forEach(([u, v], i) => mast(G, u, v, i, near)); station(G, F, W, f, near);
+  for (const p of Object.values(PAVILIONS)) pavilion(G, W, S, f, p, near); for (const p of CAFES) cafe(G, p); canopy(G, S, f, near); MASTS.forEach(([u, v], i) => mast(G, u, v, i, near));
 
   // lamps: a post of five metres, a white disc on top, two spots on an arm that light it from below
   for (const [u, v, y] of DISCS) {
-    W.use(0xc6c8c3); W.seg(...f.w(u, y - 0.4, v), ...f.w(u, y + 4.62, v), 0.062); G.use(0xc6c8c3, { sty: STY.usPaint, rough: 0.45 }); G.lathe(u, v, near ? [[0.06, y + 4.56], [0.38, y + 4.66], [0.71, y + 4.8], [0.71, y + 4.83], [0.35, y + 4.9], [0, y + 4.92]] : [[0.06, y + 4.56], [0.72, y + 4.81], [0, y + 4.92]], near ? 28 : 8, { smooth: near });
+    W.use(0xc6c8c3); W.seg(...f.w(u, y - 0.4, v), ...f.w(u, y + 4.62, v), 0.062); G.use(0xc6c8c3, { sty: STY.usPaint, rough: 0.45 }); G.lathe(u, v, near ? [[0.06, y + 4.56], [0.38, y + 4.66], [0.71, y + 4.8], [0.71, y + 4.83], [0.35, y + 4.9], [0, y + 4.92]] : [[0.06, y + 4.56], [0.72, y + 4.81], [0, y + 4.92]], near ? 28 : 10, { smooth: near });
     if (near) { G.cyl(u, v, 0.11, y - 0.3, y + 0.35, 14); G.cyl(u, v, 0.09, y + 3.35, y + 3.6, 12); const a = u * 0.7; for (const s of [-1, 1]) { const p = [u + s * 0.46 * cos(a), v + s * 0.46 * sin(a)]; W.seg(...f.w(u, y + 3.48, v), ...f.w(p[0], y + 3.55, p[1]), 0.02); G.use(0x6f7675, { sty: STY.smooth, rough: 0.5 }); G.tube(p[0], y + 3.52, p[1], mix(p[0], u, 0.16), y + 3.82, mix(p[1], v, 0.16), 0.075, 0.1, 12); G.use(0xf4f1e6, { sty: STY.smooth, rough: 0.3, ex: 120 }); G.lathe(mix(p[0], u, 0.15), mix(p[1], v, 0.15), [[0.085, y + 3.8], [0, y + 3.805]], 10); G.use(0xc6c8c3, { sty: STY.usPaint, rough: 0.45 }); } for (let i = 0; i < 4; i++) W.seg(...f.w(u, y + 4.3, v), ...f.w(u + 0.42 * cos(i * PI / 2 + 0.6), y + 4.68, v + 0.42 * sin(i * PI / 2 + 0.6)), 0.011); }
     ctx.glow(f.w(u, y + 4.35, v), { cd: 260, tone: 4, reach: 17 });
   }
-  MASTS.forEach(([u, v], i) => ctx.glow(f.w(u, i === 3 ? 28.86 : i === 2 ? 30.36 : 28.13, v), { cd: 420, tone: 1, reach: 20, seen: 0.27 })); for (const [u, v] of [[49.4, -10.5], [48.8, 10.5]]) ctx.glow(f.w(u, 26.2, v), { cd: 260, tone: 3, reach: 14 }); ctx.glow(f.w(29, 21.9, 35.6), { cd: 520, tone: 1, reach: 14 }); for (const u of [-3.6, 3.6]) ctx.glow(f.w(u, 29.6, -18.6), { cd: 240, tone: 1, reach: 13 });
+  MASTS.forEach(([u, v], i) => ctx.glow(f.w(u, i === 3 ? 28.86 : i === 2 ? 30.36 : 28.13, v), { cd: 420, tone: 1, reach: 20, seen: 0.27 })); for (const [u, v] of [[49.4, -10.5], [48.8, 10.5]]) ctx.glow(f.w(u, 26.2, v), { cd: 260, tone: 3, reach: 14 }); for (const u of [-3.6, 3.6]) ctx.glow(f.w(u, 29.6, -18.6), { cd: 240, tone: 1, reach: 13 });
 
   // hearts on blocks of warm granite; two blocks wait for theirs
   for (const [u, v, y] of PLINTHS) { G.use(WARM, { sty: STY.usStone, rough: 0.8, seed: floor(abs(u)) }); G.prism(rect(u, v, 1.86, 1.86, 0.785), y - 3.2, y, { cap: true, blank: STY.usStone, min: 0 }); }

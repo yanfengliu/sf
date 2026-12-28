@@ -2,6 +2,7 @@
 import { FENCE, FLIGHTS, LANDINGS, ROUND, aslant, hill, world } from './filbert-plan.js';
 import * as union from './union-plan.js';
 import * as stockton from './stockton-plan.js';
+import * as geary from './subway/geary-ground.js';
 import * as china from './subway/china-ground.js';
 import { GROUND as pier39 } from './pier39-plan.js';
 import * as harry from './harry-plan.js';
@@ -98,6 +99,7 @@ const filbert = {
 export default {
   areas: [
     ...union.areas,
+    ...geary.areas,
     ...stockton.areas,
     ...china.areas,
     ...pier39.areas,

@@ -47,3 +47,18 @@ The following Wikimedia Commons photographs were viewed for study only. No photo
 ## Checks
 
 Run `node tools/landmark.mjs north-beach chinatown-station` and `node regions/soma/entrances/check-steps.mjs`. Inspect both public gates by day and at night. From the main gate walk to the opposite lifts, then down each side of the glass hall. From the second door follow the ramp north. Climb the street steps and cross the roof seam in both directions without dropping to the hall. Walk east to the glass edge. Check the Washington Street door, the streets on either side and ordinary room entry in the adjacent block.
+
+# Union Square, Geary Street
+
+[SFMTA](https://www.sfmta.com/places/union-squaremarket-street-station) identifies the public entrance on the south side of the square. The eastbound stair and lift follow the OpenStreetMap entrance and footway survey. The 2023 USGS scan resolves the two brown stone enclosures, the upper rail, ramp and west steps, the crossfall and pavement. The laser cannot see the lower hall. I used the mapped 50 steps and length of the adjacent moving stair to estimate a 7 m drop. The intermediate landing, panel spacing, rail posts, lights and ceiling beams are fitted by eye. The coloured glass uses original geometric marks.
+
+The park path crosses the roof of the station. Its north edge joins the ordinary square paving. At the same point below it the fixed stair, the moving stair and the street vestibule have different floors. The visible stair ends at a modelled screen on the lower landing. The lift doors are closed. There is no connecting tunnel, platform or ride in this piece. Preserve the existing station trips until both days can be routed and timed to the new entrances.
+
+For a close comparison, look east across the stair from the public arrival point, back west from the lower landing, and at the roof from the low ramp by the palm bed. Test the west steps and the ramp in both directions, click the street gate and the roof, use the exit button or Escape, and check that a click beside the ramp still selects the square.
+
+- [North lobby of Union Square Market Street station](https://commons.wikimedia.org/wiki/File:North_lobby_of_Union_Square_Market_Street_station,_November_2022.jpg), 15 November 2022, CC BY-SA 4.0
+- [North stairs at Union Square Market Street station](https://commons.wikimedia.org/wiki/File:North_stairs_at_Union_Square_Market_Street_station,_November_2022.jpg), 15 November 2022, CC BY-SA 4.0
+- [North headhouse of Union Square Market Street station](https://commons.wikimedia.org/wiki/File:North_headhouse_of_Union_Square_Market_Street_station,_November_2022.jpg), 19 November 2022, CC BY-SA 4.0
+- [North exit from Union Square Market Street station](https://commons.wikimedia.org/wiki/File:North_exit_from_Union_Square_Market_Street_station,_November_2022.jpg), 15 November 2022, CC BY-SA 4.0
+
+Run `node tools/landmark.mjs north-beach union-square union-square-station` and `node regions/soma/entrances/check-steps.mjs` for both viewing distances and the moving stair.

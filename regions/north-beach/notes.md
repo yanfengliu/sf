@@ -4,7 +4,7 @@ Sheets K3, L3, K4, L4, M4. Owner: `region:north-beach`. Places are `x, z` in met
 
 ## State
 
-See the [Central Subway field notes](subway/notes.md) for public entrances, measurements, reference photographs and checks on both levels of Chinatown Station.
+See the [Central Subway field notes](subway/notes.md) for public entrances, measurements, reference photographs and checks on both levels at Chinatown and Union Square.
 
 | part | state |
 | --- | --- |
