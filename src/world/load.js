@@ -14,17 +14,18 @@ function retire(w) {
   crew.splice(i, 1); w.terminate();
   if (!crew.length) streets = null;
 }
-// The ground under the opening view takes longest to unpack. Start its
-// download while the helper itself is still arriving. If that fails, let
-// the helper try its usual path and report a missing file as before.
-async function firstStreet(w, m) {
+// Start the large ground files while their helpers are still arriving.
+// A helper still owns its slot, unpacks the bytes and can retry its usual
+// download if the early request fails.
+const initial = { streets: 'streets.bin', land: 'land.bin', roads: 'roads.bin' };
+async function firstFile(w, m) {
   let bytes;
   try {
     const r = await fetch('/world/' + m.name, { priority: 'high' });
     if (r.ok && !/html/.test(r.headers.get('content-type') || '')) bytes = await r.arrayBuffer();
   } catch {}
   if (w.busy !== m.id) return; // the helper failed to start
-  if (bytes) w.postMessage({ ...m, args: { ...m.args, streets: bytes } }, [bytes]);
+  if (bytes) w.postMessage({ ...m, packed: bytes }, [bytes]);
   else w.postMessage(m);
 }
 function feed() {
@@ -54,7 +55,7 @@ function feed() {
     if (m.job === 'lots' && streets) {
       w.postMessage({ ...m, args: { ...m.args, streets } }, [streets]);
       streets = null;
-    } else if (m.job === 'streets' && m.name === 'streets.bin') firstStreet(w, m);
+    } else if (m.name && m.name === initial[m.job]) firstFile(w, m);
     else w.postMessage(m);
   }
 }

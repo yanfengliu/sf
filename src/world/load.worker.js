@@ -80,7 +80,7 @@ void GROUND;
 const buffers = (o, out = new Set()) => { if (ArrayBuffer.isView(o)) out.add(o.buffer); else if (o instanceof ImageBitmap) out.add(o); else if (o && typeof o === 'object') for (const k in o) buffers(o[k], out); return out; };
 const download = async name => { const r = await fetch('/world/' + name); if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error(`${name} is missing: run its script in tools/bake`); return r.arrayBuffer(); };
 const fetched = async name => unpack(await download(name));
-onmessage = async ({ data: { id, name, job, args } }) => {
+onmessage = async ({ data: { id, name, job, args, packed } }) => {
   try {
     if (!name) {
       const out = await (await import('./models.js')).MODELS[job](args);
@@ -88,8 +88,9 @@ onmessage = async ({ data: { id, name, job, args } }) => {
     } else if (job !== 'picture') {
       // Keep only the compressed file for the later yard job. The street
       // meshes and walking grids go straight to the page as before.
-      const streets = job === 'streets' && name === 'streets.bin' ? args?.streets ?? await download(name) : null;
-      const out = await JOBS[job](streets ? await unpack(streets) : await fetched(name), name, args), send = buffers(out);
+      const streets = job === 'streets' && name === 'streets.bin' ? packed ?? await download(name) : null;
+      const bytes = packed ?? streets;
+      const out = await JOBS[job](bytes ? await unpack(bytes) : await fetched(name), name, args), send = buffers(out);
       if (streets) send.add(streets);
       postMessage({ id, out, streets }, [...send]);
     } else {

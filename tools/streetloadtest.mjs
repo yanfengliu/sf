@@ -1,4 +1,4 @@
-// node tools/streetloadtest.mjs — a packed street file can change helpers once.
+// node tools/streetloadtest.mjs — ground files go straight to their helpers, and the packed street file changes hands once.
 import assert from 'node:assert/strict';
 import { load } from '../src/world/load.js';
 
@@ -34,7 +34,7 @@ try {
   assert.equal(workers.length, 1);
   await new Promise(setImmediate);
   assert.equal(downloaded.byteLength, 0);
-  const bytes = jobs[0].data.args.streets;
+  const bytes = jobs[0].data.packed;
   assert.deepEqual([...new Uint8Array(bytes)], [8, 13, 21]);
   workers[0].answer(45, bytes);
   assert.equal(await first, 45);
@@ -50,11 +50,35 @@ try {
   jobs.at(-1).worker.answer(null);
   await again;
 
+  // Hand the other two large files over once as well, without changing job arguments.
+  const ground = [], paths = [];
+  globalThis.fetch = async name => {
+    paths.push(name);
+    const data = Uint8Array.of(11, 15, paths.length).buffer;
+    ground.push(data);
+    return { ok: true, headers: new Headers(), arrayBuffer: async () => data };
+  };
+  const layers = ['land', 'roads'].map(job => load(job + '.bin', job, { args: { kind: job } }));
+  assert.deepEqual(paths, ['/world/land.bin', '/world/roads.bin']);
+  await new Promise(setImmediate);
+  assert(ground.every(b => !b.byteLength));
+  jobs.slice(-2).forEach(({ worker, data }, i) => {
+    assert.deepEqual([...new Uint8Array(data.packed)], [11, 15, i + 1]);
+    assert.deepEqual(data.args, { kind: data.job });
+    worker.answer(data.job);
+  });
+  assert.deepEqual(await Promise.all(layers), ['land', 'roads']);
+  const plain = load('roads.bin');
+  assert.equal(jobs.at(-1).data.packed, undefined);
+  jobs.at(-1).worker.answer('plain');
+  assert.equal(await plain, 'plain');
+  assert.equal(paths.length, 2);
+
   // A failed early download goes through the helper's ordinary fetch.
   globalThis.fetch = async () => { throw new Error('connection interrupted'); };
   const next = street();
   await new Promise(setImmediate);
-  assert.equal(jobs.at(-1).data.args?.streets, undefined);
+  assert.equal(jobs.at(-1).data.packed, undefined);
   jobs.at(-1).worker.answer(46, Uint8Array.of(55).buffer);
   await next;
   // Visiting another neighbourhood first must let the unused file go.
