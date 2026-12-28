@@ -47,14 +47,33 @@ export class Interiors {
     const { x, y, z } = E.camera.position, done = []; for (const t of [...this.pages.flat(), ...this.sheets]) { const h = t.put({ ...Object.fromEntries(Object.entries(t.layout).map(([k, [T, n]]) => [k, new T(n * 3)])), index: new Uint32Array([0, 1, 2]) }, 3, [x, y, z, 1e6]); done.push(wait(700).then(() => t.drop(h))); await wait(160); } await Promise.all(done);
   }
   spare() { for (const t of this.pages.flat()) { if (t.list.some(p => !p.tiles.soft.ready || p.spare.length > 24 && p.v.free.some(f => f[1] > t.verts * 0.35))) continue; t.page(); return; } }
-  hire() { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.jobs = 0; w.line = []; /* the houses its jobs belong to, the one in work first */ w.onmessage = ({ data }) => { w.jobs--; w.line.shift(); this.jobs--; this.got(data, w); }; w.onerror = e => console.error('room helper: ' + e.message); return w; }
+  hire() {
+    const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+    w.jobs = 0; w.line = [];
+    w.onmessage = ({ data }) => {
+      w.jobs--; this.jobs--;
+      this.got(data, w, w.line.shift());
+    };
+    w.onerror = e => console.error('room helper: ' + e.message);
+    return w;
+  }
   // The big blocks take seconds to plan. They share one helper of their own, so that no other house waits for them.
   helper(i) { const r = this.stock.rec(i); return r.area * r.h > BIG ? (this.slow ??= this.hire()) : this.helpers[i % this.helpers.length]; }
-  ask(w, m) { w.jobs++; w.line.push(m.i); this.jobs++; w.postMessage(m); }
+  // The helper replies in order, once per request. A quick return can
+  // reuse both the building number and helper before an old part arrives.
+  // Keep just a token in line, so a reply cannot retain a discarded house.
+  ask(w, m) { w.jobs++; w.line.push(this.houses.get(m.i).plan); this.jobs++; w.postMessage(m); }
   // One helper waits for the house somebody wants to go into now: the others may be busy for seconds with those around it. If it is still at work on the house of an earlier click, it joins the others and a new one waits.
   express() { const free = [this.fast, ...this.helpers].find(w => w && !w.jobs); if (free) return free; if (this.fast && this.helpers.length < 6) { this.helpers.push(this.fast); this.fast = null; } return this.fast ??= this.hire(); }
-  got(d, w) {
-    const h = this.houses.get(d.i); if (d.ask !== undefined) { this.asks.get(d.ask)?.(d.spot ?? null); this.asks.delete(d.ask); return; } if (d.error) console.error('rooms of house', d.i, d.id ?? '', d.error); if (!h || h.w !== w) return; /* or another helper has taken over (spot) */
+  got(d, w, plan) {
+    const h = this.houses.get(d.i), current = h && h.w === w && h.plan === plan;
+    if (d.error) console.error('rooms of house', d.i, d.id ?? '', d.error);
+    if (d.ask !== undefined) {
+      this.asks.get(d.ask)?.(current ? d.spot ?? null : null);
+      this.asks.delete(d.ask);
+      return;
+    }
+    if (!current) return;
     if (d.id === undefined) {
       h.rooms = new Map((d.rooms ?? []).map(r => { const o = { ...r, tall: r.h + (r.use === 'stair' ? 0.45 : 0), i: d.i, h, slot: -1, lamps: 0, on: undefined, guest: false, live: false, leaving: false, since: -1, pane: null, sides: [...new Set(r.wins.map(w => w[5]))] }; o.parts = r.parts.map((ball, k) => ({ r: o, k, ball, lod: -1, asked: -1, h: null })); return [r.id, o]; }));
       h.sides = [0, 1, 2, 3].map(k => { const rooms = [...h.rooms.values()].filter(r => r.sides.includes(k)); return { k, open: false, want: false, shutAt: -9, rooms, wins: rooms.flatMap(r => r.wins.filter(w => w[5] === k)), blind: d.blinds?.[k] ?? null, bh: null }; }); h.foot = d.foot ?? null; h.ways = d.ways ? new Ways(d.ways) : null; h.street = new Map(d.street ?? []); h.doors = new Map((d.street ?? []).map(([id, no]) => [no, id])); return;
@@ -131,12 +150,12 @@ export class Interiors {
     this.clear(eye); todo.sort((a, b) => a[0] - b[0]); for (const [, i, p, l] of todo) { const w = p ? this.houses.get(i).w : this.helper(i); if (w.jobs >= (own?.w === w && i !== A.i ? 1 : this.most)) continue; if (p) { p.asked = l; this.ask(w, { i, id: p.r.id, lod: l, part: p.k }); } else { this.start(i, w); } }
   }
   // Has house i planned by a helper.
-  start(i, w = this.helper(i)) { const r = this.stock.rec(i); this.houses.set(i, { i, y: r.y, w, rooms: null, sides: [], in: false }); this.ask(w, { i, r: sent(r), known: this.stock.known(i) }); }
+  start(i, w = this.helper(i)) { const r = this.stock.rec(i); this.houses.set(i, { i, y: r.y, w, plan: {}, rooms: null, sides: [], in: false }); this.ask(w, { i, r: sent(r), known: this.stock.known(i) }); }
   // The house whose outline holds a place of the world or comes closest to it, at most `far` metres away: its number, or -1.
   houseAt(x, z, far = 6) { return this.stock.at(x, z, far); }
   // A good place to stand in home `unit` of house i (a number as in inside().units, or what unitOf() in sights.js knows; its living room if it has one) and a direction to look: { at: [x, z], y, look: [x, y, z], fov, room }, heights above the sea, as the controls take it. Plans the house first if need be. null: there is no such home.
   // way: with `door` { x, y, z, n: the way out } and `way`, the corners of the way there on foot in metres of the plan (enter.js), where there is one.
-  async spot(i, unit = 0, way = false) { if (!this.stock.has(i)) return null; await this.stock.told(i); { const h = this.houses.get(i); if (!h || !h.rooms && h.w.line.indexOf(i) > 0) { /* not begun yet: others are before it */ h?.w.postMessage({ i, drop: 1 }); this.start(i, this.express()); } } const n = this.asked = (this.asked ?? 0) + 1, h = this.houses.get(i); h.kept = this.time + 60; return new Promise(ok => { this.asks.set(n, ok); this.ask(h.w, { i, spot: unit, ask: n, way }); }); }
+  async spot(i, unit = 0, way = false) { if (!this.stock.has(i)) return null; await this.stock.told(i); { const h = this.houses.get(i); if (!h || !h.rooms && h.w.line.indexOf(h.plan) > 0) { /* not begun yet: others are before it */ h?.w.postMessage({ i, drop: 1 }); this.start(i, this.express()); } } const n = this.asked = (this.asked ?? 0) + 1, h = this.houses.get(i); h.kept = this.time + 60; return new Promise(ok => { this.asks.set(n, ok); this.ask(h.w, { i, spot: unit, ask: n, way }); }); }
   take(eye, most) { let v = 0; for (let k = 0; k < this.queue.length && v < most; k++) { const [p, c] = this.queue[k], l = this.want(p, eye); if (this.houses.get(p.r.i) !== p.r.h || p.r.leaving || c.lod !== (l < 0 ? 2 : l)) { this.queue.splice(k--, 1); continue; } if (this.busy(p)) continue; if (!this.put(p, c)) continue; this.queue.splice(k--, 1); v += c.n; } return v; }
   // Every frame. zoom: longer lenses bring houses closer (buildings/near.js).
   update(eye, zoom = 1) { if (!this.open) return; if (this.tick % 24 === 0 && (this.here || this.aim || this.expect || this.guests?.size)) this.light.peek(); this.time += this.engine.first ? 1 : Math.min(0.1, this.engine.dt || 0.016); this.zoom = zoom; if (this.tick % 10 === 0) this.guest(eye); if (this.tick % 30 === 0) this.dusk(); this.take(eye, SEND); this.ripen(); if (++this.tick % 6 === 0) this.plan(eye); else if (this.tick % 6 === 3) this.spare(); this.hinges.update(this.engine.first ? 1e9 : this.engine.dt || 0); this.light.update(); }
