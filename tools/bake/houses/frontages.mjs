@@ -24,7 +24,7 @@ function first(lines, x, z, nx, nz, reach, alignment, end = 0) {
   return best;
 }
 
-export function frontages(ways, ground, who, photo) {
+export function frontages(ways, ground, who, photo, local) {
   const axes = new Segments(20), walks = new Segments(16), drives = new Segments(8), poles = new Segments(8);
   const tally = { streets: 0, walks: 0, yards: 0, possible: 0, garages: 0 };
   for (const r of ways) {
@@ -75,7 +75,7 @@ export function frontages(ways, ground, who, photo) {
     return sum / (n || 1);
   }
 
-  function plan(b, self, kind, rise, shops) {
+  function plan(b, self, kind, shops) {
     const faces = b.W.filter(w => w.road).sort((a, b) => b.l - a.l);
     if (!faces.length) return { depth: 0 };
     tally.streets++; if (faces[0].road.measured) tally.walks++;
@@ -84,7 +84,16 @@ export function frontages(ways, ground, who, photo) {
     if (result.depth) tally.yards++;
     if (shops || TYPES[kind]?.style >= 5 || b.use && !/RES/.test(b.use) || b.tall < 4.8 || b.A < 45 || b.A > 520) return result;
     tally.possible++;
-    const corner = i => Math.max(b.lo, ground(b.X + b.P[i][0], b.Z + b.P[i][1]) + rise[b.o + i] / 20);
+    // The ramp itself can move the fitted corners. Estimate its position
+    // from the elevation survey so changing the ramp cannot move the drive.
+    const corner = i => {
+      const j = (i + b.P.length - 1) % b.P.length;
+      const w = b.W[i].kind === 0 || b.W[j].kind !== 0 ? i : j;
+      const { nx, nz, l } = b.W[w], d = (w === i ? 1 : -1) * Math.min(0.25, l / 2);
+      const x = b.X + b.P[i][0] + nx * 0.15 - nz * d;
+      const z = b.Z + b.P[i][1] + nz * 0.15 + nx * d;
+      return local(x, z, ground);
+    };
     let best = -Infinity;
     for (const w of faces) {
       const { l, road, nx, nz } = w;
@@ -112,6 +121,11 @@ export function frontages(ways, ground, who, photo) {
           grade = Math.max(grade, (Math.abs(h - y) - 0.12) / d);
         }
         if (grade > 0.22) continue;
+        // The overview can miss a bank across the yard or a drop just
+        // outside the door. Check the finer terrain before placing a drive.
+        const lip = local(x + nx * 0.5, z + nz * 0.5, ground);
+        const curb = local(x + nx * run, z + nz * run, ground);
+        if (Math.abs(lip - y) > 0.6 || Math.abs(curb - y) > 0.25 + 0.25 * Math.max(1, run - 1.5)) continue;
         const drive = drives.near(x + nx * run / 2, z + nz * run / 2, 1.6).tag;
         if (road.tag.wide && !drive && road.yard < 1.5) continue;
         const score = (drive ? 5 : 0) + paving(x, z, nx, nz, Math.min(run - 1.7, 8), width) + (width > 3 ? 0.08 : 0)

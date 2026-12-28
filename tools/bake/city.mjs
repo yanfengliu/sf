@@ -2,13 +2,21 @@
 //   node --max-old-space-size=12000 tools/bake/city.mjs
 // --keep-city-garages leaves survey entries north of the line as last printed
 // when the next survey is already in progress in other districts.
+// With HOMES set to a trial folder, SF_SEAT and SF_LAND select the
+// matching seat/houses.json and land.bin from a private ground bake.
 // Outline from the city's survey (heights of 2010), age and use from the assessor's roll. Each wall is told whether it looks on a street, on a yard, or against the house next door.
 // What was built, rebuilt or torn down since: houses/stock.mjs. Roofs and heights as the laser scan of 2023 shows them: houses/roofs.mjs, which works in the axes of the houses this bake writes, and houses/towers.mjs for what stands on a large building with an outline of its own. What kind of house each is: houses/types.mjs, which reads them too. Use, homes and address of the houses found late: houses/late.mjs. So: stock, city, roofs and types, city, shops.mjs. HOMES=<folder> writes the houses elsewhere, for the first of the two runs. --south: only the houses south of the county line, into two files of their own (houses/south.mjs).
 import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp';
-import { footprints, area2, bbox, grid, hashStr, OUT } from '../build/geo.mjs'; import { RAW, WORK, toLocal } from '../data/lib.mjs'; import { EXT, SEA, clamp, simplifyRing, weave } from './lib.mjs'; import { pack, unpack } from './pack.mjs'; import { mover } from './outline-offset.mjs'; import { outlineOf } from './houses/outlines.mjs'; import { knownAt } from '../../src/world/buildings/known.js'; import { axesOf, ROOF_AXIS, foretell, sampler, SECTIONS, SOUTH, WALL_A, WALL_B, WALL_L } from '../../src/world/town/record.js'; import { bodyOf, roofOf } from '../../src/world/buildings/levels.js'; import { sortRoofs, writeRoof } from '../../src/world/town/roof.js'; import { T } from '../../src/world/buildings/types.js'; import { REPLACED as A } from '../../src/world/assets/landmarks/replaced.js'; import { FOOTPRINT_IDS as B } from '../../src/world/assets/waterfront/data.js';
+import { footprints, area2, bbox, hashStr, OUT } from '../build/geo.mjs'; import { RAW, WORK, toLocal } from '../data/lib.mjs'; import { EXT, SEA, clamp, simplifyRing, weave } from './lib.mjs'; import { pack, unpack } from './pack.mjs'; import { mover } from './outline-offset.mjs'; import { outlineOf } from './houses/outlines.mjs'; import { knownAt } from '../../src/world/buildings/known.js'; import { axesOf, ROOF_AXIS, foretell, sampler, SECTIONS, SOUTH, WALL_A, WALL_B, WALL_L } from '../../src/world/town/record.js'; import { bodyOf, roofOf } from '../../src/world/buildings/levels.js'; import { sortRoofs, writeRoof } from '../../src/world/town/roof.js'; import { T } from '../../src/world/buildings/types.js'; import { REPLACED as A } from '../../src/world/assets/landmarks/replaced.js'; import { FOOTPRINT_IDS as B } from '../../src/world/assets/waterfront/data.js';
 const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6) + ' s ', ...a), all = n => { const d = path.join(RAW, 'datasf', n), o = []; for (const f of fs.readdirSync(d)) o.push(...JSON.parse(fs.readFileSync(path.join(d, f)))); return o; };
+import { cityGrid } from './ground/terraces.mjs';
 import * as beyond from './houses/south.mjs'; import { frontages } from './houses/frontages.mjs';
-const south = process.argv.includes('--south') ? beyond : null, FILES = south ? SOUTH : Array.from({ length: SECTIONS }, (_, k) => k), dem = grid('dem_city'), ground = (x, z) => Math.max(-12, dem.at(x, z)); await south?.open(); // the same surface the page draws
+if ((process.env.SF_SEAT || process.env.SF_LAND) && !process.env.HOMES) throw new Error('Set HOMES to a trial folder when using SF_SEAT or SF_LAND');
+const landFile = process.env.SF_LAND || path.join(OUT, 'land.bin');
+const seatFile = process.env.SF_SEAT || path.join(WORK, 'seat/houses.json');
+if (process.env.SF_LAND && !fs.existsSync(landFile)) throw new Error('Missing trial land at ' + landFile);
+if (process.env.SF_SEAT && !fs.existsSync(seatFile)) throw new Error('Missing trial corner heights at ' + seatFile);
+const south = process.argv.includes('--south') ? beyond : null, FILES = south ? SOUTH : Array.from({ length: SECTIONS }, (_, k) => k), dem = cityGrid(), ground = (x, z) => Math.max(-12, dem.at(x, z)); await south?.open(); // the same surface the page draws
 
 // ---- Records -------------------------------------------------------------------------------------------------------------------------------------------------
 const roll = new Map(); for (const a of south ? [] : all('assessor')) roll.set(a.parcel_number, a); log('assessor', roll.size);
@@ -46,12 +54,12 @@ export const STYLE = { VICTORIAN: 0, STUCCO: 1, POSTWAR: 2, MODERN: 3, APARTMENT
 const taken = new Set([...A, ...B, '201006.0062170_0', '201006.0009087_0', '201006.0168289_0']), out = list.filter(b => !b.skip && !taken.has(b.id)), n = out.length, tally = {}, kinds = [0, 0, 0, 0, 0]; let np = 0; for (const b of out) np += b.ring.length;
 const O = new Uint16Array(n * 2), Y = new Int16Array(n * 3), M = new Uint8Array(n * 4), P = new Int16Array(np * 2), K = new Uint8Array(np), LO = new Uint8Array(n), OV = [], GD = new Int8Array(np), RC = new Int8Array(n * 4), RD = new Uint8Array(n), WC = new Uint8Array(n), YR = new Uint16Array(n), US = new Uint8Array(n * 2), where = [], USES = ['SRES', 'MRES', 'COMR', 'COMO', 'COMM', 'COMH', 'IND', 'GOVT', 'MISC'], index = new Map(list.map((b, k) => [b, k + 1])); let o = 0, pitched = 0;
 // The ground as the page draws it at every corner, above the coarse ground in steps of 5 cm, so that doors, garages and steps meet the sidewalk (tools/bake/seat.mjs, which needs a first run of this bake).
-const SEAT = fs.existsSync(path.join(WORK, 'seat/houses.json')) ? JSON.parse(fs.readFileSync(path.join(WORK, 'seat/houses.json'))) : {}, coarse = await (async () => { const [l] = await unpack(fs.readFileSync(path.join(OUT, 'land.bin'))); return sampler({ x0: l.x0, z0: l.z0, res: l.res, W: l.W, H: l.H, k: l.k, b: l.b, a: l.data.city.array }); })(); let seated = 0;
+const SEAT = fs.existsSync(seatFile) ? JSON.parse(fs.readFileSync(seatFile)) : {}, coarse = await (async () => { const [l] = await unpack(fs.readFileSync(landFile)); return sampler({ x0: l.x0, z0: l.z0, res: l.res, W: l.W, H: l.H, k: l.k, b: l.b, a: l.data.city.array }); })(); let seated = 0;
 { const late = new Map(out.filter(b => b.late).map(b => [b.id, b])), SHOP = ['201006.0158245_0', '201006.0107103_0'] /* shops.bin has a shop under their number */, spare = []; for (const s of SEATS.filter(s => !taken.has(s.id) && !(s.cx > EXT[0] && s.cx < EXT[2] && s.cz > EXT[1] && s.cz < EXT[3])).sort((a, b) => SHOP.includes(b.id) - SHOP.includes(a.id) || b.A - a.A)) { const v = late.get(s.heir); if (v && !v.seat) { v.seat = s; v.late = 0; } else spare.push(s); } for (const s of spare) { let v = null, d = 1e9; for (const b of late.values()) if (!b.seat && Math.hypot(b.cx - s.cx, b.cz - s.cz) < d) { d = Math.hypot(b.cx - s.cx, b.cz - s.cz); v = b; } if (v) { v.seat = s; v.late = 0; } } log('found late', late.size, 'in the place of others', [...late.values()].filter(b => b.seat).length); }
 out.forEach(v => { const { cx, cz } = v.seat ?? v, x = cx - X0, z = cz - Z0; v.key = Math.floor(x / 160) + Math.floor(z / 160) * 96; v.way = weave(x % 160 * 6, z % 160 * 6); }); out.sort((a, b) => a.late - b.late || a.key - b.key || a.way - b.way); // block by block, next-door houses after one another; those found late come last, so that all others keep their numbers (residents, shops and addresses know houses by them)
 // First the walls: what they look on, and the roof in the axes that follow from them.
 const key = b => `${Math.round((b.cx - X0) * 4)},${Math.round((b.cz - Z0) * 4)}`, HALF = Math.PI / 2; let scanned = 0, odd = 0, welled = 0, tower = 0;
-const fronts = frontages(beyond.ways, coarse, at, wide);
+const fronts = frontages(beyond.ways, coarse, at, wide, beyond.local);
 function houseAxes(b, P, W) {
   const K = W.map(w => w.kind), normal = axesOf(P, K);
   if (!south && b.cz < beyond.LINE) return normal;
@@ -69,6 +77,7 @@ function houseAxes(b, P, W) {
   K[b.axis] |= ROOF_AXIS; return axesOf(P, K);
 }
 out.forEach(b => {
+  const rawLow = b.lo;
   let drawn = SEAT[key(b)]; if (drawn && b.whole?.length === drawn.length && drawn.length !== b.ring.length) drawn = b.ring.map(p => { let k = 0; b.whole.forEach((q, i) => { if (Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(b.whole[k][0] - p[0], b.whole[k][1] - p[1])) k = i; }); return drawn[k]; }); /* measured for the outline before it was corrected (houses/outlines.mjs): every corner takes what the nearest old one has */ const self = index.get(b), m = b.ring.length, W = []; b.o = o; o += m; if (drawn?.length === m) { seated++; let low = b.lo; b.ring.forEach((p, i) => { if (drawn[i] > -32768) { GD[b.o + i] = clamp(drawn[i], -127, 127); low = Math.min(low, coarse(...p) + GD[b.o + i] / 20); } }); b.lo = Math.max(b.lo - 5, low); b.base = Math.min(b.base, b.lo - 1); }
   for (let i = 0; i < m; i++) { const p = b.ring[i], q = b.ring[(i + 1) % m], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1e-3, nx = dz / l, nz = -dx / l; // outward for a ring with positive area in x east, z south
     let hit = 0, far = 0; const by = []; for (const t of [0.12, 0.38, 0.62, 0.88]) { let w = 0; for (const d of [0.8, 1.5]) { const v = at(p[0] + dx * t + nx * d, p[1] + dz * t + nz * d); if (v && v !== self) { w = v; break; } } if (w) { hit++; by.push([w, p[0] + dx * t, p[1] + dz * t]); } else { const v = at(p[0] + dx * t + nx * 3, p[1] + dz * t + nz * 3); if (v && v !== self) far++; } }
@@ -81,7 +90,16 @@ out.forEach(b => {
   const f = W.filter(w => w.kind === KIND.FRONT).sort((a, c) => c.l - a.l)[0]; for (const w of W) if (w.kind === KIND.SIDE && f && w.nx * f.nx + w.nz * f.nz < -0.6) w.kind = KIND.REAR; else if (w.kind === KIND.SIDE && !f) w.kind = w.near ? KIND.SIDE : KIND.REAR; b.W = W;
   // The roof of the scan, over the foot as it is now.
   const X = X0 + Math.round((b.cx - X0) * 4) / 4, Z = Z0 + Math.round((b.cz - Z0) * 4) / 4, P = b.ring.map(p => [Math.round((p[0] - X) * 25) / 25, Math.round((p[1] - Z) * 25) / 25]), [c, s] = houseAxes(b, P, W), R = P.map(([x, z]) => [x * c - z * s, x * s + z * c]), foot = Math.round(b.lo * 25) / 25; b.X = X; b.Z = Z; b.P = P; b.tall = b.top - b.lo; b.towers = []; if (under.has(b.id)) return;
-  let Q = knownAt(b.cx, b.cz)?.set?.traced ? null : TOWERS[key(b)], got = Q ? settled(Q.base, c, s, R, foot, WELLS[key(b)]) : null; if (!got) { Q = null; got = settled(lidded(ROOFS[key(b)], LATE[b.id]?.lid), c, s, R, foot, WELLS[key(b)]); } if (!got) return;
+  let Q = knownAt(b.cx, b.cz)?.set?.traced ? null : TOWERS[key(b)], got = Q ? settled(Q.base, c, s, R, foot, WELLS[key(b)]) : null;
+  if (!got) {
+    Q = null;
+    const S = ROOFS[key(b)], minimum = south ? south.uphill(b, S, rawLow, ground) : 0;
+    got = settled(lidded(south ? south.roofAt(S, X, Z, foot) : S, LATE[b.id]?.lid), c, s, R, foot, WELLS[key(b)], minimum);
+    if (!got) {
+      if (minimum > b.tall) { b.tall = minimum; b.top = foot + minimum; }
+      return;
+    }
+  }
   const heights = (g, X, Z, c, s) => (x, z) => foot + g.top.at(clamp((x - X) * c - (z - Z) * s, g.box[0] + 0.1, g.box[2] - 0.1), clamp((x - X) * s + (z - Z) * c, g.box[1] + 0.1, g.box[3] - 0.1)), whole = heights(got, X, Z, c, s), nth = new Map();
   if (Q) Q.list.forEach((t, j) => { // towers: records of their own, each wall with the neighbours that stand against it
     const ring = t.ring, [X, Z] = t.o, P = ring.map(p => [Math.round((p[0] - X) * 25) / 25, Math.round((p[1] - Z) * 25) / 25]), [c, s] = axesOf(P, P.map(() => 0)), g = settled(t.roof, c, s, P.map(([x, z]) => [x * c - z * s, x * s + z * c]), foot); if (!g) return; nth.set(j, b.towers.length); tower++;
@@ -90,9 +108,12 @@ out.forEach(b => {
   welled += got.roof.wells.length; b.roof = got.roof; b.box = got.box; b.tall = Math.max(got.body, ...b.towers.filter(t => Math.abs(area2(t.ring)) / 2 > b.A * 0.12).map(t => t.body)); b.whole = whole; b.over = !b.towers.length ? whole : (x, z) => { for (let k = b.towers.length - 1; k >= 0; k--) if (inside(b.towers[k].ring, x, z)) return b.towers[k].over(x, z); return whole(x, z); }; b.top = foot + Math.ceil(got.all * 25 - 0.5) / 25; scanned++;
 });
 // An entry of roofs.json or towers.json over the foot as it is now, on a plan R in its axes, which are turned by the cosine c and the sine s; W: light wells. -> the roof, how high the body of the house is, all: its highest point, top: its heights; null where it does not fit.
-function settled(S, c, s, R, foot, W = []) {
+function settled(S, c, s, R, foot, W = [], minimum = 0) {
   if (!S || S[7] < 10 || S[6] > 1.4 || S[8] === undefined) return null; const box = bbox(R), turn = Math.atan2(s, c) - S[8], q = Math.round(turn / HALF), d = foot - S[9]; if (Math.abs(turn - q * HALF) > 0.01) { odd++; return null; } const spin = spun([...S.slice(0, 5), W], ((q % 4) + 4) % 4); if (!spin) { odd++; return null; }
   const kinds = spin.kinds.map(k => k.h !== undefined ? { h: k.h - d } : { p: k.p.map(([a, e, y]) => [a, e, y - d]) }), rec = { ring: R, us: spin.us, vs: spin.vs, cell: spin.cell, roof: kinds }, top = roofOf(rec), body = bodyOf(rec, top); if (body < 2.2) { odd++; return null; }
+  // Keep all planes of a borrowed roof together when the uphill side
+  // needs more height. The second pass has no minimum.
+  if (body < minimum) return settled(S, c, s, R, foot - (minimum - body), W);
   // The highest point, sheds and ridges included: the stored height of the house.
   const eu = [box[0], ...spin.us, box[2]], ev = [box[1], ...spin.vs, box[3]]; let all = 0; for (let j = 0; j < ev.length - 1; j++) for (let i = 0; i < eu.length - 1; i++) { const k = kinds[Math.max(0, spin.cell[j * (eu.length - 1) + i])]; if (k.h !== undefined) all = Math.max(all, k.h); else for (let y = 0; y <= 6; y++) for (let x = 0; x <= 6; x++) { const u = eu[i] + (eu[i + 1] - eu[i]) * x / 6, v = ev[j] + (ev[j + 1] - ev[j]) * y / 6; all = Math.max(all, Math.min(...k.p.map(p => p[0] * u + p[1] * v + p[2]))); } } const up = spin.up.filter(([, , w, d, t]) => t < 1.6 * Math.min(w, d) + 1.6 && (t < 9 || Math.min(w, d) > 6)); for (const [u, v, , , t] of up) all = Math.max(all, top.at(u, v) + t);
   for (const [u, v, w, d, , glass] of spin.wells) if (glass) up.push([u, v, w, d, 0.6]); const wells = spin.wells.filter(w => !w[5]).map(([u, v, w, e, y]) => [u, v, w, e, y - d]).filter(([u, v, , , y]) => top.at(u, v) - y > 1.9);
@@ -148,7 +169,7 @@ if (!south && process.argv.includes('--keep-city-garages')) {
 // driveway wins. Else take the setback and a possible drive from the street.
 for (let i = 0; i < n; i++) {
   const b = out[i]; if (!south && b.cz < beyond.LINE) continue;
-  const plan = fronts.plan(b, index.get(b), M[i * 4 + 1], GD, SOLD.has(key(b)));
+  const plan = fronts.plan(b, index.get(b), M[i * 4 + 1], SOLD.has(key(b)));
   LO[i] = (LO[i] & 240) | plan.depth;
   if (GA[i * 6 + 2] === 255 || !GA[i * 6 + 2]) { GA.fill(0, i * 6, i * 6 + 6); if (plan.garage) GA.set(plan.garage, i * 6); }
 }

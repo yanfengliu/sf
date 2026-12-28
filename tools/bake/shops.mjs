@@ -8,7 +8,9 @@ import { SECTIONS, SOUTH, centre, join, recordOf, sampler, styleAt, unfold, KIND
 const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6) + ' s ', ...a), OUT = path.join(ROOT, 'public/world'), folder = process.env.HOMES ?? path.join(OUT, 'homes'), open = async f => unpack(fs.readFileSync(path.join(OUT, f)));
 
 // ---- Houses: the ring of each in metres, and which walls look on a street
-const from = async files => join((await Promise.all(files.map(k => unpack(fs.readFileSync(path.join(folder, `${k}.bin`)))))).map(([it]) => unfold(it))), T = await from(Array.from({ length: SECTIONS }, (_, k) => k)), beyond = fs.existsSync(path.join(folder, `${SOUTH[0]}.bin`)) ? await from(SOUTH) : null, hero = (await open('buildings.bin'))[0].list, land = await open('land.bin');
+if (process.env.SF_LAND && !process.env.HOMES) throw new Error('Set HOMES to a trial folder when using SF_LAND');
+if (process.env.SF_LAND && !fs.existsSync(process.env.SF_LAND)) throw new Error('Missing trial land at ' + process.env.SF_LAND);
+const from = async files => join((await Promise.all(files.map(k => unpack(fs.readFileSync(path.join(folder, `${k}.bin`)))))).map(([it]) => unfold(it))), T = await from(Array.from({ length: SECTIONS }, (_, k) => k)), beyond = fs.existsSync(path.join(folder, `${SOUTH[0]}.bin`)) ? await from(SOUTH) : null, hero = (await open('buildings.bin'))[0].list, land = process.env.SF_LAND ? await unpack(fs.readFileSync(process.env.SF_LAND)) : await open('land.bin');
 const homes = [], C = 24, cells = new Map(), key = (i, j) => (i + 1000) * 65536 + j + 1000;
 function put(h) {
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, z] of h.p) { a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } h.b = [a, b, c, d]; const k = homes.push(h) - 1;
