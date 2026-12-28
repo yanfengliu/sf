@@ -190,7 +190,11 @@ export class Driving {
     const near = (g, dv, s0, T) => { const w = s0 + Math.max(0, v * T + v * dv / ab), r = w / Math.max(0.1, g); return c.go * (1 - r * r); }, hold = (g, dv, s0, T) => { const b = near(g, dv, s0, T); if (b < a) a = b; };
     const zip = (r, mine) => { const B = R.lane(r.link, r.lane); if (B.ins.length < 2) return; const see = (o, his) => { const g = mine - his; if (o === c || g < 0 || g === 0 && o.key > c.key) return; const b = Math.max(-3, near(Math.max(0.8, g - o.L), v - o.v, c.gap, c.T)); if (b < a) { a = b; lead = o; } }; for (const x of B.ins) if (x !== r) this.before(x, see); };
     if (lead && !p.curve && p.keep.length && lead.v < 2.5) { const to = lead.s - lead.L - c.gap; for (const [k0, k1] of p.keep) if (to > k0 - 0.2 && to - c.L < k1 && c.s < k0) { hold(k0 - 0.3 - c.s, v, 0.3, 0.4); break; } }
-    const halt = c.bus ? this.lines.halt(c, t, dt) : c.rest ? this.rests(c, t, dt) : 1e9; if (halt < 1e8) { hold(halt, v, 0.2, 0.3); if ((c.bus ?? c.rest).since >= 0) { c.a = clamp(-v / dt, HARD, 0); c.lead = 'stop'; return; } } if (c.bus) top = Math.min(top, this.lines.pace(c, t));
+    const halt = c.bus ? this.lines.halt(c, t, dt) : c.rest ? this.rests(c, t, dt) : 1e9; if (halt < 1e8) { hold(halt, v, 0.2, 0.3); if ((c.bus ?? c.rest).since >= 0) {
+      // Buses can be at the first stop four minutes early. A scheduled
+      // stop is service time. Begin counting a queue after the doors shut.
+      c.stuck = 0; c.a = clamp(-v / dt, HARD, 0); c.lead = 'stop'; return;
+    } } if (c.bus) top = Math.min(top, this.lines.pace(c, t));
     if (p.side) for (const o of p.side) { const s = o.s * p.len / o.piece.len; if (o !== c && s > c.s) { hold(Math.max(0.4, s - o.L - c.s), v - o.v, c.gap, c.T); lead = o; } } // still half in this lane
     if (c.side && c.lean < 0.75) { const s = c.s * c.side.len / p.len, l = c.side.q; let j = l.length - 1; while (j >= 0 && l[j].s <= s) j--; if (j >= 0) { const o = l[j], g = o.s - o.L - s; hold(Math.max(0.3, g), v - o.v, 1, 0.8); } } // and the one ahead in the lane they are leaving
     // Check for traffic joining alongside even with a car directly ahead.
