@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { bevel, bounds, ccw, hex, offset, rect, shade } from './mesh.js';
 import { STY, plain, win } from './styles.js';
 import { O } from './data.js';
+import { approach } from '../../../../regions/islands/approach.js';
 
 win('fortWin', { cell: [4.3, 4.6], open: [0.4, 0.34, 0.6, 0.7], depth: 0.8, panes: [1, 1], bar: [0, 0], glass: '#15120f', frame: '#6b4636', blinds: 0, lit: 0, kind: 'brick', weather: [0.2, 0.2, 0.14, 0], joint: [0.215, 0.076, 0.011, 0.3] });
 
@@ -53,7 +54,7 @@ function bayTower(G, F, H, road, tall) {
 export function bayWest(ctx) {
   const A = BW, T = [[-W26, 144.5], [-W35, 158.2], [W35, 158.2], [W26, 144.5]], ids = []; T.forEach(([s, H], i) => { const x = A.X(s, 0), z = A.Z(s, 0), j = i === 2 ? 1 : i === 3 ? 0 : -1; ids.push(j < 0 ? ctx.tile(x, H / 2, z, H / 2 + 6) : ctx.same(ids[j], x - A.X(T[j][0], 0), 0, z - A.Z(T[j][0], 0))); const G = ctx.geo(ids[i], 1 << 11), F = ctx.geo(ids[i], 1 << 11); for (const g of [G, F]) g.at(x, 0, z, A.rot); bayTower(G, F, H, bayRoad(s), i === 1 || i === 2); ctx.put('bay west towers', G, { tile: ids[i], sun: i < 2 }); ctx.put('bay west towers', F, { tile: ids[i], feature: 1 }); });
   // Double deck between two Warren trusses 20.1 m apart and 9.1 m deep; upper deck with solid parapets.
-  const rail = shade(CON, 1.02), under = 0x5f6361, sU = [[10.45, -0.95, under, STY.metal], [-10.45, -0.95, ALU, STY.metal], [-10.45, -0.1, rail, STY.concrete], [-10.45, 1.0, rail, STY.concrete], [-10.2, 1.0, rail, STY.concrete], [-10.2, 0, 0x7f7c74, STY.concrete], [-9.2, 0, ASPH, STY.lanes5], [9.2, 0, 0x7f7c74, STY.concrete], [10.2, 0, rail, STY.concrete], [10.2, 1.0, rail, STY.concrete], [10.45, 1.0, rail, STY.concrete], [10.45, -0.1, ALU, STY.metal]], sL = [[9.55, -BELOW - 1, under, STY.metal], [-9.55, -BELOW - 1, ALU, STY.metal], [-9.55, -BELOW, 0x5a5a56, STY.lanes5], [9.55, -BELOW, ALU, STY.metal]];
+  const rail = shade(CON, 1.02), under = 0x5f6361, sU = [[10.45, -0.95, under, STY.metal], [-10.45, -0.95, ALU, STY.metal], [-10.45, -0.1, rail, STY.concrete], [-10.45, 1.0, rail, STY.concrete], [-10.2, 1.0, rail, STY.concrete], [-10.2, 0, 0x7f7c74, STY.concrete], [-9.2, 0, ASPH, STY.lanes5], [9.2, 0, 0x7f7c74, STY.concrete], [10.2, 0, rail, STY.concrete], [10.2, 1.0, rail, STY.concrete], [10.45, 1.0, rail, STY.concrete], [10.45, -0.1, ALU, STY.metal]], sL = [[9.55, -BELOW - 1, under, STY.metal], [-9.55, -BELOW - 1, ALU, STY.metal], [-9.55, -BELOW + .96, ALU, STY.metal], [-9.35, -BELOW + .96, rail, STY.concrete], [-9.18, -BELOW, 0x5a5a56, STY.lanes5], [9.18, -BELOW, rail, STY.concrete], [9.35, -BELOW + .96, rail, STY.concrete], [9.55, -BELOW + .96, ALU, STY.metal]];
   const cuts = [-1723, -1437, -W26, -W35, W35, W26, MOUTH]; for (let i = 0; i + 1 < cuts.length; i++) { const st = straight(A, cuts[i], cuts[i + 1], 45, bayRoad), G = ctx.geo(0, 1 << 11), F = ctx.geo(0, 1 << 12); ribbon(G, st, sU); ribbon(G, st, sL); for (const t of [8.6, -8.6]) ribbon(G, st, [[t + 0.2, -2.15, under, STY.metal], [t - 0.2, -2.15, under, STY.metal], [t - 0.2, -0.94, null], [t + 0.2, -0.94, under, STY.metal]]); ctx.put('bay west deck', G);
     F.use(ALUD, { rough: 0.7, sty: STY.metal }); const n = Math.round((cuts[i + 1] - cuts[i]) / 9.2); for (let k = 0; k < n; k++) { const s = mix(cuts[i], cuts[i + 1], (k + 0.5) / n), y = bayRoad(s); F.at(A.X(s, 0), y, A.Z(s, 0), A.rot); F.box(-0.22, -2.5, -9.9, 0.22, -0.96, 9.9, 'tfk'); F.box(-0.22, -10.75 - LOW, -9.6, 0.22, -10.21 - LOW, 9.6, 'tfk'); } ctx.put('bay west floor beams', F, { feature: 0.9, shadow: false }); }
   const W = ctx.thin(), n = Math.round((MOUTH + 1723) / 9.144), P = (MOUTH + 1723) / n, lw = 9.9 + LOW; for (let i = 0; i < n; i++) { const a = -1723 + i * P, b = a + P, ya = bayRoad(a), yb = bayRoad(b); if (a > -25 && b < 25) continue; for (const t of [10.06, -10.06]) { W.use(ALU, 0.95); bar(W, A, a, ya - 0.75, t, b, yb - 0.75, t, 0.42); bar(W, A, a, ya - lw - 0.05, t, b, yb - lw - 0.05, t, 0.45); W.use(shade(ALU, 1.05), 0.95); bar(W, A, a, ya - lw, t, a, ya - 0.8, t, 0.2); i % 2 ? bar(W, A, a, ya - 0.8, t, b, yb - lw, t, 0.31) : bar(W, A, a, ya - lw, t, b, yb - 0.8, t, 0.31); } if (i % 2) { W.use(ALUD, 0.3); bar(W, A, a, ya - lw - 0.7, -9.6, b + P, bayRoad(b + P) - lw - 0.7, 9.6, 0.16); bar(W, A, a, ya - lw - 0.7, 9.6, b + P, bayRoad(b + P) - lw - 0.7, -9.6, 0.16); } }
@@ -74,24 +75,46 @@ export function bayWest(ctx) {
   G.use(CONW, { sty: STY.formwork, seed: 66 }); G.at(0, 0, 0, 0); { const P = ccw(O.w1); G.prism(P, 2, bayRoad(-1723) - 11 - LOW, { roof: 0x8f8a7e }); G.sweep(P, bayRoad(-1723) - 13 - LOW, [[0, 0], [0.5, 0.2], [0.5, 2.2], [0, 2.2]]); }
   for (const s of [-1437, -1580]) { const y = bayRoad(s) - 10.6 - LOW; G.at(A.X(s, 0), 0, A.Z(s, 0), A.rot); G.use(CONW, { sty: STY.formwork, seed: 67 }); for (const m of [1, -1]) { const a = rect(0, m * 9.6, 7.4, 7), b = rect(0, m * 9.4, 6.2, 5.8); G.loft(a, -2, b, y); G.cap2(b, y); } G.box(-1.7, -2, -6.4, 1.7, y - 1, 6.4, 'bfk'); G.box(-3.4, y - 3.4, -12.6, 3.4, y, 12.6, ''); }
   { const P = ccw(O.w7), y = bayRoad(1415) - 10.7 - LOW; G.at(0, 0, 0, 0); G.use(CONW, { sty: STY.formwork, seed: 68 }); G.prism(P, 18, y, { roof: 0x8f8a7e }); G.sweep(P, y - 2.4, [[0, 0], [0.45, 0.2], [0.45, 2.2], [0, 2.2]]); }
-  { const s = MOUTH, y = bayRoad(s); G.at(A.X(s, 0), 0, A.Z(s, 0), A.rot - Math.PI / 2); G.use(CONW, { sty: STY.formwork, seed: 69 }); G.arcade(-19, 0, 19, 0, y - 24, y + 15.5, { n: 1, w: 23.4, sill: y - 10.4 - LOW, spring: y + 0.6, rise: 9.4, depth: 7, seg: 18, back: 0x15140f, backSty: STY.dark }); for (const m of [1, -1]) { G.box(m * 18.4 - 2.7, y - 24, -3, m * 18.4 + 2.7, y + 17.5, 1.1, 'bk'); G.box(m * 18.4 - 1.9, y + 17.5, -2.4, m * 18.4 + 1.9, y + 18.6, 0.5, 'bk'); } G.box(-15.7, y + 13.4, -3, 15.7, y + 16.4, 0.5, 'k'); G.box(-19, y + 15.4, -9, 19, y + 15.6, 0, 'bf'); }
+  { const s = MOUTH, y = bayRoad(s); G.at(A.X(s, 0), 0, A.Z(s, 0), A.rot - Math.PI / 2); G.use(CONW, { sty: STY.formwork, seed: 69 }); G.arcade(-19, 0, 19, 0, y - 24, y + 15.5, { n: 1, w: 23.4, sill: y - 10.4 - LOW, spring: y + 0.6, rise: 9.4, depth: 0.9, seg: 26 }); for (const m of [1, -1]) { G.box(m * 18.4 - 2.7, y - 24, -3, m * 18.4 + 2.7, y + 17.5, 1.1, 'bk'); G.box(m * 18.4 - 1.9, y + 17.5, -2.4, m * 18.4 + 1.9, y + 18.6, 0.5, 'bk'); } G.box(-15.7, y + 13.4, -3, 15.7, y + 16.4, 0.5, 'k'); G.box(-19, y + 15.4, -9, 19, y + 15.6, 0, 'bf'); }
   // West of here the roadway goes on as a freeway (src/world/freeways).
   ctx.put('bay west concrete', G);
 }
 
 // ---- East span (2013): self-anchored suspension with one white tower, then the skyway ----
+export function eastAxes() {
+  const wb = [...O.wbC.slice().reverse(), ...O.wbB.slice().reverse().slice(1), ...O.wbA.slice().reverse().slice(1)];
+  const yw = lerpAt([[4841, 58.12], [4882, 59.24], [4945, 60.93], [4980, 61.15], [5010, 60.99], [5116, 59.41], [5363, 54], [5560, 52.4], [5730, 50.3], [6000, 46], [7980, 13.6], [8070, 11]]), ye = lerpAt([[4901, 51.78], [5000, 52.64], [5116, 54.15], [5363, 53.6], [5560, 52.2], [5730, 50.1], [6000, 45.8], [7980, 13.4], [8070, 10.8]]);
+  return { sw: along(wb, (d, p) => yw(p[0]), 27), se: along(O.ebA, (d, p) => ye(p[0]), 27) };
+}
+
+// On the transition, stand the light standards on the rebuilt barriers.
+// Their earlier normals came from the much longer sections of the skyway.
+export function* eastLights({ sw, se }, [west, east]) {
+  for (const [st, road, side] of [[sw, west, 1], [se, east, -1]]) {
+    for (let i = 2; i < st.length; i += 3) {
+      const station = st[i];
+      if (st === se && station.x < 5065) continue;
+      const approach = station.x < 5122;
+      const e = approach ? road.reduce((a, b) =>
+        Math.hypot(b.x - station.x, b.z - station.z) < Math.hypot(a.x - station.x, a.z - station.z) ? b : a) : station;
+      const p = pt(e, side * (approach ? 12.48 : 11.9), approach ? 1.02 : 0);
+      yield { e, p, side, approach };
+    }
+  }
+}
+
 export function bayEast(ctx) {
-  const WH = 0xdcdedb, wb = [...O.wbC.slice().reverse(), ...O.wbB.slice().reverse().slice(1), ...O.wbA.slice().reverse().slice(1)], eb = O.ebA, xT = 5362.8, zT = -1562.4, A = axis(xT, zT, xT + 0.807, zT - 0.59);
-  const yw = lerpAt([[4841, 62], [4950, 60.2], [5116, 57.4], [5363, 54], [5560, 52.4], [5730, 50.3], [6000, 46], [7980, 13.6], [8070, 11]]), ye = lerpAt([[4901, 52.6], [5000, 53.4], [5116, 54.2], [5363, 53.6], [5560, 52.2], [5730, 50.1], [6000, 45.8], [7980, 13.4], [8070, 10.8]]);
-  const sw = along(wb, (d, p) => yw(p[0]), 27), se = along(eb, (d, p) => ye(p[0]), 27), piers = Array.from({ length: 15 }, (_, i) => 5752 + i * 152), G = ctx.geo(0, 1 << 13), F = ctx.geo(0, 1 << 11);
+  const WH = 0xdcdedb, xT = 5362.8, zT = -1562.4, A = axis(xT, zT, xT + 0.807, zT - 0.59);
+  const { sw, se } = eastAxes(), piers = Array.from({ length: 15 }, (_, i) => 5752 + i * 152);
+  const G = ctx.geo(0, 1 << 13), F = ctx.geo(0, 1 << 11);
   // Decks: steel boxes with sloping sides up to E3, haunched concrete boxes after it.
   const deck = (st, out) => { const steel = [], conc = []; for (const e of st) (e.x < 5745 ? steel : conc).push(e); if (steel.length && conc.length) steel.push(conc[0]); const top = c => [[-12.6, 1.05, c, STY.concrete], [-12.3, 1.05, c, STY.concrete], [-12.3, 0, 0x8c8a83, STY.lanes5], [12.3, 0, c, STY.concrete], [12.3, 1.05, c, STY.concrete], [12.6, 1.05, c, STY.concrete]]; ribbon(G, steel, [[7.5, -5.4, shade(WH, 0.9), STY.steel], [-7.5, -5.4, WH, STY.steel], [-12.6, -1.6, WH, STY.metal], ...top(WH), [12.6, -1.6, WH, STY.steel]]);
     const cc = 0xc2beb2; for (let i = 0; i + 1 < conc.length; i++) { const dep = e => { let m = 1e9; for (const p of piers) m = Math.min(m, Math.abs(e.x - p)); const k = Math.max(0, 1 - m / 70); return 5.4 + 3.4 * k * k; }, d0 = dep(conc[i]), d1 = dep(conc[i + 1]), e = conc[i], f = conc[i + 1]; ribbon(G, [e, f], [[4.4, -4.6, null], [-4.4, -4.6, null], [-6.2, -1.3, cc, STY.concrete], [-12.6, -0.5, cc, STY.concrete], ...top(cc), [12.6, -0.5, cc, STY.concrete], [6.2, -1.3, null]]); G.use(cc, { sty: STY.panel, seed: 71 }); const q = (a, da0, da1, b, db0, db1) => { const A0 = pt(e, a, da0), A1 = pt(f, a, da1), B0 = pt(e, b, db0), B1 = pt(f, b, db1); G.quad(...A1, ...A0, ...B0, ...B1, f.u, 0, e.u, 6); }; q(4.4, -d0, -d1, -4.4, -d0, -d1); q(-4.4, -d0, -d1, -6.2, -1.3, -1.3); q(6.2, -1.3, -1.3, 4.4, -d0, -d1); } };
-  G.at(0, 0, 0, 0); deck(sw); deck(se); const near = (st, x) => st.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a);
+  const island = approach(G, sw, se);
+  deck(sw.filter(e => e.x >= 5122)); deck(se.filter(e => e.x >= 5122)); const near = (st, x) => st.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a);
   { const bike = se.filter(e => e.x > 5105); ribbon(G, bike, [[17.4, -1.0, shade(WH, 0.85), STY.metal], [12.9, -1.0, WH, STY.metal], [12.9, -0.2, 0x9b9a92, STY.asphalt], [17.4, -0.2, WH, STY.metal], [17.4, 1.1, WH, STY.metal], [17.5, 1.1, WH, STY.metal]]); }
   for (const x of piers) for (const st of [sw, se]) { const e = near(st, x); if (e.y < 12) continue; G.at(e.x, 0, e.z, Math.atan2(-e.nx, e.nz)); G.use(0xc2beb2, { sty: STY.formwork, seed: 72 }); const y = e.y - 8.7, a = bevel(rect(0, 0, 5.4, 8), 1.2), b = bevel(rect(0, 0, 6.6, 9.6), 1.2); if (y > 8) { G.loft(a, 3.2, a, y - 6); G.loft(a, y - 6, b, y); } else G.prism(b, 3.2, y, { cap: false }); G.use(0xa9a495, { sty: STY.concrete }); G.prism(bevel(rect(0, 0, 17, 21), 4), -3, 3.2); }
-  // Transition structure across the island and the west pier of the suspended span.
-  for (const [st, xs] of [[sw, [4905, 4975, 5035, 5075]], [se, [4960, 5030, 5085]]]) for (const x of xs) { const e = near(st, x); G.at(e.x, 0, e.z, Math.atan2(-e.nx, e.nz)); G.use(0xc2beb2, { sty: STY.concrete, seed: 73 }); for (const m of [6, -6]) G.cyl(0, m, 1.5, 0, e.y - 5.2, 12, false); }
+  // West pier of the suspended span.
   { const e = near(sw, 5214), f = near(se, 5214); G.use(0xc2beb2, { sty: STY.formwork }); for (const g of [e, f]) { G.at(g.x, 0, g.z, Math.atan2(-g.nx, g.nz)); for (const m of [7, -7]) G.prism(bevel(rect(0, m, 6, 6), 1), 0, g.y - 5.4, { cap: false }); } }
   // Crossbeams between the two boxes.
   G.use(shade(WH, 0.94), { sty: STY.metal, rough: 0.6 }); G.at(0, 0, 0, 0); for (let x = 5215; x < 5700; x += 24) { const e = near(sw, x), g = se.reduce((a, b) => Math.hypot(b.x - e.x, b.z - e.z) < Math.hypot(a.x - e.x, a.z - e.z) ? b : a), P = pt(e, 7.4, -3.4), Q = pt(g, -7.4, -3.4); if (Math.hypot(e.x - xT, e.z - zT) < 26) continue; G.beam(...P, ...Q, 2.6, 3.6); }
@@ -105,7 +128,14 @@ export function bayEast(ctx) {
   const C = ctx.thin(), S = ctx.thin(), D = ctx.thin(), span = (len, dir, k, m) => { for (const side of [-1, 1]) { const st = side < 0 ? sw : se, off = side < 0 ? -13.4 : 13.4, edge = u => { const x = xT + A.ux * dir * len * u, z = zT + A.uz * dir * len * u; let b = st[0], d = 1e9; for (let i = 0; i + 1 < st.length; i++) { const e = st[i], f = st[i + 1], q = Math.max(0, Math.min(1, ((x - e.x) * (f.x - e.x) + (z - e.z) * (f.z - e.z)) / ((f.x - e.x) ** 2 + (f.z - e.z) ** 2))), X = mix(e.x, f.x, q), Z = mix(e.z, f.z, q), h = Math.hypot(X - x, Z - z); if (h < d) { d = h; b = { x: X, z: Z, y: mix(e.y, f.y, q), nx: e.nx, nz: e.nz }; } } return pt(b, off, 1); };
       const at = u => { const E = edge(u), w = 1 - u, h = k * w * w + (1 - k) * w, y0 = 158.8, end = edge(1)[1]; const cx = xT + A.ux * dir * len * u, cz = zT + A.uz * dir * len * u, tx = E[0] - cx, tz = E[2] - cz, out = 0.06 + 0.94 * (u + 0.5 * u * w); return [cx + tx * out, Math.max(E[1], end + (y0 - end) * h), cz + tz * out]; }; let p = at(0); C.use(WH, 1); for (let i = 1; i <= m; i++) { const q = at(i / m); C.seg(...p, ...q, 0.42); p = q; } const N = Math.round(len / 10); S.use(WH, 1); for (let i = 2; i < N; i++) { const u = i / N, a = at(u), b = edge(u); if (a[1] - b[1] > 1.5) for (const e of [-0.35, 0.35]) S.seg(a[0] + A.ux * e, a[1], a[2] + A.uz * e, b[0] + A.ux * e, b[1], b[2] + A.uz * e, 0.06); } } }; span(385, 1, 0.84, 26); span(180, -1, 0.55, 14);
   ctx.wires('bay east cables', C, { order: 2 }); ctx.wires('bay east suspenders', S, { order: 2 });
-  D.use(WH, 1); for (const [st, a] of [[sw, 11.9], [se, -11.9]]) for (let i = 2; i < st.length; i += 3) { const e = st[i]; if (Math.hypot(e.x - xT, e.z - zT) < 30) continue; const p = pt(e, a, 0); D.seg(...p, p[0], p[1] + 23, p[2], 0.26); D.seg(p[0], p[1] + 15, p[2], p[0], p[1] + 22, p[2], 0.42); const g = Math.sign(a); ctx.lamp('bridge_east', p[0] - e.nx * g * 0.6, p[1], p[2] - e.nz * g * 0.6, Math.atan2(e.nx * g, e.nz * g)); } ctx.wires('bay east lamps', D, { order: 3 });
+  D.use(WH, 1);
+  for (const { e, p, side } of eastLights({ sw, se }, island)) {
+    if (Math.hypot(e.x - xT, e.z - zT) < 30) continue;
+    D.seg(...p, p[0], p[1] + 23, p[2], 0.26);
+    D.seg(p[0], p[1] + 15, p[2], p[0], p[1] + 22, p[2], 0.42);
+    ctx.lamp('bridge_east', p[0] - e.nx * side * 0.6, p[1], p[2] - e.nz * side * 0.6, Math.atan2(e.nx * side, e.nz * side));
+  }
+  ctx.wires('bay east lamps', D, { order: 3 });
   K.at(xT, 0, zT, A.rot); for (const i of [-1, 1]) { for (const j of [-1, 1]) ctx.flood(K.place(i * 24, 55, j * 7.5), K.place(i * 4.5, 118, j * 3), { cd: 230000, tone: 1, wide: 0.42, reach: 125 }); ctx.beacon(K.place(i * 3, 161.4, 0), i > 0 ? { cd: 2000, every: 2.15, size: 0.25 } : {}); }
 }
 
