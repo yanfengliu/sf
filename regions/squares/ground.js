@@ -26,6 +26,7 @@ export default {
     bed('Slope by the terrace', [[1268.6, 1000], [1273.8, 1000.4], [1276.4, 1017.6], [1271.6, 1014.4], [1267, 1008]], 0.1, 'lawn'),
     ...YERBA.areas, ...NATIONS.areas,
   ],
+  steps: YERBA.steps,
   drop: [{ ring: [[1249, 1088], [1231.6, 1000.4], [1291, 990.4], [1298, 1025], [1303, 1024], [1311, 1079.4]], what: ['lots', 'steps', 'paths'] }, { ring: YERBA.TERRACE, what: ['lots', 'steps', 'paths'] }, { ring: NATIONS.RING, what: ['paths'] }],
   walls: [{ line: [[1249.6, 1084.2], [1307.4, 1076.3]], top: { over: 1.05 }, thick: 0.25, pave: { stone: 'concrete', colour: '#b3ada2' } }, { line: [[1235.6, 1003.2], [1276.4, 996.5]], top: { over: 1.05 }, thick: 0.25, pave: { stone: 'concrete', colour: '#b3ada2' } }, ...YERBA.walls],
 };
