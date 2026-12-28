@@ -9,6 +9,8 @@ import { HOME, boxOf } from '../../src/world/sheets.js'; import { LOOKS } from '
 import { clearFences, southernLots } from './yards/south.mjs';
 import { markings } from './yards/fields.mjs';
 import { parkBeds } from '../../regions/russian-hill/park.beds.js';
+import { islandBays, keepIslandRow, macalla, northgate, atTrunk } from '../../regions/islands/parking.js';
+import { terrainOf } from './ground/read.mjs';
 import { clearedOnIsland } from './ground/islands.mjs';
 import { houseSections } from './ground/sections.mjs'; import { load } from '../data/index.mjs';
 import { COURT, FENCE, FINE, H, SOFT, STONE, TONE, TURN, W } from '../../src/world/ground/yards.js'; import { fences, splitAtEdges } from './yards/fences.mjs'; import { doorways, gaps } from './yards/doorways.mjs'; import { committed, regional } from '../lib/hand.mjs'; import { courts as linesOf } from './yards/courts.mjs'; import { cages } from './yards/cages.mjs'; import { edges } from './yards/edges.mjs'; import { stalls } from './yards/stalls.mjs'; import { even } from './yards/even.mjs'; import { rough, strand, SHORE, WILD, natural, sort } from './yards/wild.mjs'; import { KNOWN } from './yards/known.mjs'; import { piers } from './ground/piers.mjs'; import { GONE } from '../../src/world/assets/landmarks/replaced.js';
@@ -93,7 +95,15 @@ export async function yard(S, { look: picture = false } = {}) {
   // ---- shapes somebody has mapped: they get their looks first, so that a court keeps its colour however many looks a sheet has. They are laid out at the end and win over what the photograph seems to show.
   const colourOf = P => { const g = P.filter(o => L[o] > 0.35 && !crown[o]); if (g.length < 20) return null; const l = median(g.map(o => L[o])), a = g.map(o => { const r = lin[rgb[o * 3]] - haze[0], b = lin[rgb[o * 3 + 2]] - haze[2], q = lin[rgb[o * 3 + 1]] - haze[1]; return [r / one[0], q / one[1], b / one[2]]; }), m = [0, 1, 2].map(c => median(a.map(v => v[c]))), y = refl(l), s = (m[0] * 0.2126 + m[1] * 0.7152 + m[2] * 0.0722) || 1; return m.map(v => clamp(y * (1 + (v / s - 1) * 1.5), 0.02, 0.6)); }, courts = [], played = new Uint8Array(N), coats = [], mapped = [], known = KNOWN[S];
   for (const q of [...await load('nature', { sheet: S, reach: 40 })]) if (q.shape && !(known && inPoly(known.clear, ...centreOf(q.shape[0][0]))) && /^(grass|garden|flowerbed|shrubbery|meadow|scrub|heath|pitch|playground|swimming_pool|dog_park|track|beach|sandpit|village_green|sand)$/.test(q.kind)) mapped.push(q); mapped.sort((a, b) => (b.area ?? 0) - (a.area ?? 0)); if (known) mapped.push(...known.shapes); for (const p of piers(box)) if (p.wide < 14) mapped.push({ kind: 'deck', shape: [[p.ring]], area: p.area });
-  const high = (() => { const J = JSON.parse(fs.readFileSync(path.join(R, `dem_${S}.json`))), B = fs.readFileSync(path.join(R, `dem_${S}.f32`)), D = new Float32Array(B.buffer, B.byteOffset, B.byteLength / 4); return o => { const i = o % W, k = (o - i) / W; return D[clamp(Math.floor(Z(k) - z0) + 10, 0, J.H - 1) * J.W + clamp(Math.floor(X(i) - x0) + 10, 0, J.W - 1)]; }; })(); // height of the ground at a spot
+  const dem = terrainOf(S, { raw: true });
+  const high = o => {
+    const i = o % W, k = (o - i) / W;
+    return dem.v[clamp(Math.floor(Z(k) - z0) + 10, 0, dem.H - 1) * dem.W + clamp(Math.floor(X(i) - x0) + 10, 0, dem.W - 1)];
+  };
+  // A four-spot span is about 2.6 metres. Nearest samples give it
+  // alternately two and three metres on a steady grade, cutting stripes
+  // of asphalt into a hillside. Measure slope at the actual spot centres.
+  const level = o => dem.at(X(o % W), Z(Math.floor(o / W)));
   let nat = await natural({ S, load, fillRings, away, high, G, W, H, size: Math.sqrt(cell) }), kind = new Uint8Array(N); if (nat) for (let o = 0; o < N; o++) if (parked[o]) { nat[o] = 0; if (nat.sandy) nat.sandy[o] = 0; } // a lot behind a beach stays a lot
   // kind is filled in below and asked when the shapes are laid out
   const shapes = []; for (const q of mapped) { const P = []; for (const poly of q.shape) fillRings(poly, G, o => { if (open[o] && !water[o]) P.push(o); }); if (P.length < 4) continue; const r = q.shape[0][0], e = r.reduce((b, p, i) => { const s = r[(i + 1) % r.length], d = dist(p, s); return d > b[0] ? [d, Math.atan2(s[1] - p[1], s[0] - p[0])] : b; }, [0, 0])[1], turn = e * 180 / Math.PI, c = q.col ?? colourOf(P), grown = P.filter(o => state[o] === 2).length / P.length, sport = q.what ?? '', turf = /turf|grass/.test(q.surface ?? '') || /soccer|football|baseball|softball|rugby|cricket|lacrosse/.test(sport); let k = null, where = null, hard = false;
@@ -149,7 +159,7 @@ export async function yard(S, { look: picture = false } = {}) {
   say.evened = even(kind, big, W, H, Math.sqrt(cell)); // lawns and beds end in even lines, not in the teeth of the photo
   if (S === HOME) for (const { kind: v, ring } of LOOKS) { const xs = ring.map(q => q[0]), zs = ring.map(q => q[1]); for (let k = Math.max(0, Math.floor((Math.min(...zs) - z0) / rz)); k <= Math.min(H - 1, (Math.max(...zs) - z0) / rz); k++) for (let i = Math.max(0, Math.floor((Math.min(...xs) - x0) / rx)); i <= Math.min(W - 1, (Math.max(...xs) - x0) / rx); i++) if (big[k * W + i] && inPoly(ring, X(i), Z(k))) kind[k * W + i] = v; }
   const spy = say => { for (const p of (process.env.AT ?? '').split('|')) { const [x, z] = p.split(',').map(Number), o = Math.floor((z - z0) / rz) * W + Math.floor((x - x0) / rx); if (p && x > x0 && z > z0 && o < N && x < x0 + W * rx) fs.appendFileSync(path.join(ROOT, '.cache', 'yardspy.txt'), `${say} ${p} nat ${nat?.[o]} kind ${kind[o]} state ${state[o]} L ${L[o].toFixed(2)} index ${index[o].toFixed(2)}\n`); } }; spy('before');
-  const wild = nat && sort({ nat, wood, high, kind, big, crown, L, warm, leaf, index, refl, tidy, W, H, size: Math.sqrt(cell) }); spy('after');
+  const wild = nat && sort({ nat, wood, high: level, kind, big, crown, L, warm, leaf, index, refl, tidy, W, H, size: Math.sqrt(cell) }); spy('after');
   // Beside a building that fills its lot nobody finds bare earth or gravel, and asphalt only where there is room to park: what looks like it lies in the shade of a street canyon.
   const full = lots.map((l, n) => builtOn[n] > 0.5 * (builtOn[n] + spots[n].length)); for (let o = 0; o < N; o++) { const n = lotOf[o] - 1; if (!big[o] || n < 0 || !full[n] || parked[o]) continue; if (kind[o] === 3 || kind[o] === 4 || kind[o] === 1 && (spots[n].length * cell < 400 || dWalk[o] < 4)) kind[o] = 2; }
   // How dry a lawn is, in six steps from lush to straw: the infrared picture says it. Lincoln Park's fairways and Fort Mason's meadow are never watered (index 0.3), Speedway Meadow is (0.65). Under trees and in small shaded yards nobody can tell: there it is what the lawn around has, or a little dry.
@@ -195,6 +205,19 @@ export async function yard(S, { look: picture = false } = {}) {
     });
   }
   tidy(id, 5, o => open[o]); spread(id, 6, o => !open[o]);
+  if (S === 'N2') {
+    const paving = look('asphalt', PLAIN.asphalt, { turn: 23 });
+    fillRings([macalla], G, o => {
+      if (open[o] && id[o] >= SOFT) id[o] = paving;
+    });
+  }
+  if (S === 'O2') {
+    const paving = look('asphalt', PLAIN.asphalt, { turn: 83 });
+    fillRings([northgate], G, o => {
+      const x = x0 + (o % W + .5) * rx, z = z0 + (Math.floor(o / W) + .5) * rz;
+      if (open[o] && parked[o] && id[o] >= SOFT && !atTrunk(x, z)) id[o] = paving;
+    });
+  }
   // ---- brightness, four spots by four in one
   for (const o of blur) mul[o] = 0; // nor is the green beside a path as bright as the path
   const tW = W / 4, tH = H / 4, tone = new Uint8Array(tW * tH), s1 = new Float32Array(tW * tH), s2 = new Float32Array(tW * tH); for (let o = 0; o < N; o++) if (id[o] && mul[o] > 0 && big[o]) { const q = ((o / W | 0) >> 2) * tW + ((o % W) >> 2); s1[q] += Math.log2(mul[o]); s2[q]++; } let v1 = s1.map((v, q) => s2[q] ? v / s2[q] : 0), w1 = s2.map(v => v ? 1 : 0); for (let r = 0; r < 12; r++) { const v2 = v1.slice(), w2 = w1.slice(); for (let k = 0; k < tH; k++) for (let i = 0; i < tW; i++) { const o = k * tW + i; if (w1[o]) continue; let s = 0, n = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, z = k + b; if (x < 0 || z < 0 || x >= tW || z >= tH) continue; const q = z * tW + x; if (w1[q]) { s += v1[q]; n++; } } if (n) { v2[o] = s / n * 0.9; w2[o] = 1; } } v1 = v2; w1 = w2; } for (let o = 0; o < tone.length; o++) tone[o] = clamp(Math.round(v1[o] * TONE + 128), 0, 255);
@@ -210,6 +233,8 @@ export async function yard(S, { look: picture = false } = {}) {
   out.fences = fences(out);
   out.fences.runs = await clearFences(S, out.fences.runs, HOMES, openings ?? []);
   rails(out, ground.data); out.fences.runs = out.fences.runs.filter(r => !DRAWBRIDGES.some(([p, q]) => [r.a, r.b, [(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2]].some(m => off(m, p, q) < 11))); { const g = gaps(clearOfRoads(out.fences.runs, ground.data, box), through(ground.data, doors.ways), FENCE.GATE, k => k === FENCE.BOARDS || k === FENCE.LATTICE); out.fences.runs = g.runs; say.gates = g.gates; } out.ways = doors.ways; out.coats = coats; out.stalls = stalls(out, PARK);
+  if (S === 'O2') out.stalls.rows = out.stalls.rows.filter(keepIslandRow);
+  out.stalls.rows.push(...islandBays(box));
   out.sport = await markings(S, out.hard);
   if (picture) await show(out, rgb); return out;
 }
