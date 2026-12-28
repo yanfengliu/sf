@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { movingSteps } from '../../../../regions/soma/entrances/steps.js';
 import { gMaterial, FLAG } from '../../../engine/materials.js';
 import { LMSUN, sunU } from './material.js';
 import { ISLAND } from './data.js';
@@ -59,4 +60,4 @@ void main() {
 function scrub(ctx, name, { base, P, Q, C, ball }, { tile, ...opt }) {
   const g = new THREE.InstancedBufferGeometry(), n = P.length / 4; g.setIndex(new THREE.BufferAttribute(base.I, 1)); g.setAttribute('position', new THREE.BufferAttribute(base.P, 3)); g.setAttribute('iP', new THREE.InstancedBufferAttribute(P, 4)); g.setAttribute('iQ', new THREE.InstancedBufferAttribute(Q, 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(C, 4, true)); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...ball.slice(0, 3)), ball[3]);
   const mat = gMaterial({ name: 'landmark-scrub', vert: LEAF_V, frag: LEAF_F, uniforms: { uTile: { value: tile }, ...sunU }, shadowSide: THREE.DoubleSide }); return ctx.put(name, g, { tile, mat, ...opt }); }
-export const SPECIAL = { island: ground, scrub };
+export const SPECIAL = { island: ground, scrub, movingSteps };
