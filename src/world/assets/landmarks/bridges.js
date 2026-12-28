@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { bevel, bounds, ccw, hex, offset, rect, shade } from './mesh.js';
 import { STY, plain, win } from './styles.js';
 import { O } from './data.js';
+import { along, mix, lerpAt, eastAxes } from './bridge-axis.js';
+export { eastAxes };
 import { approach } from '../../../../regions/islands/approach.js';
 
 win('fortWin', { cell: [4.3, 4.6], open: [0.4, 0.34, 0.6, 0.7], depth: 0.8, panes: [1, 1], bar: [0, 0], glass: '#15120f', frame: '#6b4636', blinds: 0, lit: 0, kind: 'brick', weather: [0.2, 0.2, 0.14, 0], joint: [0.215, 0.076, 0.011, 0.3] });
@@ -10,7 +12,6 @@ win('fortWin', { cell: [4.3, 4.6], open: [0.4, 0.34, 0.6, 0.7], depth: 0.8, pane
 // Straight axis: s metres along it, t metres to its side. Matches Geo.at(x, y, z, A.rot) with local x = s and local z = t.
 const axis = (x, z, x1, z1) => { const L = Math.hypot(x1 - x, z1 - z), ux = (x1 - x) / L, uz = (z1 - z) / L; return { x, z, L, ux, uz, rot: Math.atan2(-uz, ux), X: (s, t) => x + ux * s - uz * t, Z: (s, t) => z + uz * s + ux * t }; };
 const bar = (W, A, s0, y0, t0, s1, y1, t1, r) => W.seg(A.X(s0, t0), y0, A.Z(s0, t0), A.X(s1, t1), y1, A.Z(s1, t1), r);
-const mix = (a, b, k) => a + (b - a) * k, lerpAt = T => v => { if (v <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (v <= T[i][0]) return mix(T[i - 1][1], T[i][1], (v - T[i - 1][0]) / (T[i][0] - T[i - 1][0])); return T[T.length - 1][1]; };
 // Seen from the far (+s) end every section runs counter-clockwise; [t, y] outlines are turned round to that order.
 const turn = P => { let a = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) a += P[j][0] * P[i][1] - P[i][0] * P[j][1]; return a > 0 ? P.slice().reverse() : P; };
 // Convex outline in the cross plane [t, y], s0 to s1 thick.
@@ -18,8 +19,6 @@ function plate(G, P, s0, s1) { P = turn(P); const n = P.length; let i = G.n; for
 // Section [[t, dy, colour, style], ...] swept along stations { x, y, z, nx, nz, u } (n points to +t). Each colour applies from its point to the next.
 function ribbon(G, st, sec) { let a = 0; for (let i = 0, j = sec.length - 1; i < sec.length; j = i++) a += sec[j][0] * sec[i][1] - sec[i][0] * sec[j][1]; const n = sec.length, C = sec.map((p, k) => { let i = k; while (sec[i][2] === undefined) i = (i + n - 1) % n; return sec[i]; }); for (let k = 0; k < n; k++) { let p = sec[k], q = sec[(k + 1) % n]; const c = C[k]; if (c[2] === null) continue; if (a > 0) [p, q] = [q, p]; G.use(c[2], { sty: c[3] ?? STY.concrete, rough: c[4] ?? 0.85 }); const L = Math.hypot(q[0] - p[0], q[1] - p[1]); for (let i = 0; i + 1 < st.length; i++) { const e = st[i], f = st[i + 1]; G.quad(f.x + f.nx * p[0], f.y + p[1], f.z + f.nz * p[0], e.x + e.nx * p[0], e.y + p[1], e.z + e.nz * p[0], e.x + e.nx * q[0], e.y + q[1], e.z + e.nz * q[0], f.x + f.nx * q[0], f.y + q[1], f.z + f.nz * q[0], f.u, p[0], e.u, p[0] + (q[0] < p[0] ? -L : L)); } } return G; }
 const straight = (A, s0, s1, step, y) => { const n = Math.max(1, Math.ceil(Math.abs(s1 - s0) / step)); return Array.from({ length: n + 1 }, (_, i) => { const s = mix(s0, s1, i / n); return { x: A.X(s, 0), y: y(s), z: A.Z(s, 0), nx: -A.uz, nz: A.ux, u: s, s }; }); };
-// Stations along a polyline, resampled; y is a function of distance along it.
-function along(P, y, step = 25) { const D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const T = D[D.length - 1], n = Math.max(1, Math.round(T / step)), at = d => { let i = 1; while (i < D.length - 1 && D[i] < d) i++; const k = (d - D[i - 1]) / (D[i] - D[i - 1] || 1); return [mix(P[i - 1][0], P[i][0], k), mix(P[i - 1][1], P[i][1], k)]; }; return Array.from({ length: n + 1 }, (_, i) => { const d = T * i / n, a = at(Math.max(0, d - step * 0.6)), b = at(Math.min(T, d + step * 0.6)), p = at(d), l = Math.hypot(b[0] - a[0], b[1] - a[1]); return { x: p[0], z: p[1], y: y(d, p), nx: -(b[1] - a[1]) / l, nz: (b[0] - a[0]) / l, u: d, s: d }; }); }
 const pt = (e, t, dy) => [e.x + e.nx * t, e.y + dy, e.z + e.nz * t];
 // Cross-shaped tower leg: half sizes a along s and b along t, corners stepped back `k` times by p and q.
 const cross = (a, b, ct, p, q, k = 1) => { const c = []; for (let i = k; i >= 0; i--) { c.push([a - p * (k - i), b - q * i]); if (i) c.push([a - p * (k - i + 1), b - q * i]); } const Q = [...c, ...c.slice().reverse().map(([x, z]) => [-x, z]), ...c.map(([x, z]) => [-x, -z]), ...c.slice().reverse().map(([x, z]) => [x, -z])]; return ccw(Q.map(([x, z]) => [x, z + ct])); };
@@ -81,11 +80,6 @@ export function bayWest(ctx) {
 }
 
 // ---- East span (2013): self-anchored suspension with one white tower, then the skyway ----
-export function eastAxes() {
-  const wb = [...O.wbC.slice().reverse(), ...O.wbB.slice().reverse().slice(1), ...O.wbA.slice().reverse().slice(1)];
-  const yw = lerpAt([[4841, 58.12], [4882, 59.24], [4945, 60.93], [4980, 61.15], [5010, 60.99], [5116, 59.41], [5363, 54], [5560, 52.4], [5730, 50.3], [6000, 46], [7980, 13.6], [8070, 11]]), ye = lerpAt([[4901, 51.78], [5000, 52.64], [5116, 54.15], [5363, 53.6], [5560, 52.2], [5730, 50.1], [6000, 45.8], [7980, 13.4], [8070, 10.8]]);
-  return { sw: along(wb, (d, p) => yw(p[0]), 27), se: along(O.ebA, (d, p) => ye(p[0]), 27) };
-}
 
 // On the transition, stand the light standards on the rebuilt barriers.
 // Their earlier normals came from the much longer sections of the skyway.
