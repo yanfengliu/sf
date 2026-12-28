@@ -1,5 +1,6 @@
 // Single houses of North Beach, Chinatown and downtown: built by hand, corrected, or taken out because they stand in landmarks.js. What each word means: regions/README.md.
 import { build } from '../../src/world/buildings/house.js';
+import { podium } from './stockton-site.js';
 import { cityLights, vesuvio } from './columbus.js';
 import { condor, flatiron, jazz } from './condor.js';
 import { tiledBank, vaults } from './crossing.js';
@@ -25,6 +26,7 @@ import { angolo, cilentano, gyros, pollaio, verdi } from './angolo.js';
 const sides = (...walls) => (r, lod) => build({ ...r, e: r.e.map((e, i) => walls.includes(i) ? { ...e, k: 'a' } : e), o2: { ...r.o2, traced: undefined } }, lod);
 
 export default [
+  podium,
   // Standing in landmarks.js.
   { name: 'Ferry Building', at: [2305, 646], gone: true },
   { name: 'Sentinel Building', at: [1281.25, 543], gone: true },

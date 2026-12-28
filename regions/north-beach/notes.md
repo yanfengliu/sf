@@ -211,6 +211,16 @@ Everything is laid out in the square's own axes: centre (1258, 731), x' along Cl
 
 - Portsmouth Square: the figure with the torch, the rocks and the ship on the memorial are own shapes, only size and place are true; the plaques carry the facts in own words; lamps and tables between the laser points are placed after photographs. The flagpole at the northern end is missing (its place is not known). The rail of the upper playground's castle comes from the shared kits.
 
+## Stockton Street and Grand Hyatt Plaza
+
+Start at the stone steps on Stockton and climb either side of the San Francisco Fountain. The café sits at the far end of the tree rows. The passage to the hotel crosses the low roof edge and rises to the walk on the north side.
+
+- [San Francisco Planning, 300 Post Street and 345 Stockton Street, 2014, plaza plans](https://commissions.sfplanning.org/cpcpackets/2013.0628EHUVX.pdf#page=163). Reference for the green granite, the flights, planting, seats and paving lights. Consulted for study only. No artwork, plans or photographs are distributed here.
+- [USGS San Francisco laser survey, 2023](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/CA_SanFrancisco_1_B23/ept.json), public domain. Local returns put the terrace around 26.7–26.9 m. [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL, give the approach lines and the location of the round pool (way 288512968). Both checked December 2026.
+- `stockton-plan.js` shares the two stepped profiles, the west lane and pool level with the walking routes and fountain bake. The level of the new paving is 26.94 m to clear a retained roof at 26.83 m. The walk crosses the buried edge at 27.07 m. Water and jets stay centred on 1107.3, 1393.4, with water at 27.08 m. Rebake the ponds and K4 walking network after moving these.
+- `stockton-site.js` keeps both upper wings and the entrance of the building centred on 1098.75, 1406.25. It lowers the buried roof under the Stockton Street pavement to 23.40 m and removes seven equipment boxes from the terrace. The stairs fit the existing roof edge, further downhill than the survey. The north wall constrains the width. The shapes of the trees and the placement of the white café furniture are estimates. The bronze drum stands in for Ruth Asawa’s casting with an original city and bridge scene.
+- The upper wings use the original house click and entry data. The plaza names that house in `openGround` so that only its ground collision outline is replaced. `wallTops` gives the absolute top of each polygon in `walls`. The first three entries in `wallHouses` tie only those retained walls to the original house centre. Their town number is resolved each time the region loads. Low beds and furniture stop a visitor at eye level while leaving a flight above the canopy unobstructed.
+
 ## Decisions
 
 - Houses seen from afar as landmarks stand in `landmarks.js` (no change of level at any distance); the rules' house in the same place is taken out in `houses.js` with `gone`.
