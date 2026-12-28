@@ -92,7 +92,7 @@ export class Controls {
   // ---- modes and trips
   setMode(m) {
     if (m === this.mode) return; this.follow.stop(); this.interrupt(); this.mode = m; const p = this.cam.position;
-    if (m === 'walk') { this.foot = this.sf.groundAt(p.x, p.z); this.footV = 0; this.drop = { from: Math.max(0, p.y - this.foot - EYE), t: 0, T: clamp(0.35 + 0.16 * Math.sqrt(Math.max(0, p.y - this.foot - EYE)), 0.35, 2.4) }; this.zooming.drop(); this.fov = Math.max(this.fov, 50); } else this.drop = null;
+    if (m === 'walk') { this.foot = this.sf.groundAt(p.x, p.z, this.sf.dress?.landmarks?.works?.nearDeck?.(p.x, p.z) ? p.y : 1e9); this.footV = 0; this.drop = { from: Math.max(0, p.y - this.foot - EYE), t: 0, T: clamp(0.35 + 0.16 * Math.sqrt(Math.max(0, p.y - this.foot - EYE)), 0.35, 2.4) }; this.zooming.drop(); this.fov = Math.max(this.fov, 50); } else this.drop = null;
     this.sf.onMode?.(m);
   }
   // Glide to a viewpoint: over the roofs on long trips, turning on the way, arriving at rest. then: called on arrival.
@@ -103,7 +103,7 @@ export class Controls {
   // Something else moves the camera from now on.
   free() { if (this.mode === 'walk') { this.mode = 'fly'; this.drop = null; this.sf.onMode?.('fly'); } this.trip = null; for (const v of [this.vel, this.lead, this.slide, this.spin, this.drift]) v.set(0, 0, 0); this.turn = 0; this.zooming.drop(); this.fov = 50; }
   interrupt() { if (!this.trip) return; const T = this.trip; this.trip = null; this.sync(); this.fov = T.fov; this.vel.copy(T.v || _a.set(0, 0, 0)); this.lead.copy(this.vel); }
-  sync() { _e.setFromQuaternion(this.cam.quaternion, 'YXZ'); this.yaw = this.tyaw = _e.y; this.pitch = this.tpitch = _e.x; this.roll = _e.z; /* stopped in the middle of a turn */ this.vel.set(0, 0, 0); this.lead.set(0, 0, 0); this.zooming.drop(); this.slide.set(0, 0, 0); this.spin.set(0, 0); this.drift.set(0, 0, 0); this.turn = 0; this.fov = this.cam.fov; const p = this.cam.position; this.foot = this.sf.groundAt(p.x, p.z); this.footV = 0; this.height = Math.max(0.5, p.y - this.foot); }
+  sync() { _e.setFromQuaternion(this.cam.quaternion, 'YXZ'); this.yaw = this.tyaw = _e.y; this.pitch = this.tpitch = _e.x; this.roll = _e.z; /* stopped in the middle of a turn */ this.vel.set(0, 0, 0); this.lead.set(0, 0, 0); this.zooming.drop(); this.slide.set(0, 0, 0); this.spin.set(0, 0); this.drift.set(0, 0, 0); this.turn = 0; this.fov = this.cam.fov; const p = this.cam.position; this.foot = this.sf.groundAt(p.x, p.z, this.sf.dress?.landmarks?.works?.nearDeck?.(p.x, p.z) ? p.y : 1e9); this.footV = 0; this.height = Math.max(0.5, p.y - this.foot); }
 
   // Metres per second. In the air: a slow drift at street level, growing in step with height.
   pace(fast) { return this.mode === 'walk' && !(this.drop?.from > 4) ? (fast ? RUN : WALK) : Math.min(1200, (2.6 + 0.55 * Math.max(0, this.height - 2)) * (fast ? 3 : 1)); }
@@ -128,12 +128,13 @@ export class Controls {
     const Z = this.zooming, own = this.vel.lengthSq() > 1e-5 || h || this.drift.lengthSq() > 1e-4; if (own || this.spin.lengthSq() > 1e-6 || Math.abs(this.turn) > 1e-3) Z.off = true; { const tip = Z.update(dt, _z); p.add(_z); if (tip) { this.tpitch = clamp(this.tpitch + tip, -MAX_PITCH, MAX_PITCH); this.pitch = clamp(this.pitch + tip, -MAX_PITCH, MAX_PITCH); c.quaternion.setFromEuler(_e.set(this.pitch, this.yaw, this.roll, 'YXZ')); } }
 
     // Walls push you along them. On foot, ledges too high to step onto do the same.
-    if (walk) { const g = this.sf.groundAt(p.x, p.z), mx = p.x - from.x, mz = p.z - from.z, L = Math.hypot(mx, mz); if (L > 1e-5) { const ax = p.x + mx / L * 0.3, az = p.z + mz / L * 0.3, h = this.sf.groundAt(ax, az); if (h - this.foot > 0.55) { const gx = this.sf.groundAt(ax + 0.25, az) - this.sf.groundAt(ax - 0.25, az), gz = this.sf.groundAt(ax, az + 0.25) - this.sf.groundAt(ax, az - 0.25), l = Math.hypot(gx, gz) || 1, up = (mx * gx + mz * gz) / l; if (up > 0) { p.x -= gx / l * up; p.z -= gz / l * up; if (this.sf.groundAt(p.x, p.z) - this.foot > 0.55) { p.x = from.x; p.z = from.z; } } } } void g; }
+    const floorFrom = walk && this.sf.dress?.landmarks?.works?.nearDeck?.(p.x, p.z) ? p.y : 1e9;
+    if (walk) { const mx = p.x - from.x, mz = p.z - from.z, L = Math.hypot(mx, mz); if (L > 1e-5) { const ax = p.x + mx / L * 0.3, az = p.z + mz / L * 0.3, h = this.sf.groundAt(ax, az, floorFrom); if (h - this.foot > 0.55) { const gx = this.sf.groundAt(ax + 0.25, az, floorFrom) - this.sf.groundAt(ax - 0.25, az, floorFrom), gz = this.sf.groundAt(ax, az + 0.25, floorFrom) - this.sf.groundAt(ax, az - 0.25, floorFrom), l = Math.hypot(gx, gz) || 1, up = (mx * gx + mz * gz) / l; if (up > 0) { p.x -= gx / l * up; p.z -= gz / l * up; if (this.sf.groundAt(p.x, p.z, floorFrom) - this.foot > 0.55) { p.x = from.x; p.z = from.z; } } } } }
     const hit = (walk || own) && this.sf.solids?.push(p, walk ? 0.38 : 0.6, dt); if (hit) // the wheel's path keeps clear of walls by itself
       { const into = this.vel.x * hit[0] + this.vel.z * hit[1]; if (into < 0) { this.vel.x -= into * hit[0]; this.vel.z -= into * hit[1]; } }
 
     if (walk) this.sf.ponds?.waters.push(p, 0.45, dt);
-    const g = this.sf.groundAt(p.x, p.z, walk ? 1e9 : p.y); this.height *= Math.exp((Math.log(Math.max(0.5, p.y - g)) - Math.log(this.height)) * ease(dt, 0.22));
+    const g = this.sf.groundAt(p.x, p.z, walk ? floorFrom : p.y); this.height *= Math.exp((Math.log(Math.max(0.5, p.y - g)) - Math.log(this.height)) * ease(dt, 0.22));
     if (walk) { spring(this, 'foot', g, dt, 17); let lift = 0; if (this.drop) { const D = this.drop; D.t += dt; lift = D.from * (1 - soft(Math.min(1, D.t / D.T))); if (D.t >= D.T) this.drop = null; } p.y = this.foot + EYE + lift; }
     else { const low = Math.max(g, 0.95) + 1.1; if (p.y < low) { p.y += (low - p.y) * ease(dt, 0.05); if (this.vel.y < 0) this.vel.y *= Math.exp(-dt / 0.05); } }
     const now = performance.now(); if (now - this.reach.t > 160 && !walk && !h) { this.reach.t = now; this.look(...this.spot()); }

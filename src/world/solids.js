@@ -10,10 +10,11 @@ export class Solids {
   // Houses that are gone because something made by hand stands in their place, by a point inside each ([x, z]), and the walls of that: { p: [[x, z], …], top }.
   change(out, walls) {
     this.out = this.out.concat(out);
-    for (const { p, top, town } of walls) {
+    for (const { p, top, town, base } of walls) {
       const b = [1e9, 1e9, -1e9, -1e9];
       for (const q of p) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); }
       const wall = { p, b, top };
+      if (base != null) wall.base = base;
       if (town !== undefined) wall.town = town; // the retained wing of a building can still be selected
       this.walls.push(wall);
     }
@@ -25,7 +26,7 @@ export class Solids {
   // p: { x, y, z } moved in place, r: clearance. Deep inside a building the way out is gradual. Returns the wall normal when touching.
   push(p, r, dt = 1 / 60) {
     let hit = null; for (let n = 0; n < 3; n++) { let moved = false; for (const o of this.near(p.x, p.z)) {
-      if (p.y > o.top + 0.7 || p.x < o.b[0] - r || p.x > o.b[2] + r || p.z < o.b[1] - r || p.z > o.b[3] + r) continue; const inn = inPoly(o.p, p.x, p.z); let bd = 1e9, bx = 0, bz = 0;
+      if (p.y > o.top + 0.7 || (o.base != null && p.y < o.base) || p.x < o.b[0] - r || p.x > o.b[2] + r || p.z < o.b[1] - r || p.z > o.b[3] + r) continue; const inn = inPoly(o.p, p.x, p.z); let bd = 1e9, bx = 0, bz = 0;
       for (let i = 0; i < o.p.length; i++) { const a = o.p[i], b = o.p[(i + 1) % o.p.length], dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.z - a[1]) * dz) / l)), x = a[0] + dx * t, z = a[1] + dz * t, d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; bx = x; bz = z; } }
       if (!inn && bd >= r) continue; if (inn && o.top + 0.7 - p.y < bd) { p.y = Math.min(o.top + 0.7, p.y + 14 * dt); moved = false; continue; }
       let nx = p.x - bx, nz = p.z - bz; const l = Math.hypot(nx, nz) || 1e-6, k = inn ? -1 : 1; nx = nx / l * k; nz = nz / l * k; const need = inn ? bd + r : r - bd, go = inn && bd > 0.8 ? Math.min(need, 14 * dt) : need; p.x += nx * go; p.z += nz * go; hit = [nx, nz]; moved = go > 1e-4;

@@ -70,6 +70,11 @@ export class Selection {
   }
   // Is there a way in: through the door somebody clicked on, or into a house that has rooms (world/interiors)? -> what the button does, or null
   way(it) {
+    if (it.visit) {
+      const exit = this.sf.exit, { visit } = it;
+      if (!exit) return null;
+      return exit.visit() === visit ? this.leave : () => exit.enter(visit);
+    }
     if (it.enter || it.shut) return it.enter ?? null; const w = this.sf.inside?.walker, r = it.record; if (!w || !r) return null; const i = this.numberOf(r), [x, , z] = it.top; if (i < 0) return null; if (this.sf.exit?.h?.i === i) return this.leave; /* the house one is in */ const ways = [{ home: 0 }, { work: [x, z] }]; if (!r.un && !/RES/.test(r.use ?? '')) ways.reverse();
     return async () => { const n = w.calls ?? 0; for (const [k, u] of ways.entries()) { if (await w.home(i, u)) return; if (w.calls !== n + k + 1) return; /* somebody clicked elsewhere meanwhile */ } if (!this.item) this.mark({ ...it, text: 'No way in from the street', shut: true }); };
   }
@@ -89,7 +94,7 @@ export class Selection {
   // Once cars and people stand where this picture shows them: the outline and the label go exactly there.
   place(it) {
     if (it.follow) { if (it.follow(it) === false) { this.mark(null); return; } this.shape(it); }
-    const v = _v.set(...it.top).project(this.e.camera), [w, h] = this.size, ahead = v.z > -1 && v.z < 1 && Math.abs(v.x) < 1.6 && Math.abs(v.y) < 2.5; this.card.classList.toggle('on', ahead); if (!ahead) return;
+    const v = _v.set(...(it.pin ?? it.top)).project(this.e.camera), [w, h] = this.size, ahead = v.z > -1 && v.z < 1 && Math.abs(v.x) < 1.6 && Math.abs(v.y) < 2.5; this.card.classList.toggle('on', ahead); if (!ahead) return;
     const x = THREE.MathUtils.clamp((v.x + 1) / 2 * innerWidth - w / 2, 12, innerWidth - w - 12), y = THREE.MathUtils.clamp((1 - v.y) / 2 * innerHeight - h - 14, 12, innerHeight - h - 12); this.card.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
   }
   draw(target) {
