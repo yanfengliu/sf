@@ -1,4 +1,5 @@
 import { eastAxes } from '../../src/world/assets/landmarks/bridge-axis.js';
+import { sections } from './sections.js';
 import { upper, under } from './spans.js';
 
 // The five through lanes beyond the island exits. The bridge is drawn
@@ -19,5 +20,5 @@ function centre(p, rows) {
 
 export function eastSpan() {
   const { sw, se } = eastAxes();
-  return { east: centre(under, se), west: centre([upper.at(-1)], sw).reverse() };
+  return { east: centre(under, se), west: centre([upper.at(-1)], sw).reverse(), sections: sections(sw, se) };
 }
