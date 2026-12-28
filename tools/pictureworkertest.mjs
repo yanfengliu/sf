@@ -1,0 +1,153 @@
+// node tools/pictureworkertest.mjs
+import assert from 'node:assert/strict';
+import { Pictures } from '../src/world/assets/folk/pictures.js';
+import { FolkDraw } from '../src/world/assets/folk/draw.js';
+import { Photos } from '../src/world/photos.js';
+import { naip } from '../src/world/city.js';
+
+const own = new Set(), timers = new Map(), tick = () => new Promise(ok => setImmediate(ok));
+const alarm = ms => { for (const [id, t] of timers) if (t.ms === ms) { timers.delete(id); t.f(); } };
+let failure, loads;
+class Helper extends EventTarget {
+  constructor(url) {
+    super();
+    this.kind = url.pathname.split('/').pop(); this.responses = [];
+    if (failure === 'construction' && this.kind.includes('.card.')) throw new Error('missing module');
+    own.add(this);
+    if (this.kind.includes('.card.')) queueMicrotask(() => {
+      if (failure === 'silent') return;
+      if (failure === 'startup') this.onerror({ message: failure });
+      else this.onmessage({ data: { ready: failure !== 'unsupported' } });
+    });
+  }
+  terminate() { assert.ok(own.delete(this), 'worker released once'); }
+  postMessage(q, transfer) {
+    assert.ok(own.has(this));
+    const reply = data => queueMicrotask(() => this.onmessage?.({ data }));
+    if (this.kind === 'load.worker.js') {
+      loads++; reply({ id: q.id, out: { width: 256 } }); return;
+    }
+    if (this.kind === 'pictures.worker.js') {
+      const { bytes, job } = structuredClone(q, { transfer });
+      if (failure === 'cpu') queueMicrotask(() => this.onerror({ message: 'decode error' }));
+      else reply({ job, levels: [bytes] });
+      return;
+    }
+    if (failure === 'send') throw new Error('send failed');
+    if (this.kind === 'photos.card.js') {
+      if (q.bitmap) { q.bitmap.width = 0; this.map = (this.map ?? 0) + 1; } // transferred
+      if (failure === 'stalled') return;
+      if (failure === 'next' && q.next) throw new Error('failed tile');
+      if (failure === 'crash') queueMicrotask(() => this.onerror({ message: failure }));
+      else if (failure === 'reply' || failure === 'partial' && this.map === 2) reply({ error: 'bad tile' });
+      else reply({ last: !!q.next, parts: [] });
+      return;
+    }
+    this.responses.push(structuredClone(q, { transfer }));
+    if (failure === 'hold' || failure === 'stalled') return;
+    if (failure === 'crash') {
+      if (this.responses.length === 2) queueMicrotask(() => this.dispatchEvent(new Event('messageerror')));
+    } else reply({ job: q.job, ...(failure === 'reply' ? { error: 'bad layer' } : { levels: [this.responses.at(-1).list[0]] }) });
+  }
+}
+
+const slots = name => [...own].filter(w => w.kind === name);
+async function people(mode) {
+  failure = mode;
+  const p = new Pictures({ r: { getContext: () => ({ getExtension() {} }) } }), target = { info: { kind: 'rgb', block: true } };
+  p.rush = true;
+  const list = Array.from({ length: 25 }, (_, i) => Uint8Array.of(i));
+  const work = p.fill(target, 12, list);
+  await tick();
+  if (mode === 'silent' || mode === 'stalled') { assert.equal(p.jobs.size, 2); alarm(30000); await tick(); }
+  const rows = p.up.splice(0);
+  assert.equal(rows.length, 25);
+  for (const r of rows) { assert.equal(r.levels[0][0], r.z - 12); r.ok(); }
+  await work;
+  assert.equal(p.jobs.size, 0);
+  assert.equal(p.queue.length, 0);
+  alarm(5000);
+  assert.equal(slots('pictures.card.js').length, 0);
+  failure = 'none'; p.rush = true;
+  const retry = p.put(target, 0, list[0]);
+  await tick();
+  assert.equal(slots('pictures.card.js').length, 1);
+  p.up.shift().ok(); await retry;
+  failure = 'hold';
+  const active = p.put(target, 0, list[0]);
+  await tick(); alarm(5000);
+  const next = slots('pictures.card.js')[0], sent = next.responses.at(-1);
+  assert.equal(p.jobs.size, 1);
+  next.onmessage({ data: { job: sent.job, levels: sent.list } });
+  p.up.shift().ok(); await active;
+  assert.equal(p.jobs.size, 0);
+  alarm(5000);
+  assert.equal(slots('pictures.card.js').length, 0);
+  failure = 'cpu'; p.rush = false;
+  await assert.rejects(p.put(target, 0, list[0]), /decode error/);
+  assert.equal(p.jobs.size, 0);
+  assert.ok(p.pool.every(w => own.has(w) && !w.busy));
+  failure = 'none';
+  const recovered = p.put(target, 0, list[1]);
+  await tick(); p.up.shift().ok(); await recovered;
+  for (const w of p.pool) w.terminate();
+}
+
+async function frame(populated) {
+  const calls = [], gl = { getExtension() {}, pixelStorei() {}, compressedTexSubImage3D() { calls.push('upload'); } };
+  const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
+  const done = pic.hand({ info: { size: 4, block: true } }, 0, 1, job => pic.got({ job, size: 4, levels: [new Uint8Array(16)] }));
+  const draw = { L: { pic }, engine: {}, list: populated ? [{}] : [], deform() { calls.push('draw'); } };
+  FolkDraw.prototype.flush.call(draw);
+  assert.deepEqual(calls, populated ? ['upload', 'draw'] : ['upload']);
+  assert.equal(pic.busy, 0); await done;
+}
+
+async function maps(mode) {
+  failure = mode; loads = 0;
+  let plain = 0, disposed = 0, done = false;
+  const entries = Object.keys(naip).filter(k => k.startsWith('t'));
+  for (const k of entries) naip[k].value = { dispose() { disposed++; } };
+  const released = [], room = Object.fromEntries(entries.map(k => [k.slice(1).toLowerCase(), k]));
+  const photos = Object.assign(Object.create(Photos.prototype), {
+    queue: [], F: 1, room, gl: { deleteTexture(t) { assert.ok(!released.includes(t)); released.push(t); } }, r: { state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } },
+    plain(b) { assert.equal(b.width, 256); plain++; return {}; },
+  });
+  const wait = photos.all().then(() => { done = true; });
+  for (let n = 0; !done && n < 20; n++) {
+    await tick();
+    if (photos.queue.length) assert.ok(![...timers.values()].some(q => q.ms === 30000));
+    if (mode === 'silent' || mode === 'stalled') alarm(30000);
+    photos.flush(8);
+  }
+  assert.ok(done, mode); await wait;
+  assert.equal(loads, entries.length + +['next', 'crash', 'reply', 'partial', 'stalled'].includes(mode));
+  assert.equal(plain, mode === 'none' ? 0 : entries.length - +(mode === 'partial'));
+  assert.equal(released.length, plain);
+  assert.equal(Object.keys(room).length, entries.length - plain);
+  if (mode === 'partial') {
+    assert.equal(room.hero, naip.tHero.value.sourceTexture);
+    assert.ok(!released.includes(room.hero));
+  }
+  assert.equal(disposed, entries.length);
+  assert.equal(photos.queue.length, 0);
+  assert.equal(slots('photos.card.js').length, 0);
+  alarm(8000);
+}
+
+const saved = { Worker: globalThis.Worker, setTimeout, clearTimeout };
+try {
+  globalThis.Worker = Helper;
+  globalThis.setTimeout = (f, ms) => { const id = {}; timers.set(id, { f, ms }); return id; };
+  globalThis.clearTimeout = id => timers.delete(id);
+  for (const mode of ['construction', 'unsupported', 'startup', 'silent', 'stalled', 'crash', 'send', 'reply']) {
+    await people(mode); await maps(mode);
+  }
+  await maps('next'); await maps('partial'); await maps('none');
+  await frame(false); await frame(true);
+  assert.equal(own.size, 0); assert.equal(timers.size, 0);
+} finally {
+  Object.assign(globalThis, saved);
+  for (const w of own) w.terminate();
+}
+console.log('Picture workers release failed jobs, recover their source images and accept retries.');
