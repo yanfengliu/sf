@@ -46,7 +46,12 @@ export function made(files, warn = () => {}, water = null) {
   for (const { region, value } of [STREETS, ...(water ? [water] : []), ...files]) {
     const say = (what, i, name) => `${region}/ground.js, ${what} ${i}${name ? ` (${name})` : ''}`, each = (k, f) => { const l = value?.[k]; if (l === undefined) return; if (!Array.isArray(l)) return warn(`${region}/ground.js`, `${k} must be a list`); l.forEach((o, i) => { const at = say(k, i, o?.name), r = o && f(o, at); if (r) all[k].push(r); }); };
     each('areas', (o, at) => { let r = o.ring; if (!Array.isArray(r) || r.length < 3 || !r.every(place)) return warn(at, 'needs a ring of three or more places [x, z]'); if (Math.hypot(r[0][0] - r.at(-1)[0], r[0][1] - r.at(-1)[1]) < 0.02) r = r.slice(0, -1); const y = o.y === undefined ? null : skin(o.y); if (o.y !== undefined && !y) return warn(at, 'y must be a height, or three or more [x, z, height] that do not lie in one line'); if (y === null && !num(o.up) && !o.pave) return warn(at, 'says nothing: give y, up or pave'); let melt = null; if (o.melt) { const L = o.melt.line; if (!y || !Array.isArray(L) || L.length < 2 || !L.every(place) || !(o.melt.wide > 0)) warn(at, 'melt needs a y, a line of two or more places and wide'); else melt = { line: L, wide: o.melt.wide }; } return { name: o.name ?? '', melt, only: { walk: 1, lot: 2, raised: 3 }[o.only] ?? 0, ...(o.clip ? { clip: true, holes: o.holes } : {}), ring: r.map(p => [p[0], p[1]]), y, up: num(o.up) ? o.up : 0, pave: pave(o.pave, at), edge: o.hang > 0 ? { ...(pave(o.edge ?? 'wood', at) ?? {}), hang: o.hang } : pave(o.edge, at), box: frame(r) }; });
-    each('walls', (o, at) => { if (!Array.isArray(o.line) || o.line.length < 2 || !o.line.every(place)) return warn(at, 'needs a line of two or more places [x, z]'); if (!num(o.top) && !num(o.top?.over) && !(Array.isArray(o.top) && o.top.length === o.line.length && o.top.every(num))) return warn(at, 'top must be a height, one height for every place, or { over: metres }'); const cap = o.cap ? { high: o.cap.high ?? 0.08, out: o.cap.out ?? 0.03, pave: pave(o.cap.pave ?? o.pave ?? 'concrete', at) } : null; return { line: o.line.map(p => [p[0], p[1]]), top: o.top, thick: o.thick ?? 0.25, pave: pave(o.pave ?? 'concrete', at), cap, box: frame(o.line, 1) }; });
+    each('walls', (o, at) => { if (!Array.isArray(o.line) || o.line.length < 2 || !o.line.every(place)) return warn(at, 'needs a line of two or more places [x, z]'); if (!num(o.top) && !num(o.top?.over) && !(Array.isArray(o.top) && o.top.length === o.line.length && o.top.every(num))) return warn(at, 'top must be a height, one height for every place, or { over: metres }');
+      const cap = o.cap ? { high: o.cap.high ?? 0.08, out: o.cap.out ?? 0.03, pave: pave(o.cap.pave ?? o.pave ?? 'concrete', at) } : null;
+      if (o.rail && (!num(o.rail.high) || o.rail.high < .25 || o.rail.high > 2.5))
+        return warn(at, 'rail.high must be between 0.25 and 2.5 metres');
+      const rail = o.rail ? { high: o.rail.high, paint: pave({ stone: 'slate', colour: o.rail.colour ?? '#343f41', size: 0, vary: 0, gloss: .18 }, at) } : null;
+      return { line: o.line.map(p => [p[0], p[1]]), top: o.top, thick: o.thick ?? 0.25, pave: pave(o.pave ?? 'concrete', at), cap, rail, box: frame(o.line, 1) }; });
     each('steps', (o, at) => { if (!Array.isArray(o.line) || o.line.length !== 2 || !o.line.every(place)) return warn(at, 'needs line: [foot, head], each a place [x, z]'); if (Math.hypot(o.line[1][0] - o.line[0][0], o.line[1][1] - o.line[0][1]) < 0.2) return warn(at, 'foot and head are the same place'); const stone = STEP[o.stone ?? 'concrete']; if (stone === undefined) warn(at, `steps are made of ${Object.keys(STEP).join(', ')}`); const c = o.colour ? pave({ stone: 'concrete', colour: o.colour, size: 0 }, at) : null; return { line: o.line.map(p => [p[0], p[1]]), wide: o.wide ?? 2, foot: num(o.foot) ? o.foot : null, head: num(o.head) ? o.head : null, n: num(o.n) ? Math.max(1, Math.round(o.n)) : 0, stone: stone ?? 0, tint: c ? c.id + 1 : 0, cheeks: !!o.cheeks, box: frame(o.line, (o.wide ?? 2) / 2 + 1) }; });
     each('drop', (o, at) => { if (!Array.isArray(o.ring) || o.ring.length < 3 || !o.ring.every(place)) return warn(at, 'needs a ring of three or more places [x, z]'); const what = [o.what ?? DROPS].flat(); for (const w of what) if (!DROPS.includes(w)) warn(at, `cannot drop "${w}": ${DROPS.join(', ')}`); return { ring: o.ring, what, box: frame(o.ring) }; });
   }
@@ -94,9 +99,42 @@ export function build(hand, { O, lay, inside, axis, say }) {
     for (const q of S) { q.g = [-1, 1].map(e => { const d = half + 0.12; return lay.at(q.x + q.nx * e * d, q.z + q.nz * e * d); }); const g = q.g.filter(v => v !== null); q.ok = g.length > 0 && inside(q.x, q.z, -0.01); if (!q.ok) continue; const hi = Math.max(...g), lo = Math.min(...g); q.g = q.g.map(v => v ?? lo); if (!num(q.top)) q.top = hi + q.top.over; }
     const face = (a, b, e, out, y0, y1, p, foot) => { const [i, j] = byte(p), dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l * e, nz = dx / l * e, V = (q, y, f) => O.v(q.x + q.nx * e * out, y, q.z + q.nz * e * out, nx, 0, nz, 0, q.s, y, Math.max(0, y - f), 9, M.PAVE, 0, i, j), A = V(a, y0(a), foot(a)), B = V(b, y0(b), foot(b)), C = V(b, y1(b), foot(b)), D = V(a, y1(a), foot(a)); O.face(A, B, C, nx, 0, nz); O.face(A, C, D, nx, 0, nz); };
     const flat = (a, b, out, y, p, ny = 1) => { const [i, j] = byte(p), ax = axisOf({ turn: Math.atan2(b.x - a.x, -(b.z - a.z)) * 180 / Math.PI }, 0), V = (q, e) => O.v(q.x + q.nx * e * out, y(q), q.z + q.nz * e * out, 0, ny, 0, ax, e * out, q.s, dirt, 0, M.PAVE, 0, i, j), A = V(a, -1), B = V(b, -1), C = V(b, 1), D = V(a, 1); O.face(A, B, C, 0, ny, 0); O.face(A, C, D, 0, ny, 0); };
-    const end = (q, sg, out, y0, y1, p, foot) => { const [i, j] = byte(p), dx = q.nz * sg, dz = -q.nx * sg, V = (e, y) => O.v(q.x + q.nx * e * out + dx * (out - half), y, q.z + q.nz * e * out + dz * (out - half), dx, 0, dz, 0, e * out, y, Math.max(0, y - foot(q)), 9, M.PAVE, 0, i, j), A = V(-1, y0(q)), B = V(1, y0(q)), C = V(1, y1(q)), D = V(-1, y1(q)); O.face(A, B, C, dx, 0, dz); O.face(A, C, D, dx, 0, dz); };
+    const end = (q, sg, out, y0, y1, p, foot, shift = out - half) => { const [i, j] = byte(p), dx = q.nz * sg, dz = -q.nx * sg, V = (e, y) => O.v(q.x + q.nx * e * out + dx * shift, y, q.z + q.nz * e * out + dz * shift, dx, 0, dz, 0, e * out, y, Math.max(0, y - foot(q)), 9, M.PAVE, 0, i, j), A = V(-1, y0(q)), B = V(1, y0(q)), C = V(1, y1(q)), D = V(-1, y1(q)); O.face(A, B, C, dx, 0, dz); O.face(A, C, D, dx, 0, dz); };
     const cap = w.cap, body = q => q.top - (cap ? cap.high : 0), top = q => q.top, foot = e => q => q.g[e > 0 ? 1 : 0]; let any = false;
-    for (let i = 1; i < S.length; i++) { const a = S[i - 1], b = S[i]; if (!a.ok || !b.ok || !inside((a.x + b.x) / 2, (a.z + b.z) / 2)) continue; any = true; for (const e of [-1, 1]) { face(a, b, e, half, q => Math.min(foot(e)(q), q.top) - 0.25, body, w.pave, foot(e)); if (cap) { face(a, b, e, half + cap.out, body, top, cap.pave, () => -1e3); } } flat(a, b, half + (cap?.out ?? 0), top, cap?.pave ?? w.pave); if (cap && cap.out > 0.01) flat(a, b, half + cap.out, body, cap.pave, -1); }
+
+    // Sloping rails follow the mitres of the wall. Keep the uprights
+    // vertical. Their foot follows the slope across the width of a post.
+    function railing(a, b, first, last) {
+      const { high, paint } = w.rail, length = b.s - a.s;
+      if (length < .095 || !paint) return;
+      const foot = () => -1e3;
+      function beam(A, B, halfWidth, from, to, caps) {
+        const low = q => q.top + from, high = q => q.top + to;
+        for (const e of [-1, 1]) face(A, B, e, halfWidth, low, high, paint, foot);
+        if (!caps) {
+          flat(A, B, halfWidth, high, paint);
+          flat(A, B, halfWidth, low, paint, -1);
+        }
+        if (caps || first) end(A, -1, halfWidth, low, high, paint, foot, 0);
+        if (caps || last) end(B, 1, halfWidth, low, high, paint, foot, 0);
+      }
+      beam(a, b, .028, high - .05, high, false);
+      beam(a, b, .019, .06, .09, false);
+      const tx = (b.x - a.x) / length, tz = (b.z - a.z) / length;
+      const post = t => ({ x: a.x + tx * t, z: a.z + tz * t, nx: -tz, nz: tx,
+        s: a.s + t, top: a.top + (b.top - a.top) * t / length });
+      const count = Math.max(1, Math.ceil((length - .062) / .12));
+      for (let i = 0; i <= count; i++) {
+        if (i === count && !last) continue;
+        const support = i === 0 || i === count || i % 10 === 0;
+        const r = support ? .022 : .012;
+        const t = .031 + (length - .062) * i / count;
+        beam(post(t - r), post(t + r), r, support ? -.016 : .087, high - .046, true);
+      }
+    }
+    for (let i = 1; i < S.length; i++) { const a = S[i - 1], b = S[i]; if (!a.ok || !b.ok || !inside((a.x + b.x) / 2, (a.z + b.z) / 2)) continue; any = true; for (const e of [-1, 1]) { face(a, b, e, half, q => Math.min(foot(e)(q), q.top) - 0.25, body, w.pave, foot(e)); if (cap) { face(a, b, e, half + cap.out, body, top, cap.pave, () => -1e3); } } flat(a, b, half + (cap?.out ?? 0), top, cap?.pave ?? w.pave); if (cap && cap.out > 0.01) flat(a, b, half + cap.out, body, cap.pave, -1);
+      if (w.rail) railing(a, b, !loop && i === 1, !loop && i === S.length - 1);
+    }
     if (!loop) for (const [q, sg] of [[S[0], 1], [S.at(-1), -1]]) if (q.ok) { end(q, sg, half, r => Math.min(...r.g) - 0.25, body, w.pave, r => Math.min(...r.g)); if (cap) end(q, sg, half + cap.out, body, top, cap.pave, () => -1e3); } if (any) walls++;
   }
   for (const f of hand.steps) {
