@@ -105,7 +105,41 @@ export class Works {
       return wall;
     }).filter(Boolean));
   }
-  // For a click: the landmark a point belongs to.
-  // The small allowance beyond an outline must not reach onto the walls of a retained building.
-  find(plan, ring) { const inside = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; }, m = 1.5; return p => { for (const w of this.list) { if (Math.hypot(p.x - w.at[0], p.z - w.at[1]) > w.r + m || p.y < w.ground - 3 || p.y > w.ground + w.top + 3) continue; const R = w.ring ?? plan(w); if (R && !inside(R, p.x, p.z) && (w.openGround || !inside(R, p.x + (w.at[0] - p.x) * 0.06, p.z + (w.at[1] - p.z) * 0.06))) continue; return { title: w.name, text: w.text ?? '', ...(w.visit ? { visit: w.visit, pin: [p.x, p.y, p.z] } : {}), top: [w.at[0], w.ground + w.top + 3, w.at[1]], y0: w.ground - 1, y1: w.ground + w.top + 2, near: 0.45, ...(R ? { ring: ring(R) } : { round: [w.at[0], w.at[1], w.r] }) }; } return null; }; }
+  // Sometimes a single model draws entrances many blocks apart. Each
+  // has its own limits, so a click between them still finds the street.
+  find(plan, ring) {
+    const inside = (r, x, z) => {
+      let c = false;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c;
+      }
+      return c;
+    };
+    return p => {
+      for (const w of this.list) {
+        if (Math.hypot(p.x - w.at[0], p.z - w.at[1]) > w.r + 1.5) continue;
+        const high = w.ground + w.top;
+        let R, y0 = w.ground - 1, y1 = high + 2;
+        if (w.picks) {
+          const part = w.picks.find(q => p.y >= (q.base ?? w.ground - 3) && p.y <= (q.top ?? high + 3) && inside(q.ring, p.x, p.z));
+          if (!part) continue;
+          R = part.ring;
+          y0 = part.base ?? y0;
+          y1 = part.top ?? y1;
+        } else {
+          if (p.y < w.ground - 3 || p.y > high + 3) continue;
+          R = w.ring ?? plan(w);
+          // Leave the walls of a retained building to its own card.
+          if (R && !inside(R, p.x, p.z) && (w.openGround || !inside(R, p.x + (w.at[0] - p.x) * 0.06, p.z + (w.at[1] - p.z) * 0.06))) continue;
+        }
+        return {
+          title: w.name, text: w.text ?? '', top: [w.at[0], high + 3, w.at[1]], y0, y1, near: 0.45,
+          ...(w.visit ? { visit: w.visit } : {}),
+          ...(w.visit || w.picks ? { pin: [p.x, p.y, p.z] } : {}),
+          ...(R ? { ring: ring(R) } : { round: [w.at[0], w.at[1], w.r] }),
+        };
+      }
+      return null;
+    };
+  }
 }
