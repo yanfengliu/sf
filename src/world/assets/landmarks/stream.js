@@ -19,8 +19,18 @@ export class Works {
   }
   // How large everything is for an eye at p. k: pixels a metre covers at one metre.
   size(p, k) { for (const w of this.list) { const flat = Math.hypot(p.x - w.at[0], p.z - w.at[1]); let side = flat - w.r; if (w.along) { side = 1e9; for (const q of w.along) side = Math.min(side, Math.hypot(p.x - q[0], p.z - q[1]) - w.wide); } const d = Math.max(1, Math.hypot(Math.max(0, side), Math.max(0, p.y - w.ground - w.top, w.ground - p.y))); w.q = k / d; w.px = 2 * w.R * k / Math.max(w.R, Math.hypot(flat, p.y - w.c[1])); } }
-  // What the first picture shows is asked for at once. view: { at, look, fov }.
-  begin({ at, look, fov = 50 }) { this.size({ x: at[0], y: 60, z: at[1] }, 540 / Math.tan(fov * Math.PI / 360)); const a = Math.atan2(look[0] - at[0], look[2] - at[1]), wide = fov * Math.PI / 180 + 0.25; this.first = this.list.filter(w => { const dx = w.at[0] - at[0], dz = w.at[1] - at[1], b = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - a), Math.cos(Math.atan2(dx, dz) - a))); return w.px > 5 && b < wide + Math.atan2(w.r, Math.hypot(dx, dz)); }).sort((a, b) => b.px - a.px); for (const w of this.first) this.ask(w, 'far'); }
+  // What the first picture shows is asked for at once. wide, when supplied, is the tangent of half the horizontal field.
+  begin({ at, look, fov = 50, wide }) {
+    this.size({ x: at[0], y: 60, z: at[1] }, 540 / Math.tan(fov * Math.PI / 360));
+    // On Hyde Street, allow six degrees beyond each side for the tilt downhill. Pier 39 is outside a usual screen, inside a very wide one.
+    const a = Math.atan2(look[0] - at[0], look[2] - at[1]), half = wide == null ? fov * Math.PI / 180 + 0.25 : Math.atan(wide) + 0.10;
+    this.first = this.list.filter(w => {
+      const dx = w.at[0] - at[0], dz = w.at[1] - at[1], d = Math.hypot(dx, dz), angle = Math.atan2(dx, dz) - a;
+      const edge = wide == null ? Math.atan2(w.r, d) : d <= w.r ? Math.PI : Math.asin(w.r / d);
+      return w.px > 5 && Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) < half + edge;
+    }).sort((a, b) => b.px - a.px);
+    for (const w of this.first) this.ask(w, 'far');
+  }
   ask(w, k) { w[k] = { state: 'asked' }; this.busy++; return this.get({ region: w.region, id: w.id, near: k === 'near' }).then(d => { this.busy--; this.land(w, k, d); }, err => { this.busy--; w[k] = { state: 'bad' }; this.bad.set(`${w.region}/${w.id} ${k}`, err); console.error(`[landmarks] ${w.region}/${w.id}, ${k} version:`, err.message); }); }
   land(w, k, d) {
     if (!w.tile && !w.flat) { w.tile = this.ctx.sun.reserve(new THREE.Sphere(new THREE.Vector3(...w.c), w.R), 1, true); } const S = d.styles.map(styleId), T = new Uint8Array(32).fill(w.tile); structure(); // the new styles go to the graphics card
