@@ -10,12 +10,19 @@ Kept by the lead, looked over at least every two hours. A new lead starts from [
 - The matching files include 317,285 parking places, 154,809 street objects, 105,658 walking links and 178,394 doors. Tuesday has 1,574,775 trips and Saturday 1,470,282. The J3 corrections kept the costs and order of 35,769 directed road links and 100,277 turns. The name checks on both days found no matches. Keep the dates, roads, furniture, occupants and place numbers together.
 - B2 has new paving and solid risers. The two days include riders on 24 moving escalators. Yerba Buena Gardens has eleven new flights. At Francisco Park and Ghirardelli Square 105,559 samples passed the clearance test. A replay of 52,669 walks found no rail contact or legs below ground in the sample. Visitors cleared the new monument bases at UN Plaza. Stockton Street has a plaza above the street, with two flights and a fountain. The hotel still has 106 rooms and 364 zones.
 - Chinatown, Geary and Ellis have fitted entrances with landings, stairs and exits. The garden paths in Union Square now meet the Geary walk. A K4 replay covered 1,065,113 walks, 43,042 around the square. The closest rail was 31 cm away and the largest step was 25 cm. Check these sites at night and fit trains to the two public station interiors.
-- Yerba Buena Island passed 6,190 road sections, 71,826 deck samples, 14,523 tunnel checks and 19,404 samples along lanes and turns. All 610 parked cars passed beside the new lamps and plants. Moving 313 cars kept the matching 654 stays. Drivers now continue through the tunnel and over the east span. In eight five-minute samples there were 34 hard stops and no detected overlaps.
+- Yerba Buena Island passed 6,190 road sections, 71,826 deck samples, 14,523 tunnel checks and 19,404 samples along lanes and turns. The first check on the 610 parked cars missed traffic clearance at seven places. The stricter screen is below. Moving 313 cars kept the matching 654 stays. Drivers now continue through the tunnel and over the east span. In eight five-minute samples there were 34 hard stops and no detected overlaps.
 - The owner authorized the Codex team to use its allowance now and publish locally after checks. The former team remains idle and its timer is off.
+
+**Checked on main by 09:04 Pacific. Awaiting local publication.**
+
+- C3.4 on Treasure Island replaces the excavation next to Johnson Street. Both ground sheets, the 148-home block, garage, three entrances, three moved cars, street furniture and planting fit together. The seam check found a largest jump of 2.1 cm. The 148 visits cover 929 rooms. A fresh yard build and the installed version both passed 37,961 checks, including the passage where the old boundary used to return as a wall. After a second housing build all fourteen sections, the addresses and the shops matched byte for byte. See [island notes](../../regions/islands/notes.md).
+- On Yerba Buena Island the lane test now uses the full width from the road model. The 610 places passed again after 14 moves. The earlier picture with cars in the middle of the causeway is obsolete. At Portsmouth Square and Washington Square, 571 players use 17 tables and 56 seats across the two days. All 57,018 checked positions of passersby clear the furniture.
+- The southern gates on F11 and J12 no longer cut across the new steps in trial. Porch lights are flush with the ceiling. The citywide comparison found 3,402 trim obstructions before the repair and none afterwards among the checked openings. The new southern flights and the five entrances above Harvest Street still need their joint test.
+- The lighting and bark loops take their original counts as uniforms. The lettering starts loading earlier. The first image matched in the comparisons. Run five fresh visits to the release. Test a right drag at the instant the page becomes ready, then a turn and a zoom as the street fills in.
 
 **All sessions.** Codex is the lead. The former team stays idle. Only the currently assigned Codex helper works each order. Report each checked piece directly to the lead for review, commit, release and push. The local channel for requests is `node tools/own.mjs ask <your-role> lead "request"`.
 
-The lead handles the two islands, the southern boundary, public rooms and publication. Three Codex helpers cover opening speed, the buildings and rooms at the south end of Treasure Island, and life at game tables and coastal viewpoints. A helper checks with the lead before writing a shared file or replacing shared data. Use `--files path ...` at the end of a commit command to keep another unfinished change of that role out. A partial commit leaves data for a separate release.
+The lead handles the two islands, the southern boundary, public rooms and publication. Three Codex helpers cover opening speed, steep entrances and rooms, and life at the coast and on busy streets. A helper checks with the lead before writing a shared file or replacing shared data. Use `--files path ...` at the end of a commit command to keep another unfinished change of that role out. A partial commit leaves data for a separate release.
 
 The four handover commits are on `origin/main`. Through the first publication the school walk at Bellevue, the planting and the fallback when lettering is missing were checked. Repeat the shrub scan after ground changes with `node tools/heavy.mjs bake --gb 4 --as lead -- node tools/bake/trees/bushcheck.mjs`.
 
@@ -29,7 +36,7 @@ The four handover commits are on `origin/main`. Through the first publication th
 
 **The expert's 25 points** are in `docs/work/second-pass.md`; nearly all are done. What is missed most now: famous buildings that still wear a front made by rule (`docs/work/landmarks.md`), public rooms and stations outside Market Street and the Mission.
 
-**Usage counts for all of us together.** Look at it (`get_usage`) before every larger piece. At 97 % everybody commits and stops; the last part is for the last tests, the publish and the report. One job after the other, few pictures, no second opinions from helpers, no new wishes for things that can wait.
+**Usage counts for all of us together.** Check the remaining allowance before every large piece. At 97% finish and commit the checked work. Reserve the rest for final tests, publication and the report. The owner asked for parallel work with separate writers. Coordinate memory and timing in the shared queue.
 
 **News everybody should know**
 
@@ -37,26 +44,26 @@ The four handover commits are on `origin/main`. Through the first publication th
 - `regions/caltrain`, `regions/falls` and `regions/tanks` are new, so the port of every region after them in the alphabet has moved by one or two: read it from what `tools/desk.mjs` prints.
 - A landmark that lies flat takes `flat: true`, a long winding one `along` and `wide` (`docs/work/landmarks.md`): there are only 192 sunlight maps for the whole city.
 - Houses were seated anew on the ground; whoever stores a house's height bakes once more.
-- The southern streets, raised paths, lane changes at Lotta’s Fountain and parked cars share a release with the new days. Keep their numbers together. On Treasure Island the 2023 ground still contains an excavation across the two northern sheets. Check doors, walking heights, traffic, lamps, plantings and both sides of the sheet edge with the new block.
+- Keep the streets, walking network, cars and matching two days together. The stricter traffic check and the newer island streets also apply to the pending coastal pair.
 
 | Session (roles) | First, when assigned by the lead | Then | Done means | Waits for |
 | --- | --- | --- | --- | --- |
-| **life** | finish the checked game-table visits and fit the coastal counts to their actual survey areas | verify bridge foot traffic, long waits, Market access and traffic queues (778) | release Tuesday and Saturday together, private names checked, compare visitor counts separately from returns | lead for both days |
+| **life** | compare the two coastal days, keep buses at scheduled stops and keep cable crossings clear | verify bridge foot traffic, long waits, Market access and traffic queues (778) | release Tuesday and Saturday together, private names checked, compare visitor counts separately from returns | lead for both days |
 | **data** | addresses and shops of the 162 new buildings that have none; real places of the 250 docks of rented bicycles | names of the famous buildings that still wear a front by rule, with size, year and style | a small file under `tools/data/`, told to life, buildings and lead | nothing |
-| **buildings** | fit the completed block at Avenue of the Palms and Johnson to its lot with the lead | remaining steep southern stairs and banked garages, then plain landmarks | exterior, entrances, residents and generated rooms checked against each other | matched ground and town file |
+| **buildings** | finish the eleven new steep entrances and check first landings on direct visits | remaining steep southern stairs and banked garages, then plain landmarks | exterior, entrances, residents and generated rooms checked against each other | matched ground and town file |
 | **interiors** | the first seconds after "Go inside" in the buildings added last; Main Library and Davies Symphony Hall can be entered | rooms in the Palace Hotel (the Garden Court under its glass roof) | the nine cases of `tools/insidetest.mjs` pass on the published page | nothing |
-| **freeways** | reduce work before the first drag and repeat the five visits | markings on the street bridges, the color of the ground under viaducts | five visits in a row below 7 s, the picture the same, nothing popping | nothing |
+| **freeways** | bind the first turn in time, reduce deferred shader stalls, then repeat the five visits | markings on the street bridges, the color of the ground under viaducts | five visits in a row below 7 s, the picture the same, nothing popping | nothing |
 | **soma, civic-center** | check the fixed station steps with riders | finish the public halls with the lead | looked at beside photographs by day and at night | nothing |
 | **north-beach** | replay the Chinatown and Union Square entrances on the final pair | Geary Street garage portals and station riders with life | day, night and entry pictures, clear doors and exits | final checks with both days |
 | **golden-gate-park, castro, mission** | the figures at fountains, the second stone bridge | Glen Park and Forest Hill stations | as above | nothing |
 | **marina, presidio, richmond** | Clement Street and Geary: the shop fronts one knows | Fort Point from inside its yard | as above | nothing |
-| **lead** (engine, streets, plants, things, people, play, caltrain, crissy-field, embarcadero, falls, headlands, islands, lands-end, ocean-beach, russian-hill, squares) | correct early landmark selection and trace the zoom error, repair the Treasure Island excavation and match the completed block | remaining steep entrances, public interiors and open wishes, then the showcase film as the owner describes it | checked by day, at night and from the air, zoom without a jump | the owner for the film contents |
+| **lead** (engine, streets, plants, things, people, play, caltrain, crissy-field, embarcadero, excelsior, falls, headlands, islands, lands-end, ocean-beach, russian-hill, squares) | connect the five Harvest Street doors to the road, check the next publication and trace the zoom error | remaining steep entrances, public interiors and open wishes, then the showcase film as the owner describes it | checked by day, at night and from the air, zoom without a jump | the owner for the film contents |
 
-Regions without a session: `regions/lake-merced` (causeway, footbridge, piers) and `regions/bayview` (the settling tanks) hold a few things of the lead's; sunset, west-portal, outer-mission, bernal, excelsior and the islands are empty. The lead looks after them.
+The lead also looks after the causeway, footbridge and piers in `regions/lake-merced`, the settling tanks in `regions/bayview`, and sunset, west-portal, outer-mission and bernal. Harvest Street sits in the extension of the Excelsior group across the county boundary.
 
 ## Times when something must hold still
 
-Nothing at the moment.
+Keep the parking file, roads, transit and population inputs steady while the life helper compares two private coastal days. The four pruned island shrubs passed the check against both sheets and are recorded in the input comparison. Do not mix one coastal day with one earlier day.
 
 ## Before you say "ready to publish"
 
