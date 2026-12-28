@@ -37,13 +37,14 @@ export class Surf {
   constructor(engine, water, ocean, place = 0) {
     this.e = engine; const n = this.n = ocean.n, at = ocean.data.at.array, bed = ocean.data.bed.array, T = new Float32Array(n * 2 * 4); T.set(at.subarray(0, n * 4), 0); T.set(bed.subarray(0, n * 4), n * 4); this.high = ocean.high ?? 1;
     const row = new THREE.DataTexture(T, n, 2, THREE.RGBAFormat, THREE.FloatType); row.needsUpdate = true; this.at = at; this.step = ocean.step; this.long = (n - 1) * ocean.step;
-    const u = this.u = { tRow: { value: row }, uSurf: { value: new THREE.Vector4() }, uAlong: { value: new THREE.Vector4(0, 1.4, this.long, ocean.step) }, tS0: water.u.tS0, tS1: water.u.tS1, tS2: water.u.tS2, tS3: water.u.tS3, tFoam: water.u.tFoam, tLace: water.u.tLace, uGust: water.u.uGust };
+    // Give both beaches one program. A uniform loop bound keeps the driver from expanding the full wave calculation four times.
+    const u = this.u = { tRow: { value: row }, uLastRow: { value: n - 1 }, uSamples: { value: 4 }, uSurf: { value: new THREE.Vector4() }, uAlong: { value: new THREE.Vector4(0, 1.4, this.long, ocean.step) }, tS0: water.u.tS0, tS1: water.u.tS1, tS2: water.u.tS2, tS3: water.u.tS3, tFoam: water.u.tFoam, tLace: water.u.tLace, uGust: water.u.uGust };
     // Columns: which wave (-1: the wash), which part of it, where in that part. The fourth number: this row or the next.
     const cols = [0, 0.16, 0.32, 0.48, 0.62, 0.74, 0.84, 0.91, 0.96, 1].map(v => [-1, 0, v]).concat([0.02, 0.25, 0.5, 0.75, 1].map(v => [-1, 1, v])).reverse();
     cols.push([0, 0, -1]); /* the waterline once more, from the sea's side */ for (let k = 0; k < WAVES; k++) { for (const v of [0, 0.5, 0.86]) cols.push([k, 0, v]); for (const v of [2.6, 1.9, 1.4, 1.0, 0.68, 0.4, 0.18, 0]) cols.push([k, 1, v]); for (const v of [0.1, 0.28, 0.6, 1.05, 1.7]) cols.push([k, 2, v]); for (const v of [0.45, 1]) cols.push([k, 3, v]); }
     const C = cols.length, pos = new Float32Array(C * 2 * 4), idx = []; cols.forEach((c, i) => { pos.set([...c, 0], i * 8); pos.set([...c, 1], i * 8 + 4); if (i) idx.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1); });
     const mat = this.mat = gMaterial({ name: 'surf', uniforms: u, side: THREE.DoubleSide, vert: /* glsl */`
-      in vec4 aC; out vec4 vA, vB; out float vE; ${CHOP}${SURF}
+      in vec4 aC; uniform float uLastRow; uniform int uSamples; out vec4 vA, vB; out float vE; ${CHOP}${SURF}
       // Point of one column at place s: metres out from the waterline and height over the calm sea. A, B: what the pixels want to know
       vec2 point(vec3 C, float s, float base, vec4 bed, out vec4 A, out vec4 B, out float E) {
         A = B = vec4(0.0); E = 0.0; float foot = 0.0, came = 0.0; if (C.x < 0.0 || C.z < 0.0) for (int j = -2; j < 3; j++) { Wave w = waveOf(uSurf.z + float(j), s, base); foot += rise(0.0, w); came = max(came, trail(-w.r)); } // at the waterline itself: height of the sea, foam
@@ -59,15 +60,29 @@ export class Surf {
         d = clamp(d - lip * plunge * 0.55 * w.H, 0.0, OUT); A = vec4(d, s, x, w.b * smoothstep(-1.7, -0.6, w.r)); B = own ? vec4(w.a, w.r, w.H, w.L.x) : vec4(p.a, p.r, w.H, w.L.x); return vec2(d, y - 0.10 * w.H * smoothstep(0.0, 30.0, d)); }
       // Place of a row, and how far the rows lie apart there (gap). Each stands on a whole multiple of a power of two, so that they stay where they are while the camera moves along the beach.
       float along(float j, out float gap) { float k = abs(j), o = k, g = 1.0; if (k > 48.0) { g = pow(1.018, min(k, 208.0) - 48.0); o = 48.0 + (g - 1.0) / 0.018; if (k > 208.0) { float m = pow(1.06, k - 208.0); o += g * (m - 1.0) / 0.06; g *= m; } } gap = uAlong.y * exp2(ceil(log2(g) - 0.01)); return clamp(floor((uAlong.x + sign(j) * o * uAlong.y) / gap + 0.5) * gap, 0.0, uAlong.z); }
-      void shore(float s, out vec4 at, out vec4 bed) { float i = min(s / uAlong.w, ${(n - 1).toFixed(1)} - 0.001), f = fract(i); int k = int(i); at = mix(texelFetch(tRow, ivec2(k, 0), 0), texelFetch(tRow, ivec2(k + 1, 0), 0), f); at.zw = normalize(at.zw); bed = mix(texelFetch(tRow, ivec2(k, 1), 0), texelFetch(tRow, ivec2(k + 1, 1), 0), f); }
+      void shore(float s, out vec4 at, out vec4 bed) { float i = min(s / uAlong.w, uLastRow - 0.001), f = fract(i); int k = int(i); at = mix(texelFetch(tRow, ivec2(k, 0), 0), texelFetch(tRow, ivec2(k + 1, 0), 0), f); at.zw = normalize(at.zw); bed = mix(texelFetch(tRow, ivec2(k, 1), 0), texelFetch(tRow, ivec2(k + 1, 1), 0), f); }
       vec3 world(vec4 at, vec2 q) { return vec3(at.x + at.z * q.x, ${SEA} + q.y, at.y + at.w * q.x); }
       void main() {
-        float gap, s = along(float(gl_InstanceID) + aC.w - ${HALF.toFixed(1)}, gap), ds = max(gap * 0.5, 0.7); if (s + ds > uAlong.z) ds = -ds; vec4 at, bed, at2, bed2, a2, b2; shore(s, at, bed); float e2; vec2 q = point(aC.xyz, s, uSurf.x, bed, vA, vB, vE); vec3 w = world(at, q);
-        // Which way the surface looks: from a point a little further along the beach and one a little further out in the same column
-        shore(s + ds, at2, bed2); vec3 U = (world(at2, point(aC.xyz, s + ds, uSurf.x, bed2, a2, b2, e2)) - w) * sign(ds), C = aC.xyz; bool face = C.x >= 0.0 && C.y == 1.0; float e = face ? (C.z > 0.05 ? -0.05 : 0.05) : C.z > 0.95 && C.y != 2.0 ? -0.03 : 0.03; C.z = max(C.z, 0.0) + e; vec3 V = (world(at, point(C, s, uSurf.x, bed, a2, b2, e2)) - w) * sign(e) * (C.x < 0.0 || face ? -1.0 : 1.0); // V leads out to sea
+        float gap, s = along(float(gl_InstanceID) + aC.w - ${HALF.toFixed(1)}, gap), ds = max(gap * 0.5, 0.7); if (s + ds > uAlong.z) ds = -ds;
+        // On a short beach distant rows can be wider than its full length. Sample the other end if neither step fits.
+        if (s + ds < 0.0) ds = s > 0.0 ? -s : uAlong.z;
+        vec4 at, bed, at2, bed2, a2, b2; shore(s, at, bed); shore(s + ds, at2, bed2); float e2;
+        vec3 C = aC.xyz; bool face = C.x >= 0.0 && C.y == 1.0; float e = face ? (C.z > 0.05 ? -0.05 : 0.05) : C.z > 0.95 && C.y != 2.0 ? -0.03 : 0.03; C.z = max(C.z, 0.0) + e;
+        // Evaluate the same crest here, along the shore and across it for its normal, then at the previous time for its motion.
+        // Only the face of a wave and the leading edge of its wash move with the water.
+        bool moving = face || C.x < 0.0 && aC.y == 0.0 && aC.z == 1.0;
+        vec2 q = vec2(0.0), b = q, c = q, d = q;
+        for (int k = 0; k < uSamples; k++) {
+          if (k == 3 && !moving) break;
+          vec2 t = point(k == 2 ? C : aC.xyz, k == 1 ? s + ds : s, k == 3 ? uSurf.y : uSurf.x, k == 1 ? bed2 : bed, a2, b2, e2);
+          if (k == 0) { q = d = t; vA = a2; vB = b2; vE = e2; }
+          else if (k == 1) b = t;
+          else if (k == 2) c = t;
+          else d = t;
+        }
+        vec3 w = world(at, q), U = (world(at2, b) - w) * sign(ds), V = (world(at, c) - w) * sign(e) * (C.x < 0.0 || face ? -1.0 : 1.0);
         vec3 N = dot(V, V) > 1e-8 ? normalize(cross(V, U)) : vec3(0.0, 1.0, 0.0); if (N.y < 0.0 && !face) N = -N;
-        // The front moves with the wave; everything else stays where it is while the wave goes through below it
-        vec3 pw = w; if (face || C.x < 0.0 && aC.y == 0.0 && aC.z == 1.0) pw = world(at, point(aC.xyz, s, uSurf.y, bed, a2, b2, e2));
+        vec3 pw = world(at, d);
         if (vA.x > 0.0) { float c = chop(w.xz, length(w.xz - uCam.xz), vec2(1.0)) * smoothstep(8.0, 200.0, vA.x); w.y += c; pw.y += c; } emit(w, pw, N);
         if (vA.x <= 0.0) gl_Position = projectionMatrix * viewMatrix * vec4(mix(w, uCam, max(min(0.22 / max(length(w - uCam), 0.5), 0.3), min(0.16 / max(uCam.y - w.y, 0.5), 0.2))), 1.0); // the film lies a finger's breadth over sand whose facets are a hand high: along the line of sight it comes forward until it wins, also when seen from afar and low
       }`, frag: /* glsl */`
