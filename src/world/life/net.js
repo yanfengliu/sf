@@ -17,6 +17,22 @@ export class Net {
     const { m, first, xz } = this, len = this.len = new Float32Array(m); for (let e = 0; e < m; e++) { let l = 0; for (let i = first[e] + 1; i < first[e + 1]; i++) l += hyp(xz[i * 2] - xz[i * 2 - 2], xz[i * 2 + 1] - xz[i * 2 - 1]); len[e] = l; }
     this.lakes = null; if (L) { const { lfirst, lxz, llake } = A(L), l = this.lakes = []; for (let i = 0; i < llake.length; i++) { const r = lxz.subarray(lfirst[i] * 2, lfirst[i + 1] * 2), q = l[llake[i]] ??= { rings: [], b: [1e9, 1e9, -1e9, -1e9] }; q.rings.push(r); for (let k = 0; k < r.length; k += 2) { q.b[0] = Math.min(q.b[0], r[k]); q.b[1] = Math.min(q.b[1], r[k + 1]); q.b[2] = Math.max(q.b[2], r[k]); q.b[3] = Math.max(q.b[3], r[k + 1]); } } } // ponds and lakes
     this.tall = this.lift = null; if (K) { const { pi, py, ci, cy } = A(K); this.tall = new Map(Array.from(pi, (p, i) => [p, py[i] / 50])); if (ci?.length) { this.lift = new Map(Array.from(ci, (c, i) => [c, cy[i] / 50])); const f = this.afirst; this.raised = new Map(); for (const c of ci) { let a = 0, b = f.length - 1; while (b - a > 1) { const m = a + b >> 1; if (f[m] <= c) a = m; else b = m; } this.raised.set(a, (this.raised.get(a) ?? 0) + 1); } } } // points on the walk of a bridge or in a tunnel: their height; all others are on the ground
+    const rails = K?.data.barriers;
+    if (rails) this.barriers = rails.array ?? rails;
+    // A company can stand astride the edge of a planted bank even when
+    // its centre is on level ground. Check each member at quarter metres.
+    if (K?.data.noStand) {
+      const { noStand, blocks } = A(K);
+      this.unsuitable = (x, z) => {
+        for (let i = 0; i < blocks.length; i += 5) {
+          const u = Math.floor(x * 4) - blocks[i], v = Math.floor(z * 4) - blocks[i + 1];
+          if (u < 0 || u >= blocks[i + 2] || v < 0 || v >= blocks[i + 3]) continue;
+          const cell = blocks[i + 4] + v * blocks[i + 2] + u;
+          if (noStand[cell >> 3] & (1 << (cell & 7))) return true;
+        }
+        return false;
+      };
+    }
     // The ramps at the ends of high platforms: number of the place → [{ foot: [x, z, height], top }, …].
     this.ramps = null; if (V) { const { ra, rxz, ry } = A(V), r = this.ramps = new Map(); ra.forEach((a, i) => { const l = r.get(a) ?? r.set(a, []).get(a), q = [0, 2].map(k => [rxz[i * 4 + k], rxz[i * 4 + k + 1], ry[i * 2 + k / 2] / 50]); l.push({ foot: q[0], top: q[1] }); }); }
     // Stairs down into a station: door at the lower end → corners [x, z, height].
@@ -41,6 +57,17 @@ export class Net {
       });
     }
     let n = 0; for (let e = 0; e < m; e++) n = Math.max(n, this.a[e] + 1, this.b[e] + 1); this.n = n; const nf = this.nf = new Uint32Array(n + 1); for (let e = 0; e < m; e++) { nf[this.a[e] + 1]++; nf[this.b[e] + 1]++; } for (let v = 0; v < n; v++) nf[v + 1] += nf[v]; const at = nf.slice(0, n), ne = this.ne = new Uint16Array(m * 2); for (let e = 0; e < m; e++) { ne[at[this.a[e]]++] = e; ne[at[this.b[e]]++] = e; } this.order = new Map(); this.grid = null;
+    // Day files choose the next edge by rank. A realigned stair can change
+    // the angle at a landing while all its neighbours stay the same.
+    const choices = K?.data.turns;
+    if (choices) {
+      const turns = choices.array ?? choices;
+      for (let i = 0; i < turns.length;) {
+        const half = turns[i++], count = turns[i++];
+        this.order.set(half, Array.from(turns.subarray(i, i + count)));
+        i += count;
+      }
+    }
   }
   // Seconds from share u0 to share u1 of an edge, waits at crossings included.
   time(e, u0, u1) { return u1 >= u0 ? (u1 - u0) * this.out[e] / 4 : (u0 - u1) * this.back[e] / 4; }
@@ -66,9 +93,46 @@ export class Net {
     if (best && u1 >= 0 && best[best.length - 1][0] === g) best[best.length - 1][2] = u1; return best;
   }
   each(e, u0, u1, f) { const { first, xz, half } = this, L = this.len[e], back = u1 < u0, lo = Math.min(u0, u1) * L, hi = Math.max(u0, u1) * L, o = this.at(e, u0), y = i => this.tall?.get(i) ?? NaN; f(o[0], o[1], o[2], 0, o[5]); const a = first[e], b = first[e + 1] - 1; let d = 0; if (back) { d = L; for (let i = b - 1; i > a; i--) { d -= hyp(xz[i * 2 + 2] - xz[i * 2], xz[i * 2 + 3] - xz[i * 2 + 1]); if (d < hi - 0.05 && d > lo + 0.05) f(xz[i * 2], xz[i * 2 + 1], half[i] / 100, hi - d, y(i)); } } else for (let i = a + 1; i < b; i++) { d += hyp(xz[i * 2] - xz[i * 2 - 2], xz[i * 2 + 1] - xz[i * 2 - 1]); if (d > lo + 0.05 && d < hi - 0.05) f(xz[i * 2], xz[i * 2 + 1], half[i] / 100, d - lo, y(i)); } this.at(e, u1, o); f(o[0], o[1], o[2], hi - lo, o[5]); }
+  // Only the ends of a raised flight are entrances. Check for a side
+  // shortcut along both axes of each band and the normal of the new
+  // connector. Planned routes still use the whole flight.
+  blocked(x0, z0, x1, z1) {
+    const rows = this.barriers;
+    if (!rows) return false;
+    const dx = (x1 - x0) / 2, dz = (z1 - z0) / 2;
+    const mx = x0 + dx, mz = z0 + dz;
+    for (let k = 0; k < rows.length; k += 6) {
+      const x = mx - rows[k], z = mz - rows[k + 1];
+      const u = rows[k + 2], v = rows[k + 3], a = rows[k + 4], b = rows[k + 5];
+      const along = Math.abs(dx * u + dz * v);
+      if (Math.abs(x * u + z * v) > a + along) continue;
+      const across = Math.abs(dz * u - dx * v);
+      if (Math.abs(z * u - x * v) > b + across) continue;
+      if (Math.abs(x * dz - z * dx) <= a * across + b * along) return true;
+    }
+    return false;
+  }
   near(x, z, reach = 30, only = null) {
     if (!this.grid) { const g = this.grid = new Map(); for (let e = 0; e < this.m; e++) { const seen = new Set(); for (let i = this.first[e] + 1; i < this.first[e + 1]; i++) { const ax = this.xz[i * 2 - 2], az = this.xz[i * 2 - 1], bx = this.xz[i * 2], bz = this.xz[i * 2 + 1], n = Math.max(1, Math.ceil(hyp(bx - ax, bz - az) / 8)); for (let k = 0; k <= n; k++) seen.add(Math.floor((ax + (bx - ax) * k / n) / CELL) * 4096 + Math.floor((az + (bz - az) * k / n) / CELL)); } for (const c of seen) { const l = g.get(c); if (l) l.push(e); else g.set(c, [e]); } } }
-    let best = null, low = reach; const i = Math.floor(x / CELL), j = Math.floor(z / CELL), R = Math.ceil(reach / CELL), done = new Set(); for (let r = 0; r <= R && low > (r - 1) * CELL; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; for (const e of this.grid.get((i + a) * 4096 + j + b) ?? []) { if (done.has(e)) continue; done.add(e); if (only && !only(e)) continue; const q = this.onto(e, x, z); if (q[1] < low) { low = q[1]; best = [e, q[0], q[1]]; } } } return best;
+    let best = null, low = reach;
+    const i = Math.floor(x / CELL), j = Math.floor(z / CELL), R = Math.ceil(reach / CELL), done = new Set();
+    for (let r = 0; r <= R && low > (r - 1) * CELL; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
+      if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue;
+      for (const e of this.grid.get((i + a) * 4096 + j + b) ?? []) {
+        if (done.has(e)) continue;
+        done.add(e);
+        if (only && !only(e)) continue;
+        const q = this.onto(e, x, z);
+        if (!(q[1] < low)) continue;
+        if (this.barriers) {
+          const p = this.at(e, q[0]);
+          if (this.blocked(x, z, p[0], p[1])) continue;
+        }
+        low = q[1];
+        best = [e, q[0], q[1]];
+      }
+    }
+    return best;
   }
   // The point of edge e nearest to x, z: [share, distance].
   onto(e, x, z) { const { first, xz } = this, L = this.len[e] || 1; let d = 0, low = Infinity, u = 0; for (let i = first[e] + 1; i < first[e + 1]; i++) { const ax = xz[i * 2 - 2], az = xz[i * 2 - 1], dx = xz[i * 2] - ax, dz = xz[i * 2 + 1] - az, l = hyp(dx, dz), t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (l * l))) : 0, q = hyp(x - ax - dx * t, z - az - dz * t); if (q < low) { low = q; u = (d + l * t) / L; } d += l; } return [Math.min(1, u), low]; }

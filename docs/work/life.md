@@ -128,6 +128,10 @@ The day of the whole city is computed once in Node and written down as files (`t
 
 **From the door to the sidewalk** (`porches.mjs`) people take the paved way of the front yard where one is drawn: 15,397 of 175,024 doors have one.
 
+**The stairs at Francisco Park and Ghirardelli Square** (`public-stairs.mjs`). Walkers follow the railings between measured landings. Both shops on the upper terrace meet the same level approach. The day files record each turn by the rank of its exit, so the refit keeps the original rank where the new angle of the steps would exchange two turns on Beach. A visitor can join the flight at either end. Short walks from a group to a path and between standing places also respect the rails.
+
+The refit keeps every standing place's number, moving points clear of the banks at Francisco Park and the sculpture bases on UN Plaza. On the two steep banks, compare heights one metre apart in both directions and leave slopes above 22 percent and the planted beds clear. A quarter-metre map checks each member of a group after the group chooses its centre.
+
 **Gardens and squares laid by hand** (`spots.mjs`). Beds, water, raked gravel and the ground under stairs are no place to stand, a lawn only in parks, on squares and beaches; islands are land, lakes are not. In the Japanese Tea Garden people keep to its paths, terraces and courts, at most 150 at once; whoever comes when these are full is in the tea house or in the shop until they leave (`GARDENS`); it has a fence and a ticket, so no resident strolls or walks a dog there. The lawns of Yerba Buena Gardens hold 90 before ten, 150 until half past eleven, 300 at lunch, 210 in the afternoon and 110 later (a tenth more on free days); all others are in the cafés and shops around, Target or the cinema. The other open sights have no limit: as many plan to go there as have been counted. Nobody stands closer than about 0.4 m to a fountain; paths that meet inside a small basin on the map go round it to a spot on its shore (`water.mjs`). The equipment of playgrounds and the ground it needs is no place to stand or walk (`footways.mjs`). A square on the roof of its garage (St. Mary's Square, the terrace above the waterfall of Yerba Buena Gardens) is ground and no house: `footways.mjs` leaves out what the page leaves out (`GONE`) wherever ground is laid by hand on it. The terrace belongs to the gardens, about every ninth of their places lies there. The passage that the map has behind the waterfall does not exist here; people walk by in front of its basin.
 
 **Walls** (`residents.js`, `distant.js`). Some footways of the map cross a wall because the stairs are missing in the model: beside Metreon and at the south-west edge of the terrace in Yerba Buena Gardens, at the mouths of the Stockton Tunnel, behind some houses on slopes. Where the ground leaps by more than 1.6 m within a hand's breadth, nobody climbs through the air: people walk up to the wall, fade within a third of a second and appear on top the same way. As soon as somebody builds stairs or a ramp there, they walk on it; nothing has to be worked out again.
@@ -217,7 +221,7 @@ A **sheet run** (`--sheet J3`) takes everybody with a reason to be there: reside
 | `card.js`, `short.js`, `reason.js`, `pace.js` | who somebody is, the short day of the panel, why, how fast somebody walks: shared by the simulation and the page |
 | `src/world/life/` | the page's side, see above; `cabs.js` puts people into cars and trucks, `floors.js` knows the boards of Pier 39, `trips.js` packs the trips by car, `clothes.js` gives everybody their own colours for a day and a shade of hair for life (measured from the bodies' pictures by `tools/bake/life/clothes.mjs`, hair with `--hair`); what people hold in their hands (phone, cup) is drawn by `distant.js` |
 | `tools/bake/life/` | facts from raw data, in the order extract, osm, walk (with `sides`), drive, homes, people, places, transit, jobs, weld |
-| there: `tracks` (with `turnback`), `lanes` (with `spans`), `lines`, `stage` (with `footways`, `doors`, `stairs`, `spots`, `seats`, `decks`, `gate`, `pier`, `platforms`, `water`, `rocks`, `crowds`, `looks`, `offtrack`), `porches`, `curbs` | the ground the page needs: lanes, bus ways, tracks, footways, places to stand and sit |
+| there: `tracks` (with `turnback`), `lanes` (with `spans`), `lines`, `stage` (with `footways`, `doors`, `stairs`, `spots`, `seats`, `decks`, `gate`, `pier`, `platforms`, `water`, `rocks`, `crowds`, `looks`, `offtrack`), `porches`, `public-stairs`, `curbs` | the ground the page needs: lanes, bus ways, tracks, footways, places to stand and sit |
 | there: `terraces`, `cafes` | tables, menu boards and planters before cafés that have seats outside, and the parklets: `data/work/life/tables.json`, in the form of `src/world/things/cafe.js`; which chair belongs to whom, and the way there from the door |
 | there: `page`, `drives`, `outside`, `spread` (both on `ways`), `runs`, `cards`, `days`, `parked`, `about`, `squeeze`, `lean` | the files of a day |
 | `tools/life/run.mjs` | one day of a sheet: diaries and the ledger; `--ask <port>` keeps it open for questions |
@@ -225,6 +229,7 @@ A **sheet run** (`--sheet J3`) takes everybody with a reason to be there: reside
 | `tools/life/compare.mjs`, `hours.mjs`, `usual.mjs`, `sights.mjs` | totals next to published ones; who is where by hour, and the cars over the city line; what shops usually sell; how many see a sight (tunes the dice in `sights.js` after every change to the visitors' plans, one set for weekdays and one for free days: `--day 179 --write`, then `--day 190 --write`) |
 | `tools/life/present.mjs`, `games.mjs`, `courts.mjs` | people on the page beside the counts of `tools/data/visitors.json`, hour by hour; who plays where; the grounds for sport from `play.json` |
 | `tools/life/plazas.mjs` | packed paths, standing places, lift access and stair heights against the four openings at 16th and 24th Street Mission |
+| `tools/life/public-stairs.mjs` | addresses, turn ranks, handrail clearances and heights on J3, plus standing groups on J3 and J5 |
 | `tools/life/curb-space.mjs` | packed parking order, widths, grades, reported changes and separation of neighbouring cars |
 | `tools/life/roads.mjs` | cars a day on every street that was counted, beside the count |
 | `tools/life/passing.mjs` | people and cars within 60 m of a place by hour, read from the page's files |
@@ -275,9 +280,13 @@ node tools/bake/life/porches.mjs --dir <new folder>
 node tools/bake/life/outside.mjs --day 190 --jobs 2 --likes 179 --dir <new folder>
 node tools/bake/life/spread.mjs --day 190 --jobs 2 --likes 179 --dir <new folder>
 node tools/bake/life/lean.mjs --day 190 --dir <new folder>
+node tools/bake/life/public-stairs.mjs --dir <new folder> --out <refit>
+node tools/life/public-stairs.mjs --dir <new folder> --after <refit> --days 179,190
 ```
 
 Tuesday establishes the street preferences used by Saturday. Both page jobs rewrite the nets, so porches follows the second one. Run both days sequentially and check them again with `tools/life/present.mjs` before publication.
+
+Use a separate refit folder so the check can compare the originals. After it passes, copy `J3/net.bin` and `J5/net.bin` from the refit into the new folder and `stage/J3.bin` and `stage/J5.bin` into the matching life facts folder. Preserve both stages and both nets together. The public files use the same edge, area and door numbers as the two days. The check reads every J3 turn table, plays the walks using the flights and nearby parks, and samples the first four standing formations of each affected visit on both sheets.
 
 Trips are written as turns at the crossings of `roads.bin`; its stamp changes when the order of the exits does, and trips and bus lines of another stamp are refused. When the ground changes under finished trips (a curb moves), measure the lanes anew into another folder (`lanes.mjs`, `bikes.mjs`) and let `keep.mjs <old roads.bin> <new> <out>` hold the order of the exits: the result can take the old one's place at once.
 
