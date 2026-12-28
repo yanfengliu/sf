@@ -42,11 +42,25 @@ void main() {
   emit(w, q, n);
 }`;
 const FRAG = /* glsl */`precision highp int; in vec2 vUv; in vec3 vB; in vec3 vC; in vec3 vT; in vec4 vM; flat in ivec4 vK; flat in vec4 vD, vE; uniform highp sampler2DArray tSC, tSN, tBC, tBN, tBH, tFold; uniform float uFew; uniform highp sampler2D tWho, tPose;
+// On entering a room the eye adapts to its lamps and windows.
+// Give the visitor's clothes and skin that light in the room pass.
+uniform vec4 uVisitor;
+bool indoor(vec3 c, vec3 N, float rough, float ao) {
+  if (vD.x != uVisitor.w) return false;
+  float up = clamp(0.64 + dot(N, vec3(-0.16, 0.43, 0.24)), 0.2, 1.2);
+  vec3 L = c * uVisitor.rgb * (up * ao);
+  float high = max(max(L.r, L.g), L.b);
+  float scale = min(1.0, max(1.0, ceil(sqrt(high / 64.0) * 4095.0)) / 4095.0);
+  float aux = scale * scale * 64.0;
+  writeG(L / aux, N, rough, 0.0, ${FLAG.ROOM}.0, aux, 0.0);
+  return true;
+}
 bool faded(float f) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); return vD.y > 0.0 ? n > vD.y : n < -vD.y; }
 ${STUFF_GLSL}
 // Hair: vT runs along the strands from root to tip; mean is the picture's average colour around here, so single strands stand out from it.
 void hair(vec3 c, vec3 mean, vec3 N, float thin, vec2 r) {
   float sleek = sat((texelFetch(tWho, ivec2(4, vK.y), 0).w - 0.32) / 0.32), lift = lum(c) / max(lum(mean), 1e-4), ao = 1.0; vec3 X = normalize(abs(N.y) < 0.9 ? vec3(N.z, 0.0, -N.x) : vec3(0.0, -N.z, N.y)), Y = cross(N, X); mat3 M = mat3(vM.x, vM.z, vM.w, vM.z, vM.y, vC.z, vM.w, vC.z, 1.0 - vM.x - vM.y); vec3 MX = M * X, MY = M * Y; float an = 0.5 * atan(2.0 * dot(X, MY), dot(X, MX) - dot(Y, MY) + 1e-6); if (dot(X * cos(an) + Y * sin(an), vT) < 0.0) an += PI; an /= 2.0 * PI; float sf = sat(0.5 + (lift - 1.0) * 0.9 * (1.3 - sleek)); // lighter and darker strands catch the light at slightly different places
+  if (indoor(c, N, 0.48, ao)) return;
   writeX(c, N, mix(0.50, 0.30, sleek), ${FLAG.HAIR}.0, uint(floor(fract(an + 1.0) * 255.0 + r.x)) & 255u | uint(thin * 15.0 + 0.5) << 8 | uint(clamp(sat(lift * 0.5) * 15.0 + r.y, 0.0, 15.0)) << 12 | uint(sf * 255.0) << 16, ao); }
 // The eyeball, from what is known of real ones: a clear dome over a flat disc of fibres. e: place on the ball, both in the eye's own axes and in units of its radius.
 void eye(vec3 Ng, vec2 r, vec3 paint) {
@@ -60,11 +74,12 @@ void eye(vec3 Ng, vec2 r, vec3 paint) {
   // Lids: their edges stand about two millimetres proud of the ball and shade it from the sky and from a high sun.
   float bl = (s == 0 ? mod(vE.w, 256.0) : floor(vE.w / 256.0)) / 255.0, yl = lo.x + lo.y * h.x + lo.z * h.x * h.x, yu = mix(up.x + up.y * h.x + up.z * h.x * h.x, yl, bl), gu = max(yu - h.y, 0.0), gl = max(h.y - yl, 0.0), end = min(abs(h.x - up.w), abs(h.x - lo.w)); float ao = (1.0 - 0.78 * exp(-gu / 0.17)) * (1.0 - 0.42 * exp(-gl / 0.10)) * (1.0 - 0.45 * exp(-end / 0.16)), sh = smoothstep(-0.03, 0.05, gu - 0.17 * max(S.y, 0.0) / max(S.z, 0.25)) * smoothstep(-0.03, 0.05, end - 0.10 * abs(S.x) / max(S.z, 0.3));
   vec3 R = H * transpose(E) * reflect(-V, n); float occ = smoothstep(0.62, 0.30, R.y) * smoothstep(-0.75, -0.35, R.y) * (1.0 - 0.6 * exp(-gu / 0.10)); float wet = smoothstep(0.075, 0.02, gl) * (1.0 - white * 0.3); c = mix(c, vec3(0.42, 0.24, 0.20), wet * 0.45); n = normalize(n + vec3(0.0, 0.55, 0.15) * wet); mat3 W = transpose(E); vec3 nd = mix(W * vec3(0.0, 0.0, 1.0), W * e, max(white, 0.35));
+  if (indoor(c, normalize(W * n), 0.16, ao)) return;
   writeX(c, normalize(W * n), mix(0.075, 0.16, white), ${FLAG.EYE}.0, pack8(normalize(nd), r) | uint(sh * 15.0 + 0.5) << 16 | uint(occ * 15.0 + 0.5) << 20, ao); }
 void main() {
   if (abs(vD.y) < 0.999 && faded(uFrameNo)) discard; int kind = vK.x; float on = vE.z, nz = ign(gl_FragCoord.xy, uFrameNo); vec2 rn = vec2(nz, fract(nz * 7.31 + 0.37));
   vec3 p1 = dFdx(vWorld), p2 = dFdy(vWorld), Ng = normalize(vN); vec2 d1 = dFdx(vUv), d2 = dFdy(vUv), gx = d1 * exp2(uMipBias), gy = d2 * exp2(uMipBias);
-  if (kind == ${KIND.CARD} || kind == ${KIND.GLASS}) { vec4 h = textureGrad(tSC, vec3(vUv, uFew + float(vK.y)), gx, gy); if (on > 0.0) h = mix(h, textureGrad(tBH, vec3(vUv, vE.y), gx, gy), on); if (h.a < 0.20 + 0.55 * nz) discard; if (kind == ${KIND.GLASS}) { writeG(h.rgb, Ng, 0.08, 0.0, 0.0, 0.0, 1.0); return; } hair(h.rgb, textureLod(tSC, vec3(vUv, uFew + float(vK.y)), 4.5).rgb, Ng, 1.0, rn); return; }
+  if (kind == ${KIND.CARD} || kind == ${KIND.GLASS}) { vec4 h = textureGrad(tSC, vec3(vUv, uFew + float(vK.y)), gx, gy); if (on > 0.0) h = mix(h, textureGrad(tBH, vec3(vUv, vE.y), gx, gy), on); if (h.a < 0.20 + 0.55 * nz) discard; if (kind == ${KIND.GLASS}) { if (indoor(h.rgb, Ng, .08, 1.0)) return; writeG(h.rgb, Ng, 0.08, 0.0, 0.0, 0.0, 1.0); return; } hair(h.rgb, textureLod(tSC, vec3(vUv, uFew + float(vK.y)), 4.5).rgb, Ng, 1.0, rn); return; }
   if (!gl_FrontFacing) Ng = -Ng; if (kind == ${KIND.PROP}) { vec3 c; float r, metal, glow; stuff(int(vUv.x * 32.0), vB, vD.w, vE.w, uTime, c, r, metal, glow); writeG(c, Ng, r, metal, 0.0, glow, 1.0); return; } float side = kind == ${KIND.CLOTH} ? 0.0 : 1.0; vec3 L = vec3(vUv, float(vK.y * 2) + side), H = vec3(vUv, vE.y * 2.0 + side), c = textureGrad(tSC, L, gx, gy).rgb; vec2 t = textureGrad(tSN, L, gx, gy).rg, g = textureGrad(tSN, L + vec3(0.0, 0.0, uFew), gx, gy).rg; if (on > 0.0) { c = mix(c, textureGrad(tBC, H, gx, gy).rgb, on); t = mix(t, textureGrad(tBN, H, gx, gy).rg, on); }
   if (kind == ${KIND.EYE} && vE.x >= 0.0) { eye(Ng, rn, c); return; }
   t = t * 2.0 - 1.0; t.y = -t.y; vec3 q1 = cross(p2, Ng), q2 = cross(Ng, p1), T = q1 * d1.x + q2 * d2.x, Bt = q1 * d1.y + q2 * d2.y; float k = inversesqrt(max(dot(T, T), dot(Bt, Bt)) + 1e-20);
@@ -72,7 +87,8 @@ void main() {
   if (kind == 0 && vE.x >= 0.0 && dot(abs(vT), vec3(1.0)) + dot(abs(vM.xyz), vec3(1.0)) > 0.03) { vec3 b1 = dFdx(vB), b2 = dFdy(vB), U = b1 * d2.y - b2 * d1.y, W = b2 * d1.x - b1 * d2.x; if (d1.x * d2.y < d1.y * d2.x) { U = -U; W = -W; } U = normalize(U + 1e-12); W = normalize(W + 1e-12); mat3 E = mat3(vT.x, vM.x, vM.y, vM.x, vT.y, vM.z, vM.y, vM.z, vT.z); vec3 EU = E * U, EW = E * W; float uu = dot(U, EU), ww = dot(W, EW), uw = dot(U, EW), md = (uu + ww) * 0.5; vec4 e = vec4(uu, md + uw, ww, md - uw), amp = min(1.25 * sqrt(max(-e + 0.3 * max(e.zwxy, 0.0) - 0.08, 0.0)), 0.6);
     vec2 fu = vUv * 5.0; vec4 sl = (textureGrad(tFold, vec3(fu, 0.0), gx * 5.0, gy * 5.0) - 0.5) * 5.2 * amp, hi = (textureGrad(tFold, vec3(fu, 1.0), gx * 5.0, gy * 5.0) - 0.5) * 5.2 * amp; t -= vec2(sl.x + 0.7071 * (sl.y - sl.w), sl.z + 0.7071 * (sl.y + sl.w)); c *= 1.0 + 0.30 * clamp(dot(hi, vec4(1.0)), -1.0, 0.35); t *= 1.0 / max(1.0, length(t) / 0.90); }
   vec3 N = normalize(T * k * t.x + Bt * k * t.y + Ng * sqrt(max(0.05, 1.0 - dot(t, t))));
-  if (kind == ${KIND.MOUTH}) { writeG(c * 0.8, N, 0.30, 0.0, 0.0, 0.0, 0.45); return; }
+  if (kind == ${KIND.MOUTH}) { if (indoor(c, N, .30, .36)) return; writeG(c * 0.8, N, 0.30, 0.0, 0.0, 0.0, 0.45); return; }
+  if (indoor(c, N, 0.62, 1.0)) return;
   if (g.g > 0.30 + 0.40 * nz) { writeX(c, N, side > 0.5 ? mix(0.60, 0.36, sat(g.r * 2.2)) : mix(0.66, 0.50, sat(g.r * 1.6)), ${FLAG.SKIN}.0, pack8(Ng, rn) | uint(clamp(log2(max(vC.x, 4.0) / 4.0) / 0.45 + rn.x, 0.0, 15.0)) << 16 | uint(clamp((vC.y / 6.0 - 1.6) / 1.7 + rn.y, 0.0, 15.0)) << 20, 1.0); return; }
   if (kind == ${KIND.FACE} && texelFetch(tWho, ivec2(0, vK.y), 0).z < 0.5) { hair(c, textureLod(tSC, L, 4.5).rgb, Ng, 0.0, rn); return; }
   vec3 m0 = textureLod(tSC, L, 5.0).rgb; float y0 = lum(m0); m0 = 0.019 * exp(-y0 / 0.035) * mix(vec3(1.0), m0 / max(y0, 0.003), 0.6); c = c * (1.0 + 0.65 * lum(m0) / max(y0, 0.006)) + 0.35 * m0; writeG(c, N, mix(0.90, 0.40, sat(g.r * 1.6)), 0.0, ${FLAG.CLOTH}.0, 0.0, 1.0); // no dyed cloth is blacker than about three percent
@@ -84,7 +100,8 @@ const _m = new THREE.Matrix4(), _f = new THREE.Frustum(), _s = new THREE.Sphere(
 export class FolkDraw {
   constructor(engine, L) {
     Object.assign(this, { engine, L, list: [], cap: 0, slots: Array(SLOTS).fill(null), deformer: new Deform(engine, L), dt: 0, time: 0, reach: [5.5, 13, 36, 95, 1100], fade: .14 }); const u = v => ({ value: v }), fixed = { tPt: u(L.tPt), tBw: u(L.tBw), tWho: u(L.tWho) };
-    this.shared = { ...fixed, tDraw: u(null), tPose: u(null), tPrev: u(null), tPos: u(null), tOld: u(null), tNrm: u(this.deformer.nrm.textures[0]), tStr: u(this.deformer.nrm.textures[1]), tFold: u(L.folds), tSC: u(L.small.C), tSN: u(L.small.N), uFew: u(L.few), tBC: u(L.big.C), tBN: u(L.big.N), tBH: u(L.big.H) }; const mat = this.mat = gMaterial({ name: 'folk', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: this.shared }); mat.shadow.uniforms = { ...mat.shadow.uniforms, tDraw: u(null) }; engine.r.extensions.has('WEBGL_multi_draw'); for (const m of [mat.main, mat.shadow]) m.vertexShader = '#extension GL_ANGLE_multi_draw : enable\n' + m.vertexShader;
+    this.visitor = new THREE.Vector4(0, 0, 0, -1);
+    this.shared = { ...fixed, uVisitor: u(this.visitor), tDraw: u(null), tPose: u(null), tPrev: u(null), tPos: u(null), tOld: u(null), tNrm: u(this.deformer.nrm.textures[0]), tStr: u(this.deformer.nrm.textures[1]), tFold: u(L.folds), tSC: u(L.small.C), tSN: u(L.small.N), uFew: u(L.few), tBC: u(L.big.C), tBN: u(L.big.N), tBH: u(L.big.H) }; const mat = this.mat = gMaterial({ name: 'folk', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: this.shared }); mat.shadow.uniforms = { ...mat.shadow.uniforms, tDraw: u(null) }; engine.r.extensions.has('WEBGL_multi_draw'); for (const m of [mat.main, mat.shadow]) m.vertexShader = '#extension GL_ANGLE_multi_draw : enable\n' + m.vertexShader;
     this.mesh = {}; for (const [k, m, scene] of [['main', mat.main, engine.opaque], ['shadow', mat.shadow, engine.casters]]) { const o = new THREE.Mesh(L.geo, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.visible = false; Object.assign(o, { isBatchedMesh: true, _colorsTexture: null, _matricesTexture: null, _indirectTexture: null, _multiDrawInstances: null, _multiDrawCount: 0 }); scene.add(o); this.mesh[k] = o; }
     this.moves = this.mesh.shadow.moves = true; this.room(64); (engine.sets ??= []).push(this);
   }
