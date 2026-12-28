@@ -5,7 +5,9 @@
 // Beyond the scan (the islands' far shores, the city's southern edge) trees stand wherever the infrared picture shows a canopy.
 import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp';
 import { RAW, WORK, ROOT, toLocal } from '../data/lib.mjs';
-import { lidar, grid, footprints, bbox, area2, OUT, rng, hashStr } from '../build/geo.mjs'; import { mover } from './outline-offset.mjs';
+import { cityGrid } from './ground/terraces.mjs';
+import { playingFields } from './trees/fields.mjs';
+import { lidar, footprints, bbox, area2, OUT, rng, hashStr } from '../build/geo.mjs'; import { mover } from './outline-offset.mjs';
 import { HERO, EXT, SEA, ClassGrid, Segments, inBox, clamp } from './lib.mjs';
 import { layout, CLS } from './layout.mjs';
 import { crookedTrees, inBlock } from './crooked-trees.mjs'; import { hasPlants, plants } from './plants.mjs';
@@ -39,7 +41,7 @@ const classOf = latin => { const s = (latin || '?').toLowerCase(); for (const [r
 const interp = (h, inches) => { const x = [3, 10, 20, 35], v = clamp(inches, 2, 60); if (v <= 3) return h[0] * (0.7 + 0.3 * v / 3); for (let i = 1; i < 4; i++) if (v <= x[i]) return h[i - 1] + (h[i] - h[i - 1]) * (v - x[i - 1]) / (x[i] - x[i - 1]); return h[3] * (1 + 0.004 * (v - 35)); };
 
 // ---- Ground, exactly as the page samples it -------------------------------------------------------------------------------------------------------------------
-const fine = lidar('hero', 'terrain.f32'), dem = grid('dem_city'), groundAt = (x, z) => inBox(HERO, x, z, 1) ? fine.at(x, z) : Math.max(-12, dem.at(x, z));
+const fine = lidar('hero', 'terrain.f32'), dem = cityGrid(), groundAt = (x, z) => inBox(HERO, x, z, 1) ? fine.at(x, z) : Math.max(-12, dem.at(x, z));
 
 const trees = []; // { x, z, id, H, R, seed, pit, kind }: kind 0 inventory, 1 measured crown, 2 park or wood, 3 yard
 const put = (x, z, id, H, R, o = {}) => { const S = SP[id], h = clamp(H, S.lim[0], S.lim[1]); trees.push({ x, z, id, H: h, R: o.set ? R : clamp(R, h * S.r * 0.62, h * S.r * 1.6), seed: (hashStr(`${x.toFixed(1)}|${z.toFixed(1)}|${id}`) % 65536) / 65536, pit: 0, kind: 0, ...o }); return trees.at(-1); };
@@ -200,7 +202,8 @@ const outside = (x, z, far = 6) => { if (roofs.at(x, z) !== 1) return [x, z]; fo
 { for (const t of trees) t.own = t.k != null; const r = await streetKinds(trees); log(r.kinds, 'conifers on sidewalks became street trees,', r.raised, 'young trees raised'); }
 // Alcatraz brings its own plants (src/world/assets/landmarks).
 for (const t of trees) { const m = marin(t.x, t.z); if (m === null) continue; if (!m) { t.H = 0; continue; } if (t.id !== m.id) { t.id = m.id; t.H = Math.min(34, t.H * m.k); } } for (const t of await groves(trees.filter(t => t.H > 0).map(t => [t.x, t.z]))) trees.push({ ...t, kind: 2, pit: 0 });
-const ISLAND = [-700, -3200, 200, -2400], list = trees.filter(t => t.H > 0 && !inBox(ISLAND, t.x, t.z) && t.x > cityBox[0] && t.x < cityBox[2] && t.z > cityBox[1] && t.z < cityBox[3]), n = list.length, first = t => inBox(HERO, t.x, t.z) || t.k != null ? 0 : 1; { const C = 48 * 16, key = t => (Math.floor((t.x + 9600) / C) + Math.floor((t.z + 3600) / C) * 64), way = t => weave((t.x + 9600) % C, (t.z + 3600) % C); list.forEach(t => { t.o = first(t) * 1e12 + key(t) * 2097152 + way(t); }); list.sort((a, b) => a.o - b.o); } const m = list.filter(t => !first(t)).length, F = { at: new Float32Array(n * 2), size: new Float32Array(n * 2), kind: new Uint8Array(n * 4), seed: new Uint16Array(m) };
+const onField = playingFields();
+const ISLAND = [-700, -3200, 200, -2400], list = trees.filter(t => !onField(t.x, t.z, t.kind) && t.H > 0 && !inBox(ISLAND, t.x, t.z) && t.x > cityBox[0] && t.x < cityBox[2] && t.z > cityBox[1] && t.z < cityBox[3]), n = list.length, first = t => inBox(HERO, t.x, t.z) || t.k != null ? 0 : 1; { const C = 48 * 16, key = t => (Math.floor((t.x + 9600) / C) + Math.floor((t.z + 3600) / C) * 64), way = t => weave((t.x + 9600) % C, (t.z + 3600) % C); list.forEach(t => { t.o = first(t) * 1e12 + key(t) * 2097152 + way(t); }); list.sort((a, b) => a.o - b.o); } const m = list.filter(t => !first(t)).length, F = { at: new Float32Array(n * 2), size: new Float32Array(n * 2), kind: new Uint8Array(n * 4), seed: new Uint16Array(m) };
 list.forEach((t, i) => { F.at.set([t.x, t.z], i * 2); F.size.set([t.H, t.R], i * 2); F.kind.set([IDS.indexOf(t.id), t.kind | (t.k != null ? t.k + 1 << 2 : 0), Math.round((t.pit || 0) * 50), along(t)], i * 4); if (i < m) F.seed[i] = Math.round(t.seed * 65535); });
 const by = {}; for (const t of list) by[t.id] = (by[t.id] || 0) + 1; const T = { species: IDS, n, hero: HERO, data: { at: { array: F.at }, size: { array: F.size }, kind: { array: F.kind }, seed: { array: F.seed } } }, bin = written(T, await tints(T, { log })); fs.writeFileSync(TO, bin);
 log(n, 'trees', (bin.length / 1e6).toFixed(1), 'MB', JSON.stringify(by));
