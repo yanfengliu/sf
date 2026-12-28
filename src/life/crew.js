@@ -19,8 +19,9 @@ export class Crews {
       const duties = all.filter(d => d.yard === y).sort((a, b) => a.t0 - b.t0), seats = []; for (const d of duties) for (let k = 0; k < d.crew; k++) seats.push({ d, second: k > 0 }); const people = s.l.filter(p => { const o = s.off.get(p); return o !== wd && (o + 1) % 7 !== wd && !this.work.absent(p, day); }), extra = people.length - seats.length;
       // One after the other in the order of the clock; those too many are on call at the yard, spread over the day.
       const spare = new Set(); if (extra > 0) for (let k = 0; k < extra; k++) spare.add(Math.floor((k + 0.5) * people.length / extra)); let i = 0; people.forEach((p, k) => { if (spare.has(k)) { const near = seats[Math.min(seats.length - 1, i)]; const t0 = Math.max(3600, Math.min(16 * 3600, near ? near.d.t0 : 3 * 3600)); r.by.set(p, { how: 'crew', loc: this.yards.get(y), from: t0, to: t0 + 7.5 * 3600, standby: true }); r.spare++; return; } const q = seats[i++]; if (!q) return; r.by.set(p, { how: 'crew', loc: this.yards.get(y), from: q.d.t0, to: q.d.t1, d: q.d, second: q.second }); });
-      // Too few: whoever is off and has slept takes the duty as overtime.
-      for (; i < seats.length; i++) { const q = seats[i], p = s.l.find(p => !people.includes(p) && !r.by.has(p) && !this.work.absent(p, day)); if (p === undefined) { r.open++; continue; } r.by.set(p, { how: 'crew', loc: this.yards.get(y), from: q.d.t0, to: q.d.t1, d: q.d, second: q.second, overtime: true }); }
+      // Remaining runs start late. Offer overtime to the latest starters
+      // on their day off, so the first crew tomorrow can sleep.
+      for (; i < seats.length; i++) { const q = seats[i], p = s.l.findLast(p => !people.includes(p) && !r.by.has(p) && !this.work.absent(p, day)); if (p === undefined) { r.open++; continue; } r.by.set(p, { how: 'crew', loc: this.yards.get(y), from: q.d.t0, to: q.d.t1, d: q.d, second: q.second, overtime: true }); }
     }
     for (const [p, e] of r.by) if (e.d) for (const q of e.d.pieces) for (const t of q.trips) { let c = r.trips.get(t); if (!c) r.trips.set(t, c = [-1, -1]); c[e.second ? 1 : 0] = p; } return r;
   }

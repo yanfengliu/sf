@@ -9,7 +9,7 @@ const KEEP = 20000; export const DRIVEN = new Set([act.car, act.cab, act.lift, a
 // Kinds of places without a roof, and what is done in front of a door wherever that is.
 export const AIR = new Set(['park', 'playground', 'dogpark', 'court', 'beach', 'sight', 'spot', 'market', 'carpark']), DOORSTEP = new Set([act.hail, act.bite, act.cone, act.stop, act.waitfor, act.perform, act.carline, act.air]);
 // Sights under a roof: a market hall, a tower, a maze. Nobody sees from the street who is in there.
-const ROOFED = /^(San Francisco Ferry Building|Magowan's Infinite Mirror Maze|Camera Obscura|Gregangelo Museum|Hamon Tower|McLaren Lodge|Mish House|Matter of Trust Eco-Home|South American Tropical Rainforest & Aviary|Transamerica Pyramid|Bank of Canton)$/;
+const ROOFED = /^(Fort Point|San Francisco Ferry Building|Magowan's Infinite Mirror Maze|Camera Obscura|Gregangelo Museum|Hamon Tower|McLaren Lodge|Mish House|Matter of Trust Eco-Home|South American Tropical Rainforest & Aviary|Transamerica Pyramid|Bank of Canton)$/;
 export const openAir = (W, l) => { if (!(l >= 0 && l < AT.HOME) || !AIR.has(W.kind(l))) return false; W.roofed ??= new Set(Array.from({ length: W.nPlaces }, (_, i) => i).filter(i => W.kind(i) === 'sight' && ROOFED.test(W.placeName(i) ?? ''))); return !W.roofed.has(l); };
 // Done in a car that stands: at the curb nearest to the door.
 export const ATCURB = new Set([act.calls, act.pickup, act.handover, act.park]); const CITY = [-9900, -4400, 4900, 11100];

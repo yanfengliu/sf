@@ -18,8 +18,11 @@ export class Games {
   #when(p, day, s) {
     const { W, K } = this, h = W.homeOf[p]; if (h < 0 || K.trip(h, day) || K.ill(p, day)) return null; let small = false, others = 0; for (let q = W.first[h]; q < W.first[h + 1]; q++) { const a = W.age(q); if (a < 11) small = true; else if (q !== p && a > 17) others++; } if (small && !others) return null;
     const d = K.duty(p, day), y = K.duty(p, day - 1), a = W.age(p), u = roll(W.seed, 'plays at', p, day), v = roll(W.seed, 'plays at 2', p, day), off = K.date(day).off || K.date(day).wd > 4, bell = (m, w) => (m + w * (u + v - 1)) * H; if (y && y.to > 86400 - 2 * H) return null;
-    if (d) { const lo = d.to + (d.how === 'home' ? 25 : 50) * M, last = 15.25 * H; if (lo <= last && lo > 8 * H) return [lo, last, Math.min(last, Math.max(lo, 13.4 * H) + 40 * M * u)]; if (s < 3 && d.from > 5.4 * H && u < 0.4) return [FIRST, d.from - (LONG[s] + 50) * M, FIRST + 20 * M]; return lo <= last && lo > 0 ? [Math.max(lo, 5 * H), last, Math.max(lo + H, bell(12, 3))] : null; }
-    const like = s === 6 ? bell(7.6, 2.6) : a > 59 ? bell(5.4, 2.2) : off ? bell([6.6, 6.4, 9.6, 7.8, 8, 8.6][s], [3.4, 3, 3.6, 3.6, 3.4, 3][s]) : bell([7.6, 6.2, 11.8, 13.2, 13.8, 12][s], [5, 3.4, 2.8, 2, 1.2, 3][s]); return [Math.max(FIRST, like - 2.2 * H), Math.min(15.25 * H, like + 2.2 * H), like];
+    // A player due before dawn needs the trip home, supper and sleep
+    // before getting ready for work. Reserve nine hours after the match.
+    const next = K.duty(p, day + 1), last = next && next.how !== 'home' && next.how !== 'care' ? Math.min(15.25 * H, 86400 + next.from - 9 * H - LONG[s] * M) : 15.25 * H;
+    if (d) { const lo = d.to + (d.how === 'home' ? 25 : 50) * M; if (lo <= last && lo > 8 * H) return [lo, last, Math.min(last, Math.max(lo, 13.4 * H) + 40 * M * u)]; if (s < 3 && d.from > 5.4 * H && u < 0.4) return [FIRST, d.from - (LONG[s] + 50) * M, FIRST + 20 * M]; return lo <= last && lo > 0 ? [Math.max(lo, 5 * H), last, Math.max(lo + H, bell(12, 3))] : null; }
+    const like = s === 6 ? bell(7.6, 2.6) : a > 59 ? bell(5.4, 2.2) : off ? bell([6.6, 6.4, 9.6, 7.8, 8, 8.6][s], [3.4, 3, 3.6, 3.6, 3.4, 3][s]) : bell([7.6, 6.2, 11.8, 13.2, 13.8, 12][s], [5, 3.4, 2.8, 2, 1.2, 3][s]); return [Math.max(FIRST, like - 2.2 * H), Math.min(last, like + 2.2 * H), like];
   }
   #open(day) {
     this.day = day; this.at = new Map(); this.all = []; const { W } = this, date = this.K.date(day); if (!(W.courts?.length)) return; const men = Array.from({ length: MATCHES }, () => []);

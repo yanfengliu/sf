@@ -20,6 +20,17 @@ export class World {
     const wf = this.wfirst = new Uint32Array(this.nPlaces + 1); for (let p = 0; p < this.nPeople; p++) if (this.job[p] >= 0) wf[this.job[p] + 1]++; for (let i = 0; i < this.nPlaces; i++) wf[i + 1] += wf[i]; { const at = wf.slice(); this.wlist = new Uint32Array(wf[this.nPlaces]); for (let p = 0; p < this.nPeople; p++) if (this.job[p] >= 0) this.wlist[at[this.job[p]]++] = p; }
     this.staff = new Map(); for (let p = 0; p < this.nPeople; p++) if (this.pos[p] >= 0) { const l = this.staff.get(this.job[p]); if (l) l.push(p); else this.staff.set(this.job[p], [p]); } this.visitsOf = new Map(); this.visitsTo = new Map(); for (let i = 0; i < vi.who.length; i++) { for (const [m, k] of [[this.visitsOf, vi.who[i]], [this.visitsTo, vi.home[i]]]) { const l = m.get(k); if (l) l.push(i); else m.set(k, [i]); } }
     this.ages = new Uint8Array(this.nPeople); this.byWay = new Uint8Array(this.nPeople); this.rosters = new Map(); this.junctions = new Map(); this.gates = GATES.map(g => { const e = this.walk.near(g.x, g.z, null, 400); return { ...g, spot: e.edge * 256 + Math.round(e.t * 255) }; }); this.bySpot = new Map();
+    // Alamo Square's old map point is in the dog run. Use the path up
+    // the east lawn for a walk or a picnic. A route and its standing
+    // places must finish together, including with the older place table.
+    const park = this.names.indexOf('Alamo Square'), i = park < 0 ? -1 : this.place.pname.indexOf(park);
+    if (i >= 0 && this.kind(i) === 'sight' && this.place.pxz[2 * i] < -1300) {
+      const x = -1212, z = 2844, e = this.walk.near(x, z, null, 20);
+      if (e) {
+        this.place.pxz[2 * i] = x; this.place.pxz[2 * i + 1] = z;
+        this.place.pdoor[i] = e.edge * 256 + Math.round(e.t * 255);
+      }
+    }
   }
   #commuterRecords(rows) { // rows of the person table of outside.json: their families stand together in life.bin in the order of the household table, so look the row up once
     const n = this.r.age.length - this.local; if (this.r.outrow) { for (let i = 0; i < rows.length; i++) this.rec[this.nResidents + i] = this.r.outrow[rows[i]]; } else for (let i = 0; i < rows.length; i++) this.rec[this.nResidents + i] = this.local + rows[i] % n;
@@ -49,7 +60,7 @@ export class World {
   get mended() { return this.right ??= new Map(Array.from({ length: this.nPlaces }, (_, i) => i).filter(i => this.kind(i) === 'sight' && this.placeName(i) === 'Alamo Square').map(i => [i, 'Mo-Su 05:00-24:00'])); }
   // The boards of a fitness trail stand on the map as parks: TOUCH TOES, SIT & REACH.
   board(i) { return this.kind(i) === 'park' && /^[^a-z]{6,}$/.test(this.names[this.place.pname[i]] ?? ''); }
-  placeName(i) { if (this.board(i)) return ''; return this.names[this.place.pname[i]]; }
+  placeName(i) { if (this.board(i)) return ''; const name = this.names[this.place.pname[i]]; if (!name && this.kind(i) === 'sight' && Math.hypot(this.place.pxz[2 * i] + 5020.8, this.place.pxz[2 * i + 1] + 994.2) < 2) return 'the waterfront at Fort Point'; return name; }
   // The kind of hall. Under one heading the census counts shelters, group homes, houses of the church, rooms of people who work, and crews that live on their boats. Who earns a living there has a room in a residential hotel, clergy one in a rectory; in a small house without work it is a group home; at the Wharf it is a boat.
   hallKind(i) { const k = this.halls.kinds[this.halls.hallkind[i]]; return k !== 'shelter' ? k : (this.other ??= this.#others())[i]; }
   #others() { const { hallkind, hallhouse } = this.halls, many = new Map(); for (const h of hallhouse) many.set(h, (many.get(h) ?? 0) + 1); return Array.from(hallkind, (_, i) => { const p = this.inHomes + i, [x, z] = this.xz(AT.HALL + i), job = this.job[p] !== -1, occ = this.get(p, 'occ'); return x > -420 && x < 620 && z < -590 ? 'boat' : job && (occ === 2040 || occ === 2050 || occ === 2060) ? 'rectory' : job && this.get(p, 'income') > 25000 ? 'sro' : many.get(hallhouse[i]) <= 24 ? 'group' : 'shelter'; }); }
@@ -61,9 +72,9 @@ export class World {
   roster(i) { let r = this.rosters.get(i); if (!r) this.rosters.set(i, r = roster({ id: i, kind: this.kind(i), hours: this.hours(i), size: this.place.psize[i] })); return r; }
   seats(i) { return this.place.pseats[i] || Math.max(1, Math.round((KINDS[this.kind(i)].seats ?? 20) * this.place.psize[i])); }
   // Places of a need that a block knows, best first.
-  near(block, need) { const k = block * this.nNeeds + this.needAt[need], a = this.known.kfirst[k], b = this.known.kfirst[k + 1], l = this.known.kplace.subarray(a, b); return need === 'sight' && l.some(i => this.fenced.has(i)) ? l.filter(i => !this.fenced.has(i)) : l; }
-  // Gardens with a fence and a ticket: nobody who lives here strolls through or walks a dog there.
-  get fenced() { return this.shut ??= new Set(Array.from({ length: this.nPlaces }, (_, i) => i).filter(i => /^Japanese Tea Garden$/.test(this.placeName(i) ?? ''))); }
+  near(block, need) { const k = block * this.nNeeds + this.needAt[need], a = this.known.kfirst[k], b = this.known.kfirst[k + 1], l = this.known.kplace.subarray(a, b); return need === 'sight' && l.some(i => this.skipWalk.has(i)) ? l.filter(i => !this.skipWalk.has(i)) : l; }
+  // Ordinary walks use the park once. The district and the view of the houses are the same lawn at Alamo Square. Tickets and gates also rule out a casual walk.
+  get skipWalk() { return this.shut ??= new Set(Array.from({ length: this.nPlaces }, (_, i) => i).filter(i => /^(Japanese Tea Garden|Fort Point|Painted Ladies|Alamo Square Historic District)$/.test(this.placeName(i) ?? ''))); }
   blockOf(loc) { const k = locKind(loc); if (k === 'place') { const b = this.place.pblock[loc]; if (b >= 0) return b; const h = this.place.phouse[loc]; return h >= 0 ? this.house.hblock[h] : this.#blockAt(loc); } if (k === 'home') return this.house.hblock[this.homeHouse[loc - AT.HOME]]; if (k === 'hall') return this.house.hblock[this.halls.hallhouse[loc - AT.HALL]]; if (k === 'site') return this.house.hblock[loc - AT.SITE]; if (k === 'room') { if (!(loc >= AT.ROOM)) throw new Error('no such place: ' + loc); return this.blockOf(roomPlace(loc)); } return this.#blockAt(loc); }
   #blockAt(loc) { if (!this.blockCache) this.blockCache = new Map(); let b = this.blockCache.get(loc); if (b !== undefined) return b; const [x, z] = this.xz(loc); let d = 1e12; for (let i = 0; i < this.blocks; i++) { if (this.bmid[i] < 0) continue; const e = (this.bxz[i * 2] - x) ** 2 + (this.bxz[i * 2 + 1] - z) ** 2; if (e < d) { d = e; b = i; } } this.blockCache.set(loc, b); return b; }
   xz(l) { const k = locKind(l); if (k === 'place') return [this.place.pxz[l * 2], this.place.pxz[l * 2 + 1]]; if (k === 'home') { const h = this.homeHouse[l - AT.HOME]; return [this.house.hxz[h * 2], this.house.hxz[h * 2 + 1]]; } if (k === 'hall') { const h = this.halls.hallhouse[l - AT.HALL]; return [this.house.hxz[h * 2], this.house.hxz[h * 2 + 1]]; } if (k === 'site') return [this.house.hxz[(l - AT.SITE) * 2], this.house.hxz[(l - AT.SITE) * 2 + 1]]; if (k === 'gate') return [this.gates[l - AT.GATE].x, this.gates[l - AT.GATE].z]; if (k === 'room') return this.xz(roomPlace(l)); if (k === 'stop') { const q = l - AT.STOP; return [this.transit.xz[q * 2], this.transit.xz[q * 2 + 1]]; } const t = l - AT.AWAY; return l === AT.FAR ? [9000, 14000] : [this.transit.txz[t * 2], this.transit.txz[t * 2 + 1]]; }

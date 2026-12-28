@@ -2,7 +2,7 @@
   "about": "What the maps do not say about single places, or say wrongly. Places are found by their name in OpenStreetMap; near: metres in the local frame; at: where people arrive there, when the map has its middle. Rooms of hotels as the hotels state them. Sources: the houses' own pages and local.json (tools/life), which names the source of each fact.",
   "places": [
     {"name":"San Francisco Ferry Building","kind":"sight","hours":"Mo-Su 07:00-21:00"},
-    {"name":"Alamo Square","kind":"sight","hours":"Mo-Su 05:00-24:00"},
+    {"name":"Alamo Square","at":[-1212,2844],"kind":"sight","hours":"Mo-Su 05:00-24:00"},
     {"name":"Pride Barbie Doll Display in private windows","closed":true},
     {"name":"Jimmy Hendrix house","closed":true},
     {"name":"Hotel Zephyr San Francisco","rooms":361,"level":2},
