@@ -153,8 +153,16 @@ function endsOf(shared, l, here, at) {
 // Cuts a way from some halls to a place out of the rooms between them. -> did it work?
 function reachOut(P, zone, l, own, q, on) {
   const z = { loops: own.flatMap(o => o.loops), home: -1, public: true }, rects = squeeze(P, l, z, [null, q.ms ?? [q.m]], WIDE, true) || squeeze(P, l, z, [null, q.ms ?? [q.m]], SLIM, true); if (!rects) return false; if (q.pad) rects.push(q.pad);
+  // A narrow cut against a sloping wall can leave only clockwise
+  // fragments. Keep the affected rooms intact if no hall can be sewn.
+  const saved = on.map(z => [z, z.loops, z.area]);
   const hurt = new Set(), cut = carve(l, on, rects.map(r => (r === q.pad ? r : widen(r, on))), o => own.includes(o) || SOLID.test(o.use), hurt); if (!cut.length) return false;
-  const to = own.map(o => [cut.reduce((a, p) => a + touching(o.loops, p), 0), o]).sort((a, b) => b[0] - a[0])[0][1], ps = parts(join([to.loops, ...cut])); to.loops = ps[0]; to.area = area(ps[0]); for (const p of ps.slice(1)) if (area(p) > 0.02) zone(P, l, -1, to.use, p, { public: true }); mendZones(P, l, hurt, zone); P.joined = (P.joined ?? 0) + 1; return true;
+  const to = own.map(o => [cut.reduce((a, p) => a + touching(o.loops, p), 0), o]).sort((a, b) => b[0] - a[0])[0][1], ps = parts(join([to.loops, ...cut]));
+  if (!ps.length) {
+    for (const [z, loops, a] of saved) if (hurt.has(z)) { z.loops = loops; z.area = a; }
+    return false;
+  }
+  to.loops = ps[0]; to.area = area(ps[0]); for (const p of ps.slice(1)) if (area(p) > 0.02) zone(P, l, -1, to.use, p, { public: true }); mendZones(P, l, hurt, zone); P.joined = (P.joined ?? 0) + 1; return true;
 }
 
 export function necks(P, zone) {

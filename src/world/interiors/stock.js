@@ -18,7 +18,9 @@ export class Stock {
     Object.assign(this, { recs, facts: known, first: recs.length, shut: panes, stood: whole, town, sheet, sheets: new Map(), loading: 0, kept: new Map(), balls: recs.map(ballOf), far: new Map(), grid: new Map() });
     this.balls.forEach((b, i) => { const k = Math.floor(b[0] / CELL) + ',' + Math.floor(b[2] / CELL); if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(i); }); this.widest = Math.max(0, ...this.balls.map(b => b[3]));
   }
-  has(i) { return i >= 0 && (i < this.first || !!this.town && i - this.first < this.town.T.n); }
+  // The outline table grows when the southern streets arrive. T.n stays
+  // the number covered by San Francisco's records (Town.more).
+  has(i) { return i >= 0 && (i < this.first || !!this.town && i - this.first < this.town.T.o.length / 2); }
   // The record without what people corrected by hand (regions.js): the helpers put that on themselves, because it may hold functions.
   rec(i) {
     if (i < this.first) return this.recs[i]; let r = this.kept.get(i); if (r) return r; const t = this.town, j = i - this.first, s = t.shops?.get(j), l = t.strings?.get(j); r = recordOf(t.T, j, t.ground); if (s) r.shops = s; if (l) r.strings = l; if (this.kept.size >= KEPT) this.kept.delete(this.kept.keys().next().value); this.kept.set(i, r); return r;
@@ -38,7 +40,11 @@ export class Stock {
   }
   // What is known about house i: null: nothing, undefined: its sheet is still on the way.
   known(i) {
-    if (i < this.first) return this.facts[i] ?? null; const [x, , z] = this.middle(i), s = sheetAt(x, z); if (!this.sheets.has(s)) { this.loading++; this.sheets.set(s, this.sheet(s).catch(e => { console.error('[sf] facts of the insides, sheet', s, e.message); return new Map(); }).then(m => { this.sheets.set(s, m); this.loading--; return m; })); }
+    if (i < this.first) return this.facts[i] ?? null;
+    // Outside the survey, use the same generated rooms as a city house
+    // with no record. A sheet can contain houses of both kinds.
+    if (i - this.first >= this.town.T.n) return null;
+    const [x, , z] = this.middle(i), s = sheetAt(x, z); if (!this.sheets.has(s)) { this.loading++; this.sheets.set(s, this.sheet(s).catch(e => { console.error('[sf] facts of the insides, sheet', s, e.message); return new Map(); }).then(m => { this.sheets.set(s, m); this.loading--; return m; })); }
     const m = this.sheets.get(s); return m instanceof Map ? m.get(place(x, z)) ?? null : undefined;
   }
   async told(i) { if (this.known(i) === undefined) await this.sheets.get(sheetAt(this.middle(i)[0], this.middle(i)[2])); return this.known(i); }
