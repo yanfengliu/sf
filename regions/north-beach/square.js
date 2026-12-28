@@ -6,6 +6,7 @@ import { frame } from '../../src/world/assets/landmarks/parts.js';
 import { body, limb, sculpt, twin } from './sculpt.js';
 import { AT, CAFES, DISCS, FAN, HEARTS, MASTS, PAVILIONS, PLINTHS, SE, TABLES, TURN } from './union-plan.js';
 
+plain('usTube', 'concrete', { always: true, weather: [0, 0, 0, 0] });
 plain('usPaint', 'metal', { weather: [0.05, 0.14, 0.05, 0] });
 plain('usStone', 'concrete', { weather: [0.1, 0.12, 0.08, 0] });
 win('usCafe', { cell: [1.5, 2.8], open: [0.02, 0.015, 0.98, 0.985], depth: 0.05, panes: [1, 3], bar: [0.05, 0.05], glass: '#26302e', shine: 0.4, frame: '#a9ada8', blinds: 0, lit: 1, rough: 0.08, kind: 'metal', weather: [0.03, 0.05, 0.02, 0] });
@@ -85,6 +86,80 @@ function table(G, W, f, [u, v, y, k], near) {
   if (k < 3) { const col = k === 1 ? 0x86a5bf : 0xd29a1f, m = 8, R = 1.36; G.use(0xa9a69c, { sty: STY.smooth, rough: 0.4 }); G.cyl(u, v, 0.022, y + 0.7, y + 2.72, near ? 8 : 4, false); for (let i = 0; i < m; i++) { const a = i * PI / 4 + 0.2, b = a + PI / 4, A = [u + R * cos(a), y + 2.16, v + R * sin(a)], B = [u + R * cos(b), y + 2.16, v + R * sin(b)], C = [u, y + 2.68, v], M = [(A[0] + B[0]) / 2, y + 2.19, (A[2] + B[2]) / 2]; G.use(shade(col, 0.94 + 0.06 * (i % 2)), { sty: STY.usStone, rough: 0.85, ex: 0 }); G.tri(...B, ...M, ...C); G.tri(...M, ...A, ...C); G.use(k === 1 ? 0xd6e8f4 : 0xffcf58, { sty: STY.usStone, rough: 0.9 }); /* the sun shines through the cloth: its underside is as light as paint can be */ const l = p => [p[0], p[1] - 0.012, p[2]]; G.tri(...l(M), ...l(B), ...l(C)); G.tri(...l(A), ...l(M), ...l(C)); if (near) { W.use(0xb9b6aa); W.seg(...f.w(A[0], A[1] - 0.02, A[2]), ...f.w(C[0], C[1] - 0.03, C[2]), 0.006); W.seg(...f.w(mix(A[0], u, 0.45), mix(A[1], C[1], 0.45) - 0.02, mix(A[2], v, 0.45)), ...f.w(u, y + 1.95, v), 0.005); } } if (near) { G.use(0xa9a69c, { sty: STY.smooth, rough: 0.4 }); ball(G, u, y + 2.73, v, 0.04, 8); } }
 }
 
+// Geary Street. The pavement of the square hangs over the brow of
+// the ramps (union-plan.js). Keep all three openings, their returns,
+// the change of grade and the rows of lamps at both distances.
+function garage(G, F, near) {
+  const paint = (colour, ex = 0) => G.use(colour, { sty: STY.usPaint, rough: .56, ex });
+  const cast = (colour, ex = 0) => G.use(colour, { sty: STY.usStone, rough: .83, ex });
+  const lip = 25.46, toe = 11.55, high = 21.95;
+  // The apron falls a little towards Stockton. Carry it down under
+  // the plaza in two pitches, with the steeper one out of the sun.
+  const level = (u, v) => 19.403 - .0031 * u + .042 * (v - lip) + .07 * min(0, v - 23);
+  const ramp = (a, b, v, z, h = 0) => G.quad(
+    a, level(a, v) + h, v, b, level(b, v) + h, v,
+    b, level(b, z) + h, z, a, level(a, z) + h, z, a, v, b, z);
+  const columns = [-10.85, -3.75, 3.95, 11.05];
+  cast(0x948d80);
+  G.box(-11.15, high, 25.28, 11.35, 22.42, 25.62, '');
+  for (const u of columns) G.box(u - .30, 18.6, 25.2, u + .30, high, 25.56);
+  for (let i = 0; i < 3; i++) {
+    const a = columns[i] + .30, b = columns[i + 1] - .30, mid = (a + b) / 2;
+    // Pale reveals, a deeper beam and the return behind it. Keep
+    // the distant end in shadow, beyond the last pair of columns.
+    cast(0x151818, 5);
+    G.wall(a, toe, b, toe, 17.6, high);
+    for (const [front, back, wall, floor, ex] of [
+      [25.28, 23, 0xbeb9a9, 0x817d73, 30],
+      [23, 20.32, 0xa09f92, 0x676761, 24],
+      [20.32, 16.5, 0x85877b, 0x4a4a45, 19],
+      [16.5, toe, 0x444841, 0x282a29, 12],
+    ]) {
+      cast(wall, ex);
+      G.wall(a, front, a, back, 17.6, high);
+      G.wall(b, back, b, front, 17.6, high);
+      G.quad(a, high, back, b, high, back, b, high, front, a, high, front, a, back, b, front);
+      cast(floor, ex - 5);
+      ramp(a, b, front === 25.28 ? lip + .06 : front, back);
+      paint(0xb79547, ex);
+      for (const u of [a + .22, b - .32]) ramp(u, u + .10, front, back, .012);
+      if (near) {
+        paint(0xccc9ad, ex - 4);
+        for (let v = back + .13; v < front; v += 1.7) ramp(mid - .045, mid + .045, min(front, v + .76), v, .012);
+      }
+    }
+    cast(0x636657, 21);
+    G.box(a, 21.49, 20.26, b, high, 20.58, '');
+    // A lower landing and a second beam recede with the ramp.
+    cast(0x72776a, 20);
+    G.box(a, 21.06, 16.11, b, high, 16.57, '');
+    for (const u of [a, b - .34]) G.box(u, 18, 16.05, u + .34, 21.07, 16.69);
+    paint(0xc4a256, 29);
+    for (const u of [a, b - .35]) G.box(u, 18.81, 16.689, u + .35, 19.09, 16.701);
+    for (const u of [a, b - .21]) G.box(u, 18.6, 20.19, u + .21, high, 20.67);
+    for (const [z, fall] of [[24.25, 0], [20.92, .18], [17.6, .57], [13.1, 1.19]]) {
+      cast(0x646658, 17);
+      G.box(mid - 2.42, 21.84 - fall, z - .14, mid + 2.42, high - fall, z + .14, '');
+      if (fall) for (const u of [mid - 1.83, mid + 1.83]) G.cbox(u, high - fall / 2, z, .024, fall, .024);
+      G.use(0xfff9e9, { sty: STY.usTube, ex: z < 16 ? 142 : 222, rough: .38 });
+      for (const x of [mid - 2.34, mid + .07]) G.box(x, 21.775 - fall, z - .085, x + 2.27, 21.845 - fall, z + .085, 't');
+    }
+    // A suspended height bar. The two brackets project from the
+    // beam so that the bar reads in front of the opening in profile.
+    paint(0xeba92a, 43);
+    G.box(mid - 2.89, 21.61, 25.73, mid + 2.89, 21.746, 25.84, '');
+    if (near) {
+      F.use(0x31322e, { sty: STY.usPaint, rough: .57 });
+      for (const side of [-1, 1]) {
+        const u = mid + side * 2.48;
+        F.cbox(u, 21.993, 25.712, .065, .062, .27);
+        F.cbox(u, 21.859, 25.785, .026, .26, .026);
+        for (const d of [2.33, 2.66]) F.cbox(mid + side * d, 21.678, 25.785, .125, .142, .116);
+      }
+    }
+  }
+}
+
 export default (ctx, near) => {
   const f = frame(...AT, TURN), G = ctx.geo(0, near ? 1 << 16 : 1 << 14), F = ctx.geo(), W = ctx.thin(), S = ctx.thin(); f(G); f(F);
   for (const p of Object.values(PAVILIONS)) pavilion(G, W, S, f, p, near); for (const p of CAFES) cafe(G, p); canopy(G, S, f, near); MASTS.forEach(([u, v], i) => mast(G, u, v, i, near));
@@ -112,8 +187,8 @@ export default (ctx, near) => {
 
   // walls beside the ramps of the garage and its three mouths on Geary Street
   G.use(BLACK, { sty: STY.usStone, rough: 0.4, seed: 2 }); for (const [a, b, c, d, y0, y1] of [[-18.72, -38.6, -18.42, -25.3, 24.9, 25.95], [-10.4, -38.6, -10.1, -25.3, 24.6, 25.9], [10.5, -38.6, 10.8, -25.3, 24.2, 25.75], [18.7, -38.6, 19, -25.3, 23.6, 25.3], [-18.72, -25.32, -10.1, -25.02, 24, 26.1], [10.5, -25.32, 19, -25.02, 24, 26], [-2.4, -38.4, -2.1, -29.8, 24, 25.7], [3.6, -38.4, 3.9, -29.8, 24, 25.7], [-2.4, -30.1, 3.9, -29.8, 24, 25.95]]) G.box(a, y0 - 2.5, b, c, y1, d);
-  G.use(0x15181a, { sty: STY.usStone, rough: 0.9, ex: 3 }); G.quad(-10.6, 22, -25.36, -18.2, 22, -25.36, -18.2, 24.75, -25.36, -10.6, 24.75, -25.36); G.quad(18.5, 21.2, -25.36, 11, 21.2, -25.36, 11, 24.2, -25.36, 18.5, 24.2, -25.36); for (const [a, b] of [[-10.7, -4.3], [-3.2, 3.4], [4.5, 10.9]]) G.wall(a, 25.46, b, 25.46, 18.4, 21.95);
-  G.use(0x8a8375, { sty: STY.usStone, rough: 0.8 }); G.box(-11, 21.95, 25.3, 11.2, 22.42, 25.62); for (const u of [-10.85, -3.75, 3.95, 11.05]) G.box(u - 0.3, 18.4, 25.3, u + 0.3, 21.95, 25.56); G.use(0xc79a2a, { sty: STY.usPaint, rough: 0.6 }); for (const u of [-7.5, 0.1, 7.7]) G.box(u - 2.9, 21.62, 25.7, u + 2.9, 21.74, 25.76, '');
+  G.use(0x15181a, { sty: STY.usStone, rough: 0.9, ex: 3 }); G.quad(-10.6, 22, -25.36, -18.2, 22, -25.36, -18.2, 24.75, -25.36, -10.6, 24.75, -25.36); G.quad(18.5, 21.2, -25.36, 11, 21.2, -25.36, 11, 24.2, -25.36, 18.5, 24.2, -25.36);
+  garage(G, F, near);
   for (const u of [-11.4, 11.14]) { G.use(BLACK, { sty: STY.usStone, rough: 0.4 }); G.box(u, 19, 25.3, u + 0.27, u < 0 ? 23.65 : 23.15, 29.2); G.box(u, 19, 29.2, u + 0.27, 22.75, 32.6); G.box(u, 18.6, 32.6, u + 0.27, 22.1, 37.4); }
   if (near) { F.use(0xd8d5cb, { sty: STY.smooth, rough: 0.5, ex: 30 }); letters(F, 'UNION SQUARE GARAGE', 0.1, 22.07, 25.64, 0.24, { t: 0.17, d: 0.03, gap: 0.22 }); }
   { const P = (u, h) => f.w(u, 22.57 - u * 0.0112 + h, 25.11); W.use(0x9ca2a0); for (const h of near ? [0.16, 0.33, 0.5, 0.67, 0.84, 1.06] : [0.5, 1.06]) W.seg(...P(-11.1, h), ...P(11.3, h), h > 1 ? 0.027 : 0.013); if (near) for (let i = 0; i <= 12; i++) { const u = -11.1 + 22.4 * i / 12; W.seg(...P(u, -0.05), ...P(u, 1.06), 0.022); } }

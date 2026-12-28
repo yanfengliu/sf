@@ -110,6 +110,9 @@ Frame F0: world = (1214.8 + x·cos R + z·sin R, 478.6 − x·sin R + z·cos R) 
 - Measured: column 1.6 m thick, ball and figure up to 30 m over the plaza's level of 23.75 (top 30.3 m above it), bands of the paving, terraces, stairs, canopy of the stage, both cafes, the station's glass hall, light columns, table places.
 - Guessed: pattern and colours of the hearts (own compositions, no copy of a real one), which tables carry a parasol, planting between the photographs, the wording and the depth of the inscriptions on the pedestal, dates and names in the texts of the entries (from general knowledge, not looked up here).
 
+- The three Geary Street openings now continue under the south walk. Keep the hanging edge of the walk aligned with the ramp in `square.js`. Leaving an untreated strip between them draws a solid wall across the openings. Check the yellow bars and the two sides of each column from the apron at noon and after sunset.
+- The [municipal garage page](https://www.sfmta.com/garages-lots/union-square-garage) confirms access on the Geary side. The approach and upper walk follow the existing laser levels. The continuation of the ramps, soffit, paint, hanging bars and light fixtures are estimates for the exterior view. The garage has no interior traffic model.
+
 ### Pier 39
 
 - Axes: u across the pier towards the south-east, v along it towards The Embarcadero; origin (800, -950), turned by 0.4346 (`pier39-plan.js`; x = 800 + 0.90704 u + 0.42105 v, z = -950 - 0.42105 u + 0.90704 v). Outlines, roof planes, ridges, walkways, stairs, plates, floats and piles come from raw laser points of 2023 (USGS, public domain) and the aerial picture of 18 May 2022 (NAIP, public domain).
