@@ -31,9 +31,10 @@ export function stretch(geo, mat, starts, counts, bytes = 4) { const o = new Gro
 
 // ---- many geometries into one buffer. All must have the same layout. Returns { geo, start, count } with one entry per part.
 export const layoutOf = g => Object.entries(g.attributes).map(([k, a]) => `${k}:${a.array.constructor.name}x${a.itemSize}${a.normalized ? 'n' : ''}`).join(' ');
-export function merge(list) {
+export function merge(list, engine = null) {
   const layout = layoutOf(list[0]), names = Object.keys(list[0].attributes), out = new THREE.BufferGeometry(), start = new Uint32Array(list.length), count = new Uint32Array(list.length); let nv = 0, ni = 0, v = 0;
   list.forEach((g, i) => { if (layoutOf(g) !== layout) throw new Error(`cannot group ${layoutOf(g)} with ${layout}`); start[i] = ni; ni += count[i] = g.index.count; nv += g.attributes[names[0]].count; });
+  if (engine && ni > (1 << 20)) return staged(engine, list, out, names, start, count, nv, ni);
   const index = new Uint32Array(ni), at = names.map(k => { const a = list[0].attributes[k]; return { k, size: a.itemSize, norm: a.normalized, gpuType: a.gpuType, array: new a.array.constructor(nv * a.itemSize) }; });
   list.forEach((g, i) => { for (const o of at) o.array.set(g.attributes[o.k].array, v * o.size); const src = g.index.array, d = start[i]; for (let j = 0; j < src.length; j++) index[d + j] = src[j] + v; v += g.attributes[names[0]].count; });
   for (const o of at) { const a = new THREE.BufferAttribute(o.array, o.size, o.norm); if (o.gpuType) a.gpuType = o.gpuType; out.setAttribute(o.k, a); } out.setIndex(new THREE.BufferAttribute(index, 1)); return { geo: out, start, count };
@@ -134,17 +135,67 @@ class Room { // first fit; gaps that touch are joined
 }
 // Data for a big buffer goes into a small one of its own and is copied from there on the card. Written straight into a buffer that is being drawn from, it would make the browser wait until the card has caught up: 30 to 70 ms on Windows.
 function pass(gl, target, to, at, data) { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); gl.bindBuffer(gl.COPY_READ_BUFFER, b); gl.bindBuffer(gl.COPY_WRITE_BUFFER, to); gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, at, data.byteLength); gl.bindBuffer(gl.COPY_READ_BUFFER, null); gl.bindBuffer(gl.COPY_WRITE_BUFFER, null); gl.bindBuffer(target, null); gl.deleteBuffer(b); }
+// Put aside the list of buffers three.js has in force, or an index buffer would end up in it.
+function raw(engine, f) {
+  const gl = engine.r.getContext(), was = gl.getParameter(gl.VERTEX_ARRAY_BINDING); gl.bindVertexArray(null);
+  try { f(gl); } finally { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.bindVertexArray(was); }
+}
+function reserve(gl, target, T, n, count, norm, gpuType) {
+  // Even a page whose pieces come and go is static. On Windows a dynamic buffer is copied again for every draw.
+  const b = gl.createBuffer(), B = T.BYTES_PER_ELEMENT;
+  gl.bindBuffer(target, b); gl.bufferData(target, count * n * B, gl.STATIC_DRAW);
+  const a = new THREE.GLBufferAttribute(b, KIND[T.name], n, B, count, norm); if (gpuType) a.gpuType = gpuType; return a;
+}
+// The shelves of parked cars and street furniture include many close views that the first
+// picture never draws. Give each part the same range as merge, then fill that range once,
+// just before the first draw that needs it. This includes shadows and both levels of a fade.
+function staged(engine, list, geo, names, start, count, nv, ni) {
+  const pending = list.slice(), base = new Uint32Array(pending.length + 1), todo = [];
+  let stride = 0, largest = 0, left = pending.length, next = 0;
+  raw(engine, gl => {
+    for (const k of names) {
+      const a = pending[0].attributes[k], T = a.array.constructor; stride += T.BYTES_PER_ELEMENT * a.itemSize;
+      geo.setAttribute(k, reserve(gl, gl.ARRAY_BUFFER, T, a.itemSize, nv, a.normalized, a.gpuType));
+    }
+    geo.setIndex(reserve(gl, gl.ELEMENT_ARRAY_BUFFER, Uint32Array, 1, ni));
+  });
+  pending.forEach((g, i) => { base[i + 1] = base[i] + g.attributes[names[0]].count; largest = Math.max(largest, count[i]); });
+  let index = new Uint32Array(largest);
+  function supply(per, main) {
+    if (!left) return;
+    let bytes = 0;
+    const add = i => { todo.push(i); bytes += count[i] * 4 + (base[i + 1] - base[i]) * stride; };
+    for (let i = 0; i < per.length; i++) if (per[i] && pending[i]) add(i);
+    // After the two opening frames, send a little of the rest each frame to free the source arrays.
+    if (main && engine.frameNo > 2) while (next < pending.length && bytes < 700000) { const i = next++; if (!per[i] && pending[i]) add(i); }
+    if (!todo.length) return;
+    raw(engine, gl => {
+      for (const k of names) {
+        const a = geo.attributes[k], width = a.itemSize * a.elementSize;
+        gl.bindBuffer(gl.ARRAY_BUFFER, a.buffer);
+        for (const i of todo) { const src = pending[i].attributes[k].array; if (src.length) gl.bufferSubData(gl.ARRAY_BUFFER, base[i] * width, src); }
+      }
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, geo.index.buffer);
+      for (const i of todo) {
+        const src = pending[i].index.array, v = base[i];
+        for (let j = 0; j < src.length; j++) index[j] = src[j] + v;
+        if (src.length) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, start[i] * 4, index, 0, src.length);
+        pending[i] = null; left--;
+      }
+    });
+    todo.length = 0; if (!left) index = null;
+  }
+  return { geo, start, count, supply };
+}
 export class Pages {
   // layout: { name: [array type, items per vertex, normalized] }
   constructor(engine, mat, layout, { verts = 1 << 17, slots = 256, name = '', blend = true } = {}) { Object.assign(this, { engine, mat, layout, verts, slots, name, blend, list: [] }); }
   page(nv = 0, ni = 0, slots = 0) {
     const V = Math.max(this.verts, nv), I = Math.max(V * 2, ni), S = Math.max(this.slots, slots), g = new THREE.BufferGeometry(); this.raw(gl => {
-      const room = (target, T, n, count, norm) => { const b = gl.createBuffer(), B = T.BYTES_PER_ELEMENT; gl.bindBuffer(target, b); gl.bufferData(target, count * n * B, gl.STATIC_DRAW); return new THREE.GLBufferAttribute(b, KIND[T.name], n, B, count, norm); }; // declared static although pieces come and go: on Windows a "dynamic" buffer is copied again for every draw
-      for (const [k, [T, n, norm]] of Object.entries(this.layout)) g.setAttribute(k, room(gl.ARRAY_BUFFER, T, n, V, norm)); g.setIndex(room(gl.ELEMENT_ARRAY_BUFFER, Uint32Array, 1, I)); });
+      for (const [k, [T, n, norm]] of Object.entries(this.layout)) g.setAttribute(k, reserve(gl, gl.ARRAY_BUFFER, T, n, V, norm)); g.setIndex(reserve(gl, gl.ELEMENT_ARRAY_BUFFER, Uint32Array, 1, I)); });
     const p = { g, v: new Room(V), i: new Room(I), spare: Array.from({ length: S }, (_, k) => S - 1 - k), used: 0 }; p.tiles = new Tiles(this.engine, this.mat, { geo: g, start: new Uint32Array(S), count: new Uint32Array(S) }, new Float32Array(S * 4), { name: this.name, blend: this.blend }); p.tiles.show?.fill(0); p.tiles.visible = false; this.list.push(p); return p;
   }
-  // Lets `f` write to buffers directly. The list of a mesh's buffers that three.js has in force is put aside meanwhile, or an index buffer would end up in it.
-  raw(f) { const gl = this.engine.r.getContext(), was = gl.getParameter(gl.VERTEX_ARRAY_BINDING); gl.bindVertexArray(null); f(gl); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.bindVertexArray(was); }
+  raw(f) { raw(this.engine, f); }
   // Room for a big piece whose data arrives bit by bit: hold() reserves it, fill() sends one stretch of one array, open() lets all its parts dissolve into view together.
   hold(nv, ni, ball, parts) {
     const m = parts.start.length; for (let k = 0; ; k++) { const p = this.list[k] ?? this.page(nv, ni, m); if (p.spare.length < m) continue; const v = p.v.take(nv); if (v < 0) continue; const i = p.i.take(ni); if (i < 0) { p.v.give(v, nv); continue; }
@@ -198,10 +249,13 @@ export const dataTexture = (a, w, h, format, type, internal) => { const t = new 
 // One grouped call: for each camera, begin(), any number of put(), then end(). The mesh reads its list from a texture of its own.
 export class Group extends Grouped {
   // parts: { start, count } index ranges. uniforms: per mesh, set just before drawing (the material is shared between groups).
-  constructor(engine, scene, geo, mat, { start, count }, { uniforms = {}, name = '', table = null, room = start.length } = {}) {
+  constructor(engine, scene, geo, mat, { start, count, supply }, { uniforms = {}, name = '', table = null, room = start.length } = {}) {
     super(geo, mat, room); teach(engine.r); Object.assign(this, { name, parts: start.length, first: start, len: count, table, own: { tList: { value: null }, ...uniforms }, bytes: wide(geo.index), gl: engine.r.getContext(), loop: !engine.r.extensions.has('WEBGL_multi_draw') });
     this._multiDrawStarts.copies = this.num = new Int32Array(room); this.per = new Int32Array(start.length); this.at = new Int32Array(start.length); this.k = 0; this.visible = false; this.hold(1024); scene.add(this);
-    this.onBeforeRender = () => { const u = this.material.uniforms; for (const k in this.own) u[k].value = this.own[k].value; this.material.uniformsNeedUpdate = true; if (this.loop) { let i = 0; this.gl.drawElements = (m, c, t, o) => this.gl.drawElementsInstanced(m, c, t, o, this.num[i++]); } };
+    this.onBeforeRender = () => {
+      if (supply && geo.drawRange.count) supply(this.per, scene === engine.opaque); // skip the empty upload pass
+      const u = this.material.uniforms; for (const k in this.own) u[k].value = this.own[k].value; this.material.uniformsNeedUpdate = true; if (this.loop) { let i = 0; this.gl.drawElements = (m, c, t, o) => this.gl.drawElementsInstanced(m, c, t, o, this.num[i++]); }
+    };
     if (this.loop) this.onAfterRender = () => { delete this.gl.drawElements; };
   }
   hold(n) { // room for n list entries
