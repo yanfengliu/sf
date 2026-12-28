@@ -266,6 +266,15 @@ node tools/heavy.mjs bake --as life --gb 4 -- node tools/life/curb-space.mjs --p
 
 Use the checked `<fit>/parked.bin` for the world and `<fit>/roads.bin` for the new life folder with the measured `rails.bin`. Keep the original survey and measurements for any repeat. Check lot classifications with `tools/bake/lotcars.mjs`, then lamps with `tools/bake/lots.mjs` and refresh `things.mjs` when the list changes. Run `lines.mjs` again to recompute pull-ins. Remeasuring lanes on the adjusted parking would change the reference paths.
 
+On J3 the original 3,405 parked cars are in `dress.bin`. After `lines.mjs` has measured the stops, adjust the lanes against that separate set of cars. Use the original curb fit as input on every run and a fresh output folder.
+
+```
+node tools/heavy.mjs bake --as life --gb 4 -- node tools/bake/life/home-lanes.mjs --dir <fit> --life <new folder> --out <J3 fit>
+node tools/heavy.mjs bake --as life --gb 4 -- node tools/life/home-lanes.mjs --dir <fit> --life <new folder> --after <J3 fit>
+```
+
+Use the checked J3 fit in place of the curb fit for both days. Its `parked.bin` stays identical. The only changes to `roads.bin` are lane offsets, including the spacing between parallel lanes. The check follows the new ends of neighbouring bicycle routes as well. Boarding positions, travel directions, costs and the order of exits must stay fixed. The clearance checks apply to lanes. Turns, overtaking and vehicles pulling in still need traffic replays.
+
 Use `--fitted <fit>` for both days to keep the bicycle paths used for the parking check. The page job compares the new folder’s `roads.bin` and the installed `parked.bin` byte for byte with the approved pair. It verifies the path columns and turn order before planning and again before packing bicycle trips. A saved fit keeps both files together. An installed world keeps the matching road file in its `life` folder. Without this option a fresh survey still measures where bicycles ride.
 
 ### Generating the two days
