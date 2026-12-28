@@ -4,6 +4,7 @@ import { FLAG, frame, gMaterial } from '../../engine/materials.js';
 import { DRAW_ID, EXT, Group, aim, sees } from '../../engine/batch.js';
 import { COMMON, SHLIGHT } from '../../engine/common.js'; import { VIEW } from '../../engine/renderer.js'; import { AERIAL, SKY_SAMPLE } from '../../engine/sky.js'; import { AFAR } from '../../engine/afar.js';
 import { boxOf } from '../sheets.js';
+import { barriers, guard } from './courtwalls.js';
 import { DEEP } from './fences.js';
 import { FENCE, FINE, LAYERS, TURN } from './yards.js';
 
@@ -83,8 +84,19 @@ export class Fences {
     const thin = this.thin = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'fence-thin', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, uniforms: { ...engine.view, ...engine.skyU, ...engine.sky.haze, ...engine.ambient, ...engine.afar.u, uFrameNo: frame.uFrameNo, ...u }, vertexShader: EXT + THIN, fragmentShader: COMMON + VIEW + SKY_SAMPLE + AERIAL + SHLIGHT + AFAR + THROUGH }), g2 = new THREE.BufferGeometry(); g2.setIndex(new THREE.BufferAttribute(new Uint16Array([0, 1, 3, 0, 3, 2]), 1)); this.air = new Group(engine, engine.forward, g2, thin, { start: [0], count: [6] }, { name: 'fence-thin', room: 4096 }); this.air.renderOrder = 4; (engine.sets ??= []).push(this);
   }
   // layer: the one the sheet's yards have (yards.card.js). F: { list, cells } of fences.js. Returns what is left to send.
-  hold(name, layer, F) { if (!F?.list.length || layer === undefined) return []; const n = Math.min(ROOM, F.list.length / 4), b = boxOf(name), cells = F.cells.filter(c => c.at + c.n <= n).map(c => ({ ...c, at: c.at + layer * ROOM })); this.u.uCorner.value[layer].set(b[0], b[1]); this.u.uShow.value[layer] = 0; this.of.set(name, { layer, cells }); const rows = Math.ceil(n / WIDE), a = new Uint32Array(rows * WIDE * 4); a.set(F.list.subarray(0, n * 4)); return [[a, layer * ROWS, rows]]; }
+  hold(name, layer, F) { if (!F?.list.length || layer === undefined) return []; const n = Math.min(ROOM, F.list.length / 4), b = boxOf(name), cells = F.cells.filter(c => c.at + c.n <= n).map(c => ({ ...c, at: c.at + layer * ROOM })); this.u.uCorner.value[layer].set(b[0], b[1]); this.u.uShow.value[layer] = 0; this.of.set(name, { layer, cells, box: b, courts: barriers(F, b, n) }); const rows = Math.ceil(n / WIDE), a = new Uint32Array(rows * WIDE * 4); a.set(F.list.subarray(0, n * 4)); return [[a, layer * ROWS, rows]]; }
   send(todo, room) { const r = this.engine.r, gl = r.getContext(); if (todo.length && room > 0) { r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_2D, r.properties.get(this.tex).__webglTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); } while (todo.length && room > 0) { const [a, y, n] = todo.shift(); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, WIDE, n, gl.RGBA_INTEGER, gl.UNSIGNED_INT, a); room -= a.byteLength; } return room; }
+  block(from, p, feet) {
+    if (this.off || from.x === p.x && from.z === p.z) return;
+    let hit;
+    for (const { layer, courts, box } of this.of.values()) {
+      if (!courts || this.u.uShow.value[layer] < .5 ||
+          Math.max(from.x, p.x) < box[0] - 5 || Math.min(from.x, p.x) > box[2] + 5 ||
+          Math.max(from.z, p.z) < box[1] - 5 || Math.min(from.z, p.z) > box[3] + 5) continue;
+      hit = guard(courts, from, p, feet) || hit;
+    }
+    return hit;
+  }
   // How much of a sheet is there: 0 to 1.
   show(name, f) { const s = this.of.get(name); if (s) this.u.uShow.value[s.layer] = f; }
   drop(name) { this.show(name, 0); this.of.delete(name); }
