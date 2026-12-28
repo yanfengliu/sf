@@ -1,4 +1,4 @@
-// Compare the two local refits with the untouched day inputs. Check the
+// Compare the local refits with the untouched day inputs. Check the
 // path down and up each stair in the coordinate system used by Stream.
 //   node tools/life/public-stairs.mjs --dir <original> --after <trial> --days 179,190
 import assert from 'node:assert/strict';
@@ -8,12 +8,13 @@ import { unpack } from '../bake/pack.mjs';
 import { ground } from '../bake/life/footways.mjs';
 import { tracks } from '../bake/life/offtrack.mjs';
 import { args, LIFE } from './open.mjs';
-import { connections, standingRoom, onBank, edgeOfBeds } from '../bake/life/public-stairs.mjs';
+import { connections, standingRoom, onBank, edgeOfBeds, plazaLinks, stairSheets } from '../bake/life/public-stairs.mjs';
 import { Net, END } from '../../src/world/life/net.js';
 import { Stream } from '../../src/world/life/stream.js';
 import { parkHeight, parkLocal, parkPath } from '../../regions/russian-hill/francisco.plan.js';
 import { parkWalls, byParkDeck } from '../../regions/russian-hill/francisco.edges.js';
 import { byCourtStairs, courtAt, courtHeight, courtPath } from '../../regions/russian-hill/court.plan.js';
+import { world, top, foot, plaza, flights, height, TURN, west as westLane } from '../../regions/north-beach/stockton-plan.js';
 import { courtWalls } from '../../regions/russian-hill/court.edges.js';
 
 const get = (...p) => unpack(fs.readFileSync(path.join(...p)));
@@ -21,7 +22,7 @@ const point = (n, i) => [n.xz[i * 2] + n.mid[0], n.xz[i * 2 + 1] + n.mid[1]];
 const distance = ([x, z], [a, b]) => Math.hypot(x - a, z - b);
 
 function compare(before, after, name, raw) {
-  const changed = new Set(['cxz', 'cside']);
+  const changed = new Set(name === 'K4' ? ['first', 'xz', 'half', 'pi', 'py', 'out', 'back'] : ['cxz', 'cside']);
   if (name === 'J3') for (const k of ['first', 'xz', 'half', 'ddir', 'dxz', 'dt', 'dy', 'pi', 'py']) changed.add(k);
   assert.equal(before.length + (after.some(q => q.name === 'decks') && !before.some(q => q.name === 'decks') ? 1 : 0), after.length);
   for (const item of before) {
@@ -329,15 +330,118 @@ async function visits(parts, areas, g, sheet, day) {
   assert.ok(samples && !through && !bank && !beds && !missing);
 }
 
+// The Stockton stair links moved east, to the edge of the roof. Check
+// that no intermediate address uses a fraction of a link whose duration
+// changed. Check the actual time and choices of every affected walk.
+async function square(old, parts, stage, day) {
+  const base = args.hours || args.dir;
+  const people = await get(base, 'folk', day + '.bin');
+  const player = data => {
+    const s = new Stream({ most: 10000, reach: 1500 });
+    s.addNet('K4', data);
+    s.addFolk(people);
+    const { x, z, net } = s.nets.get('K4');
+    s.x = x;
+    s.z = z;
+    return [s, net];
+  };
+  const [a] = player(old), [b, after] = player(parts);
+  const names = plazaLinks(after), active = new Set(Object.values(names));
+  const { north, south, lowerN, lowerS, upperN, upperS, stub, bend } = names;
+  const combined = [[lowerS, south, upperS], [upperN, north, lowerN], [stub, bend]];
+  const keys = stage.data.akey.array, stop = (k, i) => k === END.area && keys[i] >= 2e6 && keys[i] < 3e6;
+  let walks = 0, affected = 0, parties = 0, peopleOnPath = 0, atStop = 0, samples = 0, high = 0, side = 0;
+  const [X, Z] = world(0, 0), cos = Math.cos(TURN), sin = Math.sin(TURN);
+  let west = 0, sidewalk = 0, closest = Infinity;
+  function path(g) {
+    for (const s of g.segs) {
+      if (!s.X) continue;
+      for (let i = 1; i < s.X.length; i++) {
+        if (Math.min(s.X[i - 1], s.X[i]) > X + 12 || Math.max(s.X[i - 1], s.X[i]) < X - 32 ||
+          Math.min(s.Z[i - 1], s.Z[i]) > Z + 14 || Math.max(s.Z[i - 1], s.Z[i]) < Z - 14) continue;
+        for (let k = 0; k < g.who.length; k++) {
+          const p = b.place(s, k, i - 1, []), q = b.place(s, k, i, []), count = Math.ceil(distance(p, q) / .055);
+          for (let j = 0; j <= count; j++) {
+            const t = count ? j / count : 0;
+            const x = p[0] + (q[0] - p[0]) * t - X, z = p[1] + (q[1] - p[1]) * t - Z;
+            const u = x * cos - z * sin, v = x * sin + z * cos;
+            if (u > 4 && u < 11 && v > 8.6 && v < 13.4) {
+              closest = Math.min(closest, u);
+              sidewalk++;
+            }
+            if (u < -23.53 && u > -27.53 && v > westLane[1][0] && v < westLane[2][0]) {
+              const y = b.rise(s.Y[i - 1], s.Y[i], t);
+              assert.ok(Math.abs(y - westLane[1][1]) <= .02, 'low over the west parapet');
+              west++;
+            }
+            if (u < -26.7 || u > foot + .06 || v < -10.78 || v > 4.2 || u < -23.53 && v < -4.68) continue;
+            if (u >= top && v < flights[0].a) continue; // the entrance on Stockton
+            assert.ok(v >= flights[0].a, 'walk entered the hotel ' + u + ' ' + v);
+            // The north corridor begins at the hotel corner. Farther west
+            // the approach turns north through the opening in the parapet.
+            if (u >= -23.53 && u < -11.25 && v < 0) assert.ok(v >= -4.4 && v <= -2.94, 'left the north corridor ' + u + ' ' + v);
+            const f = flights[Number(v > 0)];
+            if (u > -8) side = Math.max(side, Math.abs(v - f.centre));
+            const y = b.rise(s.Y[i - 1], s.Y[i], t);
+            const level = u < top ? plaza : u >= foot ? f.y : height(f, 1 + Math.floor((u - top) / (foot - top) * (f.n - 1)));
+            assert.ok(Number.isFinite(y) && y > 0, 'missing roof height ' + u + ' ' + v);
+            high = Math.max(high, Math.abs(y - level));
+            samples++;
+          }
+        }
+      }
+    }
+  }
+  for (let h = 0; h < 24; h++) {
+    a.files.clear();
+    a.addHour('K4', h, await get(base, 'K4', String(day), h + '.bin'));
+    b.files = a.files;
+    const f = a.files.get('K4/' + h), { W } = f;
+    for (let i = 0; i < W.wt.length; i++) {
+      if (Math.floor(W.wt[i] / 3600) !== h) continue;
+      const p = { f, i, walk: true }, q = { f, i, walk: true }, prior = a.way(p), current = b.way(q);
+      assert.equal(prior?.length, current?.length, 'changed route');
+      if (!prior) continue;
+      walks++;
+      assert.ok(prior.every(([e, u, v], j) => e === current[j][0] && u === current[j][1] && v === current[j][2]));
+      if (!current.some(([e]) => active.has(e))) continue;
+      for (const group of combined) {
+        const cut = current.filter(([e]) => group.includes(e));
+        if (cut.length) assert.ok(cut.length === group.length && cut.every(([, u, v]) => Math.abs(u - v) === 1), 'partial approach');
+      }
+      assert.equal(a.t0(p), b.t0(q));
+      assert.equal(a.t1(p), b.t1(q));
+      if (stop(W.wk[i] >> 1 & 3, W.wa[i]) || stop(W.wk[i] >> 3 & 3, W.wb[i])) atStop++;
+      b.clear();
+      b.T = b.t0(q);
+      const g = b.begin(q, b.T, null);
+      assert.ok(g);
+      affected++;
+      if (g.who.length > 1) parties++;
+      peopleOnPath += g.who.length;
+      path(g);
+    }
+  }
+  console.log('K4', day, { walks, affected, peopleOnPath, parties, atStop, samples, high, side, west, sidewalk, closest });
+  assert.ok(affected && parties && samples && high < .16 && side < .46);
+  assert.ok(west && sidewalk && closest >= 7.63);
+}
+
 if (!args.dir || !args.after) throw Error('Give --dir and --after to compare the walking nets.');
 
 const trams = await tracks(path.join(args.dir, 'rails.bin'));
-for (const sheet of ['J3', 'J5']) {
+for (const sheet of stairSheets()) {
   const raw = await get(LIFE, 'stage', sheet + '.bin'), revised = await get(args.after, 'stage', sheet + '.bin');
   const old = await get(args.dir, sheet, 'net.bin'), current = await get(args.after, sheet, 'net.bin');
   compare(raw, revised, sheet, true);
   compare(old, current, sheet, false);
   const before = new Net(old), after = new Net(current);
+  if (sheet === 'K4') {
+    assert.deepEqual(plazaLinks(before), plazaLinks(after));
+    for (let h = 0; h < 2 * before.m; h++) assert.deepEqual(before.onward(h), after.onward(h), 'K4 exit ' + h);
+    if (args.days) for (const day of String(args.days).split(',')) await square(old, current, revised[0], +day);
+    continue;
+  }
   const g = sheet === 'J3' ? await ground(sheet) : null;
   const areas = checkCells(before, after, revised[0], trams, g);
   if (sheet === 'J3') {

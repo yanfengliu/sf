@@ -1,14 +1,14 @@
-// Refit two public stairways and the standing places on UN Plaza while
+// Refit public stairways and the standing places on UN Plaza while
 // keeping the addresses and turns already written in both days. Run once
 // after porches.mjs.
 //   node tools/bake/life/public-stairs.mjs --dir <life> --out <trial>
-// Review <trial>/J3/net.bin, <trial>/J5/net.bin and the corresponding raw
-// files under <trial>/stage before installing all four together.
+// Review the nets for J3, K4, J5 and the corresponding raw files under
+// <trial>/stage before installing them together.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
-import { pack, again } from '../pack.mjs';
+import { pack, again, unpack } from '../pack.mjs';
 import { args, LIFE, open } from '../../life/open.mjs';
 import { ground, G } from './footways.mjs';
 import { spots } from './spots.mjs';
@@ -20,6 +20,7 @@ import { parkBeds } from '../../../regions/russian-hill/park.beds.js';
 import { parkBands } from '../../../regions/russian-hill/francisco.edges.js';
 import { courtAt, courtPath, courtBands } from '../../../regions/russian-hill/court.plan.js';
 import { courtWalls } from '../../../regions/russian-hill/court.edges.js';
+import { world, top, foot, plaza, flights, run, west as westLane } from '../../../regions/north-beach/stockton-plan.js';
 import works from '../../../regions/civic-center/nations/entries.js';
 
 const xy = (a, i) => [a[i * 2], a[i * 2 + 1]];
@@ -141,10 +142,148 @@ function barriers([mx, mz]) {
   return Float32Array.from(rows);
 }
 
-function stairs(stage, parts) {
+async function realign(n, stage, parts, raw, routes) {
+  insert(stage, [0, 0], raw);
+  const deck = insert(item(parts, 'net').data, n.mid, routes, n.tall);
+  if (n.name === 'J3') deck.barriers = barriers(n.mid);
+  // Preserve the rank of each exit encoded in the day files. Turning
+  // east on Beach used to count as going straight on from the first step.
+  // Measure after packing to include the rounding of short approaches.
+  const revised = new Net(await unpack(pack(parts.filter(p => p.name !== 'decks')))), turns = [];
+  for (let h = 0; h < 2 * n.m; h++) {
+    const before = n.onward(h), after = revised.onward(h);
+    if (before.every((e, i) => e === after[i]) && before.length === after.length) continue;
+    assert.deepEqual([...before].sort(), [...after].sort());
+    turns.push(h, before.length, ...before);
+  }
+  deck.turns = Uint32Array.from(turns);
+  const prior = item(parts, 'decks');
+  if (prior) Object.assign(prior.data, deck);
+  else parts.push({ name: 'decks', data: deck });
+  return deck;
+}
+
+// The upper Stockton Street plaza is on a roof. Follow the north and
+// south paths between the fountain and the beds. The apparent continuation
+// through the hotel turns west on the terrace before going north.
+export function plazaLinks(n) {
+  const here = (e, end) => {
+    const k = end ? n.first[e + 1] - 1 : n.first[e];
+    return [n.xz[k * 2] + n.mid[0], n.xz[k * 2 + 1] + n.mid[1]];
+  };
+  const unique = (what, list) => {
+    assert.equal(list.length, 1, 'check Stockton ' + what);
+    return list[0];
+  };
+  const step = (flight, ascending) => {
+    const out = [];
+    for (let e = 0; e < n.m; e++) {
+      if (n.kind[e] !== WAY.STEPS) continue;
+      const p = here(e, ascending), q = here(e, !ascending);
+      if (distance(p, world(0, flight.centre)) < 4.4 && distance(q, world(4, flight.centre)) < 3.8) out.push(e);
+    }
+    return unique('stair', out);
+  };
+  const at = v => Array.from(n.ne.subarray(n.nf[v], n.nf[v + 1]));
+  const other = (v, end, ...known) =>
+    unique('path', at(v).filter(e => !known.includes(e) && (end ? n.b[e] : n.a[e]) === v));
+  const north = step(flights[0], false), south = step(flights[1], true);
+  const lowerN = other(n.b[north], false), lowerS = other(n.a[south], true);
+  const upperN = other(n.a[north], true), upperS = other(n.b[south], false);
+  const sidewalk = other(n.a[lowerS], false, lowerS);
+  const topN = n.a[upperN], topS = n.b[upperS];
+  const cross = unique('cross path', at(topS).filter(e => n.b[e] === topN));
+  const walkN = other(topN, true, cross), walkS = other(topS, false, cross);
+  const post = other(topS, true, upperS), stub = other(topN, false, upperN);
+  const blind = other(n.b[stub], true, stub), bend = other(n.b[stub], false);
+  const west = unique('west path', at(n.a[walkN]).filter(e => n.a[e] === n.b[walkS]));
+  const hill = other(n.a[walkN], true, west);
+  assert.equal(n.a[hill], n.b[bend]);
+  return { north, south, lowerN, lowerS, upperN, upperS, cross, walkN, walkS, post, stub, blind, bend, west, hill, sidewalk };
+}
+
+function plazaRoutes(names, lines, mid, heights) {
+  const { north, south, lowerN, lowerS, upperN, upperS, cross, walkN, walkS, post, stub, blind, bend, west, hill, sidewalk } = names;
+  const old = (e, last = false) => route(e, lines, mid, heights).at(last ? -1 : 0);
+  const pt = (u, v, y = plaza, w = 40) => stair(...world(u, v), y, w);
+  const [a, b] = flights, N = a.centre, S = b.centre, aisle = -10.14;
+  const ramp = f => {
+    // A pin in the middle of each tread keeps the height error to half
+    // the rise of one step. The last pin belongs on the lower sidewalk.
+    const p = run(f);
+    return [pt(2.8, f.centre), pt(top - .1, f.centre),
+      ...p.slice(1).map(([x, y], i) => pt((x + p[i][0]) / 2, f.centre, y)),
+      pt(foot + .101, f.centre, f.y)];
+  };
+  const down = ramp(a), up = ramp(b).reverse();
+  const [x, z] = old(hill, true), [u, v] = old(lowerS);
+  const entry = stair(x, z, plaza, 30), q = pt(aisle, N), s = pt(aisle, S), fork = pt(aisle, -3.92);
+  const approach = us => westLane.slice(1).map(([v, y], i) => pt(us[i], v, y));
+  // Rejoin the existing sidewalk beyond the planter on Stockton.
+  const [tx, tz] = world(7.82, 14), [nx, nz] = world(7.82, 15);
+  const past = route(sidewalk, lines, mid, heights).filter(([x, z]) => (x - tx) * (nx - tx) + (z - tz) * (nz - tz) > .2);
+  assert.ok(past.length);
+  return new Map([
+    [hill, [old(hill), ...approach([-25.47, -25.63, -25.87]), pt(-25.9, -8.6), pt(-26.05, -5.2), entry]],
+    [walkN, [entry, pt(-25.77, N), pt(-23.85, N), q]],
+    [upperN, [q, pt(-4, N), pt(0, N), down[0]]],
+    [north, down],
+    [lowerN, [down.at(-1), pt(7.08, -3.51, NaN), pt(7.72, -4.16, NaN), old(lowerN, true)]],
+    [lowerS, [stair(u, v, b.y, 27), up[0]]],
+    [sidewalk, [old(sidewalk), pt(7.12, 5.05, NaN, 12), pt(7.58, 7.28, NaN, 12),
+      pt(7.79, 8.52, NaN, 12), pt(7.86, 10.5, NaN, 12), pt(7.83, 12.65, NaN, 12),
+      pt(7.82, 14, NaN, 12), ...past]],
+    [south, up],
+    [upperS, [up.at(-1), pt(0, S), pt(-4, S), s]],
+    [walkS, [s, pt(-24, S), old(walkS, true)]],
+    [post, [old(post), s]],
+    [cross, [s, pt(aisle, .5), q]],
+    [stub, [q, fork]],
+    [west, [old(west), pt(-26.25, .1), entry]],
+    [blind, [pt(-2.8, -3.93), pt(-8, -3.93), fork]],
+    [bend, [fork, pt(-11, -3.75), pt(-24.64, -3.75), pt(-25.36, -4.1), pt(-25.69, -4.8),
+      pt(-25.12, -8.5), ...approach([-25.02, -24.98, -24.97]).reverse(), old(bend, true)]]
+  ]);
+}
+
+// The old step links began in the middle of the plaza. Their junctions
+// move to the landings. Share the existing time between the steps, the
+// approach and the short strip of sidewalk. Every through journey still
+// takes exactly the same number of quarter seconds in either direction.
+function plazaTimes(n, names) {
+  const { north, south, lowerN, lowerS, upperN, upperS, stub, bend } = names;
+  const split = (edges, out, back) => {
+    for (const [times, spans] of [[n.out, out], [n.back, back]]) {
+      let left = edges.reduce((t, e) => t + times[e], 0);
+      for (let i = 0; i < edges.length - 1; i++) {
+        times[edges[i]] = 4 * spans[i];
+        left -= times[edges[i]];
+      }
+      assert.ok(left > 0);
+      times[edges.at(-1)] = left;
+    }
+  };
+  split([lowerS, south, upperS], [.25, 5.5], [.25, 4.5]);
+  split([lowerN, north, upperN], [2.5, 4], [2.75, 4.75]);
+  split([stub, bend], [.5], [.5]);
+}
+
+async function stockton(stage, parts) {
+  const n = new Net(parts), names = plazaLinks(n);
+  assert.equal(new Set(Object.values(names)).size, 16);
+  for (const e of Object.values(names)) {
+    assert.ok(!n.de.includes(e) && !n.ae.includes(e), 'Stockton route now has an intermediate address');
+  }
+  const raw = plazaRoutes(names, field(stage), [0, 0]);
+  const paths = plazaRoutes(names, field(item(parts, 'net')), n.mid, n.tall);
+  plazaTimes(n, names);
+  const deck = await realign(n, stage.data, parts, raw, paths);
+  return { links: paths.size, pins: deck.pi.length, turns: deck.turns.length };
+}
+
+async function stairs(stage, parts) {
   const n = new Net(parts), d = field(stage), names = connections(n);
   const raw = paths(names, d, [0, 0]);
-  const packed = item(parts, 'net').data;
   const routes = paths(names, field(item(parts, 'net')), n.mid, n.tall);
   const patchDoor = (xs, ys, dir, t, i, mid) => {
     xs[i * 2] = topShop[0] - mid[0];
@@ -179,23 +318,8 @@ function stairs(stage, parts) {
     }
   }
   assert.ok(a && a === b, 'upper terrace doors must agree');
-  insert(stage.data, [0, 0], raw);
-  const deck = insert(packed, n.mid, routes, n.tall);
-  deck.barriers = barriers(n.mid);
-  // Preserve the rank of each exit encoded in the day files. Turning
-  // east on Beach used to count as going straight on from the first step.
-  const revised = new Net(parts.filter(p => p.name !== 'decks')), turns = [];
-  for (let h = 0; h < 2 * n.m; h++) {
-    const before = n.onward(h), after = revised.onward(h);
-    if (before.every((e, i) => e === after[i]) && before.length === after.length) continue;
-    assert.deepEqual([...before].sort(), [...after].sort());
-    turns.push(h, before.length, ...before);
-  }
-  deck.turns = Uint32Array.from(turns);
-  const prior = item(parts, 'decks');
-  if (prior) Object.assign(prior.data, deck);
-  else parts.push({ name: 'decks', data: deck });
-  return { ...names, doors: a, samples: deck.pi.length, turns: turns.length };
+  const deck = await realign(n, stage.data, parts, raw, routes);
+  return { ...names, doors: a, samples: deck.pi.length, turns: deck.turns.length };
 }
 
 // Keep the ordinal of every standing cell. Both days can still address any
@@ -413,16 +537,27 @@ export async function refit(sheet, dir, root, world, rails) {
   const parts = await again(fs.readFileSync(path.join(dir, sheet, 'net.bin')));
   assert.equal(raw[0].sheet, sheet);
   assert.equal(item(parts, 'net').sheet, sheet);
-  if (sheet === 'J3') console.log(sheet, 'steps', stairs(raw[0], parts));
-  console.log(sheet, 'standing', await standing(sheet, raw[0], parts, world, rails));
+  if (sheet === 'K4') console.log(sheet, 'steps', await stockton(raw[0], parts));
+  else {
+    if (sheet === 'J3') console.log(sheet, 'steps', await stairs(raw[0], parts));
+    console.log(sheet, 'standing', await standing(sheet, raw[0], parts, world, rails));
+  }
   return { raw: pack(raw), net: pack(parts) };
+}
+
+export function stairSheets() {
+  const all = ['J3', 'K4', 'J5'];
+  if (!args.sheets) return all;
+  const sheets = String(args.sheets).split(',');
+  assert.ok(sheets.every(s => all.includes(s)), 'choose J3, K4 or J5 with --sheets');
+  return sheets;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!args.dir || !args.out) throw Error('Give --dir and --out for the original files and the trial.');
   const { W } = await open(1), rails = await tracks(path.join(args.dir, 'rails.bin'));
   assert.ok(rails, 'missing rails');
-  for (const sheet of ['J3', 'J5']) {
+  for (const sheet of stairSheets()) {
     const { raw, net } = await refit(sheet, args.dir, LIFE, W, rails);
     fs.mkdirSync(path.join(args.out, sheet), { recursive: true });
     fs.mkdirSync(path.join(args.out, 'stage'), { recursive: true });
