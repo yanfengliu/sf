@@ -74,6 +74,22 @@ try {
   assert.equal(await plain, 'plain');
   assert.equal(paths.length, 2);
 
+  // Keep the opening lettering in the same queue and unpack it on the helper.
+  const letters = load('decals.bin');
+  await new Promise(setImmediate);
+  assert.equal(paths.at(-1), '/world/decals.bin');
+  assert.equal(ground.at(-1).byteLength, 0);
+  assert.equal(jobs.at(-1).data.job, 'plain');
+  assert.deepEqual([...new Uint8Array(jobs.at(-1).data.packed)], [11, 15, 3]);
+  jobs.at(-1).worker.answer('lettering');
+  assert.equal(await letters, 'lettering');
+  globalThis.fetch = async () => new Response('<html>', { headers: { 'content-type': 'text/html' } });
+  const retried = load('decals.bin');
+  await new Promise(setImmediate);
+  assert.equal(jobs.at(-1).data.packed, undefined);
+  jobs.at(-1).worker.answer('retried');
+  assert.equal(await retried, 'retried');
+
   // A failed early download goes through the helper's ordinary fetch.
   globalThis.fetch = async () => { throw new Error('connection interrupted'); };
   const next = street();

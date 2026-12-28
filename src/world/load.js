@@ -14,10 +14,11 @@ function retire(w) {
   crew.splice(i, 1); w.terminate();
   if (!crew.length) streets = null;
 }
-// Start the large ground files while their helpers are still arriving.
+// Start the ground files and the lettering that model builders wait on
+// while their helpers are still arriving.
 // A helper still owns its slot, unpacks the bytes and can retry its usual
 // download if the early request fails.
-const initial = { streets: 'streets.bin', land: 'land.bin', roads: 'roads.bin' };
+const initial = { streets: 'streets.bin', land: 'land.bin', roads: 'roads.bin', plain: 'decals.bin' };
 async function firstFile(w, m) {
   let bytes;
   try {
