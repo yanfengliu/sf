@@ -72,7 +72,7 @@ for await (const { table, south } of houseSections()) {
     rows.push({ r, W, d, x, z, y, depth: doorReach(r, list[d.no]), spec });
   }
 }
-assert.equal(hits.size, 7);
+assert.equal(hits.size, 18);
 
 // Project the near triangles into the plane of the road. On a return
 // flight the slab above the visitor is the ceiling, not the next tread.
@@ -104,8 +104,9 @@ function probe({ pos: P, nor: N, idx: I }, { x, y, z, d: { n: [u, v] } }) {
 // Metres out from the leaf, then to its right. Each neighbouring
 // track follows the same turns, including the one under the upper slab.
 function track({ spec: p, depth: d }, offset, back) {
-  const x = p.turn * 1.05, a = d + 0.454, b = d + 2.663;
-  const end = p.bridge ?? p.landing + Math.ceil(p.drop / RISER - 0.01) * TREAD;
+  const x = p.turn * (p.corner ? 0.95 : 1.05);
+  const a = d + (p.corner ? 0.39 : 0.454), b = d + (p.corner ? 2.47 : 2.663);
+  const end = p.bridge ?? (p.landing ?? 1.15) + Math.ceil((p.flight ?? p.drop) / RISER - 0.01) * (p.tread ?? TREAD);
   const path = p.turn ? [[0.08, 0], [a, 0], [a, x], [b, x], [b, 0], [a, 0], [a, -x], [d + 3.506, -x]] : [[0.08, 0], [d + end + 0.35, 0]];
   const points = path.map(([s, t], j) => {
     const [l, near] = path[j - 1] ?? path[j], [r, far] = path[j + 1] ?? path[j];
@@ -114,12 +115,15 @@ function track({ spec: p, depth: d }, offset, back) {
   return back ? points.reverse() : points;
 }
 
-let rise = 0, clearance = Infinity, runs = 0;
+let rise = 0, clearance = Infinity, runs = 0, insideFlights = 0;
 function test(site, ground) {
   const { r, W, x, z, y, depth, d: { n: [u, v] } } = site;
   const at = (s, t) => [x + s * u - t * v, z + s * v + t * u];
-  const h = { ways: W, y: r.y }, walker = new Walker({ groundAt: (x, z) => ground.at(x, z) ?? -1e3 }, {});
-  walker.gates = W.gates.map((g, k) => ({ h, g, k, W }));
+  const h = { ways: W, y: r.y }, span = Math.max(...r.ring.map(([x, z]) => Math.hypot(x, z)));
+  const stock = { ball: () => [r.o[0], r.y, r.o[1], span] };
+  const walker = new Walker({ groundAt: (x, z) => ground.at(x, z) ?? -1e3 }, {
+    guests: new Set(), houses: new Map([[0, h]]), stock,
+  });
   walker.street(h);
   // Walk right through the gateway. In this short strip the interior
   // floor map, not the bare street, supplies the height of the sill.
@@ -129,6 +133,26 @@ function test(site, ground) {
     const X = a + U * d, Z = b + V * d;
     here = W.walk(here.x, here.z, here.y, X, Z, 0.24);
     assert(Math.hypot(here.x - X, here.z - Z) < 0.03, 'Blocked sill near ' + [x, z]);
+  }
+  if (site.spec.hallDepth) {
+    // Before the first stair or a turn into the living rooms, leave
+    // an extra frame of walking room. Then try the way out.
+    const depth = site.spec.hallDepth + 0.15;
+    const go = (from, t) => W.walk(from.x, from.z, from.y, a + U * t, b + V * t, 0.24);
+    const inside = go(go(here, 0.45), depth);
+    assert.equal(inside.room, gate.room);
+    assert(Math.abs(inside.y - gate.y) < 0.01);
+    if (go(inside, 1.5).y > gate.y + 0.15) insideFlights++;
+    const c = { tyaw: Math.atan2(u, v) };
+    Object.assign(walker, { h, x: inside.x, z: inside.z, feet: inside.y });
+    walker.faceHall(c, site.d);
+    const [X, Z] = W.toWorld(inside.x, inside.z);
+    const target = W.toPlan(X - Math.sin(c.tyaw), Z - Math.cos(c.tyaw));
+    const q = W.walk(inside.x, inside.z, inside.y, ...target);
+    assert(Math.hypot(q.x - inside.x, q.z - inside.z) > 0.5, 'No view into the hall');
+    walker.h = null;
+    const out = go(inside, -gate.reach - 0.25);
+    assert(Math.hypot(out.x - here.x, out.z - here.z) < 0.03, 'Blocked return from the vestibule');
   }
   function check(offset, back, surface) {
     runs++;
@@ -148,7 +172,9 @@ function test(site, ground) {
           clearance = Math.min(clearance, head - top);
           assert(head - top >= 2.0, 'Ceiling ' + (head - top) + ' at ' + [X, Z]);
         } else {
+          // The flight must come into range before its first step.
           walker.tied = { foot: foot + y };
+          walker.near({ x: X, z: Z });
           next = walker.floor(X, Z, foot + y) - y;
         }
         rise = Math.max(rise, Math.abs(next - foot));
@@ -171,4 +197,5 @@ for (const [sheet, rows] of sites) {
   const ground = new Lay(lay.P, lay.I, lay.K, box);
   for (const row of rows) test(row, ground);
 }
+assert(insideFlights >= 2, 'Missing the two short halls before an indoor flight');
 console.log(hits.size, 'entrances,', runs, 'tracks, highest step', rise.toFixed(3), 'm, lowest ceiling', clearance.toFixed(3), 'm');

@@ -14,10 +14,12 @@ export function approach(K, F, h, p) {
   const { g, st, sd, lod } = K, concrete = [165, 158, 146];
   const cast = { ...K, st: { ...st, baseMat: MAT.STUCCO, baseCol: st.wallCol, stepCol: concrete } };
   landing(cast, F, { s0: a, s1: b, floor: y1, steps: { y0, y1 } }, d0, y0 - 0.85);
-  stairs(cast, F, a - 0.12, b + 0.12, d0, d1, y0, y1, { solid: true });
+  const low = p.drop < 0.7;
+  stairs(cast, F, a - 0.12, b + 0.12, d0, d1, y0, y1, low ? { free: '' } : { solid: true });
   // The slab is wider than the top tread. Continue its bedding a
   // finger's width underneath both so neither seam can show the dirt.
   F.box(a, b, y1 - 0.08, y1 - 0.025, -0.015, d0 + 0.02, 'T');
+  if (low) return;
   // Tubular rails on the two cheeks, returned into the landing wall.
   g.pen(MAT.METAL, [87, 91, 90], sd);
   for (const x of [c - 0.75, c + 0.75]) {
@@ -66,7 +68,10 @@ function bridge(K, F, c, y, p) {
 // the entry landing. The last flight goes out beside the return flight
 // without reaching either driveway or the public sidewalk.
 function winding(K, F, c, y, p) {
-  const { g, st, sd } = K, w = 0.525, edge = 3 * w, d0 = 0.915, d1 = 2.225, end = 3.135;
+  // At the rounded corner the outer landing stops before the
+  // returning curb. Keep the same rise count and 26.2 cm treads.
+  const { g, st, sd } = K, w = p.corner ? 0.475 : 0.525, edge = 3 * w;
+  const d0 = p.corner ? 0.78 : 0.915, d1 = p.corner ? 2.09 : 2.225, end = p.corner ? 2.845 : 3.135;
   const rise = p.drop / p.count, h1 = -6 * rise, h2 = -12 * rise;
   const along = s => c + s * p.turn, at = (s, d, h) => F.p(along(s), y + h, d);
   const box = (a, b, d, e, lo, hi, sides, back) => {
