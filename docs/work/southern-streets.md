@@ -39,3 +39,28 @@ in US survey feet. The first export has 235,544 features and 236,390
 polygons including the pieces of multipart shapes. The cropped file has
 11,281 distinct outlines. Only arrays of coordinates go into it. No
 parcel attributes or owner information are needed to draw the yards.
+
+## Where the street survey ends
+
+The detailed street mesh ends at z = 11,760 m. The next 540 m still have
+the same elevation grid, yard survey and mapped road axes. The bay bake
+uses those heights and estimates the colour of each 1.3 m patch from its
+material, brightness, aerial survey and distance to a road. Paving has
+priority at crossings. Tunnel roads stay hidden. Traffic, trees, individual
+kerbs and fences do not all continue across that boundary.
+
+Use the lead’s bake queue for the following passes in order.
+
+1. Run `tools/data/osm.mjs peninsula` against the local map extract. The
+   extra box covers roads beyond the detailed street network.
+2. Finish the yards on C12 through L12. On a first build, F12 defers
+   painting the school field until the regional ground exists.
+3. Run `tools/bake/bay.mjs` for both `bay.bin` and `peninsula.bin`.
+   Whenever the regional heights change, refresh the clipped field using
+   the [field checks](play.md#school-fields). The two sets of triangles
+   must match at the join.
+
+On 28 December the local build and the separate test build of both bay
+files were byte-identical. The regional file carries 22,838 buildings and
+the separate southern file carries 15,758. The strip is still easier to
+spot at a road or a wood than on the new school track.
