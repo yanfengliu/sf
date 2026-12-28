@@ -14,7 +14,8 @@ import { STEP, ceiling } from './lids.js';
 export function layout(r, ops = openings(r), known = null) {
   // Trace the same level sill that set the basement outline. The
   // sloping concrete is fitted to that floor after furnishing.
-  const survey = r.o2?.groveApron ? { ...r, survey: true } : r;
+  // Keep the surveyed outline when a bay returns over the door.
+  const survey = r.o2?.groveApron || ops.bayReturn ? { ...r, survey: true } : r;
   const P = lower(nameRooms(planOf(survey, ops, known))), W = roomsOf(P), F = furnish(P, W);
   const L = { P, W, F };
   if (r.o2?.groveApron) fitDrive(L);
