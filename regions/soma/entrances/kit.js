@@ -1,10 +1,11 @@
 import { STY, letters, plain, width } from '../../../src/world/assets/landmarks/kit.js';
 import { along, bar, strip } from '../hallidie/bars.js';
 import { LIFTS, SLOPE, STATIONS, WALL, outline, place, round, street } from './plan.js';
+import { FAR, flight, treadY } from './rise.js';
 
 // The ways down into the stations of Market Street, one kit for all: steps, moving stairs, parapets, the passage under the sidewalk, the glass houses with their floating roofs, posts with the name, lifts. The holes are ground (ground.js), sizes come from plan.js.
 // Every part is drawn in the entrance's own axes: x = u down the stairs, z = v to the right hand of somebody walking down, y metres above the sea.
-export const FAR = 2.4;
+export { FAR };
 const RAD = Math.PI / 180, RISE = 0.17, TREAD = RISE / SLOPE; // FAR: how far the passage goes on behind the closed end
 const weather = [0.06, 0.1, 0.06, 0.02];
 plain('seSlab', 'stone', { joint: [1.22, 0, 0.008, 0.5], weather }); plain('seTile', 'stone', { joint: [0.13, 0.13, 0.012, 0.3], weather }); plain('seCourse', 'stone', { joint: [0.42, 0.105, 0.008, 0.35], weather }); plain('seWall', 'concrete', { joint: [1.22, 2.44, 0.014, 0.4], weather: [0.12, 0.26, 0.1, 0.06] }); plain('seComb', 'metal', { joint: [0.034, 0, 0.012, 0.5] });
@@ -37,9 +38,9 @@ export function stairs({ G, F, L, near }, e, v0, v1) {
 }
 
 // One moving stair between two balustrades of steel with round ends and black handrails. v0 lies at the wall, v1 towards the steps.
-export function mover({ G, F, L, near }, e, v0, v1) {
-  const start = e.first ?? (e.station === 'montgomery' || e.station === 'powell' ? 1.65 : 2.0), stop = e.end + FAR, y0 = street(e, start, (v0 + v1) / 2), H = 0.95, r = 0.42, seg = near ? 10 : 3, c = [start - 0.95, y0 + H - r], fall = u => y0 - Math.max(0, u - start) * SLOPE, steel = { sty: STY.metal, rough: 0.34 };
-  const nose = Array.from({ length: seg + 1 }, (_, i) => { const a = (270 - 180 * i / seg) * RAD; return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]; }), run = [[start - 0.1, y0 + H], ...(near ? [[start + 0.28, y0 + H - 0.07]] : []), [start + 0.6, fall(start + 0.6) + H], [stop, fall(stop) + H]], Q = [...nose, ...run], below = u => street(e, 0, v1) - Math.max(0, u) * SLOPE - 0.35;
+export function mover({ G, L, near }, e, v0, v1) {
+  const f = flight(e), { start, top, foot } = f, stop = e.end + FAR, y0 = f.y - 0.016, H = 0.95, r = 0.42, seg = near ? 10 : 3, c = [start - 0.95, y0 + H - r], fall = u => treadY(f, u) - 0.016, steel = { sty: STY.metal, rough: 0.34 };
+  const nose = Array.from({ length: seg + 1 }, (_, i) => { const a = (270 - 180 * i / seg) * RAD; return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]; }), run = [[start - 0.1, y0 + H], ...(near ? [[start + 0.28, y0 + H - 0.07]] : []), [start + 0.6, fall(start + 0.6) + H], [start + f.drop / SLOPE, fall(foot) + H], [stop, fall(foot) + H]], Q = [...nose, ...run], below = u => street(e, 0, v1) - Math.max(0, u) * SLOPE - 0.35;
   for (const [a, b, out] of [[v0, v0 + 0.26, false], [v1 - 0.3, v1, true]]) {
     G.use(STEEL, steel); band(G, Q, a, b);
     for (const [s, v] of out ? [[1, b], [-1, a]] : [[1, b]]) {
@@ -48,11 +49,19 @@ export function mover({ G, F, L, near }, e, v0, v1) {
     }
     const m = (a + b) / 2; L.use(INK); const up = Q.map(([x, y], j) => { const A = Q[Math.max(0, j - 1)], B = Q[Math.min(Q.length - 1, j + 1)], l = Math.hypot(B[0] - A[0], B[1] - A[1]); return [x - (B[1] - A[1]) / l * 0.03, y + (B[0] - A[0]) / l * 0.03, m]; }); L.path(up, 0.045);
   }
-  // the plate before it lies over the hole; the steps; the wall towards the stairs where no balustrade stands yet
-  const a = v0, b = v1; G.use(0x66696b, { sty: STY.seComb, rough: 0.5 }); G.quad8(-0.02, street(e, 0, b) + 0.012, b, start + 0.06, y0 + 0.012, b, start + 0.06, y0 + 0.012, a, -0.02, street(e, 0, a) + 0.012, a, b, 0, b, start, a, start, a, 0); G.use(0x8b8d88, steel); side(G, 1, v1, -0.02, c[0] + 0.02, below(0), street(e, 0, v1) + 0.012, below(c[0]), y0 + 0.012);
-  const p = v0 + 0.26, q = v1 - 0.3, n = Math.round((stop - start) / 0.4), w = (stop - start) / n;
-  if (near) for (let i = 0; i < n; i++) { const x = start + i * w, y = fall(x + w) + 0.02, dim = x > e.end - 1 ? 0.3 : 0.8; G.use(0x3a3b3c, { sty: STY.seComb, rough: 0.55, ao: dim }); G.quad8(x, y, q, x + w, y, q, x + w, y, p, x, y, p, q, x, q, x + w, p, x + w, p, x); G.use(0x2b2c2d, { sty: STY.seComb, rough: 0.6, ao: dim }); G.quad8(x, y, p, x, y, q, x, y + w * SLOPE, q, x, y + w * SLOPE, p, p, 0, q, 0, q, 0.23, p, 0.23); F.use(0xb99a30, { sty: STY.smooth, rough: 0.7 }); F.quad(x + w - 0.04, y + 0.005, q, x + w, y + 0.005, q, x + w, y + 0.005, p, x + w - 0.04, y + 0.005, p); for (const [g, h] of [[p, p + 0.03], [q - 0.03, q]]) F.quad(x, y + 0.005, h, x + w, y + 0.005, h, x + w, y + 0.005, g, x, y + 0.005, g); }
-  else { G.use(0x333435, { sty: STY.metal, rough: 0.6, ao: 0.7 }); G.quad(start, y0, q, stop, fall(stop), q, stop, fall(stop), p, start, y0, p); }
+  // The end of the comb plate meets sloping paving. Its vertical edge
+  // covers small differences between the surveyed pavement and the opening.
+  const a = v0, b = v1, ya = street(e, 0, a) + 0.012, yb = street(e, 0, b) + 0.012;
+  G.use(0x66696b, { sty: STY.seComb, rough: 0.5 });
+  G.quad8(-0.02, yb, b, top + 0.002, y0 + 0.012, b, top + 0.002, y0 + 0.012, a, -0.02, ya, a, b, 0, b, top, a, top, a, 0);
+  G.use(0x606262, steel);
+  G.quad(-0.02, ya - 0.24, a, -0.02, yb - 0.24, b, -0.02, yb, b, -0.02, ya, a);
+  G.use(0x8b8d88, steel);
+  side(G, 1, v1, -0.02, c[0] + 0.02, below(0), yb, below(c[0]), y0 + 0.012);
+  const p = f.left, q = f.right, y = treadY(f, foot) - 0.004;
+  G.use(0x66696b, { sty: STY.seComb, rough: 0.5 });
+  G.quad(foot - 0.002, y, q, stop, y, q, stop, y, p, foot - 0.002, y, p);
+  return f; // the moving treads are shared by both versions
 }
 
 // The inside of the hole and the passage behind it: walls, the end hanging down like a curtain with the name on it, ceiling, lamps.
@@ -129,14 +138,15 @@ function lift({ ctx, G, F, near }, [x, z, y0, along_, across]) {
 
 // All entrances of a station.
 export const station = id => (ctx, near) => {
-  const all = near ? null : ctx.geo(), L = ctx.thin();
+  const all = near ? null : ctx.geo(), L = ctx.thin(), moving = [];
   for (const o of STATIONS[id]) {
     const e = { ...o, station: id }, G = all ?? ctx.geo(), F = near ? ctx.geo() : null, l = L, n = l.n, w = e.half - WALL - 0.02; e.steps = treads(e); const T = { ctx, near, G, F, L: l }; for (const g of [G, F]) g?.at(e.x, 0, e.z, -e.turn * RAD);
-    stairs(T, e, e.moving ? -0.1 : -w, w); if (e.moving) mover(T, e, -w, -0.1); inside(T, e); e.kind === 'glass' ? house(T, e) : parapet(T, e); const p = POSTS[`${id} ${e.name}`]; if (p) post(T, e, p);
+    stairs(T, e, e.moving ? -0.1 : -w, w); if (e.moving) moving.push(mover(T, e, -w, -0.1)); inside(T, e); e.kind === 'glass' ? house(T, e) : parapet(T, e); const p = POSTS[`${id} ${e.name}`]; if (p) post(T, e, p);
     // thin members into the city's axes
     const c = Math.cos(e.turn * RAD), s = Math.sin(e.turn * RAD); for (let i = n; i < l.n; i++) for (const Q of [l.A, l.B]) { const j = i * 4, u = Q[j], v = Q[j + 2]; Q[j] = e.x + u * c - v * s; Q[j + 2] = e.z + u * s + v * c; }
     G.at(); F?.at(); if (near) { ctx.put(`entrance ${e.name}`, G); ctx.put(`entrance ${e.name}, small`, F, { feature: 0.03 }); }
   }
   if (LIFTS[id]) { const G = all ?? ctx.geo(), F = near ? ctx.geo() : null; lift({ ctx, G, F, near }, LIFTS[id]); if (near) { ctx.put('lift', G); ctx.put('lift, small', F, { feature: 0.03 }); } }
+  if (moving.length) ctx.special('movingSteps', 'moving stairs ' + id, moving);
   if (all) ctx.put('entrances', all); ctx.wires('rails', L, { round: true });
 };

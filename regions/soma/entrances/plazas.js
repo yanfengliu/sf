@@ -58,14 +58,15 @@ function lamps({ ctx, G, near }, e) {
 }
 
 export const plaza = id => (ctx, near) => {
-  const all = near ? null : ctx.geo(), L = ctx.thin();
+  const all = near ? null : ctx.geo(), L = ctx.thin(), moving = [];
   for (const o of PLAZAS[id]) {
     const e = { ...o, station: id, moving: true, half: 4 }, G = all ?? ctx.geo(), F = near ? ctx.geo() : null, n = L.n; e.steps = treads(e); const T = { ctx, near, G, F, L }; for (const g of [G, F]) g?.at(e.x, 0, e.z, -e.turn * RAD); const [m, p, q] = e.lanes, ring = e.shape === 'circle';
-    mover(T, e, m[0], m[1]); for (const l of [p, q]) stairs(T, { ...e, tint: [0x8a5545, 0x77483a] }, l[0], l[1]);
+    moving.push(mover(T, e, m[0], m[1])); for (const l of [p, q]) stairs(T, { ...e, tint: [0x8a5545, 0x77483a] }, l[0], l[1]);
     bulk(T, e, m[1], p[0], 1.0, -1.35, [1]); bulk(T, e, p[1], q[0], 1.0, -1.35, [-1, 1]); if (ring) { bulk(T, e, e.left, m[0], 1.0, -1.35, null); bulk(T, e, q[1], e.right, 1.0, -1.35, [-1]); } else { bulk(T, e, e.left + WALL, m[0], 0.62, 0, null); bulk(T, e, q[1], e.right - WALL, 0.95, 0, [-1]); }
     inside(T, e, id); railing(T, e); lamps(T, e);
     const c = Math.cos(e.turn * RAD), s = Math.sin(e.turn * RAD); for (let i = n; i < L.n; i++) for (const Q of [L.A, L.B]) { const j = i * 4, u = Q[j], v = Q[j + 2]; Q[j] = e.x + u * c - v * s; Q[j + 2] = e.z + u * s + v * c; }
     G.at(); F?.at(); if (near) { ctx.put(`way down ${e.name}`, G); ctx.put(`way down ${e.name}, small`, F, { feature: 0.03 }); }
   }
+  ctx.special('movingSteps', 'moving stairs ' + id, moving);
   if (all) ctx.put('ways down', all); ctx.wires('rails', L, { round: true });
 };
