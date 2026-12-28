@@ -2,17 +2,60 @@
 // Every number is stored as the difference to what its neighbours suggest, low and high bytes apart. That leaves long runs of nearly equal bytes, which `deflate` then shrinks to a fifth or less.
 // Layout: "SFP2", length of the packed header, length of the packed body, then both, then arrays that would not shrink (pictures), 4-byte aligned.
 export const TYPES = { f32: Float32Array, i16: Int16Array, u16: Uint16Array, i8: Int8Array, u8: Uint8Array, u32: Uint32Array, i32: Int32Array }, MAGIC = 0x32504653;
-const native = async u8 => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+const compressed = u8 => new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+const native = async u8 => new Uint8Array(await new Response(compressed(u8)).arrayBuffer());
 
 // -> the items as they were packed, each array as { array, size, norm }. All arrays share one buffer, so handing them to another thread costs nothing.
 // want(item, key): say false for arrays nobody will read; they are skipped.
-export async function unpack(ab, inflate = native, want = null) {
-  const v = new DataView(ab); if (v.getUint32(0, true) !== MAGIC) return plain(ab); const hl = v.getUint32(4, true), bl = v.getUint32(8, true), { items, cols } = JSON.parse(new TextDecoder().decode(await inflate(new Uint8Array(ab, 12, hl)))), Z = bl ? await inflate(new Uint8Array(ab, 12 + hl, bl)) : new Uint8Array(0), raw = (12 + hl + bl + 3) & ~3;
+// pair: fuse a requested first-difference and grid field when possible.
+export async function unpack(ab, inflate = native, want = null, pair = null) {
+  const v = new DataView(ab); if (v.getUint32(0, true) !== MAGIC) return plain(ab); const hl = v.getUint32(4, true), bl = v.getUint32(8, true), { items, cols } = JSON.parse(new TextDecoder().decode(await inflate(new Uint8Array(ab, 12, hl)))), body = new Uint8Array(ab, 12 + hl, bl);
+  if (pair && !want && inflate === native && bl && items.length === 1 && await readPair(items[0], cols, body, pair)) return items;
+  const Z = bl ? await inflate(body) : new Uint8Array(0), raw = (12 + hl + bl + 3) & ~3;
   let size = 0; const plan = items.map(it => Object.entries(it.data).map(([k, d]) => { const t = TYPES[cols[k].t], r = { k, d, t, o: size, skip: want?.(it, k) === false }; if (!r.skip) size += (d.n * t.BYTES_PER_ELEMENT + 3) & ~3; return r; })), out = new ArrayBuffer(size), done = {};
   items.forEach((it, i) => { for (const { k, d, t, o, skip } of plan[i]) {
     const c = cols[k], s = c.s, n = d.n / s; if (skip) { if (d.o === undefined) done[k] = (done[k] ?? 0) + n; delete it.data[k]; continue; } const a = new t(out, o, d.n); it.data[k] = { array: a, size: s, norm: !!c.z }; if (d.o !== undefined) { new Uint8Array(out, o, a.byteLength).set(new Uint8Array(ab, raw + d.o, a.byteLength)); continue; }
     const first = done[k] ?? 0; done[k] = first + n; for (let j = 0; j < s; j++) { const { m, p, o: at, w = 0 } = c.c[j], q = c.q ? c.q[j] : 0, b = d.b ? d.b[j] : 0; column(Z, at + first, c.n, p, m, a, j, s, n, q, b, w); }
   } }); return items;
+}
+// Some textures need two byte fields side by side. Decode differences and a
+// grid straight from the deflate stream when those are the only two columns.
+// All other layouts still produce the ordinary arrays.
+async function readPair(it, cols, body, { first, grid, key, allocate }) {
+  const byte = (k, mode) => {
+    const d = it.data[k], c = cols[k], p = c?.c?.[0];
+    if (d && d.o === undefined && c?.t === 'u8' && c.s === 1 && !c.z && !c.q && c.n === d.n && p?.m === mode && p.p === 1) return p;
+  };
+  const a = byte(first, 'd'), b = byte(grid, 'g');
+  if (!a || !b || Object.keys(it.data).length !== 2 || it.data[first].n !== it.data[grid].n || !Number.isInteger(b.w) || b.w < 1) return false;
+  const n = it.data[first].n, w = b.w;
+  if (!(a.o === 0 && b.o === n || b.o === 0 && a.o === n)) return false;
+  const dst = allocate(it);
+  if (!(dst instanceof Uint8Array) || dst.length < 2 * n) throw new Error('Short byte pair destination');
+  const reader = compressed(body).getReader();
+  let at = 0, x = 0, r = 0, c = 0;
+  try {
+    for (;;) {
+      const { value: src, done } = await reader.read(); if (done) break;
+      // A chunk can straddle the two fields and can start in mid-row.
+      const end = Math.min(src.length, a.o + n - at), stop = Math.min(src.length, b.o + n - at);
+      for (let i = Math.max(0, a.o - at); i < end; i++) {
+        const v = src[i]; dst[(at + i - a.o) * 2] = x = (x + ((v >>> 1) ^ -(v & 1))) | 0;
+      }
+      // The grid is unsigned bytes. Reading the previous row from the output
+      // gives the same sum modulo 256 as keeping a separate full-width row.
+      for (let i = Math.max(0, b.o - at); i < stop; i++) {
+        if (c === w) { c = 0; r = 0; }
+        const p = at + i - b.o, v = src[i]; c++;
+        r = (r + ((v >>> 1) ^ -(v & 1))) | 0;
+        dst[p * 2 + 1] = (p < w ? 0 : dst[(p - w) * 2 + 1]) + r;
+      }
+      at += src.length;
+    }
+  } finally { reader.releaseLock(); }
+  if (at !== n * 2) throw new Error('Unexpected byte pair length');
+  it.data = { [key]: { array: dst, size: 2, norm: false } };
+  return true;
 }
 // One component of one array: p byte planes, N apart. How each number was foretold: n and u not at all, d by the one before, e by the last two, v by the highest so far (triangles), g by the ones to the left and above in rows of w.
 // First the bytes are put together, then the prediction is undone; plain loops over plain arrays, because millions of numbers pass through here while somebody waits.

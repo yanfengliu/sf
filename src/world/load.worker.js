@@ -16,6 +16,12 @@ import { ponds } from './ponds/list.js';
 import { sink, surfaces } from './ponds/mesh.js';
 import { growReeds, marsh } from './ponds/belts.js';
 
+// Leave room for the southern streets so the page can fill those rows
+// without copying the whole map. Older packs are interleaved below.
+const curb = {
+  first: 'd', grid: 'w', key: Symbol('edge'),
+  allocate: it => new Uint8Array(it.W * Math.max(it.H, STREETS.farH / it.res) * 2)
+};
 const plain = o => Object.fromEntries(Object.entries(o.data).map(([k, v]) => [k, v.array]));
 // What lies between the houses of a sheet (yard.bin), and its ground in buckets for asking heights.
 function yards(y, G, box, softs = [], bare = []) { const { P, I, K, N, x0, z0, cell, W, H, first, list } = G; return { yard: y ? { id: y.id, tone: y.tone, hard: y.hard, soft: y.soft } : null, turf: sown(y ? banks(growing(y, box), y, G, box) : null, softs, box), coats: y ? coats(y, box).concat(bare) : null, fences: y ? panels(y, G, box) : null, lay: { P, I, K, N, x0, z0, cell, W, H, first, list } }; }
@@ -31,10 +37,9 @@ const JOBS = {
   reeds: items => growReeds(ponds(items)),
   // Distance to the curb and width of the sidewalk, side by side as the shader wants them.
   roads([it]) {
-    const { W, H } = it, d = it.data.d.array, w = it.data.w.array;
-    // Leave room for the southern streets. Reuse this buffer on the
-    // page so it never has to copy the whole map to add a few rows.
-    const e = new Uint8Array(W * Math.max(H, STREETS.farH / it.res) * 2);
+    const { W, H } = it, edge = it.data[curb.key]?.array;
+    if (edge) return { W, H, edge };
+    const d = it.data.d.array, w = it.data.w.array, e = curb.allocate(it);
     for (let i = 0; i < d.length; i++) { e[i * 2] = d[i]; e[i * 2 + 1] = w[i]; }
     return { W, H, edge: e };
   },
@@ -88,9 +93,9 @@ onmessage = async ({ data: { id, name, job, args, packed } }) => {
     } else if (job !== 'picture') {
       // Keep only the compressed file for the later yard job. The street
       // meshes and walking grids go straight to the page as before.
-      const streets = job === 'streets' && name === 'streets.bin' ? packed ?? await download(name) : null;
-      const bytes = packed ?? streets;
-      const out = await JOBS[job](bytes ? await unpack(bytes) : await fetched(name), name, args), send = buffers(out);
+      const bytes = packed ?? await download(name), streets = job === 'streets' && name === 'streets.bin' ? bytes : null;
+      const items = await unpack(bytes, undefined, null, job === 'roads' ? curb : null);
+      const out = await JOBS[job](items, name, args), send = buffers(out);
       if (streets) send.add(streets);
       postMessage({ id, out, streets }, [...send]);
     } else {
