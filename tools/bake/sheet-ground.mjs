@@ -10,6 +10,7 @@ import { GONE } from './trees/stand.mjs';
 import { clearance } from './ground/setback.mjs';
 import { COUNTY, southernGround, southernDrives } from './ground/south.mjs';
 import { distant } from './ground/distant.mjs';
+import { islandRoads, islandLevels, islandWay, clearedOnIsland } from './ground/islands.mjs';
 import { KIND, centre } from '../../src/world/town/record.js';
 import { houseSections } from './ground/sections.mjs';
 import { GRID, HOME, boxOf } from '../../src/world/sheets.js'; import { EXT, STREETS } from '../../src/world/places.js'; import { homeLines } from './ground/home.mjs';
@@ -39,6 +40,7 @@ class City {
     this.curbs = J(WORK, 'curbs-city.json').map(l => { const p = (l.s > 0 ? l.p : l.p.slice().reverse()).map(moved); return { p, closed: !!l.c, island: !!l.i, bare: !!l.b, noWalk: !!l.n, box: bboxOf(p) }; }); // the block now always lies to the right of travel
     this.F = J(WORK, 'roads.json'); this.field = fs.readFileSync(path.join(WORK, 'roads.rgb'));
     const osm = J(process.env.SF_OSM || path.join(WORK, 'osm'), 'city.json'); this.map = mapLines(osm); const L = w => { const p = w.p.map(q => [q[0] + HAND[0], q[1] + HAND[1]]); return { id: w.id, t: w.t, p, box: bboxOf(p) }; };
+    this.island = osm.ways.filter(islandWay).map(L);
     this.ways = osm.ways.filter(w => w.p.length > 1 && /^(trunk|primary|secondary|tertiary|residential|unclassified|living_street|busway)(_link)?$/.test(w.t.highway || '') && !(w.t.tunnel === 'yes') && !/^(yes|viaduct)$/.test(w.t.bridge || '') || w.t.highway === 'service' && w.t.name && w.t.service !== 'parking_aisle').map(w => L(w));
     this.service = osm.ways.filter(w => w.p.length > 1 && w.t.highway === 'service' && !w.t.tunnel && !w.t.bridge).map(w => L(w)); // yards, parking lots, garages: where they cross a curb there is a ramp
     this.crossings = osm.ways.filter(w => w.p.length > 1 && (w.t.footway === 'crossing' || w.t.path === 'crossing')).map(w => L(w));
@@ -54,7 +56,7 @@ class City {
   }
   async rest() {
     this.homes = []; // outlines, the kind of each wall, and the place by which tools/bake/city.mjs knows a house again
-    for await (const { table: T } of houseSections()) { for (let i = 0; i < T.n; i++) { const [x, z] = centre(T, i), ring = [], kind = []; for (let s = T.start[i]; s < T.start[i + 1]; s++) { ring.push([x + T.p[s * 2] / 50, z + T.p[s * 2 + 1] / 50]); kind.push(T.k[s * 2] & 7); } this.homes.push({ key: `${T.o[i * 2]},${T.o[i * 2 + 1]}`, at: [x, z], ring, kind, style: T.m[i * 4 + 1], h: (T.y[i * 3 + 1] - T.y[i * 3 + 2]) / 50, box: bboxOf(ring) }); } }
+    for await (const { table: T } of houseSections()) { for (let i = 0; i < T.n; i++) { const [x, z] = centre(T, i), ring = [], kind = []; for (let s = T.start[i]; s < T.start[i + 1]; s++) { ring.push([x + T.p[s * 2] / 50, z + T.p[s * 2 + 1] / 50]); kind.push(T.k[s * 2] & 7); } if (clearedOnIsland(x, z, ring)) continue; this.homes.push({ key: `${T.o[i * 2]},${T.o[i * 2 + 1]}`, at: [x, z], ring, kind, style: T.m[i * 4 + 1], h: (T.y[i * 3 + 1] - T.y[i * 3 + 2]) / 50, box: bboxOf(ring) }); } }
     const [t] = await unpack(fs.readFileSync(path.join(OUT, 'trees.bin'))); this.trees = { at: t.data.at.array, size: t.data.size.array, kind: t.data.kind.array, n: t.n, species: t.species }; log('houses', this.homes.length, 'trees', t.n);
   }
   // How light each street is against the average asphalt, from the aerial photo: read between the parked cars, above the shadows. Slabs of concrete are nearly twice as light.
@@ -190,13 +192,15 @@ function facts(city, name, entries = null) {
     else { say.driven = driven(settled, grid, near(city.ways), { built: (x, z) => built.at(x, z) === 1, skip: (x, z) => city.map.skip(x, z) || A.hand[Math.floor(z - big[1]) * c.W + Math.floor(x - big[0])] === 1 /* traced by hand */, ground: demAt });
       if (name === 'H11') schoolBlock(N.lines, { v: settled, ...grid });
       if (big[3] > COUNTY) say.south = southernGround(N.lines, { v: settled, ...grid }, { map: city.map, built: (x, z) => built.at(x, z) === 1, simplify });
-      if (say.driven.cells || name === 'H11' || say.south?.roadway) bed = new Roadbed({ T: new Terrain(R), B: A.B, v: settled }); const s = seal(N.lines, { v: settled, ...grid }); N.lines = s.lines; settled.set(s.v); say.sealed = s.say;
+      say.island = islandRoads(N.lines, { v: settled, ...grid }, { ways: city.island, built: (x, z) => built.at(x, z) === 1, simplify, clip: clipLine });
+      if (say.driven.cells || name === 'H11' || say.south?.roadway || say.island?.road) bed = new Roadbed({ T: new Terrain(R), B: A.B, v: settled }); const s = seal(N.lines, { v: settled, ...grid }); N.lines = s.lines; settled.set(s.v); say.sealed = s.say;
       if (entries) { const S = new Segments(8), laid = entries.laid; for (const l of N.lines) if (l.k === LINE.WALL) S.line(l.p, false, 2.2); for (const w of climbs) S.line(w.p, false, 1.4 + (parseFloat(w.t.width) || 1.8) / 2); const F = lotwalls(N.lines, { at: demAt, built: (x, z) => built.at(x, z) === 1, doors: entries.doors, taken: (x, z) => { const e = S.near(x, z, 4); return e.tag && e.d < e.tag || laid.some(r => inPoly(r, x, z)); }, lot: (x, z) => lots.find(l => x > l.box[0] && x < l.box[2] && z > l.box[1] && z < l.box[3] && inPoly(l.rings[0], x, z)) }); N.lines = F.lines; climbs.push(...F.flights); ({ gates, steep } = F); say.lots = F.say; } /* walls behind the sidewalk, with steps in front of the doors */ } // no border without a line
     lines.length = 0; for (const l of N.lines) { if (l.k === LINE.WALL) { lines.push(l); continue; } if (l.kerb === undefined) l.kerb = l.k <= LINE.GREEN || l.k === LINE.PARK; if (l.fresh || l.p.length > 2) l.p = simplify(l.p, l.fresh ? 0.05 : 0.02); lines.push(l); }
     if (say.south) say.south.setback = clearanceAt.curbs(lines, entries?.doors, { v: settled, ...grid });
     for (const S of [segs, lotSegs]) { S.map.clear(); S.list.length = 0; } for (const l of lines) (l.k === LINE.WALL && !l.lot ? wallSegs : l.kerb ? segs : lotSegs).line(l.p, false, l); }
   // ---- roadway that the survey lets lean against a bank or rise at the end of a wall lies in the plane of its own middle; beside a wall the page works out both levels itself (grow.js)
   { const G = bed.grid(h, W, H, R.x0, R.z0, 2); let n = 0; for (let k = 0; k < H; k++) for (let i = 0; i < W; i++) { const o = k * W + i; if (!G[o] || wallSegs.list.length && wallSegs.near(R.x0 + (i + 0.5) * 2, R.z0 + (k + 0.5) * 2, 3).tag) continue; h[o] += G[o] / 50; n++; } say.levelled = n; say.eased = bed.ease(h, W, H, R.x0, R.z0, 2, lines.filter(l => l.k === LINE.WALL)); }
+  if (say.island) say.island.heights = islandLevels(h, { W, H, x0: R.x0, z0: R.z0 }, city.island);
   // ---- width and middle of every block between its curbs
   for (const w of ways) {
     const n = resample(w.p, 4), rl = n.map((q, i) => { const d = unit(n[Math.max(0, i - 1)], n[Math.min(n.length - 1, i + 1)]); let r = edgeAt(...q, -d[1], d[0], 26), l = edgeAt(...q, d[1], -d[0], 26); if (!r || !l) { r = ray(lotSegs, ...q, -d[1], d[0], 12, g => g.k === LINE.VERGE); l = ray(lotSegs, ...q, d[1], -d[0], 12, g => g.k === LINE.VERGE); } return r && l ? [r, l] : null; }), mid = v => { const s = v.slice().sort((a, b) => a - b); return s[s.length >> 1]; }, both = rl.filter(Boolean), wide = both.length ? mid(both.map(q => q[0] + q[1])) : 8;

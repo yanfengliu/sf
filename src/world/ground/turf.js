@@ -5,6 +5,7 @@ import { FLAG, gMaterial } from '../../engine/materials.js';
 import { DRAW_ID, EXT, Group, aim, sees } from '../../engine/batch.js';
 import { compiled } from '../../engine/common.js';
 import { boxOf } from '../sheets.js';
+import { inBore } from '../../../regions/islands/tunnel.js';
 import { PLACE } from './facts.js';
 import { STONE } from './yards.js'; import { within } from './outlines.js';
 import { YARD, paving } from './yards.card.js';
@@ -74,7 +75,7 @@ export class Turf {
   // Height and lawn of one square metre. Blades grow in while `born` is less than a moment ago.
   fill(i, x, z, born) {
     const s = this.sheets.of(x + 0.5, z + 0.5), o = i % N * 20 + (i / N | 0) * N * 20, a = this.a; this.on[i] = 0; if (!s) return false; const b = s.box ?? boxOf(s.name), k = (z - b[1]) * (b[2] - b[0]) + x - b[0]; if (!s.turf || !(s.turf[k >> 3] >> (k & 7) & 1)) return true;
-    const laid = near(s, x, z); let tri = -1, top = -1e9, any = false, all = true; const here = (u, v) => !(s.say?.flights && s.lay.find(u, v, walk) >= 0 /* steps lie over the ground */) && (tri = s.lay.find(u, v, ground)) >= 0 && !(laid.length && laid.some(c => within(c, u, v))), level = [-1, -1, -1, -1]; for (let j = 0; j < 4; j++) for (let l = 0; l < 4; l++) { const at = a[o + j * 4 + l] = here(x + l / 3, z + j / 3) ? s.lay.y : -999; if (at < -900) all = false; else if (j % 3 === 0 && l % 3 === 0) level[j / 3 * 2 + l / 3] = s.lay.level(tri); }
+    const laid = near(s, x, z); let tri = -1, top = -1e9, any = false, all = true; const here = (u, v) => !(s.say?.flights && s.lay.find(u, v, walk) >= 0 /* steps lie over the ground */) && (tri = s.lay.find(u, v, ground)) >= 0 && !inBore(u, s.lay.y, v) && !(laid.length && laid.some(c => within(c, u, v))), level = [-1, -1, -1, -1]; for (let j = 0; j < 4; j++) for (let l = 0; l < 4; l++) { const at = a[o + j * 4 + l] = here(x + l / 3, z + j / 3) ? s.lay.y : -999; if (at < -900) all = false; else if (j % 3 === 0 && l % 3 === 0) level[j / 3 * 2 + l / 3] = s.lay.level(tri); }
     { const known = level.filter(v => v >= 0), mean = known.reduce((p, v) => p + v, 0) / known.length, q = v => Math.round(Math.min(1, v >= 0 ? v : mean) * 4095); a[o + 18] = known.length ? q(level[0]) * 4096 + q(level[1]) : -1; a[o + 19] = known.length ? q(level[2]) * 4096 + q(level[3]) : -1; } // a[o + 18], a[o + 19]: how level its four corners are, two to a number
     // Nothing grows on slivers of ground beside walls and steps, nor over the edge of a court.
     for (let j = 0; j < 4; j++) for (let l = 0; l < 4; l++) { const q = o + j * 4 + l; if (a[q] > -900 && !all) for (const [u, v] of BESIDE) if (!here(x + l / 3 + u, z + j / 3 + v) || Math.abs(s.lay.y - a[q]) > 0.3) { a[q] = -999; break; } if (a[q] > -900) { any = true; top = Math.max(top, a[q]); } } 
