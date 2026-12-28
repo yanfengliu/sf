@@ -1,6 +1,7 @@
 // Does anything pop or stutter in a long zoom? node tools/zoomtest.mjs [route ...] [--w 1920 --h 1080] [--skip traffic,people] [--rate 12] [--notches 26] [--name n] [--port 5211] [--dpr 1] [--far m: list only what is further away] [--worst 10] [--pace 1: let the page choose its resolution as it does for visitors] [--plain 1: time only, nothing measured in the picture] [--eval js: run first] [--profile 1: what the script was doing in frames that took it longer than 20 ms]
 // Opens the page as a visitor sees it, turns the mouse wheel from the doorstep up to the skyline and back, and carries every frame over into the next (tools/lib/meter.js). Prints how much of the picture changed without having moved,
 // the worst places with strips of the frames around them, and how even the frames came.
+import { build } from 'vite';
 import path from 'node:path'; import fs from 'node:fs'; import { chromium } from 'playwright'; import sharp from 'sharp'; import { ROOT } from './data/lib.mjs';
 const a = process.argv.slice(2), o = {}, names = []; for (let i = 0; i < a.length; i++) if (a[i].startsWith('--')) o[a[i].slice(2)] = a[++i]; else names.push(a[i]);
 // pos and look: y as '~1.7' means above the ground. cursor: share of the picture from the left and the top.
@@ -14,19 +15,33 @@ const ROUTES = {
   pagoda: { pos: [-880, '~1.8', 1790], look: [-896.6, 58, 1828], fov: 55, cursor: [0.5, 0.55] }, // a famous building that changes from its near to its far version and back
 };
 const W = +(o.w || 1920), H = +(o.h || 1080), out = path.join(ROOT, '.cache/shots/zoom'); fs.mkdirSync(out, { recursive: true });
-const b = await chromium.launch({ headless: true, channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), page = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: +(o.dpr || 1) }); page.on('pageerror', e => console.log('ERR', e.message)); page.on('console', m => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 300)); });
+// A static publication does not serve source files or bare imports.
+// Bundle the measuring instrument in memory for this test page only.
+const instrument = await build({
+  root: ROOT, configFile: false, publicDir: false, logLevel: 'error',
+  build: {
+    write: false, target: 'esnext',
+    lib: { entry: path.join(ROOT, 'tools/lib/meter.js'), formats: ['iife'], name: 'SfZoomTest' },
+  },
+});
+const script = [instrument].flat().flatMap(r => r.output).find(c => c.isEntry).code;
+const b = await chromium.launch({ headless: true, channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--sf-zoom-test=' + process.pid] });
+try {
+const page = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: +(o.dpr || 1) }); page.on('pageerror', e => console.log('ERR', e.message)); page.on('console', m => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 300)); });
 await page.goto(`http://localhost:${o.port || 5211}/?skip=${o.skip ?? 'traffic,people'}`); await page.waitForFunction(() => window.sf?.soft || window.sf?.failed, null, { timeout: 120000 }); await page.waitForTimeout(4000);
+if (await page.evaluate(() => !!sf.failed)) throw Error('City failed to load');
+await page.addScriptTag({ content: script });
 const cdp = o.profile === '1' ? await page.context().newCDPSession(page) : null; if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 250 }); }
 for (const name of names.length ? names : ['street', 'beach']) {
   if (cdp) await cdp.send('Profiler.start');
-  const R = ROUTES[name], res = await page.evaluate(async ({ R, rate, notches, hold, fixed, stamp, plain, code }) => {
-    if (fixed) { sf.pacer.plan = () => [1, 1]; if (sf.engine.scale !== 1) sf.pacer.rescale(1, performance.now()); sf.pacer.every = 1; } const { Meter } = await import('/tools/lib/meter.js?v=' + stamp), M = window.M ??= new Meter(sf, plain ? { frames: 3000, shots: 1 } : {}), el = document.getElementById('c'), y = v => typeof v === 'string' ? sf.groundAt(R.pos[0], R.pos[2]) + +v.slice(1) : v, wait = ms => new Promise(r => setTimeout(r, ms));
+  const R = ROUTES[name], res = await page.evaluate(async ({ R, rate, notches, hold, fixed, plain, code }) => {
+    if (fixed) { sf.pacer.plan = () => [1, 1]; if (sf.engine.scale !== 1) sf.pacer.rescale(1, performance.now()); sf.pacer.every = 1; } const { Meter } = window.SfZoomTest, M = window.M ??= new Meter(sf, plain ? { frames: 3000, shots: 1 } : {}), el = document.getElementById('c'), y = v => typeof v === 'string' ? sf.groundAt(R.pos[0], R.pos[2]) + +v.slice(1) : v, wait = ms => new Promise(r => setTimeout(r, ms));
     if (!M.wrapped) { M.wrapped = true; const s = sf.stream, gl = sf.engine.r.getContext(), up = gl.bufferSubData, tx = gl.texSubImage2D; const whole = gl.bufferData; gl.bufferSubData = function (t, o, d, ...a) { M.sent += d.byteLength; return up.call(gl, t, o, d, ...a); }; gl.bufferData = function (t, d, ...a) { M.sent += d.byteLength || 0; return whole.call(gl, t, d, ...a); }; gl.texSubImage2D = function (...a) { M.tex++; return tx.apply(gl, a); }; sf.stream = () => { M.sent = M.tex = 0; M.t0 = performance.now(); s(); M.t1 = performance.now(); }; M.note = () => ({ script: performance.now() - M.t0, stream: M.t1 - M.t0, gpu: sf.pacer.gpu, every: sf.pacer.every, asked: sf.town.asked.size, ready: sf.town.ready.length, homes: sf.homes.asked.size + '/' + sf.homes.ready.length, sent: M.sent, calls: sf.engine.r.info.render.calls, tris: sf.engine.r.info.render.triangles }); }
     sf.setView(R.view ?? { at: [R.pos[0], R.pos[2]], y: y(R.pos[1]), look: R.look, fov: R.fov }); await wait(300); await sf.settle(); await wait(1500);
     const [x, z] = [R.cursor[0] * innerWidth, R.cursor[1] * innerHeight]; el.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: z, pointerId: 1, pointerType: 'mouse', bubbles: true })); await wait(400);
     const turn = async (dir, n) => { for (let i = 0; i < n; i++) { el.dispatchEvent(new WheelEvent('wheel', { deltaY: 100 * dir, clientX: x, clientY: z, bubbles: true, cancelable: true })); await wait(1000 / rate); } };
     M.plain = plain; if (code) await (0, eval)(`(async () => { ${code} })()`); const mark = function profileMark() { const t = performance.now(); while (performance.now() - t < 6); return t; }; M.mark = mark(); if (!plain) { M.start(); await wait(1500); } /* the meter's own shaders and textures are made in the first frames */ M.start(); await wait(250); await turn(1, notches); await wait(hold); const top = sf.engine.camera.position.toArray(), turnAt = M.n; await turn(-1, notches); await wait(700); M.on = false; const f = plain ? { log: M.log, sum: M.log.map(() => 0), events: [], raw: [], err: 0 } : M.find(); return { ...f, top, turnAt, pw: M.pw, ph: M.ph, mark: M.mark };
-  }, { R, rate: +(o.rate || 12), notches: +(o.notches || 26), hold: +(o.hold || 600), fixed: o.pace !== '1', plain: o.plain === '1', code: o.eval, stamp: Date.now() });
+  }, { R, rate: +(o.rate || 12), notches: +(o.notches || 26), hold: +(o.hold || 600), fixed: o.pace !== '1', plain: o.plain === '1', code: o.eval });
   const L = res.log, gaps = L.slice(1).map((q, i) => q.t - L[i].t), S = [...gaps].sort((x, y) => x - y), sc = L.map(q => q.script).sort((x, y) => x - y), tag = `${o.name ? o.name + '-' : ''}${name}`, total = res.sum.reduce((x, y) => x + y, 0), away = res.events.filter(e => e.dist >= 3).reduce((x, e) => x + e.area, 0), KIND = ['surface', 'leaves', 'glass', 'car', 'skin', 'water', 'shaded', 'hair', 'eye', 'cloth'];
   console.log(`\n${tag}: ${L.length} frames, up to ${Math.round(res.top[1])} m high; popped ${total.toFixed(1)} % of a picture in all (${away.toFixed(1)} % further than 3 m away), ${res.sum.filter(v => v > 0.3).length} frames with more than 0.3 %; ${res.events.length} places; on average ${res.raw.join(' / ')} % new, gone, colour, strong colour${res.err ? ' GL ERROR ' + res.err : ''}`);
   console.log(`frames ${S[S.length >> 1].toFixed(1)} ms apart, 95 % under ${S[Math.floor(S.length * 0.95)].toFixed(1)}, longest ${S.at(-1).toFixed(0)}; ${gaps.filter(v => v > 34).length} longer than 34 ms at frames ${gaps.map((v, i) => [v, i + 1]).filter(q => q[0] > 34).slice(0, 12).map(q => `${q[1]} (${q[0].toFixed(0)})`).join(' ')}`);
@@ -41,4 +56,6 @@ for (const name of names.length ? names : ['street', 'beach']) {
     await sharp({ create: { width: 1936, height: 274 * Math.ceil(film.length / 4), channels: 3, background: '#400' } }).composite(film).jpeg({ quality: 84 }).toFile(path.join(out, `${tag}-film.jpg`)); }
   if (comp.length) await sharp({ create: { width: 4 * (cw + 3), height: worst.length * (ch + 3), channels: 3, background: '#400' } }).composite(comp).jpeg({ quality: 88 }).toFile(path.join(out, `${tag}.jpg`)); fs.writeFileSync(path.join(out, `${tag}.json`), JSON.stringify({ log: L, sum: res.sum, events: res.events.slice(0, 400) }));
 }
-await b.close();
+} finally {
+  try { await Promise.all(b.contexts().map(c => c.close())); } finally { await b.close(); }
+}
