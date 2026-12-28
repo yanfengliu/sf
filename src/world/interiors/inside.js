@@ -4,12 +4,18 @@ import { openings } from '../buildings/openings.js';
 import { planOf } from './plan.js';
 import { nameRooms } from './rooms.js';
 import { roomsOf } from './walls.js';
+import { fitDoors } from './hang.js';
 import { furnish } from './furnish.js';
 import { area, box, holds, within } from './shape.js';
 import { STEP, ceiling } from './lids.js';
 
 // Everything that belongs to one house, in the millimetres of its plan. The geometry is built from this.
-export function layout(r, ops = openings(r), known = null) { const P = lower(nameRooms(planOf(r, ops, known))), W = roomsOf(P), F = furnish(P, W); return { P, W, F }; }
+export function layout(r, ops = openings(r), known = null) {
+  const P = lower(nameRooms(planOf(r, ops, known))), W = roomsOf(P), F = furnish(P, W);
+  const L = { P, W, F };
+  fitDoors(L);
+  return L;
+}
 
 // Rooms under a low part of the roof. Where more than half of a room lies under one flat roof, its whole ceiling goes under it, as far as its windows allow; everywhere else the ceiling follows the roof (lids.js).
 // Where the floor above lies deeper than its storey - the steps behind a street door, or a whole lobby at the height of the street - the ceiling below goes down with it.

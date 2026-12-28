@@ -1,18 +1,14 @@
 // The solid parts of a room: floor, ceiling, walls with their openings, trim, windows as seen from inside, doors and stairs. Plan frame in metres: x along the street, y up from the floor of the storey, z away from the street.
 import earcut from 'earcut';
 import { under } from './walls.js';
-import { rng } from '../buildings/geo.js';
+import { doorState } from './hang.js';
+export { doorState };
 import { area, box, holds, less, rest, within } from './shape.js';
 import { M, WOODS, byte, chanceOf } from './looks.js';
 import { blend, tone } from './pen.js';
 import { between, floorAt } from './stoop.js';
 
 const uniq = (a, e = 0.004) => a.sort((p, q) => p - q).filter((v, i, l) => !i || v - l[i - 1] > e), steps = (a, b, d) => { const n = Math.max(1, Math.round((b - a) / d)); return Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n); };
-// How a door stands: { leaf, angle (rad), hinge: 0 at p, 1 at q, into: zone id }. Closets are shut, bathrooms ajar, the rest mostly open; doors to other homes and to the street are closed.
-export function doorState(P, d) {
-  if (d.kind === 'wide') return { leaf: false, open: 1 }; const R = rng(P.r.seed * 7 + d.id * 379 + 11), A = P.zones[d.a], B = d.b >= 0 ? P.zones[d.b] : null; R(); if (!B || d.kind === 'front' || d.kind === 'street' || d.garden) { const c = R(), h = d.swing?.hinge; return { leaf: true, open: 0, angle: 0, hinge: h ? (Math.hypot(h[0] - d.p[0], h[1] - d.p[1]) < Math.hypot(h[0] - d.q[0], h[1] - d.q[1]) ? 0 : 1) : c < 0.5 ? 0 : 1, into: d.a, two: d.kind === 'double' }; } const small = /closet|store|pantry|laundry|bath|wc|garage/.test(B.name) && !/closet|store|pantry|laundry|bath|wc|garage/.test(A.name) ? B : A, name = small.name, k = R(), into = /closet|store|pantry|laundry/.test(name) ? (small === A ? d.b : d.a) : /bath|wc/.test(name) ? small.id : /hall|lobby|corridor|stairs/.test(A.name) ? d.b : d.a;
-  const up = Math.abs(A.y - B.y) > 0.05, angle = d.kind === 'double' ? 1.45 : /closet|store|pantry|laundry|garage/.test(name) ? (k < 0.86 ? 0 : 0.5) : /bath|wc/.test(name) ? (k < 0.3 ? 0 : k < 0.7 ? 0.55 : 1.35) : k < 0.2 ? 0 : k < 0.32 ? 0.7 : 1.3 + 0.25 * R(); return { leaf: true, open: angle > 1 ? 0.92 : angle > 0.1 ? 0.18 + angle * 0.4 : 0, angle, hinge: R() < 0.5 ? 0 : 1, into: up ? (A.y > B.y ? d.a : d.b) : into, two: d.kind === 'double' };
-}
 // What stands between a room and a stair next to it: 'open' where one walks onto the flight, 'rail' where a hall runs beside the hole, 'wall' otherwise. A flight is open to every hall at its end, and to the room it leads to if that is none.
 // How far a room goes on from a place at its edge, straight away from there, in millimetres.
 function deep(loops, x, y, dx, dy) { let best = 1e9; for (const p of loops) for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], ex = b[0] - a[0], ey = b[1] - a[1], k = dx * ey - dy * ex; if (Math.abs(k) < 1e-6) continue; const t = ((a[0] - x) * ey - (a[1] - y) * ex) / k, u = ((a[0] - x) * dy - (a[1] - y) * dx) / k; if (t > 30 && t < best && u >= 0 && u <= 1) best = t; } return best; }
@@ -42,14 +38,44 @@ export function panelled(pen, x0, y0, x1, y1, z, rects, deep = 0.009, bev = 0.01
 export const trimOf = (pen, o, v = 0) => (o.trim.wood ? pen.mat(M.WOOD, o.trim.col, byte(v), 150) : pen.mat(M.PAINT, o.trim.col, byte(v), 120));
 
 // Leaf of a door in its own frame: hinge at x = 0, w wide, from y = 0; its two faces look to +z and -z.
-export function leaf(pen, w, h, o, v, { glass = false, outside = false, face = 0 } = {}) {
-  const t = 0.036, k = outside ? 5 : o.door.kind, e = 0.11, T = z => { const R = k === 5 ? Array.from({ length: 5 }, (_, i) => { const a = 0.2 + (h - 0.32) * i / 5; return [e, a, w - e, a + (h - 0.32) / 5 - 0.085]; }) : k === 2 ? [[e, 0.22, w - e, h * 0.42], [e, h * 0.42 + 0.12, w - e, h - 0.12]] : k === 1 ? [[e, 0.22, w - e, h - 0.12]] : []; panelled(pen, 0, 0, w, h, z, R, 0.009, 0.012, z < 0); };
+export function leaf(pen, w, h, o, v, { glass = false, outside = false, face = 0, flush = false, slim = false } = {}) {
+  const t = slim ? 0.012 : 0.036, k = slim ? 0 : outside ? 5 : o.door.kind, e = 0.11, T = z => { const R = k === 5 ? Array.from({ length: 5 }, (_, i) => { const a = 0.2 + (h - 0.32) * i / 5; return [e, a, w - e, a + (h - 0.32) / 5 - 0.085]; }) : k === 2 ? [[e, 0.22, w - e, h * 0.42], [e, h * 0.42 + 0.12, w - e, h - 0.12]] : k === 1 ? [[e, 0.22, w - e, h - 0.12]] : []; panelled(pen, 0, 0, w, h, z, R, 0.009, 0.012, z < 0); };
   if (o.door.wood) pen.mat(M.WOOD, o.door.col, byte(v), 150); else pen.mat(M.PAINT, o.door.col, byte(v), 120);
   if (face) { // a closed door seen from one room: its face over the whole opening, and the dark gap around it
-    const z = face * t / 2; if (pen.lod > 1 || k === 0) panelled(pen, -0.005, 0, w + 0.005, h + 0.012, z, [], 0.009, 0.012, face < 0); else T(z); if (pen.lod < 2) pen.box(0, 0, 0, w, h, z - face * 0.001, { skip: 'FBD', g: 1 });
+    const z = face * t / 2; if (pen.lod > 1 || k === 0) panelled(pen, outside ? -0.005 : 0, 0, outside ? w + 0.005 : w, outside ? h + 0.012 : h, z, [], 0.009, 0.012, face < 0); else T(z); if (pen.lod < 2) pen.box(0, 0, 0, w, h, z - face * 0.001, { skip: 'FBD', g: 1 });
   } else if (glass && !pen.lod) { pen.box(0, 0, -t / 2, 0.1, h, t / 2, { g: 1 }).box(w - 0.1, 0, -t / 2, w, h, t / 2, { g: 1 }).box(0.1, 0, -t / 2, w - 0.1, 0.24, t / 2).box(0.1, h - 0.12, -t / 2, w - 0.1, h, t / 2); for (let i = 1; i < 5; i++) pen.box(0.1, 0.24 + (h - 0.36) * i / 5 - 0.012, -0.014, w - 0.1, 0.24 + (h - 0.36) * i / 5 + 0.012, 0.014); pen.box(w / 2 - 0.012, 0.24, -0.013, w / 2 + 0.012, h - 0.12, 0.013); }
   else { if (pen.lod > 1 || k === 0) pen.box(0, 0, -t / 2, w, h, t / 2, { g: 1 }); else { T(t / 2); T(-t / 2); pen.box(0, 0, -t / 2, w, h, t / 2, { skip: 'FB', g: 1 }); } }
-  if (pen.lod > 1) return; pen.mat(M.METAL, o.metal, byte(v), 60); for (const f of face ? [face] : [1, -1]) { if (pen.lod) { pen.ball(w - 0.065, 0.98, f * 0.055, 0.028, { n: 8 }); continue; } pen.box(w - 0.09, 0.88, f * t / 2, w - 0.04, 1.08, f * (t / 2 + 0.004), { r: 0.0015 }); pen.rod([w - 0.065, 0.98, f * t / 2], [w - 0.065, 0.98, f * 0.045], 0.009); pen.ball(w - 0.065, 0.98, f * 0.058, 0.027, { n: 12, rz: 0.021 }); } if (outside) pen.mat(M.METAL, o.metal).cyl(w - 0.065, 0.03, 1.2, 1.24, 0.02); if (!pen.lod && !face) for (const y of [0.2, h - 0.25]) pen.mat(M.METAL, o.metal).rod([-0.003, y - 0.045, t / 2], [-0.003, y + 0.045, t / 2], 0.006);
+  if (pen.lod > 1) return;
+  if (flush) {
+    for (const f of face ? [face] : [1, -1]) {
+      pen.mat(M.METAL, o.metal, byte(v), 60);
+      pen.box(w - 0.09, 0.905, f * t / 2, w - 0.04, 1.055, f * (slim ? 0.0065 : 0.022));
+      pen.mat(M.METAL, tone(o.metal, 0.4), byte(v), 100);
+      pen.box(w - 0.08, 0.92, f * (slim ? 0.0065 : 0.022), w - 0.05, 1.04, f * (slim ? 0.007 : 0.023));
+    }
+    return;
+  }
+  pen.mat(M.METAL, o.metal, byte(v), 60); for (const f of face ? [face] : [1, -1]) { if (pen.lod) { pen.ball(w - 0.065, 0.98, f * 0.055, 0.028, { n: 8 }); continue; } pen.box(w - 0.09, 0.88, f * t / 2, w - 0.04, 1.08, f * (t / 2 + 0.004), { r: 0.0015 }); pen.rod([w - 0.065, 0.98, f * t / 2], [w - 0.065, 0.98, f * 0.045], 0.009); pen.ball(w - 0.065, 0.98, f * 0.058, 0.027, { n: 12, rz: 0.021 }); } if (outside) pen.mat(M.METAL, o.metal).cyl(w - 0.065, 0.03, 1.2, 1.24, 0.02); if (outside && !pen.lod && !face) for (const y of [0.2, h - 0.25]) pen.mat(M.METAL, o.metal).rod([-0.003, y - 0.045, t / 2], [-0.003, y + 0.045, t / 2], 0.006);
+}
+// Two rigid panels hang from the same half of the track. The hinge
+// between them is on the inside of the fold, so their thickness does
+// not put one through the other as they come together.
+function bifold(pen, w, h, o, v, direction, mine) {
+  const mid = w / 2, d = direction * (mine ? 1 : -1), face = mine ? 0.018 : 0.001;
+  const box = (x0, y0, z0, x1, y1, z1) => pen.box(x0, y0, Math.min(z0 * d, z1 * d), x1, y1, Math.max(z0 * d, z1 * d));
+  pen.mat(o.door.wood ? M.WOOD : M.PAINT, o.door.col, byte(v), 150);
+  for (const x of [0, mid]) box(x + 0.001, 0, 0.0095, x + mid - 0.001, h, face);
+  if (pen.lod > 1) return;
+  const edge = mine ? 0.020 : 0.0005;
+  pen.mat(o.door.wood ? M.WOOD : M.PAINT, tone(o.door.col, 0.91), byte(v), 155);
+  for (const x of [0, mid]) {
+    for (const a of [x + 0.003, x + mid - 0.019]) box(a, 0.01, face, a + 0.016, h - 0.01, edge);
+    for (const y of [0.01, 0.9, h - 0.07]) box(x + 0.019, y, face, x + mid - 0.019, y + 0.06, edge);
+  }
+  pen.mat(M.METAL, o.metal, byte(v), 55);
+  box(w - 0.068, 0.99, face, w - 0.032, 1.09, edge);
+  pen.mat(M.METAL, tone(o.metal, 0.43), byte(v), 100);
+  box(w - 0.062, 1, edge, w - 0.038, 1.08, edge + (mine ? 0.001 : -0.0005));
 }
 // The dark gap around a closed door, on the side `face`. It belongs to the frame: it stays when the leaf turns.
 function gap(pen, w, h, o, v, face) { const z = face * 0.0184; if (o.door.wood) pen.mat(M.WOOD, tone(o.door.col, 0.25), byte(v), 150); else pen.mat(M.PAINT, tone(o.door.col, 0.25), byte(v), 120); const g = (x0, y0, x1, y1) => pen.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], [0, 0, face]); g(-0.006, 0, 0.0005, h + 0.012); g(w - 0.0005, 0, w + 0.006, h + 0.012); g(-0.006, h - 0.001, w + 0.006, h + 0.012); g(0, 0, w, 0.004); }
@@ -160,16 +186,49 @@ function glassDoor(pen, s, h, o) {
 // ---- a door opening as one of its two rooms sees it: casing on its own wall, half of the jamb, and the leaf if it swings into this room
 function doorIn(pen, P, z, s, h, o, close, base = 0) {
   if (h[2]) { let r = null; const e = h[2]; pen.at({ p: [0, e, 0] }, () => { r = doorIn(pen, P, z, s, [h[0], h[1], 0, h[3] - e, h[4], h[5]], o, close, e); }); if (e > 0.06 && h[5].door?.b >= 0) { const n = Math.max(1, Math.ceil(e / 0.2 - 0.02)); pen.mat(o.floor.id, o.floor.col, ...o.floor.s); for (let i = 1; i < n; i++) pen.box(h[0] - 0.08, 0, 0.25 * (i - 1), h[1] + 0.08, e - e * i / n, 0.25 * i, { r: 0.006, skip: 'BD' }); } if (r) r.c[1] += e; return r; } // on the lower side steps lead up to it
-  const [a, c, , y1, , t] = h, lod = pen.lod, W = c - a, m = (a + c) / 2; if (t.garage) { garageDoor(pen, a, c, y1, o); return null; } const d = t.door, st = doorState(P, d), out = d.b < 0, deep = out && d.swing ? depthOf(s, d.swing.line) : 0, wall = out ? 0.05 : (s.parts.find(p => p.s0 / 1000 <= m && p.s1 / 1000 >= m)?.w ?? s.w ?? 60) / 1000, shut = !out && st.leaf && !st.angle, mine = st.into === z.id, half = deep ? deep - 0.037 : shut ? (mine ? 0.044 : wall * 2 - 0.04) : wall + 0.002, j = 0.02; trimOf(pen, o, 0.7);
+  const [a, c, , y1, , t] = h, lod = pen.lod, W = c - a, m = (a + c) / 2; if (t.garage) { garageDoor(pen, a, c, y1, o); return null; } const d = t.door, st = doorState(P, d), out = d.b < 0, deep = out && d.swing ? depthOf(s, d.swing.line) : 0, wall = out ? 0.05 : t.jamb ? t.jamb.half / 1000 : (s.parts.find(p => p.s0 / 1000 <= m && p.s1 / 1000 >= m)?.w ?? s.w ?? 60) / 1000, shut = !out && st.leaf && !st.angle, mine = st.into === z.id, half = deep ? deep - 0.037 : st.fold ? (mine ? wall * 2 - 0.031 : 0.031) : shut ? (mine ? st.slim ? 0.015 : 0.04 : wall * 2 - (st.slim ? 0.014 : 0.039)) : wall + 0.002, j = st.slim ? 0.006 : 0.02; trimOf(pen, o, 0.7);
   // half: the depth of the opening that belongs to this room, up to the middle of the wall or up to a closed door
   pen.box(a, 0, -half, a + j, y1, 0, { skip: 'BDL', g: 1 }).box(c - j, 0, -half, c, y1, 0, { skip: 'BDR', g: 1 }).box(a + j, y1 - j, -half, c - j, y1, 0, { skip: 'BULR' }); { const e = -0.0008; pen.mat(o.floor.id, o.floor.col, ...o.floor.s); pen.quad([a, e, -(deep || half)], [c, e, -(deep || half)], [c, e, 0.004], [a, e, 0.004], [0, 1, 0]); }
   if (lod < 2) { trimOf(pen, o, 0.7); const cw = o.casing, r = 0.003, L = Math.max(0.002, a - cw), R = Math.min(s.L / 1000 - 0.002, c + cw), lid = Math.min(9, ...s.wins.filter(w => w.sill / 1000 - base > y1 - 0.02 && w.s0 / 1000 < c && w.s1 / 1000 > a).map(w => w.sill / 1000 - base)) - y1; if (lid < cw * 1.3) pen.box(L, 0, 0, a + 0.005, y1, 0.02, { r, skip: 'BD', g: 1 }).box(c - 0.005, 0, 0, R, y1, 0.02, { r, skip: 'BD', g: 1 }).box(a, y1 - 0.005, 0, c, y1 + Math.max(0.01, lid - 0.004), 0.02, { r, skip: 'B' }); else pen.box(L, 0, 0, a + 0.005, y1, 0.02, { r, skip: 'BD', g: 1 }).box(c - 0.005, 0, 0, R, y1, 0.02, { r, skip: 'BD', g: 1 }).box(L, y1 - 0.005, 0, R, y1 + cw * 1.05, 0.022, { r, skip: 'B' }); if (cw > 0.1 && lid >= cw * 1.3) pen.box(L - 0.02, y1 + cw * 1.05, 0, R + 0.02, y1 + cw * 1.05 + 0.026, 0.045, { r, skip: 'B' }); }
   const hung = pen.hung ??= [], light = out ? (deep ? rect(s, h, 0, { share: 0, deep, street: true }) : null) : rect(s, h, 1, { to: d.a === z.id ? d.b : d.a, share: st.open }); if (light) { light.door = d.id; light.shut = !st.open; if (out) for (const i of [0, 2]) light.c[i] -= s.n[i >> 1] * deep; } if (light && st.open && !out) close(light.to, () => pen.quad([a + j, 0, -half], [c - j, 0, -half], [c - j, y1 - j, -half], [a + j, y1 - j, -half], [0, 0, 1]));
   if (out) { const B = -(deep || half), n = deep && d.swing.n > 1 ? 2 : 1; for (let i = 0; i < n; i++) { const x0 = a + W * i / n, x1 = a + W * (i + 1) / n, v0 = pen.n; pen.quad([x0, 0, B], [x1, 0, B], [x1, y1, B], [x0, y1, B], [0, 0, 1]); if (deep) hung.push({ d: d.id, k: i, v0, v1: pen.n }); } } // what closes the wall behind the street door turns with its leaf
-  if (!st.leaf || (!mine && !shut)) return light; const two = st.two || deep && d.swing.n > 1, w = deep ? W - 0.006 : W - 2 * j - 0.006, y = deep ? y1 - 0.004 : y1 - j - 0.008, v = chanceOf(d.id & 255, 5), e = deep ? 0.019 - deep : st.angle > 0 ? 0 : mine ? -0.024 : -(wall * 2 - 0.024), F = pen.M, turned = (d.q[0] - d.p[0]) * s.t[0] + (d.q[1] - d.p[1]) * s.t[1] < 0, hinge = turned ? 1 - st.hinge : st.hinge, l0 = deep ? a + 0.003 : a + j + 0.003, l1 = deep ? c - 0.003 : c - j - 0.003;
-  // hung: the leaves that can turn, each with its corners, and in the plan the hinge, the way from there to its free edge, and to which side it opens
-  const n0 = pen.n, ajar = light && st.angle > 0.1 && st.angle < 1, one = (x, dir, ww, k) => pen.at({ p: [x, 0.004, e], yaw: 0 }, () => pen.at({ yaw: dir > 0 ? -st.angle : Math.PI + st.angle }, () => { const i0 = pen.n, A = pen.M, side = mine ? 1 : -1; leaf(pen, ww, y, o, v, { outside: out, glass: st.two, face: shut ? dir : 0 }); hung.push({ d: d.id, k, v0: i0, v1: pen.n, h: [A[9], A[11]], w: [A[0] * ww, A[2] * ww], y0: A[10], y1: A[10] + y, o: [F[6] * side, F[8] * side], c: [F[0] * dir, F[2] * dir], rest: st.angle }); if (shut) gap(pen, ww, y, o, v, dir); if (ajar) for (let i = i0; i < pen.n; i++) if (((pen.pos[i * 3] - A[9]) * A[6] + (pen.pos[i * 3 + 2] - A[11]) * A[8]) * dir < 0) pen.sd[i * 4 + 3] = 255; }));
-  if (two) { one(l0, 1, w / 2 - 0.002, 0); one(l1, -1, w / 2 - 0.002, 1); } else one(hinge ? l1 : l0, hinge ? -1 : 1, w, 0); if (ajar) light.leaf = [n0, pen.n]; return light;
+  if (!st.leaf || (!mine && !shut)) return light;
+  const two = st.two || deep && d.swing.n > 1, w = st.fold ? W - 0.088 : deep ? W - 0.006 : W - 2 * j - 0.006;
+  const y = deep ? y1 - 0.004 : y1 - j - 0.008, v = chanceOf(d.id & 255, 5), F = pen.M;
+  const e = st.fold ? (mine ? 0.03 - 2 * wall : -0.03) : out ? (deep ? 0.019 - deep : -0.024) : mine ? 0 : -2 * wall;
+  const turned = (d.q[0] - d.p[0]) * s.t[0] + (d.q[1] - d.p[1]) * s.t[1] < 0;
+  const hinge = turned ? 1 - st.hinge : st.hinge, edge = st.fold ? 0.044 : deep ? 0.003 : j + 0.003;
+  const l0 = a + edge, l1 = c - edge;
+  if (st.fold) {
+    // The track and its stops are behind the sweep of the panels.
+    if (!mine) for (const x of [a + j, c - j - 0.024]) pen.box(x, 0, -0.027, x + 0.024, y, 0);
+    if (mine) {
+      pen.mat(M.METAL, o.metal, byte(v), 65);
+      pen.box(l0, y + 0.004, e - 0.018, l1, y + 0.012, e + 0.018);
+    }
+  }
+  // Hang an ordinary leaf by its forward corner. A centre pivot would
+  // drive half the thickness into the frame as the door opens.
+  const n0 = pen.n, ajar = light && st.angle > 0.1 && st.angle < 1;
+  const one = (x, dir, ww, k) => pen.at({ p: [x, 0.004, e], yaw: dir > 0 ? -st.angle : Math.PI + st.angle }, () => {
+    const i0 = pen.n, A = pen.M, side = mine ? 1 : -1;
+    const shift = out || st.fold ? 0 : -dir * side * (st.slim ? 0.0075 : 0.021);
+    const draw = () => leaf(pen, ww, y, o, v, { outside: out, glass: st.two && d.kind === 'double', face: shut ? dir : 0, flush: st.flush, slim: st.slim });
+    if (st.fold) bifold(pen, ww, y, o, v, dir, mine);
+    else if (shift) pen.at({ p: [0, 0, shift] }, draw);
+    else draw();
+    hung.push({ d: d.id, k, v0: i0, v1: pen.n, h: [A[9], A[11]], w: [A[0] * ww, A[2] * ww], y0: A[10], y1: A[10] + y, o: [F[6] * side, F[8] * side], c: [F[0] * dir, F[2] * dir], rest: st.angle, fold: st.fold });
+    if (shut && !st.fold) pen.at({ p: [0, 0, shift] }, () => gap(pen, ww, y, o, v, dir));
+    if (ajar) for (let i = i0; i < pen.n; i++) if (((pen.pos[i * 3] - A[9]) * A[6] + (pen.pos[i * 3 + 2] - A[11]) * A[8] - shift) * dir < 0) pen.sd[i * 4 + 3] = 255;
+  });
+  if (two) {
+    // The two rooms see the pair in opposite order. Their marks must agree.
+    const reverse = !out && turned, ww = w / 2 - (out || st.fold ? 0.002 : 0.005);
+    one(l0, 1, ww, reverse ? 1 : 0);
+    one(l1, -1, ww, reverse ? 0 : 1);
+  } else one(hinge ? l1 : l0, hinge ? -1 : 1, w, 0);
+  if (ajar) light.leaf = [n0, pen.n];
+  return light;
 }
 // How far behind the wall's face (towards the street) the drawn leaf of a street door lies, metres.
 function depthOf(s, [p, q]) { const v = -(((p[0] + q[0]) / 2 - s.a[0]) * s.n[0] + ((p[1] + q[1]) / 2 - s.a[1]) * s.n[1]) / 1000; return Math.max(0.045, Math.min(0.5, v)); }

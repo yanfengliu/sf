@@ -1,0 +1,220 @@
+import { rng } from '../buildings/geo.js';
+
+// Original angle, hinge (0 at p, 1 at q), and room the leaf opens into.
+// Keep the sequence of draws so the house keeps its familiar open doors.
+export function doorState(P, d) {
+  if (d.fit) return d.fit;
+  if (d.kind === 'wide') return { leaf: false, open: 1 };
+  const R = rng(P.r.seed * 7 + d.id * 379 + 11), A = P.zones[d.a], B = d.b >= 0 ? P.zones[d.b] : null;
+  R();
+  if (!B || d.kind === 'front' || d.kind === 'street' || d.garden) {
+    const c = R(), h = d.swing?.hinge;
+    const hinge = h ? (Math.hypot(h[0] - d.p[0], h[1] - d.p[1]) < Math.hypot(h[0] - d.q[0], h[1] - d.q[1]) ? 0 : 1) : c < 0.5 ? 0 : 1;
+    return { leaf: true, open: 0, angle: 0, hinge, into: d.a, two: d.kind === 'double' };
+  }
+  const small = /closet|store|pantry|laundry|bath|wc|garage/;
+  const z = small.test(B.name) && !small.test(A.name) ? B : A, k = R();
+  const into = /closet|store|pantry|laundry/.test(z.name) ? (z === A ? d.b : d.a)
+    : /bath|wc/.test(z.name) ? z.id : /hall|lobby|corridor|stairs/.test(A.name) ? d.b : d.a;
+  const angle = d.kind === 'double' ? 1.45
+    : /closet|store|pantry|laundry|garage/.test(z.name) ? (k < 0.86 ? 0 : 0.5)
+    : /bath|wc/.test(z.name) ? (k < 0.3 ? 0 : k < 0.7 ? 0.55 : 1.35)
+    : k < 0.2 ? 0 : k < 0.32 ? 0.7 : 1.3 + 0.25 * R();
+  const up = Math.abs(A.y - B.y) > 0.05;
+  return {
+    leaf: true, open: angle > 1 ? 0.92 : angle > 0.1 ? 0.18 + angle * 0.4 : 0, angle,
+    hinge: R() < 0.5 ? 0 : 1, into: up ? (A.y > B.y ? d.a : d.b) : into, two: d.kind === 'double',
+  };
+}
+
+// Fit the leaves once, in the plan, after the room has its furniture.
+// All distances here are millimetres. A leaf must clear both its
+// neighbours' movements and the walk up to their frames.
+function extent(points, owner) {
+  let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity;
+  for (const [x, y] of points) {
+    l = Math.min(l, x); r = Math.max(r, x);
+    b = Math.min(b, y); t = Math.max(t, y);
+  }
+  return { l, r, b, t, points, owner };
+}
+function clear(a, b) {
+  return a.r <= b.l || b.r <= a.l || a.t <= b.b || b.t <= a.b || apart(a.points, b.points) || apart(b.points, a.points);
+}
+function apart(a, b) {
+  for (let p = a.at(-1), i = 0; i < a.length; p = a[i++]) {
+    const q = a[i], x = q[1] - p[1], y = p[0] - q[0];
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const v of a) { const d = v[0] * x + v[1] * y; a0 = Math.min(a0, d); a1 = Math.max(a1, d); }
+    for (const v of b) { const d = v[0] * x + v[1] * y; b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
+    if (a0 >= b1 || b0 >= a1) return true;
+  }
+  return false;
+}
+function rect(at, n, w, d, owner) {
+  return extent([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [
+    at[0] + w * u * n[1] + d * v * n[0], at[1] - w * u * n[0] + d * v * n[1],
+  ]), owner);
+}
+const along = (s, u, v) => [s.a[0] + u * s.t[0] + v * s.n[0], s.a[1] + u * s.t[1] + v * s.n[1]];
+// A quarter turn enclosed by the tangents at 0, 22.5, 45, 67.5 and
+// 90 degrees. The handle extends 83 mm off either face at 65 mm from
+// the latch edge. This includes every intermediate angle.
+function sweep(side, hinge, two, flush = false) {
+  const { s, a, b, reversed, door } = side, slim = door.b >= 0 && b - a < 516;
+  const pad = door.b < 0 ? 3 : slim ? 9 : 23, width = b - a - pad * 2;
+  const w = two ? width / 2 - 2 : width, e = door.b < 0 ? side.depth : 0;
+  // The pivot is 21 mm in front of the centre of a regular leaf.
+  const r = Math.max(Math.hypot(w + 6, 46), Math.hypot(w - 36, 108));
+  const u = r * 0.198913, v = r * 0.566455, p = slim ? 16 : flush ? 46 : 108;
+  const left = door.b < 0 ? 86 : flush ? 4 : 65;
+  const arc = [[-left, -p], [r, -p], [r, u], [r * 0.84776, v], [v, r * 0.84776], [u, r], [-left, r]];
+  const one = right => {
+    const h = right ? b - pad : a + pad;
+    const point = ([x, y]) => along(s, h + (right ? -x : x), y + e);
+    const q = extent(arc.map(point), door);
+    // enter.js waits for 99.9% of the turn to 1.567 rad in hinges.js.
+    const edge = p + 0.006 * w;
+    q.open = extent([[-left, -24], [edge, -24], [edge, w + 6], [-left, w + 6]].map(point), door);
+    return q;
+  };
+  return two ? [one(false), one(true)] : [one(!!hinge !== reversed)];
+}
+function folding(c) {
+  // Four panels on a straight top track in the middle of the jamb.
+  // Each outer panel turns about its post. The return panel has a
+  // roller in the track and folds back flush against the first.
+  const { s, a, b, door } = c, half = (b - a - 88) / 2;
+  const depth = Math.max(0, half / 2 + 23 - (2 * c.half - 30));
+  const stack = 66 + half * 0.006;
+  const band = (u, length) => rect(along(s, u, depth / 2), s.n, length / 2, depth / 2 + 1, door);
+  return [a, b].map((end, i) => {
+    const sign = i ? -1 : 1, q = band(end + sign * ((b - a) / 4 + 10), (b - a) / 2 - 20);
+    q.open = band(end + sign * (stack + 20) / 2, stack - 20);
+    return q;
+  });
+}
+export function fitDoors({ P, W, F }) {
+  const pending = [], sides = new Map(), rooms = new Map();
+  const open = z => {
+    if (!rooms.has(z)) rooms.set(z, { wall: [], gap: [], items: [], used: [] });
+    return rooms.get(z);
+  };
+  for (const [z, room] of W) {
+    const r = open(z);
+    for (const s of room.segs) {
+      r.wall.push(extent([s.a, s.b], s));
+      for (const o of s.doors) {
+        const d = o.door;
+        if (!d || o.garage) continue;
+        const a = Math.max(10, o.s0), b = Math.min(s.L - 10, o.s1), m = (a + b) / 2;
+        const reversed = (d.q[0] - d.p[0]) * s.t[0] + (d.q[1] - d.p[1]) * s.t[1] < 0;
+        const c = { z, r, s, a, b, reversed, door: d, depth: -36, half: 40, o };
+        if (d.b < 0 && d.swing?.line) {
+          const [p, q] = d.swing.line;
+          c.depth = ((p[0] + q[0]) / 2 - s.a[0]) * s.n[0] + ((p[1] + q[1]) / 2 - s.a[1]) * s.n[1];
+        }
+        if (!sides.has(d)) sides.set(d, []);
+        sides.get(d).push(c);
+        r.gap.push(rect(along(s, m, 190), s.n, Math.min(236, (b - a) / 2), 195, d));
+      }
+    }
+  }
+  for (const p of F.pieces) if (!p.flat && (p.y || 0) < 2130 && (p.y || 0) + p.h > 7 && p.at && p.n && p.d > 0 && p.w > 0) {
+    open(p.room).items.push(rect(p.at, p.n, p.w / 2 + 5, p.d / 2 + 5, p));
+  }
+  for (const u of F.uses ?? []) if (u.kind === 'wash' && !u.on) {
+    open(u.room).gap.push(rect(u.at, u.n, 215, 210, u));
+  }
+  for (const d of P.doors) {
+    if (d.kind === 'wide' || d.glass?.open) continue;
+    const orig = doorState(P, d), seats = sides.get(d) ?? [];
+    if (d.b < 0 || d.glass || d.garden) {
+      // Keep the house's exterior hinges and reserve their arcs first.
+      const c = seats.find(c => c.z === orig.into);
+      if (c && !d.swing?.out) c.r.used.push(...sweep(c, orig.hinge, orig.two || d.swing?.n > 1));
+      continue;
+    }
+    // Both views of a shut door need exactly the same pivots, including
+    // at a return where one side of the reveal is shorter than the other.
+    if (seats.length === 2) {
+      const [x, y] = seats;
+      if (x.s.n[0] * y.s.n[0] + x.s.n[1] * y.s.n[1] < -0.99999) {
+        const dx = y.s.a[0] - x.s.a[0], dy = y.s.a[1] - x.s.a[1];
+        const depth = -dx * x.s.n[0] - dy * x.s.n[1], dist = dx * x.s.t[0] + dy * x.s.t[1];
+        let a = Math.max(x.a, dist - y.b), b = Math.min(x.b, dist - y.a);
+        if (depth > 60 && depth < 360 && b - a >= 350) {
+          if (b - a < 420 && seats.every(t => t.s.doors.length === 1 && !t.s.wins?.length)) {
+            const lo = Math.max(10, dist - y.s.L + 10), hi = Math.min(x.s.L - 10, dist - 10);
+            a = Math.max(lo, Math.min(a, hi - 420));
+            b = Math.min(hi, Math.max(b, a + 420));
+          }
+          x.half = y.half = depth / 2;
+          x.a = a; x.b = b; y.a = dist - b; y.b = dist - a;
+          x.o.jamb = { a, b, half: x.half };
+          y.o.jamb = { a: y.a, b: y.b, half: y.half };
+        }
+      }
+    }
+    pending.push({ d, orig, seats });
+  }
+  for (const { d, orig, seats } of pending) {
+    let best;
+    const fits = (c, leaves) => {
+      for (const a of leaves) {
+        for (const q of c.r.wall) if (q.owner !== c.s && !clear(q, a)) return false;
+        for (const q of c.r.items) if (!clear(q, a)) return false;
+        for (const q of c.r.gap) if (q.owner !== c.door && !clear(q, a.open)) return false;
+        for (const b of c.r.used) if (!clear(a, b)) return false;
+      }
+      return true;
+    };
+    // Keep a good original swing. Change the hinge, then the room.
+    // Try a recessed pull and a pair of shorter leaves at tight posts.
+    const order = seats[0]?.z === orig.into ? seats : seats.slice().reverse();
+    search: for (const [two, flush] of orig.two ? [[true, false], [true, true]] : [[false, false], [false, true], [true, true]]) {
+      for (const c of order) {
+        if (P.zones[c.z].y < Math.max(P.zones[d.a].y, P.zones[d.b].y) - 0.05) continue;
+        // Keep a 48 cm central lane past the knob on a normal frame.
+        if (!flush && c.b - c.a < 745) continue;
+        for (const hinge of two ? [0] : [orig.hinge, 1 - orig.hinge]) {
+          const leaves = sweep(c, hinge, two, flush);
+          if (!fits(c, leaves)) continue;
+          best = { c, leaves, hinge, into: c.z, two, flush };
+          break search;
+        }
+      }
+    }
+    if (!best) {
+      const pair = seats.slice().sort((a, b) => P.zones[b.z].y - P.zones[a.z].y);
+      search: for (let cut = 0; cut <= 240; cut += 10) for (const c of pair) {
+        if (!c.o.jamb || c.b - c.a - cut < 520) continue;
+        for (const [l, r] of cut ? [[cut, 0], [0, cut], [cut, cut]] : [[0, 0]]) {
+          if (c.b - c.a - l - r < 520) continue;
+          const leaves = folding({ ...c, a: c.a + l, b: c.b - r });
+          if (!fits(c, leaves)) continue;
+          best = { c, leaves, hinge: 0, into: c.z, two: true, flush: true, fold: true };
+          for (const t of pair) {
+            t.o.jamb.a += t === c ? l : r;
+            t.o.jamb.b -= t === c ? r : l;
+          }
+          break search;
+        }
+      }
+    }
+    if (!best) {
+      // A malformed opening without a usable frame stays a clear passage.
+      d.fit = { leaf: false, open: 1 };
+      continue;
+    }
+    const { into, hinge, two, flush } = best;
+    d.fit = { ...orig, into, hinge, two, flush };
+    if (best.c.b - best.c.a < 516) d.fit.slim = true;
+    if (best.fold) Object.assign(d.fit, { fold: true, angle: 0, open: 0 });
+    best.c.r.used.push(...best.leaves);
+    for (const t of seats) if (t.o.jamb) {
+      t.o.s0 = t.o.jamb.a;
+      t.o.s1 = t.o.jamb.b;
+    }
+  }
+}

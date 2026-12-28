@@ -134,7 +134,7 @@ function sorted(c) {
 export const markOf = (door, leaf) => 1 + (door * 2 + leaf) % 126;
 // Marks the corners of the leaves that can turn. -> the inner ones of them in the world: [{ door, mark, x, z: the hinge, vx, vz: from there to the free edge, y0, y1, sense: which way round it opens (1 or -1), rest: the angle it is drawn at }]
 function leaves(list, aN, w0, ex, ez, y0) {
-  const out = [], to = v => [ex[0] * v[0] + ez[0] * v[1], ex[1] * v[0] + ez[1] * v[1]]; for (const q of list) { const mark = markOf(q.d, q.k); if (aN) for (let v = q.v0; v < q.v1; v++) aN[v * 4 + 3] = -mark; if (!q.h) continue; const h = to(q.h), w = to(q.w), c = to(q.c), o = to(q.o); out.push({ door: q.d, mark, x: w0[0] + h[0], z: w0[1] + h[1], vx: w[0], vz: w[1], y0: y0 + q.y0, y1: y0 + q.y1, sense: c[0] * o[1] - c[1] * o[0] > 0 ? 1 : -1, rest: q.rest }); } return out;
+  const out = [], to = v => [ex[0] * v[0] + ez[0] * v[1], ex[1] * v[0] + ez[1] * v[1]]; for (const q of list) { const mark = markOf(q.d, q.k); if (aN) for (let v = q.v0; v < q.v1; v++) aN[v * 4 + 3] = -mark; if (!q.h) continue; const h = to(q.h), w = to(q.w), c = to(q.c), o = to(q.o); out.push({ door: q.d, mark, x: w0[0] + h[0], z: w0[1] + h[1], vx: w[0], vz: w[1], y0: y0 + q.y0, y1: y0 + q.y1, sense: c[0] * o[1] - c[1] * o[0] > 0 ? 1 : -1, rest: q.rest, ...(q.fold && { fold: true }) }); } return out;
 }
 // The shop front a room lies behind: a sales room, or the lobby of a hotel or of offices.
 const frontOf = (P, z) => { const u = z.sales ? P.homes[z.home]?.front : z.unit !== undefined ? P.S.fronts?.find(q => q.unit === z.unit) : null; return u ? { trade: u.trade, seed: u.seed, cover: u.cover } : undefined; };
