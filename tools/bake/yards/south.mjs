@@ -154,5 +154,37 @@ export async function clearFences(sheet, runs, homes, doors) {
       }
     }
   }
-  return kept;
+  return clearFlights(sheet, kept);
+}
+
+// These two hillside stairs run well past the usual front path. Fit
+// the gate to the full flight including the rail and the bottom step.
+// Door centre, outward unit vector and end of the stairs in metres.
+const flights = {
+  F11: [-3545.988, 10815.870, -.679714, -.733477, 7.22],
+  J12: [-219.195, 11114.773, .848897, -.528558, 6.68],
+};
+export function clearFlights(sheet, runs) {
+  if (!Object.hasOwn(flights, sheet)) return runs;
+  const [x, z, u, v, length] = flights[sheet];
+  const local = ([a, b]) => [(a - x) * u + (b - z) * v, (b - z) * u - (a - x) * v];
+  return runs.flatMap(r => {
+    const { a, b } = r, p = local(a), q = local(b);
+    let start = 0, end = 1;
+    for (const [i, lo, hi] of [[0, -.08, length + .46], [1, -1.16, 1.16]]) {
+      const d = q[i] - p[i];
+      if (Math.abs(d) < 1e-8) {
+        if (p[i] < lo || p[i] > hi) return [r];
+        continue;
+      }
+      const first = (lo - p[i]) / d, last = (hi - p[i]) / d;
+      start = Math.max(start, Math.min(first, last));
+      end = Math.min(end, Math.max(first, last));
+      if (end <= start) return [r];
+    }
+    const at = t => a.map((c, i) => c + (b[i] - c) * t), l = dist(a, b), out = [];
+    if (l * start > .55) out.push({ ...r, b: at(start) });
+    if (l * (1 - end) > .55) out.push({ ...r, a: at(end) });
+    return out;
+  });
 }
