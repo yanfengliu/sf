@@ -34,4 +34,6 @@ export const chapters = [
   ['door-swings', 'bee30d5', 'hall-open', 'A clear way to the bathroom', 'The entrance opens clear of the next doorway. Inside, the bathroom door clears the towels and fixtures.'],
   ['alley-and-twins', 'e606f0a', 'passage', 'Southern entrances', 'Trace the steps from the pavement through the narrow passage and up to the paired doors.'],
   ['painted-ladies', '6f606c2', 'stepLip', 'The Grove Street corner', 'The painted steps clear the fence and the garage threshold follows the slope of the sidewalk.'],
+  ['walking-view', 'c2531c3', 'run', 'On foot in San Francisco', 'Follow a runner on the courts at Alice Marble, then step into a furnished apartment in daylight and after dark.'],
+  ['bay-entrances', 'e829458', 'collar', 'Behind the bay window', 'A corner wall used to hide the main entrance. Look for the pair of front doors and the space beneath the porch light.'],
 ];
