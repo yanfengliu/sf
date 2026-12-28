@@ -15,7 +15,32 @@ export class Works {
   // list: entries of famous.js with the name of their region. get: asks a helper for a version.
   constructor(ctx, list, get) {
     Object.assign(this, { ctx, e: ctx.e, get, busy: 0, open: false, late: [], only: null, bad: new Map() }); this.list = list.map(q => ({ ...q, c: [q.at[0], q.ground + q.top / 2, q.at[1]], R: Math.hypot(q.r, q.top / 2), close: q.near ?? NEAR, q: 0, px: 0, far: null, near: null, tile: 0, flat: q.flat || Math.hypot(q.r, q.top / 2) < 5 })); // flat: without a sunlight map of its own, for what is flat or small (there are 192 of them for the whole city)
+    this.decks = this.list.filter(w => w.deck);
+    this.visits = this.list.filter(w => w.visit);
     const pages = (name, verts, slots) => new Pages(this.e, structure(), LAYOUT, { verts, slots, name }); this.pages = { far: pages('landmarks', 1 << 18, 512), near: pages('landmarks', 1 << 18, 128) };
+  }
+
+  // A public hall can be visited directly without a generated interior.
+  visitAt({ x, y, z }) {
+    for (const w of this.visits) {
+      if (Math.abs(x - w.at[0]) > w.r || Math.abs(z - w.at[1]) > w.r) continue;
+      if (w.visit.contains(x, y, z)) return w.visit;
+    }
+    return null;
+  }
+  // Only here should the walking camera consider its own height.
+  nearDeck(x, z) {
+    for (const w of this.decks) if (Math.abs(x - w.at[0]) <= w.r + 2 && Math.abs(z - w.at[1]) <= w.r + 2) return true;
+    return false;
+  }
+  deck(x, z, from) {
+    let y = null;
+    for (const w of this.decks) {
+      if (Math.abs(x - w.at[0]) > w.r || Math.abs(z - w.at[1]) > w.r) continue;
+      const h = w.deck(x, z, from);
+      if (h != null && from > h - 0.4 && (y == null || y < h)) y = h;
+    }
+    return y;
   }
   // How large everything is for an eye at p. k: pixels a metre covers at one metre.
   size(p, k) { for (const w of this.list) { const flat = Math.hypot(p.x - w.at[0], p.z - w.at[1]); let side = flat - w.r; if (w.along) { side = 1e9; for (const q of w.along) side = Math.min(side, Math.hypot(p.x - q[0], p.z - q[1]) - w.wide); } const d = Math.max(1, Math.hypot(Math.max(0, side), Math.max(0, p.y - w.ground - w.top, w.ground - p.y))); w.q = k / d; w.px = 2 * w.R * k / Math.max(w.R, Math.hypot(flat, p.y - w.c[1])); } }
@@ -74,6 +99,7 @@ export class Works {
     return this.list.flatMap(w => (w.walls ?? [w.ring ?? plan(w)]).map((p, i) => {
       if (!p) return null;
       const wall = { p, top: w.wallTops?.[i] ?? w.ground + w.top };
+      if (w.wallBases?.[i] != null) wall.base = w.wallBases[i];
       const at = w.wallHouses?.[i];
       if (at && townAt) wall.town = townAt(at);
       return wall;
@@ -81,5 +107,5 @@ export class Works {
   }
   // For a click: the landmark a point belongs to.
   // The small allowance beyond an outline must not reach onto the walls of a retained building.
-  find(plan, ring) { const inside = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; }, m = 1.5; return p => { for (const w of this.list) { if (Math.hypot(p.x - w.at[0], p.z - w.at[1]) > w.r + m || p.y < w.ground - 3 || p.y > w.ground + w.top + 3) continue; const R = w.ring ?? plan(w); if (R && !inside(R, p.x, p.z) && (w.openGround || !inside(R, p.x + (w.at[0] - p.x) * 0.06, p.z + (w.at[1] - p.z) * 0.06))) continue; return { title: w.name, text: w.text ?? '', top: [w.at[0], w.ground + w.top + 3, w.at[1]], y0: w.ground - 1, y1: w.ground + w.top + 2, near: 0.45, ...(R ? { ring: ring(R) } : { round: [w.at[0], w.at[1], w.r] }) }; } return null; }; }
+  find(plan, ring) { const inside = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; }, m = 1.5; return p => { for (const w of this.list) { if (Math.hypot(p.x - w.at[0], p.z - w.at[1]) > w.r + m || p.y < w.ground - 3 || p.y > w.ground + w.top + 3) continue; const R = w.ring ?? plan(w); if (R && !inside(R, p.x, p.z) && (w.openGround || !inside(R, p.x + (w.at[0] - p.x) * 0.06, p.z + (w.at[1] - p.z) * 0.06))) continue; return { title: w.name, text: w.text ?? '', ...(w.visit ? { visit: w.visit, pin: [p.x, p.y, p.z] } : {}), top: [w.at[0], w.ground + w.top + 3, w.at[1]], y0: w.ground - 1, y1: w.ground + w.top + 2, near: 0.45, ...(R ? { ring: ring(R) } : { round: [w.at[0], w.at[1], w.r] }) }; } return null; }; }
 }
