@@ -44,6 +44,7 @@ export class Play {
     const old = this.swings; this.swings = []; for (const g of grounds(b?.grounds)) for (const s of g.swings) this.swings[s.n] = old[s.n] ?? { ...s, a: 0, a0: 0, p: 0, t0: 0, long: 0, big: 0, seen: -9 }; const items = this.items = [], stand = (part, x, y, z, dir, size = 1, one, two) => items.push({ part: this.part[part], far: this.part[part + '-far'], x, y, z, dir, size, one, two }), S = SPORT;
     for (const [s, x, z, t, L, W, y] of b?.courts ?? []) { const c = Math.cos(t), n = Math.sin(t); if (s === S.BASKETBALL || s === S.HALF) for (const e of s === S.HALF ? [-1] : [-1, 1]) { const k = Math.min(1, Math.max(0.7, W / 15.24)), u = e * (L / 2 - 1.575 * k); stand('hoop', x + u * c, y, z + u * n, Math.atan2(-e * c, -e * n)); } else if (s === S.SOCCER) for (const e of [-1, 1]) stand(W > 42 ? 'goal' : 'smallgoal', x + e * L / 2 * c, y, z + e * L / 2 * n, Math.atan2(-e * c, -e * n)); }
     for (const g of b?.grounds ?? []) for (const [part, x, y, z, dir, size] of g.kit) stand(part, x, y, z, dir, size, ...TINTS[g.tint % TINTS.length]); for (const s of b?.spots ?? []) for (const q of s[8] ?? []) stand(...q);
+    for (const [x, y, z, dir, reach] of b?.goals ?? []) stand(reach < 1 ? 'compact' : 'upright', x, y, z, dir);
     const rows = Math.ceil((BALLS + SWINGS + items.length) / ROW), A = this.at = new Float32Array(WIDE * rows * 4), put = (i, x, y, z, dir, L, size, one, two) => A.set([x, y, z, dir, 0, 0, L, size, x, y, z, 0, ...lin(one), 0, ...lin(two), 0], i * STEP * 4); this.swings.forEach((s, i) => put(BALLS + i, s.x, s.y + s.L, s.z, s.dir, s.L, 1)); items.forEach((s, i) => put(BALLS + SWINGS + i, s.x, s.y, s.z, s.dir, 0, s.size, s.one, s.two)); this.tAt.value?.dispose(); this.tAt.value = dataTexture(A, WIDE, rows, THREE.RGBAFormat, THREE.FloatType);
   }
   ride(n, what, clock, dt, t0, t1, o) {
@@ -62,7 +63,14 @@ export class Play {
       const d = Math.hypot(x - e.x, y - e.y, z - e.z), w = (REACH[b.kind] - d * zoom) / (REACH[b.kind] * 0.25); if (w > 0) see.push([P.tennis + b.kind, b.slot, Math.min(1, w), d, x, y, z, 0.3, true]);
     }
     let moved = false; this.swings.forEach((s, i) => { const on = s.seen === this.frame, a = on ? s.a : 0, a0 = on ? s.a0 : 0, o = (BALLS + i) * STEP * 4; if (A[o + 4] !== a || A[o + 5] !== a0) { A[o + 4] = a; A[o + 5] = a0; moved = true; } const d = Math.hypot(s.x - e.x, s.y - e.y, s.z - e.z), w = (FAR - d * zoom) / (FAR * FADE); if (w > 0) see.push([P.seat, BALLS + i, Math.min(1, w), d, s.x, s.y + 1, s.z, 2.2, on]); });
-    this.items.forEach((s, i) => { const d = Math.hypot(s.x - e.x, s.y - e.y, s.z - e.z), f = d * zoom, w = (SEEN - f) / (SEEN * FADE); if (w <= 0) return; const t = s.far === undefined ? 1 : (NEAR - f) / (NEAR * 0.2), k = BALLS + SWINGS + i; if (t > 0) see.push([s.part, k, Math.min(1, w, Math.max(0.001, t)), d, s.x, s.y + 1.8, s.z, 4.5, false]); if (t < 1) see.push([s.far, k, t > 0 ? -Math.max(0.001, t) : Math.min(1, w), d, s.x, s.y + 1.8, s.z, 4.5, false]); });
+    this.items.forEach((s, i) => {
+      const d = Math.hypot(s.x - e.x, s.y - e.y, s.z - e.z), f = d * zoom, w = (SEEN - f) / (SEEN * FADE);
+      if (w <= 0) return;
+      const t = s.far === undefined ? 1 : (NEAR - f) / (NEAR * 0.2), k = BALLS + SWINGS + i;
+      const tall = s.part === P.upright || s.part === P.compact, h = s.y + (tall ? 4.5 : 1.8), r = tall ? 6.1 : 4.5;
+      if (t > 0) see.push([s.part, k, Math.min(1, w, Math.max(0.001, t)), d, s.x, h, s.z, r, false]);
+      if (t < 1) see.push([s.far, k, t > 0 ? -Math.max(0.001, t) : Math.min(1, w), d, s.x, h, s.z, r, false]);
+    });
     const T = this.tAt.value; if (any || moved) { const rows = (from, n) => { for (let r = 0; r < n; r++) T.addUpdateRange((from + r) * WIDE * 4, WIDE * 4); }; /* one range for each row: more than a row at once is refused */ T.clearUpdateRanges(); if (any) rows(0, Math.ceil(top / ROW)); if (moved) rows(BALLS / ROW, Math.ceil(this.swings.length / ROW)); T.needsUpdate = true; } this.frame++;
   }
   main() { const V = this.view; aim(this.engine.camera); V.begin(); for (const [part, k, w, , x, y, z, r] of this.see) if (sees(x, y, z, r) >= 0) V.put(part, k, w); V.end(); }

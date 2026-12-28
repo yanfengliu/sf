@@ -25,6 +25,36 @@ People at places made for something do what the place is for. Owner's wish of 26
 - What somebody plays with (racket, bat, glove, board) stays with them between two strokes (`TAKES`, `GEAR` in `src/world/life/distant.js`). Quick strokes have their pictures where the arm swings (`QUICK`).
 - Dogs: `src/world/play/walkies.js` finds in the files of life who is out because of the dog, also on the way home. `src/world/play/dogs.js` is what the dog does: at the owner's side on a hanging leash, sniffing, waiting, sitting down; in a dog area it runs free, chases others and comes back. A dog goes only where its owner could walk too (`fits`, `beside`): on the side of a house it changes sides, on narrow stairs it follows. `node .cache/fam/packwall.mjs` (not in git) counts dogs in walls and on roofs. `src/world/assets/dogs.js` draws twelve breeds. A household keeps the same dog for ever.
 
+## School fields
+
+Seven American football fields had visible markings in the aerial survey.
+Three more map tags cover a roof, a lawn and an unmarked practice space.
+The position, direction, end colours and track follow the local
+[map and survey](southern-streets.md#local-inputs). The yard lines, hash
+marks and goals use the [NFHS eleven-player field diagram](https://assets.nfhs.org/umbraco/media/1017259/football_field_diagrams_2016.pdf#page=1)
+as a guide. The paint scales down to fit short fields. Logos and lettering
+are omitted. The support depth, pad colours and individual lane widths
+are estimates. At the east end in I6 the ground falls away more than
+70 cm behind the line, so both supports there use a shorter neck.
+
+G10 and H10 share a single field. At Jefferson the south end and track
+lie beyond the detailed streets. The yard file keeps the regional
+triangles under that bend for clipping paint to the actual ground. Use
+the lead’s bake queue after rebuilding the bay or these yards.
+
+1. Run `tools/bake/yards/fields.mjs` and repeat with `--check`. The first
+   pass replaces only the surface records and field data on seven sheets.
+2. Run `tools/bake/goals.mjs` for the 14 uprights. It retains existing
+   playgrounds, spots and court order. A full `play.mjs` run also writes
+   the goals. Follow a full run with `spots.mjs`.
+3. Run `tools/bake/yards/fieldcheck.mjs` for grass exclusion, centre lines,
+   corners on the regional mesh and the bounds and winding of both goal
+   models. Inspect the two sides of the line at z = 11,760 m from a low
+   angle as well as from the stands.
+
+The field equipment is static. An American football practice needs its
+own people, timings, ball and handling rules.
+
 ## Not there yet
 
 - Fishing piers, golf courses, surf, kites, model boats, chess tables: known (`purposes.json`), but nobody goes there for it yet. That is for the next run of life.

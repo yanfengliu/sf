@@ -56,4 +56,45 @@ const rail = near => () => { const s = new Part(), n = near ? 8 : 4; s.use(0x8d9
 const slab = (c, a, b, h) => () => { const s = new Part(); s.use(c, 0.7); s.box(-a, -0.02, -b, a, h, b); return s; };
 const backstop = near => () => { const s = new Part(), n = near ? 8 : 4, P = [[-6.2, 3.4], [-3.4, 0.4], [3.4, 0.4], [6.2, 3.4]]; s.use(0x5b6064, 0.5); P.forEach(([x, z], i) => { s.bar([x, -0.3, z], [x, 4.2, z], 0.045, n); if (i) { const [a, b] = P[i - 1]; for (const y of near ? [0.08, 2.1, 4.2] : [4.2]) s.bar([a, y, b], [x, y, z], 0.025, near ? 6 : 3); } }); s.bar([0, -0.3, 0.4], [0, 4.2, 0.4], 0.04, n); s.use(0x8b9094, 0.55, 5); for (let i = 1; i < P.length; i++) { const [a, b] = P[i - 1], [x, z] = P[i]; s.quad([a, 0.05, b], [x, 0.05, z], [x, 4.2, z], [a, 4.2, b]); } return s; }; // z: towards the field
 // Names as in index.js; the balls in the order of BALL (courts.js). '-far': what is drawn from farther away.
-export const PARTS = [['seat', seat], ['tennis', ball(0xd8ee3a, 0.9, 0, 10, 6)], ['basket', ball(0xb9561f, 0.7, 3, 20, 12)], ['soccer', ball(0xf0f0ec, 0.45, 4, 20, 12)], ['paddle', ball(0xe6e23c, 0.5, 0, 10, 6)], ['softball', ball(0xdfe23a, 0.7, 0, 12, 8)], ['volley', ball(0xf1eedd, 0.6, 7, 20, 12)], ['bowl', ball(0x1d1c1c, 0.35, 0, 16, 10)], ['bocce', ball(0x9a2f2a, 0.4, 0, 14, 9)], ['hoop', hoop(true)], ['hoop-far', hoop(false)], ['goal', goal(7.32, 2.44, true)], ['goal-far', goal(7.32, 2.44, false)], ['smallgoal', goal(4.88, 1.98, true)], ['smallgoal-far', goal(4.88, 1.98, false)], ...[1, 2, 3].flatMap(n => [['swings' + n, frame(n, true)], [`swings${n}-far`, frame(n, false)]]), ['tower', tower(true)], ['tower-far', tower(false)], ['castle', castle(true)], ['castle-far', castle(false)], ['mound', mound(true)], ['mound-far', mound(false)], ['sandbox', sandbox], ['bars', bars(true)], ['bars-far', bars(false)], ['lowbar', lowbar(true)], ['lowbar-far', lowbar(false)], ['volleynet', volleynet(true)], ['volleynet-far', volleynet(false)], ['ledge', ledge], ['rail', rail(true)], ['rail-far', rail(false)], ['base', slab(0xf0eee6, 0.19, 0.19, 0.07)], ['plate', slab(0xf0eee6, 0.215, 0.215, 0.012)], ['rubber', slab(0xf0eee6, 0.076, 0.305, 0.02)], ['backstop', backstop(true)], ['backstop-far', backstop(false)]];
+// The open side faces +z. Bend a continuous tube so the sky cannot
+// show through the outside of the elbow, even in the distant mesh.
+const upright = (reach, near) => () => {
+  const s = new Part(), n = near ? 14 : 6, m = near ? 10 : 4;
+  const top = 3.048, y = top - 0.064, R = Math.min(1.14, reach - 0.13);
+  const mast = -reach, yellow = 0xf5c425;
+  const tube = (a, b, r, end = r) => s.bar(a, b, r, n, 0, 0, end, true);
+  s.use(0x213b5b, 0.85);
+  tube([0, -0.12, mast], [0, 1.73, mast], 0.19);
+  if (near) {
+    s.use(0x162744, 0.67);
+    for (const h of [0.17, 0.85, 1.52]) tube([0, h, mast], [0, h + 0.047, mast], 0.196);
+  }
+  s.use(yellow, 0.38);
+  let last;
+  const ring = (h, z, a, r = 0.087) => {
+    const next = [];
+    for (let i = 0; i < n; i++) {
+      const t = 2 * Math.PI * i / n, f = Math.sin(t);
+      const normal = [Math.cos(t), f * Math.sin(a), -f * Math.cos(a)];
+      next.push(s.v([r * normal[0], h + r * normal[1], z + r * normal[2]], normal));
+    }
+    if (last) for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      s.I.push(last[i], last[j], next[j], last[i], next[j], next[i]);
+    }
+    last = next;
+  };
+  ring(1.68, mast, 0);
+  for (let j = 0; j <= m; j++) {
+    const a = Math.PI * j / (2 * m);
+    ring(y - R + R * Math.sin(a), mast + R * (1 - Math.cos(a)), a);
+  }
+  ring(y, 0, Math.PI / 2, 0.048);
+  tube([-3.66, y, 0], [3.66, y, 0], 0.064);
+  for (const x of [-3.606, 3.606]) tube([x, y, 0], [x, top + 6.096, 0], 0.05, 0.037);
+  return s;
+};
+export const PARTS = [['seat', seat], ['tennis', ball(0xd8ee3a, 0.9, 0, 10, 6)], ['basket', ball(0xb9561f, 0.7, 3, 20, 12)], ['soccer', ball(0xf0f0ec, 0.45, 4, 20, 12)], ['paddle', ball(0xe6e23c, 0.5, 0, 10, 6)], ['softball', ball(0xdfe23a, 0.7, 0, 12, 8)], ['volley', ball(0xf1eedd, 0.6, 7, 20, 12)], ['bowl', ball(0x1d1c1c, 0.35, 0, 16, 10)], ['bocce', ball(0x9a2f2a, 0.4, 0, 14, 9)], ['hoop', hoop(true)], ['hoop-far', hoop(false)], ['goal', goal(7.32, 2.44, true)], ['goal-far', goal(7.32, 2.44, false)], ['smallgoal', goal(4.88, 1.98, true)], ['smallgoal-far', goal(4.88, 1.98, false)], ...[1, 2, 3].flatMap(n => [['swings' + n, frame(n, true)], [`swings${n}-far`, frame(n, false)]]), ['tower', tower(true)], ['tower-far', tower(false)], ['castle', castle(true)], ['castle-far', castle(false)], ['mound', mound(true)], ['mound-far', mound(false)], ['sandbox', sandbox], ['bars', bars(true)], ['bars-far', bars(false)], ['lowbar', lowbar(true)], ['lowbar-far', lowbar(false)], ['volleynet', volleynet(true)], ['volleynet-far', volleynet(false)], ['ledge', ledge], ['rail', rail(true)], ['rail-far', rail(false)], ['base', slab(0xf0eee6, 0.19, 0.19, 0.07)], ['plate', slab(0xf0eee6, 0.215, 0.215, 0.012)], ['rubber', slab(0xf0eee6, 0.076, 0.305, 0.02)], ['backstop', backstop(true)], ['backstop-far', backstop(false)],
+  ['upright', upright(1.85, true)], ['upright-far', upright(1.85, false)],
+  ['compact', upright(0.7, true)], ['compact-far', upright(0.7, false)],
+];
