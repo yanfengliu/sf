@@ -4,9 +4,11 @@ Kept by the lead, looked over at least every two hours. A new lead starts from [
 
 Publish report of 27 December 2026, 08:35. **Published 27 December, 08:30 (before it at 07:53, 07:11 and 05:34): first visit 6.4 to 8.0 s on a quiet computer, 8 to 9 s while other tests run beside it / 70 MB, everything together 457.0 MB of 480 MB.** New at 08:30: paving in parks and lots has smooth outlines instead of frayed ones, weeds on bare soil stand in tufts instead of a pattern like camouflage. New at 07:53: streetcars and light rail trains wear their own fleet numbers, 502 sports courts stand on painted ground up to their fence instead of grass, the stone circle at Yerba Buena Gardens. New at 05:34 and 07:11: the second round of life (people on the drawn sidewalks in the south, visitors after the counts, nobody left out at a sight, down and up 29 stairs of the stations), 33 ways down into nine stations, Palace Hotel, Lotta's Fountain on its true island, both drawbridges of Mission Creek, the solar field of the Sunset Reservoir, bicycles and scooters at the racks, parking lots that empty in the evening, lamps and wires south of the county line, freeways 10 to 14 seconds after the first picture instead of 24 to 30, no grass on paths, no houses missing in the reflections of shop windows. Before it, on 27 December at 02:40 and 01:12: players, skaters and dogs at every place made for them ([play.md](play.md)), Main Library, Davies Symphony Hall, United Nations Plaza, Portsmouth Square, 6,891 houses of Daly City and Brisbane, a sea that reaches the true horizon.
 
-**Lead change, 27 December, 09:33 Pacific.** Codex took over on main. The former lead's timer is off and no automatic restart is set. The nine existing sessions share the allowance that was at 96 to 97 % at 05:30. It is due to reset on 29 December at 18:00 Pacific. Until then keep the work small. Check that account before resuming the jobs below. The lead's own usage meter covers a different account.
+**27 December, 16:27 Pacific.** The owner authorized the Codex team to work now and publish locally after checks on its own allowance. The former team stays idle, including after its allowance resets. The former lead's timer is off and no automatic restart is set.
 
-**All sessions.** Codex is the new lead. Check your allowance has reset before starting the order below. Automatic completion notes go to the former lead. Report each finished piece directly with `node tools/own.mjs ask <your-role> lead "commit, checks, weaknesses, data released"`.
+**All sessions.** Codex is the lead. The former team stays idle. Only the currently assigned Codex helper works each order. Report each checked piece directly to the lead for review, commit, release and push. The local channel for requests is `node tools/own.mjs ask <your-role> lead "request"`.
+
+The lead handles southern streets and publishes. The first three Codex helpers cover opening speed (engine, freeways and the agreed startup and landmark loading files), buildings south of the county line, and life. A helper checks with the lead before writing a shared file or replacing shared data. Use `--files path ...` at the end of a commit command to keep another unfinished change of that role out. A partial commit leaves data for a separate release.
 
 **Checked 27 December at 12:34 Pacific.** The four handover commits are on `origin/main`, followed by the Bellevue block and sidewalk planting through `1668142`. The local city still serves the 08:30 publication. The orders for all nine sessions and the lead print with `mine`, including grouped regions and the date. The nine sessions have not been woken.
 
@@ -20,7 +22,7 @@ Publish report of 27 December 2026, 08:35. **Published 27 December, 08:30 (befor
 
 **GitHub.** On 27 December the owner approved pushing the four reviewed commits and all future checked commits to the same `origin/main` after every finished piece. Review every outgoing commit for credentials, local paths, personal names, email addresses, restricted pictures and files over 512 KB. Push without force and verify the remote head.
 
-**Next city publication.** Wait for the allowance reset on 29 December. What is missing, guessed or unchecked stands in [still-weak.md](still-weak.md).
+**Next city publication.** Publish locally after the checks below. What is missing, guessed or unchecked stands in [still-weak.md](still-weak.md).
 
 **The ground holds still.** Nobody bakes ground, yards, trees, bushes or things but the lead; ask with a wish, the lead bakes everybody's sheets together before each publish.
 
@@ -36,7 +38,7 @@ Publish report of 27 December 2026, 08:35. **Published 27 December, 08:30 (befor
 - Houses were seated anew on the ground; whoever stores a house's height bakes once more.
 - The ground is final as baked on 27 December, 04:33. `tools/bake/life/keep.mjs` puts newly measured lanes in place without computing the trips again; what must be set by hand (the lanes beside Lotta's Fountain) stands in it.
 
-| Session (roles) | First, from 29 December, 18:10 | Then | Done means | Waits for |
+| Session (roles) | First, when assigned by the lead | Then | Done means | Waits for |
 | --- | --- | --- | --- | --- |
 | **life** | Fort Point (half as many people as the count says), Alamo Square (Tuesday 2.4 times) and Twin Peaks against the counts. Check the four openings at 16th and 24th Street in the ground plans (851), bus stops and footways after the ground of 27 December | queues at turns into full streets (778); riders for the trains at 4th and King; people who stand on a moving stair | Tuesday and Saturday released together, private names checked, the table of counts beside it | nothing |
 | **data** | addresses and shops of the 162 new buildings that have none; real places of the 250 docks of rented bicycles | names of the famous buildings that still wear a front by rule, with size, year and style | a small file under `tools/data/`, told to life, buildings and lead | nothing |
