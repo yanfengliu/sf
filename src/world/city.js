@@ -62,7 +62,7 @@ export function shoreHouses(engine, h) { const g = new THREE.BufferGeometry(); g
 export const roads = { tRoads: { value: null }, tSoft: { value: null }, uRoads: { value: new THREE.Vector4(STREETS.x0, STREETS.z0, STREETS.w, STREETS.h) } };
 // The streets as seen from afar, so that nothing changes when a sheet's own streets (ground/sheets.js) take over: how light each one is, and every crosswalk of the city. A grid of 16 m squares names up to four crosswalks each.
 // Both lie in one table (a shader may only use so many pictures): the squares first, below them eight numbers per crosswalk.
-export const afar = { tTones: { value: null }, tCell: { value: null } }; const CW = 1024, CH = STREETS.h / 16;
+export const afar = { tTones: { value: null }, tCell: { value: null } }; const CW = 1024, CH = STREETS.farH / 16;
 export function openFar({ tone, data }) {
   const t = afar.tTones.value = new THREE.DataTexture(data.tone.array, tone.W, tone.H, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
   const n = data.ck.array.length, rows = Math.ceil((n + 1) / CW), U = new Uint32Array(CW * (CH + rows * 4) * 2), A = new Float32Array(U.buffer), S = 16, W = STREETS.w / 16, H = CH, cells = new Uint16Array(U.buffer), { cq: { array: q }, ca: { array: a }, cr: { array: r }, ch: { array: h }, ck: { array: k } } = data, turn = v => v / 4096 * 2 * Math.PI;
@@ -95,7 +95,9 @@ vec2 crosswalk(vec2 p, vec2 gx, vec2 gy) { vec2 o = vec2(0.0); uvec2 two = texel
 void main() {
   vec2 p = vWorld.xz, gx = dFdx(p), gy = dFdy(p); if (hole(p) || underRoom(p)) discard; float px = max(length(gx), length(gy)); vec2 sl = textureGrad(tSlope, (p - uSlope.xy) / uSlope.zw, gx / uSlope.zw, gy / uSlope.zw).rg * 2.0 - 1.0; sl *= abs(sl) * 1.5; vec3 N = normalize(vec3(-sl.x, 1.0, -sl.y)), c = earthy(aerialPhotoG(p, gx, gy)), T = vec3(0.0); if (p.y < ${GRID.z0 + GRID.h}.0 && p.x < -3000.0) c = scrub(c, p, px); /* across the Golden Gate there are only hills */ float rough = 0.92, ao = 1.0, fine = sat(1.3 - px * 1.6), detail = sat(1.25 - px * 9.0);
   if (fine > 0.0) {
-    vec2 uv = (p - uRoads.xy) / uRoads.zw; vec3 q = uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 ? vec3(textureLod(tRoads, uv, 0.0).rg, textureLod(tSoft, uv, 0.0).r) * 255.0 : vec3(255.0, 0.0, 0.0); float sd = (q.x - 128.0) * 0.1, wide = q.y * 0.16; bool curbed = wide > 0.35;
+    vec2 uv = (p - uRoads.xy) / (2.0 * vec2(textureSize(tRoads, 0))), cover = (p - uRoads.xy) / uRoads.zw;
+    vec3 q = uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 ? vec3(textureLod(tRoads, uv, 0.0).rg, cover.y < 1.0 ? textureLod(tSoft, cover, 0.0).r : 0.0) * 255.0 : vec3(255.0, 0.0, 0.0);
+    float sd = (q.x - 128.0) * 0.1, wide = q.y * 0.16; bool curbed = wide > 0.35;
     float street = band(sd, -99.0, 0.0, px), walk = curbed ? band(sd, 0.0, wide, px) : 0.0, soil = smoothstep(45.0, 80.0, q.z), lawn = smoothstep(165.0, 215.0, q.z); int L = sd < 0.0 ? ${SURF.ASPHALT} : walk > 0.5 ? ${SURF.CONCRETE} : lawn > 0.5 ? ${SURF.GRASS} : soil > 0.5 ? ${SURF.MULCH} : ${SURF.CONCRETE}; // what the infrared picture found beside the street
     float n1 = vnoise(p * 0.11 + 3.0), n2 = vnoise(p * 0.55), n3 = vnoise(p * 2.7); float tone = textureLod(tTones, uv, 0.0).r * 3.984; vec3 road = (tone > 1.375 ? vec3(0.302, 0.292, 0.262) * (tone - 1.0) * 1.56 : vec3(0.1332, 0.1342, 0.1317) * tone) * roadView(normalize(uCam - vWorld).y) * (0.84 + 0.22 * n1 + 0.10 * n2), pave = vec3(0.2445, 0.236, 0.212) * (0.86 + 0.18 * n2 + 0.10 * n3);
     road *= 1.0 - 0.20 * band(sd, -2.4, -0.5, max(px, 0.5)) * smoothstep(0.35, 0.8, n3) * step(0.35, wide); road *= 1.0 - 0.30 * band(sd, -0.35, 0.0, max(px, 0.12)); // oil where cars stand, dirt in the gutter
