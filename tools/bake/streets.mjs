@@ -11,6 +11,8 @@ import { pack, inOrder } from './pack.mjs';
 import { CLS, layout } from './layout.mjs';
 import { surfaces, curbLines, curbAt, heroMargin, runs } from './surface.mjs';
 import { Drape } from './drape.mjs';
+import { parkOpening, parkFlight, parkPins, underPark } from '../../regions/russian-hill/francisco.plan.js';
+import { keepCourtFloor, courtFlight, courtPins, underCourt } from '../../regions/russian-hill/court.plan.js';
 import { lowerRecesses } from './houses/recesses.mjs';
 import { bedLid, bedLoops, crookedDetail, crookedPlan, edgeHeights, roadside, seat } from './crooked.mjs';
 import { cheapest } from './ground/cheapest.mjs'; import { homeWalls, on, onTop, wallSegments, wallTops } from './home-walls.mjs'; import { BRICKS } from './home-streets.mjs';
@@ -22,7 +24,7 @@ export const MAT = { ASPHALT: 0, WALK: 1, LOT: 2, BRICK: 3, SOIL: 4, DRIVE: 5, S
 
 const L = layout({ log }), { blocks, cls, X, S } = L;
 // Walls between two levels stand as solid bodies in the ground: a flat top of their own class, upright faces down to whatever lies beside them.
-const HW = homeWalls(), tops = wallTops(HW), capS = wallSegments(HW), capAt = (x, z) => { const q = capS.near(x, z, 1.2); return q.tag ? { ...on(q, x, z), w: q.tag.w } : null; }; for (const t of tops) cls.fill([t.ring], CLS.CAP);
+const HW = parkOpening(homeWalls()), tops = wallTops(HW), capS = wallSegments(HW), capAt = (x, z) => { const q = capS.near(x, z, 1.2); return q.tag ? { ...on(q, x, z), w: q.tag.w } : null; }; for (const t of tops) cls.fill([t.ring], CLS.CAP);
 const { ground, raw } = surfaces(cls), curbs = curbLines(L, ground, { log });
 
 // ---- street centrelines, all oriented the same way so left and right mean the same thing everywhere
@@ -55,7 +57,8 @@ const wayCells = new Map(); ways.forEach(w => { const b = bbox(w.p); for (let i 
 const nearWays = (x, z) => wayCells.get(Math.floor(x / 32) + ',' + Math.floor(z / 32)) || [];
 
 // ---- crooked block: stairs become their own surface so the ground opens for them
-const extra = S.steps.filter(w => w.p.length > 1 && w.p.every(p => heroMargin(p[0], p[1]) > 4) && !w.p.every(p => p[0] > -4 && p[0] < 137 && p[1] > -93 && p[1] < -43)).map(w => ({ id: 'x' + w.id, w: +w.t.width || 1.7, mat: /brick/.test(w.t.surface || '') ? 'brick' : 'concrete', p: w.p }));
+// Francisco Park and the chocolate factory have surveyed flights and their own landings.
+const extra = S.steps.filter(w => !parkFlight(w.p) && !courtFlight(w.p) && w.p.length > 1 && w.p.every(p => heroMargin(p[0], p[1]) > 4) && !w.p.every(p => p[0] > -4 && p[0] < 137 && p[1] > -93 && p[1] < -43)).map(w => ({ id: 'x' + w.id, w: +w.t.width || 1.7, mat: /brick/.test(w.t.surface || '') ? 'brick' : 'concrete', p: w.p }));
 // A flight ends where the street begins: the map draws many of them a little too far.
 for (const w of extra) { const q = resample(w.p, 0.1), ok = q.map(p => { const c = cls.at(p[0], p[1]); return c !== CLS.ROAD && c !== CLS.CAP; }); let best = [0, 0], a = -1; for (let i = 0; i <= q.length; i++) { if (i < q.length && ok[i]) { if (a < 0) a = i; } else if (a >= 0) { if (i - a > best[1]) best = [a, i - a]; a = -1; } } if (best[1] === q.length || best[1] < 6) continue; const [s, n] = best, e = s + n - 1, inner = []; let l = 0; for (let i = 0; i < w.p.length; i++) { if (i) l += dist(w.p[i - 1], w.p[i]); if (l > s * 0.1 + 0.15 && l < e * 0.1 - 0.15) inner.push(w.p[i]); } log('flight', w.id, 'cut from', (q.length / 10).toFixed(1), 'to', (n / 10).toFixed(1), 'm at', q[s].map(v => v.toFixed(0)).join()); w.p = [q[s], ...inner, q[e]]; }
 const plan = crookedPlan(X), strips = [];
@@ -114,6 +117,7 @@ let pads = 0, cuts = 0; for (const t of DOORS) { const dx = t.b[0] - t.a[0], dz 
 fill(1.2, CLS.ROAD, hero); fill(0.8, CLS.WALK, hero); fill(1.6, CLS.LOT, (x, z) => hero(x, z) && !underHouse(x, z)); fill(5.0, CLS.LOT, (x, z) => hero(x, z) && underHouse(x, z));
 fill(0.45, CLS.BRICK, hero); fill(0.45, CLS.BED, hero); fill(0.5, CLS.DRIVE, hero); fill(1.6, CLS.ROAD, hydeN); fill(4, CLS.ROAD, (x, z) => !hero(x, z) && !hydeN(x, z)); fill(2.2, CLS.WALK, (x, z) => !hero(x, z)); fill(6, CLS.LOT, (x, z) => !hero(x, z));
 const sides = roadside(X, ground, classAt, CLS), loops = bedLoops(X, ground, classAt, CLS, sides), lid = bedLid(loops), verge = edgeHeights(sides, loops); for (const [x, z] of verge.rows) pt(x, z);
+for (const [x, z] of [...parkPins(), ...courtPins()]) pt(x, z);
 const F = new Float64Array(P.length * 2); P.forEach((p, i) => { F[i * 2] = p[0]; F[i * 2 + 1] = p[1]; }); const D = new Delaunator(F), con = new Constrain(D); let bad = 0; for (const [a, b] of chains) try { con.constrainOne(a, b); } catch { bad++; } log('points', P.length, 'triangles', D.triangles.length / 3, 'outline edges', chains.length, 'skipped', bad);
 
 // ---- classify, then give each surface its own vertices and heights
@@ -159,6 +163,7 @@ function height(i, c) {
   else { const g = ground(c === CLS.STAIR ? CLS.STAIR : c, x, z); h = besideSteps(x, z, c, g[0]); if (c === CLS.WALK || c === CLS.LOT) { const q = curbAt(curbs.seg, x, z, 1.05); if (q && q.kind === 'curb') { const w = 1 - smoothstep(0.05, 1.0, q.d); if (q.hw == null) h = h * (1 - w) + q.top * w; else h += clamp(q.top - q.hw, -0.25, 0.25) * w; if (q.d < 0.6) h = clamp(h, q.top - 0.12, q.top + 0.16); } } }
   if (c === CLS.BED) h = openBed(x, z) ? verge.behind(x, z, ground(CLS.LOT, x, z)[0]) : verge.behind(x, z, Math.min(h, lid(x, z)), true); else if (c === CLS.BRICK) h = verge.brick(x, z, h);
   if (HW.length && c !== CLS.STAIR) h = beside(x, z, c, h); if (c === CLS.WALK || c === CLS.LOT || c === CLS.DRIVE || c === CLS.BED) h = sills(x, z, h);
+  if (c === CLS.WALK || c === CLS.LOT) h = underPark(x, z, underCourt(x, z, h));
   if (!(h > -50)) h = SEA; H.set(k, h); return h;
 }
 // Where a yard, a driveway and a sidewalk meet, scan noise leaves ragged little steps. Small steps are closed, large ones get an even top edge.
@@ -214,7 +219,8 @@ function paver(m, i, c) { const k = -1 - hk(i, c); let v = m.ids.get(k); if (v !
 for (let t = 0; t < nT; t++) {
   const c = tc[t]; if (c === 255) continue; const id = [D.triangles[t * 3], D.triangles[t * 3 + 1], D.triangles[t * 3 + 2]], [a, b, d] = id.map(i => P[i]), x = (a[0] + b[0] + d[0]) / 3, z = (a[1] + b[1] + d[1]) / 3;
   if (c === CLS.STAIR) { const m = tileOf(x, z); m.tri(...id.map(i => footing(m, i))); continue; }
-  if (c === CLS.LOT && !(x > -5 && x < 137 && z > -135 && z < -15) && id.every(i => front.has(i) || underHouse(P[i][0], P[i][1])) && underHouse(x, z) && !recessed(x, z)) continue; // houses modelled by hand leave parts of their old outline open if (id.every(i => wet(i, c))) { sea++; continue; }
+  if (c === CLS.LOT && !(x > -5 && x < 137 && z > -135 && z < -15) && id.every(i => front.has(i) || underHouse(P[i][0], P[i][1])) && underHouse(x, z) && !recessed(x, z) &&
+      !keepCourtFloor(x, z) && !id.some(i => keepCourtFloor(...P[i]))) continue; // the public passage occupies part of the old building footprint
   const m = tileOf(x, z); if (c === CLS.BRICK) detail.panelTri(m, id.map(i => [P[i][0], height(i, c), P[i][1], NX.get(hk(i, c))])); else if (c === CLS.WALK && x < 3 && x > -5 && inPoly(X.paved, x, z) || c === CLS.ROAD && hit(bricks, x, z)) m.tri(...id.map(i => paver(m, i, c))); else m.tri(...id.map(i => vertex(m, i, c, ts[t])));
   const q = id.map(i => [P[i][0], height(i, c), P[i][1]]); if (c === CLS.ROAD) roadD.add(q[0], q[1], q[2], ts[t]); else if (c === CLS.WALK) walkD.add(q[0], q[1], q[2], c); else if (c === CLS.BRICK) brickD.add(q[0], q[1], q[2], c);
 }

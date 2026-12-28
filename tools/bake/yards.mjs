@@ -8,6 +8,7 @@ import { ROOT, WORK } from '../data/lib.mjs'; import { clamp, smoothstep, dist, 
 import { HOME, boxOf } from '../../src/world/sheets.js'; import { LOOKS } from './home-streets.mjs'; import { Decks } from './freeways/stand.mjs'; import { streetBox, LINE, PATH } from '../../src/world/ground/facts.js'; import { GROUND as M, raster } from '../../src/world/heights.js'; import { centre } from '../../src/world/town/record.js';
 import { clearFences, southernLots } from './yards/south.mjs';
 import { markings } from './yards/fields.mjs';
+import { parkBeds } from '../../regions/russian-hill/park.beds.js';
 import { houseSections } from './ground/sections.mjs'; import { load } from '../data/index.mjs';
 import { COURT, FENCE, FINE, H, SOFT, STONE, TONE, TURN, W } from '../../src/world/ground/yards.js'; import { fences, splitAtEdges } from './yards/fences.mjs'; import { doorways, gaps } from './yards/doorways.mjs'; import { committed, regional } from '../lib/hand.mjs'; import { courts as linesOf } from './yards/courts.mjs'; import { cages } from './yards/cages.mjs'; import { edges } from './yards/edges.mjs'; import { stalls } from './yards/stalls.mjs'; import { even } from './yards/even.mjs'; import { rough, strand, SHORE, WILD, natural, sort } from './yards/wild.mjs'; import { KNOWN } from './yards/known.mjs'; import { piers } from './ground/piers.mjs'; import { GONE } from '../../src/world/assets/landmarks/replaced.js';
 const sheets = process.env.SF_SHEETS || path.join(OUT, 'sheets');
@@ -183,6 +184,15 @@ export async function yard(S, { look: picture = false } = {}) {
       for (const o of P) { id[o] = k; mul[o] = lit[o] ? clamp(refl(calm[o]) / refl(tl), 0.7, 1.4) ** 0.6 : 0; } say.decks += P.length * cell; } }
 
   // Below the walls and under the edge of the sidewalk the looks go on a little, so that no seam shows where maps disagree.
+  // The mapped play area crosses two planted banks in Francisco Park.
+  // Keep their outlines and the ground beneath them in agreement.
+  if (own) for (const { ring, stone, col } of parkBeds) {
+    const k = look(stone, col, { shape: 1, must: true });
+    coats.push({ k, shape: [[ring]] });
+    fillRings([ring], G, o => {
+      if (open[o] && place[o] === 2 && !water[o]) { id[o] = k; mul[o] = 1; }
+    });
+  }
   tidy(id, 5, o => open[o]); spread(id, 6, o => !open[o]);
   // ---- brightness, four spots by four in one
   for (const o of blur) mul[o] = 0; // nor is the green beside a path as bright as the path
