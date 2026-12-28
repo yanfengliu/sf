@@ -121,10 +121,18 @@ export class LodSet {
   constructor(engine, lods, instances, { radius, center = [0, 0, 0], fade = 0.12, shadowBias = 1, moving = false, far = lods.at(-1).far, shadowFar = 900, zoom = 50, loose = false } = {}) {
     Object.assign(this, { engine, lods, moving, loose, fade, shadowBias, far, shadowFar, F: lods.map(l => l.far), wide: Math.tan(zoom * Math.PI / 360), widest: zoom < 50 ? 9 : 1 }); const n = this.n = instances.length; this.M = new Float32Array(n * 16); this.T = new Float32Array(n * 4); this.P = moving ? new Float32Array(n * 16) : null; this.c = new Float32Array(n * 4);
     const g0 = lods[0].geo; if (!g0.boundingSphere) g0.computeBoundingSphere(); this.r0 = radius ?? g0.boundingSphere.radius; this.c0 = radius ? new THREE.Vector3(...center) : g0.boundingSphere.center.clone();
+    // Pool entries standing at zero size are unassigned. Keep the occupied prefix for culling.
+    this.limit = loose ? 0 : n;
     instances.forEach((it, i) => this.set(i, it.m, it.tint)); if (!loose) { let r = 0; for (let i = 0; i < n; i++) r = Math.max(r, this.c[i * 4 + 3]); const last = Math.max(this.far, Math.min(5000, r * TINY)); if (this.F.at(-1) === this.far) this.F[this.F.length - 1] = last; this.far = last; } this.shelve();
   }
   shelve() { shelves(this.engine).add(this); }
-  set(i, m, tint) { this.M.set(m.elements, i * 16); if (tint) this.T.set([tint[0], tint[1], tint[2], 1], i * 4); const e = m.elements, s = Math.hypot(e[0], e[1], e[2]), c = _c.copy(this.c0).applyMatrix4(m); this.c.set([c.x, c.y, c.z, this.r0 * Math.max(s, Math.hypot(e[4], e[5], e[6]))], i * 4); if (this.shelf) this.shelf.stale = true; }
+  set(i, m, tint) { this.M.set(m.elements, i * 16); if (tint) this.T.set([tint[0], tint[1], tint[2], 1], i * 4); const e = m.elements, s = Math.hypot(e[0], e[1], e[2]), c = _c.copy(this.c0).applyMatrix4(m); this.c.set([c.x, c.y, c.z, this.r0 * Math.max(s, Math.hypot(e[4], e[5], e[6]))], i * 4);
+    if (this.loose) {
+      if (this.c[i * 4 + 3] !== 0) this.limit = Math.max(this.limit, i + 1);
+      else if (i + 1 === this.limit) while (this.limit && this.c[this.limit * 4 - 1] === 0) this.limit--;
+    }
+    if (this.shelf) this.shelf.stale = true;
+  }
 }
 const _c = new THREE.Vector3();
 class Shelf {
@@ -140,7 +148,7 @@ class Shelf {
     this.send(); const G = this.view, W = this.panes, eye = cam.position, wide = Math.tan(cam.fov * Math.PI / 360); aim(cam); G.begin(); W?.begin();
     for (const s of this.sets) {
       const { c, F, solid, pane, base, far, fade } = s, L = F.length, zoom = Math.min(s.widest, wide / s.wide), b = s.ball; if (b && (sees(b[0], b[1], b[2], b[3]) < 0 || (Math.hypot(b[0] - eye.x, b[1] - eye.y, b[2] - eye.z) - b[3]) * zoom > far)) continue;
-      for (let i = 0; i < s.n; i++) {
+      for (let i = 0; i < s.limit; i++) {
         const x = c[i * 4], y = c[i * 4 + 1], z = c[i * 4 + 2], r = c[i * 4 + 3], dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) * zoom; if (d > far || r <= 0 || sees(x, y, z, r) < 0) continue;
         let l = 0; while (l < L && d > F[l]) l++; if (l >= L) continue; const t = (F[l] - d) / (F[l] * fade), k = base + i; // t runs 1 -> 0 across the band in which this level dissolves into the next
         if (t >= 1) { G.put(solid[l], k, 1); if (pane[l] >= 0) W.put(pane[l], k, 1); continue; } const f = Math.max(0.001, t); G.put(solid[l], k, f); if (pane[l] >= 0) W.put(pane[l], k, f); if (l + 1 < L) { G.put(solid[l + 1], k, -f); if (pane[l + 1] >= 0) W.put(pane[l + 1], k, 1 - f); }
@@ -151,7 +159,7 @@ class Shelf {
     this.send(); const { cams, size } = this.engine.shadows, n = cams.indexOf(cam), G = this.casts[n]; this.casts.forEach(g => { g.visible = false; }); if (!G) return; const least = (cam.right - cam.left) / size * 1.2; aim(cam); G.begin(); // what is smaller than a texel casts nothing
     for (const s of this.sets) {
       const { c, F, cast, base, shadowBias: q, shadowFar } = s, L = F.length, b = s.ball; if (b && (sees(b[0], b[1], b[2], b[3]) < 0 || Math.hypot(b[0] - eye.x, b[1] - eye.y, b[2] - eye.z) * q - b[3] > shadowFar)) continue;
-      for (let i = 0; i < s.n; i++) { const x = c[i * 4], y = c[i * 4 + 1], z = c[i * 4 + 2], r = c[i * 4 + 3]; if (r < least || sees(x, y, z, r) < 0) continue; const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z) * q; if (d - r > shadowFar) continue; let l = 0; while (l < L && d > F[l]) l++; if (l < L && cast[l] >= 0) G.put(cast[l], base + i, 1); }
+      for (let i = 0, end = least > 0 ? s.limit : s.n; i < end; i++) { const x = c[i * 4], y = c[i * 4 + 1], z = c[i * 4 + 2], r = c[i * 4 + 3]; if (r < least || sees(x, y, z, r) < 0) continue; const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z) * q; if (d - r > shadowFar) continue; let l = 0; while (l < L && d > F[l]) l++; if (l < L && cast[l] >= 0) G.put(cast[l], base + i, 1); }
     } G.end();
   }
 }
