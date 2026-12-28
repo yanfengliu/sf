@@ -75,12 +75,12 @@ function pieces(o, parts, w, hook) {
 export class Tiles {
   // ball: x, y, z, radius per piece. show: one byte per piece, 0 hides it. hook(camera, mesh) runs before each draw. blend: pieces may dissolve, see turn().
   constructor(engine, mat, { geo, start, count }, ball, { shadow = true, show = null, hook = null, name = '', order = 0, blend = false } = {}) {
-    if (blend) show ??= new Uint8Array(start.length).fill(1); Object.assign(this, { start, count, ball, show, n: start.length }); this.meshes = []; const w = wide(geo.index); if (blend) this.soft = new Soft(engine, this, geo, mat, { shadow, name, order });
+    if (blend) show ??= new Uint8Array(start.length).fill(1); Object.assign(this, { start, count, ball, show, n: start.length, limit: start.length }); this.meshes = []; const w = wide(geo.index); if (blend) this.soft = new Soft(engine, this, geo, mat, { shadow, name, order });
     for (const [scene, m] of [[mat.through ? engine.forward : engine.opaque, mat.main], [engine.casters, mat.shadow]]) { if (scene === engine.casters && !shadow) continue; const o = new Grouped(geo, m, this.n); o.name = name; o.renderOrder = order; pieces(o, this, w, hook); scene.add(o); this.meshes.push(o); }
   }
   cull(o, w) {
     const { start, count, ball, show } = this, S = o._multiDrawStarts, C = o._multiDrawCounts; let k = -1, end = -1;
-    for (let i = 0, n = this.n; i < n; i++) { if (show && !show[i] || !count[i]) continue; const q = i * 4; if (sees(ball[q], ball[q + 1], ball[q + 2], ball[q + 3]) < 0) continue; if (start[i] === end) C[k] += count[i]; else { S[++k] = start[i] * w; C[k] = count[i]; } end = start[i] + count[i]; } o._multiDrawCount = k + 1; // neighbours in the buffer are drawn in one go
+    for (let i = 0, n = this.limit; i < n; i++) { if (show && !show[i] || !count[i]) continue; const q = i * 4; if (sees(ball[q], ball[q + 1], ball[q + 2], ball[q + 3]) < 0) continue; if (start[i] === end) C[k] += count[i]; else { S[++k] = start[i] * w; C[k] = count[i]; } end = start[i] + count[i]; } o._multiDrawCount = k + 1; // neighbours in the buffer are drawn in one go
   }
   set visible(v) { for (const m of this.meshes) m.visible = v; }
   // Lets piece i appear or disappear by dissolving. What takes its place must be told in the same frame: the two then share the pixels between them, so there is never a hole. done() runs when it is over.
@@ -190,16 +190,17 @@ function staged(engine, list, geo, names, start, count, nv, ni) {
 export class Pages {
   // layout: { name: [array type, items per vertex, normalized] }
   constructor(engine, mat, layout, { verts = 1 << 17, slots = 256, name = '', blend = true } = {}) { Object.assign(this, { engine, mat, layout, verts, slots, name, blend, list: [] }); }
+  // The makeup of a page changes. Each camera can stop at the last occupied slot.
   page(nv = 0, ni = 0, slots = 0) {
     const V = Math.max(this.verts, nv), I = Math.max(V * 2, ni), S = Math.max(this.slots, slots), g = new THREE.BufferGeometry(); this.raw(gl => {
       for (const [k, [T, n, norm]] of Object.entries(this.layout)) g.setAttribute(k, reserve(gl, gl.ARRAY_BUFFER, T, n, V, norm)); g.setIndex(reserve(gl, gl.ELEMENT_ARRAY_BUFFER, Uint32Array, 1, I)); });
-    const p = { g, v: new Room(V), i: new Room(I), spare: Array.from({ length: S }, (_, k) => S - 1 - k), used: 0 }; p.tiles = new Tiles(this.engine, this.mat, { geo: g, start: new Uint32Array(S), count: new Uint32Array(S) }, new Float32Array(S * 4), { name: this.name, blend: this.blend }); p.tiles.show?.fill(0); p.tiles.visible = false; this.list.push(p); return p;
+    const p = { g, v: new Room(V), i: new Room(I), spare: Array.from({ length: S }, (_, k) => S - 1 - k), used: 0 }; p.tiles = new Tiles(this.engine, this.mat, { geo: g, start: new Uint32Array(S), count: new Uint32Array(S) }, new Float32Array(S * 4), { name: this.name, blend: this.blend }); p.tiles.show?.fill(0); p.tiles.limit = 0; p.tiles.visible = false; this.list.push(p); return p;
   }
   raw(f) { raw(this.engine, f); }
   // Room for a big piece whose data arrives bit by bit: hold() reserves it, fill() sends one stretch of one array, open() lets all its parts dissolve into view together.
   hold(nv, ni, ball, parts) {
     const m = parts.start.length; for (let k = 0; ; k++) { const p = this.list[k] ?? this.page(nv, ni, m); if (p.spare.length < m) continue; const v = p.v.take(nv); if (v < 0) continue; const i = p.i.take(ni); if (i < 0) { p.v.give(v, nv); continue; }
-      const s = p.spare.splice(-m).reverse(), T = p.tiles; s.forEach((q, j) => { T.start[q] = i + parts.start[j]; T.count[q] = parts.count[j]; for (let c = 0; c < 4; c++) T.ball[q * 4 + c] = ball[j * 4 + c]; }); p.used++; T.visible = true; return { p, s, v, nv, i, ni, count: parts.count }; }
+      const s = p.spare.splice(-m).reverse(), T = p.tiles; s.forEach((q, j) => { if (q >= T.limit) T.limit = q + 1; T.start[q] = i + parts.start[j]; T.count[q] = parts.count[j]; for (let c = 0; c < 4; c++) T.ball[q * 4 + c] = ball[j * 4 + c]; }); p.used++; T.visible = true; return { p, s, v, nv, i, ni, count: parts.count }; }
   }
   fill(h, name, from, data) { const { p } = h; if (name === 'index') { if (h.v) for (let j = 0; j < data.length; j++) data[j] += h.v; this.raw(gl => pass(gl, gl.ELEMENT_ARRAY_BUFFER, p.g.index.buffer, (h.i + from) * 4, data)); } else { const [T, size] = this.layout[name]; this.raw(gl => pass(gl, gl.ARRAY_BUFFER, p.g.attributes[name].buffer, (h.v * size + from) * T.BYTES_PER_ELEMENT, data)); } }
   open(h) { for (const q of h.s) h.p.tiles.turn(q, true); }
@@ -211,15 +212,15 @@ export class Pages {
       const p = this.list[k] ?? this.page(nv, ni, m); if (p.spare.length < m) continue; const v = p.v.take(nv); if (v < 0) continue; const i = p.i.take(ni); if (i < 0) { p.v.give(v, nv); continue; }
       const s = p.spare.splice(-m).reverse(), T = p.tiles, X = arrays.index instanceof Uint32Array ? arrays.index : new Uint32Array(arrays.index); if (v) for (let j = 0; j < ni; j++) X[j] += v;
       this.raw(gl => { for (const [n, [T, size]] of Object.entries(this.layout)) { const a = arrays[n]; pass(gl, gl.ARRAY_BUFFER, p.g.attributes[n].buffer, v * size * T.BYTES_PER_ELEMENT, a instanceof T ? a : new T(a)); } pass(gl, gl.ELEMENT_ARRAY_BUFFER, p.g.index.buffer, i * 4, X); });
-      s.forEach((q, j) => { T.start[q] = i + parts.start[j]; T.count[q] = parts.count[j]; for (let c = 0; c < 4; c++) T.ball[q * 4 + c] = ball[j * 4 + c]; if (this.blend) T.turn(q, true); }); p.used++; T.visible = true; return { p, s, v, nv, i, ni, count: parts.count };
+      s.forEach((q, j) => { if (q >= T.limit) T.limit = q + 1; T.start[q] = i + parts.start[j]; T.count[q] = parts.count[j]; for (let c = 0; c < 4; c++) T.ball[q * 4 + c] = ball[j * 4 + c]; if (this.blend) T.turn(q, true); }); p.used++; T.visible = true; return { p, s, v, nv, i, ni, count: parts.count };
     }
   }
-  show(h, j, on) { const T = h.p.tiles; if (this.blend) T.turn(h.s[j], on); else T.count[h.s[j]] = on ? h.count[j] : 0; }
+  show(h, j, on) { const T = h.p.tiles; if (this.blend) T.turn(h.s[j], on); else { const q = h.s[j]; T.count[q] = on ? h.count[j] : 0; if (on && q >= T.limit) T.limit = q + 1; } }
   // Is any piece of it still dissolving? j: ask about one piece only.
   busy(h, j) { if (!this.blend) return false; const T = h.p.tiles; return j === undefined ? h.s.some(q => T.busy(q)) : T.busy(h.s[j]); }
   // Its room is free again once the last piece has dissolved.
   drop(h) {
-    const { p, s } = h, T = p.tiles, free = () => { for (let j = s.length - 1; j >= 0; j--) { T.count[s[j]] = 0; p.spare.push(s[j]); } p.v.give(h.v, h.nv); p.i.give(h.i, h.ni); if (!--p.used) T.visible = false; };
+    const { p, s } = h, T = p.tiles, free = () => { for (let j = s.length - 1; j >= 0; j--) { T.count[s[j]] = 0; p.spare.push(s[j]); } while (T.limit && !T.count[T.limit - 1]) T.limit--; p.v.give(h.v, h.nv); p.i.give(h.i, h.ni); if (!--p.used) T.visible = false; };
     if (!this.blend) { free(); return; } let left = s.length; for (const q of s) T.turn(q, false, () => { if (!--left) free(); });
   }
 }
