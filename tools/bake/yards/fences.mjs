@@ -4,6 +4,31 @@ import { dist } from '../lib.mjs'; import { rng } from '../../build/geo.mjs';
 import { COURT, FENCE, SOFT } from '../../../src/world/ground/yards.js'; import { caged, local } from './cages.mjs';
 const seed = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }, STEP = 0.3, RES = /^(MRES|SRES)$/;
 
+// A rail can start on the neighbouring sheet. Rounding the two coordinates
+// independently to unsigned distances would swing the end off the wall.
+export function splitAtEdges(runs, box) {
+  const out = [];
+  for (const r of runs) {
+    const { a, b } = r;
+    let from = 0, to = 1;
+    for (let i = 0; i < 2; i++) {
+      const d = b[i] - a[i];
+      if (Math.abs(d) < 1e-9) {
+        if (a[i] < box[i] || a[i] > box[i + 2]) to = -1;
+        continue;
+      }
+      const u = (box[i] - a[i]) / d, v = (box[i + 2] - a[i]) / d;
+      from = Math.max(from, Math.min(u, v));
+      to = Math.min(to, Math.max(u, v));
+    }
+    if (to <= from) continue;
+    if (from === 0 && to === 1) { out.push(r); continue; }
+    const at = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    if ((to - from) * dist(a, b) >= 0.06) out.push({ ...r, a: at(from), b: at(to) });
+  }
+  return out;
+}
+
 export function fences(y) {
   const { lots, lotOf, house, open, place, parked, builtOn, at, cell, drives, courts, common } = y, N = open.length, done = new Uint16Array(N), W = y.W, out = [], tally = { side: 0, gate: 0, street: 0, vacant: 0, court: 0 }, SIDE = 1, STREET = 2;
   const use = l => { const u = (l.parcels ?? []).map(p => p.use); return u.some(v => RES.test(v)) ? 'home' : u.some(v => /^(COM|IND)/.test(v)) ? 'trade' : 'other'; }, pick = (rand, list) => { let t = rand() * list.reduce((a, q) => a + q[1], 0); for (const [k, w] of list) if ((t -= w) < 0) return k; return list[0][0]; };
@@ -11,7 +36,7 @@ export function fences(y) {
   const wild = (x, z) => { const o = at(x, z), v = o < 0 ? 0 : y.id[o]; return v >= SOFT && y.soft[(v - SOFT) * 6 + 4] === 1; }, country = (x, z, nx, nz, homes) => { const a = wild(x + nx * 1.6, z + nz * 1.6), b = wild(x - nx * 1.6, z - nz * 1.6); return homes ? a && b : a || b || wild(x + nx * 5, z + nz * 5) || wild(x - nx * 5, z - nz * 5); };
   // Nobody builds a fence down a cliff: a lot line ends where the ground falls by more than six in ten.
   const cliff = (x, z) => { const o = at(x, z), i = o % W; if (o < 2 * W || o >= N - 2 * W || i < 2 || i > W - 3) return false; return Math.hypot((y.high(o + 2) - y.high(o - 2)) / (4 * y.rx), (y.high(o + 2 * W) - y.high(o - 2 * W)) / (4 * y.rz)) > 0.6; };
-  lots.forEach((l, n) => { l.use1 = use(l); l.vacant = builtOn[n] * cell < 12; });
+  lots.forEach((l, n) => { l.use1 = l.south && l.small ? 'home' : use(l); l.vacant = builtOn[n] * cell < 12; });
   const taken = (x, z, me) => { const o = at(x, z); if (o < 0) return false; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const v = done[o + b * W + a]; if (v && v !== me) return true; } return false; }, street = o => place[o] === 1 || place[o] === 0 || place[o] === 5, gapAt = (x, z, more = 0) => drives.some(d => Math.abs(d[0] - x) < 12 && Math.abs(d[1] - z) < 12 && Math.hypot(d[0] - x, d[1] - z) < d[2] + 2.2 + more);
   // How far each house stands back from its street: the strip in front of it is open ground.
   const back = new Float32Array(lots.length).fill(99); for (let o = 0; o < N; o++) if (house[o] && lotOf[o]) back[lotOf[o] - 1] = Math.min(back[lotOf[o] - 1], y.dWalk[o] * y.rx); const before = (o, a, b) => { const s = Math.max(back[a - 1] < 20 ? back[a - 1] : 0, back[b - 1] < 20 ? back[b - 1] : 0); return y.dWalk[o] * y.rx < s + 0.4; };
