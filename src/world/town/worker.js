@@ -1,5 +1,6 @@
 import { unpack } from '../pack.js';
-import { ACROSS, CELL, FAR, NEAR, join, recordOf, runsOf, sampler, unfold } from './record.js';
+import { ACROSS, CELL, FAR, NEAR, join, recordOf, runsOf, unfold } from './record.js';
+import { heightsFrom } from './grid.js';
 import { Mass } from './massing.js';
 import { styleOf } from '../buildings/style.js';
 import { build } from '../buildings/house.js';
@@ -16,7 +17,12 @@ const withShops = (T, at, mark, { city, strings }, how = NEAR) => i => { const r
 // A house that cannot be built is left out and named; the others stand.
 const named = r => `${r?.hand ? r.hand + ', ' : ''}house ${r?.id} at ${r?.o?.map(Math.round)}`, trouble = (r, e) => postMessage({ trouble: `${named(r)}: ${String(e?.stack || e)}` });
 const file = async (n, want) => { const r = await fetch('/world/' + n); if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error(n + ' is missing'); return unpack(await r.arrayBuffer(), undefined, want); };
-let ground = null; const heights = () => ground ??= file('land.bin', (it, k) => k === 'city').then(([l]) => sampler({ x0: l.x0, z0: l.z0, res: l.res, W: l.W, H: l.H, k: l.k, b: l.b, a: l.data.city.array })), buffers = (...l) => [...new Set(l.flatMap(o => Object.values(o ?? {}).filter(ArrayBuffer.isView).map(a => a.buffer)))]; // arrays of one file share its memory
+let ground = null, shared = null;
+function heights() {
+  if (!ground) { ground = heightsFrom(shared, file); shared = null; }
+  return ground;
+}
+const buffers = (...l) => [...new Set(l.flatMap(o => Object.values(o ?? {}).filter(ArrayBuffer.isView).map(a => a.buffer)))]; // arrays of one file share its memory
 // Whether a view may show a block (a cell of runsOf). Houses beside it throw their shadows into the picture, hence the margin.
 const shows = (view, T, c) => shown(view, T.x0 + (c % ACROSS + 0.5) * CELL, T.z0 + (Math.floor(c / ACROSS) + 0.5) * CELL, CELL * 0.71 + 90);
 // -> quads and homes, padded to whole rows of their textures (4096 pieces of wall or roof, 1024 houses), of which nq and rows are used; idx; and for every block (run) start, count, ball and fine. Houses are numbered as they come here, each followed by its towers.
@@ -41,6 +47,7 @@ function glue(parts) {
 }
 onmessage = async ({ data: d }) => {
   try {
+    if (d.grid) { shared = d.grid; return; }
     if (d.sections || d.glue) { const o = d.glue ? glue(d.glue) : await light(d); return postMessage({ ...o, job: d.job }, buffers(o, o.T)); } const [at, mark, shops] = await Promise.all([heights(), marker(), shopTable(unpack)]), rec = withShops(d.T, at, mark, shops);
     if (d.cell !== undefined) { const list = Array.from({ length: d.T.n }, (_, i) => d.T.from + i), g = merge(list.map(rec), 2, trouble); g.house = Uint32Array.from(list); postMessage({ cell: d.cell, g }, buffers(g)); } else { const r = rec(d.house), list = d.lod ? null : [], g = build(r, d.lod, list), parts = parted(g, r.a); postMessage({ house: d.house, lod: d.lod, g, parts, ...(list ? { doors: doorsOf(r, list) } : {}) }, buffers(g)); }
   } catch (e) { postMessage({ error: String(e?.stack || e), job: d.job }); }

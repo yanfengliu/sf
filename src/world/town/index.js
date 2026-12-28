@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ACROSS, CELL, SECTIONS, SOUTH, centre, join, part, recordOf, sampler, towersAt } from './record.js';
+import { shareGrid } from './grid.js';
 import { townMaterial } from './material.js';
 import { houseMaterial } from '../buildings/material.js';
 import { Tiles, Pages, dataTexture, release, spend, turns } from '../../engine/batch.js';
@@ -30,6 +31,7 @@ export class Town {
   worker(keep = 0) {
     let w = null; for (let k = keep; k < this.workers.length; k++) if (!w || this.workers[k].jobs < w.jobs) w = this.workers[k]; if (w && (!w.jobs || this.workers.length >= this.most)) { w.jobs++; return w; }
     w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.jobs = 1; this.workers.push(w); w.onerror = e => { console.error('town worker', e.message); for (const j of this.jobs.values()) if (j.w === w) j.no(new Error('town worker: ' + e.message)); };
+    if (this.grid) { w.postMessage({ grid: this.grid }); if (this.workers.length === this.K) this.grid = null; }
     w.onmessage = ({ data: d }) => { if (d.trouble) { console.error('[houses]', d.trouble); return; } w.jobs--; const j = this.jobs.get(d.job); if (!j) { this.ready.push(d); return; } this.jobs.delete(d.job); if (d.error) j.no(new Error('town worker: ' + d.error)); else j.ok(d); }; return w;
   }
   ask(msg, transfer = [], keep = 0) { return new Promise((ok, no) => { const w = this.worker(keep), job = this.last = (this.last ?? 0) + 1; this.jobs.set(job, { w, ok, no }); w.postMessage({ ...msg, job }, transfer); }); }
@@ -39,6 +41,7 @@ export class Town {
   // grid: heights of the ground.
   async build(engine, grid) {
     this.engine = engine; this.ground = sampler(grid); marker().then(f => { this.mark = f; }); const names = shopTable(unpack).then(t => { this.shops = t.city; this.strings = t.strings; }), lot = await this.first; await names; this.put(lot, this.tiles(lot, new THREE.BufferAttribute(lot.idx, 1), 1));
+    if (this.view && this.workers.length < this.K) this.grid = shareGrid(grid);
     this.pages = new Pages(this.engine, houseMaterial(this.engine), LAYOUT, { verts: 1 << 19, slots: 4096, name: 'town-near' }); for (let k = 0; k < 3; k++) this.pages.page(); /* room set aside now, so that the first walk does not stall */ return this;
   }
   tables({ quads, homes }) { return [[quads, 4096], [homes, 5120]].map(([a, w]) => dataTexture(a, w, a.length / 4 / w, THREE.RGBAIntegerFormat, THREE.UnsignedIntType, 'RGBA32UI')); }
