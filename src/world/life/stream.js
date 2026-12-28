@@ -182,6 +182,9 @@ export class Stream {
     const point = (o, j) => o[j] + (o[j + 3] - o[j]) * ((t - o[2]) / (o[5] - o[2] || 1));
     if (!near.some(o => o[7] && o[2] <= t && Math.abs(q.y - o[7].y) < 1.6
       && hyp(q.x - point(o, 0), q.z - point(o, 1)) < 0.45
+      // On the narrow bridge walk a much faster party catches up again
+      // within a couple of strides. Let the passing rules handle it.
+      && (g.sheet.name !== 'E2' || q.y < 61 || l / (q.until - t) <= hyp(o[3] - o[0], o[4] - o[1]) / (o[5] - o[2]) + .25)
       && dx * (o[3] - o[0]) + dz * (o[4] - o[1]) > 0.8 * l * hyp(o[3] - o[0], o[4] - o[1]))) return;
     const earlier = (k, late) => {
       const u = t - late, W = s.W[k];

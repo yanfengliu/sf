@@ -472,6 +472,11 @@ export function onBank(g, x, z, pad = 0) {
 export function standingRoom(sheet, [mx, mz], g) {
   if (sheet === 'K4') {
     const bands = unionBands();
+    // People can use the central flights to reach the plaza. Keep the
+    // steps and the short turn around the garage rail clear when a
+    // companion takes a place beside the first person to arrive.
+    bands.push([union(-4.55, 15.7), union(4.55, 15.7), union(4.55, 20.9)]);
+    bands.push([union(-12.35, 25.02), union(-11.25, 25.02), union(-11.25, 29.35)]);
     bands.push([union(-51.2, 33.7), union(-45.25, 33.7), union(-45.25, 37.64)]);
     bands.push([union(23.38, 25.04), union(40.13, 25.04), union(40.13, 28.75)]);
     for (const u of [-32.1, -19.25, 16.4]) {

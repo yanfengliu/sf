@@ -87,6 +87,11 @@ export function guide(q) {
   // without a recorded height. Stay on the same deck throughout the step.
   if (q.y1 !== q.y1 && Math.abs(floorAt(q.x, q.z) - q.y) < 1) q.y1 = floorAt(q.x1, q.z1);
   if (q.y !== q.y && Math.abs(floorAt(q.x1, q.z1) - q.y1) < 1) q.y = floorAt(q.x, q.z);
+  // People sharing a route can stand at different heights along the
+  // grade. Ground each step at its own ends, including a pause.
+  const start = floorAt(q.x, q.z), end = floorAt(q.x1, q.z1);
+  if (Math.abs(q.y - start) < .45) q.y = start;
+  if (Math.abs(q.y1 - end) < .45) q.y1 = end;
   const a = fit(q.x, q.z, q.y), b = fit(q.x1, q.z1, q.y1);
   if (a) [q.x, q.z] = a;
   if (b) [q.x1, q.z1] = b;
