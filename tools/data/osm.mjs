@@ -1,4 +1,5 @@
 // Minimal OpenStreetMap PBF reader (ODbL data, credited in the app). Extracts tagged features for a set of boxes.
+// SF_OSM=<folder> node tools/data/osm.mjs city writes just city.json there for a trial.
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
 import { RAW, WORK, toLocal } from './lib.mjs'; import { ready } from './names.mjs'; import { clean } from './sets/osm.mjs';
 class R { constructor(b, s = 0, e = b.length) { this.b = b; this.p = s; this.e = e; }
@@ -27,17 +28,19 @@ for (let p = 0; p < buf.length;) {
   }
 }
 console.log('nodes', nodes.size, 'tagged', ntags.length, 'ways', ways.size, 'relations', rels.length);
-const boxes = { hero: [-420, -900, 620, 420], alcatraz: [-1200, -3400, 600, -2200], city: [-9500, -3600, 5200, 11500], gate: [-7500, -5200, -3800, 700], bay: [-9000, -9500, 9000, 2500], shores: [-40000, -40000, 40000, 40000] };
+// Keep the approach to the streets at the last houses (z = 11745), not just their first blocks.
+const boxes = { hero: [-420, -900, 620, 420], alcatraz: [-1200, -3400, 600, -2200], city: [-9500, -3600, 5200, 11820], gate: [-7500, -5200, -3800, 700], bay: [-9000, -9500, 9000, 2500], shores: [-40000, -40000, 40000, 40000] };
 const keep = { hero: () => true, alcatraz: () => true, city: t => t.highway || t.natural || t.leisure || t.landuse === 'cemetery' || t.man_made === 'pier' || /^(cable_car|tram|light_rail|rail)$/.test(t.railway || '') || t.amenity === 'school' || t.barrier || t.height > 60, gate: t => t.bridge || t.man_made || t.highway || t.natural || t.barrier, bay: t => t.natural === 'coastline' || t.man_made === 'pier' || t.man_made === 'bridge' || t.natural === 'water' || t.place === 'island' || t['bridge:support'],
   shores: t => t.building && t.building !== 'no' }; // buildings outside the city, whose own come from DataSF
 const loc = id => { const n = nodes.get(id); if (!n) return null; const [x, z] = toLocal(n[0], n[1]); return [+x.toFixed(2), +z.toFixed(2)]; };
 const POINT = ['highway', 'emergency', 'amenity', 'crossing', 'kerb', 'barrier', 'public_transport', 'railway', 'power', 'natural', 'leisure', 'shop', 'tourism', 'office', 'craft', 'man_made', 'historic', 'entrance']; // what is kept of single points in the whole city
-fs.mkdirSync(path.join(WORK, 'osm'), { recursive: true }); await ready(); // no name of a private person goes into these files
+const dir = process.env.SF_OSM || path.join(WORK, 'osm');
+fs.mkdirSync(dir, { recursive: true }); await ready(); // no name of a private person goes into these files
 for (const [k, [x0, z0, x1, z1]] of Object.entries(boxes)) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(k)) continue; // node tools/data/osm.mjs city: only that one
   const inb = q => q && q[0] >= x0 && q[0] <= x1 && q[1] >= z0 && q[1] <= z1, out = { nodes: [], ways: [], rels: [] };
   for (const [id, t] of ntags) { const q = loc(id); if (inb(q) && (k === 'hero' || k === 'alcatraz' || k === 'city' && POINT.some(p => p in t))) out.nodes.push({ id, t: clean(t), p: q }); }
   const used = new Set(); for (const w of ways.values()) if (keep[k](w.tags)) { const pts = w.refs.map(loc).filter(Boolean); if (pts.some(inb) && !(k === 'shores' && pts[0][0] > -5700 && pts[0][0] < 4300 && pts[0][1] > -2350 && pts[0][1] < 10900)) { out.ways.push({ id: w.id, t: clean(w.tags), p: pts }); used.add(w.id); } }
   for (const r of rels) if (r.tags.type === 'multipolygon' && keep[k](r.tags)) { const rings = r.m.filter(m => m[0] === 1 && ways.has(m[1])).map(m => ({ role: m[2], p: ways.get(m[1]).refs.map(loc).filter(Boolean) })); if (rings.some(g => g.p.some(inb))) out.rels.push({ id: r.id, t: clean(r.tags), rings }); }
-  const file = path.join(WORK, 'osm', k + '.json'); fs.writeFileSync(file + '.new', JSON.stringify(out)); fs.renameSync(file + '.new', file); console.log(k, out.nodes.length, out.ways.length, out.rels.length, (fs.statSync(path.join(WORK, 'osm', k + '.json')).size / 1e6).toFixed(1) + 'MB');
+  const file = path.join(dir, k + '.json'); fs.writeFileSync(file + '.new', JSON.stringify(out)); fs.renameSync(file + '.new', file); console.log(k, out.nodes.length, out.ways.length, out.rels.length, (fs.statSync(file).size / 1e6).toFixed(1) + 'MB');
 }
