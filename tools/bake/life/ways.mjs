@@ -2,8 +2,8 @@
 //   const N = await streets(dir)         { R, M, own seconds, cap cars in twenty minutes, ex ez where a link ends, closed (crooked block), ban (the part of Market Street closed to private cars) }
 //   const P = turns(N, used)             { first, to, code, more }: the turns some trip of the simulation makes anywhere; more: seconds a turn costs
 //   new Seeker(N, P).way(a, b, cost, most, extra)   links from a to b or null; cost: seconds per link as this driver feels them; extra(link, seconds so far): what comes on top at that moment
-import fs from 'node:fs'; import path from 'node:path'; import { ROOT } from '../../data/lib.mjs'; import { unpack } from '../pack.mjs'; import { Roads, SIGN, TURN } from '../../../src/world/life/roads.js'; import { lights } from '../../life/lights.mjs'; import { open } from '../../../src/world/life/trips.js'; import { roll } from '../../../src/life/rand.js';
-export const PART = 1200, PARTS = 72, BAN = 400 /* seconds one would rather lose than drive a piece of the closed street */, EAST = [202, 2045], WEST = [45, 2180] /* the closed part, by x */, CROOKED = [66, -72, 75], SECONDS = { [TURN.left]: 5, [TURN.right]: 2, [TURN.back]: 60 }, WORK = path.join(ROOT, 'data/work/life');
+import fs from 'node:fs'; import path from 'node:path'; import { LIFE as FACTS } from '../../life/open.mjs'; import { unpack } from '../pack.mjs'; import { Roads, SIGN, TURN } from '../../../src/world/life/roads.js'; import { lights } from '../../life/lights.mjs'; import { open } from '../../../src/world/life/trips.js'; import { roll } from '../../../src/life/rand.js';
+export const PART = 1200, PARTS = 72, BAN = 400 /* seconds one would rather lose than drive a piece of the closed street */, EAST = [202, 2045], WEST = [45, 2180] /* the closed part, by x */, CROOKED = [66, -72, 75], SECONDS = { [TURN.left]: 5, [TURN.right]: 2, [TURN.back]: 60 }, WORK = FACTS;
 
 export async function streets(dir) {
   const R = new Roads(await unpack(fs.readFileSync(path.join(dir, 'roads.bin')))), M = R.m * 2; R.setLights(await lights());

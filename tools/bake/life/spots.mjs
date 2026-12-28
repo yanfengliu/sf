@@ -2,7 +2,7 @@
 //   const A = await spots(sheet, g, W)         g: ground(sheet) of footways.mjs, W: the world of the simulation
 //   A.area(l)                                  → { cells: Float32Array of x, z, room …, n, view: [x, z] | 'in' | 'out' | null, reach } for a place in the open, or the sidewalk in front of a door
 //   A.free(x, z)                               may one stand here?       A.clear(ax, az, bx, bz) may one walk straight from here to there?
-import fs from 'node:fs'; import path from 'node:path'; import { ROOT } from '../../data/lib.mjs'; import { load } from '../../data/index.mjs'; import { AT } from '../../../src/life/world.js'; import { openAir } from '../../../src/life/where.js'; import { roll } from '../../../src/life/rand.js'; import { G } from './footways.mjs'; import { hands } from '../../lib/hand.mjs'; import { STONES } from '../../../src/world/ground/made.js'; import { SPOTS } from './gate.mjs'; import { unpack } from '../pack.mjs'; import { Inside, ponds } from '../../../src/world/ponds/list.js'; import { deckAt } from '../../../src/world/ponds/decks.js'; import { boxOf } from '../../../src/world/sheets.js'; import { WALLS } from '../../../regions/lands-end/plan.js'; import { rocks } from './rocks.mjs'; import { top } from './water.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { ROOT, LIFE as FACTS } from '../../life/open.mjs'; import { load } from '../../data/index.mjs'; import { AT } from '../../../src/life/world.js'; import { openAir } from '../../../src/life/where.js'; import { roll } from '../../../src/life/rand.js'; import { G } from './footways.mjs'; import { hands } from '../../lib/hand.mjs'; import { STONES } from '../../../src/world/ground/made.js'; import { SPOTS } from './gate.mjs'; import { shore } from './fort.mjs'; import { unpack } from '../pack.mjs'; import { Inside, ponds } from '../../../src/world/ponds/list.js'; import { deckAt } from '../../../src/world/ponds/decks.js'; import { boxOf } from '../../../src/world/sheets.js'; import { WALLS } from '../../../regions/lands-end/plan.js'; import { rocks } from './rocks.mjs'; import { top } from './water.mjs';
 const hyp = Math.hypot, PAVED = new Set([G.WALK, G.MADE, G.STAIR, G.APRON]), OPEN = new Set([...PAVED, G.LOT, G.GREEN]);
 const WALKED = new Set([G.WALK, G.MADE, G.STAIR]);
 // Of what was laid by hand: 1 one walks on it, 2 a lawn, 3 nobody stands there (beds, water, raked gravel, the ground under stairs).
@@ -23,6 +23,7 @@ const PLACES = [
   [/^(the )?Golden Gate Bridge$/, { r: 36, at: [-4909, -672], view: [-5140, -1350], on: OPEN }], // the visitor plaza
   [/^the south tower of the Golden Gate/, { cells: SPOTS.tower, view: [1500, 900] }],
   [/^the Golden Gate Bridge above Fort/, { cells: SPOTS.fort, view: [1500, 900] }],
+  [/^the waterfront at Fort Point$/, { cells: shore, view: [-5145, -1358] }],
   [/^the middle of the Golden Gate/, { cells: SPOTS.middle, view: [1500, 900] }],
   // The terrace above the waterfall lies outside the outline of the gardens on the map (regions/squares).
   [/^Yerba Buena Gardens$/, { r: 24, on: OPEN, lawn: true, keep: true, also: [[1545, 1880, 13, 330], [1566, 1859, 11, 260], [1523, 1895, 9, 140], [1584, 1851, 7, 110]] }],
@@ -41,12 +42,15 @@ const PLACES = [
   [/^Eagle Island$/, { r: 44, inner: 22, at: [-6967, 7662], view: [-6962, 7671], on: OPEN }], // the bald eagles of the zoo, seen across the water
   [/^Pier 39 Marina/, { r: 14, at: [817.8, -1068.5], view: [900, -1000], on: OPEN }],
   [/^Painted Ladies$/, { r: 24, at: [-1197, 2806], view: [-1150, 2806], on: OPEN }], // on the lawn of Alamo Square, across the street from the houses
+  // On the city side of Twin Peaks Boulevard, facing downtown. The point of
+  // the map lies on bare ground, between the walk and the steep slope.
+  [/^Christmas Tree Point$/, { r: 29, at: [-2348, 5179], from: [-2337, 5188], lawn: false, full: true, view: [1720, 1090], on: WALKED }],
   [/^View on Golden Gate/, { r: 16, at: [-49, -228], view: [-900, -1500], on: PAVED }], // on the sidewalk of Hyde Street, on top of the wall, not in the planted slope below it
   [/^the Vallejo steps/, { r: 12, view: [-900, -1500], on: OPEN }],
 ];
 const KIND = { sight: { r: 16, on: OPEN }, spot: { r: 9, on: PAVED }, park: { r: 24, on: OPEN, lawn: true }, playground: { r: 12, on: OPEN, view: 'in', lawn: true }, court: { r: 9, on: OPEN, lawn: true }, dogpark: { r: 18, on: OPEN, lawn: true }, beach: { r: 50, on: OPEN, low: 0.4, lawn: true }, market: { r: 30, on: OPEN, lawn: true }, carpark: { r: 14, on: OPEN } };
 // How many people are there at most at the same time, by the number of the place or stop (page.mjs writes it down whenever it has run a day of the whole city). Each needs a good square metre; when the usual ground is full, they stand farther out.
-const CROWDS = path.join(ROOT, 'data/work/life/crowds.json'), EACH = 1.5; let most = null; const crowd = (l, places) => { if (!most) { most = new Map(); const all = fs.existsSync(CROWDS) ? JSON.parse(fs.readFileSync(CROWDS, 'utf8')) : {}; if (all.of === places) for (const day of Object.values(all.days)) for (const [k, n] of Object.entries(day)) most.set(+k, Math.max(most.get(+k) ?? 0, n)); } return most.get(l >= AT.STOP ? 2e6 + l - AT.STOP : l) ?? 0; };
+const CROWDS = path.join(FACTS, 'crowds.json'), EACH = 1.5; let most = null; const crowd = (l, places) => { if (!most) { most = new Map(); const all = fs.existsSync(CROWDS) ? JSON.parse(fs.readFileSync(CROWDS, 'utf8')) : {}; if (all.of === places) for (const day of Object.values(all.days)) for (const [k, n] of Object.entries(day)) most.set(+k, Math.max(most.get(+k) ?? 0, n)); } return most.get(l >= AT.STOP ? 2e6 + l - AT.STOP : l) ?? 0; };
 const SHAPE = { playground: /play area/, court: /court/, dogpark: /dog/, park: /./ };
 
 export async function spots(sheet, g, W) {
@@ -61,9 +65,9 @@ export async function spots(sheet, g, W) {
   const wet = (x, z, h) => { const y = g.height(x, z); return y === y && y < h; }, { paves } = await hands(), by = (x, z, q) => { const a = g.hand(x, z); return q?.paths ? !!a && q.paths.test(a.name) : !a || sort(a, paves) <= (q?.lawn === false ? 1 : 2); }, free = (x, z, on = OPEN, h = 0.9, q = null) => on.has(g.kind(x, z)) && g.room(x, z, 'any') >= 0.33 && !wet(x, z, h) && by(x, z, q) && !afloat(x, z) && (!tide.length || ashore(x, z)) && !inside(x, z) && !shrub(x, z);
   const clear = (ax, az, bx, bz) => { const d = hyp(bx - ax, bz - az), n = Math.ceil(d / 0.25); for (let i = 1; i < n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n; if (g.room(x, z, 'any') < 0.24 || !OPEN.has(g.kind(x, z)) || wet(x, z, 0.4) || !by(x, z) || afloat(x, z)) return false; } return true; };
   // The free ground round a point: a place every half metre, moved about by chance so that nobody stands on a grid. Near something (a wall, a rail, the curb) counts more than in the middle of the way.
-  const gather = (x, z, { r, inner = 0, on = OPEN, shape = null, low: h = 0.9, z: band = null, paths = null, lawn = false }) => {
+  const gather = (x, z, { r, inner = 0, on = OPEN, shape = null, low: h = 0.9, z: band = null, paths = null, lawn = false, from = null }) => {
     const out = [], B = shape ? shape.flatMap(p => p[0]).reduce((b, [u, v]) => [Math.min(b[0], u), Math.min(b[1], v), Math.max(b[2], u), Math.max(b[3], v)], [1e9, 1e9, -1e9, -1e9]) : [x - r, z - r, x + r, z + r], step = Math.max(0.5, Math.sqrt((B[2] - B[0]) * (B[3] - B[1]) / 40000));
-    for (let i = 0, u = B[0]; u < B[2]; u += step, i++) for (let j = 0, v = B[1]; v < B[3]; v += step, j++) { const a = u + roll(1, 'cell', i, j) * step, b = v + roll(2, 'cell', i, j) * step; if (shape ? !holds(shape, a, b) : hyp(a - x, b - z) > r || hyp(a - x, b - z) < inner) continue; if (band && (b < band[0] || b > band[1]) || !free(a, b, on, h, { paths, lawn })) continue; const paved = PAVED.has(g.kind(a, b)), side = paved ? Math.min(g.room(a, b, 'walk'), 1.6) : 1; if (paved && side < 0.3) continue; out.push(a, b, side); }
+    for (let i = 0, u = B[0]; u < B[2]; u += step, i++) for (let j = 0, v = B[1]; v < B[3]; v += step, j++) { const a = u + roll(1, 'cell', i, j) * step, b = v + roll(2, 'cell', i, j) * step; if (shape ? !holds(shape, a, b) : hyp(a - x, b - z) > r || hyp(a - x, b - z) < inner) continue; if (band && (b < band[0] || b > band[1]) || !free(a, b, on, h, { paths, lawn }) || from && !clear(...from, a, b)) continue; const paved = PAVED.has(g.kind(a, b)), side = paved ? Math.min(g.room(a, b, 'walk'), 1.6) : 1; if (paved && side < 0.3) continue; out.push(a, b, side); }
     out.step = step; return out;
   };
   // Along the same sidewalks: what can be reached from the usual ground without stepping onto the street.
@@ -75,7 +79,7 @@ export async function spots(sheet, g, W) {
     const out = new Float32Array(cells.length + more.length * 3); out.set(cells); more.forEach((c, i) => { out[cells.length + i * 3] = c[1]; out[cells.length + i * 3 + 1] = c[2]; out[cells.length + i * 3 + 2] = c[3]; }); a.cells = out; a.room = size(cells) + more.length * 0.25; a.need = need;
   };
   const area = l => {
-    let a = known.get(l); if (a) return a; const air = openAir(W, l), name = air ? W.names[W.place.pname[l]] : '', own = air ? PLACES.find(([r]) => r.test(name))?.[1] : null, kind = air ? W.kind(l) : '', [x, z] = own?.at ?? W.xz(l); let q = own ? { lawn: true, ...own } : air ? KIND[kind] : null, shape = null;
+    let a = known.get(l); if (a) return a; const air = openAir(W, l), name = air ? W.placeName(l) : '', own = air ? PLACES.find(([r]) => r.test(name))?.[1] : null, kind = air ? W.kind(l) : '', [x, z] = own?.at ?? W.xz(l); let q = own ? { lawn: true, ...own } : air ? KIND[kind] : null, shape = null;
     if (own?.cells) { a = { cells: Float32Array.from(own.cells), x, z, view: own.view, name, kind }; a.n = a.usual = a.cells.length / 3; known.set(l, a); return a; }
     if ((!own || own.keep) && SHAPE[kind]) { const fits = [...grounds.filter(s => SHAPE[kind].test(s.kind) && kind !== 'park'), ...(kind === 'park' ? parks : [])].filter(s => holds(s.shape, x, z)); shape = fits[0]?.shape ?? null; }
     if (!q) { const s = W.spot(l), [u, v] = s >= 0 ? W.walk.at(s) : [x, z]; q = { r: l >= AT.STOP ? 6 : 9, on: PAVED, view: l >= AT.STOP ? 'road' : null }; a = { cells: gather(u, v, q), x: u, z: v }; if (a.cells.length < 18) a.cells = gather(u, v, { ...q, r: 18 }); }

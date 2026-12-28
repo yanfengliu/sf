@@ -5,8 +5,8 @@
 // public/world/life/lines/<day>.bin       runs { rp pattern (lines.bin), rs start (tenths of a second after 04:00), rf how much longer than planned everything takes (1/10000), rt row of its times, rv vehicle, rd operator (4294967295: from outside the city, not simulated), rg which body they have, rh how tall they are, rc conductor of a cable car (4294967295: none), rcb and rch their body and height,
 //                                         rb people aboard when it leaves each stop of its pattern, rx people who get on or off there }
 // public/world/life/lines/<day>/<k>.bin   riders of the trips k * 256 to k * 256 + 255 { nn how many each trip has, na the stop they get on at, nz the stop they get off at (numbers of the pattern), ni who, nw 1: belongs to the one before }, in the order they get on; their bodies stand in folk/<day>.bin
-import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url'; import { ROOT } from '../../data/lib.mjs'; import { pack, unpack } from '../pack.mjs'; import { act } from '../../../src/life/acts.js'; import { about } from './about.mjs';
-const W7 = 7, LIFE = path.join(ROOT, 'public/world/life'), WORK = path.join(ROOT, 'data/work/life/rides'), NOBODY = 4294967295; export const TRIPS = 256;
+import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url'; import { ROOT, LIFE as FACTS } from '../../life/open.mjs'; import { pack, unpack } from '../pack.mjs'; import { act } from '../../../src/life/acts.js'; import { about } from './about.mjs';
+const W7 = 7, LIFE = path.join(ROOT, 'public/world/life'), WORK = path.join(FACTS, 'rides'), NOBODY = 4294967295; export const TRIPS = 256;
 
 // Who drives and who is the conductor of each trip of a list: by the duties of the day (crew.js). In the record of a day an operator is simply at work.
 export function crewOf(view, list) { const K = view.day.life.K.crews, d = view.day.day, on = k => Uint32Array.from(list, n => { const c = K.of(d, n)?.[k]; return c >= 0 ? c : NOBODY; }); return [on(0), on(1)]; }
@@ -18,7 +18,7 @@ export async function ridden(view, { wear, lead, say = console.log }) {
   }
   const looks = (who, a) => Uint8Array.from(who, p => { if (p === NOBODY) return 0; wear.dress(p); return a[p]; }); R.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const U = (T, k) => T.from(R, v => v[k]), buf = pack([{ name: 'trips', day: day.day, words: day.life.K.date(day.day).words, data: { tp: Uint16Array.from(list, n => T.tpat[T.base(n)]), ts: Int32Array.from(list, n => Math.round(T.start[n] * 10)), tf: Uint16Array.from(list, n => Math.min(65535, Math.round(T.fac[n] * 1e4))), tt: Uint16Array.from(list, n => T.ttime[T.base(n)]), tv: Uint16Array.from(list, n => T.veh(n)), td: driver, tc: second, tb: looks(driver, wear.body), th: looks(driver, wear.tall), tcb: looks(second, wear.body), tch: looks(second, wear.tall) } },
     { name: 'rides', data: { rr: U(Uint32Array, 0), ra: U(Uint8Array, 1), rz: U(Uint8Array, 2), ri: U(Uint32Array, 3), rw: U(Uint8Array, 4) } }]);
-  fs.mkdirSync(WORK, { recursive: true }); fs.writeFileSync(path.join(WORK, `${day.day}.bin`), buf); say(`${list.length} trips of all lines, ${R.length} rides, ${lost} left out; ${(buf.length / 1e6).toFixed(1)} MB in data/work/life/rides`); return R.length;
+  fs.mkdirSync(WORK, { recursive: true }); fs.writeFileSync(path.join(WORK, `${day.day}.bin`), buf); say(`${list.length} trips of all lines, ${R.length} rides, ${lost} left out; ${(buf.length / 1e6).toFixed(1)} MB of packed rides`); return R.length;
 }
 
 // → { trips, rides }

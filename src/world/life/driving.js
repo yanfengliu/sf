@@ -5,7 +5,7 @@
 //   D.step(T, x, z, look)              → { come: [[slot, vehicle, paint, key, t]], go: [[slot, t]], n, states: STATE numbers each }        look: { x, z, wide }: where the camera looks and the cosine of half its angle
 //              signs: [slot, key, label] of a vehicle on rails that goes on with another trip (lines.js)
 //   states: slot, t (after `zero`), front axle x, z, rear axle x, z, heights of both (NaN: the ground), metres driven, steering (radians, right positive), 1 brake lights + 2 blinks left + 4 blinks right,
-//           (8: the doors on the left are open, not those on the right, 16: at a platform as high as the floor), third axle of a jointed bus x, z (NaN: none), how far the doors are open (0 to 1), height of the third axle
+//           (8: the doors on the left are open, not those on the right, 16: at a platform as high as the floor, 32 or 64: keep the first or second section shut), third axle of a jointed bus x, z (NaN: none), how far the doors are open (0 to 1), height of the third axle
 //   D.tracks                           streetcars, light rail and cable cars on their rails (rails.js); D.railsAt: the time of this look
 //   D.lines                            the buses among them, by the timetable (lines.js); their vehicle in `come` is -1 - number in D.models
 //   const Y = new Driving({ reach, most, folk, wheels: true });   Y.other = D; D.other = Y;        those on bicycles, on the same streets (roads.js, Paths; trips: the item `bikes` of a part). D.jump and D.step take them along, then Y.out is what Y.step would have returned.

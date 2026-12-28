@@ -4,6 +4,8 @@
 //                                        g.height(x, z) → metres above the sea, NaN where nobody knows
 //   const f = lay(walk, g)                  f.edge(e) → { p: [[x, z, half], …], len }, from corner a to corner b      f.at(e, t) → the point of that line at a share t of the edge
 import fs from 'node:fs'; import path from 'node:path'; import { ROOT } from '../../data/lib.mjs'; import { unpack } from '../pack.mjs'; import { raster, GROUND } from '../../../src/world/heights.js'; import { distances } from '../../../src/world/clear.js'; import { boxOf } from '../../../src/world/sheets.js'; import { MARGIN } from '../../../src/world/ground/facts.js'; import { GONE } from '../../../src/world/assets/landmarks/replaced.js'; import { KINDS } from '../../../src/world/things/kinds.js'; import { load } from '../../data/index.mjs'; import { WAY } from '../../../src/life/way.js'; import { Decks } from '../freeways/stand.mjs'; import { regional, hands } from '../../lib/hand.mjs'; import { pier } from './pier.mjs'; import { rings } from './doors.mjs'; import { cafe, PARKLET } from '../../../src/world/things/cafe.js'; import { KITS } from '../../../src/world/play/kits.js'; import { Playing } from '../../../src/world/play/playing.js';
+import { aroundStairs } from './stairs.mjs';
+import { kingApproach } from './platforms.mjs';
 export const G = { ROAD: 0, WALK: 1, LOT: 2, ISLE: 3, GREEN: 4, APRON: 5, MADE: 6, STAIR: 7, NONE: 255 }, RES = 0.25; const AROUND = 12, hyp = Math.hypot;
 const WORLD = path.join(ROOT, 'public/world');
 const FROM = { [GROUND.ASPHALT]: G.ROAD, [GROUND.PAINT]: G.ROAD, [GROUND.PATCH]: G.ROAD, [GROUND.COVER]: G.ROAD, [GROUND.WALK]: G.WALK, [GROUND.CURB]: G.WALK, [GROUND.KERB]: G.WALK, [GROUND.PAVE]: G.WALK, [GROUND.TILE]: G.WALK, [GROUND.BRICK]: G.ROAD, [GROUND.DRIVE]: G.APRON, [GROUND.STAIR]: G.STAIR, [GROUND.LOT]: G.LOT, [GROUND.SOIL]: G.GREEN, [GROUND.TERRACE]: G.LOT };
@@ -17,7 +19,7 @@ let built = null; const solids = () => built ??= (async () => {
 const read = async f => { const p = path.join(WORLD, f); return fs.existsSync(p) ? unpack(fs.readFileSync(p)) : null; };
 
 // Tables outside cafés (data/work/life/tables.json, terraces.mjs): chairs and tables are in the way; the deck of a parklet is a place to stand, as high as the sidewalk behind it.
-const TABLES = path.join(ROOT, 'data/work/life/tables.json'), OUT = /^(chair_(bistro|steel|wicker)|cafe_|menu_board|parklet)/; let set = null; export const tables = () => set ??= fs.existsSync(TABLES) ? JSON.parse(fs.readFileSync(TABLES, 'utf8')).places : [];
+export const TABLES = path.join(process.env.LIFE_FACTS ?? path.join(ROOT, 'data/work/life'), 'tables.json'); const OUT = /^(chair_(bistro|steel|wicker)|cafe_|menu_board|parklet)/; let set = null; export const tables = () => set ??= fs.existsSync(TABLES) ? JSON.parse(fs.readFileSync(TABLES, 'utf8')).places : [];
 
 export async function ground(sheet, { cafes = true } = {}) {
   const B = boxOf(sheet), box = [B[0] - AROUND, B[1] - AROUND, B[2] + AROUND, B[3] + AROUND], W = Math.round((box[2] - box[0]) / RES), H = Math.round((box[3] - box[1]) / RES), kind = new Uint8Array(W * H).fill(G.NONE), solid = new Uint8Array(W * H), high = new Float32Array(W * H).fill(NaN), inside = (x, z) => x > box[0] && x < box[2] && z > box[1] && z < box[3];
@@ -89,7 +91,7 @@ export function lay(walk, g) {
   const done = new Map(); for (const e of mine) {
     const k = walk.kind[e], p = raw.get(e), n = p.length, A = moved(walk.a[e]), B = moved(walk.b[e]), da = [A[0] - p[0][0], A[1] - p[0][1]], db = [B[0] - p[n - 1][0], B[1] - p[n - 1][1]], reach = LAID(k) ? Math.min(7, n / 2) : n - 1;
     let q = p.map(([x, z], i) => { const u = LAID(k) ? Math.max(0, 1 - i / reach) : 1 - i / (n - 1), v = LAID(k) ? Math.max(0, 1 - (n - 1 - i) / reach) : i / (n - 1); return [x + da[0] * u + db[0] * v, z + da[1] * u + db[1] * v]; }); q[0] = A; q[n - 1] = B; const m = mapOf(k); if (LAID(k) && n > 3) q = thread(q, (x, z) => g.room(x, z, m), true);
-    let half = q.map(([x, z]) => Math.max(0.12, Math.min(2.2, LAID(k) ? g.room(x, z, m) - 0.28 : k === WAY.LINK ? 0.3 : 1.1))); half = half.map((v, i) => Math.min(v, half[i - 1] ?? v, half[i + 1] ?? v));
+    const detour = g.sheet === 'J6' ? aroundStairs(q) : g.sheet === 'L5' && kingApproach(q, k >= WAY.SIGNAL && k <= WAY.PLAIN); if (detour) q = even(detour); let half = q.map(([x, z]) => Math.max(0.12, Math.min(detour ? 0.65 : 2.2, LAID(k) ? g.room(x, z, m) - 0.28 : k === WAY.LINK ? 0.3 : 1.1))); half = half.map((v, i) => Math.min(v, half[i - 1] ?? v, half[i + 1] ?? v));
     const keep = slim(q.map((v, i) => [v[0], v[1], half[i]])); let len = 0; for (let i = 1; i < keep.length; i++) len += hyp(keep[i][0] - keep[i - 1][0], keep[i][1] - keep[i - 1][1]); done.set(e, { p: keep, len, kind: k });
   }
   return { edges: mine, edge: e => done.get(e), at(e, t) { const { p, len } = done.get(e); let d = t * len; for (let i = 1; i < p.length; i++) { const l = hyp(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (d <= l || i === p.length - 1) { const u = l ? Math.min(1, d / l) : 0; return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * u, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * u, p[i - 1][2] + (p[i][2] - p[i - 1][2]) * u, p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]]; } d -= l; } return [...p[0], 1, 0]; } };

@@ -16,6 +16,7 @@ import { headsigns } from '../headsigns.js';
 import { corners, lean } from '../objects.js';
 import { STATE } from './driving.js';
 import { FACTS, NUMBERS } from './models.js';
+import { besidePlatform } from './rails.js';
 
 const HALF = 2048, RING = 20, W = 16, FADE = 0.12, SOFT = 0.35, SHADE = 260, TURNS = 400, TURN = Math.PI * 2, hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }; // TURNS: states taken in per frame
 const LOW = 19000, LED = [1.07, 0.99, 0.92], WARM = [1.82, 0.83, 0.25], RED = [4.35, 0.10, 0.015], AMBER = [2.35, 0.72, 0.03]; // candelas of a headlamp; colours for a brightness of one
@@ -97,7 +98,7 @@ export class Fleet {
   // Wheels, door leaves, poles and pleats, behind the bodies in M.
   fit(b, M, I) {
     const { k } = b; let p = k.sections.length * 12; for (const w of k.wheels) { within(M, p, w.section * 12, turned((w.side < 0 ? Math.PI : 0) + (w.front ? I[12] : 0), w.x, w.y, w.z, -I[11] / k.F.radius * w.side % TURN)); p += 12; }
-    const wide = smooth(0, 1, b.door), left = b.flags & 8 ? -1 : 1, high = b.flags & 16; for (const { shut: q, open: r, section, side, step } of k.leaves) { const v = k.both && side !== left || step && high ? 0 : wide; within(M, p, section * 12, turned(q[3] + (r[3] - q[3]) * v, q[0] + (r[0] - q[0]) * v, q[1] + (r[1] - q[1]) * v, q[2] + (r[2] - q[2]) * v)); p += 12; }
+    const wide = smooth(0, 1, b.door), left = b.flags & 8 ? -1 : 1, high = b.flags & 16; for (const { shut: q, open: r, section, side, step } of k.leaves) { const v = k.both && side !== left || step && high || !besidePlatform(b.flags, section) ? 0 : wide; within(M, p, section * 12, turned(q[3] + (r[3] - q[3]) * v, q[0] + (r[0] - q[0]) * v, q[1] + (r[1] - q[1]) * v, q[2] + (r[2] - q[2]) * v)); p += 12; }
     for (const q of k.poles) { within(M, p, q.section * 12, turned(q.yaw ?? 0, ...q.at, q.pitch)); p += 12; } if (k.pleats) pleats(M, p, k.F.fold);
   }
   put(b, l, fade, G, P) {
