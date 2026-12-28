@@ -41,23 +41,29 @@ export function* stock(footprints, move, ground, added) {
   const size = A => A < 60 ? 0 : A < 110 ? 1 : A < 190 ? 2 : A < 340 ? 3 : A < 900 ? 4 : A < 2500 ? 5 : 6, by = Array.from({ length: 7 }, () => []); for (const v of seen) by[size(v.A)].push(v.h); for (const l of by) l.sort((a, b) => a - b); // beyond the scan: neighbours are about equally high
   for (const v of list) {
     const { o, A, q, lo } = v, k = o.kind ?? '', main = A > 90 && busy(o.x, o.z), r = mix(o.x * 4, o.z * 4, 3); if (v.h === undefined) { const l = by[size(A)], t = clamp(slow(o.x, o.z, 90, 5) * 0.75 + 0.05 + 0.2 * r, 0, 0.98); if (o.height || o.floors) { v.h = o.height || o.floors * 3.1 + 0.6; tally.map++; } else { v.h = l[Math.floor(l.length * t)] ?? 5.5; tally.alike++; } v.peak = v.h; }
+    // GENESIS Station. The map labels a tenant and gives nine levels,
+    // but omits the use and height. Its owner reports 13 ft 6 in between
+    // decks. Approximate the envelope until the scan reaches this block.
+    // See docs/work/buildings.md for the building and construction records.
+    const station = A > 3200 && Math.hypot(o.x + 4388.4, o.z - 11148.2) < 5;
+    if (station && !v.scanned && !o.height) v.peak = v.h = 9 * 13.5 * 0.3048;
     const works = o.x > -700 && o.z > 11640 || o.x > 850 && o.z < 11300, year = Math.round(q.years[0] + (q.years[1] - q.years[0]) * clamp(slow(o.x, o.z, 170, 1) * 1.3 - 0.15 + (r - 0.5) * 0.12, 0, 1)), use = /^(apart|resid|house|detach|terrace|dorm|semi)/.test(k) ? (A > 330 ? 'MRES' : 'SRES') : /office/.test(k) ? 'COMO' : /hotel/.test(k) ? 'COMH' : /retail|commercial|supermarket/.test(k) ? 'COMR' : /indust|warehouse|storage|hangar/.test(k) ? 'IND' : /school|univ|college|hospital|public|civic|church|government|fire/.test(k) ? 'GOVT' : works && A > 190 ? 'IND' : main && (o.name || A > 230 || r < 0.35) ? 'COMR' : A < 330 ? 'SRES' : A > 1600 ? 'COMR' : 'MRES';
     const city = printed.has(o.id); if (city) same++;
-    yield { city, id: v.id, blklot: '', gnd: lo, top: lo + v.h, h: v.h, hmax: Math.max(v.h, v.peak), raw: v.ring, more: { use, year: A > 900 ? year + 12 : year, units: use === 'MRES' ? Math.max(3, Math.round(A * Math.max(1, Math.round(v.h / 3.1)) / 95)) : use === 'SRES' ? 1 : 0, facts: { scanned: v.scanned, ok: k || undefined, on: o.name ?? undefined, q: q.like, yard: q.yard } } }; }
+    yield { city, id: v.id, blklot: '', gnd: lo, top: lo + v.h, h: v.h, hmax: Math.max(v.h, v.peak), raw: v.ring, more: { use: station ? 'COMO' : use, year: station ? 2001 : A > 900 ? year + 12 : year, units: station ? 0 : use === 'MRES' ? Math.max(3, Math.round(A * Math.max(1, Math.round(v.h / 3.1)) / 95)) : use === 'SRES' ? 1 : 0, facts: { ...(station ? { levels: 9, type: T.OFFICE_GLASS } : {}), scanned: v.scanned, ok: k || undefined, on: o.name ?? undefined, q: q.like, yard: q.yard } } }; }
   console.log('south:', list.length - same, 'houses,', same, 'already numbered by the city', JSON.stringify(tally));
 }
 // The kind of a house, by the rules for the quarter of the city it looks like. -> [kind, front yard in 0.4 m, mood of the paint], as in types.json
 export function kindFor(b, fl, shops = 0) {
   const f = b.W.map((w, i) => [w, i]).filter(([w]) => w.kind === 0).sort((a, c) => c[0].l - a[0].l)[0]?.[0], all = b.W.reduce((s, w) => s + w.l, 0), us = b.P.map(p => p[0]), vs = b.P.map(p => p[1]), W = Math.max(...us) - Math.min(...us), D = Math.max(...vs) - Math.min(...vs), t = b.facts, x = Math.round(b.X * 4), z = Math.round(b.Z * 4), along = f ? -b.X * f.nz + b.Z * f.nx : b.X;
   const facts = { x: b.X, z: b.Z, along, turn: f && Math.abs(f.nx) > 0.7 ? 1 : 0, A: b.A, w: f?.l ?? 0, W, D, h: b.tall, fl, n: b.units, y: b.year, u: shops && b.use !== 'IND' ? 'COMM' : b.use, q: t.q, rf: b.roof?.kinds.some(k => k.p) ? 'g' : 'f', sd: b.W.filter(w => w.kind === 3 || w.kind === 4).reduce((s, w) => s + w.l, 0) / all, sh: shops, ar: {}, ok: t.ok, on: t.on, no: !f, yard: Math.round(t.yard / 0.4) };
-  const kind = b.use === 'IND' || !f && b.A < 70 ? T.SHED : kindOf(facts, k => mix(x * 8 + k, z), k => (along / 7.62 * 0.381966 + mix(Math.floor(b.X / 160) * 97 + Math.floor(b.Z / 160), k * 2 + facts.turn) + 1000) % 1); return [kind, Math.min(15, facts.yard), moodOf(facts)];
+  const kind = t.type ?? (b.use === 'IND' || !f && b.A < 70 ? T.SHED : kindOf(facts, k => mix(x * 8 + k, z), k => (along / 7.62 * 0.381966 + mix(Math.floor(b.X / 160) * 97 + Math.floor(b.Z / 160), k * 2 + facts.turn) + 1000) % 1)); return [kind, Math.min(15, facts.yard), moodOf(facts)];
 }
 // A laser return fixes the roof in world space. A roof borrowed from a
 // neighbour instead follows the foundation. Older files have no source
 // flag. The scan pass used the --only box above and rounded headings to
 // 1e-5 radians in entryOf(). lend() kept the exact heading. Keep an
 // ambiguous roof inside that box at the surveyed elevation.
-const lentTo = (S, x, z) => S[10] ?? (x < -8048 || x > 5520 || z < 10380 || z > 10740 || S[8] !== Math.round(S[8] * 1e5) / 1e5);
+export const lentTo = (S, x, z) => S[10] ?? (x < -8048 || x > 5520 || z < 10380 || z > 10740 || S[8] !== Math.round(S[8] * 1e5) / 1e5);
 export function roofAt(S, x, z, foot) {
   if (!S) return S;
   const lent = lentTo(S, x, z);

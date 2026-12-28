@@ -8,6 +8,7 @@ import { southern } from '../things/south.mjs';
 import { halfOf, HAND } from '../ground/lines.mjs';
 import { SHIFT } from '../../data/kit.mjs';
 import { TYPES } from '../../../src/world/buildings/types.js';
+import { surveyCorner } from './stable.mjs';
 
 // Ray normal to the wall. Allow a short continuation at the end of a block.
 // A drive needs a straighter approach than an entrance at a corner.
@@ -86,14 +87,7 @@ export function frontages(ways, ground, who, photo, local) {
     tally.possible++;
     // The ramp itself can move the fitted corners. Estimate its position
     // from the elevation survey so changing the ramp cannot move the drive.
-    const corner = i => {
-      const j = (i + b.P.length - 1) % b.P.length;
-      const w = b.W[i].kind === 0 || b.W[j].kind !== 0 ? i : j;
-      const { nx, nz, l } = b.W[w], d = (w === i ? 1 : -1) * Math.min(0.25, l / 2);
-      const x = b.X + b.P[i][0] + nx * 0.15 - nz * d;
-      const z = b.Z + b.P[i][1] + nz * 0.15 + nx * d;
-      return local(x, z, ground);
-    };
+    const corner = i => surveyCorner(b, i, ground);
     let best = -Infinity;
     for (const w of faces) {
       const { l, road, nx, nz } = w;
@@ -126,6 +120,15 @@ export function frontages(ways, ground, who, photo, local) {
         const lip = local(x + nx * 0.5, z + nz * 0.5, ground);
         const curb = local(x + nx * run, z + nz * run, ground);
         if (Math.abs(lip - y) > 0.6 || Math.abs(curb - y) > 0.25 + 0.25 * Math.max(1, run - 1.5)) continue;
+        // On a steep cross street the fitted curb can be on either side
+        // of the estimate. Look a metre into the street as well, and reject
+        // an abrupt bank between the door and the likely curb.
+        for (let d = 1; d <= run; d += 0.5) {
+          const h = local(x + nx * d, z + nz * d, ground);
+          if (Math.abs(h - y) > 0.3 + 0.28 * d) { blocked = true; break; }
+        }
+        const into = local(x + nx * (run + 1), z + nz * (run + 1), ground);
+        if (blocked || Math.abs(into - y) > 0.2 + 0.25 * Math.max(1, run - 1.5)) continue;
         const drive = drives.near(x + nx * run / 2, z + nz * run / 2, 1.6).tag;
         if (road.tag.wide && !drive && road.yard < 1.5) continue;
         const score = (drive ? 5 : 0) + paving(x, z, nx, nz, Math.min(run - 1.7, 8), width) + (width > 3 ? 0.08 : 0)

@@ -10,6 +10,8 @@ import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp
 import { footprints, area2, bbox, hashStr, OUT } from '../build/geo.mjs'; import { RAW, WORK, toLocal } from '../data/lib.mjs'; import { EXT, SEA, clamp, simplifyRing, weave } from './lib.mjs'; import { pack, unpack } from './pack.mjs'; import { mover } from './outline-offset.mjs'; import { outlineOf } from './houses/outlines.mjs'; import { knownAt } from '../../src/world/buildings/known.js'; import { axesOf, ROOF_AXIS, foretell, sampler, SECTIONS, SOUTH, WALL_A, WALL_B, WALL_L } from '../../src/world/town/record.js'; import { bodyOf, roofOf } from '../../src/world/buildings/levels.js'; import { sortRoofs, writeRoof } from '../../src/world/town/roof.js'; import { T } from '../../src/world/buildings/types.js'; import { REPLACED as A } from '../../src/world/assets/landmarks/replaced.js'; import { FOOTPRINT_IDS as B } from '../../src/world/assets/waterfront/data.js';
 const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6) + ' s ', ...a), all = n => { const d = path.join(RAW, 'datasf', n), o = []; for (const f of fs.readdirSync(d)) o.push(...JSON.parse(fs.readFileSync(path.join(d, f)))); return o; };
 import { cityGrid } from './ground/terraces.mjs';
+import { surveyHouse, fitStreet } from './houses/stable.mjs';
+import { openShops } from '../../src/world/buildings/shops.js';
 import * as beyond from './houses/south.mjs'; import { frontages } from './houses/frontages.mjs';
 if ((process.env.SF_SEAT || process.env.SF_LAND) && !process.env.HOMES) throw new Error('Set HOMES to a trial folder when using SF_SEAT or SF_LAND');
 const landFile = process.env.SF_LAND || path.join(OUT, 'land.bin');
@@ -77,7 +79,7 @@ function houseAxes(b, P, W) {
   K[b.axis] |= ROOF_AXIS; return axesOf(P, K);
 }
 out.forEach(b => {
-  const rawLow = b.lo;
+  const rawLow = b.lo, rawBase = b.base;
   let drawn = SEAT[key(b)]; if (drawn && b.whole?.length === drawn.length && drawn.length !== b.ring.length) drawn = b.ring.map(p => { let k = 0; b.whole.forEach((q, i) => { if (Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(b.whole[k][0] - p[0], b.whole[k][1] - p[1])) k = i; }); return drawn[k]; }); /* measured for the outline before it was corrected (houses/outlines.mjs): every corner takes what the nearest old one has */ const self = index.get(b), m = b.ring.length, W = []; b.o = o; o += m; if (drawn?.length === m) { seated++; let low = b.lo; b.ring.forEach((p, i) => { if (drawn[i] > -32768) { GD[b.o + i] = clamp(drawn[i], -127, 127); low = Math.min(low, coarse(...p) + GD[b.o + i] / 20); } }); b.lo = Math.max(b.lo - 5, low); b.base = Math.min(b.base, b.lo - 1); }
   for (let i = 0; i < m; i++) { const p = b.ring[i], q = b.ring[(i + 1) % m], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1e-3, nx = dz / l, nz = -dx / l; // outward for a ring with positive area in x east, z south
     let hit = 0, far = 0; const by = []; for (const t of [0.12, 0.38, 0.62, 0.88]) { let w = 0; for (const d of [0.8, 1.5]) { const v = at(p[0] + dx * t + nx * d, p[1] + dz * t + nz * d); if (v && v !== self) { w = v; break; } } if (w) { hit++; by.push([w, p[0] + dx * t, p[1] + dz * t]); } else { const v = at(p[0] + dx * t + nx * 3, p[1] + dz * t + nz * 3); if (v && v !== self) far++; } }
@@ -89,7 +91,12 @@ out.forEach(b => {
   for (let i = 0; i < m; i++) { if (W[(i + m - 1) % m].kind !== KIND.FRONT || W[i].kind !== KIND.SIDE) continue; let j = 0, l = 0; while (j < m && W[(i + j) % m].kind === KIND.SIDE && W[(i + j) % m].l < 2.4) l += W[(i + j++) % m].l; if (W[(i + j) % m].kind === KIND.FRONT && (l < 9 || j < 2)) for (let q = 0; q < j; q++) W[(i + q) % m].kind = KIND.FRONT; } // sides of bays and the facets of a corner tower belong to the front
   const f = W.filter(w => w.kind === KIND.FRONT).sort((a, c) => c.l - a.l)[0]; for (const w of W) if (w.kind === KIND.SIDE && f && w.nx * f.nx + w.nz * f.nz < -0.6) w.kind = KIND.REAR; else if (w.kind === KIND.SIDE && !f) w.kind = w.near ? KIND.SIDE : KIND.REAR; b.W = W;
   // The roof of the scan, over the foot as it is now.
-  const X = X0 + Math.round((b.cx - X0) * 4) / 4, Z = Z0 + Math.round((b.cz - Z0) * 4) / 4, P = b.ring.map(p => [Math.round((p[0] - X) * 25) / 25, Math.round((p[1] - Z) * 25) / 25]), [c, s] = houseAxes(b, P, W), R = P.map(([x, z]) => [x * c - z * s, x * s + z * c]), foot = Math.round(b.lo * 25) / 25; b.X = X; b.Z = Z; b.P = P; b.tall = b.top - b.lo; b.towers = []; if (under.has(b.id)) return;
+  const X = X0 + Math.round((b.cx - X0) * 4) / 4, Z = Z0 + Math.round((b.cz - Z0) * 4) / 4, P = b.ring.map(p => [Math.round((p[0] - X) * 25) / 25, Math.round((p[1] - Z) * 25) / 25]), [c, s] = houseAxes(b, P, W), R = P.map(([x, z]) => [x * c - z * s, x * s + z * c]); b.X = X; b.Z = Z; b.P = P;
+  if (south || b.cz >= beyond.LINE) {
+    const S = ROOFS[key(b)], lent = south && (S ? south.lentTo(S, X, Z) : !b.facts?.scanned);
+    surveyHouse(b, GD, coarse, rawLow, rawBase, drawn, lent);
+  }
+  const foot = Math.round(b.lo * 25) / 25; b.tall = b.top - b.lo; b.towers = []; if (under.has(b.id)) return;
   let Q = knownAt(b.cx, b.cz)?.set?.traced ? null : TOWERS[key(b)], got = Q ? settled(Q.base, c, s, R, foot, WELLS[key(b)]) : null;
   if (!got) {
     Q = null;
@@ -127,15 +134,19 @@ if (south) {
   // Shops have house numbers. Match by position through the last complete
   // pair of tables, since newly found or duplicate outlines move the numbers.
   const trial = process.env.HOMES, useTrial = trial && fs.existsSync(path.join(trial, 'shops.bin')), folder = useTrial ? trial : path.join(OUT, 'homes');
-  const it = (await unpack(fs.readFileSync(path.join(useTrial ? trial : OUT, 'shops.bin')))).find(it => it.name === 'south');
+  const items = await unpack(fs.readFileSync(path.join(useTrial ? trial : OUT, 'shops.bin')));
+  const it = items.find(it => it.name === 'south'), shops = openShops(items).south;
   if (it) for (const k of SOUTH) {
     const [h] = await unpack(fs.readFileSync(path.join(folder, k + '.bin'))), o = h.data.o.array;
-    for (const id of it.data.house.array) { const j = id - it.first - h.from; if (j < 0 || j >= h.n) continue; const p = o[2 * j] + ',' + o[2 * j + 1]; SOLD.set(p, (SOLD.get(p) ?? 0) + 1); }
+    for (const [id, list] of shops) { const j = id - it.first - h.from; if (j < 0 || j >= h.n) continue; SOLD.set(o[2 * j] + ',' + o[2 * j + 1], list); }
   }
 }
+// A named shop divides its windows and doors differently from a plain
+// storefront. Check the same frontage as the street bake will see.
+const cityShops = !south && fs.existsSync(path.join(OUT, 'shops.bin')) ? openShops(await unpack(fs.readFileSync(path.join(OUT, 'shops.bin')))).city : null;
 const RB = Array(n).fill(null);
 out.forEach((b, k) => {
-  const h = hashStr(b.id), r = (h >>> 8 & 0xffff) / 65536, tall = b.tall, fl = clamp(Math.round(tall / (tall > 24 ? 3.6 : 3.15)), 1, 255), m = b.ring.length, res = /RES/.test(b.use), y = b.year || (res || !b.use ? 1905 + r * 50 : 1920 + r * 60);
+  const h = hashStr(b.id), r = (h >>> 8 & 0xffff) / 65536, tall = b.tall, fl = south && b.facts?.levels || clamp(Math.round(tall / (tall > 24 ? 3.6 : 3.15)), 1, 255), m = b.ring.length, res = /RES/.test(b.use), y = b.year || (res || !b.use ? 1905 + r * 50 : 1920 + r * 60);
   const S = STYLE, st = tall > 30 ? (/COMO|COMH/.test(b.use) || (!res && tall > 60) ? (y > 1965 ? (r < 0.6 ? S.GLASS : S.OFFICE) : S.OFFICE) : S.TOWER) : /IND/.test(b.use) ? S.SHED : /GOVT|MISC/.test(b.use) ? (b.A > 500 ? S.INSTITUTION : S.STUCCO) : /COM/.test(b.use) ? (b.A > 1400 && fl < 3 ? S.SHED : fl > 4 ? S.OFFICE : S.SHOPS) : fl >= 4 && (b.units > 6 || b.A > 330) ? (y > 1950 ? S.POSTWAR : S.APARTMENTS) : y < 1916 ? S.VICTORIAN : y < 1951 ? S.STUCCO : y < 1992 ? S.POSTWAR : S.MODERN; tally[st] = (tally[st] || 0) + 1;
   YR[k] = b.year; { const w = WALLS[key(b)], near = (l, v) => l.reduce((b, x, i) => Math.abs(x - v) < Math.abs(l[b] - v) ? i : b, 0); if (w) WC[k] = 1 + (near(WALL_L, w[0]) * 6 + near(WALL_A, w[1])) * 7 + near(WALL_B, w[2]); } { const t = TONES[key(b)], [r, g, c] = t ?? roofColour(b).map(v => v * 0.8), q = Math.round(g / 4), light = (a, b, c) => 0.2126 * (a / 255) ** 2.2 + 0.7152 * (b / 255) ** 2.2 + 0.0722 * (c / 255) ** 2.2; if (t?.length > 6) RD[k] = clamp(Math.round(t[6] * 0.3), 1, 15) << 4 | clamp(Math.round(Math.log2(light(t[3], t[4], t[5]) / light(r, g, c)) * 2) + 8, 0, 15); /* a second tone: share of the roof in 1/30, and how many half stops lighter or darker, 8 for none */ RC.set([q, Math.round((r - g) / 4), Math.round((c - g) / 4), clamp(Math.round(b.peak * 5), 0, 127)], k * 4); } /* green, and how far red and blue lie from it */ US[k * 2] = USES.indexOf(b.use) + 1; US[k * 2 + 1] = Math.min(255, b.units); where.push(b.addr); O.set([Math.round((b.X - X0) * 4), Math.round((b.Z - Z0) * 4)], k * 2); const { W } = b;
   for (const w of W) { w.from = clamp(Math.round((ground(b.ring[W.indexOf(w)][0] / 2 + b.ring[(W.indexOf(w) + 1) % m][0] / 2 + w.nx * 0.5, b.ring[W.indexOf(w)][1] / 2 + b.ring[(W.indexOf(w) + 1) % m][1] / 2 + w.nz * 0.5) - b.base) * 4), 0, 255); if (w.kind !== KIND.HIDDEN) continue; // against the house next door: seen as far as it stands above that one
@@ -147,7 +158,7 @@ out.forEach((b, k) => {
   let box = null; if (!b.roof && b.A < 280 && b.A > 32 && fl < 5) for (let i = 0; i < m; i++) { const { nx, nz, l } = W[i]; if (l < 2.5) continue; const ux = -nz, uz = nx; let a = 1e9, c = -1e9, d = 1e9, e = -1e9; for (const s of b.ring) { const u = s[0] * ux + s[1] * uz, v = -s[0] * uz + s[1] * ux; a = Math.min(a, u); c = Math.max(c, u); d = Math.min(d, v); e = Math.max(e, v); } const ar = (c - a) * (e - d); if (!box || ar < box) box = ar; }
   const burned = b.cx * 0.986564 + b.cz * 0.163374 > -441 && b.cz < 4600, chance = burned ? 0.03 : y < 1916 ? 0.36 : y < 1951 ? (/SRES/.test(b.use) ? 0.30 : 0.08) : 0.08, // east of Van Ness everything went up after the fire of 1906, with flat roofs
     gable = box && b.A / box > 0.72 && b.peak > 1.2 && b.peak < 5 && r < chance && st !== S.SHED, rise = gable ? clamp(b.peak * 1.7, 1.6, 4.2) : 0; if (gable) pitched++; if (b.roof) { RB[k] = writeRoof(b.roof, Math.round((b.top - b.lo) * 25) / 25, b.box); if (b.roof.kinds.some(q => q.p)) pitched++; }
-  Y.set([Math.round(b.lo * 25), Math.round((b.lo - b.base) * 25), Math.round((b.top - rise * 0.5 - b.lo) * 25)], k * 3); const told = knownAt(b.cx, b.cz), kind = south ? south.kindFor(b, fl, SOLD.get(key(b)) ?? 0) : SORT?.[key(b)], sort = kind && [told?.type ?? LATE[b.id]?.type ?? kind[0], ...kind.slice(1)]; if (sort) { LO[k] = sort[1] | sort[2] << 4; known++; } M.set([m, SORT ? sort?.[0] ?? PLAIN[st] : st, fl, gable ? Math.round(rise * 10) + ((h >>> 28) < 5 ? 128 : 0) : 0], k * 4); // top bit: hipped
+  Y.set([Math.round(b.lo * 25), Math.round((b.lo - b.base) * 25), Math.round((b.top - rise * 0.5 - b.lo) * 25)], k * 3); const told = knownAt(b.cx, b.cz), kind = south ? south.kindFor(b, fl, SOLD.get(key(b))?.length ?? 0) : SORT?.[key(b)], sort = kind && [told?.type ?? LATE[b.id]?.type ?? kind[0], ...kind.slice(1)]; if (sort) { LO[k] = sort[1] | sort[2] << 4; known++; } M.set([m, SORT ? sort?.[0] ?? PLAIN[st] : st, fl, gable ? Math.round(rise * 10) + ((h >>> 28) < 5 ? 128 : 0) : 0], k * 4); // top bit: hipped
   const R = new Int32Array(m * 2); b.ring.forEach((p, i) => { R[i * 2] = Math.round((p[0] - b.X) * 25); R[i * 2 + 1] = Math.round((p[1] - b.Z) * 25); for (const c of [0, 1]) P[o * 2 + c] = R[i * 2 + c] - foretell(R, i, c); K[o] = W[i].kind | (W[i].near ? 8 : 0) | (b.axis === i && b.roof ? ROOF_AXIS : 0); if (W[i].kind === KIND.ABOVE) OV.push(W[i].from); kinds[W[i].kind]++; o++; });
 });
 // Garages, from the driveways that sheet-ground.mjs traced to a wall: two a house at most (wall, 0.1 m along it, 0.1 m wide), 255 where nobody looked. Run that bake first, then this one again.
@@ -169,6 +180,7 @@ if (!south && process.argv.includes('--keep-city-garages')) {
 // driveway wins. Else take the setback and a possible drive from the street.
 for (let i = 0; i < n; i++) {
   const b = out[i]; if (!south && b.cz < beyond.LINE) continue;
+  if (b.fit) b.fit.shops = south ? SOLD.get(key(b)) : cityShops?.get(i);
   const plan = fronts.plan(b, index.get(b), M[i * 4 + 1], SOLD.has(key(b)));
   LO[i] = (LO[i] & 240) | plan.depth;
   if (GA[i * 6 + 2] === 255 || !GA[i * 6 + 2]) { GA.fill(0, i * 6, i * 6 + 6); if (plan.garage) GA.set(plan.garage, i * 6); }
@@ -178,6 +190,7 @@ log('beyond the county line', fronts.tally);
 { const DIR = path.join(process.env.HOMES ?? path.join(OUT, 'homes')), at = new Uint32Array(n + 1), over = new Uint32Array(n + 1); fs.mkdirSync(DIR, { recursive: true }); for (let i = 0; i < n; i++) { at[i + 1] = at[i] + M[i * 4]; over[i + 1] = over[i]; for (let j = at[i]; j < at[i + 1]; j++) if ((K[j] & 7) === KIND.ABOVE) over[i + 1]++; } const above = Uint8Array.from(OV); let a = 0, bytes = 0, ta = 0, tp = 0, tv = 0;
   for (let k = 0; k < FILES.length; k++) { let b = a + 1; while (b < n && (k === FILES.length - 1 || at[b] < at[n] * (k + 1) / FILES.length || out[b].key === out[b - 1].key)) b++; const cut = (v, s) => v.subarray(a * s, b * s), items = [{ name: 'homes', n: b - a, from: a, x0: X0, z0: Z0, ...(SORT ? { typed: 1 } : {}), data: { o: { array: cut(O, 2), size: 2 }, y: { array: cut(Y, 3), size: 3 }, m: { array: cut(M, 4), size: 4 }, p: { array: P.subarray(at[a] * 2, at[b] * 2), size: 2 }, k: K.subarray(at[a], at[b]), above: above.subarray(over[a], over[b]), rise: GD.subarray(at[a], at[b]), year: cut(YR, 1), rc: { array: cut(RC, 4), size: 4 }, rd: cut(RD, 1), wc: cut(WC, 1), use: { array: cut(US, 2), size: 2 }, gar: { array: cut(GA, 6), size: 6 }, ...(SORT ? { lot: cut(LO, 1) } : {}), ...Object.fromEntries(sortRoofs(RB.slice(a, b)).map((c, i) => ['r' + i, c])) } }];
     let tb = ta, q = tp, v = tv; while (tb < TW.of.length && TW.of[tb] < b) { q += TW.m[tb]; v += TW.over[tb++]; } if (tb > ta) items.push({ name: 'towers', n: tb - ta, first: n + ta, data: { of: Uint16Array.from(TW.of.slice(ta, tb), i => i - a), o: { array: Uint16Array.from(TW.o.slice(ta * 2, tb * 2)), size: 2 }, top: Uint16Array.from(TW.top.slice(ta, tb)), on: Uint8Array.from(TW.on.slice(ta, tb)), corners: Uint8Array.from(TW.m.slice(ta, tb)), p: { array: Int16Array.from(TW.p.slice(tp * 2, q * 2)), size: 2 }, k: Uint8Array.from(TW.k.slice(tp, q)), above: Uint8Array.from(TW.above.slice(tv, v)), ...Object.fromEntries(sortRoofs(TW.roof.slice(ta, tb)).map((c, i) => ['r' + i, c])) } }); ta = tb; tp = q; tv = v; // towers are numbered after all houses
+    fitStreet(items[0], out, coarse, RB);
     const p = pack(items); fs.writeFileSync(path.join(DIR, `${FILES[k]}.bin`), p); bytes += p.length; a = b; } log(FILES.length, 'files of houses,', (bytes / 1e6).toFixed(2), 'MB'); }
 // Addresses are only read when somebody clicks a house. "0000 2801 LEAVENWORTH         ST0000" -> 2801 Leavenworth St
 const word = w => w.replace(/^0+(?=\d)/, '').toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()), street = a => { const m = /^(\S+)\s+(\S+)\s+(.+?)\s+([A-Z]{2})?\d{4}/.exec(a ?? ''); return m && +m[2] ? `${+m[2]} ${m[3].trim().split(/\s+/).map(word).join(' ')}${m[4] ? ' ' + word(m[4]) : ''}` : ''; }; { const names = [''], ix = new Map([['', 0]]), no = new Uint16Array(n), st = new Uint16Array(n); where.map(street).forEach((a, i) => { const m = /^(\d+) (.+)$/.exec(a); if (!m) return; no[i] = +m[1]; if (!ix.has(m[2])) { ix.set(m[2], names.length); names.push(m[2]); } st[i] = ix.get(m[2]); }); if (!south) fs.writeFileSync(path.join(process.env.HOMES ?? OUT, 'addresses.bin'), pack([{ name: 'addresses', names, data: { no, st } }], { report: true })); }
