@@ -80,7 +80,7 @@ export function sections(map, box, built, each) {
 
 // Distances on a half-metre grid. Two short passes soften just the join
 // between arms of a junction. A straight line keeps its exact position.
-function roundCorners(a, w, h) {
+export function roundCorners(a, w, h) {
   const mid = new Float32Array(a.length);
   for (let pass = 0; pass < 2; pass++) {
     for (let z = 0; z < h; z++) {
@@ -104,7 +104,7 @@ function roundCorners(a, w, h) {
 
 // Follow the zero contour with the block on the right. An edge of the
 // grid names a crossing uniquely, even where two curves nearly touch.
-function trace(values, { w, h, x0, z0 }, kind, add) {
+export function trace(values, { w, h, x0, z0 }, kind, add) {
   const edges = new Map(), incoming = new Set();
   const connect = (a, b, k) => {
     if (k == null) return;
