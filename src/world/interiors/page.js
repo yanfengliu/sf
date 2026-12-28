@@ -24,8 +24,16 @@ async function start(sf, { helpers = Math.max(1, Math.min(3, (navigator.hardware
 export function eyes(it, e) {
   const last = e.pFinal, G = last.uniforms.uGrade.value, WB = last.uniforms.uWB.value, K = e.exposure.uKey.value, colour = G.y, glare = K.z, draw = last.render.bind(last), now = Array(9).fill(0); let k = 0, was = null, calm = 9;
   last.render = (...a) => {
-    const room = it.open && it.sight(e.camera.position), c = room && it.camera(room, e.camera.position), t = it.still || !(e.dt > 1e-5) ? 1 : 1 - Math.exp(-e.dt / 0.28); K.z = glare; G.y = colour; const to = c ? c.key[0] : K.x; calm = t === 1 || was === null ? 9 : (c || k) && Math.abs(to - was) > 1 ? 0 : calm + e.dt; was = to;
-    it.eye = c ? { raw: K.x, key: c.key } : null; if (c) { const v = [...c.key, c.contrast, c.colour, ...c.wb], s = k < 0.01 ? 1 : t; for (let i = 0; i < 9; i++) now[i] += (v[i] - now[i]) * s; } k += ((c ? 1 : 0) - k) * t; if (k < 0.004) k = 0;
-    if (k) { const m = (x, y) => x + (y - x) * k; K.x = m(K.x, now[0]); K.y = m(K.y, now[1]); K.z = m(glare, now[2]); K.w = m(K.w, now[3]); G.y = m(colour, now[5]); e.picture(m(G.x, now[4])); if (WB.y > 0.05) WB.set(WB.x * m(1, now[6]), WB.y * m(1, now[7]), WB.z * m(1, now[8])); } if (calm < 2.2) { const s = Math.max(0, Math.min(1, (calm - 0.2) / 2)), f = s * s * (3 - 2 * s); K.y *= f; K.z *= f; } draw(...a);
+    const p = e.walker ?? e.camera.position;
+    const w = e.walker && it.walker;
+    const inside = w?.h?.rooms.get(w.room);
+    // A trailing camera still sees the sunlit street while the walker
+    // approaches a recessed door. Adapt to the hall at the threshold.
+    const outside = w && (!w.h || w.room < 0 && w.gates.some(({ h, g }) =>
+      w.h === h && w.outside(g, w.x, w.z) > .18 && Math.hypot(w.x - g.at[0], w.z - g.at[1]) < g.reach + .5));
+    const room = it.open && !outside && (inside?.slot >= 0 ? inside : it.sight(p));
+    const c = room && it.camera(room, p), t = it.still || !(e.dt > 1e-5) ? 1 : 1 - Math.exp(-e.dt / 0.28); K.z = glare; G.y = colour; const to = c ? c.key[0] : K.x; calm = t === 1 || was === null ? 9 : (c || k) && Math.abs(to - was) > 1 ? 0 : calm + e.dt; was = to;
+    it.eye = c ? { raw: K.x, key: c.key, wb: c.wb } : null; if (c) { const v = [...c.key, c.contrast, c.colour, ...c.wb], s = k < 0.01 ? 1 : t; for (let i = 0; i < 9; i++) now[i] += (v[i] - now[i]) * s; } k += ((c ? 1 : 0) - k) * t; if (k < 0.004) k = 0;
+    if (k) { const m = (x, y) => x + (y - x) * k; K.x = m(K.x, now[0]); if (e.walker && it.eye) it.eye.adapted = K.x; K.y = m(K.y, now[1]); K.z = m(glare, now[2]); K.w = m(K.w, now[3]); G.y = m(colour, now[5]); e.picture(m(G.x, now[4])); if (WB.y > 0.05) WB.set(WB.x * m(1, now[6]), WB.y * m(1, now[7]), WB.z * m(1, now[8])); } if (calm < 2.2) { const s = Math.max(0, Math.min(1, (calm - 0.2) / 2)), f = s * s * (3 - 2 * s); K.y *= f; K.z *= f; } draw(...a);
   };
 }
