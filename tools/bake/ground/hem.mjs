@@ -5,9 +5,11 @@
 //      halfway while they differ by little, else nearer to the side that agrees with the survey. The home sheet has streets of its own: there the neighbour goes all the way.
 // Runs at the end of tools/bake/sheet-ground.mjs. What it adds to a ground.bin it finds again and replaces, so it may run as often as one likes.
 import fs from 'node:fs'; import path from 'node:path'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'; import { fileURLToPath, pathToFileURL } from 'node:url';
+import { joinContours } from './join.mjs';
 import { OUT } from '../../build/geo.mjs'; import { again, pack } from '../pack.mjs'; import { committed, hands } from '../../lib/hand.mjs'; import { factsOf, groundOf, terrainOf } from './read.mjs';
 import { grow } from '../../../src/world/ground/grow.js'; import { Lay } from '../../../src/world/ground/lay.js'; import { MARGIN, PLACE, turnOf } from '../../../src/world/ground/facts.js'; import { UNIT, sizeOf } from '../../../src/world/ground/hem.js'; import { GRID, HOME, boxOf } from '../../../src/world/sheets.js';
-const DIR = path.join(OUT, 'sheets'), file = n => path.join(DIR, n, 'ground.bin'), there = n => n === HOME || fs.existsSync(file(n)), OFF = [0, -0.25, 0.25, -0.5, 0.5], K = OFF.length, IN = 0.02, STEP = 0.15, FIELDS = [['cq', 2], ['ca', 2], ['cr', 2], ['ch', 1], ['ck', 1]], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// Keep the profiles, crossings and writes in the same set of sheets.
+const DIR = process.env.SF_SHEETS || path.join(OUT, 'sheets'), file = n => path.join(DIR, n, 'ground.bin'), there = n => n === HOME || fs.existsSync(file(n)), OFF = [0, -0.25, 0.25, -0.5, 0.5], K = OFF.length, IN = 0.02, STEP = 0.15, FIELDS = [['cq', 2], ['ca', 2], ['cr', 2], ['ch', 1], ['ck', 1]], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const nameOf = (c, r) => c < 0 || c >= GRID.cols || r < 1 || r > GRID.rows ? null : String.fromCharCode(65 + c) + r, beside = (n, i, k) => nameOf(n.charCodeAt(0) - 65 + i, +n.slice(1) + k);
 const { ROAD, WALK, LOT, ISLE, GREEN, APRON } = PLACE, SURFACE = { [ROAD]: 0, [WALK]: 1, [ISLE]: 1, [GREEN]: 1, [APRON]: 1, [LOT]: 2 }, of = k => SURFACE[k] ?? -1; // ground laid by hand has heights of its own, and a wall's top is no ground
 
@@ -48,6 +50,7 @@ export async function hem(names = null, { log = console.log } = {}) {
     if (n === HOME) continue; const { D, own } = F.get(n), b = boxOf(n), inBox = (x, z, m) => x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m, mine = [], add = []; for (let i = 0; i < own; i++) mine.push(crossing(D, i));
     for (const m of around([n])) { const o = m === n || m === HOME ? null : F.get(m); if (!o) continue; for (let i = 0; i < o.own; i++) { const c = crossing(o.D, i); if (inBox(c.x, c.z, MARGIN) || !c.ends.some(e => inBox(...e, 2.6)) || mine.some(q => Math.hypot(q.x - c.x, q.z - c.z) < 1.5)) continue; mine.push(c); add.push([o.D, i]); } }
     const E = {}; for (const [k, s] of FIELDS) { const a = D[k].subarray(0, own * s), r = new a.constructor(a.length + add.length * s); r.set(a); add.forEach(([o, i], j) => { for (let e = 0; e < s; e++) r[a.length + j * s + e] = o[k][i * s + e]; }); E[k] = r; } cross.set(n, E); if (write.includes(n)) handed += add.length; }
+  for (const [n, pins] of joinContours(F, beside)) cross.get(n).pins = Float32Array.from(pins);
   // ---- both sides of every border
   const crew = (make, take) => Promise.all(Array.from({ length: +(process.env.CREW ?? 6) }, () => new Promise((ok, no) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { hem: 1 }, resourceLimits: { maxOldGenerationSizeMb: 3000 } }), next = () => { const j = make(); if (!j) { w.terminate(); ok(); return; } w.postMessage(j); }; w.on('message', m => { if (m.n) take(m); else if (!m.ready) return; next(); }); w.on('error', no); })));
   const jobs = need.slice(), prof = {}; await crew(() => { const n = jobs.shift(); return n && { job: 'profile', n, cross: cross.get(n) }; }, m => { prof[m.n] = m.p; });
@@ -71,6 +74,8 @@ if (!isMainThread && workerData?.hem) {
   parentPort.on('message', async ({ job, n, cross, hm, own }) => {
     if (job === 'profile') { let D = null; if (n !== HOME) { D = { ...await factsOf(n), ...cross }; delete D.hm; } parentPort.postMessage({ n, p: await profile(n, D) }); return; }
     const items = await again(fs.readFileSync(file(n))), it = items[0]; it.own = own; for (const [k] of FIELDS) it.data[k].array = cross[k]; if (hm.some(v => v)) it.data.hm = { array: hm }; else delete it.data.hm;
+    if (cross.pins.length) it.data.pins = { array: cross.pins, size: 4, step: 0.001 };
+    else delete it.data.pins;
     const to = file(n); fs.writeFileSync(to + '.new', pack(items)); fs.renameSync(to + '.new', to); parentPort.postMessage({ n }); });
   parentPort.postMessage({ ready: 1 });
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const names = process.argv.slice(2).filter(a => !a.startsWith('--')), rows = await hem(names.length ? names : null); for (const r of rows.slice(0, 24)) console.log('  ', r[0], `${r[1]},${r[2]}`, r[3].toFixed(2), 'm; over 5 cm for', r[4], 'm'); }

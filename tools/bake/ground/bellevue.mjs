@@ -13,11 +13,11 @@ const west = -208.5, east = -0.4, north = -6.2, south = 4.15;
 const ends = [west, east], signs = [-1, 1];
 const width = b => b < 0 ? 1.5 : 2;
 
-// Until the next blocks have curbs, ease down to their existing road edges.
-// Leave the whole width through the stop lettering and the first side yards.
+// Join the local alignment of the next blocks beyond the stop letters.
+// There the street axes are about half a metre north and west of ours.
 function approach(start, end, offset, at) {
   return [[21, 0], [26, 0.1], [39, 0.9], [44, 1]].map(([d, f]) =>
-    at(d, start + (end - start) * f + offset * (1 - 0.25 * f)));
+    at(d, start + (end - start) * f + (offset ? offset + (1.75 - offset) * f : 0)));
 }
 
 // Draw both sides of each sidewalk from the same tangent points. The inside
@@ -33,7 +33,7 @@ function corner(u, a, b, back) {
     p.push(onBellevue(x - a * (r - across) * Math.cos(t), y - b * (r - along) * Math.sin(t)));
   }
   if (u === east && b < 0) p.unshift(onBellevue(u + a * (side + across), -13));
-  else p.unshift(...approach(side, a < 0 ? 3.65 : 2.5, across, (d, w) => onBellevue(u + a * w, b * d)).reverse());
+  else p.unshift(...approach(side, 4.95 - a * 0.45, across, (d, w) => onBellevue(u + a * w, b * d)).reverse());
   return p;
 }
 
@@ -71,7 +71,7 @@ export function schoolBlock(lines, { v, W, x0, z0 }) {
         const other = corner(east, -1, b, back);
         if (b < 0) join(other, back, -1);
         p.push(...other.reverse());
-      } else p.push(...approach(b < 0 ? -north : south, b < 0 ? 3.9 : 2.2, back ? width(b) : 0,
+      } else p.push(...approach(b < 0 ? -north : south, 4.95 - b * 0.6, back ? width(b) : 0,
         (d, w) => onBellevue(u + a * d, b * w)));
       return a === b ? p : p.reverse();
     };
@@ -80,7 +80,7 @@ export function schoolBlock(lines, { v, W, x0, z0 }) {
     // across each side street close the road polygon but have no curb.
     if (b < 0) road.unshift(...kerb); else road.push(...kerb);
     walks.push([...kerb, ...back.slice().reverse()]);
-    lines.push({ k: LINE.CURB, p: kerb }, { k: LINE.LOT, p: back });
+    lines.push({ k: LINE.CURB, p: kerb, school: true }, { k: LINE.LOT, p: back, school: true });
   }
   paint(road, PLACE.ROAD);
   for (const ring of walks) paint(ring, PLACE.WALK);
