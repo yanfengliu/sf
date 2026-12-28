@@ -88,7 +88,7 @@ onmessage = async ({ data: { id, name, job, args } }) => {
     } else if (job !== 'picture') {
       // Keep only the compressed file for the later yard job. The street
       // meshes and walking grids go straight to the page as before.
-      const streets = job === 'streets' && name === 'streets.bin' ? await download(name) : null;
+      const streets = job === 'streets' && name === 'streets.bin' ? args?.streets ?? await download(name) : null;
       const out = await JOBS[job](streets ? await unpack(streets) : await fetched(name), name, args), send = buffers(out);
       if (streets) send.add(streets);
       postMessage({ id, out, streets }, [...send]);

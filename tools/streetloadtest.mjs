@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { load } from '../src/world/load.js';
 
-const idle = new Set(), jobs = [], workers = [], original = { Worker: globalThis.Worker, setTimeout, clearTimeout };
+const idle = new Set(), jobs = [], workers = [], original = { Worker: globalThis.Worker, fetch, setTimeout, clearTimeout };
 class Helper {
   constructor() { workers.push(this); }
   postMessage(message, transfer = []) {
@@ -23,7 +23,19 @@ try {
   globalThis.Worker = Helper;
   globalThis.setTimeout = f => { idle.add(f); return f; };
   globalThis.clearTimeout = f => idle.delete(f);
-  const bytes = Uint8Array.of(8, 13, 21).buffer, first = street();
+  const downloaded = Uint8Array.of(8, 13, 21).buffer;
+  let url;
+  globalThis.fetch = async name => {
+    url = name;
+    return { ok: true, headers: new Headers(), arrayBuffer: async () => downloaded };
+  };
+  const first = street();
+  assert.equal(url, '/world/streets.bin');
+  assert.equal(workers.length, 1);
+  await new Promise(setImmediate);
+  assert.equal(downloaded.byteLength, 0);
+  const bytes = jobs[0].data.args.streets;
+  assert.deepEqual([...new Uint8Array(bytes)], [8, 13, 21]);
   workers[0].answer(45, bytes);
   assert.equal(await first, 45);
   const other = load('lines.bin'), lots = yard();
@@ -38,12 +50,26 @@ try {
   jobs.at(-1).worker.answer(null);
   await again;
 
-  // Visiting another neighbourhood first must let the unused file go.
+  // A failed early download goes through the helper's ordinary fetch.
+  globalThis.fetch = async () => { throw new Error('connection interrupted'); };
   const next = street();
+  await new Promise(setImmediate);
+  assert.equal(jobs.at(-1).data.args?.streets, undefined);
   jobs.at(-1).worker.answer(46, Uint8Array.of(55).buffer);
   await next;
+  // Visiting another neighbourhood first must let the unused file go.
   rest();
   assert(workers.every(w => w.retired));
+
+  // A late download may not reach a failed helper or start a second job.
+  let finish;
+  globalThis.fetch = () => new Promise(ok => { finish = ok; });
+  const lost = assert.rejects(street(), /startup failure/), n = jobs.length;
+  workers.at(-1).onerror({ message: 'startup failure' });
+  await lost;
+  finish(new Response(Uint8Array.of(76)));
+  await new Promise(setImmediate);
+  assert.equal(jobs.length, n);
   const later = yard();
   assert.equal(jobs.at(-1).data.args?.streets, undefined);
   jobs.at(-1).worker.answer('after');
@@ -77,4 +103,4 @@ try {
   rest();
   Object.assign(globalThis, original);
 }
-console.log('Street transfer, second visit, idle release and helper replacement passed.');
+console.log('Early street download, transfer, fallback, idle release and helper replacement passed.');
