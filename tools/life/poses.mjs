@@ -39,7 +39,7 @@ if (!isMainThread) {
     crowd.M.join(new Clips(extra)); crowd.acts = new Acts(crowd, sizes(extra));
     const F = Object.assign(Object.create(Distant.prototype), {
       engine, people, crowd, basic, sits: true, asked: new Map(), cursor: Infinity, // only the movements we ask for
-      atlas: new Uint16Array(ROW * PER * n * 2), tAtlas: { addUpdateRange() {} }, ready: new Uint8Array(n * K), gait: new Float32Array(n * 2).fill(1.3),
+      atlas: new Uint16Array(ROW * PER * n * 2), tAtlas: { source: { dataReady: false }, addUpdateRange() {} }, ready: new Uint8Array(n * K), gait: new Float32Array(n * 2).fill(1.3),
       thing: new Uint8Array(2 * SECOND), mode: new Uint8Array(2 * SECOND), club: new Uint8Array(2 * SECOND), goods: new Array(2 * SECOND)
     });
     for (const body of bodies) for (let m = 0; m < K; m++) F.ask(body, m, 0, 0);
@@ -58,13 +58,15 @@ if (!isMainThread) {
   };
   try {
     assisted.sample(2);
-    assert.ok(assisted.busy && assisted.helper);
+    assert.ok(assisted.busy && assisted.helper && !assisted.tAtlas.source.dataReady);
     while (assisted.busy) {
       const [data] = await once(assisted.helper, 'message');
       assert.equal(data.error, undefined);
       assisted.sample(2);
+      assert.ok(assisted.tAtlas.source.dataReady && assisted.tAtlas.needsUpdate);
     }
     assert.ok(!assisted.local);
+    assert.ok(page.tAtlas.source.dataReady && page.tAtlas.needsUpdate);
     assert.equal(assisted.ready.reduce((sum, v) => sum + v, 0), bodies.length * K);
     for (const k of ['ready', 'gait', 'thing', 'mode', 'club', 'goods']) assert.deepEqual(assisted[k], page[k], k);
     for (const i of bodies) assert.deepEqual(assisted.people[i].fists, page.people[i].fists, items[i].id);
