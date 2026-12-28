@@ -3,9 +3,10 @@
 import { GROUND as M } from '../heights.js';
 import { Lines, Plan, chart } from './plan.js';
 import { Lay } from './lay.js';
-import { LINE, isCurb, MARGIN, PLACE, STEP, FLAG, TRACK, WAY, lines, turnOf } from './facts.js'; import { hemOf } from './hem.js';
+import { LINE, isCurb, streetBox, MARGIN, PLACE, STEP, FLAG, TRACK, WAY, lines, turnOf } from './facts.js'; import { hemOf, pinsOf } from './hem.js';
 import { flat } from './flat.js';
 import { lots } from './lots.js';
+import { landings } from './sills.js';
 import { stairs } from './stairs.js';
 import { Made, axisOf, build, clipped, pattern, without } from './made.js';
 
@@ -34,6 +35,10 @@ const GRID = 9.403, turned = (dx, dz) => { let a = (Math.atan2(dx, dz) * 180 / M
 export function grow(D, box, hand = null, yard = null) {
   if (hand) D = without(D, hand);
   const t0 = performance.now(), say = {}, big = [box[0] - MARGIN, box[1] - MARGIN, box[2] + MARGIN, box[3] + MARGIN], hW = Math.round((big[2] - big[0]) / STEP), hH = Math.round((big[3] - big[1]) / STEP), h = D.h;
+  // Keep the full raster stride and the original seam table. Only the
+  // part inside the city contributes triangles, paint and survey samples.
+  const full = box;
+  box = streetBox(full);
   const H0 = (x, z) => { const fx = clamp((x - big[0]) / STEP - 0.5, 0, hW - 1.001), fz = clamp((z - big[1]) / STEP - 0.5, 0, hH - 1.001), i = fx | 0, k = fz | 0, u = fx - i, v = fz - k, o = k * hW + i; return (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + hW] * (1 - u) + h[o + hW + 1] * u) * v; };
   // Where a street has two levels, the ground on either side of the wall keeps its own height up to the wall. stands: the walls, SL: their segments, sa: heights of the foot and of the ground above at both ends of a segment, how far each side reaches before another wall comes, heights of the wall's own top
   const stands = [], SL = new Lines(big, 4), sa = [], CW = Math.ceil((big[2] - big[0]) / 4) + 1, close = new Uint8Array(CW * (Math.ceil((big[3] - big[1]) / 4) + 1));
@@ -51,7 +56,7 @@ export function grow(D, box, hand = null, yard = null) {
   const beside = (w, x, z) => { const { p, L } = w, n = p.length - 1; let bd = 1e18, lat = 99, al = 0; for (let i = 0; i < n; i++) { const dx = p[i + 1][0] - p[i][0], dz = p[i + 1][1] - p[i][1], l = L[i + 1] - L[i] || 1e-6, r = ((x - p[i][0]) * dx + (z - p[i][1]) * dz) / (l * l), t = r < 0 && i ? 0 : r > 1 && i < n - 1 ? 1 : r, ex = x - p[i][0] - dx * t, ez = z - p[i][1] - dz * t, c = clamp(t, 0, 1), d = (x - p[i][0] - dx * c) ** 2 + (z - p[i][1] - dz * c) ** 2; if (d < bd) { bd = d; lat = Math.sign(dx * ez - dz * ex) * Math.hypot(ex, ez); al = L[i] + t * l; } } return [lat, al + w.off]; };
 
   // ---- curbs and what lowers or paints them
-  const curbs = [], edges = [], C0 = new Lines(big), cref = [], LL = new Lines(big), drawn = []; { let o = 0, wo = 0; lines(D.lp, D.ln, (p, i) => { const k = D.lk[i], up = Array.from(D.lh.subarray(o, o + p.length), v => v / 20); o += p.length; if (k === LINE.WALL) { stands.push({ p, y: D.wy.subarray(wo * 3, (wo + p.length) * 3), made: D.lh.subarray(o - p.length, o) }); wo += p.length; } else if (isCurb(k)) drawn.push([k, p, i]); else { edges.push({ k, p, up }); if (k === LINE.LOT) for (let j = 1; j < p.length; j++) LL.add(...p[j - 1], ...p[j]); } }); }
+  const curbs = [], edges = [], C0 = new Lines(big), cref = [], LL = new Lines(big), drawn = [], pin = pinsOf(D.pins); { let o = 0, wo = 0; lines(D.lp, D.ln, (p, i) => { const k = D.lk[i], up = Array.from(D.lh.subarray(o, o + p.length), v => v / 20); o += p.length; pin?.(i, p, up); if (k === LINE.WALL) { stands.push({ p, y: D.wy.subarray(wo * 3, (wo + p.length) * 3), made: D.lh.subarray(o - p.length, o) }); wo += p.length; } else if (isCurb(k)) drawn.push([k, p, i]); else { edges.push({ k, p, up }); if (k === LINE.LOT) for (let j = 1; j < p.length; j++) LL.add(...p[j - 1], ...p[j]); } }); }
   for (const w of stands) for (let j = 1; j < w.p.length; j++) { const [a, b] = [w.p[j - 1], w.p[j]], y = w.y; sa[SL.add(...a, ...b)] = [y[j * 3 - 3], y[j * 3], y[j * 3 - 2], y[j * 3 + 1], LEVEL, LEVEL, y[j * 3 - 1], y[j * 3 + 2], w.made[j - 1]]; for (let k = Math.floor((Math.min(a[1], b[1]) - 5 - big[1]) / 4); k <= Math.floor((Math.max(a[1], b[1]) + 5 - big[1]) / 4); k++) for (let i = Math.floor((Math.min(a[0], b[0]) - 5 - big[0]) / 4); i <= Math.floor((Math.max(a[0], b[0]) + 5 - big[0]) / 4); i++) if (i >= 0 && i < CW && k >= 0 && k * CW + i < close.length) close[k * CW + i] = 1; }
   sa.forEach((a, q) => { const s = SL.s, o = q * 4, dx = s[o + 2] - s[o], dz = s[o + 3] - s[o + 1], l = Math.hypot(dx, dz) || 1, mx = (s[o] + s[o + 2]) / 2, mz = (s[o + 1] + s[o + 3]) / 2; for (const e of [-1, 1]) { const r = SL.ray(mx - dz / l * e * 0.1, mz + dx / l * e * 0.1, -dz / l * e, dx / l * e, 2 * LEVEL, i => Math.abs(i - q) > 2); if (r) a[e < 0 ? 4 : 5] = Math.max(0.4, r * 0.45); } });
   // A curb that runs across a wall is two curbs: each ends at the wall, on its own side of it and at its own height.
@@ -125,13 +130,48 @@ export function grow(D, box, hand = null, yard = null) {
   // Where one of them meets a wall it ends at the wall's face, not in the middle of it.
   const shy = l => { while (l.length > 1) { const [a, b] = l; if (SL.near(a[0], a[1], THICK - 0.005) < 0) return l; const at = t => [0, 1, 2].map(k => a[k] + (b[k] - a[k]) * t), len = Math.hypot(b[0] - a[0], b[1] - a[1]); let lo = 0, hi = -1; for (let s = 0.2; hi < 0 && s < len + 0.2; s += 0.2) { const t = Math.min(1, s / len), q = at(t); if (SL.near(q[0], q[1], THICK) < 0) hi = t; else lo = t; } if (hi < 0) { l.shift(); continue; } /* a straight line may begin and end at a wall */ for (let i = 0; i < 10; i++) { const t = (lo + hi) / 2, q = at(t); if (SL.near(q[0], q[1], THICK) >= 0) lo = t; else hi = t; } l[0] = at(hi); return l; } return l; };
   if (stands.length) for (const e of edges) { const l = shy(shy(e.p.map((q, i) => [q[0], q[1], e.up[i]])).reverse()).reverse(); e.up = l.map(q => q[2]); e.p = l.length > 1 ? l : []; }
-  edges.forEach((e, id) => { let last = -1; for (let i = 0; i < e.p.length; i++) { const m = i ? Math.max(1, Math.ceil(Math.hypot(e.p[i][0] - e.p[i - 1][0], e.p[i][1] - e.p[i - 1][1]) / 6)) : 1; for (let k = i ? 1 : m; k <= m; k++) { const t = k / m, o = e.p[Math.max(0, i - 1)], b = e.p[i], x = o[0] + (b[0] - o[0]) * t, z = o[1] + (b[1] - o[1]) * t, u = i ? e.up[i - 1] + (e.up[i] - e.up[i - 1]) * t : e.up[0], q = plan.point(x, z); if (e.k === LINE.LOT) upOf[q] = upOf[q] ? Math.max(upOf[q], u) : u; if (last >= 0) plan.line(last, q, e.k === LINE.LOT ? -1 : e.k === LINE.MOUTH ? WALK : ROAD, e.k === LINE.MOUTH ? ROAD : LOT, EDGE + id); last = q; } } });
+  const thresholds = landings(D.sill);
+  function spans(a, b, n, refine, put) {
+    const dx = (b[0] - a[0]) / n, dz = (b[1] - a[1]) / n;
+    for (let i = 1; i <= n; i++) {
+      if (refine) {
+        const x = a[0] + dx * (i - 1), z = a[1] + dz * (i - 1);
+        const m = refine.divisions(x, z, a[0] + dx * i, a[1] + dz * i);
+        for (let k = 1; k < m; k++) put((i - 1 + k / m) / n);
+      }
+      put(i / n);
+    }
+  }
+  edges.forEach((e, id) => {
+    let last = -1;
+    const lot = e.k === LINE.LOT, mouth = e.k === LINE.MOUTH;
+    for (let i = 0; i < e.p.length; i++) {
+      const a = e.p[Math.max(0, i - 1)], b = e.p[i];
+      const m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6));
+      spans(a, b, m, lot && thresholds, t => {
+        const q = plan.point(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+        if (lot) {
+          const u = i ? e.up[i - 1] + (e.up[i] - e.up[i - 1]) * t : e.up[0];
+          upOf[q] = upOf[q] ? Math.max(upOf[q], u) : u;
+        }
+        if (last >= 0) plan.line(last, q, lot ? -1 : mouth ? WALK : ROAD, mouth ? ROAD : LOT, EDGE + id);
+        last = q;
+      });
+    }
+  });
   // Where a busway lies beside lanes for cars its slabs end in a straight line.
   for (const w of ways) if (w.slim) for (const side of [-1, 1]) { const len = w.L.at(-1), n = Math.max(1, Math.ceil(len / 3)); let last = -1, j = 0; for (let i = 0; i <= n; i++) { const at = len * i / n; while (j < w.p.length - 2 && w.L[j + 1] < at) j++; const [ax, az] = w.p[j], [bx, bz] = w.p[j + 1], l = w.L[j + 1] - w.L[j] || 1, t = (at - w.L[j]) / l, x = ax + (bx - ax) * t - (bz - az) / l * w.slim * side, z = az + (bz - az) * t + (bx - ax) / l * w.slim * side, C = Math.round(big[2] - big[0]); if (x <= big[0] || x >= big[2] || z <= big[1] || z >= big[3] || D.what[Math.floor(z - big[1]) * C + Math.floor(x - big[0])] !== ROAD || C0.near(x, z, 0.35) >= 0) { last = -1; continue; } const q = plan.point(x, z); if (last >= 0) plan.line(last, q, -1, -1); last = q; } }
   // Retaining walls: a strip as wide as the wall, a class of its own.
   stands.forEach(({ p }, id) => { const n = p.length, L = [], R = []; for (let i = 0; i < n; i++) { const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * THICK, nz = (b[0] - a[0]) / l * THICK; L.push(plan.point(p[i][0] - nx, p[i][1] - nz, 0.02)); R.push(plan.point(p[i][0] + nx, p[i][1] + nz, 0.02)); } for (let i = 1; i < n; i++) { plan.line(L[i - 1], L[i], -1, TOP, STAND + id); plan.line(R[i - 1], R[i], TOP, -1, STAND + id); } if (Math.hypot(p[0][0] - p[n - 1][0], p[0][1] - p[n - 1][1]) > 0.1) { plan.line(L[0], R[0], TOP, -1, STAND + id); plan.line(L[n - 1], R[n - 1], -1, TOP, STAND + id); } });
   if (made) made.areas.forEach((a, id) => { for (const ring of [a.ring, ...(a.holes ?? [])]) { const R = ring.filter((p, i) => { const q = ring[(i + 1) % ring.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.04; }), n = R.length; if (n < 3) continue; const first = plan.point(...R[0]); let last = first; for (let i = 0; i < n; i++) { const p = R[i], q = R[(i + 1) % n], m = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 4)); for (let k = 1; k <= m; k++) { const e = i === n - 1 && k === m ? first : plan.point(p[0] + (q[0] - p[0]) * k / m, p[1] + (q[1] - p[1]) * k / m); plan.line(last, e, -1, -1, 3e6 + id); last = e; } } } });
-  for (const [a, b] of [[[box[0], box[1]], [box[2], box[1]]], [[box[2], box[1]], [box[2], box[3]]], [[box[2], box[3]], [box[0], box[3]]], [[box[0], box[3]], [box[0], box[1]]]]) { const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); let last = -1; for (let i = 0; i <= n; i++) { const q = plan.point(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, 0.001); if (last >= 0) plan.line(last, q, -1, -1, -2); last = q; } }
+  for (const [a, b] of [[[box[0], box[1]], [box[2], box[1]]], [[box[2], box[1]], [box[2], box[3]]], [[box[2], box[3]], [box[0], box[3]]], [[box[0], box[3]], [box[0], box[1]]]]) { const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2);
+    let last = plan.point(a[0], a[1], 0.001);
+    spans(a, b, n, thresholds, t => {
+      const q = plan.point(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0.001);
+      plan.line(last, q, -1, -1, -2);
+      last = q;
+    });
+  }
   for (const [x, z] of [[big[0], big[1]], [big[2], big[1]], [big[2], big[3]], [big[0], big[3]]]) plan.point(x, z, 0.001);
   plan.settle((q, tag, a, b, t) => { if (tag >= 0 && tag < EDGE && cvOf[q] === undefined) { const A = cv[cvOf[a]], B = cv[cvOf[b]]; if (!A || !B) return; const o = {}; for (const k of ['x', 'z', 'nx', 'nz', 'g', 'full', 't', 'slope']) o[k] = A[k] + (B[k] - A[k]) * t; const s1 = B.s < A.s ? B.s + A.c.len : B.s; o.s = A.s + (s1 - A.s) * t; o.c = A.c; cvOf[q] = cv.length; cv.push(o); } else if (tag >= EDGE && tag < PAD && upOf[q] === undefined && (upOf[a] || upOf[b])) upOf[q] = (upOf[a] ?? 0) + ((upOf[b] ?? 0) - (upOf[a] ?? 0)) * t; });
   say.lines = Math.round(performance.now() - t0);
@@ -141,6 +181,7 @@ export function grow(D, box, hand = null, yard = null) {
   { const c = 2, W = Math.ceil((big[2] - big[0]) / c) + 1, N = Math.ceil((big[3] - big[1]) / c) + 1, head = new Int32Array(W * N).fill(-1), next = [], note = q => { const k = Math.floor((plan.z[q] - big[1]) / c) * W + Math.floor((plan.x[q] - big[0]) / c); next[q] = head[k]; head[k] = q; }; for (let q = 0; q < fixed; q++) note(q);
     const free = (x, z, r) => { const i0 = Math.max(0, Math.floor((x - r - big[0]) / c)), i1 = Math.min(W - 1, Math.floor((x + r - big[0]) / c)), k0 = Math.max(0, Math.floor((z - r - big[1]) / c)), k1 = Math.min(N - 1, Math.floor((z + r - big[1]) / c)); for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) for (let q = head[k * W + i]; q >= 0; q = next[q]) if ((plan.x[q] - x) ** 2 + (plan.z[q] - z) ** 2 < r * r) return false; return true; };
     const add = (x, z, k, line, gap) => { if (!inside(x, z, 0.4) || first.at(x, z) !== k || all.near(x, z, line) >= 0 || !free(x, z, gap)) return; note(plan.point(x, z, 0)); };
+    thresholds?.corners(first, add);
     for (const v of cv) add(v.x - v.nx * 2.4, v.z - v.nz * 2.4, ROAD, 2.1, 1.7);
     for (const w of ways) { const L = w.L.at(-1), n = Math.max(1, Math.round(L / 5)); let j = 0; for (let i = 0; i <= n; i++) { const s = L * i / n; while (j < w.p.length - 2 && w.L[j + 1] < s) j++; const t = (s - w.L[j]) / (w.L[j + 1] - w.L[j] || 1); add(w.p[j][0] + (w.p[j + 1][0] - w.p[j][0]) * t, w.p[j][1] + (w.p[j + 1][1] - w.p[j][1]) * t, ROAD, 0.9, 2.2); } }
     const G = GRID * Math.PI / 180, cs = Math.cos(G), sn = Math.sin(G), R = Math.hypot(box[2] - box[0], box[3] - box[1]) / 2 + 8, mx = (box[0] + box[2]) / 2, mz = (box[1] + box[3]) / 2, um = mx * cs - mz * sn, vm = mx * sn + mz * cs, field = (step, k, line, gap) => { for (let v = Math.floor((vm - R) / step), v1 = (vm + R) / step; v < v1; v++) for (let u = Math.floor((um - R) / step), u1 = (um + R) / step; u < u1; u++) { const a = (u + (v & 1) / 2) * step, b = v * step; add(a * cs + b * sn, b * cs - a * sn, k, line, gap); } };
@@ -163,13 +204,37 @@ export function grow(D, box, hand = null, yard = null) {
     ry[q] = c.g + (G - c.g) * ease(0.8, 2.4, c.d); wy[q] = u & (1 << ISLE | 1 << GREEN) ? c.y + Math.min(0.05, c.d * 0.03) : c.y + (G - c.y) * ease(5, 9, c.d); if (upOf[q] !== undefined) ly[q] = wy[q] + upOf[q]; if (u & (1 << WALK | 1 << APRON) && u & 1 << ROAD) ry[q] = wy[q]; }
 
   // ---- what sews this sheet to its neighbours. Surfaces that were flush stay flush.
-  const hem = hemOf(D.hm, box), RAISED = 1 << WALK | 1 << ISLE | 1 << GREEN | 1 << APRON, over = (x, z) => { const q = SL.near(x, z, 1.5), s = SL.s, o = q * 4, dx = q < 0 ? 0 : s[o + 2] - s[o], dz = q < 0 ? 0 : s[o + 3] - s[o + 1], l = Math.hypot(dx, dz) || 1, k = what(x - dz / l * 0.7, z + dx / l * 0.7), d = hem(x, z); return d ? d[k === ROAD ? 0 : k === LOT ? 2 : 1] : 0; }, topAt = q => topOf(px[q], pz[q]) + (hem ? over(px[q], pz[q]) : 0);
+  const hem = hemOf(D.hm, full), RAISED = 1 << WALK | 1 << ISLE | 1 << GREEN | 1 << APRON, over = (x, z) => { const q = SL.near(x, z, 1.5), s = SL.s, o = q * 4, dx = q < 0 ? 0 : s[o + 2] - s[o], dz = q < 0 ? 0 : s[o + 3] - s[o + 1], l = Math.hypot(dx, dz) || 1, k = what(x - dz / l * 0.7, z + dx / l * 0.7), d = hem(x, z); return d ? d[k === ROAD ? 0 : k === LOT ? 2 : 1] : 0; }, topAt = q => {
+    let y = topOf(px[q], pz[q]) + (hem ? over(px[q], pz[q]) : 0);
+    // A bank can rise above the wall top between surveyed corners, or
+    // when fitting a driveway. Keep both the cap and its face attached.
+    const u = used[q];
+    if (u & 1 << LOT) y = Math.max(y, ly[q]);
+    if (u & RAISED) y = Math.max(y, wy[q]);
+    if (u & 1 << ROAD) y = Math.max(y, cvOf[q] === undefined ? ry[q] : wy[q]);
+    return y;
+  };
   if (hem) { for (let q = 0; q < np; q++) { const d = hem(px[q], pz[q]); if (!d) continue; const u = used[q]; let [r, w, l] = d; if (u & RAISED && u & 1 << ROAD && Math.abs(ry[q] - wy[q]) < 0.005) r = w; if (u & 1 << LOT) { if (u & RAISED && Math.abs(ly[q] - wy[q]) < 0.012) l = w; else if (u & 1 << ROAD && Math.abs(ly[q] - ry[q]) < 0.012) l = r; } ry[q] += r; wy[q] += w; ly[q] += l; } for (const v of cv) { const d = hem(v.x, v.z); if (d) { v.g += d[0]; v.t += d[1]; v.full += d[1]; } } }
 
+  thresholds?.fit(px, pz, used, ly, wy);
   // ---- corners as the material wants them
   const O = new Out(), acc = [0, 1, 2, 3, 4, 5].map(() => new Float32Array(np * 3)), yOf = [ry, wy, ly, wy, wy, wy], road = new Map(), other = [null, 0, 0, 0, 0, 0].map(q => q === 0 ? new Int32Array(np).fill(-1) : null);
   const inJ = (x, z) => { let k = 0; for (const j of J) { const dx = j.x - x, dz = j.z - z, r = j.r + 6; if (dx * dx + dz * dz < r * r) k = Math.max(k, 1 - ease(j.r, r, Math.hypot(dx, dz))); } return k; };
-  const inset = q => { const v = cv[cvOf[q]]; return v ? [v.nx * LIP, v.nz * LIP] : [0, 0]; };
+  // A bare road edge can share an endpoint with a curb, for example
+  // where a service lane meets the pavement. The lip tapers to nothing
+  // at the joint. Insetting just the lot there leaves an unfilled wedge.
+  for (let t = 0; t < m; t++) if (cls[t] === ROAD) {
+    for (let e = t * 3; e < t * 3 + 3; e++) {
+      const o = half[e];
+      if (o < 0 || cls[(o / 3) | 0] === ROAD) continue;
+      const s = edge[e], tag = s < 0 ? -1 : plan.tag[s];
+      if (tag >= 0 && tag < EDGE) continue;
+      const a = cvOf[tri[e]], b = cvOf[tri[e % 3 === 2 ? e - 2 : e + 1]];
+      if (a !== undefined) cv[a].end = true;
+      if (b !== undefined) cv[b].end = true;
+    }
+  }
+  const inset = q => { const v = cv[cvOf[q]]; return v && !v.end ? [v.nx * LIP, v.nz * LIP] : [0, 0]; };
   // Two shades of asphalt meet in one of two ways: at a seam straight across the street (a line of the plan, tag -3), or, where there is none, by fading into each other. So a corner between streets takes the mean of their shades. Concrete keeps its own.
   const owner = new Int32Array(m).fill(-1), seam = new Uint8Array(np), shades = [new Float32Array(np * 2), new Float32Array(np * 2)]; for (let i = 0; i < plan.a.length; i++) if (plan.tag[i] === -3) seam[plan.a[i]] = seam[plan.b[i]] = 1;
   for (let t = 0; t < m; t++) if (cls[t] === ROAD) { const a = tri[t * 3], b = tri[t * 3 + 1], c = tri[t * 3 + 2]; owner[t] = under((px[a] + px[b] + px[c]) / 3, (pz[a] + pz[b] + pz[c]) / 3); }
@@ -197,7 +262,7 @@ export function grow(D, box, hand = null, yard = null) {
   const lay = new Lay(O.P.slice(0, O.n * 3), O.I.slice(0, nb * 3), base.slice(0, nb), box); lay.N = new Int8Array(O.n); for (let i = 0; i < O.n; i++) lay.N[i] = O.N[i * 4 + 1]; /* how level it is, as the streets' shader sees it */ say.base = Math.round(performance.now() - t0);
 
   // ---- upright things along the cuts: curbs, garden walls, the skirt that hides hairline gaps between sheets
-  const rows = new Map(), row = (v, sub) => { const key = v * 8 + sub, o = rows.get(key); if (o !== undefined) return o; const { x, z, nx, nz, g, t, s, c } = cv[v], ax = axis(x, z), st = t - g, l = Math.hypot(nx, nz) || 1, ux = nx / l, uz = nz / l, R = [[0, g - 0.05, -1, 0, 0], [0, t - Math.min(0.02, st * 0.5), -1, 0.25, 0.85], [0.018, t + 0.004, -0.45, 0.9, 0.95], [LIP + 0.003, t + 0.005, 0, 1, 1]]; const id = O.n; for (const [d, y, out, up, w] of R) O.v(x + nx * d, y, z + nz * d, ux * out, up, uz * out, ax, s, w, st, 0, M.CURB, sub, 0, 0); rows.set(key, id); return id; };
+  const rows = new Map(), row = (v, sub) => { const key = v * 8 + sub, o = rows.get(key); if (o !== undefined) return o; const { x, z, nx, nz, g, t, s, c } = cv[v], ax = axis(x, z), st = t - g, l = Math.hypot(nx, nz) || 1, ux = nx / l, uz = nz / l, R = [[0, g - 0.05, -1, 0, 0], [0, t - Math.min(0.02, st * 0.5), -1, 0.25, 0.85], [0.018, t + 0.004, -0.45, 0.9, 0.95], [LIP + 0.003, t + 0.005, 0, 1, 1]]; const id = O.n; for (const [d, y, out, up, w] of R) O.v(x + (cv[v].end ? 0 : nx * d), y, z + (cv[v].end ? 0 : nz * d), ux * out, up, uz * out, ax, s, w, st, 0, M.CURB, sub, 0, 0); rows.set(key, id); return id; };
   // An upright face where something laid by hand ends higher or lower than its neighbour. p: its paving, or null for plain concrete.
   const upright = (a, b, c, ya, yb, za, zb, p) => { const dx = px[b] - px[a], dz = pz[b] - pz[a], l = Math.hypot(dx, dz) || 1, side = Math.sign((px[c] - px[a]) * -dz + (pz[c] - pz[a]) * dx) || 1, turn = ya + yb < za + zb ? -1 : 1, nx = dz / l * side * turn, nz = -dx / l * side * turn, al = px[a] * dx / l + pz[a] * dz / l, V = (q, y, o, f) => { const hi = Math.max(y, o), hang = p?.hang, lo = hang ? Math.max(Math.min(y, o), hi - hang) : Math.min(y, o) /* a deck hangs free: what is under it, its builder draws */, [ex, ez] = inset(q), at = al + (q === b ? l : 0), Y = f ? hi : hang ? lo : lo - 0.1; return p ? O.v(px[q] + ex + nx * 0.002, Y, pz[q] + ez + nz * 0.002, nx, 0, nz, 0, at, Y, Math.max(0, Y - lo), hi - lo, M.PAVE, 0, p.id & 255, p.id >> 8) : O.v(px[q] + ex + nx * 0.002, Y, pz[q] + ez + nz * 0.002, nx, 0, nz, 0, at, f ? hi - lo : -0.1, hi - lo, 0, M.WALL, 0, 0, 0); }, A = V(a, ya, za, 0), B = V(b, yb, zb, 0), E = V(b, yb, zb, 1), F = V(a, ya, za, 1); O.face(A, B, E, nx, 0, nz); O.face(A, E, F, nx, 0, nz); walls++; };
   const edgeOf = t => t >= 0 && byHand(t) ? made.stacks[mine.of[t]].edge : null, levelAt = (t, q) => { if (cls[t] !== MADE) { const v = cv[cvOf[q]]; return v && cls[t] === ROAD ? v.t : yOf[cls[t]][q]; } const [dx, dz] = inset(q); return handY(t, q, px[q] + dx, pz[q] + dz); };

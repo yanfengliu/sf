@@ -22,3 +22,30 @@ function side(raw, n) {
   const read = (l, t) => { const c = clamp(t, 0, n - 1), i = Math.min(n - 2, c | 0), f = c - i; return l[i] * (1 - f) + l[i + 1] * f; };
   return { raw, fade: (t, s) => { const u = 1 - s / read(reach, t); return u <= 0 ? 0 : u * u * (3 - 2 * u); }, at: (k, t, s) => { if (s <= 0) return read(raw[k], t); const u = Math.min(1, s / 3), v = clamp((s - 3) / 9, 0, 1); return (read(raw[k], t) * (1 - u) + read(mid[k], t) * u) * (1 - v) + (v ? read(far[k], t) * v : 0); } };
 }
+
+// Both halves of a simplified contour must cross the sheet edge at
+// exactly the same place. Keep one point there even when the intersection
+// almost coincides with the end of a segment.
+export function pinsOf(data) {
+  if (!data?.length) return null;
+  const pins = new Map();
+  for (let i = 0; i < data.length; i += 4) {
+    const line = data[i];
+    if (!pins.has(line)) pins.set(line, []);
+    pins.get(line).push([data[i + 1], data[i + 2], data[i + 3]]);
+  }
+  for (const items of pins.values()) items.sort((a, b) => b[0] - a[0]);
+  return (i, p, heights) => {
+    const list = pins.get(i);
+    if (!list) return;
+    for (const [j, x, z] of list) {
+      const a = p[j - 1], b = p[j];
+      const d = Math.hypot(x - a[0], z - a[1]), e = Math.hypot(x - b[0], z - b[1]);
+      if (Math.min(d, e) < 0.12) p[d < e ? j - 1 : j] = [x, z];
+      else {
+        p.splice(j, 0, [x, z]);
+        heights.splice(j, 0, (e * heights[j - 1] + d * heights[j]) / (d + e));
+      }
+    }
+  };
+}

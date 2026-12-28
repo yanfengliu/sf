@@ -6,7 +6,12 @@ import sharp from 'sharp'; import { RAW, WORK, toLocal } from '../data/lib.mjs';
 import { ClassGrid, Segments, clamp, dist, inBox, inPoly, normals, project, resample, segDist, simplifyRing, smoothValues, toLinear } from './lib.mjs';
 import { pack, unpack } from './pack.mjs';
 import { schoolBlock, schoolCrossings } from './ground/bellevue.mjs';
-import { KIND, SECTIONS, centre, unfold } from '../../src/world/town/record.js';
+import { GONE } from './trees/stand.mjs';
+import { clearance } from './ground/setback.mjs';
+import { COUNTY, southernGround, southernDrives } from './ground/south.mjs';
+import { distant } from './ground/distant.mjs';
+import { KIND, centre } from '../../src/world/town/record.js';
+import { houseSections } from './ground/sections.mjs';
 import { GRID, HOME, boxOf } from '../../src/world/sheets.js'; import { EXT, STREETS } from '../../src/world/places.js'; import { homeLines } from './ground/home.mjs';
 import { LINE, MARGIN, MARK, CROSS, PATH, PLACE, RAIL, PAINTED, TRACK, FLAG, WAY } from '../../src/world/ground/facts.js';
 import { terrainOf } from './ground/read.mjs'; import { trails } from './ground/trails.mjs'; import { abut } from './ground/ends.mjs'; import { Terrain } from './ground/levels.mjs'; import { mapLines } from './ground/lines.mjs'; import { amend } from './ground/amend.mjs'; import { medians, redBusway, redOf } from './ground/redlanes.mjs'; import { OWNSTAIRS } from './ground/byhand.mjs'; import { relines } from './ground/relines.mjs'; import { seal } from './ground/seal.mjs'; import { frontDoors, lotwalls } from './ground/lotwalls.mjs'; import { hands } from '../lib/hand.mjs'; import { ashore, land, sides } from './ground/piers.mjs'; import { driven } from './ground/driven.mjs'; import { courts, inCourt } from './ground/courts.mjs'; import { Roadbed } from './ground/roadbed.mjs'; import { clear, paint as beside, stands } from './ground/stands.mjs'; import { flights } from './ground/flights.mjs';
@@ -33,7 +38,7 @@ class City {
     const J = (...p) => JSON.parse(fs.readFileSync(path.join(...p)));
     this.curbs = J(WORK, 'curbs-city.json').map(l => { const p = (l.s > 0 ? l.p : l.p.slice().reverse()).map(moved); return { p, closed: !!l.c, island: !!l.i, bare: !!l.b, noWalk: !!l.n, box: bboxOf(p) }; }); // the block now always lies to the right of travel
     this.F = J(WORK, 'roads.json'); this.field = fs.readFileSync(path.join(WORK, 'roads.rgb'));
-    const osm = J(WORK, 'osm/city.json'); this.map = mapLines(osm); const L = w => { const p = w.p.map(q => [q[0] + HAND[0], q[1] + HAND[1]]); return { id: w.id, t: w.t, p, box: bboxOf(p) }; };
+    const osm = J(process.env.SF_OSM || path.join(WORK, 'osm'), 'city.json'); this.map = mapLines(osm); const L = w => { const p = w.p.map(q => [q[0] + HAND[0], q[1] + HAND[1]]); return { id: w.id, t: w.t, p, box: bboxOf(p) }; };
     this.ways = osm.ways.filter(w => w.p.length > 1 && /^(trunk|primary|secondary|tertiary|residential|unclassified|living_street|busway)(_link)?$/.test(w.t.highway || '') && !(w.t.tunnel === 'yes') && !/^(yes|viaduct)$/.test(w.t.bridge || '') || w.t.highway === 'service' && w.t.name && w.t.service !== 'parking_aisle').map(w => L(w));
     this.service = osm.ways.filter(w => w.p.length > 1 && w.t.highway === 'service' && !w.t.tunnel && !w.t.bridge).map(w => L(w)); // yards, parking lots, garages: where they cross a curb there is a ramp
     this.crossings = osm.ways.filter(w => w.p.length > 1 && (w.t.footway === 'crossing' || w.t.path === 'crossing')).map(w => L(w));
@@ -49,7 +54,7 @@ class City {
   }
   async rest() {
     this.homes = []; // outlines, the kind of each wall, and the place by which tools/bake/city.mjs knows a house again
-    for (let k = 0; k < SECTIONS; k++) { const T = unfold((await unpack(fs.readFileSync(path.join(OUT, `homes/${k}.bin`))))[0]); for (let i = 0; i < T.n; i++) { const [x, z] = centre(T, i), ring = [], kind = []; for (let s = T.start[i]; s < T.start[i + 1]; s++) { ring.push([x + T.p[s * 2] / 50, z + T.p[s * 2 + 1] / 50]); kind.push(T.k[s * 2] & 7); } this.homes.push({ key: `${T.o[i * 2]},${T.o[i * 2 + 1]}`, at: [x, z], ring, kind, style: T.m[i * 4 + 1], h: (T.y[i * 3 + 1] - T.y[i * 3 + 2]) / 50, box: bboxOf(ring) }); } }
+    for await (const { table: T } of houseSections()) { for (let i = 0; i < T.n; i++) { const [x, z] = centre(T, i), ring = [], kind = []; for (let s = T.start[i]; s < T.start[i + 1]; s++) { ring.push([x + T.p[s * 2] / 50, z + T.p[s * 2 + 1] / 50]); kind.push(T.k[s * 2] & 7); } this.homes.push({ key: `${T.o[i * 2]},${T.o[i * 2 + 1]}`, at: [x, z], ring, kind, style: T.m[i * 4 + 1], h: (T.y[i * 3 + 1] - T.y[i * 3 + 2]) / 50, box: bboxOf(ring) }); } }
     const [t] = await unpack(fs.readFileSync(path.join(OUT, 'trees.bin'))); this.trees = { at: t.data.at.array, size: t.data.size.array, kind: t.data.kind.array, n: t.n, species: t.species }; log('houses', this.homes.length, 'trees', t.n);
   }
   // How light each street is against the average asphalt, from the aerial photo: read between the parked cars, above the shadows. Slabs of concrete are nearly twice as light.
@@ -75,7 +80,7 @@ class City {
 // ---- trees of the street ----------------------------------------------------------------------------------------------------------------------------------------
 // The inventory places its trees a metre or two off; the green in the aerial photo drew more of them onto sidewalks, right beside the real ones. Here each street tree gets its place behind the curb, clear of driveways
 // and crossings; invented ones move behind the lot line, become street trees where the city has none, or go. seat.mjs carries it out, so a second run finds everything in place.
-function streetTrees({ city, box, big, map, segs, built, drives, cross, say, steps, paths }) {
+function streetTrees({ city, box, big, map, segs, built, drives, cross, say, steps, paths, clearanceAt }) {
   const T = city.trees, { ROAD, WALK, LOT, ISLE, GREEN, APRON } = PLACE, LOW = /shrub|privet|yew|juniper|cordyline/, at = (x, z) => map.v[clamp(Math.floor(z - big[1]), 0, map.v.length / map.W - 1) * map.W + clamp(Math.floor(x - big[0]), 0, map.W - 1)], street = k => k === ROAD || k === WALK || k === APRON;
   const cells = new Map(), key = (x, z) => Math.floor(x / 6) * 100003 + Math.floor(z / 6), put = o => { const k = key(o.x, o.z); (cells.get(k) ?? cells.set(k, []).get(k)).push(o); }, beside = (x, z, r, f = null) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const o of cells.get(key(x + a * 6, z + b * 6)) ?? []) if (Math.hypot(o.x - x, o.z - z) < (f ? f(o) : r)) return o; return null; };
   const foot = (x, z, max) => { const n = segs.near(x, z, max); if (!n.tag) return null; const e = unit(n.a, n.b), s = clamp((x - n.a[0]) * e[0] + (z - n.a[1]) * e[1], 0, dist(n.a, n.b)); return { x: n.a[0] + e[0] * s, z: n.a[1] + e[1] * s, e, n: [-e[1], e[0]], d: n.d, k: n.tag.k }; };
@@ -83,8 +88,19 @@ function streetTrees({ city, box, big, map, segs, built, drives, cross, say, ste
   // The nearest free place behind the curb, at most a car's length up or down the street.
   const pit = t => { const f0 = foot(t.x, t.z, 5); if (!f0) return null; for (const o of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, 3.2, -3.2, 4, -4, 5, -5]) { const f = o ? foot(f0.x + f0.e[0] * o, f0.z + f0.e[1] * o, 1.2) : f0; if (!f || f.e[0] * f0.e[0] + f.e[1] * f0.e[1] < 0.94) continue; const x = f.x + f.n[0] * 0.78, z = f.z + f.n[1] * 0.78, k = at(x, z); if (f.k === LINE.CURB ? k !== WALK || street(at(x + f.n[0] * 0.9, z + f.n[1] * 0.9)) === false && built.at(x + f.n[0] * 0.9, z + f.n[1] * 0.9) : k === ROAD) continue; if (cut(f, 0.75) || beside(x, z, 2.6)) continue; return [x, z]; } return null; };
   const ways = new Segments(8); for (const [l, w0] of [[steps, 1.8], [paths, 1.9]]) for (const w of l) for (let i = 1; i < w.p.length; i++) ways.add(w.p[i - 1], w.p[i], (parseFloat(w.t.width) || w0) / 2);
-  const list = [], pits = [], move = [], drop = [], n = { kept: 0, moved: 0, doubles: 0, toYard: 0, toCurb: 0, gone: 0 }; for (let i = 0; i < T.n; i++) { const x = T.at[i * 2], z = T.at[i * 2 + 1]; if (x < box[0] || x >= box[2] || z < box[1] || z >= box[3]) continue; list.push({ x, z, x0: x, z0: z, k: T.kind[i * 4 + 1] & 3, pit: T.kind[i * 4 + 2], id: T.species[T.kind[i * 4]], H: T.size[i * 2], R: T.size[i * 2 + 1] }); }
-  const go = (t, x, z, s, why) => { if (Math.hypot(x - t.x0, z - t.z0) > 0.05 || s && t.k) { move.push([t.x0, t.z0, x, z, s ? 1 : 0]); n[why]++; } else n.kept++; t.x = x; t.z = z; t.street = s; put(t); if (s && !LOW.test(t.id)) pits.push([x, z]); };
+  const list = [], pits = [], move = [], drop = [], n = { kept: 0, moved: 0, doubles: 0, toYard: 0, toCurb: 0, gone: 0 }; for (let i = 0; i < T.n; i++) { const x = T.at[i * 2], z = T.at[i * 2 + 1]; if (T.kind[i * 4] === GONE || x < box[0] || x >= box[2] || z < box[1] || z >= box[3]) continue; list.push({ x, z, x0: x, z0: z, k: T.kind[i * 4 + 1] & 3, pit: T.kind[i * 4 + 2], id: T.species[T.kind[i * 4]], H: T.size[i * 2], R: T.size[i * 2 + 1] }); }
+  const go = (t, x, z, s, why) => {
+    if (clearanceAt && z >= COUNTY && t.k) {
+      const offset = clearanceAt.push(x, z, 0.45);
+      if (offset) {
+        x = Math.round((x + offset[0]) * 16) / 16;
+        z = Math.round((z + offset[1]) * 16) / 16;
+        if (at(x, z) === ROAD || at(x, z) === APRON || built.at(x, z) || clearanceAt.push(x, z, 0.32) || beside(x, z, 0.8)) {
+          drop.push([t.x0, t.z0]); n.gone++; return;
+        }
+      }
+    }
+    if (Math.hypot(x - t.x0, z - t.z0) > 0.05 || s && t.k) { move.push([t.x0, t.z0, x, z, s ? 1 : 0]); n[why]++; } else n.kept++; t.x = x; t.z = z; t.street = s; put(t); if (s && !LOW.test(t.id)) pits.push([x, z]); };
   for (const t of list) if (!t.k) { const c = at(t.x, t.z), p = t.pit && (street(c) || c === ISLE || foot(t.x, t.z, 3.4)) || c === ROAD ? pit(t) : null; if (p) go(t, ...p, true, 'moved'); else if (c === ROAD || c === APRON || beside(t.x, t.z, 0.8)) { drop.push([t.x0, t.z0]); n.gone++; } else go(t, t.x, t.z, c === WALK, 'moved'); }
   for (const t of list) if (t.k) { const c = at(t.x, t.z); let x = t.x, z = t.z; const p = ways.near(x, z, 6); if (p.tag && p.d < p.tag + 0.35) { const e = unit(p.a, p.b), s = (x - p.a[0]) * -e[1] + (z - p.a[1]) * e[0] < 0 ? -1 : 1, r = p.tag + 0.7, q = clamp((x - p.a[0]) * e[0] + (z - p.a[1]) * e[1], 0, dist(p.a, p.b)); x = p.a[0] + e[0] * q - e[1] * s * r; z = p.a[1] + e[1] * q + e[0] * s * r; }
     if (built.at(x, z)) { drop.push([t.x0, t.z0]); n.gone++; continue; } if (!street(at(x, z))) { go(t, x, z, false, 'moved'); continue; }
@@ -121,6 +137,7 @@ function facts(city, name, entries = null) {
   let lots = near(city.lots); const alleys = new Set(), crossed = new Set(); { const ways = [...near(city.ways), ...near(city.service).filter(w => w.t.name || w.t.service === 'alley')]; for (const w of ways) { const n = new Map(); for (const q of resample(w.p, 2)) for (const l of lots) if (q[0] > l.box[0] && q[0] < l.box[2] && q[1] > l.box[1] && q[1] < l.box[3] && inPoly(l.rings[0], ...q)) n.set(l, (n.get(l) ?? 0) + 2); for (const [l, len] of n) if (len > 16 && Math.abs(area2(l.rings[0])) / 2 / len < 11) alleys.add(l); else if (len > 6) crossed.add(l); } } say.alleyLots = alleys.size;
   // A parcel with a street running through it is out of date (the rail yards of Mission Bay) or a whole park. Its outline says nothing about sidewalks.
   { const n = lots.length; lots = lots.filter(l => { if (alleys.has(l)) return true; let hit = 0; for (let z = Math.floor(Math.max(l.box[1], big[1]) / 2) * 2 + 1; z < Math.min(l.box[3], big[3]); z += 2) for (let x = Math.floor(Math.max(l.box[0], big[0]) / 2) * 2 + 1; x < Math.min(l.box[2], big[2]); x += 2) if (city.sd(x, z) < -1.5 && inPoly(l.rings[0], x, z) && ++hit > 12) return false; return true; }); say.staleLots = n - lots.length; }
+  const clearanceAt = big[3] > COUNTY ? clearance(near(city.homes)) : null;
   const built = new ClassGrid([big[0] - 4, big[1] - 4, big[2] + 4, big[3] + 4], 0.5); for (const b of near(city.homes)) built.fill([b.ring], 1);
   const lotSegs = new Segments(8), owned = new ClassGrid([big[0] - 4, big[1] - 4, big[2] + 4, big[3] + 4], 0.5), through = new ClassGrid([big[0] - 4, big[1] - 4, big[2] + 4, big[3] + 4], 1); for (const l of crossed) through.fill(l.rings, 1); // lots that a street runs through
   { const g = owned; for (const l of lots) g.fill(l.rings, alleys.has(l) ? 2 : 1); const pieces = [];
@@ -172,9 +189,12 @@ function facts(city, name, entries = null) {
     if (name === HOME) { const h = homeLines(A.v, grid); settled.set(h.v); N.lines = h.lines.concat(N.lines.filter(l => l.p.every(q => !inBox(EXT, q[0], q[1])))); bed = new Roadbed({ T: new Terrain(R), B: A.B, v: settled }); say.home = h.lines.length; }
     else { say.driven = driven(settled, grid, near(city.ways), { built: (x, z) => built.at(x, z) === 1, skip: (x, z) => city.map.skip(x, z) || A.hand[Math.floor(z - big[1]) * c.W + Math.floor(x - big[0])] === 1 /* traced by hand */, ground: demAt });
       if (name === 'H11') schoolBlock(N.lines, { v: settled, ...grid });
-      if (say.driven.cells || name === 'H11') bed = new Roadbed({ T: new Terrain(R), B: A.B, v: settled }); const s = seal(N.lines, { v: settled, ...grid }); N.lines = s.lines; settled.set(s.v); say.sealed = s.say;
+      if (big[3] > COUNTY) say.south = southernGround(N.lines, { v: settled, ...grid }, { map: city.map, built: (x, z) => built.at(x, z) === 1, simplify });
+      if (say.driven.cells || name === 'H11' || say.south?.roadway) bed = new Roadbed({ T: new Terrain(R), B: A.B, v: settled }); const s = seal(N.lines, { v: settled, ...grid }); N.lines = s.lines; settled.set(s.v); say.sealed = s.say;
       if (entries) { const S = new Segments(8), laid = entries.laid; for (const l of N.lines) if (l.k === LINE.WALL) S.line(l.p, false, 2.2); for (const w of climbs) S.line(w.p, false, 1.4 + (parseFloat(w.t.width) || 1.8) / 2); const F = lotwalls(N.lines, { at: demAt, built: (x, z) => built.at(x, z) === 1, doors: entries.doors, taken: (x, z) => { const e = S.near(x, z, 4); return e.tag && e.d < e.tag || laid.some(r => inPoly(r, x, z)); }, lot: (x, z) => lots.find(l => x > l.box[0] && x < l.box[2] && z > l.box[1] && z < l.box[3] && inPoly(l.rings[0], x, z)) }); N.lines = F.lines; climbs.push(...F.flights); ({ gates, steep } = F); say.lots = F.say; } /* walls behind the sidewalk, with steps in front of the doors */ } // no border without a line
-    lines.length = 0; for (const l of N.lines) { if (l.k === LINE.WALL) { lines.push(l); continue; } if (l.kerb === undefined) l.kerb = l.k <= LINE.GREEN || l.k === LINE.PARK; if (l.fresh || l.p.length > 2) l.p = simplify(l.p, l.fresh ? 0.05 : 0.02); lines.push(l); } for (const S of [segs, lotSegs]) { S.map.clear(); S.list.length = 0; } for (const l of lines) (l.k === LINE.WALL && !l.lot ? wallSegs : l.kerb ? segs : lotSegs).line(l.p, false, l); }
+    lines.length = 0; for (const l of N.lines) { if (l.k === LINE.WALL) { lines.push(l); continue; } if (l.kerb === undefined) l.kerb = l.k <= LINE.GREEN || l.k === LINE.PARK; if (l.fresh || l.p.length > 2) l.p = simplify(l.p, l.fresh ? 0.05 : 0.02); lines.push(l); }
+    if (say.south) say.south.setback = clearanceAt.curbs(lines, entries?.doors);
+    for (const S of [segs, lotSegs]) { S.map.clear(); S.list.length = 0; } for (const l of lines) (l.k === LINE.WALL && !l.lot ? wallSegs : l.kerb ? segs : lotSegs).line(l.p, false, l); }
   // ---- roadway that the survey lets lean against a bank or rise at the end of a wall lies in the plane of its own middle; beside a wall the page works out both levels itself (grow.js)
   { const G = bed.grid(h, W, H, R.x0, R.z0, 2); let n = 0; for (let k = 0; k < H; k++) for (let i = 0; i < W; i++) { const o = k * W + i; if (!G[o] || wallSegs.list.length && wallSegs.near(R.x0 + (i + 0.5) * 2, R.z0 + (k + 0.5) * 2, 3).tag) continue; h[o] += G[o] / 50; n++; } say.levelled = n; say.eased = bed.ease(h, W, H, R.x0, R.z0, 2, lines.filter(l => l.k === LINE.WALL)); }
   // ---- width and middle of every block between its curbs
@@ -231,14 +251,15 @@ function facts(city, name, entries = null) {
     if (wide) { look(-d[2] + 1.35); look(d[2] - 1.35); } if (!doors.length) for (const s of [0, d[2] * 0.6, -d[2] * 0.6]) if (!doors.length) look(s);
     for (const g of doors) { const l = gar[g.o.key] ??= [], w = Math.min(wide && doors.length === 1 && g.L > 5.6 ? 4.7 : 2.55, g.L - 0.5); if (l.length > 1 || w < 2 || l.some(o => o[0] === g.e && Math.abs(o[1] - g.s) < (o[2] + w) / 2 + 0.3)) continue; g.s = clamp(wide && doors.length === 1 && w > 3 ? (d[0] - g.a[0]) * g.t[0] + (d[1] - g.a[1]) * g.t[1] : g.s, w / 2 + 0.25, g.L - w / 2 - 0.25); if (g.s > 25) continue; l.push([g.e, g.s, w]); led++; if (!d[3]) { d[3] = g.a[0] + g.t[0] * g.s; d[4] = g.a[1] + g.t[1] * g.s; } }
   }
-  if (drives.length > 60) for (const o of near(city.homes)) if (o.at[0] >= box[0] && o.at[0] < box[2] && o.at[1] >= box[1] && o.at[1] < box[3]) known.add(o.key);
+  if (drives.length > 60) for (const o of near(city.homes)) if (o.at[0] >= box[0] && o.at[0] < box[2] && o.at[1] >= box[1] && o.at[1] < Math.min(COUNTY, box[3])) known.add(o.key);
   say.drives = drives.length; say.garages = led; say.housesWithout = [...known].filter(k => !gar[k]).length; say.paint = paint.length; say.stalls = stalls.length;
+  if (entries && say.south) say.south.ramps = southernDrives(drives, entries.doors, { hits, segs, fronts, wallSegs, cross, demAt, steep });
   // Alleys and yards open onto the street over a ramp in the curb. Behind the sidewalk an alley's own surface begins.
   for (const g of gaps) if (!drives.some(d => dist(d, g) < d[2] + g[2] * 0.6)) drives.push([g[0], g[1], Math.max(0.6, g[2] - 0.35), 0, 0]);
   for (const w of [...near(city.service), ...ways.filter(w => !w.busy)]) for (let i = 1; i < w.p.length; i++) { const a = w.p[i - 1], b = w.p[i]; for (const q of hits(segs, a, b)) { if (q.tag.k !== LINE.CURB && q.tag.k !== LINE.PARK) continue; const e = q.e, n = [-e[1], e[0]], p = q.p, alley = w.t.highway !== 'service' || !!w.t.name || w.t.service === 'alley', half = alley ? clamp((w.hw?.[0] ?? 3) - 0.4, 1.6, 4) : w.t.service === 'driveway' ? 1.7 : 2.4; // n points into the block
       if (!drives.some(d => dist(d, p) < d[2] + half * 0.6)) drives.push([...p, half, 0, 0]); } } 
   { let n = 0, m = 0; const walled = d => { const vx = d[3] - d[0], vz = d[4] - d[1], l = Math.hypot(vx, vz) || 1, ux = vx / l, uz = vz / l, h = Math.min(d[2], 2.6) - 0.1; return [-1, 0, 1].some(e => ray(lotSegs, d[0] - uz * e * h, d[1] + ux * e * h, ux, uz, l - 0.3, t => t.lot)); }; for (const d of drives) if (d[3] && steep.some(g => dist([g.x, g.z], [d[3], d[4]]) < 1.2)) { d[3] = d[4] = 0; n++; } else if (d[3] && walled(d)) { d[3] = d[4] = 0; m++; } if (say.lots) { say.lots.undriven = n; say.lots.walled = m; } } // nothing is paved up a bank that no car could climb, nor through a wall
-  const { pits, trees } = streetTrees({ city, box, big, map, segs, built, drives, cross, say, steps: climbs, paths: near(city.paths) });
+  const { pits, trees } = streetTrees({ city, box, big, map, segs, built, drives, cross, say, steps: climbs, paths: near(city.paths), clearanceAt });
   const num1 = v => { const n = parseFloat(v); return n > 0.3 && n < 15 ? n : 0; }, paths = []; for (const w of climbs) for (const p of clipLine(w.p, big)) paths.push({ k: PATH.STEPS, m: /brick/.test(w.t.surface ?? '') ? 1 : /wood/.test(w.t.surface ?? '') || !w.t.surface && city.earthen?.wild(w.p, num1(w.t.width) || 1.8) ? 2 : 0, w: num1(w.t.width) || 1.8, n: clamp(w.n, 0, 250), r: /yes/.test(w.t.handrail ?? '') ? 1 : 0, p: simplify(p, 0.05) });
   for (const w of near(city.paths)) { const s = w.t.surface ?? '', k = /asphalt/.test(s) ? PATH.ASPHALT : /dirt|ground|sand|unpaved|gravel|compacted|woodchips|earth|mud|grass/.test(s) || !s && (w.t.highway === 'path' || city.earthen?.(w.p, num1(w.t.width) || 1.8)) ? PATH.EARTH : /brick/.test(s) ? PATH.BRICK : /wood/.test(s) ? PATH.WOOD : PATH.CONCRETE; for (const p of clipLine(w.p, big).flatMap(ashore)) paths.push({ k, m: 0, w: num1(w.t.width) || (w.t.highway === 'pedestrian' ? 4 : w.t.highway === 'cycleway' ? 2.6 : w.t.highway === 'track' ? 2.8 : k === PATH.EARTH ? 1.3 : 1.9), n: 0, r: 0, p: simplify(p, 0.05) }); } say.paths = paths.length;
   // A mapped sidewalk that leads through what was street and is a planted bank now stays as a path of its own.
@@ -249,7 +270,11 @@ function facts(city, name, entries = null) {
   for (const l of lines) if (l.k === LINE.WALL && l.y) say.abutted = (say.abutted ?? 0) + abut(l.p, l.y);
   // ---- pack
   const F32 = l => Float32Array.from(l), U8 = l => Uint8Array.from(l), U16 = l => Uint16Array.from(l), pts = l => F32(l.flatMap(o => o.p.flatMap(q => [q[0], q[1]]))), P2 = { size: 2, step: 0.02 }, P5 = { size: 2, step: 0.05 }, ang = d => Math.round(((Math.atan2(d[1], d[0]) / (2 * Math.PI)) % 1 + 1) % 1 * 4096) % 4096, W2 = ways.filter(w => boxHit(bboxOf(w.p), ...big)), dm = v => clamp(Math.round(v * 10), 0, 255);
+  // Keep the exact landing, including the depth of a recessed door. A
+  // negative half width marks garages, whose floor also meets the drive.
+  const sills = entries?.doors.filter(d => d.z >= COUNTY && d.x > big[0] - 2 && d.x < big[2] + 2 && d.z > big[1] - 2 && d.z < big[3] + 2);
   const items = [{ name: 'ground', sheet: name, v: 2, box, data: {
+    ...(sills?.length ? { sill: { array: F32(sills.flatMap(d => [d.x, d.z, d.y, ...d.out, (d.kind === 'garage' ? -0.5 : 0.5) * d.width, d.recess])), size: 7, step: 0.01 } } : {}),
     h: { array: h, step: 0.02, row: W }, what: { array: map.v, row: map.W }, lp: { array: pts(lines), ...P2 }, ln: U16(lines.map(l => l.p.length)), lk: U8(lines.map(l => l.k)), lh: Int8Array.from(lines.flatMap(l => l.made ?? l.up.map(v => Math.round(v * 20)))), wy: { array: F32(lines.flatMap(l => l.y?.flat() ?? [])), size: 3, step: 0.02 },
     wp: { array: pts(W2), ...P5 }, wn: U16(W2.map(w => w.p.length)), wa: { array: U8(W2.flatMap(w => [w.lanes, w.one < 0 ? 2 : w.one, w.busy, dm(w.hw[0]), dm(w.hw[1]), w.tone, (w.concrete ? FLAG.CONCRETE : 0) | (w.curbed ? 0 : FLAG.BARE) | (redBusway(w) ? FLAG.SLIM : 0), w.track ?? 0, clamp(Math.round((w.trackAt ?? 0) * 20) + 128, 0, 255)])), size: WAY },
     cq: { array: F32(cross.flatMap(c => c.q)), ...P5 }, ca: { array: U16(cross.flatMap(c => [ang(c.t), ang(c.d)])), size: 2 }, cr: { array: F32(cross.flatMap(c => [c.r0, c.r1])), ...P5 }, ch: U8(cross.map(c => Math.round(c.half * 50))), ck: U8(cross.map(c => c.kind | c.yellow << 4)),
@@ -269,8 +294,14 @@ function hits(S, a, b) { const c = S.cell, seen = new Set(), out = []; for (let 
 function smooth(p) { if (p.length < 5) return p; const loop = dist(p[0], p.at(-1)) < 0.05; return p.map((q, i) => { if (!loop && (i === 0 || i === p.length - 1)) return q; const n = p.length - 1, a = p[i ? i - 1 : loop ? n - 1 : 0], b = p[i < n ? i + 1 : loop ? 1 : n]; return [(a[0] + 2 * q[0] + b[0]) / 4, (a[1] + 2 * q[1] + b[1]) / 4]; }); }
 
 // What is told of every sheet from afar, whether its streets are there or not: how light each street is (64 = average asphalt; from 90 up it is concrete, 105 the average), and the crosswalks.
-const FAR = { x0: STREETS.x0, z0: STREETS.z0, res: 8, W: STREETS.w / 8, H: STREETS.h / 8 }, TONE = path.join(WORK, 'streets-tone.u8'), CROSSED = path.join(WORK, 'streets-cross.json');
-const seen = { tone: fs.existsSync(TONE) && fs.statSync(TONE).size === FAR.W * FAR.H ? new Uint8Array(fs.readFileSync(TONE)) : new Uint8Array(FAR.W * FAR.H).fill(64), cross: fs.existsSync(CROSSED) ? JSON.parse(fs.readFileSync(CROSSED)) : {} };
+const FAR = { x0: STREETS.x0, z0: STREETS.z0, res: 8, W: STREETS.w / 8, H: STREETS.farH / 8 }, TONE = path.join(WORK, 'streets-tone.u8'), CROSSED = path.join(WORK, 'streets-cross.json');
+const seen = { tone: new Uint8Array(FAR.W * FAR.H).fill(64), cross: fs.existsSync(CROSSED) ? JSON.parse(fs.readFileSync(CROSSED)) : {} };
+// Preserve the original rows when the southern ones are first added.
+if (fs.existsSync(TONE)) {
+  const old = fs.readFileSync(TONE);
+  if (![FAR.W * STREETS.h / 8, seen.tone.length].includes(old.length)) throw new Error('Unexpected street tone dimensions');
+  seen.tone.set(old);
+}
 const tell = y => y.concrete ? Math.round(64 + y.tone * 0.32) : Math.round(y.tone / 2);
 function remember(name, { cross, ways, box, J }) {
   seen.cross[name] = cross; const { x0, z0, res, W, H } = FAR, i0 = Math.max(0, Math.floor((box[0] - x0) / res)), i1 = Math.min(W, Math.ceil((box[2] - x0) / res)), k0 = Math.max(0, Math.floor((box[1] - z0) / res)), k1 = Math.min(H, Math.ceil((box[3] - z0) / res)), w = i1 - i0, D = new Float32Array(w * Math.max(0, k1 - k0)).fill(24); if (!D.length) return; for (let k = k0; k < k1; k++) seen.tone.fill(64, k * W + i0, k * W + i1);
@@ -280,12 +311,32 @@ function remember(name, { cross, ways, box, J }) {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const to = process.argv.includes('--to') ? process.argv[process.argv.indexOf('--to') + 1] : null, args = process.argv.slice(2).filter(a => !a.startsWith('--') && a !== to), report = process.argv.includes('--report'), have = n => fs.existsSync(path.join(WORK, 'raster', `dem_${n}.json`)), names = args[0] === 'all' ? Array.from({ length: GRID.cols * GRID.rows }, (_, i) => 'ABCDEFGHIJKLMNO'[i % GRID.cols] + (Math.floor(i / GRID.cols) + 1)).filter(n => n !== HOME && have(n)) : args;
-  const city = new City(); await city.rest(); await city.photo(); const F = process.env.NOWALLS ? null : await frontDoors(names.filter(n => n !== HOME)), laid = F && await hands(); let sum = 0; if (F) { const d = to ?? path.join(WORK, 'frontdoors'); fs.mkdirSync(d, { recursive: true }); const f = v => +v.toFixed(2); for (const [n, L] of F) fs.writeFileSync(path.join(d, n + '.json'), JSON.stringify(L.map(o => [f(o.x), f(o.z), +o.out[0].toFixed(4), +o.out[1].toFixed(4), o.kind === 'garage' ? 1 : 0]))); } /* for the paths to them: yards.mjs */ for (const n of names) { city.earthen = await trails(n); const { items, say, far, homes, trees, gates } = facts(city, n, F && n !== HOME ? { doors: F.get(n), laid: (laid.of(n)?.areas ?? []).map(a => a.ring) } : null), bin = pack(items, { report }), dir = path.join(OUT, 'sheets', n);
-    if (to) { fs.mkdirSync(path.join(to, n), { recursive: true }); fs.writeFileSync(path.join(to, n, 'ground.bin'), bin); fs.writeFileSync(path.join(to, n, 'gates.json'), JSON.stringify(gates)); log(n, 'on trial', (bin.length / 1000).toFixed(0) + ' KB', JSON.stringify(say)); continue; }
+  const city = new City(); await city.rest(); await city.photo(); const F = process.env.NOWALLS ? null : await frontDoors(names.filter(n => n !== HOME)), laid = F && await hands(); let sum = 0; if (F) { const d = to ?? path.join(WORK, 'frontdoors'); fs.mkdirSync(d, { recursive: true }); const f = v => +v.toFixed(2); for (const [n, L] of F) fs.writeFileSync(path.join(d, n + '.json'), JSON.stringify(L.map(o => [f(o.x), f(o.z), +o.out[0].toFixed(4), +o.out[1].toFixed(4), o.kind === 'garage' ? 1 : 0, f(o.width)]))); } /* for the paths to them: yards.mjs */ for (const n of names) { city.earthen = await trails(n); const { items, say, far, homes, trees, gates } = facts(city, n, F && n !== HOME ? { doors: F.get(n), laid: (laid.of(n)?.areas ?? []).map(a => a.ring) } : null), bin = pack(items, { report }), dir = path.join(OUT, 'sheets', n);
+    if (to) {
+      fs.mkdirSync(path.join(to, n), { recursive: true });
+      fs.writeFileSync(path.join(to, n, 'ground.bin'), bin);
+      fs.writeFileSync(path.join(to, n, 'gates.json'), JSON.stringify(gates));
+      fs.mkdirSync(path.join(to, 'trees-moved'), { recursive: true });
+      fs.writeFileSync(path.join(to, 'trees-moved', n + '.json'), JSON.stringify(trees));
+      if (n !== HOME) remember(n, far);
+      sum += bin.length;
+      log(n, 'on trial', (bin.length / 1000).toFixed(0) + ' KB', JSON.stringify(say));
+      continue;
+    }
     if (n === HOME) { fs.mkdirSync(path.join(WORK, 'things'), { recursive: true }); fs.writeFileSync(path.join(WORK, 'things', n + '.ground.bin'), bin); log(n, 'has streets of its own: these facts are only for tools/bake/things.mjs'); continue; } fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'ground.bin'), bin); sum += bin.length; fs.mkdirSync(path.join(WORK, 'gates'), { recursive: true }); fs.writeFileSync(path.join(WORK, 'gates', n + '.json'), JSON.stringify(gates)); /* garage doors in walls behind the sidewalk, for tools/bake/things.mjs */ log(n, (bin.length / 1000).toFixed(0) + ' KB', JSON.stringify(say)); remember(n, far); fs.mkdirSync(path.join(WORK, 'garages'), { recursive: true }); fs.writeFileSync(path.join(WORK, 'garages', n + '.json'), JSON.stringify(homes)); fs.mkdirSync(path.join(WORK, 'trees-moved'), { recursive: true }); fs.writeFileSync(path.join(WORK, 'trees-moved', n + '.json'), JSON.stringify(trees)); } log('total', (sum / 1e6).toFixed(2), 'MB');
-  if (to || names.every(n => n === HOME)) process.exit(0);
+  if (names.every(n => n === HOME) || to && !process.argv.includes('--far')) process.exit(0);
   // Neighbours may see their common border differently: sewn together by a helper of its own, because this one still holds the whole city.
-  execFileSync(process.execPath, ['--max-old-space-size=3000', fileURLToPath(new URL('./ground/hem.mjs', import.meta.url)), ...(args[0] === 'all' ? [] : names.filter(n => n !== HOME))], { stdio: 'inherit', env: { ...process.env, CREW: process.env.CREW ?? '4' } });
+  if (!to) execFileSync(process.execPath, ['--max-old-space-size=3000', fileURLToPath(new URL('./ground/hem.mjs', import.meta.url)), ...(args[0] === 'all' ? [] : names.filter(n => n !== HOME))], { stdio: 'inherit', env: { ...process.env, CREW: process.env.CREW ?? '4' } });
   // The page asks this list which sheets have streets of their own.
-  const dir = path.join(OUT, 'sheets'), all = fs.readdirSync(dir).filter(n => fs.existsSync(path.join(dir, n, 'ground.bin'))).sort(); const C = Object.values(seen.cross).flat(), u = (T, f, size = 1) => ({ array: T.from(C.flatMap(f)), size }), bin = pack([{ name: 'sheets', names: all, tone: { x0: FAR.x0, z0: FAR.z0, res: FAR.res, W: FAR.W, H: FAR.H }, data: { tone: { array: seen.tone, row: FAR.W }, cq: { ...u(Float32Array, c => c.q, 2), step: 0.05 }, ca: u(Uint16Array, c => c.a, 2), cr: { ...u(Float32Array, c => [c.r0, c.r1], 2), step: 0.05 }, ch: u(Uint8Array, c => Math.round(c.half * 50)), ck: u(Uint8Array, c => c.k) } }]); fs.writeFileSync(path.join(dir, 'all.bin'), bin); fs.writeFileSync(TONE, seen.tone); fs.writeFileSync(CROSSED, JSON.stringify(seen.cross)); log(all.length, 'sheets have streets,', C.length, 'crosswalks,', (bin.length / 1000).toFixed(0), 'KB for the far view');
+  const dir = path.join(OUT, 'sheets'), files = fs.readdirSync(dir).filter(n => fs.existsSync(path.join(dir, n, 'ground.bin')));
+  const all = [...new Set(files.concat(names.filter(n => n !== HOME)))].sort();
+  const C = Object.values(seen.cross).flat(), u = (T, f, size = 1) => ({ array: T.from(C.flatMap(f)), size });
+  const bin = pack([{ name: 'sheets', names: all, tone: FAR, data: {
+    tone: { array: seen.tone, row: FAR.W }, south: await distant(all, to),
+    cq: { ...u(Float32Array, c => c.q, 2), step: 0.05 }, ca: u(Uint16Array, c => c.a, 2),
+    cr: { ...u(Float32Array, c => [c.r0, c.r1], 2), step: 0.05 }, ch: u(Uint8Array, c => Math.round(c.half * 50)), ck: u(Uint8Array, c => c.k)
+  } }]);
+  fs.writeFileSync(path.join(to || dir, 'all.bin'), bin);
+  if (!to) { fs.writeFileSync(TONE, seen.tone); fs.writeFileSync(CROSSED, JSON.stringify(seen.cross)); }
+  log(all.length, 'sheets have streets,', C.length, 'crosswalks,', (bin.length / 1000).toFixed(0), 'KB for the far view');
 }

@@ -7,6 +7,10 @@
 //   lh  how far the ground steps up behind each point of a lot line       q…  painted curbs: middle, half length, colour       g…  metered stalls: middle, half length, how many
 //   dp, dw, dq driveways: middle at the curb, half width, the garage door they lead to   tp tree pits   jp, jr junctions   p… paths and stairs   r… rails
 export const MARGIN = 10, STEP = 2;
+// The last row of sheets includes 540 m beyond the city. The bay mesh
+// and its heights take over at this boundary (see shores.js).
+export const CITY_SOUTH = 11760;
+export const streetBox = box => box[3] > CITY_SOUTH ? [box[0], box[1], box[2], CITY_SOUTH] : box;
 export const LINE = { CURB: 0, ISLAND: 1, GREEN: 2, VERGE: 3, LOT: 4, MOUTH: 5, PARK: 6, WALL: 7 }, isCurb = k => k <= LINE.GREEN || k === LINE.PARK; // travelling along a line the block, the island, the grass or the lot lies on the right. ISLAND is paved, GREEN planted; VERGE is a street's edge without a curb; behind a MOUTH an alley begins; PARK is a curb with planted ground right behind it, no sidewalk; WALL is a retaining wall between two levels of a street, the upper one on its right
 export const CROSS = { NONE: 0, BARS: 1, LADDER: 2, LINES: 3 }; // + 16: yellow, near schools
 export const MARK = { CENTRE: 0, LANE: 1, BIKE: 2, TURN_R: 3, TURN_L: 4, EDGE: 5, RED: 6 }; // RED: middle of a lane painted red for buses, drawn in the direction they drive
