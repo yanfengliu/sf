@@ -1,6 +1,7 @@
 // Famous places of this region that come in two versions, one for afar and one for close by (docs/work/landmarks.md). Those of landmarks.js are older and always there in one piece.
 import { FENCE, ROUND, world } from './filbert-plan.js';
 import { terrace } from './stockton-site.js';
+import { station } from './subway/china-site.js';
 import { AT, CAFES, MASTS, PLINTHS, TABLES, world as union } from './union-plan.js';
 import { AQUARIUM as AQUARIUM39, CAFE as CAFE39, DECK as DECK39, FLOATS as FLOATS39, OCTAGON as HALL39, part as pier39 } from './pier39-plan.js';
 import { COLUMNS as POSTERS, PYLONS, TOTEM, WEST, world as harry } from './harry-plan.js';
@@ -16,6 +17,7 @@ const lay = l => l.map(p => world(...p)), strip = (R, w) => { const L = R.map((p
 
 export default [
   terrace,
+  station,
   { id: 'filbert-steps', name: 'Filbert Steps', text: 'Stairs of concrete that climb the east side of Telegraph Hill in a zigzag\nThe cliff is what the quarries of the Gray Brothers left of the hill\nHigher up the steps go on in wood between the cottages and gardens', at: world(-7.94, -3.96), ground: 5.9, r: 16.6, top: 26.8, face: [0.986, -0.166], free: true,
     ring: lay([[7.6, 0], [7.6, -4.4], [4.4, -4.4], [4.4, 1.3], [-2.8, 1.3], [-8.4, -9.4], [-10, -9.4], [-5, 2.9], [6.9, 3.1], [6.9, 1.2], [6.1, 0.7], [6.1, 0]]), 
     // plaster (the balcony is closed: the ground knows no floor in the air) and fence, then both sides of the open stairs: so close to the planks that a walker (0.38 m to every wall) keeps to the middle, where the narrow flights of ground.js lie
