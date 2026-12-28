@@ -4,36 +4,16 @@
 // stride. Test changes of speed, a cut across two pieces, stopping, a
 // hill, turning, giving way and a walk far from the coordinate origin.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { DataUtils, PerspectiveCamera, Vector3 } from 'three';
-import { unpack } from '../bake/pack.mjs';
-import { Crowd } from '../../src/world/assets/folk/crowd.js';
-import { Clips } from '../../src/world/assets/folk/motion.js';
-import { Acts, sizes } from '../../src/world/assets/folk/act/index.js';
-import { Build, I, ROW } from '../../src/world/assets/folk/pose.js';
+import { Build, ROW } from '../../src/world/assets/folk/pose.js';
 import { M, MOVES } from '../../src/world/life/styles.js';
 import { Distant } from '../../src/world/life/distant.js';
 import { pose, FRAMES, FIRST, PER } from '../../src/world/life/poses.js';
+import { C, items, people, noop, sole } from './testBodies.mjs';
 
-const file = n => unpack(fs.readFileSync('public/world/folk/' + n + '.bin'));
-const items = await file('cast'), moves = new Clips((await file('moves'))[0]), [later] = await file('moves2');
-moves.join(new Clips(later));
-for (const it of items) it.shape ??= Object.fromEntries(it.shapes.map((s, i) => [s.name, i]));
-const people = items.map((it, k) => ({ it, k, id: it.id }));
-const C = Reflect.construct(Object.getPrototypeOf(Crowd), [], Crowd);
-const noop = () => {};
-Object.assign(C, { A: { people, by: Object.fromEntries(people.map(p => [p.id, p])), things: {} }, M: moves, engine: { camera: { position: { x: 0, y: 1.6, z: 3 } } }, stands: [], walkers: [], riders: [], n: 0, free: [], draw: { list: [], room: noop } });
-C.acts = new Acts(C, sizes(later), true);
 function atlas(v,m) {
   const g = pose(C, v, m);
   for (;;) { const r = g.next(); if (r.done) return r.value; }
-}
-function sole(b, s, part, matrix, off) {
-  const g = b.foot[s], j = part ? I.toe[s] : I.foot[s], k = part === 2 ? g.tip : part === 1 ? 0 : -g.heel;
-  const x = b.b[j * 3] + g.f[0] * k / b.k, y = b.b[j * 3 + 1] - (part ? g.th : g.h) / b.k, z = b.b[j * 3 + 2] + g.f[2] * k / b.k;
-  const at = q => matrix[q] * x + matrix[q+1] * y + matrix[q+2] * z + matrix[q+3];
-  off += j*12;
-  return [at(off),at(off+4),at(off+8)];
 }
 
 // The same pose rows and piece queue as the city. Leave out the renderer.

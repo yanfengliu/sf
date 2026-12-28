@@ -1,0 +1,66 @@
+// node tools/life/playerfeet.mjs
+// Sample the actual shoe matrices after the leg solver. A planner
+// target can be right while the corresponding heel still slips.
+import assert from 'node:assert/strict';
+import { ROW } from '../../src/world/assets/folk/pose.js';
+import { Driver } from '../../src/world/assets/folk/stride.js';
+import { cut } from '../../src/app/shoulder.js';
+import { C, sole } from './testBodies.mjs';
+
+const panel = (bottom, top, left = -2) => cut(1, 0, 1.5, 0, 0, 0, 3, left, 1.2, 2, 1.2, bottom, top);
+assert.ok(Math.abs(panel(0, 2.2) - (1.2 - .14) / 3) < 1e-6);
+assert.equal(panel(0, 1), 1);
+assert.equal(panel(0, 2.2, .34), 1);
+
+const bones = new Float32Array(ROW);
+function replay(hz, tread, rise, offset) {
+  const a = new Driver(C), p = a.person;
+  p.far = 20;
+  const floor = tread ? (x, z) => Math.floor((z + offset) / tread) * rise : (x, z) => .1 * z;
+  const c = { sf: { groundAt: floor }, cam: { position: {} }, yaw: Math.PI };
+  const dt = 1 / hz, blend = 1 - Math.exp(-dt / .045);
+  const stats = { walk: 0, run: 0, idle: 0 };
+  let previous, x = 0, z = 0, lead = 0, speed = 0, worst = 0;
+  try {
+    for (let i = 0; i < (tread ? 6 : 12) * hz; i++) {
+      const t = i / hz;
+      if (tread) {
+        lead += ((t < .4 || t > 5.1 ? 0 : 1.3) - lead) * blend;
+        speed += (lead - speed) * blend;
+      } else speed = t < .4 ? 0 : t < 2.4 ? 2.1 : t < 5 ? 5.6 : t < 6.7 ? 0 : t < 8 ? 1.2 : t < 10 ? 2.1 : 0;
+      const w = t < 7.5 ? 0 : Math.min(Math.PI, (t - 7.5) * 2.3);
+      x += dt * speed * Math.sin(w); z += dt * speed * Math.cos(w);
+      const y = floor(x, z);
+      Object.assign(c.cam.position, { x, z, y: y + 1.68 });
+      a.move(c, y, dt);
+      C.walk(p, a, t, bones, 0);
+      assert.ok(bones.every(Number.isFinite));
+      const pts = [];
+      for (let j = 0; j < 6; j++) {
+        const q = sole(p.b, j < 3 ? 0 : 1, j % 3, bones, 0);
+        const gap = q[1] - floor(q[0], q[2]);
+        assert.ok(gap > -.0001, 'shoe below floor at ' + t);
+        pts.push([...q, gap]);
+        if (!previous) continue;
+        const b = previous[j], distance = Math.hypot(q[0] - b[0], q[1] - b[1], q[2] - b[2]);
+        if (!tread && t > 5.8 && t < 6.65) assert.ok(distance < .00001);
+        if (gap < .0005 && b[3] < .0005) {
+          stats[speed > 3 ? 'run' : speed > .05 ? 'walk' : 'idle']++;
+          worst = Math.max(worst, distance);
+        }
+      }
+      previous = pts;
+    }
+  } finally { a.remove(); }
+  assert.ok(!C.driver && !C.draw.list.length);
+  assert.ok(stats.walk > 0 && stats.idle > 0 && (tread || stats.run > 0));
+  assert.ok(worst < (tread ? .002 : .001), 'contact moved ' + worst);
+  return worst * 1000;
+}
+for (const hz of [24, 60, 120, 240]) {
+  const hill = replay(hz);
+  let stairs = 0;
+  for (const width of [.28, .3, .32, .34, .38]) for (const start of [.01, .06, .11, .16, .21, .26])
+    for (const rise of [-.168, .168]) stairs = Math.max(stairs, replay(hz, width, rise, start));
+  console.log(hz, 'Hz, worst contact movement in mm, hill', hill.toFixed(3), 'stairs', stairs.toFixed(3));
+}
