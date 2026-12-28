@@ -51,6 +51,14 @@ Three ways to say what stands there in reality, from the cheapest to the dearest
 
 **Bodies.** A house built by hand from several boxes has walls inside its own rooms. `k.mass([[u, v], …], y0, y1)` (or `[u0, v0, u1, v1]`) says before the walls are drawn: here the house is solid. `k.wall` and `k.box` then leave out what lies inside a body, and nothing else changes. For the eleven houses on Lombard and Hyde that took 540 m² of hidden walls down to 22 m², while 2,600 rays a house from outside hit the same surfaces as before (`tools/bake/interiors/strays.mjs` measures it).
 
+## A courtyard on Treasure Island
+
+The C3.4 replacement keeps its existing town slot. The registered shell in `regions/islands/portico.js` supplies the footprint, main levels, three public doors and garage to both the site and the house. `regions/islands/houses.js` assigns the exterior in `src/world/buildings/portico.js` by a point inside that outline. Publish those edits together with the replaced row of `homes/0.bin` and the fitted ground. There is no new ID. Only the avenue name is used on the card.
+
+The public [site drawing](https://media.api.sf.gov/documents/011024_9_SBE_Update.pdf#page=129) and [exterior study](https://media.api.sf.gov/documents/2023_Vertical_SBE_Reports_Combined.pdf#page=30) informed the court, entrances and finishes. The [city’s 2025 account](https://media.api.sf.gov/documents/City__County_of_San_Francisco_IRFDNo.1_TIRB_Ser2025B_OS.pdf#page=418) gives six storeys and 148 homes. Window positions, heights, equipment and planting are estimates. The rooms are fictional. The garage is represented at the entrance. The underground parking deck is omitted.
+
+After the site fit, run `node tools/heavy.mjs bake --as buildings --gb 4 -- node tools/bake/houses/check-portico.mjs`. It reads the working tree, the packed row and the ordinary city facts. To try an isolated fit, set `SF_HOMES` to the directory containing `0.bin` and `SF_LAND` to the corresponding `land.bin`. It checks the three drawing distances, the raised court in the distant mass, the leaf of each door from both sides and a walk to every home. The check writes no data.
+
 ## Doors and the ground in front of them
 
 A front door is where feet meet the house, so its sill has to agree with the ground that is drawn there, and in the first area the ground is measured to the centimetre.
@@ -356,6 +364,7 @@ On 24 and 25 December 2026, with the state of this commit:
 
 ## For the film
 
+- **Treasure Island, near (3974, -2192) at 11 m.** Face the brick span at (4011, -2190) in the afternoon. Rise above the parapet, then settle among the benches in the raised court at (4025, -2210), 10 m above the bay.
 - **Downtown from Coit Tower (1210, -105), at the height of its gallery, looking south:** the Pyramid between Bank of America, the masts of 345 California and the roofs of 505 Montgomery and 580 California, street by street as in reality.
 - **Between two Golden Gateway towers at One Maritime Plaza (1850, 470), 40 m up:** the crossed braces run over the dark glass while the sky slides along in it.
 - **Downtown at night from the south (1500, 2100), 220 m up, looking at (1800, 1300):** lit storeys in the dark glass of the new towers, the old stone ones with single windows.

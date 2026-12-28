@@ -9,6 +9,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp';
 import { footprints, area2, bbox, hashStr, OUT } from '../build/geo.mjs'; import { RAW, WORK, toLocal } from '../data/lib.mjs'; import { EXT, SEA, clamp, simplifyRing, weave } from './lib.mjs'; import { pack, unpack } from './pack.mjs'; import { mover } from './outline-offset.mjs'; import { outlineOf } from './houses/outlines.mjs'; import { knownAt } from '../../src/world/buildings/known.js'; import { axesOf, ROOF_AXIS, foretell, sampler, SECTIONS, SOUTH, WALL_A, WALL_B, WALL_L } from '../../src/world/town/record.js'; import { bodyOf, roofOf } from '../../src/world/buildings/levels.js'; import { sortRoofs, writeRoof } from '../../src/world/town/roof.js'; import { T } from '../../src/world/buildings/types.js'; import { REPLACED as A } from '../../src/world/assets/landmarks/replaced.js'; import { FOOTPRINT_IDS as B } from '../../src/world/assets/waterfront/data.js';
 const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6) + ' s ', ...a), all = n => { const d = path.join(RAW, 'datasf', n), o = []; for (const f of fs.readdirSync(d)) o.push(...JSON.parse(fs.readFileSync(path.join(d, f)))); return o; };
+import { islandHouses, islandReplacement } from './ground/island-houses.mjs';
 import { cityGrid } from './ground/terraces.mjs';
 import { surveyHouse, fitStreet } from './houses/stable.mjs';
 import { openShops } from '../../src/world/buildings/shops.js';
@@ -169,7 +170,11 @@ if (!south && process.argv.includes('--keep-city-garages')) {
     const [before] = await unpack(fs.readFileSync(path.join(OUT, 'homes', file + '.bin'))), was = before.data.o.array;
     for (let j = 0; j < before.n; j++) {
       const i = before.from + j;
-      if (O[i * 2] !== was[j * 2] || O[i * 2 + 1] !== was[j * 2 + 1]) throw new Error('House numbers changed. Rebuild the full garage survey.');
+      if (O[i * 2] !== was[j * 2] || O[i * 2 + 1] !== was[j * 2 + 1]) {
+        if (SORT && before.typed && islandReplacement(i, X0 + O[i * 2] / 4, Z0 + O[i * 2 + 1] / 4,
+          before.x0 + was[j * 2] / 4, before.z0 + was[j * 2 + 1] / 4)) continue;
+        throw new Error('House numbers changed at ' + i + '. Rebuild the full garage survey.');
+      }
       if (out[i].cz < beyond.LINE) GA.set(before.data.gar.array.subarray(j * 6, j * 6 + 6), i * 6);
     }
     checked += before.n;
@@ -191,6 +196,8 @@ log('beyond the county line', fronts.tally);
   for (let k = 0; k < FILES.length; k++) { let b = a + 1; while (b < n && (k === FILES.length - 1 || at[b] < at[n] * (k + 1) / FILES.length || out[b].key === out[b - 1].key)) b++; const cut = (v, s) => v.subarray(a * s, b * s), items = [{ name: 'homes', n: b - a, from: a, x0: X0, z0: Z0, ...(SORT ? { typed: 1 } : {}), data: { o: { array: cut(O, 2), size: 2 }, y: { array: cut(Y, 3), size: 3 }, m: { array: cut(M, 4), size: 4 }, p: { array: P.subarray(at[a] * 2, at[b] * 2), size: 2 }, k: K.subarray(at[a], at[b]), above: above.subarray(over[a], over[b]), rise: GD.subarray(at[a], at[b]), year: cut(YR, 1), rc: { array: cut(RC, 4), size: 4 }, rd: cut(RD, 1), wc: cut(WC, 1), use: { array: cut(US, 2), size: 2 }, gar: { array: cut(GA, 6), size: 6 }, ...(SORT ? { lot: cut(LO, 1) } : {}), ...Object.fromEntries(sortRoofs(RB.slice(a, b)).map((c, i) => ['r' + i, c])) } }];
     let tb = ta, q = tp, v = tv; while (tb < TW.of.length && TW.of[tb] < b) { q += TW.m[tb]; v += TW.over[tb++]; } if (tb > ta) items.push({ name: 'towers', n: tb - ta, first: n + ta, data: { of: Uint16Array.from(TW.of.slice(ta, tb), i => i - a), o: { array: Uint16Array.from(TW.o.slice(ta * 2, tb * 2)), size: 2 }, top: Uint16Array.from(TW.top.slice(ta, tb)), on: Uint8Array.from(TW.on.slice(ta, tb)), corners: Uint8Array.from(TW.m.slice(ta, tb)), p: { array: Int16Array.from(TW.p.slice(tp * 2, q * 2)), size: 2 }, k: Uint8Array.from(TW.k.slice(tp, q)), above: Uint8Array.from(TW.above.slice(tv, v)), ...Object.fromEntries(sortRoofs(TW.roof.slice(ta, tb)).map((c, i) => ['r' + i, c])) } }); ta = tb; tp = q; tv = v; // towers are numbered after all houses
     fitStreet(items[0], out, coarse, RB);
+    // The preliminary survey has no type or tower tables yet.
+    if (!south && SORT && k === 0) islandHouses(items, coarse);
     const p = pack(items); fs.writeFileSync(path.join(DIR, `${FILES[k]}.bin`), p); bytes += p.length; a = b; } log(FILES.length, 'files of houses,', (bytes / 1e6).toFixed(2), 'MB'); }
 // Addresses are only read when somebody clicks a house. "0000 2801 LEAVENWORTH         ST0000" -> 2801 Leavenworth St
 const word = w => w.replace(/^0+(?=\d)/, '').toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()), street = a => { const m = /^(\S+)\s+(\S+)\s+(.+?)\s+([A-Z]{2})?\d{4}/.exec(a ?? ''); return m && +m[2] ? `${+m[2]} ${m[3].trim().split(/\s+/).map(word).join(' ')}${m[4] ? ' ' + word(m[4]) : ''}` : ''; }; { const names = [''], ix = new Map([['', 0]]), no = new Uint16Array(n), st = new Uint16Array(n); where.map(street).forEach((a, i) => { const m = /^(\d+) (.+)$/.exec(a); if (!m) return; no[i] = +m[1]; if (!ix.has(m[2])) { ix.set(m[2], names.length); names.push(m[2]); } st[i] = ix.get(m[2]); }); if (!south) fs.writeFileSync(path.join(process.env.HOMES ?? OUT, 'addresses.bin'), pack([{ name: 'addresses', names, data: { no, st } }], { report: true })); }
