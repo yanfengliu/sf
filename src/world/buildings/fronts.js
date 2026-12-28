@@ -20,10 +20,43 @@ export function stairs(K, F, s0, s1, d0, d1, y0, y1, { solid = false, free = 'LR
     if (!solid && lod < 2) { const c = (s + e) / 2, h = 0.86, q = top(d1) + h; g.pen(MAT.TRIM, st.railIron ? st.railCol : st.trimCol, sd, 0); if (st.railIron) bar(g, F.p(c, foot, d1 - 0.05), F.p(c, q, d1 - 0.05), 0.02); else { F.box(c - 0.08, c + 0.08, foot, q + 0.1, d1 - 0.13, d1 + 0.05, 'FLR'); F.box(c - 0.105, c + 0.105, q + 0.1, q + 0.15, d1 - 0.155, d1 + 0.075); } bar(g, F.p(c, q, d1 - 0.05), F.p(c, top(d0) + h, d0), st.railIron ? 0.018 : 0.035); if (!lod) for (let i = 1; i < n * 2; i++) { const d = d1 - 0.05 - (d1 - 0.05 - d0) * i / (n * 2); bar(g, F.p(c, top(d) - 0.02, d), F.p(c, top(d) + h, d), st.railIron ? 0.008 : 0.016); } } }
 }
 
+// The upper tread can end well in front of the wall, even when the
+// door has no columns or canopy. Continue to the threshold at floor level.
+export function landing(K, F, h, p, foot, columns = false) {
+  const { g, st, sd, lod } = K, a = h.s0 - 0.30, b = h.s1 + 0.30, y = h.floor;
+  if (foot != null) {
+    g.pen(st.baseMat, st.baseCol, sd, st.board || 1);
+    F.box(a, b, Math.min(y - 0.24, foot), y - 0.12, 0, p - 0.03, 'FLR');
+  }
+  g.pen(MAT.STONE, st.stepCol, sd, 9);
+  F.box(a - 0.03, b + 0.03, y - 0.12, y, 0, p, 'FLRT');
+  if (columns || !h.steps || h.steps.y1 - h.steps.y0 <= 0.7) return;
+  // Return the low walls or handrails along the two open sides.
+  const solid = st.kind !== 'edwardian';
+  for (const [s, k] of [[h.s0 - 0.12, -1], [h.s1 + 0.12, 1]]) {
+    const m = s + k * (solid ? 0.085 : 0.045);
+    if (solid) {
+      g.pen(MAT.STUCCO, st.wallCol, sd, st.board || 1);
+      F.box(m - 0.085, m + 0.085, y, y + 0.84, 0, p, 'LR');
+      g.pen(MAT.TRIM, shade(st.wallCol, 0.97), sd, 0);
+      F.box(m - 0.10, m + 0.10, y + 0.84, y + 0.875, 0, p, 'FLRT');
+    } else {
+      g.pen(st.railIron ? MAT.METAL : MAT.TRIM, st.railIron ? st.railCol : st.trimCol, sd);
+      F.box(m - 0.045, m + 0.045, y, y + 0.22, 0, p, 'LRT');
+      if (lod > 1) continue;
+      const r = st.railIron ? 0.02 : 0.035;
+      bar(g, F.p(m, y + 1.07), F.p(m, y + 1.07, p), r);
+      for (let d = p - 0.03; d > 0; d -= lod ? p : 0.14) {
+        bar(g, F.p(m, y + 0.22, d), F.p(m, y + 1.07, d), d < p - 0.04 ? r * 0.46 : r);
+      }
+    }
+  }
+}
+
 // ---- the porch around a door. h: the opening { s0, s1, y1, floor, gnd }; p: how far it stands before the wall
 export function portico(K, F, h, p, { pediment = false, foot = null } = {}) {
   const { g, st, lod, sd } = K, a = h.s0 - 0.3, b = h.s1 + 0.3, top = h.y1 + 0.02, S = lod > 1 ? 'FLR' : 'FLRTB', T = st.trimCol;
-  if (p > 0.3) { if (foot !== null) { g.pen(st.baseMat, st.baseCol, sd, st.board || 1); F.box(a, b, foot, h.floor - 0.12, 0, p - 0.03, 'FLR'); } g.pen(MAT.STONE, st.stepCol, sd, 9); F.box(a - 0.03, b + 0.03, h.floor - 0.12, h.floor, 0, p, 'FLRT'); }
+  if (p > 0.3) landing(K, F, h, p, foot, true);
   const base = Math.min(h.y0, h.gnd - 0.3), high = h.floor - h.gnd > 0.7 || !!h.stair; if (p <= 0.3 && high) { g.pen(st.baseMat, st.baseCol, sd, st.board || 1); for (const s of [h.s0 - 0.15, h.s1 + 0.15]) F.box(s - 0.12, s + 0.12, base, h.floor, 0, 0.07, lod ? 'FT' : 'FLRT'); }
   g.pen(MAT.TRIM, T, sd, 0); for (const s of [h.s0 - 0.15, h.s1 + 0.15]) { F.box(s - 0.09, s + 0.09, p <= 0.3 && !high ? base : h.floor, top, 0, 0.05, lod ? 'F' : 'FLR'); if (p < 0.5) continue; const d = p - 0.15; if (st.square || lod > 1) F.box(s - 0.085, s + 0.085, h.floor, top, d - 0.085, d + 0.085, 'FLR'); else bar(g, F.p(s, h.floor, d), F.p(s, top, d), 0.08, lod ? 6 : 12); if (!lod) for (const [y0, y1, e] of [[h.floor, h.floor + 0.14, 0.115], [top - 0.2, top - 0.14, 0.1], [top - 0.1, top, 0.125]]) F.box(s - e, s + e, y0, y1, d - e, d + e); }
   const d = Math.max(p, 0.1), y1 = top + 0.27; F.box(a, b, top, y1, 0, d, lod > 1 ? 'FLRB' : 'FLRB'); F.box(a - 0.09, b + 0.09, y1, y1 + 0.09, 0, d + 0.1, 'FLRTB'); if (!lod) { F.box(a - 0.03, b + 0.03, top + 0.1, top + 0.125, 0, d + 0.02); for (let s = a + 0.08; s < b - 0.04; s += 0.13) F.box(s, s + 0.065, y1 - 0.075, y1, 0, d + 0.055, 'FLRB'); }

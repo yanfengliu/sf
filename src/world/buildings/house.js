@@ -14,7 +14,7 @@ import { age, fitFront, fitSide } from './fixtures.js';
 import { lateFloor } from './lights.js';
 import { BACK, buildRear, buildTops, leaf, openRear, rearOf, topsOf } from './rears.js';
 import { dropAt, gallery, lampion, lampions, pagoda } from './china.js';
-import { RISER, TREAD, archway, bands, beams, canopy, chimney, crest, decked, frieze, hood, hotel, pent, braces, piers, portal, portico, quoins, shutters, spandrels, stairs, sunburst } from './fronts.js';
+import { RISER, TREAD, archway, bands, beams, canopy, chimney, crest, decked, frieze, hood, hotel, landing, pent, braces, piers, portal, portico, quoins, shutters, spandrels, stairs, sunburst } from './fronts.js';
 
 const clip = (p, a, b, c) => { const o = []; for (let i = 0; i < p.length; i++) { const q = p[i], r = p[(i + 1) % p.length], d = a * q[0] + b * q[1] + c, e = a * r[0] + b * r[1] + c; if (d <= 1e-7) o.push(q); if ((d < -1e-7 && e > 1e-7) || (d > 1e-7 && e < -1e-7)) { const t = d / (d - e); o.push([q[0] + (r[0] - q[0]) * t, q[1] + (r[1] - q[1]) * t]); } } return o; };
 const mix3 = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k)), area = p => { let a = 0; for (let i = 1; i + 1 < p.length; i++) a += (p[i][0] - p[0][0]) * (p[i + 1][1] - p[0][1]) - (p[i + 1][0] - p[0][0]) * (p[i][1] - p[0][1]); return Math.abs(a) / 2; };
@@ -77,6 +77,7 @@ function make(r, lod) {
   }
   function porch(F, h) {
     if (h.steps) { const q = h.steps, e = q.y1 - q.y0 > 0.7 ? 0.12 : 0; stairs(K, F, h.s0 - e, h.s1 + e, q.d0, q.d1, q.y0, q.y1, { solid: st.kind !== 'edwardian', free: e ? 'LR' : '' }); }
+    if (h.p > 0.3 && h.porch !== 'portico') landing(K, F, h, h.p, h.foot);
     const kind = h.porch; if (kind === 'portico' && (h.p || st.entryTrim)) portico(K, F, h, h.p, { pediment: st.type === KNOWN.QUEEN_ANNE || r.seed % 3 === 0, foot: h.p ? h.foot : null }); else if (kind === 'arch' || kind === 'tunnel') archway(K, F, h, h.s1 - h.s0 > 1.7 ? 'seg' : 'round', st.win.trim > 0 || r.seed % 2 === 0); else if (kind === 'hood') hood(K, F, h, st.kind !== 'edwardian'); else if (kind === 'portal') portal(K, F, h); else if (kind === 'flush' && (st.awnhood || r.un > 3)) canopy(K, F, h); else entryFrame(F, { ...h, y0: h.gnd }, st, lod);
   }
   // Gables over the street: { s0, s1, y0, top, s, pts } from the height where both slopes have begun; s: where the peak is.
