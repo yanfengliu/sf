@@ -2,7 +2,7 @@
 // at tide level. Meet the existing street heights on both ground
 // sheets and in the distant elevation grid. u is east into the block,
 // v runs south along the Avenue of the Palms. See regions/islands/notes.md.
-import { local, garage, garden, lobby, main, world } from '../../../regions/islands/portico.js';
+import { local, garage, garden, lobby, main, world, johnsonPoint, johnsonSlot } from '../../../regions/islands/portico.js';
 import { LINE, PLACE } from '../../../src/world/ground/facts.js';
 
 const ramp = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
@@ -60,14 +60,7 @@ export function palmDrive(name, drives) {
 // temporary curb at 4.56 m put walkers in the parked row. Carry the
 // walk past the driveway and crossing and taper back at each end.
 export const walkEdge = 5.9;
-export function johnsonPoint(along, out) {
-  const [u, v] = garage.at, [a, b] = garage.aim;
-  return world(u + out * a - along * b, v + out * b + along * a);
-}
-export function johnsonSlot(x, z) {
-  const [u, v] = garage.at, [a, b] = garage.aim, [r, t] = local(x, z);
-  return [-(r - u) * b + (t - v) * a, (r - u) * a + (t - v) * b];
-}
+export { johnsonPoint, johnsonSlot };
 
 export function palmCurb(name, lines, map, x0, z0, cross) {
   if (name !== 'N1') return;
