@@ -29,6 +29,22 @@ for (let k = 0; k <= m; k++) if (Math.abs(x[k]) <= 2.35) {
   assert.equal(lot[k], walk[k]);
 }
 assert.equal(walk[0], 101.2);
+
+// A negative recess requests a level door pad at the inside of a corner.
+// Keep its depth positive in the mesh, and leave ordinary front steps alone.
+for (const pad of [true, false]) {
+  const sill = landings([-4, 8, 21, -1, 0, 0.51, pad ? -0.72 : 0.72]);
+  const added = [];
+  sill.corners({ at: () => PLACE.WALK }, (x, z) => added.push([x, z]));
+  assert.equal(added.length, pad ? 20 : 4);
+  assert.equal(added.some(([x, z]) => x === -4.72 && z === 8), pad);
+  assert(added.every(([x]) => x <= -3.82 && x >= -5.08));
+  const walk = [18, 23, 26], lot = [18, 23, 26];
+  const both = 1 << PLACE.WALK | 1 << PLACE.LOT;
+  sill.fit([-4.6, -4.72, -4.8], [8, 8, 8], [both, both, both | 1 << PLACE.ROAD], lot, walk);
+  assert.deepEqual(walk, [pad ? 20.965 : 18, 20.965, 26]);
+  assert.deepEqual(lot, walk);
+}
 assert.equal(streetBox(boxOf('F12'))[3], 11760);
 assert.deepEqual(streetBox(boxOf('F11')), boxOf('F11'));
 
@@ -54,4 +70,4 @@ const close = [[edge - 0.03, 10837], p[2]];
 insert(0, close, [2, 4]);
 assert.equal(close.length, 2);
 assert.deepEqual(close[0], p[1]);
-console.log('Driveway height, road protection and matching street edges passed.');
+console.log('Driveway height, door pads, road protection and matching street edges passed.');

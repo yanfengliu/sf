@@ -1,7 +1,7 @@
 // A half-metre building mask misses the tips of some corners. After the
 // lines are sealed, leave room there for the face of the curb. Move any
 // shared endpoint once, including the ends of paths that meet it.
-import { LINE } from '../../../src/world/ground/facts.js';
+import { LINE, PLACE } from '../../../src/world/ground/facts.js';
 import { Segments, clamp, dist, inPoly } from '../lib.mjs';
 import { COUNTY } from './south.mjs';
 
@@ -26,7 +26,7 @@ export function clearance(homes) {
     return [u * scale, v * scale];
   }
 
-  function curbs(lines, doors = []) {
+  function curbs(lines, doors = [], street) {
     const shared = new Map(), ids = new Map();
     for (const l of lines) for (const p of l.p) if (p[1] >= COUNTY) {
       const id = Math.round(p[0] * 100) + ',' + Math.round(p[1] * 100);
@@ -60,6 +60,33 @@ export function clearance(homes) {
     }
     for (const [id, { nx, nz, reach }] of sides) for (const p of shared.get(id)) {
       p[0] += nx * reach; p[1] += nz * reach;
+    }
+    // One rounded corner on G11 cuts straight across a recessed doorway.
+    // The aerial shows a continuous strip of concrete along the return.
+    // Carry the gutter around the outside of a single shallow doorstep.
+    const corner = doors.find(d => d.kind === 'door' && Math.hypot(d.x + 3398.71, d.z - 10849.76) < 0.15);
+    if (corner) {
+      const { x, z, recess, out: [u, v] } = corner;
+      for (const points of shared.values()) {
+        const [px, pz] = points.values().next().value;
+        const run = (px - x) * u + (pz - z) * v, along = Math.abs((px - x) * v - (pz - z) * u);
+        if (run < 0.15 || run > recess + 1.25 || along > 2.8) continue;
+        const shift = Math.min(1, (2.8 - along) / 1.8) * Math.max(0, recess + 1.22 - run);
+        for (const p of points) { p[0] += shift * u; p[1] += shift * v; }
+      }
+      // The last triangles behind a rounded curb can have no labelled
+      // edge. Their centre must now fall on the walk as well.
+      const { v: cells, W, x0, z0 } = street;
+      const left = Math.floor(x - x0), top = Math.floor(z - z0);
+      for (let j = top - 3; j <= top + 3; j++) for (let i = left - 3; i <= left + 3; i++) {
+        if (i < 0 || j < 0 || i >= W || j * W + i >= cells.length) continue;
+        const dx = x0 + i + 0.5 - x, dz = z0 + j + 0.5 - z;
+        const t = dx * u + dz * v;
+        if (t >= 0.2 && t <= 2.05 && Math.abs(dx * v - dz * u) < 2 && cells[j * W + i] === PLACE.ROAD) {
+          cells[j * W + i] = PLACE.WALK;
+        }
+      }
+      corner.pad = true;
     }
     let moved = 0, peak = 0;
     for (let pass = 0; pass < 5; pass++) {
