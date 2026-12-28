@@ -15,6 +15,22 @@ import { T } from './types.js';
 // The Painted Ladies on Alamo Square, 710 to 720 Steiner Street, by Matthew Kavanaugh; photographs at the top of ladies.js.
 const lady = (no, x, z, year, wall, trim, sash, door, roof, ...gar) => ({ at: [x, z], type: T.QUEEN_ANNE, gar: [gar], name: `Painted Lady, ${no} Steiner Street`, front: [-0.9876, 0.157], set: { traced: 'lady' + no, year, wall, side: wall, trim, sash, door, roof, winW: 0.9, winH: 1.85 } });
 export const KNOWN = [
+  // Southern sills, matched to the finished ground and the measured lot lines.
+  // The stairs themselves are inferred. drop and landing are metres, turn is
+  // the direction from the upper door towards its garage along the frontage.
+  // hall gives the measured recess of the door to orient an interior by.
+  // Keep all 52 generated flats when the secondary parcel is known.
+  // Without the survey the fallback uses the bottom lit teaching
+  // floor as well. Both area allowances are layout estimates.
+  { at: [-4287, 10590.25], set: { approach: { drop: 2.84, landing: 0.87, hall: 0.30, lowest: -1, flatArea: 93, classArea: 57 } } },
+  { at: [-2383, 10752], set: { approach: { bridge: 4.60, hall: 0.30 } } },
+  { at: [-3233.5, 11578.5], set: { approach: { drop: 1.90, landing: 0.79 } } },
+  { at: [-5264.5, 11648.25], set: { approach: { drop: 2.26, landing: 0.80, hall: 0.30 } } },
+  { at: [-3504.5, 11457.5], set: { approach: { drop: 3.42, turn: 1, count: 19 } } },
+  { at: [-3501.75, 11465], set: { approach: { drop: 3.31, turn: -1, count: 18 } } },
+  // A whole storey below the bank on the street side. Enter by the path
+  // off the northwest corner, at 70 percent along the west-facing wall.
+  { at: [-3731.75, 11523.25], set: { approach: { drop: 1.89, landing: 0.88, hall: 0.35, side: { edge: 13, at: 0.7 } } } },
   lady(722, -1148.25, 2784.25, 1892, '3B4860', 'D2D5DC', '3B5665', '6E1518', '574E46', 10, 2.97, 2.3), lady(720, -1148.75, 2793.5, 1894, '827A5C', 'C8C18F', '2F3D45', '3E3A2E', '5C5650', 2, 5, 2.5), lady(718, -1148, 2800.25, 1894, '827E69', 'E2E0D5', '2B3036', '4B3327', '5C5650', 0, 1.35, 2.5), lady(716, -1145.5, 2807.25, 1894, 'CBA76B', 'ECEBE5', 'E4E4E0', 'E6E3DA', '6F5348', 0, 1.46, 2.5),
   lady(714, -1144, 2814.25, 1894, 'E0D6C8', 'D2C3A4', 'DCD2B4', '3A2320', '735648', 0, 1.46, 2.5), lady(712, -1142.5, 2821.25, 1895, '90BDC5', 'E8E5DB', '436C80', '35536E', '4D4C4F', 0, 1.46, 2.5), lady(710, -1141.5, 2828.25, 1895, '6C5D47', 'EFEBE2', 'EFEBE2', 'E4DCCB', '675F56', 0, 1.59, 2.7),
   // The health centre over the east mouth of the Broadway Tunnel (photographs at the top of health.js); the colours are for the far version.

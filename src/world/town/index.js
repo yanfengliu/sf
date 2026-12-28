@@ -67,7 +67,7 @@ export class Town {
     return this.whole = Promise.all([near, far]).then(([, lot]) => this.late(lot, open)).then(more);
   }
   async late(lot, open) { const T = trickle(this.engine), tab = this.tables(lot), [index, sent] = T.buffer(lot.idx, { index: true }); await Promise.all([sent, ...tab.map(t => T.texture(t)), open]); const tiles = this.tiles(lot, index, 0, tab); await turns(this.engine).hurry(tiles.soft); this.put(lot, tiles); for (let k = 0; k < lot.runs.length; k++) tiles.turn(k, true); }
-  // The houses south of the county line (tools/bake/houses/south.mjs) are one more lot. It comes when one could see it, from the southern half of the city or from high up, and never with a first visit. They count on after the houses of the city, but T.n stays the number of these: residents, rooms and shops know no others.
+  // The houses south of the county line (tools/bake/houses/south.mjs) are one more lot. It comes when one could see it, from the southern half of the city or from high up, and never with a first visit. They follow the houses of the city. T.n counts only the original survey. The outline table and working street doors cover both lots.
   sees(eye) { return !this.south && this.whole && (eye.z > 3600 || eye.y > 150); }
   more(now) { return this.south ??= (async () => { await this.whole; const n = this.T.n, lot = await this.lot(SOUTH.map(k => ({ sections: [k], first: n }))); if (now) this.put(lot, this.tiles(lot, new THREE.BufferAttribute(lot.idx, 1), 1)); else await this.late(lot); this.T.n = n; })().catch(e => console.error('[houses] south of the city', e)); }
   async awaited() { let on = true; this.more(true).then(() => { on = false; }); while (on) { trickle(this.engine).flush(); await new Promise(r => setTimeout(r, 4)); } }
@@ -88,7 +88,7 @@ export class Town {
   take(d, eye) {
     if (d.error) { console.error('town worker', d.error); return 0; }
     const g = d.g, nv = g.pos.length / 3; if (d.cell !== undefined) { if (this.far.busy(d.cell)) return -1; this.asked.delete(d.cell); if (this.gap(d.cell, eye) > this.wide(d.cell) * KEEP) return 0; this.enter(d.cell, g); return nv; }
-    const key = -1 - d.house, [k, j] = this.asked.get(key), q = this.held.get(k); if (q && this.busy(q, j)) return -1; this.asked.delete(key); if (!q || this.want(q, j, eye) !== d.lod) return 0; const old = q.near.get(j), h = this.pages.put(named(g), nv, balls(q.ball.subarray(j * 4, j * 4 + 4)), d.parts); q.near.set(j, h); this.away.keep(this.pages, h, d.house); if (d.house < this.T.n) doors.come('t' + d.house, { town: d.house }, d.doors); if (old) this.pages.drop(old); else this.pages.show(q.h, j, false); q.lod[j] = d.lod; return nv;
+    const key = -1 - d.house, [k, j] = this.asked.get(key), q = this.held.get(k); if (q && this.busy(q, j)) return -1; this.asked.delete(key); if (!q || this.want(q, j, eye) !== d.lod) return 0; const old = q.near.get(j), h = this.pages.put(named(g), nv, balls(q.ball.subarray(j * 4, j * 4 + 4)), d.parts); q.near.set(j, h); this.away.keep(this.pages, h, d.house); if (d.house >= 0 && d.house < this.T.o.length / 2) doors.come('t' + d.house, { town: d.house }, d.doors); if (old) this.pages.drop(old); else this.pages.show(q.h, j, false); q.lod[j] = d.lod; return nv;
   }
   // Is house j of a block still dissolving into another version?
   busy(q, j) { const h = q.near.get(j); return h ? this.pages.busy(h) : this.pages.busy(q.h, j); }
