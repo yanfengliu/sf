@@ -1,10 +1,11 @@
-// Refit public stairways and the standing places on UN Plaza while
+// Refit public stairways and standing places in the plazas while
 // keeping the addresses and turns already written in both days. Run once
 // after porches.mjs.
 //   node tools/bake/life/public-stairs.mjs --dir <life> --out <trial>
 // Review the nets for J3, K4, J5 and the corresponding raw files under
 // <trial>/stage before installing them together.
 import fs from 'node:fs';
+import { gameFloor } from './square-paths.mjs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
@@ -524,6 +525,7 @@ function markEdges(parts, g, [mx, mz], edge) {
   deck.blocks = Int32Array.from(blocks);
   deck.noStand = new Uint8Array(total / 8);
   maps.forEach((map, i) => deck.noStand.set(map, blocks[i * 5 + 4] / 8));
+  if (item(parts, 'net').sheet === 'K4') gameFloor(deck, [mx, mz]);
 }
 
 function grid() {

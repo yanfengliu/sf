@@ -11,8 +11,20 @@ export const styleOf = name => { const s = STYLE[name]; return s === undefined ?
 export const PIECE = 12; // numbers in a piece of motion: slot, movement, from x, z, y, time, to x, z, y, time, direction, and in what: 0 on the ground, otherwise slot of the bus * 4 + its body + 1, and places and direction are those inside it (riders.js). cycle and halt: on a bicycle, riding and with one foot on the ground (cabs.js, cycles.js). From swing on: at play and in ball games (../play); on a swing or behind it the last number says which one (../play/swing.js)
 export const TREAD = -400; // on a moving stair and its landings, between bench heights and lawn slopes
 export const MOVES = ['walk', 'look', 'chat', 'listen', 'phone', 'photo', 'call', 'drink', 'idle', 'sit', 'sitphone', 'rest', 'watch', 'sittalk', 'sitlisten', 'read', 'nod', 'hold', 'grass', 'legs', 'picnic', 'squat', 'kneel', 'drive', 'aboard', 'eat', 'coffee', 'cycle', 'halt', 'swing', 'slide', 'run', 'crawl', 'climb', 'hop', 'pushswing', 'racket', 'shuffle', 'forehand', 'backhand', 'service', 'dribble', 'shoot', 'pass', 'kick',
-  'board', 'boardpush', 'ollie', 'pullup', 'pushup', 'squats', 'lunge', 'situp', 'stretchleg', 'taichi', 'guitar', 'rollskate', 'ready', 'batwait', 'bat', 'pitch', 'throw', 'catch', 'field', 'crouch', 'bump', 'set', 'spike', 'serveup', 'bowl', 'toss', 'frisbee', 'cheer', 'clap', 'fielding' /* ready, with a glove on */], M = Object.fromEntries(MOVES.map((n, i) => [n, i]));
-export const SEAT = 0.45, seated = m => m >= M.sit && m <= M.nod || m >= M.drive && m <= M.coffee, down = m => m > M.hold && m < M.drive, AHEAD = 0.45, LAWN = 200; // whoever sits is drawn round the point below their hips, SEAT under the top of the seat; those of down() are on the ground. AHEAD: where they stand before they sit down. The last number of a piece of motion is minus the height of the seat in centimetres for people on a bench, -LAWN for those on the ground
+  'board', 'boardpush', 'ollie', 'pullup', 'pushup', 'squats', 'lunge', 'situp', 'stretchleg', 'taichi', 'guitar', 'rollskate', 'ready', 'batwait', 'bat', 'pitch', 'throw', 'catch', 'field', 'crouch', 'bump', 'set', 'spike', 'serveup', 'bowl', 'toss', 'frisbee', 'cheer', 'clap', 'fielding' /* ready, with a glove on */, 'stone', 'deal', 'crate'], M = Object.fromEntries(MOVES.map((n, i) => [n, i]));
+
+// A game turn runs between two resting poses. Travelling down to the
+// chair, standing up, or waiting for somebody else's move uses only
+// the slight motion of the waiting pose. Cut turns ease in and out too.
+export const playing = m => m >= M.stone && m <= M.crate;
+export function boardReach(t, seat, from, until, turn) {
+  const idle = .19 + .09 * Math.sin(t * .93 + seat * 1.7);
+  if (!turn || t <= from || t >= until) return idle;
+  const u = Math.min(1, t - from, until - t);
+  const w = .5 - .5 * Math.cos((until - t) * (8 * Math.PI / TURN));
+  return idle + ((turn === 2 ? .64 : 1) - idle) * w * w * u * u * (3 - 2 * u);
+}
+export const SEAT = 0.45, seated = m => m >= M.sit && m <= M.nod || m >= M.drive && m <= M.coffee || playing(m), down = m => m > M.hold && m < M.drive, AHEAD = 0.45, LAWN = 200; // whoever sits is drawn round the point below their hips, SEAT under the top of the seat; those of down() are on the ground. AHEAD: where they stand before they sit down. The last number of a piece of motion is minus the height of the seat in centimetres for people on a bench, -LAWN for those on the ground
 // Who sits down in the open: which share of the stays, or of the stops on a stroll, and on what: the first that is there and free.
 export const SITS = {
   bench: [1, 'bench', 'lawn'], outing: [0.95, 'lawn', 'bench'], grass: [1, 'lawn', 'bench'], beach: [0.5, 'lawn'], event: [0.5, 'lawn'], playground: [0.65, 'bench'], bite: [0.8, 'bench', 'lawn'], cone: [0.5, 'bench'], stop: [0.6, 'bench'],

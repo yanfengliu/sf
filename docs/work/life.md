@@ -335,6 +335,22 @@ The ground plans (`stage`) measure against the houses, sidewalks and things as t
 
 The ground plans need the crowds of all days that shall be shown (`data/work/life/crowds.json`, written by every run of the whole city). Before that `usual.mjs --sheet all`, when customers or prices have changed.
 
+### Morning exercises and table games
+
+Once both days, the diaries and the public stairs are in place, fit the existing visits to the seats and the two lawns. Keep the ordinary days until the comparison passes.
+
+```
+node tools/heavy.mjs bake --as life --gb 4 -- node tools/bake/life/squares.mjs --dir <days> --out <overlay> --days 179,190
+node tools/heavy.mjs bake --as life --gb 4 -- node tools/life/squares.mjs --dir <days> --after <overlay> --days 179,190 --fit
+node tools/heavy.mjs bake --as life --gb 3 -- node tools/life/poses.mjs all
+```
+
+Copy the checked K3 and K4 hour files into the matching days and `K4/net.bin` into K4. Repeating the fit on those files should give identical bytes. Use `--disk` on both square commands only for private trials with uncommitted ground.
+
+At Washington Square the two morning groups face one way. At Portsmouth Square the upper terrace has another group. Diaries distinguish a game of cards from Chinese chess. Around each table a party keeps its place across the hour. Complete chair schedules can trade places to reduce the time that two identical body models sit side by side. The seats and table tops come from `regions/north-beach/portsmouth-plan.js`.
+
+The new columns hold positions, the approach to each chair and the last turns around the garage, steps, furniture and rails. A small standing mask keeps other visiting parties off the furniture. The comparison checks all ordinary visits for the first position and up to four moves, and checks the rest of the K4 network byte for byte. Each route joins its own public footway. The original trips and crossing waits remain in place. The replay compares the stored event bytes, both companions at the closest instant, the heights of their paths and the time to arrive before live avoidance. With `--fit` it also samples each seated body at 33 points between waiting and reaching, including the grip over the tabletop and clearance from the seat frame. A smaller person can sit with heels off the pavement. The page changes whose turn it is every 31 seconds. The cards and pieces on the table stay in place.
+
 ## Never
 
 Checked over the whole record of a day, for everybody (`test.mjs`):
@@ -462,7 +478,7 @@ What the facts do not say and somebody had to decide. The number behind each sta
 - At Chinatown station on K4, use the public hall and plaza at (994.75, 752) when assigning homes and jobs. The old footprint still has 24 simulated households with 29 residents and an office with six workers. Keep their north entrance near (993.70, 731.70) until those assignments and both days have been rebuilt together. Match the site by position because the door number changes between surveys.
 - **New buildings:** the homes of `data/work/houses/late.json` are lived in (66 the assessor's roll did not have; the others stand on lots whose people were there already). Offices and shops in the new houses have no workers and customers of their own yet.
 - **Wider sidewalks on Market Street** at 21 places: the lanes keep clear of them since 27 December, 05:15 (`keep.mjs`; five values beside the island of Lotta's Fountain stand there by hand: at the next whole run measure the lanes anew before the trips are written and look whether they are still needed); bus stops and footways still follow the older ground. The four openings at 16th and 24th Street (`regions/soma/entrances/plazas.plan.js`) are not in the ground plans yet.
-- **Then:** the players and the morning groups of Portsmouth Square and Washington Square (`regions/north-beach/portsmouth-plan.js`); runners, bicycles and dogs on the promenade of Crissy Field; hand trucks, crates and people who lean at a wall; bicycles at the racks; riders for the trains at 4th and King; the parked cars once more when the parklets have been cleared.
+- **Then:** runners, bicycles and dogs on the promenade of Crissy Field, hand trucks and crates, people leaning against a wall, bicycles at the racks and riders for the trains at 4th and King. Check the parked cars again when the parklets have been cleared.
 
 **Tried at junctions and dropped:** whoever drives into a crossing needs the next one too when no car can stand between the two (239 cars taken out instead of 179 around Hyde and Lombard); whoever waits for room in a full street is let in (no difference). Left as they are: long queues at turns into full streets, and cars that stand in the offset crossing at (−92, 280).
 
