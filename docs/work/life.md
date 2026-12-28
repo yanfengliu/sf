@@ -136,11 +136,11 @@ The day of the whole city is computed once in Node and written down as files (`t
 
 **Streets without a mapped sidewalk** (`sides.mjs`). In the south of the city the open map has the streets only: 4,003 of them, 484 km that people walked in the middle of the roadway. The ground as it is drawn knows better: 3,026 have a sidewalk on both sides, 442 on one. Both sides of every centre line are measured, two lines laid on the sidewalks (708 km), joined at 8,546 corners, with 5,741 crossings and 2,946 ties to the ways of the map. 305 streets (49 km) without any drawn sidewalk are walked along the rim, facing the cars; 219 that exist on paper only are left out. 47 km of 3,758 are still walked in the roadway, most of them park and Presidio roads without a sidewalk.
 
-**Down into the stations** (`stairs.mjs`). Whoever takes a train under Market Street goes to one of the 29 ways down that regions/soma/entrances builds, walks between the parapets and down the right half of the steps, and is gone where the passage hides them; whoever arrives comes up there. Nobody walks over the openings. People do not stand on the moving stairs yet, they all take the steps. Entrances through sunken squares (Hallidie Plaza, United Nations Plaza, Harvey Milk Plaza) and those in the Mission stay as they were.
+**Down into the stations** (`stairs.mjs`). The ordinary flights take people both ways. At 25 moving stairs, riders coming up can also step onto a tread, follow it at the speed of the visible steps and walk off at the landing. At 16th and 24th Street Mission the four openings keep the walkers and waiting places outside the parapets. The lift routes stay open. The same landing lines, step spacing and clock serve the nearby and distant views.
 
-**High platforms** (`platforms.mjs`). At Folsom, Brannan and 2nd and King, where regions/embarcadero draws them between the tracks, the riders of the N wait up there, near the shelters first, and come and go by the ramps at the ends; the trains stop beside the middle of the platform and keep their steps folded there, so everybody gets on and off without a step (`rails.bin`, `wd` 4). The short one at 4th and King stays empty, because in the timetable the N ends a hundred metres before it.
+**High platforms** (`platforms.mjs`). At Folsom, Brannan and 2nd and King the riders of the N wait near the shelters and come and go by the ramps at the ends. At 4th and King the 22 m platform meets the middle doors of the paired cars. Their outer doors stay closed. The train fits between the crossings and keeps its steps folded at the platform (`rails.bin`, `wd` 4).
 
-**At the tables outside cafés** (`tools/bake/life/terraces.mjs`, `cafes.mjs`, `dishes.js`). Of the 471 places the simulation gives seats outside, 246 have tables: where the sidewalk leaves six feet to walk, in front of the drawn door, off trees, meters and hydrants. Whoever eats or drinks in such a place may sit out there, few in the early morning and late in the evening, most around noon (`LIKE` in `page.mjs`): 3,700 guests on the Tuesday, 4,100 on the Saturday. Friends who came together share a table; a party takes the smallest free one that is large enough, and four minutes pass before the next. They come from the door of the place, walk round the tables, sit down, eat or drink as long as the record says, and leave; whoever has finished talks or looks at the phone. Plate, bowl, cup and glass before them and the fork in the hand are drawn within 60 metres.
+**At the tables outside cafés** (`tools/bake/life/terraces.mjs`, `cafes.mjs`, `dishes.js`). There are 435 tables with 1,080 seats at 259 shops. The tables stand clear of doors, trees, meters and hydrants and leave six feet for walking. Most guests come around noon. Friends share the smallest free table big enough for the party, with four minutes between parties. They walk around the tables, take their seats and eat or drink for as long as their visit lasts. When someone finishes early they can talk or look at their phone. Plates, bowls, cups, glasses and forks appear within 60 m.
 
 **Cars** (`roads.js`, `driving.js`, `rolling.js`). A trip follows the lanes painted on the street, keeps its distance, stops at lights, stop signs and for people on the crosswalk, and gives way. At a junction without lights whoever has stood at the line for more than twenty seconds gets the next turn (`turnOf`): nobody whose way crosses theirs sets out before them. That took the cars that a jam removes around Hyde and Lombard from 203 to 179 in fourteen minutes, and those that stand for more than 45 seconds from 70 to 45. The simulation finds ways without knowing how many others want the same street; `tools/bake/life/spread.mjs` then counts the cars on every piece of street in twenty minutes against its lanes and its share of green, and whoever meets a full one looks for another way there, a third of all trips. Private cars keep off the closed part of Market Street. Its driver first walks to it, and nobody walks away from a car before it has arrived. In every car sit the people of the record (`cabs.js`): whoever drives with both hands on the wheel, grown-ups beside, children and the passengers of a cab in the back. They are there within 82 metres of the camera; glass is clear within 70. Whoever works from a van or truck drives the one of their round (`rig()` in `drives.mjs`): step vans for parcels, box trucks for goods and furniture, garbage trucks; one called car in seven is a taxi. At the customer's door trucks stand a minute or two in the second row with all blinkers on, not on the arteries. The lanes lie on the drawn roadway between the curbs, on the tracks where streetcars run in the street, on the two big bridges where their decks are drawn (`tools/bake/life/spans.mjs`), and take their height from tunnels, bridges and cuts. The two directions of a divided street share its roadway by halves; stop lines lie before rails that cross.
 
@@ -224,25 +224,60 @@ A **sheet run** (`--sheet J3`) takes everybody with a reason to be there: reside
 | `tools/life/test.mjs` | rules that may never fail, read from the record and not from the simulation's own state |
 | `tools/life/compare.mjs`, `hours.mjs`, `usual.mjs`, `sights.mjs` | totals next to published ones; who is where by hour, and the cars over the city line; what shops usually sell; how many see a sight (tunes the dice in `sights.js` after every change to the visitors' plans, one set for weekdays and one for free days: `--day 179 --write`, then `--day 190 --write`) |
 | `tools/life/present.mjs`, `games.mjs`, `courts.mjs` | people on the page beside the counts of `tools/data/visitors.json`, hour by hour; who plays where; the grounds for sport from `play.json` |
+| `tools/life/plazas.mjs` | packed paths, standing places, lift access and stair heights against the four openings at 16th and 24th Street Mission |
+| `tools/life/curb-space.mjs` | packed parking order, widths, grades, reported changes and separation of neighbouring cars |
 | `tools/life/roads.mjs` | cars a day on every street that was counted, beside the count |
 | `tools/life/passing.mjs` | people and cars within 60 m of a place by hour, read from the page's files |
 | `tools/life/stream.mjs`, `driving.mjs`, `riding.mjs`, `lights.mjs`, `asking.mjs` | the page's helper without a page: people, cars, buses with riders, lights, the panel's questions |
 
-A whole day for the page:
+For a trial, use a separate copy of the simulation facts under `LIFE_FACTS` and give each command the same fresh folder with `--dir`. The ground plans, bench counts, crowds, rides and drivers' choices stay with the copy of the facts. Keep both days together. `present.mjs` reads only the folder named on the command line so an absent hour in a trial cannot pick up a different day's people from the live city.
+
+Add `--check` to `page.mjs` to check the same day's log against the twelve rules in `tools/life/test.mjs`. A broken rule gives a failing exit code. The files remain available for diagnosis. Run `node tools/life/plazas.mjs --dir <new folder>` on the finished footways.
+
+For a count trial, `page.mjs --day 179 --check --hours --dir <new folder>` stops after writing the walks and stays. This saves the time of describing every person's day. Run `node tools/life/present.mjs --day 179 --dir <new folder> --only fort-point,alamo,twin-peaks` on those hours, then repeat for day 190. Before a release run the full sequence for both days so the cards, parked cars and panel agree with the people in the street.
+
+### Fitting the lanes and parked cars
+
+Begin with the parking survey from `seat.mjs` and its height and lot checks. Keep that survey before making any adjustments. Measure the lanes and bicycles against the survey. The initial bus lines give the fit its active stops. With a fresh set of inputs, `--routes` names the last matched pair of published days and their own road table. These jobs run through `heavy.mjs` with the life role.
 
 ```
-node tools/bake/life/tracks.mjs --dir <new folder>
-node tools/bake/life/lanes.mjs --dir <new folder>
-node tools/bake/life/bikes.mjs --dir <new folder>
+node tools/bake/life/tracks.mjs --dir <measured>
+node tools/bake/life/lanes.mjs --dir <measured>
+node tools/bake/life/bikes.mjs --dir <measured>
+node tools/bake/life/lines.mjs --dir <measured>
+node tools/bake/life/curb-space.mjs --dir <measured> --parking <survey.bin> --routes <previous pair> --out <fit>
+```
+
+For this release the saved inputs are `data/work/life/parking-survey.bin`, `data/work/life/parking-traffic.bin` and `roads.bin`, `rails.bin`, `lines.bin` under `data/work/life/parking-input/`. To repeat the fit using those measured inputs, run the following from the project root.
+
+```
+node tools/heavy.mjs bake --as life --gb 6 -- node tools/bake/life/curb-space.mjs --dir data/work/life/parking-input --parking data/work/life/parking-survey.bin --traffic data/work/life/parking-traffic.bin --out <fit>
+node tools/heavy.mjs bake --as life --gb 4 -- node tools/life/curb-space.mjs --parking data/work/life/parking-survey.bin --dir <fit>
+```
+
+`traffic-widths.mjs` replays the arrival lane choice and body width for each directed link used by either day. `curb-lanes.mjs` tries moving both lanes of a local two-way street together when several parked cars obstruct one side. It keeps the separation, lane count and turn order. At individual spaces the parked car can move or turn a little where the road, walls, crossings and nearby traffic allow. Only a direct obstruction with no safe placement loses its space. A wide truck or a bus pull-in alone can prompt a shift. The report records the original row numbers and any removals. The lane strips describe normal travel along links. They do not cover every turn, lane change or overtaking manoeuvre.
+
+Use the checked `<fit>/parked.bin` for the world and `<fit>/roads.bin` for the new life folder with the measured `rails.bin`. Keep the original survey and measurements for any repeat. Check lot classifications with `tools/bake/lotcars.mjs`, then lamps with `tools/bake/lots.mjs` and refresh `things.mjs` when the list changes. Run `lines.mjs` again to recompute pull-ins. Remeasuring lanes on the adjusted parking would change the reference paths.
+
+### Generating the two days
+
+Run the following after terraces, furniture and parking agree. A changed lamp or street object affects every sheet within 12 m. A partial update can pass the affected sheets to `stage.mjs` with `--sheets` separated by commas. That command joins the nets and refreshes the affected curbs.
+
+```
 node tools/bake/life/lines.mjs --dir <new folder>
-node tools/bake/life/page.mjs --day 179 --stage 4 --dir <new folder>
-node tools/bake/life/porches.mjs --dir <new folder>
-node tools/bake/life/outside.mjs --day 179 --dir <new folder>
-node tools/bake/life/spread.mjs --day 179 --dir <new folder>
+node tools/bake/life/stage.mjs --jobs 3 --dir <new folder>
+node --max-old-space-size=12500 tools/bake/life/page.mjs --day 179 --check --dir <new folder>
+node tools/bake/life/outside.mjs --day 179 --jobs 2 --dir <new folder>
+node tools/bake/life/spread.mjs --day 179 --jobs 2 --dir <new folder>
 node tools/bake/life/lean.mjs --day 179 --dir <new folder>
+node --max-old-space-size=12500 tools/bake/life/page.mjs --day 190 --check --dir <new folder>
+node tools/bake/life/porches.mjs --dir <new folder>
+node tools/bake/life/outside.mjs --day 190 --jobs 2 --likes 179 --dir <new folder>
+node tools/bake/life/spread.mjs --day 190 --jobs 2 --likes 179 --dir <new folder>
+node tools/bake/life/lean.mjs --day 190 --dir <new folder>
 ```
 
-`outside.mjs` finds out how much each street is liked on the Tuesday; the Saturday takes that over with `--likes 179`. `porches.mjs` is run again whenever yards are baked anew. `bikes.mjs` measures against the painted lines and the parked cars (`parked.bin`): run it again when either has changed; the trips stay as they are.
+Tuesday establishes the street preferences used by Saturday. Both page jobs rewrite the nets, so porches follows the second one. Run both days sequentially and check them again with `tools/life/present.mjs` before publication.
 
 Trips are written as turns at the crossings of `roads.bin`; its stamp changes when the order of the exits does, and trips and bus lines of another stamp are refused. When the ground changes under finished trips (a curb moves), measure the lanes anew into another folder (`lanes.mjs`, `bikes.mjs`) and let `keep.mjs <old roads.bin> <new> <out>` hold the order of the exits: the result can take the old one's place at once.
 

@@ -22,11 +22,31 @@ export async function strips({ dir = LIFE, say = console.log } = {}) {
     }
     beside.sort((a, b) => a - b); const side = beside.length > 1 ? beside[Math.floor(beside.length * 0.1)] : 99, edge = (hr > 1 ? hr : outer + 2.1) - 0.8;
     let o; if (tries && at.length >= tries * 0.5) { at.sort((a, b) => a - b); o = at[at.length >> 1] + 0.8; if (hr > 1) o = Math.min(o, Math.max(hr - 0.45, at[at.length >> 1] + 0.42)); o = Math.min(o, side - 0.55); count.painted += len / 1000; bl[l >> 3] |= 1 << (l & 7); } else { // beside the parked cars, a door's width away, or along the curb; where that is within the lane of the cars, still clear of the parked ones: then the cars wait or go around them
-      o = Math.min(edge, side - 0.95); if (o < outer + 1) { o = Math.min(outer + 1, edge, side - 0.75); count.shared += len / 1000; } else count.strip += len / 1000; count.plain += len / 1000; } o = Math.max(o, R.lanes(l ^ 1) ? 0.4 : outer - 1.2); high[l] = o; low[l] = bl[l >> 3] >> (l & 7) & 1 ? o : Math.min(o, outer + 1);
+      o = Math.min(edge, side - 0.95); if (o < outer + 1) { o = Math.min(outer + 1, edge, side - 0.75); count.shared += len / 1000; } else count.strip += len / 1000; count.plain += len / 1000; }
+    // Use the space between opposing directions on a street whose parked cars move that
+    // division away from the surveyed centre. Stay to the right of our own lane centre.
+    const split = (R.off(l, 0) - R.off(l ^ 1, 0)) / 2;
+    const marked = bl[l >> 3] >> (l & 7) & 1;
+    const floor = marked ? 0.4 : Math.min(0.4, Math.max(outer, split + 0.4));
+    o = Math.max(o, R.lanes(l ^ 1) ? floor : outer - 1.2);
+    high[l] = o; low[l] = bl[l >> 3] >> (l & 7) & 1 ? o : Math.min(o, outer + 1);
   }
   // Riders keep their line: where a block has no parked cars they do not swerve to the curb and back. Every block takes the middle of the one before and the one after it, as far as its own room allows.
   { const on = new Int32Array(M).fill(-1), from = new Int32Array(M).fill(-1), o = Float32Array.from(high); for (let l = 0; l < M; l++) if (R.el[l]) { const m = R.exits(l)[0]; if (m !== undefined && m !== (l ^ 1) && Math.abs(R.bend(l, m)) < 30) { const k = from[m]; if (k >= 0 && Math.abs(R.bend(k, m)) <= Math.abs(R.bend(l, m))) continue; if (k >= 0) on[k] = -1; on[l] = m; from[m] = l; } }
-    for (let r = 0; r < 200; r++) for (let q = 0; q < M; q++) { const l = r & 1 ? M - 1 - q : q; if (!R.el[l] || low[l] === high[l]) continue; const a = on[l], b = from[l]; if (a < 0 && b < 0) continue; o[l] = clamp(a < 0 ? o[b] : b < 0 ? o[a] : (o[a] + o[b]) / 2, low[l], high[l]); } for (let l = 0; l < M; l++) bo[l] = Math.round(o[l] * 100); }
+    for (let r = 0; r < 200; r++) for (let q = 0; q < M; q++) { const l = r & 1 ? M - 1 - q : q; if (!R.el[l] || low[l] === high[l]) continue; const a = on[l], b = from[l]; if (a < 0 && b < 0) continue; o[l] = clamp(a < 0 ? o[b] : b < 0 ? o[a] : (o[a] + o[b]) / 2, low[l], high[l]); }
+    // Survey widths can include a forecourt or the parking rows opposite the street.
+    // Where there is no painted line and the inferred strip lies two whole lanes away,
+    // stay beside the outer lane. Reserve at least 80 cm between opposing bicycle centres.
+    for (let l = 0; l < M; l++) if (R.el[l] && !(bl[l >> 3] >> (l & 7) & 1)) {
+      const outer = R.off(l, R.el[l] - 1);
+      if (o[l] - outer > 7) o[l] = outer + 2.35;
+    }
+    for (let l = 0; l < M; l++) {
+      const other = l ^ 1;
+      const keep = R.el[l] && R.el[other] && o[l] < 0.4 ? Math.max(o[l], 0.8 - o[other]) : o[l];
+      bo[l] = Math.round(keep * 100);
+    }
+  }
   for (let e = 0; e < R.m; e++) { const i0 = R.f[e], i1 = R.f[e + 1] - 1, y = i => { const v = R.deck(e * 2) && R.y ? R.y[i] : NaN; return v === v && v ? v : heightIn(L0, R.p[i * 2], R.p[i * 2 + 1]); }; bg[e] = clamp(Math.round((y(i1) - y(i0)) / Math.max(8, R.len[e]) * 100), -45, 45); }
   items.push({ name: 'bikes', data: { bo, bg, bl } });
   passFountain(R, items);
