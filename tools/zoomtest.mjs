@@ -27,12 +27,24 @@ const instrument = await build({
 const script = [instrument].flat().flatMap(r => r.output).find(c => c.isEntry).code;
 const b = await chromium.launch({ headless: true, channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--sf-zoom-test=' + process.pid] });
 try {
-const page = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: +(o.dpr || 1) }); page.on('pageerror', e => console.log('ERR', e.message)); page.on('console', m => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 300)); });
+const page = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: +(o.dpr || 1) });
+let where = 'startup';
+page.on('pageerror', e => {
+  console.log('ERR', where, e.stack || e.message);
+  process.exitCode = 1;
+});
+page.on('console', m => {
+  if (m.type() !== 'error') return;
+  const { url, lineNumber } = m.location();
+  console.log('ERR', where, m.text().slice(0, 300), url?.split('?')[0], lineNumber);
+  process.exitCode = 1;
+});
 await page.goto(`http://localhost:${o.port || 5211}/?skip=${o.skip ?? 'traffic,people'}`); await page.waitForFunction(() => window.sf?.soft || window.sf?.failed, null, { timeout: 120000 }); await page.waitForTimeout(4000);
 if (await page.evaluate(() => !!sf.failed)) throw Error('City failed to load');
 await page.addScriptTag({ content: script });
 const cdp = o.profile === '1' ? await page.context().newCDPSession(page) : null; if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 250 }); }
 for (const name of names.length ? names : ['street', 'beach']) {
+  where = name;
   if (cdp) await cdp.send('Profiler.start');
   const R = ROUTES[name], res = await page.evaluate(async ({ R, rate, notches, hold, fixed, plain, code }) => {
     if (fixed) { sf.pacer.plan = () => [1, 1]; if (sf.engine.scale !== 1) sf.pacer.rescale(1, performance.now()); sf.pacer.every = 1; } const { Meter } = window.SfZoomTest, M = window.M ??= new Meter(sf, plain ? { frames: 3000, shots: 1 } : {}), el = document.getElementById('c'), y = v => typeof v === 'string' ? sf.groundAt(R.pos[0], R.pos[2]) + +v.slice(1) : v, wait = ms => new Promise(r => setTimeout(r, ms));
