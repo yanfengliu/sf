@@ -2,7 +2,48 @@
 import { FINE, TURN } from './yards.js'; import { PATH } from './facts.js';
 // The outlines of a yard.bin: { look, rings, x0, z0, x1, z1 }.
 export function coats(Y, [x0, z0]) { const out = []; let o = 0; if (Y.on) for (let i = 0; i < Y.on.length; i++) { const r = []; for (let k = 0; k < Y.on[i]; k++, o += 2) r.push([x0 + Y.op[o] / FINE, z0 + Y.op[o + 1] / FINE]); if (Y.ok[i]) { const X = r.map(p => p[0]), Z = r.map(p => p[1]); out.push({ look: Y.ok[i], rings: [r], x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }); } else out[out.length - 1]?.rings.push(r); }
+  if (Y.football) infield(Y, out);
   if (Y.wk) for (let i = 0; i < Y.wk.length / 3; i++) { const t = Y.wa[i * 3 + 2] / TURN; out.push(strip(x0 - 20 + Y.wa[i * 3] / FINE, z0 - 20 + Y.wa[i * 3 + 1] / FINE, Math.cos(t), Math.sin(t), 0, Y.wk[i * 3] / 12, Y.wk[i * 3 + 1] / 200, Y.wk[i * 3 + 2])); } return out; } // wa: where a path to a door begins and which way it goes; wk: how long, half its width, its look
+// Give the playing surface to both the painter and the grass sampler.
+// The holes in the track outlines are the infields. The last track
+// carries turf up the north curve and rubber around the south curve.
+export function* gridirons(Y, surfaces) {
+  const a = Y.football;
+  if (!a) return;
+  for (let i = 0; i < a.length; i += 7) {
+    const x = a[i] / 1000, z = a[i + 1] / 1000;
+    const dx = a[i + 2] / 1e6, dz = a[i + 3] / 1e6, scale = a[i + 4] / 1e6;
+    const track = a[i + 6] && surfaces.find(c => c.rings.length === 2 && within({ ...c, rings: [c.rings[1]] }, x, z));
+    yield { x, z, dx, dz, scale, end: a[i + 5], track };
+  }
+}
+
+function infield(Y, surfaces) {
+  for (const { x, z, dx, dz, scale, track } of gridirons(Y, surfaces)) {
+    const h = scale * 54.864, w = scale * 24.384;
+    if (!(track && Y.bend)) {
+      surfaces.push({ ...strip(x, z, dx, dz, -h, h, w, Y.ink[0]), field: true });
+      continue;
+    }
+    const inside = track.rings[1];
+    const side = ([u, v]) => Math.sign(dz) * ((u - x) * dx + (v - z) * dz) - h - 3.5;
+    const turf = [], rubber = [];
+    for (let i = 0; i < inside.length; i++) {
+      const a = inside[i], b = inside[(i + 1) % inside.length];
+      const u = side(a), v = side(b);
+      if (u <= 0) turf.push(a);
+      if (u >= 0) rubber.push(a);
+      if (u * v < 0) {
+        const cut = a.map((t, j) => t + (b[j] - t) * u / (u - v));
+        turf.push(cut);
+        rubber.push(cut);
+      }
+    }
+    for (const [r, look] of [[turf, Y.ink[0]], [rubber, track.look]]) {
+      if (r.length >= 3) surfaces.push({ ...track, rings: [r], look, field: true });
+    }
+  }
+}
 // A straight strip from a place on, `from` to `to` metres along a direction.
 const strip = (x, z, dx, dz, from, to, h, look = 0) => { const r = [[from, -h], [to, -h], [to, h], [from, h]].map(([s, v]) => [x + dx * s - dz * v, z + dz * s + dx * v]), X = r.map(p => p[0]), Z = r.map(p => p[1]); return { look, rings: [r], x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }; };
 // The slabs from the curb to the garages and the paths through parks and over hills, as flat.js lays them: nothing grows on them. Trodden earth is frayed at its edges, there the grass reaches in a little.

@@ -7,6 +7,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL }
 import { ROOT, WORK } from '../data/lib.mjs'; import { clamp, smoothstep, dist, inPoly } from './lib.mjs'; import { OUT, rng } from '../build/geo.mjs'; import { pack, unpack } from './pack.mjs';
 import { HOME, boxOf } from '../../src/world/sheets.js'; import { LOOKS } from './home-streets.mjs'; import { Decks } from './freeways/stand.mjs'; import { streetBox, LINE, PATH } from '../../src/world/ground/facts.js'; import { GROUND as M, raster } from '../../src/world/heights.js'; import { centre } from '../../src/world/town/record.js';
 import { clearFences, southernLots } from './yards/south.mjs';
+import { markings } from './yards/fields.mjs';
 import { houseSections } from './ground/sections.mjs'; import { load } from '../data/index.mjs';
 import { COURT, FENCE, FINE, H, SOFT, STONE, TONE, TURN, W } from '../../src/world/ground/yards.js'; import { fences, splitAtEdges } from './yards/fences.mjs'; import { doorways, gaps } from './yards/doorways.mjs'; import { committed, regional } from '../lib/hand.mjs'; import { courts as linesOf } from './yards/courts.mjs'; import { cages } from './yards/cages.mjs'; import { edges } from './yards/edges.mjs'; import { stalls } from './yards/stalls.mjs'; import { even } from './yards/even.mjs'; import { rough, strand, SHORE, WILD, natural, sort } from './yards/wild.mjs'; import { KNOWN } from './yards/known.mjs'; import { piers } from './ground/piers.mjs'; import { GONE } from '../../src/world/assets/landmarks/replaced.js';
 const sheets = process.env.SF_SHEETS || path.join(OUT, 'sheets');
@@ -198,6 +199,7 @@ export async function yard(S, { look: picture = false } = {}) {
   out.fences = fences(out);
   out.fences.runs = await clearFences(S, out.fences.runs, HOMES, openings ?? []);
   rails(out, ground.data); out.fences.runs = out.fences.runs.filter(r => !DRAWBRIDGES.some(([p, q]) => [r.a, r.b, [(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2]].some(m => off(m, p, q) < 11))); { const g = gaps(clearOfRoads(out.fences.runs, ground.data, box), through(ground.data, doors.ways), FENCE.GATE, k => k === FENCE.BOARDS || k === FENCE.LATTICE); out.fences.runs = g.runs; say.gates = g.gates; } out.ways = doors.ways; out.coats = coats; out.stalls = stalls(out, PARK);
+  out.sport = await markings(S, out.hard);
   if (picture) await show(out, rgb); return out;
 }
 // Where one could fall from a street or a walk over a retaining wall that ends at one's feet, a railing stands on it.
@@ -235,6 +237,7 @@ const centreOf = r => [r.reduce((a, p) => a + p[0], 0) / r.length, r.reduce((a, 
 export function write(y) {
   const [x0, z0, x1, z1] = y.box, in16 = v => clamp(Math.round(v * FINE), 0, 65535), turn = (dx, dz) => Math.round((Math.atan2(dz, dx) + 2 * Math.PI) * TURN) & 65535, inside = (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1, F = splitAtEdges(y.fences.runs, streetBox(y.box)), R = y.stalls.rows.filter(r => inside(r.x, r.z)).flatMap(r => { const o = []; for (let i = 0; i < r.n; i += 250) o.push({ ...r, x: r.x + r.dx * i * r.wide, z: r.z + r.dz * i * r.wide, n: Math.min(250, r.n - i) }); return o; }), C = y.courts.filter(c => inside(c.x, c.z));
   const data = { id: { array: y.id, row: W }, tone: { array: y.tone, row: W / 4 }, hard: y.hard, soft: y.soft, fa: { array: Uint16Array.from(F.flatMap(f => [f.a[0] - x0, f.a[1] - z0, f.b[0] - x0, f.b[1] - z0].map(in16))), size: 4 }, fk: { array: Uint8Array.from(F.flatMap(f => [f.kind, Math.round(f.high * 50), f.tone, 0])), size: 4 }, sa: { array: Uint16Array.from(R.flatMap(r => [in16(r.x - x0), in16(r.z - z0), turn(r.dx, r.dz)])), size: 3 }, sk: { array: Uint8Array.from(R.flatMap(r => [r.n, Math.round(r.wide * 50), Math.round(r.deep * 25), Math.round(r.x * 3 + r.z * 5) & 255])), size: 4 }, ca: { array: Uint16Array.from(C.flatMap(c => [in16(c.x - x0), in16(c.z - z0), turn(c.dx, c.dz), in16(c.L), in16(c.B)])), size: 5 }, ck: Uint8Array.from(C, c => c.code), ...rings(y.coats, x0, z0), ...(y.ways.length ? { wa: { array: Uint16Array.from(y.ways.flatMap(w => [in16(w.x - x0 + 20), in16(w.z - z0 + 20), turn(w.dx, w.dz)])), size: 3 }, wk: { array: Uint8Array.from(y.ways.flatMap(w => [Math.round(w.long * 12), Math.round(w.half * 200), w.look])), size: 3 } } : {}) }; /* wa, wk: paths to front doors, see outlines.js */
+  Object.assign(data, y.sport);
   const bin = pack([{ name: 'yard', W, H, data }]); fs.mkdirSync(path.join(sheets, y.S), { recursive: true }); fs.writeFileSync(path.join(sheets, y.S, 'yard.bin'), bin); return bin.length; }
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain || workerData?.yards) {

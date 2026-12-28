@@ -2,10 +2,28 @@
 import { GROUND as M } from '../heights.js';
 import { LIFT, PAINT } from './flat.js';
 import earcut from 'earcut'; import { COURT, FINE, TURN } from './yards.js'; import { coats, within } from './outlines.js';
-export function lots(Y, { O, lay, box, PLACE }) {
+import { fields, pastEdge } from './fields.js';
+export function lots(Y, { O, lay: street, box, PLACE }) {
+  const lay = pastEdge(Y, street, PLACE.LOT);
   const [x0, z0] = box, ok = k => k === PLACE.LOT || k === PLACE.GREEN, line = (x, z, dx, dz, hl, hw, wear, seed) => { const P = (u, v) => [x + dx * u - dz * v, z + dz * u + dx * v, v, u], a = hl + 0.015, b = hw + 0.015; return lay.over([P(-a, -b), P(a, -b), P(a, b), P(-a, b)], ok, (q, nx, nz) => { const id = q.map(p => O.v(p[0], p[1] + LIFT.paint, p[2], nx, 1, nz, 0, p[3], p[4], hw, hl, M.PAINT, PAINT.ON_BRICK, wear, seed)); for (let i = 1; i < id.length - 1; i++) O.face(id[0], id[i], id[i + 1], nx, 1, nz); }); };
   // Coats: courts, playgrounds, pools with their true outlines, each a little above the ones it lies on.
-  { const C = coats(Y, box); C.forEach((c, n) => { const [mx, mz] = c.rings[0][0], under = C.slice(0, n).filter(q => within(q, mx, mz)).length, up = LIFT.coat + 0.0008 * Math.min(2, under), flat = [], holes = [], at = []; for (const r of c.rings) { if (at.length) holes.push(at.length); for (const p of r) { at.push(p); flat.push(p[0], p[1]); } } const T = earcut(flat, holes); for (let i = 0; i < T.length; i += 3) { const [a, b, d] = [at[T[i]], at[T[i + 1]], at[T[i + 2]]], q = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) > 0 ? [a, b, d] : [a, d, b]; lay.over(q.map(p => [p[0], p[1], 0, 0]), ok, (v, nx, nz) => { const id = v.map(p => O.v(p[0], p[1] + up, p[2], nx, 1, nz, 0, 0, 0, 9, 0, M.LOT, 1, c.look, 128)); for (let k = 1; k < id.length - 1; k++) O.face(id[0], id[k], id[k + 1], nx, 1, nz); }); } }); }
+  const C = coats(Y, box);
+  C.forEach((c, n) => { const [mx, mz] = c.rings[0][0], under = C.slice(0, n).filter(q => within(q, mx, mz)).length, up = c.field ? 0.003 : LIFT.coat + 0.0008 * Math.min(2, under), flat = [], holes = [], at = []; for (const r of c.rings) { if (at.length) holes.push(at.length); for (const p of r) { at.push(p); flat.push(p[0], p[1]); } } const T = earcut(flat, holes); for (let i = 0; i < T.length; i += 3) { const [a, b, d] = [at[T[i]], at[T[i + 1]], at[T[i + 2]]], q = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) > 0 ? [a, b, d] : [a, d, b]; lay.over(q.map(p => [p[0], p[1], 0, 0]), ok, (v, nx, nz) => { const id = v.map(p => O.v(p[0], p[1] + up, p[2], nx, 1, nz, 0, 0, 0, 9, 0, M.LOT, 1, c.look, 128)); for (let k = 1; k < id.length - 1; k++) O.face(id[0], id[k], id[k + 1], nx, 1, nz); }); } });
+  // The lines of these fields are fibres in the turf. A narrow coat
+  // stays visible from the stands even when the street paint has worn off.
+  if (Y.football) {
+    const chalk = Y.ink[1];
+    const panel = (points, look, lift = 0.0041) => {
+      lay.over(points.map(p => [...p, 0, 0]), ok, (q, nx, nz) => {
+        const id = q.map(p => O.v(p[0], p[1] + lift, p[2], nx, 1, nz, 0, 0, 0, 9, 0, M.LOT, 1, look, 128));
+        for (let j = 1; j < id.length - 1; j++) O.face(id[0], id[j], id[j + 1], nx, 1, nz);
+      });
+    };
+    fields(Y, C, (x, z, dx, dz, h, w) => {
+      const p = (u, v) => [x + u * dx - v * dz, z + u * dz + v * dx];
+      panel([p(-h, -w), p(h, -w), p(h, w), p(-h, w)], chalk, 0.0054);
+    }, panel);
+  }
   // Between two stalls lies one line.
   for (let i = 0; i < Y.sk.length / 4; i++) { const x = x0 + Y.sa[i * 3] / FINE, z = z0 + Y.sa[i * 3 + 1] / FINE, t = Y.sa[i * 3 + 2] / TURN, dx = Math.cos(t), dz = Math.sin(t), n = Y.sk[i * 4], w = Y.sk[i * 4 + 1] / 50, d = Y.sk[i * 4 + 2] / 25, wear = 60 + Y.sk[i * 4 + 3] * 0.6; for (let k = 0; k <= n; k++) line(x + dx * w * k - dz * d / 2, z + dz * w * k + dx * d / 2, -dz, dx, d / 2, 0.05, Math.min(235, wear + ((k * 73 + i * 31) % 40) - 20), (k * 37 + i * 11) & 255); }
   // Courts in their own frame: u along the length, v across.
