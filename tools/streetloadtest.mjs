@@ -48,8 +48,33 @@ try {
   assert.equal(jobs.at(-1).data.args?.streets, undefined);
   jobs.at(-1).worker.answer('after');
   assert.equal(await later, 'after');
+  rest();
+
+  // Occupy every helper and leave one request waiting. A broken worker must
+  // reject only its own request and a new one must start the waiting work.
+  const from = jobs.length, batch = [];
+  for (let i = 0; i < 32; i++) {
+    batch.push(load('test-' + i + '.bin'));
+    if (jobs.length === from + i) break;
+  }
+  assert.equal(jobs.length - from, batch.length - 1);
+  const broken = jobs[from].worker, error = assert.rejects(batch[0], /intentional failure/);
+  broken.onerror({ message: 'intentional failure' });
+  await error;
+  assert.equal(jobs.length - from, batch.length, 'a replacement helper should start immediately');
+  assert(broken.retired);
+  assert.notEqual(jobs.at(-1).worker, broken);
+  broken.onmessage?.({ data: { id: jobs[from].data.id, out: 'late' } });
+  jobs.slice(from + 1).forEach(({ worker }, i) => worker.answer(i));
+  assert.deepEqual(await Promise.all(batch.slice(1)), batch.slice(1).map((_, i) => i));
+  const idleWorker = jobs.at(-1).worker, before = idle.size;
+  idleWorker.onerror({ message: 'idle failure' });
+  assert(idleWorker.retired);
+  assert.equal(idle.size, before - 1);
+  rest();
+  assert(workers.every(w => w.retired));
 } finally {
   rest();
   Object.assign(globalThis, original);
 }
-console.log('Street transfer, second visit and idle release passed.');
+console.log('Street transfer, second visit, idle release and helper replacement passed.');

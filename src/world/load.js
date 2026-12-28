@@ -7,6 +7,13 @@ const most = Math.max(2, Math.min(10, (navigator.hardwareConcurrency || 4) - 2))
 // The first yard on Hyde Street needs the same street tiles. Pass the packed
 // file on once, or release it with the loading crew if the visitor goes elsewhere.
 let streets = null;
+function retire(w) {
+  clearTimeout(w.rest);
+  const i = crew.indexOf(w);
+  if (i < 0) return;
+  crew.splice(i, 1); w.terminate();
+  if (!crew.length) streets = null;
+}
 function feed() {
   while (wait.length) {
     let w = crew.find(q => !q.busy);
@@ -15,14 +22,20 @@ function feed() {
       w = new Worker(new URL('./load.worker.js', import.meta.url), { type: 'module' });
       crew.push(w);
       w.onmessage = ({ data }) => {
+        if (data.id !== w.busy) return;
         w.busy = 0; clearTimeout(w.rest);
-        w.rest = setTimeout(() => { crew.splice(crew.indexOf(w), 1); w.terminate(); if (!crew.length) streets = null; }, 8000);
+        w.rest = setTimeout(() => retire(w), 8000);
         if (data.streets) streets = data.streets;
         const q = asked.get(data.id); asked.delete(data.id); feed();
         diary.push([q.what, q.t, q.t1, performance.now()].map(v => typeof v === 'number' ? Math.round(v) : v));
         if (data.error) q.no(new Error(data.error)); else q.ok(data.out);
       };
-      w.onerror = e => { const q = asked.get(w.busy); w.busy = 0; q?.no(new Error('loading helper: ' + e.message)); };
+      w.onerror = e => {
+        const q = asked.get(w.busy);
+        asked.delete(w.busy); w.busy = 0; retire(w);
+        q?.no(new Error('loading helper: ' + e.message));
+        feed();
+      };
     }
     const m = wait.shift(); clearTimeout(w.rest); w.busy = m.id; asked.get(m.id).t1 = performance.now();
     if (m.job === 'lots' && streets) {
