@@ -78,14 +78,15 @@ export class Water {
   // From now on the surf of beach number i is drawn, and this water stays away from there.
   beach(i, surf) { const { at, n, step, u } = surf, S = this.u.uShore.value, l = (n - 1) * 4; this.beaches.push(surf); (this.rows ??= []).push([i, u.tRow.value.image.data, n]); S[i * 2].set(at[1], at[l + 1], n, step); S[i * 2 + 1].set(at[0], at[l], 0, 0); this.u.tRow.value = shoreRows(this.rows); }
   constructor(engine) {
-    this.e = engine; const rnd = kit(); this.sets = TILES.map(T => waves(T, rnd)); this.phase = new Float32Array(ROW * TILES.length * 4); const tK = this.tK = new THREE.DataTexture(this.phase, ROW, TILES.length, THREE.RGBAFormat, THREE.FloatType);
+    this.e = engine; const rnd = kit(); this.sets = TILES.map(T => waves(T, rnd));
     this.out = TILES.map(T => { const t = rt(T.px, T.px, { mips: true, wrap: THREE.RepeatWrapping, count: 2 }); for (const x of t.textures) { x.anisotropy = 16; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; } return t; });
-    this.pTile = TILES.map((T, i) => new Pass(/* glsl */`
-      in vec2 vUv; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; uniform sampler2D tK;
+    // One program for all four tiles. The wave counts are uniforms so the driver need not unroll the long sums.
+    this.pTile = TILES.map(T => new Pass(/* glsl */`
+      in vec2 vUv; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; uniform vec4 uWave[${ROW}]; uniform int uCount, uTurns; uniform float uSize, uChop;
       // Crests are sharper than troughs because the water also moves back and forth: find which bit of water stands here now, then take height and slope there.
-      void main() { vec2 x = vUv * ${T.size.toFixed(1)}, q = x; for (int j = 0; j < ${T.turns}; j++) { vec2 D = vec2(0.0); for (int i = 0; i < ${T.n}; i++) { vec4 w = texelFetch(tK, ivec2(i, ${i}), 0); D -= normalize(w.xy) * w.z * sin(dot(w.xy, q) + w.w); } q = x - D * ${T.chop.toFixed(2)}; }
-        float h = 0.0; vec2 g = vec2(0.0); vec3 J = vec3(0.0); for (int i = 0; i < ${T.n}; i++) { vec4 w = texelFetch(tK, ivec2(i, ${i}), 0); float p = dot(w.xy, q) + w.w, c = cos(p), s = sin(p); h += w.z * c; g -= w.xy * w.z * s; J -= vec3(w.x * w.x, w.y * w.y, w.x * w.y) / length(w.xy) * w.z * c; }
-        J *= ${T.chop.toFixed(2)}; float a = 1.0 + J.x, b = 1.0 + J.y, d = max(a * b - J.z * J.z, 0.22); vec2 s = vec2(b * g.x - J.z * g.y, a * g.y - J.z * g.x) / d; s *= min(1.0, 0.85 / max(length(s), 1e-4)); o0 = vec4(s, dot(s, s), h); o1 = vec4(h, d, 0.0, 1.0); }`, { tK: { value: tK } }, { name: 'waves ' + i }));
+      void main() { vec2 x = vUv * uSize, q = x; for (int j = 0; j < uTurns; j++) { vec2 D = vec2(0.0); for (int i = 0; i < uCount; i++) { vec4 w = uWave[i]; D -= normalize(w.xy) * w.z * sin(dot(w.xy, q) + w.w); } q = x - D * uChop; }
+        float h = 0.0; vec2 g = vec2(0.0); vec3 J = vec3(0.0); for (int i = 0; i < uCount; i++) { vec4 w = uWave[i]; float p = dot(w.xy, q) + w.w, c = cos(p), s = sin(p); h += w.z * c; g -= w.xy * w.z * s; J -= vec3(w.x * w.x, w.y * w.y, w.x * w.y) / length(w.xy) * w.z * c; }
+        J *= uChop; float a = 1.0 + J.x, b = 1.0 + J.y, d = max(a * b - J.z * J.z, 0.22); vec2 s = vec2(b * g.x - J.z * g.y, a * g.y - J.z * g.x) / d; s *= min(1.0, 0.85 / max(length(s), 1e-4)); o0 = vec4(s, dot(s, s), h); o1 = vec4(h, d, 0.0, 1.0); }`, { uWave: new Float32Array(ROW * 4), uCount: T.n, uTurns: T.turns, uSize: T.size, uChop: T.chop }, { name: 'waves' }));
     this.foam = [0, 1].map(() => { const t = rt(512, 512, { mips: true, wrap: THREE.RepeatWrapping }); t.texture.anisotropy = 16; return t; }); this.flip = 0;
     // Whitecaps: thrown up where the surface folds, then fading over some seconds.
     this.pFoam = new Pass(/* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D tW, tOld; uniform vec2 uKeep; void main() { vec2 px = 1.0 / vec2(textureSize(tOld, 0)), a = vec2(${(-WIND[1]).toFixed(3)}, ${WIND[0]}) * px * 1.3, b = vec2(${WIND[0]}, ${WIND[1]}) * px; float d = textureLod(tW, vUv, 0.0).g, u = uKeep.y * 7.0, v = uKeep.y * 1.6; // foam spreads along the crest that made it, hardly at all with the wind
@@ -125,8 +126,13 @@ export class Water {
   }
   // Called once a frame before anything is drawn.
   update(time) {
-    const r = this.e.r, P = this.phase; let o = 0; for (let i = 0; i < TILES.length; i++) { o = i * ROW * 4; for (const w of this.sets[i]) { P[o++] = w.kx; P[o++] = w.kz; P[o++] = w.a; P[o++] = (w.p - w.w * time) % (Math.PI * 2); } } this.tK.needsUpdate = true;
-    for (let i = 0; i < TILES.length; i++) this.pTile[i].render(r, this.out[i]); const dt = this.last === undefined ? 0 : Math.min(0.2, Math.max(0, time - this.last)); this.last = time; const f = this.pFoam.uniforms, a = this.foam[this.flip], b = this.foam[this.flip ^= 1]; f.tOld.value = a.texture; f.uKeep.value.set(Math.exp(-dt / 2.2), Math.min(dt, 0.025)); this.pFoam.render(r, b); this.u.tFoam.value = b.texture; this.u.uGust.value.set(time * 4.5, 0); for (const l of this.beaches) l.update(time);
+    const r = this.e.r;
+    for (let i = 0; i < TILES.length; i++) {
+      const tile = this.pTile[i], P = tile.uniforms.uWave.value; let o = 0;
+      for (const w of this.sets[i]) { P[o++] = w.kx; P[o++] = w.kz; P[o++] = w.a; P[o++] = (w.p - w.w * time) % (Math.PI * 2); }
+      tile.render(r, this.out[i]);
+    }
+    const dt = this.last === undefined ? 0 : Math.min(0.2, Math.max(0, time - this.last)); this.last = time; const f = this.pFoam.uniforms, a = this.foam[this.flip], b = this.foam[this.flip ^= 1]; f.tOld.value = a.texture; f.uKeep.value.set(Math.exp(-dt / 2.2), Math.min(dt, 0.025)); this.pFoam.render(r, b); this.u.tFoam.value = b.texture; this.u.uGust.value.set(time * 4.5, 0); for (const l of this.beaches) l.update(time);
   }
   // Boats under way: position, course and speed now, and how much the course has bent.
   wakes(boats, clock) {
