@@ -1,0 +1,40 @@
+// Emulate the renderer's versioned upload of the draw list.
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { Group, COPY_BITS, WIDE } from '../src/engine/batch.js';
+const r = { extensions: { has: () => false, get: () => null }, getContext: () => ({}) };
+const geo = new THREE.BufferGeometry().setIndex([0, 1, 2]);
+const group = new Group({ r }, new THREE.Scene(), geo, new THREE.MeshBasicMaterial(), { start: [0, 3], count: [3, 3] });
+const mask = (1 << COPY_BITS) - 1;
+let texture, version, gpu, uploads = 0;
+function sync() {
+  const t = group.own.tList.value;
+  if (t !== texture || t.version !== version) {
+    uploads++; texture = t; version = t.version; gpu = t.image.data.slice();
+  }
+}
+function draw(a, b, fade = 1) {
+  group.begin(); group.put(0, a, fade); group.put(0, b, 1); group.end(); sync();
+  return Array.from(gpu.subarray(WIDE, WIDE + 2), i => i & mask);
+}
+assert.deepEqual(draw(0, 64), [0, 64]);
+assert.deepEqual(draw(1, 33), [1, 33]); // the old test gave these two lists the same total
+assert.deepEqual(draw(1, 33), [1, 33]); assert.equal(uploads, 2);
+draw(1, 33, -.5); assert.equal(uploads, 3);
+group.begin(); group.put(1, 1, -.5); group.put(1, 33, 1); group.end(); sync();
+assert.equal(gpu[0] >>> COPY_BITS, 1);
+group.begin(); group.run(0, 0, WIDE + 30); group.end(); sync();
+assert.equal(gpu[WIDE * 2 + 29] & mask, WIDE + 29);
+
+function spans(n, part) {
+  group.spans(true);
+  for (let i = 0; i < n; i++) group.span(part, i * 2, 1);
+  group.spans(false); sync();
+  assert.equal(group._multiDrawCount, n);
+  for (let i = 0; i < n; i++) assert.equal(gpu[i], (part << COPY_BITS) + i * 2);
+}
+spans(19, 1); const before = uploads;
+spans(19, 1); spans(0, 0); spans(8, 1); assert.equal(uploads, before);
+spans(8, 0); assert.equal(uploads, before + 1);
+spans(5 * WIDE, 0); // extends the list and swaps in a new texture
+console.log('Changed copies and ranges upload correctly, and the same list stays on the card');
