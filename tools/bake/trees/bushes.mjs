@@ -7,6 +7,7 @@
 // It counts them; --write: -> public/world/bushes.bin (after clear.mjs), columns as in trees.bin; --pic: a list for a picture (out.json).
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import sharp from 'sharp';
 import { PLACE } from '../../../src/world/ground/facts.js';
+import { passageBeds } from './passage.mjs';
 import { unpack } from '../pack.mjs'; import { openScan } from '../houses/roofs.mjs'; import { groundOf, terrainOf } from '../ground/read.mjs'; import { piers } from '../ground/piers.mjs'; import { inPoly } from '../lib.mjs'; import { Decks } from '../freeways/stand.mjs'; import { boxOf } from '../../../src/world/sheets.js'; import { sampler } from '../../../src/world/town/record.js'; import { FINE, byte, tints, written } from './tint.mjs'; import { hands, regional } from '../../lib/hand.mjs'; import { load } from '../../data/index.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'), SOFT = 170, SPOT = 0.65, LEAST = 0.7, MOST = 4.6, REACH = 3.2, APART = 2.3, LUSH = 0.27, LOW = 1.55 /* metres from one bush of the dunes to the next */; let laidOut = null, spans = null;
 
@@ -61,6 +62,7 @@ export async function bushes(S, { trees = [] } = {}) {
   }
   if (!out.length) return out;
   // A green spot in the yard map can lie under a street (Bellevue Avenue).
+  if (S === 'N1' || S === 'N2') passageBeds(out, [x0, z0, x1, z1]);
   // Test the packed position on the finished triangles, including the regions' work.
   const g = await groundOf(S, (await (plans ??= hands())).of(S));
   return out.filter(b => {
