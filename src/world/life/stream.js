@@ -78,12 +78,20 @@ export class Stream {
   // A file has come while the clock runs: whoever is out now is there at once.
   catchUp(f) { const T = this.T; for (const walk of [true, false]) { const A = walk ? f.W.wt : f.S.st; for (let i = 0; i < A.length && A[i] <= T; i++) { const it = { f, i, walk }; if (this.begun.has(this.key(it))) continue; if (walk ? A[i] < T - 7200 : A[i] + f.S.sd[i] <= T) continue; if (walk && f.W.wn[i] === 255 && A[i] < T - 200) { const over = this.glance(it); if (over <= T) { this.begun.set(this.key(it), over); continue; } } if (this.t1(it) <= T) { if (walk) this.begun.set(this.key(it), this.t1(it)); continue; } this.begin(it, A[i], null); } if (walk) f.wi = 0; else f.si = 0; } }
   step(T, x, z, zoom = 1) {
-    this.T = T; this.x = x; this.z = z; const out = this.out = { come: [], go: [], n: 0, pieces: this.buffer ??= new Float32Array(PIECE * 4096) }, ahead = T + LEAD; if (!this.live) return out; if (this.left?.length) { for (const s of this.left) out.go.push([s, T]); this.left = null; } if (this.early) { const { come, P } = this.early; this.early = null; out.come.push(...come); for (const q of P) this.push(q[0], q[1], q[2], q[3], q[4], q[5] + this.zero, q[6], q[7], q[8], q[9] + this.zero, q[10], q[11]); }
+    this.T = T; this.x = x; this.z = z; const out = this.out = { come: [], go: [], n: 0, pieces: this.buffer ??= new Float32Array(PIECE * 4096) }, ahead = T + LEAD; if (!this.live) return out; const left = this.left; this.left = null; if (this.early) { const { come, P } = this.early; this.early = null; out.come.push(...come); for (const q of P) this.push(q[0], q[1], q[2], q[3], q[4], q[5] + this.zero, q[6], q[7], q[8], q[9] + this.zero, q[10], q[11]); }
     while (this.leaving.length && this.leaving[0][1] < T - 1.5) this.free.push(this.leaving.shift()[0]); this.rides?.step(T, x, z, zoom); this.cabs?.step(T, x, z, zoom);
     for (const f of this.files.values()) { const W = f.W.wt, S = f.S.st; while (f.wi < W.length && W[f.wi] <= ahead) this.due({ f, i: f.wi++, walk: true }); while (f.si < S.length && S[f.si] <= ahead) this.due({ f, i: f.si++, walk: false }); }
     if (this.late.length) { const l = this.late; this.late = []; for (const it of l) this.due(it); }
     let seen = 0; for (const g of this.parties) this.emit(g, T, ahead); for (const p of this.people.values()) if (p.slot >= 0) seen++; if (T - this.swept > 2) { this.swept = T; for (const [k, l] of this.moving) { const m = l.filter(q => q[5] > T - 0.5); if (!m.length) this.moving.delete(k); else if (m.length < l.length) this.moving.set(k, m); } } this.seen = seen; if (seen > this.most) this.R = Math.max(250, this.R * 0.97); else if (seen < this.most * 0.85 && this.R < this.reach) this.R = Math.min(this.reach, this.R * 1.02);
-    if (Math.floor(T / 60) !== this.minute) { this.minute = Math.floor(T / 60); this.tidy(T); } return out;
+    if (Math.floor(T / 60) !== this.minute) { this.minute = Math.floor(T / 60); this.tidy(T); }
+    if (left?.length) {
+      // During the seven seconds before a new view, a vacant slot can
+      // already have a new occupant. Its former owner must not dismiss
+      // that new arrival in the same message.
+      const fresh = new Set(out.come.map(q => q[0]));
+      for (const slot of left) if (!fresh.has(slot)) out.go.push([slot, T]);
+    }
+    return out;
   }
   tidy(T) { for (const [k, t] of this.begun) if (t < T - 5400) this.begun.delete(k); for (const [k, l] of this.busyAt) { const m = l.filter(q => q[3] > T - 1); if (m.length) this.busyAt.set(k, m); else this.busyAt.delete(k); } for (const [k, l] of this.sat) { const m = l.filter(q => q[1] > T - 1); if (m.length) this.sat.set(k, m); else this.sat.delete(k); } }
   // An item whose time has come. Whoever is still under way to it begins it on arrival (next()).

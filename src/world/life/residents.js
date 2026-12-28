@@ -58,7 +58,31 @@ export async function residents(sf, engine, crowd, under) {
     find(p) { const s = F.at(p); if (s < 0) return null; const y = F.y[s]; const id = who.get(s), it = { near: 0.05, title: ' ', text: '…', slot: s, id, asked: 0, top: [F.x[s], y + 2.1, F.z[s]], y0: y, y1: y + 2, round: [F.x[s], F.z[s], F.rides(s) ? 0.95 : 0.46], follow: o => { if (who.get(s) !== id || F.a1[s] < F.clock) return false; if (sf.select?.item === o && performance.now() - o.asked > 1000) { o.asked = performance.now(); tell(o); } o.round = [F.x[s], F.z[s], F.rides(s) ? 0.95 : 0.46]; o.y0 = F.y[s] + 0.04; o.y1 = F.y[s] + 1.9; o.top = [F.x[s], F.y[s] + 2.05, F.z[s]]; } }; return it; },
     // For stills: waits until everybody around has come and stands there wholly.
     async settle() {
-      const t0 = performance.now(); let calm = 0; while (performance.now() - t0 < 20000 && calm < 3) { if (about) { if (!base || turned !== null || sf.time !== seen[0] || sf.day !== seen[1]) { seen = [sf.time, sf.day]; turned = null; jump(sf.clock); } else at(sf.clock); } await new Promise(r => setTimeout(r, 70)); let got = null; while (queue.length) { got = queue[0]; read = 0; take(got, 1e9); queue.shift(); read = 0; } if (about && !Object.keys(about.days).length) break; calm = got && !got.waiting ? calm + 1 : 0; } relay(); C?.settle(); await B?.settle(); await Y?.settle(); await F.whole(); for (let s = 0; s < F.top; s++) if (F.a1[s] < Infinity) F.on[s] = 0; else F.a0[s] = -9;
+      const t0 = performance.now();
+      let calm = 0;
+      while (performance.now() - t0 < 20000 && calm < 3) {
+        if (about) {
+          if (!base || turned !== null || sf.time !== seen[0] || sf.day !== seen[1]) {
+            seen = [sf.time, sf.day];
+            turned = null;
+            jump(sf.clock);
+          } else at(sf.clock);
+        }
+        await new Promise(r => setTimeout(r, 70));
+        let got = null;
+        while (queue.length) {
+          got = queue[0];
+          read = 0;
+          take(got, 1e9);
+          queue.shift();
+          read = 0;
+        }
+        if (about && !Object.keys(about.days).length) break;
+        // A quiet reply for the previous time does not confirm this view.
+        calm = got && got.epoch === epoch && !got.waiting ? calm + 1 : 0;
+      }
+      relay(); C?.settle(); await B?.settle(); await Y?.settle(); await F.whole();
+      for (let s = 0; s < F.top; s++) if (F.a1[s] < Infinity) F.on[s] = 0; else F.a0[s] = -9;
     },
   }; void M; return R;
 }
