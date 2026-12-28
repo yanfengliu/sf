@@ -281,6 +281,18 @@ A change to a main road or to parallel lanes has to clear at least one parked ca
 
 Use `--fitted <fit>` for both days to keep the bicycle paths used for the parking check. The page job compares the new folder’s `roads.bin` and the installed `parked.bin` byte for byte with the approved pair. It verifies the path columns and turn order before planning and again before packing bicycle trips. A saved fit keeps both files together. An installed world keeps the matching road file in its `life` folder. Without this option a fresh survey still measures where bicycles ride.
 
+### Driving through Yerba Buena Island
+
+The two days still use the west end of the tunnel as the boundary for trips across the bay. After fitting the island roads, the movement worker continues those trips over the bridge in `src/world/life/bridge.js`. Coming into town, the extra travel starts about 154 seconds earlier. Going out, it finishes about 153 seconds later. Only a camera approaching or looking at the bridge needs the early departures. After a clock or camera reset elsewhere, drivers resume their original order. The original links keep their scheduled times. Selecting a driver still gives the original journey and passengers. The roads, individual trips and parking files on disk stay unchanged.
+
+The span uses five lanes in each direction. The two lanes of the island loop narrow to one acceleration lane, and drivers taking the island exit keep to the right before the tunnel. The loop and the exit follow the cross sections shared with the bridge mesh. A new street table needs its link numbers and gate coordinates checked again. The worker leaves an older table alone if the turn stamp or the fitted ends do not match.
+
+```
+node tools/heavy.mjs bake --as life --gb 3 -- node tools/life/bridge.mjs --dir <installed life folder> --seconds 300
+```
+
+This compares every original turn, trip and bus pattern, checks the wide wheel tracks and overhead room, then replays 07, 12, 17 and 21 on both days. It counts crossings at both openings and mid-tunnel, measures car bodies and reports drivers who braked hard. The default replay lasts 90 seconds at each time. These samples cover the approaches and the bore. Traffic farther along the span still follows the camera’s active radius.
+
 ### Generating the two days
 
 Run the following after terraces, furniture and parking agree. A changed lamp or street object affects every sheet within 12 m. A partial update can pass the affected sheets to `stage.mjs` with `--sheets` separated by commas. That command joins the nets and refreshes the affected curbs.

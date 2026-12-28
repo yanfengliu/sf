@@ -28,7 +28,7 @@ export class Lines {
   model(line) { const l = this.lines.list[line]; if (l.model === undefined) { const w = TROLLEY.has(l.name) && l.agency === 'muni' ? { bus: ['trolley40'], long: ['trolley60'] }[l.type] ?? [] : []; l.model = first([...w, ...(MODEL[l.type] ?? [])]); if (l.model && !this.sizes.has(l.model)) this.sizes.set(l.model, size(l.model)); } return l.model; }
   // The way of a pattern: its links, how far along each one begins, its stops.
   way(p) {
-    let w = this.ways.get(p); if (w) return w; const { R } = this.D, { d, turn, stop } = this.lines, n = d.pd[p] + 1, links = new Uint16Array(n), cum = new Float32Array(n + 1); R.read(d.pe[p], d.pc, turn[p], turn[p + 1], links, 0); for (let i = 0; i < n; i++) cum[i + 1] = cum[i] + R.len[links[i] >> 1];
+    let w = this.ways.get(p); if (w) return w; const { R } = this.D, { d, turn, stop } = this.lines, n = d.pd[p] + 1, links = new Uint16Array(n), cum = new Float32Array(n + 1); (this.D.bridge?.coded ?? R).read(d.pe[p], d.pc, turn[p], turn[p + 1], links, 0); for (let i = 0; i < n; i++) cum[i + 1] = cum[i] + R.len[links[i] >> 1];
     const stops = []; for (let i = 0; i < d.pm[p]; i++) { const q = stop[p] + i, k = d.st[q], m = d.sm[q] / 10; stops.push({ i: d.pk[p] + i, k, m, at: cum[k] + m, lane: d.sl[q], pull: d.so[q] / 100, s: new Map() }); } this.ways.set(p, w = { p, links, cum, stops, len: cum[n] }); return w;
   }
   // Seconds after 04:00 at which run r should leave stop i of its pattern.

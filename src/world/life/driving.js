@@ -10,6 +10,7 @@
 //   D.lines                            the buses among them, by the timetable (lines.js); their vehicle in `come` is -1 - number in D.models
 //   const Y = new Driving({ reach, most, folk, wheels: true });   Y.other = D; D.other = Y;        those on bicycles, on the same streets (roads.js, Paths; trips: the item `bikes` of a part). D.jump and D.step take them along, then Y.out is what Y.step would have returned.
 //                                      Both see each other: cars pass with room to spare or stay behind (beside), whoever turns lets those go first who ride straight on (hooks), and at junctions the same rules hold for all (empty, yields)
+import { bridge, extendPart, turnoff } from './bridge.js';
 import { roll } from '../../life/rand.js'; import { act } from '../../life/acts.js'; import { Paths, Roads, SIGN, TURN, legs } from './roads.js'; import { SPECS } from '../assets/cars/specs.js'; import { TRUCKS } from '../assets/vehicles/work.facts.js'; import { CYCLES } from '../assets/vehicles/cycle.facts.js'; import { Lines, busKey } from './lines.js'; import { Rails } from './rails.js'; import { open as opened } from './trips.js';
 export const STATE = 15, TICK = 0.1, AHEAD = 1; const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, R7 = (what, a, b = 0) => roll(7, what, a, b);
 const RUN = 26 /* seconds of driving before a jump shows */, PART = 1200, STOP = 2.1 /* how hard one brakes, m/s² */, LOOK = 75, NEAR = 170 /* nearer than this nobody comes or goes while one looks */, HARD = -6, LEAN = 3 /* seconds a change of lanes takes at full speed, never less than nine metres */;
@@ -22,30 +23,82 @@ const STANDS = { stepvan: [55, 115], garbage: [28, 55], boxtruck: [70, 140] }, B
 const O = {}, Q = {}, Q1 = {}, SHOW = {}, QF = [], QP = [], QD = [], SIDE1 = { d: 0, l: 0 }, CELL = 12, cell = (a, b) => (Math.imul(a, 73856093) ^ Math.imul(b, 19349663)) & 4095; // squares of 12 m, by a number out of 4096
 export class Driving {
   constructor({ reach = 1100, most = 900, folk = null, wheels = false } = {}) { Object.assign(this, { reach, most, folk, wheels, other: null, low: Math.min(300, reach / 2), out: null, R: null, radius: reach, parts: new Map(), railsAt: 0, off: 0, T: 0, t: 0, x: 0, z: 0, look: null, zero: 0, live: false, stats: { came: 0, went: 0, arrived: 0, crossed: 0, red: 0, hard: 0, freed: 0, lost: 0 } }); this.models = []; this.lines = new Lines(this); this.tracks = new Rails(this); this.clear(); }
-  clear() { if (this.R) for (const p of this.R.list) { p.q.length = 0; p.tail = null; p.side = null; } this.cars = []; this.free = []; this.top = 0; this.leaving = []; this.trips = []; this.busy = new Map(); this.turns = new Map(); this.strips = new Map(); this.head = new Int32Array(4096).fill(-1); this.next = new Int32Array(8192); this.marks = []; this.marked = 0; this.seen1 = []; this.beat = 0; for (const P of this.parts.values()) P.at = 0; this.lines.clear(); this.tracks.clear(); this.onTrack = []; this.tardy = []; this.in1 = new Map(); this.in1at = -9; }
+  clear() { if (this.R) for (const p of this.R.list) { p.q.length = 0; p.tail = null; p.side = null; } this.cars = []; this.free = []; this.top = 0; this.leaving = []; this.trips = []; this.busy = new Map(); this.turns = new Map(); this.strips = new Map(); this.head = new Int32Array(4096).fill(-1); this.next = new Int32Array(8192); this.marks = []; this.marked = 0; this.seen1 = []; this.beat = 0; for (const P of this.parts.values()) { P.at = 0; P.start = 0; } this.lines.clear(); this.tracks.clear(); this.onTrack = []; this.tardy = []; this.in1 = new Map(); this.in1at = -9; }
   addRoads(items) {
-    const R = this.R = this.wheels ? new Paths(items) : new Roads(items), n = this.streets = new Uint8Array(R.n), plain = this.plain = new Uint8Array(R.n).fill(1); this.in = new Uint8Array(R.m); this.cx = NaN; this.cz = NaN; for (let e = 0; e < R.m; e++) { if (n[R.a[e]] < 255) n[R.a[e]]++; if (n[R.b[e]] < 255) n[R.b[e]]++; }
+    this.bridge = this.wheels ? null : bridge(items);
+    this.crossing = !!this.bridge;
+    const R = this.R = this.wheels ? new Paths(items) : this.bridge?.R ?? new Roads(items), n = this.streets = new Uint8Array(R.n), plain = this.plain = new Uint8Array(R.n).fill(1); this.in = new Uint8Array(R.m); this.cx = NaN; this.cz = NaN; for (let e = 0; e < R.m; e++) { if (n[R.a[e]] < 255) n[R.a[e]]++; if (n[R.b[e]] < 255) n[R.b[e]]++; }
     // plain: a place where nobody has to stop: a bend, the end of a street, or freeways that part and meet
     for (let v = 0; v < R.n; v++) for (let i = R.into[v]; i < R.into[v + 1]; i++) { const l = R.come[i]; if (R.sign(l) || n[v] > 2 && (R.kind[l >> 1] > 1 || !R.deck(l))) plain[v] = 0; } if (this.lit) R.setLights(this.lit);
   }
   setLights(L, off = 0) { this.lit = L; this.off = off; this.R?.setLights(L); }
   addTrips(part, items) {
-    const [h] = items; if (h.stamp !== undefined && h.stamp !== this.R.stamp) throw new Error('these trips were made with another table of streets'); const d = opened(h, this.R), n = d.dt.length, first = new Uint32Array(n + 1); for (let i = 0; i < n; i++) first[i + 1] = first[i] + d.dn[i] + 1; const links = new Uint16Array(first[n]); let c = 0; for (let i = 0; i < n; i++) { this.R.read(d.de[i], d.dc, c, c + d.dn[i], links, first[i]); c += d.dn[i]; }
-    const seat = new Uint32Array(n + 1); if (d.dk) for (let i = 0; i < n; i++) seat[i + 1] = seat[i] + d.dk[i]; const P = { part, n, first, links, d, seat, at: 0, models: h.models, sizes: h.models.map(m => SIZE[m] ?? SIZE.sedan) }; this.parts.set(part, P); if (this.live) this.wake(P, this.t);
+    const [h] = items; if (h.stamp !== undefined && h.stamp !== this.R.stamp) throw new Error('these trips were made with another table of streets'); const routes = this.bridge?.coded ?? this.R, d = opened(h, routes), n = d.dt.length, first = new Uint32Array(n + 1); for (let i = 0; i < n; i++) first[i + 1] = first[i] + d.dn[i] + 1; const links = new Uint16Array(first[n]); let c = 0; for (let i = 0; i < n; i++) { routes.read(d.de[i], d.dc, c, c + d.dn[i], links, first[i]); c += d.dn[i]; }
+    const seat = new Uint32Array(n + 1); if (d.dk) for (let i = 0; i < n; i++) seat[i + 1] = seat[i] + d.dk[i]; const P = { part, n, first, links, d, seat, at: 0, models: h.models, sizes: h.models.map(m => SIZE[m] ?? SIZE.sedan) }; if (this.bridge) extendPart(P, this.bridge);
+    this.parts.set(part, P); if (this.live) this.wake(P, this.t);
   }
   drop(part) { this.parts.delete(part); }
   // Trips of a part that have begun by t, and where each one is by the times of the simulation: on link k until second u.
-  wake(P, t) { const { d } = P, { R } = this, t0 = P.part * PART; while (P.at < P.n && t0 + d.dt[P.at] / 10 <= t) { const i = P.at++, a = t0 + d.dt[i] / 10; if (a + d.dd[i] <= t) continue; if (this.afoot(P, i, t)) this.tardy.push({ P, i, a, free: 0 }); else this.start(P, i, a, t); } }
-  start(P, i, a, t) { const { d } = P, { R } = this; let all = 0; for (let k = P.first[i]; k < P.first[i + 1]; k++) all += R.cost(P.links[k]); const scale = d.dd[i] / (all || 1), e = { P, i, k: 0, n: d.dn[i] + 1, u: a + R.cost(P.links[P.first[i]]) * scale, end: a + d.dd[i], scale, car: null, done: false }; this.go(e, t); this.trips.push(e); }
+  wake(P, t) {
+    const { d, early, gate } = P, t0 = P.part * PART;
+    if (this.crossing && early) while (P.start < early.length) {
+      const i = early[P.start], a = t0 + d.dt[i] / 10;
+      if (a - this.bridge.early > t) break;
+      P.start++;
+      if (a + d.dd[i] + (gate[i] & 2 ? this.bridge.late : 0) <= t) continue;
+      const start = a - this.bridge.early;
+      if (this.afoot(P, i, t)) this.tardy.push({ P, i, a: start, free: 0 });
+      else this.start(P, i, start, t);
+    }
+    while (P.at < P.n && t0 + d.dt[P.at] / 10 <= t) {
+      const i = P.at++, a = t0 + d.dt[i] / 10;
+      const span = this.crossing ? gate?.[i] : 0;
+      if (span & 1 || a + d.dd[i] + (span & 2 ? this.bridge.late : 0) <= t) continue;
+      if (this.afoot(P, i, t)) this.tardy.push({ P, i, a, free: 0 });
+      else this.start(P, i, a, t);
+    }
+  }
+  start(P, i, a, t) {
+    const { d } = P, { R, bridge } = this, f = P.first[i], n = P.first[i + 1] - f;
+    const gate = P.gate?.[i], lo = gate & 1 ? bridge.before.length : 0, hi = gate & 2 ? n - bridge.after.length : n;
+    // Keep the city's original share of every trip. The time on the added
+    // span comes from its own speed limit, outside the printed schedule.
+    let all = 0;
+    for (let k = f + lo; k < f + hi; k++) all += R.cost(P.links[k]);
+    const k = this.crossing ? 0 : lo;
+    const city = d.dd[i] / (all || 1), scale = k < lo ? 1 : city;
+    const end = a + (k < lo ? bridge.early : 0) + d.dd[i] + (this.crossing && hi < n ? bridge.late : 0);
+    const e = { P, i, k, n, u: a + R.cost(P.links[f + k]) * scale, end, scale, lo, hi, city, car: null, done: false };
+    this.go(e, t);
+    this.trips.push(e);
+  }
   // Is one of them still on the way to the car? Then it sets out when they are there, a quarter of an hour late at most.
   afoot(P, i, t) { const F = this.folk?.people; if (!F?.size) return false; const at = this.quiet ? this.T : t, up = id => (F.get(id)?.party?.until ?? 0) > at + 0.5; if (up(P.d.dw[i])) return true; for (let k = P.seat[i]; k < P.seat[i + 1]; k++) if (up(P.d.dr[k])) return true; return false; }
   await(t) { const l = this.tardy; for (let j = 0; j < l.length; j++) { const w = l[j]; if (this.afoot(w.P, w.i, t) && t < w.a + 900) { w.free = 0; continue; } w.free ||= t; if (t - w.free < 2 && t < w.a + 900) continue; l[j--] = l[l.length - 1]; l.pop(); this.start(w.P, w.i, t, t); } }
   // The car somebody sits in here who has not arrived yet.
   carOf(id) { if (this.t - this.in1at > 0.45 || this.t < this.in1at) { this.in1at = this.t; this.in1.clear(); for (const c of this.cars) if (!c.bus && !c.own) for (const q of this.aboard(c)) this.in1.set(q, c); } const c = this.in1.get(id); return c && !c.gone && !c.own ? c : !this.wheels && this.other?.R ? this.other.carOf(id) : null; }
-  go(e, t) { if (e.way) return this.lines.go(e, t); const { P, i } = e, f = P.first[i]; while (e.u < t && e.k < e.n - 1) { e.k++; e.u += this.R.cost(P.links[f + e.k]) * e.scale; } }
+  go(e, t) {
+    if (e.way) return this.lines.go(e, t);
+    const { P, i } = e, f = P.first[i];
+    while (e.u < t && e.k < e.n - 1) {
+      e.k++;
+      if (e.k === e.lo) e.scale = e.city;
+      if (e.k === e.hi) e.scale = 1;
+      e.u += this.R.cost(P.links[f + e.k]) * e.scale;
+    }
+  }
 
   // ---- which streets are near
-  region(x, z) { if (hyp(x - this.cx, z - this.cz) < 40 && Math.abs(this.was - this.radius) < 25) return; this.cx = x; this.cz = z; this.was = this.radius; const { R } = this, r2 = (this.radius + 20) ** 2, p = R.p; for (let e = 0; e < R.m; e++) { let on = 0; for (let i = R.f[e]; i < R.f[e + 1]; i++) { const dx = p[i * 2] - x, dz = p[i * 2 + 1] - z; if (dx * dx + dz * dz < r2) { on = 1; break; } } this.in[e] = on; } }
+  region(x, z) {
+    // The camera can fly here without a clock reset. Start the advance
+    // queue at the first driver who has not already set out. Keep it
+    // running until the next reset so no one departs twice.
+    if (!this.crossing && this.bridge?.near(x, z, this.reach)) {
+      this.crossing = true;
+      for (const P of this.parts.values()) while (P.early?.[P.start] < P.at) P.start++;
+      for (const e of this.trips) if (e.hi < e.n) e.end += this.bridge.late;
+    }
+    if (hyp(x - this.cx, z - this.cz) < 40 && Math.abs(this.was - this.radius) < 25) return; this.cx = x; this.cz = z; this.was = this.radius; const { R } = this, r2 = (this.radius + 20) ** 2, p = R.p; for (let e = 0; e < R.m; e++) { let on = 0; for (let i = R.f[e]; i < R.f[e + 1]; i++) { const dx = p[i * 2] - x, dz = p[i * 2 + 1] - z; if (dx * dx + dz * dz < r2) { on = 1; break; } } this.in[e] = on; } }
   // Could somebody see it from the camera, near enough to notice that it was not there before?
   seen(x, z) { const dx = x - this.x, dz = z - this.z, d = hyp(dx, dz); if (d > NEAR) return false; if (d < 12) return true; const L = this.look; return !L || (dx * L.x + dz * L.z) / d > L.wide; }
 
@@ -54,6 +107,9 @@ export class Driving {
     const o = !this.wheels && this.other?.R ? this.other : null; this.set(T, x, z); o?.set(T, x, z); if (!this.R) return; while (this.t < T - 1e-6) { this.tick(0.2); o?.tick(0.2); } this.quiet = false; if (o) o.quiet = false;
   }
   set(T, x, z) {
+    // Far from the bridge, keep the original order of departures and
+    // admissions to live traffic. This also avoids waking distant cars.
+    this.crossing = !!this.bridge?.near(x, z, this.reach);
     this.clear(); this.T = T; this.x = x; this.z = z; this.live = true; if (!this.R) return; this.region(x, z); const t = this.t = T - RUN; this.quiet = true; for (const P of this.parts.values()) this.wake(P, t); this.lines.wake(t); for (const e of this.trips) this.enter(e, t);
   }
   step(T, x, z, look = null) {
@@ -73,9 +129,12 @@ export class Driving {
 
   // ---- coming and going
   // Which side one has to be on before the next turn within 180 m: 0 left, 1 no matter, 2 right.
-  side(L, k, n) { const { R } = this; let d = 0; for (let j = k; j < n - 1 && d < 180; j++) { const w = R.turn(L[j], L[j + 1]); if (w !== TURN.ahead) return w === TURN.right ? 2 : 0; d += R.len[L[j + 1] >> 1]; } return 1; }
+  side(L, k, n) { if (this.bridge && turnoff(L, k)) return 2; const { R } = this; let d = 0; for (let j = k; j < n - 1 && d < 180; j++) { const w = R.turn(L[j], L[j + 1]); if (w !== TURN.ahead) return w === TURN.right ? 2 : 0; d += R.len[L[j + 1] >> 1]; } return 1; }
   enter(e, t) {
     const { P, i, k } = e, { R } = this, bus = e.way ? this.lines.model(e.line) : null, f = bus ? 0 : P.first[i], l = bus ? e.way.links[k] : P.links[f + k]; if (!this.in[l >> 1] || this.cars.length >= this.most * (bus ? 1.3 : 1.15)) return; const size = bus ? this.lines.sizes.get(bus) : P.sizes[P.d.dv[i]], key = bus ? busKey(e.r) : (this.wheels ? 2e7 : 0) + P.part * 65536 + i, links = bus ? e.way.links : P.links.subarray(f, P.first[i + 1]), n = R.lanes(l), side = this.side(links, k, e.n), st = bus ? e.way.stops[e.j] : null, lane = n < 2 ? 0 : st?.k === k ? Math.min(n - 1, st.lane) : side === 2 ? n - 1 : side === 0 ? 0 : bus ? n - 1 : Math.min(n - 1, Math.floor(R7('lane', key, l) * n)), p = R.lane(l, lane); if (p.len < 6 || R.narrow(l) && !this.alone(l)) return;
+    // A deferred admission in the very short portal junction would put
+    // a slow car in front of drivers already moving at freeway speed.
+    if (!this.quiet && !bus && P.gate?.[i] && this.bridge.portal.has(l)) return;
     const s = bus ? st?.k === k && e.d >= st.at - 1 ? this.lines.spot(e.way, st, p, size.L) : clamp(R.find(p, ...R.point(l, e.d - e.way.cum[k])), 0.5, p.len - 1) : clamp(clamp(1 - (e.u - t) / Math.max(0.1, R.cost(l) * e.scale), 0, 1) * p.len, 0.5, p.len - 1); R.at(p, s, O); if (!this.quiet && this.seen(O.x, O.z) || hyp(O.x - this.x, O.z - this.z) > this.radius + 60 /* a long street, a bridge: it begins near by, but the car is still far away */) return; const q = p.q; let j = 0; while (j < q.length && q[j].s > s) j++; const a = q[j - 1], b = q[j]; let v = Math.min(O.v * 0.9, Math.sqrt(2 * 1.6 * (p.len - s)));
     if (a) { const g = a.s - a.L - s; if (g < 2.5) return; v = Math.min(v, a.v + 0.5 * Math.max(0, g - 3)); } else if (p.tail && p.len + (p.tail.run - p.tailRun) - p.tail.L - s < 2.5) return; if (b && s - size.L - b.s < 2.5 + Math.max(0, b.v - v) * 1.4 + b.v * 0.5) return; if (s < size.L + 1) for (const g of p.ins ?? []) if (g.q.length) return; /* somebody is just turning in */ if (this.taken(O, size, p)) return;
     const c = { e, key, links, k, n: e.n, piece: p, prev: null, s, v, a: 0, L: size.L, W: size.W, wb: size.wb, fo: size.fo, go: size.go * (0.85 + 0.35 * R7('goes', key)), pace: 0.87 + 0.26 * R7('pace', key), gap: 1.6 + 1.1 * R7('gap', key), T: 1.05 + 0.5 * R7('time', key), plan: [], locks: [], since: -1, held: 0, ahead: 0, off0: 0, lean: 1, over: 9, side: null, wish: side, changed: t, run: 0, slot: -1, x: NaN, z: NaN, rx: NaN, rz: NaN, y: NaN, yr: NaN, steer: 0, folkD: 1e9, asked: -9, blink: 0, stuck: 0, gone: false, own: null, vehicle: bus ? -1 - this.model(bus) : MADE.has(P.models[P.d.dv[i]]) ? -1 - this.model(P.models[P.d.dv[i]]) : P.d.dv[i], made: !bus && MADE.has(P.models[P.d.dv[i]]) ? P.models[P.d.dv[i]] : null, paint: bus ? 0 : P.d.dp[i], lead: null, eyed: null, see: 1e9, seeAt: 0, stare: 0, blind: 0, bus: bus ? this.lines.board(e, bus, t) : null, hitch: size.hitch ?? 0, tl: size.tl ?? 0, tx: NaN, tz: NaN, pulls: 0, rest: null, out: 0, nud: 0, goal: 0, calm: 99, mate: null, wheel: this.wheels, motor: 0 };
@@ -88,13 +147,14 @@ export class Driving {
   mark(c) { const i = this.marked, h = cell(Math.floor(c.x / CELL), Math.floor(c.z / CELL)); if (i >= 8192) return; this.marks[i] = c; this.next[i] = this.head[h]; this.head[h] = i; this.marked++; }
   model(name) { let i = this.models.indexOf(name); if (i < 0) i = this.models.push(name) - 1; return i; }
   leave(c, t) {
-    if (c.rail) return this.tracks.leave(c, t); const e = c.e; if (c.own) e.done = true; if (c.bus) this.lines.standing.delete(c.bus.r * 128 + (c.bus.way.stops[c.bus.j]?.i ?? 0)); if (!e.done && !e.way) { e.k = Math.min(c.k, e.n - 1); e.u = t + this.R.cost(c.piece.link) * e.scale * (1 - c.s / Math.max(1, c.piece.len)); e.end = Math.max(e.end, e.u + 5); } const q = c.piece.q, i = q.indexOf(c); if (i >= 0) q.splice(i, 1); if (c.piece.tail === c) c.piece.tail = null; for (let b = c.prev; b; b = b.up) if (b.p.tail === c) b.p.tail = null;
+    if (c.rail) return this.tracks.leave(c, t); const e = c.e; if (c.own) e.done = true; if (c.bus) this.lines.standing.delete(c.bus.r * 128 + (c.bus.way.stops[c.bus.j]?.i ?? 0)); if (!e.done && !e.way) { e.k = Math.min(c.k, e.n - 1); e.scale = e.k < e.lo || e.k >= e.hi ? 1 : e.city; e.u = t + this.R.cost(c.piece.link) * e.scale * (1 - c.s / Math.max(1, c.piece.len)); e.end = Math.max(e.end, e.u + 5); } const q = c.piece.q, i = q.indexOf(c); if (i >= 0) q.splice(i, 1); if (c.piece.tail === c) c.piece.tail = null; for (let b = c.prev; b; b = b.up) if (b.p.tail === c) b.p.tail = null;
     this.unlock(c, true); this.aside(c); c.gone = true; e.car = null; if (c.slot >= 0) { this.out?.go.push([c.slot, t]); this.leaving.push([c.slot, t]); c.slot = -1; } this.stats.went++;
   }
   // The next pieces of road, at least 75 m of them.
   extend(c) {
     const { R } = this; let l = c.piece.link, i = c.piece.lane, k = c.k, d = c.piece.len - c.s; const d0 = d; if (c.piece.curve && !c.plan.length) c.plan.push(R.lane(l, i)); for (const p of c.plan) { d += p.len; l = p.link; i = p.lane; if (p.curve) k++; }
-    while (d < LOOK && k < c.n - 1) { const m = c.links[k + 1]; if (R.to(l) !== R.from(m)) break; const j = R.onto(l, i, m), a = R.curve(l, i, m, j), b = R.lane(m, j); c.plan.push(a, b); d += a.len + b.len; l = m; i = j; k++; } c.ahead = k < c.n - 1 ? d - d0 : 1e9;
+    const look = c.piece.merge ?? LOOK;
+    while (d < look && k < c.n - 1) { const m = c.links[k + 1]; if (R.to(l) !== R.from(m)) break; const j = R.onto(l, i, m), a = R.curve(l, i, m, j), b = R.lane(m, j); c.plan.push(a, b); d += a.len + b.len; l = m; i = j; k++; } c.ahead = k < c.n - 1 ? d - d0 : 1e9;
   }
   // Whoever has decided to cross a junction holds the way until the tail is out of it.
   lock(c, curve) { for (const k of c.locks) if (k.path === curve) return k; const k = { c, path: curve, node: curve.node, passed: -1 }, l = this.busy.get(curve.node); c.locks.push(k); if (l) l.push(k); else this.busy.set(curve.node, [k]); return k; }
@@ -133,6 +193,11 @@ export class Driving {
     const halt = c.bus ? this.lines.halt(c, t, dt) : c.rest ? this.rests(c, t, dt) : 1e9; if (halt < 1e8) { hold(halt, v, 0.2, 0.3); if ((c.bus ?? c.rest).since >= 0) { c.a = clamp(-v / dt, HARD, 0); c.lead = 'stop'; return; } } if (c.bus) top = Math.min(top, this.lines.pace(c, t));
     if (p.side) for (const o of p.side) { const s = o.s * p.len / o.piece.len; if (o !== c && s > c.s) { hold(Math.max(0.4, s - o.L - c.s), v - o.v, c.gap, c.T); lead = o; } } // still half in this lane
     if (c.side && c.lean < 0.75) { const s = c.s * c.side.len / p.len, l = c.side.q; let j = l.length - 1; while (j >= 0 && l[j].s <= s) j--; if (j >= 0) { const o = l[j], g = o.s - o.L - s; hold(Math.max(0.3, g), v - o.v, 1, 0.8); } } // and the one ahead in the lane they are leaving
+    // Check for traffic joining alongside even with a car directly ahead.
+    if (p.merge && p.len - c.s < p.merge && c.plan[0]?.lane === 4) {
+      const r = c.plan[0];
+      zip(r, p.len - c.s + r.len);
+    }
     if (p.curve && this.plain[p.node]) zip(p, p.len - c.s); if (f) hold(f.s - f.L - c.s, v - f.v, c.gap, c.T); else {
       let d = p.len - c.s; const look = Math.min(LOOK, 16 + v * 4.4); if (p.tail) { const o = p.tail, g = o.run - p.tailRun - o.L; if (g > 0 || o.gone) p.tail = null; else { hold(d + g, v - o.v, c.gap, c.T); lead = o; } }
       for (let j = 0; j < c.plan.length && d < look; j++) {
@@ -271,7 +336,7 @@ export class Driving {
 
   // ---- motion
   move(c, t, dt) {
-    if (c.rail) return this.tracks.move(c, t, dt); const { R } = this, v1 = Math.max(0, c.v + c.a * dt), ds = (c.v + v1) / 2 * dt; c.v = v1; c.s += ds; c.run += ds; if (c.goal !== c.nud) { const w = ds * (c.wheel ? c.v < 3 ? 0.5 : 0.28 : 0.07); c.nud += clamp(c.goal - c.nud, -w, w); } if (c.lean < 1) c.lean += ds / c.over; if (c.lean >= 1 && c.side) this.aside(c); if (c.piece.len - c.s + c.ahead < LOOK) this.extend(c); if (v1 < 0.2) c.stuck += dt; else c.stuck = 0;
+    if (c.rail) return this.tracks.move(c, t, dt); const { R } = this, v1 = Math.max(0, c.v + c.a * dt), ds = (c.v + v1) / 2 * dt; c.v = v1; c.s += ds; c.run += ds; if (c.goal !== c.nud) { const w = ds * (c.wheel ? c.v < 3 ? 0.5 : 0.28 : 0.07); c.nud += clamp(c.goal - c.nud, -w, w); } if (c.lean < 1) c.lean += ds / c.over; if (c.lean >= 1 && c.side) this.aside(c); if (c.piece.len - c.s + c.ahead < (c.piece.merge ?? LOOK)) this.extend(c); if (v1 < 0.2) c.stuck += dt; else c.stuck = 0;
     while (c.s > c.piece.len) {
       const p = c.piece, r = c.plan.shift(); if (c.side) this.aside(c); if (!r) { c.own ??= Array.from(c.links); if (!this.onward(c, t)) return; if (!c.plan.length) { c.s = p.len; c.v = 0; break; } continue; }
       const q = p.q, i = q.indexOf(c); if (i >= 0) q.splice(i, 1); p.tail = c; c.s -= p.len; p.tailRun = c.run - c.s; c.prev = { p, up: c.prev }; let far = p.len, b = c.prev; for (let k = 0; b && k < 14; k++) { if (far > 14 || k === 13) b.up = null; b = b.up; if (b) far += b.p.len; } c.piece = r; r.q.push(c); for (let k = r.q.length - 1; k > 0 && r.q[k - 1].s < r.q[k].s; k--) { const x = r.q[k]; r.q[k] = r.q[k - 1]; r.q[k - 1] = x; }
@@ -315,8 +380,15 @@ export class Driving {
   aboard(c) { const { P, i } = c.e ?? c; if (c.own) return [P.d.dw[i]]; /* it has arrived and lets everybody out */ return [P.d.dw[i], ...(P.d.dr?.subarray(P.seat[i], P.seat[i + 1]) ?? [])]; }
   holds(e, id) { const { P, i } = e; if (P.d.dw[i] === id) return true; for (let k = P.seat[i]; k < P.seat[i + 1]; k++) if (P.d.dr[k] === id) return true; return false; }
   // Where the trip of a car ends, and when it will be there at the pace of the simulated day.
-  ends(c) { const { P, i } = c.e, { R } = this, p = v => [R.nx[v * 2], R.nx[v * 2 + 1]]; return [p(R.from(P.links[P.first[i]])), p(R.to(P.links[P.first[i + 1] - 1]))]; } // where this trip begins and ends
-  goal(c, T) { const { P, i, scale } = c.e, f = P.first[i], z = P.first[i + 1] - 1, l = P.links[z], [x, y] = this.R.point(l, this.R.len[l >> 1] * 0.6); let left = 0; for (let k = f + Math.min(c.k, z - f); k <= z; k++) left += this.R.cost(P.links[k]) * scale; if (!c.own) left -= this.R.cost(c.piece.link) * scale * Math.min(1, c.s / Math.max(1, c.piece.len)); return { x, z: y, t: Math.round(T + Math.max(5, left)) }; }
+  ends(c) { const { P, i, lo, hi } = c.e, { R } = this, f = P.first[i], p = v => [R.nx[v * 2], R.nx[v * 2 + 1]]; return [p(R.from(P.links[f + lo])), p(R.to(P.links[f + hi - 1]))]; } // original gates for the driver's story
+  goal(c, T) {
+    const { P, i, lo, hi, city } = c.e, f = P.first[i], z = P.first[i + 1] - 1, l = P.links[z], [x, y] = this.R.point(l, this.R.len[l >> 1] * 0.6);
+    const rate = k => k < lo || k >= hi ? 1 : city;
+    let left = 0;
+    for (let k = f + Math.min(c.k, z - f); k <= z; k++) left += this.R.cost(P.links[k]) * rate(k - f);
+    if (!c.own) left -= this.R.cost(c.piece.link) * rate(c.k) * Math.min(1, c.s / Math.max(1, c.piece.len));
+    return { x, z: y, t: Math.round(T + Math.max(5, left)) };
+  }
   // Where a trip or a bus that is too far away to be driven here should be at T: [x, z].
   spot(e, T) { if (e.way?.rail) return this.tracks.spot(e, T); this.go(e, T); if (e.way) return this.R.point(e.way.links[e.k], e.d - e.way.cum[e.k]); const l = e.P.links[e.P.first[e.i] + e.k], c = this.R.cost(l) * e.scale; return this.R.point(l, this.R.len[l >> 1] * clamp(1 - (e.u - T) / Math.max(0.1, c), 0, 1)); }
   bySlot(s) { return this.cars.find(c => c.slot === s) ?? null; }
