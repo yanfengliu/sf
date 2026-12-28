@@ -37,4 +37,5 @@ export const chapters = [
   ['walking-view', 'c2531c3', 'run', 'On foot in San Francisco', 'Follow a runner on the courts at Alice Marble, then step into a furnished apartment in daylight and after dark.'],
   ['bay-entrances', 'e829458', 'collar', 'Behind the bay window', 'A corner wall used to hide the main entrance. Look for the pair of front doors and the space beneath the porch light.'],
   ['chimneys', '435ef9c', 'low', 'A clear way through the arch', 'Look through the arch beside the red garage. The wall of a chimney used to cover the entrance.'],
+  ['garden-exit', 'e901062', 'door', 'Back on the garden path', 'Repeat the same exit in both walking views. The landing moves a short distance and the camera turns along the path between the hedges.'],
 ];
