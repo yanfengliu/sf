@@ -6,6 +6,8 @@
 // steep: garages that no car could drive up to. Where the wall before one is high enough, its door stands in the wall itself, at the height of the sidewalk: gates, [{ x, z, y, out }].
 import { LINE, PLACE, WALLS } from '../../../src/world/ground/facts.js';
 import { dist } from '../lib.mjs';
+import { doorReach } from '../houses/reach.mjs';
+import { COUNTY } from './south.mjs';
 
 const { WALK, LOT } = PLACE, LEAST = 0.5, KEEP = 0.3, SHORT = 3, HALF = 0.8 /* of an opening for people */, CAR = 1.55, CLIMB = 0.32 /* the steepest drive */, GATE = 2.3, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
@@ -81,15 +83,34 @@ export function lotwalls(lines, { at, built, doors = [], taken = () => false, lo
     flat(from, len); free(); }
   // One flight to a door: the one through a wall, or the longest over the bank.
   const best = new Map(); for (const f of flights) if (!f.free) best.set(f.door, f); for (const f of flights) if (f.free) { const b = best.get(f.door); if (!b || b.free && b.long < f.long) best.set(f.door, f); }
-  const one = flights.filter(f => !f.free || best.get(f.door) === f).map(({ door, free, long, ...f }) => f); say.climbs -= flights.length - one.length;
+  const one = [];
+  for (const flight of flights) {
+    const { door: d, free, long, ...f } = flight;
+    if (free && best.get(d) !== flight) { say.climbs--; continue; }
+    if (d.z >= COUNTY && d.recess > 0) {
+      // A tread belongs on the street side of the jamb. Stop even its
+      // closest corner outside, leaving the recessed landing clear.
+      const [a, b] = f.p, [nx, nz] = d.out, length = dist(a, b);
+      const normal = q => (q[0] - d.x) * nx + (q[1] - d.z) * nz;
+      const span = Math.abs((b[0] - a[0]) * nz - (b[1] - a[1]) * nx) / (length || 1);
+      const edge = d.recess + 0.18 + 0.5 * Number(f.t.width) * span;
+      const from = normal(a), end = normal(b);
+      if (end < edge) {
+        const t = (from - edge) / Math.max(from - end, 0.01);
+        if (length * t < 0.55) { if (free) say.climbs--; continue; }
+        f.p[1] = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+      }
+    }
+    one.push(f);
+  }
   say.steep = steep.length; say.metres = Math.round(say.metres); say.high = +say.high.toFixed(1); return { lines: out, flights: one, gates, steep, say };
 }
 
 // Every front door and garage of these sheets as the page draws them (the rules of tools/bake/life/doors.mjs, once for the whole city). -> Map name -> [{ x, z, y: sill, kind, out }]
 export async function frontDoors(names) {
-  const fs = await import('node:fs'), { unpack } = await import('../pack.mjs'), { GRID, boxOf } = await import('../../../src/world/sheets.js'), { openings } = await import('../../../src/world/buildings/openings.js'), { SECTIONS, centre, recordOf, sampler, unfold } = await import('../../../src/world/town/record.js'), { openShops } = await import('../../../src/world/buildings/shops.js');
-  const read = async f => unpack(fs.readFileSync('public/world/' + f)), shops = openShops(await read('shops.bin')), l = (await read('land.bin')).find(q => q.data.city), at = sampler({ x0: l.x0, z0: l.z0, res: l.res, W: l.W, H: l.H, k: l.k, b: l.b, a: l.data.city.array }), out = new Map(names.map(n => [n, []])), box = names.map(n => [n, boxOf(n)]), M = 24; let bad = 0;
-  for (let s = 0; s < SECTIONS; s++) { const T = unfold((await read(`homes/${s}.bin`))[0]); for (let i = 0; i < T.n; i++) { const [x, z] = centre(T, i), to = box.filter(([, b]) => x > b[0] - M && x < b[2] + M && z > b[1] - M && z < b[3] + M); if (!to.length) continue; const own = shops.city.get(T.from + i); let r = recordOf(T, T.from + i, at), L; if (own) r = { ...r, shops: own }; try { L = openings(r); } catch { bad++; continue; } const c = Math.cos(r.a), sn = Math.sin(r.a);
-    for (const d of L) { if (d.kind !== 'door' && d.kind !== 'garage' || d.over) continue; const u = (d.a[0] + d.b[0]) / 2, v = (d.a[1] + d.b[1]) / 2, o = { x: r.o[0] + u * c + v * sn, z: r.o[1] - u * sn + v * c, y: r.y + (d.floor ?? d.y0), kind: d.kind, out: [d.n[0] * c + d.n[1] * sn, -d.n[0] * sn + d.n[1] * c] }; for (const [n] of to) out.get(n).push(o); } } }
+  const fs = await import('node:fs'), { unpack } = await import('../pack.mjs'), { GRID, boxOf } = await import('../../../src/world/sheets.js'), { openings } = await import('../../../src/world/buildings/openings.js'), { houseSections } = await import('./sections.mjs'), { centre, recordOf, sampler } = await import('../../../src/world/town/record.js'), { openShops } = await import('../../../src/world/buildings/shops.js');
+  const read = async f => unpack(fs.readFileSync('public/world/' + f)), shopFile = process.env.SF_HOMES && process.env.SF_HOMES + '/shops.bin', shops = openShops(shopFile ? await unpack(fs.readFileSync(shopFile)) : await read('shops.bin')), l = (process.env.SF_LAND ? await unpack(fs.readFileSync(process.env.SF_LAND)) : await read('land.bin')).find(q => q.data.city), at = sampler({ x0: l.x0, z0: l.z0, res: l.res, W: l.W, H: l.H, k: l.k, b: l.b, a: l.data.city.array }), out = new Map(names.map(n => [n, []])), box = names.map(n => [n, boxOf(n)]), M = 24; let bad = 0;
+  for await (const { table: T, south } of houseSections()) { const shop = south ? shops.south : shops.city; for (let i = 0; i < T.n; i++) { const [x, z] = centre(T, i), to = box.filter(([, b]) => x > b[0] - M && x < b[2] + M && z > b[1] - M && z < b[3] + M); if (!to.length) continue; const own = shop.get(T.from + i); let r = recordOf(T, T.from + i, at), L; if (own) r = { ...r, shops: own }; try { L = openings(r, { survey: true }); } catch { bad++; continue; } const c = Math.cos(r.a), sn = Math.sin(r.a);
+    for (const d of L) { if (d.kind !== 'door' && d.kind !== 'garage' || d.over) continue; const u = (d.a[0] + d.b[0]) / 2, v = (d.a[1] + d.b[1]) / 2, o = { x: r.o[0] + u * c + v * sn, z: r.o[1] - u * sn + v * c, y: r.y + (d.floor ?? d.y0), kind: d.kind, width: dist(d.a, d.b), recess: doorReach(r, d), owner: `${T.o[i * 2]},${T.o[i * 2 + 1]}`, out: [d.n[0] * c + d.n[1] * sn, -d.n[0] * sn + d.n[1] * c] }; for (const [n] of to) out.get(n).push(o); } } }
   void GRID; if (bad) console.log(bad, 'houses without doors'); return out;
 }
