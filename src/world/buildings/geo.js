@@ -7,7 +7,8 @@ const grow = (a, n) => { const b = new a.constructor(Math.max(n, a.length * 2));
 export const opens = { list: null };
 export function note(F, kind, s0, s1, y0, y1, d, more) { const a = F.p(s0, 0, d), b = F.p(s1, 0, d); F.g.open.push({ kind, a: [a[0], a[2]], b: [b[0], b[2]], n: [F.n[0], F.n[1]], y0, y1, w: s1 - s0, cover: 0, ...more, seed: more.seed & 255 }); }
 export class Geo {
-  constructor() { this.open = opens.list; this.n = 0; this.m = 0; this.pos = new Float32Array(6144); this.nor = new Int8Array(8192); this.col = new Uint8Array(8192); this.uv = new Int16Array(8192); this.sd = new Uint8Array(8192); this.idx = new Uint32Array(12288); this.c = [200, 200, 200]; this.mat = 0; this.s = [0, 0, 0, 0]; this.ao = 1; this.dim = null; }
+  constructor(far = false) { this.far = far; this.pos = new Float32Array(6144); this.nor = new Int8Array(8192); this.col = new Uint8Array(8192); this.uv = new Int16Array(8192); this.sd = new Uint8Array(8192); this.idx = new Uint32Array(12288); this.begin(); }
+  begin() { this.open = opens.list; this.n = this.m = 0; this.c = [200, 200, 200]; this.mat = 0; this.s = [0, 0, 0, 0]; this.ao = 1; this.dim = null; return this; }
   // Set colour, material and the four free bytes for everything that follows. ao: how much of the sky it sees; dim(y), if set, says so for every height, as in a light well.
   pen(mat, col, s0 = 0, s1 = 0, s2 = 0, s3 = 0) { this.mat = mat; if (col) this.c = col; this.s[0] = s0; this.s[1] = s1; this.s[2] = s2; this.s[3] = s3; return this; }
   v(x, y, z, nx, ny, nz, a = 0, b = 0, c = 0, d = 0) {
@@ -60,6 +61,17 @@ export class Face {
   wall(s0, s1, yb, top, holes = [], { d = 0, gnd = yb, cap = null, beat = 0 } = {}) {
     const pts = Array.isArray(top) ? top : [[s0, top], [s1, top]], g = this.g, n = this.out, hi = cap ?? Math.min(...pts.map(p => p[1])), eps = 1e-4; // the top just left and right of s, so a sudden step keeps both heights
     const at = (s, side) => { let i = 0; while (i < pts.length - 2 && (side > 0 ? s >= pts[i + 1][0] - 0.006 : s > pts[i + 1][0] + 0.006)) i++; const [a, p] = pts[i], [b, q] = pts[i + 1]; return b - a < 0.006 ? (side > 0 ? q : p) : p + (q - p) * clamp((s - a) / (b - a), 0, 1); };
+    // A straight, unbroken wall on a distant house has exactly four unique
+    // corners. Use the same height interpolation, coordinates and triangle
+    // order as the general cut below, without sorting or a corner map.
+    if (g.far && !holes.length && pts.length === 2 && pts[0][0] === s0 && pts[1][0] === s1 && s1 - s0 > 0.006 && s1 + this.s0 <= 127.9 && Math.max(pts[0][1], pts[1][1]) <= 127.9) {
+      const a = at(s0, 1), b = at(s1, -1);
+      if (Math.min(a, b) - yb >= 0.004) {
+        const corner = (s, y) => { const p = this.p(s, y, d); return g.v(p[0], y, p[2], n[0], n[1], n[2], s + this.s0, y, y - gnd, hi - y); };
+        const u = corner(s0, yb), v = corner(s1, yb), w = corner(s1, b), x = corner(s0, a);
+        g.tri(u, w, v); g.tri(u, x, w); return;
+      }
+    }
     const uniq = a => a.sort((p, q) => p - q).filter((v, i, l) => !i || v - l[i - 1] > 0.006), S = [s0, s1], long = s1 + this.s0 > 127.9, high = Math.max(...pts.map(p => p[1])) > 127.9, laps = (a, b) => { const o = []; for (let v = LAP * Math.ceil(a / LAP); v < b; v += LAP) o.push(v); return o; }; for (const h of holes) S.push(h.s0, h.s1); for (const p of pts) S.push(p[0]); if (long) S.push(...laps(s0 + this.s0, s1 + this.s0).map(v => v - this.s0)); const A = uniq(S.filter(v => v >= s0 - eps && v <= s1 + eps)), Y = [yb, ...uniq([...holes.flatMap(h => [h.y0, h.y1]), ...high ? laps(yb, Math.max(...pts.map(p => p[1]))) : []]).filter(y => y > yb + 0.006)];
     const id = new Map(); let bs = 0, by = 0, bh = 0; const from = (i, y) => { bs = long ? LAP * Math.floor((A[i] + this.s0 + 0.01) / LAP) : 0; by = high ? LAP * Math.floor((y + 0.01) / LAP) : 0; bh = beat && high && y - gnd > 60 ? beat * Math.floor((y - gnd) / beat) : 0; };
     const vert = (i, y) => { const k = i + ':' + y.toFixed(3) + (long || high ? ':' + bs + ':' + by + ':' + bh : ''); let q = id.get(k); if (q === undefined) { const p = this.p(A[i], y, d); q = g.v(p[0], p[1], p[2], n[0], n[1], n[2], A[i] + this.s0 - bs, y - by, y - gnd - bh, hi - y); id.set(k, q); } return q; };

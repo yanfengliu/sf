@@ -22,11 +22,11 @@ const mix3 = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k)), area 
 const TALL = 6; // from this many floors on, all sides have the front's windows in regular rows
 // open: a list that takes down every opening of the house (openings.js)
 // own: where the towers on the house begin in its index.
-export function build(r, lod = 0, open = null) { let g; opens.list = open; try { g = make(r, lod); } finally { opens.list = null; } const T = towersOf(r); if (!T.length) return g; const own = g.idx.length; g = glue([g, ...T.map(t => make(t, lod))]); g.own = own; return g; }
-function make(r, lod) {
+export function build(r, lod = 0, open = null, room = null) { let g; opens.list = open; try { g = make(r, lod, room); } finally { opens.list = null; } const T = towersOf(r); if (!T.length) return g; const own = g.idx.length; g = glue([g, ...T.map(t => make(t, lod, room))]); g.own = own; return g; }
+function make(r, lod, room) {
   if (r.gone) return new Geo().finish(r.o, r.a, r.y); // a landmark stands here instead
   if (r.o2?.traced) { const o = traced(r.o2.traced, r, lod); if (o) return o; } // modelled by hand from photographs
-  const g = new Geo(), st = styleOf(r), R = rng(r.seed + 101 + (r.nth ?? 0) * 7919), Q = rng(r.seed + 977 + (r.nth ?? 0) * 7919), /* Q: details that only the closest version has, so that all versions agree on the rest */ n = r.ring.length, ring = r.ring;
+  const g = room?.begin() ?? new Geo(), st = styleOf(r), R = rng(r.seed + 101 + (r.nth ?? 0) * 7919), Q = rng(r.seed + 977 + (r.nth ?? 0) * 7919), /* Q: details that only the closest version has, so that all versions agree on the rest */ n = r.ring.length, ring = r.ring;
   // ---- roof heights
   const roof = topOfHouse(r), { eu, ev, nu, at: roofAt, flat: flatAt } = roof;
   const P = i => ring[(i + n) % n], len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
