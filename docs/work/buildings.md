@@ -201,6 +201,23 @@ node tools/heavy.mjs bake --as buildings --gb 3 -- node tools/bake/houses/check-
 
 On the page they are one more lot of blocks (`more()` in `src/world/town/index.js`). It is fetched when the camera is in the southern half of the city or more than 150 m up, never with a first visit, and dissolves into view. The houses count on after those of the city. `T.n` stays the number of the city's houses. The southern shop table uses the full numbers. Generated rooms use the same entrances as the exterior, and the model has no resident survey for these houses.
 
+### Retaining walls and rear decks
+
+After fitting the streets and rebuilding the final houses and shops, finish the retaining walls and the ground sheets with those same entrances. Run the following steps before releasing the houses. A fresh `city.mjs` or `city.mjs --south` resets the affected sections, so repeat these steps when replacing them.
+
+```
+node tools/heavy.mjs bake --as buildings --gb 3 -- node tools/bake/houses/banks.mjs --write
+node tools/heavy.mjs bake --as buildings --gb 3 -- node tools/bake/houses/backs.mjs --write
+node tools/heavy.mjs bake --as buildings --gb 3 -- node tools/bake/houses/banks.mjs
+node tools/heavy.mjs bake --as buildings --gb 3 -- node tools/bake/houses/backs.mjs --check
+```
+
+For an isolated run, set `HOMES` to a private folder with the fourteen house sections and `shops.bin`. Set `SF_LAND` to its matching `land.bin`. For `banks.mjs`, `SF_WALL_GATES` can replace `data/work/gates`. Include all the gate surveys, since that command checks the whole city. For `backs.mjs`, `SF_SHEETS` can replace `public/world/sheets`. Include all the southern sheets. Without `--write`, both commands only report what would change.
+
+The first command projects each garage onto the retaining wall. A higher door aligned with a gate at street level becomes a basement wall. Unmatched and ambiguous gates are reported and left alone. Bits 6 and 7 of `lot` mark the two possible upper doors. The street survey uses `openings(r, { survey: true })` to recover the original positions and slot numbers on repeat bakes. The ordinary call used by rooms omits the closed doors. The second command measures the rectangles of southern decks, stairs and porches against road and sidewalk triangles. The top three bits of the wall byte `k` give the available depth in half-metres, or zero for no limit. Where a shorter deck will not fit, the back wall has ordinary windows.
+
+The last two commands check the results. The garage survey should report zero changed files. Review unmatched and ambiguous gates. The deck check builds the restricted backs from the packed sections and fails on any remaining overlap. Compare entrances with `check-fronts.mjs` before applying the garage flags, since closed garage doors intentionally disappear from the visible openings.
+
 ## Shops
 
 `tools/bake/shops.mjs` puts 12,354 shops into 7,907 houses. It takes the open map first (name, trade, position), then the city's list of kitchens and its register of businesses for houses the map says nothing about, finds the house by position or address, the wall by the nearest street side, and the place along the wall in metres. Owners' names are never used. The table holds only name, trade, place and a few bits; the front is grown from them.

@@ -29,7 +29,14 @@ export function rearOf(r, lv, roof) {
     const high = Math.max(lo(s0), lo(s1)), low = Math.min(lo(s0), lo(s1)), roofed = top(s0, s1), fl = []; for (let i = -8; i < nf + 3; i++) { const y = G + i * fh; if (y > high + 0.5 && y + 2.2 < roofed) fl.push(y); }
     if (k === DECK) { const flat = Math.abs(G - high) <= 0.5 ? Math.max(G - 0.06, high + 0.12) : null, y = flat ?? fl.find(v => Math.abs(v - G) < 0.1) ?? fl[0]; if (y === undefined || y - high > 6.5 || y + 2.2 > roofed) return out; fl.length = 0; fl.push(y); }
     else if (k === ESCAPE) { while (fl.length && fl[0] < high + 2.6) fl.shift(); if (fl.length < 2 || fl.length > 8) return out; } else if (!fl.length || fl.length > 5) return out;
-    const tone = k === DECK ? (z < 0.42 ? 0 : z < 0.84 ? 1 : 2) : z < 0.44 ? 0 : z < 0.60 ? 1 : z < 0.80 ? 2 : 3; return Object.assign(out, { k, s0, s1, D, flip: f, fl, tone, col: TIMBER[tone] ?? shade(st.sideCol, 0.96), low, high, roofed, rail: Math.floor(w * 2.99) });
+    // Use the same wall and end as the survey. If even a short deck
+    // would stand in the street, draw ordinary rear windows instead.
+    const limit = r.e[e].backLimit;
+    if (limit !== undefined) {
+      if (limit < (k === DECK ? 1.5 : D)) return out;
+      out.limit = limit;
+    }
+    const tone = k === DECK ? (z < 0.42 ? 0 : z < 0.84 ? 1 : 2) : z < 0.44 ? 0 : z < 0.60 ? 1 : z < 0.80 ? 2 : 3; return Object.assign(out, { k, s0, s1, D: Math.min(D, limit ?? D), flip: f, fl, tone, col: TIMBER[tone] ?? shade(st.sideCol, 0.96), low, high, roofed, rail: Math.floor(w * 2.99) });
   } return out;
 }
 
@@ -64,9 +71,16 @@ function stair(F, B, lod, sd) {
   if (first > 0.35 && first <= 2.1) { const x1 = A + Math.max(0.3, (Math.ceil(first / 0.2) - 1) * 0.27); flight(g, Y, A, fl[0] - 0.02, x1, high, mid + 0.03, D - 0.03, lod, col, sd); rail(g, Y, [A, fl[0] - 0.02, o], [x1, high, o], how, lod, col, sd); rail(g, Y, [A, fl[0] - 0.02, mid], [x1, high, mid], how, lod, col, sd); }
   g.pen(MAT.WOOD, shade(col, 0.94), sd); const turn = stops.length > 1 ? (stops.at(-1) + stops.at(-2)) / 2 : null; for (const x of [0.06, A]) post(g, Y, x, o, foot, top + 1.0); if (turn !== null) { for (const x of [Z, X - 0.06]) post(g, Y, x, o, foot, turn + 1.0); if (lod < 2) for (const x of [A, Z]) post(g, Y, x, mid, foot, x === A ? top : turn, 0.045); if (!lod) { const y0 = high + 0.3, y1 = turn - 0.3; bar(g, Y.p(A, y0, o), Y.p(Z, Math.min(y1, y0 + 2.4), o), 0.03); } }
 }
+// Metres of treads along the outside edge. The street check uses this
+// same footprint, including the landing past the last row of posts.
+export function deckRun(B) {
+  const H = B.fl[0] - B.high, run = (Math.ceil(H / 0.2) - 1) * 0.265;
+  if (H < 0.5 || H >= 3.6 || B.D + 0.92 > (B.limit ?? Infinity)) return 0;
+  return 0.95 + run < Math.max(B.s1 - B.s0, B.L - 0.3) + 0.6 ? run : 0;
+}
 function deck(F, B, lod, sd) {
   const g = F.g, Y = yard(F, B), { col, D, low, high } = B, w = B.s1 - B.s0, y = B.fl[0], H = y - high, how = B.rail === 2 ? 0 : B.rail, o = D - 0.06, foot = low - 1.4; platform(g, Y, 0, w, y, 0, D, lod, col, sd); if (H < 0.5) { if (!lod) furnish(g, Y, w, D, y, sd); return; }
-  const n = Math.ceil(H / 0.2), run = (n - 1) * 0.265, steps = H < 3.6 && 0.95 + run < Math.max(w, B.L - 0.3) + 0.6, E = D + 0.92; // a flight along the outer edge, from a step beside the deck
+  const run = deckRun(B), steps = run > 0, E = D + 0.92;
   if (steps) { platform(g, Y, 0, 0.95, y, D, E, lod, col, sd); flight(g, Y, 0.95, y, 0.95 + run, high, D + 0.03, E - 0.03, lod, col, sd); rail(g, Y, [0.95, y, E - 0.05], [0.95 + run, high, E - 0.05], how, lod, col, sd); rail(g, Y, [0.05, y, E - 0.05], [0.95, y, E - 0.05], how, lod, col, sd); }
   rail(g, Y, [steps ? 0.95 : 0.05, y, o], [w - 0.05, y, o], how, lod, col, sd); rail(g, Y, [0.05, y, 0.05], [0.05, y, steps ? E - 0.05 : o], how, lod, col, sd); rail(g, Y, [w - 0.05, y, 0.05], [w - 0.05, y, o], how, lod, col, sd);
   g.pen(MAT.WOOD, shade(col, 0.94), sd); const m = Math.max(1, Math.ceil((w - 0.12) / 2.5)); for (let i = 0; i <= m; i++) post(g, Y, 0.06 + (w - 0.12) * i / m, o, foot, y - 0.04, 0.055); if (steps) for (const x of [0.06, 0.95]) post(g, Y, x, E - 0.06, foot, y + 0.95); if (!lod && H > 1.6) for (const [a, b] of [[0.06, 0.75], [w - 0.06, w - 0.75]]) bar(g, Y.p(a, y - 0.95, o), Y.p(b, y - 0.2, o), 0.03); if (!lod) furnish(g, Y, w, D, y, sd);
