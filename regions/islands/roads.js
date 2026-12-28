@@ -42,7 +42,13 @@ export const sections = [
   [801455567, 'Macalla Road', [[0, 4.3, 3.6, 4.05, 0], [64, 4.7, 3.6, 4.6, 0], [127, 4.0, 3.6, 4, 0], [198, 4.4, 3.7, 4.1, 0]]],
   [1228080323, 'Old Macalla Road', [[0, 3.15, 3.15, 0, 0]]],
   [662177833, 'Meadow Drive', [[0, 3.45, 3.45, 1.95, 1.95]]],
-  [1055870067, 'Bristol Court', [[0, 4.75, 4.5, 3.3, 2.65], [53, 4.75, 4.5, 3.3, 2.65], [88, 4.55, 4.2, 3.3, 2.5]]],
+  // The short bay outside the Bristol. Keep the back of the sidewalk
+  // fixed through the taper, including where the side path joins.
+  [1055870067, 'Bristol Court', [
+    [0, 4.75, 4.5, 3.3, 2.65], [6, 4.75, 4.5, 3.3, 2.65],
+    [10, 5.25, 4.5, 2.8, 2.65], [29, 5.25, 4.5, 2.8, 2.65],
+    [33, 4.75, 4.5, 3.3, 2.65], [53, 4.75, 4.5, 3.3, 2.65], [88, 4.55, 4.2, 3.3, 2.5],
+  ]],
   // The bicycle path gains width below the Bristol. The curb survey
   // resumes at the bridge approach. The two pieces have opposite senses.
   [1436687146, 'Macalla Road', [[0, 4.8, 3.65, 4.75, 0], [28, 4.45, 3.7, 4.0, 0]]],
