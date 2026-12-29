@@ -32,9 +32,15 @@ const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i
 
 export class Engine {
   constructor(canvas, { shadowSize = 2048 } = {}) {
-    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', reversedDepthBuffer: true }); r.capabilities.maxTextures = r.getContext().getParameter(35661); // three.js warns beyond 16 textures a program, in every frame; the card allows 16 for each of its two stages
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', reversedDepthBuffer: true });
     r.debug.checkShaderErrors = !!import.meta.env?.DEV || /[?&](still|shaders|check)\b/.test(location.search); // asking after errors stops the page once for every shader; tools/shaders.mjs does it before anything is published
-    r.extensions.has('WEBGL_multi_draw'); // asking switches it on, and that must happen before the first shader is built: a shader built without it cannot tell the parts of a grouped draw apart
+    // Three recreates its capabilities and extension cache when the context returns.
+    const setup = () => {
+      const gl = r.getContext();
+      r.capabilities.maxTextures = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS); // the program can sample in both stages
+      r.extensions.has('WEBGL_multi_draw'); // enable draw IDs before compiling any grouped shaders
+    };
+    setup(); r.domElement.addEventListener('webglcontextrestored', setup);
     r.capabilities.getMaxAnisotropy(); // the answer is kept; asked later, it would wait for everything the card has been given by then
     // Remember WebGL's defaults before the first partial texture upload. Looking them up
     // mid-frame would wait for the driver to finish the work already queued.
