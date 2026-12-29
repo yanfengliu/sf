@@ -1,6 +1,6 @@
 // CPU replay of a whole delivery from the walking helper, including jumps.
 //   node tools/life/frames.mjs --place pier --day 190 --seconds 3
-//   --checks runs just the small distance, delivery, queue, hourly lookup and playground tests.
+//   --checks runs just the small distance, delivery, queue, hourly lookup, playground, gesture and shadow tests.
 // The ground outside recorded elevations is flat. Pose rows are ready,
 // there are no vehicles or GPU uploads, and the camera is above the crowd.
 // Timings cover message intake and the CPU work to prepare each picture.
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { OrthographicCamera, PerspectiveCamera, Vector3 } from 'three';
 import { boxOf, sheetsNear } from '../../src/world/sheets.js';
 import { WHY, act } from '../../src/life/acts.js';
 import { Stream, PIECE, laid } from '../../src/world/life/stream.js';
@@ -246,6 +246,62 @@ function playgrounds() {
   assert.equal(p.ground(-110, 40), null);
 }
 
+// A standing gesture can still move, for example during a short approach.
+// Its previous position must follow the same timing as the current one.
+function gestures() {
+  const F = draw(), cam = F.engine.camera;
+  cam.position.set(0, 2, 8);
+  cam.lookAt(0, 1, 0);
+  cam.updateMatrixWorld();
+  for (let m = 0; m < M.sit; m++) {
+    F.come(m, 0, 1, -1);
+    F.piece(m, m, -1, 0, 0, 0, 1, .5, 0, 2, 0);
+  }
+  F.clock = 1;
+  F.dt = 1 / 60;
+  F.flush();
+  assert.equal(F.n, M.sit);
+  for (let i = 0; i < F.n; i++) {
+    assert.equal(F.men[i * 16], 0);
+    assert.equal(F.men[i * 16 + 1], .25);
+    assert.equal(F.men[i * 16 + 4], Math.fround(-F.dt));
+    assert.equal(F.men[i * 16 + 5], Math.fround(.25 - .25 * F.dt));
+  }
+}
+
+// Compare the exact distance at each side of the two shadow limits,
+// using the rounded positions that the renderer actually sends.
+function shadows() {
+  const F = draw(), cam = new OrthographicCamera(-11, 11, 11, -11, .1, 1200);
+  const eye = new Vector3(0, .9, 0), rows = [];
+  F.engine.shadows = { cams: [cam] };
+  F.casts = [{ begin() {}, put(part, i) { rows.push([part, i]); }, end() {} }];
+  for (const [x, z] of [[1, 0], [.6, .8]]) {
+    cam.position.set(400 * x, .9, 400 * z);
+    cam.lookAt(eye);
+    cam.updateMatrixWorld();
+    for (const width of [22, 30, 84, 100, 300, 700]) {
+      cam.left = -width / 2;
+      cam.right = width / 2;
+      cam.updateProjectionMatrix();
+      const expected = [];
+      rows.length = F.n = 0;
+      for (const limit of [14, 170, 171]) for (const sign of [-1, 1]) for (const delta of [-.0001, 0, .0001]) {
+        const i = F.n++, q = i * 16, v = sign * (limit + delta);
+        F.who[i] = i;
+        F.alpha[i] = .5;
+        F.held[i] = .5;
+        F.men[q] = v * x;
+        F.men[q + 2] = v * z;
+        const d = Math.hypot(F.men[q], 0, F.men[q + 2]);
+        if (width < 700 && d <= 170) expected.push([width < 30 && d < 14 ? 0 : width < 100 ? 1 : 2, i]);
+      }
+      F.shadow(cam, eye);
+      assert.deepEqual(rows, expected);
+    }
+  }
+}
+
 async function capture() {
   const S = new Stream({ reach, most: 9000 }), plan = await lights();
   if (plan) S.setLights(plan, 0);
@@ -341,8 +397,10 @@ growth();
 queues();
 hours();
 playgrounds();
+gestures();
+shadows();
 if (args.checks) {
-  console.log('Distances, arrivals, motion queues, hour lookups, playgrounds and time jumps passed');
+  console.log('Distances, arrivals, motion queues, hour lookups, playgrounds, gestures, shadows and time jumps passed');
 } else {
   const messages = await capture();
   const reference = replay(messages, 60);

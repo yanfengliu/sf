@@ -257,7 +257,8 @@ export class Distant {
       // Most people are on foot. Off camera they still need their
       // current point for picking and tracking. The previous point is
       // needed only for drawing or for an adjustment near the visitor.
-      const plain = car === 0 && (moving === M.walk || moving === M.run || moving === M.idle)
+      // The upright gestures before sit use the same position as walking.
+      const plain = car === 0 && (moving < M.sit || moving === M.run)
         && dy * dy <= 2 && this.ox[s] === 0 && this.oz[s] === 0
         && (!calm || Math.abs(visitor.x - x) >= 5 || Math.abs(visitor.z - z) >= 5);
       if (!plain) {
@@ -390,7 +391,26 @@ export class Distant {
     const H = this.hands; for (let j = 0; j < H.n; j++) { const i = H.of[j], w = H.fade[j], p = this.kit + H.part[j] * 2, t = (FINE - far[i]) / (FINE * FADE); if (held[who[i]] > 0) continue; if (w < 0.999 || t <= 0 || t >= 1) G.put(t > 0.5 ? p : p + 1, this.n + j, w); else { G.put(p, this.n + j, Math.max(0.001, t)); G.put(p + 1, this.n + j, -Math.max(0.001, t)); } } G.end();
   }
   shadow(cam, eye) {
-    const k = this.engine.shadows.cams.indexOf(cam); for (const g of this.casts) g.visible = false; const G = this.casts[k], w = cam.right - cam.left; if (!G || w >= 700) return; const { men: F, who, body, held, alpha } = this; aim(cam); G.begin(); for (let i = 0; i < this.n; i++) { const s = who[i], q = i * 16, x = F[q], y = F[q + 1], z = F[q + 2], d = Math.hypot(x - eye.x, y + 0.9 - eye.y, z - eye.z); if (d > SHADE_FAR || held[s] > 0.5 || alpha[i] < 0.5 || sees(x, y + 0.9, z, 1.4) < 0) continue; G.put(body[s] * 4 + (w < 30 && d < 14 ? 0 : w < 100 ? 1 : 2), i, 1); } G.end();
+    const k = this.engine.shadows.cams.indexOf(cam);
+    for (const g of this.casts) g.visible = false;
+    const G = this.casts[k], w = cam.right - cam.left;
+    if (!G || w >= 700) return;
+    const { men: F, who, body, held, alpha } = this;
+    aim(cam);
+    G.begin();
+    for (let i = 0; i < this.n; i++) {
+      const s = who[i];
+      if (held[s] > 0.5 || alpha[i] < 0.5) continue;
+      const q = i * 16, x = F[q], y = F[q + 1] + 0.9, z = F[q + 2];
+      const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z;
+      // Reject only clear misses here. The exact distance still decides
+      // both the 170 m limit and the closest shadow's 14 m detail change.
+      if (dx * dx + dy * dy + dz * dz > (SHADE_FAR + 1) ** 2 || sees(x, y, z, 1.4) < 0) continue;
+      const d = Math.hypot(dx, dy, dz);
+      if (d > SHADE_FAR) continue;
+      G.put(body[s] * 4 + (w < 30 && d < 14 ? 0 : w < 100 ? 1 : 2), i, 1);
+    }
+    G.end();
   }
   movers(f) { const F = this.men; for (let i = 0; i < this.n; i++) if (this.dist[i] < SHADE_FAR) f(F[i * 16], F[i * 16 + 1] + 0.9, F[i * 16 + 2], 1.1); }
   // The person whose body is at a point of the picture. A dog that runs free leads to whoever it belongs to.
