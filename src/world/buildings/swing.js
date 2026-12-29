@@ -39,8 +39,20 @@ export class Doors {
     return best && Object.assign(best, { t });
   }
   open(d, to = 1, now = false) { to = Math.max(0, Math.min(1, to)); if (to && !this.open_.has(d)) { let n = d.parts.length; for (const q of this.open_) n += q.parts.length; if (n > MOST) return false; this.open_.add(d); } d.to = to; if (now) d.v = to; return true; }
-  // Between the walker and the door there may be a gate, so it opens early enough: 1.7 m before the leaf.
-  pass(x, y, z, may = () => true) { for (const d of this.near(x, y, z, 1.7)) if (!this.mine.has(d) && !d.to && may(d) && this.open(d)) this.mine.add(d); for (const d of this.mine) if (Math.hypot(d.x - x, d.z - z) > 2.6 || Math.abs(d.y - y) > 2.2) { this.open(d, 0); this.mine.delete(d); } }
+  gateDepth(d) {
+    const { a } = d.gate ?? d;
+    return (a[0] - d.x) * d.n[0] + (a[1] - d.z) * d.n[1];
+  }
+  // The visitor has approached along the axis of a doorway opening out. Keep
+  // it open beyond the edge of its swing, including deep recesses.
+  waitForGate(d, radius, may) {
+    const { a, b, leaves } = d.gate ?? d;
+    const stop = this.gateDepth(d) + Math.hypot(a[0] - b[0], a[1] - b[1]) / leaves + radius + 0.03;
+    d.away = Math.max(2.6, stop + 0.65);
+    if (may && !d.to && this.open(d)) this.mine.add(d);
+    return stop;
+  }
+  pass(x, y, z, may = () => true) { for (const d of this.near(x, y, z, 1.7)) if (!this.mine.has(d) && !d.to && may(d) && this.open(d)) this.mine.add(d); for (const d of this.mine) if (Math.hypot(d.x - x, d.z - z) > (d.away ?? 2.6) || Math.abs(d.y - y) > 2.2) { this.open(d, 0); this.mine.delete(d); } }
   // Once a frame. dt: seconds; something huge brings every leaf to where it is going at once, for still pictures.
   update(dt) {
     let k = 0; const U = leaves.uLeaf.value; for (const d of this.open_) { const was = smooth(d.v); d.v = d.to > d.v ? Math.min(d.to, d.v + dt / OPENS) : Math.max(d.to, d.v - dt / SHUTS); d.open = smooth(d.v); if (!d.v && !d.to && !was) { this.open_.delete(d); continue; } for (const p of d.parts) { U.set(p, k); U[k + 2] = p[2] * d.open; U[k + 3] = p[2] * (dt > 1 ? d.open : was); k += 8; } } leaves.uLeaves.value = k / 8;
