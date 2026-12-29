@@ -48,4 +48,5 @@ export const chapters = [
   ['cove', '1a7c891', 'cove', 'Shelter in the cove', 'Follow the ripples from open water into the lee of the ships at Hyde Street Pier.'],
   ['quay', 'dbef14a', 'northeast', 'The end of the quay', 'Look along the paved edge and around the turn where the grass used to reach down to the water.'],
   ['recess', 'b033035', 'street', 'Through the porch', 'Two hillside entrances now lead through to the hall. Watch the first steps and the low ceiling.'],
+  ['shadows', 'b90ef3e', 'run', 'Keeping up', 'At Alice Marble, watch for the shadows that used to linger behind the two runners.'],
 ];
