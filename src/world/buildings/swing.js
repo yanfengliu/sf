@@ -7,7 +7,7 @@
 //   doors.hit(from, dir, far = 60)    the first of them a ray meets, with `t`, how far away; from, dir: { x, y, z }
 //   doors.open(door, to = 1, now)     0 shut … 1 wide open; takes about a second, or no time with now. false: too many stand open
 //   doors.pass(x, y, z, may)          every frame, for whoever walks: opens the door in front of them if may(door) agrees, and shuts it behind them
-//   doors.guest(x,y,z,start,end)      one resident crossing an outward-opening grille, 35 cm in front of the sill
+//   doors.guest(x,y,z,start,end,flight)   one resident crossing, 35 cm in front of the sill
 //   doors.endGuests()                 finish the current set of crossings, true if the inner faces need updating
 // A door: { home or town: number of its house, no: its number in openings(record), kind: 'home' | 'shop', unit, x, y, z: middle of its sill, a, b: the ends of the leaf in plan, n: the way out of the house, w, y0, y1, out: 1 if it opens outwards, open: how far it stands open now, 0 to 1 }
 //
@@ -71,14 +71,18 @@ export class Doors {
   }
   // Crossing times are seconds from now, not a timer. Seeking or
   // pausing a day leaves the same doors at the same angles.
-  guest(x, y, z, start, end) {
+  guest(x, y, z, start, end, flight = false) {
     const v = Math.min(1, 1 - start / OPENS, 1 + (end + 0.35) / SHUTS);
     if (!(v > 0 && end >= start && Number.isFinite(x + y + z + start + end))) return false;
+    // A marked straight flight ends at one inward-opening front door.
+    // It has no grille. Require the actual sill within packing tolerance.
+    const targets = flight ? this.all : (this.grilles ??= this.all.filter(d => d.kind === 'home' && d.out && d.gate));
     let leaf;
-    for (const d of this.grilles ??= this.all.filter(d => d.kind === 'home' && d.out && d.gate)) {
-      if (Math.abs(y - d.y) > 0.1) continue;
+    for (const d of targets) {
+      if (Math.abs(y - d.y) > (flight ? 0.03 : 0.1)) continue;
+      if (flight && (d.kind !== 'home' || d.out || d.gate || d.leaves !== 1)) continue;
       const dx = x - d.x - d.n[0] * 0.35, dz = z - d.z - d.n[1] * 0.35;
-      if (dx * dx + dz * dz > 0.08 ** 2) continue;
+      if (dx * dx + dz * dz > (flight ? 0.03 : 0.08) ** 2) continue;
       if (leaf) return false; // indistinguishable sills
       leaf = d;
     }

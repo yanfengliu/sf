@@ -119,4 +119,31 @@ for (let i = 0; i < 35; i++) {
 }
 scrub.endGuests();
 assert.equal(leaves.uLeaves.value, 0);
+// A short private flight is the only point authorized to open its plain
+// front door. Nearby homes, stacked flats and ordinary contacts stay shut.
+const stepped = new Doors(), plain = { out: 0, gate: undefined };
+const front = add(stepped, 1, 0, plain), other = add(stepped, 2, 0.9, plain);
+add(stepped, 3, 0, { ...plain, y0: 16 });
+const caller = (x, y = 13) => stepped.guest(x, y, 0.355, -0.5, 2, true);
+assert(!stepped.guest(0, 13, 0.35, -0.5, 2));
+assert(!caller(0.04) && !caller(0, 13.04));
+for (const extra of [{ out: 1 }, { gate: d.gate }, { leaves: 2 }, { kind: 'shop' }]) {
+  add(stepped, 4, 3, { ...plain, ...extra });
+  assert(!caller(3));
+  stepped.gone('t4');
+}
+add(stepped, 4, 0.01, plain);
+assert(!caller(0.005));
+stepped.gone('t4');
+assert(caller(0.005, 13.01));
+stepped.endGuests();
+near(front.open, 1);
+near(other.open, 0);
+assert.equal(leaves.uLeaves.value, 1);
+near(leaves.uLeaf.value[2], front.parts[0][2]);
+stepped.endGuests();
+near(front.open, 0);
+stepped.gone('t1');
+assert(!caller(0));
+console.log('Marked flight, distinct sill, ambiguous and unrelated doors, unmarked entrances stay shut');
 console.log('Simultaneous crossing, seek, hold, close, reload, visitor priority, both motion angles, 16 leaf slots');
