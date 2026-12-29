@@ -185,13 +185,13 @@ void main() {
   writeG(c, nn, fract(vH.w), floor(vH.w) + many, 1.0, tr * vH.z, vH.y * ao);
 #endif
 }`;
-export const LEAF_S = SAMPLE + DITHER + /* glsl */`out vec4 o; void main() { vec4 m;
+export const LEAF_S = SAMPLE + DITHER + /* glsl */`void main() { vec4 m;
 #ifdef FAR
   leafTex(m, dn(0.0), 1.0); vec4 a = textureGrad(tFarA, vec3(vU.xy, vP.x), dFdx(vU.xy), dFdy(vU.xy)); gl_FragDepth = gl_FragCoord.z + ((m.z / max(a.a, 1e-3) - 0.5) * vG.x - 0.01) * projectionMatrix[2].z;
 #else
   if (vP.w < 0.5) leafTex(m, dn(0.0), 1.0);
 #endif
-  if (faded(dn(5.0))) discard; o = vec4(1.0); }`;
+  if (faded(dn(5.0))) discard; }`;
 
 export const BARK_V = COMMON_V + /* glsl */`
 in vec3 position; in vec4 normal; in vec2 aUv; in vec4 aData; out vec4 vD; out vec2 vB; flat out float vLayer; flat out float vFade; out float vHt; out float vCov;
@@ -223,7 +223,7 @@ void main() {
   writeG(c, nn, b.z, 0.0, 0.0, 0.0, ao);
 #endif
 }`;
-export const BARK_S = DITHER + /* glsl */`out vec4 o; void main() { if (faded(dn(5.0))) discard; o = vec4(1.0); }`;
+export const BARK_S = DITHER + /* glsl */`void main() { if (faded(dn(5.0))) discard; }`;
 
 // ---- Impostors: one quad a tree, lit like everything else ------------------------------------------------------------------------------------------------------------
 export const IMP_V = /* glsl */`
