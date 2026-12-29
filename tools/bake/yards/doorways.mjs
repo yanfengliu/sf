@@ -1,7 +1,8 @@
 // The way to every front door. Where the photograph shows only plants between a door and the sidewalk, or nothing because a tree hides the ground, people still walk there:
 // a paved path as wide as the steps, straight from the sidewalk to the wall, or along the steps that climb the bank (../ground/lotwalls.mjs).
 //   doorways({ at, id, house, kindAt }, { doors, flights, look, plain, bearing }) -> { ways: [{ x, z, dx, dz, long, half, look }], say }   x, z at the door, dx, dz the way out
-import { PLACE } from '../../../src/world/ground/facts.js'; import { SOFT } from '../../../src/world/ground/yards.js';
+import { PLACE } from '../../../src/world/ground/facts.js'; import { FENCE, FINE, SOFT } from '../../../src/world/ground/yards.js';
+import { Segments } from '../lib.mjs';
 const STEP = 0.3, FAR = 15, rnd = (a, b, n) => { let h = Math.imul(Math.round(a * 10) + 7919 * n, 2654435761) ^ Math.imul(Math.round(b * 10) + 104729, 1597334677); h ^= h >>> 15; h = Math.imul(h, 2246822519); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
 
 export function doorways({ at, id, house, kindAt }, { doors, flights, look, plain, bearing }) {
@@ -25,4 +26,61 @@ export function gaps(runs, through, GATE, wood) {
   for (const r of runs) { const L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), n = Math.max(1, Math.ceil(L / 0.15)), P = t => [r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t], hit = Array.from({ length: n + 1 }, (_, k) => on(P(k / n))); if (!hit.some(Boolean)) { out.push(r); continue; }
     for (let k = 0; k <= n;) { let e = k; if (hit[k]) { while (e < n && hit[e + 1]) e++; const a = Math.max(0, k - 1), b = Math.min(n, e + 1), l = (b - a) / n * L; if (k && e < n && l > 0.9 && l < 2.4 && r.high > 1.2 && wood(r.kind) && hit.slice(k, e + 1).every(f => f.gate)) { out.push({ ...r, kind: GATE, a: P(a / n), b: P(b / n) }); gates++; } } else { while (e < n && !hit[e + 1]) e++; if ((e - k) / n * L > 0.4) out.push({ ...r, a: P(k / n), b: P(e / n) }); } k = e + 1; } }
   return { runs: out, gates };
+}
+
+// The path finder only lays paving on soft ground. A lot line can
+// cross a front stair on hard ground too. Work in the final rounded
+// coordinates so the opening survives the same way on both sheets.
+export function clearEntries({ fa, fk }, [x0, z0], doors) {
+  if (!fa.array.length || !doors?.length) return 0;
+  const fences = new Segments(8), cuts = new Map(), a = fa.array, k = fk.array;
+  const point = i => [x0 + a[i] / FINE, z0 + a[i + 1] / FINE];
+  for (let j = 0; j < k.length; j += 4) {
+    if (k[j] === FENCE.BOARDS || k[j] === FENCE.LATTICE) fences.add(point(j), point(j + 2), j);
+  }
+  for (const [x, z, u, v, garage, width = 0.95] of doors) {
+    if (garage) continue;
+    for (const { a: A, b: B, tag } of fences.around(x, z, 3.2)) {
+      const dx = B[0] - A[0], dz = B[1] - A[1];
+      const d = (A[0] - x) * u + (A[1] - z) * v, h = (A[1] - z) * u - (A[0] - x) * v;
+      const along = dx * u + dz * v, side = dz * u - dx * v;
+      // Require an obstruction right in the approach. A fence beside
+      // the steps can stay. Once blocked, clear the shoulders too.
+      const half = Math.min(1.4, Math.max(0.98, width / 2 + 0.23));
+      let start = 0, end = 1;
+      const clip = (p, t, lo, hi) => {
+        if (Math.abs(t) < 1e-8) return p >= lo && p <= hi;
+        const l = (lo - p) / t, r = (hi - p) / t;
+        start = Math.max(start, Math.min(l, r));
+        end = Math.min(end, Math.max(l, r));
+        return start < end;
+      };
+      if (!clip(d, along, -0.08, 2.6)) continue;
+      const left = h + side * start, right = h + side * end;
+      if (Math.min(left, right) > 0.5 || Math.max(left, right) < -0.5) continue;
+      start = 0; end = 1;
+      if (!clip(d, along, -0.14, 2.7) || !clip(h, side, -half, half)) continue;
+      if (!cuts.has(tag)) cuts.set(tag, []);
+      cuts.get(tag).push([start, end]);
+    }
+  }
+  if (!cuts.size) return 0;
+  const runs = [], styles = [];
+  for (let i = 0; i < k.length; i += 4) {
+    const dx = a[i + 2] - a[i], dz = a[i + 3] - a[i + 1];
+    const keep = (from, to) => {
+      if (cuts.has(i) && (to - from) * Math.hypot(dx, dz) < 0.42 * FINE) return;
+      for (const t of [from, to]) runs.push(Math.round(a[i] + t * dx), Math.round(a[i + 1] + t * dz));
+      styles.push(k[i], k[i + 1], k[i + 2], k[i + 3]);
+    };
+    let from = 0;
+    for (const [s, e] of cuts.get(i)?.sort((l, r) => l[0] - r[0]) ?? []) {
+      if (s > from) keep(from, s);
+      from = Math.max(from, e);
+    }
+    if (from < 1) keep(from, 1);
+  }
+  fa.array = Uint16Array.from(runs);
+  fk.array = Uint8Array.from(styles);
+  return cuts.size;
 }
