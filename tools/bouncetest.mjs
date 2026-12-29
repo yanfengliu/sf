@@ -69,3 +69,22 @@ assert.deepEqual([a[2], a[6], a[10], a[14]], [255, 89, 0, 255]);
 assert.deepEqual([a[south + 2], a[south + 6], a[south + 10]], [0, 248, 57]);
 assert(a[8] === 0 && a[south] === 0 && a[4] && a[south + 8]);
 console.log('Harbour depths, shelter and missing picture checked');
+
+// Probe slices still see the previous completed lighting. Only the last pass
+// writes that volume, after reading the three separate working textures.
+engine.plain = { uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Vector3(1, 1, 1) }, uSH: { value: [new THREE.Vector3()] } };
+b.job = { step: 0 };
+for (let step = 0; b.job; step++) {
+  assert(step < 100);
+  b.advance();
+  if (draws.at(-1)[0] !== b.pDone.scene) continue;
+  assert.deepEqual([b.u.tP0.value, b.u.tP1.value, b.u.tP2.value], b.vol.textures);
+  const d = b.pDone.uniforms;
+  assert.deepEqual([d.tA.value, d.tB.value, d.tC.value], b.work.textures);
+}
+const writes = scene => draws.filter(d => d[0] === scene).map(d => d[1]);
+assert.notEqual(b.vol, b.work);
+assert.equal(writes(b.pDone.scene).length, 3);
+assert(writes(b.pDone.scene).every(v => v === b.vol));
+assert(writes(b.pProbe.scene).every(v => v === b.work));
+console.log('All three lighting passes reuse one completed volume');
