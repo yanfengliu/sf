@@ -93,6 +93,28 @@ async function people(mode) {
   for (const w of p.pool) w.terminate();
 }
 
+// A first sheet writes every layer of the smaller levels at once. A
+// partial block there first makes some drivers upload each layer separately.
+async function openingSheet(kind, compressed) {
+  const writes = [], write = (_, level, x, y, z, w, h, n) => writes.push([level, w, n]);
+  const gl = {
+    getExtension(name) { return compressed && name.includes('compression') ? {} : null; },
+    createTexture() { return {}; }, texStorage3D() {}, texParameteri() {}, pixelStorei() {},
+    compressedTexSubImage3D: write, texSubImage3D: write
+  };
+  const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
+  const array = pic.array(16, 3, kind, 4);
+  assert.deepEqual(writes.map(a => a[0]), compressed ? [1, 0] : [4, 3, 2, 1, 0]);
+  writes.length = 0;
+  const levels = [4, 2, 1].map(w => new Uint8Array(3 * (compressed ? 16 : w * w * 4)));
+  const done = pic.hand(array, 0, 3, job => pic.got({ job, size: 4, levels }));
+  pic.flush(true); await done;
+  assert.deepEqual(writes, [[2, 4, 3], [3, 2, 3], [4, 1, 3]]);
+  writes.length = 0;
+  pic.array(16, 3, kind); // individual layers may arrive in any order
+  assert.deepEqual(writes.map(a => a[0]), [4, 3, 2, 1, 0]);
+}
+
 async function frame(populated) {
   const calls = [], gl = { getExtension() {}, pixelStorei() {}, compressedTexSubImage3D() { calls.push('upload'); } };
   const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
@@ -144,6 +166,7 @@ try {
     await people(mode); await maps(mode);
   }
   await maps('next'); await maps('partial'); await maps('none');
+  for (const kind of ['rgba', 'xy']) for (const block of [false, true]) await openingSheet(kind, block);
   await frame(false); await frame(true);
   assert.equal(own.size, 0); assert.equal(timers.size, 0);
 } finally {
