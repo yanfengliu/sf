@@ -72,8 +72,16 @@ for await (const { table, south } of houseSections()) {
     assert.equal(entries.length, spec?.twin ? 2 : 1);
     // Before the adjustment, the same seed drew this many openings in
     // this order. Only the shifted door and the light above it may move.
-    const base = { ...r, o2: { ...r.o2, approach: undefined } }, old = openings(base);
-    assert.equal(old.length, list.length);
+    const base = { ...r, o2: { ...r.o2, approach: undefined, clerestory: undefined } }, old = openings(base);
+    const high = r.o2?.clerestory;
+    assert.equal(old.length + (high?.at.length ?? 0), list.length);
+    if (high) {
+      const prior = openings({ ...r, o2: { ...r.o2, clerestory: undefined } });
+      assert.deepEqual(list.slice(0, old.length), prior);
+      for (const w of list.slice(old.length)) {
+        assert(w.kind === 'window' && w.ribbed && Math.abs(w.w - 0.9) < 1e-6 && Math.abs(w.y1 - w.y0 - 0.70) < 1e-6);
+      }
+    }
     assert.deepEqual(leaves.map(d => d.no), doorsOf(base, old).map(d => d.no));
     // The opening in a windowed bay moves between existing panes.
     // Check every width, position and sill separately on this frontage.
@@ -172,6 +180,16 @@ for await (const { table, south } of houseSections()) {
         const beds = a => a.F.uses.filter(p => p.kind === 'sleep').map(p => p.places);
         assert.deepEqual(units(L.P), units(prior));
         assert.deepEqual(beds(L), beds(previous));
+        if (high) {
+          const rooms = L.P.zones.filter(z => z.name === 'bed');
+          assert.equal(rooms.length, high.at.length);
+          for (const z of rooms) {
+            const wins = L.W.get(z.id).segs.flatMap(s => s.wins).filter(w => w.win?.ribbed);
+            assert.equal(wins.length, 1);
+            const w = wins[0];
+            assert(w.win.sill === 1560 && Math.abs(w.s1 - w.s0 - 900) < 1 && z.lit >= 0.899);
+          }
+        }
       }
     }
     if (spec?.along) {

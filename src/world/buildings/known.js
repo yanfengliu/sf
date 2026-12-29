@@ -39,7 +39,8 @@ export const KNOWN = [
   // Keep both jambs and the full inward swing in the short hall.
   { at: [-6183.25, 6144.75], set: { approach: { along: 3.74 } } },
   // The sloping side wall closes off the old recess.
-  { at: [-5337.25, 7807], set: { approach: { slide: 2.13 } } },
+  // On the uphill wall the ground rises past a regular bedroom sill.
+  { at: [-5337.25, 7807], set: { approach: { slide: 2.13 }, clerestory: { edge: 0, at: [1.82, 4.45] } } },
   // Reuse the accessible position on the hall wall instead of the
   // panel inside the bay. Keep the panes on both sides of the hall.
   { at: [1803.5, 9956], set: { approach: { slide: 2.135, entryDepth: 0.22 } } },
