@@ -13,6 +13,16 @@ export function aim(cam) { _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.pr
 function readPlanes(f) { f.planes.forEach((p, i) => { planes[i * 4] = p.normal.x; planes[i * 4 + 1] = p.normal.y; planes[i * 4 + 2] = p.normal.z; planes[i * 4 + 3] = p.constant; }); }
 // A ball against the camera: -1 out of view, 0 partly in view, 1 wholly in view.
 export function sees(x, y, z, r) { let s = 1; for (let i = 0; i < 24; i += 4) { const d = planes[i] * x + planes[i + 1] * y + planes[i + 2] * z + planes[i + 3]; if (d < -r) return -1; if (d < r) s = 0; } return s; }
+// Rejection only. Keep precisely the same dot products as sees().
+export function outside(x, y, z, r) {
+  const p = planes;
+  return p[0] * x + p[1] * y + p[2] * z + p[3] < -r ||
+    p[4] * x + p[5] * y + p[6] * z + p[7] < -r ||
+    p[8] * x + p[9] * y + p[10] * z + p[11] < -r ||
+    p[12] * x + p[13] * y + p[14] * z + p[15] < -r ||
+    p[16] * x + p[17] * y + p[18] * z + p[19] < -r ||
+    p[20] * x + p[21] * y + p[22] * z + p[23] < -r;
+}
 
 // ---- three.js draws groups without copies only; this adds the version with copies, and a plain loop for browsers that have no grouped draws
 let taught = null;
@@ -72,15 +82,54 @@ function pieces(o, parts, w, hook) {
 }
 
 // ---- fixed pieces
+// A distant block and the next usually lie on the same side of a shadow
+// camera. Bound groups of consecutive centres and keep the largest radius.
+// No extra rounding of a centre, an extent or a plane distance is needed.
+const BLOCK = 16;
+function boundsOf(ball, n) {
+  const b = new Float64Array(Math.ceil(n / BLOCK) * 7);
+  for (let i = 0, a = 0; i < n; i += BLOCK, a += 7) {
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity, r = 0;
+    for (let q = i * 4, end = Math.min(i + BLOCK, n) * 4; q < end; q += 4) {
+      x0 = Math.min(x0, ball[q]); x1 = Math.max(x1, ball[q]);
+      y0 = Math.min(y0, ball[q + 1]); y1 = Math.max(y1, ball[q + 1]);
+      z0 = Math.min(z0, ball[q + 2]); z1 = Math.max(z1, ball[q + 2]);
+      r = Math.max(r, ball[q + 3]);
+    }
+    b.set([x0, y0, z0, x1, y1, z1, r], a);
+  }
+  return b;
+}
+function behind(b, a) {
+  for (let i = 0; i < 24; i += 4) {
+    const x = planes[i], y = planes[i + 1], z = planes[i + 2];
+    if (x * b[x < 0 ? a : a + 3] + y * b[y < 0 ? a + 1 : a + 4] + z * b[z < 0 ? a + 2 : a + 5] + planes[i + 3] < -b[a + 6]) return true;
+  }
+  return false;
+}
 export class Tiles {
   // ball: x, y, z, radius per piece. show: one byte per piece, 0 hides it. hook(camera, mesh) runs before each draw. blend: pieces may dissolve, see turn().
-  constructor(engine, mat, { geo, start, count }, ball, { shadow = true, show = null, hook = null, name = '', order = 0, blend = false } = {}) {
+  // fixedBounds: only when the centres and radii never change. show and count may still change.
+  constructor(engine, mat, { geo, start, count }, ball, { shadow = true, show = null, hook = null, name = '', order = 0, blend = false, fixedBounds = false } = {}) {
     if (blend) show ??= new Uint8Array(start.length).fill(1); Object.assign(this, { start, count, ball, show, n: start.length, limit: start.length }); this.meshes = []; const w = wide(geo.index); if (blend) this.soft = new Soft(engine, this, geo, mat, { shadow, name, order });
+    this.bounds = fixedBounds && this.n >= BLOCK ? boundsOf(ball, this.n) : null;
     for (const [scene, m] of [[mat.through ? engine.forward : engine.opaque, mat.main], [engine.casters, mat.shadow]]) { if (scene === engine.casters && !shadow) continue; const o = new Grouped(geo, m, this.n); o.name = name; o.renderOrder = order; pieces(o, this, w, hook); scene.add(o); this.meshes.push(o); }
   }
   cull(o, w) {
-    const { start, count, ball, show } = this, S = o._multiDrawStarts, C = o._multiDrawCounts; let k = -1, end = -1;
-    for (let i = 0, n = this.limit; i < n; i++) { if (show && !show[i] || !count[i]) continue; const q = i * 4; if (sees(ball[q], ball[q + 1], ball[q + 2], ball[q + 3]) < 0) continue; if (start[i] === end) C[k] += count[i]; else { S[++k] = start[i] * w; C[k] = count[i]; } end = start[i] + count[i]; } o._multiDrawCount = k + 1; // neighbours in the buffer are drawn in one go
+    const { start, count, ball, show, bounds, limit } = this, S = o._multiDrawStarts, C = o._multiDrawCounts;
+    let k = -1, end = -1;
+    for (let a = 0, p = 0, step = bounds ? BLOCK : limit; a < limit; a += step, p += 7) {
+      if (bounds && behind(bounds, p)) continue;
+      for (let i = a, n = Math.min(a + step, limit); i < n; i++) {
+        if (show && !show[i] || !count[i]) continue;
+        const q = i * 4;
+        if (outside(ball[q], ball[q + 1], ball[q + 2], ball[q + 3])) continue;
+        if (start[i] === end) C[k] += count[i]; // neighbours share a draw, even across a block boundary
+        else { S[++k] = start[i] * w; C[k] = count[i]; }
+        end = start[i] + count[i];
+      }
+    }
+    o._multiDrawCount = k + 1;
   }
   set visible(v) { for (const m of this.meshes) m.visible = v; }
   // Lets piece i appear or disappear by dissolving. What takes its place must be told in the same frame: the two then share the pixels between them, so there is never a hole. done() runs when it is over.
