@@ -83,6 +83,7 @@ export class TreeLib {
       r.setRenderTarget(big); r.setClearColor(0, 0); r.clear(true, true, false); r.render(scene, cam); down.uniforms.uT.value.set(SH.TILE * K, 0.9, hw, zz); down.render(r, dst, i); });
     const gl = r.getContext(); r.setRenderTarget(null); r.setClearColor(oldC, oldA); for (const t of dst.textures) { r.state.bindTexture(gl.TEXTURE_2D_ARRAY, r.properties.get(t).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); } r.state.unbindTexture(); big.dispose(); mlN.dispose(); mlF.dispose(); mb.dispose();
     this.tImp = dataTex(info, 2, n, THREE.FloatType, THREE.RGBAFormat); const Ui = { tImp: { value: this.tImp }, tImpA: { value: dst.textures[0] }, tImpB: { value: dst.textures[1] }, uPix: this.uPix, uLod: this.uLod, uFarS: { value: 1e5 }, uMinR: { value: 0 }, uReach: { value: 1e9 }, uDeep: this.uDeep = { value: 0.05 } }; this.impMat = this.many({ name: 'tree-impostor', vert: SH.IMP_V, frag: SH.IMP_F, shadowFrag: SH.IMP_S, uniforms: Ui, side: THREE.DoubleSide });
+    this.impMat.shadow.colorWrite = false; // also valid on the backup target with a color attachment
   }
   // The individual whose size and proportions fit best; ties go to the seed.
   pick(id, H, R, seed) { let b = null, bc = 1e9; for (const m of this.species[id] ?? []) { const c = Math.abs(Math.log(H / m.H)) + 0.6 * Math.abs(Math.log((R / H) / (m.R / m.H))) + ((seed * 7919 + m.k * 0.618) % 1) * 0.35; if (c < bc) { bc = c; b = m; } } return b; }
