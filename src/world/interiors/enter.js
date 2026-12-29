@@ -106,7 +106,9 @@ export class Walker {
       }
     }
     if (!first || clear >= 1.7 && last >= 1.75) return null;
-    return { first, last, aim: Math.max(0.41, (clear || last) - 0.2) };
+    // A planted shoe extends up to 22 cm ahead of the stance. The
+    // tread can project another 15 mm past the walking surface.
+    return { first, last, aim: Math.max(0.41, (clear || last) - 0.25) };
   }
   // One frame of that walk. It waits at the door for as long as the rooms behind it take, at most six seconds (twenty on the way home), three times that while the page is still getting rooms ready at all.
   guide(c) {
@@ -124,7 +126,10 @@ export class Walker {
       const { first, last, aim } = g.hall;
       if (last - first < 0.1) c.speed = Math.min(c.speed ?? 1.2, 1.2); // approach at stair pace
       speed = SLOW * 0.5 * Math.hypot(c.vel.x + c.lead.x, c.vel.z + c.lead.z);
-      g.into = Math.min(1.5, Math.max(first - speed * 0.08, Math.min(last - speed * 0.14, aim)));
+      // The margin to the first riser is for the shoes at rest.
+      // Include coasting before this point, too, not just at the edge.
+      const start = Math.min(last, Math.max(0.41, first));
+      g.into = Math.min(1.5, Math.max(start - speed * 0.08, Math.min(last, aim) - speed * 0.14));
     }
     if (g.t > (g.s ? 20 : d.open > 0.3 ? 12 : 6)) { if (g.s) this.other(g.s, 'door'); else this.stop('door'); return; } if (!g.s) { if (off < g.least - 0.04) { g.least = off; g.still = 0; } else g.still += this.dt; } if (off < -g.into || !g.s && off < -0.4 && g.still > 0.6) {
       // A very short landing may be narrower than one rendered

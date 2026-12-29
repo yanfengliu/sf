@@ -24,7 +24,7 @@ function hall(length, rise, angle) {
 
 let tests = 0;
 for (const angle of [0, -0.18, 1.71]) for (const [length, stair, low, high] of [
-  [6000, false, 1.5, 1.5], [1100, false, 0.4, 0.56], [6000, true, 0.8, 0.94]
+  [6000, false, 1.5, 1.5], [1100, false, 0.4, 0.56], [6000, true, 0.75, 0.94]
 ]) {
   const W = hall(length, stair, angle), [x, z] = W.toWorld(0, 0);
   W.gates.push({ door: 5, y: 0 });
@@ -37,9 +37,10 @@ for (const angle of [0, -0.18, 1.71]) for (const [length, stair, low, high] of [
     const start = options => ({ d, t: 0, into: 1.5, least: Infinity, still: 0, ...options });
     const g = w.going = start();
     w.guide(c);
-    assert(g.into >= low && g.into <= high);
+    const target = g.hall ? g.into + 0.78 * 1.2 * 0.09 : g.into;
+    assert(target >= low && target <= high);
     for (const extra of [0.14, 0.2]) {
-      const q = W.free(g.into + extra, 0, 0, 0.32);
+      const q = W.free(target + extra, 0, 0, 0.32);
       assert(q && q.y === 0 && q.room === 7);
     }
     for (const options of [{ into: 0.74 }, { landing: true }, { d: { ...d, kind: 'shop' } }, { s: { i: 2 } }]) {
@@ -87,6 +88,11 @@ function land(first, last, speed, hz, phase) {
   assert.equal(w.ended, 'there');
   assert.equal(w.room, 5);
   assert(w.x >= first && w.x <= last);
+  if (first === 0.4 && last > 0.8) {
+    // The higher tread can extend 15 mm past the walker's height
+    // sample. Allow a real shoe, not only the centre of the body.
+    assert(w.x >= 0.41 && last - w.x > 0.235);
+  }
   tests++;
 }
 
@@ -94,5 +100,6 @@ for (const hz of [20, 60, 120, 240]) for (const speed of [1.2, 2.1]) for (const 
   land(0.50, 0.53, speed, hz, phase);
   land(0.50, 0.60, speed, hz, phase);
   land(0.70, 0.85, speed, hz, phase);
+  land(0.40, 1.05, speed, hz, phase);
 }
 console.log(tests, 'hallway stops, ordinary routes and cancellations');
