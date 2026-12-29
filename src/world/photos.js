@@ -5,17 +5,33 @@ import { load, picture } from './load.js';
 import { naip } from './city.js';
 import { PHOTOS } from './places.js';
 const OF = { hero: 'tHero', near: 'tNear', city: 'tCity', angel: 'tAngel', bay: 'tBay', ybi: 'tYbi' }; // they get sharp in this order
+const touch = (gl, format, level) => gl.compressedTexSubImage2D(gl.TEXTURE_2D, level, 0, 0, 4, 4, format, new Uint8Array(16));
 export class Photos {
   // plain: makes an ordinary texture of an ImageBitmap
   constructor(engine, plain) {
     this.r = engine.r; this.gl = engine.r.getContext(); this.plain = plain; this.queue = []; const flat = new THREE.DataTexture(new Uint8Array([128, 124, 112, 255]), 1, 1); flat.colorSpace = THREE.SRGBColorSpace; flat.needsUpdate = true; for (const k in OF) naip[OF[k]].value = flat; // until anything arrives the ground has its average colour
-    this.F = this.gl.getExtension('EXT_texture_compression_bptc')?.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT; this.room = {}; if (this.F) for (const k in OF) this.room[k] = this.make(...PHOTOS[k]);
+    this.F = this.gl.getExtension('EXT_texture_compression_bptc')?.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT; this.room = {};
+    // Prime the largest city map before drawing. Start the others one at
+    // a time alongside their own files, while their small copies still show.
+    if (this.F) {
+      try { this.room.city = this.make(...PHOTOS.city, true); }
+      catch { this.F = null; }
+    }
     this.opened = load('photos.bin', 'photos').then(small => { for (const k in OF) naip[OF[k]].value = plain(small[k]); });
   }
-  // Room for a picture and all its smaller sizes. The browser blanks every size the first time it is touched, a good thirty megabytes for the largest: better now, while nothing is on screen yet.
-  make(w, h) {
-    const { gl, r, F } = this, st = r.state, t = gl.createTexture(), n = Math.floor(Math.log2(Math.max(w, h))) + 1, T = gl.TEXTURE_2D; st.activeTexture(gl.TEXTURE0); st.bindTexture(T, t); gl.texStorage2D(T, n, F, w, h); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    const a = gl.getExtension('EXT_texture_filter_anisotropic'); if (a) gl.texParameterf(T, a.TEXTURE_MAX_ANISOTROPY_EXT, r.capabilities.getMaxAnisotropy()); const q = new Uint8Array(16); for (let l = 0; l < n; l++) gl.compressedTexSubImage2D(T, l, 0, 0, Math.min(4, Math.max(1, w >> l)), Math.min(4, Math.max(1, h >> l)), F, q); st.unbindTexture(); return t;
+  // Only the two largest levels receive partial writes. The rest arrive
+  // together as one complete transfer at the end of the map.
+  make(w, h, both = false) {
+    const { gl, r, F } = this, st = r.state, t = gl.createTexture(), n = Math.floor(Math.log2(Math.max(w, h))) + 1, T = gl.TEXTURE_2D;
+    if (!t) throw new Error('No map texture');
+    try {
+      st.activeTexture(gl.TEXTURE0); st.bindTexture(T, t);
+      gl.texStorage2D(T, n, F, w, h); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const a = gl.getExtension('EXT_texture_filter_anisotropic'); if (a) gl.texParameterf(T, a.TEXTURE_MAX_ANISOTROPY_EXT, r.capabilities.getMaxAnisotropy());
+      touch(gl, F, 0); if (both) touch(gl, F, 1);
+      return t;
+    } catch (e) { gl.deleteTexture(t); throw e; }
+    finally { st.unbindTexture(); }
   }
   // The sharp ones. now: nothing is being drawn that would move them along (stills).
   sharpen(now = false) { this.sharp ??= this.opened.then(() => this.all()); if (!now) return this.sharp; const pump = setInterval(() => this.flush(8), 4); return this.sharp.finally(() => clearInterval(pump)); }
@@ -31,11 +47,23 @@ export class Photos {
     if (!w) unused();
     try {
       for (const k in OF) {
+        // Separate the two clears by the time it takes to decode the map.
+        if (w && !w.dead && !this.room[k]) {
+          try { this.room[k] = this.make(...PHOTOS[k]); }
+          catch (e) { w.fail(e); }
+        }
         const name = `naip_${k}.avif`; let b = await picture(name); if (!b) continue;
         const u = naip[OF[k]], old = u.value;
         if (w?.dead) { w = null; unused(); }
         if (w) {
-          try { await this.fill(w, this.room[k], b); u.value = new THREE.ExternalTexture(this.room[k]); }
+          try {
+            if (k !== 'city') {
+              const { gl, F, r } = this, st = r.state, T = gl.TEXTURE_2D;
+              st.activeTexture(gl.TEXTURE0); st.bindTexture(T, this.room[k]);
+              try { touch(gl, F, 1); } finally { st.unbindTexture(); }
+            }
+            await this.fill(w, this.room[k], b); u.value = new THREE.ExternalTexture(this.room[k]);
+          }
           catch {
             this.queue = this.queue.filter(q => q.w !== w);
             if (!w.dead) w.terminate(); w = null; unused();
