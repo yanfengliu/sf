@@ -95,6 +95,31 @@ function beside(p, list, walls) {
   const X = [p.n[1], -p.n[0]], f = 0.5 - p.d / 2000, x = p.at[0] / 1000 + p.n[0] * f, z = p.at[1] / 1000 + p.n[1] * f; return [-1, 1].map(e => { let d = reach(walls, x, z, X[0] * e, X[1] * e); for (const o of list) { if (o === p || o.h < 600 || (o.y ?? 0) > 400 || o.kind === 'lamp' || o.kind === 'curtain') continue; const c = Math.abs(o.n[0] * p.n[0] + o.n[1] * p.n[1]) > 0.7, u = ((o.at[0] - p.at[0]) * X[0] + (o.at[1] - p.at[1]) * X[1]) / 1000 * e - (c ? o.w : o.d) / 2000, v = Math.abs((o.at[0] / 1000 - x) * p.n[0] + (o.at[1] / 1000 - z) * p.n[1]) - (c ? o.d : o.w) / 2000; if (v < 0.08 && u > 0) d = Math.min(d, u); } return d; });
 }
 
+// Up to eight solid wall rectangles in metres from the finished shell.
+// x0,z0, x1,z1, bottom, top, nx,nz. Edge crossed with up faces the room,
+// including on mirrored plans. Keep a margin on every edge of the grid.
+function wallPlanes(rows, pos, normals) {
+  if (!rows?.length) return;
+  rows.sort((a, b) => b[2] - a[2]);
+  const out = new Float32Array(8 * Math.min(rows.length, 8)), margin = .03;
+  for (let i = 0; i < out.length; i += 8) {
+    const [a, b] = rows[i / 8], u = a * 3, v = b * 3;
+    const dx = pos[v] - pos[u], dz = pos[v + 2] - pos[u + 2];
+    const reverse = dx * normals[4 * a + 2] < dz * normals[4 * a];
+    const f = (reverse ? -1 : 1) / Math.hypot(dx, dz), x = dx * f, z = dz * f;
+    const j = reverse ? v : u, k = reverse ? u : v;
+    out[i] = pos[j] + x * margin;
+    out[i + 1] = pos[j + 2] + z * margin;
+    out[i + 2] = pos[k] - x * margin;
+    out[i + 3] = pos[k + 2] - z * margin;
+    out[i + 4] = pos[u + 1] + margin;
+    out[i + 5] = pos[v + 1] - margin;
+    out[i + 6] = -z;
+    out[i + 7] = x;
+  }
+  return out;
+}
+
 // L: layout of the house (inside.js), id: the room. part: which of its parts (divide). -> null, or { id, lod, n, m, the arrays of LAYOUT but aRoom, lampSeen, index, ball, table, doors: [{ light, to }], shuts: [room behind each way out], lamps, glass, spots }
 export function cell(L, id, lod = 0, part = 0) {
   const { P, W, F } = L, r = P.r, z = P.zones[id], room = W.get(id); if (!room?.segs.length || /well|lift|void/.test(z.use)) return null;
@@ -102,7 +127,8 @@ export function cell(L, id, lod = 0, part = 0) {
   // extra cells of the floor around the feet of furniture, so that the shade under it has something to lie on
   const cuts = { x: [], z: [] }; if (lod < 2) for (const p of list) { if (p.h < 200 || p.y > 300 || /lamp|curtain|picture|uppers/.test(p.kind)) continue; const s = Math.abs(p.n[1]), c = Math.abs(p.n[0]), ex = (p.w * s + p.d * c) / 2000, ez = (p.w * c + p.d * s) / 2000; for (const [k, m, e] of [['x', p.at[0] / 1000, ex], ['z', p.at[1] / 1000, ez]]) cuts[k].push(m - e, m + e, ...(lod ? [] : [m - e - 0.1, m + e + 0.1])); }
   for (const k of ['x', 'z']) { const out = []; for (const v of cuts[k].sort((p, q) => p - q)) if (!out.length || v - out.at(-1) > (lod ? 0.12 : 0.05)) out.push(v); while (out.length > 60) out.splice(Math.floor(out.length / 2), 1); cuts[k] = out; }
-  const kin = stairs(P, z), up = z.use === 'stair' ? kin.up : kin.holes[0]?.to, S = shell(pen, L, z, o, H, cuts), wins = S.lights.filter(l => l.type !== 1 && !l.shut), bright1 = few(S.lights.filter(l => !l.cap && !l.shut).map(light), TABLE.LIGHTS - (z.use !== 'big' && S.lights.some(l => l.street) ? 1 : 0)), lit = [...bright1, ...S.lights.filter(l => l.shut).map(l => ({ ...light(l), T: 0, D: 0 })).sort((p, q) => (q.street ? 1 : 0) - (p.street ? 1 : 0) || q.w * q.h - p.w * p.h).slice(0, TABLE.LIGHTS - bright1.length)], hung = pen.hung ?? []; /* closed doors come last in the table and count only once they open; the street door of a hall always has its place there, or its leaf would stand in daylight that the wall beside it does not get. Shops have their windows. */ for (const q of S.shuts) { const i = lit.findIndex(l => l.to === q.to); for (let v = q.v; v < q.e; v++) pen.sd[v * 4 + 1] = i < 0 ? 255 : i; } if (part) pen.n = pen.m = 0; else for (const l of S.lights) if (l.leaf) { const i = lit.findIndex(q => q.to === l.to && q.type === 1); for (let v = l.leaf[0]; v < l.leaf[1]; v++) if (pen.sd[v * 4 + 3] === 255) pen.sd[v * 4 + 3] = i + 1; } // the side of a door ajar that looks into the next room is lit from there: number of that opening + 1
+  const bands = !part && !lod && !room.lid && !z.step && !z.ramp && z.use !== 'stair' ? [] : null;
+  const kin = stairs(P, z), up = z.use === 'stair' ? kin.up : kin.holes[0]?.to, S = shell(pen, L, z, o, H, cuts, bands), wins = S.lights.filter(l => l.type !== 1 && !l.shut), bright1 = few(S.lights.filter(l => !l.cap && !l.shut).map(light), TABLE.LIGHTS - (z.use !== 'big' && S.lights.some(l => l.street) ? 1 : 0)), lit = [...bright1, ...S.lights.filter(l => l.shut).map(l => ({ ...light(l), T: 0, D: 0 })).sort((p, q) => (q.street ? 1 : 0) - (p.street ? 1 : 0) || q.w * q.h - p.w * p.h).slice(0, TABLE.LIGHTS - bright1.length)], hung = pen.hung ?? []; /* closed doors come last in the table and count only once they open; the street door of a hall always has its place there, or its leaf would stand in daylight that the wall beside it does not get. Shops have their windows. */ for (const q of S.shuts) { const i = lit.findIndex(l => l.to === q.to); for (let v = q.v; v < q.e; v++) pen.sd[v * 4 + 1] = i < 0 ? 255 : i; } if (part) pen.n = pen.m = 0; else for (const l of S.lights) if (l.leaf) { const i = lit.findIndex(q => q.to === l.to && q.type === 1); for (let v = l.leaf[0]; v < l.leaf[1]; v++) if (pen.sd[v * 4 + 3] === 255) pen.sd[v * 4 + 3] = i + 1; } // the side of a door ajar that looks into the next room is lit from there: number of that opening + 1
   // Furniture, each piece with its own chances. A lamp says where it is and gets the number of its light; a room with many lamps shares them.
   const heads = list.filter(p => p.kind === 'lamp'), along = box(room.loops), X = along[2] - along[0] > along[3] - along[1] ? 0 : 1, groups = heads.length >= TABLE.LAMPS ? new Map([...heads].sort((p, q) => p.at[X] - q.at[X]).map((p, i) => [p, Math.floor(i * (TABLE.LAMPS - 1) / heads.length)])) : null, tint = lampsOf(P, z, room), screen = tint[2] > tint[0]; let head = null; if (screen) { const q = list.find(p => p.kind === 'tvstand' || p.tv || p.screen), c = [(along[0] + along[2]) / 2, (along[1] + along[3]) / 2]; lamps.push({ p: q ? [(q.at[0] + q.n[0] * 300) / 1000, 1.0, (q.at[1] + q.n[1] * 300) / 1000] : [c[0] / 1000, 0.9, c[1] / 1000], r: 0.24, c: tint.map(v => v * 0.8) }); }
   const lamp = (A, at, radius, colour, power) => { const q = bright(lin(colour)) * power, tone = (screen ? WARM : tint).map(v => v * q), w = [0, 1, 2].map(i => A[i] * at[0] + A[3 + i] * at[1] + A[6 + i] * at[2] + A[9 + i]); if (groups?.has(head)) { const g = groups.get(head) + (screen ? 1 : 0), l = lamps[g] ??= { p: [0, 0, 0], r: radius, c: [0, 0, 0], n: 0 }, k = 1 / ++l.n; l.p = l.p.map((v, i) => v + (w[i] - v) * k); l.c = l.c.map((v, i) => v + (tone[i] - v) * k); l.r = radius * Math.sqrt(l.n); return g + 1; } if (lamps.length < TABLE.LAMPS) { lamps.push({ p: w, r: radius, c: tone }); return lamps.length; } let near = 0, d = 1e9; lamps.forEach((l, i) => { const e = Math.hypot(l.p[0] - w[0], l.p[1] - w[1], l.p[2] - w[2]); if (e < d) { d = e; near = i; } }); return near + 1; };
@@ -117,7 +143,7 @@ export function cell(L, id, lod = 0, part = 0) {
   // what each corner sees, then from the plan into the world
   const boxy = room.loops.length === 1 && room.loops[0].length === 4, segs = room.segs.map(s => [s.a[0] / 1000, s.a[1] / 1000, s.b[0] / 1000, s.b[1] / 1000]), seen = rays(pen, bright1, lamps, boxy ? null : segs), n = pen.n, m = pen.m, y0 = r.y + z.y, { pos, aN, ball } = carry(pen, n, seen.ao, w0, ex, ez, y0), index = turned(pen.idx, m, flip);
   const c = [0, 1, 2].map(i => (ball[i] + ball[3 + i]) / 2), rad = Math.hypot(ball[3] - ball[0], ball[4] - ball[1], ball[5] - ball[2]) / 2, frame = { o: [w0[0], y0, w0[1]], ex, ez };
-  return sorted({ id, lod, part, n, m, position: pos, aN, aCol: pen.col.slice(0, n * 4), aUv: pen.uv.slice(0, n * 4), aSd: pen.sd.slice(0, n * 4), aVis: seen.vis, lampSeen: seen.lamp, index, ball: [...c, rad], table: table(room, o, H, lit, lamps, list, frame, screen ? [luxOf(z, tint), luxOf(z, WARM)] : luxOf(z, tint), bright1.length, z.use === 'stair' ? null : kin.holes[0]), up, down: z.use === 'stair' ? kin.down : undefined, screen, count: bright1.length, hung: leaves(hung, part ? null : aN, w0, ex, ez, y0), ways: lit.map((l, i) => ({ light: i, door: l.door, rest: l.T, street: !!l.street })).filter((q, i) => q.door !== undefined && (q.street || lit[i].type === 1)), full: lit.length, doors: lit.map((l, i) => ({ light: i, to: l.to })).filter(d => d.to !== undefined), shuts: S.shuts.slice(0, TABLE.SHUTS).map(q => q.to), lamps: lamps.length, glass: panes(S.lights, frame), spots: seen.spots });
+  return sorted({ opaque: wallPlanes(bands, pos, aN), id, lod, part, n, m, position: pos, aN, aCol: pen.col.slice(0, n * 4), aUv: pen.uv.slice(0, n * 4), aSd: pen.sd.slice(0, n * 4), aVis: seen.vis, lampSeen: seen.lamp, index, ball: [...c, rad], table: table(room, o, H, lit, lamps, list, frame, screen ? [luxOf(z, tint), luxOf(z, WARM)] : luxOf(z, tint), bright1.length, z.use === 'stair' ? null : kin.holes[0]), up, down: z.use === 'stair' ? kin.down : undefined, screen, count: bright1.length, hung: leaves(hung, part ? null : aN, w0, ex, ez, y0), ways: lit.map((l, i) => ({ light: i, door: l.door, rest: l.T, street: !!l.street })).filter((q, i) => q.door !== undefined && (q.street || lit[i].type === 1)), full: lit.length, doors: lit.map((l, i) => ({ light: i, to: l.to })).filter(d => d.to !== undefined), shuts: S.shuts.slice(0, TABLE.SHUTS).map(q => q.to), lamps: lamps.length, glass: panes(S.lights, frame), spots: seen.spots });
 }
 // The corners in the order of the shaders that draw them (SORTS in looks.js), and the triangles likewise. Adds sets: [{ s: which shader, v: its first corner, n: how many, i: its first number in the index, m: how many }].
 function shift1(a, b, at, n) { for (let v = 0; v < n; v++) b[at[v]] = a[v]; }

@@ -89,8 +89,25 @@ const headOf = (d, H) => (d.kind === 'wide' ? Math.min(2.35, H - 0.3) : H > 2.75
 // The way a corner of the room turns: how much a strip of depth d has to be cut back there, per metre of depth.
 const cutAt = (p, q) => { const c = p[0] * q[1] - p[1] * q[0], d = p[0] * q[0] + p[1] * q[1]; return Math.max(-2.5, Math.min(2.5, Math.tan(Math.atan2(c, d) / 2))); };
 
+// Only whole strips of the flat wall grid. Never bridge a window, an
+// open passage, a recess or a moving door, even when the door is shut.
+// The two indices belong to the mesh already drawn by pen.four below.
+function wallRuns(rows, S, Y, holes, vertices) {
+  const height = Y.at(-1) - Y[0];
+  if (height < .95 || S.length >= 999) return;
+  for (let i = 0, from = 0; i < S.length; i++) {
+    if (i + 1 < S.length && !holes.some(h => S[i] < h[1] && S[i + 1] > h[0])) continue;
+    const width = S[i] - S[from];
+    if (width >= .72) {
+      const a = vertices.get(from), b = vertices.get((Y.length - 1) * 999 + i);
+      if (a !== undefined && b !== undefined) rows.push([a, b, width * height]);
+    }
+    from = i + 1;
+  }
+}
+
 // o: the finish of the room (looks.js). dims: { H } height of the room in metres. cuts: { x: [], z: [] } places where the floor gets extra cells, where furniture stands. Returns { lights, shuts }: the openings that let light in, as seen by light.js, and the ways into other rooms with the corners v to e of what closes them.
-export function shell(pen, L, z, o, H, cuts) {
+export function shell(pen, L, z, o, H, cuts, bands) {
   const { P, W } = L, room = W.get(z.id), lod = pen.lod, up = { x: [], z: [] }, D = lod ? (lod > 1 ? 9 : 0.8) : Math.max(0.32, Math.sqrt(room.area) / 22), loops = room.loops.map(p => p.map(q => [q[0] / 1000, q[1] / 1000])), b = box(loops), o0 = [b[0], b[1]], turn = (b[2] - b[0] > b[3] - b[1]) !== !!(o.floor.id === M.STRIP && z.home < 0), lights = [], shuts = [], shut = (to, f) => { const v = pen.n; pen.mat(M.SHUT, '#808080', shuts.length < 16 ? shuts.length : 255, 255); f(); shuts.push({ to, v, e: pen.n }); }, stair = z.use === 'stair', kin = stairs(P, z); void WOODS;
   // steps behind the street door: st says where they lie; pit: the floor lies higher than the door, so they go down into it
   const st = z.step ? between(z, room.loops) : null, pit = st && z.step.up > 0 ? (() => { const a = st.put(Math.min(st.lo, st.x0) - (st.shut[0] ? 60 : 0), st.end ? -60 : 0), b = st.put(Math.max(st.hi, st.x1) + (st.shut[1] ? 60 : 0), z.step.len); return { deep: z.step.up, cut: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])].map(v => v / 1000) }; })() : null;
@@ -133,7 +150,11 @@ export function shell(pen, L, z, o, H, cuts) {
     if (stair) for (const m of kin.mouths(s)) { const [a, b] = clear(W, s, m); if (b - a > 50) holesOf.push([a / 1000, b / 1000, m[2], lintel(P, W, z, s, m[4], a, b, m[3]), 'open']); }
     pen.frame(s.t, s.n, [s.a[0] / 1000, 0, s.a[1] / 1000], () => {
       const zones = [[low, top, o.wall]]; if (o.low && !stair) { const h = Math.min(H - 0.3, o.low.h); zones.splice(0, 1, [low, h, o.low.tile ? { id: M.TILE, col: o.low.col, s: [byte(chanceOf(z.id, 3)), o.low.tile[0], o.low.tile[1], 0] } : o.low.wood ? { id: M.WOOD, col: o.low.col, s: [40, 150] } : { id: M.PAINT, col: o.low.col, s: [40, 110] }], [h, top, o.wall]); }
-      const S = uniq([0, l, ...holesOf.flatMap(h => [h[0], h[1]]), ...(slope ? slope.flatMap(q => [q[0], q[1]]) : []), ...(lod > 1 ? [] : steps(0, l, D * 1.15))]); for (const [y0, y1, m] of zones) { const Y = uniq([y0, y1, ...holesOf.flatMap(h => [h[2], h[3]]).filter(y => y > y0 && y < y1), ...(lod > 1 ? [] : steps(y0, y1, D * 1.25))]), I = new Map(), at = (i, j) => { const k = j * 999 + i; let v = I.get(k); if (v === undefined) I.set(k, v = pen.v(S[i], Y[j], 0, 0, 0, 1, m.id === M.WOOD ? Y[j] : S[i] + si * 3.7 % 7, m.id === M.WOOD ? S[i] : Y[j])); return v; }; pen.mat(m.id, m.col, ...m.s); for (let j = 0; j + 1 < Y.length; j++) for (let i = 0; i + 1 < S.length; i++) { const cs = (S[i] + S[i + 1]) / 2, cy = (Y[j] + Y[j + 1]) / 2; if (holesOf.some(h => cs > h[0] && cs < h[1] && cy > h[2] && cy < h[3])) continue; if (slope) { const q = slope.find(q => q[1] > cs) ?? slope.at(-1), up = x => q[2] + (q[3] - q[2]) * (x - q[0]) / (q[1] - q[0]) + 0.003, x0 = S[i], x1 = S[i + 1], u0 = up(x0), u1 = up(x1), y0 = Y[j], y1 = Y[j + 1]; if (Math.max(u0, u1) <= y0) continue; if (Math.min(u0, u1) < y1) { const p = []; [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].forEach((a, e, all) => { const c = all[(e + 1) % 4], da = a[1] - (a[0] === x0 ? u0 : u1), dc = c[1] - (c[0] === x0 ? u0 : u1); if (da <= 0) p.push(a); if (da * dc < 0) p.push([a[0] + (c[0] - a[0]) * da / (da - dc), a[1] + (c[1] - a[1]) * da / (da - dc)]); }); const v = p.map(([x, y]) => pen.v(x, y, 0, 0, 0, 1, m.id === M.WOOD ? y : x + si * 3.7 % 7, m.id === M.WOOD ? x : y)); for (let e = 1; e + 1 < v.length; e++) pen.tri(v[0], v[e], v[e + 1]); continue; } } pen.four(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)); } }
+      const S = uniq([0, l, ...holesOf.flatMap(h => [h[0], h[1]]), ...(slope ? slope.flatMap(q => [q[0], q[1]]) : []), ...(lod > 1 ? [] : steps(0, l, D * 1.15))]); for (const [y0, y1, m] of zones) { const Y = uniq([y0, y1, ...holesOf.flatMap(h => [h[2], h[3]]).filter(y => y > y0 && y < y1), ...(lod > 1 ? [] : steps(y0, y1, D * 1.25))]), I = new Map(), at = (i, j) => { const k = j * 999 + i; let v = I.get(k); if (v === undefined) I.set(k, v = pen.v(S[i], Y[j], 0, 0, 0, 1, m.id === M.WOOD ? Y[j] : S[i] + si * 3.7 % 7, m.id === M.WOOD ? S[i] : Y[j])); return v; }; pen.mat(m.id, m.col, ...m.s); for (let j = 0; j + 1 < Y.length; j++) for (let i = 0; i + 1 < S.length; i++) { const cs = (S[i] + S[i + 1]) / 2, cy = (Y[j] + Y[j + 1]) / 2; if (holesOf.some(h => cs > h[0] && cs < h[1] && cy > h[2] && cy < h[3])) continue; if (slope) { const q = slope.find(q => q[1] > cs) ?? slope.at(-1), up = x => q[2] + (q[3] - q[2]) * (x - q[0]) / (q[1] - q[0]) + 0.003, x0 = S[i], x1 = S[i + 1], u0 = up(x0), u1 = up(x1), y0 = Y[j], y1 = Y[j + 1]; if (Math.max(u0, u1) <= y0) continue; if (Math.min(u0, u1) < y1) { const p = []; [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].forEach((a, e, all) => { const c = all[(e + 1) % 4], da = a[1] - (a[0] === x0 ? u0 : u1), dc = c[1] - (c[0] === x0 ? u0 : u1); if (da <= 0) p.push(a); if (da * dc < 0) p.push([a[0] + (c[0] - a[0]) * da / (da - dc), a[1] + (c[1] - a[1]) * da / (da - dc)]); }); const v = p.map(([x, y]) => pen.v(x, y, 0, 0, 0, 1, m.id === M.WOOD ? y : x + si * 3.7 % 7, m.id === M.WOOD ? x : y)); for (let e = 1; e + 1 < v.length; e++) pen.tri(v[0], v[e], v[e + 1]); continue; } } pen.four(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)); }
+        if (bands && !slope && si < room.segs.length && s.cap === undefined && s.low === undefined &&
+            (m.id === M.PAINT || m.id === M.WOOD || m.id === M.TILE || m.id === M.PAPER))
+          wallRuns(bands, S, Y, holesOf, I);
+      }
       { // what closes the hair-thin cracks where the cells of two walls, or of a wall and the ceiling, do not share their corners: a narrow strip behind the joint
         const back = 0.003, end = (m, x, e) => { if (!m) return x; const a = m.n[0] * s.t[0] + m.n[1] * s.t[1], c = m.n[0] * s.n[0] + m.n[1] * s.n[1]; return x - back * a / Math.max(0.25, 1 + c); }, x0 = end(q, 0), x1 = end(nx, l), open = x => holesOf.some(h => !/bare|foot/.test(h[4]) && h[0] < x && h[1] > x && h[3] - h[2] > 0.1), from = x => Math.max(pit ? -pit.deep : low, ...holesOf.filter(h => h[4] === 'foot' && h[0] < x && h[1] > x).map(h => h[3])), till = headAt; pen.mat(o.wall.id, o.wall.col, ...o.wall.s);
         if (l > 0.06) { for (const [e, xa, xb] of [[0.015, x0, 0.03], [l - 0.015, l - 0.03, x1]]) if (!open(e)) { const y0 = from(e), y1 = till(e); pen.quad([xa, y0, -back], [xb, y0, -back], [xb, y1, -back], [xa, y1, -back], [0, 0, 1]); } }

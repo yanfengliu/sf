@@ -34,6 +34,16 @@ export class Interiors {
   // street: the street doors of the houses (../buildings/swing.js).
   constructor(engine, recs, { known = [], helpers = 3, panes = () => true, whole = () => true, range = NEAR, force = null, street = null, town = null, sheet, quiet = null } = {}) {
     Object.assign(this, { engine, stock: new Stock(recs, { known, panes, whole, town, sheet }), range, force, houses: new Map(), queue: [], fresh: new Set(), tick: 0, time: 0, jobs: 0, dug: { k: '', x: 0, z: 0 }, most: 3, zoom: 1, here: null, aim: null }); this.hinges = new Hinges(this, street); this.asks = new Map();
+    // A visible room can still be changing detail or fading in.
+    engine.roomWalls = () => {
+      const room = this.here, p = room?.parts[0];
+      if (!p?.opaque || p.lod || !room.live || room.leaving || !p.h?.length || this.busy(p)) return null;
+      for (let j = 0; j < p.h.length; j++) {
+        const h = p.h[j][1], t = h.p.tiles;
+        if (!t.meshes[0]?.visible || !t.count[h.s[0]] || (t.show && !t.show[h.s[0]])) return null;
+      }
+      return p.opaque;
+    };
     this.light = new Light(engine); this.mats = roomMaterials(engine, this.light); this.glass = paneMaterials(engine, this.light); const L = this.light, G = this.glass;
     // quiet: resolves when the page has finished its own shaders. Built at the same time, those of the rooms cost it a third of its pictures for 14 seconds, afterwards none. hurry(): somebody wants to go in now.
     this.ready = Promise.race([quiet, new Promise(ok => { this.hurry = ok; })]).then(() => compiled(engine.r, ...this.mats.flatMap(m => [m.main, m.shadow]), G.out.main, G.within.main, L.pOut, L.pAir, L.pBack, L.pGets)).then(() => this.paged(G)).then(() => { this.open = true; this.fast ??= this.hire(); });
@@ -93,6 +103,7 @@ export class Interiors {
       if (c.glass.length) { const { g, n, ball } = glassOf(c.glass, r.slot); r.pane = this.sheets.map(s => s.put({ ...g, index: g.index.slice() }, n, ball)); for (const k of r.sides) this.light.glass(r.slot, k, r.h.sides[k].open ? 1 : 0, true); }
     }
     const seen = c.lampSeen, a = new Uint16Array(c.n * 2); for (let i = 0; i < c.n; i++) { a[i * 2] = r.slot; a[i * 2 + 1] = seen[i]; }
+    if (!p.k) p.opaque = c.opaque;
     const old = p.h, on = this.pages[c.lod > 1 ? 1 : 0]; p.h = c.sets.map(q => { const g = { aRoom: a.subarray(q.v * 2, (q.v + q.n) * 2), index: c.index.subarray(q.i, q.i + q.m) }, t = on[q.s]; for (const f of FIELDS) { const w = LAYOUT[f][1]; g[f] = c[f].subarray(q.v * w, (q.v + q.n) * w); } return [t, t.put(g, q.n, c.ball)]; }); this.drop(old); p.lod = c.lod; return true;
   }
   drop(h) { for (const [t, q] of h ?? []) t.drop(q); }
@@ -103,7 +114,7 @@ export class Interiors {
   // A room goes when nobody can look into it any more. Answers whether it is gone.
   leave(r) {
     if (r.slot < 0) return true; if (r.live) this.tell(r, false); if (!r.leaving) { r.leaving = true; r.since = this.time; } if (this.time < r.since + FADE || r.sides.some(k => r.h.sides[k].open || this.time < r.h.sides[k].shutAt + FADE) || r.parts.some(p => this.busy(p))) return false;
-    for (const p of r.parts) { this.drop(p.h); p.h = null; p.lod = -1; } r.pane?.forEach((h, j) => this.sheets[j].drop(h)); r.pane = null; for (const o of r.h.rooms.values()) if (o.slot >= 0) for (const k of [0, 1]) if ((k ? o.down : o.up) === r.id) this.light.stack(o.slot, k, -1, false, true); const s = r.slot; r.slot = -1; r.leaving = false; r.since = -1; this.fresh.delete(r);
+    for (const p of r.parts) { this.drop(p.h); p.h = p.opaque = null; p.lod = -1; } r.pane?.forEach((h, j) => this.sheets[j].drop(h)); r.pane = null; for (const o of r.h.rooms.values()) if (o.slot >= 0) for (const k of [0, 1]) if ((k ? o.down : o.up) === r.id) this.light.stack(o.slot, k, -1, false, true); const s = r.slot; r.slot = -1; r.leaving = false; r.since = -1; this.fresh.delete(r);
     for (const o of r.h.rooms.values()) if (o.slot >= 0) for (const d of o.doors) if (d.to === r.id) this.light.link(o.slot, d.light, -1); this.light.give(s); return true;
   }
   // New rooms: whole, dissolved into view and with settled light they may be looked into.
