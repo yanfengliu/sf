@@ -295,6 +295,16 @@ export function groundMaterial(engine, grown = null) {
     // pieces and the same fade as the rest of the sheet. Keep one shadow.
     const turn = softened(mat).main;
     drafts.add(turn);
+    // Both halves already discard the pixels of the other, so share
+    // their dissolve programs while the full ones are being prepared.
+    // A still tile reads 1 for every possible draw (Soft holds 4096).
+    const { main } = mat, shown = new THREE.DataTexture(new Uint8Array(4096).fill(255), 1024, 4, THREE.RedFormat);
+    shown.needsUpdate = true;
+    const canvas = engine.r.domElement, lost = () => shown.dispose();
+    canvas?.addEventListener('webglcontextlost', lost);
+    main.userData.fullSource = { vertexShader: main.vertexShader, fragmentShader: main.fragmentShader };
+    main.vertexShader = turn.vertexShader; main.fragmentShader = turn.fragmentShader;
+    main.uniforms.tTurn = { value: shown };
     mat.early = new Set([turn]);
     for (const m of [mat.main, turn]) {
       const road = half(m, 1);
@@ -306,6 +316,11 @@ export function groundMaterial(engine, grown = null) {
       };
       m.userData.other = () => {
         delete m.onBeforeRender; delete m.userData.other;
+        if (m === main) {
+          Object.assign(m, m.userData.fullSource); delete m.userData.fullSource;
+          canvas?.removeEventListener('webglcontextlost', lost);
+          delete m.uniforms.tTurn; shown.dispose();
+        }
         mat.early.delete(m); mat.early.delete(road); road.dispose();
       };
     }
