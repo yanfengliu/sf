@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { details, closeUp } from '../src/world/assets/folk/cast.js';
 import { Pictures } from '../src/world/assets/folk/pictures.js';
 import { FolkDraw } from '../src/world/assets/folk/draw.js';
+import { PHOTOS } from '../src/world/places.js';
 import { Photos } from '../src/world/photos.js';
 import { naip } from '../src/world/city.js';
 
@@ -32,7 +33,11 @@ class Helper extends EventTarget {
         if (k === 0) firstReply = ready; else ready();
         return;
       }
-      loads++; reply({ id: q.id, out: { width: 256 } }); return;
+      if (q.job === 'photos') {
+        const out = Object.fromEntries(Object.keys(PHOTOS).map(k => [k, { preview: k }]));
+        reply({ id: q.id, out }); return;
+      }
+      loads++; reply({ id: q.id, out: failure === 'missing' && q.name === 'naip_bay.avif' ? null : { width: 256 } }); return;
     }
     if (this.kind === 'pictures.worker.js') {
       const { bytes, job } = structuredClone(q, { transfer });
@@ -295,13 +300,24 @@ async function maps(mode) {
   failure = mode; loads = 0;
   let plain = 0, disposed = 0, done = false;
   const entries = Object.keys(naip).filter(k => k.startsWith('t'));
-  for (const k of entries) naip[k].value = { dispose() { disposed++; } };
-  const released = [], room = Object.fromEntries(entries.map(k => [k.slice(1).toLowerCase(), k]));
-  const photos = Object.assign(Object.create(Photos.prototype), {
-    queue: [], F: 1, room, gl: { deleteTexture(t) { assert.ok(!released.includes(t)); released.push(t); } }, r: { state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } },
-    plain(b) { assert.equal(b.width, 256); plain++; return {}; },
+  const released = new Set(), made = [];
+  const gl = {
+    getExtension(k) { if (mode !== 'plain' && k.includes('bptc')) return { COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT: 1 }; },
+    createTexture() { return {}; }, texParameteri() {}, compressedTexSubImage2D() {},
+    texStorage2D(t, size, format, w, h) {
+      made.push([w, h]);
+      if ((mode === 'early' && made.length === 1) || (mode === 'late' && made.length === 2)) throw new Error('allocation');
+    },
+    deleteTexture(t) { assert.ok(!released.has(t)); released.add(t); }
+  };
+  const photos = new Photos({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } }, b => {
+    if (!b.preview) { assert.equal(b.width, 256); plain++; }
+    return { preview: b.preview, dispose() { disposed++; } };
   });
-  const wait = photos.all().then(() => { done = true; });
+  await photos.opened;
+  assert.deepEqual(made, mode === 'plain' ? [] : [PHOTOS.city]);
+  for (const k of entries) assert.equal(naip[k].value.preview, k.slice(1).toLowerCase());
+  const wait = photos.sharpen().then(() => { done = true; });
   for (let n = 0; !done && n < 20; n++) {
     await tick();
     if (photos.queue.length) assert.ok(![...timers.values()].some(q => q.ms === 30000));
@@ -310,14 +326,16 @@ async function maps(mode) {
   }
   assert.ok(done, mode); await wait;
   assert.equal(loads, entries.length + +['next', 'crash', 'reply', 'partial', 'stalled'].includes(mode));
-  assert.equal(plain, mode === 'none' ? 0 : entries.length - +(mode === 'partial'));
-  assert.equal(released.length, plain);
-  assert.equal(Object.keys(room).length, entries.length - plain);
-  if (mode === 'partial') {
-    assert.equal(room.hero, naip.tHero.value.sourceTexture);
-    assert.ok(!released.includes(room.hero));
+  const visible = entries.length - +(mode === 'missing');
+  assert.equal(plain, mode === 'none' || mode === 'missing' ? 0 : entries.length - +(mode === 'partial'));
+  assert.equal(released.size, made.length - Object.keys(photos.room).length);
+  assert.equal(Object.keys(photos.room).length, visible - plain);
+  for (const k of entries) {
+    const name = k.slice(1).toLowerCase(), t = photos.room[name];
+    if (t) { assert.equal(t, naip[k].value.sourceTexture); assert.ok(!released.has(t)); }
   }
-  assert.equal(disposed, entries.length);
+  if (mode === 'missing') assert.equal(naip.tBay.value.preview, 'bay');
+  assert.equal(disposed, visible);
   assert.equal(photos.queue.length, 0);
   assert.equal(slots('photos.card.js').length, 0);
   alarm(8000);
@@ -331,7 +349,7 @@ try {
   for (const mode of ['construction', 'unsupported', 'startup', 'silent', 'stalled', 'crash', 'send', 'reply']) {
     await people(mode); await maps(mode);
   }
-  await maps('next'); await maps('partial'); await maps('none');
+  await maps('early'); await maps('late'); await maps('next'); await maps('partial'); await maps('plain'); await maps('missing'); await maps('none');
   for (const kind of ['rgba', 'xy']) for (const block of [false, true]) await openingSheet(kind, block);
   for (const block of [false, true]) await detailGroups(block);
   for (const stop of [-1, 0, 2]) await bands(stop);
