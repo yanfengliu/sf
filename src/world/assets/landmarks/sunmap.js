@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MAPS, sunU, structure } from './material.js';
 import { aim, sees } from '../../../engine/batch.js';
+import { depthSheet } from '../../../engine/common.js';
 
 // Self-shadowing for structures beyond the engine's cascades, which stop at 520 m. Each landmark has a map of its own, drawn once from the sun and again only when the sun has moved.
 // The maps share one atlas. Its fields go to the landmarks that are largest in the picture; a map that comes or goes fades, so nobody sees it happen.
@@ -30,7 +31,7 @@ export class SunMap {
     for (const t of L) if (t.want < 3) { t.off = false; if (t.field?.size === t.want) continue; const f = FIELDS.find(q => q.size === t.want && !q.tile); if (!f) continue; if (t.field) t.field.tile = null; t.field = f; f.tile = t; t.drawn = false; this.queue.add(t); moved = true; } return moved;
   }
   update(cam, H, dt = 1 / 60) {
-    const L = this.e.sky.sun, now = this.e.first; if (!this.made) { this.made = true; this.e.r.initRenderTarget(this.rt); } // a page opened at night never draws into it, and a picture nobody has made cannot be read
+    const L = this.e.sky.sun, now = this.e.first; depthSheet(this.e.r, this.rt); // a page opened at night never draws into it, and a picture nobody has made cannot be read
     if (L.y < 0.01) { if (this.lit !== false) { this.lit = false; for (let i = 0; i < MAPS; i++) this.T[i * 16 + 15] = 0; this.table.needsUpdate = true; } this.last.set(0, 0, 0); return; }
     this.lit = true; if (this.last.distanceToSquared(L) > 1.6e-5) { this.last.copy(L); for (const t of this.tiles) if (t?.field) this.queue.add(t); }
     if (now) for (let n = 0; n < 6; n++) { for (const t of this.tiles) if (t?.off && t.field) this.free(t); if (!this.plan(cam, H)) break; } else if (this.count++ % 8 === 0) this.plan(cam, H);
