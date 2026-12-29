@@ -51,4 +51,5 @@ export const chapters = [
   ['shadows', 'b90ef3e', 'run', 'Keeping up', 'At Alice Marble, watch for the shadows that used to linger behind the two runners.'],
   ['split', 'ae07bb5', 'shoulder', 'When the doors part', 'Look over the shoulder of a visitor into a tiled room as the dark joint moves with the two doors.'],
   ['shoulder', '0cf459b', 'tiles', 'Past the shoulder', 'The player faces the same way in three narrow halls. The display camera moves aside so the way ahead stays in view.'],
+  ['lombard-steps', 'bfa3211', 'steps', 'Up to the courtyard', 'Follow the rail along Lombard to the new steps and the courtyard beyond the brick wall.'],
 ];
