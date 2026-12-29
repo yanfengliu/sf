@@ -1,6 +1,7 @@
 // node tools/bouncetest.mjs — check the temporary roof targets and the precision of the tree pass.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { Water } from '../src/world/water.js';
 import { Bounce } from '../src/engine/bounce.js';
 
 const opaque = new THREE.Scene(), tree = new THREE.Mesh(), house = new THREE.Mesh();
@@ -42,3 +43,29 @@ for (const y of [-1e4, -50, 0, 0.94999, sea, 0.95001, ...Array.from({ length: 81
   }
 }
 console.log('Roof and tree passes checked', b.size, pairs, 'height pairs');
+
+// An 8 m strip of harbour. Read the northern rows, keeping the dry pier,
+// shoal and deep water distinct even though the latter two have the same roof.
+const harbour = { ready: true, box: [0, 0, 8, 510], size: [8, 510], top: b.top };
+const water = Object.create(Water.prototype); water.e = engine;
+water.shelter = (box, res, ...rest) => Water.prototype.shelter.call(water, res === 10 ? [-9000, -3590, -8940, -3530] : box, res, ...rest);
+let fill = false;
+r.readRenderTargetPixels = (top, x, y, w, h, a) => {
+  assert.equal(top, harbour.top);
+  assert.deepEqual([x, y, w, h], [0, 30, 8, 480]);
+  assert(a instanceof Uint16Array);
+  if (!fill) return;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const raw = (j > 400 ? [-9, 0.25, 1.75, -1e4] : [2.75, -1, 0.5, -1e4])[i >> 1];
+    a.set([max(0.95, raw), 12, raw, 1].map(THREE.DataUtils.toHalfFloat), 4 * (j * w + i));
+  }
+};
+const ground = x => x < -8965 ? 8 : -1;
+assert.deepEqual(water.survey(ground, harbour), water.survey(ground, null));
+fill = true;
+const [, fine] = water.survey(ground, harbour), a = fine.data.a.array, south = 4 * fine.W * (fine.H - 1);
+assert.deepEqual([fine.W, fine.H], [4, 235]);
+assert.deepEqual([a[2], a[6], a[10], a[14]], [255, 89, 0, 255]);
+assert.deepEqual([a[south + 2], a[south + 6], a[south + 10]], [0, 248, 57]);
+assert(a[8] === 0 && a[south] === 0 && a[4] && a[south + 8]);
+console.log('Harbour depths, shelter and missing picture checked');

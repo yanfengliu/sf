@@ -6,15 +6,32 @@
 // Run it after changing any lettering, sign, pier or ship, or anything that is seen in the opening view; publishing always does.   node tools/prepare.mjs [address of the page]
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { chromium } from 'playwright'; import sharp from 'sharp'; import { pack } from './bake/pack.mjs'; import { AREA } from '../src/world/clear.js';
 const url = process.argv[2] || (process.env.SF_PAGE ?? 'http://localhost:5211') + '/', OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public/world');
-const b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.setDefaultTimeout(180000); p.on('pageerror', e => console.log('page:', e.message.slice(0, 400)));
-const open = async q => { await p.goto(url + q); await p.waitForFunction(() => window.sf?.ready || window.sf?.failed, null, { timeout: 170000 }); const bad = await p.evaluate(() => sf.failed ?? sf.dress.problems.join('; ')); if (bad) { console.error(bad); await b.close(); process.exit(1); } };
 const save = (n, items, hints) => { const u = pack(items, hints); fs.writeFileSync(path.join(OUT, n), u); return `${n} ${(u.length / 1e6).toFixed(2)} MB`; };
-// First the free space on the sidewalks, since it decides where the people of the opening view are.
-{ await open('?still=1&clear=1&prepare=1&skip=traffic,people'); const s = await p.evaluate(async () => { const { a, W, H } = await sf.scan(), bits = new Uint8Array(Math.ceil(a.length / 8)); a.forEach((v, i) => { if (v) bits[i >> 3] |= 1 << (i & 7); }); let t = ''; for (let i = 0; i < bits.length; i += 32768) t += String.fromCharCode(...bits.subarray(i, i + 32768)); return { W, H, bits: btoa(t) }; }); console.log('room for people:', save('clear.bin', [{ name: 'clear', ...AREA, W: s.W, H: s.H, data: { bits: { array: new Uint8Array(Buffer.from(s.bits, 'base64')), row: s.W / 8 } } }])); }
-await open('?still=1&prepare=1');
-const { list, pen, png, own, lee } = await p.evaluate(async () => { const text = a => { let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(s); }, png = async c => text(new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/png'))).arrayBuffer())), { list, pen, picture } = sf.made.sheet(), own = []; for (const [n, c] of sf.made.pictures()) own.push([n, await png(c)]); return { list, pen, png: await png(picture), own, lee: sf.made.lee.map(m => ({ W: m.W, H: m.H, box: m.box, res: m.res, a: text(m.data.a.array) })) }; });
-await p.setViewportSize({ width: 3456, height: 1440 }); await p.evaluate(async () => { sf.resize(); await sf.still({ view: 'hyde', clock: 100.1, frames: 90 }); }); const opening = await p.screenshot({ type: 'png' }); await b.close();
-if (lee.length !== 2) throw new Error('the map of the harbour is missing');
+// Check both surveys before using their results. A failed read of the heights can leave a full-sized map where even the piers are open water.
+function checkLee() {
+  const maps = sf.made?.lee; if (maps?.length !== 2) throw new Error('the map of the harbour is missing');
+  for (const [i, { W, H, data }] of maps.entries()) {
+    const a = data?.a?.array, name = i ? 'harbour' : 'shore';
+    if (!Number.isInteger(W) || !Number.isInteger(H) || W < 1 || H < 1 || a?.length !== W * H * 4) throw new Error('incomplete map of the ' + name);
+    let dry = false, wet = false, relief = false;
+    for (let k = 0; k < a.length; k += 4) { if (a[k]) wet = true; else dry = true; if (a[k + 2] !== a[2]) relief = true; }
+    if (!dry || !wet) throw new Error('the ' + name + ' survey has no ' + (wet ? 'land' : 'water'));
+    if (i && !relief) throw new Error('the harbour survey has constant water depth');
+  }
+}
+async function capture() {
+  const b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--sf-prepare=' + process.pid] }); let c;
+  try {
+    c = await b.newContext({ viewport: { width: 960, height: 540 } }); const p = await c.newPage(); p.setDefaultTimeout(180000); p.on('pageerror', e => console.log('page:', e.message.slice(0, 400)));
+    const open = async q => { await p.goto(url + q); await p.waitForFunction(() => window.sf?.ready || window.sf?.failed, null, { timeout: 170000 }); const bad = await p.evaluate(() => sf.failed ?? sf.dress.problems.join('; ')); if (bad) throw new Error(bad); await p.evaluate(checkLee); };
+    // First the free space on the sidewalks, since it decides where the people of the opening view are.
+    { await open('?still=1&clear=1&prepare=1&skip=traffic,people'); const s = await p.evaluate(async () => { const { a, W, H } = await sf.scan(), bits = new Uint8Array(Math.ceil(a.length / 8)); a.forEach((v, i) => { if (v) bits[i >> 3] |= 1 << (i & 7); }); let t = ''; for (let i = 0; i < bits.length; i += 32768) t += String.fromCharCode(...bits.subarray(i, i + 32768)); return { W, H, bits: btoa(t) }; }); console.log('room for people:', save('clear.bin', [{ name: 'clear', ...AREA, W: s.W, H: s.H, data: { bits: { array: new Uint8Array(Buffer.from(s.bits, 'base64')), row: s.W / 8 } } }])); }
+    await open('?still=1&prepare=1');
+    const { list, pen, png, own, lee } = await p.evaluate(async () => { const text = a => { let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(s); }, png = async c => text(new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/png'))).arrayBuffer())), { list, pen, picture } = sf.made.sheet(), own = []; for (const [n, c] of sf.made.pictures()) own.push([n, await png(c)]); return { list, pen, png: await png(picture), own, lee: sf.made.lee.map(m => ({ W: m.W, H: m.H, box: m.box, res: m.res, a: text(m.data.a.array) })) }; });
+    await p.setViewportSize({ width: 3456, height: 1440 }); await p.evaluate(async () => { sf.resize(); await sf.still({ view: 'hyde', clock: 100.1, frames: 90 }); }); return { list, pen, png, own, lee, opening: await p.screenshot({ type: 'png' }) };
+  } finally { try { await c?.close(); } finally { await b.close(); } }
+}
+const { list, pen, png, own, lee, opening } = await capture();
 const { data, info: { width: W, height: H } } = await sharp(Buffer.from(png, 'base64')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
 // Clear parts take the colour of what is next to them, so letters keep clean edges when the picture is packed or shrunk: averages over ever larger squares, filled in from the coarsest down.
 const L = [{ w: W, h: H, c: Float32Array.from({ length: W * H * 4 }, (_, i) => i & 3 ? 0 : 0) }]; { const c = L[0].c; for (let i = 0; i < W * H; i++) { const a = data[i * 4 + 3] / 255; for (let k = 0; k < 3; k++) c[i * 4 + k] = data[i * 4 + k] * a; c[i * 4 + 3] = a; } }
