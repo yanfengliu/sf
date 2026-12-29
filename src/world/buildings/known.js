@@ -29,6 +29,12 @@ export const KNOWN = [
   // A windowed notch starts just behind the original leaf. Slide the
   // tunnel along its own face into a clear section above the street.
   { at: [-4468.75, 7085.75], set: { approach: { slide: 1.81, flight: 0.7, landing: 0 } } },
+  // Clear the returning wall beside the porch. Its outer treads meet
+  // the slope, leaving a level landing across the full door width.
+  { at: [-4027.5, 6640.5], set: { approach: { slide: 1.51, rightHinge: true, hall: 1.25, entryDepth: 1.25, flight: 0.25, landing: 0, tread: 0.28 } } },
+  // Keep the split stair behind the entrance clear of the garage
+  // around the corner. The two garage mouths remain on their axes.
+  { at: [-2794.75, 10119.75], set: { approach: { slide: 6.55 } } },
   // A diagonal side wall cuts into the original recessed entry.
   // Keep both jambs and the full inward swing in the short hall.
   { at: [-6183.25, 6144.75], set: { approach: { along: 3.74 } } },

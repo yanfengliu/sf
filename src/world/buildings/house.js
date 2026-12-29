@@ -197,6 +197,26 @@ function make(r, lod, room) {
       const top0 = split ? Math.max(belt, lowTop + 0.05) : null; const inBay = s => w.x.find(x => x.k === 'bay' && s > x.s0 - w.s0 - 0.12 && s < x.s1 - w.s0 + 0.12);
       // windows of the lowest storey
       if (split && !f.sells) { const free = []; let c = 0.4; for (const h of [...holes, ...ups].sort((a, b) => a.s0 - b.s0)) { if (h.s0 - c > 1.2) free.push([c, h.s0 - 0.3]); c = h.s1 + 0.3; } if (L - 0.4 - c > 0.9) free.push([c, L - 0.4]); for (const [a, b] of free) { const m = (a + b) / 2, y = lo(m); if (belt - y < 2.3 || (R() < 0.3 && b - a < 2.4)) continue; const cnt = clamp(Math.floor((b - a + 0.8) / (st.winW + 0.9)), 1, 9), wp = (b - a) / cnt; for (let i = 0; i < cnt; i++) { const mm = a + wp * (i + 0.5), ww = Math.min(st.winW, b - a - 0.1) / 2, y0 = Math.max(lo(mm) + 1.0, belt - 1.95), y1 = Math.min(belt - 0.42, y0 + 1.4); if (y1 - y0 > 0.6) holes.push(win(mm - ww, mm + ww, y0, y1)); } } }
+      // Keep a long split-level stair out of a perpendicular garage.
+      // Slide the low lights back into the vacated space after choosing
+      // them, so neither the second garage nor other bays are redrawn.
+      if (split && !access?.flight && access?.slide > 0 && thru.length === 1 && w.x.length === 1) {
+        const h = thru[0], s0 = h.s0 + access.slide, s1 = h.s1 + access.slide;
+        const row = holes.filter(o => !o.t && o.s0 > h.s1 && o.s0 < s1 + 0.25);
+        const pitch = (s0 - 0.7) / Math.max(row.length, 1), drop = lo((s0 + s1) / 2) - lo((h.s0 + h.s1) / 2);
+        if (!h.up && !h.steps && !h.stair && h.s0 < 0.6 && s1 < L - 0.25 && h.y1 + drop > belt + 0.05 && h.y1 + drop < tMin - 0.25 &&
+            row.length && row.every((o, i) => o.s1 - o.s0 + 0.4 < pitch && lo(0.4 + pitch * (i + 0.5)) + 1.6 < o.y1) &&
+            !holes.some(o => o !== h && !row.includes(o) && o.s0 < s1 + 0.25)) {
+          for (const [i, o] of row.entries()) {
+            const c = 0.4 + pitch * (i + 0.5), e = (o.s1 - o.s0) / 2;
+            o.s0 = c - e; o.s1 = c + e;
+            o.y0 = Math.max(lo(c) + 1, belt - 1.95);
+          }
+          h.s0 = s0; h.s1 = s1;
+          h.floor += drop; h.gnd += drop; h.y0 += drop; h.y1 += drop;
+          h.keepStoop = true;
+        }
+      }
       const env = { lo, over: s => dressed && (st.gallery?.on === 'all' || !!st.brow) || st.escape && nf >= 3 && w.x.length === 1 && Math.abs(s - L / 2) < 1.75 || w.x.some(x => x.k === 'bay' && s > x.s0 - w.s0 - 0.3 && s < x.s1 - w.s0 + 0.3), free: Math.min(tMin - 0.15, belt + 3.3) };
       const place = hs => { for (const h of hs) { if (h.t === 'shop') shopFront(F, h.u, st, lod, env); else if (h.t === 'garage') garageDoor(F, h, st, lod); else if (h.t === 'loggia') loggia(F, h.a, h.b, h.y0, h.y1); else if (h.t === 'entry') {
           if (moved && h === moved.old) {
@@ -209,6 +229,7 @@ function make(r, lod, room) {
           // Mixed-use walls have their own shop and lobby reveals.
           if (!trades) { doorFace = F; doorway = h; }
           if (access?.entryDepth) h.r = access.entryDepth;
+          if (access?.rightHinge) h.rightHinge = true;
           // At a tight turn the moving leaf needs the space on the
           // porch. Keep it behind any gate across the steps.
           if (access?.outward && h.r >= 1.12) h.outward = true;
@@ -283,7 +304,13 @@ function make(r, lod, room) {
               // A high lip would put its moving panel through the lintel.
               if (access.entryDepth && !door.stair && !door.steps && door.floor > G) {
                 const grade = lo((s0 + s1) / 2);
-                if (G > grade && G - grade < 0.18) {
+                if (access.flight && access.landing === 0 && Math.abs(G - grade - access.flight) < 0.1) {
+                  // The new treads run from the outside edge of the recess.
+                  // Set both faces of the threshold on the room floor.
+                  door.y1 += G - door.floor;
+                  door.floor = door.gnd = G;
+                  door.y0 = Math.min(door.y0, grade - 0.35);
+                } else if (G > grade && G - grade < 0.18) {
                   door.floor = G;
                   door.gnd = grade;
                 }

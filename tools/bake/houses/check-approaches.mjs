@@ -77,7 +77,8 @@ for await (const { table, south } of houseSections()) {
     assert.deepEqual(leaves.map(d => d.no), doorsOf(base, old).map(d => d.no));
     // The opening in a windowed bay moves between existing panes.
     // Check every width, position and sill separately on this frontage.
-    const bay = !!(spec?.slide && spec.entryDepth);
+    const turn = !!spec?.rightHinge, crossing = spec?.slide > 6 && old.filter(w => w.kind === 'garage').length === 2;
+    const bay = !!(spec?.slide && spec.entryDepth && !turn);
     for (const [j, w] of old.entries()) {
       assert.equal(w.kind, list[j].kind);
       if ((spec?.entryDepth || spec?.slide || spec?.along) && (j === entries[0].no || w.over)) {
@@ -85,7 +86,8 @@ for await (const { table, south } of houseSections()) {
         // On a diagonal frontage it must also move along the wall.
         assert.deepEqual(list[j].n, w.n);
         for (const key of ['y0', 'y1']) {
-          if (bay) assert(Math.abs(list[j][key] - w[key] + 0.0434) < 0.0002, 'Door and transom drop together to the hall floor');
+          const drop = turn ? 0.0295 : crossing ? 0.2485 : bay ? 0.0434 : 0;
+          if (drop) assert(Math.abs(list[j][key] - w[key] + drop) < 0.0002, 'Keep the transom and leaf together above the landing');
           else assert.equal(list[j][key], w[key]);
         }
         if (spec.along || spec.slide) assert(Math.abs(list[j].w - w.w) < 1e-9); else assert.equal(list[j].w, w.w);
@@ -96,6 +98,17 @@ for await (const { table, south } of houseSections()) {
           const delta = spec.slide ?? (spec.along ? (spec.outward ? 0.385 : -0.857) : 0);
           const along = delta * (w.b[k] - w.a[k]) / w.w;
           assert(Math.abs(list[j][end][k] - w[end][k] - shift * w.n[k] - along) < 0.001);
+        }
+      } else if (crossing && (j >= 3 && j <= 6 || j >= 11 && j <= 14)) {
+        const p = list[j], offset = j <= 6 ? 1.60 + (j - 3) * 0.1 : 1.7032;
+        assert.equal(p.kind, 'window');
+        assert.deepEqual(p.n, w.n);
+        assert.equal(p.y1, w.y1);
+        if (j <= 6) assert(p.y0 >= w.y0 && p.y0 - w.y0 < 0.08);
+        else assert.equal(p.y0, w.y0);
+        assert(Math.abs(p.w - w.w) < 1e-6);
+        for (const end of ['a', 'b']) for (const k of [0, 1]) {
+          assert(Math.abs(p[end][k] - w[end][k] + offset * (w.b[k] - w.a[k]) / w.w) < 0.001);
         }
       } else if (bay && j < 5) {
         const p = list[j], offset = [1.8729, 1.3049, 0.7368, 0.1688, -0.18][j];
@@ -144,7 +157,16 @@ for await (const { table, south } of houseSections()) {
         for (let i = 0; i < 8; i++) assert(panes.some(p => p.win?.i === i && Math.abs(p.s1 - p.s0 - 800) < 1), 'Cropped pane');
         const sleep = a => a.F.uses.filter(p => p.kind === 'sleep').map(p => [p.room, p.places]);
         assert.deepEqual(sleep(L), sleep(previous));
+      } else if (turn) {
+        const d = entries[0], g = match(d), before = unseen(previous, old).bare;
+        assert(d.hinge && !d.out && !d.gate && Math.abs(g.w - d.w) < 0.001, 'Hang the leaf away from the stair');
+        assert(unseen(L, list).bare.every(i => before.includes(i)), 'The return must not consume another light');
       } else assert.equal(unseen(L, list).bare.length, 0, 'Missing a window behind the moved tunnel');
+      if (crossing) {
+        const stair = L.P.stoop;
+        assert(stair && stair.n === 10 && stair.land === 950 && stair.go === 250);
+        assert(Math.abs(match(entries[0]).w - entries[0].w) < 0.001);
+      }
       if (!bay && !spec.flight && prior.levels.length === 1) {
         const units = P => P.homes.map(h => [h.id, h.beds, h.baths]);
         const beds = a => a.F.uses.filter(p => p.kind === 'sleep').map(p => p.places);
@@ -198,7 +220,7 @@ for await (const { table, south } of houseSections()) {
   }
 }
 assert.equal(walks.size, 0);
-assert.equal(hits.size, roofsOnly ? 6 : entriesOnly || setbackOnly ? 1 : cornerOnly ? 2 : notchOnly ? 4 : 34);
+assert.equal(hits.size, roofsOnly ? 6 : entriesOnly || setbackOnly ? 1 : cornerOnly ? 2 : notchOnly ? 6 : 36);
 
 // Replay the generated routes for every home and workplace in
 // the buildings where fixing a threshold changed the room layout.
