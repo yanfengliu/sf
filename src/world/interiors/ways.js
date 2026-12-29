@@ -80,7 +80,7 @@ export function ways({ P, W, F }, names = null) { // names: gets one word for ev
         side([x, z], [x + n[0] * k * (L - 60), z + n[1] * k * (L - 60)], q, y);
       }
     }
-    doors.push({ id: d.id, a: d.a, b: d.b, kind: d.kind, at: [m(c[0]), m(c[1])], n, w: m(wide), deep: m(deep), y, ...(d.kind === 'double' || d.fit?.two || d.swing?.n > 1 ? { two: 1 } : {}), ...(d.glass?.open || d.fit?.leaf === false ? { free: 1 } : {}) }); if (out && !d.garden && !o.garage) gates.push({ id, door: d.id, room: d.a, at: [m(c[0]), m(c[1])], n, w: m(wide), y, shop: !!d.shop, reach: reachOf(r, S, c, n) }); }
+    doors.push({ id: d.id, a: d.a, b: d.b, kind: d.kind, at: [m(c[0]), m(c[1])], n, w: m(wide), deep: m(deep), y, ...(d.fit?.turnFrom ? { turnFrom: d.fit.turnFrom } : {}), ...(d.kind === 'double' || d.fit?.two || d.swing?.n > 1 ? { two: 1 } : {}), ...(d.glass?.open || d.fit?.leaf === false ? { free: 1 } : {}) }); if (out && !d.garden && !o.garage) gates.push({ id, door: d.id, room: d.a, at: [m(c[0]), m(c[1])], n, w: m(wide), y, shop: !!d.shop, reach: reachOf(r, S, c, n) }); }
   for (const p of F.pieces) { if (p.flat || p.y > 1500 || p.d < THIN || LIGHT.test(p.kind) && p.kind !== 'floorlamp' && p.kind !== 'armchair') continue; const z = P.zones[p.room], y = z.y + p.y / 1000, h = p.kind === 'floorlamp' ? 1.7 : p.h / 1000; if (y + h < z.y + 0.3) continue; what = `${p.kind} in ${z.name}${z.id}`; const s = [p.n[1], -p.n[0]], a = Math.max(20, p.w / 2 - 40), b = Math.max(20, p.d / 2 - 40), q = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => [p.at[0] + s[0] * u + p.n[0] * v, p.at[1] + s[1] * u + p.n[1] * v]); q.forEach((c, i) => side(c, q[(i + 1) % 4], y, y + h)); }
   for (const g of gates) {
     const terrace = terraceOf(r, g.y + r.y);

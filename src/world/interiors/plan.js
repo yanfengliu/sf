@@ -35,6 +35,15 @@ export function planOf(r, ops, known = null) {
   let cut = best.homes.length ? severed(best) : 0; if (cut > 0.3) for (const k of [best.ent.k + 1, best.ent.k - 1]) { const P = draw(r, ops, known, best.trim, best.way ?? 0, shut, k); if (P.ent?.k !== k || P.notes.includes(NONE) || !P.homes.length) continue; const c = severed(P); if (c < cut - 0.2 && miss(P) < miss(best) + 0.3) { best = P; cut = c; l = lost(P); } }
   // Nobody gets from the street door to a stair: it is tried in other places.
   let bar = best.homes.length ? barred(best) : null; if (bar) { const avoid = []; for (let i = 0; i < 5 && bar; i++) { avoid.push(...bar); const P = draw(r, ops, known, best.trim, best.way ?? 0, shut, best.door, avoid); if (!P.stairs.length || !P.homes.length || miss(P) > miss(best) + 0.3 || severed(P) > cut + 0.05) break; bar = barred(P); if (!bar) { best = P; l = lost(P); } } }
+  // After repartitioning, old counts can describe much larger homes.
+  // Keep the chosen entrances and home indices. Assign rooms to each
+  // new footprint using its own area without replaying the stair search.
+  const { F } = best;
+  if (F.said !== undefined && F.said !== nth(best) && F.homes?.length) {
+    for (const h of best.homes) if (h.kind === 'home' && F.homes[h.nth]) {
+      h.prog = homeProgram(h.area, F.era, null, rng(r.seed * 13 + h.id));
+    }
+  }
   best.lost = l; return best;
 }
 function draw(r, ops, known, trim, turn = 0, shut = [], door = null, avoid = []) { // door: the storey the street door is to lead to, if it is not to be the nearest one

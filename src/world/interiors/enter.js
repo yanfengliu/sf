@@ -307,8 +307,21 @@ export class Walker {
       // At low speed a door can reach a visitor before the time-based
       // look-ahead sees it. Start the swing outside the leaf and body.
       const reach = d.w / (d.two ? 2 : 1), stopAt = wait?.inside ?? d.deep / 2 + reach + BODY;
-      const wants = within || k > 0 && (k < AHEAD || Math.abs(s) < stopAt + .1 && (!street || wait)) && Math.abs(on) < d.w / 2 + 0.15 && Math.abs(v) > 0.35 * Math.hypot(vx, vz) || this.led && this.through(d, this.going); if (!wants) continue;
+      // Coming along the hall from the latch side, open the apartment
+      // door before the walker reaches the turn and enters the swing.
+      const across = d.turnFrom && this.room === d.a && s > 0.2 && s < stopAt + 0.25 && u * d.turnFrom > 0
+        ? -u / (vx * t[0] + vz * t[1]) : -1;
+      const corner = across > 0 && (across < AHEAD || Math.abs(u) < stopAt) && s + across * v > 0 && s + across * v < stopAt;
+      const wants = corner || within || k > 0 && (k < AHEAD || Math.abs(s) < stopAt + .1 && (!street || wait)) && Math.abs(on) < d.w / 2 + 0.15 && Math.abs(v) > 0.35 * Math.hypot(vx, vz) || this.led && this.through(d, this.going); if (!wants) continue;
       const open = street ? leaf?.open ?? 0 : H.open(h.i, d.id); if (!street && open < 1 && !this.held.has(h.i + ':' + d.id) && h.rooms.get(d.a)?.live && h.rooms.get(d.b)?.live && H.turn(h.i, d.id, 1)) this.held.set(h.i + ':' + d.id, { h, id: d.id, at: d.at, y: d.y }); if (open >= (wait?.ready ?? (street ? WIDE : 0.999))) continue;
+      if (corner) {
+        // At running speed keep the shoulder outside the latch jamb until
+        // the leaf parks. The normal stop alone does not catch a side step.
+        const edge = Math.min(Math.abs(u), d.w / 2 + BODY + .04);
+        const next = (x - d.at[0]) * t[0] + (z - d.at[1]) * t[1];
+        const hold = Math.max(0, edge - next * d.turnFrom) * d.turnFrom;
+        x += hold * t[0]; z += hold * t[1];
+      }
       const mine = street ? s > 0 : this.towards(h, d, s), stop = !mine ? wait?.outside ?? 0.34 : street && !wait ? Math.min(1, reach + 0.08) : stopAt;
       const side = Math.sign(s) || 1, now = Math.abs(s), then = Math.max(((x - d.at[0]) * d.n[0] + (z - d.at[1]) * d.n[1] + plane) * side, Math.min(now, stop)), was = (x - d.at[0]) * d.n[0] + (z - d.at[1]) * d.n[1] + plane, more = then * side - was; x += d.n[0] * more; z += d.n[1] * more; // a leaf that opens towards them needs its room
     } return [x, z];

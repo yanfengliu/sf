@@ -176,7 +176,21 @@ export function fitDoors({ P, W, F }) {
         const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
         // A straight entrance hall can serve other rooms on the way
         // to a distant bathroom. Their doors need to leave the aisle clear.
-        if (len > (P.zones[c.z].name === 'hall' ? 6000 : 3350)) continue;
+        if (len > (P.zones[c.z].name === 'hall' ? 6000 : 3350)) {
+          // Long halls bend. Keep the landing in the bathroom, and park the
+          // entrance leaf on the jamb away from the approaching person.
+          if (entry.kind === 'front' && entry.a === c.z && P.zones[c.z].name === 'hall') {
+            for (const side of sides.get(d)) side.narrow = true;
+            c.stand ??= rect(point(c), c.s.n, 245, 245, d);
+            const u = dx * f.s.t[0] + dy * f.s.t[1], half = (f.b - f.a) / 2;
+            if (Math.abs(u) <= half) continue;
+            const shift = Math.sign(u) * half / 2;
+            f.turnFrom = Math.sign(u);
+            const at = along(f.s, (f.a + f.b) / 2 - shift, 345);
+            (f.turnIn ??= []).push(rect(at, f.s.n, 245 + Math.abs(shift), 245, entry));
+          }
+          continue;
+        }
         const turn = rect([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], len ? [dx / len, dy / len] : [1, 0], 250, len / 2 + 250, d);
         if (!c.r.walk) c.r.walk = [];
         // A bend past another doorway needs the clear lane all the way
@@ -219,6 +233,8 @@ export function fitDoors({ P, W, F }) {
         for (const f of c.r.items) if (!clear(pad, f)) return false;
       }
       for (const a of leaves) {
+        if (c.stand && !clear(c.stand, a)) return false;
+        if (leaves.length === 1 && c.turnIn?.some(q => !clear(q, a.open))) return false;
         if (!c.turns && c.r.walk) for (const q of c.r.walk) if (q.owner !== d && !clear(q, a)) return false;
         if (c.turns) for (const q of c.turns) {
           if (!clear(q.hold, a)) return false;
@@ -278,6 +294,7 @@ export function fitDoors({ P, W, F }) {
     }
     const { into, hinge, two, flush } = best;
     d.fit = { ...orig, into, hinge, two, flush };
+    if (best.c.turnFrom && !two) d.fit.turnFrom = best.c.turnFrom;
     if (best.c.b - best.c.a < 516) d.fit.slim = true;
     if (best.fold) Object.assign(d.fit, { fold: true, angle: 0, open: 0 });
     best.c.r.used.push(...best.leaves);

@@ -177,10 +177,12 @@ const all = records(), known = facts();
 // A tight corner, two folding leaves, an indirect turn, a partly open
 // neighbouring door, an opposite entrance and a long sideways approach.
 const cases = process.env.CITY ? [[253, 682, 0]] : [
+  // Two apartments on one landing. Each has two bathrooms off a long hall.
+  [781, 91, 4], [781, 91, 6], [781, 92, 14], [781, 92, 15],
   [89, 9, 6], [749, 80, 45], [1133, 75, 45], [1358, 34, 3], [638, 693, 428], [692, 176, 103],
   // Around wall returns. Keep a privacy door in the first two. All
   // six must clear the turn with the door open or still in motion.
-  [1345, 52, 43], [1194, 53, 6], [1358, 35, 5], [670, 216, 14], [1896, 24, 1], [692, 168, 10]
+  [1345, 52, 43], [1194, 53, 6], [1358, 35, 5], [670, 214, 13], [1896, 24, 1], [692, 168, 10]
 ];
 for (const [i, f, b] of cases) {
   test(i, layout(all[i], openings(all[i]), known[i]), f, b);
