@@ -68,4 +68,34 @@ for (const Type of [Uint16Array, Uint32Array]) {
     }
   }
 }
+// A second camera can see a different set at the same phase. Emulate
+// versioned texture uploads and check the actual words a shader would read.
+{
+  const n = 1031, last = n - 1;
+  const engine = { opaque: new THREE.Scene(), casters: new THREE.Scene() }, mat = { main: material(), shadow: material() };
+  const geo = new THREE.BufferGeometry().setIndex(new THREE.BufferAttribute(new Uint16Array(n * 3), 1));
+  const start = Uint32Array.from({ length: n }, (_, i) => i * 3), count = new Uint32Array(n).fill(3);
+  const ball = Float32Array.from(Array.from(start, (_, i) => [i === last ? 64 : 0, 0, -10, 0.5]).flat());
+  const tiles = new Tiles(engine, mat, { geo, start, count }, ball, { blend: true, show: new Uint8Array(n) });
+  const soft = tiles.soft, texture = soft.table;
+  soft.open();
+  for (let i = 0; i < n; i++) tiles.turn(i, true);
+  soft.advance(0.1);
+  let uploads = 0, version, words;
+  const draw = (cam, x, num, value) => {
+    cam.position.x = x; cam.updateMatrixWorld(true); aim(cam);
+    const mesh = soft.meshes[cam === eye ? 0 : 1]; soft.cull(mesh, 2);
+    assert.equal(mesh._multiDrawCount, num);
+    if (!num) return;
+    if (version !== texture.version) { uploads++; version = texture.version; words = texture.image.data.slice(); }
+    for (let k = 0; k < num; k++) assert.equal(words[(k >> 10) * texture.image.width + (k & 1023)], Math.fround(value));
+  };
+  draw(eye, 0, last, -0.75); draw(light, 64, 1, -0.75); assert.equal(uploads, 1);
+  tiles.turn(last, false); soft.advance(0.1);
+  draw(light, 64, 0); draw(eye, 0, last, -0.5);
+  tiles.turn(last, true); soft.advance(0.05);
+  draw(light, 64, 1, -0.875); draw(eye, 0, last, -0.375);
+  draw(eye, 0, last, -0.375); assert.equal(uploads, 4);
+  soft.advance(1); assert.equal(soft.turning.size, 0); draw(eye, 0, 0);
+}
 console.log('Grouped draws match for main and shadow cameras, empty views, dissolves and uploads');
