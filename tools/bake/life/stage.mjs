@@ -3,7 +3,7 @@
 // data/work/life/stage/<sheet>.bin   edges (numbers of the walking net), their lines, doors, which door belongs to which house or place, areas and their cells, benches; read by page.mjs with joined()
 // public/world/life/<sheet>/net.bin  the same as the page needs it, with every door that lies on a footway of the sheet, also those of houses beyond its border
 import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { ROOT, LIFE as FACTS } from '../../life/open.mjs'; import * as Fort from './fort.mjs'; import { pack, unpack } from '../pack.mjs'; import { boxOf } from '../../../src/world/sheets.js'; import { AT } from '../../../src/life/world.js'; import { openAir } from '../../../src/life/where.js';
-import { week } from '../../../src/life/hours.js'; import { roll } from '../../../src/life/rand.js'; import { G, ground, lay } from './footways.mjs'; import { decks } from './decks.mjs'; import { built, flightAt } from './stairs.mjs'; import { water } from './water.mjs'; import { DECKS, raised } from './platforms.mjs'; import { doors, STOP } from './doors.mjs'; import { spots } from './spots.mjs'; import { benches, front, lawns } from './seats.mjs'; import { WAY } from '../../../src/life/way.js'; import { curbsFor, kept } from './curbs.mjs'; import { offTracks, tracks } from './offtrack.mjs'; import { seating, settled } from './cafes.mjs';
+import { week } from '../../../src/life/hours.js'; import { roll } from '../../../src/life/rand.js'; import { G, ground, lay } from './footways.mjs'; import { decks } from './decks.mjs'; import { built, flightAt } from './stairs.mjs'; import { water } from './water.mjs'; import { DECKS, raised } from './platforms.mjs'; import { doors, STOP, frontColumns } from './doors.mjs'; import { spots } from './spots.mjs'; import { benches, front, lawns } from './seats.mjs'; import { WAY } from '../../../src/life/way.js'; import { curbsFor, kept } from './curbs.mjs'; import { offTracks, tracks } from './offtrack.mjs'; import { seating, settled } from './cafes.mjs';
 const NOWHERE = 0xFFFFFFFF, WORK = path.join(FACTS, 'stage'), OUT = path.join(ROOT, 'public/world/life'), hyp = Math.hypot, NONE = -32768, VIEW = { none: 0, in: 1, out: 2, road: 3, point: 4 };
 // Halls with entrances that are no shop's door: the bays drawn open in regions/north-beach/ferry.js. Their points outside, and the way the doors look.
 const ENTRANCES = { sanfranciscoferrybuilding: { at: [[2242.6, 604.6], [2268.5, 639.4], [2284.6, 661.1], [2326.2, 717.1]], out: [-0.803, 0.596] } };
@@ -35,6 +35,7 @@ export async function stage(sheet, W, say = () => {}) {
         list.push(no);
         if (d.clear && (o[1] - u) * d.out[0] + (o[2] - v) * d.out[1] > d.clear / 50) {
           (out.clear ??= new Map()).set(no, d.clear);
+          if (d.steps) (out.steps ??= new Map()).set(no, d.steps);
         }
       }
     }
@@ -65,6 +66,7 @@ export async function stage(sheet, W, say = () => {}) {
   const line = { first: [0], xz: [], half: [] }; for (const e of edges) { for (const [x, z, h] of f.edge(e).p) { line.xz.push(x, z); line.half.push(Math.round(Math.min(2.5, h) * 100)); } line.first.push(line.half.length); }
   const n = cells.length / 3, C = new Float32Array(n * 2), side = new Uint8Array(n); for (let i = 0; i < n; i++) { C[i * 2] = cells[i * 3]; C[i * 2 + 1] = cells[i * 3 + 1]; side[i] = Math.round(Math.min(2.5, cells[i * 3 + 2]) * 100); }
   const guides = out.clear ? { dclear: Uint8Array.from(out.x, (_, i) => out.clear.get(i) ?? 0) } : {};
+  if (out.steps) Object.assign(guides, frontColumns(out.steps));
   return { name: 'stage', sheet, data: { ...guides, edge: Uint32Array.from(edges), first: Uint32Array.from(line.first), xz: { array: Float32Array.from(line.xz), size: 2 }, half: Uint8Array.from(line.half), dxz: { array: Float32Array.from(out.x.flatMap((x, i) => [x, out.z[i]])), size: 2 }, dy: Int16Array.from(out.y), ddir: Uint8Array.from(out.dir), de: Uint32Array.from(out.e), dt: Float32Array.from(out.t), okey: Uint32Array.from(of.key), ofirst: Int32Array.from(of.first), on: Uint8Array.from(of.n), many: Uint32Array.from(many), akey: Uint32Array.from(area.key), afirst: Uint32Array.from(area.first), aview: Uint8Array.from(area.view), an: Uint32Array.from(area.usual), ae: Uint32Array.from(area.e), as: Float32Array.from(area.s), aat: { array: Float32Array.from(area.vx.flatMap((x, i) => [x, area.vz[i]])), size: 2 }, cxz: { array: C, size: 2 }, cside: side, sxz: { array: Float32Array.from(seat.xz), size: 2 }, sdir: Uint8Array.from(seat.dir), sup: Uint8Array.from(seat.up), sfirst: Uint16Array.from(seat.first), abench: Uint32Array.from(seat.at), bench: Uint16Array.from(seat.list), lawn, tarea: Uint32Array.of(cafe.at), tkey: Uint32Array.from(cafe.key), tfirst: Uint16Array.from(cafe.first), tsxz: { array: Float32Array.from(cafe.xz), size: 2 }, tsdir: Uint8Array.from(cafe.dir), tsup: Uint8Array.from(cafe.up), tstand: { array: Float32Array.from(cafe.stand), size: 2 }, tgate: { array: Float32Array.from(cafe.gate), size: 2 }, ty: Int16Array.from(cafe.y) } };
 }
 
@@ -108,6 +110,14 @@ export async function nets(W, J, dir = OUT) {
     {
       const fd = [], fxz = [], fy = [], approach = [], md = [], steps = [];
       L.forEach(([q, k], i) => {
+        const j = q.fd?.indexOf(k) ?? -1;
+        if (j >= 0) {
+          fd.push(i);
+          approach.push(0);
+          fxz.push(...q.fxz.subarray(j * 8, j * 8 + 8));
+          fy.push(...q.fy.subarray(j * 4, j * 4 + 4));
+          return;
+        }
         const F = flightAt(q.dxz[k * 2], q.dxz[k * 2 + 1]); if (!F) return;
         fd.push(i); approach.push(Math.round(100 * (F.approach ?? 0)));
         for (const [x, z, y] of F.line) { fxz.push(x, z); fy.push(y === y ? Math.round(y * 50) : NONE); }

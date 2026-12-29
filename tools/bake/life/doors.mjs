@@ -2,6 +2,8 @@
 //   const d = await doors('J3')            → [{ house: { x, z, rec: number of the record or -1 }, kind: 'home' | 'shop' | 'lobby' | 'garage', name (of the shop), x, z (middle of the leaf), out: [dx, dz] (away from the house), y (height of the sill), foot (of the house), clear (straight approach in 2 cm units) }]
 //   const near = finder(d)                 near(x, z, { kind, name, rec, reach }) → the door that suits best, or null
 import fs from 'node:fs'; import path from 'node:path'; import { ROOT } from '../../data/lib.mjs'; import { unpack } from '../pack.mjs'; import { boxOf } from '../../../src/world/sheets.js'; import { openings } from '../../../src/world/buildings/openings.js'; import { openShops } from '../../../src/world/buildings/shops.js';
+import { RISER, TREAD } from '../../../src/world/buildings/fronts.js';
+import { doorReach } from '../houses/reach.mjs';
 const WORLD = path.join(ROOT, 'public/world'), read = async f => unpack(fs.readFileSync(path.join(WORLD, f)));
 export const STOP = 0.35;
 // An outward leaf behind an outward grille forms a narrow passage. Even
@@ -18,11 +20,48 @@ export function clearance(d) {
   return units > 0 && units <= 255 ? units : 0;
 }
 
+// A surveyed entrance can move along a frontage while keeping its
+// original footway. Four points describe the short flight, street first,
+// with the slope centred between the two drawn edges of each tread.
+export function frontSteps(r, o, door) {
+  const a = r.o2?.approach;
+  if (!a?.slide || a.landing !== 0 || !(a.flight > 0 && a.flight < 1) || a.turn || a.side
+      || o.door !== 'home' || !o.swing || o.out || o.gate) return;
+  const depth = doorReach(r, o), tread = a.tread ?? TREAD;
+  if (!(depth > STOP && depth < 6 && tread > 0)) return;
+  const count = Math.ceil(a.flight / RISER - 0.01), top = depth + tread / 2 + 0.015 / 2;
+  const clear = Math.round((top + count * tread - STOP) * 50);
+  if (count < 1 || clear > 255) return;
+  door.clear = clear;
+  door.slide = a.slide;
+  door.steps = Array.from({ length: 4 }, (_, i) => {
+    const f = (3 - i) / 3, d = top + f * count * tread;
+    return [door.x + door.out[0] * d, door.z + door.out[1] * d, door.y - f * a.flight];
+  });
+}
+
+// The stage stores world points. The page uses the same flight columns
+// relative to the centre of the sheet that owns the footway.
+export function frontColumns(rows, mid) {
+  const fd = [], fxz = [], fy = [];
+  for (const [i, line] of rows) {
+    fd.push(i);
+    for (const [x, z, y] of line) {
+      fxz.push(Math.fround(x) - (mid?.[0] ?? 0), Math.fround(z) - (mid?.[1] ?? 0));
+      fy.push(Math.round(y * 50));
+    }
+  }
+  return { fd: { array: Uint16Array.from(fd) }, fy: { array: Int16Array.from(fy) },
+    fxz: { array: Float32Array.from(fxz), size: 2, ...(mid && { step: 0.02 }) } };
+}
+
 export async function doors(sheet) {
   const out = [];
   const add = (r, rec) => {
     const c = Math.cos(r.a), s = Math.sin(r.a), [ox, oz] = r.o; let L; try { L = openings(r); } catch { return; } const house = { x: ox, z: oz, rec };
-    for (const d of L) { if (d.kind !== 'door' && d.kind !== 'garage' || d.over) continue; const u = (d.a[0] + d.b[0]) / 2, v = (d.a[1] + d.b[1]) / 2; out.push({ house, kind: d.kind === 'garage' ? 'garage' : d.lobby ? 'lobby' : d.door === 'shop' ? 'shop' : 'home', name: d.name ?? '', x: ox + u * c + v * s, z: oz - u * s + v * c, out: [d.n[0] * c + d.n[1] * s, -d.n[0] * s + d.n[1] * c], y: r.y + (d.floor ?? d.y0), foot: r.y, clear: clearance(d) }); }
+    for (const d of L) { if (d.kind !== 'door' && d.kind !== 'garage' || d.over) continue; const u = (d.a[0] + d.b[0]) / 2, v = (d.a[1] + d.b[1]) / 2; out.push({ house, kind: d.kind === 'garage' ? 'garage' : d.lobby ? 'lobby' : d.door === 'shop' ? 'shop' : 'home', name: d.name ?? '', x: ox + u * c + v * s, z: oz - u * s + v * c, out: [d.n[0] * c + d.n[1] * s, -d.n[0] * s + d.n[1] * c], y: r.y + (d.floor ?? d.y0), foot: r.y, clear: clearance(d) });
+      frontSteps(r, d, out.at(-1));
+    }
   };
   for (const [r, rec] of await drawn(sheet)) add(r, rec); return out;
 }

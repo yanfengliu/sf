@@ -223,8 +223,10 @@ export class Stream {
     const i = s.i[k], door = i === 0 ? s.threshold.from : i === s.n - 2 ? s.threshold.to : undefined;
     if (door === undefined) return;
     const n = sheet.net;
-    (this.guests ??= []).push([sheet.x + n.dxz[door * 2], this.sill(n, door),
-      sheet.z + n.dxz[door * 2 + 1], this.when(s, k, i), until]);
+    const row = [sheet.x + n.dxz[door * 2], this.sill(n, door),
+      sheet.z + n.dxz[door * 2 + 1], this.when(s, k, i), until];
+    if (n.dclear?.[door] && n.flights?.has(door)) row.push(true);
+    (this.guests ??= []).push(row);
   }
   emit(g, T, ahead) {
     for (const p of g.who) {
@@ -485,26 +487,35 @@ export class Stream {
       const guide = s.inA && n.dclear?.[W.wa[i]];
       const c = n.at(way[0][0], way[0][1]), by = here && from?.at?.gate ? [from.at.gate] : here && from ? this.skirt(from.at?.bench, start[0] + sheet.x, start[1] + sheet.z, c[0] + sheet.x, c[1] + sheet.z) : [];
       if (down) for (const q of [down.top, down.foot]) add(q[0], q[1], q[2], 1.2);
-      else if (rose) for (let j = rose.length - 1; j >= 0; j--) add(...rose[j], 0.6);
+      else if (rose) for (let j = rose.length - 1; j >= 0; j--) add(...rose[j], guide ? 0.06 : 0.6);
       else if (guide) {
         s.threshold = { from: W.wa[i] };
         this.approach(n, W.wa[i], add);
       }
       else for (const q of by) add(q[0] - sheet.x, q[1] - sheet.z, NaN, 0.1);
-      if (down || rose || by.length || guide) legs.push([0, s.X.length - 1, rose ? 0.75 : 1.2, 0, rose ? -2 : -1, -1]);
+      // A short home flight has a level passage before the steps.
+      // Open the door for that passage and slow only on actual treads.
+      if (rose && guide && s.X.length > 2) {
+        s.threshold = { from: W.wa[i] };
+        legs.push([0, 1, 1.2, 0, -1, -1], [1, s.X.length - 1, 0.75, 0, -2, -1]);
+      } else if (down || rose || by.length || guide) legs.push([0, s.X.length - 1, rose ? 0.75 : 1.2, 0, rose ? -2 : -1, -1]);
     } else { const c = n.at(way[0][0], way[0][1]); add(c[0], c[1], c[5], c[2]); }
     let dry = Infinity; /* metres since the last crossing */ for (const [e, u0, u1] of way) { const kind = n.kind[e], a = s.X.length - 1, w = (WAIT[kind] ?? 0) * Math.abs(u1 - u0), l = n.len[e] * Math.abs(u1 - u0); if (CROSS(kind)) { const c = n.at(e, u0); if (a > 0 || start) { add(c[0], c[1], c[5], c[2]); } add(c[0], c[1], c[5], c[2], 1); const back = u0 > u1; if (Math.abs(u0 - (back ? 1 : 0)) * n.len[e] < 1.5) { const r = n.rim(e, back); if (r && (Math.max(r[4] + r[5], r[6] + r[7], r[8]) < 0.3 || hyp(r[0] - c[0], r[1] - c[1]) > dry + 1)) (s.bare ??= {})[s.X.length - 1] = true; /* nobody can stand there, or only back where one comes from: the middle of a street that is crossed in two pieces */ else if (r) { r[0] += sheet.x; r[1] += sheet.z; (s.rim ??= {})[s.X.length - 1] = r; } } } n.each(e, u0, u1, (x, z, h, _, y) => add(x, z, y, h)); dry = CROSS(kind) ? 0 : dry + l; legs.push([a, s.X.length - 1, Math.max(0.4, l / Math.max(l / 2.6, n.time(e, u0, u1) - w, 0.05)), w, kind, e]); }
     if (stop) {
-      const a = s.X.length - 1;
+      const a = s.X.length - 1, narrow = falls && n.dclear?.[W.wb[i]];
       if (up) for (const q of [up.foot, up.top]) add(q[0], q[1], q[2], 1.2);
-      else if (falls) for (const q of falls) add(...q, 0.6);
+      else if (falls) for (const q of falls) add(...q, narrow ? 0.06 : 0.6);
       else if (s.inB && n.dclear?.[W.wb[i]]) {
         (s.threshold ??= {}).to = W.wb[i];
         this.approach(n, W.wb[i], add);
       }
       else for (const q of this.skirt(g.then?.bench, s.X[a] + sheet.x, s.Z[a] + sheet.z, stop[0] + sheet.x, stop[1] + sheet.z)) add(q[0] - sheet.x, q[1] - sheet.z, NaN, 0.1);
       add(stop[0], stop[1], stop[2], 0.05);
-      legs.push([a, s.X.length - 1, falls ? 0.75 : 1.2, 0, falls ? -2 : -1, -1]);
+      if (narrow && s.X.length > a + 3) {
+        (s.threshold ??= {}).to = W.wb[i];
+        const b = s.X.length - 1;
+        legs.push([a, a + 1, 1.2, 0, -1, -1], [a + 1, b - 1, 0.75, 0, -2, -1], [b - 1, b, 1.2, 0, -1, -1]);
+      } else legs.push([a, s.X.length - 1, falls ? 0.75 : 1.2, 0, falls ? -2 : -1, -1]);
     }
     if (s.X.length < 2) return false;
     s.X = s.X.map(v => v + sheet.x); s.Z = s.Z.map(v => v + sheet.z); s.first = who.map(p => p.x === p.x && (p.slot >= 0 || p.sent >= t - 6) && hyp(p.x - s.X[0], p.z - s.Z[0]) < 12 ? { x: p.x, z: p.z } : null); if (g.then) s.last = g.then.at; else if (kb === END.area && who.length > 1) { s.last = []; form('ring', who.length, s.X[s.X.length - 1], s.Z[s.Z.length - 1], 0, 0.8, id, (k, a, b) => { s.last[k] = { x: a, z: b }; }); }

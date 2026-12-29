@@ -391,6 +391,29 @@ function grilles() {
   assert.deepEqual(run(120), fixed);
   assert.deepEqual(run(240), fixed);
   assert.deepEqual(run(240, true), fixed);
+  // Only an explicitly marked residence can use the inward leaf.
+  // Ordinary movement or a station flight alone leaves it closed.
+  const doors = new Doors(), v = new Guests(), sf = { homes: { doors } };
+  doors.come('home', {}, [{ ...leaf, out: 0, gate: undefined }]);
+  const door = doors.all[0];
+  function check(rows, t, expected) {
+    doors.update(0);
+    v.take({ epoch: 1, zero: 100, guests: rows }, 0, 1);
+    v.update(sf, eye, t);
+    assert.equal(door.open, expected);
+  }
+  check(contacts, 5, 0);
+  sheet.net.flights = new Map([[0, []]]);
+  s.i[0] = 0;
+  S.guest(sheet, s, 0, 106);
+  check(S.guests, 5, 0);
+  sheet.net.dclear = [118];
+  s.i[0] = 2;
+  S.guest(sheet, s, 0, 108);
+  assert.deepEqual(S.guests.at(-1), [0, 10, .35, 106.5, 108, true]);
+  check(S.guests, 7.8, 1);
+  check(S.guests, 6.5, 1);
+  check(S.guests, 10, 0);
 }
 
 async function capture() {

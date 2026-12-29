@@ -29,10 +29,10 @@ export class Guests {
     let show = false;
     if (this.rows) {
       const t = clock - this.offset;
-      for (const [x, y, z, a, b] of this.rows) {
+      for (const [x, y, z, a, b, inward] of this.rows) {
         if (a - t > 1.2 || t - b > 1.6) continue;
         if ((x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2 > 80 * 80) continue;
-        doors.guest(x, y, z, a - t, b - t);
+        doors.guest(x, y, z, a - t, b - t, inward);
         show = true;
       }
     }
