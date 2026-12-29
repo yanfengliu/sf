@@ -186,7 +186,7 @@ function windowIn(pen, P, z, s, h, o, H) {
   else { const n = Math.max(1, Math.floor(W / 1.4 + 0.5)); for (let i = 0; i < n; i++) sash(i ? a + W * i / n - 0.01 : a, i < n - 1 ? a + W * (i + 1) / n + 0.01 : c, y0, y1, 0.004, ups, rows, F); }
   if (q.w && W < q.w - 0.02) { if (a < 0.02) out.push([a - 0.1, y0, a, y1, D + 0.002]); if (c > s.L / 1000 - 0.02) out.push([c, y0, c + 0.1, y1, D + 0.002]); } // a wall ends at this window: its narrow face seen from the street
   if (!q.shaft) { pen.mat(M.OUTER, sc); for (const [x0, b0, x1, b1, d] of out) pen.quad([x0, b0, d], [x1, b0, d], [x1, b1, d], [x0, b1, d], [0, 0, -1]); }
-  if (q.shaft) { pen.mat(M.VEIL, '#dfe4e2', byte(chanceOf(q.seed ?? 3, 1)), 5, 0, 0); pen.quad([a, y0, D], [c, y0, D], [c, y1, D], [a, y1, D], [0, 0, 1], [[-W / 2, -Y / 2], [W / 2, -Y / 2], [W / 2, Y / 2], [-W / 2, Y / 2]], W / 2, Y / 2); }
+  if (q.shaft || q.ribbed) { pen.mat(M.VEIL, '#dfe4e2', byte(chanceOf(q.seed ?? 3, 1)), 5, 0, 0); pen.quad([a, y0, D], [c, y0, D], [c, y1, D], [a, y1, D], [0, 0, 1], [[-W / 2, -Y / 2], [W / 2, -Y / 2], [W / 2, Y / 2], [-W / 2, Y / 2]], W / 2, Y / 2); }
   glass.mark = pen.n; return glass;
 }
 // The frame of a shop front as it looks from behind: the parts outside are drawn by ../buildings/front.js and stay when its painted glass goes, these stand right behind them.
