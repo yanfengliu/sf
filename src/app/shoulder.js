@@ -202,9 +202,9 @@ export class Shoulder {
     const arm = h ? house(sf, h, p.x, low, p.z, dx, dy, dz, walker.feet) : street(sf, p.x, low, p.z, dx, dy, dz);
     const length = L * arm;
     this.length = this.snap || length < this.length ? length : this.length + (length - this.length) * ease(dt, .13);
-    this.snap = false;
     const close = 1 - smoothstep(this.length, .52, 1.85);
     const k = this.length / L;
+    dx *= k; dz *= k;
     // As the wall approaches, rise above the near shoulder to keep
     // the way ahead in sight and leave room for the head.
     const ceiling = h ? h.y + walker.over - .18 : base + 4;
@@ -213,21 +213,35 @@ export class Shoulder {
     if (h && close > 0 && k > 0) {
       // Check the final, higher sightline too. A door lintel or the
       // underside of a flight may be above the original arm.
-      const t = house(sf, h, p.x, low, p.z, dx * k, height - low, dz * k, walker.feet, .55);
+      // Offset the final arm towards the free shoulder. Taper it again
+      // when the camera is almost overhead.
+      const out = gate ? 0 : (.29 + .24 * smoothstep(this.length, .48, .94)) * close * (1 - k);
+      dx += out * co; dz -= out * sn;
+      const t = house(sf, h, p.x, low, p.z, dx, height - low, dz, walker.feet, .55 * smoothstep(close, 0, .35));
       dx *= t; dz *= t;
       height = Math.min(height, low + Math.max((gate ? .74 : .88) * close, (height - low) * t), ceiling);
       // The short view rises above the shoulder. Under a pitched ceiling
       // the shortened arm can end lower than the eye's own headroom.
       if (t < 1 && !gate) {
-        const W = h.ways, [a, b] = W.toPlan(p.x + dx * k, p.z + dz * k);
+        const W = h.ways, [a, b] = W.toPlan(p.x + dx, p.z + dz);
         const local = W.floor(a, b, walker.feet);
         if (local && !local.gate) height = Math.min(height, h.y + local.over - radius);
       }
     }
-    real.position.set(p.x + dx * k, height, p.z + dz * k);
+    real.position.set(p.x + dx, height, p.z + dz);
     const lift = smoothstep(this.length, .04, .72);
     const tilt = pitch - (.57 + pitch * .44) * close;
-    real.rotation.set(gate && this.length > .56 ? Math.max(-.34, tilt) : tilt * lift - 1.21 * (1 - lift), yaw, 0, 'YXZ');
-    real.fov = c.cam.fov + 12 * close + 7 * (1 - lift);
+    // When a wall pushes the camera above the player, keep the way
+    // ahead visible above the near shoulder.
+    const forward = h ? .36 * (1 - smoothstep(Math.hypot(dx, dz), .3, 1.35)) : 0;
+    const offset = (gate && this.length > .56 ? Math.max(-.34, tilt) : tilt * lift - 1.21 * (1 - lift) + forward) - pitch;
+    const extra = 12 * close + 7 * (1 - lift);
+    // Smooth the correction alone. Looking up or down still takes effect now.
+    const blend = ease(dt, .075);
+    this.tilt = this.snap ? offset : this.tilt + (offset - this.tilt) * blend;
+    this.extra = this.snap ? extra : this.extra + (extra - this.extra) * blend;
+    real.rotation.set(pitch + this.tilt, yaw, 0, 'YXZ');
+    real.fov = c.cam.fov + this.extra;
+    this.snap = false;
   }
 }
