@@ -3,6 +3,7 @@
 // to its neighbours in the weave, rests on the layer below, and skirts are pushed about by the legs. Twelve rounds of small corrections settle all that every frame.
 import * as THREE from 'three';
 import { COMMON, built } from '../../../engine/common.js';
+import { UniformRows } from '../../../engine/rows.js';
 import { frame } from '../../../engine/materials.js';
 import { B } from './rig.js';
 import { ROW } from './pose.js';
@@ -82,8 +83,8 @@ const target = (type, second) => { const o = { type, format: THREE.RGBAFormat, m
 const F = THREE.FloatType, H = THREE.HalfFloatType;
 export class Deform {
   constructor(engine, L) {
-    this.engine = engine; this.k = 0; const u = v => ({ value: v }); this.aim = [target(F, H), target(F, H)]; this.state = [target(F, H), target(F, H)]; this.work = [target(F), target(F)]; this.nrm = target(H, H); this.faceT = data2(this.faces = new Float32Array(NUMBERS * SLOTS), NUMBERS, SLOTS, THREE.RedFormat, THREE.FloatType, 'R32F'); this.uSlot = u(Array.from({ length: SLOTS }, () => new THREE.Vector4())); this.uStep = u(new THREE.Vector4());
-    const all = this.all = { uSlot: this.uSlot, uStep: this.uStep, uWind: frame.uWind, tPt: u(L.tPt), tBw: u(L.tBw), tMu: u(L.tMu), tRg: u(L.tRg), tSh: u(L.tSh), tFace: u(this.faceT), tPose: u(null), tTgt: u(null), tTgt0: u(null), tTN: u(null), tOld: u(null), tVel: u(null), tX: u(null), tPos: u(null) }; this.cam = new THREE.OrthographicCamera();
+    this.engine = engine; this.k = 0; const u = v => ({ value: v }); this.aim = [target(F, H), target(F, H)]; this.state = [target(F, H), target(F, H)]; this.work = [target(F), target(F)]; this.nrm = target(H, H); this.faceT = data2(this.faces = new Float32Array(NUMBERS * SLOTS), NUMBERS, SLOTS, THREE.RedFormat, THREE.FloatType, 'R32F'); this.slots = new UniformRows(SLOTS, 4); this.uStep = u(new THREE.Vector4());
+    const all = this.all = { uSlot: this.slots.uniform, uStep: this.uStep, uWind: frame.uWind, tPt: u(L.tPt), tBw: u(L.tBw), tMu: u(L.tMu), tRg: u(L.tRg), tSh: u(L.tSh), tFace: u(this.faceT), tPose: u(null), tTgt: u(null), tTgt0: u(null), tTN: u(null), tOld: u(null), tVel: u(null), tX: u(null), tPos: u(null) }; this.cam = new THREE.OrthographicCamera();
     const step = (name, frag) => { const m = new THREE.RawShaderMaterial({ name: 'folk-' + name, glslVersion: THREE.GLSL3, vertexShader: QUAD, fragmentShader: frag, uniforms: all, depthTest: false, depthWrite: false, side: THREE.DoubleSide }), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Uint8Array(4), 1)); g.setIndex([0, 1, 2, 1, 3, 2]); g.instanceCount = 0; const o = new THREE.Mesh(g, m), s = new THREE.Scene(); o.frustumCulled = false; s.add(o); s.matrixWorldAutoUpdate = false; return { s, g }; };
     this.steps = Object.fromEntries(Object.entries({ move: MOVE, start: START, guess: GUESS, solve: SOLVE, keep: KEEP, turn: TURN }).map(([k, f]) => [k, step(k, f)]));
     // The close passes are outside the main scene. Link them with the
@@ -124,13 +125,29 @@ export class Deform {
       for (const t of [a, b, one, two, normals]) t.dispose();
     }
   }
-  run(name, rt, L) { const r = this.engine.r, S = this.uSlot.value, step = this.steps[name]; L.forEach((p, i) => S[i].set(p.v.base, p.v.n, p.row, p.slot)); step.g.instanceCount = L.length; r.setRenderTarget(rt); r.render(step.s, this.cam); }
+  // Each group starts with move. All following passes index the same
+  // rows, and successive solve draws even share one program.
+  group(list) {
+    const S = this.slots.data;
+    this.slots.use(list.length);
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i], k = i * 4;
+      S[k] = p.v.base; S[k + 1] = p.v.n; S[k + 2] = p.row; S[k + 3] = p.slot;
+    }
+  }
+  run(name, rt, L, repeat = false) {
+    const r = this.engine.r, step = this.steps[name];
+    this.slots.uniform.needsUpdate = !repeat;
+    step.g.instanceCount = L.length;
+    r.setRenderTarget(rt); r.render(step.s, this.cam);
+  }
   // near: people with a slot; young: those who just got one; poses: matrices of everybody (data), their textures now and a frame ago.
   frame(near, young, out, now, before, dt, time) {
     const r = this.engine.r, U = this.all, auto = r.autoClear; dt = Math.min(dt, .04); this.k ^= 1; const k = this.k, j = k ^ 1, aim = this.aim, st = this.state; if (!near.length) return; this.started = true; r.autoClear = false; this.uStep.value.set(dt, time, 0, 0);
     for (const p of young) p.flesh = null; for (const p of near) { const o = p.slot * NUMBERS; if (p.face) this.faces.set(p.face, o); else this.faces.fill(0, o, o + FACES); flesh(p, out, p.row * ROW, dt, time, this.faces, o); } this.faceT.needsUpdate = true;
-    if (young.length) { U.tPose.value = before; this.run('move', aim[j], young); U.tTgt.value = aim[j].textures[0]; this.run('start', st[j], young); }
-    U.tPose.value = now; this.run('move', aim[k], near); U.tTgt.value = aim[k].textures[0]; U.tTN.value = aim[k].textures[1]; U.tTgt0.value = aim[j].textures[0]; U.tOld.value = st[j].textures[0]; U.tVel.value = st[j].textures[1]; this.run('guess', this.work[0], near); let w = 0; for (let i = 0; i < ROUNDS; i++, w ^= 1) { U.tX.value = this.work[w].texture; this.run('solve', this.work[w ^ 1], near); } U.tX.value = this.work[w].texture; this.run('keep', st[k], near);
+    if (young.length) { this.group(young); U.tPose.value = before; this.run('move', aim[j], young); U.tTgt.value = aim[j].textures[0]; this.run('start', st[j], young); }
+    this.group(near);
+    U.tPose.value = now; this.run('move', aim[k], near); U.tTgt.value = aim[k].textures[0]; U.tTN.value = aim[k].textures[1]; U.tTgt0.value = aim[j].textures[0]; U.tOld.value = st[j].textures[0]; U.tVel.value = st[j].textures[1]; this.run('guess', this.work[0], near); let w = 0; for (let i = 0; i < ROUNDS; i++, w ^= 1) { U.tX.value = this.work[w].texture; this.run('solve', this.work[w ^ 1], near, i > 0); } U.tX.value = this.work[w].texture; this.run('keep', st[k], near);
     U.tPos.value = st[k].textures[0]; this.run('turn', this.nrm, near); r.autoClear = auto; r.setRenderTarget(null);
   }
   get now() { return this.state[this.k].textures[0]; } get old() { return this.state[this.k ^ 1].textures[0]; }
