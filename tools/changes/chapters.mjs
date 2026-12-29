@@ -44,4 +44,5 @@ export const chapters = [
   ['tennis-lines', '8a3349d', 'service', 'The service line', 'Look down at Alice Marble, stand at the baseline, then follow the same white lines across two more courts.'],
   ['wall-ends', 'b2381ac', 'rise', 'A wall on Majestic Avenue', 'Look beyond the parked car where the retaining wall meets the bank. The concrete now wraps around the end.'],
   ['short-halls', '44b7868', 'stair', 'A place to stop', 'Follow a guided walk through two doors. Both the walker and the camera stop earlier in the hall.'],
+  ['arch', 'e013b9f', 'out9', 'Ironwork under the arch', 'A resident leaves and returns. A fixed iron fan now clears the top of the swinging grille.'],
 ];
