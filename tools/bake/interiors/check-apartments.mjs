@@ -6,7 +6,8 @@ import { records, facts } from './pool.mjs';
 import { openings } from '../../../src/world/buildings/openings.js';
 import { layout } from '../../../src/world/interiors/inside.js';
 import { Ways, ways } from '../../../src/world/interiors/ways.js';
-import { rooms } from '../../../src/world/interiors/cell.js';
+import { spotOf } from '../../../src/world/interiors/sights.js';
+import { place, rooms } from '../../../src/world/interiors/cell.js';
 
 const all = records(), i = all.findIndex(r => Math.hypot(r.o[0] - 10.28, r.o[1] + 79.12) < .09);
 assert(i >= 0);
@@ -54,3 +55,14 @@ for (const h of homes) {
 }
 assert.deepEqual([...levels].sort(([a], [b]) => a - b), [[0, 2], [1, 2], [2, 2], [3, 2]]);
 console.log('Eight separate apartments on four floors. Both ground floor homes have all rooms and fittings.');
+
+// A shoulder can turn sideways past a sink. A standing visitor needs
+// the extra width to face the room without leaning into the furniture.
+const block = layout(all[670], openings(all[670]), facts()[670]);
+const walk = new Ways(ways(block));
+const spot = spotOf(block, { home: 21 }, place, walk), room = block.P.zones[spot.room];
+assert.equal(room.home, 21);
+assert.equal(room.name, 'living');
+const [x, z] = walk.toPlan(...spot.at);
+assert.equal(walk.free(x, z, room.y + .02, .30)?.room, room.id);
+console.log('The standing visitor clears the sink in the living room.');
