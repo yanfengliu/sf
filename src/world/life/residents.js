@@ -41,6 +41,19 @@ export class Guests {
   }
 }
 
+// A still gets opaque people at the jump time. The worker also sends
+// entrances and departures several seconds ahead. Keep those timestamps,
+// including any warm fade already in progress when the camera settles.
+export function settleSlots(F, clock) {
+  for (let s = 0; s < F.top; s++) if (F.on[s]) {
+    if (F.a1[s] <= clock) {
+      if (F.many[s] > 1) F.dropQueue(s);
+      if (F.pivots?.[s]) F.pivots[s] = null;
+      F.on[s] = 0;
+    } else if (F.a0[s] === clock) F.a0[s] = -9;
+  }
+}
+
 export async function residents(sf, engine, crowd, under) {
   const visits = new Guests();
   let floors = null; const foot = (x, z) => { const y = floors ? floors.at(x, z) : NaN; return y === y ? y : under(x, z); }; // on Pier 39 the boards count
@@ -118,7 +131,7 @@ export async function residents(sf, engine, crowd, under) {
       }
       visits.update(sf, engine.camera.position, sf.clock);
       relay(); C?.settle(); await B?.settle(); await Y?.settle(); await F.whole();
-      for (let s = 0; s < F.top; s++) if (F.a1[s] < Infinity) F.on[s] = 0; else F.a0[s] = -9;
+      settleSlots(F, sf.clock);
     },
   }; void M; return R;
 }

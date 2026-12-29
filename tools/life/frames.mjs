@@ -14,7 +14,7 @@ import { WHY, act } from '../../src/life/acts.js';
 import { Stream, PIECE, laid } from '../../src/world/life/stream.js';
 import { WAY } from '../../src/life/way.js';
 import { END } from '../../src/world/life/net.js';
-import { Guests } from '../../src/world/life/residents.js';
+import { Guests, settleSlots } from '../../src/world/life/residents.js';
 import { Doors } from '../../src/world/buildings/swing.js';
 import { Distant, eyeDistance } from '../../src/world/life/distant.js';
 import { MOVES, M } from '../../src/world/life/styles.js';
@@ -157,6 +157,43 @@ function draw() {
   });
   F.need(512);
   return F;
+}
+
+function settling() {
+  const F = draw();
+  function alpha(s) {
+    const i = F.who.subarray(0, F.n).indexOf(s);
+    return i < 0 ? 0 : F.alpha[i];
+  }
+  for (const hz of [60, 120, 240]) {
+    // A jump, then a second visit with the same backing storage.
+    for (const t of [100, 10]) {
+      for (const [s, a] of [t, t + 2, t - .175, t - 2, t + .5].entries()) {
+        F.come(s, 0, 1, a);
+        for (let i = 0; i < 3; i++) F.piece(s, M.walk, s, 1, -20 + i, a + i, s, 1, -19 + i, a + i + 1, 0);
+      }
+      F.go(2, t + 1);
+      F.go(3, t);
+      F.go(4, t + 2);
+      const frame = clock => { F.dt = 1 / hz; F.clock = clock; F.flush(); };
+      settleSlots(F, t);
+      assert.equal(F.on[3], 0);
+      assert.ok(F.reuse);
+      const free = F.reuse;
+      settleSlots(F, t);
+      assert.equal(F.reuse, free);
+      frame(t);
+      assert.deepEqual([alpha(0), alpha(1), alpha(2), alpha(3), alpha(4)], [1, 0, .5, 0, 0]);
+      frame(t + .675);
+      assert.equal(alpha(4), .5);
+      settleSlots(F, t + .675);
+      frame(t + .675);
+      assert.equal(alpha(4), .5);
+      assert.equal(alpha(1), 0);
+      frame(t + 2.175);
+      assert.deepEqual([alpha(1), alpha(2), alpha(4)], [.5, 0, .5]);
+    }
+  }
 }
 
 function growth() {
@@ -594,6 +631,7 @@ nearby();
 crossing();
 growth();
 queues();
+settling();
 hours();
 playgrounds();
 gestures();
@@ -601,7 +639,7 @@ shadows();
 owners();
 grilles();
 if (args.checks) {
-  console.log('Distances, neighbours, crossings, arrivals, motion queues, hour lookups, playgrounds, gestures, shadows, leash owners, grilles and time jumps passed');
+  console.log('Distances, neighbours, crossings, arrivals, motion queues, settling, hour lookups, playgrounds, gestures, shadows, leash owners, grilles and time jumps passed');
 } else {
   const messages = await capture();
   const reference = replay(messages, 60);
