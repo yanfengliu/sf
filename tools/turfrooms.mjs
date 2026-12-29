@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { FLAG } from '../src/engine/materials.js';
 
-function compare({ ROOM, FOLIAGE }) {
+async function compare({ ROOM, FOLIAGE }) {
   const e = sf.engine, { r, camera, gb } = e, gl = r.getContext();
   const w = gb.width, h = gb.height, turf = sf.sheets.turf, u = turf.mat.uniforms;
   const draw = r.render, under = u.uUnder, off = { value: new sf.THREE.Vector3() };
@@ -16,7 +16,8 @@ function compare({ ROOM, FOLIAGE }) {
   const result = [];
   // Repeat the opaque pass in the same frame. Wind, leaf coverage,
   // camera, time of day and the room cut on the ground stay fixed.
-  function sample(label, pos, look) {
+  async function sample(label, pos, look) {
+    const tips = [];
     sf.setView({ at: [pos[0], pos[2]], y: pos[1], look, fov: 60 });
     sf.step(3, 1e-6);
     r.render = function (scene, cam) {
@@ -43,18 +44,46 @@ function compare({ ROOM, FOLIAGE }) {
         for (let i = 0; i < flags.length; i++) {
           const leaf = (pixels[4 * i] >>> 24) === FOLIAGE, was = flags[i], below = was & 127;
           if (leaf && below === ROOM) after++;
-          if (!leaf && (was & 128)) lost++;
+          if (!leaf && (was & 128)) {
+            lost++;
+            if (below !== ROOM) tips.push(i);
+          }
           if (leaf && was < 128 && below !== FOLIAGE) gained++;
           if (leaf && below !== ROOM && below !== FOLIAGE) outside++;
         }
-        result.push({ label, before, after, outside, lost, gained });
+        // Retain the depth at any lost tips for the position check below.
+        if (tips.length) { u.uUnder = off; read(); }
+        result.push({ label, before, after, outside, lost, gained, tips: tips.length });
       } finally { turf.group.visible = visible; u.uUnder = under; }
     };
     try { sf.step(1, 1e-6); } finally { r.render = draw; }
+    // Blades rooted under the wall can lean a few cm into view. Check
+    // each tip against the same bilinear distance field as the ground
+    // (foot.js, 127 units per metre), including the subpixel sample.
+    if (label !== 'wall' && tips.length) throw Error('Lost planting on the ' + label);
+    if (tips.length > 64) throw Error('Unexpected loss at the wall');
+    for (const i of tips) {
+      const x = (i % w + .5) / w, y = (Math.floor(i / w) + .5) / h;
+      const d = await e.pick(x, y), q = e.view.uProj.value;
+      if (!(d > 0)) throw Error('Missing blade depth');
+      const at = new sf.THREE.Vector3((x * 2 - 1 + q.z) / q.x, (y * 2 - 1 + q.w) / q.y, -1)
+        .normalize().applyQuaternion(camera.quaternion).multiplyScalar(d).add(camera.position);
+      const b = under.value, { data, width: n } = u.tUnder.value.image;
+      const X = (at.x - b.x) * b.z * n - .5, Y = (at.z - b.y) * b.z * n - .5;
+      const a = Math.floor(X), c = Math.floor(Y), k = a + c * n;
+      const row = j => data[j] + (data[j + 1] - data[j]) * (X - a);
+      const distance = (128 - row(k) - (row(k + n) - row(k)) * (Y - c)) / 127;
+      if (!(distance <= .08)) throw Error('Missing grass ' + distance + ' m from wall');
+    }
   }
-  sample('hall', [-71.703, 60.227, -199.113], [-72.353, 59.827, -203.04]);
-  sample('path', [-73.05, 59.86, -206.32], [-74, 58.7, -204.75]);
-  sample('bank', [-78.2, 62, -198], [-77, 60.5, -202]);
+  await sample('hall', [-71.703, 60.227, -199.113], [-72.353, 59.827, -203.04]);
+  await sample('path', [-73.05, 59.86, -206.32], [-74, 58.7, -204.75]);
+  await sample('bank', [-78.2, 62, -198], [-80, 60.3, -200.8]);
+  for (let k = 0; k < 16; k++) {
+    sf.clock = 100 + k * .091;
+    e.frameNo = k * 3;
+    await sample('wall', [-78.2, 62, -198], [-77, 60.5, -202]);
+  }
   return { result, error: gl.getError() };
 }
 
@@ -83,15 +112,17 @@ try {
   const { result, error } = await p.evaluate(compare, FLAG);
   assert.deepEqual(problems, []);
   assert.equal(error, 0);
-  assert.equal(result.length, 3);
+  assert.equal(result.length, 19);
+  const wall = result.filter(q => q.label === 'wall');
+  console.log(wall.length, 'views along wall, tips checked', wall.reduce((n, q) => n + q.tips, 0));
   for (const q of result) {
-    console.log(q.label, 'over the interior', q.before, 'to', q.after, 'outside', q.outside, 'lost', q.lost, 'gained', q.gained);
+    if (q.label !== 'wall') console.log(q.label, 'over the interior', q.before, 'to', q.after, 'outside', q.outside, 'lost', q.lost, 'gained', q.gained);
     assert.equal(q.after, 0);
     assert.equal(q.gained, 0);
     if (q.label === 'hall') assert.ok(q.before > 1000, 'No overlap in the control picture');
     else {
       assert.ok(q.outside > 100, 'Missing outdoor planting');
-      assert.equal(q.lost, 0);
+      assert.equal(q.lost, q.label === 'wall' ? q.tips : 0);
     }
   }
 } finally {
