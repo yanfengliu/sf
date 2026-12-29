@@ -1,0 +1,109 @@
+#navigator {
+  --edge: 16px;
+  position: fixed;
+  left: var(--edge);
+  top: var(--edge);
+  width: 210px;
+  max-width: calc(100vw - 2 * var(--edge));
+  max-height: calc(100dvh - 2 * var(--edge) - 34px);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  background: #101c26;
+  color: #f4f3ed;
+  border: 1px solid #ffffff40;
+  border-radius: 13px;
+  box-shadow: 0 3px 16px #08131f42;
+  overflow: hidden;
+  user-select: none;
+  font: 14px/1.3 "Segoe UI", system-ui, sans-serif;
+  box-sizing: border-box;
+}
+body.film #navigator, #navigator [hidden] { display: none !important; }
+#navigator button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  padding: 0;
+  min-height: 36px;
+  border-radius: 7px;
+  touch-action: manipulation;
+}
+#navigator button:hover { background: #ffffff16; }
+#navigator :focus-visible { outline: 2px solid #ffbf5f; outline-offset: -3px; }
+#navigator button[aria-expanded=true] { color: #ffc365; background: #ffba541a; }
+#navigator kbd { display: inline-block; background: #304353; color: #fff; line-height: 21px; min-width: 21px; padding: 0 4px; border-radius: 5px; text-align: center; font: 600 12px/21px "Segoe UI", sans-serif; border: 1px solid #ffffff24; box-sizing: border-box; }
+#navigator .toggle { display: flex; align-items: center; gap: 4px; padding: 4px; font-size: 13px; }
+#navigator .toggle button { flex: 1 1 auto; }
+#navigator .toggle .fold { flex: 0 0 30px; color: #c6d5df; }
+#navigator .scene { position: relative; flex: none; overflow: hidden; height: 143px; background: #142435; cursor: zoom-in; touch-action: none; }
+#navigator canvas { position: absolute; inset: auto; top: 0; left: 0; width: auto; height: auto; pointer-events: none; }
+#navigator .north { position: absolute; top: 6px; right: 6px; display: grid; justify-items: center; gap: 1px; color: white; font-size: 11px; font-weight: 700; text-shadow: 0 0 3px #091722; padding: 3px 6px; background: #101c2699; border-radius: 7px; pointer-events: none; }
+#navigator .scale { position: absolute; bottom: 9px; left: 11px; text-align: center; pointer-events: none; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #071727; border: solid #fff; border-width: 0 1px 2px; filter: drop-shadow(0 0 1px #071727); }
+#navigator .you, #navigator .pin { position: absolute; top: 0; left: 0; width: 24px; height: 24px; margin: -12px; pointer-events: none; filter: drop-shadow(0 1px 2px #000b); }
+#navigator .you svg { display: block; }
+#navigator .pin { background: #1b2d3f; border: 2px solid #fff; width: 14px; height: 14px; margin: -9px; border-radius: 100%; box-shadow: inset 0 0 0 3px #f27765; }
+#navigator .where { display:flex; align-items: center; gap: 8px; min-height: 29px; padding: 0 11px; font-weight: 600; font-size: 13px; background: #182a38; }
+#navigator .where span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#navigator .where b { color: #ffc065; flex: none; font-weight: 650; }
+#navigator .where b:empty { display: none; }
+#navigator .where b:not(:empty) + span { color: #d4e1e8; font-weight: 400; }
+#navigator .tools { position: absolute; display: flex; gap: 3px; bottom: 10px; right: 10px; background: #112030f5; padding: 3px; border-radius: 9px; box-shadow: 0 1px 5px #0004; }
+#navigator .tools button { min-width: 34px; font-size: 19px; min-height: 33px; }
+#navigator .tools button span { font-size: 13px; padding: 0 5px; }
+#navigator.expanded { width: 478px; max-height: calc(100dvh - 2 * var(--edge) - 38px); box-shadow: 0 5px 25px #030f1959; }
+#navigator.expanded .toggle { gap: 7px; font-size: 14px; }
+#navigator.expanded .scene { height: clamp(132px, min(60vh, 100vw), 490px); cursor: grab; flex: 1 1 auto; }
+#navigator.expanded .scene:active { cursor: grabbing; }
+#navigator.expanded .where { font-size: 15px; min-height: 38px; }
+#navigator .guide { display: flex; min-height: 42px; align-items: center; padding: 0 11px; gap: 8px; color: #ccdae3; font-size: 13px; }
+#navigator .guide span { flex: 1; }
+#navigator .guide button { padding: 0 11px; background: #ffb84d; color: #1b2024; min-height: 30px; }
+#navigator .guide button:hover { background: #ffca7b; }
+#navigator .keys { padding: 0 18px 16px; overflow-y: auto; scrollbar-width: thin; }
+#navigator .keys h2 { display: flex; gap: 5px; align-items: center; color: #ffbf60; font-size: 16px; margin: 15px 0 8px; font-weight: 600; }
+#navigator .keys h2:first-child { margin-top: 10px; }
+#navigator .keys dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin: 9px 0; }
+#navigator .keys dt { color: #e2ebef; align-self: center; }
+#navigator .keys dd { justify-self: end; margin: 0; }
+#navigator .keys p { font-size: 13px; line-height: 1.45; margin: 12px 0 0; color: #b9c9d6; }
+#navigator .places { display: grid; gap: 5px 7px; grid-template-columns: repeat(auto-fit, minmax(min(183px,100%), 1fr)); }
+#navigator .places button { justify-content: start; padding: 3px 4px; font-size: 13px; min-height: 29px; font-weight: 500; }
+#navigator .places kbd { flex: none; }
+body:has(#panel.on.left) #navigator { left: auto; right: var(--edge); }
+body:has(#fresh[style*="block"]) #navigator { top: 62px; max-height: calc(100dvh - 100px); }
+body:has(#navigator.expanded) #hint { display: none; }
+body:has(#credit[open]) #credit { z-index: 2; }
+@media (max-width: 760px), (max-height: 530px) {
+  #navigator { --edge: 9px; width: 187px; font-size: 13px; }
+  #navigator .scene { height: 113px; }
+  #navigator .toggle { gap: 0; padding: 2px; }
+  #navigator .toggle button { gap: 5px; }
+  #navigator.expanded { max-height: calc(100dvh - 2 * var(--edge) - 66px); }
+  #navigator .guide { font-size: 12px; }
+  #navigator .where { font-size: 12px; padding: 0 9px; }
+  body:has(#panel.on) #navigator:not(.expanded) .scene, body:has(#panel.on) #navigator:not(.expanded) .where, #hint { display: none; }
+}
+@media (max-height: 400px) {
+  #navigator:not(.expanded) .scene { height: 84px; }
+  #navigator.expanded .where, #navigator .guide { min-height: 28px; }
+  #navigator .tools { right: 4px; bottom: 4px; }
+}
+
+@media (max-width: 1180px) {
+  #navigator.expanded { max-height: calc(100dvh - 2 * var(--edge) - 82px); }
+}
+@media (max-width: 760px) {
+  body.inside #out { top: auto; bottom: max(34px, env(safe-area-inset-bottom)); }
+  body.inside:has(#panel.on) #out { top: 58px; bottom: auto; }
+  #navigator.expanded { max-height: calc(100dvh - 2 * var(--edge) - 92px); }
+  #navigator .toggle .fold { flex-basis: 29px; }
+  #clock { top: auto; bottom: 90px; }
+}
