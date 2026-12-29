@@ -100,6 +100,30 @@ function askew(inner, w, side, from, to) {
   const off = inner.filter(l => area([l]) > 0).map(l => clip(l, Q)).filter(l => l.length > 2 && area([l]) > 0.01).map(l => [l]); if (!off.length) return inner; const left = parts(less(inner, Q)).filter(q => area(q) > 1.2).flat(); return left.length ? left : inner;
 }
 const side0 = w => (w.kind === 'garage' ? 160 : 120);
+// A corner lot can make the approximate axes of a skew plan point
+// through a jamb or towards the opposite street. Only use a single,
+// straight frontage that actually spans both sides of the opening.
+function entranceFrame(r, ops, frame) {
+  const doors = ops.filter(w => w.kind === 'door'), [w] = doors;
+  if (doors.length !== 1 || w.door !== 'home' || w.unit !== undefined) return frame;
+  const m = w.n, t = [-m[1], m[0]], o = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2];
+  const along = (p, v) => (p[0] - o[0]) * v[0] + (p[1] - o[1]) * v[1];
+  if (frame.base + along(frame.o, frame.m) <= 3.5) return frame;
+  let base = 0;
+  for (let i = 0; i < r.ring.length; i++) {
+    if (r.e[i].k !== 'f') continue;
+    const a = r.ring[i], b = r.ring[(i + 1) % r.ring.length], d = along(a, m);
+    if (d <= 0.05 || d > 2 || Math.abs(d - along(b, m)) > 0.002 || along(a, t) > -w.w / 2 - 0.08 || along(b, t) < w.w / 2 + 0.08) continue;
+    if (base) return frame;
+    base = d;
+  }
+  // The centre line in the old axes must miss even a gate widened
+  // by ten centimetres on each side. Smaller skews fit as they are.
+  const normal = frame.m[0] * m[0] + frame.m[1] * m[1], lateral = frame.m[0] * t[0] + frame.m[1] * t[1];
+  if (!base || base * Math.abs(lateral) < normal * (w.w / 2 + 0.1)) return frame;
+  return { o, t, m, base, W: 0, segs: [], bays: [], fit: true };
+}
+
 export function shellOf(r, ops) {
   const lv = levelsOf(r), ring = r.ring, n = ring.length, traced = !!r.o2?.traced, fronts = lv.faces.map(f => front(r, lv, f)); let F = fronts[lv.faces.indexOf(lv.main)];
   // A hand-made block can also supply its complete massing as the
@@ -122,6 +146,7 @@ export function shellOf(r, ops) {
     const m0 = best?.m0 ?? [0, 1]; F = { o: [0, 0], t: [-m0[1], m0[0]], m: m0, base: best?.base ?? 0, W: 0, segs: [], bays: [] };
   }
   if (!traced && !F.fit) { const a = Math.max(Math.abs(F.t[0]), Math.abs(F.t[1])); let par = 0, all = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % n], l = len(p, q); all += l; if (Math.abs((q[0] - p[0]) * F.t[1] - (q[1] - p[1]) * F.t[0]) < 0.06 * l || Math.abs((q[0] - p[0]) * F.t[0] + (q[1] - p[1]) * F.t[1]) < 0.06 * l) par += l; }); if (a < 0.9985 && par < all * 0.55) { const t = Math.abs(F.t[0]) > Math.abs(F.t[1]) ? [Math.sign(F.t[0]), 0] : [0, Math.sign(F.t[1])], m = [t[1], -t[0]]; F = { ...F, t, m, base: Math.max(...ring.map(p => (p[0] - F.o[0]) * m[0] + (p[1] - F.o[1]) * m[1])), bays: [], skew: true }; } }
+  if (F.skew && fronts.length > 1 && r.un === 1 && r.use === 'SRES' && !r.shops && !traced) F = entranceFrame(r, ops, F);
   const { o, t, m: mo, base } = F, facing = F.skew ? 0.66 : 0.8, plan0 = p => { const a = p[0] - o[0], b = p[1] - o[1]; return [mm(a * t[0] + b * t[1]), mm(base - a * mo[0] - b * mo[1])]; };
   // ---- the street door decides which way round the plan is read
   const doors0 = ops.filter(w => w.kind === 'door' && w.unit === undefined).map(w => ({ ...w, c: plan0([(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2]), front: w.n[0] * mo[0] + w.n[1] * mo[1] > facing })), B0 = box([ring.map(plan0)]), door0 = doors0.filter(d => d.front && (F.skew || d.c[1] < 3500)).sort((a, b) => a.y0 - b.y0)[0] ?? null;

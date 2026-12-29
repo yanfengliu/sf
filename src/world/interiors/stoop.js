@@ -31,7 +31,18 @@ function beside(l, side, at, q, v, own) {
   return v < 600 ? [0, 0, 0] : [a, b, v];
 }
 // Takes the place under steps, from the front to v, out of the floor below. -> [level, its loops and its area before], or null if nothing was taken
-function notch(P, under, side, at, q, v) { const [a, b, w] = beside(under, side, at, q, v, P.S.gate?.doors ?? []); if (b - a < 700) { P.notes.push('steps above an opening of the floor below'); return null; } const rest = parts(minus(under.loops, boxOf(side, at, a, -400, b, w))).filter(p => area(p) > 1.2), was = [under, under.loops, under.m2]; if (!rest.length) return null; under.loops = rest.flat(); under.m2 = area(under.loops); return was; }
+function notch(P, under, side, at, q, v) {
+  let [a, b, w] = beside(under, side, at, q, v, P.S.gate?.doors ?? []);
+  if (side && w >= 600 && b - a >= 600 && b - a < 700 && P.S.gate?.deep && !P.S.gate.askew && P.r.un === 1 && P.r.use === 'SRES' && !P.r.shops && !P.r.o2?.traced) {
+    // A window in the end wall of a turning landing, higher than
+    // the landing, belongs to the stairs. Keep the lower openings.
+    const low = under.wins.filter(p => p.kind !== 'window' || Math.abs(p.n[0]) < 0.94 || Math.abs(p.at[0] - at) > 80 || !(under.y + p.sill / 1000 >= P.ent.sill));
+    const [x, z, d] = beside({ ...under, wins: low }, side, at, q, v, P.S.gate.doors);
+    if (z - x >= 900) { a = x; b = z; w = d; }
+  }
+  if (b - a < 700) { P.notes.push('steps above an opening of the floor below'); return null; }
+  const rest = parts(minus(under.loops, boxOf(side, at, a, -400, b, w))).filter(p => area(p) > 1.2), was = [under, under.loops, under.m2]; if (!rest.length) return null; under.loops = rest.flat(); under.m2 = area(under.loops); return was;
+}
 // The same for a stair to an upper flat that begins behind a door in the front, at the height of its sill: u: how far it reaches across, v: where it begins behind the door, rise: metres it climbs in a millimetre.
 const need = l => Math.max(HEAD, Math.min(HEAD + 0.8, l.h - 0.07)); // how high steps must have climbed before the floor below goes on under them: its ceiling must not come out between them
 export function under(P, u, v, rise) { const { ent } = P, sill = ent.sill ?? ent.y, l = P.S.levels.find(o => o.k === ent.k - 1), high = l && sill - 0.25 - l.y; if (l && high < need(l) && P.at.get(ent.k).y - sill > 0.35) notch(P, l, 0, ent.at ?? ent.z, { u, c: (u[0] + u[1]) / 2 }, v + (need(l) - high) / rise); }
