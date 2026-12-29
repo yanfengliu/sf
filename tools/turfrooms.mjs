@@ -107,6 +107,12 @@ try {
     sf.setView({ at: [-71.703, -199.113], y: 60.227, look: [-72.353, 59.827, -203.04], fov: 60 });
   });
   await p.waitForFunction(() => sf.inside.at(sf.engine.camera.position) && sf.sheets.turf?.ready);
+  // Room geometry can arrive before the next terrain update. Wait for
+  // this particular house, since a neighbor can also activate uUnder.
+  const start = Date.now();
+  await p.waitForFunction(() => sf.inside.dug.k.split(',').includes('118') &&
+    sf.sheets.turf.mat.uniforms.uUnder.value.z > 0, null, { timeout: 15000 });
+  console.log('hall footprint ready after', Date.now() - start, 'ms');
   await p.waitForTimeout(1500);
   await p.evaluate(() => { sf.pacer.due = () => false; sf.engine.scale = 1; sf.resize(); });
   const { result, error } = await p.evaluate(compare, FLAG);
