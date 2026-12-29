@@ -150,17 +150,34 @@ export function softened(mat) {
 }
 class Soft {
   constructor(engine, tiles, geo, mat, { shadow, name, order }) {
-    Object.assign(this, { engine, tiles, turning: new Map(), ready: false }); this.opened = new Promise(ok => { this.ok = ok; }); const m = softened(mat), W = 1024, table = this.table = dataTexture(new Float32Array(W * 4), W, 4, THREE.RedFormat, THREE.FloatType, 'R32F'), w = wide(geo.index); this.meshes = [];
-    for (const [scene, q] of [[engine.opaque, m.main], [engine.casters, m.shadow]]) { if (scene === engine.casters && !shadow) continue; const o = new Grouped(geo, q, W * 4); o.name = name; o.renderOrder = order; o.visible = false; pieces(o, this, w, () => { q.uniforms.tTurn.value = table; q.uniformsNeedUpdate = true; }); this.meshes.push(o); o.scene = scene; }
+    Object.assign(this, { engine, tiles, turning: new Map(), live: null, ready: false }); this.opened = new Promise(ok => { this.ok = ok; });
+    // The shader addresses 1024 entries per row. A smaller set never uses a second row.
+    const m = softened(mat), n = Math.min(tiles.n, 4096), W = Math.max(1, Math.min(n, 1024)), H = Math.max(1, Math.ceil(n / 1024));
+    const table = this.table = dataTexture(new Float32Array(W * H), W, H, THREE.RedFormat, THREE.FloatType, 'R32F'), w = wide(geo.index); this.meshes = [];
+    for (const [scene, q] of [[engine.opaque, m.main], [engine.casters, m.shadow]]) { if (scene === engine.casters && !shadow) continue; const o = new Grouped(geo, q, n); o.name = name; o.renderOrder = order; o.visible = false; pieces(o, this, w, () => { q.uniforms.tTurn.value = table; q.uniformsNeedUpdate = true; }); this.meshes.push(o); o.scene = scene; }
     turns(engine).add(this, m);
   }
   cull(o, w) {
-    const { start, count, ball } = this.tiles, S = o._multiDrawStarts, C = o._multiDrawCounts, F = this.table.image.data; let k = 0; for (const [i, t] of this.turning) { if (k >= S.length) break; const q = i * 4; if (!count[i] || sees(ball[q], ball[q + 1], ball[q + 2], ball[q + 3]) < 0) continue; S[k] = start[i] * w; C[k] = count[i]; F[k++] = t.sign > 0 ? t.v : t.v - 1; } o._multiDrawCount = k; if (k) this.table.needsUpdate = true;
+    // The same pieces pass several cameras in a frame. Keep their order
+    // until one enters or leaves, and test visibility anew for each view.
+    const list = this.live ??= Array.from(this.turning.values());
+    const { start, count, ball } = this.tiles, S = o._multiDrawStarts, C = o._multiDrawCounts, F = this.table.image.data;
+    let k = 0, changed = false;
+    for (let j = 0; j < list.length && k < S.length; j++) {
+      const t = list[j], i = t.i, q = i * 4;
+      if (!count[i] || outside(ball[q], ball[q + 1], ball[q + 2], ball[q + 3])) continue;
+      S[k] = start[i] * w; C[k] = count[i];
+      const v = Math.fround(t.sign > 0 ? t.v : t.v - 1);
+      if (!Object.is(F[k], v)) { F[k] = v; changed = true; }
+      k++;
+    }
+    o._multiDrawCount = k;
+    if (changed) this.table.needsUpdate = true;
   }
   open() { for (const o of this.meshes) o.scene.add(o); this.ready = true; this.ok(); }
-  turn(i, on, done) { const T = this.tiles, t = this.turning.get(i); if (!this.ready) { T.show[i] = on ? 1 : 0; done?.(); return; } if (t) { t.on = on; t.done = done; return; } if (!!T.show[i] === on) { done?.(); return; } T.show[i] = 0; this.turning.set(i, { sign: on ? -1 : 1, v: on ? 0 : 1, on, done }); this.shown(); }
+  turn(i, on, done) { const T = this.tiles, t = this.turning.get(i); if (!this.ready) { T.show[i] = on ? 1 : 0; done?.(); return; } if (t) { t.on = on; t.done = done; return; } if (!!T.show[i] === on) { done?.(); return; } T.show[i] = 0; this.live = null; this.turning.set(i, { i, sign: on ? -1 : 1, v: on ? 0 : 1, on, done }); this.shown(); }
   shown() { for (const m of this.meshes) m.visible = this.turning.size > 0; }
-  advance(dt) { if (!this.turning.size) return; for (const [i, t] of this.turning) { t.v += (t.on ? 1 : -1) * dt / TURN; if (t.v > 0 && t.v < 1) continue; this.turning.delete(i); this.tiles.show[i] = t.on ? 1 : 0; t.done?.(); } this.shown(); }
+  advance(dt) { if (!this.turning.size) return; for (const t of this.turning.values()) { t.v += (t.on ? 1 : -1) * dt / TURN; if (t.v > 0 && t.v < 1) continue; this.live = null; this.turning.delete(t.i); this.tiles.show[t.i] = t.on ? 1 : 0; t.done?.(); } this.shown(); }
 }
 // Moves all dissolves on once a frame. After a jump of the camera nothing dissolves: the new view is simply there.
 // The shaders for it are built after the first picture, when open() is called, so that no visitor waits for them; until then pieces switch at once.
