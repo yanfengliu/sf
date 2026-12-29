@@ -16,7 +16,7 @@ const _d = new THREE.Vector3(), { hypot, abs, atan2 } = Math;
 export class Exit {
   constructor(sf, button) {
     Object.assign(this, { sf, button, h: null, t: 0, on: false, gate: null, known: false, before: { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 50, mode: 'fly' }, held: -1 });
-    const s = this.sheet = document.createElement('canvas'); s.id = 'cut'; s.hidden = true; document.getElementById('c').after(s); this.pen = s.getContext('2d', { alpha: false });
+    const s = this.sheet = document.createElement('canvas'); s.id = 'cut'; s.hidden = true; s.width = s.height = 0; document.getElementById('c').after(s); this.pen = s.getContext('2d', { alpha: false });
     button.addEventListener('click', () => { this.leave(); sf.controls.el.focus({ preventScroll: true }); });
     // One step back at a time: Esc first closes a label or the panel, then leaves the house. Ahead of whoever closes them (select.js), or both would happen at once.
     addEventListener('keydown', ev => { if (ev.code !== 'Escape' || ev.repeat || sf.film?.on || sf.select.item || sf.panel?.open) return; this.leave(); }, { capture: true });
@@ -46,7 +46,19 @@ export class Exit {
     const on = !!(h || visit) && this.t > 0.15 && !c.trip; if (on !== this.on) { this.on = on; this.button.classList.toggle('on', on); document.body.classList.toggle('inside', on); }
     // The last view from outside that somebody chose, not one from the way in.
     if (!h && !visit && !c.trip && !sf.inside?.walker?.going) { this.known = !c.follow.on; const b = this.before, { position: p, quaternion: q, fov } = c.cam; b.p.copy(p); b.q.copy(q); b.fov = fov; b.mode = c.mode; }
-    if (this.held >= 0 && ++this.held > HOLD) { this.held = -1; const s = this.sheet; s.style.transition = `opacity ${FADE}ms ease-in-out`; s.style.opacity = 0; clearTimeout(this.end); this.end = setTimeout(() => { s.hidden = true; }, FADE + 60); }
+    if (this.held >= 0 && ++this.held > HOLD) {
+      this.held = -1;
+      const s = this.sheet;
+      s.style.transition = `opacity ${FADE}ms ease-in-out`;
+      s.style.opacity = 0;
+      clearTimeout(this.end);
+      this.end = setTimeout(() => {
+        // A hidden canvas still holds the full indoor picture. Drop it
+        // after the dissolve. A new cut cancels this timer before reuse.
+        s.hidden = true;
+        s.width = s.height = 0;
+      }, FADE + 60);
+    }
   }
 
   leave({ fly = false } = {}) {

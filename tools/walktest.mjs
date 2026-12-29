@@ -105,6 +105,10 @@ try {
   await state();
   await key.press('Escape'); await wait(1350);
   assert.equal((await state()).inside, undefined);
+  await page.waitForFunction(() => {
+    const s = sf.exit.sheet;
+    return s.hidden && s.width === 0 && s.height === 0;
+  }, null, { timeout: 4000 });
   console.log('Fences, gate, net, walk, sprint, stop, zoom, repeated view switches, fly, enter, turn and exit passed.');
 } finally {
   try { await context?.close(); } finally { await browser?.close(); }
