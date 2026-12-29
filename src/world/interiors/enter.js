@@ -82,11 +82,61 @@ export class Walker {
     const at = (access?.tread && !pavement ? [0.17, 0.21] : landing ? [0.52, 0.65] : [2.8, 2.2, 1.7, 1.3]).map(k => k + reach).map(k => [d.x + d.n[0] * k, d.z + d.n[1] * k]).find(p => !S?.inside(...p)); if (!at) return false; this.going = null; this.led = false; if (c.mode === 'walk' && this.h) c.setMode('fly');
     c.flyTo({ at, y: (landing || access?.bridge ? d.y : pavement ? this.ground(...at) : Math.max(this.ground(...at), Math.min(d.y, this.ground(...at) + 0.9))) + EYE, look: [d.x, d.y + 1.45, d.z], fov: 60 }, () => { c.setMode('walk'); if (landing || access?.bridge) Object.assign(c, { foot: d.y, footV: 0, drop: null }); this.going = { d, t: 0, s, landing, into, k: 0, v: 0, least: 1e9, still: 0 }; }); return true;
   }
+  // Direct walks should end on the level floor of the first room.
+  // Keep space for projecting trim where possible. A walker coasts
+  // for about 86 ms on release, plus at most one 50 ms frame.
+  hallStop(d, gate) {
+    const W = this.h.ways;
+    const at = (depth, r = BODY) => W.free(...W.toPlan(d.x - d.n[0] * depth, d.z - d.n[1] * depth), gate.y, r);
+    let room = -1, first = 0, last = 0, clear = 0;
+    for (let j = 8; j <= 36; j++) {
+      const depth = j / 20, q = at(depth);
+      if (!q || q.room < 0 || Math.abs(q.y - gate.y) > 0.06 || room >= 0 && room !== q.room) {
+        if (first) break;
+        continue;
+      }
+      first ||= depth; last = depth; room = q.room;
+      if (at(depth, BODY + 0.16)) clear = depth;
+    }
+    if (first && last === first) {
+      for (let j = 1; j < 5; j++) {
+        const t = first + j / 100, q = at(t);
+        if (!q || q.room !== room || Math.abs(q.y - gate.y) > 0.06) break;
+        last = t;
+      }
+    }
+    if (!first || clear >= 1.7 && last >= 1.75) return null;
+    return { first, last, aim: Math.max(0.41, (clear || last) - 0.2) };
+  }
   // One frame of that walk. It waits at the door for as long as the rooms behind it take, at most six seconds (twenty on the way home), three times that while the page is still getting rooms ready at all.
   guide(c) {
     if (this.going.air) { this.air(c, this.going); return; }
     const g = this.going, home = g.s && !this.it.expect ? this.it.houses.get(g.s.i)?.rooms?.get(g.s.room) : null; if (home) this.it.expect = { i: g.s.i, home: home.home }; const p = c.cam.position, d = g.d, off = (p.x - d.x) * d.n[0] + (p.z - d.z) * d.n[1]; g.t += this.it.open ? this.dt : this.dt / 3; if (c.mode !== 'walk' || c.trip || c.keys.size || c.drag?.moved > 3) { this.stop('left'); return; } if (g.s && this.h?.i === g.s.i) { this.led = true; this.lead(c, g); return; }
+    if (!g.s && !g.checked && this.h) {
+      g.checked = true;
+      if (g.into === 1.5 && !g.landing && d.kind === 'home') {
+        const gate = this.h.ways.gates.find(q => q.door === this.h.doors?.get(d.no));
+        if (gate && !gate.shop) g.hall = this.hallStop(d, gate);
+      }
+    }
+    let speed;
+    if (g.hall) {
+      const { first, last, aim } = g.hall;
+      if (last - first < 0.1) c.speed = Math.min(c.speed ?? 1.2, 1.2); // approach at stair pace
+      speed = SLOW * 0.5 * Math.hypot(c.vel.x + c.lead.x, c.vel.z + c.lead.z);
+      g.into = Math.min(1.5, Math.max(first - speed * 0.08, Math.min(last - speed * 0.14, aim)));
+    }
     if (g.t > (g.s ? 20 : d.open > 0.3 ? 12 : 6)) { if (g.s) this.other(g.s, 'door'); else this.stop('door'); return; } if (!g.s) { if (off < g.least - 0.04) { g.least = off; g.still = 0; } else g.still += this.dt; } if (off < -g.into || !g.s && off < -0.4 && g.still > 0.6) {
+      // A very short landing may be narrower than one rendered
+      // stride. Only take away excess momentum on that last frame.
+      if (g.hall) {
+        const room = Math.max(0, g.hall.last + off);
+        const coast = speed * 0.09;
+        if (coast > room) {
+          c.vel.multiplyScalar(room / coast);
+          c.lead.multiplyScalar(room / coast);
+        }
+      }
       if ((g.landing || g.into < 1.5) && off >= -1.5 && this.h) this.faceHall(c, d);
       this.stop('there'); return;
     } // in, or as far in as the hall goes
