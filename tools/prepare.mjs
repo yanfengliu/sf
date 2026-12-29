@@ -7,18 +7,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { chromium } from 'playwright'; import sharp from 'sharp'; import { pack } from './bake/pack.mjs'; import { AREA } from '../src/world/clear.js';
 const url = process.argv[2] || (process.env.SF_PAGE ?? 'http://localhost:5211') + '/', OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public/world');
 const save = (n, items, hints) => { const u = pack(items, hints); fs.writeFileSync(path.join(OUT, n), u); return `${n} ${(u.length / 1e6).toFixed(2)} MB`; };
-// Check both surveys before using their results. A failed read of the heights can leave a full-sized map where even the piers are open water.
-function checkLee() {
-  const maps = sf.made?.lee; if (maps?.length !== 2) throw new Error('the map of the harbour is missing');
-  for (const [i, { W, H, data }] of maps.entries()) {
-    const a = data?.a?.array, name = i ? 'harbour' : 'shore';
-    if (!Number.isInteger(W) || !Number.isInteger(H) || W < 1 || H < 1 || a?.length !== W * H * 4) throw new Error('incomplete map of the ' + name);
-    let dry = false, wet = false, relief = false;
-    for (let k = 0; k < a.length; k += 4) { if (a[k]) wet = true; else dry = true; if (a[k + 2] !== a[2]) relief = true; }
-    if (!dry || !wet) throw new Error('the ' + name + ' survey has no ' + (wet ? 'land' : 'water'));
-    if (i && !relief) throw new Error('the harbour survey has constant water depth');
-  }
-}
+function checkLee() { const issue = sf.water.shelterIssue(sf.made?.lee); if (issue) throw new Error(issue); }
 async function capture() {
   const b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--sf-prepare=' + process.pid] }); let c;
   try {

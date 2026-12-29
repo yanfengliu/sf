@@ -8,6 +8,7 @@ const opaque = new THREE.Scene(), tree = new THREE.Mesh(), house = new THREE.Mes
 opaque.add(house, tree);
 let target;
 const draws = [], r = {
+  domElement: new EventTarget(),
   setRenderTarget(t) { target = t; }, setClearColor() {}, clear() {},
   render(scene) { draws.push([scene, target, house.visible, tree.visible]); },
 };
@@ -88,3 +89,25 @@ assert.equal(writes(b.pDone.scene).length, 3);
 assert(writes(b.pDone.scene).every(v => v === b.vol));
 assert(writes(b.pProbe.scene).every(v => v === b.work));
 console.log('All three lighting passes reuse one completed volume');
+
+// The same map check protects the prepared maps and the decoded file.
+const maps = water.survey(ground, harbour);
+assert.equal(water.shelterIssue(maps), null);
+const saved = maps.map((m, i) => ({ ...m, name: i ? 'harbour' : 'shore' }));
+assert.equal(water.shelterIssue(saved), null);
+for (const m of [null, [maps[0]], saved.slice().reverse(), [maps[0], { ...fine, H: 1 }], [maps[0], { ...fine, res: 0 }], [maps[0], { ...fine, data: {} }]]) assert(water.shelterIssue(m));
+const flat = structuredClone(maps);
+for (let i = 2; i < a.length; i += 4) flat[1].data.a.array[i] = 121;
+assert.match(water.shelterIssue(flat), /depth/);
+let disposed = 0;
+b.top.addEventListener('dispose', () => disposed++);
+for (const [sheltered, changes] of [[true, 1], [true, 1], [false, 2], [false, 2]]) {
+  b.photograph(new Set([tree]), undefined, false, undefined, sheltered);
+  assert.equal(b.top.texture.format, sheltered ? THREE.RGFormat : THREE.RGBAFormat);
+  assert.equal(b.u.tTop.value, b.top.texture);
+  assert.equal(disposed, changes);
+  assert.equal(water.survey(ground, harbour).length, sheltered ? 1 : 2);
+}
+r.domElement.dispatchEvent(new Event('webglcontextlost'));
+assert.equal(disposed, 3);
+console.log('Compact and survey height pictures, map validation and repeated use checked');
