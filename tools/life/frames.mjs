@@ -12,6 +12,8 @@ import { OrthographicCamera, PerspectiveCamera, Vector3 } from 'three';
 import { boxOf, sheetsNear } from '../../src/world/sheets.js';
 import { WHY, act } from '../../src/life/acts.js';
 import { Stream, PIECE, laid } from '../../src/world/life/stream.js';
+import { WAY } from '../../src/life/way.js';
+import { END } from '../../src/world/life/net.js';
 import { Guests } from '../../src/world/life/residents.js';
 import { Doors } from '../../src/world/buildings/swing.js';
 import { Distant, eyeDistance } from '../../src/world/life/distant.js';
@@ -118,6 +120,29 @@ function nearby() {
   assert.equal(pass(.62, 7.5), 0);
   assert.equal(pass(.46, 7.5), -.3);
   assert.equal(pass(.46, 7.5, true), 0);
+}
+
+// A wait at a crossing shifts the start of the next step. Its timing
+// must follow the actual corner, even when the rest of the way is straight.
+function crossing() {
+  const S = new Stream(), net = {
+    len: [6, 8, 6], kind: [WAY.WALK, WAY.SIGNAL, WAY.WALK],
+    at: e => [[0, 6, 14][e], 0, 1, 0, 0, 0], time: e => [5, 18, 5][e],
+    rim: () => [5.4, 0, 1, 0, 1, 1, 1, 1, 2],
+    each(e, a, b, visit) { visit([6, 14, 20][e], 0, 1, 0, 0); }
+  };
+  const W = { wk: [END.border << 1 | END.border << 3], wt: [10], wa: [0], wb: [1] };
+  const it = { i: 0, f: { W }, walk: true, way: [[0, 0, 1], [1, 0, 1], [2, 0, 1]] };
+  const g = { it, sheet: { name: 'K3', x: 0, z: 0, lights: new Map([[1, {}]]), net }, who: [{ id: 19, x: NaN }], segs: [], end: 38 };
+  S.red = () => 2;
+  S.beyond = () => 0;
+  assert.ok(S.walk(g, 10, null));
+  const s = g.segs[0], i = s.wait.indexOf(1);
+  assert.ok(i > 0 && s.hold?.[i] === i && s.X[i] === 5.4);
+  for (let k = i + 1; k < s.n; k++) {
+    const a = S.place(s, 0, k - 1, []), b = S.place(s, 0, k, []);
+    assert.equal(s.T[k], s.T[k - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]) / s.V[k]);
+  }
 }
 
 function draw() {
@@ -566,6 +591,7 @@ function replay(messages, hz) {
 
 distances();
 nearby();
+crossing();
 growth();
 queues();
 hours();
@@ -575,7 +601,7 @@ shadows();
 owners();
 grilles();
 if (args.checks) {
-  console.log('Distances, neighbours, arrivals, motion queues, hour lookups, playgrounds, gestures, shadows, leash owners, grilles and time jumps passed');
+  console.log('Distances, neighbours, crossings, arrivals, motion queues, hour lookups, playgrounds, gestures, shadows, leash owners, grilles and time jumps passed');
 } else {
   const messages = await capture();
   const reference = replay(messages, 60);

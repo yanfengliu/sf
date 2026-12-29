@@ -556,9 +556,27 @@ export class Stream {
     if (assigned) insertApproach(s, legs, visit);
     this.lanes(s, who, id); if (sheet.name === 'E2') Gate.passing(s); if (s.last) this.arrange(s, s.last);
     // Time: the pace of this walk, a little faster or slower to be there when they should, and the wait for the light that is really shown.
-    const long = (a, b) => { let d = 0; for (let j = a + 1; j <= b; j++) { this.place(s, s.front, j - 1, OA); this.place(s, s.front, j, OB); d += hyp(OB[0] - OA[0], OB[1] - OA[1]); } return d; }; let left = 0, hold = 0, now = t, land = 0; for (const l of legs) { l.push(long(l[0], l[1])); left += l[6] / l[2]; hold += l[3]; }
+    // While finding the total length, use the still-empty arrival
+    // slots for exact segment lengths. Each arrival replaces its length.
+    // A wait can move its corner and earlier steps. Recompute the
+    // step leaving the corner, then reuse the unchanged lengths ahead.
+    const long = (a, b, save = false) => {
+      if (a >= b) return 0;
+      this.place(s, s.front, a, OA);
+      let x = OA[0], z = OA[1], sum = 0;
+      for (let j = a + 1; j <= b; j++) {
+        this.place(s, s.front, j, OA);
+        const d = hyp(OA[0] - x, OA[1] - z);
+        if (save) s.T[j] = d;
+        sum += d;
+        x = OA[0]; z = OA[1];
+      }
+      return sum;
+    };
+    let left = 0, hold = 0, now = t, land = 0;
+    for (const l of legs) { l.push(long(l[0], l[1], true)); left += l[6] / l[2]; hold += l[3]; }
     const own = clamp((hours - nets - hold) / Math.max(1, left), run ? 0.3 : 0.68, 1.6), top = run ? 4.8 : 1.9; g.pace = own; s.T[0] = t;
-    for (const [no, [a, b, v, w, kind, e]] of legs.entries()) {
+    for (const [no, [a, b, v, w, kind, e, distance]] of legs.entries()) {
       if (kind === -3) {
         s.T[1] = belt.board; s.V[1] = long(0, 1) / 0.75;
         for (let i = 2; i <= b; i++) {
@@ -567,9 +585,14 @@ export class Stream {
         }
         left -= long(a, b) / v; now = s.T[b]; continue;
       }
-      const f = clamp((hours - now - hold) / Math.max(1, left), own * 0.92, own * 1.15), speed = Math.min(kind === -2 ? run ? 1.6 : 1.1 : top, v / f); /* nobody races down the stairs */ let j = a; const nat = long(a, b) / v; if (CROSS(kind)) { let at = a + 1; while (at < b && !s.wait[at]) at++; if (s.wait[at]) {
+      const f = clamp((hours - now - hold) / Math.max(1, left), own * 0.92, own * 1.15), speed = Math.min(kind === -2 ? run ? 1.6 : 1.1 : top, v / f); /* nobody races down the stairs */ let j = a; const nat = (s.hold?.[a] ? long(a, b) : distance) / v; if (CROSS(kind)) { let at = a + 1; while (at < b && !s.wait[at]) at++; if (s.wait[at]) {
         for (let q = a + 1; q < at; q++) { now += long(q - 1, q) / speed; s.T[q] = now; s.V[q] = speed; } const q = kind === WAY.SIGNAL ? this.light(sheet, e) : null, need = Math.min(long(at, b) / speed, 16) + (q ? this.beyond(s, sheet, legs, no, q, speed) : 0), on = s.bare?.[at] && land > 0 && long(land, at) < 14 /* still on the street: go on */, red = q ? this.red(q, now, need) : 0, wt = on ? 0 : q ? (red > 0.01 ? red + 0.3 + 1.2 * R('sets out', id, e) : 0) : kind === WAY.SIGNAL ? 12 * R('waits', id, e) : kind === WAY.MARKED ? 1.4 * R('looks', id, e) : 2.6 * R('looks', id, e); const go = now + (wt > 0.35 ? wt : 0); if (wt > 0.8) { let q = this.curb(s, at, who.length, now, go, id, land); for (; q < at; q++) if (q) s.T[q] = s.T[q - 1] + long(q - 1, q) / (s.V[q] || speed); now = s.T[at - 1]; } now = Math.max(go + (wt > 0.8 ? s.B[at] * 0.45 : 0), now + (wt > 0.8 ? 0.2 : 0)); s.T[at] = now; if (q && !on) (s.sig ??= {})[at] = [q, need]; (s.land ??= {})[at] = land; j = at; } land = b; }
-      for (let q = j + 1; q <= b; q++) { this.place(s, s.front, q - 1, OA); this.place(s, s.front, q, OB); now += hyp(OB[0] - OA[0], OB[1] - OA[1]) / speed; s.T[q] = now; s.V[q] = speed; } left -= nat; hold -= w;
+      for (let q = j + 1; q <= b; q++) {
+        now += (s.hold?.[q - 1] ? long(q - 1, q) : s.T[q]) / speed;
+        s.T[q] = now;
+        s.V[q] = speed;
+      }
+      left -= nat; hold -= w;
     }
     this.pace(s, who.length);
     if (s.approach) passChairs(this, s, visit);
