@@ -113,20 +113,46 @@ function fanlight(F, op, how, rise, lod) {
 }
 
 // Recessed porch: steps up, side walls, door with transom, lamp.
+// One plain inward leaf. Keep its closed face and latch on the opening
+// survey. The pin stands 18 mm in from its edge, on the inside face.
+// Allow the closing edge to turn past the jamb on its way off the stop.
+const HOME_PIN = { along: 0.018, back: 0.038, gap: 0.004, head: 0.003 };
+function weatherstrip(F, a, b, low, high, d) {
+  const { gap, head } = HOME_PIN, n = [-F.n[0], 0, -F.n[1]];
+  const strip = (x, y, u, v, e, faces) => {
+    F.box(x, u, y, v, d + e, d + 0.024, faces);
+    const at = (p, h) => F.p(p, h, d + e);
+    F.g.quad(at(u, y), at(x, y), at(x, v), at(u, v), n);
+  };
+  strip(a - gap, low, a + 0.005, high - 0.005, 0.018, 'FR');
+  strip(b - 0.005, low, b + gap, high - 0.005, 0.014, 'FL');
+  strip(a - gap, high - 0.005, b + gap, high + head, 0.018, 'FB');
+}
 export function entry(F, op, st, lod, R) {
   const { s0, s1, y0, y1, gnd, floor } = op, g = F.g, r = op.r, W = s1 - s0, cs = (s0 + s1) / 2, sd = op.seed; if (lod > 1) { g.ao = 0.4; g.pen(MAT.STUCCO, shade(st.porchCol, 0.6), sd); F.front(s0, s1, Math.max(y0, gnd - 0.1), y1, 0.012, (s, y) => [s, y, y - gnd, 2]); g.ao = 0.6; doorLeaf(F, cs - 0.45, cs + 0.45, floor, Math.min(y1 - 0.1, floor + 2.1), 0.018, st.doorCol, sd, st.doorKind); g.ao = 1; return; } const P = (s, y, d) => F.p(s, y, d), n = F.out, t = F.t;
   g.ao = 0.62; g.pen(st.porchMat ?? MAT.STUCCO, st.porchCol, sd); for (const [s, k] of [[s0, 1], [s1, -1]]) g.quad(P(s, y0, 0), P(s, y0, -r), P(s, y1, -r), P(s, y1, 0), [t[0] * k, 0, t[1] * k], [[0, y0, y0 - gnd, 2], [r, y0, y0 - gnd, 2], [r, y1, y1 - gnd, 2], [0, y1, y1 - gnd, 2]]);
   g.quad(P(s0, y1, 0), P(s1, y1, 0), P(s1, y1, -r), P(s0, y1, -r), [0, -1, 0], [[0, 0, 0, 0], [W, 0, 0, 0], [W, r, 0, 0], [0, r, 0, 0]]);
   const nd = st.type === undefined ? 0 : clamp(Math.floor((W - 0.08) / 0.84), 1, op.doors || 1), dw = nd > 1 ? Math.min(0.92, (W - 0.1) / nd - 0.12) : Math.min(0.95, W - 0.16), dbl = op.doors > 1 && W > 1.75, dh = 2.08, top = Math.min(y1 - 0.06, floor + dh + 0.42); 
   const doors = nd > 1 ? Array.from({ length: nd }, (_, i) => s0 + 0.05 + (W - 0.1) * (i + 0.5) / nd) : dbl && !nd ? [cs - dw / 2 - 0.08, cs + dw / 2 + 0.08] : [cs], high = top - floor > dh + 0.18 ? top : Math.min(top, floor + dh), wall = (p, q, v0, v1) => { if (q - p > 0.002 && v1 - v0 > 0.002) F.front(p, q, v0, v1, -r, (s, y) => [s, y, y - gnd, 2]); };
-  g.pen(st.porchMat ?? MAT.STUCCO, st.porchCol, sd); { let p = s0; for (const c of doors) { const a = c - dw / 2, b = c + dw / 2; wall(p, a, y0, y1); wall(a, b, y0, floor); wall(a, b, high, y1); p = b; } wall(p, s1, y0, y1); } g.ao = 0.75; // the wall at the back of the porch, open behind the doors
+  const pin = doors.length === 1 && !op.gate && !op.outward && dw >= 0.9 - 1e-6 && top >= floor + dh ? HOME_PIN : null;
+  const gap = pin?.gap ?? 0, lift = pin?.head ?? 0;
+  g.pen(st.porchMat ?? MAT.STUCCO, st.porchCol, sd); { let p = s0; for (const c of doors) { const a = c - dw / 2, b = c + dw / 2; wall(p, a - gap, y0, y1); wall(a - gap, b + gap, y0, floor); wall(a - gap, b + gap, high + (high === top && top > floor + dh + 0.18 ? 0 : lift), y1); p = b + gap; } wall(p, s1, y0, y1); } g.ao = 0.75; // the wall at the back of the porch, open behind the doors
   // A rectangular grille must pass below the arch, even at the jamb.
   const shape = W > 1.7 ? 'seg' : 'round';
   const rise = op.gate && (op.porch === 'arch' || op.porch === 'tunnel')
     ? riseOf(shape, W, y1 - Math.max(y0, gnd)) : 0;
   const head = y1 - Math.max(0.06, rise + 0.04);
   const low = Math.max(floor, gnd) + 0.05, gates = W > 1.35 ? [[s0, cs - 0.006], [cs + 0.006, s1]] : [[s0, s1]], bars = op.gate && g.open ? { a: [P(s0, 0, -0.1)[0], P(s0, 0, -0.1)[2]], b: [P(s1, 0, -0.1)[0], P(s1, 0, -0.1)[2]], y0: low, y1: head, leaves: gates.length } : null;
-  for (const c of doors) { const a = c - dw / 2, b = c + dw / 2; if (g.open) note(F, 'door', a, b, floor, Math.min(top, floor + dh), -r, { door: 'home', floor, seed: sd + (c > cs ? 7 : 0), swing: 1, hinge: 0, col: st.doorCol, look: st.doorKind, ...(op.outward ? { out: 1 } : {}), ...(bars ? { gate: bars } : {}) }); g.pen(MAT.TRIM, st.trimCol, sd); F.box(a - 0.07, a, floor, top + 0.06, -r, -r + 0.05, 'FLR'); F.box(b, b + 0.07, floor, top + 0.06, -r, -r + 0.05, 'FLR'); F.box(a - 0.07, b + 0.07, top, top + 0.07, -r, -r + 0.05, 'FTB'); if (top - floor > dh + 0.18) { if (g.open) note(F, 'window', a, b, floor + dh, top, -r + 0.012, { seed: sd, cover: 1, room: 1, frame: 0, col: st.trimCol, over: 1 }); F.box(a, b, floor + dh, floor + dh + 0.06, -r, -r + 0.045, 'FTB'); pane(F, a, b, floor + dh + 0.06, top, -r + 0.012, { s0: a, s1: b, y0: floor + dh, y1: top, seed: sd, cover: 1, room: 1 }); } g.moves(() => { doorLeaf(F, a, b, floor, Math.min(top, floor + dh), -r + 0.014, st.doorCol, sd + (c > cs ? 7 : 0), st.doorKind, !lod); if (!lod) { g.pen(MAT.METAL, [150, 128, 80], sd); F.box(b - 0.09, b - 0.05, floor + 0.95, floor + 1.13, -r + 0.014, -r + 0.05); } }); }
+  for (const c of doors) { const a = c - dw / 2, b = c + dw / 2; if (g.open) note(F, 'door', a, b, floor, Math.min(top, floor + dh), -r, { door: 'home', floor, seed: sd + (c > cs ? 7 : 0), swing: 1, hinge: 0, col: st.doorCol, look: st.doorKind, ...(pin ? { pin } : {}), ...(op.outward ? { out: 1 } : {}), ...(bars ? { gate: bars } : {}) }); g.pen(MAT.TRIM, st.trimCol, sd);
+    F.box(a - 0.07, a - gap, floor, top + 0.06, -r, -r + 0.05, 'FLR');
+    F.box(b + gap, b + 0.07, floor, top + 0.06, -r, -r + 0.05, 'FLR');
+    F.box(a - 0.07, b + 0.07, Math.max(top, Math.min(top, floor + dh) + lift), top + 0.07, -r, -r + 0.05, 'FTB');
+    if (pin) weatherstrip(F, a, b, floor, floor + dh, -r);
+    if (top - floor > dh + 0.18) { if (g.open) note(F, 'window', a, b, floor + dh, top, -r + 0.012, { seed: sd, cover: 1, room: 1, frame: 0, col: st.trimCol, over: 1 }); F.box(a - gap, b + gap, floor + dh + lift, floor + dh + 0.06, -r, -r + 0.045, 'FTB');
+      if (pin) {
+        F.box(a - gap, a, floor + dh + 0.06, top, -r, -r + 0.05, 'FR');
+        F.box(b, b + gap, floor + dh + 0.06, top, -r, -r + 0.05, 'FL');
+      } pane(F, a, b, floor + dh + 0.06, top, -r + 0.012, { s0: a, s1: b, y0: floor + dh, y1: top, seed: sd, cover: 1, room: 1 }); } g.moves(() => { doorLeaf(F, a, b, floor, Math.min(top, floor + dh), -r + 0.014, st.doorCol, sd + (c > cs ? 7 : 0), st.doorKind, !lod); if (!lod) { g.pen(MAT.METAL, [150, 128, 80], sd); F.box(b - 0.09, b - 0.05, floor + 0.95, floor + 1.13, -r + 0.014, -r + 0.05); } }); }
   if (op.stair) { g.pen(MAT.STONE, st.stepCol, sd, 9); g.ao = 0.85; F.box(s0, s1, floor - 0.4, floor, -r, Math.min(0, op.stair.d0), 'FT'); g.ao = 1; } else {
   // steps: treads run back into the recess
   const rise = floor - gnd, k = Math.max(1, Math.round(rise / 0.17)); g.pen(MAT.STONE, st.stepCol, sd, 9); g.ao = 0.85; if (rise > 0.2 && (r - 0.55) / k < 0.2) { // no room for them inside: a stoop in front of the wall
