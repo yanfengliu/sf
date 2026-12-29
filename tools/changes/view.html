@@ -201,7 +201,7 @@ function show() {
   size();
   // The plan occupies the left of the picture. Show it in full until
   // the viewer makes their own choice.
-  compare(mode ?? (c.key === 'wayfinding' ? 'right' : 'both'));
+  compare(mode ?? (['wayfinding', 'apartments'].includes(c.key) ? 'right' : 'both'));
 }
 function go(i, n = 0) {
   const c = chapters[i];
