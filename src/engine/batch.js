@@ -420,6 +420,7 @@ export class Group extends Grouped {
   // Compare the words the shader will read. Two different lists can have the
   // same running sum. Once a bit differs it must stay marked until the upload.
   end() {
+    if (!this.k) { this._multiDrawCount = 0; this.visible = false; return; }
     const { P, V, k, per, at, list, table } = this, S = this._multiDrawStarts, C = this._multiDrawCounts;
     let d = 0, o = 0, changed = 0;
     for (let p = 0; p < this.parts; p++) {
