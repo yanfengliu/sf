@@ -12,10 +12,12 @@
 // A door: { home or town: number of its house, no: its number in openings(record), kind: 'home' | 'shop', unit, x, y, z: middle of its sill, a, b: the ends of the leaf in plan, n: the way out of the house, w, y0, y1, out: 1 if it opens outwards, open: how far it stands open now, 0 to 1 }
 //
 // Whoever draws something that turns with such a leaf (its inner face, a real pane: ../interiors/) takes AJAR into the vertex shader and `leaves` into the uniforms, and calls ajar(p, was, n, second) for the corners of that piece alone, never for the wall or the frame around it. second: true for the leaf that hangs at b when there are two.
+import { UniformRows } from '../../engine/rows.js';
 import { leavesOf } from './doors.js';
 
 const MOST = 16, OPENS = 0.95, SHUTS = 1.25, WIDE = 1.5; // leaves that can stand open at a time; seconds; the angle of a door that is wide open
-export const leaves = { uLeaf: { value: new Float32Array(MOST * 8) }, uLeaves: { value: 0 } };
+const rows = new UniformRows(MOST, 8);
+export const leaves = { uLeaf: rows.uniform, uLeaves: { value: 0 } };
 // uLeaf, two for each leaf: its hinge in plan, the angle now and the angle one frame ago; from the hinge to the free edge in plan, foot (10,000 more for the second of two leaves) and head (10,000 more for a leaf that opens outwards). p, was: a corner now and one frame ago, both in the shut door; n: its normal.
 // ajarBy: how far the leaf has turned into the house, 0 to 1. What stands in the hall sees the sky only through the doorway, so the shader of the houses takes four fifths of the sky and of its mirror image away; a gate that opens towards the street keeps all of it.
 export const AJAR = /* glsl */`uniform highp vec4 uLeaf[${MOST * 2}]; uniform int uLeaves;
@@ -127,7 +129,7 @@ export class Doors {
   // Once a frame. dt: seconds; something huge brings every leaf to where it is going at once, for still pictures.
   update(dt) {
     this.streamed = true;
-    if (!this.open_.size) { leaves.uLeaves.value = 0; return; }
+    if (!this.open_.size) { leaves.uLeaves.value = rows.use(0); return; }
     for (const d of this.open_) {
       d.was = smooth(Math.max(d.v, d.visit || 0));
       d.v = d.to > d.v ? Math.min(d.to, d.v + dt / OPENS) : Math.max(d.to, d.v - dt / SHUTS);
@@ -136,7 +138,7 @@ export class Doors {
   }
   write(still) {
     let k = 0;
-    const U = leaves.uLeaf.value;
+    const U = rows.data;
     for (const d of this.open_) {
       d.open = smooth(Math.max(d.v, d.visit || 0));
       if (!d.open && !d.to && !d.was) { this.open_.delete(d); continue; }
@@ -148,7 +150,7 @@ export class Doors {
         k += 8;
       }
     }
-    leaves.uLeaves.value = k / 8;
+    leaves.uLeaves.value = rows.use(k / 8);
   }
 }
 export const doors = new Doors();
