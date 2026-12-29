@@ -214,3 +214,27 @@ for (const [id, units] of [[553, [1, 2, 3]], [1355, [3]]]) {
   assert.deepEqual(P.lack, []);
 }
 console.log('All three landing apartments and the home under the roof have complete fittings.');
+
+// A windowless roof cap in this tower fits a stair and shared store.
+// Retain all 17 household destinations on the habitable floors below.
+{
+  const id = 423, house = layout(all[id], openings(all[id]), known[id]);
+  const { homes, zones, stairs, lack } = house.P, w = new Ways(ways(house));
+  assert.equal(homes.length, 17);
+  assert.deepEqual(lack, []);
+  assert(stairs.some(s => s.to === 16 && s.owner < 0));
+  assert(zones.every(z => z.k !== 16 || z.home < 0));
+  for (const h of homes) {
+    assert.deepEqual(h.floors, [h.id === 16 ? 14 : h.id]);
+    for (const take of [h.id, { home: h.id + 17 }])
+      assert.equal(zones[spotOf(house, take, place, w).room].home, h.id);
+  }
+  for (const unit of [14, 15, 16]) {
+    privateRooms(house, id, unit);
+    const rooms = zones.filter(z => z.home === unit);
+    assert(rooms.some(z => z.name === 'living' && z.wins.length));
+    assert(rooms.some(z => z.name === 'bed' && z.wins.length));
+    assert(rooms.some(z => z.name === 'bath'));
+  }
+}
+console.log('The roof houses no residents. All 17 apartments keep their selectors.');

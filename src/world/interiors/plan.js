@@ -271,7 +271,39 @@ function walkUp(P, up, low, u, ground = 0) {
   }
   if (!q && up.length === 1 && u === 1) return house(P, up, low); if (q) addStair(P, { ...q, fromStreet: P.S.split }, served, -1); else if (all.length > 1) served = [all.find(l => l.k === ent.k) ?? up[0]]; else return stack(P, up, low, groups, count); const list = q ? [{ q, set: served }] : [], whole = [...new Set([...all, ...low])].sort((a, b) => a.k - b.k); list.push(...connect(P, whole, served, -1, l => { let s = l.loops; const t = steps(l, list.slice(0, q ? 1 : 0)); for (const r of [...t.solids, ...t.lands]) s = minus(s, r); if (l.k === ent.k) s = minus(s, m); return s; })); if (!list.length) return stack(P, up, low, groups, count); served = whole.filter(l => list.some(x => x.set.includes(l)));
   for (const l of served) { const t = steps(l, list), c = commons(P, l, t.solids, t.lands); l.pub = zone(P, l, -1, 'lobby', c.pub, { public: true }); l.free = c.free; }
-  groups.forEach((g, gi) => { const ls = up.slice(g.from, g.to + 1).filter(l => served.includes(l)); if (!ls.length) return; if (ground && gi === 0) { for (const l of ls) stalls(P, l, l.free); return; } if (ls.length > 1) { home(P, ls.map((l, i) => ({ l, loops: l.free, touches: doorsOff(l, l.free, l.pub.loops).map(d => d.t) })), P.F.homes?.[nth(P)], { door: { k: ls[0].k }, stairInside: true }); return; } const l = ls[0]; if (g.c === 1) { const w = apart(l.free, l.pub.loops); home(P, [{ l, loops: w[0], touches: doorsOff(l, w[0], l.pub.loops).map(d => d.t) }], P.F.homes?.[nth(P)], { door: { k: l.k } }); for (const p of w.slice(1)) { if (livable(l, p, 38) && touching(p, l.pub.loops) > 900) home(P, [{ l, loops: p, touches: doorsOff(l, p, l.pub.loops).map(d => d.t) }], null, { door: { k: l.k }, extra: true }); else spare(P, l, p); } return; } // the other side of the stair is a flat of its own, even if no record knows it
+  // The stair head can pass the gross floor test but have less than
+  // a room left. Share a large floor below, keeping the last selector
+  // for the displaced flat and keeping the stairs up to the store.
+  const roof = up.at(-1);
+  let divide;
+  if (!ground && n === u && u === P.F.units && P.kind === 'homes' &&
+      roof === P.S.levels.at(-1) && roof.k >= P.S.nf && !roof.wins.length && !roof.doors.length &&
+      roof.free && area(roof.free) < 12 && P.stairs.some(s => s.owner < 0 && s.to === roof.k)) {
+    for (let i = n - 2; i > 0; i--) {
+      const l = up[i];
+      if (!l.free || l.doors.length || area(l.free) < 100) continue;
+      // Leave a 2.1 m vestibule to the front flat. The other door
+      // uses the adjacent side of the landing.
+      const [x, z] = box(l.pub.loops), end = z - 2100;
+      const back = cut(l.free, 1, end, 1), entry = cut(back, 1, z, -1);
+      const first = join([cut(back, 1, z, 1), cut(entry, 0, x, -1)]);
+      const last = join([cut(l.free, 1, end, -1), cut(entry, 0, x, 1)]);
+      if (Math.abs(area(first) + area(last) - area(l.free)) < .002 && area(first) > 70 &&
+          [first, last].every(p => parts(p).length === 1 &&
+          livable(l, p, 34) && doorsOff(l, p, l.pub.loops)[0].c) &&
+          !P.keep.some(q => overlap(first, q) > .001 && overlap(last, q) > .001)) {
+        divide = { l, first, last }; break;
+      }
+    }
+  }
+  groups.forEach((g, gi) => {
+    if (divide && (up[g.from] === divide.l || up[g.from] === roof)) {
+      const { l, first, last } = divide, loops = up[g.from] === roof ? last : first;
+      home(P, [{ l, loops, touches: doorsOff(l, loops, l.pub.loops).map(d => d.t) }], P.F.homes?.[nth(P)], { door: { k: l.k } });
+      if (up[g.from] === roof) commonFloor(P, roof, roof.free);
+      return;
+    }
+    const ls = up.slice(g.from, g.to + 1).filter(l => served.includes(l)); if (!ls.length) return; if (ground && gi === 0) { for (const l of ls) stalls(P, l, l.free); return; } if (ls.length > 1) { home(P, ls.map((l, i) => ({ l, loops: l.free, touches: doorsOff(l, l.free, l.pub.loops).map(d => d.t) })), P.F.homes?.[nth(P)], { door: { k: ls[0].k }, stairInside: true }); return; } const l = ls[0]; if (g.c === 1) { const w = apart(l.free, l.pub.loops); home(P, [{ l, loops: w[0], touches: doorsOff(l, w[0], l.pub.loops).map(d => d.t) }], P.F.homes?.[nth(P)], { door: { k: l.k } }); for (const p of w.slice(1)) { if (livable(l, p, 38) && touching(p, l.pub.loops) > 900) home(P, [{ l, loops: p, touches: doorsOff(l, p, l.pub.loops).map(d => d.t) }], null, { door: { k: l.k }, extra: true }); else spare(P, l, p); } return; } // the other side of the stair is a flat of its own, even if no record knows it
     const regs = halves(P, l, g.c, l.pub.loops); for (const p of regs) { if (area(p) < 16 && regs.length > 1 || area(p) < 11) { spare(P, l, p); continue; } home(P, [{ l, loops: p, touches: doorsOff(l, p, l.pub.loops).map(d => d.t) }], P.F.homes?.[nth(P)], { door: { k: l.k } }); } });
   for (const l of served.filter(x => !up.includes(x))) commonFloor(P, l, l.free); for (const l of [...low, ...up].filter(x => !served.includes(x))) for (const p of parts(l.loops)) spare(P, l, p); return null;
 }
