@@ -56,4 +56,5 @@ export const chapters = [
   ['washstand', 'bc747a8', 'sink', 'Room for a washbasin', 'A shower that opens along the aisle leaves a corner for the sink and mirror. Look at the print beyond the glass.'],
   ['hem', '141e3e0', 'stride', 'Through the turn', 'Watch the hem near the raised heel of the runner. The shoes stay in place as the fabric comes free.'],
   ['apartments', '65f7dab', 'front', 'Two homes on one landing', 'The same living room from the same spot. Look at the plan on the left. The player is in Apt A. Open the plan with M and select Apt B to see inside the other home.'],
+  ['private-halls', '5581f81', 'entry', 'A hall of their own', 'Look at the plan at lower left. The entrance at the gold dot now opens into a hall beside the bathroom. The player and camera stay in place in each pair.'],
 ];
