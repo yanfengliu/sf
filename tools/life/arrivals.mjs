@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Stream, LEAD } from '../../src/world/life/stream.js';
-import { at, road, inFile, column, meeting, keepRight } from '../../src/world/life/gate.js';
+import { at, road, fit, LG, inFile, column, meeting, keepRight } from '../../src/world/life/gate.js';
 import { M } from '../../src/world/life/styles.js';
 import { unpack } from '../bake/pack.mjs';
 import { args } from './open.mjs';
@@ -170,6 +170,56 @@ function approaching() {
   }
 }
 approaching();
+
+// Two pairs can pass beside either tower. A third companion
+// follows. Keep the old line if there is no one coming the other way.
+function towerTurns() {
+  const s = new Stream({ reach: 120 });
+  function group(centre, side, dir, count) {
+    const route = [[10.4, 11.9], [9.2, 13.6], [9, 17.4], [8.2, 19.1]];
+    const line = route.map(([d, t]) => at(centre + side * d, t));
+    if (dir < 0) line.reverse();
+    const w = s.lanes({ X: line.map(p => p[0]), Z: line.map(p => p[1]), T: [0, 2, 5, 7],
+      Y: line.map(() => 74.75), H: line.map(() => .95), wait: [] }, Array(count).fill(0), 41);
+    s.pace(w, count);
+    w.i[0] = 1;
+    const g = { segs: [w], t0: 0 };
+    g.who = Array.from({ length: count }, () => ({ slot: -1, sent: -1, party: g }));
+    return g;
+  }
+  for (const centre of [0, LG]) for (const side of [-1, 1]) for (const dir of [-1, 1]) {
+    for (const count of [1, 2, 3, 4]) {
+      const g = group(centre, side, dir, count), w = g.segs[0], bins = new Map();
+      const before = w.L.slice(), times = w.W.map(q => q.slice());
+      const enter = p => meeting(bins, p, 3.5, LEAD);
+      enter(g);
+      enter(group(centre, -side, -dir, 2));
+      enter(group(LG - centre, side, -dir, 2));
+      enter(group(centre, side, dir, 2));
+      assert.equal(g.passAt, undefined);
+      enter(group(centre, side, -dir, 2));
+      if (count === 1) { assert.equal(g.passAt, undefined); continue; }
+      assert.equal(g.passAt, 3.5);
+      assert.ok(keepRight(w, 3.5, []));
+      assert.deepEqual(w.W, times);
+      for (const j of [0, 3]) assert.equal(w.L[j], before[j]);
+      for (const j of [1, 2]) for (let k = 0; k < count; k++) {
+        const [x, z] = s.place(w, k, j, [0, 0]);
+        assert.ok((x - w.X[j]) * w.NX[j] + (z - w.Z[j]) * w.NZ[j] > .18);
+        assert.equal(fit(x, z, w.Y[j]), undefined);
+      }
+      w.L.set(before);
+      const stop = w.W.map(r => r.slice());
+      stop[1][2] = stop[1][1];
+      for (const change of [{ wait: [0, 1] }, { hold: [0, 0, 2] }, { W: stop },
+        { X: w.X.with(2, w.X[1]), Z: w.Z.with(2, w.Z[1]) }]) {
+        assert.equal(keepRight({ ...w, ...change }, 3.5, []), false);
+        assert.deepEqual(w.L, before);
+      }
+    }
+  }
+}
+towerTurns();
 
 function observe(folk, sheet, net, hour, h, shift, [x, z, reach], late, adjust) {
   const time = (h - 4) * 3600, t0 = time - shift;

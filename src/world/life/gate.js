@@ -127,16 +127,23 @@ export function meeting(bins, g, t, ahead) {
     else j = m;
   }
   const dt = w[j] - w[i];
-  if (!i || j + 4 >= s.n || s.C[i] !== 2 || !(s.H[i] >= .9 && s.Y[i] > 61 && s.Y[i] < 79)
+  if (!i || s.C[i] !== 2 || !(s.H[i] >= .9 && s.Y[i] > 61 && s.Y[i] < 79)
     || !(dt > 0 && Number.isFinite(dt) && w[i] <= t && w[j] > t)) return;
   const a = along(s.X[i], s.Z[i]), b = across(s.X[i], s.Z[i]), v = across(s.X[j], s.Z[j]);
-  const speed = (along(s.X[j], s.Z[j]) - a) / dt, u = a + speed * (t - w[i]);
-  if (!Number.isFinite(u + b + v + speed) || u < -451 || u > LG + 431 || Math.abs(b - 11.4) > .15
-    || Math.abs(v - b) > .15 || Math.min(Math.abs(u), Math.abs(u - LG)) < 35
-    || Math.abs(speed) < .65 || Math.abs(speed) > 1.8) return;
-  const key = Math.floor(u / 16);
-  for (let k = key - 1; k <= key + 1; k++) {
-    const cell = bins.get(k);
+  // The two short sides beside each tower run across the span.
+  // Compare the parties on each side separately, in its own direction.
+  const bend = b > 13.33 || v > 13.33, side = a < LG / 2 ? a : a - LG;
+  const speed = (bend ? v - b : along(s.X[j], s.Z[j]) - a) / dt, u = (bend ? b : a) + speed * (t - w[i]);
+  if (!Number.isFinite(u + a + b + v + speed) || Math.abs(speed) < .65 || Math.abs(speed) > 1.8) return;
+  if (bend) {
+    if (!(Math.abs(side) > 7.43 && Math.abs(side) < 10.55 && Math.min(b, v) < 17.65
+      && Math.abs(s.Y[i] - 74.75) < .04)) return;
+  } else if (j + 4 >= s.n || u < -451 || u > LG + 431 || Math.abs(b - 11.4) > .15
+    || Math.abs(v - b) > .15 || Math.min(Math.abs(u), Math.abs(u - LG)) < 35) return;
+  const key = bend ? (a < LG / 2 ? 'south' : 'north') + Math.sign(side) : Math.floor(u / 16);
+  const radius = bend ? 0 : 1;
+  for (let k = -radius; k <= radius; k++) {
+    const cell = bins.get(k ? key + k : key);
     if (!cell) continue;
     for (const other of cell) {
       if (speed * other.speed >= 0) continue;
@@ -155,8 +162,30 @@ export function meeting(bins, g, t, ahead) {
 // lanes again after the fifth knot without changing any walking time.
 export function keepRight(s, t, near) {
   const i = s.i[0];
-  if (s.who < 2 || s.who > 4 || !i || i + 5 >= s.n || s.C[i] !== 2
+  if (s.who < 2 || s.who > 4 || !i || i + 1 >= s.n || s.C[i] !== 2
     || near.some(o => !o[7] || o[0] === o[3] && o[1] === o[4])) return false;
+  const b = across(s.X[i], s.Z[i]), v = across(s.X[i + 1], s.Z[i + 1]);
+  if (b > 13.33 || v > 13.33) {
+    // Two abreast on a tower side leaves each inner walker .19 m
+    // right of centre. Move both ends together, never just one.
+    const inside = y => y > 13.33 && y < 17.65;
+    const j = !inside(b) ? i + 1 : !inside(v) ? i - 1 : i;
+    if (!j || j + 2 >= s.n) return false;
+    for (let k = j; k <= j + 1; k++) {
+      const u = along(s.X[k], s.Z[k]), d = Math.min(Math.abs(u), Math.abs(u - LG));
+      if (s.C[k] !== 2 || s.wait[k] || s.hold?.[k] || !(s.H[k] >= .9
+        && Math.abs(s.Y[k] - 74.75) < .04 && d > 7.43 && d < 10.55
+        && inside(across(s.X[k], s.Z[k])) && Math.abs(UX * s.NX[k] + UZ * s.NZ[k]) > .9
+        && Number.isFinite(s.L[k]))) return false;
+    }
+    const span = across(s.X[j + 1], s.Z[j + 1]) - across(s.X[j], s.Z[j]);
+    if (span * (v - b) <= 0 || Math.abs(span) < 3
+      || s.W.some(w => !(Number.isFinite(w[j] + w[j + 1]) && w[j + 1] - w[j] > .05))) return false;
+    s.L[j] = Math.max(s.L[j], .52);
+    s.L[j + 1] = Math.max(s.L[j + 1], .52);
+    return true;
+  }
+  if (i + 5 >= s.n) return false;
   let from = i;
   for (const w of s.W) {
     while (from && w[from] > t && from > i - 2) from--;
