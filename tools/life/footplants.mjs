@@ -56,6 +56,27 @@ function cycle(v, m) {
       assert.equal(support[2 * s + 1], last);
     }
   }
+  // Check the closest passing of heel, ball and toe, including the
+  // times between rows and from the last frame back to the first.
+  if (index) {
+    const shoe = (s, i) => [0, 1, 2].map(j => sole(b, s, j, mats, (i % N) * ROW));
+    for (let i = 0; i < N; i++) {
+      const left = shoe(0, i), right = shoe(1, i), L = shoe(0, i + 1), R = shoe(1, i + 1);
+      for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) {
+        const d = left[j].map((v, axis) => v - right[k][axis]), [x, y, z] = d;
+        const [dx, dy, dz] = L[j].map((v, axis) => v - R[k][axis] - d[axis]);
+        let lo = 0, hi = 1;
+        if (dy) {
+          const a = (-.035 - y) / dy, c = (.035 - y) / dy;
+          lo = Math.max(0, Math.min(a, c));
+          hi = Math.min(1, Math.max(a, c));
+          if (lo > hi) continue;
+        } else if (Math.abs(y) > .035) continue;
+        const t = Math.max(lo, Math.min(hi, -(x * dx + z * dz) / (dx * dx + dz * dz || 1)));
+        assert(Math.hypot(x + t * dx, z + t * dz) >= .06, 'heel and toe too close');
+      }
+    }
+  }
   return { gait, b, mats };
 }
 function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0, far = 0, pivot = 0, phase, range = 10) {

@@ -372,7 +372,7 @@ export class Distant {
       // blend so the ordinary foot pivots inherit no unfinished turn.
       let weight = turn;
       if (previous !== m || fresh) {
-        this.turning[s] = !fresh && !car && previous > M.walk && previous < M.sit && m === M.walk
+        this.turning[s] = !fresh && !car && previous > M.walk && previous < M.sit && (m === M.walk || m === M.run)
           && C >= t0 && C - t0 <= dt && dt < SOFT && t1 - t0 >= SOFT && Math.abs(wrap(ahead - w0)) >= Math.PI / 3
           && dx * dx + dz * dz > 0 && dy * dy <= .18 * .18 * (dx * dx + dz * dz)
           && (x - px) ** 2 + (z - pz) ** 2 <= (.15 + dt * 12) ** 2;

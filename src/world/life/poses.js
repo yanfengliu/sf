@@ -101,10 +101,14 @@ export function* pose(C, v, m) {
       const f = i % 2 ? B : A, z = (i - 1.5) * length;
       return { ...f, z, cz: z, d: z };
     });
+    // Repeating a narrow pair of prints can bring a rising heel through
+    // the other toe. Restore the planned width at the ankles while
+    // keeping the hips, shoulders and everything carried in place.
+    const spread = m === M.run ? Math.max(0, p.w.st.width - (A.x - B.x)) / 2 : 0;
     const halves = [F.slice(0, 5), F.slice(1)];
     for (let i = 0; i < N; i++) {
       const t = i * 2 / N, first = t < 1;
-      C.walk(p, { F: halves[first ? 0 : 1], p: first ? t : t - 1, len: length, v: speed ?? (first ? one.v : two.v) }, 100, S, 0);
+      C.walk(p, { F: halves[first ? 0 : 1], p: first ? t : t - 1, len: length, v: speed ?? (first ? one.v : two.v) }, 100, S, 0, spread);
       slid = -t * length;
       for (let k = 0; k < COUNT; k++) S[k * 12 + 11] += slid;
       write(i);
