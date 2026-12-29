@@ -45,7 +45,33 @@ const items = Array.from(d.start, (start, i) => {
 const measured = apartTiles(items, d.ball);
 check(measured, [0, 1, 2, 1, 0, 7, 0, 2], [0, 1, 2, 3, 4, 3, 5, 6, 7], [3, 0, 3, 0, 3], [0, 1, 2, 3, 4]);
 check(measured.up, [3, 1, 0, 4, 2, 5, 4, 0, 6], [0, 1, 2, 3, 4, 1, 5, 6, 7, 8, 6, 5], [6, 6], [0, 3]);
-console.log('Street meshes match for mixed, empty and level blocks');
+// Identical corners can share a number within a measured block. A change
+// to any attribute, even a signed zero or one material byte, must survive.
+function pair(key, component, offset = 0) {
+  const data = { index: { array: Uint16Array.of(0, 1, 2, 3, 4, 5) } };
+  for (const k of ['position', 'normal', 'aG', 'aT']) {
+    const T = d[k].constructor, n = k === 'position' ? 3 : 4;
+    const skip = T.BYTES_PER_ELEMENT === 1 ? offset : 0;
+    const array = new T(new ArrayBuffer(6 * n * T.BYTES_PER_ELEMENT + skip), skip);
+    data[k] = { array };
+    if (k === 'aT') for (let i = 0; i < 6; i++) array[i * n] = M.CURB;
+    if (k === 'position') for (let i = 0; i < 6; i++) array[i * n] = i % 3;
+    if (key === k) array[3 * n + component] = T === Float32Array ? -0 : k === 'aT' && !component ? M.STAIR : 1;
+  }
+  return { data };
+}
+const mesh = (...a) => apartTiles(a, d.ball).up;
+assert.deepEqual(mesh(pair(), pair()).index, Uint32Array.of(0, 1, 2, 0, 1, 2, 3, 4, 5, 3, 4, 5));
+assert.deepEqual(mesh(pair(null, 0, 1)).index, Uint32Array.of(0, 1, 2, 3, 4, 5));
+for (const k of ['position', 'normal', 'aG', 'aT']) {
+  const n = k === 'position' ? 3 : 4;
+  for (let i = 0; i < n; i++) {
+    const a = pair(k, i), up = mesh(a);
+    assert.deepEqual(up.index, Uint32Array.of(0, 1, 2, 3, 1, 2));
+    assert.equal(up[k][3 * n + i], a.data[k].array[3 * n + i]);
+  }
+}
+console.log('Street meshes match for mixed, empty, level and repeated corners');
 
 // A raster sample in the middle of a narrow wall can read the yard below.
 // Protect surveyed boundaries even when all three neighbours are at the top.
