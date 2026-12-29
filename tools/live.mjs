@@ -12,7 +12,7 @@ const same = (a, b) => { const s = fs.statSync(a), t = fs.existsSync(b) && fs.st
 const bring = (from, to, list) => { let n = 0; for (const f of list) { const a = from(f), b = path.join(to, f); if (same(a, b)) continue; fs.mkdirSync(path.dirname(b), { recursive: true }); fs.copyFileSync(a, b); const s = fs.statSync(a); fs.utimesSync(b, s.atime, s.mtime); n++; } return n; };
 
 // Files the page works out itself when asked to (tools/prepare.mjs, tools/shaders.mjs) are made again whenever the code or the data has changed.
-const MADE = ['world/decals.bin', 'world/lee.bin', 'world/opening.avif', 'world/shaders.bin'];
+const MADE = ['world/clear.bin', 'world/decals.bin', 'world/lee.bin', 'world/opening.avif', 'world/shaders.bin'];
 function state() { const h = crypto.createHash('sha256'); h.update(commitKey()); for (const f of all().sort()) if (!MADE.includes(f)) { const s = fs.statSync(at(f)); h.update(`${f} ${s.size} ${Math.round(s.mtimeMs)}`); } for (const f of ['tools/prepare.mjs', 'tools/shaders.mjs']) h.update(fs.readFileSync(path.join(ROOT, f))); return h.digest('hex'); }
 
 export async function publish() {
