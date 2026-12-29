@@ -1,7 +1,7 @@
 // Going in: on foot through a front door, up the stairs, through the rooms. It follows the controls of the page (src/app/controls.js) from outside, so nothing there has to know about insides:
 // while controls.update() moves somebody on foot, sf.groundAt() answers with the floor of the house they are in, outside with the steps up to its doors as well, and sf.solids.push() with its walls, doors and furniture. For everybody else both stay as they were.
 // Doors open by themselves for whoever walks towards them, and close behind them. A door stays shut until the rooms on both of its sides are there.
-import { heightOf } from './ways.js';
+import { heightOf, terraceOf } from './ways.js';
 
 const BODY = 0.24, SLIM = 0.18, EYE = 1.68, SLOW = 0.78, AHEAD = 1.15, WIDE = 0.55; // half the width of a body, and with the shoulders turned; height of the eyes; indoors one walks slower; seconds a door is opened ahead; how far open it has to be to pass
 const NEARLY = 0.8, SOON = 200, LATE = 1.3, MOST = 90; // the way in through the air: that part of the flight is enough once the room stands; milliseconds the flight waits to learn where it leads; seconds after its end until a label says that it takes a moment, and until nobody waits any longer
@@ -69,7 +69,8 @@ export class Walker {
     const c = this.sf.controls, S = this.sf.solids; if (!c || !d || !s && !this.can(d)) return false; this.it.hurry();
     // At a steep or folded flight the usual approach can put a visitor
     // inside the lower steps. Alight on its upper landing instead.
-    const access = this.it.stock.rec(s?.i ?? this.it.stock.of(d))?.o2?.approach;
+    const rec = this.it.stock.rec(s?.i ?? this.it.stock.of(d)), access = rec?.o2?.approach;
+    const court = terraceOf(rec, d.y);
     // Stop a direct walk on the level part of a short vestibule.
     // A home visit has its own measured route up the stairs.
     const into = s ? 1.5 : access?.hallDepth ?? 1.5;
@@ -79,8 +80,8 @@ export class Walker {
     const pavement = access?.landing === 0 && access.flight < 1;
     const turned = !!access?.turn, landing = turned || !!access?.flight && !pavement || !!access?.side?.wing || service;
     const reach = d.reach ?? (service ? 0.3 : access?.twin ? access.hall : turned && !access.corner ? 0.95 : landing ? 0.4 : d.gate ? this.doors.gateDepth(d) : 0);
-    const at = (access?.tread && !pavement ? [0.17, 0.21] : landing ? [0.52, 0.65] : [2.8, 2.2, 1.7, 1.3]).map(k => k + reach).map(k => [d.x + d.n[0] * k, d.z + d.n[1] * k]).find(p => !S?.inside(...p)); if (!at) return false; this.going = null; this.led = false; if (c.mode === 'walk' && this.h) c.setMode('fly');
-    c.flyTo({ at, y: (landing || access?.bridge ? d.y : pavement ? this.ground(...at) : Math.max(this.ground(...at), Math.min(d.y, this.ground(...at) + 0.9))) + EYE, look: [d.x, d.y + 1.45, d.z], fov: 60 }, () => { c.setMode('walk'); if (landing || access?.bridge) Object.assign(c, { foot: d.y, footV: 0, drop: null }); this.going = { d, t: 0, s, landing, into, k: 0, v: 0, least: 1e9, still: 0 }; }); return true;
+    const at = court ? [d.x + d.n[0] * court.land, d.z + d.n[1] * court.land] : (access?.tread && !pavement ? [0.17, 0.21] : landing ? [0.52, 0.65] : [2.8, 2.2, 1.7, 1.3]).map(k => k + reach).map(k => [d.x + d.n[0] * k, d.z + d.n[1] * k]).find(p => !S?.inside(...p)); if (!at) return false; this.going = null; this.led = false; if (c.mode === 'walk' && this.h) c.setMode('fly');
+    c.flyTo({ at, y: (court ? court.y : landing || access?.bridge ? d.y : pavement ? this.ground(...at) : Math.max(this.ground(...at), Math.min(d.y, this.ground(...at) + 0.9))) + EYE, look: [d.x, d.y + 1.45, d.z], fov: 60 }, () => { c.setMode('walk'); if (court || landing || access?.bridge) Object.assign(c, { foot: court?.y ?? d.y, footV: 0, drop: null }); this.going = { d, t: 0, s, landing, into, k: 0, v: 0, least: 1e9, still: 0 }; }); return true;
   }
   // Direct walks should end on the level floor of the first room.
   // Keep space for projecting trim where possible. A walker coasts
@@ -191,6 +192,7 @@ export class Walker {
   // Eyes get used to the light behind an open street door while one goes up to it, and to the day when one goes out. -> that room, null for the street, undefined where there is nothing of the kind
   ahead() {
     const c = this.tied; if (!c || !this.gates.length) return undefined; const p = c.cam.position, fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw); for (const { h, W, g } of this.gates) {
+      if (g.court !== undefined && Math.abs(p.y - EYE - this.base(h) - g.court) > .25) continue;
       if (this.h && this.h !== h) continue; const [x, z] = W.toPlan(p.x, p.z), d = this.outside(g, x, z), [a, b] = W.toPlan(p.x + fx, p.z + fz), to = (a - x) * g.n[0] + (b - z) * g.n[1]; if (Math.abs((x - g.at[0]) * g.n[1] - (z - g.at[1]) * g.n[0]) > g.w / 2 + 0.3 || !(this.it.hinges.front(h.i, g.door)?.open > 0.35)) continue;
       if (to > 0.6 && d < 1.1 && d > -0.6) return h.rooms.get(g.room) ?? undefined; if (to < -0.6 && d > -0.9 && d < 0.6) return null; } return undefined;
   }
@@ -219,7 +221,11 @@ export class Walker {
   }
   // ---- what the controls ask while they move somebody on foot
   floor(x, z, from) {
-    if (this.h) return this.base() + (this.led ? this.rise ?? this.feet : this.feet); const y = this.ground(x, z, from); let top = y; for (const { h, W, g, k } of this.gates) { const [a, b] = W.toPlan(x, z); if (this.outside(g, a, b) < -0.1) continue; let q = W.before(k, a, b);
+    if (this.h) return this.base() + (this.led ? this.rise ?? this.feet : this.feet); const y = this.ground(x, z, from); let top = y; for (const { h, W, g, k } of this.gates) { const [a, b] = W.toPlan(x, z);
+      if (g.court !== undefined) {
+        if (Math.abs(this.tied?.foot - this.base(h) - g.court) < 0.25 && W.floor(a, b, g.court)?.room === -1) top = Math.max(top, this.base(h) + g.court);
+        continue;
+      } if (this.outside(g, a, b) < -0.1) continue; let q = W.before(k, a, b);
       const lower = W.porch?.[k]?.lower;
       if (lower && this.tied?.foot < this.base(h) + g.y - 1) {
         const below = heightOf(lower, a, b);
@@ -230,14 +236,17 @@ export class Walker {
   push(p, r, dt) {
     if (!this.h) { const g = this.gateway(p, dt); if (!g) { const a = p.x, b = p.z, hit = this.wall(p, r, dt), q = hit && this.aisle(a, b, p); if (!q) return hit; [p.x, p.z] = q; return null; } this.enter(g.h, ...g.from, g.feet); }
     const W = this.h.ways; if (this.led && this.going) { const q = this.step(this.going); if (this.h) Object.assign(this, { x: q.x, z: q.z, feet: q.y, room: q.room, over: q.over }); this.rise = (this.rise ?? q.y) + (q.y - (this.rise ?? q.y)) * ease(this.dt, 0.16); [p.x, p.z] = W.toWorld(q.x, q.z); return null; }
-    const [x1, z1] = W.toPlan(p.x, p.z), dx = (x1 - this.x) * SLOW, dz = (z1 - this.z) * SLOW, [tx, tz] = this.pass(this.x + dx, this.z + dz); let q = W.walk(this.x, this.z, this.feet, tx, tz, BODY); const far = Math.hypot(tx - this.x, tz - this.z); if (far > 1e-4 && Math.hypot(q.x - this.x, q.z - this.z) < far * 0.35) { const s = W.walk(this.x, this.z, this.feet, tx, tz, SLIM); if (Math.hypot(s.x - this.x, s.z - this.z) > Math.hypot(q.x - this.x, q.z - this.z) + 1e-4) q = s; }
+    const [x1, z1] = W.toPlan(p.x, p.z), dx = (x1 - this.x) * SLOW, dz = (z1 - this.z) * SLOW, [tx, tz] = this.pass(this.x + dx, this.z + dz); let q = W.walk(this.x, this.z, this.feet, tx, tz, BODY); const far = Math.hypot(tx - this.x, tz - this.z); if (far > 1e-4 && Math.hypot(q.x - this.x, q.z - this.z) < far * 0.35 && !(q.room < 0 && W.gates[0]?.mouth && this.outside(W.gates[0], q.x, q.z) > .12)) { const s = W.walk(this.x, this.z, this.feet, tx, tz, SLIM); if (Math.hypot(s.x - this.x, s.z - this.z) > Math.hypot(q.x - this.x, q.z - this.z) + 1e-4) q = s; }
     Object.assign(this, { x: q.x, z: q.z, feet: q.y, room: q.room }); this.over = q.over; [p.x, p.z] = W.toWorld(q.x, q.z); if (q.gate) { const g = W.gates.find(g => this.outside(g, q.x, q.z) > g.reach + 0.38 && Math.hypot(g.at[0] - q.x, g.at[1] - q.z) < g.reach + 0.9); if (g) this.leave(); }
+    const mouth = W.gates[0]?.mouth;
+    if (mouth && q.room < 0 && Math.abs(q.y - mouth.y) < .08 && this.outside(mouth, q.x, q.z) > .35) this.leave();
     if (!q.hit) return null; const f = W.frame; return [q.hit[0] * f[2] + q.hit[1] * f[4], q.hit[0] * f[3] + q.hit[1] * f[5]];
   }
   outside(g, x, z) { return (g.at[0] - x) * g.n[0] + (g.at[1] - z) * g.n[1]; } // how far in front of a street door, seen from inside
   // The outline of a house built by hand may lie in front of its drawn door, and would keep everybody off it. Straight in front of a street door one gets as near as to any other. a, b: where somebody outside is, q: where the outlines push them. -> where they may stay, or null
   aisle(a, b, q) {
     for (const { W, g } of this.gates) {
+      if (g.court !== undefined) continue;
       const [x, z] = W.toPlan(a, b), d = this.outside(g, x, z), t = [-g.n[1], g.n[0]], u = (x - g.at[0]) * t[0] + (z - g.at[1]) * t[1], over = Math.abs(u) - Math.max(0.2, g.w / 2 + 0.05); if (d < g.reach || d > g.reach + 2.4 || over > 0.25 || this.outside(g, ...W.toPlan(q.x, q.z)) < d - 0.02) continue;
       const e = Math.max(d, g.reach + 0.38), v = over > 0 ? u - Math.sign(u) * over : u; return W.toWorld(g.at[0] - g.n[0] * e + t[0] * v, g.at[1] - g.n[1] * e + t[1] * v);
     } return null;
@@ -245,6 +254,20 @@ export class Walker {
   // Is somebody outside about to step into the recess of a street door? Who comes a little beside it is led to its middle.
   gateway(p, dt) {
     const [ox, oz] = this.was; for (const { h, W, g } of this.gates) {
+      if (g.mouth && Math.abs(this.tied?.foot - this.base(h) - g.court) > .25) {
+        const a = g.mouth, [x, z] = W.toPlan(p.x, p.z), dist = this.outside(a, x, z);
+        if (dist < -.25 || dist > .36) continue;
+        const u = (x - a.at[0]) * a.n[1] - (z - a.at[1]) * a.n[0];
+        if (Math.abs(u) > a.w / 2 - BODY) {
+          // The projecting brick cap ends 4 cm beyond the screen.
+          if (dist < BODY + .04 && u > -11.47 && u < 2.68)
+            [p.x, p.z] = W.toWorld(x - (BODY + .04 - dist) * a.n[0], z - (BODY + .04 - dist) * a.n[1]);
+          continue;
+        }
+        const from = W.toPlan(ox, oz);
+        if (dist < .35 && Math.abs(this.tied.foot - this.base(h) - a.y) < .3 && dist < this.outside(a, ...from) && W.free(...from, a.y, BODY)) return { h, from, feet: a.y };
+        continue;
+      }
       const [x, z] = W.toPlan(p.x, p.z), [x0, z0] = W.toPlan(ox, oz), d = this.outside(g, x, z), into = (x - x0) * g.n[0] + (z - z0) * g.n[1], step = Math.hypot(x - x0, z - z0), half = Math.max(0.2, g.w / 2 + 0.05); if (d > g.reach + 1.7 || d < -0.1 || into < step * 0.3 || step < 1e-5) continue;
       const t = [-g.n[1], g.n[0]], u = (x - g.at[0]) * t[0] + (z - g.at[1]) * t[1], over = Math.abs(u) - (half - 0.1); if (over > 0.55) continue; if (over > 0) { const s = -Math.sign(u) * Math.min(over, 1.4 * dt), [a, b] = W.toWorld(x + t[0] * s, z + t[1] * s); p.x = a; p.z = b; } if (over > 0.09) continue;
       // In a narrow hall the door may open into the porch. Wait outside

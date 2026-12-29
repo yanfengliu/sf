@@ -11,6 +11,12 @@ export const heightOf = (m, x, z) => { const i = Math.floor((x - m.x0) / 0.1), j
 export const BODY = 0.18, STEP = 0.45, DROP = 0.65, TALL = 1.72, LOW = 1.2; // radius of the person, who turns the shoulders in a doorway; highest rise and deepest drop of one step, height of the head, least room to stoop through
 const CELL = 1, THIN = 190, LIGHT = /curtain|lamp|picture|uppers|rug|chair|stool|pouf|toy|plant|mirror/, SHUT = /lift|well|void/;
 
+// Upper door of the walled court in buildings/block.js. The street
+// lies under this terrace and is not a way into it.
+export function terraceOf(r, y) {
+  if (r?.o2?.traced === 'court' && Math.abs(y - 78.7) < 0.05) return { y: 78.63, land: 1.6 };
+}
+
 // A strip one can walk on: a stretch of stairs, a landing, the sill of a door. [x0, z0, y0, x1, z1, y1, half width, 1 if it is a flight with an underside]
 export function ways({ P, W, F }, names = null) { // names: gets one word for every wall, for the test
   let what = ''; const wall = [], strip = [], edge = [], room = [], lid = [], doors = [], gates = [], steps = {}, r = P.r, S = P.S, m = v => v / 1000, side = (a, b, y0, y1) => { if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 1) wall.push(m(a[0]), m(a[1]), m(b[0]), m(b[1]), y0, y1), names?.push(what); }, seat = loops => { const e = edge.length / 4; for (const p of loops) p.forEach((a, i) => { const b = p[(i + 1) % p.length]; edge.push(m(a[0]), m(a[1]), m(b[0]), m(b[1])); }); return [e, edge.length / 4, ...box(loops).map(m)]; }, along = (s, u, d = 0) => [s.a[0] + s.t[0] * u + s.n[0] * d, s.a[1] + s.t[1] * u + s.n[1] * d];
@@ -76,7 +82,48 @@ export function ways({ P, W, F }, names = null) { // names: gets one word for ev
     }
     doors.push({ id: d.id, a: d.a, b: d.b, kind: d.kind, at: [m(c[0]), m(c[1])], n, w: m(wide), deep: m(deep), y, ...(d.kind === 'double' || d.fit?.two || d.swing?.n > 1 ? { two: 1 } : {}), ...(d.glass?.open || d.fit?.leaf === false ? { free: 1 } : {}) }); if (out && !d.garden && !o.garage) gates.push({ id, door: d.id, room: d.a, at: [m(c[0]), m(c[1])], n, w: m(wide), y, shop: !!d.shop, reach: reachOf(r, S, c, n) }); }
   for (const p of F.pieces) { if (p.flat || p.y > 1500 || p.d < THIN || LIGHT.test(p.kind) && p.kind !== 'floorlamp' && p.kind !== 'armchair') continue; const z = P.zones[p.room], y = z.y + p.y / 1000, h = p.kind === 'floorlamp' ? 1.7 : p.h / 1000; if (y + h < z.y + 0.3) continue; what = `${p.kind} in ${z.name}${z.id}`; const s = [p.n[1], -p.n[0]], a = Math.max(20, p.w / 2 - 40), b = Math.max(20, p.d / 2 - 40), q = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => [p.at[0] + s[0] * u + p.n[0] * v, p.at[1] + s[1] * u + p.n[1] * v]); q.forEach((c, i) => side(c, q[(i + 1) % 4], y, y + h)); }
-  for (const g of gates) strip.push(g.at[0], g.at[1], g.y, g.at[0] - g.n[0] * (g.reach + 0.45), g.at[1] - g.n[1] * (g.reach + 0.45), g.y, Math.max(0.2, g.w / 2 + 0.05), 0, 3); // the recess in front of the street door, out to the pavement
+  for (const g of gates) {
+    const terrace = terraceOf(r, g.y + r.y);
+    if (terrace) {
+      // The court is inside the building outline and above the street.
+      // Walk from the one real door across it to the west passage.
+      const y = terrace.y - r.y, path = points => points.map(S.plan);
+      const rim = path([[.3, 1.85], [3.13, 1.85], [3.13, 6.38], [2.43, 7.08],
+        [-6.1, 7.08], [-6.1, 7.10], [-7.92, 7.10], [-7.92, 5.94], [-9.12, 5.94],
+        [-9.12, 7.10], [-9.3, 7.10], [-9.3, 1.8], [-7.2, 1.8], [-7.2, 4.75],
+        [-2.65, 4.75], [-2.65, 1.85], [-.7, 1.85]]);
+      what = 'court';
+      room.push(...seat([rim]), y, 40, -1, 1);
+      for (let i = 1; i < rim.length; i++) if (i !== 8)
+        side(rim[i - 1], rim[i], y - .2, y + (i === 1 || i >= 11 ? 5.8 : i >= 6 ? 2.09 : 1.2));
+      for (const [u, v, top] of [[2.95, 5.6, 82.9], [1.6, 6.3, 81.8], [2.75, 4.3, 81.15]]) {
+        const q = path([[u - .3, v - .3], [u + .3, v - .3], [u + .3, v + .3], [u - .3, v + .3]]);
+        q.forEach((p, i) => side(p, q[(i + 1) % 4], y, top - r.y));
+      }
+      for (const [u, edge] of [[-9.03, -9.45], [-8.01, -6.1]]) {
+        side(S.plan([u, 5.94]), S.plan([u, 7.32]), y - 1.4, y + .96);
+        side(S.plan([u, 7.32]), S.plan([edge, 7.32]), y - 1.4, y + 2.09);
+      }
+      lid.push(...seat([path([[-9.03, 7.09], [-9.03, 7.27], [-8.01, 7.27], [-8.01, 7.09]])]), 0, 0, 80.4 - r.y);
+      lid.push(...seat([path([[-2.65, 1.85], [-2.65, 4.2], [1, 4.2], [1, 1.85]])]), 0, 0, 81.44 - r.y);
+      const tread = (a, b, h, u = -8.52, half = .51) => {
+        // Ways.on admits 30 mm past a strip end. Meet the real nosing.
+        const [p, q] = path([[u, a - .03], [u, b]]), t = h - r.y;
+        strip.push(...p.map(m), t, ...q.map(m), t, half, 0, 0);
+      };
+      tread(7.95, 7.19, 77.593);
+      tread(7.42, 7.19, 77.606, -8.17, .16);
+      const heights = [77.79, 77.987, 78.15, 78.31, 78.47];
+      heights.forEach((h, i) => tread(7.19 - i * .25, 6.94 - i * .25, h));
+      g.court = y;
+      g.mouth = { at: S.plan([-8.52, 7.32]).map(m), n: g.n, y: 77.593 - r.y, w: 1.02, over: 80.4 - r.y, reach: 0 };
+      g.range = 10.5;
+      g.reach = terrace.land;
+      strip.push(g.at[0], g.at[1], g.y, g.at[0] - g.n[0] * .29, g.at[1] - g.n[1] * .29, g.y, g.w / 2, 0, 0);
+      continue;
+    }
+    strip.push(g.at[0], g.at[1], g.y, g.at[0] - g.n[0] * (g.reach + 0.45), g.at[1] - g.n[1] * (g.reach + 0.45), g.y, Math.max(0.2, g.w / 2 + 0.05), 0, 3); // the recess in front of the street door, out to the pavement
+  }
   const out = { wall: new Float32Array(wall), strip: new Float32Array(strip), edge: new Float32Array(edge), room: new Float32Array(room), lid: new Float32Array(lid), doors, gates, steps }; return { ...out, ...squares(out), frame: frameOf(P), foot: r.y };
 }
 // How far it is from a street door straight out to the outline of the house (metres).
