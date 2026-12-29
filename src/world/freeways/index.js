@@ -18,7 +18,28 @@ const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v, TYPE = { position: 3, normal: 4,
 // T: sends the arrays bit by bit; the promises that they have arrived go to `sent`.
 function geometry(o, T, sent) { const g = new THREE.BufferGeometry(), put = (a, size, normalized, index) => { if (!T) return new THREE.BufferAttribute(a, size, normalized); const [q, there] = T.buffer(a, { size, normalized, index }); sent.push(there); return q; }; for (const [k, size] of Object.entries(TYPE)) if (o[k]) g.setAttribute(k, put(o[k], size, k === 'normal', false)); g.setIndex(put(o.index, 1, false, true)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2e4); return { geo: T ? g : release(g), start: o.start, count: o.count }; }
 // The helper needs nothing but the recipe, so the page may start it (grow) long before the ground stands.
-let growing = null; export const grow = () => growing ??= new Promise((ok, no) => { const t0 = performance.now(), w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.onerror = e => no(new Error('freeways: ' + e.message)); w.onmessage = ({ data }) => { w.terminate(); if (data.error) no(new Error(data.error)); else ok({ ...data, took: Math.round(performance.now() - t0) }); }; w.postMessage({ url: new URL('world/freeways.bin', document.baseURI).href }); });
+let growing = null;
+export function grow() {
+  if (growing) return growing;
+  const task = growing = new Promise((ok, no) => {
+    const t0 = performance.now();
+    let w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+    const finish = (error, data) => {
+      if (!w) return;
+      w.terminate(); w = null;
+      if (error) no(error); else ok({ ...data, took: Math.round(performance.now() - t0) });
+    };
+    w.onerror = e => { e.preventDefault(); finish(new Error('freeways: ' + (e.message || 'worker failed'))); };
+    w.onmessageerror = () => finish(new Error('freeways: unreadable reply'));
+    w.onmessage = ({ data }) => finish(data?.G && data.items ? null : new Error(data?.error || 'freeways: incomplete reply'), data);
+    try { w.postMessage({ url: new URL('world/freeways.bin', document.baseURI).href }); }
+    catch (e) { finish(e); }
+  });
+  // The page may ask ahead. Share a successful reply with buildFreeways
+  // but let it try again if the earlier request has already failed.
+  task.catch(() => { if (growing === task) growing = null; });
+  return task;
+}
 // stands: a promise, given if the first picture does without the freeways. Until it resolves nothing goes to the graphics card, and then everything dissolves into view at the same time.
 export function buildFreeways(engine, { stands = null } = {}) {
   const F = { recipe: null, stats: {}, meshes: {}, hole: { FREE_HOLE, freeHoles } }; engine.decks = 0; // how much of them is to be seen: whoever drives up there waits for it (life/fleet.js)
