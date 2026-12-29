@@ -26,7 +26,9 @@ function bounds(rooms) {
       const x = p[j * 3] - q.x, y = p[j * 3 + 1] - q.y0, z = p[j * 3 + 2] - q.z;
       const a = x * u + z * v, b = z * u - x * v;
       if (y < .009 || y > 1.81 || a <= -.2 || a >= w + .2 || Math.abs(b) >= .4) continue;
-      const key = [q.door, q.mark, a > w / 2, aCol[j * 4 + 3]].join('/');
+      // Keep a solid slab continuous across its centre. Only the
+      // return on a folding door rotates about a second hinge.
+      const key = [q.door, q.mark, q.fold && a > w / 2, aCol[j * 4 + 3]].join('/');
       if (!parts.has(key)) parts.set(key, { q, u, v, tail: q.fold && a > w / 2, l: 10, r: -10, b: 10, t: -10 });
       const k = parts.get(key);
       k.l = Math.min(k.l, a); k.r = Math.max(k.r, a);
@@ -185,9 +187,13 @@ const cases = process.env.CITY ? [[253, 682, 0]] : [
   // The former bathroom is now a closet. Retain that turn as well
   // as the route to the wider bathroom along the same hall.
   [692, 176, 103, /^closet$/], [692, 176, 101],
+  // Leave the sleeping rooms as well as entering them. A desk can
+  // leave too little standing space for a full-width leaf to open.
+  [1407, 63, 43, /^bed$/], [1407, 63, 44, /^bed$/], [1407, 64, 47],
+  [1407, 63, 34], [1407, 63, 35], [1407, 62, 17], [1407, 62, 18],
   // Around wall returns. Keep a privacy door in the first two. All
   // six must clear the turn with the door open or still in motion.
-  [1345, 52, 43], [1194, 50, 6], [1194, 54, 47], [1358, 35, 5], [670, 214, 13], [1896, 24, 1], [692, 168, 10]
+  [1345, 52, 43], [1194, 50, 6], [1194, 54, 48], [1358, 35, 5], [670, 214, 13], [1896, 24, 1], [692, 168, 10]
 ];
 for (const [i, f, b, target] of cases) {
   test(i, layout(all[i], openings(all[i]), known[i]), f, b, target);

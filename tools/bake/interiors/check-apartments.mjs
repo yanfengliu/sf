@@ -168,6 +168,21 @@ function privateRooms(house, id, unit) {
   if (id === 1194) {
     assert(rooms.some(z => z.name === 'studio') && rooms.length === 3);
     assert(rooms.every(z => z.area < 20));
+    assert(doors.some(d => d.kind === 'wide' && d.w > 1.2), tag + ' studio entrance too narrow');
+  }
+  if (id === 711) {
+    const kitchen = rooms.find(z => z.name === 'kitchen');
+    const door = house.P.doors.find(d => d.a === kitchen.id || d.b === kitchen.id);
+    assert.equal(door.fit.into, kitchen.id, tag + ' kitchen leaf would block the bedroom');
+    assert(rooms.some(z => z.name === 'store' && !z.public), tag + ' private store open to visitors');
+  }
+  if (id === 612 && unit === 35 || id === 1407 && unit > 1 || id === 1194) {
+    const uses = house.F.uses.filter(p => own(p.room) && !p.on && /^(wash|cook|sleep)$/.test(p.kind));
+    assert(uses.some(p => p.piece === 'toilet') && uses.some(p => p.piece === 'bed'));
+    for (const p of uses) {
+      const [x, z] = p.at, r = zones[p.room];
+      assert.equal(w.free(x / 1000, z / 1000, r.y + .01, .24)?.room, r.id, tag + ' blocked ' + p.piece);
+    }
   }
   if (id === 1290) {
     // Neither of the two bedrooms can be the approach to the other.
@@ -177,7 +192,7 @@ function privateRooms(house, id, unit) {
   if (id === 735) assert(homes[unit].area > 38 && homes[unit].area < 60);
 }
 
-for (const [id, units] of [[1194, [4]], [1290, [0, 3]], [612, [4, 19, 20, 35]], [650, [28]], [574, [0]], [1347, [3]], [1292, [1]], [735, [3, 36]], [9, [2]], [781, [6]], [692, [9]], [672, [14, 29, 30]], [1080, [1, 2]]]) {
+for (const [id, units] of [[711, [2]], [1407, [1, 2, 3]], [1194, [4]], [1290, [0, 3]], [612, [4, 19, 20, 35]], [650, [28]], [574, [0]], [1347, [3]], [1292, [1]], [735, [3, 36]], [9, [2]], [781, [6]], [692, [9]], [672, [14, 29, 30]], [1080, [1, 2]]]) {
   const house = id === i ? L : layout(all[id], openings(all[id]), known[id]);
   for (const unit of units) privateRooms(house, id, unit);
   if (id === 735) {
@@ -186,7 +201,7 @@ for (const [id, units] of [[1194, [4]], [1290, [0, 3]], [612, [4, 19, 20, 35]], 
     assert.equal(home({ home: 36 }), 0, 'existing resident moved to a newly separated unit');
   }
 }
-console.log('Twenty-one furnished homes have a private entrance, living area, kitchen, bed and bathroom.');
+console.log('Twenty-five furnished homes have a private entrance, living area, kitchen, bed and bathroom.');
 
 
 // Each upper landing is now a separate flat. Only the original two

@@ -62,6 +62,7 @@ export function nameRooms(P) {
     if (P.zones[d.a]?.name === 'bed') privateBedroom(P, d);
     else privateLanding(P, d);
   }
+  kitchenReturn(P);
   circulation(P);
   if (parking && !joined(P, ...parking)) door(P, ...parking, 'door', 860);
   privateSteps(P, relink);
@@ -129,12 +130,12 @@ function lowerFlat(P, h, zs) {
     zs.splice(0, zs.length, ...core);
     h.area = zs.reduce((s, z) => s + z.area, 0);
     h.prog = homeProgram(h.area, P.F.era, null, rng(P.r.seed * 13 + h.id));
-    return;
+    return [room, hall];
   }
 }
 
 function dwell(P, h, zs) {
-  lowerFlat(P, h, zs);
+  const lower = lowerFlat(P, h, zs);
   const era = P.F.era, old = era === 'edwardian' || era === 'marina', halls = zs.filter(z => z.use === 'hall'), hallOf = z => halls.reduce((s, q) => Math.max(s, q.k === z.k ? long(P, z, q) : 0), 0); for (const z of halls) z.name = z.stairway ? 'stairs' : 'hall';
   let big = zs.filter(z => z.use === 'big' && !z.cellar), small = zs.filter(z => z.use === 'small' && !z.cellar), prog = h.prog; const cellar = zs.filter(z => z.cellar); if (!big.length && small.length) { small.sort((a, b) => b.area - a.area); big = [small.shift()]; }
   if (!big.length) { for (const z of zs) z.name ??= z.use === 'garage' ? 'garage' : 'store'; return; }
@@ -165,6 +166,8 @@ function dwell(P, h, zs) {
   wingRooms(P, h, zs);
   vestibule(P, h, zs);
   landingBath(P, h, zs);
+  // Keep a clear path into a single room shared by cooking and sleeping.
+  if (lower && lower[0].name === 'studio') door(P, ...lower, 'wide', 1400);
   homeDoors(P, h, zs);
   landingDoors(P, h, zs);
 }
@@ -489,7 +492,21 @@ function landingFlats(P) {
 // A narrow remnant around a roof return is not a useful bathroom.
 // Move its fittings to a spare room on the level where the family lives.
 function landingBath(P, h, rooms) {
-  if (h.landingFlat) deepenBath(P, rooms);
+  if (h.landingFlat) {
+    const baths = rooms.filter(z => z.name === 'bath');
+    const kitchen = rooms.find(z => z.name === 'kitchen' && z.area >= 12);
+    deepenBath(P, baths[0], kitchen, 1680, 11);
+    if (baths.length === 1) deepenBath(P, baths[0], rooms.find(z => z.name === 'laundry'), 1780, 4.6);
+  }
+  // A long tub faces the full side of the room. Borrow a strip of
+  // wardrobe depth if the strip beside the tub cannot take a person.
+  const narrow = h.baths > 1 && rooms.find(z => z.name === 'bath' && z.area > 5 &&
+    Math.min(z.b[2] - z.b[0], z.b[3] - z.b[1]) < 1400);
+  if (narrow) {
+    const store = rooms.find(z => z.name === 'closet' && !z.lit && z.area > 6 &&
+      z.area >= size(z.b) * .999 && long(P, narrow, z) > 3700);
+    deepenBath(P, narrow, store, 1510, 5.5);
+  }
   if (h.floors.length < 2) return;
   const live = rooms.find(z => /^(living|studio)$/.test(z.name));
   const baths = rooms.filter(z => z.name === 'bath'), old = baths[0];
@@ -510,23 +527,22 @@ function landingBath(P, h, rooms) {
 }
 
 // A 1.50 m bath can put the toilet across the entry. Take a shallow
-// strip from an adjacent kitchen only along a complete blank wall.
-function deepenBath(P, rooms) {
-  const bath = rooms.find(z => z.name === 'bath'), kitchen = rooms.find(z => z.name === 'kitchen');
-  if (!bath || !kitchen || bath.k !== kitchen.k || bath.wins.length || bath.step || kitchen.step ||
-      bath.area < .999 * size(bath.b) || kitchen.area < 12 || kitchen.through) return;
-  const edge = contacts(bath.loops, kitchen.loops)[0];
+// strip from a larger room only along a complete blank wall.
+function deepenBath(P, bath, donor, depth, keep) {
+  if (!bath || !donor || bath.k !== donor.k || bath.wins.length || bath.step || donor.step ||
+      bath.area < .999 * size(bath.b) || donor.area < keep || donor.through) return;
+  const edge = contacts(bath.loops, donor.loops)[0];
   if (!edge || edge.len < 2200 || edge.n[0] * edge.n[1]) return;
-  const i = edge.n[0] ? 0 : 1, j = 1 - i, q = bath.b.slice(), d = 1680 - (q[i + 2] - q[i]);
+  const i = edge.n[0] ? 0 : 1, j = 1 - i, q = bath.b.slice(), d = depth - (q[i + 2] - q[i]);
   if (d < 1 || d > 200 || q[j + 2] - q[j] !== edge.len) return;
   q[i + (edge.n[i] > 0 ? 2 : 0)] += d * edge.n[i];
-  const take = within(kitchen.loops, q), rest = minus(kitchen.loops, q), larger = join([bath.loops, take]);
-  if (area(larger) < size(q) - .001 || area(rest) < 11 || parts(rest).length !== 1) return;
+  const take = within(donor.loops, q), rest = minus(donor.loops, q), larger = join([bath.loops, take]);
+  if (area(larger) < size(q) - .001 || area(rest) < keep || parts(rest).length !== 1) return;
   const level = P.at.get(bath.k);
   if ([...level.wins, ...level.doors].some(w => holds(take, w.at[0] - w.n[0] * 180, w.at[1] - w.n[1] * 180))) return;
-  if (P.zones.some(z => z.k === bath.k && z !== bath && z !== kitchen &&
-      long(P, z, kitchen) >= 800 && touching(rest, z.loops) < 800)) return;
-  reshape(P, [[bath, larger], [kitchen, rest]], () => long(P, bath, kitchen) >= 2200);
+  if (P.zones.some(z => z.k === bath.k && z !== bath && z !== donor &&
+      long(P, z, donor) >= 800 && touching(rest, z.loops) < 800)) return;
+  reshape(P, [[bath, larger], [donor, rest]], () => long(P, bath, donor) >= 2200);
 }
 
 // On the newly divided floors, keep a bed door one leaf away from
@@ -551,7 +567,12 @@ function landingDoors(P, h, rooms) {
     const first = (d.p[0] - c.a[0]) * u[0] + (d.p[1] - c.a[1]) * u[1];
     let start = (c.len - d.w) / 2;
     if (bed) {
-      const inset = Math.min(d.w + 60, start), end = c.len - d.w - inset;
+      // A leaf parked across a long narrow hall cuts off every room
+      // beyond it. Leave space for a desk beside the door inside.
+      const b = other.b, span = [b[2] - b[0], b[3] - b[1]];
+      const aisle = h.unassigned && other.name === 'hall' && Math.min(...span) < 1800 && Math.max(...span) > 20000;
+      if (aisle) d.aisle = true;
+      const inset = Math.min(aisle ? 1850 : d.w + 60, start), end = c.len - d.w - inset;
       start = Math.max(inset, Math.min(first, end));
       if (/^(kitchen|dining)$/.test(other.name)) {
         const far = c.len - d.w - start;
@@ -893,6 +914,32 @@ function privateBedroom(P, d) {
   }
   open.id = d.id;
   P.doors[d.id] = open;
+}
+
+// A kitchen can adjoin the narrow end of the hall leading to a bedroom.
+// If the fridge occupies the corner, the leaf can only park across the
+// hall. Set the frame one cabinet depth further down the straight run.
+function kitchenReturn(P) {
+  for (const d of P.doors) {
+    if (d.kind !== 'door' || d.w !== 780 || d.p[0] !== d.q[0] || d.p[1] >= d.q[1]) continue;
+    const kitchen = P.zones[d.a], hall = P.zones[d.b];
+    if (kitchen?.name !== 'kitchen' || kitchen.use !== 'small' || hall?.use !== 'hall' ||
+        kitchen.home < 0 || kitchen.home !== hall.home || kitchen.step || hall.step) continue;
+    const [x, z] = d.p, back = kitchen.b[1];
+    // Short return with a perpendicular bedroom opening. The closed
+    // doors are at the ends of the same metre-wide passage.
+    if (z - back !== 110 || kitchen.b[0] !== x || kitchen.b[3] - back !== 2500 ||
+        !P.doors.some(t => t.b === hall.id && t.kind === 'door' && t.w === d.w &&
+          P.zones[t.a].name === 'bed' && t.q[0] === x - 110 && t.q[1] === back &&
+          t.p[0] === x - 890 && t.p[1] === back)) continue;
+    const run = near(P, kitchen, hall).find(c => c.a[0] === x && c.b[0] === x && Math.min(c.a[1], c.b[1]) === back);
+    if (run?.len !== 1690 ||
+        !holds(hall.loops, x - 970, z) || holds(hall.loops, x - 1030, z) ||
+        P.doors.some(t => t !== d && (t.a === kitchen.id || t.b === kitchen.id))) continue;
+    // Leave a 240 mm return at the far end for the casing and pull.
+    d.q[1] = back + run.len - 240;
+    d.p[1] = d.q[1] - d.w;
+  }
 }
 
 // Connect adjoining wings inside a home before trying another way out
