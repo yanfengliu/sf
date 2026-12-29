@@ -47,4 +47,20 @@ a.set(35, none); b.set(4, none); check(512, 0);
 a.set(511, none); check(13, 0);
 a.set(12, none); check(0, 0);
 a.set(40, live); check(41, 0);
+// A second shelf arrives later. A reused camera must refresh both lists every pass.
+const late = new LodSet(engine, lods, [{ m: live }], { moving: true });
+shelves.flush();
+assert.notEqual(late.shelf, shelf);
+for (const visible of [true, false, true]) {
+  camera.rotation.y = visible ? 0 : Math.PI;
+  camera.updateMatrixWorld();
+  shelves.main(camera);
+  for (const s of [shelf, late.shelf]) assert.equal(s.view.visible, visible);
+  shelves.shadow(shadow, camera.position, 'moving');
+  assert.equal(late.shelf.casts[0].visible, true);
+  shelves.shadow(camera, camera.position);
+  for (const s of [shelf, late.shelf]) assert.deepEqual(s.casts.map(g => g.visible), [false, visible]);
+  shelves.shadow(new THREE.OrthographicCamera(), camera.position);
+  for (const s of [shelf, late.shelf]) assert(s.casts.every(g => !g.visible));
+}
 console.log('Loose copies match a full scan for holes, reuse, fades and shadows');
