@@ -2,6 +2,10 @@
 // Check the steepest entrances against the actual street triangles of
 // the loaded world. Work in each leaf's axes, with no address list or
 // persistent house numbers. Nothing is baked or written by this check.
+import { Ray, Vector3 } from 'three';
+import { Pen } from '../../../src/world/interiors/pen.js';
+import { finish } from '../../../src/world/interiors/looks.js';
+import { shell } from '../../../src/world/interiors/solids.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,6 +28,7 @@ import { spotOf } from '../../../src/world/interiors/sights.js';
 import { rooms, unseen, misfit, place as worldAt } from '../../../src/world/interiors/cell.js';
 import { BODY, ways, Ways } from '../../../src/world/interiors/ways.js';
 import { porches } from '../../../src/world/interiors/porch.js';
+import { between } from '../../../src/world/interiors/stoop.js';
 import { Walker } from '../../../src/world/interiors/enter.js';
 import { boxOf, sheetAt } from '../../../src/world/sheets.js';
 import { Lay } from '../../../src/world/ground/lay.js';
@@ -32,6 +37,8 @@ import { marsh } from '../../../src/world/ponds/belts.js';
 import { ponds } from '../../../src/world/ponds/list.js';
 
 // Add --entries to replay just the three small entry examples.
+const notchOnly = process.argv.includes('--notch-entry'); // entrance beside a windowed return
+const setbackOnly = process.argv.includes('--setback-entry'); // porch under a lower section of roof
 const cornerOnly = process.argv.includes('--corner-entry'); // narrow opening on a diagonal frontage
 const roofsOnly = process.argv.includes('--roof-entries'); // just the six low roof cells
 const entriesOnly = process.argv.includes('--entries');
@@ -41,7 +48,7 @@ const shops = openShops(await read('shops')), lakes = ponds(await read('ponds'))
 const sites = new Map(), hits = new Set();
 // One landing on a cross slope, one turn past a basement window,
 // and an angled corner where the guessed gate led into the wall.
-const walks = new Set(roofsOnly || cornerOnly ? [] : [place(-1894.75, 9929), place(-1571.5, 9891.75), place(-1459, 10175.75)]);
+const walks = new Set(roofsOnly || cornerOnly || setbackOnly || notchOnly ? [] : [place(-1894.75, 9929), place(-1571.5, 9891.75), place(-1459, 10175.75)]);
 let tested = 0;
 for await (const { table, south } of houseSections()) {
   for (let i = 0; i < table.n; i++) {
@@ -49,6 +56,8 @@ for await (const { table, south } of houseSections()) {
     if (roofsOnly && !roof) continue;
     const spec = set?.approach ?? (roof && set.tops);
     if (cornerOnly && !spec?.along) continue;
+    if (setbackOnly && !spec?.setback) continue;
+    if (notchOnly && !spec?.slide) continue;
     const visit = walks.delete(place(...at));
     if (!visit && (entriesOnly || !spec)) continue;
     tested++;
@@ -68,14 +77,14 @@ for await (const { table, south } of houseSections()) {
     assert.deepEqual(leaves.map(d => d.no), doorsOf(base, old).map(d => d.no));
     for (const [j, w] of old.entries()) {
       assert.equal(w.kind, list[j].kind);
-      if (spec?.entryDepth && (j === entries[0].no || w.over)) {
+      if ((spec?.entryDepth || spec?.slide) && (j === entries[0].no || w.over)) {
         // A shorter reveal moves the opening out along its normal.
         // On a diagonal frontage it must also move along the wall.
         for (const key of ['n', 'y0', 'y1']) assert.deepEqual(list[j][key], w[key]);
-        if (spec.along) assert(Math.abs(list[j].w - w.w) < 1e-9); else assert.equal(list[j].w, w.w);
-        const shift = doorReach(r, old[entries[0].no]) - spec.entryDepth;
+        if (spec.along || spec.slide) assert(Math.abs(list[j].w - w.w) < 1e-9); else assert.equal(list[j].w, w.w);
+        const shift = spec.entryDepth ? doorReach(r, old[entries[0].no]) - spec.entryDepth : 0;
         for (const end of ['a', 'b']) for (const k of [0, 1]) {
-          const along = spec.along ? 0.385 * (w.b[k] - w.a[k]) / w.w : 0;
+          const along = (spec.slide ?? (spec.along ? 0.385 : 0)) * (w.b[k] - w.a[k]) / w.w;
           assert(Math.abs(list[j][end][k] - w[end][k] - shift * w.n[k] - along) < 0.001);
         }
       } else if (!(spec?.side && (j === entries[0].no || w.over))) {
@@ -104,30 +113,62 @@ for await (const { table, south } of houseSections()) {
     if (spec?.twin) assert.equal(L.P.homes.length, L.P.F.units);
     if (spec?.wingStair) assert(L.P.stairs.some(s => s.from === 1 && s.to === 2));
     const homes = new Set(L.P.homes.map(h => h.id + '/' + h.kind));
-    const prior = layout(base, old, facts).P;
+    const previous = layout(base, old, facts), prior = previous.P;
+    if (spec?.slide) {
+      const levels = P => P.levels.map(l => [l.k, l.y, l.h]);
+      assert.deepEqual(levels(L.P), levels(prior));
+      assert.equal(L.P.homes.length, prior.homes.length);
+      assert.equal(L.P.stairs.length, prior.stairs.length);
+      assert(!L.P.lack.length && !L.P.notes.length, 'Broken plan around the return');
+      assert.equal(unseen(L, list).bare.length, 0, 'Missing a window behind the moved tunnel');
+    }
     if (spec?.along) {
       const names = P => P.zones.map(z => [z.id, z.k, z.use, z.home]);
       assert.deepEqual(names(L.P), names(prior));
       assert.equal(L.P.stairs.length, prior.stairs.length);
       assert(match(entries[0]).w >= 0.94, 'Corner clips the door');
     }
+    if (spec?.setback) {
+      const d = entries[0], g = match(d), room = L.P.zones[g.room];
+      const floors = P => P.zones.map(z => [z.id, z.home, z.use, z.k, z.y, z.h]);
+      assert.deepEqual(floors(L.P), floors(prior));
+      const windows = M => [...M.W].flatMap(([id, room]) => [...room.segs, ...(room.caps ?? []).map(c => c.seg)]
+        .flatMap(s => s.wins.map(w => [id, w.win?.i, w.sill, w.head]))).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      assert.deepEqual(windows(L), windows(previous));
+      const flight = t => [t.sill, t.up, t.go, t.n, t.at + t.land, t.at + t.len];
+      assert(room.step?.threshold, 'No landing from the surveyed leaf');
+      assert.deepEqual(flight(room.step), flight(prior.zones[g.room].step));
+      const [x, z] = W.toWorld(...g.at);
+      assert(Math.hypot(x - (d.a[0] + d.b[0]) / 2 + d.n[0] * 0.11,
+        z - (d.a[1] + d.b[1]) / 2 + d.n[1] * 0.11) < 0.002, 'Hall detached from the leaf');
+      assert(g.w >= d.w - 0.002, 'Landing clips the leaf');
+      // The opening and the wider, inset stair need not share an axis.
+      // Follow the taper from the door to the middle of the first tread.
+      const t = between(room, L.W.get(room.id).loops), length = room.step.land / 1000;
+      checkLining(L, room, t);
+      const dx = (t.lo + t.hi) / 2000 - g.at[0];
+      for (const offset of [-0.1, 0, 0.1]) for (let depth = 0.08; depth < length; depth += 0.04) {
+        const f = W.free(g.at[0] + dx * depth / length + offset, g.at[1] + depth, g.y, 0.24);
+        assert(f && Math.abs(f.y - g.y) < 0.01 && f.over > f.y + 2, 'Broken landing');
+      }
+    }
     for (const h of prior.homes) assert(homes.has(h.id + '/' + h.kind), 'Missing unit ' + h.id);
     W.porch = porches(r, W.gates, W.frame, r.y);
     if (visit) assert.equal(L.P.homes.length, 1);
-    if (visit || (roof && L.P.homes.length) || spec?.twin || spec?.wingStair || spec?.along) checkVisits(L, W, spec?.outward && entries[0]);
+    if (visit || (roof && L.P.homes.length) || spec?.twin || spec?.wingStair || spec?.along || spec?.setback || spec?.slide) checkVisits(L, W, (spec?.outward || spec?.setback || spec?.slide) && entries[0]);
     if (!spec) continue;
     for (const d of entries) {
       const x = (d.a[0] + d.b[0]) / 2, z = (d.a[1] + d.b[1]) / 2, y = d.y0;
       const sheet = sheetAt(x, z), rows = sites.get(sheet) ?? [];
       sites.set(sheet, rows);
       for (const side of spec.alley ? [-1, 1] : [0]) {
-        rows.push({ r, W, gate: match(d), d, x, z, y, depth: doorReach(r, list[d.no]), spec: roof || spec.along ? { ...spec, bridge: 1.05 } : spec, side });
+        rows.push({ r, W, gate: match(d), d, x, z, y, depth: doorReach(r, list[d.no]), spec: roof || spec.along || spec.setback ? { ...spec, bridge: 1.05 } : spec, side });
       }
     }
   }
 }
 assert.equal(walks.size, 0);
-assert.equal(hits.size, roofsOnly ? 6 : entriesOnly || cornerOnly ? 1 : 28);
+assert.equal(hits.size, roofsOnly ? 6 : entriesOnly || cornerOnly || setbackOnly || notchOnly ? 1 : 30);
 
 // Replay the generated routes for every home and workplace in
 // the buildings where fixing a threshold changed the room layout.
@@ -277,7 +318,7 @@ function test(site, ground) {
     const out = go(inside, -gate.reach - 0.25);
     assert(Math.hypot(out.x - here.x, out.z - here.z) < 0.03, 'Blocked return from the vestibule');
   }
-  function check(offset, back, surface) {
+  function check(offset, back, surface, lod) {
     runs++;
     const path = track(site, offset, back);
     let foot = back ? ground.at(...at(...path[0])) - y : 0;
@@ -289,7 +330,7 @@ function test(site, ground) {
         if (surface) {
           // In distant views the opening is a painted recess. Check
           // the exterior from its wall line, the visitor from the leaf.
-          if (j === 1 && s < depth + 0.06) continue;
+          if (j === 1 && s < depth + 0.06 && (lod > 1 || !(site.spec.slide || site.spec.setback))) continue;
           const [top, head] = surface(s, t, foot, (ground.at(X, Z) ?? -1e3) - y);
           next = top;
           clearance = Math.min(clearance, head - top);
@@ -308,7 +349,7 @@ function test(site, ground) {
   }
   for (const lod of [0, 1, 2]) {
     const surface = probe(build(r, lod), site);
-    for (const offset of [-0.3, -0.15, 0, 0.15, 0.3]) check(offset, false, surface);
+    for (const offset of [-0.3, -0.15, 0, 0.15, 0.3]) check(offset, false, surface, lod);
   }
   for (const back of [false, true]) for (const offset of [-0.25, 0, 0.25]) check(offset, back);
 }
@@ -320,5 +361,28 @@ for (const [sheet, rows] of sites) {
   const ground = new Lay(lay.P, lay.I, lay.K, box);
   for (const row of rows) test(row, ground);
 }
-if (!entriesOnly && !roofsOnly && !cornerOnly) assert(insideFlights >= 2, 'Missing the two short halls before an indoor flight');
+if (!entriesOnly && !roofsOnly && !cornerOnly && !setbackOnly && !notchOnly) assert(insideFlights >= 2, 'Missing the two short halls before an indoor flight');
 console.log(tested, 'buildings,', runs, 'tracks, highest step', rise.toFixed(3), 'm, overhead', Number.isFinite(clearance) ? clearance.toFixed(3) + ' m' : 'open');
+
+// Shoot just above and below the joint where the sloping landing
+// meets the wall upstairs. The open leaf is behind these origins.
+function checkLining(L, zone, st) {
+  const q = zone.step, point = new Vector3();
+  for (const lod of [0, 1, 2]) {
+    const pen = new Pen(lod), triangles = [];
+    shell(pen, L, zone, finish(L.P, zone, null), zone.h, { x: [], z: [] });
+    for (let i = 0; i < pen.m; i += 3) {
+      const p = [0, 1, 2].map(j => new Vector3().fromArray(pen.pos, pen.idx[i + j] * 3));
+      if (p.some(a => a.y <= .01) && p.some(a => a.y >= -.01)) triangles.push(p);
+    }
+    for (let z = q.at + 120; z < q.soffit.end - 20; z += 37) {
+      const at = (a, b) => (a + (b - a) * (z - q.at + 60) / (q.land + 60)) / 1000;
+      const left = at(st.x0, st.lo), right = at(st.x1, st.hi), centre = (left + right) / 2;
+      for (const x of [left, right]) for (const y of [-.55, .12]) for (const aim of [-.002, .002]) {
+        const ray = new Ray(new Vector3(centre, y, z / 1000), new Vector3(x - centre, aim - y, 0).normalize());
+        assert(triangles.some(t => ray.intersectTriangle(...t, true, point) && Math.abs(point.x - x) < .18),
+          'Daylight through landing at ' + [lod, x, y, z]);
+      }
+    }
+  }
+}

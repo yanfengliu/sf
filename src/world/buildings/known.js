@@ -24,6 +24,11 @@ export const KNOWN = [
   { at: [-3308, 8473.25], set: { tops: { clearance: [0.4, 2.65] }, approach: { entryDepth: 1.25, hallDepth: 0.58, outward: true } } },
   { at: [-3199.5, 8684.5], set: { tops: { clearance: [0.4, 2.65] }, approach: { hallDepth: 0.65 } } },
   { at: [-2005, 9162], set: { tops: { clearance: [3.64, 4.70] } } },
+  // The porch sits under the low roof, in front of the stair landing.
+  { at: [-3631.25, 11123], set: { approach: { setback: true, flight: 0.24, landing: 0 } } },
+  // A windowed notch starts just behind the original leaf. Slide the
+  // tunnel along its own face into a clear section above the street.
+  { at: [-4468.75, 7085.75], set: { approach: { slide: 1.81, flight: 0.7, landing: 0 } } },
   // The diagonal wall meets a party wall. Keep the jamb, the full
   // swing on the landing and the outer grille clear of the corner.
   { at: [-2567, 10315.5], set: { approach: { along: 1.275, entryDepth: 1.38, outward: true } } },
