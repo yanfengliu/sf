@@ -165,10 +165,19 @@ function privateRooms(house, id, unit) {
       assert(house.F.pieces.some(p => p.room === room.id && /^(bed|wallbed)$/.test(p.kind)), tag + ' unfurnished bedroom');
     assert.equal(zones[spotOf(house, { home: unit }, place, w).room].home, unit, tag + ' moved resident');
   }
+  if (id === 1194) {
+    assert(rooms.some(z => z.name === 'studio') && rooms.length === 3);
+    assert(rooms.every(z => z.area < 20));
+  }
+  if (id === 1290) {
+    // Neither of the two bedrooms can be the approach to the other.
+    assert.equal(dry.filter(z => z.name === 'bed').length, unit ? 1 : 2);
+    assert.equal(dry.length, rooms.length);
+  }
   if (id === 735) assert(homes[unit].area > 38 && homes[unit].area < 60);
 }
 
-for (const [id, units] of [[612, [4, 19, 20, 35]], [650, [28]], [574, [0]], [1347, [3]], [1292, [1]], [735, [3, 36]], [9, [2]], [781, [6]], [692, [9]], [672, [14, 29, 30]], [1080, [1, 2]]]) {
+for (const [id, units] of [[1194, [4]], [1290, [0, 3]], [612, [4, 19, 20, 35]], [650, [28]], [574, [0]], [1347, [3]], [1292, [1]], [735, [3, 36]], [9, [2]], [781, [6]], [692, [9]], [672, [14, 29, 30]], [1080, [1, 2]]]) {
   const house = id === i ? L : layout(all[id], openings(all[id]), known[id]);
   for (const unit of units) privateRooms(house, id, unit);
   if (id === 735) {
@@ -177,4 +186,4 @@ for (const [id, units] of [[612, [4, 19, 20, 35]], [650, [28]], [574, [0]], [134
     assert.equal(home({ home: 36 }), 0, 'existing resident moved to a newly separated unit');
   }
 }
-console.log('Eighteen furnished homes have a private entrance, living area, kitchen, bed and bathroom.');
+console.log('Twenty-one furnished homes have a private entrance, living area, kitchen, bed and bathroom.');

@@ -187,7 +187,7 @@ const cases = process.env.CITY ? [[253, 682, 0]] : [
   [692, 176, 103, /^closet$/], [692, 176, 101],
   // Around wall returns. Keep a privacy door in the first two. All
   // six must clear the turn with the door open or still in motion.
-  [1345, 52, 43], [1194, 53, 6], [1358, 35, 5], [670, 214, 13], [1896, 24, 1], [692, 168, 10]
+  [1345, 52, 43], [1194, 50, 6], [1194, 54, 47], [1358, 35, 5], [670, 214, 13], [1896, 24, 1], [692, 168, 10]
 ];
 for (const [i, f, b, target] of cases) {
   test(i, layout(all[i], openings(all[i]), known[i]), f, b, target);
