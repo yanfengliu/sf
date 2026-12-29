@@ -155,7 +155,12 @@ function fittedContacts(P, l, touches) {
   return [[stairs, [m[0], start, m[2], m[3]]]];
 }
 function one(P, f, id, T, prog, n = 1) {
-  const { l, loops, solids = [], touches = [[]] } = f, A = area(loops), b = box(loops); let s = null; if (A > 26 || solids.length) s = lay(P, l, loops, { solids, touches, big: T, least: A > 30 ? (prog.baths > 1 && A > 85 ? 2 : 1) : 0, most: Math.max(2, Math.round(A / 24)), dark: f.dark, shafts: f.shafts }) ?? lay(P, l, loops, { solids, touches: fittedContacts(P, l, touches), big: T, least: 0, most: 9, dark: f.dark, shafts: false, axes: ['z', 'x'], hw: 900 }) ?? (touches[0]?.length > 1 ? lay(P, l, loops, { solids, touches: touches[0].map(t => [t]), big: T, least: 0, most: 9, dark: f.dark, shafts: false, axes: ['z', 'x'], hw: 900 }) : null);
+  const { l, loops, solids = [], touches = [[]] } = f, A = area(loops), b = box(loops);
+  // Where a deep entry moves down the side of a long, single-storey
+  // house, turn the hall across it. Keep both rooms at the far end.
+  const shift = P.r.o2?.approach;
+  const across = shift?.slide && !shift.flight && n === 1 && !solids.length && P.S.gate?.deep && !P.S.gate.askew && b[3] - b[1] > 1.7 * (b[2] - b[0]);
+  let s = null; if (A > 26 || solids.length) s = lay(P, l, loops, { solids, touches, axes: across ? ['x'] : null, big: T, least: A > 30 ? (prog.baths > 1 && A > 85 ? 2 : 1) : 0, most: Math.max(2, Math.round(A / 24)), dark: f.dark, shafts: f.shafts }) ?? lay(P, l, loops, { solids, touches: fittedContacts(P, l, touches), big: T, least: 0, most: 9, dark: f.dark, shafts: false, axes: ['z', 'x'], hw: 900 }) ?? (touches[0]?.length > 1 ? lay(P, l, loops, { solids, touches: touches[0].map(t => [t]), big: T, least: 0, most: 9, dark: f.dark, shafts: false, axes: ['z', 'x'], hw: 900 }) : null);
   if (s && A > 26) return put(P, l, id, s); const made = studio(P, l, loops, id, solids, touches[0] ?? [], b); return made;
 }
 // A home of one room: entry, bath and closet on the inner side, the rest is the room.
