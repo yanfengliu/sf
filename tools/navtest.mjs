@@ -2,11 +2,27 @@
 // node tools/navtest.mjs [part,part...] [url]   parts: frames speed turn pan select wheel walk trip (default: all, about a minute; separate parts can run side by side)
 import { chromium } from 'playwright';
 const args = process.argv.slice(2), url = args.find(a => /^http/.test(a)) || (process.env.SF_PAGE ?? 'http://localhost:5211') + '/', parts = args.find(a => !/^http/.test(a))?.split(','), on = n => !parts || parts.includes(n), W = 1600, H = 900;
-const b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] }), p = await b.newPage({ viewport: { width: W, height: H } }), errs = [];
+let b, context;
+try {
+b = await chromium.launch({ channel: 'chromium', headless: true,
+  args: ['--sf-nav=' + process.pid, '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] });
+context = await b.newContext({ viewport: { width: W, height: H } });
+const p = await context.newPage(), errs = [];
 p.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errs.push(m.text().slice(0, 300)); }); p.on('pageerror', e => errs.push(e.message.slice(0, 300)));
-await p.goto(url); await p.waitForFunction(() => window.sf?.controls || window.sf?.failed, null, { timeout: 60000 }); const failed = await p.evaluate(() => sf.failed); if (failed) { console.log('FAILED', failed); process.exit(1); }
-await p.evaluate(() => { window.rec = []; const u = sf.controls.update.bind(sf.controls); sf.controls.update = dt => { u(dt); const c = sf.engine.camera; rec.push([performance.now(), dt, c.position.x, c.position.y, c.position.z, sf.controls.yaw, sf.controls.pitch, c.fov]); if (rec.length > 4000) rec.shift(); }; });
-const wait = ms => p.waitForTimeout(ms), clear = () => p.evaluate(() => { rec.length = 0; }), get = () => p.evaluate(() => rec.slice()), set = v => p.evaluate(v => { sf.controls.trip = null; sf.controls.mode = 'fly'; sf.setView(v); }, v), out = {};
+await p.goto(url); await p.waitForFunction(() => window.sf?.controls || window.sf?.failed, null, { timeout: 60000 }); const failed = await p.evaluate(() => sf.failed); if (failed) throw Error('City failed to load');
+// The trailing camera can pull forward or lag behind at a wall.
+// Sample the actual eye and the animation together after collision.
+await p.evaluate(() => {
+  window.rec = [];
+  const update = sf.tick;
+  sf.tick = function (dt, clock) {
+    const c = sf.controls.cam;
+    rec.push([performance.now(), dt, c.position.x, c.position.y, c.position.z, sf.controls.yaw, sf.controls.pitch, c.fov, sf.controls.shoulder?.driver?.v]);
+    if (rec.length > 4000) rec.shift();
+    return update.call(this, dt, clock);
+  };
+});
+const wait = ms => p.waitForTimeout(ms), clear = () => p.evaluate(() => { rec.length = 0; }), get = () => p.evaluate(() => rec.slice()), set = v => p.evaluate(v => { sf.controls.free(); sf.setView(v); }, v), out = {};
 const speeds = r => r.slice(1).map((q, i) => Math.hypot(q[2] - r[i][2], q[3] - r[i][3], q[4] - r[i][4]) / q[1]);
 const drag = async (button, x, y, dx, dy, n, hold = 0) => { await p.mouse.move(x, y); await p.mouse.down({ button }); await wait(40); for (let i = 1; i <= n; i++) { await p.mouse.move(x + dx * i / n, y + dy * i / n); await wait(8); } if (hold) await wait(hold); await p.mouse.up({ button }); };
 const world = (x, y) => p.evaluate(async ([x, y]) => { let d; while ((d = await sf.engine.pick(x / innerWidth, 1 - y / innerHeight)) === undefined) await new Promise(r => setTimeout(r, 5)); const c = sf.engine.camera, v = new sf.THREE.Vector3(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, 0.5).unproject(c).sub(c.position).normalize().multiplyScalar(d).add(c.position); return [v.x, v.y, v.z, c.position.x, c.position.y, c.position.z, sf.controls.yaw]; }, [x, y]);
@@ -39,11 +55,45 @@ await set({ at: [230, 150], y: 200, look: [-20, 60, -140] }); await wait(700); a
 }
 if (on('walk')) {
 // on foot: pace, eye height on the hill, walking into a house
-await set({ at: [-25, -120], h: 1.7, look: [-42, 74, -262] }); await wait(300); await p.keyboard.press('KeyF'); await wait(900); await p.keyboard.down('KeyW'); await wait(700); await clear(); await wait(1500); { const r = await get(), v = speeds(r), eye = await p.evaluate(() => sf.engine.camera.position.y - sf.groundAt(sf.engine.camera.position.x, sf.engine.camera.position.z)); out.walk = { pace: +v[v.length >> 1].toFixed(2), eye: +eye.toFixed(2), bumps: +Math.max(...r.slice(2).map((q, i) => Math.abs(q[3] - 2 * r[i + 1][3] + r[i][3]) * 1000)).toFixed(1) }; } await p.keyboard.up('KeyW');
-await p.evaluate(() => { const o = sf.solids.list.filter(o => o.p.length > 3).map(o => ({ o, d: Math.hypot((o.b[0] + o.b[2]) / 2 + 25, (o.b[1] + o.b[3]) / 2 + 120) })).sort((a, b) => a.d - b.d)[0].o; const c = [(o.b[0] + o.b[2]) / 2, (o.b[1] + o.b[3]) / 2]; sf.setView({ at: [-25, -120], h: 1.7, look: [c[0], sf.groundAt(-25, -120) + 1.7, c[1]] }); }); await clear(); await p.keyboard.down('KeyW'); await p.keyboard.down('ShiftLeft'); await wait(4200); await p.keyboard.up('KeyW'); await p.keyboard.up('ShiftLeft'); out.wall = await p.evaluate(() => { const c = sf.engine.camera.position; return { insideHouse: rec.some(q => sf.solids.inside(q[2], q[4])), moved: +Math.hypot(c.x + 25, c.z + 120).toFixed(1) }; });
+await set({ at: [-25, -120], h: 1.7, look: [-42, 74, -262] });
+await wait(300); await p.keyboard.press('KeyF');
+await p.waitForFunction(() => sf.controls.shoulder?.driver && !sf.controls.drop);
+async function pace() {
+  await wait(900); await clear(); await wait(750);
+  const r = await get();
+  if (r.length < 3) throw Error('Missed the walk');
+  let distance = 0, motion = 0, seconds = 0;
+  for (let i = 1; i < r.length; i++) {
+    distance += Math.hypot(r[i][2] - r[i - 1][2], r[i][4] - r[i - 1][4]);
+    motion += r[i][8] * r[i][1];
+    seconds += r[i][1];
+  }
+  if (!Number.isFinite(motion) || !seconds) throw Error('Missing animated walker');
+  const eye = await p.evaluate(() => {
+    const at = sf.controls.cam.position;
+    return at.y - sf.groundAt(at.x, at.z);
+  });
+  return { pace: +(distance / seconds).toFixed(2), animation: +(motion / seconds).toFixed(2), eye: +eye.toFixed(2),
+    bumps: +Math.max(...r.slice(2).map((q, i) => Math.abs(q[3] - 2 * r[i + 1][3] + r[i][3]) * 1000)).toFixed(1) };
+}
+await p.keyboard.down('KeyW');
+out.walk = await pace();
+await p.keyboard.up('KeyW');
+// The hilly route soon runs into steps. Time the sprint on an open
+// stretch of court at Alice Marble, stopping short of the net.
+await set({ at: [-57, 10], h: 1.68, look: [-57, 99.58, -6], fov: 55 });
+await p.keyboard.press('KeyF');
+await p.waitForFunction(() => sf.controls.shoulder?.driver && !sf.controls.drop);
+await p.keyboard.down('ShiftLeft'); await p.keyboard.down('KeyW');
+out.run = await pace();
+await p.keyboard.up('ShiftLeft'); await p.keyboard.up('KeyW');
+await p.evaluate(() => { const o = sf.solids.list.filter(o => o.p.length > 3).map(o => ({ o, d: Math.hypot((o.b[0] + o.b[2]) / 2 + 25, (o.b[1] + o.b[3]) / 2 + 120) })).sort((a, b) => a.d - b.d)[0].o; const c = [(o.b[0] + o.b[2]) / 2, (o.b[1] + o.b[3]) / 2]; sf.setView({ at: [-25, -120], h: 1.7, look: [c[0], sf.groundAt(-25, -120) + 1.7, c[1]] }); }); await clear(); await p.keyboard.down('KeyW'); await p.keyboard.down('ShiftLeft'); await wait(4200); await p.keyboard.up('KeyW'); await p.keyboard.up('ShiftLeft'); out.wall = await p.evaluate(() => { const c = sf.controls.cam.position; return { insideHouse: rec.some(q => sf.solids.inside(q[2], q[4])), moved: +Math.hypot(c.x + 25, c.z + 120).toFixed(1) }; });
 }
 if (on('trip')) {
 // trips between viewpoints
 await clear(); await p.keyboard.press('Digit7'); await wait(5200); { const r = await get(), v = speeds(r), top = Math.max(...v); out.trip = { arrived: await p.evaluate(() => !sf.controls.trip), biggestStep: +Math.max(...v.slice(1).map((x, i) => Math.abs(x - v[i]) / top)).toFixed(3), mode: await p.evaluate(() => sf.controls.mode) }; }
 }
-for (const [k, v] of Object.entries(out)) console.log(k.padEnd(14), JSON.stringify(v)); console.log('errors', errs.length ? errs : 'none'); await b.close();
+for (const [k, v] of Object.entries(out)) console.log(k.padEnd(14), JSON.stringify(v)); console.log('errors', errs.length ? errs : 'none');
+} finally {
+  try { await context?.close(); } finally { await b?.close(); }
+}
