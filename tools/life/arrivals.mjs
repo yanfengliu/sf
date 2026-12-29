@@ -65,6 +65,17 @@ function guards() {
   for (const other of [walk(65, 60, 11.84), walk(56, 65, 11.84), walk(62, 62, 11.84)]) {
     assert.equal(inFile(s, q, 0, [lead], () => [other]), false);
   }
+  // The first piece ends before a faster walker catches up. Only
+  // the same walker's next piece at the very same knot counts.
+  const sooner = walk(59.1, 59.94, 11.2, .6);
+  const continuation = [...at(59.94, 11.2), .6, ...at(63.86, 11.2), 3.4, sooner[6], sooner[7]];
+  const test = next => inFile({ ...s }, q, 0, [sooner], () => [sooner, next]);
+  assert.equal(test(continuation), true);
+  for (const [i, value] of [[7, { y }], [6, {}], [2, .7], [0, x], [5, Infinity], [5, .5]]) {
+    const changed = continuation.slice();
+    changed[i] = value;
+    assert.equal(test(changed), false);
+  }
   assert.ok(!s.column);
   const stream = new Stream(), g = { it: { walk: true }, sheet: { name: 'E2' }, t0: -2, segs: [s] };
   const a = { k: 0, q: 0, slot: 3, sent: -1, party: g }, b = { ...a, k: 1, slot: -1 };

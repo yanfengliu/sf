@@ -154,7 +154,7 @@ export function inFile(s, q, t, near, around) {
   // Only when catching somebody or already abreast. Allow a full lane
   // beyond the outside walker, inside the steel rail (see fit).
   const until = Math.min(dt, 3.4);
-  let blocked = false, edge = -Infinity;
+  let blocked = false, edge = -Infinity, ahead;
   for (const o of near) {
     if (o[2] > t || !o[7] || !(Math.abs(o[7].y - q.y) < 1.6)) continue;
     const d = o[5] - o[2];
@@ -165,8 +165,22 @@ export function inFile(s, q, t, near, around) {
     if (speed * dir < .55 || Math.abs(gap) > 1.6) continue;
     const side = across(o[0], o[1]) + (across(o[3], o[4]) - across(o[0], o[1])) * (t - o[2]) / d;
     edge = Math.max(edge, side);
-    const end = gap + (speed - pace) * Math.min(o[5] - t, until);
-    if (Math.abs(side - v) < .45 && (gap * end <= 0 || Math.min(Math.abs(gap), Math.abs(end)) < .46)) blocked = true;
+    if (blocked || Math.abs(side - v) >= .45) continue;
+    let end = gap + (speed - pace) * Math.min(o[5] - t, until);
+    // A walker catching up can cross the next knot almost immediately.
+    // Follow one continuous, already emitted piece within the same horizon.
+    if (o[5] < t + until && Math.abs(end) >= .46 && Math.abs(end) < Math.abs(gap) && gap * end > 0) {
+      ahead ??= around(q.x, q.z, q.x1, q.z1, t, t + until);
+      const next = ahead.find(b => b[7] === o[7] && b[6] === o[6] && b[2] === o[5] && b[0] === o[3] && b[1] === o[4]);
+      if (next) {
+        const length = next[5] - next[2];
+        if (!(length > 0) || !Number.isFinite(length)) return false;
+        const rate = (along(next[3], next[4]) - along(next[0], next[1])) / length;
+        if (Number.isFinite(rate) && rate * dir > .55 && Math.abs(across(next[3], next[4]) - v) < .45)
+          end += (rate - pace) * Math.min(length, t + until - o[5]);
+      }
+    }
+    if (gap * end <= 0 || Math.min(Math.abs(gap), Math.abs(end)) < .46) blocked = true;
   }
   const lane = edge + .64;
   if (!blocked || !Number.isFinite(lane) || lane < 10.53 || lane > 12.96) return false;
