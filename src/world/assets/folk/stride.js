@@ -8,6 +8,21 @@ const { atan2, cos, exp, hypot, max, min, PI, sin } = Math;
 const clamp = (x, a = 0, b = 1) => min(b, max(a, x));
 const smooth = x => x * x * (3 - 2 * x);
 const mix = (x, y, t) => x + (y - x) * t;
+
+// Estimate the blend and step length at footfall, independently
+// of the fraction of the frame already spent on the next step.
+const pace = v => smooth(clamp((v - 2.15) / 1.25));
+const stride = (v, run) => mix(clamp(.36 + v * .22, .4, .79), clamp(v / 3.35, .72, 1.65), run);
+
+// Turn at most twelve radians per second, then ease in exponentially.
+function facingAt(angle, heading, dt) {
+  const d = wrap(heading - angle), edge = 12 / 22;
+  if (Math.abs(d) <= edge) return angle + d * (1 - exp(-dt * 22));
+  const cap = (Math.abs(d) - edge) / 12;
+  return angle + (cap >= dt ? Math.sign(d) * 12 * dt
+    : d - Math.sign(d) * edge * exp((cap - dt) * 22));
+}
+
 function settle(a, o, u, height) {
   const t = smooth(clamp(u));
   // A foot moving to another tread has to go up before crossing
@@ -72,12 +87,11 @@ export class Driver {
     return trace.mid[side] + (s.p - .5) * (s.p < .5 ? 1 - d : d);
   }
   where(o) { o.x = this.x; o.y = this.y; o.z = this.z; o.w = this.yaw; return o; }
-  target(f, ahead, strength) {
+  target(f, ahead, strength, angle = this.yaw, cx = this.x, cz = this.z) {
     const side = f.side ? -1 : 1, width = side * mix(.106, .053, strength);
-    const angle = this.yaw;
     const sn = sin(angle), cs = cos(angle);
-    let x = this.x + sn * ahead + cs * width;
-    let z = this.z + cs * ahead - sn * width;
+    let x = cx + sn * ahead + cs * width;
+    let z = cz + cs * ahead - sn * width;
     if (strength && f.locked && hypot(f.plannedX - x, f.plannedZ - z) < .11) {
       if (Math.abs(f.y - this.y) > .065) this.steps = .58;
       return f;
@@ -159,20 +173,20 @@ export class Driver {
     }
     if (!p.go && C.acts && C.M.names(/^run_neutral/, p.v.it.sex).length) GAITS.run(C, p, {});
     const speed = dt > 0 ? distance / dt : 0, rate = 1 - exp(-dt * 16);
+    const entry = this.v, running = this.run, facing = this.yaw, along = this.along;
     this.v += (speed - this.v) * rate;
     this.rise += (y - this.rise) * (this.steps > 0 ? 1 - exp(-dt * 10) : 1);
-    const run = smooth(clamp((this.v - 2.15) / 1.25));
+    const run = pace((entry + this.v) / 2);
     this.run += (run - this.run) * rate;
     if (speed > .045) {
       const heading = atan2(dx, dz);
-      this.yaw += clamp(wrap(heading - this.yaw) * (1 - exp(-dt * 22)), -12 * dt, 12 * dt);
+      this.yaw = facingAt(facing, heading, dt);
       if (!this.active) {
         const ahead = this.floor(x + sin(heading) * .36, z + cos(heading) * .36);
         if (Math.abs(ahead - y) > .105 && Math.abs(ahead - y) < .45 &&
             Math.abs(this.floor(x + sin(heading) * .3, z + cos(heading) * .3) - ahead) < .005) this.steps = .58;
       }
-      const size = clamp(.36 + this.v * .22, .4, .79);
-      const length = this.steps > 0 ? this.tread : mix(size, clamp(this.v / 3.35, .72, 1.65), this.run);
+      const length = this.steps > 0 ? this.tread : stride(this.v, this.run);
       if (this.stop) {
         this.resume = { time: 0, from: this.poseFeet.map(o => ({ ...o })) };
         this.active = false;
@@ -193,17 +207,30 @@ export class Driver {
       // The stance already on the ground owns a fixed distance. Do not
       // stretch a walking step to sprint length while the sole is planted.
       const rest = (1 - this.p) * this.length;
-      this.along += (clamp(cos(heading - this.yaw)) - this.along) * rate;
+      this.along += (clamp(cos(heading - mix(facing, this.yaw, .5))) - this.along) * rate;
       const lead = this.steps > 0 ? .073 : length * mix(.47, .2, this.run) * this.along;
       if (distance >= rest) {
-        this.length = length;
-        this.p = (distance - rest) / length;
+        // A planned stair owns its tread. On the level, place the
+        // shoe at the crossing itself, even during a long frame.
+        const stair = this.steps > 0 || F[3].locked;
+        const part = clamp(rest / distance);
+        const landed = 1 - exp(-dt * 16 * part);
+        const v = entry + (speed - entry) * landed;
+        const blend = stair ? this.run : running + (pace((entry + v) / 2) - running) * landed;
+        this.length = stair ? length : stride(v, blend);
+        this.p = (distance - rest) / this.length;
         const next = F[3];
         F[3] = F[1]; F[1] = F[2]; F[2] = next;
         F[3].side = 1 - next.side;
         F[3].locked = false;
-        next.support = mix(1.19, .46, this.run);
-        this.target(next, lead - length * this.p, 1);
+        next.support = mix(1.19, .46, blend);
+        if (stair) this.target(next, lead - length * this.p, 1);
+        else {
+          const angle = facingAt(facing, heading, dt * part);
+          const to = clamp(cos(heading - mix(facing, angle, .5)));
+          const distanceAhead = this.length * mix(.47, .2, blend) * mix(along, to, landed);
+          this.target(next, distanceAhead, 1, angle, x - (1 - part) * dx, z - (1 - part) * dz);
+        }
       } else this.p += distance / this.length;
       // Release a planted foot early when a sharp reversal would
       // carry it beyond the leg's reach. Finish rolling on its toe.
