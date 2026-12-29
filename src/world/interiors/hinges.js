@@ -1,8 +1,11 @@
 // Doors that turn. Every corner of a leaf carries the mark of its leaf (markOf in cell.js), and the vertex shader turns marked corners about the hinge as long as the leaf does not stand the way it was drawn.
 // Street doors belong to the houses (../buildings/swing.js): their inner side and the glass in them follow. Doors inside are turned here, for whoever walks through the house (enter.js) or lives in it.
 // An open door lets light through: its line in the table of lights (light.js) grows with the gap.
+import { UniformRows } from '../../engine/rows.js';
+
 const MOST = 32, OPENS = 0.62, SHUTS = 1.0, WIDE = 1.567; // leaves that can stand turned at a time; seconds; the angle of a door that is wide open
-export const hinges = { uHung: { value: new Float32Array(MOST * 12) }, uHungs: { value: 0 } };
+const rows = new UniformRows(MOST, 12);
+export const hinges = { uHung: rows.uniform, uHungs: { value: 0 } };
 // uHung, three for each leaf: its hinge in plan, how far it is turned now and one frame ago | from the hinge to its free edge in plan, as drawn, foot and head | its mark and a flag for a folding panel. p, was: a corner now and one frame ago, as drawn; n: its normal. hungBy: how far the free edge has moved, in widths of the leaf.
 export const HUNG = /* glsl */`uniform highp vec4 uHung[${MOST * 3}]; uniform int uHungs; vec2 hungBy = vec2(0.0);
 vec2 about(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(v.x * c - v.y * s, v.x * s + v.y * c); }
@@ -48,7 +51,7 @@ export class Hinges {
   syncStreet() { if (this.street) this.update(0, true); }
   // Once a frame. dt: seconds; something huge brings every leaf to where it is going at once.
   update(dt, streetOnly = false) {
-    const U = hinges.uHung.value;
+    const U = rows.data;
     // Park the existing indoor rows at the end while the street row count changes.
     const tail = streetOnly ? this.indoor ?? 0 : 0;
     const limit = U.length - tail;
@@ -79,7 +82,7 @@ export class Hinges {
     if (this.street) for (const d of this.lit ?? []) if (!this.street.open_.has(d)) { const h = this.it.houses.get(this.it.stock.of(d)), id = h?.doors?.get(d.no); if (h?.rooms && id !== undefined) this.light(h, id, 0, true); d.inner = undefined; } this.lit = this.street ? [...this.street.open_] : null;
     if (streetOnly) {
       if (tail) U.copyWithin(k, limit);
-      hinges.uHungs.value = (k + tail) / 12;
+      hinges.uHungs.value = rows.use((k + tail) / 12);
       return;
     }
     const firstIndoor = k;
@@ -88,6 +91,6 @@ export class Hinges {
       d.list.forEach((q, j) => { const a = (Math.max(WIDE, q.rest) - q.rest) * s * q.sense; put(q.x, q.z, a, dt > 1 ? a : d.turned[j], q.vx, q.vz, q.y0, q.y1, q.mark, q.fold); d.turned[j] = a; }); if (!d.v && !d.to && !d.turned.some(Boolean)) this.moved.delete(key);
     }
     this.indoor = k - firstIndoor;
-    hinges.uHungs.value = k / 12;
+    hinges.uHungs.value = rows.use(k / 12);
   }
 }
