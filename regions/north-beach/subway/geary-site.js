@@ -1,4 +1,4 @@
-import { TURN, deck, east, first, hall, local, low, middle, mouth, north, rect, ring, screen, seam, south, split, west, world } from './geary-plan.js';
+import { TURN, axis, deck, east, end, first, hall, local, low, mid, middle, motor, mouth, north, rect, ring, screen, seam, south, split, west, world } from './geary-plan.js';
 
 const walls = [], wallTops = [], wallBases = [];
 const block = (u, v, x, z, high, base = null) => {
@@ -38,6 +38,13 @@ const view = (u, v, y, x, z, h) => {
   return { at: world(u, v), y, look: [X, h, Z], fov: 64 };
 };
 const visit = {
+  plan: {
+    name: 'Union Square / Market Street Station', floor: 'Geary Street hall',
+    loops: [ring([[23.99, north], [screen, north], [screen, south],
+      [31.4, south], [31.4, mouth], [23.99, mouth]])],
+    gates: [world(25.26, mouth - 0.06)],
+    stairs: ring([[(first + mid) / 2, (split + middle) / 2], [(motor + end) / 2, axis]]),
+  },
   outside: view(25.19, 38.99, 21.15, 25.18, 30.96, 20.91),
   inside: view(25.08, 33.22, hall + 1.68, 31.66, 32.94, 17.82),
   contains(x, y, z) {

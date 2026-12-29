@@ -1,4 +1,4 @@
-import { AT, TURN, deck, edge, hall, join, lane, local, mouth, plaza, posts, rect, ring, side, upper, west, world } from './china-plan.js';
+import { AT, TURN, deck, edge, end, fixed, hall, inside, join, lane, lanes, local, mouth, plaza, posts, rect, ring, side, toe, upper, west, world } from './china-plan.js';
 
 export const benches = [[1.42, -16.69], [1.59, -15.06], [4.92, -16.8],
   [9.31, -16.84], [9.25, -15.08], [3.43, 4.22], [3.01, 6.23], [2.42, 8.57]];
@@ -56,6 +56,14 @@ const view = (x, y, z, u, h, v) => {
   return { at: world(x, z), y, look: [X, h, Z], fov: 61 };
 };
 const visit = {
+  plan: {
+    name: 'Chinatown Station', floor: 'Ticket hall',
+    loops: [ring([[-0.54, -19.39], [12.22, -19.39], [12.22, -4.86], [11.52, -4.86],
+      [11.52, 3.96], [5.82, 3.96], [5.82, 6.39], [edge(6.39), 6.39], [edge(join), join], [-0.54, join]])],
+    gates: ring([[12.19, -14.74], [edge(8.47) - 0.06, 8.47]]),
+    stairs: ring([[(fixed[0] + fixed[1]) / 2, (inside.start + toe(inside)) / 2],
+      ...lanes.map(u => [u, (inside.start + end) / 2])]),
+  },
   outside: view(14.86, 36.64, -14.7, 5.27, 36.72, -14.69),
   inside: view(8.12, 36.76, -14.51, 6.68, 36.23, -5.68),
   contains(x, y, z) {

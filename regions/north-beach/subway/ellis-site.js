@@ -1,4 +1,4 @@
-import { TURN, back, base, clear, deck, edge, end, local, low, lower, north, rect, ring, shop, sill, south, split, start, whole, world } from './ellis-plan.js';
+import { TURN, axis, back, base, clear, deck, edge, end, local, low, lower, motor, north, recess, rect, ring, shop, sill, south, split, start, stop, whole, world } from './ellis-plan.js';
 
 const divide = (south + split) / 2;
 const walls = [
@@ -13,6 +13,12 @@ const view = (u, v, y, x, z, h) => {
   return { at: world(u, v), y, look: [X, h, Z], fov: 63 };
 };
 const visit = {
+  plan: {
+    name: 'Powell and Union Square stations', floor: 'Ellis Street hall',
+    loops: [ring([...recess].reverse())],
+    gates: [world(edge(-3.21) - 0.06, -3.21)],
+    stairs: ring([[(start + end) / 2, (split + divide) / 2], [(motor + stop) / 2, axis]]),
+  },
   outside: view(6.34, -3.211, 14.57, 1.45, -3.24, 14.51),
   inside: view(1.48, -3.228, base + 1.68, -5.22, -3.13, 11.3),
   contains(x, y, z) {
