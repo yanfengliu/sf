@@ -99,6 +99,17 @@ function make(r, lod, room) {
     // The tread is narrower than the landing. Bed their two edges
     // together even where quantisation puts them a millimetre apart.
     if (fittedFlight) F.box(h.s0, h.s1, h.floor - 0.08, h.floor - 0.005, h.p - 0.03, h.p + 0.03, 'T');
+    if (h.paneAt !== undefined) {
+      // A full pilaster would cover part of the neighbouring sash. Use
+      // narrow boards and a short drip cap between the two bay returns.
+      const { s0, s1, gnd, y1 } = h, sides = lod ? 'F' : 'FLR';
+      g.pen(MAT.TRIM, st.trimCol, h.seed);
+      F.box(s0 - .065, s0, gnd, y1, 0, .045, sides);
+      F.box(s1, s1 + .065, gnd, y1, 0, .045, sides);
+      F.box(s0 - .065, s1 + .065, y1, y1 + .11, 0, .055, 'FLRTB');
+      F.box(s0 - .08, s1 + .08, y1 + .11, y1 + .145, 0, .082, 'FLRTB');
+      return;
+    }
     const kind = h.porch; if (kind === 'portico' && (h.p || st.entryTrim)) portico(K, F, h, h.p, { pediment: st.type === KNOWN.QUEEN_ANNE || r.seed % 3 === 0, foot: h.p ? h.foot : null }); else if (kind === 'arch' || kind === 'tunnel') archway(K, F, h, h.s1 - h.s0 > 1.7 ? 'seg' : 'round', st.win.trim > 0 || r.seed % 2 === 0); else if (kind === 'hood') hood(K, F, h, st.kind !== 'edwardian'); else if (kind === 'portal') portal(K, F, h); else if (kind === 'flush' && (st.awnhood || r.un > 3)) canopy(K, F, h); else entryFrame(F, { ...h, y0: h.gnd }, st, lod);
   }
   // Gables over the street: { s0, s1, y0, top, s, pts } from the height where both slopes have begun; s: where the peak is.
@@ -144,6 +155,8 @@ function make(r, lod, room) {
   // the door moves to the clear side of a parcel behind a high bank.
   const side = access?.side, shift = side && r.e[side.edge]?.k === (side.wing ? 'f' : 'o') && len(P(side.edge), P(side.edge + 1)) > 4;
   let moved;
+  // A high entrance uses the ordinary rear fallback's draw in place.
+  let gableEntry = false;
   let entered = !!r.base; // the first street side that has room for it gets the entrance, else a free wall; nobody enters a tower from the roof
   const BELT = st.kind === 'marina' ? [[0, -0.07], [0.035, -0.05], [0.035, 0.03], [0, 0.05]] : [[0, -0.2], [0.03, -0.18], [0.035, -0.06], [0.09, -0.02], [0.10, 0.04], [0, 0.07]];
   function street(f) {
@@ -205,13 +218,35 @@ function make(r, lod, room) {
             h.stair = { d0: 0 };
             h.steps = { y1: h.floor };
           }
-          entry(F, h, st, lod, R); if (T) porch(F, h); else entryFrame(F, { ...h, y0: h.gnd }, st, lod); if (!lod && r.no) number(F, h); } else unit(F, h, st.win); } };
+          entry(F, h, st, lod, R); if (T) porch(F, h); else entryFrame(F, { ...h, y0: h.gnd }, st, lod); if (!lod && r.no) number(F, h);
+        } else unit(F, h, h.narrowCase ? { ...st.win, trim: .04, head: 1 } : st.win);
+      } };
       const mid = lo(L / 2), mouths = w.x.filter(x => x.k === 'bay').map(x => [x.s0 - w.s0, x.s1 - w.s0]); if (split) { drawWall(F, 0, L, yb, mouths.length && top0 > belt + 0.004 ? [[0, top0], ...mouths.flatMap(([a, b]) => [[a, top0], [a, belt], [b, belt], [b, top0]]), [L, top0]] : top0, moved ? holes.filter(h => h !== moved.old) : holes, st.baseMat, st.baseCol, mid); place(holes); }
       const gabs = gablesOf(w, at, lift), nB = w.x.filter(x => x.k === 'bay').length; let seenB = 0; // gables cut the walls beneath them off at their foot
       // storeys above, between bays
       const halfway = w.x.find(x => x.half), room = first && T && (st.chim || st.juliet) ? w.x.filter(x => x.k === 'main' && x.s1 - x.s0 > 2.5).sort((p, q) => q.s1 - q.s0 - p.s1 + p.s0)[0] : null, flue = st.chim && room && (() => { const a = room.s0 - w.s0, b = room.s1 - w.s0, is = (p, q) => !clear.some(h => h.s0 < q && h.s1 > p), ends = [[a, a + 1.24, -1], [b - 1.24, b, 1]], l = halfway ? (halfway.s0 < room.s0 ? [ends[1], ends[0]] : ends) : r.seed & 4 ? ends : [ends[1], ends[0]]; return l.find(([p, q]) => is(p, q))?.[2] ?? 0; })();
       const pairOff = T && st.split && first, living = pairOff && !halfway && livingAt(r, f, { o, t }, { s0: w.s0, s1: w.s1 }); // builders' houses: one wide window for the living room and one narrow opening beside it
       for (const x of w.x) { if (x.k === 'bay') seenB++; if (x.k !== 'main' || x.s1 - x.s0 < 0.02) continue; const a = x.s0 - w.s0, b = x.s1 - w.s0, a1 = x === room && flue < 0 ? a + 1.24 : a, b1 = x === room && flue > 0 ? b - 1.24 : b; let pr = topOf(x).map(p => [p[0] + a, p[1]]); pr[0][0] = a; pr[pr.length - 1][0] = b; for (const q of gabs) if (q.s0 < b && q.s1 > a) pr = under(pr, q.y0); const tf = topFn(pr), from = shopTop > G ? 1 : split ? 0 : -8, open = T && st.loggia && seenB > 0 && seenB < nB && b - a > 1.3 && b - a < 3.2; const cut = !pairOff || halfway || b1 - a1 < 4.6 || b1 - a1 > 11 ? 0 : (b1 - a1) * 0.57, few = pairOff && (halfway || cut) && b1 - a1 < 11, parts = cut ? living ? [[a1, a1 + cut, 1], [a1 + cut, b1]] : [[a1, b1 - cut], [b1 - cut, b1, 1]] : [[a1, b1, !(pairOff && halfway)]]; let hs = open ? [] : parts.flatMap(([a1, b1, wide]) => { const l = bayRows(F, a1, b1, tf, lo, { from, ...(st.gallery?.on === 'all' && !dressed ? { sill: 0.78, h: 1.55 } : {}), group: st.group && b - a > 6 ? st.group : st.pair && b - a > 3.4 ? 2 : 1, skip: T || split ? clear : holes, ...(few || b - a < 2.4 && !G0 ? { max: 1 } : {}), ...(few && wide && cut ? { w: Math.max(st.winW, 1.4) } : {}) }); return T && wide ? feature(a1, b1, l, tf, clear) : l; }); if (st.juliet && x === room && G - Math.max(lo(a), lo(b)) > 2.3) { const l = hs.filter(h => h.f === 0 && !h.big).sort((p, q) => p.s0 - q.s0), h = halfway || flue > 0 ? l[0] : l.at(-1); if (h && l.length < 3) { const c = (h.s0 + h.s1) / 2, e = clamp((h.s1 - h.s0) / 2, 0.42, 0.62); Object.assign(h, { s0: c - e, s1: c + e, y0: G + 0.05, k: 'cas', jul: 1 }); } } if (split && top0 > belt + 0.02) hs = hs.filter(h => h.y0 > top0 + 0.03); if (open) for (let k = split ? 0 : 1; k < nf; k++) { const y = floors[8 + k]; if (y + 2.5 > tf((a + b) / 2)) continue; const c = (a + b) / 2, e = Math.min(0.85, (b - a) / 2 - 0.16); hs.push({ t: 'loggia', a, b, s0: c - e, s1: c + e, y0: y, y1: y + Math.min(2.32, fh - 0.45) }); } if (!T && st.kind === 'marina' && b - a > 3) for (const h of hs) if (h.s1 - h.s0 > 0.7 && R() < 0.2) h.k = 'cas'; const all = [...hs, ...(split ? [...ups, ...thru] : holes).filter(h => h.s0 >= a - 0.01 && h.s1 <= b + 0.01)];
+        // A low gable corner may hide enough height at the ridge.
+        // Fit a shared doorway and the existing window side by side.
+        if (!entered && first && !split && T && !access && !trades && r.un === 2 && r.use === 'MRES' &&
+            nB === 2 && seenB === 1 && !flue && tMin - G < 2.1 && hs.length === 1 &&
+            all.length === 1 && !hs[0].t && !hs[0].big && hs[0].f === 0) {
+          const pane = hs[0], s0 = a + 0.26, s1 = s0 + 1.1;
+          const right = b - 0.18, left = right - (pane.s1 - pane.s0);
+          const grade = lo(s0 + 0.55), floor = Math.max(G, lo(s0) + 0.03, lo(s1) + 0.03, grade + 0.03);
+          if (left > s1 + 0.18 && floor - G <= 0.2 && floor - grade < 0.18 && floor - Math.min(lo(s0), lo(s1)) < 0.215 &&
+              Math.min(tf(s0), tf(s1)) > floor + 2.46 && Math.min(tf(left), tf(right)) > pane.y1 + 0.28 &&
+              pr.every(([x, h]) => x <= s0 || x >= right || h > Math.max(floor + 2.46, pane.y1 + 0.28))) {
+            pane.s0 = left; pane.s1 = right; pane.narrowCase = true;
+            all.push({ t: 'entry', paneAt: left, s0, s1, y0: grade - 0.35, y1: floor + 2.2, gnd: grade,
+              floor, r: 0.11, doors: 1, gate: false, seed: r.seed & 255,
+              // Carry the threshold over the sloping strip of lot between
+              // the house front and the walked paving, with one stone tread.
+              stair: { d0: 0 }, steps: { d0: 0, d1: TREAD, y0: grade, y1: floor } });
+            gableEntry = entered = true;
+          }
+        }
         // Slide a recess only within a blank stretch of this wall. Reuse
         // its leaf and transom after choosing the windows, so the draw
         // order and every opening on the other faces stay unchanged.
@@ -388,7 +423,11 @@ function make(r, lod, room) {
     if (st.balcony && L > 2.6) { const by = new Map(); for (const h of hs) { const k = Math.round(h.y0 * 10); if (!by.has(k)) by.set(k, []); by.get(k).push(h); } for (const [, l] of by) { const f = l[0].y0 - st.sillH; if (f < G + 0.5 && gh < 2) continue; const s0 = Math.max(a + 0.1, l[0].s0 - 0.35), s1 = Math.min(b - 0.1, (l.length > 2 ? l[l.length - 1] : l.at(-1)).s1 + 0.35); if (f - 0.25 - Math.max(lo(s0), lo(s1), lo((s0 + s1) / 2)) < 2.3) continue; /* nobody should walk into a balcony */ balcony(F, s0, s1, f, st.kind === 'modern' ? 1.1 : 1.0, st.balcony, st, det(f), 5); } }
     if (st.balconet && !lod) { const { p = 0.35, h: up = 0.62, d = 0.32, from = -99 } = st.balconet, col = p === 0.35 ? [30, 30, 32] : st.iron ?? [30, 30, 32]; for (const h of hs) if (Q() < p && h.y0 > G + from) { g.pen(MAT.METAL, col, 5); for (const y of [h.y0 - 0.04, h.y0 + up]) F.box(h.s0 - 0.12, h.s1 + 0.12, y, y + 0.025, 0.05, d); const m = Math.max(9, Math.round((h.s1 - h.s0) / 0.125)); for (let i = 0; i <= m; i++) { const s = h.s0 - 0.11 + (h.s1 - h.s0 + 0.22) * i / m; F.box(s - 0.007, s + 0.007, h.y0 - 0.02, h.y0 + up + 0.01, d - 0.02, d - 0.005, 'FLR'); } if (p !== 0.35) for (const s of [h.s0 - 0.112, h.s1 + 0.112]) for (let q = 1; q < 3; q++) F.box(s - 0.007, s + 0.007, h.y0 - 0.02, h.y0 + up + 0.01, 0.05 + (d - 0.05) * q / 3 - 0.007, 0.05 + (d - 0.05) * q / 3 + 0.007, 'FLR'); } }
   }
-  function number(F, h) { g.pen(MAT.NUMBER, st.kind === 'modern' ? [40, 40, 42] : [56, 46, 34], Math.floor(r.no / 100) & 255, Math.floor(r.no % 100), 0, 0); const s = h.s1 + 0.28, y = h.gnd + 1.62; F.front(s - 0.17, s + 0.17, y - 0.06, y + 0.06, 0.012, (a, b) => [a - s, b - y, 0.17, 0.06]); }
+  function number(F, h) {
+    // The number ends 45 cm past the jamb. Allow the paired window's
+    // casing and sill another 8 cm, plus 2 cm of clear wall.
+    if (h.paneAt !== undefined && h.paneAt - h.s1 < .55) return;
+    g.pen(MAT.NUMBER, st.kind === 'modern' ? [40, 40, 42] : [56, 46, 34], Math.floor(r.no / 100) & 255, Math.floor(r.no % 100), 0, 0); const s = h.s1 + 0.28, y = h.gnd + 1.62; F.front(s - 0.17, s + 0.17, y - 0.06, y + 0.06, 0.012, (a, b) => [a - s, b - y, 0.17, 0.06]); }
 
   // ---- walls that do not face the street
   const allRound = st.round && (nf >= TALL || st.glazed); // dressed on every side as on its front, also above the steps in its outline
@@ -402,7 +441,12 @@ function make(r, lod, room) {
       const margin = side.wing ? 0.06 : 0.2;
       hs = hs.filter(h => h.s1 < door.s0 - margin || h.s0 > door.s1 + margin || h.y0 > door.y1 + 0.25 || h.y1 < door.y0 - 0.1);
     }
-    if (!entered && foot === null && e.k !== 'p' && (i === back || back < 0) && L > 1.9) { const c = clamp(L * 0.3, 0.85, L - 0.85), y = lo(c), top = Math.min(...[c - 0.55, c + 0.55].map(tf)), y1 = Math.min(y + 2.45, top - 0.2); if (y1 - y > 2.05) { door = { s0: c - 0.55, s1: c + 0.55, y0: y - 0.35, y1, t: 'entry', gnd: y, floor: y + Math.min(0.17, y1 - y - 2.05), r: 0.3, doors: 1, seed: seed(), gate: false }; hs = hs.filter(h => h.s1 < door.s0 - 0.2 || h.s0 > door.s1 + 0.2 || h.y0 > door.y1 + 0.25 || h.y1 < door.y0 - 0.1); entered = true; } }
+    // Keep the side windows and their sequence even when the fallback
+    // leaf has found room on the street. Its former wall stays whole.
+    if ((!entered || gableEntry) && foot === null && e.k !== 'p' && (i === back || back < 0) && L > 1.9) { const c = clamp(L * 0.3, 0.85, L - 0.85), y = lo(c), top = Math.min(...[c - 0.55, c + 0.55].map(tf)), y1 = Math.min(y + 2.45, top - 0.2); if (y1 - y > 2.05) { door = { s0: c - 0.55, s1: c + 0.55, y0: y - 0.35, y1, t: 'entry', gnd: y, floor: y + Math.min(0.17, y1 - y - 2.05), r: 0.3, doors: 1, seed: seed(), gate: false }; hs = hs.filter(h => h.s1 < door.s0 - 0.2 || h.s0 > door.s1 + 0.2 || h.y0 > door.y1 + 0.25 || h.y1 < door.y0 - 0.1); entered = true; } }
+    // Keep the rear window selection and random draw, but close the
+    // gap where that door would open more than a storey below the hall.
+    if (gableEntry && door && !moved) { door = null; gableEntry = false; }
     const mat = near ? st.wallMat : st.sideMat, col = near ? st.wallCol : st.sideCol; drawWall(F, 0, L, foot ?? yb, pr, door ? [...hs, door] : hs, mat, col, along(i).low); if (door && !moved) { if (access) door.stair = { d0: 0 }; entry(F, door, st, lod, R); if (access) approach(K, F, door, access); if (!lod && r.no) number(F, door); } const W = { ...st.win, trim: st.win.trim ? Math.min(0.09, st.win.trim) : 0, head: 1 }; for (const h of hs) unit(F, h, W);
     if (lod < 2 && !near && foot === null && nf < TALL && !st.glazed && !rear?.k && (e.k !== 'p' || e.nb !== undefined)) fitSide(F, { lod, L, lo, top: tf, holes: [...hs, ...doors, ...(door ? [door] : [])], seed: r.seed, col, nb: e.k === 'p' ? e.nb : undefined, flats: r.un });
     if (!rear) return; const sd = r.seed & 255; for (const q of doors) leaf(F, q.s0, q.s1, q.y0, q.y1, 0, 1, st, sd, lod);
