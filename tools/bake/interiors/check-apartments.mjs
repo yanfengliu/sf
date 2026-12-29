@@ -80,6 +80,20 @@ for (const [id, ids] of [[672, [3, 7, 11, 26]], [670, [6]], [735, [27, 33]], [89
     assert(own.some(z => z.name === 'bath') && own.some(z => z.cook || z.name === 'kitchen'), tag);
     const furniture = new Set(house.F.pieces.filter(p => zones[p.room]?.home === unit).map(p => p.kind));
     for (const kind of ['bed', 'toilet', 'sink', 'range', 'fridge']) assert(furniture.has(kind), tag + ' missing ' + kind);
+    // The open WC leaf must park away from the approach to the basin.
+    if (id === 1196) {
+      const wc = own.find(z => z.name === 'wc'), walk = new Ways(ways(house));
+      const parts = house.F.pieces.filter(p => p.room === wc.id);
+      const sink = parts.find(p => p.kind === 'basin');
+      assert(sink?.mirror && parts.some(p => p.kind === 'toilet'), tag + ' WC fixtures');
+      const fit = doors.find(d => d.a === wc.id || d.b === wc.id)?.fit;
+      assert.deepEqual([fit?.leaf, fit?.into, fit?.hinge], [true, wc.id, 0], tag + ' WC hinge');
+      for (const across of [-130, -100]) for (const front of [310, 360]) {
+        const [x, z] = sink.at, [u, v] = sink.n, d = sink.d / 2 + front;
+        const foot = walk.free((x + u * d + v * across) / 1000, (z + v * d - u * across) / 1000, wc.y + .01, .24);
+        assert.equal(foot?.room, wc.id, tag + ' blocked basin');
+      }
+    }
   }
 }
 

@@ -137,7 +137,37 @@ function bath(c) {
 function wc(c) { c.wall('toilet', 460, 690, c.old ? 780 : 780, { front: 380, sill: 250, score: o => -Math.min(3, o.door / 700) + o.mid, use: ['wash', 0, 1] }) ?? c.wall('toilet', 420, 660, 780, { front: 200, sill: 500, score: () => 0, use: ['wash', 0, 1] });
   // A small hand basin facing the entrance needs a place to turn.
   const depth = Math.max(210, Math.min(330, Math.min(c.W, c.D) - 550));
-  c.wall('basin', 440, depth, 820, { front: 300, sill: 200, score: () => 0, use: ['wash', 0, 1], more: { mirror: true, small: true } }); }
+  const tap = c.wall('basin', 440, depth, 820, { front: 300, sill: 200, score: () => 0, use: ['wash', 0, 1], more: { mirror: true, small: true } });
+  if (tap) sideBasin(c, tap);
+}
+// A short blank return behind a cramped WC can take a hand basin.
+function sideBasin(c, tap) {
+  const [wc, basin, extra] = c.mine();
+  if (basin !== tap || extra || wc?.kind !== 'toilet' || wc.w !== 460 || c.H < 2050 || Math.abs(dot(tap.n, wc.n)) > .02) return;
+  const wall = c.room.segs.find(s => s.L >= 370 && s.L < tap.w && !s.doors.length && !s.wins.length && !s.open.length && !s.top && dot(wc.n, s.n) > .99);
+  if (!wall) return;
+  const clear = (f, o, a, b) => {
+    const p = o.at.map((x, i) => x + o.n[i] * (o.d / 2 + b) + side(o.n)[i] * a);
+    return f.fits(p, o.n, 520, 520, true) && f.clear(p, o.n, 520, 520) && f.open([...f.pts, p]);
+  };
+  if ([-100, 0, 100].some(a => [270, 325, 380].some(b => clear(c.F, tap, a, b)))) return;
+  const out = [], uses = [], q = new Room(c.P, c.z, c.room, rng(c.P.r.seed * 13 + c.z.id), c.t, out, uses);
+  const use = ['wash', 0, 1], score = o => Math.hypot(o.at[0] - wc.at[0], o.at[1] - wc.at[1]) < 3 ? 0 : 100;
+  const bowl = q.wall('toilet', wc.w, wc.d, wc.h, { segs: [wc.s], front: 380, use, score });
+  if (!bowl || score(bowl)) return;
+  const margin = (wall.L - 340) / 2;
+  const end = { ...wall, a: wall.a.map((x, i) => x + wall.t[i] * margin), L: 340 };
+  const sink = q.wall('basin', 340, 400, tap.h, { segs: [end], front: 420, use, more: { mirror: true, small: true } });
+  if (!sink || !q.under(sink.at, sink.n, sink.w, sink.d, 2030)) return;
+  // Keep a usable approach beside the return. A single grid point
+  // may still be in the corner or on the wrong side of a jamb.
+  if (![-1, 1].some(k => [100, 130].every(a => [310, 360].every(b => clear(q.F, sink, k * a, b))))) return;
+  sink.s = wall; sink.s0 += margin; sink.s1 += margin;
+  bowl.v = wc.v; sink.v = tap.v;
+  c.out.splice(c.from, 2, ...out);
+  c.uses.splice(c.uses.length - 2, 2, ...uses);
+  c.F = q.F;
+}
 function laundry(c) { const p = c.wall('washer', 690, 720, 960, { front: 500, sill: 200, score: o => corner(o), use: ['wash', 0, 1] }); if (p) c.wall('dryer', 690, 720, 960, { front: 450, sill: 200, score: o => Math.hypot(o.at[0] - p.at[0], o.at[1] - p.at[1]) / 700 }); c.wall('shelf', 800, 300, 1900, { front: 350, score: o => o.win * 3 }); if (c.A > 4) c.wall('sink', 700, 560, 900, { front: 450, sill: 100, score: o => -o.win, use: ['wash', 0, 1] }); }
 function garage(c) {
   const { R, z, room } = c, all = z.public || c.P.F.kind === 'parking', g = room.segs.flatMap(s => s.doors.filter(d => d.garage).map(d => ({ s, d }))); let left = z.cars ?? (all ? Math.max(1, Math.floor(c.A / 22)) : 1), n = 0; const dirs = g.length ? [g[0].s.n] : c.axes().slice(0, 2); for (const { s, d } of g) { const m = (d.s0 + d.s1) / 2, two = d.s1 - d.s0 > 3600 && left > 1; for (const e of two ? [-1150, 1150] : [0]) for (const deep of [3000, 7900, 4200]) { if (left <= 0) break; const at = [s.a[0] + s.t[0] * (m + e) + s.n[0] * deep, s.a[1] + s.t[1] * (m + e) + s.n[1] * deep]; if (!c.F.fits(at, s.n, 1850, 4500)) continue; const keep = c.F.mark(); c.F.take(at, s.n, 1850, 4500); if (!c.F.open(c.F.pts)) { c.F.back(keep); continue; } /* one still gets past it to every door and stair */ if (chance(R, 0.72)) c.add('car', at, [-s.n[0], -s.n[1]], 1800, 4450, 1480); else c.F.back(keep); left--; n++; if (deep !== 7900 && !all) break; } }
