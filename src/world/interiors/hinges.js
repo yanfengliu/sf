@@ -43,9 +43,17 @@ export class Hinges {
   front(i, id) { const no = this.it.houses.get(i)?.street?.get(id); return no === undefined ? undefined : this.street?.houses.get(this.it.stock.key(i))?.find(d => d.no === no); }
   // How much light an opening lets through now: the door's own share as drawn, up to all of it.
   light(h, id, k, street) { for (const r of h.rooms.values()) if (r.slot >= 0) for (const w of r.ways ?? []) if (w.door === id && w.street === street) this.it.light.share(r.slot, w.light, w.rest + (Math.max(0.93, w.rest) - w.rest) * k); }
+  // The day can move after the player. Refresh the inner faces of street
+  // doors without running indoor turns twice or losing their old angles.
+  syncStreet() { if (this.street) this.update(0, true); }
   // Once a frame. dt: seconds; something huge brings every leaf to where it is going at once.
-  update(dt) {
-    const U = hinges.uHung.value; let k = 0; const put = (x, z, a, b, vx, vz, y0, y1, mark, fold = false) => { if (k < MOST * 12) { U[k] = x; U[k + 1] = z; U[k + 2] = a; U[k + 3] = b; U[k + 4] = vx; U[k + 5] = vz; U[k + 6] = y0; U[k + 7] = y1; U[k + 8] = mark; U[k + 9] = fold ? 1 : 0; k += 12; } };
+  update(dt, streetOnly = false) {
+    const U = hinges.uHung.value;
+    // Park the existing indoor rows at the end while the street row count changes.
+    const tail = streetOnly ? this.indoor ?? 0 : 0;
+    const limit = U.length - tail;
+    if (tail) U.copyWithin(limit, hinges.uHungs.value * 12 - tail);
+    let k = 0; const put = (x, z, a, b, vx, vz, y0, y1, mark, fold = false) => { if (k < limit) { U[k] = x; U[k + 1] = z; U[k + 2] = a; U[k + 3] = b; U[k + 4] = vx; U[k + 5] = vz; U[k + 6] = y0; U[k + 7] = y1; U[k + 8] = mark; U[k + 9] = fold ? 1 : 0; k += 12; } };
     // the inner side of street doors: about the same hinge and by the same angle as the leaf outside
     if (this.street) for (const d of this.street.open_) {
       const h = this.it.houses.get(this.it.stock.of(d));
@@ -62,16 +70,24 @@ export class Hinges {
           if (e < near) { near = e; p = o; }
         }
         if (!p) continue;
-        const a = p[2] * d.open, was = d.inner?.[q.mark] ?? a;
+        const a = p[2] * d.open, was = streetOnly ? p[2] * (d.was ?? d.open) : d.inner?.[q.mark] ?? a;
         put(p[0], p[1], a, dt > 1 ? a : was, p[4], p[5], q.y0, q.y1, q.mark);
         (d.inner ??= {})[q.mark] = a;
       }
       this.light(h, id, d.open, true);
     }
     if (this.street) for (const d of this.lit ?? []) if (!this.street.open_.has(d)) { const h = this.it.houses.get(this.it.stock.of(d)), id = h?.doors?.get(d.no); if (h?.rooms && id !== undefined) this.light(h, id, 0, true); d.inner = undefined; } this.lit = this.street ? [...this.street.open_] : null;
+    if (streetOnly) {
+      if (tail) U.copyWithin(k, limit);
+      hinges.uHungs.value = (k + tail) / 12;
+      return;
+    }
+    const firstIndoor = k;
     for (const [key, d] of this.moved) {
       const h = this.it.houses.get(d.i); if (!h?.rooms) { this.moved.delete(key); continue; } d.v = d.to > d.v ? Math.min(d.to, d.v + dt / OPENS) : Math.max(d.to, d.v - dt / SHUTS); const s = smooth(d.v); this.light(h, d.id, s, false);
       d.list.forEach((q, j) => { const a = (Math.max(WIDE, q.rest) - q.rest) * s * q.sense; put(q.x, q.z, a, dt > 1 ? a : d.turned[j], q.vx, q.vz, q.y0, q.y1, q.mark, q.fold); d.turned[j] = a; }); if (!d.v && !d.to && !d.turned.some(Boolean)) this.moved.delete(key);
-    } hinges.uHungs.value = k / 12;
+    }
+    this.indoor = k - firstIndoor;
+    hinges.uHungs.value = k / 12;
   }
 }
