@@ -137,3 +137,12 @@ for (const factor of [1, 1.001]) {
     assert.ok(Math.abs(pictures - 720 / n) <= 1, hz + ' Hz drew ' + pictures);
   }
 }
+
+// A burst of very short callbacks can make the screen appear faster.
+// The tab then falls back to single, slightly uneven ~60 Hz callbacks.
+// Missing one of those means more than 30 ms between pictures.
+for (const hz of [120, 240, 360, 1000 / 2.4]) {
+  const { frame } = screen(hz, 16);
+  const gaps = [15.35, 17.87, 16.25, 17.2, 15.75, 17.4];
+  for (let i = 0; i < 240; i++) assert(frame(gaps[i % gaps.length]), hz + ' missed ' + i);
+}
