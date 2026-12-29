@@ -32,6 +32,9 @@ export const KNOWN = [
   // A diagonal side wall cuts into the original recessed entry.
   // Keep both jambs and the full inward swing in the short hall.
   { at: [-6183.25, 6144.75], set: { approach: { along: 3.74 } } },
+  // Reuse the accessible position on the hall wall instead of the
+  // panel inside the bay. Keep the panes on both sides of the hall.
+  { at: [1803.5, 9956], set: { approach: { slide: 2.135, entryDepth: 0.22 } } },
   // The shared side wall crosses the old opening. Keep the new
   // swing and the short turn on the hall side of the partition.
   { at: [-3214.25, 10433.25], set: { approach: { slide: 1.6 } } },

@@ -247,7 +247,7 @@ function make(r, lod, room) {
             gableEntry = entered = true;
           }
         }
-        // Slide a recess only within a blank stretch of this wall. Reuse
+        // Keep a shifted recess inside the same straight wall. Reuse
         // its leaf and transom after choosing the windows, so the draw
         // order and every opening on the other faces stay unchanged.
         if (access?.slide && T && !split) {
@@ -255,9 +255,39 @@ function make(r, lod, room) {
           if (door) {
             const s0 = door.s0 + access.slide, s1 = door.s1 + access.slide;
             const overlaps = h => h !== door && s0 < h.s1 + 0.2 && s1 > h.s0 - 0.2 && h.y0 < door.y1 + 0.2 && h.y1 > door.y0;
-            if (s0 > a + 0.2 && s1 < b - 0.2 && !all.some(overlaps) && door.y1 < Math.min(tf(s0), tf(s1)) - 0.15) {
+            // On the long side of a bay the ordinary ground-floor panes
+            // may have room to shift together without dropping a window.
+            const shiftPanes = () => {
+              if (!access.entryDepth || access.slide <= 0) return false;
+              let end = s1;
+              const moved = [];
+              for (const h of all.filter(o => o !== door && o.y0 < door.y1 + 0.2 && o.y1 > door.y0 && o.s1 > s0 - 0.2).sort((p, q) => p.s0 - q.s0)) {
+                // End the closer group at the next full bay. A shorter
+                // sliver beside a window can fall onto a room partition.
+                if (h.s0 >= end + (moved.length ? h.s1 - h.s0 : 0.2)) break;
+                if (h.t || h.f !== 0 || h.big || h.arch || h.jul || h.s1 < s0) return false;
+                // Keep a jamb clear on the left and do not draw the last
+                // pane back by more than one wall lining.
+                const left = Math.max(end + 0.22, h.s0 - 0.18);
+                end = left + h.s1 - h.s0;
+                if (end > b1 - 0.25 || h.y1 > Math.min(tf(left), tf(end)) - 0.28 || h.y0 < Math.max(lo(left), lo(end)) + 0.45) return false;
+                moved.push([h, left, end]);
+              }
+              for (const [h, s0, s1] of moved) { h.s0 = s0; h.s1 = s1; }
+              return moved.length > 0;
+            };
+            if (s0 > a + 0.2 && s1 < b - 0.2 && door.y1 < Math.min(tf(s0), tf(s1)) - 0.15 && (!all.some(overlaps) || shiftPanes())) {
               door.s0 = s0;
               door.s1 = s1;
+              // A short relocated sill can sit at the existing room floor.
+              // A high lip would put its moving panel through the lintel.
+              if (access.entryDepth && !door.stair && !door.steps && door.floor > G) {
+                const grade = lo((s0 + s1) / 2);
+                if (G > grade && G - grade < 0.18) {
+                  door.floor = G;
+                  door.gnd = grade;
+                }
+              }
             }
           }
         }

@@ -75,12 +75,19 @@ for await (const { table, south } of houseSections()) {
     const base = { ...r, o2: { ...r.o2, approach: undefined } }, old = openings(base);
     assert.equal(old.length, list.length);
     assert.deepEqual(leaves.map(d => d.no), doorsOf(base, old).map(d => d.no));
+    // The opening in a windowed bay moves between existing panes.
+    // Check every width, position and sill separately on this frontage.
+    const bay = !!(spec?.slide && spec.entryDepth);
     for (const [j, w] of old.entries()) {
       assert.equal(w.kind, list[j].kind);
       if ((spec?.entryDepth || spec?.slide || spec?.along) && (j === entries[0].no || w.over)) {
         // A shorter reveal moves the opening out along its normal.
         // On a diagonal frontage it must also move along the wall.
-        for (const key of ['n', 'y0', 'y1']) assert.deepEqual(list[j][key], w[key]);
+        assert.deepEqual(list[j].n, w.n);
+        for (const key of ['y0', 'y1']) {
+          if (bay) assert(Math.abs(list[j][key] - w[key] + 0.0434) < 0.0002, 'Door and transom drop together to the hall floor');
+          else assert.equal(list[j][key], w[key]);
+        }
         if (spec.along || spec.slide) assert(Math.abs(list[j].w - w.w) < 1e-9); else assert.equal(list[j].w, w.w);
         const shift = spec.entryDepth ? doorReach(r, old[entries[0].no]) - spec.entryDepth : 0;
         for (const end of ['a', 'b']) for (const k of [0, 1]) {
@@ -89,6 +96,13 @@ for await (const { table, south } of houseSections()) {
           const delta = spec.slide ?? (spec.along ? (spec.outward ? 0.385 : -0.857) : 0);
           const along = delta * (w.b[k] - w.a[k]) / w.w;
           assert(Math.abs(list[j][end][k] - w[end][k] - shift * w.n[k] - along) < 0.001);
+        }
+      } else if (bay && j < 5) {
+        const p = list[j], offset = [1.8729, 1.3049, 0.7368, 0.1688, -0.18][j];
+        assert.equal(p.kind, 'window');
+        for (const key of ['n', 'y0', 'y1']) assert.deepEqual(p[key], w[key]);
+        for (const end of ['a', 'b']) for (const k of [0, 1]) {
+          assert(Math.abs(p[end][k] - w[end][k] - offset * (w.b[k] - w.a[k]) / w.w) < 0.001);
         }
       } else if (!(spec?.side && (j === entries[0].no || w.over))) {
         for (const key of ['a', 'b', 'n', 'y0', 'y1']) assert.deepEqual(list[j][key], w[key]);
@@ -123,7 +137,14 @@ for await (const { table, south } of houseSections()) {
       assert.equal(L.P.homes.length, prior.homes.length);
       assert.equal(L.P.stairs.length, prior.stairs.length);
       assert(!L.P.lack.length && !L.P.notes.length, 'Broken plan around the return');
-      assert.equal(unseen(L, list).bare.length, 0, 'Missing a window behind the moved tunnel');
+      if (bay) {
+        assert.deepEqual(unseen(previous, old).bare, [9, 13, 14, 15, 20]);
+        assert.deepEqual(unseen(L, list).bare, [20], 'Only the same upper light can remain blind');
+        const panes = [...L.W.values()].flatMap(r => r.segs.flatMap(s => s.wins));
+        for (let i = 0; i < 8; i++) assert(panes.some(p => p.win?.i === i && Math.abs(p.s1 - p.s0 - 800) < 1), 'Cropped pane');
+        const sleep = a => a.F.uses.filter(p => p.kind === 'sleep').map(p => [p.room, p.places]);
+        assert.deepEqual(sleep(L), sleep(previous));
+      } else assert.equal(unseen(L, list).bare.length, 0, 'Missing a window behind the moved tunnel');
     }
     if (spec?.along) {
       const names = P => P.zones.map(z => [z.id, z.k, z.use, z.home]);
@@ -171,7 +192,7 @@ for await (const { table, south } of houseSections()) {
   }
 }
 assert.equal(walks.size, 0);
-assert.equal(hits.size, roofsOnly ? 6 : entriesOnly || setbackOnly ? 1 : cornerOnly ? 2 : notchOnly ? 2 : 32);
+assert.equal(hits.size, roofsOnly ? 6 : entriesOnly || setbackOnly ? 1 : cornerOnly ? 2 : notchOnly ? 3 : 33);
 
 // Replay the generated routes for every home and workplace in
 // the buildings where fixing a threshold changed the room layout.
