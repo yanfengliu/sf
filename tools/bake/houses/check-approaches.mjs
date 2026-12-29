@@ -31,21 +31,31 @@ import { grow } from '../../../src/world/ground/grow.js';
 import { marsh } from '../../../src/world/ponds/belts.js';
 import { ponds } from '../../../src/world/ponds/list.js';
 
+// Add --entries to replay just the three small entry examples.
+const entriesOnly = process.argv.includes('--entries');
 const read = name => unpack(fs.readFileSync(path.join(OUT, name + '.bin')));
 const [land] = await read('land'), surface = sampler({ ...land, a: land.data.city.array });
 const shops = openShops(await read('shops')), lakes = ponds(await read('ponds')), hand = await hands({ disk: true });
 const sites = new Map(), hits = new Set();
+// One landing on a cross slope, one turn past a basement window,
+// and an angled corner where the guessed gate led into the wall.
+const walks = new Set([place(-1894.75, 9929), place(-1571.5, 9891.75), place(-1459, 10175.75)]);
+let tested = 0;
 for await (const { table, south } of houseSections()) {
   for (let i = 0; i < table.n; i++) {
     const at = centre(table, i), spec = knownAt(...at)?.set?.approach;
-    if (!spec) continue;
-    assert(!hits.has(spec), 'More than one outline matched a single entrance');
-    hits.add(spec);
+    const visit = walks.delete(place(...at));
+    if (!visit && (entriesOnly || !spec)) continue;
+    tested++;
+    if (spec) {
+      assert(!hits.has(spec), 'More than one outline matched a single entrance');
+      hits.add(spec);
+    }
     const id = i + table.from, r = recordOf(table, id, surface), tenants = (south ? shops.south : shops.city).get(id);
     if (tenants) r.shops = tenants;
     const list = openings(r), leaves = doorsOf(r, list);
-    const entries = spec.alley ? leaves.filter(d => d.kind !== 'shop') : leaves;
-    assert.equal(entries.length, spec.twin ? 2 : 1);
+    const entries = spec?.alley ? leaves.filter(d => d.kind !== 'shop') : leaves;
+    assert.equal(entries.length, spec?.twin ? 2 : 1);
     // Before the adjustment, the same seed drew this many openings in
     // this order. Only the shifted door and the light above it may move.
     const base = { ...r, o2: { ...r.o2, approach: undefined } }, old = openings(base);
@@ -53,7 +63,7 @@ for await (const { table, south } of houseSections()) {
     assert.deepEqual(leaves.map(d => d.no), doorsOf(base, old).map(d => d.no));
     for (const [j, w] of old.entries()) {
       assert.equal(w.kind, list[j].kind);
-      if (!(spec.side && (j === entries[0].no || w.over))) {
+      if (!(spec?.side && (j === entries[0].no || w.over))) {
         for (const key of ['a', 'b', 'n', 'y0', 'y1']) assert.deepEqual(list[j][key], w[key]);
       }
     }
@@ -66,12 +76,14 @@ for await (const { table, south } of houseSections()) {
     assert(!misfit(unseen(L, list)) && rooms(L).length);
     const match = d => W.gates.find(g => L.P.doors[g.door].swing?.i === d.no);
     assert(leaves.every(match), 'Interior must use every visible leaf');
-    if (spec.twin) assert.equal(L.P.homes.length, L.P.F.units);
-    if (spec.wingStair) assert(L.P.stairs.some(s => s.from === 1 && s.to === 2));
+    if (spec?.twin) assert.equal(L.P.homes.length, L.P.F.units);
+    if (spec?.wingStair) assert(L.P.stairs.some(s => s.from === 1 && s.to === 2));
     const homes = new Set(L.P.homes.map(h => h.id + '/' + h.kind));
     for (const h of layout(base, old, facts).P.homes) assert(homes.has(h.id + '/' + h.kind), 'Missing unit ' + h.id);
     W.porch = porches(r, W.gates, W.frame, r.y);
-    if (spec.twin || spec.wingStair) checkVisits(L, W);
+    if (visit) assert.equal(L.P.homes.length, 1);
+    if (visit || spec?.twin || spec?.wingStair) checkVisits(L, W);
+    if (!spec) continue;
     for (const d of entries) {
       const x = (d.a[0] + d.b[0]) / 2, z = (d.a[1] + d.b[1]) / 2, y = d.y0;
       const sheet = sheetAt(x, z), rows = sites.get(sheet) ?? [];
@@ -82,10 +94,11 @@ for await (const { table, south } of houseSections()) {
     }
   }
 }
-assert.equal(hits.size, 20);
+assert.equal(walks.size, 0);
+assert.equal(hits.size, entriesOnly ? 1 : 21);
 
-// Replay the generated routes for every home and workplace in the
-// two buildings where fixing a threshold changed the room layout.
+// Replay the generated routes for every home and workplace in
+// the buildings where fixing a threshold changed the room layout.
 function checkVisits(L, W) {
   const { P } = L;
   let steps = 0, highest = 0, lowest = Infinity, back = 0;
@@ -262,5 +275,5 @@ for (const [sheet, rows] of sites) {
   const ground = new Lay(lay.P, lay.I, lay.K, box);
   for (const row of rows) test(row, ground);
 }
-assert(insideFlights >= 2, 'Missing the two short halls before an indoor flight');
-console.log(hits.size, 'buildings,', runs, 'tracks, highest step', rise.toFixed(3), 'm, lowest ceiling', clearance.toFixed(3), 'm');
+if (!entriesOnly) assert(insideFlights >= 2, 'Missing the two short halls before an indoor flight');
+console.log(tested, 'buildings,', runs, 'tracks, highest step', rise.toFixed(3), 'm, overhead', Number.isFinite(clearance) ? clearance.toFixed(3) + ' m' : 'open');
