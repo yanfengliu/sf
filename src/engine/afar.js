@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Pass, rt } from './common.js';
+import { Pass, rt, depthSheet } from './common.js';
 import { frame } from './materials.js';
 import { stretch } from './batch.js';
 
@@ -70,8 +70,8 @@ export class Afar {
       if (!first) { yield; was.copy(frame.uCam.value); } const Y = 2000, range = 2050, cam = new THREE.OrthographicCamera(-L.s / 2, L.s / 2, L.s / 2, -L.s / 2, 0, range); cam.position.set(L.x + L.s / 2, Y, L.z + L.s / 2); cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0))); cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.updateProjectionMatrix();
       const look = (px, to, wants) => { // heights of everything wanted, seen from above
         const t = new THREE.WebGLRenderTarget(px, px, { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true }); t.depthTexture = new THREE.DepthTexture(px, px, THREE.FloatType); t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.NearestFilter;
-        const all = e.casters.children.map(o => [o, o.visible]); for (const [o, v] of all) o.visible = v && wants(o); r.setRenderTarget(t); r.clear(true, true, false); r.render(e.casters, cam); for (const [o, v] of all) o.visible = v;
-        const u = this.pH.uniforms; u.tD0.value = t.depthTexture; u.uCam0.value.set(Y, range); this.pH.render(r, to); t.depthTexture.dispose(); t.dispose();
+        const all = e.casters.children.map(o => [o, o.visible]); for (const [o, v] of all) o.visible = v && wants(o); depthSheet(r, t); r.setRenderTarget(t); r.clear(true, true, false); r.render(e.casters, cam); for (const [o, v] of all) o.visible = v;
+        const u = this.pH.uniforms; u.tD0.value = t.depthTexture; u.uCam0.value.set(Y, range); this.pH.render(r, to); t.dispose();
       };
       frame.uCam.value.copy(cam.position); frame.uBeam.value.set(0, 1, 0, 0); for (const s of e.sets) s.shadow?.(cam, cam.position); look(L.px, L.h, o => !skip(o));
       if (dots) { dots.material.uniforms.uB.value.set(L.x, L.z, L.s, L.tx); const s = new THREE.Scene(); s.add(dots); r.autoClear = false; r.setRenderTarget(L.h); r.render(s, cam); r.autoClear = sc; }

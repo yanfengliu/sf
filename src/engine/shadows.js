@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { AFAR } from './afar.js';
 import { frame } from './materials.js';
+import { depthSheet } from './common.js';
 
 // Four stable cascades in one depth atlas. The nearest is drawn every frame. The others take turns, whichever is most out of date, so no frame pays for all of them.
 // That holds for what stands still. Whatever moves (o.moves) is drawn into a copy of those in every frame: a car on a freeway half a kilometre away would otherwise be seven metres ahead of its own shadow.
@@ -71,7 +72,7 @@ export class Shadows {
     want.forEach((p, c) => { const q = P.copy(p).applyMatrix4(this.uniforms.uShM.value[c]); this.uniforms.uShC.value[c].set(q.x, q.y); });
     this.force = false; r.autoClear = oldClear;
   }
-  onto(t, x, y) { const s = this.size; t.viewport.set(x, y, s, s); t.scissor.set(x, y, s, s); this.r.setRenderTarget(t); }
+  onto(t, x, y) { const s = this.size; t.viewport.set(x, y, s, s); t.scissor.set(x, y, s, s); depthSheet(this.r, t); this.r.setRenderTarget(t); }
   draw(list, c, what) { const cam = this.cams[c]; this.onCascade?.(c, cam, what); this.some.children = list; this.r.render(this.some, cam); }
   // Cascade c as it was last drawn, and on top of it whatever moves, where it is now.
   move(c) {

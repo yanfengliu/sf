@@ -2,6 +2,7 @@
 // A lamp sees downwards and to its four sides: one square of SIDE x SIDE dots and four half ones, from the horizon down. All of them lie in one sheet.
 import * as THREE from 'three';
 import { frame } from './materials.js';
+import { depthSheet } from './common.js';
 
 export const SLOTS = 24, SIDE = 512; const ACROSS = 4, BW = SIDE * 2, BH = SIDE * 1.5, WIDE = 1.06, NEAR = 0.9, FAR = 46, REACH = 115, MOVERS = 75; // REACH: lamps further than this from the camera get no pictures. MOVERS: neither does what moves. WIDE: how much further than 45 degrees each side looks, so that soft edges find their neighbours
 export const LAMP_SHADOW = /* glsl */`
@@ -31,7 +32,7 @@ export class LampShadows {
     Object.assign(this, { engine, head, n, sheet, still: null, live: null, whole: false, at: V(1e9, 0, 0), fwd: V(0, 0, 0), look: V(0, 0, 0), tick: 0, cut: REACH, wait: [], list: Array.from({ length: SLOTS }, (_, i) => ({ i, lamp: -1, done: 0, again: 5, v: 0, d: 1e9, from: 0, want: false, busy: 0 })), u: { tLampShade: { value: null }, tSlot: { value: slots }, uSlot: { value: new Float32Array(SLOTS) } } });
     const c = this.cam = engine.shadows.lamp; c.fov = 2 * Math.atan(WIDE) * 180 / Math.PI; c.aspect = 1; c.near = NEAR; c.far = FAR;
   }
-  open() { const r = this.engine.r; this.still = this.sheet(); this.live = this.sheet(); r.initRenderTarget(this.still); r.initRenderTarget(this.live); this.u.tLampShade.value = this.live.depthTexture; }
+  open() { const r = this.engine.r; this.still = this.sheet(); this.live = this.sheet(); depthSheet(r, this.still); depthSheet(r, this.live); this.u.tLampShade.value = this.live.depthTexture; }
   // The lamps that ought to have a place: the nearest ones to a spot a little ahead of the camera.
   choose(eye, ahead) {
     const { head, n, list } = this, x = eye.x + ahead.x * 14, y = eye.y, z = eye.z + ahead.z * 14, near = [], far = i => Math.hypot(head[i * 8] - x, head[i * 8 + 1] - y, head[i * 8 + 2] - z); for (let i = 0; i < n; i++) { const dx = head[i * 8] - x, dz = head[i * 8 + 2] - z; if (dx > REACH || dx < -REACH || dz > REACH || dz < -REACH) continue; const d = far(i); if (d < REACH) near.push([d, i]); } near.sort((a, b) => a[0] - b[0]);

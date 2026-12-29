@@ -70,3 +70,40 @@ const reached = gl => new Promise(ok => { const s = gl.fenceSync(gl.SYNC_GPU_COM
 export function rt(w, h, { type = THREE.HalfFloatType, format = THREE.RGBAFormat, filter = THREE.LinearFilter, wrap = THREE.ClampToEdgeWrapping, mips = false, count = 1, depth = false } = {}) {
   return new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type, format, minFilter: mips ? THREE.LinearMipmapLinearFilter : filter, magFilter: filter, wrapS: wrap, wrapT: wrap, generateMipmaps: mips, count, depthBuffer: depth, stencilBuffer: false, colorSpace: THREE.NoColorSpace });
 }
+
+// Shadow passes sample depth only. WebGL2 can omit the color attachment,
+// but a regular WebGLRenderTarget always allocates one. Let three.js own the
+// depth texture and use its external framebuffer path for these fixed sheets.
+export function depthSheet(r, target) {
+  const props = r.properties.get(target);
+  if (props.__webglFramebuffer !== undefined) return;
+  const gl = r.getContext(), state = r.state, depth = target.depthTexture;
+  const draw = state.getBoundFramebuffer(gl.DRAW_FRAMEBUFFER), read = state.getBoundFramebuffer(gl.READ_FRAMEBUFFER);
+  try {
+    const fb = r.setRenderTargetFramebuffer && gl.createFramebuffer();
+    if (!fb) { r.initRenderTarget(target); return; }
+    depth.needsUpdate = true;
+    r.initTexture(depth);
+    const handle = r.properties.get(depth).__webglTexture;
+    if (!handle) { gl.deleteFramebuffer(fb); r.initRenderTarget(target); return; }
+    state.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, handle, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.readBuffer(gl.NONE);
+    r.setRenderTargetFramebuffer(target, fb);
+    const release = () => {
+      target.removeEventListener('dispose', release);
+      r.domElement.removeEventListener('webglcontextlost', release);
+      gl.deleteFramebuffer(fb);
+      r.properties.remove(target);
+      depth.dispose();
+    };
+    target.addEventListener('dispose', release);
+    // Retire the texture's old disposal listener before a restored context
+    // assigns the same sheet new storage.
+    r.domElement.addEventListener('webglcontextlost', release);
+  } finally {
+    state.bindFramebuffer(gl.FRAMEBUFFER, draw);
+    if (read !== draw) state.bindFramebuffer(gl.READ_FRAMEBUFFER, read);
+  }
+}
