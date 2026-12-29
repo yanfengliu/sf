@@ -178,7 +178,10 @@ export class Stream {
     if (!g.it.walk || p.k || !Number.isFinite(q.y + q.y1) || q.belt || s.stand || s.approach || s.sig || t < g.t0 + 1 || q.until - t < 0.15 || g.who.some(a => a.party !== g || a.sent >= 0 || g.segs[a.q] !== s)) return;
     const i = s.i[0], dx = q.x1 - q.x, dz = q.z1 - q.z, l = hyp(dx, dz);
     if (!i || i + 2 >= s.n || l < 0.15 || Math.abs(q.y1 - q.y) > 0.08 * l || s.H[i] < 0.38 || s.wait[i] || s.hold?.[i] || s.W.length < g.who.length) return;
+    if (s.column || g.sheet.name === 'E2' && q.y > 61 && g.who.some(a => a.trail?.length || a !== p && a.slot >= 0)) return;
     const near = this.around(q.x, q.z, q.x, q.z, t, t + 0.02, g, p);
+    if (g.sheet.name === 'E2' && near.length && Gate.inFile(s, q, t, near,
+      (x, z, a, b, start, end) => this.around(x, z, a, b, start, end, g, p))) return this.mine(g, p, t);
     const point = (o, j) => o[j] + (o[j + 3] - o[j]) * ((t - o[2]) / (o[5] - o[2] || 1));
     if (!near.some(o => o[7] && o[2] <= t && Math.abs(q.y - o[7].y) < 1.6
       && hyp(q.x - point(o, 0), q.z - point(o, 1)) < 0.45
@@ -261,7 +264,10 @@ export class Stream {
     const step = s.approach?.[i]?.[k];
     if (step) { o[0] = step[0]; o[1] = step[1]; return o; }
     const own = i === 0 ? s.first?.[k] : i === s.n - 1 ? s.last?.[k] : null; if (own) { o[0] = own.x; o[1] = own.z; return o; } k = s.rank[k]; const w = s.hold ? s.hold[i] : 0, n = s.who; if (w) { const q = s.Q[w], row = Math.floor(k / q), back = s.B[w] + row * 0.66; if (s.D[w] - s.D[i] <= back + 0.02 || i >= (s.from?.[w] ?? w)) { const m = Math.min(q, n - row * q), side = s.L[w] + (k % q - (m - 1) / 2) * 0.62 + (row & 1) * 0.12; o[0] = s.X[w] + s.NX[w] * side - s.NZ[w] * back; o[1] = s.Z[w] + s.NZ[w] * side + s.NX[w] * back; return o; } }
-    const c = s.C[i], row = Math.floor(k / c), in2 = Math.min(c, n - row * c), side = s.L[i] + (k % c - (in2 - 1) / 2) * 0.66; o[0] = s.X[i] + s.NX[i] * side; o[1] = s.Z[i] + s.NZ[i] * side; return o; }
+    const c = s.C[i], row = Math.floor(k / c), in2 = Math.min(c, n - row * c), side = s.L[i] + (k % c - (in2 - 1) / 2) * 0.66; o[0] = s.X[i] + s.NX[i] * side; o[1] = s.Z[i] + s.NZ[i] * side;
+    if (s.column) Gate.column(s, k, i, o);
+    return o;
+  }
   // Somebody's party has nothing more to do: on to the next item, or out of sight.
   next(g, p, t) {
     const lead = p.k === 0 || !g.who[0].party || g.who[0].party !== g, it = lead ? this.after(p.id, g.end - 5, Math.max(g.end, t) + (g.crosses ? 90 : LEAD + 2)) : null; if (it) { const b = this.begin(it, g.crosses && it.walk ? t : Math.max(t, Math.min(this.t0(it), t + LEAD)), g); if (b) { if (p.party === g) this.gone(p, t); else this.emit(b, this.T, this.T + LEAD); return; } }

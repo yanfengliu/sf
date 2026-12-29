@@ -110,3 +110,81 @@ export function passing(s) {
       s.L[i] -= .42 * ((t - 17.5) / 2) * (-s.NX[i] * UZ + s.NZ[i] * UX);
   }
 }
+
+// A party can first appear abreast of another on the straight deck.
+// Fold its front pair into one column, keeping their midpoint, the
+// trailing person's row and every time on the route. Ease them back
+// abreast over two knots, before the bend round the tower.
+const along = (x, z) => (x - X0) * UX + (z - Z0) * UZ, across = (x, z) => -(x - X0) * UZ + (z - Z0) * UX;
+const front = rank => rank === 0 ? -.33 : rank === 1 ? .33 : 0;
+
+export function column(s, rank, i, point) {
+  const { lane, from, dir, indices } = s.column;
+  if (s.i !== indices) { s.column = null; return; }
+  if (i >= from + 5) {
+    // The last member can still be behind this knot. Keep the column
+    // until all have reached the ordinary part of the walk.
+    for (let k = 0; k < s.who; k++) if (!(indices[k] >= from + 5)) return;
+    s.column = null;
+    return;
+  }
+  if (i < from || i + 1 === s.n) return;
+  const u = along(point[0], point[1]);
+  if (Math.min(Math.abs(u), Math.abs(u - LG)) < 15 || !(s.Y[i] > 61 && s.Y[i] < 79)
+    || s.wait[i] || s.hold?.[i] || s.H[i] < .5) return;
+  const w = i === from + 4 ? .5 : 1, d = front(rank) * dir, v = lane - across(point[0], point[1]);
+  point[0] += w * (UX * d - UZ * v);
+  point[1] += w * (UZ * d + UX * v);
+}
+
+export function inFile(s, q, t, near, around) {
+  const i = s.i[0], u = along(q.x, q.z), v = across(q.x, q.z);
+  if (s.who < 2 || s.who > 3 || s.C[i] !== 2 || i + 5 >= s.n || !(q.y > 61 && q.y < 79)
+    || Math.min(Math.abs(u), Math.abs(u - LG)) < 35 || Math.abs(v - 11.5) > 1.15) return false;
+  const dt = q.until - t;
+  if (!(dt > 0) || !Number.isFinite(dt) || !Number.isFinite(u + v)) return false;
+  const pace = (along(q.x1, q.z1) - u) / dt, dir = Math.sign(pace);
+  if (!Number.isFinite(pace) || Math.abs(pace) < (s.who === 3 ? 1.15 : .65) || Math.abs(pace) > 1.8) return false;
+  let from = i;
+  for (const w of s.W) while (from && w[from] > t) from--;
+  if (!from) return false;
+  for (let j = from; j < from + 4; j++) {
+    if (s.wait[j] || s.hold?.[j] || s.H[j] < .6 || s.C[j] !== 2 || !(s.Y[j] > 61 && s.Y[j] < 79)) return false;
+  }
+  // Only when catching somebody or already abreast. Allow a full lane
+  // beyond the outside walker, inside the steel rail (see fit).
+  const until = Math.min(dt, 3.4);
+  let blocked = false, edge = -Infinity;
+  for (const o of near) {
+    if (o[2] > t || !o[7] || !(Math.abs(o[7].y - q.y) < 1.6)) continue;
+    const d = o[5] - o[2];
+    if (!(d > 0) || !Number.isFinite(d)) return false;
+    const pos = along(o[0], o[1]), speed = (along(o[3], o[4]) - pos) / d;
+    const gap = pos + speed * (t - o[2]) - u;
+    if (!Number.isFinite(gap + speed)) return false;
+    if (speed * dir < .55 || Math.abs(gap) > 1.6) continue;
+    const side = across(o[0], o[1]) + (across(o[3], o[4]) - across(o[0], o[1])) * (t - o[2]) / d;
+    edge = Math.max(edge, side);
+    const end = gap + (speed - pace) * Math.min(o[5] - t, until);
+    if (Math.abs(side - v) < .45 && (gap * end <= 0 || Math.min(Math.abs(gap), Math.abs(end)) < .46)) blocked = true;
+  }
+  const lane = edge + .64;
+  if (!blocked || !Number.isFinite(lane) || lane < 10.53 || lane > 12.96) return false;
+  // Test each whole approach against the pieces already given out,
+  // including oncoming traffic and anybody standing at the rail.
+  for (let rank = 0; rank < s.who; rank++) {
+    const start = u + (rank === 2 ? -.72 * pace : front(rank) * dir);
+    const [x, z] = at(start, lane), [ex, ez] = at(start + pace * until, lane);
+    for (const o of around(x, z, ex, ez, t, t + until)) {
+      const d = o[5] - o[2];
+      if (!(d > 0) || !Number.isFinite(d)) return false;
+      const vx = (o[3] - o[0]) / d, vz = (o[4] - o[1]) / d;
+      const ax = x - o[0] - vx * (t - o[2]), az = z - o[1] - vz * (t - o[2]);
+      const bx = UX * pace - vx, bz = UZ * pace - vz, m = bx * bx + bz * bz;
+      const k = Math.max(0, o[2] - t, Math.min(until, o[5] - t, m ? -(ax * bx + az * bz) / m : 0));
+      if (!(Math.hypot(ax + bx * k, az + bz * k) >= .54)) return false;
+    }
+  }
+  s.column = { lane, from, dir, indices: s.i };
+  return true;
+}
