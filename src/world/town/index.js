@@ -61,7 +61,7 @@ export class Town {
     });
   }
   // The light version of a lot of blocks, made in shares side by side.
-  async lot(shares, keep = 0) { const parts = await Promise.all(shares.map(s => this.ask(s, [], keep))); return parts.length > 1 ? this.ask({ glue: parts }, [...new Set(parts.flatMap(p => [...buffers(p), ...buffers(p.T)]))] /* arrays of one file share its memory */, keep) : parts[0]; }
+  async lot(shares, keep = 0) { const parts = await Promise.all(shares.map(s => this.ask(shares.length > 1 ? { ...s, share: true } : s, [], keep))); return parts.length > 1 ? this.ask({ glue: parts }, [...new Set(parts.flatMap(p => [...buffers(p), ...buffers(p.T)]))] /* arrays of one file share its memory */, keep) : parts[0]; }
 
   // grid: heights of the ground.
   async build(engine, grid) {

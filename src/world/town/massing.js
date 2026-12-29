@@ -9,13 +9,29 @@ const LIKE = { stick: 'bracket', eaves: 'eave' }; // cornices that look like ano
 // Walls seen from far away, as the close version averages them: bricks and mortar mixed, boards and shingles with the shadow lines between them.
 const LINES = { [MAT.SIDING]: b => b > 3 ? 0.97 : [0.93, 0.93, 0.91, 0.915][b] ?? 0.93, [MAT.SHINGLE]: b => b > 4 ? 0.86 : 0.925 }, seen = (c, mat, board = 0) => mat === MAT.BRICK && board !== 6 ? c.map((v, i) => 255 * (0.77 * (v / 255) ** 2.2 + 0.188 * [0.36, 0.34, 0.30][i]) ** (1 / 2.2)) : LINES[mat] ? c.map(v => v * LINES[mat](board) ** (1 / 2.2)) : c;
 
+// A share of the city needs only its index counts. Once the shares are
+// together, recover the exact vertex order from the same face kinds used by
+// material.js. A roof piece is one triangle. A wall also needs the fourth corner.
+export function cornersOf(quads, nq, ni) {
+  const idx = new Uint32Array(ni);
+  let i = 0;
+  for (let v = 0, end = nq * 4; v < end; v += 4) {
+    const kind = quads[v + 3] >>> 18 & 7;
+    idx[i++] = v; idx[i++] = v + 1; idx[i++] = v + 2;
+    if (kind === PIECE.ROOF || kind === PIECE.LID) continue;
+    idx[i++] = v; idx[i++] = v + 2; idx[i++] = v + 3;
+  }
+  if (i !== ni) throw new Error('town: mismatched triangle count');
+  return idx;
+}
+
 export class Mass {
-  constructor(houses) { this.homes = new Uint32Array(houses * 20); this.quads = new Uint32Array(1 << 20); this.idx = new Uint32Array(1 << 19); this.nq = this.ni = 0; }
-  put(a, b, c, e, d) { let o = this.nq * 4; if (o + 4 > this.quads.length) { const q = new Uint32Array(this.quads.length * 2); q.set(this.quads); this.quads = q; } if (this.ni + 6 > this.idx.length) { const q = new Uint32Array(this.idx.length * 2); q.set(this.idx); this.idx = q; } const Q = this.quads; Q[o++] = a | (e & 63) << 26; Q[o++] = b | (e >> 6 & 63) << 26; Q[o++] = c | (e >> 12 & 63) << 26; Q[o] = d; return this.nq++ * 4; }
+  constructor(houses, indexed = true) { this.homes = new Uint32Array(houses * 20); this.quads = new Uint32Array(1 << 20); this.idx = indexed ? new Uint32Array(1 << 19) : null; this.nq = this.ni = 0; }
+  put(a, b, c, e, d) { let o = this.nq * 4; if (o + 4 > this.quads.length) { const q = new Uint32Array(this.quads.length * 2); q.set(this.quads); this.quads = q; } if (this.idx && this.ni + 6 > this.idx.length) { const q = new Uint32Array(this.idx.length * 2); q.set(this.idx); this.idx = q; } const Q = this.quads; Q[o++] = a | (e & 63) << 26; Q[o++] = b | (e >> 6 & 63) << 26; Q[o++] = c | (e >> 12 & 63) << 26; Q[o] = d; return this.nq++ * 4; }
   // One piece of a wall: metres s0 to s1 of the wall from a to c, which is L long, from height y up to a line from t0 to t1. level: is the roof level behind it? x, z in metres from the middle of the house; heights above its foot.
-  wall(b, a, c, L, s0, s1, y, t0, t1, kind, level = true, gable = false) { if (Math.max(t0, t1) - y < 0.03) return; const v = this.put(spot(a), spot(c), high(t0) | high(t1) << 13, clamp(Math.round(s0 / L * 255), 0, 255) | clamp(Math.round(s1 / L * 255), 0, 255) << 8 | (level ? 1 << 16 : 0) | (gable ? 1 << 17 : 0), b | kind << 18 | base(y) << 21); this.idx.set([v, v + 1, v + 2, v, v + 2, v + 3], this.ni); this.ni += 6; }
+  wall(b, a, c, L, s0, s1, y, t0, t1, kind, level = true, gable = false) { if (Math.max(t0, t1) - y < 0.03) return; const v = this.put(spot(a), spot(c), high(t0) | high(t1) << 13, clamp(Math.round(s0 / L * 255), 0, 255) | clamp(Math.round(s1 / L * 255), 0, 255) << 8 | (level ? 1 << 16 : 0) | (gable ? 1 << 17 : 0), b | kind << 18 | base(y) << 21); this.idx?.set([v, v + 1, v + 2, v, v + 2, v + 3], this.ni); this.ni += 6; }
   // A piece of a level roof at height y, or of a pitched one that rises by g metres a metre towards angle w; y is then its height at the first corner. A level one with g 1 is the mouth of a light well, with 2 a deck of timber, with 3 a field of solar panels.
-  tri(b, a, c, d, y, kind, g = 0, w = 0) { const h = clamp(Math.round((y + 2) * 32), 0, 8191), f = kind === PIECE.ROOF ? clamp(Math.round(g * 50), 1, 127) | (Math.round(w / (2 * Math.PI) * 512) & 511) << 7 : g, v = this.put(spot(a), spot(c), spot(d), f | (h & 3) << 16, b | kind << 18 | h >> 2 << 21); this.idx.set([v, v + 1, v + 2], this.ni); this.ni += 3; }
+  tri(b, a, c, d, y, kind, g = 0, w = 0) { const h = clamp(Math.round((y + 2) * 32), 0, 8191), f = kind === PIECE.ROOF ? clamp(Math.round(g * 50), 1, 127) | (Math.round(w / (2 * Math.PI) * 512) & 511) << 7 : g, v = this.put(spot(a), spot(c), spot(d), f | (h & 3) << 16, b | kind << 18 | h >> 2 << 21); this.idx?.set([v, v + 1, v + 2], this.ni); this.ni += 3; }
   // b: number of the house, or of a tower on it, in the texture; at: the number that its first line is for
   house(b, at, r, st) {
     const n = r.ring.length, c = Math.cos(r.a), s = Math.sin(r.a), out = ([u, v]) => [u * c + v * s, -u * s + v * c], W = r.ring.map(out), h = r.h, H = this.homes, roof = roofOf(r), V = levelsOf(r, st, roof), back = rearOf(r, V, roof), tops = topsOf(r, V, roof), o = (b - at) * 20, len = e => Math.hypot(r.ring[(e + 1) % n][0] - r.ring[e][0], r.ring[(e + 1) % n][1] - r.ring[e][1]);
