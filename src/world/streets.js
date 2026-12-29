@@ -52,6 +52,8 @@ vec2 seam(vec2 p) { vec2 i = floor(p), f = fract(p), A = vec2(9.0), B = vec2(9.0
 void main() {
   int m = int(vT.x + 0.5), sub = int(vT.y + 0.5); bool gone = underRoom(vWorld.xz); /* rooms below the ground (interiors/under.js) */
 #ifdef GROWN
+  bool tennis = m == ${M.LOT} && sub == 2;
+  if (tennis) sub = vT.z > 0.5 ? 1 : 0;
   bool poured = sub > 15; sub &= 15; { float w = m == ${M.PAINT} || m == ${M.PATCH} ? 0.0 : vAxis; w = 0.164113 + w * 0.785398; TC = cos(w); TS = sin(w); }
   gone = gone || freeHole(vWorld.xz); { vec2 q = (vWorld.xz - uHole.xy) / uHole.zw; if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0 && textureLod(tHole, q, 0.0).r > 0.5) gone = true; } // the wharf models bring their own ground
 #endif
@@ -238,6 +240,24 @@ void main() {
     else if (sub == 2) { float bar = smoothstep(0.30, 0.22, abs(fract(u.y / 0.052) - 0.5)), o = sat(bar + step(vG.z - 0.03, abs(u.x)) + step(vG.w - 0.03, abs(u.y)) + step(abs(u.x), 0.012)); c = mix(vec3(0.006), iron * 1.1, o); metal = 0.4 * o; cav = mix(0.2, 1.0, o); }
     else { float e = min(vG.z - abs(u.x), vG.w - abs(u.y)); if (sub == 3) { c = mix(s.col * 0.62 * (0.8 + 0.4 * n3), iron, smoothstep(0.034, 0.028, length(u - vec2(0.0, 0.05)))); metal = 0.0; rough = 0.9; } else { vec2 q = u * 26.0, h = fract(vec2(q.x + q.y, q.y - q.x) * 0.707) - 0.5; c = mix(vec3(0.16, 0.155, 0.15), vec3(0.27, 0.265, 0.26), smoothstep(0.2, 0.06, min(abs(h.x), abs(h.y))) * sat(1.0 - px * 50.0)) * (0.75 + 0.5 * n3); metal = 0.5; rough = 0.48; } c *= 1.0 - 0.75 * band(e, 0.012, 0.02, px); } }
   else if (m == ${M.TILE}) { vec2 f = fract(vG.xy / 0.06) - 0.5, tl = abs(fract(vG.xy / 0.305 + 0.5) - 0.5) * 0.305; float r = length(f), nr = sat(1.0 - px * 30.0), dome = smoothstep(0.24, 0.15, r); c = vec3(0.70, 0.385, 0.030) * (0.72 + 0.3 * n2); c = mix(c, vec3(0.16, 0.13, 0.09), (0.18 + 0.35 * n1) * (1.0 - dome * nr * 0.8)) * (1.0 - 0.4 * max(band(tl.x, 0.0, 0.003, px), band(tl.y, 0.0, 0.003, px))); nn = gridN(f / max(r, 1e-3) * smoothstep(0.13, 0.19, r) * smoothstep(0.26, 0.2, r) * nr * 0.7); rough = 0.72; cav = 1.0; }
+#ifdef GROWN
+  if (tennis) {
+    // Integrate the actual width over a pixel. No second surface, and
+    // no frame-dependent wear test on a white line seen at a distance.
+    float u = abs(vG.x), v = abs(vG.y), H = vG.z, W = abs(vG.w), k = H / 11.885;
+    float I = vG.w < 0.0 ? W : W - 1.37 * k, S = 6.40 * k;
+    float du = gF.x, dv = gF.y;
+    float sides = band(v, W - .025, W + .025, dv);
+    if (vG.w > 0.0) sides += band(v, I - .025, I + .025, dv);
+    float along = sides * band(u, -H, H, du) + band(v, -.025, .025, dv) *
+      (band(u, -S, S, du) + band(u, H - .12, H, du));
+    float across = band(u, H - .025, H + .025, du) * band(v, -W, W, dv)
+      + band(u, S - .025, S + .025, du) * band(v, -I, I, dv);
+    float ink = (1.0 - (1.0 - sat(along)) * (1.0 - sat(across))) * (0.88 + 0.09 * n2);
+    c = mix(c, vec3(.66, .655, .63), ink);
+    nn *= 1.0 - .45 * ink; rough = mix(rough, .62, ink);
+  }
+#endif
   // surface normal: flat surfaces tilt in the ground plane, upright ones in their own face
   vec3 d3; if (frm == 2) { vec3 T = normalize(cross(vec3(0, 1, 0), vec3(N.x, 0.0, N.z) + vec3(1e-4, 0, 0))); d3 = T * nn.x + vec3(0, 1, 0) * nn.y * (1.0 - N.y); } else if (frm == 0) d3 = vec3(nn.x, 0.0, nn.z == 0.0 ? nn.y : nn.z); else d3 = nn.z == 0.0 && m != ${M.WALK} && m != ${M.DRIVE} && !road && m != ${M.TILE} ? gridN(nn.xy) : vec3(nn.x, 0.0, nn.z);
   writeG(max(c, vec3(0.002)), normalize(N + d3 * 0.9 * near), sat(rough + 0.06 * (1.0 - near)), metal, flag, aux, mix(1.0, cav, 0.35 + 0.65 * near));

@@ -37,7 +37,7 @@ function pieces({ rings }) {
 
 // Clip two convex pieces. Keep the outside of each edge, and pass
 // only the remaining inside to the next edge. Share intersections.
-function subtract(p, cut, keep) {
+export function subtract(p, cut, keep) {
   for (let i = 0; i < cut.length; i++) {
     const a = cut[i], b = cut[(i + 1) % cut.length];
     if (p.every(q => side(a, b, q) <= 0)) { keep.push(p); return; }
@@ -65,6 +65,7 @@ function subtract(p, cut, keep) {
     if (outside.length >= 3) keep.push(outside);
     part = inside;
   }
+  return part;
 }
 
 export function visibleCoats(coats, draw) {
