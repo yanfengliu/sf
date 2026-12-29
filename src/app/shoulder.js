@@ -6,12 +6,41 @@ const { clamp, smoothstep } = THREE.MathUtils;
 const ease = (dt, tau) => 1 - Math.exp(-dt / tau);
 const radius = .14;
 
+// An arm that just grazes a doorway can lose two metres in a frame.
+// Leave room to pull in. At distance q along a display arm of length t,
+// require an extra margin (t - q) * soften before the nearby side of a
+// wall or door. The tip keeps the same clearance as the hard test.
+const armBox = new Float64Array(9);
+function shortening(t, soft) {
+  // Coordinates are reversed for axes pointing away from the arm.
+  // On each axis: a - soft*(t-q) <= v*q <= b + soft*(t-q).
+  // Find the first t where the three intervals can share a q in [0,t].
+  // Keep a shoulder-width lane usable beside a parallel wall.
+  const gap = Math.max(armBox[0], -armBox[1], armBox[3], -armBox[4], armBox[6], -armBox[7]);
+  soft = Math.min(soft, Math.max(1, soft / .92) * Math.max(.24, gap * 1.8));
+  let first = 0;
+  for (let j = 0; j < 9; j += 3) {
+    const a = armBox[j], b = armBox[j + 1], v = armBox[j + 2];
+    if (v <= soft) first = Math.max(first, a / soft);
+    first = Math.max(first, -b / soft);
+    if (v <= soft) continue;
+    first = Math.max(first, a / v);
+    for (let k = 0; k < 9; k += 3) if (j !== k) {
+      const w = armBox[k + 2];
+      first = Math.max(first, ((w + soft) * a - (v - soft) * armBox[k + 1]) / ((v + w) * soft));
+      if (w < soft) first = Math.max(first, ((soft - w) * a + (v - soft) * armBox[k]) / ((v - w) * soft));
+    }
+  }
+  return Math.min(t, first);
+}
+
 // Intersect the arm with the padded box around one vertical segment.
 // t is measured along the arm. A short end wall counts even at a grazing angle.
-export function cut(t, x, y, z, dx, dy, dz, a, b, c, d, bottom, top, r = radius) {
-  if (Math.max(y, y + dy * t) < bottom - r || Math.min(y, y + dy * t) > top + r ||
-      Math.min(x, x + dx * t) > Math.max(a, c) + 2 * r || Math.max(x, x + dx * t) < Math.min(a, c) - 2 * r ||
-      Math.min(z, z + dz * t) > Math.max(b, d) + 2 * r || Math.max(z, z + dz * t) < Math.min(b, d) - 2 * r) return t;
+export function cut(t, x, y, z, dx, dy, dz, a, b, c, d, bottom, top, r = radius, soft = 0) {
+  const pad = r + soft * t;
+  if (Math.max(y, y + dy * t) < bottom - pad || Math.min(y, y + dy * t) > top + pad ||
+      Math.min(x, x + dx * t) > Math.max(a, c) + 2 * pad || Math.max(x, x + dx * t) < Math.min(a, c) - 2 * pad ||
+      Math.min(z, z + dz * t) > Math.max(b, d) + 2 * pad || Math.max(z, z + dz * t) < Math.min(b, d) - 2 * pad) return t;
   const length = Math.hypot(c - a, d - b), u = length ? (c - a) / length : 1, v = length ? (d - b) / length : 0;
   const px = x - a, pz = z - b;
   let lo = 0, hi = t;
@@ -19,12 +48,18 @@ export function cut(t, x, y, z, dx, dy, dz, a, b, c, d, bottom, top, r = radius)
     const p = axis === 0 ? px * u + pz * v : axis === 1 ? pz * u - px * v : y;
     const k = axis === 0 ? dx * u + dz * v : axis === 1 ? dz * u - dx * v : dy;
     const left = (axis === 2 ? bottom : 0) - r - p, right = (axis === 0 ? length : axis === 2 ? top : 0) + r - p;
+    if (soft) {
+      armBox[axis * 3] = k < 0 ? -right : left;
+      armBox[axis * 3 + 1] = k < 0 ? -left : right;
+      armBox[axis * 3 + 2] = Math.abs(k);
+      continue;
+    }
     if (Math.abs(k) < 1e-8) { if (left > 0 || right < 0) return t; }
     else if (k > 0) { lo = Math.max(lo, left / k); hi = Math.min(hi, right / k); }
     else { lo = Math.max(lo, right / k); hi = Math.min(hi, left / k); }
     if (hi < lo) return t;
   }
-  return lo;
+  return soft ? shortening(t, soft) : lo;
 }
 
 // The entrance strip in a floor plan ends at the pavement. A camera
@@ -40,10 +75,11 @@ function passage(sf, h, x, z, u, v, feet) {
   }
 }
 
-function house(sf, h, x, y, z, dx, dy, dz, feet) {
+function house(sf, h, x, y, z, dx, dy, dz, feet, soften) {
   const W = h.ways, A = W.wall, f = W.frame, [a, b] = W.toPlan(x, z);
   const u = dx * f[2] + dz * f[3], v = dx * f[4] + dz * f[5];
-  const n = Math.ceil(Math.hypot(dx, dy, dz) / .16);
+  const reach = Math.hypot(dx, dy, dz), n = Math.ceil(reach / .16);
+  soften ??= Math.min(1.26, .52 * reach);
   let t = 1, last = -1;
   const gate = passage(sf, h, a, b, u, v, feet);
   for (let i = 0; i <= n && i / n <= t; i++) {
@@ -78,7 +114,7 @@ function house(sf, h, x, y, z, dx, dy, dz, feet) {
       const item = W.item[j];
       if (item & 3) continue;
       const p = (item >> 2) * 6;
-      t = cut(t, a, y - h.y, b, u, dy, v, A[p], A[p + 1], A[p + 2], A[p + 3], A[p + 4], A[p + 5]);
+      t = cut(t, a, y - h.y, b, u, dy, v, A[p], A[p + 1], A[p + 2], A[p + 3], A[p + 4], A[p + 5], radius, soften);
     }
   }
   // Hinges are world coordinates. A folded panel returns to its track
@@ -90,8 +126,8 @@ function house(sf, h, x, y, z, dx, dy, dz, feet) {
     const j = moving?.list.findIndex(leaf => leaf.mark === q.mark);
     const angle = moving?.turned[j] ?? hinges.front(h.i, q.door)?.inner?.[q.mark] ?? 0, C = Math.cos(angle), S = Math.sin(angle), m = q.fold ? .5 : 1;
     const ex = q.x + (q.vx * C - q.vz * S) * m, ez = q.z + (q.vx * S + q.vz * C) * m;
-    t = cut(t, x, y, z, dx, dy, dz, q.x, q.z, ex, ez, q.y0, q.y1);
-    if (q.fold) t = cut(t, x, y, z, dx, dy, dz, ex, ez, q.x + q.vx * C, q.z + q.vz * C, q.y0, q.y1);
+    t = cut(t, x, y, z, dx, dy, dz, q.x, q.z, ex, ez, q.y0, q.y1, radius, soften);
+    if (q.fold) t = cut(t, x, y, z, dx, dy, dz, ex, ez, q.x + q.vx * C, q.z + q.vz * C, q.y0, q.y1, radius, soften);
   }
   return t;
 }
@@ -177,9 +213,16 @@ export class Shoulder {
     if (h && close > 0 && k > 0) {
       // Check the final, higher sightline too. A door lintel or the
       // underside of a flight may be above the original arm.
-      const t = house(sf, h, p.x, low, p.z, dx * k, height - low, dz * k, walker.feet);
+      const t = house(sf, h, p.x, low, p.z, dx * k, height - low, dz * k, walker.feet, .55);
       dx *= t; dz *= t;
       height = Math.min(height, low + Math.max((gate ? .74 : .88) * close, (height - low) * t), ceiling);
+      // The short view rises above the shoulder. Under a pitched ceiling
+      // the shortened arm can end lower than the eye's own headroom.
+      if (t < 1 && !gate) {
+        const W = h.ways, [a, b] = W.toPlan(p.x + dx * k, p.z + dz * k);
+        const local = W.floor(a, b, walker.feet);
+        if (local && !local.gate) height = Math.min(height, h.y + local.over - radius);
+      }
     }
     real.position.set(p.x + dx * k, height, p.z + dz * k);
     const lift = smoothstep(this.length, .04, .72);
