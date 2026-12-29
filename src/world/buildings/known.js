@@ -15,6 +15,15 @@ import { T } from './types.js';
 // The Painted Ladies on Alamo Square, 710 to 720 Steiner Street, by Matthew Kavanaugh; photographs at the top of ladies.js.
 const lady = (no, x, z, year, wall, trim, sash, door, roof, edge, center, width, extra) => ({ at: [x, z], type: T.QUEEN_ANNE, gar: [[edge, center, width]], name: `Painted Lady, ${no} Steiner Street`, front: [-0.9876, 0.157], set: { ...extra, traced: 'lady' + no, year, wall, side: wall, trim, sash, door, roof, winW: 0.9, winH: 1.85 } });
 export const KNOWN = [
+  // A few measured roof cells clip the lintel of the street door.
+  // Metres above the foundation, measured and inferred. A zero landing
+  // starts a flight at the wall. Keep its recess level inside the door.
+  { at: [-6789, 2401.25], set: { tops: { clearance: [3.56, 5.58] }, approach: { flight: 0.68, landing: 0, tread: 0.22 } } },
+  { at: [-4661.25, 4705], set: { tops: { clearance: [8, 8.92] }, approach: { flight: 0.36, landing: 0, outward: true, hallDepth: 0.41, headroom: 2.15, stairSides: true } } },
+  { at: [-1467.25, 7564], set: { tops: { clearance: [3, 4.05] }, approach: { flight: 0.51, landing: 0, stairSides: true } } },
+  { at: [-3308, 8473.25], set: { tops: { clearance: [0.4, 2.65] }, approach: { entryDepth: 1.25, hallDepth: 0.58, outward: true } } },
+  { at: [-3199.5, 8684.5], set: { tops: { clearance: [0.4, 2.65] }, approach: { hallDepth: 0.65 } } },
+  { at: [-2005, 9162], set: { tops: { clearance: [3.64, 4.70] } } },
   // Southern sills, matched to the finished ground and the measured lot lines.
   // The stairs themselves are inferred. drop and landing are metres, turn is
   // the direction from the upper door towards its garage along the frontage.

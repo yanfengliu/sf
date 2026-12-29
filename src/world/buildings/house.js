@@ -31,6 +31,14 @@ function make(r, lod, room) {
   // ---- roof heights
   const roof = topOfHouse(r), { eu, ev, nu, at: roofAt, flat: flatAt } = roof;
   const P = i => ring[(i + n) % n], len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  // Take the recovered height only from the parapet in front of the
+  // raised cell. Another street wall at the high end keeps its full cap.
+  if (r.o2?.tops?.clearance) r = { ...r, e: r.e.map((e, i) => {
+    if (e.k !== 'f' || !e.r) return e;
+    const a = P(i), b = P(i + 1), x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2;
+    const lift = roofAt(x, z) - roof.eaves(x, z);
+    return lift ? { ...e, r: Math.max(0.15, e.r - lift) } : e;
+  }) };
   // Height profile of the roof just inside a wall line: list of [s, y] with sudden steps kept.
   const profile = (a, b, lift = 0) => roofLine(r, roof, a, b).map(p => [p[0], p[1] + (p[2] ? lift : 0), p[2]]);
   // Large buildings: windows more than 14 m up are never seen from nearer than that by somebody on the street and take the form of the next level, or a single tower would cost more than a whole block.
@@ -46,7 +54,7 @@ function make(r, lod, room) {
   const behind = rearOf(r, lv, roof), above = topsOf(r, lv, roof);
 
   // Rows of windows for a wall plane. count or spacing comes from its width.
-  function rows(F, s0, s1, top, low, { w = st.winW, h = st.winH, gap = st.gap, margin = 0.34, max = 99, kind = st.op, group = 1, from = -9, to = 99, skip = [], prob = 1, sill = st.sillH, eaves = m => { const p = F.p(m, 0, -0.2); return roofAt(p[0], p[2]); } } = {}) { // eaves(m): the roof behind the wall; what the wall rises above it is a parapet and has no windows
+  function rows(F, s0, s1, top, low, { w = st.winW, h = st.winH, gap = st.gap, margin = 0.34, max = 99, kind = st.op, group = 1, from = -9, to = 99, skip = [], prob = 1, sill = st.sillH, eaves = m => { const p = F.p(m, 0, -0.2); return roof.eaves(p[0], p[2]); } } = {}) { // eaves(m): the roof behind the wall; what the wall rises above it is a parapet and has no windows
     const W = s1 - s0, use = W - 2 * margin, out = [], gw = group * w + (group - 1) * 0.13; if (use < Math.min(w, 0.55)) return out; const strip = T && st.gap < 0.2 && gap === st.gap, c = strip ? Math.max(1, Math.ceil(use / 6.2)) : clamp(Math.floor((use + gap) / (gw + gap)), 1, max), ww = strip ? use / c - gap : c === 1 ? Math.min(gw, use) : gw, pitch = (W - 0) / c, twins = new Map(), close = T && c > 1 && !st.late && pitch - ww <= 0.9, by = c < 4 ? c : 2 /* windows of one room share their lamp and curtains */; // strip: panes from pier to pier
     floors.forEach((f, q) => { const k = q - 8; if (k < from || k > to) return; const y0 = f + sill, y1 = Math.min(y0 + h, f + fh - 0.28); if (y1 - y0 < 0.7) return; for (let i = 0; i < c; i++) { const m = s0 + pitch * (i + 0.5), a = m - ww / 2, b = m + ww / 2; if (y0 < low(m) + 0.45 || y1 > top(m) - 0.28 - lv.blind || y1 > eaves(m) - 0.08 || R() > prob) continue; const add = (p, q) => { const o = win(p, q, y0, y1, kind, !st.late); if (st.late) o.room = lateFloor(r.seed, k) ? 7 : 6; o.f = k; if (T && st.arch && (st.arch.on === 'all' || st.arch.on === 'top' && k === nf - 1 || st.arch.on === 'first' && !k)) o.arch = st.arch.k; if (group > 1 || close) { const at = k * 99 + (close ? Math.floor(i / by) : i), t = twins.get(at); if (t) { o.seed = t.seed; o.cover = t.cover; o.room = t.room; } else twins.set(at, o); } out.push(o); }; if (skip.some(z => a < z.s1 + 0.2 && b > z.s0 - 0.2 && y0 < z.y1 + 0.25 && y1 > z.y0 - 0.1)) continue; if (group === 1) add(a, b); else { const e = (ww - (group - 1) * 0.13) / group; for (let j = 0; j < group; j++) add(a + j * (e + 0.13), a + j * (e + 0.13) + e); } } }); return out;
   }
@@ -187,6 +195,16 @@ function make(r, lod, room) {
           }
           // Mixed-use walls have their own shop and lobby reveals.
           if (!trades) { doorFace = F; doorway = h; }
+          if (access?.entryDepth) h.r = access.entryDepth;
+          // At a tight turn the moving leaf needs the space on the
+          // porch. Keep it behind any gate across the steps.
+          if (access?.outward && h.r >= 1.12) h.outward = true;
+          // A flight that starts at the wall face has no porch outside it.
+          // Keep the recess level and model the treads at every distance.
+          if (T && access?.flight && access.landing === 0 && !h.steps && !h.stair) {
+            h.stair = { d0: 0 };
+            h.steps = { y1: h.floor };
+          }
           entry(F, h, st, lod, R); if (T) porch(F, h); else entryFrame(F, { ...h, y0: h.gnd }, st, lod); if (!lod && r.no) number(F, h); } else unit(F, h, st.win); } };
       const mid = lo(L / 2), mouths = w.x.filter(x => x.k === 'bay').map(x => [x.s0 - w.s0, x.s1 - w.s0]); if (split) { drawWall(F, 0, L, yb, mouths.length && top0 > belt + 0.004 ? [[0, top0], ...mouths.flatMap(([a, b]) => [[a, top0], [a, belt], [b, belt], [b, top0]]), [L, top0]] : top0, moved ? holes.filter(h => h !== moved.old) : holes, st.baseMat, st.baseCol, mid); place(holes); }
       const gabs = gablesOf(w, at, lift), nB = w.x.filter(x => x.k === 'bay').length; let seenB = 0; // gables cut the walls beneath them off at their foot

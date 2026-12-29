@@ -8,7 +8,11 @@ const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 export function roofOf(r) {
   let b0 = 1e9, b1 = 1e9, b2 = -1e9, b3 = -1e9; for (const [u, v] of r.ring) { b0 = Math.min(b0, u); b1 = Math.min(b1, v); b2 = Math.max(b2, u); b3 = Math.max(b3, v); }
   const eu = [b0 - 0.01, ...r.us, b2 + 0.01], ev = [b1 - 0.01, ...r.vs, b3 + 0.01], nu = eu.length - 1, cellAt = (u, v) => { let i = 0, j = 0; while (i < nu - 1 && u > eu[i + 1]) i++; while (j < ev.length - 2 && v > ev[j + 1]) j++; const c = r.cell[j * nu + i]; return c < 0 ? 0 : c; };
-  return { box: [b0, b1, b2, b3], eu, ev, nu, at: (u, v) => { const m = r.roof[cellAt(u, v)]; return m.h ?? Math.min(...m.p.map(p => p[2] + p[0] * u + p[1] * v)); }, flat: (u, v) => r.roof[cellAt(u, v)].h !== undefined };
+  const at = (u, v) => { const m = r.roof[cellAt(u, v)]; return m.h ?? Math.min(...m.p.map(p => p[2] + p[0] * u + p[1] * v)); };
+  // Recovering height from a parapet must not create new window rows
+  // or change the floor count and move a street door.
+  const eaves = r.o2?.tops?.clearance ? (u, v) => r.roof[cellAt(u, v)].eave ?? at(u, v) : at;
+  return { box: [b0, b1, b2, b3], eu, ev, nu, at, eaves, flat: (u, v) => r.roof[cellAt(u, v)].h !== undefined };
 }
 
 // Cuts light wells and low corners into the roof of a record: [middle u, v, size along u, v, height of the floor] each. The new parts of the roof carry well: 1 for a shaft with walls all round it, 2 for a corner that is open to one side.
@@ -140,7 +144,7 @@ export function levelsOf(r, st = styleOf(r), roof = roofOf(r)) {
   const ring = r.ring, n = ring.length, P = i => ring[((i % n) + n) % n], gnd = i => r.g[((i % n) + n) % n], [b0, b1, b2, b3] = roof.box;
   const faces = facesOf(r);
   const main = faces[0]; let back = -1; if (!main) { let best = 1.9; r.e.forEach((e, i) => { const l = len(P(i), P(i + 1)) * (e.k === 'o' ? 1 : e.k === 'a' ? 0.7 : 0); if (l > best) { best = l; back = i; } }); }
-  const gf = main ? (() => { let l = 0, m = 0, own = false; for (let q = 0; q < main.m; q++) { const i = (main.i + q) % n, w = len(P(i), P(i + 1)); if (r.e[i].g) own = true; l += w; m += groundOf(r, i).mean * w; } if (own && l > 0) return m / l; let a = 0; for (let q = 0; q <= main.m; q++) a += gnd(main.i + q); return a / (main.m + 1); })() : Math.max(...r.g), hasGar = !!main?.gar.length, topFront = main ? (() => { const a = P(main.i), b = P(main.i + main.m), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], c = [(b0 + b2) / 2, (b1 + b3) / 2], l = len(m, c) || 1; return r.eave ?? roof.at(m[0] + (c[0] - m[0]) / l * 1.2, m[1] + (c[1] - m[1]) / l * 1.2); })() : r.h; // eave: under a pitched front the storeys end there
+  const gf = main ? (() => { let l = 0, m = 0, own = false; for (let q = 0; q < main.m; q++) { const i = (main.i + q) % n, w = len(P(i), P(i + 1)); if (r.e[i].g) own = true; l += w; m += groundOf(r, i).mean * w; } if (own && l > 0) return m / l; let a = 0; for (let q = 0; q <= main.m; q++) a += gnd(main.i + q); return a / (main.m + 1); })() : Math.max(...r.g), hasGar = !!main?.gar.length, topFront = main ? (() => { const a = P(main.i), b = P(main.i + main.m), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], c = [(b0 + b2) / 2, (b1 + b3) / 2], l = len(m, c) || 1; return r.eave ?? (roof.eaves ?? roof.at)(m[0] + (c[0] - m[0]) / l * 1.2, m[1] + (c[1] - m[1]) / l * 1.2); })() : r.h; // eave: under a pitched front the storeys end there
   const span = topFront - gf, gh = groundFloor(r, st, span, hasGar), G = gf + gh, hall = trading(r) && gh < 1, blind = st.blind && span > 30 && !r.towers?.length ? st.blind : 0, rows = topFront - 0.25 - G - blind, nf = hall ? 1 : Math.max(1, Math.round(rows / st.fh)), fh = clamp(rows / nf, 2.45, hall ? 5.2 : 4.4); // blind: metres of bare wall above the last windows of a tall building. hall: a single floor, all of it shop
   return { st, faces, main, back, gf, gh, G, nf, fh, topFront, blind, hasGar, shopTop: !trading(r) ? 0 : hall ? Math.min(topFront + 0.1, gf + 5.4) : G };
 }

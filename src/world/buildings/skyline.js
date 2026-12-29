@@ -196,6 +196,15 @@ export function topped(S, [u0, v0, u1, v1], l, highest, put) {
     const { y, top, d, spire, keep } = l.hat, k = (top - y) / d, u = (u0 + u1) / 2, v = (v0 + v1) / 2; S = { ...S, us: [], vs: [], cell: [0], wells: [], up: keep ? S.up : [], roof: [{ p: [[k, 0, y - k * u0], [-k, 0, y + k * u1], [0, k, y - k * v0], [0, -k, y + k * v1], [0, 0, top]] }] };
     if (spire) S = placed(S, u - spire[0], v - spire[0], u + spire[0], v + spire[0], spike(u, v, ...spire));
   }
+  // In a few splits the scan put the flat roof skin below a door
+  // lintel, with a parapet of the same depth. Raise that whole cell,
+  // keeping its street edge at the same height. Never lift a shaft.
+  if (l.clearance && highest) {
+    const [base, h] = l.clearance, low = q => !q.well && Math.abs(q.h - base) < 0.025;
+    if (S.roof.some(low) && h > base && h - base <= Math.min(2.4, S.par) - 0.12) {
+      S = { ...S, roof: S.roof.map(q => low(q) ? { ...q, h, eave: q.h } : q) };
+    }
+  }
   if (l.flat && highest) S = { ...S, roof: S.roof.map(q => q.h === undefined || q.h < l.flat ? { h: l.flat } : q) };
   if (l.ends && highest) { const [w, y] = l.ends, along = u1 - u0 > v1 - v0; for (const s of [0, 1]) S = along ? placed(S, s ? u1 - w : u0 - 0.5, v0 - 0.5, s ? u1 + 0.5 : u0 + w, v1 + 0.5, { h: y }) : placed(S, u0 - 0.5, s ? v1 - w : v0 - 0.5, u1 + 0.5, s ? v1 + 0.5 : v0 + w, { h: y }); }
   if (l.slot && highest) { const [a, b] = l.masts.map(m => put(m[0], m[1])), r = l.masts[0][2][0][0]; if (a && b) S = Math.abs(a[0] - b[0]) > Math.abs(a[1] - b[1]) ? placed(S, Math.min(a[0], b[0]) + r, v0 - 0.5, Math.max(a[0], b[0]) - r, v1 + 0.5, { h: l.slot }) : placed(S, u0 - 0.5, Math.min(a[1], b[1]) + r, u1 + 0.5, Math.max(a[1], b[1]) - r, { h: l.slot }); }
