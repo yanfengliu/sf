@@ -527,8 +527,39 @@ export class Distant {
   }
   // Where the hand of person i of this frame is, for what hangs from it: side 0 left, 1 right.
   fist(i, side, out) {
-    const F = this.men, q = i * 16, D = THREE.DataUtils, A = this.atlas, h = (side ? B.handR : B.handL) * 12, p = this.people[this.body[this.who[i]]].fists?.[side], c = F[q + 11] >= 4 ? SECOND : 0, k = F[q + 11] % 4; if (!p) return null; let x = 0, y = 0, z = 0; const add = (r, w) => { if (w < 0.01) return; const o = this.where(r) + h, m = i => D.fromHalfFloat(A[o + i]); x += w * (m(0) * p[0] + m(1) * p[1] + m(2) * p[2] + m(3)); y += w * (m(4) * p[0] + m(5) * p[1] + m(6) * p[2] + m(7)); z += w * (m(8) * p[0] + m(9) * p[1] + m(10) * p[2] + m(11)); };
-    const w = Math.max(0, F[q + 13]), f = F[q + 10]; add((F[q + 8] & 16383) + c, (1 - f) * (1 - w)); add((F[q + 9] & 16383) + c, f * (1 - w)); add(Math.floor(F[q + 12]), w); const s = Math.sin(F[q + 3]), g = Math.cos(F[q + 3]); out[0] = F[q] + (g * x + s * z) * k; out[1] = F[q + 1] + y * k; out[2] = F[q + 2] + (g * z - s * x) * k; return out;
+    const F = this.men, q = i * 16, D = THREE.DataUtils, A = this.atlas;
+    const h = (side ? B.handR : B.handL) * 12, p = this.people[this.body[this.who[i]]].fists?.[side];
+    if (!p) return null;
+    const c = F[q + 11] >= 4 ? SECOND : 0, k = F[q + 11] % 4;
+    let x = 0, y = 0, z = 0;
+    const add = (r, w) => {
+      if (w <= 0) return;
+      const o = this.where(r) + h, m = i => D.fromHalfFloat(A[o + i]);
+      x += w * (m(0) * p[0] + m(1) * p[1] + m(2) * p[2] + m(3));
+      y += w * (m(4) * p[0] + m(5) * p[1] + m(6) * p[2] + m(7));
+      z += w * (m(8) * p[0] + m(9) * p[1] + m(10) * p[2] + m(11));
+    };
+    // Apply both ordinary poses, then any previous action, just as the
+    // vertex shader does. A planted foot can reuse the last two fields.
+    const w = F[q + 13] > .01 ? F[q + 13] : 0, f = F[q + 10];
+    add((F[q + 8] & 16383) + c, (1 - f) * (1 - w));
+    add((F[q + 9] & 16383) + c, f * (1 - w));
+    add(Math.floor(F[q + 12]), w);
+    const s = Math.sin(F[q + 3]), g = Math.cos(F[q + 3]);
+    let X = (g * x + s * z) * k, Y = y * k, Z = (g * z - s * x) * k;
+    // The leash starts at the tilted hand on slopes and steps.
+    const u = F[q + 14], v = F[q + 15];
+    if (u || v) {
+      const a = Math.sqrt(Math.max(0, 1 - u * u - v * v)), along = u * X + v * Z;
+      const rise = Y - along / (1 + a);
+      X += u * rise;
+      Z += v * rise;
+      Y = Y * a - along;
+    }
+    out[0] = F[q] + X;
+    out[1] = F[q + 1] + Y;
+    out[2] = F[q + 2] + Z;
+    return out;
   }
   // Somebody at this place will soon need this movement: it is worked out before the others, the nearest to the camera first.
   ask(b, m, x, z) { const k = b * MOVES.length + m; if (this.ready[k]) return; const e = this.engine.camera.position, q = this.asked.get(k); if (!q || Math.hypot(x - e.x, z - e.z) < Math.hypot(q[0] - e.x, q[1] - e.z)) this.asked.set(k, [x, z]); }
