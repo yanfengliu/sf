@@ -46,6 +46,10 @@ function scaledDistance(dx, dy, dz, scale) {
   return Math.sqrt(sum + (z * z - ((sum - a) - b))) * scale;
 }
 
+// Relative to bind height. All shoe vertices are below .10 and all
+// fingertips above .40. Joined hems span both legs below this cutoff.
+export const SHOE = .10, THIGH = .40, DRAPE = 1.4;
+
 const VERT = /* glsl */`precision highp int; precision highp usampler2D; in uvec4 aI; in vec2 aUv; uniform highp sampler2D tMen, tAtlas, tWho, tDye;${POINTS}${DRAW_ID}
 out vec2 vUv; flat out ivec2 vK; flat out float vFade; out float vThin;
 #ifndef SHADOW
@@ -65,13 +69,22 @@ void main() {
     r0 = mix(r0, u0, blend); r1 = mix(r1, u1, blend); r2 = mix(r2, u2, blend);
   }
   vec4 p = vec4(P.xyz, 1.0); vec3 m = vec3(dot(r0, p), dot(r1, p), dot(r2, p)) * c.w, n = unoct(P.w); n = vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)); float cy = cos(a.w), sy = sin(a.w), cq = cos(o.w), sq = sin(o.w); mat3 Y = mat3(cy, 0.0, -sy, 0.0, 1.0, 0.0, sy, 0.0, cy);
-  // The optional two texels follow the ordinary instances. Bend from
-  // the hip to the ankle, keeping the shoe itself rigid in both passes.
-  if (d.x < 0.0 && P.y < -0.55 * d.y) {
-    int foot = -int(d.x) - 1 + (P.x < 0.0 ? 1 : 0);
+  // The two optional foot pins follow the ordinary instances. Keep
+  // the sole rigid and distribute the bend along the shin and thigh.
+  if (d.x < 0.0 && P.y < -${THIGH} * d.y) {
+    int base = -int(d.x) - 1, side = P.x < 0.0 ? 1 : 0, foot = base + side;
     vec4 pin = texelFetch(tMen, ivec2(foot & 4095, foot >> 12), 0);
+    // A skirt connects the legs. Widen the shared region above the
+    // shoes, so neighbouring vertices cannot follow opposite feet.
+    float rise = P.y + ${SHOE} * d.y;
+    float width = texelFetch(tDye, ivec2(3, who + 1), 0).x * rise;
+    if (width > abs(P.x)) {
+      int other = base + 1 - side;
+      vec4 next = texelFetch(tMen, ivec2(other & 4095, other >> 12), 0);
+      pin = mix(pin, next, 0.5 * (1.0 - abs(P.x) / width));
+    }
     mat2 turn = mat2(pin.x, -pin.y, pin.y, pin.x);
-    float w = 1.0 - smoothstep(-0.115 * d.y, -0.55 * d.y, P.y);
+    float w = 1.0 - max(0.0, rise / ((${SHOE} - ${THIGH}) * d.y));
     m.xz = mix(m.xz, turn * m.xz + pin.zw, w);
     n.xz = mix(n.xz, turn * n.xz, w);
   }
@@ -173,7 +186,10 @@ function turnDrift(a, i, phase, step, plant, lift, age, stride, mx, mz, yaw, spi
 
 export class Distant {
   constructor(engine, crowd, { ground = () => 0 } = {}) {
-    const A = crowd.A, P = this.people = A.people, n = P.length; Object.assign(this, { engine, crowd, ground, moves: true, top: 0, room: 0, n: 0, clock: 0, dt: 0, frame: 1, count: 0, fleet: null, cars: null, cycles: null, high: A.items.map(q => q.H), bus: [], sits: false, asked: new Map(), day: 0, free: null, eye: new THREE.Vector3(), way: { x: 0, z: 0, turn: 0 } }); this.need(512); const W = this.clothes = new Clothes(A.items.map(q => q.id), A.items.map(q => q.H)); this.tDye = dataTexture(W.data, W.wide, W.high, THREE.RGBAFormat, THREE.FloatType);
+    const A = crowd.A, P = this.people = A.people, n = P.length; Object.assign(this, { engine, crowd, ground, moves: true, top: 0, room: 0, n: 0, clock: 0, dt: 0, frame: 1, count: 0, fleet: null, cars: null, cycles: null, high: A.items.map(q => q.H), bus: [], sits: false, asked: new Map(), day: 0, free: null, eye: new THREE.Vector3(), way: { x: 0, z: 0, turn: 0 } }); this.need(512); const W = this.clothes = new Clothes(A.items.map(q => q.id), A.items.map(q => q.H));
+    // Texel three in each body's colour row is free in both passes.
+    A.items.forEach((it, k) => { if (it.skirt) W.data[((k + 1) * W.wide + 3) * 4] = DRAPE; });
+    this.tDye = dataTexture(W.data, W.wide, W.high, THREE.RGBAFormat, THREE.FloatType);
     this.atlas = new Uint16Array(COUNT * 24 * PER * n); this.tAtlas = dataTexture(this.atlas, COUNT * 6, PER * n, THREE.RGBAFormat, THREE.HalfFloatType);
     // Reserve the texture without sending an empty table. Only complete rows from install() can be drawn.
     this.tAtlas.source.dataReady = false;
