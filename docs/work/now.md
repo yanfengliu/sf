@@ -38,8 +38,12 @@ Kept by the lead, looked over at least every two hours. A new lead starts from [
 
 **Checked on main after publication**
 
-- Three steep entrances on H11 and I11 passed routes to 49 rooms. A timber fence still crosses one exterior stair. The sweep of 700 doors and 109 bathrooms passed after lifting the curtains above moving doors. Seven covering styles passed 588 tests at three distances.
-- At the Golden Gate Bridge, groups can pass in single file. In two crowded samples the observations under 32 cm fell from 168 and 221 to 15 and 33. On the two days 344,447 active positions at shared instants agreed at 60, 120 and 240 Hz. Keep checking opposite directions and short starts.
+- The fence at H11 now ends before the front steps. Four local views show the flight and the opening. The yard pass checked 237,955 approaches including shared margins. It split or trimmed 1,828 lengths on 90 sheets. Every one of the 76,767 nonwood segments in that comparison stayed the same. All 37,730 field samples and fourteen goals passed.
+- The three steep entrances passed routes to 49 rooms. Six low roof cells passed 126 tracks with a 20.6 cm maximum step and 2.208 m minimum overhead along the approaches. The four visits in that test reached 66 rooms. The door sweep covers 700 doors and 109 bathrooms. Curtain checks passed 588 cases, and 1,296 comparisons of the two door faces passed with and without a separate grille.
+- The local chapter “The service line” shows the change at Alice Marble and two more sites. The check sampled 330,872 positions, including 55,334 marks on 262 courts. At 1600 by 900 a turning camera moved at 2.1 m/s. Across five views we followed 384 points for 30 frames each. The median fluctuation of local contrast fell from 1.30–3.53 to 0.50–0.85 points in 255. Both gates, the divider and the net passed at 60, 120 and 240 Hz.
+- In two Golden Gate Bridge samples the observations under 32 cm fell from 168 and 221 to 6 and 16 as arriving groups made room. Across two days 344,447 active positions matched at 60, 120 and 240 Hz. A separate 57,929 matched with changing frame intervals. Keep checking head-on meetings.
+- At Pier 39 the movement arrays for 18,432 slots occupied 4.06 MB in the replay, down from 30.67. The two hourly bridge files needed 142,587 bytes in the checked columns after narrowing. The replay checked 8,640 child and minder positions on eight occupied playgrounds after limiting the search for free space to nearby equipment.
+- The large clothing pictures start with two close places and grow to fourteen as needed. At 61.3 MiB for the first group they defer up to 256 MiB. All 974,848 compared values matched through a graphics reset. The far lighting scratch peak fell from 100 to 64 MiB. The exit overlay releases 31.64 MiB at 4K after it closes. These are separate allocations.
 
 **All sessions.** Codex is the lead. The former team stays idle. Only the currently assigned Codex helper works each order. Report each checked piece directly to the lead for review, commit, release and push. The local channel for requests is `node tools/own.mjs ask <your-role> lead "request"`.
 
@@ -47,11 +51,11 @@ The lead handles the two islands, the southern boundary, public rooms and public
 
 The four handover commits are on `origin/main`. Through the first publication the school walk at Bellevue, the planting and the fallback when lettering is missing were checked. Repeat the shrub scan after ground changes with `node tools/heavy.mjs bake --gb 4 --as lead -- node tools/bake/trees/bushcheck.mjs`.
 
-**Films.** The page can play and record planned films with V. See [film.md](film.md). The owner will specify the final showcase. Run `node tools/changes.mjs --check` to verify the local timeline. It currently pairs 350 views across 38 changes, with 317 shared camera records. Keep the original pictures in local renders and link them from the index. Record the viewpoint, time, version and action when choosing pairs.
+**Films.** The page can play and record planned films with V. See [film.md](film.md). The owner will specify the final showcase. Run `node tools/changes.mjs --check` to verify the local timeline. It currently pairs 358 views across 40 changes, with 325 shared camera records. Keep the original pictures in local renders and link them from the index. Record the viewpoint, time, version and action when choosing pairs.
 
 **GitHub.** On 27 December the owner approved pushing the four reviewed commits and all future checked commits to the same `origin/main` after every finished piece. Review every outgoing commit for credentials, local paths, personal names, email addresses, restricted pictures and files over 512 KB. Push without force and verify the remote head.
 
-**Next city publication.** Check the H11 steps and fence from street height, the three new arrivals, the court, bridge spacing and the hillside exit with ordinary clicks. Compare opening speed, motion, shoe contact and memory. Test the published build again. See [still-weak.md](still-weak.md).
+**Next city publication.** Check the H11 steps, the six low roofs, close-up clothing, the courts, bridge spacing and the hillside exit on the published build. Compare opening speed, motion, shoe contact and memory. Test the published build again. See [still-weak.md](still-weak.md).
 
 **The ground holds still.** Nobody bakes ground, yards, trees, bushes or things but the lead; ask with a wish, the lead bakes everybody's sheets together before each publish.
 
