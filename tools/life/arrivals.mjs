@@ -5,8 +5,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Stream } from '../../src/world/life/stream.js';
-import { at, road, inFile, column } from '../../src/world/life/gate.js';
+import { Stream, LEAD } from '../../src/world/life/stream.js';
+import { at, road, inFile, column, meeting, keepRight } from '../../src/world/life/gate.js';
 import { M } from '../../src/world/life/styles.js';
 import { unpack } from '../bake/pack.mjs';
 import { args } from './open.mjs';
@@ -104,6 +104,72 @@ function guards() {
   assert.ok(!s.column);
 }
 guards();
+
+// Two oncoming groups on opposite sides of a bin boundary. They
+// may step to their right together only on the first unseen tick.
+function approaching() {
+  function pair(u, dir) {
+    const w = [-5, 0, 5, 10, 15, 20, 25, 30], points = w.map(t => at(u + t * dir, 11.4));
+    const s = { i: [1, 1], n: w.length, who: 2, rank: [0, 1], H: w.map(() => .95),
+      W: [w.slice(), w.slice()], Y: w.map(t => road(u + t * dir) + .25), wait: [], C: w.map(() => 2),
+      X: points.map(a => a[0]), Z: points.map(a => a[1]), L: w.map(() => .25),
+      NX: w.map(() => -uz * dir), NZ: w.map(() => ux * dir) };
+    const g = { it: { walk: true }, sheet: { name: 'E2' }, t0: -5, segs: [s] };
+    g.who = [0, 1].map(k => ({ k, party: g, sent: -1, slot: -1, q: 0 }));
+    return g;
+  }
+  // Guard the first ordinary point after the blend as well.
+  for (const change of [
+    s => { s.n = 2; },
+    s => { s.X[6] = s.X[5]; s.Z[6] = s.Z[5]; },
+    s => { s.X[3] = s.X[1]; s.Z[3] = s.Z[1]; },
+    s => { s.W[0][2] = s.W[0][1]; },
+    s => { s.W[1][4] = s.W[1][3] - 1; }
+  ]) {
+    const path = pair(62, 1).segs[0];
+    change(path);
+    assert.equal(keepRight(path, 0, []), false);
+    assert.ok(path.L.every(v => v === .25));
+  }
+  const a = pair(62, 1), b = pair(66, -1), bins = new Map(), s = a.segs[0];
+  const bad = pair(65, -1), shown = pair(65, -1);
+  bad.segs[0].W[0][2] = Infinity;
+  shown.who[1].slot = 1;
+  for (const c of [a, pair(60, 1), pair(59, -1), pair(75, -1), bad, shown]) meeting(bins, c, 0, LEAD);
+  assert.equal(a.passAt, undefined);
+  meeting(bins, b, 0, LEAD);
+  assert.equal(a.passAt, 0);
+  assert.equal(b.passAt, 0);
+  assert.equal(keepRight(s, 0, [[...at(62, 12.15), 0, ...at(62, 12.15), 10]]), false);
+  s.wait[3] = true;
+  assert.equal(keepRight(s, 0, []), false);
+  s.wait[3] = false;
+  const q = { x: s.X[1], z: s.Z[1], y: s.Y[1], x1: s.X[2], z1: s.Z[2], y1: s.Y[2], until: 5 };
+  const stream = new Stream(), start = s.L.slice(), times = s.W.map(w => w.slice());
+  stream.around = () => [];
+  stream.mine = () => q;
+  const enter = t => stream.joinWalk(a, a.who[0], q, s, t);
+  a.who[0].slot = 0;
+  a.who[1].slot = 1;
+  assert.equal(enter(0), undefined);
+  a.who[1].slot = -1;
+  stream.priorTick = .02;
+  assert.equal(enter(.04), undefined);
+  stream.priorTick = 0;
+  assert.equal(enter(.251), undefined);
+  assert.deepEqual(s.L, start);
+  assert.equal(enter(.1), q);
+  assert.equal(enter(0), undefined);
+  assert.deepEqual(s.W, times);
+  assert.deepEqual(s.L, [.25, .5, .5, .5, .5, .375, .25, .25]);
+  assert.equal(keepRight(b.segs[0], 0, []), true);
+  for (const g of [a, b]) for (let i = 1; i <= 5; i++) for (let k = 0; k < 2; k++) {
+    const [x, z] = stream.place(g.segs[0], k, i, [0, 0]), v = -(x - x0) * uz + (z - z0) * ux;
+    assert.ok(v >= 10.53 && v <= 13);
+    if (i < 5) assert.ok(g === a ? v >= 11.56 : v <= 11.24);
+  }
+}
+approaching();
 
 function observe(folk, sheet, net, hour, h, shift, [x, z, reach], late, adjust) {
   const time = (h - 4) * 3600, t0 = time - shift;

@@ -111,6 +111,75 @@ export function passing(s) {
   }
 }
 
+// When a late file brings two groups onto the deck at once, neither
+// has a visible track yet. Match them once, while opening that file.
+// A 16 m bin covers two walkers at 1.8 m/s for the 3.4 s lookahead,
+// with room for a second row behind the first.
+export function meeting(bins, g, t, ahead) {
+  if (g.who.length < 2 || g.who.length > 4 || t < g.t0 + 1
+    || g.who.some(p => p.party !== g || p.sent >= 0 || p.slot >= 0 || p.trail?.length)) return;
+  const s = g.segs[0], w = s?.W?.[0];
+  if (!w || s.stand || s.approach || s.sig) return;
+  let i = 0, j = s.n - 1;
+  while (i + 1 < j) {
+    const m = (i + j) >> 1;
+    if (w[m] <= t) i = m;
+    else j = m;
+  }
+  const dt = w[j] - w[i];
+  if (!i || j + 4 >= s.n || s.C[i] !== 2 || !(s.H[i] >= .9 && s.Y[i] > 61 && s.Y[i] < 79)
+    || !(dt > 0 && Number.isFinite(dt) && w[i] <= t && w[j] > t)) return;
+  const a = along(s.X[i], s.Z[i]), b = across(s.X[i], s.Z[i]), v = across(s.X[j], s.Z[j]);
+  const speed = (along(s.X[j], s.Z[j]) - a) / dt, u = a + speed * (t - w[i]);
+  if (!Number.isFinite(u + b + v + speed) || u < -451 || u > LG + 431 || Math.abs(b - 11.4) > .15
+    || Math.abs(v - b) > .15 || Math.min(Math.abs(u), Math.abs(u - LG)) < 35
+    || Math.abs(speed) < .65 || Math.abs(speed) > 1.8) return;
+  const key = Math.floor(u / 16);
+  for (let k = key - 1; k <= key + 1; k++) {
+    const cell = bins.get(k);
+    if (!cell) continue;
+    for (const other of cell) {
+      if (speed * other.speed >= 0) continue;
+      const gap = (other.u - u) * Math.sign(speed);
+      if (gap < -1.4 || gap > Math.abs(other.speed - speed) * ahead + 1.2) continue;
+      g.passAt = other.g.passAt = t;
+    }
+  }
+  let cell = bins.get(key);
+  if (!cell) bins.set(key, cell = []);
+  cell.push({ g, u, speed });
+}
+
+// Move the two columns together by up to a quarter metre. Reserve
+// half the pair's width plus a centimetre at each rail. Use the normal
+// lanes again after the fifth knot without changing any walking time.
+export function keepRight(s, t, near) {
+  const i = s.i[0];
+  if (s.who < 2 || s.who > 4 || !i || i + 5 >= s.n || s.C[i] !== 2
+    || near.some(o => !o[7] || o[0] === o[3] && o[1] === o[4])) return false;
+  let from = i;
+  for (const w of s.W) {
+    while (from && w[from] > t && from > i - 2) from--;
+    if (!from || !(w[from] <= t)) return false;
+  }
+  const shifts = [], dir = Math.sign(-UZ * s.NX[from] + UX * s.NZ[from]);
+  for (let j = from; j <= from + 4; j++) {
+    const u = along(s.X[j], s.Z[j]), v = across(s.X[j], s.Z[j]), side = -UZ * s.NX[j] + UX * s.NZ[j];
+    const distance = (along(s.X[j + 1], s.Z[j + 1]) - u) * dir;
+    if (!(distance > .15 && Number.isFinite(distance))
+      || s.W.some(w => !(Number.isFinite(w[j] + w[j + 1]) && w[j + 1] - w[j] > .05))) return false;
+    if (s.wait[j] || s.hold?.[j] || s.C[j] !== 2 || !(s.H[j] >= .9 && side * dir >= .99)
+      || !(Math.abs(v - 11.4) <= .15 && Math.abs(road(u) + .25 - s.Y[j]) < .08)
+      || Math.min(Math.abs(u), Math.abs(u - LG)) < 15 || !Number.isFinite(u + side + s.L[j])) return false;
+    const rail = side > 0 ? 13 - v : v - 10.53;
+    const target = Math.min(.55, Math.min(rail, s.H[j]) - .34);
+    shifts.push(Math.max(0, Math.min(.25, target - s.L[j])));
+  }
+  if (shifts[0] <= .005) return false;
+  for (let j = from; j <= from + 4; j++) s.L[j] += shifts[j - from] * (j === from + 4 ? .5 : 1);
+  return true;
+}
+
 // A party can first appear abreast of another on the straight deck.
 // Fold its front pair into one column, keeping their midpoint, the
 // trailing person's row and every time on the route. Ease them back

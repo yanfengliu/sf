@@ -81,8 +81,27 @@ export class Stream {
     if (x !== undefined && to > T) { const come = new Map(), left = this.left, P = []; this.left = null; for (let t = T; t < to - 0.01; t += 0.5) { const o = this.step(t, x, z); for (const q of o.go) if (come.delete(q[0])) { let m = 0; for (const r of P) if (r[0] !== q[0]) P[m++] = r; P.length = m; } for (const q of o.come) come.set(q[0], q); for (let i = 0; i < o.n; i++) if (o.pieces[i * PIECE + 9] + this.zero > to) P.push(o.pieces.slice(i * PIECE, i * PIECE + PIECE)); } this.T = to; this.left = left; this.early = { come: [...come.values()].map(q => [q[0], q[1], q[2], q[3], Math.max(q[4], to)]), P: P.filter(q => come.has(q[0])) }; }
   }
   // A file has come while the clock runs: whoever is out now is there at once.
-  catchUp(f, joining = false) { const T = this.T; for (const walk of [true, false]) { const A = walk ? f.W.wt : f.S.st; for (let i = 0; i < A.length && A[i] <= T; i++) { const it = { f, i, walk, joining }; if (this.begun.has(this.key(it))) continue; if (walk ? A[i] < T - 7200 : A[i] + f.S.sd[i] <= T) continue; if (walk && f.W.wn[i] === 255 && A[i] < T - 200) { const over = this.glance(it); if (over <= T) { this.begun.set(this.key(it), over); continue; } } if (this.t1(it) <= T) { if (walk) this.begun.set(this.key(it), this.t1(it)); continue; } this.begin(it, A[i], null); } if (walk) f.wi = 0; else f.si = 0; } }
+  catchUp(f, joining = false) {
+    const T = this.T, bins = joining && f.name === 'E2' ? new Map() : null;
+    for (const walk of [true, false]) {
+      const A = walk ? f.W.wt : f.S.st;
+      for (let i = 0; i < A.length && A[i] <= T; i++) {
+        const it = { f, i, walk, joining };
+        if (this.begun.has(this.key(it))) continue;
+        if (walk ? A[i] < T - 7200 : A[i] + f.S.sd[i] <= T) continue;
+        if (walk && f.W.wn[i] === 255 && A[i] < T - 200) {
+          const over = this.glance(it);
+          if (over <= T) { this.begun.set(this.key(it), over); continue; }
+        }
+        if (this.t1(it) <= T) { if (walk) this.begun.set(this.key(it), this.t1(it)); continue; }
+        const g = this.begin(it, A[i], null);
+        if (bins && walk && g) Gate.meeting(bins, g, T, LEAD);
+      }
+      if (walk) f.wi = 0; else f.si = 0;
+    }
+  }
   step(T, x, z, zoom = 1) {
+    this.priorTick = this.T;
     this.T = T; this.x = x; this.z = z; const out = this.out = { come: [], go: [], n: 0, pieces: this.buffer ??= new Float32Array(PIECE * 4096) }, ahead = T + LEAD; if (!this.live) return out; const left = this.left; this.left = null; if (this.early) { const { come, P } = this.early; this.early = null; out.come.push(...come); for (const q of P) this.push(q[0], q[1], q[2], q[3], q[4], q[5] + this.zero, q[6], q[7], q[8], q[9] + this.zero, q[10], q[11]); }
     while (this.leaving.length && this.leaving[0][1] < T - 1.5) this.free.push(this.leaving.shift()[0]); this.rides?.step(T, x, z, zoom); this.cabs?.step(T, x, z, zoom);
     for (const f of this.files.values()) { const W = f.W.wt, S = f.S.st; while (f.wi < W.length && W[f.wi] <= ahead) this.due({ f, i: f.wi++, walk: true }); while (f.si < S.length && S[f.si] <= ahead) this.due({ f, i: f.si++, walk: false }); }
@@ -176,10 +195,20 @@ export class Stream {
   // follow just behind on its own line, without changing its speed.
   joinWalk(g, p, q, s, t) {
     if (!g.it.walk || p.k || !Number.isFinite(q.y + q.y1) || q.belt || s.stand || s.approach || s.sig || t < g.t0 + 1 || q.until - t < 0.15 || g.who.some(a => a.party !== g || a.sent >= 0 || g.segs[a.q] !== s)) return;
-    const i = s.i[0], dx = q.x1 - q.x, dz = q.z1 - q.z, l = hyp(dx, dz);
+    const i = s.i[0];
+    let dx = q.x1 - q.x, dz = q.z1 - q.z, l = hyp(dx, dz);
     if (!i || i + 2 >= s.n || l < 0.15 || Math.abs(q.y1 - q.y) > 0.08 * l || s.H[i] < 0.38 || s.wait[i] || s.hold?.[i] || s.W.length < g.who.length) return;
     if (s.column || g.sheet.name === 'E2' && q.y > 61 && g.who.some(a => a.trail?.length || a !== p && a.slot >= 0)) return;
     const near = this.around(q.x, q.z, q.x, q.z, t, t + 0.02, g, p);
+    // A file may arrive between two steps. Use its prediction only
+    // at the first step, while the group is still invisible.
+    const passing = g.passAt !== undefined && g.passAt === this.priorTick && t >= g.passAt && t - g.passAt <= .25
+      && g.sheet.name === 'E2' && Gate.keepRight(s, t, near);
+    if (passing) {
+      g.passAt = undefined;
+      q = this.mine(g, p, t);
+      dx = q.x1 - q.x; dz = q.z1 - q.z; l = hyp(dx, dz);
+    }
     if (g.sheet.name === 'E2' && near.length && Gate.inFile(s, q, t, near,
       (x, z, a, b, start, end) => this.around(x, z, a, b, start, end, g, p))) return this.mine(g, p, t);
     const point = (o, j) => o[j] + (o[j + 3] - o[j]) * ((t - o[2]) / (o[5] - o[2] || 1));
@@ -188,7 +217,7 @@ export class Stream {
       // On the narrow bridge walk a much faster party catches up again
       // within a couple of strides. Let the passing rules handle it.
       && (g.sheet.name !== 'E2' || q.y < 61 || l / (q.until - t) <= hyp(o[3] - o[0], o[4] - o[1]) / (o[5] - o[2]) + .25)
-      && dx * (o[3] - o[0]) + dz * (o[4] - o[1]) > 0.8 * l * hyp(o[3] - o[0], o[4] - o[1]))) return;
+      && dx * (o[3] - o[0]) + dz * (o[4] - o[1]) > 0.8 * l * hyp(o[3] - o[0], o[4] - o[1]))) return passing ? q : undefined;
     const earlier = (k, late) => {
       const u = t - late, W = s.W[k];
       if (!W) return false;
@@ -213,6 +242,7 @@ export class Stream {
       this.later(g, s, late, 0);
       return this.mine(g, p, t);
     }
+    if (passing) return q;
   }
   // Around others: a step aside from those who come or stand in the way, and back again. p.d: metres to the right of the lane of their own.
   dodge(g, p, q, s) {
