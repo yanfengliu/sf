@@ -108,12 +108,14 @@ export async function nets(W, J, dir = OUT) {
     // Keep the ordinary flights for both directions. A second route, on
     // the moving stair next to it, runs up from the lower landing.
     {
-      const fd = [], fxz = [], fy = [], approach = [], md = [], steps = [];
+      const fd = [], fxz = [], fy = [], approach = [], rejoin = [], md = [], steps = [];
       L.forEach(([q, k], i) => {
         const j = q.fd?.indexOf(k) ?? -1;
         if (j >= 0) {
           fd.push(i);
-          approach.push(0);
+          const entry = q.approach?.[j] ?? 0;
+          approach.push(entry);
+          if (entry) rejoin.push(i);
           fxz.push(...q.fxz.subarray(j * 8, j * 8 + 8));
           fy.push(...q.fy.subarray(j * 4, j * 4 + 4));
           return;
@@ -123,7 +125,7 @@ export async function nets(W, J, dir = OUT) {
         for (const [x, z, y] of F.line) { fxz.push(x, z); fy.push(y === y ? Math.round(y * 50) : NONE); }
         if (F.moving) { md.push(i); for (const [x, z, y] of F.moving) steps.push(x - cx, z - cz, y === y ? y : NONE); }
       });
-      if (fd.length) items.push({ name: 'flights', data: {
+      if (fd.length) items.push({ name: 'flights', ...(rejoin.length && { rejoin }), data: {
         fd: Uint16Array.from(fd), fxz: { array: rel(fxz), size: 2, step: 0.02 }, fy: Int16Array.from(fy),
         ...(approach.some(Boolean) && { approach: Uint8Array.from(approach) }),
         ...(md.length && { md: Uint16Array.from(md), steps: Float32Array.from(steps) })

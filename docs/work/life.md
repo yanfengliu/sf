@@ -225,7 +225,7 @@ A **sheet run** (`--sheet J3`) takes everybody with a reason to be there: reside
 | `card.js`, `short.js`, `reason.js`, `pace.js` | who somebody is, the short day of the panel, why, how fast somebody walks: shared by the simulation and the page |
 | `src/world/life/` | the page's side, see above; `cabs.js` puts people into cars and trucks, `floors.js` knows the boards of Pier 39, `trips.js` packs the trips by car, `clothes.js` gives everybody their own colours for a day and a shade of hair for life (measured from the bodies' pictures by `tools/bake/life/clothes.mjs`, hair with `--hair`); what people hold in their hands (phone, cup) is drawn by `distant.js` |
 | `tools/bake/life/` | facts from raw data, in the order extract, osm, walk (with `sides`), drive, homes, people, places, transit, jobs, weld |
-| there: `tracks` (with `turnback`), `lanes` (with `spans`), `lines`, `stage` (with `footways`, `doors`, `stairs`, `spots`, `seats`, `decks`, `gate`, `pier`, `platforms`, `water`, `rocks`, `crowds`, `looks`, `offtrack`), `porches`, `public-stairs`, `curbs` | the ground the page needs: lanes, bus ways, tracks, footways, places to stand and sit |
+| there: `tracks` (with `turnback`), `lanes` (with `spans`), `lines`, `stage` (with `footways`, `doors`, `stairs`, `spots`, `seats`, `decks`, `gate`, `pier`, `platforms`, `water`, `rocks`, `crowds`, `looks`, `offtrack`), `porches`, `public-stairs`, `hill-doors`, `lombard`, `southard`, `curbs` | the ground the page needs: lanes, bus ways, tracks, footways, places to stand and sit |
 | there: `terraces`, `cafes` | tables, menu boards and planters before cafés that have seats outside, and the parklets: `data/work/life/tables.json`, in the form of `src/world/things/cafe.js`; which chair belongs to whom, and the way there from the door |
 | there: `page`, `drives`, `outside`, `spread` (both on `ways`), `runs`, `cards`, `days`, `parked`, `about`, `squeeze`, `lean` | the files of a day |
 | `tools/life/run.mjs` | one day of a sheet: diaries and the ledger; `--ask <port>` keeps it open for questions |
@@ -312,11 +312,21 @@ node tools/bake/life/spread.mjs --day 190 --jobs 2 --likes 179 --dir <new folder
 node tools/bake/life/lean.mjs --day 190 --dir <new folder>
 node tools/bake/life/public-stairs.mjs --dir <new folder> --out <refit>
 node tools/life/public-stairs.mjs --dir <new folder> --after <refit> --days 179,190
+node tools/bake/life/hill-doors.mjs --stage <refit>/stage --dir <refit> --out <hill>
+node tools/life/hill-doors.mjs --dir <hill> --days-dir <new folder>
+node tools/life/lombard.mjs --dir <hill> --days-dir <new folder> --crowd
+node tools/life/check-southard.mjs --dir <hill> --days-dir <new folder> --surface
 ```
 
 Tuesday establishes the street preferences used by Saturday. Both page jobs rewrite the nets, so porches follows the second one. Run both days sequentially and check them again with `tools/life/present.mjs` before publication.
 
-Use a separate refit folder so the check can compare the originals. After it passes, copy `J3/net.bin`, `K4/net.bin` and `J5/net.bin` from the refit into the new folder and `stage/J3.bin`, `stage/K4.bin` and `stage/J5.bin` into the matching life facts folder. Preserve each stage and its net together. The public files use the same edge, area and door numbers as the two days. The check reads the J3 and K4 turn tables, plays the walks using the flights and nearby parks and samples up to four standing formations per affected visit on J3 and J5. For an individual comparison, use the same `--sheets` list in both commands.
+Use a separate refit folder so the check can compare the originals. Run the two public stair commands before fitting either home on J3. Fit the two homes, stair lanes and service lane together. The last three commands replay the affected journeys on both days. Once the checks pass, use `<hill>` for J3 and `<refit>` for K4 and J5. Copy each `<sheet>/net.bin` into the new folder and the matching `stage/<sheet>.bin` into the life facts folder. Keep each pair together. The public files use the same edge, area and door numbers as the two days. The check reads the J3 and K4 turn tables, plays the walks using the flights and nearby parks and samples up to four standing formations per affected visit on J3 and J5. For an individual comparison, use the same `--sheets` list in both public stair commands. The home fit only applies to J3.
+
+The two home guides lead to the west gate of the upper court and the six steps under the arch. Their approach distances use centimetres. On the net, `flights.rejoin` identifies only the doors whose visible paths start at the foot of their guide. The original sidewalk link and share still set the trip time. To verify the installed sheets and schedules, omit `--dir` and `--days-dir` on the final three checks.
+
+Both ways along Lombard follow the drawn stairs. Each side has its own line around a bend or a landing. Where there is no room to pass someone going the same way, let them go ahead. The optional crowd replay measures the closest approach along each pair of simultaneous moves, including the intervals between ticks. The rail check covers the centres of the paths and counts 5 cm for the tube, rounding and seams. Arms and parcels need a separate check.
+
+The Southard Place comparison checks the end of the public service lane and the journeys of a household using a virtual stop. It gives that stop a place on the paving without assigning the household to the house beside it. `--surface` checks the last metres against the triangles from `streets.bin`.
 
 Before choosing replacement spaces, run `node tools/heavy.mjs bake --as life --gb 1 -- node tools/bake/life/parking-stays.mjs --dir <new folder> --sheets N2,O2,N3,O3 --out <fresh.json>` on the original paired days. Change the sheet list to cover the whole move. This local file groups scheduled stays by original x and z in metres. Each stay gives the day, purpose, hours from 04 to 28 and the destination `to` in the same metre grid. The diary rounds positions to half a metre and times to as much as five minutes. A null destination means the diary gave no clear match. Compare how far each stay is from its destination at both the original and the proposed space. Keep the working file private.
 

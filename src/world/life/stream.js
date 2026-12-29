@@ -251,7 +251,12 @@ export class Stream {
       if (s.stand) { const A = s.bus ? s.at[k] ??= { x: p.x, z: p.z, dir: p.dir ?? 0, move: moveOf(ROLE.wait, p.id, k) } : s.at[k] ?? s.at[0]; if (t >= s.t1 - 0.01) { p.q++; continue; } if (s.inside) { o.hid = true; o.x = o.x1 = A.x; o.z = o.z1 = A.z; o.y = o.y1 = NaN; o.until = s.t1; o.move = M.idle; o.dir = A.dir; return o; } const F = s.from?.[k]; if (F?.P && t < F.t) return this.round(F, t, o, p.dir ?? A.dir); if (F && t < F.t) { const u = clamp((t - F.t0) / (F.t - F.t0), 0, 1); o.x = F.x + (A.x - F.x) * u; o.z = F.z + (A.z - F.z) * u; o.x1 = A.x; o.z1 = A.z; o.y = o.y1 = NaN; o.until = F.t; o.move = M.walk; o.dir = Math.atan2(A.x - F.x, A.z - F.z); return o; } if (A.play) { const q = A.play.at(t, o); if (q.until > s.t1 && q.x === q.x1 && q.z === q.z1) q.until = s.t1; return q; } if (A.seat) { const q = this.sits(s, A, F, t, o); if (q) return q; } o.x = o.x1 = A.x; o.z = o.z1 = A.z; o.y = o.y1 = A.y ?? NaN; o.until = Math.min(s.t1, t + LONG); o.move = A.move; o.dir = A.dir; return o; }
       const n = s.n; if (!g.it.walk && s.i[k] === undefined && p.slot >= 0) { /* held up by the crowd on the way before: they walk this one all the same, only later */ const late = t - this.when(s, k, 0); if (late > 0.3) { const w = s.W[k] ??= Float64Array.from(s.T); for (let j = 0; j < n; j++) w[j] += late; } }
       let i = s.i[k] ?? 0; while (i < n - 1 && this.when(s, k, i + 1) <= t + 0.005) i++; s.i[k] = i; if (i >= n - 1) { p.q++; continue; } if (!i && t < this.when(s, k, 0) - 0.03) { const A = this.place(s, k, 0, OA); o.x = o.x1 = A[0]; o.z = o.z1 = A[1]; o.y = o.y1 = NaN; o.until = this.when(s, k, 0); o.move = M.idle; o.dir = p.dir ?? this.ahead(s, 0); o.soon = true; return o; }
-      const a = this.when(s, k, i), b = this.when(s, k, i + 1), A = this.place(s, k, i, OA), B = this.place(s, k, i + 1, OB), u = clamp((t - a) / (b - a || 1), 0, 1), len = hyp(B[0] - A[0], B[1] - A[1]), still = len < 0.12 && b - a > 0.4 || s.wait[i + 1] && len < 0.4; let v = 1; if (!still && len * (1 - u) > REACH) v = u + (1 - u) / Math.ceil(len * (1 - u) / REACH); if (still && (b - t) > LONG) v = u + LONG / (b - a);
+      const a = this.when(s, k, i), b = this.when(s, k, i + 1), A = this.place(s, k, i, OA), B = this.place(s, k, i + 1, OB), u = clamp((t - a) / (b - a || 1), 0, 1), len = hyp(B[0] - A[0], B[1] - A[1]), still = len < 0.12 && b - a > 0.4 || s.wait[i + 1] && len < 0.4;
+      // Keep a long flight in short pieces so a faster party can follow
+      // a slower one without committing to several seconds of overlap.
+      const reach = s.rail?.[i] ? 1.05 : REACH;
+      let v = 1;
+      if (!still && len * (1 - u) > reach) v = u + (1 - u) / Math.ceil(len * (1 - u) / reach); if (still && (b - t) > LONG) v = u + LONG / (b - a);
       o.x = A[0] + (B[0] - A[0]) * u; o.z = A[1] + (B[1] - A[1]) * u; o.x1 = A[0] + (B[0] - A[0]) * v; o.z1 = A[1] + (B[1] - A[1]) * v; const ya = s.Y[i], yb = s.Y[i + 1]; o.y = ya === ya || yb === yb ? this.rise(ya, yb, u) : NaN; o.y1 = ya === ya || yb === yb ? this.rise(ya, yb, v) : NaN; o.until = v < 1 ? a + (b - a) * v : b; o.belt = s.belt && i < 6; if (o.belt) o.on = TREAD; o.move = o.belt && i > 0 && i < 4 ? M.idle : still ? M.look : M.walk; const D = this.ahead(s, i); o.dir = still ? D : Math.atan2(B[0] - A[0], B[1] - A[1]); return o;
     }
   }
@@ -348,6 +353,20 @@ export class Stream {
       this.calm(g, p, q, s);
       return;
     }
+    // Do not carry a step aside onto a stair or go around the rail.
+    // Follow the walker in front and give the returning line its space.
+    const fixed = s.rail && (s.rail[i + 1] || s.rail[i]);
+    if (fixed) p.d = p.ox = p.oz = 0;
+    if (fixed && s.rank[p.k]) {
+      // A wait at a crossing can absorb all the time between people.
+      // Leave a walking interval behind the person ahead on the stairs.
+      const ahead = s.rank.indexOf(s.rank[p.k] - 1);
+      const delay = this.when(s, ahead, i + 1) + .88 - this.when(s, p.k, i + 1);
+      if (delay > .005) {
+        this.later(g, s, delay, s.rank[p.k], p);
+        q.until += delay;
+      }
+    }
     if (l < 0.3) { if (end) p.d = p.ox = p.oz = 0; q.x1 += p.ox ?? 0; q.z1 += p.oz ?? 0; this.calm(g, p, q, s); return; } const nx = -dz / l, nz = dx / l, t0 = p.sent; let t1 = q.until, best = 0, low = Infinity, slow = 0; let calm = !s.wait[i + 1] && !s.wait[i + 2] && !end, X1 = q.x1, Z1 = q.z1, far = l; const near = this.around(sx, sz, q.x1, q.z1, t0, t1 + 1.5, g, p);
     // What it costs to end c metres to the right and `late` seconds later: metres of overlap with everybody else on the way.
     const cost = (c, late) => {
@@ -363,7 +382,7 @@ export class Stream {
       for (const o of near) {
         const a = Math.max(t0, o[2]), b = Math.min(te, o[5]); if (b <= a) continue; const u = (a - t0) / (te - t0), ue = (b - t0) / (te - t0), all = o[5] - o[2] || 1, f = (a - o[2]) / all, fe = (b - o[2]) / all, ax = sx + (ex - sx) * u - o[0] - (o[3] - o[0]) * f, az = sz + (ez - sz) * u - o[1] - (o[4] - o[1]) * f, bx = sx + (ex - sx) * ue - o[0] - (o[3] - o[0]) * fe - ax, bz = sz + (ez - sz) * ue - o[1] - (o[4] - o[1]) * fe - az;
         const m = bx * bx + bz * bz, k = m > 1e-6 ? clamp(-(ax * bx + az * bz) / m, 0, 1) : 0;
-        const x = ax + bx * k, z = az + bz * k, lim = o[6] === g ? 0.46 : 0.62;
+        const x = ax + bx * k, z = az + bz * k, lim = fixed ? .42 : o[6] === g ? 0.46 : 0.62;
         if (Math.abs(x) >= lim || Math.abs(z) >= lim) continue;
         const d = hyp(x, z);
         if (d < lim) {
@@ -373,6 +392,43 @@ export class Stream {
       }
       return v;
     };
+    if (fixed) {
+      // A follower should reach each step after the heels in front
+      // leave it. A pass in the opposite direction has its own lane.
+      let late = 0;
+      const fx = dx / l, fz = dz / l;
+      for (const o of near) {
+        const x = o[3] - o[0], z = o[4] - o[1], d = x * fx + z * fz;
+        if (d < .02 || d * d < .56 * (x * x + z * z) || o[5] <= o[2]) continue;
+        const speed = d / (o[5] - o[2]), when = Math.max(t0, o[2]);
+        if (speed < .28) continue;
+        const behind = (q.x1 - o[0]) * fx + (q.z1 - o[1]) * fz;
+        if (behind < -.6 || behind > d + .2) continue;
+        const u = clamp(behind / d, 0, 1);
+        if (Math.abs((q.x1 - o[0] - x * u) * nx + (q.z1 - o[1] - z * u) * nz) > .34) continue;
+        if (l - behind + speed * (when - o[2]) <= .015 + l * (when - t0) / (t1 - t0)) continue;
+        late = Math.max(late, o[2] + (behind + .56) / speed - t1);
+      }
+      // At a crossing, yield if another path cuts across this one.
+      if (near.length) {
+        const score = cost(0, late);
+        if (score > .24) {
+          let least = score;
+          for (const wait of [.32, .6, .9]) {
+            if (wait <= late) continue;
+            const v = cost(0, wait);
+            if (v < least - .1) { least = v; late = wait; }
+          }
+        }
+      }
+      if (late > .005) {
+        late = Math.min(1.8, late);
+        this.later(g, s, late, s.rank[p.k], p); q.until += late;
+      }
+      q.dir = Math.atan2(q.x1 - sx, q.z1 - sz);
+      this.calm(g, p, q, s);
+      return;
+    }
     const half = m => { X1 = sx + dx * m; Z1 = sz + dz * m; far = l * m; t1 = t0 + (q.until - t0) * m; calm = true; }, sides = () => { low = Infinity; best = 0; const w = (Math.min(s.C[i] || 1, g.who.length) - 1) * 0.33, h = s.H[i + 1] < 0.06 ? 0.8 : s.H[i + 1], L = s.L[i + 1] ?? 0, right = Math.max(0.3 - L, h - L - w + 0.1), left = Math.max(0.3 + L, h + L - w + 0.1), most = 0.22 + 0.22 * far; for (const c of [0, had, had * 0.5, had + 0.3, had - 0.3, had + 0.6, had - 0.6, 0.5, -0.5, 0.9, -0.9]) { if (Math.abs(c - had) > most || c > right || c < -left) continue; const v = cost(c, 0); if (v < low) { low = v; best = c; } if (v === 0) break; } if (low === Infinity) { best = clamp(had, -left, right) * 0.5; low = cost(best, 0); } };
     if (near.length) {
       if (calm) sides(); else low = cost(0, 0); if (low > 0.9 && l > 1.5) { const was = [low, best, calm]; half(0.5); sides(); if (low > was[0] - 0.3) { [low, best, calm] = was; X1 = q.x1; Z1 = q.z1; t1 = q.until; far = l; } else { q.x1 = X1; q.z1 = Z1; q.until = t1; if (q.y1 === q.y1 || q.y === q.y) q.y1 = this.rise(s.Y[i], s.Y[i + 1], clamp((t1 - this.when(s, p.k, i)) / (this.when(s, p.k, i + 1) - this.when(s, p.k, i) || 1), 0, 1)); } }
@@ -390,8 +446,8 @@ export class Stream {
       if (!mx && !mz) break; a = clamp(a + (mx * fx + mz * fz) * 0.7, -0.4 * far, 0.15 * far); c = clamp(c + (mx * nx + mz * nz) * 0.7, -left, right); } return [c, 0, a];
   }
   // This member of the party and those behind get everywhere some tenths of a second later. A wait at the curb swallows it; when the light has changed by then they wait for the next one.
-  later(g, s, late, rank) {
-    let most = 0; for (const p of g.who) { if (p.party !== g || g.segs[p.q] !== s || s.rank[p.k] < rank) continue; const w = s.W[p.k], i = s.i[p.k] ?? 0; let d = late; for (let j = Math.max(1, i); j < s.n && d > 0; j++) { if (s.wait[j] && j > i) { const come = w[j - 1], old = w[j], sig = s.sig?.[j]; let go = Math.max(old, come + 0.1); if (sig && go > old + 0.05) { go += this.red(sig[0], go, sig[1]); if (go - come > 0.8 && j - 1 > i && !(Math.abs((s.again?.[j] ?? -99) - go) < 4)) { (s.again ??= {})[j] = go; this.g = g; this.curb(s, j, g.who.length, come, go, g.who[0].id, s.land?.[j] ?? 0); } } d = go - old; } w[j] += d; } most = Math.max(most, d); } if (g.it.walk) g.until += most;
+  later(g, s, late, rank, only) {
+    let most = 0; for (const p of g.who) { if (only && p !== only || p.party !== g || g.segs[p.q] !== s || s.rank[p.k] < rank) continue; const w = s.W[p.k], i = s.i[p.k] ?? 0; let d = late; for (let j = Math.max(1, i); j < s.n && d > 0; j++) { if (s.wait[j] && j > i) { const come = w[j - 1], old = w[j], sig = s.sig?.[j]; let go = Math.max(old, come + 0.1); if (sig && go > old + 0.05) { go += this.red(sig[0], go, sig[1]); if (go - come > 0.8 && j - 1 > i && !(Math.abs((s.again?.[j] ?? -99) - go) < 4)) { (s.again ??= {})[j] = go; this.g = g; this.curb(s, j, g.who.length, come, go, g.who[0].id, s.land?.[j] ?? 0); } } d = go - old; } w[j] += d; } most = Math.max(most, d); } if (g.it.walk) g.until += most;
   }
   // Everybody else's motion near a line, as [x0, z0, t0, x1, z1, t1].
   around(x0, z0, x1, z1, t0, t1, g, p) {
@@ -493,6 +549,9 @@ export class Stream {
     way = way.filter(([e, a, b], j, l) => l.length === 1 || Math.abs(a - b) * n.len[e] > 0.05);
     if (!way.length) way = base.slice(0, 1);
     way = way.map(q => [...q]);
+    // Only move the end of the drawn path. Keep the cached route and cost.
+    if (rose?.street !== undefined && way[0][0] === n.de[W.wa[i]]) way[0][1] = rose.street;
+    if (falls?.street !== undefined && way.at(-1)[0] === n.de[W.wb[i]]) way.at(-1)[2] = falls.street;
     const trim = (q, first) => {
       const [e, u0, u1] = q, L = n.len[e] || 1;
       const d = Math.min(1.3, L * Math.abs(u1 - u0) / 3) / L * Math.sign(u1 - u0);
@@ -554,7 +613,10 @@ export class Stream {
     if (s.inB) { const off = this.into(sheet.name + W.wb[i], hours) * 0.62, m = s.X.length - 1, l = hyp(s.X[m] - s.X[m - 1], s.Z[m] - s.Z[m - 1]) || 1; if (off) { const ox = -(s.Z[m] - s.Z[m - 1]) / l * off, oz = (s.X[m] - s.X[m - 1]) / l * off; s.X[m] += ox; s.Z[m] += oz; } }
     if (s.inA && !belt) { let far = 0, room = 9; for (let j = 1; j < s.X.length && far < 9; j++) { far += hyp(s.X[j] - s.X[j - 1], s.Z[j] - s.Z[j - 1]); if (s.H[j] >= 0.06) room = Math.min(room, s.H[j]); } const [a, side, many] = this.outOf(sheet.name + W.wa[i], t, who.length, room), off = side * 0.62, l = hyp(s.X[1] - s.X[0], s.Z[1] - s.Z[0]) || 1; t = a; if (many) s.side = side; if (off) { const ox = -(s.Z[1] - s.Z[0]) / l * off, oz = (s.X[1] - s.X[0]) / l * off; s.X[0] += ox; s.Z[0] += oz; } }
     if (assigned) insertApproach(s, legs, visit);
-    this.lanes(s, who, id); if (sheet.name === 'E2') Gate.passing(s); if (s.last) this.arrange(s, s.last);
+    this.lanes(s, who, id);
+    if (n.stairLanes) this.stairLanes(s, n, legs);
+    if (sheet.name === 'E2') Gate.passing(s);
+    if (s.last) this.arrange(s, s.last);
     // Time: the pace of this walk, a little faster or slower to be there when they should, and the wait for the light that is really shown.
     // While finding the total length, use the still-empty arrival
     // slots for exact segment lengths. Each arrival replaces its length.
@@ -635,6 +697,29 @@ export class Stream {
   into(key, t) { let q = this.doors.get(key + '<'); if (!q) this.doors.set(key + '<', q = []); let m = 0; for (const o of q) if (o[0] > this.T - 2) q[m++] = o; q.length = m; let best = 0, low = Infinity; for (const l of [0, 1, -1, 2, -2]) { let n = 0; for (const o of q) if (o[1] === l && Math.abs(o[0] - t) < 0.8) n++; if (n < low) { low = n; best = l; } if (!n) break; } q.push([t, best]); return best; }
   sill(n, d) { return n.dy[d] === NONE ? NaN : n.dy[d] / 50; }
   // Side offsets: to the right of the middle, two abreast where there is room for it.
+  // Each direction keeps its own lane. Apply the small offset of
+  // the measured centre from its path in both directions. Keep the
+  // surveyed spots at crossings, landings and door thresholds.
+  stairLanes(s, n, legs) {
+    for (const [a, b, , , , e] of legs) {
+      const shift = n.stairLanes.get(e);
+      if (shift === undefined) continue;
+      const fixed = s.rail ??= new Uint8Array(s.n);
+      for (let j = Math.max(0, a); j <= b; j++) {
+        fixed[j] = 1;
+        if (s.wait[j] || s.wait[j + 1]) continue;
+        const side = s.NZ[j];
+        let offset = .228 + shift * side;
+        for (const [x, z, radius, right, left] of n.stairLimits) {
+          if ((s.X[j] - x) ** 2 + (s.Z[j] - z) ** 2 < radius ** 2) {
+            offset = side > 0 ? right : left;
+            break;
+          }
+        }
+        s.L[j] = offset;
+      }
+    }
+  }
   lanes(s, who, id) {
     const n = s.n = s.X.length, count = s.who = who.length, u = R('lane', id), NX = s.NX = new Float32Array(n), NZ = s.NZ = new Float32Array(n), L = s.L = new Float32Array(n), C = s.C = new Uint8Array(n), D = s.D = new Float32Array(n); s.B = new Float32Array(n); s.i = []; for (let i = 1; i < n; i++) D[i] = D[i - 1] + hyp(s.X[i] - s.X[i - 1], s.Z[i] - s.Z[i - 1]);
     let px = 0, pz = 0; for (let i = 0; i < n; i++) { let ax = 0, az = 0, bx = 0, bz = 0; for (let j = i; j > 0; j--) { ax = s.X[i] - s.X[j - 1]; az = s.Z[i] - s.Z[j - 1]; if (ax * ax + az * az > 0.01) break; } for (let j = i; j < n - 1; j++) { bx = s.X[j + 1] - s.X[i]; bz = s.Z[j + 1] - s.Z[i]; if (bx * bx + bz * bz > 0.01) break; } const la = hyp(ax, az), lb = hyp(bx, bz); let dx = (la ? ax / la : 0) + (lb ? bx / lb : 0), dz = (la ? az / la : 0) + (lb ? bz / lb : 0), l = hyp(dx, dz); if (l < 0.2) { dx = lb ? bx / lb : la ? ax / la : px; dz = lb ? bz / lb : la ? az / la : pz; l = 1; } NX[i] = -dz / l; NZ[i] = dx / l; px = dx / l; pz = dz / l; if (i && D[i] === D[i - 1]) { NX[i] = NX[i - 1]; NZ[i] = NZ[i - 1]; } }
@@ -771,7 +856,7 @@ export class Stream {
   remain(g, prev, t1) { if (prev.inside) { g.segs.push({ stand: true, inside: true, t0: prev.t1, t1, at: prev.at, from: [] }); return true; } for (const [k] of g.who.entries()) { const A = prev.at[k] ?? prev.at[0]; this.take(A.seat?.x ?? A.x, A.seat?.z ?? A.z, prev.t1, t1, g); } this.keep({ at: prev.at }, g.who[0].id, prev.t0, t1); g.segs.push({ stand: true, t0: prev.t1, t1, at: prev.at, from: [] }); return true; }
   // On to the next spot: a stroll straight across, or along the footways, then a while there.
   hopOn(g, t, tries = 0) {
-    const prev = g.segs[g.segs.length - 1]; if (!prev || prev.t1 >= g.end - 1 || t < prev.t1 - 0.02 || g.segs.length > 600) return false; const h = ++g.hop, { it, sheet, style } = g, n = sheet.net, count = this.ids(it).length, home = this.home(g, count), s = this.shop(g, h, prev.t1) ?? this.spot(sheet, it, h, home, prev.t1, prev.t1 + 60, count, Math.min(g.end, prev.t1 + 20 + this.span(g, h))), old = g.at; if (!s) return false; const area = it.f.S.sp[it.i], high = !!n.raised?.has(area), off = prev.inside ? this.outOf(sheet.name + old.door, prev.t1, count, 9)[0] : prev.t1; const pace = style[4] ?? 0.9, d = hyp(s.x - old.x, s.z - old.z); let X, Z, Hh, Y = null;
+    const prev = g.segs[g.segs.length - 1]; if (!prev || prev.t1 >= g.end - 1 || t < prev.t1 - 0.02 || g.segs.length > 600) return false; const h = ++g.hop, { it, sheet, style } = g, n = sheet.net, count = this.ids(it).length, home = this.home(g, count), s = this.shop(g, h, prev.t1) ?? this.spot(sheet, it, h, home, prev.t1, prev.t1 + 60, count, Math.min(g.end, prev.t1 + 20 + this.span(g, h))), old = g.at; if (!s) return false; const area = it.f.S.sp[it.i], high = !!n.raised?.has(area), off = prev.inside ? this.outOf(sheet.name + old.door, prev.t1, count, 9)[0] : prev.t1; const pace = style[4] ?? 0.9, d = hyp(s.x - old.x, s.z - old.z); let X, Z, Hh, Y = null, stairs;
     // Each lookout edge is straight and continuous. A nearer path in
     // plan can be at the water below, more than fifty metres down.
     const deck = high && sheet.name === 'E2' && it.f.S.sk[it.i] === END.area && !prev.inside && !s.inside && Gate.lookout(sheet, area);
@@ -779,8 +864,15 @@ export class Stream {
       && !(n.barriers && n.blocked(old.x, old.z, s.x, s.z))) {
       const by = [old.bench, s.bench].flatMap(b => this.skirt(b, old.x + sheet.x, old.z + sheet.z, s.x + sheet.x, s.z + sheet.z)); X = [old.x, ...by.map(q => q[0] - sheet.x), s.x]; Z = [old.z, ...by.map(q => q[1] - sheet.z), s.z]; Hh = X.map(() => 0.05);
     } else {
-      const dry = e => !CROSS(n.kind[e]) && n.kind[e] !== WAY.ROAD, p = n.near(old.x, old.z, 60, dry), q = p && n.near(s.x, s.z, 60, e => dry(e) && n.part[e] === n.part[p[0]]), over = (v, o) => { const a = n.at(v[0], v[1]); return n.wet(a[0], a[1], o.x, o.z); }, way = p && q && !(n.lakes && (over(p, old) || over(q, s))) ? n.path(p[0], p[1], q[0], q[1], 400, dry) : null; /* nobody strolls across a street */ if (!way) { const b = Math.min(g.end, prev.t1 + this.span(g, h)); if (tries < 6 && this.given(g, prev.at, prev.t1, b)) return this.hopOn(g, t, tries + 1); return this.remain(g, prev, g.end - b < 40 ? g.end : b); } X = [old.x]; Z = [old.z]; Hh = [0.05]; Y = [high ? n.stands(area, old.x, old.z) : NaN]; for (const [e, a, b] of way) n.each(e, a, b, (x, z, r, l, y) => { if (hyp(x - X[X.length - 1], z - Z[Z.length - 1]) > 0.1) { X.push(x); Z.push(z); Hh.push(r); Y.push(y); } }); X.push(s.x); Z.push(s.z); Hh.push(0.05); Y.push(high ? n.stands(area, s.x, s.z) : NaN); }
-    const w = this.lanes({ X: X.map(v => v + sheet.x), Z: Z.map(v => v + sheet.z), Y: Y ?? X.map(() => NaN), H: Hh, T: [off], wait: X.map(() => 0), first: prev.at, last: s.at }, g.who, g.who[0].id); if (X.length > 2) this.arrange(w, s.at); else this.uncross(prev.at, s.at); for (let i = 1; i < X.length; i++) { this.place(w, w.front, i - 1, OA); this.place(w, w.front, i, OB); w.T.push(w.T[i - 1] + hyp(OB[0] - OA[0], OB[1] - OA[1]) / pace); } this.pace(w, g.who.length); const arrive = Math.max(...w.W.map(q => q[w.n - 1])); if (arrive > g.end - 5) return this.remain(g, prev, g.end); if (off > prev.t1 + 0.05) prev.t1 = off; g.segs.push(w); const b = Math.min(g.end, arrive + this.span(g, h)), z = { stand: true, t0: arrive, t1: g.end - b < 40 ? g.end : b, at: s.at, from: [] }; if (s.inside) z.inside = true; else for (const [k] of g.who.entries()) { const A = s.at[k] ??= s.at[0]; this.take(A.seat?.x ?? A.x, A.seat?.z ?? A.z, z.t0, z.t1, g); } this.keep(s, g.who[0].id, z.t0, z.t1); g.at = s; g.segs.push(z); return true;
+      const dry = e => !CROSS(n.kind[e]) && n.kind[e] !== WAY.ROAD, p = n.near(old.x, old.z, 60, dry), q = p && n.near(s.x, s.z, 60, e => dry(e) && n.part[e] === n.part[p[0]]), over = (v, o) => { const a = n.at(v[0], v[1]); return n.wet(a[0], a[1], o.x, o.z); }, way = p && q && !(n.lakes && (over(p, old) || over(q, s))) ? n.path(p[0], p[1], q[0], q[1], 400, dry) : null; /* nobody strolls across a street */ if (!way) { const b = Math.min(g.end, prev.t1 + this.span(g, h)); if (tries < 6 && this.given(g, prev.at, prev.t1, b)) return this.hopOn(g, t, tries + 1); return this.remain(g, prev, g.end - b < 40 ? g.end : b); } X = [old.x]; Z = [old.z]; Hh = [0.05]; Y = [high ? n.stands(area, old.x, old.z) : NaN]; for (const [e, a, b] of way) {
+        const from = X.length;
+        n.each(e, a, b, (x, z, r, l, y) => { if (hyp(x - X[X.length - 1], z - Z[Z.length - 1]) > 0.1) { X.push(x); Z.push(z); Hh.push(r); Y.push(y); } });
+        if (n.stairLanes?.has(e)) (stairs ??= []).push([Math.max(1, from - 1), X.length - 1, 0, 0, 0, e]);
+      }
+      X.push(s.x); Z.push(s.z); Hh.push(0.05); Y.push(high ? n.stands(area, s.x, s.z) : NaN); }
+    const w = this.lanes({ X: X.map(v => v + sheet.x), Z: Z.map(v => v + sheet.z), Y: Y ?? X.map(() => NaN), H: Hh, T: [off], wait: X.map(() => 0), first: prev.at, last: s.at }, g.who, g.who[0].id);
+    if (stairs) this.stairLanes(w, n, stairs);
+    if (X.length > 2) this.arrange(w, s.at); else this.uncross(prev.at, s.at); for (let i = 1; i < X.length; i++) { this.place(w, w.front, i - 1, OA); this.place(w, w.front, i, OB); w.T.push(w.T[i - 1] + hyp(OB[0] - OA[0], OB[1] - OA[1]) / pace); } this.pace(w, g.who.length); const arrive = Math.max(...w.W.map(q => q[w.n - 1])); if (arrive > g.end - 5) return this.remain(g, prev, g.end); if (off > prev.t1 + 0.05) prev.t1 = off; g.segs.push(w); const b = Math.min(g.end, arrive + this.span(g, h)), z = { stand: true, t0: arrive, t1: g.end - b < 40 ? g.end : b, at: s.at, from: [] }; if (s.inside) z.inside = true; else for (const [k] of g.who.entries()) { const A = s.at[k] ??= s.at[0]; this.take(A.seat?.x ?? A.x, A.seat?.z ?? A.z, z.t0, z.t1, g); } this.keep(s, g.who[0].id, z.t0, z.t1); g.at = s; g.segs.push(z); return true;
   }
 
   // Who takes which of the new places, so that nobody walks through a friend.

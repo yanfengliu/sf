@@ -170,7 +170,7 @@ function barriers([mx, mz], bands = stairBands(), pad = .65) {
   return Float32Array.from(rows);
 }
 
-async function realign(n, stage, parts, raw, routes) {
+export async function realign(n, stage, parts, raw, routes) {
   insert(stage, [0, 0], raw);
   const deck = insert(item(parts, 'net').data, n.mid, routes, n.tall);
   if (n.name === 'J3') deck.barriers = barriers(n.mid);

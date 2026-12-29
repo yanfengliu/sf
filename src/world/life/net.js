@@ -17,6 +17,10 @@ export class Net {
     const { m, first, xz } = this, len = this.len = new Float32Array(m); for (let e = 0; e < m; e++) { let l = 0; for (let i = first[e] + 1; i < first[e + 1]; i++) l += hyp(xz[i * 2] - xz[i * 2 - 2], xz[i * 2 + 1] - xz[i * 2 - 1]); len[e] = l; }
     this.lakes = null; if (L) { const { lfirst, lxz, llake } = A(L), l = this.lakes = []; for (let i = 0; i < llake.length; i++) { const r = lxz.subarray(lfirst[i] * 2, lfirst[i + 1] * 2), q = l[llake[i]] ??= { rings: [], b: [1e9, 1e9, -1e9, -1e9] }; q.rings.push(r); for (let k = 0; k < r.length; k += 2) { q.b[0] = Math.min(q.b[0], r[k]); q.b[1] = Math.min(q.b[1], r[k + 1]); q.b[2] = Math.max(q.b[2], r[k]); q.b[3] = Math.max(q.b[3], r[k + 1]); } } } // ponds and lakes
     this.tall = this.lift = null; if (K) { const { pi, py, ci, cy } = A(K); this.tall = new Map(Array.from(pi, (p, i) => [p, py[i] / 50])); if (ci?.length) { this.lift = new Map(Array.from(ci, (c, i) => [c, cy[i] / 50])); const f = this.afirst; this.raised = new Map(); for (const c of ci) { let a = 0, b = f.length - 1; while (b - a > 1) { const m = a + b >> 1; if (f[m] <= c) a = m; else b = m; } this.raised.set(a, (this.raised.get(a) ?? 0) + 1); } } } // points on the walk of a bridge or in a tunnel: their height; all others are on the ground
+    if (net.stairLanes) {
+      this.stairLanes = new Map(net.stairLanes);
+      this.stairLimits = net.stairLimits ?? [];
+    }
     const rails = K?.data.barriers;
     if (rails) this.barriers = rails.array ?? rails;
     if (K?.data.landings) {
@@ -57,6 +61,12 @@ export class Net {
         if (approach?.[i]) {
           const [a, b] = points, x = a[0] - b[0], z = a[1] - b[1], scale = approach[i] / (100 * Math.hypot(x, z));
           points.unshift([a[0] + x * scale, a[1] + z * scale, NaN]);
+        }
+        // A home flight can meet its sidewalk away from the old address.
+        // The original share still sets the duration of every recorded trip.
+        if (F.rejoin?.includes(d) && this.dclear?.[d] && approach?.[i] && this.de[d] < m) {
+          const [u, gap] = this.onto(this.de[d], ...points[0]);
+          if (gap < .6) points.street = u;
         }
         this.flights.set(d, points);
       });
