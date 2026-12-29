@@ -3,8 +3,8 @@
 const slowest = ms => Math.max(1, Math.floor(17.1 / ms));
 export class Pacer {
   constructor(engine) {
-    this.e = engine; const gl = this.gl = engine.r.getContext(); this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.free = []; this.wait = []; this.gpu = 0; this.refresh = 1000 / 60; this.every = 1; this.tick = 0; this.last = 0; this.deltas = []; this.list = []; this.displayCount = 0; this.gpuCount = 0;
-    this.order = new Float64Array(90); this.different = 0; this.frames = 0; this.changed = 0; this.first = 0; /* when the first picture was drawn */ this.cpu = 0;
+    this.e = engine; const gl = this.gl = engine.r.getContext(); this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.free = []; this.wait = []; this.gpu = 0; this.refresh = 1000 / 60; this.every = 1; this.elapsed = Infinity; this.last = 0; this.deltas = []; this.list = []; this.displayCount = 0; this.gpuCount = 0;
+    this.order = new Float64Array(90); this.different = 0; this.period = 0; this.frames = 0; this.changed = 0; this.first = 0; /* when the first picture was drawn */ this.cpu = 0;
   }
   // Called on each display refresh. True when this one should draw.
   due(now) {
@@ -12,25 +12,39 @@ export class Pacer {
     if (this.last && d > 2 && d < 60) {
       const n = ++this.displayCount;
       this.deltas[(n - 1) % 90] = d;
-      // A window can move between monitors. Give up an old divisor
-      // promptly on a slower screen, even while the GPU is warming up.
-      this.different = d > 1.45 * this.refresh ? this.different + 1 : 0;
-      if (this.different === 8) {
+      // A slower display gives a row of similar intervals. A busy
+      // renderer can miss alternating numbers of callbacks instead.
+      if (d <= 1.45 * this.refresh) this.different = 0;
+      else {
+        if (Math.abs(d - this.period) > Math.max(1, d * .07)) this.different = 0;
+        this.period += (d - this.period) / ++this.different;
+      }
+      if (this.different === 12) {
         this.displayCount = this.deltas.length = this.different = 0;
-        this.refresh = d;
-        this.every = Math.min(this.every, slowest(d));
-      } else if (n % 30 === 0) {
-        this.refresh = this.percentile(this.deltas, .2);
+        this.refresh = this.period;
         this.every = Math.min(this.every, slowest(this.refresh));
+      } else if (n % 30 === 0) {
+        // On a busy screen single refreshes can be less than a fifth
+        // of all intervals. Keep the usual estimate for ordinary jitter.
+        const usual = this.percentile(this.deltas, .2);
+        const short = this.order[Math.floor(this.deltas.length * .05)];
+        const next = usual > 1.45 * short ? short : usual;
+        // Requiring a steady run above for a slower screen matters
+        // when every single callback in the sample is late. Preserve
+        // the drawing interval until plan() has measured the new load.
+        if (next < 1.45 * this.refresh) {
+          this.every = Math.min(slowest(next), Math.max(1, Math.round(this.refresh * this.every / next)));
+          this.refresh = next;
+        }
       }
     }
     this.last = now;
-    // A busy browser can miss one callback while drawing. Count the
-    // refreshes that passed, then begin a fresh interval on the next
-    // draw. Never issue extra frames to catch up after a long pause.
-    this.tick += d > 1.5 * this.refresh ? Math.round(d / this.refresh) : 1;
-    if (this.tick < this.every) return false;
-    this.tick = 0;
+    // Measure from the last picture, including missed callbacks. This
+    // still works on the first refresh after moving a window. Leave
+    // room for a rounded or slightly early timestamp, never catch up.
+    this.elapsed += d;
+    if (this.elapsed < (this.every - .2) * this.refresh) return false;
+    this.elapsed = 0;
     return true;
   }
   percentile(list, fraction) {
