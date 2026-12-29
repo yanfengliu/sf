@@ -7,6 +7,7 @@ import { SEALIGHT } from './sea.js';
 import { FIELD, fogU } from './fogfield.js';
 import { Columns } from './columns.js';
 import { Afar } from './afar.js';
+import { WallMask } from './occlusion.js';
 import { teach } from './batch.js';
 
 // Reconstruct positions from the reversed floating-point depth buffer.
@@ -298,11 +299,14 @@ export class Engine {
     if (this.first) frame.uPrevVP.value.copy(vp); else frame.uPrevVP.value.copy(frame.uCurVP.value); frame.uCurVP.value.copy(vp); frame.uCam.value.copy(cam.position);
     // Rotation-only reprojection for the sky.
     const rot = new THREE.Matrix4().extractRotation(cam.matrixWorld), pv = this.prevRot && !this.first ? this.prevRot : rot; this.pTAA.uniforms.uReproj.value.multiplyMatrices(this.prevProj && !this.first ? this.prevProj : cam.projectionMatrix, pv.clone().invert()); this.prevRot = rot; this.prevProj = cam.projectionMatrix.clone();
-    this.shadows.onCascade = (c, scam, what) => { for (const s of this.sets) if (!what || (what === 'moving' ? s.moves : s.moves !== true)) s.shadow(scam, cam.position, what); }; for (const s of this.sets) s.flush?.(); this.settle(); this.shadows.update(this.casters, cam, this.sky.light, this.first, time); this.stars?.prepare(); this.beams?.prepare(dt); for (const g of this.glows) g.prepare(dt); this.lamps?.prepare(dt, this.first); for (const s of this.sets) s.main(cam);
+    this.shadows.onCascade = (c, scam, what) => { for (const s of this.sets) if (!what || (what === 'moving' ? s.moves : s.moves !== true)) s.shadow(scam, cam.position, what); }; for (const s of this.sets) s.flush?.(); this.settle(); this.shadows.update(this.casters, cam, this.sky.light, this.first, time); this.stars?.prepare(); this.beams?.prepare(dt); for (const g of this.glows) g.prepare(dt); this.lamps?.prepare(dt, this.first);
+    const walls = this.roomWalls?.();
+    this.opaque.roomMask = walls ? (this.mask ??= new WallMask()).set(cam, walls) : null;
+    for (const s of this.sets) s.main(cam);
     const film = this.shutter, n = (film ? film.i : this.frameNo) % 16 + 1, jx = this.jitter ? halton(n, 2) - 0.5 : 0, jy = this.jitter ? halton(n, 3) - 0.5 : 0, pm = cam.projectionMatrix; const p8 = pm.elements[8], p9 = pm.elements[9]; pm.elements[8] -= 2 * jx / w; pm.elements[9] -= 2 * jy / h; cam.projectionMatrixInverse.copy(pm).invert();
     v.uProj.value.set(pm.elements[0], pm.elements[5], pm.elements[8], pm.elements[9]); v.uDz.value.set(pm.elements[14], pm.elements[10]); v.uCamRot.value.setFromMatrix4(cam.matrixWorld); v.uRes.value.set(w, h); v.uFrame.value = this.frameNo;
     v.tDepth.value = this.gb.depthTexture; this.g.tG.value = this.gb.texture;
-    r.setRenderTarget(this.gb); r.setClearColor(0, 0); r.clear(true, true, false); r.render(this.opaque, cam); r.render(this.water, cam);
+    r.setRenderTarget(this.gb); r.setClearColor(0, 0); r.clear(true, true, false); r.render(this.opaque, cam); this.opaque.roomMask = null; r.render(this.water, cam);
     this.pAO.render(r, this.ao); this.pAOb.uniforms.tIn.value = this.ao.texture; this.pAOb.render(r, this.aoB);
     const hist = this.hist[this.frameNo & 1], prev = this.old ?? this.hist[(this.frameNo + 1) & 1]; this.beforeLight?.(prev.texture, this.first); const l = this.pLight.uniforms; l.uStand.value = THREE.MathUtils.smoothstep(frame.uNight.value, 0.25, 0.9); if (l.uStand.value > 0) { this.columns ??= new Columns(this); this.columns.render(r, prev.texture); l.tStand.value = this.columns.out.textures[0]; l.tReach.value = this.columns.out.textures[1]; }
     l.tAO.value = this.aoB.texture; l.tPrev.value = prev.texture; l.uPrevOn.value = this.first ? 0 : 1; l.uDebug.value = this.debug; this.pLight.render(r, this.hdr); if (!this.debug) { this.lamps?.render(r, this.hdr); this.fog?.render(r, this.hdr); }

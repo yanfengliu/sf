@@ -119,6 +119,7 @@ export class Tiles {
     for (const [scene, m] of [[mat.through ? engine.forward : engine.opaque, mat.main], [engine.casters, mat.shadow]]) { if (scene === engine.casters && !shadow) continue; const o = new Grouped(geo, m, this.n); o.name = name; o.renderOrder = order; pieces(o, this, w, hook); scene.add(o); this.meshes.push(o); }
   }
   cull(o, w) {
+    const mask = o.parent?.roomMask;
     const { start, count, ball, show, bounds, limit } = this, S = o._multiDrawStarts, C = o._multiDrawCounts;
     let k = -1, end = -1;
     for (let a = 0, p = 0, step = bounds ? BLOCK : limit; a < limit; a += step, p += 7) {
@@ -127,6 +128,7 @@ export class Tiles {
         if (show && !show[i] || !count[i]) continue;
         const q = i * 4;
         if (outside(ball[q], ball[q + 1], ball[q + 2], ball[q + 3])) continue;
+        if (mask && mask.hides(ball[q], ball[q + 1], ball[q + 2], ball[q + 3])) continue;
         if (start[i] === end) C[k] += count[i]; // neighbours share a draw, even across a block boundary
         else { S[++k] = start[i] * w; C[k] = count[i]; }
         end = start[i] + count[i];
