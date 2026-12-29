@@ -1,5 +1,6 @@
 // CPU replay of a whole delivery from the walking helper, including jumps.
 //   node tools/life/frames.mjs --place pier --day 190 --seconds 3
+//   --checks runs just the small distance, delivery and queue tests.
 // The ground outside recorded elevations is flat. Pose rows are ready,
 // there are no vehicles or GPU uploads, and the camera is above the crowd.
 // Timings cover message intake and the CPU work to prepare each picture.
@@ -112,6 +113,67 @@ function growth() {
   assert.deepEqual([F.x[13], F.y[13], F.z[13]], [2, 1, -15]);
 }
 
+// Fill all 16 positions per person, including rollover. Check that
+// discarded continuations return to the pool only once.
+function queues() {
+  const F = draw(), width = 13, ring = 16, n = F.room;
+  function partition() {
+    const seen = new Set();
+    const count = i => {
+      assert.ok(i > 0 && i < F.nextRow && i % width === 0 && !seen.has(i));
+      seen.add(i);
+    };
+    for (let s = 0; s < F.top; s++) if (F.on[s]) {
+      for (let j = 1; j < F.many[s]; j++) count(F.queue[s * ring + (F.head[s] + j) % ring]);
+    }
+    for (let i = F.reuse; i; i = F.pool[i]) count(i);
+    assert.equal(seen.size + 1, F.nextRow / width);
+  }
+  function fill(s) {
+    F.come(s, 0, 1, 0);
+    for (let i = 0; i < 20; i++) F.piece(s, M.walk, i, 1, -30, i, i + 1, 1, -30, i + 1, Math.PI / 2);
+    assert.equal(F.many[s], ring);
+    assert.equal(F.head[s], 4);
+  }
+  function frame(clock) {
+    F.dt = 1 / 120;
+    F.clock = clock;
+    F.flush();
+    partition();
+  }
+  for (let s = 0; s < n; s++) fill(s);
+  frame(4.5);
+  assert.equal(F.x[0], 4.5);
+  const full = F.pool;
+  assert.equal(full.length, (1 + n * (ring - 1)) * width);
+  fill(n);
+  assert.ok(F.pool.length > full.length);
+  const grown = F.pool;
+  F.relay([-1, -35, 21, -25], () => 1, () => 1.125);
+  // Turn half way through a future piece, replacing the rest.
+  F.piece(0, M.walk, 7.5, 1.125, -30, 7.5, 6, 1.125, -30, 9, -Math.PI / 2);
+  F.go(1, 4.5);
+  F.come(2, 0, 1, 4.5);
+  F.piece(2, M.idle, 2, 1, -20, 4.5, 2, 1, -20, 9, 0);
+  frame(7.25);
+  assert.deepEqual([F.x[0], F.y[0], F.y[n], F.x[2]], [7.25, 1.125, 1.125, 2]);
+  assert.equal(F.on[1], 0);
+  frame(8.25);
+  assert.equal(F.x[0], 6.75);
+  for (let s = 0; s <= n; s++) F.go(s, 8.25);
+  frame(9);
+  assert.equal(F.count, 0);
+  // Rewind after departures and again after a hard cut. Neither
+  // delivery should retain old pieces or allocate more backing space.
+  for (const cut of [false, true]) {
+    if (cut) F.clear();
+    for (let s = n; s >= 0; s--) fill(s);
+    frame(4.5);
+    assert.ok(F.pool === grown);
+    assert.deepEqual([F.x[0], F.y[0], F.x[n]], [4.5, 1, 4.5]);
+  }
+}
+
 async function capture() {
   const S = new Stream({ reach, most: 9000 }), plan = await lights();
   if (plan) S.setLights(plan, 0);
@@ -204,7 +266,12 @@ function replay(messages, hz) {
 
 distances();
 growth();
-const messages = await capture();
-const reference = replay(messages, 60);
-for (const hz of [120, 240]) assert.equal(replay(messages, hz), reference, 'same positions at ' + hz + ' Hz');
-console.log('Positions, visibility and active pieces match every quarter second');
+queues();
+if (args.checks) {
+  console.log('Distances, arrivals, motion queues and time jumps passed');
+} else {
+  const messages = await capture();
+  const reference = replay(messages, 60);
+  for (const hz of [120, 240]) assert.equal(replay(messages, hz), reference, 'same positions at ' + hz + ' Hz');
+  console.log('Positions, visibility and active pieces match every quarter second');
+}

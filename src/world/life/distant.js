@@ -25,13 +25,21 @@ import { Dishes } from './dishes.js';
 import { PLAYS, PUSHER } from '../play/swing.js';
 
 const SWUNG = 105 /* metres at which a racket or a bat is seen */, REACH = 48, BAND = 16, FINE = 4.5, HANDS = 512;
-const BERTH = 0.8 /* metres somebody keeps from the viewer's eye */, RING = 16, W = 13, WIDE = 4096, LEVELS = [0, 13, 36, 95, 1100], FADE = 0.14, SOFT = 0.35, SLOW = 0.9 /* seconds of a change of posture, and of sitting down or getting up */, FOOT_DOWN = 0.7 /* from the saddle to the ground */, OFF = 0.30, DOWN = 0.72 /* shares of a hop spent on the way up and in the air (act/play.js) */, perched = m => m === M.swing || m === M.slide /* drawn round the seat, not round the feet */, SHADE_FAR = 170, wrap = a => { a %= 6.283185307179586; return a > Math.PI ? a - 6.283185307179586 : a < -Math.PI ? a + 6.283185307179586 : a; }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const BERTH = 0.8 /* metres somebody keeps from the viewer's eye */, RING = 16, W = 13, WIDE = 4096, LEVELS = [0, 13, 36, 95, 1100], FADE = 0.14, SOFT = 0.35, SLOW = 0.9 /* seconds of a change of posture, and of sitting down or getting up */, FOOT_DOWN = 0.7 /* from the saddle to the ground */, OFF = 0.30, DOWN = 0.72 /* shares of a hop spent on the way up and in the air (act/play.js) */, perched = m => m === M.swing || m === M.slide /* drawn round the seat, not round the feet */, SHADE_FAR = 170, wrap = a => { if (a >= -Math.PI && a <= Math.PI) return a; a %= 6.283185307179586; return a > Math.PI ? a - 6.283185307179586 : a < -Math.PI ? a + 6.283185307179586 : a; }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+function lastFraction(u, C, dt, t0, t1) {
+  return u > 0 && u < 1 && dt > 0 ? Math.min(dt, C - t0) / (t1 - t0) : 0;
+}
 
 // The camera checks every active slot in every frame. Scale first and
 // carry the rounding error of the first sum into the third square.
 // This keeps the ordinary three-coordinate case allocation-free.
 export function eyeDistance(dx, dy, dz) {
   const scale = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz));
+  return scaledDistance(dx, dy, dz, scale);
+}
+
+function scaledDistance(dx, dy, dz, scale) {
   if (!scale || !Number.isFinite(scale)) return Math.hypot(dx, dy, dz);
   const x = dx / scale, y = dy / scale, z = dz / scale;
   const a = x * x, b = y * y, sum = a + b;
@@ -117,8 +125,13 @@ export class Distant {
   }
   need(n) { // room for that many slots
     if (n <= this.room) return;
-    // The movement ring alone holds 1,664 bytes per slot. Once there
-    // are a few thousand, grow in quarters rounded to blocks of 512.
+    // Keep the current poses together for flush. Most people need
+    // only one piece, and the rest share space for the pieces ahead.
+    if (!this.pool) {
+      this.pool = new Float64Array(512 * W);
+      this.nextRow = W; // offset zero marks the end of the free list
+      this.reuse = 0;
+    }
     const extra = this.room < 2048 ? this.room : Math.ceil(this.room / 2048) * 512;
     const m = this.room = Math.max(n, this.room + extra);
     const more = (k, T, s = 1, v = 0) => {
@@ -127,16 +140,67 @@ export class Distant {
       if (this[k]) a.set(this[k]);
       this[k] = a;
     };
-    more('Q', Float64Array, RING * W); more('leap', Float32Array, 3); for (const k of ['on', 'head', 'many', 'body', 'mv', 'gear']) more(k, Uint8Array); more('side', Int8Array); for (const k of ['ox', 'oz', 'vx', 'vz', 'ux', 'uz']) more(k, Float32Array); for (const k of ['in', 'riding']) more(k, Int32Array); for (const k of ['since', 'soft', 'tilt', 'tall', 'beat', 'grade', 'y', 'yaw', 'held', 'step', 'ex', 'ez', 'seed']) more(k, Float32Array); for (const k of ['a0', 'oldT', 'end', 'x', 'z']) more(k, Float64Array); for (const k of ['row', 'old', 'last', 'who', 'see', 'dye']) more(k, Int32Array); more('a1', Float64Array, 1, Infinity); more('far', Float32Array); more('dist', Float32Array); more('alpha', Float32Array);
+    more('Q', Float64Array, W); more('queue', Uint32Array, RING); more('leap', Float32Array, 3); for (const k of ['on', 'head', 'many', 'body', 'mv', 'gear']) more(k, Uint8Array); more('side', Int8Array); for (const k of ['ox', 'oz', 'vx', 'vz', 'ux', 'uz']) more(k, Float32Array); for (const k of ['in', 'riding']) more(k, Int32Array); for (const k of ['since', 'soft', 'tilt', 'tall', 'beat', 'grade', 'y', 'yaw', 'held', 'step', 'ex', 'ez', 'seed']) more(k, Float32Array); for (const k of ['a0', 'oldT', 'end', 'x', 'z']) more(k, Float64Array); for (const k of ['row', 'old', 'last', 'who', 'see', 'dye']) more(k, Int32Array); more('a1', Float64Array, 1, Infinity); more('far', Float32Array); more('dist', Float32Array); more('alpha', Float32Array);
   }
   // body: number in crowd.A.people. tall: factor for its height.
-  come(s, body, tall, clock, id = s, uniform = false) { this.need(s + 1); this.gear[s] = 0; const dye = this.clothes.pick(body, id, this.day, uniform), hair = this.clothes.hair(body, id); this.dye[s] = dye & 255 | (hair & 3) << 8 | (dye >> 8 | hair >> 2 << 8) << 10; /* two numbers of ten bits, one beside each row of the atlas */ this.seed[s] = id * 0.6180339887 % 1; this.top = Math.max(this.top, s + 1); this.on[s] = 1; this.head[s] = this.many[s] = 0; this.body[s] = body; this.tall[s] = tall; this.a0[s] = clock; this.a1[s] = Infinity; this.held[s] = 0; this.last[s] = 0; this.mv[s] = 255; this.step[s] = (s * 0.618) % 1; this.end[s] = this.ex[s] = NaN; this.in[s] = this.riding[s] = 0; this.bus[s] = null; this.side[s] = this.ox[s] = this.oz[s] = this.vx[s] = this.vz[s] = this.ux[s] = this.uz[s] = 0; }
+  come(s, body, tall, clock, id = s, uniform = false) { this.need(s + 1); if (this.on[s] && this.many[s] > 1) this.dropQueue(s); this.gear[s] = 0; const dye = this.clothes.pick(body, id, this.day, uniform), hair = this.clothes.hair(body, id); this.dye[s] = dye & 255 | (hair & 3) << 8 | (dye >> 8 | hair >> 2 << 8) << 10; /* two numbers of ten bits, one beside each row of the atlas */ this.seed[s] = id * 0.6180339887 % 1; this.top = Math.max(this.top, s + 1); this.on[s] = 1; this.head[s] = this.many[s] = 0; this.body[s] = body; this.tall[s] = tall; this.a0[s] = clock; this.a1[s] = Infinity; this.held[s] = 0; this.last[s] = 0; this.mv[s] = 255; this.step[s] = (s * 0.618) % 1; this.end[s] = this.ex[s] = NaN; this.in[s] = this.riding[s] = 0; this.bus[s] = null; this.side[s] = this.ox[s] = this.oz[s] = this.vx[s] = this.vz[s] = this.ux[s] = this.uz[s] = 0; }
   go(s, clock) { if (this.on[s]) this.a1[s] = clock; }
   can(s, m) { return this.ready[this.body[s] * MOVES.length + m] === 1; } // is this body known in that movement
   rides(s) { return this.riding[s] > 2 * CARS * 4; } // on a bicycle
   // car: 0 on the ground, else which bus and which of its bodies (styles.js, PIECE); below 0 for those who sit in the open: minus the height of the seat in centimetres, or -1000 - 1000 * how steeply the ground rises ahead of them. A piece that begins before the last one ends is a change of plan: what was to come after that moment does not happen.
+  // A queue entry is a direct offset into pool, in doubles. A free
+  // entry uses its first number to point to the next free entry.
+  enqueue(s, c) {
+    let i = this.reuse;
+    if (i) this.reuse = this.pool[i];
+    else {
+      i = this.nextRow;
+      if (i === this.pool.length) {
+        const rows = Math.min(1 + this.room * (RING - 1), Math.ceil(i * 1.5 / (512 * W)) * 512);
+        const more = new Float64Array(rows * W);
+        more.set(this.pool);
+        this.pool = more;
+      }
+      this.nextRow += W;
+    }
+    this.queue[s * RING + (this.head[s] + c) % RING] = i;
+    return i;
+  }
+  recycle(i) {
+    this.pool[i] = this.reuse;
+    this.reuse = i;
+  }
+  dropQueue(s) {
+    for (let j = 1; j < this.many[s]; j++) this.recycle(this.queue[s * RING + (this.head[s] + j) % RING]);
+  }
+  advancePiece(s, h) {
+    const i = this.queue[s * RING + h], target = s * W;
+    for (let j = 0; j < W; j++) this.Q[target + j] = this.pool[i + j];
+    this.recycle(i);
+  }
   piece(s, move, x0, y0, z0, t0, x1, y1, z1, t1, dir, car = 0) {
-    if (!this.on[s]) return; if (car > 0 && car < PLAYS) this.ask(this.body[s], move, 1e6, 1e6); else this.ask(this.body[s], move, x0, z0); const Q = this.Q; let c = this.many[s]; if (move >= M.sit && !this.sits) { this.sits = true; this.crowd.more(); } while (c > 0) { const i = (s * RING + (this.head[s] + c - 1) % RING) * W; if (Q[i + 1] <= t0 + 0.002) break; if (c > 1 && Q[i] >= t0) { c--; continue; } const u = clamp((t0 - Q[i]) / (Q[i + 1] - Q[i]), 0, 1); for (let j = 2; j < 5; j++) Q[i + j + 3] = Q[i + j] + (Q[i + j + 3] - Q[i + j]) * u; Q[i + 11] = Q[i + 10] + (Q[i + 11] - Q[i + 10]) * u; this.step[s] = Q[i + 11] % 1; Q[i + 1] = Math.max(Q[i], t0); break; } if (c === RING) { this.head[s] = (this.head[s] + 1) % RING; c--; } const o = (s * RING + (this.head[s] + c) % RING) * W, p0 = move === M.taichi ? t0 * ROUND[move] % 1 /* a group moves together */ : this.step[s], b = this.body[s], how = HOW[move], p1 = how === 1 ? p0 + (ROUND[move] ? Math.hypot(x1 - x0, y1 - y0, z1 - z0) / (ROUND[move] * this.high[b] / 1.75) * (move === M.shuffle && (x1 - x0) * Math.cos(dir) < (z1 - z0) * Math.sin(dir) ? -1 : 1) /* sidesteps to the right run backwards */ : Math.hypot(x1 - x0, z1 - z0) / this.gait[b * 2 + (move === M.run ? 1 : 0)]) / this.tall[s] : how === 4 ? p0 + (t1 - t0) * ROUND[move] : p0; this.step[s] = p1 % 1; this.many[s] = c + 1;
+    if (!this.on[s]) return; if (car > 0 && car < PLAYS) this.ask(this.body[s], move, 1e6, 1e6); else this.ask(this.body[s], move, x0, z0);
+    let c = this.many[s];
+    if (move >= M.sit && !this.sits) { this.sits = true; this.crowd.more(); }
+    while (c > 0) {
+      const A = c === 1 ? this.Q : this.pool;
+      const i = c === 1 ? s * W : this.queue[s * RING + (this.head[s] + c - 1) % RING];
+      if (A[i + 1] <= t0 + 0.002) break;
+      if (c > 1 && A[i] >= t0) { this.recycle(i); c--; continue; }
+      const u = clamp((t0 - A[i]) / (A[i + 1] - A[i]), 0, 1);
+      for (let j = 2; j < 5; j++) A[i + j + 3] = A[i + j] + (A[i + j + 3] - A[i + j]) * u;
+      A[i + 11] = A[i + 10] + (A[i + 11] - A[i + 10]) * u;
+      this.step[s] = A[i + 11] % 1;
+      A[i + 1] = Math.max(A[i], t0);
+      break;
+    }
+    if (c === RING) {
+      this.head[s] = (this.head[s] + 1) % RING;
+      this.advancePiece(s, this.head[s]);
+      c--;
+    }
+    const o = c ? this.enqueue(s, c) : s * W, Q = c ? this.pool : this.Q;
+    const p0 = move === M.taichi ? t0 * ROUND[move] % 1 /* a group moves together */ : this.step[s], b = this.body[s], how = HOW[move], p1 = how === 1 ? p0 + (ROUND[move] ? Math.hypot(x1 - x0, y1 - y0, z1 - z0) / (ROUND[move] * this.high[b] / 1.75) * (move === M.shuffle && (x1 - x0) * Math.cos(dir) < (z1 - z0) * Math.sin(dir) ? -1 : 1) /* sidesteps to the right run backwards */ : Math.hypot(x1 - x0, z1 - z0) / this.gait[b * 2 + (move === M.run ? 1 : 0)]) / this.tall[s] : how === 4 ? p0 + (t1 - t0) * ROUND[move] : p0; this.step[s] = p1 % 1; this.many[s] = c + 1;
     Q[o] = t0; Q[o + 1] = t1; Q[o + 2] = x0; Q[o + 3] = y0; Q[o + 4] = z0; Q[o + 5] = x1; Q[o + 6] = y1; Q[o + 7] = z1; Q[o + 8] = dir; Q[o + 9] = move; Q[o + 10] = p0; Q[o + 11] = p1;
     if (playing(move)) {
       // Recover the seat height. On these two-frame moves the spare gait
@@ -149,10 +213,21 @@ export class Distant {
   }
   // The exact ground of a sheet has come: whoever stands on the coarse one gets the new height, in every piece that is still to come.
   relay([x0, z0, x1, z1], old, now) {
-    const Q = this.Q, within = (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1, fix = i => { const x = Q[i], z = Q[i + 2]; if (within(x, z) && Math.abs(Q[i + 1] - old(x, z)) < 0.03) Q[i + 1] = now(x, z); };
-    for (let s = 0; s < this.top; s++) { if (!this.on[s]) continue; for (let j = 0; j < this.many[s]; j++) { const i = (s * RING + (this.head[s] + j) % RING) * W; if (Q[i + 12] <= 0 && Q[i + 12] !== TREAD) { fix(i + 2); fix(i + 5); } } const x = this.ex[s], z = this.ez[s]; if (this.in[s] !== TREAD && within(x, z) && Math.abs(this.end[s] - old(x, z)) < 0.03) this.end[s] = now(x, z); }
+    const within = (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1, fix = (A, i) => { const x = A[i], z = A[i + 2]; if (within(x, z) && Math.abs(A[i + 1] - old(x, z)) < 0.03) A[i + 1] = now(x, z); };
+    for (let s = 0; s < this.top; s++) {
+      if (!this.on[s]) continue;
+      for (let j = 0; j < this.many[s]; j++) {
+        const A = j ? this.pool : this.Q;
+        const i = j ? this.queue[s * RING + (this.head[s] + j) % RING] : s * W;
+        if (A[i + 12] <= 0 && A[i + 12] !== TREAD) { fix(A, i + 2); fix(A, i + 5); }
+      }
+      const x = this.ex[s], z = this.ez[s]; if (this.in[s] !== TREAD && within(x, z) && Math.abs(this.end[s] - old(x, z)) < 0.03) this.end[s] = now(x, z);
+    }
   }
-  clear() { this.on.fill(0); this.top = 0; this.pivots?.fill(null); }
+  clear() {
+    this.nextRow = W; this.reuse = 0;
+    this.on.fill(0); this.top = 0; this.pivots?.fill(null);
+  }
 
   // ---- once a frame, after the camera is set: where everybody is
   flush() {
@@ -160,24 +235,65 @@ export class Distant {
     const visitor = this.engine.walker ?? e;
     const step = Math.hypot(visitor.x - this.eye.x, visitor.z - this.eye.z), calm = step < 0.25; this.eye.copy(visitor); // whoever flies past is not somebody to step aside for
     for (let s = 0; s < this.top; s++) {
-      if (!on[s]) continue; if (C > a1[s] + SOFT) { on[s] = 0; if (this.pivots?.[s]) this.pivots[s] = null; continue; } let h = head[s], c = many[s], o = (s * RING + h) * W; while (c > 1 && Q[o + 1] <= C) { h = (h + 1) % RING; c--; o = (s * RING + h) * W; } head[s] = h; many[s] = c; if (!c) continue; all++;
-      const t0 = Q[o], t1 = Q[o + 1], u = t1 > t0 ? clamp((C - t0) / (t1 - t0), 0, 1) : 1, go = u > 0 && u < 1 && dt > 0 ? Math.min(dt, C - t0) / (t1 - t0) : 0, dx = Q[o + 5] - Q[o + 2], dy = Q[o + 6] - Q[o + 3], dz = Q[o + 7] - Q[o + 4], car = Q[o + 12]; let x = Q[o + 2] + dx * u, y = Q[o + 3] + dy * u, z = Q[o + 4] + dz * u, x0 = x - dx * go, y0 = y - dy * go, z0 = z - dz * go, ahead = Q[o + 8], tx = 0, tz = 0, thin = 1, lie = 0, phase = 0;
-      if (car === TREAD) { // stand on one tread, even with the viewer in the way
-        this.ox[s] = this.oz[s] = this.vx[s] = this.vz[s] = this.side[s] = 0;
-      } else if (car < 0) { // on a bench: down onto it and up from it as smoothly as the pose changes. On a slope the legs lie along it
-        let v = 1; const sits = seated(Q[o + 9]); if (dx || dz) { const w0 = Math.max(0, u - go), w = w0 * w0 * (3 - 2 * w0); v = u * u * (3 - 2 * u); x = Q[o + 2] + dx * v; y = Q[o + 3] + dy * v; z = Q[o + 4] + dz * v; x0 = Q[o + 2] + dx * w; y0 = Q[o + 3] + dy * w; z0 = Q[o + 4] + dz * w; } if (car > -400) { const low = (-car / 100 - SEAT * tall[s]) * (sits ? v : 1 - v); y += low; y0 += low; } else if (down(Q[o + 9])) { const g = -car / 1000 - 1; lie = -0.75 * g / Math.sqrt(1 + g * g); }
-      } else if (car >= PLAYS) { // on a swing or behind it: the seat goes round its bar
-        const q = this.play?.ride(car - PLAYS >> 2, car & 3, C, dt, t0, t1, W0); if (!q) { last[s] = 0; continue; } phase = q.p; if ((car & 3) !== PUSHER) { const sx = Math.sin(ahead), cx = Math.cos(ahead), a = q.L * Math.sin(q.a), a0 = q.L * Math.sin(q.a0); x += sx * a; z += cx * a; y += q.L * (1 - Math.cos(q.a)); x0 += sx * a0; z0 += cx * a0; y0 += q.L * (1 - Math.cos(q.a0)); tx = -Math.sin(q.a) * sx; tz = -Math.sin(q.a) * cx; }
-      } else if (car) { // inside a bus: from its frame to the world, now and in the frame before
-        let b = bus[s]; if (!b || riding[s] !== car) { const v = car - 1 >> 2; b = bus[s] = (v < CARS ? fleet?.get(v) : v < 2 * CARS ? this.cars?.get(v - CARS) : this.cycles?.get(v - 2 * CARS)) ?? null; riding[s] = b ? car : 0; if (b && v >= 2 * CARS) b.rider = s; } const M1 = b?.M; if (!M1 || !b.last) { last[s] = 0; continue; } const k = (car - 1 & 3) * 12, M0 = b.before ?? M1, low = seated(Q[o + 9]) ? SEAT * (tall[s] - 1) : 0, a = x, c1 = z, a2 = x0, c2 = z0; y -= low; y0 -= low; if (b.roof) { const more = Math.max(0, y + SEAT * tall[s] + 0.505 * this.high[body[s]] * tall[s] - b.roof); /* tall people sit lower */ y -= more; y0 -= more; } x = M1[k] * a + M1[k + 1] * y + M1[k + 2] * c1 + M1[k + 3]; z = M1[k + 8] * a + M1[k + 9] * y + M1[k + 10] * c1 + M1[k + 11]; y = M1[k + 4] * a + M1[k + 5] * y + M1[k + 6] * c1 + M1[k + 7];
-        x0 = M0[k] * a2 + M0[k + 1] * y0 + M0[k + 2] * c2 + M0[k + 3]; z0 = M0[k + 8] * a2 + M0[k + 9] * y0 + M0[k + 10] * c2 + M0[k + 11]; y0 = M0[k + 4] * a2 + M0[k + 5] * y0 + M0[k + 6] * c2 + M0[k + 7]; ahead += Math.atan2(M1[k + 2], M1[k + 10]); tx = M1[k + 1]; tz = M1[k + 9]; thin = b.alpha; if (b.rest) { const c = Math.cos(b.rest), w = Math.sin(b.rest); tx = tx * c + M1[k] * w; tz = tz * c + M1[k + 8] * w; } /* the bicycle leans to the foot on the ground, not the rider */ if (b.roof) { const w = Math.sin(LEAN), f = SEAT * tall[s] * w, sx = Math.sin(ahead), cx = Math.cos(ahead); tx -= sx * w; tz -= cx * w; x += sx * f; z += cx * f; x0 += sx * f; z0 += cx * f; }
-      } else if (seated(Q[o + 9])) { const low = SEAT * (tall[s] - 1); y -= low; y0 -= low; }
-      else if (Q[o + 9] === M.hop) { const w = clamp((u - OFF) / (DOWN - OFF), 0, 1), w0 = clamp((u - go - OFF) / (DOWN - OFF), 0, 1); x = Q[o + 2] + dx * w; z = Q[o + 4] + dz * w; y = Q[o + 3] + dy * w * w; x0 = Q[o + 2] + dx * w0; z0 = Q[o + 4] + dz * w0; y0 = Q[o + 3] + dy * w0 * w0; } // off with both feet, and down
-      else if (dy * dy > 2 && dy * dy > 1.7 * (dx * dx + dz * dz)) { const k = Math.min(SOFT, (t1 - t0) / 2), first = C - t0 < t1 - C; y = y0 = first ? Q[o + 3] : Q[o + 6]; thin = clamp(1 - (first ? C - t0 : t1 - C) / k, 0, 1); } // steeper than any stairs: a wall (residents.js). They fade at its foot and come back on top
-      if (car <= 0 && car !== TREAD && (Q[o + 9] < M.swing || Q[o + 9] === M.run) && (this.ox[s] !== 0 || this.oz[s] !== 0 || calm && Math.abs(visitor.x - x) < 5 && Math.abs(visitor.z - z) < 5 && visitor.y - y > 0.2 && visitor.y - y < 2.4)) { const w = this.pass(s, x, y, z, dx, dz, car, calm && visitor.y - y > 0.2 && visitor.y - y < 2.4 ? visitor : null, last[s] !== frame - 1, dt, t1 - t0); x += this.ox[s]; z += this.oz[s]; x0 += w.x; z0 += w.z; ahead += w.turn; }
-      const px = X[s], py = Y[s], pz = Z[s]; X[s] = x; Y[s] = y; Z[s] = z; const d = eyeDistance(x - e.x, y + 0.9 - e.y, z - e.z), fd = d * zoom; if (fd > LEVELS[4] || held[s] >= 1) continue; const v = sees(x, y + 0.9, z, 1.4) >= 0; if (!v && d > SHADE_FAR + 5) continue;
-      const b = body[s]; let m = Q[o + 9]; if (m === M.cycle && bus[s]?.halts) m = M.halt; if ((m === M.eat || m === M.coffee) && !ready[b * K + m]) m = ready[b * K + M.sitlisten] ? M.sitlisten : M.sit; if (!ready[b * K + m]) { if (m >= M.sit && !(m in INSTEAD)) { a0[s] = C; last[s] = 0; continue; } m = INSTEAD[m] ?? M.idle; if (!ready[b * K + m]) m = ready[b * K + M.idle] ? M.idle : M.walk; } if (!ready[b * K + m]) continue; const previous = mv[s], fresh = last[s] !== frame - 1, w0 = fresh ? ahead : yaw[s], w1 = fresh ? w0 : m === M.cycle || m === M.halt ? ahead : w0 + wrap(ahead - w0) * turn; yaw[s] = w1; if (mv[s] !== m) { const l = mv[s], j = s * 3; if (!fresh && l !== 255 && (perched(l) || perched(m)) && Math.hypot(px - x, py - y, pz - z) < 1.4) { leap[j] = px - x; leap[j + 1] = py - y; leap[j + 2] = pz - z; } else leap[j] = leap[j + 1] = leap[j + 2] = 0; if (!fresh && l !== 255) { old[s] = row[s]; oldT[s] = C; soft[s] = m === M.cycle || m === M.halt ? FOOT_DOWN : seated(l) !== seated(m) || down(l) !== down(m) || perched(l) || perched(m) ? SLOW : SOFT; } else oldT[s] = -9; mv[s] = m; } if (car <= 0) { const l = tilt[s] = fresh ? lie : tilt[s] + (lie - tilt[s]) * turn * 0.5; if (Math.abs(l) > 0.002) { tx = Math.sin(w1) * l; tz = Math.cos(w1) * l; } } last[s] = frame;
-      { const g = TAKES[Q[o + 9]]; if (g && (g === NONE ? 0 : g) !== gear[s]) { gear[s] = g === NONE ? 0 : g; since[s] = C; } } // who plays tennis has the racket in hand from then on
+      if (!on[s]) continue;
+      if (C > a1[s] + SOFT) {
+        if (many[s] > 1) this.dropQueue(s);
+        on[s] = 0;
+        if (this.pivots?.[s]) this.pivots[s] = null;
+        continue;
+      }
+      let h = head[s], c = many[s];
+      const o = s * W;
+      while (c > 1 && Q[o + 1] <= C) {
+        h = (h + 1) % RING;
+        c--;
+        this.advancePiece(s, h);
+      }
+      head[s] = h; many[s] = c;
+      if (!c) continue;
+      all++;
+      const t0 = Q[o], t1 = Q[o + 1], u = t1 > t0 ? clamp((C - t0) / (t1 - t0), 0, 1) : 1, dx = Q[o + 5] - Q[o + 2], dy = Q[o + 6] - Q[o + 3], dz = Q[o + 7] - Q[o + 4], car = Q[o + 12], moving = Q[o + 9];
+      let x = Q[o + 2] + dx * u, y = Q[o + 3] + dy * u, z = Q[o + 4] + dz * u, x0, y0, z0, ahead = Q[o + 8], tx = 0, tz = 0, thin = 1, lie = 0, phase = 0;
+      // Most people are on foot. Off camera they still need their
+      // current point for picking and tracking. The previous point is
+      // needed only for drawing or for an adjustment near the visitor.
+      const plain = car === 0 && (moving === M.walk || moving === M.run || moving === M.idle)
+        && dy * dy <= 2 && this.ox[s] === 0 && this.oz[s] === 0
+        && (!calm || Math.abs(visitor.x - x) >= 5 || Math.abs(visitor.z - z) >= 5);
+      if (!plain) {
+        const go = lastFraction(u, C, dt, t0, t1);
+        x0 = x - dx * go; y0 = y - dy * go; z0 = z - dz * go;
+        if (car === TREAD) { // stand on one tread, even with the viewer in the way
+          this.ox[s] = this.oz[s] = this.vx[s] = this.vz[s] = this.side[s] = 0;
+        } else if (car < 0) { // on a bench: down onto it and up from it as smoothly as the pose changes. On a slope the legs lie along it
+          let v = 1; const sits = seated(moving); if (dx || dz) { const w0 = Math.max(0, u - go), w = w0 * w0 * (3 - 2 * w0); v = u * u * (3 - 2 * u); x = Q[o + 2] + dx * v; y = Q[o + 3] + dy * v; z = Q[o + 4] + dz * v; x0 = Q[o + 2] + dx * w; y0 = Q[o + 3] + dy * w; z0 = Q[o + 4] + dz * w; } if (car > -400) { const low = (-car / 100 - SEAT * tall[s]) * (sits ? v : 1 - v); y += low; y0 += low; } else if (down(moving)) { const g = -car / 1000 - 1; lie = -0.75 * g / Math.sqrt(1 + g * g); }
+        } else if (car >= PLAYS) { // on a swing or behind it: the seat goes round its bar
+          const q = this.play?.ride(car - PLAYS >> 2, car & 3, C, dt, t0, t1, W0); if (!q) { last[s] = 0; continue; } phase = q.p; if ((car & 3) !== PUSHER) { const sx = Math.sin(ahead), cx = Math.cos(ahead), a = q.L * Math.sin(q.a), a0 = q.L * Math.sin(q.a0); x += sx * a; z += cx * a; y += q.L * (1 - Math.cos(q.a)); x0 += sx * a0; z0 += cx * a0; y0 += q.L * (1 - Math.cos(q.a0)); tx = -Math.sin(q.a) * sx; tz = -Math.sin(q.a) * cx; }
+        } else if (car) { // inside a bus: from its frame to the world, now and in the frame before
+          let b = bus[s]; if (!b || riding[s] !== car) { const v = car - 1 >> 2; b = bus[s] = (v < CARS ? fleet?.get(v) : v < 2 * CARS ? this.cars?.get(v - CARS) : this.cycles?.get(v - 2 * CARS)) ?? null; riding[s] = b ? car : 0; if (b && v >= 2 * CARS) b.rider = s; } const M1 = b?.M; if (!M1 || !b.last) { last[s] = 0; continue; } const k = (car - 1 & 3) * 12, M0 = b.before ?? M1, low = seated(moving) ? SEAT * (tall[s] - 1) : 0, a = x, c1 = z, a2 = x0, c2 = z0; y -= low; y0 -= low; if (b.roof) { const more = Math.max(0, y + SEAT * tall[s] + 0.505 * this.high[body[s]] * tall[s] - b.roof); /* tall people sit lower */ y -= more; y0 -= more; } x = M1[k] * a + M1[k + 1] * y + M1[k + 2] * c1 + M1[k + 3]; z = M1[k + 8] * a + M1[k + 9] * y + M1[k + 10] * c1 + M1[k + 11]; y = M1[k + 4] * a + M1[k + 5] * y + M1[k + 6] * c1 + M1[k + 7];
+          x0 = M0[k] * a2 + M0[k + 1] * y0 + M0[k + 2] * c2 + M0[k + 3]; z0 = M0[k + 8] * a2 + M0[k + 9] * y0 + M0[k + 10] * c2 + M0[k + 11]; y0 = M0[k + 4] * a2 + M0[k + 5] * y0 + M0[k + 6] * c2 + M0[k + 7]; ahead += Math.atan2(M1[k + 2], M1[k + 10]); tx = M1[k + 1]; tz = M1[k + 9]; thin = b.alpha; if (b.rest) { const c = Math.cos(b.rest), w = Math.sin(b.rest); tx = tx * c + M1[k] * w; tz = tz * c + M1[k + 8] * w; } /* the bicycle leans to the foot on the ground, not the rider */ if (b.roof) { const w = Math.sin(LEAN), f = SEAT * tall[s] * w, sx = Math.sin(ahead), cx = Math.cos(ahead); tx -= sx * w; tz -= cx * w; x += sx * f; z += cx * f; x0 += sx * f; z0 += cx * f; }
+        } else if (seated(moving)) { const low = SEAT * (tall[s] - 1); y -= low; y0 -= low; }
+        else if (moving === M.hop) { const w = clamp((u - OFF) / (DOWN - OFF), 0, 1), w0 = clamp((u - go - OFF) / (DOWN - OFF), 0, 1); x = Q[o + 2] + dx * w; z = Q[o + 4] + dz * w; y = Q[o + 3] + dy * w * w; x0 = Q[o + 2] + dx * w0; z0 = Q[o + 4] + dz * w0; y0 = Q[o + 3] + dy * w0 * w0; } // off with both feet, and down
+        else if (dy * dy > 2 && dy * dy > 1.7 * (dx * dx + dz * dz)) { const k = Math.min(SOFT, (t1 - t0) / 2), first = C - t0 < t1 - C; y = y0 = first ? Q[o + 3] : Q[o + 6]; thin = clamp(1 - (first ? C - t0 : t1 - C) / k, 0, 1); } // steeper than any stairs: a wall (residents.js). They fade at its foot and come back on top
+        if (car <= 0 && car !== TREAD && (moving < M.swing || moving === M.run) && (this.ox[s] !== 0 || this.oz[s] !== 0 || calm && Math.abs(visitor.x - x) < 5 && Math.abs(visitor.z - z) < 5 && visitor.y - y > 0.2 && visitor.y - y < 2.4)) { const w = this.pass(s, x, y, z, dx, dz, car, calm && visitor.y - y > 0.2 && visitor.y - y < 2.4 ? visitor : null, last[s] !== frame - 1, dt, t1 - t0); x += this.ox[s]; z += this.oz[s]; x0 += w.x; z0 += w.z; ahead += w.turn; }
+      }
+      const px = X[s], py = Y[s], pz = Z[s]; X[s] = x; Y[s] = y; Z[s] = z;
+      if (held[s] >= 1) continue;
+      // The longest component alone can rule out a far person or
+      // shadow. Keep the full distance for every surviving row.
+      const ex = x - e.x, ey = y + .9 - e.y, ez = z - e.z;
+      const scale = Math.max(Math.abs(ex), Math.abs(ey), Math.abs(ez));
+      if (scale * zoom > LEVELS[4]) continue;
+      const v = sees(x, y + .9, z, 1.4) >= 0;
+      if (!v && scale > SHADE_FAR + 5) continue;
+      const d = scaledDistance(ex, ey, ez, scale), fd = d * zoom;
+      if (fd > LEVELS[4] || !v && d > SHADE_FAR + 5) continue;
+      if (plain) {
+        const go = lastFraction(u, C, dt, t0, t1);
+        x0 = x - dx * go; y0 = y - dy * go; z0 = z - dz * go;
+      }
+      const b = body[s]; let m = moving; if (m === M.cycle && bus[s]?.halts) m = M.halt; if ((m === M.eat || m === M.coffee) && !ready[b * K + m]) m = ready[b * K + M.sitlisten] ? M.sitlisten : M.sit; if (!ready[b * K + m]) { if (m >= M.sit && !(m in INSTEAD)) { a0[s] = C; last[s] = 0; continue; } m = INSTEAD[m] ?? M.idle; if (!ready[b * K + m]) m = ready[b * K + M.idle] ? M.idle : M.walk; } if (!ready[b * K + m]) continue; const previous = mv[s], fresh = last[s] !== frame - 1, w0 = fresh ? ahead : yaw[s], w1 = fresh ? w0 : m === M.cycle || m === M.halt ? ahead : w0 + wrap(ahead - w0) * turn; yaw[s] = w1; if (mv[s] !== m) { const l = mv[s], j = s * 3; if (!fresh && l !== 255 && (perched(l) || perched(m)) && Math.hypot(px - x, py - y, pz - z) < 1.4) { leap[j] = px - x; leap[j + 1] = py - y; leap[j + 2] = pz - z; } else leap[j] = leap[j + 1] = leap[j + 2] = 0; if (!fresh && l !== 255) { old[s] = row[s]; oldT[s] = C; soft[s] = m === M.cycle || m === M.halt ? FOOT_DOWN : seated(l) !== seated(m) || down(l) !== down(m) || perched(l) || perched(m) ? SLOW : SOFT; } else oldT[s] = -9; mv[s] = m; } if (car <= 0) { const l = tilt[s] = fresh ? lie : tilt[s] + (lie - tilt[s]) * turn * 0.5; if (Math.abs(l) > 0.002) { tx = Math.sin(w1) * l; tz = Math.cos(w1) * l; } } last[s] = frame;
+      { const g = TAKES[moving]; if (g && (g === NONE ? 0 : g) !== gear[s]) { gear[s] = g === NONE ? 0 : g; since[s] = C; } } // who plays tennis has the racket in hand from then on
       // Routes can arrive before a person's measured gait. Advance the
       // *drawn* walk or run by the real ground distance since its last
       // picture, including sidesteps, trimmed pieces and a change of pace.
@@ -199,13 +315,14 @@ export class Distant {
         }
         this.grade[s] = lie;
         if (lie) { tx = Math.sin(w1) * lie; tz = Math.cos(w1) * lie; }
-        phase = this.beat[s] = ((same ? this.beat[s] : Q[o + 10]) + advance / stride) % 1;
+        const beat = (same ? this.beat[s] : Q[o + 10]) + advance / stride;
+        phase = this.beat[s] = beat >= 0 && beat < 1 ? beat : beat % 1;
         if (same) { x0 = px; z0 = pz; }
         if (fd < 25 && C - oldT[s] >= soft[s] && (this.pivots?.[s] || Math.abs(w0 - w1) > .0001)) {
           this.pivot(s, n, m, phase, w1, w0, mx, mz, distance, stride, tall[s], same);
         } else if (this.pivots?.[s]) this.pivots[s] = null;
       } else if (this.pivots?.[s]) this.pivots[s] = null;
-      const base = b * PER + FIRST[m], column = base >> 14, N = FRAMES[m]; let r0, r1, f; const how = HOW[m]; if (playing(m)) { r0 = 0; r1 = 1; f = boardReach(C, s, t0, t1, Q[o + 10]); } else if (how === 2) { const S = SHARE[m]; if (S) { r0 = Math.min(N - 2, Math.floor(u * (N - 1))); while (r0 > 0 && S[r0] > u) r0--; while (r0 < N - 2 && S[r0 + 1] <= u) r0++; f = clamp((u - S[r0]) / (S[r0 + 1] - S[r0]), 0, 1); } else { const p = u * (N - 1); r0 = Math.min(N - 2, Math.floor(p)); f = p - r0; } r1 = r0 + 1; } else if (how) { const w = (onFoot || how === 3 ? phase : HOW[Q[o + 9]] === how ? Q[o + 10] + (Q[o + 11] - Q[o + 10]) * u : 0) % 1, p = (w < 0 ? w + 1 : w) * N; r0 = Math.floor(p) % N; f = p - Math.floor(p); r1 = (r0 + 1) % N; } else if (m === M.cycle) { const p = (((bus[s]?.crank ?? 0) / 6.283185307179586 % 1) + 1) % 1 * N; r0 = Math.floor(p) % N; f = p - Math.floor(p); r1 = (r0 + 1) % N; } else { const p = C * (N - 1) / LAST[m] + s * 2.618, j = Math.floor(p), q = 2 * (N - 1), i = j % q, i1 = (j + 1) % q; f = p - j; r0 = i < N ? i : q - i; r1 = i1 < N ? i1 : q - i1; }
+      const base = b * PER + FIRST[m], column = base >> 14, N = FRAMES[m]; let r0, r1, f; const how = HOW[m]; if (playing(m)) { r0 = 0; r1 = 1; f = boardReach(C, s, t0, t1, Q[o + 10]); } else if (how === 2) { const S = SHARE[m]; if (S) { r0 = Math.min(N - 2, Math.floor(u * (N - 1))); while (r0 > 0 && S[r0] > u) r0--; while (r0 < N - 2 && S[r0 + 1] <= u) r0++; f = clamp((u - S[r0]) / (S[r0 + 1] - S[r0]), 0, 1); } else { const p = u * (N - 1); r0 = Math.min(N - 2, Math.floor(p)); f = p - r0; } r1 = r0 + 1; } else if (how) { const w = onFoot ? phase : (how === 3 ? phase : HOW[moving] === how ? Q[o + 10] + (Q[o + 11] - Q[o + 10]) * u : 0) % 1, p = (w < 0 ? w + 1 : w) * N; r0 = Math.floor(p) % N; f = p - Math.floor(p); r1 = (r0 + 1) % N; } else if (m === M.cycle) { const p = (((bus[s]?.crank ?? 0) / 6.283185307179586 % 1) + 1) % 1 * N; r0 = Math.floor(p) % N; f = p - Math.floor(p); r1 = (r0 + 1) % N; } else { const p = C * (N - 1) / LAST[m] + s * 2.618, j = Math.floor(p), q = 2 * (N - 1), i = j % q, i1 = (j + 1) % q; f = p - j; r0 = i < N ? i : q - i; r1 = i1 < N ? i1 : q - i1; }
       row[s] = base + (f < 0.5 ? r0 : r1); const q = n * 16, k = C - oldT[s], g = k < soft[s] ? 1 - k / soft[s] : 0; if (g && (leap[s * 3] || leap[s * 3 + 1])) { const j = s * 3, g0 = Math.min(1, g + dt / soft[s]), w = g * g * (3 - 2 * g), v = g0 * g0 * (3 - 2 * g0); x += leap[j] * w; y += leap[j + 1] * w; z += leap[j + 2] * w; x0 += leap[j] * v; y0 += leap[j + 1] * v; z0 += leap[j + 2] * v; } F[q] = x; F[q + 1] = y; F[q + 2] = z; F[q + 3] = w1; F[q + 4] = x0; F[q + 5] = y0; F[q + 6] = z0; F[q + 7] = w0; F[q + 8] = (base & 16383) + r0 + (dye[s] & 1023) * 16384; F[q + 9] = (base & 16383) + r1 + (dye[s] >> 10) * 16384; F[q + 10] = f; F[q + 11] = tall[s] + 4 * column; F[q + 12] = old[s]; F[q + 13] = g * g * (3 - 2 * g); F[q + 14] = tx; F[q + 15] = tz;
       who[n] = s; see[n] = v ? 1 : 0; far[n] = fd; dist[n] = d; alpha[n] = Math.min(thin, clamp((C - a0[s]) / SOFT, 0, 1), a1[s] < 1e300 ? clamp(1 - (C - a1[s]) / SOFT, 0, 1) : 1); if (v && fd < REACH && this.dish) { const A = this.goods[base + r0], w = F[q + 13], G = this.goods[old[s]], low = car < 0 && car > -400 ? -car / 100 - SEAT * tall[s] : 0; if (A) this.dish.put(s, A, this.goods[base + r1] ?? A, f, x, y, z, w1, tall[s], low, fd, alpha[n] * (1 - w)); if (G && w > 0.01) this.dish.put(s + 1e6, G, G, 0, x, y, z, w1, tall[s], low, fd, alpha[n] * w); } if (v && fd < SWUNG && gear[s]) { const [part, bit] = GEAR[gear[s]], w = F[q + 13], now = club[row[s]] & bit, was = w > 0.01 && club[old[s]] & bit, a = Math.min(1, (SWUNG - fd) / 25, (C - since[s]) / SOFT) * alpha[n]; if (now) this.hand(n, row[s], a * (was || w <= 0.01 ? 1 : 1 - w), false, part, was || w <= 0.01); else if (was) this.hand(n, old[s], a * w, true, part); } if (v && fd < REACH) { const w = F[q + 13], near = Math.min(1, (REACH - fd) / BAND) * alpha[n]; if (thing[row[s]]) this.hand(n, row[s], near * (1 - w), false); if (w > 0.01 && thing[old[s]]) this.hand(n, old[s], near * w, true); } n++;
     } for (let j = 0; j < H.n; j++) { const i = H.of[j], q = i * 16, o = (n + j) * 16; for (let k = 0; k < 16; k++) F[o + k] = F[q + k]; if (H.row[j] >= 0) { const r = H.row[j]; F[o + 8] = F[o + 9] = r & 16383; F[o + 10] = 0; F[o + 11] = F[q + 11] % 4 + 4 * (r >> 14); } if (H.keep[j]) F[o + 12] += this.seed[who[i]] * 0.999; else { F[o + 12] = H.mode[j] + this.seed[who[i]] * 0.999; F[o + 13] = 0; } }
