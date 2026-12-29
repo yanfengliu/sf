@@ -74,7 +74,7 @@ export class Town {
     this.pages = new Pages(this.engine, houseMaterial(this.engine), LAYOUT, { verts: 1 << 19, slots: 4096, name: 'town-near' }); for (let k = 0; k < 3; k++) this.pages.page(); /* room set aside now, so that the first walk does not stall */ return this;
   }
   tables({ quads, homes }) { return [[quads, 4096], [homes, 5120]].map(([a, w]) => dataTexture(a, w, a.length / 4 / w, THREE.RGBAIntegerFormat, THREE.UnsignedIntType, 'RGBA32UI')); }
-  tiles(lot, index, show, tab = this.tables(lot).map(spend)) { const g = new THREE.BufferGeometry(); g.setIndex(index); const T = new Tiles(this.engine, townMaterial(...tab), { geo: g, start: lot.start, count: lot.count }, lot.ball, { show: new Uint8Array(lot.start.length).fill(show), name: 'town', blend: true }); if (index.array) release(g); return T; }
+  tiles(lot, index, show, tab = this.tables(lot).map(spend)) { const g = new THREE.BufferGeometry(); g.setIndex(index); const T = new Tiles(this.engine, townMaterial(...tab), { geo: g, start: lot.start, count: lot.count }, lot.ball, { show: new Uint8Array(lot.start.length).fill(show), name: 'town', blend: true, fixedBounds: true }); if (index.array) release(g); return T; }
   // The blocks of a lot get the numbers after those already there.
   put(lot, tiles) {
     const from = this.runs.length, more = (a, b) => { const o = new Float32Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; }; this.lots.push({ tiles, from }); for (const r of lot.runs) this.runs.push(r); this.ball = more(this.ball, lot.ball); this.fine = more(this.fine, lot.fine); lot.cells.forEach((c, k) => { if (!this.at.has(c)) this.at.set(c, []); this.at.get(c).push(from + k); });
