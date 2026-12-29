@@ -1,13 +1,13 @@
 // A group can share a material with a casting group without casting itself.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { gMaterial } from '../src/engine/materials.js';
 import { Tiles, turns } from '../src/engine/batch.js';
 
-const make = name => new THREE.RawShaderMaterial({ name, vertexShader: 'void main() { gl_Position = vec4(0.); }', fragmentShader: 'void main() {}' });
 const geo = new THREE.PlaneGeometry(1, 1);
 const group = { geo, start: [0], count: [6] };
 for (const cast of [false, true]) {
-  const mat = { main: make('deck'), shadow: make('deck-shadow') };
+  const mat = gMaterial({ name: 'deck', vert: 'void main() { gl_Position = vec4(0.); }', frag: 'void main() {}' });
   const calls = [], checks = [], gl = { fenceSync: () => ({}), flush() {}, getSyncParameter: () => 1, SIGNALED: 1, deleteSync() {} };
   const r = {
     getContext: () => gl, properties: new Map(),
@@ -21,6 +21,12 @@ for (const cast of [false, true]) {
   const engine = { r, opaque: new THREE.Scene(), casters: new THREE.Scene() };
   const makeTiles = shadow => new Tiles(engine, mat, group, [0, 0, 0, 1], { blend: true, shadow }).soft;
   const a = makeTiles(cast), b = makeTiles(!cast), t = turns(engine);
+  // A dissolving caster uses the same depth-only shadow sheet as a solid one.
+  for (const m of [mat, mat.soft]) {
+    assert(m.main.colorWrite);
+    assert(!m.shadow.colorWrite);
+    assert(!/\bout\s+vec4\s+\w+\s*;/.test(m.shadow.fragmentShader));
+  }
   const expect = async (soft, shadow, open) => {
     calls.length = checks.length = 0;
     await open();
