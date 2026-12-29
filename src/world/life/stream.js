@@ -550,6 +550,10 @@ export class Stream {
     if (!way.length) way = base.slice(0, 1);
     way = way.map(q => [...q]);
     // Only move the end of the drawn path. Keep the cached route and cost.
+    if (n.doorLinks) {
+      if (ka === END.door) n.joinDoor(way, W.wa[i], false);
+      if (kb === END.door) n.joinDoor(way, W.wb[i], true);
+    }
     if (rose?.street !== undefined && way[0][0] === n.de[W.wa[i]]) way[0][1] = rose.street;
     if (falls?.street !== undefined && way.at(-1)[0] === n.de[W.wb[i]]) way.at(-1)[2] = falls.street;
     const trim = (q, first) => {
@@ -590,7 +594,30 @@ export class Stream {
         legs.push([0, 1, 1.2, 0, -1, -1], [1, s.X.length - 1, 0.75, 0, -2, -1]);
       } else if (down || rose || by.length || guide) legs.push([0, s.X.length - 1, rose ? 0.75 : 1.2, 0, rose ? -2 : -1, -1]);
     } else { const c = n.at(way[0][0], way[0][1]); add(c[0], c[1], c[5], c[2]); }
-    let dry = Infinity; /* metres since the last crossing */ for (const [e, u0, u1] of way) { const kind = n.kind[e], a = s.X.length - 1, w = (WAIT[kind] ?? 0) * Math.abs(u1 - u0), l = n.len[e] * Math.abs(u1 - u0); if (CROSS(kind)) { const c = n.at(e, u0); if (a > 0 || start) { add(c[0], c[1], c[5], c[2]); } add(c[0], c[1], c[5], c[2], 1); const back = u0 > u1; if (Math.abs(u0 - (back ? 1 : 0)) * n.len[e] < 1.5) { const r = n.rim(e, back); if (r && (Math.max(r[4] + r[5], r[6] + r[7], r[8]) < 0.3 || hyp(r[0] - c[0], r[1] - c[1]) > dry + 1)) (s.bare ??= {})[s.X.length - 1] = true; /* nobody can stand there, or only back where one comes from: the middle of a street that is crossed in two pieces */ else if (r) { r[0] += sheet.x; r[1] += sheet.z; (s.rim ??= {})[s.X.length - 1] = r; } } } n.each(e, u0, u1, (x, z, h, _, y) => add(x, z, y, h)); dry = CROSS(kind) ? 0 : dry + l; legs.push([a, s.X.length - 1, Math.max(0.4, l / Math.max(l / 2.6, n.time(e, u0, u1) - w, 0.05)), w, kind, e]); }
+    let dry = Infinity; // metres since the last crossing
+    for (const [e, u0, u1, joined] of way) {
+      const kind = n.kind[e], a = s.X.length - 1, w = (WAIT[kind] ?? 0) * Math.abs(u1 - u0), l = n.len[e] * Math.abs(u1 - u0);
+      if (CROSS(kind)) {
+        const c = n.at(e, u0);
+        if (a > 0 || start) add(c[0], c[1], c[5], c[2]);
+        add(c[0], c[1], c[5], c[2], 1);
+        const back = u0 > u1;
+        if (Math.abs(u0 - (back ? 1 : 0)) * n.len[e] < 1.5) {
+          const r = n.rim(e, back);
+          // Keep people leaving the new sidewalk inside their crossing.
+          if (r && joined) {
+            const room = Math.max(0, n.at(e, .5)[2] - .30);
+            for (let j = 4; j <= 7; j++) r[j] = Math.min(r[j], room);
+          }
+          // Nobody can stand in the middle of a street crossed in two pieces.
+          if (r && (Math.max(r[4] + r[5], r[6] + r[7], r[8]) < 0.3 || hyp(r[0] - c[0], r[1] - c[1]) > dry + 1)) (s.bare ??= {})[s.X.length - 1] = true;
+          else if (r) { r[0] += sheet.x; r[1] += sheet.z; (s.rim ??= {})[s.X.length - 1] = r; }
+        }
+      }
+      n.each(e, u0, u1, (x, z, h, _, y) => add(x, z, y, h));
+      dry = CROSS(kind) ? 0 : dry + l;
+      legs.push([a, s.X.length - 1, Math.max(0.4, l / Math.max(l / 2.6, n.time(e, u0, u1) - w, 0.05)), w, kind, e]);
+    }
     if (stop) {
       const a = s.X.length - 1, narrow = falls && n.dclear?.[W.wb[i]];
       if (up) for (const q of [up.foot, up.top]) add(q[0], q[1], q[2], 1.2);
