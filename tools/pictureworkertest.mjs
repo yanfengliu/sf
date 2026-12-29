@@ -157,6 +157,37 @@ async function detailGroups(compressed) {
   assert.equal(late.sourceTexture, late.info.t);
 }
 
+// A small mip may precede a band of large rows. Finish a layer once,
+// without making a half-complete picture available or clearing it again.
+async function bands(stop) {
+  const rows = new Uint16Array(12);
+  let count = 0;
+  const gl = {
+    getExtension(name) { return name.includes('compression') ? {} : null; },
+    createTexture() { return {}; }, texParameteri() {}, texStorage3D() {}, pixelStorei() {},
+    compressedTexSubImage3D(t, l, x, y, z, w, h, n, f, part) {
+      count++;
+      if (!part[0]) { assert.equal(rows[l], 0); return; } // preliminary block
+      assert.equal(part[0], l + 1); assert.equal(w, 2048 >> l);
+      assert.equal(y, rows[l]); assert.equal(part.byteOffset, y * w);
+      rows[l] += h;
+    }
+  };
+  const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
+  const small = { sourceTexture: {} }, a = pic.array(2048, 4, 'rgb', 0, small);
+  pic.opening = [a];
+  const levels = Array.from(rows, (_, l) => new Uint8Array(Math.max(4, 2048 >> l) ** 2).fill(l + 1));
+  const done = pic.hand(a, 0, 1, job => pic.got({ job, size: 2048, levels }));
+  for (let i = 0; pic.busy; i++) {
+    assert(i < 8); assert.equal(a.sourceTexture, small.sourceTexture);
+    count = 0; pic.flush(i === stop);
+    if (i === stop) assert.equal(pic.busy, 0); else assert(count <= 4);
+  }
+  await done; pic.flush(true);
+  assert.equal(a.sourceTexture, a.info.t);
+  assert.deepEqual(Array.from(rows), Array.from(rows, (_, l) => 2048 >> l));
+}
+
 async function frame(populated) {
   const calls = [], gl = { getExtension() {}, pixelStorei() {}, compressedTexSubImage3D() { calls.push('upload'); } };
   const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
@@ -210,6 +241,7 @@ try {
   await maps('next'); await maps('partial'); await maps('none');
   for (const kind of ['rgba', 'xy']) for (const block of [false, true]) await openingSheet(kind, block);
   for (const block of [false, true]) await detailGroups(block);
+  for (const stop of [-1, 0, 2]) await bands(stop);
   await frame(false); await frame(true);
   assert.equal(own.size, 0); assert.equal(timers.size, 0);
 } finally {
