@@ -43,7 +43,9 @@ export class Pacer {
     // still works on the first refresh after moving a window. Leave
     // room for a rounded or slightly early timestamp, never catch up.
     this.elapsed += d;
-    if (this.elapsed < (this.every - .2) * this.refresh) return false;
+    // A burst of very short callbacks can underestimate the display
+    // period. Never wait out a second callback once 15 ms have elapsed.
+    if (this.elapsed < Math.min(15, (this.every - .2) * this.refresh)) return false;
     this.elapsed = 0;
     return true;
   }
