@@ -49,4 +49,5 @@ export const chapters = [
   ['quay', 'dbef14a', 'northeast', 'The end of the quay', 'Look along the paved edge and around the turn where the grass used to reach down to the water.'],
   ['recess', 'b033035', 'street', 'Through the porch', 'Two hillside entrances now lead through to the hall. Watch the first steps and the low ceiling.'],
   ['shadows', 'b90ef3e', 'run', 'Keeping up', 'At Alice Marble, watch for the shadows that used to linger behind the two runners.'],
+  ['split', 'ae07bb5', 'shoulder', 'When the doors part', 'Look over the shoulder of a visitor into a tiled room as the dark joint moves with the two doors.'],
 ];
