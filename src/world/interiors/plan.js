@@ -35,6 +35,18 @@ export function planOf(r, ops, known = null) {
   let cut = best.homes.length ? severed(best) : 0; if (cut > 0.3) for (const k of [best.ent.k + 1, best.ent.k - 1]) { const P = draw(r, ops, known, best.trim, best.way ?? 0, shut, k); if (P.ent?.k !== k || P.notes.includes(NONE) || !P.homes.length) continue; const c = severed(P); if (c < cut - 0.2 && miss(P) < miss(best) + 0.3) { best = P; cut = c; l = lost(P); } }
   // Nobody gets from the street door to a stair: it is tried in other places.
   let bar = best.homes.length ? barred(best) : null; if (bar) { const avoid = []; for (let i = 0; i < 5 && bar; i++) { avoid.push(...bar); const P = draw(r, ops, known, best.trim, best.way ?? 0, shut, best.door, avoid); if (!P.stairs.length || !P.homes.length || miss(P) > miss(best) + 0.3 || severed(P) > cut + 0.05) break; bar = barred(P); if (!bar) { best = P; l = lost(P); } } }
+  // The steps from the street can separate the lower and upper stairs.
+  // Retry with one shaft, only for two flats over a shared basement.
+  if (best.stoop && best.homes.length === 2 && best.stairs.length === 2 &&
+      best.homes.every(h => h.kind === 'home' && h.floors.length === 1) &&
+      best.stairs.every(s => s.owner < 0) && best.notes.includes('a shared stair without a hall')) {
+    const P = draw(r, ops, known, best.trim, 4, shut, best.door);
+    if (P.way === 4 && !P.notes.length && P.homes.length === 2 && P.homes.every((h, i) =>
+        h.kind === 'home' && h.area >= 18 && h.floors.length === 1 && h.floors[0] === best.homes[i].floors[0]) &&
+        !climbed(P).length && !stranded(P).length) {
+      best = P; l = 0;
+    }
+  }
   // After repartitioning, old counts can describe much larger homes.
   // Keep the chosen entrances and home indices. Assign rooms to each
   // new footprint using its own area without replaying the stair search.
@@ -246,6 +258,17 @@ function walkUp(P, up, low, u, ground = 0) {
   const typical = up[Math.min(n - 1, 1)], two = Math.max(...count) > 1, m = mat(ent), sets = [all, all.filter(l => l.k >= Math.min(ent.k, up[0].k)), up]; let q = null, served = null; const need = groups.length > 1 || two || low.length;
   if (need) for (const s0 of sets) { const set = stack1(s0); if (set.length < 2) continue; const c = anywhere(P, set, { dog: true, ent: { x: ent.side ? (ent.side > 0 ? ent.x - 500 : ent.x + 500) : (ent.x0 + ent.x1) / 2 }, zMin: -FAR }); if (!c.length) continue; const b = box(typical.loops), zc = (b[1] + b[3]) / 2, job = q => { const f = flightRects(q), left = minus(minus(typical.loops, f.solid), f.foot); if (two) return null; const alts = doorsOff(typical, left, f.foot); return alts.length ? { loops: left, touch: [alts[0].t], wins: typical.light, big: 13, axis: 'z' } : null; }; const as = c => up.map((l, i) => (count[i] > 1) === c && !(ground && i === 0) ? l : null).filter(Boolean), ones = as(false), twos = as(true), mostly = list => (list.includes(typical) ? typical : list.reduce((a, l) => (l.m2 > (a?.m2 ?? 0) ? l : a), null)), T1 = mostly(ones) ?? typical, T2 = mostly(twos) ?? typical; // floors with one home stay in one piece, floors with two come apart into halves
     const bias = q => { const f = flightRects(q), z = (f.foot[1] + f.foot[3]) / 2, b1 = () => { const shut = cutoff(minus(minus(T1.loops, f.solid), f.foot), 700); return Math.max(0, ent.side ? Math.hypot(z - (ent.z0 + ent.z1) / 2, (f.foot[0] + f.foot[2]) / 2 - ent.x) - 1500 : z - ent.z) / 7000 + (q.back ? 0.6 : 0) + (shut > 3 ? 2 + Math.min(40, shut) * 0.12 : 0); }; if (!two) return b1(); const s = split2(T2, f), b2 = (s ? s.bad : 30) + Math.max(0, z - zc) / 4000; return ones.length ? (b1() * ones.length + b2 * twos.length) / (ones.length + twos.length) : b2; }, street = set.find(l => l.k === ent.k), way = q => { if (!street) return 0; const f = flightRects(q), w = passage(P, street, minus(minus(street.loops, f.solid), f.foot), m, f.foot, within(street.loops, f.foot)); if (!w) return 8; const ps = parts(w.free).map(area).filter(a => a > 4); const shut = two || ps.length !== 1 ? 0 : cutoff(w.free, 700); return w.bad * 0.06 + (ps.length > 1 && !(two && up.includes(street)) ? 2 + Math.min(40, ps[1]) * 0.12 : shut > 3 ? 2 + Math.min(40, shut) * 0.12 : 0); }; served = set; { const v = c.map(q => [bias(q) + offWall(set, q), q]).sort((x, y) => x[0] - y[0]), pool = [...v.slice(0, 10), ...v.slice(10).filter((_, i) => i % Math.ceil(v.length / 12) === 0)].map(([b, q]) => [b + way(q), q]).sort((x, y) => x[0] - y[0]); const costs = new Map(pool.map(([b, q]) => [q, b])); q = two ? pool[0][1] : bestStair(P, set, pool.slice(0, 8).map(x => x[1]), job, q => costs.get(q) - offWall(set, q)); } if (q) break; }
+  if (!q && P.turn === 4 && !ground && !ent.side && P.stoop && low.length === 1 && up.length === 2 && ent.k === up[0].k) {
+    // Keep the shared landing just short of the landing of the street
+    // steps. Prefer the wall of the upper floor to a narrow gap beside it.
+    const levels = stack1([...low, ...up]), gap = t => ent.z - t.z1 - LAND;
+    const cost = t => gap(t) + offWall([up[1]], t) * 1000;
+    const picks = levels.length === 3 ? places(P, levels, { dog: 'round' })
+      .filter(t => t.back && gap(t) >= 0 && gap(t) < LAND / 2) : [];
+    if (picks.length) {
+      q = picks.sort((a, b) => cost(a) - cost(b))[0]; served = levels; P.way = 4;
+    }
+  }
   if (!q && up.length === 1 && u === 1) return house(P, up, low); if (q) addStair(P, { ...q, fromStreet: P.S.split }, served, -1); else if (all.length > 1) served = [all.find(l => l.k === ent.k) ?? up[0]]; else return stack(P, up, low, groups, count); const list = q ? [{ q, set: served }] : [], whole = [...new Set([...all, ...low])].sort((a, b) => a.k - b.k); list.push(...connect(P, whole, served, -1, l => { let s = l.loops; const t = steps(l, list.slice(0, q ? 1 : 0)); for (const r of [...t.solids, ...t.lands]) s = minus(s, r); if (l.k === ent.k) s = minus(s, m); return s; })); if (!list.length) return stack(P, up, low, groups, count); served = whole.filter(l => list.some(x => x.set.includes(l)));
   for (const l of served) { const t = steps(l, list), c = commons(P, l, t.solids, t.lands); l.pub = zone(P, l, -1, 'lobby', c.pub, { public: true }); l.free = c.free; }
   groups.forEach((g, gi) => { const ls = up.slice(g.from, g.to + 1).filter(l => served.includes(l)); if (!ls.length) return; if (ground && gi === 0) { for (const l of ls) stalls(P, l, l.free); return; } if (ls.length > 1) { home(P, ls.map((l, i) => ({ l, loops: l.free, touches: doorsOff(l, l.free, l.pub.loops).map(d => d.t) })), P.F.homes?.[nth(P)], { door: { k: ls[0].k }, stairInside: true }); return; } const l = ls[0]; if (g.c === 1) { const w = apart(l.free, l.pub.loops); home(P, [{ l, loops: w[0], touches: doorsOff(l, w[0], l.pub.loops).map(d => d.t) }], P.F.homes?.[nth(P)], { door: { k: l.k } }); for (const p of w.slice(1)) { if (livable(l, p, 38) && touching(p, l.pub.loops) > 900) home(P, [{ l, loops: p, touches: doorsOff(l, p, l.pub.loops).map(d => d.t) }], null, { door: { k: l.k }, extra: true }); else spare(P, l, p); } return; } // the other side of the stair is a flat of its own, even if no record knows it

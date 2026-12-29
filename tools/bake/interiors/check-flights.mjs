@@ -38,6 +38,47 @@ function level(w, zones, id, [x, z, y], entry, seen) {
   assert(front, 'no walk between the apartment entrance and private stair');
 }
 
+// A high street stoop used to split the two public landings. Walk
+// from both street doors to each home without entering the other one.
+{
+  const i = 1013, L = layout(rows[i], openings(rows[i]), known[i]), w = new Ways(ways(L));
+  const { zones, homes, lack, stairs } = L.P;
+  assert.deepEqual(lack, []);
+  assert.deepEqual(homes.map(h => h.floors), [[0], [1]]);
+  assert.equal(w.gates.length, 2);
+  assert.equal(stairs.filter(s => s.owner < 0).length, 2);
+  const garage = zones.find(z => z.use === 'garage');
+  const doors = homes.map(h => w.doors.find(d => d.kind === 'front' && zones[d.a].home === h.id));
+  const car = w.doors.find(d => d.a === garage.id || d.b === garage.id);
+  for (const g of w.gates) {
+    const at = t => g.at.map((v, j) => v + g.n[j] * t);
+    const start = w.walk(...at(-.3), g.y, ...at(.35));
+    assert(Math.hypot(start.x - at(.35)[0], start.z - at(.35)[1]) < .11);
+    for (const d of [...doors, car]) {
+      const target = d === car ? garage : zones[d.a];
+      const pass = [.42, .28, .54].some(t => {
+        const end = d.at.map((v, j) => v + d.n[j] * (target.id === d.a ? t : -t - d.deep));
+        if (w.free(...end, d.y)?.room !== target.id) return false;
+        const path = w.route(start.x, start.z, start.y, ...end, d.y, BODY, { n: 24000 });
+        if (!path) return false;
+        let p = start;
+        for (const [x, z] of path.slice(1)) {
+          const trail = [];
+          p = w.walk(p.x, p.z, p.y, x, z, BODY, trail);
+          if (Math.hypot(p.x - x, p.z - z) > .05) return false;
+          for (const [,,y,id,top] of trail) {
+            const r = zones[id];
+            if (top - y < TALL || r && r !== target && (r.home >= 0 || r.use === 'garage')) return false;
+          }
+        }
+        return w.floor(p.x, p.z, p.y)?.room === target.id;
+      });
+      assert(pass, 'blocked public route to room ' + target.id);
+    }
+  }
+  console.log('Both street entrances lead to both apartments and the garage.');
+}
+
 for (const [i,id,k,n] of [[0,2,2,3],[1896,1,2,2],[1133,3,3,4]]) {
   const L = layout(rows[i], openings(rows[i]), known[i]), w = new Ways(ways(L));
   const { homes, stairs, doors, zones, lack } = L.P, label = 'H'+i+'.'+id;
