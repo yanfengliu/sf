@@ -23,20 +23,26 @@ camera.updateMatrixWorld();
 const F = Object.assign(Object.create(Distant.prototype), {
   engine: { camera }, room: 0, frame: 1, clock: 0, top: 0, sits: false, asked: new Map(), sample: noop, ask: noop, bus: [],
   crowd: { more: noop }, clothes: { pick: () => 0, hair: () => 0 }, eye: new Vector3(), way: { x: 0, z: 0, turn: 0 },
+  support: new Uint8Array(people.length * 4),
   ready: new Uint8Array(people.length * MOVES.length), gait: new Float32Array(people.length * 2),
   hands: { n: 0 }, men: new Float32Array(16384), tMen: { clearUpdateRanges: noop, addUpdateRange: noop },
   thing: [], club: [], high: items.map(it => it.H)
 });
-const contacts = {};
+const contacts = {}, stance = {};
 const stat = [[], []], feet = [[], []];
 function cycle(v, m) {
-  const b = new Build(v.it, 1), { rows, gait } = atlas(v, m), N = FRAMES[m], mats = Float32Array.from(rows, DataUtils.fromHalfFloat);
+  const b = new Build(v.it, 1), { rows, gait, support } = atlas(v, m), N = FRAMES[m], mats = Float32Array.from(rows, DataUtils.fromHalfFloat);
   assert(gait > .3 && gait < 4 && mats.every(Number.isFinite));
   const index = m === M.walk ? 0 : 1;
+  if (index) F.support.set(support, 4 * v.k);
   for (let s = 0; s < 2; s++) {
-    let prev;
+    let prev, first = N, last = 0;
     for (let i = 0; i <= N; i++) {
       const p = [0, 1, 2].map(j => sole(b, s, j, mats, (i % N) * ROW));
+      const local = i - s * N / 2;
+      if (index && local >= 0 && local < N / 2 && p.some(q => Math.abs(q[1]) < .0005)) {
+        first = Math.min(first, local); last = Math.max(last, local);
+      }
       for (const q of p) q[2] += gait * i / N;
       if (prev) for (let j = 0; j < 3; j++) {
         const a = prev[j], c = p[j];
@@ -44,21 +50,28 @@ function cycle(v, m) {
       }
       prev = p;
     }
+    if (index) {
+      assert(first < last);
+      assert.equal(support[2 * s], first);
+      assert.equal(support[2 * s + 1], last);
+    }
   }
   return { gait, b, mats };
 }
-function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0, far = 0, pivot = false) {
+function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0, far = 0, pivot = 0, phase) {
   const index = m === M.walk ? 0 : 1, N = FRAMES[m], stride = gait * k;
   const key = v.k * 2 + index, s = 0, z = far, top = index ? 5.1 : 1.85;
   F.gait[key] = early ? 1.3 : gait;
   F.come(s, v.k, k, -1);
+  if (phase !== undefined) F.step[s] = phase;
   F.piece(s, m, 0, 0, z, 0, 0, grade * top, z + top, 1, 0);
-  F.piece(s, m, 0, grade * top, z + top, 1, pivot ? .4 * top : 0, grade * top * 1.4, z + top * (pivot ? 1 : 1.4), 2, pivot ? Math.PI / 2 : 0);
+  F.piece(s, m, 0, grade * top, z + top, 1, pivot * .4 * top, grade * top * 1.4, z + top * (pivot ? 1 : 1.4), 2, pivot * Math.PI / 2);
   // Change the last part halfway along a queued piece, then wait.
-  const X = pivot ? .2 * top : 0, Z = z + top * (pivot ? 1 : 1.2);
-  F.piece(s, m, X, grade * top * 1.2, Z, 1.5, X, grade * top * 1.2, Z, 1.8, pivot ? Math.PI / 2 : 0);
+  const X = pivot * .2 * top, Z = z + top * (pivot ? 1 : 1.2);
+  F.piece(s, m, X, grade * top * 1.2, Z, 1.5, X, grade * top * 1.2, Z, 1.8, pivot * Math.PI / 2);
   F.gait[key] = gait;
   F.ready[v.k * MOVES.length + m] = 1;
+  const planted = [];
   let old;
   camera.position.set(.08, side ? 1.6 : 5, z + (side ? 1.8 : 10));
   camera.updateMatrixWorld();
@@ -72,7 +85,8 @@ function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0
     if (old) {
       const travel = Math.hypot(x - old.x, y - old.y, z - old.z);
       const error = ((c - old.c + 1.5) % 1 - .5) * stride - travel;
-      stat[index].push(Math.abs(error));
+      if (phase === undefined) stat[index].push(Math.abs(error));
+      else assert(Math.abs(error) < .00025);
     }
     const O = Math.floor(c * N), h = c * N - O, o = (O + 1) % N;
     const soles = [];
@@ -94,10 +108,16 @@ function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0
       }
       W.add(new Vector3(a[0],a[1],a[2]));
       soles.push(W);
-      const prev = old?.soles[soles.length-1];
+      const j = soles.length - 1, prev = old?.soles[j];
+      if (!prev) planted[j] = W;
       if (prev) {
         const d = W.distanceTo(prev), key = (side ? 'pass' : grade ? 'grade' : pivot ? 'turn' : far ? 'far' : 'level') + index;
-        (contacts[key] ??= []).push(d);
+        // Slow drift can pass a frame-to-frame limit, especially at 240 Hz.
+        // Keep the first point of each continuous contact as a second check.
+        const total = W.distanceTo(planted[j]);
+        stance[key] = Math.max(stance[key] ?? 0, total);
+        if (phase === undefined) (contacts[key] ??= []).push(d);
+        else assert(d < (index ? .003 : .001));
       }
     }
     old = { x, y, z, c, soles };
@@ -105,13 +125,18 @@ function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0
 }
 for (const v of people) for (const m of [M.walk, M.run]) {
   const gait = cycle(v, m);
-  simulate(v, m, gait, 60, 1, true);
-  simulate(v, m, gait, 60, 1, true, false, 0, 0, true);
-  if (v.k % 8) continue;
-  simulate(v, m, gait, 24, .78, false);
-  simulate(v, m, gait, 120, 1.1, true, false, .15);
-  simulate(v, m, gait, 240, .92, true, true);
-  simulate(v, m, gait, 240, 1, false, false, 0, 8750);
+  for (const hz of [60, 120, 240]) {
+    simulate(v, m, gait, hz, 1, true);
+    simulate(v, m, gait, hz, 1, true, false, 0, 0, 1);
+    simulate(v, m, gait, hz, 1.1, true, false, .15);
+    simulate(v, m, gait, hz, .92, true, true);
+    simulate(v, m, gait, hz, 1, false, false, 0, 8750);
+    // Turn either way on different parts of the running stride.
+    if (m === M.run) for (const sign of [-1, 1]) for (let j = 0; j < 6; j++) {
+      simulate(v, m, gait, hz, 1, true, false, 0, 0, sign, (j + .1) / 6);
+    }
+  }
+  if (v.k % 8 === 0) simulate(v, m, gait, 24, .78, false);
 }
 function report(key, a) {
   a.sort((a,b) => a - b);
@@ -121,7 +146,9 @@ report('walk pivot', feet[0]); report('run pivot', feet[1]);
 report('walk phase', stat[0]); report('run phase', stat[1]);
 
 for (const scenario of ['level', 'turn', 'pass', 'grade', 'far']) for (const k of [0, 1]) {
-  const a = contacts[scenario + k];
+  const a = contacts[scenario + k], slip = stance[scenario + k];
+  console.log('  full contact, worst mm', +(slip * 1000).toFixed(4));
+  assert(slip < (k ? .0035 : .0015), 'drift during ' + scenario);
   report(scenario + (k ? ' run' : ' walk'), a);
   assert(a.length > 100 && a.every(d => d < (k ? .003 : .001)), 'shoe slip during ' + scenario);
 }

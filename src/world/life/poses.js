@@ -62,6 +62,29 @@ function idleArms(reel, sex) {
   } };
 }
 
+// Running includes a flight phase. Read the actual heel, ball and toe
+// from the rows the shader will use. Some runners touch down a frame
+// earlier on one side. Do this once per stride, off the render path.
+function support(b, rows, n) {
+  const frames = new Uint8Array(4), read = DataUtils.fromHalfFloat;
+  for (let side = 0; side < 2; side++) {
+    const g = b.foot[side], k = 2 * side;
+    let first = n, last = 0;
+    for (let part = 0; part < 3; part++) {
+      const bone = part ? I.toe[side] : I.foot[side];
+      const d = (part === 2 ? g.tip : part ? 0 : -g.heel) / b.k;
+      const x = b.b[bone * 3] + d * g.f[0], y = b.b[bone * 3 + 1] - (part ? g.th : g.h) / b.k, z = b.b[bone * 3 + 2] + d * g.f[2];
+      for (let i = 0; i < n / 2; i++) {
+        const j = (i + side * n / 2) * ROW + bone * 12 + 4;
+        const h = read(rows[j]) * x + read(rows[j + 1]) * y + read(rows[j + 2]) * z + read(rows[j + 3]);
+        if (Math.abs(h) < .0005) { first = Math.min(first, i); last = Math.max(last, i); }
+      }
+    }
+    frames[k] = first; frames[k + 1] = last;
+  }
+  return frames;
+}
+
 export function* pose(C, v, m) {
   const n = FRAMES[m], S = new Float32Array(ROW), rows = new Uint16Array(ROW * n);
   const out = { body: v.k, m, rows, thing: new Uint8Array(n), mode: new Uint8Array(n), club: new Uint8Array(n), goods: [] };
@@ -87,6 +110,7 @@ export function* pose(C, v, m) {
       write(i);
     }
     out.gait = length * 2;
+    if (m === M.run) out.support = support(p.b, rows, N);
   };
   if (m === M.walk) { // one round of two steps on level ground, taken out of a walk that has found its rhythm
     const road = [[0, 0, 0], [0, 0, 16]], routes = [new Route(road), new Route([...road].reverse())], h = p.H / 1.75, fem = it.sex === 'f', names = C.M.names(it.age > 60 ? /^walk_(slow|stroll)_0\d$/ : it.child ? /^walk_neutral(_0\d)?$/ : /^walk_(neutral(_0\d)?|stroll_0\d|slow_0\d|cool_0\d|self-assured)$/, it.sex), a = C.M.get(names[Math.floor(rnd(seed, 11) * names.length)]), a2 = C.M.get(names[Math.floor(rnd(seed, 16) * names.length)]); p.gait = [a, a2, 0.35 * rnd(seed, 17)]; const D = Math.PI / 180, speed = clamp(a.gait.len / a.gait.dur * 0.92 * 1.02, 0.95, 1.36) * (it.child ? 0.92 : 1);

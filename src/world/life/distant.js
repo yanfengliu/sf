@@ -105,6 +105,7 @@ export class Distant {
     this.atlas = new Uint16Array(COUNT * 24 * PER * n); this.tAtlas = dataTexture(this.atlas, COUNT * 6, PER * n, THREE.RGBAFormat, THREE.HalfFloatType);
     // Reserve the texture without sending an empty table. Only complete rows from install() can be drawn.
     this.tAtlas.source.dataReady = false;
+    this.support = new Uint8Array(n * 4); // first and last grounded run frames per foot
     this.ready = new Uint8Array(n * MOVES.length); this.gait = new Float32Array(n * 2).fill(1.3); /* metres in one round of two steps, walking and running */ this.play = null; /* swings (../play) */ this.basic = crowd.M.list.length; this.cursor = 0; this.men = new Float32Array(WIDE * 4); this.tMen = dataTexture(this.men, WIDE, 1, THREE.RGBAFormat, THREE.FloatType);
     const S = crowd.draw.shared, u = v => ({ value: v }), mat = this.mat = gMaterial({ name: 'residents', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: { tList: u(null), tMen: u(this.tMen), tAtlas: u(this.tAtlas), tPt: S.tPt, tBw: S.tBw, tWho: S.tWho, tDye: u(this.tDye), tSC: S.tSC, tSN: S.tSN, uFew: S.uFew } }); for (const m of [mat.main, mat.shadow]) m.vertexShader = EXT + m.vertexShader;
     const bytes = A.geo.index.elementSize ?? A.geo.index.array.BYTES_PER_ELEMENT, start = [], count = [], table = []; P.forEach(p => { for (let l = 1; l < 5; l++) { start.push(p.lods[l].start / bytes); count.push(p.lods[l].count); table.push(p.k); } }); this.kit = start.length; for (const k of KIT) for (const l of (A.things[k] ?? A.things.racket).lods) { start.push(l.start / bytes); count.push(l.count); table.push((A.things[k] ?? A.things.racket).k); } this.thing = new Uint8Array(2 * SECOND); this.mode = new Uint8Array(2 * SECOND); this.club = new Uint8Array(2 * SECOND); /* rows with a place for what is carried: bits of GEAR */ this.goods = new Array(2 * SECOND); this.dish = null; /* what lies before those who eat and drink, by the row of the atlas */ this.hands = { n: 0, of: new Uint32Array(HANDS), row: new Int32Array(HANDS), part: new Uint8Array(HANDS), keep: new Uint8Array(HANDS), mode: new Uint8Array(HANDS), fade: new Float32Array(HANDS) }; const group = (scene, m, name) => new Group(engine, scene, A.geo, m, { start, count }, { name, table });
@@ -312,7 +313,13 @@ export class Distant {
           // Limit the lean on steps and when crossing a sharp terrain seam.
           const g = clamp(dy / Math.sqrt(length), -.18, .18), stretch = Math.sqrt(1 + g * g);
           lie = -g / stretch;
-          advance *= stretch;
+          if (!same) advance *= stretch;
+        }
+        // On a change of grade (including the final step into a stop),
+        // this frame still covered part of the previous piece.
+        if (same && y !== py) {
+          const rise = Math.min(Math.abs(y - py), .18 * distance);
+          advance = Math.sqrt(distance * distance + rise * rise);
         }
         this.grade[s] = lie;
         if (lie) { tx = Math.sin(w1) * lie; tz = Math.cos(w1) * lie; }
@@ -351,11 +358,16 @@ export class Distant {
     if (!a && Math.abs(spin) < .0001) return;
     if (!a) a = states[s] = new Float64Array(6);
     const sn = Math.sin(yaw), cs = Math.cos(yaw), running = m === M.run;
+    // A heel already bears weight on the first sample after the run
+    // wraps for some bodies. Release the correction only in the air.
+    const reach = scale * (running ? .31 * this.high[this.body[s]] : .54);
     let active = false;
     for (let i = 0; i < 2; i++) {
       const q = 3 * i, t = (phase + i * .5) % 1;
-      const swing = running ? t < .15 || t > .385 : t >= .62;
-      const left = (running && t < .15 ? .15 - t : (running ? 1.15 : 1) - t);
+      const j = this.body[s] * 4 + 2 * i;
+      const plant = running ? this.support[j] / FRAMES[M.run] : 0;
+      const swing = running ? t < plant || t > this.support[j + 1] / FRAMES[M.run] : t >= .62;
+      const left = (t < plant ? plant : 1 + plant) - t;
       const w = swing ? Math.max(0, 1 - 5 * advance / (left * stride)) : left > 1 - advance / stride ? 0 : 1;
       const turn = clamp(a[q] + spin, -1.7, 1.7);
       let x = a[q + 1] + Math.sin(yaw + turn) * advance - mx;
@@ -365,7 +377,7 @@ export class Distant {
       const fore = (.25 - t) * stride, side = (i ? -.055 : .055) * scale;
       const ax = Math.sin(yaw + turn) * fore + Math.cos(yaw + turn) * side;
       const az = Math.cos(yaw + turn) * fore - Math.sin(yaw + turn) * side;
-      const d = (x + ax) ** 2 + (z + az) ** 2, limit = Math.max(.54 * scale, Math.abs(fore) + .05);
+      const d = (x + ax) ** 2 + (z + az) ** 2, limit = Math.max(reach, Math.abs(fore) + .05);
       if (!swing && d > limit * limit) { const k = limit / Math.sqrt(d); x = (x + ax) * k - ax; z = (z + az) * k - az; }
       a[q] = turn * w; a[q + 1] = x *= w; a[q + 2] = z *= w;
       if (Math.abs(a[q]) > .0002 || x * x + z * z > 1e-8) active = true;
@@ -483,7 +495,7 @@ export class Distant {
   // For stills: every movement that is wanted is there.
   async whole() { if (this.sits) await this.crowd.more(); this.sample(1e9); }
   where(r) { return ((r & 16383) * 2 + (r >> 14)) * COUNT * 12; } // where a row of the table begins
-  install({ body, m, rows, thing, mode, club, goods, gait, fists, racket, mitt }) {
+  install({ body, m, rows, thing, mode, club, goods, gait, support, fists, racket, mitt }) {
     const K = MOVES.length, k = body * K + m; if (this.ready[k]) return; // a still may have finished it while the helper was busy
     const v = this.people[body], base = body * PER + FIRST[m];
     for (let i = 0; i < FRAMES[m]; i++) {
@@ -491,6 +503,7 @@ export class Distant {
       this.thing[r] = thing[i]; this.mode[r] = mode[i]; this.club[r] = club[i]; this.goods[r] = goods[i];
     }
     this.tAtlas.source.dataReady = true; this.tAtlas.needsUpdate = true;
+    if (support) this.support.set(support, body * 4);
     if (gait) this.gait[body * 2 + (m === M.run ? 1 : 0)] = gait;
     if (racket) v.club = this.fixed(racket); if (mitt) v.mitt = this.fixed(mitt); v.fists ??= fists; this.ready[k] = 1;
     for (const [set, from, put] of [[CLUBS, M.racket, v.club], [MITTS, M.catch, v.mitt]]) if (put) for (const q of m === from ? set : set.has(m) ? [m] : []) if (this.ready[v.k * K + q]) for (let i = 0; i < FRAMES[q]; i++) put(v.k * PER + FIRST[q] + i);
