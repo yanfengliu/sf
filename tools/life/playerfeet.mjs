@@ -30,12 +30,16 @@ function replay(hz, tread, rise, offset) {
   p.far = 20;
   const floor = tread ? (x, z) => Math.floor((z + offset) / tread) * rise : (x, z) => .1 * z;
   const c = { sf: { groundAt: floor }, cam: { position: {} }, yaw: Math.PI };
-  const dt = 1 / hz, blend = 1 - Math.exp(-dt / .045);
   const stats = { walk: 0, run: 0, idle: 0 };
   let previous, x = 0, z = 0, lead = 0, speed = 0, worst = 0;
   try {
-    for (let i = 0; i < (tread ? 6 : 12) * hz; i++) {
-      const t = i / hz;
+    const end = (tread ? 6 : 12) * 240;
+    for (let tick = 0; tick < end;) {
+      // A mixed trip changes display mid-stride. Keep an integer clock
+      // so the walk and run transitions occur at reproducible times.
+      const rate = hz || [60, 240, 120, 240, 60, 120][Math.floor(tick / 60) % 6];
+      const t = tick / 240, dt = 1 / rate, blend = 1 - Math.exp(-dt / .045);
+      tick += 240 / rate;
       if (tread) {
         lead += ((t < .4 || t > 5.1 ? 0 : 1.3) - lead) * blend;
         speed += (lead - speed) * blend;
@@ -69,10 +73,10 @@ function replay(hz, tread, rise, offset) {
   assert.ok(worst < (tread ? .002 : .001), 'contact moved ' + worst);
   return worst * 1000;
 }
-for (const hz of [24, 60, 120, 240]) {
+for (const hz of [24, 60, 120, 240, 0]) {
   const hill = replay(hz);
   let stairs = 0;
   for (const width of [.28, .3, .32, .34, .38]) for (const start of [.01, .06, .11, .16, .21, .26])
     for (const rise of [-.168, .168]) stairs = Math.max(stairs, replay(hz, width, rise, start));
-  console.log(hz, 'Hz, worst contact movement in mm, hill', hill.toFixed(3), 'stairs', stairs.toFixed(3));
+  console.log(hz || 'mixed', 'Hz, worst contact movement in mm, hill', hill.toFixed(3), 'stairs', stairs.toFixed(3));
 }
