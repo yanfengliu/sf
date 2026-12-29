@@ -52,6 +52,8 @@ export class Bounce {
     const [x0, z0, x1, z1] = box, w = x1 - x0, h = z1 - z0, W = Math.ceil(w / texel), H = Math.ceil(h / texel), nx = Math.ceil(w / space), nz = Math.ceil(h / space); this.e = engine; this.size = [W, H]; this.box = box;
     const tG = new THREE.DataTexture(new Uint16Array(nx * nz * 4), nx * 2, nz * 2, THREE.RedFormat, THREE.HalfFloatType); tG.minFilter = tG.magFilter = THREE.LinearFilter; tG.needsUpdate = true; const near = { filter: THREE.NearestFilter, type: THREE.FloatType };
     this.top = rt(W, H); this.topC = rt(W, H, { type: THREE.UnsignedByteType }); this.sunH = rt(W, H, { ...near, format: THREE.RGFormat }); const P = () => { const t = rt(nx * COLS, nz * ROWS, { count: 3 }); return t; }; this.vol = P(); this.N = [nx, nz];
+    // Retire the old handles before a restored context can request a different format.
+    engine.r.domElement?.addEventListener('webglcontextlost', this.top.dispose.bind(this.top));
     this.u = { tTop: { value: this.top.texture }, tTopC: { value: this.topC.texture }, tSunH: { value: this.sunH.texture }, tPG: { value: tG }, uBox: { value: new THREE.Vector4(x0, z0, w, h) }, uTopY: { value: new THREE.Vector3(1e3, 1e3, 0) }, uPN: { value: new THREE.Vector3(nx, nz, space) }, tP0: { value: null }, tP1: { value: null }, tP2: { value: null }, uPOn: { value: 0 }, uLevel: { value: 1 }, tFarH0: { value: engine.afar.levels[0].h.texture }, tFarH1: { value: engine.afar.levels[1].h.texture } }; this.was = 1; this.sum = 0;
     const dirs = new Float32Array(DIRS * 4); for (let i = 0; i < DIRS; i++) { const y = 1 - 2 * (i + 0.5) / DIRS, r = Math.sqrt(1 - y * y), a = i * 2.399963; dirs.set([Math.cos(a) * r, y, Math.sin(a) * r, 0], ((i * 37) % DIRS) * 4); } // each slice gets directions from all round
     const tD = new THREE.DataTexture(dirs, DIRS, 1, THREE.RGBAFormat, THREE.FloatType); tD.needsUpdate = true;
@@ -81,7 +83,10 @@ export class Bounce {
   // Bare ground, which the probe layers follow.
   ground(at) { const t = this.u.tPG.value, { data, width: a, height: b } = t.image, [x0, z0, x1, z1] = this.box; for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) data[j * a + i] = THREE.DataUtils.toHalfFloat(at(x0 + (i + 0.5) / a * (x1 - x0), z1 - (j + 0.5) / b * (z1 - z0))); t.needsUpdate = true; }
   // Take the picture from above. trees: meshes that belong to the crown layer; skip(mesh): what to leave out; top: how high roofs and trees reach at most, where a ray may stop looking.
-  photograph(trees, skip = () => false, whole = false, top = [230, 230]) {
+  photograph(trees, skip = () => false, whole = false, top = [230, 230], sheltered = false) {
+    // Lighting needs only roofs and crowns. The harbour survey also needs the unclamped height.
+    const format = sheltered ? THREE.RGFormat : THREE.RGBAFormat;
+    if (this.top.texture.format !== format) { this.top.dispose(); this.top.texture.format = format; }
     const e = this.e, r = e.r, [x0, z0, x1, z1] = this.box, [W, H] = this.size, Y = 2000, range = 2050, w = x1 - x0, h = z1 - z0, cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0, range); cam.fov = 1; cam.position.set((x0 + x1) / 2, Y, (z0 + z1) / 2);
     cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0))); cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.updateProjectionMatrix();
     // Only the first packed word supplies the colour seen from above.

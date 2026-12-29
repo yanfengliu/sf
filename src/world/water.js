@@ -145,13 +145,30 @@ export class Water {
       for (let s = 0; s < A; s++) { const a = sg > 0 ? A - 1 - s : s, pa = a + sg; for (let b = 0; b < B; b++) { const o = wide ? b * W + a : a * W + b; if (D[o]) { F[o] = 0; continue; } const pb = b + sl; let v; if (pa < 0 || pa >= A || pb < 0 || pb > B - 1) v = outer ? outer(x0 + ((wide ? pa : pb) + 0.5) * res, z0 + ((wide ? pb : pa) + 0.5) * res) : far; else { const b0 = Math.min(B - 2, Math.floor(pb)), f = pb - b0, i0 = wide ? b0 * W + pa : pa * W + b0, i1 = i0 + (wide ? W : 1); v = F[i0] * (1 - f) + F[i1] * f; } F[o] = Math.min(far, v + step); } } for (let i = 0; i < sum.length; i++) sum[i] += F[i] * w; }
     for (let i = 0; i < sum.length; i++) sum[i] /= ws; return { W, H, D, F: sum, box: [x0, z0, x1, z1], res };
   }
+  // Check the downloaded pair and the two maps made by a preparation visit.
+  // A failed read can leave a full-sized map where even the piers are open water.
+  shelterIssue(maps) {
+    if (!Array.isArray(maps) || maps.length !== 2) return 'the map of the harbour is missing';
+    for (let i = 0; i < 2; i++) {
+      const { W, H, box, res, data, name } = maps[i] ?? {}, a = data?.a?.array, area = i ? 'harbour' : 'shore';
+      if (name && name !== area || !Number.isInteger(W) || !Number.isInteger(H) || W < 1 || H < 1 || !(a instanceof Uint8Array) || a.length !== W * H * 4 ||
+          !Number.isFinite(res) || res <= 0 || !Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite) || W !== Math.round((box[2] - box[0]) / res) || H !== Math.round((box[3] - box[1]) / res)) return 'incomplete map of the ' + area;
+      // Look at opposite corners first. There is usually no need to visit the rest.
+      const end = a.length - 4;
+      let dry = !a[end], wet = !!a[end], relief = !i || a[end + 2] !== a[2];
+      for (let k = 0; k < end && !(wet && dry && relief); k += 4) { if (a[k]) wet = true; else dry = true; if (a[k + 2] !== a[2]) relief = true; }
+      if (!dry || !wet) return 'the ' + area + ' survey has no ' + (wet ? 'land' : 'water');
+      if (!relief) return 'the harbour survey has constant water depth';
+    }
+    return null;
+  }
   // Two maps: the city's north shore at 10 m from the terrain, and the harbour at 2 m from the picture taken from above, piers and ships included. They come finished from public/world/lee.bin (tools/prepare.mjs).
   setShelter(maps) { maps.forEach((m, i) => { const t = new THREE.DataTexture(m.data.a.array, m.W, m.H, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; this.u[i ? 'tLeeN' : 'tLee'].value = t; this.u[i ? 'uLeeN' : 'uLee'].value.set(m.box[0], m.box[1], m.W * m.res, m.H * m.res); }); }
   survey(groundAt, bounce) {
     const code = f => Math.min(255, Math.round(Math.log2(1 + f / 8) / 10 * 255)), tex = (m, shore, bed) => { const d = new Uint8Array(m.W * m.H * 4); for (let i = 0; i < m.W * m.H; i++) { d[i * 4] = code(m.F[i]); d[i * 4 + 1] = shore ? Math.min(255, shore[i] / 60 * 255) : 255; d[i * 4 + 2] = bed ? Math.max(0, Math.min(255, (SEA - bed[i]) / 2 * 255)) : 255; d[i * 4 + 3] = 255; } return { W: m.W, H: m.H, box: m.box.map(v => +v), res: m.res, data: { a: { array: d } } }; };
     const wide = this.shelter([-9000, -3590, 5600, 600], 10, (x, z) => groundAt(x, z) > SEA + 0.35), { W, H, D } = wide, s = new Float32Array(W * H); for (let i = 0; i < s.length; i++) s[i] = D[i] ? 0 : 1e4; // distance to the shore, two sweeps
     for (let j = 1; j < H; j++) for (let i = 1; i < W - 1; i++) { const o = j * W + i; s[o] = Math.min(s[o], s[o - 1] + 10, s[o - W] + 10, s[o - W - 1] + 14.1, s[o - W + 1] + 14.1); } for (let j = H - 2; j >= 0; j--) for (let i = W - 2; i > 0; i--) { const o = j * W + i; s[o] = Math.min(s[o], s[o + 1] + 10, s[o + W] + 10, s[o + W + 1] + 14.1, s[o + W - 1] + 14.1); }
-    const out = [tex(wide, s)]; if (!bounce?.ready) return out;
+    const out = [tex(wide, s)]; if (!bounce?.ready || bounce.top.texture.format !== THREE.RGBAFormat) return out;
     // The height picture is RGBA16F. Three reads its half-float words into Uint16Array.
     const [bx0, bz0, bx1, bz1] = bounce.box, [tw, th] = bounce.size, rows = Math.ceil(th * 480 / (bz1 - bz0)), a = new Uint16Array(tw * rows * 4);
     this.e.r.readRenderTargetPixels(bounce.top, 0, th - rows, tw, rows, a);
