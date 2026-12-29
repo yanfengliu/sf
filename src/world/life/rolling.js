@@ -15,7 +15,7 @@ import { CAR, corners, lean, paintOf } from '../objects.js';
 import { STATE } from './driving.js';
 import { AS } from './cabs.js';
 
-const HALF = 2048, RING = 20, W = 11, FAR = [22, 70, 250, 1150], FADE = 0.12, SOFT = 0.35, SHADE = 220, RADIUS = 3.1, TURNS = 400, hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v; // TURNS: states taken in per frame
+const HALF = 2048, RING = 20, W = 10, FAR = [22, 70, 250, 1150], FADE = 0.12, SOFT = 0.35, SHADE = 220, RADIUS = 3.1, TURNS = 400, hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v; // TURNS: states taken in per frame
 const CABS = [['Yellow', [0.78, 0.50, 0.03]], ['Yellow', [0.78, 0.50, 0.03]], ['Red', [0.52, 0.045, 0.04]], ['White', [0.84, 0.84, 0.83]], ['Green', [0.10, 0.30, 0.16]]], big = s => s[0].toUpperCase() + s.slice(1);
 
 export class Rolling {
@@ -69,14 +69,21 @@ export class Rolling {
       const px = fx - zx * m.front, py = yf - zy * m.front, pz = fz - zz * m.front, q = s * 12, fresh = last[s] !== frame - 1 || this.dt === 0; it.x = px; it.y = py; it.z = pz;
       const dist = hyp(px - e.x, py + 0.7 - e.y, pz - e.z), far = dist * zoom, see = sees(px, py + 0.7, pz, RADIUS) >= 0, gone = far > FAR[3] || !see && dist > SHADE; const b = k * 32; if (!gone) { D[b] = xx; D[b + 1] = yx; D[b + 2] = zx; D[b + 3] = px; D[b + 4] = xy; D[b + 5] = yy; D[b + 6] = zy; D[b + 7] = py; D[b + 8] = xz; D[b + 9] = yz; D[b + 10] = zz; D[b + 11] = pz; D[b + 12] = it.tint[0]; D[b + 13] = it.tint[1]; D[b + 14] = it.tint[2]; D[b + 15] = 1; for (let j = 0; j < 12; j++) D[b + 16 + j] = fresh ? D[b + j] : M[q + j]; }
       if (!fresh) P.set(it.M, q); M[q] = xx; M[q + 1] = yx; M[q + 2] = zx; M[q + 3] = px; M[q + 4] = xy; M[q + 5] = yy; M[q + 6] = zy; M[q + 7] = py; M[q + 8] = xz; M[q + 9] = yz; M[q + 10] = zz; M[q + 11] = pz; if (fresh) P.set(it.M, q); it.last = frame; it.alpha = Math.min(clamp((C - a0[s]) / SOFT, 0, 1), a1[s] < 1e300 ? clamp(1 - (C - a1[s]) / SOFT, 0, 1) : 1); if (it.deck) it.alpha *= this.engine.decks ?? 1; /* the freeways may arrive after the first picture, and nobody drives on air */ const run0 = fresh ? run : was[s * 2], steer0 = fresh ? steer : was[s * 2 + 1]; was[s * 2] = run % (m.R * TURN); was[s * 2 + 1] = steer; last[s] = frame; if (gone) continue;
-      d.s[n] = s; d.copy[n] = k++; d.far[n] = far; d.dist[n] = dist; d.see[n] = see ? 1 : 0; d.alpha[n] = it.alpha; if (d.near[n] = far < FAR[1] ? 1 : 0) for (const w of m.wheels) { const o = k++ * 32; wheel(D, o, D, b, w, m.R, run, steer); wheel(D, o + 16, D, b + 16, w, m.R, run0, steer0); D[o + 12] = D[o + 13] = D[o + 14] = D[o + 15] = 1; } n++;
+      d.s[n] = s; d.copy[n] = k++; d.far[n] = far; d.dist[n] = dist; d.see[n] = see ? 1 : 0; d.alpha[n] = it.alpha; if (d.near[n] = far < FAR[1] ? 1 : 0) {
+        wheels(D, b, m, run, steer, run0, steer0);
+        k += m.wheels.length;
+      } n++;
     }
     live.length = keep; this.n = n; if (k) { const tex = this.data.uniform.value, row = 4096 * 4; tex.clearUpdateRanges(); for (let a = 0; a < k * 32; a += row) tex.addUpdateRange(a, Math.min(row, k * 32 - a)); tex.needsUpdate = true; }
   }
   main() {
     const { bodies: G, panes: P, d, kind, models } = this; G.begin(); P.begin(); for (let i = 0; i < this.n; i++) {
-      if (!d.see[i]) continue; const m = models[kind[d.s[i]]], k = d.copy[i], f = d.far[i], a = d.alpha[i]; if (a <= 0.001) continue; let l = 0; while (l < 3 && f > FAR[l]) l++; const put = (l, fade) => { G.put(m.body[l], k, fade); if (m.pane[l] >= 0) P.put(m.pane[l], k, fade < 0 ? 1 + fade : fade); if (l < 2 && d.near[i]) for (let w = 1; w <= m.wheels.length; w++) G.put(m.wheel[l], k + w, fade); };
-      if (a < 1) { put(l, a); continue; } const t = (FAR[l] - f) / (FAR[l] * FADE); if (t < 1) { const q = Math.max(0.001, t); put(l, q); if (l < 3) put(l + 1, -q); } else put(l, 1);
+      if (!d.see[i]) continue; const m = models[kind[d.s[i]]], k = d.copy[i], f = d.far[i], a = d.alpha[i]; if (a <= 0.001) continue; let l = 0; while (l < 3 && f > FAR[l]) l++;
+      const near = d.near[i];
+      if (a < 1) { paintCar(G, P, m, k, near, l, a); continue; }
+      const t = (FAR[l] - f) / (FAR[l] * FADE), fade = t < 1 ? Math.max(0.001, t) : 1;
+      paintCar(G, P, m, k, near, l, fade);
+      if (l < 3 && t < 1) paintCar(G, P, m, k, near, l + 1, -fade);
     } G.end(); P.end();
   }
   shadow(cam, eye, what) {
@@ -95,9 +102,37 @@ export class Rolling {
     const o = { near: 0.1, title: b.title, text: '…', car: b, asked: 0, follow: o => { if (this.item[b.s] !== b || this.a1[b.s] < this.clock) return false; if (this.ask && performance.now() - o.asked > 1000) { o.asked = performance.now(); this.ask(o); } const v = this.view(b, 1, V), lift = L / 2 * Math.abs(Math.sin(v.pitch)); o.ring = { p: corners(v.x, v.z, v.yaw, wide, L, 0.08), grow: [0, 0, 0, 0] }; o.y0 = v.y + 0.05; o.slope = [...lean(v.yaw, v.pitch, v.roll), v.x, v.z]; o.y1 = v.y + H + lift + 0.1; o.top = [v.x, v.y + H + lift + 0.4, v.z]; } }; o.follow(o); return o;
   };
 }
+// Send one level to the body, glass and wheel batches.
+function paintCar(G, P, m, k, near, l, fade) {
+  G.put(m.body[l], k, fade);
+  if (m.pane[l] >= 0) P.put(m.pane[l], k, fade < 0 ? 1 + fade : fade);
+  if (l < 2 && near) for (let w = 1; w <= m.wheels.length; w++) G.put(m.wheel[l], k + w, fade);
+}
+
 const TURN = Math.PI * 2;
-// One wheel of a body whose rows stand at `b`: turned by the metres driven and, in front, by the steering (positive = left).
-function wheel(D, o, B, b, w, R, run, steer) {
-  const y = (w.side < 0 ? Math.PI : 0) + (w.front ? steer : 0), c = Math.cos(y), s = Math.sin(y), r = (-run / R * w.side) % TURN, cr = Math.cos(r), sr = Math.sin(r), l = [c, s * sr, s * cr, w.x, 0, cr, -sr, w.y, -s, c * sr, c * cr, w.z];
-  for (let i = 0; i < 3; i++) { const a = B[b + i * 4], e = B[b + i * 4 + 1], f = B[b + i * 4 + 2], g = B[b + i * 4 + 3]; for (let j = 0; j < 4; j++) D[o + i * 4 + j] = a * l[j] + e * l[4 + j] + f * l[8 + j] + (j === 3 ? g : 0); }
+// Wheels on one side share a roll angle. Those on the other side turn
+// the same amount backwards. Keep the previous pose for motion blur.
+function wheels(D, b, m, run, steer, run0, steer0) {
+  const r = (-run / m.R) % TURN, cr = Math.cos(r), sr = Math.sin(r);
+  const r0 = (-run0 / m.R) % TURN, cr0 = Math.cos(r0), sr0 = Math.sin(r0);
+  let o = b + 32;
+  for (const w of m.wheels) {
+    wheel(D, o, b, w, cr, sr * w.side, steer);
+    wheel(D, o + 16, b + 16, w, cr0, sr0 * w.side, steer0);
+    D[o + 12] = D[o + 13] = D[o + 14] = D[o + 15] = 1;
+    o += 32;
+  }
+}
+
+function wheel(D, o, b, w, cr, sr, steer) {
+  const y = (w.side < 0 ? Math.PI : 0) + (w.front ? steer : 0);
+  const c = Math.cos(y), s = Math.sin(y), xy = s * sr, xz = s * cr, zy = c * sr, zz = c * cr;
+  for (let j = 0; j < 12; j += 4) {
+    const a = D[b + j], e = D[b + j + 1], f = D[b + j + 2];
+    // The final additions keep zero entries positive as in the other matrices.
+    D[o + j] = a * c - f * s + 0;
+    D[o + j + 1] = a * xy + e * cr + f * zy + 0;
+    D[o + j + 2] = a * xz - e * sr + f * zz + 0;
+    D[o + j + 3] = a * w.x + e * w.y + f * w.z + D[b + j + 3];
+  }
 }
