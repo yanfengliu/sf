@@ -125,18 +125,39 @@ export class Pictures {
   }
   // Copies what has arrived; call once a frame. all: no limit (loading, stills).
   flush(all = false) {
-    if (this.opening?.length) {
+    // Real pictures can finish a group before the spare frames do.
+    // Once a transfer starts, never clear a level underneath it.
+    if (!this.up.length && this.opening?.length) {
       do {
         const a = this.opening.shift();
         if (a.info.next != null) this.warm(a, all);
         if (a.info.next != null) this.opening.push(a);
       } while (all && this.opening.length);
     }
-    if (!this.up.length) return; const gl = this.gl, st = this.r.state; let left = all ? 1e12 : BUDGET; st.activeTexture(gl.TEXTURE0); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    while (this.up.length && left > 0) { const u = this.up[0]; if (u.array.info.next != null) this.warm(u.array, true); const { t, format, block } = u.array.info, l0 = Math.log2(u.array.info.size / u.size); st.bindTexture(gl.TEXTURE_2D_ARRAY, t); while (u.l < u.levels.length && left > 0) { const d = u.levels[u.l], w = Math.max(1, u.size >> u.l), y = u.y ?? 0;
-      if (u.n > 1) { const k = u.k ?? 0, q = d.length / u.n, m = all ? u.n - k : Math.min(u.n - k, Math.ceil(left / q)), part = m === u.n ? d : d.subarray(k * q, (k + m) * q); if (block) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, u.l + l0, 0, 0, u.z + k, w, w, m, format, part); else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, u.l + l0, 0, 0, u.z + k, w, w, m, gl.RGBA, gl.UNSIGNED_BYTE, part); left -= part.length; if (k + m < u.n) u.k = k + m; else { u.l++; u.k = 0; } continue; } // several people at once: a few layers at a time
-      const step = all ? w : Math.max(4, Math.floor(left / (d.length / w)) & ~3), h = w <= 256 ? w : Math.min(w - y, step), q = d.length / w, part = h === w ? d : d.subarray(y * q, (y + h) * q); // large sizes go in bands of rows
-      if (block) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, u.l + l0, 0, y, u.z, w, h, 1, format, part); else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, u.l + l0, 0, y, u.z, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, part); left -= part.length; if (y + h < w) u.y = y + h; else { u.l++; u.y = 0; } } if (u.l === u.levels.length) { this.up.shift(); u.levels = null; u.ok(); } }
+    if (!this.up.length) return; const gl = this.gl, st = this.r.state; let left = all ? 1e12 : BUDGET, writes = 0; st.activeTexture(gl.TEXTURE0); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    while (this.up.length && left > 0) {
+      const u = this.up[0], a = u.array, info = a.info;
+      if (info.next != null) {
+        if (!info.block || info.size !== u.size) this.warm(a, true);
+        else if (!info.t) { this.warm(a, false); if (!all && ++writes === 4) break; }
+      }
+      const { t, format, block } = info, l0 = Math.log2(u.array.info.size / u.size); st.bindTexture(gl.TEXTURE_2D_ARRAY, t); const close = !all && block && u.size > 512 && u.n === 1;
+      while (u.l < u.levels.length && left > 0) {
+        // A tiny compressed level takes a driver call too. Send a few
+        // alongside each large band while the slot is still hidden.
+        const end = u.levels.length - 1, small = close && writes < 3 && u.l < end && (u.size >> end) <= 256;
+        const level = small ? end : u.l, d = u.levels[level], w = Math.max(1, u.size >> level), y = small ? 0 : u.y ?? 0;
+        if (u.n > 1) { const k = u.k ?? 0, q = d.length / u.n, m = all ? u.n - k : Math.min(u.n - k, Math.ceil(left / q)), part = m === u.n ? d : d.subarray(k * q, (k + m) * q); if (block) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, u.l + l0, 0, 0, u.z + k, w, w, m, format, part); else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, u.l + l0, 0, 0, u.z + k, w, w, m, gl.RGBA, gl.UNSIGNED_BYTE, part); left -= part.length; if (k + m < u.n) u.k = k + m; else { u.l++; u.k = 0; } continue; } // several people at once: a few layers at a time
+        const q = d.length / w, step = all ? w : 4 * Math.ceil(left / (4 * q)), h = w <= 256 ? w : Math.min(w - y, step), part = h === w ? d : d.subarray(y * q, (y + h) * q); // large sizes go in bands of rows
+        if (block) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, level + l0, 0, y, u.z, w, h, 1, format, part); else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, level + l0, 0, y, u.z, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, part); left -= part.length;
+        if (small) u.levels.pop(); else if (y + h < w) u.y = y + h; else { u.l++; u.y = 0; }
+        if (close && ++writes === 4) left = 0;
+      }
+      if (u.l === u.levels.length) {
+        if (info.next != null) { info.next = null; a.sourceTexture = t; }
+        this.up.shift(); u.levels = null; u.ok();
+      }
+    }
     st.unbindTexture();
   }
   get busy() { return this.jobs.size + this.up.length; }
