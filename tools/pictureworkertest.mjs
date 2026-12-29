@@ -1,6 +1,6 @@
 // node tools/pictureworkertest.mjs
 import assert from 'node:assert/strict';
-import { details } from '../src/world/assets/folk/cast.js';
+import { details, closeUp } from '../src/world/assets/folk/cast.js';
 import { Pictures } from '../src/world/assets/folk/pictures.js';
 import { FolkDraw } from '../src/world/assets/folk/draw.js';
 import { Photos } from '../src/world/photos.js';
@@ -8,7 +8,7 @@ import { naip } from '../src/world/city.js';
 
 const own = new Set(), timers = new Map(), tick = () => new Promise(ok => setImmediate(ok));
 const alarm = ms => { for (const [id, t] of timers) if (t.ms === ms) { timers.delete(id); t.f(); } };
-let failure, loads;
+let failure, loads, firstReply;
 class Helper extends EventTarget {
   constructor(url) {
     super();
@@ -26,6 +26,12 @@ class Helper extends EventTarget {
     assert.ok(own.has(this));
     const reply = data => queueMicrotask(() => this.onmessage?.({ data }));
     if (this.kind === 'load.worker.js') {
+      if (q.name.endsWith('.big')) {
+        const k = Number(q.name.slice(5, -4)), img = { array: Uint8Array.of(k) };
+        const ready = () => reply({ id: q.id, out: [{ data: { bodyC: img, headC: img, bodyN: img, headN: img, hair: img } }] });
+        if (k === 0) firstReply = ready; else ready();
+        return;
+      }
       loads++; reply({ id: q.id, out: { width: 256 } }); return;
     }
     if (this.kind === 'pictures.worker.js') {
@@ -53,6 +59,12 @@ class Helper extends EventTarget {
 }
 
 const slots = name => [...own].filter(w => w.kind === name);
+async function fallback(p) {
+  const rows = [];
+  while (p.up.length) { rows.push(...p.up.splice(0)); p.feed(); await tick(); }
+  return rows;
+}
+
 async function people(mode) {
   failure = mode;
   const p = new Pictures({ r: { getContext: () => ({ getExtension() {} }) } }), target = { info: { kind: 'rgb', block: true } };
@@ -61,7 +73,7 @@ async function people(mode) {
   const work = p.fill(target, 12, list);
   await tick();
   if (mode === 'silent' || mode === 'stalled') { assert.equal(p.jobs.size, 2); alarm(30000); await tick(); }
-  const rows = p.up.splice(0);
+  const rows = await fallback(p);
   assert.equal(rows.length, 25);
   for (const r of rows) { assert.equal(r.levels[0][0], r.z - 12); r.ok(); }
   await work;
@@ -188,6 +200,87 @@ async function bands(stop) {
   assert.deepEqual(Array.from(rows), Array.from(rows, (_, l) => 2048 >> l));
 }
 
+// The first close-up may arrive while hundreds of smaller layers are
+// waiting. Keep the older upload moving and let that person through.
+async function pending(mode) {
+  failure = 'hold';
+  const out = [], detail = [], gl = { getExtension() {}, pixelStorei() {}, compressedTexSubImage3D(...a) { out.push(a[4]); if (a[4] === 9) detail.push([a[3], a[6]]); } };
+  const p = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
+  p.rush = true;
+  const start = (id, size) => p.put({ info: { size, kind: 'rgb', block: true } }, id, Uint8Array.of(id), id === 9);
+  const batch = Array.from({ length: 9 }, (_, i) => start(i, 512));
+  await tick();
+  const card = slots('pictures.card.js')[0];
+  assert.equal(card.responses.length, 4);
+  const answer = i => {
+    const { job, list } = card.responses[i], size = list[0][0] >= 9 ? 1024 : 512;
+    card.onmessage({ data: { job, size, levels: [new Uint8Array(size * size)] } });
+  };
+  batch.push(start(9, 1024));
+  await tick();
+  assert.equal(card.responses.length, 5);
+  if (mode === 'fail') {
+    alarm(30000); await tick();
+    const rows = await fallback(p); assert.equal(rows.length, 10);
+    for (const row of rows) { assert.equal(row.levels[0][0], row.z); row.ok(); }
+  } else {
+    answer(0); assert.equal(card.responses[4].list[0][0], 9);
+    for (const i of [1, 2, 3, 4]) answer(i);
+    assert.equal(card.responses.length, 5);
+    batch.push(start(10, 1024)); await tick();
+    assert.equal(card.responses.length, 5);
+    alarm(5000); alarm(30000); assert.ok(own.has(card));
+    p.flush(false);
+    assert.deepEqual(out, [0, 9]);
+    p.flush(true);
+    assert.equal(card.responses.length, 9);
+    for (const i of [5, 6, 7, 8]) answer(i);
+    assert.equal(card.responses.length, 9);
+    p.flush(true); answer(9); answer(10); p.flush(true);
+    assert.deepEqual(out, [0, 9, 9, 1, 2, 3, 4, 5, 6, 7, 8, 10]);
+    assert.deepEqual(detail, [[0, 1016], [1016, 8]]);
+    alarm(5000);
+  }
+  assert.equal(p.busy, 0); await Promise.all(batch);
+  assert.equal(slots('pictures.card.js').length, 0);
+  for (const w of p.pool) w.terminate();
+}
+
+// Even when the leading fetch or one of its replies is the last to
+// arrive, only that outfit can pass the waiting ordinary batches.
+async function overlap(count) {
+  failure = 'hold';
+  const make = size => ({ info: { size, block: true, kind: 'rgb' } });
+  const gl = { getExtension() {}, compressedTexSubImage3D() {}, pixelStorei() {} };
+  const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
+  const group = { first: 0, end: count, C: make(2048), N: make(2048), started: true };
+  const L = { pic, big: { groups: [group], H: make(1024) }, rush: true, slots: Array.from({ length: count }, () => ({ k: -1 })), items: Array.from({ length: count }, (_, id) => ({ id })) };
+  pic.rush = true;
+  const ordinary = Array.from({ length: 9 }, (_, i) => pic.put(make(512), i, Uint8Array.of(255)));
+  for (let i = 0; i < count; i++) closeUp(L, i, 1, true);
+  await tick();
+  const card = slots('pictures.card.js')[0], sent = card.responses;
+  assert.equal(sent.length, 4);
+  firstReply(); firstReply = null; await tick();
+  assert.equal(sent.length, 9);
+  assert.deepEqual(sent.slice(4).map(q => q.list[0][0]), [0, 0, 0, 0, 0]);
+  const answer = ({ job }) => card.onmessage({ data: { job, size: pic.jobs.get(job).array.info.size, levels: [new Uint8Array(16)] } });
+  let cursor = 0;
+  while (cursor < sent.length) {
+    const limit = sent.length;
+    assert(limit - cursor <= (cursor ? 3 : 9));
+    while (cursor < limit) { if (cursor !== 8) answer(sent[cursor]); cursor++; }
+    pic.flush(true); await tick();
+  }
+  assert.equal(sent.length, 9 + 5 * count);
+  assert(sent.slice(9, 14).every(q => q.list[0][0] === 255));
+  assert.equal(pic.busy, 1); assert(L.slots[0].busy);
+  answer(sent[8]); pic.flush(true); await tick();
+  assert(L.slots.every(s => !s.busy && s.t0 !== undefined));
+  assert.equal(pic.busy, 0); await Promise.all(ordinary);
+  alarm(5000); alarm(8000);
+}
+
 async function frame(populated) {
   const calls = [], gl = { getExtension() {}, pixelStorei() {}, compressedTexSubImage3D() { calls.push('upload'); } };
   const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
@@ -242,6 +335,8 @@ try {
   for (const kind of ['rgba', 'xy']) for (const block of [false, true]) await openingSheet(kind, block);
   for (const block of [false, true]) await detailGroups(block);
   for (const stop of [-1, 0, 2]) await bands(stop);
+  await pending('fail'); await pending('ok');
+  for (const n of [2, 6, 14]) await overlap(n);
   await frame(false); await frame(true);
   assert.equal(own.size, 0); assert.equal(timers.size, 0);
 } finally {
