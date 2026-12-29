@@ -155,7 +155,7 @@ class Soft {
     const m = softened(mat), n = Math.min(tiles.n, 4096), W = Math.max(1, Math.min(n, 1024)), H = Math.max(1, Math.ceil(n / 1024));
     const table = this.table = dataTexture(new Float32Array(W * H), W, H, THREE.RedFormat, THREE.FloatType, 'R32F'), w = wide(geo.index); this.meshes = [];
     for (const [scene, q] of [[engine.opaque, m.main], [engine.casters, m.shadow]]) { if (scene === engine.casters && !shadow) continue; const o = new Grouped(geo, q, n); o.name = name; o.renderOrder = order; o.visible = false; pieces(o, this, w, () => { q.uniforms.tTurn.value = table; q.uniformsNeedUpdate = true; }); this.meshes.push(o); o.scene = scene; }
-    turns(engine).add(this, m);
+    turns(engine).add(this);
   }
   cull(o, w) {
     // The same pieces pass several cameras in a frame. Keep their order
@@ -181,7 +181,19 @@ class Soft {
 }
 // Moves all dissolves on once a frame. After a jump of the camera nothing dissolves: the new view is simply there.
 // The shaders for it are built after the first picture, when open() is called, so that no visitor waits for them; until then pieces switch at once.
-class Turns { constructor(engine) { this.engine = engine; this.list = []; this.wait = []; (engine.sets ??= []).push(this); } add(s, m) { this.list.push(s); if (this.wait) this.wait.push([s, m]); else this.build([[s, m]]); } open() { const w = this.wait; this.wait = null; return w ? this.build(w) : Promise.resolve(); } /* is anything dissolving? */ dissolving() { return this.list.some(s => s.turning.size > 0); } /* those of one Tiles ahead of the others */ hurry(s) { const k = this.wait?.findIndex(w => w[0] === s) ?? -1; if (k >= 0) this.build(this.wait.splice(k, 1)); return s.opened; } build(l) { return Promise.all(l.map(([s, m]) => compiled(this.engine.r, m.main, m.shadow).then(() => s.open()))); } flush() { const dt = this.engine.first ? 1e9 : this.engine.dt || 0; for (const s of this.list) s.advance(dt); } main() {} shadow() {} }
+class Turns {
+  constructor(engine) { this.engine = engine; this.list = []; this.wait = []; (engine.sets ??= []).push(this); }
+  add(s) { this.list.push(s); if (this.wait) this.wait.push(s); else this.build([s]); }
+  open() { const w = this.wait; this.wait = null; return w ? this.build(w) : Promise.resolve(); }
+  dissolving() { return this.list.some(s => s.turning.size > 0); }
+  // The programs of one Tiles ahead of the others.
+  hurry(s) { const k = this.wait?.indexOf(s) ?? -1; if (k >= 0) this.build(this.wait.splice(k, 1)); return s.opened; }
+  // A tile without a shadow mesh never needs the shadow program. Another
+  // tile using the same material can still request both.
+  build(list) { return Promise.all(list.map(s => compiled(this.engine.r, ...s.meshes.map(o => o.material)).then(() => s.open()))); }
+  flush() { const dt = this.engine.first ? 1e9 : this.engine.dt || 0; for (const s of this.list) s.advance(dt); }
+  main() {} shadow() {}
+}
 const dissolves = new WeakMap(); export const turns = engine => { let t = dissolves.get(engine); if (!t) dissolves.set(engine, t = new Turns(engine)); engine.finish = () => { for (const s of t.list) s.advance(1e9); }; return t; };
 // Pieces handed in one by one while the scene is put together. Each material's pieces become one Tiles before the next frame.
 class Heap {
