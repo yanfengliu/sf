@@ -1,6 +1,6 @@
 // CPU replay of a whole delivery from the walking helper, including jumps.
 //   node tools/life/frames.mjs --place pier --day 190 --seconds 3
-//   --checks runs just the small distance, delivery, queue, hourly lookup, playground, gesture and shadow tests.
+//   --checks runs just the small distance, delivery, queue, hourly lookup, playground, gesture, shadow and leash tests.
 // The ground outside recorded elevations is flat. Pose rows are ready,
 // there are no vehicles or GPU uploads, and the camera is above the crowd.
 // Timings cover message intake and the CPU work to prepare each picture.
@@ -15,6 +15,7 @@ import { Stream, PIECE, laid } from '../../src/world/life/stream.js';
 import { Distant, eyeDistance } from '../../src/world/life/distant.js';
 import { MOVES, M } from '../../src/world/life/styles.js';
 import { Playing } from '../../src/world/play/playing.js';
+import { Pack } from '../../src/world/play/dogs.js';
 import { Walkies } from '../../src/world/play/walkies.js';
 import { unpack } from '../bake/pack.mjs';
 import { lights } from './lights.mjs';
@@ -302,6 +303,41 @@ function shadows() {
   }
 }
 
+// The visible slot list stays ordered even if a worker reply arrives
+// out of order, replaces a slot, or causes a buffer to grow between draws.
+function owners() {
+  const F = draw(), pack = Object.assign(Object.create(Pack.prototype), { folk: F });
+  const cam = F.engine.camera;
+  cam.position.set(0, 2, 8);
+  cam.lookAt(0, 1, 0);
+  cam.updateMatrixWorld();
+  const join = s => {
+    F.come(s, 0, 1, -1);
+    F.piece(s, M.walk, 0, 0, 0, 0, 1, 0, 0, 2, 0);
+  };
+  const rows = ids => {
+    assert.deepEqual([...F.who.subarray(0, F.n)], ids);
+    for (const s of [0, 1, 2, 3, 5, 63, 897, 898]) assert.equal(pack.ownerRow(s), ids.indexOf(s));
+  };
+  for (const s of [63, 0, 5, 2]) join(s);
+  F.dt = 1 / 60;
+  F.flush();
+  rows([0, 2, 5, 63]);
+  F.go(2, 0);
+  F.held[5] = 1;
+  join(897);
+  rows([0, 2, 5, 63]);
+  F.clock = 1;
+  F.flush();
+  rows([0, 63, 897]);
+  join(2);
+  F.flush();
+  rows([0, 2, 63, 897]);
+  F.clear();
+  F.flush();
+  rows([]);
+}
+
 async function capture() {
   const S = new Stream({ reach, most: 9000 }), plan = await lights();
   if (plan) S.setLights(plan, 0);
@@ -399,8 +435,9 @@ hours();
 playgrounds();
 gestures();
 shadows();
+owners();
 if (args.checks) {
-  console.log('Distances, arrivals, motion queues, hour lookups, playgrounds, gestures, shadows and time jumps passed');
+  console.log('Distances, arrivals, motion queues, hour lookups, playgrounds, gestures, shadows, leash owners and time jumps passed');
 } else {
   const messages = await capture();
   const reference = replay(messages, 60);
