@@ -145,7 +145,7 @@ export function softened(mat) {
   if (mat.soft) return mat.soft; const one = (m, shadow) => {
     let { vertexShader: v, fragmentShader: f } = m; if (!v.includes(MAIN) || !f.includes(MAIN)) throw new Error(`cannot dissolve ${m.name}`); const put = (s, t) => { const i = s.lastIndexOf(MAIN); return s.slice(0, i) + t + s.slice(i + MAIN.length); };
     v = EXT + put(v, `${DRAW_ID_ONLY} flat out float vTurn; uniform highp sampler2D tTurn; ${MAIN} vTurn = texelFetch(tTurn, ivec2(DRAW & 1023, DRAW >> 10), 0).r;`); f = put(f, `flat in float vTurn; ${/uniform[^;]*\buFrameNo\b/.test(f) ? '' : 'uniform float uFrameNo; '}${MAIN} { float n = ${DITHER}; if (vTurn > 0.0 ? n > vTurn : n < -vTurn) discard; }`);
-    const o = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...m.uniforms, tTurn: { value: null } }, vertexShader: v, fragmentShader: f, defines: { ...m.defines }, side: m.side }); delete o.defines.LITE; /* built after the first picture, so whole at once (drafts.js) */ o.name = m.name + '-turn'; return o; };
+    const o = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...m.uniforms, tTurn: { value: null } }, vertexShader: v, fragmentShader: f, defines: { ...m.defines }, side: m.side, colorWrite: m.colorWrite }); delete o.defines.LITE; /* built after the first picture, so whole at once (drafts.js) */ o.name = m.name + '-turn'; return o; };
   return mat.soft = { main: one(mat.main), shadow: one(mat.shadow, true) };
 }
 class Soft {

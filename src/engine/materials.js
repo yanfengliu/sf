@@ -57,6 +57,7 @@ export function gMaterial({ vert, frag, shadowFrag, uniforms = {}, defines = {},
   const draft = /\bLITE\b/.test(frag ?? ''); if (draft) { uniforms = { ...uniforms, uFull: { value: 1 } }; frag = 'uniform float uFull;\n' + frag; }
   const u = { ...frame, ...uniforms }, base = { glslVersion: THREE.GLSL3, uniforms: u, side };
   const main = new THREE.RawShaderMaterial({ ...base, vertexShader: GVERT + vert, fragmentShader: GFRAG + frag, defines: { ...defines } }); main.name = name; if (draft) drafts.add(main);
-  const sh = new THREE.RawShaderMaterial({ ...base, side: shadowSide ?? side, vertexShader: GVERT + vert, fragmentShader: COMMON + (shadowFrag || 'out vec4 o; void main() { o = vec4(1.0); }'), defines: { ...defines, SHADOW: 1 } }); sh.name = name + '-shadow';
+  // Match the depth-only atlas at link time. The fallback sheet has a color attachment, so mask it when there is no output.
+  const sh = new THREE.RawShaderMaterial({ ...base, colorWrite: !!shadowFrag, side: shadowSide ?? side, vertexShader: GVERT + vert, fragmentShader: COMMON + (shadowFrag || 'void main() { }'), defines: { ...defines, SHADOW: 1 } }); sh.name = name + '-shadow';
   return { main, shadow: sh };
 }
