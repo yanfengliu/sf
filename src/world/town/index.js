@@ -30,11 +30,36 @@ export class Town {
   // ---- the workers. keep: so many of the first ones are left to the blocks around the camera
   worker(keep = 0) {
     let w = null; for (let k = keep; k < this.workers.length; k++) if (!w || this.workers[k].jobs < w.jobs) w = this.workers[k]; if (w && (!w.jobs || this.workers.length >= this.most)) { w.jobs++; return w; }
-    w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.jobs = 1; this.workers.push(w); w.onerror = e => { console.error('town worker', e.message); for (const j of this.jobs.values()) if (j.w === w) j.no(new Error('town worker: ' + e.message)); };
-    if (this.grid) { w.postMessage({ grid: this.grid }); if (this.workers.length === this.K) this.grid = null; }
-    w.onmessage = ({ data: d }) => { if (d.trouble) { console.error('[houses]', d.trouble); return; } w.jobs--; const j = this.jobs.get(d.job); if (!j) { this.ready.push(d); return; } this.jobs.delete(d.job); if (d.error) j.no(new Error('town worker: ' + d.error)); else j.ok(d); }; return w;
+    w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+    if (this.grid) { try { w.postMessage({ grid: this.grid }); } catch (e) { w.terminate(); throw e; } if (this.workers.length + 1 === this.K) this.grid = null; }
+    w.jobs = 1; this.workers.push(w);
+    w.onerror = e => { e.preventDefault(); this.retire(w, e.message || 'failed'); };
+    w.onmessageerror = () => this.retire(w, 'unreadable reply');
+    w.onmessage = ({ data: d }) => {
+      if (d.trouble) { console.error('[houses]', d.trouble); return; }
+      if (d.broken) { this.retire(w, d.broken); return; }
+      const j = this.jobs.get(d.job); if (j?.w !== w) return;
+      w.jobs--; this.jobs.delete(d.job);
+      if (d.error) j.no(new Error('town worker: ' + d.error)); else j.ok(d);
+    };
+    return w;
   }
-  ask(msg, transfer = [], keep = 0) { return new Promise((ok, no) => { const w = this.worker(keep), job = this.last = (this.last ?? 0) + 1; this.jobs.set(job, { w, ok, no }); w.postMessage({ ...msg, job }, transfer); }); }
+  // A broken helper may owe both near blocks and distant shares. Leave the
+  // other helpers alone and let the next request start a replacement.
+  retire(w, reason) {
+    const i = this.workers.indexOf(w); if (i < 0) return;
+    this.workers.splice(i, 1); w.terminate(); w.jobs = 0;
+    const error = new Error('town worker: ' + reason);
+    for (const [id, j] of this.jobs) if (j.w === w) { this.jobs.delete(id); j.no(error); }
+  }
+  ask(msg, transfer = [], keep = 0) {
+    return new Promise((ok, no) => {
+      const w = this.worker(keep), job = this.last = (this.last ?? 0) + 1;
+      this.jobs.set(job, { w, ok, no });
+      try { w.postMessage({ ...msg, job }, transfer); }
+      catch (e) { this.jobs.delete(job); w.jobs--; no(e); }
+    });
+  }
   // The light version of a lot of blocks, made in shares side by side.
   async lot(shares, keep = 0) { const parts = await Promise.all(shares.map(s => this.ask(s, [], keep))); return parts.length > 1 ? this.ask({ glue: parts }, [...new Set(parts.flatMap(p => [...buffers(p), ...buffers(p.T)]))] /* arrays of one file share its memory */, keep) : parts[0]; }
 
@@ -80,17 +105,38 @@ export class Town {
   // ---- in full around the camera: blocks within BLOCK metres, single houses nearer still
   want(q, j, eye) { const b = q.ball, o = j * 4, z = this.zoom, d = Math.hypot(b[o] - eye.x, b[o + 1] - eye.y, b[o + 2] - eye.z) - b[o + 3] * 0.8, cur = q.lod[j]; return d < NEAR * z * (cur === 0 ? KEEP : 1) ? 0 : d < MID * z * (cur < 2 ? KEEP : 1) ? 1 : 2; }
   wide(k) { return BLOCK * this.fine[k] * this.zoom * (this.held.has(k) ? KEEP : 1); }
-  send(key, job, msg) { this.asked.set(key, job); this.worker().postMessage(msg, buffers(msg.T)); }
+  send(key, job, msg) {
+    this.asked.set(key, job);
+    const lod = msg.lod ?? 2;
+    this.ask(msg, buffers(msg.T)).then(d => { this.missed?.delete(key); this.ready.push(d); }, e => {
+      this.asked.delete(key);
+      const missed = this.missed ??= new Map();
+      missed.set(key, { lod, again: !missed.has(key) });
+      console.error('[houses]', key < 0 ? 'house ' + (-1 - key) : 'block ' + key, e);
+    });
+  }
+  // Rebuild transferred arrays on the next plan. Try once more while the
+  // same detail is wanted, then keep the coarser view until we leave.
+  retry(todo) {
+    const keep = new Set(this.asked.keys());
+    const allowed = todo.filter(([, k, j, lod]) => {
+      const key = j < 0 ? k : -1 - this.held.get(k).house[j], m = this.missed.get(key);
+      if (m?.lod !== lod) return true;
+      keep.add(key); return m.again;
+    });
+    for (const key of this.missed.keys()) if (!keep.has(key)) this.missed.delete(key);
+    return allowed;
+  }
   // What is missing, nearest first.
   plan(eye, room) {
     const todo = [], z = this.zoom; for (const k of [...this.held.keys()]) if (this.gap(k, eye) > this.wide(k)) this.leave(k);
     for (let k = 0, n = this.runs.length; k < n; k++) { const g = this.gap(k, eye); if (g < BLOCK * this.fine[k] * z && !this.held.has(k) && !this.asked.has(k)) todo.push([g, k, -1, 2]); }
     for (const q of this.held.values()) { const far = this.gap(q.k, eye) > MID * z * KEEP; if (far && !q.near.size) continue; for (let j = 0; j < q.house.length; j++) { const w = far ? 2 : this.want(q, j, eye); if (w === q.lod[j]) continue; if (w === 2) this.plain(q, j); else if (!this.asked.has(-1 - q.house[j])) todo.push([Math.hypot(q.ball[j * 4] - eye.x, q.ball[j * 4 + 2] - eye.z), q.k, j, w]); } }
-    todo.sort((a, b) => a[0] - b[0]); for (const [, k, j, lod] of todo) { if (this.asked.size >= room) break; if (j < 0) this.send(k, k, { cell: k, T: part(this.T, ...this.runs[k]) }); else { const i = this.held.get(k).house[j]; this.send(-1 - i, [k, j], { house: i, lod, T: part(this.T, i, i + 1) }); } }
+    const work = this.missed?.size ? this.retry(todo) : todo;
+    work.sort((a, b) => a[0] - b[0]); for (const [, k, j, lod] of work) { if (this.asked.size >= room) break; if (j < 0) this.send(k, k, { cell: k, T: part(this.T, ...this.runs[k]) }); else { const i = this.held.get(k).house[j]; this.send(-1 - i, [k, j], { house: i, lod, T: part(this.T, i, i + 1) }); } }
   }
   // A finished piece. Returns how many vertices went to the graphics card, or -1 if it has to wait: only two versions of a house may share its pixels while they dissolve into each other.
   take(d, eye) {
-    if (d.error) { console.error('town worker', d.error); return 0; }
     const g = d.g, nv = g.pos.length / 3; if (d.cell !== undefined) { if (this.far.busy(d.cell)) return -1; this.asked.delete(d.cell); if (this.gap(d.cell, eye) > this.wide(d.cell) * KEEP) return 0; this.enter(d.cell, g); return nv; }
     const key = -1 - d.house, [k, j] = this.asked.get(key), q = this.held.get(k); if (q && this.busy(q, j)) return -1; this.asked.delete(key); if (!q || this.want(q, j, eye) !== d.lod) return 0; const old = q.near.get(j), h = this.pages.put(named(g), nv, balls(q.ball.subarray(j * 4, j * 4 + 4)), d.parts); q.near.set(j, h); this.away.keep(this.pages, h, d.house); if (d.house >= 0 && d.house < this.T.o.length / 2) doors.come('t' + d.house, { town: d.house }, d.doors); if (old) this.pages.drop(old); else this.pages.show(q.h, j, false); q.lod[j] = d.lod; return nv;
   }

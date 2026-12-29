@@ -19,7 +19,7 @@ const named = r => `${r?.hand ? r.hand + ', ' : ''}house ${r?.id} at ${r?.o?.map
 const file = async (n, want) => { const r = await fetch('/world/' + n); if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error(n + ' is missing'); return unpack(await r.arrayBuffer(), undefined, want); };
 let ground = null, shared = null;
 function heights() {
-  if (!ground) { ground = heightsFrom(shared, file); shared = null; }
+  if (!ground) { ground = heightsFrom(shared, file).catch(e => { ground = null; throw e; }); shared = null; }
   return ground;
 }
 const buffers = (...l) => [...new Set(l.flatMap(o => Object.values(o ?? {}).filter(ArrayBuffer.isView).map(a => a.buffer)))]; // arrays of one file share its memory
@@ -45,10 +45,12 @@ function glue(parts) {
   let v = 0, i = 0, r = 0; for (const p of parts) { const X = p.idx, m = p.start.length; for (let j = 0; j < X.length; j++) idx[i + j] = X[j] + v; for (let j = 0; j < m; j++) start[r + j] = p.start[j] + i; count.set(p.count, r); ball.set(p.ball, r * 4); fine.set(p.fine, r); v += p.nq * 4; i += X.length; r += m; }
   return { ...big, idx, start, count, ball, fine, runs: parts.flatMap(p => p.runs), cells: parts.flatMap(p => p.cells), T: T.length ? join(T) : null };
 }
+// A request that cannot be decoded has no job number.
+globalThis.onmessageerror = () => postMessage({ broken: 'unreadable request' });
 onmessage = async ({ data: d }) => {
   try {
     if (d.grid) { shared = d.grid; return; }
     if (d.sections || d.glue) { const o = d.glue ? glue(d.glue) : await light(d); return postMessage({ ...o, job: d.job }, buffers(o, o.T)); } const [at, mark, shops] = await Promise.all([heights(), marker(), shopTable(unpack)]), rec = withShops(d.T, at, mark, shops);
-    if (d.cell !== undefined) { const list = Array.from({ length: d.T.n }, (_, i) => d.T.from + i), g = merge(list.map(rec), 2, trouble); g.house = Uint32Array.from(list); postMessage({ cell: d.cell, g }, buffers(g)); } else { const r = rec(d.house), list = d.lod ? null : [], g = build(r, d.lod, list), parts = parted(g, r.a); postMessage({ house: d.house, lod: d.lod, g, parts, ...(list ? { doors: doorsOf(r, list) } : {}) }, buffers(g)); }
+    if (d.cell !== undefined) { const list = Array.from({ length: d.T.n }, (_, i) => d.T.from + i), g = merge(list.map(rec), 2, trouble); g.house = Uint32Array.from(list); postMessage({ job: d.job, cell: d.cell, g }, buffers(g)); } else { const r = rec(d.house), list = d.lod ? null : [], g = build(r, d.lod, list), parts = parted(g, r.a); postMessage({ job: d.job, house: d.house, lod: d.lod, g, parts, ...(list ? { doors: doorsOf(r, list) } : {}) }, buffers(g)); }
   } catch (e) { postMessage({ error: String(e?.stack || e), job: d.job }); }
 };
