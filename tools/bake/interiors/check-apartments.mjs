@@ -187,3 +187,30 @@ for (const [id, units] of [[1194, [4]], [1290, [0, 3]], [612, [4, 19, 20, 35]], 
   }
 }
 console.log('Twenty-one furnished homes have a private entrance, living area, kitchen, bed and bathroom.');
+
+
+// Each upper landing is now a separate flat. Only the original two
+// resident destinations are assigned. Check the former roof sliver too.
+for (const [id, units] of [[553, [1, 2, 3]], [1355, [3]]]) {
+  const house = layout(all[id], openings(all[id]), known[id]), { P, F } = house;
+  const w = new Ways(ways(house));
+  for (const home of units) {
+    privateRooms(house, id, home);
+    const own = P.zones.filter(z => z.home === home);
+    const living = own.find(z => z.name === 'living'), bath = own.find(z => z.name === 'bath');
+    assert(living && bath && bath.k === living.k);
+    const fixtures = new Set(F.pieces.filter(p => p.room === bath.id).map(p => p.kind));
+    assert(fixtures.has('toilet') && (fixtures.has('tub') || fixtures.has('shower')) &&
+      (fixtures.has('basin') || fixtures.has('vanity')));
+    assert.equal(new Set(F.pieces.filter(p => /^(bed|wallbed)$/.test(p.kind) &&
+      P.zones[p.room].home === home).map(p => p.room)).size, 2);
+    assert.equal(P.zones[spotOf(house, home, place, w).room].home, home);
+    if (id === 553) {
+      assert.deepEqual(P.homes[home].floors, [home]);
+      assert.equal(!!P.homes[home].unassigned, home > 1);
+      assert.equal(P.zones[spotOf(house, { home }, place, w).room].home, home % 2);
+    }
+  }
+  assert.deepEqual(P.lack, []);
+}
+console.log('All three landing apartments and the home under the roof have complete fittings.');
