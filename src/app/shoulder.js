@@ -65,12 +65,13 @@ export function cut(t, x, y, z, dx, dy, dz, a, b, c, d, bottom, top, r = radius,
 // The entrance strip in a floor plan ends at the pavement. A camera
 // looking through the open doorway can still be on the street.
 function passage(sf, h, x, z, u, v, feet) {
-  for (const { h: owner, g } of sf.inside.walker.gates) {
-    if (owner !== h || Math.abs(feet - g.y) > .26) continue;
+  for (const { h: owner, g: door } of sf.inside.walker.gates) {
+    const g = door.mouth ?? door;
+    if (owner !== h || Math.abs(feet - g.y) > (door.mouth ? 1.15 : .26)) continue;
     const a = x - g.at[0], b = z - g.at[1], [m, n] = g.n;
     const d = -(a * m + b * n), out = -(u * m + v * n);
     if (out <= 0 || d + out < -.18 || Math.abs(a * n - b * m) > g.w / 2 + .2) continue;
-    if (d < .08 && !(sf.inside.hinges.front(h.i, g.door)?.open > .86)) continue;
+    if (!door.mouth && d < .08 && !(sf.inside.hinges.front(h.i, g.door)?.open > .86)) continue;
     return g;
   }
 }
@@ -80,8 +81,20 @@ function house(sf, h, x, y, z, dx, dy, dz, feet, soften) {
   const u = dx * f[2] + dz * f[3], v = dx * f[4] + dz * f[5];
   const reach = Math.hypot(dx, dy, dz), n = Math.ceil(reach / .16);
   soften ??= Math.min(1.26, .52 * reach);
+  // A terrace has room to move the arm past the posts. Start at a
+  // narrow clearance and widen it after entering the covered hall.
+  for (const g of W.gates) if (g.mouth) {
+    const d = (a - g.at[0]) * g.n[0] + (b - g.at[1]) * g.n[1];
+    soften = Math.min(soften, .14 + 1.26 * smoothstep(d, .7, 2.8));
+  }
   let t = 1, last = -1;
   const gate = passage(sf, h, a, b, u, v, feet);
+  if (gate) {
+    // The same arm is outdoors just before the porch takes over.
+    // Ease in the extra turn clearance inside the mouth of the recess.
+    const out = (gate.at[0] - a) * gate.n[0] + (gate.at[1] - b) * gate.n[1];
+    soften *= 1 - (gate.over ? smoothstep(out, -.85, 0) : smoothstep(out, 0, gate.reach + .38));
+  }
   for (let i = 0; i <= n && i / n <= t; i++) {
     const k = i / n, X = a + k * u, Z = b + k * v, Y = y - h.y + k * dy;
     let through = false;
@@ -92,7 +105,7 @@ function house(sf, h, x, y, z, dx, dy, dz, feet, soften) {
         const outside = d > gate.reach + radius;
         const edge = Math.abs(ex * l - ez * m);
         if (outside ? sf.groundAt(x + k * dx, z + k * dz, y) > h.y + Y - radius
-                    : edge > gate.w * .5 - radius || Y > gate.y + 1.89 || Y < gate.y + radius) {
+                    : edge > gate.w * .5 - radius || Y > (gate.over ? gate.over - radius : gate.y + 1.89) || Y < gate.y + radius) {
           t = Math.max(0, (i - 1) / n);
           break;
         }
@@ -137,7 +150,10 @@ function street(sf, x, y, z, dx, dy, dz) {
   const n = Math.ceil(Math.hypot(dx, dy, dz) / .28);
   for (let i = 0; i <= n && i / n <= t; i++) {
     const k = i / n, X = x + k * dx, Z = z + k * dz;
-    if (sf.groundAt(X, Z, y) > y + k * dy - radius) { t = Math.max(0, (i - 1) / n); break; }
+    const gap = y + k * dy - radius - sf.groundAt(X, Z, y);
+    if (gap < 0) { t = Math.max(0, (i - 1) / n); break; }
+    // Shorten before a hill reaches the arm, preserving the tip radius.
+    if (gap < .75 * (t - k)) t = k + gap / .75;
     const list = sf.solids?.near(X, Z);
     if (!list || list === last) continue;
     last = list;
@@ -194,14 +210,27 @@ export class Shoulder {
       lit.set(k / Math.max(.04, r * r), k / Math.max(.04, g * g), k / Math.max(.04, b * b), this.driver.person.row);
     } else lit.w = -1;
     const onSill = h && walker.room === -1 && h.ways.floor(walker.x, walker.z, walker.feet)?.gate;
-    const L = h && !onSill ? Math.min(this.distance, 2.35) : this.distance;
+    const target = h && !onSill ? Math.min(this.distance, 2.35) : this.distance;
+    const L = this.boom = this.snap || !this.boom ? target : this.boom + (target - this.boom) * ease(dt, .16);
     const co = Math.cos(yaw), sn = Math.sin(yaw);
     const pitch = clamp(c.pitch, -1.19, .48), low = p.y - .56, cy = Math.cos(pitch);
-    const side = h && walker.gates.length ? .17 : .31;
+    const toward = h && walker.gates.length ? .17 : .31;
+    const side = this.side = this.snap || this.side === undefined ? toward : this.side + (toward - this.side) * ease(dt, .12);
     let dx = L * sn * cy + co * side, dz = L * co * cy - sn * side, dy = -L * Math.sin(pitch);
     const arm = h ? house(sf, h, p.x, low, p.z, dx, dy, dz, walker.feet) : street(sf, p.x, low, p.z, dx, dy, dz);
     const length = L * arm;
-    this.length = this.snap || length < this.length ? length : this.length + (length - this.length) * ease(dt, .13);
+    if (this.snap || length <= this.length) {
+      this.length = length;
+      this.extend = 0;
+    } else {
+      // A doorpost or lintel can uncover the full street in a single
+      // frame. Pull back gradually without delaying collision response.
+      const open = length - this.length;
+      const speed = Math.min(open / .1, 2.45 + 3 * smoothstep(this.length, 1.5, 2.2));
+      const gain = (speed - this.extend) * ease(dt, .055);
+      this.length += Math.min(open, speed * dt - gain * .055);
+      this.extend += gain;
+    }
     const close = 1 - smoothstep(this.length, .52, 1.85);
     const k = this.length / L;
     dx *= k; dz *= k;

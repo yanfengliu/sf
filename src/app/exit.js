@@ -84,9 +84,22 @@ export class Exit {
   // The street door next to where the camera is, in the plan of the house.
   nearest(h) { const W = h.ways, p = this.sf.controls.cam.position; if (!W?.gates.length) return null; const [x, z] = W.toPlan(p.x, p.z), far = g => hypot(g.at[0] - x, g.at[1] - z) + abs(g.y - (p.y - EYE - h.y)) * 2; return W.gates.reduce((a, b) => (far(b) < far(a) ? b : a)); }
   // The street door to leave by: the one somebody came in by, seen in the world. n: the way out.
-  door(h) { const W = h.ways, g = W?.gates.includes(this.gate) ? this.gate : this.nearest(h); if (!g) return null; const [x, z] = W.toWorld(...g.at), [a, b] = W.toWorld(g.at[0] - g.n[0], g.at[1] - g.n[1]); return { x, z, y: h.y + g.y, n: [a - x, b - z], reach: g.reach }; }
+  door(h) {
+    const W = h.ways, gate = W?.gates.includes(this.gate) ? this.gate : this.nearest(h);
+    if (!gate) return null;
+    const g = gate.mouth ?? gate;
+    const [x, z] = W.toWorld(...g.at), [a, b] = W.toWorld(g.at[0] - g.n[0], g.at[1] - g.n[1]);
+    return { x, z, y: h.y + g.y, n: [a - x, b - z], reach: g.reach, passage: !!gate.mouth };
+  }
   pavement(d) {
     const sf = this.sf, S = sf.solids, [nx, nz] = d.n;
+    // A raised courtyard ends at the foot of its passage. Its narrow
+    // public stair runs across the opening, with a rail on the far side.
+    if (d.passage) {
+      const x = d.x + .36 * nx, z = d.z + .36 * nz, y = sf.groundAt(x, z) + EYE;
+      const side = sf.groundAt(x + nz, z - nx) <= sf.groundAt(x - nz, z + nx) ? 1 : -1;
+      return { at: [x, z], y, look: [x + 4 * nz * side, y - .9, z - 4 * nx * side], fov: 60 };
+    }
     const trees = sf.dress?.trees?.forest, bushes = sf.dress?.bushes;
     let best, cost = Infinity;
     // Prefer the normal view straight out from the entrance. A garden
