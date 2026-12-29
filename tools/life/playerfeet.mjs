@@ -12,6 +12,18 @@ assert.ok(Math.abs(panel(0, 2.2) - (1.2 - .14) / 3) < 1e-6);
 assert.equal(panel(0, 1), 1);
 assert.equal(panel(0, 2.2, .34), 1);
 
+// A doorpost sweeping past the shoulder should bring the camera in
+// gradually. The tip must always stay on this side of the hard limit.
+let length = 0;
+for (let j = 0; j <= 150; j++) {
+  const edge = j * .01;
+  const soft = cut(1, 0, 1.5, 0, 0, 0, 3, edge, 1.2, 2, 1.2, 0, 2.2, .14, 1.2);
+  assert.ok(soft <= panel(0, 2.2, edge) + 1e-6 && soft >= length - 1e-6);
+  if (j) assert.ok(soft - length < .011);
+  length = soft;
+}
+assert.equal(length, 1);
+
 const bones = new Float32Array(ROW);
 function replay(hz, tread, rise, offset) {
   const a = new Driver(C), p = a.person;
