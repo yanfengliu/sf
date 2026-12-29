@@ -2,13 +2,47 @@
 // The choice is made over all combinations at once: the front room with the bay is the parlor, the kitchen lies at the rear or beside the dining room, baths stand over baths.
 import { homeProgram } from './facts.js';
 import { rng } from '../buildings/geo.js';
-import { contacts, spans, touching, privateSteps } from './plan.js';
+import { contacts, spans, touching, privateSteps, bayOf } from './plan.js';
 import { fitOf } from './trades.js';
 import { floorAt, stepIn } from './stoop.js';
 import { area, box, holds, minus, parts, within, cutoff, join, overlap } from './shape.js';
 
 const size = q => (q[2] - q[0]) * (q[3] - q[1]) / 1e6, LEAF = 780; // width of a room door
 const WET = /bath|wc|kitchen|laundry/;
+
+// A raised street door facing the closed back of a shared switchback.
+// Keep the existing entry steps and give them a passage round the side
+// to the first landing. Leave the garage drive and its other exits clear.
+function stairLobby(P) {
+  const e = P.ent;
+  if (!P.raise || P.kind !== 'homes' || P.homes.length < 2 || !e?.drawn || e.side) return;
+  const g = P.zones.find(z => z.k === e.k && z.public && z.use === 'garage' && z.step);
+  if (!g || g.step.side || g.step.up >= 0) return;
+  const s = P.stairs.find(f => f.from === e.k && f.owner < 0 && f.dog && !f.round && !f.second);
+  if (!s?.path?.length || s.path[0][2] !== s.rect[3] || Math.abs(s.y0 - g.y) > .01) return;
+  const [x, z, X, Z] = s.rect, l = P.at.get(e.k), step = g.step;
+  if (step.rect[0] < x || step.rect[2] > X || e.x0 < x || e.x1 > X || z - step.rect[3] < 900) return;
+  const lift = P.lift?.levels.includes(e.k) && P.lift.rect;
+  const end = lift && lift[1] >= Z + 1300 && lift[1] <= Z + 1800 ? lift[1] : Z + 1500;
+  const bay = l.doors.filter(d => d.kind === 'garage').map(d => bayOf(d, 5200));
+  if (!bay.length) return;
+  for (const [a, b] of [[x - 1600, x], [X, X + 1600]]) {
+    // A pocket beyond the turn keeps hall furniture off the lift threshold.
+    const landing = a < x ? [x, Z, X + 650, end] : [x - 650, Z, X, end];
+    const hall = [[x, e.z, X, z], landing, [a, step.rect[3], b, end]];
+    if (!hall.every(r => overlap(g.loops, r) > size(r) - .004)) continue;
+    const loops = join(hall.map(r => within(g.loops, r)));
+    if (bay.some(r => overlap(loops, r) > .001)) continue;
+    if (g.wins.some(w => holds(loops, w.at[0] - w.n[0] * 180, w.at[1] - w.n[1] * 180))) continue;
+    const garage = hall.reduce((p, r) => minus(p, r), g.loops);
+    if (parts(garage).length !== 1 || parts(loops).length !== 1) continue;
+    const lobby = { id: P.zones.length, k: l.k, home: -1, use: 'hall', name: 'hall', public: true,
+      wins: [], lit: 0, front: 0, rear: 0, y: g.y, h: g.h, step, loops, area: area(loops) };
+    g.loops = garage; g.area = area(garage); delete g.step;
+    relink(P, g); P.zones.push(lobby); relink(P, lobby);
+    return [g, lobby];
+  }
+}
 
 export function nameRooms(P) {
   P.doors = []; P.lack = []; const by = k => P.zones.filter(z => z.k === k); P.wets = new Map();
@@ -19,11 +53,17 @@ export function nameRooms(P) {
   for (const w of P.zones) if (w.use === 'well') for (const z of P.zones) if (z.k === w.k && z !== w && !/well|stair|lift/.test(z.use) && long(P, w, z) > 640) { z.lit += 0.9; (z.shafts ??= []).push(w.id); }
   for (const h of P.homes) { const zs = P.zones.filter(z => z.home === h.id && !/stair|well|lift/.test(z.use)); if (h.kind === 'home') dwell(P, h, zs); else if (h.kind === 'guest') guest(P, h, zs); else if (h.sells) sale(P, h, zs); else trade(P, h, zs); }
   for (const z of P.zones) if (z.home < 0 || !z.name) z.name ??= common(P, z);
+  const parking = stairLobby(P);
   streetDoor(P);
   if (P.r.o2?.podium) arcade(P);
   for (const z of P.zones.slice()) if (z.home < 0 && z.unit !== undefined) shopDoors(P, z.unit, [z, ...P.zones.filter(q => q !== z && q.k === z.k && q.home < 0 && q.public && /lobby|corridor/.test(q.use))]); for (const h of P.homes) frontDoor(P, h); commonDoors(P); stores(P); reach(P);
   for (const d of P.doors) if (d.extra && d.kind === 'front') rearPassage(P, d);
+  for (const d of P.doors) if (d.extra && d.kind === 'front') {
+    if (P.zones[d.a]?.name === 'bed') privateBedroom(P, d);
+    else privateLanding(P, d);
+  }
   circulation(P);
+  if (parking && !joined(P, ...parking)) door(P, ...parking, 'door', 860);
   privateSteps(P, relink);
   return P;
 }
@@ -771,6 +811,88 @@ function stores(P) {
       h.area += z.area;
     }
   }
+}
+
+// Two secondary landings which only look like front doors. Keep each
+// original entrance and never change the destination of another home.
+function privateLanding(P, d) {
+  const a = P.zones[d.a], b = P.zones[d.b];
+  const from = z => P.doors.filter(t => t !== d && (t.a === z.id || t.b === z.id));
+  if (!a || !b || a.k !== b.k) return;
+  // A blind storage strip with its sole door inside a bedroom belongs to
+  // that flat. Never make public access, a trade or a stair private.
+  if (a.home < 0 && a.public && a.unit === undefined && a.use === 'store' && a.name === 'store' &&
+      !a.lit && a.area <= 12 && Math.min(a.b[2] - a.b[0], a.b[3] - a.b[1]) <= 1400 &&
+      P.homes[b.home]?.kind === 'home' && b.name === 'bed' && !from(a).length &&
+      !P.stairs.some(s => s.a === a.id || s.b === a.id) &&
+      from(b).some(t => P.zones[t.a === b.id ? t.b : t.a]?.home === b.home)) {
+    a.home = b.home;
+    a.public = false;
+    P.homes[b.home].area += a.area;
+    d.kind = 'door';
+    return;
+  }
+  // A long cupboard can win the shared-wall score despite the hall
+  // immediately beside it. Put the entrance on the hall's end wall.
+  if (a.name !== 'closet' || !b.public || b.home >= 0 || b.use !== 'lobby' || P.homes[a.home]?.kind !== 'home') return;
+  const links = from(a);
+  if (links.length !== 1) return;
+  const h = P.zones[links[0].a === a.id ? links[0].b : links[0].a];
+  if (h?.home !== a.home || h.use !== 'hall' || h.step || h.stairway || joined(P, h, b) || long(P, h, b) < 960) return;
+  const open = door(P, h, b, 'front', 900, 900);
+  if (!open) return;
+  P.doors.pop();
+  open.id = d.id;
+  open.extra = true;
+  P.doors[d.id] = open;
+}
+
+// A second lobby door into a sleeping wing can bypass the household's
+// own entrance when reach() prefers a long lobby wall. If there is
+// precisely one usable join to a bedroom off the main hall, take it.
+function privateBedroom(P, d) {
+  const a = P.zones[d.a], publicSide = P.zones[d.b];
+  const h = P.homes[a?.home];
+  if (a?.name !== 'bed' || h?.kind !== 'home' || h.floors.length !== 1 || publicSide?.home >= 0 ||
+      !publicSide?.public || publicSide.use !== 'lobby' || a.step || a.stairway) return;
+  const own = P.zones.filter(z => z.k === a.k && z.home === a.home);
+  const entry = P.doors.find(t => t.kind === 'front' && !t.extra && t.b === d.b && own.includes(P.zones[t.a]));
+  const hall = P.zones[entry?.a];
+  if (hall?.use !== 'hall') return;
+  const wing = new Set([a]);
+  for (const z of wing) for (const t of P.doors) {
+    if (t === d || t.a !== z.id && t.b !== z.id) continue;
+    const q = P.zones[t.a === z.id ? t.b : t.a];
+    if (!own.includes(q) || q.name !== 'bed') return;
+    wing.add(q);
+  }
+  const joins = [];
+  for (const z of wing) for (const q of own) {
+    if (!wing.has(q) && !q.step && !q.stairway && long(P, z, q) >= 750) joins.push([z, q]);
+  }
+  if (joins.length !== 1 || joins[0][1].name !== 'bed' || !joined(P, joins[0][1], hall)) return;
+  const [bed, first] = joins[0];
+  let open;
+  const choose = () => {
+    if (long(P, bed, first) < 960) return false;
+    open = door(P, bed, first);
+    if (!open) return false;
+    P.doors.pop();
+    return true;
+  };
+  if (!choose()) {
+    // Where a short neck opens into a wider bedroom, put the jambs a
+    // full door swing beyond the turn. Move only that partition.
+    const [x0, z0, x1, z1] = bed.b, c = near(P, bed, first)[0];
+    if (wing.size !== 1 || x1 - x0 < 1060 || x1 - x0 > 1600 || c.a[1] !== z1 || c.b[1] !== z1) return;
+    const bend = Math.min(z1, ...bed.loops[0].filter(p => p[1] > (z0 + z1) / 2).map(p => p[1]));
+    if (bend === z1 || z1 - bend > 800) return;
+    const move = [x0, bend - 950, x1, z1], part = within(bed.loops, move), rest = minus(bed.loops, move);
+    if (area(rest) < 7 || overlap(part, [x0, bend - 950, x1, bend]) < (x1 - x0) * .00095 - .001 ||
+        !reshape(P, [[bed, rest], [first, join([first.loops, part])]], choose)) return;
+  }
+  open.id = d.id;
+  P.doors[d.id] = open;
 }
 
 // Connect adjoining wings inside a home before trying another way out
