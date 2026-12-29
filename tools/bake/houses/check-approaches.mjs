@@ -77,14 +77,17 @@ for await (const { table, south } of houseSections()) {
     assert.deepEqual(leaves.map(d => d.no), doorsOf(base, old).map(d => d.no));
     for (const [j, w] of old.entries()) {
       assert.equal(w.kind, list[j].kind);
-      if ((spec?.entryDepth || spec?.slide) && (j === entries[0].no || w.over)) {
+      if ((spec?.entryDepth || spec?.slide || spec?.along) && (j === entries[0].no || w.over)) {
         // A shorter reveal moves the opening out along its normal.
         // On a diagonal frontage it must also move along the wall.
         for (const key of ['n', 'y0', 'y1']) assert.deepEqual(list[j][key], w[key]);
         if (spec.along || spec.slide) assert(Math.abs(list[j].w - w.w) < 1e-9); else assert.equal(list[j].w, w.w);
         const shift = spec.entryDepth ? doorReach(r, old[entries[0].no]) - spec.entryDepth : 0;
         for (const end of ['a', 'b']) for (const k of [0, 1]) {
-          const along = (spec.slide ?? (spec.along ? 0.385 : 0)) * (w.b[k] - w.a[k]) / w.w;
+          // The inward corner moves towards the garage. The paired
+          // outward door at a different corner moves away from it.
+          const delta = spec.slide ?? (spec.along ? (spec.outward ? 0.385 : -0.857) : 0);
+          const along = delta * (w.b[k] - w.a[k]) / w.w;
           assert(Math.abs(list[j][end][k] - w[end][k] - shift * w.n[k] - along) < 0.001);
         }
       } else if (!(spec?.side && (j === entries[0].no || w.over))) {
@@ -162,13 +165,13 @@ for await (const { table, south } of houseSections()) {
       const sheet = sheetAt(x, z), rows = sites.get(sheet) ?? [];
       sites.set(sheet, rows);
       for (const side of spec.alley ? [-1, 1] : [0]) {
-        rows.push({ r, W, gate: match(d), d, x, z, y, depth: doorReach(r, list[d.no]), spec: roof || spec.along || spec.setback ? { ...spec, bridge: 1.05 } : spec, side });
+        rows.push({ r, W, gate: match(d), d, x, z, y, depth: doorReach(r, list[d.no]), spec: roof || spec.along || spec.setback || (spec.slide && !spec.flight) ? { ...spec, bridge: 1.05 } : spec, side });
       }
     }
   }
 }
 assert.equal(walks.size, 0);
-assert.equal(hits.size, roofsOnly ? 6 : entriesOnly || cornerOnly || setbackOnly || notchOnly ? 1 : 30);
+assert.equal(hits.size, roofsOnly ? 6 : entriesOnly || setbackOnly ? 1 : cornerOnly ? 2 : notchOnly ? 2 : 32);
 
 // Replay the generated routes for every home and workplace in
 // the buildings where fixing a threshold changed the room layout.
@@ -318,6 +321,7 @@ function test(site, ground) {
     const out = go(inside, -gate.reach - 0.25);
     assert(Math.hypot(out.x - here.x, out.z - here.z) < 0.03, 'Blocked return from the vestibule');
   }
+  const near = probe(build(r, 0), site);
   function check(offset, back, surface, lod) {
     runs++;
     const path = track(site, offset, back);
@@ -328,10 +332,11 @@ function test(site, ground) {
         const s = a + (c - a) * i / n, t = b + (d - b) * i / n, [X, Z] = at(s, t);
         let next;
         if (surface) {
-          // In distant views the opening is a painted recess. Check
-          // the exterior from its wall line, the visitor from the leaf.
-          if (j === 1 && s < depth + 0.06 && (lod > 1 || !(site.spec.slide || site.spec.setback))) continue;
-          const [top, head] = surface(s, t, foot, (ground.at(X, Z) ?? -1e3) - y);
+          // Distant models paint the door at the wall. Carry the
+          // measured recessed treads up to it, then check the join.
+          const inside = j === 1 && s < depth + 0.06;
+          if (inside && !(site.spec.slide || site.spec.setback || site.spec.along)) continue;
+          const [top, head] = (inside && lod > 1 ? near : surface)(s, t, foot, (ground.at(X, Z) ?? -1e3) - y);
           next = top;
           clearance = Math.min(clearance, head - top);
           assert(head - top >= 2.0, 'Ceiling ' + (head - top) + ' at ' + [X, Z]);
@@ -342,13 +347,13 @@ function test(site, ground) {
           next = walker.floor(X, Z, foot + y) - y;
         }
         rise = Math.max(rise, Math.abs(next - foot));
-        assert(Math.abs(next - foot) <= 0.21, 'Step ' + (next - foot) + ' at ' + [X, Z]);
+        assert(Math.abs(next - foot) <= 0.21, 'Step ' + (next - foot) + ' at ' + [X, Z] + ' on ' + (lod ?? 'visitor') + ' track ' + [s, t, foot, next]);
         foot = next;
       }
     }
   }
   for (const lod of [0, 1, 2]) {
-    const surface = probe(build(r, lod), site);
+    const surface = lod ? probe(build(r, lod), site) : near;
     for (const offset of [-0.3, -0.15, 0, 0.15, 0.3]) check(offset, false, surface, lod);
   }
   for (const back of [false, true]) for (const offset of [-0.25, 0, 0.25]) check(offset, back);

@@ -29,6 +29,12 @@ export const KNOWN = [
   // A windowed notch starts just behind the original leaf. Slide the
   // tunnel along its own face into a clear section above the street.
   { at: [-4468.75, 7085.75], set: { approach: { slide: 1.81, flight: 0.7, landing: 0 } } },
+  // A diagonal side wall cuts into the original recessed entry.
+  // Keep both jambs and the full inward swing in the short hall.
+  { at: [-6183.25, 6144.75], set: { approach: { along: 3.74 } } },
+  // The shared side wall crosses the old opening. Keep the new
+  // swing and the short turn on the hall side of the partition.
+  { at: [-3214.25, 10433.25], set: { approach: { slide: 1.6 } } },
   // The diagonal wall meets a party wall. Keep the jamb, the full
   // swing on the landing and the outer grille clear of the corner.
   { at: [-2567, 10315.5], set: { approach: { along: 1.275, entryDepth: 1.38, outward: true } } },
