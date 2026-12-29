@@ -30,11 +30,25 @@ export function buildFreeways(engine, { stands = null } = {}) {
     for (const [k, mat, o, geo] of parts) { F.stats[k] = { points: o.position.length / 3, triangles: o.index.length / 3, pieces: o.start.length }; F.meshes[k] = new Tiles(engine, mat, geo, o.ball, { name: `freeway-${k}`, order: k === 'wire' ? 2 : 1, shadow: k !== 'wire', blend: !!T, show: T ? new Uint8Array(o.start.length) : null }); }
     const soft = T ? Object.values(F.meshes) : [], show = T ? { value: 0 } : null; await Promise.all(soft.map(t => turns(engine).hurry(t.soft)));
     // Pipes, posts and tubes: ribbons with their exact share of a pixel while they are thin, tubes from near.
-    const lines = [addLines(engine, G.rods, { chunk: 300, order: 0, show }), addLines(engine, G.bars, { chunk: 300, order: 0, round: false, show })]; F.stats.rods = G.rods.n + G.bars.n; const deep = within(F.recipe); let then = 0; (engine.sets ??= []).push({ main: cam => { { const now = performance.now(), k = clamp01((deep(cam.position.x, cam.position.y, cam.position.z) + 5) / 38), to = k * k * (3 - 2 * k); eyes.uInside.value += (to - eyes.uInside.value) * (1 - Math.exp(-Math.min(400, now - then) / 420)); then = now; } /* eyes that get used to the dark */ sign.uPxM.value = cam.projectionMatrix.elements[5] * 0.5 * engine.h; sign.uHour.value = globalThis.sf?.time ?? 10.4; for (const l of lines) updateLines(l, cam, engine.h, engine); }, shadow() {}, flush() { if (show && show.value < 1) show.value = engine.first ? 1 : Math.min(1, show.value + (engine.dt || 0) / TURN); engine.decks = show ? show.value : 1; } });
+    const lines = [addLines(engine, G.rods, { chunk: 300, order: 0, show }), addLines(engine, G.bars, { chunk: 300, order: 0, round: false, show })]; F.stats.rods = G.rods.n + G.bars.n; watch(engine, lines, sign, show, within(F.recipe));
     // The lamps for the city's list of lights (things/lamps.js): kind, place of the light over the deck below it, where its arm points.
     { const P = G.lights.posts, posts = []; for (let i = 0; i < P.length; i += 5) posts.push([`freeway_${Math.max(9, Math.min(13, P[i + 4]))}`, P[i], P[i + 1], P[i + 2], P[i + 3]]); for (let i = 0; i < G.lights.masts.length; i += 3) posts.push(['freeway_mast', ...G.lights.masts.subarray(i, i + 3), 0]); F.lights = { posts }; F.stats.lamps = posts.length; }
-    let left = soft.reduce((n, t) => n + t.n, 0); if (!left) openHoles(G.hole); else for (const t of soft) for (let i = 0; i < t.n; i++) t.turn(i, true, () => { if (!--left) openHoles(G.hole); }); // the ground makes room once the decks are there in full
+    reveal(soft, G.hole);
     F.stats.holes = G.hole.n; F.stats.ready = Math.round(performance.now()); return F;
   });
   return F;
+}
+
+// Keep the permanent camera callback separate from the worker's geometry.
+// Its arrays can be collected as soon as their upload has finished.
+function watch(engine, lines, sign, show, deep) {
+  let then = 0;
+  (engine.sets ??= []).push({ main: cam => { { const now = performance.now(), k = clamp01((deep(cam.position.x, cam.position.y, cam.position.z) + 5) / 38), to = k * k * (3 - 2 * k); eyes.uInside.value += (to - eyes.uInside.value) * (1 - Math.exp(-Math.min(400, now - then) / 420)); then = now; } /* eyes that get used to the dark */ sign.uPxM.value = cam.projectionMatrix.elements[5] * 0.5 * engine.h; sign.uHour.value = globalThis.sf?.time ?? 10.4; for (const l of lines) updateLines(l, cam, engine.h, engine); }, shadow() {}, flush() { if (show && show.value < 1) show.value = engine.first ? 1 : Math.min(1, show.value + (engine.dt || 0) / TURN); engine.decks = show ? show.value : 1; } });
+}
+// The ground makes room once the decks are there in full.
+function reveal(soft, hole) {
+  let left = soft.reduce((n, t) => n + t.n, 0);
+  if (!left) return openHoles(hole);
+  const done = () => { if (!--left) openHoles(hole); };
+  for (const t of soft) for (let i = 0; i < t.n; i++) t.turn(i, true, done);
 }
