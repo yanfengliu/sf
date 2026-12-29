@@ -356,9 +356,23 @@ export class Stream {
         const b = Gate.fit(ex, ez, q.y1);
         if (b) v += 0.1 + 6.5 * hyp(ex - b[0], ez - b[1]);
       }
+      // Scores only increase. A tie keeps the earlier choice, and a
+      // slower walk has to improve the score by more than 0.3.
+      const ceiling = late ? low - 0.3 : low;
+      if (v >= ceiling) return v;
       for (const o of near) {
         const a = Math.max(t0, o[2]), b = Math.min(te, o[5]); if (b <= a) continue; const u = (a - t0) / (te - t0), ue = (b - t0) / (te - t0), all = o[5] - o[2] || 1, f = (a - o[2]) / all, fe = (b - o[2]) / all, ax = sx + (ex - sx) * u - o[0] - (o[3] - o[0]) * f, az = sz + (ez - sz) * u - o[1] - (o[4] - o[1]) * f, bx = sx + (ex - sx) * ue - o[0] - (o[3] - o[0]) * fe - ax, bz = sz + (ez - sz) * ue - o[1] - (o[4] - o[1]) * fe - az;
-        const m = bx * bx + bz * bz, k = m > 1e-6 ? clamp(-(ax * bx + az * bz) / m, 0, 1) : 0, d = hyp(ax + bx * k, az + bz * k), lim = o[6] === g ? 0.46 : 0.62; if (d < lim) v += (lim - d) * 6; } return v; };
+        const m = bx * bx + bz * bz, k = m > 1e-6 ? clamp(-(ax * bx + az * bz) / m, 0, 1) : 0;
+        const x = ax + bx * k, z = az + bz * k, lim = o[6] === g ? 0.46 : 0.62;
+        if (Math.abs(x) >= lim || Math.abs(z) >= lim) continue;
+        const d = hyp(x, z);
+        if (d < lim) {
+          v += (lim - d) * 6;
+          if (v >= ceiling) return v;
+        }
+      }
+      return v;
+    };
     const half = m => { X1 = sx + dx * m; Z1 = sz + dz * m; far = l * m; t1 = t0 + (q.until - t0) * m; calm = true; }, sides = () => { low = Infinity; best = 0; const w = (Math.min(s.C[i] || 1, g.who.length) - 1) * 0.33, h = s.H[i + 1] < 0.06 ? 0.8 : s.H[i + 1], L = s.L[i + 1] ?? 0, right = Math.max(0.3 - L, h - L - w + 0.1), left = Math.max(0.3 + L, h + L - w + 0.1), most = 0.22 + 0.22 * far; for (const c of [0, had, had * 0.5, had + 0.3, had - 0.3, had + 0.6, had - 0.6, 0.5, -0.5, 0.9, -0.9]) { if (Math.abs(c - had) > most || c > right || c < -left) continue; const v = cost(c, 0); if (v < low) { low = v; best = c; } if (v === 0) break; } if (low === Infinity) { best = clamp(had, -left, right) * 0.5; low = cost(best, 0); } };
     if (near.length) {
       if (calm) sides(); else low = cost(0, 0); if (low > 0.9 && l > 1.5) { const was = [low, best, calm]; half(0.5); sides(); if (low > was[0] - 0.3) { [low, best, calm] = was; X1 = q.x1; Z1 = q.z1; t1 = q.until; far = l; } else { q.x1 = X1; q.z1 = Z1; q.until = t1; if (q.y1 === q.y1 || q.y === q.y) q.y1 = this.rise(s.Y[i], s.Y[i + 1], clamp((t1 - this.when(s, p.k, i)) / (this.when(s, p.k, i + 1) - this.when(s, p.k, i) || 1), 0, 1)); } }
@@ -381,7 +395,24 @@ export class Stream {
   }
   // Everybody else's motion near a line, as [x0, z0, t0, x1, z1, t1].
   around(x0, z0, x1, z1, t0, t1, g, p) {
-    const out = [], seen = new Set(), n = Math.max(1, Math.ceil(hyp(x1 - x0, z1 - z0) / 2)); for (let i = 0; i <= n; i++) { const a = Math.floor((x0 + (x1 - x0) * i / n) / 2), b = Math.floor((z0 + (z1 - z0) * i / n) / 2); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const key = (a + u) * 65536 + b + v; if (seen.has(key)) continue; seen.add(key); for (const q of this.moving.get(key) ?? []) if (q[5] > t0 && q[2] < t1 && q[7] !== p) out.push(q); for (const q of this.busyAt.get(key) ?? []) if (q[2] < t1 && q[3] > t0 && q[4] !== g) out.push([q[0], q[1], q[2], q[0], q[1], q[3]]); } } return out;
+    const out = [], n = Math.max(1, Math.ceil(hyp(x1 - x0, z1 - z0) / 2));
+    let lastX, lastZ;
+    for (let i = 0; i <= n; i++) {
+      const a = Math.floor((x0 + (x1 - x0) * i / n) / 2), b = Math.floor((z0 + (z1 - z0) * i / n) / 2);
+      if (a === lastX && b === lastZ) continue;
+      // On a straight segment neither grid coordinate reverses. A cell
+      // seen before and still in reach was also in the last 3 by 3 square.
+      for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) {
+        const x = a + u, z = b + v;
+        if (i && Math.abs(x - lastX) <= 1 && Math.abs(z - lastZ) <= 1) continue;
+        const key = x * 65536 + z, walking = this.moving.get(key), still = this.busyAt.get(key);
+        if (walking) for (const q of walking) if (q[5] > t0 && q[2] < t1 && q[7] !== p) out.push(q);
+        if (still) for (const q of still) if (q[2] < t1 && q[3] > t0 && q[4] !== g) out.push([q[0], q[1], q[2], q[0], q[1], q[3]]);
+      }
+      lastX = a;
+      lastZ = b;
+    }
+    return out;
   }
   goes(x0, z0, t0, x1, z1, t1, g, p) { const q = [x0, z0, t0, x1, z1, t1, g, p], n = Math.max(1, Math.ceil(hyp(x1 - x0, z1 - z0) / 2)); let last = NaN; for (let i = 0; i <= n; i++) { const key = Math.floor((x0 + (x1 - x0) * i / n) / 2) * 65536 + Math.floor((z0 + (z1 - z0) * i / n) / 2); if (key === last) continue; last = key; const l = this.moving.get(key); if (l) l.push(q); else this.moving.set(key, [q]); } }
   place(s, k, i, o) {
@@ -559,7 +590,22 @@ export class Stream {
     s.L[i] = s.L[i - 1] = best[0]; s.B[i] = s.B[i - 1] = best[1]; for (let k = 0; k < count; k++) { this.place(s, k, i, OA); this.take(OA[0], OA[1], a, b, this.g); } let j = i - 1; while (j > land && (s.D[i] - s.D[j] <= best[1] + 0.02 || rim && s.D[i] - s.D[j] < 9 && (s.X[j] - rim[0]) * rim[2] + (s.Z[j] - rim[1]) * rim[3] > -best[1] - 0.1)) j--; (s.from ??= {})[i] = j + 1; /* corners out on the asphalt are left out */ return j + 1;
   }
   // Metres to the nearest one who stands there in that time, 9 when nobody does.
-  gap(x, z, t0, t1) { if (this.play?.over(x, z)) return 0; /* nobody settles down on a tennis court */ const i = Math.floor(x / 2), j = Math.floor(z / 2); let low = 9; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of this.busyAt.get((i + a) * 65536 + j + b) ?? []) if (q[2] < t1 && q[3] > t0) { const d = hyp(q[0] - x, q[1] - z); if (d < low) low = d; } return low; }
+  gap(x, z, t0, t1) {
+    if (this.play?.over(x, z)) return 0; // Nobody settles on a tennis court.
+    const i = Math.floor(x / 2), j = Math.floor(z / 2);
+    let low = 9;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const rows = this.busyAt.get((i + a) * 65536 + j + b);
+      if (!rows) continue;
+      for (const q of rows) if (q[2] < t1 && q[3] > t0) {
+        const dx = q[0] - x, dz = q[1] - z;
+        if (Math.abs(dx) >= low || Math.abs(dz) >= low) continue;
+        const d = hyp(dx, dz);
+        if (d < low) low = d;
+      }
+    }
+    return low;
+  }
   // Through a door one after the other, side by side when many come at once (a train has arrived, a film is over): when they can come out, and how far beside the middle.
   outOf(key, t, count, room) { let q = this.doors.get(key); if (!q) this.doors.set(key, q = [0, 0, 0]); let l = 0; if (room > 0.55) for (const m of [1, 2]) if (q[l] > t + 0.6 && q[m] < q[l]) l = m; const many = q.some(v => v > t - 3), a = Math.max(t, q[l]); q[l] = a + count * 0.85; return [a, [0, 1, -1][l], many]; }
   // Into a busy door: beside whoever arrives at the same moment.

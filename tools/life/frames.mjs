@@ -62,6 +62,64 @@ function distances() {
   }
 }
 
+// The close-contact queries must keep their order, including the same
+// walker encountered in two cells. Check both signs at the 2 m edges.
+function nearby() {
+  const S = new Stream(), own = {}, other = {};
+  for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) {
+    S.take(x * 2, z * 2, 1, 3, own);
+    S.take(x * 2 + .35, z * 2 - .2, 2, 4, other);
+  }
+  S.goes(-4, 0, 1, 4, 0, 3, other, other);
+  S.goes(4, 0, 1, -4, 0, 3, own, own);
+  const q = [-4, -2, -2 + Number.EPSILON, -0, Number.MIN_VALUE, 2 - Number.EPSILON, 2, 4];
+  for (const x of q) for (const z of q) {
+    for (const [a, b] of [[x, z], [-x, z], [z, -x], [0, 0]]) {
+      const span = Math.max(1, Math.ceil(Math.hypot(a - x, b - z) / 2));
+      const cells = new Set();
+      for (let i = 0; i <= span; i++) {
+        const u = Math.floor((x + (a - x) * i / span) / 2);
+        const v = Math.floor((z + (b - z) * i / span) / 2);
+        for (let j = u - 1; j <= u + 1; j++) for (let k = v - 1; k <= v + 1; k++) cells.add(j * 65536 + k);
+      }
+      const want = [];
+      for (const key of cells) {
+        for (const m of S.moving.get(key) ?? []) if (m[7] !== own) want.push(m);
+        for (const r of S.busyAt.get(key) ?? []) if (r[4] !== own) want.push([r[0], r[1], r[2], r[0], r[1], r[3]]);
+      }
+      const got = S.around(x, z, a, b, 2, 3, own, own);
+      assert.deepEqual(got, want);
+      for (let i = 0; i < want.length; i++) if (want[i].length === 8) assert.equal(got[i], want[i]);
+      assert.deepEqual(S.around(x, z, a, b, 4, 5, own, own), []);
+    }
+    for (const t of [1, 2, 3, 4]) {
+      let low = 9;
+      for (const rows of S.busyAt.values()) for (const [u, v, from, to] of rows) {
+        if (from < t + 1 && to > t) low = Math.min(low, Math.hypot(u - x, v - z));
+      }
+      assert.equal(S.gap(x, z, t, t + 1), low);
+    }
+  }
+  S.play = { over: () => true };
+  assert.equal(S.gap(0, 0, 4, 5), 0);
+  // An exact touch costs nothing. When both sides give the same
+  // clearance, the earlier candidate wins. Someone who has left is clear.
+  function pass(z, end, companion = false) {
+    const p = { x: 0, z: 0, sent: 5, k: 0 }, g = { it: {}, sheet: { name: 'K3' }, who: [p] };
+    const q = { x: 0, z: 0, x1: 3, z1: 0, until: 7 };
+    const s = { n: 4, C: [1], H: [.5, .97], L: [0, 0], wait: [], W: [[5, 7, 8, 9]] };
+    S.around = () => [[3, z, 5, 3, z, end, companion ? g : other]];
+    S.dodge(g, p, q, s);
+    assert.equal(q.until, 7);
+    return q.z1;
+  }
+  assert.equal(pass(0, 6.5), 0);
+  assert.equal(pass(0, 7.5), .6);
+  assert.equal(pass(.62, 7.5), 0);
+  assert.equal(pass(.46, 7.5), -.3);
+  assert.equal(pass(.46, 7.5, true), 0);
+}
+
 function draw() {
   const camera = new PerspectiveCamera(50, 1.78, .05, 15000), noop = () => {};
   const by = Object.fromEntries(about.bodies.map((v, k) => [v, { k }]));
@@ -507,6 +565,7 @@ function replay(messages, hz) {
 }
 
 distances();
+nearby();
 growth();
 queues();
 hours();
@@ -516,7 +575,7 @@ shadows();
 owners();
 grilles();
 if (args.checks) {
-  console.log('Distances, arrivals, motion queues, hour lookups, playgrounds, gestures, shadows, leash owners, grilles and time jumps passed');
+  console.log('Distances, neighbours, arrivals, motion queues, hour lookups, playgrounds, gestures, shadows, leash owners, grilles and time jumps passed');
 } else {
   const messages = await capture();
   const reference = replay(messages, 60);
