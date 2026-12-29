@@ -51,7 +51,7 @@ export class Bounce {
   constructor(engine, { box, texel = 0.65, space = 4 }) {
     const [x0, z0, x1, z1] = box, w = x1 - x0, h = z1 - z0, W = Math.ceil(w / texel), H = Math.ceil(h / texel), nx = Math.ceil(w / space), nz = Math.ceil(h / space); this.e = engine; this.size = [W, H]; this.box = box;
     const tG = new THREE.DataTexture(new Uint16Array(nx * nz * 4), nx * 2, nz * 2, THREE.RedFormat, THREE.HalfFloatType); tG.minFilter = tG.magFilter = THREE.LinearFilter; tG.needsUpdate = true; const near = { filter: THREE.NearestFilter, type: THREE.FloatType };
-    this.top = rt(W, H); this.topC = rt(W, H, { type: THREE.UnsignedByteType }); this.sunH = rt(W, H, { ...near, format: THREE.RGFormat }); const P = () => { const t = rt(nx * COLS, nz * ROWS, { count: 3 }); return t; }; this.vol = [P(), P()]; this.cur = 0; this.N = [nx, nz];
+    this.top = rt(W, H); this.topC = rt(W, H, { type: THREE.UnsignedByteType }); this.sunH = rt(W, H, { ...near, format: THREE.RGFormat }); const P = () => { const t = rt(nx * COLS, nz * ROWS, { count: 3 }); return t; }; this.vol = P(); this.N = [nx, nz];
     this.u = { tTop: { value: this.top.texture }, tTopC: { value: this.topC.texture }, tSunH: { value: this.sunH.texture }, tPG: { value: tG }, uBox: { value: new THREE.Vector4(x0, z0, w, h) }, uTopY: { value: new THREE.Vector3(1e3, 1e3, 0) }, uPN: { value: new THREE.Vector3(nx, nz, space) }, tP0: { value: null }, tP1: { value: null }, tP2: { value: null }, uPOn: { value: 0 }, uLevel: { value: 1 }, tFarH0: { value: engine.afar.levels[0].h.texture }, tFarH1: { value: engine.afar.levels[1].h.texture } }; this.was = 1; this.sum = 0;
     const dirs = new Float32Array(DIRS * 4); for (let i = 0; i < DIRS; i++) { const y = 1 - 2 * (i + 0.5) / DIRS, r = Math.sqrt(1 - y * y), a = i * 2.399963; dirs.set([Math.cos(a) * r, y, Math.sin(a) * r, 0], ((i * 37) % DIRS) * 4); } // each slice gets directions from all round
     const tD = new THREE.DataTexture(dirs, DIRS, 1, THREE.RGBAFormat, THREE.FloatType); tD.needsUpdate = true;
@@ -91,13 +91,13 @@ export class Bounce {
     draw(o => !trees.has(o) && !skip(o)); u.uTree.value = 0; this.pTop.render(r, tmp); this.pTopC.render(r, this.topC); draw(o => trees.has(o)); u.uTree.value = 1; u.tOld.value = tmp.texture; this.pTop.render(r, this.top);
     for (const [o, v] of all) o.visible = v; frame.uCam.value.copy(was.cam); r.setRenderTarget(null); gb.depthTexture.dispose(); gb.dispose(); tmp.dispose(); this.u.uTopY.value.set(Math.min(230, top[0]), Math.min(230, top[1]), 0); e.first = true; this.ready = true; this.relight(whole ? 3 : 1);
   }
-  // The sun has moved: work out everything again, a slice per frame, and swap when it is complete.
+  // The sun has moved. Gather light in work, one slice per frame. The final pass reads only work, so it can replace the last completed volume in place.
   relight(now = 0) { if (!this.ready) return; this.job = { step: 0 }; if (now) this.e.sky.update(); for (let i = 0; i < now * DIRS / PER; i++) this.advance(); }
   advance() {
     const P = this.e.plain, L = c => 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z, day = L(P.uSunCol.value) * Math.max(P.uSun.value.y, 0) + L(P.uSH.value[0]) * 0.886 + 1e-9; this.u.uLevel.value = Math.min(day / this.was, 8);
     const j = this.job; if (!j) return; const r = this.e.r, n = DIRS / PER; if (j.step === 0) this.pSun.render(r, this.sunH); const round = Math.floor(j.step / n), k = j.step % n;
     if (k === 0) { r.setRenderTarget(this.work); r.setClearColor(0, 0); r.clear(true, false, false); } const u = this.pProbe.uniforms; u.uFrom.value = k * PER; u.uAgain.value = round || (this.u.uPOn.value ? 1 : 0); this.pProbe.render(r, this.work);
-    this.sum = (k ? this.sum : 0) + day / n; if (k === n - 1) { this.was = this.sum; this.u.uLevel.value = Math.min(day / this.was, 8); this.cur ^= 1; const v = this.vol[this.cur], d = this.pDone.uniforms; [d.tA.value, d.tB.value, d.tC.value] = this.work.textures; this.pDone.render(r, v); [this.u.tP0.value, this.u.tP1.value, this.u.tP2.value] = v.textures; this.u.uPOn.value = 1; } j.step++; if (j.step >= n * 3) this.job = null; r.setRenderTarget(null);
+    this.sum = (k ? this.sum : 0) + day / n; if (k === n - 1) { this.was = this.sum; this.u.uLevel.value = Math.min(day / this.was, 8); const v = this.vol, d = this.pDone.uniforms; [d.tA.value, d.tB.value, d.tC.value] = this.work.textures; this.pDone.render(r, v); [this.u.tP0.value, this.u.tP1.value, this.u.tP2.value] = v.textures; this.u.uPOn.value = 1; } j.step++; if (j.step >= n * 3) this.job = null; r.setRenderTarget(null);
   }
 }
 // What the lighting pass adds. Beyond the mapped area: an average street.
