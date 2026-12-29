@@ -96,7 +96,7 @@ export class Afar {
       const j = this.job, L = this.levels[j.l], W = this.work[j.l], flat = Math.hypot(sun.x, sun.z) || 1e-4, dx = sun.x / flat, dz = sun.z / flat, rise = Math.max(sun.y, 0.012) / flat, go = (u, t) => u.uGo.value.set(dx * t / L.s, -dz * t / L.s, t * rise);
       if (j.k < 0) { const u = this.pFirst.uniforms; u.tS.value = L.h.texture; go(u, 0.8 * L.tx); this.pFirst.render(r, W[0]); j.k = 0; }
       else if (j.k < L.reach) { const u = this.pStep.uniforms; u.tS.value = W[j.k & 1].texture; go(u, L.tx * 2 ** j.k); this.pStep.render(r, W[(j.k + 1) & 1]); j.k++; }
-      else { const u = this.pOut.uniforms; u.tS.value = W[j.k & 1].texture; u.tM.value = L.mean.texture; this.pOut.render(r, L.out); if (++j.l < this.levels.length) j.k = -1; else { this.job = null; this.u.uFarOn.value = 1; for (const w of this.work) for (const t of w) t.dispose(); this.work = null; } }
+      else { const u = this.pOut.uniforms; u.tS.value = W[j.k & 1].texture; u.tM.value = L.mean.texture; this.pOut.render(r, L.out); for (const t of W) t.dispose(); if (++j.l < this.levels.length) j.k = -1; else { this.job = null; this.u.uFarOn.value = 1; this.work = null; } }
     }
     r.setRenderTarget(null);
   }
