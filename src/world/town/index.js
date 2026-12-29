@@ -41,6 +41,10 @@ export class Town {
   // grid: heights of the ground.
   async build(engine, grid) {
     this.engine = engine; this.ground = sampler(grid); marker().then(f => { this.mark = f; }); const names = shopTable(unpack).then(t => { this.shops = t.city; this.strings = t.strings; }), lot = await this.first; await names; this.put(lot, this.tiles(lot, new THREE.BufferAttribute(lot.idx, 1), 1));
+    // The settled request still owns the worker's arrays. Only the textures
+    // and index need them now, until their uploads finish.
+    if (this.whole === this.first) this.whole = Promise.resolve();
+    this.first = null;
     if (this.view && this.workers.length < this.K) this.grid = shareGrid(grid);
     this.pages = new Pages(this.engine, houseMaterial(this.engine), LAYOUT, { verts: 1 << 19, slots: 4096, name: 'town-near' }); for (let k = 0; k < 3; k++) this.pages.page(); /* room set aside now, so that the first walk does not stall */ return this;
   }
