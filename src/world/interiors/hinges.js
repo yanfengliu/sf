@@ -47,7 +47,27 @@ export class Hinges {
   update(dt) {
     const U = hinges.uHung.value; let k = 0; const put = (x, z, a, b, vx, vz, y0, y1, mark, fold = false) => { if (k < MOST * 12) { U[k] = x; U[k + 1] = z; U[k + 2] = a; U[k + 3] = b; U[k + 4] = vx; U[k + 5] = vz; U[k + 6] = y0; U[k + 7] = y1; U[k + 8] = mark; U[k + 9] = fold ? 1 : 0; k += 12; } };
     // the inner side of street doors: about the same hinge and by the same angle as the leaf outside
-    if (this.street) for (const d of this.street.open_) { const h = this.it.houses.get(this.it.stock.of(d)); if (!h?.rooms) continue; const id = h.doors?.get(d.no); if (id === undefined) continue; for (const q of this.leaves(h, id)) { let p = null, near = 9; for (const o of d.parts) { const e = Math.hypot(o[0] - q.x, o[1] - q.z) + Math.abs(o[7] - q.y1) * 0.05; if (e < near) { near = e; p = o; } } if (!p) continue; const a = p[2] * d.open, was = d.inner?.[q.mark] ?? a; put(p[0], p[1], a, dt > 1 ? a : was, p[4], p[5], q.y0, q.y1, q.mark); (d.inner ??= {})[q.mark] = a; } this.light(h, id, d.open, true); }
+    if (this.street) for (const d of this.street.open_) {
+      const h = this.it.houses.get(this.it.stock.of(d));
+      if (!h?.rooms) continue;
+      const id = h.doors?.get(d.no);
+      if (id === undefined) continue;
+      for (const q of this.leaves(h, id)) {
+        // Street shader data stores an outward-turn flag in the head
+        // height. Use the real height and skip the separate grille.
+        let p = null, near = 9;
+        for (let j = 0; j < d.leaves; j++) {
+          const o = d.parts[j];
+          const e = Math.hypot(o[0] - q.x, o[1] - q.z) + Math.abs(d.y1 - q.y1) * 0.05;
+          if (e < near) { near = e; p = o; }
+        }
+        if (!p) continue;
+        const a = p[2] * d.open, was = d.inner?.[q.mark] ?? a;
+        put(p[0], p[1], a, dt > 1 ? a : was, p[4], p[5], q.y0, q.y1, q.mark);
+        (d.inner ??= {})[q.mark] = a;
+      }
+      this.light(h, id, d.open, true);
+    }
     if (this.street) for (const d of this.lit ?? []) if (!this.street.open_.has(d)) { const h = this.it.houses.get(this.it.stock.of(d)), id = h?.doors?.get(d.no); if (h?.rooms && id !== undefined) this.light(h, id, 0, true); d.inner = undefined; } this.lit = this.street ? [...this.street.open_] : null;
     for (const [key, d] of this.moved) {
       const h = this.it.houses.get(d.i); if (!h?.rooms) { this.moved.delete(key); continue; } d.v = d.to > d.v ? Math.min(d.to, d.v + dt / OPENS) : Math.max(d.to, d.v - dt / SHUTS); const s = smooth(d.v); this.light(h, d.id, s, false);
