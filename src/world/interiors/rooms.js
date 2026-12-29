@@ -4,7 +4,7 @@ import { rng } from '../buildings/geo.js';
 import { contacts, spans, touching } from './plan.js';
 import { fitOf } from './trades.js';
 import { floorAt, stepIn } from './stoop.js';
-import { area, box, holds, minus, parts, within, cutoff } from './shape.js';
+import { area, box, holds, minus, parts, within, cutoff, join, overlap } from './shape.js';
 
 const size = q => (q[2] - q[0]) * (q[3] - q[1]) / 1e6, LEAF = 780; // width of a room door
 const WET = /bath|wc|kitchen|laundry/;
@@ -13,6 +13,7 @@ export function nameRooms(P) {
   P.doors = []; P.lack = []; const by = k => P.zones.filter(z => z.k === k); P.wets = new Map();
   for (const z of P.zones) { const l = P.at.get(z.k), W = [...l.wins, ...l.doors].filter(w => holds(z.loops, w.at[0] - w.n[0] * 180, w.at[1] - w.n[1] * 180)); z.wins = W.filter(w => w.kind !== 'door' && w.kind !== 'garage' && !w.over); z.lit = z.wins.reduce((s, w) => s + w.w, 0); z.front = z.wins.reduce((s, w) => s + (w.n[1] < -0.35 ? w.w : 0), 0); z.rear = z.wins.reduce((s, w) => s + (w.n[1] > 0.6 ? w.w : 0), 0); z.b = box(z.loops); }
   P.near = new Map(); for (const k of new Set(P.zones.map(z => z.k))) { const zs = by(k); for (let i = 0; i < zs.length; i++) for (let j = i + 1; j < zs.length; j++) link(P, zs[i], zs[j]); }
+  parallelHalls(P);
   for (const w of P.zones) if (w.use === 'well') for (const z of P.zones) if (z.k === w.k && z !== w && !/well|stair|lift/.test(z.use) && long(P, w, z) > 640) { z.lit += 0.9; (z.shafts ??= []).push(w.id); }
   for (const h of P.homes) { const zs = P.zones.filter(z => z.home === h.id && !/stair|well|lift/.test(z.use)); if (h.kind === 'home') dwell(P, h, zs); else if (h.kind === 'guest') guest(P, h, zs); else if (h.sells) sale(P, h, zs); else trade(P, h, zs); }
   for (const z of P.zones) if (z.home < 0 || !z.name) z.name ??= common(P, z);
@@ -58,14 +59,150 @@ function dwell(P, h, zs) {
   let wc = 0, wash = 0, pantry = 0; for (const z of small) { if (z.name) continue; const n = Math.min(z.b[2] - z.b[0], z.b[3] - z.b[1]); if (old && !wc && h.area > 70 && z.area > 1.05 && z.area < 3 && n > 800 && over(P, z) > 0.4 && hallOf(z) > 700) { z.name = 'wc'; wc++; wet(P, z); } else if (b && !pantry && old && z.area < 6 && long(P, z, b) > 760) { z.name = 'pantry'; pantry++; } else if (!wash && h.area > 80 && z.area > 1.6 && z.area < 7 && over(P, z) > 0.3 && P.R() < 0.7) { z.name = 'laundry'; wash++; wet(P, z); } else if (z.lit > 0.4 && z.area > 5.4 && n > 1750) z.name = z.area > 6.6 && beds < prog.beds ? (beds++, h.beds = beds, 'bed') : 'study'; else z.name = z.lit > 0.4 && z.area > 2.2 ? 'nook' : 'closet'; }
   // garage level and cellar
   const down = ['family', 'guest', 'study', 'workshop']; for (let i = 3; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [down[i], down[j]] = [down[j], down[i]]; } if (cellar.some(z => z.use === 'garage')) down.length = 2; for (const z of cellar) { if (z.use === 'hall') { z.name = 'hall'; continue; } z.name = z.use === 'garage' ? 'garage' : z.use === 'big' && z.lit > 0.5 && z.area > 8 ? down.shift() ?? 'store' : z.area > 2.6 && z.area < 7 && !wash++ ? 'laundry' : 'store'; if (z.name === 'laundry') wet(P, z); } for (const z of zs) z.name ??= z.use === 'garage' ? 'garage' : 'store';
+  welcome(P, h, zs);
   homeDoors(P, h, zs);
 }
+const privateDoor = /^(bed|guest|bath|wc|laundry|pantry|store|closet)$/;
+const landing = z => z.public && !/stair|well|lift|garage|store/.test(z.use);
+// Two private halls can run side by side until an outside return
+// pinches one of them off. Keep the two lanes separate. Take the
+// missing width out of the rooms along the other hall only where
+// both passages, their turning pads and the room doors still fit.
+function parallelHalls(P) {
+  if (P.homes.length < 2) return;
+  const flat = h => h?.kind === 'home' && h.floors.length === 1;
+  const on = P.zones.filter(z => z.loops.length && z.home >= 0);
+  const halls = on.filter(z => z.use === 'hall' && !z.stairway && !z.step && flat(P.homes[z.home]));
+  for (const a of halls) {
+    const same = on.filter(z => z.home === a.home && z.k === a.k);
+    if (same.length < 2 || !P.zones.some(z => z.k === a.k && landing(z) && long(P, z, a) >= 800)) continue;
+    const reached = new Set([a]);
+    for (const q of reached) for (const z of same) if (long(P, q, z) >= 650) reached.add(z);
+    if (reached.size === same.length) continue;
+    for (const h of halls) {
+      if (h.k !== a.k || h.home === a.home || long(P, a, h) < 1000) continue;
+      const target = same.find(z => !reached.has(z) && z.use === 'big' && long(P, z, h) >= 900);
+      if (target && reconnect(P, a, h, target)) break;
+    }
+  }
+}
+
+function reconnect(P, a, h, b) {
+  const w = 1020; // Wall centers in millimeters
+  const floor = P.zones.filter(z => z.k === a.k && z.loops.length);
+  const update = changed => {
+    for (const z of changed) {
+      z.b = box(z.loops);
+      // A pair can lose its shared edge altogether.
+      for (const q of floor) if (q !== z) P.near.delete(Math.min(z.id, q.id) * 65536 + Math.max(z.id, q.id));
+    }
+    for (const z of changed) relink(P, z);
+  };
+  // Try both axes, with the adjoining hall on either side.
+  for (const axis of [0, 1]) for (const sign of [1, -1]) for (const side of [1, -1]) {
+    const nearEdge = (z, i, s) => s * z.b[i + (s < 0 ? 2 : 0)];
+    const farEdge = (z, i, s) => -nearEdge(z, i, -s);
+    const end = farEdge(a, axis, sign), start = nearEdge(b, axis, sign);
+    if (start - end < 120 || start - end > 3600) continue;
+    const t = 1 - axis, x = nearEdge(h, t, side);
+    const edge = farEdge(a, t, side);
+    if (Math.abs(edge - farEdge(b, t, side)) > 1 || edge - x < 100 || edge - x >= w) continue;
+    const rect = (l, top, r, bottom) => {
+      const s = [], e = [];
+      s[t] = side * l; e[t] = side * r; s[axis] = sign * top; e[axis] = sign * bottom;
+      return [Math.min(s[0], e[0]), Math.min(s[1], e[1]), Math.max(s[0], e[0]), Math.max(s[1], e[1])];
+    };
+    const bridge = rect(x, end - w, x + w, start + w);
+    const pad = rect(edge - 1400, start, edge, start + w);
+    const lane = rect(x + w, end - 2 * w, x + 2 * w, start + 2 * w);
+    const hit = (z, q) => z.b[0] < q[2] && z.b[1] < q[3] && z.b[2] > q[0] && z.b[3] > q[1] && overlap(z.loops, q) > .0001;
+    const cuts = floor.filter(z => hit(z, lane));
+    if (cuts.some(z => z.home !== h.home || z !== h && (!/^(big|small)$/.test(z.use) || z.step))) continue;
+    if (floor.some(z => z !== a && z !== h && z !== b && hit(z, bridge))) continue;
+    const shapes = new Map();
+    const take = (to, from, q) => {
+      const pieces = [];
+      for (const z of from) if (z !== to) {
+        const rings = shapes.get(z) ?? z.loops;
+        pieces.push(within(rings, q));
+        shapes.set(z, minus(rings, q));
+      }
+      shapes.set(to, join([shapes.get(to) ?? to.loops, ...pieces]));
+    };
+    take(a, [b, h], bridge);
+    take(a, [b], pad);
+    take(h, cuts, lane);
+    if (overlap(shapes.get(a), bridge) < size(bridge) - .003 || overlap(shapes.get(h), lane) < size(lane) - .003) continue;
+    const old = [...shapes.keys()];
+    const amount = z => area(shapes.get(z)) - area(z.loops);
+    if (Math.abs(old.reduce((n, z) => n + amount(z), 0)) > .005) continue;
+    if (old.some(z => parts(shapes.get(z)).length !== 1 || area(shapes.get(z)) < Math.min(6, z.area * .75))) continue;
+    const links = [];
+    for (const z of old) for (const q of floor) if (z !== q &&
+        (z.home === q.home || landing(q)) && long(P, z, q) >= 800) links.push([z, q]);
+    const saved = old.map(z => z.loops);
+    const change = (z, loops) => { z.loops = loops; z.area = area(loops); };
+    for (const [z, loops] of shapes) change(z, loops);
+    update(old);
+    if (long(P, a, b) >= 900 && links.every(([z, q]) => long(P, z, q) >= 800) &&
+        cuts.every(z => z === h || long(P, z, h) >= 800)) {
+      old.forEach((z, i) => { P.homes[z.home].area += z.area - area(saved[i]); });
+      return true;
+    }
+    old.forEach((z, i) => change(z, saved[i]));
+    update(old);
+  }
+  return false;
+}
+
+// Preserve a route from a common landing to the living area. A small
+// room left between the two is a vestibule. A bedroom at the only
+// entrance trades places with the living room, where the latter can
+// actually take a bed. Keep the kitchen with the living room if open.
+function welcome(P, h, zs) {
+  if (P.homes.length < 2 || h.door?.street) return;
+  const ls = P.zones.filter(z => landing(z) && h.floors.includes(z.k));
+  if (!ls.length) return;
+  const options = [];
+  for (const z of zs) for (const p of ls) if (z.k === p.k) {
+    const len = long(P, z, p);
+    if (len < 800) continue;
+    if (z.use === 'hall' || !privateDoor.test(z.name)) return;
+    if (!/^(bath|wc)$/.test(z.name)) options.push({ z, len });
+  }
+  if (!options.length) return;
+  const halls = zs.filter(q => q.use === 'hall');
+  const connects = z => halls.some(q => q.k === z.k && long(P, q, z) >= 800);
+  const score = q => (connects(q.z) ? 4 : 0) + (/^(bed|guest)$/.test(q.z.name) ? 0 : 2) + Math.min(1, q.len / 3000);
+  const { z } = options.sort((a, b) => score(b) - score(a))[0];
+  let first = z;
+  if (!/^(bed|guest)$/.test(z.name)) {
+    const next = zs.filter(q => q !== z && q.k === z.k && long(P, z, q) >= 800);
+    if (!next.length) return;
+    if (z.name === 'laundry') P.wets.set(z.k, (P.wets.get(z.k) ?? []).filter(q => q !== z));
+    z.name = z.use = 'hall';
+    if (next.some(q => !privateDoor.test(q.name))) return;
+    first = next.find(q => /^(bed|guest)$/.test(q.name) && connects(q));
+  }
+  if (!first || first.area < 7) return;
+  const living = zs.find(q => q.k === first.k && q.name === 'living' && q.lit > .35 && q.area >= 7);
+  if (!living) return;
+  living.name = first.name;
+  first.name = 'living';
+  if (living.cook) {
+    delete living.cook;
+    first.cook = true;
+    P.wets.set(first.k, P.wets.get(first.k).map(q => q === living ? first : q));
+  }
+}
+
 // No strip of the old room is left between a new one and the wall beside it: the new one grows up to the wall.
 function flush(loops, q) { for (let i = 0; i < 4; i++) { const s = q.slice(), g = 320; if (i < 2) { s[i + 2] = q[i]; s[i] = q[i] - g; } else { s[i - 2] = q[i]; s[i] = q[i] + g; } const on = within(loops, s), A = on.length ? area(on) : 0; if (A < 0.004 || A > size(s) - 0.004) continue; const b = box(on), r = i < 2 ? [Math.max(s[0], b[0]), Math.max(s[1], b[1]), s[2], s[3]] : [s[0], s[1], Math.min(s[2], b[2]), Math.min(s[3], b[3])]; if (Math.abs(size(r) - A) < 0.004) q[i] = r[i]; } return q; }
 // A bath of about three square metres cut from the corner of a room, so that both keep a door to the hall and the room keeps its windows.
 function carve(P, z, halls, suite) {
+  const entries = P.homes.length < 2 ? [] : P.zones.filter(q => q.k === z.k && landing(q) && long(P, z, q) >= 800);
   const pub = halls.filter(q => q.k === z.k), H = pub.length ? pub : P.zones.filter(q => q.k === z.k && q.public), segs = H.flatMap(q => near(P, z, q)), opts = [], l = P.at.get(z.k); const pts = [...segs.flatMap(s => [s.a, s.b]), [z.b[0], z.b[1]], [z.b[2], z.b[1]], [z.b[0], z.b[3]], [z.b[2], z.b[3]]];
-  for (const [w, d] of [[1500, 2300], [2300, 1500], [1450, 1850], [1850, 1450], [1650, 2600], [2600, 1650], [1000, 2000], [2000, 1000]]) for (const [x, y] of pts) for (const [sx, sz] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) { const q = flush(z.loops, [x + sx * w, y + sz * d, x + sx * w + w, y + sz * d + d].map(Math.round)), got = within(z.loops, q); if (area(got) < size(q) - 0.02) continue; const o = parts(minus(z.loops, q)); if (o.length !== 1 || area(o[0]) < 6) continue; const inHall = H.reduce((s, k) => Math.max(s, touching(got, k.loops)), 0), keep = H.reduce((s, k) => Math.max(s, touching(o[0], k.loops)), 0), had = segs[0]?.len ?? 0, lit = l.wins.filter(v => holds(got, v.at[0] - v.n[0] * 180, v.at[1] - v.n[1] * 180)).length, lost = z.wins.length && !l.wins.some(v => holds(o[0], v.at[0] - v.n[0] * 180, v.at[1] - v.n[1] * 180)); if (lost || had > 850 && keep < 850) continue; const n = box(o[0]); opts.push([(inHall > 780 ? 0 : suite ? 1 : 4) + lit * 1.6 + Math.abs(size(q) - 3.4) * 0.7 - over(P, { k: z.k, b: q }) * 1.5 + (o[0][0].length - 4) * 0.12 + Math.max(0, 2400 - Math.min(n[2] - n[0], n[3] - n[1])) / 500, got, o[0]]); }
+  for (const [w, d] of [[1500, 2300], [2300, 1500], [1450, 1850], [1850, 1450], [1650, 2600], [2600, 1650], [1000, 2000], [2000, 1000]]) for (const [x, y] of pts) for (const [sx, sz] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) { const q = flush(z.loops, [x + sx * w, y + sz * d, x + sx * w + w, y + sz * d + d].map(Math.round)), got = within(z.loops, q); if (area(got) < size(q) - 0.02) continue; const o = parts(minus(z.loops, q)); if (o.length !== 1 || area(o[0]) < 6) continue; const inHall = H.reduce((s, k) => Math.max(s, touching(got, k.loops)), 0), keep = H.reduce((s, k) => Math.max(s, touching(o[0], k.loops)), 0), had = segs[0]?.len ?? 0, lit = l.wins.filter(v => holds(got, v.at[0] - v.n[0] * 180, v.at[1] - v.n[1] * 180)).length, lost = z.wins.length && !l.wins.some(v => holds(o[0], v.at[0] - v.n[0] * 180, v.at[1] - v.n[1] * 180)); if (lost || had > 850 && keep < 850 || entries.length && !entries.some(k => touching(o[0], k.loops) >= 800)) continue; const n = box(o[0]); opts.push([(inHall > 780 ? 0 : suite ? 1 : 4) + lit * 1.6 + Math.abs(size(q) - 3.4) * 0.7 - over(P, { k: z.k, b: q }) * 1.5 + (o[0][0].length - 4) * 0.12 + Math.max(0, 2400 - Math.min(n[2] - n[0], n[3] - n[1])) / 500, got, o[0]]); }
   if (!opts.length) return null; opts.sort((a, b) => a[0] - b[0]); const was = cutoff(z.loops), [, got, o] = opts.slice(0, 20).find(q => cutoff(q[2]) < was + 0.15) ?? opts[0], q = { ...z, id: P.zones.length, use: 'small', loops: got, area: area(got), carved: true, through: false, name: undefined }; P.zones.push(q); z.loops = o; z.area = area(o); for (const k of [z, q]) { k.wins = l.wins.filter(w => holds(k.loops, w.at[0] - w.n[0] * 180, w.at[1] - w.n[1] * 180)); k.lit = k.wins.reduce((s, w) => s + w.w, 0); k.front = k.wins.reduce((s, w) => s + (w.n[1] < -0.35 ? w.w : 0), 0); k.rear = k.wins.reduce((s, w) => s + (w.n[1] > 0.6 ? w.w : 0), 0); } q.b = box(q.loops); relink(P, z); relink(P, q); return q;
 }
 
@@ -121,7 +258,7 @@ function arcade(P) {
 
 // The front door of each home on the landing, the corridor or the lobby.
 function frontDoor(P, h) {
-  const zs = P.zones.filter(z => z.home === h.id && !/stair|well|lift/.test(z.use)); if (h.front && shopDoors(P, h.front.unit, zs)) return; if (!zs.length || zs.some(z => P.doors.some(d => d.kind === 'street' && d.a === z.id)) && h.door?.leaf === undefined && P.homes.length === 1) return; let best = null; for (const z of zs) for (const p of P.zones) if (p.k === z.k && p.public && !/stair|well|lift|garage|store/.test(p.use)) { const c = long(P, z, p); if (c < 800) continue; const s = (z.use === 'hall' ? 4 : /living|studio|shop|office|class|guestroom|assembly/.test(z.name) ? 3 : z.name === 'kitchen' ? 1.5 : /bath|wc|closet/.test(z.name) ? -6 : 0.5) + (z.k === h.door?.k ? 2 : 0) + Math.min(1, c / 3000); if (!best || s > best.s) best = { s, z, p }; } if (best) door(P, best.z, best.p, 'front'); else if (h.door?.street && zs.length) shopDoor(P, h, zs);
+  const zs = P.zones.filter(z => z.home === h.id && !/stair|well|lift/.test(z.use)); if (h.front && shopDoors(P, h.front.unit, zs)) return; if (!zs.length || zs.some(z => P.doors.some(d => d.kind === 'street' && d.a === z.id)) && h.door?.leaf === undefined && P.homes.length === 1) return; let best = null; for (const z of zs) for (const p of P.zones) if (p.k === z.k && landing(p)) { const c = long(P, z, p); if (c < 800) continue; const s = (z.use === 'hall' ? 4 : /living|studio|shop|office|class|guestroom|assembly/.test(z.name) ? 3 : z.name === 'kitchen' ? 1.5 : /bath|wc|closet/.test(z.name) ? -6 : 0.5) + (z.k === h.door?.k ? 2 : 0) + Math.min(1, c / 3000); if (!best || s > best.s) best = { s, z, p }; } if (best) door(P, best.z, best.p, 'front'); else if (h.door?.street && zs.length) shopDoor(P, h, zs);
   if (h.door?.street && best) shopDoor(P, h, zs);
 }
 // The doors of a shop to the street as its front shows them. Says how many there are.

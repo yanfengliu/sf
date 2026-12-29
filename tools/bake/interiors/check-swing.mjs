@@ -33,7 +33,7 @@ for (const style of ['sheers', 'drapes', 'blind', 'roller', 'slats', 'shutter', 
 const coversOnly = process.argv.includes('--transoms');
 // Include both sides of the studio bathroom by their survey positions.
 // The earlier larger apartments have a different number of doors now.
-const probes = new Map([[1673, [3]], [387, [0]], [89, [6]], [672, [306, 307]], [735, [119, 224]], [1080, [66]]]);
+const probes = new Map([[1673, [3]], [387, [0]], [89, [6]], [672, [304, 305]], [735, [119, 224]], [1080, [66]]]);
 const all = coversOnly ? [] : records(), known = coversOnly ? [] : facts();
 const ids = coversOnly ? [] : process.env.CITY ? all.map((_, i) => i).filter(i => !all[i].gone)
   : process.argv.includes('--hyde') ? all.flatMap((r, i) => r.gone ? [] : [{ i, d: Math.hypot(r.o[0] + 23, r.o[1] + 102) }]).sort((a, b) => a.d - b.d).slice(0, 190).map(q => q.i)

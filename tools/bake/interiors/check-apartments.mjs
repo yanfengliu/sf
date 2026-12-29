@@ -9,9 +9,9 @@ import { Ways, ways } from '../../../src/world/interiors/ways.js';
 import { spotOf } from '../../../src/world/interiors/sights.js';
 import { place, rooms } from '../../../src/world/interiors/cell.js';
 
-const all = records(), i = all.findIndex(r => Math.hypot(r.o[0] - 10.28, r.o[1] + 79.12) < .09);
+const all = records(), known = facts(), i = all.findIndex(r => Math.hypot(r.o[0] - 10.28, r.o[1] + 79.12) < .09);
 assert(i >= 0);
-const L = layout(all[i], openings(all[i]), facts()[i]);
+const L = layout(all[i], openings(all[i]), known[i]);
 const { doors } = new Ways(ways(L)), list = rooms(L);
 const byId = new Map(list.map(r => [r.id, r]));
 const homes = L.P.homes.filter(h => h.kind === 'home');
@@ -58,7 +58,7 @@ console.log('Eight separate apartments on four floors. Both ground floor homes h
 
 // A shoulder can turn sideways past a sink. A standing visitor needs
 // the extra width to face the room without leaning into the furniture.
-const block = layout(all[670], openings(all[670]), facts()[670]);
+const block = layout(all[670], openings(all[670]), known[670]);
 const walk = new Ways(ways(block));
 const spot = spotOf(block, { home: 21 }, place, walk), room = block.P.zones[spot.room];
 assert.equal(room.home, 21);
@@ -66,3 +66,52 @@ assert.equal(room.name, 'living');
 const [x, z] = walk.toPlan(...spot.at);
 assert.equal(walk.free(x, z, room.y + .02, .30)?.room, room.id);
 console.log('The standing visitor clears the sink in the living room.');
+
+// Closets and utility rooms on the landing become foyers. A carved
+// bath must leave the only possible entrance available to the home.
+for (const [id, ids] of [[672, [3, 7, 11, 26]], [670, [6]], [735, [27, 33]], [89, [0]], [1196, [1]]]) {
+  const house = id === 670 ? block : layout(all[id], openings(all[id]), known[id]);
+  const { zones, doors } = house.P;
+  for (const unit of ids) {
+    const front = doors.find(d => d.kind === 'front' && zones[d.a].home === unit && zones[d.b].public);
+    const tag = id + '/' + unit;
+    assert(front && /^(hall|living|studio|kitchen|dining)$/.test(zones[front.a].name), tag + ' private entry');
+    const own = zones.filter(z => z.home === unit);
+    assert(own.some(z => z.name === 'bath') && own.some(z => z.cook || z.name === 'kitchen'), tag);
+    const furniture = new Set(house.F.pieces.filter(p => zones[p.room]?.home === unit).map(p => p.kind));
+    for (const kind of ['bed', 'toilet', 'sink', 'range', 'fridge']) assert(furniture.has(kind), tag + ' missing ' + kind);
+  }
+}
+
+// The outside wall steps in between these two apartments. Walk to every
+// furnished room without using the other apartment or the public lobby.
+const pair = layout(all[749], openings(all[749]), known[749]), W = new Ways(ways(pair));
+const { zones } = pair.P;
+for (const { a, b } of W.doors) if (zones[a].home >= 0 && zones[b]?.home >= 0)
+  assert.equal(zones[a].home, zones[b].home, 'private homes joined');
+const side = (d, offset) => d.at.map((v, j) => v + d.n[j] * (offset < 0 ? offset - d.deep : offset));
+let reached = 0;
+for (const unit of [0, 1]) {
+  const f = W.doors.find(d => d.kind === 'front' && zones[d.a].home === unit), start = side(f, .35);
+  for (const room of zones.filter(r => r.home === unit && !/^(hall|well|lift|stair)$/.test(r.use))) {
+    const found = W.doors.some(d => [d.a, d.b].includes(room.id) && [.36, .55, .28].some(distance => {
+      const end = side(d, d.a === room.id ? distance : -distance);
+      if (W.free(...end, d.y, .24)?.room !== room.id) return false;
+      const path = W.route(...start, f.y, ...end, d.y, .24, { n: 24000 });
+      if (!path) return false;
+      for (let i = 1; i < path.length; i++) {
+        const [x, z, y] = path[i - 1], dx = path[i][0] - x, dz = path[i][1] - z;
+        const steps = Math.ceil(Math.hypot(dx, dz) / .02);
+        for (let j = 1; j <= steps; j++) {
+          const floor = W.floor(x + dx * j / steps, z + dz * j / steps, y);
+          if (!floor || floor.room >= 0 && zones[floor.room].home !== unit) return false;
+        }
+      }
+      return true;
+    }));
+    assert(found, 'no private path to room ' + room.id);
+    reached++;
+  }
+}
+assert.equal(reached, 21);
+console.log('Nine private entrances and 21 furnished rooms with separate routes passed.');
