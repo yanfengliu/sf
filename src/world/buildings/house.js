@@ -79,7 +79,8 @@ function make(r, lod, room) {
   function porch(F, h) {
     // Keep the porch and leaf that fit between the garage and the end
     // wall. A long flight on a bank may reach beyond the sampled grade.
-    if (access?.flight && h.up && h.steps) {
+    const fittedFlight = access?.flight && h.steps && (h.up || h.stair);
+    if (fittedFlight) {
       if (access.landing !== undefined) h.steps.d0 = h.p = access.landing;
       h.steps.y0 = h.steps.y1 - access.flight;
       h.steps.d1 = h.steps.d0 + (access.tread ?? TREAD) * Math.ceil(access.flight / RISER - 0.01);
@@ -89,7 +90,7 @@ function make(r, lod, room) {
     if (!access?.turn && h.p > 0.3 && h.porch !== 'portico') landing(K, F, h, h.p, h.foot);
     // The tread is narrower than the landing. Bed their two edges
     // together even where quantisation puts them a millimetre apart.
-    if (access?.flight && h.up && h.steps) F.box(h.s0, h.s1, h.floor - 0.08, h.floor - 0.005, h.p - 0.03, h.p + 0.03, 'T');
+    if (fittedFlight) F.box(h.s0, h.s1, h.floor - 0.08, h.floor - 0.005, h.p - 0.03, h.p + 0.03, 'T');
     const kind = h.porch; if (kind === 'portico' && (h.p || st.entryTrim)) portico(K, F, h, h.p, { pediment: st.type === KNOWN.QUEEN_ANNE || r.seed % 3 === 0, foot: h.p ? h.foot : null }); else if (kind === 'arch' || kind === 'tunnel') archway(K, F, h, h.s1 - h.s0 > 1.7 ? 'seg' : 'round', st.win.trim > 0 || r.seed % 2 === 0); else if (kind === 'hood') hood(K, F, h, st.kind !== 'edwardian'); else if (kind === 'portal') portal(K, F, h); else if (kind === 'flush' && (st.awnhood || r.un > 3)) canopy(K, F, h); else entryFrame(F, { ...h, y0: h.gnd }, st, lod);
   }
   // Gables over the street: { s0, s1, y0, top, s, pts } from the height where both slopes have begun; s: where the peak is.

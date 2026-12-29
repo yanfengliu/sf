@@ -49,6 +49,9 @@ export const KNOWN = [
   // Stairs run along the office wall in the narrow passage. Entries
   // to the shops on the other fronts keep the street at their own level.
   { at: [-3786.25, 11239.75], set: { approach: { alley: true, wingStair: true } } },
+  // The short wing climbs from the opposite street. Keep the toe on
+  // the existing walk and reach the lower side of its cross slope.
+  { at: [-1894.75, 9929], set: { approach: { flight: 1.46, landing: 0.61 } } },
   // A pair of doors in one deep recess across a steep crossfall.
   { at: [-2842.5, 11219.75], set: { approach: { twin: true, flight: 1.44, landing: 0, tread: 0.26, hall: 0.95, planScale: 0.5 } } },
   lady(722, -1148.25, 2784.25, 1892, '3B4860', 'D2D5DC', '3B5665', '6E1518', '574E46', 10, 2.97, 2.3, { groveApron: true }), lady(720, -1148.75, 2793.5, 1894, '827A5C', 'C8C18F', '2F3D45', '3E3A2E', '5C5650', 2, 5, 2.5), lady(718, -1148, 2800.25, 1894, '827E69', 'E2E0D5', '2B3036', '4B3327', '5C5650', 0, 1.35, 2.5), lady(716, -1145.5, 2807.25, 1894, 'CBA76B', 'ECEBE5', 'E4E4E0', 'E6E3DA', '6F5348', 0, 1.46, 2.5),
