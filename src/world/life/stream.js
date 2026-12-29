@@ -521,9 +521,18 @@ export class Stream {
       }
       // Give the oncoming walker time to clear the turn as well as
       // the step. Two heels cannot pass abreast at a tight return.
-      if (late > .005 && s.L[i + 1] < .18 && s.L[i] > s.L[i + 1] &&
-          near.some(o => (o[3] - o[0]) * fx + (o[4] - o[1]) * fz < -.2 &&
-            hyp(o[3] - q.x1, o[4] - q.z1) < .48)) late = Math.max(late, 1.25);
+      if (s.L[i + 1] < .18 && s.L[i] > s.L[i + 1]) {
+        if (late > .005) {
+          if (near.some(o => (o[3] - o[0]) * fx + (o[4] - o[1]) * fz < -.2 &&
+              hyp(o[3] - q.x1, o[4] - q.z1) < .48)) late = Math.max(late, 1.25);
+        } else if (s.rail[i + 1] && !s.wait[i + 1] && !s.wait[i + 2] && !s.hold?.[i + 1]) {
+          // Even when the step is clear now, an oncoming walker
+          // may already be committed to the turn just beyond it.
+          for (const o of near) if (o[5] > t1 &&
+              (o[3] - o[0]) * fx + (o[4] - o[1]) * fz < -.2 &&
+              hyp(o[3] - q.x1, o[4] - q.z1) < .42) late = Math.max(late, o[5] - t1 + 1.25);
+        }
+      }
       if (late > .005) {
         late = Math.min(1.8, late);
         this.later(g, s, late, s.rank[p.k], p); q.until += late;
@@ -603,6 +612,25 @@ export class Stream {
   // ---- ways
   light(s, e) {
     let q = s.lights.get(e); if (q !== undefined) return q; q = null; const L = this.lit; if (L) { const n = s.net, c = n.at(e, 0.5), x = c[0] + s.x, z = c[1] + s.z; let low = 30; const i = Math.floor(x / 40), j = Math.floor(z / 40); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const k of this.lightGrid.get((i + a) * 4096 + j + b) ?? []) { const d = hyp(L.at[k * 2] - x, L.at[k * 2 + 1] - z); if (d < low) { low = d; const A = n.at(e, 0), ax = A[0], az = A[1], B = n.at(e, 1), l = hyp(B[0] - ax, B[1] - az) || 1; q = { no: k, street: Math.abs(((B[0] - ax) * L.d[k * 2] + (B[1] - az) * L.d[k * 2 + 1]) / l) > 0.7 ? 0 : 1 }; } } } s.lights.set(e, q); return q;
+  }
+  // With two crosswalks at a turn the line can end on the
+  // sidewalk. Its lip lies ahead, with waiting space back to the line.
+  turnCurb(sheet, prev, e, c, r) {
+    if (prev?.[4] !== WAY.SIGNAL || c[2] < 1.1) return false;
+    const x = r[0] - c[0], z = r[1] - c[1], ahead = x * r[2] + z * r[3];
+    if (ahead <= 0 || r[8] < ahead + 1.5 || Math.abs(x * r[3] - z * r[2]) > .02) return false;
+    if (Math.max(r[6], r[7]) < 1.4 || Math.min(r[6], r[7]) < .5) return false;
+    const a = this.light(sheet, prev[5]), b = this.light(sheet, e);
+    if (!a || !b || a.no !== b.no || a.street === b.street) return false;
+    // Wait in the wider part of the measured rear row, within the
+    // crossing. Leave the centre free when there is room for a file.
+    const single = r[8] >= 5;
+    const side = (r[6] > r[7] ? -1 : 1) * (single ? .9 : .45);
+    r[0] -= r[2] * 1.5 + r[3] * side;
+    r[1] -= r[3] * 1.5 - r[2] * side;
+    r[4] = r[5] = r[6] = r[7] = single ? 0 : .65;
+    r[8] = single ? r[8] - 1.5 : Math.min(2.4, r[8] - 1.5);
+    return true;
   }
   // Seconds to wait at a light until one may set out: while it says walk, or while the countdown leaves enough time.
   red(q, t, need) { const L = this.lit, k = q.no, round = L.round[k], a = L.a[k], b = L.b[k], u = (((t + this.off - L.from[k]) % round) + round) % round, own = q.street ? u - a : u, stop = (q.street ? b : a) - YELLOW - CLEAR; return own >= 0 && own <= stop - need ? 0 : own < 0 ? -own : round - own; }
@@ -728,7 +756,7 @@ export class Stream {
             for (let j = 4; j <= 7; j++) r[j] = Math.min(r[j], room);
           }
           // Nobody can stand in the middle of a street crossed in two pieces.
-          if (r && (Math.max(r[4] + r[5], r[6] + r[7], r[8]) < 0.3 || hyp(r[0] - c[0], r[1] - c[1]) > dry + 1)) (s.bare ??= {})[s.X.length - 1] = true;
+          if (r && (Math.max(r[4] + r[5], r[6] + r[7], r[8]) < 0.3 || hyp(r[0] - c[0], r[1] - c[1]) > dry + 1 && !(dry === 0 && kind === WAY.SIGNAL && this.turnCurb(sheet, legs.at(-1), e, c, r)))) (s.bare ??= {})[s.X.length - 1] = true;
           else if (r) { r[0] += sheet.x; r[1] += sheet.z; (s.rim ??= {})[s.X.length - 1] = r; }
         }
       }
