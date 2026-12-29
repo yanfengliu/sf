@@ -253,3 +253,22 @@ console.log('All three landing apartments and the home under the roof have compl
   }
 }
 console.log('The roof houses no residents. All 17 apartments keep their selectors.');
+
+// Two shared landings used to cut each home into a bedroom on one
+// side and everything else on the other. Both studios must work.
+{
+  const id = 1925, house = layout(all[id], openings(all[id]), known[id]), w = new Ways(ways(house));
+  const { zones, homes, lack } = house.P;
+  assert.deepEqual(lack, []);
+  assert.equal(homes.length, 7);
+  for (const home of [2, 4, 5, 6]) {
+    privateRooms(house, id, home);
+    const studio = zones.find(z => z.home === home && z.name === 'studio');
+    assert(studio?.wins.length && studio.area >= 18);
+    assert.equal(!!homes[home].unassigned, home >= 5);
+    assert.equal(zones[spotOf(house, home, place, w).room].home, home);
+  }
+  for (let home = 0; home < 5; home++)
+    assert.equal(zones[spotOf(house, { home }, place, w).room].home, home);
+}
+console.log('Four studios keep the two landings and all five assigned destinations.');

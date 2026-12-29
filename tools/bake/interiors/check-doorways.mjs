@@ -123,12 +123,16 @@ function shoulderView(it, h, dt, tag) {
   };
 }
 
-function test(i, L, front, bath, target = /^(bath|wc)$/) {
+function test(i, L, front, bath, target = /^(bath|wc)$/, passage) {
   const W = new Ways(ways(L)), get = id => W.doors.find(d => d.id === id);
-  const f = get(front), d = get(bath), hall = f.a, end = d.a === hall ? d.b : d.a;
+  const f = get(front), d = get(bath), entry = f.a;
+  const link = passage === undefined ? null : get(passage);
+  if (passage !== undefined) assert(link?.kind === 'wide' && [link.a, link.b].includes(entry));
+  const hall = link ? (link.a === entry ? link.b : link.a) : entry;
+  const end = d.a === hall ? d.b : d.a;
   const tag = [i, front, bath].join('/');
   assert(f.kind === 'front' && [d.a, d.b].includes(hall) && target.test(L.P.zones[end].name), tag);
-  const rooms = new Map([f.b, hall, end].map((z, slot) => [z, { ...cell(L, z, 0), live: true, slot }]));
+  const rooms = new Map([f.b, ...(link ? [entry] : []), hall, end].map((z, slot) => [z, { ...cell(L, z, 0), live: true, slot }]));
   for (const room of rooms.values()) seams(room, tag);
   const parts = bounds(rooms);
   for (const id of [front, bath]) assert(parts.some(o => o.q.door === id), tag + ' missing panel ' + id);
@@ -191,12 +195,16 @@ const cases = process.env.CITY ? [[253, 682, 0]] : [
   // leave too little standing space for a full-width leaf to open.
   [1407, 63, 43, /^bed$/], [1407, 63, 44, /^bed$/], [1407, 64, 47],
   [1407, 63, 34], [1407, 63, 35], [1407, 62, 17], [1407, 62, 18],
+  // Walk through the open hall from the living room to the bath.
+  [612, 271, 135, /^bath$/, 134], [1885, 32, 6],
+  // Four studios on either side of the shared stairs.
+  [1925, 32, 13], [1925, 34, 26], [1925, 43, 45], [1925, 44, 46],
   // Around wall returns. Keep a privacy door in the first two. All
   // six must clear the turn with the door open or still in motion.
   [1345, 52, 43], [1194, 50, 6], [1194, 54, 48], [1358, 35, 5], [670, 214, 13], [1896, 24, 1], [692, 168, 10]
 ];
-for (const [i, f, b, target] of cases) {
-  test(i, layout(all[i], openings(all[i]), known[i]), f, b, target);
+for (const [i, f, b, target, passage] of cases) {
+  test(i, layout(all[i], openings(all[i]), known[i]), f, b, target, passage);
 }
 if (!process.env.CITY) assert(report.seams, 'missing double door test');
 assert(Number.isFinite(report.lens) && report.tilt < .1, 'abrupt camera tilt during a turn');
