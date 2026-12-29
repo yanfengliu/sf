@@ -1,7 +1,25 @@
 // Shader preflight can overlap other requests or lose its context between polls.
 import assert from 'node:assert/strict';
+import { ahead } from '../src/engine/shaders.js';
 import { setImmediate as turn } from 'node:timers/promises';
 import { built, compiled } from '../src/engine/common.js';
+
+// Only the first batch of one-use textures can be released. Garden
+// paint and streamed materials may return at a later camera position.
+{
+  const painters = ['surfaces', 'surfaces-n', 'bark-paint', 'bark-relief', 'leaf-photo', 'shoot-photo', 'tree-capture'];
+  const list = [...painters, 'garden-photo', 'garden-bake', 'house', 'grown-turn'].map(n => ({ n, d: {}, v: [0], f: [0] }));
+  const freed = [], engine = { r: { compile(scene) {
+    for (const o of scene.children) o.material.addEventListener('dispose', () => freed.push(o.material.name));
+  } } };
+  const batch = () => ahead(engine, { lines: ['void main() {}'], list }, () => true);
+  const a = batch(), b = batch();
+  assert.deepEqual(freed, []);
+  a.painted(); a.painted();
+  assert.deepEqual(freed, painters);
+  b.painted();
+  assert.deepEqual(freed, [...painters, ...painters]);
+}
 
 const native = setTimeout, polls = [];
 const step = async () => {
