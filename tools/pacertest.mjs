@@ -75,3 +75,65 @@ for (const [hz, ms] of [[60, 16], [120, 16], [240, 6], [240, 10], [240, 16]]) {
   assert.equal(frame(800), true);
   for (let i = 1; i <= n; i++) assert.equal(frame(), i === n);
 }
+
+// Hold a 60 fps drawing rhythm while the browser drops intermediate
+// callbacks. Each value counts refreshes. The game
+// should keep drawing evenly after a stretch of double or triple intervals.
+const patterns = [
+  [120, [2, 2, 2, 1, 1, 2, 2, 2, 2, 2, 2]],
+  [240, [4, 3, 1, 4, 2, 2, 4, 3, 1, 4, 4, 4, 4, 4]],
+  [240, [4, 2, 2, 4, 3, 1, 4, 4, 4, 2, 2, 4, 4, 4]]
+];
+for (const [hz, gaps] of patterns) {
+  const n = hz / 60, period = 1000 / hz, { p, frame } = screen(hz, 16);
+  for (let j = 0; j < n; j++) if (frame()) break;
+  let elapsed = 0;
+  for (let i = 0; i < 1200; i++) {
+    const step = gaps[i % gaps.length];
+    elapsed += step;
+    assert.equal(frame(step * period + (i % 3 - 1) * .036), elapsed % n === 0);
+    assert.equal(p.every, n);
+    assert.ok(Math.abs(p.refresh - period) < .1);
+  }
+}
+
+// Occasional short callbacks alone do not prove a faster screen.
+for (const hz of [60, 120, 240]) {
+  const period = 1000 / hz, { p, frame } = screen(hz, 16);
+  for (let i = 0; i < 360; i++) {
+    frame(period * (i % 39 === 0 ? .6 : i % 39 === 1 ? 1.4 : 1));
+    assert.ok(Math.abs(p.refresh - period) < .1);
+  }
+}
+
+// A busy turn can leave no consecutive refreshes in the history.
+// Then a quiet street can immediately start delivering all of them.
+for (const hz of [120, 240]) {
+  const { p, frame } = screen(hz, 16);
+  const period = 1000 / hz, n = hz / 60;
+  for (let i = 0; i < n; i++) if (frame()) break;
+  for (let i = 0; i < 300; i++) {
+    assert.equal(frame(period * (n + i % 3)), true);
+    assert.ok(Math.abs(p.refresh - period) < .1);
+  }
+  for (let i = 0; i < 40; i++) assert.equal(frame(1000 / 60), true);
+  for (let i = 1; i <= 300; i++) assert.equal(frame(), i % n === 0);
+}
+
+// Common fractional rates and millisecond timestamp rounding. Alternate
+// between displays without changing how fast a frame can be drawn.
+for (const factor of [1, 1.001]) {
+  const { p, frame } = screen(60, 16);
+  let time = 0;
+  for (const hz of [120, 240, 120, 60, 240, 60]) {
+    const period = factor * 1000 / hz, n = hz / 60;
+    let pictures = 0;
+    for (let i = 0; i < 720; i++) {
+      const last = Math.round(time);
+      time += period;
+      if (frame(Math.round(time) - last)) pictures++;
+    }
+    assert.equal(p.every, n);
+    assert.ok(Math.abs(pictures - 720 / n) <= 1, hz + ' Hz drew ' + pictures);
+  }
+}
