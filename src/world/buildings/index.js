@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { houseMaterial } from './material.js';
 import { Tiles, Pages, release, merge } from '../../engine/batch.js';
-import { ASIDE, ballOf, level, shown } from './near.js';
+import { ASIDE, MID, KEEP, ballOf, level, shown } from './near.js';
 import { lettersReady } from './type/sheet.js';
 import { unpack } from '../pack.js';
 import { shopTable } from './shops.js';
@@ -41,7 +41,13 @@ export class Houses {
     this.far = new Tiles(engine, this.mat, { geo: g, start, count }, this.ball, { show: this.plain, name: 'houses-far', blend: true });
     this.pages = new Pages(engine, this.mat, LAYOUT, { verts: 1 << 18, slots: 1024, name: 'houses-near' }); for (const w of this.workers) w.light = null; await letters; return this;
   }
-  want(i, eye) { const q = i * 4, b = this.ball; return level(Math.hypot(b[q] - eye.x, b[q + 1] - eye.y, b[q + 2] - eye.z) - b[q + 3] * 0.8, this.zoom, this.level[i]); }
+  want(i, eye) {
+    // Even a house keeping its current detail must fit within this reach.
+    const q = i * 4, b = this.ball, x = b[q] - eye.x, z = b[q + 2] - eye.z, radius = b[q + 3];
+    const reach = MID * this.zoom * KEEP + radius;
+    if (Math.abs(x) > reach || Math.abs(z) > reach) return 2;
+    return level(Math.hypot(x, b[q + 1] - eye.y, z) - radius * 0.8, this.zoom, this.level[i]);
+  }
   // Levels dissolve into each other. Only two versions of a house share its pixels at a time, so the next change waits until the last one is over.
   busy(i) { const h = this.near.get(i); return this.far.busy(i) || (h && this.pages.busy(h)); }
   put(i, lod, g, parts) { const old = this.near.get(i), h = this.pages.put(named(g), g.pos.length / 3, balls(this.ball.subarray(i * 4, i * 4 + 4)), parts); this.near.set(i, h); this.away.keep(this.pages, h, i); if (old) this.pages.drop(old); else this.far.turn(i, false); this.level[i] = lod; }

@@ -130,7 +130,15 @@ export class Town {
   // What is missing, nearest first.
   plan(eye, room) {
     const todo = [], z = this.zoom; for (const k of [...this.held.keys()]) if (this.gap(k, eye) > this.wide(k)) this.leave(k);
-    for (let k = 0, n = this.runs.length; k < n; k++) { const g = this.gap(k, eye); if (g < BLOCK * this.fine[k] * z && !this.held.has(k) && !this.asked.has(k)) todo.push([g, k, -1, 2]); }
+    // Reject blocks beyond the detail radius on either map axis. Keep the
+    // same 3D distance for transitions at the edge and for ordering requests.
+    const b = this.ball;
+    for (let k = 0, n = this.runs.length; k < n; k++) {
+      const q = k * 4, reach = BLOCK * this.fine[k] * z, r = reach + b[q + 3];
+      if (Math.abs(b[q] - eye.x) > r || Math.abs(b[q + 2] - eye.z) > r) continue;
+      const g = this.gap(k, eye);
+      if (g < reach && !this.held.has(k) && !this.asked.has(k)) todo.push([g, k, -1, 2]);
+    }
     for (const q of this.held.values()) { const far = this.gap(q.k, eye) > MID * z * KEEP; if (far && !q.near.size) continue; for (let j = 0; j < q.house.length; j++) { const w = far ? 2 : this.want(q, j, eye); if (w === q.lod[j]) continue; if (w === 2) this.plain(q, j); else if (!this.asked.has(-1 - q.house[j])) todo.push([Math.hypot(q.ball[j * 4] - eye.x, q.ball[j * 4 + 2] - eye.z), q.k, j, w]); } }
     const work = this.missed?.size ? this.retry(todo) : todo;
     work.sort((a, b) => a[0] - b[0]); for (const [, k, j, lod] of work) { if (this.asked.size >= room) break; if (j < 0) this.send(k, k, { cell: k, T: part(this.T, ...this.runs[k]) }); else { const i = this.held.get(k).house[j]; this.send(-1 - i, [k, j], { house: i, lod, T: part(this.T, i, i + 1) }); } }
