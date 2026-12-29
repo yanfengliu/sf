@@ -53,4 +53,6 @@ export const chapters = [
   ['shoulder', '0cf459b', 'tiles', 'Past the shoulder', 'The player faces the same way in three narrow halls. The display camera moves aside so the way ahead stays in view.'],
   ['lombard-steps', 'bfa3211', 'steps', 'Up to the courtyard', 'Follow the rail along Lombard to the new steps and the courtyard beyond the brick wall.'],
   ['wayfinding', '60561e1', 'living', 'Finding your way', 'The same instant with the map hidden and shown. M enlarges the map or floor plan. H lists the controls. The generated homes are fictional.'],
+  ['washstand', 'bc747a8', 'sink', 'Room for a washbasin', 'A shower that opens along the aisle leaves a corner for the sink and mirror. Look at the print beyond the glass.'],
+  ['hem', '141e3e0', 'stride', 'Through the turn', 'Watch the hem near the raised heel of the runner. The shoes stay in place as the fabric comes free.'],
 ];
