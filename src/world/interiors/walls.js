@@ -43,10 +43,14 @@ export function roomsOf(P) {
       const old = loops.flatMap(p => p.map((a, i) => ({ a, b: p[(i + 1) % p.length], o: get(a, p[(i + 1) % p.length]) ?? null }))).map(e => { const L = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]); return { ...e, L, t: [(e.b[0] - e.a[0]) / L, (e.b[1] - e.a[1]) / L], w: z.use === 'stair' ? 0 : thickOf(z, e.o) }; }); // a stairwell keeps its full size, the walls around it belong to its neighbours
       const segs = []; for (const p of inner) for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 2) continue; const t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-t[1], t[0]], s = { a, b, t, n, L, to: -1, doors: [], wins: [], parts: [] }; let best = 0; for (const e of old) { if (e.t[0] * t[0] + e.t[1] * t[1] < 0.999) continue; const off = (a[0] - e.a[0]) * n[0] + (a[1] - e.a[1]) * n[1]; if (Math.abs(off - e.w) > 40) continue; const u0 = (e.a[0] - a[0]) * t[0] + (e.a[1] - a[1]) * t[1], c = Math.min(L, u0 + e.L) - Math.max(0, u0); if (c > 30) s.parts.push({ s0: Math.max(0, u0), s1: Math.min(L, u0 + e.L), to: e.o ? e.o.id : -1, w: e.w }); if (c > best) { best = c; s.to = e.o ? e.o.id : -1; s.w = e.w; } } segs.push(s); }
       out.set(z.id, { loops: inner, segs, area: area(inner) });
-      for (const q of [...l.wins, ...l.doors.filter(d => d.kind === 'garage')]) hang(segs, q.at, [-q.n[0], -q.n[1]], q.w * 1000, 130, (s, s0, s1) => { if (q.kind === 'garage') s.doors.push({ s0, s1, garage: true, head: 2100 }); else { const d = rise(z), sill = Math.max(z.step?.up > 0 && onLanding(z.step, q.at) ? -Math.round(z.step.up * 1000) : 0, q.sill - d), head = Math.min(q.head - d, Math.round(z.h * 1000) - 25); if (head > sill + 60) s.wins.push({ s0, s1, sill, head, win: q }); } });
+      // A low entrance can have a window in the taller wall above it.
+      // Keep this wall out of the walking plan below the ceiling.
+      const soffit = z.step?.soffit, high = soffit && overLanding(inner, soffit);
+      const faces = high ? [...segs, high] : segs;
+      for (const q of [...l.wins, ...l.doors.filter(d => d.kind === 'garage')]) hang(faces, q.at, [-q.n[0], -q.n[1]], q.w * 1000, 130, (s, s0, s1) => { if (q.kind === 'garage') s.doors.push({ s0, s1, garage: true, head: 2100 }); else { const d = rise(z), sill = Math.max(z.step?.up > 0 && onLanding(z.step, q.at) ? -Math.round(z.step.up * 1000) : 0, q.sill - d), head = Math.min(q.head - d, Math.round(z.h * 1000) - 25); if (head > sill + 60) s.wins.push({ s0, s1, sill, head, win: q }); } });
       for (const q of l.seats ?? []) { const h = q.h - rise(z), b = h > 40 && h < z.h * 600 && inBay(q, inner, segs, h); if (b) (out.get(z.id).seats ??= []).push(b); }
-      if (z.lid) { const c = ceiling(P.S.tops, l.over ?? [], inner, z.y * 1000, z.h * 1000); if (c) { out.get(z.id).lid = c; for (const s of segs) { const t = heads(c, s); if (!t) continue; s.top = t; for (const w of s.wins) w.head = Math.max(w.sill + 60, Math.min(w.head, under(t, w.s0, w.s1) - 20)); } } }
-      const caps = (l.caps ?? []).map(c => cap(c, segs, rise(z), Math.round(z.h * 1000))).filter(Boolean); if (caps.length) out.get(z.id).caps = caps;
+      if (z.lid || high) { const c = ceiling(P.S.tops, high ? [soffit, ...(l.over ?? [])] : l.over ?? [], inner, z.y * 1000, z.h * 1000); if (c) { out.get(z.id).lid = c; if (high) c.above = high; for (const s of segs) { const t = heads(c, s); if (!t) continue; s.top = t; for (const w of s.wins) w.head = Math.max(w.sill + 60, Math.min(w.head, under(t, w.s0, w.s1) - 20)); } } }
+      const caps = (l.caps ?? []).map(c => cap(c, segs, rise(z), Math.round(z.h * 1000))).filter(Boolean); if (high) caps.push({ seg: high, y: high.cap, loop: [] }); if (caps.length) out.get(z.id).caps = caps;
     }
     // Between a stairwell and a house wall that does not run square to it a strip of the hall is left, too thin to be there at all: nothing is open on that side.
     const thin = (o, s, m, d) => !holds(o.loops, s.a[0] + s.t[0] * m - s.n[0] * d, s.a[1] + s.t[1] * m - s.n[1] * d);
@@ -62,6 +66,15 @@ function inBay(q, inner, segs, h) {
   const { n } = q, t = [n[1], -n[0]], loop = inner.filter(p => area([p]) > 0).map(p => clip(p, q.loop)).filter(p => p.length > 2).sort((a, b) => area([b]) - area([a]))[0]; if (!loop || area([loop]) < 0.06) return null; const us = loop.map(v => v[0] * t[0] + v[1] * t[1]), vs = loop.map(v => v[0] * n[0] + v[1] * n[1]), u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs), open = us.filter((u, i) => vs[i] > v1 - 8), front = Math.max(...open) - Math.min(...open); if (v1 < q.v - 60 || front < 200) return null; // a wall shuts it off from the room
   loop.forEach((a, i) => { const j = (i + 1) % loop.length, b = loop[j]; if (vs[i] > v1 - 8 && vs[j] > v1 - 8) return; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (const s of segs) { if ((b[0] - a[0]) * s.t[0] + (b[1] - a[1]) * s.t[1] < 0.998 * L || Math.abs((a[0] - s.a[0]) * s.n[0] + (a[1] - s.a[1]) * s.n[1]) > 25) continue; const u = (a[0] - s.a[0]) * s.t[0] + (a[1] - s.a[1]) * s.t[1], c = Math.max(0, u), e = Math.min(s.L, u + L); if (e - c > 15) (s.foot ??= []).push([c < 12 ? 0 : c, e > s.L - 12 ? s.L : e, h]); } });
   return { loop, n, h, at: [0, 1].map(e => Math.round(t[e] * (u0 + u1) / 2 + n[e] * (v0 + v1) / 2)), w: Math.round(u1 - u0), d: Math.round(v1 - v0), front: Math.round(front) };
+}
+function overLanding(inner, { loop, end, h }) {
+  const part = inner.filter(p => area([p]) > 0).map(p => clip(p, loop)).find(p => p.some(t => t[1] === end));
+  const edge = part?.filter(t => t[1] === end).sort((p, q) => p[0] - q[0]);
+  if (!edge || edge.length < 2) return null;
+  const a = edge[0], b = edge.at(-1), L = b[0] - a[0];
+  if (L < 720) return null;
+  return { a, b, t: [1, 0], n: [0, 1], L, to: -1, w: 0, doors: [], wins: [],
+    parts: [{ s0: 0, s1: L, to: -1, w: 0 }], cap: h };
 }
 // The lights above a shop's windows go straight on where the door stands back in its recess. There the walls of the recess end under the lights and the room goes on above it, up to the glass.
 // -> { loop: the recess in plan, y: height of its roof, seg: the wall with the lights in it }; the walls of the recess get low: how high they stand.

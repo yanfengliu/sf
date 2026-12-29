@@ -1,7 +1,7 @@
 // The steps behind the street door. A door seldom lies level with a floor of the house: behind it comes a landing at the height of its sill, then steps up or down to the floor.
 // The strip they need is cut out of the floor before it is divided, and the door moves to the inner end of it, so that every kind of plan works as if the door were level. Afterwards the strip goes to the hall it leads into.
 // Millimetres of the plan; heights in metres in the frame of the house. A strip has two directions: u across it, v along it from its outer end into the house.
-import { area, holds, join, minus, parts, within } from './shape.js';
+import { area, clip, holds, join, minus, parts, within } from './shape.js';
 import { touching } from './plan.js';
 
 const FITS = [[950, 250, 0.2, 900], [900, 240, 0.205, 900], [850, 230, 0.212, 800], [760, 220, 0.222, 700]], HEAD = 2.0, RISE = 0.185; // landing, tread, highest riser, room to stand at the other end, from comfortable to steep; headroom under the steps
@@ -69,6 +69,43 @@ export function stoop(P, { hall = false, one = null } = {}) {
 export function stepIn(P, z, door, sill) { const up = z.y - sill; if (z.step || Math.abs(up) < LEVEL) return; const g = fit(z.loops, door, up); if (g) z.step = stepOf(g, sill); else P.notes.push(NONE); }
 const stepOf = (q, sill) => ({ rect: q.rect, c: q.c, u: q.u, side: q.side, at: q.at, up: q.up, land: q.land, go: q.go, n: q.n, len: q.len, sill });
 
+// A split-level house can have a low roof over the real entrance and
+// the first habitable storey behind it. Keep its existing stair and carry
+// the bottom landing out to the leaf, through the void cut by porch().
+function landingToDoor(P, l, z, q) {
+  const g = P.S.gate, below = P.at.get(l.k - 1);
+  if (!g?.deep || g.askew || !P.S.split || !below || q.side || g.doors.length !== 1 || q.up < LEVEL) return;
+  const front = g.z + 110, add = q.at - front;
+  if (add < 700 || !(g.top >= g.doors[0].y1 && g.top >= q.sill + HEAD)) return;
+  const rear = free(q.loops, q.at, 0, q.c);
+  if (!rear) return;
+  const left = Math.max(g.x0, Math.round(rear[0])), right = Math.min(g.x1, Math.round(rear[1]));
+  if (right - left < 850 || Math.min(q.c - left, right - q.c) < 360) return;
+  const patch = [[[g.x0, front], [g.x1, front], [right, q.at], [left, q.at]]];
+  // The whole landing, not just the centre, must lie within the envelope.
+  // Leave the shared 60 mm wall at its join to the tread.
+  const span = [g.x0, front, g.x1, q.at - 60];
+  if (within(l.loops, span).length || within(below.loops, span).length) return;
+  const covered = area(P.S.P0.map(p => clip(p, patch[0])));
+  if (area(patch) - covered > 0.003) return;
+  const joined = join([z.loops, patch]);
+  if (joined.length !== z.loops.length) return;
+  z.loops = joined;
+  z.area = area(joined);
+  l.loops = join([l.loops, patch]);
+  l.m2 = area(l.loops);
+  // A covered entrance continues below the high front wall. Leave
+  // the wall and its glass above a ceiling at the porch lintel.
+  const t = z.step;
+  t.soffit = { loop: patch[0], end: q.at, h: Math.round((g.top - z.y) * 1000) };
+  t.threshold = [g.x0, g.x1];
+  t.u = [Math.min(t.u[0], g.x0), Math.max(t.u[1], g.x1)];
+  t.rect = [t.u[0], t.rect[1] - add, t.u[1], t.rect[3]];
+  t.at = P.ent.z = P.ent.at = front;
+  t.land += add;
+  t.len += add;
+}
+
 // After the floors are divided: the strip joins the hall at its inner end, or the hall takes the height of the door.
 export function rejoin(P, zone) {
   const { ent } = P, q = P.stoop, l = P.at.get(ent.k), zs = P.zones.filter(z => z.k === ent.k && !/stair|well|lift/.test(z.use)), at = (side, o, c, v) => zs.find(z => holds(z.loops, ...(side ? [along(side, o, v), c] : [c, along(side, o, v)])));
@@ -81,6 +118,7 @@ export function rejoin(P, zone) {
     if (z) stepIn(P, z, ent, ent.sill); return;
   }
   if (!q) return; const end = at(q.side, q.at, q.c, q.len + 250) ?? at(q.side, q.at, q.c, q.len + 60) ?? at(q.side, q.at, q.c, q.len + 500); l.loops = q.whole; l.m2 = q.m2; for (const k of PLACE) ent[k] = q.door[k]; let z = end; if (z) { const near = [], x = q.side ? 1 : 0, y = 1 - x, edge = along(q.side, q.at, q.len); /* a hall that begins a few millimetres behind the last step: what lies between goes with them */ for (const p of z.loops) p.forEach((a, i) => { const b = p[(i + 1) % p.length], d = Math.abs(a[y] - edge), u0 = Math.max(q.u[0], Math.min(a[x], b[x])), u1 = Math.min(q.u[1], Math.max(a[x], b[x])); if (a[y] === b[y] && d > 0 && d < 45 && u1 - u0 > 600) near.push(within(q.whole, boxOf(q.side, q.at, u0, q.len, u1, q.len + (a[y] - edge) * (q.side ? -q.side : 1)))); }); if (near.length === 1 && near[0].length === 1) z.loops = join([z.loops, near[0]]); z.loops = join([z.loops, q.loops]); z.area = area(z.loops); } else { z = zone(P, l, -1, 'hall', q.loops, { public: true, entry: true }); P.notes.push('the steps at the door lead nowhere'); } z.step = stepOf(q, q.sill);
+  if (P.r.o2?.approach?.setback) landingToDoor(P, l, z, q);
   for (const p of q.nook) { if (area(p) < 0.02) continue; let to = null, best = 0; for (const o of zs) { if (o === z || !o.loops.length) continue; const t = touching(o.loops, p) * (o.use === 'big' ? 2 : /hall|lobby|corridor/.test(o.use) ? 0.2 : 1); if (t > best) { best = t; to = o; } } if (to && best > 300) { to.loops = join([to.loops, p]); to.area = area(to.loops); } else zone(P, l, z.home, area(p) > 6 ? 'big' : 'small', p, { public: z.public, through: true }); }
   // a second door beside it with nothing but a corner behind: a closet for the meters, level with the door
   for (const d of ent.doors ?? []) { const o = zs.find(o => o !== z && holds(o.loops, (d[0] + d[1]) / 2, q.door.z + 260)); if (o && o.use === 'small' && o.area < 3) { o.y = q.sill; o.h = l.y + l.h - o.y; o.meters = true; } }
@@ -98,5 +136,9 @@ export function between(z, loops) { // edges: the wall lines the strip runs alon
   const q = z.step, axis = q.side ? 1 : 0, put = (u, v) => (q.side ? [q.at - q.side * v, u] : [u, q.at + v]); let lo = q.u[0], hi = q.u[1], a = 1e9, b = -1e9; for (let v = 80; v < q.len; v += 160) { const s = free(loops, q.side ? put(0, v)[0] : put(0, v)[1], axis, q.c); if (!s) continue; lo = Math.max(lo, s[0]); hi = Math.min(hi, s[1]); a = Math.min(a, s[0]); b = Math.max(b, s[1]); }
   const e = free(loops, q.c, 1 - axis, put(q.c, 400)[1 - axis]), end = !e || Math.min(...e.map(p => Math.abs(p - q.at))) < 130; const shut = [a > lo - 35, b < hi + 35], at = (u, v) => put(u, v).map(p => p / 1000); // stretches of the front where the room goes on beside a wall that does not reach across the whole strip
   const out = [], inside = u => holds(loops, ...put(u, -140)), turn = (a, b) => { for (let i = 0; i < 7; i++) { const m = (a + b) / 2; if (inside(m) === inside(a)) a = m; else b = m; } return (a + b) / 2; }; if (end) for (let u = lo + 15, was = null; u <= hi - 15; u += 30) { const now = inside(u); if (now && !was) out.push([was === null ? lo : turn(u - 30, u), hi]); else if (!now && was) out.at(-1)[1] = turn(u - 30, u); was = now; } for (const q of out) { if (q[0] < lo + 150) q[0] = lo; if (q[1] > hi - 150) q[1] = hi; }
-  return { lo, hi, shut, end, put, open: out.filter(q => q[1] - q[0] > 12), edges: [[at(lo, 0), at(hi, 0), end], [at(lo, 0), at(lo, q.land), shut[0]], [at(hi, 0), at(hi, q.land), shut[1]]], sides: [[at(lo, 0), at(lo, q.len), shut[0]], [at(hi, 0), at(hi, q.len), shut[1]], [at(lo, 0), at(hi, 0), end]] };
+  // The landing can flare to a wider sill. The flight keeps its width.
+  const mouth = q.threshold && free(loops, q.at, 0, q.c);
+  const x0 = mouth ? Math.max(q.threshold[0], mouth[0]) : lo;
+  const x1 = mouth ? Math.min(q.threshold[1], mouth[1]) : hi;
+  return { lo, hi, x0, x1, shut, end, put, open: out.filter(q => q[1] - q[0] > 12), edges: [[at(x0, 0), at(x1, 0), end], [at(x0, 0), at(lo, q.land), shut[0]], [at(x1, 0), at(hi, q.land), shut[1]]], sides: [[at(x0, 0), at(lo, q.len), shut[0]], [at(x1, 0), at(hi, q.len), shut[1]], [at(x0, 0), at(x1, 0), end]] };
 }

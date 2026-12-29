@@ -28,7 +28,7 @@ export function plate(pen, loops, y, up, xs, zs, uv, N = [0, up, 0]) { const Y =
 // A ceiling under the roof (lids.js): every part at its own height or slope, and upright strips where a low part meets a higher one.
 function lid(pen, c, holes, D, b, o) {
   const m = l => l.map(p => p.map(q => [q[0] / 1000, q[1] / 1000])), paint = [0, 10]; for (const { loops, p: [ax, az, c0] } of c.parts) { const low = ax || az || c0 < c.H - 1, y = (x, z) => ax * x + az * z + c0 / 1000, l = Math.hypot(ax, 1, az), N = [ax / l, -1 / l, az / l]; if (low) pen.mat(M.PAINT, o.ceil.col, ...paint); else pen.mat(o.ceil.id, o.ceil.col, ...o.ceil.s); let q = m(loops); for (const h of holes) q = lessBox(q, h); plate(pen, q, y, -1, D ? steps(b[0], b[2], D) : [], D ? steps(b[1], b[3], D) : [], (x, z) => [x - b[0], z - b[1]], N); if (!low) continue; pen.mat(M.PAINT, o.ceil.col, ...paint);
-    for (const p of loops) p.forEach((a, i) => { const e = p[(i + 1) % p.length], L = Math.hypot(e[0] - a[0], e[1] - a[1]); if (L < 5) return; const t = [(e[0] - a[0]) / L, (e[1] - a[1]) / L], n = [t[1], -t[0]], k = Math.max(1, Math.ceil(L / 700)), at = u => { const x = a[0] + t[0] * u, z = a[1] + t[1] * u; return [x, z, ax * x + az * z + c0, c.inside(x + n[0] * 8, z + n[1] * 8) ? c.at(x + n[0] * 8, z + n[1] * 8) : -1]; }; for (let j = 0; j < k; j++) { const mid = at(L * (j + 0.5) / k); if (mid[3] < mid[2] + 4) continue; const q0 = at(Math.max(3, L * j / k)), q1 = at(Math.min(L - 3, L * (j + 1) / k)), h0 = q0[3] < 0 ? mid[3] : Math.max(q0[2], q0[3]), h1 = q1[3] < 0 ? mid[3] : Math.max(q1[2], q1[3]); if (j === 0) q0.splice(0, 2, a[0], a[1]); if (j === k - 1) q1.splice(0, 2, e[0], e[1]); pen.quad([q0[0] / 1000, q0[2] / 1000, q0[1] / 1000], [q1[0] / 1000, q1[2] / 1000, q1[1] / 1000], [q1[0] / 1000, h1 / 1000, q1[1] / 1000], [q0[0] / 1000, h0 / 1000, q0[1] / 1000], [n[0], 0, n[1]]); } }); }
+    for (const p of loops) p.forEach((a, i) => { const e = p[(i + 1) % p.length], L = Math.hypot(e[0] - a[0], e[1] - a[1]); if (L < 5 || c.above && a[1] === c.above.a[1] && e[1] === a[1] && e[0] >= c.above.a[0] && a[0] <= c.above.b[0]) return; const t = [(e[0] - a[0]) / L, (e[1] - a[1]) / L], n = [t[1], -t[0]], k = Math.max(1, Math.ceil(L / 700)), at = u => { const x = a[0] + t[0] * u, z = a[1] + t[1] * u; return [x, z, ax * x + az * z + c0, c.inside(x + n[0] * 8, z + n[1] * 8) ? c.at(x + n[0] * 8, z + n[1] * 8) : -1]; }; for (let j = 0; j < k; j++) { const mid = at(L * (j + 0.5) / k); if (mid[3] < mid[2] + 4) continue; const q0 = at(Math.max(3, L * j / k)), q1 = at(Math.min(L - 3, L * (j + 1) / k)), h0 = q0[3] < 0 ? mid[3] : Math.max(q0[2], q0[3]), h1 = q1[3] < 0 ? mid[3] : Math.max(q1[2], q1[3]); if (j === 0) q0.splice(0, 2, a[0], a[1]); if (j === k - 1) q1.splice(0, 2, e[0], e[1]); pen.quad([q0[0] / 1000, q0[2] / 1000, q0[1] / 1000], [q1[0] / 1000, q1[2] / 1000, q1[1] / 1000], [q1[0] / 1000, h1 / 1000, q1[1] / 1000], [q0[0] / 1000, h0 / 1000, q0[1] / 1000], [n[0], 0, n[1]]); } }); }
 }
 // A board with sunk panels, facing +z at depth z0. rects: [x0, y0, x1, y1]
 export function panelled(pen, x0, y0, x1, y1, z, rects, deep = 0.009, bev = 0.012, back = false) {
@@ -90,14 +90,14 @@ const cutAt = (p, q) => { const c = p[0] * q[1] - p[1] * q[0], d = p[0] * q[0] +
 export function shell(pen, L, z, o, H, cuts) {
   const { P, W } = L, room = W.get(z.id), lod = pen.lod, up = { x: [], z: [] }, D = lod ? (lod > 1 ? 9 : 0.8) : Math.max(0.32, Math.sqrt(room.area) / 22), loops = room.loops.map(p => p.map(q => [q[0] / 1000, q[1] / 1000])), b = box(loops), o0 = [b[0], b[1]], turn = (b[2] - b[0] > b[3] - b[1]) !== !!(o.floor.id === M.STRIP && z.home < 0), lights = [], shuts = [], shut = (to, f) => { const v = pen.n; pen.mat(M.SHUT, '#808080', shuts.length < 16 ? shuts.length : 255, 255); f(); shuts.push({ to, v, e: pen.n }); }, stair = z.use === 'stair', kin = stairs(P, z); void WOODS;
   // steps behind the street door: st says where they lie; pit: the floor lies higher than the door, so they go down into it
-  const st = z.step ? between(z, room.loops) : null, pit = st && z.step.up > 0 ? (() => { const a = st.put(st.lo - (st.shut[0] ? 60 : 0), st.end ? -60 : 0), b = st.put(st.hi + (st.shut[1] ? 60 : 0), z.step.len); return { deep: z.step.up, cut: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])].map(v => v / 1000) }; })() : null;
+  const st = z.step ? between(z, room.loops) : null, pit = st && z.step.up > 0 ? (() => { const a = st.put(Math.min(st.lo, st.x0) - (st.shut[0] ? 60 : 0), st.end ? -60 : 0), b = st.put(Math.max(st.hi, st.x1) + (st.shut[1] ? 60 : 0), z.step.len); return { deep: z.step.up, cut: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])].map(v => v / 1000) }; })() : null;
   // ---- floor and ceiling
   const uvF = (x, y) => (turn ? [x - o0[0], y - o0[1]] : [y - o0[1], x - o0[0]]), gx = lod > 1 ? [] : [...steps(b[0], b[2], D), ...cuts.x], gz = lod > 1 ? [] : [...steps(b[1], b[3], D), ...cuts.z]; void up;
   if (kin.floor) { pen.mat(o.floor.id, o.floor.col, ...o.floor.s); plate(pen, without(z.ramp ? lessBox(loops, z.ramp.cut) : pit ? lessBox(loops, pit.cut) : loops, room.seats), 0, 1, gx, gz, uvF); } const top = kin.top ?? H, low = kin.low ?? 0;
   if (kin.ceil) { pen.mat(o.ceil.id, o.ceil.col, ...o.ceil.s); let c = loops; for (const h of kin.holes) c = lessBox(c, h); if (!room.lid) plate(pen, c, H, -1, lod > 1 ? [] : steps(b[0], b[2], D * 1.4), lod > 1 ? [] : steps(b[1], b[3], D * 1.4), (x, y) => [x - o0[0], y - o0[1]]); else lid(pen, room.lid, kin.holes, lod > 1 ? 0 : D * 1.4, b, o); for (const h of kin.holes) { pen.mat(M.PAINT, o.white, 0, 40); const [x0, y0, x1, y1] = h, t = H + 0.002; let top = [[[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => q.map(v => Math.round(v * 1000)))]; for (const p of room.loops) if (area([p]) > 0) top = less(top, p); /* where the opening is wider than the room one looks down on its walls; the sides of the opening belong to the stairwell above */ top = top.filter(p => Math.abs(area([p])) > 0.004); if (top.length) plate(pen, top.map(p => p.map(q => [q[0] / 1000, q[1] / 1000])), H, 1, [], [], (x, y) => [x - o0[0], y - o0[1]]); shut(h.to, () => pen.quad([x0, t, y0], [x1, t, y0], [x1, t, y1], [x0, t, y1], [0, -1, 0])); } }
   // joists left bare: across the shorter way, half a step from the wall, cut along their length so that the light can fall off
   if (kin.ceil && o.joists && lod < 2 && !kin.holes.length && !room.lid) { const X = b[2] - b[0] < b[3] - b[1] ? 0 : 1, Y = 1 - X, w = 0.0225, y0 = H - JOIST, F = (u, v, y) => (X ? [v, y, u] : [u, y, v]), n = (u, v) => (X ? [v, 0, u] : [u, 0, v]); pen.mat(o.joists.id, o.joists.col, 40, 20); for (let v = b[Y] + 0.2, k = 0; v < b[Y + 2] - 0.05; v += 0.406, k++) { const at = []; for (const l of loops) for (let i = 0; i < l.length; i++) { const p = l[i], q = l[(i + 1) % l.length]; if ((p[Y] > v) !== (q[Y] > v)) at.push(p[X] + (v - p[Y]) / (q[Y] - p[Y]) * (q[X] - p[X])); } at.sort((p, q) => p - q); for (let i = 0; i + 1 < at.length; i += 2) { const a = at[i] + 0.002, L = at[i + 1] - 0.002 - a, c = Math.max(1, Math.ceil(L / (lod ? 3.2 : 1.6))), e = F(L, 0, 0); if (L < 0.3) continue; pen.mesh(F(a, v - w, y0), e, F(0, 2 * w, 0), [0, -1, 0], c, 1, (s, t) => [a + s * L, t * 2 * w + k * 0.31]); for (const d of [-1, 1]) pen.mesh(F(a, v + d * w, y0), e, [0, JOIST, 0], n(0, d), c, 1, (s, t) => [a + s * L, t * JOIST + k * 0.31]); } } }
-  for (const c of room.caps ?? []) { const q = [c.loop.map(p => [p[0] / 1000, p[1] / 1000])], uv = (x, y) => [x - o0[0], y - o0[1]]; pen.mat(o.ceil.id, o.ceil.col, ...o.ceil.s); plate(pen, q, H, -1, [], [], uv); pen.mat(M.PAINT, tone(o.white, 0.8), 0, 10); plate(pen, q, c.y / 1000, 1, [], [], uv); }
+  for (const c of room.caps ?? []) if (c.loop.length) { const q = [c.loop.map(p => [p[0] / 1000, p[1] / 1000])], uv = (x, y) => [x - o0[0], y - o0[1]]; pen.mat(o.ceil.id, o.ceil.col, ...o.ceil.s); plate(pen, q, H, -1, [], [], uv); pen.mat(M.PAINT, tone(o.white, 0.8), 0, 10); plate(pen, q, c.y / 1000, 1, [], [], uv); }
   if (kin.up !== undefined) shut(kin.up, () => plate(pen, loops, top, -1, [], [], uvF)); if (kin.down !== undefined) shut(kin.down, () => plate(pen, loops, low, 1, [], [], uvF));
   // ---- walls
   const segs = [...room.segs, ...(room.caps ?? []).map(c => c.seg)], next = new Map(room.segs.map(s => [Math.round(s.a[0]) + ',' + Math.round(s.a[1]), s])), prev = new Map(room.segs.map(s => [Math.round(s.b[0]) + ',' + Math.round(s.b[1]), s]));
@@ -132,6 +132,7 @@ export function shell(pen, L, z, o, H, cuts) {
     });
   });
   if (z.ramp) driveSlope(pen, z.ramp, o);
+  if (pit && z.step.threshold) landingJoint(pen, room, z.step, st, o);
   if (st) stoopIn(pen, P, z, st, o); for (const f of kin.flights) flight(pen, P, f, o, z.y, room.loops); return { lights, shuts, box: [...b, z.ramp ? z.ramp.rows[0][1] : pit ? -pit.deep : low, top] };
 }
 // What the thickness of the wall shows where it opens to the stairs: the floor goes on to the edge, the sides are finished like the wall. next(x): the opening goes on there.
@@ -246,15 +247,49 @@ function liftDoor(pen, m, o) { const w = 0.46, h = 2.08; pen.mat(M.METAL, '#8f8f
 
 // ---- railings and stairs
 // The landing behind the street door and its steps, sunk into the floor or standing on it, with a rail where the hall is wider than they are. The walls beside it are drawn with the walls.
+// The landing tapers to the flight. Above floor level the plaster follows
+// the original room, sometimes with a return before the first tread.
+// Join the two outlines where they meet. Split at every change of side so
+// each face is visible from the open side of the stairwell.
+function landingJoint(pen, room, q, st, o) {
+  const start = q.at - 60, end = q.at + q.land;
+  trimOf(pen, o, 0.4);
+  for (const s of room.segs) {
+    const side = s.n[0] < 0 ? 1 : 0;
+    if (st.shut[side] || Math.abs(s.n[0]) < .5) continue;
+    const mouth = side ? st.x1 : st.x0, tread = side ? st.hi : st.lo;
+    const low = z => mouth + (tread - mouth) * (z - start) / (end - start);
+    const high = z => s.a[0] + (z - s.a[1]) * s.t[0] / s.t[1];
+    const a = Math.max(q.at, Math.min(s.a[1], s.b[1])), b = Math.min(end, Math.max(s.a[1], s.b[1]));
+    if (b <= a) continue;
+    const x = high(a) - low(a), y = high(b) - low(b);
+    if (Math.max(Math.abs(x), Math.abs(y)) > 180) continue;
+    const edge = (f, z) => [f(z) / 1000, 0, z / 1000];
+    const join = (u, v, offset) => {
+      const up = (side ? 1 : -1) * Math.sign(offset);
+      if (up) pen.quad(edge(low, u), edge(low, v), edge(high, v), edge(high, u), [0, up, 0]);
+    };
+    if (x * y < 0) {
+      const cross = a + (b - a) * x / (x - y);
+      join(a, cross, x); join(cross, b, y);
+    } else join(a, b, x + y);
+  }
+}
+
 function stoopIn(pen, P, z, st, o) {
   const q = z.step, U = q.up, D = -U, W = (st.hi - st.lo) / 1000, w = W / 2, m = st.put((st.lo + st.hi) / 2, 0), v = q.side ? [-q.side, 0] : [0, 1], x = [v[1], -v[0]], O = [m[0] / 1000, 0, m[1] / 1000], a = q.land / 1000, L = q.len / 1000, shutAt = e => st.shut[(q.side ? x[1] > 0 : x[0] > 0) === e > 0 ? 1 : 0], T = o.floor, flip = (x[0] || x[1]) < 0 ? -1 : 1, ends = st.end ? st.open.map(q => q.map(u => flip * (u - (st.lo + st.hi) / 2) / 1000).sort((p, k) => p - k)) : [[-w, w]], m0 = o.low?.wood ? [M.WOOD, o.low.col, 40, 150] : o.low && !o.low.tile ? [M.PAINT, o.low.col, 40, 110] : [o.wall.id, o.wall.col, ...o.wall.s];
   pen.frame(x, v, O, () => {
-    pen.mat(T.id, T.col, ...T.s); pen.quad([-w, D, -0.06], [w, D, -0.06], [w, D, a], [-w, D, a], [0, 1, 0]); for (const e of [-1, 1]) { const shut = shutAt(e), X = e * w, uv = l => l.map(p => (shut && !o.low?.wood ? [p[2] + 3, p[1]] : [p[1], p[2]]));
-      if (U > 0) { const t = shut ? 0.021 : 0, B = [[X, D - 0.02, a], [X, -0.02, L], [X, t, L], [X, t, a]], A = [[X, D, -0.06], [X, D, a], [X, t, a], [X, t, -0.06]]; if (shut) pen.mat(...m0); else { trimOf(pen, o, 0.4); pen.quad(...A, [-e, 0, 0], uv(A)); } pen.quad(...B, [-e, 0, 0], uv(B)); }
+    const left = -w + (st.x0 - st.lo) / 1000, right = w + (st.x1 - st.hi) / 1000;
+    pen.mat(T.id, T.col, ...T.s); pen.quad([left, D, -0.06], [right, D, -0.06], [w, D, a], [-w, D, a], [0, 1, 0]); for (const e of [-1, 1]) { const shut = shutAt(e), X = e * w, uv = l => l.map(p => (shut && !o.low?.wood ? [p[2] + 3, p[1]] : [p[1], p[2]]));
+      if (U > 0) { const t = shut ? 0.021 : 0, B = [[X, D - 0.02, a], [X, -0.02, L], [X, t, L], [X, t, a]], end = e < 0 ? left : right, A = [[end, D, -0.06], [X, D, a], [X, t, a], [end, t, -0.06]]; if (shut) pen.mat(...m0); else {
+        trimOf(pen, o, 0.4);
+        const slope = (X - end) / (a + 0.06), nx = slope ? -e / Math.hypot(1, slope) : -e;
+        pen.quad(...A, [nx, 0, -nx * slope], uv(A));
+      } pen.quad(...B, [-e, 0, 0], uv(B)); }
       else if (!shut) { const A = [[X, 0, -0.06], [X, 0, a], [X, D, a], [X, D, -0.06]], B = [[X, 0, a], [X, 0, L], [X, 0.02, L], [X, D, a]]; trimOf(pen, o, 0.4); pen.quad(...A, [e, 0, 0], uv(A)); pen.quad(...B, [e, 0, 0], uv(B)); } }
     for (const [a, b] of ends) { trimOf(pen, o, 0.4); const A = [[a, Math.min(0, D), 0], [b, Math.min(0, D), 0], [b, Math.max(0, D), 0], [a, Math.max(0, D), 0]]; pen.quad(...A, [0, 0, U > 0 ? 1 : -1], A.map(p => [p[1], p[0]])); if (st.end && U > 0) pen.quad([a, 0, -0.06], [b, 0, -0.06], [b, 0, 0], [a, 0, 0], [0, 1, 0]); }
   });
-  if (Math.abs(U) > 0.45) { const y = U > 0 ? 0 : D, g = U > 0 ? 0.05 : -0.05, place = (e, along) => [O[0] + x[0] * e + v[0] * along, y, O[2] + x[1] * e + v[1] * along]; for (const e of [-1, 1]) if (!shutAt(e)) pen.frame(v, [-v[1], v[0]], place(e * (w + g), 0), () => railing(pen, st.end ? 0.04 : -g, U > 0 ? L : a, o)); for (const [a, b] of ends) if (b - a > 0.3) pen.frame(x, v, place(0, -g), () => railing(pen, a - g, b + g, o)); }
+  if (Math.abs(U) > 0.45) { const y = U > 0 ? 0 : D, g = U > 0 ? 0.05 : -0.05, place = (e, along) => [O[0] + x[0] * e + v[0] * along, y, O[2] + x[1] * e + v[1] * along]; for (const e of [-1, 1]) if (!shutAt(e) && !q.threshold) pen.frame(v, [-v[1], v[0]], place(e * (w + g), 0), () => railing(pen, st.end ? 0.04 : -g, U > 0 ? L : a, o)); for (const [a, b] of ends) if (b - a > 0.3) pen.frame(x, v, place(0, -g), () => railing(pen, a - g, b + g, o)); }
   const at = (s, y) => { const p = st.put((st.lo + st.hi) / 2, s); return [p[0], y, p[1]]; }; flight(pen, P, { n: q.n, w: W * 1000 - 46, path: U > 0 ? [at(q.land, q.sill), at(q.len, z.y)] : [at(q.len, z.y), at(q.land, q.sill)], stoop: true }, o, z.y);
 }
 function railing(pen, a, c, o) { const h = 0.94, white = o.trim.wood ? o.trim.col : o.white; if (c - a < 0.05) return; pen.mat(M.WOOD, tone(WOODS.mahogany, 0.9), 33, 170); const post = x => pen.box(x - 0.045, 0, -0.045, x + 0.045, h + 0.1, 0.045, { r: 0.006, g: 1 }); post(a + 0.045); post(c - 0.045); pen.box(a + 0.09, h - 0.05, -0.032, c - 0.09, h, 0.032, { r: 0.012 }); if (o.trim.wood) pen.mat(M.WOOD, white, 10, 150); else pen.mat(M.PAINT, white, 10, 120); pen.box(a + 0.09, 0.06, -0.02, c - 0.09, 0.1, 0.02); const n = Math.max(1, Math.round((c - a - 0.18) / (pen.lod ? 0.34 : 0.115))); if (pen.lod < 2) for (let i = 1; i < n; i++) { const x = a + 0.09 + (c - a - 0.18) * i / n; if (pen.lod) pen.box(x - 0.014, 0.1, -0.014, x + 0.014, h - 0.05, 0.014, { skip: 'UD' }); else pen.lathe(x, 0, [[0.012, 0.1], [0.012, 0.25], [0.019, 0.3], [0.013, 0.36], [0.017, 0.55], [0.01, 0.8], [0.01, h - 0.05]], { n: 6 }); } }

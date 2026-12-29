@@ -18,6 +18,15 @@ export function ways({ P, W, F }, names = null) { // names: gets one word for ev
   for (const z of P.zones) { const w = W.get(z.id); if (!w?.segs.length) continue; const kin = stairs(P, z), y = z.y, top = y + (kin.top ?? z.h), low = y + (z.ramp?.rows[0][1] ?? kin.low ?? 0), stair = z.use === 'stair'; what = `${z.name}${z.id}`;
     room.push(...seat(w.loops), y, z.h, z.id, kin.floor && !SHUT.test(z.use) ? 1 : 0); if (z.step) {
       steps[z.id] = { y: z.y, step: z.step };
+      if (z.step.threshold) {
+        // The walls along the lower landing can run at an angle to
+        // the flight. Stop feet against the same taper as the mesh.
+        const t = between(z, w.loops), q = z.step;
+        for (const [start, u] of [[t.x0, t.lo], [t.x1, t.hi]]) {
+          side(t.put(start, 0), t.put(u, q.land), q.sill - 0.05, y + 0.85);
+          side(t.put(u, q.land), t.put(u, q.len), q.sill - 0.05, y + 0.85);
+        }
+      }
       // The handrails along the open sides of the inset stair must
       // constrain the guide as well as the visitor on foot.
       if (r.o2?.approach?.wingStair && z.step.up > 0.45 || r.o2?.approach?.stairSides && z.step.up < -0.45) {

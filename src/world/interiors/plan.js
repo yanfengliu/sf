@@ -176,6 +176,12 @@ function house(P, up, low, opts = {}) {
   if (ent.in && P.r.o2?.approach?.along && Number.isFinite(ent.at)) {
     m[1] = Math.round(Math.min(m[3] - 300, Math.max(m[1], ent.at + 80)));
   }
+  // When a deep recess moves past a windowed return, start the
+  // usable mat one jamb behind the leaf in the straight part of the hall.
+  if (P.r.o2?.approach?.slide && P.S.gate?.deep && !ent.side && ent.doors?.length === 1) {
+    const [a, b] = ent.doors[0], jamb = Math.min(a - m[0], m[2] - b);
+    if (jamb > 0 && jamb <= 200) { m[1] += jamb; m[3] += jamb; }
+  }
   const main = up.reduce((a, l) => (l.m2 > a.m2 * 1.05 ? l : a), up[0]), want = Math.max(11, Math.min(17, main.m2 * 0.72 / Math.max(3, Math.round(main.m2 / 21)))), job = q => { const f = flightRects(q), t = [f.head]; if (main !== served.at(-1)) t.push(f.foot); if (main === served[0]) t.shift(); if (main.k === ent.k) t.push(m); return { loops: main.loops, solids: [f.solid], touch: t, wins: main.light, big: want, axis: 'z' }; }, bias = q => (ent.side ? 0 : Math.abs((q.x0 + q.x1) / 2 - (ent.x0 + ent.x1) / 2) / 4000) + Math.max(0, q.z0 - (ent.side ? 0 : ent.z) - 1200) / 9000 + (q.dog ? 0.8 : 0);
   if (all.length > 1) { const e = { x: ent.side ? (ent.side > 0 ? ent.x - 500 : ent.x + 500) : (ent.x0 + ent.x1) / 2 }, zMin = ent.side || split === undefined ? -FAR : ent.z + (all.some(l => l.k === ent.k) ? 0 : -FAR); for (const s0 of [all, all.filter(l => l.k >= ent.k), up]) { const set = stack1(s0); if (set.length < 2) continue; served = set; for (const dog of [false, true]) { let c = (dog ? anywhere : places)(P, set, { dog, ent: e, zMin }); if (!c.length && dog && zMin > -FAR) c = anywhere(P, set, { dog, ent: e }); if (set.some(l => l.k === ent.k)) { const off = c.filter(q => { const s = flightRects(q).solid; return Math.min(s[2], m[2]) - Math.max(s[0], m[0]) < 20 || Math.min(s[3], m[3]) - Math.max(s[1], m[1]) < 20; }); if (off.length) c = off; } /* not where one comes in */ if (c.length) { q = bestStair(P, set, c, job, bias); if (q) break; } } if (q) break; }
     if (q) addStair(P, { ...q, fromStreet: split }, served, 0); else served = [P.at.get(up[0].k)]; more = q ? [{ q, set: served }] : []; const base = steps(served[0], more), top = steps(served.at(-1), more); more.push(...connect(P, all, served, 0, l => { let s = l.loops; const t = l === served[0] ? base : l === served.at(-1) ? top : null; if (t) for (const r of [...t.solids, ...t.lands]) s = minus(s, r); if (l.k === ent.k) s = minus(s, m); return s; }, [false, true, 'round'])); }
