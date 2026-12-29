@@ -47,4 +47,5 @@ export const chapters = [
   ['arch', 'e013b9f', 'out9', 'Ironwork under the arch', 'A resident leaves and returns. A fixed iron fan now clears the top of the swinging grille.'],
   ['cove', '1a7c891', 'cove', 'Shelter in the cove', 'Follow the ripples from open water into the lee of the ships at Hyde Street Pier.'],
   ['quay', 'dbef14a', 'northeast', 'The end of the quay', 'Look along the paved edge and around the turn where the grass used to reach down to the water.'],
+  ['recess', 'b033035', 'street', 'Through the porch', 'Two hillside entrances now lead through to the hall. Watch the first steps and the low ceiling.'],
 ];
