@@ -16,26 +16,33 @@ const STILL = ['mind', 0, 0, 8, 0.9] /* all the time in one place */, BALL = { t
 // Whoever has called a car waits behind the door and comes to the curb a minute or two before it. Who waits for one in the street: see waits().
 const CALL = act.hail; function calls(U) { for (let p = 0, e = 0, s = 0; p < U.n; p++) for (let j = 0; j < U.count[p]; j++) { if (U.is[e++]) continue; const i = s++; if (U.sx[i] !== CALL || U.sk[i] !== END.door) continue; const stay = Math.round(50 + 100 * R('comes out', U.id[p], U.st[i])), more = U.sd[i] - stay; if (more > 0) { U.st[i] += more; U.sd[i] = stay; } } return U; }
 export function open(items, folk) {
-  const q = items[0], U = calls(hour(new Read(q.data.b.array ?? q.data.b, folk.T), {}, folk.at(q.sheet))), { n, nw, ns } = U, byTime = t => { const o = new Uint32Array(t.length); for (let i = 0; i < o.length; i++) o[i] = i; return o.sort((a, b) => t[a] - t[b] || a - b); }, col = (a, o) => { const r = new a.constructor(o.length); for (let i = 0; i < o.length; i++) r[i] = a[o[i]]; return r; }, wo = byTime(U.wt), so = byTime(U.st), ww = new Uint32Array(nw), sw = new Uint32Array(ns);
+  const q = items[0], U = calls(hour(new Read(q.data.b.array ?? q.data.b, folk.T), {}, folk.at(q.sheet))), { n, nw, ns } = U, byTime = t => { const o = new Uint32Array(t.length); for (let i = 0; i < o.length; i++) o[i] = i; return o.sort((a, b) => t[a] - t[b] || a - b); }, col = (a, o) => { const r = new a.constructor(o.length); for (let i = 0; i < o.length; i++) r[i] = a[o[i]]; return r; }, wo = byTime(U.wt), so = byTime(U.st);
+  // Row numbers run from 0 to n - 1. Keep the signed companion deltas
+  // until they have been added to the leader, then store absolute rows.
+  const Row = n <= 65536 ? Uint16Array : Uint32Array, ww = new Row(nw), sw = new Row(ns);
   for (let p = 0, e = 0, i = 0, s = 0; p < n; p++) for (let j = 0; j < U.count[p]; j++) if (U.is[e++]) ww[i++] = p; else sw[s++] = p; { let k = 0; for (let i = 0; i < nw; i++) for (let j = 0; j < U.wm[i]; j++) U.wq[k++] += ww[i]; k = 0; for (let i = 0; i < ns; i++) for (let j = 0; j < U.sm[i]; j++) U.sq[k++] += sw[i]; }
-  const ends = (m, all, o) => { const at = new Uint32Array(m.length + 1), r = new all.constructor(all.length); for (let i = 0; i < m.length; i++) at[i + 1] = at[i] + (m[i] === 255 ? 0 : m[i]); let k = 0; for (const i of o) for (let j = at[i]; j < at[i + 1]; j++) r[k++] = all[j]; return r; }, body = new Uint8Array(n), tall = new Uint8Array(n), pace = new Float64Array(n); for (let p = 0; p < n; p++) { const id = U.id[p]; body[p] = Math.max(0, folk.body(id)); tall[p] = folk.tall(id); pace[p] = folk.pace(id); }
+  const ends = (m, all, o, Type = all.constructor) => { const at = new Uint32Array(m.length + 1), r = new Type(all.length); for (let i = 0; i < m.length; i++) at[i + 1] = at[i] + (m[i] === 255 ? 0 : m[i]); let k = 0; for (const i of o) for (let j = at[i]; j < at[i + 1]; j++) r[k++] = all[j]; return r; }, body = new Uint8Array(n), tall = new Uint8Array(n), pace = new Float64Array(n); for (let p = 0; p < n; p++) { const id = U.id[p]; body[p] = Math.max(0, folk.body(id)); tall[p] = folk.tall(id); pace[p] = folk.pace(id); }
   const some = (l, o) => Object.fromEntries(l.map(k => [k, col(U[k], o)]));
-  const f = laid(q.sheet, q.hour, { id: U.id, body, tall, pace }, { ...some(['wt', 'wl', 'wk', 'wa', 'wb', 'wn', 'wm', 'wx', 'wy'], wo), ww: col(ww, wo), wc: ends(U.wn, U.wc, wo), wq: ends(U.wm, U.wq, wo) }, { ...some(['st', 'sd', 'sk', 'sp', 'sm', 'sx', 'sy'], so), sw: col(sw, so), sq: ends(U.sm, U.sq, so) });
+  const f = laid(q.sheet, q.hour, { id: U.id, body, tall, pace }, { ...some(['wt', 'wl', 'wk', 'wa', 'wb', 'wn', 'wm', 'wx', 'wy'], wo), ww: col(ww, wo), wc: ends(U.wn, U.wc, wo), wq: ends(U.wm, U.wq, wo, Row) }, { ...some(['st', 'sd', 'sk', 'sp', 'sm', 'sx', 'sy'], so), sw: col(sw, so), sq: ends(U.sm, U.sq, so, Row) });
   if (q.data.squares || q.data.approach) readSquares(q.data, f);
   return f;
 }
+// The final offset is the number of members, not the largest row.
+const offsets = (length, count) => count < 65536 ? new Uint16Array(length + 1) : new Uint32Array(length + 1);
+
 // Each person has one row in this hour, including companions. Store their
 // walks first and stays as -1 - number, preserving the order of ties.
 class Events {
   constructor({ P, W, S, wf, sf }) {
-    const n = P.id.length, at = this.at = new Uint32Array(n + 1);
+    const n = P.id.length, at = this.at = offsets(n, W.ww.length + W.wq.length + S.sw.length + S.sq.length);
     this.id = P.id;
     // Both columns are sorted by start time, including walks carried across the hour.
     this.first = Math.min(W.wt[0] ?? Infinity, S.st[0] ?? Infinity);
     this.last = Math.max(W.wt.at(-1) ?? -Infinity, S.st.at(-1) ?? -Infinity);
     for (const rows of [W.ww, W.wq, S.sw, S.sq]) for (let i = 0; i < rows.length; i++) at[rows[i] + 1]++;
     for (let row = 1; row <= n; row++) at[row] += at[row - 1];
-    const list = this.list = new Int32Array(at[n]);
+    const Code = W.wt.length <= 32768 && S.st.length <= 32768 ? Int16Array : Int32Array;
+    const list = this.list = new Code(at[n]);
     for (let i = 0; i < W.wt.length; i++) {
       list[at[W.ww[i]]++] = i;
       for (let k = wf[i]; k < wf[i + 1]; k++) list[at[W.wq[k]]++] = i;
@@ -78,8 +85,8 @@ class Events {
 
 // The same from columns in the order of time: P people { id, body, tall, pace } in increasing ID order, W ways, S stays. wn 255: the quickest way, without turns.
 export function laid(sheet, hour, P, W, S) {
-  const run = a => { const o = new Uint32Array(a.length + 1); for (let i = 0; i < a.length; i++) o[i + 1] = o[i] + (a[i] === 255 ? 0 : a[i]); return o; };
-  const f = { sheet, hour, P, W, S, cf: run(W.wn), wf: run(W.wm), sf: run(S.sm), wi: 0, si: 0, by: null };
+  const run = (a, total) => { const o = offsets(a.length, total); for (let i = 0; i < a.length; i++) o[i + 1] = o[i] + (a[i] === 255 ? 0 : a[i]); return o; };
+  const f = { sheet, hour, P, W, S, cf: run(W.wn, W.wc?.length), wf: run(W.wm, W.wq.length), sf: run(S.sm, S.sq.length), wi: 0, si: 0, by: null };
   f.by = new Events(f);
   return f;
 }

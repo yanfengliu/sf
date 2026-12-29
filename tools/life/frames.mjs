@@ -206,6 +206,18 @@ function hours() {
   const big = Uint32Array.from({ length: 65536 }, (_, i) => i);
   const many = page(2, big, [7200], [65535], [0], []);
   assert.equal(many.by.get(65535), 0);
+  // Separate limits for signed event codes, absolute row numbers and
+  // offsets into concatenated turns. Exercise both sides of each.
+  for (const [n, turns] of [[32767, 65534], [32768, 65535], [32769, 65536]]) {
+    const id = Uint32Array.from({ length: n }, (_, i) => i);
+    const alone = new Uint8Array(n), wn = new Uint8Array(n).fill(2);
+    wn[0] = turns - (n - 1) * 2;
+    const f = laid('E2', 0, { id },
+      { wt: id, ww: id, wm: alone, wq: [], wn, wc: new Uint8Array(turns) },
+      { st: id, sw: id, sm: alone, sq: [] });
+    assert.equal(f.cf[n], turns);
+    assert.deepEqual([...f.by.get(n - 1)], [n - 1, -n]);
+  }
 }
 
 // Without court data the only obstacles are the three landmark playgrounds.
