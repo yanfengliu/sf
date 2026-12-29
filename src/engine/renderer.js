@@ -83,16 +83,30 @@ export class Engine {
       void main() {
         vec2 px = 1.0 / uRes; float best = -1.0; vec2 bo = vec2(0); vec3 m1 = vec3(0), m2 = vec3(0), mn = vec3(1e9), mx = vec3(-1e9), cur = vec3(0); float wt = 0.0;
         for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 uv = vUv + vec2(x, y) * px; float d = textureLod(tDepth, uv, 0.0).r; if (d > best) { best = d; bo = vec2(x, y); } vec3 c = yc(tm(max(textureLod(tCur, uv, 0.0).rgb, vec3(0)))); m1 += c; m2 += c * c; mn = min(mn, c); mx = max(mx, c); vec2 off = vec2(x, y) + uJit * 0.5 * uRes; float w = exp(-dot(off, off) * 2.29); cur += c * w; wt += w; }
-        cur /= wt; vec2 vel; bool sea = false; if (best <= 0.0) { vec4 q = uReproj * vec4(rayAt(vUv - uJit * 0.5), 0.0); /* without this frame's jitter, or wires and lamps before the sky tremble */ vel = vUv - (q.xy / q.w * 0.5 + 0.5); } else { uvec4 q = gAt(vUv + bo * px); vel = unpackHalf2x16(q.z); sea = (q.x >> 24) == 5u; }
+        cur /= wt; vec2 vel; uvec4 hit = uvec4(0); bool sea = false; if (best <= 0.0) { vec4 q = uReproj * vec4(rayAt(vUv - uJit * 0.5), 0.0); /* without this frame's jitter, or wires and lamps before the sky tremble */ vel = vUv - (q.xy / q.w * 0.5 + 0.5); } else { hit = gAt(vUv + bo * px); vel = unpackHalf2x16(hit.z); sea = (hit.x >> 24) == 5u; }
         vec2 h = vUv - vel; if (uReset > 0.5 || h.x < 0.0 || h.y < 0.0 || h.x > 1.0 || h.y > 1.0) { o = vec4(itm(rg(cur)), 1.99); return; }
         vec4 H = cat(tHist, h, uWas); vec3 hist = yc(tm(max(H.rgb * uShift, vec3(0)))); m1 /= 9.0; m2 /= 9.0; vec3 sd = sqrt(max(m2 - m1 * m1, vec3(0))); float mv = length(vel * uRes);
         // Alpha of the picture so far: whole part = frames this spot has been in view (up to 15), fraction = how far away it was. A spot that something nearer has just left starts afresh.
         ivec2 hp = ivec2(h * uWas), hm = ivec2(uWas) - 1; float seen = texelFetch(tHist, clamp(hp, ivec2(0), hm), 0).a, st = max(-seen, 0.0); seen = abs(seen); float zh = fract(seen); for (int i = 0; i < 4; i++) zh = max(zh, fract(abs(texelFetch(tHist, clamp(hp + (i < 2 ? ivec2(i * 2 - 1, 0) : ivec2(0, i * 2 - 5)), ivec2(0), hm), 0).a)));
-        float z0 = best > 0.0 ? far(linZ(best)) : 0.99, age = zh < z0 - 0.034 ? 0.0 : st > 0.0 ? 15.0 : floor(seen); bool leaf = best > 0.0 && (gAt(vUv + bo * px).x >> 24) == 1u; if (leaf) z0 = 0.99;
+        float z0 = best > 0.0 ? far(linZ(best)) : 0.99, age = zh < z0 - 0.034 ? 0.0 : st > 0.0 ? 15.0 : floor(seen); bool leaf = (hit.x >> 24) == 1u; if (leaf) z0 = 0.99;
         float gam = mix(1.35, 0.85, sat(mv * 0.35)); vec3 lo = max(mn, m1 - gam * sd), hi = min(mx, m1 + gam * sd); vec3 cen = 0.5 * (lo + hi), ex = 0.5 * (hi - lo) + 1e-5, dv = (hist - cen) / ex; float mm = max(abs(dv.x), max(abs(dv.y), abs(dv.z))); vec3 cl = mm > 1.0 ? cen + (hist - cen) / mm : hist;
-        // Bars, slats and joints as fine as the dots of the picture: in one frame a dot and all its neighbours see the bar, in the next the gap, and the picture would jump along. Where it is pulled to and fro like that it follows only slowly. A real change, such as a shadow passing, pulls one way and is followed at once.
-        // Negative alpha remembers it. Whole part: 16 if the picture was last pulled down, plus the frames this is still kept in mind; above 5 the swinging is certain, and every further pull renews it.
-        float was = step(16.0, st), hold = max(floor(st) - 16.0 * was - 1.0, 0.0); if (mv > 0.35 || sea || leaf || age < 14.5) hold = 0.0; else if (abs(hist.x - cl.x) > 0.08 * max(hist.x, 0.04)) { float now = step(cl.x, hist.x); hold = hold > 5.5 || (hold > 0.5 && now != was) ? 15.0 : 5.0; was = now; } if (hold > 5.5) cl = mix(cl, hist, 0.85);
+        // Thin bars, wires and slats can alternate with the background
+        // under subpixel jitter. Negative alpha records the pull direction
+        // (16) and a timer. A second, opposite pull holds the line steady.
+        float ease = 0.0, was = step(16.0, st), hold = max(floor(st) - 16.0 * was - 1.0, 0.0);
+        // A runner's shadow can cross a pixel in a few frames too.
+        // On flat ground let light return as the shadow leaves. Keep
+        // dark strokes and the textured edges of a court line stable.
+        if (mv > 0.35 || sea || leaf || age < 14.5) hold = 0.0;
+        else if (abs(hist.x - cl.x) > 0.08 * max(hist.x, 0.04)) {
+          float now = step(cl.x, hist.x);
+          bool surface = z0 < far(27.0) && (hit.x >> 24) == 0u && octDec(gOct(hit)).y > 0.65;
+          if (surface && sd.x < 0.055 * max(m1.x, 0.04)) ease = smoothstep(0.08, 0.2, (cl.x - hist.x) / max(m1.x, 0.04));
+          if (ease >= 1.0) hold = 0.0;
+          else hold = hold > 5.5 || (hold > 0.5 && now != was) ? 15.0 : 5.0;
+          was = now;
+        }
+        if (hold > 5.5) cl = mix(cl, hist, 0.85 * (1.0 - ease));
         float a = sea ? 0.13 : mix(0.055, 0.12, sat(mv * 0.12)); float lc = cur.x, lh = cl.x, df = abs(lc - lh) / max(lc, max(lh, 0.2)); a *= mix(1.0, 0.55, (1.0 - df) * (1.0 - df)); if (age < 14.5) a = max(a, 1.0 / (age + 1.0)); o = vec4(max(itm(rg(mix(cl, cur, a))), vec3(0)), hold > 0.5 ? -(16.0 * was + hold + z0) : min(age + 1.0, 15.0) + z0);
       }`, { ...v, ...g, tCur: { value: null }, tHist: { value: null }, uReset: { value: 1 }, uShift: this.shift, uWas: { value: new THREE.Vector2(1, 1) }, uJit: { value: new THREE.Vector2() }, uReproj: { value: new THREE.Matrix4() } }, { name: 'taa' });
     this.pLum = new Pass(`in vec2 vUv; out vec4 o; uniform sampler2D tIn; void main() { vec3 c = textureLod(tIn, vUv, 0.0).rgb; vec2 q = vUv - vec2(0.5, 0.45); float w = exp(-dot(q, q) * 3.0); o = vec4(log2(max(lum(c), 2e-5)) * w, w, 0, 1); }`, { tIn: { value: null } }, { name: 'lum' });
