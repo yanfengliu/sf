@@ -1,6 +1,6 @@
 // CPU replay of a whole delivery from the walking helper, including jumps.
 //   node tools/life/frames.mjs --place pier --day 190 --seconds 3
-//   --checks runs just the small distance, delivery and queue tests.
+//   --checks runs just the small distance, delivery, queue and hourly lookup tests.
 // The ground outside recorded elevations is flat. Pose rows are ready,
 // there are no vehicles or GPU uploads, and the camera is above the crowd.
 // Timings cover message intake and the CPU work to prepare each picture.
@@ -10,7 +10,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { boxOf, sheetsNear } from '../../src/world/sheets.js';
-import { Stream, PIECE } from '../../src/world/life/stream.js';
+import { WHY, act } from '../../src/life/acts.js';
+import { Stream, PIECE, laid } from '../../src/world/life/stream.js';
 import { Distant, eyeDistance } from '../../src/world/life/distant.js';
 import { MOVES, M } from '../../src/world/life/styles.js';
 import { Playing } from '../../src/world/play/playing.js';
@@ -174,6 +175,39 @@ function queues() {
   }
 }
 
+// Future hours may still be open after the clock goes back. Use actual
+// starts, even for a trip carried over from the preceding hour.
+function hours() {
+  const s = new Stream(), dogs = new Walkies(), home = WHY.indexOf('home');
+  const ids = new Uint32Array([0, 1, 24, 26, 4294967295]), empty = [];
+  const page = (h, id, wt, ww, wm, wq, st = [], sw = [], sm = [], sq = []) => {
+    const f = laid('E2', h, { id }, {
+      wt, ww, wm, wq, wn: wt.map(() => 255), wx: wt.map(() => 0), wy: wt.map(() => home)
+    }, { st, sw, sm, sq, sx: st.map(() => act.dog) });
+    s.files.set(h, f);
+    return f;
+  };
+  page(3, empty, [], [], [], []);
+  const next = page(1, ids, [3596, 3640], [0, 4], [2, 1], [1, 2, 1]);
+  const current = page(0, ids, [3596], [0], [2], [1, 2], [3550, 3596], [2, 2], [1, 1], [1, 1]);
+  assert.deepEqual([...current.by.get(1)], [0, -1, -2]);
+  assert.equal(next.by.get(ids[4]), 1);
+  for (const id of [-1, 2, 25, 26, 4294967296]) assert.equal(next.by.get(id), undefined);
+  assert.equal(s.after(1, 3595, 3596), null);
+  const first = s.after(1, 3596, 3597);
+  assert.ok(first.walk && first.f === next && first.i === 0);
+  s.begun.set(s.key(first), 3650);
+  const stay = s.after(1, 3596, 3597);
+  assert.ok(!stay.walk && stay.f === current && stay.i === 1);
+  assert.ok(dogs.along(s, first, 1));
+  assert.equal(s.after(1, 3597, 3640), null);
+  assert.equal(s.after(1, 3597, 3641).i, 1);
+  // Crossing 65,535 rows must leave the last row addressable.
+  const big = Uint32Array.from({ length: 65536 }, (_, i) => i);
+  const many = page(2, big, [7200], [65535], [0], []);
+  assert.equal(many.by.get(65535), 0);
+}
+
 async function capture() {
   const S = new Stream({ reach, most: 9000 }), plan = await lights();
   if (plan) S.setLights(plan, 0);
@@ -267,8 +301,9 @@ function replay(messages, hz) {
 distances();
 growth();
 queues();
+hours();
 if (args.checks) {
-  console.log('Distances, arrivals, motion queues and time jumps passed');
+  console.log('Distances, arrivals, motion queues, hour lookups and time jumps passed');
 } else {
   const messages = await capture();
   const reference = replay(messages, 60);

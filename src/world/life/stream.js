@@ -24,11 +24,64 @@ export function open(items, folk) {
   if (q.data.squares || q.data.approach) readSquares(q.data, f);
   return f;
 }
-// The same from columns in the order of time: P people { id, body, tall, pace }, W ways, S stays. wn 255: the quickest way, without turns.
+// Each person has one row in this hour, including companions. Store their
+// walks first and stays as -1 - number, preserving the order of ties.
+class Events {
+  constructor({ P, W, S, wf, sf }) {
+    const n = P.id.length, at = this.at = new Uint32Array(n + 1);
+    this.id = P.id;
+    // Both columns are sorted by start time, including walks carried across the hour.
+    this.first = Math.min(W.wt[0] ?? Infinity, S.st[0] ?? Infinity);
+    this.last = Math.max(W.wt.at(-1) ?? -Infinity, S.st.at(-1) ?? -Infinity);
+    for (const rows of [W.ww, W.wq, S.sw, S.sq]) for (let i = 0; i < rows.length; i++) at[rows[i] + 1]++;
+    for (let row = 1; row <= n; row++) at[row] += at[row - 1];
+    const list = this.list = new Int32Array(at[n]);
+    for (let i = 0; i < W.wt.length; i++) {
+      list[at[W.ww[i]]++] = i;
+      for (let k = wf[i]; k < wf[i + 1]; k++) list[at[W.wq[k]]++] = i;
+    }
+    for (let i = 0; i < S.st.length; i++) {
+      list[at[S.sw[i]]++] = -1 - i;
+      for (let k = sf[i]; k < sf[i + 1]; k++) list[at[S.sq[k]]++] = -1 - i;
+    }
+    at.copyWithin(1, 0, n);
+    at[0] = 0;
+    // The codec orders IDs by positive gaps. Narrow each search to one
+    // interval of that range, with at most n intervals even for sparse IDs.
+    const span = n ? P.id[n - 1] - P.id[0] + 1 : 1;
+    const shift = this.shift = n ? Math.ceil(Math.log2(span / n)) : 0;
+    const Count = n < 65536 ? Uint16Array : Uint32Array;
+    const rows = this.rows = new Count(n + 1);
+    for (let p = 0; p < n; p++) rows[((P.id[p] - P.id[0]) >>> shift) + 1]++;
+    for (let p = 1; p < rows.length; p++) rows[p] += rows[p - 1];
+  }
+  row(id) {
+    const a = this.id;
+    if (!a.length || id < a[0] || id > a[a.length - 1]) return -1;
+    const cell = (id - a[0]) >>> this.shift;
+    let lo = this.rows[cell], hi = this.rows[cell + 1];
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1, x = a[mid];
+      if (x === id) return mid;
+      if (x < id) lo = mid + 1;
+      else hi = mid;
+    }
+    return -1;
+  }
+  get(id) {
+    const row = this.row(id);
+    if (row < 0) return;
+    const i = this.at[row], end = this.at[row + 1];
+    if (i < end) return i + 1 === end ? this.list[i] : this.list.subarray(i, end);
+  }
+}
+
+// The same from columns in the order of time: P people { id, body, tall, pace } in increasing ID order, W ways, S stays. wn 255: the quickest way, without turns.
 export function laid(sheet, hour, P, W, S) {
   const run = a => { const o = new Uint32Array(a.length + 1); for (let i = 0; i < a.length; i++) o[i + 1] = o[i] + (a[i] === 255 ? 0 : a[i]); return o; };
-  const f = { sheet, hour, P, W, S, cf: run(W.wn), wf: run(W.wm), sf: run(S.sm), wi: 0, si: 0, by: new Map() }; // by: everything somebody takes part in here, stays as -1 - number
-  const put = (row, v) => { const id = P.id[row], l = f.by.get(id); if (l === undefined) f.by.set(id, v); else if (typeof l === 'number') f.by.set(id, [l, v]); else l.push(v); }; for (let i = 0; i < W.wt.length; i++) { put(W.ww[i], i); for (let k = f.wf[i]; k < f.wf[i + 1]; k++) put(W.wq[k], i); } for (let i = 0; i < S.st.length; i++) { put(S.sw[i], -1 - i); for (let k = f.sf[i]; k < f.sf[i + 1]; k++) put(S.sq[k], -1 - i); } return f;
+  const f = { sheet, hour, P, W, S, cf: run(W.wn), wf: run(W.wm), sf: run(S.sm), wi: 0, si: 0, by: null };
+  f.by = new Events(f);
+  return f;
 }
 
 const Q8 = []; // a point on a footway, see along() in net.js
@@ -73,7 +126,24 @@ export class Stream {
   key(it) { const { P, W, S } = it.f; return (it.walk ? P.id[W.ww[it.i]] * 2 : P.id[S.sw[it.i]] * 2 + 1) * 131072 + this.t0(it); }
   ids(it) { const { P, W, S, wf, sf } = it.f, o = []; if (it.walk) { o.push(W.ww[it.i]); for (let k = wf[it.i]; k < wf[it.i + 1]; k++) o.push(W.wq[k]); } else { o.push(S.sw[it.i]); for (let k = sf[it.i]; k < sf[it.i + 1]; k++) o.push(S.sq[k]); } return o; } // rows of the hour's people, the leader first
   // What this person does next in the open: the first item of theirs in all files that begins at t or later and has not begun.
-  after(id, t, until) { let best = null, low = until; for (const f of this.files.values()) { const l = f.by.get(id); if (l === undefined) continue; for (const v of typeof l === 'number' ? [l] : l) { const walk = v >= 0, i = walk ? v : -1 - v, a = walk ? f.W.wt[i] : f.S.st[i]; if (a < t || a >= low) continue; const it = { f, i, walk }; if (this.begun.has(this.key(it))) continue; low = a; best = it; } } return best; }
+  after(id, t, until) {
+    let best = null, low = until;
+    for (const f of this.files.values()) {
+      const b = f.by;
+      if (b.last < t || b.first >= low) continue;
+      const row = b.row(id);
+      if (row < 0) continue;
+      for (let j = b.at[row]; j < b.at[row + 1]; j++) {
+        const v = b.list[j], walk = v >= 0, i = walk ? v : -1 - v, a = walk ? f.W.wt[i] : f.S.st[i];
+        if (a < t || a >= low) continue;
+        const it = { f, i, walk };
+        if (this.begun.has(this.key(it))) continue;
+        low = a;
+        best = it;
+      }
+    }
+    return best;
+  }
 
   // ---- the clock
   // Whoever is on the page goes, the others come; numbers on the page are used again only after a while.
