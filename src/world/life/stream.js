@@ -658,6 +658,12 @@ export class Stream {
     }
     this.pace(s, who.length);
     if (s.approach) passChairs(this, s, visit);
+    // At a narrow exit a companion can be another row behind. Keep
+    // the lane free until the last companion clears the threshold.
+    if (s.inA && !belt && who.length > 1) {
+      const q = this.doors.get(sheet.name + W.wa[i]), lane = s.side === -1 ? 2 : s.side ?? 0;
+      for (const w of s.W) q[lane] = Math.max(q[lane], w[0] + .85);
+    }
     g.segs.push(s); g.until = now; return true;
   }
   // A free spot at the curb for those who wait there from a to b: beside the others, otherwise behind them.

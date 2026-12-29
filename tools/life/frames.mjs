@@ -122,6 +122,41 @@ function nearby() {
   assert.equal(pass(.46, 7.5, true), 0);
 }
 
+// Two parties can leave a narrow doorway at the same scheduled time.
+// The first one has a second row, whose first step trails its leader.
+function departures() {
+  const S = new Stream();
+  function walk(count, width, t = 60, door = 0) {
+    const net = {
+      len: [40], kind: [WAY.WALK], dxz: [0, 0, 0, 0], dy: [0, 0],
+      at: (e, u) => [40 * u, 0, width, 1, 0, 0], time: () => 36,
+      each(e, a, b, visit) { for (const u of [a, .3, b]) visit(u * 40, 0, width, 0, 0); }
+    };
+    const W = { wk: [END.door << 1 | END.border << 3], wt: [t], wa: [door], wb: [1] };
+    const it = { i: 0, f: { W }, walk: true, way: [[0, 0, 1]] };
+    const who = Array.from({ length: count }, (_, i) => ({ id: i + 1, x: NaN }));
+    const g = { it, who, sheet: { name: 'test', x: 0, z: 0, net }, segs: [], end: t + 38 };
+    assert.ok(S.walk(g, t, null));
+    return g.segs[0];
+  }
+  for (const n of [1, 2, 3, 4]) {
+    S.clear();
+    const first = walk(n, .22), second = walk(2, .22);
+    const last = Math.max(...first.W.map(w => w[0]));
+    assert.equal(first.T[0], 60);
+    assert.equal(second.T[0], last + .85);
+    assert.equal(walk(1, .22, 60, 1).T[0], 60);
+    assert.equal(walk(1, .22, 90).T[0], 90);
+  }
+  S.clear();
+  const a = walk(3, .7), b = walk(3, .7), c = walk(3, .7);
+  assert.deepEqual([a.T[0], b.T[0], c.T[0]], [60, 60, 60]);
+  assert.deepEqual([a.side, b.side, c.side], [undefined, 1, -1]);
+  assert.equal(walk(1, .7).T[0], a.W[2][0] + .85);
+  S.clear();
+  assert.equal(walk(1, .22).T[0], 60);
+}
+
 // A wait at a crossing shifts the start of the next step. Its timing
 // must follow the actual corner, even when the rest of the way is straight.
 function crossing() {
@@ -628,6 +663,7 @@ function replay(messages, hz) {
 
 distances();
 nearby();
+departures();
 crossing();
 growth();
 queues();
