@@ -108,6 +108,13 @@ for (const [g, ...l] of [[0, 'run', 'shuffle', 'cheer', 'clap'], [1, 'racket', '
 const CLUBS = new Set([M.walk, M.idle, M.look, M.run, M.chat, M.listen, M.racket, M.shuffle, M.forehand, M.backhand, M.service]), MITTS = new Set([M.walk, M.idle, M.look, M.run, M.chat, M.listen, M.shuffle, M.fielding, M.crouch, M.cheer, M.clap]); // movements in whose rows a racket or a bat, and a glove, get their place from the hand
 const W0 = {}; // where a swing is
 
+// Fraction of a large turn still to go. Zero angular acceleration
+// at each end, and zero speed by the time the gait takes over.
+function unturned(age) {
+  const u = Math.max(0, 1 - age / SOFT);
+  return u * u * u * (1 + (1 - u) * (u - 1 / 3));
+}
+
 function oldShare(age) {
   const g = Math.max(0, 1 - age / SOFT), w = g * g * (3 - 2 * g);
   return w > .01 ? w : 0;
@@ -130,6 +137,38 @@ function startDrift(a, i, phase, step, plant, lift, age, stride, limit) {
   }
   const w = clamp(1 - 2 * (t - lift) / (1 + plant - lift), 0, 1);
   return clamp(a[11 + i], -limit, limit) * w * w * (3 - 2 * w);
+}
+
+// At a sharp departure the standing shoe travels in an arc. Accumulate
+// only the part of that arc between contact and lift-off. Sample near
+// midfoot, 7.5 cm ahead of the ankle on the standard-height model.
+function turnDrift(a, i, phase, step, plant, lift, age, stride, mx, mz, yaw, spin, scale) {
+  const t = phase < plant ? phase + 1 : phase, last = t - step;
+  const from = Math.max(last, plant), to = Math.min(t, lift);
+  const z = 11 + i, x = 13 + i, d = 15 + i;
+  if (last < plant) a[x] = a[z] = a[d] = 0;
+  if (from <= to && a[6] < SOFT) {
+    const f0 = step ? (from - last) / step : 0, f1 = step ? (to - last) / step : 1;
+    const t0 = a[6] + (age - a[6]) * f0, t1 = a[6] + (age - a[6]) * f1;
+    const w0 = oldShare(t0), w1 = oldShare(t1), k = 7 + 2 * i;
+    const side = (i ? -.055 : .055) * scale;
+    const z0 = a[k] * w0 + (a[k + 1] + (.25 - from) * stride) * (1 - w0) + .075 * scale;
+    const z1 = a[k] * w1 + (a[k + 1] + (.25 - to) * stride) * (1 - w1) + .075 * scale;
+    let h0 = yaw + spin, h1 = yaw;
+    if (f0 > 0 || f1 < 1) {
+      const end = unturned(age), drop = unturned(a[6]) - end;
+      if (drop > 0) {
+        if (f0 > 0) h0 = yaw + spin * (unturned(t0) - end) / drop;
+        if (f1 < 1) h1 = yaw + spin * (unturned(t1) - end) / drop;
+      }
+    }
+    const c0 = Math.cos(h0), c1 = Math.cos(h1), s0 = Math.sin(h0), s1 = Math.sin(h1);
+    a[x] += side * (c0 - c1) + z0 * s0 - z1 * s1 - mx * (f1 - f0);
+    a[z] += side * (s1 - s0) + z0 * c0 - z1 * c1 - mz * (f1 - f0);
+    a[d] += h0 - h1;
+  }
+  const w = clamp(1 - 2 * (t - lift) / (1 + plant - lift), 0, 1);
+  return w * w * (3 - 2 * w);
 }
 
 export class Distant {
@@ -174,7 +213,7 @@ export class Distant {
       if (this[k]) a.set(this[k]);
       this[k] = a;
     };
-    more('Q', Float64Array, W); more('queue', Uint32Array, RING); more('leap', Float32Array, 3); for (const k of ['on', 'head', 'many', 'body', 'mv', 'gear']) more(k, Uint8Array); more('side', Int8Array); for (const k of ['ox', 'oz', 'vx', 'vz', 'ux', 'uz']) more(k, Float32Array); for (const k of ['in', 'riding']) more(k, Int32Array); for (const k of ['since', 'soft', 'tilt', 'tall', 'beat', 'grade', 'y', 'yaw', 'held', 'step', 'ex', 'ez', 'seed']) more(k, Float32Array); for (const k of ['a0', 'oldT', 'end', 'x', 'z']) more(k, Float64Array); for (const k of ['row', 'old', 'last', 'who', 'see', 'dye']) more(k, Int32Array); more('a1', Float64Array, 1, Infinity); more('far', Float32Array); more('dist', Float32Array); more('alpha', Float32Array);
+    more('Q', Float64Array, W); more('queue', Uint32Array, RING); more('leap', Float32Array, 3); for (const k of ['on', 'head', 'many', 'body', 'mv', 'gear', 'turning']) more(k, Uint8Array); more('side', Int8Array); for (const k of ['ox', 'oz', 'vx', 'vz', 'ux', 'uz']) more(k, Float32Array); for (const k of ['in', 'riding']) more(k, Int32Array); for (const k of ['since', 'soft', 'tilt', 'tall', 'beat', 'grade', 'y', 'yaw', 'held', 'step', 'ex', 'ez', 'seed']) more(k, Float32Array); for (const k of ['a0', 'oldT', 'end', 'x', 'z']) more(k, Float64Array); for (const k of ['row', 'old', 'last', 'who', 'see', 'dye']) more(k, Int32Array); more('a1', Float64Array, 1, Infinity); more('far', Float32Array); more('dist', Float32Array); more('alpha', Float32Array);
   }
   // body: number in crowd.A.people. tall: factor for its height.
   come(s, body, tall, clock, id = s, uniform = false) { this.need(s + 1); if (this.on[s] && this.many[s] > 1) this.dropQueue(s); this.gear[s] = 0; const dye = this.clothes.pick(body, id, this.day, uniform), hair = this.clothes.hair(body, id); this.dye[s] = dye & 255 | (hair & 3) << 8 | (dye >> 8 | hair >> 2 << 8) << 10; /* two numbers of ten bits, one beside each row of the atlas */ this.seed[s] = id * 0.6180339887 % 1; this.top = Math.max(this.top, s + 1); this.on[s] = 1; this.head[s] = this.many[s] = 0; this.body[s] = body; this.tall[s] = tall; this.a0[s] = clock; this.a1[s] = Infinity; this.held[s] = 0; this.last[s] = 0; this.mv[s] = 255; this.step[s] = (s * 0.618) % 1; this.end[s] = this.ex[s] = NaN; this.in[s] = this.riding[s] = 0; this.bus[s] = null; this.side[s] = this.ox[s] = this.oz[s] = this.vx[s] = this.vz[s] = this.ux[s] = this.uz[s] = 0; }
@@ -327,7 +366,25 @@ export class Distant {
         const go = lastFraction(u, C, dt, t0, t1);
         x0 = x - dx * go; y0 = y - dy * go; z0 = z - dz * go;
       }
-      const b = body[s]; let m = moving; if (m === M.cycle && bus[s]?.halts) m = M.halt; if ((m === M.eat || m === M.coffee) && !ready[b * K + m]) m = ready[b * K + M.sitlisten] ? M.sitlisten : M.sit; if (!ready[b * K + m]) { if (m >= M.sit && !(m in INSTEAD)) { a0[s] = C; last[s] = 0; continue; } m = INSTEAD[m] ?? M.idle; if (!ready[b * K + m]) m = ready[b * K + M.idle] ? M.idle : M.walk; } if (!ready[b * K + m]) continue; const previous = mv[s], fresh = last[s] !== frame - 1, w0 = fresh ? ahead : yaw[s], w1 = fresh ? w0 : m === M.cycle || m === M.halt ? ahead : w0 + wrap(ahead - w0) * turn; yaw[s] = w1; if (mv[s] !== m) { const l = mv[s], j = s * 3; if (!fresh && l !== 255 && (perched(l) || perched(m)) && Math.hypot(px - x, py - y, pz - z) < 1.4) { leap[j] = px - x; leap[j + 1] = py - y; leap[j + 2] = pz - z; } else leap[j] = leap[j + 1] = leap[j + 2] = 0; if (!fresh && l !== 255) { old[s] = row[s]; oldT[s] = C; soft[s] = m === M.cycle || m === M.halt ? FOOT_DOWN : seated(l) !== seated(m) || down(l) !== down(m) || perched(l) || perched(m) ? SLOW : SOFT; } else oldT[s] = -9; mv[s] = m; } if (car <= 0) { const l = tilt[s] = fresh ? lie : tilt[s] + (lie - tilt[s]) * turn * 0.5; if (Math.abs(l) > 0.002) { tx = Math.sin(w1) * l; tz = Math.cos(w1) * l; } } last[s] = frame;
+      const b = body[s]; let m = moving; if (m === M.cycle && bus[s]?.halts) m = M.halt; if ((m === M.eat || m === M.coffee) && !ready[b * K + m]) m = ready[b * K + M.sitlisten] ? M.sitlisten : M.sit; if (!ready[b * K + m]) { if (m >= M.sit && !(m in INSTEAD)) { a0[s] = C; last[s] = 0; continue; } m = INSTEAD[m] ?? M.idle; if (!ready[b * K + m]) m = ready[b * K + M.idle] ? M.idle : M.walk; } if (!ready[b * K + m]) continue;
+      const previous = mv[s], fresh = last[s] !== frame - 1, w0 = fresh ? ahead : yaw[s];
+      // Count only time actually spent turning. Finish with the pose
+      // blend so the ordinary foot pivots inherit no unfinished turn.
+      let weight = turn;
+      if (previous !== m || fresh) {
+        this.turning[s] = !fresh && !car && previous > M.walk && previous < M.sit && m === M.walk
+          && C >= t0 && C - t0 <= dt && dt < SOFT && t1 - t0 >= SOFT && Math.abs(wrap(ahead - w0)) >= Math.PI / 3
+          && dx * dx + dz * dz > 0 && dy * dy <= .18 * .18 * (dx * dx + dz * dz)
+          && (x - px) ** 2 + (z - pz) ** 2 <= (.15 + dt * 12) ** 2;
+      } else if (this.turning[s] && (t0 > oldT[s] || C < t0 || car)) this.turning[s] = 0;
+      const turning = this.turning[s];
+      if (turning) {
+        const age = C - t0;
+        if (age >= SOFT) { weight = 1; this.turning[s] = 0; }
+        else weight = 1 - unturned(age) / unturned(Math.max(0, age - dt));
+      }
+      const w1 = fresh ? w0 : m === M.cycle || m === M.halt ? ahead : w0 + wrap(ahead - w0) * weight;
+      yaw[s] = w1; if (mv[s] !== m) { const l = mv[s], j = s * 3; if (!fresh && l !== 255 && (perched(l) || perched(m)) && Math.hypot(px - x, py - y, pz - z) < 1.4) { leap[j] = px - x; leap[j + 1] = py - y; leap[j + 2] = pz - z; } else leap[j] = leap[j + 1] = leap[j + 2] = 0; if (!fresh && l !== 255) { old[s] = row[s]; oldT[s] = C; soft[s] = m === M.cycle || m === M.halt ? FOOT_DOWN : seated(l) !== seated(m) || down(l) !== down(m) || perched(l) || perched(m) ? SLOW : SOFT; } else oldT[s] = -9; mv[s] = m; } if (car <= 0) { const l = tilt[s] = fresh ? lie : tilt[s] + (lie - tilt[s]) * turn * 0.5; if (Math.abs(l) > 0.002) { tx = Math.sin(w1) * l; tz = Math.cos(w1) * l; } } last[s] = frame;
       { const g = TAKES[moving]; if (g && (g === NONE ? 0 : g) !== gear[s]) { gear[s] = g === NONE ? 0 : g; since[s] = C; } } // who plays tennis has the racket in hand from then on
       // Routes can arrive before a person's measured gait. Advance the
       // *drawn* walk or run by the real ground distance since its last
@@ -360,12 +417,12 @@ export class Distant {
         phase = this.beat[s] = beat >= 0 && beat < 1 ? beat : beat % 1;
         if (same) { x0 = px; z0 = pz; }
         // Carry the stance foot through the blend from standing. Keep
-        // the old turn for reversals, short pieces, stairs and cuts.
+        // the old response on short pieces, steep stairs and position cuts.
         const start = !same && !fresh && previous > M.walk && previous < M.sit && dt >= 0 && distance <= .15 + dt * 12
-          && t1 - t0 >= SOFT && length > 0 && dy * dy <= .18 * .18 * length && Math.abs(wrap(ahead - w0)) < .22
-          && !!this.atlas && !!this.people?.[b]?.it?.bind;
-        if (fd < 40 && (start || this.pivots?.[s] || C - oldT[s] >= soft[s] && Math.abs(w0 - w1) > .0001)) {
-          this.pivot(s, n, m, phase, w1, w0, mx, mz, distance, stride, tall[s], same, fd, start);
+          && t1 - t0 >= SOFT && length > 0 && dy * dy <= .18 * .18 * length
+          && (turning || Math.abs(wrap(ahead - w0)) < .22) && !!this.atlas && !!this.people?.[b]?.it?.bind;
+        if (fd < 40 && (start || this.pivots?.[s] || !turning && C - oldT[s] >= soft[s] && Math.abs(w0 - w1) > .0001)) {
+          this.pivot(s, n, m, phase, w1, w0, mx, mz, distance, stride, tall[s], same, fd, start, start && turning);
         } else if (this.pivots?.[s]) this.pivots[s] = null;
       } else if (this.pivots?.[s]) this.pivots[s] = null;
       const base = b * PER + FIRST[m], column = base >> 14, N = FRAMES[m]; let r0, r1, f; const how = HOW[m]; if (playing(m)) { r0 = 0; r1 = 1; f = boardReach(C, s, t0, t1, Q[o + 10]); } else if (how === 2) { const S = SHARE[m]; if (S) { r0 = Math.min(N - 2, Math.floor(u * (N - 1))); while (r0 > 0 && S[r0] > u) r0--; while (r0 < N - 2 && S[r0 + 1] <= u) r0++; f = clamp((u - S[r0]) / (S[r0 + 1] - S[r0]), 0, 1); } else { const p = u * (N - 1); r0 = Math.min(N - 2, Math.floor(p)); f = p - r0; } r1 = r0 + 1; } else if (how) { const w = onFoot ? phase : (how === 3 ? phase : HOW[moving] === how ? Q[o + 10] + (Q[o + 11] - Q[o + 10]) * u : 0) % 1, p = (w < 0 ? w + 1 : w) * N; r0 = Math.floor(p) % N; f = p - Math.floor(p); r1 = (r0 + 1) % N; } else if (m === M.cycle) { const p = (((bus[s]?.crank ?? 0) / 6.283185307179586 % 1) + 1) % 1 * N; r0 = Math.floor(p) % N; f = p - Math.floor(p); r1 = (r0 + 1) % N; } else { const p = C * (N - 1) / LAST[m] + s * 2.618, j = Math.floor(p), q = 2 * (N - 1), i = j % q, i1 = (j + 1) % q; f = p - j; r0 = i < N ? i : q - i; r1 = i1 < N ? i1 : q - i1; }
@@ -394,10 +451,11 @@ export class Distant {
       this.tMen.clearUpdateRanges(); for (let a = 0; a < m; a += WIDE * 4) this.tMen.addUpdateRange(a, Math.min(WIDE * 4, m - a)); this.tMen.needsUpdate = true; }
   }
   // Read the waiting and mid-step ankle locations once for each start.
-  startPins(s, m, scale) {
-    const a = new Float64Array(13), b = this.body[s], P = this.people[b].it.bind, A = this.atlas;
+  startPins(s, m, scale, angular) {
+    const a = new Float64Array(angular ? 17 : 13), b = this.body[s], P = this.people[b].it.bind, A = this.atlas;
     const read = THREE.DataUtils.fromHalfFloat;
-    // 6: elapsed blend time, 7–10: ankle offsets, 11–12: drift.
+    // 6: elapsed time, 7–10: ankle offsets, 11–12: drift along z.
+    // For a sharp turn also keep x drift and the angle at 13–16.
     for (let i = 0; i < 2; i++) {
       const joint = i ? B.footR : B.footL, v = 3 * joint;
       const mid = b * PER + FIRST[m] + FRAMES[m] * (.25 + i * .5);
@@ -411,18 +469,19 @@ export class Distant {
   // Turning the torso must not turn both shoes about the hips. While a
   // shoe carries weight, keep its heading and cancel the motion of its
   // supporting leg. Lose the correction in the air, before it lands.
-  pivot(s, n, m, phase, yaw, oldYaw, mx, mz, advance, stride, scale, same, fd, start = false) {
+  pivot(s, n, m, phase, yaw, oldYaw, mx, mz, advance, stride, scale, same, fd, start = false, angular = false) {
     // One extra scratch row lets a nearer walker take a place only
     // after both feet prove that a correction is needed.
     const states = this.pivots ??= [], pen = this.pen ??= new Float32Array(65 * 8);
     let a = states[s];
     const spin = wrap(oldYaw - yaw), weight = fd > 36 ? (40 - fd) / 4 : 1;
     if (!same && !start || this.bends >= 64 && (fd >= 25 || !this.outerTurns)) { states[s] = null; return; }
-    if (start) a = states[s] = this.startPins(s, m, scale);
+    if (start) a = states[s] = this.startPins(s, m, scale, angular);
     if (!a && Math.abs(spin) < .0001) return;
     if (!a) a = states[s] = new Float64Array(6);
     const sn = Math.sin(yaw), cs = Math.cos(yaw), running = m === M.run;
     const leaving = a.length > 6 && a[6] >= 0, age = leaving ? this.clock - this.oldT[s] : 0;
+    const crossed = leaving && a.length === 17, delay = crossed && age - this.dt < SOFT;
     // A heel already bears weight on the first sample after the run
     // wraps for some bodies. Release the correction only in the air.
     const reach = scale * (running ? .31 * this.high[this.body[s]] : .54);
@@ -435,10 +494,10 @@ export class Distant {
       const swing = running ? t < plant || t > lift : t >= lift;
       const left = (t < plant ? plant : 1 + plant) - t;
       const w = swing ? Math.max(0, 1 - 5 * advance / (left * stride)) : left > 1 - advance / stride ? 0 : 1;
-      const turn = clamp(a[q] + spin, -1.7, 1.7);
+      const turn = delay ? 0 : clamp(a[q] + spin, -1.7, 1.7);
       const sin = Math.sin(yaw + turn), cos = Math.cos(yaw + turn), fore = (.25 - t) * stride;
-      let x = a[q + 1] + sin * advance - mx;
-      let z = a[q + 2] + cos * advance - mz;
+      let x = delay ? 0 : a[q + 1] + sin * advance - mx;
+      let z = delay ? 0 : a[q + 2] + cos * advance - mz;
       // Bound the reach of the leg at the ankle, not at the pelvis.
       // The foot moves backwards under the body as it bears weight.
       const side = (i ? -.055 : .055) * scale;
@@ -453,15 +512,28 @@ export class Distant {
         const radius = swing ? Math.max(reach, along + .05) : limit;
         const room = Math.sqrt(radius * radius - side * side) - along;
         const cap = Math.min(.05 * scale * this.high[this.body[s]], Math.max(0, room));
-        const bias = startDrift(a, i, t, same ? advance / stride : 0, plant, lift, age, stride, cap);
-        x += sin * bias; z += cos * bias;
+        if (crossed) {
+          const fade = turnDrift(a, i, t, same ? advance / stride : 0, plant, lift, age, stride, mx, mz, yaw, spin, scale);
+          // Let the outside foot widen the stance. The inside foot can
+          // only draw back, never across its neighbour.
+          const dx = cs * a[13 + i] - sn * a[11 + i], dz = sn * a[13 + i] + cs * a[11 + i];
+          const sign = i ? -1 : 1, outside = sign * a[15 + i] >= 0;
+          const pull = outside ? dz : Math.min(0, dz);
+          const wide = outside ? sign * Math.max(.4 * Math.abs(dz), sign * dx) : 0;
+          const part = clamp(Math.abs(a[15 + i]) / .16, 0, 1) * (outside ? 1 : .65 * clamp(age / .1, 0, 1));
+          const g = Math.min(1, cap / Math.max(.2 * scale, Math.hypot(wide, pull))) * fade * part;
+          x += (cs * wide + sn * pull) * g; z += (cs * pull - sn * wide) * g;
+        } else {
+          const bias = startDrift(a, i, t, same ? advance / stride : 0, plant, lift, age, stride, cap);
+          x += sin * bias; z += cos * bias;
+        }
       }
       if (Math.abs(a[q]) > .0002 || x * x + z * z > 1e-8) active = true;
       const o = this.bends * 8 + 4 * i;
       pen[o] = Math.cos(a[q] * weight); pen[o + 1] = Math.sin(a[q] * weight);
       pen[o + 2] = (cs * x - sn * z) * weight; pen[o + 3] = (sn * x + cs * z) * weight;
     }
-    if (leaving) a[6] = age >= SOFT && !a[11] && !a[12] ? -1 : age;
+    if (leaving) a[6] = age >= SOFT && !a[11] && !a[12] && (!crossed || !a[13] && !a[14] && !a[15] && !a[16]) ? -1 : age;
     if (!active) { if (!leaving || age >= SOFT) states[s] = null; return; }
     // Keep the original 64 places available to close walkers. More
     // distant feet use only spare slots, even if drawn first.
