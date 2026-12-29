@@ -63,18 +63,21 @@ const along = (s, u, v) => [s.a[0] + u * s.t[0] + v * s.n[0], s.a[1] + u * s.t[1
 function sweep(side, hinge, two, flush = false) {
   const { s, a, b, reversed, door } = side, slim = door.b >= 0 && b - a < 516;
   const pad = door.b < 0 ? 3 : slim ? 9 : 23, width = b - a - pad * 2;
-  const w = two ? width / 2 - 2 : width, e = door.b < 0 ? side.depth : 0;
+  const pin = !two && door.swing?.pin;
+  const w = two ? width / 2 - 2 : width, e = door.b < 0 ? side.depth + (pin ? pin.back * 1000 : 0) : 0;
   // The pivot is 21 mm in front of the centre of a regular leaf.
-  const r = Math.max(Math.hypot(w + 6, 46), Math.hypot(w - 36, 108));
+  const r = pin ? Math.hypot(b - a - pin.along * 1000, 54) + 3 : Math.max(Math.hypot(w + 6, 46), Math.hypot(w - 36, 108));
   const u = r * 0.198913, v = r * 0.566455, p = slim ? 16 : flush ? 46 : 108;
   const left = door.b < 0 ? 86 : flush ? 4 : 65;
   const arc = [[-left, -p], [r, -p], [r, u], [r * 0.84776, v], [v, r * 0.84776], [u, r], [-left, r]];
   const one = right => {
-    const h = right ? b - pad : a + pad;
+    const axis = pin ? pin.along * 1000 : pad;
+    const h = right ? b - axis : a + axis;
     const point = ([x, y]) => along(s, h + (right ? -x : x), y + e);
     const q = extent(arc.map(point), door);
     // enter.js waits for 99.9% of the turn to 1.567 rad in hinges.js.
-    const edge = p + 0.006 * w;
+    // A street panel only opens to 1.50 radians and its handle projects.
+    const edge = p + (pin ? 0.08 : 0.006) * w;
     q.open = extent([[-left, -24], [edge, -24], [edge, w + 6], [-left, w + 6]].map(point), door);
     return q;
   };

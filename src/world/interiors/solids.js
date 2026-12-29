@@ -39,7 +39,7 @@ export function panelled(pen, x0, y0, x1, y1, z, rects, deep = 0.009, bev = 0.01
 export const trimOf = (pen, o, v = 0) => (o.trim.wood ? pen.mat(M.WOOD, o.trim.col, byte(v), 150) : pen.mat(M.PAINT, o.trim.col, byte(v), 120));
 
 // Leaf of a door in its own frame: hinge at x = 0, w wide, from y = 0; its two faces look to +z and -z.
-export function leaf(pen, w, h, o, v, { glass = false, outside = false, face = 0, flush = false, slim = false } = {}) {
+export function leaf(pen, w, h, o, v, { glass = false, outside = false, face = 0, flush = false, slim = false, shaft = null } = {}) {
   const t = slim ? 0.012 : 0.036, k = slim ? 0 : outside ? 5 : o.door.kind, e = 0.11, T = z => { const R = k === 5 ? Array.from({ length: 5 }, (_, i) => { const a = 0.2 + (h - 0.32) * i / 5; return [e, a, w - e, a + (h - 0.32) / 5 - 0.085]; }) : k === 2 ? [[e, 0.22, w - e, h * 0.42], [e, h * 0.42 + 0.12, w - e, h - 0.12]] : k === 1 ? [[e, 0.22, w - e, h - 0.12]] : []; panelled(pen, 0, 0, w, h, z, R, 0.009, 0.012, z < 0); };
   if (o.door.wood) pen.mat(M.WOOD, o.door.col, byte(v), 150); else pen.mat(M.PAINT, o.door.col, byte(v), 120);
   if (face) { // a closed door seen from one room: its face over the whole opening, and the dark gap around it
@@ -56,7 +56,10 @@ export function leaf(pen, w, h, o, v, { glass = false, outside = false, face = 0
     }
     return;
   }
-  pen.mat(M.METAL, o.metal, byte(v), 60); for (const f of face ? [face] : [1, -1]) { if (pen.lod) { pen.ball(w - 0.065, 0.98, f * 0.055, 0.028, { n: 8 }); continue; } pen.box(w - 0.09, 0.88, f * t / 2, w - 0.04, 1.08, f * (t / 2 + 0.004), { r: 0.0015 }); pen.rod([w - 0.065, 0.98, f * t / 2], [w - 0.065, 0.98, f * 0.045], 0.009); pen.ball(w - 0.065, 0.98, f * 0.058, 0.027, { n: 12, rz: 0.021 }); } if (outside) pen.mat(M.METAL, o.metal).cyl(w - 0.065, 0.03, 1.2, 1.24, 0.02); if (outside && !pen.lod && !face) for (const y of [0.2, h - 0.25]) pen.mat(M.METAL, o.metal).rod([-0.003, y - 0.045, t / 2], [-0.003, y + 0.045, t / 2], 0.006);
+  pen.mat(M.METAL, o.metal, byte(v), 60); for (const f of face ? [face] : [1, -1]) { if (pen.lod) { pen.ball(w - 0.065, 0.98, f * 0.055, 0.028, { n: 8 }); continue; } pen.box(w - 0.09, 0.88, f * t / 2, w - 0.04, 1.08, f * (t / 2 + 0.004), { r: 0.0015 }); pen.rod([w - 0.065, 0.98, f * t / 2], [w - 0.065, 0.98, f * 0.045], 0.009); pen.ball(w - 0.065, 0.98, f * 0.058, 0.027, { n: 12, rz: 0.021 }); } if (outside) pen.mat(M.METAL, o.metal).cyl(w - 0.065, 0.03, 1.2, 1.24, 0.02); if (outside && !pen.lod && !face) {
+    const [x, z] = shaft ?? [-0.003, t / 2];
+    for (const y of [0.2, h - 0.25]) pen.mat(M.METAL, o.metal).rod([x, y - 0.045, z], [x, y + 0.045, z], 0.006);
+  }
 }
 // Two rigid panels hang from the same half of the track. The hinge
 // between them is on the inside of the fold, so their thickness does
@@ -103,7 +106,26 @@ export function shell(pen, L, z, o, H, cuts) {
   const segs = [...room.segs, ...(room.caps ?? []).map(c => c.seg)], next = new Map(room.segs.map(s => [Math.round(s.a[0]) + ',' + Math.round(s.a[1]), s])), prev = new Map(room.segs.map(s => [Math.round(s.b[0]) + ',' + Math.round(s.b[1]), s]));
   segs.forEach((s, si) => {
     const l = s.L / 1000, q = prev.get(Math.round(s.a[0]) + ',' + Math.round(s.a[1])), nx = next.get(Math.round(s.b[0]) + ',' + Math.round(s.b[1])), k0 = q ? cutAt(q.t, s.t) : 0, k1 = nx ? cutAt(s.t, nx.t) : 0, slope = s.top?.map(q => q.map(v => v / 1000)), headAt = x => { if (!slope) return top; const q = slope.find(q => q[1] > x) ?? slope.at(-1); return Math.min(top, q[2] + (q[3] - q[2]) * (x - q[0]) / (q[1] - q[0])); }, holesOf = []; // [s0, s1, y0, y1, kind, thing]
-    for (const d of s.doors) holesOf.push([Math.max(0.01, d.s0 / 1000), Math.min(l - 0.01, d.s1 / 1000), (d.sill ?? 0) / 1000, Math.min((s.top ? Math.min(H, Math.max(1.75, under(s.top, d.s0, d.s1) / 1000)) : H) - 0.04, d.head ? d.head / 1000 : d.garage ? 2.1 : (d.sill ?? 0) / 1000 + headOf(d.door, H)), 'door', d]); for (const w of s.wins) holesOf.push([Math.max(0.005, w.s0 / 1000), Math.min(l - 0.005, w.s1 / 1000), w.sill < 0 && pit ? w.sill / 1000 : Math.max(0.02, w.sill / 1000), Math.min(H - 0.03, w.head / 1000), 'win', w]);
+    for (const d of s.doors) {
+      const h = [Math.max(0.01, d.s0 / 1000), Math.min(l - 0.01, d.s1 / 1000), (d.sill ?? 0) / 1000, Math.min((s.top ? Math.min(H, Math.max(1.75, under(s.top, d.s0, d.s1) / 1000)) : H) - 0.04, d.head ? d.head / 1000 : d.garage ? 2.1 : (d.sill ?? 0) / 1000 + headOf(d.door, H)), 'door', d];
+      // Only the hole in the finished wall grows. Undo that allowance for
+      // the moving leaf, lock, lighting and privacy panel in doorIn.
+      const pin = d.door?.swing?.pin;
+      if (pin && (h[1] - h[0]) * 1000 >= d.door.w - 1) {
+        h[0] -= pin.gap; h[1] += pin.gap; h[3] += pin.head; h[6] = pin;
+      }
+      holesOf.push(h);
+    }
+    for (const w of s.wins) {
+      const h = [Math.max(0.005, w.s0 / 1000), Math.min(l - 0.005, w.s1 / 1000), w.sill < 0 && pit ? w.sill / 1000 : Math.max(0.02, w.sill / 1000), Math.min(H - 0.03, w.head / 1000), 'win', w];
+      // Above an entry, the bottom bar serves as the lintel. A normal
+      // projecting sill board and apron would block the top of the leaf.
+      if (w.win?.over) {
+        const below = holesOf.find(p => p[4] === 'door' && p[6] && p[0] < h[1] && p[1] > h[0] && Math.abs(p[3] - h[2]) < 0.01);
+        if (below) { h[2] = Math.max(h[2], below[3]); h[6] = true; }
+      }
+      holesOf.push(h);
+    }
     // where the wall runs along the sunken steps: no board at its foot, and beside the landing it goes on down
     const run = ([a, b, wall]) => { if (!wall) return null; const u = [a, b].map(p => (p[0] - s.a[0] / 1000) * s.t[0] + (p[1] - s.a[1] / 1000) * s.t[1]), off = Math.max(...[a, b].map(p => Math.abs((p[0] - s.a[0] / 1000) * s.n[0] + (p[1] - s.a[1] / 1000) * s.n[1]))), u0 = Math.max(0, Math.min(...u)), u1 = Math.min(l, Math.max(...u)); return off < 0.13 && u1 - u0 > 0.05 ? [u0, u1] : null; }; if (pit) for (const r of st.sides.map(run)) if (r) holesOf.push([r[0], r[1], -9, 0.021, 'bare']);
     if (s.low !== undefined) holesOf.push([0, l, s.low / 1000, 99, 'gap']); if (s.cap !== undefined) holesOf.push([0, l, -9, s.cap / 1000, 'gap']); for (const f of s.foot ?? []) holesOf.push([f[0] / 1000, f[1] / 1000, -9, f[2] / 1000 - 0.12, 'foot']); // walls of a recess end under the lights above it; those of a bay go on a little behind the board of its seat
@@ -152,7 +174,7 @@ const lessBox = (loops, h) => { const mm = loops.map(p => p.map(q => [Math.round
 function windowIn(pen, P, z, s, h, o, H) {
   const [a, c, y0, y1, , w] = h, q = w.win, deep = Math.max(0.06, Math.min(0.5, (q.deep ?? 150) / 1000)), lod = pen.lod, W = c - a, Y = y1 - y0, cw = Math.min(o.casing, a - 0.004 > 0 ? 9 : 9), glass = rect(s, h, q.shaft ? 3 : 0, { share: q.court ? 0.4 : 0.78, cover: q.cover, seed: q.seed, deep, win: q }); glass.c[0] -= s.n[0] * deep; glass.c[2] -= s.n[1] * deep; const f = q.frame ?? 1, kind = f & 7, nx = Math.max(1, (f >> 3) & 7), ny = f & 64 ? 2 : 1, sc = q.col ?? o.white;
   trimOf(pen, o, 0.7); const D = -deep; pen.quad([a, y0, 0], [a, y1, 0], [a, y1, D], [a, y0, D], [1, 0, 0]); pen.quad([c, y0, 0], [c, y1, 0], [c, y1, D], [c, y0, D], [-1, 0, 0]); pen.quad([a, y1, 0], [c, y1, 0], [c, y1, D], [a, y1, D], [0, -1, 0]); pen.quad([a, y0, 0], [c, y0, 0], [c, y0, D], [a, y0, D], [0, 1, 0]);
-  if (lod < 2 && !/garage|store/.test(z.name)) { const t = 0.02, L = Math.max(0.002, a - cw), R = Math.min(s.L / 1000 - 0.002, c + cw), up = Math.min(H - 0.01, y1 + cw * 1.1), r = 0.003; pen.box(L, y0, 0, a, y1, t, { r, skip: 'B', g: 1 }).box(c, y0, 0, R, y1, t, { r, skip: 'B', g: 1 }).box(L, y1, 0, R, up, t + 0.003, { r, skip: 'B' }); if (o.casing > 0.1 && up + 0.03 < H) pen.box(L - 0.02, up, 0, R + 0.02, up + 0.028, 0.045, { r, skip: 'B' }); if (y0 > 0.12) { pen.box(Math.max(0.002, L - 0.02), y0 - 0.028, D * 0.5, Math.min(s.L / 1000 - 0.002, R + 0.02), y0, 0.05, { r: 0.006, skip: 'B' }); pen.box(L, y0 - 0.028 - cw * 0.75, 0, R, y0 - 0.028, 0.016, { r, skip: 'BU' }); } }
+  if (lod < 2 && !/garage|store/.test(z.name)) { const t = 0.02, L = Math.max(0.002, a - cw), R = Math.min(s.L / 1000 - 0.002, c + cw), up = Math.min(H - 0.01, y1 + cw * 1.1), r = 0.003; pen.box(L, y0, 0, a, y1, t, { r, skip: 'B', g: 1 }).box(c, y0, 0, R, y1, t, { r, skip: 'B', g: 1 }).box(L, y1, 0, R, up, t + 0.003, { r, skip: 'B' }); if (o.casing > 0.1 && up + 0.03 < H) pen.box(L - 0.02, up, 0, R + 0.02, up + 0.028, 0.045, { r, skip: 'B' }); if (y0 > 0.12 && !h[6]) { pen.box(Math.max(0.002, L - 0.02), y0 - 0.028, D * 0.5, Math.min(s.L / 1000 - 0.002, R + 0.02), y0, 0.05, { r: 0.006, skip: 'B' }); pen.box(L, y0 - 0.028 - cw * 0.75, 0, R, y0 - 0.028, 0.016, { r, skip: 'BU' }); } }
   // Sashes just behind the pane, frames and bars where bars() draws them on the painted panes of the house: seen from the street nothing moves when the real room takes over. Their outer faces are lit by the street.
   const out = [], bar = (x0, b0, x1, b1, d, t, skip) => { if (x1 - x0 < 0.004 || b1 - b0 < 0.004) return; if (lod < 2) pen.box(x0, b0, D + d, x1, b1, D + d + t, { r: 0.004, skip: 'B' + skip }); out.push([x0, b0, x1, b1, D + d]); }, mid = y0 + Y / 2, E = 0.05, F = 0.06, ups = nx > 1 ? Array.from({ length: nx - 1 }, (_, i) => a + W * (i + 1) / nx) : [];
   const sash = (x0, x1, b0, b1, d, xs, ys, lo = E) => { bar(x0, b0, x0 + E, b1, d, 0.03, ''); bar(x1 - E, b0, x1, b1, d, 0.03, ''); bar(x0 + E, b0, x1 - E, b0 + lo, d, 0.03, 'LR'); bar(x0 + E, b1 - E, x1 - E, b1, d, 0.03, 'LR'); for (const x of xs) if (x > x0 + E && x < x1 - E) bar(x - 0.012, b0 + lo, x + 0.012, b1 - E, d, 0.02, 'UD'); for (const y of ys) if (y > b0 + lo && y < b1 - E) bar(x0 + E, y - 0.012, x1 - E, y + 0.012, d, 0.02, 'LR'); }, rows = ny > 1 ? [y0 + Y / 4, mid, y0 + Y * 0.75] : [];
@@ -188,11 +210,19 @@ function glassDoor(pen, s, h, o) {
 }
 // ---- a door opening as one of its two rooms sees it: casing on its own wall, half of the jamb, and the leaf if it swings into this room
 function doorIn(pen, P, z, s, h, o, close, base = 0) {
-  if (h[2]) { let r = null; const e = h[2]; pen.at({ p: [0, e, 0] }, () => { r = doorIn(pen, P, z, s, [h[0], h[1], 0, h[3] - e, h[4], h[5]], o, close, e); }); if (e > 0.06 && h[5].door?.b >= 0) { const n = Math.max(1, Math.ceil(e / 0.2 - 0.02)); pen.mat(o.floor.id, o.floor.col, ...o.floor.s); for (let i = 1; i < n; i++) pen.box(h[0] - 0.08, 0, 0.25 * (i - 1), h[1] + 0.08, e - e * i / n, 0.25 * i, { r: 0.006, skip: 'BD' }); } if (r) r.c[1] += e; return r; } // on the lower side steps lead up to it
+  if (h[2]) { let r = null; const e = h[2]; pen.at({ p: [0, e, 0] }, () => { r = doorIn(pen, P, z, s, [h[0], h[1], 0, h[3] - e, h[4], h[5], h[6]], o, close, e); }); if (e > 0.06 && h[5].door?.b >= 0) { const n = Math.max(1, Math.ceil(e / 0.2 - 0.02)); pen.mat(o.floor.id, o.floor.col, ...o.floor.s); for (let i = 1; i < n; i++) pen.box(h[0] - 0.08, 0, 0.25 * (i - 1), h[1] + 0.08, e - e * i / n, 0.25 * i, { r: 0.006, skip: 'BD' }); } if (r) r.c[1] += e; return r; } // on the lower side steps lead up to it
+  const pin = h[6];
+  if (pin) h = [h[0] + pin.gap, h[1] - pin.gap, h[2], h[3] - pin.head, h[4], h[5]];
   const [a, c, , y1, , t] = h, lod = pen.lod, W = c - a, m = (a + c) / 2; if (t.garage) { garageDoor(pen, a, c, y1, o); return null; } const d = t.door, st = doorState(P, d), out = d.b < 0, deep = out && d.swing ? depthOf(s, d.swing.line) : 0, wall = out ? 0.05 : t.jamb ? t.jamb.half / 1000 : (s.parts.find(p => p.s0 / 1000 <= m && p.s1 / 1000 >= m)?.w ?? s.w ?? 60) / 1000, shut = !out && st.leaf && !st.angle, mine = st.into === z.id, half = deep ? deep - 0.037 : st.fold ? (mine ? wall * 2 - 0.031 : 0.031) : shut ? (mine ? st.slim ? 0.015 : 0.04 : wall * 2 - (st.slim ? 0.014 : 0.039)) : wall + 0.002, j = st.slim ? 0.006 : 0.02; trimOf(pen, o, 0.7);
   // half: the depth of the opening that belongs to this room, up to the middle of the wall or up to a closed door
-  pen.box(a, 0, -half, a + j, y1, 0, { skip: 'BDL', g: 1 }).box(c - j, 0, -half, c, y1, 0, { skip: 'BDR', g: 1 }).box(a + j, y1 - j, -half, c - j, y1, 0, { skip: 'BULR' }); { const e = -0.0008; pen.mat(o.floor.id, o.floor.col, ...o.floor.s); pen.quad([a, e, -(deep || half)], [c, e, -(deep || half)], [c, e, 0.004], [a, e, 0.004], [0, 1, 0]); }
-  if (lod < 2) { trimOf(pen, o, 0.7); const cw = o.casing, r = 0.003, L = Math.max(0.002, a - cw), R = Math.min(s.L / 1000 - 0.002, c + cw), lid = Math.min(9, ...s.wins.filter(w => w.sill / 1000 - base > y1 - 0.02 && w.s0 / 1000 < c && w.s1 / 1000 > a).map(w => w.sill / 1000 - base)) - y1; if (lid < cw * 1.3) pen.box(L, 0, 0, a + 0.005, y1, 0.02, { r, skip: 'BD', g: 1 }).box(c - 0.005, 0, 0, R, y1, 0.02, { r, skip: 'BD', g: 1 }).box(a, y1 - 0.005, 0, c, y1 + Math.max(0.01, lid - 0.004), 0.02, { r, skip: 'B' }); else pen.box(L, 0, 0, a + 0.005, y1, 0.02, { r, skip: 'BD', g: 1 }).box(c - 0.005, 0, 0, R, y1, 0.02, { r, skip: 'BD', g: 1 }).box(L, y1 - 0.005, 0, R, y1 + cw * 1.05, 0.022, { r, skip: 'B' }); if (cw > 0.1 && lid >= cw * 1.3) pen.box(L - 0.02, y1 + cw * 1.05, 0, R + 0.02, y1 + cw * 1.05 + 0.026, 0.045, { r, skip: 'B' }); }
+  const left = a - (pin?.gap ?? 0), right = c + (pin?.gap ?? 0), high = y1 + (pin?.head ?? 0);
+  if (pin) {
+    pen.box(left - j, 0, -deep, left, high, 0, { skip: 'BDLFU', g: 1 })
+      .box(right, 0, -deep, right + j, high, 0, { skip: 'BDRFU', g: 1 })
+      .box(left, high, -deep, right, high + j, 0, { skip: 'BUFLR' });
+  } else pen.box(a, 0, -half, a + j, y1, 0, { skip: 'BDL', g: 1 }).box(c - j, 0, -half, c, y1, 0, { skip: 'BDR', g: 1 }).box(a + j, y1 - j, -half, c - j, y1, 0, { skip: 'BULR' });
+  { const e = -0.0008; pen.mat(o.floor.id, o.floor.col, ...o.floor.s); pen.quad([left, e, -(deep || half)], [right, e, -(deep || half)], [right, e, 0.004], [left, e, 0.004], [0, 1, 0]); }
+  if (lod < 2) { trimOf(pen, o, 0.7); const a = left, c = right, y1 = high, lap = pin ? 0 : 0.005, cw = o.casing, r = 0.003, L = Math.max(0.002, a - cw), R = Math.min(s.L / 1000 - 0.002, c + cw), lid = Math.min(9, ...s.wins.filter(w => w.sill / 1000 - base > y1 - 0.02 && w.s0 / 1000 < c && w.s1 / 1000 > a).map(w => w.sill / 1000 - base)) - y1; if (lid < cw * 1.3) pen.box(L, 0, 0, a + lap, y1, 0.02, { r, skip: 'BD', g: 1 }).box(c - lap, 0, 0, R, y1, 0.02, { r, skip: 'BD', g: 1 }).box(a, y1 - lap, 0, c, y1 + Math.max(0.01, lid - 0.004), 0.02, { r, skip: 'B' }); else pen.box(L, 0, 0, a + lap, y1, 0.02, { r, skip: 'BD', g: 1 }).box(c - lap, 0, 0, R, y1, 0.02, { r, skip: 'BD', g: 1 }).box(L, y1 - lap, 0, R, y1 + cw * 1.05, 0.022, { r, skip: 'B' }); if (cw > 0.1 && lid >= cw * 1.3) pen.box(L - 0.02, y1 + cw * 1.05, 0, R + 0.02, y1 + cw * 1.05 + 0.026, 0.045, { r, skip: 'B' }); }
   const hung = pen.hung ??= [], light = out ? (deep ? rect(s, h, 0, { share: 0, deep, street: true }) : null) : rect(s, h, 1, { to: d.a === z.id ? d.b : d.a, share: st.open }); if (light) { light.door = d.id; light.shut = !st.open; if (out) for (const i of [0, 2]) light.c[i] -= s.n[i >> 1] * deep; } if (light && st.open && !out) close(light.to, () => pen.quad([a + j, 0, -half], [c - j, 0, -half], [c - j, y1 - j, -half], [a + j, y1 - j, -half], [0, 0, 1]));
   if (out) { const B = -(deep || half), n = deep && d.swing.n > 1 ? 2 : 1; for (let i = 0; i < n; i++) { const x0 = a + W * i / n, x1 = a + W * (i + 1) / n, v0 = pen.n; pen.quad([x0, 0, B], [x1, 0, B], [x1, y1, B], [x0, y1, B], [0, 0, 1]); if (deep) hung.push({ d: d.id, k: i, v0, v1: pen.n }); } } // what closes the wall behind the street door turns with its leaf
   if (!st.leaf || (!mine && !shut)) return light;
@@ -216,7 +246,14 @@ function doorIn(pen, P, z, s, h, o, close, base = 0) {
   const one = (x, dir, ww, k) => pen.at({ p: [x, 0.004, e], yaw: dir > 0 ? -st.angle : Math.PI + st.angle }, () => {
     const i0 = pen.n, A = pen.M, side = mine ? 1 : -1;
     const shift = out || st.fold ? 0 : -dir * side * (st.slim ? 0.0075 : 0.021);
-    const draw = () => leaf(pen, ww, y, o, v, { outside: out, glass: st.two && d.kind === 'double', face: shut ? dir : 0, flush: st.flush, slim: st.slim });
+    let shaft;
+    if (pin) {
+      // The fitted opening may have rounded to the next millimetre. The
+      // knuckle belongs on the same shaft as the street-side geometry.
+      const [u, v] = d.swing.hinge, axis = n => ((u - s.a[0]) * n[0] + (v - s.a[1]) * n[1]) / 1000;
+      shaft = [(axis(s.t) - x) * dir + pin.along, (axis(s.n) - e + pin.back) * dir];
+    }
+    const draw = () => leaf(pen, ww, y, o, v, { outside: out, glass: st.two && d.kind === 'double', face: shut ? dir : 0, flush: st.flush, slim: st.slim, shaft });
     if (st.fold) bifold(pen, ww, y, o, v, dir, mine);
     else if (shift) pen.at({ p: [0, 0, shift] }, draw);
     else draw();

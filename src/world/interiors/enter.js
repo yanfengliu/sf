@@ -8,6 +8,17 @@ const NEARLY = 0.8, SOON = 200, LATE = 1.3, MOST = 90; // the way in through the
 const PACE = 1.4, CLIMB = 0.62, LONG = 26; // the guide: metres a second on the level, that part of it on stairs, and no way takes much longer than so many seconds
 const ease = (dt, tau) => 1 - Math.exp(-dt / tau), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), round = a => Math.atan2(Math.sin(a), Math.cos(a));
 
+// A recessed street leaf can be well behind the face mapped for the
+// indoor wall. Its swing and the visitor's wait both use the leaf plane.
+const OUT_STOP = .34, PIN_READY = .999;
+export function doorWait(W, d, leaf) {
+  const [x, z] = W.toPlan(leaf.x, leaf.z);
+  const plane = (d.at[0] - x) * d.n[0] + (d.at[1] - z) * d.n[1];
+  // The shaft stands 38 mm in and 18 mm from the edge. Even the
+  // far corner of the back face stays within width + 40 mm.
+  return { plane, outside: OUT_STOP, inside: leaf.w + .04 + BODY, ready: PIN_READY };
+}
+
 export class Walker {
   constructor(sf, it) {
     Object.assign(this, { sf, it, on: false, h: null, x: 0, z: 0, feet: 0, over: 1e9, room: -1, duck: 0, gates: [], held: new Map(), tied: null, going: null, was: [0, 0], dt: 0.016 }); it.guests = new Set();
@@ -273,6 +284,10 @@ export class Walker {
       // In a narrow hall the door may open into the porch. Wait outside
       // the swing of both leaves before stepping over to the indoor map.
       const leaf = this.it.hinges?.front?.(h.i, g.door);
+      if (leaf?.pin && leaf.open < PIN_READY && Math.abs(this.tied?.foot - leaf.y) < 1.6 &&
+        (p.x - leaf.x) * leaf.n[0] + (p.z - leaf.z) * leaf.n[1] < OUT_STOP) {
+        p.x = ox; p.z = oz; return null;
+      }
       if ((leaf?.out || leaf?.gate) && leaf.kind === 'home' && leaf.open < 0.995 && Math.abs(this.tied?.foot - leaf.y) < 1.6) {
         const stop = this.doors.waitForGate(leaf, BODY, this.may(leaf));
         const ahead = (p.x - leaf.x) * leaf.n[0] + (p.z - leaf.z) * leaf.n[1];
@@ -285,14 +300,17 @@ export class Walker {
   // Opens the doors on the way and keeps the walker off those that are not open yet. -> how far they may go now
   pass(x, z) {
     const h = this.h, W = h.ways, H = this.it.hinges, vx = (x - this.x) / this.dt, vz = (z - this.z) / this.dt; for (const d of W.doors) {
-      if (d.kind === 'wide' || d.free || Math.abs(d.y - this.feet) > 1.2) continue; const ex = this.x - d.at[0], ez = this.z - d.at[1]; if (ex * ex + ez * ez > 12) continue; const s = ex * d.n[0] + ez * d.n[1] + d.deep / 2, t = [-d.n[1], d.n[0]], u = ex * t[0] + ez * t[1], v = vx * d.n[0] + vz * d.n[1], k = v ? -s / v : 9, on = u + (vx * t[0] + vz * t[1]) * Math.max(0, Math.min(k, 9)), street = d.b < 0, within = Math.abs(s) < 0.2 && Math.abs(u) < d.w / 2 + 0.1;
+      if (d.kind === 'wide' || d.free || Math.abs(d.y - this.feet) > 1.2) continue; const ex = this.x - d.at[0], ez = this.z - d.at[1]; if (ex * ex + ez * ez > 12) continue;
+      const street = d.b < 0, leaf = street ? H.front(h.i, d.id) : null;
+      const wait = leaf?.pin ? d.wait ??= doorWait(W, d, leaf) : null, plane = wait?.plane ?? d.deep / 2;
+      const s = ex * d.n[0] + ez * d.n[1] + plane, t = [-d.n[1], d.n[0]], u = ex * t[0] + ez * t[1], v = vx * d.n[0] + vz * d.n[1], k = v ? -s / v : 9, on = u + (vx * t[0] + vz * t[1]) * Math.max(0, Math.min(k, 9)), within = Math.abs(s) < 0.2 && Math.abs(u) < d.w / 2 + 0.1;
       // At low speed a door can reach a visitor before the time-based
       // look-ahead sees it. Start the swing outside the leaf and body.
-      const reach = d.w / (d.two ? 2 : 1), stopAt = d.deep / 2 + reach + BODY;
-      const wants = within || k > 0 && (k < AHEAD || !street && Math.abs(s) < stopAt + .1) && Math.abs(on) < d.w / 2 + 0.15 && Math.abs(v) > 0.35 * Math.hypot(vx, vz) || this.led && this.through(d, this.going); if (!wants) continue;
-      const leaf = street ? H.front(h.i, d.id) : null, open = street ? leaf?.open ?? 0 : H.open(h.i, d.id); if (!street && open < 1 && !this.held.has(h.i + ':' + d.id) && h.rooms.get(d.a)?.live && h.rooms.get(d.b)?.live && H.turn(h.i, d.id, 1)) this.held.set(h.i + ':' + d.id, { h, id: d.id, at: d.at, y: d.y }); if (open >= (street ? WIDE : 0.999)) continue;
-      const mine = street ? s > 0 : this.towards(h, d, s), stop = !mine ? 0.34 : street ? Math.min(1, reach + 0.08) : stopAt;
-      const side = Math.sign(s) || 1, now = Math.abs(s), then = Math.max(((x - d.at[0]) * d.n[0] + (z - d.at[1]) * d.n[1] + d.deep / 2) * side, Math.min(now, stop)), was = (x - d.at[0]) * d.n[0] + (z - d.at[1]) * d.n[1] + d.deep / 2, more = then * side - was; x += d.n[0] * more; z += d.n[1] * more; // a leaf that opens towards them needs its room
+      const reach = d.w / (d.two ? 2 : 1), stopAt = wait?.inside ?? d.deep / 2 + reach + BODY;
+      const wants = within || k > 0 && (k < AHEAD || Math.abs(s) < stopAt + .1 && (!street || wait)) && Math.abs(on) < d.w / 2 + 0.15 && Math.abs(v) > 0.35 * Math.hypot(vx, vz) || this.led && this.through(d, this.going); if (!wants) continue;
+      const open = street ? leaf?.open ?? 0 : H.open(h.i, d.id); if (!street && open < 1 && !this.held.has(h.i + ':' + d.id) && h.rooms.get(d.a)?.live && h.rooms.get(d.b)?.live && H.turn(h.i, d.id, 1)) this.held.set(h.i + ':' + d.id, { h, id: d.id, at: d.at, y: d.y }); if (open >= (wait?.ready ?? (street ? WIDE : 0.999))) continue;
+      const mine = street ? s > 0 : this.towards(h, d, s), stop = !mine ? wait?.outside ?? 0.34 : street && !wait ? Math.min(1, reach + 0.08) : stopAt;
+      const side = Math.sign(s) || 1, now = Math.abs(s), then = Math.max(((x - d.at[0]) * d.n[0] + (z - d.at[1]) * d.n[1] + plane) * side, Math.min(now, stop)), was = (x - d.at[0]) * d.n[0] + (z - d.at[1]) * d.n[1] + plane, more = then * side - was; x += d.n[0] * more; z += d.n[1] * more; // a leaf that opens towards them needs its room
     } return [x, z];
   }
   // Does the way of somebody who is led go through this door within the next steps?

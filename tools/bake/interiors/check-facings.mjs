@@ -2,6 +2,10 @@
 // Both sides of a street door must follow the same hinge, including
 // in a porch with a separate outward-opening grille. No world required.
 import assert from 'node:assert/strict';
+import { doorWait } from '../../../src/world/interiors/enter.js';
+import { Face, Geo, MAT } from '../../../src/world/buildings/geo.js';
+import { entry } from '../../../src/world/buildings/parts.js';
+import { doorsOf, leavesOf } from '../../../src/world/buildings/doors.js';
 import { Doors } from '../../../src/world/buildings/swing.js';
 import { Hinges, hinges } from '../../../src/world/interiors/hinges.js';
 
@@ -34,3 +38,41 @@ for (const out of [0, 1]) for (const hinge of [0, 1]) for (const leaves of [1, 2
   }
 }
 console.log(checked, 'matching inner and outer leaf poses');
+
+// Narrow shared hall. At the side is a 680 mm bathroom opening with
+// four folding panels. Its entire motion, handles included, stays
+// within one quarter-width plus 23 mm of its track. The street door
+// must clear that envelope at every angle, as well as both jambs.
+let pivots = 0;
+for (const lod of [0, 1]) for (const span of [1.06, 1.11]) for (const depth of [.11, .22, .5]) {
+  const g = new Geo(), F = new Face(g, [0, 0], [span, 0]), col = [105, 90, 75];
+  g.open = [];
+  entry(F, { s0: 0, s1: span, y0: -.4, y1: 2.7, floor: 0, gnd: -.05, r: .3, doors: 1, seed: 5 },
+    { type: 1, baseMat: MAT.STONE, baseCol: col, trimCol: col, porchCol: col, doorCol: col, doorKind: 2 }, lod, () => .5);
+  const d = doorsOf({ o: [0, 0], a: 0, y: 0 }, g.open)[0], { pos, nor } = g.finish([0, 0], 0, 0);
+  const [x, z, angle] = leavesOf(d, 1.5)[0], [left, back] = d.a, w = d.w;
+  const wait = doorWait({ toPlan: (x, z) => [x, z] }, { at: [span / 2, back + depth], n: [0, 1] },
+    { ...d, x: span / 2, z: back });
+  assert(Math.abs(wait.plane - depth) < 1e-6 && Math.abs(x - left - .018) < 1e-6 && Math.abs(z - back - .038) < 1e-6);
+  const shape = [];
+  for (let i = 0; i < pos.length / 3; i++) if (nor[i * 4 + 3] < 0) shape.push([pos[i * 3] - x, pos[i * 3 + 2] - z]);
+  assert(shape.length && angle > 0);
+  // Include the back face of the leaf and the inner knob.
+  for (const [l, r, top, bottom] of [[.003, w - .003, .001, .037], [w - .095, w - .041, -.06, .098]])
+    for (const u of [l, r]) for (const v of [top, bottom]) shape.push([left + u - x, back + v - z]);
+  const steps = 500, pad = Math.max(...shape.map(p => Math.hypot(...p))) * angle / (2 * steps);
+  const bath = -.26 + .68 / 4 + .023, body = .24;
+  // pad bounds the motion between consecutive checks, including the
+  // first and last samples. No dependence on the other door's timing.
+  for (let k = 0; k <= steps; k++) {
+    const c = Math.cos(angle * k / steps), s = Math.sin(angle * k / steps);
+    for (const [u, v] of shape) {
+      const a = x - left + u * c - v * s, b = z - back + u * s + v * c;
+      assert(a > Math.max(-d.pin.gap, bath) + pad && a < w + d.pin.gap - pad);
+      assert(b + wait.outside > body + pad && wait.inside - b > body + pad);
+      if (k === steps) assert(w / 2 - a > body + 2 * pad * steps * (1 - wait.ready));
+    }
+  }
+  pivots++;
+}
+console.log(pivots, 'swept entrance and bathroom clearances');
