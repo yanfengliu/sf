@@ -1,7 +1,7 @@
 // node tools/batchtest.mjs — grouped ground, buildings and shadows in changing views.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { Tiles } from '../src/engine/batch.js';
+import { Tiles, aim, outside, sees } from '../src/engine/batch.js';
 
 const eye = new THREE.PerspectiveCamera(60, 1, 0.1, 150), light = new THREE.OrthographicCamera(-6, 6, 6, -6, 0.1, 150);
 const material = () => new THREE.RawShaderMaterial({ vertexShader: 'void main() {}', fragmentShader: 'void main() {}' });
@@ -39,6 +39,32 @@ for (const Type of [Uint16Array, Uint32Array]) {
       draw(tiles.meshes[k], x === 0 ? [[0, 6]] : x === 32 ? [[9, 3]] : [], mode);
       draw(tiles.soft.meshes[k], x === 0 ? [[12, 3], [15, 3]] : [], mode);
       if (!x) assert.deepEqual([...tiles.soft.table.image.data.subarray(0, 2)], [0.75, -0.75]);
+    }
+  }
+}
+// Immutable spheres may share a rejection test. Compare every surviving range
+// including a partial final group, holes, wide radii and a changing show mask.
+{
+  const n = 67, start = Uint32Array.from({ length: n }, (_, k) => k * 3), count = new Uint32Array(n).fill(3);
+  const ball = Float32Array.from(Array.from(start, (_, k) => [k * 4 - 100, k % 4, -12, k === 31 ? 35 : 1]).flat());
+  const geo = new THREE.BufferGeometry().setIndex(new THREE.BufferAttribute(new Uint32Array(n * 3), 1));
+  const engine = { opaque: new THREE.Scene(), casters: new THREE.Scene() };
+  const tiles = new Tiles(engine, { main: material(), shadow: material() }, { geo, start, count }, ball, { fixedBounds: true, show: new Uint8Array(n).fill(1) });
+  for (const [k, cam] of [eye, light].entries()) for (const reverse of [false, true]) for (const x of [0, 26, 142, -82, 400]) {
+    cam._reversedDepth = reverse; cam.updateProjectionMatrix(); cam.position.x = x; cam.updateMatrixWorld(true); aim(cam);
+    for (const limit of [n, 0, 33, n]) {
+      tiles.limit = limit; tiles.show[16] ^= 1; count[32] = count[32] ? 0 : 3;
+      const expected = [];
+      for (let i = 0; i < limit; i++) {
+        const args = ball.subarray(i * 4, i * 4 + 4), visible = sees(...args) >= 0;
+        assert.equal(outside(...args), !visible);
+        if (visible && tiles.show[i] && count[i]) expected.push(start[i]);
+      }
+      const mesh = tiles.meshes[k], drawn = [];
+      tiles.cull(mesh, 4);
+      for (let i = 0; i < mesh._multiDrawCount; i++)
+        for (let j = 0; j < mesh._multiDrawCounts[i]; j += 3) drawn.push(mesh._multiDrawStarts[i] / 4 + j);
+      assert.deepEqual(drawn, expected);
     }
   }
 }
