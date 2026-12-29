@@ -64,8 +64,38 @@ export class Pass {
 export const compiled = (r, ...list) => { const mats = new Set(); for (const x of list) { let s = x.scene; if (!s) { s = new THREE.Scene(); s.add(new THREE.Mesh(tri, x)); } for (const m of r.compile(s, cam)) mats.add(m); } return built(r, [...mats]); };
 // Resolves when the programs of these materials are ready. Asks about one at a time, the one that was asked for last first: the driver works roughly in order, so the others are mostly done by then.
 // Every question stops the page until the driver has worked off all it was given before (a quarter of a second while the city loads), so a fence is sent first and the question follows when that has come back.
-export async function built(r, mats) { const gl = r.getContext(); await reached(gl); for (let i = mats.length; i--;) for (;;) { const p = r.properties.get(mats[i]).currentProgram; if (!p || p.isReady()) break; await reached(gl); } }
-const reached = gl => new Promise(ok => { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); const look = () => { if (gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED && !gl.isContextLost()) setTimeout(look, 10); else { gl.deleteSync(s); ok(); } }; setTimeout(look, 10); });
+export async function built(r, mats) {
+  await reached(r);
+  for (let i = mats.length; i--;) for (;;) {
+    const p = r.properties.get(mats[i]).currentProgram;
+    if (!p || (!r.getContext().isContextLost?.() && p.isReady())) break;
+    await reached(r);
+  }
+}
+function reached(r) {
+  const gl = r.getContext();
+  return new Promise((ok, no) => {
+    const { properties } = r;
+    const s = gl.isContextLost?.() ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (s === null) {
+      if (!gl.isContextLost()) throw new Error('Could not check shader readiness');
+      setTimeout(ok, 50); // the restored renderer may have replaced the programs
+      return;
+    }
+    const fail = error => { gl.deleteSync(s); no(error); };
+    const look = () => {
+      // Three replaces its properties when the context returns. Objects
+      // from the previous context can no longer be polled or deleted.
+      if (r.properties !== properties) { ok(); return; }
+      try {
+        if (!gl.isContextLost?.() && gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED) { setTimeout(look, 10); return; }
+      } catch (error) { fail(error); return; }
+      gl.deleteSync(s); ok();
+    };
+    try { gl.flush(); } catch (error) { fail(error); return; }
+    setTimeout(look, 10);
+  });
+}
 
 export function rt(w, h, { type = THREE.HalfFloatType, format = THREE.RGBAFormat, filter = THREE.LinearFilter, wrap = THREE.ClampToEdgeWrapping, mips = false, count = 1, depth = false } = {}) {
   return new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type, format, minFilter: mips ? THREE.LinearMipmapLinearFilter : filter, magFilter: filter, wrapS: wrap, wrapT: wrap, generateMipmaps: mips, count, depthBuffer: depth, stencilBuffer: false, colorSpace: THREE.NoColorSpace });
