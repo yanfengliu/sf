@@ -141,8 +141,21 @@ function home(P, floors, know = null, more = {}) {
   const order = floors.map((f, i) => i).sort((a, b) => floors[a].l.k - floors[b].l.k); // from the bottom up: a light shaft begun below goes on through every floor above
   for (const i of order) { const f = floors[i], A = area(f.loops) - (f.solids ?? []).reduce((s, q) => s + size(q), 0), rooms = floors.length === 1 ? prog.big : Math.max(1, Math.round(prog.big * A / net)), T = Math.max(9.5, Math.min(21, A * 0.74 / rooms)); one(P, f, id, T, prog, floors.length); } return H;
 }
+// The first layout and stair selection still use the existing landing.
+// On the 900 mm pass reach the inside end of an oblique reveal before
+// trying to connect a single landing in isolation.
+function fittedContacts(P, l, touches) {
+  const e = P.ent;
+  if (!P.r.o2?.approach?.slide || !P.S.gate?.deep || !e.in || !Number.isFinite(e.at) || P.stoop || e.side || e.k !== l.k ||
+      e.doors?.length !== 1 || touches.length !== 1 || touches[0].length !== 2) return touches;
+  const [stairs, m] = touches[0];
+  if (m[0] !== e.x0 || m[2] !== e.x1) return touches;
+  const start = Math.round(Math.min(m[3] - 300, Math.max(m[1], e.at + 80)));
+  if (start <= m[1] || start > e.in[1]) return touches;
+  return [[stairs, [m[0], start, m[2], m[3]]]];
+}
 function one(P, f, id, T, prog, n = 1) {
-  const { l, loops, solids = [], touches = [[]] } = f, A = area(loops), b = box(loops); let s = null; if (A > 26 || solids.length) s = lay(P, l, loops, { solids, touches, big: T, least: A > 30 ? (prog.baths > 1 && A > 85 ? 2 : 1) : 0, most: Math.max(2, Math.round(A / 24)), dark: f.dark, shafts: f.shafts }) ?? lay(P, l, loops, { solids, touches, big: T, least: 0, most: 9, dark: f.dark, shafts: false, axes: ['z', 'x'], hw: 900 }) ?? (touches[0]?.length > 1 ? lay(P, l, loops, { solids, touches: touches[0].map(t => [t]), big: T, least: 0, most: 9, dark: f.dark, shafts: false, axes: ['z', 'x'], hw: 900 }) : null);
+  const { l, loops, solids = [], touches = [[]] } = f, A = area(loops), b = box(loops); let s = null; if (A > 26 || solids.length) s = lay(P, l, loops, { solids, touches, big: T, least: A > 30 ? (prog.baths > 1 && A > 85 ? 2 : 1) : 0, most: Math.max(2, Math.round(A / 24)), dark: f.dark, shafts: f.shafts }) ?? lay(P, l, loops, { solids, touches: fittedContacts(P, l, touches), big: T, least: 0, most: 9, dark: f.dark, shafts: false, axes: ['z', 'x'], hw: 900 }) ?? (touches[0]?.length > 1 ? lay(P, l, loops, { solids, touches: touches[0].map(t => [t]), big: T, least: 0, most: 9, dark: f.dark, shafts: false, axes: ['z', 'x'], hw: 900 }) : null);
   if (s && A > 26) return put(P, l, id, s); const made = studio(P, l, loops, id, solids, touches[0] ?? [], b); return made;
 }
 // A home of one room: entry, bath and closet on the inner side, the rest is the room.

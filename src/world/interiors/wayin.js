@@ -1,6 +1,6 @@
 // The way in. On the floor of the street door a hall has to lead from the door to the stair, or to the corridor the homes lie on. Where a plan has left rooms in between, the best way is looked for on a grid
 // and cut out of them: short, with few turns, away from windows and not through the hall of somebody else's home. Millimetres of the plan.
-import { Grid, area, box, cutoff, holds, join, minus, overlap, parts, peel, within } from './shape.js';
+import { Grid, area, box, cutoff, holds, join, minus, overlap, parts, peel, smooth, within } from './shape.js';
 import { bayOf, touching } from './plan.js';
 
 export const STEP = 100, HALL = /hall|lobby|corridor/, SOLID = /stair|well|lift/, DIR = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -26,8 +26,20 @@ export function wayIn(P, zone) {
 
 // Behind a door in a slanted wall the hall takes the whole corner up to the leaf.
 export function corner(P, zone) {
-  const e = P.ent, l = P.at.get(e.k), zs = P.zones.filter(z => z.k === e.k && z.loops.length), at = e.in && !P.stoop && zs.find(z => holds(z.loops, ...e.in)); if (!at || !HALL.test(at.use)) return; const g = P.S.gate, p = g.doors.flatMap(d => [d.a, d.b]), n = g.doors[0].n, behind = [0.1, 0.5, 0.9].flatMap(k => g.doors.map(d => [d.a[0] + (d.b[0] - d.a[0]) * k - n[0] * 190, d.a[1] + (d.b[1] - d.a[1]) * k - n[1] * 190])); if (behind.every(q => !holds(l.loops, ...q) || holds(at.loops, ...q))) return;
-  const xs = p.map(q => q[0]), zz = p.map(q => q[1]), q = [Math.min(...xs) - 60, Math.min(...zz) - 60, Math.max(...xs) + 60, Math.max(...zz) + 520].map(Math.round), hurt = new Set(), cut = carve(l, zs, [q], z => z === at || SOLID.test(z.use), hurt); if (!cut.length) return; const ps = parts(join([at.loops, ...cut])); at.loops = ps[0]; at.area = area(ps[0]); for (const p of ps.slice(1)) if (area(p) > 0.02) zone(P, l, at.home, 'small', p, { public: at.public }); mendZones(P, l, hurt, zone);
+  const e = P.ent, l = P.at.get(e.k), zs = P.zones.filter(z => z.k === e.k && z.loops.length), at = e.in && !P.stoop && zs.find(z => holds(z.loops, ...e.in)); if (!at || !HALL.test(at.use)) return; const g = P.S.gate, p = g.doors.flatMap(d => [d.a, d.b]), n = g.doors[0].n, behind = [0.1, 0.5, 0.9].flatMap(k => g.doors.map(d => [d.a[0] + (d.b[0] - d.a[0]) * k - n[0] * 190, d.a[1] + (d.b[1] - d.a[1]) * k - n[1] * 190]));
+  // On an oblique approach the swung leaf can reach across a side room.
+  // Let the entry hall own that end of the partition, including its jamb.
+  const a = P.r.o2?.approach;
+  const inward = a?.slide && !a.outward && g.deep && g.askew && g.doors.length === 1 && !(g.doors[0].leaves > 1) && g.doors[0].hinge;
+  if (inward) {
+    const d = g.doors[0], end = d.hinge.map((v, i) => v - n[i] * d.w * 1000);
+    // Between closed and open the outer corner may reach its full radius.
+    p.push(end, [end[0], d.hinge[1] + d.w * 1000]);
+    behind.push(end, d.hinge.map((v, i) => (v + end[i]) / 2));
+  }
+  if (behind.every(q => !holds(l.loops, ...q) || holds(at.loops, ...q))) return;
+  const xs = p.map(q => q[0]), zz = p.map(q => q[1]), pad = inward ? 120 : 60,
+    q = [Math.min(...xs) - pad, Math.min(...zz) - pad, Math.max(...xs) + pad, Math.max(...zz) + (inward ? pad : 520)].map(Math.round), hurt = new Set(), cut = carve(l, zs, [q], z => z === at || SOLID.test(z.use), hurt); if (!cut.length) return; const ps = parts(join([at.loops, ...cut])); at.loops = inward ? smooth(ps[0], 2) : ps[0]; at.area = area(at.loops); for (const p of ps.slice(1)) if (area(p) > 0.02) zone(P, l, at.home, 'small', p, { public: at.public }); mendZones(P, l, hurt, zone);
 }
 // The best way as rectangles: a square of 2R + 1 cells moves over the floor. -> { rects, end } or null
 function find(P, l, zs, goals, lands, c, R, pub) {
