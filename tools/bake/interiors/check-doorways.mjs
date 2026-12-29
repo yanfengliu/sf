@@ -12,7 +12,7 @@ import { Walker } from '../../../src/world/interiors/enter.js';
 import { Hinges, hinges } from '../../../src/world/interiors/hinges.js';
 import { cell } from '../../../src/world/interiors/cell.js';
 
-const body = .24, report = { pairs: 0, walks: 0, samples: 0, min: Infinity };
+const body = .24, report = { pairs: 0, seams: 0, walks: 0, samples: 0, min: Infinity };
 // Door marks repeat. Match only vertices in the leaf's own space, just
 // like hung() in the shader. Keep separate bounds in the as-drawn axes
 // for panels, folding returns and hardware at either end.
@@ -52,12 +52,33 @@ function clearance(p, parts, tag) {
   report.samples++;
 }
 
+// The dark line closing a pair of doors must leave with the panels.
+// Test the rendered triangles. A strip with corners only at the sill
+// and lintel falls outside the height range used for handle clearance.
+function seams({ position: p, aN, index, hung }, tag) {
+  for (const q of hung) {
+    const r = hung.find(o => o.door === q.door && o.mark > q.mark);
+    if (!r || q.fold || q.rest || r.rest) continue;
+    const x = (q.x + r.x) / 2, z = (q.z + r.z) / 2;
+    report.seams++;
+    for (let j = 0; j < index.length; j += 3) {
+      const i = index[j];
+      if (aN[i * 4 + 3] < 0 || Math.abs(p[i * 3] - x) > .06 || Math.abs(p[i * 3 + 2] - z) > .06) continue;
+      const a = p[i * 3 + 1], b = p[index[j + 1] * 3 + 1], c = p[index[j + 2] * 3 + 1];
+      if (Math.min(a, b, c) < q.y0 + .03 && Math.max(a, b, c) > q.y1 - .03) {
+        assert.fail(tag + ' fixed centre strip on door ' + q.door);
+      }
+    }
+  }
+}
+
 function test(i, L, front, bath) {
   const W = new Ways(ways(L)), get = id => W.doors.find(d => d.id === id);
   const f = get(front), d = get(bath), hall = f.a, end = d.a === hall ? d.b : d.a;
   const tag = [i, front, bath].join('/');
   assert(f.kind === 'front' && [d.a, d.b].includes(hall) && /bath|wc/.test(L.P.zones[end].name), tag);
   const rooms = new Map([f.b, hall, end].map((z, slot) => [z, { ...cell(L, z, 0), live: true, slot }]));
+  for (const room of rooms.values()) seams(room, tag);
   const parts = bounds(rooms);
   for (const id of [front, bath]) assert(parts.some(o => o.q.door === id), tag + ' missing panel ' + id);
   // Nearby leaves must also move if the approach accidentally triggers them.
@@ -112,4 +133,5 @@ const cases = process.env.CITY ? [[253, 682, 0]] : [
 for (const [i, f, b] of cases) {
   test(i, layout(all[i], openings(all[i]), known[i]), f, b);
 }
+if (!process.env.CITY) assert(report.seams, 'missing double door test');
 console.log(report);
