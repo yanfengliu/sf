@@ -55,11 +55,16 @@ uniform vec4 uVisitor;
 bool indoor(vec3 c, vec3 N, float rough, float ao) {
   if (vD.x != uVisitor.w) return false;
   float up = clamp(0.64 + dot(N, vec3(-0.16, 0.43, 0.24)), 0.2, 1.2);
-  vec3 L = c * uVisitor.rgb * (up * ao);
-  float high = max(max(L.r, L.g), L.b);
+  // The light pass also uses L / aux as the colour in direct sun.
+  // As on room surfaces, keep the illumination in the scale, or
+  // even dark hair reflects almost white wherever the sun reaches it.
+  vec3 E = uVisitor.rgb * (up * ao), L = c * E;
+  vec3 top = max(L, E);
+  float high = max(max(top.r, top.g), top.b);
   float scale = min(1.0, max(1.0, ceil(sqrt(high / 64.0) * 4095.0)) / 4095.0);
   float aux = scale * scale * 64.0;
-  writeG(L / aux, N, rough, 0.0, ${FLAG.ROOM}.0, aux, 0.0);
+  // Room pixels use the spare metal channel to mark a moving visitor.
+  writeG(L / aux, N, rough, 1.0, ${FLAG.ROOM}.0, aux, 0.0);
   return true;
 }
 bool faded(float f) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); return vD.y > 0.0 ? n > vD.y : n < -vD.y; }
