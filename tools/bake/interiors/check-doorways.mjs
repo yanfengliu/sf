@@ -13,7 +13,7 @@ import { Walker } from '../../../src/world/interiors/enter.js';
 import { Hinges, hinges } from '../../../src/world/interiors/hinges.js';
 import { cell } from '../../../src/world/interiors/cell.js';
 
-const body = .24, report = { pairs: 0, seams: 0, walks: 0, samples: 0, min: Infinity, lens: Infinity, tilt: 0 };
+const body = .24, report = { pairs: 0, seams: 0, walks: 0, samples: 0, min: Infinity, lens: Infinity, tilt: 0, edge: 0, crown: 0 };
 // Door marks repeat. Match only vertices in the leaf's own space, just
 // like hung() in the shader. Keep separate bounds in the as-drawn axes
 // for panels, folding returns and hardware at either end.
@@ -82,7 +82,7 @@ function shoulderView(it, h, dt, tag) {
   arm.start(c);
   arm.driver = { move() {} };
   let previous;
-  const p = camera.position;
+  const p = camera.position, chest = new Vector3();
   function check(q, x, z, ex, ez) {
     const u = ex - x, v = ez - z;
     const t = Math.max(0, Math.min(1, ((p.x - x) * u + (p.z - z) * v) / (u * u + v * v)));
@@ -96,6 +96,17 @@ function shoulderView(it, h, dt, tag) {
     c.yaw = previous === undefined ? yaw : c.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-7 * dt));
     c.cam.position.copy(eye);
     arm.place(c, dt);
+    // A camera can clear the panels but look above the player's shoulders.
+    // Project the same point used in the keyboard and mouse test.
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    chest.set(eye.x, h.y + it.walker.feet + 1.36, eye.z).project(camera);
+    const edge = Math.max(Math.abs(chest.x), Math.abs(chest.y));
+    assert(edge < .94 && Math.abs(chest.z) < 1, tag + ' player left the frame at ' + edge);
+    report.edge = Math.max(report.edge, edge);
+    chest.set(eye.x, h.y + it.walker.feet + 1.79, eye.z).project(camera);
+    assert(Math.abs(chest.y) < .94, tag + ' camera cropped the head');
+    report.crown = Math.max(report.crown, Math.abs(chest.y));
     const angle = camera.rotation.x;
     assert(Number.isFinite(angle + camera.fov));
     if (previous !== undefined && dt <= 1 / 60) report.tilt = Math.max(report.tilt, Math.abs(angle - previous));
