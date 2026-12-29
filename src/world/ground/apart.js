@@ -14,10 +14,28 @@ export function apartTiles(items, ball) {
     position: t.position.array, normal: t.normal.array, aG: t.aG.array, aT: t.aT.array,
     index: t.index.array, start: [0], count: [keep ?? t.index.array.length]
   }));
-  return split(blocks, ball, Float32Array, Int8Array, Float32Array, Uint8Array);
+  return split(blocks, ball, Float32Array, Int8Array, Float32Array, Uint8Array, true);
 }
 
-function split(sources, ball, Position, Normal, G, T) {
+// In the measured sheet many curb segments repeat a complete corner. Use a
+// small lookup per block, comparing the exact words even on a hash collision.
+function repeated(d, recent) {
+  if (!(d.position instanceof Float32Array && d.aG instanceof Float32Array && d.normal instanceof Int8Array && d.aT instanceof Uint8Array) || (d.normal.byteOffset | d.aT.byteOffset) & 3) return;
+  const words = a => new Uint32Array(a.buffer, a.byteOffset, a.byteLength / 4);
+  const p = words(d.position), n = words(d.normal), t = words(d.aT), g = words(d.aG);
+  recent.fill(0);
+  return v => {
+    const i = 3 * v, k = Math.imul(p[i] ^ p[i + 1] ^ p[i + 2] ^ n[v], 0x9e3779b1) >>> 23, w = recent[k] - 1;
+    if (w >= 0 && n[v] === n[w] && t[v] === t[w] && p[i] === p[3 * w] && p[i + 1] === p[3 * w + 1] && p[i + 2] === p[3 * w + 2]) {
+      const a = v * 4, b = w * 4;
+      if (g[a] === g[b] && g[a + 1] === g[b + 1] && g[a + 2] === g[b + 2] && g[a + 3] === g[b + 3]) return w;
+    }
+    recent[k] = v + 1;
+    return v;
+  };
+}
+
+function split(sources, ball, Position, Normal, G, T, measured = false) {
   let total = 0, upright = 0, nv = 0, largest = 0;
   for (const { position, aT, index, start, count } of sources) {
     nv += position.length / 3; largest = Math.max(largest, position.length / 3);
@@ -31,9 +49,11 @@ function split(sources, ball, Position, Normal, G, T) {
   function part(up, length) {
     const index = new Uint32Array(length), S = [], C = [], balls = [];
     let vertices = 0, at = 0, block = 0;
+    const recent = up && measured && new Uint32Array(512);
     if (up) number.fill(0);
     for (let j = 0; j < sources.length; j++) {
       const { aT, index: I, start, count } = sources[j], base = vertices;
+      const earlier = recent && repeated(sources[j], recent);
       for (let b = 0; b < start.length; b++, block++) {
         const first = at;
         for (let q = start[b], end = q + count[b]; q < end; q += 3) {
@@ -42,6 +62,7 @@ function split(sources, ball, Position, Normal, G, T) {
             // Older numbers are from earlier sources. Within a source shared
             // vertices keep their first number, even across several blocks.
             const v = I[q + e];
+            if (earlier && number[v] <= base) number[v] = number[earlier(v)];
             if (number[v] <= base) { from[vertices] = v; number[v] = ++vertices; }
             index[at++] = number[v] - 1;
           }
