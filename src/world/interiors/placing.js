@@ -88,7 +88,22 @@ export class Room {
     for (const s of this.room.segs) for (const d of s.doors) { const q = d.door?.glass, style = COVERS[q?.cover], m = (d.s0 + d.s1) / 2, h = d.head ?? 2130; if (style) this.add('curtain', [s.a[0] + s.t[0] * m + s.n[0] * 60, s.a[1] + s.t[1] * m + s.n[1] * 60], s.n, d.s1 - d.s0, 90, h - 60, { style, y: 60, seed: q.seed, deep: (q.deep ?? 70) - 40, sill: 60, head: h }); }
     if (z.home < 0 && !/lobby|corridor|common/.test(z.name)) { this.lamp(); return; }
     this.lamp(); if (!t || z.as === 'vacant' || /closet|store|garage|pantry/.test(z.name)) return; // pictures at eye height on the free stretches
+    const pictures = this.out.length;
     const taken = this.mine().filter(p => p.s && (p.y ?? 0) + p.h > 1150), as = z.name === 'shop' ? z.as ?? '' : '', art = as === 'gallery' || z.name === 'museum', eat = /restaurant|cafe|bar|bakery|tea/.test(as) || z.name === 'club', many = art ? 1 : eat ? 0.75 : z.as ? (/health|office|salon|hotel|bank|jewelry|gym|cleaner|laundry/.test(z.as) ? 0.45 : /gift|clothes|shoes|books|tea|electronics|post|bikes/.test(z.as) ? 0.3 : 0.15) : t.hobbies.includes('art') || t.hobbies.includes('photos') || t.style === 'collector' ? 0.85 : 0.5; for (const s of this.room.segs) { if (s.L < 900) continue; const busy = [...s.doors.map(q => [q.s0 - 120, q.s1 + 120]), ...s.wins.map(q => [q.s0 - 260, q.s1 + 260]), ...s.open.map(q => [q[0] - 90, q[1] + 90]), ...taken.filter(p => p.s === s).map(p => [p.s0 - 60, p.s1 + 60])].sort((a, b) => a[0] - b[0]); let u = 120; for (const q of [...busy, [s.L - 120, s.L]]) { const all = q[0] - u, n = art ? Math.max(1, Math.round(all / 1900)) : eat ? Math.max(1, Math.round(all / 2300)) : all > 3600 ? 2 : 1, L = all / n; for (let i = 0; i < n; i++) if (L > 520 && chance(R, many * (/bath|kitchen|wc/.test(z.name) ? 0.45 : 1))) { const w = Math.min(L - 120, art ? 620 + R() * 900 : 320 + R() * R() * 900), h = w * (0.62 + R() * 0.75), hh = Math.min(h, art ? 1500 : 1100), c = u + L * (i + (art ? 0.5 : 0.35 + R() * 0.3)), y = 1520 - hh / 2 + (art ? 0 : R() * 90); const clash = taken.some(p => p.s === s && p.s1 > c - w / 2 && p.s0 < c + w / 2 && p.h > y); this.add('picture', [s.a[0] + s.t[0] * c + s.n[0] * 14, s.a[1] + s.t[1] * c + s.n[1] * 14], s.n, Math.round(w), 24, Math.round(hh), { y: Math.round(clash ? y + 220 : y) }); } u = Math.max(u, q[1]); } }
+    // Keep the frame out of integrated mirrors and the glass returns
+    // at the side of showers. Retaining the original picture draws keeps
+    // the other ornaments, lights and furniture in their original places.
+    for (let i = this.from; this.out.length > pictures && i < pictures; i++) {
+      const p = this.out[i];
+      if (!p.mirror && p.kind !== 'shower') continue;
+      const d = p.mirror ? 120 : p.d, back = (d - p.d) / 2;
+      const w = p.kind === 'dresser' ? p.w * 0.72 + 100 : p.kind === 'vanity' ? Math.min(1100, p.w * 0.92) + 16 : p.kind === 'basin' ? Math.min(620, p.w) + 16 : p.w;
+      const [x, y] = p.n, area = [p.at[0] + x * back, p.at[1] + y * back, x, y, w / 2, d / 2];
+      for (let k = this.out.length - 1; k >= pictures; k--) {
+        const a = this.out[k];
+        if (hits(a.at[0], a.at[1], a.n[0], a.n[1], a.w / 2 + 8, a.d / 2 + 8, area)) this.out.splice(k, 1);
+      }
+    }
     if (this.old && t.steam !== false && !z.as && !/bath|wc|hall|nook/.test(z.name) && this.A > 7 && chance(R, 0.7)) this.wall('radiator', 700 + Math.round(R() * 3) * 100, 200, 620, { front: 200, score: o => (o.win > 0.3 ? 0 : 1) + o.end / 9000, sill: -40 });
     if ((t.hobbies.includes('plants') || chance(R, 0.3)) && this.A > 8 && this.lights.length && !/bath|wc/.test(z.name)) for (let i = 0, k = t.hobbies.includes('plants') ? 1 + Math.floor(R() * 2.4) : 1; i < k && (t.pots = (t.pots ?? 0) + 1) < 8; i++) this.loose('plant', 420, 420, 700 + Math.round(R() * 900), { score: p => Math.abs(this.near(p) - 650) / 500 + R() * 0.8, dirs: [[0, 1]], step: 250, limit: 4 });
     if (t.clutter > 0.35 && /living|studio|bed|family|study|dining/.test(z.name)) for (let i = 0, k = Math.floor(t.clutter * 3 + R()); i < k; i++) this.wall(pick(R, t.kids && /living|family|bed/.test(z.name) ? ['toys', 'toys', 'boxes', 'bag', 'shoes'] : ['bag', 'boxes', 'shoes', 'books', 'laundry']), 380, 320, 300, { front: 60, gap: 30 + R() * 60, score: o => R() * 3 + Math.min(1, o.end / 1500) });
