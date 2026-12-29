@@ -54,7 +54,16 @@ out vec3 vC, vT; out vec4 vM; out float vUp; flat out int vDye;
 void posed(int row, int from, uvec4 b, out vec4 r0, out vec4 r1, out vec4 r2) { r0 = r1 = r2 = vec4(0.0); for (int i = 0; i < 4; i++) { float w = float(b.y >> (i * 8) & 255u) / 255.0; if (w == 0.0) break; int k = int(b.x >> (i * 8) & 255u) * 3 + from; r0 += w * texelFetch(tAtlas, ivec2(k, row), 0); r1 += w * texelFetch(tAtlas, ivec2(k + 1, row), 0); r2 += w * texelFetch(tAtlas, ivec2(k + 2, row), 0); } }
 void main() {
   uint e = listed(); int k = int(e & 0xFFFFFu), who = int(drawn() >> 20); ivec2 q = ivec2((k & 1023) * 4, k >> 10); vec4 a = texelFetch(tMen, q, 0), o = texelFetch(tMen, q + ivec2(1, 0), 0), c = texelFetch(tMen, q + ivec2(2, 0), 0), d = texelFetch(tMen, q + ivec2(3, 0), 0);
-  ivec2 s = spot(int(texelFetch(tWho, ivec2(0, who), 0).x + 0.5) + int(aI.x)); vec4 P = texelFetch(tPt, s, 0); uvec4 b = texelFetch(tBw, s, 0); vec4 r0, r1, r2, u0, u1, u2; int cx = int(c.x), cy1 = int(c.y), from = c.w >= 4.0 ? ${COUNT * 3} : 0; c.w = mod(c.w, 4.0); posed(cx & 16383, from, b, r0, r1, r2); if (c.z > 0.0) { posed(cy1 & 16383, from, b, u0, u1, u2); r0 = mix(r0, u0, c.z); r1 = mix(r1, u1, c.z); r2 = mix(r2, u2, c.z); } if (d.y > 0.01) { int was = int(d.x); posed(was & 16383, (was >> 14) * ${COUNT * 3}, b, u0, u1, u2); r0 = mix(r0, u0, d.y); r1 = mix(r1, u1, d.y); r2 = mix(r2, u2, d.y); }
+  ivec2 s = spot(int(texelFetch(tWho, ivec2(0, who), 0).x + 0.5) + int(aI.x)); vec4 P = texelFetch(tPt, s, 0); uvec4 b = texelFetch(tBw, s, 0); vec4 r0, r1, r2, u0, u1, u2; int cx = int(c.x), cy1 = int(c.y), from = c.w >= 4.0 ? ${COUNT * 3} : 0; c.w = mod(c.w, 4.0); posed(cx & 16383, from, b, r0, r1, r2); if (c.z > 0.0) { posed(cy1 & 16383, from, b, u0, u1, u2); r0 = mix(r0, u0, c.z); r1 = mix(r1, u1, c.z); r2 = mix(r2, u2, c.z); } if (d.y > 0.01) {
+    int was = int(d.x); float blend = d.y;
+    if (d.x < 0.0) {
+      int j = -was - 1;
+      vec3 link = texelFetch(tMen, ivec2(j & 4095, j >> 12), 0).xyz;
+      was = int(link.x); d.xy = link.yz;
+    }
+    posed(was & 16383, (was >> 14) * ${COUNT * 3}, b, u0, u1, u2);
+    r0 = mix(r0, u0, blend); r1 = mix(r1, u1, blend); r2 = mix(r2, u2, blend);
+  }
   vec4 p = vec4(P.xyz, 1.0); vec3 m = vec3(dot(r0, p), dot(r1, p), dot(r2, p)) * c.w, n = unoct(P.w); n = vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)); float cy = cos(a.w), sy = sin(a.w), cq = cos(o.w), sq = sin(o.w); mat3 Y = mat3(cy, 0.0, -sy, 0.0, 1.0, 0.0, sy, 0.0, cy);
   // The optional two texels follow the ordinary instances. Bend from
   // the hip to the ankle, keeping the shoe itself rigid in both passes.
@@ -98,6 +107,30 @@ const GEAR = [null, [3, 1], [4, 2], [5, 1], [6, 4], [7, 1], [8, 4]], NONE = 255,
 for (const [g, ...l] of [[0, 'run', 'shuffle', 'cheer', 'clap'], [1, 'racket', 'forehand', 'backhand', 'service'], [2, 'fielding', 'pitch', 'throw', 'catch', 'field', 'crouch'], [3, 'batwait', 'bat'], [4, 'board', 'boardpush', 'ollie'], [5, 'guitar'], [6, 'rollskate']]) for (const n of l) TAKES[M[n]] = g;
 const CLUBS = new Set([M.walk, M.idle, M.look, M.run, M.chat, M.listen, M.racket, M.shuffle, M.forehand, M.backhand, M.service]), MITTS = new Set([M.walk, M.idle, M.look, M.run, M.chat, M.listen, M.shuffle, M.fielding, M.crouch, M.cheer, M.clap]); // movements in whose rows a racket or a bat, and a glove, get their place from the hand
 const W0 = {}; // where a swing is
+
+function oldShare(age) {
+  const g = Math.max(0, 1 - age / SOFT), w = g * g * (3 - 2 * g);
+  return w > .01 ? w : 0;
+}
+// Only the part of this frame spent on the ground counts. Interpolate
+// the instant of landing or lift-off instead of rounding to the frame.
+// Keep the full drift and cap just the visible pull, until the swing.
+function startDrift(a, i, phase, step, plant, lift, age, stride, limit) {
+  const t = phase < plant ? phase + 1 : phase, last = t - step;
+  const from = Math.max(plant, last), to = Math.min(t, lift);
+  if (last < plant) a[11 + i] = 0;
+  if (from <= to && a[6] < SOFT) {
+    // The waiting pose carries a share of the shoe with the root.
+    // Integrate that offset from this actor's mid-step ankle.
+    const rate = step ? (age - a[6]) / step : 0, k = 7 + 2 * i;
+    const mid = a[k + 1] - a[k];
+    const before = oldShare(a[6] + (from - last) * rate);
+    const now = oldShare(age - (t - to) * rate);
+    a[11 + i] += now * (mid + (.25 - to) * stride) - before * (mid + (.25 - from) * stride);
+  }
+  const w = clamp(1 - 2 * (t - lift) / (1 + plant - lift), 0, 1);
+  return clamp(a[11 + i], -limit, limit) * w * w * (3 - 2 * w);
+}
 
 export class Distant {
   constructor(engine, crowd, { ground = () => 0 } = {}) {
@@ -232,7 +265,7 @@ export class Distant {
 
   // ---- once a frame, after the camera is set: where everybody is
   flush() {
-    this.sample(this.asked.size ? 2 : 0.8 /* nobody waits for these */); if (!this.dish && this.sits && this.crowd.acts?.kit) this.dish = new Dishes(this.engine, this.crowd.acts.kit); this.dish?.begin(); const cam = this.engine.camera, e = cam.position, zoom = 2.1445 / cam.projectionMatrix.elements[5], C = this.clock, dt = this.dt, { Q, on, head, many, body, mv, tall, X = this.x, Y = this.y, Z = this.z, yaw, a0, a1, held, last, row, old, oldT, soft, leap, gear, since, club, tilt, who, see, far, dist, alpha, ready, riding, bus, fleet, dye, thing } = this, H = this.hands, K = MOVES.length, frame = ++this.frame, turn = 1 - Math.exp(-dt * 8); aim(cam); let n = 0, all = 0; H.n = this.bends = this.outerTurns = 0; if (this.men.length < (this.top + HANDS + 32) * 16) { this.men = new Float32Array(WIDE * 4 * Math.ceil((this.top + HANDS + 32) / 1024 * 1.5)); this.tMen.dispose(); this.tMen = dataTexture(this.men, WIDE, this.men.length / WIDE / 4, THREE.RGBAFormat, THREE.FloatType); for (const m of [this.mat.main, this.mat.shadow]) m.uniforms.tMen.value = this.tMen; } const F = this.men;
+    this.sample(this.asked.size ? 2 : 0.8 /* nobody waits for these */); if (!this.dish && this.sits && this.crowd.acts?.kit) this.dish = new Dishes(this.engine, this.crowd.acts.kit); this.dish?.begin(); const cam = this.engine.camera, e = cam.position, zoom = 2.1445 / cam.projectionMatrix.elements[5], C = this.clock, dt = this.dt, { Q, on, head, many, body, mv, tall, X = this.x, Y = this.y, Z = this.z, yaw, a0, a1, held, last, row, old, oldT, soft, leap, gear, since, club, tilt, who, see, far, dist, alpha, ready, riding, bus, fleet, dye, thing } = this, H = this.hands, K = MOVES.length, frame = ++this.frame, turn = 1 - Math.exp(-dt * 8); aim(cam); let n = 0, all = 0; H.n = this.bends = this.outerTurns = 0; if (this.men.length < (this.top + HANDS + 48) * 16) { this.men = new Float32Array(WIDE * 4 * Math.ceil((this.top + HANDS + 48) / 1024 * 1.5)); this.tMen.dispose(); this.tMen = dataTexture(this.men, WIDE, this.men.length / WIDE / 4, THREE.RGBAFormat, THREE.FloatType); for (const m of [this.mat.main, this.mat.shadow]) m.uniforms.tMen.value = this.tMen; } const F = this.men;
     const visitor = this.engine.walker ?? e;
     const step = Math.hypot(visitor.x - this.eye.x, visitor.z - this.eye.z), calm = step < 0.25; this.eye.copy(visitor); // whoever flies past is not somebody to step aside for
     for (let s = 0; s < this.top; s++) {
@@ -326,8 +359,13 @@ export class Distant {
         const beat = (same ? this.beat[s] : Q[o + 10]) + advance / stride;
         phase = this.beat[s] = beat >= 0 && beat < 1 ? beat : beat % 1;
         if (same) { x0 = px; z0 = pz; }
-        if (fd < 40 && C - oldT[s] >= soft[s] && (this.pivots?.[s] || Math.abs(w0 - w1) > .0001)) {
-          this.pivot(s, n, m, phase, w1, w0, mx, mz, distance, stride, tall[s], same, fd);
+        // Carry the stance foot through the blend from standing. Keep
+        // the old turn for reversals, short pieces, stairs and cuts.
+        const start = !same && !fresh && previous > M.walk && previous < M.sit && dt >= 0 && distance <= .15 + dt * 12
+          && t1 - t0 >= SOFT && length > 0 && dy * dy <= .18 * .18 * length && Math.abs(wrap(ahead - w0)) < .22
+          && !!this.atlas && !!this.people?.[b]?.it?.bind;
+        if (fd < 40 && (start || this.pivots?.[s] || C - oldT[s] >= soft[s] && Math.abs(w0 - w1) > .0001)) {
+          this.pivot(s, n, m, phase, w1, w0, mx, mz, distance, stride, tall[s], same, fd, start);
         } else if (this.pivots?.[s]) this.pivots[s] = null;
       } else if (this.pivots?.[s]) this.pivots[s] = null;
       const base = b * PER + FIRST[m], column = base >> 14, N = FRAMES[m]; let r0, r1, f; const how = HOW[m]; if (playing(m)) { r0 = 0; r1 = 1; f = boardReach(C, s, t0, t1, Q[o + 10]); } else if (how === 2) { const S = SHARE[m]; if (S) { r0 = Math.min(N - 2, Math.floor(u * (N - 1))); while (r0 > 0 && S[r0] > u) r0--; while (r0 < N - 2 && S[r0 + 1] <= u) r0++; f = clamp((u - S[r0]) / (S[r0 + 1] - S[r0]), 0, 1); } else { const p = u * (N - 1); r0 = Math.min(N - 2, Math.floor(p)); f = p - r0; } r1 = r0 + 1; } else if (how) { const w = onFoot ? phase : (how === 3 ? phase : HOW[moving] === how ? Q[o + 10] + (Q[o + 11] - Q[o + 10]) * u : 0) % 1, p = (w < 0 ? w + 1 : w) * N; r0 = Math.floor(p) % N; f = p - Math.floor(p); r1 = (r0 + 1) % N; } else if (m === M.cycle) { const p = (((bus[s]?.crank ?? 0) / 6.283185307179586 % 1) + 1) % 1 * N; r0 = Math.floor(p) % N; f = p - Math.floor(p); r1 = (r0 + 1) % N; } else { const p = C * (N - 1) / LAST[m] + s * 2.618, j = Math.floor(p), q = 2 * (N - 1), i = j % q, i1 = (j + 1) % q; f = p - j; r0 = i < N ? i : q - i; r1 = i1 < N ? i1 : q - i1; }
@@ -336,30 +374,55 @@ export class Distant {
     } for (let j = 0; j < H.n; j++) { const i = H.of[j], q = i * 16, o = (n + j) * 16; for (let k = 0; k < 16; k++) F[o + k] = F[q + k]; if (H.row[j] >= 0) { const r = H.row[j]; F[o + 8] = F[o + 9] = r & 16383; F[o + 10] = 0; F[o + 11] = F[q + 11] % 4 + 4 * (r >> 14); } if (H.keep[j]) F[o + 12] += this.seed[who[i]] * 0.999; else { F[o + 12] = H.mode[j] + this.seed[who[i]] * 0.999; F[o + 13] = 0; } }
     this.n = n; this.count = all;
     if (n) {
-      const start = (n + H.n) * 16, m = start + this.bends * 8;
-      // No pose crossfade on these rows. Reuse its two fields after
-      // copying handheld objects, leaving them in the hands.
+      const start = (n + H.n) * 16;
+      let m = start + this.bends * 8;
+      // Copy handheld objects first. During a change of action, one
+      // optional texel keeps the previous action and the two foot pins.
       for (let j = 0; j < this.bends; j++) {
         const i = this.bent[j], k = i * 16;
-        F[k + 12] = -1 - start / 4 - j * 2;
-        F[k + 13] = -this.high[body[who[i]]];
+        const pin = -1 - start / 4 - j * 2, height = -this.high[body[who[i]]];
+        if (F[k + 13] > .01) {
+          F[m] = F[k + 12]; F[m + 1] = pin; F[m + 2] = height;
+          F[k + 12] = -1 - m / 4;
+          m += 4;
+        } else {
+          F[k + 12] = pin;
+          F[k + 13] = height;
+        }
       }
       if (this.bends) F.set(this.pen.subarray(0, this.bends * 8), start);
       this.tMen.clearUpdateRanges(); for (let a = 0; a < m; a += WIDE * 4) this.tMen.addUpdateRange(a, Math.min(WIDE * 4, m - a)); this.tMen.needsUpdate = true; }
   }
+  // Read the waiting and mid-step ankle locations once for each start.
+  startPins(s, m, scale) {
+    const a = new Float64Array(13), b = this.body[s], P = this.people[b].it.bind, A = this.atlas;
+    const read = THREE.DataUtils.fromHalfFloat;
+    // 6: elapsed blend time, 7–10: ankle offsets, 11–12: drift.
+    for (let i = 0; i < 2; i++) {
+      const joint = i ? B.footR : B.footL, v = 3 * joint;
+      const mid = b * PER + FIRST[m] + FRAMES[m] * (.25 + i * .5);
+      for (let j = 0; j < 2; j++) {
+        const k = this.where(j ? mid : this.old[s]) + joint * 12 + 8;
+        a[7 + 2 * i + j] = scale * (P[v] * read(A[k]) + P[v + 1] * read(A[k + 1]) + P[v + 2] * read(A[k + 2]) + read(A[k + 3]));
+      }
+    }
+    return a;
+  }
   // Turning the torso must not turn both shoes about the hips. While a
   // shoe carries weight, keep its heading and cancel the motion of its
   // supporting leg. Lose the correction in the air, before it lands.
-  pivot(s, n, m, phase, yaw, oldYaw, mx, mz, advance, stride, scale, same, fd) {
+  pivot(s, n, m, phase, yaw, oldYaw, mx, mz, advance, stride, scale, same, fd, start = false) {
     // One extra scratch row lets a nearer walker take a place only
     // after both feet prove that a correction is needed.
     const states = this.pivots ??= [], pen = this.pen ??= new Float32Array(65 * 8);
     let a = states[s];
     const spin = wrap(oldYaw - yaw), weight = fd > 36 ? (40 - fd) / 4 : 1;
-    if (!same || this.bends >= 64 && (fd >= 25 || !this.outerTurns)) { states[s] = null; return; }
+    if (!same && !start || this.bends >= 64 && (fd >= 25 || !this.outerTurns)) { states[s] = null; return; }
+    if (start) a = states[s] = this.startPins(s, m, scale);
     if (!a && Math.abs(spin) < .0001) return;
     if (!a) a = states[s] = new Float64Array(6);
     const sn = Math.sin(yaw), cs = Math.cos(yaw), running = m === M.run;
+    const leaving = a.length > 6 && a[6] >= 0, age = leaving ? this.clock - this.oldT[s] : 0;
     // A heel already bears weight on the first sample after the run
     // wraps for some bodies. Release the correction only in the air.
     const reach = scale * (running ? .31 * this.high[this.body[s]] : .54);
@@ -368,26 +431,38 @@ export class Distant {
       const q = 3 * i, t = (phase + i * .5) % 1;
       const j = this.body[s] * 4 + 2 * i;
       const plant = running ? this.support[j] / FRAMES[M.run] : 0;
-      const swing = running ? t < plant || t > this.support[j + 1] / FRAMES[M.run] : t >= .62;
+      const lift = running ? this.support[j + 1] / FRAMES[M.run] : .62;
+      const swing = running ? t < plant || t > lift : t >= lift;
       const left = (t < plant ? plant : 1 + plant) - t;
       const w = swing ? Math.max(0, 1 - 5 * advance / (left * stride)) : left > 1 - advance / stride ? 0 : 1;
       const turn = clamp(a[q] + spin, -1.7, 1.7);
-      let x = a[q + 1] + Math.sin(yaw + turn) * advance - mx;
-      let z = a[q + 2] + Math.cos(yaw + turn) * advance - mz;
+      const sin = Math.sin(yaw + turn), cos = Math.cos(yaw + turn), fore = (.25 - t) * stride;
+      let x = a[q + 1] + sin * advance - mx;
+      let z = a[q + 2] + cos * advance - mz;
       // Bound the reach of the leg at the ankle, not at the pelvis.
       // The foot moves backwards under the body as it bears weight.
-      const fore = (.25 - t) * stride, side = (i ? -.055 : .055) * scale;
-      const ax = Math.sin(yaw + turn) * fore + Math.cos(yaw + turn) * side;
-      const az = Math.cos(yaw + turn) * fore - Math.sin(yaw + turn) * side;
+      const side = (i ? -.055 : .055) * scale;
+      const ax = sin * fore + cos * side, az = cos * fore - sin * side;
       const d = (x + ax) ** 2 + (z + az) ** 2, limit = Math.max(reach, Math.abs(fore) + .05);
       if (!swing && d > limit * limit) { const k = limit / Math.sqrt(d); x = (x + ax) * k - ax; z = (z + az) * k - az; }
       a[q] = turn * w; a[q + 1] = x *= w; a[q + 2] = z *= w;
+      if (leaving) {
+        // Cap the extra reach at the same ankle radius. During swing
+        // keep the limit from lift-off while letting the foot go.
+        const along = swing ? Math.abs(.25 - lift) * stride : Math.abs(fore);
+        const radius = swing ? Math.max(reach, along + .05) : limit;
+        const room = Math.sqrt(radius * radius - side * side) - along;
+        const cap = Math.min(.05 * scale * this.high[this.body[s]], Math.max(0, room));
+        const bias = startDrift(a, i, t, same ? advance / stride : 0, plant, lift, age, stride, cap);
+        x += sin * bias; z += cos * bias;
+      }
       if (Math.abs(a[q]) > .0002 || x * x + z * z > 1e-8) active = true;
       const o = this.bends * 8 + 4 * i;
       pen[o] = Math.cos(a[q] * weight); pen[o + 1] = Math.sin(a[q] * weight);
       pen[o + 2] = (cs * x - sn * z) * weight; pen[o + 3] = (sn * x + cs * z) * weight;
     }
-    if (!active) { states[s] = null; return; }
+    if (leaving) a[6] = age >= SOFT && !a[11] && !a[12] ? -1 : age;
+    if (!active) { if (!leaving || age >= SOFT) states[s] = null; return; }
     // Keep the original 64 places available to close walkers. More
     // distant feet use only spare slots, even if drawn first.
     if (this.bends === 64) {
@@ -544,7 +619,8 @@ export class Distant {
     const w = F[q + 13] > .01 ? F[q + 13] : 0, f = F[q + 10];
     add((F[q + 8] & 16383) + c, (1 - f) * (1 - w));
     add((F[q + 9] & 16383) + c, f * (1 - w));
-    add(Math.floor(F[q + 12]), w);
+    const saved = F[q + 12];
+    add(Math.floor(w && saved < 0 ? F[(-1 - saved) * 4] : saved), w);
     const s = Math.sin(F[q + 3]), g = Math.cos(F[q + 3]);
     let X = (g * x + s * z) * k, Y = y * k, Z = (g * z - s * x) * k;
     // The leash starts at the tilted hand on slopes and steps.
