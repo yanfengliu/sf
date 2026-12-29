@@ -26,6 +26,15 @@ assert.equal(gpu[0] >>> COPY_BITS, 1);
 group.begin(); group.run(0, 0, WIDE + 30); group.end(); sync();
 assert.equal(gpu[WIDE * 2 + 29] & mask, WIDE + 29);
 
+// A camera may have no copies to draw for many frames before returning.
+for (let i = 0; i < 3; i++) {
+  group.begin(); group.end();
+  assert.equal(group.visible, false); assert.equal(group._multiDrawCount, 0);
+  assert(group.per.every(n => n === 0));
+}
+assert.deepEqual(draw(4, 7), [4, 7]);
+assert.equal(group.num[0], 2);
+
 function spans(n, part) {
   group.spans(true);
   for (let i = 0; i < n; i++) group.span(part, i * 2, 1);
