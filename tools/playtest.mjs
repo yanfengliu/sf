@@ -16,7 +16,19 @@ if (await p.evaluate(() => !!sf.failed)) throw new Error('City failed to load');
 fs.mkdirSync('.cache/shots', { recursive: true });
 const look = () => p.evaluate(([x, z, r]) => {
   const F = sf.engine.sets.find(s => s.moves && s.tAtlas && s.ready?.length), P = sf.engine.sets.find(s => s.swings), W = 13, RING = 16, K = F.ready.length / F.people.length, out = {}; let there = 0, playing = 0, unready = 0, nothing = 0;
-  for (let s = 0; s < F.top; s++) { if (!F.on[s] || !(Math.hypot(F.x[s] - x, F.z[s] - z) < r)) continue; there++; let m = -1; for (let j = 0; j < F.many[s]; j++) { const i = (s * RING + (F.head[s] + j) % RING) * W; if (F.Q[i] <= F.clock + 0.02 && F.Q[i + 1] > F.clock) m = F.Q[i + 9]; } if (m < 0) nothing++; else if (!F.can(s, m)) unready++; if (m >= 29 || F.gear[s]) playing++; const k = `${m}${m >= 0 && !F.can(s, m) ? '!' : ''}${F.gear[s] ? 'g' : ''}`; out[k] = (out[k] ?? 0) + 1; }
+  for (let s = 0; s < F.top; s++) {
+    if (!F.on[s] || !(Math.hypot(F.x[s] - x, F.z[s] - z) < r)) continue;
+    there++;
+    let m = -1;
+    for (let j = 0; j < F.many[s]; j++) {
+      // The current movement is contiguous, with future moves pooled.
+      // Older published pages have the full ring at each slot.
+      const ring = s * RING + (F.head[s] + j) % RING;
+      const A = F.queue && j ? F.pool : F.Q, i = !F.queue ? ring * W : j ? F.queue[ring] : s * W;
+      if (A[i] <= F.clock + 0.02 && A[i + 1] > F.clock) m = A[i + 9];
+    }
+    if (m < 0) nothing++; else if (!F.can(s, m)) unready++; if (m >= 29 || F.gear[s]) playing++; const k = `${m}${m >= 0 && !F.can(s, m) ? '!' : ''}${F.gear[s] ? 'g' : ''}`; out[k] = (out[k] ?? 0) + 1;
+  }
   const known = []; for (let m = 29; m < K; m++) { let n = 0; for (let v = 0; v < F.people.length; v++) n += F.ready[v * K + m]; known.push(Math.round(n / F.people.length * 100)); } return { clock: +F.clock.toFixed(1), work: !!F.work, there, playing, unready, nothing, balls: P?.see?.length ?? null, moves: out, known: known.join(' ') };
 }, look.at);
 const shoot = async (f, n = 0) => { const u = await picture(), b = Buffer.from(u.split(',')[1], 'base64'); if (b.length < 14000 && n < 12) return shoot(f, n + 1); fs.writeFileSync(f, b); }; // a frame in which the page drew nothing is black
