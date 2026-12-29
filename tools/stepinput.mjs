@@ -19,9 +19,11 @@ function travel(hz, wall) {
   c.mode = 'walk';
   for (const [seconds, ...keys] of route) {
     c.keys = new Set(keys);
-    for (let i = 1; i <= seconds * hz; i++) {
-      c.update(1 / hz);
-      if (i % (hz / 60) === 0) trail.push([...camera.position.toArray(), c.yaw, c.vel.length()]);
+    for (let i = 0; i < seconds * 60; i++) {
+      // Move between screens during turns, acceleration and braking.
+      const rate = hz || [60, 240, 120, 240, 60, 120][Math.floor(trail.length / 17) % 6];
+      for (let j = 0; j < rate / 60; j++) c.update(1 / rate);
+      trail.push([...camera.position.toArray(), c.yaw, c.vel.length()]);
     }
   }
   return trail;
@@ -35,7 +37,7 @@ for (const wall of [false, true]) {
     assert.ok(ref[59][4] > 2 && ref[119][4] > 5.4);
     assert.ok(ref[179][3] > 1 && ref.at(-1)[4] < .001);
   }
-  for (const hz of [60, 120]) {
+  for (const hz of [60, 120, 0]) {
     const trail = travel(hz, wall);
     assert.equal(trail.length, ref.length);
     const gap = Math.max(...trail.map((pose, i) => Math.hypot(pose[0] - ref[i][0], pose[2] - ref[i][2])));
@@ -44,6 +46,6 @@ for (const wall of [false, true]) {
       assert.ok(Math.abs(trail[i][3] - ref[i][3]) < 1e-7);
       if (!wall) assert.ok(Math.abs(trail[i][4] - ref[i][4]) < 1e-7);
     }
-    console.log(wall ? 'Wall' : 'Open', hz, 'vs 240 Hz, largest distance', (1000 * gap).toFixed(3), 'mm');
+    console.log(wall ? 'Wall' : 'Open', hz || 'mixed', 'vs 240 Hz, largest distance', (1000 * gap).toFixed(3), 'mm');
   }
 }
