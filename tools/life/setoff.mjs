@@ -118,3 +118,81 @@ for (const side of [0, 1]) for (const speed of [.6, 1.4, 1.9]) for (const angle 
 }
 assert.ok(props && kept);
 console.log('60/120/240 Hz, both feet,', props, 'accessory poses,', kept, 'handholds, turns and cuts. Maximum straight travel', +(worst * 1000).toFixed(2), 'mm');
+
+// At a turn between samples, keep the full distance around the corner.
+// A late piece can only affect the heading from the last picture on.
+let clipped = 0, shortening = 0;
+function bend(mode, sign, ticks, which) {
+  const F = actor(), t = 1.007, speed = mode === M.run ? 4.6 : 1.4, angle = sign * Math.PI / 2;
+  const arrival = which === 'late' ? t - .031 : which === 'past' ? t + .036 : 0;
+  const guard = which !== 'queued' && !arrival;
+  const dir = which === 'reverse' ? sign * Math.PI : angle;
+  const stride = F.gait[mode === M.walk ? 0 : 1], height = 3.2;
+  // Arrange for the left heel to land at the corner, between samples.
+  const initial = 1 - speed * t / stride % 1;
+  F.support[1] = Math.ceil(FRAMES[M.run] / 4);
+  F.step[0] = initial; F.gear[0] = 1; F.since[0] = -1;
+  F.piece(0, mode, 0, height, -t * speed, 0, 0, height, 0, t, 0);
+  let seen = false, begin = t - .09;
+  for (let i = 192, j = 0; i < 282; i += ticks[j++ % ticks.length]) {
+    const now = i / 240;
+    if (guard && now >= t) break;
+    if (!seen && now > arrival) {
+      const gap = which === 'skip' ? 1 : 0, rise = which === 'grade' ? .18 : 0;
+      const end = t + (which === 'short' ? .15 : 1);
+      F.piece(0, mode, gap, height, 0, t, gap + speed * Math.sin(dir), height + rise, speed * Math.cos(dir), end, dir);
+      begin = Math.max(begin, F.clock);
+      seen = true;
+    }
+    F.dt = j ? now - F.clock : .01; F.clock = now; F.flush();
+    const m = F.men, heading = guard || !seen ? 0 : angle * (1 - Math.exp(-8 * Math.max(0, now - begin)));
+    close(m[3], heading);
+    const age = seen ? now : Math.min(t, now);
+    const cycle = F.beat[0] - initial - speed * age / stride;
+    close(cycle, Math.round(cycle));
+    close(F.x[0], age < t ? 0 : sign * speed * (age - t));
+    close(F.z[0], now < t ? speed * (now - t) : 0);
+    for (const h of [0, 1]) {
+      const [x, y, z] = F.fist(0, h, []), reach = h ? -.25 : .25;
+      close(x - m[0], reach * Math.cos(heading) + .125 * Math.sin(heading));
+      close(y - m[1], .75);
+      close(z - m[2], .125 * Math.cos(heading) - reach * Math.sin(heading));
+    }
+    if (seen && now >= t && now - t < F.dt) {
+      const pin = (-1 - m[12]) * 4, fore = (.25 - F.beat[0]) * stride;
+      const x = .055 * m[pin] + fore * m[pin + 1] + m[pin + 2];
+      const z = fore * m[pin] - .055 * m[pin + 1] + m[pin + 3];
+      const h = angle * (1 - Math.exp(-8 * (t - begin)));
+      const dx = .055 * Math.cos(h) + .25 * stride * Math.sin(h) - m[0];
+      const dz = .25 * stride * Math.cos(h) - .055 * Math.sin(h) - m[2];
+      // A delayed frame can be so far past a running heel strike
+      // that reaching back to it would stretch the leg. Check the
+      // same direction and the maximum safe length in those cases.
+      const distance = Math.hypot(dx, dz), radius = Math.max(.31 * F.high[0], Math.abs(fore) + .05);
+      const k = Math.min(1, radius / distance);
+      if (k < 1) {
+        assert(mode === M.run && F.dt > 1 / 60 && distance - radius < .034);
+        clipped++; shortening = Math.max(shortening, distance - radius);
+      }
+      close(x * Math.cos(heading) + z * Math.sin(heading), dx * k);
+      close(z * Math.cos(heading) - x * Math.sin(heading), dz * k);
+    }
+    assert(F.hands.n && F.at({ x: m[0], y: height + 1, z: m[2] }) === 0);
+  }
+}
+for (const mode of [M.walk, M.run]) for (const sign of [-1, 1]) {
+  for (const ticks of [[4], [2], [1], [1, 7, 2, 3, 1, 5, 4, 1]]) {
+    for (const which of ['queued', 'late', 'past', 'skip', 'grade', 'short', 'reverse']) bend(mode, sign, ticks, which);
+  }
+}
+for (const mode of [M.walk, M.run]) for (const angle of [-.19, .19]) {
+  const F = actor();
+  F.piece(0, M.look, 0, 0, 0, 0, 0, 0, 0, 1, 0);
+  F.piece(0, mode, 0, 0, 0, 1, Math.sin(angle), 0, Math.cos(angle), 2, angle);
+  for (const now of [.985, 1.002, 1.01, 1.032, 1.1]) {
+    F.dt = F.clock ? now - F.clock : .01; F.clock = now; F.flush();
+    close(F.men[3], angle * (1 - Math.exp(-8 * Math.max(0, now - 1))));
+  }
+}
+console.log('Both directions, queued and late, cuts, slopes, short pieces and reversals');
+console.log('Long frame reach limits', clipped, 'maximum shortening in mm', (shortening * 1000).toFixed(3));
