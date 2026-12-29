@@ -8,7 +8,7 @@ import { SHADOW } from '../engine/shadows.js';
 import { KIND } from './kit.js';
 import { decalTexture } from './decals.js';
 import { LED, LED_GLSL } from './headsigns.js';
-import { aim, sees, merge, layoutOf, release, Group, CopyData, COPIES, EXT } from '../engine/batch.js';
+import { aim, outside, merge, layoutOf, release, Group, CopyData, COPIES, EXT } from '../engine/batch.js';
 
 // Material for everything built with the kit. Surface kind picks the finish; noise is in object space so it sticks to moving things.
 const VERT = /* glsl */`${PHOTOCELL}
@@ -147,9 +147,9 @@ class Shelf {
   main(cam) {
     this.send(); const G = this.view, W = this.panes, eye = cam.position, wide = Math.tan(cam.fov * Math.PI / 360); aim(cam); G.begin(); W?.begin();
     for (const s of this.sets) {
-      const { c, F, solid, pane, base, far, fade } = s, L = F.length, zoom = Math.min(s.widest, wide / s.wide), b = s.ball; if (b && (sees(b[0], b[1], b[2], b[3]) < 0 || (Math.hypot(b[0] - eye.x, b[1] - eye.y, b[2] - eye.z) - b[3]) * zoom > far)) continue;
+      const { c, F, solid, pane, base, far, fade } = s, L = F.length, zoom = Math.min(s.widest, wide / s.wide), b = s.ball; if (b && (outside(b[0], b[1], b[2], b[3]) || (Math.sqrt((b[0] - eye.x) ** 2 + (b[1] - eye.y) ** 2 + (b[2] - eye.z) ** 2) - b[3]) * zoom > far)) continue;
       for (let i = 0; i < s.limit; i++) {
-        const x = c[i * 4], y = c[i * 4 + 1], z = c[i * 4 + 2], r = c[i * 4 + 3], dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) * zoom; if (d > far || r <= 0 || sees(x, y, z, r) < 0) continue;
+        const x = c[i * 4], y = c[i * 4 + 1], z = c[i * 4 + 2], r = c[i * 4 + 3], dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) * zoom; if (d > far || r <= 0 || outside(x, y, z, r)) continue;
         let l = 0; while (l < L && d > F[l]) l++; if (l >= L) continue; const t = (F[l] - d) / (F[l] * fade), k = base + i; // t runs 1 -> 0 across the band in which this level dissolves into the next
         if (t >= 1) { G.put(solid[l], k, 1); if (pane[l] >= 0) W.put(pane[l], k, 1); continue; } const f = Math.max(0.001, t); G.put(solid[l], k, f); if (pane[l] >= 0) W.put(pane[l], k, f); if (l + 1 < L) { G.put(solid[l + 1], k, -f); if (pane[l + 1] >= 0) W.put(pane[l + 1], k, 1 - f); }
       }
@@ -158,8 +158,8 @@ class Shelf {
   shadow(cam, eye) {
     this.send(); const { cams, size } = this.engine.shadows, n = cams.indexOf(cam), G = this.casts[n]; this.casts.forEach(g => { g.visible = false; }); if (!G) return; const least = (cam.right - cam.left) / size * 1.2; aim(cam); G.begin(); // what is smaller than a texel casts nothing
     for (const s of this.sets) {
-      const { c, F, cast, base, shadowBias: q, shadowFar } = s, L = F.length, b = s.ball; if (b && (sees(b[0], b[1], b[2], b[3]) < 0 || Math.hypot(b[0] - eye.x, b[1] - eye.y, b[2] - eye.z) * q - b[3] > shadowFar)) continue;
-      for (let i = 0, end = least > 0 ? s.limit : s.n; i < end; i++) { const x = c[i * 4], y = c[i * 4 + 1], z = c[i * 4 + 2], r = c[i * 4 + 3]; if (r < least || sees(x, y, z, r) < 0) continue; const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z) * q; if (d - r > shadowFar) continue; let l = 0; while (l < L && d > F[l]) l++; if (l < L && cast[l] >= 0) G.put(cast[l], base + i, 1); }
+      const { c, F, cast, base, shadowBias: q, shadowFar } = s, L = F.length, b = s.ball; if (b && (outside(b[0], b[1], b[2], b[3]) || Math.sqrt((b[0] - eye.x) ** 2 + (b[1] - eye.y) ** 2 + (b[2] - eye.z) ** 2) * q - b[3] > shadowFar)) continue;
+      for (let i = 0, end = least > 0 ? s.limit : s.n; i < end; i++) { const x = c[i * 4], y = c[i * 4 + 1], z = c[i * 4 + 2], r = c[i * 4 + 3]; if (r < least || outside(x, y, z, r)) continue; const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) * q; if (d - r > shadowFar) continue; let l = 0; while (l < L && d > F[l]) l++; if (l < L && cast[l] >= 0) G.put(cast[l], base + i, 1); }
     } G.end();
   }
 }
