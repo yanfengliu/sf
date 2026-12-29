@@ -20,7 +20,7 @@ export function ways({ P, W, F }, names = null) { // names: gets one word for ev
       steps[z.id] = { y: z.y, step: z.step };
       // The handrails along the open sides of the inset stair must
       // constrain the guide as well as the visitor on foot.
-      if (r.o2?.approach?.wingStair && z.step.up > 0.45) {
+      if (r.o2?.approach?.wingStair && z.step.up > 0.45 || r.o2?.approach?.stairSides && z.step.up < -0.45) {
         const t = between(z, w.loops), q = z.step;
         const base = Math.min(q.sill, z.y) - 0.05, top = Math.max(q.sill, z.y) + 0.85;
         for (const [i, u] of [t.lo, t.hi].entries()) {
@@ -44,7 +44,14 @@ export function ways({ P, W, F }, names = null) { // names: gets one word for ev
   for (const d of P.doors) { const hold = id => { const w = id >= 0 && W.get(id); if (w) for (const s of w.segs) for (const o of s.doors) if (o.door === d) return { s, o, z: P.zones[id] }; return null; }, A = hold(d.a), B = d.b >= 0 ? hold(d.b) : null; if (!A || (d.b >= 0 && !B)) continue;
     const { s, o } = A, mid = (o.s0 + o.s1) / 2, c = along(s, mid), n = s.n, wide = o.s1 - o.s0, ya = A.z.y, out = d.b < 0, y = out ? d.y ?? ya : Math.max(ya, B.z.y), deep = out ? 60 : (c[0] - B.s.a[0]) * n[0] + (c[1] - B.s.a[1]) * n[1], id = doors.length; what = `door${d.id}`; if (deep < -5 || deep > 1500) continue;
     const e = [c[0] - n[0] * deep, c[1] - n[1] * deep], put = (p, q, y0, y1, h) => strip.push(m(p[0]), m(p[1]), y0, m(q[0]), m(q[1]), y1, h, 0, 0); put([c[0] + n[0] * 30, c[1] + n[1] * 30], [e[0] - n[0] * 30, e[1] - n[1] * 30], y, y, m(wide) / 2);
-    const jamb = d.fit?.slim ? 6 : 20; for (const u of [o.s0 + jamb, o.s1 - jamb]) side(along(s, u), along(s, u, -deep), y - 0.3, y + 2); for (const [q, p, k, h] of [[ya, c, 1, A.z], ...(out ? [] : [[B.z.y, e, -1, B.z]])]) { const up = y - q; if (up < 0.06 || h.step) continue; const L = 250 * Math.max(0, Math.ceil(up / 0.2 - 0.02) - 1) + 60; put([p[0] + n[0] * k * L, p[1] + n[1] * k * L], p, q, y, m(wide) / 2 + 0.08); }
+    const jamb = d.fit?.slim ? 6 : 20; for (const u of [o.s0 + jamb, o.s1 - jamb]) side(along(s, u), along(s, u, -deep), y - 0.3, y + 2); for (const [q, p, k, h] of [[ya, c, 1, A.z], ...(out ? [] : [[B.z.y, e, -1, B.z]])]) { const up = y - q; if (up < 0.06 || h.step) continue; const L = 250 * Math.max(0, Math.ceil(up / 0.2 - 0.02) - 1) + 60; put([p[0] + n[0] * k * L, p[1] + n[1] * k * L], p, q, y, m(wide) / 2 + 0.08);
+      if (!out && up > 0.45 && r.o2?.approach?.stairSides) for (const i of [1, -1]) {
+        // The sides of a short flight below a high internal doorway are
+        // solid. A diagonal shortcut here skips two or more treads.
+        const x = p[0] + n[1] * i * (wide / 2 + 80), z = p[1] - n[0] * i * (wide / 2 + 80);
+        side([x, z], [x + n[0] * k * (L - 60), z + n[1] * k * (L - 60)], q, y);
+      }
+    }
     doors.push({ id: d.id, a: d.a, b: d.b, kind: d.kind, at: [m(c[0]), m(c[1])], n, w: m(wide), deep: m(deep), y, ...(d.kind === 'double' || d.fit?.two || d.swing?.n > 1 ? { two: 1 } : {}), ...(d.glass?.open || d.fit?.leaf === false ? { free: 1 } : {}) }); if (out && !d.garden && !o.garage) gates.push({ id, door: d.id, room: d.a, at: [m(c[0]), m(c[1])], n, w: m(wide), y, shop: !!d.shop, reach: reachOf(r, S, c, n) }); }
   for (const p of F.pieces) { if (p.flat || p.y > 1500 || p.d < THIN || LIGHT.test(p.kind) && p.kind !== 'floorlamp') continue; const z = P.zones[p.room], y = z.y + p.y / 1000, h = p.kind === 'floorlamp' ? 1.7 : p.h / 1000; if (y + h < z.y + 0.3) continue; what = `${p.kind} in ${z.name}${z.id}`; const s = [p.n[1], -p.n[0]], a = Math.max(20, p.w / 2 - 40), b = Math.max(20, p.d / 2 - 40), q = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => [p.at[0] + s[0] * u + p.n[0] * v, p.at[1] + s[1] * u + p.n[1] * v]); q.forEach((c, i) => side(c, q[(i + 1) % 4], y, y + h)); }
   for (const g of gates) strip.push(g.at[0], g.at[1], g.y, g.at[0] - g.n[0] * (g.reach + 0.45), g.at[1] - g.n[1] * (g.reach + 0.45), g.y, Math.max(0.2, g.w / 2 + 0.05), 0, 3); // the recess in front of the street door, out to the pavement

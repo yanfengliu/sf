@@ -74,17 +74,20 @@ export class Walker {
     // A home visit has its own measured route up the stairs.
     const into = s ? 1.5 : access?.hallDepth ?? 1.5;
     const service = access?.alley && (s ? this.it.houses.get(s.i)?.ways?.gates.some(g => g.door === d.id && !g.shop) : d.kind !== 'shop');
-    const turned = !!access?.turn, landing = turned || !!access?.flight || !!access?.side?.wing || service;
-    const reach = d.reach ?? (service ? 0.3 : access?.twin ? access.hall : turned && !access.corner ? 0.95 : landing ? 0.4 : 0);
-    const at = (access?.tread ? [0.17, 0.21] : landing ? [0.52, 0.65] : [2.8, 2.2, 1.7, 1.3]).map(k => k + reach).map(k => [d.x + d.n[0] * k, d.z + d.n[1] * k]).find(p => !S?.inside(...p)); if (!at) return false; this.going = null; this.led = false; if (c.mode === 'walk' && this.h) c.setMode('fly');
-    c.flyTo({ at, y: (landing || access?.bridge ? d.y : Math.max(this.ground(...at), Math.min(d.y, this.ground(...at) + 0.9))) + EYE, look: [d.x, d.y + 1.45, d.z], fov: 60 }, () => { c.setMode('walk'); if (landing || access?.bridge) Object.assign(c, { foot: d.y, footV: 0, drop: null }); this.going = { d, t: 0, s, landing, into, k: 0, v: 0, least: 1e9, still: 0 }; }); return true;
+    // Short flights with no upper landing start on the pavement. A clicked
+    // facade door need not carry the measured depth of its recess.
+    const pavement = access?.landing === 0 && access.flight < 1;
+    const turned = !!access?.turn, landing = turned || !!access?.flight && !pavement || !!access?.side?.wing || service;
+    const reach = d.reach ?? (service ? 0.3 : access?.twin ? access.hall : turned && !access.corner ? 0.95 : landing ? 0.4 : d.gate ? this.doors.gateDepth(d) : 0);
+    const at = (access?.tread && !pavement ? [0.17, 0.21] : landing ? [0.52, 0.65] : [2.8, 2.2, 1.7, 1.3]).map(k => k + reach).map(k => [d.x + d.n[0] * k, d.z + d.n[1] * k]).find(p => !S?.inside(...p)); if (!at) return false; this.going = null; this.led = false; if (c.mode === 'walk' && this.h) c.setMode('fly');
+    c.flyTo({ at, y: (landing || access?.bridge ? d.y : pavement ? this.ground(...at) : Math.max(this.ground(...at), Math.min(d.y, this.ground(...at) + 0.9))) + EYE, look: [d.x, d.y + 1.45, d.z], fov: 60 }, () => { c.setMode('walk'); if (landing || access?.bridge) Object.assign(c, { foot: d.y, footV: 0, drop: null }); this.going = { d, t: 0, s, landing, into, k: 0, v: 0, least: 1e9, still: 0 }; }); return true;
   }
   // One frame of that walk. It waits at the door for as long as the rooms behind it take, at most six seconds (twenty on the way home), three times that while the page is still getting rooms ready at all.
   guide(c) {
     if (this.going.air) { this.air(c, this.going); return; }
     const g = this.going, home = g.s && !this.it.expect ? this.it.houses.get(g.s.i)?.rooms?.get(g.s.room) : null; if (home) this.it.expect = { i: g.s.i, home: home.home }; const p = c.cam.position, d = g.d, off = (p.x - d.x) * d.n[0] + (p.z - d.z) * d.n[1]; g.t += this.it.open ? this.dt : this.dt / 3; if (c.mode !== 'walk' || c.trip || c.keys.size || c.drag?.moved > 3) { this.stop('left'); return; } if (g.s && this.h?.i === g.s.i) { this.led = true; this.lead(c, g); return; }
     if (g.t > (g.s ? 20 : d.open > 0.3 ? 12 : 6)) { if (g.s) this.other(g.s, 'door'); else this.stop('door'); return; } if (!g.s) { if (off < g.least - 0.04) { g.least = off; g.still = 0; } else g.still += this.dt; } if (off < -g.into || !g.s && off < -0.4 && g.still > 0.6) {
-      if (g.landing && off >= -1.5 && this.h) this.faceHall(c, d);
+      if ((g.landing || g.into < 1.5) && off >= -1.5 && this.h) this.faceHall(c, d);
       this.stop('there'); return;
     } // in, or as far in as the hall goes
     const to = off > 0.4 ? [d.x - p.x, d.z - p.z] : [-d.n[0], -d.n[1]], yaw = Math.atan2(-to[0], -to[1]), turn = Math.atan2(Math.sin(yaw - c.tyaw), Math.cos(yaw - c.tyaw)); c.tyaw += turn * ease(this.dt, 0.25); c.tpitch += (-0.04 - c.tpitch) * ease(this.dt, 0.5);
@@ -188,7 +191,16 @@ export class Walker {
   gateway(p, dt) {
     const [ox, oz] = this.was; for (const { h, W, g } of this.gates) {
       const [x, z] = W.toPlan(p.x, p.z), [x0, z0] = W.toPlan(ox, oz), d = this.outside(g, x, z), into = (x - x0) * g.n[0] + (z - z0) * g.n[1], step = Math.hypot(x - x0, z - z0), half = Math.max(0.2, g.w / 2 + 0.05); if (d > g.reach + 1.7 || d < -0.1 || into < step * 0.3 || step < 1e-5) continue;
-      const t = [-g.n[1], g.n[0]], u = (x - g.at[0]) * t[0] + (z - g.at[1]) * t[1], over = Math.abs(u) - (half - 0.1); if (over > 0.55) continue; if (over > 0) { const s = -Math.sign(u) * Math.min(over, 1.4 * dt), [a, b] = W.toWorld(x + t[0] * s, z + t[1] * s); p.x = a; p.z = b; } if (d > g.reach + 0.43 || over > 0.09) continue;
+      const t = [-g.n[1], g.n[0]], u = (x - g.at[0]) * t[0] + (z - g.at[1]) * t[1], over = Math.abs(u) - (half - 0.1); if (over > 0.55) continue; if (over > 0) { const s = -Math.sign(u) * Math.min(over, 1.4 * dt), [a, b] = W.toWorld(x + t[0] * s, z + t[1] * s); p.x = a; p.z = b; } if (over > 0.09) continue;
+      // In a narrow hall the door may open into the porch. Wait outside
+      // the swing of both leaves before stepping over to the indoor map.
+      const leaf = this.it.hinges?.front?.(h.i, g.door);
+      if ((leaf?.out || leaf?.gate) && leaf.kind === 'home' && leaf.open < 0.995 && Math.abs(this.tied?.foot - leaf.y) < 1.6) {
+        const stop = this.doors.waitForGate(leaf, BODY, this.may(leaf));
+        const ahead = (p.x - leaf.x) * leaf.n[0] + (p.z - leaf.z) * leaf.n[1];
+        if (d <= g.reach + 0.43 || ahead < stop) { p.x = ox; p.z = oz; return null; }
+      }
+      if (d > g.reach + 0.43) continue;
       const u0 = (x0 - g.at[0]) * t[0] + (z0 - g.at[1]) * t[1], d0 = Math.min(g.reach + 0.42, this.outside(g, x0, z0)), v = Math.max(0.03 - half, Math.min(half - 0.03, u0)), feet = this.floor(ox, oz) - this.base(h), from = [g.at[0] - g.n[0] * d0 + t[0] * v, g.at[1] - g.n[1] * d0 + t[1] * v]; if (!W.floor(from[0], from[1], feet) || Math.abs(W.floor(from[0], from[1], feet).y - feet) > 0.6) continue; return { h, from, feet };
     } return null;
   }
