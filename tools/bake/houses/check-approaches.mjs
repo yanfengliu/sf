@@ -145,6 +145,12 @@ for await (const { table, south } of houseSections()) {
         const sleep = a => a.F.uses.filter(p => p.kind === 'sleep').map(p => [p.room, p.places]);
         assert.deepEqual(sleep(L), sleep(previous));
       } else assert.equal(unseen(L, list).bare.length, 0, 'Missing a window behind the moved tunnel');
+      if (!bay && !spec.flight && prior.levels.length === 1) {
+        const units = P => P.homes.map(h => [h.id, h.beds, h.baths]);
+        const beds = a => a.F.uses.filter(p => p.kind === 'sleep').map(p => p.places);
+        assert.deepEqual(units(L.P), units(prior));
+        assert.deepEqual(beds(L), beds(previous));
+      }
     }
     if (spec?.along) {
       const names = P => P.zones.map(z => [z.id, z.k, z.use, z.home]);
@@ -192,7 +198,7 @@ for await (const { table, south } of houseSections()) {
   }
 }
 assert.equal(walks.size, 0);
-assert.equal(hits.size, roofsOnly ? 6 : entriesOnly || setbackOnly ? 1 : cornerOnly ? 2 : notchOnly ? 3 : 33);
+assert.equal(hits.size, roofsOnly ? 6 : entriesOnly || setbackOnly ? 1 : cornerOnly ? 2 : notchOnly ? 4 : 34);
 
 // Replay the generated routes for every home and workplace in
 // the buildings where fixing a threshold changed the room layout.
