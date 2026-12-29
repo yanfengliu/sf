@@ -144,8 +144,8 @@ class Shelf {
     if (this.moving) for (const g of this.casts) g.moves = true; for (const s of sets) s.lods = null; // merged by now
   }
   send() { if (!this.stale) return; this.stale = false; const D = this.data; for (const s of this.sets) for (let i = 0; i < s.n; i++) { const k = s.base + i; D.set(k, s.M, i * 16); D.tint(k, s.T, i * 4); if (s.P) D.was(k, s.P, i * 16); } D.send(); }
-  main(cam) {
-    this.send(); const G = this.view, W = this.panes, eye = cam.position, wide = Math.tan(cam.fov * Math.PI / 360); aim(cam); G.begin(); W?.begin();
+  main(eye, wide) {
+    this.send(); const G = this.view, W = this.panes; G.begin(); W?.begin();
     for (const s of this.sets) {
       const { c, F, solid, pane, base, far, fade } = s, L = F.length, zoom = Math.min(s.widest, wide / s.wide), b = s.ball; if (b && (outside(b[0], b[1], b[2], b[3]) || (Math.sqrt((b[0] - eye.x) ** 2 + (b[1] - eye.y) ** 2 + (b[2] - eye.z) ** 2) - b[3]) * zoom > far)) continue;
       for (let i = 0; i < s.limit; i++) {
@@ -155,8 +155,10 @@ class Shelf {
       }
     } G.end(); W?.end();
   }
-  shadow(cam, eye) {
-    this.send(); const { cams, size } = this.engine.shadows, n = cams.indexOf(cam), G = this.casts[n]; this.casts.forEach(g => { g.visible = false; }); if (!G) return; const least = (cam.right - cam.left) / size * 1.2; aim(cam); G.begin(); // what is smaller than a texel casts nothing
+  shadow(n, eye, least) {
+    this.send(); const G = this.casts[n]; for (const g of this.casts) g.visible = false;
+    if (!G) return;
+    G.begin();
     for (const s of this.sets) {
       const { c, F, cast, base, shadowBias: q, shadowFar } = s, L = F.length, b = s.ball; if (b && (outside(b[0], b[1], b[2], b[3]) || Math.sqrt((b[0] - eye.x) ** 2 + (b[1] - eye.y) ** 2 + (b[2] - eye.z) ** 2) * q - b[3] > shadowFar)) continue;
       for (let i = 0, end = least > 0 ? s.limit : s.n; i < end; i++) { const x = c[i * 4], y = c[i * 4 + 1], z = c[i * 4 + 2], r = c[i * 4 + 3]; if (r < least || outside(x, y, z, r)) continue; const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) * q; if (d - r > shadowFar) continue; let l = 0; while (l < L && d > F[l]) l++; if (l < L && cast[l] >= 0) G.put(cast[l], base + i, 1); }
@@ -167,10 +169,21 @@ class Shelves {
   constructor(engine) { this.engine = engine; this.bins = new Map(); this.done = []; this.moves = 'some'; (engine.sets ??= []).push(this); }
   add(set) { const { mat, geo } = set.lods[0], k = mat.main.id + layoutOf(geo); if (!this.bins.has(k)) this.bins.set(k, []); this.bins.get(k).push(set); }
   flush() { if (!this.bins.size) return; const bins = [...this.bins.values()]; this.bins.clear(); for (const sets of bins) { const live = sets.filter(s => s.n); if (live.length) this.done.push(new Shelf(this.engine, live[0].lods[0].mat, live)); } }
-  main(cam) { this.flush(); for (const s of this.done) s.main(cam); }
+  // All shelves in this pass use the same camera. Read it again on every pass, even when reusing its object.
+  main(cam) {
+    this.flush(); aim(cam);
+    const wide = Math.tan(cam.fov * Math.PI / 360);
+    for (const s of this.done) s.main(cam.position, wide);
+  }
   movers(f) { for (const s of this.done) if (s.moving) for (const t of s.sets) for (let i = 0; i < t.n; i++) if (t.c[i * 4 + 3] > 0) f(t.c[i * 4], t.c[i * 4 + 1], t.c[i * 4 + 2], t.c[i * 4 + 3]); }
   // what: 'still' or 'moving' for only that half, see lamps.shadows.js.
-  shadow(cam, eye, what) { this.flush(); for (const s of this.done) if (!what || s.moving === (what === 'moving')) s.shadow(cam, eye); }
+  shadow(cam, eye, what) {
+    this.flush();
+    const { cams, size } = this.engine.shadows, n = cams.indexOf(cam);
+    if (n >= 0) aim(cam);
+    const least = n < 0 ? 0 : (cam.right - cam.left) / size * 1.2; // what is smaller than a texel casts nothing
+    for (const s of this.done) if (!what || s.moving === (what === 'moving')) s.shadow(n, eye, least);
+  }
 }
 const all = new WeakMap(), shelves = engine => { let s = all.get(engine); if (!s) all.set(engine, s = new Shelves(engine)); return s; };
 // A single object that moves: remembers last frame's matrix so motion vectors are right. still: it is set down once, so street lamps may keep its shadow.
