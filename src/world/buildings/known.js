@@ -24,6 +24,10 @@ export const KNOWN = [
   { at: [-3308, 8473.25], set: { tops: { clearance: [0.4, 2.65] }, approach: { entryDepth: 1.25, hallDepth: 0.58, outward: true } } },
   { at: [-3199.5, 8684.5], set: { tops: { clearance: [0.4, 2.65] }, approach: { hallDepth: 0.65 } } },
   { at: [-2005, 9162], set: { tops: { clearance: [3.64, 4.70] } } },
+  // The diagonal wall meets a party wall. Keep the jamb, the full
+  // swing on the landing and the outer grille clear of the corner.
+  { at: [-2567, 10315.5], set: { approach: { along: 1.275, entryDepth: 1.38, outward: true } } },
+
   // Southern sills, matched to the finished ground and the measured lot lines.
   // The stairs themselves are inferred. drop and landing are metres, turn is
   // the direction from the upper door towards its garage along the frontage.

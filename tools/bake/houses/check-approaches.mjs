@@ -32,6 +32,7 @@ import { marsh } from '../../../src/world/ponds/belts.js';
 import { ponds } from '../../../src/world/ponds/list.js';
 
 // Add --entries to replay just the three small entry examples.
+const cornerOnly = process.argv.includes('--corner-entry'); // narrow opening on a diagonal frontage
 const roofsOnly = process.argv.includes('--roof-entries'); // just the six low roof cells
 const entriesOnly = process.argv.includes('--entries');
 const read = name => unpack(fs.readFileSync(path.join(OUT, name + '.bin')));
@@ -40,13 +41,14 @@ const shops = openShops(await read('shops')), lakes = ponds(await read('ponds'))
 const sites = new Map(), hits = new Set();
 // One landing on a cross slope, one turn past a basement window,
 // and an angled corner where the guessed gate led into the wall.
-const walks = new Set(roofsOnly ? [] : [place(-1894.75, 9929), place(-1571.5, 9891.75), place(-1459, 10175.75)]);
+const walks = new Set(roofsOnly || cornerOnly ? [] : [place(-1894.75, 9929), place(-1571.5, 9891.75), place(-1459, 10175.75)]);
 let tested = 0;
 for await (const { table, south } of houseSections()) {
   for (let i = 0; i < table.n; i++) {
     const at = centre(table, i), set = knownAt(...at)?.set, roof = set?.tops?.clearance;
     if (roofsOnly && !roof) continue;
     const spec = set?.approach ?? (roof && set.tops);
+    if (cornerOnly && !spec?.along) continue;
     const visit = walks.delete(place(...at));
     if (!visit && (entriesOnly || !spec)) continue;
     tested++;
@@ -67,10 +69,15 @@ for await (const { table, south } of houseSections()) {
     for (const [j, w] of old.entries()) {
       assert.equal(w.kind, list[j].kind);
       if (spec?.entryDepth && (j === entries[0].no || w.over)) {
-        // Same axis, width and sill. The shorter recess clears an inside corner.
-        for (const key of ['n', 'w', 'y0', 'y1']) assert.deepEqual(list[j][key], w[key]);
+        // A shorter reveal moves the opening out along its normal.
+        // On a diagonal frontage it must also move along the wall.
+        for (const key of ['n', 'y0', 'y1']) assert.deepEqual(list[j][key], w[key]);
+        if (spec.along) assert(Math.abs(list[j].w - w.w) < 1e-9); else assert.equal(list[j].w, w.w);
         const shift = doorReach(r, old[entries[0].no]) - spec.entryDepth;
-        for (const end of ['a', 'b']) for (const k of [0, 1]) assert(Math.abs(list[j][end][k] - w[end][k] - shift * w.n[k]) < 0.001);
+        for (const end of ['a', 'b']) for (const k of [0, 1]) {
+          const along = spec.along ? 0.385 * (w.b[k] - w.a[k]) / w.w : 0;
+          assert(Math.abs(list[j][end][k] - w[end][k] - shift * w.n[k] - along) < 0.001);
+        }
       } else if (!(spec?.side && (j === entries[0].no || w.over))) {
         for (const key of ['a', 'b', 'n', 'y0', 'y1']) assert.deepEqual(list[j][key], w[key]);
       }
@@ -97,23 +104,30 @@ for await (const { table, south } of houseSections()) {
     if (spec?.twin) assert.equal(L.P.homes.length, L.P.F.units);
     if (spec?.wingStair) assert(L.P.stairs.some(s => s.from === 1 && s.to === 2));
     const homes = new Set(L.P.homes.map(h => h.id + '/' + h.kind));
-    for (const h of layout(base, old, facts).P.homes) assert(homes.has(h.id + '/' + h.kind), 'Missing unit ' + h.id);
+    const prior = layout(base, old, facts).P;
+    if (spec?.along) {
+      const names = P => P.zones.map(z => [z.id, z.k, z.use, z.home]);
+      assert.deepEqual(names(L.P), names(prior));
+      assert.equal(L.P.stairs.length, prior.stairs.length);
+      assert(match(entries[0]).w >= 0.94, 'Corner clips the door');
+    }
+    for (const h of prior.homes) assert(homes.has(h.id + '/' + h.kind), 'Missing unit ' + h.id);
     W.porch = porches(r, W.gates, W.frame, r.y);
     if (visit) assert.equal(L.P.homes.length, 1);
-    if (visit || (roof && L.P.homes.length) || spec?.twin || spec?.wingStair) checkVisits(L, W, spec?.outward && entries[0]);
+    if (visit || (roof && L.P.homes.length) || spec?.twin || spec?.wingStair || spec?.along) checkVisits(L, W, spec?.outward && entries[0]);
     if (!spec) continue;
     for (const d of entries) {
       const x = (d.a[0] + d.b[0]) / 2, z = (d.a[1] + d.b[1]) / 2, y = d.y0;
       const sheet = sheetAt(x, z), rows = sites.get(sheet) ?? [];
       sites.set(sheet, rows);
       for (const side of spec.alley ? [-1, 1] : [0]) {
-        rows.push({ r, W, gate: match(d), d, x, z, y, depth: doorReach(r, list[d.no]), spec: roof ? { ...spec, bridge: 1.05 } : spec, side });
+        rows.push({ r, W, gate: match(d), d, x, z, y, depth: doorReach(r, list[d.no]), spec: roof || spec.along ? { ...spec, bridge: 1.05 } : spec, side });
       }
     }
   }
 }
 assert.equal(walks.size, 0);
-assert.equal(hits.size, roofsOnly ? 6 : entriesOnly ? 1 : 27);
+assert.equal(hits.size, roofsOnly ? 6 : entriesOnly || cornerOnly ? 1 : 28);
 
 // Replay the generated routes for every home and workplace in
 // the buildings where fixing a threshold changed the room layout.
@@ -306,5 +320,5 @@ for (const [sheet, rows] of sites) {
   const ground = new Lay(lay.P, lay.I, lay.K, box);
   for (const row of rows) test(row, ground);
 }
-if (!entriesOnly && !roofsOnly) assert(insideFlights >= 2, 'Missing the two short halls before an indoor flight');
+if (!entriesOnly && !roofsOnly && !cornerOnly) assert(insideFlights >= 2, 'Missing the two short halls before an indoor flight');
 console.log(tested, 'buildings,', runs, 'tracks, highest step', rise.toFixed(3), 'm, overhead', Number.isFinite(clearance) ? clearance.toFixed(3) + ' m' : 'open');
