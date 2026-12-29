@@ -466,6 +466,90 @@ function shopFlights(P) {
     for (const q of s.path.slice(1, -1)) q[1] = s.y0 + height * Math.ceil(s.n / 2) / s.n;
   }
 }
+// A shared stair still serves both landings. A walk-up sometimes has more
+// floors than recorded flats. Only then try a second, straight private
+// flight wholly inside the top flat, after all assignments and entrances.
+function flightOptions(P, h, turn) {
+  const [a, b] = h.floors, A = P.at.get(a), B = P.at.get(b);
+  if (h.floors.length !== 2 || b !== a + 1 || !A?.free || !B?.free || A.y + 2.3 > B.y ||
+      !P.stairs.some(f => f.owner < 0 && f.from === a && f.to === b) ||
+      P.stairs.some(f => f.owner === h.id) || ![a, b].every(k => P.doors.some(d =>
+        d.k === k && d.kind === 'front' && P.zones[d.a]?.home === h.id && P.zones[d.b]?.public))) return [];
+  const rooms = [a,b].map(k => P.zones.filter(z => z.home === h.id && z.k === k && !z.public && !/stair|well|void|loft|lift/.test(z.use)));
+  const open = rooms.map(rs => rs.filter(z => /^(hall|study|family|living|dining)$/.test(z.name)));
+  const avoid = [], pad = (p,q,w) => avoid.push([Math.min(p[0],q[0])-w, Math.min(p[1],q[1])-w, Math.max(p[0],q[0])+w, Math.max(p[1],q[1])+w]);
+  for (const d of P.doors) if (d.k === a || d.k === b) pad(d.p,d.q,370);
+  for (const l of [A,B]) {
+    for (const v of [...l.wins,...l.doors]) {
+      const [x,z] = v.at, [u,w] = v.n, d = v.w * 500;
+      pad([x-w*d,z+u*d], [x+w*d,z-u*d], 250);
+    }
+    for (const s of l.seats ?? []) if (s.h > 90) avoid.push(box([s.loop]));
+  }
+  const step = treads(B.y - A.y), len = step * GO, list = [], bounds = [A,B].map(l => box(l.free));
+  const hits = (q,r) => q[0] < r[2] && q[1] < r[3] && q[2] > r[0] && q[3] > r[1];
+  const landing = (i,r) => open[i].find(z => hits(z.b,r) && Math.abs(overlap(z.loops,r) - size(r)) < 1e-5);
+  const along = (i,d) => {
+    const lo = Math.max(...bounds.map(r => r[i])), hi = Math.min(...bounds.map(r => r[i+2])) - d, xs = new Set();
+    // Sample the normal flight first. For a cross flight, fit between
+    // door reveals with a half step across its width.
+    for (let u = lo; u <= hi; u += turn && i === 1 ? 150 : 300) xs.add(u);
+    for (const rs of rooms) for (const z of rs) for (const u of [z.b[i],z.b[i+2]]) for (const x of [u,u-d]) if (x >= lo && x <= hi) xs.add(x);
+    return xs;
+  };
+  const w = turn ? len : W1, d = turn ? W1 : len, zs = along(1,d);
+  for (const x of along(0,w)) for (const z of zs) {
+    const rect = [x,z,x+w,z+d];
+    if (avoid.some(r => hits(rect,r))) continue;
+    const left = turn ? [x-LAND,z,x,z+d] : [x,z-LAND,x+w,z], right = turn ? [x+w,z,x+w+LAND,z+d] : [x,z+d,x+w,z+d+LAND];
+    for (const back of [false,true]) {
+      const foot = back ? right : left, head = back ? left : right;
+      const lo = landing(0,foot), hi = lo && landing(1,head);
+      if (!hi) continue;
+      const touched = []; let cost = (lo.name === 'hall' ? 0 : 1) + (hi.name === 'hall' ? 0 : hi.name === 'family' ? .4 : 1);
+      for (const row of rooms) {
+        let total = 0;
+        for (const r of row) if (hits(r.b,rect)) {
+          const cut = overlap(r.loops,rect);
+          if (cut < 1e-7) continue;
+          const keep = /^(bed|living|guest|kitchen|bath|wc)$/.test(r.name);
+          if (r.area - cut < (keep ? 8 : 2.7) || cut > r.area * .42) break;
+          total += cut; touched.push(r.id);
+          cost += .33 + (keep ? .7 + 5.4*cut/r.area : 3*cut/r.area);
+        }
+        if (Math.abs(total - size(rect)) > .00002) { cost = Infinity; break; }
+      }
+      if (cost < Infinity) list.push({rect,foot,head,back,turn,touched,cost,step,a:lo.id,b:hi.id});
+    }
+  }
+  return list.sort((v,w) => v.cost - w.cost);
+}
+function privateFlight(P, h, t, relink) {
+  for (const id of t.touched) {
+    const q = P.zones[id], L = minus(q.loops,t.rect);
+    if (parts(L).length !== 1 || cutoff(L,650) > cutoff(q.loops,650) + .08) return;
+  }
+  const { rect, foot, head, step, a, b } = t, [x,z,X,Z] = rect, [from,to] = h.floors;
+  const y0 = P.at.get(from).y, y1 = P.at.get(to).y;
+  const at = (start,y) => t.turn ? [start ? x : X, y, (z+Z)/2] : [(x+X)/2, y, start ? z : Z];
+  const s = { id: P.stairs.length, from, to, owner: h.id, dog:false, round:false, w: W1-90, n: step+1, y0,y1,rect,foot,head,a,b,path:[at(!t.back,y0),at(t.back,y1)] };
+  P.stairs.push(s); P.keep.push(rect,foot,head);
+  for (const id of t.touched) {
+    const q = P.zones[id];
+    q.loops = minus(q.loops,rect); q.area = area(q.loops); q.b = box(q.loops);
+  }
+  for (const k of h.floors) zone(P,P.at.get(k),h.id,'stair',quad(rect),{name:'stair',stair:s.id,rect,b:rect,wins:[],lit:0,front:0,rear:0});
+  for (const id of [...t.touched,P.zones.length-2,P.zones.length-1]) relink(P,P.zones[id]);
+  h.area -= 2*size(rect);
+  return s;
+}
+export function privateSteps(P, relink) {
+  if (P.lack.length) return;
+  homes: for (const h of P.homes) if (h.stairInside) {
+    for (const turn of [false,true]) for (const t of flightOptions(P,h,turn)) if (privateFlight(P,h,t,relink)) continue homes;
+  }
+}
+
 function stairZones(P) { const seen = new Set(); for (const s of P.stairs) for (const k of [s.from, s.to]) { const key = k + ':' + s.rect.join(); if (seen.has(key) || s.inHall === k) continue; seen.add(key); const l = P.at.get(k), p = within(l.loops, s.rect); if (p.length) zone(P, l, s.owner, 'stair', p, { stair: s.id, rect: s.rect }); } if (P.lift) for (const k of P.lift.levels) { const l = P.at.get(k), p = within(l.loops, P.lift.rect); if (p.length) zone(P, l, -1, 'lift', p, { rect: P.lift.rect }); } }
 // Whatever no zone has claimed goes to its neighbour, or becomes a store.
 function gaps(P) { for (const l of P.S.levels) for (const p of left(l.loops, P.zones.filter(z => z.k === l.k).map(z => z.loops))) { const A = area(p); let to = null, best = 0; for (const z of P.zones) if (z.k === l.k && !/well|stair|lift/.test(z.use)) { const t = touching(z.loops, p); if (t > best) { best = t; to = z; } } if (to && (A < 3.2 || best < 900)) { to.loops = join([to.loops, p]); to.area = area(to.loops); } else zone(P, l, to?.home ?? -1, 'small', p, { through: true, lost: true, public: to?.public }); } }

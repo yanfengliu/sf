@@ -1,7 +1,7 @@
 // What each room is for, and the doors between them. Input is a plan from plan.js; it gets names on its zones and a list of doors.
 // The choice is made over all combinations at once: the front room with the bay is the parlor, the kitchen lies at the rear or beside the dining room, baths stand over baths.
 import { rng } from '../buildings/geo.js';
-import { contacts, spans, touching } from './plan.js';
+import { contacts, spans, touching, privateSteps } from './plan.js';
 import { fitOf } from './trades.js';
 import { floorAt, stepIn } from './stoop.js';
 import { area, box, holds, minus, parts, within, cutoff, join, overlap } from './shape.js';
@@ -19,7 +19,7 @@ export function nameRooms(P) {
   for (const z of P.zones) if (z.home < 0 || !z.name) z.name ??= common(P, z);
   streetDoor(P);
   if (P.r.o2?.podium) arcade(P);
-  for (const z of P.zones.slice()) if (z.home < 0 && z.unit !== undefined) shopDoors(P, z.unit, [z, ...P.zones.filter(q => q !== z && q.k === z.k && q.home < 0 && q.public && /lobby|corridor/.test(q.use))]); for (const h of P.homes) frontDoor(P, h); commonDoors(P); reach(P); return P;
+  for (const z of P.zones.slice()) if (z.home < 0 && z.unit !== undefined) shopDoors(P, z.unit, [z, ...P.zones.filter(q => q !== z && q.k === z.k && q.home < 0 && q.public && /lobby|corridor/.test(q.use))]); for (const h of P.homes) frontDoor(P, h); commonDoors(P); reach(P); privateSteps(P, relink); return P;
 }
 const near = (P, a, b) => P.near.get(a.id < b.id ? a.id * 65536 + b.id : b.id * 65536 + a.id) ?? [], long = (P, a, b) => near(P, a, b)[0]?.len ?? 0;
 // What is left of a stretch of wall for doors. Nobody steps through a door into a strip that is hardly deeper than the wall, as it stays beside a stair along a slanted wall; and beside the steps behind the street door (stoop.js) the floor lies lower. s: on which side of the wall the room is.
