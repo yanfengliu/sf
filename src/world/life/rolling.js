@@ -56,9 +56,21 @@ export class Rolling {
   // ---- once a frame
   update(dt, clock) { this.dt = dt; this.clock = clock; this.digest(TURNS); }
   settle() { this.digest(Infinity); for (const s of this.live) if (this.a1[s] < Infinity) { this.on[s] = 0; this.item[s] = null; } else this.a0[s] = -9; this.live = this.live.filter(s => this.on[s]); }
+  // Grow only for rows we send. Keep the rows already filled in this frame,
+  // including their previous transforms, without advancing the frame twice.
+  grow(need, left) {
+    // One body and at most four wheels per remaining car. Even a sudden
+    // close view of the whole queue needs only one allocation per frame.
+    const old = this.data, next = new CopyData(need + 5 * left, true);
+    next.a.set(old.a);
+    old.uniform.value.dispose();
+    this.own.tCopy.value = next.uniform.value;
+    this.data = next;
+    return next.a;
+  }
   // Where everybody is now. Called by the engine once the camera is set.
   flush() {
-    const { Q, t, on, head, many, a0, a1, last, M, P, was, live, d, data, speed: V } = this, cam = this.engine.camera, e = cam.position, zoom = 2.1445 / cam.projectionMatrix.elements[5], C = this.clock, frame = ++this.frame, all = this.all; aim(cam); all.length = 0; let n = 0, k = 0, keep = 0; const need = live.length * 5; if (need * 32 > this.data.a.length) { this.data.uniform.value.dispose(); this.data = new CopyData(Math.ceil(need * 1.5), true); this.own.tCopy.value = this.data.uniform.value; return this.flush(); } const D = data.a;
+    const { Q, t, on, head, many, a0, a1, last, M, P, was, live, d, speed: V } = this, cam = this.engine.camera, e = cam.position, zoom = 2.1445 / cam.projectionMatrix.elements[5], C = this.clock, frame = ++this.frame, all = this.all; aim(cam); all.length = 0; let n = 0, k = 0, keep = 0, D = this.data.a;
     for (const s of live) {
       if (C > a1[s] + SOFT) { on[s] = 0; this.item[s].last = 0; this.item[s] = null; continue; } live[keep++] = s; let h = head[s], c = many[s], i = s * RING + h; while (c > 1 && t[s * RING + (h + 1) % RING] <= C) { h = (h + 1) % RING; c--; } head[s] = h; many[s] = c; if (!c) continue; i = s * RING + h; const o = i * W; let fx = Q[o], fz = Q[o + 1], rx = Q[o + 2], rz = Q[o + 3], yf = Q[o + 4], yr = Q[o + 5], tilt = Q[o + 6], run = Q[o + 7], steer = Q[o + 8]; const it = this.item[s];
       if (c > 1) { const j = s * RING + (h + 1) % RING, p = j * W, u = clamp((C - t[i]) / (t[j] - t[i] || 1), 0, 1); it.v = (Q[p + 7] - run) / (t[j] - t[i] || 1); fx += (Q[p] - fx) * u; fz += (Q[p + 1] - fz) * u; rx += (Q[p + 2] - rx) * u; rz += (Q[p + 3] - rz) * u; yf += (Q[p + 4] - yf) * u; yr += (Q[p + 5] - yr) * u; tilt += (Q[p + 6] - tilt) * u; run += (Q[p + 7] - run) * u; steer += (Q[p + 8] - steer) * u; }
@@ -67,7 +79,12 @@ export class Rolling {
       // The frame of the body: z from the front axle to the rear one, x to the right of the driver.
       const m = this.models[this.kind[s]]; let zx = rx - fx, zy = yr - yf, zz = rz - fz, l = Math.sqrt(zx * zx + zy * zy + zz * zz) || 1; zx /= l; zy /= l; zz /= l; l = hyp(zz, zx) || 1; let xx = zz / l, xy = 0, xz = -zx / l, yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx; if (tilt) { const cr = Math.cos(tilt), sr = Math.sin(tilt), ax = xx * cr + yx * sr, ay = xy * cr + yy * sr, az = xz * cr + yz * sr; yx = yx * cr - xx * sr; yy = yy * cr - xy * sr; yz = yz * cr - xz * sr; xx = ax; xy = ay; xz = az; }
       const px = fx - zx * m.front, py = yf - zy * m.front, pz = fz - zz * m.front, q = s * 12, fresh = last[s] !== frame - 1 || this.dt === 0; it.x = px; it.y = py; it.z = pz;
-      const dist = hyp(px - e.x, py + 0.7 - e.y, pz - e.z), far = dist * zoom, see = sees(px, py + 0.7, pz, RADIUS) >= 0, gone = far > FAR[3] || !see && dist > SHADE; const b = k * 32; if (!gone) { D[b] = xx; D[b + 1] = yx; D[b + 2] = zx; D[b + 3] = px; D[b + 4] = xy; D[b + 5] = yy; D[b + 6] = zy; D[b + 7] = py; D[b + 8] = xz; D[b + 9] = yz; D[b + 10] = zz; D[b + 11] = pz; D[b + 12] = it.tint[0]; D[b + 13] = it.tint[1]; D[b + 14] = it.tint[2]; D[b + 15] = 1; for (let j = 0; j < 12; j++) D[b + 16 + j] = fresh ? D[b + j] : M[q + j]; }
+      const dist = hyp(px - e.x, py + 0.7 - e.y, pz - e.z), far = dist * zoom, see = sees(px, py + 0.7, pz, RADIUS) >= 0, gone = far > FAR[3] || !see && dist > SHADE; const b = k * 32;
+      if (!gone) {
+        const need = k + 1 + (far < FAR[1] ? m.wheels.length : 0);
+        if (need * 32 > D.length) D = this.grow(need, live.length - keep);
+        D[b] = xx; D[b + 1] = yx; D[b + 2] = zx; D[b + 3] = px; D[b + 4] = xy; D[b + 5] = yy; D[b + 6] = zy; D[b + 7] = py; D[b + 8] = xz; D[b + 9] = yz; D[b + 10] = zz; D[b + 11] = pz; D[b + 12] = it.tint[0]; D[b + 13] = it.tint[1]; D[b + 14] = it.tint[2]; D[b + 15] = 1; for (let j = 0; j < 12; j++) D[b + 16 + j] = fresh ? D[b + j] : M[q + j];
+      }
       if (!fresh) P.set(it.M, q); M[q] = xx; M[q + 1] = yx; M[q + 2] = zx; M[q + 3] = px; M[q + 4] = xy; M[q + 5] = yy; M[q + 6] = zy; M[q + 7] = py; M[q + 8] = xz; M[q + 9] = yz; M[q + 10] = zz; M[q + 11] = pz; if (fresh) P.set(it.M, q); it.last = frame; it.alpha = Math.min(clamp((C - a0[s]) / SOFT, 0, 1), a1[s] < 1e300 ? clamp(1 - (C - a1[s]) / SOFT, 0, 1) : 1); if (it.deck) it.alpha *= this.engine.decks ?? 1; /* the freeways may arrive after the first picture, and nobody drives on air */ const run0 = fresh ? run : was[s * 2], steer0 = fresh ? steer : was[s * 2 + 1]; was[s * 2] = run % (m.R * TURN); was[s * 2 + 1] = steer; last[s] = frame; if (gone) continue;
       d.s[n] = s; d.copy[n] = k++; d.far[n] = far; d.dist[n] = dist; d.see[n] = see ? 1 : 0; d.alpha[n] = it.alpha; if (d.near[n] = far < FAR[1] ? 1 : 0) {
         wheels(D, b, m, run, steer, run0, steer0);

@@ -80,4 +80,40 @@ for (const [f, a, body, glass] of [
     assert.deepEqual(C.panes.rows, [[5, 0, .5], [6, 0, .5]]);
   }
 }
-console.log('Rolling wheel, fade, lookup and history checks passed');
+// Seven rows hold one close car and one distant car. While the second
+// one comes nearer, keep the first one's transform from the prior frame.
+let retired = 0;
+const small = C.data;
+small.a = D.subarray(0, 7 * 32);
+small.uniform.value.dispose = () => retired++;
+C.own = { tCopy: small.uniform };
+const seen = C.own.tCopy;
+function approach(t, z) {
+  C.state(0, [1, t, t, -8, t + 1, -5, 0, 0, t, .3, 0], 0, 0);
+  C.state(0, [0, t, 0, z, 0, z + 3, 0, 0, 4, 0, 0], 0, 0);
+  C.update(.05, t);
+  const frame = C.frame;
+  C.flush();
+  assert.equal(C.frame, frame + 1);
+}
+C.come(0, carNames[0], 0, 13, -1);
+try {
+  approach(1, -160);
+  assert.equal(C.data, small);
+  const previous = C.get(1).M.slice();
+  approach(1.05, -14);
+  assert.equal(retired, 1);
+  assert.equal(seen.value, C.data.uniform.value);
+  assert.deepEqual(C.data.a.slice(16, 28), previous);
+  const room = C.data;
+  C.a1[0] = 1.05;
+  approach(1.5, -16);
+  assert.equal(C.get(0), null);
+  C.come(0, carNames[0], 0, 23, 1.54);
+  approach(1.55, -12);
+  assert.equal(C.data, room);
+  assert.deepEqual(C.get(0).M, C.get(0).before);
+} finally {
+  C.data.uniform.value.dispose();
+}
+console.log('Rolling wheel, fade, lookup, growth and history checks passed');
