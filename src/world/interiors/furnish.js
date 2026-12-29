@@ -85,9 +85,53 @@ function arrange(c, k, D) {
       for (const s of q) for (let x = s.a; x + S <= s.b + 1; x += ST) { const w = s.g.s.wins.find(o => o.sill >= 760 && o.s1 > s.a && o.s0 < s.b), vs = (w ? Math.min(1.2, Math.abs(x + S / 2 - (w.s0 + w.s1) / 2) / 800) : 0.8) + dear; if (best && vs >= best.v) continue; for (const r of q) for (let y = r.a; ; y += ST) { if (y + V > r.b + 1) { if (y - ST + V >= r.b - 1 || r.b - V < r.a) break; y = r.b - V; } const same = r.i === s.i, gap = same ? Math.max(y - x - S, x - y - V) : 600; if (gap < -1) { if (y === r.b - V) break; continue; } const v = vs + Math.abs(gap - 600) / 900 + (tall(r.g, y, y + V) ? 0 : 2.5) + (fr && fr.g === r.g && Math.min(Math.abs(fr.a - y - V), Math.abs(y - fr.b)) < 150 ? 0.4 : 0); if (!best || v < best.v) best = { v, fr, sink: { g: s.g, kind: 'sink', a: x, b: x + S, use: 'wash' }, range: { g: r.g, kind: 'range', a: y, b: y + V, h: 920, use: 'cook', upper: true } }; if (y === r.b - V) break; } } } }
   if (!best) return null; const items = [best.sink, best.range]; if (best.fr) items.push(best.fr); let dish = c.old || c.R() < 0.35; for (const { g, b: end } of spans) { if (g.corner) { const o = k.legs[0]; items.push({ g, kind: 'counter', a: g.a, b: g.a + D, blind: true }, { g: o, a: o.b - D, b: o.b, upper: true, blind: true }, { g, a: g.a + 340, b: g.a + D, upper: true, blind: true }); } const on = [...items.filter(i => i.g === g && !i.blind), { a: end, b: end }].sort((p, q) => p.a - q.a); let u = g.corner ? g.a + D : g.a; for (const s of on) { let L = s.a - u; while (L > 40) { if (!dish && L >= 600) { dish = true; items.push({ g, kind: 'dishwasher', a: u, b: u + 600, upper: true }); u += 600; L -= 600; continue; } const w = L > 1250 ? 900 : L > 950 ? L / 2 : L; items.push({ g, kind: 'counter', a: u, b: u + w, upper: true }); u += w; L -= w; } u = Math.max(u, s.b); } } return items;
 }
+// In a narrow bathroom the shower can face the long aisle instead
+// of opening onto the only wall that will take a hand basin. Retry
+// just that corner without moving the toilet or the shower tray.
+function handBasin(c, tray) {
+  if (c.H < 2050 || !tray || tray.kind !== 'shower') return;
+  const [first, wc, rest] = c.mine();
+  if (first !== tray || wc?.kind !== 'toilet' || rest) return;
+  const out = [], uses = [], q = new Room(c.P, c.z, c.room, rng(c.P.r.seed * 13 + c.z.id), c.t, out, uses);
+  const wash = ['wash', 0, 1], close = p => o => {
+    const d = Math.hypot(o.at[0] - p.at[0], o.at[1] - p.at[1]);
+    return d < 4 ? 1 + dot(o.n, wc.n) : 100;
+  };
+  const wall = c.room.segs.filter(s => !s.wins.length && !s.open.length && !s.top && s.L >= 520);
+  if (!wall.length) return;
+  const point = q.F.pts.length;
+  const stall = q.wall('shower', tray.w, tray.d, tray.h, { gap: 2, front: 400, use: wash, score: close(tray) });
+  if (!stall || !q.wall('toilet', wc.w, wc.d, wc.h, { segs: [wc.s], front: 430, sill: 250, use: wash, score: close(wc) })) return;
+  const score = o => {
+    const at = o.at.map((x, i) => x + o.n[i] * 410);
+    if (!q.F.fits(at, o.n, 500, 500, true) || !q.F.clear(at, o.n, 500, 500)) return 100;
+    return (o.s === stall.s ? 0 : 1) + o.mid;
+  };
+  const tap = q.wall('basin', 520, 300, 820, { segs: wall, front: 420, score, use: wash, more: { mirror: true, small: true } });
+  if (!tap || !q.under(tap.at, tap.n, tap.w, tap.d, 2030)) return;
+  const stand = (p, n) => q.F.fits(p, n, 490, 490, true) && q.F.clear(p, n, 490, 490);
+  if (!stand(uses[1].at, uses[1].n)) return;
+  // Where the shower opens across a narrow alcove, one can stand
+  // a little off centre. Keep the standing point clear of the basin.
+  const u = uses[0], t = side(u.n);
+  if (!stand(u.at, u.n)) {
+    const at = [130, -130].map(j => u.at.map((x, i) => x + t[i] * j)).find(p =>
+      stand(p, u.n) && q.F.open([...q.F.pts, p]));
+    if (!at) return;
+    q.F.pts[point] = u.at = at;
+    q.F.take(at, u.n, 500, 440, 2);
+  }
+  stall.v = tray.v;
+  out[1].v = wc.v;
+  c.out.splice(c.from, 2, ...out);
+  c.uses.splice(c.uses.length - 2, 2, ...uses);
+  c.F = q.F;
+  return stall;
+}
 function bath(c) {
   const { A, R, old, t } = c, n = Math.min(c.W, c.D), far = o => -Math.min(3, o.door / 1000); let tub = null; if (A > 3) { const claw = old && chance(R, 0.55); tub = c.wall('tub', claw ? 1520 : 1530, claw ? 740 : 760, claw ? 600 : 520, { front: 420, gap: claw ? 50 : 2, sill: 300, score: o => far(o) + (claw ? 0 : corner(o)) - o.win * 0.2, more: { claw, shower: chance(R, 0.8), curtain: chance(R, 0.75) }, use: ['wash', 0, 1] }); } if (!tub) tub = c.wall('shower', n < 1500 ? 760 : 900, n < 1500 ? 760 : 900, 2050, { front: 400, gap: 2, score: o => far(o) + corner(o) + o.win * 3, use: ['wash', 0, 1] });
-  c.wall('toilet', 480, 700, 780, { front: 430, sill: 250, score: o => corner(o) * 0.4 + far(o) * 0.3, use: ['wash', 0, 1] }) ?? c.wall('toilet', 420, 660, 780, { front: 260, sill: 400, score: o => far(o) * 0.3, use: ['wash', 0, 1] }); const wide = A > 5 && chance(R, 0.6); (wide ? c.wall('vanity', 1050, 520, 850, { front: 450, sill: 100, score: o => o.win * 1.5, use: ['wash', 0, 1], more: { mirror: true } }) : null) ?? c.wall('basin', old ? 560 : 620, 460, 820, { front: 420, sill: 60, score: o => o.win * 1.5 + offDoor(o) * 0.2, use: ['wash', 0, 1], more: { pedestal: old, mirror: true } }) ?? c.wall('basin', 420, 320, 820, { front: 250, sill: 300, score: () => 0, use: ['wash', 0, 1], more: { mirror: true, small: true } });
+  c.wall('toilet', 480, 700, 780, { front: 430, sill: 250, score: o => corner(o) * 0.4 + far(o) * 0.3, use: ['wash', 0, 1] }) ?? c.wall('toilet', 420, 660, 780, { front: 260, sill: 400, score: o => far(o) * 0.3, use: ['wash', 0, 1] }); const wide = A > 5 && chance(R, 0.6); const wash = (wide ? c.wall('vanity', 1050, 520, 850, { front: 450, sill: 100, score: o => o.win * 1.5, use: ['wash', 0, 1], more: { mirror: true } }) : null) ?? c.wall('basin', old ? 560 : 620, 460, 820, { front: 420, sill: 60, score: o => o.win * 1.5 + offDoor(o) * 0.2, use: ['wash', 0, 1], more: { pedestal: old, mirror: true } }) ?? c.wall('basin', 420, 320, 820, { front: 250, sill: 300, score: () => 0, use: ['wash', 0, 1], more: { mirror: true, small: true } });
+  if (!wash) tub = handBasin(c, tub) ?? tub;
   if (A > 4.4) c.wall('shelf', 600, 260, 1500, { front: 300, score: o => o.win * 3 + corner(o), more: { towels: true } }); if (tub) c.rug([tub.at[0] + tub.n[0] * (tub.d / 2 + 300), tub.at[1] + tub.n[1] * (tub.d / 2 + 300)], tub.n, 750, 480, 'mat'); void t;
 }
 function wc(c) { c.wall('toilet', 460, 690, c.old ? 780 : 780, { front: 380, sill: 250, score: o => -Math.min(3, o.door / 700) + o.mid, use: ['wash', 0, 1] }) ?? c.wall('toilet', 420, 660, 780, { front: 200, sill: 500, score: () => 0, use: ['wash', 0, 1] });
