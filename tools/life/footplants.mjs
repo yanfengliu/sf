@@ -1,4 +1,4 @@
-// node tools/life/footplants.mjs
+// node tools/life/footplants.mjs   (add --turns for seven representative bodies)
 // Measure the contact on the actor's sole from the actual half-float
 // matrices. The route arrives before or after the row with its measured
 // stride. Test changes of speed, a cut across two pieces, stopping, a
@@ -58,7 +58,7 @@ function cycle(v, m) {
   }
   return { gait, b, mats };
 }
-function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0, far = 0, pivot = 0, phase) {
+function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0, far = 0, pivot = 0, phase, range = 10) {
   const index = m === M.walk ? 0 : 1, N = FRAMES[m], stride = gait * k;
   const key = v.k * 2 + index, s = 0, z = far, top = index ? 5.1 : 1.85;
   F.gait[key] = early ? 1.3 : gait;
@@ -73,7 +73,7 @@ function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0
   F.ready[v.k * MOVES.length + m] = 1;
   const planted = [];
   let old;
-  camera.position.set(.08, side ? 1.6 : 5, z + (side ? 1.8 : 10));
+  camera.position.set(.08, side ? 1.6 : 5, z + (side ? 1.8 : range));
   camera.updateMatrixWorld();
   F.eye.copy(camera.position);
   for (let i = 0; i <= Math.floor(1.79 * hz); i++) {
@@ -111,7 +111,7 @@ function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0
       const j = soles.length - 1, prev = old?.soles[j];
       if (!prev) planted[j] = W;
       if (prev) {
-        const d = W.distanceTo(prev), key = (side ? 'pass' : grade ? 'grade' : pivot ? 'turn' : far ? 'far' : 'level') + index;
+        const d = W.distanceTo(prev), key = (side ? 'pass' : grade ? 'grade' : range === 32 ? 'outer' : pivot ? 'turn' : far ? 'far' : 'level') + index;
         // Slow drift can pass a frame-to-frame limit, especially at 240 Hz.
         // Keep the first point of each continuous contact as a second check.
         const total = W.distanceTo(planted[j]);
@@ -123,11 +123,65 @@ function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0
     old = { x, y, z, c, soles };
   }
 }
+
+// The same room must remain for nearby feet, even when the farthest
+// walker is visited first. Slots deliberately differ from draw indices.
+function priority() {
+  const n = 160, who = Int32Array.from({ length: n }, (_, i) => n - i - 1);
+  const pivot = Distant.prototype.pivot, body = new Uint8Array(n);
+  const turn = d => {
+    const F = { who, body, bends: 0, outerTurns: 0 };
+    pivot.call(F, who[0], 0, M.walk, .15, .08, 0, .006, .005, .012, 1.3, 1, true, d);
+    assert.equal(F.bends, 1);
+    return F.pen.subarray(0, 8);
+  };
+  const full = turn(24.999), half = turn(38), end = turn(39.999);
+  assert.deepEqual(turn(25), full);
+  assert.deepEqual(turn(36), full);
+  assert(Math.abs(full[1]) > .01);
+  assert(Math.abs(2 * Math.atan2(half[1], half[0]) - Math.atan2(full[1], full[0])) < 1e-6);
+  assert.equal(half[2], full[2] / 2);
+  assert(Math.abs(end[1]) < .0001 && Math.abs(end[2]) < .0001);
+  for (const order of ['far', 'near', 'mixed', 'change']) {
+    const close = { who, body }, both = { who, body };
+    for (let f = 0; f < 8; f++) {
+      close.bends = both.bends = close.outerTurns = both.outerTurns = 0;
+      for (let i = 0; i < n; i++) {
+        const s = who[i], near = order === 'far' ? i >= 80 : order === 'near' ? i < 80 :
+          order === 'mixed' ? i % 2 === 0 : (i + 30 * f) % n < f * 18;
+        const yaw = f * .08 + s % 3 * .6;
+        const args = [s, i, M.walk, (f * .051 + s * .321) % 1, yaw, yaw - .08, .006, .005, .012, 1.3, 1, true];
+        if (near) pivot.call(close, ...args, 14);
+        pivot.call(both, ...args, near ? 14 : 32);
+        if (i === 80 && f === 1) {
+          const m = both.bends, copy = both.pen.slice(0, m * 8);
+          pivot.call(both, n, i + 1, M.walk, .5, 0, 0, 0, 0, 0, 1.3, 1, true, 14);
+          assert.equal(both.bends, m); // a straight step cannot evict a turn
+          assert.deepEqual(both.pen.subarray(0, m * 8), copy);
+        }
+      }
+      assert.equal(both.bends, 64);
+      assert.equal(both.bends - both.outerTurns, close.bends);
+      const kept = new Set(both.bent.subarray(0, both.bends));
+      assert.equal(kept.size, both.bends);
+      for (let i = 0; i < n; i++) assert.equal(!!both.pivots[who[i]], kept.has(i));
+      for (let k = 0; k < close.bends; k++) {
+        const j = both.bent.indexOf(close.bent[k]);
+        assert.ok(j >= 0);
+        assert.deepEqual(both.pen.subarray(j * 8, j * 8 + 8), close.pen.subarray(k * 8, k * 8 + 8));
+      }
+    }
+  }
+}
+priority();
+const sample = process.argv.includes('--turns');
 for (const v of people) for (const m of [M.walk, M.run]) {
   const gait = cycle(v, m);
+  if (sample && v.k % 8) continue;
   for (const hz of [60, 120, 240]) {
     simulate(v, m, gait, hz, 1, true);
     simulate(v, m, gait, hz, 1, true, false, 0, 0, 1);
+    simulate(v, m, gait, hz, 1, true, false, 0, 0, -1, undefined, 32);
     simulate(v, m, gait, hz, 1.1, true, false, .15);
     simulate(v, m, gait, hz, .92, true, true);
     simulate(v, m, gait, hz, 1, false, false, 0, 8750);
@@ -145,7 +199,7 @@ function report(key, a) {
 report('walk pivot', feet[0]); report('run pivot', feet[1]);
 report('walk phase', stat[0]); report('run phase', stat[1]);
 
-for (const scenario of ['level', 'turn', 'pass', 'grade', 'far']) for (const k of [0, 1]) {
+for (const scenario of ['level', 'turn', 'outer', 'pass', 'grade', 'far']) for (const k of [0, 1]) {
   const a = contacts[scenario + k], slip = stance[scenario + k];
   console.log('  full contact, worst mm', +(slip * 1000).toFixed(4));
   assert(slip < (k ? .0035 : .0015), 'drift during ' + scenario);

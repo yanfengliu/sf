@@ -232,7 +232,7 @@ export class Distant {
 
   // ---- once a frame, after the camera is set: where everybody is
   flush() {
-    this.sample(this.asked.size ? 2 : 0.8 /* nobody waits for these */); if (!this.dish && this.sits && this.crowd.acts?.kit) this.dish = new Dishes(this.engine, this.crowd.acts.kit); this.dish?.begin(); const cam = this.engine.camera, e = cam.position, zoom = 2.1445 / cam.projectionMatrix.elements[5], C = this.clock, dt = this.dt, { Q, on, head, many, body, mv, tall, X = this.x, Y = this.y, Z = this.z, yaw, a0, a1, held, last, row, old, oldT, soft, leap, gear, since, club, tilt, who, see, far, dist, alpha, ready, riding, bus, fleet, dye, thing } = this, H = this.hands, K = MOVES.length, frame = ++this.frame, turn = 1 - Math.exp(-dt * 8); aim(cam); let n = 0, all = 0; H.n = this.bends = 0; if (this.men.length < (this.top + HANDS + 32) * 16) { this.men = new Float32Array(WIDE * 4 * Math.ceil((this.top + HANDS + 32) / 1024 * 1.5)); this.tMen.dispose(); this.tMen = dataTexture(this.men, WIDE, this.men.length / WIDE / 4, THREE.RGBAFormat, THREE.FloatType); for (const m of [this.mat.main, this.mat.shadow]) m.uniforms.tMen.value = this.tMen; } const F = this.men;
+    this.sample(this.asked.size ? 2 : 0.8 /* nobody waits for these */); if (!this.dish && this.sits && this.crowd.acts?.kit) this.dish = new Dishes(this.engine, this.crowd.acts.kit); this.dish?.begin(); const cam = this.engine.camera, e = cam.position, zoom = 2.1445 / cam.projectionMatrix.elements[5], C = this.clock, dt = this.dt, { Q, on, head, many, body, mv, tall, X = this.x, Y = this.y, Z = this.z, yaw, a0, a1, held, last, row, old, oldT, soft, leap, gear, since, club, tilt, who, see, far, dist, alpha, ready, riding, bus, fleet, dye, thing } = this, H = this.hands, K = MOVES.length, frame = ++this.frame, turn = 1 - Math.exp(-dt * 8); aim(cam); let n = 0, all = 0; H.n = this.bends = this.outerTurns = 0; if (this.men.length < (this.top + HANDS + 32) * 16) { this.men = new Float32Array(WIDE * 4 * Math.ceil((this.top + HANDS + 32) / 1024 * 1.5)); this.tMen.dispose(); this.tMen = dataTexture(this.men, WIDE, this.men.length / WIDE / 4, THREE.RGBAFormat, THREE.FloatType); for (const m of [this.mat.main, this.mat.shadow]) m.uniforms.tMen.value = this.tMen; } const F = this.men;
     const visitor = this.engine.walker ?? e;
     const step = Math.hypot(visitor.x - this.eye.x, visitor.z - this.eye.z), calm = step < 0.25; this.eye.copy(visitor); // whoever flies past is not somebody to step aside for
     for (let s = 0; s < this.top; s++) {
@@ -326,8 +326,8 @@ export class Distant {
         const beat = (same ? this.beat[s] : Q[o + 10]) + advance / stride;
         phase = this.beat[s] = beat >= 0 && beat < 1 ? beat : beat % 1;
         if (same) { x0 = px; z0 = pz; }
-        if (fd < 25 && C - oldT[s] >= soft[s] && (this.pivots?.[s] || Math.abs(w0 - w1) > .0001)) {
-          this.pivot(s, n, m, phase, w1, w0, mx, mz, distance, stride, tall[s], same);
+        if (fd < 40 && C - oldT[s] >= soft[s] && (this.pivots?.[s] || Math.abs(w0 - w1) > .0001)) {
+          this.pivot(s, n, m, phase, w1, w0, mx, mz, distance, stride, tall[s], same, fd);
         } else if (this.pivots?.[s]) this.pivots[s] = null;
       } else if (this.pivots?.[s]) this.pivots[s] = null;
       const base = b * PER + FIRST[m], column = base >> 14, N = FRAMES[m]; let r0, r1, f; const how = HOW[m]; if (playing(m)) { r0 = 0; r1 = 1; f = boardReach(C, s, t0, t1, Q[o + 10]); } else if (how === 2) { const S = SHARE[m]; if (S) { r0 = Math.min(N - 2, Math.floor(u * (N - 1))); while (r0 > 0 && S[r0] > u) r0--; while (r0 < N - 2 && S[r0 + 1] <= u) r0++; f = clamp((u - S[r0]) / (S[r0 + 1] - S[r0]), 0, 1); } else { const p = u * (N - 1); r0 = Math.min(N - 2, Math.floor(p)); f = p - r0; } r1 = r0 + 1; } else if (how) { const w = onFoot ? phase : (how === 3 ? phase : HOW[moving] === how ? Q[o + 10] + (Q[o + 11] - Q[o + 10]) * u : 0) % 1, p = (w < 0 ? w + 1 : w) * N; r0 = Math.floor(p) % N; f = p - Math.floor(p); r1 = (r0 + 1) % N; } else if (m === M.cycle) { const p = (((bus[s]?.crank ?? 0) / 6.283185307179586 % 1) + 1) % 1 * N; r0 = Math.floor(p) % N; f = p - Math.floor(p); r1 = (r0 + 1) % N; } else { const p = C * (N - 1) / LAST[m] + s * 2.618, j = Math.floor(p), q = 2 * (N - 1), i = j % q, i1 = (j + 1) % q; f = p - j; r0 = i < N ? i : q - i; r1 = i1 < N ? i1 : q - i1; }
@@ -350,11 +350,13 @@ export class Distant {
   // Turning the torso must not turn both shoes about the hips. While a
   // shoe carries weight, keep its heading and cancel the motion of its
   // supporting leg. Lose the correction in the air, before it lands.
-  pivot(s, n, m, phase, yaw, oldYaw, mx, mz, advance, stride, scale, same) {
-    const states = this.pivots ??= [], pen = this.pen ??= new Float32Array(64 * 8);
+  pivot(s, n, m, phase, yaw, oldYaw, mx, mz, advance, stride, scale, same, fd) {
+    // One extra scratch row lets a nearer walker take a place only
+    // after both feet prove that a correction is needed.
+    const states = this.pivots ??= [], pen = this.pen ??= new Float32Array(65 * 8);
     let a = states[s];
-    const spin = wrap(oldYaw - yaw);
-    if (!same || this.bends >= 64) { states[s] = null; return; }
+    const spin = wrap(oldYaw - yaw), weight = fd > 36 ? (40 - fd) / 4 : 1;
+    if (!same || this.bends >= 64 && (fd >= 25 || !this.outerTurns)) { states[s] = null; return; }
     if (!a && Math.abs(spin) < .0001) return;
     if (!a) a = states[s] = new Float64Array(6);
     const sn = Math.sin(yaw), cs = Math.cos(yaw), running = m === M.run;
@@ -382,11 +384,21 @@ export class Distant {
       a[q] = turn * w; a[q + 1] = x *= w; a[q + 2] = z *= w;
       if (Math.abs(a[q]) > .0002 || x * x + z * z > 1e-8) active = true;
       const o = this.bends * 8 + 4 * i;
-      pen[o] = Math.cos(a[q]); pen[o + 1] = Math.sin(a[q]);
-      pen[o + 2] = cs * x - sn * z; pen[o + 3] = sn * x + cs * z;
+      pen[o] = Math.cos(a[q] * weight); pen[o + 1] = Math.sin(a[q] * weight);
+      pen[o + 2] = (cs * x - sn * z) * weight; pen[o + 3] = (sn * x + cs * z) * weight;
     }
     if (!active) { states[s] = null; return; }
-    (this.bent ??= new Int32Array(64))[this.bends++] = n;
+    // Keep the original 64 places available to close walkers. More
+    // distant feet use only spare slots, even if drawn first.
+    if (this.bends === 64) {
+      const out = this.outer[--this.outerTurns];
+      states[this.who[this.bent[out]]] = null;
+      this.bent[out] = n;
+      pen.copyWithin(out * 8, 64 * 8);
+    } else {
+      if (fd >= 25) (this.outer ??= new Uint8Array(64))[this.outerTurns++] = this.bends;
+      (this.bent ??= new Int32Array(64))[this.bends++] = n;
+    }
   }
   // Somebody stands in the way at the height of an eye: the viewer. Whoever comes towards them steps to the side in good time, as people do, and goes back to their own line behind them. ox, oz: metres from that line; side: where they pass, 1 right, -1 left.
   pass(s, x, y, z, dx, dz, car, e, fresh, dt, long) {
