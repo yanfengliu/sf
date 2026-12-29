@@ -1,13 +1,28 @@
 // Where people come out of the houses of a sheet and go in: the doors as the page draws them.
-//   const d = await doors('J3')            → [{ house: { x, z, rec: number of the record or -1 }, kind: 'home' | 'shop' | 'lobby' | 'garage', name (of the shop), x, z (middle of the leaf), out: [dx, dz] (away from the house), y (height of the sill), foot (of the house) }]
+//   const d = await doors('J3')            → [{ house: { x, z, rec: number of the record or -1 }, kind: 'home' | 'shop' | 'lobby' | 'garage', name (of the shop), x, z (middle of the leaf), out: [dx, dz] (away from the house), y (height of the sill), foot (of the house), clear (straight approach in 2 cm units) }]
 //   const near = finder(d)                 near(x, z, { kind, name, rec, reach }) → the door that suits best, or null
 import fs from 'node:fs'; import path from 'node:path'; import { ROOT } from '../../data/lib.mjs'; import { unpack } from '../pack.mjs'; import { boxOf } from '../../../src/world/sheets.js'; import { openings } from '../../../src/world/buildings/openings.js'; import { openShops } from '../../../src/world/buildings/shops.js';
 const WORLD = path.join(ROOT, 'public/world'), read = async f => unpack(fs.readFileSync(path.join(WORLD, f)));
+export const STOP = 0.35;
+// An outward leaf behind an outward grille forms a narrow passage. Even
+// fully open, a leaf can reach one radius beyond the plane of its hinges.
+// Keep a shoulder's width and a little more for the turn onto the sidewalk.
+export function clearance(d) {
+  if (!d.swing || !d.out || !d.gate) return 0;
+  const { a, b, leaves } = d.gate;
+  const x = (d.a[0] + d.b[0]) / 2, z = (d.a[1] + d.b[1]) / 2;
+  const depth = p => (p[0] - x) * d.n[0] + (p[1] - z) * d.n[1];
+  const reach = Math.max(depth(a), depth(b)) + Math.hypot(a[0] - b[0], a[1] - b[1]) / leaves;
+  const units = Math.round((Math.max(reach, d.w / (d.leaves ?? 1)) + 0.55 - STOP) * 50);
+  // Keep the ordinary approach if the passage will not fit in the column.
+  return units > 0 && units <= 255 ? units : 0;
+}
+
 export async function doors(sheet) {
   const out = [];
   const add = (r, rec) => {
     const c = Math.cos(r.a), s = Math.sin(r.a), [ox, oz] = r.o; let L; try { L = openings(r); } catch { return; } const house = { x: ox, z: oz, rec };
-    for (const d of L) { if (d.kind !== 'door' && d.kind !== 'garage' || d.over) continue; const u = (d.a[0] + d.b[0]) / 2, v = (d.a[1] + d.b[1]) / 2; out.push({ house, kind: d.kind === 'garage' ? 'garage' : d.lobby ? 'lobby' : d.door === 'shop' ? 'shop' : 'home', name: d.name ?? '', x: ox + u * c + v * s, z: oz - u * s + v * c, out: [d.n[0] * c + d.n[1] * s, -d.n[0] * s + d.n[1] * c], y: r.y + (d.floor ?? d.y0), foot: r.y }); }
+    for (const d of L) { if (d.kind !== 'door' && d.kind !== 'garage' || d.over) continue; const u = (d.a[0] + d.b[0]) / 2, v = (d.a[1] + d.b[1]) / 2; out.push({ house, kind: d.kind === 'garage' ? 'garage' : d.lobby ? 'lobby' : d.door === 'shop' ? 'shop' : 'home', name: d.name ?? '', x: ox + u * c + v * s, z: oz - u * s + v * c, out: [d.n[0] * c + d.n[1] * s, -d.n[0] * s + d.n[1] * c], y: r.y + (d.floor ?? d.y0), foot: r.y, clear: clearance(d) }); }
   };
   for (const [r, rec] of await drawn(sheet)) add(r, rec); return out;
 }

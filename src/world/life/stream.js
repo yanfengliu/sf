@@ -424,6 +424,11 @@ export class Stream {
     this.doors.set(key, [at + 2 * PERIOD, 0, 0]);
     return { path, board: at, seconds };
   }
+  // Keep a single file straight through a narrow opening and past its grille.
+  approach(n, door, add) {
+    const a = n.ddir[door] / 256 * TAU, l = n.dclear[door] / 50;
+    add(n.dxz[2 * door] + Math.sin(a) * l, n.dxz[2 * door + 1] + Math.cos(a) * l, NaN, 0.06);
+  }
   // Turns a way into corners with times. from: the party they come from, so that nobody jumps.
   walk(g, t, from) {
     const { it, sheet, who } = g, n = sheet.net, { W } = it.f, i = it.i, k = W.wk[i], ka = k >> 1 & 3, kb = k >> 3 & 3, lead = who[0], id = lead.id, run = k & 1, base = this.way(it); if (!base) return false; let way = base; this.g = g; g.crosses = kb === END.border;
@@ -460,9 +465,27 @@ export class Stream {
       const [x, z] = belt.path.at(-1), [u, v] = rose[0], p = n.at(way[0][0], way[0][1]);
       if ((p[0] - x) * (u - x) + (p[1] - z) * (v - z) > 0) add(...rose[0], 0.05);
       legs.push([0, 4, PITCH / PERIOD, 0, -3, -1], [4, s.X.length - 1, 1.1, 0, -1, -1]);
-    } else if (start) { add(start[0], start[1], start[2], 0.05); const c = n.at(way[0][0], way[0][1]), by = here && from?.at?.gate ? [from.at.gate] : here && from ? this.skirt(from.at?.bench, start[0] + sheet.x, start[1] + sheet.z, c[0] + sheet.x, c[1] + sheet.z) : []; if (down) for (const q of [down.top, down.foot]) add(q[0], q[1], q[2], 1.2); else if (rose) for (let j = rose.length - 1; j >= 0; j--) add(...rose[j], 0.6); else for (const q of by) add(q[0] - sheet.x, q[1] - sheet.z, NaN, 0.1); if (down || rose || by.length) legs.push([0, s.X.length - 1, rose ? 0.75 : 1.2, 0, rose ? -2 : -1, -1]); } else { const c = n.at(way[0][0], way[0][1]); add(c[0], c[1], c[5], c[2]); }
+    } else if (start) {
+      add(start[0], start[1], start[2], 0.05);
+      const guide = s.inA && n.dclear?.[W.wa[i]];
+      const c = n.at(way[0][0], way[0][1]), by = here && from?.at?.gate ? [from.at.gate] : here && from ? this.skirt(from.at?.bench, start[0] + sheet.x, start[1] + sheet.z, c[0] + sheet.x, c[1] + sheet.z) : [];
+      if (down) for (const q of [down.top, down.foot]) add(q[0], q[1], q[2], 1.2);
+      else if (rose) for (let j = rose.length - 1; j >= 0; j--) add(...rose[j], 0.6);
+      else if (guide) this.approach(n, W.wa[i], add);
+      else for (const q of by) add(q[0] - sheet.x, q[1] - sheet.z, NaN, 0.1);
+      if (down || rose || by.length || guide) legs.push([0, s.X.length - 1, rose ? 0.75 : 1.2, 0, rose ? -2 : -1, -1]);
+    } else { const c = n.at(way[0][0], way[0][1]); add(c[0], c[1], c[5], c[2]); }
     let dry = Infinity; /* metres since the last crossing */ for (const [e, u0, u1] of way) { const kind = n.kind[e], a = s.X.length - 1, w = (WAIT[kind] ?? 0) * Math.abs(u1 - u0), l = n.len[e] * Math.abs(u1 - u0); if (CROSS(kind)) { const c = n.at(e, u0); if (a > 0 || start) { add(c[0], c[1], c[5], c[2]); } add(c[0], c[1], c[5], c[2], 1); const back = u0 > u1; if (Math.abs(u0 - (back ? 1 : 0)) * n.len[e] < 1.5) { const r = n.rim(e, back); if (r && (Math.max(r[4] + r[5], r[6] + r[7], r[8]) < 0.3 || hyp(r[0] - c[0], r[1] - c[1]) > dry + 1)) (s.bare ??= {})[s.X.length - 1] = true; /* nobody can stand there, or only back where one comes from: the middle of a street that is crossed in two pieces */ else if (r) { r[0] += sheet.x; r[1] += sheet.z; (s.rim ??= {})[s.X.length - 1] = r; } } } n.each(e, u0, u1, (x, z, h, _, y) => add(x, z, y, h)); dry = CROSS(kind) ? 0 : dry + l; legs.push([a, s.X.length - 1, Math.max(0.4, l / Math.max(l / 2.6, n.time(e, u0, u1) - w, 0.05)), w, kind, e]); }
-    if (stop) { const a = s.X.length - 1; if (up) for (const q of [up.foot, up.top]) add(q[0], q[1], q[2], 1.2); else if (falls) for (const q of falls) add(...q, 0.6); else for (const q of this.skirt(g.then?.bench, s.X[a] + sheet.x, s.Z[a] + sheet.z, stop[0] + sheet.x, stop[1] + sheet.z)) add(q[0] - sheet.x, q[1] - sheet.z, NaN, 0.1); add(stop[0], stop[1], stop[2], 0.05); legs.push([a, s.X.length - 1, falls ? 0.75 : 1.2, 0, falls ? -2 : -1, -1]); } if (s.X.length < 2) return false;
+    if (stop) {
+      const a = s.X.length - 1;
+      if (up) for (const q of [up.foot, up.top]) add(q[0], q[1], q[2], 1.2);
+      else if (falls) for (const q of falls) add(...q, 0.6);
+      else if (s.inB && n.dclear?.[W.wb[i]]) this.approach(n, W.wb[i], add);
+      else for (const q of this.skirt(g.then?.bench, s.X[a] + sheet.x, s.Z[a] + sheet.z, stop[0] + sheet.x, stop[1] + sheet.z)) add(q[0] - sheet.x, q[1] - sheet.z, NaN, 0.1);
+      add(stop[0], stop[1], stop[2], 0.05);
+      legs.push([a, s.X.length - 1, falls ? 0.75 : 1.2, 0, falls ? -2 : -1, -1]);
+    }
+    if (s.X.length < 2) return false;
     s.X = s.X.map(v => v + sheet.x); s.Z = s.Z.map(v => v + sheet.z); s.first = who.map(p => p.x === p.x && (p.slot >= 0 || p.sent >= t - 6) && hyp(p.x - s.X[0], p.z - s.Z[0]) < 12 ? { x: p.x, z: p.z } : null); if (g.then) s.last = g.then.at; else if (kb === END.area && who.length > 1) { s.last = []; form('ring', who.length, s.X[s.X.length - 1], s.Z[s.Z.length - 1], 0, 0.8, id, (k, a, b) => { s.last[k] = { x: a, z: b }; }); }
     if (ka !== END.door && !here) { const [a, side, many] = this.outOf(sheet.name + ka + ':' + W.wa[i], t, who.length, 9); t = a; if (many) s.side = side; } // off a bus: through its doors
     if (s.inB) { const off = this.into(sheet.name + W.wb[i], hours) * 0.62, m = s.X.length - 1, l = hyp(s.X[m] - s.X[m - 1], s.Z[m] - s.Z[m - 1]) || 1; if (off) { const ox = -(s.Z[m] - s.Z[m - 1]) / l * off, oz = (s.X[m] - s.X[m - 1]) / l * off; s.X[m] += ox; s.Z[m] += oz; } }
