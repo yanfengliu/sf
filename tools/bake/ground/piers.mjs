@@ -1,8 +1,28 @@
 // The decks and sea walls of tools/bake/piers.mjs in the terrain and among the lines of a sheet.
+import { W, H, SOFT } from '../../../src/world/ground/yards.js';
 import fs from 'node:fs'; import path from 'node:path';
 import { WORK } from '../../data/lib.mjs'; import { LINE, PLACE } from '../../../src/world/ground/facts.js'; import { inPoly, resample } from '../lib.mjs';
 
-const FILE = path.join(WORK, 'piers.json'), FOOT = -2.2, RIM = 0.14; let read = null; const both = () => read ??= fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE)) : { piers: [], quays: [] }, all = () => both().piers, quays = b => both().quays.filter(q => near(b, q.box, 8));
+// The N7 survey arrived after the first cut of piers.json. These seven
+// points come from the same extraction in tools/bake/piers.mjs. Register
+// to the two existing ends at the sheet lines (differences of 8 and 1 cm).
+function joined(data) {
+  const { quays } = data, close = ([x, z], u, v) => Math.hypot(x - u, z - v) < 0.11;
+  const west = quays.find(q => close(q.p.at(-1), 3740, 5447.91)), south = quays.find(q => close(q.p[0], 3881.98, 5700));
+  if (!west || !south) return data;
+  let q = quays.find(q => close(q.p[0], 3740, 5447.99) && close(q.p.at(-1), 3881.97, 5700));
+  if (!q) {
+    if (quays.some(q => q.box[0] < 3883 && q.box[1] < 5700 && q.box[2] > 3740 && q.box[3] > 5437)) return data;
+    q = { p: [[3740, 5447.99], [3856.08, 5438.39], [3858.89, 5439.22], [3860.14, 5440.74], [3862.82, 5462.5], [3874.17, 5610.97], [3881.97, 5700]], y: [3.84, 3.87, 3.87, 3.88, 3.86, 3.8, 3.6], wharf: false };
+    quays.push(q);
+  }
+  q.p[0] = west.p.at(-1); q.p[q.p.length - 1] = south.p[0];
+  q.y[0] = west.y.at(-1); q.y[q.y.length - 1] = south.y[0];
+  q.box = q.p.reduce(([x, z, u, v], [a, b]) => [Math.min(x, a), Math.min(z, b), Math.max(u, a), Math.max(v, b)], [Infinity, Infinity, -Infinity, -Infinity]);
+  return data;
+}
+
+const FILE = path.join(WORK, 'piers.json'), FOOT = -2.2, RIM = 0.14; let read = null; const both = () => read ??= fs.existsSync(FILE) ? joined(JSON.parse(fs.readFileSync(FILE))) : { piers: [], quays: [] }, all = () => both().piers, quays = b => both().quays.filter(q => near(b, q.box, 8));
 const near = (b, c, r = 0) => c[0] < b[2] + r && c[2] > b[0] - r && c[1] < b[3] + r && c[3] > b[1] - r;
 
 // The piers near a box; wide: how wide such a deck is, taken as a strip.
@@ -32,3 +52,28 @@ export function ashore(p) { const P = all().filter(q => p.some(a => a[0] > q.box
 
 // A deck is open ground wherever the survey drew neither roadway nor sidewalk on it. v: PLACE of every square metre.
 export function land(v, { W, H, x0, z0 }) { let n = 0; for (const p of all()) if (near([x0, z0, x0 + W, z0 + H], p.box)) for (let k = Math.max(0, Math.floor(p.box[1] - z0)); k < Math.min(H, p.box[3] - z0); k++) for (let i = Math.max(0, Math.floor(p.box[0] - x0)); i < Math.min(W, p.box[2] - x0); i++) { const o = k * W + i; if (v[o] !== PLACE.ROAD && v[o] !== PLACE.WALK && v[o] !== PLACE.LOT && inPoly(p.ring, x0 + i + 0.5, z0 + k + 0.5)) { v[o] = PLACE.LOT; n++; } } return n; }
+
+// The parking apron on the north and east faces of the N7 quay runs
+// right up to the coping. The survey blends the last two metres into
+// the water. Continue each strip of pavement into that soft fringe.
+export function paveQuay(id, [x0, z0, rx, rz]) {
+  const wall = quays([x0, z0, x0 + W * rx, z0 + H * rz]).find(q => q.p[0][0] === x0 && q.p.at(-1)[1] === z0 + H * rz);
+  if (!wall) return 0;
+  let n = 0;
+  for (let j = 1; j < wall.p.length; j++) {
+    const [x, z] = wall.p[j - 1], [u, v] = wall.p[j], len = Math.hypot(u - x, v - z), dx = (u - x) / len, dz = (v - z) / len;
+    const left = Math.max(0, Math.floor((Math.min(x, u) - 4 - x0) / rx)), right = Math.min(W, Math.ceil((Math.max(x, u) + 4 - x0) / rx));
+    const top = Math.max(0, Math.floor((Math.min(z, v) - 4 - z0) / rz)), end = Math.min(H, Math.ceil((Math.max(z, v) + 4 - z0) / rz));
+    for (let k = top; k < end; k++) for (let i = left; i < right; i++) {
+      const o = k * W + i;
+      if (id[o] < SOFT) continue;
+      const a = x0 + (i + .5) * rx - x, b = z0 + (k + .5) * rz - z, s = Math.max(0, Math.min(len, a * dx + b * dz));
+      if (Math.hypot(a - dx * s, b - dz * s) > 3.5) continue;
+      const col = Math.floor((x + s * dx - 4 * dz - x0) / rx), row = Math.floor((z + s * dz + 4 * dx - z0) / rz);
+      if (col < 0 || col >= W || row < 0 || row >= H) continue;
+      const look = id[row * W + col];
+      if (look && look < SOFT) { id[o] = look; n++; }
+    }
+  }
+  return n;
+}
