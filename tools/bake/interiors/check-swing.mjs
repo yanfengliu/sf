@@ -1,5 +1,6 @@
 // Exercise the finished plan, as drawn from both rooms and as walked.
 // node tools/bake/interiors/check-swing.mjs
+// --transoms exercises only the fittings above moving doors.
 // --hyde uses the nearest 190 houses. With CITY=521:318 check the town sample instead.
 import assert from 'node:assert/strict';
 import { facts, records } from './pool.mjs';
@@ -9,12 +10,33 @@ import { Ways, ways } from '../../../src/world/interiors/ways.js';
 import { doorState } from '../../../src/world/interiors/solids.js';
 import { cell } from '../../../src/world/interiors/cell.js';
 
+import { Pen } from '../../../src/world/interiors/pen.js';
+import { FITTINGS } from '../../../src/world/interiors/fittings.js';
+import { rng } from '../../../src/world/buildings/geo.js';
+
+// A covering over a street leaf must keep its hem, bottom bar, and pull cord
+// above the opening. Check the actual vertices, including the distant mesh.
+let transoms = 0;
+for (const style of ['sheers', 'drapes', 'blind', 'roller', 'slats', 'shutter', 'paper']) {
+  for (const lod of [0, 1, 2]) for (const seed of [0, 1, 2, 3, 8, 16, 32]) for (const h of [0.06, 0.12, 0.18, 0.41]) {
+    const pen = new Pen(lod), p = { style, seed, y: 2080, room3: 2.75, transom: true };
+    FITTINGS.curtain({ pen, p, w: 0.95, h, light: 0, o: { metal: '#969696' }, R: rng(seed) });
+    const tag = [style, h, lod, seed].join('/');
+    assert.equal(pen.n > 0, h >= 0.12, tag);
+    for (let j = 1; j < 3 * pen.n; j += 3) {
+      const y = pen.pos[j];
+      assert(y >= 0.019 && y <= h + (style === 'blind' ? 0.001 : 0.09), tag + ' height ' + y);
+    }
+    transoms++;
+  }
+}
+const coversOnly = process.argv.includes('--transoms');
 const probes = new Map([[1673, [3]], [387, [0]], [89, [6]], [672, [313, 314]], [735, [119, 224]], [1080, [66]]]);
-const all = records(), known = facts();
-const ids = process.env.CITY ? all.map((_, i) => i).filter(i => !all[i].gone)
+const all = coversOnly ? [] : records(), known = coversOnly ? [] : facts();
+const ids = coversOnly ? [] : process.env.CITY ? all.map((_, i) => i).filter(i => !all[i].gone)
   : process.argv.includes('--hyde') ? all.flatMap((r, i) => r.gone ? [] : [{ i, d: Math.hypot(r.o[0] + 23, r.o[1] + 102) }]).sort((a, b) => a.d - b.d).slice(0, 190).map(q => q.i)
     : [...probes.keys()];
-const tally = { buildings: 0, doors: 0, baths: 0, wash: 0, pairs: 0, folds: 0, routes: 0, meshes: 0 };
+const tally = { transoms, buildings: 0, doors: 0, baths: 0, wash: 0, pairs: 0, folds: 0, routes: 0, meshes: 0 };
 
 // Independent motion test. All dimensions are in mm. Intersect actual
 // moving rectangles at different times instead of reusing the planner.

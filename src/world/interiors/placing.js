@@ -75,7 +75,7 @@ export class Room {
   // things that nearly every room has: curtains, lamps, pictures, a radiator, plants, heaps of small things
   dress() {
     const { z, R, t } = this; for (const s of this.room.segs) for (const w of s.wins) { const style = w.win.unit !== undefined ? COVERS[w.win.cover] : [null, 'sheers', 'drapes', 'roller', 'blind'][w.win.cover ?? 0], m = (w.s0 + w.s1) / 2; if (!style || w.win.shaft !== undefined) continue; // the same as the pane shows outside
-      this.add('curtain', [s.a[0] + s.t[0] * m + s.n[0] * 60, s.a[1] + s.t[1] * m + s.n[1] * 60], s.n, w.s1 - w.s0, 90, w.head - w.sill, { style, y: w.sill, seed: w.win.seed, deep: w.win.deep, sill: w.sill, head: w.head, ...(s.foot?.some(f => f[0] < m && f[1] > m) ? { foot: s.foot.find(f => f[0] < m && f[1] > m)[2] } : {}) }); }
+      this.add('curtain', [s.a[0] + s.t[0] * m + s.n[0] * 60, s.a[1] + s.t[1] * m + s.n[1] * 60], s.n, w.s1 - w.s0, 90, w.head - w.sill, { style, y: w.sill, seed: w.win.seed, deep: w.win.deep, sill: w.sill, head: w.head, ...(w.win.over && { transom: true }), ...(s.foot?.some(f => f[0] < m && f[1] > m) ? { foot: s.foot.find(f => f[0] < m && f[1] > m)[2] } : {}) }); }
     for (const s of this.room.segs) for (const d of s.doors) { const q = d.door?.glass, style = COVERS[q?.cover], m = (d.s0 + d.s1) / 2, h = d.head ?? 2130; if (style) this.add('curtain', [s.a[0] + s.t[0] * m + s.n[0] * 60, s.a[1] + s.t[1] * m + s.n[1] * 60], s.n, d.s1 - d.s0, 90, h - 60, { style, y: 60, seed: q.seed, deep: (q.deep ?? 70) - 40, sill: 60, head: h }); }
     if (z.home < 0 && !/lobby|corridor|common/.test(z.name)) { this.lamp(); return; }
     this.lamp(); if (!t || z.as === 'vacant' || /closet|store|garage|pantry/.test(z.name)) return; // pictures at eye height on the free stretches
