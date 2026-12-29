@@ -3,7 +3,8 @@
 // Walk from a shared corridor through an apartment into the adjacent
 // bathroom and back, with the doors initially at rest or fully open.
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { Shoulder } from '../../../src/app/shoulder.js';
 import { records, facts } from './pool.mjs';
 import { openings } from '../../../src/world/buildings/openings.js';
 import { layout } from '../../../src/world/interiors/inside.js';
@@ -12,7 +13,7 @@ import { Walker } from '../../../src/world/interiors/enter.js';
 import { Hinges, hinges } from '../../../src/world/interiors/hinges.js';
 import { cell } from '../../../src/world/interiors/cell.js';
 
-const body = .24, report = { pairs: 0, seams: 0, walks: 0, samples: 0, min: Infinity };
+const body = .24, report = { pairs: 0, seams: 0, walks: 0, samples: 0, min: Infinity, lens: Infinity, tilt: 0 };
 // Door marks repeat. Match only vertices in the leaf's own space, just
 // like hung() in the shader. Keep separate bounds in the as-drawn axes
 // for panels, folding returns and hardware at either end.
@@ -72,6 +73,43 @@ function seams({ position: p, aN, index, hung }, tag) {
   }
 }
 
+// Turn to face the next point in the walk. Test the actual lens
+// position against both halves of folding doors as well as hinges.
+function shoulderView(it, h, dt, tag) {
+  const arm = new Shoulder(), camera = new PerspectiveCamera(58);
+  const sf = { inside: it, engine: { camera }, dress: { people: { draw: { visitor: {} } } } };
+  const c = { sf, pitch: -.28, yaw: 0 };
+  arm.start(c);
+  arm.driver = { move() {} };
+  let previous;
+  const p = camera.position;
+  function check(q, x, z, ex, ez) {
+    const u = ex - x, v = ez - z;
+    const t = Math.max(0, Math.min(1, ((p.x - x) * u + (p.z - z) * v) / (u * u + v * v)));
+    const gap = Math.hypot(p.x - x - t * u, p.z - z - t * v, Math.max(0, q.y0 - p.y, p.y - q.y1));
+    if (!(gap >= .14 - 1e-6)) assert.fail(tag + ' camera touched ' + q.door + ' at ' + gap);
+    report.lens = Math.min(report.lens, gap);
+  }
+  return (eye, X, Z) => {
+    const [x, z] = h.ways.toWorld(X, Z), yaw = Math.atan2(eye.x - x, eye.z - z);
+    const turn = yaw - c.yaw;
+    c.yaw = previous === undefined ? yaw : c.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-7 * dt));
+    c.cam.position.copy(eye);
+    arm.place(c, dt);
+    const angle = camera.rotation.x;
+    assert(Number.isFinite(angle + camera.fov));
+    if (previous !== undefined && dt <= 1 / 60) report.tilt = Math.max(report.tilt, Math.abs(angle - previous));
+    previous = angle;
+    for (const room of h.rooms.values()) if (room.slot >= 0) for (const q of room.hung) {
+      const d = it.hinges.moved.get(h.i + ':' + q.door);
+      const a = d?.turned[d.list.findIndex(o => o.mark === q.mark)] ?? 0, co = Math.cos(a), si = Math.sin(a);
+      const t = q.fold ? .5 : 1, endX = q.x + t * (co * q.vx - si * q.vz), endZ = q.z + t * (si * q.vx + co * q.vz);
+      check(q, q.x, q.z, endX, endZ);
+      if (q.fold) check(q, endX, endZ, q.x + co * q.vx, q.z + co * q.vz);
+    }
+  };
+}
+
 function test(i, L, front, bath) {
   const W = new Ways(ways(L)), get = id => W.doors.find(d => d.id === id);
   const f = get(front), d = get(bath), hall = f.a, end = d.a === hall ? d.b : d.a;
@@ -106,6 +144,8 @@ function test(i, L, front, bath) {
     const H = it.hinges = new Hinges(it), w = new Walker({ inside: it }, it), dt = 1 / hz;
     const [x, z] = path.shift(), p = new Vector3();
     w.enter(h, x, z, f.y); w.room = back ? end : f.b;
+    it.walker = w;
+    const view = shoulderView(it, h, dt, tag);
     if (open) for (const k of [front, bath]) assert(H.turn(i, k, 1, true));
     for (let j = 0; path.length && j < hz * 14; j++) {
       H.update(dt);
@@ -115,6 +155,7 @@ function test(i, L, front, bath) {
       p.y = h.y + w.feet + 1.68;
       w.on = true; w.dt = dt; w.push(p, body, dt); w.after({ cam: { position: p } }, dt);
       clearance(p, parts, tag);
+      view(p, X, Z);
       if (Math.hypot(X - w.x, Z - w.z) < .018) path.shift();
     }
     assert(!path.length && w.room === (back ? f.b : end), tag + ' stopped short at ' + hz);
@@ -134,4 +175,5 @@ for (const [i, f, b] of cases) {
   test(i, layout(all[i], openings(all[i]), known[i]), f, b);
 }
 if (!process.env.CITY) assert(report.seams, 'missing double door test');
+assert(Number.isFinite(report.lens) && report.tilt < .1, 'abrupt camera tilt during a turn');
 console.log(report);
