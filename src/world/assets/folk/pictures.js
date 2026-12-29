@@ -5,9 +5,20 @@ const BUDGET = 1.3e6; // bytes copied to the graphics card per frame
 export class Pictures {
   constructor(engine) { this.gl = engine.r.getContext(); this.r = engine.r; this.bptc = this.gl.getExtension('EXT_texture_compression_bptc'); this.rgtc = this.gl.getExtension('EXT_texture_compression_rgtc'); this.aniso = this.gl.getExtension('EXT_texture_filter_anisotropic'); this.jobs = new Map(); this.next = 0; this.pool = []; this.queue = []; this.up = []; this.rush = false; this.crew = Math.min(8, Math.max(2, (navigator.hardwareConcurrency || 4) >> 1)); }
   // kind: rgb and rgba are colours (sRGB), xy two plain numbers.
-  array(size, layers, kind) {
+  // A first sheet covers every layer from its size down before drawing.
+  // On block textures a partial write first can make the driver stage
+  // each layer separately. Leave those levels for the one complete write.
+  array(size, layers, kind, sheetSize = 0) {
     const gl = this.gl, block = kind === 'xy' ? this.rgtc : this.bptc, F = kind === 'xy' ? block ? block.COMPRESSED_RED_GREEN_RGTC2_EXT : gl.RGBA8 : block ? block.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT : gl.SRGB8_ALPHA8, t = gl.createTexture(), n = Math.log2(size) + 1, st = this.r.state; st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, n, F, size, size, layers); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (this.aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
-    { const q = new Uint8Array(block ? 16 : 4); for (let l = n; l--;) { const w = Math.max(1, size >> l), a = Math.min(4, w); if (block) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, 0, a, a, 1, F, q); else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, 0, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, q); } } // the browser blanks every size the first time it is touched, a good hundred megabytes: better now than in the middle of a walk
+    // Touch the remaining sizes now, so their first small update during a walk
+    // never needs to clear the rest of a large array.
+    const q = new Uint8Array(block ? 16 : 4);
+    for (let l = n; l--;) {
+      const w = Math.max(1, size >> l), a = Math.min(4, w);
+      if (block && w <= sheetSize) continue;
+      if (block) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, 0, a, a, 1, F, q);
+      else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, 0, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, q);
+    }
     st.unbindTexture();
     const o = new THREE.ExternalTexture(t); o.info = { t, size, layers, kind, format: F, block: !!block }; return o;
   }
