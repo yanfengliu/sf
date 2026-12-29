@@ -1,6 +1,6 @@
 // CPU replay of a whole delivery from the walking helper, including jumps.
 //   node tools/life/frames.mjs --place pier --day 190 --seconds 3
-//   --checks runs just the small distance, delivery, queue and hourly lookup tests.
+//   --checks runs just the small distance, delivery, queue, hourly lookup and playground tests.
 // The ground outside recorded elevations is flat. Pose rows are ready,
 // there are no vehicles or GPU uploads, and the camera is above the crowd.
 // Timings cover message intake and the CPU work to prepare each picture.
@@ -208,6 +208,32 @@ function hours() {
   assert.equal(many.by.get(65535), 0);
 }
 
+// Without court data the only obstacles are the three landmark playgrounds.
+// Compare with the full list, including points right at the limits.
+function playgrounds() {
+  const p = new Playing({ grounds: [{ x: -120, z: 40, kit: [] }, { x: -100, z: 40, kit: [] }] });
+  function check(x, z) {
+    let best = null, low = 24, over = false;
+    for (const g of p.list) {
+      const d = Math.hypot(x - g.x, z - g.z);
+      if (d < low) { low = d; best = g; }
+      if (Math.abs(g.x - x) < 30 && Math.abs(g.z - z) < 30)
+        for (const [u, v, r] of g.rounds) if (Math.hypot(u - x, v - z) < r) over = true;
+    }
+    assert.equal(p.ground(x, z), best);
+    assert.equal(p.over(x, z), over);
+  }
+  for (const g of p.list) {
+    for (const d of [0, 24, 30, -24, -30]) { check(g.x + d, g.z); check(g.x, g.z + d); }
+    for (const [x, z, r] of g.rounds) { check(x, z); check(x + r, z); check(x, z - r); }
+  }
+  check(-110, 40); // equally near both, in input order
+  p.clear();
+  check(-110, 40);
+  p.set();
+  assert.equal(p.ground(-110, 40), null);
+}
+
 async function capture() {
   const S = new Stream({ reach, most: 9000 }), plan = await lights();
   if (plan) S.setLights(plan, 0);
@@ -302,8 +328,9 @@ distances();
 growth();
 queues();
 hours();
+playgrounds();
 if (args.checks) {
-  console.log('Distances, arrivals, motion queues, hour lookups and time jumps passed');
+  console.log('Distances, arrivals, motion queues, hour lookups, playgrounds and time jumps passed');
 } else {
   const messages = await capture();
   const reference = replay(messages, 60);
