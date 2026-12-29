@@ -145,12 +145,16 @@ function house(sf, h, x, y, z, dx, dy, dz, feet, soften) {
   return t;
 }
 
-function street(sf, x, y, z, dx, dy, dz) {
-  let t = 1, last;
+function street(sf, x, y, z, dx, dy, dz, arm) {
+  let t = 1, last, rise = 0, weight = 0;
   const n = Math.ceil(Math.hypot(dx, dy, dz) / .28);
   for (let i = 0; i <= n && i / n <= t; i++) {
     const k = i / n, X = x + k * dx, Z = z + k * dz;
-    const gap = y + k * dy - radius - sf.groundAt(X, Z, y);
+    const ground = sf.groundAt(X, Z, y);
+    const gap = y + k * dy - radius - ground;
+    // Fit one grade to the arm samples, through the walker's feet.
+    // The pivot sits 1.12 m above them (eye height less .56).
+    if (k) { rise += k * (ground + 1.12 - y); weight += k * k; }
     if (gap < 0) { t = Math.max(0, (i - 1) / n); break; }
     // Shorten before a hill reaches the arm, preserving the tip radius.
     if (gap < .75 * (t - k)) t = k + gap / .75;
@@ -167,6 +171,7 @@ function street(sf, x, y, z, dx, dy, dz) {
       }
     }
   }
+  arm.grade = weight ? rise / weight : 0;
   return t;
 }
 
@@ -217,7 +222,7 @@ export class Shoulder {
     const toward = h && walker.gates.length ? .17 : .31;
     const side = this.side = this.snap || this.side === undefined ? toward : this.side + (toward - this.side) * ease(dt, .12);
     let dx = L * sn * cy + co * side, dz = L * co * cy - sn * side, dy = -L * Math.sin(pitch);
-    const arm = h ? house(sf, h, p.x, low, p.z, dx, dy, dz, walker.feet) : street(sf, p.x, low, p.z, dx, dy, dz);
+    const arm = h ? house(sf, h, p.x, low, p.z, dx, dy, dz, walker.feet) : street(sf, p.x, low, p.z, dx, dy, dz, this);
     const length = L * arm;
     if (this.snap || length <= this.length) {
       this.length = length;
@@ -260,6 +265,17 @@ export class Shoulder {
         if (local && !local.gate) height = Math.min(height, h.y + local.over - radius);
       }
     }
+    // Facing downhill puts the lens uphill, close to the ground and
+    // sometimes level with a handrail. Lift the lens and keep its aim
+    // on the same part of the body. Smooth individual risers.
+    const uphill = h ? 0 : this.grade * k;
+    const room = Math.max(0, low + uphill + .45 - height);
+    const want = Math.min(1.25, room) * smoothstep(uphill, .1, .55) * smoothstep(this.length, 1.1, 2.4);
+    const mid = .5 * (want + (this.request ?? want));
+    this.rise = this.snap || h ? want : this.rise + (mid - this.rise) * ease(dt, .12);
+    this.request = want;
+    const before = height;
+    height = Math.min(ceiling, height + this.rise);
     real.position.set(p.x + dx, height, p.z + dz);
     const lift = smoothstep(this.length, .04, .72);
     const tilt = pitch - (.57 + pitch * .44) * close;
@@ -282,7 +298,8 @@ export class Shoulder {
     // the first frame of a quick turn and the shortest zoom.
     const aim = Math.atan2(base + 1.36 - height, depth);
     const margin = Math.atan(.9 * Math.tan(real.fov * Math.PI / 360));
-    const look = clamp(pitch + this.tilt, aim - margin, aim + margin);
+    const correction = height === before ? 0 : Math.atan2(before - low, depth) - Math.atan2(height - low, depth);
+    const look = clamp(pitch + this.tilt + correction, aim - margin, aim + margin);
     real.rotation.set(look, yaw, 0, 'YXZ');
     this.snap = false;
   }

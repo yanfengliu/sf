@@ -2,6 +2,7 @@
 // refresh gets drawn. Compare at all the instants these rates share.
 import assert from 'node:assert/strict';
 import { PerspectiveCamera } from 'three';
+import { Shoulder } from '../src/app/shoulder.js';
 import { Controls } from '../src/app/controls.js';
 
 globalThis.innerWidth = 1440;
@@ -48,4 +49,37 @@ for (const wall of [false, true]) {
     }
     console.log(wall ? 'Wall' : 'Open', hz || 'mixed', 'vs 240 Hz, largest distance', (1000 * gap).toFixed(3), 'mm');
   }
+}
+
+// Descend a flight with a shoulder-height rail behind the player.
+// The foot follows treads while the eye descends continuously.
+function downhill(rate) {
+  const camera = new PerspectiveCamera(58, 1.6);
+  const groundAt = (x, z) => Math.floor(z * 2) * .16;
+  const sf = { engine: { camera }, groundAt, dress: { people: { draw: { visitor: {} } } } };
+  const c = new Replay(sf), arm = new Shoulder(), frames = [];
+  arm.start(c);
+  arm.driver = { move() {} };
+  c.pitch = -.21;
+  for (let i = 0; i < 4 * 60; i++) {
+    const hz = rate || [60, 120, 240][Math.floor(i / 7) % 3];
+    for (let k = 1; k <= hz / 60; k++) {
+      const z = -1.8 * (i / 60 + k / hz);
+      c.cam.position.set(0, 1.68 + z * .32, z);
+      arm.place(c, 1 / hz);
+    }
+    const p = camera.position, angle = camera.rotation.x;
+    const clearance = p.y - groundAt(p.x, p.z);
+    assert.ok(clearance >= 1.24);
+    assert.ok(Math.abs(angle - Math.atan2(c.cam.position.y - .56 - p.y, p.z - c.cam.position.z)) < .002);
+    frames.push([p.y, angle]);
+  }
+  return frames;
+}
+const ideal = downhill(240);
+for (const hz of [60, 120, 0]) {
+  const delta = downhill(hz).map(([y, pitch], i) => [Math.abs(ideal[i][0] - y), Math.abs(ideal[i][1] - pitch)]);
+  const height = Math.max(...delta.map(p => p[0])), angle = Math.max(...delta.map(p => p[1]));
+  console.log('Stair camera', hz || 'mixed', 'vs 240 Hz, largest height and pitch errors', height, angle);
+  assert(height < .008 && angle < .0025);
 }
