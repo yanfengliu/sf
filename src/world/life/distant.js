@@ -27,6 +27,17 @@ import { PLAYS, PUSHER } from '../play/swing.js';
 const SWUNG = 105 /* metres at which a racket or a bat is seen */, REACH = 48, BAND = 16, FINE = 4.5, HANDS = 512;
 const BERTH = 0.8 /* metres somebody keeps from the viewer's eye */, RING = 16, W = 13, WIDE = 4096, LEVELS = [0, 13, 36, 95, 1100], FADE = 0.14, SOFT = 0.35, SLOW = 0.9 /* seconds of a change of posture, and of sitting down or getting up */, FOOT_DOWN = 0.7 /* from the saddle to the ground */, OFF = 0.30, DOWN = 0.72 /* shares of a hop spent on the way up and in the air (act/play.js) */, perched = m => m === M.swing || m === M.slide /* drawn round the seat, not round the feet */, SHADE_FAR = 170, wrap = a => { a %= 6.283185307179586; return a > Math.PI ? a - 6.283185307179586 : a < -Math.PI ? a + 6.283185307179586 : a; }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
+// The camera checks every active slot in every frame. Scale first and
+// carry the rounding error of the first sum into the third square.
+// This keeps the ordinary three-coordinate case allocation-free.
+export function eyeDistance(dx, dy, dz) {
+  const scale = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz));
+  if (!scale || !Number.isFinite(scale)) return Math.hypot(dx, dy, dz);
+  const x = dx / scale, y = dy / scale, z = dz / scale;
+  const a = x * x, b = y * y, sum = a + b;
+  return Math.sqrt(sum + (z * z - ((sum - a) - b))) * scale;
+}
+
 const VERT = /* glsl */`precision highp int; precision highp usampler2D; in uvec4 aI; in vec2 aUv; uniform highp sampler2D tMen, tAtlas, tWho, tDye;${POINTS}${DRAW_ID}
 out vec2 vUv; flat out ivec2 vK; flat out float vFade; out float vThin;
 #ifndef SHADOW
@@ -91,8 +102,32 @@ export class Distant {
     const bytes = A.geo.index.elementSize ?? A.geo.index.array.BYTES_PER_ELEMENT, start = [], count = [], table = []; P.forEach(p => { for (let l = 1; l < 5; l++) { start.push(p.lods[l].start / bytes); count.push(p.lods[l].count); table.push(p.k); } }); this.kit = start.length; for (const k of KIT) for (const l of (A.things[k] ?? A.things.racket).lods) { start.push(l.start / bytes); count.push(l.count); table.push((A.things[k] ?? A.things.racket).k); } this.thing = new Uint8Array(2 * SECOND); this.mode = new Uint8Array(2 * SECOND); this.club = new Uint8Array(2 * SECOND); /* rows with a place for what is carried: bits of GEAR */ this.goods = new Array(2 * SECOND); this.dish = null; /* what lies before those who eat and drink, by the row of the atlas */ this.hands = { n: 0, of: new Uint32Array(HANDS), row: new Int32Array(HANDS), part: new Uint8Array(HANDS), keep: new Uint8Array(HANDS), mode: new Uint8Array(HANDS), fade: new Float32Array(HANDS) }; const group = (scene, m, name) => new Group(engine, scene, A.geo, m, { start, count }, { name, table });
     this.view = group(engine.opaque, mat.main, 'residents'); this.casts = engine.shadows.cams.map((_, i) => group(engine.casters, mat.shadow, 'residents-shadow' + i)); for (const g of [this.view, ...this.casts]) g.moves = true; (engine.sets ??= []).push(this);
   }
+  // Five numbers per arrival. A jump can bring thousands, in any slot
+  // order. Leave space for the next reply and grow only once for this one.
+  arrivals(rows, zero, clock, bodies, who) {
+    let n = this.room;
+    for (let i = 0; i < rows.length; i += 5) n = Math.max(n, rows[i] + 1);
+    if (n > this.room) this.need(Math.ceil(n * 1.1 / 512) * 512);
+    for (let i = 0; i < rows.length; i += 5) {
+      const slot = rows[i], id = rows[i + 1], body = rows[i + 2];
+      const b = bodies ? this.crowd.A.by[bodies[body & 127]].k : body & 127;
+      this.come(slot, b, rows[i + 3] / 300 + 0.4, rows[i + 4] - zero + clock, id, body > 127);
+      who.set(slot, id);
+    }
+  }
   need(n) { // room for that many slots
-    if (n <= this.room) return; const m = this.room = Math.max(n, this.room * 2), more = (k, T, s = 1, v = 0) => { const a = new T(m * s).fill(v); if (this[k]) a.set(this[k]); this[k] = a; }; more('Q', Float64Array, RING * W); more('leap', Float32Array, 3); for (const k of ['on', 'head', 'many', 'body', 'mv', 'gear']) more(k, Uint8Array); more('side', Int8Array); for (const k of ['ox', 'oz', 'vx', 'vz', 'ux', 'uz']) more(k, Float32Array); for (const k of ['in', 'riding']) more(k, Int32Array); for (const k of ['since', 'soft', 'tilt', 'tall', 'beat', 'grade', 'y', 'yaw', 'held', 'step', 'ex', 'ez', 'seed']) more(k, Float32Array); for (const k of ['a0', 'oldT', 'end', 'x', 'z']) more(k, Float64Array); for (const k of ['row', 'old', 'last', 'who', 'see', 'dye']) more(k, Int32Array); more('a1', Float64Array, 1, Infinity); more('far', Float32Array); more('dist', Float32Array); more('alpha', Float32Array);
+    if (n <= this.room) return;
+    // The movement ring alone holds 1,664 bytes per slot. Once there
+    // are a few thousand, grow in quarters rounded to blocks of 512.
+    const extra = this.room < 2048 ? this.room : Math.ceil(this.room / 2048) * 512;
+    const m = this.room = Math.max(n, this.room + extra);
+    const more = (k, T, s = 1, v = 0) => {
+      const a = new T(m * s);
+      if (v) a.fill(v);
+      if (this[k]) a.set(this[k]);
+      this[k] = a;
+    };
+    more('Q', Float64Array, RING * W); more('leap', Float32Array, 3); for (const k of ['on', 'head', 'many', 'body', 'mv', 'gear']) more(k, Uint8Array); more('side', Int8Array); for (const k of ['ox', 'oz', 'vx', 'vz', 'ux', 'uz']) more(k, Float32Array); for (const k of ['in', 'riding']) more(k, Int32Array); for (const k of ['since', 'soft', 'tilt', 'tall', 'beat', 'grade', 'y', 'yaw', 'held', 'step', 'ex', 'ez', 'seed']) more(k, Float32Array); for (const k of ['a0', 'oldT', 'end', 'x', 'z']) more(k, Float64Array); for (const k of ['row', 'old', 'last', 'who', 'see', 'dye']) more(k, Int32Array); more('a1', Float64Array, 1, Infinity); more('far', Float32Array); more('dist', Float32Array); more('alpha', Float32Array);
   }
   // body: number in crowd.A.people. tall: factor for its height.
   come(s, body, tall, clock, id = s, uniform = false) { this.need(s + 1); this.gear[s] = 0; const dye = this.clothes.pick(body, id, this.day, uniform), hair = this.clothes.hair(body, id); this.dye[s] = dye & 255 | (hair & 3) << 8 | (dye >> 8 | hair >> 2 << 8) << 10; /* two numbers of ten bits, one beside each row of the atlas */ this.seed[s] = id * 0.6180339887 % 1; this.top = Math.max(this.top, s + 1); this.on[s] = 1; this.head[s] = this.many[s] = 0; this.body[s] = body; this.tall[s] = tall; this.a0[s] = clock; this.a1[s] = Infinity; this.held[s] = 0; this.last[s] = 0; this.mv[s] = 255; this.step[s] = (s * 0.618) % 1; this.end[s] = this.ex[s] = NaN; this.in[s] = this.riding[s] = 0; this.bus[s] = null; this.side[s] = this.ox[s] = this.oz[s] = this.vx[s] = this.vz[s] = this.ux[s] = this.uz[s] = 0; }
@@ -140,7 +175,7 @@ export class Distant {
       else if (Q[o + 9] === M.hop) { const w = clamp((u - OFF) / (DOWN - OFF), 0, 1), w0 = clamp((u - go - OFF) / (DOWN - OFF), 0, 1); x = Q[o + 2] + dx * w; z = Q[o + 4] + dz * w; y = Q[o + 3] + dy * w * w; x0 = Q[o + 2] + dx * w0; z0 = Q[o + 4] + dz * w0; y0 = Q[o + 3] + dy * w0 * w0; } // off with both feet, and down
       else if (dy * dy > 2 && dy * dy > 1.7 * (dx * dx + dz * dz)) { const k = Math.min(SOFT, (t1 - t0) / 2), first = C - t0 < t1 - C; y = y0 = first ? Q[o + 3] : Q[o + 6]; thin = clamp(1 - (first ? C - t0 : t1 - C) / k, 0, 1); } // steeper than any stairs: a wall (residents.js). They fade at its foot and come back on top
       if (car <= 0 && car !== TREAD && (Q[o + 9] < M.swing || Q[o + 9] === M.run) && (this.ox[s] !== 0 || this.oz[s] !== 0 || calm && Math.abs(visitor.x - x) < 5 && Math.abs(visitor.z - z) < 5 && visitor.y - y > 0.2 && visitor.y - y < 2.4)) { const w = this.pass(s, x, y, z, dx, dz, car, calm && visitor.y - y > 0.2 && visitor.y - y < 2.4 ? visitor : null, last[s] !== frame - 1, dt, t1 - t0); x += this.ox[s]; z += this.oz[s]; x0 += w.x; z0 += w.z; ahead += w.turn; }
-      const px = X[s], py = Y[s], pz = Z[s]; X[s] = x; Y[s] = y; Z[s] = z; const d = Math.hypot(x - e.x, y + 0.9 - e.y, z - e.z), fd = d * zoom; if (fd > LEVELS[4] || held[s] >= 1) continue; const v = sees(x, y + 0.9, z, 1.4) >= 0; if (!v && d > SHADE_FAR + 5) continue;
+      const px = X[s], py = Y[s], pz = Z[s]; X[s] = x; Y[s] = y; Z[s] = z; const d = eyeDistance(x - e.x, y + 0.9 - e.y, z - e.z), fd = d * zoom; if (fd > LEVELS[4] || held[s] >= 1) continue; const v = sees(x, y + 0.9, z, 1.4) >= 0; if (!v && d > SHADE_FAR + 5) continue;
       const b = body[s]; let m = Q[o + 9]; if (m === M.cycle && bus[s]?.halts) m = M.halt; if ((m === M.eat || m === M.coffee) && !ready[b * K + m]) m = ready[b * K + M.sitlisten] ? M.sitlisten : M.sit; if (!ready[b * K + m]) { if (m >= M.sit && !(m in INSTEAD)) { a0[s] = C; last[s] = 0; continue; } m = INSTEAD[m] ?? M.idle; if (!ready[b * K + m]) m = ready[b * K + M.idle] ? M.idle : M.walk; } if (!ready[b * K + m]) continue; const previous = mv[s], fresh = last[s] !== frame - 1, w0 = fresh ? ahead : yaw[s], w1 = fresh ? w0 : m === M.cycle || m === M.halt ? ahead : w0 + wrap(ahead - w0) * turn; yaw[s] = w1; if (mv[s] !== m) { const l = mv[s], j = s * 3; if (!fresh && l !== 255 && (perched(l) || perched(m)) && Math.hypot(px - x, py - y, pz - z) < 1.4) { leap[j] = px - x; leap[j + 1] = py - y; leap[j + 2] = pz - z; } else leap[j] = leap[j + 1] = leap[j + 2] = 0; if (!fresh && l !== 255) { old[s] = row[s]; oldT[s] = C; soft[s] = m === M.cycle || m === M.halt ? FOOT_DOWN : seated(l) !== seated(m) || down(l) !== down(m) || perched(l) || perched(m) ? SLOW : SOFT; } else oldT[s] = -9; mv[s] = m; } if (car <= 0) { const l = tilt[s] = fresh ? lie : tilt[s] + (lie - tilt[s]) * turn * 0.5; if (Math.abs(l) > 0.002) { tx = Math.sin(w1) * l; tz = Math.cos(w1) * l; } } last[s] = frame;
       { const g = TAKES[Q[o + 9]]; if (g && (g === NONE ? 0 : g) !== gear[s]) { gear[s] = g === NONE ? 0 : g; since[s] = C; } } // who plays tennis has the racket in hand from then on
       // Routes can arrive before a person's measured gait. Advance the

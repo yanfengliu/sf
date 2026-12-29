@@ -1,0 +1,210 @@
+// CPU replay of a whole delivery from the walking helper, including jumps.
+//   node tools/life/frames.mjs --place pier --day 190 --seconds 3
+// The ground outside recorded elevations is flat. Pose rows are ready,
+// there are no vehicles or GPU uploads, and the camera is above the crowd.
+// Timings cover message intake and the CPU work to prepare each picture.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { boxOf, sheetsNear } from '../../src/world/sheets.js';
+import { Stream, PIECE } from '../../src/world/life/stream.js';
+import { Distant, eyeDistance } from '../../src/world/life/distant.js';
+import { MOVES, M } from '../../src/world/life/styles.js';
+import { Playing } from '../../src/world/play/playing.js';
+import { Walkies } from '../../src/world/play/walkies.js';
+import { unpack } from '../bake/pack.mjs';
+import { lights } from './lights.mjs';
+import { args, ROOT } from './open.mjs';
+
+const place = args.place ?? 'pier', day = +(args.day ?? 190), seconds = +(args.seconds ?? 3);
+const site = { pier: [865, -733, 12.5, 22, -24, -170], square: [1093, 1495, 13.5, 35, -25, -60],
+  hyde: [2, -70, 14.5, 45, 80, -180], fort: [-5125, -1352, 13.5, 78, -30, -195] };
+assert.ok(Object.hasOwn(site, place) && Number.isInteger(seconds) && seconds >= 1 && seconds <= 60);
+const [X, Z, hour, height, dx, dz] = site[place], T = (hour - 4) * 3600, reach = 1100;
+const dir = args.dir ?? path.join(ROOT, 'public/world/life');
+const read = name => unpack(fs.readFileSync(path.join(dir, name + '.bin')));
+const about = JSON.parse(fs.readFileSync(path.join(dir, 'about.json')));
+const known = new Set(about.days[day].sheets), tall = about.bodies.map(n => /Child/.test(n) ? 1.43 : /Female/.test(n) ? 1.74 : 1.81);
+
+function distances() {
+  function check(x, y, z) {
+    const a = eyeDistance(x, y, z), b = Math.hypot(x, y, z);
+    assert.equal(Math.fround(a), Math.fround(b));
+    if (Number.isFinite(b)) assert.ok(Math.abs(a - b) <= b * Number.EPSILON + Number.MIN_VALUE);
+    for (const r of [4.5, 13, 25, 36, 48, 95, 105, 175, 1100]) {
+      assert.equal(a < r, b < r);
+      assert.equal(a > r, b > r);
+    }
+  }
+  for (const x of [0, -0, Number.MIN_VALUE, 1e-290, 1e-160, 1e250, Number.MAX_VALUE, Infinity, NaN]) {
+    check(x, 0, -x);
+    check(-x, x, x);
+    check(x, 1, Infinity);
+  }
+  for (const r of [4.5, 13, 25, 36, 48, 95, 105, 175, 1100]) {
+    for (const w of [1, 1 + Number.EPSILON, 1 - Number.EPSILON]) {
+      const v = r * w;
+      check(v, 0, 0);
+      check(-.6 * v, .8 * v, 0);
+      check(2 * v / 3, -v / 3, -2 * v / 3);
+    }
+  }
+  for (let i = 1; i <= 10000; i++) {
+    const r = 10 ** (i % 611 - 305);
+    check(Math.sin(i) * r, Math.cos(13 * i) * r, Math.sin(71 * i) * r);
+  }
+}
+
+function draw() {
+  const camera = new PerspectiveCamera(50, 1.78, .05, 15000), noop = () => {};
+  const by = Object.fromEntries(about.bodies.map((v, k) => [v, { k }]));
+  const F = Object.assign(Object.create(Distant.prototype), {
+    engine: { camera }, room: 0, frame: 1, top: 0, clock: 0, eye: new Vector3(), way: {}, bus: [],
+    asked: new Map(), sample: noop, ask: noop, crowd: { A: { by }, more: noop },
+    clothes: { pick: () => 0, hair: () => 0 }, high: tall, thing: [], club: [], hands: { n: 0 },
+    ready: new Uint8Array(tall.length * MOVES.length).fill(1), gait: new Float32Array(tall.length * 2).fill(1.3),
+    men: new Float32Array(32768 * 16), tMen: { clearUpdateRanges: noop, addUpdateRange: noop }
+  });
+  F.need(512);
+  return F;
+}
+
+function growth() {
+  const F = draw(), who = new Map(), body = about.bodies.slice().reverse();
+  F.arrivals([13, 7, 129, 180, 91], 90, 4, body, who);
+  F.piece(13, M.walk, 1, 2, 3, 5, 4, 5, 6, 8, 0);
+  const saved = F.Q.slice(), rows = [];
+  for (let k = 16622; k >= 512; k--) rows.push(k, 2 * k, 1, 180, 92);
+  let copies = 0;
+  const need = F.need;
+  F.need = function (n) { if (n > this.room) copies++; need.call(this, n); };
+  F.arrivals(rows, 90, 4, body, who);
+  assert.equal(copies, 1);
+  assert.ok(F.room >= F.top && F.room <= 19000);
+  assert.equal(F.top, 16623);
+  assert.equal(who.get(13), 7);
+  assert.equal(F.body[13], body.length - 2);
+  assert.equal(F.a0[13], 5);
+  assert.equal(F.a1[16622], Infinity);
+  assert.equal(F.on[511], 0);
+  assert.deepEqual(F.Q.subarray(0, saved.length), saved);
+  F.dt = 1 / 60;
+  F.go(13, 6);
+  F.clock = 6.2;
+  F.flush();
+  assert.equal(F.on[13], 1);
+  F.clock = 6.5;
+  F.flush();
+  assert.equal(F.on[13], 0);
+  assert.equal(F.n, 0);
+  F.arrivals([13, 11, 2, 185, 93], 90, 4, null, who);
+  assert.equal(F.many[13], 0);
+  assert.equal(who.get(13), 11);
+  assert.equal(F.a0[13], 7);
+  assert.equal(F.a1[13], Infinity);
+  F.piece(13, M.idle, 2, 1, -15, 7, 2, 1, -15, 8, 0);
+  F.clock = 7.5;
+  F.flush();
+  assert.equal(F.n, 1);
+  assert.equal(F.who[0], 13);
+  assert.deepEqual([F.x[13], F.y[13], F.z[13]], [2, 1, -15]);
+}
+
+async function capture() {
+  const S = new Stream({ reach, most: 9000 }), plan = await lights();
+  if (plan) S.setLights(plan, 0);
+  const played = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/world/play.json')));
+  S.play = new Playing(played);
+  S.walkies = new Walkies();
+  S.walkies.set(played.spots);
+  S.play.high = tall;
+  S.play.slim = about.bodies.map(n => /Female/.test(n));
+  S.kids = new Set(about.bodies.flatMap((n, i) => /Child/.test(n) ? [i] : []));
+  S.zero = T;
+  S.addFolk(await read('folk/' + day));
+  S.jump(T, X, Z);
+  S.step(T, X, Z);
+  const gap = name => {
+    const [x, z, u, v] = boxOf(name);
+    return Math.hypot(Math.max(x - X, 0, X - u), Math.max(z - Z, 0, Z - v));
+  };
+  const h = Math.floor(T / 3600);
+  const sheets = sheetsNear(X, Z, reach).filter(n => known.has(n)).sort((a, b) => gap(a) - gap(b));
+  for (const name of sheets) {
+    S.addNet(name, await read(name + '/net'));
+    S.addHour(name, h, await read([name, day, h].join('/')));
+  }
+  const messages = [];
+  for (let i = 0; i < 5 * (1 + seconds); i++) {
+    const { n, pieces, come, go } = S.step(T + i / 5, X, Z);
+    messages.push({ pieces: pieces.slice(0, n * PIECE), come: Float64Array.from(come.flat()), go: go.map(v => v.slice()) });
+  }
+  return messages;
+}
+
+function replay(messages, hz) {
+  const F = draw(), camera = F.engine.camera, who = new Map(), hash = createHash('sha256');
+  const times = [];
+  let active = new Float64Array(0);
+  let ms = 0, shown = 0, count = 0;
+  function take({ come, pieces, go }) {
+    const t = performance.now();
+    F.arrivals(come, T, 0, about.bodies, who);
+    ms += performance.now() - t;
+    for (let i = 0; i < pieces.length; i += PIECE) {
+      const y = j => pieces[j] > -9000 ? pieces[j] : 0;
+      F.piece(pieces[i], pieces[i + 1], pieces[i + 2], y(i + 4), pieces[i + 3], pieces[i + 5],
+        pieces[i + 6], y(i + 8), pieces[i + 7], pieces[i + 9], pieces[i + 10], pieces[i + 11]);
+    }
+    for (const [s, t] of go) F.go(s, t - T);
+  }
+  for (let i = 0; i < hz * (1 + seconds); i++) {
+    const t = i / hz;
+    if (i % (hz / 5) === 0) take(messages[5 * i / hz]);
+    camera.position.set(X + Math.sin(.35 * t) * 3, height, Z);
+    camera.lookAt(X + dx + Math.sin(t * 1.1) * 28, height - 18, Z + dz);
+    camera.updateMatrixWorld();
+    F.clock = t;
+    F.dt = 1 / hz;
+    const start = performance.now();
+    F.flush();
+    if (i < hz) continue;
+    times.push(performance.now() - start);
+    shown += F.n;
+    count += F.count;
+    if (i % (hz / 4) === 0) {
+      // Expired slots keep their final subframe until reuse. Compare
+      // membership first, then every live position and ring cursor.
+      hash.update(F.on.subarray(0, F.top));
+      if (active.length < 5 * F.top) active = new Float64Array(5 * F.top);
+      let k = 0;
+      for (let s = 0; s < F.top; s++) if (F.on[s]) {
+        active[k++] = F.x[s];
+        active[k++] = F.y[s];
+        active[k++] = F.z[s];
+        active[k++] = F.head[s];
+        active[k++] = F.many[s];
+      }
+      hash.update(active.subarray(0, k));
+      hash.update(F.who.subarray(0, F.n));
+      hash.update(F.see.subarray(0, F.n));
+    }
+  }
+  assert.ok(shown && count >= shown && F.top <= F.room);
+  const resident = Object.values(F).reduce((a, v) => a + (v?.byteLength ?? 0), 0) - F.men.byteLength;
+  times.sort((a, b) => a - b);
+  const quantile = p => times[Math.floor(times.length * p)].toFixed(3);
+  console.log(place, day, hz, 'Hz, active', Math.round(count / times.length), 'drawn', Math.round(shown / times.length),
+    'slots', F.top, 'reserved', F.room, 'direct arrays without texture', resident,
+    'bytes, arrival ms', ms.toFixed(2), 'flush ms median', quantile(.5), 'p95', quantile(.95));
+  return hash.digest('hex');
+}
+
+distances();
+growth();
+const messages = await capture();
+const reference = replay(messages, 60);
+for (const hz of [120, 240]) assert.equal(replay(messages, hz), reference, 'same positions at ' + hz + ' Hz');
+console.log('Positions, visibility and active pieces match every quarter second');
