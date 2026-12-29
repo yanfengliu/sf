@@ -63,7 +63,10 @@ async function start() {
   if (RECORD) sf.shaders = record();
   const want = k => !skip.has(k), e = new Engine(canvas, { shadowSize: 3072 }); e.send();
   { const l = await file.shaders, light = RECORD || !STILL && !(l?.stamp && built(l.stamp)); if (light) drafts.begin(); // the graphics driver starts on everything the first picture needs
-    if (l) { const two = new Set(l.list.filter(q => q.d?.LITE).map(q => q.n)), now = q => !later(q.n) && (!two.has(q.n) || !!q.d?.LITE === light); ahead(e, l, now); const soon = q => /^(town|house|freeway)/.test(q.n) ? 0 : 1; sf.rest = () => ahead(e, { ...l, list: [...l.list].sort((a, b) => soon(a) - soon(b)) } /* the city behind the visitor before lakes, surf and lamps */, q => !now(q) && !q.d?.LITE).done().then(() => note(l.stamp ?? '')); } }
+    if (l) { const two = new Set(l.list.filter(q => q.d?.LITE).map(q => q.n)), now = q => !later(q.n) && (!two.has(q.n) || !!q.d?.LITE === light); ahead(e, l, now); const soon = q => /^(town|house|freeway)/.test(q.n) ? 0 : 1;
+      // Only a deferred freeway dissolves into view. Keep those programs in the recorded list.
+      const after = q => !now(q) && !q.d?.LITE && (FIRST || RECORD || !/^freeway.*-turn$/.test(q.n));
+      sf.rest = () => ahead(e, { ...l, list: [...l.list].sort((a, b) => soon(a) - soon(b)) } /* the city behind the visitor before lakes, surf and lamps */, after).done().then(() => note(l.stamp ?? '')); } }
   e.resize(innerWidth, innerHeight, STILL ? 1 : Math.min(devicePixelRatio, 2)); const glow = new Bounce(e, { box: EXT }); if (!Q.has('flat')) e.setBounce(glow, APPLY); e.compile(); sf.photos = new Photos(e, texture); await mark('engine');
   // Models that take long to build start growing now; whoever needs them reports a problem.
   { const d = await file.decals; if (d) { openPictures(d.slice(1)); openSheet(d[0]).catch(e => console.error('[sf] lettering', e)); } else sf.made = { sheet: drawn, pictures: ownPictures }; } // see tools/prepare.mjs
