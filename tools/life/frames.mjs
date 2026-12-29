@@ -1,6 +1,6 @@
 // CPU replay of a whole delivery from the walking helper, including jumps.
 //   node tools/life/frames.mjs --place pier --day 190 --seconds 3
-//   --checks runs just the small distance, delivery, queue, hourly lookup, playground, gesture, shadow and leash tests.
+//   --checks runs just the small distance, delivery, queue, hourly lookup, playground, gesture, shadow, leash and grille tests.
 // The ground outside recorded elevations is flat. Pose rows are ready,
 // there are no vehicles or GPU uploads, and the camera is above the crowd.
 // Timings cover message intake and the CPU work to prepare each picture.
@@ -12,6 +12,8 @@ import { OrthographicCamera, PerspectiveCamera, Vector3 } from 'three';
 import { boxOf, sheetsNear } from '../../src/world/sheets.js';
 import { WHY, act } from '../../src/life/acts.js';
 import { Stream, PIECE, laid } from '../../src/world/life/stream.js';
+import { Guests } from '../../src/world/life/residents.js';
+import { Doors } from '../../src/world/buildings/swing.js';
 import { Distant, eyeDistance } from '../../src/world/life/distant.js';
 import { MOVES, M } from '../../src/world/life/styles.js';
 import { Playing } from '../../src/world/play/playing.js';
@@ -338,6 +340,59 @@ function owners() {
   rows([]);
 }
 
+// Worker times are absolute seconds of the day. The view clock can pause,
+// seek or reverse. Simultaneous visitors must never shut each other out.
+function grilles() {
+  const S = new Stream(), sheet = { x: 0, z: 0, net: { dxz: [0, .35], dy: [500] } };
+  const s = { threshold: { from: 0, to: 0 }, i: [0], n: 4, T: [104, 106, 106.5, 108], W: [] };
+  for (let i = 0; i < 3; i++) {
+    s.i[0] = i;
+    S.guest(sheet, s, 0, s.T[i + 1]);
+  }
+  assert.deepEqual(S.guests, [[0, 10, .35, 104, 106], [0, 10, .35, 106.5, 108]]);
+  const contacts = [...S.guests, [0, 10, .35, 105.8, 107]];
+  S.step(112, 0, 0);
+  assert.equal(S.guests, null);
+  const leaf = { kind: 'home', a: [.5, 0], b: [-.5, 0], n: [0, 1], y0: 10, y1: 12,
+    out: 1, w: 1, hinge: 0, leaves: 1, gate: { a: [.6, 1.2], b: [-.6, 1.2], y0: 10, y1: 12, leaves: 1 } };
+  const eye = { x: 1, y: 12, z: 5 };
+  const run = (rate, irregular = false) => {
+    const doors = new Doors(), v = new Guests(), sf = { homes: { doors } };
+    doors.come('test', {}, [leaf]);
+    const d = doors.all[0], shown = [], step = (t, dt) => {
+      doors.update(dt);
+      v.update(sf, eye, t + 20);
+      return d.open;
+    };
+    assert.equal(step(5, 0), 0);
+    v.take({ epoch: 3, guests: contacts, zero: 100 }, 20, 3);
+    v.take({ epoch: 2, guests: null, zero: 100 }, 20, 3);
+    let last = 2;
+    for (let j = 2 * rate; j <= 10 * rate; j++) {
+      if (irregular && j % 4 && (j * 17 + 37) % 11 < 6) continue;
+      const t = j / rate, a = step(t, t - last);
+      last = t;
+      if (j % (rate / 60) === 0) shown.push(a);
+      if (t >= 4 && t <= 8.35) assert.equal(a, 1);
+      if (t <= 3 || t >= 9.61) assert.equal(a, 0);
+    }
+    assert.equal(step(5, 0), 1);
+    assert.equal(step(3.5, 0), shown[90]);
+    assert.equal(step(5, 0), 1);
+    doors.waitForGate(d, .25, true);
+    v.rows = null;
+    assert.equal(step(5, 1 / rate), 1);
+    doors.pass(50, 10, 0);
+    assert.equal(step(11, 2), 0);
+    return shown;
+  };
+  const fixed = run(60);
+  assert.ok(fixed[90] > 0 && fixed[90] < 1);
+  assert.deepEqual(run(120), fixed);
+  assert.deepEqual(run(240), fixed);
+  assert.deepEqual(run(240, true), fixed);
+}
+
 async function capture() {
   const S = new Stream({ reach, most: 9000 }), plan = await lights();
   if (plan) S.setLights(plan, 0);
@@ -436,8 +491,9 @@ playgrounds();
 gestures();
 shadows();
 owners();
+grilles();
 if (args.checks) {
-  console.log('Distances, arrivals, motion queues, hour lookups, playgrounds, gestures, shadows, leash owners and time jumps passed');
+  console.log('Distances, arrivals, motion queues, hour lookups, playgrounds, gestures, shadows, leash owners, grilles and time jumps passed');
 } else {
   const messages = await capture();
   const reference = replay(messages, 60);

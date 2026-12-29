@@ -94,7 +94,7 @@ export function laid(sheet, hour, P, W, S) {
 const Q8 = []; // a point on a footway, see along() in net.js
 export class Stream {
   constructor({ reach = 1100, most = 12000 } = {}) { Object.assign(this, { reach, most, R: reach, nets: new Map(), files: new Map(), lit: null, T: 0 }); this.clear(); }
-  clear() { this.rides?.forget(); this.cabs?.forget(); this.people = new Map(); this.parties = new Set(); this.begun = new Map(); this.free = []; this.top = 0; this.leaving = []; this.busyAt = new Map(); this.moving = new Map(); this.doors = new Map(); this.sat = new Map(); this.swept = 0; this.late = []; this.play?.clear(); }
+  clear() { this.guests = null; this.rides?.forget(); this.cabs?.forget(); this.people = new Map(); this.parties = new Set(); this.begun = new Map(); this.free = []; this.top = 0; this.leaving = []; this.busyAt = new Map(); this.moving = new Map(); this.doors = new Map(); this.sat = new Map(); this.swept = 0; this.late = []; this.play?.clear(); }
   // The playground where somebody stays, if there is something to play on (../play/playing.js; this.play).
   yard(sheet, it) { const { S } = it.f, i = it.i; if (!this.play || it.walk || S.sk[i] !== END.area || S.sp[i] >= sheet.net.tarea) return null; const n = sheet.net, m = n.yards ??= new Map(), A = S.sp[i]; let g = m.get(A); if (g === undefined) m.set(A, g = this.play.ground(n.aat[A * 2] + sheet.x, n.aat[A * 2 + 1] + sheet.z)); return g; }
   // The courts where somebody is to play a ball game, and what the party does there (../play/courts.js).
@@ -178,6 +178,11 @@ export class Stream {
     }
   }
   step(T, x, z, zoom = 1) {
+    // A short history covers the fade, closing swing and small rewinds.
+    if (this.guests) {
+      const live = this.guests.filter(q => q[4] + 3 >= T);
+      this.guests = live.length ? live : null;
+    }
     this.priorTick = this.T;
     this.T = T; this.x = x; this.z = z; const out = this.out = { come: [], go: [], n: 0, pieces: this.buffer ??= new Float32Array(PIECE * 4096) }, ahead = T + LEAD; if (!this.live) return out; const left = this.left; this.left = null; if (this.early) { const { come, P } = this.early; this.early = null; out.come.push(...come); for (const q of P) this.push(q[0], q[1], q[2], q[3], q[4], q[5] + this.zero, q[6], q[7], q[8], q[9] + this.zero, q[10], q[11]); }
     while (this.leaving.length && this.leaving[0][1] < T - 1.5) this.free.push(this.leaving.shift()[0]); this.rides?.step(T, x, z, zoom); this.cabs?.step(T, x, z, zoom);
@@ -212,6 +217,15 @@ export class Stream {
 
   // ---- handing out motion
   push(slot, move, x0, z0, y0, t0, x1, z1, y1, t1, dir, car = 0) { const o = this.out; let a = o.pieces; const i = o.n * PIECE; if (i + PIECE > a.length) { const b = new Float32Array(a.length * 2); b.set(a); a = o.pieces = this.buffer = b; } a[i] = slot; a[i + 1] = move; a[i + 2] = x0; a[i + 3] = z0; a[i + 4] = y0; a[i + 5] = t0 - this.zero; a[i + 6] = x1; a[i + 7] = z1; a[i + 8] = y1; a[i + 9] = t1 - this.zero; a[i + 10] = dir; a[i + 11] = car; o.n++; }
+  // Only actual walks reach this point. Later arrivals can change the time
+  // at which a walker reaches the gate. The segment already includes them.
+  guest(sheet, s, k, until) {
+    const i = s.i[k], door = i === 0 ? s.threshold.from : i === s.n - 2 ? s.threshold.to : undefined;
+    if (door === undefined) return;
+    const n = sheet.net;
+    (this.guests ??= []).push([sheet.x + n.dxz[door * 2], this.sill(n, door),
+      sheet.z + n.dxz[door * 2 + 1], this.when(s, k, i), until]);
+  }
   emit(g, T, ahead) {
     for (const p of g.who) {
       if (p.party !== g) continue; if (p.slot >= 0 && p.x === p.x && hyp(p.x - this.x, p.z - this.z) > this.R + 90) { this.out.go.push([p.slot, T]); this.leaving.push([p.slot, T]); p.slot = -1; p.sent = -1; p.x = NaN; continue; } let t = Math.max(p.sent, T, g.t0); if (t >= ahead) continue; let X = this.mine(g, p, t); if (X?.hid) { this.inside(p, X, t); t = X.until; if (t >= ahead) continue; X = this.mine(g, p, t); if (X?.hid) continue; } if (!X) { this.next(g, p, g.it.walk && p.k === 0 && p.sent > 0 ? Math.max(T, p.sent) /* there, whatever was reckoned with */ : Math.max(T, g.until, p.sent)); continue; }
@@ -219,6 +233,7 @@ export class Stream {
       if (g.it.joining && p.sent < 0 && p.x !== p.x && X.move === M.walk) X = this.joinWalk(g, p, X, g.segs[p.q], t) ?? X;
       let guard = 0, q = X; while (t < ahead && q && guard++ < 40) { const seg = g.segs[p.q]; if (!q.belt && q.move === M.walk && !seg.stand && p.slot >= 0 && p.x === p.x && Math.abs(p.sent - t) < 0.05) this.dodge(g, p, q, seg); else if (!q.belt && !seg.stand && p.slot >= 0 && p.x === p.x) { const far = hyp(q.x - p.x, q.z - p.z); if (far < 0.3) { q.x = q.x1 = p.x; q.z = q.z1 = p.z; } else if (far < 25) { const dt = q.until - t; if (dt < far / 1.9) { const m = far / 1.5 - dt; this.later(g, seg, m, seg.rank[p.k]); q.until += m; } q.x1 = q.x; q.z1 = q.z; q.x = p.x; q.z = p.z; q.move = M.walk; q.dir = Math.atan2(q.x1 - q.x, q.z1 - q.z); q.until = Math.min(q.until, t + far / 1.1); } } else if (seg.stand && !seg.at[p.k]?.play && q.move !== M.walk && p.slot >= 0 && p.x === p.x) { /* held up on the way: they still have to walk to where they stand or sit now */ const far = hyp(q.x - p.x, q.z - p.z); if (far > 0.25 && far < 25) { q.x1 = q.x; q.z1 = q.z; q.y1 = q.y; q.x = p.x; q.z = p.z; q.y = p.y ?? NaN; q.on = 0; q.move = M.walk; q.dir = Math.atan2(q.x1 - q.x, q.z1 - q.z); q.until = t + far / 1.1; } }
         if (q.move === M.walk && g.sheet.name === 'E2') Gate.guide(q);
+        if (seg.threshold && q.move === M.walk && q.until - t > 0.02) this.guest(g.sheet, seg, p.k, q.until);
         const e = q.until, s = e - t; if (q.move === M.walk) this.goes(q.x, q.z, t, q.x1, q.z1, e, g, p); if (s > 0.02) { this.push(p.slot, q.move, q.x, q.z, q.y, q.on >= PLAYS && q.from < t ? q.from /* in the middle of a turn on the swing, not at its beginning */ : t, q.x1, q.z1, q.y1, e, q.dir, q.on); const l = p.trail ??= []; while (l.length && l[0][5] < T - 0.3) l.shift(); l.push([q.x, q.z, t, q.x1, q.z1, e]); } p.x = q.x1; p.z = q.z1; p.y = q.y1; p.dir = q.dir; t = e; p.sent = t; if (t < ahead) { q = this.mine(g, p, t); if (!q) { this.next(g, p, t); break; } if (q.hid) { this.inside(p, q, t); break; } } }
     }
   }
@@ -471,7 +486,10 @@ export class Stream {
       const c = n.at(way[0][0], way[0][1]), by = here && from?.at?.gate ? [from.at.gate] : here && from ? this.skirt(from.at?.bench, start[0] + sheet.x, start[1] + sheet.z, c[0] + sheet.x, c[1] + sheet.z) : [];
       if (down) for (const q of [down.top, down.foot]) add(q[0], q[1], q[2], 1.2);
       else if (rose) for (let j = rose.length - 1; j >= 0; j--) add(...rose[j], 0.6);
-      else if (guide) this.approach(n, W.wa[i], add);
+      else if (guide) {
+        s.threshold = { from: W.wa[i] };
+        this.approach(n, W.wa[i], add);
+      }
       else for (const q of by) add(q[0] - sheet.x, q[1] - sheet.z, NaN, 0.1);
       if (down || rose || by.length || guide) legs.push([0, s.X.length - 1, rose ? 0.75 : 1.2, 0, rose ? -2 : -1, -1]);
     } else { const c = n.at(way[0][0], way[0][1]); add(c[0], c[1], c[5], c[2]); }
@@ -480,7 +498,10 @@ export class Stream {
       const a = s.X.length - 1;
       if (up) for (const q of [up.foot, up.top]) add(q[0], q[1], q[2], 1.2);
       else if (falls) for (const q of falls) add(...q, 0.6);
-      else if (s.inB && n.dclear?.[W.wb[i]]) this.approach(n, W.wb[i], add);
+      else if (s.inB && n.dclear?.[W.wb[i]]) {
+        (s.threshold ??= {}).to = W.wb[i];
+        this.approach(n, W.wb[i], add);
+      }
       else for (const q of this.skirt(g.then?.bench, s.X[a] + sheet.x, s.Z[a] + sheet.z, stop[0] + sheet.x, stop[1] + sheet.z)) add(q[0] - sheet.x, q[1] - sheet.z, NaN, 0.1);
       add(stop[0], stop[1], stop[2], 0.05);
       legs.push([a, s.X.length - 1, falls ? 0.75 : 1.2, 0, falls ? -2 : -1, -1]);

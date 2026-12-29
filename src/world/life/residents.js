@@ -12,7 +12,37 @@ const WALL = 1.6; // metres: a leap of the ground that no curb, no step and no l
 function dayFor(days, day, off) { const have = Object.keys(days).map(Number), pick = off ? [190, 176, 179] : [179, 180, 190]; return have.includes(day) ? day : pick.find(d => have.includes(d)) ?? have[0]; }
 const weekday = day => (day + 5) % 7; // 0 Sunday; January 1 is a Saturday here
 
+// The helper sends only gated entrances currently in use. Rows are
+// [sill x, height, sill z, start, end] with absolute day times in seconds.
+export class Guests {
+  rows = null;
+  shown = false;
+  take(m, clock, epoch) {
+    if (m.epoch !== epoch) return;
+    this.rows = m.guests;
+    this.offset = clock - m.zero;
+  }
+  update(sf, eye, clock) {
+    if (!this.rows && !this.shown) return;
+    const doors = sf.homes?.doors;
+    if (!doors?.guest) return;
+    let show = false;
+    if (this.rows) {
+      const t = clock - this.offset;
+      for (const [x, y, z, a, b] of this.rows) {
+        if (a - t > 1.2 || t - b > 1.6) continue;
+        if ((x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2 > 80 * 80) continue;
+        doors.guest(x, y, z, a - t, b - t);
+        show = true;
+      }
+    }
+    if ((show || this.shown) && doors.endGuests()) sf.inside?.hinges?.syncStreet?.();
+    this.shown = show;
+  }
+}
+
 export async function residents(sf, engine, crowd, under) {
+  const visits = new Guests();
   let floors = null; const foot = (x, z) => { const y = floors ? floors.at(x, z) : NaN; return y === y ? y : under(x, z); }; // on Pier 39 the boards count
   const W = new Worker(new URL('./near.worker.js', import.meta.url), { type: 'module' }), F = Object.assign(new Distant(engine, crowd, { ground: foot }), { free: (x, z, y) => !sf.solids?.inside(x, z) && Math.abs(foot(x, z) - y) < 0.1 }), who = new Map(), epochs = new Map(), queue = [], asked = new Map(), C = sf.dress?.traffic?.roll, B = F.fleet = sf.dress?.traffic?.fleet ?? null, wheels = F.cars = C ?? null, Y = F.cycles = sf.dress?.traffic?.cycles ?? null, play = F.play = new Play(engine, foot), hyp = Math.hypot, early = []; let pack = null /* the dogs, fetched when the first one is about to be seen */, about = null, epoch = 0, base = null, last = -9, turned = -9, seen = [null, null], read = 0, number = 0; const cost = { pieces: 0, ms: 0 }; if (Y) Y.F = F;
   const signals = () => { const P = sf.dress?.things?.signals?.plan; if (!P) return null; const L = P.list; return { at: Float32Array.from(L.flatMap(c => [c.x, c.z])), d: Float32Array.from(L.flatMap(c => c.d)), round: Float32Array.from(L, c => c.round), a: Float32Array.from(L, c => c.slot[0]), b: Float32Array.from(L, c => c.slot[1]), ahead: Float32Array.from(L, c => c.ahead), from: Float32Array.from(L, c => c.from) }; };
@@ -22,7 +52,7 @@ export async function residents(sf, engine, crowd, under) {
   const look = () => { const e = engine.camera.matrixWorld.elements, h = hyp(e[8], e[10]); return h < 0.45 ? null : { x: -e[8] / h, z: -e[10] / h, zoom: engine.camera.projectionMatrix.elements[5] / 2.1445, wide: Math.cos(Math.min(3.1, Math.atan(1 / engine.camera.projectionMatrix.elements[0]) / h + 0.12)) }; }, at = clock => { const c = engine.camera.position; W.postMessage({ at: { T: base.T + clock - base.clock, x: c.x, z: c.z, look: look(), half: [C?.half ?? 0, B?.half ?? 0] } }); };
   // From the page's hour to seconds after four in the morning, and the day that began then.
   const moment = () => { const h = sf.time ?? 10.4, day = sf.day ?? 179, early = h < 4; return { T: ((h + 20) % 24) * HOUR, day: early ? day - 1 : day }; };
-  const jump = clock => { const { T, day } = moment(), wd = weekday(day), d = dayFor(about.days, day, wd === 0 || wd === 6 || day === 185); if (d === undefined) return; const cam = engine.camera.position; base = { T, clock, day: d }; F.day = day; epochs.set(++epoch, clock); if (epochs.size > 6) epochs.delete(epoch - 6); W.postMessage({ jump: { day: d, T, x: cam.x, z: cam.z, off: clock - T, epoch } }); play.away(); C?.away(clock); B?.away(clock); Y?.away(clock); last = clock; };
+  const jump = clock => { const { T, day } = moment(), wd = weekday(day), d = dayFor(about.days, day, wd === 0 || wd === 6 || day === 185); if (d === undefined) return; const cam = engine.camera.position; base = { T, clock, day: d }; F.day = day; visits.rows = null; epochs.set(++epoch, clock); if (epochs.size > 6) epochs.delete(epoch - 6); W.postMessage({ jump: { day: d, T, x: cam.x, z: cam.z, off: clock - T, epoch } }); play.away(); C?.away(clock); B?.away(clock); Y?.away(clock); last = clock; };
   // Heights: the helper knows the sills of doors, the ground is known here. A number below -9000 hides how far up to the sill somebody is.
   const level = (y, x, z) => { if (y === y && y > -9000) return y; const g = foot(x, z); if (y !== y) return g; const n = Math.round(-y - 10000), w = Math.floor(n / 1000), sill = n - w * 1000 - 100; return g + (sill - g) * w / 999; };
   // Where the ground leaps like a wall between the two ends of a step (a terrace whose stairs nobody has built), nobody climbs through the air: they walk up to its foot, fade and appear on top. distant.js shows every piece that way that is steeper than any stairs. Here: at which share of the way the leap is, and the heights before and behind it.
@@ -36,6 +66,7 @@ export async function residents(sf, engine, crowd, under) {
   function walked(l, runs) { if (pack?.take) { pack.take(l, early.length ? [...early.splice(0), ...runs] : runs); return; } early.push(...runs); if (!pack && l.length && document.readyState === 'complete') { pack = {}; import('../play/dogs.js').then(q => { pack = F.pack = new q.Pack(engine, F, foot); }, err => console.error('[sf] dogs', err)); } }
   function take(m, most) { // returns how many pieces are left
     const t0 = epochs.get(m.epoch); if (t0 === undefined) return 0; const P = m.pieces; if (!read) {
+      visits.take(m, t0, epoch);
       F.arrivals(m.come, m.zero, t0, about.bodies, who);
       if (m.balls?.length && m.epoch === epoch) play.take(m.balls, t0 - m.zero);
       if (m.dogs && m.epoch === epoch) walked(m.dogs, m.runs);
@@ -57,7 +88,7 @@ export async function residents(sf, engine, crowd, under) {
     near: (x, z, r, most) => ask({ near: [x, z, r], most }), cars: (x, z, r, most) => ask({ near: [x, z, r], most, wheels: true }), // [{ d, x, z, v, id, act, why, mates, model }]
     update(dt, clock) {
       const t0 = performance.now(); F.clock = play.clock = clock; F.dt = dt; relay(); if (about) { const h = sf.time, d = sf.day; if (h !== seen[0] || d !== seen[1]) { seen = [h, d]; turned = clock; if (!base) turned = -9; } if (turned !== null && clock - turned > 0.25) { turned = null; jump(clock); } if (base && (clock - last > BEAT || clock < last - 1)) { const T = base.T + clock - base.clock; if (clock < last - 1 || clock - last > 3) jump(clock); else { last = clock; at(clock); } if (T > DAY - 5) { base.T -= DAY; } } }
-      let left = MOST; while (queue.length && left > 0) { const had = read, rest = take(queue[0], left); left -= read - had; if (rest) break; queue.shift(); read = 0; } cost.pieces = queue.length; cost.ms += (performance.now() - t0 - cost.ms) * 0.05;
+      let left = MOST; while (queue.length && left > 0) { const had = read, rest = take(queue[0], left); left -= read - had; if (rest) break; queue.shift(); read = 0; } visits.update(sf, engine.camera.position, clock); cost.pieces = queue.length; cost.ms += (performance.now() - t0 - cost.ms) * 0.05;
     },
     find(p) { const s = F.at(p); if (s < 0) return null; const y = F.y[s]; const id = who.get(s), it = { near: 0.05, title: ' ', text: '…', slot: s, id, asked: 0, top: [F.x[s], y + 2.1, F.z[s]], y0: y, y1: y + 2, round: [F.x[s], F.z[s], F.rides(s) ? 0.95 : 0.46], follow: o => { if (who.get(s) !== id || F.a1[s] < F.clock) return false; if (sf.select?.item === o && performance.now() - o.asked > 1000) { o.asked = performance.now(); tell(o); } o.round = [F.x[s], F.z[s], F.rides(s) ? 0.95 : 0.46]; o.y0 = F.y[s] + 0.04; o.y1 = F.y[s] + 1.9; o.top = [F.x[s], F.y[s] + 2.05, F.z[s]]; } }; return it; },
     // For stills: waits until everybody around has come and stands there wholly.
@@ -85,6 +116,7 @@ export async function residents(sf, engine, crowd, under) {
         // A quiet reply for the previous time does not confirm this view.
         calm = got && got.epoch === epoch && !got.waiting ? calm + 1 : 0;
       }
+      visits.update(sf, engine.camera.position, sf.clock);
       relay(); C?.settle(); await B?.settle(); await Y?.settle(); await F.whole();
       for (let s = 0; s < F.top; s++) if (F.a1[s] < Infinity) F.on[s] = 0; else F.a0[s] = -9;
     },
