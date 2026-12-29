@@ -80,3 +80,51 @@ for (const hz of [24, 60, 120, 240, 0]) {
     for (const rise of [-.168, .168]) stairs = Math.max(stairs, replay(hz, width, rise, start));
   console.log(hz || 'mixed', 'Hz, worst contact movement in mm, hill', hill.toFixed(3), 'stairs', stairs.toFixed(3));
 }
+
+// Deliver the same movement samples at shared times, including a change
+// of display cadence, a short stop, and putting a foot down in a bend.
+function corner(rate, sign, base) {
+  const driver = new Driver(C), p = driver.person;
+  const c = { sf: { groundAt: () => 0 }, cam: { position: {} }, yaw: -Math.PI };
+  p.far = 20;
+  const rows = [];
+  let x = 0, z = 0, tick = 0, contacts = 0, worst = 0, air = 0;
+  try {
+    for (const [speed, turn, n] of [
+      [0, 0, 24], [1.25, 0, 30], [2.1, .35, 32], [3.2, .55, 38], [4.55, .8, 37],
+      [4.8, .5, 45], [4.6, 0, 34], [2.15, -.6, 32], [1.2, -.85, 35],
+      [0, -.85, 5], [1.4, -.5, 34], [0, -.5, 30]
+    ]) {
+      const w = sign * turn;
+      for (let j = 0; j < n; j++) {
+        const parts = rate || [1, 4, 2, 4, 1, 2][tick % 6], dt = 1 / (60 * parts);
+        for (let i = 0; i < parts; i++) {
+          x += speed * dt * Math.sin(w); z += speed * dt * Math.cos(w);
+          Object.assign(c.cam.position, { x, z, y: 1.68 });
+          c.yaw = w - Math.PI;
+          driver.move(c, 0, dt);
+          C.walk(p, driver, (tick + (i + 1) / parts) / 60, bones, 0);
+        }
+        for (let a = 0; a < 6; a++) {
+          const q = sole(p.b, a < 3 ? 0 : 1, a % 3, bones, 0);
+          assert(q[1] > -.0001);
+          if (!base) rows.push(q);
+          else {
+            const b = base[tick * 6 + a], d = Math.hypot(q[0] - b[0], q[1] - b[1], q[2] - b[2]);
+            air = Math.max(air, d);
+            if (q[1] < .0005 && b[1] < .0005) { contacts++; worst = Math.max(worst, d); }
+          }
+        }
+        tick++;
+      }
+    }
+  } finally { driver.remove(); }
+  assert(!C.driver && !C.draw.list.length);
+  if (!base) return rows;
+  assert(contacts > 200 && worst < .001 && air < .012);
+  console.log('Bend and resume', sign, rate * 60 || 'mixed', 'planted / all mm', (worst * 1000).toFixed(3), (air * 1000).toFixed(3));
+}
+for (const sign of [-1, 1]) {
+  const base = corner(1, sign);
+  for (const rate of [2, 4, 0]) corner(rate, sign, base);
+}
