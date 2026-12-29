@@ -17,14 +17,31 @@ async function open(engine) {
   const L = { engine, items, people, geo, folds: F2, by: Object.fromEntries(people.map(p => [p.id, p])), points: np, wide: WIDE, tPt: gone(pt, WIDE, rows, THREE.RGBAFormat, THREE.FloatType), tBw: gone(bw, WIDE, rows, THREE.RGBAIntegerFormat, THREE.UnsignedIntType, 'RGBA32UI'), tRg: gone(rg, WIDE, rows, THREE.RGBAIntegerFormat, THREE.UnsignedIntType, 'RGBA32UI'), tMu: gone(mu, WIDE, rows, THREE.RGBAIntegerFormat, THREE.UnsignedIntType, 'RGBA32UI'), tSh: gone(sh, WIDE, sr, THREE.RGBAIntegerFormat, THREE.ByteType, 'RGBA8I'), things: Object.fromEntries(kit.map(t => [t.id, t])), tWho: data2(who, WHO, items.length + kit.length, THREE.RGBAFormat, THREE.FloatType) };
   // --- pictures: a small set for everybody, large ones for whoever is close
   const sheetSize = 128;
-  const pic = L.pic = new Pictures(engine), N = items.length, F = L.few = N * 2, small = L.small = { C: pic.array(512, F + N, 'rgba', sheetSize), N: pic.array(512, F * 2, 'xy', sheetSize) }; L.near = 14; L.big = { C: pic.array(2048, L.near * 2, 'rgb'), N: pic.array(2048, L.near * 2, 'xy'), H: pic.array(1024, L.near, 'rgba') };
+  const pic = L.pic = new Pictures(engine), N = items.length, F = L.few = N * 2, small = L.small = { C: pic.array(512, F + N, 'rgba', sheetSize), N: pic.array(512, F * 2, 'xy', sheetSize) }; L.big = details(pic, small); L.near = L.big.H.info.layers;
   // Everybody first wears a small version, two sheets for all; the bodies can take their places while those are still coming (L.dressed). sharpen() then fetches the real pictures.
   const t2 = performance.now(), busy = p => { const pump = setInterval(() => pic.flush(true), 6); return p.finally(() => clearInterval(pump)); }; L.dressed = busy(Promise.all([pic.sheet(small.C, sheets.C, F + N, sheetSize, 16), pic.sheet(small.N, sheets.N, F * 2, sheetSize, 16)])); for (const a of [small.C, small.N]) pic.least(a, Math.log2(a.info.size / sheetSize));
   L.sharpen = (now = false) => { L.sharp ??= load('folk/wear.bin', 'wear').then(async pics => { const of = (...k) => pics.flatMap(d => k.map(q => d[q])), jobs = [], t = performance.now(); pic.rush = true; jobs.push(pic.fill(small.C, 0, of('bodyC', 'headC')), pic.fill(small.N, 0, of('bodyN', 'headN')), pic.fill(small.N, F, of('bodyG', 'headG'))); for (let k = 0; k < N;) { if (!pics[k].hair) { k++; continue; } let e = k; while (e < N && pics[e].hair) e++; jobs.push(pic.fill(small.C, F + k, pics.slice(k, e).map(d => d.hair))); k = e; } await Promise.all(jobs); pic.rush = false; for (const a of [small.C, small.N]) pic.least(a, 0); console.log(`[sf] folk: sharp after ${(performance.now() - t).toFixed(0)} ms`); }); return now ? busy(L.sharp) : L.sharp; }; pic.crew = 2;
   L.slots = Array.from({ length: L.near }, () => ({ k: -1, on: 0, used: 0 })); console.log(`[sf] folk: ${N} people, ${(np / 1000).toFixed(0)}k points, ${(nv / 1000).toFixed(0)}k vertices, fetched and put together in ${(t1 - t0).toFixed(0)} ms, handed over ${(t2 - t1).toFixed(0)} ms`); return L;
 }
+// Each close slot still holds two large pictures of each kind. Make
+// smaller groups so one arrival needn't clear all 28 layers at once.
+export const CLOSE = [2, 4, 4, 4];
+export function details(pic, small) {
+  let first = 0;
+  const groups = CLOSE.map(n => {
+    const group = { first, end: first + n, C: pic.array(2048, n * 2, 'rgb', 0, small.C), N: pic.array(2048, n * 2, 'xy', 0, small.N) };
+    first += n;
+    return group;
+  });
+  return { groups, H: pic.array(1024, first, 'rgba', 0, small.C) };
+}
+
 // Large pictures for person k. Returns their layer and how far they have faded in, or null while they are on their way.
 export function closeUp(L, k, now, want) {
+  const { groups, H } = L.big;
+  if (!groups[0].started) L.pic.approach(groups[0], H);
   let s = L.slots.find(q => q.k === k); if (s) { if (want) s.used = now; return s.t0 === undefined ? null : s; } if (!want || (!L.rush && L.slots.some(q => q.busy))) return null; s = L.slots.reduce((a, b) => b.k < 0 && a.k >= 0 ? b : a.k < 0 ? a : b.used < a.used ? b : a); if (s.k >= 0 && now - s.used < .5) return null; if (s.busy) return null; const z = L.slots.indexOf(s), it = L.items[k]; Object.assign(s, { k, z, used: now, t0: undefined, busy: true });
-  load(`folk/${it.id}.big`).then(([{ data: d }]) => Promise.all([L.pic.put(L.big.C, z * 2, d.bodyC.array), L.pic.put(L.big.C, z * 2 + 1, d.headC.array), L.pic.put(L.big.N, z * 2, d.bodyN.array), L.pic.put(L.big.N, z * 2 + 1, d.headN.array), ...(d.hair ? [L.pic.put(L.big.H, z, d.hair.array)] : [])])).then(() => { s.t0 = performance.now(); s.busy = false; }, e => { console.error('[sf] pictures of', it.id, e); s.k = -1; s.busy = false; }); return null;
+  const group = groups.find(g => z < g.end), layer = (z - group.first) * 2;
+  L.pic.approach(group, H);
+  load(`folk/${it.id}.big`).then(([{ data: d }]) => Promise.all([L.pic.put(group.C, layer, d.bodyC.array), L.pic.put(group.C, layer + 1, d.headC.array), L.pic.put(group.N, layer, d.bodyN.array), L.pic.put(group.N, layer + 1, d.headN.array), ...(d.hair ? [L.pic.put(H, z, d.hair.array)] : [])])).then(() => { s.t0 = performance.now(); s.busy = false; }, e => { console.error('[sf] pictures of', it.id, e); s.k = -1; s.busy = false; }); return null;
 }

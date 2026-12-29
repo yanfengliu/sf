@@ -5,7 +5,7 @@ import { gMaterial, FLAG } from '../../../engine/materials.js';
 import { COMMON } from '../../../engine/common.js';
 import { B, COUNT } from './rig.js';
 import { ROW } from './pose.js';
-import { closeUp, data2, KIND } from './cast.js';
+import { CLOSE, closeUp, data2, KIND } from './cast.js';
 import { STUFF_GLSL } from './things.js';
 import { Deform, POINTS, SLOTS, WIDE, TALL } from './deform.js';
 
@@ -41,7 +41,14 @@ void main() {
 #endif
   emit(w, q, n);
 }`;
-const FRAG = /* glsl */`precision highp int; in vec2 vUv; in vec3 vB; in vec3 vC; in vec3 vT; in vec4 vM; flat in ivec4 vK; flat in vec4 vD, vE; uniform highp sampler2DArray tSC, tSN, tBC, tBN, tBH, tFold; uniform float uFew; uniform highp sampler2D tWho, tPose;
+// Static sampler choices keep all near slots in one multi-draw.
+const PAIRS = CLOSE.map((_, i) => 'tBC' + i + ', tBN' + i).join(', ');
+const READ = CLOSE.map((n, i) => {
+  const first = CLOSE.slice(0, i).reduce((s, count) => s + count, 0);
+  const test = i + 1 < CLOSE.length ? 'if (vE.y < ' + (first + n) + '.0) ' : '';
+  return test + '{ vec3 h = H - vec3(0.0, 0.0, ' + (first * 2) + '.0); c = mix(c, textureGrad(tBC' + i + ', h, gx, gy).rgb, on); t = mix(t, textureGrad(tBN' + i + ', h, gx, gy).rg, on); }';
+}).join(' else ');
+const FRAG = /* glsl */`precision highp int; in vec2 vUv; in vec3 vB; in vec3 vC; in vec3 vT; in vec4 vM; flat in ivec4 vK; flat in vec4 vD, vE; uniform highp sampler2DArray tSC, tSN, ${PAIRS}, tBH, tFold; uniform float uFew; uniform highp sampler2D tWho, tPose;
 // On entering a room the eye adapts to its lamps and windows.
 // Give the visitor's clothes and skin that light in the room pass.
 uniform vec4 uVisitor;
@@ -80,7 +87,7 @@ void main() {
   if (abs(vD.y) < 0.999 && faded(uFrameNo)) discard; int kind = vK.x; float on = vE.z, nz = ign(gl_FragCoord.xy, uFrameNo); vec2 rn = vec2(nz, fract(nz * 7.31 + 0.37));
   vec3 p1 = dFdx(vWorld), p2 = dFdy(vWorld), Ng = normalize(vN); vec2 d1 = dFdx(vUv), d2 = dFdy(vUv), gx = d1 * exp2(uMipBias), gy = d2 * exp2(uMipBias);
   if (kind == ${KIND.CARD} || kind == ${KIND.GLASS}) { vec4 h = textureGrad(tSC, vec3(vUv, uFew + float(vK.y)), gx, gy); if (on > 0.0) h = mix(h, textureGrad(tBH, vec3(vUv, vE.y), gx, gy), on); if (h.a < 0.20 + 0.55 * nz) discard; if (kind == ${KIND.GLASS}) { if (indoor(h.rgb, Ng, .08, 1.0)) return; writeG(h.rgb, Ng, 0.08, 0.0, 0.0, 0.0, 1.0); return; } hair(h.rgb, textureLod(tSC, vec3(vUv, uFew + float(vK.y)), 4.5).rgb, Ng, 1.0, rn); return; }
-  if (!gl_FrontFacing) Ng = -Ng; if (kind == ${KIND.PROP}) { vec3 c; float r, metal, glow; stuff(int(vUv.x * 32.0), vB, vD.w, vE.w, uTime, c, r, metal, glow); writeG(c, Ng, r, metal, 0.0, glow, 1.0); return; } float side = kind == ${KIND.CLOTH} ? 0.0 : 1.0; vec3 L = vec3(vUv, float(vK.y * 2) + side), H = vec3(vUv, vE.y * 2.0 + side), c = textureGrad(tSC, L, gx, gy).rgb; vec2 t = textureGrad(tSN, L, gx, gy).rg, g = textureGrad(tSN, L + vec3(0.0, 0.0, uFew), gx, gy).rg; if (on > 0.0) { c = mix(c, textureGrad(tBC, H, gx, gy).rgb, on); t = mix(t, textureGrad(tBN, H, gx, gy).rg, on); }
+  if (!gl_FrontFacing) Ng = -Ng; if (kind == ${KIND.PROP}) { vec3 c; float r, metal, glow; stuff(int(vUv.x * 32.0), vB, vD.w, vE.w, uTime, c, r, metal, glow); writeG(c, Ng, r, metal, 0.0, glow, 1.0); return; } float side = kind == ${KIND.CLOTH} ? 0.0 : 1.0; vec3 L = vec3(vUv, float(vK.y * 2) + side), H = vec3(vUv, vE.y * 2.0 + side), c = textureGrad(tSC, L, gx, gy).rgb; vec2 t = textureGrad(tSN, L, gx, gy).rg, g = textureGrad(tSN, L + vec3(0.0, 0.0, uFew), gx, gy).rg; if (on > 0.0) { ${READ} }
   if (kind == ${KIND.EYE} && vE.x >= 0.0) { eye(Ng, rn, c); return; }
   t = t * 2.0 - 1.0; t.y = -t.y; vec3 q1 = cross(p2, Ng), q2 = cross(Ng, p1), T = q1 * d1.x + q2 * d2.x, Bt = q1 * d1.y + q2 * d2.y; float k = inversesqrt(max(dot(T, T), dot(Bt, Bt)) + 1e-20);
   // Cloth that is squeezed one way lies in folds the other way. A fold as steep as s takes up a share s * s / 4 of the length.
@@ -101,7 +108,9 @@ export class FolkDraw {
   constructor(engine, L) {
     Object.assign(this, { engine, L, list: [], cap: 0, slots: Array(SLOTS).fill(null), deformer: new Deform(engine, L), dt: 0, time: 0, reach: [5.5, 13, 36, 95, 1100], fade: .14 }); const u = v => ({ value: v }), fixed = { tPt: u(L.tPt), tBw: u(L.tBw), tWho: u(L.tWho) };
     this.visitor = new THREE.Vector4(0, 0, 0, -1);
-    this.shared = { ...fixed, uVisitor: u(this.visitor), tDraw: u(null), tPose: u(null), tPrev: u(null), tPos: u(null), tOld: u(null), tNrm: u(this.deformer.nrm.textures[0]), tStr: u(this.deformer.nrm.textures[1]), tFold: u(L.folds), tSC: u(L.small.C), tSN: u(L.small.N), uFew: u(L.few), tBC: u(L.big.C), tBN: u(L.big.N), tBH: u(L.big.H) }; const mat = this.mat = gMaterial({ name: 'folk', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: this.shared }); mat.shadow.uniforms = { ...mat.shadow.uniforms, tDraw: u(null) }; engine.r.extensions.has('WEBGL_multi_draw'); for (const m of [mat.main, mat.shadow]) m.vertexShader = '#extension GL_ANGLE_multi_draw : enable\n' + m.vertexShader;
+    const detail = {};
+    for (const [i, q] of L.big.groups.entries()) { detail['tBC' + i] = u(q.C); detail['tBN' + i] = u(q.N); }
+    this.shared = { ...fixed, uVisitor: u(this.visitor), tDraw: u(null), tPose: u(null), tPrev: u(null), tPos: u(null), tOld: u(null), tNrm: u(this.deformer.nrm.textures[0]), tStr: u(this.deformer.nrm.textures[1]), tFold: u(L.folds), tSC: u(L.small.C), tSN: u(L.small.N), uFew: u(L.few), ...detail, tBH: u(L.big.H) }; const mat = this.mat = gMaterial({ name: 'folk', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: this.shared }); mat.shadow.uniforms = { ...mat.shadow.uniforms, tDraw: u(null) }; engine.r.extensions.has('WEBGL_multi_draw'); for (const m of [mat.main, mat.shadow]) m.vertexShader = '#extension GL_ANGLE_multi_draw : enable\n' + m.vertexShader;
     this.mesh = {}; for (const [k, m, scene] of [['main', mat.main, engine.opaque], ['shadow', mat.shadow, engine.casters]]) { const o = new THREE.Mesh(L.geo, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.visible = false; Object.assign(o, { isBatchedMesh: true, _colorsTexture: null, _matricesTexture: null, _indirectTexture: null, _multiDrawInstances: null, _multiDrawCount: 0 }); scene.add(o); this.mesh[k] = o; }
     this.moves = this.mesh.shadow.moves = true; this.room(64); (engine.sets ??= []).push(this);
   }

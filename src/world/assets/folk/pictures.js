@@ -8,19 +8,47 @@ export class Pictures {
   // A first sheet covers every layer from its size down before drawing.
   // On block textures a partial write first can make the driver stage
   // each layer separately. Leave those levels for the one complete write.
-  array(size, layers, kind, sheetSize = 0) {
-    const gl = this.gl, block = kind === 'xy' ? this.rgtc : this.bptc, F = kind === 'xy' ? block ? block.COMPRESSED_RED_GREEN_RGTC2_EXT : gl.RGBA8 : block ? block.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT : gl.SRGB8_ALPHA8, t = gl.createTexture(), n = Math.log2(size) + 1, st = this.r.state; st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, n, F, size, size, layers); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (this.aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
-    // Touch the remaining sizes now, so their first small update during a walk
-    // never needs to clear the rest of a large array.
-    const q = new Uint8Array(block ? 16 : 4);
-    for (let l = n; l--;) {
+  array(size, layers, kind, sheetSize = 0, standIn = null) {
+    const gl = this.gl, block = kind === 'xy' ? this.rgtc : this.bptc, F = kind === 'xy' ? block ? block.COMPRESSED_RED_GREEN_RGTC2_EXT : gl.RGBA8 : block ? block.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT : gl.SRGB8_ALPHA8;
+    const o = new THREE.ExternalTexture(standIn?.sourceTexture ?? null);
+    o.info = { size, layers, kind, format: F, block: !!block };
+    if (standIn) o.info.next = 0;
+    else this.warm(o, true, sheetSize);
+    return o;
+  }
+  // Only the close-up materials use these three large arrays and only
+  // after the corresponding slot is complete. Bind the small versions
+  // until then. Start when a person approaches, before requesting detail.
+  approach(group, hair) {
+    if (group.started) return;
+    group.started = true;
+    if (!this.opening) this.opening = [hair];
+    this.opening.push(group.C, group.N);
+  }
+  warm(o, all, sheetSize = 0) {
+    const gl = this.gl, st = this.r.state, info = o.info;
+    const { size, layers, format: F, block, next } = info, n = Math.log2(size) + 1;
+    const fresh = !info.t, t = info.t ??= gl.createTexture();
+    st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+    if (fresh) { gl.texStorage3D(gl.TEXTURE_2D_ARRAY, n, F, size, size, layers); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (this.aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4); }
+    // First partial writes clear the rest of the level. Spread the large
+    // levels across frames while the detailed pictures are in transit.
+    if (!block) {
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    }
+    const q = new Uint8Array(block ? 16 : 4), first = next ?? 0;
+    const stop = all ? n : Math.min(n, first + ((size >> first) >= 512 ? 1 : 3));
+    for (let i = first; i < stop; i++) {
+      const l = next == null ? n - i - 1 : i;
       const w = Math.max(1, size >> l), a = Math.min(4, w);
       if (block && w <= sheetSize) continue;
       if (block) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, 0, a, a, 1, F, q);
       else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, 0, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, q);
     }
     st.unbindTexture();
-    const o = new THREE.ExternalTexture(t); o.info = { t, size, layers, kind, format: F, block: !!block }; return o;
+    if (stop === n) { o.sourceTexture = t; info.next = null; }
+    else info.next = stop;
   }
   // Decode `bytes` into layer `z` of an array; resolves once it is on the card. fill(): several pictures of one size into layers that follow one another, which costs the graphics card far fewer steps.
   put(array, z, bytes) { return this.fill(array, z, [bytes]); }
@@ -97,8 +125,15 @@ export class Pictures {
   }
   // Copies what has arrived; call once a frame. all: no limit (loading, stills).
   flush(all = false) {
+    if (this.opening?.length) {
+      do {
+        const a = this.opening.shift();
+        if (a.info.next != null) this.warm(a, all);
+        if (a.info.next != null) this.opening.push(a);
+      } while (all && this.opening.length);
+    }
     if (!this.up.length) return; const gl = this.gl, st = this.r.state; let left = all ? 1e12 : BUDGET; st.activeTexture(gl.TEXTURE0); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    while (this.up.length && left > 0) { const u = this.up[0], { t, format, block } = u.array.info, l0 = Math.log2(u.array.info.size / u.size); st.bindTexture(gl.TEXTURE_2D_ARRAY, t); while (u.l < u.levels.length && left > 0) { const d = u.levels[u.l], w = Math.max(1, u.size >> u.l), y = u.y ?? 0;
+    while (this.up.length && left > 0) { const u = this.up[0]; if (u.array.info.next != null) this.warm(u.array, true); const { t, format, block } = u.array.info, l0 = Math.log2(u.array.info.size / u.size); st.bindTexture(gl.TEXTURE_2D_ARRAY, t); while (u.l < u.levels.length && left > 0) { const d = u.levels[u.l], w = Math.max(1, u.size >> u.l), y = u.y ?? 0;
       if (u.n > 1) { const k = u.k ?? 0, q = d.length / u.n, m = all ? u.n - k : Math.min(u.n - k, Math.ceil(left / q)), part = m === u.n ? d : d.subarray(k * q, (k + m) * q); if (block) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, u.l + l0, 0, 0, u.z + k, w, w, m, format, part); else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, u.l + l0, 0, 0, u.z + k, w, w, m, gl.RGBA, gl.UNSIGNED_BYTE, part); left -= part.length; if (k + m < u.n) u.k = k + m; else { u.l++; u.k = 0; } continue; } // several people at once: a few layers at a time
       const step = all ? w : Math.max(4, Math.floor(left / (d.length / w)) & ~3), h = w <= 256 ? w : Math.min(w - y, step), q = d.length / w, part = h === w ? d : d.subarray(y * q, (y + h) * q); // large sizes go in bands of rows
       if (block) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, u.l + l0, 0, y, u.z, w, h, 1, format, part); else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, u.l + l0, 0, y, u.z, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, part); left -= part.length; if (y + h < w) u.y = y + h; else { u.l++; u.y = 0; } } if (u.l === u.levels.length) { this.up.shift(); u.levels = null; u.ok(); } }
