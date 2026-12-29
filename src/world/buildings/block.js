@@ -358,7 +358,12 @@ T.blue = (r, lod) => {
   const G = k.wall([E, V2], [X, V2], 64.3, 74.6, [cas(0.62, 1.52, 72.3, 73.55, 2, 2, 4), cas(0.62, 3.0, 69.45, 70.8, 6, 1, 5, { cover: 2 }), k.win(1.05, 1.8, 65.95, 68.2, { ...o, arch: 1, spring: 67.85, n: 1, nx: 3, ny: 5, cover: 0, trim: 0.1, trimCol: WH })], { low: 65.8 });
   beams(k, G, [[0.08, 64.6, 0.08, 74.6, 0.18], [0, 68.9, 3.49, 68.9, 0.13], [0, 71.1, 3.49, 71.1, 0.13], [0, 74.2, 3.49, 74.2, 0.11], [0.56, 71.1, 0.56, 74.2], [1.58, 71.1, 1.58, 74.2], [0.6, 73.72, 1.07, 74.18], [1.07, 74.18, 1.54, 73.72], [1.07, 73.7, 1.07, 74.2], [1.62, 73.65, 3.35, 71.85], [1.62, 73.1, 3.35, 71.3], [2.45, 68.9, 2.45, 74.2, 0.09], [0.62, 65.2, 0.62, 68.9, 0.09], [1.95, 65.2, 1.95, 68.9, 0.09], [0.12, 68.0, 0.58, 68.8], [2.05, 68.8, 3.3, 67.5], [2.05, 68.0, 3.3, 66.7]], NV);
   // ---- entrance under the vine
-  const H = k.wall([X0, 8.0], [W - 0.4, 8.0], 65.5, 74.6, [k.hole(0.5, 2.0, 67.05, 70.3, { depth: 2.2, col: '28313F', arch: 1, spring: 69.75 }), cas(0.6, 1.9, 72.4, 73.7, 4, 1, 4)], { low: 68 }); k.wall([X0, V1], [X0, 8.0], 65.5, 74.6, []); beams(k, H, [[0.4, 66, 0.4, 74.6, 0.13], [2.1, 66, 2.1, 74.6, 0.13], [0, 71.02, 3.1, 71.02], [0, 74.1, 3.1, 74.1], [0.5, 71.1, 2.0, 72.3]], NV); if (lod < 2) { const f = k.face([X0 - 0.5, 6.0], [X0 - 2.0, 6.0]); k.pen(MAT.DOOR, '5A3B2A', 5, 1); f.front(0.3, 1.25, k.y(67.1), k.y(69.3), 0.1, (s, y) => [s - 0.775, y - k.y(68.2), 0.475, 1.1]); }
+  const H = k.wall([X0, 8.0], [W - 0.4, 8.0], 65.5, 74.6, [k.hole(0.5, 2.0, 68.12, 70.53, { t: 'none' }), cas(0.6, 1.9, 72.4, 73.7, 4, 1, 4)], { low: 68 }); k.wall([X0, V1], [X0, 8.0], 65.5, 74.6, []); beams(k, H, [[0.4, 66, 0.4, 74.6, 0.13], [2.1, 66, 2.1, 74.6, 0.13], [0, 71.02, 3.1, 71.02], [0, 74.1, 3.1, 74.1], [0.5, 71.1, 2.0, 72.3]], NV);
+  // The arch faces the brick flight. Its return ends at the entrance
+  // wall, with a working leaf in the old brown panel’s axis.
+  k.pen(MAT.STONE, '28313F', 1);
+  H.reveal(.5, 2, k.y(68.12), k.y(70.53), -1.8);
+  k.arch(H, { s0: .5, s1: 2, y0: k.y(68.12), y1: k.y(70.53), spring: k.y(69.98), depth: 1.8 }, k.wallMat, k.wallCol, 1);
   // ---- band with crosses under the balcony
   const P = [[E, T0 + 0.4], [E, B], [X, B], [X, V1 + 0.03], [X0 - 0.05, V1 + 0.03], [X0 - 0.05, B], [W - 0.4, B]]; for (let i = 0; i + 1 < P.length; i++) { const f = k.wall(P[i], P[i + 1], 74.6, FL + 0.02, []), L = f.L, z = [[0, 74.7, L, 74.7, 0.2, 1], [0, FL - 0.06, L, FL - 0.06, 0.16, 1]]; if (L > 1.2) { const m = L > 3.8 ? [L * 0.5] : [L * 0.52], half = Math.min(0.62, L * 0.2); for (const c of m) z.push([c - half, 74.8, c + half, FL - 0.14, 0.09], [c - half, FL - 0.14, c + half, 74.8, 0.09], [c - half - 0.06, 74.7, c - half - 0.06, FL, 0.1], [c + half + 0.06, 74.7, c + half + 0.06, FL, 0.1]); for (let s = 0.08; s < L; s += 0.46) if (!m.some(c => Math.abs(s - c) < half + 0.25)) z.push([s, 74.7, s, FL, 0.09]); } beams(k, f, z, NV, 0.035); }
   k.pen(MAT.STUCCO, '8FA9BB', 3); k.g.poly([[E, V2], [E, B], [X, B], [X, V2]].map(p => [p[0], k.y(74.6), p[1]]), [0, -1, 0]); k.g.poly([[X0, 8], [X0, B], [W - 0.4, B], [W - 0.4, 8]].map(p => [p[0], k.y(74.6), p[1]]), [0, -1, 0]); k.flat([[E, T0], [E, B], [X, B], [X, V1], [X0, V1], [X0, B], [W - 0.4, B], [W - 0.4, T0]], FL + 0.03, 1, 'C9BDAE');
@@ -385,8 +390,34 @@ T.blue = (r, lod) => {
   // flues, skylights
   if (lod < 2) { for (const [u, v, h, q] of [[-4.3, -7.2, 3.1, 0.17], [-4.0, -8.1, 3.35, 0.17], [-3.4, -8.5, 1.9, 0.13], [-4.6, -5.9, 1.5, 0.08]]) { k.pipe([u, D, v], [u, D + h, v], q, '3A4C72', 12); if (h > 2) { k.pipe([u, D + h, v], [u - 0.25, D + h + 0.12, v], q, '3A4C72', 12); } else k.pipe([u, D + h, v], [u, D + h + 0.1, v], q * 1.4, '3A4C72', 12); } k.skylight(-1.5, -7.0, 1.2, -5.8, D, 0.2, 2, 1, '6E7678'); k.skylight(-3.7, 3.6, -2.4, 4.7, D, 0.2, 1, 1, '6E7678'); k.skylight(1.5, 3.2, 2.7, 4.0, D, 0.2, 1, 1, '6E7678'); k.box(-4.9, 2.4, -4.2, 3.7, D, D + 1.15, MAT.METAL, 'B9B8AF'); }
   // brick steps and piers
-  const BR = '9B5343'; k.box(-4.55, 8.0, -2.85, 10.0, 65.5, 67.08, MAT.BRICK, BR); if (lod < 2) { k.steps([-3.7, 11.7], [-3.7, 10.0], 66.55, 67.08, 1.6, BR, 3, MAT.BRICK, 65.5); for (const [u, h] of [[-2.55, 68.0], [-4.85, 68.35]]) { k.box(u - 0.3, 11.1, u + 0.3, 11.7, 65.5, h, MAT.BRICK, BR); k.box(u - 0.35, 11.05, u + 0.35, 11.75, h, h + 0.09, MAT.CONCRETE, 'B3A99D'); } k.box(-2.7, 9.1, -2.42, 11.2, 65.5, 67.75, MAT.BRICK, BR); const f = k.face([-2.25, 11.71], [-2.85, 11.71]); k.plate(f, 0.3, 67.72, 0.42, 0.16, 'E9E7DF'); }
+  // Keep the brick piers off the stepped sidewalk. The first tread
+  // follows its crossfall, between the short returns of the piers.
+  const BR = '9B5343';
+  k.box(-4.55, 8, -2.85, 8.43, 65.5, 68.12, MAT.BRICK, BR);
+  {
+    const a = -4.34, b = -3.465, v = 10.35, lo = k.y(65.5);
+    const h = k.y(67.277), j = k.y(67.248), m = (h - j) / (b - a), s = Math.hypot(m, 1);
+    k.pen(MAT.BRICK, BR, 5);
+    k.g.quad([a, h, v], [b, j, v], [b, j, v - .32], [a, h, v - .32], [m / s, 1 / s, 0],
+      [[0, 0, 0, 0], [b - a, 0, 0, 0], [b - a, .32, 0, 0], [0, .32, 0, 0]]);
+    k.g.quad([a, h, v], [b, j, v], [b, lo, v], [a, lo, v], [0, 0, 1]);
+    for (let i = 1; i < 6; i++) k.box(-4.5, v - (i + 1) * .32, -2.9, v - i * .32,
+      65.5, 67.27 + .17 * i, MAT.BRICK, BR, { skip: [0] });
+    k.box(-4.55, 9.39, a, 10.35, 65.5, 67.68, MAT.BRICK, BR);
+    k.box(b, 10.03, -2.85, 10.35, 65.5, 67.48, MAT.BRICK, BR);
+    k.box(-3.29, 9.39, -2.85, 10.03, 65.5, 67.8, MAT.BRICK, BR);
+    k.box(-3.11, 8.43, -2.85, 9.39, 65.5, 68.12, MAT.BRICK, BR);
+    for (const [u, cap] of [[-2.55, 68.0], [-4.85, 68.35]]) {
+      k.box(u - .3, 9.6, u + .3, 10.2, 65.5, cap, MAT.BRICK, BR);
+      k.box(u - .35, 9.55, u + .35, 10.25, cap, cap + .09, MAT.CONCRETE, 'B3A99D');
+    }
+    k.box(-2.7, 9.1, -2.42, 9.8, 65.5, 67.75, MAT.BRICK, BR);
+    if (lod < 2) k.plate(k.face([-2.25, 10.21], [-2.85, 10.21]), .3, 67.72, .42, .16, 'E9E7DF');
+  }
   if (near) { k.pot(4.2, 7.9, FL + 0.05, 0.22, 0.45, '8A5A44'); k.pot(2.5, 8.1, FL + 0.05, 0.2, 0.4, '8A5A44'); k.sofa(-3.6, 6.2, -1.8, 7.0, FL + 0.05, 'n', 'D9D2C4'); }
+  // Keep all the earlier window indices stable.
+  k.wall([X0 - .5, 6.2], [X0 - 2, 6.2], 68.12, 70.53,
+    [k.door(.3, 1.25, 68.14, 70.34, { depth: .1, seed: 5, kind: 1, col: '5A3B2A' })], { col: '28313F' });
   return k.done();
 };
 
@@ -447,8 +478,41 @@ T.court = (r, lod) => {
   // ---- west balcony
   k.box(-9.0, -4.6, -7.2, 1.5, 81.5, 81.7, MAT.WOOD, '5E4C41', { under: true }); if (lod < 2) { k.rail([[-8.95, 1.45], [-8.95, -4.55]], 81.7, 0.95, 'tube', 'D8D9D6'); for (const v of [-4.5, -2.6]) k.box(-9.1, v - 0.05, -9.0, v + 0.05, 78.6, 84.4, MAT.TRIM, 'E9E9E6'); k.box(-9.1, -4.6, -9.0, -2.5, 84.3, 84.4, MAT.TRIM, 'E9E9E6'); k.box(-9.1, -4.6, -7.4, -4.5, 84.3, 84.4, MAT.TRIM, 'E9E9E6'); k.box(-9.1, -2.6, -7.4, -2.5, 84.3, 84.4, MAT.TRIM, 'E9E9E6'); }
   // ---- walled court, brick base in two steps, timber coping
-  const B = [[3.35, 1.85], [3.35, 6.6], [2.65, 7.3], [-6.1, 7.3]], cop = '6B5138', BK = '8E4F3D'; for (let i = 0; i < 3; i++) { k.wall(B[i], B[i + 1], 70, 79.7, [], { low: 74.6 }); k.wall([...B[i + 1]].map((v, j) => v - (j ? 0.22 : i < 1 ? 0.22 : i < 2 ? 0.1 : 0)), [...B[i]].map((v, j) => v - (j ? 0.22 : i < 2 ? 0.22 : 0.1)), 78.4, 79.7, []); } k.belt(B, 79.7, [[0.05, -0.02], [0.05, 0.13], [-0.27, 0.13], [-0.27, -0.02]], cop); k.flat([[-9.3, 7.2], [3.3, 7.2], [3.3, 1.86], [-2.64, 1.86], [-2.64, 4.76], [-7.2, 4.76], [-7.2, 1.8], [-9.3, 1.8]].reverse(), 78.63, 0, '5F605E');
-  const br = (u0, u1, y) => { k.box(u1, 7.3, u0, 7.46, 72, y, MAT.BRICK, BK); k.box(u1, 7.27, u0, 7.49, y, y + 0.1, MAT.BRICK, '874636'); }; br(2.95, -1.65, 76.92); br(-1.65, -6.1, 78.05); br(-6.1, -11.2, 78.95); k.box(-11.2, 7.3, -6.1, 7.4, 79.05, 80.65, MAT.SIDING, '46382E', { kind: 1 }); k.box(-11.2, 7.27, -6.05, 7.43, 80.65, 80.72, MAT.WOOD, cop);
+  const B = [[3.35, 1.85], [3.35, 6.6], [2.65, 7.3], [-6.1, 7.3]], cop = '6B5138', BK = '8E4F3D'; for (let i = 0; i < 3; i++) { k.wall(B[i], B[i + 1], 70, 79.7, [], { low: 74.6 }); k.wall([...B[i + 1]].map((v, j) => v - (j ? 0.22 : i < 1 ? 0.22 : i < 2 ? 0.1 : 0)), [...B[i]].map((v, j) => v - (j ? 0.22 : i < 2 ? 0.22 : 0.1)), 78.4, 79.7, []); } k.belt(B, 79.7, [[0.05, -0.02], [0.05, 0.13], [-0.27, 0.13], [-0.27, -0.02]], cop);
+  // Inferred open passage through the west screen, at the wider
+  // sidewalk tread. Keep the original coping and the east wall.
+  const west = -9.12, east = -7.92, top = 5.94;
+  k.flat([[-9.3, 7.13], [west, 7.13], [west, top], [east, top], [east, 7.13], [-6.1, 7.13], [-6.1, 7.2],
+    [3.3, 7.2], [3.3, 1.85], [-2.65, 1.85], [-2.65, 4.75], [-7.2, 4.75], [-7.2, 1.8], [-9.3, 1.8]].reverse(), 78.63, 0, '5F605E');
+  const br = (u0, u1, y, base = 7.3, nose = 7.36) => {
+    k.box(u1, base, u0, nose - .03, 72, y, MAT.BRICK, BK);
+    k.box(u1, base - .03, u0, nose, y, y + .1, MAT.BRICK, '874636');
+  };
+  br(2.95, -1.65, 76.92); br(-1.65, -6.1, 78.05);
+  for (const [a, b] of [[-11.2, west], [east, -6.1]]) {
+    br(b, a, 78.95, 7.13, 7.32);
+    k.box(a, 7.13, b, 7.23, 79.05, 80.65, MAT.SIDING, '46382E', { kind: 1 });
+  }
+  k.box(west, 7.09, east, 7.27, 80.4, 80.65, MAT.WOOD, cop, { under: true });
+  k.box(-11.2, 7.10, -6.05, 7.26, 80.65, 80.72, MAT.WOOD, cop);
+  // The eastern corner meets a sidewalk tread 166 mm lower than
+  // the centre. Only this corner needs an extra half-step.
+  const heights = [77.606, 77.79, 77.987, 78.15, 78.31, 78.47, 78.63];
+  for (let i = 0; i < heights.length; i++) {
+    const v = i ? 7.44 - i * .25 : 7.42;
+    k.box(i ? west : -8.33, v - .25, east, v, i ? heights[i - 1] - .04 : 77.25,
+      heights[i], MAT.CONCRETE, '969087', { skip: i ? [0, 1, 3] : [0], open: i === heights.length - 1 });
+  }
+  for (const [a, b] of [[west, west + .09], [east - .09, east]]) {
+    k.box(a, top, b, 7.29, 77.25, 78.72, MAT.BRICK, BK);
+    k.box(a, 7.10, b, 7.26, 78.72, 80.4, MAT.WOOD, cop);
+    if (lod > 1) continue;
+    const u = (a + b) / 2;
+    k.box(a, top, b, 7.10, 78.72, 78.775, MAT.CONCRETE, 'B7ADA1');
+    k.pipe([u, 79.55, top], [u, 78.78, 7.12], .026, BR, 8);
+    k.pipe([u, 78.74, top + .05], [u, 79.52, top + .05], .021, BR, 8);
+    k.pipe([u, 78.74, 6.58], [u, 79.2, 6.58], .021, BR, 8);
+  }
   chevrons(k, 2.95, 5.6, 78.63, 82.9, 0.2); chevrons(k, 1.6, 6.3, 78.63, 81.8, -0.1); chevrons(k, 2.75, 4.3, 78.63, 81.15, 0.4);
   if (lod < 2) { k.box(-2.7, 0.75, -1.55, 1.8, 87.6, 88.55, k.wallMat, 'A6A7A8'); k.hood(-2.1, 1.5, 88.55, 0.28, 'B4B7B8', -1); k.box(4.4, -4.85, 5.4, -3.8, 87.6, 88.7, k.wallMat, 'B9BABA'); for (let i = 0; i < 3; i++) k.vent(-3.5 + i * 2.6, -3.9, 87.62, 0.3, 0.06, '9A9C9B'); k.skylight(-7.1, -1.4, -6.3, -0.7, 84.58, 0.18, 1, 1, '8D9092'); k.dish(-6.4, -2.8, 84.58, 0.6, 0.3, 'A9ACAE'); k.box(-6.6, -4.6, -5.7, -3.9, 84.58, 85.3, MAT.METAL, 'C6C8C8'); }
   if (near) { k.sofa(7.0, -3.6, 7.8, -2.8, 84.72, 'w', 'B8A79A'); k.sofa(8.3, -1.4, 9.1, -0.6, 84.72, 'e', 'B8A79A'); k.sofa(7.0, 0.3, 7.9, 1.1, 84.72, 's', 'B8A79A'); k.table(7.5, -1.2, 84.72, 1.0, 1.0, 0.45, 'A08F84'); k.pot(8.9, -4.2, 84.72, 0.24, 0.5, 'A8ABA8'); k.pot(8.9, 1.2, 84.72, 0.24, 0.5, 'A8ABA8'); }
