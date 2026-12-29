@@ -1,5 +1,6 @@
 // node tools/pictureworkertest.mjs
 import assert from 'node:assert/strict';
+import { details } from '../src/world/assets/folk/cast.js';
 import { Pictures } from '../src/world/assets/folk/pictures.js';
 import { FolkDraw } from '../src/world/assets/folk/draw.js';
 import { Photos } from '../src/world/photos.js';
@@ -115,6 +116,47 @@ async function openingSheet(kind, compressed) {
   assert.deepEqual(writes.map(a => a[0]), [4, 3, 2, 1, 0]);
 }
 
+// A large texture may be bound by the character material before any
+// detail has arrived. It should still refer to its small counterpart.
+async function detailGroups(compressed) {
+  const created = [], touched = [];
+  const gl = {
+    getExtension(name) { return compressed && name.includes('compression') ? {} : null; },
+    createTexture() { return {}; }, texParameteri() {}, pixelStorei() {},
+    texStorage3D(target, levels, format, w, h, n) { created.push([w, n]); },
+    compressedTexSubImage3D(t, l) { touched.push(l); }, texSubImage3D(t, l) { touched.push(l); }
+  };
+  const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
+  const small = { C: pic.array(512, 3, 'rgba'), N: pic.array(512, 4, 'xy') };
+  const { groups, H } = details(pic, small);
+  assert.equal(H.info.layers, 14);
+  assert.equal(created.length, 2);
+  let end = 0;
+  for (const group of groups) {
+    assert.equal(group.first, end);
+    assert.equal(group.C.info.layers, group.N.info.layers);
+    end += group.C.info.layers / 2; assert.equal(group.end, end);
+    for (const k of ['C', 'N']) assert.equal(group[k].sourceTexture, small[k].sourceTexture);
+    pic.approach(group, H); pic.approach(group, H);
+    for (let i = 0; i < 30 && pic.opening.length; i++) {
+      touched.length = 0; pic.flush();
+      assert(touched.length <= 3);
+      for (const k of ['C', 'N']) {
+        const a = group[k];
+        assert.equal(a.sourceTexture, a.info.next == null ? a.info.t : small[k].sourceTexture);
+      }
+    }
+    assert.equal(pic.opening.length, 0);
+  }
+  assert.equal(end, 14);
+  assert.equal(created.length, 3 + 2 * groups.length);
+  assert.equal(H.sourceTexture, H.info.t);
+  const late = pic.array(2048, 2, 'rgb', 0, small.C);
+  const done = pic.hand(late, 0, 1, job => pic.got({ job, size: 4, levels: [new Uint8Array(compressed ? 16 : 64)] }));
+  pic.flush(true); await done;
+  assert.equal(late.sourceTexture, late.info.t);
+}
+
 async function frame(populated) {
   const calls = [], gl = { getExtension() {}, pixelStorei() {}, compressedTexSubImage3D() { calls.push('upload'); } };
   const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
@@ -167,6 +209,7 @@ try {
   }
   await maps('next'); await maps('partial'); await maps('none');
   for (const kind of ['rgba', 'xy']) for (const block of [false, true]) await openingSheet(kind, block);
+  for (const block of [false, true]) await detailGroups(block);
   await frame(false); await frame(true);
   assert.equal(own.size, 0); assert.equal(timers.size, 0);
 } finally {
