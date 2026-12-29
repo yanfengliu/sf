@@ -1,5 +1,5 @@
 import './navigation.css';
-import { streetMap, district, floorPlan, planOf, useOf, drawFloor, drawCity } from './map.js';
+import { streetMap, district, floorPlan, planOf, unitAt, useOf, drawFloor, drawCity } from './map.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const icon = path => '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>';
@@ -19,8 +19,8 @@ const template = views => `
       <button type="button" data-act="in" aria-label="Zoom map in">+</button>
     </div>
   </div>
-  <div class="where"><b></b><span>San Francisco</span></div>
-  <div class="guide" hidden><span></span><button type="button" data-act="fly" hidden>Fly here</button></div>
+  <div class="where"><b></b><i></i><span>San Francisco</span></div>
+  <div class="guide" hidden><span></span><button type="button" data-act="fly" hidden>Fly here</button><button type="button" data-act="unit" hidden></button></div>
   <div class="keys" hidden>
     <h2>Getting around</h2>
     ${list([['Move','W','A','S','D'],['Turn','←','→'],['Move forward or back','↑','↓'],['Walk or fly','F'],['Run or fly faster','Shift'],['First or third person on foot','C'],['Fly up or down','E','Q'],['Close a panel or go outside','Esc']])}
@@ -32,7 +32,7 @@ const template = views => `
   </div>
   <div class="toggle">
     <button type="button" data-act="map" aria-expanded="false" aria-keyshortcuts="M">Map ${key('M')}</button>
-    <button type="button" data-act="keys" aria-expanded="false" aria-keyshortcuts="Shift+/ H">Controls ${key('?')}</button>
+    <button type="button" data-act="keys" aria-expanded="false" aria-keyshortcuts="Shift+/ H"><span class="short">Keys</span><span class="full">Controls</span> ${key('?')}</button>
     <button type="button" data-act="fold" class="fold"></button>
   </div>`;
 
@@ -48,9 +48,9 @@ export class Navigator {
     this.ctx = this.canvas.getContext('2d', { alpha: false });
     this.keys = get('.keys'); this.where = get('.where');
     this.guide = get('.guide'); this.tools = get('.tools'); this.scale = get('.scale');
-    this.label = get('.where span'); this.level = get('.where b');
+    this.label = get('.where span'); this.level = get('.where b'); this.unit = get('.where i');
     this.map = get('[data-act="map"]'); this.help = get('[data-act="keys"]');
-    this.fold = get('.fold');
+    this.fold = get('.fold'); this.nextUnit = get('[data-act="unit"]');
     document.getElementById('ui').append(root);
     this.mode = ''; this.reset(); this.show('');
     new ResizeObserver(() => { this.view = null; }).observe(this.scene);
@@ -89,7 +89,7 @@ export class Navigator {
   }
 
   close() { this.show(''); this.sf.controls.el.focus({ preventScroll: true }); }
-  reset() { this.focus = this.zoom = this.target = this.drag = this.view = null; }
+  reset() { this.focus = this.zoom = this.target = this.drag = this.view = this.inspect = null; }
   show(mode) {
     this.mode = mode;
     this.scene.setAttribute('role', mode === 'map' ? 'group' : 'button');
@@ -100,7 +100,7 @@ export class Navigator {
     this.scene.hidden = this.where.hidden = !!small || mode === 'keys';
     this.keys.hidden = mode !== 'keys';
     this.guide.hidden = this.tools.hidden = mode !== 'map';
-    this.fold.innerHTML = icon(mode ? 'M6 6l12 12M18 6 6 18' : small ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6');
+    this.fold.innerHTML = icon(mode ? 'M6 6l12 12M18 6 6 18' : small ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6');
     this.fold.setAttribute('aria-label', mode ? 'Close' : small ? 'Show minimap' : 'Hide minimap');
     this.map.setAttribute('aria-expanded', mode === 'map');
     this.help.setAttribute('aria-expanded', mode === 'keys');
@@ -112,8 +112,29 @@ export class Navigator {
   }
   describe() {
     this.tools.querySelector('span').textContent = this.plan ? 'Fit' : 'City';
-    this.guide.querySelector('button').hidden = !this.target;
-    this.guide.querySelector('span').textContent = this.plan
+    this.guide.querySelector('[data-act="fly"]').hidden = !this.target;
+    const homes = this.plan?.units, view = homes?.get(this.inspect ?? this.room?.home);
+    const guide = this.guide.querySelector('span');
+    this.nextUnit.hidden = true;
+    if (homes) {
+      const ids = [...homes.keys()];
+      const active = ids.indexOf(this.inspect ?? this.room?.home);
+      if (ids.length > 1 || active < 0 || this.inspect != null) {
+        const next = this.inspect != null && active === ids.length - 1 && !homes.has(this.room?.home)
+          ? null : ids[(active + 1) % ids.length];
+        this.nextId = next;
+        this.nextUnit.textContent = next == null || next === this.room?.home ? 'Back to me' : 'View ' + homes.get(next).label;
+        this.nextUnit.hidden = false;
+      }
+      if (view) {
+        const rooms = (n, name) => n ? n + ' ' + name + (n === 1 ? '' : 's') : '';
+        const detail = [rooms(view.beds, 'bed'), rooms(view.baths, 'bath')].filter(Boolean);
+        guide.textContent = [view.label, ...detail].join(' · ');
+      } else guide.textContent = 'Shared area · ' + homes.size + (homes.size === 1 ? ' apartment' : ' apartments');
+      this.scene.setAttribute('aria-label', this.mode === 'map' ? 'Select an apartment or zoom in' : 'Enlarge floor plan');
+      return;
+    }
+    guide.textContent = this.plan
       ? (this.plan.gates.length ? 'Green marks exits. Blue marks stairs.' : 'Blue marks stairs. Use Go outside to leave.')
       : this.target ? district(this.city, ...this.target, true) || 'Selected location' : 'Drag to pan. Choose a spot to fly there.';
   }
@@ -121,7 +142,10 @@ export class Navigator {
     if (a === 'close' || a === this.mode || a === 'fold' && this.mode) { this.close(); return; }
     if (a === 'fold') { this.folded = !this.folded; this.show(''); }
     else if (a === 'map' || a === 'keys') this.show(a);
-    else if (a === 'center' || a === 'fit') {
+    else if (a === 'unit' && !this.nextUnit.hidden) {
+      this.reset();
+      if (this.nextId !== this.room?.home) this.inspect = this.nextId;
+    } else if (a === 'center' || a === 'fit') {
       this.reset();
       if (a === 'fit' && !this.plan) {
         this.focus = [-1610, 3540];
@@ -168,7 +192,12 @@ export class Navigator {
       if (e.pointerId !== d?.id) return;
       this.drag = null;
       if (!this.mode) this.show('map');
-      else if (!d.moved && !this.plan) {
+      else if (!d.moved && this.plan?.units) {
+        const [a, b] = offset(e);
+        const id = unitAt(this.plan, d.x + a / d.scale, d.z + b / d.scale);
+        this.inspect = id === this.inspect || id === this.room?.home ? null : id;
+        this.view = null; this.describe(); this.next = 0;
+      } else if (!d.moved && !this.plan) {
         const [a, b] = offset(e), x = d.x + a / d.scale, z = d.z + b / d.scale;
         this.target = x < -9700 || z < -3500 || x > 5760 || z > 12000 ? null : [x, z];
         this.describe(); this.next = 0;
@@ -216,13 +245,16 @@ export class Navigator {
       this.house = house; this.floor = floor; this.room = null;
       this.plan = hall ? planOf(hall) : h && floor != null ? floorPlan(h, floor) : null;
       this.check = 0;
-      this.level.textContent = this.plan?.floor ?? '';
+      this.level.textContent = this.plan?.floor ?? ''; this.unit.textContent = '';
       this.show(this.mode);
     }
     if (this.plan) {
       if (r && this.room !== r) {
         this.label.textContent = useOf(r);
+        if (this.room?.home !== r.home) this.inspect = null;
         this.room = r; this.view = null;
+        this.unit.textContent = this.plan.units?.get(r.home)?.label ?? '';
+        this.describe();
       } else if (hall && !this.room) { this.label.textContent = hall.name; this.room = hall; }
     } else if (this.city && !(now < this.check)) {
       this.check = now + 500;
@@ -252,11 +284,12 @@ export class Navigator {
         canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
       }
       const [x, z] = this.focus || (this.plan ? [this.plan.x, this.plan.z] : [p.x, p.z]);
-      this.fit = this.plan ? Math.min((width - 46) / this.plan.w, (height - (big ? 82 : 32)) / this.plan.h) : 0;
+      const tools = big && height > 165 ? 45 : 0;
+      this.fit = this.plan ? Math.min((width - (big ? 36 : 21)) / this.plan.w, (height - tools - (big ? 28 : 18)) / this.plan.h) : 0;
       const scale = this.zoom || (this.plan ? this.fit : big ? .55 : [.62, .36, .18, .085, .04][this.band]);
-      this.drawn = this.view = v = { w, h, x, z: big && this.plan && !this.focus ? z + 20 / scale : z, scale, pad, dpr };
+      this.drawn = this.view = v = { w, h, x, z: big && this.plan && !this.focus ? z + (tools / 2) / scale : z, scale, pad, dpr };
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (this.plan) drawFloor(this.ctx, this.plan, v, big, this.room);
+      if (this.plan) drawFloor(this.ctx, this.plan, v, big, this.room, this.inspect);
       else drawCity(this.ctx, this.city, v, big);
       const len = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(n => n * scale >= 34);
       this.scale.hidden = !big || !len || len * scale > 100;

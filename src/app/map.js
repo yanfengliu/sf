@@ -140,21 +140,83 @@ export function useOf(r) {
   return TYPES[type] ?? type?.replace(/^./, c => c.toUpperCase()) ?? 'Room';
 }
 
+// Show the homes in the simulated building. Letters belong to the whole
+// building, so a home served by a private stair keeps its letter upstairs.
+function letter(i) {
+  let s = '';
+  for (let n = i + 1; n; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s;
+  return s;
+}
+
+function contains(loops, x, z) {
+  let inside = false;
+  for (const ring of loops) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [a, b] = ring[i], [u, v] = ring[j];
+    if ((b > z) !== (v > z) && x < a + (z - b) * (u - a) / (v - b)) inside = !inside;
+  }
+  return inside;
+}
+
+export function unitAt(plan, x, z) {
+  for (const r of plan.rooms) if (r.residential && contains(r.loops, x, z)) return r.home;
+  return null;
+}
+
+function unitsOf(h, rooms) {
+  const ids = new Set();
+  for (const r of h.rooms.values()) if (r.residential) ids.add(r.home);
+  if (ids.size <= 1) return null;
+  const labels = new Map([...ids].sort((a, b) => a - b).map((id, i) => [id, 'Apt ' + letter(i)]));
+  const units = new Map();
+  for (const r of rooms) if (r.residential) {
+    let u = units.get(r.home);
+    if (!u) {
+      u = { label: labels.get(r.home), rooms: [], area: 0, beds: 0, baths: 0 };
+      units.set(r.home, u);
+    }
+    u.rooms.push(r);
+    const [x, z] = center(r.loops), [l, t, a, b] = box(r.loops);
+    const area = (a - l) * (b - t);
+    if (area > u.area && contains(r.loops, x, z)) { u.area = area; u.at = [x, z]; }
+  }
+  // Count all floors of a home, even when the map shows only the landing.
+  for (const r of h.rooms.values()) if (r.residential) {
+    const u = units.get(r.home);
+    if (u && r.name === 'bed') u.beds++;
+    if (u && r.name === 'bath') u.baths++;
+  }
+  for (const u of units.values()) {
+    const at = center(u.rooms.flatMap(r => r.loops));
+    if (u.rooms.some(r => contains(r.loops, ...at))) u.at = at;
+  }
+  return units.size ? units : null;
+}
+
 export function floorPlan(h, k) {
   const rooms = [], gates = [], doors = [], stairs = [];
   for (const r of h.rooms.values()) if (r.k === k && r.loops?.length) {
     rooms.push(r);
     if (r.use === 'stair') stairs.push(center(r.loops));
   }
-  const w = h.ways;
+  const w = h.ways, units = unitsOf(h, rooms);
   if (w) {
     for (const g of w.gates) if (h.rooms.get(g.room)?.k === k) gates.push(w.toWorld(...g.at));
     for (const d of w.doors) if (h.rooms.get(d.a)?.k === k || h.rooms.get(d.b)?.k === k) {
       const a = d.n[1] * d.w / 2, b = -d.n[0] * d.w / 2;
-      doors.push([w.toWorld(d.at[0] - a, d.at[1] - b), w.toWorld(d.at[0] + a, d.at[1] + b)]);
+      const span = [w.toWorld(d.at[0] - a, d.at[1] - b), w.toWorld(d.at[0] + a, d.at[1] + b)];
+      if (units) {
+        const from = h.rooms.get(d.a), to = h.rooms.get(d.b);
+        if (from?.residential && from.home === to?.home) span.home = from.home;
+        // A storage annex can also have a front door into a home.
+        // Only the door from the home onto a shared landing is an entry.
+        if (d.kind === 'front' && from?.residential && to?.shared) span.entry = true;
+      }
+      doors.push(span);
     }
   }
-  return planOf({ floor: floorName(k), rooms, gates, stairs, doors });
+  const plan = planOf({ floor: floorName(k), rooms, gates, stairs, doors });
+  if (plan) plan.units = units;
+  return plan;
 }
 function box(loops) {
   let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
@@ -174,7 +236,27 @@ export function planOf({ floor, loops, rooms, gates = [], stairs = [], doors = [
   return { x: (l + r) / 2, z: (t + b) / 2, w: r - l, h: b - t, floor, rooms, doors, gates, stairs };
 }
 
-export function drawFloor(c, plan, view, big, current) {
+// Small rooms seldom fit a whole label. Keep a recognizable fixture
+// visible until the plan is zoomed enough to print the name.
+const symbols = {
+  bath: 'M-7 -1H7L6 3Q5 4 4 4H-4Q-5 4 -6 3ZM-6 -1V-5Q-5 -7 -3 -5V-4M-4 4V6M4 4V6',
+  laundry: 'M-5 -6H5V6H-5ZM-5 -3H5M-3 -4.5H-2M3 1.4A3 3 0 1 1 -3 1.4A3 3 0 1 1 3 1.4Z',
+  kitchen: 'M-5 -6H5V6H-5ZM-5 1H5M-2 -3H-1M1 -3H2M-2 3H2',
+  bed: 'M-7 -5V6M7 0V6M-7 3H7V-1H-2V3M-6 -2H-4',
+  dining: 'M-5 -6V-1H-1V-6M-3 -6V6M4 6V-6Q1 -4 2 1H4',
+  study: 'M0 -3Q-4 -6 -7 -4V5Q-4 3 0 6Q4 3 7 5V-4Q4 -6 0 -3V6',
+  guest: 'M-7 -5V6M7 0V6M-7 3H7V-1H-2V3M-6 -2H-4',
+  living: 'M-6 -2V-5H6V-2M-7 4V-2H-4V1H4V-2H7V4ZM-5 4V6M5 4V6',
+};
+const shapes = new Map();
+function symbol(c, name, x, y) {
+  if (!shapes.has(name)) shapes.set(name, new Path2D(symbols[name]));
+  c.save(); c.translate(x, y);
+  c.lineWidth = 1.5; c.lineCap = 'round'; c.strokeStyle = '#d1f4eb';
+  c.stroke(shapes.get(name)); c.restore();
+}
+
+export function drawFloor(c, plan, view, big, current, inspect = null) {
   const { w, h, x, z, scale: s } = view, u = w / 2 - x * s, v = h / 2 - z * s;
   c.fillStyle = INK; c.fillRect(0, 0, w, h);
   const X = a => a * s + u, Y = b => b * s + v;
@@ -187,25 +269,52 @@ export function drawFloor(c, plan, view, big, current) {
       c.closePath();
     }
   };
-  c.lineJoin = 'round'; c.lineWidth = big ? 2.2 : 1.4;
-  c.strokeStyle = '#d1dce1';
-  const labels = [];
+  const { units } = plan, active = inspect ?? current?.home;
+  const other = r => units && r.residential && r.home !== active;
+  const stroke = big ? 2 : 1.15;
+  c.lineJoin = 'round';
+  const labels = [], icons = [], mark = lettering(c, w, h, big, 0, true);
+  // Join neighboring rooms into an apartment silhouette. Only the
+  // apartment being inspected needs its interior walls and doors.
+  if (units) for (const [id, home] of units) if (id !== active) {
+    c.lineWidth = stroke * 3; c.strokeStyle = '#9eb1c2';
+    for (const r of home.rooms) { walls(r); c.stroke(); }
+    c.lineWidth = stroke * 1.6;
+    c.fillStyle = c.strokeStyle = id === current?.home ? '#595443' : id % 2 ? '#3d455f' : '#314b63';
+    for (const r of home.rooms) { walls(r); c.fill('evenodd'); c.stroke(); }
+  }
+  c.lineWidth = stroke;
+  c.strokeStyle = '#dce5eb';
   for (const r of plan.rooms) {
+    if (other(r)) continue;
     walls(r);
-    c.fillStyle = r === current ? '#7a5c33' : r.use === 'stair' ? '#265473' : '#35485a';
+    c.fillStyle = r === current ? '#866036' : r.use === 'stair' ? '#265473' :
+      units && r.residential ? '#285859' : units && r.shared ? '#516479' : '#35485a';
     c.fill('evenodd'); c.stroke();
     if (!big || r.use === 'stair' || r === current) continue;
-    const [a, b] = center(r.loops), name = useOf(r);
-    const x = X(a), y = Y(b), d = name.length * 3.1;
-    if (c.isPointInPath(x * view.dpr, y * view.dpr, 'evenodd') &&
-        c.isPointInPath((x - d) * view.dpr, y * view.dpr, 'evenodd') &&
-        c.isPointInPath((x + d) * view.dpr, y * view.dpr, 'evenodd')) labels.push([name, x, y]);
+    const [a, b] = center(r.loops), x = X(a), y = Y(b);
+    let name = useOf(r);
+    const fits = d => [0, -d, d].every(u => c.isPointInPath((x + u) * view.dpr, y * view.dpr, 'evenodd'));
+    c.font = '600 12px "Segoe UI", sans-serif';
+    if (!fits(c.measureText(name).width / 2)) name = ({ bath: 'Bath', bed: 'Bed', living: 'Living' })[r.name];
+    if (name && fits(c.measureText(name).width / 2)) labels.push([name, x, y]);
+    else if (symbols[r.name] && fits(7) && contains(r.loops, a, b - 7 / s) && contains(r.loops, a, b + 7 / s))
+      icons.push([r.name, x, y]);
   }
   c.beginPath();
-  for (const d of plan.doors) line(...d);
-  c.strokeStyle = '#435e71'; c.lineWidth = big ? 6 : 4; c.stroke();
-  c.strokeStyle = '#e5b366'; c.lineWidth = 1.3; c.stroke();
-  const mark = lettering(c, w, h, big, 0, true);
+  for (const d of plan.doors) if (d.home == null || d.home === active) line(...d);
+  c.strokeStyle = '#435e71'; c.lineWidth = big ? 5 : 2; c.stroke();
+  c.strokeStyle = '#f3cf92'; c.lineWidth = big ? 1.25 : .8; c.stroke();
+  if (units) {
+    for (const d of plan.doors) if (d.entry) {
+      const x = X((d[0][0] + d[1][0]) / 2), y = Y((d[0][1] + d[1][1]) / 2);
+      c.beginPath(); c.arc(x, y, big ? 3.5 : 2, 0, 2 * Math.PI);
+      c.fillStyle = '#ffbf5f'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1; c.stroke();
+    }
+    if (big) for (const [id, home] of units) if (id !== active && home.at) {
+      mark(home.label, X(home.at[0]), Y(home.at[1]), 0, '#dbe6f2', true);
+    }
+  }
   for (const [a, b] of plan.stairs) {
     const x = X(a), y = Y(b);
     c.strokeStyle = STAIR; c.lineWidth = 2; c.beginPath();
@@ -220,5 +329,6 @@ export function drawFloor(c, plan, view, big, current) {
     c.fillStyle = EXIT; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.4; c.stroke();
     if (big) mark('Exit', x, y > h / 2 ? y - 15 : y + 15, 0, EXIT, true);
   }
+  for (const q of icons) symbol(c, ...q);
   for (const q of labels) mark(...q);
 }

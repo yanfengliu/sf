@@ -17,6 +17,13 @@ try {
   await p.goto(process.env.SF_PAGE || 'http://localhost:5211');
   await until(() => window.sf?.navigation?.city && sf.navigation.view && sf.inside?.open && sf.soft);
   const nav = p.locator('#navigator'), scene = nav.locator('.scene');
+  async function compact() {
+    const b = await nav.boundingBox(), height = p.viewportSize().height;
+    assert(b.x >= 0 && b.x <= 18 && b.y >= 0 && b.width <= 180 && b.height <= 170);
+    const bottom = b.y + b.height;
+    assert(height - bottom <= 40 && bottom <= (await p.locator('#credit').boundingBox()).y);
+  }
+  await compact();
   assert.equal(await nav.locator('.where span').innerText(), 'Russian Hill');
   assert.equal(await nav.locator('.tools').isVisible(), false);
   await click('fold'); assert.equal(await scene.isVisible(), false);
@@ -45,7 +52,9 @@ try {
   // of the third-person camera. Try a level above the main entrance too.
   for (const upper of [false, true]) {
     const id = await p.evaluate(async upper => {
-      const i = upper ? sf.inside.stock.recs.findIndex(r => Math.hypot(r.o[0] - 34.19, r.o[1] + 41.62) < .09) : 749;
+      const [x, z] = upper ? [34.19, -41.62] : [10.28, -79.12];
+      const i = sf.inside.stock.recs.findIndex(r => Math.hypot(r.o[0] - x, r.o[1] - z) < .09);
+      if (i < 0) throw Error('Test building missing');
       const front = await sf.inside.spot(i, { home: upper ? 5 : 0 }, true);
       const s = upper ? { at: [30.7582, -45.5724], y: 84.14, look: [30.6119, 83.78, -47.2511], room: 67 } : front;
       const c = sf.controls;
@@ -54,23 +63,47 @@ try {
       return i;
     }, upper);
     await until(() => sf.exit.on && sf.navigation.plan && sf.controls.shoulder?.driver && sf.inside.walker.h);
+    await compact();
     await key('m');
-    await until(() => sf.navigation.mode === 'map' && sf.navigation.view && sf.navigation.room === sf.inside.walker.h.rooms.get(sf.inside.walker.room));
-    const a = await p.evaluate(() => {
+    // Read the marker and transform together. ResizeObserver can
+    // invalidate the view between two Playwright calls.
+    const a = await (await until(() => {
       const n = sf.navigation, v = n.view, b = n.scene.getBoundingClientRect(), arrow = n.you.getBoundingClientRect();
       const r = sf.inside.walker.h.rooms.get(sf.inside.walker.room), eye = sf.controls.cam.position;
+      if (n.mode !== 'map' || !v || n.room !== r || !r || v.w !== n.scene.clientWidth || v.h !== n.scene.clientHeight) return;
       return [r.k, n.level.textContent, n.label.textContent,
         arrow.x + arrow.width / 2 - b.x - b.width / 2 - (eye.x - v.x) * v.scale,
         arrow.y + arrow.height / 2 - b.y - b.height / 2 - (eye.z - v.z) * v.scale];
-    });
+    })).jsonValue();
     assert.equal(a[1], a[0] < 0 ? 'Basement ' + -a[0] : 'Floor ' + (a[0] + 1));
     assert(a[2] && !/^(Small|Big)$/.test(a[2]));
     assert(Math.abs(a[3]) < 1.6 && Math.abs(a[4]) < 1.6, 'marker moved away from player');
+    if (!upper) {
+      const unit = nav.locator('.where i');
+      assert.equal(await unit.innerText(), 'Apt A');
+      const [baths, entries, px, py] = await (await until(() => {
+        const n = sf.navigation, { units, doors } = n.plan, v = n.view;
+        if (!v) return;
+        const box = n.scene.getBoundingClientRect(), [x, z] = units.get(1).at;
+        return [Array.from(units.values(), u => u.rooms.filter(r => r.name === 'bath').length),
+          doors.filter(d => d.entry).length, box.x + box.width / 2 + (x - v.x) * v.scale,
+          box.y + box.height / 2 + (z - v.z) * v.scale];
+      })).jsonValue();
+      assert.deepEqual(baths, [2, 2]); assert.equal(entries, 2);
+      await p.mouse.click(px, py);
+      await until(() => sf.navigation.inspect === 1);
+      assert.equal(await unit.innerText(), 'Apt A', 'inspecting a neighbor moved the player');
+      assert.equal(await nav.locator('[data-act=unit]').innerText(), 'Back to me');
+      await click('unit'); await until(() => sf.navigation.inspect === null);
+      await click('unit'); await until(() => sf.navigation.inspect === 1);
+    }
     await key('Escape'); await until(() => !sf.navigation.mode);
+    assert.equal(await p.evaluate(() => sf.navigation.inspect), null);
     assert(await p.evaluate(() => sf.exit.on));
     if (upper) {
       assert.equal(a[1], 'Floor 2'); assert.equal(a[2], 'Bathroom');
       await p.setViewportSize({ width: 390, height: 780 });
+      await compact();
       await key('m'); await until(() => sf.navigation.mode === 'map' && sf.navigation.view);
       const free = await p.evaluate(() => {
         const b = document.getElementById('out').getBoundingClientRect();
@@ -83,7 +116,7 @@ try {
     console.log(id, ...a);
   }
   assert.deepEqual(errors, []);
-  console.log('Map, key guide, fly-to, room, arrow, floor and exit passed.');
+  console.log('Compact map, key guide, fly-to, apartments, room, arrow, floor and exit passed.');
 } finally {
   try { await context?.close(); } finally { await browser?.close(); }
 }
