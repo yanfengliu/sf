@@ -106,18 +106,33 @@ export class Pack {
     if (e < 0.45) { d.mind = d.mind === 'home' ? 'praise' : 'smell'; d.until = T + 1.5 + 5 * this.dice(d, 'stays'); }
   }
 
+  // Distant.flush emits one row per drawn slot in increasing slot order.
+  // Restrict the search to this frame, before the rows for held objects.
+  ownerRow(slot) {
+    const { who, n } = this.folk;
+    let lo = 0, hi = n;
+    while (lo < hi) {
+      const i = (lo + hi) >>> 1, s = who[i];
+      if (s === slot) return i;
+      if (s < slot) lo = i + 1;
+      else hi = i;
+    }
+    return -1;
+  }
+
   // ---- once a frame, after the people: where every dog is
   flush() {
-    const F = this.folk, C = this.clock = F.clock, dt = clamp(F.dt, 0, 0.1), cam = this.engine.camera, e = cam.position, D = this.D, frame = ++this.frame; if (!this.dogs.size) { if (this.n) { this.n = 0; D.begin(); D.end(); this.lines.begin(); this.lines.end(); } return; } aim(cam); D.begin(); this.lines.begin(); this.mat.main.uniforms.uPixel.value = 2 * Math.tan(cam.fov * PI / 360) / max(1, this.engine.size?.[1] ?? innerHeight); let n = 0, m = 0; const nth = this.nth ??= new Map(); nth.clear(); for (let i = 0; i < F.n; i++) if (this.dogs.has(F.who[i])) nth.set(F.who[i], i);
+    const F = this.folk, C = this.clock = F.clock, dt = clamp(F.dt, 0, 0.1), cam = this.engine.camera, e = cam.position, D = this.D, frame = ++this.frame; if (!this.dogs.size) { if (this.n) { this.n = 0; D.begin(); D.end(); this.lines.begin(); this.lines.end(); } return; } aim(cam); D.begin(); this.lines.begin(); this.mat.main.uniforms.uPixel.value = 2 * Math.tan(cam.fov * PI / 360) / max(1, this.engine.size?.[1] ?? innerHeight); let n = 0, m = 0;
     for (const [slot, d] of this.dogs) {
       const on = F.on[slot] && F.x[slot] === F.x[slot]; if (!on || C > d.a1 + SOFT) { if (!on || d.a1 < Infinity) { this.dogs.delete(slot); this.spots.delete(slot); } continue; } const x = F.x[slot], z = F.z[slot], yaw = F.yaw[slot], far = hypot(x - e.x, z - e.z); d.oy = F.y?.[slot] ?? this.foot(x, z); if (far > SEEN + 20) { d.x = NaN; continue; }
       if (d.x !== d.x || hypot(d.x - x, d.z - z) > (d.how ? 60 : 7)) { /* they have only just come, or the clock was turned */ d.asked = d.moved = -9; [d.x, d.z] = this.beside(d, x, z, yaw, d.side * 0.5, 0.3); d.dir = yaw; d.v = 0; d.vx = d.vz = 0; d.ox = x; d.oz = z; d.y = this.foot(d.x, d.z); d.pitch = 0; d.last = -9; d.t = C; d.mind = ''; }
       if (dt > 0) { const k = 1 - exp(-dt * 6), vx = (x - d.ox) / dt, vz = (z - d.oz) / dt; if (hypot(vx, vz) < 9) { d.vx += (vx - d.vx) * k; d.vz += (vz - d.vz) * k; } d.ox = x; d.oz = z; let left = d.late = (d.late ?? 0) + dt; if (far > 130 && (frame + slot) % 3) left = 0; /* twenty times a second is enough for those far away */ else d.late = 0; for (; left > 1e-5; left -= 0.034) { const h = min(left, 0.034); d.how ? this.free(d, h, x, z) : this.leash(d, h, x, z, yaw); } const w = 1 - exp(-dt * 3), busy = d.move === 'run' ? 1 : d.move === 'trot' ? 0.6 : 0.3; d.pant += (busy - d.pant) * dt * 0.15; const l = d.move === 'sit' || d.move === 'stand' ? 0.8 * clamp(wrap(atan2(x - d.x, z - d.z) - d.dir) / 1.2, -1, 1) * (wave(d.calm, C, 9) > 0 ? 1 : 0) + 0.5 * wave(d.nosy, C, 7) : 0.25 * wave(d.nosy, C, 5); d.look += (clamp(l, -1, 1) - d.look) * w; const t = /praise|bow|home/.test(d.mind) ? 1 : d.move === 'sniff' ? 0.5 : 0.25 + 0.3 * d.calm; d.tail += (t - d.tail) * w; }
       const h = 0.36 * (d.K.length ?? d.h) * d.size, near = d.near = far < NEAR, y = this.foot(d.x, d.z); if (near) { const a = this.foot(d.x + sin(d.dir) * h, d.z + cos(d.dir) * h), b = this.foot(d.x - sin(d.dir) * h, d.z - cos(d.dir) * h), s = abs(a - b) < 0.6 ? atan2(a - b, 2 * h) : 0; d.pitch += (s - d.pitch) * (dt ? 1 - exp(-dt * 9) : 0); d.y += ((abs(a - b) < 0.6 ? (a + b) / 2 : y) - d.y) * (dt ? 1 - exp(-dt * 14) : 0); } else { d.y = y; d.pitch = 0; } d.on = true;
-      const i = nth.get(slot), own = clamp((C - F.a0[slot]) / SOFT, 0, 1) * (F.a1[slot] < 1e300 ? clamp(1 - (C - F.a1[slot]) / SOFT, 0, 1) : 1), fade = min(own, d.a1 < Infinity ? clamp(1 - (C - d.a1) / SOFT, 0, 1) : 1, clamp((SEEN - far) / (SEEN * FADE), 0, 1)); if (fade <= 0 || n >= 256 || sees(d.x, d.y + 0.4, d.z, 1.2) < 0 && far > 60) continue; n++;
+      const own = clamp((C - F.a0[slot]) / SOFT, 0, 1) * (F.a1[slot] < 1e300 ? clamp(1 - (C - F.a1[slot]) / SOFT, 0, 1) : 1), fade = min(own, d.a1 < Infinity ? clamp(1 - (C - d.a1) / SOFT, 0, 1) : 1, clamp((SEEN - far) / (SEEN * FADE), 0, 1)); if (fade <= 0 || n >= 256 || sees(d.x, d.y + 0.4, d.z, 1.2) < 0 && far > 60) continue; n++;
       const w = clamp((C - d.change) / d.soft, 0, 1), b = w * w * (3 - 2 * w); D.put({ id: d.id * 8 + (slot & 7), kind: d.kind, coat: d.coat, size: d.size, x: d.x, y: d.y, z: d.z, dir: d.dir, pitch: d.pitch, move: d.move, phase: d.phase, from: d.was, was: d.from, blend: 1 - b /* what is left of the movement before: its name is `from` there, its phase `was` */, look: d.look, tail: d.tail, pant: d.pant, collar: d.collar, fade });
       // the leash, from the hand that holds it; let off, it hangs round the owner's neck and is not drawn
-      if (d.how || i === undefined || far > 130 || m >= this.max) { d.last = -9; continue; } const H = F.fist?.(i, d.side > 0 ? 0 : 1, HAND); if (!H) { d.last = -9; continue; } const q = collarAt(d.kind, d.size, d.move, d.phase, NECK); if (b < 1 && d.was != null) { const o = collarAt(d.kind, d.size, d.was, d.from, ONCE); for (let c = 0; c < 3; c++) q[c] += (o[c] - q[c]) * (1 - b); } const cd = cos(d.dir), sd = sin(d.dir), cp = cos(d.pitch), sp = sin(d.pitch), up = q[1] * cp + q[2] * sp, on2 = q[2] * cp - q[1] * sp, X = d.x + cd * q[0] + sd * on2, Y = d.y + up, Z = d.z - sd * q[0] + cd * on2, long = hypot(X - H[0], Y - H[1], Z - H[2]), slack = max(0, LEASH - 0.1 - long), j = m * STEP * 4, A = this.data, L = d.line ??= new Float64Array(6), old = d.last === frame - 1;
+      const i = d.how || far > 130 || m >= this.max ? -1 : this.ownerRow(slot);
+      if (i < 0) { d.last = -9; continue; } const H = F.fist?.(i, d.side > 0 ? 0 : 1, HAND); if (!H) { d.last = -9; continue; } const q = collarAt(d.kind, d.size, d.move, d.phase, NECK); if (b < 1 && d.was != null) { const o = collarAt(d.kind, d.size, d.was, d.from, ONCE); for (let c = 0; c < 3; c++) q[c] += (o[c] - q[c]) * (1 - b); } const cd = cos(d.dir), sd = sin(d.dir), cp = cos(d.pitch), sp = sin(d.pitch), up = q[1] * cp + q[2] * sp, on2 = q[2] * cp - q[1] * sp, X = d.x + cd * q[0] + sd * on2, Y = d.y + up, Z = d.z - sd * q[0] + cd * on2, long = hypot(X - H[0], Y - H[1], Z - H[2]), slack = max(0, LEASH - 0.1 - long), j = m * STEP * 4, A = this.data, L = d.line ??= new Float64Array(6), old = d.last === frame - 1;
       const sag = min(0.62 * sqrt(slack * max(0.2, long)), max(0.02, min(H[1], Y) - d.y + 0.30 * abs(H[1] - Y) - 0.02)); A.set([H[0], H[1], H[2], sag, X, Y, Z, 0], j); this.bits[j + 7] = (d.dye >> 16 & 255) | (d.dye & 0xff00) | (d.dye & 255) << 16; A.set(old ? [L[0], L[1], L[2], 0, L[3], L[4], L[5], 0] : [H[0], H[1], H[2], 0, X, Y, Z, 0], j + 8); L.set([H[0], H[1], H[2], X, Y, Z]); d.last = frame; this.lines.put(0, m, fade * clamp((130 - far) / 25, 0, 1)); m++;
     }
     D.end(); this.lines.end(); if (m) this.mat.main.uniforms.tAt.value.needsUpdate = true; this.n = n;
