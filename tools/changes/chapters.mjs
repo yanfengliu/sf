@@ -25,7 +25,7 @@ export const chapters = [
   ['first-visit', '3459aa7', 'street', 'The opening view', 'These are loading tests at several views. The gallery includes the timings for five visits and the full opening picture.'],
   ['lombard-terraces', '46dd84c', 'stair', 'The terraces of Lombard Street', 'The pots leave more room around steps, chairs and parapets.'],
   ['island-parking', '80847f5', 'trPark', 'Beside the causeway', 'Follow the line of parked cars where traffic passes the island approach.'],
-  ['island-courtyard', '417ea84', 'parcel', 'A courtyard on Treasure Island', 'An excavation beside Johnson Street becomes a six-storey block around a planted court.'],
+  ['island-courtyard', '417ea84', 'parcel', 'A courtyard on Treasure Island', 'The same camera looks across a flooded excavation beside Johnson Street. The new six-storey block fills the near view and hides the building beyond. Try the parcel view to see the footprint from above.'],
   ['porch-lights', '8cce051', 'blue', 'Under the porch light', 'Watch the gap between the porch light and the top of the front door.'],
   ['door-trim', 'd239fd0', 'gables', 'Clear of the woodwork', 'Decorative boards stop at the edges of the doorway.'],
   ['hillside-homes', '8acfeff', 'long', 'Homes on the bank', 'The flights now reach the sidewalk. The full gallery follows the route through the front door.'],
@@ -52,4 +52,5 @@ export const chapters = [
   ['split', 'ae07bb5', 'shoulder', 'When the doors part', 'Look over the shoulder of a visitor into a tiled room as the dark joint moves with the two doors.'],
   ['shoulder', '0cf459b', 'tiles', 'Past the shoulder', 'The player faces the same way in three narrow halls. The display camera moves aside so the way ahead stays in view.'],
   ['lombard-steps', 'bfa3211', 'steps', 'Up to the courtyard', 'Follow the rail along Lombard to the new steps and the courtyard beyond the brick wall.'],
+  ['wayfinding', '60561e1', 'living', 'Finding your way', 'The same instant with the map hidden and shown. M enlarges the map or floor plan. H lists the controls. The generated homes are fictional.'],
 ];

@@ -140,9 +140,8 @@ const stamp = c => c.commit.split(' ')[1];
 const base = c => '../' + c.folder + '/';
 const file = (c, name) => base(c) + name.split('/').map(encodeURIComponent).join('/');
 const modes = ['left', 'both', 'right'];
-let index, current, pair, mode = 'both';
+let index, current, pair, mode;
 function compare(m) {
-  mode = m;
   for (const key of modes) el(key).setAttribute('aria-pressed', key === m);
   el('handle').hidden = el('split').hidden = m !== 'both';
   el('frame').style.setProperty('--split', (m === 'left' ? 100 : m === 'right' ? 0 : el('split').value) + '%');
@@ -200,14 +199,16 @@ function show() {
     el('pose').textContent = ['Position (m)\n' + at.map(units).join(', '), 'Target (m)\n' + look.map(units).join(', '), 'Field of view ' + lens + '°', 'Hour ' + hour].join('\n');
   }
   size();
-  compare(mode);
+  // The plan occupies the left of the picture. Show it in full until
+  // the viewer makes their own choice.
+  compare(mode ?? (c.key === 'wayfinding' ? 'right' : 'both'));
 }
 function go(i, n = 0) {
   const c = chapters[i];
   location.hash = c.key + (n ? '/' + c.pairs[n].id : '');
 }
-for (const m of modes) el(m).onclick = () => compare(m);
-el('split').oninput = () => compare('both');
+for (const m of modes) el(m).onclick = () => compare(mode = m);
+el('split').oninput = () => compare(mode = 'both');
 el('chapter').replaceChildren(...chapters.map((c, i) => new Option(serial(i) + ' / ' + c.name, i)));
 el('count').textContent = chapters.reduce((n, c) => n + c.pairs.length, 0) + ' view pairs';
 el('chapter').onchange = e => go(e.target.selectedIndex);
