@@ -219,7 +219,10 @@ export class Shoulder {
       dx += out * co; dz -= out * sn;
       const t = house(sf, h, p.x, low, p.z, dx, height - low, dz, walker.feet, .55 * smoothstep(close, 0, .35));
       dx *= t; dz *= t;
-      height = Math.min(height, low + Math.max((gate ? .74 : .88) * close, (height - low) * t), ceiling);
+      // A return above shoulder height can catch the raised arm a
+      // second time. Use its remaining reach to keep the crown in view.
+      const rise = Math.max(close, 1 - smoothstep(dx * sn + dz * co, .54, 1.34));
+      height = Math.min(height, low + Math.max((gate ? .74 : .88) * rise, (height - low) * t), ceiling);
       // The short view rises above the shoulder. Under a pitched ceiling
       // the shortened arm can end lower than the eye's own headroom.
       if (t < 1 && !gate) {
@@ -234,14 +237,24 @@ export class Shoulder {
     // When a wall pushes the camera above the player, keep the way
     // ahead visible above the near shoulder.
     const forward = h ? .36 * (1 - smoothstep(Math.hypot(dx, dz), .3, 1.35)) : 0;
-    const offset = (gate && this.length > .56 ? Math.max(-.34, tilt) : tilt * lift - 1.21 * (1 - lift) + forward) - pitch;
+    // Pull the view down as the arm folds, before the player reaches
+    // the edge. A second collision can shorten the final offset again.
+    const depth = dx * sn + dz * co;
+    const wanted = gate && this.length > .56 ? Math.max(-.34, tilt) : tilt * lift - 1.21 * (1 - lift) + forward;
+    const offset = Math.min(wanted, -1.08 + 1.58 * smoothstep(depth, .05, 1.38)) - pitch;
     const extra = 12 * close + 7 * (1 - lift);
     // Smooth the correction alone. Looking up or down still takes effect now.
     const blend = ease(dt, .075);
     this.tilt = this.snap ? offset : this.tilt + (offset - this.tilt) * blend;
     this.extra = this.snap ? extra : this.extra + (extra - this.extra) * blend;
-    real.rotation.set(pitch + this.tilt, yaw, 0, 'YXZ');
     real.fov = c.cam.fov + this.extra;
+    // In a corner the arm can be nearly vertical before the smoothed
+    // tilt catches up. Leave the upper body inside the view, including
+    // the first frame of a quick turn and the shortest zoom.
+    const aim = Math.atan2(base + 1.36 - height, depth);
+    const margin = Math.atan(.9 * Math.tan(real.fov * Math.PI / 360));
+    const look = clamp(pitch + this.tilt, aim - margin, aim + margin);
+    real.rotation.set(look, yaw, 0, 'YXZ');
     this.snap = false;
   }
 }
