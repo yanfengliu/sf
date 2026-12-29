@@ -14,7 +14,7 @@ import { islandBays, keepIslandRow, macalla, northgate, atTrunk } from '../../re
 import { terrainOf } from './ground/read.mjs';
 import { clearedOnIsland } from './ground/islands.mjs';
 import { houseSections } from './ground/sections.mjs'; import { load } from '../data/index.mjs';
-import { COURT, FENCE, FINE, H, SOFT, STONE, TONE, TURN, W } from '../../src/world/ground/yards.js'; import { fences, splitAtEdges } from './yards/fences.mjs'; import { doorways, gaps, clearEntries } from './yards/doorways.mjs'; import { committed, regional } from '../lib/hand.mjs'; import { courts as linesOf } from './yards/courts.mjs'; import { cages } from './yards/cages.mjs'; import { edges } from './yards/edges.mjs'; import { stalls } from './yards/stalls.mjs'; import { even } from './yards/even.mjs'; import { rough, strand, SHORE, WILD, natural, sort } from './yards/wild.mjs'; import { KNOWN } from './yards/known.mjs'; import { piers } from './ground/piers.mjs'; import { GONE } from '../../src/world/assets/landmarks/replaced.js';
+import { COURT, FENCE, FINE, H, SOFT, STONE, TONE, TURN, W } from '../../src/world/ground/yards.js'; import { fences, splitAtEdges } from './yards/fences.mjs'; import { doorways, gaps, clearEntries } from './yards/doorways.mjs'; import { committed, regional } from '../lib/hand.mjs'; import { courts as linesOf } from './yards/courts.mjs'; import { cages } from './yards/cages.mjs'; import { edges } from './yards/edges.mjs'; import { stalls } from './yards/stalls.mjs'; import { even } from './yards/even.mjs'; import { rough, strand, SHORE, WILD, natural, sort } from './yards/wild.mjs'; import { KNOWN } from './yards/known.mjs'; import { piers, paveQuay } from './ground/piers.mjs'; import { GONE } from '../../src/world/assets/landmarks/replaced.js';
 const sheets = process.env.SF_SHEETS || path.join(OUT, 'sheets');
 const R = path.join(WORK, 'raster'), have = n => ['naip', 'nir'].every(k => fs.existsSync(path.join(R, `${k}_${n}.json`)) && fs.existsSync(path.join(R, `${k}_${n}.png`))), SHIFT = 0.55; // aerial photographs lie this much too far west
 const N = W * H, lin = Float32Array.from({ length: 256 }, (_, v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), enc = v => (v = clamp(v, 0, 1)) <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055, median = a => { if (!a.length) return NaN; const b = Float32Array.from(a).sort(); return b[b.length >> 1]; };
@@ -206,6 +206,7 @@ export async function yard(S, { look: picture = false } = {}) {
     });
   }
   tidy(id, 5, o => open[o]); spread(id, 6, o => !open[o]);
+  if (S === 'N7') say.apron = paveQuay(id, G);
   if (S === 'N2') {
     const paving = look('asphalt', PLAIN.asphalt, { turn: 23 });
     fillRings([macalla], G, o => {
