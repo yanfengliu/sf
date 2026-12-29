@@ -41,4 +41,5 @@ export const chapters = [
   ['freeway-grass', '4d567a8', 'white', 'A clear lane', 'Grass used to cover the white and yellow stripes. Look down at the road on three freeway ramps.'],
   ['hillside-hall', 'b50bbfa', 'hall', 'A ceiling under the garden', 'Look above the picture frame and through the doorway on the right. The hillside planting now stays outside.'],
   ['front-steps', 'a01753f', 'stair', 'A clear flight of steps', 'Look at the timber beside the bottom step and the lattice near the red door. Each flight now reaches the pavement.'],
+  ['tennis-lines', '8a3349d', 'service', 'The service line', 'Look down at Alice Marble, stand at the baseline, then follow the same white lines across two more courts.'],
 ];
