@@ -158,10 +158,73 @@ export function fitDoors({ P, W, F }) {
     }
     pending.push({ d, orig, seats });
   }
+  // A second door just around the corner needs a place to turn while
+  // both leaves are open. Keep the approach to a nearby WC or bathroom
+  // clear from either side, even when the hall narrows at the sill.
+  for (const { d, seats } of pending) {
+    if (!/bath|wc/.test(P.zones[d.a].name) && !/bath|wc/.test(P.zones[d.b].name)) continue;
+    for (const c of seats) {
+      for (const q of c.r.gap) {
+        const entry = q.owner;
+        if (entry.kind !== 'front' && !(entry.b < 0)) continue;
+        const f = sides.get(entry)?.find(s => s.z === c.z);
+        if (!f) continue;
+        const point = t => along(t.s, (t.a + t.b) / 2, 345), a = point(c), b = point(f);
+        const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+        // A straight entrance hall can serve other rooms on the way
+        // to a distant bathroom. Their doors need to leave the aisle clear.
+        if (len > (P.zones[c.z].name === 'hall' ? 6000 : 3350)) continue;
+        const turn = rect([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], len ? [dx / len, dy / len] : [1, 0], 250, len / 2 + 250, d);
+        if (!c.r.walk) c.r.walk = [];
+        // A bend past another doorway needs the clear lane all the way
+        // round the corner. At a return the diagonal can cross the wall.
+        const corner = c.r.wall.some(s => !clear(s, turn));
+        if (corner) {
+          const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+          for (const p of [a, b]) {
+            c.r.walk.push(rect([mid[0], p[1]], [1, 0], 245, Math.abs(dx) / 2 + 245, d));
+            c.r.walk.push(rect([p[0], mid[1]], [0, 1], 245, Math.abs(dy) / 2 + 245, d));
+          }
+        } else c.r.walk.push(turn);
+        for (const t of [f, c]) {
+          const other = point(t === c ? f : c);
+          const hold = rect(other, t.s.n, 245, 245, t.door);
+          const landing = rect(t === c ? a : b, t.s.n, 245, 245, t.door);
+          const lateral = Math.abs(dx * t.s.n[1] - dy * t.s.n[0]);
+          (t.turns ??= []).push({ turn, hold, landing, corner, across: lateral > len * 0.92 });
+          for (const s of sides.get(t.door)) {
+            s.narrow = true;
+            if (s !== t && t === f) {
+              // Leave room outside for someone exiting into a shared corridor.
+              (s.r.walk ??= []).push(rect(along(s.s, (s.a + s.b) / 2, 570), s.s.n, 245, 575, t.door));
+            }
+          }
+        }
+      }
+    }
+  }
   for (const { d, orig, seats } of pending) {
     let best;
-    const fits = (c, leaves) => {
+    const fits = (c, leaves, folded = false, around = false) => {
+      if (c.narrow && !folded) {
+        // Can someone stand in the room at the end of a straight approach
+        // without occupying the swing? The radius includes the latch.
+        const w = (c.b - c.a) / leaves.length - (leaves.length === 2 ? 23 : 43);
+        const clearance = w + 255;
+        const pad = rect(along(c.s, (c.a + c.b) / 2, clearance), c.s.n, 240, 245, d);
+        for (const s of c.r.wall) if (s.owner !== c.s && !clear(pad, s)) return false;
+        for (const f of c.r.items) if (!clear(pad, f)) return false;
+      }
       for (const a of leaves) {
+        if (!c.turns && c.r.walk) for (const q of c.r.walk) if (q.owner !== d && !clear(q, a)) return false;
+        if (c.turns) for (const q of c.turns) {
+          if (!clear(q.hold, a)) return false;
+          if (clear(q.turn, q.across && !folded ? a : a.open)) continue;
+          // Past a return, the straight line goes through the wall.
+          // Require the open stack to clear both turning spaces,
+          // centred 345 mm inside each doorway.
+          if (!around || !q.corner || !clear(q.landing, a.open)) return false;
+        }
         for (const q of c.r.wall) if (q.owner !== c.s && !clear(q, a)) return false;
         for (const q of c.r.items) if (!clear(q, a)) return false;
         for (const q of c.r.gap) if (q.owner !== c.door && !clear(q, a.open)) return false;
@@ -187,12 +250,15 @@ export function fitDoors({ P, W, F }) {
     }
     if (!best) {
       const pair = seats.slice().sort((a, b) => P.zones[b.z].y - P.zones[a.z].y);
-      search: for (let cut = 0; cut <= 240; cut += 10) for (const c of pair) {
+      // Favour a clear diagonal even at a corner. Only if every fit
+      // failed, check a folded stack against the usable bend instead.
+      const bends = pair.some(s => s.turns?.some(q => q.corner));
+      search: for (const around of bends ? [false, true] : [false]) for (let cut = 0; cut <= 240; cut += 10) for (const c of pair) {
         if (!c.o.jamb || c.b - c.a - cut < 520) continue;
         for (const [l, r] of cut ? [[cut, 0], [0, cut], [cut, cut]] : [[0, 0]]) {
           if (c.b - c.a - l - r < 520) continue;
           const leaves = folding({ ...c, a: c.a + l, b: c.b - r });
-          if (!fits(c, leaves)) continue;
+          if (!fits(c, leaves, true, around)) continue;
           best = { c, leaves, hinge: 0, into: c.z, two: true, flush: true, fold: true };
           for (const t of pair) {
             t.o.jamb.a += t === c ? l : r;

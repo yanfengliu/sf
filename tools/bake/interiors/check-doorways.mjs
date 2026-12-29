@@ -1,0 +1,115 @@
+// node tools/bake/interiors/check-doorways.mjs
+// CITY=521:318 also exercises the studio that wraps around its bathroom.
+// Walk from a shared corridor through an apartment into the adjacent
+// bathroom and back, with the doors initially at rest or fully open.
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { records, facts } from './pool.mjs';
+import { openings } from '../../../src/world/buildings/openings.js';
+import { layout } from '../../../src/world/interiors/inside.js';
+import { Ways, ways } from '../../../src/world/interiors/ways.js';
+import { Walker } from '../../../src/world/interiors/enter.js';
+import { Hinges, hinges } from '../../../src/world/interiors/hinges.js';
+import { cell } from '../../../src/world/interiors/cell.js';
+
+const body = .24, report = { pairs: 0, walks: 0, samples: 0, min: Infinity };
+// Door marks repeat. Match only vertices in the leaf's own space, just
+// like hung() in the shader. Keep separate bounds in the as-drawn axes
+// for panels, folding returns and hardware at either end.
+function bounds(rooms) {
+  const parts = new Map();
+  for (const { position: p, aN, aCol, hung } of rooms.values()) for (const q of hung) {
+    const w = Math.hypot(q.vx, q.vz), u = q.vx / w, v = q.vz / w;
+    for (let j = 0; j < p.length / 3; j++) {
+      if (-aN[j * 4 + 3] !== q.mark) continue;
+      const x = p[j * 3] - q.x, y = p[j * 3 + 1] - q.y0, z = p[j * 3 + 2] - q.z;
+      const a = x * u + z * v, b = z * u - x * v;
+      if (y < .009 || y > 1.81 || a <= -.2 || a >= w + .2 || Math.abs(b) >= .4) continue;
+      const key = [q.door, q.mark, a > w / 2, aCol[j * 4 + 3]].join('/');
+      if (!parts.has(key)) parts.set(key, { q, u, v, tail: q.fold && a > w / 2, l: 10, r: -10, b: 10, t: -10 });
+      const k = parts.get(key);
+      k.l = Math.min(k.l, a); k.r = Math.max(k.r, a);
+      k.b = Math.min(k.b, b); k.t = Math.max(k.t, b);
+    }
+  }
+  return [...parts.values()];
+}
+function clearance(p, parts, tag) {
+  const U = hinges.uHung.value;
+  for (const { q, u, v, tail, l, r, b, t } of parts) {
+    let a = 0;
+    for (let i = 0; i < hinges.uHungs.value * 12; i += 12) {
+      if (U[i + 8] === q.mark && Math.hypot(U[i] - q.x, U[i + 1] - q.z) < .012 && Math.abs(U[i + 6] - q.y0) < .03) { a = U[i + 2]; break; }
+    }
+    let x = p.x - q.x, z = p.z - q.z;
+    if (tail) { x += q.vz * Math.sin(a); z -= q.vx * Math.sin(a); a = -a; }
+    const c = u * Math.cos(a) - v * Math.sin(a), s = u * Math.sin(a) + v * Math.cos(a);
+    const A = x * c + z * s, B = z * c - x * s;
+    const gap = Math.hypot(Math.max(l - A, A - r, 0), Math.max(b - B, B - t, 0));
+    report.min = Math.min(report.min, gap);
+    if (gap < body) assert.fail(tag + ' hit ' + q.door + ' at ' + gap);
+  }
+  report.samples++;
+}
+
+function test(i, L, front, bath) {
+  const W = new Ways(ways(L)), get = id => W.doors.find(d => d.id === id);
+  const f = get(front), d = get(bath), hall = f.a, end = d.a === hall ? d.b : d.a;
+  const tag = [i, front, bath].join('/');
+  assert(f.kind === 'front' && [d.a, d.b].includes(hall) && /bath|wc/.test(L.P.zones[end].name), tag);
+  const rooms = new Map([f.b, hall, end].map((z, slot) => [z, { ...cell(L, z, 0), live: true, slot }]));
+  const parts = bounds(rooms);
+  for (const id of [front, bath]) assert(parts.some(o => o.q.door === id), tag + ' missing panel ' + id);
+  // Nearby leaves must also move if the approach accidentally triggers them.
+  for (const door of W.doors) for (const z of [door.a, door.b]) if (z >= 0 && !rooms.has(z)) rooms.set(z, { live: true, slot: -1 });
+  const at = (door, x) => door.at.map((p, j) => p + door.n[j] * (x < 0 ? x - door.deep : x));
+  const F = x => at(f, x), B = x => at(d, d.a === hall ? x : -x);
+  function landing(goal, room, depths) {
+    for (const a of depths) {
+      const p = goal(-a), q = goal(-.28);
+      const r = W.walk(...q, f.y, ...p, body);
+      if (W.free(...p, f.y, body)?.room === room && Math.hypot(r.x - p[0], r.z - p[1]) < .01) return p;
+    }
+    assert.fail(tag + ' missing landing');
+  }
+  const start = landing(F, f.b, [1.14, .91, .74, .6, .47, .35]);
+  const finish = landing(B, end, [.87, .71, .58, .46, .38, .28]);
+  const a = F(.345), b = B(.345), turn = W.route(...a, f.y, ...b, d.y, body, { n: 50000 }) ?? W.trace(.1, ...a, f.y, ...b, d.y, body, { n: 50000 });
+  assert(turn?.length, tag + ' missing turn');
+  const h = { i, ways: W, y: L.P.r.y, rooms };
+  report.pairs++;
+  for (const hz of [20, 60, 120, 240]) for (const back of [false, true]) for (const open of [false, true]) {
+    const path = [start, F(-.27), a, ...turn.slice(1, -1), b, B(-.28), finish];
+    if (back) path.reverse();
+    const it = { open: true, houses: new Map([[i, h]]), light: { share() {} } };
+    const H = it.hinges = new Hinges(it), w = new Walker({ inside: it }, it), dt = 1 / hz;
+    const [x, z] = path.shift(), p = new Vector3();
+    w.enter(h, x, z, f.y); w.room = back ? end : f.b;
+    if (open) for (const k of [front, bath]) assert(H.turn(i, k, 1, true));
+    for (let j = 0; path.length && j < hz * 14; j++) {
+      H.update(dt);
+      const [X, Z] = path[0], u = X - w.x, v = Z - w.z;
+      const take = Math.min(1 / .78, dt * 1.6 / Math.hypot(u, v));
+      [p.x, p.z] = W.toWorld(w.x + u * take, w.z + v * take);
+      p.y = h.y + w.feet + 1.68;
+      w.on = true; w.dt = dt; w.push(p, body, dt); w.after({ cam: { position: p } }, dt);
+      clearance(p, parts, tag);
+      if (Math.hypot(X - w.x, Z - w.z) < .018) path.shift();
+    }
+    assert(!path.length && w.room === (back ? f.b : end), tag + ' stopped short at ' + hz);
+    report.walks++;
+  }
+}
+const all = records(), known = facts();
+// A tight corner, two folding leaves, an indirect turn, a partly open
+// neighbouring door, an opposite entrance and a long sideways approach.
+const cases = process.env.CITY ? [[253, 682, 0]] : [
+  [89, 9, 6], [749, 80, 45], [1133, 75, 45], [1358, 34, 3], [638, 693, 428], [692, 176, 103],
+  // Around wall returns. Keep a privacy door in the first two. All
+  // six must clear the turn with the door open or still in motion.
+  [1345, 52, 43], [1194, 53, 6], [1358, 35, 5], [670, 216, 14], [1896, 24, 1], [692, 168, 10]
+];
+for (const [i, f, b] of cases) {
+  test(i, layout(all[i], openings(all[i]), known[i]), f, b);
+}
+console.log(report);
