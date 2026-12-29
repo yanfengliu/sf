@@ -177,6 +177,8 @@ const all = records(), known = facts();
 // A tight corner, two folding leaves, an indirect turn, a partly open
 // neighbouring door, an opposite entrance and a long sideways approach.
 const cases = process.env.CITY ? [[253, 682, 0]] : [
+  // An entrance opposite a new bath and a right turn to the sitting room.
+  [650, 304, 270], [612, 256, 49], [574, 11, 0], [574, 11, 2, /^living$/],
   // Two apartments on one landing. Each has two bathrooms off a long hall.
   [781, 91, 4], [781, 91, 6], [781, 92, 14], [781, 92, 15],
   [89, 9, 6], [749, 81, 46], [1133, 75, 45], [1358, 34, 3], [638, 693, 428],

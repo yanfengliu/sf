@@ -68,6 +68,7 @@ function dwell(P, h, zs) {
   studioPass(P, zs);
   galley(P, zs);
   welcome(P, h, zs);
+  vestibule(P, h, zs);
   homeDoors(P, h, zs);
 }
 const privateDoor = /^(bed|guest|bath|wc|laundry|pantry|store|closet)$/;
@@ -282,6 +283,126 @@ function galley(P, zs) {
 // room left between the two is a vestibule. A bedroom at the only
 // entrance trades places with the living room, where the latter can
 // actually take a bed. Keep the kitchen with the living room if open.
+// A front door belongs on a dry route. First try a vestibule or the
+// short return between two halls. A reach-in cupboard stays a cupboard.
+function vestibule(P, h, zs) {
+  if (h.floors.length !== 1 || h.door?.street || P.homes.length < 2) return;
+  if (!zs.some(z => z.name === 'closet') && !zs.some(z => z.name === 'bath') && zs.length !== 4) return;
+  const halls = zs.filter(z => z.use === 'hall' && !z.stairway && !z.step);
+  if (!halls.length) return;
+  const publicSide = P.zones.filter(z => z.k === h.floors[0] && landing(z));
+  const entry = z => publicSide.some(q => long(P, q, z) >= 800);
+  const connected = z => halls.filter(q => z !== q && long(P, z, q) >= 720);
+  const room = zs.find(z => z.name === 'living');
+  for (const z of zs) if (z.name === 'closet' && !z.step && !z.lit) {
+    const near = connected(z);
+    if (near.length === 1 && entry(z) && z.area >= .6 && !zs.some(q => q !== z && entry(q))) {
+      if (long(P, z, near[0]) <= 800 && !door(P, z, near[0], 'wide', null, 650)) continue;
+      z.name = z.use = 'hall';
+    } else if (near.length === 2 && near.some(entry) && near.every(q => long(P, q, z) >= 900) &&
+        near.some(q => !entry(q) && room && long(P, room, q) >= 700) && long(P, ...near) < 720) {
+      z.name = z.use = 'hall';
+    }
+  }
+  const bath = zs.find(z => z.name === 'bath' && entry(z) && !z.lit && !z.step);
+  if (bath && !zs.some(q => q !== bath && entry(q))) {
+    const hall = connected(bath)[0];
+    const bed = hall && zs.find(z => z.name === 'bed' && !z.step && z.area > 11 && long(P, z, bath) >= 1900 && long(P, z, hall) >= 800);
+    if (bed) moveBath(P, bath, bed, hall, entry);
+  } else if (bath && room && !room.step && connected(room).length && !connected(bath).length) {
+    // A bathroom touching the landing must not be the only way into
+    // a rear bedroom. Leave a passage between the living room and bed.
+    const bed = zs.find(z => z.name === 'bed' && !z.step && long(P, z, bath) > 2350 &&
+      zs.every(q => q === bath || q === z || long(P, z, q) < 650));
+    if (bed && long(P, room, bath) > 2350) besideBath(P, zs, room, bath, bed, entry);
+  }
+  // A bend at the end of a short hall can stop inches from the
+  // living room. Take the corner of the bedroom for the turn.
+  if (!room || !room.cook || zs.length !== 4 || halls.length !== 1 || !entry(halls[0])) return;
+  const hall = halls[0], bed = zs.find(z => z.name === 'bed' && !z.step);
+  if (!bed || bed.area < 10 || long(P, room, hall) >= 800 || long(P, bed, room) < 2000 || long(P, bed, hall) < 2000) return;
+  for (const x of [bed.b[0], bed.b[2] - 1020]) for (const y of [bed.b[1], bed.b[3] - 1020]) {
+    const pad = [x, y, x + 1020, y + 1020];
+    const step = within(bed.loops, pad);
+    if (area(step) < 1.03 || touching(step, hall.loops) < 950 || touching(step, room.loops) < 950) continue;
+    if (reshape(P, [[bed, minus(bed.loops, pad)], [hall, join([hall.loops, step])]],
+        () => long(P, room, hall) >= 920 && long(P, bed, hall) >= 920 && entry(hall))) return;
+  }
+}
+
+// Move only an interior partition. Reject a split room, a covered
+// window, or a change of floor area. Check actual doorway depths.
+function reshape(P, next, fits) {
+  const old = next.map(([z]) => [z, z.loops]);
+  if (next.some(([z, loops]) => !loops.length || parts(loops).length !== 1 ||
+      z.wins.some(w => !holds(loops, w.at[0] - w.n[0] * 180, w.at[1] - w.n[1] * 180)))) return;
+  if (Math.abs(next.reduce((n, [z, loops]) => n + area(loops) - area(z.loops), 0)) > .002) return;
+  const put = shapes => {
+    for (const [z, loops] of shapes) {
+      z.loops = loops;
+      z.area = area(loops);
+      z.b = box(loops);
+      for (const q of P.zones) if (q.k === z.k) P.near.delete(Math.min(z.id, q.id) * 65536 + Math.max(z.id, q.id));
+    }
+    for (const [z] of shapes) relink(P, z);
+  };
+  put(next);
+  if (fits()) return true;
+  put(old);
+}
+
+function moveBath(P, bath, bed, hall, entry) {
+  // In a deep bedroom the new bathroom fits completely behind the
+  // old one. Otherwise borrow just the corner for its plumbing.
+  const seam = near(P, bath, bed)[0], axis = Math.abs(seam.n[0]) > .999 ? 0 : Math.abs(seam.n[1]) > .999 ? 1 : -1;
+  if (axis < 0) return;
+  const dim = 1 - axis, wall = seam.a[axis], into = Math.abs(wall - bed.b[axis]) < 1 ? 1 : -1;
+  const shared = join([bath.loops, bed.loops]);
+  const far = bath.b[axis + (into > 0 ? 0 : 2)];
+  const rectangle = (x, y, w, d) => {
+    const a = [];
+    a[axis] = Math.min(x, x + into * w);
+    a[axis + 2] = a[axis] + w;
+    a[dim] = y;
+    a[dim + 2] = y + d;
+    return a;
+  };
+  const lo = Math.min(seam.a[dim], seam.b[dim]), hi = Math.max(seam.a[dim], seam.b[dim]);
+  const choices = [];
+  if (bed.area > 16 && Math.abs(bed.area - size(bed.b)) < .001 && hi - lo > 1850) {
+    choices.push(rectangle(wall, bed.b[dim], 2000, bed.b[dim + 2] - bed.b[dim]));
+  }
+  if (Math.abs(bath.area - size(bath.b)) < .001 && bath.area > 5 && Math.abs(wall - far) >= 1650) {
+    for (const y of [lo, hi - 2020]) choices.push(rectangle(far + into * 980, y, 1970, 2020));
+  }
+  for (const q of choices) {
+    if (size(q) < 3.9 || size(q) > 6.5 || overlap(shared, q) < size(q) - .001) continue;
+    const smaller = minus(bed.loops, q), foyer = join([hall.loops, minus(bath.loops, q)]);
+    if (area(smaller) < 9.7 || touching(foyer, smaller) < 850) continue;
+    if (reshape(P, [[bed, smaller], [bath, within(shared, q)], [hall, foyer]],
+        () => long(P, hall, bed) >= 850 && long(P, hall, bath) >= 850 && entry(hall) && !entry(bath))) return;
+  }
+}
+
+function besideBath(P, zs, live, bath, bed, entry) {
+  if (Math.abs(bath.area - size(bath.b)) > .001 || bath.area < 7) return;
+  for (let edge = 0; edge < 4; edge++) {
+    const q = bath.b.slice();
+    q[(edge + 2) % 4] = q[edge] + (edge < 2 ? 1 : -1) * 960;
+    const pass = within(bath.loops, q), wet = minus(bath.loops, q);
+    if (area(wet) < 4 || touching(pass, bed.loops) < 940 || touching(pass, live.loops) < 940) continue;
+    const hall = { ...bath, id: P.zones.length, name: 'hall', use: 'hall', area: 0, loops: [] };
+    P.zones.push(hall);
+    if (reshape(P, [[bath, wet], [hall, pass]], () =>
+      !entry(hall) && long(P, hall, bath) >= 920 && long(P, hall, bed) >= 900 &&
+      long(P, hall, live) >= 900 && door(P, live, hall, 'wide'))) {
+      zs.push(hall);
+      return;
+    }
+    P.zones.pop();
+  }
+}
+
 function welcome(P, h, zs) {
   if (P.homes.length < 2 || h.door?.street) return;
   const ls = P.zones.filter(z => landing(z) && h.floors.includes(z.k));
