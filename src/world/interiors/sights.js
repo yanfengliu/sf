@@ -30,7 +30,16 @@ function ground(walk, z, radius) {
 const RANK = ['living', 'studio', 'family', 'dining', 'shop', 'office', 'class', 'club', 'guestroom', 'kitchen', 'bed', 'hall'];
 // Which home of a house is meant: a number as in inside().units; { home: n }: the n-th of those people live in, from the lowest floor up, and round again where there are fewer; { work: [x, z] }: the shop, office or workshop nearest to a place of the world.
 function unitOf(L, unit, walk) {
-  const all = L.P.homes; if (typeof unit === 'number') return all[unit]; const live = all.filter(h => h.kind === 'home' || h.kind === 'guest'), rest = all.filter(h => !live.includes(h)); if (unit.home !== undefined) return live.length ? live[unit.home % live.length] : all[0];
+  const all = L.P.homes;
+  if (typeof unit === 'number') return all[unit];
+  const residential = h => h.kind === 'home' || h.kind === 'guest';
+  if (unit.home !== undefined) {
+    // A newly separated wing has its own door and room number, but
+    // nobody in the existing resident list has been assigned to it.
+    const live = all.filter(h => residential(h) && !h.unassigned);
+    return live.length ? live[unit.home % live.length] : all[0];
+  }
+  const rest = all.filter(h => !residential(h));
   const [x, z] = walk ? walk.toPlan(...unit.work) : [0, 0], far = h => Math.min(...L.P.zones.filter(q => q.home === h.id).flatMap(q => (L.W.get(q.id)?.loops ?? []).flat()).map(q => Math.hypot(q[0] / 1000 - x, q[1] / 1000 - z)), 1e9); return rest.sort((a, b) => far(a) - far(b))[0];
 }
 // Where to stand in home `unit` of a house, counted as unitOf() says, and where to look: { at: [x, z], y, look: [x, y, z], fov, room } in the world, or null. place: plan to world (cell.js); walk: where one can stand in this house (Ways).

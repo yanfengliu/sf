@@ -121,11 +121,11 @@ function shoulderView(it, h, dt, tag) {
   };
 }
 
-function test(i, L, front, bath) {
+function test(i, L, front, bath, target = /^(bath|wc)$/) {
   const W = new Ways(ways(L)), get = id => W.doors.find(d => d.id === id);
   const f = get(front), d = get(bath), hall = f.a, end = d.a === hall ? d.b : d.a;
   const tag = [i, front, bath].join('/');
-  assert(f.kind === 'front' && [d.a, d.b].includes(hall) && /bath|wc/.test(L.P.zones[end].name), tag);
+  assert(f.kind === 'front' && [d.a, d.b].includes(hall) && target.test(L.P.zones[end].name), tag);
   const rooms = new Map([f.b, hall, end].map((z, slot) => [z, { ...cell(L, z, 0), live: true, slot }]));
   for (const room of rooms.values()) seams(room, tag);
   const parts = bounds(rooms);
@@ -179,13 +179,16 @@ const all = records(), known = facts();
 const cases = process.env.CITY ? [[253, 682, 0]] : [
   // Two apartments on one landing. Each has two bathrooms off a long hall.
   [781, 91, 4], [781, 91, 6], [781, 92, 14], [781, 92, 15],
-  [89, 9, 6], [749, 81, 46], [1133, 75, 45], [1358, 34, 3], [638, 693, 428], [692, 176, 103],
+  [89, 9, 6], [749, 81, 46], [1133, 75, 45], [1358, 34, 3], [638, 693, 428],
+  // The former bathroom is now a closet. Retain that turn as well
+  // as the route to the wider bathroom along the same hall.
+  [692, 176, 103, /^closet$/], [692, 176, 101],
   // Around wall returns. Keep a privacy door in the first two. All
   // six must clear the turn with the door open or still in motion.
   [1345, 52, 43], [1194, 53, 6], [1358, 35, 5], [670, 214, 13], [1896, 24, 1], [692, 168, 10]
 ];
-for (const [i, f, b] of cases) {
-  test(i, layout(all[i], openings(all[i]), known[i]), f, b);
+for (const [i, f, b, target] of cases) {
+  test(i, layout(all[i], openings(all[i]), known[i]), f, b, target);
 }
 if (!process.env.CITY) assert(report.seams, 'missing double door test');
 assert(Number.isFinite(report.lens) && report.tilt < .1, 'abrupt camera tilt during a turn');

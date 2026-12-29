@@ -1,5 +1,6 @@
 // What each room is for, and the doors between them. Input is a plan from plan.js; it gets names on its zones and a list of doors.
 // The choice is made over all combinations at once: the front room with the bay is the parlor, the kitchen lies at the rear or beside the dining room, baths stand over baths.
+import { homeProgram } from './facts.js';
 import { rng } from '../buildings/geo.js';
 import { contacts, spans, touching, privateSteps } from './plan.js';
 import { fitOf } from './trades.js';
@@ -19,7 +20,7 @@ export function nameRooms(P) {
   for (const z of P.zones) if (z.home < 0 || !z.name) z.name ??= common(P, z);
   streetDoor(P);
   if (P.r.o2?.podium) arcade(P);
-  for (const z of P.zones.slice()) if (z.home < 0 && z.unit !== undefined) shopDoors(P, z.unit, [z, ...P.zones.filter(q => q !== z && q.k === z.k && q.home < 0 && q.public && /lobby|corridor/.test(q.use))]); for (const h of P.homes) frontDoor(P, h); commonDoors(P); reach(P); privateSteps(P, relink); return P;
+  for (const z of P.zones.slice()) if (z.home < 0 && z.unit !== undefined) shopDoors(P, z.unit, [z, ...P.zones.filter(q => q !== z && q.k === z.k && q.home < 0 && q.public && /lobby|corridor/.test(q.use))]); for (const h of P.homes) frontDoor(P, h); commonDoors(P); stores(P); reach(P); circulation(P); privateSteps(P, relink); return P;
 }
 const near = (P, a, b) => P.near.get(a.id < b.id ? a.id * 65536 + b.id : b.id * 65536 + a.id) ?? [], long = (P, a, b) => near(P, a, b)[0]?.len ?? 0;
 // What is left of a stretch of wall for doors. Nobody steps through a door into a strip that is hardly deeper than the wall, as it stays beside a stair along a slanted wall; and beside the steps behind the street door (stoop.js) the floor lies lower. s: on which side of the wall the room is.
@@ -59,6 +60,9 @@ function dwell(P, h, zs) {
   let wc = 0, wash = 0, pantry = 0; for (const z of small) { if (z.name) continue; const n = Math.min(z.b[2] - z.b[0], z.b[3] - z.b[1]); if (old && !wc && h.area > 70 && z.area > 1.05 && z.area < 3 && n > 800 && over(P, z) > 0.4 && hallOf(z) > 700) { z.name = 'wc'; wc++; wet(P, z); } else if (b && !pantry && old && z.area < 6 && long(P, z, b) > 760) { z.name = 'pantry'; pantry++; } else if (!wash && h.area > 80 && z.area > 1.6 && z.area < 7 && over(P, z) > 0.3 && P.R() < 0.7) { z.name = 'laundry'; wash++; wet(P, z); } else if (z.lit > 0.4 && z.area > 5.4 && n > 1750) z.name = z.area > 6.6 && beds < prog.beds ? (beds++, h.beds = beds, 'bed') : 'study'; else z.name = z.lit > 0.4 && z.area > 2.2 ? 'nook' : 'closet'; }
   // garage level and cellar
   const down = ['family', 'guest', 'study', 'workshop']; for (let i = 3; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [down[i], down[j]] = [down[j], down[i]]; } if (cellar.some(z => z.use === 'garage')) down.length = 2; for (const z of cellar) { if (z.use === 'hall') { z.name = 'hall'; continue; } z.name = z.use === 'garage' ? 'garage' : z.use === 'big' && z.lit > 0.5 && z.area > 8 ? down.shift() ?? 'store' : z.area > 2.6 && z.area < 7 && !wash++ ? 'laundry' : 'store'; if (z.name === 'laundry') wet(P, z); } for (const z of zs) z.name ??= z.use === 'garage' ? 'garage' : 'store';
+  wetSpare(P, zs);
+  studioPass(P, zs);
+  galley(P, zs);
   welcome(P, h, zs);
   homeDoors(P, h, zs);
 }
@@ -72,18 +76,22 @@ function parallelHalls(P) {
   if (P.homes.length < 2) return;
   const flat = h => h?.kind === 'home' && h.floors.length === 1;
   const on = P.zones.filter(z => z.loops.length && z.home >= 0);
+  const divided = new Set();
   const halls = on.filter(z => z.use === 'hall' && !z.stairway && !z.step && flat(P.homes[z.home]));
   for (const a of halls) {
+    if (a.home < 0 || a.use !== 'hall') continue;
     const same = on.filter(z => z.home === a.home && z.k === a.k);
-    if (same.length < 2 || !P.zones.some(z => z.k === a.k && landing(z) && long(P, z, a) >= 800)) continue;
+    if (divided.has(a.home) || same.length < 2 || !P.zones.some(z => z.k === a.k && landing(z) && long(P, z, a) >= 800)) continue;
     const reached = new Set([a]);
     for (const q of reached) for (const z of same) if (long(P, q, z) >= 650) reached.add(z);
     if (reached.size === same.length) continue;
+    let fixed = false;
     for (const h of halls) {
-      if (h.k !== a.k || h.home === a.home || long(P, a, h) < 1000) continue;
+      if (h.home < 0 || h.use !== 'hall' || h.k !== a.k || h.home === a.home || long(P, a, h) < 1000) continue;
       const target = same.find(z => !reached.has(z) && z.use === 'big' && long(P, z, h) >= 900);
-      if (target && reconnect(P, a, h, target)) break;
+      if (target && reconnect(P, a, h, target)) { fixed = true; break; }
     }
+    if (!fixed && separateFlat(P, same, reached)) divided.add(a.home);
   }
 }
 
@@ -153,6 +161,117 @@ function reconnect(P, a, h, b) {
     update(old);
   }
   return false;
+}
+
+// A common landing can divide a single floor into two complete wings.
+// Keep the original flat at its front hall. Require a separate entrance,
+// daylight and enough room for a kitchen, bath and sleeping space.
+function separateFlat(P, rooms, front) {
+  const first = rooms[0], h = P.homes[first.home];
+  if (h.door?.street || rooms.some(z => z.cellar || z.stairway || z.step || /well|stair|lift/.test(z.use))) return;
+  const back = rooms.filter(z => !front.has(z));
+  const entry = z => P.zones.some(q => q.k === z.k && landing(q) && long(P, q, z) >= 900);
+  if (!back.length || !back.some(entry)) return;
+  const rear = new Set([back[0]]);
+  for (const a of rear) for (const b of back) if (long(P, a, b) >= 800) rear.add(b);
+  if (back.length !== rear.size) return;
+  const main = [...front];
+  if (back.some(a => main.some(b => touching(a.loops, b.loops) > 0))) return;
+  if (back.length === 1 && back[0].area < 4) {
+    // A locker reached only off the public landing.
+    h.area -= back[0].area;
+    Object.assign(back[0], { home: -1, public: true, use: 'store' });
+    return true;
+  }
+  const metres = list => list.reduce((s, z) => s + z.area, 0);
+  const fits = list => list.length >= 2 && metres(list) >= 38 && list.some(z => z.use === 'big' && z.lit > .6 && z.area >= 14);
+  if (!fits(main) || !fits(back)) return;
+  const flat = { id: P.homes.length, nth: -1, extra: true, unassigned: true, kind: 'home', floors: [first.k], door: { k: first.k } };
+  for (const z of back) {
+    z.home = flat.id;
+    const width = Math.min(z.b[2] - z.b[0], z.b[3] - z.b[1]);
+    if (!z.lit && width >= 950 && width < 1600 && entry(z) && back.filter(t => long(P, z, t) >= 800).length > 1) z.use = 'hall';
+  }
+  for (const [unit, list] of [[h, main], [flat, back]]) {
+    unit.area = metres(list);
+    unit.prog = homeProgram(unit.area, P.F.era, null, rng(P.r.seed * 13 + unit.id));
+  }
+  P.homes.push(flat);
+  return true;
+}
+
+// A wide bounding box can hide a pinched L-shaped bathroom. Use a
+// rectangular closet off the same hall when it has space for a bath.
+function wetSpare(P, rooms) {
+  const baths = rooms.filter(z => z.name === 'bath');
+  if (baths.length !== 1 || baths[0].area > 5 || baths[0].area > .75 * size(baths[0].b)) return;
+  const old = baths[0], width = z => Math.min(z.b[2] - z.b[0], z.b[3] - z.b[1]);
+  const hall = rooms.find(z => z.use === 'hall' && long(P, z, old) >= 800);
+  if (!hall) return;
+  const candidates = rooms.filter(z => z.name === 'closet' && z.area >= 4 && z.area < 8 &&
+    z.area >= .98 * size(z.b) && width(z) >= 1700 && long(P, z, hall) >= 850);
+  const next = candidates.sort((a, b) => width(b) - width(a))[0];
+  if (!next) return;
+  old.name = 'closet';
+  next.name = 'bath';
+  P.wets.set(old.k, P.wets.get(old.k).map(z => z === old ? next : z));
+}
+
+// In a shallow studio, the strip between the bed and the kitchen
+// can be the only place for a bathroom. Keep a passage beside it.
+// The kitchen lends depth for the plumbing. No exterior wall moves.
+function studioPass(P, zs) {
+  if (zs.length !== 3) return;
+  const live = zs.find(z => z.name === 'studio'), bath = zs.find(z => z.name === 'bath'), kitchen = zs.find(z => z.name === 'kitchen');
+  if (!live || !bath || !kitchen || live.k !== bath.k || kitchen.k !== bath.k) return;
+  if (long(P, live, kitchen) >= 800 || bath.lit > 0 || long(P, bath, live) < 850) return;
+  const seam = contacts(bath.loops, kitchen.loops)[0];
+  if (!seam || seam.len < 2450) return;
+  const axis = Math.abs(seam.n[0]) > .999 ? 0 : Math.abs(seam.n[1]) > .999 ? 1 : -1;
+  if (axis < 0) return;
+  const dir = seam.n[axis] > 0 ? 1 : -1, face = axis + (dir > 0 ? 2 : 0), back = (face + 2) % 4;
+  const dim = 1 - axis, wall = bath.b[face], far = bath.b[back];
+  const together = join([live.loops, bath.loops, kitchen.loops]);
+  const keep = (z, q) => z.wins.every(w => holds(q, w.at[0] - w.n[0] * 180, w.at[1] - w.n[1] * 180));
+  for (const side of [dim + 2, dim]) {
+    const bathRect = bath.b.slice(), strip = bath.b.slice();
+    // Let the studio keep a strip for the bed beside this wall.
+    bathRect[back] = far + dir * 210;
+    const next = bathRect[back] + dir * 2170;
+    if ((next - wall) * dir < 0) continue;
+    strip[back] = wall;
+    strip[face] = bathRect[face] = next;
+    bathRect[side] = bath.b[(side + 2) % 4] + (side < 2 ? -1 : 1) * 1520;
+    if (Math.abs(strip[side] - bathRect[side]) < 980) continue;
+    if (overlap(kitchen.loops, strip) < size(strip) - .001 || overlap(bath.loops, bathRect) + overlap(kitchen.loops, bathRect) < size(bathRect) - .001) continue;
+    const a = join([live.loops, ...parts(minus(bath.loops, bathRect)), ...parts(minus(within(kitchen.loops, strip), bathRect))]);
+    const b = within(together, bathRect), c = minus(kitchen.loops, strip);
+    if (parts(a).length !== 1 || parts(c).length !== 1 || area(c) < 4.35 || !keep(kitchen, c)) continue;
+    if (touching(a, b) < 900 || touching(a, c) < 900 || Math.abs(area(a) + area(b) + area(c) - area(together)) > .002) continue;
+    const apply = shapes => {
+      for (const [z, loops] of shapes) { z.loops = loops; z.area = area(loops); }
+      for (const z of zs) relink(P, z);
+    };
+    const old = zs.map(z => [z, z.loops]);
+    apply([[live, a], [bath, b], [kitchen, c]]);
+    if (long(P, live, kitchen) >= 800 && long(P, live, bath) >= 800) return;
+    apply(old);
+  }
+}
+
+// Fit a galley beside a studio before giving it a third walk-in closet.
+function galley(P, zs) {
+  const flat = zs.find(z => z.name === 'studio' && z.cook);
+  if (!flat || zs.some(z => z.name === 'kitchen')) return;
+  const stores = zs.filter(z => z.name === 'closet' && z.k === flat.k && z.area >= 5 && Math.min(z.b[2] - z.b[0], z.b[3] - z.b[1]) >= 1450);
+  if (stores.length < 3) return;
+  const kitchen = stores.find(z => long(P, flat, z) > 1600 && zs.some(t => t.use === 'hall' && long(P, t, z) >= 900));
+  if (!kitchen) return;
+  kitchen.name = 'kitchen';
+  delete flat.cook;
+  P.wets.set(flat.k, P.wets.get(flat.k).map(z => z === flat ? kitchen : z));
+  const wash = stores.find(z => z !== kitchen && zs.some(t => t.name === 'bath' && long(P, t, z) >= 900));
+  if (wash && !zs.some(z => z.name === 'laundry')) { wash.name = 'laundry'; wet(P, wash); }
 }
 
 // Preserve a route from a common landing to the living area. A small
@@ -272,6 +391,95 @@ function commonDoors(P) { const pub = P.zones.filter(z => z.public && !/stair|we
 
 // ---- can everything be reached from the street, on foot? The lift does not count.
 const zoneAt = (P, k, x, z) => P.zones.find(q => q.k === k && !/stair|well|lift/.test(q.use) && holds(q.loops, x, z));
+// A small store with no access anywhere but a flat is part of that
+// flat. Do this before adding any doors for otherwise isolated rooms.
+function stores(P) {
+  for (const z of P.zones) {
+    if (z.home >= 0 || !z.public || z.unit !== undefined || z.name !== 'store' || z.area > 4 || P.doors.some(d => d.a === z.id || d.b === z.id)) continue;
+    const options = P.zones.filter(q => q.k === z.k && q !== z && !/stair|well|lift/.test(q.use) && long(P, q, z) >= 650);
+    const h = P.homes[options[0]?.home];
+    if (h?.kind === 'home' && options.every(q => !q.public && q.home === h.id) && options.some(q => long(P, q, z) >= 800)) {
+      z.home = h.id;
+      z.public = false;
+      h.area += z.area;
+    }
+  }
+}
+
+// Connect adjoining wings inside a home before trying another way out
+// to a common landing. The room beside the kitchen can be a den.
+function connectWings(P, first, rooms, links, edges) {
+  const kitchen = rooms.find(z => z.name === 'kitchen');
+  if (!kitchen || links.has(kitchen)) return;
+  const lobby = P.doors.find(d => d.kind === 'front' && d.a === first.id)?.b;
+  const via = P.doors.find(d => d.extra && d.kind === 'front' && d.a === kitchen.id && d.b === lobby);
+  if (!via) return;
+  const options = [...links.keys()].filter(z => (!privateDoor.test(z.name) || z.name === 'guest') && long(P, z, kitchen) >= 900);
+  const z = options.sort((a, b) => Number(a.name === 'guest') - Number(b.name === 'guest') || long(P, b, kitchen) - long(P, a, kitchen))[0];
+  if (!z || !door(P, kitchen, z)) return;
+  const next = P.doors.pop();
+  next.id = via.id;
+  P.doors[next.id] = next;
+  const entry = P.zones[lobby];
+  edges[lobby] = edges[lobby].filter(q => q !== kitchen);
+  edges[kitchen.id] = edges[kitchen.id].filter(q => q !== entry);
+  edges[kitchen.id].push(z);
+  edges[z.id].push(kitchen);
+  if (z.name === 'guest') z.name = 'family';
+  return true;
+}
+
+// Check the actual doors, including those cut to reach the last rooms.
+// A sleeping room in the only passage to the parlor trades places with
+// a room off the passage where the door can close.
+function circulation(P) {
+  if (P.homes.length < 2) return;
+  const edges = P.zones.map(() => []);
+  for (const { a, b } of P.doors) if (b >= 0) {
+    edges[a].push(P.zones[b]);
+    edges[b].push(P.zones[a]);
+  }
+  const bed = z => /^(guest|bed)$/.test(z.name);
+  for (const d of P.doors) if (d.kind === 'front' && !d.extra) {
+    const first = P.zones[d.a], h = P.homes[first.home];
+    if (h?.kind !== 'home' || h.floors.length !== 1 || privateDoor.test(first.name)) continue;
+    const links = new Map([[first, null]]);
+    const visit = bedrooms => {
+      for (const z of links.keys()) {
+        if (privateDoor.test(z.name) && !(bedrooms && bed(z))) continue;
+        for (const q of edges[z.id]) if (q.home === first.home && q.k === first.k && !links.has(q)) links.set(q, z);
+      }
+    };
+    visit(false);
+    if (![...links.keys()].some(z => z.cook || z.name === 'kitchen') &&
+        connectWings(P, first, P.zones.filter(z => z.home === h.id), links, edges)) {
+      links.clear();
+      links.set(first, null);
+      visit(false);
+    }
+    if ([...links.keys()].some(z => /^(living|studio)$/.test(z.name))) continue;
+    visit(true);
+    const living = [...links.keys()].find(z => z.name === 'living');
+    if (!living) continue;
+    const path = [];
+    for (let z = living; z; z = links.get(z)) path.push(z);
+    const options = [...links.keys()].filter(z => !path.includes(z) && /^(study|family|guest)$/.test(z.name) &&
+      z.area >= 8 && z.lit > .4 && edges[z.id].length === 1);
+    for (const z of path.filter(bed).reverse()) {
+      const spare = options.find(q => q.name !== 'guest') ?? (z.name === 'bed' && options.find(q => q.name === 'guest'));
+      if (spare) {
+        options.splice(options.indexOf(spare), 1);
+        if (spare.name === 'guest') { spare.name = 'bed'; z.name = 'family'; }
+        else [z.name, spare.name] = [spare.name, z.name];
+      } else if (z.name === 'guest') z.name = 'family';
+      else if (living.name === 'living' && !living.cook && living.area > 8 && living.lit > .4 && z.area > 10 && edges[living.id].length === 1) {
+        living.name = 'bed';
+        z.name = 'living';
+      } else if (h.beds > 1) { z.name = 'study'; h.beds--; }
+    }
+  }
+}
+
 function reach(P) {
   const to = new Map(P.zones.map(z => [z.id, []])), add = (a, b) => { to.get(a)?.push(b); to.get(b)?.push(a); };
   for (const s of P.stairs) { const p = s.path, a = p[0], a2 = p[1], b = p.at(-1), b2 = p.at(-2), f = (u, v) => { const l = Math.hypot(u[0] - v[0], u[2] - v[2]) || 1; for (const g of [260, 120, 500]) { const z = zoneAt(P, u === a ? s.from : s.to, u[0] + (u[0] - v[0]) / l * g, u[2] + (u[2] - v[2]) / l * g); if (z) return z; } return null; }; s.a = f(a, a2)?.id ?? -1; s.b = f(b, b2)?.id ?? -1; if (s.a >= 0 && s.b >= 0) add(s.a, s.b); else P.lack.push('stair ' + s.id + ' ends in a wall'); }

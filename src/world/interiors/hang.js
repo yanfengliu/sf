@@ -162,10 +162,13 @@ export function fitDoors({ P, W, F }) {
     pending.push({ d, orig, seats });
   }
   // A second door just around the corner needs a place to turn while
-  // both leaves are open. Keep the approach to a nearby WC or bathroom
+  // both leaves are open. Keep the approach to a bathroom, closet or laundry
   // clear from either side, even when the hall narrows at the sill.
   for (const { d, seats } of pending) {
-    if (!/bath|wc/.test(P.zones[d.a].name) && !/bath|wc/.test(P.zones[d.b].name)) continue;
+    // A shallow reach-in cupboard only needs space at its face.
+    // A walking turn on its inside would leave no room for the leaf.
+    const passage = name => /^(bath|wc|laundry)$/.test(name) || name === 'closet' && d.w >= 520;
+    if (!passage(P.zones[d.a].name) && !passage(P.zones[d.b].name)) continue;
     for (const c of seats) {
       for (const q of c.r.gap) {
         const entry = q.owner;
@@ -175,9 +178,9 @@ export function fitDoors({ P, W, F }) {
         const point = t => along(t.s, (t.a + t.b) / 2, 345), a = point(c), b = point(f);
         const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
         // A straight entrance hall can serve other rooms on the way
-        // to a distant bathroom. Their doors need to leave the aisle clear.
+        // to a distant room. Their doors need to leave the aisle clear.
         if (len > (P.zones[c.z].name === 'hall' ? 6000 : 3350)) {
-          // Long halls bend. Keep the landing in the bathroom, and park the
+          // Long halls bend. Keep the landing clear, and park the
           // entrance leaf on the jamb away from the approaching person.
           if (entry.kind === 'front' && entry.a === c.z && P.zones[c.z].name === 'hall') {
             for (const side of sides.get(d)) side.narrow = true;
