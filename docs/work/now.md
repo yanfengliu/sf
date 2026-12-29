@@ -29,11 +29,13 @@ Kept by the lead, looked over at least every two hours. A new lead starts from [
 - Omitting a chimney where it would block a door cleared 964 of 974 obstructed approaches. The exit checks the landing, first steps and camera against trees and buildings. Skipping leaves hidden by opaque surfaces preserved all 18,499,095 surface and depth words in the three comparisons.
 - The freeway cut now keeps grass out of the lane markings. Three of the five road views showed weeds on the paint or asphalt before the change.
 
-**In progress on 28 December at 15:51 Pacific**
+**Waiting for local publication on 28 December at 23:04 Pacific**
 
-- Keep the selection label still during antialiasing. With one draw per display callback, three clicks timed out on the published page. Also use the room boundary for grass where a hillside crosses a room. Rerun the ten interior cases in both walking modes.
-- The buildings helper reproduced ten obstructions and seven failed visits. Two overlap. Check approaches and return paths on all 15 buildings. The life helper is measuring per-frame work and the size of crowd buffers. The opening and graphics helper is measuring memory and time spent on shadows.
-- At 60, 120 and 240 Hz, one frame has 16.67, 8.33 and 4.17 ms. Compare actual display intervals and the cost of drawing with people and traffic present.
+- The entry label uses the unshifted camera. With a draw on each display callback, three clicks timed out before the fix. Three passed afterward with zero label travel over 48 draws each. All ten interior routes passed on the trial, including ordinary exit clicks in both walking views.
+- Grass now uses the same room boundary as the ground. On the hillside test at 1280 by 720, 20,814 plant pixels over interior surfaces fell to zero. The path and bank kept all 15,179 sampled outdoor pixels. Repeat `tools/turfrooms.mjs` in the browser queue.
+- The sun and lamp sheets omit 63 and 36 MiB of color storage. The test of 24 paired sheets compared 707,788,800 depth values without a difference. Check a moving 4K view again. The slower frames in one close view cost more.
+- In the Saturday Pier 39 replay, the crowd reserved 18,432 slots for 16,616 arrivals, down from 32,768. Across four places on two days the replay agreed on active positions and visibility every quarter second at 60, 120 and 240 Hz. The navigation test measures the player and speed used by the animation together.
+- The building trial passed nine arrivals and exits at three of 15 problem buildings. Keep the other twelve in the checks. The life helper is checking pairs walking side by side at Fort Point. The graphics helper will check shadow costs and the opening picture. The lead is comparing frame times and actual shoe contacts.
 
 **All sessions.** Codex is the lead. The former team stays idle. Only the currently assigned Codex helper works each order. Report each checked piece directly to the lead for review, commit, release and push. The local channel for requests is `node tools/own.mjs ask <your-role> lead "request"`.
 
@@ -41,7 +43,7 @@ The lead handles the two islands, the southern boundary, public rooms and public
 
 The four handover commits are on `origin/main`. Through the first publication the school walk at Bellevue, the planting and the fallback when lettering is missing were checked. Repeat the shrub scan after ground changes with `node tools/heavy.mjs bake --gb 4 --as lead -- node tools/bake/trees/bushcheck.mjs`.
 
-**Films.** The page can play and record planned films with V. See [film.md](film.md). The owner will specify the final showcase. Run `node tools/changes.mjs --check` to verify the local timeline. It currently pairs 349 views across 37 changes, with 316 shared camera records. Keep the original pictures in local renders and link them from the index. Record the viewpoint, time, version and action when choosing pairs.
+**Films.** The page can play and record planned films with V. See [film.md](film.md). The owner will specify the final showcase. Run `node tools/changes.mjs --check` to verify the local timeline. It currently pairs 350 views across 38 changes, with 317 shared camera records. Keep the original pictures in local renders and link them from the index. Record the viewpoint, time, version and action when choosing pairs.
 
 **GitHub.** On 27 December the owner approved pushing the four reviewed commits and all future checked commits to the same `origin/main` after every finished piece. Review every outgoing commit for credentials, local paths, personal names, email addresses, restricted pictures and files over 512 KB. Push without force and verify the remote head.
 
@@ -63,7 +65,7 @@ The four handover commits are on `origin/main`. Through the first publication th
 
 | Session (roles) | First, when assigned by the lead | Then | Done means | Waits for |
 | --- | --- | --- | --- | --- |
-| **life** | measure the cost of updating people and traffic, start with the busy pier | bridge contacts, long waits, Market access and traffic queues (778) | compare identical replays at several rates and verify both days | lead for data changes |
+| **life** | keep parallel walkers clear of each other at Fort Point | bridge contacts, long waits, Market access and traffic queues (778) | compare identical replays at several rates and verify both days | lead for data changes |
 | **data** | addresses and shops of the 162 new buildings that have none; real places of the 250 docks of rented bicycles | names of the famous buildings that still wear a front by rule, with size, year and style | a small file under `tools/data/`, told to life, buildings and lead | nothing |
 | **buildings** | check the last ten chimney approaches and the failed visits | remaining steep southern stairs and banked garages, then plain landmarks | exterior, entrances, residents and generated rooms checked against each other | matched ground and town file |
 | **interiors** | the first seconds after "Go inside" in the buildings added last; Main Library and Davies Symphony Hall can be entered | rooms in the Palace Hotel (the Garden Court under its glass roof) | the ten cases of `tools/insidetest.mjs` pass on the published page | nothing |
@@ -72,7 +74,7 @@ The four handover commits are on `origin/main`. Through the first publication th
 | **north-beach** | replay the Chinatown and Union Square entrances on the final pair | Geary Street garage portals and station riders with life | day, night and entry pictures, clear doors and exits | final checks with both days |
 | **golden-gate-park, castro, mission** | the figures at fountains, the second stone bridge | Glen Park and Forest Hill stations | as above | nothing |
 | **marina, presidio, richmond** | Clement Street and Geary: the shop fronts one knows | Fort Point from inside its yard | as above | nothing |
-| **lead** (engine, streets, plants, things, people, play, caltrain, crissy-field, embarcadero, excelsior, falls, headlands, islands, lands-end, ocean-beach, russian-hill, squares) | keep the entry button stable, clear hillside rooms, measure frame times and memory | remaining steep entrances, public interiors and open wishes, then the showcase film as the owner describes it | checked by day, at night and from the air, zoom without a jump | the owner for the film contents |
+| **lead** (engine, streets, plants, things, people, play, caltrain, crissy-field, embarcadero, excelsior, falls, headlands, islands, lands-end, ocean-beach, russian-hill, squares) | check the hillside rooms and measure frame times, shoe contact and memory | remaining steep entrances, public interiors and open wishes, then the showcase film as the owner describes it | checked by day, at night and from the air, zoom without a jump | the owner for the film contents |
 
 The lead also looks after the causeway, footbridge and piers in `regions/lake-merced`, the settling tanks in `regions/bayview`, and sunset, west-portal, outer-mission and bernal. Harvest Street sits in the extension of the Excelsior group across the county boundary.
 
