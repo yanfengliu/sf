@@ -7,13 +7,15 @@ import { groundMaterial } from '../src/world/streets.js';
 // The compiler finishes when its fence fires. Count actual extra draws,
 // including the mesh, part and fade table the renderer received.
 const gl = { fenceSync() {}, flush() {}, getSyncParameter() { return this.SIGNALED; }, SIGNALED: 1, deleteSync() {} };
-const extra = [], r = { getContext: () => gl, compile: () => [], setRenderTarget() {}, render() {}, renderBufferDirect(...args) { extra.push(args); } };
+const extra = [], r = { domElement: new EventTarget(), getContext: () => gl, compile: () => [], setRenderTarget() {}, render() {}, renderBufferDirect(...args) { extra.push(args); } };
 const engine = { r, sets: [] };
 const plain = m => {
   assert.equal(m.defines.LITE, undefined);
   assert.equal(Object.hasOwn(m, 'onBeforeRender'), false);
   assert.equal(m.userData.other, undefined);
 };
+const passages = m => [m.vertexShader, m.fragmentShader];
+let final;
 for (const visit of ['first', 'return', 'record']) {
   if (visit !== 'return') drafts.begin();
   const ground = groundMaterial(engine, {}), turn = softened(ground);
@@ -21,10 +23,18 @@ for (const visit of ['first', 'return', 'record']) {
   shadows.forEach(plain);
   if (visit === 'return') {
     programs.forEach(plain);
+    assert.deepEqual(programs.map(passages), final);
     assert.equal(ground.early?.size ?? 0, 0);
     continue;
   }
   assert(ground.early.has(turn.main));
+  assert.deepEqual(passages(ground.main), passages(turn.main));
+  const shown = ground.main.uniforms.tTurn.value;
+  assert.notEqual(ground.main.uniforms.tTurn, turn.main.uniforms.tTurn);
+  assert.equal(shown.image.data.length, 4096);
+  assert(shown.image.data.every(b => b === 255));
+  let freed = 0;
+  shown.addEventListener('dispose', () => freed++);
   const seen = new Set(), released = [];
   for (const m of programs) {
     assert.equal(m.defines.LITE, 2);
@@ -46,7 +56,18 @@ for (const visit of ['first', 'return', 'record']) {
   assert.equal(seen.size, 2);
   const full = drafts.finish(engine, visit === 'record');
   assert.equal(released.length, 0);
+  assert.equal(freed, 0);
+  const lost = visit === 'first';
+  if (lost) r.domElement.dispatchEvent(new Event('webglcontextlost'));
+  assert.equal(freed, lost ? 1 : 0);
   await full;
+  r.domElement.dispatchEvent(new Event('webglcontextlost'));
+  assert.equal(freed, lost ? 2 : 1);
+  assert.equal(ground.main.uniforms.tTurn, undefined);
+  assert.notDeepEqual(passages(ground.main), passages(turn.main));
+  final ??= programs.map(passages);
+  assert.deepEqual(programs.map(passages), final);
+  assert.deepEqual(programs.map(m => passages(m.userData.whole)), final);
   assert.equal(ground.main.uniforms.uFull.value, visit === 'record' ? 1 : 0);
   assert.equal(ground.early.size, 0);
   assert.equal(released.length, 2);
