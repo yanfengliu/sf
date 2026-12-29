@@ -5,7 +5,7 @@ import { ground, houses } from './shores.js';
 import { HERO, EXT, STREETS } from './places.js';
 import { distances } from './clear.js';
 import { assemble, wear } from './assets/folk/assemble.js';
-import { grow } from './ground/grow.js'; import { apart } from './ground/apart.js';
+import { grow } from './ground/grow.js'; import { apart, apartTiles } from './ground/apart.js';
 import { Lay } from './ground/lay.js';
 import { lotsOf } from './ground/home.js';
 import { panels } from './ground/fences.js';
@@ -45,12 +45,10 @@ const JOBS = {
   },
   // Everything in one buffer, one piece per tile. Tiles whose ground partly belongs to the wharf models end with the triangles that are not drawn (it.keep), which still count for heights.
   streets(items) {
-    const n = items.length, start = new Uint32Array(n), count = new Uint32Array(n), ball = new Float32Array(n * 4), box = [], INF = Infinity; let nv = 0, ni = 0;
+    const ball = new Float32Array(items.length * 4), box = [], INF = Infinity;
     items.forEach((it, k) => { const P = it.data.position.array; let x0 = INF, y0 = INF, z0 = INF, x1 = -INF, y1 = -INF, z1 = -INF; for (let j = 0; j < P.length; j += 3) { const x = P[j], y = P[j + 1], z = P[j + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; } box.push([x0, z0, x1, z1]); ball.set([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2], k * 4); });
-    const hero = raster(items, HERO, 0.2, box), outer = raster(items, EXT, 0.5, box), steps = raster(items, [-6, -112, 150, -30], 0.08, box); for (const it of items) { nv += it.data.position.array.length / 3; ni += it.data.index.array.length; }
-    const out = { position: new Float32Array(nv * 3), normal: new Int8Array(nv * 4), aG: new Float32Array(nv * 4), aT: new Uint8Array(nv * 4), index: new Uint32Array(ni) }; let v = 0, f = 0;
-    items.forEach((it, k) => { const { position: p, normal, aG, aT, index } = it.data, P = p.array, I = index.array; out.position.set(P, v * 3); out.normal.set(normal.array, v * 4); out.aG.set(aG.array, v * 4); out.aT.set(aT.array, v * 4); for (let j = 0; j < I.length; j++) out.index[f + j] = I[j] + v; start[k] = f; count[k] = it.keep ?? I.length; f += I.length; v += P.length / 3; });
-    return { ...apart({ ...out, start, count, ball }), hero, outer, steps };
+    const hero = raster(items, HERO, 0.2, box), outer = raster(items, EXT, 0.5, box), steps = raster(items, [-6, -112, 150, -30], 0.08, box);
+    return { ...apartTiles(items, ball), hero, outer, steps };
   },
   // The streets of one sheet of the map, grown from the facts about them, with what lies between the houses (yard.bin), and the ground's triangles in buckets for asking heights.
   async sheet([it], path, hand) { const box = boxOf(path.split('/')[1]), y = marsh(await fetched(path.replace('ground.bin', 'yard.bin')).then(l => plain(l[0]), () => null), box, await (lakes ??= fetched('ponds.bin').then(ponds, () => []))), D = plain(it), bare = slabs(D), { lay, say, ...out } = grow(D, box, hand, y); return { ...apart(out), say, ...yards(y, Object.assign(new Lay(lay.P, lay.I, lay.K, box), { N: lay.N }), box, out.softs, bare) }; },

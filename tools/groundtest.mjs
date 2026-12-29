@@ -1,7 +1,7 @@
 // node tools/groundtest.mjs — street triangles, including the ones kept only for walking heights.
 import assert from 'node:assert/strict';
 import { Plan } from '../src/world/ground/plan.js';
-import { apart } from '../src/world/ground/apart.js';
+import { apart, apartTiles } from '../src/world/ground/apart.js';
 import { GROUND as M } from '../src/world/heights.js';
 
 // Five blocks. One empty, one with only uprights, two sharing vertices across parts.
@@ -34,6 +34,17 @@ for (const n of [0, 3]) {
   assert.equal(flat.up, null);
   check(flat, n ? [0, 1, 2] : [], n ? [0, 1, 2] : [], [n, 0, 0, 0, 0], [0, 1, 2, 3, 4]);
 }
+// Packed street blocks start their numbering over at zero. The first two
+// contain a triangle for the height grids only, and block 1 keeps no faces.
+const items = Array.from(d.start, (start, i) => {
+  const index = Uint16Array.from(d.index.subarray(i === 1 ? 9 : start, d.start[i + 1]));
+  const data = Object.fromEntries(['position', 'normal', 'aG', 'aT'].map(k => [k, { array: d[k] }]));
+  data.index = { array: index };
+  return { data, keep: i < 2 ? d.count[i] : undefined };
+});
+const measured = apartTiles(items, d.ball);
+check(measured, [0, 1, 2, 1, 0, 7, 0, 2], [0, 1, 2, 3, 4, 3, 5, 6, 7], [3, 0, 3, 0, 3], [0, 1, 2, 3, 4]);
+check(measured.up, [3, 1, 0, 4, 2, 5, 4, 0, 6], [0, 1, 2, 3, 4, 1, 5, 6, 7, 8, 6, 5], [6, 6], [0, 3]);
 console.log('Street meshes match for mixed, empty and level blocks');
 
 // A raster sample in the middle of a narrow wall can read the yard below.
