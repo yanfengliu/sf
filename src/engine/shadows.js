@@ -44,10 +44,10 @@ export class Shadows {
   constructor(renderer, size = 2048, far = {}) {
     this.r = renderer; this.size = size; const N = size * 2;
     this.rt = new THREE.WebGLRenderTarget(N, N, { depthBuffer: true, format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-    this.rt.depthTexture = new THREE.DepthTexture(N, N, THREE.FloatType); this.rt.depthTexture.minFilter = this.rt.depthTexture.magFilter = THREE.NearestFilter;
+    this.rt.depthTexture = new THREE.DepthTexture(N, N, THREE.UnsignedShortType); this.rt.depthTexture.minFilter = this.rt.depthTexture.magFilter = THREE.NearestFilter;
     this.radii = [11, 42, 150, 520]; this.period = [0, 1 / 60, 1 / 22, 1 / 4]; this.last = [-9, -9, -9, -9]; this.cams = this.radii.map(() => new THREE.OrthographicCamera()); this.lamp = new THREE.PerspectiveCamera(); this.lamp.left = -49; this.lamp.right = 49; this.cams.push(this.lamp); // the fifth looks from a street lamp (lamps.shadows.js); left and right say how fine its pictures are, as with the others
     this.uniforms = { tShadow: { value: this.rt.depthTexture }, uShM: { value: this.radii.map(() => new THREE.Matrix4()) }, uShP: { value: this.radii.map(() => new THREE.Vector4()) }, uShC: { value: this.radii.map(() => new THREE.Vector2(0.5, 0.5)) }, uShOn: { value: 1 }, ...far };
-    this.kept = new THREE.WebGLRenderTarget(size, size * 3, { depthBuffer: true, format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.kept.depthTexture = new THREE.DepthTexture(size, size * 3, THREE.FloatType); this.kept.depthTexture.minFilter = this.kept.depthTexture.magFilter = THREE.NearestFilter; this.kept.scissorTest = this.rt.scissorTest = true; // the outer three without whatever moves, one above the other
+    this.kept = new THREE.WebGLRenderTarget(size, size * 3, { depthBuffer: true, format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.kept.depthTexture = new THREE.DepthTexture(size, size * 3, THREE.UnsignedShortType); this.kept.depthTexture.minFilter = this.kept.depthTexture.magFilter = THREE.NearestFilter; this.kept.scissorTest = this.rt.scissorTest = true; // the outer three without whatever moves, one above the other
     this.some = new THREE.Scene(); this.some.matrixWorldAutoUpdate = false; this.still = []; this.movers = []; this.lastSun = new THREE.Vector3(); this.centers = this.radii.map(() => new THREE.Vector3(1e9, 0, 0)); this.force = true;
   }
   // `ground(x, z)` keeps each cascade centred on what is visible rather than on empty air.
@@ -61,7 +61,9 @@ export class Shadows {
     this.still.length = this.movers.length = 0; for (const o of scene.children) (o.moves ? this.movers : this.still).push(o);
     frame.uBeam.value.set(L.x, L.y, L.z, 0); for (let c = 0; c < 4; c++) {
       if (!all && !turn.includes(c)) { this.move(c); continue; } const R = this.radii[c], tx = 2 * R / this.size, ctr = want[c]; this.centers[c].copy(ctr); this.last[c] = time;
-      const a = Math.round(ctr.dot(X) / tx) * tx, b = Math.round(ctr.dot(Y) / tx) * tx, d = ctr.dot(L), back = c === 3 ? 2600 : 900, range = back + R + (c === 3 ? 1500 : 500);
+      const a = Math.round(ctr.dot(X) / tx) * tx, b = Math.round(ctr.dot(Y) / tx) * tx, back = c === 3 ? 2600 : 900, range = back + R + (c === 3 ? 1500 : 500);
+      // Keep the world on the same depth steps when the eye moves.
+      const step = range / 65535, d = Math.round(ctr.dot(L) / step) * step;
       const cam = this.cams[c]; cam.left = -R; cam.right = R; cam.top = R; cam.bottom = -R; cam.near = 0; cam.far = range;
       cam.position.set(0, 0, 0).addScaledVector(X, a).addScaledVector(Y, b).addScaledVector(L, d + back); cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, L)); cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.updateProjectionMatrix();
       if (c) { this.onto(this.kept, 0, (c - 1) * this.size); r.clear(true, true, false); this.draw(this.still, c, 'still'); this.move(c); } else { this.onto(this.rt, 0, 0); r.clear(true, true, false); this.draw(scene.children, c); }
