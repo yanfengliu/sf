@@ -20,7 +20,11 @@ export function nameRooms(P) {
   for (const z of P.zones) if (z.home < 0 || !z.name) z.name ??= common(P, z);
   streetDoor(P);
   if (P.r.o2?.podium) arcade(P);
-  for (const z of P.zones.slice()) if (z.home < 0 && z.unit !== undefined) shopDoors(P, z.unit, [z, ...P.zones.filter(q => q !== z && q.k === z.k && q.home < 0 && q.public && /lobby|corridor/.test(q.use))]); for (const h of P.homes) frontDoor(P, h); commonDoors(P); stores(P); reach(P); circulation(P); privateSteps(P, relink); return P;
+  for (const z of P.zones.slice()) if (z.home < 0 && z.unit !== undefined) shopDoors(P, z.unit, [z, ...P.zones.filter(q => q !== z && q.k === z.k && q.home < 0 && q.public && /lobby|corridor/.test(q.use))]); for (const h of P.homes) frontDoor(P, h); commonDoors(P); stores(P); reach(P);
+  for (const d of P.doors) if (d.extra && d.kind === 'front') rearPassage(P, d);
+  circulation(P);
+  privateSteps(P, relink);
+  return P;
 }
 const near = (P, a, b) => P.near.get(a.id < b.id ? a.id * 65536 + b.id : b.id * 65536 + a.id) ?? [], long = (P, a, b) => near(P, a, b)[0]?.len ?? 0;
 // What is left of a stretch of wall for doors. Nobody steps through a door into a strip that is hardly deeper than the wall, as it stays beside a stair along a slanted wall; and beside the steps behind the street door (stoop.js) the floor lies lower. s: on which side of the wall the room is.
@@ -427,6 +431,66 @@ function connectWings(P, first, rooms, links, edges) {
   edges[z.id].push(kitchen);
   if (z.name === 'guest') z.name = 'family';
   return true;
+}
+
+// A bay can leave a bedroom wing with no usable doorway back to the
+// rest of its flat. Where two parallel halls fit, continue the short one
+// around the bay, borrowing just the missing width from the other hall.
+function rearPassage(P, cut) {
+  const b = P.zones[cut.a], next = P.zones[cut.b];
+  const flat = z => z?.home >= 0 && P.homes[z.home].kind === 'home' && P.homes[z.home].floors.length === 1;
+  const hall = z => z.use === 'hall' && !z.stairway && !z.step;
+  if (!flat(b) || !flat(next) || b.home === next.home || !hall(next) || b.name !== 'bed') return;
+  const here = P.zones.filter(z => z.k === b.k && z.home === b.home);
+  const x = b.b[2], y = b.b[1], h = here.find(hall);
+  const a = here.find(z => z.name === 'bed' && z.b[3] === y && z.b[2] === x);
+  const c = here.find(z => /^(guest|bed)$/.test(z.name) && z.b[1] === b.b[3] && z.b[2] === x);
+  if (!h || !a || !c || a.step || b.step || c.step || h.b[2] < a.b[0] || next.b[0] !== x) return;
+  const between = (p, q) => P.doors.find(d => d.a === p.id && d.b === q.id || d.a === q.id && d.b === p.id);
+  const old = [between(a, h), cut, between(b, c)];
+  if (old.some(d => !d) || P.doors.some(d => !old.includes(d) && [a, b, c].some(z => d.a === z.id || d.b === z.id))) return;
+
+  const gap = contacts(a.loops, b.loops)[0];
+  if (!gap || gap.len >= 650 || Math.max(gap.a[0], gap.b[0]) !== x) return;
+  const width = 910, bend = Math.ceil((860 - gap.len) / 10) * 10;
+  const turn = Math.min(y, ...a.loops.flat().filter(([u]) => u > x - width && u < x).map(p => p[1]));
+  const lane = [x - width, a.b[1], x, b.b[3]], entry = [h.b[2], a.b[1], x - width, a.b[1] + width];
+  const jog = [x, turn - width - 50, x + bend, y + width];
+  if (h.b[3] < entry[3] || entry[0] >= entry[2] || jog[1] < entry[3] || next.b[2] - jog[2] < 880 ||
+      next.b[3] < jog[3] + width || next.b[1] > jog[1] || overlap(next.loops, jog) < size(jog) - .001) return;
+  const passage = join([h.loops, within(a.loops, entry), within(a.loops, lane), within(b.loops, lane), within(next.loops, jog)]);
+  const rings = [passage, minus(minus(a.loops, entry), lane), minus(b.loops, lane), minus(next.loops, jog)];
+  const changed = [h, a, b, next];
+  if (rings.some((r, i) => parts(r).length !== 1 || area(r) < 6.6 ||
+      changed[i].wins.some(w => !holds(r, w.at[0] - w.n[0] * 180, w.at[1] - w.n[1] * 180)))) return;
+  if (Math.abs(changed.reduce((n, z, i) => n + area(z.loops) - area(rings[i]), 0)) > .005) return;
+  // Require continuous walking strips and keep all existing windows and
+  // unrelated doors. Test each new opening before replacing any.
+  const full = (r, q) => overlap(r, q) >= size(q) - .002;
+  if (!full(passage, entry) || !full(passage, [lane[0], lane[1], x, turn]) ||
+      !full(passage, [x - gap.len, jog[1], jog[2], jog[3]]) || !full(passage, [lane[0], y, x, lane[3]]) ||
+      !full(rings[3], [jog[2], jog[1], jog[2] + 880, jog[3]])) return;
+  for (const [i, z] of changed.entries()) for (const d of P.doors) {
+    if (old.includes(d) || d.a !== z.id && d.b !== z.id) continue;
+    // Nothing in either hall can move across an existing threshold.
+    for (const t of [.05, .5, .95]) {
+      const u = (d.q[0] - d.p[0]) / d.w, v = (d.q[1] - d.p[1]) / d.w;
+      const x = d.p[0] + t * d.w * u, y = d.p[1] + t * d.w * v;
+      for (const off of [-200, -40, 40, 200])
+        if (holds(z.loops, x - v * off, y + u * off) !== holds(rings[i], x - v * off, y + u * off)) return;
+    }
+  }
+  const trial = { ...P, doors: P.doors.slice(), near: new Map() };
+  const [H, A, B] = changed.map((z, i) => ({ ...z, loops: rings[i], b: box(rings[i]) }));
+  const made = [A, B, c].map(z => { link(trial, H, z); const d = door(trial, z, H); if (d) trial.doors.pop(); return d; });
+  if (made.some(d => !d || d.w < 760)) return;
+  for (const [i, z] of changed.entries()) {
+    P.homes[z.home].area += area(rings[i]) - area(z.loops);
+    z.loops = rings[i]; z.area = area(z.loops);
+    for (const q of P.zones) if (q.k === z.k) P.near.delete(Math.min(z.id, q.id) * 65536 + Math.max(z.id, q.id));
+  }
+  for (const z of changed) relink(P, z);
+  made.forEach((d, i) => { d.id = old[i].id; P.doors[d.id] = d; });
 }
 
 // Check the actual doors, including those cut to reach the last rooms.
