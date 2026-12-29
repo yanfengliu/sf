@@ -1,6 +1,7 @@
 // Array textures filled layer by layer, a few megabytes a frame, so that nobody arriving makes the picture stutter. Decoding and packing happen in workers;
 // while the city loads (rush) one of them has the graphics card do the packing, which is much faster but would show in a moving picture.
 import * as THREE from 'three';
+const BATCHES = 4; // ordinary jobs decoding or ready to upload
 const BUDGET = 1.3e6; // bytes copied to the graphics card per frame
 export class Pictures {
   constructor(engine) { this.gl = engine.r.getContext(); this.r = engine.r; this.bptc = this.gl.getExtension('EXT_texture_compression_bptc'); this.rgtc = this.gl.getExtension('EXT_texture_compression_rgtc'); this.aniso = this.gl.getExtension('EXT_texture_filter_anisotropic'); this.jobs = new Map(); this.next = 0; this.pool = []; this.queue = []; this.up = []; this.rush = false; this.crew = Math.min(8, Math.max(2, (navigator.hardwareConcurrency || 4) >> 1)); }
@@ -51,58 +52,90 @@ export class Pictures {
     else info.next = stop;
   }
   // Decode `bytes` into layer `z` of an array; resolves once it is on the card. fill(): several pictures of one size into layers that follow one another, which costs the graphics card far fewer steps.
-  put(array, z, bytes) { return this.fill(array, z, [bytes]); }
-  fill(array, z, list) {
-    if (!this.rush || !array.info.block) return Promise.all(list.map((bytes, i) => this.hand(array, z + i, 1, job => { this.queue.push({ job, bytes, kind: array.info.kind, raw: !array.info.block }); this.feed(); }))); const parts = [];
-    for (let i = 0; i < list.length; i += 24) { const some = list.slice(i, i + 24); parts.push(this.hand(array, z + i, some.length, job => this.quick({ job, list: some, kind: array.info.kind }))); } return Promise.all(parts);
+  put(array, z, bytes, first = false) { return this.fill(array, z, [bytes], first); }
+  fill(array, z, list, first = false) {
+    if (!this.rush || !array.info.block) return Promise.all(list.map((bytes, i) => this.hand(array, z + i, 1, job => {
+      const q = { job, bytes, kind: array.info.kind, raw: !array.info.block };
+      if (first) this.queue.unshift(q); else this.queue.push(q);
+      this.feed();
+    }, first)));
+    const parts = [];
+    for (let i = 0; i < list.length; i += 24) { const some = list.slice(i, i + 24); parts.push(this.hand(array, z + i, some.length, job => this.quick({ job, list: some, kind: array.info.kind }), first)); } return Promise.all(parts);
   }
   // A first version of layers 0 to n from one sheet of small tiles. least(): the largest size the card may look at, 0 for all, until better pictures are there.
   sheet(array, bytes, n, size, across) { return this.hand(array, 0, n, job => { this.queue.push({ job, bytes, kind: array.info.kind, raw: !array.info.block, tiles: n, size, across }); this.feed(); }); }
   least(array, lod) { const gl = this.gl, st = this.r.state; st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D_ARRAY, array.info.t); gl.texParameterf(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_LOD, lod); st.unbindTexture(); }
-  hand(array, z, n, send) { return new Promise((ok, no) => { const job = this.next++; this.jobs.set(job, { array, z, n, ok, no }); send(job); }); }
-  got(d) { const j = this.jobs.get(d.job); this.jobs.delete(d.job); if (d.error) j.no(new Error(d.error)); else this.up.push({ ...j, ...d, l: 0 }); }
+  hand(array, z, n, send, first = false) { return new Promise((ok, no) => { const job = this.next++; this.jobs.set(job, { array, z, n, ok, no, first }); send(job); }); }
+  got(d) {
+    const j = this.jobs.get(d.job); this.jobs.delete(d.job);
+    if (d.error) { j.no(new Error(d.error)); return; }
+    const u = { ...j, ...d, l: 0 };
+    // A single close-up makes several requests together. Let the first
+    // person pass the queue, after the current transfer. Later arrivals
+    // mustn't keep the rest of the crowd waiting.
+    if (u.first) {
+      const k = this.up.findIndex((q, i) => i > 0 && !q.first);
+      if (k >= 0) { this.up.splice(k, 0, u); return; }
+    }
+    this.up.push(u);
+  }
   // The worker receives copies. Until it answers, keep the originals for the CPU path.
   retry(q) {
     const j = this.jobs.get(q.job); this.jobs.delete(q.job); this.rush = false;
-    this.fill(j.array, j.z, q.list).then(j.ok, j.no);
+    this.fill(j.array, j.z, q.list, j.first).then(j.ok, j.no);
   }
   quick(q) {
     const card = this.card ??= new Promise(ok => {
       let w;
       try { w = new Worker(new URL('./pictures.card.js', import.meta.url), { type: 'module' }); }
       catch { ok(null); return; }
-      const sent = w.sent = new Map();
+      const sent = new Map(), pending = [];
       const rest = () => {
         clearTimeout(w.timer); w.removeEventListener('messageerror', w.fail); w.onerror = w.onmessage = null;
-        this.card = null; w.terminate();
+        this.card = null; this.resume = null; w.terminate();
       };
       w.fail = w.onerror = () => {
         rest(); ok(null);
         for (const part of sent.values()) this.retry(part);
-        sent.clear();
+        for (const part of pending) this.retry(part);
+        sent.clear(); pending.length = 0;
       };
       w.addEventListener('messageerror', w.fail);
       // Restart the deadline with each answer. Idle workers have a shorter lease.
       w.wait = () => { clearTimeout(w.timer); w.timer = setTimeout(w.fail, 30000); };
+      // Keep only a handful of tiles decoding while the rest wait as
+      // compact source files. Leave room for the first person up close.
+      const send = q => {
+        w.wait(); sent.set(q.job, q);
+        try { const list = q.list.map(b => b.slice()); w.postMessage({ ...q, list }, list.map(b => b.buffer)); }
+        catch { w.fail(); }
+      };
+      const resume = this.resume = () => {
+        while (pending.length && this.up.length + sent.size < BATCHES) send(pending.shift());
+      };
+      w.queue = q => {
+        if (this.jobs.get(q.job).first) send(q);
+        else { if (!sent.size) clearTimeout(w.timer); pending.push(q); resume(); }
+      };
       w.wait();
       w.onmessage = ({ data }) => {
         if (data.ready !== undefined) { clearTimeout(w.timer); if (data.ready) ok(w); else w.fail(); return; }
         const part = sent.get(data.job); if (!part) return;
         sent.delete(data.job);
         if (data.error) this.retry(part); else this.got(data);
-        if (sent.size) w.wait(); else { clearTimeout(w.timer); w.timer = setTimeout(rest, 5000); }
+        resume(); if (this.card !== card) return;
+        if (sent.size) w.wait(); else if (pending.length) clearTimeout(w.timer); else { clearTimeout(w.timer); w.timer = setTimeout(rest, 5000); }
       };
     });
     card.then(w => {
       if (!w || card !== this.card) { if (this.card === card) this.card = null; this.retry(q); return; }
-      w.wait(); w.sent.set(q.job, q);
-      try { const list = q.list.map(b => b.slice()); w.postMessage({ ...q, list }, list.map(b => b.buffer)); }
-      catch { w.fail(); }
+      w.queue(q);
     });
   }
   feed() {
     while (this.queue.length) {
-      if (this.pool.filter(q => q.busy).length >= this.crew) return;
+      const active = this.pool.filter(q => q.busy).length;
+      if (active >= this.crew || (this.up.length + active >= BATCHES && !this.jobs.get(this.queue[0].job).first)) return;
       const q = this.queue.shift(); let w = this.pool.find(q => !q.busy);
       if (!w) {
         try { w = new Worker(new URL('./pictures.worker.js', import.meta.url), { type: 'module' }); }
@@ -158,7 +191,7 @@ export class Pictures {
         this.up.shift(); u.levels = null; u.ok();
       }
     }
-    st.unbindTexture();
+    st.unbindTexture(); this.resume?.(); if (this.queue.length) this.feed();
   }
   get busy() { return this.jobs.size + this.up.length; }
 }

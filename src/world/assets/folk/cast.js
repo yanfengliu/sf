@@ -43,5 +43,8 @@ export function closeUp(L, k, now, want) {
   let s = L.slots.find(q => q.k === k); if (s) { if (want) s.used = now; return s.t0 === undefined ? null : s; } if (!want || (!L.rush && L.slots.some(q => q.busy))) return null; s = L.slots.reduce((a, b) => b.k < 0 && a.k >= 0 ? b : a.k < 0 ? a : b.used < a.used ? b : a); if (s.k >= 0 && now - s.used < .5) return null; if (s.busy) return null; const z = L.slots.indexOf(s), it = L.items[k]; Object.assign(s, { k, z, used: now, t0: undefined, busy: true });
   const group = groups.find(g => z < g.end), layer = (z - group.first) * 2;
   L.pic.approach(group, H);
-  load(`folk/${it.id}.big`).then(([{ data: d }]) => Promise.all([L.pic.put(group.C, layer, d.bodyC.array), L.pic.put(group.C, layer + 1, d.headC.array), L.pic.put(group.N, layer, d.bodyN.array), L.pic.put(group.N, layer + 1, d.headN.array), ...(d.hair ? [L.pic.put(H, z, d.hair.array)] : [])])).then(() => { s.t0 = performance.now(); s.busy = false; }, e => { console.error('[sf] pictures of', it.id, e); s.k = -1; s.busy = false; }); return null;
+  // Reserve priority once, before network responses can change the order.
+  const first = !L.outfitRequested; L.outfitRequested = true;
+  const put = (a, layer, image) => L.pic.put(a, layer, image.array, first);
+  load(`folk/${it.id}.big`).then(([{ data: d }]) => Promise.all([put(group.C, layer, d.bodyC), put(group.C, layer + 1, d.headC), put(group.N, layer, d.bodyN), put(group.N, layer + 1, d.headN), ...(d.hair ? [put(H, z, d.hair)] : [])])).then(() => { s.t0 = performance.now(); s.busy = false; }, e => { console.error('[sf] pictures of', it.id, e); s.k = -1; s.busy = false; }); return null;
 }
