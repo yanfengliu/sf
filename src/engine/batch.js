@@ -25,9 +25,12 @@ export function outside(x, y, z, r) {
 }
 
 // ---- three.js draws groups without copies only; this adds the version with copies, and a plain loop for browsers that have no grouped draws
-let taught = null;
-function teach(renderer) {
-  if (taught === renderer) return; taught = renderer; const ext = renderer.extensions.get('WEBGL_multi_draw'); if (!ext) return; const plain = ext.multiDrawElementsWEBGL;
+// A restored context can return a new extension object. Wrap each instance just once.
+const taught = new WeakSet();
+export function teach(renderer) {
+  if (!renderer.extensions.has('WEBGL_multi_draw')) return;
+  const ext = renderer.extensions.get('WEBGL_multi_draw'); if (!ext || taught.has(ext)) return;
+  taught.add(ext); const plain = ext.multiDrawElementsWEBGL;
   ext.multiDrawElementsWEBGL = function (mode, counts, a, type, starts, b, n) { if (starts.copies) ext.multiDrawElementsInstancedWEBGL(mode, counts, a, type, starts, b, starts.copies, 0, n); else plain.call(ext, mode, counts, a, type, starts, b, n); };
 }
 // The mesh three.js is handed: `_multiDraw*` say which index ranges to draw.

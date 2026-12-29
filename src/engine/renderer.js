@@ -7,6 +7,7 @@ import { SEALIGHT } from './sea.js';
 import { FIELD, fogU } from './fogfield.js';
 import { Columns } from './columns.js';
 import { Afar } from './afar.js';
+import { teach } from './batch.js';
 
 // Reconstruct positions from the reversed floating-point depth buffer.
 export const VIEW = /* glsl */`
@@ -38,7 +39,7 @@ export class Engine {
     const setup = () => {
       const gl = r.getContext();
       r.capabilities.maxTextures = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS); // the program can sample in both stages
-      r.extensions.has('WEBGL_multi_draw'); // enable draw IDs before compiling any grouped shaders
+      teach(r); // enable draw IDs and instanced groups before compiling any grouped shaders
     };
     setup(); r.domElement.addEventListener('webglcontextrestored', setup);
     r.capabilities.getMaxAnisotropy(); // the answer is kept; asked later, it would wait for everything the card has been given by then
