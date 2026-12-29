@@ -51,16 +51,38 @@ try {
   // The marker follows the eye at the walker, independent of the offset
   // of the third-person camera. Try a level above the main entrance too.
   for (const upper of [false, true]) {
-    const id = await p.evaluate(async upper => {
+    const [id, room] = await p.evaluate(async upper => {
       const [x, z] = upper ? [34.19, -41.62] : [10.28, -79.12];
       const i = sf.inside.stock.recs.findIndex(r => Math.hypot(r.o[0] - x, r.o[1] - z) < .09);
       if (i < 0) throw Error('Test building missing');
       const front = await sf.inside.spot(i, { home: upper ? 5 : 0 }, true);
-      const s = upper ? { at: [30.7582, -45.5724], y: 84.14, look: [30.6119, 83.78, -47.2511], room: 67 } : front;
+      let s = front;
+      if (upper) {
+        // The bathroom can move when partitioning changes. Find a clear
+        // spot IN that bathroom, independently of the map's room label.
+        const house = sf.inside.houses.get(i), walk = house.ways;
+        const bath = [...house.rooms.values()].find(r => r.home === 5 && r.k === 1 && r.name === 'bath');
+        if (!bath) throw Error('No upstairs bathroom for apartment 5');
+        const door = walk.doors.find(d => d.a === bath.id || d.b === bath.id);
+        const [tx, tz] = walk.toWorld(...door.at);
+        const pts = bath.loops.flat().map(q => walk.toPlan(...q));
+        const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]);
+        s = null;
+        for (let x = Math.min(...xs) + .32; !s && x < Math.max(...xs); x += .1)
+          for (let z = Math.min(...zs) + .32; z < Math.max(...zs); z += .1) {
+            if (walk.free(x, z, door.y + .02, .32)?.room !== bath.id) continue;
+            const at = walk.toWorld(x, z);
+            if (Math.hypot(at[0] - tx, at[1] - tz) < .8) continue;
+            const y = sf.inside.walker.base(house) + door.y + 1.68;
+            s = { at, y, look: [tx, y - .2, tz], room: bath.id };
+            break;
+          }
+        if (!s) throw Error('No clear standing spot in the upstairs bathroom');
+      }
       const c = sf.controls;
       c.free(); sf.inside.walker.leave(); sf.inside.aimAt(i, s);
       sf.setView({ ...s, fov: 56 }); c.setMode('walk');
-      return i;
+      return [i, s.room];
     }, upper);
     await until(() => sf.exit.on && sf.navigation.plan && sf.controls.shoulder?.driver && sf.inside.walker.h);
     await compact();
@@ -73,8 +95,10 @@ try {
       if (n.mode !== 'map' || !v || n.room !== r || !r || v.w !== n.scene.clientWidth || v.h !== n.scene.clientHeight) return;
       return [r.k, n.level.textContent, n.label.textContent,
         arrow.x + arrow.width / 2 - b.x - b.width / 2 - (eye.x - v.x) * v.scale,
-        arrow.y + arrow.height / 2 - b.y - b.height / 2 - (eye.z - v.z) * v.scale];
+        arrow.y + arrow.height / 2 - b.y - b.height / 2 - (eye.z - v.z) * v.scale, r.id, r.home, r.name];
     })).jsonValue();
+    assert.equal(a[5], room, 'standing in a different room');
+    if (upper) assert.deepEqual(a.slice(6), [5, 'bath']);
     assert.equal(a[1], a[0] < 0 ? 'Basement ' + -a[0] : 'Floor ' + (a[0] + 1));
     assert(a[2] && !/^(Small|Big)$/.test(a[2]));
     assert(Math.abs(a[3]) < 1.6 && Math.abs(a[4]) < 1.6, 'marker moved away from player');
