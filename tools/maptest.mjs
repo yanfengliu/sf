@@ -3,6 +3,46 @@
 // lookup of a street or a floor plan. Both come from the drawing itself.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { drawFloor, floorPlan } from '../src/app/map.js';
+
+// A concave room can have its midpoint in a hall, a courtyard or a notch.
+// Capture the coordinates the real renderer sends to the canvas.
+function plans() {
+  const ring = [[0, 0], [12, 0], [12, 3], [3, 3], [3, 9], [0, 9]];
+  const room = { k: -1, id: 1, loops: [ring], name: 'kitchen', residential: true, home: 0 };
+  const h = { rooms: new Map([[1, room]]), ways: { gates: [{ room: 1, at: [0, 1] }], doors: [], toWorld: (...p) => p } };
+  assert.equal(floorPlan(h, -1).floor, 'Floor 1');
+  h.rooms.set(2, { ...room, id: 2, k: 0 });
+  assert.equal(floorPlan(h, -1).floor, 'Basement 1');
+  h.ways.gates = [];
+  const scale = 20, found = [];
+  let x, y;
+  const c = {
+    fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {},
+    save() {}, restore() {}, rotate() {}, strokeText() {}, translate(a, b) { x = a; y = b; },
+    measureText: () => ({ width: 64 }), fillText(name) { found.push([name, x, y]); },
+  };
+  const plot = (big = true) => {
+    found.length = 0;
+    const p = floorPlan(h, -1);
+    drawFloor(c, p, { ...p, w: p.w * scale, h: p.h * scale, scale, dpr: 1 }, big);
+  };
+  plot(false);
+  assert.equal(found.length, 0);
+  for (const loops of [[ring], [[[0, 0], [12, 0], [12, 9], [0, 9]], [[3, 3], [9, 3], [9, 6], [3, 6]]]]) {
+    room.loops = loops;
+    plot();
+    assert.equal(found.length, 1);
+    const [label, a, b] = found[0];
+    assert.equal(label, 'Kitchen');
+    assert(a > 32 && a < 208 && (b < 53 || b > 127));
+  }
+}
+plans();
+if (process.argv.includes('--plans')) {
+  console.log('Room labels, compact mode, entrance level and basement passed.');
+  process.exit(0);
+}
 
 const errors = [];
 let browser, context;

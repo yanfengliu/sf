@@ -134,7 +134,7 @@ export function floorName(k) {
 }
 const TYPES = { bath: 'Bathroom', wc: 'WC', bed: 'Bedroom', guest: 'Guest room', eat: 'Dining room',
   living: 'Living room', live: 'Living room', work: 'Study', stair: 'Stairs', entry: 'Entry', hall: 'Hall',
-  kitchen: 'Kitchen', closet: 'Closet', laundry: 'Laundry', store: 'Storage', garage: 'Garage', shop: 'Shop' };
+  kitchen: 'Kitchen', family: 'Family room', nook: 'Window nook', closet: 'Closet', laundry: 'Laundry', store: 'Storage', garage: 'Garage', shop: 'Shop' };
 export function useOf(r) {
   const type = r.name ?? r.use;
   return TYPES[type] ?? type?.replace(/^./, c => c.toUpperCase()) ?? 'Room';
@@ -214,7 +214,10 @@ export function floorPlan(h, k) {
       doors.push(span);
     }
   }
-  const plan = planOf({ floor: floorName(k), rooms, gates, stairs, doors });
+  // A sloping site can put the entire home one level below the building
+  // datum. Its only floor has a street door and no storey above it.
+  const only = k < 0 && gates.length && rooms.length === h.rooms.size && rooms.some(r => r.residential);
+  const plan = planOf({ floor: floorName(only ? 0 : k), rooms, gates, stairs, doors });
   if (plan) plan.units = units;
   return plan;
 }
@@ -234,6 +237,45 @@ export function planOf({ floor, loops, rooms, gates = [], stairs = [], doors = [
   const [l, t, r, b] = box(rooms.flatMap(o => o.loops));
   if (!Number.isFinite(l + t + r + b)) return null;
   return { x: (l + r) / 2, z: (t + b) / 2, w: r - l, h: b - t, floor, rooms, doors, gates, stairs };
+}
+
+// Fit an upright label in the actual room, including concave walls and
+// courtyards. Try the middle first, then the widest parts of each wing.
+// This only runs when repainting an expanded plan, never on a walk tick.
+function labelPoint(loops, scale, width) {
+  const [l, t, r, b] = box(loops);
+  const dx = (width / 2 + 1.5) / scale, dz = 7.5 / scale;
+  if (r - l <= dx * 2 || b - t <= dz * 2) return;
+  const mid = (l + r) / 2;
+  const fits = (x, z) => {
+    // Reject every edge touching the text rectangle. Horizontal, vertical
+    // and edge-normal projections also catch thin notches between corners.
+    for (const ring of loops) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [a, c] = ring[i], [u, v] = ring[j];
+      if (Math.max(a, u) < x - dx || Math.min(a, u) > x + dx ||
+          Math.max(c, v) < z - dz || Math.min(c, v) > z + dz) continue;
+      if (Math.abs((v - c) * (x - a) - (u - a) * (z - c)) <=
+          dx * Math.abs(v - c) + dz * Math.abs(u - a)) return false;
+    }
+    return true;
+  };
+  if (contains(loops, mid, (t + b) / 2) && fits(mid, (t + b) / 2)) return [mid, (t + b) / 2];
+  const cuts = [];
+  for (const f of [.5, .35, .65, .2, .8, .1, .9]) {
+    const z = t + dz + (b - t - 2 * dz) * f;
+    cuts.length = 0;
+    for (const ring of loops) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [a, c] = ring[i], [u, v] = ring[j];
+      if ((c > z) !== (v > z)) cuts.push(a + (z - c) * (u - a) / (v - c));
+    }
+    cuts.sort((a, b) => a - b);
+    let best, widest = 2 * dx;
+    for (let i = 1; i < cuts.length; i += 2) {
+      const x = (cuts[i - 1] + cuts[i]) / 2, span = cuts[i] - cuts[i - 1];
+      if (span > widest && fits(x, z)) { best = x; widest = span; }
+    }
+    if (best != null) return [best, z];
+  }
 }
 
 // Small rooms seldom fit a whole label. Keep a recognizable fixture
@@ -292,14 +334,17 @@ export function drawFloor(c, plan, view, big, current, inspect = null) {
       units && r.residential ? '#285859' : units && r.shared ? '#516479' : '#35485a';
     c.fill('evenodd'); c.stroke();
     if (!big || r.use === 'stair' || r === current) continue;
-    const [a, b] = center(r.loops), x = X(a), y = Y(b);
-    let name = useOf(r);
-    const fits = d => [0, -d, d].every(u => c.isPointInPath((x + u) * view.dpr, y * view.dpr, 'evenodd'));
     c.font = '600 12px "Segoe UI", sans-serif';
-    if (!fits(c.measureText(name).width / 2)) name = ({ bath: 'Bath', bed: 'Bed', living: 'Living' })[r.name];
-    if (name && fits(c.measureText(name).width / 2)) labels.push([name, x, y]);
-    else if (symbols[r.name] && fits(7) && contains(r.loops, a, b - 7 / s) && contains(r.loops, a, b + 7 / s))
-      icons.push([r.name, x, y]);
+    let name = useOf(r), at = labelPoint(r.loops, s, c.measureText(name).width);
+    if (!at) {
+      name = ({ bath: 'Bath', bed: 'Bed', living: 'Living', family: 'Den', nook: 'Nook', guest: 'Guest' })[r.name];
+      if (name) at = labelPoint(r.loops, s, c.measureText(name).width);
+    }
+    if (at) labels.push([name, X(at[0]), Y(at[1])]);
+    else if (symbols[r.name]) {
+      const icon = labelPoint(r.loops, s, 14);
+      if (icon) icons.push([r.name, X(icon[0]), Y(icon[1])]);
+    }
   }
   c.beginPath();
   for (const d of plan.doors) if (d.home == null || d.home === active) line(...d);
