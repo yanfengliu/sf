@@ -6,6 +6,20 @@ import { records, facts, homeSample } from './pool.mjs';
 import { openings } from '../../../src/world/buildings/openings.js';
 import { planOf } from '../../../src/world/interiors/plan.js';
 import { nameRooms } from '../../../src/world/interiors/rooms.js';
+import { factsOf } from '../../../src/world/interiors/facts.js';
+
+// A large roof on a parcel does not make its narrow enclosed part
+// another apartment. Retain a separate cottage or a recorded home.
+{
+  const r = { seed: 10, h: 5, area: 50, use: 'COMR', un: 1 };
+  const shell = width => ({ fronts: [], levels: [{ loops: [[[0, 0], [width, 0], [width, 5000], [0, 5000]]] }] });
+  const side = { main: false };
+  assert.equal(factsOf(r, side, shell(1600)).kind, 'shed');
+  assert.equal(factsOf(r, side, shell(5200)).kind, 'homes');
+  assert.equal(factsOf(r, { ...side, units: 1 }, shell(1600)).kind, 'homes');
+  assert.equal(factsOf(r, { ...side, homes: [[0, 1, 1, 18]] }, shell(1600)).kind, 'homes');
+  assert.equal(factsOf(r, { main: true }, shell(1600)).kind, 'homes');
+}
 
 const stock = records(), known = facts();
 const sample = homeSample(stock);

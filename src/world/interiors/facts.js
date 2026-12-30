@@ -1,5 +1,6 @@
 // What a building is used for, how many homes it holds and how many rooms each has. What the records say wins; the rest follows from size, year and kind, and is marked as a guess.
 import { rng } from '../buildings/geo.js';
+import { area } from './shape.js';
 
 // Malls, hospitals and halls that are too large and too jagged to plan while somebody walks by: thirty in the whole city. Their windows keep the painted rooms.
 export const vast = r => r.area * r.ring.length * r.h > 12e6;
@@ -10,7 +11,12 @@ export function factsOf(r, known = null, S = null) {
   const A = r.area, main = known?.main ?? true, use = r.use, guess = {}, R = rng(r.seed * 31 + 7), year = r.o2?.year || r.year || (guess.year = true, r.o2?.traced ? 1915 : A > 420 ? 1927 : [1908, 1912, 1924, 1937, 1955][Math.floor(R() * 5)]);
   let kind = known?.kind ?? null, un = known?.units ?? (main ? r.un : 0) ?? 0;
   if (!kind) {
-    if (!main) { kind = r.h < 3.1 || A < 24 || A < 42 && r.h < 5.4 ? 'shed' : 'homes'; /* a cottage behind the house is a home */ un = kind === 'shed' ? 0 : Math.max(1, un); guess.kind = true; }
+    // An outbuilding may have a large roof but only a single
+    // narrow enclosed bay. Use its measured interior for the
+    // cottage guess when there is no independent unit record.
+    const tiny = !main && !known?.units && !known?.homes?.length &&
+      S?.levels?.length === 1 && area(S.levels[0].loops) < 12;
+    if (!main) { kind = tiny || r.h < 3.1 || A < 24 || A < 42 && r.h < 5.4 ? 'shed' : 'homes'; /* a cottage behind the house is a home */ un = kind === 'shed' ? 0 : Math.max(1, un); guess.kind = true; }
     else if (use === 'COMR' || use === 'COMM') kind = 'shop'; else if (use === 'COMO') kind = 'office'; else if (use === 'COMH') kind = 'hotel'; else if (use === 'MISC') kind = 'hall'; else if (use === 'IND') kind = 'works';
     else if (use) kind = 'homes'; else { guess.kind = true; kind = A < 40 || r.h < 3 ? 'shed' : A > 900 && r.h < 13 ? 'hall' : 'homes'; if (kind === 'homes' && un <= 1) un = Math.max(1, Math.round(A * Math.max(1, Math.round(r.h / 3.1)) * 0.8 / (A > 420 ? 72 : A > 190 ? 95 : 130))); guess.units = true; }
   }
