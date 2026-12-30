@@ -125,9 +125,9 @@ console.log(stats);
 // Fixed sample. Track the unresolved cases, including those where
 // turning the shoulders would still leave insufficient room.
 assert.equal(stats.sites, 200);
-assert(stats.homes >= 1027 && stats.incomplete <= 9, 'lost a household wash fitting');
+assert(stats.homes >= 1027 && stats.incomplete <= 8, 'lost a household wash fitting');
 // Some runs of adjacent baths now include a laundry or study. Count
 // the remaining fittings alongside complete households, above.
-assert(stats.beds >= 2581 && stats.places >= 5074 && stats.fixtures >= 4616);
-assert(stats.noSide <= 24 && stats.noFront <= 14, 'lost an approach');
-assert(stats.tight <= 25 && stats.blocked === 0, 'lost a standing position');
+assert(stats.beds >= 2581 && stats.places >= 5074 && stats.fixtures >= 4617);
+assert(stats.noSide <= 22 && stats.noFront <= 14, 'lost an approach');
+assert(stats.tight <= 23 && stats.blocked === 0, 'lost a standing position');

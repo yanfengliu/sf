@@ -787,6 +787,22 @@ function homeDoors(P, h, zs) {
   for (const [i, x] of halls.entries()) for (const y of halls.slice(i + 1)) if (x.k === y.k && long(P, x, y) > 800) door(P, x, y, x.stairway || y.stairway || x.entry || y.entry ? 'door' : 'wide', null);
   const live = zs.filter(z => /living|studio/.test(z.name)), rest = zs.filter(z => z.use !== 'hall'); for (const z of live) for (const d of [...named('dining'), ...named('kitchen').filter(() => !old)]) if (d.k === z.k && long(P, z, d) > 1250) door(P, z, d, 'wide', Math.min(old ? 2000 : 2600, long(P, z, d) - 300)); for (const z of named('kitchen')) for (const d of named('dining')) if (d.k === z.k && long(P, z, d) > 820 && !joined(P, z, d)) door(P, z, d, old ? 'door' : 'wide', old ? null : Math.min(1800, long(P, z, d) - 200));
   for (const z of rest) { const small = /bath|wc|closet|laundry|store|pantry|nook/.test(z.name), h1 = first(z, halls.filter(q => !q.stairway || halls.length === 1).map(q => [q, 1])); if (h1 && !(z.name === 'pantry' && first(z, named('kitchen').map(q => [q, 1])))) { door(P, z, h1, z.name === 'living' && long(P, z, h1) > 1900 ? 'double' : 'door', small ? 680 : null, small ? 600 : 740); continue; } const priv = z.name === 'bath' || z.name === 'closet' || z.name === 'wc' || z.name === 'nook', pref = q => (z.name === 'pantry' ? { kitchen: 4 }[q.name] : priv ? { bed: z.name === 'closet' ? 3 : 2.4, guest: 2.4, living: z.name === 'nook' ? 3 : 1.2, studio: 3, laundry: 1.4, dining: 1.1, kitchen: 1, study: 1.6 }[q.name] : { living: 3, studio: 3, dining: 3, family: 2.6, kitchen: 2.2, study: 1.5, laundry: 1.2, garage: 1.4, store: 1, bed: 0.8, guest: 0.8 }[q.name]) ?? 0.1; if (P.doors.some(d => d.a === z.id || d.b === z.id)) continue; const o = first(z, rest.filter(q => q !== z).map(q => [q, pref(q)])); if (o) door(P, z, o, z.name === 'nook' ? 'wide' : 'door', small && z.name !== 'nook' ? 680 : z.name === 'nook' ? Math.min(1500, long(P, z, o) - 200) : null, small ? 600 : 740); }
+  // Beside a shifted stair keep its short kitchen landing open.
+  // Approach a long, narrow laundry end-on from the cross passage.
+  if (h.stairReturn) for (const d of P.doors) {
+    const a = P.zones[d.a], b = P.zones[d.b];
+    if (d.kind !== 'door' || a?.home !== h.id || b?.use !== 'hall' || b.home !== h.id) continue;
+    const kitchen = a.name === 'kitchen' && a.k === h.floors[0];
+    const span = a.b[2] - a.b[0], depth = a.b[3] - a.b[1];
+    if (!kitchen && !(a.name === 'laundry' && span < 1220 && depth > 3 * span)) continue;
+    const c = contacts(a.loops, b.loops).find(q => kitchen ?
+      q.len >= 1200 && q.len < 1600 : q.len >= 1040 && q.a[1] === q.b[1]);
+    if (!c) continue;
+    d.w = kitchen ? c.len - 220 : 860;
+    const point = sign => c.a.map((v, j) => Math.round((v + c.b[j] + sign * d.w * (c.b[j] - v) / c.len) / 2));
+    d.p = point(-1); d.q = point(1);
+    if (kitchen) d.kind = 'wide'; else d.aisle = true;
+  }
 }
 // The rooms of a shop, by its trade (trades.js): the sales room first, behind it a kitchen, a store or rooms for the people who are treated or advised.
 function sale(P, h, zs) {

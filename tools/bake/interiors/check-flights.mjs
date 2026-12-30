@@ -8,6 +8,7 @@ import { layout } from '../../../src/world/interiors/inside.js';
 import { spotOf } from '../../../src/world/interiors/sights.js';
 import { place } from '../../../src/world/interiors/cell.js';
 import { Ways, ways, BODY, TALL } from '../../../src/world/interiors/ways.js';
+import { holds } from '../../../src/world/interiors/shape.js';
 
 const rows = records(), known = facts();
 const extend = (p, q) => {
@@ -168,4 +169,73 @@ for (const [i, id, count, people, sleeping] of [
   }
   stairWalk(w, zones, id, p, foot, head, label, .24);
   console.log(label, 'private landing and stair, original front door and both floors pass');
+}
+
+// A stepped return once left a 475 mm neck between an open stair
+// and the bedrooms. Follow the real doors, landings and use points.
+{
+  const i = 1812, L = layout(rows[i], openings(rows[i]), known[i]), w = new Ways(ways(L));
+  const { homes, stairs, zones, doors, lack, tastes, levels } = L.P;
+  assert.deepEqual(lack, []);
+  assert.deepEqual(homes.map(h => h.floors), [[-1, 0, 1]]);
+  assert.equal(tastes[0].people, 3);
+  assert.deepEqual(stairs.map(s => [s.owner, s.from, s.to]), [[0, -1, 0], [0, 0, 1]]);
+  assert.deepEqual(levels.map(l => l.wins.length), [6, 9, 3]);
+  for (const l of levels) for (const window of l.wins) {
+    const z = zones.find(q => q.k === l.k && q.wins.includes(window));
+    assert(z && z.use !== 'stair', 'lost a window');
+    const [x, y] = window.at, [u, v] = window.n;
+    for (const t of [-1, 1]) {
+      const r = t * (window.w * 500 - 10);
+      assert(holds(z.loops, x - u * 180 + v * r, y - v * 180 - u * r), 'partition through a window');
+    }
+  }
+  const gate = w.gates[0], origin = gate.at.map((v, j) => v + gate.n[j] * .5);
+  assert.equal(w.gates.length, 1);
+  const starts = new Map([[0, origin]]);
+  function walk(start, end, y, id, label) {
+    assert.equal(w.free(...end, y, .24)?.room, id, label);
+    for (const [a, b] of [[start, end], [end, start]]) {
+      const path = w.route(...a, y, ...b, y, .24, { n: 26000 }) ??
+        w.trace(.05, ...a, y, ...b, y, .24, { n: 50000 });
+      assert(path, label);
+      const trail = [];
+      let q = { x: a[0], z: a[1], y };
+      for (const [x, z] of path.slice(1)) {
+        q = w.walk(q.x, q.z, q.y, x, z, .24, trail);
+        assert(Math.hypot(q.x - x, q.z - z) < .04, label + ' corner');
+      }
+      for (const [,, floor, room, over] of trail) {
+        const z = zones[room];
+        assert(over - floor >= TALL && (!z || z.home === 0 && (room === id || !/^(bed|bath|laundry)$/.test(z.name))), label);
+      }
+    }
+  }
+  for (const s of stairs) {
+    const p = s.path, foot = extend(p[0], p[1]), head = extend(p.at(-1), p.at(-2));
+    stairWalk(w, zones, 0, p, foot, head, 'stepped wing', .24);
+    const up = s.from === 0;
+    walk(origin, (up ? foot : head).slice(0, 2), gate.y, gate.room, 'street to stair');
+    starts.set(up ? s.to : s.from, (up ? head : foot).slice(0, 2));
+  }
+  const beds = L.F.uses.filter(u => u.kind === 'sleep');
+  assert.equal(beds.length, 3);
+  assert.equal(beds.reduce((n, u) => n + u.places, 0), 6);
+  assert(beds.some(u => zones[u.room].k === 1));
+  assert(L.F.pieces.some(p => p.kind === 'washer' && p.h > 1400 && p.back));
+  assert(doors.some(d => zones[d.a].name === 'laundry' && d.w >= 860 && d.fit?.into === d.a));
+  assert(doors.some(d => d.kind === 'wide' && zones[d.a].name === 'kitchen' && zones[d.b]?.name === 'hall'));
+  const points = beds.slice();
+  for (const name of ['tub', 'toilet', 'vanity', 'washer', 'sink', 'range']) {
+    const u = L.F.uses.find(q => !q.on && q.piece === name);
+    assert(u, name);
+    points.push(u);
+  }
+  const fridge = L.F.pieces.find(p => p.kind === 'fridge');
+  points.push({ room: fridge.room, piece: 'fridge', at: fridge.at.map((v, j) => v + fridge.n[j] * (fridge.d / 2 + 320)) });
+  for (const u of points) {
+    const z = zones[u.room];
+    walk(starts.get(z.k), u.at.map(v => v / 1000), z.y, z.id, 'H1812 ' + u.piece + ' ' + u.room);
+  }
+  console.log('Stepped wing, windows, both flights, three furnished bedrooms, bath, laundry and kitchen pass.');
 }

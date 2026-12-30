@@ -56,7 +56,80 @@ export function planOf(r, ops, known = null) {
       h.prog = homeProgram(h.area, F.era, null, rng(r.seed * 13 + h.id));
     }
   }
+  stairReturn(best);
   best.lost = l; return best;
+}
+// In a stepped house the stair may fit the narrow wing exactly,
+// leaving a slit beside it as the only route to the windows. Move
+// the whole private stack to the wider side of the same return.
+function stairReturn(P) {
+  const [home] = P.homes, [first] = P.stairs;
+  if (P.homes.length !== 1 || home.kind !== 'home' || P.stairs.length < 2 || !first.rect || P.stoop || P.lift ||
+      home.floors.length !== P.stairs.length + 1 || P.wells.length) return;
+  const [a, b, A, B] = first.rect, mid = (a + A) / 2;
+  const same = (p, q) => p?.every((v, i) => v === q[i]);
+  if (A - a !== DOG || !P.stairs.every(s => s.dog && !s.round && s.owner === home.id &&
+      same(s.rect, first.rect) && s.foot?.[1] === B && same(s.foot, s.head))) return;
+  const levels = home.floors.map(k => P.at.get(k)), low = levels[0];
+  const span = spanAt(low.loops, b + 20, mid);
+  if (!span || Math.abs(span[0] - a) > 6 || span[1] - A > 580 || span[1] - A < 150) return;
+  const corner = low.loops.flat().find(([u, v]) => u === span[1] && v > b + 60 && v < b + LAND);
+  const next = corner && spanAt(low.loops, corner[1] + 20, mid);
+  if (!next || a - next[0] < 400 || next[1] - span[1] < 600) return;
+  const x = next[0], y = corner[1], X = x + DOG, Y = y + B - b;
+  if (span[1] - X < 950 || X <= a) return;
+  const solid = [x, y, X, Y], landing = [x, Y, X, Y + LAND], side = [X, B, A, Y];
+  const changes = [];
+  for (const l of levels) {
+    const shell = l.loops, active = P.zones.filter(z => z.k === l.k);
+    if (active.some(z => z.step || z.public || z.home !== home.id) || !clear(shell, solid) || !clear(shell, landing) ||
+        !same(spanAt(shell, b + 20, mid), span) || !same(spanAt(shell, y + 20, mid), next) ||
+        l.seats?.some(s => overlap([s.loop], solid) + overlap([s.loop], landing) > .01)) return;
+    const stair = active.find(z => z.use === 'stair' && same(z.rect, first.rect));
+    const wing = active.find(z => holds(z.loops, A - 150, b - 180));
+    const hall = active.find(z => clear(z.loops, first.foot));
+    if (!stair || !wing || !hall || wing === stair) return;
+    // Take a short return all the way to the back wall. Set the
+    // partition back from the end of the flight and its window.
+    const pad = landing.slice();
+    if (l === low && hall === wing) {
+      const edge = hall.loops.flat().find(([u, v]) => Math.abs(u - A) < 40 && v === B + LAND);
+      const end = box(hall.loops)[3];
+      if (!edge || end < pad[3] || end - pad[3] > 550) return;
+      pad[0] -= LAND / 2; pad[2] = edge[0]; pad[3] = end;
+      if (!clear(shell, pad)) return;
+    }
+    const level = [];
+    for (const z of active) {
+      if (z === stair) { level.push([z, within(shell, solid)]); continue; }
+      let loops = minus(z.loops, solid);
+      if (z === wing) loops = join([loops, minus(stair.loops, solid)]);
+      if (wing !== hall && z === hall) loops = minus(loops, side);
+      if (wing !== hall && z === wing) loops = join([loops, within(hall.loops, side)]);
+      loops = minus(loops, pad);
+      if (z === hall) loops = join([loops, within(shell, pad)]);
+      if (parts(loops).length !== 1 || area(loops) < Math.min(z.area - .001, 4.5)) return;
+      level.push([z, loops]);
+    }
+    // No new partition through a door or window, even at one jamb.
+    for (const w of [...l.wins, ...l.doors]) {
+      const [u, v] = w.n, d = w.w * 500 - 10;
+      if (!level.some(([z, loops]) => z !== stair && [-d, 0, d].every(r =>
+        holds(loops, w.at[0] - u * 180 + v * r, w.at[1] - v * 180 - u * r)))) return;
+    }
+    if (Math.abs(level.reduce((n, [z, loops]) => n + area(loops) - z.area, 0)) > .005) return;
+    changes.push(...level);
+  }
+  for (const [z, loops] of changes) {
+    if (z.use === 'stair') z.rect = solid;
+    z.loops = loops; z.area = area(loops);
+  }
+  P.keep = P.keep.map(q => same(q, first.rect) ? solid : same(q, first.foot) ? landing : q);
+  for (const s of P.stairs) {
+    s.rect = solid; s.foot = s.head = landing;
+    s.path = s.path.map(([u, h, v]) => [u + x - a, h, v + y - b]);
+  }
+  home.stairReturn = true;
 }
 function draw(r, ops, known, trim, turn = 0, shut = [], door = null, avoid = []) { // door: the storey the street door is to lead to, if it is not to be the nearest one
   const S = shellOf(r, ops), F = factsOf(r, known, S), R = rng(r.seed * 13 + 40503), P = { r, S, F, R, trim, zones: [], stairs: [], homes: [], wells: [], ent: null, kind: F.kind, turn, door, avoid, notes: [], keep: [] }; if (!S.levels.length) return P; for (const [k, loop] of shut) { const l = S.levels.find(l => l.k === k), left = l && parts(less(l.loops, loop)).filter(p => area(p) > 3).flat(); if (left?.length) { l.loops = left; l.seats = l.seats.filter(b => b.loop.join() !== loop.join()); } }
