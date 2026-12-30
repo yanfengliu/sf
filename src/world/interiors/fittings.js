@@ -31,6 +31,43 @@ const ware = {
 function clutter(b, x0, x1, y, z, names) { const { R, t } = b; let x = x0 + 0.1 + R() * 0.1; const much = 0.35 + (t?.clutter ?? 0.3) * 0.75; while (x < x1 - 0.12) { if (R() < much) { const n = pick(R, names); ware[n](b, x + 0.06, y, z + (R() - 0.5) * 0.06); x += { microwave: 0.52, rack: 0.44, toaster: 0.34, jars: 0.36, oils: 0.32, dishes: 0.36 }[n] ?? 0.26; } else x += 0.16; x += R() * 0.1; } }
 const SPOUT = (b, y, z, h = 0.24, l = 0.2) => { const { pen } = b; chrome(b); pen.cyl(0, z, y, y + 0.03, 0.024); if (pen.lod) { pen.rod([0, y, z], [0, y + h, z], 0.012); return; } const p = [[0, y, z], [0, y + h * 0.7, z]]; for (let i = 0; i <= 6; i++) { const a = Math.PI * i / 6; p.push([0, y + h * 0.7 + Math.sin(a) * h * 0.3, z + l / 2 - Math.cos(a) * l / 2]); } p.push([0, y + h * 0.55, z + l]); pen.pipe(p, 0.011); for (const x of [-0.1, 0.1]) { pen.cyl(x, z, y, y + 0.04, 0.018); pen.rod([x, y + 0.045, z], [x * 1.5, y + 0.055, z + 0.02], 0.007); } };
 
+// A concealed cistern leaves the floor clear below the bowl. Keep
+// the seat, hinge and flush plate inside the 390 by 520 mm footprint.
+function hungToilet(b) {
+  const { pen, d } = b, back = -d / 2;
+  white(b);
+  pen.soft(-.14, .144, back, .14, .395, -.062, { r: .036, n: 2 });
+  pen.loft([
+    { y: .132, w: .099, d: .114, z: -.096, e: 3 },
+    { y: .154, w: .126, d: .154, z: -.066, e: 3 },
+    { y: .222, w: .15, d: .203, z: -.015, e: 2.4 },
+    { y: .349, w: .18, d: .243, e: 2.35 },
+    { y: .395, w: .18, d: .243, e: 2.35 },
+  ], { n: 28, cap: 'D' });
+  // Rounded seat and separate closed lid.
+  pen.loft([
+    { y: .397, w: .179, d: .242, e: 2.3 },
+    { y: .418, w: .181, d: .244, e: 2.3 },
+    { y: .422, w: .173, d: .238, e: 2.3 },
+  ], { n: 28, cap: 'DU' });
+  white(b, '#faf9f4');
+  pen.loft([
+    { y: .424, w: .183, d: .245, e: 2.3 },
+    { y: .437, w: .184, d: .246, e: 2.3 },
+    { y: .442, w: .176, d: .238, e: 2.3 },
+  ], { n: 28, cap: 'DU' });
+  steel(b);
+  pen.box(-.109, .811, back, .109, .957, back + .009, { r: .004 });
+  if (pen.lod < 2) {
+    chrome(b);
+    for (const x of [-.042, .042]) {
+      pen.rod([x, .883, back + .009], [x, .883, back + .017], x < 0 ? .036 : .025, { n: 16, caps: true });
+      pen.box(x - .012, .39, back + .006, x + .012, .428, back + .045);
+    }
+  }
+  pen.block(-.184, .14, back, .184, .442, .246);
+}
+
 export const FITTINGS = {
   counter(b) { const { pen, w, d, h, p, R } = b; const k = kitchenOf(b); if (p.blind) { slab(b, k, -w / 2, w / 2); pen.block(-w / 2, 0, -d / 2, w / 2, h, d / 2); if (R() < 0.6) ware[pick(R, ['microwave', 'jars', 'bowl'])](b, 0, h, -0.05); return; } base(b, k); slab(b, k, -w / 2, w / 2); pen.block(-w / 2, 0, -d / 2, w / 2, h, d / 2); if (w > 0.34) clutter(b, -w / 2, w / 2, h, -d / 2 + 0.2, ['toaster', 'kettle', 'coffee', 'microwave', 'block', 'board', 'jars', 'oils', 'utensils', 'bowl', 'towel', 'jars', 'oils']); },
   sink(b) { const { pen, w, d, h, R, z: zone } = b, k = kitchenOf(b); if (/laundry|garage|workshop/.test(zone?.name ?? '')) { white(b, '#e6e2d8'); pen.box(-w / 2, h - 0.36, -d / 2, w / 2, h, d / 2, { r: 0.02, skip: 'U' }); tubIn(b, w / 2 - 0.03, d / 2 - 0.03, h, 0.3); metal(b, '#8d8f90', 110); legs(pen, w / 2 - 0.05, d / 2 - 0.05, h - 0.36, 0.018); SPOUT(b, h, -d / 2 + 0.04, 0.16, 0.16); pen.block(-w / 2, h - 0.36, -d / 2, w / 2, h, d / 2); return; } base(b, k, { drawer: false }); const sw = Math.min(w / 2 - 0.06, 0.38), z0 = -d / 2 + 0.11, z1 = -d / 2 + 0.52, china = p0(b).style === 'old'; slab(b, k, -w / 2, w / 2, [-sw, sw, z0, z1]); if (china) white(b); else steel(b); const m = (z0 + z1) / 2, D = (z1 - z0) / 2; pen.at({ p: [0, 0, m] }, () => { tubIn(b, sw, D, h + 0.004, 0.18, 8); pen.loft([{ y: h, w: sw + 0.012, d: D + 0.012, e: 8 }, { y: h + 0.006, w: sw + 0.01, d: D + 0.01, e: 8 }, { y: h + 0.006, w: sw - 0.002, d: D - 0.002, e: 8 }], { n: 28 }); if (!pen.lod && sw > 0.3) pen.box(-0.012, h - 0.16, -D, 0.012, h - 0.01, D, { r: 0.004 }); }); SPOUT(b, h, z0 - 0.045); pen.block(-w / 2, 0, -d / 2, w / 2, h, d / 2); if (R() < 0.7 && w > 0.7) ware.rack(b, w / 2 - 0.24, h, -d / 2 + 0.32); pen.mat(M.PLASTIC, pick(R, ['#d9a93a', '#3f8f7a', '#c94f4a', '#4a78b0']), 4, 120); if (pen.lod < 2) pen.cyl(-sw - 0.03, z0 + 0.03, h, h + 0.17, 0.026, 0.02); if (R() < 0.5) small.vase(b, -w / 2 + 0.07, h, -d / 2 + 0.08, 0.7); if (R() < 0.6 && !pen.lod) { cloth(b, lively(R()), 2, '#efe8d8'); pen.box(-0.14, h - 0.42, -d / 2 + 0.585, 0.1, h - 0.06, -d / 2 + 0.6, { r: 0.004 }); } },
@@ -45,12 +82,58 @@ export const FITTINGS = {
     if (!p.claw && !pen.lod || !p.claw) { pen.mat(M.TILE, o.tileA, 90, o.low?.tile?.[0] ?? 54, o.low?.tile?.[1] ?? 0, 0); pen.quad([-X, h, -Z - 0.001], [X, h, -Z - 0.001], [X, 2.05, -Z - 0.001], [-X, 2.05, -Z - 0.001], [0, 0, 1]); }
     if (p.curtain) { const y = 2.0, off = R() < 0.6, c = pick(R, ['#eeece4', '#dfe8e6', '#c9d8d8', '#e8d9c4', '#f0ece0']); chrome(b); const zz = Z + 0.03; if (p.claw) pen.pipe([[-X, y, Z], [X, y, Z], [X, y, -Z], [-X, y, -Z], [-X, y, Z]], 0.009); else pen.rod([-X, y, zz], [X, y, zz], 0.012); const x0 = off ? X - 0.5 : -X + 0.02, x1 = X - 0.02; cloth(b, c, pick(R, [0, 0, 1, 3, 4]), pick(R, ['#8fa7ad', '#c98f7a', '#6f8a78'])); const n = Math.round((x1 - x0) / 0.02), fold = off ? 0.045 : 0.018, f = off ? 70 : 32; pen.sheet((u, v) => { const xx = x0 + (x1 - x0) * u; return [xx, 0.2 + (y - 0.24) * v, zz + Math.sin(xx * f + Math.sin(xx * 9) * 1.5) * fold * (1 - v * 0.35)]; }, pen.lod > 1 ? 6 : pen.lod ? Math.min(n, 24) : n, 2, { two: true, uv: (u, v) => [u * 1.5, v * 1.8] }); pen.block(x0, 0.2, zz - 0.02, x1, y, zz + 0.02, 0.8); } if (pen.lod < 2) { small.bottle(b, X - 0.1, h, -Z + 0.035, 0.8); small.bottle(b, X - 0.19, h, -Z + 0.035, 0.9); } },
   shower(b) { const { pen, w, d, h, o } = b, X = w / 2, Z = d / 2; white(b); pen.box(-X, 0, -Z, X, 0.11, Z, { r: 0.01, skip: 'BD' }); pen.mat(M.TILE, o.tileA, 90, 54, 0, 0); pen.quad([-X, 0.11, -Z - 0.001], [X, 0.11, -Z - 0.001], [X, h, -Z - 0.001], [-X, h, -Z - 0.001], [0, 0, 1]); chrome(b); for (const x of [-X + 0.012, X - 0.012]) pen.box(x - 0.012, 0.11, Z - 0.03, x + 0.012, h - 0.1, Z - 0.005, { g: 1 }); pen.box(-X, h - 0.12, Z - 0.03, X, h - 0.09, Z - 0.005).rod([0, 0.9, Z + 0.02], [0, 1.25, Z + 0.02], 0.009); for (const x of [-X + 0.012, X - 0.012]) pen.box(x - 0.01, 0.11, -Z, x + 0.01, 0.135, Z).box(x - 0.01, h - 0.12, -Z, x + 0.01, h - 0.09, Z); pen.rod([-0.0, 1.98, -Z], [0, 1.95, -Z + 0.14], 0.01); pen.lathe(0, -Z + 0.16, [[0.06, 1.9], [0.055, 1.92], [0.012, 1.96]], { n: 14 }); pen.lathe(0, -Z + 0.02, [[0.04, 1.08], [0.045, 1.1], [0.02, 1.12]], { n: 10 }); pen.mat(M.GLASSY, '#c4d3cf', 4, 140); for (const x of [-X + 0.012, X - 0.012]) pen.box(x - 0.003, 0.135, -Z, x + 0.003, h - 0.12, Z - 0.03, { skip: 'UDFB' }); },
-  toilet(b) { const { pen, d, R } = b, z0 = -d / 2; white(b); pen.soft(-0.22, 0.4, z0 + 0.01, 0.22, 0.75, z0 + 0.19, { r: 0.03, n: 2 }); pen.soft(-0.235, 0.745, z0, 0.235, 0.785, z0 + 0.205, { r: 0.016, n: 2 }); const c = z0 + 0.42; pen.loft([{ y: 0, w: 0.115, d: 0.24, z: c - 0.03, e: 3 }, { y: 0.05, w: 0.1, d: 0.22, z: c - 0.04, e: 3 }, { y: 0.2, w: 0.11, d: 0.2, z: c - 0.02, e: 2.6 }, { y: 0.32, w: 0.17, d: 0.235, z: c, e: 2.3 }, { y: 0.4, w: 0.185, d: 0.25, z: c + 0.01, e: 2.3 }], { n: 28, cap: 'U' }); const lid = R() < 0.55; if (lid) { pen.loft([{ y: 0.402, w: 0.186, d: 0.25, z: c + 0.01, e: 2.3 }, { y: 0.436, w: 0.19, d: 0.252, z: c + 0.01, e: 2.3 }, { y: 0.444, w: 0.175, d: 0.24, z: c + 0.01, e: 2.3 }], { n: 28, cap: 'U' }); } else { pen.loft([{ y: 0.402, w: 0.186, d: 0.25, z: c + 0.01, e: 2.3 }, { y: 0.425, w: 0.186, d: 0.25, z: c + 0.01, e: 2.3 }, { y: 0.428, w: 0.13, d: 0.18, z: c + 0.02, e: 2.2 }, { y: 0.402, w: 0.12, d: 0.17, z: c + 0.02, e: 2.2 }], { n: 28 }); pen.mat(M.CHINA, '#8f9a9c', 4, 10); pen.disc(0, 0.404, c + 0.02, 0.12, 1, 18, 0.17); white(b); pen.at({ p: [0, 0.43, z0 + 0.215], tilt: -1.45 }, () => pen.loft([{ y: 0, w: 0.186, d: 0.005, z: 0, e: 2.3 }], { n: 6 })); pen.at({ p: [0, 0.43, z0 + 0.225], tilt: -0.09 }, () => pen.soft(-0.18, 0, -0.01, 0.18, 0.4, 0.01, { r: 0.0095, n: 2 })); } chrome(b); pen.rod([-0.2, 0.68, z0 + 0.195], [-0.13, 0.67, z0 + 0.21], 0.007); if (pen.lod < 2) { // the paper: on a wall or a cabinet close by, else on a stand, else on the tank
+  toilet(b) {
+    if (b.p?.hung) return hungToilet(b);
+    const { pen, d, w, R } = b, z0 = -d / 2, x = Math.min(.235, w / 2), tank = x - .015;
+    white(b);
+    pen.soft(-tank, .4, z0 + .01, tank, .75, z0 + .19, { r: .03, n: 2 });
+    pen.soft(-x, .745, z0, x, .78, z0 + .205, { r: .016, n: 2 });
+    const c = z0 + Math.min(.42, d - .264), lid = R() < .55;
+    // The cistern rests on the rear of the pan.
+    pen.box(-.127, .21, z0 + .02, .127, .4, c - .166, { r: .018 });
+    pen.loft([
+      { y: 0, w: .115, d: .24, z: c - .03, e: 3 },
+      { y: .05, w: .1, d: .22, z: c - .04, e: 3 },
+      { y: .2, w: .11, d: .2, z: c - .02, e: 2.6 },
+      { y: .32, w: .17, d: .235, z: c, e: 2.3 },
+      { y: .4, w: .185, d: .25, z: c + .01, e: 2.3 },
+    ], { n: 28, cap: lid ? 'U' : '' });
+    if (lid) {
+      pen.loft([
+        { y: .402, w: .186, d: .25, z: c + .01, e: 2.3 },
+        { y: .436, w: .19, d: .252, z: c + .01, e: 2.3 },
+        { y: .444, w: .175, d: .24, z: c + .01, e: 2.3 },
+      ], { n: 28, cap: 'U' });
+    } else {
+      // Separate outer and inner faces so their normals never flip
+      // across the lip. All three rings share the same tessellation.
+      pen.at({ p: [0, 0, c + .01] }, () => {
+        pen.loft([{ y: .4, w: .185, d: .25, e: 2.3 }, { y: .427, w: .185, d: .25, e: 2.3 }], { n: 28 });
+        rim(pen, .185, .25, .427, .127, .175, 2.2, .012, 2.3, 28);
+        pen.loft([
+          { y: .277, w: .073, d: .092, z: -.012 },
+          { y: .333, w: .109, d: .144, e: 2.2 },
+          { y: .4, w: .127, d: .175, z: .012, e: 2.2 },
+          { y: .427, w: .127, d: .175, z: .012, e: 2.2 },
+        ], { n: 28, inside: true });
+        pen.mat(M.CHINA, '#8f9a9c', 4, 10);
+        pen.disc(0, .278, -.012, .075, 1, 28, .094);
+      });
+      white(b);
+      pen.at({ p: [0, .428, z0 + .239], tilt: -1.62 }, () => pen.loft([
+        { y: -.011, w: .17, d: .226, z: .225, e: 2.3 },
+        { y: -.004, w: .18, d: .232, z: .225, e: 2.3 },
+        { y: .009, w: .178, d: .23, z: .225, e: 2.3 },
+      ], { n: 28, cap: 'DU' }));
+    }
+    chrome(b);
+    pen.rod([-x + .012, .68, z0 + .195], [-x + .058, .67, z0 + .21], .007);
+    if (pen.lod < 2) { // the paper: on a wall or a cabinet close by, else on a stand, else on the tank
       const [l, r] = b.side ?? [9, 9], e = l < r ? -1 : 1, s = Math.min(l, r), f = -e, roll = () => { pen.mat(M.PAPERS, '#f3f1ec', 4, 0); pen.cyl(0, 0, -0.05, 0.05, 0.052); pen.mat(M.PAPERS, '#8f8672', 4, 0); pen.cyl(0, 0, -0.0505, 0.0505, 0.02); };
       if (s > 0.3 && s < 0.8) { const x = e * (s - 0.075), z = z0 + 0.5; chrome(b); for (const q of [-0.066, 0.066]) pen.rod([e * s, 0.66, z + q], [x, 0.66, z + q], 0.006, { n: 6 }); pen.at({ p: [x, 0.66, z], tilt: Math.PI / 2 }, roll); }
       else if (Math.max(l, r) > 0.52) { const x = f * 0.36, z = z0 + 0.3; chrome(b); pen.cyl(x, z, 0, 0.014, 0.075).rod([x, 0.01, z], [x, 0.62, z], 0.006, { n: 6 }).rod([x, 0.5, z], [x + f * 0.12, 0.5, z], 0.006, { n: 6 }); pen.at({ p: [x + f * 0.065, 0.5, z], roll: Math.PI / 2 }, roll); }
       else pen.at({ p: [-0.12, 0.835, z0 + 0.1] }, roll); }
-    if (R() < 0.4) small.candle(b, 0.1, 0.785, z0 + 0.1); pen.block(-0.2, 0.05, z0, 0.2, 0.42, d / 2 - 0.02).block(-0.22, 0.4, z0, 0.22, 0.78, z0 + 0.2); },
+    if (R() < 0.4) small.candle(b, 0.1, 0.78, z0 + 0.1); pen.block(-0.2, 0.05, z0, 0.2, 0.42, d / 2 - 0.02).block(-tank, 0.4, z0, tank, 0.78, z0 + 0.2); },
   vanity(b) { const { pen, w, d, h, p, R } = b, k = kitchenOf({ ...b, p: { style: 'new' } }), two = false; void two; base(b, k, { drawer: false, d: b.d + 0.06 }); const t = k.top; pen.mat(t.id, t.col, ...t.s); const X = 0.23, Z = 0.17; pen.box(-w / 2, h - 0.03, -d / 2, -X, h, d / 2 + 0.01).box(X, h - 0.03, -d / 2, w / 2, h, d / 2 + 0.01).box(-X, h - 0.03, -d / 2, X, h, -Z + 0.02).box(-X, h - 0.03, Z + 0.02, X, h, d / 2 + 0.01).box(-w / 2, h, -d / 2, w / 2, h + 0.09, -d / 2 + 0.018, { skip: 'BD' }); white(b); pen.at({ p: [0, 0, 0.02] }, () => { rim(pen, X, Z, h + 0.002, X - 0.03, Z - 0.03, 2.4); tubIn(b, X - 0.03, Z - 0.03, h + 0.002, 0.13, 2.4); }); SPOUT(b, h, -d / 2 + 0.07, 0.13, 0.12); pen.block(-w / 2, 0, -d / 2, w / 2, h, d / 2); bathThings(b, w, h); if (p.mirror) glass(b, 0, 1.08, -d / 2 + 0.004, Math.min(1.1, w * 0.92), 0.85); void R; },
   basin(b) { const { pen, w, d, h, p, R } = b, X = w / 2, Z = d / 2; white(b); if (p.pedestal) pen.loft([{ y: 0, w: 0.12, d: 0.1, z: -Z + 0.14, e: 4 }, { y: 0.04, w: 0.09, d: 0.075, z: -Z + 0.14, e: 3 }, { y: h - 0.2, w: 0.075, d: 0.065, z: -Z + 0.14, e: 3 }, { y: h - 0.14, w: 0.13, d: 0.11, z: -Z + 0.15, e: 3 }], { n: 20 }); const e = p.pedestal ? 4 : 3; pen.loft([{ y: h - 0.17, w: X * 0.5, d: Z * 0.5, z: -Z * 0.3, e }, { y: h - 0.1, w: X * 0.86, d: Z * 0.86, z: -Z * 0.1, e }, { y: h - 0.045, w: X, d: Z, e }, { y: h, w: X, d: Z, e }], { n: 32, cap: 'D' }); const a = X - (p.small ? 0.05 : 0.07), c = Z - (p.small ? 0.05 : 0.065); pen.at({ p: [0, 0, p.small ? 0.01 : 0.025] }, () => { tubIn(b, a, c - 0.02, h, 0.13, 2.3); }); rim(pen, X, Z, h, a, c - 0.02, 2.3, p.small ? 0.01 : 0.025, e); SPOUT(b, h, -Z + 0.05, 0.12, 0.1); if (!p.pedestal && pen.lod < 2) { chrome(b); pen.pipe([[0, h - 0.17, -0.02], [0, h - 0.34, -0.02], [0, h - 0.38, -Z * 0.6], [0, h - 0.3, -Z]], 0.016); } pen.block(-X, h - 0.16, -Z, X, h, Z); if (pen.lod < 2) { pen.mat(M.PLASTIC, lively(R()), 4, 120); pen.cyl(X - 0.05, -Z + 0.05, h, h + 0.13, 0.022, 0.018); small.mug(b, -X + 0.06, h, -Z + 0.05); } if (p.mirror) { const W = Math.min(0.62, w); if (p.pedestal || R() < 0.6) { paint(b, b.o.white, 130); pen.box(-W / 2, 1.2, -Z, W / 2, 1.86, -Z + 0.11, { r: 0.004, skip: 'B' }); glass(b, 0, 1.225, -Z + 0.11, W - 0.05, 0.61, false); } else glass(b, 0, 1.15, -Z + 0.004, W, 0.75); const L = b.lamp([0, 1.98, -Z + 0.12], 0.05, '#ffe6c0', 0.5); pen.mat(M.GLOW, '#f3ecdc', 4, L, 200); pen.soft(-0.2, 1.93, -Z + 0.02, 0.2, 2.03, -Z + 0.12, { r: 0.045, n: 2 }); } },
   shelf(b) { const { pen, w, d, h, p, R, t, z: zone } = b, n = Math.max(3, Math.round(h / 0.38)), name = zone?.name ?? '', met = /garage|store|workshop/.test(name) && R() < 0.6; if (met) metal(b, '#8b8f92', 120); else if (p.towels) paint(b, b.o.white, 110); else wood(b, R(), 60); for (const x of [-w / 2 + 0.012, w / 2 - 0.012]) for (const z of [-d / 2 + 0.012, d / 2 - 0.012]) pen.box(x - 0.012, 0, z - 0.012, x + 0.012, h, z + 0.012, { g: 1 }); const rows = []; for (let i = 0; i < n; i++) { const y = 0.1 + (h - 0.14) * i / (n - 1); pen.box(-w / 2, y - 0.02, -d / 2, w / 2, y, d / 2, { r: 0.002 }); if (i < n - 1) rows.push([y, y + (h - 0.14) / (n - 1) - 0.03]); else rows.push([y, y + 0.25]); } pen.block(-w / 2, 0, -d / 2, w / 2, h, d / 2, 0.8); if (pen.lod > 1) { for (const [y0, y1] of rows) { pen.mat(M.PLASTIC, lively(R()), 4, 40); pen.box(-w / 2 + 0.05, y0, -d / 2 + 0.04, -w / 2 + 0.05 + R() * (w - 0.1), y0 + (y1 - y0) * 0.7, d / 2 - 0.05); } return; }
@@ -119,7 +202,7 @@ function rodOver(b, W, y) { const { pen } = b; if (pen.lod > 1) return; metal(b)
 // Hollow of a basin seen from above, and the flat ring around it.
 function tubIn(b, X, Z, h, deep, e = 6) { const { pen } = b; pen.loft([{ y: h - deep, w: X * 0.78, d: Z * 0.72, e }, { y: h - deep + 0.03, w: X * 0.9, d: Z * 0.88, e }, { y: h - 0.03, w: X * 0.985, d: Z * 0.975, e }, { y: h, w: X, d: Z, e }], { n: 32, inside: true }); flat(pen, X * 0.78, Z * 0.72, h - deep, e); if (pen.lod < 2) { const c = pen.c, id = pen.id, q = pen.s.slice(); pen.mat(M.METAL, '#9a9c9c', 4, 60); pen.disc(0, h - deep + 0.002, 0, 0.028, 1, 12); pen.mat(id, c, ...q); } }
 function flat(pen, X, Z, y, e) { const n = pen.seg(32), q = 2 / e, c = pen.v(0, y, 0, 0, 1, 0), b = pen.n; for (let j = 0; j <= n; j++) { const a = j / n * Math.PI * 2, u = Math.cos(a), v = Math.sin(a); pen.v(X * Math.sign(u) * Math.abs(u) ** q, y, Z * Math.sign(v) * Math.abs(v) ** q, 0, 1, 0); } for (let j = 0; j < n; j++) pen.tri(c, b + j, b + j + 1); }
-function rim(pen, X, Z, y, x, z, e = 6, dz = 0, E = 40) { const n = pen.seg(40), pt = (w, d, k, j, o = 0) => { const a = j / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = 2 / k; return [w * Math.sign(c) * Math.abs(c) ** q, y, o + d * Math.sign(s) * Math.abs(s) ** q]; }; const b = pen.n; for (let j = 0; j <= n; j++) { pen.v(...pt(X, Z, E, j), 0, 1, 0, 0, 0); pen.v(...pt(x, z, e, j, dz), 0, 1, 0, 0, 0); } for (let j = 0; j < n; j++) pen.four(b + j * 2, b + j * 2 + 2, b + j * 2 + 3, b + j * 2 + 1); }
+function rim(pen, X, Z, y, x, z, e = 6, dz = 0, E = 40, steps = 40) { const n = pen.seg(steps), pt = (w, d, k, j, o = 0) => { const a = j / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = 2 / k; return [w * Math.sign(c) * Math.abs(c) ** q, y, o + d * Math.sign(s) * Math.abs(s) ** q]; }; const b = pen.n; for (let j = 0; j <= n; j++) { pen.v(...pt(X, Z, E, j), 0, 1, 0, 0, 0); pen.v(...pt(x, z, e, j, dz), 0, 1, 0, 0, 0); } for (let j = 0; j < n; j++) pen.four(b + j * 2, b + j * 2 + 2, b + j * 2 + 3, b + j * 2 + 1); }
 function glass(b, x, y, z, w, h, frame = true) { const { pen } = b; if (frame) { chrome(b); pen.box(x - w / 2 - 0.008, y - 0.008, z - 0.004, x + w / 2 + 0.008, y + h + 0.008, z, { skip: 'B' }); } pen.mat(M.MIRROR, '#e8ecea', 0, 0); pen.quad([x - w / 2, y, z + 0.001], [x + w / 2, y, z + 0.001], [x + w / 2, y + h, z + 0.001], [x - w / 2, y + h, z + 0.001], [0, 0, 1]); }
 function bathThings(b, w, h) { const { R } = b; for (let i = 0; i < 4; i++) { const x = (R() < 0.5 ? -1 : 1) * (w / 2 - 0.05 - R() * 0.18); if (R() < 0.75) small.toiletry(b, x, h, -0.12 + R() * 0.1, 0.8 + R() * 0.3); } small.mug(b, w / 2 - 0.1, h, 0.05); }
 function pot(b, x, y, z, pan = false) { const { pen, R } = b; if (R() < 0.5) steel(b); else pen.mat(M.PLASTIC, pick(R, ['#b5402f', '#2f3a44', '#c9753a', '#1d1d1e']), 4, 150); const r = pan ? 0.125 : 0.1, h = pan ? 0.045 : 0.13; pen.lathe(x, z, [[r * 0.92, y], [r, y + 0.012], [r, y + h], [r + 0.004, y + h], [r - 0.004, y + h - 0.004], [r - 0.006, y + 0.012], [0, y + 0.01]], { n: 22 }); if (!pan) pen.lathe(x, z, [[r, y + h], [r * 0.6, y + h + 0.02], [0.015, y + h + 0.026], [0.018, y + h + 0.045], [0, y + h + 0.05]], { n: 20 }); pen.mat(M.PLASTIC, '#1b1b1c', 4, 90); pen.rod([x - r, y + h * 0.8, z + 0.02], [x - r - 0.17, y + h + 0.02, z + 0.08], 0.01); }

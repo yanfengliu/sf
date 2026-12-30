@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { Room } from '../../../src/world/interiors/placing.js';
 import { furnish } from '../../../src/world/interiors/furnish.js';
+import { FITTINGS } from '../../../src/world/interiors/fittings.js';
+import { Pen } from '../../../src/world/interiors/pen.js';
 
 function bath(w, d, seed = 1) {
   const z = { id: 0, name: 'bath', use: 'home', home: 0, h: 2.6, y: 0, k: 0, area: w * d / 1e6 };
@@ -63,5 +65,19 @@ if (!process.argv.includes('--frames-only')) {
   assert.equal(item(fit(2050, 1090, 9)), undefined);
   assert.equal(item(fit(2240, 1345, 6)).w, 620);
   assert.equal(fit(2550, 1730, 12).pieces[0].kind, 'tub');
+}
+// The narrow tank and seat used to overhang the floor reserved for
+// the toilet. Check both lid positions and the wall-mounted variant.
+for (const [w, d, hung] of [[.39, .52, true], [.42, .66], [.46, .69], [.48, .7]]) {
+  for (const lod of [0, 1, 2]) for (const draw of [.24, .8]) {
+    const pen = new Pen(lod);
+    FITTINGS.toilet({ pen, p: { hung }, w, d, R: () => draw, side: [.29, .29] });
+    assert(pen.n > 20 && pen.m > 10);
+    for (let i = 0; i < pen.n * 3; i += 3) {
+      assert(Math.abs(pen.pos[i]) <= w / 2 + 1e-5);
+      assert(Math.abs(pen.pos[i + 2]) <= d / 2 + 1e-5);
+      assert(pen.pos[i + 1] >= (hung ? .12 : -1e-5) && pen.pos[i + 1] <= 1);
+    }
+  }
 }
 console.log('Bathroom checks passed.');
