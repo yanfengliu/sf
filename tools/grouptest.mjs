@@ -15,14 +15,27 @@ function sync() {
 }
 function draw(a, b, fade = 1) {
   group.begin(); group.put(0, a, fade); group.put(0, b, 1); group.end(); sync();
-  return Array.from(gpu.subarray(WIDE, WIDE + 2), i => i & mask);
+  const w = texture.image.width;
+  return Array.from(gpu.subarray(w, w + 2), i => i & mask);
 }
 assert.deepEqual(draw(0, 64), [0, 64]);
+assert(texture.image.width <= WIDE / 8);
 assert.deepEqual(draw(1, 33), [1, 33]); // the old test gave these two lists the same total
 assert.deepEqual(draw(1, 33), [1, 33]); assert.equal(uploads, 2);
 draw(1, 33, -.5); assert.equal(uploads, 3);
 group.begin(); group.put(1, 1, -.5); group.put(1, 33, 1); group.end(); sync();
 assert.equal(gpu[0] >>> COPY_BITS, 1);
+// Exercise the shader's row addressing while a small group grows. Keep
+// both the first and last copies when a run needs more room in the middle.
+for (const n of [125, 127, 511, WIDE - 1, WIDE + 5]) {
+  group.begin(); group.put(1, 77, -.5); group.run(0, 0, n); group.put(1, 78, 1); group.end(); sync();
+  const w = texture.image.width;
+  assert(w >= Math.min(n + 2, WIDE) && w <= WIDE);
+  const read = i => gpu[(1 + Math.floor(i / WIDE)) * w + i % WIDE] & mask;
+  assert.equal(gpu[0], 0); assert.equal(gpu[1], (1 << COPY_BITS) + n);
+  for (let i = 0; i < n; i++) assert.equal(read(i), i);
+  assert.deepEqual([read(n), read(n + 1)], [77, 78]);
+}
 group.begin(); group.run(0, 0, WIDE + 30); group.end(); sync();
 assert.equal(gpu[WIDE * 2 + 29] & mask, WIDE + 29);
 
@@ -46,6 +59,17 @@ spans(19, 1); const before = uploads;
 spans(19, 1); spans(0, 0); spans(8, 1); assert.equal(uploads, before);
 spans(8, 0); assert.equal(uploads, before + 1);
 spans(5 * WIDE, 0); // extends the list and swaps in a new texture
+// Fences have a large draw array already. The list has to grow without
+// waiting for the draw array to run out, even across a full row.
+const fence = new Group({ r }, new THREE.Scene(), geo, group.material, { start: [0], count: [3] }, { room: 4096 });
+for (const n of [3, 127, 257, 1665, WIDE + 1, 4097]) {
+  fence.spans(true);
+  for (let i = 0; i < n; i++) fence.span(0, i * 2, 1);
+  fence.spans(false);
+  const { image } = fence.own.tList.value;
+  assert(image.width >= Math.min(n, WIDE));
+  for (let i = 0; i < n; i++) assert.equal(image.data[Math.floor(i / WIDE) * image.width + i % WIDE], i * 2);
+}
 console.log('Changed copies and ranges upload correctly, and the same list stays on the card');
 
 // A restored context can keep the renderer but replace its extension.

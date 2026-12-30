@@ -22,8 +22,10 @@ shelves.flush();
 const shelf = a.shelf;
 assert.equal(shelf, b.shelf);
 const describe = g => {
-  const count = g._multiDrawCount;
-  return [g.visible, g.num.slice(0, count), g.list.slice(0, count), g.list.slice(WIDE, WIDE + g.k)];
+  const count = g._multiDrawCount, { width, data } = g.own.tList.value.image;
+  assert(width >= Math.min(g.k, WIDE) && width <= WIDE);
+  assert(data.length >= width + g.k);
+  return [g.visible, g.num.slice(0, count), data.slice(0, count), data.slice(width, width + g.k)];
 };
 function check(limit, other) {
   const caps = sets.map(s => s.limit);
