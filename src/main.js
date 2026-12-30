@@ -140,7 +140,7 @@ async function start() {
   for (const o of [file, image]) for (const k in o) delete o[k]; /* everything in them is on the graphics card by now */ (D.people?.draw.L.sharpen() ?? Promise.resolve()).catch(() => {}).finally(() => sf.photos.sharpen()); /* one after the other: both at once make the picture stutter */ sf.whole = Promise.resolve(sf.rest?.()).then(() => Promise.all([drafts.finish(e, STILL), turns(e).open(), sf.ponds?.open(), STILL ? null : sea()])).then(() => STILL ? null : brush()).then(() => STILL ? null : springs()).then(() => soon).catch(err => console.error('[sf] dissolves', err)).then(() => { sf.soft = true; if (!STILL) return D.things?.detail(true); }).then(() => { if (!dark) return lights(); }).catch(err => console.error('[sf] detailed things', err)); load('addresses.bin').then(([a]) => { sf.town.names = a; }).catch(() => {});
   if (Q.has('clear')) sf.scan = async say => (await import('./world/clear.scan.js')).scan(sf, say); // tools/prepare.mjs
   if (!STILL) {
-    const [{ Controls }, { Pacer }, { SunDial }, { Exit }, { Navigator }] = await input; const c = sf.controls = new Controls(sf, canvas, Object.values(VIEWS)), pace = sf.pacer = new Pacer(e); let last = 0, seen = 0;
+    const [{ Controls }, { Pacer }, { SunDial }, { Exit }, { Navigator }] = await input; const c = sf.controls = new Controls(sf, canvas, Object.values(VIEWS));
     const hint = document.getElementById('hint'); hint.classList.add('on'); sf.onUse = () => setTimeout(() => hint.classList.remove('on'), 1800); setTimeout(() => hint.classList.remove('on'), 9000); if (c.used) sf.onUse();
     sf.navigation = new Navigator(sf);
     sf.sun = new SunDial(sf, document.getElementById('clock')); sf.exit = new Exit(sf, document.getElementById('out')); /* out of the houses again */ sf.cinema = async () => sf.film ??= new (await import('./app/film/index.js')).Film(sf); // films: V, or ?film=name
@@ -156,7 +156,17 @@ async function start() {
       hint.classList.add('on');
       hideHelp = setTimeout(() => hint.classList.remove('on'), 4800);
     };
-    const loop = now => { requestAnimationFrame(loop); if (!pace.due(now)) return; const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60; last = now; if (sf.film?.leads) { const live = sf.film.live; if (live) pace.begin(); sf.film.frame(dt); if (live) pace.end(now); return; } c.update(dt); c.shoulder?.place(c, dt); sf.sun.update(dt, c.keys); sf.stream(); pace.begin(); sf.step(1, dt); pace.end(now); sf.exit.update(dt); sf.navigation.update(now); if (++seen === 6) { reveal(); setTimeout(() => import('./world/interiors/page.js').then(m => m.open(sf)).catch(err => console.error('[sf] insides', err)), 1200); /* rooms behind the panes, and walking in */ } }; requestAnimationFrame(loop);
+    const pace = sf.pacer = new Pacer(e);
+    let seen = 0;
+    const loop = now => {
+      requestAnimationFrame(loop);
+      const dt = pace.advance(now);
+      if (!dt) return;
+      if (sf.film?.leads) { const live = sf.film.live; if (live) pace.begin(); sf.film.frame(dt); if (live) pace.end(now); return; }
+      c.update(dt); c.shoulder?.place(c, dt); sf.sun.update(dt, c.keys); sf.stream(); pace.begin(); sf.step(1, dt); pace.end(now); sf.exit.update(dt); sf.navigation.update(now);
+      if (++seen === 6) { reveal(); setTimeout(() => import('./world/interiors/page.js').then(m => m.open(sf)).catch(err => console.error('[sf] insides', err)), 1200); /* rooms behind the panes, and walking in */ }
+    };
+    requestAnimationFrame(loop);
   }
 }
 // The picture that stood in for the city makes way for it.

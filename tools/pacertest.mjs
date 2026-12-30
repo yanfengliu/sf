@@ -3,6 +3,35 @@
 import assert from 'node:assert/strict';
 import { Pacer } from '../src/app/pacer.js';
 
+// A queued callback may predate registration. Each skipped refresh
+// contributes its time to the next displayed picture exactly once.
+const fresh = () => new Pacer({ r: { getContext: () => ({ getExtension: () => null }) } });
+for (const hz of [60, 120, 240]) {
+  const p = fresh(), start = p.drawn, period = 1000 / hz;
+  assert.equal(p.advance(start - 1), 0);
+  assert.equal(p.advance(start), 0);
+  let elapsed = 0, now = start;
+  for (let i = 0; i < hz * 5; i++) {
+    const jitter = i ? (i % 5 - 2) * .02 : 0;
+    now += period * (i && i % 17 === 0 ? 2 : 1) + jitter;
+    const dt = p.advance(now);
+    if (!i) assert.ok(Math.abs(dt - 1 / hz) < 1e-9);
+    if (dt) {
+      elapsed += dt;
+      assert.ok(Math.abs(elapsed * 1000 - (now - start)) < 1e-6);
+    }
+    assert.equal(p.advance(now), 0);
+    assert.equal(p.advance(now - .5), 0);
+  }
+  // Long suspension is bounded once. The next picture resumes normally.
+  assert.equal(p.advance(now + 20000), .1);
+  assert.ok(Math.abs(p.advance(now + 20000 + 1000 / 60) - 1 / 60) < 1e-9);
+}
+for (const delay of [25, 90, 180, 5000]) {
+  const p = fresh();
+  assert.ok(Math.abs(p.advance(p.drawn + delay) - Math.min(.1, delay / 1000)) < 1e-9);
+}
+
 function screen(hz, compute, cpu = 1) {
   let measured;
   const gl = {
@@ -13,10 +42,10 @@ function screen(hz, compute, cpu = 1) {
   };
   const e = { r: { getContext: () => gl }, scale: 1, resize() {} };
   const p = new Pacer(e);
-  let now = 10, start = 0;
+  let now = p.drawn, start = 0;
   function frame(d = 1000 / hz, cost = compute) {
     now += d;
-    if (!p.due(now)) return false;
+    if (!p.advance(now)) return false;
     measured = cost * (.4 + .6 * e.scale ** 2);
     p.begin();
     p.cpu = cpu; p.t0 = performance.now() - cpu;
