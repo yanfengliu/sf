@@ -271,14 +271,44 @@ function laundry(c) {
   if (c.A > 4) c.wall('sink', 700, 560, 900, { front: 450, sill: 100, score: o => -o.win, use: ['wash', 0, 1] });
 }
 function garage(c) {
-  const { R, z, room } = c, all = z.public || c.P.F.kind === 'parking', g = room.segs.flatMap(s => s.doors.filter(d => d.garage).map(d => ({ s, d }))); let left = z.cars ?? (all ? Math.max(1, Math.floor(c.A / 22)) : 1), n = 0; const dirs = g.length ? [g[0].s.n] : c.axes().slice(0, 2); for (const { s, d } of g) { const m = (d.s0 + d.s1) / 2, two = d.s1 - d.s0 > 3600 && left > 1; for (const e of two ? [-1150, 1150] : [0]) for (const deep of [3000, 7900, 4200]) { if (left <= 0) break; const at = [s.a[0] + s.t[0] * (m + e) + s.n[0] * deep, s.a[1] + s.t[1] * (m + e) + s.n[1] * deep]; if (!c.F.fits(at, s.n, 1850, 4500)) continue; const keep = c.F.mark(); c.F.take(at, s.n, 1850, 4500); if (!c.F.open(c.F.pts)) { c.F.back(keep); continue; } /* one still gets past it to every door and stair */ if (chance(R, 0.72)) c.add('car', at, [-s.n[0], -s.n[1]], 1800, 4450, 1480); else c.F.back(keep); left--; n++; if (deep !== 7900 && !all) break; } }
+  const { R, z, room } = c, all = z.public || c.P.F.kind === 'parking', g = room.segs.flatMap(s => s.doors.filter(d => d.garage).map(d => ({ s, d }))); let left = z.cars ?? (all ? Math.max(1, Math.floor(c.A / 22)) : 1), n = 0; const dirs = g.length ? [g[0].s.n] : c.axes().slice(0, 2);
+  for (const { s, d } of g) {
+    const m = (d.s0 + d.s1) / 2, two = d.s1 - d.s0 > 3600 && left > 1;
+    // In a short enclosed bay, leave space to walk to the driver's door.
+    // The car stays within the width of the garage opening as it enters.
+    const across = two ? [-1150, 1150] : z.bayDepth ? [0, 180, -180] : [0];
+    const centres = z.bayDepth ? [z.bayDepth / 2 + 70, z.bayDepth / 2] : [3000, 7900, 4200];
+    for (const e of across) for (const deep of centres) {
+      if (left <= 0) break;
+      const at = [s.a[0] + s.t[0] * (m + e) + s.n[0] * deep, s.a[1] + s.t[1] * (m + e) + s.n[1] * deep];
+      if (!c.F.fits(at, s.n, 1850, 4500)) continue;
+      const keep = c.F.mark(); c.F.take(at, s.n, 1850, 4500);
+      if (!c.F.open(c.F.pts)) { c.F.back(keep); continue; }
+      if (chance(R, 0.72)) c.add('car', at, [-s.n[0], -s.n[1]], 1800, 4450, 1480);
+      else c.F.back(keep);
+      left--; n++;
+      if (deep !== 7900 && !all) break;
+    }
+  }
   if (all && left > 0 && c.A > 60) { const cars = c.rows('car', 1850, 4500, 1480, { n: dirs[0], across: 2550, along: [4900, 10400], first: 400, edge: 200, flip: true, most: Math.min(400, left) }), gone = Math.max(0.3, 1 - 70 / Math.max(1, cars.length)); for (const p of cars) if (chance(R, gone)) c.out.splice(c.out.indexOf(p), 1); } void n; c.wall('heater', 560, 560, 1650, { front: 300, score: o => corner(o) + o.win * 4 }); if (chance(R, 0.55)) { const p = c.wall('washer', 690, 720, 960, { front: 500, sill: 100, score: o => corner(o), use: ['wash', 0, 1] }); if (p) c.wall('dryer', 690, 720, 960, { front: 450, sill: 100, score: o => Math.hypot(o.at[0] - p.at[0], o.at[1] - p.at[1]) / 700 }); } shelves(c, 3); if (chance(R, 0.5)) c.wall('bench', 1500, 600, 900, { front: 600, score: o => o.win * -0.3 + corner(o), use: ['work', 0, 1] }); for (let i = 0, k = Math.floor(R() * 3); i < k; i++) c.wall('bike', 1700, 560, 1050, { front: 200, score: o => o.mid }); for (let i = 0; i < 4; i++) c.loose('boxes', 450, 400, 400, { score: p => R() * 2 + Math.min(Math.abs(p[0] - c.F.b[0]), Math.abs(c.F.b[2] - p[0])) / 700, step: 300 });
 }
 function hall(c) { const { t, R, A } = c, n = Math.min(c.W, c.D); if (A > 3 && Math.max(c.W, c.D) > 2600) { const s = c.room.segs.reduce((a, q) => (q.L > a.L ? q : a), c.room.segs[0]); if (chance(R, 0.6)) c.rug(c.inner(c.mid) ?? c.mid, s.n, Math.min(s.L - 500, 3600), Math.min(700, n - 250), 'runner'); } if (n > 1500 || A > 9) c.wall('console', 900, 300, 800, { front: 600, score: o => corner(o) + o.win }); if (t && c.P.doors.some(d => d.kind === 'front' || d.kind === 'street' ? d.a === c.z.id || d.b === c.z.id : false)) { c.wall('hooks', 700, 140, 1700, { front: 300, score: o => o.door / 1500 + o.win * 3, more: { coats: true } }); c.wall('shoes', 700, 280, 260, { front: 250, score: o => o.door / 1500 }); } }
 const ROOMS = {
   bed: c => { const all = c.P.zones.filter(z => z.home === c.z.home && z.name === 'bed'), i = all.indexOf(c.z), kids = c.t?.kids ?? 0, child = kids > 0 && i >= all.length - Math.min(kids, all.length - 1); bed(c, !child); if (child) { c.wall('toybox', 700, 420, 450, { front: 400, score: o => corner(o) }); bookcase(c, 1); } }, guest: c => bed(c), guestroom: c => { c.sleepers = 2; bed(c); if (c.A > 11) c.wall('tvstand', 1000, 400, 600, { front: 600, score: o => o.win + o.mid }); c.wall('basin', 520, 420, 820, { front: 420, score: o => o.win * 2 + corner(o), more: { mirror: true } }); },
   living, family: c => { living(c); c.wall('toybox', 700, 420, 450, { front: 400, score: o => corner(o) }); }, dining, kitchen, bath, wc, laundry, garage, hall, stairs: () => {}, ...SALES,
-  studio: c => { if (c.z.cook) kitchen(c, true); const fold = () => { const p = c.wall('wallbed', 1500, 430, 2250, { front: 2000, score: o => corner(o) * 0.5 + o.win * 5 + offDoor(o), more: { places: 2 } }) ?? c.wall('wallbed', 1100, 430, 2250, { front: 1700, score: o => corner(o) * 0.5 + o.win * 5, more: { places: 1 } }); if (p) c.use('sleep', [p.at[0] + p.n[0] * (p.d / 2 + 700), p.at[1] + p.n[1] * (p.d / 2 + 700)], p.n, p.places, p).lie = [p.at[0] + p.n[0] * 1250, p.at[1] + p.n[1] * 1250]; return p; }; if (!(c.old && c.A < 30 && chance(c.R, 0.45) && fold())) bed(c) ?? fold(); const s = c.wall('sofa', 1500, 850, 800, { front: 600, gap: 40, sill: 260, score: o => offDoor(o) + o.mid, more: { places: 2 } }); if (s) c.seat(s, 2); else armchair(c); dining(c, true); bookcase(c, 1); c.wall('tvstand', 1100, 380, 500, { front: 500, score: o => o.win + o.mid }); },
+  studio: c => { if (c.z.cook) kitchen(c, true); const fold = () => { const p = c.wall('wallbed', 1500, 430, 2250, { front: 2000, score: o => corner(o) * 0.5 + o.win * 5 + offDoor(o), more: { places: 2 } }) ?? c.wall('wallbed', 1100, 430, 2250, { front: 1700, score: o => corner(o) * 0.5 + o.win * 5, more: { places: 1 } }); if (p) c.use('sleep', [p.at[0] + p.n[0] * (p.d / 2 + 700), p.at[1] + p.n[1] * (p.d / 2 + 700)], p.n, p.places, p).lie = [p.at[0] + p.n[0] * 1250, p.at[1] + p.n[1] * 1250]; return p; }; if (!(c.old && c.A < 30 && chance(c.R, 0.45) && fold())) bed(c) ?? fold();
+    if (c.z.garageSide && c.z.step?.up > .22) {
+      // Keep loose seating and potted plants out of the turn at the
+      // top of a recessed entry stair.
+      const [a, , b, d] = c.z.step.rect, side = c.z.garageSide;
+      const x = side > 0 ? b : a;
+      c.F.take([x, d + 320], [0, 1], 1440, 640, 2);
+      c.F.take([x + side * 350, d - 380], [0, 1], 700, 760, 2);
+    }
+    if (c.z.garageSide) dining(c, true);
+    const s = c.wall('sofa', 1500, 850, 800, { front: 600, gap: 40, sill: 260, score: o => offDoor(o) + o.mid, more: { places: 2 } }); if (s) c.seat(s, 2); else armchair(c);
+    if (!c.z.garageSide) dining(c, true);
+    bookcase(c, 1); c.wall('tvstand', 1100, 380, 500, { front: 500, score: o => o.win + o.mid }); },
   study: c => { desk(c); bookcase(c, c.t?.hobbies.includes('books') ? 4 : 2); if (c.A > 8) armchair(c); if (c.t?.hobbies.includes('sewing')) c.wall('desk', 1100, 550, 740, { front: 700, sill: 200, score: o => -o.win, more: { sewing: true } }); }, nook: c => { const p = c.wall('windowseat', Math.min(1400, Math.max(700, Math.min(c.W, c.D) - 100)), 480, 460, { front: 200, sill: 200, score: o => -o.win * 2 }); if (p) c.seat(p, 1); c.loose('plant', 350, 350, 900, { score: q => c.near(q) / 1000, dirs: [[0, 1]], step: 200 }); },
   closet: c => {
     // A walk-in needs a path to the far end. Where a rail and an

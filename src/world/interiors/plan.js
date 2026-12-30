@@ -177,8 +177,44 @@ function fittedContacts(P, l, touches) {
   if (start <= m[1] || start > e.in[1]) return touches;
   return [[stairs, [m[0], start, m[2], m[3]]]];
 }
+// When the only storey also takes a car, a late garage cut can
+// consume both the bathroom and the living room. Plan this frontage
+// together. Keep the pedestrian entrance and windows on one side, the
+// entire vehicle opening on the other, and a bathroom behind the bay.
+function garageStudio(P, l, loops, id, b, touches) {
+  if (P.levels.length !== 1 || P.F.units !== 1 || P.kind !== 'homes' || l.k !== P.ent.k || l.doors.length !== 2) return;
+  const gate = l.doors.find(d => d.kind === 'garage'), entry = l.doors.find(d => d.kind === 'door');
+  if (!gate || !entry || gate.n[1] > -.999 || entry.n[1] > -.999 || gate.w < 2.4 || gate.w > 3.1) return;
+  const [x, z] = gate.at, right = x > entry.at[0], depth = 5100;
+  const line = Math.round(x + (right ? -1 : 1) * (gate.w * 500 + 300));
+  const [left, front, far, back] = b;
+  const [lo, hi] = right ? [line, far] : [left, line];
+  const bay = [lo, front, hi, z + depth], rear = [lo, z + depth, hi, back];
+  if (back - rear[1] < 1450 || back - rear[1] > 2300 || hi - lo < 3100) return;
+  const main = minus(loops, [lo, front, hi, back]), car = within(loops, bay), bath = within(loops, rear);
+  // The reserved entry steps can leave a sliver beside the jamb.
+  // Check connectivity with that floor restored, as rejoin will do.
+  const shell = P.stoop?.whole ?? loops;
+  if (!main.length || parts(minus(shell, [lo, front, hi, back])).length !== 1 || parts(car).length !== 1 || parts(bath).length !== 1 ||
+      area(main) < 16 || area(bath) < 3.4 || (right ? line - left : far - line) < 2800 ||
+      touching(main, car) < 1300 || touching(main, bath) < 1150) return;
+  if (l.wins.some(w => w.kind === 'window' && !w.over && Math.abs(w.at[0] - line) < w.w * 500 + 60 &&
+      w.at[1] < z + 600)) return;
+  if (!clear(car, [x - 1200, z, x + 1200, z + depth]) || !touches.flat().every(q => clear(main, q)) ||
+      !l.light.some(w => holds(main, w.x + w.nx * 180, w.z + w.nz * 180))) return;
+  return [
+    zone(P, l, id, 'big', main, { single: true, garageSide: right ? 1 : -1 }),
+    zone(P, l, id, 'small', bath),
+    zone(P, l, id, 'garage', car, { cars: 1, bayDepth: depth })
+  ];
+}
+
 function one(P, f, id, T, prog, n = 1) {
   const { l, loops, solids = [], touches = [[]] } = f, A = area(loops), b = box(loops);
+  if (n === 1 && A <= 58 && !solids.length && drives(l)) {
+    const studio = garageStudio(P, l, loops, id, b, touches);
+    if (studio) return studio;
+  }
   // Where a deep entry moves down the side of a long, single-storey
   // house, turn the hall across it. Keep both rooms at the far end.
   const shift = P.r.o2?.approach;

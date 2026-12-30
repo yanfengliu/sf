@@ -170,31 +170,61 @@ function test(i, L, front, bath, target = /^(bath|wc)$/, passage, fixture) {
   } else tail = [landing(B, end, [.87, .71, .58, .46, .38, .28])];
   const a = F(.345), b = B(.345), turn = W.route(...a, f.y, ...b, d.y, body, { n: 50000 }) ?? W.trace(.1, ...a, f.y, ...b, d.y, body, { n: 50000 });
   assert(turn?.length, tag + ' missing turn');
+  const route = [start, F(-.27), a, ...turn.slice(1, -1), b, B(-.28), ...tail];
+  walk(i, L, W, rooms, parts, [front, bath], route, f.b, end, f.y, f.y, tag, fixture ? 32 : 14);
+}
+
+function walk(i, L, W, rooms, parts, doors, route, from, end, y0, y1, tag, seconds, gate = null) {
   const h = { i, ways: W, y: L.P.r.y, rooms };
   report.pairs++;
   for (const hz of [20, 60, 120, 240]) for (const back of [false, true]) for (const open of [false, true]) {
-    const path = [start, F(-.27), a, ...turn.slice(1, -1), b, B(-.28), ...tail];
+    const path = route.slice();
     if (back) path.reverse();
     const it = { open: true, houses: new Map([[i, h]]), light: { share() {} } };
-    const H = it.hinges = new Hinges(it), w = new Walker({ inside: it }, it), dt = 1 / hz;
+    const H = it.hinges = new Hinges(it), w = new Walker({ inside: it, groundAt: () => h.y + y0 }, it), dt = 1 / hz;
+    // Exterior doors are drawn by the street scene. Hold that one
+    // open while walking both directions through the interior doors.
+    if (gate) H.front = (house, door) => house === i && door === gate.door ? { open: 1 } : undefined;
     const [x, z] = path.shift(), p = new Vector3();
-    w.enter(h, x, z, f.y); w.room = back ? end : f.b;
+    w.enter(h, x, z, back ? y1 : y0); w.room = back ? end : from;
     it.walker = w;
     const view = shoulderView(it, h, dt, tag);
-    if (open) for (const k of [front, bath]) assert(H.turn(i, k, 1, true));
-    for (let j = 0; path.length && j < hz * (fixture ? 32 : 14); j++) {
+    if (open) for (const k of doors) assert(H.turn(i, k, 1, true));
+    for (let j = 0; path.length && j < hz * seconds; j++) {
       H.update(dt);
+      const last = w.feet;
       const [X, Z] = path[0], u = X - w.x, v = Z - w.z;
       const take = Math.min(1 / .78, dt * 1.6 / Math.hypot(u, v));
       [p.x, p.z] = W.toWorld(w.x + u * take, w.z + v * take);
       p.y = h.y + w.feet + 1.68;
       w.on = true; w.dt = dt; w.push(p, body, dt); w.after({ cam: { position: p } }, dt);
+      if (gate) assert(Math.abs(last - w.feet) < .2, tag + ' jumped across the stair');
       clearance(p, parts, tag);
       view(p, X, Z);
       if (Math.hypot(X - w.x, Z - w.z) < .018) path.shift();
     }
-    assert(!path.length && w.room === (back ? f.b : end), tag + ' stopped short at ' + hz);
+    assert(!path.length && w.room === (back ? from : end), tag + ' stopped short at ' + hz);
     report.walks++;
+  }
+}
+
+// A studio and a garage share a single storey on a slope. Start
+// on the inside step at street height and climb to the raised floor.
+function studio(i, L) {
+  const { P, F } = L, W = new Ways(ways(L)), gate = W.gates[0];
+  const rooms = new Map(P.zones.map((z, slot) => [z.id, { ...cell(L, z.id, 0), live: true, slot }]));
+  const parts = bounds(rooms), doors = W.doors.filter(d => d.b >= 0).map(d => d.id);
+  assert.equal(doors.length, 2);
+  for (const id of doors) assert(parts.some(p => p.q.door === id), 'missing door ' + id);
+  const start = gate.at.map((x, j) => x + gate.n[j] * .28);
+  for (const name of ['toilet', 'washer']) {
+    const u = F.uses.find(q => q.piece === name);
+    assert(u);
+    const y = P.zones[u.room].y, goal = u.at.map(v => v / 1000);
+    assert(y > gate.y + .25);
+    const path = W.route(...start, gate.y, ...goal, y, body, { n: 25000 });
+    assert(path);
+    walk(i, L, W, rooms, parts, doors, path, gate.room, u.room, gate.y, y, i + ' ' + name, 18, gate);
   }
 }
 const all = records(), known = facts();
@@ -230,6 +260,7 @@ const cases = process.env.CITY ? [[253, 682, 0]] : [
 for (const [i, f, b, target, passage, fixture] of cases) {
   test(i, layout(all[i], openings(all[i]), known[i]), f, b, target, passage, fixture);
 }
+if (!process.env.CITY) studio(960, layout(all[960], openings(all[960]), known[960]));
 if (!process.env.CITY) assert(report.seams, 'missing double door test');
 assert(Number.isFinite(report.lens) && report.tilt < .1, 'abrupt camera tilt during a turn');
 console.log(report);

@@ -15,13 +15,21 @@ const active = z => !/^(void|lift|well|loft|stair)$/.test(z.use);
 const shared = z => (z.home < 0 || z.public) && (z.unit === undefined || /^(lobby|corridor|hall)$/.test(z.use));
 const living = z => /^(studio|living)$/.test(z.name);
 const secondary = [];
-let buildings = 0, homes = 0, viaGarage = 0;
+let buildings = 0, homes = 0, viaGarage = 0, singles = 0;
 for (const i of sample) {
   global.gc?.();
   const r = stock[i], ops = openings(r);
   const input = r.o2?.groveApron || ops.bayReturn ? { ...r, survey: true } : r;
   const P = nameRooms(planOf(input, ops, known[i]));
   const units = P.homes.filter(h => h.kind === 'home');
+  // A one-home building still needs all four functions when a
+  // garage or an entrance stair takes part of its only floor.
+  if (units.length === 1) {
+    const rooms = P.zones.filter(z => z.home === units[0].id && active(z) && !garage(z));
+    assert(rooms.some(living) && rooms.some(z => z.cook || z.name === 'kitchen') &&
+      rooms.some(z => z.name === 'bath') && rooms.some(z => /^(studio|bed)$/.test(z.name)), i + ' incomplete plan');
+    singles++;
+  }
   if (!units.length || P.homes.length < 2) continue;
   buildings++;
   const rooms = P.zones.filter(active), edges = new Map(rooms.map(z => [z, []]));
@@ -70,7 +78,7 @@ for (const i of sample) {
     }), tag + ' incomplete home or private room in the way');
   }
 }
-assert(buildings > 100 && homes > 900);
+assert(singles > 80 && buildings > 100 && homes > 900);
 assert.equal(viaGarage, 0, 'apartment reached only via parking');
 assert.deepEqual(secondary, [], 'secondary entrances into private rooms');
-console.log({ sites: sample.size, buildings, homes, viaGarage, secondary: secondary.length });
+console.log({ sites: sample.size, singles, buildings, homes, viaGarage, secondary: secondary.length });

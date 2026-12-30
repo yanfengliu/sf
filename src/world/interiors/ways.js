@@ -35,11 +35,14 @@ export function ways({ P, W, F }, names = null) { // names: gets one word for ev
       }
       // The handrails along the open sides of the inset stair must
       // constrain the guide as well as the visitor on foot.
-      if (r.o2?.approach?.wingStair && z.step.up > 0.45 || r.o2?.approach?.stairSides && z.step.up < -0.45) {
+      if (z.garageSide && z.step.up > .22 || r.o2?.approach?.wingStair && z.step.up > 0.45 || r.o2?.approach?.stairSides && z.step.up < -0.45) {
         const t = between(z, w.loops), q = z.step;
         const base = Math.min(q.sill, z.y) - 0.05, top = Math.max(q.sill, z.y) + 0.85;
         for (const [i, u] of [t.lo, t.hi].entries()) {
-          if (!t.shut[i]) side(t.put(u, 0), t.put(u, q.len), base, top);
+          if (!t.shut[i]) {
+            const v = u + (z.garageSide ? (i ? 50 : -50) : 0);
+            side(t.put(v, 0), t.put(v, q.len), base, top);
+          }
         }
       }
     }

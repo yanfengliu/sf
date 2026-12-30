@@ -226,7 +226,7 @@ export function fitDoors({ P, W, F }) {
   for (const { d, orig, seats } of pending) {
     let best;
     const fits = (c, leaves, folded = false, around = false) => {
-      if ((c.narrow || d.aisle) && !folded) {
+      if ((c.narrow || d.aisle || P.zones[c.z].bayDepth) && !folded) {
         // Can someone stand in the room at the end of a straight approach
         // without occupying the swing? The radius includes the latch.
         const w = (c.b - c.a) / leaves.length - (leaves.length === 2 ? 23 : 43);

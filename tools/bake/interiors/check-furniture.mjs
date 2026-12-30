@@ -28,9 +28,56 @@ function approach(p, bed, free) {
   return false;
 }
 
+// Do not let a single-storey garage take over the private living space.
+// Test both directions with all furniture present, including a parked car.
+function besideGarage(house, w) {
+  const { P, F } = house, start = w.gates[0], origin = start.at.map((x, j) => x + start.n[j] * .28);
+  const home = P.zones[start.room], floor = home.y, car = F.pieces.find(p => p.kind === 'car');
+  assert.equal(home.name, 'studio');
+  assert(home.wins.length && home.cook && home.step && home.area >= 18);
+  assert.deepEqual(P.lack, []);
+  const here = F.pieces.filter(p => p.room === home.id);
+  assert(here.some(p => p.kind === 'bed' && p.places >= P.tastes[home.home].people));
+  assert(here.some(p => p.kind === 'table') && here.filter(p => p.kind === 'chair').length >= 2);
+  assert(car);
+  const garage = P.zones[car.room];
+  assert(garage.bayDepth && garage.home === home.home);
+  const travel = (target, room, name) => {
+    assert.equal(w.free(...target, floor, .24)?.room, room, name + ' obstructed');
+    for (const back of [false, true]) {
+      const a = back ? target : origin, b = back ? origin : target;
+      const y = back ? floor : start.y, end = back ? start.y : floor;
+      const path = w.route(...a, y, ...b, end, .24, { n: 25000 });
+      assert(path, name + ' route');
+      const trail = [];
+      let q = { x: a[0], z: a[1], y };
+      for (const [x, z] of path.slice(1)) {
+        q = w.walk(q.x, q.z, q.y, x, z, .24, trail);
+        assert(Math.hypot(x - q.x, z - q.z) < .04, name + ' corner');
+      }
+      assert(trail.every(t => t[3] < 0 || t[3] === home.id || t[3] === room), name + ' detour');
+    }
+  };
+  for (const name of ['bed', 'sink', 'range', 'toilet', 'vanity', 'tub', 'washer']) {
+    const q = F.uses.find(q => q.piece === name && !q.on);
+    assert(q, name);
+    travel(q.at.map(v => v / 1000), q.room, name);
+  }
+  for (const chair of here.filter(p => p.kind === 'chair')) {
+    // Approach beside the chair. One backs onto the wall.
+    const at = chair.at.map(v => v / 1000);
+    travel([at[0], at[1] + .62], home.id, 'dining chair');
+  }
+  const fridge = here.find(p => p.kind === 'fridge');
+  assert(fridge);
+  travel(fridge.at.map((v, i) => (v + fridge.n[i] * (fridge.d / 2 + 340)) / 1000), home.id, 'fridge');
+  travel([car.at[0] / 1000 - car.w / 2000 - .29, car.at[1] / 1000 - .55], garage.id, 'driver door');
+}
+
 for (const i of sites) {
   const house = layout(all[i], openings(all[i]), known[i]);
   const { P, F } = house, w = new Ways(ways(house));
+  if (i === 960) besideGarage(house, w);
   const marks = new Map();
   for (const q of F.uses) if (!q.on && q.piece) marks.set(q.room + '/' + q.piece, q);
   for (const p of F.pieces) {
