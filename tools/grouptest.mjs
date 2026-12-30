@@ -1,7 +1,7 @@
 // Emulate the renderer's versioned upload of the draw list.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { Group, COPY_BITS, WIDE, teach } from '../src/engine/batch.js';
+import { Group, CopyData, COPY_BITS, WIDE, teach } from '../src/engine/batch.js';
 const r = { extensions: { has: () => false, get: () => null }, getContext: () => ({}) };
 const geo = new THREE.BufferGeometry().setIndex([0, 1, 2]);
 const group = new Group({ r }, new THREE.Scene(), geo, new THREE.MeshBasicMaterial(), { start: [0, 3], count: [3, 3] });
@@ -87,3 +87,30 @@ for (let i = 1; i <= 2; i++) {
   ext.multiDrawElementsWEBGL(4, [], 0, 2, new Int32Array(1), 0, 1);
   assert.equal(plain, i); assert.equal(instanced, i);
 }
+
+// A single row may be shorter. The shader still wraps at 4096 texels,
+// after 1024 static matrices or 512 moving ones with a previous frame.
+for (const moving of [false, true]) {
+  const across = moving ? 512 : 1024, stride = moving ? 32 : 16;
+  for (const n of [0, 1, 7, 255, across - 1, across, across + 1, 3 * across + 5]) {
+    const d = new CopyData(n, moving), t = d.uniform.value;
+    assert.equal(t.image.width * 4, Math.min(across, Math.max(1, n)) * stride);
+    assert.equal(t.image.height, Math.max(1, Math.ceil(n / across)));
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < n; i++) {
+      d.set(i, m.makeTranslation(i, 2, -1).elements, 0);
+      if (moving) d.was(i, m.makeTranslation(i - 1, 3, 5).elements, 0);
+      d.tint(i, [1, i, 0], 0);
+    }
+    const before = t.version;
+    d.send();
+    assert.equal(t.version, before + 1);
+    for (let i = 0; i < n; i++) {
+      const at = Math.floor(i / across) * 4 * t.image.width + i % across * stride;
+      assert.equal(t.image.data[at + 3], i);
+      assert.equal(t.image.data[at + 13], i);
+      if (moving) assert.equal(t.image.data[at + 19], i - 1);
+    }
+  }
+}
+console.log('Static and moving copy tables preserve matrix, tint and previous position across row boundaries.');
