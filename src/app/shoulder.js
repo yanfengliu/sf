@@ -285,7 +285,12 @@ export class Shoulder {
     // a low door frame otherwise jumps between two ceiling heights.
     const ceiling = h ? h.y + walker.over - radius : base + 4;
     const gate = onSill;
-    let height = Math.min(ceiling, low + dy * k + close * (gate ? .74 : 1.06 + .21 * (1 - smoothstep(this.length, .1, .55))));
+    // On a short arm a single tread can move the head from one
+    // edge of the frame to the other. Keep the lens above it while
+    // the eye eases onto the landing, even when leaving sideways.
+    const tight = steps && !gate ? 1 - smoothstep(this.length, .5, 1.05) : 0;
+    const pivot = low + tight * clamp(base + 1.12 - low, 0, .071);
+    let height = Math.min(ceiling, pivot + dy * k + close * (gate ? .74 : 1.06 + .21 * (1 - smoothstep(this.length, .1, .55))));
     if (h && close > 0 && k > 0) {
       // Check the final, higher sightline too. A door lintel or the
       // underside of a flight may be above the original arm.
@@ -298,7 +303,7 @@ export class Shoulder {
       // A return above shoulder height can catch the raised arm a
       // second time. Use its remaining reach to keep the crown in view.
       const rise = Math.max(close, 1 - smoothstep(dx * sn + dz * co, .54, 1.34));
-      height = Math.min(height, low + Math.max((gate ? .74 : .88) * rise, (height - low) * t), ceiling);
+      height = Math.min(height, pivot + Math.max((gate ? .74 : .88) * rise, (height - pivot) * t), ceiling);
       // The short view rises above the shoulder. Under a pitched ceiling
       // the shortened arm can end lower than the eye's own headroom.
       if (t < 1 && !gate) {
@@ -347,6 +352,13 @@ export class Shoulder {
         along >= 0 && along <= len && across >= u[0] && across <= u[1] &&
         walker.feet < sill + Math.max(up, 0) - 1e-4;
       this.run = along;
+    }
+    // Drawing the boom in above a descending tread can otherwise
+    // lift the camera just as the player steps down.
+    if (steps && this.steps === steps && !this.snap && this.headroom !== undefined &&
+        walker.feet <= this.prevY + 1e-5 && this.length < 1) {
+      const last = h.y + this.prevY + this.headroom;
+      height = Math.min(height, last + 1.35 * dt - .25 * (this.prevY - walker.feet));
     }
     this.steps = steps;
     this.prevY = walker?.feet;
