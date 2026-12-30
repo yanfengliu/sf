@@ -1419,7 +1419,7 @@ function compactHomes(P) {
     if (flat.step || flat.cellar || flat.stairway) continue;
     const h = P.homes[flat.home];
     if (h?.kind !== 'home' || h.floors.length !== 1 || h.front) continue;
-    if (flat.name === 'bath') { bathCorner(P, flat); continue; }
+    if (flat.name === 'bath') { bathCorner(P, flat); bedroomPass(P, flat); continue; }
     if (flat.name === 'kitchen') { servingArch(P, flat); continue; }
     const own = P.zones.filter(z => z.home === flat.home);
     if (flat.area >= 8) {
@@ -1658,6 +1658,85 @@ function stairBath(P, own, bath, hall, d, u, v) {
   for (const [, door, end] of slots) {
     door.p = [end, y]; door.q = [end - LEAF, y]; door.w = LEAF; door.aisle = true;
   }
+}
+
+// A bedroom reached through the only bathroom needs a dry route.
+// Keep the bathroom off the hall and give the sleeping room a door
+// from the hall itself, or from the common living area.
+function bedroomPass(P, bath) {
+  if (P.homes[bath.home].baths !== 1) return;
+  const exits = P.doors.filter(d => d.a === bath.id || d.b === bath.id);
+  if (exits.length !== 2 || exits.some(d => d.kind !== 'door')) return;
+  const d = exits.find(d => d.b === bath.id && P.zones[d.a]?.name === 'bed');
+  const inner = exits.find(d => d.a === bath.id && P.zones[d.b]?.use === 'hall');
+  if (!d || !inner) return;
+  const hall = P.zones[inner.b], bed = P.zones[d.a];
+  if (bed.home !== bath.home || hall.home !== bath.home || bed.step || bed.cellar || bed.stairway ||
+      hall.step || hall.stairway || P.doors.some(t => t !== d && (t.a === bed.id || t.b === bed.id))) return;
+  const [x, y, X, Y] = bath.b;
+  if (d.p[1] !== Y || d.q[1] !== Y) return;
+  const seam = near(P, hall, bed).find(s => s.a[0] === x && s.b[0] === x &&
+    Math.min(s.a[1], s.b[1]) === Y && s.len >= 680 && s.len < 950);
+  if (seam && !bath.wins.length && inner.p[1] === y && inner.q[1] === y &&
+      Math.abs(size(bath.b) - bath.area) < .002) {
+    // Shorten the back wall by the depth missing for a full frame.
+    const end = Math.max(seam.a[1], seam.b[1]) - LEAF - 220;
+    const gain = [x, end, X, Y], left = minus(bath.loops, gain);
+    const room = join([bed.loops, within(bath.loops, gain)]);
+    // With the second swing gone there is room for a full-width
+    // bathroom door, keeping the turn to the basin clear.
+    const width = Math.max(inner.w, LEAF), edge = Math.max(inner.p[0], inner.q[0]);
+    if (end - y < 1750 || area(left) < 3.8 || !reshape(P, [[bath, left], [bed, room]],
+      () => fitsFrame(P, bed, hall, 0, x, end + 110, LEAF) &&
+        fitsFrame(P, bath, hall, 1, y, edge - width, width))) return;
+    inner.w = width; inner.p = [edge, y]; inner.q = [edge - width, y]; inner.aisle = true;
+    d.b = hall.id; d.w = LEAF; d.p = [x, end + 110]; d.q = [x, end + 110 + LEAF]; d.aisle = true;
+    return;
+  }
+  bedroomReturn(P, hall, bath, bed, inner, d);
+}
+
+// A common lobby can leave only a narrow return along a window.
+// Give this passage to the bedroom. A short return along the kitchen
+// wall leaves space for a shower and two full-width doors.
+function bedroomReturn(P, hall, bath, bed, inner, d) {
+  const [x, y, X, Y] = bath.b;
+  const entry = P.doors.find(t => t.a === hall.id && t.kind === 'front');
+  const landing = P.zones[entry?.b];
+  if (!landing?.public || landing.use !== 'lobby' || X - landing.b[2] < 690 || X - landing.b[2] > 850 ||
+      hall.b[2] !== landing.b[0] || inner.p[0] !== x || inner.q[0] !== x || !bath.wins.length) return;
+  const living = P.zones.find(z => z.name === 'living' && z.home === bath.home && z.cook &&
+    z.b[2] === X && z.b[3] === y && !z.step && !z.cellar);
+  if (!living || living.area < 16 || hall.b[1] !== y || x - hall.b[0] < 960) return;
+  const arch = P.doors.find(t => t.a === living.id && t.b === hall.id && t.p[1] === y && t.q[1] === y);
+  if (!arch || arch.kind !== 'door' || arch.w < 760 || arch.q[0] > x - 80 ||
+      P.doors.some(t => t !== arch && (t.a === living.id || t.b === living.id))) return;
+  const wall = X - 1000, top = landing.b[1] - 1600, start = wall + 110;
+  if (wall - x < 1900 || y - top < 100 || y - top > 620 ||
+      living.wins.some(w => w.n[0] < -.999 && w.at[1] + w.w * 500 > top - 80)) return;
+  const strip = [wall, y, X, Y], give = [x, top, wall, y];
+  const opening = Math.max(inner.p[1], inner.q[1]) - LEAF;
+  if (overlap(living.loops, give) < size(give) - .002 || opening < top + 100) return;
+  const room = join([bed.loops, within(bath.loops, strip)]);
+  const wet = join([minus(bath.loops, strip), within(living.loops, give)]);
+  const extend = [hall.b[0], top, x, y];
+  const live = minus(living.loops, [hall.b[0], top, wall, y]), wins = bath.wins;
+  const passage = join([hall.loops, within(living.loops, extend)]);
+  if (area(wet) < 3.2 || area(live) < 15 || wins.some(w => w.n[0] < .999 ||
+      w.at[1] - w.w * 500 < y + 80 || w.at[1] + w.w * 500 > Y - 80 ||
+      !holds(room, w.at[0] - 180, w.at[1]))) return;
+  bath.wins = [];
+  if (!reshape(P, [[bath, wet], [bed, room], [living, live], [hall, passage]],
+    () => fitsFrame(P, bed, living, 1, y, start, LEAF) &&
+      fitsFrame(P, living, hall, 1, top, x - 930, 880) &&
+      fitsFrame(P, bath, hall, 0, x, opening, LEAF))) {
+    bath.wins = wins;
+    return;
+  }
+  for (const w of wins) { bed.wins.push(w); bed.lit += w.w; bath.lit -= w.w; }
+  d.b = living.id; d.w = LEAF; d.p = [start + LEAF, y]; d.q = [start, y]; d.aisle = true;
+  inner.w = LEAF; inner.p = [x, opening]; inner.q = [x, opening + LEAF]; inner.aisle = true;
+  arch.kind = 'wide'; arch.w = 880; arch.p = [x - 930, top]; arch.q = [x - 50, top];
 }
 
 function reach(P) {

@@ -108,10 +108,19 @@ for (const [id, ids] of [[672, [3, 7, 11, 26]], [670, [6]], [735, [27, 33]], [89
       assert(sink?.mirror && parts.some(p => p.kind === 'toilet'), tag + ' WC fixtures');
       const fit = doors.find(d => d.a === wc.id || d.b === wc.id)?.fit;
       assert.deepEqual([fit?.leaf, fit?.into, fit?.hinge], [true, wc.id, 0], tag + ' WC hinge');
-      for (const across of [-130, -100]) for (const front of [310, 360]) {
+      // The old corner basin could only be approached from one side.
+      // Keep the space directly in front and ten centimetres either way.
+      for (const across of [-100, -50, 0, 50, 100]) for (const front of [270, 310, 360, 420]) {
         const [x, z] = sink.at, [u, v] = sink.n, d = sink.d / 2 + front;
         const foot = walk.free((x + u * d + v * across) / 1000, (z + v * d - u * across) / 1000, wc.y + .01, .24);
         assert.equal(foot?.room, wc.id, tag + ' blocked basin');
+      }
+      const entry = walk.doors.find(d => d.id === front.id);
+      const start = entry.at.map((v, j) => v + entry.n[j] * .34);
+      for (const piece of ['basin', 'toilet']) {
+        const use = house.F.uses.find(u => u.room === wc.id && u.piece === piece);
+        assert(use, tag + ' missing ' + piece);
+        privateTrip(walk, i => zones[i]?.home === unit, start, use.at.map(v => v / 1000), entry.y, tag + ' ' + piece);
       }
     }
   }
@@ -566,3 +575,39 @@ for (const [id, unit, room] of [[849, 2, 13], [1916, 1, 17]]) {
   }
 }
 console.log('Both bathroom corners now have three separate fixtures and private paths.');
+
+// A private bedroom must never depend on someone leaving a bathroom
+// unlocked. Walk the routes with the bathroom excluded from the path.
+for (const [id, unit, room, wash] of [[1191, 4, 19, 18], [1191, 6, 28, 27], [1305, 3, 50, 49]]) {
+  const house = layout(all[id], openings(all[id]), known[id]), { P, F } = house;
+  const w = new Ways(ways(house)), own = i => P.zones[i]?.home === unit;
+  const entry = w.doors.find(d => d.kind === 'front' && own(d.a));
+  const start = side(entry, .34), y = entry.y;
+  assert.deepEqual(P.lack, []);
+  privateRooms(house, id, unit);
+  const links = i => w.doors.filter(d => d.a === i || d.b === i);
+  assert.equal(links(wash).length, 1);
+  assert.equal(links(room).length, 1);
+  const bath = links(wash)[0];
+  assert(own(bath.b) && P.zones[bath.b].name === 'hall' && bath.w >= .77);
+  const door = links(room)[0], to = door.a === room ? door.b : door.a;
+  assert(own(to) && /^(living|hall)$/.test(P.zones[to].name));
+  assert(door.w >= .77);
+  const uses = F.uses.filter(u => u.unit === unit && /^(sleep|wash|cook)$/.test(u.kind));
+  assert(uses.some(u => u.room === room && u.kind === 'sleep'));
+  assert.equal(uses.filter(u => u.kind === 'sleep').reduce((n, u) => n + u.places, 0), 2);
+  for (const options of [['tub', 'shower'], ['toilet'], ['basin', 'vanity']])
+    assert(uses.some(u => u.room === wash && options.includes(u.piece)), id + ' lost ' + options[0]);
+  const fridge = F.pieces.find(p => own(p.room) && p.kind === 'fridge');
+  const at = [0, -120, 120].map(s => fridge.at.map((v, j) =>
+    v + fridge.n[j] * (fridge.d / 2 + 320) + fridge.n[1 - j] * (j ? -s : s)))
+    .find(([x, z]) => w.free(x / 1000, z / 1000, y, .24)?.room === fridge.room);
+  assert(at, id + '/' + fridge.room + ' fridge');
+  uses.push({ room: fridge.room, piece: 'fridge', at });
+  for (const u of uses) {
+    const point = u.at.map(v => v / 1000), tag = id + '/' + u.room + ' ' + u.piece;
+    assert.equal(w.free(...point, y, .24)?.room, u.room, tag);
+    privateTrip(w, i => own(i) && (u.room === wash ? i !== room : i !== wash), start, point, y, tag);
+  }
+}
+console.log('Three bedrooms no longer require crossing a bathroom.');
