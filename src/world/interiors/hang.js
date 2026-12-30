@@ -255,11 +255,26 @@ export function fitDoors({ P, W, F }) {
         if (!bed) continue;
         const dx = at[0] - from[0], dy = at[1] - from[1], length = Math.hypot(dx, dy);
         if (length < 1) continue;
-        (c.approach ??= []).push(rect([(from[0] + at[0]) / 2, (from[1] + at[1]) / 2],
-          [dx / length, dy / length], 244, length / 2, d));
+        const path = rect([(from[0] + at[0]) / 2, (from[1] + at[1]) / 2],
+          [dx / length, dy / length], 244, length / 2, d);
+        (c.approach ??= []).push(path);
+        // When the bed lies across the direct path from the entry,
+        // keep enough space to turn on either side of the door.
+        if (c.r.items.some(q => q.owner.kind === 'bed' && !clear(path, q))) c.detour = true;
       }
     }
+    // A single leaf beside a short return can pin a visitor against
+    // the landing wall. Check both sides before reversing its swing.
+    const tight = d.kind === 'front' && seats.some(t => t.z === d.b &&
+      P.zones[t.z].public && Math.min(t.a, t.s.L - t.b) < 240);
     const fits = (c, leaves, folded = false, around = false) => {
+      // A pair can work at the end of a hall, but must leave room
+      // to walk past the open tips along a through corridor.
+      if (tight && c.z === d.b && !folded) {
+        if (leaves.length === 1) return false;
+        const lane = rect(along(c.s, (c.a + c.b) / 2, 345), c.s.n, (c.b - c.a) / 2 + 500, 240, d);
+        if (c.r.wall.every(w => clear(w, lane)) && leaves.some(a => !clear(a.open, lane))) return false;
+      }
       // At the end of a stepped landing the walker has nowhere to
       // step aside. Keep the stair and both narrow jambs clear.
       if (d.kind === 'front' && c.z === d.b && P.zones[c.z].step && !folded &&
@@ -268,13 +283,14 @@ export function fitDoors({ P, W, F }) {
       // the next door or a chair. Leave a clear step past its tip.
       const z = P.zones[c.z];
       if (!folded && (c.narrow || d.aisle || d.kind === 'front' || z.bayDepth ||
-          c.approach || z.cook || z.name === 'kitchen' || z.name === 'family')) {
+          c.approach || z.cook || z.name === 'kitchen' || z.name === 'family' ||
+          z.name === 'hall' && /^(kitchen|laundry|store|closet|pantry|study|bath)$/.test(P.zones[d.a === c.z ? d.b : d.a].name))) {
         // Can someone stand in the room at the end of a straight approach
         // without occupying the swing? The radius includes the latch.
         const w = (c.b - c.a) / leaves.length - (leaves.length === 2 ? 23 : 43);
         // One open side lets a walker turn alongside a single
         // bedroom leaf. A pair needs a whole step beyond both tips.
-        const clearance = w + (leaves.length === 1 && c.approach && !c.narrow &&
+        const clearance = w + (leaves.length === 1 && c.approach && !c.detour && !c.narrow &&
           !d.aisle && !z.bayDepth ? 15 : 255);
         const pad = rect(along(c.s, (c.a + c.b) / 2, clearance), c.s.n, 240, 245, d);
         for (const s of c.r.wall) if (s.owner !== c.s && !clear(pad, s)) return false;
@@ -296,6 +312,16 @@ export function fitDoors({ P, W, F }) {
         for (const q of c.r.items) if (!clear(q, a)) return false;
         for (const q of c.r.gap) {
           if (q.owner === c.door) continue;
+          // Turning immediately from the entrance into a bedroom
+          // needs shoulder room on the hall side of that door.
+          if (d.kind === 'front' && c.z === d.a && z.name === 'hall' &&
+              q.owner.b >= 0 && bedroom(q.owner.a === c.z ? q.owner.b : q.owner.a)) {
+            const other = sides.get(q.owner)?.find(o => o.z === c.z);
+            if (other) {
+              q.stand ??= rect(along(other.s, (other.a + other.b) / 2, 345), other.s.n, 245, 245, d);
+              if (!clear(q.stand, a.open)) return false;
+            }
+          }
           // A turn into an open kitchen can start inside the swing.
           // Leave room for someone coming round that corner.
           const turn = d.kind === 'front' && d.aisle && q.owner.kind === 'wide';
@@ -323,7 +349,10 @@ export function fitDoors({ P, W, F }) {
           // Try the other hinge and then a recessed pull on this side
           // before occupying the hall with the full width of the door.
           if (fallback && fallback.c !== c && passage(c.z)) continue;
+          // On the turn from a bathroom the recessed handle of a
+          // full leaf saves space, but its sweep still spans the hall.
           if (across(c) || !two && (c.short ||
+              tight && flush && c.turns?.some(q => q.corner) ||
               c.approach?.some(path => leaves.some(a => !clear(path, a.open))))) {
             fallback ??= option;
             continue;

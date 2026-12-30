@@ -194,7 +194,13 @@ function test(i, L, front, bath, target = /^(bath|wc)$/, passage, fixture) {
     active.push(passage);
   } else route.push(...cross(a, b));
   route.push(b, B(-.28), ...tail);
-  walk(i, L, W, rooms, parts, active, route, f.b, end, f.y, f.y, tag, fixture ? 32 : 14);
+  // Beside a short return a visitor may already be at the door
+  // when it starts to open. Test that approach as well as the long one.
+  const starts = i === 1896 && front === 24 ? [start, landing(F, f.b, [.38]), landing(F, f.b, [.6])] : [start];
+  for (const point of starts) {
+    route[0] = point;
+    walk(i, L, W, rooms, parts, active, route, f.b, end, f.y, f.y, tag, fixture ? 32 : 14);
+  }
 }
 
 function walk(i, L, W, rooms, parts, doors, route, from, end, y0, y1, tag, seconds, gate = null) {
@@ -333,7 +339,7 @@ function alongRoute(W, doors, path, parts) {
 
 // Keep both directions of the complete walk, from the common landing to
 // the actual fixture. Door and zone indices vary with the winning plan.
-function apartment(i, L, unit) {
+function apartment(i, L, unit, kitchenFrom = null) {
   const { P, F } = L, W = new Ways(ways(L));
   const own = z => z?.home === unit && !z.public;
   assert.equal(P.lack.length, 0, i + ' missing access');
@@ -361,15 +367,22 @@ function apartment(i, L, unit) {
   // In a shallow vestibule the street door opens directly onto the
   // apartment door. Walk from the street threshold with that door open.
   const gate = W.gates.find(g => g.room === f.b && Math.hypot(g.at[0] - f.at[0], g.at[1] - f.at[1]) < 1.5);
-  const start = gate ? gate.at.map((x, j) => x + gate.n[j] * .5) :
+  let start = gate ? gate.at.map((x, j) => x + gate.n[j] * .5) :
     (far ? [1.25, 1.02, .83, .55, .38] : [.38])
       .map(d => f.at.map((x, j) => x - (f.deep + d) * f.n[j]))
       .find(point => W.free(...point, f.y, body)?.room === f.b);
+  if (kitchenFrom === 'above' || kitchenFrom === 'below') {
+    const up = kitchenFrom === 'below';
+    const { path } = P.stairs.find(s => (up ? s.b : s.a) === f.b);
+    const [x, , z] = up ? path.at(-1) : path[0], [u, , v] = up ? path.at(-2) : path[1];
+    const out = .45 / Math.hypot(x - u, z - v);
+    start = [x / 1000 + out * (x - u), z / 1000 + out * (z - v)];
+  }
   assert(start, tag + ' no room on the landing');
   assert.equal(W.free(...start, f.y, body)?.room, f.b, tag + ' start');
   const visits = F.uses.filter(u => u.unit === unit && !u.on && /^(wash|sleep|cook)$/.test(u.kind));
   assert(visits.some(u => u.kind === 'cook') && visits.some(u => u.piece === 'sink'), tag);
-  if (i === 692) {
+  if (i === 692 && unit === 14) {
     // Both diagonal shortcuts past this double door crossed the
     // parked leaf. Walk to the stove and back from the fridge.
     const range = visits.find(u => u.piece === 'range');
@@ -380,7 +393,9 @@ function apartment(i, L, unit) {
   assert(visits.some(u => u.piece === 'toilet') && visits.some(u => /^(basin|vanity)$/.test(u.piece)) &&
     visits.some(u => /^(tub|shower)$/.test(u.piece)), tag);
   assert(visits.filter(u => u.kind === 'sleep').reduce((n, u) => n + u.places, 0) >= P.tastes[unit].people, tag);
-  for (const u of visits) {
+  const targets = kitchenFrom ? visits.filter(u => u.piece === 'range') : visits;
+  assert(targets.length, tag + ' missing range');
+  for (const u of targets) {
     const at = u.at.map(v => v / 1000), label = tag + ' ' + u.piece + u.room;
     const y = P.zones[u.room].y;
     assert(own(P.zones[u.room]), label);
@@ -564,7 +579,13 @@ function steppedHome(i, L, doorsIn, destinations) {
   }
 }
 if (!process.env.CITY) {
-  apartment(692, layout(all[692], openings(all[692]), known[692]), 14);
+  const landing = layout(all[692], openings(all[692]), known[692]);
+  apartment(692, landing, 14);
+  // In this corridor a door can open across a neighbour's route.
+  // Approach each kitchen from both flights and from just outside
+  // its own entrance, with all nearby panels active.
+  for (const unit of [3, 4, 5]) for (const from of ['above', 'below', 'landing'])
+    apartment(692, landing, unit, from);
   steppedHome(1812, layout(all[1812], openings(all[1812]), known[1812]), 1, 9);
   steppedHome(1017, layout(all[1017], openings(all[1017]), known[1017]), 2, 6);
 }
