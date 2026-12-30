@@ -17,7 +17,8 @@ const garage = z => z?.use === 'garage' || z?.name === 'garage';
 const active = z => !/^(void|lift|well|loft|stair)$/.test(z.use);
 const shared = z => (z.home < 0 || z.public) && (z.unit === undefined || /^(lobby|corridor|hall)$/.test(z.use));
 const living = z => /^(studio|living)$/.test(z.name);
-let buildings = 0, homes = 0, viaGarage = 0, secondary = 0;
+const secondary = [];
+let buildings = 0, homes = 0, viaGarage = 0;
 for (const i of sample) {
   global.gc?.();
   const r = stock[i], ops = openings(r);
@@ -56,7 +57,7 @@ for (const i of sample) {
       const car = garage(z) || garage(next) || next && !publicWalk.has(next);
       if (d.kind && d.kind !== 'garage' && !garage(z) && !garage(next) && privateRoom(z)) {
         assert(d.extra, tag + ' main entrance opens into ' + z.name);
-        secondary++;
+        secondary.push(tag + ' door ' + d.id + ' into ' + z.name);
       }
       return next && !parking.has(next) ? [] : [{ z, d, car }];
     }));
@@ -74,5 +75,5 @@ for (const i of sample) {
 }
 assert(buildings > 100 && homes > 900);
 assert.equal(viaGarage, 0, 'apartment reached only via parking');
-assert(secondary <= 3, 'more secondary entrances into private rooms');
-console.log({ sites: sample.size, buildings, homes, viaGarage, secondary });
+assert.deepEqual(secondary, [], 'secondary entrances into private rooms');
+console.log({ sites: sample.size, buildings, homes, viaGarage, secondary: secondary.length });

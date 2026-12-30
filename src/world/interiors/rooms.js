@@ -858,11 +858,24 @@ function privateLanding(P, d) {
   // A small laundry or locker with no possible door to the flat is a
   // building amenity. Keep its fittings and doorway off the public stair.
   const owner = P.homes[a.home];
+  const service = /^(laundry|closet)$/.test(a.name) && a.area < 6;
+  const attic = a.name === 'guest' && a.area < 12 && a.wins.length && owner?.floors.length === 2 &&
+    a.k === owner.floors[1] && !P.zones.some(z => z !== a && z.k === a.k && z.home === a.home);
   if (owner?.kind === 'home' && P.homes.length > 1 && !a.public && !a.step && !a.stairway &&
-      /^(laundry|closet)$/.test(a.name) && a.area < 6 && b.home < 0 && landing(b) &&
+      (service || attic) && b.home < 0 && landing(b) &&
       !from(a).length && !P.stairs.some(s => s.a === a.id || s.b === a.id) &&
       !P.zones.some(z => z !== a && z.home === a.home && z.k === a.k && long(P, z, a) > 0) &&
       P.doors.some(t => !t.extra && /^(front|street)$/.test(t.kind) && P.zones[t.a]?.home === owner.id)) {
+    // An isolated room beside the top landing makes a shared reading
+    // room. Move the guest bed downstairs, behind a private door.
+    if (attic) {
+      const study = P.zones.find(z => z.home === owner.id && z.name === 'study' && z.area >= 10 &&
+        z.wins.length && !z.step && !z.stairway && from(z).length === 1 &&
+        P.zones.some(q => q.home === owner.id && q.use === 'hall' && joined(P, z, q)));
+      if (!study) return;
+      study.name = 'guest';
+      a.name = 'study';
+    }
     a.home = -1;
     a.public = true;
     owner.area -= a.area;
@@ -892,6 +905,23 @@ function privateLanding(P, d) {
   const links = from(a);
   if (links.length !== 1) return;
   const h = P.zones[links[0].a === a.id ? links[0].b : links[0].a];
+  if (h?.home === a.home && owner.floors.length === 1 && !a.step && !h.step) {
+    // End-to-end cupboards belong to the same dressing room. Open
+    // through the last partition instead of out to the public stair.
+    if (h.name === 'closet' && from(h).length === 1) {
+      const last = P.zones.find(z => z.home === a.home && z.k === a.k && z !== a && z.name === 'closet' &&
+        long(P, z, h) >= 1000 && P.zones.some(q => q.home === a.home && q.name === 'bed' && joined(P, z, q)));
+      const link = last && door(P, h, last, 'wide', 1000);
+      if (link) {
+        P.doors.pop();
+        link.id = d.id;
+        P.doors[d.id] = link;
+        return;
+      }
+    }
+    if (h.name === 'bed' && !a.lit && a.area > 16 && from(h).length === 1)
+      return dressingPassage(P, d, a, h, links[0]);
+  }
   if (h?.home !== a.home || h.use !== 'hall' || h.step || h.stairway || joined(P, h, b) || long(P, h, b) < 960) return;
   const open = door(P, h, b, 'front', 900, 900);
   if (!open) return;
@@ -899,6 +929,36 @@ function privateLanding(P, d) {
   open.id = d.id;
   open.extra = true;
   P.doors[d.id] = open;
+}
+
+// A large cupboard can take an entire bedroom wing with it when the
+// public stair has a longer wall than the narrow return past the stair.
+// Continue the private hall across the study and along the outside wall.
+function dressingPassage(P, front, closet, bed, oldBed) {
+  const own = P.zones.filter(z => z.home === bed.home && z.k === bed.k && !z.step && !z.stairway);
+  const hall = own.find(z => z.use === 'hall' && P.doors.some(d => d.a === z.id && d.kind === 'front' && !d.extra));
+  const study = hall && own.find(z => z.name === 'study' && !z.lit && joined(P, z, hall) && long(P, z, closet) >= 800);
+  if (!study) return;
+  const links = P.doors.filter(d => d.a === study.id || d.b === study.id);
+  const [x, z, , end] = closet.b, width = 1060;
+  if (links.length !== 1 || x !== study.b[0] || bed.b[3] !== z || end - z < 2 * width) return;
+  const lane = [x, z, x + width, end], turn = [x, study.b[1], study.b[2], end + width];
+  const passage = join([hall.loops, within(closet.loops, lane), within(study.loops, turn)]);
+  const smaller = minus(closet.loops, lane), desk = minus(study.loops, turn);
+  const full = q => overlap(passage, q) >= size(q) - .001;
+  if (area(smaller) < 4 || area(desk) < 9 || !full([x, z, x + 800, end]) ||
+      !full([x, end, study.b[2] + 800, end + width])) return;
+  const old = [front, oldBed, links[0]];
+  reshape(P, [[hall, passage], [closet, smaller], [study, desk]], () => {
+    const made = [closet, bed, study].map(q => {
+      const open = door(P, q, hall);
+      if (open) P.doors.pop();
+      return open;
+    });
+    if (made.some(d => !d)) return false;
+    made.forEach((d, i) => { d.id = old[i].id; P.doors[d.id] = d; });
+    return true;
+  });
 }
 
 // A detached bedroom facing its own front door across the shared

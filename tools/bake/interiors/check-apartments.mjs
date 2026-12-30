@@ -309,3 +309,46 @@ for (const [id, unit, room, floors, fitting] of [
   }
 }
 console.log('The shared laundry and both landing lockers retain their fittings and approaches.');
+
+// Walk from just inside the real apartment entrance. Check the whole
+// route, including the narrow return behind the stair and the walk back.
+for (const [id, unit, targets] of [[1345, 0, [8, 9, 15]], [1347, 0, [18]], [1444, 2, [39]]]) {
+  const house = layout(all[id], openings(all[id]), known[id]), { P, F } = house;
+  const w = new Ways(ways(house)), own = i => P.zones[i]?.home === unit;
+  privateRooms(house, id, unit);
+  assert.deepEqual(P.lack, []);
+  assert(own(spotOf(house, { home: unit }, place, w).room));
+  if (id === 1444) {
+    assert.deepEqual(P.homes[unit].floors, [2]);
+    assert(P.zones[42].public && P.zones[42].name === 'study');
+    assert(F.pieces.some(p => p.room === 42 && p.kind === 'desk'));
+    assert.equal(P.zones[39].name, 'guest');
+  }
+  const entry = w.doors.find(d => d.kind === 'front' && own(d.a));
+  const start = side(entry, .35), y = entry.y;
+  for (const room of targets) {
+    const tag = id + '/' + room, d = w.doors.find(t => t.a === room || t.b === room);
+    const bed = F.uses.find(u => u.room === room && u.kind === 'sleep');
+    if (/^(bed|guest)$/.test(P.zones[room].name)) assert(bed, tag + ' missing bed');
+    let end = bed ? bed.at.map(v => v / 1000) : side(d, d.a === room ? .42 : -.42);
+    if (id === 1347) {
+      // Get all the way to the far clothes rail, not just over the sill.
+      const rail = F.pieces.find(p => p.room === room && p.kind === 'rail' && p.at[1] < 2500);
+      assert(rail, tag + ' missing rail');
+      end = rail.at.map((v, j) => (v + rail.n[j] * (rail.d / 2 + 300)) / 1000);
+    }
+    assert.equal(w.free(...end, y, .24)?.room, room, tag);
+    for (const [a, b] of [[start, end], [end, start]]) {
+      const path = w.route(...a, y, ...b, y, .24, { n: 24000 });
+      assert(path, tag + ' blocked');
+      const trail = [];
+      let p = { x: a[0], z: a[1], y };
+      for (const [x, z] of path.slice(1)) {
+        p = w.walk(p.x, p.z, p.y, x, z, .24, trail);
+        assert(Math.hypot(x - p.x, z - p.z) < .04, tag + ' caught at a turn');
+      }
+      assert(trail.every(t => t[3] < 0 || own(t[3])), tag + ' left the home');
+    }
+  }
+}
+console.log('Three private wings retain their households. Five furnished destinations and returns passed.');
