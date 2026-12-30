@@ -172,7 +172,11 @@ export function fitDoors({ P, W, F }) {
     for (const c of seats) {
       for (const q of c.r.gap) {
         const entry = q.owner;
-        if (entry.kind !== 'front' && !(entry.b < 0)) continue;
+        // An en suite reached through a bedroom needs the same turn
+        // past its entrance leaf as a bath beside the front door.
+        const through = entry.aisle && entry.a === c.z && d.b === c.z &&
+          P.zones[c.z].name === 'bed' && P.zones[d.a].name === 'bath';
+        if (entry.kind !== 'front' && !(entry.b < 0) && !through) continue;
         const f = sides.get(entry)?.find(s => s.z === c.z);
         if (!f) continue;
         const point = t => along(t.s, (t.a + t.b) / 2, 345), a = point(c), b = point(f);

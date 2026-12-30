@@ -9,7 +9,33 @@ import { BODY, TALL, Ways, ways } from '../../../src/world/interiors/ways.js';
 
 const all = records(), known = facts(), sites = homeSample(all);
 const details = process.argv.includes('--details');
-const stats = { sites: 0, homes: 0, incomplete: 0, beds: 0, places: 0, fixtures: 0, noSide: 0, noFront: 0, tight: 0, blocked: 0 };
+const stats = { sites: 0, homes: 0, incomplete: 0, short: 0, beds: 0, places: 0, fixtures: 0, noSide: 0, noFront: 0, tight: 0, blocked: 0 };
+
+// These rooms used to have no standing space on either long side,
+// or a wardrobe in the only place that would take a working bed.
+const bedsides = new Set([
+  '672/174', '781/57', '781/78', '1358/51', '1896/17', '692/25', '612/112',
+  '1341/18', '628/819', '628/862', '1536/37', '1444/39', '444/23', '772/27',
+  '1484/37', '366/8', '1013/3', '1541/21', '1541/35', '1481/37', '409/20',
+  '409/27', '1925/8', '1216/44', '612/98', '690/52', '749/8', '1237/56', '1017/4'
+]);
+function reachBed(w, z, p, q, label) {
+  const [dx, dz] = q.at.map((v, j) => v - p.at[j]), [u, v] = p.n;
+  assert(Math.abs(dx * v - dz * u) >= p.w / 2 + 250, label);
+  assert(Math.abs(dx * u + dz * v) <= p.d / 2 - 245, label);
+  const end = q.at.map(v => v / 1000), y = z.y + .01;
+  const route = (a, b) => w.trace(.1, ...a, y, ...b, y, .24, { n: 18000 }) ??
+    w.trace(.05, ...a, y, ...b, y, .24, { n: 28000 });
+  for (const d of w.doors) {
+    if (d.a !== z.id && d.b !== z.id) continue;
+    for (const depth of [.34, .27]) {
+      const start = d.at.map((x, j) => x + (d.a === z.id ? depth : -depth) * d.n[j]);
+      if (w.free(...start, y, .24)?.room !== z.id) continue;
+      if (route(start, end) && route(end, start)) return;
+    }
+  }
+  assert.fail(label + ' no round trip from its own door');
+}
 
 // Check the long sides of a bed and the working face of a fixture.
 // A place to stand at the foot alone does not count as a free side.
@@ -81,12 +107,22 @@ for (const i of sites) {
   // Count whole homes too. A toilet in one apartment cannot complete a
   // bathroom in the next. A separate WC can serve the same household.
   const groups = new Uint8Array(P.homes.length);
+  const sleep = new Uint16Array(P.homes.length), cooks = new Set();
+  for (const u of F.uses) if (u.unit >= 0 && !u.on) {
+    if (u.kind === 'sleep') sleep[u.unit] += u.places;
+    if (u.kind === 'cook') cooks.add(u.unit);
+  }
   for (const u of F.uses) if (u.unit >= 0 && !u.on && u.kind === 'wash' && /^(bath|wc)$/.test(P.zones[u.room].name)) {
     groups[u.unit] |= u.piece === 'toilet' ? 1 : /^(basin|vanity)$/.test(u.piece) ? 2 :
       /^(shower|tub)$/.test(u.piece) ? 4 : 0;
   }
   for (const h of P.homes) if (h.kind === 'home') {
     stats.homes++;
+    assert(cooks.has(h.id), i + '/' + h.id + ' lost a kitchen');
+    if (sleep[h.id] < P.tastes[h.id].people) {
+      stats.short++;
+      if (details) console.log(i, h.id, 'people', P.tastes[h.id].people, 'sleep places', sleep[h.id]);
+    }
     if (groups[h.id] !== 7) {
       stats.incomplete++;
       if (details) console.log(i, h.id, 'missing wash fittings', 7 ^ groups[h.id]);
@@ -107,6 +143,7 @@ for (const i of sites) {
     const room = approach(p, bed, free);
     if (bed) {
       stats.beds++;
+      if (bedsides.delete(i + '/' + z.id)) reachBed(w, z, p, q, label);
       stats.places += p.places;
       if (!room) stats.noSide++;
     } else {
@@ -125,9 +162,11 @@ console.log(stats);
 // Fixed sample. Track the unresolved cases, including those where
 // turning the shoulders would still leave insufficient room.
 assert.equal(stats.sites, 200);
+assert.equal(bedsides.size, 0, 'missing bedside test');
+assert.equal(stats.short, 0, 'not enough sleeping places');
 assert(stats.homes >= 1027 && stats.incomplete === 0, 'lost a household wash fitting');
 // Some runs of adjacent baths now include a laundry or study. Count
 // the remaining fittings alongside complete households, above.
-assert(stats.beds >= 2581 && stats.places >= 5074 && stats.fixtures >= 4625);
-assert(stats.noSide <= 22 && stats.noFront <= 11, 'lost an approach');
+assert(stats.beds >= 2595 && stats.places >= 5074 && stats.fixtures >= 4625);
+assert(stats.noSide === 0 && stats.noFront <= 11, 'lost an approach');
 assert(stats.tight <= 19 && stats.blocked === 0, 'lost a standing position');

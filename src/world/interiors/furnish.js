@@ -57,7 +57,7 @@ function canStand(c, at, n) {
 // accessible near the foot, beyond a projecting bay or a wardrobe.
 function bedSide(c, bed, w, d) {
   const [x, z] = bed.at, [u, v] = bed.n;
-  for (const along of [0, d / 2 - 370, -380]) for (const gap of [330, 255]) for (const sign of [1, -1]) {
+  for (const along of [0, d / 2 - 370, -380, d / 2 - 260, 300, 560, -620]) for (const gap of [330, 255]) for (const sign of [1, -1]) {
     const offset = sign * (w / 2 + gap);
     const at = [x + v * offset + u * along, z - u * offset + v * along];
     if (canStand(c, at, bed.n)) return at;
@@ -67,9 +67,17 @@ function bedSide(c, bed, w, d) {
 function bed(c, grown = true) {
   if (c.must) return c.must; // it stands already
   const { t, A, R } = c, n = c.sleepers ?? (grown ? 2 : 1), kinds = A > 14.5 && n > 1 && (t?.money ?? 0.5) > 0.6 ? [['king', 1950], ['queen', 1580], ['double', 1400], ['single', 1000]] : A > 9.5 && n > 1 ? [['queen', 1580], ['double', 1400], ['single', 1000]] : [['double', 1400], ['single', 1000]]; let got = null;
-  let beside;
-  const prefer = (o, w, d) => (beside = bedSide(c, o, w, d));
-  const w0 = c.wall('wardrobe', A > 11 ? 1800 : 1200, 620, c.old ? 2300 : 2400, { front: 620, score: o => corner(o) + o.win * 4 + (c.near(o.at) < 1300 ? 0.8 : 0) + offDoor(o) * 0.3, more: { built: true } });
+  let beside, tight;
+  const prefer = (o, w, d) => {
+    beside = bedSide(c, o, w, d);
+    if (!beside) tight = true;
+    return beside;
+  };
+  const storage = () => c.wall('wardrobe', A > 11 ? 1800 : 1200, 620, c.old ? 2300 : 2400, { front: 620, score: o => corner(o) + o.win * 4 + (c.near(o.at) < 1300 ? 0.8 : 0) + offDoor(o) * 0.3, more: { built: true } });
+  const bedroom = c.z.name === 'bed' || c.z.name === 'guest';
+  const first = bedroom && (A < 8 && c.z.wins.length > 2 || A < 9.5 && t?.people >= 2 && c.P.homes[c.z.home].beds === 1);
+  const before = bedroom && !first ? c.F.mark() : null;
+  const points = c.F.pts.length, w0 = first ? null : storage();
   // Across from a studio kitchen, use a shallow built-in with shelves
   // when a full-depth wardrobe would crowd the sink or the stove.
   // Keep the original reservation so nothing else fills that strip.
@@ -83,25 +91,88 @@ function bed(c, grown = true) {
       break;
     }
   }
-  for (const [k, w, front] of [...kinds.map(q => [...q, 380]), ...kinds.slice(-2).map(q => [...q, 120])]) { got = c.wall('bed', w, 2080, 1050, { prefer, front, gap: 25, sill: 420, score: o => o.win * 0.9 + (w > 1100 ? o.mid * 1.6 : corner(o) * 0.8) + offDoor(o) * 1.2 + (o.end < 560 && w > 1100 ? 0.9 : 0), more: { size: k, places: w > 1300 ? 2 : 1 } }); if (got) break; }
-  // Against a long wall, leave half a metre to get in beside the
-  // mattress. Try a narrow single before accepting a foot-only fit.
-  if (!got) for (const [w, narrow] of [[1400], [1000], [920, true], [860, true], [920]]) {
-    got = c.wall('bed', 2020, w, 1050, {
-      front: 420, gap: 25, sill: 420, score: o => corner(o) * 1.4 + o.win * 0.3,
+  // On the second pass through a one-person studio the kitchen
+  // has yet to be fitted. Leave space for its counter and sink.
+  if (c.z.name === 'studio' && c.z.cook && !grown && A < 9.5 && t?.people === 1) kinds.shift();
+  const head = (k, w, d, front, optional = true) => c.wall('bed', w, d, 1050, {
+    prefer, optional, front, gap: 25, sill: 420,
+    score: o => o.win * .9 + (w > 1100 ? o.mid * 1.6 : corner(o) * .8) +
+      offDoor(o) * 1.2 + (o.end < 560 && w > 1100 ? .9 : 0),
+    more: { size: k, places: w > 1300 ? 2 : 1 }
+  });
+  // With the long edge against the wall, turn the test point with
+  // the bed. The foot points towards the longer stretch of wall.
+  const facing = o => {
+    const e = o.s0 > o.s.L - o.s1 ? -1 : 1;
+    return [o.s.t[0] * e, o.s.t[1] * e];
+  };
+  const along = (w, d) => {
+    const p = c.wall('bed', d, w, 1050, {
+      front: 420, gap: 25, sill: 420, score: o => corner(o) * 1.4 + o.win * .3,
       more: { size: w > 1300 ? 'double' : 'single', places: w > 1300 ? 2 : 1 },
-      prefer: narrow ? o => {
-        const at = o.at.map((v, i) => v + o.n[i] * (w / 2 + 255));
-        return canStand(c, at, o.n);
-      } : null,
-      optional: true
+      prefer: o => prefer({ at: o.at, n: facing(o) }, w, d), optional: true
     });
-    if (!got) continue;
-    const e = got.s0 > got.s.L - got.s1 ? -1 : 1;
-    got.n = [got.s.t[0] * e, got.s.t[1] * e];
-    [got.w, got.d] = [got.d, got.w];
-    got.s = null;
-    break;
+    if (!p) return null;
+    p.n = facing(p);
+    [p.w, p.d] = [p.d, p.w];
+    p.s = null;
+    return p;
+  };
+  // Keep room for furniture at the foot. Only try the shallower
+  // aisle once the standard sizes have failed in this orientation.
+  function choose() {
+    tight = first;
+    for (const [k, w] of kinds) {
+      got = head(k, w, 2080, 380);
+      if (got) return;
+      // If a double fitted but lacked a usable side, try a narrower
+      // double before giving up the second place. Otherwise preserve
+      // the normal clearance at the foot for a single bed.
+      if (tight && w === 1400) {
+        got = head(k, w, 2080, 120) ?? head(k, 1320, 2080, 380) ??
+          head(k, 1320, 1970, 380) ?? head(k, 1320, 1970, 120) ??
+          along(w, 2020) ?? along(1320, 2020) ?? along(1320, 1970);
+        if (got) return;
+      }
+    }
+    for (const [k, w] of kinds.slice(-2)) {
+      if (w === 1400 && tight) continue;
+      got = head(k, w, 2080, 120);
+      if (got) return;
+    }
+    for (const [, w] of kinds.slice(-2)) {
+      got = along(w, 2020);
+      if (got) return;
+    }
+    // A long studio may have just one deep bay suitable for a
+    // double. Try that bay before the kitchen on the second pass
+    // instead of closing it off with an extra-narrow single.
+    if (grown && c.z.name === 'studio' && c.z.cook && !tight && A >= 9.5 &&
+        Math.max(c.W, c.D) > 2 * Math.min(c.W, c.D)) {
+      got = along(920, 2020) ?? along(860, 2020);
+      return;
+    }
+    // A shorter mattress can free an aisle beside a projecting bay.
+    for (const w of [920, 860, 800]) {
+      const k = 'single';
+      got = head(k, w, 2080, 380) ?? head(k, w, 1970, 380) ??
+        head(k, w, 1970, 120) ?? along(w, 2020) ?? along(w, 1970);
+      if (got) return;
+    }
+  }
+  choose();
+  // The wardrobe may have taken the only long stretch of clear wall.
+  // In that case put the bed in first, then fit storage round it.
+  const retry = !got && w0 && before;
+  if (retry) {
+    c.out.pop();
+    c.F.pts.length = points;
+    c.F.back(before);
+    choose();
+  }
+  if (!got) for (const [k, w] of kinds) {
+    got = head(k, w, 2080, 380, false) ?? head(k, w, 2080, 120, false);
+    if (got) break;
   }
   if (got) {
     const s = side(got.n), wide = got.w > 1300;
@@ -109,6 +180,7 @@ function bed(c, grown = true) {
       [got.at[0] + got.n[0] * (got.d / 2 + 300), got.at[1] + got.n[1] * (got.d / 2 + 300)];
     c.use('sleep', at, got.n, wide ? 2 : 1, got).lie = got.at.slice();
     for (const q of wide ? [1, -1] : [1]) { const w = 440, p = [got.at[0] + s[0] * q * (got.w / 2 + w / 2 + 30) - got.n[0] * (got.d / 2 - 230), got.at[1] + s[1] * q * (got.w / 2 + w / 2 + 30) - got.n[1] * (got.d / 2 - 230)]; if (c.F.fits(p, got.n, w, 400)) { const u = c.F.mark(); c.F.take(p, got.n, w, 400); if (!c.F.open(c.F.pts)) { c.F.back(u); continue; } c.add('nightstand', p, got.n, w, 400, 560, { lamp: chance(R, 0.75) }); } } }
+  if (first || retry) storage();
   if (A > 8.5) c.wall('dresser', 950 + Math.round(R() * 4) * 100, 480, 800 + Math.round(R() * 4) * 100, { front: 520, score: o => o.end / 4000 + o.win * 2 + offDoor(o) * 0.4, more: { mirror: chance(R, 0.4) } });
   if (A > 11 && chance(R, 0.55)) desk(c); else if (A > 12.5 && chance(R, 0.5)) armchair(c); if (A > 9 && chance(R, 0.7) && got) c.rug([got.at[0] + got.n[0] * 420, got.at[1] + got.n[1] * 420], got.n, got.w + 900, 1500); return got;
 }

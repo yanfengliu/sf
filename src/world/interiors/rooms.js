@@ -1624,12 +1624,42 @@ function stairBedroom(P, bed, h) {
   }
 }
 
+// In a small flat the path round an en suite can leave no room
+// for a bed. Use part of the living room beyond the bay, with the
+// two approaches on the hall wall and a clear path on to the bath.
+function bayBedroom(P, bed, home) {
+  if (home.beds !== 1 || home.baths !== 1 || bed.area > 7.5 || bed.step || bed.stairway ||
+      bed.loops.length !== 1 || bed.loops[0].length !== 6 || !bed.wins.length) return;
+  const [x, y, X, Y] = bed.b;
+  if (X - x < 2500 || X - x > 3100) return;
+  const entry = P.doors.find(d => d.a === bed.id && d.kind === 'door' && d.p[0] === x && d.q[0] === x);
+  const hall = P.zones[entry?.b], bath = P.zones[P.doors.find(d => d.b === bed.id && d.kind === 'door')?.a];
+  if (!hall || hall.name !== 'hall' || hall.home !== bed.home || hall.public || hall.stairway || hall.step && hall.step.rect[2] > x - 1150 ||
+      bath?.name !== 'bath' || bath.home !== bed.home || bath.b[0] !== x || bath.b[3] !== Y ||
+      X - bath.b[2] < 1050 || bath.b[1] - y < 1350 || bath.b[1] - y > 1750) return;
+  const living = P.zones.find(z => z.home === bed.home && z.name === 'living' && !z.cook && !z.step &&
+    !z.stairway && z.b[3] === y && z.wins.length >= 3 && long(P, z, bed) >= X - x - 1);
+  if (!living) return;
+  const lobby = P.doors.find(d => d.a === living.id && d.b === hall.id && d.kind === 'double' && d.p[0] === x && d.q[0] === x);
+  if (!lobby || P.doors.some(d => d !== lobby && (d.a === living.id || d.b === living.id))) return;
+  const wall = bath.b[1] - 2480, strip = [x, wall, X, y], left = minus(living.loops, strip);
+  if (area(left) < 6 || overlap(living.loops, strip) < size(strip) - .001) return;
+  const full = join([bed.loops, within(living.loops, strip)]);
+  const open = wall - 1350, doorAt = bath.b[1] - 970;
+  if (!reshape(P, [[living, left], [bed, full]], () =>
+    fitsFrame(P, living, hall, 0, x, open, 1240) && fitsFrame(P, bed, hall, 0, x, doorAt, 860))) return;
+  Object.assign(lobby, { p: [x, open], q: [x, open + 1240], w: 1240, kind: 'wide' });
+  Object.assign(entry, { p: [x, doorAt], q: [x, doorAt + 860], w: 860, aisle: true });
+  for (const d of P.doors) if (d.b === hall.id && d.kind === 'door' &&
+      P.zones[d.a]?.name === 'kitchen' && P.zones[d.a].home === bed.home) d.kind = 'wide';
+}
+
 // Leave room for cooking, sleeping and washing before fitting furniture.
 function compactHomes(P) {
   for (const flat of P.zones) {
     if (flat.name === 'bed') {
       const h = P.homes[flat.home];
-      if (h?.kind === 'home' && h.floors.length === 1) stairBedroom(P, flat, h);
+      if (h?.kind === 'home' && h.floors.length === 1) { stairBedroom(P, flat, h); bayBedroom(P, flat, h); }
       continue;
     }
     if (flat.name !== 'bath' && flat.name !== 'wc' && flat.name !== 'kitchen' &&

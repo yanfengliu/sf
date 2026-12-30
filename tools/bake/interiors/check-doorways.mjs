@@ -391,25 +391,41 @@ for (const [i, f, b, target, passage, fixture] of cases) {
   }
   test(i, house, f, b, target, passage, fixture);
 }
-// Start at the middle floor and use both flights. Each walk turns
-// below a landing, in front of a door or on a switchback.
-function steppedHome(i, L) {
-  const { P, F } = L, W = new Ways(ways(L)), gate = W.gates[0];
+// Start at the street landing. The hillside house uses two flights.
+// In the small house both street doors lead to one hall. The bedroom
+// has to leave the turn into the private bathroom clear.
+function steppedHome(i, L, doorsIn, destinations) {
+  const { P, F } = L, W = new Ways(ways(L));
   const rooms = new Map(P.zones.map((z, slot) => [z.id, { ...cell(L, z.id, 0), live: true, slot }]));
   const parts = bounds(rooms);
   const doors = W.doors.filter(d => d.b >= 0 && parts.some(o => o.q.door === d.id)).map(d => d.id);
-  const start = gate.at.map((x, j) => x + gate.n[j] * .5);
   const visits = F.uses.filter(u => !u.on && /^(wash|sleep|cook)$/.test(u.kind));
-  assert.equal(visits.length, 9);
-  for (const u of visits) {
-    const y = P.zones[u.room].y, at = u.at.map(v => v / 1000), label = i + ' ' + u.piece + u.room;
-    const path = W.route(...start, gate.y, ...at, y, body, { n: 36000 }) ??
-      W.trace(.05, ...start, gate.y, ...at, y, body, { n: 50000 });
-    assert(path, label);
-    walk(i, L, W, rooms, parts, doors, path, gate.room, u.room, gate.y, y, label, 42, gate);
+  assert(W.gates.length >= doorsIn);
+  assert.equal(visits.length, destinations);
+  if (i === 1017) {
+    assert.equal(W.gates.length, 2);
+    assert.equal(P.tastes[0].people, 2);
+    assert.equal(P.homes[0].beds, 1);
+    assert.deepEqual(visits.filter(u => u.kind === 'sleep').map(u => [u.piece, u.places]), [['bed', 2]]);
+    assert.deepEqual(visits.filter(u => u.kind === 'wash').map(u => u.piece).sort(), ['basin', 'sink', 'toilet', 'tub']);
+    assert(F.pieces.some(p => p.kind === 'sofa' && P.zones[p.room].name === 'living'));
+    assert(F.pieces.some(p => p.kind === 'fridge'));
+  }
+  for (const gate of W.gates.slice(0, doorsIn)) {
+    const start = gate.at.map((x, j) => x + gate.n[j] * .5);
+    for (const u of visits) {
+      const y = P.zones[u.room].y, at = u.at.map(v => v / 1000), label = i + '/' + gate.door + ' ' + u.piece + u.room;
+      const path = W.route(...start, gate.y, ...at, y, body, { n: 36000 }) ??
+        W.trace(.05, ...start, gate.y, ...at, y, body, { n: 50000 });
+      assert(path, label);
+      walk(i, L, W, rooms, parts, doors, path, gate.room, u.room, gate.y, y, label, 42, gate);
+    }
   }
 }
-if (!process.env.CITY) steppedHome(1812, layout(all[1812], openings(all[1812]), known[1812]));
+if (!process.env.CITY) {
+  steppedHome(1812, layout(all[1812], openings(all[1812]), known[1812]), 1, 9);
+  steppedHome(1017, layout(all[1017], openings(all[1017]), known[1017]), 2, 6);
+}
 if (!process.env.CITY) studio(960, layout(all[960], openings(all[960]), known[960]));
 if (!process.env.CITY) assert(report.seams, 'missing double door test');
 assert(Number.isFinite(report.lens) && report.tilt < .1, 'abrupt camera tilt during a turn');
