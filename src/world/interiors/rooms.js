@@ -1833,8 +1833,180 @@ function bayBedroom(P, bed, home) {
       P.zones[d.a]?.name === 'kitchen' && P.zones[d.a].home === bed.home) d.kind = 'wide';
 }
 
+// Express the bounds in the direction of travel, with the hall
+// to the left. The same cuts then fit mirrored and rotated plans.
+function localAxes(a, side, sign) {
+  const b = 1 - a, l = side > 0 ? b : b + 2, r = l === b ? b + 2 : b;
+  const start = sign > 0 ? a : a + 2, end = start === a ? a + 2 : a;
+  const point = p => [p[b] * side, p[a] * sign];
+  const bounds = q => [side * q[l], sign * q[start], side * q[r], sign * q[end]];
+  const rect = (u, v, U, V) => {
+    const q = [];
+    q[l] = u * side; q[r] = U * side; q[start] = v * sign; q[end] = V * sign;
+    return q;
+  };
+  return { bounds, rect, point };
+}
+
+// A bedroom can wrap a lift with its only door in the shallow return
+// behind the shaft. The two parts then separate when the walls go in.
+// Use a compact shaft flush against the shared stair at every stop.
+// Keep the full shaft depth and the landing outside its doors.
+function liftLanding(P) {
+  const lift = P.lift;
+  if (!lift || P.kind !== 'homes') return;
+  const a = lift.axis === 'x' ? 0 : 1, b = 1 - a, side = lift.side ? 1 : -1;
+  const l = side > 0 ? b : b + 2, r = l === b ? b + 2 : b;
+  const x = side * lift.rect[l], X = side * lift.rect[r];
+  if (X - x < 1950 || lift.rect[a + 2] - lift.rect[a] < 1700) return;
+  const stair = P.stairs.find(s => s.owner < 0 && s.rect[l] === lift.rect[l] && side * s.rect[r] >= X &&
+    [lift.rect[a] - s.rect[a + 2], s.rect[a] - lift.rect[a + 2]].some(g => g > 0 && g < 480));
+  if (!stair) return;
+  // Work from the corridor toward the rooms and from the stair toward
+  // the lift. Only the bounds change axes. The original loops stay put.
+  const sign = stair.rect[a] > lift.rect[a] ? -1 : 1;
+  const { bounds, rect, point } = localAxes(a, side, sign);
+  const [, z,, Z] = bounds(lift.rect), [, face, back, lo] = bounds(stair.rect);
+  // Reserve 1450 mm for the lift front and at least 680 mm for the
+  // return. The shaft wall takes another 95 mm from the passage.
+  const hi = lo + 1450, take = rect(x, lo, X, z), give = rect(x, hi, X, Z);
+  if (Z - hi < 680) return;
+  const clear = rect(x, hi, X + 760, hi + 680);
+  const passage = rect(x, hi - 760, X + 760, hi + 680);
+  const frame = { bounds, rect, point, x, X, Z, face, back, lo };
+  const edits = [], rooms = [], fixes = [];
+  let pinched = false;
+  for (const k of lift.levels) {
+    const shaft = P.zones.find(q => q.k === k && q.use === 'lift');
+    const room = P.zones.find(q => q.k === k && q.home >= 0 && overlap(q.loops, take) >= size(take) - .001);
+    if (!shaft || shaft.h < 2.16 || shaft.rect !== lift.rect || Math.abs(shaft.area - size(lift.rect)) > .001 ||
+        !room || room.step || room.stairway || room.public || P.homes[room.home]?.kind !== 'home') return;
+    if (!P.zones.some(s => s.k === k && s.use === 'stair' && s.home < 0 &&
+        s.rect?.every((v, i) => v === stair.rect[i]))) return;
+    const left = join([minus(room.loops, take), within(shaft.loops, give)]);
+    const core = join([minus(shaft.loops, give), within(room.loops, take)]);
+    const landing = P.zones.some(q => q.k === k && q.public && q.home < 0 && q.h >= 2.16 &&
+      /^(hall|corridor|lobby)$/.test(q.use) && contacts(q.loops, core).some(c =>
+        c.a[b] === lift.rect[l] && c.b[b] === lift.rect[l] && c.len >= 1290));
+    if (!landing || overlap(left, clear) < size(clear) - .001) return;
+    if (room.name === 'bed') {
+      const list = P.doors.filter(d => d.a === room.id || d.b === room.id), gate = list[0];
+      if (list.length !== 1 || gate.a !== room.id || gate.kind !== 'door' || gate.p[a] !== gate.q[a] ||
+          P.zones[gate.b]?.name !== 'hall' || P.zones[gate.b].home !== room.home) return;
+      const reach = gate.p[a] * sign;
+      if (reach <= Z || reach > Z + 1100 || [gate.p, gate.q].some(p => p[b] * side < x || p[b] * side > X)) return;
+      const cut = rect(x, Z, X, reach), day = minus(room.loops, cut);
+      if (area(day) > 12 && touching(within(room.loops, cut), day) < 480) pinched = true;
+      edits.push([room, left]);
+    } else {
+      if (room.name !== 'kitchen') return;
+      const fix = kitchenPassage(P, room, left, frame, P.zones.length + fixes.length);
+      if (!fix) return;
+      edits.push(...fix.edits);
+      fixes.push(fix);
+    }
+    edits.push([shaft, core]); rooms.push(room);
+  }
+  if (!pinched) return;
+  for (const fix of fixes) P.zones.push(fix.utility);
+  if (!reshape(P, edits, () => fixes.every(fix => fix.hang()))) {
+    P.zones.length -= fixes.length;
+    return;
+  }
+  // Each of the shaft zones shares the same bounds array.
+  Object.assign(lift.rect, rect(x, lo, X, hi));
+  for (const room of rooms) {
+    P.homes[room.home].area += size(give) - size(take);
+    if (room.name === 'bed') room.liftLane = passage;
+  }
+  for (const fix of fixes) fix.apply();
+  // Leave room for the turn at both ends of each long hall, even
+  // when the landing is only just wider than the entrance leaf.
+  const halls = new Set(P.zones.filter(q => q.name === 'hall' &&
+    rooms.some(z => z.home === q.home && z.k === q.k)).map(q => q.id));
+  for (const d of P.doors) if (halls.has(d.a) || halls.has(d.b)) d.aisle = true;
+}
+
+// A larger flat on the lowest stop can have a hall in two pieces,
+// kitchen through a bedroom and the other bed and bath cut off. Join
+// both parts around the core, with a laundry at the old blind end.
+function kitchenPassage(P, kitchen, left, frame, id) {
+  const { bounds, rect, x, X, Z, face, back, lo, point } = frame;
+  const { home, k, y, h } = kitchen, own = P.zones.filter(q => q.home === home && q.k === k);
+  const hall = own.find(q => q.name === 'hall' && parts(q.loops).length === 2);
+  if (!hall || hall.step || hall.stairway || own.some(z => z.name === 'laundry')) return;
+  const edges = z => P.doors.filter(d => d.a === z.id || d.b === z.id);
+  const list = edges(kitchen), cook = list[0], near = P.zones[cook?.b];
+  if (list.length !== 1 || cook.a !== kitchen.id || cook.kind !== 'door' || near?.name !== 'bed' ||
+      near.home !== home || near.step || near.stairway || edges(near).length !== 2) return;
+  const bed = edges(near).find(d => d.a === near.id && d.b === hall.id && d.kind === 'door');
+  const far = own.find(q => q.name === 'bed' && bounds(q.b)[1] === Z);
+  if (!bed || !far || far.stairway || far.step || edges(far).length !== 1) return;
+  const rear = edges(far)[0];
+  if (rear.a !== far.id || rear.b !== hall.id || rear.kind !== 'door') return;
+  const arms = parts(hall.loops).map(p => bounds(box(p)));
+  const [side, upper,, end] = arms.find(b => b[1] > Z) ?? [];
+  const [,, entryEnd] = arms.find(b => b[3] <= lo) ?? [];
+  const [, begin,, finish] = bounds(near.b), [,, wall, bottom] = bounds(far.b);
+  if (side === undefined || side - x < 1000 || side - x > 1700 || bottom - end < 2150 || bottom - end > 3200 ||
+      Math.abs(lo - finish) > 100 || back < X + 400) return;
+  // Stop the last leg where the far bedroom opens out to the windows.
+  const line = Math.min(...far.loops.flat().map(point).filter(q => q[0] === wall).map(q => q[1]));
+  if (line - Z < 900 || upper - line < 2050) return;
+  const turn = back + 1040;
+  const first = rect(x, begin, turn, finish), middle = rect(x, lo, turn, bounds(kitchen.b)[3]);
+  const last = rect(x, Z, X, line), leg = rect(x, line, side, end), tail = rect(x, end, side, bottom);
+  const one = minus(near.loops, first), two = minus(minus(minus(far.loops, last), leg), tail);
+  const galley = minus(left, middle), wash = within(far.loops, tail);
+  if (area(one) < 13 || area(two) < 13 || area(galley) < 9 || area(wash) < size(tail) - .001) return;
+  const passage = join([hall.loops, within(near.loops, first), within(left, middle),
+    within(far.loops, last), within(far.loops, leg)]);
+  const utility = { id, k, y, h, home, name: 'laundry', use: 'small', area: 0, loops: [], wins: [], lit: 0, front: 0, rear: 0 };
+  const stillFits = d => {
+    const other = P.zones[d.a === hall.id ? d.b : d.a], axis = d.p[0] === d.q[0] ? 0 : 1;
+    return other && d.p[axis] === d.q[axis] &&
+      fitsFrame(P, hall, other, axis, d.p[axis], Math.min(d.p[1 - axis], d.q[1 - axis]), d.w);
+  };
+  // A door from the long side keeps the bedroom leaf out of the
+  // cross passage opposite the bathroom and next to the laundry.
+  const w = Math.max(820, rear.w), edge = rect(side, upper - 120 - w, side, upper - 120);
+  const backDoor = { ...rear, p: edge.slice(0, 2), q: edge.slice(2), w };
+  let bedroomDoor, arch, washDoor;
+  return {
+    utility, edits: [[near, one], [far, two], [kitchen, galley], [hall, passage], [utility, wash]],
+    hang() {
+      const trial = { ...P, doors: P.doors.filter(d => d !== bed && d !== cook && d !== rear) };
+      trial.doors.push(backDoor);
+      bedroomDoor = door(trial, near, hall, 'door', 860, 820);
+      arch = door(trial, kitchen, hall, 'wide', 1280, 940);
+      washDoor = door(trial, utility, hall, 'door', 820, 780);
+      return bedroomDoor && arch && washDoor && stillFits(backDoor) &&
+        edges(hall).every(d => d === bed || d === rear || stillFits(d));
+    },
+    apply() {
+      Object.assign(bed, bedroomDoor, { id: bed.id });
+      Object.assign(cook, arch, { id: cook.id });
+      P.doors.push({ ...washDoor, id: P.doors.length });
+      Object.assign(rear, backDoor);
+      wet(P, utility);
+      // The broad inside corner of the entrance can hold coats.
+      // Keep both arms of the bend and the doors off them clear.
+      const stop = Math.min(back, entryEnd - 1000);
+      if (entryEnd === undefined || face - begin < 1620 || face - begin > 2400 ||
+          stop - x < 1800 || stop - x > 3450 || own.some(z => z.name === 'closet')) return;
+      const nook = rect(x, begin + 100, stop, face);
+      if (overlap(hall.loops, nook) < size(nook) - .001) return;
+      const closet = { id: P.zones.length, k, y, h, home, name: 'closet', use: 'small', area: 0, loops: [], wins: [], lit: 0, front: 0, rear: 0 };
+      P.zones.push(closet);
+      if (!reshape(P, [[hall, minus(hall.loops, nook)], [closet, within(hall.loops, nook)]],
+        () => edges(hall).every(stillFits) && door(P, closet, hall, 'door', 820, 760))) P.zones.pop();
+    }
+  };
+}
+
 // Leave room for cooking, sleeping and washing before fitting furniture.
 function compactHomes(P) {
+  liftLanding(P);
   for (const flat of P.zones) {
     if (flat.name === 'bed') {
       const h = P.homes[flat.home];

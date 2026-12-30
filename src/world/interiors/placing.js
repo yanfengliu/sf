@@ -45,6 +45,12 @@ export class Room {
     }
     for (const f of P.stairs) for (const [to, p, q] of [[f.a, f.path[0], f.path[1]], [f.b, f.path.at(-1), f.path.at(-2)]]) { if (to !== z.id) continue; const l = Math.hypot(p[0] - q[0], p[2] - q[2]) || 1, n = [(p[0] - q[0]) / l, (p[2] - q[2]) / l]; this.F.take([p[0] + n[0] * 500, p[2] + n[1] * 500], n, f.w + 60, 1000, 2); this.doors.push([p[0] + n[0] * 420, p[2] + n[1] * 420]); } // and so does the floor before the first and after the last step of a flight
     if (z.step) { const r = z.step.rect; this.F.take([(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], [0, 1], r[2] - r[0], r[3] - r[1], 2); this.no = [r[0] - 60, r[1] - 60, r[2] + 60, r[3] + 60]; } // the steps behind the street door stay free, of rugs too
+    // Keep the turn from the lift return into the bedroom clear
+    // of low fittings, in particular the radiator under a window.
+    if (z.liftLane) {
+      const [x, y, X, Y] = z.liftLane;
+      this.F.take([(x + X) / 2, (y + Y) / 2], [0, 1], X - x, Y - y, 2);
+    }
     for (const q of room.seats ?? []) this.F.take(q.at, q.n, q.w, q.d);
     for (const p of this.doors) if (this.F.open([...this.F.pts, p])) this.F.pts.push(p); if (!this.F.pts.length) this.F.pts = this.doors.slice(0, 1); this.lights = room.segs.flatMap(s => s.wins.map(w => [s.a[0] + s.t[0] * (w.s0 + w.s1) / 2, s.a[1] + s.t[1] * (w.s0 + w.s1) / 2]));
   }

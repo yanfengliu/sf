@@ -6,6 +6,7 @@ import { records, facts } from './pool.mjs';
 import { openings } from '../../../src/world/buildings/openings.js';
 import { layout } from '../../../src/world/interiors/inside.js';
 import { Ways, ways } from '../../../src/world/interiors/ways.js';
+import { overlap } from '../../../src/world/interiors/shape.js';
 import { liftOpening } from '../../../src/world/interiors/solids.js';
 import { spotOf } from '../../../src/world/interiors/sights.js';
 import { place, rooms } from '../../../src/world/interiors/cell.js';
@@ -751,6 +752,78 @@ console.log('Three bedrooms no longer require crossing a bathroom.');
 }
 console.log('Three bay WCs and three full bathrooms are accessible from private halls.');
 
+// The lift used to leave just a 30 mm throat between the bedroom
+// entrance and the bed on four floors. The lower hall also stopped
+// at the core, leaving its second bedroom and rear bath unreachable.
+function liftWing(house, w) {
+  const { P, W, F } = house, { rect, levels } = P.lift;
+  assert.equal(levels.length, 5);
+  assert.equal(P.doors.filter(d => d.kind === 'front' || d.kind === 'street').length, 17);
+  assert(rect[2] - rect[0] >= 1950 && rect[3] - rect[1] >= 1450);
+  liftStops(house, w);
+  for (const k of levels) {
+    const stair = P.zones.find(z => z.k === k && z.home < 0 && z.use === 'stair');
+    assert.equal(stair.b[3], rect[1]);
+  }
+  for (const [unit, people, wins, count] of [[2, 2, 13, 11], [5, 3, 10, 10], [8, 3, 11, 7], [11, 3, 12, 7], [14, 3, 9, 7]]) {
+    privateRooms(house, 692, unit);
+    const own = i => P.zones[i]?.home === unit, rooms = P.zones.filter(z => own(z.id));
+    assert.equal(P.tastes[unit].people, people);
+    assert(own(spotOf(house, { home: unit }, place, w).room));
+    assert.equal(rooms.reduce((n, z) => n + z.wins.length, 0), wins);
+    // The windowed court stays outside the shell on every floor.
+    assert(rooms.every(z => overlap(z.loops, [-6970, 14010, -300, 17670]) < .001));
+    const entry = w.doors.find(d => d.kind === 'front' && own(d.a)), start = side(entry, .345);
+    const uses = F.uses.filter(u => u.unit === unit && !u.on && /^(wash|cook|sleep)$/.test(u.kind));
+    assert(uses.length >= count);
+    if (unit === 2) {
+      assert(uses.some(u => u.piece === 'washer' && P.zones[u.room].name === 'laundry'));
+      // The second bedroom now opens on the long side of the hall,
+      // leaving the cross passage to the bath and family room clear.
+      const back = rooms.find(z => z.name === 'bed' && z.b[1] >= 17670);
+      const door = P.doors.find(d => d.a === back.id);
+      assert(door.fit.leaf && door.p[0] === back.b[0] && door.q[0] === back.b[0] && door.w >= 820);
+      const end = P.doors.find(d => own(d.a) && P.zones[d.a].name === 'family');
+      assert(end.fit.leaf && end.fit.two && end.fit.into === end.a);
+      const coat = rooms.find(z => z.name === 'closet');
+      const storage = F.pieces.filter(p => p.room === coat.id && /^(rail|shelf)$/.test(p.kind));
+      assert(storage.filter(p => p.kind === 'rail').length >= 2 && storage.some(p => p.kind === 'shelf'));
+      for (const p of storage)
+        uses.push({ room: coat.id, piece: p.kind, at: p.at.map((v, j) => v + p.n[j] * (p.d / 2 + 300)) });
+    } else {
+      // Check both shoulders in the return, even where a low radiator
+      // fits below the window. This also checks the bend into the room.
+      const bed = rooms.find(z => z.name === 'bed' && z.liftLane);
+      const gate = w.doors.find(d => d.a === bed.id);
+      assert(F.pieces.some(p => p.room === bed.id && p.kind === 'dresser'));
+      const front = P.doors[entry.id];
+      if (unit === 14) assert(front.fit.leaf && front.fit.two && front.fit.into === entry.a);
+      const x = rect[2] / 1000 + .47, y = (rect[3] + 95 + 14010) / 2000;
+      const bend = [[gate.at[0], y], [x, y], [x, y - .7]];
+      for (const path of [bend, bend.slice().reverse()]) for (let j = 1; j < path.length; j++) {
+        const [u, v] = path[j], p = w.walk(...path[j - 1], bed.y, u, v, .30);
+        assert(Math.hypot(p.x - u, p.z - v) < .004, 'narrow return to bedroom ' + bed.id);
+      }
+      if (unit === 5) assert(F.pieces.some(p => p.room === bed.id && p.kind === 'radiator' && p.w >= 900));
+    }
+    assert.equal(uses.filter(u => u.kind === 'sleep').reduce((n, u) => n + u.places, 0), 4);
+    for (const room of rooms.filter(z => z.name === 'bed' || z.name === 'hall'))
+      assert.equal(W.get(room.id).loops.length, 1, 'room split by a shaft');
+    const fridge = F.pieces.find(p => own(p.room) && p.kind === 'fridge');
+    uses.push({ room: fridge.room, piece: 'fridge', at: fridge.at.map((v, j) => v + fridge.n[j] * (fridge.d / 2 + 320)) });
+    for (const u of uses) {
+      const tag = '692/' + u.room + ' ' + u.piece, end = u.at.map(v => v / 1000);
+      const gate = w.doors.find(d => d.a === u.room);
+      assert.equal(w.free(...end, entry.y, .24)?.room, u.room, tag);
+      const path = gate?.b === entry.a ? [start, side(gate, -.32), side(gate, .28), end] : [start, end];
+      // A single en suite is reached through the matching bedroom.
+      const direct = i => own(i) && (i === entry.a || i === u.room || gate?.b === i && P.zones[u.room].name === 'bath');
+      for (let j = 1; j < path.length; j++)
+        privateTrip(w, direct, path[j - 1], path[j], entry.y, tag);
+    }
+  }
+}
+
 // In one flat the only bath wrapped around the stair. In the other
 // its long return was too narrow even for the pantry it became.
 for (const [id, unit, count, people, bath, sleeping] of [
@@ -776,6 +849,7 @@ for (const [id, unit, count, people, bath, sleeping] of [
     assert(P.zones[6].area > 13 && P.zones[6].wins.length === 1);
     assert(w.doors.some(d => d.a === 6 && d.b === entry.a && d.w >= .85));
   } else {
+    liftWing(house, w);
     const pantry = P.zones[194], shelves = F.pieces.filter(p => p.room === pantry.id && p.kind === 'shelf');
     assert(pantry.name === 'pantry' && shelves.length >= 2);
     assert(P.wets.get(pantry.k).includes(P.zones[bath]) && !P.wets.get(pantry.k).includes(pantry));
