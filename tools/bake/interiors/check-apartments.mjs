@@ -526,3 +526,43 @@ for (const [id, unit, kitchen] of [[1358, 0, 72], [1170, 5, 67]]) {
   }
 }
 console.log('Two complete kitchens and private routes to the beds and bathrooms passed.');
+
+// An L around a stair once passed as a bathroom with no toilet or
+// no basin. Use the actual fittings and return to the entrance after
+// washing, cooking and reaching each bed.
+for (const [id, unit, room] of [[849, 2, 13], [1916, 1, 17]]) {
+  const house = layout(all[id], openings(all[id]), known[id]), { P, F } = house;
+  const w = new Ways(ways(house)), own = i => P.zones[i]?.home === unit;
+  const entries = w.doors.filter(d => d.kind === 'front' && own(d.a));
+  assert.equal(entries.length, 1);
+  const [entry] = entries, start = side(entry, .34), y = entry.y;
+  assert.deepEqual(P.lack, []);
+  privateRooms(house, id, unit);
+  assert.equal(P.homes.length, id === 849 ? 6 : 4);
+  assert.equal(P.tastes[unit].people, id === 849 ? 1 : 2);
+  assert.equal(P.zones.filter(z => z.home === unit && z.name === 'bath').length, 1);
+  assert(own(spotOf(house, { home: unit }, place, w).room));
+  const uses = F.uses.filter(q => q.unit === unit), beds = uses.filter(q => q.kind === 'sleep');
+  assert.deepEqual(beds.map(q => q.room).sort((a, b) => a - b), id === 849 ? [12] : [15, 16]);
+  assert.equal(beds.reduce((sum, q) => sum + q.places, 0), id === 849 ? 2 : 4);
+  assert(uses.some(q => q.what === 'eat') && uses.some(q => q.piece === 'sofa'));
+  for (const options of [['tub', 'shower'], ['toilet'], ['basin', 'vanity']])
+    assert(uses.some(u => u.room === room && options.includes(u.piece)), id + ' lost ' + options[0]);
+  if (id === 849) {
+    // Leave the full two metres in front of the folded bed clear.
+    const bed = F.pieces.find(p => own(p.room) && p.kind === 'wallbed');
+    assert(bed);
+    const { F: floor } = new Room(P, P.zones[bed.room], house.W.get(bed.room), () => 0, null, [], []);
+    for (const p of F.pieces) if (p.room === bed.room && p !== bed && p.h > 90 && (p.y ?? 0) < 650 && p.kind !== 'lamp')
+      floor.take(p.at, p.n, p.w, p.d);
+    const mid = bed.at.map((v, i) => v + bed.n[i] * (bed.d / 2 + 1000));
+    assert(floor.clear(mid, bed.n, bed.w, 2000), 'blocked wall bed');
+  }
+  const targets = uses.filter(q => /^(sleep|wash|cook)$/.test(q.kind));
+  for (const { room, piece, at } of targets) {
+    const end = at.map(v => v / 1000), tag = id + '/' + room + ' ' + piece;
+    assert.equal(w.free(...end, y, .24)?.room, room, tag);
+    privateTrip(w, own, start, end, y, tag);
+  }
+}
+console.log('Both bathroom corners now have three separate fixtures and private paths.');
