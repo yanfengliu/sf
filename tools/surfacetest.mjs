@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { Pass } from '../src/engine/common.js';
 import { surfaces, SURF_SIZE } from '../src/world/surfaces.js';
 import { BARK, BARKS, bakeBark } from '../src/world/assets/trees/bark.js';
-import { ArrayRT } from '../src/world/assets/trees/leaves.js';
+import { ArrayRT, bakeLeaves } from '../src/world/assets/trees/leaves.js';
+import { FOLIAGE } from '../src/world/assets/trees/foliage-specs.js';
 import { TreeLib } from '../src/world/assets/trees/draw.js';
 
 function recorder() {
@@ -74,6 +75,20 @@ function recorder() {
     assert.deepEqual([relief.name, relief.target, relief.layer, relief.rough], ['bark-relief', result, i, rough]);
   }
   done(tmp, 1 + new Set(BARKS.map(k => BARK[k].style)).size); result.dispose();
+}
+{
+  const { engine, draws, mips, done } = recorder(), r = engine.r;
+  Object.assign(r, { getClearColor: c => c, getClearAlpha: () => 0, setClearColor() {}, clear() {} });
+  const { near, far, species } = await bakeLeaves(engine, { plane: FOLIAGE.plane });
+  const tmp = draws[0].target, { sets, shoots } = species.plane;
+  assert.equal(tmp.textures.length, 3);
+  assert(sets[0].leaves.length && shoots[0].cards.length);
+  for (const [name, target] of [['leaf-down', near], ['shoot-down', far]]) {
+    const layers = draws.filter(d => d.name === name && d.target === target).map(d => d.layer);
+    assert.deepEqual(layers, Array.from({ length: target.depth }, (_, i) => i));
+  }
+  assert.deepEqual(mips, [...near.textures, ...far.textures]);
+  done(tmp, 4); near.dispose(); far.dispose();
 }
 {
   const { engine, draws, mips, done } = recorder(), lib = new TreeLib(engine), r = engine.r;
