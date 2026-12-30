@@ -83,3 +83,43 @@ for (const hz of [60, 120, 0]) {
   console.log('Stair camera', hz || 'mixed', 'vs 240 Hz, largest height and pitch errors', height, angle);
   assert(height < .008 && angle < .0025);
 }
+
+// Stand still inside a dining room while a door behind the player opens.
+// A close pass by the tip of the leaf can send the lens over the shoulder.
+function swing(hz, x, width, yaw) {
+  const camera = new PerspectiveCamera(58, 1.6);
+  const panel = { x, z: .94, y0: 0, y1: 2.08, vx: -width, vz: 0, door: 0, mark: 1 };
+  const state = { list: [panel], turned: [0] };
+  const hinges = { moved: new Map([['1:0', state]]) };
+  const floor = { room: 1, y: 0, over: 2.7 };
+  const ways = { wall: [], grid: [0, 0, 1, 1], cell: () => -1, gates: [], toPlan: (x, z) => [x, z],
+    frame: [0, 0, 1, 0, 0, 1], floor: () => floor };
+  const h = { i: 1, y: 0, ways, rooms: new Map([[1, { slot: 0, hung: [panel] }]]) };
+  const walker = { h, room: 1, feet: 0, over: floor.over, gates: [] };
+  const sf = { engine: { camera }, inside: { walker, hinges }, dress: { people: { draw: { visitor: {} } } } };
+  const c = { sf, pitch: -.28, yaw }, arm = new Shoulder();
+  arm.start(c);
+  arm.driver = { move() {} };
+  c.cam.position.set(0, 1.68, 0);
+  let prev;
+  for (let i = 0; i <= hz; i++) {
+    const u = Math.min(1, i / hz / .62), angle = u * u * (3 - 2 * u) * 1.567;
+    state.turned[0] = angle;
+    arm.place(c, 1 / hz);
+    const p = camera.position, a = p.x - panel.x, b = p.z - panel.z;
+    const co = Math.cos(angle), sn = Math.sin(angle);
+    const d = Math.max(0, Math.min(width, -a * co - b * sn));
+    const gap = Math.hypot(a + d * co, b + d * sn, Math.max(0, p.y - panel.y1));
+    assert(gap >= .1399, 'lens crossed the opening door');
+    // Compare the same 1/60 s moves on all three displays.
+    if (i % (hz / 60)) continue;
+    if (prev) {
+      assert(Math.hypot(p.x - prev.x, p.z - prev.z) < .15, 'arm jumped past the leaf');
+      assert(Math.abs(camera.rotation.x - prev.pitch) < .1, 'tilt jumped past the leaf');
+    }
+    prev = { x: p.x, z: p.z, pitch: camera.rotation.x };
+  }
+}
+for (const [x, width] of [[.39, .78], [.45, .9], [.36, .72], [.4, .84]]) {
+  for (const yaw of [0, -.28, .22]) for (const hz of [60, 120, 240]) swing(hz, x, width, yaw);
+}

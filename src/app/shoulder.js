@@ -14,13 +14,13 @@ const armBox = new Float64Array(9);
 // Shared by successive casts. Each segment can be listed in several
 // grid cells, and the second cast must see the walls afresh.
 let checked = new Uint32Array(0), visit = 0;
-function shortening(t, soft) {
+function shortening(t, soft, gapFloor) {
   // Coordinates are reversed for axes pointing away from the arm.
   // On each axis: a - soft*(t-q) <= v*q <= b + soft*(t-q).
   // Find the first t where the three intervals can share a q in [0,t].
   // Keep a shoulder-width lane usable beside a parallel wall.
   const gap = Math.max(armBox[0], -armBox[1], armBox[3], -armBox[4], armBox[6], -armBox[7]);
-  soft = Math.min(soft, Math.max(1, soft / .92) * Math.max(.24, gap * 1.8));
+  soft = Math.min(soft, Math.max(1, soft / .92) * Math.max(gapFloor, gap * 1.8));
   let first = 0;
   for (let j = 0; j < 9; j += 3) {
     const a = armBox[j], b = armBox[j + 1], v = armBox[j + 2];
@@ -39,7 +39,7 @@ function shortening(t, soft) {
 
 // Intersect the arm with the padded box around one vertical segment.
 // t is measured along the arm. A short end wall counts even at a grazing angle.
-export function cut(t, x, y, z, dx, dy, dz, a, b, c, d, bottom, top, r = radius, soft = 0) {
+export function cut(t, x, y, z, dx, dy, dz, a, b, c, d, bottom, top, r = radius, soft = 0, gapFloor = .24) {
   const pad = r + soft * t;
   if (Math.max(y, y + dy * t) < bottom - pad || Math.min(y, y + dy * t) > top + pad ||
       Math.min(x, x + dx * t) > Math.max(a, c) + 2 * pad || Math.max(x, x + dx * t) < Math.min(a, c) - 2 * pad ||
@@ -62,7 +62,7 @@ export function cut(t, x, y, z, dx, dy, dz, a, b, c, d, bottom, top, r = radius,
     else { lo = Math.max(lo, right / k); hi = Math.min(hi, left / k); }
     if (hi < lo) return t;
   }
-  return soft ? shortening(t, soft) : lo;
+  return soft ? shortening(t, soft, gapFloor) : lo;
 }
 
 // The entrance strip in a floor plan ends at the pavement. A camera
@@ -159,15 +159,18 @@ function house(sf, h, x, y, z, dx, dy, dz, feet, soften) {
   }
   // Hinges are world coordinates. A folded panel returns to its track
   // from the centre joint. Use the same angle as the door shader.
-  const hinges = sf.inside.hinges;
+  // A leaf can sweep across a stationary player's shoulder. Keep
+  // the wider part of the taper close to both halves of the door,
+  // even at rest, so the arm needn't jump when the door starts.
+  const hinges = sf.inside.hinges, doorSpread = .77;
   for (const room of h.rooms.values()) if (room.slot >= 0) for (const q of room.hung ?? []) {
     if (Math.abs(q.x - x) > 6 || Math.abs(q.z - z) > 6) continue;
     const moving = hinges.moved.get(h.i + ':' + q.door);
     const j = moving?.list.findIndex(leaf => leaf.mark === q.mark);
     const angle = moving?.turned[j] ?? hinges.front(h.i, q.door)?.inner?.[q.mark] ?? 0, C = Math.cos(angle), S = Math.sin(angle), m = q.fold ? .5 : 1;
     const ex = q.x + (q.vx * C - q.vz * S) * m, ez = q.z + (q.vx * S + q.vz * C) * m;
-    t = cut(t, x, y, z, dx, dy, dz, q.x, q.z, ex, ez, q.y0, q.y1, radius, soften);
-    if (q.fold) t = cut(t, x, y, z, dx, dy, dz, ex, ez, q.x + q.vx * C, q.z + q.vz * C, q.y0, q.y1, radius, soften);
+    t = cut(t, x, y, z, dx, dy, dz, q.x, q.z, ex, ez, q.y0, q.y1, radius, soften, doorSpread);
+    if (q.fold) t = cut(t, x, y, z, dx, dy, dz, ex, ez, q.x + q.vx * C, q.z + q.vz * C, q.y0, q.y1, radius, soften, doorSpread);
   }
   return t;
 }
@@ -353,6 +356,10 @@ export class Shoulder {
     // Keep mouse movement immediate and give framing priority.
     let adjust = this.tilt + correction;
     if (h && !this.snap && this.adjust !== undefined) {
+      // Start following the body down before a moving panel turns
+      // the last few centimetres of the arm vertical in one frame.
+      const reserve = margin * (.99 - .65 * close);
+      adjust = Math.min(adjust, aim + reserve - pitch);
       adjust = clamp(adjust, this.adjust - 5.4 * dt, this.adjust + 5.4 * dt);
     }
     const look = clamp(pitch + adjust, lowest, aim + margin);
