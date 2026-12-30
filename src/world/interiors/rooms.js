@@ -1547,9 +1547,91 @@ function bathOverBath(P, bath) {
   wet(P, next);
 }
 
+// A bedroom can wrap behind a shared stair. If only a window ledge
+// joins its halves, put a short turn in the private hall to serve the
+// daylight end. Use the unlit side beside the bath as a laundry.
+function stairBedroom(P, bed, h) {
+  if (bed.area < 20 || bed.loops.length !== 1 || bed.loops[0].length < 8 || !bed.wins.length ||
+      bed.step || bed.stairway || bed.cellar || bed.public) return;
+  const doors = z => P.doors.filter(d => d.a === z.id || d.b === z.id);
+  const list = doors(bed), entry = list[0], hall = P.zones[entry?.b];
+  if (list.length !== 1 || entry.a !== bed.id || entry.kind !== 'door' || hall?.name !== 'hall' ||
+      hall.home !== h.id || hall.step || hall.stairway || entry.p[0] !== entry.q[0]) return;
+  const own = P.zones.filter(z => z.home === h.id && z.k === bed.k);
+  if (own.some(z => z.name === 'laundry')) return;
+  for (const stair of P.zones) {
+    if (stair.k !== bed.k || stair.home >= 0 || stair.use !== 'stair') continue;
+    const [x, z, X, Z] = stair.b, end = bed.b[1], seam = Math.round((x + X) / 2);
+    if (x - bed.b[0] < 1500 || bed.b[2] - X < 1500 || end < z || end > z + 500 ||
+        bed.b[3] <= Z || bed.b[3] > Z + 1200) continue;
+    const side = entry.p[0] > X ? -1 : entry.p[0] < x ? 1 : 0;
+    if (!side || bed.wins.some(w => (w.at[0] - seam) * side < w.w * 500 + 90)) continue;
+    const cut = bed.b.slice();
+    cut[side < 0 ? 0 : 2] = seam;
+    const utility = within(bed.loops, cut), day = minus(bed.loops, cut);
+    if (area(day) < 13 || area(utility) < 5 || area(utility) > 11 || touching(day, utility) > 480) continue;
+    const bath = own.find(q => q.name === 'bath' && touching(q.loops, utility) > 1200);
+    const inner = bath && doors(bath).find(d => d.b === hall.id && d.kind === 'door');
+    const width = 860, jamb = 110;
+    if (!inner || inner.p[1] !== inner.q[1] || inner.w > width || entry.w > width) continue;
+    // Keep the laundry and bathroom leaves at opposite ends of the
+    // return. Both openings need clear turning space on the inside.
+    const start = side < 0 ? bath.b[2] - jamb - width : bath.b[0] + jamb;
+    if (!fitsFrame(P, bath, hall, 1, inner.p[1], start, width)) continue;
+    const wall = side < 0 ? x : X, turn = wall + side * 1020;
+    const rect = (a, b, lo, hi) => [Math.min(a, b), lo, Math.max(a, b), hi];
+    for (const other of own) {
+      if (other === bed || other.name !== 'bed' || other.step || other.stairway || !other.wins.length) continue;
+      const links = doors(other), gate = links[0];
+      if (links.length !== 1 || gate.a !== other.id || gate.b !== hall.id || gate.kind !== 'door' ||
+          gate.p[0] !== gate.q[0] || side * (wall - gate.p[0]) < 500) continue;
+      const c = near(P, hall, other).find(s => s.a[0] === gate.p[0] && s.b[0] === gate.p[0] && s.len >= 930 && s.len <= 1350);
+      if (!c) continue;
+      const lo = Math.min(c.a[1], c.b[1]), hi = Math.max(c.a[1], c.b[1]);
+      if (end - hi < 700 || end - hi > 2000) continue;
+      const arm = rect(turn, gate.p[0], lo, hi), leg = rect(turn, wall, hi, end);
+      if ([arm, leg].some(r => overlap(other.loops, r) < size(r) - .001)) continue;
+      const left = minus(minus(other.loops, arm), leg);
+      if (area(left) < 13) continue;
+      const passage = join([hall.loops, within(other.loops, arm), within(other.loops, leg)]);
+      const laundry = { id: P.zones.length, k: bed.k, y: bed.y, h: bed.h, home: h.id, name: 'laundry',
+        use: 'small', area: 0, loops: [], wins: [], lit: 0, front: 0, rear: 0 };
+      P.zones.push(laundry);
+      const trial = { ...P, doors: P.doors.filter(d => d !== gate) };
+      let first, second;
+      if (!reshape(P, [[other, left], [bed, day], [hall, passage], [laundry, utility]], () => {
+        if (!fitsFrame(P, laundry, hall, 0, entry.p[0], end + jamb, width)) return false;
+        first = door(trial, other, hall, 'door', width, 820);
+        second = door(trial, bed, hall, 'door', width, 820);
+        return first && second;
+      })) { P.zones.pop(); continue; }
+      const wash = { ...entry, id: P.doors.length, a: laundry.id, p: entry.p.slice(), q: entry.q.slice() };
+      const frame = (d, axis, from) => {
+        const low = d.p[axis] < d.q[axis] ? d.p : d.q;
+        const high = low === d.p ? d.q : d.p;
+        low[axis] = from; high[axis] = from + width; d.w = width;
+      };
+      frame(wash, 1, end + jamb);
+      frame(inner, 0, start);
+      P.doors.push(wash);
+      Object.assign(gate, first, { id: gate.id, aisle: true });
+      Object.assign(entry, second, { id: entry.id, aisle: true });
+      for (const d of P.doors) if (d.b === hall.id && d.kind === 'door' &&
+          /^(bath|kitchen|laundry)$/.test(P.zones[d.a].name)) d.aisle = true;
+      wet(P, laundry);
+      return;
+    }
+  }
+}
+
 // Leave room for cooking, sleeping and washing before fitting furniture.
 function compactHomes(P) {
   for (const flat of P.zones) {
+    if (flat.name === 'bed') {
+      const h = P.homes[flat.home];
+      if (h?.kind === 'home' && h.floors.length === 1) stairBedroom(P, flat, h);
+      continue;
+    }
     if (flat.name !== 'bath' && flat.name !== 'wc' && flat.name !== 'kitchen' &&
         (flat.name !== 'studio' || !flat.cook || flat.area > 15)) continue;
     if (flat.step || flat.cellar || flat.stairway) continue;

@@ -728,3 +728,37 @@ for (const [id, unit, count, people, bath, sleeping] of [
   }
 }
 console.log('Both private baths, four beds, pantry shelves and kitchen appliances passed.');
+
+// Two halves of this bedroom met behind the shared stair, in a
+// 316 mm strip under the back window. Use both bed approaches and
+// the new laundry from inside the original apartment entrance.
+{
+  const id = 1925, house = layout(all[id], openings(all[id]), known[id]), { P, F } = house;
+  const w = new Ways(ways(house)), own = i => P.zones[i]?.home === 0;
+  privateRooms(house, id, 0);
+  assert.equal(P.homes.length, 7);
+  assert.equal(P.tastes[0].people, 4);
+  assert(own(spotOf(house, { home: 0 }, place, w).room));
+  const rooms = P.zones.filter(z => own(z.id));
+  assert.equal(rooms.reduce((sum, z) => sum + z.wins.length, 0), 24);
+  assert.deepEqual(rooms.filter(z => z.name === 'bed').map(z => z.wins.length), [4, 5]);
+  const laundry = rooms.find(z => z.name === 'laundry');
+  assert(laundry && F.pieces.some(p => p.room === laundry.id && p.kind === 'dryer'));
+  const targets = F.uses.filter(u => u.unit === 0 && !u.on && /^(wash|cook|sleep)$/.test(u.kind));
+  assert.equal(targets.length, 12);
+  assert.deepEqual(targets.filter(u => u.kind === 'sleep').map(u => [u.room, u.places]), [[7, 2], [8, 2]]);
+  assert(targets.some(u => u.room === laundry.id && u.piece === 'washer'));
+  const entry = w.doors.find(d => d.kind === 'front' && own(d.a)), start = side(entry, .345);
+  const first = w.doors.find(d => d.a === 7 && d.b === entry.a);
+  const bend = [start[0], side(first, -.345)[1]];
+  for (const u of targets) {
+    const tag = id + '/' + u.room + ' ' + u.piece, end = u.at.map(v => v / 1000);
+    const gate = w.doors.find(d => d.a === u.room && d.b === entry.a);
+    assert(gate && (u.kind !== 'sleep' || gate.w >= .82), tag);
+    assert.equal(w.free(...end, entry.y, .24)?.room, u.room, tag);
+    const path = [start, ...(u.kind === 'sleep' ? [bend] : []), side(gate, -.345), side(gate, .28), end];
+    for (let j = 1; j < path.length; j++)
+      privateTrip(w, i => i === entry.a || i === u.room, path[j - 1], path[j], entry.y, tag);
+  }
+}
+console.log('Both daylight bedrooms and all twelve private destinations around the shared stair passed.');
