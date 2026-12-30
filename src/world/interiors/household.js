@@ -1,5 +1,50 @@
 import { area, holds, join, minus, overlap, within } from './shape.js';
 
+// A run of hall baths on one floor can leave a downstairs bedroom
+// with no bath at all. Exchange rooms on the same plumbing stack.
+// Leave private suites and the household's total alone.
+function bathFloors(P, h) {
+  if (P.homes.length !== 1 || h.baths < 3) return;
+  const floors = new Map(h.floors.map(k => [k, { k, beds: 0, count: 0, shared: [], spare: [] }]));
+  for (const z of P.zones) {
+    const f = floors.get(z.k);
+    if (!f || z.home !== h.id || z.public) continue;
+    if (z.name === 'bed' || z.name === 'guest') f.beds++;
+    if (z.name === 'bath') f.count++;
+    if (z.name !== 'bath' && z.name !== 'closet' || z.wins.length || z.cellar || z.step || z.stairway) continue;
+    const doors = P.doors.filter(d => d.a === z.id || d.b === z.id);
+    const d = doors[0], hall = P.zones[d?.b];
+    if (doors.length !== 1 || d.kind !== 'door' || d.a !== z.id || hall?.use !== 'hall' || hall.home !== h.id) continue;
+    if (z.name === 'bath') f.shared.push(z);
+    else {
+      const [x, y, X, Y] = z.b;
+      if (z.area >= 4.5 && z.area <= 7.5 && Math.min(X - x, Y - y) >= 1380 &&
+          z.area > (X - x) * (Y - y) * .00000089) f.spare.push(z);
+    }
+  }
+  const all = [...floors.values()].sort((a, b) => a.count - b.count);
+  for (const target of all) {
+    if (!target.beds || target.count >= Math.ceil(target.beds / 2)) continue;
+    let best;
+    for (const f of all) if (f !== target && Math.abs(f.k - target.k) === 1 &&
+        f.shared.length >= 3 && f.count > Math.ceil(f.beds / 2)) {
+      for (const bath of f.shared) for (const spare of target.spare) {
+        const covered = overlap(spare.loops, bath.b);
+        if (covered < spare.area * .82) continue;
+        const score = covered / spare.area + Math.min(spare.area, 6) / 12;
+        if (!best || score > best.score) best = { f, bath, spare, score };
+      }
+    }
+    if (!best) continue;
+    const { f, bath, spare } = best;
+    f.shared.splice(f.shared.indexOf(bath), 1);
+    f.count--; target.count++;
+    bath.name = 'closet'; spare.name = 'bath';
+    P.wets.set(f.k, (P.wets.get(f.k) ?? []).filter(z => z !== bath));
+    P.wets.set(target.k, [...(P.wets.get(target.k) ?? []), spare]);
+  }
+}
+
 // Room counts in the source are estimates for a larger floor or a whole
 // building. A flat may have fewer bedrooms after dividing the landing.
 // Count the finished bedrooms and guest rooms before fitting the plumbing.
@@ -7,7 +52,12 @@ import { area, holds, join, minus, overlap, within } from './shape.js';
 // for laundry first, then a place to work or keep food near the kitchen.
 export function serviceRooms(P) {
   for (const h of P.homes) {
-    if (h.kind !== 'home' || h.floors.length !== 1 || h.baths < 2 || h.baths <= Math.ceil((h.beds + 1) / 2)) continue;
+    if (h.kind !== 'home') continue;
+    if (h.floors.length !== 1) {
+      bathFloors(P, h);
+      continue;
+    }
+    if (h.baths < 2 || h.baths <= Math.ceil((h.beds + 1) / 2)) continue;
     const rooms = P.zones.filter(z => z.home === h.id && !z.public);
     const sleepers = rooms.filter(z => z.name === 'bed' || z.name === 'guest').length;
     const baths = rooms.filter(z => z.name === 'bath');

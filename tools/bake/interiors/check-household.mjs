@@ -2,12 +2,14 @@
 // The bedroom count of a building does not determine the number of
 // bathrooms in each flat. Inspect the furnished, private rooms together.
 import assert from 'node:assert/strict';
-import { records, facts } from './pool.mjs';
 import { openings } from '../../../src/world/buildings/openings.js';
 import { layout } from '../../../src/world/interiors/inside.js';
 import { Ways, ways } from '../../../src/world/interiors/ways.js';
 
-const all = records(), known = facts(), checks = [
+const districts = process.argv.includes('--districts');
+if (districts) process.env.CITY = 'c24684';
+const { records, facts } = await import('./pool.mjs');
+const all = records(), known = facts(), checks = districts ? [] : [
   // Site, household, full baths, uses of the former hall baths.
   [670, 0, 1, { 6: 'store' }],
   [1201, 2, 1, { 13: 'laundry' }],
@@ -82,7 +84,7 @@ for (const [i, id, count, changes] of checks) {
 
 // Include the actual working points on each changed floor. The top
 // study begins on a private stair. The others start at the flat door.
-const floors = [
+const floors = districts ? [] : [
   // Site, home, bath, total homes, residents, bed places, windows in bath.
   [1672, 0, 15, 1, 3, 5, 1],
   [1484, 2, 23, 5, 1, 4, 2],
@@ -128,4 +130,31 @@ for (const [i, id, room, count, residents, places, glass] of floors) {
   roundTrips(w, own, tag, uses, start, bath.y);
   rooms++;
 }
-console.log({ households: checks.length + floors.length, rooms, walks });
+// On the middle floor three baths stood in a row. Keep all five
+// baths, including the one shared by the two upstairs bedrooms.
+if (districts) {
+  const i = all.findIndex(q => q.town === 24684), r = all[i];
+  const L = layout(r, openings(r), known[i]), { P, F } = L, w = new Ways(ways(L));
+  const baths = P.zones.filter(z => z.home === 0 && z.name === 'bath');
+  assert.equal(P.homes.length, 1);
+  assert.equal(P.tastes[0].people, 7);
+  assert.equal(known[i].homes[0][1], 5);
+  assert.equal(P.homes[0].baths, known[i].homes[0][1]);
+  assert.deepEqual(baths.map(z => z.k).sort(), [0, 1, 1, 2, 2]);
+  for (const zone of baths) {
+    const d = w.doors.find(t => t.a === zone.id), tag = 'c24684/' + zone.id;
+    assert(d && P.zones[d.b].name === 'hall', tag);
+    const start = d.at.map((v, j) => v - (d.deep + .36) * d.n[j]);
+    assert.equal(w.free(...start, d.y, .24)?.room, d.b, tag);
+    const uses = F.uses.filter(u => u.room === zone.id && !u.on && u.kind === 'wash');
+    assert(uses.some(u => u.piece === 'toilet') && uses.some(u => /^(basin|vanity)$/.test(u.piece)) &&
+      uses.some(u => /^(shower|tub)$/.test(u.piece)), tag);
+    roundTrips(w, id => id === zone.id || id === d.b, tag, uses, start, d.y);
+    rooms++;
+  }
+  for (const id of [13, 15]) {
+    assert.equal(P.zones[id].name, 'closet');
+    assert(F.pieces.some(p => p.room === id && p.kind === 'rail'));
+  }
+}
+console.log({ households: checks.length + floors.length + Number(districts), rooms, walks });
