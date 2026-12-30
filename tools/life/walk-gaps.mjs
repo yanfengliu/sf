@@ -105,7 +105,7 @@ const limits = {
   hyde:    [66, 6, 12, 3],
   square:  [500, 108, 302, 22],
   plaza:   [40, 3, 4, 3],
-  pier:    [214, 37, 121, 13],
+  pier:    [220, 34, 115, 12],
   market:  [63, 3, 6, 2],
 };
 const selected = process.argv.slice(2);

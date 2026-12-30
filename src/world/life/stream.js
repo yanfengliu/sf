@@ -1005,6 +1005,31 @@ export class Stream {
   oneOf(n, area, u) { const a = n.afirst[area], b = n.afirst[area + 1]; if (b <= a) return [n.aat[area * 2], n.aat[area * 2 + 1]]; const c = a + Math.min(b - a - 1, Math.floor(u * (b - a))); return [n.cxz[c * 2], n.cxz[c * 2 + 1]]; }
   busy(x, z, t0, t1, r) { const i = Math.floor(x / 2), j = Math.floor(z / 2); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of this.busyAt.get((i + a) * 65536 + j + b) ?? []) if (q[2] < t1 && q[3] > t0 && hyp(q[0] - x, q[1] - z) < r) return true; return false; }
   take(x, z, t0, t1, g = null) { const k = Math.floor(x / 2) * 65536 + Math.floor(z / 2), l = this.busyAt.get(k), q = [x, z, t0, t1, g]; if (l) l.push(q); else this.busyAt.set(k, [q]); return q; }
+  // A row of four can reach over a metre beyond its centre. Before
+  // dispatch, move anyone blocking a through path up to one short
+  // step aside, leaving the group's destination in place.
+  clearLane(sheet, area, group, t0, t1) {
+    const n = sheet.net;
+    for (const p of group) {
+      const x = p.x - sheet.x, z = p.z - sheet.z, near = n.near(x, z, .42);
+      if (!near) continue;
+      const [e, at, distance] = near, kind = n.kind[e];
+      if (kind !== WAY.PATH && kind !== WAY.WALK) continue;
+      const q = n.at(e, at, Q8);
+      if (distance > q[2]) continue; // already outside the measured lane
+      const push = Math.min(.62, .72 - distance);
+      const a = x + push * (distance > .001 ? (x - q[0]) / distance : -q[4]);
+      const b = z + push * (distance > .001 ? (z - q[1]) / distance : q[3]);
+      // Stay in the same ground cell, away from doors and other paths.
+      const X = a + sheet.x, Z = b + sheet.z;
+      if (Math.floor(X) !== Math.floor(p.x) || Math.floor(Z) !== Math.floor(p.z)) continue;
+      if (n.de?.includes(e)) continue;
+      if (!this.plazaLine(n, area, x, z, a, b) || n.barriers && n.blocked(x, z, a, b)) continue;
+      if (n.near(a, b, .45)) continue;
+      if (this.gap(X, Z, t0, t1) < .65 || group.some(other => p !== other && hyp(X - other.x, Z - other.z) < .62)) continue;
+      p.x = X; p.z = Z;
+    }
+  }
   // A free spot for hop number h of a stay: { x, z, at: [{ x, z, dir, move }] } (x, z from the middle of the sheet, `at` in the city). from: not farther than reach from there.
   spot(sheet, it, h, from, t0, t1, count, till = t1) {
     const n = sheet.net, { S, P } = it.f, i = it.i, rows = this.ids(it), id = P.id[rows[0]], style = styles[S.sx[i]] ?? styles[0], how = S.sx[i] === CALL && h === 1 ? 'view' : style[0], reach = style[3] ?? 6, key = id * 37 + h, u = (w, j = 0) => R(w, key, S.st[i] * 64 + j), place = (x, z, face, room) => { const at = []; form(how, count, x + sheet.x, z + sheet.z, face, room, key, (k, a, b, dir, role) => { at[k] = { x: a, z: b, dir, move: moveOf(role, P.id[rows[k]] ?? id, h) }; });
@@ -1037,6 +1062,9 @@ export class Stream {
       })) continue;
       if (n.unsuitable && at.some(q => n.unsuitable(q.x - sheet.x, q.z - sheet.z))) continue;
       if (j < 36 && count > 1 && at.some(q => !this.stands(n, A, q.x - sheet.x, q.z - sheet.z) || n.lakes && n.deep(q.x - sheet.x, q.z - sheet.z) > 0.1 && !n.deep(x, z))) continue; const v = -Math.max(0, need - room) * 2 - (view === VIEW.point ? hyp(x - vx, z - vz) * 0.018 : 0) - Math.abs(room - 0.7) * (loose ? 0.12 : 0.25) + u('taste', j) * 0.7 - (from ? Math.abs(hyp(x - from.x, z - from.z) - reach * 0.5) / reach : 0); if (v < top) continue; if (at.some(q => this.busy(q.x, q.z, t0, t1, count > 1 ? Math.max(0.62, apart * 0.68) : apart))) continue; found++; top = v; best = { x, z, at }; }
+    if (best && count > 3 && how === 'row' && t0 >= this.T && !from &&
+        !n.stairLanes && !n.raised?.has(A) && !n.lift?.has(a) && !(sheet.name === 'E2' && Gate.lookout(sheet, A)))
+      this.clearLane(sheet, A, best.at, t0, t1);
     if (!best && wideGap < (count > 1 ? 1.15 : 0.7) && !from && !n.lift?.has(a)) best = this.aside(sheet, A, vx, vz, u, place, t0, t1);
     if (!best) { const c = tight ?? this.cell(n, A, u('cell', 99)); best = { x: c[0], z: c[1], at: place(c[0], c[1], u('face', 99) * TAU, 0.4) }; } return best;
   }

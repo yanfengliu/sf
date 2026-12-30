@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { Stream, PIECE } from '../../src/world/life/stream.js';
 import { END, Net } from '../../src/world/life/net.js';
 import { M } from '../../src/world/life/styles.js';
+import { WAY } from '../../src/life/way.js';
+import { act } from '../../src/life/acts.js';
 
 const gx = -19, gz = 81;
 function scene(at = 2.4) {
@@ -52,6 +54,72 @@ function scene(at = 2.4) {
   assert.equal(s.pass(g, p, q, seg, 10, [moving]), undefined);
   s.cellsOf(net, 0).clear();
   assert.equal(via(), undefined);
+}
+
+// A person at the end of a group can stand right on the through
+// path even though the party's centre and the other people are clear.
+{
+  const s = new Stream(), net = Object.assign(Object.create(Net.prototype), scene().net, {
+    m: 1, kind: [WAY.PATH], len: [4.8], first: [0, 2], xz: [0, 0, 4.8, 0], half: [55, 55]
+  });
+  const sheet = { name: 'K4', x: gx, z: gz, net };
+  function place(z = .1, d = 1) {
+    const visitor = { x: gx + 1.8, z: gz + z }, friend = { x: gx + 1.8 + d, z: gz + .9 };
+    s.clearLane(sheet, 0, [visitor, friend], 10, 20);
+    assert.deepEqual(friend, { x: gx + 1.8 + d, z: gz + .9 });
+    assert.equal(visitor.x, gx + 1.8);
+    return +(visitor.z - gz).toFixed(4);
+  }
+  assert.equal(place(), .72);
+  assert.equal(place(-.1), -.72);
+  assert.equal(place(0), .62);
+  assert.equal(place(.46), .46);
+  net.half.fill(12);
+  assert.equal(place(.25), .25, 'already outside the walking lane');
+  net.half.fill(55);
+  const guest = { x: gx + 1.8, z: gz + .6 };
+  s.clearLane({ ...sheet, z: gz + .5 }, 0, [guest], 10, 20);
+  assert.equal(guest.z, gz + .6, 'leave the ground cell unchanged');
+  assert.equal(place(.1, 0), .1); // do not lean into a companion
+  s.take(gx + 1.8, gz + .9, 19, 21);
+  assert.equal(place(), .1);
+  s.busyAt.clear();
+  net.unsuitable = (x, z) => z > .4;
+  assert.equal(place(), .1);
+  net.unsuitable = null;
+  net.lakes = [{}];
+  net.wet = () => true;
+  assert.equal(place(), .1);
+  net.lakes = null;
+  net.barriers = [1.8, .4, 1, 0, .25, .02];
+  assert.equal(place(), .1);
+  net.barriers = null;
+  net.kind[0] = WAY.SIGNAL;
+  assert.equal(place(), .1);
+  net.kind[0] = WAY.WALK;
+  assert.equal(place(), .72);
+  net.de = new Uint16Array([0]);
+  assert.equal(place(), .1, 'leave clearance by entrances');
+  net.de = null;
+  Object.assign(net, { aview: [0], aat: [2.4, .4], cside: Array(8).fill(150) });
+  const S = { sx: [act.stop], sk: [END.area], sp: [0], st: [25], sw: [0], sq: [1, 2, 3] };
+  const it = { i: 0, f: { S, sf: [0, 3], P: { id: [1, 2, 3, 4] } } };
+  net.raised = new Set([0]);
+  const raised = s.spot(sheet, it, 0, null, 10, 20, 4);
+  net.raised = null;
+  const next = s.spot(sheet, it, 0, null, 10, 20, 4);
+  assert.equal(next.x, raised.x);
+  assert.equal(next.z, raised.z);
+  assert.deepEqual(next.at.slice(1), raised.at.slice(1));
+  assert(raised.at[0].z - gz < .1 && Math.abs(next.at[0].z - raised.at[0].z - .62) < 1e-6);
+  s.T = 11;
+  assert.deepEqual(s.spot(sheet, it, 0, null, 10, 20, 4), raised, 'do not move a row already standing here');
+  s.play = { over: () => true };
+  assert.equal(place(), .1);
+  s.play = null;
+  Object.assign(net, { m: 2, kind: [WAY.WALK, WAY.PATH], len: [4.8, 4.8], first: [0, 2, 4],
+    grid: null, xz: [0, 0, 4.8, 0, 0, .9, 4.8, .9], half: [55, 55, 55, 55] });
+  assert.equal(place(), .1, 'avoid stepping into another through path');
 }
 
 // An oncoming walker between two people waiting at the curb. A full
