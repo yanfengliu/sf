@@ -443,11 +443,17 @@ export class Stream {
     const along = clamp(((ax - s.X[i]) * tx + (az - s.Z[i]) * tz) / (span * span), 0, 1);
     const width = s.H[i] + (s.H[i + 1] - s.H[i]) * along;
     const max = Math.min(.8, .60 * Math.min(j, 1 - j) * l);
+    const preferred = side < -.02 ? -1 : 1;
     let best = before + .045, bend;
-    for (const sign of side < -.02 ? [-1, 1] : [1, -1]) {
+    for (let trial = 0; trial < 4; trial++) {
+      // A full step aside can put us into the next person at the curb.
+      // On a measured lane, try half the shift if both sides failed.
+      if (trial === 2 && (plaza || bend || before > .42)) break;
+      const half = trial >= 2, sign = trial % 2 ? -preferred : preferred;
       const room = plaza ? max : Math.min(max, width - sign * shift);
       if (room < .15) continue;
-      const off = sign * Math.min(room, .62 - sign * side);
+      const off = sign * Math.min(room, .62 - sign * side) * (half ? .5 : 1);
+      if (half && Math.abs(off) < .1) continue;
       const x = ax - off * tz / span, z = az + off * tx / span;
       const { net, x: xo, z: zo } = g.sheet;
       if (net.barriers && (net.blocked(q.x - xo, q.z - zo, x - xo, z - zo) ||
@@ -458,7 +464,8 @@ export class Stream {
       const first = clearance(q.x, q.z, t, x, z, when);
       if (first <= best) continue;
       const score = Math.min(first, clearance(x, z, when, q.x1, q.z1, q.until)) - .045 * Math.abs(off);
-      if (score <= best) continue;
+      // Keep more space when both walkers are moving.
+      if (score <= best || half && score < (standing ? .2 : .3)) continue;
       if (plaza && (!this.plazaLine(net, s.plaza, x - xo, z - zo, q.x - xo, q.z - zo) ||
           !this.plazaLine(net, s.plaza, x - xo, z - zo, q.x1 - xo, q.z1 - zo))) continue;
       best = score;

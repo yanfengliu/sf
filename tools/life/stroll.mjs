@@ -54,6 +54,43 @@ function scene(at = 2.4) {
   assert.equal(via(), undefined);
 }
 
+// An oncoming walker between two people waiting at the curb. A full
+// step to either side puts the walker straight into the waiting line.
+{
+  const { s, g, p, seg, net, q } = scene();
+  const lane = { ...seg, plaza: undefined, H: [.9, .9] };
+  s.goes(q.x1, gz - .035, 10, q.x, gz - .035, q.until, {}, {});
+  const waiting = gap => {
+    s.busyAt.clear();
+    for (const side of [-1, 1]) s.take(gx + 2.4, gz + side * gap, 5, 20);
+  };
+  const via = () => s.pass(g, p, q, lane, 10, s.around(q.x, q.z, q.x1, q.z1, 10, q.until, g, p));
+  waiting(.63);
+  const before = { ...q }, detour = via();
+  assert(detour, 'take a short step between the oncoming walker and the curb');
+  assert.deepEqual(q, before);
+  const [x, z, when] = detour;
+  assert(Math.abs(x - gx - 2.4) < 1e-6 && Math.abs(when - (10 + q.until) / 2) < 1e-6);
+  for (const hz of [60, 120, 240]) {
+    const frames = Math.round((q.until - 10) * hz);
+    for (let i = 0; i <= frames; i++) {
+      const u = i / frames;
+      const a = q.x + (q.x1 - q.x) * u, b = (z - gz) * 2 * Math.min(u, 1 - u);
+      const other = q.x1 + (q.x - q.x1) * u;
+      assert(Math.hypot(a - other, b + .035) > .30);
+      for (const side of [-1, 1]) assert(Math.hypot(a - gx - 2.4, b - side * .63) > .30);
+    }
+  }
+  net.barriers = [2.4, 0, 1, 0, .2, .8];
+  assert.equal(via(), undefined);
+  net.barriers = null;
+  waiting(.55);
+  assert.equal(via(), undefined, 'no room for two moving walkers');
+  s.moving.clear();
+  s.take(gx + 2.4, gz - .035, 5, 20);
+  assert(via(), 'one walker can still pass between stationary visitors');
+}
+
 // The visitor stands closer to the start this time. Aiming for an
 // empty midpoint still leads through the visitor on the first stride.
 // Sample the emitted pieces at all three rates, using the packed world coordinates.
