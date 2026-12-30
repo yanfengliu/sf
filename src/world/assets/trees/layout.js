@@ -1,5 +1,5 @@
 // Where every tree of a forest stands, which individual it is and what the graphics card is told about it. Only numbers, no three.js: a helper can do it while the page draws.
-//   layout(src, models, more) -> { n, D, C, M, G, S, start, cx0, cz0, bw, bh, blocks }
+//   layout(src, models, more) -> { n, columns, D, C, M, G, S, start, cx0, cz0, bw, bh, blocks }
 // src: the `trees` entry of trees.bin as plain columns: n, species, hero, own, at, size, kind, seed, tint, cuts, cut; or a list of { x, y, z, id, H, R, seed, yaw?, k?, street?, cut? } with y the ground height; `k` forces one
 // individual (in the file: bits 2 and up of kind[1], less one), `cut` are planes as in clear.js. models: { id, k, H, R, i: number of the model, lee, vary }, all there are.
 // more: foot[i]: height of the ground at the foot of each tree of the file; bare[i]: that tree stands on a sidewalk. Trees there, and all from the city's list of street trees, have no leaves below head height.
@@ -11,6 +11,9 @@ import { PER, WIDE as ROW, pack } from './table.js';
 import { packed } from './clear.js';
 import { clamp } from './util.js';
 export const CELL = 48, SPAN = 9, GROUP = 4, WIDE = SPAN * GROUP;
+// Offsets in D for the camera, selection, shadows and culling. The worker
+// sends them with the arrays so each reader knows the shape of its rows.
+const columns = { step: 12, foot: 1, sx: 5, sy: 6, sooner: 7, trim: 9, near: 11 };
 // The low four bits of an aerial tint select one of sixteen brightness levels.
 const light = Array.from({ length: 16 }, (_, i) => 0.7 * 2 ** (i / 15));
 // How much nearer than its size a tree gives way to its next, coarser version; the impostors work out the same for themselves (shaders.js). big: width times height, hidden: nobody sees it from a street
@@ -56,5 +59,5 @@ export function layout(src, models, { foot = null, bare = null } = {}) {
   }
   const ball = (a, b) => { let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; for (let i = a * 4; i < b * 4; i += 4) { const x = C[i], y = C[i + 1], z = C[i + 2], r = C[i + 3]; if (x - r < x0) x0 = x - r; if (y - r < y0) y0 = y - r; if (z - r < z0) z0 = z - r; if (x + r > x1) x1 = x + r; if (y + r > y1) y1 = y + r; if (z + r > z1) z1 = z + r; } return { center: { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2 }, radius: Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 }; };
   const blocks = [], per = WIDE * WIDE, cs = SPAN * SPAN; if (n) for (let k = 0; k < bw * bh; k++) { const a = start[k * per], b = start[(k + 1) * per]; if (a === b) continue; const o = { a, b, s: ball(a, b), kids: [] }; for (let j = 0; j < GROUP * GROUP; j++) { const u = start[k * per + j * cs], v = start[k * per + (j + 1) * cs]; if (v > u) o.kids.push({ a: u, b: v, s: ball(u, v) }); } blocks.push(o); }
-  return { n, D, C, M, G, S, start, cx0, cz0, bw, bh, blocks };
+  return { n, columns, D, C, M, G, S, start, cx0, cz0, bw, bh, blocks };
 }
