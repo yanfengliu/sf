@@ -121,13 +121,124 @@ for (const [g, ...l] of [[0, 'run', 'shuffle', 'cheer', 'clap'], [1, 'racket', '
 const CLUBS = new Set([M.walk, M.idle, M.look, M.run, M.chat, M.listen, M.racket, M.shuffle, M.forehand, M.backhand, M.service]), MITTS = new Set([M.walk, M.idle, M.look, M.run, M.chat, M.listen, M.shuffle, M.fielding, M.crouch, M.cheer, M.clap]); // movements in whose rows a racket or a bat, and a glove, get their place from the hand
 const W0 = {}; // where a swing is
 
-// A turn may span two queued pieces. Only look ahead across one
-// continuous level stride, never across a cut, a stair or a vehicle.
-const PREVIEW = .09;
-function joined(a, i, b, j) {
+// Only preview one continuously timed step, never a route edit,
+// a vehicle, or a rise beyond the tilt the feet can follow.
+// Leave a little room below the 1.7 radian limit for changes of pace.
+const PREVIEW = .09, TWIST = 1.64, PINS = 9;
+function smooth(t) { return t * t * (3 - 2 * t); }
+function gentle(a, i) {
+  const x = a[i + 5] - a[i + 2], y = a[i + 6] - a[i + 3], z = a[i + 7] - a[i + 4];
+  return y * y <= .18 * .18 * (x * x + z * z);
+}
+function joined(a, i, b, j, slopes = true) {
   return !a[i + 12] && !b[j + 12] && a[i + 9] === b[j + 9] && a[i + 1] === b[j]
     && a[i + 5] === b[j + 2] && a[i + 7] === b[j + 4] && a[i + 6] === b[j + 3]
-    && a[i + 3] === a[i + 6] && b[j + 3] === b[j + 6];
+    && (a[i + 3] === a[i + 6] && b[j + 3] === b[j + 6] || slopes && gentle(a, i) && gentle(b, j));
+}
+function preview(run, speed) {
+  // Start walking turns about one shoe placement ahead of the hips.
+  return run ? .14 : clamp(.36 / speed, .2, .30);
+}
+function pace(a, i) {
+  return Math.hypot(a[i + 5] - a[i + 2], a[i + 6] - a[i + 3], a[i + 7] - a[i + 4]) / (a[i + 1] - a[i]);
+}
+
+// Predict how far the torso will turn between landing and lift, using
+// the same exponential response as flush. Aim the swinging foot into
+// the excess so the planted leg stays within its existing twist limit.
+const landing = { x: 0, z: 0, turn: 0 };
+function aimStep(a, i, b, j, now, until, stance, stride, side, scale, running) {
+  const v = pace(a, i), lead = preview(running, v);
+  const left = (a[i + 1] - now) * v - until * stride, end = stance * stride - left;
+  if (left <= 0 || end <= -lead * v) return;
+  const next = pace(b, j), start = a[i + 8], finish = b[j + 8], bend = wrap(finish - start);
+  const before = Math.exp(-8 * Math.max(0, lead - left / v));
+  const after = Math.exp(-8 * (lead + end / (end > 0 ? next : v)));
+  const turn = bend * (before - after), bias = turn - clamp(turn, -TWIST, TWIST);
+  if (!bias && (running || left >= .5 * stride)) return;
+  landing.turn = bias;
+  landing.x = landing.z = 0;
+  if (running) return landing; // no double support phase
+  // The walking ankle lands a quarter stride ahead along the route.
+  // Leave room for the opposite heel a half stride after this one.
+  const yaw = start + (1 - before) * bend + bias, sn = Math.sin(yaw), cs = Math.cos(yaw);
+  const fore = stride * .25, first = Math.min(left, fore);
+  const sx = Math.sin(start), sz = Math.cos(start), ex = Math.sin(finish), ez = Math.cos(finish);
+  const x = sx * first + ex * (fore - first), z = sz * first + ez * (fore - first);
+  const out = .5 * stride - left, half = .5 * stride - Math.max(0, out);
+  const facing = start + bend * (1 - Math.exp(-8 * Math.max(0, lead + out / (out > 0 ? next : v))));
+  const heel = fore - .065 * scale;
+  const dx = sx * half + ex * Math.max(0, out) + Math.sin(facing) * heel - Math.cos(facing) * side - x - cs * side;
+  const dz = sz * half + ez * Math.max(0, out) + Math.cos(facing) * heel + Math.sin(facing) * side - z + sn * side;
+  const along = clamp(dx * sn + dz * cs, -.085 * scale, .20 * scale);
+  const nx = dx - sn * along, nz = dz - cs * along, gap = Math.hypot(nx, nz) || .001;
+  const move = Math.max(0, .115 * scale / gap - 1);
+  // When the foot is already pointing through the bend, a small
+  // adjustment still keeps the leg from reaching behind the body.
+  const amount = bias ? 1 : .10 * smooth(clamp((.5 - left / stride) * 4, 0, 1));
+  landing.x = (x - sn * fore - nx * move) * amount;
+  landing.z = (z - cs * fore - nz * move) * amount;
+  return landing;
+}
+
+// A tight turn can bring the swinging toe through the supporting
+// shoe. Estimate both midfeet in body space using the forward curve
+// from walk.js. Ease only the airborne foot outward, never the stance.
+function clearStep(pen, offset, phase, stride, scale, running, weight) {
+  const left = phase >= .5, step = left ? phase - .5 : phase, t = step + .5;
+  if (t <= (running ? .5 : .62)) return;
+  const sign = left ? 1 : -1, j = offset + (left ? 0 : 4), q = offset + (left ? 4 : 0);
+  const u = running ? step * 2 : (t - .62) / .38;
+  const w = .55 * u * u * u * (u * (u * 6 - 15) + 10) + .45 * u * u * (2.5 - 1.5 * u);
+  const side = .055 * sign * scale, swing = (.25 - t + w) * stride + .075 * scale, plant = (.25 - step) * stride + .075 * scale;
+  const dx = side * (pen[j] + pen[q]) + swing * pen[j + 1] - plant * pen[q + 1] + pen[j + 2] - pen[q + 2];
+  const dz = swing * pen[j] - plant * pen[q] - side * (pen[j + 1] + pen[q + 1]) + pen[j + 3] - pen[q + 3];
+  const room = .12 * scale * (Math.abs(pen[j + 1]) + Math.abs(pen[q + 1]));
+  const push = clamp(.10 * scale + room - sign * dx, 0, (running ? .10 : .20) * scale);
+  const fade = clamp((.50 - Math.abs(dz) / scale) * 3.5, 0, 1), air = 4 * u * (1 - u);
+  pen[j + 2] += sign * push * smooth(fade) * smooth(air) * weight;
+}
+
+// When a reversal arrives with a foot already planted it is too late
+// to re-aim it. Limit the torso instead. Count the exact fraction of
+// the frame after toe-off so a late turn follows the same path at
+// different refresh rates.
+function supportedTurn(a, phase, run, support, body, step, turn, target, dt) {
+  for (let i = 0; i < 2; i++) {
+    const twist = a[3 * i];
+    if (Math.abs(twist - turn) <= 1.69) continue;
+    const t = (phase + i * .5) % 1, k = 4 * body + 2 * i;
+    const plant = run ? support[k] / FRAMES[M.run] : 0, lift = run ? support[k + 1] / FRAMES[M.run] : .62;
+    if (t < plant || t >= lift) continue;
+    const cap = clamp(turn, twist - 1.69, twist + 1.69), released = step ? Math.max(0, 1 - (lift - t) / step) : 0;
+    const next = cap + (target - cap) * (1 - Math.exp(-8 * released * dt));
+    if (Math.abs(next) < Math.abs(turn)) turn = next;
+  }
+  return turn;
+}
+
+// At a bend the two path grades give the forward and transverse
+// components of one floor normal. Retain that cross slope under the
+// planted foot. For nearly parallel paths just rotate the old normal.
+function crossSlope(a, now, dir, lie, previous, entering, p, j, left) {
+  let across = 0;
+  if (a?.length === PINS) {
+    const u = clamp((a[7] + 1.4 - now) * 1.25, 0, 1);
+    across = a[6] * smooth(u);
+    if (entering !== undefined) {
+      const angle = entering - dir, cs = Math.cos(angle), sn = Math.sin(angle);
+      a[6] = across = Math.abs(sn) > .33 ? (previous - lie * cs) / sn : previous * sn + across * cs;
+      a[7] = now;
+    }
+  }
+  if (j >= 0) {
+    const angle = p[j + 8] - dir;
+    const grade = (p[j + 3] - p[j + 6]) / Math.hypot(p[j + 5] - p[j + 2], p[j + 6] - p[j + 3], p[j + 7] - p[j + 4]);
+    const u = clamp((1.25 - left) / .60, 0, 1);
+    across += ((grade - lie * Math.cos(angle)) / Math.sin(angle) - across) * smooth(u);
+  }
+  const cap = Math.sqrt(Math.max(0, .18 * .18 - lie * lie));
+  return clamp(across, -cap, cap);
 }
 
 // Fraction of a large turn still to go. Zero angular acceleration
@@ -342,11 +453,13 @@ export class Distant {
       }
       let h = head[s], c = many[s];
       const o = s * W;
-      let entering;
+      let entering, sloped = false;
       while (c > 1 && Q[o + 1] <= C) {
         h = (h + 1) % RING;
         c--;
-        entering = c + 1 === many[s] && joined(Q, o, this.pool, this.queue[s * RING + h]) ? Q[o + 8] : undefined;
+        const j = this.queue[s * RING + h];
+        entering = c + 1 === many[s] && joined(Q, o, this.pool, j) ? Q[o + 8] : undefined;
+        sloped = Q[o + 3] !== Q[o + 6] || this.pool[j + 3] !== this.pool[j + 6];
         this.advancePiece(s, h);
       }
       head[s] = h; many[s] = c;
@@ -415,18 +528,28 @@ export class Distant {
         else weight = 1 - unturned(age) / unturned(Math.max(0, age - dt));
       }
       const steady = onFoot && !fresh && previous === m && !turning && !this.ox[s] && !this.oz[s] && dt > 0 && dt < SOFT;
+      const close = fd < 40;
       const corner = steady && entering !== undefined && entering !== ahead && C - t0 >= 0 && C - t0 <= dt
-        && Math.fround(y) === py && (x - px) ** 2 + (z - pz) ** 2 <= (.15 + dt * 12) ** 2;
+        && (sloped ? close && Math.abs(y - py) < .2 : Math.fround(y) === py) && (x - px) ** 2 + (z - pz) ** 2 <= (.15 + dt * 12) ** 2;
       let basis = w0, age = corner && !anticipated ? C - t0 : dt;
-      if (steady && c > 1 && t1 - C < PREVIEW && t1 - t0 >= .2 && (dx || dz)) {
+      let look = -1, floor = -1;
+      if (steady && c > 1 && t1 - C < (close ? 1.25 : PREVIEW) && t1 - t0 >= .2 && (dx || dz)) {
         const j = this.queue[s * RING + (h + 1) % RING], p = this.pool;
-        if (joined(Q, o, p, j) && p[j + 1] - t1 >= .2 && (p[j + 5] !== p[j + 2] || p[j + 7] !== p[j + 4])) {
+        if (joined(Q, o, p, j, close) && p[j + 1] - t1 >= .2 && (p[j + 5] !== p[j + 2] || p[j + 7] !== p[j + 4])) {
           // Turn the torso early enough to plant the outside shoe in
           // the new direction. A late arrival can earn at most one dt.
           const angle = Math.abs(wrap(p[j + 8] - ahead));
-          if (angle >= .5 && angle <= Math.PI * .6) {
-            age = Math.min(dt, C - t1 + PREVIEW);
-            entering = ahead; ahead = p[j + 8]; this.turning[s] = 2;
+          if (close && angle > TWIST) look = j;
+          if (close && angle >= .5 && angle < 2.8 && (dy || p[j + 6] !== p[j + 3])) floor = j;
+          if (angle >= .5 && (close || angle <= Math.PI * .6)) {
+            // Ease into minor bends later. Turning a full step early
+            // can swing a shoulder through someone waiting at the curb.
+            const part = smooth(clamp((angle - .5) / .9, 0, 1));
+            const lead = close ? preview(m === M.run, Math.sqrt(dx * dx + dy * dy + dz * dz) / (t1 - t0)) * part : PREVIEW;
+            if (t1 - C < lead) {
+              age = Math.min(dt, C - t1 + lead);
+              entering = ahead; ahead = p[j + 8]; this.turning[s] = 2;
+            }
           }
         }
       }
@@ -434,7 +557,7 @@ export class Distant {
         basis += wrap(entering - w0) * (1 - Math.exp(-8 * (dt - age)));
         weight = 1 - Math.exp(-8 * age);
       }
-      const w1 = fresh ? w0 : m === M.cycle || m === M.halt ? ahead : basis + wrap(ahead - basis) * weight;
+      let w1 = fresh ? w0 : m === M.cycle || m === M.halt ? ahead : basis + wrap(ahead - basis) * weight;
       yaw[s] = w1; if (mv[s] !== m) { const l = mv[s], j = s * 3; if (!fresh && l !== 255 && (perched(l) || perched(m)) && Math.hypot(px - x, py - y, pz - z) < 1.4) { leap[j] = px - x; leap[j + 1] = py - y; leap[j + 2] = pz - z; } else leap[j] = leap[j + 1] = leap[j + 2] = 0; if (!fresh && l !== 255) { old[s] = row[s]; oldT[s] = C; soft[s] = m === M.cycle || m === M.halt ? FOOT_DOWN : seated(l) !== seated(m) || down(l) !== down(m) || perched(l) || perched(m) ? SLOW : SOFT; } else oldT[s] = -9; mv[s] = m; } if (car <= 0) { const l = tilt[s] = fresh ? lie : tilt[s] + (lie - tilt[s]) * turn * 0.5; if (Math.abs(l) > 0.002) { tx = Math.sin(w1) * l; tz = Math.cos(w1) * l; } } last[s] = frame;
       { const g = TAKES[moving]; if (g && (g === NONE ? 0 : g) !== gear[s]) { gear[s] = g === NONE ? 0 : g; since[s] = C; } } // who plays tennis has the racket in hand from then on
       // Routes can arrive before a person's measured gait. Advance the
@@ -463,10 +586,19 @@ export class Distant {
         }
         if (corner) {
           // The diagonal between two samples cuts across a sharp turn.
-          advance = Math.hypot(Q[o + 2] - px, Q[o + 4] - pz) + u * Math.sqrt(length);
+          advance = Math.hypot(Q[o + 2] - px, Q[o + 3] - py, Q[o + 4] - pz) + u * Math.sqrt(length + dy * dy);
         }
+        const hold = steady && close ? this.pivots?.[s] : null;
+        if (hold?.length === PINS && (Math.abs(hold[0] - (w1 - w0)) > 1.69 || Math.abs(hold[3] - (w1 - w0)) > 1.69)) {
+          yaw[s] = w1 = w0 + supportedTurn(hold, this.beat[s], m === M.run, this.support, b, advance / stride, w1 - w0, wrap(ahead - w0), dt);
+        }
+        const oldGrade = this.grade[s];
         this.grade[s] = lie;
-        if (lie) { tx = Math.sin(w1) * lie; tz = Math.cos(w1) * lie; }
+        if (lie) {
+          // Follow the slope along the path even when the torso turns.
+          const along = steady && close ? Q[o + 8] : w1;
+          tx = Math.sin(along) * lie; tz = Math.cos(along) * lie;
+        }
         const beat = (same ? this.beat[s] : Q[o + 10]) + advance / stride;
         phase = this.beat[s] = beat >= 0 && beat < 1 ? beat : beat % 1;
         if (same) { x0 = px; z0 = pz; }
@@ -475,9 +607,17 @@ export class Distant {
         const start = !same && !fresh && previous > M.walk && previous < M.sit && dt >= 0 && distance <= .15 + dt * 12
           && t1 - t0 >= SOFT && length > 0 && dy * dy <= .18 * .18 * length
           && (turning || Math.abs(wrap(ahead - w0)) < .22) && !!this.atlas && !!this.people?.[b]?.it?.bind;
-        if (fd < 40 && (start || this.pivots?.[s] || !turning && C - oldT[s] >= soft[s] && Math.abs(w0 - w1) > .0001)) {
-          this.pivot(s, n, m, phase, w1, w0, mx, mz, corner ? advance : distance, stride, tall[s], same, fd, start, start && turning, corner);
+        if (close && (start || look >= 0 || this.pivots?.[s] || !turning && C - oldT[s] >= soft[s] && Math.abs(w0 - w1) > .0001)) {
+          this.pivot(s, n, m, phase, w1, w0, mx, mz, steady ? advance : distance, stride, tall[s], same, fd, start, start && turning, corner, look);
         } else if (this.pivots?.[s]) this.pivots[s] = null;
+        if (steady && close) {
+          const a = this.pivots?.[s], dir = Q[o + 8];
+          if (floor >= 0 || a?.length === PINS && (a[6] || corner && oldGrade)) {
+            const across = crossSlope(a, C, dir, lie, oldGrade, corner ? entering : undefined, this.pool, floor, t1 - C);
+            tx += Math.cos(dir) * across;
+            tz -= Math.sin(dir) * across;
+          }
+        }
       } else if (this.pivots?.[s]) this.pivots[s] = null;
       const base = b * PER + FIRST[m], column = base >> 14, N = FRAMES[m]; let r0, r1, f; const how = HOW[m]; if (playing(m)) { r0 = 0; r1 = 1; f = boardReach(C, s, t0, t1, Q[o + 10]); } else if (how === 2) { const S = SHARE[m]; if (S) { r0 = Math.min(N - 2, Math.floor(u * (N - 1))); while (r0 > 0 && S[r0] > u) r0--; while (r0 < N - 2 && S[r0 + 1] <= u) r0++; f = clamp((u - S[r0]) / (S[r0 + 1] - S[r0]), 0, 1); } else { const p = u * (N - 1); r0 = Math.min(N - 2, Math.floor(p)); f = p - r0; } r1 = r0 + 1; } else if (how) { const w = onFoot ? phase : (how === 3 ? phase : HOW[moving] === how ? Q[o + 10] + (Q[o + 11] - Q[o + 10]) * u : 0) % 1, p = (w < 0 ? w + 1 : w) * N; r0 = Math.floor(p) % N; f = p - Math.floor(p); r1 = (r0 + 1) % N; } else if (m === M.cycle) { const p = (((bus[s]?.crank ?? 0) / 6.283185307179586 % 1) + 1) % 1 * N; r0 = Math.floor(p) % N; f = p - Math.floor(p); r1 = (r0 + 1) % N; } else { const p = C * (N - 1) / LAST[m] + s * 2.618, j = Math.floor(p), q = 2 * (N - 1), i = j % q, i1 = (j + 1) % q; f = p - j; r0 = i < N ? i : q - i; r1 = i1 < N ? i1 : q - i1; }
       row[s] = base + (f < 0.5 ? r0 : r1); const q = n * 16, k = C - oldT[s], g = k < soft[s] ? 1 - k / soft[s] : 0; if (g && (leap[s * 3] || leap[s * 3 + 1])) { const j = s * 3, g0 = Math.min(1, g + dt / soft[s]), w = g * g * (3 - 2 * g), v = g0 * g0 * (3 - 2 * g0); x += leap[j] * w; y += leap[j + 1] * w; z += leap[j + 2] * w; x0 += leap[j] * v; y0 += leap[j + 1] * v; z0 += leap[j + 2] * v; } F[q] = x; F[q + 1] = y; F[q + 2] = z; F[q + 3] = w1; F[q + 4] = x0; F[q + 5] = y0; F[q + 6] = z0; F[q + 7] = w0; F[q + 8] = (base & 16383) + r0 + (dye[s] & 1023) * 16384; F[q + 9] = (base & 16383) + r1 + (dye[s] >> 10) * 16384; F[q + 10] = f; F[q + 11] = tall[s] + 4 * column; F[q + 12] = old[s]; F[q + 13] = g * g * (3 - 2 * g); F[q + 14] = tx; F[q + 15] = tz;
@@ -523,7 +663,7 @@ export class Distant {
   // Turning the torso must not turn both shoes about the hips. While a
   // shoe carries weight, keep its heading and cancel the motion of its
   // supporting leg. Lose the correction in the air, before it lands.
-  pivot(s, n, m, phase, yaw, oldYaw, mx, mz, advance, stride, scale, same, fd, start = false, angular = false, corner = false) {
+  pivot(s, n, m, phase, yaw, oldYaw, mx, mz, advance, stride, scale, same, fd, start = false, angular = false, corner = false, look = -1) {
     // One extra scratch row lets a nearer walker take a place only
     // after both feet prove that a correction is needed.
     const states = this.pivots ??= [], pen = this.pen ??= new Float32Array(65 * 8);
@@ -531,14 +671,24 @@ export class Distant {
     const spin = wrap(oldYaw - yaw), weight = fd > 36 ? (40 - fd) / 4 : 1;
     if (!same && !start || this.bends >= 64 && (fd >= 25 || !this.outerTurns)) { states[s] = null; return; }
     if (start) a = states[s] = this.startPins(s, m, scale, angular);
-    if (!a && Math.abs(spin) < .0001) return;
-    if (!a) a = states[s] = new Float64Array(6);
+    if (!a && Math.abs(spin) < .0001 && look < 0) return;
+    // 0–5 keep each shoe's heading and offset. 6–7 carry cross slope
+    // and its time. 8 eases in a new plan that arrived mid-swing.
+    if (!a) a = states[s] = new Float32Array(PINS);
     const sn = Math.sin(yaw), cs = Math.cos(yaw), running = m === M.run;
-    const leaving = a.length > 6 && a[6] >= 0, age = leaving ? this.clock - this.oldT[s] : 0;
+    const leaving = a.length > PINS && a[6] >= 0, age = leaving ? this.clock - this.oldT[s] : 0;
+    if (a.length === PINS) a[8] = look >= 0 ? Math.min(1, a[8] + this.dt / .12) : 0;
+    const ramp = look >= 0 && a.length === PINS ? smooth(a[8]) : 1;
     const crossed = leaving && a.length === 17, delay = crossed && age - this.dt < SOFT;
     // A heel already bears weight on the first sample after the run
     // wraps for some bodies. Release the correction only in the air.
     const reach = scale * (running ? .31 * this.high[this.body[s]] : .54);
+    // The pose is tilted onto the floor after these horizontal pins
+    // are applied. Express the root step in the same untilted space.
+    if (!corner && !leaving && this.grade?.[s] && advance > 0) {
+      const length = Math.sqrt(mx * mx + mz * mz);
+      if (length) { mx *= advance / length; mz *= advance / length; }
+    }
     let active = false;
     for (let i = 0; i < 2; i++) {
       const q = 3 * i, t = (phase + i * .5) % 1;
@@ -564,7 +714,7 @@ export class Distant {
         // The contact can start before the bend and end after it.
         // Interpolate on each straight part of the route separately.
         const k = s * W, dx = this.x[s] - this.Q[k + 2], dz = this.z[s] - this.Q[k + 4];
-        const d = Math.hypot(dx, dz), air = advance * tail, len = advance * fraction;
+        const d = Math.hypot(dx, this.y[s] - this.Q[k + 3], dz), air = advance * tail, len = advance * fraction;
         if (d > 0 && advance > d) {
           const out = clamp(d - air, 0, len);
           const u = (len - out) / (advance - d), v = out / d;
@@ -578,14 +728,24 @@ export class Distant {
       const scaleTurn = angle ? Math.expm1(angle) : 1;
       const first = angle ? Math.expm1((duration + tail) * angle) / scaleTurn : duration + tail;
       const lastTurn = angle && tail ? Math.expm1(tail * angle) / scaleTurn : tail;
-      const turn = delay ? 0 : clamp((landed ? 0 : a[q]) + spin * (first - lastTurn), -1.7, 1.7);
+      const side = (i ? -.055 : .055) * scale;
+      let bias = 0, leadX = 0, leadZ = 0, lead = 0;
+      if (look >= 0 && !leaving && (landed || swing)) {
+        const target = aimStep(this.Q, s * W, this.pool, look, this.clock, swing ? left : plant - t, lift - plant, stride, side, scale, running);
+        if (target) {
+          bias = target.turn * ramp;
+          leadX = target.x * ramp; leadZ = target.z * ramp;
+          const part = swing ? (end - lift) / (1 + plant - lift) : 1;
+          lead = smooth(part);
+        }
+      }
+      const turn = delay ? 0 : clamp((landed ? bias : a[q]) + spin * (first - lastTurn), -1.7, 1.7);
       const heading = yaw + turn + spin * lastTurn;
       const sin = Math.sin(heading), cos = Math.cos(heading), fore = (.25 - t) * stride;
-      let x = delay ? 0 : (landed ? 0 : a[q + 1]) + sin * advance * fraction - sx;
-      let z = delay ? 0 : (landed ? 0 : a[q + 2]) + cos * advance * fraction - sz;
+      let x = delay ? 0 : (landed ? leadX : a[q + 1]) + sin * advance * fraction - sx;
+      let z = delay ? 0 : (landed ? leadZ : a[q + 2]) + cos * advance * fraction - sz;
       // Bound the reach of the leg at the ankle, not at the pelvis.
       // The foot moves backwards under the body as it bears weight.
-      const side = (i ? -.055 : .055) * scale;
       const ax = sin * fore + cos * side, az = cos * fore - sin * side;
       const d = (x + ax) ** 2 + (z + az) ** 2, limit = Math.max(reach, Math.abs(fore) + .05);
       if (!swing && d > limit * limit) { const k = limit / Math.sqrt(d); x = (x + ax) * k - ax; z = (z + az) * k - az; }
@@ -613,13 +773,20 @@ export class Distant {
           x += Math.sin(yaw + a[q]) * bias; z += Math.cos(yaw + a[q]) * bias;
         }
       }
-      if (Math.abs(a[q]) > .0002 || x * x + z * z > 1e-8) active = true;
+      const rot = swing ? clamp(a[q] + bias * lead, -1.7, 1.7) : a[q];
+      if (swing) { x += leadX * lead; z += leadZ * lead; }
+      if (Math.abs(rot) > .0002 || x * x + z * z > 1e-8) active = true;
       const o = this.bends * 8 + 4 * i;
-      pen[o] = Math.cos(a[q] * weight); pen[o + 1] = Math.sin(a[q] * weight);
+      pen[o] = Math.cos(rot * weight); pen[o + 1] = Math.sin(rot * weight);
       pen[o + 2] = (cs * x - sn * z) * weight; pen[o + 3] = (sn * x + cs * z) * weight;
     }
+    if (active && !leaving) clearStep(pen, this.bends * 8, phase, stride, scale, running, weight * ramp);
     if (leaving) a[6] = age >= SOFT && !a[11] && !a[12] && (!crossed || !a[13] && !a[14] && !a[15] && !a[16]) ? -1 : age;
-    if (!active) { if (!leaving || age >= SOFT) states[s] = null; return; }
+    if (!active) {
+      const slope = a.length === PINS && a[6] && this.clock - a[7] < 1.4;
+      if (look < 0 && !slope && (!leaving || age >= SOFT)) states[s] = null;
+      return;
+    }
     // Keep the original 64 places available to close walkers. More
     // distant feet use only spare slots, even if drawn first.
     if (this.bends === 64) {

@@ -28,7 +28,7 @@ const F = Object.assign(Object.create(Distant.prototype), {
   hands: { n: 0 }, men: new Float32Array(16384), tMen: { clearUpdateRanges: noop, addUpdateRange: noop },
   thing: [], club: [], high: items.map(it => it.H)
 });
-const contacts = {}, stance = {};
+const contacts = {}, stance = {}, turns = {};
 const stat = [[], []], feet = [[], []];
 function cycle(v, m) {
   const b = new Build(v.it, 1), { rows, gait, support } = atlas(v, m), N = FRAMES[m], mats = Float32Array.from(rows, DataUtils.fromHalfFloat);
@@ -79,19 +79,25 @@ function cycle(v, m) {
   }
   return { gait, b, mats };
 }
-function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0, far = 0, pivot = 0, phase, range = 10) {
+function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0, far = 0, pivot = 0, phase, range = 10, full = false) {
   const index = m === M.walk ? 0 : 1, N = FRAMES[m], stride = gait * k;
   const key = v.k * 2 + index, s = 0, z = far, top = index ? 5.1 : 1.85;
   F.gait[key] = early ? 1.3 : gait;
   F.come(s, v.k, k, -1);
-  if (phase !== undefined) F.step[s] = phase;
+  // Set the full-speed trials by the phase at the bend on the graded path.
+  if (phase !== undefined) F.step[s] = full ? ((phase - top * Math.hypot(1, grade) / stride) % 1 + 1) % 1 : phase;
   F.piece(s, m, 0, 0, z, 0, 0, grade * top, z + top, 1, 0);
-  F.piece(s, m, 0, grade * top, z + top, 1, pivot * .4 * top, grade * top * 1.4, z + top * (pivot ? 1 : 1.4), 2, pivot * Math.PI / 2);
-  // Change the last part halfway along a queued piece, then wait.
-  const X = pivot * .2 * top, Z = z + top * (pivot ? 1 : 1.2);
-  F.piece(s, m, X, grade * top * 1.2, Z, 1.5, X, grade * top * 1.2, Z, 1.8, pivot * Math.PI / 2);
+  const heading = pivot * Math.PI / 2, speed = (full ? 1 : .4) * top;
+  const dx = speed * Math.sin(heading), dz = speed * Math.cos(heading);
+  F.piece(s, m, 0, grade * top, z + top, 1, dx, grade * (top + dz), z + top + dz, 2, heading);
+  if (!full) {
+    // Change the last part halfway along a queued piece, then wait.
+    const X = dx * .5, Y = grade * (top + dz * .5), Z = z + top + dz * .5;
+    F.piece(s, m, X, Y, Z, 1.5, X, Y, Z, 1.8, heading);
+  }
   F.gait[key] = gait;
   F.ready[v.k * MOVES.length + m] = 1;
+  const turn = full && [hz, index ? 'run' : 'walk', grade ? 'hill' : 'level'].join('/');
   const planted = [];
   let old;
   camera.position.set(.08, side ? 1.6 : 5, z + (side ? 1.8 : range));
@@ -136,10 +142,14 @@ function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0
         // Slow drift can pass a frame-to-frame limit, especially at 240 Hz.
         // Keep the first point of each continuous contact as a second check.
         const total = W.distanceTo(planted[j]);
-        stance[key] = Math.max(stance[key] ?? 0, total);
+        if (full) turns[turn] = Math.max(turns[turn] ?? 0, total);
+        else stance[key] = Math.max(stance[key] ?? 0, total);
         if (phase === undefined) (contacts[key] ??= []).push(d);
-        else assert(d < (index ? .003 : .001));
+        else assert(d < (index ? .003 : .001), 'shoe slip on ' + (turn || key));
       }
+    }
+    if (full) for (let l = 0; l < 3; l++) for (let r = 3; r < 6; r++) {
+      if (soles[l] && soles[r]) assert(soles[l].distanceTo(soles[r]) > .04 * k, 'planted shoes crossed');
     }
     old = { x, y, z, c, soles };
   }
@@ -206,6 +216,15 @@ for (const v of people) for (const m of [M.walk, M.run]) {
     simulate(v, m, gait, hz, 1.1, true, false, .15);
     simulate(v, m, gait, hz, .92, true, true);
     simulate(v, m, gait, hz, 1, false, false, 0, 8750);
+    // Keep full speed into the turn. Sample both feet at different
+    // phases on the corner itself, including the overlap in a walk.
+    if (v.k % 8 === 0) for (const degrees of [60, 90, 110, 135, 160, 180]) {
+      for (const sign of [-1, 1]) for (let j = 0; j < 8; j++) {
+        const phase = (j + .2) / 8, bend = sign * degrees / 90;
+        simulate(v, m, gait, hz, 1, true, false, 0, 0, bend, phase, 23, true);
+        if (j % 2 && degrees % 45 === 0) simulate(v, m, gait, hz, 1, true, false, .09, 0, bend, phase, 23, true);
+      }
+    }
     // Turn either way on different parts of the running stride.
     if (m === M.run) for (const sign of [-1, 1]) for (let j = 0; j < 6; j++) {
       simulate(v, m, gait, hz, 1, true, false, 0, 0, sign, (j + .1) / 6);
@@ -226,6 +245,11 @@ for (const scenario of ['level', 'turn', 'outer', 'pass', 'grade', 'far']) for (
   assert(slip < (k ? .0035 : .0015), 'drift during ' + scenario);
   report(scenario + (k ? ' run' : ' walk'), a);
   assert(a.length > 100 && a.every(d => d < (k ? .003 : .001)), 'shoe slip during ' + scenario);
+}
+assert.equal(Object.keys(turns).length, 12);
+for (const [name, slip] of Object.entries(turns)) {
+  console.log(name, 'full speed, full contact, worst mm', +(1000 * slip).toFixed(4));
+  assert(slip < (name.endsWith('/hill') ? .0015 : .0005), 'drift at full speed on ' + name);
 }
 for (const s of stat) assert(s.length > 10000 && s.every(d => d < .00025), 'stride distance');
 for (const s of feet) assert(s.length > 100 && s.every(d => d < .0025), 'planted heel or toe');

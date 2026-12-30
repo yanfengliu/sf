@@ -123,35 +123,39 @@ console.log('60/120/240 Hz, both feet,', props, 'accessory poses,', kept, 'handh
 // A late piece can only affect the heading from the last picture on.
 let clipped = 0, shortening = 0;
 function bend(mode, sign, ticks, which) {
-  const F = actor(), t = 1.007, speed = mode === M.run ? 4.6 : 1.4, angle = sign * Math.PI / 2;
+  const F = actor(), t = 1.007, speed = mode === M.run ? 4.6 : 1.4, angle = sign * (which === 'shallow' ? .95 : Math.PI / 2);
   const arrival = which === 'late' ? t - .031 : which === 'past' ? t + .036 : 0;
-  const guard = which !== 'queued' && !arrival;
-  const dir = which === 'reverse' ? sign * Math.PI : angle;
+  const guard = ['skip', 'cutback', 'grade', 'short'].includes(which);
+  const dir = which === 'reverse' || which === 'cutback' ? sign * Math.PI : angle;
   const stride = F.gait[mode === M.walk ? 0 : 1], height = 3.2;
   // Arrange for the left heel to land at the corner, between samples.
   const initial = 1 - speed * t / stride % 1;
   F.support[1] = Math.ceil(FRAMES[M.run] / 4);
   F.step[0] = initial; F.gear[0] = 1; F.since[0] = -1;
   F.piece(0, mode, 0, height, -t * speed, 0, 0, height, 0, t, 0);
-  let seen = false, begin = t - .09;
-  for (let i = 192, j = 0; i < 282; i += ticks[j++ % ticks.length]) {
+  // Include the preceding heel strike. At these speeds the walking
+  // torso leads by .36 m and the running torso by .14 s.
+  // A .95 radian bend is halfway through the anticipation range.
+  const preview = (mode === M.run ? .14 : .36 / speed) * (which === 'shallow' ? .5 : 1);
+  let seen = false, begin = t - preview;
+  for (let i = 96, j = 0; i < 282; i += ticks[j++ % ticks.length]) {
     const now = i / 240;
     if (guard && now >= t) break;
     if (!seen && now > arrival) {
-      const gap = which === 'skip' ? 1 : 0, rise = which === 'grade' ? .18 : 0;
+      const gap = which === 'skip' || which === 'cutback' ? 1 : 0, rise = which === 'grade' ? .20 * speed : 0;
       const end = t + (which === 'short' ? .15 : 1);
       F.piece(0, mode, gap, height, 0, t, gap + speed * Math.sin(dir), height + rise, speed * Math.cos(dir), end, dir);
       begin = Math.max(begin, F.clock);
       seen = true;
     }
     F.dt = j ? now - F.clock : .01; F.clock = now; F.flush();
-    const m = F.men, heading = guard || !seen ? 0 : angle * (1 - Math.exp(-8 * Math.max(0, now - begin)));
+    const m = F.men, heading = guard || !seen ? 0 : dir * (1 - Math.exp(-8 * Math.max(0, now - begin)));
     close(m[3], heading);
     const age = seen ? now : Math.min(t, now);
     const cycle = F.beat[0] - initial - speed * age / stride;
     close(cycle, Math.round(cycle));
-    close(F.x[0], age < t ? 0 : sign * speed * (age - t));
-    close(F.z[0], now < t ? speed * (now - t) : 0);
+    close(F.x[0], age < t ? 0 : Math.sin(dir) * speed * (age - t));
+    close(F.z[0], age < t ? speed * (age - t) : Math.cos(dir) * speed * (age - t));
     for (const h of [0, 1]) {
       const [x, y, z] = F.fist(0, h, []), reach = h ? -.25 : .25;
       close(x - m[0], reach * Math.cos(heading) + .125 * Math.sin(heading));
@@ -162,7 +166,7 @@ function bend(mode, sign, ticks, which) {
       const pin = (-1 - m[12]) * 4, fore = (.25 - F.beat[0]) * stride;
       const x = .055 * m[pin] + fore * m[pin + 1] + m[pin + 2];
       const z = fore * m[pin] - .055 * m[pin + 1] + m[pin + 3];
-      const h = angle * (1 - Math.exp(-8 * (t - begin)));
+      const h = dir * (1 - Math.exp(-8 * (t - begin)));
       const dx = .055 * Math.cos(h) + .25 * stride * Math.sin(h) - m[0];
       const dz = .25 * stride * Math.cos(h) - .055 * Math.sin(h) - m[2];
       // A delayed frame can be so far past a running heel strike
@@ -182,7 +186,7 @@ function bend(mode, sign, ticks, which) {
 }
 for (const mode of [M.walk, M.run]) for (const sign of [-1, 1]) {
   for (const ticks of [[4], [2], [1], [1, 7, 2, 3, 1, 5, 4, 1]]) {
-    for (const which of ['queued', 'late', 'past', 'skip', 'grade', 'short', 'reverse']) bend(mode, sign, ticks, which);
+    for (const which of ['queued', 'shallow', 'late', 'past', 'skip', 'grade', 'short', 'reverse', 'cutback']) bend(mode, sign, ticks, which);
   }
 }
 for (const mode of [M.walk, M.run]) for (const angle of [-.19, .19]) {
@@ -192,6 +196,47 @@ for (const mode of [M.walk, M.run]) for (const angle of [-.19, .19]) {
   for (const now of [.985, 1.002, 1.01, 1.032, 1.1]) {
     F.dt = F.clock ? now - F.clock : .01; F.clock = now; F.flush();
     close(F.men[3], angle * (1 - Math.exp(-8 * Math.max(0, now - 1))));
+  }
+}
+// A change of plan can arrive after the supporting shoe is already
+// on the ground. Keep it there until toe-off, then finish the turn.
+function surprise(hz, sign) {
+  const F = actor(), t = 1.007, speed = 1.4, heading = [], stride = F.gait[0];
+  F.step[0] = (1.30 - speed * t / stride) % 1;
+  F.piece(0, M.walk, 0, 3.2, -speed * t, 0, 0, 3.2, 0, t, 0);
+  let x0, z0, yaw = 0;
+  for (let i = hz / 2; i <= 2 * hz; i++) {
+    const now = i / hz;
+    if (i === .95 * hz + 1) F.piece(0, M.walk, 0, 3.2, 0, t, 0, 3.2, -speed, t + 1, sign * Math.PI);
+    F.clock = now; F.dt = 1 / hz; F.flush();
+    const a = F.men, direction = sign * a[3], phase = F.beat[0];
+    assert(direction >= yaw - .00001 && direction <= Math.PI + .00001, 'turned against the route');
+    yaw = direction;
+    if (now <= .95) close(yaw, 0);
+    if (now >= .9 && now < 1.30) {
+      const fore = (.25 - phase) * stride;
+      let x = .055, z = fore;
+      if (a[12] < 0) {
+        const pin = (-1 - a[12]) * 4;
+        x = .055 * a[pin] + fore * a[pin + 1] + a[pin + 2];
+        z = fore * a[pin] - .055 * a[pin + 1] + a[pin + 3];
+      }
+      const X = a[0] + x * Math.cos(a[3]) + z * Math.sin(a[3]);
+      const Z = a[2] + z * Math.cos(a[3]) - x * Math.sin(a[3]);
+      x0 ??= X; z0 ??= Z;
+      assert(Math.hypot(X - x0, Z - z0) < .001, 'support foot moved on a late reversal');
+    }
+    if (i % (hz / 60) === 0) heading.push(yaw);
+  }
+  assert(Math.PI - yaw < .01, 'did not finish reversing');
+  return heading;
+}
+for (const sign of [-1, 1]) {
+  const path = surprise(60, sign);
+  for (const hz of [120, 240]) {
+    const other = surprise(hz, sign);
+    assert.equal(other.length, path.length);
+    for (let i = 0; i < path.length; i++) assert(Math.abs(other[i] - path[i]) < .001, 'reversal timing at ' + hz + ' Hz');
   }
 }
 console.log('Both directions, queued and late, cuts, slopes, short pieces and reversals');
