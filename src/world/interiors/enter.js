@@ -248,6 +248,7 @@ export class Walker {
     if (!this.h) { const g = this.gateway(p, dt); if (!g) { const a = p.x, b = p.z, hit = this.wall(p, r, dt), q = hit && this.aisle(a, b, p); if (!q) return hit; [p.x, p.z] = q; return null; } this.enter(g.h, ...g.from, g.feet); }
     const W = this.h.ways; if (this.led && this.going) { const q = this.step(this.going); if (this.h) Object.assign(this, { x: q.x, z: q.z, feet: q.y, room: q.room, over: q.over }); this.rise = (this.rise ?? q.y) + (q.y - (this.rise ?? q.y)) * ease(this.dt, 0.16); [p.x, p.z] = W.toWorld(q.x, q.z); return null; }
     const [x1, z1] = W.toPlan(p.x, p.z), dx = (x1 - this.x) * SLOW, dz = (z1 - this.z) * SLOW, [tx, tz] = this.pass(this.x + dx, this.z + dz); let q = W.walk(this.x, this.z, this.feet, tx, tz, BODY); const far = Math.hypot(tx - this.x, tz - this.z); if (far > 1e-4 && Math.hypot(q.x - this.x, q.z - this.z) < far * 0.35 && !(q.room < 0 && W.gates[0]?.mouth && this.outside(W.gates[0], q.x, q.z) > .12)) { const s = W.walk(this.x, this.z, this.feet, tx, tz, SLIM); if (Math.hypot(s.x - this.x, s.z - this.z) > Math.hypot(q.x - this.x, q.z - this.z) + 1e-4) q = s; }
+    q = this.panels(q);
     Object.assign(this, { x: q.x, z: q.z, feet: q.y, room: q.room }); this.over = q.over; [p.x, p.z] = W.toWorld(q.x, q.z); if (q.gate) { const g = W.gates.find(g => this.outside(g, q.x, q.z) > g.reach + 0.38 && Math.hypot(g.at[0] - q.x, g.at[1] - q.z) < g.reach + 0.9); if (g) this.leave(); }
     const mouth = W.gates[0]?.mouth;
     if (mouth && q.room < 0 && Math.abs(q.y - mouth.y) < .08 && this.outside(mouth, q.x, q.z) > .35) this.leave();
@@ -296,6 +297,61 @@ export class Walker {
       if (d > g.reach + 0.43) continue;
       const u0 = (x0 - g.at[0]) * t[0] + (z0 - g.at[1]) * t[1], d0 = Math.min(g.reach + 0.42, this.outside(g, x0, z0)), v = Math.max(0.03 - half, Math.min(half - 0.03, u0)), feet = this.floor(ox, oz) - this.base(h), from = [g.at[0] - g.n[0] * d0 + t[0] * v, g.at[1] - g.n[1] * d0 + t[1] * v]; if (!W.floor(from[0], from[1], feet) || Math.abs(W.floor(from[0], from[1], feet).y - feet) > 0.6) continue; return { h, from, feet };
     } return null;
+  }
+  // The walking grid has openings for the doors. Slide the player
+  // around the panels at their current angles, including the handles.
+  panels(p) {
+    const h = this.h, W = h.ways, f = W.frame;
+    let x = f[0] + p.x * f[2] + p.z * f[4], z = f[1] + p.x * f[3] + p.z * f[5];
+    const y = p.y + h.y + .93;
+    for (const r of h.rooms?.values() ?? []) if (r.slot >= 0) for (const q of r.hung ?? []) {
+      if (!q.profile || y < q.y0 || y > q.y1) continue;
+      const dx = x - q.x, dz = z - q.z;
+      const rr = q.vx * q.vx + q.vz * q.vz, d2 = dx * dx + dz * dz;
+      if (d2 > 2 * rr + .25) continue;
+      const w = Math.sqrt(rr);
+      if (d2 > (w + .31) ** 2 || w < .01) continue;
+      const d = this.it.hinges.moved.get(h.i + ':' + q.door);
+      const a = d ? d.turned[d.list[0].mark === q.mark ? 0 : 1] ?? 0 : 0;
+      const co = Math.cos(a), si = Math.sin(a);
+      const u = (q.vx * co - q.vz * si) / w, v = (q.vz * co + q.vx * si) / w;
+      // A runs along the leaf. B is positive towards the opening side.
+      const A = dx * u + dz * v, B = (dz * u - dx * v) * q.sense;
+      if (A < -.25 || A > w + .25 || B > .32 || B < -.36) continue;
+      let X = A, Y = B;
+      // Intersect the slab first, then the much shorter pull at its
+      // free edge. Profiles from solids.js cover the slim leaf (1),
+      // recessed pull (2) and knob (3). Units here are metres.
+      const parts = q.profile > 1 && A > w - .35 ? 2 : 1;
+      for (let i = 0; i < parts; i++) {
+        const left = i ? w - .095 : 0, right = i ? w - .034 : w;
+        const low = i ? (q.profile === 2 ? -.045 : -.105) : (q.profile === 1 ? -.015 : -.04);
+        const high = i ? (q.profile === 2 ? .003 : .063) : 0;
+        // During a long running frame the centre can cross the
+        // plane of the leaf. Keep the shoulder on its original side.
+        if (!i && X >= left && X <= right) {
+          const px = this.x - p.x, pz = this.z - p.z;
+          const old = B + ((px * f[3] + pz * f[5]) * u - (px * f[2] + pz * f[4]) * v) * q.sense;
+          if (old > high && Y <= high) Y = high + BODY + .001;
+          else if (old < low && Y >= low) Y = low - BODY - .001;
+        }
+        const da = X < left ? X - left : X > right ? X - right : 0;
+        const db = Y < low ? Y - low : Y > high ? Y - high : 0;
+        const gap = da * da + db * db;
+        if (gap >= (BODY + .001) ** 2 || gap < 1e-10) continue;
+        const push = (BODY + .001) / Math.sqrt(gap) - 1;
+        X += push * da;
+        Y += push * db;
+      }
+      if (A === X && B === Y) continue;
+      const mx = (X - A) * u - (Y - B) * q.sense * v;
+      const mz = (X - A) * v + (Y - B) * q.sense * u;
+      p = W.walk(this.x, this.z, this.feet,
+        p.x + mx * f[2] + mz * f[3], p.z + mx * f[4] + mz * f[5], BODY);
+      x = f[0] + p.x * f[2] + p.z * f[4];
+      z = f[1] + p.x * f[3] + p.z * f[5];
+    }
+    return p;
   }
   // Opens the doors on the way and keeps the walker off those that are not open yet. -> how far they may go now
   pass(x, z) {

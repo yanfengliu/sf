@@ -179,7 +179,7 @@ export function fitDoors({ P, W, F }) {
         const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
         // A straight entrance hall can serve other rooms on the way
         // to a distant room. Their doors need to leave the aisle clear.
-        if (len > (P.zones[c.z].name === 'hall' ? 6000 : 3350)) {
+        if (len > (P.zones[c.z].name === 'hall' || entry.kind === 'front' && P.zones[c.z].name === 'studio' ? 6000 : 3350)) {
           // Long halls bend. Keep the landing clear, and park the
           // entrance leaf on the jamb away from the approaching person.
           if (entry.kind === 'front' && entry.a === c.z && P.zones[c.z].name === 'hall') {
@@ -223,8 +223,29 @@ export function fitDoors({ P, W, F }) {
       }
     }
   }
+  // A person has to be able to turn from the doorway to the bed or
+  // washstand. If they start within reach of a full-size leaf on the
+  // way back out, prefer shorter leaves and keep the aisle clear.
+  const passage = z => /^(hall|living|studio)$/.test(P.zones[z].name);
+  const bedroom = z => /^(bed|guest)$/.test(P.zones[z].name);
+  for (const u of F.uses ?? []) if (!u.on &&
+    (u.kind === 'sleep' && bedroom(u.room) || u.kind === 'wash' && P.zones[u.room].name === 'wc')) {
+    (open(u.room).goals ??= []).push(u.at);
+  }
   for (const { d, orig, seats } of pending) {
-    let best;
+    let best, fallback;
+    for (const c of seats) if (c.r.goals) {
+      const mid = (c.a + c.b) / 2, edge = along(c.s, mid, 0), from = along(c.s, mid, 280);
+      const bed = bedroom(c.z);
+      for (const at of c.r.goals) {
+        if (Math.hypot(at[0] - edge[0], at[1] - edge[1]) < c.b - c.a + 250) c.short = true;
+        if (!bed) continue;
+        const dx = at[0] - from[0], dy = at[1] - from[1], length = Math.hypot(dx, dy);
+        if (length < 1) continue;
+        (c.approach ??= []).push(rect([(from[0] + at[0]) / 2, (from[1] + at[1]) / 2],
+          [dx / length, dy / length], 244, length / 2, d));
+      }
+    }
     const fits = (c, leaves, folded = false, around = false) => {
       if ((c.narrow || d.aisle || P.zones[c.z].bayDepth) && !folded) {
         // Can someone stand in the room at the end of a straight approach
@@ -265,11 +286,22 @@ export function fitDoors({ P, W, F }) {
         for (const hinge of two ? [0] : [orig.hinge, 1 - orig.hinge]) {
           const leaves = sweep(c, hinge, two, flush);
           if (!fits(c, leaves)) continue;
-          best = { c, leaves, hinge, into: c.z, two, flush };
+          const option = { c, leaves, hinge, into: c.z, two, flush };
+          // Try the other hinge and then a recessed pull on this side
+          // before occupying the hall with the full width of the door.
+          if (fallback && fallback.c !== c && passage(c.z)) continue;
+          const across = passage(c.z) && bedroom(d.a === c.z ? d.b : d.a);
+          if (!two && (c.short || across ||
+              c.approach?.some(path => leaves.some(a => !clear(path, a.open))))) {
+            fallback ??= option;
+            continue;
+          }
+          best = option;
           break search;
         }
       }
     }
+    if (!best && fallback && !(fallback.c.short && bedroom(fallback.c.z))) best = fallback;
     if (!best) {
       const pair = seats.slice().sort((a, b) => P.zones[b.z].y - P.zones[a.z].y);
       // Favour a clear diagonal even at a corner. Only if every fit
@@ -290,6 +322,7 @@ export function fitDoors({ P, W, F }) {
         }
       }
     }
+    best ??= fallback;
     if (!best) {
       // A malformed opening without a usable frame stays a clear passage.
       d.fit = { leaf: false, open: 1 };

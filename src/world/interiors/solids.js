@@ -280,7 +280,7 @@ function doorIn(pen, P, z, s, h, o, close, base = 0) {
     else draw();
     // The shadow line between a closed pair moves away with each panel.
     if (shut && !st.fold) pen.at({ p: [0, 0, shift] }, () => gap(pen, ww, y, o, v, dir));
-    hung.push({ d: d.id, k, v0: i0, v1: pen.n, h: [A[9], A[11]], w: [A[0] * ww, A[2] * ww], y0: A[10], y1: A[10] + y, o: [F[6] * side, F[8] * side], c: [F[0] * dir, F[2] * dir], rest: st.angle, fold: st.fold });
+    hung.push({ d: d.id, k, v0: i0, v1: pen.n, h: [A[9], A[11]], w: [A[0] * ww, A[2] * ww], y0: A[10], y1: A[10] + y, o: [F[6] * side, F[8] * side], c: [F[0] * dir, F[2] * dir], rest: st.angle, fold: st.fold, profile: out || st.fold ? 0 : st.slim ? 1 : st.flush ? 2 : 3 });
     if (ajar) for (let i = i0; i < pen.n; i++) if (((pen.pos[i * 3] - A[9]) * A[6] + (pen.pos[i * 3 + 2] - A[11]) * A[8] - shift) * dir < 0) pen.sd[i * 4 + 3] = 255;
   });
   if (two) {

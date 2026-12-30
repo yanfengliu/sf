@@ -8,7 +8,7 @@ import { Shoulder } from '../../../src/app/shoulder.js';
 import { records, facts } from './pool.mjs';
 import { openings } from '../../../src/world/buildings/openings.js';
 import { layout } from '../../../src/world/interiors/inside.js';
-import { Ways, ways } from '../../../src/world/interiors/ways.js';
+import { TALL, Ways, ways } from '../../../src/world/interiors/ways.js';
 import { Walker } from '../../../src/world/interiors/enter.js';
 import { Hinges, hinges } from '../../../src/world/interiors/hinges.js';
 import { cell } from '../../../src/world/interiors/cell.js';
@@ -37,9 +37,11 @@ function bounds(rooms) {
   }
   return [...parts.values()];
 }
-function clearance(p, parts, tag) {
+function clearance(p, parts, tag, feet) {
   const U = hinges.uHung.value;
   for (const { q, u, v, tail, l, r, b, t } of parts) {
+    // A landing can be directly above a door on the storey below.
+    if (q.y1 <= feet || q.y0 >= feet + TALL) continue;
     let a = 0;
     for (let i = 0; i < hinges.uHungs.value * 12; i += 12) {
       if (U[i + 8] === q.mark && Math.hypot(U[i] - q.x, U[i + 1] - q.z) < .012 && Math.abs(U[i + 6] - q.y0) < .03) { a = U[i + 2]; break; }
@@ -127,7 +129,7 @@ function test(i, L, front, bath, target = /^(bath|wc)$/, passage, fixture) {
   const W = new Ways(ways(L)), get = id => W.doors.find(d => d.id === id);
   const f = get(front), d = get(bath), entry = f.a;
   const link = passage === undefined ? null : get(passage);
-  if (passage !== undefined) assert(link?.kind === 'wide' && [link.a, link.b].includes(entry));
+  if (passage !== undefined) assert((link?.kind === 'wide' || link?.kind === 'double') && [link.a, link.b].includes(entry));
   const hall = link ? (link.a === entry ? link.b : link.a) : entry;
   const end = d.a === hall ? d.b : d.a;
   const tag = [i, front, bath].join('/') + (fixture ? ' ' + fixture : '');
@@ -168,10 +170,23 @@ function test(i, L, front, bath, target = /^(bath|wc)$/, passage, fixture) {
     tail = path.slice(1);
     assert(tail.length && Math.hypot(tail.at(-1)[0] - goal[0], tail.at(-1)[1] - goal[1]) < .01, tag + ' missed ' + fixture);
   } else tail = [landing(B, end, [.87, .71, .58, .46, .38, .28])];
-  const a = F(.345), b = B(.345), turn = W.route(...a, f.y, ...b, d.y, body, { n: 50000 }) ?? W.trace(.1, ...a, f.y, ...b, d.y, body, { n: 50000 });
-  assert(turn?.length, tag + ' missing turn');
-  const route = [start, F(-.27), a, ...turn.slice(1, -1), b, B(-.28), ...tail];
-  walk(i, L, W, rooms, parts, [front, bath], route, f.b, end, f.y, f.y, tag, fixture ? 32 : 14);
+  const a = F(.345), b = B(.345);
+  const cross = (x, y) => {
+    const turn = W.route(...x, f.y, ...y, d.y, body, { n: 50000 }) ??
+      W.trace(.1, ...x, f.y, ...y, d.y, body, { n: 50000 });
+    assert(turn?.length, tag + ' missing turn');
+    return turn.slice(1, -1);
+  };
+  const route = [start, F(-.27), a], active = [front, bath];
+  if (link?.kind === 'double') {
+    const s = link.a === entry ? .345 : -.345;
+    const inDoor = at(link, s), outDoor = at(link, -s);
+    route.push(...cross(a, inDoor), inDoor, outDoor, ...cross(outDoor, b));
+    assert(parts.some(o => o.q.door === passage), tag + ' missing passage door');
+    active.push(passage);
+  } else route.push(...cross(a, b));
+  route.push(b, B(-.28), ...tail);
+  walk(i, L, W, rooms, parts, active, route, f.b, end, f.y, f.y, tag, fixture ? 32 : 14);
 }
 
 function walk(i, L, W, rooms, parts, doors, route, from, end, y0, y1, tag, seconds, gate = null) {
@@ -199,7 +214,7 @@ function walk(i, L, W, rooms, parts, doors, route, from, end, y0, y1, tag, secon
       p.y = h.y + w.feet + 1.68;
       w.on = true; w.dt = dt; w.push(p, body, dt); w.after({ cam: { position: p } }, dt);
       if (gate) assert(Math.abs(last - w.feet) < .2, tag + ' jumped across the stair');
-      clearance(p, parts, tag);
+      clearance(p, parts, tag, h.y + w.feet);
       view(p, X, Z);
       if (Math.hypot(X - w.x, Z - w.z) < .018) path.shift();
     }
@@ -227,6 +242,30 @@ function studio(i, L) {
     walk(i, L, W, rooms, parts, doors, path, gate.room, u.room, gate.y, y, i + ' ' + name, 18, gate);
   }
 }
+// A held-open leaf is solid even at the longest running step. Isolate
+// its two faces from walls, door activation and the apartment layout.
+function faces() {
+  const frame = [25, -13, .8, .6, -.6, .8];
+  const ways = { frame, walk: (a, b, h, x, z) => ({ x, z, y: h }) };
+  const moved = new Map(), w = new Walker({}, { hinges: { moved } });
+  const q = { x: frame[0], z: frame[1], y0: 0, y1: 2, vx: .64, vz: .48, door: 2, mark: 4 };
+  const rooms = new Map([[1, { hung: [q], slot: 0 }]]);
+  w.h = { i: 8, y: 0, ways, rooms };
+  w.feet = 0;
+  for (const sense of [-1, 1]) for (const profile of [1, 2, 3]) {
+    Object.assign(q, { sense, profile });
+    moved.set('8:2', { turned: [sense * Math.PI / 2], list: [q] });
+    for (const side of [-1, 1]) {
+      const t = profile === 1 ? .015 : .04;
+      w.x = side * .245 + (side > 0 ? t : 0); w.z = sense * .38;
+      const stop = w.panels({ x: w.x - side * .4368, z: w.z, y: 0 });
+      assert(stop.x * side >= body + (side > 0 ? t : 0), 'ran through a door');
+      assert(Math.abs(stop.z - w.z) < 1e-7);
+    }
+  }
+}
+faces();
+
 const all = records(), known = facts();
 // A tight corner, two folding leaves, an indirect turn, a partly open
 // neighbouring door, an opposite entrance and a long sideways approach.
@@ -257,14 +296,69 @@ const cases = process.env.CITY ? [[253, 682, 0]] : [
   [1170, 77, 64, /^kitchen$/, undefined, 'range'], [1358, 33, 61, /^study$/, 62],
   [1358, 33, 1, /^bath$/, undefined, 'toilet'], [1358, 33, 1, /^bath$/, undefined, 'shower'],
   [1358, 33, 1, /^bath$/, undefined, 'basin'], [1358, 33, 1],
+  // Turn towards the fixtures, including a pair of doors between the living room and the hall.
+  [1191, 32, 13, /^bath$/, undefined, 'tub'],
+  [1191, 32, 13, /^bath$/, undefined, 'basin'],
+  [1191, 32, 13, /^bath$/, undefined, 'toilet'],
+  [1191, 32, 14, /^bed$/, undefined, 'bed'],
+  [1191, 34, 21, /^bath$/, undefined, 'tub'],
+  [1191, 34, 21, /^bath$/, undefined, 'basin'],
+  [1191, 34, 21, /^bath$/, undefined, 'toilet'],
+  [1191, 34, 22, /^bed$/, undefined, 'bed'],
+  [1305, 49, 43, /^bath$/, undefined, 'toilet'],
+  [1305, 49, 43, /^bath$/, undefined, 'shower'],
+  [1305, 49, 43, /^bath$/, undefined, 'basin'],
+  [1305, 49, 70, /^bed$/, 42, 'bed'],
+  [1196, 36, 7, /^wc$/, 9, 'basin'],
+  [1196, 36, 7, /^wc$/, 9, 'toilet'],
+  // Short bedside returns and the corner of a studio.
+  [4, 32, 17, /^bed$/, undefined, 'bed'],
+  [1347, 57, 35, /^bed$/, undefined, 'bed'],
+  [1238, 46, 20, /^bed$/, undefined, 'bed'],
+  [1238, 46, 29, /^bath$/, undefined, 'toilet'],
+  [1364, 78, 30, /^bath$/, undefined, 'toilet'],
+  [1210, 60, 40, /^bath$/, undefined, 'toilet'],
+  // Two bathrooms on a return and the kitchen of the same studio.
+  [849, 22, 7, /^bath$/, undefined, 'tub'],
+  [849, 22, 7, /^bath$/, undefined, 'toilet'],
+  [849, 22, 7, /^bath$/, undefined, 'vanity'],
+  [849, 22, 6, /^studio$/, undefined, 'wallbed'],
+  [849, 22, 6, /^studio$/, undefined, 'sink'],
+  [849, 22, 6, /^studio$/, undefined, 'range'],
+  [1916, 42, 14, /^bath$/, undefined, 'tub'],
+  [1916, 42, 14, /^bath$/, undefined, 'toilet'],
+  [1916, 42, 14, /^bath$/, undefined, 'basin'],
+  // A glazed bay and a shared plumbing stack, repeated over three flats.
+  [1435, 29, 2, /^wc$/, undefined, 'basin'],
+  [1435, 29, 2, /^wc$/, undefined, 'toilet'],
+  [1435, 29, 9, /^bath$/, undefined, 'tub'],
+  [1435, 29, 9, /^bath$/, undefined, 'toilet'],
+  [1435, 29, 9, /^bath$/, undefined, 'basin'],
+  [1435, 30, 11, /^wc$/, undefined, 'basin'],
+  [1435, 30, 11, /^wc$/, undefined, 'toilet'],
+  [1435, 30, 17, /^bath$/, undefined, 'tub'],
+  [1435, 30, 17, /^bath$/, undefined, 'toilet'],
+  [1435, 30, 17, /^bath$/, undefined, 'basin'],
+  [1435, 31, 19, /^wc$/, undefined, 'basin'],
+  [1435, 31, 19, /^wc$/, undefined, 'toilet'],
+  [1435, 31, 26, /^bath$/, undefined, 'tub'],
+  [1435, 31, 26, /^bath$/, undefined, 'toilet'],
+  [1435, 31, 26, /^bath$/, undefined, 'basin'],
   // Four studios on either side of the shared stairs.
   [1925, 32, 13], [1925, 34, 26], [1925, 43, 45], [1925, 44, 46],
   // Around wall returns. Keep a privacy door in the first two. All
   // six must clear the turn with the door open or still in motion.
   [1345, 52, 43], [1194, 50, 6], [1194, 54, 48], [1358, 35, 5], [670, 214, 13], [1896, 24, 1], [692, 168, 10]
 ];
+// Consecutive walks in one home share the furnished plan. Start with
+// a fresh collision map, door state and camera on every route.
+let previous, house;
 for (const [i, f, b, target, passage, fixture] of cases) {
-  test(i, layout(all[i], openings(all[i]), known[i]), f, b, target, passage, fixture);
+  if (i !== previous) {
+    previous = i;
+    house = layout(all[i], openings(all[i]), known[i]);
+  }
+  test(i, house, f, b, target, passage, fixture);
 }
 if (!process.env.CITY) studio(960, layout(all[960], openings(all[960]), known[960]));
 if (!process.env.CITY) assert(report.seams, 'missing double door test');
