@@ -1,4 +1,4 @@
-import { STY } from '../../src/world/assets/landmarks/styles.js';
+import { hoist } from '../../src/world/assets/landmarks/hoists.js';
 
 // The flags on the square in front of City Hall: old American flags, all of them long in the public domain, drawn with plain shapes.
 // u runs along the cloth from the pole, v down from its upper edge, both from 0 to 1.
@@ -29,13 +29,6 @@ export const FLAGS = {
   rainbow: { bars: [0xc22a2f, 0xd97a26, 0xe3c33a, 0x2f7f48, 0x2c4f97, 0x67327c].map((c, i) => [0, 1, i / 6, (i + 1) / 6, c]) },
 };
 
-// Narrow stripes run into one another from far away: neighbours become one band in the colour that the eye mixes from them.
-const lin = c => [16, 8, 0].map(k => ((c >> k & 255) / 255) ** 2.2), melt = L => { const m = [0, 1, 2].map(k => L.reduce((a, c) => a + lin(c)[k], 0) / L.length); return m.reduce((a, q) => a * 256 + Math.round(255 * q ** (1 / 2.2)), 0); };
-const merged = bars => { const Q = []; for (const [u0, u1, v0, v1, c] of bars) { const q = Q.at(-1); if (q && v1 - v0 < 0.1 && q.thin && q.u0 === u0) { q.v1 = v1; q.L.push(c); } else Q.push({ u0, u1, v0, v1, L: [c], thin: v1 - v0 < 0.1 }); } return Q.map(q => [q.u0, q.u1, q.v0, q.v1, melt(q.L)]); };
-
-// The cloth at the upper end of a pole at x, z: top edge at height y, w long, h high, blowing towards +x. bare: only its large parts, for the version seen from far away.
-export function cloth(G, x, y, z, w, h, { bars, marks = [] }, { n = 8, seed = 0, ex = 0, bare = false } = {}) {
-  const at = (u, v, e = 0) => { const a = u * 5.4 + seed; return [x + 0.05 + u * w * 0.95, y - v * h - 0.17 * w * u * u + 0.03 * h * Math.sin(a * 1.7) * u, z + Math.sin(a) * 0.12 * w * u + e]; }, o = { sty: STY.paint, rough: 0.9, ex };
-  for (const [u0, u1, v0, v1, c] of bare ? merged(bars) : bars) { G.use(c, o); const k = Math.max(1, Math.round((u1 - u0) * n)); for (let i = 0; i < k; i++) { const a = u0 + (u1 - u0) * i / k, b = u0 + (u1 - u0) * (i + 1) / k, A = at(a, v1), B = at(b, v1), C = at(b, v0), D = at(a, v0); G.quad(...A, ...B, ...C, ...D); G.quad(...B, ...A, ...D, ...C); } }
-  if (!bare) for (const { col, P } of marks) { G.use(col, o); const m = P.length, c = [P.reduce((a, p) => a + p[0], 0) / m, P.reduce((a, p) => a + p[1], 0) / m]; for (const e of [0.008, -0.008]) for (let i = 0; i < m; i++) { const a = P[i], b = P[(i + 1) % m], A = at(...a, e), B = at(...b, e), C = at(...c, e); (e > 0) === ((a[0] - c[0]) * (b[1] - c[1]) - (a[1] - c[1]) * (b[0] - c[0]) < 0) ? G.tri(...C, ...A, ...B) : G.tri(...C, ...B, ...A); } }
+export function cloth(g, x, y, z, w, h, design, options) {
+  hoist(g, x + .05, y, z, w, h, design, options);
 }

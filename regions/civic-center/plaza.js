@@ -11,7 +11,19 @@ const TAU = Math.PI * 2, WHITE = 0xe2e0d9, POST = 0x34383b, STEEL = 0x9a9d9c, SH
 win('ccCafe', { cell: [1.55, 3], open: [0.03, 0.03, 0.97, 0.9], depth: 0.05, glass: '#39474a', shine: 0.3, frame: '#2f3436', blinds: 0, lit: 0.85, tilt: 0.006, rough: 0.09, kind: 'smooth', weather: [0.03, 0.04, 0, 0] });
 
 // A flagpole: the same thin members in both versions; foot and ball only near by.
-const mast = (G, L, u, v, y, h, r, near) => { L.use(WHITE); (r < 0.08 ? [[0, 1, 0.9]] : [[0, 0.3, 1], [0.3, 0.68, 0.82], [0.68, 1, 0.6]]).forEach(([a, b, k]) => L.seg(u, y + h * a, v, u, y + h * b, v, r * k)); if (!near) return; L.seg(u, y - 0.3, v, u, y + 0.24, v, r * 2.1); L.seg(u, y + 0.24, v, u, y + 0.36, v, r * 1.35); G.use(0xb8963f, { sty: STY.smooth, rough: 0.3 }); G.lathe(u, v, [[0, y + h - 0.02], [r * 1.1, y + h + r * 0.9], [r * 1.1, y + h + r * 1.7], [0, y + h + r * 2.4]], 8, { smooth: true }); };
+const mast = (G, L, u, v, y, h, r, near) => {
+  L.use(WHITE);
+  const shaft = r < .08 ? [[0, 1, .9]] : [[0, .3, 1], [.3, .68, .82], [.68, 1, .6]];
+  for (const [a, b, k] of shaft) L.seg(u, y + h * a, v, u, y + h * b, v, r * k);
+  if (!near) return;
+  L.seg(u, y - .3, v, u, y + .24, v, r * 2.1);
+  L.seg(u, y + .24, v, u, y + .36, v, r * 1.35);
+  G.use(0xb8963f, { sty: STY.smooth, rough: .3 });
+  G.lathe(u, v, Array.from({ length: 9 }, (_, i) => {
+    const angle = Math.PI * i / 8;
+    return [i === 8 ? 0 : 1.12 * r * Math.sin(angle), y + h + r * (1.06 - 1.12 * Math.cos(angle))];
+  }), 14, { smooth: true });
+};
 
 const ROW = [100.25, 111.2, 122.2, 133.2, 144.2, 155.2, 166.2, 177.2, 188.2];
 const NORTH = ['fifteen', 'headquarters', 'first', 'texas', 'california', 'civil', 'perry', 'us48', 'us50'], SOUTH = ['bennington', 'betsy', 'union', 'california', 'gadsden', 'moultrie', 'liberty', 'continental', 'taunton'];
@@ -22,13 +34,13 @@ const LAMPS = [[92.2, -77.1, 0], [92.2, -63.1, 0], [92.2, -48.9, 0], [92.2, -34.
 function poles(ctx, G, F, L, near) {
   for (const [row, names] of [[-24.3, NORTH], [24.4, SOUTH]]) ROW.forEach((u, i) => {
     const y = lie(u, row); mast(G, L, u, row, y, 15.6, 0.12, near);
-    cloth(F, u, y + 15.35, row, 2.75, 1.68, FLAGS[names[i]], { n: 9, seed: i * 1.7 + row, bare: !near, ex: 20 });
+    cloth(F, u, y + 15.35, row, 2.75, 1.68, FLAGS[names[i]], { seed: i * 1.7 + row, lines: true });
     if (i % 2) return; // every second one carries two floodlights
     if (!near) { G.use(WHITE, { sty: STY.smooth, rough: 0.4 }); for (const s of [-1, 1]) G.box(u + s * 0.8 - 0.26, y + 10.42, row - 0.26, u + s * 0.8 + 0.26, y + 10.7, row + 0.26, 'b'); } else { G.use(WHITE, { sty: STY.smooth, rough: 0.4 }); G.beam(u - 0.8, y + 10.5, row, u + 0.8, y + 10.5, row, 0.08); for (const s of [-1, 1]) { const x = u + s * 0.8; G.use(WHITE, { sty: STY.smooth, rough: 0.4 }); G.lathe(x, row, [[0.27, y + 10.42], [0.29, y + 10.52], [0.17, y + 10.7], [0, y + 10.74]], 10); G.use(0xf4efe2, { sty: STY.smooth, ex: 190 }); G.lathe(x, row, [[0, y + 10.4], [0.25, y + 10.42]], 10); } }
     ctx.glow(world(u, y + 10.2, row), { cd: 2600, tone: 1, reach: 24, seen: 0.35 });
   });
-  { const u = 95, v = 76.8, y = lie(u, v); G.use(0xa8a499, { sty: STY.concrete }); G.cyl(u, v, 1.15, y - 0.3, y + 0.42, near ? 20 : 8); mast(G, L, u, v, y + 0.4, 31.3, 0.24, near); cloth(F, u, y + 31.2, v, 8.6, 4.6, FLAGS.us50, { n: near ? 12 : 9, seed: 2.2, bare: !near, ex: 26 }); }
-  for (const [v, h, U] of [[-66.85, 7.6, [127.1, 131.9, 136.7, 141.6, 146.6, 151.5, 156.5, 161.3]], [69.1, 7.95, [127.3, 132.1, 137, 141.9, 146.7, 151.5, 156.4, 161.3]]]) U.forEach((u, i) => { const y = lie(u, v); mast(G, L, u, v, y, h, 0.05, near); cloth(F, u, y + h - 0.1, v, 1.5, 0.9, FLAGS.rainbow, { n: near ? 6 : 3, seed: i * 2.1 + v }); });
+  { const u = 95, v = 76.8, y = lie(u, v); G.use(0xa8a499, { sty: STY.concrete }); G.cyl(u, v, 1.15, y - 0.3, y + 0.42, near ? 20 : 8); mast(G, L, u, v, y + 0.4, 31.3, 0.24, near); cloth(F, u, y + 31.2, v, 8.6, 4.6, FLAGS.us50, { seed: 2.2, lines: true }); }
+  for (const [v, h, U] of [[-66.85, 7.6, [127.1, 131.9, 136.7, 141.6, 146.6, 151.5, 156.5, 161.3]], [69.1, 7.95, [127.3, 132.1, 137, 141.9, 146.7, 151.5, 156.4, 161.3]]]) U.forEach((u, i) => { const y = lie(u, v); mast(G, L, u, v, y, h, 0.05, near); cloth(F, u, y + h - 0.1, v, 1.5, 0.9, FLAGS.rainbow, { seed: i * 2.1 + v, lines: true }); });
 }
 
 function lamps(ctx, G, L, near) {
