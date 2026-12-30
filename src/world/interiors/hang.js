@@ -256,7 +256,9 @@ export function fitDoors({ P, W, F }) {
       }
     }
     const fits = (c, leaves, folded = false, around = false) => {
-      if ((c.narrow || d.aisle || P.zones[c.z].bayDepth) && !folded) {
+      // Two shorter leaves can both fit while trapping a person
+      // between their tips and a chair just inside the bedroom.
+      if ((c.narrow || d.aisle || P.zones[c.z].bayDepth || c.approach && leaves.length === 2) && !folded) {
         // Can someone stand in the room at the end of a straight approach
         // without occupying the swing? The radius includes the latch.
         const w = (c.b - c.a) / leaves.length - (leaves.length === 2 ? 23 : 43);
@@ -279,7 +281,13 @@ export function fitDoors({ P, W, F }) {
         }
         for (const q of c.r.wall) if (q.owner !== c.s && !clear(q, a)) return false;
         for (const q of c.r.items) if (!clear(q, a)) return false;
-        for (const q of c.r.gap) if (q.owner !== c.door && !clear(q, a.open)) return false;
+        for (const q of c.r.gap) {
+          if (q.owner === c.door) continue;
+          // A turn into an open kitchen can start inside the swing.
+          // Leave room for someone coming round that corner.
+          const turn = d.kind === 'front' && d.aisle && q.owner.kind === 'wide';
+          if (!clear(q, turn ? a : a.open)) return false;
+        }
         for (const b of c.r.used) if (!clear(a, b)) return false;
       }
       return true;

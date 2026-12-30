@@ -63,6 +63,18 @@ export function nameRooms(P) {
     if (P.zones[d.a]?.name === 'bed') privateBedroom(P, d);
     else privateLanding(P, d);
   }
+  // In a short entrance hall keep a clear turn between the
+  // front door and the kitchen. Retain privacy doors to bath and bed.
+  for (const h of P.homes) if (h.shortEntry) {
+    for (const d of P.doors) {
+      const a = P.zones[d.a], b = P.zones[d.b];
+      if (a?.home !== h.id) continue;
+      if (d.kind === 'front') d.aisle = true;
+      if (d.kind === 'door' && b?.home === h.id && b.use === 'hall' &&
+          /^(kitchen|studio|dining)$/.test(a.name)) d.kind = 'wide';
+    }
+    delete h.shortEntry;
+  }
   kitchenReturn(P);
   circulation(P);
   readingNooks(P);
@@ -165,6 +177,18 @@ function dwell(P, h, zs) {
   let wc = 0, wash = 0, pantry = 0; for (const z of small) { if (z.name) continue; const n = Math.min(z.b[2] - z.b[0], z.b[3] - z.b[1]); if (old && !wc && h.area > 70 && z.area > 1.05 && z.area < 3 && n > 800 && over(P, z) > 0.4 && hallOf(z) > 700) { z.name = 'wc'; wc++; wet(P, z); } else if (b && !pantry && old && z.area < 6 && long(P, z, b) > 760) { z.name = 'pantry'; pantry++; } else if (!wash && h.area > 80 && z.area > 1.6 && z.area < 7 && over(P, z) > 0.3 && P.R() < 0.7) { z.name = 'laundry'; wash++; wet(P, z); } else if (z.lit > 0.4 && z.area > 5.4 && n > 1750) z.name = z.area > 6.6 && beds < prog.beds ? (beds++, h.beds = beds, 'bed') : 'study'; else z.name = z.lit > 0.4 && z.area > 2.2 ? 'nook' : 'closet'; }
   // garage level and cellar
   const down = ['family', 'guest', 'study', 'workshop']; for (let i = 3; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [down[i], down[j]] = [down[j], down[i]]; } if (cellar.some(z => z.use === 'garage')) down.length = 2; for (const z of cellar) { if (z.use === 'hall') { z.name = 'hall'; continue; } z.name = z.use === 'garage' ? 'garage' : z.use === 'big' && z.lit > 0.5 && z.area > 8 ? down.shift() ?? 'store' : z.area > 2.6 && z.area < 7 && !wash++ ? 'laundry' : 'store'; if (z.name === 'laundry') wet(P, z); } for (const z of zs) z.name ??= z.use === 'garage' ? 'garage' : 'store';
+  // A former inner store between the hall and rear window becomes
+  // the kitchen or a dining room, with a wide opening for daylight.
+  for (const q of zs) if (q.throughStudio !== undefined) {
+    const rear = P.zones[q.throughStudio];
+    if (q.name !== 'closet' || rear.name !== 'studio') continue;
+    if (rear.cook) {
+      q.name = 'kitchen';
+      if (old) door(P, rear, q, 'wide', Math.min(1800, long(P, rear, q) - 200));
+      delete rear.cook;
+      P.wets.set(q.k, P.wets.get(q.k).map(t => t === rear ? q : t));
+    } else q.name = 'dining';
+  }
   wetSpare(P, zs);
   studioPass(P, zs);
   galley(P, zs);
@@ -205,7 +229,40 @@ function parallelHalls(P) {
       const target = same.find(z => !reached.has(z) && z.use === 'big' && long(P, z, h) >= 900);
       if (target && reconnect(P, a, h, target)) { fixed = true; break; }
     }
-    if (!fixed && separateFlat(P, same, reached)) divided.add(a.home);
+    if (!fixed && (acrossStair(P, a, same, reached, halls) || separateFlat(P, same, reached))) divided.add(a.home);
+  }
+}
+
+// A stair may cut the rear room off from its own hall. Where two
+// flats can instead run across the building, keep both front doors
+// and swap the unreachable room for the one beside the front hall.
+function acrossStair(P, a, rooms, reached, halls) {
+  const h = P.homes[a.home], back = rooms.filter(q => !reached.has(q));
+  const plain = q => !q.step && !q.cellar && !q.stairway && /^(hall|small|big)$/.test(q.use);
+  const litRoom = q => q.use === 'big' && q.lit > .5 && q.area >= 10;
+  if (h.door?.street || h.shortEntry || back.length !== 1 || !rooms.every(plain) || !litRoom(back[0])) return;
+  const room = back[0];
+  const stair = P.zones.find(z => z.k === a.k && z.use === 'stair' && long(P, z, room) >= 1000);
+  if (!stair || !rooms.some(q => q.use === 'small' && long(P, q, a) >= 800)) return;
+  const entry = P.zones.find(z => z.k === a.k && landing(z) && long(P, z, a) >= 900);
+  if (!entry) return;
+  for (const b of halls) {
+    const g = P.homes[b.home];
+    if (b.k !== a.k || b.home < 0 || b.home === a.home || b.use !== 'hall' || g.shortEntry || g.door?.street || long(P, b, entry) < 900) continue;
+    const side = P.zones.filter(z => z.home === b.home);
+    if (!side.every(q => plain(q) && (q === b || long(P, q, b) >= 800)) || side.filter(q => q.use === 'big').length !== 1) continue;
+    const front = side.find(litRoom);
+    if (!front || long(P, front, a) < 850 || long(P, front, b) < 850) continue;
+    const inner = side.find(q => q.use === 'small' && q.area >= 9 && !q.lit &&
+      long(P, q, b) >= 1100 && long(P, q, room) >= 1250);
+    if (!inner || !side.some(q => q !== inner && q.use === 'small' && long(P, q, b) >= 800)) continue;
+    h.shortEntry = g.shortEntry = true;
+    front.home = a.home;
+    inner.throughStudio = room.id;
+    room.home = b.home;
+    h.area += front.area - room.area;
+    g.area += room.area - front.area;
+    return true;
   }
 }
 
@@ -555,6 +612,18 @@ function deepenBath(P, bath, donor, depth, keep) {
 // On the newly divided floors, keep a bed door one leaf away from
 // the corner. Spread out two adjacent doors into the same kitchen.
 function landingDoors(P, h, rooms) {
+  // Keep the bathroom jamb away from the front door's swing.
+  for (const z of rooms) if (z.returnAt) {
+    const { side, low } = z.returnAt;
+    delete z.returnAt;
+    const d = P.doors.find(d => d.a === z.id && P.zones[d.b]?.use === 'hall');
+    if (!d || Math.abs(d.p[side] - d.q[side]) !== d.w) continue;
+    const a = low ? z.b[side] + 160 : z.b[side + 2] - 160 - d.w;
+    if (!fitsFrame(P, z, P.zones[d.b], 1 - side, d.p[1 - side], a, d.w)) continue;
+    const q = d.p[side] < d.q[side] ? [d.p, d.q] : [d.q, d.p];
+    q[0][side] = a; q[1][side] = a + d.w;
+    d.aisle = true;
+  }
   // At the end of a hall, leave a shallow basin and its return wall
   // beside the jamb if the opposite wall is taken up by the tub.
   if (h.baths > 1 && h.floors.length === 1) for (const bath of rooms) {
@@ -633,6 +702,7 @@ function vestibule(P, h, zs) {
     const hall = connected(bath)[0];
     const bed = hall && zs.find(z => z.name === 'bed' && !z.step && z.area > 11 && long(P, z, bath) >= 1900 && long(P, z, hall) >= 800);
     if (bed) moveBath(P, bath, bed, hall, entry);
+    if (hall && entry(bath) && !entry(hall)) bathEntry(P, bath, hall, entry);
   } else if (bath && room && !room.step && connected(room).length && !connected(bath).length) {
     // A bathroom touching the landing must not be the only way into
     // a rear bedroom. Leave a passage between the living room and bed.
@@ -651,6 +721,29 @@ function vestibule(P, h, zs) {
     if (area(step) < 1.03 || touching(step, hall.loops) < 950 || touching(step, room.loops) < 950) continue;
     if (reshape(P, [[bed, minus(bed.loops, pad)], [hall, join([hall.loops, step])]],
         () => long(P, room, hall) >= 920 && long(P, bed, hall) >= 920 && entry(hall))) return;
+  }
+}
+
+// On a short return the only entrance can face the broad side of a
+// rectangular bathroom. Continue the hall along one wall of the bath.
+function bathEntry(P, bath, hall, entry) {
+  if (Math.abs(bath.area - size(bath.b)) > .001) return;
+  for (const axis of [0, 1]) {
+    const width = bath.b[axis + 2] - bath.b[axis], depth = bath.b[3 - axis] - bath.b[1 - axis];
+    if (width < 2610 || depth < 2050) continue;
+    for (const edge of [axis, axis + 2]) {
+      const strip = bath.b.slice();
+      strip[edge] = strip[(edge + 2) % 4] + (edge < 2 ? -1 : 1) * 1020;
+      const pad = within(bath.loops, strip);
+      if (touching(hall.loops, pad) < 960) continue;
+      if (reshape(P, [[bath, minus(bath.loops, strip)], [hall, join([hall.loops, pad])]],
+          () => entry(hall) && long(P, bath, hall) >= 1500 && !entry(bath))) {
+        P.homes[bath.home].shortEntry = true;
+        const side = 1 - axis;
+        bath.returnAt = { side, low: hall.b[side] < bath.b[side] };
+        return;
+      }
+    }
   }
 }
 

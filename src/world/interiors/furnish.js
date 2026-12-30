@@ -198,7 +198,12 @@ function dining(c, small = false) {
 function kitchen(c, open = false) {
   const { A } = c; let done = false; for (const [D, least] of [[620, 1900], [600, 1350], [540, 1150]]) if (counters(c, open, D, least)) { done = true; break; } if (!done) { const p = c.wall('kitchenette', 1150, 600, 910, { front: 450, sill: 0, score: o => corner(o), use: ['cook', 0, 1] }) ?? c.wall('kitchenette', 920, 540, 910, { front: 300, sill: 200, score: o => corner(o), use: ['cook', 0, 1] }); if (p) c.use('wash', c.uses.at(-1).at.slice(), c.uses.at(-1).n, 1, p); }
   if (!c.mine().some(p => p.kind === 'fridge')) c.wall('fridge', 760, 720, 1750, { front: 560, score: o => corner(o) + o.win * 5 }) ?? c.wall('fridge', 600, 620, 1450, { front: 380, score: o => corner(o) + o.win * 5 });
-  if (!open) { if (A > 9.5) dining(c, true); if (A > 12) c.wall('cabinet', 900, 400, 1900, { front: 500, score: o => corner(o) + o.win * 4, more: { pantry: true } }); }
+  if (!open) {
+    const separate = Math.min(c.W, c.D) < 2350 && c.P.zones.some(z => z.home === c.z.home &&
+      z.k === c.z.k && z.name === 'dining' && z.throughStudio !== undefined);
+    if (A > 9.5 && !separate) dining(c, true);
+    if (A > 12) c.wall('cabinet', 900, 400, 1900, { front: 500, score: o => corner(o) + o.win * 4, more: { pantry: true } });
+  }
 }
 function counters(c, open, D, least) {
   const { R, room, A } = c, runs = []; for (const s of room.segs) { const busy = [...s.doors.map(q => [q.s0 - 80, q.s1 + 80]), ...s.wins.filter(q => q.sill < 760).map(q => [q.s0 - 40, q.s1 + 40]), ...s.open, [s.L, s.L]].sort((a, b) => a[0] - b[0]); let u = 0; for (const q of busy) { const a = u, b = Math.min(s.L, q[0]); u = Math.max(u, q[1]); if (b - a < 600) continue; const ok = (x, y) => { const m = (x + y) / 2; return c.F.fits([s.a[0] + s.t[0] * m + s.n[0] * (D / 2 + 5), s.a[1] + s.t[1] * m + s.n[1] * (D / 2 + 5)], s.n, y - x, D); }; let lo = null, x = a; for (; x + 150 <= b + 1; x += 150) { const y = x + 300 > b ? b : x + 150; if (ok(x, y)) { if (lo === null) lo = x; if (y === b) { runs.push({ s, a: lo, b }); lo = null; break; } } else { if (lo !== null && x - lo >= 600) runs.push({ s, a: lo, b: x }); lo = null; } } if (lo !== null && x - lo >= 600) runs.push({ s, a: lo, b: x }); } }

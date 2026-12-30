@@ -1,11 +1,11 @@
 // node tools/bake/interiors/check-doorways.mjs
+// --districts checks both sides of a private front door at a shared stair.
 // CITY=521:318 also exercises the studio that wraps around its bathroom.
 // Walk from a shared corridor through an apartment into the adjacent
 // bathroom and back, with the doors initially at rest or fully open.
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { Shoulder } from '../../../src/app/shoulder.js';
-import { records, facts } from './pool.mjs';
 import { openings } from '../../../src/world/buildings/openings.js';
 import { layout } from '../../../src/world/interiors/inside.js';
 import { TALL, Ways, ways } from '../../../src/world/interiors/ways.js';
@@ -218,6 +218,9 @@ function walk(i, L, W, rooms, parts, doors, route, from, end, y0, y1, tag, secon
       [p.x, p.z] = W.toWorld(w.x + u * take, w.z + v * take);
       p.y = h.y + w.feet + 1.68;
       w.on = true; w.dt = dt; w.push(p, body, dt); w.after({ cam: { position: p } }, dt);
+      if (districts && w.room >= 0 && w.room !== from) {
+        assert.equal(L.P.zones[w.room].home, L.P.zones[end].home, tag + ' crossed into a neighbour');
+      }
       if (gate) assert(Math.abs(last - w.feet) < .2, tag + ' jumped across the stair');
       clearance(p, parts, tag, h.y + w.feet);
       view(p, X, Z);
@@ -271,10 +274,96 @@ function faces() {
 }
 faces();
 
+// Keep both directions of the complete walk, from the common landing to
+// the actual fixture. Door and zone indices vary with the winning plan.
+function apartment(i, L, unit) {
+  const { P, F } = L, W = new Ways(ways(L));
+  const own = z => z?.home === unit && !z.public;
+  assert.equal(P.lack.length, 0, i + ' missing access');
+  assert.equal(P.homes.filter(h => h.kind === 'home').length, i === 15571 ? 19 : 2, i + ' home count');
+  const entrances = W.doors.filter(d => d.kind === 'front' && own(P.zones[d.a]));
+  const tag = 'c' + i + '/' + unit;
+  assert.equal(entrances.length, 1, tag);
+  const f = entrances[0];
+  assert(P.zones[f.b].public && P.zones[f.a].use === 'hall', tag);
+  const rooms = new Map(), doors = [];
+  for (const z of P.zones) if (own(z) || z.id === f.b)
+    rooms.set(z.id, { ...cell(L, z.id, 0), live: true, slot: rooms.size });
+  const parts = bounds(rooms);
+  assert(parts.some(o => o.q.door === f.id), tag + ' missing front door');
+  for (const d of W.doors) {
+    const a = P.zones[d.a], b = P.zones[d.b];
+    if (own(a) !== own(b)) assert.equal(d.id, f.id, tag + ' extra door');
+    if (d.b >= 0 && parts.some(o => o.q.door === d.id)) doors.push(d.id);
+    for (const id of [d.a, d.b]) if (id >= 0 && !rooms.has(id)) rooms.set(id, { live: true, slot: -1 });
+  }
+  const start = f.at.map((x, j) => x - (f.deep + .38) * f.n[j]);
+  assert.equal(W.free(...start, f.y, body)?.room, f.b, tag + ' start');
+  const visits = F.uses.filter(u => u.unit === unit && !u.on && /^(wash|sleep|cook)$/.test(u.kind));
+  assert(visits.some(u => u.kind === 'cook') && visits.some(u => u.piece === 'sink'), tag);
+  assert(visits.some(u => u.piece === 'toilet') && visits.some(u => /^(basin|vanity)$/.test(u.piece)) &&
+    visits.some(u => /^(tub|shower)$/.test(u.piece)), tag);
+  assert(visits.filter(u => u.kind === 'sleep').reduce((n, u) => n + u.places, 0) >= P.tastes[unit].people, tag);
+  for (const u of visits) {
+    const at = u.at.map(v => v / 1000), label = tag + ' ' + u.piece + u.room;
+    const y = P.zones[u.room].y;
+    assert(own(P.zones[u.room]), label);
+    assert.equal(W.free(...at, y, body)?.room, u.room, label + ' target');
+    // Approach each successive doorway from the room on its own side.
+    const before = new Map([[f.a, [f, f.b]]]);
+    for (const room of before.keys()) {
+      if (room === u.room) break;
+      for (const d of W.doors) {
+        const next = d.a === room ? d.b : d.b === room ? d.a : -1;
+        if (next < 0 || before.has(next) || !own(P.zones[next])) continue;
+        before.set(next, [d, room]);
+      }
+    }
+    const chain = [];
+    for (let k = u.room; k !== f.b;) {
+      assert(before.has(k), label + ' private route');
+      const [d, r] = before.get(k);
+      const spot = room => {
+        for (const depth of [.345, .295, .255]) {
+          const a = d.at.map((v, j) => v + (d.a === room ? depth : -d.deep - depth) * d.n[j]);
+          if (W.free(...a, d.y, body)?.room === room) return [...a, d.y];
+        }
+        assert.fail(label + ' no landing at ' + d.id + ' into ' + room);
+      };
+      chain.unshift([spot(r), spot(k)]);
+      k = r;
+    }
+    const path = [[...start, f.y], chain.shift()[1]];
+    const add = q => {
+      const route = W.route(...path.at(-1), ...q, body, { n: 36000 }) ??
+        W.trace(.05, ...path.at(-1), ...q, body, { n: 50000 });
+      assert(route, label + ' route');
+      path.push(...route.slice(1));
+    };
+    for (const [inward, outward] of chain) {
+      add(inward); path.push(outward);
+    }
+    add([...at, y]);
+    walk(i, L, W, rooms, parts, doors, path, f.b, u.room, f.y, y, label, 42);
+  }
+}
+
+const districts = process.argv.includes('--districts');
+const sites = new Map([[15571, [5, 11, 17]], [37302, [0, 1]], [114412, [0, 1]]]);
+if (districts) process.env.CITY = [...sites.keys()].map(i => 'c' + i).join(',');
+const { records, facts } = await import('./pool.mjs');
 const all = records(), known = facts();
+if (districts) {
+  assert.equal(all.length, sites.size);
+  for (const [i, r] of all.entries()) {
+    const L = layout(r, openings(r), known[i]);
+    for (const unit of sites.get(r.town)) apartment(r.town, L, unit);
+  }
+  assert.equal(report.pairs, 42);
+}
 // A tight corner, two folding leaves, an indirect turn, a partly open
 // neighbouring door, an opposite entrance and a long sideways approach.
-const cases = process.env.CITY ? [[253, 682, 0]] : [
+const cases = districts ? [] : process.env.CITY ? [[253, 682, 0]] : [
   // An entrance opposite a new bath and a right turn to the sitting room.
   [650, 304, 270], [612, 256, 49], [574, 11, 0], [574, 11, 2, /^living$/],
   // Two apartments on one landing. Each has two bathrooms off a long hall.
