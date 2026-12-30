@@ -83,6 +83,8 @@ export class TreeLib {
     const lists = { tTree: { value: null }, tList: { value: null } }, many = o => { const m = gMaterial({ ...o, uniforms: { ...o.uniforms, ...lists } }); m.shadow.colorWrite = false; for (const x of [m.main, m.shadow]) x.vertexShader = EXT + x.vertexShader; return m; }; this.many = many;
     const leaf = d => many({ name: 'tree-leaf', vert: SH.LEAF_V, frag: SH.LEAF_F, shadowFrag: SH.LEAF_S, uniforms: U, defines: d, side: THREE.DoubleSide }); this.leafMat = leaf({}); this.farMat = leaf({ FAR: 1 }); this.barkMat = many({ name: 'tree-bark', vert: SH.BARK_V, frag: SH.BARK_F, shadowFrag: SH.BARK_S, uniforms: U });
     this.cover = cover(e); Object.assign(this.farMat.main.uniforms, { tBlock: { value: null }, uBlock: { value: false } });
+    // Both tree draws now read the packed tables. The photos need only the species metadata.
+    for (const s of Object.values(L.species)) { s.sets = null; s.shoots = null; }
     mark('tables'); await this.capture(); mark('impostors'); log.total = +(performance.now() - T0).toFixed(0); for (const m of this.models) m.g = { counts: m.g.counts, tufts: m.g.tufts, trunk: m.g.trunk }; return this;
   }
   // Everything in shared buffers, part = model * 3 + level: all bark in one, the index lists of the leaves in another.

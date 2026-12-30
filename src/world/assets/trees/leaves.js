@@ -166,5 +166,6 @@ export async function bakeLeaves(engine, specs) {
       r.setRenderTarget(sheet); r.clear(true, true, false); r.render(scene, cam); part.forEach((j, k) => { fd.uniforms.uO.value.set((k % per) * cell, Math.floor(k / per) * cell); fd.uniforms.uAo.value.set(j.parts.length > 1 ? TUFT_AO : 0, cell); fd.render(r, far, j.layer); }); } fm.dispose(); }
   mips(far); r.setRenderTarget(null); r.setClearColor(oldC, oldA); r.autoClear = oldAuto;
   for (const g of junk) g.dispose(); mat.dispose(); sheet.dispose();
+  for (const p of [down, fd]) { p.material.dispose(); Pass.all.delete(p); }
   return { species: out, near, far, layers: [ln, lf] };
 }
