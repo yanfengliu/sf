@@ -59,13 +59,14 @@ export class Works {
   ask(w, k) { w[k] = { state: 'asked' }; this.busy++; return this.get({ region: w.region, id: w.id, near: k === 'near' }).then(d => { this.busy--; this.land(w, k, d); }, err => { this.busy--; w[k] = { state: 'bad' }; this.bad.set(`${w.region}/${w.id} ${k}`, err); console.error(`[landmarks] ${w.region}/${w.id}, ${k} version:`, err.message); }); }
   land(w, k, d) {
     if (!w.tile && !w.flat) { w.tile = this.ctx.sun.reserve(new THREE.Sphere(new THREE.Vector3(...w.c), w.R), 1, true); } const S = d.styles.map(styleId), T = new Uint8Array(32).fill(w.tile); structure(); // the new styles go to the graphics card
-    w[k] = { state: 'coming', S, T, h: this.pages[k].hold(d.position.length / 3, d.index.length, d.ball, d), ball: d.ball, feature: d.feature, until: d.until, on: new Uint8Array(d.start.length), names: d.names, tris: d.index.length / 3, lines: d.lines ? new Strand(this.e, d.lines, 'landmark-lines') : null, specials: d.specials, hands: d.hands, lights: d.lights, todo: Object.keys(LAYOUT).concat('index').map(n => [n, d[n], 0]) };
+    w[k] = { state: 'coming', S, T, h: this.pages[k].hold(d.position.length / 3, d.index.length, d.ball, d), ball: d.ball, feature: d.feature, until: d.until, on: new Uint8Array(d.start.length), names: d.names, tris: d.index.length / 3, lines: d.lines ? new Strand(this.e, d.lines, 'landmark-lines') : null, flags: d.flags, specials: d.specials, hands: d.hands, lights: d.lights, todo: Object.keys(LAYOUT).concat('index').map(n => [n, d[n], 0]) };
   }
   // A portion of what has arrived goes to the graphics card.
   send(room) {
     for (const w of this.list) for (const k of ['far', 'near']) { const v = w[k]; if (v?.state !== 'coming') continue;
       while (v.todo.length) { const t = v.todo[0], [n, a, from] = t; let m = Math.min(a.length - from, Math.floor(room / a.BYTES_PER_ELEMENT / 4) * 4); if (m < 1) return; const part = a.subarray(from, from + m); if (n === 'aTag') retag(part, v.S, v.T); this.pages[k].fill(v.h, n, from, part); room -= m * a.BYTES_PER_ELEMENT; if ((t[2] += m) >= a.length) v.todo.shift(); }
       v.state = 'here'; v.S = v.T = null;
+      if (v.flags?.length) this.hasFlags = true;
       // A moving surface belongs to the place. Either version can arrive first.
       if (!w.specials && v.specials?.length) w.specials = v.specials.map(q => this.ctx.special(q.kind, q.name, q.data, q.opt));
       v.specials = null; if (k === 'far') this.stand(w, v); }
@@ -81,6 +82,7 @@ export class Works {
     if (this.open && this.busy < ASKED) { const next = want.find(w => !w.near) ?? this.list.reduce((a, w) => !w.far && (!a || w.px > a.px) ? w : a, null); if (next) this.ask(next, next.near || !want.includes(next) ? 'far' : 'near'); }
     this.send(this.e.first ? 1e12 : PORTION);
     for (const w of this.list) { const near = want.includes(w) && here(w.near); if (w.specials) for (const m of w.specials) if (m) m.visible = near || here(w.far); if (here(w.near)) this.show(w, 'near', near, p, m); if (here(w.far)) this.show(w, 'far', !near, p, m);
+      w.flags = near ? w.near.flags : here(w.far) ? w.far.flags : null;
       for (const [k, on] of [['near', near], ['far', !near]]) { const l = w[k]?.lines; if (!l) continue; l.show = here(w[k]) ? Math.max(0, Math.min(1, l.show + (on ? dt : -dt) / 0.4)) : 0; l.update(p, m); }
       if (here(w.near) && !want.includes(w) && !w.near.lines?.show) { this.pages.near.drop(w.near.h); w.near.lines?.drop(); w.near = null; } }
     if (this.open && this.late.length && this.list.every(w => w.far && w.far.state !== 'asked' && w.far.state !== 'coming')) { this.e.afar?.more?.(this.late); this.late = []; }
