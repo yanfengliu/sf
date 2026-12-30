@@ -7,6 +7,7 @@ import { GAITS } from './act/gait.js';
 const { atan2, cos, exp, hypot, max, min, PI, sin } = Math;
 const clamp = (x, a = 0, b = 1) => min(b, max(a, x));
 const smooth = x => x * x * (3 - 2 * x);
+const STAIR_TURN = .7;
 const mix = (x, y, t) => x + (y - x) * t;
 
 // Estimate the blend and step length at footfall, independently
@@ -16,7 +17,10 @@ const stride = (v, run) => mix(clamp(.36 + v * .22, .4, .79), clamp(v / 3.35, .7
 
 // Turn at most twelve radians per second, then ease in exponentially.
 function facingAt(angle, heading, dt) {
-  const d = wrap(heading - angle), edge = 12 / 22;
+  // An exact reversal has two equally short arcs. Subtracting world
+  // positions can pick a different side at each refresh rate.
+  const turn = wrap(heading - angle), edge = 12 / 22;
+  const d = Math.abs(turn) > PI - 1e-6 ? PI : turn;
   if (Math.abs(d) <= edge) return angle + d * (1 - exp(-dt * 22));
   const cap = (Math.abs(d) - edge) / 12;
   return angle + (cap >= dt ? Math.sign(d) * 12 * dt
@@ -31,8 +35,9 @@ function settle(a, o, u, height) {
   const v = height <= .1 ? t : d > .055 ? smooth(clamp((u - .32) / .68)) : d < -.055 ? smooth(clamp(u / .68)) : t;
   o.x = mix(a.x, o.x, v);
   o.z = mix(a.z, o.z, v);
-  for (const k of ['y', 'pitch', 'toe', 'nx', 'ny', 'nz']) o[k] = mix(a[k], o[k], t);
-  o.yaw = a.yaw + wrap(o.yaw - a.yaw) * t;
+  o.y = mix(a.y, o.y, t);
+  for (const k of ['pitch', 'toe', 'nx', 'ny', 'nz']) o[k] = mix(a[k], o[k], v);
+  o.yaw = a.yaw + wrap(o.yaw - a.yaw) * v;
   o.y += height * sin(PI * clamp(u));
 }
 // Keep the heel and the two joints of the forefoot clear of a riser
@@ -50,7 +55,7 @@ function clearStep(o, g, floor) {
   const lift = max(front, mid, back) - o.y;
   if (lift > 0 && lift < .4) o.y += lift + .002;
 }
-const print = side => ({ side, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, stair: 0, g: 0, yaw: 0, rise: .36, lift: .03, strike: 0, off: 0 });
+const print = side => ({ side, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, stair: 0, g: 0, yaw: 0, rise: .36, lift: .03, strike: 0, off: 0, clearance: 0 });
 
 export class Driver {
   constructor(crowd) {
@@ -60,7 +65,9 @@ export class Driver {
     p.gait = [a, a, 0];
     p.idle = new Reel(M, 'look', sex, p.seed, 5);
     p.w = this;
-    this.F = [null, print(1), print(0), print(1)];
+    // Trailing, planted and the next landing of each foot. An early
+    // lift can put both feet in motion before the next footfall.
+    this.F = [null, print(1), print(0), print(1), print(0)];
     this.active = false;
     this.L0 = .72;
     this.run = this.p = this.v = this.duck = 0;
@@ -87,9 +94,9 @@ export class Driver {
     return trace.mid[side] + (s.p - .5) * (s.p < .5 ? 1 - d : d);
   }
   where(o) { o.x = this.x; o.y = this.y; o.z = this.z; o.w = this.yaw; return o; }
-  target(f, ahead, strength, angle = this.yaw, cx = this.x, cz = this.z) {
+  target(f, ahead, strength, angle = this.yaw, cx = this.x, cz = this.z, bearing = angle) {
     const side = f.side ? -1 : 1, width = side * mix(.106, .053, strength);
-    const sn = sin(angle), cs = cos(angle);
+    const sn = sin(bearing), cs = cos(bearing);
     let x = cx + sn * ahead + cs * width;
     let z = cz + cs * ahead - sn * width;
     if (strength && f.locked && hypot(f.plannedX - x, f.plannedZ - z) < .11) {
@@ -121,6 +128,21 @@ export class Driver {
         }
         x += dir * u * hi; z += dir * v * hi;
       }
+      // A short turning step can put the new heel on the previous toe.
+      // Separate parallel shoes sideways only on the same clear tread.
+      const mate = f === this.F[3] ? this.F[2] : f === this.F[4] ? this.F[3] : null;
+      if (strength && mate && Math.abs(h - mate.y) < .05 && Math.abs(wrap(forward - mate.yaw)) < .25) {
+        const a = x - mate.x, b = z - mate.z, nu = sin(mate.yaw), nv = cos(mate.yaw);
+        const gap = (a * nv - b * nu) * side, align = nu * sn + nv * cs;
+        if (align > .75 && gap > -heel && gap < .1 && Math.abs(a * nu + b * nv) < heel + toe) {
+          const d = side * min(.19, (.1 - gap) / align);
+          const ax = x + d * cs, az = z - d * sn;
+          if (Math.abs(floor(ax, az) - h) < .005 &&
+              floor(ax + u * toe, az + v * toe) <= h + .05 && floor(ax - u * heel, az - v * heel) <= h + .05) {
+            x = ax; z = az;
+          }
+        }
+      }
       f.locked = !!strength;
     }
     f.x = x; f.z = z;
@@ -128,31 +150,55 @@ export class Driver {
     const dx = floor(x + .07, z) - floor(x - .07, z), dz = floor(x, z + .07) - floor(x, z - .07);
     const mx = Math.abs(dx) < .073 ? dx / .14 : 0, mz = Math.abs(dz) < .073 ? dz / .14 : 0;
     f.ny = 1 / hypot(mx, 1, mz); f.nx = -mx * f.ny; f.nz = -mz * f.ny;
-    f.g = sn * mx + cs * mz;
+    f.g = angle === bearing ? sn * mx + cs * mz : sin(angle) * mx + cos(angle) * mz;
     const step = y - this.y - f.g * ahead;
     f.stair = step > .07 ? 1 : step < -.07 ? -1 : 0;
     f.yaw = forward;
     f.strike = strength * (f.stair ? .025 : mix(.27, .09, this.run));
     f.off = strength * mix(.86, 1.02, this.run);
+    // An overhanging toe cannot support a full roll off the edge.
+    if (this.steps && front < h - .05) f.off *= .6;
     f.lift = .025 + .09 * this.run + (f.stair ? .06 : 0);
     return f;
+  }
+  // Aim along the resolved path. While turning on stairs, rotate the
+  // foot toward the predicted facing without changing its tread.
+  predict(f, left) {
+    if (!this.steps) return this.target(f, this.lead + left, 1);
+    const turn = facingAt(this.yaw, this.heading, min(.29, STAIR_TURN * left / max(.6, this.speed)));
+    return this.target(f, this.lead + left, 1, turn, this.x, this.z, this.heading);
   }
   move(c, y, dt) {
     this.c = c;
 
     const { x, z } = c.cam.position, p = this.person, C = this.crowd;
     const dx = x - this.x, dz = z - this.z, distance = hypot(dx, dz);
-    const reset = !Number.isFinite(distance) || distance > .24 + 7 * dt || Math.abs(y - this.y) > .6;
+    const prevTread = this.tread, rise = y - this.y;
+    let riser = -1;
+    const reset = !Number.isFinite(distance) || distance > .24 + 7 * dt || Math.abs(rise) > .6;
     if (reset) {
-      this.steps = 0; this.since = Infinity;
+      this.steps = this.lastRise = 0; this.since = Infinity;
+      this.pivot = false;
       this.tread = .34;
     } else {
       this.since += distance;
       this.steps = max(0, this.steps - dt);
       if (this.active && this.steps > 0 && this.F[3].locked && Math.abs(this.F[3].y - y) > .06) this.steps = .58;
-      if (Math.abs(y - this.y) > max(.064, distance * .42)) {
-        if (this.since > .225 && this.since < .46) this.tread = mix(this.tread, this.since, .48);
-        this.since = 0;
+      if (Math.abs(rise) > max(.064, distance * .42)) {
+        // Footfall can precede a riser in the same frame. Measure
+        // the distance between the two edges to estimate tread depth.
+        let lo = 0, hi = 1;
+        const mid = (this.y + y) * .5;
+        for (let k = 0; k < 5; k++) {
+          const t = .5 * (lo + hi);
+          if ((this.floor(this.x + t * dx, this.z + t * dz) - mid) * rise < 0) lo = t;
+          else hi = t;
+        }
+        const rest = distance * (1 - hi), span = this.since - rest;
+        // Retracing a step crosses the same edge twice.
+        if (this.lastRise * rise > 0 && span > .225 && span < .46) this.tread = mix(this.tread, span, .48);
+        this.lastRise = rise;
+        this.since = rest; riser = distance - rest;
         this.steps = .58;
       }
       if (!this.steps) this.tread = .34;
@@ -178,15 +224,22 @@ export class Driver {
     this.rise += (y - this.rise) * (this.steps > 0 ? 1 - exp(-dt * 10) : 1);
     const run = pace((entry + this.v) / 2);
     this.run += (run - this.run) * rate;
-    if (speed > .045) {
+    // Braking through zero on a U-turn can take less than a frame.
+    // Keep the same step through tiny nonzero movement.
+    if (speed > .045 || this.active && speed > 1e-5 && entry > .35) {
       const heading = atan2(dx, dz);
-      this.yaw = facingAt(facing, heading, dt);
+      this.yaw = facingAt(facing, heading, dt * (this.steps > 0 ? STAIR_TURN : 1));
       if (!this.active) {
         const ahead = this.floor(x + sin(heading) * .36, z + cos(heading) * .36);
         if (Math.abs(ahead - y) > .105 && Math.abs(ahead - y) < .45 &&
             Math.abs(this.floor(x + sin(heading) * .3, z + cos(heading) * .3) - ahead) < .005) this.steps = .58;
       }
-      const length = this.steps > 0 ? this.tread : stride(this.v, this.run);
+      // A reversal on stairs needs a short recovery step. Otherwise
+      // the planted leg has to stretch or both shoes leave the floor.
+      if (!this.active || !this.steps || this.stop) this.pivot = false;
+      else if (cos(heading - this.heading) < -.1 && cos(heading - facing) < -.1) this.pivot = true;
+      const length = this.pivot ? .17 : this.steps ? this.tread : stride(this.v, this.run);
+      if (this.pivot) this.length = min(this.length, length);
       if (this.stop) {
         this.resume = { time: 0, from: this.poseFeet.map(o => ({ ...o })) };
         this.active = false;
@@ -197,6 +250,8 @@ export class Driver {
       }
       if (!this.active) {
         this.stop = null;
+        F[4].locked = false;
+        F[1].clearance = F[2].clearance = 0;
         this.active = true;
         this.p = .43;
         F[1].support = 1.43;
@@ -208,7 +263,7 @@ export class Driver {
       // stretch a walking step to sprint length while the sole is planted.
       const rest = (1 - this.p) * this.length;
       this.along += (clamp(cos(heading - mix(facing, this.yaw, .5))) - this.along) * rate;
-      const lead = this.steps > 0 ? .073 : length * mix(.47, .2, this.run) * this.along;
+      const lead = this.steps > 0 ? .06 : length * mix(.47, .2, this.run) * this.along;
       if (distance >= rest) {
         // A planned stair owns its tread. On the level, place the
         // shoe at the crossing itself, even during a long frame.
@@ -217,15 +272,17 @@ export class Driver {
         const landed = 1 - exp(-dt * 16 * part);
         const v = entry + (speed - entry) * landed;
         const blend = stair ? this.run : running + (pace((entry + v) / 2) - running) * landed;
-        this.length = stair ? length : stride(v, blend);
+        this.length = stair ? (rest < riser && !this.pivot ? prevTread : length) : stride(v, blend);
+        this.pivot = false;
         this.p = (distance - rest) / this.length;
         const next = F[3];
-        F[3] = F[1]; F[1] = F[2]; F[2] = next;
-        F[3].side = 1 - next.side;
-        F[3].locked = false;
+        F[3] = F[4]; F[4] = F[1]; F[1] = F[2]; F[2] = next;
+        F[4].locked = false;
+        next.clearance = 0;
         next.support = mix(1.19, .46, blend);
-        if (stair) this.target(next, lead - length * this.p, 1);
-        else {
+        if (stair) {
+          if (!next.locked) this.target(next, lead - length * this.p, 1);
+        } else {
           const angle = facingAt(facing, heading, dt * part);
           const to = clamp(cos(heading - mix(facing, angle, .5)));
           const distanceAhead = this.length * mix(.47, .2, blend) * mix(along, to, landed);
@@ -238,13 +295,25 @@ export class Driver {
         const f = F[j], age = this.p + 2 - j;
         if (age > f.support) continue;
         const ax = x - f.x, az = z - f.z, reach = hypot(ax, az);
+        const turn = wrap(this.yaw - f.yaw);
+        // Keep a forward-turned foot planted as the torso catches up.
+        if (Math.abs(turn) > .78 && (!this.steps || turn * (this.yaw - facing) >= 0))
+          f.support = min(f.support, age + .13);
         const extent = .33 + .21 * clamp(cos(f.yaw - heading));
-        if (reach > extent - .17 && ax * dx + az * dz > 0)
-          f.support = min(f.support, age + max(0, extent - reach) / this.length);
+        if (reach > extent - .17 && ax * dx + az * dz > 0) {
+          const left = (extent - reach) / this.length;
+          const end = age + max(this.steps ? .12 : 0, left);
+          f.support = min(f.support, end);
+        }
+        if (this.steps && j === 2) f.support = max(f.support, 1);
       }
       this.lead = lead;
       this.nextLength = length;
-      this.target(F[3], lead + this.length * (1 - this.p), 1);
+      // Only redirect a locked landing near toe-off. Test the phase
+      // at the start of the frame, before moving through that window.
+      this.heading = heading; this.speed = speed;
+      if (!F[3].locked || F[1].support >= 1 && this.p - distance / this.length < .3)
+        this.predict(F[3], this.length * (1 - this.p));
     } else if (this.active) {
       // Finish the swing where we actually stopped. Settle one shoe
       // at a time, lifting it for the last short step into a resting pose.
@@ -278,17 +347,18 @@ export class Driver {
       } else if (age <= stay) planted(f, g, age * STANCE / max(.001, stay), o);
       else {
         const u = (age - stay) / (2 - stay);
-        const next = f === A ? this.target((this.fly ??= [print(0), print(1)])[i], this.lead + this.nextLength + this.length * (1 - age), 1) : F[3];
-        // Compare the two landing heights. The body between them
-        // may still be on the same tread as either foot.
-        if (this.steps && Math.abs(next.y - f.y) > .07) {
+        const next = f !== A ? F[3] : this.steps && F[4].locked ? F[4]
+          : this.predict(F[4], this.nextLength + this.length * (1 - age));
+        // A descending heel reaches the first drop before the body.
+        const stair = this.steps || next.stair;
+        if (stair && Math.abs(next.y - f.y) > .07) {
           next.stair = Math.sign(next.y - f.y);
           next.lift = .09;
         }
         swinging(f, next, g, u, o);
         const lift = sin(PI * u) ** 2;
-        o.y += .19 * run * lift;
-        if (this.steps && next.y < f.y - .06) {
+        o.y += (.19 * run + (stair ? .025 : 0)) * lift;
+        if (stair && next.y < f.y - .06) {
           // Carry the heel forward over the riser before descending.
           o.x += .065 * lift * sin(o.yaw);
           o.z += .065 * lift * cos(o.yaw);
@@ -297,13 +367,22 @@ export class Driver {
         const d = hypot(o.x - this.x, o.z - this.z);
         const reach = .47 + .08 * run + max(0, o.y - this.y - .14) * .33;
         if (d > reach) {
-          const q = (1 - reach / d) * smooth(clamp(u * 5)) * smooth(clamp((1 - u) * 6));
+          const q = (1 - reach / d) * smooth(clamp(u * 5)) * smooth(clamp(stair ? (.82 - u) * 4 : (1 - u) * 6));
           o.x = mix(o.x, this.x, q);
           o.z = mix(o.z, this.z, q);
         }
+        // Retain the extra lift after a toe clears the riser, then
+        // ease it away by touchdown instead of dropping in one frame.
+        if (stair && !this.resume) {
+          const y = o.y, fade = smooth(clamp((1 - u) * 1.7));
+          clearStep(o, g, this.floor);
+          const early = u < .2 ? (this.poseFeet[i].y ?? y) - y : 0;
+          f.clearance = max(f.clearance, (o.y - y) / max(fade, .1), early);
+          o.y = max(o.y, y + f.clearance * fade);
+        }
       }
       if (this.resume) settle(this.resume.from[i], o, this.resume.time / .14, this.steps > 0 ? .19 : .055);
-      if (this.steps && (this.resume || this.stop || this.active && age > stay)) clearStep(o, g, this.floor);
+      if (this.steps && (this.resume || this.stop)) clearStep(o, g, this.floor);
       o.knee = 0;
       Object.assign(this.poseFeet[i], o);
     }
