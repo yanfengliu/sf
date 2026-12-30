@@ -2,7 +2,7 @@
 // A tuft is forty stalks, some broken, some lying at its foot; close by a third of them carry a small drooping head. Nothing is ever swapped for a picture: with distance a stalk is drawn no thinner than a pixel, and in the same measure there are fewer of them, each shrinking away before it is one too many. So the belt keeps its density and colour from an arm's length to the far shore.
 import * as THREE from 'three';
 import { FLAG, gMaterial } from '../../engine/materials.js';
-import { DRAW_ID, EXT, Group, aim, dataTexture, sees } from '../../engine/batch.js';
+import { DRAW_ID, EXT, Group, aim, dataTexture, sees, spend } from '../../engine/batch.js';
 import { compiled } from '../../engine/common.js';
 import { load } from '../load.js';
 import { WIDE } from './belts.js';
@@ -48,7 +48,7 @@ export class Reeds {
   // Resolves when everything is on the graphics card and may be drawn.
   open() {
     return this.ready ??= load('ponds.bin', 'reeds').then(async ({ tufts, cells, n }) => {
-      const e = this.engine; Object.assign(this, { cells, n }); this.u = { tList: { value: null }, tTuft: { value: dataTexture(tufts, WIDE * 2, Math.ceil(n / WIDE), THREE.RGBAFormat, THREE.FloatType) }, uReed: { value: new THREE.Vector4(0.001, 0, 0, 0) } };
+      const e = this.engine; Object.assign(this, { cells, n }); this.u = { tList: { value: null }, tTuft: { value: spend(dataTexture(tufts, WIDE * 2, Math.ceil(n / WIDE), THREE.RGBAFormat, THREE.FloatType)) }, uReed: { value: new THREE.Vector4(0.001, 0, 0, 0) } };
       const m = this.mat = gMaterial({ name: 'reeds', side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, vert: VERT, frag: FRAG, uniforms: this.u }); for (const x of [m.main, m.shadow]) x.vertexShader = EXT + x.vertexShader;
       const I = [], start = [], count = []; for (const [stalks, at] of PARTS) { start.push(I.length); for (let j = 0; j < stalks; j++) for (let i = 1; i < at.length; i++) { const a = (j * (SEG + 1) + at[i - 1]) * 2, b = (j * (SEG + 1) + at[i]) * 2; I.push(a, a + 1, b + 1, a, b + 1, b); } if (at.length > 3) for (let j = 0; j < stalks * STRANDS; j++) { const a = HEADS + j * 4; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } count.push(I.length - start.at(-1)); }
       const geo = new THREE.BufferGeometry(); geo.setIndex(new THREE.BufferAttribute(new Uint16Array(I), 1)); const parts = { start, count }, room = { room: cells.length / 7 };
