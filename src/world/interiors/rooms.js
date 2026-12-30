@@ -68,6 +68,7 @@ export function nameRooms(P) {
   if (parking && !joined(P, ...parking)) door(P, ...parking, 'door', 860);
   privateSteps(P, relink);
   topLandings(P);
+  compactStudios(P);
   return P;
 }
 const near = (P, a, b) => P.near.get(a.id < b.id ? a.id * 65536 + b.id : b.id * 65536 + a.id) ?? [], long = (P, a, b) => near(P, a, b)[0]?.len ?? 0;
@@ -1400,6 +1401,90 @@ function bedroomPassage(P, h, top) {
       P.doors.pop(); d.id = old.id; P.doors[old.id] = d;
     }
   }
+}
+
+// A shared wall may have several short runs. Check the actual jambs
+// and their approach on both sides after moving a partition.
+function fitsFrame(P, a, b, axis, wall, start, width) {
+  const along = 1 - axis;
+  return near(P, a, b).some(s => s.a[axis] === wall && s.b[axis] === wall &&
+    Math.min(s.a[along], s.b[along]) <= start - 30 && Math.max(s.a[along], s.b[along]) >= start + width + 30);
+}
+
+// A shallow ground-floor studio between a double street entrance and
+// a shared stair needs a bed-length wall. Turn its bathroom across the
+// end and use only the depth in excess of a clear passage to the stairs.
+function compactStudios(P) {
+  for (const flat of P.zones) {
+    if (flat.name !== 'studio' || !flat.cook || flat.area >= 8 || flat.step || flat.cellar) continue;
+    const h = P.homes[flat.home], own = P.zones.filter(z => z.home === flat.home);
+    if (h?.kind !== 'home' || h.floors.length !== 1 || h.front) continue;
+    if (own.length === 3) squareStudio(P, flat, own);
+    if (own.length !== 2) continue;
+    const bath = own.find(z => z.name === 'bath' && !z.step && !z.wins.length);
+    if (!bath || bath.b[3] !== flat.b[3] || bath.b[2] - bath.b[0] < 1450 || Math.abs(bath.area - size(bath.b)) > .002) continue;
+    const doors = P.doors.filter(d => own.some(q => d.a === q.id || d.b === q.id));
+    const entry = doors.find(d => d.kind === 'front' && d.a === flat.id), room = doors.find(d => d.kind === 'door');
+    const lobby = P.zones[entry?.b];
+    if (doors.length !== 2 || !room || !joined(P, flat, bath) || !lobby?.public || lobby.use !== 'lobby' || lobby.step) continue;
+    const [x, , , z] = flat.b, X = bath.b[2], y = lobby.b[3] - 1040;
+    if (entry.p[1] !== z || entry.q[1] !== z || y - z < 250 || y - z > 500 || X - x < 4100 ||
+        !P.stairs.some(s => s.a === lobby.id && s.foot?.[0] === X && s.foot[1] === z)) continue;
+    const strip = [x, z, X, y], wetRoom = [X - 2200, y - 1500, X, y];
+    if (overlap(lobby.loops, strip) < size(strip) - .001 || P.doors.some(d => d !== entry &&
+        (d.a === lobby.id || d.b === lobby.id) && Math.max(d.p[1], d.q[1]) >= z - 100 &&
+        Math.min(d.p[1], d.q[1]) <= y + 100 && Math.max(d.p[0], d.q[0]) > x - 100 &&
+        Math.min(d.p[0], d.q[0]) < X + 100)) continue;
+    const inside = join([flat.loops, bath.loops, within(lobby.loops, strip)]);
+    const begin = Math.round((x + wetRoom[0] - entry.w) / 2);
+    if (overlap(inside, wetRoom) < size(wetRoom) - .001 ||
+        !reshape(P, [[flat, minus(inside, wetRoom)], [bath, within(inside, wetRoom)],
+          [lobby, minus(lobby.loops, strip)]], () => fitsFrame(P, flat, lobby, 1, y, begin, entry.w) &&
+            fitsFrame(P, flat, bath, 1, wetRoom[1], X - 110 - LEAF, LEAF))) continue;
+    entry.p = [begin, y]; entry.q = [begin + entry.w, y]; entry.aisle = true;
+    room.p = [X - 110, wetRoom[1]]; room.q = [X - 110 - LEAF, wetRoom[1]]; room.w = LEAF; room.aisle = true;
+    h.area += size(strip);
+  }
+}
+
+// A tiny studio with its front door inside a common store can have
+// more floor in the corridor than beside its window. Open the spare
+// end of the hall and square off a blind return in the shared laundry.
+function squareStudio(P, flat, own) {
+  const hall = own.find(z => z.use === 'hall' && !z.step && !z.stairway);
+  const bath = own.find(z => z.name === 'bath' && !z.step);
+  if (!hall || !bath || flat.b[0] !== hall.b[2] || flat.b[3] !== hall.b[3] ||
+      flat.b[1] !== bath.b[3] || hall.wins.length || flat.area < size(flat.b) - .003) return;
+  const front = P.doors.find(d => d.kind === 'front' && d.a === hall.id && P.zones[d.b]?.name === 'store');
+  const arch = P.doors.find(d => d.a === flat.id && d.b === hall.id && d.kind === 'door');
+  const corridor = P.zones.find(z => z.k === hall.k && z.public && z.use === 'corridor' && !z.step &&
+    near(P, z, hall).some(s => s.a[1] === hall.b[1] && s.b[1] === hall.b[1] && s.len >= 1150));
+  const wash = P.zones.find(z => z.k === hall.k && z.public && z.name === 'laundry' && !z.step &&
+    z.b[0] === flat.b[2] && z.b[3] === flat.b[3] && long(P, z, flat) >= 1900);
+  const inner = P.doors.find(d => d.kind === 'door' && d.a === bath.id && d.b === hall.id);
+  if (!front || !arch || !inner || !corridor || !wash || !P.zones[front.b].public ||
+      !joined(P, corridor, wash) || !joined(P, corridor, P.zones[front.b])) return;
+  const [, y, X, Y] = flat.b, end = Math.max(...wash.loops.flat().filter(p => p[1] === Y).map(p => p[0]));
+  const gain = [hall.b[0], y, end, Y], back = [X, y, end, Y];
+  if (inner.p[0] !== inner.q[0] || inner.q[1] <= inner.p[1] || inner.p[1] !== hall.b[1] + 110) return;
+  if (P.doors.some(d => d !== front && d !== arch && d !== inner && d.k === hall.k &&
+      (d.a === flat.id || d.b === flat.id || d.a === hall.id || d.b === hall.id ||
+       (d.a === wash.id || d.b === wash.id) &&
+       Math.min(d.p[0], d.q[0]) <= end + 100 && Math.max(d.p[1], d.q[1]) >= y - 100))) return;
+  if (end - X < 500 || end - X > 1200 || wash.area - size(back) < 12 ||
+      overlap(wash.loops, back) < size(back) - .001 || y - hall.b[1] < 2000) return;
+  const room = join([flat.loops, within(hall.loops, gain), within(wash.loops, back)]);
+  const left = minus(hall.loops, gain), start = box(left)[0] + 110;
+  if (area(room) < 11 || !reshape(P, [[flat, room], [hall, left], [wash, minus(wash.loops, back)]],
+    () => fitsFrame(P, flat, hall, 1, y, start, 940) && fitsFrame(P, hall, corridor, 1, hall.b[1], start, front.w) &&
+      fitsFrame(P, bath, hall, 0, inner.p[0], hall.b[1] + 160, LEAF))) return;
+  // Keep a casing and space to turn between the two adjacent doors.
+  inner.w = LEAF;
+  inner.p = [inner.p[0], hall.b[1] + 160]; inner.q = [inner.p[0], inner.p[1] + LEAF]; inner.aisle = true;
+  front.b = corridor.id;
+  front.p = [start, hall.b[1]]; front.q = [start + front.w, hall.b[1]]; front.aisle = true;
+  arch.kind = 'wide'; arch.w = 940; arch.p = [start, y]; arch.q = [start + arch.w, y];
+  P.homes[flat.home].area = own.reduce((a, z) => a + z.area, 0);
 }
 
 function reach(P) {

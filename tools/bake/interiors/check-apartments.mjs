@@ -418,3 +418,51 @@ console.log('The family can reach both beds, the window seat and the den seating
   }
 }
 console.log('The bedroom, pantry and all three kitchen stations are reachable in both directions.');
+
+// These studios used to have a kitchen and a full bathroom but no
+// place to sleep. Walk to the fittings with the actual player radius.
+for (const [id, unit, count] of [[1034, 0, 3], [612, 11, 37]]) {
+  const house = layout(all[id], openings(all[id]), known[id]), { P, F } = house;
+  const w = new Ways(ways(house)), own = i => P.zones[i]?.home === unit;
+  const entries = w.doors.filter(d => d.kind === 'front' && own(d.a));
+  assert.equal(entries.length, 1);
+  const [entry] = entries, start = side(entry, .34), shared = side(entry, -.34), y = entry.y;
+  assert.equal(P.homes.length, count);
+  assert.deepEqual(P.lack, []);
+  assert(own(spotOf(house, { home: unit }, place, w).room));
+  assert(own(spotOf(house, unit, place, w).room));
+  const uses = F.uses.filter(p => p.unit === unit && /^(sleep|cook|wash)$/.test(p.kind));
+  const fridge = F.pieces.find(p => own(p.room) && p.kind === 'fridge');
+  assert(fridge && uses.some(u => u.kind === 'sleep' && u.places >= P.tastes[unit].people));
+  for (const kind of ['bed', 'range', 'sink', 'toilet', 'basin', id === 612 ? 'tub' : 'shower'])
+    assert(uses.some(q => q.piece === kind), id + ' lost ' + kind);
+  uses.push({ room: fridge.room, piece: 'fridge', at: fridge.at.map((v, i) => v + fridge.n[i] * (fridge.d / 2 + 320)) });
+  for (const { room, piece, at } of uses) {
+    const end = at.map(n => n / 1000), tag = id + '/' + room + ' ' + piece;
+    assert.equal(w.free(...end, y, .24)?.room, room, tag);
+    privateTrip(w, own, start, end, y, tag);
+  }
+  const outside = i => i === entry.b;
+  assert.equal(w.free(...shared, y, .24)?.room, entry.b);
+  if (id === 612) {
+    // The home has its own front door. Both common rooms keep theirs.
+    assert.equal(P.zones[entry.b].use, 'corridor');
+    for (const [room, fixtures] of [[101, ['shelf']], [108, ['washer', 'dryer', 'sink']]]) {
+      assert(P.zones[room].public);
+      for (const kind of fixtures) assert(F.pieces.some(p => p.room === room && p.kind === kind));
+      const d = w.doors.find(t => t.a === room && t.b === entry.b);
+      privateTrip(w, outside, shared, side(d, -.35), y, id + ' access to room ' + room);
+    }
+  } else {
+    const path = P.stairs.find(s => s.a === entry.b).path, [a, b] = path;
+    const length = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    const foot = [0, 2].map(j => (a[j] + (a[j] - b[j]) * 440 / length) / 1000);
+    assert.equal(w.gates.length, 2);
+    for (const g of w.gates) {
+      const inside = g.at.map((v, j) => v + g.n[j] * .35);
+      privateTrip(w, outside, inside, shared, y, id + ' entrance');
+      privateTrip(w, outside, inside, foot, y, id + ' stairs');
+    }
+  }
+}
+console.log('Both studios keep seven usable fittings, public through routes and all existing households.');
