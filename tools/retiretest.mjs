@@ -85,4 +85,36 @@ for (const blend of [false, true]) {
   resumed.forEach((h, i) => verify(h, i + 21));
   assert.equal(gl.current, vertex); assert.equal(bindings.get(gl.COPY_WRITE_BUFFER), null);
 }
+// Reserve several pages together at startup. When a busy room later asks
+// for one page at a time, those pages must be able to cool down too.
+for (const count of [1, 3]) {
+  events.length = 0; armed = true;
+  const e = { r: { getContext: () => gl }, opaque: new THREE.Scene(), casters: new THREE.Scene(), sets: [], frameNo: 0 };
+  const step = (frames, dt = .5) => { e.frameNo += frames; e.dt = dt; for (const set of e.sets) set.flush?.(); };
+  const pool = new Pages(e, { main: mat(), shadow: mat() }, layout, { verts: 3, slots: 1 });
+  const prepare = () => { const p = pool.page(); p.tiles.soft.open(); return p; };
+  const initial = Array.from({ length: count }, prepare).map(buffers);
+  const put = i => pool.put(contents(i), 3, ball);
+  const group = Array.from({ length: count }, (_, i) => put(i));
+  for (let i = 0; i < 5; i++) {
+    const p = prepare(), h = put(group.length);
+    assert.equal(h.p, p); group.push(h);
+  }
+  const spare = prepare(); // reserved for the next room, never used
+  step(1); group.forEach((h, i) => verify(h, i));
+  const order = e.opaque.children.map(m => m.id);
+  group.forEach(h => pool.drop(h));
+  step(1, .03); assert(group.every(h => h.p.used)); step(1);
+  events.length = 0;
+  step(239); assert.equal(events.length, 0);
+  // The warm startup pages alone have room for the next arrival. Release
+  // at most one later page per frame, including the unused last one.
+  for (let i = 0; i < 7; i++) { step(1); assert.equal(events.length, Math.min(i + 1, 6) * 3); }
+  assert(spare.cold);
+  for (const [i, ref] of initial.entries()) buffers(pool.list[i]).forEach((b, j) => assert.equal(b, ref[j]));
+  const again = group.map((h, i) => put(i + 10));
+  assert(again.every((h, i) => h.p === group[i].p && pool.busy(h)));
+  step(1); again.forEach((h, i) => verify(h, i + 10));
+  assert.deepEqual(e.opaque.children.map(m => m.id), order);
+}
 console.log('Empty pages release their buffers gradually and return in the same draw order');
