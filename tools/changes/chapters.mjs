@@ -58,4 +58,5 @@ export const chapters = [
   ['apartments', '65f7dab', 'front', 'Two homes on one landing', 'The same living room from the same spot. Look at the plan on the left. The player is in Apt A. Open the plan with M and select Apt B to see inside the other home.'],
   ['private-halls', '5581f81', 'entry', 'A hall of their own', 'Look at the plan at lower left. The entrance at the gold dot now opens into a hall beside the bathroom. The player and camera stay in place in each pair.'],
   ['rooms-on-a-hill', 'c1be605', 'studio', 'Homes on a hill', 'See how the rooms fit together. Each pair shows the same floor at the same scale, with north up. Gold marks apartment entrances and green marks street exits. Open the full gallery for notes on each home.'],
+  ['behind-each-door', '9a94bd1', 'washday', 'A home behind each door', 'A one-bedroom apartment had three bathrooms. See what fits in the spare rooms, then step inside six pairs of views taken from the same spot. Gold marks apartment entrances on the plans.'],
 ];
