@@ -31,8 +31,10 @@ export class Sheets {
     });
     return this.ready = Promise.all([compiled(r, this.mat.main, this.mat.shadow, ...(this.mat.early ?? [])), compiled(r, this.stone.main, this.stone.shadow), hand]).then(() => {
       this.yards = new Yards(this.engine); this.fences = new Fences(this.engine); this.turf = new Turf(this.engine, this);
-      this.pages = new Pages(this.engine, this.mat, LAYOUT, { verts: 1 << 20, slots: 480, name: 'grown' });
-      this.walls = new Pages(this.engine, this.stone, LAYOUT, { verts: 1 << 19, slots: 480, name: 'grown walls' });
+      // Walls use more indices per vertex than paving. Leave room for the
+      // second sheet in both buffers without increasing either page budget.
+      this.pages = new Pages(this.engine, this.mat, LAYOUT, { verts: 1008 * 1024, indices: 2192 * 1024, slots: 480, name: 'grown' });
+      this.walls = new Pages(this.engine, this.stone, LAYOUT, { verts: 416 * 1024, indices: 1376 * 1024, slots: 480, name: 'grown walls' });
       this.open = true;
     });
   }
