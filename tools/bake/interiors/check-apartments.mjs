@@ -8,6 +8,26 @@ import { layout } from '../../../src/world/interiors/inside.js';
 import { Ways, ways } from '../../../src/world/interiors/ways.js';
 import { spotOf } from '../../../src/world/interiors/sights.js';
 import { place, rooms } from '../../../src/world/interiors/cell.js';
+import { Room, desk } from '../../../src/world/interiors/placing.js';
+
+// A desk can fit across the end of a recess until its chair
+// blocks the entrance. A shallower bookcase should still fit.
+{
+  const loop = [[0, 0], [1050, 0], [1050, 1400], [0, 1400]];
+  const segs = loop.map((a, i) => {
+    const b = loop[(i + 1) % 4], L = i & 1 ? 1400 : 1050;
+    const t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    return { a, b, L, t, n: [-t[1], t[0]], wins: [], parts: [], doors: i ? [] : [{ s0: 135, s1: 915 }] };
+  });
+  const z = { id: 0, name: 'study', k: 0, home: 0, h: 2.6 };
+  const c = new Room({ F: {}, stairs: [] }, z, { segs, loops: [loop], area: 1.47 }, () => 0, null, [], []);
+  const before = c.F.u.slice();
+  assert.equal(desk(c), null);
+  assert.deepEqual(c.F.u, before);
+  assert.deepEqual(c.F.pts, c.doors);
+  assert.equal(c.F.r.length + c.out.length + c.uses.length, 0);
+  assert(c.wall('bookcase', 940, 300, 1400, { front: 420 }));
+}
 
 const all = records(), known = facts(), i = all.findIndex(r => Math.hypot(r.o[0] - 10.28, r.o[1] + 79.12) < .09);
 assert(i >= 0);

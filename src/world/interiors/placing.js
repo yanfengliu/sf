@@ -188,14 +188,17 @@ function writingDesk(c) {
 }
 export function desk(c) {
   const { R } = c;
-  const p = c.wall('desk', 1050 + Math.round(R() * 4) * 100, 600, 740, {
-    front: 780, sill: 200, score: o => -Math.min(1, o.win) * 0.8 + corner(o) * 0.4 + offDoor(o) * 0.5,
-    more: { screen: chance(R, 0.75) }
-  }) ?? writingDesk(c);
-  if (!p) return null;
-  const at = p.at.map((v, i) => v + p.n[i] * (p.d / 2 + 180)), u = c.F.mark();
-  c.F.take(at, p.n, 440, 420);
-  if (!c.F.open(c.F.pts)) { c.F.back(u); c.out.pop(); return null; }
+  let p, at;
+  // A failed chair must give the desk's wall and approach back, too.
+  if (!c.attempt(() => {
+    p = c.wall('desk', 1050 + Math.round(R() * 4) * 100, 600, 740, {
+      front: 780, sill: 200, score: o => -Math.min(1, o.win) * 0.8 + corner(o) * 0.4 + offDoor(o) * 0.5,
+      more: { screen: chance(R, 0.75) }
+    }) ?? writingDesk(c);
+    if (!p) return false;
+    at = p.at.map((v, i) => v + p.n[i] * (p.d / 2 + 180));
+    c.F.take(at, p.n, 440, 420);
+  })) return null;
   const ch = c.add('chair', at, [-p.n[0], -p.n[1]], 460, 480, 850, { style: 'desk' });
   c.seat(ch, 1, 'work', { what: 'desk' });
   return p;
