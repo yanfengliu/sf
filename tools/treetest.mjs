@@ -1,6 +1,8 @@
 // node tools/treetest.mjs — the choice of tree, ties within a cell and what reaches the graphics card.
 import assert from 'node:assert/strict';
-import { CELL, layout } from '../src/world/assets/trees/layout.js';
+import { crown, through, treeFinder } from '../src/app/finders.js';
+import { Zoom } from '../src/app/zoom.js';
+import { CELL, layout, keyIn } from '../src/world/assets/trees/layout.js';
 import { cast, pick } from '../src/world/assets/trees/shape.js';
 import { packed } from '../src/world/assets/trees/clear.js';
 
@@ -26,14 +28,15 @@ const source = list => ({
   n: list.length, hero, species: ['oak'], at: list.flatMap(t => t.at), size: list.flatMap(t => t.size), kind: list.flatMap(t => t.kind),
   seed: list.map(t => t.seed), tint: list.map(t => t.tint), cuts: list.map(t => t.planes.length), cut: list.flatMap(t => t.planes.flat())
 });
-const all = layout(source(rows), models);
+const all = layout(source(rows), models), { step, sooner } = all.columns;
+assert.equal(all.D.length, all.n * step);
 let offset = 0;
 for (const [cell, count] of groups.entries()) {
   assert.equal(all.start[cell], offset);
   const expected = rows.filter(t => t.cell === cell && t.kind[0] !== 255).map(t => ({ t, one: layout(source([t]), models) }));
-  if (count > 24) expected.sort((a, b) => a.one.D[7] - b.one.D[7]);
+  if (count > 24) expected.sort((a, b) => a.one.D[sooner] - b.one.D[sooner]);
   for (const { t, one } of expected) {
-    for (const [k, width] of [['D', 12], ['C', 4], ['M', 1], ['G', 8]]) {
+    for (const [k, width] of [['D', step], ['C', 4], ['M', 1], ['G', 8]]) {
       assert.deepEqual(all[k].subarray(offset * width, (offset + 1) * width), one[k].subarray(0, width), `${k} at ${offset}`);
     }
     assert.equal(all.G[offset * 8 + 5] >>> 23 & 1, Number(cell < 4 && t.kind[1] === 3));
@@ -46,4 +49,26 @@ for (const [cell, count] of groups.entries()) {
 }
 assert.equal(all.n, offset);
 assert.equal(layout([], models).n, 0);
+
+// Pick two trees on different blocks and ground levels. The camera
+// can pass below their pruned branches and hits the crowns higher up.
+const lib = { models: [{ id: 'plane', k: 0, H: 8, R: 2, i: 0 }] };
+const pair = [{ x: -131, y: 9, z: 237 }, { x: 1820, y: 21, z: -29 }];
+const wood = layout(pair.map(p => ({ ...p, id: 'plane', H: 10, R: 3, street: true })), lib.models);
+wood.lib = lib;
+wood.key = (u, v) => keyIn(wood.bw, u, v);
+const find = treeFinder(wood);
+for (const { x, y, z } of pair) {
+  const i = wood.C[0] === x ? 0 : 1, c = crown(wood, i);
+  assert.deepEqual([c.x, c.y, c.z, c.H, c.R], [x, y, z, 10, 3 * 1.08 + 0.15]);
+  const mid = y + c.cy;
+  assert.deepEqual(find({ x, y: mid, z }).top, [x, y + 10.4, z]);
+  assert.equal(find({ x, y: y - 1, z }), null);
+  assert.equal(through(wood, [x - 5, mid, z], [x + 5, mid, z]).length, 1);
+  assert.equal(through(wood, [x - 5, y, z], [x + 5, y, z]).length, 0);
+  const zoom = new Zoom({ dress: { trees: { forest: wood } }, groundAt: () => y });
+  const { low, out } = zoom.ridge(x, z, y + 1.6, 1, 0);
+  assert.equal(low, y + 2.3);
+  assert(out > 3);
+}
 console.log(`Passed all 65,536 seeds and ${offset} trees across ${groups.length} cells.`);

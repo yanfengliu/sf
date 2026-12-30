@@ -107,20 +107,21 @@ lib.shared = () => ({ bark: part, leaf: part, quad: part });
 lib.kind = [0, 2, 3];
 lib.barkMat = lib.leafMat = lib.farMat = lib.impMat = { main: new THREE.RawShaderMaterial(), shadow: new THREE.RawShaderMaterial() };
 for (const x of [2, 4]) {
-  const wood = lib.forest([{ id: 'plane', x, z: -10 }]), { texture, across, stride } = wood.positions;
+  const wood = lib.forest([{ id: 'plane', x, z: -10 }, { id: 'plane', x: x + 1, z: -12, y: 1, H: 5 }]), { texture, across, stride } = wood.positions;
   assert(texture.image.data instanceof Uint32Array);
   Engine.prototype.send.call(engine);
   Engine.prototype.send.call(engine);
   assert.equal(texture.image.data, null);
   const cam = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
   wood.main(cam);
-  assert.equal(wood.stats.main.trees, 1);
+  assert.equal(wood.stats.main.trees, 2);
   for (const c of cams) wood.shadow(c, cam.position);
   for (const group of [wood.view, ...wood.casts]) for (const mesh of Object.values(group)) assert.equal(mesh.own.tTree.value, texture);
   survey.measure(() => false, wood, () => true);
   survey.again(); while (survey.redo) survey.advance();
   for (const q of draws.slice(-2 * n)) {
     assert.equal(q.texture, texture); assert.equal(q.x, x); assert.deepEqual(q.rows, [across, stride]);
+    assert.equal(q.g.attributes.size.getX(0), 8); assert.equal(q.g.attributes.size.getX(1), 5);
   }
 }
 console.log('Each forest uploaded once. Main, shadows and repeated crown surveys retain the texture without its source rows.');
