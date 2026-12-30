@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Engine } from '../src/engine/renderer.js';
 import { softened, spend } from '../src/engine/batch.js';
 import { drafts } from '../src/engine/drafts.js';
+import { openFar, terrainMaterial } from '../src/world/city.js';
 import { buildStreets, groundMaterial } from '../src/world/streets.js';
 
 // The compiler finishes when its fence fires. Count actual extra draws,
@@ -91,15 +92,26 @@ for (const late of [false, true]) {
   const opaque = new THREE.Scene(), casters = new THREE.Scene(), received = [];
   let uploads = 0;
   const e = { r: { ...r, getRenderTarget: () => null }, sets: [], opaque, casters, scenes: [opaque, casters] };
-  const surface = groundMaterial(e, {}).main, roads = surface.uniforms.tRoads;
+  // One marked crossing in the first cell. The southern road rows can still
+  // be needed after the tone pixels in the same buffer have been uploaded.
+  const bytes = Uint8Array.of(101, 7, 9), south = bytes.subarray(1);
+  openFar({ tone: { W: 1, H: 1, x0: 0, z0: 0 }, data: {
+    tone: { array: bytes.subarray(0, 1) }, south: { array: south },
+    cq: { array: [8, 8] }, ca: { array: [0, 1024] }, cr: { array: [2, 2] }, ch: { array: [50] }, ck: { array: [1] },
+  } });
+  const surface = terrainMaterial(e, { vert: '', hole: '', uniforms: {} }).main;
+  const { tRoads: roads, tTones, tCell } = surface.uniforms;
   opaque.add(new THREE.Mesh(new THREE.PlaneGeometry(), surface));
   buildStreets(e, { ...triangle(2), up: triangle(3) }, { median: [[0, 0, 0], [2, 0, 2]] }, { data: { tone: { array: Uint8Array.of(127) } }, W: 1, H: 1 });
-  const road = spend(new THREE.DataTexture(Uint8Array.of(7, 9), 1, 1, THREE.RGFormat));
+  const road = spend(new THREE.DataTexture(new Uint8Array(2), 1, 1, THREE.RGFormat));
+  if (!late) road.image.data.set(south);
   road.needsUpdate = true;
   roads.value = late ? null : road;
   e.r.initTexture = t => {
-    if (t !== road) return;
-    assert.deepEqual([...t.image.data], [7, 9]);
+    if (t === road) assert.deepEqual([...t.image.data], [7, 9]);
+    else if (t === tTones.value) assert.deepEqual([...t.image.data], [101]);
+    else if (t === tCell.value) assert.equal(new Uint16Array(t.image.data.buffer)[0], 1);
+    else return;
     t.onUpdate(t);
     assert.equal(t.image.data, null);
   };
@@ -117,12 +129,15 @@ for (const late of [false, true]) {
   };
   Engine.prototype.send.call(e);
   assert.equal(road.image.data !== null, late);
+  assert.equal(tTones.value.image.data, null);
+  assert.equal(tCell.value.image.data, null);
+  if (late) road.image.data.set(south);
   roads.value = road;
   Engine.prototype.send.call(e);
   Engine.prototype.send.call(e);
   assert.equal(road.image.data, null);
   assert.deepEqual(received.sort(), [2, 3]);
   assert.equal(uploads, 10);
-  roads.value = null;
+  roads.value = tTones.value = tCell.value = null;
 }
 console.log('Ground and walls upload once. Late road fields still reach previously drawn surfaces.');
