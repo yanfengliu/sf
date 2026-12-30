@@ -248,7 +248,17 @@ export class Shoulder {
     const target = h && !onSill ? Math.min(this.distance, 2.35) : this.distance;
     const L = this.boom = this.snap || !this.boom ? target : this.boom + (target - this.boom) * ease(dt, .16);
     const co = Math.cos(yaw), sn = Math.sin(yaw);
-    const pitch = clamp(c.pitch, -1.19, .48), low = p.y - .56, cy = Math.cos(pitch);
+    const pitch = clamp(c.pitch, -1.19, .48), cy = Math.cos(pitch);
+    // A stepped entrance still belongs to the hall. The walker's
+    // eye rises a whole tread at once. Move the arm pivot smoothly
+    // across it without delaying turns or collision checks.
+    const steps = h && h.ways.steps[walker.room]?.step;
+    let low = p.y - .56;
+    if (steps && steps === this.steps && !this.snap) {
+      const rate = Math.max(dt * 1.85, Math.abs(low - this.level) - .18);
+      low = clamp(low, this.level - rate, this.level + rate);
+    }
+    this.level = low;
     const toward = h && walker.gates.length ? .17 : .31;
     const side = this.side = this.snap || this.side === undefined ? toward : this.side + (toward - this.side) * ease(dt, .12);
     let dx = L * sn * cy + co * side, dz = L * co * cy - sn * side, dy = -L * Math.sin(pitch);
@@ -316,11 +326,29 @@ export class Shoulder {
     // When the lens clears the underside of a flight, it can suddenly
     // gain much more headroom than was available one step earlier.
     // Track the feet and recover the extra height at walking speed.
-    const flight = h && walker.room < 0 && !gate && Math.abs(walker.feet - this.prevY) > 1e-5;
-    if (h && !this.snap && this.headroom !== undefined && (flight || this.flight)) {
-      height = Math.min(height, base + this.headroom + dt * 1.35);
+    const onFlight = h && walker.room < 0 && !gate;
+    const flight = onFlight && Math.abs(walker.feet - this.prevY) > 1e-5;
+    // A flight can end in several level steps while the lens still
+    // sits under the return. Keep easing up onto the landing.
+    let recover = false;
+    if (h && !this.snap && this.headroom !== undefined && (onFlight || this.flight)) {
+      const cap = base + this.headroom + dt * 1.35;
+      recover = height > cap;
+      if (recover) height = cap;
     }
-    this.flight = flight;
+    this.flight = onFlight || recover;
+    // Leave room for a tread above the head only on the way up.
+    let upstairs = false;
+    if (steps) {
+      const { at, side, up, u, sill, len } = steps;
+      const along = side ? (at - walker.x * 1000) * side : walker.z * 1000 - at;
+      const across = (side ? walker.z : walker.x) * 1000;
+      upstairs = steps === this.steps && (along - this.run) * up > 0 &&
+        along >= 0 && along <= len && across >= u[0] && across <= u[1] &&
+        walker.feet < sill + Math.max(up, 0) - 1e-4;
+      this.run = along;
+    }
+    this.steps = steps;
     this.prevY = walker?.feet;
     this.headroom = h ? height - base : undefined;
     const before = height;
@@ -358,10 +386,15 @@ export class Shoulder {
     if (h && !this.snap && this.adjust !== undefined) {
       // Start following the body down before a moving panel turns
       // the last few centimetres of the arm vertical in one frame.
-      const reserve = margin * (.99 - .65 * close);
+      const reserve = margin * (.99 - (upstairs ? .24 : .65) * close);
       // Under the return of a stair the lens can also be pushed
       // down. Leave headroom before the next riser lifts the player.
       if (flight) adjust = Math.max(adjust, crown - margin + close * .12 - pitch);
+      // The lintel may hold the lens down for the next tread.
+      if (upstairs) {
+        const next = base + 1.79 + Math.abs(steps.up) / steps.n;
+        adjust = Math.max(adjust, Math.atan2(next - height, depth) - margin - pitch);
+      }
       adjust = Math.min(adjust, aim + reserve - pitch);
       adjust = clamp(adjust, this.adjust - 5.4 * dt, this.adjust + 5.4 * dt);
     }
