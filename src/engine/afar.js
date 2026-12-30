@@ -31,7 +31,7 @@ export class Afar {
     this.pUp = new Pass(`in vec2 vUv; uniform sampler2D tS, tLow, tFlat; out vec4 o; void main() { o = vec4(textureLod(tLow, vUv, 0.0).r + textureLod(tS, vUv, 0.0).r - textureLod(tFlat, vUv, 0.0).r); }`, { tS: { value: null }, tLow: { value: null }, tFlat: { value: null } }, { name: 'far up' });
     this.pOut = new Pass(`in vec2 vUv; uniform sampler2D tS, tM; out vec4 o; void main() { o = vec4(textureLod(tS, vUv, 0.0).r, textureLod(tM, vUv, 0.0).r, 0.0, 1.0); }`, { tS: { value: null }, tM: { value: null } }, { name: 'far done' });
   }
-  // skip(mesh): bridges and wires would throw the shade of a solid wall. ground(mesh): the land itself. trees: { n, C, D } as kept by the forest (centre and radius, foot).
+  // skip(mesh): bridges and wires would throw the shade of a solid wall. ground(mesh): the land itself. trees: { n, C, D, columns? } as kept by the forest (centre and radius, foot).
   measure(skip, trees, ground) { this.how = { skip, trees, ground }; for (const _ of this.steps(true)) void _; }
   // Much has been put up since: everything is measured once more, a step with every frame, and then the shade follows (relight). Until that is done the old numbers stay in force.
   again() { if (this.ready) this.redo = this.steps(false); }
@@ -42,11 +42,12 @@ export class Afar {
       // The forest already has every foot on the graphics card in survey order.
       // Other sets of trees can still supply their centres and feet alone.
       const { C, D, n, positions } = trees, image = positions?.texture?.image;
+      const { step = 12, foot = 1 } = trees.columns ?? {};
       const packed = image && image.width === positions.across * positions.stride && image.height * positions.across >= n;
       const a = new Float32Array(n * (packed ? 2 : 5));
-      for (let i = 0, j = 0, k = 0, p = 0; i < n; i++, j += 4, k += 12) {
-        const H = (C[j + 1] - D[k + 1]) * 2, q = C[j + 3] / 1.05;
-        if (!packed) { a[p++] = C[j]; a[p++] = D[k + 1]; a[p++] = C[j + 2]; }
+      for (let i = 0, j = 0, k = foot, p = 0; i < n; i++, j += 4, k += step) {
+        const H = (C[j + 1] - D[k]) * 2, q = C[j + 3] / 1.05;
+        if (!packed) { a[p++] = C[j]; a[p++] = D[k]; a[p++] = C[j + 2]; }
         a[p++] = H; a[p++] = Math.sqrt(Math.max(1, q * q - H * H / 4));
       }
       const g = new THREE.BufferGeometry();
