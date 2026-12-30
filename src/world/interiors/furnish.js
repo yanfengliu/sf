@@ -18,7 +18,7 @@ export function tasteOf(P, h) {
 
 export function furnish(P, W) {
   const out = [], uses = [], tastes = P.homes.map(h => tasteOf(P, h)); P.tastes = tastes;
-  const fill = (z, must = false) => { const room = W.get(z.id); if (!room?.segs.length || /well|lift|stair|void|loft/.test(z.use)) return null; const R = rng(P.r.seed * 17 + z.id * 131 + 9), t = z.home >= 0 ? tastes[z.home] : null, c = new Room(P, z, room, R, t, out, uses), f = ROOMS[z.name] ?? ROOMS.store; if (must) { c.must = bed(c, false); if (!c.must) return null; } bays(c); f(c); heat(c); c.dress(); fixtures(c); tuck(c); adjustSpace(c); if (t && /living|studio|family|bed/.test(z.name)) { const m = `${z.home}`, D = P.free ??= {}; if (!D[m] && c.patch('move', 1900, 1)) D[m] = 1; if (t.kids && /living|family|bed/.test(z.name)) c.patch('play', 1300, 2); } return c; };
+  const fill = (z, must = false) => { const room = W.get(z.id); if (!room?.segs.length || /well|lift|stair|void|loft/.test(z.use)) return null; const R = rng(P.r.seed * 17 + z.id * 131 + 9), t = z.home >= 0 ? tastes[z.home] : null, c = new Room(P, z, room, R, t, out, uses), f = ROOMS[z.name] ?? ROOMS.store; if (must) { c.must = bed(c, false); if (!c.must) return null; } bays(c); f(c); heat(c); if (z.name === 'bath' || z.name === 'wc') checkMirrors(c); c.dress(); fixtures(c); tuck(c); adjustSpace(c); if (t && /living|studio|family|bed/.test(z.name)) { const m = `${z.home}`, D = P.free ??= {}; if (!D[m] && c.patch('move', 1900, 1)) D[m] = 1; if (t.kids && /living|family|bed/.test(z.name)) c.patch('play', 1300, 2); } return c; };
   for (const z of P.zones) if (z.use === 'stair') stairLamp(P, W, z, out); else fill(z);
   // everybody has a bed: if there was no room for one, the sofa folds out, or a room is furnished again with the bed first
   for (const h of P.homes) { if (h.kind !== 'home' || uses.some(u => u.unit === h.id && u.kind === 'sleep')) continue; const zs = P.zones.filter(z => z.home === h.id && /studio|living|family|bed|guest|study|dining/.test(z.name)).sort((a, b) => b.area - a.area), sofa = out.find(p => p.kind === 'sofa' && p.w > 1390 && zs.some(z => z.id === p.room)), seat = sofa && uses.find(u => u.room === sofa.room && u.piece === 'sofa');
@@ -71,7 +71,25 @@ function bed(c, grown = true) {
   const prefer = (o, w, d) => (beside = bedSide(c, o, w, d));
   const w0 = c.wall('wardrobe', A > 11 ? 1800 : 1200, 620, c.old ? 2300 : 2400, { front: 620, score: o => corner(o) + o.win * 4 + (c.near(o.at) < 1300 ? 0.8 : 0) + offDoor(o) * 0.3, more: { built: true } }); void w0;
   for (const [k, w, front] of [...kinds.map(q => [...q, 380]), ...kinds.slice(-2).map(q => [...q, 120])]) { got = c.wall('bed', w, 2080, 1050, { prefer, front, gap: 25, sill: 420, score: o => o.win * 0.9 + (w > 1100 ? o.mid * 1.6 : corner(o) * 0.8) + offDoor(o) * 1.2 + (o.end < 560 && w > 1100 ? 0.9 : 0), more: { size: k, places: w > 1300 ? 2 : 1 } }); if (got) break; }
-  if (!got) for (const w of [1400, 1000, 920]) { got = c.wall('bed', 2020, w, 1050, { front: 420, gap: 25, sill: 420, score: o => corner(o) * 1.4 + o.win * 0.3, more: { size: w > 1300 ? 'double' : 'single', places: w > 1300 ? 2 : 1 } }); if (!got) continue; const e = got.s0 > got.s.L - got.s1 ? -1 : 1; got.n = [got.s.t[0] * e, got.s.t[1] * e]; [got.w, got.d] = [got.d, got.w]; got.s = null; break; } // along the wall, the head in the corner
+  // Against a long wall, leave half a metre to get in beside the
+  // mattress. Try a narrow single before accepting a foot-only fit.
+  if (!got) for (const [w, narrow] of [[1400], [1000], [920, true], [860, true], [920]]) {
+    got = c.wall('bed', 2020, w, 1050, {
+      front: 420, gap: 25, sill: 420, score: o => corner(o) * 1.4 + o.win * 0.3,
+      more: { size: w > 1300 ? 'double' : 'single', places: w > 1300 ? 2 : 1 },
+      prefer: narrow ? o => {
+        const at = o.at.map((v, i) => v + o.n[i] * (w / 2 + 255));
+        return canStand(c, at, o.n);
+      } : null,
+      optional: true
+    });
+    if (!got) continue;
+    const e = got.s0 > got.s.L - got.s1 ? -1 : 1;
+    got.n = [got.s.t[0] * e, got.s.t[1] * e];
+    [got.w, got.d] = [got.d, got.w];
+    got.s = null;
+    break;
+  }
   if (got) {
     const s = side(got.n), wide = got.w > 1300;
     const at = beside ?? bedSide(c, got, got.w, got.d) ??
@@ -153,6 +171,16 @@ function adjustSpace(c) {
   }
 }
 
+// A washstand can fit below a sloping roof without room for its
+// overhead light. Leave the sink and its approach in place.
+function checkMirrors(c) {
+  if (!c.room.lid && c.H >= 2050) return;
+  for (const p of c.mine()) if (p.mirror) {
+    const top = p.kind === 'basin' ? 2030 : 1930;
+    if (c.H < top + 15 || !c.under(p.at, p.n, p.w, p.d, top)) p.mirror = false;
+  }
+}
+
 // In a narrow bathroom the shower can face the long aisle instead
 // of opening onto the only wall that will take a hand basin. Retry
 // just that corner without moving the toilet or the shower tray.
@@ -196,6 +224,49 @@ function handBasin(c, tray) {
   c.F = q.F;
   return stall;
 }
+// A tub can take the only wall that fits a toilet. In a tight or
+// incomplete bath try a second arrangement, keeping the normal suite
+// until all three fittings have a clear approach from the doorway.
+function compactBath(c, tub) {
+  const wc = c.z.name === 'wc';
+  if (c.H < 2075 || c.A < (wc ? 1.2 : 2.25) || c.room.seats?.length) return;
+  const out = [], uses = [], q = new Room(c.P, c.z, c.room, rng(c.P.r.seed * 13 + c.z.id), c.t, out, uses);
+  const walls = q.room.segs.filter(s => !s.top && !s.open.length && s.L >= 420);
+  const mirror = walls.filter(s => !s.wins.length);
+  if (!mirror.length) return;
+  const clear = (o, w, d, at) => canStand(q, at, o.n) && uses.every(u => bodyClear(q, u.at, u.n));
+  const fit = { front: 430, use: ['wash', 0, 1], segs: walls, prefer: clear, optional: true };
+  const depth = wc ? 250 : 320;
+  const basin = () => !!q.wall('basin', 420, depth, 820, { ...fit, segs: mirror, more: { mirror: true, small: true },
+    score: o => q.under(o.at, o.n, 420, depth, 2030) ? o.mid : 100 });
+  // Backtrack to another end of the wall before giving up on a size.
+  function place(kind, w, d, h, options, count, next) {
+    const tried = [];
+    const score = o => tried.some(p => p.s === o.s && Math.abs(o.s0 - p.s0) < 160) ? 100 :
+      corner(o) - Math.min(3, o.door / 1000);
+    for (let i = 0; i < count; i++) {
+      if (q.attempt(() => {
+        const item = q.wall(kind, w, d, h, { ...fit, ...options, score });
+        if (!item) return false;
+        tried.push(item);
+        return next();
+      })) return true;
+      if (tried.length <= i) break;
+    }
+    return false;
+  }
+  const toilet = () => place('toilet', 420, 660, 780, { sill: 250 }, 3, basin) ||
+    place('toilet', 390, 520, 1000, { gap: 0, more: { hung: true } }, 3, basin);
+  const keepTub = () => tub?.kind === 'tub' && place('tub', 1530, 700, 520,
+    { gap: 2, sill: 300, more: { claw: false, shower: tub.shower, curtain: tub.curtain } }, 3, toilet);
+  const complete = wc ? toilet() : keepTub() || place('shower', 760, 760, 2050, { gap: 2 }, 6, toilet);
+  if (!complete) return;
+  const previous = c.out.length - c.from;
+  c.out.splice(c.from, previous, ...out);
+  c.uses.splice(c.uses.length - previous, previous, ...uses);
+  c.F = q.F;
+  return out[0];
+}
 function bath(c) {
   const { A, R, old, t } = c, n = Math.min(c.W, c.D), far = o => -Math.min(3, o.door / 1000);
   let tub = null;
@@ -226,13 +297,19 @@ function bath(c) {
     ?? c.wall('basin', 420, 320, 820, { prefer, front: 250, sill: 300,
       score: () => 0, use: ['wash', 0, 1], more: { mirror: true, small: true } });
   if (!wash) tub = handBasin(c, tub) ?? tub;
-  if (A > 4.4) c.wall('shelf', 600, 260, 1500, { prefer: clear, optional: true, front: 300, score: o => o.win * 3 + corner(o), more: { towels: true } }); if (tub) c.rug([tub.at[0] + tub.n[0] * (tub.d / 2 + 300), tub.at[1] + tub.n[1] * (tub.d / 2 + 300)], tub.n, 750, 480, 'mat'); void t;
+  const rest = c.out.length - c.from;
+  if (rest < 3 || c.uses.slice(-rest).some(u => u.room === c.z.id && !bodyClear(c, u.at, u.n)))
+    tub = compactBath(c, tub) ?? tub;
+  if (A > 4.4) c.wall('shelf', 600, 260, 1500, { prefer: () =>
+    c.uses.slice(-3).every(u => u.room !== c.z.id || bodyClear(c, u.at, u.n)), optional: true, front: 300, score: o => o.win * 3 + corner(o), more: { towels: true } }); if (tub) c.rug([tub.at[0] + tub.n[0] * (tub.d / 2 + 300), tub.at[1] + tub.n[1] * (tub.d / 2 + 300)], tub.n, 750, 480, 'mat'); void t;
 }
 function wc(c) { c.wall('toilet', 460, 690, c.old ? 780 : 780, { front: 380, sill: 250, score: o => -Math.min(3, o.door / 700) + o.mid, use: ['wash', 0, 1] }) ?? c.wall('toilet', 420, 660, 780, { front: 200, sill: 500, score: () => 0, use: ['wash', 0, 1] });
   // A small hand basin facing the entrance needs a place to turn.
   const depth = Math.max(210, Math.min(330, Math.min(c.W, c.D) - 550));
   const tap = c.wall('basin', 440, depth, 820, { front: 300, sill: 200, score: () => 0, use: ['wash', 0, 1], more: { mirror: true, small: true } });
   if (tap) sideBasin(c, tap);
+  if (c.out.length - c.from < 2 || !tap || c.uses.slice(-2).some(u => u.room === c.z.id && !bodyClear(c, u.at, u.n)))
+    compactBath(c);
 }
 // A short blank return behind a cramped WC can take a hand basin.
 function sideBasin(c, tap) {

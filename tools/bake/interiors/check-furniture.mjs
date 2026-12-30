@@ -9,7 +9,7 @@ import { BODY, TALL, Ways, ways } from '../../../src/world/interiors/ways.js';
 
 const all = records(), known = facts(), sites = homeSample(all);
 const details = process.argv.includes('--details');
-const stats = { sites: 0, beds: 0, places: 0, fixtures: 0, noSide: 0, noFront: 0, tight: 0, blocked: 0 };
+const stats = { sites: 0, homes: 0, incomplete: 0, beds: 0, places: 0, fixtures: 0, noSide: 0, noFront: 0, tight: 0, blocked: 0 };
 
 // Check the long sides of a bed and the working face of a fixture.
 // A place to stand at the foot alone does not count as a free side.
@@ -78,6 +78,20 @@ for (const i of sites) {
   const house = layout(all[i], openings(all[i]), known[i]);
   const { P, F } = house, w = new Ways(ways(house));
   if (i === 960) besideGarage(house, w);
+  // Count whole homes too. A toilet in one apartment cannot complete a
+  // bathroom in the next. A separate WC can serve the same household.
+  const groups = new Uint8Array(P.homes.length);
+  for (const u of F.uses) if (u.unit >= 0 && !u.on && u.kind === 'wash' && /^(bath|wc)$/.test(P.zones[u.room].name)) {
+    groups[u.unit] |= u.piece === 'toilet' ? 1 : /^(basin|vanity)$/.test(u.piece) ? 2 :
+      /^(shower|tub)$/.test(u.piece) ? 4 : 0;
+  }
+  for (const h of P.homes) if (h.kind === 'home') {
+    stats.homes++;
+    if (groups[h.id] !== 7) {
+      stats.incomplete++;
+      if (details) console.log(i, h.id, 'missing wash fittings', 7 ^ groups[h.id]);
+    }
+  }
   const marks = new Map();
   for (const q of F.uses) if (!q.on && q.piece) marks.set(q.room + '/' + q.piece, q);
   for (const p of F.pieces) {
@@ -100,6 +114,7 @@ for (const i of sites) {
       if (!room) stats.noFront++;
     }
     const tight = !free(...q.at), blocked = tight && !free(...q.at, BODY);
+    if (i === 678 && z.id === 129 && bed) assert(room && !tight, 'no space beside narrow single');
     if (tight) stats.tight++;
     if (blocked) stats.blocked++;
     if (details && (tight || !room)) console.log(label, { room, tight, blocked });
@@ -110,6 +125,7 @@ console.log(stats);
 // Fixed sample. Track the unresolved cases, including those where
 // turning the shoulders would still leave insufficient room.
 assert.equal(stats.sites, 200);
+assert(stats.homes >= 1027 && stats.incomplete <= 10, 'lost a household wash fitting');
 assert(stats.beds > 2500 && stats.places > 5000 && stats.fixtures > 4700);
-assert(stats.noSide <= 26 && stats.noFront <= 101, 'lost an approach');
-assert(stats.tight <= 150 && stats.blocked <= 29, 'lost a standing position');
+assert(stats.noSide <= 24 && stats.noFront <= 16, 'lost an approach');
+assert(stats.tight <= 28 && stats.blocked <= 1, 'lost a standing position');

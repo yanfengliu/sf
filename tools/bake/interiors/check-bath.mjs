@@ -60,8 +60,15 @@ if (!process.argv.includes('--frames-only')) {
     assert.ok(uses[2].at[0] - sink.at[0] > sink.d / 2 + 240);
   }
   const item = s => s.pieces.find(p => p.kind === 'basin');
-  // Lamp would protrude through this low corner. Decline the whole fit.
-  assert.equal(item(fit(2240, 1345, 1, { at: (x, z) => x < 400 && z > 900 ? 1990 : 2600 })), undefined);
+  // The old corner is too low for a light. The opposite wall fits the
+  // whole washstand. With no tall wall, keep the sink alone.
+  const corner = { at: (x, z) => x < 400 && z > 900 ? 1990 : 2600 };
+  const another = item(fit(2240, 1345, 1, corner));
+  assert(another.mirror && another.at[0] - another.w / 2 > 400);
+  assert.equal(item(fit(2240, 1345, 1, { at: () => 1990 })).mirror, false);
+  const slim = fit(1079, 2940, 7);
+  assert.deepEqual(slim.uses.map(q => q.piece), ['shower', 'toilet', 'basin']);
+  assert(slim.pieces.find(p => p.kind === 'toilet').hung);
   assert.equal(item(fit(2050, 1090, 9)), undefined);
   assert.equal(item(fit(2240, 1345, 6)).w, 620);
   assert.equal(fit(2550, 1730, 12).pieces[0].kind, 'tub');
