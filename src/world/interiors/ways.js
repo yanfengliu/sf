@@ -83,7 +83,7 @@ export function ways({ P, W, F }, names = null) { // names: gets one word for ev
         side([x, z], [x + n[0] * k * (L - 60), z + n[1] * k * (L - 60)], q, y);
       }
     }
-    doors.push({ id: d.id, a: d.a, b: d.b, kind: d.kind, at: [m(c[0]), m(c[1])], n, w: m(wide), deep: m(deep), y, ...(d.fit?.turnFrom ? { turnFrom: d.fit.turnFrom } : {}), ...(d.kind === 'double' || d.fit?.two || d.swing?.n > 1 ? { two: 1 } : {}), ...(d.glass?.open || d.fit?.leaf === false ? { free: 1 } : {}) }); if (out && !d.garden && !o.garage) gates.push({ id, door: d.id, room: d.a, at: [m(c[0]), m(c[1])], n, w: m(wide), y, shop: !!d.shop, reach: reachOf(r, S, c, n) }); }
+    doors.push({ id: d.id, a: d.a, b: d.b, kind: d.kind, at: [m(c[0]), m(c[1])], n, w: m(wide), deep: m(deep), y, ...(d.fit?.turnFrom ? { turnFrom: d.fit.turnFrom } : {}), ...(d.fit?.leaf && !d.fit.fold ? { swings: d.fit.into } : {}), ...(d.kind === 'double' || d.fit?.two || d.swing?.n > 1 ? { two: 1 } : {}), ...(d.glass?.open || d.fit?.leaf === false ? { free: 1 } : {}) }); if (out && !d.garden && !o.garage) gates.push({ id, door: d.id, room: d.a, at: [m(c[0]), m(c[1])], n, w: m(wide), y, shop: !!d.shop, reach: reachOf(r, S, c, n) }); }
   for (const p of F.pieces) { if (p.flat || p.y > 1500 || p.d < THIN || LIGHT.test(p.kind) && p.kind !== 'floorlamp' && p.kind !== 'armchair') continue; const z = P.zones[p.room], y = z.y + p.y / 1000, h = p.kind === 'floorlamp' ? 1.7 : p.h / 1000; if (y + h < z.y + 0.3) continue; what = `${p.kind} in ${z.name}${z.id}`; const s = [p.n[1], -p.n[0]], a = Math.max(20, p.w / 2 - 40), b = Math.max(20, p.d / 2 - 40), q = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => [p.at[0] + s[0] * u + p.n[0] * v, p.at[1] + s[1] * u + p.n[1] * v]); q.forEach((c, i) => side(c, q[(i + 1) % 4], y, y + h)); }
   for (const g of gates) {
     const terrace = terraceOf(r, g.y + r.y);
@@ -184,11 +184,76 @@ export class Ways {
     const worth = g => (homeOf(g.room) === home ? 0 : g.shop ? 60 : 12) + Math.hypot(g.at[0] - x, g.at[1] - z) + Math.abs(g.y - y) * 2, list = this.gates.slice().sort((a, b) => worth(a) - worth(b)), long = w => w.slice(1).reduce((l, p, k) => l + Math.hypot(p[0] - w[k][0], p[1] - w[k][1]), 0);
     for (const D of [0.25, 0.1]) { const purse = { n: 5e5 }; for (const gate of list) { const at = d => [gate.at[0] + gate.n[0] * d, gate.at[1] + gate.n[1] * d], go = r => { const w = this.walk(...at(-0.3), gate.y, ...at(0.35), r), e = at(0.35); return Math.hypot(w.x - e[0], w.z - e[1]) < 0.12 ? this.trace(D, w.x, w.z, w.y, x, z, y, r, r === BODY ? purse : undefined) : null; }, way = go(BODY); if (!way) continue; const l = long(way) * 1.25 + 1; for (const body of [0.3, 0.24]) { const w = go(body); if (w && long(w) < l) return { gate, way: w, body }; } return { gate, way, body: BODY }; } } return null;
   }
+  // The search can cut across the corner of an open frame. Pass the
+  // hinge on the centre line instead, including when a second door
+  // stands immediately around the corner. Keep the original route if
+  // a wall, a step or a piece of furniture prevents the adjustment.
+  thresholds(path, r) {
+    const touch = (p, q) => {
+      const w = this.walk(...p, q[0], q[1], r);
+      return Math.hypot(w.x - q[0], w.z - q[1]) < .01 && Math.abs(w.y - q[2]) < .1;
+    };
+    let next = 1;
+    const result = [path[0]];
+    for (let j = 1; j < path.length; j++) {
+      const a = path[j - 1], b = path[j];
+      const ex = b[0] - a[0], ez = b[1] - a[1];
+      let hits;
+      for (const d of this.doors) {
+        if (d.b < 0 || d.free || Math.abs(d.y - a[2]) > .16 || Math.abs(d.y - b[2]) > .16) continue;
+        const [nx, nz] = d.n, u = ex * nx + ez * nz;
+        if (Math.abs(u) < .001) continue;
+        const x = a[0] - d.at[0], z = a[1] - d.at[1];
+        const t = -(x * nx + z * nz + d.deep / 2) / u;
+        if (t <= 0 || t > 1 || Math.abs((x + ex * t) * nz - (z + ez * t) * nx) > d.w / 2) continue;
+        (hits ??= []).push({ d, t, direction: u > 0 ? 1 : -1 });
+      }
+      if (!hits) continue;
+      if (hits.length > 1) hits.sort((a, b) => a.t - b.t);
+      for (const { d, direction } of hits) {
+        const side = step => {
+          const dir = step * direction, room = dir > 0 ? d.a : d.b;
+          const turn = d.w / (d.two ? 2 : 1) + r + .02;
+          // Go past a handle before turning towards the other side
+          // of the room. A wall or furniture may leave less room.
+          const depths = d.swings === room ? [turn, .345, .295, .255] : [.345, .295, .255];
+          for (const depth of depths) {
+            const k = dir > 0 ? depth : -depth - d.deep;
+            const p = [d.at[0] + k * d.n[0], d.at[1] + k * d.n[1], d.y];
+            if (this.free(...p, r)?.room !== room) continue;
+            const end = step < 0 ? next - 1 : path.length - 1;
+            const at = i => i < next ? result.at(-1) : path[i];
+            const reaches = i => step < 0 ? touch(at(i), p) : touch(p, at(i));
+            let i = step < 0 ? Math.max(j - 1, end) : Math.max(j, next);
+            // Keep corners further along the route unless we can
+            // reach past them without sliding along anything.
+            while (i !== end && Math.hypot(at(i)[0] - p[0], at(i)[1] - p[1]) < Math.max(.81, Math.abs(k) + .29)
+                && reaches(i + step)) i += step;
+            const q = at(i);
+            const ahead = dir * ((q[0] - p[0]) * d.n[0] + (q[1] - p[1]) * d.n[1]);
+            const across = (q[0] - p[0]) * d.n[1] - (q[1] - p[1]) * d.n[0];
+            // Do not turn back into the opening to reach an old
+            // waypoint. A goal beyond the jamb can need that detour.
+            if (ahead < -.115 && Math.abs(across) < d.w / 2) continue;
+            if (reaches(i)) return { p, i };
+          }
+        };
+        const from = side(-1), to = side(1);
+        if (!from || !to || !touch(from.p, to.p)) continue;
+        while (next <= from.i) result.push(path[next++]);
+        result.push(from.p, to.p);
+        next = to.i;
+      }
+    }
+    if (result.length === 1) return path;
+    while (next < path.length) result.push(path[next++]);
+    return result;
+  }
   // purse: how many places the search may look at; a block of offices has 30,000 on every floor.
   trace(D, x, z, feet, tx, tz, tfeet, r = BODY, purse = { n: 25e4 }) {
     const key = (i, j, y) => ((i + 4096) * 8192 + j + 4096) * 256 + Math.round((y + 30) / 0.4), seen = new Map(), heap = [], push = n => { let i = heap.push(n) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p].f <= heap[i].f) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } }, pop = () => { const o = heap[0], n = heap.pop(); if (heap.length) { heap[0] = n; for (let i = 0; ;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1].f < heap[c].f) c++; if (heap[i].f <= heap[c].f) break; [heap[i], heap[c]] = [heap[c], heap[i]]; i = c; } } return o; };
     const left = (a, b, y) => Math.hypot(a - tx, b - tz) + Math.abs(y - tfeet) * 1.4; push({ i: 0, j: 0, y: feet, g: 0, f: left(x, z, feet), from: null }); seen.set(key(0, 0, feet), 0); let end = null;
-    while (heap.length && purse.n-- > 0) { const c = pop(), a = x + c.i * D, b = z + c.j * D; if (c.g > (seen.get(key(c.i, c.j, c.y)) ?? 1e9) + 1e-6) continue; if (Math.abs(c.y - tfeet) < 0.3 && Math.hypot(a - tx, b - tz) < D * 1.5) { const w = this.walk(a, b, c.y, tx, tz); if (Math.hypot(w.x - tx, w.z - tz) < 0.02) { end = c; break; } } /* the last step goes to the place itself */ for (let q = 0; q < 8; q++) { const di = [1, 1, 0, -1, -1, -1, 0, 1][q], dj = [0, 1, 1, 1, 0, -1, -1, -1][q], i = c.i + di, j = c.j + dj, w = this.free(x + i * D, z + j * D, c.y, r); if (!w) continue; const g = c.g + D * (di && dj ? 1.4142 : 1) + Math.abs(w.y - c.y), k = key(i, j, w.y); if (g >= (seen.get(k) ?? 1e9) - 1e-6) continue; seen.set(k, g); push({ i, j, y: w.y, g, f: g + left(x + i * D, z + j * D, w.y), from: c }); } }
-    if (!end) return null; const all = []; for (let c = end; c; c = c.from) all.push([x + c.i * D, z + c.j * D, c.y]); all.reverse(); all.push([tx, tz, tfeet]); const out = [all[0]]; for (let k = 0; k < all.length - 1;) { let m = k + 1; for (let q = Math.min(all.length - 1, k + Math.round(12 / D)); q > k + 1; q--) { const [a, b, y] = all[k], w = this.walk(a, b, y, all[q][0], all[q][1], r); if (Math.hypot(w.x - all[q][0], w.z - all[q][1]) < 0.03 && Math.abs(w.y - all[q][2]) < 0.12) { m = q; break; } } out.push(all[m]); k = m; } return out;
+    while (heap.length && purse.n-- > 0) { const c = pop(), a = x + c.i * D, b = z + c.j * D; if (c.g > (seen.get(key(c.i, c.j, c.y)) ?? 1e9) + 1e-6) continue; if (Math.abs(c.y - tfeet) < 0.3 && Math.hypot(a - tx, b - tz) < D * 1.5) { const w = this.walk(a, b, c.y, tx, tz, r); if (Math.hypot(w.x - tx, w.z - tz) < 0.02) { end = c; break; } } /* the last step goes to the place itself */ for (let q = 0; q < 8; q++) { const di = [1, 1, 0, -1, -1, -1, 0, 1][q], dj = [0, 1, 1, 1, 0, -1, -1, -1][q], i = c.i + di, j = c.j + dj, w = this.free(x + i * D, z + j * D, c.y, r); if (!w) continue; const g = c.g + D * (di && dj ? 1.4142 : 1) + Math.abs(w.y - c.y), k = key(i, j, w.y); if (g >= (seen.get(k) ?? 1e9) - 1e-6) continue; seen.set(k, g); push({ i, j, y: w.y, g, f: g + left(x + i * D, z + j * D, w.y), from: c }); } }
+    if (!end) return null; const all = []; for (let c = end; c; c = c.from) all.push([x + c.i * D, z + c.j * D, c.y]); all.reverse(); all.push([tx, tz, tfeet]); const out = [all[0]]; for (let k = 0; k < all.length - 1;) { let m = k + 1; for (let q = Math.min(all.length - 1, k + Math.round(12 / D)); q > k + 1; q--) { const [a, b, y] = all[k], w = this.walk(a, b, y, all[q][0], all[q][1], r); if (Math.hypot(w.x - all[q][0], w.z - all[q][1]) < 0.03 && Math.abs(w.y - all[q][2]) < 0.12) { m = q; break; } } out.push(all[m]); k = m; } return this.thresholds(out, r);
   }
 }

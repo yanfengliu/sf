@@ -309,41 +309,11 @@ function apartment(i, L, unit) {
     const y = P.zones[u.room].y;
     assert(own(P.zones[u.room]), label);
     assert.equal(W.free(...at, y, body)?.room, u.room, label + ' target');
-    // Approach each successive doorway from the room on its own side.
-    const before = new Map([[f.a, [f, f.b]]]);
-    for (const room of before.keys()) {
-      if (room === u.room) break;
-      for (const d of W.doors) {
-        const next = d.a === room ? d.b : d.b === room ? d.a : -1;
-        if (next < 0 || before.has(next) || !own(P.zones[next])) continue;
-        before.set(next, [d, room]);
-      }
-    }
-    const chain = [];
-    for (let k = u.room; k !== f.b;) {
-      assert(before.has(k), label + ' private route');
-      const [d, r] = before.get(k);
-      const spot = room => {
-        for (const depth of [.345, .295, .255]) {
-          const a = d.at.map((v, j) => v + (d.a === room ? depth : -d.deep - depth) * d.n[j]);
-          if (W.free(...a, d.y, body)?.room === room) return [...a, d.y];
-        }
-        assert.fail(label + ' no landing at ' + d.id + ' into ' + room);
-      };
-      chain.unshift([spot(r), spot(k)]);
-      k = r;
-    }
-    const path = [[...start, f.y], chain.shift()[1]];
-    const add = q => {
-      const route = W.route(...path.at(-1), ...q, body, { n: 36000 }) ??
-        W.trace(.05, ...path.at(-1), ...q, body, { n: 50000 });
-      assert(route, label + ' route');
-      path.push(...route.slice(1));
-    };
-    for (const [inward, outward] of chain) {
-      add(inward); path.push(outward);
-    }
-    add([...at, y]);
+    // Use the same room-to-room search as a guided walk. Do not hand
+    // the guide a list of safe places on either side of every door.
+    const path = W.route(...start, f.y, ...at, y, body, { n: 36000 }) ??
+      W.trace(.05, ...start, f.y, ...at, y, body, { n: 50000 });
+    assert(path, label + ' route');
     walk(i, L, W, rooms, parts, doors, path, f.b, u.room, f.y, y, label, 42);
   }
 }
