@@ -299,7 +299,11 @@ export class Shoulder {
     const aim = Math.atan2(base + 1.36 - height, depth);
     const margin = Math.atan(.9 * Math.tan(real.fov * Math.PI / 360));
     const correction = height === before ? 0 : Math.atan2(before - low, depth) - Math.atan2(height - low, depth);
-    const look = clamp(pitch + this.tilt + correction, aim - margin, aim + margin);
+    // On an indoor step the body can rise before the view catches up.
+    // Keep the head in frame as well, within the available chest margin.
+    const crown = h ? Math.atan2(base + 1.79 - height, depth) : aim;
+    const lowest = Math.min(aim + margin, Math.max(aim, crown) - margin);
+    const look = clamp(pitch + this.tilt + correction, lowest, aim + margin);
     real.rotation.set(look, yaw, 0, 'YXZ');
     this.snap = false;
   }
