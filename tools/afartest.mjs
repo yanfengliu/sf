@@ -125,3 +125,37 @@ for (const x of [2, 4]) {
   }
 }
 console.log('Each forest uploaded once. Main, shadows and repeated crown surveys retain the texture without its source rows.');
+
+// Match capture draw ranges with the leaf groups used later for the street and shadows.
+// Folded cards have five vertices, plain ones four. Neither range uses a base vertex.
+for (const [bent, flat, Type] of [[2, 3, Uint16Array], [0, 4, Uint16Array], [13107, 16383, Uint16Array], [13108, 3, Uint32Array], [1, 16384, Uint32Array], [34000, 34000, Uint32Array]]) {
+  const library = new TreeLib(engine), bark = geo(0);
+  library.wood = { geo: bark, start: [0, 0, 0], count: [3, 3, 3] };
+  const model = { id: 'plane', k: 0, H: 8, R: 3, i: 0, S: {}, at: 0, lods: [bent, flat, 1].map((quads, row) => ({ row, quads, kind: row, count: quads * (row ? 6 : 12) })) };
+  library.models = [model];
+  const photo = library.geometry(model, 1, false), { leaf } = library.shared();
+  assert.equal(photo.index, leaf.geo.index);
+  assert(photo.index.array instanceof Type);
+  assert.equal(photo.index.count, bent * 12 + flat * 6);
+  assert.deepEqual(photo.drawRange, { start: bent * 12, count: flat * 6 });
+  assert.equal(library.geometry(model, 0, true).index, bark.index);
+  library.barkMat = library.leafMat = library.farMat = library.impMat = lib.barkMat;
+  const forest = library.forest([{ id: 'plane', x: 2, z: -10 }]);
+  for (const { near } of [forest.view, ...forest.casts]) {
+    near.begin(); near.put(1, 0, 1); near.end();
+    assert.equal(near.geometry.index, photo.index);
+    assert.equal(near._multiDrawStarts[0], photo.drawRange.start * Type.BYTES_PER_ELEMENT);
+    assert.equal(near._multiDrawCounts[0], photo.drawRange.count);
+  }
+  forest.dispose();
+  for (const l of model.lods) {
+    const g = library.geometry(model, l.row, false), vertices = l.row ? 4 : 5;
+    const faces = l.row ? [0, 1, 2, 0, 2, 3] : [0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4];
+    assert.deepEqual(g.drawRange, { start: leaf.start[l.row], count: leaf.count[l.row] });
+    for (const i of l.quads ? [0, l.quads - 1] : []) {
+      const offset = g.drawRange.start + i * faces.length;
+      assert.deepEqual([...g.index.array.subarray(offset, offset + faces.length)], faces.map(f => i * vertices + f));
+    }
+  }
+}
+console.log('Tree capture and street draws share folded and flat indices across both widths.');
