@@ -117,4 +117,21 @@ for (const count of [1, 3]) {
   step(1); again.forEach((h, i) => verify(h, i + 10));
   assert.deepEqual(e.opaque.children.map(m => m.id), order);
 }
+{
+  const e = { r: { getContext: () => gl }, opaque: new THREE.Scene(), casters: new THREE.Scene(), sets: [], frameNo: 0 };
+  const pool = new Pages(e, { main: mat(), shadow: mat() }, layout, { verts: 6, indices: 18, slots: 2, blend: false });
+  const index = Uint32Array.of(0, 2, 1, 1, 2, 0, 2, 0, 1);
+  const a = pool.put({ ...contents(1), index }, 3, ball);
+  const b = pool.hold(3, index.length, ball, { start: [0], count: [index.length] });
+  assert.equal(a.p, b.p);
+  assert.deepEqual(sizes(a.p), [72, 24, 72]);
+  pool.fill(b, 'index', 0, index.slice(0, 3));
+  pool.fill(b, 'index', 3, index.slice(3));
+  const stored = new Uint32Array(a.p.g.index.buffer.data.buffer);
+  assert.deepEqual(stored.slice(0, 9), index);
+  assert.deepEqual(stored.slice(9), index.map(v => v + 3));
+  const big = pool.hold(8, 21, [...ball, ...ball, ...ball], { start: [0, 6, 12], count: [6, 6, 9] });
+  assert.deepEqual(sizes(big.p), [96, 32, 84]);
+  assert.equal(big.s.length, 3);
+}
 console.log('Empty pages release their buffers gradually and return in the same draw order');
