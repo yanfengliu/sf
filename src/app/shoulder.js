@@ -11,6 +11,9 @@ const radius = .14;
 // require an extra margin (t - q) * soften before the nearby side of a
 // wall or door. The tip keeps the same clearance as the hard test.
 const armBox = new Float64Array(9);
+// Shared by successive casts. Each segment can be listed in several
+// grid cells, and the second cast must see the walls afresh.
+let checked = new Uint32Array(0), visit = 0;
 function shortening(t, soft) {
   // Coordinates are reversed for axes pointing away from the arm.
   // On each axis: a - soft*(t-q) <= v*q <= b + soft*(t-q).
@@ -88,6 +91,9 @@ function house(sf, h, x, y, z, dx, dy, dz, feet, soften) {
     soften = Math.min(soften, .14 + 1.26 * smoothstep(d, .7, 2.8));
   }
   let t = 1, last = -1;
+  if (checked.length < A.length / 6) checked = new Uint32Array(A.length / 6);
+  if (++visit === 0xffffffff) { checked.fill(0); visit = 1; }
+  const width = W.grid[2], rows = W.grid[3];
   const gate = passage(sf, h, a, b, u, v, feet);
   if (gate) {
     // The same arm is outdoors just before the porch takes over.
@@ -114,6 +120,15 @@ function house(sf, h, x, y, z, dx, dy, dz, feet, soften) {
     }
     if (!through) {
       const room = W.floor(X, Z, feet);
+      if (room && !room.gate && (room.room < 0 || sf.inside.walker.room < 0) && Math.abs(room.y - feet) > .02) {
+        // A step above walking reach drops out of the floor query.
+        // Shorten the arm before it reaches that discontinuity.
+        const lift = room.y - feet;
+        if (lift > .03) t = Math.min(t, k + Math.max(0, .42 - lift) / (1.15 * reach * smoothstep(lift, .03, .2)));
+        // Reserve headroom as the arm nears the underside of the flight.
+        const gap = room.over - radius - Y;
+        if (gap > 0 && dy > 0) t = Math.min(t, k + gap / (dy + .95 * reach * smoothstep(Math.abs(lift), .02, .15)));
+      }
       if (!room || room.gate && i > 0 && !W.floor(a, b, feet)?.gate ||
           Y > room.over - radius || Y < room.y + radius) {
         t = Math.max(0, (i - 1) / n);
@@ -123,11 +138,23 @@ function house(sf, h, x, y, z, dx, dy, dz, feet, soften) {
     const cell = W.cell(X, Z);
     if (cell === last || cell < 0) continue;
     last = cell;
-    for (let j = W.start[cell]; j < W.start[cell + 1]; j++) {
-      const item = W.item[j];
-      if (item & 3) continue;
-      const p = (item >> 2) * 6;
-      t = cut(t, a, y - h.y, b, u, dy, v, A[p], A[p + 1], A[p + 2], A[p + 3], A[p + 4], A[p + 5], radius, soften);
+    // The walking grid includes walls within .4 m of each one-metre
+    // cell. The soft part of the boom reaches 1.4 m. Include neighbours
+    // while it could cross the cell edge, before that wall becomes hard.
+    const col = cell % width, row = (cell - col) / width;
+    const pad = radius + soften * (t - k) > .4 ? 1 : 0;
+    const top = Math.min(row + pad, rows - 1), right = Math.min(col + pad, width - 1);
+    for (let r = Math.max(0, row - pad); r <= top; r++) {
+      for (let c = Math.max(0, col - pad); c <= right; c++) {
+        const near = r * width + c;
+        for (let j = W.start[near]; j < W.start[near + 1]; j++) {
+          const item = W.item[j], wall = item >> 2;
+          if (item & 3 || checked[wall] === visit) continue;
+          checked[wall] = visit;
+          const p = wall * 6;
+          t = cut(t, a, y - h.y, b, u, dy, v, A[p], A[p + 1], A[p + 2], A[p + 3], A[p + 4], A[p + 5], radius, soften);
+        }
+      }
     }
   }
   // Hinges are world coordinates. A folded panel returns to its track
@@ -264,7 +291,14 @@ export class Shoulder {
       if (t < 1 && !gate) {
         const W = h.ways, [a, b] = W.toPlan(p.x + dx, p.z + dz);
         const local = W.floor(a, b, walker.feet);
-        if (local && !local.gate) height = Math.min(height, h.y + local.over - radius);
+        if (local && !local.gate) {
+          height = Math.min(height, h.y + local.over - radius);
+          // When climbing, the tip can already be under the landing
+          // behind us. Follow the grade partway down towards that lip.
+          if (walker.room < 0 && local.y < walker.feet) {
+            height = Math.min(height, base + 2.02 + .65 * Math.max(-.6, local.y - walker.feet));
+          }
+        }
       }
     }
     // Facing downhill puts the lens uphill, close to the ground and
@@ -276,6 +310,16 @@ export class Shoulder {
     const mid = .5 * (want + (this.request ?? want));
     this.rise = this.snap || h ? want : this.rise + (mid - this.rise) * ease(dt, .12);
     this.request = want;
+    // When the lens clears the underside of a flight, it can suddenly
+    // gain much more headroom than was available one step earlier.
+    // Track the feet and recover the extra height at walking speed.
+    const flight = h && walker.room < 0 && !gate && Math.abs(walker.feet - this.prevY) > 1e-5;
+    if (h && !this.snap && this.headroom !== undefined && (flight || this.flight)) {
+      height = Math.min(height, base + this.headroom + dt * 1.35);
+    }
+    this.flight = flight;
+    this.prevY = walker?.feet;
+    this.headroom = h ? height - base : undefined;
     const before = height;
     height = Math.min(ceiling, height + this.rise);
     real.position.set(p.x + dx, height, p.z + dz);
@@ -305,7 +349,14 @@ export class Shoulder {
     // Keep the head in frame as well, within the available chest margin.
     const crown = h ? Math.atan2(base + 1.79 - height, depth) : aim;
     const lowest = Math.min(aim + margin, Math.max(aim, crown) - margin);
-    const look = clamp(pitch + this.tilt + correction, lowest, aim + margin);
+    // Limit automatic changes of pitch as the boom draws in.
+    // Keep mouse movement immediate and give framing priority.
+    let adjust = this.tilt + correction;
+    if (h && !this.snap && this.adjust !== undefined) {
+      adjust = clamp(adjust, this.adjust - 5.4 * dt, this.adjust + 5.4 * dt);
+    }
+    const look = clamp(pitch + adjust, lowest, aim + margin);
+    this.adjust = h ? look - pitch : undefined;
     real.rotation.set(look, yaw, 0, 'YXZ');
     this.snap = false;
   }
