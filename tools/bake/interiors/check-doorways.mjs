@@ -252,6 +252,11 @@ const cases = process.env.CITY ? [[253, 682, 0]] : [
   // Around the serving opening and the return past the pantry.
   [1582, 27, 10, /^kitchen$/, undefined, 'sink'], [1582, 27, 10, /^kitchen$/, undefined, 'range'],
   [1582, 27, 9, /^guest$/, undefined, 'bed'], [1582, 27, 11],
+  // The low lintel above a guest room and the turn around a galley.
+  [1170, 77, 67, /^guest$/, undefined, 'bed'], [1170, 77, 64, /^kitchen$/, undefined, 'sink'],
+  [1170, 77, 64, /^kitchen$/, undefined, 'range'], [1358, 33, 61, /^study$/, 62],
+  [1358, 33, 1, /^bath$/, undefined, 'toilet'], [1358, 33, 1, /^bath$/, undefined, 'shower'],
+  [1358, 33, 1, /^bath$/, undefined, 'basin'], [1358, 33, 1],
   // Four studios on either side of the shared stairs.
   [1925, 32, 13], [1925, 34, 26], [1925, 43, 45], [1925, 44, 46],
   // Around wall returns. Keep a privacy door in the first two. All
