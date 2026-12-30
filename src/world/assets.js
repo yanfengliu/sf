@@ -116,11 +116,38 @@ void main() { float d = texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r; if (d >
 // All sets that share a material and vertex layout and were made before the same frame end up on one shelf, which draws them in one call per pass.
 // Nothing goes before it is too small to be missed: about two pixels tall on a screen of 1080 lines. Radii to the distance where that is so.
 export const TINY = 1100;
+
+// The near level's sphere may not include windows or coarser meshes.
+// Skip wall rejection if any part lacks bounds, without scanning vertices.
+function wallRadius(lods, center) {
+  let r = 0;
+  for (const { geo, glass } of lods) {
+    const a = geo.boundingSphere, b = glass?.boundingSphere;
+    if (!a || (glass && !b)) return 0;
+    r = Math.max(r, a.radius + center.distanceTo(a.center));
+    if (b) r = Math.max(r, b.radius + center.distanceTo(b.center));
+  }
+  return r;
+}
+
+// The largest absolute row sum of MᵀM bounds its largest eigenvalue.
+// This includes all three axes, even for sheared or sloping copies.
+function copyRadius(s, i) {
+  const m = s.M, k = i * 16;
+  const a = m[k], b = m[k + 1], c = m[k + 2];
+  const d = m[k + 4], e = m[k + 5], f = m[k + 6];
+  const g = m[k + 8], h = m[k + 9], j = m[k + 10];
+  const xy = Math.abs(a * d + b * e + c * f), xz = Math.abs(a * g + b * h + c * j), yz = Math.abs(d * g + e * h + f * j);
+  return s.wallRadius * Math.sqrt(Math.max(a * a + b * b + c * c + xy + xz,
+    d * d + e * e + f * f + xy + yz, g * g + h * h + j * j + xz + yz));
+}
 export class LodSet {
   // lods: [{ geo, mat: {main, shadow}, far, glass, shadow: bool }], instances: [{ m: Matrix4, tint: [r,g,b] }], fade: share of the distance over which two levels dissolve. zoom: distances were tuned for this vertical field of view. loose: copies are handed out again as the camera moves, so the set has no fixed place.
   constructor(engine, lods, instances, { radius, center = [0, 0, 0], fade = 0.12, shadowBias = 1, moving = false, far = lods.at(-1).far, shadowFar = 900, zoom = 50, loose = false } = {}) {
     Object.assign(this, { engine, lods, moving, loose, fade, shadowBias, far, shadowFar, F: lods.map(l => l.far), wide: Math.tan(zoom * Math.PI / 360), widest: zoom < 50 ? 9 : 1 }); const n = this.n = instances.length; this.M = new Float32Array(n * 16); this.T = new Float32Array(n * 4); this.P = moving ? new Float32Array(n * 16) : null; this.c = new Float32Array(n * 4);
     const g0 = lods[0].geo; if (!g0.boundingSphere) g0.computeBoundingSphere(); this.r0 = radius ?? g0.boundingSphere.radius; this.c0 = radius ? new THREE.Vector3(...center) : g0.boundingSphere.center.clone();
+    // Only the rigid kit shader. Other shelves can move vertices, e.g. moored boats.
+    this.wallRadius = lods[0].mat === cache[`true${moving}`] ? wallRadius(lods, this.c0) : 0;
     // Pool entries standing at zero size are unassigned. Keep the occupied prefix for culling.
     this.limit = loose ? 0 : n;
     instances.forEach((it, i) => this.set(i, it.m, it.tint)); if (!loose) { let r = 0; for (let i = 0; i < n; i++) r = Math.max(r, this.c[i * 4 + 3]); const last = Math.max(this.far, Math.min(5000, r * TINY)); if (this.F.at(-1) === this.far) this.F[this.F.length - 1] = last; this.far = last; } this.shelve();
@@ -146,10 +173,12 @@ class Shelf {
   send() { if (!this.stale) return; this.stale = false; const D = this.data; for (const s of this.sets) for (let i = 0; i < s.n; i++) { const k = s.base + i; D.set(k, s.M, i * 16); D.tint(k, s.T, i * 4); if (s.P) D.was(k, s.P, i * 16); } D.send(); }
   main(eye, wide) {
     this.send(); const G = this.view, W = this.panes; G.begin(); W?.begin();
+    const mask = this.engine.opaque.roomMask;
     for (const s of this.sets) {
       const { c, F, solid, pane, base, far, fade } = s, L = F.length, zoom = Math.min(s.widest, wide / s.wide), b = s.ball; if (b && (outside(b[0], b[1], b[2], b[3]) || (Math.sqrt((b[0] - eye.x) ** 2 + (b[1] - eye.y) ** 2 + (b[2] - eye.z) ** 2) - b[3]) * zoom > far)) continue;
       for (let i = 0; i < s.limit; i++) {
         const x = c[i * 4], y = c[i * 4 + 1], z = c[i * 4 + 2], r = c[i * 4 + 3], dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) * zoom; if (d > far || r <= 0 || outside(x, y, z, r)) continue;
+        if (mask && s.wallRadius && mask.hides(x, y, z, copyRadius(s, i))) continue;
         let l = 0; while (l < L && d > F[l]) l++; if (l >= L) continue; const t = (F[l] - d) / (F[l] * fade), k = base + i; // t runs 1 -> 0 across the band in which this level dissolves into the next
         if (t >= 1) { G.put(solid[l], k, 1); if (pane[l] >= 0) W.put(pane[l], k, 1); continue; } const f = Math.max(0.001, t); G.put(solid[l], k, f); if (pane[l] >= 0) W.put(pane[l], k, f); if (l + 1 < L) { G.put(solid[l + 1], k, -f); if (pane[l + 1] >= 0) W.put(pane[l + 1], k, 1 - f); }
       }
