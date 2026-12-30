@@ -26,6 +26,27 @@ const contents = {
   laundry: ['washer', 'dryer'], nook: ['windowseat']
 };
 let walks = 0, rooms = 0;
+function roundTrips(w, own, tag, uses, start, y) {
+  for (const u of uses) {
+    const end = u.at.map(v => v / 1000), label = tag + ' ' + u.piece;
+    assert.equal(w.free(...end, y, .24)?.room, u.room, label);
+    for (const [a, b] of [[start, end], [end, start]]) {
+      const path = w.trace(.1, ...a, y, ...b, y, .24, { n: 22000 }) ??
+        w.trace(.05, ...a, y, ...b, y, .24, { n: 26000 }), trail = [];
+      assert(path, label);
+      let q = { x: a[0], z: a[1], y };
+      for (const [x, z] of path.slice(1)) {
+        q = w.walk(q.x, q.z, q.y, x, z, .24, trail);
+        const left = Math.hypot(q.x - x, q.z - z);
+        if (left > .004 && left <= .06) q = w.walk(q.x, q.z, q.y, x, z, .24, trail);
+        assert(Math.hypot(q.x - x, q.z - z) < .04, label + ' turn');
+      }
+      assert(trail.every(t => t[3] < 0 || own(t[3])), label + ' detour');
+      walks++;
+    }
+  }
+}
+
 for (const [i, id, count, changes] of checks) {
   const house = layout(all[i], openings(all[i]), known[i]);
   const { P, F } = house, tag = i + '/' + id;
@@ -56,22 +77,55 @@ for (const [i, id, count, changes] of checks) {
   const uses = F.uses.filter(u => own(u.room) && !u.on &&
     (changes[u.room] === 'laundry' && u.piece === 'washer' || P.zones[u.room].name === 'bath' && u.kind === 'wash'));
   assert.equal(uses.length, Object.values(changes).includes('laundry') ? 4 : 3, tag);
-  for (const u of uses) {
-    const end = u.at.map(v => v / 1000), label = tag + ' ' + u.piece;
-    assert.equal(w.free(...end, door.y, .24)?.room, u.room, label);
-    for (const [a, b] of [[start, end], [end, start]]) {
-      const path = w.route(...a, door.y, ...b, door.y, .24, { n: 24000 }), trail = [];
-      assert(path, label);
-      let q = { x: a[0], z: a[1], y: door.y };
-      for (const [x, z] of path.slice(1)) {
-        q = w.walk(q.x, q.z, q.y, x, z, .24, trail);
-        const left = Math.hypot(q.x - x, q.z - z);
-        if (left > .004 && left <= .06) q = w.walk(q.x, q.z, q.y, x, z, .24, trail);
-        assert(Math.hypot(q.x - x, q.z - z) < .04, label + ' turn');
-      }
-      assert(trail.every(t => t[3] < 0 || own(t[3])), label + ' detour');
-      walks++;
-    }
-  }
+    roundTrips(w, own, tag, uses, start, door.y);
 }
-console.log({ households: checks.length, rooms, walks });
+
+// Include the actual working points on each changed floor. The top
+// study begins on a private stair. The others start at the flat door.
+const floors = [
+  // Site, home, bath, total homes, residents, bed places, windows in bath.
+  [1672, 0, 15, 1, 3, 5, 1],
+  [1484, 2, 23, 5, 1, 4, 2],
+  [690, 6, 41, 21, 1, 1, 0],
+  [690, 13, 85, 21, 1, 2, 0],
+  [740, 8, 86, 10, 1, 2, 0],
+  [92, 1, 10, 2, 3, 6, 2]
+];
+for (const [i, id, room, count, residents, places, glass] of floors) {
+  const house = layout(all[i], openings(all[i]), known[i]);
+  const { P, F } = house, tag = i + '/' + id, w = new Ways(ways(house));
+  const bath = P.zones[room], own = j => P.zones[j]?.home === id && !P.zones[j].public;
+  assert.equal(P.homes.length, count, tag);
+  assert.equal(P.tastes[id].people, residents, tag);
+  assert.deepEqual(P.lack, [], tag);
+  assert(bath.name === 'bath' && own(room) && bath.wins.length === glass, tag);
+  assert(P.wets.get(bath.k)?.includes(bath), tag + ' plumbing');
+  const home = F.uses.filter(u => own(u.room) && !u.on);
+  assert.equal(home.reduce((n, u) => n + (u.kind === 'sleep' ? u.places : 0), 0), places, tag);
+  const uses = home.filter(u => P.zones[u.room].k === bath.k && /^(wash|sleep|cook)$/.test(u.kind));
+  for (const fit of [/^toilet$/, /^(shower|tub)$/, /^(basin|vanity)$/]) {
+    assert(uses.some(u => u.room === room && fit.test(u.piece)), tag + ' missing ' + fit);
+  }
+  if (i === 740) {
+    assert(uses.some(u => u.room === 87 && u.piece === 'washer'), tag);
+    for (const room of [86, 87]) assert(P.doors.some(d => d.a === room && d.w >= 860 && d.fit?.into === room), tag);
+  }
+  const door = w.doors.find(d => d.kind === 'front' && own(d.a) && Math.abs(d.y - bath.y) < .2);
+  let start;
+  if (door) {
+    start = door.at.map((x, j) => x + .35 * door.n[j]);
+    for (const item of ['sink', 'range']) assert(uses.some(u => u.piece === item), tag + ' ' + item);
+    const fridge = F.pieces.find(p => own(p.room) && p.kind === 'fridge' && P.zones[p.room].k === bath.k);
+    assert(fridge, tag + ' fridge');
+    uses.push({ piece: 'fridge', room: fridge.room, at: fridge.at.map((x, j) => x + fridge.n[j] * (fridge.d / 2 + 320)) });
+  } else {
+    const stairs = P.stairs.find(s => s.owner === id && s.to === bath.k);
+    assert(stairs && i === 1672, tag + ' private landing');
+    start = [stairs.path.at(-1)[0] / 1000, (stairs.head[1] + stairs.head[3]) / 2000];
+    assert(P.zones[4].wins.length === 3 && P.zones[4].area > 7, tag + ' study');
+  }
+  assert(own(w.free(...start, bath.y, .24)?.room), tag + ' entrance');
+  roundTrips(w, own, tag, uses, start, bath.y);
+  rooms++;
+}
+console.log({ households: checks.length + floors.length, rooms, walks });

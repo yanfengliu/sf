@@ -129,7 +129,7 @@ function test(i, L, front, bath, target = /^(bath|wc)$/, passage, fixture) {
   const W = new Ways(ways(L)), get = id => W.doors.find(d => d.id === id);
   const f = get(front), d = get(bath), entry = f.a;
   const link = passage === undefined ? null : get(passage);
-  if (passage !== undefined) assert((link?.kind === 'wide' || link?.kind === 'double') && [link.a, link.b].includes(entry));
+  if (passage !== undefined) assert(['wide', 'double', 'door'].includes(link?.kind) && [link.a, link.b].includes(entry));
   const hall = link ? (link.a === entry ? link.b : link.a) : entry;
   const end = d.a === hall ? d.b : d.a;
   const tag = [i, front, bath].join('/') + (fixture ? ' ' + fixture : '');
@@ -178,7 +178,7 @@ function test(i, L, front, bath, target = /^(bath|wc)$/, passage, fixture) {
     return turn.slice(1, -1);
   };
   const route = [start, F(-.27), a], active = [front, bath];
-  if (link?.kind === 'double') {
+  if (link && link.kind !== 'wide') {
     const s = link.a === entry ? .345 : -.345;
     const inDoor = at(link, s), outDoor = at(link, -s);
     route.push(...cross(a, inDoor), inDoor, outDoor, ...cross(outDoor, b));
@@ -344,6 +344,32 @@ const cases = process.env.CITY ? [[253, 682, 0]] : [
   [1435, 31, 26, /^bath$/, undefined, 'tub'],
   [1435, 31, 26, /^bath$/, undefined, 'toilet'],
   [1435, 31, 26, /^bath$/, undefined, 'basin'],
+  // Baths beside stairs, a pantry, the washstand around a light well,
+  // a pair of deep studios and a laundry on a private hall.
+  [246, 17, 1, /^bath$/, undefined, 'tub'],
+  [246, 17, 1, /^bath$/, undefined, 'toilet'],
+  [246, 17, 1, /^bath$/, undefined, 'vanity'],
+  [246, 17, 2, /^bed$/, undefined, 'bed'],
+  [692, 179, 136, /^bath$/, undefined, 'tub'],
+  [692, 179, 136, /^bath$/, undefined, 'toilet'],
+  [692, 179, 136, /^bath$/, undefined, 'vanity'],
+  [692, 179, 150, /^pantry$/],
+  [1484, 33, 15, /^bath$/, undefined, 'tub'],
+  [1484, 33, 15, /^bath$/, undefined, 'basin'],
+  [1484, 33, 15, /^bath$/, undefined, 'toilet'],
+  [690, 120, 37, /^bath$/, undefined, 'shower'],
+  [690, 120, 37, /^bath$/, undefined, 'basin'],
+  [690, 120, 37, /^bath$/, undefined, 'toilet'],
+  [690, 127, 76, /^bath$/, undefined, 'shower'],
+  [690, 127, 76, /^bath$/, undefined, 'basin'],
+  [690, 127, 76, /^bath$/, undefined, 'toilet'],
+  [740, 99, 79, /^bath$/, 76, 'shower'],
+  [740, 99, 79, /^bath$/, 76, 'toilet'],
+  [740, 99, 79, /^bath$/, 76, 'basin'],
+  [740, 99, 80, /^laundry$/, 76, 'washer'],
+  [92, 18, 7, /^bath$/, undefined, 'shower'],
+  [92, 18, 7, /^bath$/, undefined, 'basin'],
+  [92, 18, 7, /^bath$/, undefined, 'toilet'],
   // Four studios on either side of the shared stairs.
   [1925, 32, 13], [1925, 34, 26], [1925, 43, 45], [1925, 44, 46],
   // Around wall returns. Keep a privacy door in the first two. All

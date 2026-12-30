@@ -69,7 +69,20 @@ function bed(c, grown = true) {
   const { t, A, R } = c, n = c.sleepers ?? (grown ? 2 : 1), kinds = A > 14.5 && n > 1 && (t?.money ?? 0.5) > 0.6 ? [['king', 1950], ['queen', 1580], ['double', 1400], ['single', 1000]] : A > 9.5 && n > 1 ? [['queen', 1580], ['double', 1400], ['single', 1000]] : [['double', 1400], ['single', 1000]]; let got = null;
   let beside;
   const prefer = (o, w, d) => (beside = bedSide(c, o, w, d));
-  const w0 = c.wall('wardrobe', A > 11 ? 1800 : 1200, 620, c.old ? 2300 : 2400, { front: 620, score: o => corner(o) + o.win * 4 + (c.near(o.at) < 1300 ? 0.8 : 0) + offDoor(o) * 0.3, more: { built: true } }); void w0;
+  const w0 = c.wall('wardrobe', A > 11 ? 1800 : 1200, 620, c.old ? 2300 : 2400, { front: 620, score: o => corner(o) + o.win * 4 + (c.near(o.at) < 1300 ? 0.8 : 0) + offDoor(o) * 0.3, more: { built: true } });
+  // Across from a studio kitchen, use a shallow built-in with shelves
+  // when a full-depth wardrobe would crowd the sink or the stove.
+  // Keep the original reservation so nothing else fills that strip.
+  if (w0 && c.z.name === 'studio' && c.z.cook) {
+    for (const u of c.uses) if (u.room === c.z.id && (u.piece === 'sink' || u.kind === 'cook')) {
+      const a = u.at[0] - w0.at[0], b = u.at[1] - w0.at[1], [x, y] = w0.n;
+      const gap = a * x + b * y - w0.d / 2;
+      if (gap < 120 || gap > 250 || Math.abs(a * y - b * x) > w0.w / 2 + 175) continue;
+      w0.d -= 140;
+      w0.at = w0.at.map((v, j) => Math.round(v - 70 * w0.n[j]));
+      break;
+    }
+  }
   for (const [k, w, front] of [...kinds.map(q => [...q, 380]), ...kinds.slice(-2).map(q => [...q, 120])]) { got = c.wall('bed', w, 2080, 1050, { prefer, front, gap: 25, sill: 420, score: o => o.win * 0.9 + (w > 1100 ? o.mid * 1.6 : corner(o) * 0.8) + offDoor(o) * 1.2 + (o.end < 560 && w > 1100 ? 0.9 : 0), more: { size: k, places: w > 1300 ? 2 : 1 } }); if (got) break; }
   // Against a long wall, leave half a metre to get in beside the
   // mattress. Try a narrow single before accepting a foot-only fit.

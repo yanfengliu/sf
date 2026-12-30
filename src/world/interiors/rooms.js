@@ -1,7 +1,7 @@
 // What each room is for, and the doors between them. Input is a plan from plan.js; it gets names on its zones and a list of doors.
 // The choice is made over all combinations at once: the front room with the bay is the parlor, the kitchen lies at the rear or beside the dining room, baths stand over baths.
 import { homeProgram } from './facts.js';
-import { serviceRooms } from './household.js';
+import { roomForBaths, serviceRooms } from './household.js';
 import { rng } from '../buildings/geo.js';
 import { contacts, spans, touching, privateSteps, bayOf } from './plan.js';
 import { fitOf } from './trades.js';
@@ -71,6 +71,7 @@ export function nameRooms(P) {
   topLandings(P);
   compactHomes(P);
   serviceRooms(P);
+  roomForBaths(P, reshape, fitsFrame);
   return P;
 }
 const near = (P, a, b) => P.near.get(a.id < b.id ? a.id * 65536 + b.id : b.id * 65536 + a.id) ?? [], long = (P, a, b) => near(P, a, b)[0]?.len ?? 0;
