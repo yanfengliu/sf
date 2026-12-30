@@ -388,3 +388,33 @@ console.log('Three private wings retain their households. Five furnished destina
   }
 }
 console.log('The family can reach both beds, the window seat and the den seating.');
+
+// A diagonal gap of 498 mm between unfinished walls left the back of
+// the galley out of reach. Walk to both ends with the kitchen fitted.
+{
+  const id = 1582, house = layout(all[id], openings(all[id]), known[id]), { P, F } = house;
+  const w = new Ways(ways(house)), own = i => P.zones[i]?.home === 1;
+  const entry = w.doors.find(d => d.kind === 'front' && d.a === 11), start = side(entry, .35);
+  assert(own(spotOf(house, { home: 1 }, place, w).room));
+  assert.equal(P.zones[14].wins.length, 6);
+  // The turn outside the bathroom must still work with the kitchen
+  // shut. Follow the hall all the way to that jamb.
+  const far = side(w.doors.find(d => d.a === 16 && d.b === 11), -.35);
+  assert.equal(w.free(...far, entry.y, .24)?.room, 11);
+  privateTrip(w, i => i === 11, start, far, entry.y, id + ' bathroom approach');
+  const targets = F.uses.filter(p => p.room === 14 && p.kind === 'sleep' ||
+    p.room === 15 && /^(sink|range)$/.test(p.piece));
+  assert.deepEqual(targets.map(p => p.piece).sort(), ['bed', 'range', 'sink']);
+  const fridge = F.pieces.find(p => p.room === 15 && p.kind === 'fridge');
+  const pantry = P.zones[12];
+  assert(fridge && pantry.name === 'pantry' && F.pieces.some(p => p.room === 12 && p.kind === 'shelf'));
+  targets.push({ room: 15, piece: 'fridge', at: fridge.at.map((v, i) => v + fridge.n[i] * (fridge.d / 2 + 340)) },
+    { room: 12, piece: 'pantry', at: [(pantry.b[0] + pantry.b[2]) / 2, pantry.b[3] - 400] });
+  for (const { room, piece, at } of targets) {
+    const end = at.map(n => n / 1000), tag = id + '/' + room + ' ' + piece;
+    const ok = i => own(i) && (i === room || /^(hall|kitchen|living|dining)$/.test(P.zones[i].name));
+    assert.equal(w.free(...end, entry.y, .24)?.room, room, tag);
+    privateTrip(w, ok, start, end, entry.y, tag);
+  }
+}
+console.log('The bedroom, pantry and all three kitchen stations are reachable in both directions.');

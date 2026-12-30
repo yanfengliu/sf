@@ -218,6 +218,9 @@ const cases = process.env.CITY ? [[253, 682, 0]] : [
   // Go from the corridor to the fixture or bedside and back.
   [1885, 32, 0, /^bath$/, undefined, 'toilet'], [1885, 32, 6, /^bath$/, undefined, 'basin'],
   [612, 271, 321, /^bed$/, 134, 'bed'], [781, 92, 15, /^bath$/, undefined, 'tub'],
+  // Around the serving opening and the return past the pantry.
+  [1582, 27, 10, /^kitchen$/, undefined, 'sink'], [1582, 27, 10, /^kitchen$/, undefined, 'range'],
+  [1582, 27, 9, /^guest$/, undefined, 'bed'], [1582, 27, 11],
   // Four studios on either side of the shared stairs.
   [1925, 32, 13], [1925, 34, 26], [1925, 43, 45], [1925, 44, 46],
   // Around wall returns. Keep a privacy door in the first two. All

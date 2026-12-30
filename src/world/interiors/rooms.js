@@ -1061,6 +1061,8 @@ function privateBedroom(P, d) {
 // hall. Set the frame one cabinet depth further down the straight run.
 function kitchenReturn(P) {
   for (const d of P.doors) {
+    if (d.kind === 'door' && d.p[1] === d.q[1] && P.zones[d.a]?.name === 'kitchen')
+      kitchenElbow(P, d);
     if (d.kind !== 'door' || d.w !== 780 || d.p[0] !== d.q[0] || d.p[1] >= d.q[1]) continue;
     const kitchen = P.zones[d.a], hall = P.zones[d.b];
     if (kitchen?.name !== 'kitchen' || kitchen.use !== 'small' || hall?.use !== 'hall' ||
@@ -1079,6 +1081,56 @@ function kitchenReturn(P) {
     // Leave a 240 mm return at the far end for the casing and pull.
     d.q[1] = back + run.len - 240;
     d.p[1] = d.q[1] - d.w;
+  }
+}
+
+// A hall turning in front of a galley can leave its two halves
+// connected only diagonally, with less than a shoulder width between
+// the corners. Straighten the kitchen wall and carry the hall at its
+// original width around the end of a large bedroom.
+function kitchenElbow(P, d) {
+  const kitchen = P.zones[d.a], hall = P.zones[d.b], z = d.p[1];
+  if (kitchen.use !== 'big' || hall?.use !== 'hall' || kitchen.home < 0 ||
+      kitchen.home !== hall.home || kitchen.step || hall.step || hall.stairway) return;
+  const walls = near(P, kitchen, hall), span = s => [Math.min(s.a[0], s.b[0]), Math.max(s.a[0], s.b[0])];
+  const run = walls.find(s => s.a[1] === z && s.b[1] === z &&
+    span(s)[0] <= Math.min(d.p[0], d.q[0]) && span(s)[1] >= Math.max(d.p[0], d.q[0]));
+  if (!run) return;
+  const [x, X] = span(run);
+  const turn = walls.find(s => s.a[0] === x && s.b[0] === x && Math.max(s.a[1], s.b[1]) === z);
+  if (!turn || turn.len > 950) return;
+  const y = Math.min(turn.a[1], turn.b[1]);
+  if (!kitchen.loops.some(r => r.some(([u, v]) => u < x && v > z && v - y >= 1000 &&
+      Math.hypot(x - u, v - z) < 650 && holds(kitchen.loops, u + 80, v + 80) &&
+      !holds(kitchen.loops, u - 80, v + 80)))) return;
+  for (const bed of P.zones) {
+    if (bed.home !== hall.home || bed.k !== d.k || bed.step || bed.area < 16 ||
+        !/^(bed|guest)$/.test(bed.name)) continue;
+    for (const s of near(P, hall, bed)) {
+      const [a, b] = span(s), back = s.a[1];
+      if (back !== s.b[1] || a < x + 850 || a >= X || b < X || z - back < 880 || z - back > 1400) continue;
+      // Keep a full-width turn at either end. The kitchen doorway
+      // stays on its old wall with room for the frame on both sides.
+      const end = Math.min(X - (z - back), Math.min(d.p[0], d.q[0]) - 110);
+      const gain = [x, y, end, z], give = [a, back - (z - y), X, back];
+      if (end < a + 450 || overlap(hall.loops, gain) < size(gain) - .001) continue;
+      if (bed.area - size(give) < 14 || overlap(bed.loops, give) < size(give) - .001) continue;
+      if (P.doors.some(t => t !== d && t.k === d.k && [give, gain].some(r =>
+          Math.max(t.p[0], t.q[0]) >= r[0] - 100 && Math.min(t.p[0], t.q[0]) <= r[2] + 100 &&
+          Math.max(t.p[1], t.q[1]) >= r[1] - 100 && Math.min(t.p[1], t.q[1]) <= r[3] + 100))) continue;
+      const corridor = join([minus(hall.loops, gain), within(bed.loops, give)]);
+      if (!reshape(P, [[bed, minus(bed.loops, give)], [hall, corridor],
+          [kitchen, join([kitchen.loops, within(hall.loops, gain)])]], () =>
+        near(P, kitchen, hall).some(c => c.a[1] === z && c.b[1] === z && span(c)[0] <= end && span(c)[1] >= X))) continue;
+      // An open serving doorway leaves the cook's route to the sink
+      // clear when passing the dining room.
+      for (const t of P.doors) {
+        if (t.kind !== 'door' || t.a !== kitchen.id && t.b !== kitchen.id) continue;
+        const room = P.zones[t.a === kitchen.id ? t.b : t.a];
+        if (room?.home === kitchen.home && room.name === 'dining' && joined(P, hall, room)) t.kind = 'wide';
+      }
+      return;
+    }
   }
 }
 
