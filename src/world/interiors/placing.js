@@ -167,7 +167,39 @@ const COVERS = { 4: 'slats', 5: 'shutter', 6: 'paper' }; // what hangs in the wi
 export const corner = o => Math.min(1.2, o.end / 900), offDoor = o => (o.door < 900 ? (900 - o.door) / 500 : 0);
 
 // ---- pieces that many kinds of rooms have
-export function desk(c) { const { R } = c, p = c.wall('desk', 1050 + Math.round(R() * 4) * 100, 600, 740, { front: 780, sill: 200, score: o => -Math.min(1, o.win) * 0.8 + corner(o) * 0.4 + offDoor(o) * 0.5, more: { screen: chance(R, 0.75) } }); if (!p) return null; const at = [p.at[0] + p.n[0] * (p.d / 2 + 180), p.at[1] + p.n[1] * (p.d / 2 + 180)], u = c.F.mark(); c.F.take(at, p.n, 440, 420); if (!c.F.open(c.F.pts)) { c.F.back(u); c.out.pop(); return null; } const ch = c.add('chair', at, [-p.n[0], -p.n[1]], 460, 480, 850, { style: 'desk' }); c.seat(ch, 1, 'work', { what: 'desk' }); return p; }
+// Give a narrow, single-entry study a writing desk and a full
+// standing spot behind the chair. A through room needs its aisle.
+function writingDesk(c) {
+  if (c.z.name !== 'study' || c.A > 4 || c.z.through || c.doors.length !== 1) return null;
+  return c.wall('desk', 940, 520, 740, {
+    front: 1020, sill: 200, optional: true, more: { screen: false },
+    prefer({ at, n }, _width, d, stand) {
+      const chair = at.map((v, i) => v + n[i] * (d / 2 + 180));
+      const back = at.map((v, i) => v + n[i] * (d / 2 + 740));
+      if (!c.F.fits(back, n, 500, 500, true) || !c.under(back, n, 500, 500, 1720)) return false;
+      const mark = c.F.mark();
+      c.F.take(chair, n, 460, 480);
+      const open = c.F.open([...c.F.pts, back]);
+      c.F.back(mark);
+      if (open) [stand[0], stand[1]] = back;
+      return open;
+    }
+  });
+}
+export function desk(c) {
+  const { R } = c;
+  const p = c.wall('desk', 1050 + Math.round(R() * 4) * 100, 600, 740, {
+    front: 780, sill: 200, score: o => -Math.min(1, o.win) * 0.8 + corner(o) * 0.4 + offDoor(o) * 0.5,
+    more: { screen: chance(R, 0.75) }
+  }) ?? writingDesk(c);
+  if (!p) return null;
+  const at = p.at.map((v, i) => v + p.n[i] * (p.d / 2 + 180)), u = c.F.mark();
+  c.F.take(at, p.n, 440, 420);
+  if (!c.F.open(c.F.pts)) { c.F.back(u); c.out.pop(); return null; }
+  const ch = c.add('chair', at, [-p.n[0], -p.n[1]], 460, 480, 850, { style: 'desk' });
+  c.seat(ch, 1, 'work', { what: 'desk' });
+  return p;
+}
 export function armchair(c, to = null) { const p = to ? c.loose('armchair', 780, 800, 820, { score: (q, n) => { const d = Math.hypot(q[0] - to[0], q[1] - to[1]), v = [(to[0] - q[0]) / d, (to[1] - q[1]) / d]; return Math.abs(d - 1500) / 500 + (1 - dot(v, n)) * 1.6; }, step: 200 }) : c.wall('armchair', 780, 800, 820, { front: 500, gap: 60, sill: 300, score: o => corner(o) + offDoor(o) - o.win * 0.3 }); if (p) c.seat(p); return p; }
 export function bookcase(c, n = 1) { for (let i = 0; i < n; i++) c.wall('bookcase', 800 + Math.round(c.R() * 3) * 200, 300, 1500 + Math.round(c.R() * 6) * 120, { front: 480, score: o => corner(o) * 0.6 + o.win * 3 + offDoor(o) * 0.2 }); }
 export function shelves(c, most = 6, kind = 'shelf', w = 900, d = 380, h = 1900, front = 420) { let n = 0; for (let i = 0; i < most; i++) if (c.wall(kind, w, d, h, { front, score: o => corner(o) * 0.5 + o.win * 4 + offDoor(o) * 0.4 }) || c.wall(kind, 600, 300, h, { front: 350, score: o => corner(o) + o.win * 4 })) n++; else break; return n; }

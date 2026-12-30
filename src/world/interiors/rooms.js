@@ -68,7 +68,7 @@ export function nameRooms(P) {
   if (parking && !joined(P, ...parking)) door(P, ...parking, 'door', 860);
   privateSteps(P, relink);
   topLandings(P);
-  compactStudios(P);
+  compactHomes(P);
   return P;
 }
 const near = (P, a, b) => P.near.get(a.id < b.id ? a.id * 65536 + b.id : b.id * 65536 + a.id) ?? [], long = (P, a, b) => near(P, a, b)[0]?.len ?? 0;
@@ -1411,16 +1411,23 @@ function fitsFrame(P, a, b, axis, wall, start, width) {
     Math.min(s.a[along], s.b[along]) <= start - 30 && Math.max(s.a[along], s.b[along]) >= start + width + 30);
 }
 
-// A shallow ground-floor studio between a double street entrance and
-// a shared stair needs a bed-length wall. Turn its bathroom across the
-// end and use only the depth in excess of a clear passage to the stairs.
-function compactStudios(P) {
+// Leave room for cooking and sleeping before the furniture is fitted.
+function compactHomes(P) {
   for (const flat of P.zones) {
-    if (flat.name !== 'studio' || !flat.cook || flat.area >= 8 || flat.step || flat.cellar) continue;
-    const h = P.homes[flat.home], own = P.zones.filter(z => z.home === flat.home);
+    if (flat.name !== 'kitchen' && (flat.name !== 'studio' || !flat.cook || flat.area > 15)) continue;
+    if (flat.step || flat.cellar || flat.stairway) continue;
+    const h = P.homes[flat.home];
     if (h?.kind !== 'home' || h.floors.length !== 1 || h.front) continue;
+    if (flat.name === 'kitchen') { servingArch(P, flat); continue; }
+    const own = P.zones.filter(z => z.home === flat.home);
+    if (flat.area >= 8) {
+      if (own.length === 3) bayKitchen(P, flat, own);
+      continue;
+    }
     if (own.length === 3) squareStudio(P, flat, own);
     if (own.length !== 2) continue;
+    // Turn the bathroom across the end of a shallow studio and use
+    // only the lobby depth in excess of a clear route to the stairs.
     const bath = own.find(z => z.name === 'bath' && !z.step && !z.wins.length);
     if (!bath || bath.b[3] !== flat.b[3] || bath.b[2] - bath.b[0] < 1450 || Math.abs(bath.area - size(bath.b)) > .002) continue;
     const doors = P.doors.filter(d => own.some(q => d.a === q.id || d.b === q.id));
@@ -1485,6 +1492,94 @@ function squareStudio(P, flat, own) {
   front.p = [start, hall.b[1]]; front.q = [start + front.w, hall.b[1]]; front.aisle = true;
   arch.kind = 'wide'; arch.w = 940; arch.p = [start, y]; arch.q = [start + arch.w, y];
   P.homes[flat.home].area = own.reduce((a, z) => a + z.area, 0);
+}
+
+// A studio beside a long blind corridor can have a bed and fridge
+// but no space for a stove. Widen the elbow for a galley and give
+// the dead end to the desk. The bathroom stays off the entrance hall.
+function bayKitchen(P, flat, own) {
+  const hall = own.find(z => z.use === 'hall' && !z.step && !z.stairway && !z.wins.length);
+  const bath = own.find(z => z.name === 'bath' && !z.step);
+  if (!hall || !bath || hall.b[2] - flat.b[2] < 1900 || hall.b[3] - hall.b[1] > 1400) return;
+  const doors = P.doors.filter(d => d.a === hall.id || d.b === hall.id);
+  const arch = doors.find(d => d.a === flat.id && d.kind === 'door');
+  if (!arch || doors.length !== 3 || !joined(P, hall, bath) || !doors.some(d => d.kind === 'front') ||
+      P.doors.some(d => d !== arch && (d.a === flat.id || d.b === flat.id))) return;
+  const z = arch.p[1], Z = hall.b[3];
+  const wall = near(P, hall, flat).find(s => s.a[1] === z && s.b[1] === z && s.len >= 1850);
+  if (!wall || Z - z < 980 || Z - z > 1250) return;
+  // Fit the fridge beside the opening, with a clear turn past the
+  // end of the counter at the study door.
+  const x = bath.b[2], end = flat.b[2] + 550, y = z - 750;
+  const inner = doors.find(d => d.a === bath.id && d.kind === 'door');
+  if (x !== Math.min(wall.a[0], wall.b[0]) || !inner || inner.p[1] !== z || inner.q[1] !== z ||
+      end - x < 2550 || end - x > 2850 || hall.b[2] - end < 1900 || Z - hall.b[1] < 1160 ||
+      doors.some(d => d !== arch && Math.max(d.p[0], d.q[0]) > x - 300)) return;
+  const tail = [x, hall.b[1], hall.b[2], Z], back = [end, hall.b[1], hall.b[2], Z];
+  const elbow = [x, y, flat.b[2], z], room = minus(flat.loops, elbow);
+  const run = join([within(flat.loops, elbow), minus(within(hall.loops, tail), back)]);
+  const office = within(hall.loops, back);
+  if (area(room) < 10 || area(run) < 4 || area(office) < 2.4 || Math.abs(area(office) - size(back)) > .01) return;
+  const add = name => {
+    const q = { id: P.zones.length, home: flat.home, k: flat.k, y: flat.y, h: flat.h,
+      name, use: 'small', wins: [], lit: 0, front: 0, rear: 0, loops: [], area: 0 };
+    P.zones.push(q);
+    return q;
+  };
+  const kitchen = add('kitchen'), study = add('study'), jamb = bath.b[0] + LEAF / 2;
+  const opening = Math.round((z + Z - 900) / 2), desk = Math.round((hall.b[1] + Z - 680) / 2);
+  if (!reshape(P, [[flat, room], [hall, minus(hall.loops, tail)], [kitchen, run], [study, office]],
+    () => fitsFrame(P, flat, kitchen, 1, y, x + 850, 940) && fitsFrame(P, bath, hall, 1, z, jamb, LEAF) &&
+      fitsFrame(P, kitchen, hall, 0, x, opening, 900) && fitsFrame(P, study, kitchen, 0, end, desk, 680))) {
+    P.zones.length -= 2;
+    return;
+  }
+  delete flat.cook;
+  const wetRooms = P.wets.get(flat.k);
+  if (wetRooms?.includes(flat)) wetRooms[wetRooms.indexOf(flat)] = kitchen;
+  else wet(P, kitchen);
+  arch.b = kitchen.id; arch.kind = 'wide'; arch.w = 940; arch.p = [x + 850, y]; arch.q = [x + 1790, y];
+  inner.w = LEAF; inner.p = [jamb, z]; inner.q = [jamb + LEAF, z]; inner.aisle = true;
+  P.doors.push({ id: P.doors.length, a: study.id, b: kitchen.id, k: flat.k,
+    kind: 'door', p: [end, desk], q: [end, desk + 680], w: 680, aisle: true });
+  P.doors.push({ id: P.doors.length, a: kitchen.id, b: hall.id, k: flat.k,
+    kind: 'wide', p: [x, opening], q: [x, opening + 900], w: 900 });
+}
+
+// In a tiny rectangular galley three openings can leave no wall
+// long enough for a sink or stove. Align both through routes on the
+// dining side, keeping a clear counter return beside the hall.
+function servingArch(P, kitchen) {
+  if (kitchen.area > 6 || kitchen.use !== 'small' || kitchen.wins.length || kitchen.step ||
+      Math.abs(kitchen.area - size(kitchen.b)) > .002) return;
+  const links = P.doors.filter(d => d.a === kitchen.id || d.b === kitchen.id);
+  const to = d => P.zones[d.a === kitchen.id ? d.b : d.a];
+  const arch = links.find(d => d.kind === 'wide' && to(d)?.name === 'living');
+  const pass = links.find(d => d.kind === 'wide' && to(d)?.name === 'dining');
+  const entry = links.find(d => d.kind === 'door' && to(d)?.use === 'hall');
+  if (!arch || !pass || !entry || links.length !== 3 || arch.w < 1900 || pass.w < 1600 ||
+      !joined(P, to(arch), to(pass))) return;
+  const [x, y, X, Y] = kitchen.b, hall = to(entry);
+  if (pass.p[0] !== x || pass.q[0] !== x || arch.p[1] !== Y || arch.q[1] !== Y ||
+      arch.p[0] <= arch.q[0] || entry.p[1] !== y || entry.q[1] !== y ||
+      entry.p[0] <= entry.q[0] || X - x < 2450) return;
+  const start = x + 110, stop = start + 900, jamb = X - 1000;
+  if (!fitsFrame(P, kitchen, hall, 1, y, jamb - entry.w, entry.w) ||
+      !fitsFrame(P, kitchen, to(arch), 1, Y, start, 900)) return;
+  arch.w = 900; arch.p = [stop, Y]; arch.q = [start, Y];
+  entry.p = [jamb, y]; entry.q = [jamb - entry.w, y]; entry.aisle = true;
+  // A bedroom directly opposite the front door can swing across the
+  // entire inside corner on the way to the kitchen. Leave the turn free.
+  const width = hall.b[2] - X;
+  if (width < 900 || width > 1200 || !P.doors.some(d => d.kind === 'front' &&
+      d.a === hall.id && d.p[0] === hall.b[0] && d.q[0] === hall.b[0] && d.q[1] < hall.b[1] + width)) return;
+  const guest = P.doors.find(d => d.b === hall.id && d.kind === 'door' &&
+    d.p[0] === hall.b[2] && d.q[0] === hall.b[2] && d.p[1] < d.q[1] &&
+    d.q[1] <= hall.b[1] + width && P.zones[d.a].name === 'guest');
+  if (guest && P.doors.every(d => d === guest || d.a !== guest.a && d.b !== guest.a) &&
+      fitsFrame(P, P.zones[guest.a], hall, 0, hall.b[2], guest.p[1] + width * 2, guest.w)) {
+    guest.p[1] += width * 2; guest.q[1] += width * 2; guest.aisle = true;
+  }
 }
 
 function reach(P) {

@@ -466,3 +466,43 @@ for (const [id, unit, count] of [[1034, 0, 3], [612, 11, 37]]) {
   }
 }
 console.log('Both studios keep seven usable fittings, public through routes and all existing households.');
+
+// A fridge alone does not make a kitchen. Walk from the front door
+// to the full work triangle in a bay studio and a through galley.
+for (const [id, unit, kitchen] of [[1358, 0, 72], [1170, 5, 67]]) {
+  const house = layout(all[id], openings(all[id]), known[id]), { P, F } = house;
+  const w = new Ways(ways(house)), own = i => P.zones[i]?.home === unit;
+  const entries = w.doors.filter(d => d.kind === 'front' && own(d.a));
+  assert.equal(entries.length, 1);
+  const [entry] = entries, start = side(entry, .34), y = entry.y;
+  assert.deepEqual(P.lack, []);
+  assert.equal(P.homes.length, id === 1358 ? 15 : 6);
+  assert.equal(P.tastes[unit].people, 1);
+  assert(own(spotOf(house, { home: unit }, place, w).room));
+  const uses = F.uses.filter(p => p.unit === unit && /^(sleep|cook|wash)$/.test(p.kind));
+  const fridge = F.pieces.find(p => p.room === kitchen && p.kind === 'fridge');
+  assert(fridge && ['sink', 'range'].every(k => uses.some(q => q.piece === k && q.room === kitchen)));
+  uses.push({ room: kitchen, piece: 'fridge', at: fridge.at.map((v, i) => v + fridge.n[i] * (fridge.d / 2 + 320)) });
+  assert.deepEqual(uses.filter(u => u.kind === 'sleep').map(u => u.room).sort((a, b) => a - b),
+    id === 1358 ? [14] : [66, 70]);
+  for (const fixture of ['toilet', 'basin', id === 1358 ? 'shower' : 'tub'])
+    assert(uses.some(u => u.piece === fixture), id + ' lost ' + fixture);
+  if (id === 1358) {
+    const desk = F.pieces.find(p => own(p.room) && p.kind === 'desk');
+    const chair = F.pieces.find(p => p.room === desk?.room && p.kind === 'chair');
+    assert(desk && chair && P.zones[desk.room].name === 'study');
+    assert(F.uses.some(u => u.room === desk.room && u.kind === 'work'));
+    assert.equal(w.doors.filter(d => d.a === desk.room || d.b === desk.room).length, 1);
+    // Stand behind the chair. Its facing points toward the desk.
+    uses.push({ room: chair.room, piece: 'chair', at: chair.at.map((v, i) => v - chair.n[i] * (chair.d / 2 + 320)) });
+    const bed = F.pieces.find(p => p.room === 14 && p.kind === 'bed');
+    const at = uses.find(u => u.kind === 'sleep').at;
+    assert(Math.abs((at[0] - bed.at[0]) * bed.n[0] + (at[1] - bed.at[1]) * bed.n[1]) < bed.d / 2 - 200);
+  }
+  for (const { room, piece, at } of uses) {
+    const end = at.map(n => n / 1000), tag = id + '/' + room + ' ' + piece;
+    assert.equal(w.free(...end, y, .24)?.room, room, tag);
+    privateTrip(w, own, start, end, y, tag);
+  }
+}
+console.log('Two complete kitchens and private routes to the beds and bathrooms passed.');
