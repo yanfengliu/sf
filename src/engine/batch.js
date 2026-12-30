@@ -298,18 +298,23 @@ function trim(engine, wait) {
   for (const [p, owner] of wait) {
     if (engine.frameNo < p.after) break;
     wait.delete(p);
-    // Keep the first two spares for a quick return, plus any pages reserved up front.
-    let left = 2;
+    // Most pools need two spares for a quick return in addition to their
+    // startup pages. A pool that prepares the next page ahead of each
+    // arrival needs just one spare. An idle startup page counts for that.
+    let spare = 0, last;
     for (const q of owner.list) {
-      if (q === p || q.used || q.reserved || q.cold || wait.has(q)) continue;
-      if (--left) continue;
-      storage(engine, p.order > q.order ? p : q, false);
+      if (q.used || q.cold || wait.has(q)) continue;
+      if (owner.prepares || !q.reserved) spare++;
+      if (!q.reserved) last = q;
+    }
+    if (last && spare > (owner.prepares ? 1 : 2)) {
+      storage(engine, last, false);
       return; // at most one release per frame across all the pools
     }
   }
 }
 function restPage(owner, p) {
-  if (p.reserved) return;
+  if (p.reserved && !owner.prepares) return;
   const engine = owner.engine;
   let wait = cooling.get(engine);
   if (!wait) {
@@ -320,7 +325,7 @@ function restPage(owner, p) {
   wait.set(p, owner);
 }
 function wakePage(engine, p) {
-  if (p.used || p.reserved) return;
+  if (p.used) return;
   cooling.get(engine)?.delete(p);
   if (p.cold) storage(engine, p, true);
 }
@@ -331,11 +336,19 @@ export class Pages {
   page(nv = 0, ni = 0, slots = 0) {
     const V = Math.max(this.verts, nv), I = Math.max(V * 2, ni), S = Math.max(this.slots, slots), g = new THREE.BufferGeometry(); this.raw(gl => {
       for (const [k, [T, n, norm]] of Object.entries(this.layout)) g.setAttribute(k, reserve(gl, gl.ARRAY_BUFFER, T, n, V, norm)); g.setIndex(reserve(gl, gl.ELEMENT_ARRAY_BUFFER, Uint32Array, 1, I)); });
-    const p = { g, reserved: !nv && !ni && !slots, order: this.list.length, v: new Room(V), i: new Room(I), spare: Array.from({ length: S }, (_, k) => S - 1 - k), used: 0 }; p.tiles = new Tiles(this.engine, this.mat, { geo: g, start: new Uint32Array(S), count: new Uint32Array(S) }, new Float32Array(S * 4), { name: this.name, blend: this.blend }); p.tiles.show?.fill(0); p.tiles.limit = 0; p.tiles.visible = false; this.list.push(p); return p;
+    // Keep the pages set aside before the first upload. Later, interiors
+    // prepare extra pages just ahead of demand, sometimes without ever
+    // using them. Give these the same grace period as an emptied page.
+    const ahead = !nv && !ni && !slots;
+    const p = { g, reserved: ahead && !this.started, v: new Room(V), i: new Room(I), spare: Array.from({ length: S }, (_, k) => S - 1 - k), used: 0 };
+    p.tiles = new Tiles(this.engine, this.mat, { geo: g, start: new Uint32Array(S), count: new Uint32Array(S) }, new Float32Array(S * 4), { name: this.name, blend: this.blend }); p.tiles.show?.fill(0); p.tiles.limit = 0; p.tiles.visible = false; this.list.push(p);
+    if (ahead && this.started) { this.prepares = true; restPage(this, p); }
+    return p;
   }
   raw(f) { raw(this.engine, f); }
   // Room for a big piece whose data arrives bit by bit: hold() reserves it, fill() sends one stretch of one array, open() lets all its parts dissolve into view together.
   hold(nv, ni, ball, parts) {
+    this.started = true;
     const m = parts.start.length; for (let k = 0; ; k++) { const p = this.list[k] ?? this.page(nv, ni, m); if (p.spare.length < m) continue; const v = p.v.take(nv); if (v < 0) continue; const i = p.i.take(ni); if (i < 0) { p.v.give(v, nv); continue; } wakePage(this.engine, p);
       const s = p.spare.splice(-m).reverse(), T = p.tiles; s.forEach((q, j) => { if (q >= T.limit) T.limit = q + 1; T.start[q] = i + parts.start[j]; T.count[q] = parts.count[j]; for (let c = 0; c < 4; c++) T.ball[q * 4 + c] = ball[j * 4 + c]; }); p.used++; T.visible = true; return { p, s, v, nv, i, ni, count: parts.count }; }
   }
@@ -345,6 +358,7 @@ export class Pages {
   shown(h) { const T = h.p.tiles, t = T.soft?.turning.get(h.s[0]); return t ? t.v : T.show[h.s[0]] ? 1 : 0; }
   // arrays: { name: array, ..., index }, used up by the call. parts: { start, count } index ranges that are culled one by one and can be hidden; `ball` then has four numbers for each. The pieces dissolve into view. Returns a handle for drop() and show().
   put(arrays, nv, ball, parts = { start: [0], count: [arrays.index.length] }) {
+    this.started = true;
     const ni = arrays.index.length, m = parts.start.length; for (let k = 0; ; k++) {
       const p = this.list[k] ?? this.page(nv, ni, m); if (p.spare.length < m) continue; const v = p.v.take(nv); if (v < 0) continue; const i = p.i.take(ni); if (i < 0) { p.v.give(v, nv); continue; } wakePage(this.engine, p);
       const s = p.spare.splice(-m).reverse(), T = p.tiles, X = arrays.index instanceof Uint32Array ? arrays.index : new Uint32Array(arrays.index); if (v) for (let j = 0; j < ni; j++) X[j] += v;
