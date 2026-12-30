@@ -74,5 +74,5 @@ for (const i of sample) {
 }
 assert(buildings > 100 && homes > 900);
 assert.equal(viaGarage, 0, 'apartment reached only via parking');
-assert(secondary <= 6, 'more secondary entrances into private rooms');
+assert(secondary <= 3, 'more secondary entrances into private rooms');
 console.log({ sites: sample.size, buildings, homes, viaGarage, secondary });

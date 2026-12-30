@@ -272,3 +272,40 @@ console.log('The roof houses no residents. All 17 apartments keep their selector
     assert.equal(zones[spotOf(house, { home }, place, w).room].home, home);
 }
 console.log('Four studios keep the two landings and all five assigned destinations.');
+
+// These spaces have no wall against a private room that can take a
+// door. A resident uses them from the landing, with every flat shut.
+for (const [id, unit, room, floors, fitting] of [
+  [246, 0, 9, [1], 'washer'], [1885, 2, 36, [0], 'rail'], [262, 1, 33, [2, 3], 'rail'],
+]) {
+  const house = layout(all[id], openings(all[id]), known[id]), { P, F } = house;
+  const w = new Ways(ways(house)), z = P.zones[room], tag = id + '/' + room;
+  assert.deepEqual(P.lack, []);
+  assert.deepEqual(P.homes[unit].floors, floors);
+  assert.equal(P.zones[spotOf(house, unit, place, w).room].home, unit);
+  assert(z.public && rooms(house).find(r => r.id === room)?.shared, tag);
+  assert(F.pieces.some(p => p.room === room && p.kind === fitting), tag);
+  const links = w.doors.filter(d => d.a === room || d.b === room);
+  assert.equal(links.length, 1);
+  const [door] = links;
+  assert(door.a === room && door.kind === 'door' && P.zones[door.b].public, tag);
+  const at = t => door.at.map((x, j) => x + door.n[j] * t);
+  const hall = at(-door.deep - .42), inside = at(.28);
+  assert.equal(w.free(...hall, door.y, .24)?.room, door.b);
+  assert.equal(w.free(...inside, door.y, .24)?.room, room);
+  const stops = [hall];
+  if (fitting === 'washer') {
+    const wash = F.uses.find(u => u.room === room && u.piece === fitting);
+    assert(wash && wash.unit === -1);
+    const mark = wash.at.map(v => v / 1000);
+    assert.equal(w.free(...mark, door.y, .24)?.room, room);
+    stops.push(mark);
+  }
+  for (const end of stops) {
+    for (const [from, to] of [[end, inside], [inside, end]]) {
+      const p = w.walk(...from, door.y, ...to, .24);
+      assert(Math.hypot(p.x - to[0], p.z - to[1]) < .01, tag);
+    }
+  }
+}
+console.log('The shared laundry and both landing lockers retain their fittings and approaches.');

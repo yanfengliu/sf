@@ -849,12 +849,30 @@ function stores(P) {
   }
 }
 
-// Two secondary landings which only look like front doors. Keep each
+// Secondary landings which only look like front doors. Keep each
 // original entrance and never change the destination of another home.
 function privateLanding(P, d) {
   const a = P.zones[d.a], b = P.zones[d.b];
   const from = z => P.doors.filter(t => t !== d && (t.a === z.id || t.b === z.id));
   if (!a || !b || a.k !== b.k) return;
+  // A small laundry or locker with no possible door to the flat is a
+  // building amenity. Keep its fittings and doorway off the public stair.
+  const owner = P.homes[a.home];
+  if (owner?.kind === 'home' && P.homes.length > 1 && !a.public && !a.step && !a.stairway &&
+      /^(laundry|closet)$/.test(a.name) && a.area < 6 && b.home < 0 && landing(b) &&
+      !from(a).length && !P.stairs.some(s => s.a === a.id || s.b === a.id) &&
+      !P.zones.some(z => z !== a && z.home === a.home && z.k === a.k && long(P, z, a) > 0) &&
+      P.doors.some(t => !t.extra && /^(front|street)$/.test(t.kind) && P.zones[t.a]?.home === owner.id)) {
+    a.home = -1;
+    a.public = true;
+    owner.area -= a.area;
+    if (!P.zones.some(z => z.home === owner.id && z.k === a.k)) {
+      owner.floors = owner.floors.filter(k => k !== a.k);
+      if (owner.floors.length === 1) delete owner.stairInside;
+    }
+    d.kind = 'door';
+    return;
+  }
   // A blind storage strip with its sole door inside a bedroom belongs to
   // that flat. Never make public access, a trade or a stair private.
   if (a.home < 0 && a.public && a.unit === undefined && a.use === 'store' && a.name === 'store' &&
