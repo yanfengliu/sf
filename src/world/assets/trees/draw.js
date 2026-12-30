@@ -100,6 +100,14 @@ export class TreeLib {
     list.forEach((m, i) => { const l = m.lods[1].kind === 1 ? 0 : 1, hw = m.R * 1.06, hh = (m.H + 0.3) / 2 * 1.04, hc = (m.H - 0.3) / 2, zz = Math.hypot(hw, hh); const lf = this.leaves.species[m.S.fol].spec.leaf; info.set([hc, hw, hh, zz, (lf.trans ?? 0.6) * 0.84 * (m.S.trans ?? 1), m.g.low - 0.15 - hc, m.id in FROND ? 0 : 1, dense(m.S)], i * 8); m.imp = i; cap.uCapH.value.set(hc, hw, hh, zz); const a = new Float32Array(12 * V * V); for (let k = 0; k < V * V; k++) a.set([0, 0, 0, 0, m.lods[l].row, 1, 1, 1, 0, 1, 0, 0], k * 12); const ib = new THREE.InstancedInterleavedBuffer(a, 12); scene.clear(); const ml = m.lods[l].kind < 2 ? mlN : mlF; for (const [b, mat] of [[true, mb], [false, ml]]) { const g = this.geometry(m, l, b); instAttr(g, ib); g.instanceCount = V * V; const o = new THREE.Mesh(g, mat); o.frustumCulled = false; scene.add(o); junk.push(g); } ml.uniformsNeedUpdate = mb.uniformsNeedUpdate = true;
       r.setRenderTarget(big); r.setClearColor(0, 0); r.clear(true, true, false); r.render(scene, cam); down.uniforms.uT.value.set(SH.TILE * K, 0.9, hw, zz); down.render(r, dst, i); });
     const gl = r.getContext(); r.setRenderTarget(null); r.setClearColor(oldC, oldA); for (const t of dst.textures) { r.state.bindTexture(gl.TEXTURE_2D_ARRAY, r.properties.get(t).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); } r.state.unbindTexture(); big.dispose(); mlN.dispose(); mlF.dispose(); mb.dispose();
+    down.material.dispose(); Pass.all.delete(down);
+    // Only the per-view transforms belong to these temporary draws.
+    // Leave the shared bark attributes and both street index buffers alive.
+    for (const g of junk) {
+      g.setIndex(null);
+      for (const k in this.wood.geo.attributes) g.deleteAttribute(k);
+      g.dispose();
+    }
     this.tImp = dataTex(info, 2, n, THREE.FloatType, THREE.RGBAFormat); const Ui = { tImp: { value: this.tImp }, tImpA: { value: dst.textures[0] }, tImpB: { value: dst.textures[1] }, uPix: this.uPix, uLod: this.uLod, uFarS: { value: 1e5 }, uMinR: { value: 0 }, uReach: { value: 1e9 }, uDeep: this.uDeep = { value: 0.05 } }; this.impMat = this.many({ name: 'tree-impostor', vert: SH.IMP_V, frag: SH.IMP_F, shadowFrag: SH.IMP_S, uniforms: Ui, side: THREE.DoubleSide });
   }
   // The individual whose size and proportions fit best; ties go to the seed.
