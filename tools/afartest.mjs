@@ -2,9 +2,13 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Afar } from '../src/engine/afar.js';
+import { Engine } from '../src/engine/renderer.js';
+import { TreeLib } from '../src/world/assets/trees/draw.js';
 const draws = [], disposed = new Set(), seen = new Set();
+const uploaded = new WeakMap();
 let target;
 const r = {
+  properties: { get: () => ({ __webglFramebuffer: {} }) },
   autoClear: true, setRenderTarget(t) { target = t; }, clear() {},
   render(scene) {
     for (const o of scene.children) {
@@ -14,7 +18,7 @@ const r = {
         seen.add(q); q.addEventListener('dispose', () => disposed.add(q));
       }
       const texture = m.uniforms.tTree?.value, rows = m.uniforms.uRows?.value.toArray();
-      const x = g.attributes.position?.getX(0) ?? new Float32Array(texture.image.data.buffer)[0];
+      const x = g.attributes.position?.getX(0) ?? new Float32Array((texture.image.data ?? uploaded.get(texture)).buffer)[0];
       draws.push({ m, g, target, box: m.uniforms.uB.value.toArray(), x, texture, rows });
     }
   }
@@ -84,3 +88,39 @@ for (const v of draws.slice(end)) {
   }
 }
 console.log('Crown heights and widths match standalone surveys across rows, table changes and fallback');
+
+// The woods arrive in two batches. Send both scenes, then survey again
+// using only what reached the card and the separate columns for culling.
+const opaque = new THREE.Scene(), casters = new THREE.Scene(), cams = [12, 60, 240, 650].map(s => new THREE.OrthographicCamera(-s, s, s, -s));
+const engine = { opaque, casters, scenes: [opaque, casters], shadows: { cams }, r: {
+  extensions: { has: () => false }, getContext: () => ({}), getRenderTarget: () => null, setRenderTarget() {}, render() {},
+  initTexture(t) {
+    if (t.internalFormat !== 'RGBA32UI') return;
+    assert(!uploaded.has(t));
+    uploaded.set(t, t.image.data.slice());
+    t.onUpdate(t);
+  },
+} };
+const lib = new TreeLib(engine), part = { geo: geo(0), start: [0, 0, 0], count: [3, 3, 3] };
+lib.models = [{ id: 'plane', k: 0, H: 8, R: 3, i: 0, S: {} }];
+lib.shared = () => ({ bark: part, leaf: part, quad: part });
+lib.kind = [0, 2, 3];
+lib.barkMat = lib.leafMat = lib.farMat = lib.impMat = { main: new THREE.RawShaderMaterial(), shadow: new THREE.RawShaderMaterial() };
+for (const x of [2, 4]) {
+  const wood = lib.forest([{ id: 'plane', x, z: -10 }]), { texture, across, stride } = wood.positions;
+  assert(texture.image.data instanceof Uint32Array);
+  Engine.prototype.send.call(engine);
+  Engine.prototype.send.call(engine);
+  assert.equal(texture.image.data, null);
+  const cam = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
+  wood.main(cam);
+  assert.equal(wood.stats.main.trees, 1);
+  for (const c of cams) wood.shadow(c, cam.position);
+  for (const group of [wood.view, ...wood.casts]) for (const mesh of Object.values(group)) assert.equal(mesh.own.tTree.value, texture);
+  survey.measure(() => false, wood, () => true);
+  survey.again(); while (survey.redo) survey.advance();
+  for (const q of draws.slice(-2 * n)) {
+    assert.equal(q.texture, texture); assert.equal(q.x, x); assert.deepEqual(q.rows, [across, stride]);
+  }
+}
+console.log('Each forest uploaded once. Main, shadows and repeated crown surveys retain the texture without its source rows.');
