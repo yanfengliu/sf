@@ -359,6 +359,9 @@ export class Shoulder {
       // Start following the body down before a moving panel turns
       // the last few centimetres of the arm vertical in one frame.
       const reserve = margin * (.99 - .65 * close);
+      // Under the return of a stair the lens can also be pushed
+      // down. Leave headroom before the next riser lifts the player.
+      if (flight) adjust = Math.max(adjust, crown - margin + close * .12 - pitch);
       adjust = Math.min(adjust, aim + reserve - pitch);
       adjust = clamp(adjust, this.adjust - 5.4 * dt, this.adjust + 5.4 * dt);
     }
