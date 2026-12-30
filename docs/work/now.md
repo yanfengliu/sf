@@ -9,9 +9,11 @@ Kept by the lead, looked over at least every two hours. A new lead starts from [
 - At Civic Center the nine-second picture showed seats hanging from empty space, with no people or swing frame. At 14 seconds the supports had appeared and 14 of 32 people were playing. At 22 seconds 13 were playing and the ground markings, grass and nearby buildings had arrived.
 - In sixteen views along a hillside hall the room mask removed 21,167 grass pixels inside. It kept all 11,232 on the path and bank outside.
 
-**Checked on main through `339ecf8`, after the 09:26 publication**
+**Checked on main through `f4bdfd2`, after the 09:26 publication**
 
-- The shoulder camera eases out from under a landing and anticipates a rising tread. On the 152 regular and 140 district routes all 4,672 walks passed. Across 4,174,171 samples the body centre stayed at least 24.07 cm from panels and handles. The lens kept 14 cm. The exit timing above uses the new test against the published page.
+- Door placement now accounts for the return wall beside a landing. The shoulder camera eases under the next flight and over its top tread. The 303 furnished routes passed 4,848 walks at 20, 60, 120 and 240 steps per second. In 4,386,714 samples the body centre kept 24.07 cm from panels and handles. The lens kept 14 cm. Two further houses passed 336 walks. Repeat the checks as the sample grows.
+- Each playground now declares the support that must arrive with its seats. The simulation checked 7,062 combinations. A browser arrival at Civic Center showed twelve seats and no interval when they appeared before their support. Check the published version again after the next build.
+- Tree capture stopped reserving two unused colour attachments, saving 20.25 MiB for that pass. It releases temporary meshes, paint passes and the two foliage builders. The last two arrays matched all 119,448,924 colour samples. In a separate test, the median drop in CPU storage was 3,815,152 bytes. Measure the browser separately.
 
 **From the 04:00 build (`9a94bd1`)**
 
