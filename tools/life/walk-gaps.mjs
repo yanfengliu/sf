@@ -102,10 +102,10 @@ const routes = {
 const limits = {
   //       walkers, under 20 cm, pair seconds under 42 cm, turns over 143 degrees
   hill:    [95, 8, 20, 5],
-  hyde:    [66, 9, 16, 3],
-  square:  [500, 125, 322, 28],
+  hyde:    [66, 6, 12, 3],
+  square:  [500, 114, 312, 24],
   plaza:   [40, 3, 4, 3],
-  pier:    [214, 51, 144, 19],
+  pier:    [214, 38, 127, 15],
   market:  [63, 3, 6, 2],
 };
 const selected = process.argv.slice(2);

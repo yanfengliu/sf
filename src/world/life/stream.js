@@ -362,18 +362,36 @@ export class Stream {
     }
     if (passing) return q;
   }
+  // The open area has no lane widths. Follow each leg of a detour
+  // through the same cells used to choose standing places, leaving
+  // 20 cm on each side. Some cells also contain a planted bank.
+  plazaLine(net, area, x, z, a, b) {
+    if (net.lakes && net.wet(x, z, a, b)) return false;
+    const cells = this.cellsOf(net, area), steps = Math.max(1, Math.ceil(hyp(a - x, b - z) / .2));
+    for (let i = 0; i <= steps; i++) {
+      const u = x + (a - x) * i / steps, v = z + (b - z) * i / steps;
+      if (net.unsuitable?.(u, v)) return false;
+      const left = Math.floor((u - .2) / 1.2), right = Math.floor((u + .2) / 1.2);
+      const low = Math.floor((v - .2) / 1.2), high = Math.floor((v + .2) / 1.2);
+      for (let j = left; j <= right; j++) for (let k = low; k <= high; k++) {
+        if (!cells.has(j * 65536 + k)) return false;
+      }
+    }
+    return true;
+  }
   // A straight line across a long piece can still pass right through
   // somebody even when both ends are clear. Try a bend within the path.
   // Keep both scheduled ends, the ground and the speed within a walk.
   pass(g, p, q, s, t, near, cold = false) {
     const i = s.i[p.k] ?? 0;
-    if (!near.length || s.rail || Math.max(s.H[i], s.H[i + 1]) < .3 ||
+    const plaza = s.plaza !== undefined;
+    if (!near.length || s.rail || (!plaza && Math.max(s.H[i], s.H[i + 1]) < .3) ||
         s.approach || s.belt ||
         g.sheet.name === 'E2' || q.y === q.y || q.y1 === q.y1) return;
     const dx = q.x1 - q.x, dz = q.z1 - q.z, l = hyp(dx, dz), dt = q.until - t;
     if (l < .7 || dt < .35) return;
     // Signed metres off the direct route at the nearest encounter.
-    let fraction = .5, side = 0;
+    let fraction = .5, side = 0, standing = false;
     const clearance = (x0, z0, t0, x1, z1, t1, first) => {
       let min = .6;
       const vx = (x1 - x0) / (t1 - t0), vz = (z1 - z0) / (t1 - t0);
@@ -388,15 +406,18 @@ export class Stream {
         const sx = x + r * ix, sz = z + r * iz, d2 = sx * sx + sz * sz;
         if (d2 >= min * min) continue;
         min = Math.sqrt(d2);
-        if (first) { fraction = (a + r - t0) / dt; side = (sz * dx - sx * dz) / l; }
+        if (first) { standing = !o[7]; fraction = (a + r - t0) / dt; side = (sz * dx - sx * dz) / l; }
       }
       return min;
     };
     const before = clearance(q.x, q.z, t, q.x1, q.z1, q.until, true);
     if (cold ? before >= .31 : before >= .525 || fraction < .025 || fraction > .975) return;
+    // Let dodge handle moving parties. On an open stroll, an extra
+    // turn is only for a stationary visitor between the chosen places.
+    if (plaza && !standing) return;
     const j = clamp(fraction, .2, .8);
     const ax = q.x + dx * j, az = q.z + dz * j;
-    const tx = s.X[i + 1] - s.X[i], tz = s.Z[i + 1] - s.Z[i], span = hyp(tx, tz);
+    const tx = plaza ? dx : s.X[i + 1] - s.X[i], tz = plaza ? dz : s.Z[i + 1] - s.Z[i], span = hyp(tx, tz);
     if (span < .4 || tx * dx + tz * dz < .6 * l * span) return;
     if (cold) {
       // Translate only the first unseen piece. Keep it inside both ends
@@ -424,7 +445,7 @@ export class Stream {
     const max = Math.min(.8, .60 * Math.min(j, 1 - j) * l);
     let best = before + .045, bend;
     for (const sign of side < -.02 ? [-1, 1] : [1, -1]) {
-      const room = Math.min(max, width - sign * shift);
+      const room = plaza ? max : Math.min(max, width - sign * shift);
       if (room < .15) continue;
       const off = sign * Math.min(room, .62 - sign * side);
       const x = ax - off * tz / span, z = az + off * tx / span;
@@ -437,7 +458,11 @@ export class Stream {
       const first = clearance(q.x, q.z, t, x, z, when);
       if (first <= best) continue;
       const score = Math.min(first, clearance(x, z, when, q.x1, q.z1, q.until)) - .045 * Math.abs(off);
-      if (score > best) { best = score; bend = [x, z, when]; }
+      if (score <= best) continue;
+      if (plaza && (!this.plazaLine(net, s.plaza, x - xo, z - zo, q.x - xo, q.z - zo) ||
+          !this.plazaLine(net, s.plaza, x - xo, z - zo, q.x1 - xo, q.z1 - zo))) continue;
+      best = score;
+      bend = [x, z, when];
     }
     return bend;
   }
@@ -1091,6 +1116,10 @@ export class Stream {
       }
       X.push(s.x); Z.push(s.z); Hh.push(0.05); Y.push(high ? n.stands(area, s.x, s.z) : NaN); }
     const w = this.lanes({ X: X.map(v => v + sheet.x), Z: Z.map(v => v + sheet.z), Y: Y ?? X.map(() => NaN), H: Hh, T: [off], wait: X.map(() => 0), first: prev.at, last: s.at }, g.who, g.who[0].id);
+    // Only a direct stroll inside one open area can bend freely.
+    // Doorways, benches and elevated routes have measured approaches.
+    if (!Y && w.n === 2 && !high && !prev.inside && !s.inside && !old.bench && !s.bench &&
+        it.f.S.sk[it.i] === END.area && area < n.tarea) w.plaza = area;
     if (stairs) this.stairLanes(w, n, stairs);
     if (sheet.name !== 'E2') { this.fileRight(w); this.easeTurns(w); }
     if (X.length > 2) this.arrange(w, s.at); else this.uncross(prev.at, s.at); for (let i = 1; i < X.length; i++) { this.place(w, w.front, i - 1, OA); this.place(w, w.front, i, OB); w.T.push(w.T[i - 1] + hyp(OB[0] - OA[0], OB[1] - OA[1]) / pace); } this.pace(w, g.who.length); const arrive = Math.max(...w.W.map(q => q[w.n - 1])); if (arrive > g.end - 5) return this.remain(g, prev, g.end); if (off > prev.t1 + 0.05) prev.t1 = off; g.segs.push(w); const b = Math.min(g.end, arrive + this.span(g, h)), z = { stand: true, t0: arrive, t1: g.end - b < 40 ? g.end : b, at: s.at, from: [] }; if (s.inside) z.inside = true; else for (const [k] of g.who.entries()) { const A = s.at[k] ??= s.at[0]; this.take(A.seat?.x ?? A.x, A.seat?.z ?? A.z, z.t0, z.t1, g); } this.keep(s, g.who[0].id, z.t0, z.t1); g.at = s; g.segs.push(z); return true;
