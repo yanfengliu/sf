@@ -79,13 +79,13 @@ function seams({ position: p, aN, index, hung }, tag) {
 
 // Turn to face the next point in the walk. Test the actual lens
 // position against both halves of folding doors as well as hinges.
-function shoulderView(it, h, dt, tag) {
+function shoulderView(it, h, dt, tag, flights) {
   const arm = new Shoulder(), camera = new PerspectiveCamera(58);
   const sf = { inside: it, engine: { camera }, dress: { people: { draw: { visitor: {} } } } };
   const c = { sf, pitch: -.28, yaw: 0 };
   arm.start(c);
   arm.driver = { move() {} };
-  let previous;
+  let previous, oldX, oldY, oldZ;
   const p = camera.position, chest = new Vector3();
   function check(q, x, z, ex, ez) {
     const u = ex - x, v = ez - z;
@@ -114,6 +114,11 @@ function shoulderView(it, h, dt, tag) {
     const angle = camera.rotation.x;
     assert(Number.isFinite(angle + camera.fov));
     if (previous !== undefined && dt <= 1 / 60) report.tilt = Math.max(report.tilt, Math.abs(angle - previous));
+    if (flights && previous !== undefined && dt <= 1 / 60) {
+      assert(Math.abs(p.y - oldY) < .09, tag + ' abrupt rise under the stair');
+      assert(Math.hypot(p.x - oldX, p.z - oldZ) < .23, tag + ' sudden arm retraction');
+    }
+    oldX = p.x; oldY = p.y; oldZ = p.z;
     previous = angle;
     for (const room of h.rooms.values()) if (room.slot >= 0) for (const q of room.hung) {
       const d = it.hinges.moved.get(h.i + ':' + q.door);
@@ -203,7 +208,7 @@ function walk(i, L, W, rooms, parts, doors, route, from, end, y0, y1, tag, secon
     const [x, z] = path.shift(), p = new Vector3();
     w.enter(h, x, z, back ? y1 : y0); w.room = back ? end : from;
     it.walker = w;
-    const view = shoulderView(it, h, dt, tag);
+    const view = shoulderView(it, h, dt, tag, gate && L.P.stairs.length > 1);
     if (open) for (const k of doors) assert(H.turn(i, k, 1, true));
     for (let j = 0; path.length && j < hz * seconds; j++) {
       H.update(dt);
@@ -386,6 +391,25 @@ for (const [i, f, b, target, passage, fixture] of cases) {
   }
   test(i, house, f, b, target, passage, fixture);
 }
+// Start at the middle floor and use both flights. Each walk turns
+// below a landing, in front of a door or on a switchback.
+function steppedHome(i, L) {
+  const { P, F } = L, W = new Ways(ways(L)), gate = W.gates[0];
+  const rooms = new Map(P.zones.map((z, slot) => [z.id, { ...cell(L, z.id, 0), live: true, slot }]));
+  const parts = bounds(rooms);
+  const doors = W.doors.filter(d => d.b >= 0 && parts.some(o => o.q.door === d.id)).map(d => d.id);
+  const start = gate.at.map((x, j) => x + gate.n[j] * .5);
+  const visits = F.uses.filter(u => !u.on && /^(wash|sleep|cook)$/.test(u.kind));
+  assert.equal(visits.length, 9);
+  for (const u of visits) {
+    const y = P.zones[u.room].y, at = u.at.map(v => v / 1000), label = i + ' ' + u.piece + u.room;
+    const path = W.route(...start, gate.y, ...at, y, body, { n: 36000 }) ??
+      W.trace(.05, ...start, gate.y, ...at, y, body, { n: 50000 });
+    assert(path, label);
+    walk(i, L, W, rooms, parts, doors, path, gate.room, u.room, gate.y, y, label, 42, gate);
+  }
+}
+if (!process.env.CITY) steppedHome(1812, layout(all[1812], openings(all[1812]), known[1812]));
 if (!process.env.CITY) studio(960, layout(all[960], openings(all[960]), known[960]));
 if (!process.env.CITY) assert(report.seams, 'missing double door test');
 assert(Number.isFinite(report.lens) && report.tilt < .1, 'abrupt camera tilt during a turn');
