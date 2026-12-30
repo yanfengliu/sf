@@ -17,6 +17,12 @@ Kept by the lead, looked over at least every two hours. A new lead starts from [
 - Yerba Buena Island passed 6,190 road sections, 71,826 deck samples, 14,523 tunnel checks and 19,404 samples along lanes and turns. The first check on the 610 parked cars missed traffic clearance at seven places. The stricter screen is below. Moving 313 cars kept the matching 654 stays. Drivers now continue through the tunnel and over the east span. In eight five-minute samples there were 34 hard stops and no detected overlaps.
 - The owner authorized the Codex team to use its allowance now and publish locally after checks. The former team remains idle and its timer is off.
 
+**Checked on main at 02:53 Pacific, awaiting the local build**
+
+- In the same 200 sites, 1,027 households now have their own toilet, basin and bath or shower. The count includes separate WCs. In 61 homes, 64 surplus baths became laundries, pantries, studies, storage, a nook or a closet. Five bedroom wings now open off halls. Keep checking the actual walks as well as the totals.
+- The 132 furnished routes passed 2,112 walks at 20, 60, 120 and 240 steps per second. Across 1,797,600 samples the least clearance was 24.1 cm from the body centre and 14 cm from the lens. The tests include opening leaves, hardware and the view over two flights. In two street replays the largest planted-foot shift at 60 Hz fell from 220 to 22 mm. One shift still exceeded 20 mm.
+- In separate checks 989,487 trees kept the same draw data with half the stored fields. The four street-light maps gave up 13,943,808 CPU bytes after upload. The single walking model now starts with room for one pose and one set of moving cloth. Measure total memory, first input and frame delivery on the next release. These figures cannot be added to predict the process size.
+
 **Also on port 5210**
 
 - C3.4 on Treasure Island replaces the excavation next to Johnson Street. Both ground sheets, the 148-home block, garage, three entrances, three moved cars, street furniture and planting fit together. The seam check found a largest jump of 2.1 cm. The 148 visits cover 929 rooms. A fresh yard build and the installed version both passed 37,961 checks, including the passage where the old boundary used to return as a wall. After a second housing build all fourteen sections, the addresses and the shops matched byte for byte. See [island notes](../../regions/islands/notes.md).
