@@ -5,6 +5,16 @@ export class Pacer {
   constructor(engine) {
     this.e = engine; const gl = this.gl = engine.r.getContext(); this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.free = []; this.wait = []; this.gpu = 0; this.refresh = 1000 / 60; this.every = 1; this.elapsed = Infinity; this.last = 0; this.deltas = []; this.list = []; this.displayCount = 0; this.gpuCount = 0;
     this.order = new Float64Array(90); this.different = 0; this.period = 0; this.frames = 0; this.changed = 0; this.first = 0; /* when the first picture was drawn */ this.cpu = 0;
+    this.drawn = performance.now();
+  }
+  // Seconds since the last picture, measured from registration on the
+  // first callback. A pending callback can predate registration. Ignore it
+  // and count skipped refreshes towards the next picture. Bound tab resumes.
+  advance(now) {
+    if (!(now > this.drawn && now > this.last) || !this.due(now)) return 0;
+    const dt = Math.min(.1, (now - this.drawn) / 1000);
+    this.drawn = now;
+    return dt;
   }
   // Called on each display refresh. True when this one should draw.
   due(now) {
