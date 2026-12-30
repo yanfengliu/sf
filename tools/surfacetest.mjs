@@ -5,6 +5,7 @@ import { Pass } from '../src/engine/common.js';
 import { surfaces, SURF_SIZE } from '../src/world/surfaces.js';
 import { BARK, BARKS, bakeBark } from '../src/world/assets/trees/bark.js';
 import { ArrayRT } from '../src/world/assets/trees/leaves.js';
+import { TreeLib } from '../src/world/assets/trees/draw.js';
 
 function recorder() {
   const draws = [], materials = new Set(), disposed = new Set(), mips = [];
@@ -74,4 +75,46 @@ function recorder() {
   }
   done(tmp, 1 + new Set(BARKS.map(k => BARK[k].style)).size); result.dispose();
 }
-console.log(`${SURF_SIZE.length} finishes and ${BARKS.length} kinds of bark painted once, both arrays complete, temporary resources released`);
+{
+  const { engine, draws, mips, done } = recorder(), lib = new TreeLib(engine), r = engine.r;
+  lib.models = [[0, 1, 3], [1, 2, 3]].map((kinds, at) => ({
+    at, id: 'plane', g: { low: 1 }, H: 8, R: 3, S: { fol: 'plain' },
+    lods: kinds.map((kind, i) => ({ row: at * 3 + i, kind, quads: 1, count: kind ? 6 : 12 }))
+  }));
+  const bark = new THREE.BoxGeometry();
+  lib.wood = { geo: bark, start: new Uint32Array(6), count: new Uint32Array(6).fill(bark.index.count) };
+  lib.leaves = { species: { plain: { spec: { leaf: {} } } } };
+  lib.many = options => options;
+  const leaf = lib.shared().leaf.geo, render = r.render, before = [bark.index, bark.attributes.position, leaf.index];
+  let retired = 0;
+  Object.assign(r, { getClearColor: c => c, getClearAlpha: () => 0, setClearColor() {}, clear() {} });
+  r.render = scene => {
+    if (scene.children[0].material.name === 'tree-capture') {
+      assert.deepEqual(scene.children.map(o => o.geometry.index), [bark.index, leaf.index]);
+      for (const { geometry: g } of scene.children) {
+        assert.equal(g.instanceCount, 36);
+        g.addEventListener('dispose', () => {
+          assert.equal(g.index, null);
+          assert.deepEqual(Object.keys(g.attributes), ['aI0', 'aI1', 'aI2']);
+          retired++;
+        });
+      }
+    } else {
+      const { tA, tB } = scene.children[0].material.uniforms;
+      assert.deepEqual([tA.value, tB.value], draws[0].target.textures);
+    }
+    render.call(r, scene);
+  };
+  await lib.capture();
+  const tmp = draws[0].target;
+  assert.equal(tmp.textures.length, 2); assert.equal(retired, 4);
+  assert.deepEqual(draws.map(d => d.target), [tmp, lib.imp, tmp, lib.imp]);
+  assert.deepEqual([draws[1].layer, draws[3].layer], [0, 1]);
+  assert.deepEqual(mips, lib.imp.textures);
+  const { tImpA, tImpB } = lib.impMat.uniforms;
+  assert.deepEqual([tImpA.value, tImpB.value], mips);
+  assert.deepEqual([bark.index, bark.attributes.position, leaf.index], before);
+  done(tmp, 4);
+  lib.imp.dispose(); lib.tImp.dispose(); bark.dispose(); leaf.dispose();
+}
+console.log(`${SURF_SIZE.length} finishes and ${BARKS.length} kinds of bark painted once, two tree captures, both arrays complete, temporary resources released`);
