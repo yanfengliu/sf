@@ -189,9 +189,11 @@ export class Ways {
   // stands immediately around the corner. Keep the original route if
   // a wall, a step or a piece of furniture prevents the adjustment.
   thresholds(path, r) {
-    const touch = (p, q) => {
-      const w = this.walk(...p, q[0], q[1], r);
-      return Math.hypot(w.x - q[0], w.z - q[1]) < .01 && Math.abs(w.y - q[2]) < .1;
+    const touch = (p, q, room) => {
+      const trail = room === undefined ? null : [];
+      const w = this.walk(...p, q[0], q[1], r, trail);
+      return Math.hypot(w.x - q[0], w.z - q[1]) < .01 && Math.abs(w.y - q[2]) < .1 &&
+        (!trail || trail.every(t => t[3] === room));
     };
     let next = 1;
     const result = [path[0]];
@@ -234,14 +236,32 @@ export class Ways {
             const across = (q[0] - p[0]) * d.n[1] - (q[1] - p[1]) * d.n[0];
             // Do not turn back into the opening to reach an old
             // waypoint. A goal beyond the jamb can need that detour.
-            if (ahead < -.115 && Math.abs(across) < d.w / 2) continue;
-            if (reaches(i)) return { p, i };
+            const back = ahead < -.115 && Math.abs(across) < d.w / 2;
+            if (!back && reaches(i)) return { p, i };
+            // A double leaf can stand right across the shorter turn.
+            // If the next diagonal brushes furniture, keep the full
+            // landing and continue parallel to the frame. Skip one
+            // old corner only if both legs stay inside the same room.
+            if (depth !== turn || !d.two) continue;
+            for (const choice of i === end ? [i] : [i, i + step]) {
+              const dest = at(choice);
+              if (this.free(...dest, r)?.room !== room) continue;
+              const run = (dest[0] - p[0]) * d.n[1] - (dest[1] - p[1]) * d.n[0];
+              if (Math.abs(run) <= d.w / 2 + r + .04 || Math.sign(run) !== Math.sign(across)) continue;
+              const bend = [p[0] + d.n[1] * run, p[1] - d.n[0] * run, d.y];
+              if (this.free(...bend, r)?.room !== room) continue;
+              const ok = step < 0 ? touch(dest, bend, room) && touch(bend, p, room)
+                : touch(p, bend, room) && touch(bend, dest, room);
+              if (ok) return { p, i: choice, bend };
+            }
           }
         };
         const from = side(-1), to = side(1);
         if (!from || !to || !touch(from.p, to.p)) continue;
         while (next <= from.i) result.push(path[next++]);
+        if (from.bend) result.push(from.bend);
         result.push(from.p, to.p);
+        if (to.bend) result.push(to.bend);
         next = to.i;
       }
     }

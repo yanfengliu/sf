@@ -318,7 +318,7 @@ function apartment(i, L, unit) {
   const { P, F } = L, W = new Ways(ways(L));
   const own = z => z?.home === unit && !z.public;
   assert.equal(P.lack.length, 0, i + ' missing access');
-  assert.equal(P.homes.filter(h => h.kind === 'home').length, i === 15571 ? 19 : 2, i + ' home count');
+  assert.equal(P.homes.filter(h => h.kind === 'home').length, i === 692 ? 15 : i === 15571 ? 19 : 2, i + ' home count');
   const entrances = W.doors.filter(d => d.kind === 'front' && own(P.zones[d.a]));
   const tag = 'c' + i + '/' + unit;
   assert.equal(entrances.length, 1, tag);
@@ -345,6 +345,14 @@ function apartment(i, L, unit) {
   assert.equal(W.free(...start, f.y, body)?.room, f.b, tag + ' start');
   const visits = F.uses.filter(u => u.unit === unit && !u.on && /^(wash|sleep|cook)$/.test(u.kind));
   assert(visits.some(u => u.kind === 'cook') && visits.some(u => u.piece === 'sink'), tag);
+  if (i === 692) {
+    // Both diagonal shortcuts past this double door crossed the
+    // parked leaf. Walk to the stove and back from the fridge.
+    const range = visits.find(u => u.piece === 'range');
+    const fridge = F.pieces.find(p => p.room === range?.room && p.kind === 'fridge');
+    assert(fridge && W.doors.some(d => d.kind === 'double' && d.a === fridge.room));
+    visits.push({ room: fridge.room, piece: 'fridge', at: fridge.at.map((v, j) => v + fridge.n[j] * (fridge.d / 2 + 320)) });
+  }
   assert(visits.some(u => u.piece === 'toilet') && visits.some(u => /^(basin|vanity)$/.test(u.piece)) &&
     visits.some(u => /^(tub|shower)$/.test(u.piece)), tag);
   assert(visits.filter(u => u.kind === 'sleep').reduce((n, u) => n + u.places, 0) >= P.tastes[unit].people, tag);
@@ -532,6 +540,7 @@ function steppedHome(i, L, doorsIn, destinations) {
   }
 }
 if (!process.env.CITY) {
+  apartment(692, layout(all[692], openings(all[692]), known[692]), 14);
   steppedHome(1812, layout(all[1812], openings(all[1812]), known[1812]), 1, 9);
   steppedHome(1017, layout(all[1017], openings(all[1017]), known[1017]), 2, 6);
 }
