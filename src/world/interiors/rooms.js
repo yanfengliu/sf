@@ -67,6 +67,7 @@ export function nameRooms(P) {
   readingNooks(P);
   if (parking && !joined(P, ...parking)) door(P, ...parking, 'door', 860);
   privateSteps(P, relink);
+  topLandings(P);
   return P;
 }
 const near = (P, a, b) => P.near.get(a.id < b.id ? a.id * 65536 + b.id : b.id * 65536 + a.id) ?? [], long = (P, a, b) => near(P, a, b)[0]?.len ?? 0;
@@ -1313,6 +1314,91 @@ function readingNooks(P) {
       q.area >= 14 && q.use === 'big' && links(q).length === 1);
     const hall = den && own.find(q => q.use === 'hall' && !q.step && !q.stairway && joined(P, den, q));
     if (hall && open(den, hall, 1700)) den.name = 'family';
+  }
+}
+
+// The two flights on a switchback meet opposite halves of its landing.
+// Where only one household uses the last flight, separate its foot from
+// the landing below. Keep the public approach and both floors intact.
+function topLandings(P) {
+  if (P.lack.length || P.lift) return;
+  for (const h of P.homes) {
+    if (!h.stairInside || h.floors.length !== 2 || h.kind !== 'home' || P.stairs.some(s => s.owner === h.id)) continue;
+    const [base, top] = h.floors;
+    if (top !== P.S.levels.at(-1).k || h.door?.k !== base) continue;
+    const up = P.stairs.find(s => s.from === base && s.to === top && s.owner < 0 && s.dog && !s.round);
+    const down = up && P.stairs.find(s => s.b === up.a && s.to === base && s.owner < 0 && s.dog && !s.round);
+    if (!down || P.stairs.some(s => s !== up && s !== down && (s.from >= base || s.to >= base))) continue;
+    const lo = P.zones[up.a], hi = P.zones[up.b];
+    if (![lo, hi].every(q => q?.public && q.use === 'lobby' && !q.step)) continue;
+    if (P.zones.some(q => q.k === top && q.home !== h.id && q !== hi && !/^(stair|well|void)$/.test(q.use))) continue;
+    const single = q => {
+      const ds = P.doors.filter(d => d.a === q.id || d.b === q.id);
+      return ds.length === 1 && ds[0].b === q.id && ds[0];
+    };
+    const front = single(lo), extra = single(hi);
+    const mine = i => P.zones[i]?.home === h.id;
+    if (lo.wins.length || !front || !extra || !extra.extra || front.extra ||
+        P.doors.some(d => d !== front && d !== extra && mine(d.a) !== mine(d.b)) || ![front, extra].every(d =>
+        d.kind === 'front' && P.zones[d.a].home === h.id && P.zones[d.a].use === 'hall')) continue;
+    const [a, , edge] = up.path[0], [b, , end] = down.path.at(-1), cut = (a + b) / 2;
+    if (edge !== end || a - lo.b[0] < 465 || lo.b[2] - b < 465 || b - a < 960 || edge - lo.b[1] < 950 ||
+        Math.min(front.p[0], front.q[0]) < cut + 30) continue;
+    const left = [lo.b[0], lo.b[1], cut, lo.b[3]], turn = within(lo.loops, left), lobby = minus(lo.loops, left);
+    if (Math.abs(area(turn) - (cut - lo.b[0]) * (edge - lo.b[1]) / 1e6) > .008 ||
+        parts(turn).length !== 1 || parts(lobby).length !== 1) continue;
+    const landing = { ...lo, id: P.zones.length, loops: turn, area: area(turn), b: box(turn),
+      home: h.id, use: 'hall', name: 'hall', public: false };
+    const gate = P.zones[front.a], r = P.zones.find(z => z.home === h.id && z.k === base && !z.step && !z.stairway &&
+      (z === gate || /^(living|nook)$/.test(z.name) && joined(P, gate, z)) && touching(z.loops, turn) > 930);
+    if (!r) continue;
+    const trial = { ...P, near: new Map(), doors: P.doors.slice() };
+    link(trial, r, landing);
+    const pass = door(trial, landing, r, 'wide', 960, 860);
+    if (!pass) continue;
+    P.doors.push(pass);
+    for (const z of P.zones) if (z.k === base) P.near.delete(Math.min(z.id, lo.id) * 65536 + Math.max(z.id, lo.id));
+    lo.loops = lobby; lo.area = area(lobby);
+    P.zones.push(landing); relink(P, lo); relink(P, landing);
+    hi.name = hi.use = 'hall'; hi.home = h.id; hi.public = false;
+    up.owner = h.id; up.a = landing.id;
+    for (const z of P.zones) if (z.k === top && z.use === 'stair' && z.stair === up.id) z.home = h.id;
+    // The landing is now one flight wide. Reserve standing room
+    // outside the swing before selecting a front door leaf.
+    front.aisle = true;
+    extra.kind = 'wide'; delete extra.extra;
+    h.area += landing.area + hi.area;
+    bedroomPassage(P, h, top);
+  }
+}
+
+// A narrow guest room leading to the only bed on a floor may be a
+// metre-wide strip without room for a mattress or a return. The part
+// beside the bedroom belongs inside it. The short approach stays open.
+function bedroomPassage(P, h, top) {
+  for (const z of P.zones) {
+    if (z.home !== h.id || z.k !== top || z.name !== 'guest' || z.wins.length ||
+        Math.min(z.b[2] - z.b[0], z.b[3] - z.b[1]) >= 1450 || z.step || z.stairway) continue;
+    const ds = P.doors.filter(d => d.a === z.id || d.b === z.id), next = d => P.zones[d.a === z.id ? d.b : d.a];
+    if (ds.length !== 2 || !ds.every(d => d.kind === 'door' && next(d)?.home === h.id)) continue;
+    const into = ds.find(d => next(d).name === 'bed'), from = ds.find(d => next(d).use === 'hall');
+    if (!into || !from) continue;
+    const bed = next(into), hall = next(from), axis = z.b[2] - z.b[0] > z.b[3] - z.b[1] ? 0 : 1;
+    const start = from.p[axis] === z.b[axis] ? axis : axis + 2, end = start === axis ? axis + 2 : axis;
+    if (from.p[axis] !== z.b[start] || from.q[axis] !== z.b[start] || bed.step) continue;
+    const neck = z.b.slice(), depth = Math.abs(z.b[start] - bed.b[start]);
+    neck[end] = bed.b[start];
+    if (depth < 1000 || depth > 2500 || z.b[axis + 2] - z.b[axis] < depth + 1800 ||
+        neck[axis] > neck[axis + 2]) continue;
+    const sleeve = minus(z.loops, neck);
+    if (touching(sleeve, bed.loops) < 1800) continue;
+    if (!reshape(P, [[z, within(z.loops, neck)], [bed, join([bed.loops, sleeve])]], () =>
+        long(P, z, bed) >= 900 && long(P, z, hall) >= 950)) continue;
+    z.name = z.use = 'hall';
+    for (const [old, q, kind, w] of [[from, hall, 'wide', 960], [into, bed, 'door', 780]]) {
+      const d = old.a === z.id ? door(P, z, q, kind, w) : door(P, q, z, kind, w);
+      P.doors.pop(); d.id = old.id; P.doors[old.id] = d;
+    }
   }
 }
 

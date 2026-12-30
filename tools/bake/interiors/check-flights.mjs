@@ -1,10 +1,12 @@
 // Run from the project root under the CPU queue.
-// The two doors to the public stair must remain. The household must also
-// be able to get upstairs and back with both of those doors shut.
+// With a separate private flight, keep both doors onto the public stair.
+// If the final flight serves just one home, check its divided landing.
 import assert from 'node:assert/strict';
 import { records, facts } from './pool.mjs';
 import { openings } from '../../../src/world/buildings/openings.js';
 import { layout } from '../../../src/world/interiors/inside.js';
+import { spotOf } from '../../../src/world/interiors/sights.js';
+import { place } from '../../../src/world/interiors/cell.js';
 import { Ways, ways, BODY, TALL } from '../../../src/world/interiors/ways.js';
 
 const rows = records(), known = facts();
@@ -15,27 +17,40 @@ const extend = (p, q) => {
 
 // Staying on this level, walk from the private stair through the furnished
 // rooms. Sills have room -1. Every accepted edge works in both directions.
-function level(w, zones, id, [x, z, y], entry, seen) {
+function level(w, zones, id, [x, z, y], entry, seen, radius = BODY, step = .16) {
   const ok = f => f && Math.abs(f.y - y) < .05 && (f.room < 0 || zones[f.room].home === id);
   const edge = (a, b, u, v) => {
-    const f = w.walk(a, b, y, u, v);
+    const f = w.walk(a, b, y, u, v, radius);
     return ok(f) && Math.hypot(f.x - u, f.z - v) < .004;
   };
   const todo = [[0,0]], tried = new Set([0]);
   let front = false;
   for (const [i,j] of todo) {
-    const a = x + i*.16, b = z + j*.16, f = w.floor(a,b,y);
+    const a = x + i*step, b = z + j*step, f = w.floor(a,b,y);
     if (!ok(f)) continue;
     seen.add(f.room);
     if (f.room === entry.a && Math.hypot(a-entry.at[0], b-entry.at[1]) < .65) front = true;
     for (const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]) {
-      const l = i+di, m = j+dj, key = l*1024+m, u = x+l*.16, v = z+m*.16;
+      const l = i+di, m = j+dj, key = l*1024+m, u = x+l*step, v = z+m*step;
       if (tried.has(key)) continue;
-      if (!ok(w.free(u,v,y))) { tried.add(key); continue; }
+      if (!ok(w.free(u,v,y,radius))) { tried.add(key); continue; }
       if (edge(a,b,u,v) && edge(u,v,a,b)) { tried.add(key); todo.push([l,m]); }
     }
   }
   assert(front, 'no walk between the apartment entrance and private stair');
+}
+
+function stairWalk(w, zones, id, p, foot, head, label, radius) {
+  const path = [foot,...p.map(([x,y,z]) => [x/1000,z/1000,y]),head];
+  for (const line of [path,[...path].reverse()]) {
+    let [x,z,y] = line[0];
+    for (const [a,b,h] of line.slice(1)) {
+      const trail = [], q = w.walk(x,z,y,a,b,radius,trail);
+      assert(Math.hypot(q.x-a,q.z-b) < .04 && Math.abs(q.y-h) < .14, label+' blocked stair');
+      for (const [,,floor,room,over] of trail) assert((room < 0 || zones[room].home === id) && over-floor >= TALL, label);
+      x = q.x; z = q.z; y = q.y;
+    }
+  }
 }
 
 // A high street stoop used to split the two public landings. Walk
@@ -97,15 +112,60 @@ for (const [i,id,k,n] of [[0,2,2,3],[1896,1,2,2],[1133,3,3,4]]) {
   }
   for (const z of zones) if (z.home === id && !z.public && !/^(void|well|stair|lift|loft)$/.test(z.use))
     assert(seen.has(z.id), label+' cannot reach '+z.name+' '+z.id+' privately');
-  const path = [foot,...p.map(([x,y,z]) => [x/1000,z/1000,y]),head];
-  for (const line of [path,[...path].reverse()]) {
-    let [x,z,y] = line[0];
-    for (const [a,b,h] of line.slice(1)) {
-      const trail = [], q = w.walk(x,z,y,a,b,BODY,trail);
-      assert(Math.hypot(q.x-a,q.z-b) < .04 && Math.abs(q.y-h) < .14, label+' blocked stair');
-      for (const [,,floor,room,over] of trail) assert((room < 0 || zones[room].home === id) && over-floor >= TALL, label);
-      x = q.x; z = q.z; y = q.y;
-    }
-  }
+  stairWalk(w, zones, id, p, foot, head, label, BODY);
   console.log(label, 'private stair, both public entrances and furnished rooms pass');
+}
+
+// Only the top apartment uses this last switchback. Stand on both
+// halves of the divided landing and verify the new partition.
+for (const [i, id, count, people, sleeping] of [
+  [4, 1, 3, 5, [19, 20, 24, 26]], [1238, 1, 2, 3, [24, 42, 43, 44, 47]],
+  [1347, 2, 4, 2, [43, 54]], [1582, 1, 3, 1, [14, 24]]
+]) {
+  const L = layout(rows[i], openings(rows[i]), known[i]), w = new Ways(ways(L));
+  const { homes, stairs, zones, doors, lack, tastes } = L.P, label = 'H'+i+'.'+id;
+  assert.deepEqual(lack, [], label);
+  assert.equal(homes.length, count, label);
+  assert.equal(tastes[id].people, people, label);
+  const [base, top] = homes[id].floors;
+  const shared = stairs.find(s => s.to === base && s.owner < 0);
+  const own = stairs.find(s => s.from === base && s.to === top && s.owner === id);
+  assert(shared && own && own.a !== shared.b, label);
+  assert(zones[shared.b].public && zones[shared.b].home < 0, label);
+  assert([own.a, own.b].every(n => !zones[n].public && zones[n].home === id), label);
+  const entries = w.doors.filter(d => d.kind === 'front' && zones[d.a].home === id);
+  assert.equal(entries.length, 1, label);
+  const [front] = entries, upper = w.doors.find(d => d.kind === 'wide' && d.b === own.b);
+  assert(front.b === shared.b && doors[front.id].fit?.leaf && upper, label);
+  const p = own.path, foot = extend(p[0], p[1]), head = extend(p.at(-1), p.at(-2)), seen = new Set();
+  const street = extend(shared.path.at(-1), shared.path.at(-2));
+  for (const [a,b] of [[street,foot], [foot,street]]) {
+    const stop = w.walk(...a, b[0], b[1], .24);
+    assert(Math.hypot(stop.x - b[0], stop.z - b[1]) > .4 && w.floor(...a).room === stop.room, label + ' crossed partition');
+  }
+  const end = front.at.map((v,j) => v + front.n[j] * .45), enter = w.walk(...street, ...end, .24);
+  assert(enter.room === front.a, label + ' blocked entrance');
+  assert.equal(zones[spotOf(L, { home: homes[id].nth }, place, w).room].home, id, label + ' moved resident');
+  assert.equal(w.walk(enter.x, enter.z, enter.y, street[0], street[1], .24).room, shared.b, label + ' blocked exit');
+  // The shortest way from the public stair to the private flight
+  // still has to pass through the apartment's own entrance hall.
+  const path = w.route(...street, ...foot, .24, { n: 12000 }), trail = [];
+  assert(path, label);
+  let walker = { x: street[0], z: street[1], y: street[2] };
+  for (const [x, z] of path.slice(1)) walker = w.walk(walker.x, walker.z, walker.y, x, z, .24, trail);
+  assert(Math.hypot(walker.x - foot[0], walker.z - foot[1]) < .05 && trail.some(t => t[3] === front.a), label + ' bypass');
+  level(w, zones, id, foot, front, seen, .24, .095);
+  level(w, zones, id, head, upper, seen, .24, .095);
+  for (const z of zones) if (z.home === id && !z.public && !/^(void|well|stair|lift|loft)$/.test(z.use))
+    assert(seen.has(z.id), label+' cannot reach '+z.name+' '+z.id+' privately');
+  const beds = L.F.uses.filter(u => u.unit === id && u.kind === 'sleep');
+  assert.deepEqual(beds.map(u => u.room), sleeping, label);
+  assert(beds.reduce((n,u) => n+u.places,0) >= people, label);
+  assert(beds.some(u => zones[u.room].k === top), label);
+  if (i === 1582) {
+    assert.equal(zones[23].name, 'hall');
+    assert(zones[23].area < 3 && beds.some(u => u.room === 24));
+  }
+  stairWalk(w, zones, id, p, foot, head, label, .24);
+  console.log(label, 'private landing and stair, original front door and both floors pass');
 }
