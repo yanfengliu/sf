@@ -1248,6 +1248,56 @@ function rearPassage(P, cut) {
   }
 }
 
+// Two wings may have been joined through a utility room. If that is
+// the only link to the bedroom hall, carry the passage straight across
+// and put the washer in a closet on the adjoining bathroom wall.
+function hallLink(P, link, edges, reached) {
+  const halls = edges[link.id];
+  if (halls.length !== 2 || link.step || link.stairway || link.wins.length ||
+      halls.some(z => z.name !== 'hall' || z.public || z.home !== link.home || z.step || z.stairway)) return;
+  const far = halls.find(z => !reached.has(z));
+  if (!far || !edges[far.id].some(z => /^(bed|guest)$/.test(z.name))) return;
+  const close = halls.find(z => reached.has(z));
+  if (!close) return;
+  const rooms = P.zones.filter(z => z.home === link.home && z.k === link.k);
+  const closets = rooms.filter(z => z !== link && z.name === 'closet');
+  if (!closets.length) return;
+  let laundry;
+  if (link.name === 'laundry') {
+    laundry = closets.find(z => edges[z.id].length === 1 && edges[z.id][0] === close &&
+      z.area >= 4 && z.area <= 8 && size(z.b) - z.area < .005 && Math.min(z.b[2] - z.b[0], z.b[3] - z.b[1]) >= 1600 &&
+      long(P, z, link) >= 900 && rooms.some(b => b.name === 'bath' && long(P, z, b) >= 900));
+    if (!laundry) return;
+  }
+  const doors = P.doors.filter(d => d.a === link.id || d.b === link.id);
+  if (doors.length !== 2 || doors.some(d => d.kind !== 'door')) return;
+  const changes = doors.slice();
+  // Widen the bathroom doorway beside the new laundry so the
+  // person leaving the tub has room to turn past the open leaves.
+  if (laundry) for (const d of P.doors) {
+    if (d.kind === 'door' && d.b === close.id && d.w < 820 &&
+        P.zones[d.a].name === 'bath' && long(P, P.zones[d.a], laundry) >= 900) changes.push(d);
+  }
+  const trial = { ...P, doors: P.doors.filter(d => !changes.includes(d)) };
+  const cuts = changes.map(d => {
+    const through = doors.includes(d);
+    return door(trial, P.zones[d.a], P.zones[d.b], through ? 'wide' : 'door', through ? 2200 : 860, 820);
+  });
+  if (cuts.some(d => !d)) return;
+  changes.forEach((d, i) => Object.assign(d, cuts[i], { id: d.id }));
+  // Leave a standing pad around the turn to the kitchen or bath.
+  for (const d of P.doors) {
+    if (d.kind === 'door' && (d.b === far.id || changes.includes(d)) && /^(kitchen|bath)$/.test(P.zones[d.a].name)) d.aisle = true;
+  }
+  link.name = link.use = 'hall';
+  if (laundry) {
+    laundry.name = 'laundry';
+    P.wets.set(link.k, (P.wets.get(link.k) ?? []).filter(z => z !== link));
+    wet(P, laundry);
+  }
+  return true;
+}
+
 // Check the actual doors, including those cut to reach the last rooms.
 // A sleeping room in the only passage to the parlor trades places with
 // a room off the passage where the door can close.
@@ -1270,6 +1320,7 @@ function circulation(P) {
       }
     };
     visit(false);
+    for (const z of links.keys()) if (/^(closet|laundry)$/.test(z.name) && hallLink(P, z, edges, links)) visit(false);
     if (![...links.keys()].some(z => z.cook || z.name === 'kitchen') &&
         connectWings(P, first, P.zones.filter(z => z.home === h.id), links, edges)) {
       links.clear();

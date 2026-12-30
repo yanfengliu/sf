@@ -224,6 +224,44 @@ function privateRooms(house, id, unit) {
 for (const [id, units] of [[711, [2]], [1407, [1, 2, 3]], [1194, [4]], [1290, [0, 3]], [612, [4, 19, 20, 35]], [650, [28]], [574, [0]], [1347, [3]], [1292, [1]], [735, [3, 36]], [9, [2]], [781, [6]], [692, [9]], [672, [14, 29, 30]], [1080, [1, 2]]]) {
   const house = id === i ? L : layout(all[id], openings(all[id]), known[id]);
   for (const unit of units) privateRooms(house, id, unit);
+  if (id === 735 || id === 612) {
+    const { P, F } = house, w = new Ways(ways(house));
+    // A laundry or closet used to be the only link between two private
+    // halls. Follow the furnished route to each bed in the far wing.
+    const links = id === 735 ? [[8, 46, 2, 4], [13, 80, 2, 4], [18, 114, 3, 4], [23, 148, 4, 8]] : [[13, 113, 3, 8]];
+    for (const [unit, passage, residents, places] of links) {
+      const tag = id + '/' + unit, own = i => P.zones[i]?.home === unit;
+      const doors = w.doors.filter(d => d.a === passage || d.b === passage);
+      assert.equal(P.zones[passage].name, 'hall');
+      assert.equal(doors.length, 2);
+      assert(doors.every(d => d.kind === 'wide' && d.w >= .82 && own(d.a) && own(d.b)));
+      assert.equal(P.tastes[unit].people, residents);
+      assert(own(spotOf(house, { home: unit }, place, w).room));
+      const entry = w.doors.find(d => d.kind === 'front' && own(d.a));
+      const uses = F.uses.filter(u => u.unit === unit && !u.on);
+      assert.equal(uses.filter(u => u.kind === 'sleep').reduce((n, u) => n + u.places, 0), places);
+      const targets = uses.filter(u => id === 612 ? u.room === 112 && u.kind === 'sleep' : /^(sleep|wash|cook)$/.test(u.kind));
+      // In 735 there are ten working places in addition to the beds,
+      // including the utility sink and washing machine.
+      assert.equal(targets.length, id === 612 ? 1 : places / 2 + 10);
+      if (id === 735) {
+        const washer = targets.find(u => u.piece === 'washer');
+        assert(washer && P.zones[washer.room].name === 'laundry');
+        assert(F.pieces.some(p => p.room === washer.room && p.kind === 'dryer'));
+      }
+      for (const u of targets) {
+        const end = u.at.map(v => v / 1000), goal = tag + ' ' + u.room + ' ' + u.piece;
+        const dry = i => own(i) && (i === u.room || !/^(bed|guest|bath|wc|closet|laundry|store|pantry)$/.test(P.zones[i].name));
+        assert.equal(w.free(...end, entry.y, .24)?.room, u.room, goal);
+        const gate = w.doors.find(d => d.a === u.room && P.zones[d.b]?.name === 'hall');
+        assert(gate, goal + ' needs a door to the hall');
+        const outside = side(gate, -.345), inside = side(gate, .28);
+        privateTrip(w, dry, side(entry, .34), outside, entry.y, goal);
+        privateTrip(w, dry, outside, inside, entry.y, goal);
+        privateTrip(w, dry, inside, end, entry.y, goal);
+      }
+    }
+  }
   if (id === 735) {
     const w = new Ways(ways(house)), home = target => house.P.zones[spotOf(house, target, place, w).room].home;
     assert.equal(home(36), 36);
