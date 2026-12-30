@@ -39,7 +39,7 @@ export class Room {
   add(kind, at, n, w, d, h, more = {}) { const most = this.H - 25 - (more.y ?? 0); if (h > most && most > 200 && !/lamp|curtain|detector|exit|duct|vent|sign|clock|heater|telly/.test(kind)) { if (kind === 'picture') more = { ...more, y: Math.max(300, more.y - (h - most) - 40) }; else h = most; } const p = { kind, room: this.z.id, k: this.z.k, at: [Math.round(at[0]), Math.round(at[1])], n, w, d, h, y: 0, v: this.R(), ...more }; this.out.push(p); return p; }
   use(kind, at, n, places = 1, piece = null) { const u = { id: this.uses.length, kind, room: this.z.id, unit: this.z.home, at: [Math.round(at[0]), Math.round(at[1])], n, places, piece: piece ? piece.kind : null }; this.uses.push(u); this.F.pts.push(at); this.F.take(at, n, 500, 440, 2); return u; }
   // A piece with its back to a wall. score(o) with o = { s, seg, at, end (mm to the nearer corner), win (share under windows), door (mm to the nearest door), front } - lower is better. keep: how much floor before it stays free (mm). use: [kind, distance of the person from the piece's front, places]
-  wall(kind, w, d, h, { front = 600, score = () => 0, gap = 15, use = null, keep = 0, more, sill = 0, segs = this.room.segs } = {}) {
+  wall(kind, w, d, h, { front = 600, score = () => 0, gap = 15, use = null, keep = 0, more, sill = 0, prefer = null, optional = false, segs = this.room.segs } = {}) {
     const c = []; for (const s of segs) { if (s.L < w - 5) continue; const n = s.n, busy = []; for (const q of s.doors) busy.push([q.s0 - 70, q.s1 + 70, 1]); for (const q of s.wins) if (h > q.sill + sill) busy.push([q.s0 - 20, q.s1 + 20, 1]); for (const q of s.open) if (q[2] === 'open' || (more?.y ?? 0) + h > 950) busy.push([q[0], q[1], 1]); const N = Math.max(1, Math.ceil((s.L - w) / 150));
       // A bed near a studio corner can take the last usable strip
       // of the route between two doors. Try the first interval closer
@@ -50,7 +50,42 @@ export class Room {
         if (close && i === 1) s0 *= .5;
         if (close && i === N - 1) s0 = (s.L - w + s0) * .5;
         const s1 = s0 + w; if (busy.some(q => q[0] < s1 && q[1] > s0)) continue; const m = [s.a[0] + s.t[0] * (s0 + w / 2) + n[0] * (d / 2 + gap), s.a[1] + s.t[1] * (s0 + w / 2) + n[1] * (d / 2 + gap)]; let win = 0; for (const q of s.wins) win += Math.max(0, Math.min(s1, q.s1) - Math.max(s0, q.s0)); let door = 1e5; for (const q of this.doors) door = Math.min(door, Math.hypot(q[0] - m[0], q[1] - m[1])); const o = { s, at: m, n, s0, s1, end: Math.min(s0, s.L - s1), win: win / w, door, mid: Math.abs(s0 + w / 2 - s.L / 2) / s.L }; c.push([score(o) + this.R() * 0.12, o]); } }
-    c.sort((a, b) => a[0] - b[0]); let tries = 0; const shut = []; for (const [v, o] of c) { if (v > 50) break; if (shut.some(q => q.s === o.s && Math.abs(q.s0 - o.s0) < 420)) continue; if (!this.F.fits(o.at, o.n, w, d) || !this.under(o.at, o.n, w, d, (more?.y ?? 0) + h)) continue; const f = [o.at[0] + o.n[0] * (d / 2 + front / 2), o.at[1] + o.n[1] * (d / 2 + front / 2)]; if (front > 60 && !this.F.fits(f, o.n, Math.max(300, w - 200), front - 40, true)) continue; if (front > 60 && !this.free(f, o.n, Math.max(300, w - 200), front - 40)) continue; if (++tries > 14) break; const was = this.F.mark(); this.F.take(o.at, o.n, w, d); const pts = this.F.pts.slice(), stand = [o.at[0] + o.n[0] * (d / 2 + Math.min(front, 520) * 0.62), o.at[1] + o.n[1] * (d / 2 + Math.min(front, 520) * 0.62)]; if (use || front > 400) pts.push(stand); if (!this.F.open(pts)) { this.F.back(was); shut.push(o); continue; } if (keep) this.F.take([o.at[0] + o.n[0] * (d + keep) / 2, o.at[1] + o.n[1] * (d + keep) / 2], o.n, w, keep, 2); const p = this.add(kind, o.at, o.n, w, d, h, more); p.s = o.s; p.s0 = o.s0; p.s1 = o.s1; if (use) this.use(use[0], stand, use[3] ?? [-o.n[0], -o.n[1]], use[2] ?? 1, p); else if (front > 400) this.F.pts.push(stand); return p; } return null;
+    c.sort((a, b) => a[0] - b[0]);
+    let tries = 0, best, fallback;
+    const shut = [];
+    for (const [v, o] of c) {
+      if (v > 50) break;
+      if (shut.some(q => q.s === o.s && Math.abs(q.s0 - o.s0) < 420)) continue;
+      if (!this.F.fits(o.at, o.n, w, d) || !this.under(o.at, o.n, w, d, (more?.y ?? 0) + h)) continue;
+      const f = [o.at[0] + o.n[0] * (d / 2 + front / 2), o.at[1] + o.n[1] * (d / 2 + front / 2)];
+      if (front > 60 && !this.F.fits(f, o.n, Math.max(300, w - 200), front - 40, true)) continue;
+      if (front > 60 && !this.free(f, o.n, Math.max(300, w - 200), front - 40)) continue;
+      if (++tries > 14) break;
+      const was = this.F.mark();
+      this.F.take(o.at, o.n, w, d);
+      const pts = this.F.pts.slice(), depth = d / 2 + Math.min(front, 520) * .62;
+      const stand = [o.at[0] + o.n[0] * depth, o.at[1] + o.n[1] * depth];
+      if (use || front > 400) pts.push(stand);
+      if (!this.F.open(pts)) { this.F.back(was); shut.push(o); continue; }
+      // Try the next position with the same size before settling for
+      // a tight approach. Keep the first valid fit if none is better.
+      if (prefer && !prefer(o, w, d, stand)) {
+        if (!optional) fallback ??= { o, stand };
+        this.F.back(was);
+        continue;
+      }
+      best = { o, stand };
+      break;
+    }
+    if (!best && !fallback) return null;
+    const { o, stand } = best ?? fallback;
+    if (!best) this.F.take(o.at, o.n, w, d);
+    if (keep) this.F.take([o.at[0] + o.n[0] * (d + keep) / 2, o.at[1] + o.n[1] * (d + keep) / 2], o.n, w, keep, 2);
+    const p = this.add(kind, o.at, o.n, w, d, h, more);
+    p.s = o.s; p.s0 = o.s0; p.s1 = o.s1;
+    if (use) this.use(use[0], stand, use[3] ?? [-o.n[0], -o.n[1]], use[2] ?? 1, p);
+    else if (front > 400) this.F.pts.push(stand);
+    return p;
   }
   // Does something as high as `top` stand under the ceiling there? Only rooms under the roof have to ask.
   under(c, n, w, d, top) { const l = this.room.lid; if (!l) return true; const s = side(n); return [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 0]].every(([a, b]) => l.at(c[0] + s[0] * a * w / 2 + n[0] * b * d / 2, c[1] + s[1] * a * w / 2 + n[1] * b * d / 2) > top + 15); }

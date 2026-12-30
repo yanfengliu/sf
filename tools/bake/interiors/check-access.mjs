@@ -2,16 +2,13 @@
 // Trace the door and stair graph first, before checking the moving
 // panels and actual furniture in check-doorways and check-apartments.
 import assert from 'node:assert/strict';
-import { records, facts } from './pool.mjs';
+import { records, facts, homeSample } from './pool.mjs';
 import { openings } from '../../../src/world/buildings/openings.js';
 import { planOf } from '../../../src/world/interiors/plan.js';
 import { nameRooms } from '../../../src/world/interiors/rooms.js';
 
 const stock = records(), known = facts();
-const hyde = stock.flatMap((r, i) => r.gone ? [] : [{ i, d: Math.hypot(r.o[0] + 23, r.o[1] + 102) }])
-  .sort((a, b) => a.d - b.d).slice(0, 190).map(r => r.i);
-const difficult = [672, 670, 781, 735, 1080, 89, 749, 1358, 1896, 692, 1133, 0, 4, 9, 22, 1183, 1191, 1196, 1201, 1216];
-const sample = new Set([...difficult, ...hyde]);
+const sample = homeSample(stock);
 const privateRoom = z => /^(bed|guest|bath|wc|closet|laundry|store|pantry|utility)$/.test(z.name);
 const garage = z => z?.use === 'garage' || z?.name === 'garage';
 const active = z => !/^(void|lift|well|loft|stair)$/.test(z.use);

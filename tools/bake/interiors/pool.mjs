@@ -18,6 +18,15 @@ async function handmade() {
 const CITY = process.env.CITY ? await (async q => { const C = await town(), H = await handmade(), [s, o = 0] = q.split(':').map(Number), ids = q === 'hand' ? Array.from({ length: C.n }, (_, i) => i).filter(i => { const [x, z] = C.at(i); return H.list.some(e => Math.abs(e.at[0] - x) < 90 && Math.abs(e.at[1] - z) < 90) && H.mark(C.record(i)).hand; }) : /c/.test(q) ? q.split(',').map(c => +c.replace('c', '')) : Array.from({ length: Math.ceil((C.n - o) / s) }, (_, k) => o + k * s), from = [], list = ids.map((i, k) => { const q = C.record(i); from.push([...q.o]); const r = H.mark(q); return Object.assign(r, { id: k, town: i, gone: r.gone || vast(r) || undefined }); }), files = new Map(), known = []; /* what is known is kept by the place the city's files give; a correction by hand may move that */ for (const o of from) { const s = sheetAt(...o); if (!files.has(s)) { const f = `interiors/${s}.bin`; files.set(s, fs.existsSync(path.join(ROOT, 'public/world', f)) ? new Map((await bin(f))[0].list.map(([x, z, e]) => [place(x, z), e])) : new Map()); } known.push(files.get(s).get(place(...o)) ?? null); } return { list, known }; })(process.env.CITY) : null;
 // What is known about the homes in each of the houses that records() gives.
 export const facts = () => CITY ? CITY.known : JSON.parse(fs.readFileSync(path.join(ROOT, 'data/work/interiors.json'), 'utf8'));
+
+// Keep the access, furnishing and household checks on the same buildings.
+// Include the more difficult plans even when they are off the walking route.
+export function homeSample(stock) {
+  const hyde = stock.flatMap((r, i) => r.gone ? [] : [{ i, d: Math.hypot(r.o[0] + 23, r.o[1] + 102) }])
+    .sort((a, b) => a.d - b.d).slice(0, 190).map(r => r.i);
+  const difficult = [672, 670, 781, 735, 1080, 89, 749, 1358, 1896, 692, 1133, 0, 4, 9, 22, 1183, 1191, 1196, 1201, 1216];
+  return new Set([...difficult, ...hyde]);
+}
 export async function overAll(file, args = {}, ids = null, threads = Math.max(2, Math.min(8, os.cpus().length - 4))) {
   const all = records(), list = ids ?? all.map((_, i) => i), out = new Map(); let next = 0; // small portions, so that a tower does not hold up the rest
   await Promise.all(Array.from({ length: Math.min(threads, list.length) }, () => new Promise((ok, no) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { file: pathToFileURL(path.resolve(file)).href, args } }); const give = () => { if (next >= list.length) { w.terminate(); ok(); return; } const part = list.slice(next, next + 12); next += part.length; w.postMessage(part); }; w.on('message', r => { for (const [i, v] of r) out.set(i, v); give(); }); w.on('error', no); give(); })));

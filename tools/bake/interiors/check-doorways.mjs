@@ -123,14 +123,14 @@ function shoulderView(it, h, dt, tag) {
   };
 }
 
-function test(i, L, front, bath, target = /^(bath|wc)$/, passage) {
+function test(i, L, front, bath, target = /^(bath|wc)$/, passage, fixture) {
   const W = new Ways(ways(L)), get = id => W.doors.find(d => d.id === id);
   const f = get(front), d = get(bath), entry = f.a;
   const link = passage === undefined ? null : get(passage);
   if (passage !== undefined) assert(link?.kind === 'wide' && [link.a, link.b].includes(entry));
   const hall = link ? (link.a === entry ? link.b : link.a) : entry;
   const end = d.a === hall ? d.b : d.a;
-  const tag = [i, front, bath].join('/');
+  const tag = [i, front, bath].join('/') + (fixture ? ' ' + fixture : '');
   assert(f.kind === 'front' && [d.a, d.b].includes(hall) && target.test(L.P.zones[end].name), tag);
   const rooms = new Map([f.b, ...(link ? [entry] : []), hall, end].map((z, slot) => [z, { ...cell(L, z, 0), live: true, slot }]));
   for (const room of rooms.values()) seams(room, tag);
@@ -149,13 +149,31 @@ function test(i, L, front, bath, target = /^(bath|wc)$/, passage) {
     assert.fail(tag + ' missing landing');
   }
   const start = landing(F, f.b, [1.14, .91, .74, .6, .47, .35]);
-  const finish = landing(B, end, [.87, .71, .58, .46, .38, .28]);
+  // Follow the use point supplied to residents. A walk that stops
+  // inside the door can miss a sink across the last part of the aisle.
+  let tail;
+  if (fixture) {
+    const use = L.F.uses.find(r => r.room === end && r.piece === fixture && !r.on);
+    assert(use, tag + ' missing ' + fixture);
+    const goal = use.at.map(v => v / 1000);
+    assert.equal(W.free(...goal, f.y, body)?.room, end, tag + ' no place to stand at ' + fixture);
+    if (fixture === 'bed') {
+      const bed = L.F.pieces.find(r => r.room === end && r.kind === fixture);
+      const u = use.at[0] - bed.at[0], v = use.at[1] - bed.at[1];
+      assert(Math.abs(u * bed.n[0] + v * bed.n[1]) < bed.d / 2 - 200, tag + ' only the foot is clear');
+    }
+    const path = W.route(...B(-.28), f.y, ...goal, f.y, body, { n: 50000 }) ??
+      W.trace(.05, ...B(-.28), f.y, ...goal, f.y, body, { n: 50000 });
+    assert(path, tag + ' blocked path to ' + fixture);
+    tail = path.slice(1);
+    assert(tail.length && Math.hypot(tail.at(-1)[0] - goal[0], tail.at(-1)[1] - goal[1]) < .01, tag + ' missed ' + fixture);
+  } else tail = [landing(B, end, [.87, .71, .58, .46, .38, .28])];
   const a = F(.345), b = B(.345), turn = W.route(...a, f.y, ...b, d.y, body, { n: 50000 }) ?? W.trace(.1, ...a, f.y, ...b, d.y, body, { n: 50000 });
   assert(turn?.length, tag + ' missing turn');
   const h = { i, ways: W, y: L.P.r.y, rooms };
   report.pairs++;
   for (const hz of [20, 60, 120, 240]) for (const back of [false, true]) for (const open of [false, true]) {
-    const path = [start, F(-.27), a, ...turn.slice(1, -1), b, B(-.28), finish];
+    const path = [start, F(-.27), a, ...turn.slice(1, -1), b, B(-.28), ...tail];
     if (back) path.reverse();
     const it = { open: true, houses: new Map([[i, h]]), light: { share() {} } };
     const H = it.hinges = new Hinges(it), w = new Walker({ inside: it }, it), dt = 1 / hz;
@@ -164,7 +182,7 @@ function test(i, L, front, bath, target = /^(bath|wc)$/, passage) {
     it.walker = w;
     const view = shoulderView(it, h, dt, tag);
     if (open) for (const k of [front, bath]) assert(H.turn(i, k, 1, true));
-    for (let j = 0; path.length && j < hz * 14; j++) {
+    for (let j = 0; path.length && j < hz * (fixture ? 32 : 14); j++) {
       H.update(dt);
       const [X, Z] = path[0], u = X - w.x, v = Z - w.z;
       const take = Math.min(1 / .78, dt * 1.6 / Math.hypot(u, v));
@@ -197,14 +215,17 @@ const cases = process.env.CITY ? [[253, 682, 0]] : [
   [1407, 63, 34], [1407, 63, 35], [1407, 62, 17], [1407, 62, 18],
   // Walk through the open hall from the living room to the bath.
   [612, 271, 135, /^bath$/, 134], [1885, 32, 6],
+  // Go from the corridor to the fixture or bedside and back.
+  [1885, 32, 0, /^bath$/, undefined, 'toilet'], [1885, 32, 6, /^bath$/, undefined, 'basin'],
+  [612, 271, 321, /^bed$/, 134, 'bed'], [781, 92, 15, /^bath$/, undefined, 'tub'],
   // Four studios on either side of the shared stairs.
   [1925, 32, 13], [1925, 34, 26], [1925, 43, 45], [1925, 44, 46],
   // Around wall returns. Keep a privacy door in the first two. All
   // six must clear the turn with the door open or still in motion.
   [1345, 52, 43], [1194, 50, 6], [1194, 54, 48], [1358, 35, 5], [670, 214, 13], [1896, 24, 1], [692, 168, 10]
 ];
-for (const [i, f, b, target, passage] of cases) {
-  test(i, layout(all[i], openings(all[i]), known[i]), f, b, target, passage);
+for (const [i, f, b, target, passage, fixture] of cases) {
+  test(i, layout(all[i], openings(all[i]), known[i]), f, b, target, passage, fixture);
 }
 if (!process.env.CITY) assert(report.seams, 'missing double door test');
 assert(Number.isFinite(report.lens) && report.tilt < .1, 'abrupt camera tilt during a turn');
