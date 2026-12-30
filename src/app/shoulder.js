@@ -241,7 +241,9 @@ export class Shoulder {
     dx *= k; dz *= k;
     // As the wall approaches, rise above the near shoulder to keep
     // the way ahead in sight and leave room for the head.
-    const ceiling = h ? h.y + walker.over - .18 : base + 4;
+    // Use the same clearance over the walker and at the lens. Crossing
+    // a low door frame otherwise jumps between two ceiling heights.
+    const ceiling = h ? h.y + walker.over - radius : base + 4;
     const gate = onSill;
     let height = Math.min(ceiling, low + dy * k + close * (gate ? .74 : 1.06 + .21 * (1 - smoothstep(this.length, .1, .55))));
     if (h && close > 0 && k > 0) {
