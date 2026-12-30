@@ -611,3 +611,39 @@ for (const [id, unit, room, wash] of [[1191, 4, 19, 18], [1191, 6, 28, 27], [130
   }
 }
 console.log('Three bedrooms no longer require crossing a bathroom.');
+
+// A glazed bay was too shallow for the toilet. Check the turn around
+// the extended corner as well as both fixtures inside the room.
+{
+  const id = 1435, house = layout(all[id], openings(all[id]), known[id]), { P, F } = house;
+  const w = new Ways(ways(house));
+  assert.deepEqual(P.lack, []);
+  assert.equal(P.homes.length, 3);
+  for (const [unit, wc, bath, beds, residents] of [[0, 7, 40, 3, 3], [1, 15, 41, 5, 5], [2, 23, 43, 4, 3]]) {
+    const own = i => P.zones[i]?.home === unit, room = P.zones[wc];
+    const entry = w.doors.find(d => d.kind === 'front' && own(d.a));
+    const start = side(entry, .34), y = entry.y, uses = F.uses.filter(u => u.unit === unit);
+    privateRooms(house, id, unit);
+    assert.equal(room.name, 'wc');
+    assert.equal(room.wins.length, 3);
+    assert.equal(P.tastes[unit].people, residents);
+    assert.equal(uses.filter(u => u.kind === 'sleep').reduce((n, u) => n + u.places, 0), beds);
+    assert(w.doors.some(d => d.a === wc && d.b === entry.a && d.w >= .77));
+    assert.deepEqual(uses.filter(u => u.room === wc && u.kind === 'wash').map(u => u.piece).sort(), ['basin', 'toilet']);
+    const door = w.doors.find(d => d.a === bath && d.b === entry.a);
+    assert(door, id + '/' + bath + ' bathroom behind a bedroom');
+    const wet = uses.filter(u => u.room === bath && u.kind === 'wash');
+    assert.deepEqual(wet.map(u => u.piece).sort(), ['basin', 'toilet', 'tub']);
+    const before = side(door, -.345), after = side(door, .28);
+    privateTrip(w, i => i === entry.a, start, before, y, id + ' entrance hall');
+    privateTrip(w, i => i === entry.a || i === bath, before, after, y, id + ' bath threshold');
+    for (const u of wet)
+      privateTrip(w, i => i === bath, after, u.at.map(v => v / 1000), y, id + '/' + bath + ' ' + u.piece);
+    for (const u of uses.filter(u => u.room === wc || u.kind === 'sleep' || u.kind === 'cook')) {
+      const end = u.at.map(v => v / 1000), tag = id + '/' + u.room + ' ' + u.piece;
+      assert.equal(w.free(...end, y, .24)?.room, u.room, tag);
+      privateTrip(w, i => own(i) && (i === u.room || P.zones[i].name !== 'wc'), start, end, y, tag);
+    }
+  }
+}
+console.log('Three bay WCs and three full bathrooms are accessible from private halls.');

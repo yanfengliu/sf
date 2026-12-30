@@ -128,6 +128,6 @@ assert.equal(stats.sites, 200);
 assert(stats.homes >= 1027 && stats.incomplete <= 9, 'lost a household wash fitting');
 // Some runs of adjacent baths now include a laundry or study. Count
 // the remaining fittings alongside complete households, above.
-assert(stats.beds >= 2581 && stats.places >= 5074 && stats.fixtures >= 4613);
-assert(stats.noSide <= 24 && stats.noFront <= 15, 'lost an approach');
-assert(stats.tight <= 26 && stats.blocked <= 1, 'lost a standing position');
+assert(stats.beds >= 2581 && stats.places >= 5074 && stats.fixtures >= 4616);
+assert(stats.noSide <= 24 && stats.noFront <= 14, 'lost an approach');
+assert(stats.tight <= 25 && stats.blocked === 0, 'lost a standing position');
