@@ -1,8 +1,10 @@
 // node tools/grounddrawtest.mjs — first visit, ordinary return and shader recording.
 import assert from 'node:assert/strict';
-import { softened } from '../src/engine/batch.js';
+import * as THREE from 'three';
+import { Engine } from '../src/engine/renderer.js';
+import { softened, spend } from '../src/engine/batch.js';
 import { drafts } from '../src/engine/drafts.js';
-import { groundMaterial } from '../src/world/streets.js';
+import { buildStreets, groundMaterial } from '../src/world/streets.js';
 
 // The compiler finishes when its fence fires. Count actual extra draws,
 // including the mesh, part and fade table the renderer received.
@@ -76,3 +78,51 @@ for (const visit of ['first', 'return', 'record']) {
 }
 await Promise.all(engine.baking);
 console.log('Road and pavement share each visible mesh and fade table. One shadow. Both temporary programs released.');
+
+// Ground jobs can let go of the worker result before the renderer visits it.
+// The attributes and the texture still need their own bytes until each upload.
+// On the second visit the road field turns up after the meshes were sent.
+const triangle = x => ({
+  position: Float32Array.of(x, 0, 0, 1, 0, 0, 0, 0, 1), normal: new Int8Array(12),
+  aG: new Float32Array(12), aT: new Uint8Array(12), index: Uint16Array.of(0, 1, 2),
+  start: Uint32Array.of(0), count: Uint32Array.of(3), ball: Float32Array.of(0, 0, 0, 4),
+});
+for (const late of [false, true]) {
+  const opaque = new THREE.Scene(), casters = new THREE.Scene(), received = [];
+  let uploads = 0;
+  const e = { r: { ...r, getRenderTarget: () => null }, sets: [], opaque, casters, scenes: [opaque, casters] };
+  const surface = groundMaterial(e, {}).main, roads = surface.uniforms.tRoads;
+  opaque.add(new THREE.Mesh(new THREE.PlaneGeometry(), surface));
+  buildStreets(e, { ...triangle(2), up: triangle(3) }, { median: [[0, 0, 0], [2, 0, 2]] }, { data: { tone: { array: Uint8Array.of(127) } }, W: 1, H: 1 });
+  const road = spend(new THREE.DataTexture(Uint8Array.of(7, 9), 1, 1, THREE.RGFormat));
+  road.needsUpdate = true;
+  roads.value = late ? null : road;
+  e.r.initTexture = t => {
+    if (t !== road) return;
+    assert.deepEqual([...t.image.data], [7, 9]);
+    t.onUpdate(t);
+    assert.equal(t.image.data, null);
+  };
+  e.r.render = scene => {
+    for (const { name, geometry: g } of scene.children) if (name === 'ground' || name === 'ground walls') {
+      received.push(g.attributes.position.array[0]);
+      for (const a of [g.index, ...Object.values(g.attributes)]) {
+        uploads++;
+        const size = a.array.BYTES_PER_ELEMENT;
+        a.onUploadCallback();
+        assert.equal(a.elementSize, size);
+        assert.equal(a.array, null);
+      }
+    }
+  };
+  Engine.prototype.send.call(e);
+  assert.equal(road.image.data !== null, late);
+  roads.value = road;
+  Engine.prototype.send.call(e);
+  Engine.prototype.send.call(e);
+  assert.equal(road.image.data, null);
+  assert.deepEqual(received.sort(), [2, 3]);
+  assert.equal(uploads, 10);
+  roads.value = null;
+}
+console.log('Ground and walls upload once. Late road fields still reach previously drawn surfaces.');
