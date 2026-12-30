@@ -117,13 +117,35 @@ export class FolkDraw {
     for (const [i, q] of L.big.groups.entries()) { detail['tBC' + i] = u(q.C); detail['tBN' + i] = u(q.N); }
     this.shared = { ...fixed, uVisitor: u(this.visitor), tDraw: u(null), tPose: u(null), tPrev: u(null), tPos: u(null), tOld: u(null), tNrm: u(this.deformer.nrm.textures[0]), tStr: u(this.deformer.nrm.textures[1]), tFold: u(L.folds), tSC: u(L.small.C), tSN: u(L.small.N), uFew: u(L.few), ...detail, tBH: u(L.big.H) }; const mat = this.mat = gMaterial({ name: 'folk', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: this.shared }); mat.shadow.uniforms = { ...mat.shadow.uniforms, tDraw: u(null) }; engine.r.extensions.has('WEBGL_multi_draw'); for (const m of [mat.main, mat.shadow]) m.vertexShader = '#extension GL_ANGLE_multi_draw : enable\n' + m.vertexShader;
     this.mesh = {}; for (const [k, m, scene] of [['main', mat.main, engine.opaque], ['shadow', mat.shadow, engine.casters]]) { const o = new THREE.Mesh(L.geo, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.visible = false; Object.assign(o, { isBatchedMesh: true, _colorsTexture: null, _matricesTexture: null, _indirectTexture: null, _multiDrawInstances: null, _multiDrawCount: 0 }); scene.add(o); this.mesh[k] = o; }
-    this.moves = this.mesh.shadow.moves = true; this.room(64); (engine.sets ??= []).push(this);
+    // Street crowds use their own atlas. Walking alone needs just the player's pose.
+    this.moves = this.mesh.shadow.moves = true; this.room(1); (engine.sets ??= []).push(this);
+    // The arrays survive a lost context. Release the old handles now so
+    // growing the cast later never deletes them in the restored context.
+    engine.r.domElement?.addEventListener('webglcontextlost', () => this.releaseTables());
+  }
+  releaseTables() {
+    for (const t of this.tex) t.dispose();
+    for (const key in this.mesh) this.mesh[key].tex.dispose();
   }
   room(n) { // space for n people
-    if (n <= this.cap) return; const c = this.cap = Math.max(n, Math.ceil(this.cap * 1.6)); this.tex?.forEach(t => t.dispose()); const old = this.buf; this.buf = [new Float32Array(c * ROW), new Float32Array(c * ROW)]; if (old) this.buf.forEach((b, i) => b.set(old[i])); this.tex = this.buf.map(a => data2(a, COUNT * 3, c, THREE.RGBAFormat, THREE.FloatType)); this.k ??= 0; this.out = this.buf[this.k];
-    for (const n in this.mesh) { const o = this.mesh[n]; o._multiDrawStarts = new Int32Array(c * 3); o._multiDrawCounts = new Int32Array(c * 3); o.draws = new Float32Array(c * 3 * 8); o.tex?.dispose(); o.tex = data2(o.draws, 2, c * 3, THREE.RGBAFormat, THREE.FloatType); o.material.uniforms.tDraw.value = o.tex; }
+    if (n <= this.cap) return;
+    // Keep the larger first allocation for films and groups. Actors can
+    // join after begin(), while the current and previous poses are in use.
+    const c = this.cap = Math.max(n, this.cap === 1 ? 64 : Math.ceil(this.cap * 1.6));
+    if (this.tex) this.releaseTables();
+    const old = this.buf; this.buf = [new Float32Array(c * ROW), new Float32Array(c * ROW)];
+    if (old) this.buf.forEach((b, i) => b.set(old[i]));
+    this.tex = this.buf.map(a => data2(a, COUNT * 3, c, THREE.RGBAFormat, THREE.FloatType));
+    this.k ??= 0; this.out = this.buf[this.k];
+    if (old) this.poseTables();
+    for (const n in this.mesh) { const o = this.mesh[n]; o._multiDrawStarts = new Int32Array(c * 3); o._multiDrawCounts = new Int32Array(c * 3); o.draws = new Float32Array(c * 3 * 8); o.tex = data2(o.draws, 2, c * 3, THREE.RGBAFormat, THREE.FloatType); o.material.uniforms.tDraw.value = o.tex; }
   }
-  begin() { this.k ^= 1; this.out = this.buf[this.k]; this.shared.tPose.value = this.tex[this.k]; this.mat.shadow.uniforms.tPose.value = this.tex[this.k]; this.shared.tPrev.value = this.tex[this.k ^ 1]; this.mat.main.uniforms.tPose.value = this.tex[this.k]; this.mat.main.uniforms.tPrev.value = this.tex[this.k ^ 1]; this.tex[this.k].needsUpdate = true; }
+  poseTables() {
+    const current = this.tex[this.k], previous = this.tex[this.k ^ 1];
+    this.shared.tPose.value = this.mat.main.uniforms.tPose.value = this.mat.shadow.uniforms.tPose.value = current;
+    this.shared.tPrev.value = this.mat.main.uniforms.tPrev.value = previous;
+  }
+  begin() { this.k ^= 1; this.out = this.buf[this.k]; this.poseTables(); this.tex[this.k].needsUpdate = true; }
   fresh(row) { const o = row * ROW; this.buf[this.k ^ 1].set(this.out.subarray(o, o + ROW), o); this.tex[this.k ^ 1].needsUpdate = true; }
   // Nobody can see them: they keep their last pose until they come into view again.
   hold(row) { const o = row * ROW, a = this.buf[this.k ^ 1]; this.out.set(a.subarray(o, o + ROW), o); }
