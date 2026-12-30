@@ -7,7 +7,7 @@ import { COMMON, GAIN, Pass, compiled } from './common.js';
 import { AO_AT, GBUF, VIEW } from './renderer.js';
 import { AERIAL, LUX, SKY_SAMPLE } from './sky.js';
 import { frame } from './materials.js';
-import { dataTexture } from './batch.js';
+import { dataTexture, spend } from './batch.js';
 import { AROUND, GRID, PHOTOCELL, REACH, WAYS } from './lamps.table.js';
 import { HEADS, SPREAD, lampU } from './lamps.near.js';
 import { LAMP_SHADOW, LampShadows } from './lamps.shadows.js';
@@ -50,6 +50,9 @@ export class Lamps {
   constructor(engine, { n, head, cell, list, walls, around }) {
     this.engine = engine; this.n = n; const I = THREE.RedIntegerFormat, S = THREE.UnsignedShortType, shade = this.shade = new LampShadows(engine, head, n), tex = (a, w, f, t, k, s = 1) => ({ value: dataTexture(a, w, a.length / s / w, f, t, k) }), own = { ...lampU, tWalls: tex(walls, 2048, I, S, 'R16UI'), tAround: tex(around, AROUND.n, THREE.RGBAFormat, THREE.UnsignedByteType, undefined, 4), uGain: frame.uGain, uPxW: this.uPxW = { value: 0.001 } }, env = { ...engine.view, ...engine.skyU, ...engine.sky.haze };
     lampU.tHead.value = tex(head, 2048, THREE.RGBAFormat, THREE.FloatType, undefined, 4).value; lampU.tLampCell.value = tex(cell, GRID.n, I, THREE.UnsignedIntType, 'R32UI').value; lampU.tLampList.value = tex(list, 2048, I, S, 'R16UI').value; lampU.uLamps.value = 1; own.tAround.value.minFilter = own.tAround.value.magFilter = THREE.LinearFilter; this.pass = new Pass(VIEW + GBUF + SKY_SAMPLE + AERIAL + GAIN + 'in vec2 vUv;\n' + AO_AT + LIGHT, { ...env, ...engine.g, ...own, ...shade.u, tAO: { value: null }, uLeaf: engine.leaf }, { name: 'lamps', blending: THREE.CustomBlending }); Object.assign(this.pass.material, { blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+    // The light and wall maps are immutable. Only the lamp heads and shadow
+    // slots are also read on the CPU as the camera moves.
+    for (const u of [own.tWalls, own.tAround, lampU.tLampCell, lampU.tLampList]) spend(u.value);
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     const m = this.points = new THREE.Mesh(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'lamp-points', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, uniforms: { ...env, ...own }, vertexShader: POINT_VERT, fragmentShader: COMMON + VIEW + SKY_SAMPLE + AERIAL + GAIN + POINT_FRAG })); m.name = 'lamp-points'; m.frustumCulled = false; m.renderOrder = 6; m.matrixAutoUpdate = false; m.visible = false; engine.forward.add(m); this.ready = false;
   }
