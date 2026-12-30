@@ -1665,6 +1665,7 @@ function compactHomes(P) {
     if (flat.name !== 'bath' && flat.name !== 'wc' && flat.name !== 'kitchen' &&
         (flat.name !== 'studio' || !flat.cook || flat.area > 15)) continue;
     if (flat.step || flat.cellar || flat.stairway) continue;
+    if (flat.name === 'wc') turnBasin(P, flat);
     const h = P.homes[flat.home];
     if (h?.kind !== 'home' || h.floors.length !== 1 || h.front) continue;
     if (flat.name === 'bath') {
@@ -1991,6 +1992,30 @@ function bedroomReturn(P, hall, bath, bed, inner, d) {
   d.b = living.id; d.w = LEAF; d.p = [start + LEAF, y]; d.q = [start, y]; d.aisle = true;
   inner.w = LEAF; inner.p = [x, opening]; inner.q = [x, opening + LEAF]; inner.aisle = true;
   arch.kind = 'wide'; arch.w = 880; arch.p = [x - 930, top]; arch.q = [x - 50, top];
+}
+
+// A basin directly opposite the entrance can leave too little
+// space to turn. Give it a return on the end wall and keep the
+// full width of the room on the way to the toilet.
+function turnBasin(P, wet) {
+  const b = wet.b, w = b[2] - b[0], h = b[3] - b[1], axis = w < h ? 0 : 1, along = 1 - axis;
+  if (wet.wins.length || Math.min(w, h) >= 875 || Math.max(w, h) < 1950 ||
+      Math.abs(wet.area - size(b)) > .002) return;
+  const entries = P.doors.filter(d => d.a === wet.id || d.b === wet.id), [d] = entries;
+  if (entries.length !== 1 || d.a !== wet.id || d.kind !== 'door' || d.p[axis] !== d.q[axis]) return;
+  const hall = P.zones[d.b], wall = d.p[axis], low = b[along], high = b[along + 2];
+  if (hall?.name !== 'hall' || hall.public || hall.step || hall.stairway || hall.home !== wet.home) return;
+  const start = Math.min(d.p[along], d.q[along]), end = start + d.w;
+  if (start - low > 340 && high - end > 340) return;
+  const left = start - low < high - end, at = left ? low + 495 : high - 495 - d.w;
+  if ((left ? high - at - d.w : at - low) < 760 || !fitsFrame(P, wet, hall, axis, wall, at, d.w)) return;
+  if (P.doors.some(t => t !== d && (t.a === hall.id || t.b === hall.id) &&
+      Math.max(t.p[axis], t.q[axis]) >= wall - 80 && Math.min(t.p[axis], t.q[axis]) <= wall + 80 &&
+      Math.max(t.p[along], t.q[along]) >= at - 80 && Math.min(t.p[along], t.q[along]) <= at + d.w + 80)) return;
+  const shift = v => v.map((q, i) => i === along ? q + at - start : q);
+  d.p = shift(d.p); d.q = shift(d.q);
+  wet.basinNormal = [0, 0];
+  wet.basinNormal[along] = left ? 1 : -1;
 }
 
 // In a shallow bay the room needs depth behind the windows for both

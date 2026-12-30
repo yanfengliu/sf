@@ -19,10 +19,23 @@ const bedsides = new Set([
   '1484/37', '366/8', '1013/3', '1541/21', '1541/35', '1481/37', '409/20',
   '409/27', '1925/8', '1216/44', '612/98', '690/52', '749/8', '1237/56', '1017/4'
 ]);
+// Check missing approaches, tight use points and two rooms where
+// the fixtures can change. Require a round trip to each fitting,
+// including the one at the far end of a narrow WC.
+const washRooms = new Set([
+  '1358/17', '1714/9', '638/494', '124/11', '6/20', '694/66', '694/89',
+  '694/112', '694/158', '694/252', '8/15', '1487/21', '1487/35',
+  '1368/7', '1541/17', '740/30', '740/54', '740/61', '773/27', '1510/38'
+]);
+let washTrips = 0;
 function reachBed(w, z, p, q, label) {
   const [dx, dz] = q.at.map((v, j) => v - p.at[j]), [u, v] = p.n;
   assert(Math.abs(dx * v - dz * u) >= p.w / 2 + 250, label);
   assert(Math.abs(dx * u + dz * v) <= p.d / 2 - 245, label);
+  roundTrip(w, z, q, label);
+}
+
+function roundTrip(w, z, q, label) {
   const end = q.at.map(v => v / 1000), y = z.y + .01;
   const route = (a, b) => w.trace(.1, ...a, y, ...b, y, .24, { n: 18000 }) ??
     w.trace(.05, ...a, y, ...b, y, .24, { n: 28000 });
@@ -147,6 +160,11 @@ for (const i of sites) {
       stats.places += p.places;
       if (!room) stats.noSide++;
     } else {
+      if (washRooms.has(i + '/' + z.id)) {
+        if (i === 773 && z.id === 27) assert.notEqual(p.kind, 'shower', 'lost a usable tub');
+        roundTrip(w, z, q, label);
+        washTrips++;
+      }
       stats.fixtures++;
       if (!room) stats.noFront++;
     }
@@ -158,9 +176,9 @@ for (const i of sites) {
   }
   if (++stats.sites % 5 === 0) global.gc?.();
 }
-console.log(stats);
-// Fixed sample. Track the unresolved cases, including those where
-// turning the shoulders would still leave insufficient room.
+console.log({ ...stats, washTrips });
+// Fixed sample. Keep the full shoulder width at each use point.
+assert(washTrips >= 55, 'lost a wash fixture on the approach routes');
 assert.equal(stats.sites, 200);
 assert.equal(bedsides.size, 0, 'missing bedside test');
 assert.equal(stats.short, 0, 'not enough sleeping places');
@@ -168,5 +186,5 @@ assert(stats.homes >= 1027 && stats.incomplete === 0, 'lost a household wash fit
 // Some runs of adjacent baths now include a laundry or study. Count
 // the remaining fittings alongside complete households, above.
 assert(stats.beds >= 2595 && stats.places >= 5074 && stats.fixtures >= 4625);
-assert(stats.noSide === 0 && stats.noFront <= 11, 'lost an approach');
-assert(stats.tight <= 19 && stats.blocked === 0, 'lost a standing position');
+assert(stats.noSide === 0 && stats.noFront === 0, 'lost an approach');
+assert(stats.tight === 0 && stats.blocked === 0, 'lost a standing position');

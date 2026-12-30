@@ -219,6 +219,9 @@ function arrange(c, k, D) {
 // may fit the wall and still leave nowhere to stand at the toilet.
 function bodyClear(c, at, n) {
   if (!c.F.fits(at, n, 500, 500, true)) return false;
+  return aroundFurniture(c, at);
+}
+function aroundFurniture(c, at) {
   // Ways insets furniture by 40 mm. Leave 5 mm to spare around
   // a player of radius 240 mm, including at the corners.
   for (const [x, z, u, v, w, d] of c.F.r) {
@@ -242,6 +245,26 @@ function frontSpot(c, p, w, d) {
   }
 }
 
+// The corner of a square can meet a diagonal wall while both
+// shoulders still fit. Check the actual radius to each wall and
+// the sides of the furniture before accepting an offset.
+function besideCorner(c, p) {
+  const [x, z] = p.at, [u, v] = p.n;
+  for (const a of [0, -40, 40, -80, 80, -140, 140, -180, 180, -200, 200]) {
+    if (Math.abs(a) > p.w * .46 || p.kind === 'toilet' && Math.abs(a) > 100) continue;
+    for (const gap of [270, 250, 260, 300, 330]) {
+      const b = gap + p.d / 2;
+      const at = [Math.round(x + u * b + v * a), Math.round(z + v * b - u * a)];
+      if (!holds(c.room.loops, ...at) || !aroundFurniture(c, at)) continue;
+      if (c.room.segs.some(s => {
+        const A = at[0] - s.a[0], B = at[1] - s.a[1], t = Math.max(0, Math.min(s.L, A * s.t[0] + B * s.t[1]));
+        return Math.hypot(A - t * s.t[0], B - t * s.t[1]) < 245;
+      })) continue;
+      if (c.under(at, p.n, 480, 480, 1720) && c.F.open([...c.F.pts, at])) return at;
+    }
+  }
+}
+
 function adjustSpace(c) {
   for (let j = c.uses.length - 1; j >= 0; j--) {
     const q = c.uses[j];
@@ -251,7 +274,7 @@ function adjustSpace(c) {
     const p = c.mine().find(t => t.kind === q.piece);
     if (!p) continue;
     const beside = sleep ? bedSide(c, p, p.w, p.d) : null;
-    const at = beside ?? frontSpot(c, p, p.w, p.d);
+    const at = beside ?? frontSpot(c, p, p.w, p.d) ?? (p.kind === 'toilet' || p.kind === 'basin' ? besideCorner(c, p) : null);
     if (at) q.at = at.map(Math.round);
   }
 }
@@ -316,7 +339,11 @@ function compactBath(c, tub) {
   const wc = c.z.name === 'wc';
   if (c.H < 2075 || c.A < (wc ? 1.2 : 2.25) || c.room.seats?.length) return;
   const out = [], uses = [], q = new Room(c.P, c.z, c.room, rng(c.P.r.seed * 13 + c.z.id), c.t, out, uses);
-  const walls = q.room.segs.filter(s => !s.top && !s.open.length && s.L >= 420);
+  // A low wall under a roof can take a short fixture. Keep the
+  // normal full-height walls first for a complete bath with a
+  // tub so a low wall does not force a swap to a shower.
+  const keep = tub?.kind === 'tub' && c.out.length - c.from >= 3;
+  const walls = q.room.segs.filter(s => (!s.top || !keep) && !s.open.length && s.L >= 420);
   const mirror = walls.filter(s => !s.wins.length);
   if (!mirror.length) return;
   const clear = (o, w, d, at) => canStand(q, at, o.n) && uses.every(u => bodyClear(q, u.at, u.n));
@@ -366,7 +393,9 @@ function bath(c) {
       more: { claw, shower: chance(R, .8), curtain: chance(R, .75) }, use: ['wash', 0, 1]
     });
   }
-  if (!tub) tub = c.wall('shower', n < 1500 ? 760 : 900, n < 1500 ? 760 : 900, 2050, {
+  const tray = n < 1500 ? 760 : 900;
+  const shallow = n >= 710 + 2 + 500 && n < 760 + 2 + 500;
+  if (!tub) tub = c.wall('shower', tray, shallow ? 710 : tray, 2050, {
     front: 400, gap: 2, score: o => far(o) + corner(o) + o.win * 3, use: ['wash', 0, 1]
   });
   c.wall('toilet', 480, 700, 780, { front: 430, sill: 250, score: o => corner(o) * 0.4 + far(o) * 0.3, use: ['wash', 0, 1] }) ??
@@ -375,9 +404,11 @@ function bath(c) {
   const prior = c.uses.slice(-2).filter(q => q.room === c.z.id && q.kind === 'wash' && !q.on);
   const clear = () => prior.every(q => bodyClear(c, q.at, q.n));
   const prefer = (o, w, d) => clear() && frontSpot(c, o, w, d);
+  // Beside a shower, try the wall basin before keeping a
+  // pedestal that crowds the approach to another fixture.
   const wash = (wide ? c.wall('vanity', 1050, 520, 850, { prefer, front: 450, sill: 100,
     score: o => o.win * 1.5, use: ['wash', 0, 1], more: { mirror: true } }) : null)
-    ?? c.wall('basin', old ? 560 : 620, 460, 820, { prefer, front: 420, sill: 60,
+    ?? c.wall('basin', old ? 560 : 620, 460, 820, { prefer, optional: tub?.kind === 'shower', front: 420, sill: 60,
       score: o => o.win * 1.5 + offDoor(o) * 0.2, use: ['wash', 0, 1], more: { pedestal: old, mirror: true } })
     ?? c.wall('basin', 420, 320, 820, { prefer, front: 250, sill: 300,
       score: () => 0, use: ['wash', 0, 1], more: { mirror: true, small: true } });
@@ -390,8 +421,9 @@ function bath(c) {
 }
 function wc(c) { c.wall('toilet', 460, 690, c.old ? 780 : 780, { front: 380, sill: 250, score: o => -Math.min(3, o.door / 700) + o.mid, use: ['wash', 0, 1] }) ?? c.wall('toilet', 420, 660, 780, { front: 200, sill: 500, score: () => 0, use: ['wash', 0, 1] });
   // A small hand basin facing the entrance needs a place to turn.
-  const depth = Math.max(210, Math.min(330, Math.min(c.W, c.D) - 550));
-  const tap = c.wall('basin', 440, depth, 820, { front: 300, sill: 200, score: () => 0, use: ['wash', 0, 1], more: { mirror: true, small: true } });
+  const end = c.z.basinNormal, depth = end ? 270 : Math.max(210, Math.min(330, Math.min(c.W, c.D) - 550));
+  const tap = c.wall('basin', 440, depth, 820, { front: end ? 420 : 300, sill: 200, score: o => end ? 1 - dot(o.n, end) + o.mid : 0,
+    use: ['wash', 0, 1], more: { mirror: true, small: true } });
   if (tap) sideBasin(c, tap);
   if (c.out.length - c.from < 2 || !tap || c.uses.slice(-2).some(u => u.room === c.z.id && !bodyClear(c, u.at, u.n)))
     compactBath(c);
