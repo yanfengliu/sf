@@ -1,7 +1,11 @@
-// node tools/texturetest.mjs — the sign and reed shaders share their tables after upload.
+// node tools/texturetest.mjs — the sign, reed and street lamp shaders share their tables after upload.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Engine } from '../src/engine/renderer.js';
+import { Lamps } from '../src/engine/lamps.js';
+import { lampU } from '../src/engine/lamps.near.js';
+import { AROUND, GRID } from '../src/engine/lamps.table.js';
+import { frame } from '../src/engine/materials.js';
 import T from '../src/world/buildings/type/metrics.js';
 import { letters, lettersReady } from '../src/world/buildings/type/sheet.js';
 import { Reeds } from '../src/world/ponds/reeds.js';
@@ -87,6 +91,54 @@ try {
   }
   for (const g of [reeds.view, ...reeds.casts]) assert.equal(g.own.tList.value.image.data, g.list);
 
+  // Shared by bars, interiors and street lights. The first user can upload
+  // any one table. Heads and shadow slots must still be available to choose().
+  const forward = engine.forward = new THREE.Scene();
+  engine.shadows.lamp = new THREE.PerspectiveCamera();
+  engine.camera = camera; engine.sky = {}; engine.aoB = {};
+  const head = new Float32Array(2048 * 4);
+  head.set([0, 8, -14]);
+  const lamps = await new Lamps(engine, {
+    n: 1, head, cell: new Uint32Array(GRID.n), list: new Uint16Array(2048),
+    walls: new Uint16Array(2048), around: new Uint8Array(AROUND.n * 4),
+  }).build();
+  const u = lamps.pass.uniforms, slots = lamps.shade.slots.image.data;
+  assert.equal(lampU.tLampCell, u.tLampCell);
+  assert.equal(lampU.tLampList, u.tLampList);
+  const maps = ['tLampCell', 'tLampList', 'tWalls', 'tAround'];
+  for (const name of maps) {
+    assert.equal(lamps.points.material.uniforms[name], u[name]);
+    assert(u[name].value.image.data);
+  }
+  // A rail in daylight only needs the first two textures.
+  const bar = new THREE.ShaderMaterial({ uniforms: { tLampCell: lampU.tLampCell, tLampList: lampU.tLampList } });
+  opaque.add(new THREE.Mesh(new THREE.PlaneGeometry(), bar));
+  Engine.prototype.send.call(engine);
+  assert.equal(u.tLampCell.value.image.data, null);
+  assert.equal(u.tLampList.value.image.data, null);
+  assert(u.tWalls.value.image.data && u.tAround.value.image.data);
+  engine.scenes.push(forward);
+  const before = frame.uDusk.value;
+  for (const dusk of [12, -5, 5, -9]) {
+    frame.uDusk.value = dusk;
+    Engine.prototype.send.call(engine);
+    lamps.render(r, null);
+    assert.equal(lamps.points.visible, dusk < -2.2);
+    const eye = new THREE.Vector3(dusk > 0 ? 1000 : 0, 0, 0);
+    lamps.shade.choose(eye, new THREE.Vector3(0, 0, -1));
+    assert.deepEqual(lamps.shade.wait, dusk > 0 ? [] : [[8, 0]]);
+  }
+  frame.uDusk.value = before;
+  for (const name of maps) {
+    const t = u[name].value;
+    assert.equal(uploads.filter(x => x === t).length, 1);
+    assert.equal(t.image.data, null); assert.equal(t.onUpdate, null);
+  }
+  assert.equal(u.tHead.value.image.data, head);
+  assert.equal(lamps.shade.head, head);
+  assert.equal(lamps.shade.slots.image.data, slots);
+  assert(slots.length);
+
   // A stale image should be closed without replacing the blank texture.
   const bad = await import('../src/world/buildings/type/sheet.js?mismatch');
   globalThis.createImageBitmap = () => ({ width: T.W + 1, height: T.H, close() { closed++; } });
@@ -102,4 +154,4 @@ try {
   clearTimeout(worker?.rest);
   for (const [key, value] of Object.entries(original)) if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
 }
-console.log('Lettering and reed tables released once after upload. Reused both, kept camera and shadow draw lists.');
+console.log('Sign, reed and street light tables released once after upload. Camera and shadow updates kept working.');
