@@ -331,10 +331,11 @@ function wakePage(engine, p) {
 }
 export class Pages {
   // layout: { name: [array type, items per vertex, normalized] }
-  constructor(engine, mat, layout, { verts = 1 << 17, slots = 256, name = '', blend = true } = {}) { Object.assign(this, { engine, mat, layout, verts, slots, name, blend, list: [] }); }
+  // indices sets a minimum for meshes with more than two indices per vertex.
+  constructor(engine, mat, layout, { verts = 1 << 17, indices = 0, slots = 256, name = '', blend = true } = {}) { Object.assign(this, { engine, mat, layout, verts, indices, slots, name, blend, list: [] }); }
   // The makeup of a page changes. Each camera can stop at the last occupied slot.
   page(nv = 0, ni = 0, slots = 0) {
-    const V = Math.max(this.verts, nv), I = Math.max(V * 2, ni), S = Math.max(this.slots, slots), g = new THREE.BufferGeometry(); this.raw(gl => {
+    const V = Math.max(this.verts, nv), I = Math.max(V * 2, this.indices, ni), S = Math.max(this.slots, slots), g = new THREE.BufferGeometry(); this.raw(gl => {
       for (const [k, [T, n, norm]] of Object.entries(this.layout)) g.setAttribute(k, reserve(gl, gl.ARRAY_BUFFER, T, n, V, norm)); g.setIndex(reserve(gl, gl.ELEMENT_ARRAY_BUFFER, Uint32Array, 1, I)); });
     // Keep the pages set aside before the first upload. Later, interiors
     // prepare extra pages just ahead of demand, sometimes without ever
