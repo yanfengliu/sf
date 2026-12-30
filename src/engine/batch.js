@@ -48,7 +48,8 @@ export function merge(list, engine = null) {
   const layout = layoutOf(list[0]), names = Object.keys(list[0].attributes), out = new THREE.BufferGeometry(), start = new Uint32Array(list.length), count = new Uint32Array(list.length); let nv = 0, ni = 0, v = 0;
   list.forEach((g, i) => { if (layoutOf(g) !== layout) throw new Error(`cannot group ${layoutOf(g)} with ${layout}`); start[i] = ni; ni += count[i] = g.index.count; nv += g.attributes[names[0]].count; });
   if (engine && ni > (1 << 20)) return staged(engine, list, out, names, start, count, nv, ni);
-  const index = new Uint32Array(ni), at = names.map(k => { const a = list[0].attributes[k]; return { k, size: a.itemSize, norm: a.normalized, gpuType: a.gpuType, array: new a.array.constructor(nv * a.itemSize) }; });
+  // A 16-bit index of 65535 restarts the primitive in WebGL 2.
+  const index = nv <= 65535 ? new Uint16Array(ni) : new Uint32Array(ni), at = names.map(k => { const a = list[0].attributes[k]; return { k, size: a.itemSize, norm: a.normalized, gpuType: a.gpuType, array: new a.array.constructor(nv * a.itemSize) }; });
   list.forEach((g, i) => { for (const o of at) o.array.set(g.attributes[o.k].array, v * o.size); const src = g.index.array, d = start[i]; for (let j = 0; j < src.length; j++) index[d + j] = src[j] + v; v += g.attributes[names[0]].count; });
   for (const o of at) { const a = new THREE.BufferAttribute(o.array, o.size, o.norm); if (o.gpuType) a.gpuType = o.gpuType; out.setAttribute(o.k, a); } out.setIndex(new THREE.BufferAttribute(index, 1)); return { geo: out, start, count };
 }
