@@ -181,7 +181,11 @@ export function fitDoors({ P, W, F }) {
         // past its entrance leaf as a bath beside the front door.
         const through = entry.aisle && entry.a === c.z && d.b === c.z &&
           P.zones[c.z].name === 'bed' && P.zones[d.a].name === 'bath';
-        if (entry.kind !== 'front' && !(entry.b < 0) && !through) continue;
+        // At the top of a private stair a wide opening into the hall
+        // needs the same turning space as a front door downstairs.
+        const landing = entry.kind === 'wide' && entry.a === c.z && P.zones[c.z].name === 'hall' &&
+          P.zones[entry.b]?.name === 'hall' && P.stairs.some(s => s.b === entry.b);
+        if (entry.kind !== 'front' && !(entry.b < 0) && !through && !landing) continue;
         const f = sides.get(entry)?.find(s => s.z === c.z);
         if (!f) continue;
         const point = t => along(t.s, (t.a + t.b) / 2, 345), a = point(c), b = point(f);
@@ -238,7 +242,7 @@ export function fitDoors({ P, W, F }) {
   const passage = z => /^(hall|living|studio|family)$/.test(P.zones[z].name);
   const bedroom = z => /^(bed|guest)$/.test(P.zones[z].name);
   for (const u of F.uses ?? []) if (!u.on &&
-    (u.kind === 'sleep' && bedroom(u.room) || u.kind === 'wash' && P.zones[u.room].name === 'wc')) {
+    (u.kind === 'sleep' && bedroom(u.room) || u.kind === 'wash' && /^(wc|laundry)$/.test(P.zones[u.room].name))) {
     (open(u.room).goals ??= []).push(u.at);
   }
   for (const { d, orig, seats } of pending) {
@@ -329,7 +333,7 @@ export function fitDoors({ P, W, F }) {
         }
       }
     }
-    if (!best && fallback && !across(fallback.c) && !(fallback.c.short && bedroom(fallback.c.z))) best = fallback;
+    if (!best && fallback && !across(fallback.c) && !(fallback.c.short && (bedroom(fallback.c.z) || P.zones[fallback.c.z].name === 'laundry'))) best = fallback;
     if (!best) {
       const pair = seats.slice().sort((a, b) => P.zones[b.z].y - P.zones[a.z].y);
       // Favour a clear diagonal even at a corner. Only if every fit

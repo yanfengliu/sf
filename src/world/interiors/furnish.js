@@ -463,7 +463,12 @@ function sideBasin(c, tap) {
 }
 function laundry(c) {
   const p = c.wall('washer', 690, 720, 960, { front: 500, sill: 200, score: o => corner(o), use: ['wash', 0, 1] });
-  if (p) c.wall('dryer', 690, 720, 960, { front: 450, sill: 200, score: o => Math.hypot(o.at[0] - p.at[0], o.at[1] - p.at[1]) / 700 });
+  // In a long utility room the path to the washer must pass
+  // the dryer. Stack them at the far end if there is headroom.
+  const long = Math.min(c.W, c.D) < 1450 && Math.max(c.W, c.D) > 3600 &&
+    c.room.segs.every(s => !s.wins.length && !s.open.length);
+  if (p && long && c.H >= 2000 && c.under(p.at, p.n, 690, 720, 2000)) p.h = 1840;
+  else if (p) c.wall('dryer', 690, 720, 960, { front: 450, sill: 200, score: o => Math.hypot(o.at[0] - p.at[0], o.at[1] - p.at[1]) / 700 });
   // A shallow wall return at the end of a narrow laundry may leave
   // neither straight segment wide enough. The tall machine draws a
   // front-loading pair. Reserve its backplate and a full standing spot.
@@ -485,8 +490,13 @@ function laundry(c) {
   }
   // In a long laundry the only way to the washer runs past this shelf.
   // Leave at least 600 mm of aisle beside its 300 mm depth.
-  if (Math.min(c.W, c.D) >= 900) c.wall('shelf', 800, 300, 1900, { front: 350, score: o => o.win * 3 });
-  if (c.A > 4) c.wall('sink', 700, 560, 900, { front: 450, sill: 100, score: o => -o.win, use: ['wash', 0, 1] });
+  const shelf = Math.min(c.W, c.D) >= 900 && c.wall('shelf', 800, 300, 1900, { front: 350, score: o => o.win * 3 });
+  // Keep the utility sink. Put it beside the shelves so a person
+  // can still pass both on the way to the washer.
+  if (c.A > 4) c.wall('sink', 700, 560, 900, {
+    front: long ? 560 : 450, sill: 100, use: ['wash', 0, 1],
+    score: o => long && shelf ? -5 * (shelf.n[0] * o.n[0] + shelf.n[1] * o.n[1]) : -o.win,
+  });
 }
 function garage(c) {
   const { R, z, room } = c, all = z.public || c.P.F.kind === 'parking', g = room.segs.flatMap(s => s.doors.filter(d => d.garage).map(d => ({ s, d }))); let left = z.cars ?? (all ? Math.max(1, Math.floor(c.A / 22)) : 1), n = 0; const dirs = g.length ? [g[0].s.n] : c.axes().slice(0, 2);

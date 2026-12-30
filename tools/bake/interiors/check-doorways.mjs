@@ -312,6 +312,25 @@ function flights(P, W) {
   }
 }
 
+// Hold open all panels when the apartment fits in the animation table.
+// In larger homes leave only the distant leaves at rest. The same solid
+// geometry is tested at every frame and the walker can still turn them.
+function alongRoute(W, doors, path, parts) {
+  const leaves = new Set(parts.filter(({ q }) => doors.includes(q.door)).map(({ q }) => q.door + ':' + q.mark));
+  if (leaves.size <= 24) return doors;
+  return doors.filter(id => {
+    const d = W.doors.find(q => q.id === id), [x, z] = d.at;
+    for (let j = 1; j < path.length; j++) {
+      const [a, b, c] = path[j - 1], [u, v, w] = path[j];
+      if (Math.max(c, w) + TALL < d.y || Math.min(c, w) > d.y + 2.35) continue;
+      const dx = u - a, dz = v - b;
+      const t = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(x - a - t * dx, z - b - t * dz) <= 1.9 + d.w) return true;
+    }
+    return false;
+  });
+}
+
 // Keep both directions of the complete walk, from the common landing to
 // the actual fixture. Door and zone indices vary with the winning plan.
 function apartment(i, L, unit) {
@@ -323,7 +342,9 @@ function apartment(i, L, unit) {
   const tag = 'c' + i + '/' + unit;
   assert.equal(entrances.length, 1, tag);
   const f = entrances[0];
-  assert(P.zones[f.b].public && P.zones[f.a].use === 'hall', tag);
+  assert(P.zones[f.b].public, tag);
+  if (i === 101093 && unit === 1) assert.equal(P.zones[f.a].name, 'living', tag);
+  else assert.equal(P.zones[f.a].use, 'hall', tag);
   const rooms = new Map(), doors = [];
   for (const z of P.zones) if (own(z) || z.id === f.b)
     rooms.set(z.id, { ...cell(L, z.id, 0), live: true, slot: rooms.size });
@@ -336,12 +357,15 @@ function apartment(i, L, unit) {
     for (const id of [d.a, d.b]) if (id >= 0 && !rooms.has(id)) rooms.set(id, { live: true, slot: -1 });
   }
   // Start further back where a turn onto the landing precedes the door.
-  const distance = i === 26086 ? 1.25 : .38;
+  const far = i === 26086 || i === 101093 || unit === 1 && [13468, 42910, 40807].includes(i);
   // In a shallow vestibule the street door opens directly onto the
   // apartment door. Walk from the street threshold with that door open.
   const gate = W.gates.find(g => g.room === f.b && Math.hypot(g.at[0] - f.at[0], g.at[1] - f.at[1]) < 1.5);
   const start = gate ? gate.at.map((x, j) => x + gate.n[j] * .5) :
-    f.at.map((x, j) => x - (f.deep + distance) * f.n[j]);
+    (far ? [1.25, 1.02, .83, .55, .38] : [.38])
+      .map(d => f.at.map((x, j) => x - (f.deep + d) * f.n[j]))
+      .find(point => W.free(...point, f.y, body)?.room === f.b);
+  assert(start, tag + ' no room on the landing');
   assert.equal(W.free(...start, f.y, body)?.room, f.b, tag + ' start');
   const visits = F.uses.filter(u => u.unit === unit && !u.on && /^(wash|sleep|cook)$/.test(u.kind));
   assert(visits.some(u => u.kind === 'cook') && visits.some(u => u.piece === 'sink'), tag);
@@ -366,13 +390,13 @@ function apartment(i, L, unit) {
     const path = W.route(...start, f.y, ...at, y, body, { n: 36000 }) ??
       W.trace(.05, ...start, f.y, ...at, y, body, { n: 50000 });
     assert(path, label + ' route');
-    walk(i, L, W, rooms, parts, doors, path, f.b, u.room, f.y, y, label, 42, gate);
+    walk(i, L, W, rooms, parts, alongRoute(W, doors, path, parts), path, f.b, u.room, f.y, y, label, 42, gate);
   }
 }
 
 const districts = process.argv.includes('--districts');
 const sites = new Map([[15571, [5, 11, 17]], [37302, [0, 1]], [114412, [0, 1]], [26086, [0, 1]], [89176, [0, 1]],
-  [13468, [0]], [42910, [0]], [40807, [0]]]);
+  [13468, [0, 1]], [42910, [0, 1]], [40807, [0, 1]], [101093, [0, 1]]]);
 if (districts) process.env.CITY = [...sites.keys()].map(i => 'c' + i).join(',');
 const { records, facts } = await import('./pool.mjs');
 const all = records(), known = facts();
@@ -380,14 +404,14 @@ if (districts) {
   assert.equal(all.length, sites.size);
   for (const [i, r] of all.entries()) {
     const L = layout(r, openings(r), known[i]);
-    if (r.town === 89176 || r.town === 26086) {
-      assert.equal(L.P.stairs.length, 2);
-      assert.equal(L.P.stairs.filter(s => s.owner >= 0).length, Number(r.town === 89176));
+    if ([89176, 26086, 13468, 42910, 40807, 101093].includes(r.town)) {
+      assert.equal(L.P.stairs.length, r.town === 42910 || r.town === 40807 ? 3 : 2);
+      assert.equal(L.P.stairs.filter(s => s.owner >= 0).length, Number(r.town !== 26086));
       flights(L.P, new Ways(ways(L)));
     }
     for (const unit of sites.get(r.town)) apartment(r.town, L, unit);
   }
-  assert.equal(report.pairs, 96);
+  assert.equal(report.pairs, 140);
 }
 // A tight corner, two folding leaves, an indirect turn, a partly open
 // neighbouring door, an opposite entrance and a long sideways approach.
