@@ -57,4 +57,5 @@ export const chapters = [
   ['hem', '141e3e0', 'stride', 'Through the turn', 'Watch the hem near the raised heel of the runner. The shoes stay in place as the fabric comes free.'],
   ['apartments', '65f7dab', 'front', 'Two homes on one landing', 'The same living room from the same spot. Look at the plan on the left. The player is in Apt A. Open the plan with M and select Apt B to see inside the other home.'],
   ['private-halls', '5581f81', 'entry', 'A hall of their own', 'Look at the plan at lower left. The entrance at the gold dot now opens into a hall beside the bathroom. The player and camera stay in place in each pair.'],
+  ['rooms-on-a-hill', 'c1be605', 'studio', 'Homes on a hill', 'See how the rooms fit together. Each pair shows the same floor at the same scale, with north up. Gold marks apartment entrances and green marks street exits. Open the full gallery for notes on each home.'],
 ];
