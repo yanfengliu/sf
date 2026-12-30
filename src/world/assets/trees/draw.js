@@ -15,8 +15,26 @@ import { CELL, WIDE, keyIn, layout } from './layout.js';
 import { Group, EXT, aim, sees, release, spend } from '../../../engine/batch.js';
 
 const dataTex = (arr, w, h, type, format, internal) => { const t = new THREE.DataTexture(arr, w, h, format, type); if (internal) t.internalFormat = internal; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; t.unpackAlignment = 4; return t; };
-const MAXC = 34000; let IDX = null; // shared index lists: 5-corner folded cards and plain quads
-const indices = () => { if (IDX) return IDX; const a = new Uint32Array(MAXC * 12), b = new Uint32Array(MAXC * 6); for (let i = 0; i < MAXC; i++) { const q = i * 5, p = i * 4; a.set([q, q + 1, q + 4, q + 1, q + 2, q + 4, q + 2, q + 3, q + 4, q + 3, q, q + 4], i * 12); b.set([p, p + 1, p + 2, p, p + 2, p + 3], i * 6); } return IDX = { bent: new THREE.BufferAttribute(a, 1), flat: new THREE.BufferAttribute(b, 1) }; };
+const MAXC = 34000;
+// Capturing a tree and drawing it on the street use the same two card shapes.
+// Each draw starts its vertex numbers at zero and takes a prefix of its shape.
+function leafIndices(models) {
+  let bent = 0, flat = 0;
+  for (const m of models) for (const L of m.lods) {
+    if (L.kind === 0) bent = Math.max(bent, L.quads);
+    else flat = Math.max(flat, L.quads);
+  }
+  // In WebGL 2 the all-ones index is reserved for primitive restart.
+  const Type = Math.max(5 * bent, 4 * flat) <= 65535 ? Uint16Array : Uint32Array;
+  const ix = new Type(bent * 12 + flat * 6);
+  let at = 0;
+  function add(n, step, pattern) {
+    for (let i = 0; i < n; i++) for (let j = 0; j < pattern.length; j++) ix[at++] = i * step + pattern[j];
+  }
+  add(bent, 5, [0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4]);
+  add(flat, 4, [0, 1, 2, 0, 2, 3]);
+  return { index: new THREE.BufferAttribute(ix, 1), flatAt: bent * 12 };
+}
 const instAttr = (g, ib) => { for (let i = 0; i < 3; i++) g.setAttribute('aI' + i, new THREE.InterleavedBufferAttribute(ib, 4, i * 4)); };
 
 // Roughness of the leaf, plus four times its density in the crown (see the leaf branch of the lighting pass).
@@ -47,7 +65,7 @@ function cover(engine) {
 export class TreeLib {
   constructor(engine) { this.engine = engine; this.uPix = { value: 0.001 }; this.uLod = { value: new THREE.Vector4(25, 80, 250, 0.1) }; this.lodScale = 1; }
   async load(ids = Object.keys(SPECIES)) {
-    const e = this.engine, r = e.r, T0 = performance.now(), log = this.times = {}; this.models = []; this.species = {};
+    const e = this.engine, r = e.r, T0 = performance.now(), log = this.times = {}; this.models = []; this.species = {}; this.parts = null;
     for (const id of ids) { const S = SPECIES[id]; this.species[id] = S.ind.map((o, k) => { const m = { id, k, S }; this.models.push(m); return m; }); }
     const growing = load('grown.bin', 'grown'); let t = performance.now(); const mark = k => { const n = performance.now(); log[k] = +(n - t).toFixed(0); t = n; };
     const fol = {}; for (const id of ids) fol[SPECIES[id].fol] = FOLIAGE[SPECIES[id].fol]; const [L, bark, G] = await Promise.all([bakeLeaves(e, fol), bakeBark(e, ArrayRT), growing]); this.leaves = L; this.bark = bark; mark('photographs'); const W = this.wood = G.wood; // grown beforehand by tools/bake/grown.mjs
@@ -56,10 +74,10 @@ export class TreeLib {
     const cards = [], meta = {}; for (const k in L.species) { const s = L.species[k], M = meta[k] = { base: [], count: [], photo: 0 }; for (const sh of s.shoots) { M.base.push(cards.length); M.count.push(sh.cards.length); for (const c of sh.cards) { if (c.strip) cards.push([...c.a, 0, ...c.b, 0, 0, 1, 0, 0, c.green ?? 0, c.ao, 1, c.r]); else { const set = s.sets[c.v], [X, Y, Z] = c.ax, q = quatOf(c.mirror ? X.map(v => -v) : X, Y, Z); cards.push([...c.p, c.w, ...q, s.near + c.v * 2, set.asp ?? 1, 0, set.y0, c.hue, c.ao, c.mirror ? 2 : 0, Math.floor(clamp(c.fold, 0, 0.98) * 64) + clamp(c.droop, 0, 0.98)]); } } } M.photo = cards.length; s.shoots.forEach((sh, v) => cards.push([sh.size, sh.asp, sh.y0, s.far + v * 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])); }
     const cr = Math.ceil(cards.length * 4 / 256), ct = new Float32Array(256 * cr * 4); cards.forEach((c, i) => ct.set(c, i * 16)); this.tCard = dataTex(ct, 256, cr, THREE.FloatType, THREE.RGBAFormat);
     let recs = 0; for (const m of this.models) { m.at = G.trees.findIndex(t => t.id === m.id && t.k === m.k); m.g = G.trees[m.at]; m.rec = recs; recs += m.g.data.length / 8; } const sr = Math.ceil(recs / 512), st = new Uint32Array(512 * sr * 8); for (const m of this.models) st.set(m.g.data, m.rec * 8); this.tShoot = dataTex(st, 1024, sr, THREE.UnsignedIntType, THREE.RGBAIntegerFormat, 'RGBA32UI');
-    const mt = new Float32Array(8 * 4 * this.models.length * 3), I = indices();
+    const mt = new Float32Array(8 * 4 * this.models.length * 3);
     this.models.forEach((m, mi) => { const g = m.g, S = m.S, F = L.species[S.fol], M = meta[S.fol], N = g.counts.reduce((a, b) => a + b, 0), lf = F.spec.leaf; m.H = g.H; m.R = g.R; m.i = mi; m.lods = [];
       const cfg = S.lods ?? [{ kind: S.bent ? 0 : 1 }, { kind: 2 }, { kind: 3 }]; cfg.forEach((c, l) => { const row = mi * 3 + l, o = row * 32; let quads = 0; mt.set([c.kind, g.counts.length, c.scale ?? 1, (lf.trans ?? 0.6) * 0.84], o); if (c.kind < 2) { let b = m.rec; g.counts.forEach((n, v) => { const per = M.count[v] + 1, use = Math.ceil(n * (c.frac ?? 1)); mt.set([quads, b, per, M.base[v]], o + 4 + v * 4); quads += use * per; b += n; }); for (let v = g.counts.length; v < 4; v++) mt.set([1e9, 0, 1, 0], o + 4 + v * 4); } else { mt.set([0, c.kind === 2 ? m.rec : m.rec + N, 1, 0], o + 4); quads = c.kind === 2 ? N : g.tufts; }
-        mt.set([S.soft ?? 0.15, M.photo, F.tuft, m.id in FROND ? -FROND[m.id] : m.R, dense(S), S.trans ?? 1, S.wind[0], S.wind[1], ...hex(lf.twig), BARKS.indexOf(S.bark)], o + 20); quads = Math.min(quads, MAXC); m.lods.push({ row, kind: c.kind, quads, count: quads * (c.kind === 0 ? 12 : 6), index: c.kind === 0 ? I.bent : I.flat, tris: quads * (c.kind === 0 ? 4 : 2) + W.count[m.at * 3 + Math.min(l, 2)] / 3 }); }); });
+        mt.set([S.soft ?? 0.15, M.photo, F.tuft, m.id in FROND ? -FROND[m.id] : m.R, dense(S), S.trans ?? 1, S.wind[0], S.wind[1], ...hex(lf.twig), BARKS.indexOf(S.bark)], o + 20); quads = Math.min(quads, MAXC); m.lods.push({ row, kind: c.kind, quads, count: quads * (c.kind === 0 ? 12 : 6), tris: quads * (c.kind === 0 ? 4 : 2) + W.count[m.at * 3 + Math.min(l, 2)] / 3 }); }); });
     this.tModel = dataTex(mt, 8, this.models.length * 3, THREE.FloatType, THREE.RGBAFormat);
     const U = { tModel: { value: this.tModel }, tShoot: { value: this.tShoot }, tCard: { value: this.tCard }, tNearA: { value: L.near.textures[0] }, tNearB: { value: L.near.textures[1] }, tFarA: { value: L.far.textures[0] }, tFarB: { value: L.far.textures[1] }, tBarkA: { value: this.bark.textures[0] }, tBarkB: { value: this.bark.textures[1] }, uPix: this.uPix, uLod: this.uLod }; this.U = U;
     const lists = { tTree: { value: null }, tList: { value: null } }, many = o => { const m = gMaterial({ ...o, uniforms: { ...o.uniforms, ...lists } }); m.shadow.colorWrite = false; for (const x of [m.main, m.shadow]) x.vertexShader = EXT + x.vertexShader; return m; }; this.many = many;
@@ -69,11 +87,11 @@ export class TreeLib {
   }
   // Everything in shared buffers, part = model * 3 + level: all bark in one, the index lists of the leaves in another.
   shared() {
-    if (this.parts) return this.parts; const n = this.models.length * 3, start = new Uint32Array(n), count = new Uint32Array(n), first = new Uint32Array(n), len = new Uint32Array(n), W = this.wood, kind = this.kind = new Uint8Array(n), I = indices(), ix = new Uint32Array(MAXC * 18); ix.set(I.bent.array); ix.set(I.flat.array, MAXC * 12);
-    this.models.forEach((m, mi) => m.lods.forEach((L, l) => { const p = mi * 3 + l; kind[p] = L.kind; start[p] = L.kind === 0 ? 0 : MAXC * 12; count[p] = L.count; first[p] = W.start[m.at * 3 + l]; len[p] = W.count[m.at * 3 + l]; }));
-    const leaf = new THREE.BufferGeometry(), quad = new THREE.BufferGeometry(); leaf.setIndex(new THREE.BufferAttribute(ix, 1)); quad.setIndex([0, 1, 2, 0, 2, 3]); return this.parts = { bark: { geo: W.geo, start: first, count: len }, leaf: { geo: leaf, start, count }, quad: { geo: quad, start: [0], count: [6] } };
+    if (this.parts) return this.parts; const n = this.models.length * 3, start = new Uint32Array(n), count = new Uint32Array(n), first = new Uint32Array(n), len = new Uint32Array(n), W = this.wood, kind = this.kind = new Uint8Array(n), { index, flatAt } = leafIndices(this.models);
+    this.models.forEach((m, mi) => m.lods.forEach((L, l) => { const p = mi * 3 + l; kind[p] = L.kind; start[p] = L.kind === 0 ? 0 : flatAt; count[p] = L.count; first[p] = W.start[m.at * 3 + l]; len[p] = W.count[m.at * 3 + l]; }));
+    const leaf = new THREE.BufferGeometry(), quad = new THREE.BufferGeometry(); leaf.setIndex(index); quad.setIndex([0, 1, 2, 0, 2, 3]); return this.parts = { bark: { geo: W.geo, start: first, count: len }, leaf: { geo: leaf, start, count }, quad: { geo: quad, start: [0], count: [6] } };
   }
-  geometry(m, l, bark) { const g = new THREE.InstancedBufferGeometry(), L = m.lods[l]; if (bark) { const W = this.wood, p = m.at * 3 + Math.min(l, 2); for (const k in W.geo.attributes) g.setAttribute(k, W.geo.attributes[k]); g.setIndex(W.geo.index); g.setDrawRange(W.start[p], W.count[p]); } else { g.setIndex(L.index); g.setDrawRange(0, L.count); } g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); return g; }
+  geometry(m, l, bark) { const g = new THREE.InstancedBufferGeometry(), L = m.lods[l]; if (bark) { const W = this.wood, p = m.at * 3 + Math.min(l, 2); for (const k in W.geo.attributes) g.setAttribute(k, W.geo.attributes[k]); g.setIndex(W.geo.index); g.setDrawRange(W.start[p], W.count[p]); } else { const { leaf } = this.shared(); g.setIndex(leaf.geo.index); g.setDrawRange(leaf.start[L.row], L.count); } g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); return g; }
   // Photograph every model from 36 directions over the upper hemisphere: colour + coverage, normal + depth + occlusion.
   async capture() {
     const e = this.engine, r = e.r, V = SH.VIEWS, S = V * SH.TILE, K = 4, list = this.models, n = list.length, big = new THREE.WebGLRenderTarget(S * K, S * K, { count: 3, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, colorSpace: THREE.NoColorSpace }), dst = this.imp = new ArrayRT(S, n, { aniso: 1 });
