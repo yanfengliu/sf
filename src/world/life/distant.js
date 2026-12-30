@@ -220,7 +220,7 @@ function supportedTurn(a, phase, run, support, body, step, turn, target, dt) {
 // At a bend the two path grades give the forward and transverse
 // components of one floor normal. Retain that cross slope under the
 // planted foot. For nearly parallel paths just rotate the old normal.
-function crossSlope(a, now, dir, lie, previous, entering, p, j, left) {
+function crossSlope(a, now, dir, lie, previous, entering, p, j, left, duration) {
   let across = 0;
   if (a?.length === PINS) {
     const u = clamp((a[7] + 1.4 - now) * 1.25, 0, 1);
@@ -234,8 +234,17 @@ function crossSlope(a, now, dir, lie, previous, entering, p, j, left) {
   if (j >= 0) {
     const angle = p[j + 8] - dir;
     const grade = (p[j + 3] - p[j + 6]) / Math.hypot(p[j + 5] - p[j + 2], p[j + 6] - p[j + 3], p[j + 7] - p[j + 4]);
-    const u = clamp((1.25 - left) / .60, 0, 1);
-    across += ((grade - lie * Math.cos(angle)) / Math.sin(angle) - across) * smooth(u);
+    const next = (grade - lie * Math.cos(angle)) / Math.sin(angle);
+    // Between opposite cross slopes, a heel may still be planted
+    // on the previous plane. Move the blend towards mid-path as
+    // the difference grows, reaching the new plane by the turn.
+    let u = clamp((1.25 - left) / .60, 0, 1);
+    if (across * next < 0 && duration < 1.9) {
+      const center = .5 + (.5 * duration - left) / Math.min(.60, duration);
+      const change = smooth(clamp(Math.abs(next - a[6]) / .12, 0, 1));
+      u += (clamp(center, 0, 1) - u) * change;
+    }
+    across += (next - across) * smooth(u);
   }
   const cap = Math.sqrt(Math.max(0, .18 * .18 - lie * lie));
   return clamp(across, -cap, cap);
@@ -557,7 +566,14 @@ export class Distant {
         basis += wrap(entering - w0) * (1 - Math.exp(-8 * (dt - age)));
         weight = 1 - Math.exp(-8 * age);
       }
-      let w1 = fresh ? w0 : m === M.cycle || m === M.halt ? ahead : basis + wrap(ahead - basis) * weight;
+      let delta = wrap(ahead - basis);
+      // A little lag from the previous turn can flip the short way
+      // round at an about-face. Use the same side as the landing foot.
+      if (Math.abs(delta) > 2.8 && close && (look >= 0 && this.turning[s] === 2 || anticipated && corner)) {
+        const bend = wrap(ahead - entering);
+        if (Math.abs(bend) > 2.8 && bend * delta < 0) delta += Math.sign(bend) * 2 * Math.PI;
+      }
+      let w1 = fresh ? w0 : m === M.cycle || m === M.halt ? ahead : basis + delta * weight;
       yaw[s] = w1; if (mv[s] !== m) { const l = mv[s], j = s * 3; if (!fresh && l !== 255 && (perched(l) || perched(m)) && Math.hypot(px - x, py - y, pz - z) < 1.4) { leap[j] = px - x; leap[j + 1] = py - y; leap[j + 2] = pz - z; } else leap[j] = leap[j + 1] = leap[j + 2] = 0; if (!fresh && l !== 255) { old[s] = row[s]; oldT[s] = C; soft[s] = m === M.cycle || m === M.halt ? FOOT_DOWN : seated(l) !== seated(m) || down(l) !== down(m) || perched(l) || perched(m) ? SLOW : SOFT; } else oldT[s] = -9; mv[s] = m; } if (car <= 0) { const l = tilt[s] = fresh ? lie : tilt[s] + (lie - tilt[s]) * turn * 0.5; if (Math.abs(l) > 0.002) { tx = Math.sin(w1) * l; tz = Math.cos(w1) * l; } } last[s] = frame;
       { const g = TAKES[moving]; if (g && (g === NONE ? 0 : g) !== gear[s]) { gear[s] = g === NONE ? 0 : g; since[s] = C; } } // who plays tennis has the racket in hand from then on
       // Routes can arrive before a person's measured gait. Advance the
@@ -590,7 +606,7 @@ export class Distant {
         }
         const hold = steady && close ? this.pivots?.[s] : null;
         if (hold?.length === PINS && (Math.abs(hold[0] - (w1 - w0)) > 1.69 || Math.abs(hold[3] - (w1 - w0)) > 1.69)) {
-          yaw[s] = w1 = w0 + supportedTurn(hold, this.beat[s], m === M.run, this.support, b, advance / stride, w1 - w0, wrap(ahead - w0), dt);
+          yaw[s] = w1 = w0 + supportedTurn(hold, this.beat[s], m === M.run, this.support, b, advance / stride, w1 - w0, delta + (basis - w0), dt);
         }
         const oldGrade = this.grade[s];
         this.grade[s] = lie;
@@ -613,7 +629,7 @@ export class Distant {
         if (steady && close) {
           const a = this.pivots?.[s], dir = Q[o + 8];
           if (floor >= 0 || a?.length === PINS && (a[6] || corner && oldGrade)) {
-            const across = crossSlope(a, C, dir, lie, oldGrade, corner ? entering : undefined, this.pool, floor, t1 - C);
+            const across = crossSlope(a, C, dir, lie, oldGrade, corner ? entering : undefined, this.pool, floor, t1 - C, t1 - t0);
             tx += Math.cos(dir) * across;
             tz -= Math.sin(dir) * across;
           }

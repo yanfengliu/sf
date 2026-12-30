@@ -79,8 +79,8 @@ function cycle(v, m) {
   }
   return { gait, b, mats };
 }
-function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0, far = 0, pivot = 0, phase, range = 10, full = false) {
-  const index = m === M.walk ? 0 : 1, N = FRAMES[m], stride = gait * k;
+function simulate(v, m, data, hz, k, early, side = false, grade = 0, far = 0, pivot = 0, phase, range = 10, full = false) {
+  const { gait } = data, index = m === M.walk ? 0 : 1, stride = gait * k;
   const key = v.k * 2 + index, s = 0, z = far, top = index ? 5.1 : 1.85;
   F.gait[key] = early ? 1.3 : gait;
   F.come(s, v.k, k, -1);
@@ -96,21 +96,62 @@ function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0
     F.piece(s, m, X, Y, Z, 1.5, X, Y, Z, 1.8, heading);
   }
   F.gait[key] = gait;
+  camera.position.set(.08, side ? 1.6 : 5, z + (side ? 1.8 : range));
+  measure(v, m, data, hz, k, { side, grade, far, pivot, phase, range, full });
+}
+
+// K3. In the first route a fraction of a degree left from a bend
+// used to turn the hips the opposite way from the planted foot.
+// In the second the same shoe spans opposite cross slopes.
+const routes = [
+  { id: 'Male_Adult_09', k: .98666668, phase: .2238761, from: 40, to: 44, limit: .002, places: [
+    [1040.22998047, 3.51513167, -670.68054199, 37.32332611],
+    [1037.67956543, 3.55326092, -665.83355713, 41.32785416],
+    [1037.65368652, 3.55084713, -665.41186523, 41.88986206],
+    [1038.07238770, 3.55039618, -665.00738525, 42.66425705],
+    [1036.57043457, 3.55186078, -666.46514893, 44.31899643]
+  ] },
+  { id: 'Male_Adult_20', k: .97666669, phase: .85442555, from: 8.5, to: 12, limit: .020, places: [
+    [1065.73754883, 3.61826138, -645.45684814, 7.98574448],
+    [1064.53918457, 3.67511840, -647.50970459, 10.11147594],
+    [1063.26696777, 3.63299374, -647.98065186, 11.29703426],
+    [1061.22888184, 3.64286265, -647.37811279, 13.15450096]
+  ] }
+];
+function replay(v, data, hz, route) {
+  const { k, phase, places } = route;
+  F.come(0, v.k, k, -1);
+  F.gait[v.k * 2] = data.gait;
+  F.step[0] = phase;
+  for (let i = 1; i < places.length; i++) {
+    const a = places[i - 1], b = places[i];
+    F.piece(0, M.walk, ...a, ...b, Math.atan2(b[0] - a[0], b[2] - a[2]));
+  }
+  camera.position.set(places[1][0], 9, places[1][2] + 18);
+  measure(v, M.walk, data, hz, k, { phase, route });
+}
+
+function measure(v, m, { gait, b, mats }, hz, k, { side, grade, far, pivot, phase, range, full, route }) {
+  const index = m === M.walk ? 0 : 1, N = FRAMES[m], stride = gait * k, s = 0;
   F.ready[v.k * MOVES.length + m] = 1;
   const turn = full && [hz, index ? 'run' : 'walk', grade ? 'hill' : 'level'].join('/');
   const planted = [];
-  let old;
-  camera.position.set(.08, side ? 1.6 : 5, z + (side ? 1.8 : range));
+  let old, slip = 0;
   camera.updateMatrixWorld();
   F.eye.copy(camera.position);
-  for (let i = 0; i <= Math.floor(1.79 * hz); i++) {
+  for (let i = (route?.from ?? 0) * hz; i <= Math.floor((route?.to ?? 1.79) * hz); i++) {
     F.clock = i / hz; F.dt = 1 / hz; F.flush();
     assert.equal(F.n, 1);
     const a = F.men, base = v.k * PER + FIRST[m];
     const c = ((a[8] & 16383) - (base & 16383) + a[10]) / N;
     const x = F.x[s], y = F.y[s], z = F.z[s];
     if (old) {
-      const travel = Math.hypot(x - old.x, y - old.y, z - old.z);
+      // A route can bend between two frames. Count both sides of the turn.
+      let travel = Math.hypot(x - old.x, y - old.y, z - old.z);
+      if (route && F.Q[0] > F.clock - F.dt && F.Q[0] < F.clock) {
+        const [,, px, py, pz] = F.Q;
+        travel = Math.hypot(x - px, y - py, z - pz) + Math.hypot(old.x - px, old.y - py, old.z - pz);
+      }
       const error = ((c - old.c + 1.5) % 1 - .5) * stride - travel;
       if (phase === undefined) stat[index].push(Math.abs(error));
       else assert(Math.abs(error) < .00025);
@@ -142,16 +183,21 @@ function simulate(v, m, { gait, b, mats }, hz, k, early, side = false, grade = 0
         // Slow drift can pass a frame-to-frame limit, especially at 240 Hz.
         // Keep the first point of each continuous contact as a second check.
         const total = W.distanceTo(planted[j]);
-        if (full) turns[turn] = Math.max(turns[turn] ?? 0, total);
+        if (route) slip = Math.max(slip, total);
+        else if (full) turns[turn] = Math.max(turns[turn] ?? 0, total);
         else stance[key] = Math.max(stance[key] ?? 0, total);
         if (phase === undefined) (contacts[key] ??= []).push(d);
-        else assert(d < (index ? .003 : .001), 'shoe slip on ' + (turn || key));
+        else assert(d < (index ? .003 : route ? .002 : .001), 'shoe slip on ' + (route?.id || turn || key));
       }
     }
-    if (full) for (let l = 0; l < 3; l++) for (let r = 3; r < 6; r++) {
+    if (full || route) for (let l = 0; l < 3; l++) for (let r = 3; r < 6; r++) {
       if (soles[l] && soles[r]) assert(soles[l].distanceTo(soles[r]) > .04 * k, 'planted shoes crossed');
     }
     old = { x, y, z, c, soles };
+  }
+  if (route) {
+    console.log(hz, 'Hz K3', v.id, 'full contact, worst mm', (slip * 1000).toFixed(3));
+    assert(slip > 0 && slip < route.limit, 'sliding on ' + route.id);
   }
 }
 
@@ -205,9 +251,12 @@ function priority() {
   }
 }
 priority();
+for (const route of routes) assert(people.some(v => v.id === route.id));
 const sample = process.argv.includes('--turns');
 for (const v of people) for (const m of [M.walk, M.run]) {
   const gait = cycle(v, m);
+  const route = m === M.walk && routes.find(r => r.id === v.id);
+  if (route) for (const hz of [60, 120, 240]) replay(v, gait, hz, route);
   if (sample && v.k % 8) continue;
   for (const hz of [60, 120, 240]) {
     simulate(v, m, gait, hz, 1, true);
