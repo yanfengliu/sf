@@ -25,7 +25,17 @@ const BANDS = ['#2f5d43', '#8c2f2c', '#24466b', '#c98a1f', '#3a3a3a', '#6d3f66',
 function hang(c, kind, w, h, d, y, { score = () => 0, gap = 50, more } = {}) {
   let best = null; const near = c.mine().filter(p => p.kind !== 'lamp' && !p.flat && (p.y ?? 0) < y + h + 30 && (p.y ?? 0) + p.h > y - 30);
   for (const s of c.room.segs) { if (s.L < w + 240) continue; const u = p => (p[0] - s.a[0]) * s.t[0] + (p[1] - s.a[1]) * s.t[1], busy = [...s.doors.filter(q => (q.head ?? 2130) + 60 > y).map(q => [q.s0 - 130, q.s1 + 130]), ...s.wins.filter(q => q.sill < y + h + 40 && q.head > y - 40).map(q => [q.s0 - 130, q.s1 + 130]), ...s.parts.filter(q => q.to >= 0 && c.P.zones[q.to].use === 'stair').map(q => [q.s0, q.s1])]; for (const p of near) { const off = (p.at[0] - s.a[0]) * s.n[0] + (p.at[1] - s.a[1]) * s.n[1], along = Math.abs(p.n[0] * s.t[0] + p.n[1] * s.t[1]), e = (p.w * (1 - along) + p.d * along) / 2, deep = (p.d * (1 - along) + p.w * along) / 2; if (off > -50 && off - deep < d + 60) { const m = u(p.at); busy.push([m - e - gap, m + e + gap]); } }
-    for (let a = 120; a + w <= s.L - 120; a += Math.max(120, (s.L - w) / 60)) { if (busy.some(q => q[0] < a + w && q[1] > a)) continue; const m = a + w / 2, at = [s.a[0] + s.t[0] * m + s.n[0] * (d / 2 + 2), s.a[1] + s.t[1] * m + s.n[1] * (d / 2 + 2)], v = score({ at, u: m, s }); if (!best || v < best.v) best = { v, at, s, a }; } }
+    for (let a = 120; a + w <= s.L - 120; a += Math.max(120, (s.L - w) / 60)) {
+      if (busy.some(q => q[0] < a + w && q[1] > a)) continue;
+      const m = a + w / 2;
+      const at = [s.a[0] + s.t[0] * m + s.n[0] * (d / 2 + 2), s.a[1] + s.t[1] * m + s.n[1] * (d / 2 + 2)];
+      const v = score({ at, u: m, s });
+      // Keep the seeded order of the other positions when a lift
+      // excludes this one. Its call plate needs clear space too.
+      if (y < 2150 && s.open.some(q => q[2] === 'lift' && q[0] < a + w + gap && q[1] > a - gap)) continue;
+      if (!best || v < best.v) best = { v, at, s, a };
+    }
+  }
   if (!best || best.v > 50) return null; const p = c.add(kind, best.at, best.s.n, w, d, h, { y, ...more }); p.s = best.s; p.s0 = best.a; p.s1 = best.a + w; return p;
 }
 // The wall heater of a home without steam heat: it stands in the hall or the living room, before pictures go up.
@@ -41,7 +51,18 @@ export function fixtures(c) {
   const inn = doors.filter(q => !q.d.garage && q.d.door && q.d.door.kind !== 'wide').sort((a, b) => (/hall|corridor|lobby/.test(P.zones[b.d.door.a === z.id ? b.d.door.b : b.d.door.a]?.name ?? '') ? 1 : 0) - (/hall|corridor|lobby/.test(P.zones[a.d.door.a === z.id ? a.d.door.b : a.d.door.a]?.name ?? '') ? 1 : 0))[0];
   if (inn && !/^(closet|pantry)$/.test(n)) { const { s, d } = inn, side = s.L - d.s1 > d.s0 ? 1 : -1, u = side > 0 ? d.s1 + 205 : d.s0 - 205, two = A > 14 ? 1 : 0; if (u > 50 && u < s.L - 50 && !s.wins.some(w => w.s0 < u + 70 && w.s1 > u - 70 && w.sill < 1250) && !s.doors.some(q => q.s0 < u + 60 && q.s1 > u - 60) && !s.open.some(q => q[0] < u + 60 && q[1] > u - 60)) c.add('plate', [s.a[0] + s.t[0] * u + s.n[0] * 5, s.a[1] + s.t[1] * u + s.n[1] * 5], s.n, two ? 115 : 72, 8, 117, { y: c.old ? 1190 : 1080, style: 'switch', gang: two + 1 }); }
   // sockets along the walls; in old houses they lie in the board at the foot of the wall
-  if (!/^(closet|bath|wc|corridor|galley)$/.test(n)) for (const s of room.segs) { if (s.L < 1500) continue; const low = c.old && R() < 0.6 && !busy; for (let u = 500 + R() * 900; u < s.L - 250; u += 3300 + R() * 900) if (![...s.doors, ...s.wins.filter(w => w.sill < 450)].some(q => q.s0 < u + 160 && q.s1 > u - 160) && !s.parts.some(q => q.to >= 0 && P.zones[q.to].use === 'stair' && q.s0 < u + 80 && q.s1 > u - 80)) c.add('plate', [s.a[0] + s.t[0] * u + s.n[0] * (low ? 25 : 5), s.a[1] + s.t[1] * u + s.n[1] * (low ? 25 : 5)], s.n, low ? 117 : 72, 8, low ? 72 : 117, { y: low ? 60 : 290, style: 'socket' }); }
+  if (!/^(closet|bath|wc|corridor|galley)$/.test(n)) for (const s of room.segs) {
+    if (s.L < 1500) continue;
+    const low = c.old && R() < 0.6 && !busy;
+    for (let u = 500 + R() * 900; u < s.L - 250; u += 3300 + R() * 900) {
+      if (s.doors.some(q => q.s0 < u + 160 && q.s1 > u - 160) ||
+          s.wins.some(q => q.sill < 450 && q.s0 < u + 160 && q.s1 > u - 160) ||
+          s.parts.some(q => q.to >= 0 && P.zones[q.to].use === 'stair' && q.s0 < u + 80 && q.s1 > u - 80) ||
+          s.open.some(q => q[2] === 'lift' && q[0] < u + 80 && q[1] > u - 80)) continue;
+      c.add('plate', [s.a[0] + s.t[0] * u + s.n[0] * (low ? 25 : 5), s.a[1] + s.t[1] * u + s.n[1] * (low ? 25 : 5)],
+        s.n, low ? 117 : 72, 8, low ? 72 : 117, { y: low ? 60 : 290, style: 'socket' });
+    }
+  }
   if (home && /^(hall|living|studio)$/.test(n) && !(c.t.warm ??= 0) && P.r.year > 0) { if (hang(c, 'plate', 120, 85, 24, 1450, { score: o => c.way?.(o.at) ?? 0, more: { style: 'warmth' } })) c.t.warm = 1; }
   // smoke detectors where people sleep and in the ways out
   if (/^(hall|bed|guest|guestroom|studio|common|class|office|shop)$/.test(n) || way) { const X = c.W > c.D, k = Math.max(1, Math.min(6, Math.round(A / 60))); for (let i = 0; i < k; i++) { const f = (i + 0.5) / k, q = X ? [b[0] + c.W * f + 640, c.mid[1]] : [c.mid[0], b[1] + c.D * f + 640], p = clear(q, 150, 420) ? q : c.inner(q); if (p && clear(p, 90, 300)) c.add('detector', p, [0, 1], 140, 140, 45, { y: H - 45 }); } }

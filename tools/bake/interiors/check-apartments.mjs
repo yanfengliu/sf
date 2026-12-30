@@ -6,6 +6,7 @@ import { records, facts } from './pool.mjs';
 import { openings } from '../../../src/world/buildings/openings.js';
 import { layout } from '../../../src/world/interiors/inside.js';
 import { Ways, ways } from '../../../src/world/interiors/ways.js';
+import { liftOpening } from '../../../src/world/interiors/solids.js';
 import { spotOf } from '../../../src/world/interiors/sights.js';
 import { place, rooms } from '../../../src/world/interiors/cell.js';
 import { Room, desk } from '../../../src/world/interiors/placing.js';
@@ -159,6 +160,61 @@ for (const unit of [0, 1]) {
 assert.equal(reached, 21);
 console.log('Nine private entrances and 21 furnished rooms with separate routes passed.');
 
+// A shared elevator gets one panel on the landing, even when a
+// garage, storage or a second corridor wraps behind the shaft.
+function liftStops(house, w, depths = [335, 360, 380, 440, 500]) {
+  const { P, W } = house;
+  assert(P.lift?.levels.length > 1);
+  for (const k of P.lift.levels) {
+    const shaft = P.zones.find(z => z.k === k && z.use === 'lift');
+    assert.deepEqual(shaft.b, P.lift.rect);
+    assert.deepEqual(shaft.rect, P.lift.rect);
+    let faces = 0;
+    const landing = P.zones.filter(z => z.k === k && z.home < 0);
+    for (const z of landing) for (const s of W.get(z.id)?.segs ?? []) for (const p of s.parts) {
+      const opening = liftOpening(P, z, s, p);
+      if (!opening) continue;
+      const { m, half, button, call } = opening;
+      faces++;
+      assert(/^(corridor|lobby|hall)$/.test(z.use));
+      assert.equal(p.to, shaft.id);
+      assert.equal(liftOpening(P, { ...z, home: 0 }, s, p), undefined);
+      assert.equal(liftOpening(P, { ...z, public: false }, s, p), undefined);
+      for (const use of ['garage', 'store', 'stair', 'void'])
+        assert.equal(liftOpening(P, { ...z, use }, s, p), undefined);
+      assert.equal(liftOpening(P, z, { ...s, top: [[0, s.L, 1900, 2020]] }, p), undefined);
+      assert.equal(liftOpening(P, { ...z, h: 2.044 }, { ...s, top: null }, p).top, 2039);
+      // Retrying a landing should preserve a single reserved span.
+      const saved = s.open.slice();
+      assert.deepEqual(saved.filter(q => q[2] === 'lift').map(q => q.slice(3)), [[m, call]]);
+      new Room(P, z, W.get(z.id), () => 0, null, [], []);
+      assert.deepEqual(s.open, saved);
+      for (const plate of house.F.pieces.filter(q => q.room === z.id && /^(plate|extinguisher)$/.test(q.kind))) {
+        const [x, y] = plate.at.map((v, j) => v - s.a[j]);
+        if (Math.abs(x * s.n[0] + y * s.n[1]) > plate.d / 2 + 40) continue;
+        const u = x * s.t[0] + y * s.t[1];
+        assert(Math.abs(u - m) >= half + 70 + plate.w / 2, plate.kind + ' on a lift door');
+        if ((plate.y ?? 0) + plate.h > 1020 && (plate.y ?? 0) < 1240)
+          assert(Math.abs(u - button) >= 40 + plate.w / 2, plate.kind + ' on a lift call plate');
+      }
+      const axis = P.lift.axis === 'x' ? 0 : 1;
+      assert.equal(half, shaft.b[axis + 2] - shaft.b[axis] === 1450 ? 400 : 460);
+      assert.equal(s.a[axis] + s.t[axis] * m, (shaft.b[axis] + shaft.b[axis + 2]) / 2);
+      assert(3 * half + 190 + 40 <= shaft.b[axis + 2] - shaft.b[axis]);
+      assert(m >= p.s0 + half + 70 && m <= p.s1 - half - 70);
+      assert(button >= p.s0 + 40 && button <= p.s1 - 40 && Math.abs(button - m) >= half + 110);
+      assert(opening.top >= 2030 && opening.top <= Math.min(2150, z.h * 1000));
+      assert(Math.hypot(button - call, 360) <= 570);
+      for (const dx of [m, (m + call) / 2, call]) for (const across of [-70, 0, 70]) for (const depth of depths) {
+        const at = s.a.map((v, j) => (v + s.t[j] * (dx + across) + s.n[j] * depth) / 1000);
+        const foot = w.free(...at, z.y + .01, .30);
+        assert(foot?.room === z.id && foot.over - foot.y >= opening.top / 1000, 'lift approach at ' + k + '/' + z.id);
+      }
+    }
+    assert.equal(faces, 1, 'one lift door on the public landing');
+  }
+}
+
 // The second half of an apartment must have an indoor path to the
 // first. Where the landing cuts the floor in two, each home must work
 // independently. Follow the built doors while every front door is shut.
@@ -224,6 +280,8 @@ function privateRooms(house, id, unit) {
 for (const [id, units] of [[711, [2]], [1407, [1, 2, 3]], [1194, [4]], [1290, [0, 3]], [612, [4, 19, 20, 35]], [650, [28]], [574, [0]], [1347, [3]], [1292, [1]], [735, [3, 36]], [9, [2]], [781, [6]], [692, [9]], [672, [14, 29, 30]], [1080, [1, 2]]]) {
   const house = id === i ? L : layout(all[id], openings(all[id]), known[id]);
   for (const unit of units) privateRooms(house, id, unit);
+  if (id === 612 || id === 672 || id === 711) liftStops(house, new Ways(ways(house)));
+  if (id === 650) liftStops(house, new Ways(ways(house)), [335, 360, 380]);
   if (id === 735 || id === 612) {
     const { P, F } = house, w = new Ways(ways(house));
     // A laundry or closet used to be the only link between two private
@@ -623,6 +681,13 @@ for (const [id, unit, room, wash] of [[1191, 4, 19, 18], [1191, 6, 28, 27], [130
   const start = side(entry, .34), y = entry.y;
   assert.deepEqual(P.lack, []);
   privateRooms(house, id, unit);
+  if (id === 1191 && unit === 4) {
+    liftStops(house, w, [335, 360, 380]);
+    // A full-width leaf swinging into the lobby would clip the
+    // visitor between the call button and the centre of the lift.
+    const front = P.doors[35];
+    assert(front.fit.leaf && (front.fit.into === front.a || front.fit.two));
+  }
   const links = i => w.doors.filter(d => d.a === i || d.b === i);
   assert.equal(links(wash).length, 1);
   assert.equal(links(room).length, 1);

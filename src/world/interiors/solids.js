@@ -161,6 +161,16 @@ export function shell(pen, L, z, o, H, cuts, bands) {
         const seam = (y, e) => { const Y = y + e * back; pen.quad([x0, y - e * 0.02, -back], [x1, y - e * 0.02, -back], [x1, Y, -back], [x0, Y, -back], [0, 0, 1]); pen.quad([x0, Y, -back], [x1, Y, -back], [x1, Y, 0.03], [x0, Y, 0.03], [0, -e, 0]); }, whole = y => !holesOf.some(h => h[4] !== 'bare' && h[2] < y && h[3] > y);
         if (kin.ceil && !slope && !(o.crown && lod < 2) && whole(top - 0.01)) seam(top, 1); if (kin.floor && !pit && (o.low?.tile || !o.base) && whole(0.01)) seam(0, -1); }
       if (pit) for (const r of st.edges.map(run)) { if (!r) continue; const [u0, u1] = r, hs = holesOf.filter(h => (h[4] === 'door' || h[4] === 'win') && h[2] < 0.02 && h[0] < u1 && h[1] > u0), X = uniq([u0, u1, ...hs.flatMap(h => [h[0], h[1]]).filter(v => v > u0 && v < u1)]), Y = uniq([-pit.deep, 0.021, ...hs.flatMap(h => [h[2], h[3]]).filter(v => v > -pit.deep && v < 0.021)]), m = zones[0][2]; pen.mat(m.id, m.col, ...m.s); for (let j = 0; j + 1 < Y.length; j++) for (let i = 0; i + 1 < X.length; i++) { const cx = (X[i] + X[i + 1]) / 2, cy = (Y[j] + Y[j + 1]) / 2; if (!hs.some(h => cx > h[0] && cx < h[1] && cy > h[2] && cy < h[3])) { const W = m.id === M.WOOD; pen.quad([X[i], Y[j], 0], [X[i + 1], Y[j], 0], [X[i + 1], Y[j + 1], 0], [X[i], Y[j + 1], 0], [0, 0, 1], [[X[i], Y[j]], [X[i + 1], Y[j]], [X[i + 1], Y[j + 1]], [X[i], Y[j + 1]]].map(q => (W ? [q[1], q[0]] : [q[0] + si * 3.7 % 7, q[1]]))); } } }
+      // Keep the wall behind the closed panels. End skirting and rails
+      // at the jambs and keep the call button clear of the wainscot.
+      if (P.lift && z.home < 0) for (const p of s.parts) {
+        const opening = liftOpening(P, z, s, p);
+        if (!opening) continue;
+        const m = opening.m / 1000, w = opening.half / 1000, b = opening.button / 1000;
+        const top = opening.top / 1000;
+        liftDoor(pen, m, w, b, top, o);
+        holesOf.push([m - w - 0.07, m + w + 0.07, 0, top, 'lift'], [b - 0.05, b + 0.05, 0.45, 1.25, 'button']);
+      }
       // strips along the wall, cut to fit in the corners: board at the floor, cap of the wainscot, picture rail, cornice
       const free = y => { let c = [[0, l]]; for (const h of holesOf) if (h[2] < y + 0.02 && h[3] > y) { const w = h[4] === 'door' ? o.casing : 0, a = h[0] - w, e = h[1] + w; c = c.flatMap(([p, q]) => a >= q || e <= p ? [[p, q]] : [[p, Math.max(p, a)], [Math.min(q, e), q]].filter(v => v[1] - v[0] > 0.012)); } if (slope) for (const [u0, u1, h0, h1] of slope) { const lim = y + 0.09; if (Math.min(h0, h1) >= lim) continue; const x = Math.max(h0, h1) <= lim ? null : u0 + (u1 - u0) * (lim - h0) / (h1 - h0), a = x === null || h0 < lim ? u0 : x, e = x === null || h1 < lim ? u1 : x; c = c.flatMap(([p, q]) => a >= q || e <= p ? [[p, q]] : [[p, Math.max(p, a)], [Math.min(q, e), q]].filter(v => v[1] - v[0] > 0.012)); } return c; };
       const strip = (y0, prof) => { for (const [a, c] of free(y0 + 0.01)) { const A = a < 0.001 ? k0 : 0, C = c > l - 0.001 ? k1 : 0; for (let i = 0; i + 1 < prof.length; i++) { const [d0, h0] = prof[i], [d1, h1] = prof[i + 1], n = Math.hypot(d1 - d0, h1 - h0); if (n < 1e-5) continue; pen.quad([a + d0 * A, y0 + h0, d0], [c - d0 * C, y0 + h0, d0], [c - d1 * C, y0 + h1, d1], [a + d1 * A, y0 + h1, d1], [0, -(d1 - d0) / n, (h1 - h0) / n], [[a, h0], [c, h0], [c, h1], [a, h1]]); } if (!A && prof[0][0] > 0.004 && lod < 2) pen.box(a, y0, 0, a + 0.001, y0 + Math.max(...prof.map(p => p[1])), prof[0][0], { skip: 'RFBDU' }); if (!C && prof[0][0] > 0.004 && lod < 2) pen.box(c - 0.001, y0, 0, c, y0 + Math.max(...prof.map(p => p[1])), prof[0][0], { skip: 'LFBDU' }); } };
@@ -171,7 +181,7 @@ export function shell(pen, L, z, o, H, cuts, bands) {
         if (o.crown && lod < 2) { pen.mat(M.PAINT, o.ceil.col, 20, 60); const c = Math.min(o.crown, H * 0.06); strip(H - c, lod ? [[0.01, 0], [c, c - 0.001]] : [[0.012, 0], [0.014, c * 0.12], [c * 0.22, c * 0.2], [c * 0.32, c * 0.42], [c * 0.62, c * 0.78], [c * 0.84, c * 0.86], [c * 0.86, c * 0.96], [c, c * 0.999]]); } }
       // openings
       for (const h of holesOf) { if (h[4] === 'win') { const g = (h[5].win.unit === undefined ? windowIn : showWindow)(pen, P, z, s, h, o, H); if (s.cap !== undefined) g.cap = true; lights.push(g); } else if (h[4] === 'door' && h[5].door?.glass) lights.push(glassDoor(pen, s, h, o)); else if (h[4] === 'door') { const t = doorIn(pen, P, z, s, h, o, shut); if (t) lights.push(t); } else if (h[4] === 'open' || h[4] === 'rail') { const p = s.parts.find(p => p.s0 < (h[0] + h[1]) * 500 && p.s1 > (h[0] + h[1]) * 500); if (p) { lights.push(rect(s, h, 1, { to: p.to, share: 1 })); if (!stair) reveal(pen, h, through(W, s, p), x => holesOf.some(q => q !== h && /open|rail/.test(q[4]) && Math.min(Math.abs(q[0] - x), Math.abs(q[1] - x)) < 0.02), o); const e = stair ? -0.004 : -0.09; shut(p.to, () => pen.quad([h[0], h[2], e], [h[1], h[2], e], [h[1], h[3], e], [h[0], h[3], e], [0, 0, 1])); } } }
-      for (const [a, c] of rails) railing(pen, a, c, o); for (const p of s.parts) if (p.to >= 0 && P.zones[p.to].use === 'lift' && p.s1 - p.s0 > 900 && z.home < 0) liftDoor(pen, (p.s0 + p.s1) / 2000, o);
+      for (const [a, c] of rails) railing(pen, a, c, o);
     });
   });
   if (z.ramp) driveSlope(pen, z.ramp, o);
@@ -302,7 +312,51 @@ function garageDoor(pen, a, c, y1, o) {
   pen.mat(M.PAINT, '#565954', 77, 30);
   pen.quad([l, -0.015, f], [r, -0.015, f], [r, y, f], [l, y, f], [0, 0, 1]);
   const n = 4, h = y1 / n; pen.mat(M.PAINT, blend(o.white, '#b9b2a4', 0.4), 77, 30); pen.quad([a, 0, -0.1], [a, y1, -0.1], [a, y1, 0], [a, 0, 0], [1, 0, 0]); pen.quad([c, 0, -0.1], [c, y1, -0.1], [c, y1, 0], [c, 0, 0], [-1, 0, 0]); pen.quad([a, y1, -0.1], [c, y1, -0.1], [c, y1, 0], [a, y1, 0], [0, -1, 0]); for (let i = 0; i < n; i++) { pen.box(a, h * i + 0.004, -0.13, c, h * (i + 1) - 0.004, -0.1, { skip: 'BLR' }); if (pen.lod < 2) for (let k = 0; k < 5; k++) { const x = a + (c - a) * (k + 0.5) / 5; pen.box(x - 0.025, h * i + 0.01, -0.1, x + 0.025, h * (i + 1) - 0.01, -0.07, { skip: 'B' }); } } if (pen.lod) return; pen.mat(M.METAL, '#8d8f90', 30, 110); for (const x of [a - 0.03, c + 0.03]) { pen.box(x - 0.02, 0, 0.0, x + 0.02, y1 + 0.1, 0.05); pen.rod([x, y1 + 0.12, 0.05], [x, y1 + 0.16, 2.1], 0.02); } pen.rod([a - 0.1, y1 + 0.2, 0.12], [c + 0.1, y1 + 0.2, 0.12], 0.022); pen.rod([a + 0.1, y1 + 0.2, 0.12], [(a + c) / 2 - 0.1, y1 + 0.2, 0.12], 0.045); }
-function liftDoor(pen, m, o) { const w = 0.46, h = 2.08; pen.mat(M.METAL, '#8f8f8c', 12, 85); pen.box(m - w - 0.07, 0, 0, m - w, h + 0.07, 0.03, { skip: 'BD' }).box(m + w, 0, 0, m + w + 0.07, h + 0.07, 0.03, { skip: 'BD' }).box(m - w, h, 0, m + w, h + 0.07, 0.03, { skip: 'BLR' }); pen.mat(M.METAL, '#a5a4a0', 44, 70); pen.quad([m - w, 0, 0.004], [m - 0.002, 0, 0.004], [m - 0.002, h, 0.004], [m - w, h, 0.004], [0, 0, 1]); pen.quad([m + 0.002, 0, 0.004], [m + w, 0, 0.004], [m + w, h, 0.004], [m + 0.002, h, 0.004], [0, 0, 1]); pen.mat(M.METAL, o.metal, 3, 70); pen.box(m + w + 0.18, 1.02, 0, m + w + 0.28, 1.24, 0.008, { skip: 'B' }); pen.mat(M.PLASTIC, '#e8e0c8', 3, 200); if (pen.lod < 2) pen.cyl(0, 0, 0, 0.001, 0.001); }
+// The lift serves the landing facing its doors, never the adjacent
+// rooms or the side beside a flight. Keep the door centred on the
+// shaft at every stop. Distances along the wall, in millimetres.
+export function liftOpening(P, z, s, p) {
+  if (!P.lift || z.home >= 0 || !z.public ||
+      P.zones[p.to]?.use !== 'lift' || !/^(lobby|corridor|hall)$/.test(z.use)) return;
+  const { axis, side, rect } = P.lift, a = axis === 'x' ? 0 : 1;
+  if (s.n[1 - a] * (side ? -1 : 1) < .94) return;
+  const m = ((rect[a] + rect[a + 2]) / 2 - s.a[a]) / s.t[a];
+  // Each pair of sliding leaves parks in a pocket half as wide as
+  // the pair. Allow for shaft walls, 70 mm jambs and the call plate.
+  const width = rect[a + 2] - rect[a], half = width >= 1610 ? 460 : 400;
+  if (width < 1430 || m - p.s0 < half + 80 || p.s1 - m < half + 80) return;
+  // Basement lobbies can have a low ceiling. Shorten the header
+  // before the leaves and keep the full headroom a person needs.
+  const over = s.top ? under(s.top, m - half - 70, m + half + 70) : Infinity;
+  const top = Math.min(2150, Math.floor(Math.min(z.h * 1000, over)) - 5);
+  if (top < 2030) return;
+  const right = p.s1 - m >= half + 170;
+  const button = right ? Math.min(m + half + 230, p.s1 - 50) : Math.max(m - half - 230, p.s0 + 50);
+  if (Math.abs(button - m) < half + 120) return;
+  // A visitor at the button needs space for both shoulders.
+  const call = Math.max(390, Math.min(button, s.L - 390));
+  return { m, half, button, call, top };
+}
+
+function liftDoor(pen, m, w, b, top, o) {
+  const h = Math.min(2.08, Math.max(2, top - 0.05));
+  pen.mat(M.METAL, '#8f8f8c', 12, 85);
+  pen.box(m - w - 0.07, 0, 0, m - w, top, 0.03, { skip: 'BD' })
+    .box(m + w, 0, 0, m + w + 0.07, top, 0.03, { skip: 'BD' })
+    .box(m - w, h, 0, m + w, top, 0.03, { skip: 'BLR' });
+  pen.mat(M.METAL, '#a5a4a0', 44, 70);
+  for (let i = -2; i < 2; i++) {
+    const x0 = m + i * w / 2 + 0.002, x1 = m + (i + 1) * w / 2 - 0.002;
+    const d = i === -2 || i === 1 ? 0.004 : 0.009;
+    pen.quad([x0, 0, d], [x1, 0, d], [x1, h, d], [x0, h, d], [0, 0, 1]);
+  }
+  pen.mat(M.METAL, o.metal, 3, 70);
+  pen.box(b - 0.04, 1.02, 0, b + 0.04, 1.24, 0.008, { skip: 'B' });
+  if (pen.lod < 2) {
+    pen.mat(M.PLASTIC, '#e8e0c8', 3, 200);
+    pen.rod([b, 1.13, 0.007], [b, 1.13, 0.014], 0.019, { caps: true });
+  }
+}
 
 // ---- railings and stairs
 // The landing behind the street door and its steps, sunk into the floor or standing on it, with a rail where the hall is wider than they are. The walls beside it are drawn with the walls.

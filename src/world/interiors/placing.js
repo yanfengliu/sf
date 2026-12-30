@@ -2,7 +2,7 @@
 // Millimetres of the plan. A piece: { kind, room, at: [x, z] middle, n: [x, z] the way its front looks, w (along the wall), d, h, y (height above the floor), v (0..1, its own chance number) }.
 import { Grid, box, holds } from './shape.js';
 import { ceilingOf } from './trades.js';
-import { splitStair } from './solids.js';
+import { liftOpening, splitStair } from './solids.js';
 
 export const CELL = 100, dot = (a, b) => a[0] * b[0] + a[1] * b[1], side = n => [n[1], -n[0]]; // the right-hand side of something that looks towards n
 export const pick = (R, list) => list[Math.min(list.length - 1, Math.floor(R() * list.length))], chance = (R, p) => R() < p;
@@ -31,6 +31,18 @@ export class Room {
     Object.assign(this, { P, z, room, R, t, out, uses, from: out.length, F: new Floor(room), old: P.F.era === 'edwardian' || P.F.era === 'marina', A: room.area, H: Math.round(z.h * 1000) }); const b = this.F.b; this.mid = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; this.W = b[2] - b[0]; this.D = b[3] - b[1]; this.doors = [];
     for (const s of room.segs) s.open = s.parts.flatMap(p => p.to >= 0 && P.zones[p.to].use === 'stair' ? splitStair(P, z, s, p).filter(q => q[2] !== 'wall') : []); // where there is no wall: the way onto a flight, or a rail beside the hole
     for (const s of room.segs) for (const d of s.doors) { const m = [s.a[0] + s.t[0] * (d.s0 + d.s1) / 2, s.a[1] + s.t[1] * (d.s0 + d.s1) / 2], w = d.s1 - d.s0, wide = d.door?.kind === 'wide', step = d.sill > 60 && d.door?.b >= 0 ? (Math.max(1, Math.ceil(d.sill / 200 - 0.02)) - 1) * 250 : 0, deep = d.garage ? 0 : Math.min(wide ? 650 : Math.max(620, w), Math.min(this.W, this.D) * 0.6) + step; if (!d.garage) { this.F.take([m[0] + s.n[0] * deep / 2, m[1] + s.n[1] * deep / 2], s.n, w + 60, deep, 2); this.doors.push([m[0] + s.n[0] * (330 + step), m[1] + s.n[1] * (330 + step)]); } }
+    // Keep the lift door, its button and a place to stand clear.
+    if (P.lift && z.home < 0) for (const s of room.segs) for (const p of s.parts) {
+      const opening = liftOpening(P, z, s, p);
+      if (!opening) continue;
+      const { m, half, button, call } = opening;
+      const at = (u, depth) => s.a.map((v, i) => v + s.t[i] * u + s.n[i] * depth);
+      const lo = Math.min(m - half - 70, button - 40), hi = Math.max(m + half + 70, button + 40);
+      s.open.push([lo, hi, 'lift', m, call]);
+      this.F.take(at(m, 450), s.n, 2 * half + 320, 900, 2);
+      this.F.take(at(call, 450), s.n, 860, 900, 2);
+      this.doors.push(at(m, 360), at(call, 360));
+    }
     for (const f of P.stairs) for (const [to, p, q] of [[f.a, f.path[0], f.path[1]], [f.b, f.path.at(-1), f.path.at(-2)]]) { if (to !== z.id) continue; const l = Math.hypot(p[0] - q[0], p[2] - q[2]) || 1, n = [(p[0] - q[0]) / l, (p[2] - q[2]) / l]; this.F.take([p[0] + n[0] * 500, p[2] + n[1] * 500], n, f.w + 60, 1000, 2); this.doors.push([p[0] + n[0] * 420, p[2] + n[1] * 420]); } // and so does the floor before the first and after the last step of a flight
     if (z.step) { const r = z.step.rect; this.F.take([(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], [0, 1], r[2] - r[0], r[3] - r[1], 2); this.no = [r[0] - 60, r[1] - 60, r[2] + 60, r[3] + 60]; } // the steps behind the street door stay free, of rugs too
     for (const q of room.seats ?? []) this.F.take(q.at, q.n, q.w, q.d);

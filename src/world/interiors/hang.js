@@ -107,6 +107,11 @@ export function fitDoors({ P, W, F }) {
     const r = open(z);
     for (const s of room.segs) {
       r.wall.push(extent([s.a, s.b], s));
+      // Protect the full walk from a lift door to its call button
+      // throughout a neighbouring door's swing.
+      if (P.lift && P.zones[z].public) for (const [, , kind, m, call] of s.open ?? []) if (kind === 'lift') {
+        r.items.push(rect(along(s, (m + call) / 2, 360), s.n, Math.abs(m - call) / 2 + 310, 265, s));
+      }
       for (const o of s.doors) {
         const d = o.door;
         if (!d || o.garage) continue;
