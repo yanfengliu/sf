@@ -78,6 +78,20 @@ void main() {
 }`;
 const BAR_SHADOW_FRAG = `flat in float vShare; out vec4 o; void main() { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (n > vShare) discard; o = vec4(1.0); }`;
 
+// The run sphere includes the anchors plus 2.5 m. Bound every rotated
+// box and stroke from its anchor before testing a whole run behind a wall.
+function wallPad({ boxes, bars }) {
+  let r = 0;
+  for (let i = 0; i < boxes.length; i += 16) {
+    r = Math.max(r, Math.hypot(Math.abs(boxes[i]) + boxes[i + 4],
+      Math.abs(boxes[i + 1]) + boxes[i + 5], Math.abs(boxes[i + 2]) + boxes[i + 6]));
+  }
+  for (let i = 0; i < bars.length; i += 12) for (let j = i; j < i + 8; j += 4) {
+    r = Math.max(r, Math.hypot(bars[j], bars[j + 1], bars[j + 2]) + bars[j + 3]);
+  }
+  return Math.max(0, r - 2.5);
+}
+
 export class Things {
   // coarse(x, z): the coarse ground of the whole city, above which the file gives the height of each thing.
   // hung: what hangs on and between them, see tools/bake/things/strung.mjs.
@@ -90,6 +104,7 @@ export class Things {
     for (const r of this.list) { r.x = (r.x0 + r.x1) / 2; r.y = (r.y0 + r.y1) / 2; r.z = (r.z0 + r.z1) / 2; r.r = Math.hypot(r.x1 - r.x0, r.y1 - r.y0, r.z1 - r.z0) / 2 + 2.5; }
     this.nearRuns = new NearRuns(this.list);
     const T = tables(), F = THREE.FloatType, RGBA = THREE.RGBAFormat, R = this.R = new Float32Array(T.K * 4); KINDS.forEach((k, i) => R.set([0, farOf(k), k.h, 0], i * 4)); this.reach = dataTexture(R, T.K, 1, RGBA, F); const tThing = { value: dataTexture(D, 4096, D.length / 16384, RGBA, F) }, tReach = { value: this.reach }, own = this.own = { tThing, tReach, uZoom: this.uZoom = { value: 1 }, uPxW: this.uPxW = { value: 0.001 }, uTexel: this.uTexel = { value: 0.1 } }, tBox = { value: dataTexture(T.boxes, T.nB * 4, T.K, RGBA, F) }, tBar = { value: dataTexture(T.bars, T.nS * 3, T.K, RGBA, F) };
+    this.wallPad = wallPad(T);
     const box = gMaterial({ name: 'things', side: THREE.DoubleSide, vert: BOX_VERT, frag: BOX_FRAG, uniforms: { tList: { value: null }, ...own, tShape: tBox } }), bar = gMaterial({ name: 'things-bar', side: THREE.DoubleSide, vert: BAR_SHADOW, frag: 'void main() {}', shadowFrag: BAR_SHADOW_FRAG, uniforms: { tList: { value: null }, ...own, tShape: tBar } }).shadow; for (const m of [box.main, box.shadow, bar]) m.vertexShader = EXT + m.vertexShader;
     const strokes = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'things-far', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, uniforms: { ...engine.view, ...engine.skyU, ...engine.sky.haze, ...engine.ambient, ...engine.afar.u, uFrameNo: frame.uFrameNo, tList: { value: null }, ...lampU, uGain: frame.uGain, ...own, tShape: tBar }, vertexShader: EXT + BAR_VERT, fragmentShader: COMMON + VIEW + SKY_SAMPLE + AERIAL + SHLIGHT + AFAR + GAIN + BAR_FRAG });
     const quads = m => { const I = new Uint16Array(m * 6); for (let f = 0; f < m; f++) I.set([0, 1, 2, 0, 2, 3].map(v => v + f * 4), f * 6); const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(I, 1)); return g; }, gBox = quads(BOXES[2] * 3), gBar = quads(STROKES[2]), part = (v, k) => ({ start: v.map(() => 0), count: v.map(q => q * k) }), pB = part(BOXES, 18), pS = part(STROKES, 6), group = (scene, g, m, p, name) => new Group(engine, scene, g, m, p, { name, room: 4096 });
@@ -106,7 +121,22 @@ export class Things {
   // What a click has hit: the slimmest thing whose outline holds the point.
   find = p => { let best = null; for (const [, i] of this.around(p.x, p.y, p.z, 12)) { const o = i * 8, D = this.D, k = KINDS[D[o + 4]], y = p.y - D[o + 1]; if (k.flat || y < 0.03 || y > k.h + 0.2) continue; const a = D[o + 3], dx = p.x - D[o], dz = p.z - D[o + 2], c = Math.cos(a), s = Math.sin(a), u = dx * c - dz * s, v = dx * s + dz * c; if (Math.abs(u) > k.r + 0.12 || v > k.r + 0.12 || v < -(k.arm ?? k.r) - 0.12 || (k.arm && v < -k.r - 0.12 && y < k.h * 0.62)) continue; if (!best || k.r < best.k.r) best = { i, k, o }; } if (!best) return null; const { k, o } = best, D = this.D; return { title: k.label, text: this.say?.(best.i) ?? '', top: [D[o], D[o + 1] + k.h + 0.4, D[o + 2]], y0: D[o + 1] + 0.03, y1: D[o + 1] + k.h + 0.1, near: 0.2, round: [D[o], D[o + 2], k.r + 0.12] }; };
   // The furthest cells first, so that a near post lies over a far one.
-  draw(groups, reach, eye) { const L = []; for (const r of this.nearRuns.around(eye)) { const d = Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z); if (d - r.r > Math.min(r.far, reach) || sees(r.x, r.y, r.z, r.r) < 0) continue; r.d = d; L.push(r); } L.sort((a, b) => b.d - a.d); for (const G of groups) { G.spans(true); for (const r of L) G.span(r.size, r.a, r.n); G.spans(false); } return L.length; }
-  main(cam) { aim(cam); this.uZoom.value = this.zoomOf(cam); const e = this.engine, zoom = this.uZoom.value; this.uPxW.value = 2 / (cam.projectionMatrix.elements[5] * e.h); this.draw([this.boxes, this.bars], 1e9 / zoom, cam.position); this.wires?.draw(cam.position, zoom); this.plates?.draw(cam.position, zoom); this.signals?.update(this.clock?.() ?? frame.uTime.value); }
+  draw(groups, reach, eye, mask) {
+    const L = [];
+    for (const r of this.nearRuns.around(eye)) {
+      const d = Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z);
+      if (d - r.r > Math.min(r.far, reach) || sees(r.x, r.y, r.z, r.r) < 0) continue;
+      if (mask) {
+        // BAR_VERT widens a stroke by .75 pixels at either end.
+        const radius = r.r + this.wallPad;
+        if (mask.hides(r.x, r.y, r.z, radius + .75 * this.uPxW.value * (d + radius))) continue;
+      }
+      r.d = d; L.push(r);
+    }
+    L.sort((a, b) => b.d - a.d);
+    for (const G of groups) { G.spans(true); for (const r of L) G.span(r.size, r.a, r.n); G.spans(false); }
+    return L.length;
+  }
+  main(cam) { aim(cam); this.uZoom.value = this.zoomOf(cam); const e = this.engine, zoom = this.uZoom.value; this.uPxW.value = 2 / (cam.projectionMatrix.elements[5] * e.h); this.draw([this.boxes, this.bars], 1e9 / zoom, cam.position, e.opaque.roomMask); this.wires?.draw(cam.position, zoom); this.plates?.draw(cam.position, zoom); this.signals?.update(this.clock?.() ?? frame.uTime.value); }
   shadow(cam, eye) { const c = this.engine.shadows, i = c.cams.indexOf(cam); for (const l of [this.castBox, this.castBar]) l.forEach(g => { g.visible = false; }); if (i < 0) return; aim(cam); this.plates?.shadow(i, eye); if (cam.right < 30) return; this.uTexel.value = (cam.right - cam.left) / c.size; this.draw([this.castBox[i], this.castBar[i]], 1e9, eye); }
 }

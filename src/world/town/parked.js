@@ -95,6 +95,11 @@ export class Parked {
     for (const r of list) { r.x = (r.x0 + r.x1) / 2; r.y = (r.y0 + r.y1) / 2 + 0.8; r.z = (r.z0 + r.z1) / 2; r.r = Math.hypot(r.x1 - r.x0, r.y1 - r.y0 + 2, r.z1 - r.z0) / 2 + 3; }
     this.rows = parkingRows(list);
     const pool = carModels({ far: [22, 70, NEAR] }), least = carModels({ far: [1, 2, 3, 4] }), S = new Float32Array(VERTS * 4 * least.length); least.forEach((m, i) => S.set(shape(m.lods[3].geo, carSizes[i]), i * VERTS * 4));
+    // Cell and row spheres already have 3 m around each anchor. A car
+    // may pitch and roll, so use the longest rotated vertex from its seat.
+    let extent = 0;
+    for (let i = 0; i < S.length; i += 4) extent = Math.max(extent, S[i] ** 2 + S[i + 1] ** 2 + S[i + 2] ** 2);
+    this.wallPad = Math.max(0, Math.sqrt(extent) - 3);
     const none = new THREE.Matrix4().makeScale(0, 0, 0); this.pools = pool.map(m => new LodSet(engine, m.lods, Array.from({ length: ROOM }, () => ({ m: none, tint: [1, 1, 1] })), { ...m.opts, loose: true })); this.used = pool.map(() => 0); this.none = none;
     const mat = this.mat = gMaterial({ name: 'parked', side: THREE.DoubleSide, vert: VERT, frag: FRAG, uniforms: { tList: { value: null }, tCar: { value: dataTexture(D, 4096, D.length / 16384, THREE.RGBAFormat, THREE.FloatType) }, tShape: { value: dataTexture(S, VERTS, least.length, THREE.RGBAFormat, THREE.FloatType) }, uSpan: { value: new THREE.Vector3(NEAR, FAR, 0) }, uLots: { value: 1 }, uPaint: { value: paints.map(p => new THREE.Vector3(...p.tint)) }, uSize: { value: carSizes.map(s => new THREE.Vector4(s.length, s.width, s.height, s.wheelbase)) } } }); for (const x of [mat.main, mat.shadow]) x.vertexShader = EXT + x.vertexShader;
     const I = new Uint16Array(FACES.length * 6); FACES.forEach((_, f) => I.set([0, 1, 2, 0, 2, 3].map(v => v + f * 4), f * 6)); const geo = new THREE.BufferGeometry(); geo.setIndex(new THREE.BufferAttribute(I, 1)); const part = { start: [0], count: [I.length] }, group = (scene, m, name) => new Group(engine, scene, geo, m, part, { name, room: 4096 });
@@ -110,20 +115,22 @@ export class Parked {
     const cam = this.engine.camera, eye = cam.position, zoom = Math.max(1, Math.tan(cam.fov * Math.PI / 360) / WIDE); if (this.at.distanceTo(eye) < 7 && Math.abs(zoom - this.zoom) < 0.02) return; this.at.copy(eye); this.zoom = zoom; let R = NEAR / zoom; const ground = this.ground(eye.x, eye.z), up = Math.max(0, eye.y - ground), flat = up < R ? Math.sqrt(R * R - up * up) : 0, near = flat ? this.around(eye.x, eye.z, flat + 16) : [], D = this.D, n = this.pools.map(() => 0);
     for (const [d, i] of near) { const m = D[i * 8 + 6] & 15; if (n[m] >= ROOM) { R = Math.min(R, Math.hypot(d, up)); break; } this.pools[m].set(n[m]++, this.matrix(i), paints[D[i * 8 + 6] >> 4 & 31].tint); } this.pools.forEach((p, m) => { for (let k = n[m]; k < this.used[m]; k++) p.set(k, this.none); this.used[m] = n[m]; }); this.mat.main.uniforms.uSpan.value.x = R; this.mat.main.uniforms.uSpan.value.y = FAR * 1;
   }
-  draw(G, reach, eye) {
+  draw(G, reach, eye, mask) {
     G.spans(true);
     for (const row of this.rows) {
       const inside = sees(row.x, row.y, row.z, row.r);
       if (inside < 0 || Math.hypot(row.x - eye.x, row.y - eye.y, row.z - eye.z) - row.r > reach) continue;
+      if (mask && mask.hides(row.x, row.y, row.z, row.r + this.wallPad)) continue;
       for (let i = row.a; i < row.b; i++) {
         const r = this.list[i];
         if ((!inside && sees(r.x, r.y, r.z, r.r) < 0) || Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z) - r.r > reach) continue;
+        if (mask && mask.hides(r.x, r.y, r.z, r.r + this.wallPad)) continue;
         G.span(0, r.a, r.b - r.a);
       }
     }
     G.spans(false);
   }
-  main(cam) { aim(cam); this.mat.main.uniforms.uSpan.value.y = FAR * WIDE / Math.tan(cam.fov * Math.PI / 360); this.draw(this.view, this.mat.main.uniforms.uSpan.value.y, cam.position); }
+  main(cam) { aim(cam); this.mat.main.uniforms.uSpan.value.y = FAR * WIDE / Math.tan(cam.fov * Math.PI / 360); this.draw(this.view, this.mat.main.uniforms.uSpan.value.y, cam.position, this.engine.opaque.roomMask); }
   shadow(cam, eye) { const n = this.engine.shadows.cams.indexOf(cam); this.casts.forEach(g => { g.visible = false; }); const G = this.casts[n]; if (!G || cam.right < 100 && !cam.isPerspectiveCamera) return; aim(cam); this.draw(G, 1e9, eye); }
   find = p => { for (const [, i] of this.around(p.x, p.z, 4)) { const D = this.D, o = i * 8, m = D[o + 6] & 15, s = carSizes[m], a = D[o + 3], c = Math.cos(a), q = Math.sin(a), dx = p.x - D[o], dz = p.z - D[o + 2]; if (Math.abs(dx * c - dz * q) > s.width / 2 + 0.15 || Math.abs(dx * q + dz * c) > s.length / 2 + 0.15 || p.y > D[o + 1] + s.height + 0.5 || p.y < D[o + 1] - 1) continue;
     const g = lean(a, D[o + 4], D[o + 5]), col = paints[D[o + 6] >> 4 & 31].name; return { title: `Parked ${CAR[s.name]}`, text: col[0].toUpperCase() + col.slice(1), parked: [D[o], D[o + 2]], top: [D[o], D[o + 1] + s.height + 0.5, D[o + 2]], y0: D[o + 1] + 0.05, y1: D[o + 1] + s.height + 0.25, slope: [g[0], g[1], D[o], D[o + 2]], near: 0.2, ring: { p: corners(D[o], D[o + 2], a, s.width, s.length), grow: [0, 0, 0, 0] } }; } return null; };
