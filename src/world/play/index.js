@@ -40,8 +40,23 @@ export class Play {
     fetch('/world/play.json').then(r => r.ok && !/html/.test(r.headers.get('content-type') || '') ? r.json() : null, () => null).then(b => b && this.set(b));
   }
   // Everything that stands somewhere: baskets, goals and the equipment of the bake.
+  link(structures) {
+    this.structures = structures;
+    for (const [id, support] of this.supports) support.work = structures.find(w => w.id === id);
+  }
   set(b) {
-    const old = this.swings; this.swings = []; for (const g of grounds(b?.grounds)) for (const s of g.swings) this.swings[s.n] = old[s.n] ?? { ...s, a: 0, a0: 0, p: 0, t0: 0, long: 0, big: 0, seen: -9 }; const items = this.items = [], stand = (part, x, y, z, dir, size = 1, one, two) => items.push({ part: this.part[part], far: this.part[part + '-far'], x, y, z, dir, size, one, two }), S = SPORT;
+    const old = this.swings;
+    this.swings = [];
+    this.supports ??= new Map();
+    for (const g of grounds(b?.grounds)) {
+      // Baked frames are in this draw. A separate structure may
+      // arrive before or after the playground inventory.
+      const id = g.structure;
+      if (id && !this.supports.has(id)) this.supports.set(id, { show: 0, work: this.structures?.find(w => w.id === id) });
+      const support = this.supports.get(id);
+      for (const s of g.swings) this.swings[s.n] = old[s.n] ?? { ...s, support, a: 0, a0: 0, p: 0, t0: 0, long: 0, big: 0, seen: -9 };
+    }
+    const items = this.items = [], stand = (part, x, y, z, dir, size = 1, one, two) => items.push({ part: this.part[part], far: this.part[part + '-far'], x, y, z, dir, size, one, two }), S = SPORT;
     for (const [s, x, z, t, L, W, y] of b?.courts ?? []) { const c = Math.cos(t), n = Math.sin(t); if (s === S.BASKETBALL || s === S.HALF) for (const e of s === S.HALF ? [-1] : [-1, 1]) { const k = Math.min(1, Math.max(0.7, W / 15.24)), u = e * (L / 2 - 1.575 * k); stand('hoop', x + u * c, y, z + u * n, Math.atan2(-e * c, -e * n)); } else if (s === S.SOCCER) for (const e of [-1, 1]) stand(W > 42 ? 'goal' : 'smallgoal', x + e * L / 2 * c, y, z + e * L / 2 * n, Math.atan2(-e * c, -e * n)); }
     for (const g of b?.grounds ?? []) for (const [part, x, y, z, dir, size] of g.kit) stand(part, x, y, z, dir, size, ...TINTS[g.tint % TINTS.length]); for (const s of b?.spots ?? []) for (const q of s[8] ?? []) stand(...q);
     for (const [x, y, z, dir, reach] of b?.goals ?? []) stand(reach < 1 ? 'compact' : 'upright', x, y, z, dir);
@@ -62,7 +77,20 @@ export class Play {
       while (b.q.length > 1 && b.q[1].t0 <= C) b.q.shift(); const q = b.q[0], gone = q && (q.how === 3 ? q.t0 <= C : C > q.t1 + 0.5); if (!q || gone && b.q.length < 2) { this.balls.delete(id); this.slots.push(b.slot); continue; } if (gone) { b.x = NaN; continue; } /* out of sight in a glove or under an arm, and it comes out again */ if (C < q.t0) continue; const T = q.T, u = Math.min(1, (C - q.t0) / T), x = q.x0 + (q.x1 - q.x0) * u, z = q.z0 + (q.z1 - q.z0) * u, y = q.y0 + (q.y1 - q.y0) * u + (q.how === 1 ? 0.5 * G * T * T * u * (1 - u) : 0), r = SIZE[b.kind], go = Math.hypot(x - b.x, z - b.z), o = b.slot * STEP * 4, first = b.x !== b.x || go > 3; if (go > 0.004 && q.how !== 2) b.dir = Math.atan2(q.x1 - q.x0, q.z1 - q.z0); const a0 = b.a; if (!first) b.a = (b.a - go / r * (q.how ? 0.35 : 1)) % 62.831853; A[o] = x; A[o + 1] = y; A[o + 2] = z; A[o + 3] = b.dir; A[o + 4] = b.a; A[o + 5] = first || Math.abs(b.a - a0) > 9 ? b.a : a0; A[o + 6] = 0; A[o + 7] = r; A[o + 8] = first ? x : b.x; A[o + 9] = first ? y : b.y; A[o + 10] = first ? z : b.z; b.x = x; b.y = y; b.z = z; top = Math.max(top, b.slot + 1); any = true;
       const d = Math.hypot(x - e.x, y - e.y, z - e.z), w = (REACH[b.kind] - d * zoom) / (REACH[b.kind] * 0.25); if (w > 0) see.push([P.tennis + b.kind, b.slot, Math.min(1, w), d, x, y, z, 0.3, true]);
     }
-    let moved = false; this.swings.forEach((s, i) => { const on = s.seen === this.frame, a = on ? s.a : 0, a0 = on ? s.a0 : 0, o = (BALLS + i) * STEP * 4; if (A[o + 4] !== a || A[o + 5] !== a0) { A[o + 4] = a; A[o + 5] = a0; moved = true; } const d = Math.hypot(s.x - e.x, s.y - e.y, s.z - e.z), w = (FAR - d * zoom) / (FAR * FADE); if (w > 0) see.push([P.seat, BALLS + i, Math.min(1, w), d, s.x, s.y + 1, s.z, 2.2, on]); });
+    // Chains, seats and supporting steel must fade together,
+    // including while detail transfers between the two versions.
+    for (const support of this.supports.values()) {
+      const w = support.work;
+      support.show = Math.min(1, (w?.far?.lines?.show ?? 0) + (w?.near?.lines?.show ?? 0));
+    }
+    let moved = false;
+    this.swings.forEach((s, i) => {
+      const on = s.seen === this.frame, a = on ? s.a : 0, a0 = on ? s.a0 : 0, o = (BALLS + i) * STEP * 4;
+      if (A[o + 4] !== a || A[o + 5] !== a0) { A[o + 4] = a; A[o + 5] = a0; moved = true; }
+      const d = Math.hypot(s.x - e.x, s.y - e.y, s.z - e.z);
+      const w = Math.min(s.support?.show ?? 1, (FAR - d * zoom) / (FAR * FADE));
+      if (w > 0) see.push([P.seat, BALLS + i, w, d, s.x, s.y + 1, s.z, 2.2, on]);
+    });
     this.items.forEach((s, i) => {
       const d = Math.hypot(s.x - e.x, s.y - e.y, s.z - e.z), f = d * zoom, w = (SEEN - f) / (SEEN * FADE);
       if (w <= 0) return;

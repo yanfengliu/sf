@@ -14,6 +14,29 @@ const p = await b.newPage({ viewport: { width: 1600, height: 900 } }), errs = []
 await p.goto((process.env.SF_PAGE ?? 'http://localhost:5211') + '/' + (process.env.SF_HOUR ? `?t=${process.env.SF_HOUR}${process.env.SF_DAY ? `&day=${process.env.SF_DAY}` : ''}` : '')); const T0 = Date.now(); await p.waitForFunction(() => window.sf?.engine?.sets?.some(s => s.moves && s.tAtlas && s.ready?.length) && sf.groundAt || window.sf?.failed, null, { timeout: 100000 });
 if (await p.evaluate(() => !!sf.failed)) throw new Error('City failed to load');
 fs.mkdirSync('.cache/shots', { recursive: true });
+// Inspect every animation frame during arrival. A single photograph
+// can miss seats appearing a few frames before their support.
+if (only.includes('civic')) await p.evaluate(() => {
+  const report = window.swingArrival = { air: 0, count: 0, steel: 0 };
+  const sample = () => {
+    const camera = sf.engine.camera.position;
+    if (Math.hypot(camera.x - 246, camera.z - 2492) > 12) {
+      requestAnimationFrame(sample);
+      return;
+    }
+    const play = sf.engine.sets.find(o => o.swings);
+    const w = sf.dress?.landmarks?.works?.list?.find(o => o.id === 'civic-center-plaza');
+    const steel = (w?.far?.lines?.show ?? 0) + (w?.near?.lines?.show ?? 0);
+    let count = 0;
+    for (const item of play?.see ?? []) if (item[0] === play.part?.seat &&
+        Math.hypot(item[4] - 224, item[6] - 2478) < 125 && item[2] > 0) count++;
+    if (count && steel <= 0) report.air++;
+    report.count = Math.max(report.count, count);
+    report.steel = Math.max(report.steel, steel);
+    requestAnimationFrame(sample);
+  };
+  sample();
+});
 const look = () => p.evaluate(([x, z, r]) => {
   const F = sf.engine.sets.find(s => s.moves && s.tAtlas && s.ready?.length), P = sf.engine.sets.find(s => s.swings), W = 13, RING = 16, K = F.ready.length / F.people.length, out = {}; let there = 0, playing = 0, unready = 0, nothing = 0;
   for (let s = 0; s < F.top; s++) {
@@ -35,6 +58,12 @@ const shoot = async (f, n = 0) => { const u = await picture(), b = Buffer.from(u
 const picture = () => p.evaluate(() => new Promise(ok => { const P = sf.engine.pFinal; P.render = function (...a) { const v = Object.getPrototypeOf(P).render.apply(P, a); if (a[1]) return v; delete P.render; const c = document.createElement('canvas'); c.width = 1600; c.height = 900; c.getContext('2d').drawImage(sf.engine.r.domElement, 0, 0, 1600, 900); ok(c.toDataURL('image/jpeg', 0.88)); return v; }; })) /* right after the page has drawn: in a frame it leaves out the canvas is empty */;
 for (const n of only) { const q = PLACES[n] ?? spot(n); look.at = [...q.at, q.r]; await p.evaluate(v => { const y = sf.groundAt(v.look[0], v.look[2]); sf.setView({ ...v, look: [v.look[0], y + v.look[1], v.look[2]] }); }, q.view); const t0 = Date.now(); for (const t of at) { await p.waitForTimeout(Math.max(0, t * 1000 - (Date.now() - t0))); console.log(n, `${t} s there, page open ${((Date.now() - T0) / 1000).toFixed(0)} s`, JSON.stringify(await look())); await shoot(`.cache/shots/play-${n.replace(':', '')}-${t}.jpg`); } }
 if (errs.length) throw new Error('Page errors during activity check: ' + errs.join(' | '));
+if (only.includes('civic')) {
+  const arrival = await p.evaluate(() => window.swingArrival);
+  console.log('Civic Center swings', arrival);
+  if (arrival.air) throw new Error('The swings appeared before their frame');
+  if (arrival.steel > .99 && !arrival.count) throw new Error('Missing swing seats');
+}
 } finally {
   try { await Promise.all(b.contexts().map(c => c.close())); } finally { await b.close(); }
 }
