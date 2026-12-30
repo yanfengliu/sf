@@ -194,4 +194,69 @@ function follow(hz) {
 }
 const common = follow(60);
 for (const hz of [120, 240]) assert.deepEqual(follow(hz), common);
-console.log(common.length, 'shared times at 60, 120 and 240 Hz, with a visitor beside the path.');
+
+// A late arrival in Union Square reveals three strangers nearing
+// the far curb together. Give the last two room and keep their
+// original crossing times. Test the landing and the first step off it.
+{
+  const s = new Stream(), net = {};
+  s.place = () => [-6.5706, -66.189];
+  const first = {}, second = {};
+  const a = [-4.5137, -59.9223, 0, -5.014, -61.8375, 1.355, {}, first];
+  const b = [-4.716, -59.8616, 0, -5.1745, -61.8035, 1.3343, {}, second];
+  const c = [-4.9288, -59.7248, 0, -5.5936, -62.1578, 1.5777, {}, {}];
+  function join(p, near, { wait = 0, seen, hold, linked, party } = {}) {
+    const who = { k: 0, sent: -1, trail: seen ? [a] : [] };
+    const group = { who: [who], it: { walk: true }, sheet: { name: 'K4', net, x: 0, z: 0 } };
+    const row = { n: 3, i: [0], W: [[-7, p[5]]], wait: [1, wait], land: { 0: 4 },
+      H: [1.1, p === c ? 1.1 : .62], X: [-1.86, p === c ? -5.63 : -5.38],
+      Z: [-48.5, p === c ? -61.72 : -61.76] };
+    if (hold) row.hold = [0, 1];
+    if (linked) row.land[1] = 7;
+    if (party) group.who.push({});
+    const q = { x: p[0], z: p[1], y: NaN, x1: p[3], z1: p[4], y1: NaN, until: p[5] };
+    s.around = () => near;
+    s.joinWalk(group, who, q, row, 0);
+    assert.equal(q.until, p[5]);
+    assert(Math.hypot(q.x1 - p[3], q.z1 - p[4]) <= .041);
+    if (q.x !== p[0]) {
+      assert.equal(q.dir, Math.atan2(q.x1 - q.x, q.z1 - q.z));
+      const length = Math.hypot(p[3] - p[0], p[4] - p[1]);
+      assert(Math.abs(length - Math.hypot(q.x1 - q.x, q.z1 - q.z)) < 1e-6, 'preserve the stride');
+    }
+    return [q.x, q.z, 0, q.x1, q.z1, q.until, ...p.slice(6)];
+  }
+  const next = (p, x, z, t) => [...p.slice(3, 6), x, z, t, p[6], p[7]];
+  const middle = join(b, [a]);
+  const exitA = next(a, -5.6536, -65.8558, 4.2882);
+  const exitB = next(middle, -6.5706, -66.189, 4.2004);
+  const left = join(c, [a, exitA, middle, exitB]);
+  for (const hz of [60, 120, 240]) {
+    let close = 0, deep = 0;
+    for (let i = 0; i <= c[5] * hz; i++) {
+      const t = i / hz, person = t < b[5] ? middle : exitB;
+      const coord = (p, k) => p[k] + (p[k + 3] - p[k]) * (t - p[2]) / (p[5] - p[2]);
+      for (const other of [t < a[5] ? a : exitA, left]) {
+        const d = Math.hypot(coord(person, 0) - coord(other, 0), coord(person, 1) - coord(other, 1));
+        if (d < .42) close++;
+        if (d < .2) deep++;
+      }
+    }
+    assert(close / hz < 1.4 && deep === 0);
+  }
+  for (const p of [middle, left]) assert(Math.hypot(p[3] - p[0], p[4] - p[1]) / p[5] < 1.7);
+  assert.deepEqual(join(b, [a], { wait: 1 }), b, 'keep the wait at the curb');
+  assert.deepEqual(join(b, [a], { seen: true }), b, 'do not move an already visible person');
+  assert.deepEqual(join(b, [a], { party: true }), b, 'do not separate companions');
+  for (const opt of [{ hold: true }, { linked: true }]) {
+    assert.deepEqual(join(b, [a], opt).slice(3), b.slice(3), 'preserve linked landings');
+  }
+  net.barriers = [1]; net.blocked = () => true;
+  assert.deepEqual(join(b, [a]), b);
+  net.blocked = (x0, z0, x1, z1) => z1 < -64;
+  assert.deepEqual(join(b, [a]), b, 'check the next corner too'); net.barriers = null;
+  net.lakes = [1]; net.wet = () => true;
+  assert.deepEqual(join(b, [a]), b); net.lakes = null;
+  assert.deepEqual(join(b, [a, [-5.26, -59.72, 0, -5.26, -59.72, 2]]), b);
+}
+console.log(common.length, 'shared times at 60, 120 and 240 Hz, with a visitor beside the path. Checked a late crossing arrival.');

@@ -36,19 +36,24 @@ function meet(p, q, stats) {
   stats.seconds += Math.min(dt, mid + span) - Math.max(0, mid - span);
 }
 
-async function replay(sheet, x, z, day, hour) {
+async function replay(sheet, x, z, day, hour, late = false) {
   const s = new Stream({ reach: 144, most: 1650 });
   s.addNet(sheet, await read(sheet + '/net'));
   s.addFolk(await read('folk/' + day));
   s.setLights(light, 0);
   s.kids = kids;
-  s.addHour(sheet, hour, await read(sheet + '/' + day + '/' + hour));
+  const visits = await read(sheet + '/' + day + '/' + hour);
+  if (!late) s.addHour(sheet, hour, visits);
   const people = new Set(), slots = [], last = new Map(), grid = new Map();
   const stats = { close: 0, seconds: 0, turns: 0, jumps: 0, fast: 0 };
   const T = s.zero = (hour + .5) * 3600;
   s.jump(T, x, z);
-  for (let tick = 0; tick < seconds; tick += .25) {
-    const { come, n, pieces } = s.step(T + tick, x, z);
+  // Jumping before the hourly file arrives misses the warm-up.
+  // Use the five dispatches per second of the street replay here.
+  if (late) { s.step(T, x, z); s.addHour(sheet, hour, visits); }
+  const hz = late ? 5 : 4;
+  for (let tick = 0; tick < seconds * hz; tick++) {
+    const { come, n, pieces } = s.step(T + tick / hz, x, z);
     for (const [slot, id] of come) slots[slot] = id;
     for (let i = 0; i < n * PIECE; i += PIECE) {
       const [slot, move, ax, az, y, t, bx, bz, y1, end] = pieces.subarray(i, i + PIECE);
@@ -92,6 +97,7 @@ const routes = {
   hill: ['J3', 40, -60, 190, 14],
   hyde: ['J3', -7, -52, 179, 12],
   square: ['K4', 1000, 1510, 179, 12],
+  squareLate: ['K4', 1000, 1510, 179, 12, true],
   plaza: ['J5', 41, 2380, 190, 14],
   pier: ['K3', 1040, -648, 190, 12],
   market: ['K4', 970, 1670, 179, 17],
@@ -104,6 +110,7 @@ const limits = {
   hill:    [95, 8, 20, 5],
   hyde:    [66, 6, 12, 3],
   square:  [500, 108, 302, 22],
+  squareLate: [510, 120, 304, 17],
   plaza:   [40, 3, 4, 3],
   pier:    [220, 34, 115, 12],
   market:  [63, 3, 6, 2],

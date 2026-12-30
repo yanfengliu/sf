@@ -308,7 +308,8 @@ export class Stream {
     const j = s.i?.[p.k];
     if (g.it.walk && !p.trail?.length && q.y !== q.y && q.y1 !== q.y1 && s.H?.[j] > .8
         && (s.land?.[j] !== undefined || s.land?.[j - 1] !== undefined && hyp(s.X[j] - s.X[j - 1], s.Z[j] - s.Z[j - 1]) < .5)
-        && !s.wait[j + 1] && q.until < this.when(s, p.k, j + 1) - 1) {
+        && !s.wait[j + 1] && (q.until < this.when(s, p.k, j + 1) - 1 ||
+            g.who.length === 1 && s.H[j + 1] >= .5 && q.until - t > 1)) {
       this.pass(g, p, q, s, t, this.around(q.x, q.z, q.x1, q.z1, t, q.until, g, p), true);
       return;
     }
@@ -391,11 +392,12 @@ export class Stream {
     const dx = q.x1 - q.x, dz = q.z1 - q.z, l = hyp(dx, dz), dt = q.until - t;
     if (l < .7 || dt < .35) return;
     // Signed metres off the direct route at the nearest encounter.
-    let fraction = .5, side = 0, standing = false;
-    const clearance = (x0, z0, t0, x1, z1, t1, first) => {
+    let fraction = .5, side = 0, standing = false, encounter;
+    const clearance = (x0, z0, t0, x1, z1, t1, first, skip) => {
       let min = .6;
       const vx = (x1 - x0) / (t1 - t0), vz = (z1 - z0) / (t1 - t0);
       for (const o of near) {
+        if (skip && o[7] === skip) continue;
         const a = Math.max(o[2], t0), b = Math.min(o[5], t1);
         if (a >= b) continue;
         const u = (o[3] - o[0]) / (o[5] - o[2]), v = (o[4] - o[1]) / (o[5] - o[2]);
@@ -406,7 +408,7 @@ export class Stream {
         const sx = x + r * ix, sz = z + r * iz, d2 = sx * sx + sz * sz;
         if (d2 >= min * min) continue;
         min = Math.sqrt(d2);
-        if (first) { standing = !o[7]; fraction = (a + r - t0) / dt; side = (sz * dx - sx * dz) / l; }
+        if (first) { encounter = o; standing = !o[7]; fraction = (a + r - t0) / dt; side = (sz * dx - sx * dz) / l; }
       }
       return min;
     };
@@ -420,13 +422,58 @@ export class Stream {
     const tx = plaza ? dx : s.X[i + 1] - s.X[i], tz = plaza ? dz : s.Z[i + 1] - s.Z[i], span = hyp(tx, tz);
     if (span < .4 || tx * dx + tz * dz < .6 * l * span) return;
     if (cold) {
-      // Translate only the first unseen piece. Keep it inside both ends
-      // of the tapered strip with the same duration and velocity.
+      // Measure both ends of the unseen step against the width of
+      // the crossing there. Never move someone already in view.
       const nx = -tz / span, nz = tx / span;
       const a = (q.x - s.X[i]) * nz - (q.z - s.Z[i]) * nx, b = a + dx * nz - dz * nx;
-      if (a < 1 || a > span * .5 || b > span - 1.5) return; // leave late merges alone
+      if (a < 1) return;
       const ca = (q.x - s.X[i]) * nx + (q.z - s.Z[i]) * nz, cb = ca + dx * nx + dz * nz;
       const slope = (s.H[i + 1] - s.H[i]) / span, { net, x, z } = g.sheet;
+      // Near the far curb, shift the unseen start away from a walker
+      // heading the same way. Narrow the gap gradually toward the exit
+      // without delaying either person.
+      if (a > span * .5 || b > span - 1.5) {
+        if (g.who.length !== 1 || !encounter?.[7] || encounter[2] > t || encounter[6] === g ||
+            dt < 1 || s.H[i + 1] < .5 || l > 2.1 * dt || Math.abs(cb) > s.H[i + 1] + .01) return;
+        const vx = encounter[3] - encounter[0], vz = encounter[4] - encounter[1];
+        if ((!vx && !vz) || dx * vx + dz * vz < .9 * l * hyp(vx, vz)) return;
+        const mid = t + dt * .5, bx = q.x + dx * .5, bz = q.z + dz * .5;
+        if (clearance(q.x, q.z, t, bx, bz, mid) > .36) return;
+        for (let k = 0, sign = side < 0 ? -1 : 1; k < 2; k++, sign = -sign) {
+          // Half the offset is left at the midpoint, so allow
+          // twice the missing clearance when choosing the start.
+          const room = s.H[i] + a * slope - ca * sign;
+          const c = sign * Math.min(room - .03, .84, l * .35, 2 * (.42 - sign * side));
+          if (room < .25 || Math.abs(c) < .22) continue;
+          // If they meet right at the curb, allow 4 cm at the landing
+          // too. Leave waiting places and linked crossings alone.
+          const landing = i + 2 < s.n && !s.hold?.[i + 1] && s.land?.[i + 1] === undefined &&
+            this.when(s, p.k, i + 1) === q.until && encounter[5] >= q.until &&
+            before < .2 && fraction > .85 && sign * side > 0 ? sign * .04 : 0;
+          const endX = q.x1 + nx * landing, endZ = q.z1 + nz * landing;
+          if (Math.abs(cb + landing) > s.H[i + 1]) continue;
+          if (landing && (net.barriers || net.lakes)) {
+            const at = this.place(s, p.k, i + 2, OB);
+            if (net.barriers && net.blocked(endX - x, endZ - z, at[0] - x, at[1] - z) ||
+                net.lakes && net.wet(endX - x, endZ - z, at[0] - x, at[1] - z)) continue;
+          }
+          // Move the start along the strip too, to preserve the
+          // original step length, speed and phase at the next curb.
+          const across = cb + landing - ca - c;
+          if (Math.abs(across) >= l) continue;
+          const start = b - Math.sqrt(l * l - across * across), move = start - a;
+          if (start < 1 || Math.abs(move) > .2 || Math.abs(ca + c) > s.H[i] + start * slope - .02) continue;
+          const u = q.x + nx * c + nz * move, v = q.z + nz * c - nx * move;
+          if (net.barriers && net.blocked(u - x, v - z, endX - x, endZ - z)) continue;
+          if (net.lakes && net.wet(u - x, v - z, endX - x, endZ - z)) continue;
+          if (clearance(u, v, t, (u + endX) * .5, (v + endZ) * .5, mid) < .42 ||
+              clearance(u, v, t, endX, endZ, q.until) < before - 1e-7 ||
+              clearance(u, v, t, endX, endZ, q.until, false, encounter[7]) < .42) continue;
+          q.x = u; q.z = v; q.x1 = endX; q.z1 = endZ; q.dir = Math.atan2(endX - u, endZ - v);
+          return;
+        }
+        return;
+      }
       for (let k = 0, sign = side < 0 ? -1 : 1; k < 2; k++, sign = -sign) {
         const room = s.H[i] + Math.min(a * slope - ca * sign, b * slope - cb * sign);
         if (room < .12) continue;
