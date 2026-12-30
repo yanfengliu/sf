@@ -35,6 +35,41 @@ async function travelOfLabel(p, count) {
   }), count);
 }
 
+// Time the entry from the real click to its first settled draw.
+// The full test also waits for a stable label, reads 40 light
+// samples and saves a picture, long after control has returned.
+async function watchEntry(p) {
+  await p.evaluate(() => {
+    const button = document.querySelector('#card button');
+    window.__arrival = null;
+    button?.addEventListener('click', () => {
+      const start = performance.now(), w = sf.inside.walker, gaps = [];
+      let frame = sf.engine.frameNo, previous = start, first, ready;
+      function check() {
+        const now = performance.now(), ms = Math.round(now - start);
+        if (sf.engine.frameNo !== frame) {
+          frame = sf.engine.frameNo;
+          gaps.push(now - previous);
+          previous = now;
+          first ??= ms;
+          if (sf.exit.h) ready ??= ms;
+          if (sf.exit.h && !sf.controls.trip && !w.going) {
+            gaps.sort((a, b) => a - b);
+            window.__arrival = {
+              first, inside: ready, settled: ms, frames: gaps.length,
+              p95: Math.round(gaps[Math.ceil(gaps.length * .95) - 1]),
+              longest: Math.round(gaps.at(-1))
+            };
+            return;
+          }
+        }
+        if (ms < 60000) requestAnimationFrame(check);
+      }
+      requestAnimationFrame(check);
+    }, { capture: true, once: true });
+  });
+}
+
 async function visits(p) {
 await p.goto((process.env.SF_PAGE ?? 'http://localhost:5211') + '/'); await p.waitForFunction(() => window.sf?.inside?.open && sf.exit || window.sf?.failed, null, { timeout: 100000 });
 const HYDE = "sf.houses.find(r => r.no == 2310 && /HYDE/i.test(r.st))", near = (a, b, d) => Math.hypot(...a.map((v, i) => v - b[i])) < d;
@@ -67,11 +102,15 @@ let bad = 0; for (const [n, c] of Object.entries(CASES)) {
     await p.waitForTimeout(250);
     const span = await travelOfLabel(p, 16);
     if (Math.max(span.x, span.y) > 0.1) why.push(`entry label moved by ${span.x.toFixed(2)}, ${span.y.toFixed(2)} px`);
+    await watchEntry(p);
     const clicked = await p.click('#card button', { timeout: 4000 }).then(() => true, e => {
       why.push('entry click failed: ' + e.message.replace(/\s+/g, ' ').slice(0, 320));
       return false;
     });
-    if (clicked) await p.waitForFunction(() => sf.exit.h && !sf.controls.trip && !sf.inside.walker.going, null, { timeout: 60000 }).catch(() => why.push('never got in'));
+    if (clicked) {
+      await p.waitForFunction(() => window.__arrival, null, { timeout: 60000 }).catch(() => why.push('no settled indoor frame'));
+      console.log('  button entry (ms)', JSON.stringify(await p.evaluate(() => window.__arrival)));
+    }
     await p.evaluate(() => { const h = sf.exit.h, d = h && sf.exit.door(h); window.__door = d ? [d.x, d.z] : null; });
   } const light = await p.evaluate(() => new Promise(ok => { const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), L = [], draw = sf.engine.draw ?? null; c.width = 32; c.height = 18; void draw; const tick = () => { g.drawImage(document.querySelector('canvas'), 0, 0, 32, 18); const d = g.getImageData(0, 0, 32, 18).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; L.push(Math.round(s / d.length * 4 / 3)); if (L.length < 40) requestAnimationFrame(tick); else ok(L); }; requestAnimationFrame(tick); })); console.log('  light after arriving:', light.join(' ')); await p.waitForTimeout(300); const inside = await state(); await p.screenshot({ path: `.cache/shots/out-${n}-1.jpg`, type: 'jpeg', quality: 85 }); if (inside.inside === null) why.push('not inside'); if (!inside.button) why.push('no button inside');
   const t1 = Date.now(); if (c.out === 'button') await p.click('#out', { timeout: 4000 }).catch(() => why.push('the button cannot be clicked')); else if (c.out === 'door') { await p.mouse.click(300, 200); await p.waitForTimeout(600); const it = await p.evaluate(() => sf.select.item?.title); if (it) why.push(`the wall is ${it}`);
@@ -113,7 +152,7 @@ let bad = 0; for (const [n, c] of Object.entries(CASES)) {
     }, !!c.first);
     if (!visible) why.push('obstructed view on returning outside');
   }
-  if (s.inside !== null) why.push('still inside'); if (s.wall) why.push('in a wall'); if (s.button) why.push('the button stays'); if (!c.want(s, from)) why.push('in the wrong place'); if (why.length) bad++; console.log(why.length ? 'FAIL' : 'ok  ', n.padEnd(7), `in after ${((t1 - t0) / 1000).toFixed(1)} s, out after ${took.toFixed(1)} s`, JSON.stringify({ mode: s.mode, at: s.at, door: s.far }), why.join('; '));
+  if (s.inside !== null) why.push('still inside'); if (s.wall) why.push('in a wall'); if (s.button) why.push('the button stays'); if (!c.want(s, from)) why.push('in the wrong place'); if (why.length) bad++; console.log(why.length ? 'FAIL' : 'ok  ', n.padEnd(7), `entry checks ${((t1 - t0) / 1000).toFixed(1)} s, exit ${took.toFixed(1)} s`, JSON.stringify({ mode: s.mode, at: s.at, door: s.far }), why.join('; '));
 }
 console.log(bad ? `${bad} failed` : 'all ok', errs.length ? errs : ''); if (bad || errs.length) process.exitCode = 1;
 }
