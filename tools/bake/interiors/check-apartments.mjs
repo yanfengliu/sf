@@ -647,3 +647,46 @@ console.log('Three bedrooms no longer require crossing a bathroom.');
   }
 }
 console.log('Three bay WCs and three full bathrooms are accessible from private halls.');
+
+// In one flat the only bath wrapped around the stair. In the other
+// its long return was too narrow even for the pantry it became.
+for (const [id, unit, count, people, bath, sleeping] of [
+  [246, 0, 2, 1, 5, [6]], [692, 12, 15, 2, 139, [140, 144, 152]]
+]) {
+  const house = layout(all[id], openings(all[id]), known[id]), { P, F } = house;
+  const w = new Ways(ways(house)), own = i => P.zones[i]?.home === unit;
+  privateRooms(house, id, unit);
+  assert.deepEqual(P.lack, []);
+  assert.equal(P.homes.length, count);
+  assert.equal(P.tastes[unit].people, people);
+  assert(own(spotOf(house, { home: unit }, place, w).room));
+  const entry = w.doors.find(d => d.kind === 'front' && own(d.a)), start = side(entry, .34), y = entry.y;
+  const uses = F.uses.filter(u => u.unit === unit && !u.on && /^(sleep|wash|cook)$/.test(u.kind));
+  const beds = uses.filter(u => u.kind === 'sleep');
+  assert.deepEqual(beds.map(u => u.room), sleeping);
+  assert.equal(beds.reduce((n, u) => n + u.places, 0), 2 * sleeping.length);
+  assert(w.doors.some(d => d.a === bath && d.b === entry.a && d.w >= .85));
+  assert.deepEqual(uses.filter(u => u.room === bath).map(u => u.piece).sort(), ['toilet', 'tub', 'vanity']);
+  const fridge = F.pieces.find(p => own(p.room) && p.kind === 'fridge');
+  uses.push({ room: fridge.room, piece: 'fridge', at: fridge.at.map((v, j) => v + fridge.n[j] * (fridge.d / 2 + 320)) });
+  if (id === 246) {
+    assert(P.zones[6].area > 13 && P.zones[6].wins.length === 1);
+    assert(w.doors.some(d => d.a === 6 && d.b === entry.a && d.w >= .85));
+  } else {
+    const pantry = P.zones[194], shelves = F.pieces.filter(p => p.room === pantry.id && p.kind === 'shelf');
+    assert(pantry.name === 'pantry' && shelves.length >= 2);
+    assert(P.wets.get(pantry.k).includes(P.zones[bath]) && !P.wets.get(pantry.k).includes(pantry));
+    for (const p of shelves) {
+      const at = [300, 255, 340].map(d => p.at.map((v, j) => v + p.n[j] * (p.d / 2 + d)))
+        .find(([x, z]) => w.free(x / 1000, z / 1000, y, .24)?.room === pantry.id);
+      assert(at, 'blocked pantry shelf');
+      uses.push({ room: pantry.id, piece: 'shelf', at });
+    }
+  }
+  for (const u of uses) {
+    const end = u.at.map(v => v / 1000), tag = id + '/' + u.room + ' ' + u.piece;
+    assert.equal(w.free(...end, y, .24)?.room, u.room, tag);
+    privateTrip(w, i => own(i) && (i === u.room || !/^(bed|guest|bath|pantry)$/.test(P.zones[i].name)), start, end, y, tag);
+  }
+}
+console.log('Both private baths, four beds, pantry shelves and kitchen appliances passed.');
