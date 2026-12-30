@@ -1,7 +1,8 @@
 // Geometry checks for conservative wall occlusion. Project points on
 // the sphere by ray intersection, independently of the rejection test.
 import assert from 'node:assert/strict';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { BoxGeometry, Matrix4, OrthographicCamera, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { LodSet, assetMaterial } from '../src/world/assets.js';
 import { WallMask } from '../src/engine/occlusion.js';
 
 const m = new WallMask(), cam = new PerspectiveCamera(64, 16 / 9, .12, 20000);
@@ -81,3 +82,71 @@ for (let i = 0; i < 150; i++) {
 }
 assert.ok(spheres > 50000 && hidden > 10000 && seen > 30000);
 console.log(spheres, 'spheres,', hidden, 'rejected,', seen, 'on-screen points covered');
+
+// The same wall must hide a complete copy at every level, including glass.
+// Put a narrow doorway opposite a parked car and another car behind the wall.
+const eye = new PerspectiveCamera(64, 16 / 9, .12, 2000);
+const sun = new OrthographicCamera(-50, 50, 50, -50, .02, 500);
+const engine = {
+  r: { extensions: { get: () => null, has: () => false }, getContext: () => ({}) },
+  opaque: new Scene(), casters: new Scene(), forward: new Scene(),
+  sky: { env: {} }, shadows: { cams: [sun], size: 2048 }
+};
+const mat = assetMaterial({ instanced: true });
+const box = (x = 0, w = .5) => {
+  const g = new BoxGeometry(w, .5, .5).translate(x, 0, 0);
+  g.computeBoundingSphere();
+  return g;
+};
+const place = (x, z) => new Matrix4().makeTranslation(x, 0, z);
+const make = (matrices, far = box(), glass = box(), material = mat) => new LodSet(engine, [
+  { geo: box(), mat: material, glass, far: 22 }, { geo: far, mat: material, glass, far: 200 }
+], matrices.map(m => ({ m })), { loose: true });
+const stretch = new Matrix4().makeRotationY(Math.PI / 2).scale(new Vector3(1, .8, 16)).setPosition(-8, 0, -20);
+const slope = new Matrix4().makeRotationX(-.35).multiply(new Matrix4().makeShear(.4, .3, .1, .1, 14, 2)).setPosition(-8, 0, -20);
+const cars = make([place(0, -20), place(-14, -20), place(0, 20), stretch, slope]);
+const wide = make([place(-8, -20)], box(0, 9));
+const offset = make([place(-8, -20)], box(), box(5));
+const unknown = make([place(-8, -20)], new BoxGeometry(9, .5, .5));
+const sway = make([place(-14, -20)], box(), box(), { main: mat.main.clone(), shadow: mat.shadow });
+const shelves = engine.sets[0];
+function view(walls, yaw = 0, z = 0) {
+  eye.rotation.y = yaw; eye.position.z = z; eye.updateMatrixWorld();
+  engine.opaque.roomMask = m.set(eye, walls);
+  shelves.main(eye);
+}
+function draws(set, i, pass = 'view') {
+  const g = pass === 'shadow' ? set.shelf.casts[0] : set.shelf[pass];
+  let count = 0;
+  for (let k = 0; k < g.k; k++) if ((g.V[k] & 0xfffff) === set.base + i) count++;
+  return count;
+}
+view(opening);
+for (const pass of ['view', 'panes']) {
+  assert(draws(cars, 0, pass));
+  assert.equal(draws(cars, 1, pass), 0);
+  assert.equal(draws(cars, 2, pass), 0);
+  assert.equal(draws(cars, 3, pass), 2);
+  assert.equal(draws(cars, 4, pass), 2);
+  for (const set of [wide, offset, unknown, sway]) assert(draws(set, 0, pass));
+}
+sun.updateMatrixWorld(); shelves.shadow(sun, eye.position);
+assert(draws(cars, 1, 'shadow'));
+view(solid); assert.equal(draws(cars, 0), 0);
+view(solid, Math.PI); assert(draws(cars, 2));
+view(solid, 0, -1.95); assert(draws(cars, 1));
+view(null); assert(draws(cars, 0)); assert(draws(cars, 1, 'panes'));
+// Turn on the spot, pass the threshold and leave the room between frames.
+function turn(hz) {
+  const samples = [];
+  for (let k = 0; k <= hz; k++) {
+    const t = k / hz;
+    view(t < .8 ? opening : null, Math.PI * 2 * t, t < .6 ? 0 : -6 * (t - .6));
+    if (k % (hz / 60) === 0) samples.push([0, 1, 2, 3, 4].map(i => draws(cars, i)));
+  }
+  return samples;
+}
+const frames = turn(60);
+assert.deepEqual(turn(120), frames);
+assert.deepEqual(turn(240), frames);
+console.log('Room walls preserve detail, glass, sloping copies, turns, exits and shadows');

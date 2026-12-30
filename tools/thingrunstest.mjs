@@ -2,6 +2,7 @@
 // Substitute the entire file for the shortlist. Compare the same draw paths,
 // including ties, the sign limit and a shadow reach different from the eye's.
 import assert from 'node:assert/strict';
+import { WallMask } from '../src/engine/occlusion.js';
 import * as THREE from 'three';
 import { aim } from '../src/engine/batch.js';
 import { Things } from '../src/world/things/index.js';
@@ -44,3 +45,34 @@ fill(3200); const wide = close.near.length;
 fill(160); assert.equal(close.near.length, wide);
 fill(320); assert(close.near.length < wide / 2);
 console.log('Street runs match the full scan for', pieces, 'draw ranges');
+
+// A window looking down onto a sloping street. Both box and stroke passes
+// share the same visible runs. Widen the last stroke to touch the opening.
+const wall = new WallMask(), panels = [-5, -2, -.5, -2, 10, 13, 0, 1, .5, -2, 5, -2, 10, 13, 0, 1];
+const posts = [-280, 0, -260, -900].map((x, i) => ({
+  x, y: i * 5 + 2, z: -900, r: 5, far: 2400, size: 0, a: i, n: 1
+}));
+const group = () => ({ spans(on) { if (on) this.ids = []; }, span(part, id) { this.ids.push(id); } });
+const sun = new THREE.OrthographicCamera(-1500, 1500, 1500, -1500, .1, 3000);
+const street = Object.assign(Object.create(Things.prototype), {
+  wallPad: 14, nearRuns: new NearRuns(posts), boxes: group(), bars: group(),
+  castBox: [group()], castBar: [group()], uTexel: {}, uZoom: {}, uPxW: {},
+  engine: { h: 900, opaque: {}, shadows: { cams: [sun], size: 2048 } }
+});
+cam.position.set(0, 11.5, 0); cam.fov = 64; cam.aspect = 16 / 9;
+cam.rotation.set(0, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+street.engine.opaque.roomMask = wall.set(cam, panels);
+street.main(cam);
+assert.deepEqual(street.boxes.ids, [1]);
+assert.deepEqual(street.bars.ids, street.boxes.ids);
+sun.updateMatrixWorld(); street.shadow(sun, cam.position);
+assert.equal(street.castBox[0].ids.length, posts.length);
+assert.deepEqual(street.castBar[0].ids, street.castBox[0].ids);
+street.engine.h = 42;
+street.main(cam);
+assert.deepEqual(street.bars.ids, [2, 1]);
+street.engine.opaque.roomMask = null;
+street.main(cam);
+assert.deepEqual(street.boxes.ids, [3, 0, 2, 1]);
+assert.deepEqual(street.bars.ids, street.boxes.ids);
+console.log('Room walls preserve long strokes near an opening and keep both shadow lists');
