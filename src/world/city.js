@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { gMaterial, FLAG } from '../engine/materials.js';
-import { Tiles, release } from '../engine/batch.js';
+import { Tiles, release, spend } from '../engine/batch.js';
 import { SURF, SURF_GLSL, surfaces } from './surfaces.js';
 import { STREETS } from './places.js';
 import { GRID } from './sheets.js';
@@ -64,11 +64,13 @@ export const roads = { tRoads: { value: null }, tSoft: { value: null }, uRoads: 
 // Both lie in one table (a shader may only use so many pictures): the squares first, below them eight numbers per crosswalk.
 export const afar = { tTones: { value: null }, tCell: { value: null } }; const CW = 1024, CH = STREETS.farH / 16;
 export function openFar({ tone, data }) {
-  const t = afar.tTones.value = new THREE.DataTexture(data.tone.array, tone.W, tone.H, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  // These tables are immutable after upload. Keeping the tone pixels on the
+  // CPU would also hold the southern road rows that share their buffer.
+  const t = afar.tTones.value = spend(new THREE.DataTexture(data.tone.array, tone.W, tone.H, THREE.RedFormat, THREE.UnsignedByteType)); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
   const n = data.ck.array.length, rows = Math.ceil((n + 1) / CW), U = new Uint32Array(CW * (CH + rows * 4) * 2), A = new Float32Array(U.buffer), S = 16, W = STREETS.w / 16, H = CH, cells = new Uint16Array(U.buffer), { cq: { array: q }, ca: { array: a }, cr: { array: r }, ch: { array: h }, ck: { array: k } } = data, turn = v => v / 4096 * 2 * Math.PI;
   for (let i = 0; i < n; i++) { const id = i + 1, o = ((CH + Math.floor(id / CW) * 4) * CW + id % CW) * 2, x = q[i * 2] - tone.x0, z = q[i * 2 + 1] - tone.z0, ta = turn(a[i * 2]), da = turn(a[i * 2 + 1]), half = h[i] / 50; [[q[i * 2], q[i * 2 + 1]], [ta, da], [r[i * 2], r[i * 2 + 1]], [half, k[i]]].forEach((v, j) => A.set(v, o + j * CW * 2));
     const seen = new Set(); for (let s = -r[i * 2]; s <= r[i * 2 + 1] + 1; s += 2) for (const e of [-half, 0, half]) { const cx = Math.floor((x + Math.cos(ta) * s + Math.cos(da) * e) / S), cz = Math.floor((z + Math.sin(ta) * s + Math.sin(da) * e) / S), c = cz * CW + cx; if (cx < 0 || cz < 0 || cx >= W || cz >= H || seen.has(c)) continue; seen.add(c); for (let j = 0; j < 4; j++) if (!cells[c * 4 + j]) { cells[c * 4 + j] = id; break; } } }
-  const p = afar.tCell.value = new THREE.DataTexture(U, CW, CH + rows * 4, THREE.RGIntegerFormat, THREE.UnsignedIntType); p.internalFormat = 'RG32UI'; p.minFilter = p.magFilter = THREE.NearestFilter; p.generateMipmaps = false; p.needsUpdate = true;
+  const p = afar.tCell.value = spend(new THREE.DataTexture(U, CW, CH + rows * 4, THREE.RGIntegerFormat, THREE.UnsignedIntType)); p.internalFormat = 'RG32UI'; p.minFilter = p.magFilter = THREE.NearestFilter; p.generateMipmaps = false; p.needsUpdate = true;
 }
 // Bare rock and earth on slopes too steep for a picture from above, which would only show there as streaks. Beds of rock tilted like those of the Marin Headlands and Telegraph Hill, broken into blocks, with gullies running downhill.
 // crag() bends the normal n of the slope and says how deep (0) or proud (1) the spot lies; px: metres a pixel. Finer relief than two pixels is left out. cragCol() paints it: low is the aerial photo there, averaged over some twelve metres.
