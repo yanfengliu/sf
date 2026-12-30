@@ -12,7 +12,7 @@ import * as SH from './shaders.js';
 import { FROND } from './clear.js';
 import { PER, WIDE as ROW } from './table.js';
 import { CELL, WIDE, keyIn, layout } from './layout.js';
-import { Group, EXT, aim, sees, release } from '../../../engine/batch.js';
+import { Group, EXT, aim, sees, release, spend } from '../../../engine/batch.js';
 
 const dataTex = (arr, w, h, type, format, internal) => { const t = new THREE.DataTexture(arr, w, h, format, type); if (internal) t.internalFormat = internal; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; t.unpackAlignment = 4; return t; };
 const MAXC = 34000; let IDX = null; // shared index lists: 5-corner folded cards and plain quads
@@ -122,7 +122,10 @@ export class Forest {
   constructor(lib, src, { impostors = true, laid = null, reach = 0, ...more } = {}) { // reach: nothing of this wood is drawn further away than so many metres (0: no limit)
     const now = () => { const it = toLay(lib, src, more); let r; do r = it.next(); while (!r.done); return layout(...r.value); };
     this.lib = lib; const e = this.engine = lib.engine, T0 = performance.now(), { G, ...L } = laid ?? now(); Object.assign(this, L); const rows = G.length / (ROW * PER * 4);
-    this.stats = {}; this.impostors = impostors; this.reach = reach; const table = { tTree: { value: dataTex(G, ROW * PER, rows, THREE.UnsignedIntType, THREE.RGBAIntegerFormat, 'RGBA32UI') } }, S = lib.shared(), set = (scene, pass) => { const g = (q, mat, room, more) => new Group(e, scene, q.geo, mat[pass], q, { uniforms: { ...table, ...more }, name: mat[pass].name, room }); return { bark: g(S.bark, lib.barkMat), near: g(S.leaf, lib.leafMat), far: g(S.leaf, lib.farMat), imp: impostors ? g(S.quad, lib.impMat, 2048, { uFarS: { value: 1e5 }, uMinR: { value: 0 }, uReach: { value: 1e9 } }) : null }; };
+    // Every view, shadow and crown survey samples the same fixed texture.
+    // Culling uses the separate columns in L after the packed rows have gone.
+    const table = { tTree: { value: spend(dataTex(G, ROW * PER, rows, THREE.UnsignedIntType, THREE.RGBAIntegerFormat, 'RGBA32UI')) } };
+    this.stats = {}; this.impostors = impostors; this.reach = reach; const S = lib.shared(), set = (scene, pass) => { const g = (q, mat, room, more) => new Group(e, scene, q.geo, mat[pass], q, { uniforms: { ...table, ...more }, name: mat[pass].name, room }); return { bark: g(S.bark, lib.barkMat), near: g(S.leaf, lib.leafMat), far: g(S.leaf, lib.farMat), imp: impostors ? g(S.quad, lib.impMat, 2048, { uFarS: { value: 1e5 }, uMinR: { value: 0 }, uReach: { value: 1e9 } }) : null }; };
     this.positions = { texture: table.tTree.value, across: ROW, stride: PER };
     this.view = set(e.opaque, 'main'); this.casts = e.shadows.cams.map(() => set(e.casters, 'shadow'));
     const far = this.view.far, before = far.onBeforeRender;
