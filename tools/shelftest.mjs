@@ -1,7 +1,7 @@
 // node tools/shelftest.mjs — verify each shelf range before its first draw, including shadows and fades.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { merge, Group } from '../src/engine/batch.js';
+import { merge, Group, release } from '../src/engine/batch.js';
 
 const initial = {}, bound = {}, raw = a => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
 let vao = initial, bytes = 0;
@@ -76,4 +76,29 @@ for (const T of [Uint16Array, Uint32Array]) {
   check(a.geo.index, again.geo.index, 0, a.geo.index.count);
   for (const [k, attr] of Object.entries(a.geo.attributes)) check(attr, again.geo.attributes[k], 0, attr.count);
   console.log(T.name, full - start, 'bytes match for staged and complete uploads');
+}
+
+// A short index can still have a long draw list. Cross the restart
+// boundary after rebasing the second mesh, then draw it after upload.
+for (const n of [65535, 65536]) {
+  const engine = { r: { getContext: () => gl, extensions: { get: () => null, has: () => true } } };
+  const piece = (vertices, index) => new THREE.BufferGeometry()
+    .setAttribute('position', new THREE.BufferAttribute(new Float32Array(vertices * 3), 3))
+    .setIndex(new THREE.BufferAttribute(index, 1));
+  const first = Uint32Array.from({ length: 65538 }, (_, i) => i % 3), last = Uint16Array.of(0, 1, n - 4);
+  const m = merge([piece(3, first), piece(n - 3, last)], engine);
+  const width = n === 65535 ? 2 : 4, index = m.geo.index;
+  assert.equal(index.array.BYTES_PER_ELEMENT, width);
+  assert.deepEqual([...index.array.slice(-3)], [3, 4, n - 1]);
+  assert.deepEqual([...last], [0, 1, n - 4]);
+  assert.equal(m.count[0], first.length);
+  const draw = () => {
+    const group = new Group(engine, new THREE.Scene(), m.geo, new THREE.RawShaderMaterial(), m);
+    group.begin(); group.put(1, 7, 1); group.end();
+    assert.equal(group._multiDrawStarts[0], first.length * width);
+    assert.equal(group._multiDrawCounts[0], 3);
+  };
+  draw();
+  release(m.geo); index.onUploadCallback(); assert.equal(index.array, null);
+  draw();
 }
