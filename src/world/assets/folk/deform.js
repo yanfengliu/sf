@@ -79,14 +79,26 @@ const TURN = HEAD + /* glsl */`uniform highp sampler2D tPos, tTN; layout(locatio
 void main() { int i = point(); if (i >= vS.y) discard; ivec2 a = spot(vS.x + i); vec4 P = texelFetch(tPt, a, 0); uvec4 b = texelFetch(tBw, a, 0), r = texelFetch(tRg, a, 0), m = texelFetch(tMu, a, 0); vec3 n = vec3(0.0), bend = vec3(0.0), nb = unoct(P.w), S = vec3(0.0), X, Y; float c = 0.0, k1 = num(${SCALE}); across(nb, X, Y); bool cloth = (m.w & 255u) == 1u || (m.w & 255u) == 4u; vec3 nt = texelFetch(tTN, ivec2(gl_FragCoord.xy), 0).xyz; if ((b.w & 2u) == 0u && (r.x >> 16) != 65535u) { vec3 p = at(i), e0 = vec3(0.0), f; int k = 0; for (; k < 8; k++) { int j = next(r, k); if (j == 65535) break; vec3 e = at(j) - p; bend -= e / max(dot(e, e), 1e-8); c += 1.0; if (k > 0) { vec3 g = cross(e0, e); if (!cloth || dot(g, nt) > 0.12 * length(g)) n += g; } else f = e; e0 = e; if (cloth) { vec3 g = texelFetch(tPt, spot(vS.x + j), 0).xyz - P.xyz; vec2 d = vec2(dot(g, X), dot(g, Y)); d /= max(length(d), 1e-5); S += clamp(length(e) / max(k1 * length(g), 1e-4) - 1.0, -0.6, 0.6) * vec3(d * d, d.x * d.y); } } if ((b.w & 1u) == 1u) { vec3 g = cross(e0, f); if (!cloth || dot(g, nt) > 0.12 * length(g)) n += g; } }
   if (dot(n, n) < 1e-16) { vec4 r0, r1, r2; skin(tPose, vS.z, b, r0, r1, r2); n = vec3(dot(r0.xyz, nb), dot(r1.xyz, nb), dot(r2.xyz, nb)); } n = normalize(n); o = vec4(n, c > 0.0 ? clamp(2.0 * dot(n, bend) / c, 0.0, 400.0) : 20.0); S /= max(c, 1.0); oE = vec4(4.0 * S - vec3(S.x + S.y, S.x + S.y, 0.0), sqrt(weave(m).loose)); }`; // o.w: per metre
 
-const target = (type, second) => { const o = { type, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }, t = new THREE.WebGLRenderTarget(WIDE, SLOTS * TALL, second ? { ...o, count: 2 } : o); if (second) t.textures[1].type = second; return t; };
+// The quad shader addresses fixed strips of TALL rows. Keep the same
+// viewport when only slot zero has storage, so its texels land unchanged.
+const target = (type, second, slots = 1) => {
+  const o = { type, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false };
+  const t = new THREE.WebGLRenderTarget(WIDE, slots * TALL, second ? { ...o, count: 2 } : o);
+  t.viewport.w = SLOTS * TALL;
+  if (second) t.textures[1].type = second;
+  return t;
+};
 const F = THREE.FloatType, H = THREE.HalfFloatType;
 export class Deform {
   constructor(engine, L) {
-    this.engine = engine; this.k = 0; const u = v => ({ value: v }); this.aim = [target(F, H), target(F, H)]; this.state = [target(F, H), target(F, H)]; this.work = [target(F), target(F)]; this.nrm = target(H, H); this.faceT = data2(this.faces = new Float32Array(NUMBERS * SLOTS), NUMBERS, SLOTS, THREE.RedFormat, THREE.FloatType, 'R32F'); this.slots = new UniformRows(SLOTS, 4); this.uStep = u(new THREE.Vector4());
+    this.engine = engine; this.k = 0; const u = v => ({ value: v }); this.aim = [target(F, H), target(F, H)]; this.state = [target(F, H), target(F, H)]; this.work = [target(F), target(F)]; this.nrm = target(H, H); this.faceT = data2(this.faces = new Float32Array(NUMBERS), NUMBERS, 1, THREE.RedFormat, THREE.FloatType, 'R32F'); this.slots = new UniformRows(SLOTS, 4); this.uStep = u(new THREE.Vector4());
     const all = this.all = { uSlot: this.slots.uniform, uStep: this.uStep, uWind: frame.uWind, tPt: u(L.tPt), tBw: u(L.tBw), tMu: u(L.tMu), tRg: u(L.tRg), tSh: u(L.tSh), tFace: u(this.faceT), tPose: u(null), tTgt: u(null), tTgt0: u(null), tTN: u(null), tOld: u(null), tVel: u(null), tX: u(null), tPos: u(null) }; this.cam = new THREE.OrthographicCamera();
     const step = (name, frag) => { const m = new THREE.RawShaderMaterial({ name: 'folk-' + name, glslVersion: THREE.GLSL3, vertexShader: QUAD, fragmentShader: frag, uniforms: all, depthTest: false, depthWrite: false, side: THREE.DoubleSide }), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Uint8Array(4), 1)); g.setIndex([0, 1, 2, 1, 3, 2]); g.instanceCount = 0; const o = new THREE.Mesh(g, m), s = new THREE.Scene(); o.frustumCulled = false; s.add(o); s.matrixWorldAutoUpdate = false; return { s, g }; };
     this.steps = Object.fromEntries(Object.entries({ move: MOVE, start: START, guess: GUESS, solve: SOLVE, keep: KEEP, turn: TURN }).map(([k, f]) => [k, step(k, f)]));
+    engine.r.domElement?.addEventListener('webglcontextlost', () => {
+      for (const t of [...this.aim, ...this.state, ...this.work, this.nrm, this.faceT]) t.dispose();
+      this.restart = true;
+    });
     // The close passes are outside the main scene. Link them with the
     // other shaders and let the driver see each output format once.
     const mats = [];
@@ -125,6 +137,28 @@ export class Deform {
       for (const t of [a, b, one, two, normals]) t.dispose();
     }
   }
+  // Pay for a full cast once, when another actor joins. Preserve
+  // the previous targets, positions and velocities of an actor already
+  // moving. The other surfaces are completely overwritten by this frame.
+  expand(previous, keep) {
+    const r = this.engine.r, full = t => t.setSize(WIDE, SLOTS * TALL);
+    full(this.nrm);
+    for (const t of this.work) full(t);
+    for (const pair of [this.aim, this.state]) {
+      full(pair[previous ^ 1]);
+      const old = pair[previous];
+      if (!keep) { full(old); continue; }
+      const next = pair[previous] = target(F, H, SLOTS);
+      r.initRenderTarget(next);
+      r.copyTextureToTexture(old.texture, next.texture);
+      if (pair === this.state) r.copyTextureToTexture(old.textures[1], next.textures[1]);
+      old.dispose();
+    }
+    const faces = new Float32Array(NUMBERS * SLOTS);
+    faces.set(this.faces);
+    this.faceT.dispose();
+    this.faceT.image = { data: this.faces = faces, width: NUMBERS, height: SLOTS };
+  }
   // Each group starts with move. All following passes index the same
   // rows, and successive solve draws even share one program.
   group(list) {
@@ -143,7 +177,19 @@ export class Deform {
   }
   // near: people with a slot; young: those who just got one; poses: matrices of everybody (data), their textures now and a frame ago.
   frame(near, young, out, now, before, dt, time) {
-    const r = this.engine.r, U = this.all, auto = r.autoClear; dt = Math.min(dt, .04); this.k ^= 1; const k = this.k, j = k ^ 1, aim = this.aim, st = this.state; if (!near.length) return; this.started = true; r.autoClear = false; this.uStep.value.set(dt, time, 0, 0);
+    const r = this.engine.r, U = this.all, auto = r.autoClear;
+    this.k ^= 1;
+    if (!near.length) return;
+    const k = this.k, j = k ^ 1, aim = this.aim, st = this.state;
+    if (this.restart) {
+      if (r.getContext().isContextLost()) return;
+      this.restart = false;
+      young = near;
+    }
+    // A film's cast can start off camera. Size for the cast on its first
+    // draw, so walking up to the group never causes another allocation.
+    if (this.faces.length === NUMBERS && out.length > ROW) this.expand(j, this.started && near.length > young.length);
+    this.started = true; r.autoClear = false; dt = Math.min(dt, .04); this.uStep.value.set(dt, time, 0, 0);
     for (const p of young) p.flesh = null; for (const p of near) { const o = p.slot * NUMBERS; if (p.face) this.faces.set(p.face, o); else this.faces.fill(0, o, o + FACES); flesh(p, out, p.row * ROW, dt, time, this.faces, o); } this.faceT.needsUpdate = true;
     if (young.length) { this.group(young); U.tPose.value = before; this.run('move', aim[j], young); U.tTgt.value = aim[j].textures[0]; this.run('start', st[j], young); }
     this.group(near);
