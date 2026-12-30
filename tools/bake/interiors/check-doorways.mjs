@@ -246,6 +246,7 @@ const cases = process.env.CITY ? [[253, 682, 0]] : [
   // Walk through the open hall from the living room to the bath.
   [612, 271, 135, /^bath$/, 134], [1885, 32, 6],
   // Go from the corridor to the fixture or bedside and back.
+  [1034, 5, 0, /^bath$/, undefined, 'toilet'], [612, 263, 87, /^bath$/, undefined, 'tub'],
   [1885, 32, 0, /^bath$/, undefined, 'toilet'], [1885, 32, 6, /^bath$/, undefined, 'basin'],
   [612, 271, 321, /^bed$/, 134, 'bed'], [781, 92, 15, /^bath$/, undefined, 'tub'],
   // Around the serving opening and the return past the pantry.
