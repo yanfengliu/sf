@@ -403,7 +403,7 @@ export class Group extends Grouped {
   // parts: { start, count } index ranges. uniforms: per mesh, set just before drawing (the material is shared between groups).
   constructor(engine, scene, geo, mat, { start, count, supply }, { uniforms = {}, name = '', table = null, room = start.length } = {}) {
     super(geo, mat, room); teach(engine.r); Object.assign(this, { name, parts: start.length, first: start, len: count, table, own: { tList: { value: null }, ...uniforms }, bytes: wide(geo.index), gl: engine.r.getContext(), loop: !engine.r.extensions.has('WEBGL_multi_draw') });
-    this._multiDrawStarts.copies = this.num = new Int32Array(room); this.per = new Int32Array(start.length); this.at = new Int32Array(start.length); this.k = 0; this.visible = false; this.hold(1024); scene.add(this);
+    this._multiDrawStarts.copies = this.num = new Int32Array(room); this.per = new Int32Array(start.length); this.at = new Int32Array(start.length); this.k = 0; this.visible = false; this.hold(128); scene.add(this);
     this.onBeforeRender = () => {
       if (supply && geo.drawRange.count) supply(this.per, scene === engine.opaque); // skip the empty upload pass
       const u = this.material.uniforms; for (const k in this.own) u[k].value = this.own[k].value; this.material.uniformsNeedUpdate = true; if (this.loop) { let i = 0; this.gl.drawElements = (m, c, t, o) => this.gl.drawElementsInstanced(m, c, t, o, this.num[i++]); }
@@ -411,24 +411,37 @@ export class Group extends Grouped {
     if (this.loop) this.onAfterRender = () => { delete this.gl.drawElements; };
   }
   hold(n) { // room for n list entries
-    const h = 1 + Math.ceil(n / WIDE); if (h <= (this.rows || 0)) return; this.rows = h; const P = this.P, V = this.V, room = (h - 1) * WIDE; this.P = new Uint16Array(room); this.V = new Uint32Array(room); if (P) { this.P.set(P); this.V.set(V); } this.list = new Uint32Array(WIDE * h); this.own.tList.value?.dispose(); this.own.tList.value = dataTexture(this.list, WIDE, h, THREE.RedIntegerFormat, THREE.UnsignedIntType, 'R32UI');
+    // A changed list uploads the whole texture. Most groups fit in two
+    // short rows, draws then copies. The shader wraps at WIDE, so reach
+    // that width before either draws or copies can spill into another row.
+    const { P, V } = this;
+    if (P && n <= P.length) return;
+    const room = 2 ** Math.ceil(Math.log2(n));
+    const w = this.width = Math.min(room, WIDE), h = 1 + room / w;
+    this.P = new Uint16Array(room); this.V = new Uint32Array(room);
+    if (P) { this.P.set(P); this.V.set(V); }
+    this.list = new Uint32Array(w * h);
+    this.spanRoom = w < WIDE ? w : this.list.length;
+    this.own.tList.value?.dispose();
+    this.own.tList.value = dataTexture(this.list, w, h, THREE.RedIntegerFormat, THREE.UnsignedIntType, 'R32UI');
   }
   begin() { this.k = 0; this.per.fill(0); }
   put(part, copy, fade) { if (this.k >= this.P.length) this.hold(this.P.length * 2); this.P[this.k] = part; this.V[this.k++] = copy | (Math.round(fade * 2047) + 2047) << COPY_BITS; this.per[part]++; }
-  run(part, a, b) { const n = b - a; while (this.k + n > this.P.length) this.hold(this.P.length * 2); const { P, V } = this, solid = 4094 << COPY_BITS; let k = this.k; for (let i = a; i < b; i++) { P[k] = part; V[k++] = i | solid; } this.k = k; this.per[part] += n; }
+  run(part, a, b) { const n = b - a; if (this.k + n > this.P.length) this.hold(this.k + n); const { P, V } = this, solid = 4094 << COPY_BITS; let k = this.k; for (let i = a; i < b; i++) { P[k] = part; V[k++] = i | solid; } this.k = k; this.per[part] += n; }
   // Copies that lie side by side in the data need no list: span() names the first and how many. The shader then uses drawn() + gl_InstanceID.
   span(part, a, n) {
     const d = this._multiDrawCount;
     if (d && this.next === a && this.last === part) this.num[d - 1] += n;
     else {
       if (d >= this.num.length) this.more();
+      if (d >= this.spanRoom) { const old = this.list; this.hold(d + 1); this.list.set(old); }
       this._multiDrawStarts[d] = this.first[part] * this.bytes; this._multiDrawCounts[d] = this.len[part]; this.num[d] = n;
       const v = a | part << COPY_BITS;
       this.changed |= this.list[d] ^ v; this.list[d] = v; this._multiDrawCount = d + 1;
     }
     this.next = a + n; this.last = part;
   }
-  more() { const n = this.num.length * 2, big = a => { const b = new Int32Array(n); b.set(a); return b; }; this._multiDrawStarts = big(this._multiDrawStarts); this._multiDrawCounts = big(this._multiDrawCounts); this._multiDrawStarts.copies = this.num = big(this.num); if (n > this.list.length) { const old = this.list; this.hold(n); this.list.set(old); } } // a view over the whole city names thousands
+  more() { const n = this.num.length * 2, big = a => { const b = new Int32Array(n); b.set(a); return b; }; this._multiDrawStarts = big(this._multiDrawStarts); this._multiDrawCounts = big(this._multiDrawCounts); this._multiDrawStarts.copies = this.num = big(this.num); } // a view over the whole city names thousands
   spans(on) {
     if (on) { this._multiDrawCount = 0; this.next = -1; this.changed = 0; }
     else { this.visible = this._multiDrawCount > 0; if (this.visible && this.changed) this.own.tList.value.needsUpdate = true; }
@@ -446,7 +459,7 @@ export class Group extends Grouped {
       changed |= list[d] ^ v; list[d++] = v; o += n;
     }
     for (let i = 0; i < k; i++) {
-      const v = V[i], j = WIDE + at[P[i]]++;
+      const v = V[i], j = this.width + at[P[i]]++;
       changed |= list[j] ^ v; list[j] = v;
     }
     this._multiDrawCount = d; this.visible = d > 0;
