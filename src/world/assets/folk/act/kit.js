@@ -30,13 +30,28 @@ export class Kit {
     Object.assign(this, { engine, crowd, room: 0, n: 0, start, count }); this.need(256); (engine.sets ??= []).push(this);
   }
   need(n) { // room for that many copies
-    if (n <= this.room) return; const old = this.data; this.room = Math.max(n, this.room * 2); this.data = new CopyData(this.room, true); this.part = new Uint16Array(this.room); this.far = new Float32Array(this.room); this.see = new Uint8Array(this.room); if (old) { old.uniform.value.dispose(); for (const g of [this.view, ...this.casts]) g.own.tCopy.value = this.data.uniform.value; return; }
+    if (n <= this.room) return;
+    const old = this.data;
+    this.room = Math.max(n, this.room * 2);
+    const data = new CopyData(this.room, true), part = new Uint16Array(this.room), far = new Float32Array(this.room), see = new Uint8Array(this.room);
+    // A later person can fill the table midway through flush. Earlier rows
+    // already contain both poses and the draw choices for this frame.
+    if (old) {
+      data.a.set(old.a);
+      part.set(this.part); far.set(this.far); see.set(this.see);
+    }
+    Object.assign(this, { data, part, far, see });
+    if (old) {
+      old.uniform.value.dispose();
+      for (const g of [this.view, ...this.casts]) g.own.tCopy.value = data.uniform.value;
+      return;
+    }
     const own = () => ({ tCopy: { value: this.data.uniform.value } }), { engine, geo, mat, start, count } = this, make = (scene, m, name) => { const g = new Group(engine, scene, geo, m, { start, count }, { name, uniforms: own() }); g.moves = true; return g; }; this.view = make(engine.opaque, mat.main, 'folk-goods'); this.casts = engine.shadows.cams.map((_, i) => make(engine.casters, mat.shadow, 'folk-goods-shadow' + i));
   }
   // Once a frame, after everybody is posed.
   flush() {
     const { crowd, engine, num, reach } = this, out = crowd.draw.out, cam = engine.camera, e = cam.position, zoom = 2.1445 / cam.projectionMatrix.elements[5], frame = this.frame = (this.frame ?? 0) + 1; aim(cam); let n = 0;
-    for (const p of crowd.draw.list) { if (!p.items || p.asleep || p.far > 70) continue; this.need(n + p.count + 1); const a = this.data.a, F = p.place; let car = null; if (p.matrix) car = (typeof p.matrix === 'function' ? p.matrix() : p.matrix)?.elements; for (let j = 0; j < p.count; j++) {
+    for (const p of crowd.draw.list) { if (!p.items || p.asleep || p.far > 70) continue; this.need(n + p.count); const a = this.data.a, F = p.place; let car = null; if (p.matrix) car = (typeof p.matrix === 'function' ? p.matrix() : p.matrix)?.elements; for (let j = 0; j < p.count; j++) {
       const t = p.items[j], m = t.m, o = n * 32, k = num[t.id]; if (k === undefined) continue; if (t.bone >= 0) { const q = p.row * ROW + t.bone * 12; for (let r = 0; r < 12; r += 4) { const x = out[q + r], y = out[q + r + 1], z = out[q + r + 2]; for (let c = 0; c < 4; c++) a[o + r + c] = x * m[c] + y * m[4 + c] + z * m[8 + c] + (c === 3 ? out[q + r + 3] : 0); } }
       else { const cy = F[3], sy = F[4]; for (let c = 0; c < 4; c++) { const x = m[c], y = m[4 + c], z = m[8 + c], w = c === 3 ? 1 : 0, X = cy * x + sy * z + w * F[0], Y = y + w * F[1], Z = -sy * x + cy * z + w * F[2]; if (car) for (let r = 0; r < 3; r++) a[o + r * 4 + c] = car[r] * X + car[4 + r] * Y + car[8 + r] * Z + w * car[12 + r]; else { a[o + c] = X; a[o + 4 + c] = Y; a[o + 8 + c] = Z; } } }
       const w = t.was; if (t.seen !== frame - 1) for (let i = 0; i < 12; i++) w[i] = a[o + i]; for (let i = 0; i < 12; i++) { a[o + 16 + i] = w[i]; w[i] = a[o + i]; } t.seen = frame; const c = tone(t.tint, p.seed); a[o + 12] = c[0]; a[o + 13] = c[1]; a[o + 14] = c[2]; a[o + 15] = 1; const x = a[o + 3], y = a[o + 7], z = a[o + 11]; this.part[n] = k; this.far[n] = Math.hypot(x - e.x, y - e.y, z - e.z) * zoom / Math.max(.6, Math.min(2, reach[k] * 4)); this.see[n] = sees(x, y, z, reach[k] + .02) >= 0 ? 1 : 0; n++; } }
