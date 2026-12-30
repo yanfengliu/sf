@@ -76,6 +76,7 @@ export function nameRooms(P) {
     delete h.shortEntry;
   }
   kitchenReturn(P);
+  for (const d of P.doors) guestTurn(P, d);
   circulation(P);
   readingNooks(P);
   if (parking && !joined(P, ...parking)) door(P, ...parking, 'door', 860);
@@ -1121,6 +1122,90 @@ function oppositeStudios(P, h, own, hall, room, d) {
   delete d.extra;
 }
 
+// When a rear bedroom can only be reached through the guest room,
+// extend the hall past the foot of the stair. Reuse the closet next
+// to it and the existing bedroom door.
+function guestTurn(P, d) {
+  const bed = P.zones[d.a], guest = P.zones[d.b];
+  if (d.kind !== 'door' || bed.name !== 'bed' || guest?.name !== 'guest' || guest.home < 0 || guest.home !== bed.home ||
+      guest.step || guest.stairway || guest.area < 13 || d.p[0] !== d.q[0] || d.p[0] !== guest.b[2]) return;
+  const doors = z => P.doors.filter(q => q.a === z.id || q.b === z.id);
+  if (doors(guest).length !== 2 || doors(bed).length !== 1) return;
+  const entry = doors(guest).find(q => q !== d && q.a === guest.id);
+  const hall = P.zones[entry?.b];
+  if (hall?.name !== 'hall' || hall.home !== bed.home) return;
+  const c = P.zones.find(z => z.k === bed.k && z.home === hall.home && z.name === 'closet' &&
+    !z.wins.length && !z.step && !z.stairway && z.b[3] === guest.b[1] && long(P, z, guest) >= 1250 &&
+    joined(P, z, hall) && doors(z).length === 1);
+  if (!c || c.b[2] - c.b[0] < 1250 || size(c.b) - c.area > .002) return;
+  const start = doors(c)[0];
+  if (start.a !== c.id || start.p[1] !== c.b[1] || start.q[1] !== c.b[1]) return;
+  const stair = P.zones.find(z => z.k === bed.k && z.use === 'stair' && z.b[0] === c.b[2] &&
+    long(P, z, c) >= 1000 && long(P, z, guest) >= 1000);
+  if (!stair) return;
+  const west = c.b[2] - 1120, y = stair.b[3], x = guest.b[2], south = y + 1100;
+  const width = 940, a0 = west + (1120 - width) / 2;
+  if (entry.p[1] !== c.b[3] || entry.q[1] !== c.b[3] || c.b[3] > y ||
+      !fitsFrame(P, c, hall, 1, c.b[1], a0, width)) return;
+  if (Math.max(entry.p[0], entry.q[0]) > west - 120 || Math.abs(y - guest.b[1]) > 1300) return;
+  const arm = [west, c.b[3], x, south], a = within(guest.loops, arm), left = minus(guest.loops, arm);
+  if (area(left) < 10 || overlap(a, [west, y, x, south]) < (x - west) * .0011 - .001) return;
+  if (!reshape(P, [[c, join([c.loops, a])], [guest, left]], () =>
+      fitsFrame(P, bed, c, 0, x, Math.min(d.p[1], d.q[1]), d.w) && long(P, guest, hall) >= entry.w + 60)) return;
+  c.use = c.name = 'hall';
+  start.kind = 'wide'; start.w = width;
+  start.p = [a0 + width, c.b[1]]; start.q = [a0, c.b[1]];
+  d.b = c.id; d.aisle = true;
+  // A leaf on the short return opposite this hall can sweep across
+  // the route from the living room to the front door.
+  for (const t of doors(hall)) if (t.kind === 'door' && t.b === hall.id && P.zones[t.a].name === 'living' &&
+      long(P, hall, P.zones[t.a]) < 1140) t.kind = 'wide';
+}
+
+// A loft over a stair can have a spare entrance directly into the
+// bedroom. Use the closet and part of a large second bedroom to turn
+// the private hall around the stair instead. Keep both bedrooms.
+function stairHall(P, rooms, hall, bed, d) {
+  const doors = z => P.doors.filter(t => t !== d && (t.a === z.id || t.b === z.id));
+  const other = (q, t) => P.zones[q.id === t.a ? t.b : t.a];
+  const only = doors(bed);
+  if (only.length !== 1 || bed.area < 12) return;
+  const c = other(bed, only[0]);
+  if (!rooms.includes(c) || c.name !== 'closet' || c.wins.length || c.step || doors(c).length !== 1) return;
+  const stair = P.zones.find(q => q.k === c.k && q.use === 'stair' && q.b[2] === c.b[0] && long(P, c, q) >= 1000);
+  const back = stair && rooms.find(z => z !== bed && z.name === 'bed' && !z.step && !z.stairway && z.area > 22 &&
+    long(P, z, c) >= 1100 && long(P, z, stair) >= 1100 && joined(P, z, hall) && doors(z).length === 1);
+  if (!back) return;
+  const [x, y, X, Y] = stair.b;
+  const from = doors(back)[0], west = Math.min(from.p[0], from.q[0]);
+  if (from.q[0] !== west || from.p[0] !== west || x - west < 1000 || x - west > 2050 ||
+      west < back.b[0] || c.b[3] > Y || Y - c.b[3] > 1400 || Y + 3450 > back.b[3]) return;
+  const arm = [west, back.b[1], X + 1100, Y + 1080], a = within(back.loops, arm);
+  const left = minus(back.loops, arm);
+  if (area(left) < 16 || overlap(a, [west, Y, X + 1100, Y + 1080]) < (X + 1100 - west) * .00108 - .001) return;
+  let pass;
+  if (!reshape(P, [[c, join([c.loops, a])], [back, left]], () => {
+    if (long(P, c, hall) < 950 || long(P, bed, c) < 950 || long(P, c, back) < 1200) return;
+    pass = door(P, back, c);
+    if (!pass) return;
+    P.doors.pop();
+    return true;
+  })) return;
+  c.name = c.use = 'hall';
+  for (const entry of P.doors) if (entry.a === hall.id && entry.kind === 'front') entry.aisle = true;
+  if (from.a === back.id) from.a = c.id; else from.b = c.id;
+  from.kind = 'wide';
+  const centre = Math.round((west + X + 1100) / 2), start = centre - pass.w / 2;
+  if (pass.p[1] === arm[3] && pass.q[1] === arm[3] && fitsFrame(P, back, c, 1, arm[3], start, pass.w)) {
+    const reverse = pass.p[0] > pass.q[0];
+    pass.p[0] = reverse ? start + pass.w : start;
+    pass.q[0] = reverse ? start : start + pass.w;
+  }
+  pass.id = d.id; pass.aisle = true;
+  P.doors[d.id] = pass;
+  return true;
+}
+
 // A second lobby door into a sleeping wing can bypass the household's
 // own entrance when reach() prefers a long lobby wall. If there is
 // precisely one usable join to a bedroom off the main hall, take it.
@@ -1133,6 +1218,7 @@ function privateBedroom(P, d) {
   const entry = P.doors.find(t => t.kind === 'front' && !t.extra && t.b === d.b && own.includes(P.zones[t.a]));
   const hall = P.zones[entry?.a];
   if (hall?.use !== 'hall') return;
+  if (stairHall(P, own, hall, a, d)) return;
   const wing = new Set([a]);
   for (const z of wing) for (const t of P.doors) {
     if (t === d || t.a !== z.id && t.b !== z.id) continue;

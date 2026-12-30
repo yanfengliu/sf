@@ -219,7 +219,10 @@ function walk(i, L, W, rooms, parts, doors, route, from, end, y0, y1, tag, secon
       p.y = h.y + w.feet + 1.68;
       w.on = true; w.dt = dt; w.push(p, body, dt); w.after({ cam: { position: p } }, dt);
       if (districts && w.room >= 0 && w.room !== from) {
-        assert.equal(L.P.zones[w.room].home, L.P.zones[end].home, tag + ' crossed into a neighbour');
+        const here = L.P.zones[w.room], target = L.P.zones[end];
+        assert.equal(here.home, target.home, tag + ' crossed into a neighbour');
+        if (w.room !== end && /^(bed|guest)$/.test(target.name))
+          assert(!/^(bed|guest)$/.test(here.name), tag + ' through another bedroom');
       }
       if (gate) assert(Math.abs(last - w.feet) < .2, tag + ' jumped across the stair');
       clearance(p, parts, tag, h.y + w.feet);
@@ -297,7 +300,9 @@ function apartment(i, L, unit) {
     if (d.b >= 0 && parts.some(o => o.q.door === d.id)) doors.push(d.id);
     for (const id of [d.a, d.b]) if (id >= 0 && !rooms.has(id)) rooms.set(id, { live: true, slot: -1 });
   }
-  const start = f.at.map((x, j) => x - (f.deep + .38) * f.n[j]);
+  // Start further back where a turn onto the landing precedes the door.
+  const distance = i === 26086 ? 1.25 : .38;
+  const start = f.at.map((x, j) => x - (f.deep + distance) * f.n[j]);
   assert.equal(W.free(...start, f.y, body)?.room, f.b, tag + ' start');
   const visits = F.uses.filter(u => u.unit === unit && !u.on && /^(wash|sleep|cook)$/.test(u.kind));
   assert(visits.some(u => u.kind === 'cook') && visits.some(u => u.piece === 'sink'), tag);
@@ -319,7 +324,7 @@ function apartment(i, L, unit) {
 }
 
 const districts = process.argv.includes('--districts');
-const sites = new Map([[15571, [5, 11, 17]], [37302, [0, 1]], [114412, [0, 1]]]);
+const sites = new Map([[15571, [5, 11, 17]], [37302, [0, 1]], [114412, [0, 1]], [26086, [0, 1]]]);
 if (districts) process.env.CITY = [...sites.keys()].map(i => 'c' + i).join(',');
 const { records, facts } = await import('./pool.mjs');
 const all = records(), known = facts();
@@ -329,7 +334,7 @@ if (districts) {
     const L = layout(r, openings(r), known[i]);
     for (const unit of sites.get(r.town)) apartment(r.town, L, unit);
   }
-  assert.equal(report.pairs, 42);
+  assert.equal(report.pairs, 59);
 }
 // A tight corner, two folding leaves, an indirect turn, a partly open
 // neighbouring door, an opposite entrance and a long sideways approach.
