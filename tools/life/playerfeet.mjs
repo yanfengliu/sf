@@ -128,3 +128,97 @@ for (const sign of [-1, 1]) {
   const base = corner(1, sign);
   for (const rate of [2, 4, 0]) corner(rate, sign, base);
 }
+
+// Reverse at a slant several kilometres from the origin. Crossing zero
+// takes just one 240 Hz input sample. Also reverse as a shoe reaches
+// the next stair. Check the soles every frame, not just common frames.
+function pivot(rate, test, base) {
+  const { speed, instant, phase = 9, width, offset, rise = .168 } = test;
+  const driver = new Driver(C), p = driver.person, rows = [];
+  const angle = width ? 0 : .977;
+  const floor = width ? (x, z) => {
+    const tread = Math.floor((z + offset) / width);
+    return (offset < 0 ? Math.max(0, tread) : tread) * rise;
+  } : () => 0;
+  const c = { sf: { groundAt: floor }, cam: { position: {} }, yaw: angle - Math.PI };
+  p.far = 20;
+  let x = width ? 0 : 2500, z = x, tick = 0, lead = 0, velocity = 0, pace = Math.log(2);
+  const accel = 1 - Math.exp(-1 / (240 * .045)), adapt = 1 - Math.exp(-1 / (240 * .16));
+  let contacts = 0, slide = 0, yaw = 0, ground = 0;
+  let prior;
+  try {
+    const path = instant ? [[0, 2], [1, 44 + phase], [-1, 31], [0, 22]] : [[0, 8], [1, 49 + phase], [-1, 44], [0, 45]];
+    for (const [sign, n] of path) for (let j = 0; j < n; j++, tick++) {
+      const parts = rate || [1, 4, 2, 4, 1, 2][tick % 6];
+      for (let i = 0; i < parts; i++) {
+        let d = instant ? speed * sign / (60 * parts) : 0;
+        if (!instant) for (let k = 0; k < 4 / parts; k++) {
+          // Match the 240 Hz acceleration samples delivered to the driver.
+          const target = offset < 0 && driver.steps > 0 ? 1.2 : speed;
+          pace += (Math.log(sign ? target : 2.1) - pace) * adapt;
+          lead += (sign * Math.exp(pace) - lead) * accel;
+          velocity += (lead - velocity) * accel;
+          if (!sign && Math.abs(velocity) < .001) velocity = 0;
+          d += velocity / 240;
+        }
+        x += d * Math.sin(angle); z += d * Math.cos(angle);
+        const h = floor(x, z);
+        Object.assign(c.cam.position, { x, z, y: h + 1.68 });
+        driver.move(c, h, 1 / (60 * parts));
+        if (sign && j > 1) assert(!driver.stop, 'turn interrupted by a false stop');
+        C.walk(p, driver, (tick + (i + 1) / parts) / 60, bones, 0);
+        const feet = [];
+        let clearance = Infinity;
+        for (let k = 0; k < 6; k++) {
+          const a = sole(p.b, k < 3 ? 0 : 1, k % 3, bones, 0);
+          const gap = a[1] - floor(a[0], a[2]);
+          assert(gap > -.0001, 'foot penetrated floor by ' + -gap);
+          clearance = Math.min(clearance, gap);
+          if (gap >= .0005) continue;
+          if (k >= 3) for (let m = 0; m < 3; m++) {
+            const b = feet[m];
+            if (b) assert(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > .04, 'planted shoes crossed');
+          }
+          feet[k] = a;
+          const before = prior?.[k], ref = base?.[tick].feet[k];
+          if (before) {
+            contacts++;
+            slide = Math.max(slide, Math.hypot(a[0] - before[0], a[1] - before[1], a[2] - before[2]));
+          }
+          if (ref && i === parts - 1)
+            ground = Math.max(ground, Math.hypot(a[0] - ref[0], a[1] - ref[1], a[2] - ref[2]));
+        }
+        // A walking pivot always needs a supporting foot, even on a riser.
+        if (width) assert(clearance < .05, 'both shoes in the air by ' + clearance);
+        prior = feet;
+      }
+      if (base) yaw = Math.max(yaw, Math.abs(driver.yaw - base[tick].yaw));
+      else rows.push({ yaw: driver.yaw, feet: prior });
+    }
+  } finally { driver.remove(); }
+  assert(!C.driver && !C.draw.list.length);
+  assert(contacts > 100 && slide < .002 && yaw < .21);
+  assert(ground < speed / 60, 'planted positions differ by ' + ground);
+  test.peak = Math.max(test.peak || 0, slide);
+  test.spread = Math.max(test.spread || 0, ground);
+  return rows;
+}
+for (const test of [
+  { speed: 2.1 }, { speed: 5.6 },
+  // The leading heel must clear the first drop before the body descends.
+  { speed: 2.1, width: .36, offset: -.89, rise: -.168 },
+  { speed: 1.2, width: .32, offset: .11 },
+  { speed: 1.65, width: .36, offset: .05, rise: -.168, instant: true },
+  { speed: 1.65, width: .36, offset: .18, rise: -.168, instant: true, phase: 17 },
+  { speed: 1.3, width: .32, offset: .11, instant: true },
+  { speed: 1.3, width: .36, offset: .18, rise: -.168, instant: true, phase: 1 },
+  { speed: 1.3, width: .36, offset: .18 },
+  { speed: 1.3, width: .32, offset: .18, rise: -.168, phase: 11 },
+  { speed: 1.3, width: .28, offset: .05, rise: -.168, phase: 15 },
+  { speed: 1.3, width: .28, offset: .11, rise: -.168, phase: 15 }
+]) {
+  const base = pivot(1, test);
+  for (const rate of [2, 4, 0]) pivot(rate, test, base);
+  console.log('Pivot', test.speed, test.width || 'level', 'slide / spread mm',
+    (test.peak * 1000).toFixed(3), (test.spread * 1000).toFixed(3));
+}
