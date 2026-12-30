@@ -49,8 +49,8 @@ function path(c, p, start, end) {
 
 // Limit the density of place and street names at each scale. Labels are a
 // separate pass so a nearby minor street cannot hide a main road.
-function lettering(c, w, h, big, pad = 0, repeat = false) {
-  const occupied = [], used = new Set();
+function lettering(c, w, h, big, pad = 0, repeat = false, occupied = []) {
+  const used = new Set();
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
   return (name, x, y, a = 0, color = '#f2f5f6', strong = false) => {
     if (!name || !repeat && used.has(name) || x < 6 || x > w - 6 || y < 8 || y > h - 8) return;
@@ -171,7 +171,7 @@ function unitsOf(h, rooms) {
   for (const r of rooms) if (r.residential) {
     let u = units.get(r.home);
     if (!u) {
-      u = { label: labels.get(r.home), rooms: [], area: 0, beds: 0, baths: 0 };
+      u = { label: labels.get(r.home), rooms: [], area: 0, beds: 0, baths: 0, wcs: 0, studio: false };
       units.set(r.home, u);
     }
     u.rooms.push(r);
@@ -182,8 +182,11 @@ function unitsOf(h, rooms) {
   // Count all floors of a home, even when the map shows only the landing.
   for (const r of h.rooms.values()) if (r.residential) {
     const u = units.get(r.home);
-    if (u && r.name === 'bed') u.beds++;
-    if (u && r.name === 'bath') u.baths++;
+    if (!u) continue;
+    if (r.name === 'bed') u.beds++;
+    if (r.name === 'bath') u.baths++;
+    if (r.name === 'wc') u.wcs++;
+    if (r.name === 'studio') u.studio = true;
   }
   for (const u of units.values()) {
     const at = center(u.rooms.flatMap(r => r.loops));
@@ -282,6 +285,10 @@ function labelPoint(loops, scale, width) {
 // visible until the plan is zoomed enough to print the name.
 const symbols = {
   bath: 'M-7 -1H7L6 3Q5 4 4 4H-4Q-5 4 -6 3ZM-6 -1V-5Q-5 -7 -3 -5V-4M-4 4V6M4 4V6',
+  closet: 'M-2 -4A2 2 0 1 1 1 -2L0 -1V0M-7 4L0 0L7 4Z',
+  store: 'M-6 -2V6H6V-2M-7 -5H7V-2H-7ZM-1 1H1',
+  pantry: 'M-6 -6H6V6H-6ZM-6 0H6M-3 0V-3M1 6V3M3 0V-4',
+  nook: 'M-6 -5V2H6V-5M-5 2V5M5 2V5M-6 -1H6',
   laundry: 'M-5 -6H5V6H-5ZM-5 -3H5M-3 -4.5H-2M3 1.4A3 3 0 1 1 -3 1.4A3 3 0 1 1 3 1.4Z',
   kitchen: 'M-5 -6H5V6H-5ZM-5 1H5M-2 -3H-1M1 -3H2M-2 3H2',
   bed: 'M-7 -5V6M7 0V6M-7 3H7V-1H-2V3M-6 -2H-4',
@@ -315,7 +322,8 @@ export function drawFloor(c, plan, view, big, current, inspect = null) {
   const other = r => units && r.residential && r.home !== active;
   const stroke = big ? 2 : 1.15;
   c.lineJoin = 'round';
-  const labels = [], icons = [], mark = lettering(c, w, h, big, 0, true);
+  const occupied = view.avoid?.slice() ?? [];
+  const labels = [], icons = [], mark = lettering(c, w, h, big, 0, true, occupied);
   // Join neighboring rooms into an apartment silhouette. Only the
   // apartment being inspected needs its interior walls and doors.
   if (units) for (const [id, home] of units) if (id !== active) {
@@ -374,6 +382,11 @@ export function drawFloor(c, plan, view, big, current, inspect = null) {
     c.fillStyle = EXIT; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.4; c.stroke();
     if (big) mark('Exit', x, y > h / 2 ? y - 15 : y + 15, 0, EXIT, true);
   }
-  for (const q of icons) symbol(c, ...q);
+  for (const [name, x, y] of icons) {
+    if (x < 8 || y < 8 || x > w - 8 || y > h - 8 ||
+        occupied.some(o => Math.abs(x - o[0]) < 8 + o[2] && Math.abs(y - o[1]) < 8 + o[3])) continue;
+    symbol(c, name, x, y);
+    occupied.push([x, y, 8, 8]);
+  }
   for (const q of labels) mark(...q);
 }

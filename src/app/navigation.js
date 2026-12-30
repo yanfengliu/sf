@@ -44,7 +44,7 @@ export class Navigator {
     root.innerHTML = template(sf.controls.views);
     const get = s => root.querySelector(s);
     this.scene = get('.scene'); this.canvas = get('canvas');
-    this.you = get('.you'); this.pin = get('.pin');
+    this.you = get('.you'); this.pin = get('.pin'); this.north = get('.north');
     this.ctx = this.canvas.getContext('2d', { alpha: false });
     this.keys = get('.keys'); this.where = get('.where');
     this.guide = get('.guide'); this.tools = get('.tools'); this.scale = get('.scale');
@@ -89,7 +89,26 @@ export class Navigator {
   }
 
   close() { this.show(''); this.sf.controls.el.focus({ preventScroll: true }); }
-  reset() { this.focus = this.zoom = this.target = this.drag = this.view = this.inspect = null; }
+  reset() { this.focus = this.zoom = this.target = this.drag = this.view = this.inspect = this.detail = null; }
+  // A single apartment may already span the entire floor. In that
+  // case let the same button focus on the room under the player.
+  detailOf(id) {
+    const homes = this.plan?.units, unit = homes?.get(id);
+    if (unit && (homes.size > 1 || id !== this.room?.home)) return unit;
+    if (this.room?.loops && this.plan?.rooms.length > 1) return { label: 'room', rooms: [this.room], margin: 2 };
+  }
+  select(id, closeUp) {
+    this.reset();
+    if (id != null && id !== this.room?.home) this.inspect = id;
+    const area = closeUp && this.detailOf(id ?? this.room?.home);
+    if (!area) return;
+    this.detail = planOf(area);
+    // Keep the approach to the doorway visible on a room close-up.
+    if (area.margin && this.detail) {
+      this.detail.w += 2 * area.margin;
+      this.detail.h += 2 * area.margin;
+    }
+  }
   show(mode) {
     this.mode = mode;
     this.scene.setAttribute('role', mode === 'map' ? 'group' : 'button');
@@ -111,9 +130,10 @@ export class Navigator {
     this.next = 0;
   }
   describe() {
-    this.tools.querySelector('span').textContent = this.plan ? 'Fit' : 'City';
     this.guide.querySelector('[data-act="fly"]').hidden = !this.target;
     const homes = this.plan?.units, view = homes?.get(this.inspect ?? this.room?.home);
+    const area = this.detailOf(this.inspect ?? this.room?.home);
+    this.tools.querySelector('span').textContent = this.detail ? 'Full floor' : area ? 'Fit ' + area.label : this.plan ? 'Fit' : 'City';
     const guide = this.guide.querySelector('span');
     this.nextUnit.hidden = true;
     if (homes) {
@@ -128,7 +148,8 @@ export class Navigator {
       }
       if (view) {
         const rooms = (n, name) => n ? n + ' ' + name + (n === 1 ? '' : 's') : '';
-        const detail = [rooms(view.beds, 'bed'), rooms(view.baths, 'bath')].filter(Boolean);
+        const layout = view.studio && !view.beds ? 'Studio' : rooms(view.beds, 'bedroom');
+        const detail = [layout, rooms(view.baths, 'bath'), rooms(view.wcs, 'WC')].filter(Boolean);
         guide.textContent = [view.label, ...detail].join(' · ');
       } else guide.textContent = 'Shared area · ' + homes.size + (homes.size === 1 ? ' apartment' : ' apartments');
       this.scene.setAttribute('aria-label', this.mode === 'map' ? 'Select an apartment or zoom in' : 'Enlarge floor plan');
@@ -143,8 +164,9 @@ export class Navigator {
     if (a === 'fold') { this.folded = !this.folded; this.show(''); }
     else if (a === 'map' || a === 'keys') this.show(a);
     else if (a === 'unit' && !this.nextUnit.hidden) {
-      this.reset();
-      if (this.nextId !== this.room?.home) this.inspect = this.nextId;
+      this.select(this.nextId, this.detail);
+    } else if (a === 'fit' && this.plan) {
+      this.select(this.inspect ?? this.room?.home, !this.detail);
     } else if (a === 'center' || a === 'fit') {
       this.reset();
       if (a === 'fit' && !this.plan) {
@@ -195,7 +217,9 @@ export class Navigator {
       else if (!d.moved && this.plan?.units) {
         const [a, b] = offset(e);
         const id = unitAt(this.plan, d.x + a / d.scale, d.z + b / d.scale);
-        this.inspect = id === this.inspect || id === this.room?.home ? null : id;
+        const selected = id === this.inspect || id === this.room?.home ? null : id;
+        if (this.detail) this.select(selected ?? this.room?.home, true);
+        else this.inspect = selected;
         this.view = null; this.describe(); this.next = 0;
       } else if (!d.moved && !this.plan) {
         const [a, b] = offset(e), x = d.x + a / d.scale, z = d.z + b / d.scale;
@@ -251,8 +275,11 @@ export class Navigator {
     if (this.plan) {
       if (r && this.room !== r) {
         this.label.textContent = useOf(r);
-        if (this.room?.home !== r.home) this.inspect = null;
+        const changed = this.room?.home !== r.home;
+        if (changed) this.inspect = null;
         this.room = r; this.view = null;
+        if (this.detail && changed) this.reset();
+        else if (this.detail && this.inspect == null && !this.detail.rooms.includes(r)) this.select(r.home, true);
         this.unit.textContent = this.plan.units?.get(r.home)?.label ?? '';
         this.describe();
       } else if (hall && !this.room) { this.label.textContent = hall.name; this.room = hall; }
@@ -283,20 +310,28 @@ export class Navigator {
         canvas.width = a; canvas.height = b;
         canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
       }
-      const [x, z] = this.focus || (this.plan ? [this.plan.x, this.plan.z] : [p.x, p.z]);
+      const frame = this.detail || this.plan;
+      const [x, z] = this.focus || (frame ? [frame.x, frame.z] : [p.x, p.z]);
       const tools = big && height > 165 ? 45 : 0;
-      this.fit = this.plan ? Math.min((width - (big ? 36 : 21)) / this.plan.w, (height - tools - (big ? 28 : 18)) / this.plan.h) : 0;
-      const scale = this.zoom || (this.plan ? this.fit : big ? .55 : [.62, .36, .18, .085, .04][this.band]);
+      const fit = box => Math.min((width - (big ? 36 : 21)) / box.w, (height - tools - (big ? 28 : 18)) / box.h, 165);
+      this.fit = this.plan ? fit(this.plan) : 0;
+      const fitted = this.detail ? Math.max(this.fit, fit(frame)) : this.fit;
+      const scale = this.zoom || (this.plan ? fitted : big ? .55 : [.62, .36, .18, .085, .04][this.band]);
       this.drawn = this.view = v = { w, h, x, z: big && this.plan && !this.focus ? z + (tools / 2) / scale : z, scale, pad, dpr };
-      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (this.plan) drawFloor(this.ctx, this.plan, v, big, this.room, this.inspect);
-      else drawCity(this.ctx, this.city, v, big);
       const len = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(n => n * scale >= 34);
-      this.scale.hidden = !big || !len || len * scale > 100;
+      this.scale.hidden = !big || !len || len * scale > Math.min(100, width - 225);
       if (big && len) {
         this.scale.style.width = len * scale + 'px';
         this.scale.textContent = len >= 1000 ? len / 1000 + ' km' : len + ' m';
       }
+      // Keep labels and fixture symbols out from under the controls.
+      if (this.plan && big) v.avoid = [this.tools, this.north, this.scale].filter(el => !el.hidden).map(el => {
+        const a = el.offsetWidth / 2, b = el.offsetHeight / 2;
+        return [el.offsetLeft + a, el.offsetTop + b, a + 2, b + 2];
+      });
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (this.plan) drawFloor(this.ctx, this.plan, v, big, this.room, this.inspect);
+      else drawCity(this.ctx, this.city, v, big);
       this.lastX = this.lastZ = this.lastYaw = NaN;
     }
     const cx = v.w / 2 - v.pad, cz = v.h / 2 - v.pad;

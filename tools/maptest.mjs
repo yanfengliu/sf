@@ -22,10 +22,10 @@ function plans() {
     save() {}, restore() {}, rotate() {}, strokeText() {}, translate(a, b) { x = a; y = b; },
     measureText: () => ({ width: 64 }), fillText(name) { found.push([name, x, y]); },
   };
-  const plot = (big = true) => {
+  const plot = (big = true, avoid) => {
     found.length = 0;
     const p = floorPlan(h, -1);
-    drawFloor(c, p, { ...p, w: p.w * scale, h: p.h * scale, scale, dpr: 1 }, big);
+    drawFloor(c, p, { ...p, w: p.w * scale, h: p.h * scale, scale, dpr: 1, avoid }, big);
   };
   plot(false);
   assert.equal(found.length, 0);
@@ -36,7 +36,14 @@ function plans() {
     const [label, a, b] = found[0];
     assert.equal(label, 'Kitchen');
     assert(a > 32 && a < 208 && (b < 53 || b > 127));
+    plot(true, [[a, b, 34, 15]]);
+    assert.equal(found.length, 0, 'room name underneath the toolbar');
   }
+  h.rooms.set(3, { ...room, id: 3, name: 'studio', home: 1 });
+  h.rooms.set(4, { ...room, id: 4, name: 'bath', home: 1 });
+  h.rooms.set(5, { ...room, id: 5, name: 'wc', k: 0, home: 1 });
+  const u = floorPlan(h, -1).units.get(1);
+  assert.deepEqual([u.label, u.studio, u.beds, u.baths, u.wcs, u.rooms.length], ['Apt B', true, 0, 1, 1, 2]);
 }
 plans();
 if (process.argv.includes('--plans')) {
@@ -57,6 +64,22 @@ try {
   await p.goto(process.env.SF_PAGE || 'http://localhost:5211');
   await until(() => window.sf?.navigation?.city && sf.navigation.view && sf.inside?.open && sf.soft);
   const nav = p.locator('#navigator'), scene = nav.locator('.scene');
+  async function fitUnit(id) {
+    const scale = await (await until(() => sf.navigation.view?.scale)).jsonValue();
+    await click('fit');
+    const [factor, shown, visible] = await (await until(() => {
+      const n = sf.navigation, v = n.view;
+      if (!v || !n.detail) return;
+      const home = n.inspect ?? n.room.home;
+      const rooms = n.plan.units.size > 1 ? n.plan.units.get(home).rooms : [n.room];
+      return [v.scale, home, rooms.every(r => r.loops.every(loop => loop.every(([x, z]) =>
+        Math.abs(x - v.x) * v.scale < v.w / 2 && Math.abs(z - v.z) * v.scale < v.h / 2)))];
+    })).jsonValue();
+    assert.equal(shown, id);
+    assert(visible && factor >= scale, 'apartment clipped or zoomed out');
+    assert.equal(await nav.locator('[data-act=fit]').innerText(), 'Full floor');
+    return scale;
+  }
   async function compact() {
     const b = await nav.boundingBox(), height = p.viewportSize().height;
     assert(b.x >= 0 && b.x <= 18 && b.y >= 0 && b.width <= 180 && b.height <= 170);
@@ -158,17 +181,25 @@ try {
       await until(() => sf.navigation.inspect === 1);
       assert.equal(await unit.innerText(), 'Apt A', 'inspecting a neighbor moved the player');
       assert.equal(await nav.locator('[data-act=unit]').innerText(), 'Back to me');
+      const floor = await fitUnit(1);
+      assert.equal(await unit.innerText(), 'Apt A');
+      await click('fit');
+      await until(() => sf.navigation.view && !sf.navigation.detail);
+      assert.deepEqual(await p.evaluate(() => [sf.navigation.inspect, sf.navigation.view.scale]), [1, floor]);
+      await fitUnit(1);
       await click('unit'); await until(() => sf.navigation.inspect === null);
+      assert(await p.evaluate(() => sf.navigation.detail?.rooms.every(r => r.home === 0)));
       await click('unit'); await until(() => sf.navigation.inspect === 1);
     }
     await key('Escape'); await until(() => !sf.navigation.mode);
-    assert.equal(await p.evaluate(() => sf.navigation.inspect), null);
+    assert.deepEqual(await p.evaluate(() => [sf.navigation.inspect, sf.navigation.detail]), [null, null]);
     assert(await p.evaluate(() => sf.exit.on));
     if (upper) {
       assert.equal(a[1], 'Floor 2'); assert.equal(a[2], 'Bathroom');
       await p.setViewportSize({ width: 390, height: 780 });
       await compact();
       await key('m'); await until(() => sf.navigation.mode === 'map' && sf.navigation.view);
+      await fitUnit(5);
       const free = await p.evaluate(() => {
         const b = document.getElementById('out').getBoundingClientRect();
         return [.18, .5, .82].every(u => document.elementFromPoint(b.x + b.width * u, b.y + b.height / 2)?.closest('#out'));
