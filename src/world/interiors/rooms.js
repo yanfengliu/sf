@@ -64,6 +64,7 @@ export function nameRooms(P) {
   }
   kitchenReturn(P);
   circulation(P);
+  readingNooks(P);
   if (parking && !joined(P, ...parking)) door(P, ...parking, 'door', 860);
   privateSteps(P, relink);
   return P;
@@ -1222,6 +1223,44 @@ function circulation(P) {
         z.name = 'living';
       } else if (h.beds > 1) { z.name = 'study'; h.beds--; }
     }
+  }
+}
+
+// A long window bay beyond another bedroom can be just wide enough
+// for a single mattress, with no space to stand alongside it. Give
+// that bedroom a window seat instead of a second sleeping room.
+function readingNooks(P) {
+  for (const z of P.zones) {
+    if (z.name !== 'bed' || !z.wins.length || z.step || z.stairway || z.cellar ||
+        Math.min(z.b[2] - z.b[0], z.b[3] - z.b[1]) >= 1450) continue;
+    const h = P.homes[z.home];
+    if (h?.kind !== 'home' || h.floors.length !== 1 || h.beds < 3 || h.householdBeds) continue;
+    const own = P.zones.filter(q => q.home === z.home && !q.public && q !== z);
+    const beds = own.filter(q => q.name === 'bed' && q.lit && q.area >= 11 &&
+      Math.min(q.b[2] - q.b[0], q.b[3] - q.b[1]) >= 2550);
+    const links = q => P.doors.filter(d => d.a === q.id || d.b === q.id);
+    const bed = beds.find(q => joined(P, q, z));
+    if (!bed || beds.length < 2 || links(z).length !== 1 || bed.step) continue;
+    const open = (a, b, width) => {
+      const [old] = links(a);
+      if (old.kind !== 'door' || long(P, a, b) < width + 60) return;
+      const arch = door(P, a, b, 'wide', width);
+      if (!arch) return;
+      P.doors.pop();
+      arch.id = old.id;
+      P.doors[old.id] = arch;
+      return true;
+    };
+    if (!open(z, bed, 950)) continue;
+    h.householdBeds = h.beds;
+    h.beds--;
+    z.name = 'nook';
+    // A large windowless storeroom can borrow light from the hall
+    // for a family den. Do not put a bedroom in it.
+    const den = own.find(q => q.name === 'store' && !q.lit && !q.cellar && !q.step &&
+      q.area >= 14 && q.use === 'big' && links(q).length === 1);
+    const hall = den && own.find(q => q.use === 'hall' && !q.step && !q.stairway && joined(P, den, q));
+    if (hall && open(den, hall, 1700)) den.name = 'family';
   }
 }
 

@@ -312,6 +312,24 @@ console.log('The shared laundry and both landing lockers retain their fittings a
 
 // Walk from just inside the real apartment entrance. Check the whole
 // route, including the narrow return behind the stair and the walk back.
+function privateTrip(w, own, start, end, y, tag) {
+  for (const [a, b] of [[start, end], [end, start]]) {
+    const path = w.route(...a, y, ...b, y, .24, { n: 24000 });
+    assert(path, tag + ' blocked');
+    const trail = [];
+    let p = { x: a[0], z: a[1], y };
+    for (const [x, z] of path.slice(1)) {
+      p = w.walk(p.x, p.z, p.y, x, z, .24, trail);
+      // A diagonal can brush the jamb. Take one last step to the
+      // corner from where we actually stopped before changing direction.
+      const left = Math.hypot(x - p.x, z - p.z);
+      if (left > .004 && left <= .06) p = w.walk(p.x, p.z, p.y, x, z, .24, trail);
+      assert(Math.hypot(x - p.x, z - p.z) < .04, tag + ' caught at a turn');
+    }
+    assert(trail.every(t => t[3] < 0 || own(t[3])), tag + ' left the home');
+  }
+}
+
 for (const [id, unit, targets] of [[1345, 0, [8, 9, 15]], [1347, 0, [18]], [1444, 2, [39]]]) {
   const house = layout(all[id], openings(all[id]), known[id]), { P, F } = house;
   const w = new Ways(ways(house)), own = i => P.zones[i]?.home === unit;
@@ -338,17 +356,35 @@ for (const [id, unit, targets] of [[1345, 0, [8, 9, 15]], [1347, 0, [18]], [1444
       end = rail.at.map((v, j) => (v + rail.n[j] * (rail.d / 2 + 300)) / 1000);
     }
     assert.equal(w.free(...end, y, .24)?.room, room, tag);
-    for (const [a, b] of [[start, end], [end, start]]) {
-      const path = w.route(...a, y, ...b, y, .24, { n: 24000 });
-      assert(path, tag + ' blocked');
-      const trail = [];
-      let p = { x: a[0], z: a[1], y };
-      for (const [x, z] of path.slice(1)) {
-        p = w.walk(p.x, p.z, p.y, x, z, .24, trail);
-        assert(Math.hypot(x - p.x, z - p.z) < .04, tag + ' caught at a turn');
-      }
-      assert(trail.every(t => t[3] < 0 || own(t[3])), tag + ' left the home');
-    }
+    privateTrip(w, own, start, end, y, tag);
   }
 }
 console.log('Three private wings retain their households. Five furnished destinations and returns passed.');
+
+// The window bay used to leave only 57 mm beside the bed. The two
+// bedrooms facing a light well still sleep the same household of three.
+{
+  const id = 1885, house = layout(all[id], openings(all[id]), known[id]);
+  const { P, F } = house, w = new Ways(ways(house)), own = i => P.zones[i]?.home === 0;
+  const entry = w.doors.find(d => d.kind === 'front' && own(d.a)), start = side(entry, .35);
+  assert(own(spotOf(house, { home: 0 }, place, w).room));
+  assert.equal(P.homes[0].beds, 2);
+  assert.equal(P.tastes[0].people, 3);
+  assert(P.zones[6].name === 'nook' && P.zones[6].wins.length === 4);
+  assert.equal(P.zones[12].name, 'family');
+  const beds = F.uses.filter(u => u.unit === 0 && u.kind === 'sleep');
+  assert.deepEqual(beds.map(p => p.room), [10, 11]);
+  for (const p of beds) assert(house.W.get(p.room).segs.some(s =>
+    s.wins.some(t => t.win.shaft !== undefined)), p.room + ' lost its window');
+  assert(beds.reduce((n, p) => n + p.places, 0) >= P.tastes[0].people);
+  const seats = F.pieces.filter(p => p.room === 6 && p.kind === 'windowseat' ||
+    p.room === 12 && /^(sofa|armchair)$/.test(p.kind));
+  assert(seats.some(p => p.kind === 'windowseat') && seats.some(p => p.kind === 'sofa'));
+  for (const p of [...beds, ...seats]) {
+    const end = p.at.map((v, j) => (v + (p.kind === 'sleep' ? 0 : p.n[j] * (p.d / 2 + 260))) / 1000);
+    const tag = id + '/' + p.room + ' ' + p.kind;
+    assert.equal(w.free(...end, entry.y, .24)?.room, p.room, tag);
+    privateTrip(w, own, start, end, entry.y, tag);
+  }
+}
+console.log('The family can reach both beds, the window seat and the den seating.');

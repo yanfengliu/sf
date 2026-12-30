@@ -9,7 +9,9 @@ import { SALES, reception } from './sales.js';
 
 // The people of a home as far as their things tell: made up from its size, age and number, never from anything known about real people.
 export function tasteOf(P, h) {
-  const R = rng(P.r.seed * 101 + h.id * 7919 + 5), beds = h.beds ?? 1, people = Math.max(1, Math.min(7, Math.round(beds * (0.75 + R() * 0.95) + (beds ? 0.2 : R() * 0.7)))), old = P.F.era === 'edwardian' || P.F.era === 'marina', kids = beds > 1 && people > 2 && chance(R, 0.45) ? Math.min(people - 1, 1 + Math.floor(R() * 2)) : 0;
+  // An unusable bedroom can become a reading nook without changing
+  // the seed for household size. The floor plan reports actual beds.
+  const R = rng(P.r.seed * 101 + h.id * 7919 + 5), beds = h.householdBeds ?? h.beds ?? 1, people = Math.max(1, Math.min(7, Math.round(beds * (0.75 + R() * 0.95) + (beds ? 0.2 : R() * 0.7)))), old = P.F.era === 'edwardian' || P.F.era === 'marina', kids = beds > 1 && people > 2 && chance(R, 0.45) ? Math.min(people - 1, 1 + Math.floor(R() * 2)) : 0;
   const style = pick(R, old ? ['classic', 'classic', 'midcentury', 'plain', 'plain', 'collector', 'modern', 'student'] : ['plain', 'plain', 'midcentury', 'modern', 'modern', 'collector', 'student', 'classic']), hobbies = []; for (const q of ['books', 'music', 'bikes', 'plants', 'art', 'sewing', 'surf', 'cooking', 'games', 'records', 'photos', 'travel']) if (chance(R, 0.28)) hobbies.push(q);
   return { people, kids, style, hobbies, clutter: Math.min(1, 0.15 + R() * 0.65 + (style === 'collector' || style === 'student' ? 0.2 : 0) + kids * 0.1), money: R(), wood: style === 'classic' ? 0.55 + R() * 0.45 : style === 'modern' ? R() * 0.5 : R(), hue: R(), hue2: R(), metal: R(), pet: R() < 0.2 ? 'dog' : R() < 0.3 ? 'cat' : null, tidy: R(), seed: Math.floor(R() * 1e6) };
 }
