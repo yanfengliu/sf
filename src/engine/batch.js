@@ -468,7 +468,15 @@ export class Group extends Grouped {
 }
 // Matrices and tints of copies in a texture. Things that move store last frame's matrix as well.
 export class CopyData {
-  constructor(n, moving = false) { this.moving = moving; const w = 4096, s = this.stride = moving ? 32 : 16, h = Math.max(1, Math.ceil(n * s / 4 / w)); this.a = new Float32Array(w * h * 4); this.uniform = { value: dataTexture(this.a, w, h, THREE.RGBAFormat, THREE.FloatType) }; }
+  constructor(n, moving = false) {
+    this.moving = moving;
+    // copyIn wraps at 4096 texels. A shorter table stays on its first
+    // row, so moving a few objects only sends the matrices they need.
+    const s = this.stride = moving ? 32 : 16, texels = Math.max(1, n) * s / 4;
+    const w = Math.min(4096, texels), h = Math.ceil(texels / w);
+    this.a = new Float32Array(w * h * 4);
+    this.uniform = { value: dataTexture(this.a, w, h, THREE.RGBAFormat, THREE.FloatType) };
+  }
   matrix(o, M, i) { const a = this.a; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) a[o + r * 4 + c] = M[i + c * 4 + r]; }
   set(k, M, i) { this.matrix(k * this.stride, M, i); } was(k, M, i) { this.matrix(k * this.stride + 16, M, i); }
   tint(k, T, i) { const o = k * this.stride + 12; this.a[o] = T[i]; this.a[o + 1] = T[i + 1]; this.a[o + 2] = T[i + 2]; this.a[o + 3] = 1; }
