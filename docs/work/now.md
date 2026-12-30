@@ -21,11 +21,13 @@ Kept by the lead, looked over at least every two hours. A new lead starts from [
 - Yerba Buena Island passed 6,190 road sections, 71,826 deck samples, 14,523 tunnel checks and 19,404 samples along lanes and turns. The first check on the 610 parked cars missed traffic clearance at seven places. The stricter screen is below. Moving 313 cars kept the matching 654 stays. Drivers now continue through the tunnel and over the east span. In eight five-minute samples there were 34 hard stops and no detected overlaps.
 - The owner authorized the Codex team to use its allowance now and publish locally after checks. The former team remains idle and its timer is off.
 
-**Checked on main at 04:37 Pacific, awaiting the next local build**
+**Checked on main at 06:09 Pacific, awaiting the next local build**
 
 - Narrow WCs now have a place to turn by the basin. The 200-site test found clear standing positions for all 4,625 bathroom fixtures, including the 19 previously tight approaches. At 55 of them the visitor walked from the room door to the fixture and back. The checks for homes, furniture, entrances and moving doors passed.
 - Press M indoors and choose Fit Apt to see the selected home. A floor with one home offers Fit room. Full floor keeps the selected home. Twenty small layout checks and the two in-game apartment visits passed. The studio summary now distinguishes the main room from its bathroom. Separate WCs appear in the count.
-- A wider check outside the Hyde sheet sampled 238 buildings across 76 sheets, 402 homes in all. In two buildings a door connects different homes. Three front doors in another building open straight into a bathroom. Check the individual routes before extending the 200-site result to the rest of the city.
+- The wider check sampled 238 sites and 402 homes across 76 sheets. At c15571 three front doors now lead to private halls. At c37302 and c114412 the homes on either side of the stairs no longer have doors into one another. `check-doorways.mjs --districts` passed 672 walks to the beds and fixtures of seven apartments and back, with the leaves still or moving. In 401,361 samples the nearest panel or handle stayed at least 24.08 cm from the body centre and 14 cm from the lens. The original 2,304 walks also passed.
+- Each checked lift has one opening on the public side. The doors, header, controls, extinguishers and switches leave the approach clear. The lift doors stay shut. Travel between floors uses the stairs.
+- Room walls now hide groups of parked cars, street furniture and rigid objects that are fully out of sight. The checks covered 10,205 parking cells and 59,258 street ranges. Test views through a doorway kept the exposed cars, glass, strokes at the edge and shadow lists. The drawn copies at common times during a turn and exit agreed at 60, 120 and 240 Hz.
 
 **Also on port 5210**
 
