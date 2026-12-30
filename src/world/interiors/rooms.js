@@ -57,7 +57,7 @@ export function nameRooms(P) {
   const parking = stairLobby(P);
   streetDoor(P);
   if (P.r.o2?.podium) arcade(P);
-  for (const z of P.zones.slice()) if (z.home < 0 && z.unit !== undefined) shopDoors(P, z.unit, [z, ...P.zones.filter(q => q !== z && q.k === z.k && q.home < 0 && q.public && /lobby|corridor/.test(q.use))]); for (const h of P.homes) frontDoor(P, h); commonDoors(P); stores(P); reach(P);
+  for (const z of P.zones.slice()) if (z.home < 0 && z.unit !== undefined) shopDoors(P, z.unit, [z, ...P.zones.filter(q => q !== z && q.k === z.k && q.home < 0 && q.public && /lobby|corridor/.test(q.use))]); for (const h of P.homes) frontDoor(P, h); commonDoors(P); stores(P); attic(P); reach(P);
   for (const d of P.doors) if (d.extra && d.kind === 'front') rearPassage(P, d);
   for (const d of P.doors) if (d.extra && d.kind === 'front') {
     if (P.zones[d.a]?.name === 'bed') privateBedroom(P, d);
@@ -81,7 +81,9 @@ export function nameRooms(P) {
   readingNooks(P);
   if (parking && !joined(P, ...parking)) door(P, ...parking, 'door', 860);
   privateSteps(P, relink);
+  stairFoot(P);
   topLandings(P);
+  middleRooms(P);
   compactHomes(P);
   serviceRooms(P);
   roomForBaths(P, reshape, fitsFrame);
@@ -882,6 +884,12 @@ function homeDoors(P, h, zs) {
   for (const [i, x] of halls.entries()) for (const y of halls.slice(i + 1)) if (x.k === y.k && long(P, x, y) > 800) door(P, x, y, x.stairway || y.stairway || x.entry || y.entry ? 'door' : 'wide', null);
   const live = zs.filter(z => /living|studio/.test(z.name)), rest = zs.filter(z => z.use !== 'hall'); for (const z of live) for (const d of [...named('dining'), ...named('kitchen').filter(() => !old)]) if (d.k === z.k && long(P, z, d) > 1250) door(P, z, d, 'wide', Math.min(old ? 2000 : 2600, long(P, z, d) - 300)); for (const z of named('kitchen')) for (const d of named('dining')) if (d.k === z.k && long(P, z, d) > 820 && !joined(P, z, d)) door(P, z, d, old ? 'door' : 'wide', old ? null : Math.min(1800, long(P, z, d) - 200));
   for (const z of rest) { const small = /bath|wc|closet|laundry|store|pantry|nook/.test(z.name), h1 = first(z, halls.filter(q => !q.stairway || halls.length === 1).map(q => [q, 1])); if (h1 && !(z.name === 'pantry' && first(z, named('kitchen').map(q => [q, 1])))) { door(P, z, h1, z.name === 'living' && long(P, z, h1) > 1900 ? 'double' : 'door', small ? 680 : null, small ? 600 : 740); continue; } const priv = z.name === 'bath' || z.name === 'closet' || z.name === 'wc' || z.name === 'nook', pref = q => (z.name === 'pantry' ? { kitchen: 4 }[q.name] : priv ? { bed: z.name === 'closet' ? 3 : 2.4, guest: 2.4, living: z.name === 'nook' ? 3 : 1.2, studio: 3, laundry: 1.4, dining: 1.1, kitchen: 1, study: 1.6 }[q.name] : { living: 3, studio: 3, dining: 3, family: 2.6, kitchen: 2.2, study: 1.5, laundry: 1.2, garage: 1.4, store: 1, bed: 0.8, guest: 0.8 }[q.name]) ?? 0.1; if (P.doors.some(d => d.a === z.id || d.b === z.id)) continue; const o = first(z, rest.filter(q => q !== z).map(q => [q, pref(q)])); if (o) door(P, z, o, z.name === 'nook' ? 'wide' : 'door', small && z.name !== 'nook' ? 680 : z.name === 'nook' ? Math.min(1500, long(P, z, o) - 200) : null, small ? 600 : 740); }
+  // A stair can pinch the last few centimetres of the hall. Keep
+  // the studio connected through its own kitchen in an older house.
+  if (old && halls.length === 1) for (const z of live) if (z.name === 'studio' && long(P, z, halls[0]) < 700) {
+    const q = named('kitchen').find(r => joined(P, r, halls[0]) && long(P, r, z) > 1250);
+    if (q && !joined(P, q, z) && door(P, z, q, 'wide', Math.min(1800, long(P, q, z) - 240))) h.shortEntry = true;
+  }
   // Beside a shifted stair keep its short kitchen landing open.
   // Approach a long, narrow laundry end-on from the cross passage.
   if (h.stairReturn) for (const d of P.doors) {
@@ -1567,6 +1575,129 @@ function readingNooks(P) {
   }
 }
 
+// Where a straight stair starts right beside the flat, the short
+// end of the private hall can stick out in front of the first tread.
+// Line up that return with the stair. Leave a full-width hall on the
+// private side and do not move a street opening or a stair.
+function stairFoot(P) {
+  for (const s of P.stairs) {
+    if (s.owner >= 0 || s.dog || s.round || s.path.length !== 2) continue;
+    const lobby = P.zones[s.a], [x, y, X] = s.rect;
+    const [cx, , z] = s.path[0];
+    if (!lobby?.public || lobby.use !== 'lobby' || z !== y || Math.abs(2 * cx - x - X) > 8 ||
+        lobby.b[2] >= X - 100 || lobby.b[2] <= cx || y - lobby.b[1] < 950) continue;
+    const left = lobby.b[2], top = lobby.b[1];
+    const front = P.doors.find(d => d.b === lobby.id && d.kind === 'front' && d.p[0] === left && d.q[0] === left &&
+      Math.min(d.p[1], d.q[1]) >= top + 30 && Math.max(d.p[1], d.q[1]) <= y - 30);
+    const hall = P.zones[front?.a];
+    if (!hall || hall.use !== 'hall' || hall.b[0] !== left || hall.step || hall.stairway || hall.wins.length ||
+        P.homes[hall.home]?.kind !== 'home' || P.doors.some(d => d !== front && (d.a === hall.id || d.b === hall.id) &&
+          Math.min(d.p[0], d.q[0]) < X + 850 && Math.min(d.p[1], d.q[1]) < y + 750)) continue;
+    const cut = [left, top, X, y];
+    if (overlap(hall.loops, cut) < size(cut) - .002 ||
+        overlap(hall.loops, [X, top + 160, X + 930, y + 500]) < (y - top + 340) * .00093 - .003) continue;
+    const heading = Math.min(front.p[1], front.q[1]), foot = [x, y - 950, X, y];
+    if (!reshape(P, [[lobby, join([lobby.loops, within(hall.loops, cut)])], [hall, minus(hall.loops, cut)]],
+        () => fitsFrame(P, hall, lobby, 0, X, heading, front.w) && overlap(lobby.loops, foot) >= size(foot) - .003)) continue;
+    front.p[0] = front.q[0] = X;
+    front.aisle = true;
+    P.homes[hall.home].area -= size(cut);
+  }
+}
+
+// A detached dormer above a separate store has no floor connecting
+// it to the flat across the light well. Keep it as an attic over
+// the store. It cannot serve as one of the household's rooms.
+function attic(P) {
+  const top = P.S.levels.at(-1).k;
+  for (const z of P.zones) {
+    const h = P.homes[z.home];
+    if (z.k !== top || z.name !== 'nook' || !h?.stairInside || z.area > 5 || z.step || z.stairway ||
+        P.doors.some(d => d.a === z.id || d.b === z.id) ||
+        P.zones.some(q => q.k === z.k && q !== z && (long(P, z, q) || touching(q.loops, z.loops) > 20))) continue;
+    const room = P.zones.find(q => q.k === z.k - 1 && q.home < 0 && q.name === 'store' &&
+      overlap(q.loops, z.b) > size(z.b) - .01);
+    if (!room) continue;
+    z.home = -1; z.name = z.use = 'loft';
+    h.area -= z.area;
+  }
+}
+
+// At a straight stair the public flight arrives at the far end
+// of the hall. Keep its landing and close the rest of the hall
+// into the flat, with an entrance to the last flight from inside.
+function straightReturn(P, h, up, down) {
+  const lo = P.zones[up.a], hi = P.zones[up.b];
+  const [x, y, X, Y] = up.rect;
+  if (up.dog || up.round || down.dog || down.round || !lo?.public || !hi?.public ||
+      lo.use !== 'lobby' || hi.use !== 'lobby' || lo.step || hi.step ||
+      up.path[0][2] !== y || down.path.at(-1)[2] !== Y || lo.b[0] !== x ||
+      lo.b[2] - X < 920 || lo.b[3] - Y < 950 || y - lo.b[1] < 950) return;
+  const all = P.zones.filter(z => z.home === h.id && z.k === up.from && !z.step && !z.stairway);
+  const below = P.doors.filter(d => d.a === lo.id || d.b === lo.id);
+  const above = P.doors.filter(d => d.a === hi.id || d.b === hi.id);
+  const front = below[0], extra = above[0], bed = P.zones[extra?.a];
+  if (below.length !== 1 || above.length !== 1 || front.kind !== 'front' || front.extra ||
+      front.b !== lo.id || !all.includes(P.zones[front.a]) || extra.kind !== 'front' || !extra.extra ||
+      extra.b !== hi.id || bed?.home !== h.id || bed?.name !== 'bed' || bed.wins.length ||
+      bed.area < 8 || bed.area > 16 || h.beds !== 1 || P.zones.some(q => q.k === up.to &&
+        q !== bed && q !== hi && !/^(loft|stair|void)$/.test(q.use))) return;
+  const living = all.find(q => q.name === 'living' && q.area > 10 && q.lit > 1);
+  const kitchen = all.find(q => q.name === 'kitchen' && q.lit > 1 && q.area > 24 && long(P, lo, q) >= 920);
+  if (!living || !kitchen || !joined(P, living, P.zones[front.a]) || !joined(P, kitchen, P.zones[front.a])) return;
+  const strip = [x, Y, X, lo.b[3]], at = within(lo.loops, strip), walk = minus(lo.loops, strip);
+  if (Math.abs(area(at) - size(strip)) > .002 || parts(walk).length !== 1 ||
+      lo.wins.some(w => !holds(walk, w.at[0] - w.n[0] * 180, w.at[1] - w.n[1] * 180))) return;
+  const hall = { ...lo, id: P.zones.length, loops: walk, area: area(walk), b: box(walk),
+    home: h.id, name: 'hall', use: 'hall', public: false };
+  const trial = { ...P, near: new Map(), doors: P.doors.slice() };
+  link(trial, kitchen, hall);
+  const pass = door(trial, hall, kitchen, 'wide', 840, 780);
+  if (!pass || pass.p[1] !== lo.b[3] || pass.q[1] !== lo.b[3]) return;
+  lo.loops = at; lo.area = area(at); lo.wins = []; lo.lit = lo.front = lo.rear = 0;
+  P.zones.push(hall);
+  for (const z of P.zones) if (z.k === lo.k) P.near.delete(Math.min(lo.id, z.id) * 65536 + Math.max(lo.id, z.id));
+  relink(P, lo); relink(P, hall);
+  hi.name = hi.use = 'hall'; hi.home = h.id; hi.public = false;
+  up.owner = h.id; up.a = hall.id;
+  for (const z of P.zones) if (z.k === up.to && z.use === 'stair' && z.stair === up.id) z.home = h.id;
+  extra.kind = 'wide'; delete extra.extra;
+  h.area += hall.area + hi.area;
+  P.doors.push(pass);
+  front.aisle = true;
+  bed.name = 'study'; living.name = 'bed'; kitchen.name = 'living'; kitchen.cook = true;
+  for (const d of P.doors) if (d.a === living.id && d.b === front.a) d.aisle = true;
+  const entry = P.doors.find(d => d.a === kitchen.id && d.b === front.a);
+  if (entry) entry.kind = 'wide';
+}
+
+// Deep, narrow homes sometimes put the only way from the kitchen
+// to the rest of the rooms through one or two walk-through stores.
+// Use them for family meals or sitting and borrow light through
+// full openings. Do not open up a bedroom or a bathroom.
+function middleRooms(P) {
+  for (const z of P.zones) {
+    if (z.name !== 'store' || z.use !== 'big' || z.area < 12 || z.cellar || z.stairway || z.step ||
+        z.k < P.ent.k || P.homes[z.home]?.kind !== 'home') continue;
+    const doors = P.doors.filter(d => d.a === z.id || d.b === z.id);
+    const next = d => P.zones[d.a === z.id ? d.b : d.a];
+    if (doors.length !== 2 || !doors.every(d => d.kind === 'door' && next(d)?.home === z.home &&
+        !next(d).cellar && !next(d).step && !next(d).stairway && long(P, z, next(d)) >= 1400)) continue;
+    const rooms = doors.map(next);
+    if (!rooms.some(q => /^(kitchen|dining)$/.test(q.name)) ||
+        !rooms.every(q => /^(kitchen|dining|living|bed|family)$/.test(q.name) || q.name === 'store' && q.use === 'big' && q.area > 12)) continue;
+    z.name = P.zones.some(q => q.home === z.home && q.k === z.k && q.name === 'dining') ? 'family' : 'dining';
+    for (const d of doors) {
+      const q = next(d);
+      if (!/^(kitchen|dining|living|family)$/.test(q.name)) continue;
+      const pass = door(P, z, q, 'wide', Math.min(2200, long(P, z, q) - 280));
+      if (!pass) continue;
+      P.doors.pop();
+      pass.id = d.id; P.doors[d.id] = pass;
+    }
+  }
+}
+
 // The two flights on a switchback meet opposite halves of its landing.
 // Where only one household uses the last flight, separate its foot from
 // the landing below. Keep the public approach and both floors intact.
@@ -1576,9 +1707,10 @@ function topLandings(P) {
     if (!h.stairInside || h.floors.length !== 2 || h.kind !== 'home' || P.stairs.some(s => s.owner === h.id)) continue;
     const [base, top] = h.floors;
     if (top !== P.S.levels.at(-1).k || h.door?.k !== base) continue;
-    const up = P.stairs.find(s => s.from === base && s.to === top && s.owner < 0 && s.dog && !s.round);
-    const down = up && P.stairs.find(s => s.b === up.a && s.to === base && s.owner < 0 && s.dog && !s.round);
+    const up = P.stairs.find(s => s.from === base && s.to === top && s.owner < 0 && !s.round);
+    const down = up && P.stairs.find(s => s.b === up.a && s.to === base && s.owner < 0 && !s.round);
     if (!down || P.stairs.some(s => s !== up && s !== down && (s.from >= base || s.to >= base))) continue;
+    if (!up.dog || !down.dog) { straightReturn(P, h, up, down); continue; }
     const lo = P.zones[up.a], hi = P.zones[up.b];
     if (![lo, hi].every(q => q?.public && q.use === 'lobby' && !q.step)) continue;
     if (P.zones.some(q => q.k === top && q.home !== h.id && q !== hi && !/^(stair|well|void)$/.test(q.use))) continue;

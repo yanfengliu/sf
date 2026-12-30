@@ -95,7 +95,10 @@ function shoulderView(it, h, dt, tag, flights) {
     report.lens = Math.min(report.lens, gap);
   }
   return (eye, X, Z) => {
-    const [x, z] = h.ways.toWorld(X, Z), yaw = Math.atan2(eye.x - x, eye.z - z);
+    const [x, z] = h.ways.toWorld(X, Z);
+    // The walker can land exactly on a waypoint. Keep looking ahead
+    // instead of snapping towards world north for that single frame.
+    const yaw = Math.hypot(eye.x - x, eye.z - z) < 1e-6 ? c.yaw : Math.atan2(eye.x - x, eye.z - z);
     const turn = yaw - c.yaw;
     c.yaw = previous === undefined ? yaw : c.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-7 * dt));
     c.cam.position.copy(eye);
@@ -277,6 +280,38 @@ function faces() {
 }
 faces();
 
+// Follow the actual treads in both directions. A clear centre line
+// alone misses the corner of a hall that projects into a landing.
+function flights(P, W) {
+  const extend = (p, q) => {
+    const x = p[0] - q[0], z = p[2] - q[2], m = 440 / Math.hypot(x, z);
+    return [(p[0] + m * x) / 1000, (p[2] + m * z) / 1000, p[1]];
+  };
+  for (const s of P.stairs) {
+    const a = s.path, foot = extend(a[0], a[1]), head = extend(a.at(-1), a.at(-2));
+    const path = [foot, ...a.map(([x, y, z]) => [x / 1000, z / 1000, y]), head];
+    for (const pad of [0, -.09, .09]) {
+      const lane = path.map(([x, z, y], j) => {
+        const p = path[j - 1] ?? path[j], q = path[j + 1] ?? path[j];
+        const dx = q[0] - p[0], dz = q[1] - p[1], k = pad / Math.hypot(dx, dz);
+        return [x + dz * k, z - dx * k, y];
+      });
+      for (const line of [lane, lane.slice().reverse()]) {
+        let [x, z, y] = line[0];
+        for (const [tx, tz, ty] of line.slice(1)) {
+          const trail = [], q = W.walk(x, z, y, tx, tz, body, trail);
+          for (const [, , height, , over] of trail) {
+            assert(over - height >= 1.92 && Math.abs(height - y) < .2, 'stair clearance');
+            y = height;
+          }
+          assert(Math.hypot(q.x - tx, q.z - tz) < .04 && Math.abs(q.y - ty) < .14, 'blocked stair ' + s.id);
+          x = q.x; z = q.z; y = q.y;
+        }
+      }
+    }
+  }
+}
+
 // Keep both directions of the complete walk, from the common landing to
 // the actual fixture. Door and zone indices vary with the winning plan.
 function apartment(i, L, unit) {
@@ -302,7 +337,11 @@ function apartment(i, L, unit) {
   }
   // Start further back where a turn onto the landing precedes the door.
   const distance = i === 26086 ? 1.25 : .38;
-  const start = f.at.map((x, j) => x - (f.deep + distance) * f.n[j]);
+  // In a shallow vestibule the street door opens directly onto the
+  // apartment door. Walk from the street threshold with that door open.
+  const gate = W.gates.find(g => g.room === f.b && Math.hypot(g.at[0] - f.at[0], g.at[1] - f.at[1]) < 1.5);
+  const start = gate ? gate.at.map((x, j) => x + gate.n[j] * .5) :
+    f.at.map((x, j) => x - (f.deep + distance) * f.n[j]);
   assert.equal(W.free(...start, f.y, body)?.room, f.b, tag + ' start');
   const visits = F.uses.filter(u => u.unit === unit && !u.on && /^(wash|sleep|cook)$/.test(u.kind));
   assert(visits.some(u => u.kind === 'cook') && visits.some(u => u.piece === 'sink'), tag);
@@ -319,12 +358,13 @@ function apartment(i, L, unit) {
     const path = W.route(...start, f.y, ...at, y, body, { n: 36000 }) ??
       W.trace(.05, ...start, f.y, ...at, y, body, { n: 50000 });
     assert(path, label + ' route');
-    walk(i, L, W, rooms, parts, doors, path, f.b, u.room, f.y, y, label, 42);
+    walk(i, L, W, rooms, parts, doors, path, f.b, u.room, f.y, y, label, 42, gate);
   }
 }
 
 const districts = process.argv.includes('--districts');
-const sites = new Map([[15571, [5, 11, 17]], [37302, [0, 1]], [114412, [0, 1]], [26086, [0, 1]]]);
+const sites = new Map([[15571, [5, 11, 17]], [37302, [0, 1]], [114412, [0, 1]], [26086, [0, 1]], [89176, [0, 1]],
+  [13468, [0]], [42910, [0]], [40807, [0]]]);
 if (districts) process.env.CITY = [...sites.keys()].map(i => 'c' + i).join(',');
 const { records, facts } = await import('./pool.mjs');
 const all = records(), known = facts();
@@ -332,9 +372,14 @@ if (districts) {
   assert.equal(all.length, sites.size);
   for (const [i, r] of all.entries()) {
     const L = layout(r, openings(r), known[i]);
+    if (r.town === 89176 || r.town === 26086) {
+      assert.equal(L.P.stairs.length, 2);
+      assert.equal(L.P.stairs.filter(s => s.owner >= 0).length, Number(r.town === 89176));
+      flights(L.P, new Ways(ways(L)));
+    }
     for (const unit of sites.get(r.town)) apartment(r.town, L, unit);
   }
-  assert.equal(report.pairs, 59);
+  assert.equal(report.pairs, 96);
 }
 // A tight corner, two folding leaves, an indirect turn, a partly open
 // neighbouring door, an opposite entrance and a long sideways approach.

@@ -235,7 +235,7 @@ export function fitDoors({ P, W, F }) {
   // A person has to be able to turn from the doorway to the bed or
   // washstand. If they start within reach of a full-size leaf on the
   // way back out, prefer shorter leaves and keep the aisle clear.
-  const passage = z => /^(hall|living|studio)$/.test(P.zones[z].name);
+  const passage = z => /^(hall|living|studio|family)$/.test(P.zones[z].name);
   const bedroom = z => /^(bed|guest)$/.test(P.zones[z].name);
   for (const u of F.uses ?? []) if (!u.on &&
     (u.kind === 'sleep' && bedroom(u.room) || u.kind === 'wash' && P.zones[u.room].name === 'wc')) {
@@ -256,13 +256,22 @@ export function fitDoors({ P, W, F }) {
       }
     }
     const fits = (c, leaves, folded = false, around = false) => {
-      // Two shorter leaves can both fit while trapping a person
-      // between their tips and a chair just inside the bedroom.
-      if ((c.narrow || d.aisle || P.zones[c.z].bayDepth || c.approach && leaves.length === 2) && !folded) {
+      // At the end of a stepped landing the walker has nowhere to
+      // step aside. Keep the stair and both narrow jambs clear.
+      if (d.kind === 'front' && c.z === d.b && P.zones[c.z].step && !folded &&
+          (d.aisle || c.s.L - (c.b - c.a) < 480)) return false;
+      // A leaf can swing freely yet pin the walker against a counter,
+      // the next door or a chair. Leave a clear step past its tip.
+      const z = P.zones[c.z];
+      if (!folded && (c.narrow || d.aisle || d.kind === 'front' || z.bayDepth ||
+          c.approach || z.cook || z.name === 'kitchen' || z.name === 'family')) {
         // Can someone stand in the room at the end of a straight approach
         // without occupying the swing? The radius includes the latch.
         const w = (c.b - c.a) / leaves.length - (leaves.length === 2 ? 23 : 43);
-        const clearance = w + 255;
+        // One open side lets a walker turn alongside a single
+        // bedroom leaf. A pair needs a whole step beyond both tips.
+        const clearance = w + (leaves.length === 1 && c.approach && !c.narrow &&
+          !d.aisle && !z.bayDepth ? 15 : 255);
         const pad = rect(along(c.s, (c.a + c.b) / 2, clearance), c.s.n, 240, 245, d);
         for (const s of c.r.wall) if (s.owner !== c.s && !clear(pad, s)) return false;
         for (const f of c.r.items) if (!clear(pad, f)) return false;
@@ -292,6 +301,9 @@ export function fitDoors({ P, W, F }) {
       }
       return true;
     };
+    // A pair projecting into a hall can trap the turn into the next
+    // bedroom just as a single leaf can. Try folding before accepting it.
+    const across = c => passage(c.z) && bedroom(d.a === c.z ? d.b : d.a);
     // Keep a good original swing. Change the hinge, then the room.
     // Try a recessed pull and a pair of shorter leaves at tight posts.
     const order = seats[0]?.z === orig.into ? seats : seats.slice().reverse();
@@ -307,8 +319,7 @@ export function fitDoors({ P, W, F }) {
           // Try the other hinge and then a recessed pull on this side
           // before occupying the hall with the full width of the door.
           if (fallback && fallback.c !== c && passage(c.z)) continue;
-          const across = passage(c.z) && bedroom(d.a === c.z ? d.b : d.a);
-          if (!two && (c.short || across ||
+          if (across(c) || !two && (c.short ||
               c.approach?.some(path => leaves.some(a => !clear(path, a.open))))) {
             fallback ??= option;
             continue;
@@ -318,7 +329,7 @@ export function fitDoors({ P, W, F }) {
         }
       }
     }
-    if (!best && fallback && !(fallback.c.short && bedroom(fallback.c.z))) best = fallback;
+    if (!best && fallback && !across(fallback.c) && !(fallback.c.short && bedroom(fallback.c.z))) best = fallback;
     if (!best) {
       const pair = seats.slice().sort((a, b) => P.zones[b.z].y - P.zones[a.z].y);
       // Favour a clear diagonal even at a corner. Only if every fit
