@@ -31,7 +31,7 @@ export class Yards {
     // Steam: what the file lists, and what comes with the roofs. Whoever else builds pipes and hoods adds theirs with steam.add(list) and takes them away with steam.remove()
     const s = new Steam(e), from = pose.steam ?? []; await s.open(soft).then(() => { s.add(from); this.steam = s; }, err => console.error('[sf] steam', err));
     // What stands in the yards: bins, bicycles, tubs, a sandbox (yards/things.js)
-    if (ground) { const t = new Things(e, ground); await t.open(soft).then(() => { t.add(home()); t.add(boxes(from)); t.add(stuff(pose.stuff)); this.things = t; }, err => console.error('[sf] things in the yards', err)); } return this.on || !!this.steam || !!this.things;
+    if (ground) { const t = new Things(e, ground); await t.open().then(() => { t.add(home()); t.add(boxes(from)); t.add(stuff(pose.stuff)); this.things = t; }, err => console.error('[sf] things in the yards', err)); } return this.on || !!this.steam || !!this.things;
   }
   // Everything that is needed to draw washing, once the file with the cloth is there
   async cloth(soft) {

@@ -40,7 +40,7 @@ New places: `node tools/heavy.mjs bake --gb 6 --as things -- node src/world/asse
 
 ## What stands in the yards
 
-`things.js`: kinds, how far each is seen and how many copies there are; the copies go to whatever is nearest, through a long lens to the nearest of what it looks at. Models are the street furniture's and those of `goods.js` and `stairs.js`, built by a helper. Heights are asked from the page's ground.
+`things.js`: kinds, how far each is seen and how many copies there are; the copies go to whatever is nearest, through a long lens to the nearest of what it looks at. What it looks at is asked of the ball that holds the whole model, not of its foot, and the copies go round again as soon as something can be seen that lay outside the cone for which they were handed out. Models are the street furniture's and those of `goods.js` and `stairs.js`, built by a helper. Heights are asked from the page's ground.
 
 - `HOME`: the yard of the film behind the house at (-281, -70), by hand.
 - All others by rule: `stuff.mjs` reads houses, fences, trees and ground of the old quarters and furnishes half of the yards, nearly all within 95 m of the film's. Who lives there decides what stands there: a family, somebody who gardens, somebody who sits outside, nobody who cares. A thing keeps clear of walls, stairs, paths, fences, plants and doors, does not stand within 5.5 m of one like it that belongs to a neighbour, and stands only where the ground is level enough for it (`sizes.js` has the room each needs).
