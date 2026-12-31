@@ -147,14 +147,14 @@ aim(48.85, [1173.2, 43.7, 847.4], -96, -17, 24, { lens: 24, speed: .3 });   // o
 // Three windows, three evenings. The lens stops a metre before each pane, so that the room fills the picture, and drops past the bricks in between
 const pane = (z, y, off, along = 0) => { const x = 1173.6 + (z - 850.9) * .165; return [x + .987 * off + .163 * along, y, z - .163 * off + .987 * along]; }; // off: metres before the wall; along: metres to the south
 aim(49.12, [1175.5, 41.9, 849.6], -100, -34, 5);
-at(49.42, pane(850.9, 39.0, 1.15, .12), [1171.35, 38.35, 850.85], { speed: .3, lens: 23 });
-at(49.78, pane(850.9, 38.72, 1.0, .02), [1171.3, 38.4, 850.8], { speed: .22, lens: 25 });       // above: homework
-at(50.02, pane(851.9, 36.9, 1.2), [1171.6, 36.3, 852.2], { speed: .3 });
-at(50.26, pane(852.6, 35.05, 1.1, -.3), [1171.95, 34.55, 853.0], { speed: .22, lens: 25 });
-at(50.62, pane(852.6, 34.8, .92, -.16), [1171.95, 34.62, 853.05], { speed: .22, lens: 26 });     // in the middle: cards and tea
-at(50.86, pane(852.6, 33.0, 1.2, -.1), [1172.3, 32.4, 852.7], { speed: .3 });
-at(51.1, pane(852.6, 31.35, 1.05, -.12), [1172.85, 31.15, 852.55], { speed: .24, lens: 25 });    // below: laundry, and asleep behind it
-at(51.32, pane(852.3, 31.15, 1.15, -.1), [1172.4, 31.1, 851.6], { speed: .28, lens: 24 });
+at(49.42, pane(850.9, 38.62, 1.15, .12), [1171.35, 37.95, 850.85], { speed: .3, lens: 23 });
+at(49.78, pane(850.9, 38.34, 1.0, .02), [1171.3, 38.0, 850.8], { speed: .22, lens: 25 });       // above: homework
+at(50.02, pane(851.9, 36.55, 1.2), [1171.6, 36.0, 852.2], { speed: .3 });
+at(50.26, pane(852.6, 34.82, 1.1, -.3), [1171.95, 34.35, 853.0], { speed: .22, lens: 25 });
+at(50.62, pane(852.6, 34.6, .92, -.16), [1171.95, 34.42, 853.05], { speed: .22, lens: 26 });     // in the middle: cards and tea
+at(50.86, pane(852.6, 32.7, 1.2, -.1), [1172.3, 32.1, 852.7], { speed: .3 });
+at(51.1, pane(852.6, 30.94, 1.05, -.12), [1172.85, 30.72, 852.55], { speed: .24, lens: 25 });    // below: laundry, and asleep behind it
+at(51.32, pane(852.3, 30.86, 1.15, -.1), [1172.4, 30.75, 851.6], { speed: .28, lens: 24 });
 aim(51.55, [1176.6, 30.7, 848.9], -80, -5, 20, { lens: 23, speed: .35 });
 aim(51.8, [1177.5, 29.6, 841.5], -46, -2, 30, { lens: 23, speed: .4 });
 aim(52.05, [1175.6, 28.9, 830], -20, 1, 40, { lens: 22, speed: .5, shutter: 90 });
@@ -184,7 +184,7 @@ round(58.3, E1, 1.6, SEEN + 1, 5, { fill: 1.1, speed: .22 }, add(E1, [.02, -.05,
 round(58.7, E1, .74, SEEN, 4, { fill: .45, speed: .25 }, add(E1, [0, -.03, 0]));
 // the last second the lens is tied to the eye itself
 [[59.1, .31, .16, 9], [59.5, .125, .042, 18], [60, .058, .0115, 36]].forEach(([t, d, fill, f]) => key(t, { at: [0, 0, -d], look: [0, 0, 0], on: 'home.eye-left', fill, f, ...(t === 59.5 ? { speed: .25 } : {}), ...(t === 60 ? { hour: 21.2 } : {}) }));
-for (const [t, hold, lift] of [[0, 0, 0], [16.9, 0, 0], [17.8, .5, .25], [20.0, .5, .25], [20.6, .1, .1], [22.9, .1, .1], [23.3, .4, .2], [25.4, .4, .2], [26.0, .1, .1], [29.6, .1, .1], [30.55, .6, .25], [36.1, .6, .25], [37.0, .1, .1], [47.8, .1, .1], [48.9, .45, .15], [51.6, .45, .15], [53.4, .2, .2], [58, 0, 0]]) key(t, { hold, lift }); // the street behind the windows of a room, lit rooms behind windows at dusk
+for (const [t, hold, lift] of [[0, 0, 0], [16.9, 0, 0], [17.8, .5, .25], [20.0, .5, .25], [20.6, .1, .1], [22.9, .1, .1], [23.3, .45, .3], [25.4, .45, .3], [26.0, .1, .1], [29.6, .1, .1], [30.55, .6, .38], [33.7, .6, .38], [36.1, .6, .3], [37.0, .15, .1], [47.8, .1, .1], [48.9, .45, .15], [51.6, .45, .15], [53.4, .2, .2], [58, 0, 0]]) key(t, { hold, lift }); // the street behind the windows of a room, lit rooms behind windows at dusk
 key(6.5, { lean: 0 }); key(7.3, { lean: 1 }); key(20.3, { lean: 0 });  key(26.65, { lean: 0 }); key(27.75, { lean: .8 }); key(29.25, { lean: .8 }); key(30.1, { lean: 0 }); key(51.25, { lean: 0 }); key(52.3, { lean: .8 }); key(56.8, { lean: 0 });
 P.sort((a, b) => a.t - b.t);
 // Where the minute goes: seconds as written above -> seconds of the film
@@ -218,7 +218,7 @@ birds.convoy = { kind: 'parrot', n: 16, seed: 11, pace: .6, room: [2.8, 1.1, 3.4
 // the bee: works on its petal, then in at the window, past the driver's nose, a turn in front of the child, out on the other side
 // The bee in the car as the lens sees it on its way (u of THROUGH.race): degrees to the right of the middle of the picture, degrees above it, metres from the lens. A hand's breadth and a half before the driver's eyes, a turn in the air between the seats, where the child behind sees it, then towards the far window, where the lens overtakes it. In the picture it stands left of her face and then beside the child's
 const turn = [1, 2].map(k => curve(LOOKS.race.map(r => r[0]), LOOKS.race.map(r => r[k]), false, true));
-const BEE = [[-.15, -24, 5, 1.15], [0, -29, 5, .96], [.06, -31, 5, .86], [.12, -31, 4, .73], [.18, -30, 1, .61], [.24, -28, -1, .56], [.30, -26, 0, .53], [.36, -21, 3, .54], [.42, -17, 3, .55], [.48, -10, 1, .55], [.55, 3, 2, .53], [.63, 9, 4, .40], [.72, 15, 8, .27], [.80, 14, 26, .24], [.90, 22, 50, .26], [1, 40, 62, .34]].map(([u, right, up, far]) => [u, ...add(race(u), mul(dir(turn[0](u) + right, turn[1](u) + up), far)).map(v => +v.toFixed(4))]);
+const BEE = [[-.15, -22, 4, 1.0], [0, -21, 3, .62], [.06, -20, 2, .45], [.12, -18, 1, .34], [.18, -15, 1, .28], [.24, -12, 2, .25], [.30, -10, 3, .235], [.36, -7, 3, .23], [.42, -2, 3, .235], [.48, 3, 3, .24], [.55, 7, 3, .25], [.63, 9, 4, .25], [.72, 13, 9, .24], [.80, 14, 26, .24], [.90, 22, 50, .26], [1, 40, 62, .34]].map(([u, right, up, far]) => [u, ...add(race(u), mul(dir(turn[0](u) + right, turn[1](u) + up), far)).map(v => +v.toFixed(4))]);
 const flower = { kind: 'flower', at: F, clear: CLEAR.filter(Boolean) }, bee = { kind: 'bee', seed: 7, load: 1, to: clock(21.6), sit: { at: S, normal: [.05, .57, -.82], ahead: [.126, .812, .569], t: clock(16.9) },
   path: [...spots([[16.9, ...add(S, [0, .0017, -.0025])], [17.05, ...add(S, [.02, .11, .03])], [17.25, 94.02, 62.88, -78.46], [17.5, 94.72, 62.32, -78.0]]), ...BEE.map(([u, ...p]) => ({ t: clock(inside(u)), on: 'car', at: p })), ...spots([[20.5, 100.6, 62.3, -75.9], [21.0, 103.4, 61.8, -74.4], [21.6, 107.5, 60.9, -72.6]])] };
 // it comes home: round the tree by the south and east, towards the lens and on to the twig; then it turns its head and looks at us with the same eye as in the morning
@@ -251,6 +251,15 @@ const cast = {
       { age: 78, sex: 1, look: 'Business_Male_07', does: 'fold', at: [1173.08, 30, 852.78], faces: [1173.87, 30, 852.65], clip: 'fold', on: { table: .75, reach: .38 } }] },
     { home: 8, people: [] }] }, // above on the right only a strip of a room lies behind the pane: it stays dark
 };
+// Whoever strolls on Grant Avenue while we fly over their heads: [who, metres to the south, metres before the western house fronts, what they do, further words]. The pavements lie at 0 to 1.9 and at 9.5 to 11.4 m, Clay Street crosses at 790 to 800
+const grant = (z, u) => { const x = 1173.6 + (z - 850.9) * .165; return [+(x + .987 * u).toFixed(2), +(z - .163 * u).toFixed(2)]; }, NORTH = 350.6, STROLL = { from: clock(51.3), to: clock(53.6), t: clock(51.95) };
+const walks = (who, z, u, north, o = {}) => { const a = grant(north ? 858 : 772, u), b = grant(north ? 772 : 858, u); return { kind: 'person', who, walk: [a, b], started: +Math.hypot(a[0] - grant(z, u)[0], a[1] - grant(z, u)[1]).toFixed(2), ...STROLL, ...o }; };
+const waits = (who, z, u, does, faces, o = {}) => { const [x, y] = grant(z, u); return { kind: 'person', who, at: [x, '~0', y], does, faces: +(NORTH + faces).toFixed(1) % 360, from: STROLL.from, to: STROLL.to, ...o }; };
+const across = (who, z, u, east, o = {}) => ({ kind: 'person', who, walk: [grant(z, east ? .8 : 10.6), grant(z, east ? 10.6 : .8)], started: east ? u - .8 : 10.6 - u, ...STROLL, ...o });
+[walks('Male_Adult_04', 843.5, 1.1, true, { carry: 'text', seed: 11 }), walks('Female_Adult_12', 835, .75, true, { seed: 12 }), walks('Male_Adult_16', 834.6, 1.4, true, { seed: 13 }), walks('Business_Male_07', 824, 1.05, false, { carry: 'bag', pace: .8, seed: 14 }), walks('Female_Adult_09', 813.5, .7, false, { seed: 15 }), walks('Female_Child_02', 813.1, 1.3, false, { seed: 16 }),
+  waits('Female_Adult_05', 829.4, .75, 'look', -90, { seed: 21 }), waits('Male_Adult_08', 828.5, .7, 'point', -75, { seed: 22 }), waits('Female_Adult_17', 819, 1.45, 'photo', 12, { seed: 23 }), waits('Male_Adult_06', 818.1, .9, 'idle', 30, { seed: 24 }), waits('Male_Adult_13', 805.6, 1.0, 'talk', 80, { seed: 25 }), waits('Business_Female_02', 805.2, 1.95, 'listen', 265, { seed: 26 }), waits('Male_Adult_05', 804.4, 1.4, 'talk', 175, { seed: 27 }),
+  walks('Female_Adult_03', 840, 10.4, true, { carry: 'bag', seed: 31 }), walks('Male_Adult_10', 831, 10.2, false, { seed: 32 }), walks('Female_Adult_08', 830.7, 10.8, false, { seed: 33 }), waits('Male_Adult_17', 824, 10.9, 'call', 260, { seed: 34 }), walks('Male_Adult_03', 817, 10.4, true, { pace: .75, seed: 35 }), waits('Female_Adult_06', 811, 10.8, 'chat', 200, { seed: 36 }), waits('Male_Adult_02', 811.9, 10.5, 'chat', 20, { seed: 37 }),
+  across('Male_Adult_12', 801.6, 3.6, true, { seed: 41 }), across('Female_Adult_11', 802.3, 5.2, true, { carry: 'cup', seed: 42 }), across('Male_Child_01', 801.2, 4.4, true, { seed: 43 }), across('Female_Adult_02', 802.8, 7.4, false, { carry: 'bag', seed: 44 }), across('Business_Male_04', 801.9, 8.6, false, { seed: 45 })].forEach((o, i) => { cast[`stroll${i + 1}`] = o; });
 const shots = [
   { name: 'The eye', length: clock(7.05), day: 179, hour: 5.87, through: true, fade: { in: .25 } }, // changes while the lens turns through the trees: the light is still that of the first hour, but below it is a morning with people on their way to work and tai chi in Washington Square
   { name: 'Lombard Street', length: +(clock(41.7) - clock(7.05)).toFixed(3), day: 179, hour: 8.2, through: true },

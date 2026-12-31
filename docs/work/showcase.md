@@ -89,14 +89,17 @@ Everything here stays in the city for every visitor. Nothing is a film set: the 
 | | What | Who | State |
 | --- | --- | --- | --- |
 | A | One take: a camera curve through all chapters, points tied to moving things, lens by width, houses and rooms ready ahead of the camera, a cast on ways of its own, recording in pieces, light measured beforehand so that the iris moves before the light changes | lead, `src/app/film` | works |
-| B | Birds: hero parrot, flock, then pelicans, gulls, pigeons | birds, `src/world/birds` | parrot and flock fly; eye from close, landing and the other kinds in work |
-| C | A car one can fly through: windows down, gauges, belts, stitches, a wheel that turns. The Powell car: a lever that moves, worn brass, empty and full seats, a stage for both on a given path | things, `src/world/assets/cars`, `cablecar` | in work |
-| D | House 77 and the house on Grant Avenue (11669): windows that stand open, curtains that move, a real kitchen at breakfast, pouring coffee, steam, food, falling bricks, rounder small things | interiors | windows open and nets fly, rooms are ready ahead of the camera; breakfast and small things in work |
-| E | People at home: whoever the simulation says is at home is seen in the room, doing what they do | life | works; the evening on Grant Avenue in work |
-| F | Small life: bees, a butterfly, dew and a falling petal on the hydrangeas, and the branch the parrot sits on, with bark, lichen and leaves | plants | in work |
-| G | Air and yards: washing on lines, steam and smoke from roofs, a bakery door | things, `src/world/assets/yards` | in work |
-| I | A fine shadow of the sun round what is in focus, and brightness by region for windows seen from inside | engine | in work |
+| B | Birds: hero parrot, flock, then pelicans, gulls, pigeons | birds, `src/world/birds` | parrot and flock fly, the eye holds from a centimetre away and mirrors the place where it is, the landing stands; lids, pelicans, gulls and pigeons in work |
+| C | A car one can fly through: windows down, gauges, belts, stitches, a wheel that turns. The Powell car: a lever that moves, worn brass, empty and full seats, a stage for both on a given path | things, `src/world/assets/cars`, `cablecar` | the car stands with driver and child, one flies through it; the cable car in work |
+| D | House 77 and the house on Grant Avenue (11669): windows that stand open, curtains that move, a real kitchen at breakfast, pouring coffee, steam, food, falling bricks, rounder small things | interiors | windows open and nets fly, coffee is poured with bloom, stream and steam, three rooms on Grant Avenue are furnished; walls, hall and living room in work |
+| E | People at home: whoever the simulation says is at home is seen in the room, doing what they do | life | works, also behind the evening windows of Grant Avenue, and they look up into the lens when asked; more happening in each room in work |
+| F | Small life: bees, a butterfly, dew and a falling petal on the hydrangeas, and the branch the parrot sits on, with bark, lichen and leaves | plants | bee, dew and perch stand; the roost and the same for all gardens in work |
+| G | Air and yards: washing on lines, steam and smoke from roofs, a bakery door | things, `src/world/assets/yards` | two lines hang behind house 77; the other lines of the city, steam and smoke in work |
+| I | A fine shadow of the sun round what is in focus, brightness by region for windows seen from inside, soft discs for what is out of focus, the low sun behind the bridge | engine | shadow, regions and discs stand; sun and fog at the bridge in work |
 | L | Everything one hears, worked out from the film itself, and a sound track in the film's file | sound, `tools/film/sound` | begun |
+| M | The bridge from close: bands and hand ropes of the cables, rivets, beacons, ironworkers in the morning | bridge, `src/world/assets/landmarks/bridge` | begun |
+| N | The roofs the film flies over and all others: everyday things, decks, lit skylights | roofs, `src/world/assets/roofs` | begun |
+| O | The foot of Coit Tower and the park round it | hill, `src/world/assets/landmarks/coit` | begun |
 | K | A cat on the blue chair of house 77 that opens one eye, and cats at windows, on steps and garden walls of the whole city | cats, `src/world/assets/cats` | begun |
 | H | Hands and poses: both hands on the grip lever in worn gloves, pouring from a kettle, cooking, washing up, the sofa, the piano, a child with bricks, cards that change hands; room light for everybody indoors | people | grip, pour and driving work; gloves and nails in work |
 

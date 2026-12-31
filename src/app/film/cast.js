@@ -47,6 +47,15 @@ function home(sf, F, o, frames) {
     const p = at(max(0, min(F.length, t))); if (way.some(q => hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < NEAR)) asked = R.along(way, { most: 60000 });
   }, leave: () => { quit(); for (const p of lookers) H?.eyes?.(house, p.look, null); for (const q of o.open ?? []) R?.openings?.clear(house, q.no ?? q.at); if (o.homes) H?.cast(house, null); if (o.pour !== undefined) R?.pour?.(house, null); } };
 }
+// Somebody who is there for the film only, between the seconds from and to. Either at a place, at: [x, 0, z], busy with something (does: a word of DOING in ../../world/assets/folk/reel.js or a pose of poses.js, faces: degrees from north to the east), or on foot along walk: [[x, z], …], started metres along it at the beginning of the film's second t (t: the one they are seen at), at their own pace times `pace`.
+// Where a walker is follows from the second of the film alone, so that a film recorded in pieces fits together.
+function extra(sf, F, o, ground) {
+  const C = sf.dress.people, { from = 0, to = F.length } = o, { kind, at, walk, who, does, faces = 0, t = from, started = 0, pace = 1, from: _f, to: _t, ...more } = o, a = faces * Math.PI / 180; let p = null, last = null; const quit = () => { if (p) C.remove(p); p = null; last = null; }, far = w => max(0, started + p.w.st.speed * (w - F.world(t)));
+  return { get it() { return p; }, frame: () => { const [x, y, z] = p ? [p.x, p.y, p.z] : walk ? spot([walk[0][0], '~0', walk[0][1]], ground) : spot(at, ground); return frameOf({ at: [x, y, z], ahead: [Math.sin(a), 0, -Math.cos(a)] }); }, leave: quit, set: w => {
+    const s = when(F, w); if (s < from - 1.5 || s > to + .5) return quit(); if (!p) { if (walk) p = C.addWalker({ ...more, variant: who, path: walk.map(([x, z]) => [x, ground(x, z), z]), speedScale: pace, pause: 1e6 }); else { const [x, y, z] = spot(at, ground); p = C.addStanding({ ...more, variant: who, clip: does ?? 'idle', x, y, z, heading: -a, ground: null }); } }
+    if (walk) { p.startAt = far(w); if (last === null || w < last - .01 || w > last + 1) p.w.start(p.startAt); } last = w;
+  } };
+}
 // A bird keeps its own clock (pace), so everything it does is worked out in that. branch: 'perch': it sits s metres along the branch of the parrots and sways with it. calm: how still it holds its head, 0 to 1, or [[t, calm], …]. pose: { lid: [[t, 0 … 1], …], pupil: …, beak: …, ruffle: …, turn: … }: what it does at which second of the film (src/world/birds knows the words), smoothly from one to the next
 async function bird(sf, F, o, ground, frames) {
   const { open, pilot } = await only(import.meta.glob('../../world/birds/index.js')), B = await open(sf), clock = pacer(F, o.pace ?? 0.6), city = u => F.world(clock.back(u)), calm = steps(o.calm), pose = poses(o.pose), from = o.from ?? -1e9, to = o.to ?? 1e9;
@@ -70,7 +79,7 @@ async function make(sf, F, name, o, ground, frames) {
   if (kind === 'home') return home(sf, F, o, frames);
   if (kind === 'flower') { const f = (await small(sf)).flower(o); return { it: f, frame: w => frameOf(f.frame(CLOCK + w)) }; } // a flower that nods in the wind; its axes stay those of the city
   if (BEES[kind]) { const S = await small(sf), fly = course(o.path, t => CLOCK + F.world(t), c => c - CLOCK, ground, frames), sit = o.sit && { ...o.sit, until: CLOCK + F.world(o.sit.t) }, b = S.bee({ ...o, kind: BEES[kind], path: fly, sit }); return { it: b, frame: w => frameOf({ at: sit && CLOCK + w < sit.until ? sit.at : fly(CLOCK + w), ahead: [0, 0, -1] }), set: w => b.set(CLOCK + w), leave: () => b.remove() }; }
-  if (kind === 'person') { const C = sf.dress.people, [x, y, z] = spot(o.at, ground), p = C.addStanding({ ...o, variant: o.who, clip: o.does ?? 'idle', x, y, z, heading: (o.faces ?? 0) * -Math.PI / 180, ground: null }), a = (o.faces ?? 0) * Math.PI / 180; return { it: p, frame: () => frameOf({ at: [p.x, p.y, p.z], ahead: [Math.sin(a), 0, -Math.cos(a)] }), leave: () => C.remove(p) }; }
+  if (kind === 'person') return extra(sf, F, o, ground);
   throw new Error(`the cast of the film: nobody knows what "${name}" is (${kind})`);
 }
 
