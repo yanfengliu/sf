@@ -10,16 +10,18 @@ export const VIEWS = 6, TILE = 96; // impostor: VIEWS x VIEWS directions over th
 const KNIFE = /* glsl */`
 vec4 knife(uvec2 c, int i) { uint b = i == 0 ? c.x : i == 1 ? c.x >> 21 | c.y << 11 : c.y >> 10; float a = float(b & 127u) * ${(2 * Math.PI / ANGLES).toFixed(9)}, h = float(b >> 14 & 127u); return vec4(cos(a), sin(a), ${NEAR.toFixed(3)} + ${STEP.toFixed(3)} * float(b >> 7 & 127u), h > 126.5 ? 1e6 : h * ${RISE.toFixed(3)}); }
 `;
-const COMMON_V = /* glsl */`
-precision highp usampler2D; uniform sampler2D tModel; uniform float uPix; uniform vec4 uLod;
-// One tree: x, y, z, yaw | model row, width scale, height scale, dissolve | hue, value, seed, -
-#ifdef CAPTURE
+// How a tree is found in the table: photographed (CAPTURE), or out of the list of a Group (engine/batch.js). Single leaves next to the lens have a list of their own (near.glsl.js).
+const LISTED = /* glsl */`#ifdef CAPTURE
 in vec4 aI0, aI1, aI2; const float lopped = 0.0; const uvec2 cutB = uvec2(0u); void treeIn() {}
 #else
 ${DRAW_ID} ${ROWS} vec4 aI0, aI1, aI2; float lopped = 0.0; uvec2 cutB; // lopped: height up to which a street tree has been pruned
 void treeIn() { uint e = listed(); rows(int(e & 0xFFFFFu)); aI0 = placed(); aI1 = vec4(float(drawn() >> 20), stretch(), fadeOf(e)); aI2 = vec4(shade(), chance(), 0.0); lopped = cleared(); cutB = rowB.zw; }
 #endif
-${KNIFE}
+`;
+export const common = tree => /* glsl */`
+precision highp usampler2D; uniform sampler2D tModel; uniform float uPix; uniform vec4 uLod;
+// One tree: x, y, z, yaw | model row, width scale, height scale, dissolve | hue, value, seed, -
+${tree}${KNIFE}
 bool pruned() { return (cutB.x | cutB.y) != 0u; }
 // Moves p, a spot beside the foot of a tree with a crown of radius R, and gives the share of leaves that stay there.
 float squeezed(inout vec3 p, float R) { float keep = 1.0; for (int i = 0; i < 3; i++) { vec4 K = knife(cutB, i); if (K.w == 0.0 || K.z >= R) continue; float u = dot(p.xz, K.xy) - K.z * K.z / R, k = 1.0 - smoothstep(0.0, ${SOFT.toFixed(2)}, p.y - K.w); if (u <= 0.0 || k <= 0.0) continue; float f = 1.0 / (1.0 + u * R * R / (K.z * (R * R - K.z * K.z))); p.xz += K.xy * (u * (f - 1.0) * k); keep *= 1.0 + (f * f - 1.0) * k; } return keep; }
@@ -47,35 +49,47 @@ vec3 limbSway(float weight, float phase, float h, float g, float t) {
 vec3 yawed(vec3 p, vec2 cs) { return vec3(p.x * cs.x + p.z * cs.y, p.y, -p.x * cs.y + p.z * cs.x); }
 `;
 
-export const LEAF_V = COMMON_V + /* glsl */`
-uniform usampler2D tShoot; uniform sampler2D tCard; uniform vec3 uLightDir;
-flat out vec4 vP; out vec4 vU; flat out vec4 vH; flat out vec4 vG; out vec3 vT; flat out float vFade; flat out vec4 vO; // vG: twig colour, or how deep a photograph is and its translucency
-vec4 card(int i, int k) { int x = i * 4 + k; return texelFetch(tCard, ivec2(x & 255, x >> 8), 0); }
-vec3 qr(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
-void main() {
-  treeIn(); vec4 M0 = M(0), M5 = M(5), M6 = M(6), R = M(1); int kind = int(M0.x + 0.5), nv = kind == 0 ? 5 : 4, q = gl_VertexID / nv, c = gl_VertexID - q * nv, s = q, j = 0; vFade = aI1.w;
-  if (kind < 2) { int V = int(M0.y); for (int i = 1; i < V; i++) { vec4 Q = M(1 + i); if (float(q) >= Q.x) R = Q; } int k = q - int(R.x), n = int(R.z); s = k / n; j = k - s * n; }
-  s += int(R.y); uvec4 a = texelFetch(tShoot, ivec2((s & 511) * 2, s >> 9), 0), b = texelFetch(tShoot, ivec2((s & 511) * 2 + 1, s >> 9), 0);
+const COMMON_V = common(LISTED);
+
+// One shoot, number s of the table: where it grows (sp, sc: as grown, off: beside the foot of the tree, root: in the city), its size ss and turn sq, the twig that ties it to its branch (tie, lr), and whether a cut has taken it.
+export const SHOOT = /* glsl */`uvec4 a = texelFetch(tShoot, ivec2((s & 511) * 2, s >> 9), 0), b = texelFetch(tShoot, ivec2((s & 511) * 2 + 1, s >> 9), 0);
   vec3 sp = vec3(unpackUnorm2x16(a.x), unpackUnorm2x16(a.y).x) * ${BOX.toFixed(1)} - vec3(${(BOX / 2).toFixed(1)}, 1.0, ${(BOX / 2).toFixed(1)}); float ss = unpackUnorm2x16(a.y).y * 8.0 * M0.z; vec4 sq = normalize(vec4(unpackSnorm2x16(a.z), unpackSnorm2x16(a.w)));
   vec3 link = vec3(unpackSnorm2x16(b.x), unpackSnorm2x16(b.y).x) * 4.0; float lr = unpackUnorm2x16(b.y).y * 0.08; vec4 d = vec4(b.z & 255u, b.z >> 8 & 255u, b.z >> 16 & 255u, b.z >> 24) / 255.0; int var = int(b.w >> 16 & 255u); float rnd = float(b.w >> 24) / 255.0;
   vec2 cs = vec2(cos(aI0.w), sin(aI0.w)); vec3 sc = vec3(aI1.y, aI1.z, aI1.y); float ls = sqrt(0.5 * (aI1.y + aI1.z)); ss *= ls; vec3 off = yawed(sp * sc, cs), tie = off + yawed(link * sc, cs); float h = max(0.0, sp.y * sc.y), keep = 1.0; bool lost = false; /* M5.w: radius of the free crown; palms: 0 a head of leaves, below 0 the length of a frond */
   if (pruned()) { if (M5.w > 0.0) { keep = squeezed(off, M5.w * sc.x); squeezed(tie, M5.w * sc.x); lost = fract(float(s) * 0.618034 + aI2.z) > keep; } else if (M5.w < 0.0) { vec3 tip = off + yawed(qr(sq, vec3(0.0, -M5.w * ss, 0.0)), cs); lost = beyond(vec3(tip.x, off.y, tip.z)); } }
-  vec3 root = aI0.xyz + off;
-  float hue = d.w * 2.0 - 1.0 + aI2.x, ao = d.x; vec2 u = vec2(float(c == 1 || c == 2), float(c == 2 || c == 3)); if (c == 4) u = vec2(0.5);
+  vec3 root = aI0.xyz + off, way = yawed(qr(sq, vec3(0.0, 1.0, 0.0)), cs), hold = tie - off; // way: where the shoot points, hold: where its twig sits on the branch
+`, QR = /* glsl */`vec3 qr(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+`;
+export const LEAF_V = COMMON_V + /* glsl */`
+uniform usampler2D tShoot; uniform sampler2D tCard; uniform vec3 uLightDir; uniform vec2 uNear;
+flat out vec4 vP; out vec4 vU; flat out vec4 vH; flat out vec4 vG; out vec3 vT; flat out float vFade; flat out vec4 vO; // vG: twig colour, or how deep a photograph is and its translucency
+vec4 card(int i, int k) { int x = i * 4 + k; return texelFetch(tCard, ivec2(x & 255, x >> 8), 0); }
+${QR}void main() {
+  treeIn(); vec4 M0 = M(0), M5 = M(5), M6 = M(6), R = M(1); int kind = int(M0.x + 0.5), nv = kind == 0 ? 5 : 4, q = gl_VertexID / nv, c = gl_VertexID - q * nv, s = q, j = 0; vFade = aI1.w;
+  if (kind < 2) { int V = int(M0.y); for (int i = 1; i < V; i++) { vec4 Q = M(1 + i); if (float(q) >= Q.x) R = Q; } int k = q - int(R.x), n = int(R.z); s = k / n; j = k - s * n; }
+  s += int(R.y); ${SHOOT}  float hue = d.w * 2.0 - 1.0 + aI2.x, ao = d.x; vec2 u = vec2(float(c == 1 || c == 2), float(c == 2 || c == 3)); if (c == 4) u = vec2(0.5);
   vec3 p = vec3(0.0), N, T, O = vec3(0.0); float layer = 0.0, side = 1.0, cov = 1.0, strip = 0.0, across = 0.0; vec4 tw = M(7);
 #ifndef FAR
   {
     int ci = int(R.w) + j - 1; vec4 A, B, C, D; bool st = j == 0; if (!st) { A = card(ci, 0); B = card(ci, 1); C = card(ci, 2); D = card(ci, 3); st = D.z > 0.5 && D.z < 1.5; }
     if (st) { // a length of twig: a ribbon that turns its width to the eye
-      vec3 e0, e1; float r; if (j == 0) { e0 = tie - off; e1 = vec3(0.0); r = lr; } else { e0 = yawed(qr(sq, A.xyz), cs) * ss; e1 = yawed(qr(sq, B.xyz), cs) * ss; r = D.w * ss; }
+      vec3 e0, e1; float r, big = max(ss - 1.0, 0.0); if (j == 0) { e0 = hold; e1 = vec3(0.0); r = lr; tw.rgb *= 0.58; /* older wood, darker than the shoot */ } else { e0 = yawed(qr(sq, A.xyz), cs) * ss; e1 = yawed(qr(sq, B.xyz), cs) * ss; r = D.w * min(ss, 1.0 + 0.3 * big); tw.rgb *= 1.0 - 0.4 * min(big, 1.0); /* a shoot three times as long is not three times as thick, and most of it is wood */ }
       vec3 ax = e1 - e0, mid = root + 0.5 * (e0 + e1), V = toEye(mid), S = cross(ax, V); float l = length(S); S = l > 1e-6 ? S / l : vec3(1, 0, 0); float pw = 0.0;
 #if !defined(SHADOW) && !defined(CAPTURE)
       pw = uPix * length(uCam - mid) * 0.55;
 #endif
-      float w = max(r, pw); cov = r / w; across = u.x * 2.0 - 1.0; p = mix(e0, e1, u.y) + S * across * w; N = V; T = S; strip = 1.0; hue = j == 0 ? 0.0 : D.x; ao *= 0.85; if (l < 1e-6) p = e0; if (M5.w == 0.0 && pruned()) lost = beyond(off + e0) || beyond(off + e1);
+      float w = max(r, pw); cov = r / w; across = u.x * 2.0 - 1.0; p = mix(e0, e1, u.y) + S * across * w * (j == 0 ? 1.25 - 0.5 * u.y : 1.0); N = V; T = S; strip = 1.0;
+      if (j == 0 && ss < 1.6) { across = c == 0 ? 1.0 : c == 2 ? -1.0 : 0.0; p = c == 1 ? e0 : c == 3 ? e1 : 0.4225 * e0 - 0.2275 * length(e0) * way + S * across * w * 1.2; } // no twig is straight: this one leaves its branch aslant and turns into the way of the shoot. Two pieces, pointed at the ends, that meet in the middle: a flat card is cut from corner 0 to corner 2, so those two are the middle; near.glsl.js draws it properly
+#if !defined(SHADOW) && !defined(CAPTURE)
+      if (j == 0) cov *= smoothstep(0.30, 0.95, length(uCam - root - way * 0.3 * ss)); // where the leaves of a shoot dissolve before the lens (lens() below), its twig goes with them
+#endif
+      hue = j == 0 ? 0.0 : D.x; ao *= 0.85; if (l < 1e-6) p = e0; if (M5.w == 0.0 && pruned()) lost = beyond(off + e0) || beyond(off + e1);
     } else {
       float w = A.w, asp = C.y, y = (u.y - C.w) * w, x = (u.x - 0.5) * asp * w, mir = D.z > 1.5 ? -1.0 : 1.0; vec4 cq = B; float fo = floor(D.w) / 64.0, dr = fract(D.w); float fl = M6.w * uWind.z * (0.5 + 0.7 * gust(root.xz, uTime)); float w1 = 6.2831853 * fract(rnd + float(j) * 0.618034), wt = sin(uTime * 3.1 + w1) * 0.6 + sin(uTime * 4.7 + w1 * 2.0) * 0.4, wz = sin(uTime * 2.6 + w1 * 1.7);
       float z = -dr * w * u.y * u.y - fo * abs(x), zy = -2.0 * dr * u.y, zx = c == 4 ? 0.0 : -fo * sign(x); vec3 X = qr(cq, vec3(mir, 0, 0)), Y = qr(cq, vec3(0, 1, 0)), Z = qr(cq, vec3(0, 0, 1));
+#if !defined(SHADOW) && !defined(CAPTURE)
+      cov = smoothstep(0.04, 0.16, abs(dot(yawed(qr(sq, Z), cs), toEye(root + yawed(qr(sq, A.xyz + Y * (0.5 - C.w) * w), cs) * ss)))); // from its edge a flat card is a comb of leaves in one line, which no spray looks like: there it thins out
+#endif
       vec3 lp = A.xyz + X * x + Y * y + Z * z; vec3 fv = Z * wt * fl * u.y * w * 0.16 + X * wz * fl * u.y * w * 0.05; p = yawed(qr(sq, lp + fv), cs) * ss; N = yawed(qr(sq, normalize(Z - X * zx - Y * zy)), cs); T = yawed(qr(sq, X), cs); layer = C.x; side = mir; hue += D.x * 0.45; ao *= D.y; if (M5.w == 0.0 && pruned()) lost = beyond(off + yawed(qr(sq, A.xyz + Y * (1.0 - C.w) * w), cs) * ss);
 #ifndef SHADOW
       { float pwt = sin(uPrevTime * 3.1 + w1) * 0.6 + sin(uPrevTime * 4.7 + w1 * 2.0) * 0.4, pwz = sin(uPrevTime * 2.6 + w1 * 1.7); O = yawed(qr(sq, Z * (pwt - wt) * fl * u.y * w * 0.16 + X * (pwz - wz) * fl * u.y * w * 0.05), cs) * ss; }
@@ -89,6 +103,10 @@ void main() {
     vec3 Yp = Y - V * vy; float l = length(Yp); Yp = l > 1e-3 ? Yp / l : X; vec3 Xb = cross(Yp, V); float y = u.y - P.z, x = u.x - 0.5; if (kind == 2) p = Yp * y * S * max(l, 0.58) + V * vy * y * S * 0.8 + Xb * x * S * P.y; else p = Yp * y * S + Xb * x * S;
     if (mir < 0.0) u.x = 1.0 - u.x; N = Nz; side = mir;
   }
+#endif
+#if !defined(FAR) && !defined(SHADOW) && !defined(CAPTURE)
+  // Next to the lens single leaves stand where the cards show them (near.js): the cards fade out as those fade in.
+  if (M0.w > 0.5 && (strip < 0.5 || j == 0)) { float near = sat((uNear.y - length(uCam - root)) / max(uNear.y - uNear.x, 1e-3)); if (near > 0.0) vFade = -near; if (near >= 1.0) lost = true; }
 #endif
   vO = vec4(yawed(octDec(vec2(float(b.w & 255u), float(b.w >> 8 & 255u)) / 127.5 - 1.0), cs), M5.x);
   float g = gust(aI0.xz, uTime) * uWind.z * M6.z, tw1 = 6.2831853 * fract(rnd * 7.3 + aI2.z); vec3 om = vec3(sin(uTime * 1.9 + tw1), 0.0, sin(uTime * 2.3 + tw1 * 1.7)) * 0.022 * g * M6.w; vec3 now = root + p + cross(om, p) + limbSway(d.y, d.z, h, g, uTime);
@@ -104,7 +122,7 @@ void main() {
 
 // How the light of the sun, of a lamp and of the sky goes through leaves. The lighting pass (renderer.js, "trees") lets a share of a leaf's own colour through; a real leaf lets through what its kind does (LIGHT in foliage-specs.js), however dark its face is. So the share is told from the end:
 // T, the part of green light that gets through, over what the pass will make of the leaf's green g.
-const GLOW = /* glsl */`
+export const GLOW = /* glsl */`
 uniform vec3 uLightDir;
 float through(float T, float g) { return T / (0.937 * max(0.97 * g - 0.028, 0.29 * g)); }
 // The further in, the less of the sun's warm light is left, and what there is has come from the sky.
@@ -169,7 +187,8 @@ void main() {
   float n = dn(uFrameNo); if (faded(n) || n > lens(distance(vWorld, uCam))) discard; n = de(uFrameNo, vP.x * 0.618);
 #endif
 #ifndef FAR
-  if (vP.w > 0.5) { if (vU.w < 0.98 && n > vU.w) discard; vec3 S = normalize(vT), V = normalize(vN); float x = clamp(vU.z, -1.0, 1.0); vec3 N = normalize(S * x + V * sqrt(1.0 - x * x)); vec3 c = vH.x < -0.5 ? vG.rgb * vec3(2.3, 0.85, 0.32) : mix(vG.rgb, vG.rgb * vec3(0.95, 1.25, 0.6), 0.25); /* a stalk of ripe dates is orange */
+  if (vU.w < 0.98) { if (n > vU.w) discard; n /= max(vU.w, 1e-3); } // a twig thinner than a pixel, a card seen from its edge
+  if (vP.w > 0.5) { vec3 S = normalize(vT), V = normalize(vN); float x = clamp(vU.z, -1.0, 1.0); vec3 N = normalize(S * x + V * sqrt(1.0 - x * x)); vec3 c = vH.x < -0.5 ? vG.rgb * vec3(2.3, 0.85, 0.32) : mix(vG.rgb, vG.rgb * vec3(0.95, 1.25, 0.6), 0.25); /* a stalk of ripe dates is orange */
 #ifdef CAPTURE
     capture(c, N, 0.0, vH.y);
 #else
@@ -226,7 +245,7 @@ void main() {
 #ifdef CAPTURE
   clipTile();
 #else
-  float n = dn(uFrameNo); if (faded(n) || (vCov < 0.98 && de(uFrameNo, 0.0) > vCov)) discard;
+  float n = dn(uFrameNo); if (faded(n) || (vCov < 0.98 && de(uFrameNo, 0.0) > vCov) || n > max(lens(distance(vWorld, uCam)), smoothstep(0.25, 0.50, vD.w))) discard; // a twig right in front of the lens goes with its leaves, wood thicker than some four centimetres stays
 #endif
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; vec4 a = texture(tBarkA, vec3(vB, vLayer), -0.5), b = texture(tBarkB, vec3(vB, vLayer), -0.5); vec3 c = a.rgb * a.rgb; vec2 t = (b.xy * 2.0 - 1.0) * (0.35 + 0.65 * vD.w); vec3 nn = perturb(N, vWorld, vB, vec3(t, sqrt(max(0.05, 1.0 - dot(t, t)))));
   float foot = smoothstep(0.35, 0.0, vHt + 0.12 * (a.a - 0.5)); c = mix(c, vec3(0.055, 0.048, 0.038), foot * 0.45); float ao = vD.x * b.w * mix(1.0, 0.75, foot);

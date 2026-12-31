@@ -15,6 +15,9 @@ export async function buildTrees(engine, data, { groundAt = null, coarse = null,
   return { lib: T, forest, item, squares: pits, count: forest.n, ms: { ...T.times, forest: +(performance.now() - t0).toFixed(0) } };
 }
 
+// What comes once the first picture stands (PARTS in later.js): every leaf by itself in the crowns next to the lens.
+export async function closeUp(sf, soft) { await (await treeModels(sf.engine)).closeUp(soft); }
+
 // The bushes of the wild hills (tools/bake/trees/bushes.mjs): a wood of its own, which comes once the first picture stands. Drawn up to `reach` metres away, where a bush is a pixel or two wide.
 export async function buildBushes(engine, data, { coarse, reach = 1200 }) { const item = Array.isArray(data) ? data.find(d => d.name === 'trees') : data, T = await treeModels(engine), laid = await work('forest', await T.order(item, { coarse })).catch(() => null); return T.forest(item, { coarse, laid, reach }); }
 

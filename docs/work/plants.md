@@ -140,7 +140,7 @@ Measured on the crooked block in full HD, other jobs running beside it. Bees, bu
 
 ## Crowns
 
-A tree is built from the same modelled leaves at every distance. Next to the lens a sprig of ten to thirty leaves is one photograph on a bent card, then a whole shoot is one, then a tuft of shoots, in the end the tree. `foliage-specs.js` says what a leaf, a sprig and a shoot of each kind look like; the page photographs them while it starts (`leaves.js`), so a change there needs no baking. Where the shoots stand is in `grown.bin`: whoever changes `species.js`, `grow.js` or `util.js` has to grow all trees again, and the branch the parrots sleep on hangs on that too.
+A tree is built from the same modelled leaves at every distance. Next to the lens each leaf stands by itself, from about 7 m on a sprig of ten to thirty leaves is one photograph on a bent card, then a whole shoot is one, then a tuft of shoots, in the end the tree. `foliage-specs.js` says what a leaf, a sprig and a shoot of each kind look like; the page photographs them while it starts (`leaves.js`), so a change there needs no baking. Where the shoots stand is in `grown.bin`: whoever changes `species.js`, `grow.js` or `util.js` has to grow all trees again, and the branch the parrots sleep on hangs on that too.
 
 ### How many leaves
 
@@ -160,9 +160,19 @@ Beyond some 250 m a tree is a picture 96 pixels high, blended from three sides. 
 
 Where a leaf covers only part of a pixel, dots decide from picture to picture whether it is there. A film adds up a handful of moments for one picture, so the dots have to take even steps from one moment to the next: `dn()` does, and `de()` is the second set for the edges, which takes the same steps in another order. A number shaken once more (`fract(n * 13.7)`) loses the steps, and the crowns look strewn with pepper. The crown test counts it out against `beat()` of the film.
 
+### Single leaves next to the lens
+
+`near.js`, `near.glsl.js` and `single.js`, asked for by `closeUp()` once the first picture stands. From the side a card shows that it is flat, so up to `reach` metres its leaves stand there themselves, each with its fold, its curl, veins, bites and dry tips, exactly where the photograph has them. Over the last quarter of that way card and leaves share the pixels by the same noise (`uNear`), so nothing jumps. Further off, where the cards take over, one that stands with its edge to the eye thins out by dots: a comb of leaves in one line is no spray.
+
+Leaves less than 95 cm from the lens dissolve instead of flashing past (`lens()`). The twig of a shoot and all wood thinner than some four centimetres go with them, or bare sticks would lie across the picture.
+
+There is room for 6,000 pieces of 16 leaves. When more shoots are near, the reach shrinks to where the room ends. That follows from where the lens is and from nothing else: the same second of a film looks the same twice. A film sees single leaves half as far again, with more than three times the room.
+
+With the lens one metre from a crown they cost 0.5 to 0.7 ms a picture in most kinds and 1.1 ms in the densest (fig, brush box), measured at 2560 by 1440 on the card this is built on; from some metres on nothing.
+
 ### Trying things out
 
-`/stage.html?asset=trees&only=ficus,plane` shows every kind without the city: a small page, soon there.
+`/stage.html?asset=trees&only=ficus,plane` shows every kind without the city: a small page, soon there. `__trees.closeUp(false)` in its console brings the single leaves.
 
 ### Still open
 

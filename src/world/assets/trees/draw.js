@@ -79,7 +79,7 @@ export class TreeLib {
       const cfg = S.lods ?? [{ kind: S.bent ? 0 : 1 }, { kind: 2 }, { kind: 3 }]; cfg.forEach((c, l) => { const row = mi * 3 + l, o = row * 32; let quads = 0; mt.set([c.kind, g.counts.length, c.scale ?? 1, 0], o); if (c.kind < 2) { let b = m.rec; g.counts.forEach((n, v) => { const per = M.count[v] + 1, use = Math.ceil(n * (c.frac ?? 1)); mt.set([quads, b, per, M.base[v]], o + 4 + v * 4); quads += use * per; b += n; }); for (let v = g.counts.length; v < 4; v++) mt.set([1e9, 0, 1, 0], o + 4 + v * 4); } else { mt.set([0, c.kind === 2 ? m.rec : m.rec + N, 1, 0], o + 4); quads = c.kind === 2 ? N : g.tufts; }
         mt.set([S.soft ?? 0.15, M.photo, F.tuft, m.id in FROND ? -FROND[m.id] : m.R, dense(S, lf), (lf.thru ?? 0.08) * (S.trans ?? 1), S.wind[0], S.wind[1], ...hex(lf.twig), BARKS.indexOf(S.bark)], o + 20); quads = Math.min(quads, MAXC); m.lods.push({ row, kind: c.kind, quads, count: quads * (c.kind === 0 ? 12 : 6), tris: quads * (c.kind === 0 ? 4 : 2) + W.count[m.at * 3 + Math.min(l, 2)] / 3 }); }); });
     this.tModel = dataTex(mt, 8, this.models.length * 3, THREE.FloatType, THREE.RGBAFormat);
-    const U = { tModel: { value: this.tModel }, tShoot: { value: this.tShoot }, tCard: { value: this.tCard }, tNearA: { value: L.near.textures[0] }, tNearB: { value: L.near.textures[1] }, tFarA: { value: L.far.textures[0] }, tFarB: { value: L.far.textures[1] }, tBarkA: { value: this.bark.textures[0] }, tBarkB: { value: this.bark.textures[1] }, uPix: this.uPix, uLod: this.uLod }; this.U = U;
+    const U = { tModel: { value: this.tModel }, tShoot: { value: this.tShoot }, tCard: { value: this.tCard }, tNearA: { value: L.near.textures[0] }, tNearB: { value: L.near.textures[1] }, tFarA: { value: L.far.textures[0] }, tFarB: { value: L.far.textures[1] }, tBarkA: { value: this.bark.textures[0] }, tBarkB: { value: this.bark.textures[1] }, uPix: this.uPix, uLod: this.uLod, uNear: { value: new THREE.Vector2() } }; this.U = U;
     const lists = { tTree: { value: null }, tList: { value: null } }, many = o => { const m = gMaterial({ ...o, uniforms: { ...o.uniforms, ...lists } }); m.shadow.colorWrite = false; for (const x of [m.main, m.shadow]) x.vertexShader = EXT + x.vertexShader; return m; }; this.many = many;
     const leaf = d => many({ name: 'tree-leaf', vert: SH.LEAF_V, frag: SH.LEAF_F, shadowFrag: SH.LEAF_S, uniforms: U, defines: d, side: THREE.DoubleSide }); this.leafMat = leaf({}); this.farMat = leaf({ FAR: 1 }); this.barkMat = many({ name: 'tree-bark', vert: SH.BARK_V, frag: SH.BARK_F, shadowFrag: SH.BARK_S, uniforms: U });
     this.cover = cover(e); Object.assign(this.farMat.main.uniforms, { tBlock: { value: null }, uBlock: { value: false } });
@@ -115,6 +115,8 @@ export class TreeLib {
   // The individual whose size and proportions fit best; ties go to the seed.
   pick(id, H, R, seed) { let b = null, bc = 1e9; for (const m of this.species[id] ?? []) { const c = Math.abs(Math.log(H / m.H)) + 0.6 * Math.abs(Math.log((R / H) / (m.R / m.H))) + ((seed * 7919 + m.k * 0.618) % 1) * 0.35; if (c < bc) { bc = c; b = m; } } return b; }
   forest(list, o) { return new Forest(this, list, o); }
+  // Single leaves for the crowns next to the lens (near.js). Asked for once the first picture stands; soft: somebody is looking around already. From then on every wood has them.
+  closeUp(soft = true) { return this.opening ??= import('./near.js').then(async m => { const N = new m.CloseUp(this); await N.open(soft); const t = this.tModel, a = t.image.data; for (const q of this.models) if (N.at[q.S.fol]) a[q.i * 3 * 32 + 3] = 1; t.needsUpdate = true; return this.near = N; }); }
   // Everything a helper needs to lay out a forest; the answer goes to forest() as `laid`. -> arguments of layout()
   // The first picture waits for these heights. Give the browser a turn about
   // every 8 ms, then resume ahead of other loading jobs if possible. Later
@@ -153,7 +155,8 @@ export class Forest {
     // Every view, shadow and crown survey samples the same fixed texture.
     // Culling uses the separate columns in L after the packed rows have gone.
     const table = { tTree: { value: spend(dataTex(G, ROW * PER, rows, THREE.UnsignedIntType, THREE.RGBAIntegerFormat, 'RGBA32UI')) } };
-    this.stats = {}; this.impostors = impostors; this.reach = reach; const S = lib.shared(), set = (scene, pass) => { const g = (q, mat, room, more) => new Group(e, scene, q.geo, mat[pass], q, { uniforms: { ...table, ...more }, name: mat[pass].name, room }); return { bark: g(S.bark, lib.barkMat), near: g(S.leaf, lib.leafMat), far: g(S.leaf, lib.farMat), imp: impostors ? g(S.quad, lib.impMat, 2048, { uFarS: { value: 1e5 }, uMinR: { value: 0 }, uReach: { value: 1e9 } }) : null }; };
+    const uNear = this.uNear = { value: new THREE.Vector2() }; this.table = table; this.close = null; // the crowns next to the lens, once near.js has come
+    this.stats = {}; this.impostors = impostors; this.reach = reach; const S = lib.shared(), set = (scene, pass) => { const g = (q, mat, room, more) => new Group(e, scene, q.geo, mat[pass], q, { uniforms: { ...table, ...more }, name: mat[pass].name, room }); return { bark: g(S.bark, lib.barkMat), near: g(S.leaf, lib.leafMat, undefined, { uNear }), far: g(S.leaf, lib.farMat), imp: impostors ? g(S.quad, lib.impMat, 2048, { uFarS: { value: 1e5 }, uMinR: { value: 0 }, uReach: { value: 1e9 } }) : null }; };
     this.positions = { texture: table.tTree.value, across: ROW, stride: PER };
     this.view = set(e.opaque, 'main'); this.casts = e.shadows.cams.map(() => set(e.casters, 'shadow'));
     const far = this.view.far, before = far.onBeforeRender;
@@ -180,8 +183,9 @@ export class Forest {
   }
   main(cam) {
     const h = this.engine.h || 1080, k = this.lib.lodScale * clamp((h / 1080 * Math.tan(Math.PI * 25 / 180) / Math.tan(cam.fov * Math.PI / 360)) ** (this.engine.fine ? 1 : 0.75), 0.6, 4), L = this.lib.uLod.value; this.lib.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / h; L.set(25 * k, 80 * k, this.impostors ? 250 * k : 1e5, L.w); if (this.reach && this.view.imp) this.view.imp.own.uReach.value = this.reach * (this.zoom = k);
-    const F = [L.x, L.y, L.z]; const G = this.view; this.fill(cam, 'main', cam.position, Math.min(L.z, 2000) + 20, (i, d) => { let l = 0; while (l < 2 && d > F[l]) l++; if (this.force != null) return this.put(i, this.force, 1, G); const t = (F[l] - d) / (F[l] * BAND); if (t < 1) { this.put(i, l, Math.max(0.001, t), G); if (l < 2) this.put(i, l + 1, -Math.max(0.001, t), G); } else this.put(i, l, 1, G); }, G);
+    const F = [L.x, L.y, L.z], G = this.view, near = this.nearest(cam, k); this.fill(cam, 'main', cam.position, Math.min(L.z, 2000) + 20, (i, d) => { let l = 0; while (l < 2 && d > F[l]) l++; if (l === 0) near?.take(i); if (this.force != null) return this.put(i, this.force, 1, G); const t = (F[l] - d) / (F[l] * BAND); if (t < 1) { this.put(i, l, Math.max(0.001, t), G); if (l < 2) this.put(i, l + 1, -Math.max(0.001, t), G); } else this.put(i, l, 1, G); }, G); near?.end();
   }
+  nearest(cam, k) { const N = this.lib.near; this.uNear.value.set(0, 0); if (!N || this.force) return null; this.close ??= N.crowns(this); this.close.begin(cam.position, N.reach * k); return this.close; }
   shadow(cam, eye) {
     const n = this.engine.shadows.cams.indexOf(cam); this.casts.forEach(G => { for (const k in G) if (G[k]) G[k].visible = false; }); const G = this.casts[n]; if (!G) return;
     // In the two wide cascades a texel is 17 and 88 cm: impostors cast the same shade there for a fraction of the triangles.
