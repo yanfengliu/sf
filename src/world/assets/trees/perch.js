@@ -12,6 +12,7 @@ import { LIMB_WEIGHT, ORIGIN, SEATS, TREE, bend, main, seat } from './perch/grow
 import { Levels } from './perch/levels.js';
 import { LEAF_F, LEAF_S, LEAF_V, WOOD_F, WOOD_S, WOOD_V } from './perch/skin.js';
 import { bird, weigh } from './perch/swing.js';
+import { stand } from '../garden/small/part.js';
 
 export { SEATS, ORIGIN };
 const STIR = 0.8 /* SPECIES.eucalyptus.wind[0] */, FOOT = ORIGIN[1] - TREE.foot[1], XZ = [TREE.foot[0], TREE.foot[2]], WL = LIMB_WEIGHT();
@@ -37,12 +38,9 @@ export class Perch extends Levels {
   // How far away the camera is from the nearest piece of the branch.
   far(p) { const q = [p.x - ORIGIN[0], p.y - ORIGIN[1], p.z - ORIGIN[2]]; let d = 1e9; for (const s of [0.1, 0.6, 1.1, 1.6, 2.1, 2.6, 2.95]) { const c = main.at(s).p; d = Math.min(d, Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2])); } return Math.max(0, d - 0.35); }
   async open(got) {
-    const lib = await treeModels(this.engine), v3 = () => ({ value: [new THREE.Vector3(), new THREE.Vector3()] }), both = THREE.DoubleSide;
+    this.leaves = got.leaves; const lib = await treeModels(this.engine), v3 = () => ({ value: [new THREE.Vector3(), new THREE.Vector3()] }), both = THREE.DoubleSide;
     return this.stand(got, [['wood', u => gMaterial({ name: 'perch-wood', vert: WOOD_V, frag: WOOD_F, shadowFrag: WOOD_S, uniforms: u, side: both })], ['green', u => gMaterial({ name: 'perch-leaf', vert: LEAF_V, frag: LEAF_F, shadowFrag: LEAF_S, uniforms: u, side: both })]],
       { uLean: v3(), uMid: v3(), uOwn: v3(), uGusts: { value: new THREE.Vector2(1, 1) }, uFoot: { value: FOOT }, uLimb: { value: new THREE.Vector2(BARKS.indexOf('eucalyptus'), TREE.thick) }, tBarkA: { value: lib.bark.textures[0] }, tBarkB: { value: lib.bark.textures[1] } });
   }
 }
-let open = null;
-export const openPerch = engine => open ??= new Promise((ok, no) => {
-  const w = new Worker(new URL('./perch/build.worker.js', import.meta.url), { type: 'module' }), p = new Perch(engine); w.onerror = e => no(new Error('perch: ' + e.message)); w.onmessage = ({ data }) => { w.terminate(); console.log('[sf] perch: built in', Math.round(data.ms), 'ms'); p.leaves = data.leaves; p.open(data).then(ok, no); }; w.postMessage('perch');
-});
+export const openPerch = engine => stand(new Perch(engine), new Worker(new URL('./perch/build.worker.js', import.meta.url), { type: 'module' }), 'perch', 'perch');

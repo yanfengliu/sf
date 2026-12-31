@@ -15,6 +15,7 @@ import { BLOOM } from '../veg.js';
 import { LIVE, SKIN } from './blooms.js';
 import { GLOW, NUMBERS } from './drops.js';
 import { FOOT, HALF, LONG } from './petal.js';
+import { drop, stand } from './part.js';
 
 const { max, min, tan, hypot, PI } = Math, F = x => x.toFixed(5), sat = x => max(0, min(1, x));
 const HEADS = 5, FAR = 0.9, DRY = 6, BALLS = 6, PATCH = 3; // heads with dew at once; up to so many metres from a normal lens; places without drops; neighbouring heads that are seen in a drop; a drop smaller than so many pixels throws no light of its own
@@ -162,7 +163,8 @@ export class Dew {
   main() {}
   shadow() { if (!this.on) return; const fine = this.engine.shadows.fine; this.slots.forEach((o, i) => { const s = this.shown[i]; o.cast.visible = !!s && !!fine && i < 2 && s.casts > 0; if (o.cast.visible) { o.cast.now = s; o.cast.geometry = this.geo[s.q.h.c][0]; } }); }
   movers(f) { void f; }
+  leave() { this.shown = []; drop(this.engine, this, { meshes: (this.slots ?? []).flatMap(s => [s.body, s.patch, s.look, s.cast]), geos: this.geo?.flat(), maps: [this.u?.tGlow.value] }); }
 }
 // From metres round the head's own place back to its lengths: what stands between uNow (lengths of the head) and uViewNow (metres)
 const _h = new THREE.Matrix4(), headFrame = h => { const m = h.M; return _h.set(m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, 0, 0, 0, 1); };
-let made = null; export const openDew = (engine, blooms, sf) => made ??= new Promise((ok, no) => { const w = new Worker(new URL('./build.worker.js', import.meta.url), { type: 'module' }), d = new Dew(engine, blooms, sf); w.onerror = e => no(new Error('dew: ' + e.message)); w.onmessage = ({ data }) => { w.terminate(); console.log('[sf] dew: built in', Math.round(data.ms), 'ms'); d.open(data).then(ok, no); }; w.postMessage('dew'); });
+export const openDew = (engine, blooms, sf) => stand(new Dew(engine, blooms, sf), new Worker(new URL('./build.worker.js', import.meta.url), { type: 'module' }), 'dew', 'dew');

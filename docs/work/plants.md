@@ -6,6 +6,8 @@ Trees (src/world/assets/trees), gardens (src/world/assets/garden) and what lives
 
 `src/world/assets/garden/small.js` holds the smallest things of the city: `const small = await open(sf)` once the page stands, then `small.update(dt, clock)` once a picture. Everything is worked out from the city's clock and a chance number.
 
+Only what is named is fetched: `open(sf, 'garden')` brings flowers, leaves, dew and bees, `'perch'` and `'roost'` the two trees of the parrots, `open(sf)` everything. When a film is over, `await close()` takes all of it out of the city and off the graphics card again (heads, leaves, dew, bees, branch and poplar top, well over 100 MB); who opens later gets new ones. A part that could not be fetched is forgotten and asked for again by the next. `garden/small/part.js` has what the parts share: every part has `open(got)` and `leave()`.
+
 ### The branch the parrots sleep on
 
 `trees/perch.js`, shape in `trees/perch/grow.js`, look in `trees/perch/skin.js`, built by `trees/perch/build.worker.js` beside the page. It grows out of the northern limb of the blue gum beside Coit Tower (number 48541 of trees.bin, kind `eucalyptus`, individual 2, foot at 1228.69, 89.88, -86). The corners of the limb stand as numbers in `grow.js`; if the tree is ever grown differently, `tools/smalltest.mjs` says so.

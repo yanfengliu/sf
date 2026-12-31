@@ -16,6 +16,7 @@ import { trickle } from '../../../../../engine/trickle.js';
 import { Act } from './act.js';
 import { KINDS, LOAD_AT, WPIC } from './shape.js';
 import { BEAT, wing } from './rig.js';
+import { drop, stand } from '../part.js';
 import { BODY_FRAG, BODY_VERT, HAIR_FRAG, HAIR_SHADE, HAIR_VERT, VEIN_FRAG, VEIN_VERT, WING_FRAG, WING_VERT, WING_SHADE } from './look.js';
 
 const { abs, max, min, sin, tanh, ceil, PI } = Math, TAU = 2 * PI, MM = 0.001;
@@ -67,6 +68,7 @@ export class Bees {
   main() {}
   shadow(cam) { if (!this.on) return; void cam; const fine = this.engine.shadows.fine; this.slots.forEach((s, i) => { const x = this.shown[i]; s.cast.forEach((o, j) => { o.visible = !!x && (j === 0 || !!fine && (j === 1 || x.n === 1)); if (!o.visible) return; o.now = x; const kind = x.b.act.kind, g = this.geo[kind][fine ? x.level : 2]; o.geometry = j === 2 ? this.wing[kind] : j ? g.hair : g.body; }); }); }
   movers(f) { for (const { q } of this.shown) f(q.C[0], q.C[1], q.C[2], 0.02); }
+  leave() { this.shown = []; drop(this.engine, this, { meshes: (this.slots ?? []).flatMap(s => [...s.see, s.vein, s.air, ...s.cast]), geos: [...Object.values(this.geo ?? {}).flat().flatMap(l => [l.body, l.hair]), ...Object.values(this.wing ?? {})], maps: [this.table, this.u?.tWing.value] }); }
 }
 const _lift = new THREE.Matrix4();
-let made = null; export const openBees = (engine, blooms) => made ??= new Promise((ok, no) => { const w = new Worker(new URL('../build.worker.js', import.meta.url), { type: 'module' }), b = new Bees(engine, blooms); w.onerror = e => no(new Error('bees: ' + e.message)); w.onmessage = ({ data }) => { w.terminate(); console.log('[sf] bees: built in', Math.round(data.ms), 'ms'); b.open(data).then(ok, no); }; w.postMessage('bees'); });
+export const openBees = (engine, blooms) => stand(new Bees(engine, blooms), new Worker(new URL('../build.worker.js', import.meta.url), { type: 'module' }), 'bees', 'bees');

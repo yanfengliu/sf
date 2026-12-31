@@ -15,6 +15,7 @@ import { add, cross, dot, len, norm } from '../math.js';
 import { REACH, SIZE, SPAN, X0, Y0 } from './veins.js';
 import { Head, spot } from './petal.js';
 import { gust, windAt } from './air.js';
+import { drop, stand } from './part.js';
 
 const { abs, max, min, sin, cos, sqrt, floor, PI } = Math, TAU = 2 * PI, sat = x => max(0, min(1, x));
 const FAR = 0.85, NEAR = 0.20, FINE = 3, HEADS_AT_ONCE = 12, GIVES = 4; // FAR, NEAR: metres from the lens to the head at a normal lens where the two levels begin
@@ -151,6 +152,8 @@ export class Blooms {
   main() {}
   shadow() { if (!this.on) return; const fine = this.engine.shadows.fine; this.casts.forEach((o, i) => { const q = this.shown[i]; o.visible = !!q && q.f > 0.5; if (o.visible) { o.now = q; o.fade = 1; o.geometry = this.geo[fine && q.fine > 0 ? 0 : 1][q.h.c]; } }); }
   movers(f) { for (const { h } of this.shown) f(h.mid[0], h.mid[1], h.mid[2], h.r * 1.5); }
+  // Out of the city again; the garden's own flowers and leaves come back
+  leave() { away.n.value = 0; this.shown = []; drop(this.engine, this, { meshes: [...this.views ?? [], ...this.casts ?? []], geos: this.geo?.flat(), maps: [this.u?.tVein.value] }); }
 }
 const _vp = new THREE.Matrix4(); void floor; void sqrt;
-let made = null; export const openBlooms = (engine, store) => made ??= new Promise((ok, no) => { const w = new Worker(new URL('./build.worker.js', import.meta.url), { type: 'module' }), b = new Blooms(engine, store); w.onerror = e => no(new Error('flowers: ' + e.message)); w.onmessage = ({ data }) => { w.terminate(); console.log('[sf] flowers: built in', Math.round(data.ms), 'ms'); b.open(data).then(ok, no); }; w.postMessage('heads'); });
+export const openBlooms = (engine, store) => stand(new Blooms(engine, store), new Worker(new URL('./build.worker.js', import.meta.url), { type: 'module' }), 'heads', 'flowers');

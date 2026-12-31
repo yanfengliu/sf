@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { gMaterial } from '../../../../engine/materials.js';
 import { compiled } from '../../../../engine/common.js';
+import { drop } from '../../garden/small/part.js';
 import { PER } from './crown.js';
 import { CROWN_F, CROWN_S, CROWN_V, MIDDLE, NEAR } from './poplarleaf.js';
 
@@ -25,4 +26,5 @@ export class Crown {
   }
   // near: the fine maps round the point in focus, and the first cascade
   shadow(near, far) { this.casts[0].visible = near; this.casts[1].visible = far; }
+  leave() { drop(this.tree.engine, this, { meshes: [...this.views, ...this.casts] }); }
 }

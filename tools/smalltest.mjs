@@ -1,7 +1,8 @@
 // node tools/smalltest.mjs        the smallest things of the city, without a browser: src/world/assets/garden/small.js and the two places where the parrots sleep, src/world/assets/trees/{perch,roost}.js
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import * as THREE from 'three';
-import { frame } from '../src/engine/materials.js';
+import { tNoise } from '../src/engine/common.js';
+import { frame, gMaterial } from '../src/engine/materials.js';
 import { grow } from '../src/world/assets/trees/species.js';
 import { Perch } from '../src/world/assets/trees/perch.js';
 import { LIMB, ORIGIN, SEATS, TREE, branch, main, seat, thick } from '../src/world/assets/trees/perch/grow.js';
@@ -22,11 +23,11 @@ import { KINDS } from '../src/world/assets/garden/small/bee/shape.js';
 import { GLOW, NUMBERS, beads, glow, sunOf } from '../src/world/assets/garden/small/drops.js';
 import { Dew, lost } from '../src/world/assets/garden/small/dew.js';
 import { Bees } from '../src/world/assets/garden/small/bee/draw.js';
-import { Small } from '../src/world/assets/garden/small.js';
+import { Small, close, open } from '../src/world/assets/garden/small.js';
 import { FOOT, HALF, LONG, flowers, outline, spot } from '../src/world/assets/garden/small/petal.js';
 import { fillBed } from '../src/world/assets/garden/bed.js';
 import { HYD, store } from '../src/world/assets/garden/store.js';
-import { DOME, PETAL, YOUNG } from '../src/world/assets/garden/veg.js';
+import { DOME, PETAL, YOUNG, away, nearer } from '../src/world/assets/garden/veg.js';
 import { layout } from '../src/world/assets/garden/sheet.js';
 import * as Plants from '../src/world/assets/garden/plants.js';
 import { ROW, seats } from '../src/world/assets/garden/small/seats.js';
@@ -128,6 +129,21 @@ if (workerData === 'dew') {
   ok('dew: whole numbers', D.every(Number.isFinite) && k > 10000, `${k} drops`); ok('dew: every drop lies on its petal', off < 0.02, `${off} mm`); ok('dew: drops from under a tenth of a millimetre to three across, the large ones first', order && small > 3e-5 && big > 0.0012 && big < 0.0016, `${small} ${big}`); ok('dew: no drop stands in another', into <= k * 0.001, `${into}`);
   const G = glow(), cell = (GLOW.x1 - GLOW.x0) / GLOW.w * (2 * GLOW.y / GLOW.h); for (const j of [0, 5, 10]) { let sum = 0; for (let i = 0; i < GLOW.w * GLOW.h; i++) sum += (G[j * GLOW.w * GLOW.h + i] / 255) ** 2 * GLOW.most * cell; const falls = Math.PI * Math.hypot(sunOf(j)[2], 0.9 * sunOf(j)[0]); ok(`dew: light through a drop, sun ${j}`, sum < falls * 1.03 && sum > falls * 0.45, `${sum.toFixed(2)} of ${falls.toFixed(2)}`); }
   ok('dew: whole at half past seven, gone at ten, back before dawn', lost(7.42) === 0 && lost(10) > 2.1 && lost(12) > 2.1 && lost(4.99) < 0.05 && lost(23) > lost(2) && lost(21.95) > 2.1 && lost(8.6) > 0.1 && lost(8.6) < 1, [7.42, 8.6, 10, 21.95, 23, 2, 4.99].map(lost).join());
+}
+// ---- A film opens only what it needs, asks again for what could not be fetched, and leaves nothing behind when it is over. The graphics card and the helpers are pretended ones
+{
+  let fail = 'bees'; const asked = [], live = new Set(), log = console.log, bag = (...keys) => Object.fromEntries([...keys.map(k => [k, new Float32Array(12)]), ['I', new Uint16Array(3)]]), three = f => [0, 1, 2].map(f), bee = () => three(() => ({ body: bag('P', 'N', 'U', 'S'), hair: bag('R', 'D', 'S', 'C') }));
+  const built = { heads: () => ({ heads: [0, 1].map(() => three(() => bag('P', 'N', 'U', 'K', 'B'))), veins: new Uint8Array(4) }), leaves: () => ({ leaves: Array.from({ length: Leaf.SORTS }, () => three(() => bag('A', 'B'))), pics: new Uint8Array(4) }), dew: () => ({ glow: new Uint8Array(4), beads: three(() => new Float32Array(NUMBERS * 2)) }), bees: () => ({ kinds: { honey: bee(), bumble: bee() }, wings: { honey: bag('V'), bumble: bag('V') }, pic: new Uint8Array(4) }) };
+  globalThis.Worker = class { terminate() {} postMessage(what) { asked.push(what); setTimeout(() => { if (what === fail || !built[what]) this.onerror({ message: 'no net' }); else this.onmessage({ data: { ...built[what](), ms: 0 } }); }, 5); } };
+  const gl = new Proxy({ createBuffer: () => { const b = {}; live.add(b); return b; }, deleteBuffer: b => live.delete(b), getSyncParameter: () => 1, SIGNALED: 1, fenceSync: () => ({}) }, { get: (t, k) => t[k] ?? (() => null) }), scene = () => new THREE.Scene(), e = { r: { getContext: () => gl, compile: s => new Set(s.children.map(o => o.material)), properties: { get: () => ({}) } }, sets: [], opaque: scene(), casters: scene(), forward: scene(), view: {}, skyU: {}, ambient: {}, nearby: {}, shadows: { uniforms: {} }, sky: { env: {} }, afar: { levels: [{ h: {} }], u: {} } }, sf = { engine: e };
+  const city = () => [e.opaque, e.casters, e.forward].flatMap(s => s.children), gone = () => city().length === 0 && live.size === 0 && e.sets.every(s => !['Blooms', 'Foliage', 'Bees', 'Dew'].includes(s.constructor.name)), no = p => p.then(() => false, () => true); console.log = (a, ...o) => { if (!String(a).startsWith('[sf]')) log(a, ...o); };
+  ok('the branch alone is asked for, and its failure told', await no(open(sf, 'perch')) && asked.join() === 'perch', asked.join()); ok('nobody knows this part', await no(open(sf, 'whale')) && asked.length === 1);
+  ok('without bees no garden', await no(open(sf, 'garden')) && asked.slice(1).sort().join() === 'bees,dew,heads,leaves', asked.join()); fail = null; const S = await open(sf, 'garden'); ok('asked again it comes, and only what was missing is fetched', asked.length === 6 && asked[5] === 'bees' && S.bees.on && S.dew.on, asked.join()); ok('everybody gets the same one', await open(sf, 'garden') === S && asked.length === 6); ok('what is drawn hangs in the city', city().length > 30 && live.size > 30, `${city().length} ${live.size}`);
+  let kept = 0; const count = o => { kept++; o.addEventListener('dispose', () => kept--); }, seen = new Set([tNoise.value]); for (const o of city()) for (const x of [o.geometry, o.material, ...Object.values(o.material.uniforms).map(u => u?.value).filter(v => v?.isDataTexture || v?.isDataArrayTexture)]) if (!seen.has(x)) { seen.add(x); count(x); } const many = kept;
+  away.n.value = 3; nearer.value.set(1, 1, 1); await close(); ok('nothing of it is left', gone() && many > 40 && kept === 0, `${city().length} things, ${live.size} buffers, ${kept} of ${many} not given back`); ok('and the garden draws its own flowers again', away.n.value === 0 && nearer.value.x === 0); await close(); ok('closing twice does no harm', gone());
+  const first = open(sf, 'garden'), over = close(), second = open(sf, 'garden'); await over; const A = await first, B = await second; ok('a film that comes while the last one leaves has its own', A !== B && !A.blooms.on && !A.bees.on && B.blooms.on && e.sets.includes(B.blooms) && !e.sets.includes(A.blooms), `${city().length}`); await close(); ok('and goes like the first', gone(), `${city().length} ${live.size}`);
+  const tree = new Perch(e), at = { P: new Float32Array(9), N: new Int16Array(12), S: new Float32Array(12), W: new Float32Array(12), K: new Float32Array(12), L: new Float32Array(6) }; await tree.stand({ wood: { at, index: new Uint32Array(3), start: [0, 0, 0], count: [3, 3, 3] } }, [['wood', u => gMaterial({ name: 'wood', vert: '', frag: '', uniforms: u })]], {}); const crown = new Leaves.Crown(e, tree, { rows: new Float32Array(PER), meshes: three(() => ({ G: new Float32Array(9), I: new Uint16Array(3) })) }); await crown.ready; ok('a tree stands', city().length === 11 && e.sets.includes(tree), `${city().length}`); crown.leave(); tree.leave(); ok('and is gone', city().length === 0 && live.size === 0 && !e.sets.includes(tree), `${city().length} ${live.size}`); ok('where a bird sits can still be asked', dist(tree.seat(1.5, 7).at, new Perch({}).seat(1.5, 7).at) === 0);
+  console.log = log; delete globalThis.Worker;
 }
 }
 if (workerData === 'town') {

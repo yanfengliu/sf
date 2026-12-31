@@ -12,6 +12,7 @@ import { lens, nearer } from '../veg.js';
 import { hydrangeaLods, leaves, pairs, stemPaths } from '../hydrangea.js';
 import { frame as frameAt } from '../math.js';
 import { FOOT, PIC, SORTS } from './leaf.js';
+import { drop, stand } from './part.js';
 
 const { abs, max, min, sin, cos, sqrt, floor, round, hypot, tan, PI } = Math, F = x => x.toFixed(5);
 const ZONE = [0.95, 1.35], WIDEST = 2.2, FINE = [0.30, 0.75], CAST = 0.62, MOST = 1500, NUMBERS = 24, ROOM = [96, 256, 640], STEMS = 288; // metres from a normal lens: where the garden's leaves begin to come back and where they are alone again; no more than so far with a long lens; up to where a leaf is drawn with the backs of its teeth, and with a bent cross-section; how far these leaves throw the shade and not the garden's. Leaves at once; numbers a leaf; room for one sort at each level; stems at once
@@ -167,5 +168,7 @@ export class Foliage {
   }
   main() {}
   shadow() {}
+  // Out of the city again; the garden draws its own leaves up to the lens
+  leave() { nearer.value.set(0, 0, 0); const A = this.all ?? []; drop(this.engine, this, { meshes: A.map(h => h.mesh), maps: [this.u?.tLeaf.value] }); }
 }
-let made = null; export const openFoliage = (engine, store) => made ??= new Promise((ok, no) => { const w = new Worker(new URL('./build.worker.js', import.meta.url), { type: 'module' }), f = new Foliage(engine, store); w.onerror = e => no(new Error('leaves: ' + e.message)); w.onmessage = ({ data }) => { w.terminate(); console.log('[sf] leaves: built in', Math.round(data.ms), 'ms'); f.open(data).then(ok, no); }; w.postMessage('leaves'); });
+export const openFoliage = (engine, store) => stand(new Foliage(engine, store), new Worker(new URL('./build.worker.js', import.meta.url), { type: 'module' }), 'leaves', 'leaves');
