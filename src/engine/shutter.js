@@ -19,10 +19,10 @@ export class Shutter {
   ready(engine) { return Promise.all([(this.glass ??= new Lens(engine)).ready(), engine.g && (this.smear ??= new Smear(engine)).ready()]); }
   // shift: how much brighter the numbers of this moment are than those of the one before (the engine changes its unit when the light changes). -> the finished picture, or null while more moments are missing
   add(r, now, shift = 1, engine = null) {
-    const i = this.i++, lens = this.lens && this.cut?.length === this.n && this.raw && engine ? this.lens : null, piece = lens && this.cut[i]; let raw = engine?.hdr;
+    const i = this.i++, wide = this.lens && this.cut?.length === this.n && engine ? this.lens : null, piece = wide && this.cut[i], lens = this.raw ? wide : null; let raw = engine?.hdr;
     if (this.n > 1 && this.share > 0 && engine?.g) {
       const S = this.smear ??= new Smear(engine), step = this.share / this.n, p = this.from; // step: from one moment to the next, in pictures. The first moment has more behind it: the time while the shutter was closed
-      S.look(r, now.width, now.height, i ? 1 : step / (1 - this.share + step), lens && p && !engine.first ? { x: piece.x - p.x, y: piece.y - p.y } : null, lens); if (lens) raw = S.twin(r, raw); now = S.draw(r, now);
+      S.look(r, now.width, now.height, i ? 1 : step / (1 - this.share + step), piece && p && !engine.first ? { x: piece.x - p.x, y: piece.y - p.y } : null, wide); /* the camera goes round the opening of the lens, however few moments there are: that is no movement */ if (lens) raw = S.twin(r, raw); now = S.draw(r, now);
     } this.from = piece;
     if (lens) now = (this.glass ??= new Lens(engine)).draw(r, now, raw, lens, piece); this.shift = i ? this.shift * shift : shift; if (this.n < 2) { this.i = 0; this.frame++; return now; }
     if (!this.sum || this.sum[0].width !== now.width || this.sum[0].height !== now.height) { for (const t of this.sum ?? []) t.dispose(); this.sum = [0, 1].map(() => rt(now.width, now.height, { type: THREE.FloatType })); }
