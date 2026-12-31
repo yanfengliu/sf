@@ -62,11 +62,12 @@ function level(P, Q, light, a, b, least) {
 // Darkens the colour of vertex i to a share v. Part of the loss goes into roughness, which keeps enclosed paint from mirroring the horizon.
 function shade(col, M, i, v) { const k = v ** 0.4545; for (let j = i * 4; j < i * 4 + 3; j++) col[j] = Math.round(col[j] * k); M[i * 4] = Math.round(M[i * 4] + (242 - M[i * 4]) * (1 - v) * 0.6); }
 
-export function applyLight(m, cube, { least = 0.09, power = 1 } = {}) {
+// apart: the light stays out of the colour and is written beside it, into its fourth number (enamel.js).
+export function applyLight(m, cube, { least = 0.09, power = 1, apart = false } = {}) {
   const P = m.pos, Q = m.nor, I = m.idx, M = m.mat, n = m.count, off = 0.55, D = new Float32Array(n * 3), K = new Uint16Array(n), light = new Float32Array(n).fill(1); for (let i = 0; i < I.length; i += 3) lean(P, D, K, I[i], I[i + 1], I[i + 2]);
   for (let i = 0; i < n; i++) {
     const kind = M[i * 4 + 2]; if (kind === KIND.GLASS || kind === KIND.LIGHT) continue; const x = i * 3, nx = Q[x], ny = Q[x + 1], nz = Q[x + 2], e = 1 / max(1, K[i]);
     const v = sample(cube, inside((P[x] + D[x] * e - X0) / H + 0.5 + nx * off, NX), inside((P[x + 1] + D[x + 1] * e - Y0) / H + 0.5 + ny * off, NY), inside((P[x + 2] + D[x + 2] * e - Z0) / H + 0.5 + nz * off, NZ), nx, ny, nz); light[i] = least + (1 - least) * min(1, v * 1.06) ** power;
   }
-  for (const [a, b] of m.even ?? []) level(P, Q, light, a, b, least); for (let i = 0; i < n; i++) if (light[i] !== 1) shade(m.col, M, i, light[i]); return m;
+  for (const [a, b] of m.even ?? []) level(P, Q, light, a, b, least); if (apart) { for (let i = 0; i < n; i++) m.col[i * 4 + 3] = Math.round(light[i] * 255); return m; } for (let i = 0; i < n; i++) if (light[i] !== 1) shade(m.col, M, i, light[i]); return m;
 }

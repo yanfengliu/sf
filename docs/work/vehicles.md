@@ -95,7 +95,9 @@ The electric car (`ev`) and the Powell cable car stand up to a lens that flies t
 
 `staged(sf, { kind, seed, tint, windows, crew, path, … })` in `src/world/assets/cars/staged.js` puts a car or a cable car with everybody in it on a way of its own. At the same second of the city it is at the same place, to a hair, however often and in whatever steps one asks; the head of the file lists every option. Two ways lie in `cars/ways.js`: `crooked(sf)` down the crooked block of Lombard Street and `hyde(sf)` along the rails of Hyde Street.
 
-`v.set(t, dt)` moves it, `v.frame(t)` only says where it will be (a camera is tied to that), `v.look(id, at)` lets somebody follow a bee with their eyes, `v.mirror({ hour, day })` takes the pictures of the street which paint, panes and brass mirror, `v.remove()` takes it away. `v.places` names every seat and every place to stand; `crew.empty` keeps some of them free, `crew.who` puts a certain person on one.
+`v.set(t, dt)` moves it, `v.frame(t)` only says where it will be (a camera is tied to that), `v.look(id, at)` lets somebody follow a bee with their eyes, `v.mirror({ hour, day })` takes the pictures of the street which paint, panes and brass mirror, `v.remove()` takes it away. `v.places` names every seat and every place to stand; `crew.empty` keeps some of them free, `crew.who` puts a certain person on one. `crew.tall: { backR: 0.82 }` makes a child of about seven out of one of the crowd's, who are all 1.43 m tall, and gives it a seat for children with wings beside the head (`cars/booster.js`).
+
+`forget()` of the same file gives back what vehicles were made of, some 60 MB on the graphics card for the electric car and 50 MB for the cable car. A film calls it when it closes. Whoever stages a vehicle after that waits two to three seconds for it. If building one fails, everything of it leaves the city again, and the next try starts afresh.
 
 Ways straight through the open windows and through the cable car, tested for air, and where the lens looks on them: `cars/through.js` (`THROUGH`, `LOOKS`, `HEADS`).
 
@@ -110,20 +112,26 @@ To look at them alone: `/stage.html?asset=cars/staged&kind=ev&race=1&windows=fro
 | `cars/ambient.js` | how much light reaches a spot in the cabin, laid down in the colours when it is built |
 | `cars/labels.js`, `cablecar/prints.js` | everything printed: instruments, the map of the crooked block, permit, notices. Own drawings, no brands |
 | `cars/inner.js`, `cockpit.js`, `trim.js`, `seats.js`, `cabin.js` | the inside of a car; `cabin(name)` builds it, `closeup.js` asks a helper for it and keeps it |
+| `cars/booster.js` | the seat for a small child: back with wings, cushion, armrests, hooks for the belt |
 | `cars/belts.js`, `worn.js` | belts: the way of the strap over a body of any size, laid anew for every picture over the skin as it is posed |
 | `cars/shell.js`, `around.js`, `polish.js` | the outside: varnish, panes and brass that mirror two pictures of the street taken once from beside the vehicle, with distances, so that near things are mirrored where they belong; dust above the sills, scratches, what the wipers leave |
 | `cars/glance.js` | how somebody who drives looks at something: a glance and back to the road |
 | `cablecar/lever.js` | the grip lever: `leverAt(clock, seed)` gives angle and both hands; the people's hands and the lever use the same function |
 | `cablecar/section.js`, `pieces.js`, `ceiling.js`, `wall.js`, `signs.js`, `stand.js`, `cab.js` | the open part: posts, benches, grab poles, floor with its grating and the pit, bell cord, ceiling, front wall of the cabin, lever with quadrants and rods |
+| `cablecar/enamel.js` | its outside for a lens a few metres away: enamel with the marks of the brush that mirrors the street, chipped at the edges, varnished frames, canvas on the roof, dust and rain marks |
 | `cablecar/places.js`, `stance.js` | who can stand where at the same time, and how: hand round a pole, feet on the wood |
 
 ### What it costs
 
-Triangles of the level nearest to the eye (cars up to 7 m, cable car up to 9 m, in a film only): `ev` inside 779,000, body 115,000, steering wheel 57,000, each road wheel 22,000; the other eight between 597,000 (`van`) and 792,000 (`suv`) inside. Cable car: open part and inside 577,000, body 108,000, lever 19,000, each cap 7,700. A helper builds a car in 1.7 to 2.7 s and the cable car in about 1.6 s, once; the page only draws the prints. The ordinary levels of the city are unchanged.
+Triangles of the level nearest to the eye (cars up to 7 m, cable car up to 21 m, in a film only): `ev` inside 779,000, body 115,000, steering wheel 57,000, each road wheel 22,000, a seat for a child 59,000; the other eight between 597,000 (`van`) and 792,000 (`suv`) inside. Cable car: open part and inside 577,000, body 108,000, lever 19,000, each cap 7,700. A helper builds a car in 1.7 to 2.7 s and the cable car in about 1.6 s, once; the page only draws the prints. The ordinary levels of the city are unchanged.
+
+### Windows down in traffic
+
+`carParts(name, { open: ['fl'] })` in `cars.js` gives a model of the city whose front windows are down, and `aired(seed, { hour, day })` says which cars drive like that: one in seven on a warm September afternoon, nobody on a cool morning. Nothing asks for either yet: it needs five short lines in `world/life/rolling.js`, which belongs to `life`.
 
 ### What the test holds
 
-`node tools/cabintest.mjs`, Node alone, some ten seconds on a quiet machine: air round the ways through both vehicles, open windows are real holes, the lever is smooth and the same at the same second, the wheel turns about its own axis, no arm of a rider in the next one, a hand closed round every pole, no two faces in one plane.
+`node tools/cabintest.mjs`, Node alone, some ten seconds on a quiet machine: air round the ways through both vehicles, open windows are real holes, the lever is smooth and the same at the same second, the wheel turns about its own axis, no arm of a rider in the next one, a hand closed round every pole, a small child free of the wings of its seat with the strap beside the neck, nothing left in the city when a vehicle goes or cannot be built, no two faces in one plane.
 
 ### Learned on the way
 

@@ -187,6 +187,8 @@ await part('failures', async () => {
 });
 
 // ---- nothing twice in one plane
+// ---- the outside of the cable car keeps its colours, and beside them how much light of the sky reaches a spot (cablecar/enamel.js): all of it on the roof, little below the floor
+await part('outside', () => { const a = car.body.attributes, P = a.position.array, N = a.normal, C = a.aCol.array, sum = { roof: [0, 0], below: [0, 0] }; for (let i = 0; i < P.length / 3; i++) { const y = P[i * 3 + 1], ny = N.getY(i), k = y > 2.9 && ny > 0.7 ? 'roof' : y < 0.6 && ny < -0.7 ? 'below' : null; if (k) { sum[k][0] += C[i * 4 + 3] / 255; sum[k][1]++; } } const [roof, below] = Object.values(sum).map(([s, n]) => s / n); assert(roof > 0.8 && below < 0.45 && below > 0.01, `light on the roof ${roof.toFixed(2)}, below the floor ${below.toFixed(2)}`); say.push(`light of the sky: roof ${roof.toFixed(2)}, below the floor ${below.toFixed(2)}`); });
 await part('planes', () => { const twice = []; for (const [k, g] of [['cabin', ev.inside], ['seat', ev.seat], ['wheel', ev.wheel], ['child', ev.kids.backR.geo], ['cable car', car.inside], ['lever', car.shaft], ['cap', car.gripman]]) { const L = doubled(flat(g)); if (L.length) twice.push(`${k} ${L.length}: ${L.slice(0, 6).map(p => p.join(' ')).join(' | ')}`); } assert.equal(twice.length, 0, `faces on top of another one in the same plane: ${twice.join('; ')}`); say.push('no two faces in one plane'); });
 
 console.log(`Vehicles one can fly through: ${say.join('; ')}. ${((performance.now() - t0) / 1000).toFixed(1)} s (${Object.entries(took).map(([k, v]) => `${k} ${v}`).join(', ')})`);

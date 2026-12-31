@@ -33,20 +33,22 @@ void main() {
 export const HAND = /* glsl */`vec2 spin(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
 float touch(vec2 p) { vec2 g = p / 0.034, c = floor(g), o = hash22(c + 11.0); if (hash12(c + 4.0) < 0.55) return 0.0; vec2 d = spin((g - c - 0.3 - 0.4 * o) * 0.034, o.x * 6.28) / vec2(0.0062, 0.0088); float r = length(d), w = 0.5 + 0.5 * cos((length(d * vec2(6.2, 8.8) + vec2(2.0, 5.0) + 0.8 * vnoise(p * 300.0))) * 6.28 / 0.47); return (1.0 - smoothstep(0.7, 1.0, r)) * (0.35 + 0.65 * w); }
 `;
+// What oak looks like, also for the outside of the cable car (../cablecar/enamel.js). seen: 1 while something of this size is wider than a point of the picture
+export const OAKEN = /* glsl */`float seen(float size, float px) { return 1.0 - smoothstep(size * 0.3, size * 1.0, px); }
+float streak(vec2 p, float l, float w) { return vnoise(vec2(p.x / l, p.y / w)); }
+// Oak. q: x along the grain. Rings of a tree whose heart lies outside the board, vessels as fine dark strokes, and the flecks of the rays.
+vec4 oak(vec3 q, float px) { float way = q.y + 0.71 * q.z, big = vnoise(vec2(q.x * 3.1, way * 9.0)) - 0.5; vec2 d = q.yz + vec2(0.031, 0.093) + 0.010 * big + 0.0016 * vec2(vnoise(vec2(q.x * 21.0, way * 60.0)), vnoise(vec2(q.x * 17.0 + 9.0, way * 70.0))); float R = length(d) / 0.0033; R += 2.6 * vnoise(vec2(R * 0.27, 5.0)) + 0.9 * vnoise(vec2(R * 0.83, 9.0)); /* good years and lean ones */ float n = floor(R), f = R - n, early = (1.0 - smoothstep(0.10, 0.62, f + 0.18 * hash12(vec2(n, 3.0)))) * (0.35 + 0.65 * hash12(vec2(n, 8.0)));
+  float ves = seen(0.00035, px) * smoothstep(0.60, 0.80, streak(vec2(q.x + n * 0.37, way), 0.0065, 0.00023)) * (0.18 + 0.82 * early), fib = streak(vec2(q.x, way), 0.02, 0.00042), ray = smoothstep(0.74, 0.86, streak(vec2(q.x + 3.0, way + 0.7), 0.0035, 0.0011)) * smoothstep(0.35, 0.75, vnoise(vec2(q.x * 14.0, way * 40.0))); return vec4(early, ves, fib, ray); }
+`;
 const FRAG = /* glsl */`
 in vec3 vObj, vNo, vLoc; in vec4 vCol; flat in vec4 vMat; in float vWear; in vec2 vUv; flat in float vFade; uniform sampler2D tSheet; uniform mat4 modelMatrix;
 bool faded(float f) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); return vFade > 0.0 ? n > vFade : n < -vFade; }
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
-float seen(float size, float px) { return 1.0 - smoothstep(size * 0.3, size * 1.0, px); }
-vec3 cell(vec2 p) { vec2 i = floor(p), f = p - i; float a = 8.0, b = 8.0, id = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + 0.12 + 0.76 * hash22(i + g) - f; float d = dot(r, r); if (d < a) { b = a; a = d; id = hash12(i + g + 7.7); } else if (d < b) b = d; } return vec3(sqrt(a), sqrt(b), id); }
-${HAND}float streak(vec2 p, float l, float w) { return vnoise(vec2(p.x / l, p.y / w)); }
-// One flock of short hairs lying every way
+${OAKEN}vec3 cell(vec2 p) { vec2 i = floor(p), f = p - i; float a = 8.0, b = 8.0, id = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + 0.12 + 0.76 * hash22(i + g) - f; float d = dot(r, r); if (d < a) { b = a; a = d; id = hash12(i + g + 7.7); } else if (d < b) b = d; } return vec3(sqrt(a), sqrt(b), id); }
+${HAND}// One flock of short hairs lying every way
 float hairs(vec2 p, float w) { return max(max(streak(spin(p, 0.4), w * 14.0, w), streak(spin(p, 1.5), w * 11.0, w)), streak(spin(p, 2.5), w * 17.0, w)); }
 // Cloth of yarns over and under each other: x height, y number of the yarn on top, z 1 where the one along x is
 vec3 weave(vec2 p) { vec2 i = floor(p), f = p - i - 0.5; float over = mod(i.x + i.y, 2.0), hx = sqrt(max(0.0, 1.0 - 3.6 * f.y * f.y)) * (0.45 + 0.55 * cos(PI * f.x)), hy = sqrt(max(0.0, 1.0 - 3.6 * f.x * f.x)) * (0.45 + 0.55 * cos(PI * f.y)), h = over > 0.5 ? max(hx, hy * 0.45) : max(hy, hx * 0.45); bool x = over > 0.5 ? hx > hy * 0.45 : hx * 0.45 > hy; return vec3(h, x ? i.y + 311.0 : i.x, x ? 1.0 : 0.0); }
-// Oak. q: x along the grain. Rings of a tree whose heart lies outside the board, vessels as fine dark strokes, and the flecks of the rays.
-vec4 oak(vec3 q, float px) { float way = q.y + 0.71 * q.z, big = vnoise(vec2(q.x * 3.1, way * 9.0)) - 0.5; vec2 d = q.yz + vec2(0.031, 0.093) + 0.010 * big + 0.0016 * vec2(vnoise(vec2(q.x * 21.0, way * 60.0)), vnoise(vec2(q.x * 17.0 + 9.0, way * 70.0))); float R = length(d) / 0.0033; R += 2.6 * vnoise(vec2(R * 0.27, 5.0)) + 0.9 * vnoise(vec2(R * 0.83, 9.0)); /* good years and lean ones */ float n = floor(R), f = R - n, early = (1.0 - smoothstep(0.10, 0.62, f + 0.18 * hash12(vec2(n, 3.0)))) * (0.35 + 0.65 * hash12(vec2(n, 8.0)));
-  float ves = seen(0.00035, px) * smoothstep(0.60, 0.80, streak(vec2(q.x + n * 0.37, way), 0.0065, 0.00023)) * (0.18 + 0.82 * early), fib = streak(vec2(q.x, way), 0.02, 0.00042), ray = smoothstep(0.74, 0.86, streak(vec2(q.x + 3.0, way + 0.7), 0.0035, 0.0011)) * smoothstep(0.35, 0.75, vnoise(vec2(q.x * 14.0, way * 40.0))); return vec4(early, ves, fib, ray); }
 float bareness(vec3 q, float wear, float a) { vec2 p = vec2(q.x, q.y + 0.71 * q.z); float n = 0.5 * vnoise(p * vec2(60.0, 210.0)) + 0.32 * vnoise(p * vec2(300.0, 900.0)) + 0.18 * vnoise(p * vec2(1500.0, 2600.0)); return wear * (0.35 + 0.65 * a) + 0.42 * a * vnoise(p * vec2(7.0, 19.0)) - 0.16 - n * 0.98; } // from 0 on the varnish is gone, a little below it is thin and dull
 float chips(vec2 p, float wear, float a) { float n = 0.26 * vnoise(p * 97.0) + 0.36 * vnoise(p * 270.0) + 0.24 * vnoise(p * 760.0) + 0.14 * vnoise(p * 2300.0), few = vnoise(p * 17.0 + 4.0); return smoothstep(-0.03, 0.03, (wear * 1.15 + 0.10) * a * (0.35 + 1.45 * few * few + 0.35 * vnoise(p * 53.0)) - n); } // in clusters, here a few and there none
 float grain(vec2 p, float s, float px) { float v = seen(s, px); if (v <= 0.0) return 0.0; vec2 q = p / s; q += 0.6 * vec2(vnoise(q * 0.43 + 3.1), vnoise(q * 0.43 + 19.7)); vec3 c = cell(q); return v * s * (0.075 * smoothstep(0.02, 0.40, c.y - c.x) - 0.035 * c.x * c.x); }
@@ -113,5 +115,5 @@ void main() {
   writeG(c, normalize(mat3(modelMatrix) * n), rough, metal, k == ${F.WEB} ? ${FLAG.CLOTH}.0 : ${FLAG.DEFAULT}.0, glow, ao); // a belt is cloth: grey in the sun and the same grey in the shade, without a shine of its own
 }`;
 
-const kept = new Map();
-export function closeMaterial(sheet, bends = false) { const L = kept.get(sheet) ?? kept.set(sheet, []).get(sheet); return L[+bends] ??= gMaterial({ name: bends ? 'close-soft' : 'close', defines: bends ? { BENDS: 1 } : {}, vert: VERT, frag: FRAG, side: THREE.DoubleSide, uniforms: { tSheet: { value: sheet }, uPrevModel: { value: new THREE.Matrix4() }, uTint: { value: new THREE.Vector4(1, 1, 1, 1) } } }); }
+const kept = new WeakMap(), BLANK = {}; // a sheet that is given back (forget() in closeup.js) takes its materials with it
+export function closeMaterial(sheet, bends = false) { const k = sheet ?? BLANK, L = kept.get(k) ?? kept.set(k, []).get(k); return L[+bends] ??= gMaterial({ name: bends ? 'close-soft' : 'close', defines: bends ? { BENDS: 1 } : {}, vert: VERT, frag: FRAG, side: THREE.DoubleSide, uniforms: { tSheet: { value: sheet }, uPrevModel: { value: new THREE.Matrix4() }, uTint: { value: new THREE.Vector4(1, 1, 1, 1) } } }); }
