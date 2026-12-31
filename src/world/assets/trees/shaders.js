@@ -164,7 +164,7 @@ void main() {
   }
 #endif
 #ifdef CAPTURE
-  clipTile(); float n = 0.5;
+  clipTile(); float n = de(0.0, vP.x * 0.618 + vH.x * 5.3); // dots here too: with a fixed limit a shoot that covers more than half of what lies behind it turned solid and one that covers less was gone, and far off cypresses were black lumps and blue gums bare
 #else
   float n = dn(uFrameNo); if (faded(n) || n > lens(distance(vWorld, uCam))) discard; n = de(uFrameNo, vP.x * 0.618);
 #endif
@@ -241,7 +241,7 @@ export const BARK_S = DITHER + /* glsl */`void main() { if (faded(dn(5.0))) disc
 // ---- Impostors: one quad a tree, lit like everything else ------------------------------------------------------------------------------------------------------------
 export const IMP_V = /* glsl */`
 #ifdef SHADOW
-uniform float uFarS, uDeep, uMinR;
+uniform float uFarS, uDeep, uDeepFar, uMinR;
 #else
 uniform float uReach;
 #endif
@@ -265,7 +265,7 @@ void main() {
   vec3 V = normalize(uCam - ctr); float last = min((uReach - length(uCam - ctr)) / (uReach * 0.25), 1.0); if (t >= 1.0 || last <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
 #endif
 #ifdef SHADOW
-  vF.w = d < uLod.z ? uDeep * G.y * sc.x : 0.0; // where the eye still sees real leaves, let the light in a little before the crown shades itself
+  float r = G.y * sc.x; vF.w = mix(uDeep * r, uDeepFar * min(0.8 + 0.16 * r, 0.4 * r), smoothstep(0.88, 1.12, d / max(uLod.z, 1e-3))); // let the light in a little before the crown shades itself: where the eye sees real leaves by a twentieth, where it sees the picture of the tree by as much as the pictures from two sides (the eye's and the sun's) differ in depth. Without that a large crown far off lay in its own shade all over and was black
 #else
   vF.w = t <= 0.0 ? max(last, 0.001) : -max(0.001, t);
 #endif
@@ -285,6 +285,8 @@ void freed(vec3 p) { gP = p; gV = vV; if (!gCut || vG2.z <= 0.0) return; float R
 bool beyond(vec3 p) { float y = (p.y + vGm.x) * vF2.w; for (int i = 0; i < 3; i++) if (gK[i].w > 0.0 && y < gK[i].w + ${(SOFT / 2).toFixed(2)} && dot(p.xz, gK[i].xy) > gK[i].z) return true; return false; }
 // gT: where on the line of sight to begin. Seen from the front the crown bulges towards us from the plane at its back.
 void begin() { gCut = (vCut.x | vCut.y) != 0u; if (!gCut) return; float y = (vPt.y + vGm.x) * vF2.w; for (int i = 0; i < 3; i++) { vec4 K = knife(vCut, i); K = gK[i] = vec4(inside(K.xy), K.z / vF2.x, K.w); float s = dot(vPt.xz, K.xy) - 0.6 * K.z, w = -dot(vV.xz, K.xy); if (vG2.z > 0.0 && y < K.w && s > 0.0 && w > 0.05) gT = max(gT, min(s / w, vGm.y)); } }
+// A picture of 96 pixels closes the finer holes of a crown, and taking it from three sides closes more: measured against the same tree drawn leaf by leaf in the same light, it covered a third too much and sent a fifth too little light. thin(): how much of a texel is really covered. SKY: how much more sky than the picture says.
+const float SKY = 1.3; float thin(float a) { return pow(a, 1.6); }
 vec3 dirOf(vec2 i) { vec2 e = i / ${(VIEWS - 1).toFixed(1)} * 2.0 - 1.0; vec3 n = vec3(e.x + e.y, 0.0, e.x - e.y) * 0.5; n.y = 1.0 - abs(n.x) - abs(n.z); return normalize(n); }
 void view(vec2 id, float w, float lod, inout vec4 A, inout vec4 B, inout vec3 Ns, inout float D) { if (w < 0.004) return; vec3 d = dirOf(id), X = normalize(cross(vec3(0, 1, 0), d)), Y = cross(d, X); float hh = vGm.z * length(d.xz) + vGm.y * abs(d.y), t = gT; freed(vPt + vV * t); vec3 p = gP; vec2 q; vec4 b;
   for (int k = 0; k < 2; k++) { q = clamp(vec2(dot(p, X) / vGm.y, dot(p, Y) / hh), -0.985, 0.985); b = textureLod(tImpB, vec3((id + q * 0.5 + 0.5) / ${VIEWS.toFixed(1)}, vF.z), lod); float a = textureLod(tImpA, vec3((id + q * 0.5 + 0.5) / ${VIEWS.toFixed(1)}, vF.z), lod).a; float z = (a > 0.02 ? b.z / a * 2.0 - 1.0 : 0.0) * vGm.w; t += (z - dot(p, d)) / max(dot(gV, d), 0.35) * step(0.02, a) * 0.8; freed(vPt + vV * t); p = gP; }
@@ -294,11 +296,11 @@ bool shorn(float t) { if (vF2.y <= 0.0) return false; vec3 q = vPt + vV * (t - d
 vec4 look3(out vec4 B, out vec3 Ns, out float D, out float lod) { begin(); freed(vPt + vV * gT); lod = clamp(log2(max(length(fwidth(gP)) * 0.7 / (vGm.y * 2.0) * ${TILE.toFixed(1)}, 0.5)) - 0.3, 0.0, 4.0); vec4 A = vec4(0.0); B = vec4(0.0); Ns = vec3(0.0); D = 0.0; view(vK.xy, vW3.x, lod, A, B, Ns, D); view(vK.zw, vW3.y, lod, A, B, Ns, D); view(vF.xy, vW3.z, lod, A, B, Ns, D); return A; }
 `;
 export const IMP_F = 'flat in vec4 vF;\n' + IMP_COMMON + GLOW + /* glsl */`
-void main() { float n = dn(uFrameNo); if (faded(n)) discard; vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); n = de(uFrameNo, 0.0); if (A.a <= mix(0.5, n, 0.8) || shorn(D / A.a)) discard; float k = 1.0 / A.a; vec3 c = A.rgb * k; c *= c; float ao = B.w * k; N = normalize(vec3(N.x * vCs.x + N.z * vCs.y, N.y, -N.x * vCs.y + N.z * vCs.x));
+void main() { float n = dn(uFrameNo); if (faded(n)) discard; vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); n = de(uFrameNo, 0.0); if (thin(A.a) <= mix(0.5, n, 0.8) || shorn(D / A.a)) discard; float k = 1.0 / A.a; vec3 c = A.rgb * k; c *= c; float ao = min(B.w * k * SKY, 1.0); N = normalize(vec3(N.x * vCs.x + N.z * vCs.y, N.y, -N.x * vCs.y + N.z * vCs.x));
   c *= vec3(1.0 + 0.26 * vHu.x, 1.0 + 0.13 * vHu.x, 1.0 - 0.12 * vHu.x) * vHu.y; gl_FragDepth = projectionMatrix[3].w > 0.5 ? gl_FragCoord.z + D * k * vF2.w * projectionMatrix[2].z /* the picture from above for the bounced light has no perspective */ : projectionMatrix[3].z / max(1.0 / gl_FragCoord.w - D * k * vF2.w, 0.05) - projectionMatrix[2].z; if (vPt.y < vG2.y) writeG(c, N, 0.85, 0.0, 0.0, 0.0, ao); else writeG(inner(c, ao), N, fract(vG2.w), floor(vG2.w) + 0.95, 1.0, through(vG2.x * against(dot(normalize(uCam - vWorld), uLightDir)) * (0.35 + 0.65 * ao), c.g), ao); }`;
 // The cascade only stores depth. A color output makes ANGLE rebuild this
 // shader on the first draw to the depth-only target, after the link finished.
-export const IMP_S = 'flat in vec4 vF;\n' + IMP_COMMON + /* glsl */`void main() { vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); float n = dn(5.0); if (A.a < dn(0.0) || vW3.w < 0.0 && n < -vW3.w || shorn(D / A.a)) discard; gl_FragDepth = gl_FragCoord.z + (D / A.a * vF2.w - 0.15 - vF.w) * projectionMatrix[2].z; }`;
+export const IMP_S = 'flat in vec4 vF;\n' + IMP_COMMON + /* glsl */`void main() { vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); float n = dn(5.0); if (thin(A.a) < dn(0.0) || vW3.w < 0.0 && n < -vW3.w || shorn(D / A.a)) discard; gl_FragDepth = gl_FragCoord.z + (D / A.a * vF2.w - 0.15 - vF.w) * projectionMatrix[2].z; }`;
 // Average the fine capture down to premultiplied texels, with the shade that clumps cast on one another. uT: x = samples in a tile, y = strength, zw = half width and depth of the box in metres.
 export const IMP_DOWN = /* glsl */`layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; in vec2 vUv; uniform sampler2D tA, tB; uniform float uK; uniform vec4 uT;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy) * int(uK); vec4 a = vec4(0.0), b = vec4(0.0); int K = int(uK), W = int(uT.x); for (int y = 0; y < K; y++) for (int x = 0; x < K; x++) { vec4 s = texelFetch(tA, p + ivec2(x, y), 0); a += s; b += texelFetch(tB, p + ivec2(x, y), 0) * s.a; }

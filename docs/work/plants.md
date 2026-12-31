@@ -137,3 +137,34 @@ A butterfly, an anise swallowtail, comes over beds with at least eight plants in
 ### What it costs
 
 Measured on the crooked block in full HD, other jobs running beside it. Bees, butterfly and petals of the city: 0.24 ms a picture on the page's own thread on average, 99 in 100 under 1 ms, 2.2 ms at most, with nine or ten bees in sight; on the card 0.02 ms for the bees and 0.01 ms for the butterfly. All hydrangeas within 15 m, 72 to 88 bushes: 0.5 to 1 ms on the card (medians 0.2 to 0.3), their shadows lost in the noise. Heads, leaves, stems and dew for a lens at 60 cm: 1.4 to 1.7 ms.
+
+## Crowns
+
+A tree is built from the same modelled leaves at every distance. Next to the lens a sprig of ten to thirty leaves is one photograph on a bent card, then a whole shoot is one, then a tuft of shoots, in the end the tree. `foliage-specs.js` says what a leaf, a sprig and a shoot of each kind look like; the page photographs them while it starts (`leaves.js`), so a change there needs no baking. Where the shoots stand is in `grown.bin`: whoever changes `species.js`, `grow.js` or `util.js` has to grow all trees again, and the branch the parrots sleep on hangs on that too.
+
+### How many leaves
+
+What made heaps of moss out of the crowns was the number of leaves: up to thirty square metres of them over a square metre of ground, where real trees have three to eight. No light gets through that, whatever the lighting does. `tools/crowntest.mjs` counts them for every tree and complains above nine. Whoever adds leaves makes them smaller or takes others away.
+
+### Light in a crown
+
+`through()` in `shaders.js` says how much green light a leaf lets through; the lighting pass turns that back into yellow-green for the side turned away from the sun, so the numbers in both places belong together (the test compares them). `thru` in the specs is that share by kind: soft leaves a tenth and more, leathery ones a few hundredths. `shine` is the roughness of the upper side: magnolia, fig and blue gum glisten, olive and needles do not. `inner()` makes the inside of a crown darker and a little cooler, by the share of sky that a shoot has kept (`ao`, worked out while growing).
+
+Every leaf keeps its own angle to the sun: the direction of the whole crown is mixed in only a little, and less the nearer one is. Lighting a crown like a ball is what makes it look like one.
+
+The shadow lets some leaves out (`thin`), or the ground under a tree would be one dark patch without dapple.
+
+Beyond the shadow maps, some 800 m away, only the heights of the city are known (`src/engine/afar.js`), and for them a crown is a solid pillar. So a leaf there asks for the sun from a place seven metres further on towards it (`farSun()`), outside its own crown. Asked where it hangs, all of a tree but its top would lie in its own shade, and from the air every wood far off would be black. Inside the maps a tree far off is one picture for the sun and another for the eye, and the two differ in depth by a metre or three: so far its shade starts behind what the sun sees (`uDeepFar`).
+
+Beyond some 250 m a tree is a picture 96 pixels high, blended from three sides. Both close the finer holes: held against the same tree drawn leaf by leaf in the same light, the picture covered a third more and sent back a fifth less light, and large cypresses were black lumps. `thin()` and `SKY` in `shaders.js` take that back: averaged over ten trees a picture now covers a tenth to a third more than the leaves, depending on how small it is, and is as light as they are. While photographs are taken, dots decide about half covered pixels there too; with a fixed limit a shoot that covers more than half came out solid and a thin one was gone, which is why blue gums far off were bare.
+
+Where a leaf covers only part of a pixel, dots decide from picture to picture whether it is there. A film adds up a handful of moments for one picture, so the dots have to take even steps from one moment to the next: `dn()` does, and `de()` is the second set for the edges, which takes the same steps in another order. A number shaken once more (`fract(n * 13.7)`) loses the steps, and the crowns look strewn with pepper. The crown test counts it out against `beat()` of the film.
+
+### Trying things out
+
+`/stage.html?asset=trees&only=ficus,plane` shows every kind without the city: a small page, soon there.
+
+### Still open
+
+- `light-solid` (since `farSun()` changed), `tree-leaf`, `tree-impostor` and `tree-bark` belong to the first picture and have changed: before a release the recorded programs have to be made anew.
+- `src/world/life/distant.js` still shakes a second number out of the dots (`fract(nz * 7.31 + 0.37)`), which strews pepper over people far off in a film. The line of `de()` belongs there.

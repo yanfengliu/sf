@@ -110,7 +110,7 @@ export class TreeLib {
       for (const k in this.wood.geo.attributes) g.deleteAttribute(k);
       g.dispose();
     }
-    this.tImp = dataTex(info, 2, n, THREE.FloatType, THREE.RGBAFormat); const Ui = { tImp: { value: this.tImp }, tImpA: { value: dst.textures[0] }, tImpB: { value: dst.textures[1] }, uPix: this.uPix, uLod: this.uLod, uFarS: { value: 1e5 }, uMinR: { value: 0 }, uReach: { value: 1e9 }, uDeep: this.uDeep = { value: 0.05 } }; this.impMat = this.many({ name: 'tree-impostor', vert: SH.IMP_V, frag: SH.IMP_F, shadowFrag: SH.IMP_S, uniforms: Ui, side: THREE.DoubleSide });
+    this.tImp = dataTex(info, 2, n, THREE.FloatType, THREE.RGBAFormat); const Ui = { tImp: { value: this.tImp }, tImpA: { value: dst.textures[0] }, tImpB: { value: dst.textures[1] }, uPix: this.uPix, uLod: this.uLod, uFarS: { value: 1e5 }, uMinR: { value: 0 }, uReach: { value: 1e9 }, uDeep: this.uDeep = { value: 0.05 }, uDeepFar: this.uDeepFar = { value: 1 } }; this.impMat = this.many({ name: 'tree-impostor', vert: SH.IMP_V, frag: SH.IMP_F, shadowFrag: SH.IMP_S, uniforms: Ui, side: THREE.DoubleSide });
   }
   // The individual whose size and proportions fit best; ties go to the seed.
   pick(id, H, R, seed) { let b = null, bc = 1e9; for (const m of this.species[id] ?? []) { const c = Math.abs(Math.log(H / m.H)) + 0.6 * Math.abs(Math.log((R / H) / (m.R / m.H))) + ((seed * 7919 + m.k * 0.618) % 1) * 0.35; if (c < bc) { bc = c; b = m; } } return b; }
