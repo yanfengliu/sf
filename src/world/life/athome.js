@@ -2,7 +2,7 @@
 //   const home = athome(sf, engine, crowd)      once; it follows the rooms by itself as soon as there are any (sf.inside), and steps with the crowd
 //   home.at(i)                  → [{ person, room, place, act, clip, heading, seat, x, y, z, from, until, … }]      who is at home in house i now, seen or not (athome/stays.js, line). i: number of the house as in sf.inside.houseAt(x, z)
 //   await home.all(i)           → the same, once the rooms of that house stand and everybody in them who can be seen is there, in their pose
-//   home.missing()              → how many people who can be seen from here are still on their way: for a film, which asks before every picture (app/film/clock.js)
+//   home.missing()              → how many people one would really make out in this very picture are still on their way: for a film, which asks before every picture (app/film/clock.js). See shows() below
 //   home.cast(i, homes)         people of a film instead of those who live there, for all day: [{ people: [{ age, sex, does, near }] }], see cast() below; null: those who live there again
 // Who is at home comes from public/world/life/home (athome/days.js); a helper (athome/helper.worker.js) plans the house and gives everybody their places. Here is decided who is drawn, how, and which lamps burn.
 // Drawn by the crowd (../assets/folk): the nearest as everybody on the street, posed anew in every picture; the others from a few pictures of what they do that a second helper works out (athome/poser.worker.js), blended into each other.
@@ -13,7 +13,9 @@ import { zoomOf } from '../buildings/near.js'; import { place } from '../interio
 import { DO, WANTS } from './athome/doing.js'; import { F, FIELDS, line, now } from './athome/stays.js';
 
 const CLOSE = 9, FEW = 10, REACH = 62, MOST = 160, LINGER = 3, PATIENCE = 2200, AT_ONCE = 6; // metres within which the crowd poses people itself, and how many at most; as far as people are drawn, and how many; seconds somebody stays who cannot be seen any more; milliseconds panes wait for people; pictures of so many people are asked for at a time, so that whoever comes nearer meanwhile need not wait long
-const { hypot, abs, max, min, floor } = Math, DAY = 86400, LYING = /^(bed|sofabed|pallet)$/, GROUND = /^(floor|tvfloor|play|open)$/, chance = (a, b) => { const v = Math.sin(a * 12.9 + b * 78.2) * 43758.5; return v - floor(v); };
+// Whom a film waits for: whoever is taller in the picture than MADE_OUT of its height (20 of 1,080 lines; behind a window one sees about SEEN metres of somebody, so with a wide lens that is some 45 m). A lens that flies faster than FAST metres a second waits only for those it still has before it SOON seconds later. BATCH, MOVES: so many houses and movements are asked for at a time, so that the nearest never stand behind hundreds of others
+const MADE_OUT = 20 / 1080, SEEN = .8, FAST = 40, SOON = .25, BATCH = 4, MOVES = 24;
+const { hypot, abs, max, min, floor, tan, PI } = Math, DAY = 86400, LYING = /^(bed|sofabed|pallet)$/, GROUND = /^(floor|tvfloor|play|open)$/, chance = (a, b) => { const v = Math.sin(a * 12.9 + b * 78.2) * 43758.5; return v - floor(v); };
 // Poses nobody has made yet, and what comes closest to them where the usual stand-in would stand on a chair or a bed.
 const STANDIN = { homework: 'write', piano: 'type', sofa: 'sleep', back: 'sleep', belly: 'sleep', sitguitar: 'sit', toys: 'toys' }, BODY = { sit: 'sit', lie: 'sleep', ground: 'legs', stand: 'idle' };
 const bodyAt = e => (LYING.test(e.kind) ? 'lie' : e.seat ? 'sit' : GROUND.test(e.kind) && POSES[shown(e.clip)]?.body === 'ground' ? 'ground' : 'stand');
@@ -28,7 +30,7 @@ export function athome(sf, engine, crowd) {
 }
 
 export class AtHome {
-  constructor(sf, engine, crowd) { Object.assign(this, { sf, engine, crowd, it: null, houses: new Map(), casts: new Map(), casting: 0, base: null, T: 0, tick: 0, jobs: 0, asks: new Map(), number: 0, present: [], wanted: [], calm: false, cost: { ms: 0, people: 0, near: 0 }, waitsFor: new Map() }); }
+  constructor(sf, engine, crowd) { Object.assign(this, { sf, engine, crowd, it: null, houses: new Map(), casts: new Map(), sights: new Map(), casting: 0, base: null, T: 0, tick: 0, jobs: 0, asks: new Map(), number: 0, present: [], wanted: [], calm: false, cost: { ms: 0, people: 0, near: 0 }, waitsFor: new Map(), v: [0, 0, 0], fast: false, strict: false, unasked: 0 }); }
 
   // ---- the rooms
   // Follows the rooms once they are open. Three of their steps are extended here: panes open only when the people behind them are there; a television burns for whoever watches it; and a still picture waits for the people as well.
@@ -41,7 +43,7 @@ export class AtHome {
   }
   // Are the people behind side s of house h there, so that its panes may open? After a while they open all the same.
   there(h, s) {
-    s.held ??= performance.now(); if (performance.now() - s.held > PATIENCE || !this.base) return true; const H = this.houses.get(h.i); if (!H?.ready || H.fresh) return false;
+    s.held ??= performance.now(); if (this.fast || performance.now() - s.held > PATIENCE || !this.base) return true; const H = this.houses.get(h.i); if (!H?.ready || H.fresh) return false;
     const ids = new Set(s.rooms.map(r => r.id)); return H.people.every(q => !q.want || !ids.has(q.room) || this.stands(q));
   }
   stands(q) { return !!q.p; }
@@ -50,37 +52,54 @@ export class AtHome {
   // Asks who lives in a house and where they are all day.
   ask(H, want) {
     const S = this.it.stock, i = H.i, known = S.known(i); if (known === undefined) return; const r = S.rec(i), own = i < S.first, m = own ? [r.o[0], 0, r.o[1]] : S.middle(i), c = this.casts.get(i);
-    H.want = want; this.jobs++; this.helper().postMessage({ i, r: sent(r), known, key: place(m[0], m[2]), sheet: own ? 'J3' : sheetAt(m[0], m[2]), day: this.base.day, cast: c?.homes ?? [], number: c?.number ?? 0 });
+    H.want = want; H.asked = true; this.jobs++; this.helper().postMessage({ i, r: sent(r), known, key: place(m[0], m[2]), sheet: own ? 'J3' : sheetAt(m[0], m[2]), day: this.base.day, cast: c?.homes ?? [], number: c?.number ?? 0 });
   }
   got(d) {
-    if (d.ask !== undefined) { this.asks.get(d.ask)?.(d.way); this.asks.delete(d.ask); return; } this.jobs--; if (d.error) console.error('[sf] people of house', d.i, d.error); const H = this.houses.get(d.i); if (!H || H.want !== d.day + ':' + d.cast) return; for (const q of H.people) this.leave(q);
+    if (d.ask !== undefined) { this.asks.get(d.ask)?.(d.way); this.asks.delete(d.ask); return; } this.jobs--; if (d.error) console.error('[sf] people of house', d.i, d.error); const H = this.houses.get(d.i); if (!H || H.want !== d.day + ':' + d.cast) return; H.asked = false; for (const q of H.people) this.leave(q);
     Object.assign(H, { ready: true, fresh: true, homes: d.homes ?? [], spare: d.spare ?? [], left: d.left, stays: d.stays, clips: d.clips, ons: d.ons, rooms: new Map(d.rooms.map(r => [r.id, r])), people: (d.people ?? []).map(({ p: id, ...q }) => ({ ...q, id, H, size: .4 + (q.tall ?? 180) / 300, now: -1, shown: -1, at: null, room: -1, p: null, keys: null, near: false, want: false, coming: null, d: 1e9, until: -9, mix: 1 })), lit: new Map() });
   }
   forget(H) { for (const q of H.people) this.leave(q); this.houses.delete(H.i); this.w?.postMessage({ drop: H.i }); }
 
+  // ---- how far a film waits
+  // How fast the lens flies, in metres a second of the film (or of the page). T: seconds from the picture before to this one. Whatever is faster than an aeroplane is a cut, not a flight.
+  flight(T) {
+    const p = this.engine.camera.position, w = this.was, now = this.sf.clock; if (w && w.clock === now && w.x === p.x && w.y === p.y && w.z === p.z) return; const v = w ? [(p.x - w.x) / T, (p.y - w.y) / T, (p.z - w.z) / T] : [0, 0, 0], s = hypot(...v);
+    this.was = { x: p.x, y: p.y, z: p.z, clock: now }; this.v = s < 1200 ? v : [0, 0, 0]; this.fast = s < 1200 && s > FAST;
+  }
+  // Would somebody at this place be made out in this very picture: tall enough by the lens that is on, inside the picture, and before a fast lens a quarter of a second later still? Everybody else may come in later or not at all.
+  shows(x, y, z) {
+    const c = this.engine.camera, e = c.position, s = 2 * tan(c.fov * PI / 360) * MADE_OUT / SEEN, here = (a, b, d) => hypot(a - e.x, b - e.y, d - e.z) * s < 1 && this.crowd.draw.seen({ x: a, y: b - .5, z: d, H: 1 }, 1); return here(x, y, z) && (!this.fast || here(x - this.v[0] * SOON, y - this.v[1] * SOON, z - this.v[2] * SOON));
+  }
+  // The same for somebody of a house: they are at a window, and in a room with the lights out after dark nobody is seen.
+  counts(q) { return !q.dim && this.shows(q.x, q.y, q.z); }
+  // And for a house that is not worked out yet, so that nobody knows who is there: through its panes, or from within.
+  matters(H) { const h = this.it.houses.get(H.i), b = this.it.stock.ball(H.i), e = this.engine.camera.position; return !!h?.sides && (h.in && hypot(b[0] - e.x, b[1] - e.y, b[2] - e.z) < b[3] + 1 || h.sides.some(s => (s.open || s.want) && s.wins.some(w => this.shows(w[0], w[1], w[2])))); }
+  wish(i) { return this.base.day + ':' + (this.casts.get(i)?.number ?? 0); }
+
   // ---- every frame
   update(dt, clock) {
-    const t0 = performance.now(), it = this.attach(), b = this.crowd.residents?.base; if (!it || !b) return; const jumped = b !== this.base; if (jumped) { if (b.day !== this.base?.day) for (const H of this.houses.values()) for (const q of H.people) this.leave(q); this.base = b; } this.T = (b.T + clock - b.clock + DAY) % DAY; this.clock = clock;
+    const t0 = performance.now(), it = this.attach(), b = this.crowd.residents?.base; if (!it || !b) return; const jumped = b !== this.base; if (jumped) { if (b.day !== this.base?.day) for (const H of this.houses.values()) for (const q of H.people) this.leave(q); this.base = b; } this.T = (b.T + clock - b.clock + DAY) % DAY; this.clock = clock; if (!this.sf.film?.on) this.flight(max(dt, 1 / 240)); else if (++this.unasked > 400) this.fast = false; // a film that only plays on the screen waits for nobody
     const c = this.engine.camera, eye = this.eye = c.position, zoom = this.zoom = zoomOf(c.fov); this.tick++; if (jumped || this.tick % 6 === 0) this.plan(eye, zoom); let k = 0; for (const H of this.houses.values()) if (H.ready && (jumped || H.fresh || k++ % 6 === this.tick % 6)) this.look(H, eye, zoom, jumped);
-    if (jumped || this.tick % 6 === 1) this.choose(); this.serve(this.calm ? 1e9 : 2); this.kettles(); this.cost.ms += (performance.now() - t0 - this.cost.ms) * .05;
+    if (jumped || this.tick % 6 === 1) this.choose(); this.serve(this.calm ? 1e9 : 2); this.kettles(); this.heed(); this.cost.ms += (performance.now() - t0 - this.cost.ms) * .05;
   }
-  // Which houses there are: new ones are asked about, the nearest first.
+  // Which houses there are: new ones are asked about, first those that a film has people for, then those one looks into in this picture, then the nearest. Past a fast lens only the first two.
   plan(eye, zoom) {
-    const it = this.it, day = this.base.day, todo = []; for (const H of [...this.houses.values()]) if (!it.houses.has(H.i)) this.forget(H);
-    for (const [i, h] of it.houses) { if (!h.rooms) continue; let H = this.houses.get(i); if (!H) this.houses.set(i, H = { i, ready: false, fresh: false, want: null, people: [], rooms: new Map(), lit: new Map(), homes: [], spare: [] }); const want = day + ':' + (this.casts.get(i)?.number ?? 0); if (H.want !== want) { const b = it.stock.ball(i); todo.push([hypot(b[0] - eye.x, b[1] - eye.y, b[2] - eye.z) - b[3], H, want]); } }
-    this.todo = todo.length; todo.sort((a, b) => a[0] - b[0]); for (const [, H, want] of todo) { if (this.jobs >= (this.calm ? 1e9 : 2)) break; this.ask(H, want); }
+    const it = this.it, todo = []; for (const H of [...this.houses.values()]) if (!it.houses.has(H.i)) this.forget(H);
+    for (const [i, h] of it.houses) { if (!h.rooms) continue; let H = this.houses.get(i); if (!H) this.houses.set(i, H = { i, ready: false, fresh: false, want: null, people: [], rooms: new Map(), lit: new Map(), homes: [], spare: [] }); const want = this.wish(i); if (H.want !== want) { const b = it.stock.ball(i), first = this.casts.has(i) ? 1e6 : this.matters(H) ? 1e5 : 0; if (first || !this.fast) todo.push([hypot(b[0] - eye.x, b[1] - eye.y, b[2] - eye.z) - b[3] - first, H, want]); } }
+    this.todo = todo.length; todo.sort((a, b) => a[0] - b[0]); for (const [, H, want] of todo) { if (this.jobs >= (this.strict ? BATCH : this.calm ? 1e9 : 2)) break; this.ask(H, want); }
   }
   // One house: who is where now, who of them can be seen, and what light they need.
   look(H, eye, zoom, jumped) {
     const h = this.it.houses.get(H.i); if (!h?.rooms) return; H.fresh = false; const A = H.stays, T = this.T, need = new Map(), within = h.in || this.it.here?.i === H.i;
     for (const q of H.people) {
-      const s = q.now = now(H, q, T, q.now); let want = false, d = 1e9; q.room = -1;
+      const s = q.now = now(H, q, T, q.now); let want = false, d = 1e9; q.room = -1; q.dim = true;
       if (s >= 0) {
         const o = s * FIELDS, room = q.room = A[o + F.ROOM], l = A[o + F.LIGHT]; if (room >= 0) { const was = need.get(room) ?? 0; need.set(room, l === 3 || was === 3 ? (l === 2 || was === 2 ? 4 : 3) : was === 4 ? 4 : max(was, l)); }
-        if (A[o + F.CLIP] >= 0 && q.size > .45) { const r = h.rooms.get(room), x = A[o + F.X], y = A[o + F.Y] + (A[o + F.SEAT] ? .3 : 1.1), z = A[o + F.Z]; if (r && r.slot >= 0) { d = hypot(x - eye.x, y - eye.y, z - eye.z) / zoom; want = d < (within ? 24 : REACH) && (within && d < 24 || through(H.rooms.get(room), eye, x, y, z, .9)); } }
+        if (A[o + F.CLIP] >= 0 && q.size > .45) { const r = h.rooms.get(room), x = A[o + F.X], y = A[o + F.Y] + (A[o + F.SEAT] ? .3 : 1.1), z = A[o + F.Z]; if (r && r.slot >= 0) { q.x = x; q.y = y; q.z = z; q.dim = false; d = hypot(x - eye.x, y - eye.y, z - eye.z) / zoom; want = d < (within ? 24 : REACH) && (within && d < 24 || through(H.rooms.get(room), eye, x, y, z, .9)); } }
       }
       q.d = d; if (want) q.until = this.clock + LINGER; else if (!jumped && q.p && this.clock < q.until && q.until - this.clock <= LINGER && h.rooms.get(q.at.room)?.slot >= 0) want = true; q.want = want; if (q.p && q.now !== q.shown) this.move(q, jumped, eye); if (q.p) this.shine(q, h.rooms.get(q.at.room));
     }
+    if (this.engine.sky.sun.y < -.05) for (const q of H.people) if (!need.get(q.room)) q.dim = true;
     h.brewing = H.people.some(q => q.p && q.pose === 'pour' && q.at.kind === 'brew'); // the kettle stands while nobody makes coffee
     this.lamps(H, h, need);
   }
@@ -93,13 +112,17 @@ export class AtHome {
     L.forEach((q, k) => { if (k >= MOST) { q.want = false; this.leave(q); return; } const near = close < FEW && q.d < CLOSE * (q.near ? 1.15 : 1); if (near) close++; q.close = near; if (q.p && q.near !== near) this.turnTo(q, near); }); if (L.length > MOST) L.length = MOST; this.cost.near = close; this.cost.people = L.length;
   }
   // Those who are still missing come as soon as the pictures of what they do are there, a few in a picture; the nearest are asked for first.
-  serve(most) { for (const q of this.wanted) { if (most <= 0) break; if (q.p || !q.want || q.now < 0) continue; if (q.coming?.now !== q.now) { if (this.waitsFor.size < (this.calm ? 1e9 : AT_ONCE)) this.call(q); continue; } if (!q.coming.keys || this.taken(q)) continue; this.enter(q); most--; } }
+  serve(most) {
+    const first = this.strict ? this.wanted.filter(q => !q.p && this.counts(q)) : this.wanted; for (const q of first.length || this.fast ? first : this.wanted) { if (most <= 0) break; if (q.p || !q.want || q.now < 0) continue; if (q.coming?.now !== q.now) { if (this.waitsFor.size < (this.strict ? MOVES : this.calm ? 1e9 : AT_ONCE)) this.call(q); continue; } if (!q.coming.keys || this.taken(q)) continue; this.enter(q); most--; }
+  }
   // Asks for the pictures of what somebody does now, before they are seen there.
   call(q) { const e = line(q.H, q, q.now), c = q.coming = { now: q.now, e, pose: poseAt(e), keys: null, lost: false }; this.pictures(q, e, c.pose, K => { if (K) c.keys = K; else c.lost = true; }); }
   // Does somebody who has not left yet still have the place?
   taken(q) { const o = q.now * FIELDS, id = q.H.stays[o + F.PLACE]; return q.H.people.some(x => x !== q && x.p && x.at.place === id && x.at.kind !== 'bed'); }
 
   // ---- one person
+  // Eyes that a film steers. Before the crowd poses them, so that it counts for this picture.
+  heed() { for (const q of this.present) { const s = this.sights.get(q.H.i + '/' + q.look); if (!s && !q.sees) continue; q.sees = !!s; q.p.look = s ?? null; if (s && q.near) upwards(q.p); } }
   seed(q) { return 11 + q.id % 99991; }
   enter(q) {
     const { e, pose, keys } = q.coming; Object.assign(q, { at: e, pose, keys, coming: null }); const C = this.crowd, dr = C.draw, sits = e.seat > 0 && !LYING.test(e.kind), p = q.p = C.addStanding({ variant: q.look ?? this.seed(q), clip: q.pose, x: e.x, y: e.y, z: e.z, heading: e.heading, seed: this.seed(q), tall: q.size, age: q.age, ground: null, on: this.poured(q, e.on), ...(sits ? { drop: e.seat } : {}) }); q.shown = q.now; q.last = null; q.near = q.new = true; this.present.push(q); this.turnTo(q, q.close); q.mix = 1; q.last = null;
@@ -158,14 +181,14 @@ export class AtHome {
 
   // ---- for films, tests and still pictures
   at(i) { const H = this.houses.get(i); if (!H?.ready) return []; return H.people.map(q => { const s = now(H, q, this.T); return s < 0 ? null : line(H, q, s); }).filter(Boolean); }
-  // Everything that can be done now for everybody who ought to be seen from here at this moment, without letting time pass → how many are still on their way, or -1 if there are no rooms yet. free: people may change their place before one's eyes, for nobody has seen anything yet.
-  round(free = false) {
-    const it = this.attach(), C = this.crowd, b = C.residents?.base; if (!it || !b) return -1; const calm = this.calm, c = this.engine.camera, eye = this.eye = c.position, zoom = this.zoom = zoomOf(c.fov); free ||= b !== this.base; this.base = b; this.clock = this.sf.clock; this.T = (b.T + this.clock - b.clock + DAY) % DAY; this.calm = true; C.draw.cull(c);
-    try { this.plan(eye, zoom); for (const H of this.houses.values()) if (H.ready) this.look(H, eye, zoom, free); this.choose(); this.serve(1e9); } finally { this.calm = calm; }
-    let n = this.todo + this.jobs; for (const q of this.wanted) if (q.want && !q.p && !(q.coming?.now === q.now && q.coming.lost) && !this.taken(q)) n++;
-    for (const q of this.present) if (q.near && waits(q.p)) { if (!C.acts) { C.more(); n++; continue; } C.acts.ready(q.p); q.p.done = q.p.clip; if (free || q.new) q.p.was = null; } return n;
+  // Everything that can be done now for everybody who ought to be seen from here at this moment, without letting time pass → how many are still on their way, or -1 if there are no rooms yet. free: people may change their place before one's eyes, for nobody has seen anything yet. strict: only those count whom one would make out in this picture, and the others come after them (missing)
+  round(free = false, strict = false) {
+    const it = this.attach(), C = this.crowd, b = C.residents?.base; if (!it || !b) return -1; const { calm } = this, c = this.engine.camera, eye = this.eye = c.position, zoom = this.zoom = zoomOf(c.fov); free ||= b !== this.base; this.base = b; this.clock = this.sf.clock; this.T = (b.T + this.clock - b.clock + DAY) % DAY; this.calm = true; this.strict = strict; if (!strict) this.fast = false; C.draw.cull(c);
+    try { this.plan(eye, zoom); for (const H of this.houses.values()) if (H.ready) this.look(H, eye, zoom, free); this.choose(); this.serve(1e9); } finally { this.calm = calm; this.strict = false; }
+    let n = 0; if (!strict) n = this.todo + this.jobs; else for (const H of this.houses.values()) if ((H.asked || H.want !== this.wish(H.i)) && this.matters(H)) n++; for (const q of this.wanted) if (q.want && !q.p && !(q.coming?.now === q.now && q.coming.lost) && !this.taken(q) && (!strict || this.counts(q))) n++;
+    for (const q of this.present) if (q.near && waits(q.p)) { if (!C.acts) { C.more(); if (!strict || this.counts(q)) n++; continue; } C.acts.ready(q.p); q.p.done = q.p.clip; if (free || q.new) q.p.was = null; } this.heed(); return n;
   }
-  missing() { return max(0, this.round()); }
+  missing() { const f = this.sf.film; this.flight(1 / ((f?.on && f.F?.fps) || 60)); this.unasked = 0; return max(0, this.round(false, true)); }
   // Everybody in their place, as if they had been there all along: for a still picture and before a film begins.
   async settle(most = 40000) {
     for (const t0 = performance.now(); performance.now() - t0 < most;) { const n = this.round(true); if (n < 0) return false; if (!n) break; await nap(15); } for (const q of this.present) { q.mix = 1; q.p.was = null; } await this.crowd.draw.settle(this.engine.camera); return true;
@@ -173,6 +196,8 @@ export class AtHome {
   async all(i, { most = 30000 } = {}) {
     const good = () => { const H = this.houses.get(i), h = this.it?.houses.get(i); return !!H?.ready && !H.fresh && H.want === this.base.day + ':' + (this.casts.get(i)?.number ?? 0) && !!h?.rooms && H.people.every(q => !q.want || this.stands(q)); }; for (const t0 = performance.now(); performance.now() - t0 < most;) { const was = this.calm; this.calm = true; try { await this.settle(2000); } finally { this.calm = was; } if (good()) return this.at(i); await nap(30); } return this.at(i);
   }
+  // Somebody of a cast looks up from what they do to a place, a lens for instance. who: the name of their body; at: [x, y, z]; share: from 0 (their eyes stay on what lies before them) to 1 (eyes and head are on that place). Told anew for every picture, because a film may let the city stand nearly still meanwhile; null: they look where they like again
+  eyes(i, who, at, share = 1, smile = .4) { if (at) this.sights.set(i + '/' + who, { v: 1, head: [...at], share, smile }); else this.sights.delete(i + '/' + who); }
   // Puts people of a film into the homes of a house, for the whole day. homes: [{ home, people }]      home: number of the home in the plan; left out, the one nearest to the first `near` of its people
   //   people: [{ age, sex: 1 man, 2 woman, does, near, at, clip, look, tall, mate }]      does: a word of DOING (athome/doing.js) or a list [[from hour, to hour, word], …]; near: [x, y, z] a place in the world they keep close to, such as the window they are to be seen in;
   //   at: kind of place (athome/places.js) they should have, clip: the pose they should show there; look: name of the body (crowd.variants), left out: one that suits; tall: as in the files, 180 is as the body was made
@@ -181,6 +206,12 @@ export class AtHome {
     if (!homes) { this.casts.delete(i); return; } const A = this.crowd.A, used = new Set(), sexOf = s => (s === 1 || s === 'm' ? 'm' : 'f'), sec = h => ((h + 20) % 24) * 3600; const body = (x, n) => { const l = A.people.map(v => [abs(v.it.age - x.age) + (used.has(v.id) ? 9 : 0) + (v.it.child !== undefined && !!v.it.child !== x.age < 15 ? 40 : 0) + chance(n, v.k), v]).filter(q => q[1].it.sex === sexOf(x.sex)).sort((a, b) => a[0] - b[0]); return l[0][1].id; };
     const list = homes.map((h, j) => ({ home: h.home, people: h.people.map((x, k) => { const look = x.look ?? body(x, i * 7 + j * 31 + k); used.add(look); const does = Array.isArray(x.does) ? x.does.map(([a, b, d]) => [sec(a), sec(b) || DAY, DO[d], x.group ?? 0]).sort((a, b) => a[0] - b[0]) : [[0, DAY, DO[x.does ?? 'rest'], x.group ?? 0]], first = Array.isArray(x.does) ? x.does[0][2] : x.does ?? 'rest'; return { p: 900000 + (i % 1000) * 100 + j * 10 + k, look, tall: x.tall ?? 180, age: x.age, sex: sexOf(x.sex) === 'm' ? 1 : 2, mate: x.mate ?? -1, guest: false, kin: true, near: x.near ?? null, stays: does, ...(Array.isArray(x.at) ? { spot: { at: x.at, heading: x.faces ? Math.atan2(x.at[0] - x.faces[0], x.at[2] - x.faces[2]) : x.heading ?? 0, seat: x.seat ?? 0, clip: x.clip ?? WANTS[first][0][2][0], on: x.on ?? {} } } : x.at || x.clip ? { want: [[x.at ?? WANTS[first][0][0], -40, [x.clip ?? WANTS[first].find(w => w[0] === x.at)?.[2][0] ?? WANTS[first][0][2][0]]], ...WANTS[first]] } : {}) }; }) })); this.casts.set(i, { number: ++this.casting, homes: list });
   }
+}
+
+// Who eats or works has places of their own for the eyes (../assets/folk/act). This lays the look that a film asks for over them: head and eyes go there by its share, the eyes first, with a little of a smile.
+function upwards(p) {
+  const b = p.body; if (!b || b.upwards) return; const { def } = b; b.upwards = true;
+  b.def = { ...def, at(me, S, st, t, time) { def.at(me, S, st, t, time); const l = me.p.look, h = st.at; if (l?.share === undefined) return; if (!S.look) S.see(h?.[0] ?? 0, h ? h[1] + .01 : me.lips - .25, h?.[2] ?? .8, .62, 1.6); S.free = l.share; S.smile = max(S.smile, l.smile * l.share); } };
 }
 
 // Does the line from the eye to a place in room R go through one of its windows? more: so many metres to spare around the glass.
