@@ -100,8 +100,8 @@ export async function crowd(S) {
 }
 
 // ---- three evenings behind three panes. Glass takes the height out of everything; right in front of it one hears the most. What they do there happens at the seconds the film gives them (sees, cue, laughs, dips), and that is when one hears it.
-// A cue is the card half way down (moment() in src/world/life/athome.js): the hand has it on the table so much later (cards in src/world/assets/folk/act/desk.js). For the washing it is the cloth closing over itself, which goes from TURN[0] to TURN[1] around it (linen.js)
-const LANDS = 0.31, TURN = [-0.87, 0.44];
+// A cue is the card half way down (moment() in src/world/life/athome.js): the hand has it on the table so much later (cards in src/world/assets/folk/act/desk.js). For the washing it is the cloth closing over itself, which goes from TURN[0] to TURN[1] around it, or, if they hold it up before them (on.show), the cloth hanging open: OPEN (linen.js)
+const LANDS = 0.31, TURN = [-0.87, 0.44], OPEN = [-0.59, 0.10];
 export function evenings(S) {
   const { N, T, M, cast } = S, out = stereo(N), P = M.panes; if (!P?.length) return out; const homes = cast.evening.homes ?? [], a = max(0, M.evening[0] + 0.1), b = min(T, M.evening[1] + 0.6);
   for (const [i, p] of P.entries()) { const d = dice(`evening ${i}`), H = homes[i]?.people ?? [], room = stereo(N), hall = new Hall(N, { size: 4, time: 0.55, high: 0.45, bright: 2600, low: 0.9, seed: 81 + i }), from = i ? P[i - 1].t : a, to = min(b, (P[i + 1]?.t ?? b) + 0.2), n = secs(to - from), eye = S.at(p.t), sees = t => S.at(t), inside = S.ahead(p.t), spot = (x, y, z) => { const m = S.lensAt(p.t); return [0, 1, 2].map(c => eye[c] + m[3 + c] * x + m[6 + c] * y + m[9 + c] * z); };
@@ -117,8 +117,8 @@ export function evenings(S) {
     else if (/watch|nod|fold/.test(words)) { // a television talks to somebody who is asleep; linen is shaken out
       const x = evenly(speak(n, d, { f0: 118, size: 1 }, babble(d, 4, 0.9, 0.16), run, deep, 0.6)), y = evenly(speak(n, d, { f0: 205, size: 1.15 }, babble(d, 4, 0.9, 1.6), run, deep, 0.6)); add(x, y, 0, 0.7); put(high(band(x, 1300, 0.45), 300, 0.7), from, spot(-0.8, -0.2, 2.6), 1.7); const crowd = band(white(n, d), 1100, 0.5), w = wander(n, 1.5, d); times(crowd, curveOf(n, (t, k) => exp(1.0 * w[k]) * 0.10)); put(crowd, from, spot(-0.8, -0.2, 2.6), 0.7);
       const k = secs(1.1), breath = times(band(white(k, d), 520, 1.2), curveOf(k, t => sin(PI * clamp(t / 1.1)) ** 2 * (0.7 + 0.3 * sin(TAU * 24 * t)))); put(breath, (H.find(q => q.dips)?.dips[0] ?? p.t) - 0.3 /* the head sinks as the air goes out */, spot(0.1, -0.2, 1.8), 0.55);
-      const cue = does('fold')?.cue ?? p.t + 0.15, long = TURN[1] - TURN[0], L = secs(long), turns = t => 16 * (t / long) ** 2 * max(0, 1 - t / long) ** 2 /* how fast it goes over, at most 1 */, c = crackle(L, curveOf(L, t => 420 * turns(t) ** 1.5), d, 0.7, [800, 3400]); add(c, times(band(white(L, d), 420, 0.8), curveOf(L, t => turns(t) ** 1.5)), 0, 0.3); put(c, cue + TURN[0], spot(0.9, 0, 1.5), 0.62);
-      const m = secs(0.24), flop = add(product(band(white(m, d), 210, 0.9), hump(m, 0.18, 2.2)), product(band(white(m, d), 900, 0.6), hump(m, 0.10, 3)), 0, 0.5); put(flop, cue + 0.16, spot(0.9, -0.1, 1.5), 1.25); /* the halves meet and the air goes out from between them */ }
+      const linen = does('fold'), cue = linen?.cue ?? p.t + 0.15, held = !!linen?.on?.show, [t0, t1] = held ? OPEN : TURN, long = t1 - t0, L = secs(long), turns = t => 16 * (t / long) ** 2 * max(0, 1 - t / long) ** 2 /* how fast it goes over, at most 1 */, c = crackle(L, curveOf(L, t => 420 * turns(t) ** 1.5), d, 0.7, [800, 3400]); add(c, times(band(white(L, d), 420, 0.8), curveOf(L, t => turns(t) ** 1.5)), 0, 0.3); put(c, cue + t0, spot(0.9, 0, 1.5), held ? 0.50 : 0.62);
+      const m = secs(0.24), flop = add(product(band(white(m, d), 210, 0.9), hump(m, 0.18, 2.2)), product(band(white(m, d), 900, 0.6), hump(m, 0.10, 3)), 0, 0.5); put(flop, cue + (held ? -0.14 : 0.16), spot(0.9, -0.1, 1.5), held ? 0.80 : 1.25); /* the halves meet and the air goes out from between them; held up, it falls open and catches the air once */ }
     hall.run(room, 0.8); for (const s of ['L', 'R']) add(out[s], low(room[s], 2400, 0.5), 0, 0.36); }
   return out;
 }
