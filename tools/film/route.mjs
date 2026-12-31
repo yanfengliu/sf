@@ -1,6 +1,6 @@
 // The way of the showcase film (docs/work/showcase.md): one camera, its cast and its chapters. Whoever wants another way changes it here, not in the file it writes.
 // node tools/film/route.mjs [out.json]     writes films/showcase.json, or out.json. Its light has to be measured again then: node tools/film.mjs showcase --meter
-import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { filmOf, pacer, curve } from '../../src/app/film/plan.js'; import { frameOf } from '../../src/app/film/cast.js'; import { trueBird } from './truebird.mjs'; import { sunAt } from '../../src/app/runtime.js'; import { LOOKS, THROUGH, bow } from '../../src/world/assets/cars/through.js';
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { filmOf, pacer, curve } from '../../src/app/film/plan.js'; import { frameOf } from '../../src/app/film/cast.js'; import { trueBird } from './truebird.mjs'; import { sunAt } from '../../src/app/runtime.js'; import { LOOKS, MOMENTS, THROUGH, bow } from '../../src/world/assets/cars/through.js';
 const { sin, cos, exp, log, PI, hypot } = Math, D = PI / 180, add = (a, ...b) => a.map((v, i) => +(v + b.reduce((s, q) => s + q[i], 0)).toFixed(4)), mul = (a, k) => a.map(v => v * k), mix = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k);
 const dir = (h, p = 0) => [sin(h * D) * cos(p * D), sin(p * D), -cos(h * D) * cos(p * D)]; // h: degrees from north to the east, p: upwards
 const E0 = [1228.2361, 101.1647, -87.7071];               // the parrot's left eye while it sits on its branch by Coit Tower; it looks to 194 degrees, 3 up (measured in the page)
@@ -230,7 +230,7 @@ birds.home = { kind: 'parrot', seed: 3, pace: 1, from: clock(56.2), mirror: cloc
 birds.sleeper = { kind: 'parrot', seed: 12, pace: .6, to: clock(9), sit: { branch: 'perch', s: 1.8, ahead: dir(266) }, as: { move: 'sleep' } };
 birds.mate = { kind: 'parrot', seed: 15, pace: .8, from: clock(54), sit: { at: add(ROOST, mul(dir(5), .27)), ahead: dir(TURNED - 14), along: dir(5), perch: .009 } };
 const cast = {
-  car: { kind: 'ev', tint: 'pale teal', windows: 'front', path: 'crooked', t: clock(18.3), from: 59.05, seed: 4, crew: { riders: 1, empty: ['front', 'backL', 'backM'] }, gaze: { driver: 'bee', backR: 'bee' } },
+  car: { kind: 'ev', tint: 'pale teal', windows: 'front', path: 'crooked', t: clock(18.3), from: 59.05, seed: 4, crew: { riders: 1, empty: ['front', 'backL', 'backM'], blink: { driver: [clock(inside(MOMENTS.race.blink))] }, pose: { backR: 'marvel' }, rise: { backR: clock(inside(MOMENTS.race.rise)) } }, gaze: { driver: 'bee', backR: 'bee' } },
   cab: { kind: 'powell', path: 'hyde', t: clock(25), from: 27.44, through: 'west', number: 23, seed: 3 },
   flower, bee, ...birds,
   flat: { kind: 'home', house: 77, from: clock(30.4), to: clock(36.9), open: [{ no: 18, t: clock(30.5) }, { no: 0, t: clock(36.5) }], pour: clock(31.95), homes: [{ people: [ // at least 39 cm lie between the lens and the nearest hand
