@@ -10,10 +10,10 @@ import { bare } from './bare.js';
 import { PAINT } from './paint.js';
 
 const { sin, cos, sqrt, abs, sign, min, max, hypot, floor, round, PI, asin, atan2 } = Math, D = PI / 180, MM = 0.001;
-// ---- one feather in texels of four numbers: 0 root and length, 1 turn (or, on a wing, the shares of the four joints), 2 half width, bend, camber, kind + 16 * where it hangs (0 body, 1 left wing, 2 right wing), 3 bones and share of the second (or place in the fan), turn when the tail spreads, chance, 4 colour, how much is covered by others, 5 second colour, 32 * how far it lifts (whole part) + from which amount of red on a bird wears the second colour (the rest)
+// ---- one feather in texels of four numbers: 0 root and length, 1 turn (or, on a wing, the shares of the four joints), 2 half width, bend, camber, kind + 16 * where it hangs (0 body, 1 left wing, 2 right wing), 3 bones and share of the second (or place in the fan, then how long its neighbours towards the body and towards the tip are: thousandths of its own length, and a quarter of it behind the point), turn when the tail spreads, chance, 4 colour, how much is covered by others, 5 second colour, 32 * how far it lifts (whole part) + from which amount of red on a bird wears the second colour (the rest)
 export const ROW = 6;
 // Kinds of vanes; look.js has the same list.
-export const VANE = { body: 0, face: 1, covert: 2, primary: 3, secondary: 4, tail: 5, down: 6, bristle: 7 };
+export const VANE = { body: 0, face: 1, covert: 2, primary: 3, secondary: 4, tail: 5, down: 6, long: 7 };
 
 // ---- chance, always the same
 export function dice(seed) { let s = seed | 0 || 1; return () => { s = Math.imul(s ^ s >>> 15, 0x2C1B3C6D) + 0x9E3779B9 | 0; let t = s ^ s >>> 13; t = Math.imul(t, 0x297A2D39); return ((t ^ t >>> 16) >>> 0) / 4294967296; }; }
@@ -30,7 +30,7 @@ export class Body {
   raw(u, a) { const [z, y, bend, w, up, down, sq] = this.slice(u), c = cos(a), s = sin(a), e = 2 / sq, t = bend * D, h = sign(s) * abs(s) ** e * (s > 0 ? up : down); return [sign(c) * abs(c) ** e * w, y + h * cos(t), z - h * sin(t)]; }
   // The sides of the head are flat round the eyes: how far the surface has to sink there to meet the lids.
   sink(e) { const E = this.eyes[e], A = this.axes[e]; let best = 1e9, d = 0; for (let u = this.end - 45; u < this.end; u += 0.5) for (let a = -40; a <= 80; a += 2) { const p = this.raw(u, (e ? 180 - a : a) * D), x = p[0] - E[0], y = p[1] - E[1], z = p[2] - E[2], l = x * A[0] + y * A[1] + z * A[2], r = hypot(x - l * A[0], y - l * A[1], z - l * A[2]); if (r < best) { best = r; d = l; } } return d; }
-  at(u, a) { const p = this.raw(u, a); if (u > this.end - 45) for (const e of [0, 1]) { const E = this.eyes[e], A = this.axes[e], x = p[0] - E[0], y = p[1] - E[1], z = p[2] - E[2], l = x * A[0] + y * A[1] + z * A[2]; if (l < -8) continue; const r = hypot(x - l * A[0], y - l * A[1], z - l * A[2]), k = Math.exp(-((r / 8.5) ** 2) * 0.8) * this.dent[e]; p[0] -= A[0] * k; p[1] -= A[1] * k; p[2] -= A[2] * k; } return p; }
+  at(u, a) { const p = this.raw(u, a); if (u > this.end - 45) for (const e of [0, 1]) { const E = this.eyes[e], A = this.axes[e], x = p[0] - E[0], y = p[1] - E[1], z = p[2] - E[2], l = x * A[0] + y * A[1] + z * A[2]; if (l < -14) continue; const r = hypot(x - l * A[0], y - l * A[1], z - l * A[2]), k = Math.exp(-((r / 8.5) ** 2) * 0.8) * this.dent[e] * smooth(-14, -4, l); p[0] -= A[0] * k; p[1] -= A[1] * k; p[2] -= A[2] * k; } return p; }
   // The directions of an eye (0 the left one), all lengths 1: A out of it, U up, H ahead; E its middle in millimetres.
   eyeFrame(e) { const A = this.axes[e], up = rot([], this.R.rest[4].q, 0, 1, 0), H = unit(cross(up, A)).map(v => v * (e ? 1 : -1)), U = unit(sub(up, A.map(v => v * dot(up, A)))); return { E: this.eyes[e], A, U, H }; }
   // Place, outward normal and the way feathers lie (towards the tail) at a point of the surface.
@@ -54,7 +54,7 @@ export class Plumage {
   constructor() { this.a = []; this.n = 0; this.sets = []; }
   // f: { p: [x, y, z] mm, q, long, wide (mm), bend, camber (1/mm), vane, wing, w: joints, bones: [a, b, share], u, fan, seed, a, b: colours, cover, lift, flip, pitch, yaw }
   add(f, set) {
-    const o = new Float32Array(ROW * 4), W = f.wide * 0.5 * MM * (f.flip ? -1 : 1), on = f.wing || 0; o[0] = f.p[0] * (on ? 1 : MM); o[1] = f.p[1] * MM; o[2] = f.p[2] * (on ? 1 : MM); o[3] = f.long * MM; o.set(on ? f.w : f.q, 4); o[8] = W; o[9] = f.bend; o[10] = f.camber / MM; o[11] = f.vane + 16 * on; if (on) { o[12] = f.u; o[13] = 0; } else { o[12] = f.bones[0] + 32 * f.bones[1] + 1024 * round((f.reach ?? 0) * 400); o[13] = f.bones[2]; } o[14] = f.fan || 0; o[15] = f.seed;
+    const o = new Float32Array(ROW * 4), W = f.wide * 0.5 * MM * (f.flip ? -1 : 1), on = f.wing || 0; o[0] = f.p[0] * (on ? 1 : MM); o[1] = f.p[1] * MM; o[2] = f.p[2] * (on ? 1 : MM); o[3] = f.long * MM; o.set(on ? f.w : f.q, 4); o[8] = W; o[9] = f.bend; o[10] = f.camber / MM; o[11] = f.vane + 16 * on; if (on) { o[12] = f.u; o[13] = round((f.next ?? 1) * 1000) + (f.after ?? 1) / 4; } else { o[12] = f.bones[0] + 32 * f.bones[1] + 1024 * round((f.reach ?? 0) * 400); o[13] = f.bones[2]; } o[14] = f.fan || 0; o[15] = f.seed;
     o.set(f.a, 16); o[19] = f.cover ?? 0; o.set(f.b, 20); o[23] = round(clamp(f.lift ?? 1, 0, 1.9) * 32) + clamp(f.red ?? 0, 0, 0.99); this.a.push(o); (this.sets[set] ??= []).push(this.n); return this.n++;
   }
   table() { const o = new Float32Array(this.n * ROW * 4); this.a.forEach((r, i) => o.set(r, i * ROW * 4)); return o; }
@@ -63,13 +63,14 @@ export class Plumage {
 // ---- contour feathers: laid over the body like tiles, each kept a feather's own distance from the next
 function coat(B, P, paint, { fine = 1, set, seed }) {
   const { K, end } = B, rnd = dice(seed), L = K.coat, got = [], cell = 3 * fine, grid = new Map(), key = (x, y, z) => (floor(x / cell) + 500) * 1e6 + (floor(y / cell) + 500) * 1e3 + floor(z / cell) + 500;
-  const size = (u, a) => { const q = end - u, s = sin(a); return ramp(q, ...L.long) * (s < 0 ? mix(1, L.belly ?? 1, -s * smooth(30, 70, q)) : 1) * fine; };
+  // How far a place is from the bare skin of an eye: 1 on its border. Round the eye the feathers are tiny.
+  const frames = [B.eyeFrame(0), B.eyeFrame(1)], eye = (p, e) => { const F = frames[e], d = sub(p, F.E); return dot(d, F.A) < -6 ? 99 : L.bare(dot(d, F.H), dot(d, F.U)); }, near = (u, a) => { if (u < end - 45) return 99; const p = B.at(u, a); return min(eye(p, 0), eye(p, 1)); };
+  const size = (u, a) => { const q = end - u, s = sin(a); return ramp(q, ...L.long) * (s < 0 ? mix(1, L.belly ?? 1, -s * smooth(30, 70, q)) : 1) * (fine > 1 ? 1 : mix(L.lash ?? 1, 1, smooth(1.0, 2.0, near(u, a)))) * fine; };
   // candidates evenly over the surface, by area
   const NU = 90, NA = 72, area = new Float64Array(NU * NA); let total = 0; for (let i = 0; i < NU; i++) for (let j = 0; j < NA; j++) { const u = (i + 0.5) / NU * end, a = (j + 0.5) / NA * 2 * PI, h = end / NU / 2, g = PI / NA, x = sub(B.at(u + h, a), B.at(u - h, a)), y = sub(B.at(u, a + g), B.at(u, a - g)), l = size(u, a); total += hypot(...cross(x, y)) / (l * l); area[i * NA + j] = total; }
   const want = round(total * 60); for (let k = 0; k < want; k++) {
     const r = (k + rnd()) / want * total; let lo = 0, hi = NU * NA - 1; while (lo < hi) { const m = lo + hi >> 1; if (area[m] < r) lo = m + 1; else hi = m; } got.push([(floor(lo / NA) + rnd()) / NU * end, (lo % NA + rnd()) / NA * 2 * PI]); }
   for (let i = got.length - 1; i > 0; i--) { const j = floor(rnd() * (i + 1)); [got[i], got[j]] = [got[j], got[i]]; }
-  const frames = [B.eyeFrame(0), B.eyeFrame(1)], eye = (p, e) => { const F = frames[e], d = sub(p, F.E); return dot(d, F.A) < -6 ? 99 : L.bare(dot(d, F.H), dot(d, F.U)); };
   let n = 0; for (const [u, a] of got) {
     if (u < 3 || u > end - 0.6) continue; const p = B.at(u, a), l = size(u, a); if (u > end - 45 && min(eye(p, 0), eye(p, 1)) < 1) continue;
     const ea = l * L.row, el = l * L.side; let ok = true; const c = Math.ceil(max(ea, el) / cell), f = B.frame(u, a), s = unit(cross(f.t, f.n)); seek: for (let x = -c; x <= c; x++) for (let y = -c; y <= c; y++) for (let z = -c; z <= c; z++) for (const o of grid.get(key(p[0] + x * cell, p[1] + y * cell, p[2] + z * cell)) ?? []) { const d = sub(o.p, p), k = 2 * l / (l + o.l) / l, q = hypot(dot(d, f.t) * k / L.row, dot(d, s) * k / L.side); if (q < 1) { ok = false; break seek; } }
@@ -78,28 +79,40 @@ function coat(B, P, paint, { fine = 1, set, seed }) {
   return n;
 }
 // One contour feather, bent so that it follows the body from its root to its tip.
-function lay(B, P, paint, u, a, f, l, rnd, set, eye) {
-  const { K, end } = B, L = K.coat, q = end - u, side = unit(cross(f.t, f.n)), to = g => unit(f.t.map((v, i) => v * cos(g) + side[i] * sin(g))); let turn = (rnd() - 0.5) * 2 * L.jitter * D, long = l * mix(0.9, 1.12, rnd());
-  if (eye) { const free = (g, h) => { const d = to(g); return min(eye(f.p.map((v, i) => v + d[i] * h)), eye(f.p.map((v, i) => v + d[i] * h * 0.5))) > 1.04; }; for (let i = 0; i < 5 && !free(turn, long); i++) { let g = 0; for (let k = 1; k <= 4; k++) { if (free(turn + k * 0.16, long)) { g = k * 0.16; break; } if (free(turn - k * 0.16, long)) { g = -k * 0.16; break; } } if (g) { turn += g; break; } long *= 0.78; } } // the feathers of the face part round the eye
+function lay(B, P, paint, u, a, f, l, rnd, set, eye, o = {}) {
+  const { K, end } = B, L = K.coat, q = end - u, side = unit(cross(f.t, f.n)), to = g => unit(f.t.map((v, i) => v * cos(g) + side[i] * sin(g))); let turn = (o.turn ?? 0) + (rnd() - 0.5) * 2 * L.jitter * D, long = l * mix(0.9, 1.12, rnd());
+  if (eye) { const free = (g, h) => { const d = to(g); return min(eye(f.p.map((v, i) => v + d[i] * h)), eye(f.p.map((v, i) => v + d[i] * h * 0.5))) > rim; }, rim = mix(0.84, 1.03, rnd()); for (let i = 0; i < 5 && !free(turn, long); i++) { let g = 0; for (let k = 1; k <= 4; k++) { if (free(turn + k * 0.16, long)) { g = k * 0.16; break; } if (free(turn - k * 0.16, long)) { g = -k * 0.16; break; } } if (g) { turn += g; break; } long *= 0.78; } } // the feathers of the face part round the eye
   const t = to(turn), face = q < L.face, vane = face ? VANE.face : sin(a) < -0.35 && q > L.down ? VANE.down : VANE.body, wide = long * ramp(q, ...L.wide) * mix(0.92, 1.08, rnd());
   // how far the body falls away below the straight line, at its middle and at its tip; the tip rests on the feathers of the next rows
-const mid = B.walk(u, a, t, long * 0.5), far = B.walk(mid[0], mid[1], mid[2], long * 0.5), m = sub(B.at(mid[0], mid[1]), f.p), e = sub(B.at(far[0], far[1]), f.p), lap = L.lap * long, y5 = dot(m, f.n) + lap * 0.62, y1 = dot(e, f.n) + lap, pitch = clamp((4 * y5 - y1) / long, -0.25, 0.55), bend = clamp(2 * (pitch - y1 / long), -0.5, 1.5);
+const mid = B.walk(u, a, t, long * 0.5), far = B.walk(mid[0], mid[1], mid[2], long * 0.5), m = sub(B.at(mid[0], mid[1]), f.p), e = sub(B.at(far[0], far[1]), f.p), lap = ramp(q, ...L.lap) * long, y5 = dot(m, f.n) + lap * 0.62, y1 = dot(e, f.n) + lap, pitch = clamp((4 * y5 - y1) / long, -0.25, 0.55), bend = clamp(2 * (pitch - y1 / long), -0.5, 1.5);
   const w = wide * 0.5, cl = dot(sub(B.at(u, a + w / 40), f.p), f.n) / ((w / 40 * 30) ** 2 || 1), k = clamp(-cl * 0.8, 0.004, 0.11), roll = (cos(a) > 0 ? 1 : -1) * L.roll * D * (0.6 + 0.8 * rnd()) * (abs(cos(a)) > 0.12 ? 1 : (rnd() - 0.5) * 2);
-  const Q = lying(t, f.n); turnX(Q, Q, roll); turnZ(Q, Q, pitch); const p = f.p.map((v, i) => v - f.n[i] * (0.25 + 0.012 * long)), c = paint.coat(B, f.p, u, a, rnd, f); P.add({ p, q: Q, long, wide, bend, camber: k * (face ? 0.6 : 1), vane: c.vane ?? vane, bones: B.bones(u), reach: B.reach(u, far[0]), fan: -K.wrap.under * MM * B.under(f.p), seed: rnd(), a: c.a, b: c.b, red: c.red, cover: 1 - L.row * 1.15, lift: c.lift ?? 1 }, set);
+  const Q = lying(t, f.n); turnX(Q, Q, roll); turnZ(Q, Q, pitch); const p = f.p.map((v, i) => v - f.n[i] * (0.25 + 0.012 * long)), c = paint.coat(B, f.p, u, a, rnd, f); P.add({ p, q: Q, long, wide, bend, camber: k * (face ? 0.6 : 1), vane: c.vane ?? vane, bones: B.bones(u), reach: B.reach(u, far[0]), fan: -K.wrap.under * MM * B.under(f.p), seed: rnd(), a: c.a, b: c.b, red: c.red, cover: o.cover ?? mix(1 - L.row * 1.15, -0.1, eye ? smooth(1.45, 1.05, eye(f.p)) : 0) /* on the border of the bare skin their roots are in the open */, lift: c.lift ?? 1 }, set);
+}
+
+// Tiny feathers on the border of the bare skin round an eye: in front of it their tips lie on the skin, behind it they grow out of it.
+function fringe(B, P, paint, { set, seed }) {
+  const { K, end } = B, rnd = dice(seed), L = K.coat; for (const e of [0, 1]) {
+    const F = B.eyeFrame(e), flat = (u, a) => { const d = sub(B.at(u, a), F.E); return [dot(d, F.H), dot(d, F.U)]; }, known = []; for (let u = end - 45; u < end - 1; u += 1) for (let k = -60; k <= 90; k += 4) { const a = (e ? 180 - k : k) * D, p = flat(u, a); known.push([p[0], p[1], u, a]); }
+    const find = (h, v) => { let best = null, m = 1e9; for (const p of known) { const d = (p[0] - h) ** 2 + (p[1] - v) ** 2; if (d < m) { m = d; best = p; } } let [, , u, a] = best; for (let i = 0; i < 4; i++) { const p = flat(u, a), x = flat(u + 0.2, a), y = flat(u, a + 0.01), a1 = (x[0] - p[0]) / 0.2, b1 = (y[0] - p[0]) / 0.01, a2 = (x[1] - p[1]) / 0.2, b2 = (y[1] - p[1]) / 0.01, det = a1 * b2 - a2 * b1 || 1e-6, dh = h - p[0], dv = v - p[1]; u = clamp(u + clamp((dh * b2 - dv * b1) / det, -2, 2), end - 45, end - 1); a += clamp((dv * a1 - dh * a2) / det, -0.2, 0.2); } return [u, a]; };
+    for (let k = 0; k < 4; k++) { const n = 88 + 8 * k; for (let i = 0; i < n; i++) {
+      const g = (i + rnd()) / n * 2 * PI, c = cos(g), s = sin(g); const place = b => { let lo = 2, hi = 14; for (let j = 0; j < 18; j++) { const m = (lo + hi) / 2; if (L.bare(m * c, m * s) < b) lo = m; else hi = m; } return find(lo * c, lo * s); };
+      let [u, a] = place(1), f = B.frame(u, a); const out = unit(F.H.map((v, j) => v * c + F.U[j] * s)), side = unit(cross(f.t, f.n)), back = dot(out, f.t), turn = Math.atan2(0.5 * dot(out, side), 1 + 0.5 * back); [u, a] = place(1 + 0.085 * k - 0.06 * max(0, back) + 0.20 * max(0, -back) + 0.05 * (rnd() - 0.5)); f = B.frame(u, a);
+      lay(B, P, paint, u, a, f, mix(1.35, 2.0, k / 3) * mix(0.8, 1.2, rnd()), rnd, set, null, { turn, cover: mix(-0.15, 0.5, k / 3) } /* in the first rows the roots are in the open */); } }
+  }
 }
 
 // ---- wings
 function wings(B, P, paint, { set, seed, coarse = false }) {
-  const { K, R } = B, rnd = dice(seed), W = K.coverts, list = []; for (const q of R.quills) { const v = q.what === 'p' ? VANE.primary : VANE.secondary, c = paint.quill(q, rnd); list.push({ p: [0, 0, 0], w: q.w, u: q.u, long: q.long / MM, wide: q.wide / MM, bend: K.curve * D * (q.what === 'p' ? 1 : 1.25), camber: 0.010, vane: v, seed: rnd(), a: c.a, b: c.b, red: 0, cover: c.cover ?? 0.3, lift: 0.04, quill: true }); }
+  const { K, R } = B, rnd = dice(seed), W = K.coverts, list = [], next = (q, d) => (R.quills.reduce((a, o) => { const x = (o.u - q.u) * d; return x > 1e-4 && (!a || x < (a.u - q.u) * d) ? o : a; }, null) ?? q).long / q.long; for (const q of R.quills) { const v = q.what === 'p' ? VANE.primary : VANE.secondary, c = paint.quill(q, rnd); list.push({ p: [0, 0, 0], w: q.w, u: q.u, long: q.long / MM, wide: q.wide / MM, bend: K.curve * D * (q.what === 'p' ? 1 : 1.25), camber: 0.010, vane: v, seed: rnd(), a: c.a, b: c.b, red: 0, cover: c.cover ?? 0.3, lift: 0.04, quill: true, next: next(q, -1), after: next(q, 1) }); }
   if (!coarse) alula(B, list, paint, rnd); for (const r of W) row(B, list, r, paint, rnd, coarse); for (const f of list) for (const wing of [1, 2]) P.add({ ...f, wing, seed: (f.seed + (wing === 2 ? 0.37 : 0)) % 1 }, f.quill ? set.quills : set.coverts);
 }
 // A row of coverts. from, to: where it runs along the arm (0 at the shoulder or elbow, 1 at the wrist, up to 2 at the end of the hand); ahead: 0 on the bones, 1 on the front edge of the wing; high: above (below: under) the wing.
 // How far the coverts stand off the quills, c millimetres behind the front edge of the open wing: above and below the arm, above and below the hand. For a forearm 45 mm long.
-const THICK = { arm: [[0, 0.2], [2.5, 2.3], [7, 4.1], [13, 4.7], [22, 4.1], [34, 2.8], [48, 1.7], [64, 1.0], [90, 0.5]], armLow: [[0, 0.1], [3, 1.6], [8, 2.5], [16, 2.5], [26, 1.9], [40, 1.1], [60, 0.6], [90, 0.4]], hand: [[0, 0.2], [2, 1.4], [6, 2.2], [15, 1.9], [30, 1.3], [50, 0.7], [90, 0.4]], handLow: [[0, 0.1], [2, 1.0], [6, 1.5], [15, 1.2], [30, 0.8], [90, 0.4]] };
+const THICK = { arm: [[0, 0.2], [2.5, 2.3], [7, 4.1], [13, 4.6], [22, 3.8], [34, 2.3], [48, 1.2], [64, 0.7], [90, 0.4]], armLow: [[0, 0.1], [3, 1.6], [8, 2.5], [16, 2.5], [26, 1.9], [40, 1.1], [60, 0.6], [90, 0.4]], hand: [[0, 0.2], [2, 1.4], [6, 2.2], [15, 1.9], [30, 1.3], [50, 0.7], [90, 0.4]], handLow: [[0, 0.1], [2, 1.0], [6, 1.5], [15, 1.2], [30, 0.8], [90, 0.4]] };
 function row(B, list, r, paint, rnd, coarse) {
   const big = B.K.arm[1] / 45, n = coarse ? Math.ceil(r.n * (r.thin ?? 0.6)) : r.n, grow = coarse ? r.n / n * 0.85 : 1; for (let i = 0; i < n; i++) {
     const t = (i + 0.5 + (rnd() - 0.5) * (r.loose ?? 0.25)) / n, x = mix(r.from, r.to, t), l = (r.ahead ?? 0) + (rnd() - 0.5) * (r.loose ?? 0.25) * 0.12, w = x <= 1 ? [l * (1 - x), (1 - l) * (1 - x), x, 0] : [0, 0, 2 - x, x - 1], u = x <= 1 ? mix(0.02, 0.47, x) : mix(0.53, 1, x - 1), long = ramp(t, ...r.long) * mix(0.94, 1.06, rnd()) * (coarse ? 1.12 : 1), wide = ramp(t, ...r.wide) * mix(0.94, 1.06, rnd()) * grow, c = paint.covert(r, t, x, l, rnd);
-    const T = THICK[(x <= 1 ? 'arm' : 'hand') + (r.under ? 'Low' : '')], c0 = x <= 1 ? (1 - min(l, 1)) * (18 * (1 - x) ** 0.8 + 4) : 4 - 30 * r.ahead, H = c => ramp(max(c, 0), ...T), len = long / big, lap = 0.055 * len + 0.25 * rnd(), m = H(c0 + len / 2) - H(c0) + 0.62 * lap, e = H(c0 + len) - H(c0) + lap, pitch = clamp((4 * m - e) / len, -0.2, 0.95), bend = clamp(2 * (pitch - e / len), -0.3, 1.4); // so that its tip rests on the rows behind it
+    const T = THICK[(x <= 1 ? 'arm' : 'hand') + (r.under ? 'Low' : '')], c0 = x <= 1 ? (1 - min(l, 1)) * (18 * (1 - x) ** 0.8 + 4) : 4 - 30 * r.ahead, H = c => ramp(max(c, 0), ...T), len = long / big, lap = 0.014 * len + 0.12 * rnd(), m = H(c0 + len / 2) - H(c0) + 0.62 * lap, e = H(c0 + len) - H(c0) + lap, pitch = clamp((4 * m - e) / len, -0.2, 0.95), bend = clamp(2 * (pitch - e / len), -0.3, 1.4); // so that its tip rests on the rows behind it
     list.push({ p: [pitch, (r.under ? -1 : 1) * H(c0) * big, ((r.turn ?? 0) + (rnd() - 0.5) * (r.jitter ?? 5)) * D], w, u, long, wide, bend, camber: r.camber ?? 0.012, vane: r.vane ?? VANE.covert, seed: rnd(), a: c.a, b: c.b, red: c.red, cover: r.cover ?? 0.5, lift: r.lift ?? 0.35 });
   }
 }
@@ -112,7 +125,13 @@ function tail(B, P, paint, { set, seed }) {
     const c = paint.quill({ what: 'r', i }, rnd), q = lying([0, 0, -1], [0, 1, 0]) /* x back, y up, z to the left */, g = (i + 0.5) * T.shut * D; turnY(q, q, -m * g); turnX(q, q, m * (1 + T.roof * i) * D); turnZ(q, q, -1.2 * D);
     P.add({ p: [m * (0.7 + 0.95 * i - 0.08 * i * i), K.tail[1] - 0.9 * i, K.tail[2] + 4], q, long: T.long[i], wide: T.wide[i], bend: 3 * D, camber: 0.010, vane: VANE.tail, flip: m < 0, bones: [6, 6, 0], fan: -m * (i + 0.5) * (T.open - T.shut) * D, seed: rnd(), a: c.a, b: c.b, red: 0, cover: 0.12, lift: 0.03 }, set);
   }
-  for (const r of K.tailCoverts) for (let i = 0; i < r.n; i++) { const t = (i + 0.5) / r.n * 2 - 1, up = r.high > 0 ? 1 : -1, q = lying([sin(t * r.fan * D), 0, -cos(t * r.fan * D)], [0, up, 0]), c = paint.covert(r, (t + 1) / 2, 0, 0, rnd); turnX(q, q, (t > 0 ? 1 : -1) * 4 * D); turnZ(q, q, (r.pitch ?? 0) * D); P.add({ p: [t * r.across, K.tail[1] + r.high - abs(t) * 2.2 * up, K.tail[2] + r.z + (rnd() - 0.5) * 3], q, long: r.long * mix(0.92, 1.06, rnd()) * (1 - 0.18 * t * t), wide: r.wide, bend: (r.bend ?? 8) * D, camber: 0.012, vane: VANE.covert, bones: [0, 6, 0.6], fan: -t * r.open * D, seed: rnd(), a: c.a, b: c.b, red: c.red, cover: 0.45, lift: 0.4 }, set); }
+  // The coverts: from the skin of the rump down on to the tail. over(x, z): how high body or tail reach there, above (up 1) or below (-1)
+  const over = (x, z, up) => { const [, y, , w, u, d, sq] = B.slice(B.along(z)), h = z < K.slices[0][0] ? 0 : (up > 0 ? u : d) * max(0, 1 - min(1, abs(x) / w) ** sq) ** (1 / sq), far = max(0, K.tail[2] + 4 - z), t = K.tail[1] - far * 0.021 - far * far / T.long[0] * 0.026 /* the tail hangs a little */ + (up > 0 ? 1.1 - 0.05 * abs(x) - 0.25 * max(0, abs(x) - 8) : -(0.9 * n - 0.6) - 0.40 * max(0, abs(x) - 4)) /* its feathers lie like a roof */; return up > 0 ? max(y + h, t) : min(y - h, t); };
+  K.tailCoverts.forEach((r, k) => { for (let i = 0; i < r.n; i++) {
+    const t = (i + 0.5 + (rnd() - 0.5) * 0.25) / r.n, g = mix(r.from, r.to, t) * D, up = sin(g) > 0 ? 1 : -1, u = B.along(r.z + (rnd() - 0.5) * 2.5), f = B.frame(u, g), long = r.long * mix(0.94, 1.06, rnd()), x = (1 - 2 * t) * r.across, tip = [x, 0, f.p[2] - long * 0.985], mid = [mix(f.p[0], x, 0.58), 0, f.p[2] - long * 0.5], lap = 0.15 + 0.15 * (k % 4) + 0.12 * rnd(), c = paint.covert(r, t, 0, 0, rnd); tip[1] = over(tip[0], tip[2], up) + up * lap; mid[1] = over(mid[0], mid[2], up) + up * lap * 0.9;
+    const dir = unit([tip[0] - f.p[0], (tip[1] - f.p[1]) * 0.6, tip[2] - f.p[2]]), q = lying(dir, f.n), y = rot([], q, 0, 1, 0), y5 = dot(sub(mid, f.p), y), y1 = dot(sub(tip, f.p), y), pitch = clamp((4 * y5 - y1) / long, -0.4, 0.6), bend = clamp(2 * (pitch - y1 / long), -0.6, 1.2); turnZ(q, q, pitch);
+    P.add({ p: f.p.map((v, i) => v - f.n[i] * 0.4), q, long, wide: r.wide, bend, camber: 0.020, vane: VANE.long, bones: [0, 6, smooth(K.tail[2] + 14, K.tail[2] - 14, f.p[2])], fan: -(2 * t - 1) * (r.from < r.to ? 1 : 1) * r.open * D, seed: rnd(), a: c.a, b: c.b, red: c.red, cover: 0.42, lift: 0.4 }, set);
+  } });
 }
 // For the distance: five broad cards for each wing and three for the tail.
 function cards(B, P, paint, set) {
@@ -122,12 +141,12 @@ function cards(B, P, paint, set) {
 // ---- the feathers beside the wing, laid on the body like the rest of the coat but longer; they give way when the wing is shut under them
 function scapulars(B, P, paint, { set, seed, coarse = false }) {
   const rnd = dice(seed), K = B.K; for (const r of K.scapulars) { const n = coarse ? ceil_(r.n * 0.6) : r.n; for (let i = 0; i < n; i++) for (const m of [1, -1]) { const t = (i + 0.5 + (rnd() - 0.5) * 0.4) / n, u = B.along(mix(r.from, r.to, t)), a = (r.at + (rnd() - 0.5) * 5) * D, f = B.frame(u, m > 0 ? a : PI - a), long = ramp(t, ...r.long) * mix(0.94, 1.06, rnd()), wide = ramp(t, ...r.wide) * (coarse ? 1.3 : 1), side = unit(cross(f.t, f.n)), o = (r.out + (rnd() - 0.5) * 8) * D * (dot(side, [m, 0, 0]) > 0 ? 1 : -1), dir = unit(f.t.map((v, k) => v * cos(o) + side[k] * sin(o))), Q = lying(dir, f.n), c = paint.covert(r, t, 0, 0, rnd); turnX(Q, Q, (rnd() - 0.5) * 8 * D); turnZ(Q, Q, 6 * D);
-    P.add({ p: f.p.map((v, k) => v + f.n[k] * 0.6), q: Q, long, wide, bend: 14 * D, camber: 0.012, vane: VANE.covert, bones: [0, 0, 0], fan: r.rise * MM * (r.rise > 0 ? smooth(38, 8, f.p[2]) : 1), seed: rnd(), a: c.a, b: c.b, red: c.red, cover: 0.45, lift: 0.8 }, set); } }
+    P.add({ p: f.p.map((v, k) => v - f.n[k] * 0.3), q: Q, long, wide, bend: 14 * D, camber: 0.012, vane: VANE.covert, bones: [0, 0, 0], fan: r.rise * MM * (r.rise > 0 ? smooth(38, 8, f.p[2]) : 1), seed: rnd(), a: c.a, b: c.b, red: c.red, cover: 0.45, lift: 0.8 }, set); } }
 }
 const ceil_ = Math.ceil;
-// ---- trousers: feathers round the shank
+// ---- trousers: feathers round the shank, closed on top like a knee
 function legs(B, P, paint, { set, seed, fine = 1 }) {
-  const { K } = B, T = K.thigh, rnd = dice(seed), tib = K.leg[1]; for (const m of [0, 1]) for (let r = 0; r < T.rows; r++) { const y = -mix(T.from, T.to, r / (T.rows - 1)) * tib, rad = ramp(-y / tib, ...T.round), n = max(5, round(2 * PI * rad / (T.wide * 0.5 * fine))); for (let i = 0; i < n; i++) { const a = (i + (r & 1) * 0.5 + (rnd() - 0.5) * 0.4) / n * 2 * PI, nn = [cos(a), 0, sin(a)], q = lying([0, -1, 0], nn), c = paint.leg(r / (T.rows - 1), a, m, rnd); turnZ(q, q, (9 + 5 * rnd()) * D); turnX(q, q, (rnd() - 0.5) * 12 * D); const j = 7 + m * 3; P.add({ p: [nn[0] * rad, y, nn[2] * rad], q, long: T.long * mix(0.85, 1.1, rnd()), wide: T.wide * fine, bend: 0.5, camber: 0.05, vane: VANE.down, bones: [j, j, 0], seed: rnd(), a: c.a, b: c.b, red: c.red, cover: 0.45, lift: 0.8 }, set); } }
+  const { K } = B, T = K.thigh, rnd = dice(seed), tib = K.leg[1]; for (const m of [0, 1]) for (let r = -3; r < T.rows; r++) { const top = r < 0 ? (r === -3 ? 72 : r === -2 ? 45 : 20) * D : 0, R0 = T.round[0][1], y = r < 0 ? -T.from * tib + R0 * sin(top) : -mix(T.from, T.to, r / (T.rows - 1)) * tib, rad = r < 0 ? R0 * cos(top) : ramp(-y / tib, ...T.round), n = max(5, round(2 * PI * rad / (T.wide * 0.5 * fine))); for (let i = 0; i < n; i++) { const a = (i + (r & 1) * 0.5 + (rnd() - 0.5) * 0.4) / n * 2 * PI, nn = [cos(a), 0, sin(a)], q = lying([nn[0] * sin(top), -cos(top), nn[2] * sin(top)], [nn[0] * cos(top), sin(top), nn[2] * cos(top)]), c = paint.leg(max(0, r) / (T.rows - 1), a, m, rnd); turnZ(q, q, (9 + 5 * rnd()) * D); turnX(q, q, (rnd() - 0.5) * 12 * D); const j = 7 + m * 3; P.add({ p: [nn[0] * rad, y, nn[2] * rad], q, long: T.long * mix(0.85, 1.1, rnd()), wide: T.wide * fine, bend: 0.5, camber: 0.05, vane: VANE.down, bones: [j, j, 0], seed: rnd(), a: c.a, b: c.b, red: c.red, cover: 0.45, lift: 0.8 }, set); } }
 }
 
 // ---- grids: how many steps along and across a feather of each level
@@ -136,7 +155,7 @@ const pack = o => ({ v: new Uint32Array(o.v), i: new Uint32Array(o.i) });
 
 export function build(kind) {
   const t0 = performance.now(), K = KINDS[kind], B = new Body(kind), P = new Plumage(), paint = PAINT[K.paint](B), SET = { coat: 0, quills: 1, coverts: 2, tail: 3, legs: 4, coat2: 5, quills2: 6, coverts2: 7, tail2: 8, legs2: 9, cards: 10, scap: 11, scap2: 12 };
-  coat(B, P, paint, { set: SET.coat, seed: 11 }); wings(B, P, paint, { set: { quills: SET.quills, coverts: SET.coverts }, seed: 12 }); tail(B, P, paint, { set: SET.tail, seed: 13 }); legs(B, P, paint, { set: SET.legs, seed: 14 }); scapulars(B, P, paint, { set: SET.scap, seed: 15 });
+  coat(B, P, paint, { set: SET.coat, seed: 11 }); if (K.coat.lash) fringe(B, P, paint, { set: SET.coat, seed: 16 }); wings(B, P, paint, { set: { quills: SET.quills, coverts: SET.coverts }, seed: 12 }); tail(B, P, paint, { set: SET.tail, seed: 13 }); legs(B, P, paint, { set: SET.legs, seed: 14 }); scapulars(B, P, paint, { set: SET.scap, seed: 15 });
   coat(B, P, paint, { fine: 2.1, set: SET.coat2, seed: 21 }); wings(B, P, paint, { set: { quills: SET.quills2, coverts: SET.coverts2 }, seed: 12, coarse: true }); legs(B, P, paint, { set: SET.legs2, seed: 24, fine: 1.9 }); scapulars(B, P, paint, { set: SET.scap2, seed: 15, coarse: true });
   cards(B, P, paint, SET.cards);
   const long = i => P.a[i][3] / MM, level = () => ({ v: [], i: [] }), near = level(), mid = level(), far = level(), tiny = level(), F = SET;

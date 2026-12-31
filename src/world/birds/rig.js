@@ -36,11 +36,11 @@ export function facing(o, ahead, up) {
 }
 
 // ---- a pose
-const NAMES = ['pitch', 'yaw', 'roll', 'x', 'y', 'z', 'hx', 'hy', 'hz', 'hyaw', 'hpitch', 'hroll', 'level', 'jaw', 'tpitch', 'tyaw', 'troll', 'spread', 'tbend', 'ruffle', 'crown', 'air', 'puff', 'spare',
+const NAMES = ['pitch', 'yaw', 'roll', 'x', 'y', 'z', 'hx', 'hy', 'hz', 'hyaw', 'hpitch', 'hroll', 'level', 'jaw', 'tpitch', 'tyaw', 'troll', 'spread', 'tbend', 'ruffle', 'crown', 'air', 'puff', 'stall',
   ...['l', 'r'].flatMap(s => ['flap', 'lean', 'sweep', 'side', 'arm', 'hand', 'lift', 'twist', 'load', 'blind', 'alula', 'quiver'].map(n => s + n)),
   ...['l', 'r'].flatMap(s => ['fx', 'fy', 'fz', 'fyaw', 'fpitch', 'flean', 'curl', 'tuck', 'toes'].map(n => s + n))];
 // pitch, yaw, roll: of the trunk against the way ahead: nose up, to the left, left side up. x y z: the middle of the trunk seen from `at`. hx … hroll: the joint of the head and how it is turned, the same way. level: 1 the head keeps to the horizon however the body banks. jaw 0…1. t…: tail.
-// Each wing (l, r): flap: raised by this angle. lean: front edge up. sweep: the whole wing back. side: 0 spread flat, 1 against the flank. arm, hand: 0 stretched, 1 shut. lift: hand bent up against the arm. twist: front edge of the hand up. load: air pressing from below, 1 bends the tips up. blind: quills turned open like slats. alula 0…1. quiver: how much the quills tremble.
+// Each wing (l, r): flap: raised by this angle. lean: front edge up. sweep: the whole wing back. side: 0 spread flat, 1 against the flank. arm, hand: 0 stretched, 1 shut. lift: hand bent up against the arm. twist: front edge of the hand up. load: air pressing from below, 1 bends the tips up. blind: quills turned open like slats. alula 0…1. stall (both wings): 1 the small feathers on top are lifted, as when the air no longer follows the wing. quiver: how much the quills tremble.
 // Each foot: its place and turn seen from `at`; flean: how far the shank leans back; curl of the toes: 0 straight, 1 round the perch; tuck: 1 drawn up under the tail; toes: how far they are spread.
 export const P = Object.fromEntries(NAMES.map((n, i) => [n, i])), POSE = NAMES.length;
 export class Pose extends Float64Array { constructor() { super(POSE); } }
@@ -75,7 +75,7 @@ export function solve(R, bird, p, o) {
   const i = 1 / (bird.size || 1); facing(F, bird.ahead, bird.up); if (p[P.level] > 0) { facing(HF, bird.ahead, UP); slerp(HF, F, HF, p[P.level]); } else HF.set(F);
   // The toes close round the branch: the feet stand along it, whichever way the bird looks
   const l = bird.along; if (l) { rot(v0, F, 1, 0, 0); const s = l[0] * v0[0] + l[1] * v0[1] + l[2] * v0[2] < 0 ? -1 : 1, u = bird.up, z = [s * (l[1] * u[2] - l[2] * u[1]), s * (l[2] * u[0] - l[0] * u[2]), s * (l[0] * u[1] - l[1] * u[0])]; facing(FF, z, [s * (z[1] * l[2] - z[2] * l[1]), s * (z[2] * l[0] - z[0] * l[2]), s * (z[0] * l[1] - z[1] * l[0])]); } else FF.set(F);
-  o[0] = p[P.ruffle]; o[4] = p[P.spread]; o[5] = p[P.tbend]; o[6] = p[P.air]; o[7] = p[P.crown]; const x = EYES * 4; o[x] = p[P.lquiver]; o[x + 1] = p[P.rquiver]; o[x + 2] = p[P.puff]; o[x + 5] = p[P.lside]; o[x + 6] = p[P.rside]; // lids and pupil, the rest of the first texel, come from whoever calls (draw.js), and so does the phase of the trembling (EYES + 1)
+  o[0] = p[P.ruffle]; o[4] = p[P.spread]; o[5] = p[P.tbend]; o[6] = p[P.air]; o[7] = p[P.crown]; const x = EYES * 4; o[x] = p[P.lquiver]; o[x + 1] = p[P.rquiver]; o[x + 2] = p[P.puff]; o[x + 5] = p[P.lside]; o[x + 6] = p[P.rside]; o[x + 7] = p[P.stall]; // lids and pupil, the rest of the first texel, come from whoever calls (draw.js), and so does the phase of the trembling (EYES + 1)
   turnY(qT, F, p[P.yaw]); turnX(qT, qT, -p[P.pitch]); turnZ(qT, qT, p[P.roll]); rot(pT, F, p[P.x] * i, p[P.y] * i, p[P.z] * i); bone(R, o, 0, qT, pT);
   turnY(qH, HF, p[P.hyaw]); turnX(qH, qH, -p[P.hpitch]); turnZ(qH, qH, p[P.hroll]); rot(pH, F, p[P.hx] * i, p[P.hy] * i, p[P.hz] * i);
   let side = 0; if (abs(p[P.hyaw]) > 1.9) { back(q1, qT); mul(q1, q1, qH); side = q1[1] * p[P.hyaw] >= 0 ? 1 : -1; } // looking back over its shoulder: the neck goes round by that shoulder
@@ -102,7 +102,7 @@ function leg(R, p, a, m, o, k, t, i, perch) {
   if (tuck > 0) { rot(v2, qT, m * R.hip[0] * 0.82, R.hip[1] - 0.5 * femur, R.hip[2] - 0.94 * femur); for (let c = 0; c < 3; c++) v1[c] = mix(v1[c], v2[c] + pT[c], tuck); turnX(q2, qT, 2.55); slerp(q1, q1, q2, tuck); } // drawn up: the shank along the belly, the toes shut and pointing back
   const e = mix(p[a + 5], 1.15, tuck); turnX(q2, q1, -e); rot(v2, q2, 0, tarsus, 0); for (let c = 0; c < 3; c++) v2[c] += v1[c]; // ankle
   rot(v3, qT, m * R.hip[0], R.hip[1], R.hip[2]); let x = v3[0] + pT[0] - v2[0], y = v3[1] + pT[1] - v2[1], z = v3[2] + pT[2] - v2[2], d = hypot(x, y, z) || 1e-9; x /= d; y /= d; z /= d; d = clamp(d, abs(tibia - femur) + 0.05 * femur, tibia + femur - 0.03 * femur);
-  const g = (tibia * tibia + d * d - femur * femur) / (2 * tibia * d), h = sqrt(max(0, 1 - g * g)); rot(v4, qT, m * 0.35, -0.25, 1); const n = v4[0] * x + v4[1] * y + v4[2] * z; let nx = v4[0] - n * x, ny = v4[1] - n * y, nz = v4[2] - n * z; const l = 1 / (hypot(nx, ny, nz) || 1); nx *= l; ny *= l; nz *= l; // the knee points ahead
+  const g = (tibia * tibia + d * d - femur * femur) / (2 * tibia * d), h = sqrt(max(0, 1 - g * g)); rot(v4, qT, m * mix(0.35, -0.12, tuck), -0.25, 1); const n = v4[0] * x + v4[1] * y + v4[2] * z; let nx = v4[0] - n * x, ny = v4[1] - n * y, nz = v4[2] - n * z; const l = 1 / (hypot(nx, ny, nz) || 1); nx *= l; ny *= l; nz *= l; // the knee points ahead
   v0[0] = tibia * (x * g + nx * h); v0[1] = tibia * (y * g + ny * h); v0[2] = tibia * (z * g + nz * h); stand(q3, v0, v4); write(o, k, q3, v0[0] + v2[0], v0[1] + v2[1], v0[2] + v2[2]); write(o, k + 8, q2, v2[0], v2[1], v2[2]); write(o, k + 16, q1, v1[0], v1[1], v1[2]);
   const c = mix(p[a + 6] / ((perch ?? R.K.grip * MM) * i + 0.0018), 150, tuck); o[t] = o[t + 1] = c; o[t + 2] = c; o[t + 3] = mix(p[a + 8], 0.2, tuck);
 }

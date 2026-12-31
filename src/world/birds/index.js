@@ -3,7 +3,10 @@
 //   const a = B.actor({ kind: 'parrot', seed: 3 }); a.set({ … }); a.place('eye'); a.remove();
 //   const F = B.flock({ kind, n, seed, path, … }); F.set(t); F.remove();
 //   B.update(dt, clock)                             once per moment, after the people have moved
+//   await B.fine()                                  beforehand, for a look from less than an arm's length: has the shaders for it built
+//   await B.mirror({ bird: a, part: 'eye-left' })   beforehand, while nobody looks: what the city round that eye looks like, for its cornea to mirror. Also { at, out, hour, day }
 import { Drawn } from './draw.js';
+import { Sights } from './sight.js';
 import { Flock } from './flock.js';
 export { KINDS } from './kinds.js';
 export { LAST, MOVES, LIFT, GRIP } from './moves.js';
@@ -14,6 +17,10 @@ export class Birds {
   actor(o) { return this.D.add(o); }
   // A crowd round a path, see flock.js. update() moves it, or call set(t) yourself and pass `own: true`.
   flock(o) { const f = new Flock(this, o); if (!o.own) this.flocks.push(f); return f; }
+  // The shaders for a look from less than an arm's length. They are built by themselves when the first bird comes near; a film waits for them beforehand.
+  fine() { return this.D.fine(); }
+  // Takes a picture of everything round an eye, about a second on a big canvas. Then every bird within a few metres of there mirrors it, as long as the hour is about the same. bird: an actor as just set; or at: the place of an eye, out: the way it looks. hour, day: in which light, without them as it is now. The camera and the hour are put back afterwards.
+  async mirror({ bird, part = 'eye-left', at, out, ...o } = {}) { await this.D.fine(); if (bird) { const p = bird.place(part); at = p.at; out = p.ahead; } return (this.D.sights ??= new Sights(this.sf)).take({ at, out, ...o }); }
   update(dt, clock) { for (const f of this.flocks) f.set(clock); }
 }
 export async function open(sf) { if (sf.birds) return sf.birds; const B = new Birds(sf); await B.D.open(); return sf.birds = B; }

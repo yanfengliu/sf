@@ -2,11 +2,14 @@
 // A bird is one row of tBird: HEAD texels about it, then its joints now, then its joints in the picture before (rig.js, TEXELS). A feather is ROW texels of tPlume (shape.js). tKind: measurements of each kind (draw.js, `kindRow`).
 // Everything is worked out as seen from the camera (small numbers), because 32 bits hold a place 1200 m from the origin only to a tenth of a millimetre, and a barb is a third of one.
 import { DRAW_ID } from '../../engine/batch.js';
-import { SHADOW } from '../../engine/shadows.js';
-import { SHLIGHT, GAIN } from '../../engine/common.js';
+import { FINE } from '../../engine/macro.js';
+import { COMMON, SHLIGHT, GAIN } from '../../engine/common.js';
 import { BODY, EYES, FLEX, LEGS, REST, TEXELS, TOES, WING, WINGS } from './rig.js';
 import { ROW } from './shape.js';
 import { ARM, EYE, PART } from './bare.js';
+import { EYE_GLSL, LIDS } from './eye.js';
+import { BEAKS, HORN_GLSL } from './horn.js';
+import { BARB_GLSL, VANE_GLSL } from './vane.js';
 
 export const HEAD = 4, WIDTH = HEAD + TEXELS * 2, PER = 340 /* feathers in one row of their table */, KIND = 20;
 const f = v => { const s = String(+v); return /[.e]/.test(s) ? s : s + '.0'; };
@@ -41,31 +44,26 @@ uniform vec4 uNearMap;
 void send(vec3 r, vec3 was, vec3 n) { if (uNearMap.w > 0.5) { gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * r + uNearMap.xyz, 1.0); return; } vec3 w = r + uCam; if (uBeam.w < 0.5) w -= uBeam.xyz * 0.05; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }
 #endif
 `;
-// How wide a vane is at s (0 root … 1 tip), as a share of its widest. One line for each kind of vane in shape.js, VANE: where it is widest, how wide at the root, how round the tip is.
-const VANES = /* glsl */`
-const vec4 FORM[8] = vec4[8](vec4(0.62, 0.42, 2.2, 0.55), vec4(0.52, 0.30, 1.9, 0.75), vec4(0.66, 0.50, 2.7, 0.50), vec4(0.34, 0.50, 2.2, 0.80), vec4(0.68, 0.52, 2.8, 0.55), vec4(0.30, 0.48, 1.8, 0.80), vec4(0.55, 0.45, 1.9, 0.65), vec4(0.45, 0.30, 1.6, 0.90));
-float broad(int k, float s) { vec4 g = FORM[k]; if (s < g.x) return mix(g.y, 1.0, sin(1.5708 * max(s, 0.0) / g.x)); float t = min((s - g.x) / (1.0 - g.x), 1.0); return pow(max(1.0 - pow(t, g.z), 0.0), g.w); }
-`;
 const DITHER = 'float dn = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrameNo, vec2(0.06711056, 0.00583715)))); if (vFade > 0.0 ? dn > vFade : dn < -vFade) discard;', DITHER_SHADE = 'float dn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (vFade > 0.0 ? dn > vFade : dn < -vFade) discard;';
 
 // ---- feathers
-export const VANE_VERT = DRAW_ID + BIRD + VANES + /* glsl */`
+export const VANE_VERT = DRAW_ID + BIRD + VANE_GLSL + /* glsl */`
 in uvec2 aV; uniform highp sampler2D tPlume; out vec2 vP; flat out vec4 vC, vD;
 #ifndef SHADOW
-out vec3 vT; flat out vec4 vA, vB;
+out vec3 vT; flat out vec4 vA, vB; flat out vec2 vG;
 #endif
 vec4 R0, R1, R2, R3, R5; int on, vane; float L, W, chance;
 // A place on the feather, s along (0 … 1) and z across (metres, above 0 on the leading side), as the bird stands at moment w; n: out of its back, t: along it
 vec3 place(int w, float s, float z, out vec3 n, out vec3 t) {
   vec4 a0 = S(0, w), a1 = S(1, w); float ruffle = a0.x, lift = floor(R5.w) / 32.0, rest = R2.y, load = 0.0, wring = 0.0, pitch = 0.0, yaw = 0.0, up = 1.0, high = 0.0; vec4 q; vec3 p;
   if (on == 0) {
-    int b = int(R3.x), b1 = b & 31, b2 = b >> 5 & 31; vec3 v = R0.xyz; vec4 g = R1; if (R3.z != 0.0) { if (b2 == 6 && (vane == 2 || vane == 5)) { float h = R3.z * a1.x * 0.5; g = join(vec4(0.0, sin(h), 0.0, cos(h)), g); } else { vec4 e = S(${EYES + 1}, w); v += turn(R1, vec3(0.0, 1.0, 0.0)) * R3.z * (R0.x > 0.0 ? e.y : e.z); } }
+    int b = int(R3.x), b1 = b & 31, b2 = b >> 5 & 31; vec3 v = R0.xyz; vec4 g = R1; if (R3.z != 0.0) { if (b2 == 6 && (vane == 7 || vane == 5)) { float h = R3.z * a1.x * 0.5; g = join(vec4(0.0, sin(h), 0.0, cos(h)), g); } else { vec4 e = S(${EYES + 1}, w); float h = R3.z * (R0.x > 0.0 ? e.y : e.z); if (h < 0.0) v += turn(R1, vec3(0.0, 1.0, 0.0)) * h; else { v += turn(R1, vec3(0.0, 1.0, 0.0)) * h * 0.25; pitch += 1.9 * h / L; rest += 1.9 * h / L; } } }
     if (vane != 5) { if (b1 == 0) v.xy *= 1.0 + 0.010 * S(${EYES}, w).z; if (b1 < 7) v = sleek(w, v, held(b1, b2, R3.y)); } skin(b1, b2, R3.y, w, v, p, q); q = join(q, g);
-    if (b > 1023) { // the neck bends under it: it lies from its root to where its tip rests on the skin
-      float c = max(float(b1) + R3.y - float(b >> 10) / 400.0, 0.0); int c1 = min(int(c), 3); vec2 l = vec2(L * (1.0 - rest * rest / 6.0), -L * rest * 0.5); vec3 e, d = R0.xyz + turn(R1, vec3(l, 0.0)); vec4 qe; d = sleek(w, d, held(c1, c1 + 1, c - float(c1))); skin(c1, c1 + 1, c - float(c1), w, d, e, qe); d = turn(vec4(-q.xyz, q.w), e - p); float h = clamp(atan(d.y, d.x) - atan(l.y, l.x), -0.6, 0.9); rest -= 1.5 * h; pitch += 0.25 * h; yaw -= clamp(atan(d.z, max(d.x, 1e-5)), -0.9, 0.9); }
+    bool onTail = b2 == 6 && vane == 7; if (b > 1023 || onTail) { // the neck bends under it, or the tail: it lies from its root to where its tip rests on the skin or the tail
+      float c = max(float(b1) + R3.y - float(b >> 10) / 400.0, 0.0); int c1 = onTail ? 6 : min(int(c), 3), c2 = onTail ? 6 : c1 + 1; float ck = onTail ? 0.0 : c - float(c1); vec2 l = vec2(L * (1.0 - rest * rest / 6.0), -L * rest * 0.5); vec3 e, d = R0.xyz + turn(g, vec3(l, 0.0)); vec4 qe; d = sleek(w, d, held(c1, c2, ck)); skin(c1, c2, ck, w, d, e, qe); d = turn(vec4(-q.xyz, q.w), e - p); float h = clamp(atan(d.y, d.x) - atan(l.y, l.x), -0.6, 0.9); rest -= 1.5 * h; pitch += 0.25 * h; yaw -= clamp(atan(d.z, max(d.x, 1e-5)), -0.9, 0.9); }
     if (vane == 5) { rest -= 0.30 * a1.y; load = 0.02 * a1.z; } else pitch += lift * (0.80 * ruffle * (0.75 + 0.5 * chance) + 0.35 * a1.w * step(3.0, float(b >> 5)) - 0.02 * a1.z);
   } else {
-    int o = ${WING} + (on - 1) * ${WINGS}; p = joint(o, w, R1); q = fan(o, w, R3.x); float l = S(o, w).w; bool quill = vane == 3 || vane == 4; if (quill) rest *= mix(1.0, ${f(REST)}, sat(S(o + (vane == 3 ? 3 : 1), w).w)); float far = L / K(4).w; load = l * ${f(FLEX)} * (quill ? far * far * (0.75 + 0.35 * R3.x) : 0.10); wring = quill ? l * 0.30 * far : 0.0; up = R0.y < 0.0 ? -1.0 : 1.0; high = R0.y; pitch = R0.x + lift * 0.7 * ruffle * (0.75 + 0.5 * chance); yaw = R0.z - R3.z * S(o + 2, w).w; if (R3.z > 0.0) pitch += 0.4 * S(o + 2, w).w; if (up < 0.0) load = -load;
+    int o = ${WING} + (on - 1) * ${WINGS}; p = joint(o, w, R1); q = fan(o, w, R3.x); float l = S(o, w).w; bool quill = vane == 3 || vane == 4; if (quill) rest *= mix(1.0, ${f(REST)}, sat(S(o + (vane == 3 ? 3 : 1), w).w)); float far = L / K(4).w; load = l * ${f(FLEX)} * (quill ? far * far * (0.75 + 0.35 * R3.x) : 0.10); wring = quill ? l * 0.30 * far : 0.0; up = R0.y < 0.0 ? -1.0 : 1.0; high = R0.y; pitch = R0.x + lift * 0.7 * ruffle * (0.75 + 0.5 * chance); yaw = R0.z - R3.z * S(o + 2, w).w; if (R3.z > 0.0) pitch += 0.4 * S(o + 2, w).w; if (!quill && up > 0.0 && R3.z == 0.0) { vec4 e = S(${EYES + 1}, w); if (e.w > 0.0) pitch += e.w * sat((0.034 - L) / 0.022) * (0.10 + 0.62 * pow(0.5 + 0.5 * sin(e.x * 7.85398 + R3.x * 11.0 + chance * 2.4), 2.0)); } /* the air no longer follows the wing: the small feathers on top flutter up */ if (up < 0.0) load = -load;
     if (quill) { float tremble = S(${EYES}, w)[on - 1]; load += 0.045 * tremble * sin(S(${EYES + 1}, w).x * 6.2832 + chance * 40.0) * far; }
   }
   float a = rest * s - load * s * s, ca = cos(a), sa = sin(a); vec3 v = vec3(L * s * (1.0 - a * a / 6.0), -L * (rest * s * s * 0.5 - load * s * s * s / 3.0), z); t = vec3(ca, -sa, 0.0); n = vec3(sa, ca, 0.0); v += n * (-R2.z * z * z); n = normalize(cross(normalize(vec3(n.xy * (-2.0 * R2.z * z), 1.0)), t));
@@ -82,7 +80,7 @@ void main() {
   float g = max(max(broad(vane, s - step_), broad(vane, s)), broad(vane, min(s + step_, 1.0))) * 1.03 + 0.02, z = mix(-2.0 * (1.0 - lead), 2.0 * lead, x) * W * g; vP = vec2(s * L, z); vC = vec4(L, W, float(vane), chance); vD = vec4(lead, R4.w, float(on), 0.0);
   vec3 n, t, m, u, now = place(0, s, z * flip, n, t);
 #ifndef SHADOW
-  vec2 bare_ = vec2(0.0); if (on > 0 && vane < 5) { int o = ${WING} + (on - 1) * ${WINGS}; bool hand = R3.x > 0.5; vec4 q0 = fan(o, 0, R3.x), q1 = fan(o, 0, R3.x + (hand ? 0.052 : 0.041)); vec3 c = turn(q0, vec3(0.0, 0.0, 1.0)), ax = vec3(on == 1 ? 1.0 : -1.0, 0.0, 0.0), gap = (hand ? S(o + 3, 0).xyz - S(o + 2, 0).xyz : S(o + 2, 0).xyz - S(o + 1, 0).xyz) * 0.105; float a = dot(gap, c); bare_ = vec2(a, a + L * dot(turn(q1, ax) - turn(q0, ax), c)); } // the way to the next feather, at the root and at the tip
+  vec2 bare_ = vec2(0.0); vG = vec2(1.0); if (on > 0 && vane < 5) { int o = ${WING} + (on - 1) * ${WINGS}; bool hand = R3.x > 0.5; vec4 q0 = fan(o, 0, R3.x), q1 = fan(o, 0, R3.x + (hand ? 0.052 : 0.041)); vec3 c = turn(q0, vec3(0.0, 0.0, 1.0)), ax = vec3(on == 1 ? 1.0 : -1.0, 0.0, 0.0), gap = (hand ? S(o + 3, 0).xyz - S(o + 2, 0).xyz : S(o + 2, 0).xyz - S(o + 1, 0).xyz) * 0.105; float a = dot(gap, c); bare_ = vec2(a, a + L * dot(turn(q1, ax) - turn(q0, ax), c)); float d = dot(gap, turn(q0, ax)) / L; vG = vec2(floor(R3.y) * 0.001 - d, fract(R3.y) * 4.0 + d); if (R3.z > 0.0) vG = vec2(-9.0); } // the way to the next feather, at the root and at the tip
   vT = t; float worn = sat((h2.y - fract(R5.w)) / 0.30 + 0.5); if (R5.w != floor(R5.w) && fract(R5.w) > 0.98) worn = 0.0; vD.w = vane == 5 ? mix(0.12, 1.0, sat(S(1, 0).x * 1.4)) : vane == 3 || vane == 4 ? 1.0 - sat(1.15 * max(S(${WING + 1} + (on - 1) * ${WINGS}, 0).w, S(${WING + 3} + (on - 1) * ${WINGS}, 0).w)) : worn; float tint = fract(h2.x * 7.13 + chance * 3.7) - 0.5; vA = vec4(R4.rgb * (1.0 + 0.10 * tint), bare_.x); vB = vec4(R5.rgb * (1.0 - 0.08 * tint), bare_.y);
   vec3 was = h1.xyz + size * place(1, s, z * flip, m, u);
 #else
@@ -91,58 +89,43 @@ void main() {
   send(h0.xyz + size * now, was, n);
 }`;
 
-// Where a feather ends: barb by barb, with splits. x: along the shaft, z: across.
-const OUTLINE = /* glsl */`
-float chance2(float a, float b) { vec3 q = fract(vec3(a, b, a) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-// For each kind of vane: distance between barbs in millimetres, how steeply they leave the shaft, how much they bend towards the tip, how ragged they end
-const vec4 BARB[8] = vec4[8](vec4(0.34, 0.62, 1.10, 0.17), vec4(0.17, 0.55, 1.30, 0.42), vec4(0.36, 0.70, 0.70, 0.09), vec4(0.42, 1.05, 0.35, 0.035), vec4(0.42, 0.95, 0.45, 0.045), vec4(0.44, 1.10, 0.45, 0.05), vec4(0.34, 0.60, 1.20, 0.34), vec4(0.5, 0.4, 1.5, 0.6));
-// How far the barbs hang loose at the rim: tight on the wings, open like hair on the body
-const float LOOSE[8] = float[8](0.85, 0.90, 0.12, 0.0, 0.0, 0.0, 1.0, 1.0);
-`;
-export const VANE_SHADE = `flat in float vFade; in vec2 vP; flat in vec4 vC, vD;\n${VANES}${OUTLINE}\nvoid main() { ${DITHER_SHADE} float hw = 2.0 * vC.y * (vP.y > 0.0 ? vD.x : 1.0 - vD.x); if (abs(vP.y) > hw * broad(int(vC.z + 0.5), vP.x / vC.x) * 0.97) discard; }`;
+export const VANE_SHADE = `flat in float vFade; in vec2 vP; flat in vec4 vC, vD; uniform vec4 uNearMap;\n${VANE_GLSL}${BARB_GLSL}\nvoid main() { ${DITHER_SHADE} int k = int(vC.z + 0.5); float side = vP.y > 0.0 ? 1.0 : 0.0, wide = 2.0 * vC.y * (side > 0.5 ? vD.x : 1.0 - vD.x); if (uNearMap.w > 0.5) { vec2 X = dFdx(vP), Y = dFdy(vP); if (barbs(k, vP, vC.x, wide, side, vC.w, 0.5 * (length(X) + length(Y))).held < fract(dn + vC.w * 5.0)) discard; } else if (abs(vP.y) > wide * broad(k, vP.x / vC.x) * 0.97) discard; }`; // in the fine map loose barbs let light through as they do in the picture
 
-export const VANE_FRAG = VANES + OUTLINE + SHLIGHT + GAIN + SHADOW + /* glsl */`
-flat in float vFade; in vec3 vRel, vT; in vec2 vP; flat in vec4 vA, vB, vC, vD; uniform vec3 uLightDir, uSunCol;
+export const VANE_FRAG = VANE_GLSL + BARB_GLSL + SHLIGHT + GAIN + FINE + /* glsl */`
+flat in float vFade; in vec3 vRel, vT; in vec2 vP; flat in vec4 vA, vB, vC, vD; flat in vec2 vG; uniform vec3 uLightDir, uSunCol;
 void main() {
   ${DITHER}
-  float L = vC.x, W = vC.y, luck = vC.w, s = vP.x / L, a = abs(vP.y), side = vP.y > 0.0 ? 1.0 : 0.0, wide = 2.0 * W * (side > 0.5 ? vD.x : 1.0 - vD.x), r = a / wide; int k = int(vC.z + 0.5); vec4 B = BARB[k]; bool quill = k >= 3 && k <= 5;
-  float x0 = vP.x - a * (B.y + B.z * r), run = x0 / (B.x * 0.001) + luck * 61.0, id = floor(run), w = fract(run), px = fwidth(run), fine = 1.0 - smoothstep(0.30, 0.80, px), c1 = chance2(id, luck * 91.7 + side * 7.0), c2 = chance2(id * 0.37 + 5.0, luck * 53.1 + side * 3.0);
-  float form = broad(k, clamp(s + (c1 - 0.5) * B.w * 0.35 * fine, 0.0, 1.0)) * (1.0 - B.w * c1 * mix(0.5, 1.0, fine)); if (r > form) discard; float edge = 1.0 - r / max(form, 1e-3); // 0 at the rim … 1 at the shaft
-  float q = r / max(form, 1e-3), loose = LOOSE[k] * max(smoothstep(0.25, 0.95, q), 0.9 * smoothstep(0.78, 1.0, s)), hold = mix(0.96, 0.36, loose), bb = abs(w - 0.5) * 2.0; if (loose > 0.0 && fract(dn + luck * 5.0) > mix(hold, smoothstep(hold + 0.12, hold - 0.12, bb), fine)) discard; // towards the rim the barbs come apart: between them lies the next feather
-  float gap = 0.0; for (int i = 0; i < 3; i++) { float h = chance2(float(i) * 3.1 + 1.0, luck * 77.0), xs = L * mix(0.22, 0.96, chance2(float(i) + 9.0, luck * 31.0)), open = W * 0.16 * h * h * smoothstep(0.15, 1.0, r / max(form, 1e-3)); if (step(0.5, chance2(float(i) + 4.0, luck * 17.0)) == side) gap = max(gap, step(abs(x0 - xs), open)); } if (gap > 0.5) discard;
+  float L = vC.x, W = vC.y, luck = vC.w, s = vP.x / L, side = vP.y > 0.0 ? 1.0 : 0.0, wide = 2.0 * W * (side > 0.5 ? vD.x : 1.0 - vD.x), a = abs(vP.y), r = a / wide; int k = int(vC.z + 0.5); bool quill = k >= 3 && k <= 5; vec2 X = dFdx(vP), Y = dFdy(vP);
+  Barbs b = barbs(k, vP, L, wide, side, luck, 0.5 * (length(X) + length(Y))); if (b.held < fract(dn + luck * 5.0)) discard; float form = broad(k, clamp(s, 0.0, 1.0)), edge = b.edge; // 0 at the rim … 1 at the shaft
+  if (quill || (k == 2 || k == 7) && chance2(5.0, luck * 13.0) < 0.35) { float gap = 0.0, x0 = vP.x - a * (BARB[k].y + BARB[k].z * r); for (int i = 0; i < 3; i++) { float h = chance2(float(i) * 3.1 + 1.0, luck * 77.0), xs = L * mix(0.22, 0.96, chance2(float(i) + 9.0, luck * 31.0)), open = W * 0.16 * h * h * smoothstep(0.15, 1.0, r / max(form, 1e-3)); if (step(0.5, chance2(float(i) + 4.0, luck * 17.0)) == side) gap = max(gap, step(abs(x0 - xs), open)); } if (gap > 0.5) discard; } // here and there the vane has come apart
   vec3 g = normalize(vN), V = normalize(vRel), t = normalize(vT - g * dot(vT, g)), z = cross(t, g); bool under = dot(g, V) > 0.0; vec3 n = under ? -g : g;
   // colour: first the feather as a whole, then its barbs
-  float cover = vD.y, shown = quill ? smoothstep(-0.10, 0.25, s) : smoothstep(cover - 0.55, cover - 0.20, s), shaft = quill ? mix(0.00052, 0.00012, s) : 0.00010; vec3 c;
-  if (quill) { bool top = vD.z > 0.5 || k == 5 ? !under : true; float ahead = side; c = top ? vA.rgb : vB.rgb; float dusk = k == 3 ? smoothstep(0.55, 1.0, s) : k == 5 ? smoothstep(0.80, 1.0, s) * 0.6 : 0.35 * smoothstep(0.75, 1.0, s); c = mix(c, vec3(0.022, 0.034, 0.018), dusk * (top ? 0.65 : 0.45)); if (top && ahead < 0.5) c = mix(c, vec3(0.030, 0.040, 0.020), 0.75 * smoothstep(0.35, 0.95, r)); if (!top) c = mix(c, vec3(0.055, 0.050, 0.030), 0.55 * smoothstep(0.62, 1.0, 1.0 - edge)); }
-  else { float worn = vD.w, m = worn <= 0.0 ? 0.0 : worn >= 1.0 ? 1.0 : smoothstep(1.0 - worn * 0.75 - 0.14, 1.0 - worn * 0.75 + 0.14, s + 0.16 * (c1 - 0.5) - 0.10 * r); c = mix(vA.rgb, vB.rgb, m); c = mix(vec3(0.040, 0.046, 0.022), c, shown); c *= mix(k == 2 ? 1.22 : 1.06, 1.0, smoothstep(0.0, 0.12, edge)) * mix(0.84, 1.06, smoothstep(cover - 0.15, 0.92, s)); if (under) c = mix(c, vec3(0.10, 0.10, 0.075), 0.5); }
-  float b = abs(w - 0.5) * 2.0, deep = quill ? 0.62 : k == 1 ? 0.45 : 0.30, line = mix(1.10, deep, smoothstep(0.38, 0.86, b)), mean = 1.10 - (1.10 - deep) * 0.38; c *= mix(1.0, line / mean * (0.90 + 0.20 * c2), fine) * mean; float rib = smoothstep(shaft * 1.6, shaft * 0.7, a); vec3 stem = quill ? (under ? vec3(0.32, 0.25, 0.14) : mix(vec3(0.040, 0.032, 0.022), c, 0.45)) : c * 0.55; c = mix(c, stem, rib * (1.0 - smoothstep(0.4, 2.5, fwidth(a) / shaft)));
-  // relief: each barb a ridge, the shaft a rod
-  vec3 across = normalize(t - (side > 0.5 ? z : -z) * (B.y + 2.0 * B.z * r)); n = normalize(n - across * (w - 0.5) * (quill ? 0.55 : 1.0) * fine * (under ? -1.0 : 1.0));
-  float strip = mix(vA.w, vB.w, s), hid = 0.0; if (vD.z > 0.5 && k < 5) { strip = clamp(abs(strip), 0.0012, 0.03); float away = under ? vP.y + 2.0 * W * (1.0 - vD.x) * form : 2.0 * W * vD.x * form - vP.y; hid = smoothstep(strip * 0.75, strip * 1.35 + 0.0006, away); if (!under || quill) c *= 1.0 + (k == 2 ? 0.10 : 0.28) * smoothstep(0.0011, 0.0002, away); } // a wing feather lies under its neighbour: only a strip along one edge is in the open
-  float ao = mix(quill ? 0.8 : k == 2 ? 0.55 : 0.66, 1.0, smoothstep(cover - 0.25, min(cover + 0.42, 0.95), s)) * mix(1.0, quill ? 0.30 : 0.62, hid) * mix(1.0, 0.80 + 0.2 * smoothstep(0.86, 0.3, b), fine); if (under && !quill) ao *= 0.6;
-  vec3 broadN = under ? -g : g; float rough = quill ? 0.52 : k == 2 ? 0.70 : 0.80; float n1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), n2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0);
+  float cover = vD.y, shown = quill ? smoothstep(-0.10, 0.25, s) : smoothstep(cover - 0.55, cover - 0.10, s); vec3 c;
+  if (quill) { bool top = vD.z > 0.5 || k == 5 ? !under : true; float ahead = side; c = top ? vA.rgb : vB.rgb; float dusk = k == 3 ? smoothstep(0.55, 1.0, s) : k == 5 ? smoothstep(0.80, 1.0, s) * 0.6 : 0.35 * smoothstep(0.75, 1.0, s); c = mix(c, vec3(0.022, 0.034, 0.018), dusk * (top ? 0.65 : 0.45)); if (top && k != 5) c = ahead < 0.5 ? mix(c, vec3(0.034, 0.046, 0.022), mix(0.30, 0.88, smoothstep(0.05, 0.70, r))) : mix(c, c * vec3(0.80, 1.0, 1.35), 0.6 * smoothstep(0.1, 0.8, r)); if (top && k == 5) c = mix(c, c * vec3(1.35, 1.10, 0.8), 0.5 * smoothstep(0.2, 0.9, r) * (1.0 - s)); if (!top) c = mix(c, vec3(0.055, 0.050, 0.030), 0.55 * smoothstep(0.62, 1.0, 1.0 - edge)); }
+  else { float worn = vD.w, m = worn <= 0.0 ? 0.0 : worn >= 1.0 ? 1.0 : smoothstep(1.0 - worn * 0.75 - 0.14, 1.0 - worn * 0.75 + 0.14, s + 0.16 * (b.own - 0.5) - 0.10 * r); c = mix(vA.rgb, vB.rgb, m); bool flat_ = k == 2 || k == 7; c *= mix(k == 1 ? 0.62 : flat_ ? 0.55 : 0.66, 1.0, shown) * mix(flat_ ? 1.20 : 1.0, 1.0, smoothstep(0.0, 0.12, edge)) * mix(0.92, 1.05, smoothstep(cover - 0.15, 0.92, s)); if (under) c = mix(c, vec3(0.13, 0.13, 0.09), 0.4); }
+  c *= b.tone; vec3 stem = quill ? (under ? vec3(0.32, 0.25, 0.14) : mix(vec3(0.040, 0.032, 0.022), c, 0.45)) : c * 0.86; c = mix(c, stem, b.stem);
+  n = normalize(n + t * b.lean.x + z * b.lean.y); // each barb a thin rod
+  float strip = mix(vA.w, vB.w, s), hid = 0.0; if (vD.z > 0.5 && k < 5) { strip = clamp(abs(strip), 0.0012, 0.03); float away = under ? vP.y + 2.0 * W * (1.0 - vD.x) * form : 2.0 * W * vD.x * form - vP.y, sn = under ? vG.y : vG.x, so = s / max(sn, 0.05), fo = so < 1.0 ? broad(k, so) : 0.0; /* so: where on its neighbour this place lies */ strip += 2.0 * W * (under ? 1.0 - vD.x : vD.x) * max(form - fo, 0.0); hid = sn < 0.0 ? 0.0 : smoothstep(strip * 0.75, strip * 1.35 + 0.0006, away) * smoothstep(1.0, 0.97, so); if (!under || quill) c *= 1.0 + (k == 2 || k == 7 ? 0.10 : 0.28) * smoothstep(0.0011, 0.0002, away); } // a wing feather lies under its neighbour: only a strip along one edge is in the open
+  float ao = mix(quill ? 0.8 : k == 2 || k == 7 ? 0.74 : 0.84, 1.0, smoothstep(cover - 0.35, min(cover + 0.32, 0.95), s)) * mix(1.0, quill ? 0.42 : 0.62, hid); if (under && !quill) ao *= 0.75;
+  vec3 broadN = under ? -g : g; float rough = quill ? 0.54 : k == 2 || k == 7 ? 0.80 : 0.86; float n1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), n2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0);
   float nl = dot(broadN, uLightDir);
-  if (quill && nl < 0.0) { // the sun is behind it: what comes through
-    float back_ = 2.0 * W * (1.0 - vD.x) * form + vP.y, two = vD.z > 0.5 ? smoothstep(abs(strip) * 0.8, abs(strip) * 1.2 + 0.0004, back_) * 1.0 + hid : 0.8; /* how many neighbours lie over this place */ float sh = vD.w * exp2(-1.35 * two) * (uLightDir.y > -0.01 ? sunShadow(vWorld + uLightDir * 0.05, uLightDir, uLightDir, n1) : 0.0); vec3 thru = pow(vB.rgb * 1.9, vec3(0.80)) * (1.0 - 0.6 * rib) * mix(1.0, 0.45, k == 3 ? smoothstep(0.6, 1.0, s) : 0.0) * mix(0.55, 1.0, shown) * mix(1.0, line / mean, fine * 0.7); vec3 light = (uSunCol * sh * sat(-nl * 1.05 + 0.02) + skyIrr(-broadN) * 1.4 * vD.w) * thru / PI * 0.62; vec3 amb = skyIrr(broadN) * ao; vec3 sum = c * amb + light; float m = max(max(sum.r, sum.g), sum.b), aux = max(m - lum(amb) * 0.9 * max(max(c.r, c.g), c.b), 0.0); vec3 alb = sum / max(m, 1e-5); float hold = max(max(c.r, c.g), c.b); alb *= hold; writeG(alb, n, rough, 0.0, 0.0, aux / max(hold, 1e-3) / uGain, ao); return; }
+  if (quill && nl < 0.0 && vD.w > 0.01) { // the sun is behind it: what comes through
+    float back_ = 2.0 * W * (1.0 - vD.x) * form + vP.y, two = vD.z > 0.5 ? smoothstep(abs(strip) * 0.8, abs(strip) * 1.2 + 0.0004, back_) * 1.0 + hid : 0.8; /* how many neighbours lie over this place */ float open = 0.0; if (uLightDir.y > -0.01) { open = sunNear(vRel, uLightDir * 0.004, uLightDir, 0.0, false, vWorld + uLightDir * 0.05, uLightDir, uLightDir, n1).g; if (open < 0.99) open = mix(0.30 * sunNear(vRel, uLightDir * 0.055, uLightDir, 0.0, false, vWorld + uLightDir * 0.06, uLightDir, uLightDir, n1).g, 1.0, open); } /* what only other feathers shade is not black: they let light through as well */ float sh = vD.w * exp2(-1.35 * two) * open; vec3 thru = vec3(0.092, 0.200, 0.033) * mix(vec3(1.0), vB.rgb / vec3(0.30, 0.25, 0.055), 0.4) * mix(1.90, 0.80, smoothstep(0.0, 0.75, edge)) /* thinnest at the rim */ * (1.0 - 0.7 * b.stem) * mix(1.0, 0.45, k == 3 ? smoothstep(0.6, 1.0, s) : 0.0) * mix(0.55, 1.0, shown) * mix(1.0, b.tone, 0.7); vec3 light = (uSunCol * sh * sat(-nl * 1.05 + 0.02) * 0.62 + skyIrr(-broadN) * vD.w * exp2(-1.35 * two) * 0.8) * thru / PI; vec3 amb = skyIrr(broadN) * ao; vec3 sum = c * amb + light; float m = max(max(sum.r, sum.g), sum.b), aux = max(m - lum(amb) * 0.9 * max(max(c.r, c.g), c.b), 0.0); vec3 alb = sum / max(m, 1e-5); float hold = max(max(c.r, c.g), c.b); alb *= hold; writeG(alb, n, rough, 0.0, 0.0, aux / max(hold, 1e-3) / uGain, ao); return; }
   float lit = 1.0, occ = sat(ao * 1.1 - 0.1);
   writeX(c, n, rough, 8.0, pack8(broadN, vec2(n1, n2)) | uint(lit * 15.0 + n1 * 0.999) << 16 | uint(occ * 14.0 + n2) << 20, ao);
 }`;
 
 // ---- everything that is bare
-export const SOLID_VERT = DRAW_ID + BIRD + /* glsl */`
-in vec3 position; in vec2 aN; in uvec4 aB; in vec4 aC; in vec2 aU; flat out int vPart; out vec4 vC; out vec2 vU; out vec3 vE;
+export const SOLID_VERT = DRAW_ID + BIRD + LIDS + /* glsl */`
+in vec3 position; in vec2 aN; in uvec4 aB; in vec4 aC; in vec2 aU; flat out int vPart; out vec4 vC; out vec2 vU; out vec3 vE; vec3 rest_ = vec3(0.0); // rest_: where a piece of a lid lies in the open eye
 #ifndef SHADOW
-out vec3 vI; flat out vec4 vL, vM; uniform vec3 uLightDir; flat out vec3 vX, vY, vZ;
+out vec3 vI; flat out vec4 vL, vM; uniform vec3 uLightDir; flat out vec3 vX, vY, vZ; flat out vec2 vNear;
 #endif
-float ballAt(float r) { return max(r < ${f(EYE.bulge)} ? sqrt(${f(EYE.bulge ** 2)} - r * r) - ${f(EYE.deep)} : -9.0, sqrt(${f(EYE.ball ** 2)} - min(r, 6.9) * min(r, 6.9)) - ${f(EYE.under)}); }
-// A lid at (ahead, up) in the open eye, moved to where it is when the eye is closed by that share: the lower lid does most of the way, the skin behind it is drawn along.
-vec3 lid(vec3 v, float shut, out float drawn) { float r = max(length(v.xy), 1e-3), ex = v.x / r * ${f(EYE.edge)}, ey = v.y / r * ${f(EYE.edge)}, meet = 1.05 - 0.045 * ex * ex, k = exp(-max(r - ${f(EYE.edge)}, 0.0) / 1.7); drawn = 0.0; if (shut <= 0.0) return v; float go = (meet - ey) * shut * smoothstep(${f(EYE.edge)}, ${f(EYE.edge * 0.88)}, abs(ex)); vec2 q = v.xy + vec2(0.0, go * k); float now = ballAt(length(q)) + 0.20; drawn = sat(abs(go) * k / 2.5); return vec3(q, max(v.z, mix(v.z, now, sat(drawn * 3.0)))); }
 vec3 place(int w, out vec3 n, out vec3 e, out mat3 F) {
   int part = int(aB.w); vec3 v = position, m = octDec(aN); e = vec3(0.0); F = mat3(1.0); vec3 p; vec4 q;
-  if (part == ${PART.lid} || part == ${PART.ball} || part == ${PART.bead}) {
-    float mir = aB.x == 0u ? 1.0 : -1.0, shut = S(0, w).y, d; vec3 E = K(0).xyz, A = K(1).xyz, U = K(2).xyz, G = K(3).xyz; E.x *= mir; A.x *= mir; U.x *= mir; G.x *= mir; float big = K(0).w; e = v * 1000.0 / big; vec3 o = e;
-    if (part == ${PART.lid}) { e = lid(e, shut, d); float R = length(e.xy) < 3.3 ? ${f(EYE.bulge)} : ${f(EYE.ball)}; m = normalize(mix(m, normalize(vec3(e.xy, sqrt(max(R * R - dot(e.xy, e.xy), 0.1)))), d)); }
-    if (part == ${PART.bead}) { float a = aU.x * 6.2831853; vec3 c = vec3(cos(a), sin(a), 0.0) * ${f(EYE.beads)}; c.z = o.z * 0.0 + ballAt(${f(EYE.beads)}) + 0.40; vec3 to = lid(c, shut, d); e = o + to - c; }
+  if (part == ${PART.lid} || part == ${PART.ball}) {
+    float mir = aB.x == 0u ? 1.0 : -1.0, shut = S(0, w).y; vec2 d; vec3 E = K(0).xyz, A = K(1).xyz, U = K(2).xyz, G = K(3).xyz; E.x *= mir; A.x *= mir; U.x *= mir; G.x *= mir; float big = K(0).w; e = v * 1000.0 / big; rest_ = e;
+    if (part == ${PART.lid}) { e = lidMove(e, aU.y, shut, d); float R = length(e.xy) < 3.3 ? CORNEA : BALL; m = normalize(mix(m, normalize(vec3(e.xy, sqrt(max(R * R - dot(e.xy, e.xy), 0.1)))), d.x)); }
     v = E + (G * e.x + U * e.y + A * e.z) * big * 0.001; m = G * m.x + U * m.y + A * m.z; skin(4, 4, 0.0, w, v, p, q); n = turn(q, m); F = mat3(turn(q, G), turn(q, U), turn(q, A)); return p;
   }
   if (part == ${PART.leg}) { int j = ${LEGS} + int(aB.x) * 6 + int(aB.y) * 2; float mir = aB.x == 0u ? 1.0 : -1.0; v.x *= mir; m.x *= mir; q = S(j, w); n = turn(q, m); return S(j + 1, w).xyz + turn(q, v); }
@@ -160,7 +143,7 @@ vec3 place(int w, out vec3 n, out vec3 e, out mat3 F) {
 void main() {
   uint e = listed(); bird = int(e & 0xFFFFFu); vFade = fadeOf(e); vec4 h0 = H(0), h1 = H(1), h2 = H(2); size = h0.w; kind = int(h1.w); vPart = int(aB.w); vC = vec4(aC.rgb * aC.rgb, aC.a); vU = aU; vec3 n, m, x, y; mat3 F, G; vec3 now = h0.xyz + size * place(0, n, x, F); vE = x;
 #ifndef SHADOW
-  vec3 was = h1.xyz + size * place(1, m, y, G); vI = now * F; vL = vec4(uLightDir * F, S(0, 0).w); vM = vec4(S(0, 0).yz, h2.x, aB.x == 0u ? 1.0 : -1.0); vX = F[0]; vY = F[1]; vZ = F[2];
+  vec3 rest = rest_, was = h1.xyz + size * place(1, m, y, G); vI = vPart == ${PART.lid} ? rest : now * F; vL = vec4(uLightDir * F, S(0, 0).w); vM = vec4(S(0, 0).yz, h2.x, aB.x == 0u ? 1.0 : -1.0); vX = F[0]; vY = F[1]; vZ = F[2]; vNear = h2.zw;
 #else
   vec3 was = now;
 #endif
@@ -168,49 +151,55 @@ void main() {
 }`;
 export const SOLID_SHADE = `flat in float vFade; void main() { ${DITHER_SHADE} }`;
 
-export const SOLID_FRAG = SHLIGHT + GAIN + SHADOW + /* glsl */`
-flat in float vFade; flat in int vPart; in vec3 vRel, vE, vI; in vec4 vC; in vec2 vU; flat in vec4 vL, vM; flat in vec3 vX, vY, vZ; uniform vec3 uLightDir, uSunCol; uniform sampler2D tEnv; uniform highp samplerCube tSeen; uniform float uSeen;
+// What both drawings of an eye need. tSeen: the round picture of the surroundings as a cornea mirrors it, uSeenM: turns the city to the way it was taken (sight.js); elsewhere the sky alone is mirrored.
+const SEEING = FINE + /* glsl */`
+in vec3 vRel, vE, vI; in vec4 vC; in vec2 vU; flat in vec4 vL, vM; flat in vec3 vX, vY, vZ; flat in vec2 vNear; /* x: is this eye drawn twice, y: how much of the picture of its surroundings counts */ uniform vec3 uLightDir, uSunCol; uniform sampler2D tEnv, tSeen; uniform mat3 uSeenM; float pxEye = 0.01;
 vec3 sky(vec3 d, float blur) { float el = asin(clamp(d.y, -1.0, 1.0)); vec3 c = textureLod(tEnv, vec2(atan(d.z, d.x) / (2.0 * PI), el / PI + 0.5), blur).rgb; return d.y < 0.0 ? mix(c, vec3(lum(c)) * vec3(0.30, 0.29, 0.27), smoothstep(0.0, -0.12, d.y)) : c; }
-vec3 seen(vec3 d, float blur) { return uSeen > 0.5 ? textureLod(tSeen, vec3(-d.x, d.y, d.z), blur).rgb : sky(d, blur); }
-// Its own light, worked out here: goes into the picture as it is
-void shine(vec3 light, vec3 n, float r) { light = max(light / uGain, vec3(0.0)); float m = max(max(light.r, light.g), max(light.b, 1e-5)); vec3 a = sqrt(light / m) + (r - 0.5) / 255.0; writeG(a * a, n, 0.6, 1.0, 0.0, m, 0.0); }
+vec3 seen(vec3 d, float blur) { vec3 c = sky(d, blur); if (vNear.y > 0.0) { vec2 q = normalize(uSeenM * d + vec3(0.0, 0.0, 1.0)).xy; c = mix(c, textureLod(tSeen, q * 0.5 + 0.5, log2(max(pxEye * float(textureSize(tSeen, 0).x) * ${f(0.5 / EYE.bulge)}, 1e-4))).rgb * uGain, vNear.y); } return c; }
+vec3 sunAt(float n1) { return uLightDir.y > -0.01 && vL.z > -0.6 ? sunNear(vRel, uLightDir * 0.0003, uLightDir, 0.0004, false, vWorld + uLightDir * 0.02, uLightDir, uLightDir, n1) : vec3(0.0); }
+`;
+const LOOKS = SEEING + EYE_GLSL + /* glsl */`
+vec3 eyeball(float n1, vec2 nn) {
+  pxEye = 0.5 * (length(dFdx(vE.xy)) + length(dFdy(vE.xy))); 
+  return eyeLight(vE, normalize(vI), vL.w, vM.x, vM.y, vL.xyz, uSunCol * sunAt(n1), mat3(vX, vY, vZ), vM.z, pxEye, nn); }
+`;
+// Eyes that are very near, once more after the light, in the full range of numbers (draw.js)
+export const OVER_FRAG = COMMON + SHLIGHT + GAIN + `flat in float vFade; flat in int vPart; in vec3 vWorld; uniform float uFrameNo; uniform sampler2D tDepth; layout(location = 0) out vec4 o;` + LOOKS + /* glsl */`
+void main() { ${DITHER} if (texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > gl_FragCoord.z * 1.0002) discard; o = vec4(eyeball(hash12(gl_FragCoord.xy + 17.0 * uFrameNo), vec2(0.5)), 1.0); }`;
 
-// ---- the eye. In its own directions (ahead, up, out), millimetres from the middle of the iris.
-void eye(float n1, float n2) {
-  vec3 P = vE, I = normalize(vI), A = vec3(0.0, 0.0, 1.0); float r = length(P.xy), pin = mix(0.98, 2.15, vL.w), limb = smoothstep(${f(EYE.iris - 0.10)}, ${f(EYE.iris + 0.16)}, r); vec3 N = normalize(mix(vec3(P.xy, sqrt(max(${f(EYE.bulge ** 2)} - r * r, 0.01))), vec3(P.xy, sqrt(${f(EYE.ball ** 2)} - r * r)), limb));
-  vec2 q = P.xy * 2.1; N = normalize(N + vec3(vnoise(q + 3.0) - 0.5, vnoise(q.yx + 9.0) - 0.5, 0.0) * 0.010); // the film of tears is never quite even
-  vec3 T = refract(I, N, 1.0 / 1.336); float zi = -0.34, d = (zi - P.z) / min(T.z, -0.05); vec3 Q = P + T * d; float h = 0.0; for (int i = 0; i < 2; i++) { float rr = length(Q.xy); h = -0.10 * smoothstep(pin + 0.5, pin, rr) + 0.16 * smoothstep(1.2, 3.3, rr); d = (zi - h - P.z) / min(T.z, -0.05); Q = P + T * d; }
-  float ro = length(Q.xy), rn = ro / ${f(EYE.iris)}; vec2 dir = Q.xy / max(ro, 1e-3); float px = fwidth(ro);
-  // fibres run from the pupil outwards; the noise is taken on a ring, so that it has no seam
-  float wob = vnoise3(vec3(dir * 5.0, ro * 1.3)) - 0.5, ang = 0.16 * wob; vec2 dw = vec2(dir.x - dir.y * ang, dir.y + dir.x * ang); float s1 = vnoise3(vec3(dw * 17.0, ro * 0.8)), s2 = vnoise3(vec3(dw * 41.0, ro * 1.6 + 7.0)), s3 = vnoise3(vec3(dw * 90.0, ro * 2.2 + 3.0)), fibre = 1.0 - abs(s1 * 2.0 - 1.0), thread = mix(s2, s3, 0.45) * mix(1.0, 0.0, smoothstep(0.02, 0.10, px)) + 0.5 * smoothstep(0.02, 0.10, px);
-  float edge = pin + 0.05 * (vnoise3(vec3(dir * 9.0, 1.0)) - 0.5) + 0.03 * (s2 - 0.5), grey = mix(0.60, 0.74, 0.35 + 0.3 * wob) * ${f(EYE.iris)} + 0.22 * (s1 - 0.5) + 0.25 * (vL.w - 0.4), out_ = smoothstep(grey - 0.34, grey + 0.30, ro);
-  vec3 inner = mix(vec3(0.085, 0.085, 0.060), vec3(0.235, 0.220, 0.150), 0.25 + 0.75 * thread * fibre), outer = mix(vec3(0.300, 0.085, 0.018), vec3(0.640, 0.245, 0.055), 0.15 + 0.85 * mix(thread, fibre, 0.4)), c = mix(inner, outer, out_); c *= mix(0.62, 1.12, s1) * (0.80 + 0.4 * s3); c = mix(c, vec3(0.045, 0.020, 0.010), smoothstep(${f(EYE.iris - 0.42)}, ${f(EYE.iris + 0.02)}, ro + 0.12 * (s2 - 0.5)));
-  float hole = smoothstep(edge + max(0.045, px), edge - 0.02, ro); c = mix(c * smoothstep(edge - 0.02, edge + 0.30, ro + 0.1 * s1), vec3(0.0012), hole);
-  vec3 L = vL.xyz; float el = sat(L.z * 1.6 + 0.35), sh = uLightDir.y > -0.01 ? sunShadow(vWorld + uLightDir * 0.05, uLightDir, uLightDir, n1) : 0.0; vec3 Ln = normalize(L), Li = normalize(vec3(L.xy / 1.336, max(sqrt(max(1.0 - dot(L.xy, L.xy) / 1.785, 0.05)), 0.2)));
-  vec3 rel = normalize(vec3(dir * (0.25 * (s1 - 0.5) - 0.12) + vec2(-dir.y, dir.x) * (s2 - s3) * 0.9, 1.0)); float pool = 1.0 + 1.1 * smoothstep(-0.3, 1.0, dot(Q.xy / ${f(EYE.iris)}, -normalize(L.xy + 1e-4))) * length(L.xy) - 0.25 * length(L.xy); // the cornea is a lens: it gathers the light on the far side of the iris
-  vec3 world = vX * N.x + vY * N.y + vZ * N.z, axis = vZ; float brow = 1.0 - 0.55 * smoothstep(0.6, 3.5, Q.y + 0.4 * abs(Q.x) * 0.3); vec3 sun = uSunCol * sh * step(0.0, uLightDir.y + 0.01); vec3 light = c * (sun * el * sat(dot(rel, Li)) * pool * 0.95 / PI + skyIrr(axis) * brow * 0.95);
-  if (r > ${f(EYE.iris)}) light = mix(light, vec3(0.020, 0.014, 0.012) * (sun * sat(dot(N, Ln)) / PI + skyIrr(world)), smoothstep(${f(EYE.iris - 0.04)}, ${f(EYE.iris + 0.10)}, r));
-  // the inner lid sweeps across from the front: a milky film
-  float third = vM.y; if (third > 0.0) { float x = mix(4.2, -4.4, third) + 0.10 * Q.y * Q.y; float on = smoothstep(x - 0.15, x + 0.10, P.x); vec3 film = vec3(0.42, 0.40, 0.37) * (sun * sat(dot(N, Ln) * 0.8 + 0.2) / PI + skyIrr(world)); light = mix(light, film, on * 0.86); }
-  // what it mirrors
-  float f0 = 0.0209, cosi = sat(-dot(I, N)), fr = f0 + (1.0 - f0) * pow(1.0 - cosi, 5.0); vec3 R = reflect(I, N); vec3 Rw = vX * R.x + vY * R.y + vZ * R.z; float clear_ = smoothstep(-0.05, 0.30, R.z + 0.12 * R.y - 0.10); vec3 mir = mix(vec3(0.05, 0.035, 0.03) * (skyIrr(world) + sun * 0.2), seen(Rw, 0.0), clear_);
-  float g = dot(R, Ln), a2 = 0.000060; float spot = exp(-(1.0 - g) / a2) / (2.0 * PI * a2); light = light * (1.0 - fr) + mir * fr + sun * spot * fr * clear_ ; float lidShade = smoothstep(${f(EYE.edge + 0.22)}, ${f(EYE.edge - 0.35)}, r); light *= mix(0.35, 1.0, lidShade); shine(light, -uLightDir, n2);
-}
-float cells(vec2 p, out vec2 to) { vec2 i = floor(p), f = p - i; float d = 9.0; to = vec2(0.0); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = vec2(x, y), o = c + 0.15 + 0.7 * hash22(i + c) - f; float l = dot(o, o); if (l < d) { d = l; to = o; } } return sqrt(d); }
-// How high the bare skin stands at a place round the eye (millimetres), 0 … about 1
-float hide(vec2 q) { vec2 w = vec2(vnoise(q * 0.8 + 11.0), vnoise(q * 0.8 + 47.0)) - 0.5, p = q + w * 1.1, to; float R = length(p); vec2 d = p / max(R, 1e-3); float a = abs(vnoise3(vec3(d * 1.9, R * 2.1)) * 2.0 - 1.0), b = abs(vnoise3(vec3(d * 5.0 + 7.0, R * 4.6)) * 2.0 - 1.0), c = 1.0 - smoothstep(0.12, 0.80, cells(q * 3.6 + w * 3.0, to)); return a * 0.50 + b * 0.28 + c * 0.30; }
+// Its own light, worked out in the shader: goes into the picture as it is
+const SHINE = /* glsl */`
+void shine(vec3 light, vec3 n, float r) { light = max(light / uGain, vec3(0.0)); float m = max(max(light.r, light.g), max(light.b, 1e-5)); vec3 a = sqrt(light / m) + (r - 0.5) / 255.0; writeG(a * a, n, 0.6, 1.0, 0.0, m, 0.0); }
+`;
+// What is bare, from farther than an arm's length: the right colours and forms, no pores
+export const SOLID_FRAG = SHLIGHT + GAIN + `flat in float vFade; flat in int vPart;` + SEEING + LIDS + SHINE + /* glsl */`
+vec3 plainEye(vec3 P, vec3 I, float wide, float lid, float third, vec3 L, vec3 sun, mat3 F) {
+  float r = length(P.xy), pin = mix(0.95, 2.15, wide), gap = max(lidGap(P.xy, lid), 0.0); vec3 N = normalize(vec3(P.xy, sqrt(max(CORNEA * CORNEA - r * r, 0.5)))), c = mix(vec3(0.070, 0.065, 0.040), vec3(0.285, 0.070, 0.013), smoothstep(2.0, 2.5, r)); c = mix(c, vec3(0.018, 0.010, 0.008), smoothstep(2.95, 3.35, r)); c *= smoothstep(pin - 0.05, pin + 0.10, r); float brow = 1.0 - 0.5 * smoothstep(0.4, 3.6, P.y);
+  vec3 light = c * (sun * sat(L.z * 1.6 + 0.35) * 0.8 / PI + skyIrr(F[2]) * brow); if (third > 0.0) { float u = P.x * 0.93 - P.y * 0.37 - mix(4.4, -4.6, third); light = mix(light, vec3(0.47, 0.45, 0.43) * (sun * sat(L.z) / PI + skyIrr(F[2])), 0.7 * smoothstep(-0.05, 0.05, u)); }
+  vec3 R = reflect(I, N); float fr = 0.0209 + 0.9791 * pow(1.0 - sat(-dot(I, N)), 5.0), a2 = 0.0004, spot = exp(-(1.0 - dot(R, normalize(L))) / a2) / (2.0 * PI * a2), open = smoothstep(0.05, 0.35, asin(clamp(R.z, -1.0, 1.0))); return (light * (1.0 - fr) + seen(F * R, 0.0) * fr * open + sun * spot * fr * open) * smoothstep(-0.02, 0.35, gap); }
 void main() {
   ${DITHER}
-  float n1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), n2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0); if (vPart == ${PART.ball}) { eye(n1, n2); return; }
-  vec3 n = normalize(vN), broadN = n, c = vC.rgb; if (dot(n, vRel) > 0.0 && vPart != ${PART.lid}) { n = -n; broadN = n; } float rough = 0.6, ao = vC.a, occ = 1.0; vec3 X = dFdx(vRel), Y = dFdy(vRel); float det = 1.0 - smoothstep(0.00012, 0.0005, length(X) + length(Y));
-  if (vPart == ${PART.lid}) { // bare skin: broken folds that run round the eye, and small warts
-    vec2 q = vE.xy; float r = length(q), v = vU.y, e = 0.02, h = hide(q), inn = smoothstep(${f(EYE.edge + 0.45)}, ${f(EYE.edge + 0.95)}, r); vec2 g = vec2(hide(q + vec2(e, 0.0)) - h, hide(q + vec2(0.0, e)) - h) / e; float tone = vnoise(q * 0.9 + 4.0 + vM.z * 9.0);
-    c = mix(vec3(0.56, 0.36, 0.17), vec3(0.80, 0.69, 0.49), smoothstep(0.05, 0.55, h)); c = mix(c, vec3(0.62, 0.38, 0.25), 0.30 * smoothstep(0.55, 0.85, tone)); c = mix(vec3(0.030, 0.026, 0.028), c, inn); ao = mix(0.62, 1.0, smoothstep(0.0, 0.5, h)) * mix(0.6, 1.0, inn) * mix(1.0, 0.45, smoothstep(0.90, 1.0, v)); rough = mix(0.34, 0.52, inn);
-    n = normalize(n - (vX * g.x + vY * g.y) * 0.16 * det * inn); broadN = normalize(mix(broadN, n, 0.75)); occ = 0.6; }
-  else if (vPart == ${PART.bead}) { rough = 0.22; ao = 0.8; }
-  else if (vPart == ${PART.horn}) { float m = vnoise3(vRel * 0.0 + vec3(vU * vec2(26.0, 9.0), vM.z * 7.0)), g = vnoise(vU * vec2(9.0, 160.0)); c *= 0.86 + 0.28 * m; c = mix(c, vec3(0.20, 0.12, 0.075), 0.45 * smoothstep(0.62, 0.95, vnoise(vU * vec2(21.0, 17.0) + 5.0 + vM.z * 9.0))); c *= 0.95 + 0.10 * g; rough = 0.30 + 0.16 * m; occ = 0.9; }
-  else if (vPart == ${PART.leg} || vPart == ${PART.toe}) { bool toe = vPart == ${PART.toe}; float up = sin(vU.y * 2.0 * PI); vec2 to; if (toe && vC.r < 0.06) { rough = 0.28; } else { float d; if (toe && up > 0.1) { float k = vU.x * 19.0, w = fract(k); d = smoothstep(0.0, 0.12, w) * smoothstep(1.0, 0.86, w); c *= mix(1.0, 0.55 + 0.55 * d, det); } else { d = 1.0 - smoothstep(0.28, 0.60, cells(vec2(vU.y * 13.0, vU.x * (toe ? 30.0 : 24.0)), to)); c *= mix(1.0, 0.62 + 0.45 * d, det); } ao *= mix(1.0, 0.6 + 0.4 * d, det); rough = 0.46; } occ = 0.7; }
-  else if (vPart == ${PART.mouth}) { ao = 0.35; rough = 0.35; occ = 0.3; }
-  else { rough = 0.62; occ = 0.8; }
+  float n1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), n2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0); if (vPart == ${PART.ball}) { if (vNear.x > 0.5) writeG(vec3(0.0), -uLightDir, 1.0, 0.0, 0.0, 0.0, 0.0); else { pxEye = 0.5 * (length(dFdx(vE.xy)) + length(dFdy(vE.xy))); shine(plainEye(vE, normalize(vI), vL.w, vM.x, vM.y, vL.xyz, uSunCol * sunAt(n1), mat3(vX, vY, vZ)), -uLightDir, n2); } return; }
+  vec3 n = normalize(vN), c = vC.rgb; if (dot(n, vRel) > 0.0 && vPart != ${PART.lid}) n = -n; float rough = 0.62, ao = vC.a; bool first = vC.a > 0.5; uint round_ = 12u;
+  if (vPart == ${PART.lid}) { float r = length(vI.xy); if (r - EDGE - (r - EDGE) / max(vU.y, 0.05) + 1.1 > 0.30 + 5.0 * vM.x) discard; c = mix(vec3(0.050, 0.043, 0.043), mix(vec3(0.600, 0.455, 0.250), vec3(0.650, 0.520, 0.310), 0.5 + 0.5 * sin(r * 4.0 + vI.x)), smoothstep(4.05, 4.45, r)); ao = mix(0.6, 0.86, smoothstep(4.0, 4.6, r)) * mix(1.0, 0.45, smoothstep(0.90, 1.0, vU.y)); rough = mix(0.28, 0.45, smoothstep(4.0, 4.6, r)); }
+  else if (vPart == ${PART.horn}) { float s = vU.x; round_ = 6u; c = mix(vec3(0.410, 0.248, 0.195), vec3(0.455, 0.312, 0.236), smoothstep(0.05, 0.42, s)); c = mix(c, vec3(0.135, 0.108, 0.094), 0.78 * smoothstep(0.80, 0.97, s) * (first ? 1.0 : 0.6)); if (!first) c = mix(c, vec3(0.340, 0.215, 0.165), 0.45); else c = mix(c, vec3(0.500, 0.345, 0.270), smoothstep(0.13, 0.10, s)); ao = 0.95 * mix(0.40, 1.0, smoothstep(-0.02, 0.32, s)); rough = 0.34; }
+  else if (vPart == ${PART.leg} || vPart == ${PART.toe}) { round_ = 9u; if (first) { c = mix(vec3(0.165, 0.145, 0.135), vec3(0.235, 0.168, 0.147), vPart == ${PART.toe} ? smoothstep(0.05, -0.6, sin(vU.y * 2.0 * PI)) : 0.0); ao = 0.9; rough = 0.52; } else { c = mix(vec3(0.115, 0.090, 0.074), vec3(0.034, 0.028, 0.026), smoothstep(0.0, 0.60, vU.x)); ao = 1.0; rough = 0.33; } }
+  else { float o = vPart == ${PART.mouth} ? 0.3 : 0.8; if (vPart == ${PART.mouth}) { ao = 0.35; rough = 0.35; } writeX(c, n, rough, 8.0, pack8(n, vec2(n1, n2)) | 15u << 16 | uint(sat(o * ao) * 14.0 + n2) << 20, ao); return; }
+  writeX(c, n, rough, 4.0, pack8(n, vec2(n1, n2)) | round_ << 16 | 15u << 20, ao);
+}`;
+// The same from less than an arm's length: every wrinkle, scale and scratch (eye.js, horn.js). Its shader is built only when somebody comes that near or asks for it.
+export const FINE_FRAG = SHLIGHT + GAIN + `flat in float vFade; flat in int vPart;` + LOOKS + HORN_GLSL + SHINE + /* glsl */`void main() {
+  ${DITHER}
+  float n1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), n2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0); if (vPart == ${PART.ball}) { if (vNear.x > 0.5) writeG(vec3(0.0), -uLightDir, 1.0, 0.0, 0.0, 0.0, 0.0); else shine(eyeball(n1, vec2(n1, n2)), -uLightDir, n2); return; }
+  vec3 n = normalize(vN), broadN = n, c = vC.rgb; if (dot(n, vRel) > 0.0 && vPart != ${PART.lid}) { n = -n; broadN = n; } float rough = 0.6, ao = vC.a, occ = 1.0; vec3 X = dFdx(vRel), Y = dFdy(vRel);
+  if (vPart == ${PART.lid}) { // bare skin, see eye.js. The engine lets light go about in it as in any skin.
+    float px = 0.5 * (length(dFdx(vI.xy)) + length(dFdy(vI.xy))); vec2 d; lidMove(vec3(vI.xy, 0.1), vU.y, vM.x, d); float v = vU.y, r = length(vI.xy), s = atan(vI.y, vI.x) * 0.15915494 + 0.5, over = r - EDGE - (r - EDGE) / max(v, 0.05) + 1.1; if (over > 0.10 + (0.16 + 0.50 * smoothstep(0.2, 1.0, -vI.y / r)) * ringNoise(s, 1.0, 40.0) + 0.14 * ringNoise(s, 5.0, 150.0) + 5.0 * d.y) discard; /* it ends in little lobes between the first feathers */ Skin k = lidSkin(vI.xy, d.y, vM.z, max(px, 0.0005)); n = normalize(n - (vX * k.slope.x + vY * k.slope.y)); ao = k.ao * mix(1.0, 0.45, smoothstep(0.90, 1.0, v));
+    writeX(k.c, n, k.rough, 4.0, pack8(broadN, vec2(n1, n2)) | 12u << 16 | 15u << 20, ao); return; }
+  if (vPart == ${PART.horn} || vPart == ${PART.leg} || vPart == ${PART.toe}) { // horn and scales, see horn.js. Light goes about in them as in skin.
+    float px = 500.0 * (length(X) + length(Y)); vec2 q; Skin k; uint round_ = 6u; bool first = vC.a > 0.5;
+    if (vPart == ${PART.horn}) { q = vec2(vU.x * (first ? ${f(BEAKS.long)} : ${f(BEAKS.low[0])}), (vU.y - 0.5) * (first ? ${f(BEAKS.round)} : ${f(BEAKS.low[1])}) * mix(0.3, 1.0, smoothstep(1.0, 0.72, vU.x))); k = beak(q, vU.x, vU.y, first, vM.z, max(px, 0.0008)); }
+    else { float seed = fract(vM.z * 5.7 + vM.w * 0.31); round_ = 9u; if (first) { q = vec2(vU.x * 64.0, vU.y * (vPart == ${PART.toe} ? 9.6 : 13.0)); k = foot(q, vPart == ${PART.toe} ? sin(vU.y * 2.0 * PI) : -2.0, max(px, 0.002), seed); } else { q = vec2(vU.x * 9.0, vU.y * 4.2); k = claw(q, vU.x, max(px, 0.001), seed); } }
+    n = perturb(n, vRel, q, normalize(vec3(-k.slope, 1.0))); writeX(k.c, n, k.rough, 4.0, pack8(broadN, vec2(n1, n2)) | round_ << 16 | uint(sat(k.flesh) * 14.0 + min(n2, 0.999)) << 20, k.ao); return; }
+  if (vPart == ${PART.mouth}) { ao = 0.35; rough = 0.35; occ = 0.3; } else { rough = 0.62; occ = 0.8; }
   writeX(c, n, rough, 8.0, pack8(broadN, vec2(n1, n2)) | uint(15.0) << 16 | uint(sat(occ * ao) * 14.0 + n2) << 20, ao);
 }`;
