@@ -57,7 +57,7 @@ The browser that records the films also packs the sound: AAC, 192 kbit/s, two si
 
 ## The test
 
-`node tools/soundtest.mjs` needs no browser and takes about half a minute. It makes the whole mix once and every second layer again and compares them, looks for jumps, for a standing part, for peaks and for silence after the lid, asks whether the wind is a roar and not a hiss, at each stretch whether the leader can be heard through everything else, whether it holds its own on a telephone (one loudspeaker, nothing below 400 Hz) and whether anything gets lost when both sides are added up, and reads back from a film's file when each picture and each packet of sound is due. `--table` prints how loud each chapter is and who leads when.
+`node tools/soundtest.mjs` needs no browser and takes about half a minute. It makes the whole mix once and every second layer again and compares them, looks for jumps, for a standing part, for peaks and for silence after the lid, asks whether the wind is a roar and not a hiss, whether opening and ending stay still and the great flock is heard when it comes round, at each stretch whether the leader can be heard through everything else, whether it holds its own on a telephone (one loudspeaker, nothing below 400 Hz) and whether anything gets lost when both sides are added up, and reads back from a film's file when each picture and each packet of sound is due. `--table` prints how loud each chapter is and who leads when.
 
 ## What only an ear can judge
 
