@@ -11,6 +11,7 @@ import { CURB, RUN, STAIRS, at as tunnel } from './tunnel-plan.js';
 import { COLUMNS as PILLARS, TABLES as GAMES, at as portsmouth } from './portsmouth-plan.js';
 import { HYDE, TAYLOR } from './turntables-plan.js';
 import { DOORS as BOOKS, WALLS as LIBRARY } from './library-plan.js';
+import * as PETER from './peter-paul-plan.js';
 import { AT as COIT, ENTRY } from '../../src/world/assets/landmarks/coit/plan.js';
 import { PARK, ROUND as HILLTOP } from '../../src/world/assets/hill/places.js';
 const ROOF = [[-4.38, 28.82], [-1.62, 28.82], [-4.38, 31.58], [-1.62, 31.58]].map(([x, z]) => [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => portsmouth(x + a * 0.1, z + b * 0.1)));
@@ -63,6 +64,8 @@ export default [
   { id: 'turntable-taylor', name: 'Cable car turntable, Bay and Taylor Street', text: 'End of the Powell and Mason line\nThe crew turns every car by hand', at: TAYLOR.at, ground: 3.9, r: 29, top: 2, flat: true, near: 3, face: [0.16, 0.99], free: true, walls: [], open: () => import('./turntables.js').then(m => ({ default: m.default(TAYLOR) })) },
   { id: 'north-beach-library', name: 'North Beach Branch Library', text: 'Opened in 2014 on the triangle between Columbus Avenue, Lombard and Mason Street\nGlass on all three corners lets it glow after dark; architects: Leddy Maytum Stacy', at: [558.97, -126.8], ground: 10.4, r: 31, top: 9.9, flat: true, face: [-0.65, 0.76], free: true,
     ring: LIBRARY, walls: [LIBRARY], doors: BOOKS.map(d => { const a = LIBRARY[d.side], b = LIBRARY[(d.side + 1) % 3]; return [a[0] + (b[0] - a[0]) * d.at, d.y, a[1] + (b[1] - a[1]) * d.at, d.side ? 80.4 : 220.5]; }), open: () => import('./library.js') },
+  { id: 'saints-peter-and-paul', name: 'Saints Peter and Paul Church', text: 'Finished in 1924 on the north side of Washington Square, the church of the Italian fishermen\nThe line across its front is the first of Dante\'s Paradise: the glory of him who moves all things', at: PETER.world(-4, -23.5), ground: 24.6, r: 35.8, top: 58.6, face: [0.166, 0.986], free: true, near: 5,
+    ring: PETER.RING, walls: PETER.WALLS, wallTops: PETER.TOPS, doors: [PETER.DOOR], open: () => import('./peter-paul.js') },
   { id: 'coit', name: 'Coit Tower', text: 'Opened in October 1933 with money Lillie Hitchcock Coit had left to the city she loved\nArchitects: Arthur Brown Jr. and Henry Howard; raw concrete, 170 feet above its terrace\nIn 1934 some two dozen artists painted the walls inside', at: COIT, ground: 91, r: 17.8, top: 52.3, flat: true, face: [-0.256, -0.967], over: [[1205.87, -110.27]],
     ring: ENTRY.ring, walls: ENTRY.walls, wallTops: ENTRY.tops, doors: ENTRY.doors, open: () => import('../../src/world/assets/landmarks/coit/index.js') },
   { id: 'pioneer-park', name: 'Pioneer Park', text: 'Given to the city in 1876 by citizens who had bought the hilltop together\nThe tower has stood in its middle since 1933', ...PARK, flat: true, near: 5, face: [0.966, -0.257], free: true, open: () => import('../../src/world/assets/hill/park.js') },
