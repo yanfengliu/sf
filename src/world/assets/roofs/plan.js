@@ -143,7 +143,7 @@ export function planOf(r) {
     if (h < 0.75) { if (A > 5 && x < (home ? 0.5 : 0.35)) return panels(q, L, S); return light(S > 1.9 && x < 0.75 ? line('skylight_pitched', 3.0, { high: false }) : line(x < 0.88 ? 'skylight_dome' : 'skylight_flat', 1.6, { high: false, across: x >= 0.88 })); }
     if (!home) { if (A > 2) return line('rtu', 3.1, { o: { dye: one(KINDS[NUMBER.rtu].dyes) }, across: 1, high: A < 9 }).forEach(t => { t.hum = 1; }); return as(x < 0.4 ? 'hvac_unit' : x < 0.65 ? 'cooler_unit' : x < 0.85 ? 'duct_elbow' : 'chimney_metal', { high: x > 0.65, o: x >= 0.4 && x < 0.65 ? { dye: '#a9a79c' } : {} }); }
     if (A < 1.6 && old && x < 0.45) return as(x < 0.25 ? 'chimney_brick' : 'chimney_stucco'); if (A < 2.2 && x < 0.62) return as('hvac_unit', { high: false });
-    if (S > 1.25 && A > 2 && (A > 9 || x < 0.4)) return light(A > 10 && L > 5.4 ? line('skylight_lantern', 4.2, { o: wall }) : as('skylight_lantern', { o: wall })); const t = as('stair_head', { o: wall, turn: along + (x < 0.7 ? 0 : Math.PI) }); if (t && !out.hatch && !F.sheds.length) out.hatch = t; return t;
+    if (S > 1.25 && A > 2 && (A > 9 || x < 0.4)) return light(A > 10 && L > 5.4 ? line('skylight_lantern', 4.2, { o: wall }) : as('skylight_lantern', { o: wall })); if (S > 1 && out.hatch?.name === 'stair_head') { const t = as('skylight_lantern', { o: wall }); if (t) return light(t); } /* one way up is enough, the second box gives light */ const t = as('stair_head', { o: wall, turn: along + (x < 0.7 ? 0 : Math.PI) }); if (t && !out.hatch && !F.sheds.length) out.hatch = t; return t;
   }
   // Solar panels in rows, tipped towards the south, their long sides across.
   function panels(q, L, S) {
