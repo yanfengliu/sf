@@ -33,6 +33,12 @@ const read = async f => unpack(fs.readFileSync(new URL('../public/world/' + f, i
   shine(B, 5); assert.equal(beams + discs, 0, 'no headlamps by day'); shine(B, -5); assert(discs > 1000 && discs < 4096, `${discs} discs`); assert(beams > 20 && beams < 384, `${beams} beams`); assert.equal(out, 0); said.push(`${cars.length} cars near: ${discs} discs, ${beams} beams`);
   for (const edge of [300, 700, 1100]) { const [a, b] = handAt(edge); assert(b <= edge && a < b); }
 }
+// ---- lamps along the paths of parks: behind the other things of the city, none beside another lamp
+{
+  const { withParks } = await import('../src/world/things/night/parks.js'), [T] = await read('things.bin'), W = withParks(T), m = W.n - T.n, at = W.data.at.array, lamps = new Map(), key = (x, z) => Math.floor(x / 20) * 4096 + Math.floor(z / 20); assert(m > 900 && m < 2500, `${m} lamps in parks`); for (const [k, d] of Object.entries(W.data)) assert.equal(d.array.length, k === 'at' ? W.n * 2 : W.n, k); assert(same(T.data.at.array, at.subarray(0, T.n * 2)), 'the others keep their numbers and places'); const lamp = i => /^(lamp_|light_|pole_light)/.test(W.kinds[W.data.kind.array[i]]);
+  for (let i = 0; i < W.n; i++) if (lamp(i)) { const k = key(at[i * 2], at[i * 2 + 1]); if (!lamps.has(k)) lamps.set(k, []); lamps.get(k).push(i); } for (let i = T.n; i < W.n; i++) { const x = at[i * 2], z = at[i * 2 + 1]; assert(lamp(i) && x > -9600 && x < 5760 && z > -3600 && z < 11760); for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) for (const j of lamps.get(key(x + a * 20, z + b * 20)) ?? []) assert(j === i || Math.hypot(at[j * 2] - x, at[j * 2 + 1] - z) > 7, 'two lamps on one spot'); } said.push(`${m} lamps along the paths of parks`);
+}
+
 // ---- small lights: shop windows, signs, lanterns, lamps at doors, and the red lamps on tall roofs
 {
   const { smallOf } = await import('../src/world/things/night/small.job.js'), { ALL, pack, unpack: open, PORCH, SMALL_REACH } = await import('../src/engine/lamps.small.table.js'), { GRID } = await import('../src/engine/lamps.table.js'), { unfold } = await import('../src/world/town/record.js'), { openShops } = await import('../src/world/buildings/shops.js'), [l] = await read('land.bin'), ground = sampler({ x0: l.x0, z0: l.z0, res: l.res, W: l.W, H: l.H, k: l.k, b: l.b, a: l.data.city.array });
