@@ -19,7 +19,7 @@ export const RANGE = 230; // metres: further off nobody can tell what hangs ther
 const LINES = 40, PIECES = 512, PARTS = [3, 1, 0.5, 0.25], STEPS = [0.0026, 0.010, 0.030], CLOSE = 0.0011, SHADE = 110, CALM = 0.8; // parts: see woven() in draw.js; steps: from so many metres to a pixel on the next one does; close: nearer than that a stripe would be seen to run round a fold in short straight lines, the mesh is twice as fine; SHADE: so near, a line outside the picture is drawn if its shadow may fall into it; CALM: so many pixels a spot of cloth may be off, at worst
 const table = (w, h, format) => { const t = new THREE.DataTexture(new Float32Array(w * h * (format === THREE.RGFormat ? 2 : 4)), w, h, format, THREE.FloatType); t.needsUpdate = true; return t; }, grade = (q, was, steps) => { let k = steps.findIndex(s => q < s); if (k < 0) k = steps.length; if (was !== undefined && k !== was && Math.abs(k - was) === 1 && Math.abs(q / steps[Math.min(k, was)] - 1) < 0.1) return was; return k; };
 export class Yards {
-  constructor(engine) { this.e = engine; this.moves = true; this.places = [...FIRST]; this.loads = new Map(); this.on = false; this.at = new THREE.Vector3(); this.clear(); guard(this, 'washing', ['update', 'missing', 'flush', 'main', 'shadow']); }
+  constructor(engine) { this.e = engine; this.moves = true; this.places = [...FIRST]; this.loads = new Map(); this.on = false; this.at = new THREE.Vector3(); this.clear(); guard(this, 'washing', ['wash', 'flush', 'main', 'shadow']); }
   // No line hangs, and nothing of them is drawn, until the next update puts them up again
   clear() {
     this.lines = []; this.free = Array.from({ length: PIECES }, (_, i) => PIECES - 1 - i); this.rows = Array.from({ length: LINES }, (_, i) => LINES - 1 - i); this.pose?.clear(); this.at.x = 1e9; this.waits = false; this.short = 0;
@@ -79,10 +79,14 @@ export class Yards {
     if (leap || tight) tidy(); else for (const l of [...this.lines]) if (!keep.has(l.place) && far(l.place) > RANGE + 6) this.drop(l); const there = new Map(this.lines.map(l => [l.place, l])); let put = 0, short = 0;
     for (const [d, p, bare] of want.slice(0, fit)) { const has = there.get(p), stale = has && (has.bare !== bare || !bare && has.day !== day && !p.load); if (has && !stale) continue; if (!leap && has && d < 140 && sees(has.mid.x, has.mid.y, has.mid.z, has.r) >= 0) { this.waits = true; continue; } if (!all && put++ > 1) { this.waits = true; break; } if (has) this.drop(has); if (!this.hang(p, day, bare)) { tidy(); if (!this.hang(p, day, bare)) short++; } } return short;
   }
-  // Before every picture. hour, day: of the city; eye: where the camera is or will be in a moment; all: build everything at once (a still picture, the start of a film); whole: put up all that is missing, though the washing one sees stays as it is
+  // Before every picture. Washing, steam and things stand each behind their own guard: one that goes wrong for good leaves the others as they are. hour, day: of the city; eye: where the camera is or will be in a moment; all: build everything at once (a still picture, the start of a film); whole: put up all that is missing, though the washing one sees stays as it is
   update(hour = 12, day = 179, eye = this.e.camera.position, all = false, whole = all) {
-    const e = this.e, c = e.camera, leap = all || Math.abs(hour - (this.hour ?? -9)) > 0.05 || day !== this.day || this.at.distanceToSquared(eye) > 3600; /* the camera is suddenly somewhere else: everything there at once */ this.hour = hour; this.day = day; this.built = false;
-    c.updateMatrixWorld(); aim(c); if (this.steam) { this.steam.follow(this.roofs?.(), leap || whole); this.steam.update(hour, day, eye); } this.things?.update(eye, whole); if (!this.on) return; const px = this.px.value = 2 * Math.tan(c.fov * Math.PI / 360) / (e.h ?? 1080);
+    const c = this.e.camera, leap = all || Math.abs(hour - (this.hour ?? -9)) > 0.05 || day !== this.day || this.at.distanceToSquared(eye) > 3600; /* the camera is suddenly somewhere else: everything there at once */ this.hour = hour; this.day = day; this.built = false;
+    c.updateMatrixWorld(); aim(c); if (this.steam) { this.steam.follow(this.roofs?.(), leap || whole); this.steam.update(hour, day, eye); } this.things?.update(eye, whole); if (this.on) this.wash(hour, day, eye, leap, whole);
+  }
+  // The washing alone
+  wash(hour, day, eye, leap, whole) {
+    const e = this.e, c = e.camera, px = this.px.value = 2 * Math.tan(c.fov * Math.PI / 360) / (e.h ?? 1080);
     if (leap || whole || this.at.distanceToSquared(eye) > 9 || this.waits) { this.at.copy(eye); this.short = this.choose(hour, day, eye, leap, leap || whole); }
     // How finely each of them is drawn. Outside the picture it may still throw a shadow into it: then its ball is moved away from the sun, as far as the shadow can reach
     const at = c.position, S = this.sets, sun = e.sky.light, reach = sun.y > 0.02 ? Math.min(70, 15 / sun.y) : 0;

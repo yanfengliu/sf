@@ -5,6 +5,7 @@ import { LodSet, assetMaterial } from '../../assets.js';
 import { whole } from '../../flat.js';
 import { furnitureFor, names as listed } from '../furniture.js';
 import { GOODS } from './goods.js';
+import { guard } from './guard.js';
 
 // near: so far it is seen, metres at a field of view of 50 degrees. room: copies. tints: colours of its paint or cloth. r, h: how wide and high it is. to: which side stands against a wall or fence: 'z' its back (+z), 'x' its right (+x, a bicycle leans that way), none: it stands free
 export const THINGS = [
@@ -27,7 +28,9 @@ export async function models(names) {
 }
 export class Things {
   // ground: (x, z) -> how high the ground is there, for things that say no height of their own
-  constructor(engine, ground = () => 0) { this.e = engine; this.ground = ground; this.cells = new Map(); this.tall = []; this.n = 0; this.at = new THREE.Vector3(1e9, 0, 0); this.way = new THREE.Vector3(); this.wide = 0; this.zoom = 0; this.on = false; } // at, way, wide, zoom: for which place, direction, angle to all sides and lens the copies were handed out last
+  constructor(engine, ground = () => 0) { this.e = engine; this.ground = ground; this.cells = new Map(); this.tall = []; this.n = 0; this.at = new THREE.Vector3(1e9, 0, 0); this.way = new THREE.Vector3(); this.wide = 0; this.zoom = 0; this.on = false; guard(this, 'things in the yards', ['update']); } // at, way, wide, zoom: for which place, direction, angle to all sides and lens the copies were handed out last
+  // Nothing stands anywhere until the next update
+  clear() { this.at.x = 1e9; for (const k of this.kinds ?? []) { for (let i = 0; i < k.used; i++) k.pool.set(i, NONE); k.used = k.n = 0; } }
   // from: who builds the models
   async open(from = models) {
     const made = await from(THINGS.map(k => k.name)), kinds = this.kinds = THINGS.filter(k => made[k.name]).map(k => ({ ...k })); for (const k of kinds) { const it = made[k.name]; k.r ??= it.r; k.h ??= it.h; k.colours = k.tints?.map(rgb); const n = it.lods.length; it.lods.forEach((l, i) => { l.far = k.near * STEPS[i + 3 - n]; if (!l.geo.boundingSphere) l.geo.computeBoundingSphere(); }); const b = it.lods[0].geo.boundingSphere; k.pool = new LodSet(this.e, it.lods, Array.from({ length: k.room }, () => ({ m: NONE, tint: WHITE })), { radius: b.radius * 1.02, center: [b.center.x, b.center.y, b.center.z], fade: 0.12, loose: true, far: k.near, shadowFar: k.near }); k.steps = k.pool.F.slice(); k.used = 0; k.ball = [...k.pool.c0.toArray(), k.pool.r0]; }

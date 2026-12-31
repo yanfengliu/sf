@@ -8,7 +8,7 @@ Code: `src/world/assets/yards.js` and `src/world/assets/yards/`. Data: `public/w
 
 For a film: `sf.yards.missing()`. It needs no tick: it puts up washing, steam and things for where the camera stands now and answers how many lines are still missing, 0 when all is there (`app/film/clock.js` asks it before every picture). For a still picture: `await sf.yards.settle(hour, day, eye)`. If the camera leaps by more than 60 m, `update` puts everything up at once by itself.
 
-The renderer calls washing and steam while it draws. An error there must not cost the picture (`guard.js`): it is told, that part is cleared and begins anew with the next picture, and after the third time it stays away.
+The renderer calls washing and steam while it draws. An error there must not cost the picture (`guard.js`): it is told, that part is cleared and begins anew with the next picture, and after the third time it stays away. Washing, steam and the things in the yards stand each behind a guard of their own, so what goes wrong with one leaves the others as they are.
 
 ## Washing
 
