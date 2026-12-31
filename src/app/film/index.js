@@ -8,7 +8,7 @@ import { zoomOf } from '../../world/buildings/near.js';
 import { Cast } from './cast.js';
 import { arrive, gather } from './clock.js';
 import { Found, Stage, paint, run, until } from './events.js';
-import { CLOCK, even, faults, filmOf, fine, irisOf, mark, shotOf, spread, view } from './plan.js';
+import { CLOCK, even, faults, filmOf, fine, goesOn, irisOf, mark, shotOf, spread, view } from './plan.js';
 import { Recorder } from './record.js';
 
 const D = Math.PI / 180, { max, min, abs, round, tan, hypot } = Math, EVERY = 0.004; // hours the sun moves before the light is worked out anew
@@ -135,9 +135,9 @@ export class Film {
     const mine = this.F, keep = { fps: this.F.fps, samples: this.F.samples, size: this.F.size }; this.playing = false; Object.assign(this.F, { fps, samples, size }); let R = null, done = 0; const list = this.F.shots.map((q, i) => i).filter(i => !shots || shots.includes(i)), count = i => { const q = this.F.shots[i], a = max(0, Math.ceil((from - q.start) * fps - 1e-6)), b = min(round(q.length * fps), Math.ceil((to - q.start) * fps - 1e-6)); return [a, max(a, b)]; }, all = list.reduce((n, i) => { const [a, b] = count(i); return n + b - a; }, 0), t0 = performance.now(); this.recording = true; this.onChange?.();
     try {
       await this.mirrors(from, to); R = each ? null : await Recorder.open({ width: size[0], height: size[1], fps, rate }); const sheet = new OffscreenCanvas(size[0], size[1]), g = sheet.getContext('2d', { alpha: false });
-      let ended = -1; for (const i of list) {
-        const [a, b] = count(i); if (b <= a || stop.now) continue; const on = !!this.F.take && ended === i - 1 && a === 0, z = on ? a : a - min(a, round(runup * fps)); // on: one take goes on. Otherwise it begins a little earlier than its first picture
-        if (!await this.go(this.F.shots[i].start + z / fps, { exact: true, on })) break; const q = this.q; if (!on) { this.fit(size); this.e.reset(); } await gather(this.sf); this.gone = q.world(z / fps); ended = b === round(q.length * fps) ? i : -1;
+      let ended = null; for (const i of list) {
+        const [a, b] = count(i); if (b <= a || stop.now) continue; const on = goesOn(this.F.take, ended, i, a), z = on ? a : a - min(a, round(runup * fps)); // on: one take goes on. Otherwise it begins a little earlier than its first picture
+        if (!await this.go(this.F.shots[i].start + z / fps, { exact: true, on })) break; const q = this.q; if (!on) { this.fit(size); this.e.reset(); } await gather(this.sf); this.gone = q.world(z / fps); ended = b === round(q.length * fps) ? i : null;
         for (let k = on ? a : z - 12; k < b && !stop.now; k++) { // a few pictures before the first one, so that shadows, lamps and the eye have settled
           if (k < z) { this.e.shutter ??= new Shutter(); this.e.shutter.open(1, 1 / fps); this.place(q, z / fps); this.watch(q, z / fps); await gather(this.sf); this.e.exposure.uEV.value = this.v.ev; this.e.render(1 / fps, this.sf.clock); continue; }
           if (k < a) { await this.hint(q, k); continue; }

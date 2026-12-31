@@ -5,6 +5,8 @@
 // on: "cab" (or { at: "cab", look: "gripman" }) ties a point to somebody or something of the cast. It is then metres in their own frame (x to their right, y up, z behind them) and travels with them.
 const { max, exp, log, hypot, atan, atan2, tan, PI, abs } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // name: [value when nobody says anything, in steps of factors instead of sums, smallest, largest]
+// Does shot i, recorded from its picture number a on, carry on with what stands on the canvas? Only in a film of one take, straight after the whole of the shot before it. ended: number of the shot that has just been recorded to its end, null: none. The first shot of a recording never does: size, light and shadows have to be set up for it.
+export const goesOn = (take, ended, i, a) => !!take && ended !== null && ended === i - 1 && a === 0;
 export const DIALS = {
   lens: [35, true, 8, 2400], // focal length in millimetres, as on a full-frame camera: 24 wide, 50 like the eye, 200 far away
   fill: [null, true, 0.01, 1e5], // metres across the picture at the point it looks at. The lens follows from it, so what stands there keeps its size however far the camera is. Between a point with `fill` and one with `lens` the one turns into the other
