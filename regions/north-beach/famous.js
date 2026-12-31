@@ -12,7 +12,7 @@ import { COLUMNS as PILLARS, TABLES as GAMES, at as portsmouth } from './portsmo
 import { HYDE, TAYLOR } from './turntables-plan.js';
 import { DOORS as BOOKS, WALLS as LIBRARY } from './library-plan.js';
 import { AT as COIT, ENTRY } from '../../src/world/assets/landmarks/coit/plan.js';
-import { PARK } from '../../src/world/assets/hill/places.js';
+import { PARK, ROUND as HILLTOP } from '../../src/world/assets/hill/places.js';
 const ROOF = [[-4.38, 28.82], [-1.62, 28.82], [-4.38, 31.58], [-1.62, 31.58]].map(([x, z]) => [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => portsmouth(x + a * 0.1, z + b * 0.1)));
 const PLAY = GAMES.map(t => [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => portsmouth(t.x + a * (t.on === 'block' ? 0.48 : 0.42), t.z + b * (t.on === 'block' ? 0.48 : 0.42))));
 const PAVILION = PILLARS.map(([x, z]) => [[-0.24, -0.24], [-0.24, 0.24], [0.24, 0.24], [0.24, -0.24]].map(([a, b]) => portsmouth(x + a, z + b)));
@@ -66,4 +66,5 @@ export default [
   { id: 'coit', name: 'Coit Tower', text: 'Opened in October 1933 with money Lillie Hitchcock Coit had left to the city she loved\nArchitects: Arthur Brown Jr. and Henry Howard; raw concrete, 170 feet above its terrace\nIn 1934 some two dozen artists painted the walls inside', at: COIT, ground: 91, r: 12.7, top: 52.3, flat: true, face: [-0.256, -0.967], over: [[1205.87, -110.27]],
     ring: ENTRY.ring, walls: [ENTRY.wall, ...ENTRY.beside], doors: ENTRY.doors, open: () => import('../../src/world/assets/landmarks/coit/index.js') },
   { id: 'pioneer-park', name: 'Pioneer Park', text: 'Given to the city in 1876 by citizens who had bought the hilltop together\nThe tower has stood in its middle since 1933', ...PARK, flat: true, near: 5, face: [0.966, -0.257], free: true, open: () => import('../../src/world/assets/hill/park.js') },
+  { id: 'telegraph-hill', name: 'Telegraph Hill', text: 'From 1849 a semaphore up here told the town which ships were coming in; the hill is named after it\nThe plinth in the middle of the car park has been empty since 2020', ...HILLTOP, flat: true, near: 5, face: [-0.256, -0.967], free: true, open: () => import('../../src/world/assets/hill/round.js') },
 ];
