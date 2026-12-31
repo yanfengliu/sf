@@ -19,7 +19,8 @@ const MADE_OUT = 20 / 1080, SEEN = .8, FAST = 40, SOON = .25, BATCH = 4, MOVES =
 const { hypot, abs, max, min, floor, sin, tan, PI } = Math, NOW = new Float32Array(ROW), PIC = new Float32Array(ROW), DAY = 86400, LYING = /^(bed|sofabed|pallet)$/, GROUND = /^(floor|tvfloor|play|open)$/, chance = (a, b) => { const v = Math.sin(a * 12.9 + b * 78.2) * 43758.5; return v - floor(v); };
 // Poses nobody has made yet, and what comes closest to them where the usual stand-in would stand on a chair or a bed.
 const STANDIN = { homework: 'write', piano: 'type', sofa: 'sleep', back: 'sleep', belly: 'sleep', sitguitar: 'sit', toys: 'toys' }, BODY = { sit: 'sit', lie: 'sleep', ground: 'legs', stand: 'idle' }, PAIR = { over: 'homework', homework: 'over' };
-const bodyAt = e => (LYING.test(e.kind) ? 'lie' : e.seat ? 'sit' : GROUND.test(e.kind) && POSES[shown(e.clip)]?.body === 'ground' ? 'ground' : 'stand');
+// What a place asks of the body. On the exact spot of a film ('spot') it is as the pose is that the film asks for: they stand, kneel or lie there, or sit if it says how high.
+const bodyAt = e => { if (LYING.test(e.kind)) return 'lie'; const b = e.clip ? POSES[shown(e.clip)]?.body : null, spot = e.kind === 'spot'; return spot && b === 'lie' ? 'lie' : e.seat ? 'sit' : b === 'ground' && (spot || GROUND.test(e.kind)) ? 'ground' : 'stand'; }, sitting = e => e.seat > 0 && bodyAt(e) === 'sit';
 // Were the panes of these rooms given their numbers for the people behind them (../buildings/lives.js)? Rooms planned before those came still have the old ones.
 const MADE = new WeakMap(), made = (h, lives) => { if (!lives) return false; let m = MADE.get(h); if (m === undefined) { const own = new Set(lives); let all = 0, yes = 0; for (const r of h.rooms.values()) for (const [s] of r.votes ?? []) { all++; if (own.has(s)) yes++; } MADE.set(h, m = yes > .9 * all); } return m; };
 export function poseAt(e) { const want = bodyAt(e); for (const n of [e.clip, STANDIN[e.clip]]) if (n && POSES[n]) { const m = shown(n); if (POSES[m].body === want) return m; } return BODY[want]; }
@@ -151,7 +152,7 @@ export class AtHome {
   alone(q) { const o = q.mate; q.mate = null; if (!o || o.mate !== q) return; o.mate = null; if (o.p) { const { to, by, ...on } = o.p.on; this.crowd.change(o.p, { clip: o.pose, on }); } }
   seed(q) { return 11 + q.id % 99991; }
   enter(q) {
-    const { e, pose, keys } = q.coming; Object.assign(q, { at: e, pose, keys, coming: null }); const C = this.crowd, dr = C.draw, sits = e.seat > 0 && !LYING.test(e.kind), p = q.p = C.addStanding({ variant: q.look ?? this.seed(q), clip: q.pose, x: e.x, y: e.y, z: e.z, heading: e.heading, seed: this.seed(q), tall: q.size, age: q.age, ground: null, on: { ...this.poured(q, e.on) }, ...(sits ? { drop: e.seat } : {}) }); q.shown = q.now; q.last = null; q.near = q.new = true; this.present.push(q); this.turnTo(q, q.close); q.mix = 1; q.last = null;
+    const { e, pose, keys } = q.coming; Object.assign(q, { at: e, pose, keys, coming: null }); const C = this.crowd, dr = C.draw, sits = sitting(e), p = q.p = C.addStanding({ variant: q.look ?? this.seed(q), clip: q.pose, x: e.x, y: e.y, z: e.z, heading: e.heading, seed: this.seed(q), tall: q.size, age: q.age, ground: null, on: { ...this.poured(q, e.on) }, ...(sits ? { drop: e.seat } : {}) }); q.shown = q.now; q.last = null; q.near = q.new = true; this.present.push(q); this.turnTo(q, q.close); q.mix = 1; q.last = null;
     dr.out.set(q.keys.rows.subarray(0, ROW), p.row * ROW); dr.fresh(p.row); this.shine(q, this.it.houses.get(q.H.i)?.rooms.get(e.room)); this.pair(q); return p; // the row may have been somebody else's
   }
   leave(q) { if (!q.p) return; q.coming = q.keys && { now: q.shown, e: q.at, pose: q.pose, keys: q.keys, lost: false }; /* should they be seen again in a moment */ this.alone(q); this.crowd.remove(q.p); const k = this.present.indexOf(q); if (k >= 0) this.present.splice(k, 1); q.p = q.at = null; q.near = false; q.shown = -1; }
@@ -160,7 +161,7 @@ export class AtHome {
   // The next thing of the day. In the same place they go over to it as one watches; to another place only while nobody can see them.
   move(q, jumped, eye) {
     const gone = q.now < 0 || q.H.stays[q.now * FIELDS + F.CLIP] < 0, seen = !jumped && this.visible(q, q.at, eye); if (gone) { if (!seen) this.leave(q); return; } const e = line(q.H, q, q.now);
-    if (!jumped && e.place === q.at.place && e.kind === q.at.kind) { const clip = poseAt(e), sits = e.seat > 0 && !LYING.test(e.kind); q.at = e; q.shown = q.now; if (clip !== q.pose) { this.alone(q); q.pose = clip; this.crowd.change(q.p, { clip, on: { ...this.poured(q, e.on) }, x: e.x, y: e.y, z: e.z, heading: e.heading, ...(sits ? { drop: e.seat } : {}) }); this.pair(q); if (q.near) q.keys = null; else this.solve(q); } return; }
+    if (!jumped && e.place === q.at.place && e.kind === q.at.kind) { const clip = poseAt(e), sits = sitting(e); q.at = e; q.shown = q.now; if (clip !== q.pose) { this.alone(q); q.pose = clip; this.crowd.change(q.p, { clip, on: { ...this.poured(q, e.on) }, x: e.x, y: e.y, z: e.z, heading: e.heading, ...(sits ? { drop: e.seat } : {}) }); this.pair(q); if (q.near) q.keys = null; else this.solve(q); } return; }
     if (jumped) { this.leave(q); return; } if (seen || this.visible(q, e, eye) || this.taken(q)) return; if (q.coming?.now !== q.now) { this.call(q); return; } const c = q.coming; if (!c.keys) return; this.leave(q); q.coming = c; if (q.want) this.enter(q);
   }
   // The rooms of a house one may look into from the one where one stands, and how many doors or stairs lie between: whoever is behind walls is not drawn and takes nobody's place among the near ones. null: one stands outside, or in a room that is not built yet.
@@ -177,13 +178,13 @@ export class AtHome {
   // The light of the room where they are, told anew for every picture: what falls there from its windows and lamps, the window or lamp their eyes mirror, and the room with the tables of its windows and lamps.
   shine(q, r) {
     if (!r || r.slot < 0) return; const pane = q.near && q.d < GLINT && q.p.head ? glint(this.it.light, r.slot, q.p.head, this.engine.plain, q.pane ??= { to: [0, 0, 0], half: [0, 0], shine: [0, 0, 0], across: [1, 0] }) : null;
-    const from = q.from ??= { room: r, of: this.it.light }; from.room = r; const e = q.at, y = e.y + (e.seat ? .45 : 1.35);
+    const from = q.from ??= { room: r, of: this.it.light }; from.room = r; const e = q.at, y = e.y + (e.seat ? .45 : bodyAt(e) === 'ground' ? .5 : 1.35);
     this.crowd.lit(q.p, this.it.lightAt(r, e.x, y, e.z), pane, from); // three numbers at the height of the chest for clothes and for everybody farther off; the room itself for a face close to the lens
   }
   // Asks for new pictures of somebody who is there: because they do something else now, or have gone further away.
   solve(q) { const mine = q.solving = {}; this.pictures(q, q.at, q.pose, K => { if (!K || q.solving !== mine || !q.p) return; if (q.keys && !q.near) q.mix = 0; q.keys = K; }); }
   pictures(q, e, pose, put) {
-    const w = this.poser(), id = ++this.number, [n, step] = PICTURES[pose] ?? USUAL, v = this.crowd.variant(q.look ?? this.seed(q)), sits = e.seat > 0 && !LYING.test(e.kind); this.waitsFor.set(id, put); w.postMessage({ id, look: v.id, tall: q.size, age: q.age, seed: this.seed(q), clip: pose, on: this.poured({ H: q.H, pose, at: e }, e.on), x: e.x, y: e.y, z: e.z, heading: e.heading, drop: sits ? e.seat : .45, n, step, at: 0 });
+    const w = this.poser(), id = ++this.number, [n, step] = PICTURES[pose] ?? USUAL, v = this.crowd.variant(q.look ?? this.seed(q)), sits = sitting(e); this.waitsFor.set(id, put); w.postMessage({ id, look: v.id, tall: q.size, age: q.age, seed: this.seed(q), clip: pose, on: this.poured({ H: q.H, pose, at: e }, e.on), x: e.x, y: e.y, z: e.z, heading: e.heading, drop: sits ? e.seat : .45, n, step, at: 0 });
   }
   poser() {
     if (this.pw) return this.pw; const w = this.pw = new Worker(new URL('./athome/poser.worker.js', import.meta.url), { type: 'module' }), A = this.crowd.A; w.onerror = e => console.error('[sf] helper of poses at home', e.message);
@@ -242,7 +243,7 @@ export class AtHome {
   // Puts people of a film into the homes of a house, for the whole day. homes: [{ home, people }]      home: number of the home in the plan; left out, the one nearest to the first `near` of its people
   //   people: [{ age, sex: 1 man, 2 woman, does, near, at, clip, look, tall, mate }]      does: a word of DOING (athome/doing.js) or a list [[from hour, to hour, word], …]; near: [x, y, z] a place in the world they keep close to, such as the window they are to be seen in;
   //   at: kind of place (athome/places.js) they should have, clip: the pose they should show there; look: name of the body (crowd.variants), left out: one that suits; tall: as in the files, 180 is as the body was made
-  //   or exactly there: at: [x, y, z] of the world, y anywhere in the storey; faces: [x, y, z] what they are turned to; seat: how high they sit, left out: they stand; clip and on: pose and its sizes as in ../assets/folk/poses.js; elsewhere on holds only what shall differ from the sizes of their place
+  //   or exactly there: at: [x, y, z] of the world, y anywhere in the storey; faces: [x, y, z] what they are turned to; seat: how high they sit, left out: they stand, kneel or lie, as clip has it; clip and on: pose and its sizes as in ../assets/folk/poses.js; elsewhere on holds only what shall differ from the sizes of their place
   //   or guests in a restaurant, a café or a bar of the house: { shop: true, near: [x, y, z] close to its window, full: 0 to 1, how many of its seats are taken, seed } (athome/shops.js)
   cast(i, homes) {
     for (const k of [...this.sights.keys()]) if (k.startsWith(i + '/')) this.sights.delete(k); if (!homes) { this.casts.delete(i); return; } const A = this.crowd.A, used = new Set(), sexOf = s => (s === 1 || s === 'm' ? 'm' : 'f'), sec = h => ((h + 20) % 24) * 3600; const body = (x, n) => { const l = A.people.map(v => [abs(v.it.age - x.age) + (used.has(v.id) ? 9 : 0) + (v.it.child !== undefined && !!v.it.child !== x.age < 15 ? 40 : 0) + chance(n, v.k), v]).filter(q => q[1].it.sex === sexOf(x.sex)).sort((a, b) => a[0] - b[0]); return l[0][1].id; };
