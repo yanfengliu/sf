@@ -16,7 +16,7 @@ export function spot(me, i, o) {
 // The lowest fingertip of a hand at the place s (in body space), and what it costs to have it under the ground.
 export const lowest = s => { const h = s.g.hand, P = s.g.tips ??= [0, 1, 2, 3, 4].map(f => lin(h, pad(h, s.g.q, f, 0, .0075))); let y = 9; for (const v of P) { K.rot(s.q, 0, v[0], v[1], v[2], V); y = min(y, s.p[1] + V[1]); } return y; }, sunk = (s, y = .001) => (max(0, y - lowest(s)) / .008) ** 2;
 // On spread fingertips: the middle of them at `at` on the ground (its height in at[1]), the hand coming from behind h (level, unit vector).
-export function tent(me, i, at, h, more) { const u = hands(me.b)[i].size, c = cos(.40), s = sin(.40), o = spot(me, i, { g: 'tent', at: [0, 0, 0], F: [h[0] * c, -s, h[2] * c], N: [-h[0] * s, -c, -h[2] * s], own: .3, under: true, ...more }); o.p = [at[0] - h[0] * .135 * u, at[1] + .101 * u, at[2] - h[2] * .135 * u]; return o; }
+export function tent(me, i, at, h, more) { const u = hands(me.b)[i].size, c = cos(.40), s = sin(.40), o = spot(me, i, { g: 'tent', at: [0, 0, 0], F: [h[0] * c, -s, h[2] * c], N: [-h[0] * s, -c, -h[2] * s], own: .3, under: true, ...more }); const [far, high] = more?.g === 'tips' ? [.128, .094] : [.135, .101]; o.p = [at[0] - h[0] * far * u, at[1] + high * u, at[2] - h[2] * far * u]; return o; }
 // The easiest of several places: easiest(k => spot(…), [values of k], cost of a value)
 export const easiest = (f, L, fee = () => 0) => { let best = null, c = 1e9; for (const k of L) { const s = f(k), v = s.strain + fee(k); if (v < c) { c = v; best = s; } } return best; };
 // A place that goes along with the other hand: a is where this hand belongs while the other one is at h (both thought out in body space).
