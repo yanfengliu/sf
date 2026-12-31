@@ -100,7 +100,7 @@ Everything here stays in the city for every visitor. Nothing is a film set: the 
 | M | The bridge from close: bands and hand ropes of the cables, rivets, beacons, ironworkers in the morning | bridge, `src/world/assets/landmarks/bridge` | begun |
 | N | The roofs the film flies over and all others: everyday things, decks, lit skylights | roofs, `src/world/assets/roofs` | begun |
 | O | The foot of Coit Tower and the park round it | hill, `src/world/assets/landmarks/coit` | begun |
-| K | A cat on the blue chair of house 77 that opens one eye, and cats at windows, on steps and garden walls of the whole city | cats, `src/world/assets/cats` | begun |
+| K | A cat on the blue chair of house 77 that opens one eye, and cats at windows, on steps and garden walls of the whole city | cats, `src/world/assets/cats` | lies in the film with every hair and opens its eye there, not yet judged in the film's own pictures; the cats of the city in work |
 | H | Hands and poses: both hands on the grip lever in worn gloves, pouring from a kettle, cooking, washing up, the sofa, the piano, a child with bricks, cards that change hands; room light for everybody indoors | people | grip, pour and driving work; gloves and nails in work |
 
 ## Rules for whoever builds a part
