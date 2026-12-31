@@ -11,9 +11,11 @@ What gives light at night, from where it comes, how strong it is and what it cos
 
 ## Street lamps (src/engine/lamps*.js, src/world/things/lamps*.js)
 
-- 54,368 lamps, all of them drawn and all of them light what stands around them within 38 m, near or far. 58 percent white LED of 3000 K, 33 percent 4000 K on wooden poles, 5 percent 2700 K in historic glass, 2 percent old orange sodium.
+- 60,300 lamps, all of them drawn and all of them light what stands around them within 38 m, near or far. 55 percent white LED of 3000 K, 38 percent 4000 K on wooden poles and parking lots, 4 percent 2700 K in historic glass, 3 percent old orange sodium. Their numbers have 16 bits: there is room for 65,535.
 - Each has a light cell of its own and comes on between 2.4 and 4.4 degrees of sun below the horizon, some twelve minutes in all.
-- 1,340 of them stand along the paths of 129 parks and squares (src/world/things/night/parks.js, made by parks.mjs in six seconds from the walkers' ways and the open map): 211 places from the map, the others by rule, one every 28 m. Wild hills stay dark. They are acorn lamps of 4,400 lumens on posts of 4.2 m, with light to all sides, so the crowns above them are lit from below. The file is 6 KB compressed and comes with the other things of the city, because the posts stand there by day too.
+- Some are not in the city's list and were added by src/world/things/night/parks.mjs (twelve seconds), which writes parks.js beside it, 13 KB compressed. It comes with the other things of the city, because posts stand there by day too.
+  - 1,905 along the paths of 136 parks and squares: 180 places from the open map, the others by rule, one every 22 m beside a path. Wild hills stay dark. They are acorn lamps of 4,400 lumens on posts of 4.2 m, with light to all sides, so crowns above them are lit from below.
+  - 2,771 wooden poles carry a lamp although the list knows none there, and 1,296 posts stand at a curb, their arm over the road: in streets that were darker than the rest of the city, with no lamp within 30 m of the pole or 42 m of the road. Only where a road lies on the ground and has a sidewalk; roads through parks and the Presidio stay dark.
 - An LED lamp of 9,500 lumens sends 1,900 cd onto its street, 120 cd level and 30 cd upwards. The last two used to be nothing, and that is why a hill saw a dark city: real arms and streets tilt, and glass gets dirty.
 
 ## Streets that glow from below (tAround in src/engine/lamps.js, tGlow in lamps.small.js)
@@ -33,7 +35,7 @@ What gives light at night, from where it comes, how strong it is and what it cos
 
 ## Shop windows, signs, lanterns, lamps at doors (src/engine/lamps.small*.js, src/world/things/night/small*.js)
 
-- 136,980 small lights by rule from the numbers that draw the houses: 29,035 show windows and lobbies (130 cd for every metre of front and two metres of height, up to three and a half times that behind tall glass, lobbies 1.6 times as much, in the white of that shop; a front wider than 12.5 m has several), 11,696 lit boxes, 5,435 signs across the pavement, 2,783 rows of lamps over a board, neon, the word OPEN, 38 strings of lanterns, 80,328 lamps beside garage doors, at back doors and over the doors on roofs.
+- 142,900 small lights by rule from the numbers that draw the houses: 29,035 show windows and lobbies (130 cd for every metre of front and two metres of height, up to three and a half times that behind tall glass, lobbies 1.6 times as much, in the white of that shop; a front wider than 12.5 m has several), 11,696 lit boxes, 5,435 signs across the pavement, 2,783 rows of lamps over a board, neon, the word OPEN, 38 strings of lanterns, 86,248 lamps beside garage doors, at back doors and over 80 of 100 doors on roofs.
 - A window or a sign is a line of light: its pool on the pavement is as long as the shop is wide. What it throws is as strong as what it shows: 150 cd/m² for a lit box, coloured by its plastic.
 - Shops go dark one by one after closing time as their windows do; the lamp at the door goes out in half of the houses towards midnight; signs stay.
 - Every square of 16 m has a list of those that reach it, so all of them are lit at any distance. 10 MB in memory and on the card, made by a helper in four seconds when the sun is lower than 3.5 degrees. A film and a still picture wait for it (engine.baking).
@@ -43,6 +45,11 @@ What gives light at night, from where it comes, how strong it is and what it cos
 ## Red lamps on roofs (src/world/things/floods.js, places from night/small.job.js)
 
 - Two steady red ones of 65 cd at the edge of the highest roof of everything from 95 m on and of 35 to 90 percent of the houses from 61 m on; a slow flash of 2,000 cd from 150 m on, or where a hill lifts a tower as high. The Golden Gate Bridge has its own (assets/landmarks/bridge).
+
+## What it costs
+
+- Measured at 2560 by 1440, 146 m up with the whole city in view (film, 45.5 s): street lamps 0.08 ms, small lights 0.06 ms, the points of both 0.06 ms, cars from afar 0.01 ms. Together 0.2 ms of a picture of 9.7 ms.
+- On the main thread 0.04 ms for 1,100 cars around the camera and next to nothing for the rest. The loop over the cars asks first whether a car is too far or out of the picture and makes nothing new in memory; before that it took 0.3 ms.
 
 ## Checks
 
