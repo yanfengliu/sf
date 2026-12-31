@@ -39,8 +39,8 @@ const NEAR = 95, NET = 2.5, POUR = 2; // metres from which on rooms can be made 
 function home(sf, F, o, frames) {
   const R = sf.inside, H = sf.athome, { house, from = 0, to = F.length } = o, at = t => { const q = F.at(t); return view(F, q, t - q.start, frames(F.world(t))).at; }; let asked = null, way = o.way ?? null;
   for (const q of o.open ?? []) R?.openings?.set(house, q.no ?? q.at, q.k ?? 1, { lift: q.lift ?? 1, up: CLOCK + F.world(q.t ?? from) - NET }); if (o.homes) H?.cast(house, o.homes); if (o.pour !== undefined) R?.pour?.(house, CLOCK + F.world(o.pour) - POUR);
-  const quit = () => { if (asked) R.along(null); asked = null; }, acts = o.homes?.length && H?.act; // sees, turns, laughs, dips, cue: what they do besides, by the film's own seconds (act() in ../../world/life/athome.js)
-  return { it: R, frame: () => null, set: w => { const now = when(F, w); if (acts) H.act(house, now, at(max(0, min(F.length, now))));
+  const quit = () => { if (asked) R.along(null); asked = null; }, acts = o.homes?.length && H?.act; // sees, turns, laughs, dips, cue: what they do besides, by the film's own seconds (act() in ../../world/life/athome.js); they can turn to anybody who stands before them in the cast, to a bird for instance, a tenth of a second late
+  return { it: R, frame: () => null, set: w => { const now = when(F, w); if (acts) { const seen = frames(F.world(max(0, now - .1))); H.act(house, now, at(max(0, min(F.length, now))), who => seen(who)?.([0, 0, 0]) ?? null); }
     if (!R?.along) return; const t = now; if (t < from - 6 || t > to + 0.5) return quit(); if (asked) return; way ??= Array.from({ length: Math.ceil((to - from) / 0.25) + 1 }, (_, i) => at(min(to, from + i * 0.25)));
     const p = at(max(0, min(F.length, t))); if (way.some(q => hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < NEAR)) asked = R.along(way, { most: 60000 });
   }, leave: () => { quit(); for (const q of o.open ?? []) R?.openings?.clear(house, q.no ?? q.at); if (o.homes) H?.cast(house, null); if (o.pour !== undefined) R?.pour?.(house, null); } };
