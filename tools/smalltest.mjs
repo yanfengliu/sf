@@ -16,7 +16,8 @@ import { rng } from '../src/world/assets/garden/math.js';
 import { gust, limbAt, leanAt, vnoise } from '../src/world/assets/garden/small/air.js';
 import { TOP, bowed, hydrangeaLods, leaves as pairsOf, longOf, sideOf, skeleton } from '../src/world/assets/garden/hydrangea.js';
 import { head as build } from '../src/world/assets/garden/small/flower.js';
-import { Blooms } from '../src/world/assets/garden/small/blooms.js';
+import { Blooms, material as petals } from '../src/world/assets/garden/small/blooms.js';
+import { beat } from '../src/engine/shutter.js';
 import { Foliage } from '../src/world/assets/garden/small/foliage.js';
 import * as Leaf from '../src/world/assets/garden/small/leaf.js';
 import { Act } from '../src/world/assets/garden/small/bee/act.js';
@@ -139,6 +140,10 @@ class Bed extends Blooms { constructor() { super({}, { flowers: [{ variant: 0, t
   ways[1].remove(); const two = S.foliage.gone.length; ok('each way gives back its own leaves', two < one && two > 0, `${one} ${two}`); plain.remove(); ways[0].remove(); ways[0].remove(); bee.remove(); ok('nothing of it stays when the film is over', all().every(n => n === 0), all().join());
   // one bee is called to a flower for a second of the clock; the next one takes its place
   S.update(0, 1000); ok('nobody is there who was not called', S.frame('bee') === null); S.stage({ flower: at, bee: 3, land: 1000 }); S.stage({ flower: at, bee: 4, land: 1001 }); S.update(0, 1000.9); const air = S.frame('bee'); S.update(0, 1001.5); const f = S.frame('bee'); ok('a bee that is called comes to the nearest flower', S.bees.all.size === 1 && dist(f.at, bed.round(at, 0.3)[0][1].mid) < 0.2 && air.at[1] > f.at[1] - 0.05 && near(Math.hypot(...f.ahead), 1, 1e-9) && near(Math.hypot(...f.up), 1, 1e-9), JSON.stringify(f)); S.staged.remove(); ok('and leaves nothing behind', all().every(n => n === 0), all().join()); ok('nobody comes where no flower stands', S.stage({ flower: [0, 0, 0], land: 1 }) === null && S.frame('bee') === null);
+}
+// ---- One of four cells in the shade of a petal lets the sun through, and over the moments of one picture each of the four equally often. The numbers of the moments lie a little beside whole ones; the line of the shader itself is asked
+{
+  const how = /\(s >> 3\) \+ (.+?)\) & 3\) == 0\) discard/.exec(petals({}).shadow.fragmentShader)?.[1] ?? '', cell = new Function('uFrameNo', `return ${how.replace(/\bint\(/g, 'Math.trunc(').replace(/\bfloor\(/g, 'Math.floor(')}`), odd = []; for (const n of [8, 12, 16, 24, 32]) for (let k = 0; k < 9; k++) { const c = [0, 0, 0, 0]; for (let i = 0; i < n; i++) c[cell(beat(i, n, k)) & 3]++; if (c.some(x => x !== n / 4)) odd.push(`${n}: ${c.join(' ')}`); } ok('the sun comes evenly through a petal in every picture', how.length > 5 && odd.length === 0, odd[0] ?? how);
 }
 // ---- A head is as old from near as from afar: what is withered stays brown up to its crown, what has just opened stays green all over
 {

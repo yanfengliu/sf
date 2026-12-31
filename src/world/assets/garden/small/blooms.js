@@ -98,8 +98,8 @@ void main() {
   else { float dust = vnoise(at.xy * 24.0 + at.z * 19.0); c = mix(vec3(0.66, 0.58, 0.40), vec3(0.86, 0.82, 0.68), dust) * (0.7 + 0.5 * f); rough = 0.95; }
   petals(min(c, vec3(0.93)), N, ao);
 }`;
-// A petal lets a quarter of the sun through: one in four of the cells of its shadow stays open, in an even pattern that every petal begins elsewhere and every picture shifts, so that it leaves no grain.
-const SHADE = /* glsl */`flat in float vSort; uniform float uFrameNo; out vec4 o; void main() { int s = int(vSort + 0.5); ivec2 p = ivec2(gl_FragCoord.xy); if ((s & 7) < 2 && ((p.x + 2 * p.y + (s >> 3) + int(uFrameNo)) & 3) == 0) discard; o = vec4(1.0); }`;
+// A petal lets a quarter of the sun through: one in four of the cells of its shadow stays open, in an even pattern that every petal begins elsewhere and every picture shifts, so that it leaves no grain. The number of a moment lies a little beside a whole one (beat() in engine/shutter.js), so it is rounded, not cut.
+const SHADE = /* glsl */`flat in float vSort; uniform float uFrameNo; out vec4 o; void main() { int s = int(vSort + 0.5); ivec2 p = ivec2(gl_FragCoord.xy); if ((s & 7) < 2 && ((p.x + 2 * p.y + (s >> 3) + int(floor(uFrameNo + 0.5))) & 3) == 0) discard; o = vec4(1.0); }`;
 
 export const material = uniforms => gMaterial({ name: 'bloom', vert: VERT, frag: FRAG.replace('aoShare(vU.y)', 'smoothstep(0.5, 0.0, vU.y)'), shadowFrag: SHADE, uniforms, side: THREE.DoubleSide });
 // The pushes of now and those of one picture ago, side by side for every petal: [who, now, then]
