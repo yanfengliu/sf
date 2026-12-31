@@ -30,7 +30,7 @@ export const MODELS = {
   async wires({ sheet, lines }) { const { useSheet } = await import('./assets/furniture/lib.js'), { lineWires } = await PARTS.poles(); useSheet(sheet); return lines.map(({ poles, ...o }) => lineWires(poles, o).sets.map(w => ({ geo: flat(w.geo), length: w.length }))); },
   // Things along the street and stacks of signs, each with its levels of detail.
   async furniture({ sheet, things, signs }) {
-    const { get, forget, useSheet, radiusOf } = await import('./assets/furniture/lib.js'), { streetSign, faceOf, stackOf } = await import('./assets/furniture/signs.js'); await Promise.all(['poles', 'kerb', 'rails', 'walls', 'roof', 'city', 'cafe', 'gates', 'bikes'].map(n => PARTS[n]())); useSheet(sheet);
+    const { get, forget, names, useSheet, radiusOf } = await import('./assets/furniture/lib.js'), { streetSign, faceOf, stackOf } = await import('./assets/furniture/signs.js'); await Promise.all(['poles', 'kerb', 'rails', 'walls', 'city', 'cafe', 'gates', 'bikes'].map(n => PARTS[n]())); if (things.some(n => !names().includes(n))) await PARTS.roof(); /* the things of the roofs only when somebody asks for one */ useSheet(sheet);
     const out = { things: {}, signs: {} }; for (const n of things) { out.things[n] = item(get(n)); forget(n); } for (const [k, { on, ...o }] of Object.entries(signs)) { const keys = [o.code].flat(); keys.forEach(faceOf); out.signs[k] = item(streetSign(on ? { ...o, pole: stackOf(keys).map(y => radiusOf(on[0], on[1] + y)) } : o)); } return out;
   },
 };
