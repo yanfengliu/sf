@@ -2,7 +2,8 @@
 // points of the body, so it goes wherever the graphics card has put those (deform.js), and nothing here has to know about poses. Pure numbers: runs in helpers off the main thread, knows nothing about three.js.
 //   apart(it)       while the people are put together (assemble.js): what lies round both hands of a body, and its triangles in an order in which hands, or all that a glove covers, can be left out
 //   side(part, i)   one hand of that, 0 left, 1 right, ready to be worked on: T triangles over points, C the same over corners (a point with its place in the pictures, W: which point)
-//   smoothed(h, r)  its skin made fine: { L: sums, T: triangles, n, near: neighbours }
+//   smoothed(h, r)  its skin made fine: { L: sums, T: triangles, n, near: neighbours, rim: which points lie on its edge }. stiff: that edge stays where the body has it
+//   pictured(h, r)  where the corners of those triangles lie in the pictures of the body
 //   frames(h)       the directions of the hand and the line of every finger;   onFinger(f, p): where a place lies on it
 import { B, COUNT } from './rig.js';
 export const NAMES = ['index', 'mid', 'ring', 'pinky', 'thumb'], MOST = 16; // points in one sum
@@ -26,14 +27,14 @@ export function apart(it) {
   const order = [[], [], []]; for (let t = 0; t < nt; t++) { const k = kind[t]; order[k === 3 ? 2 : k === 2 || k === 1 && min(far[W[I[t * 3]]], far[W[I[t * 3 + 1]]], far[W[I[t * 3 + 2]]]) > HIDDEN ? 1 : 0].push(t); } const idx = new I.constructor(I.length); let o = 0; for (const L of order) for (const t of L) for (let c = 0; c < 3; c++) idx[o++] = I[t * 3 + c];
   // A copy of what lies there, for both sides one after the other.
   const put = new Int32Array(n).fill(-1), at = new Int32Array(it.m).fill(-1), id = [], T = [], K = [], C = [], np = [0, 0], nc = [0, 0], nk = [0, 0]; for (const i of [0, 1]) { for (const t of own) { if (mine[W[I[t * 3]]] !== i + 1) continue; for (let c = 0; c < 3; c++) { const w = I[t * 3 + c], v = W[w]; if (put[v] < 0) { put[v] = np[i]++; id.push(v); } if (at[w] < 0) { at[w] = nc[i]++; C.push(w); } T.push(at[w]); } K.push(kind[t]); nk[i]++; } }
-  const m = id.length, part = { points: np, corners: nc, tris: nk, id: Uint16Array.from(id), P: new Float32Array(m * 3), N: new Int8Array(m * 3), bone: new Uint8Array(m * 4), wgt: new Uint8Array(m * 4), type: new Uint8Array(m), W: Uint16Array.from(C, w => put[W[w]]), uv: new Uint16Array(C.length * 2), T: Uint16Array.from(T), kind: Uint8Array.from(K), bind: Float32Array.from(bind) }; const N = d.N.array, G = d.wgt.array, U = d.uv.array, top = N instanceof Int8Array ? 1 : 127 / 32767;
+  const m = id.length, part = { thin: Uint8Array.from(id, v => d.thin.array[v]), points: np, corners: nc, tris: nk, id: Uint16Array.from(id), P: new Float32Array(m * 3), N: new Int8Array(m * 3), bone: new Uint8Array(m * 4), wgt: new Uint8Array(m * 4), type: new Uint8Array(m), W: Uint16Array.from(C, w => put[W[w]]), uv: new Uint16Array(C.length * 2), T: Uint16Array.from(T), kind: Uint8Array.from(K), bind: Float32Array.from(bind) }; const N = d.N.array, G = d.wgt.array, U = d.uv.array, top = N instanceof Int8Array ? 1 : 127 / 32767;
   for (let q = 0; q < m; q++) { const v = id[q]; for (let c = 0; c < 3; c++) { part.P[q * 3 + c] = lo[c] + Q[v * 3 + c] / 65535 * span[c]; part.N[q * 3 + c] = N[v * 3 + c] * top; } for (let c = 0; c < 4; c++) { part.bone[q * 4 + c] = bone[v * 4 + c]; part.wgt[q * 4 + c] = G[v * 4 + c]; } part.type[q] = type[v]; } C.forEach((w, q) => { part.uv[q * 2] = U[w * 2]; part.uv[q * 2 + 1] = U[w * 2 + 1]; });
   return { idx, hand: order[2].length, glove: order[1].length + order[2].length, rings: [...rings], part };
 }
 export function side(part, i) {
   const s = 'LR'[i], a = i ? part.points[0] : 0, n = part.points[i], t = i ? part.tris[0] : 0, m = part.tris[i], c = i ? part.corners[0] : 0, W = part.W.subarray(c, c + part.corners[i]), C = part.T.subarray(t * 3, (t + m) * 3), J = q => three(part.bind, B[q + s]), wrist = J('hand'), A = unit(sub(wrist, J('fore'))), bone = part.bone.subarray(a * 4, (a + n) * 4), tip = new Uint8Array(n); // tip: 1 + the finger whose last bone moves a point
   for (let v = 0; v < n; v++) NAMES.forEach((q, j) => { if (bone[v * 4] === B[q + 3 + s]) tip[v] = j + 1; });
-  return { i, n, id: part.id.subarray(a, a + n), P: part.P.subarray(a * 3, (a + n) * 3), N: Float32Array.from(part.N.subarray(a * 3, (a + n) * 3), x => x / 127), bone, wgt: part.wgt.subarray(a * 4, (a + n) * 4), type: part.type.subarray(a, a + n), T: Uint16Array.from(C, w => W[w]), C, W, uv: part.uv.subarray(c * 2, (c + W.length) * 2), kind: part.kind.subarray(t, t + m), tip, wrist, A, k: len(sub(J('mid1'), wrist)) / .096, J: NAMES.map(f => [1, 2, 3].map(q => J(f + q))) };
+  return { i, n, id: part.id.subarray(a, a + n), thin: part.thin.subarray(a, a + n), P: part.P.subarray(a * 3, (a + n) * 3), N: Float32Array.from(part.N.subarray(a * 3, (a + n) * 3), x => x / 127), bone, wgt: part.wgt.subarray(a * 4, (a + n) * 4), type: part.type.subarray(a, a + n), T: Uint16Array.from(C, w => W[w]), C, W, uv: part.uv.subarray(c * 2, (c + W.length) * 2), kind: part.kind.subarray(t, t + m), tip, wrist, A, k: len(sub(J('mid1'), wrist)) / .096, J: NAMES.map(f => [1, 2, 3].map(q => J(f + q))) };
 }
 
 // ---- sums of points
@@ -41,18 +42,23 @@ class Sums { constructor(n) { this.L = Array.from({ length: n }, (_, i) => ({ i:
   mix(parts) { const { at, seen, L } = this; seen.length = 0; for (let q = 0; q < parts.length; q += 2) { const s = L[parts[q]], w = parts[q + 1]; for (let k = 0; k < s.i.length; k++) { const j = s.i[k]; if (at[j] === 0) seen.push(j); at[j] += w * s.w[k]; } } const i = [], w = []; for (const j of seen) { if (abs(at[j]) > 1e-9) { i.push(j); w.push(at[j]); } at[j] = 0; } return { i, w }; } }
 const key = (a, b) => a < b ? a * 1048576 + b : b * 1048576 + a, edges = T => { const E = new Map(); for (let t = 0; t < T.length; t += 3) for (let c = 0; c < 3; c++) { const a = T[t + c], b = T[t + (c + 1) % 3], k = key(a, b), e = E.get(k); if (e) e.d = T[t + (c + 2) % 3]; else E.set(k, { a, b, c: T[t + (c + 2) % 3], d: -1 }); } return E; };
 const round = (E, n) => { const near = Array.from({ length: n }, () => []), rim = Array.from({ length: n }, () => []); for (const { a, b, d } of E.values()) { near[a].push(b); near[b].push(a); if (d < 0) { rim[a].push(b); rim[b].push(a); } } return { near, rim }; }, beta = k => (.625 - (.375 + .25 * cos(2 * PI / k)) ** 2) / k;
-function split(S, T, n) {
-  const E = edges(T), { near, rim } = round(E, n), L = []; for (let v = 0; v < n; v++) { const N = near[v], R = rim[v]; if (!N.length) { L.push(null); continue; } if (R.length > 1) { L.push(S.mix([v, .75, R[0], .125, R[1], .125])); continue; } const b = beta(N.length), q = [v, 1 - N.length * b]; for (const x of N) q.push(x, b); L.push(S.mix(q)); }
+function split(S, T, n, stiff) {
+  const E = edges(T), { near, rim } = round(E, n), L = []; for (let v = 0; v < n; v++) { const N = near[v], R = rim[v]; if (!N.length) { L.push(null); continue; } if (R.length > 1) { L.push(S.mix(stiff ? [v, 1] : [v, .75, R[0], .125, R[1], .125])); continue; } const b = beta(N.length), q = [v, 1 - N.length * b]; for (const x of N) q.push(x, b); L.push(S.mix(q)); }
   let m = n; const id = new Map(); for (const [k, { a, b, c, d }] of E) { id.set(k, m++); L.push(S.mix(d >= 0 ? [a, .375, b, .375, c, .125, d, .125] : [a, .5, b, .5])); } const O = new Int32Array(T.length * 4); for (let t = 0, q = 0; t < T.length; t += 3, q += 12) { const a = T[t], b = T[t + 1], c = T[t + 2], x = id.get(key(a, b)), y = id.get(key(b, c)), z = id.get(key(c, a)); O.set([a, x, z, x, b, y, z, y, c, x, y, z], q); } S.L = L; return { T: O, n: m };
 }
 // The biggest shares of a sum, which again add up to one.
 const least = s => { if (s.i.length <= MOST) return s; const o = s.i.map((i, q) => [i, s.w[q]]).sort((a, b) => abs(b[1]) - abs(a[1])).slice(0, MOST), t = o.reduce((a, b) => a + b[1], 0); return { i: o.map(e => e[0]), w: o.map(e => e[1] / t) }; };
 export const blend = parts => { const m = new Map(); for (const [s, w] of parts) if (w) s.i.forEach((x, q) => m.set(x, (m.get(x) ?? 0) + w * s.w[q])); return least({ i: [...m.keys()], w: [...m.values()] }); };
-export function smoothed(h, rounds = 2) {
-  const src = []; for (let t = 0; t < h.kind.length; t++) if (h.kind[t] === 3) src.push(h.T[t * 3], h.T[t * 3 + 1], h.T[t * 3 + 2]); const S = new Sums(h.n); let T = Int32Array.from(src), n = h.n; for (let r = 0; r < rounds; r++) ({ T, n } = split(S, T, n));
+export function smoothed(h, rounds = 2, stiff = false) {
+  const src = []; for (let t = 0; t < h.kind.length; t++) if (h.kind[t] === 3) src.push(h.T[t * 3], h.T[t * 3 + 1], h.T[t * 3 + 2]); const S = new Sums(h.n); let T = Int32Array.from(src), n = h.n; for (let r = 0; r < rounds; r++) ({ T, n } = split(S, T, n, stiff));
   // Where the points end up if one went on for ever; then without the places in the row that nothing uses.
-  const { near, rim } = round(edges(T), n), L = [], to = new Int32Array(n).fill(-1), N = []; for (let v = 0; v < n; v++) { const M = near[v], R = rim[v]; if (!M.length) continue; to[v] = L.length; N.push(M); if (R.length > 1) { L.push(least(S.mix([v, 2 / 3, R[0], 1 / 6, R[1], 1 / 6]))); continue; } const g = 1 / (3 / (8 * beta(M.length)) + M.length), q = [v, 1 - M.length * g]; for (const x of M) q.push(x, g); L.push(least(S.mix(q))); }
-  return { L, T: T.map(v => to[v]), n: L.length, near: N.map(M => M.map(v => to[v])) };
+  const { near, rim } = round(edges(T), n), L = [], to = new Int32Array(n).fill(-1), N = [], edge = []; for (let v = 0; v < n; v++) { const M = near[v], R = rim[v]; if (!M.length) continue; to[v] = L.length; N.push(M); edge.push(R.length > 1); if (R.length > 1) { L.push(least(S.mix(stiff ? [v, 1] : [v, 2 / 3, R[0], 1 / 6, R[1], 1 / 6]))); continue; } const g = 1 / (3 / (8 * beta(M.length)) + M.length), q = [v, 1 - M.length * g]; for (const x of M) q.push(x, g); L.push(least(S.mix(q))); }
+  return { L, T: T.map(v => to[v]), n: L.length, near: N.map(M => M.map(v => to[v])), rim: edge };
+}
+// Straight inside every triangle of the body, so the pictures stay where they are. Two numbers, 0 to 65535, for each corner in the order of T.
+export function pictured(h, rounds = 2) {
+  let U = []; for (let t = 0; t < h.kind.length; t++) if (h.kind[t] === 3) for (let c = 0; c < 3; c++) { const q = h.C[t * 3 + c] * 2; U.push(h.uv[q], h.uv[q + 1]); }
+  for (let r = 0; r < rounds; r++) { const V = new Float32Array(U.length * 4); for (let t = 0, o = 0; t < U.length; t += 6) { const [a, b, c] = [0, 2, 4].map(q => [U[t + q], U[t + q + 1]]), half = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], x = half(a, b), y = half(b, c), z = half(c, a); for (const p of [a, x, z, x, b, y, z, y, c, x, y, z]) { V[o++] = p[0]; V[o++] = p[1]; } } U = V; } return U;
 }
 export const sums = (L, P) => { const o = new Float32Array(L.length * 3); L.forEach(({ i, w }, v) => { for (let k = 0; k < i.length; k++) for (let c = 0; c < 3; c++) o[v * 3 + c] += w[k] * P[i[k] * 3 + c]; }); return o; };
 export const units = N => { for (let v = 0; v < N.length; v += 3) { const l = 1 / (hypot(N[v], N[v + 1], N[v + 2]) || 1); N[v] *= l; N[v + 1] *= l; N[v + 2] *= l; } return N; };
@@ -78,3 +84,7 @@ export function shrunk(h, L, N) {
 }
 // ---- for the graphics card: sixteen numbers for each point, below 65536 which point of the body, above it the share
 export function packed(L, id) { const row = 256, o = new Uint32Array(Math.ceil(L.length / row) * row * MOST); L.forEach(({ i, w }, v) => { let rest = 65535; const S = i.map((x, q) => [x, Math.round(w[q] * 65535)]).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]); for (const e of S) rest -= e[1]; if (S.length) S[0][1] = clamp(S[0][1] + rest, 1, 65535); S.slice(0, MOST).forEach(([x, s], q) => { o[v * MOST + q] = id[x] + s * 65536; }); }); return o; }
+// The same for both hands in one row, id: whose numbers each sum goes by.
+export const joined = (L, id) => { const o = new Uint32Array(Math.ceil(L.length / 256) * 256 * MOST); let a = 0; while (a < L.length) { let b = a; while (b < L.length && id[b] === id[a]) b++; o.set(packed(L.slice(a, b), id[a]).subarray(0, (b - a) * MOST), a * MOST); a = b; } return o; };
+// For every joint of a hand the two bones it lies between and which way they run at rest: from this follows how far it is bent.
+export const joints = (fr, i) => fr.finger.flatMap((f, j) => [1, 2, 3].map(q => { const b = [q === 1 ? B['hand' + 'LR'[i]] : B[NAMES[j] + (q - 1) + 'LR'[i]], B[NAMES[j] + q + 'LR'[i]]], a = q === 1 ? j < 4 ? fr.F : f.D[0] : f.D[q - 2]; return [...b, ...a, ...f.D[q - 1]]; }));

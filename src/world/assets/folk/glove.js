@@ -1,7 +1,7 @@
 // Worn leather gloves round the hands of somebody: one size bigger than the hand, seams along the fingers, three rows of stitches on the back, a wide cuff of its own that goes over the sleeve, its edge bound with a band that has come loose here and there.
 // Pure numbers, made in a helper (hands.worker.js). What the leather looks like is worked out in the shader (fine.js) from where a place lies: round and along its finger, how far from a joint, from a seam, from a row of stitches.
-import { B } from './rig.js'; import { PART } from './leather.js';
-import { side, smoothed, sums, units, frames, onFinger, shrunk, even, blend, packed, chance, clamp, ease, lerp, add, sub, mul, dot, cross, len, unit, off, three, NAMES, REACH } from './hands.js';
+import { PART } from './leather.js';
+import { side, smoothed, sums, units, frames, onFinger, shrunk, even, blend, joined, joints, chance, clamp, ease, lerp, add, sub, mul, dot, cross, len, unit, off, three, REACH } from './hands.js';
 const { sin, cos, min, max, PI, abs, atan2, asin, floor, round, exp } = Math;
 const AROUND = 128; // points round the cuff
 // How far up the arm the rows of the cuff lie, metres from the wrist, the fingers are ahead: outside, then turned round the edge and back on the inside. The band round its edge begins at -.0455.
@@ -76,9 +76,8 @@ export function glove(part, seed = 1) {
     const gone = fine.near.map((_, v) => dot(sub(three(at, v), h.wrist), h.A) < .0145 * k && fr.flat(three(at, v))[1] < .017 * k); for (let t = 0; t < fine.T.length; t += 3) if (!(gone[fine.T[t]] && gone[fine.T[t + 1]] && gone[fine.T[t + 2]])) T.push(first + fine.T[t], first + fine.T[t + 1], first + fine.T[t + 2]);
     fine.L.forEach((s, v) => { const o = on.on[v]; L.push(s); id.push(h.id); O.push(0, 0, 0, on.d[v]); P.push(...fr.flat(three(G, v)).map(x => x * mm), o.seam); M.push(...fr.turn(three(N, v)), PART.HAND); Q.push(...m.Q.subarray(v * 4, v * 4 + 4)); S.push(...m.S.subarray(v * 4, v * 4 + 4)); W.push(...m.W.subarray(v * 4, v * 4 + 4)); });
     for (const { V, T: F } of [c, th]) { first = L.length; for (const t of F) T.push(first + t); for (const v of V) { const cloth = v.part === PART.THREAD, low = dot(v.n, fr.N); L.push(v.s); id.push(h.id); O.push(...v.e, 0); P.push(...fr.flat(v.p).map(x => x * mm), v.hand); M.push(...fr.turn(v.n), v.part); Q.push(cloth ? v.l * 1000 : (v.x - .5) * 2 * PI * c.mean * 1000, v.u * 1000, 90, 0); S.push(90, 90, 0, h.i * 15); W.push(clamp(.20 + .28 * ease(-.030, -.056, v.u) + .35 * ease(-.2, .8, low)), clamp(ease(-.052, -.057, v.u) + ease(.019, .021, v.u)), cloth ? 0 : v.near ?? 0, 0); } }
-    axes.push(...fr.S, ...fr.F, ...fr.N); turn.push(...fr.finger.flatMap((f, j) => [1, 2, 3].map(q => { const b = [q === 1 ? B['hand' + 'LR'[i]] : B[NAMES[j] + (q - 1) + 'LR'[i]], B[NAMES[j] + q + 'LR'[i]]], a = q === 1 ? j < 4 ? fr.F : f.D[0] : f.D[q - 2]; return [...b, ...a, ...f.D[q - 1]]; })));
+    axes.push(...fr.S, ...fr.F, ...fr.N); turn.push(...joints(fr, i));
   }
   const n = L.length, whole = (A, s) => Int16Array.from(A, x => clamp(round(x * s), -32767, 32767));
   return { n, sums: joined(L, id), aO: Float32Array.from(O), aP: whole(P.map((x, q) => q % 4 === 3 ? x * 256 : x), 64), aM: Int8Array.from(M, (x, q) => q % 4 === 3 ? x : round(x * 127)), aQ: whole(Q.map((x, q) => q % 4 === 3 ? x * 256 : x), 64), aS: whole(S.map((x, q) => q % 4 === 3 ? x / 64 : x), 64), aW: Uint8Array.from(W, x => round(clamp(x) * 255)), T: n > 65535 ? Uint32Array.from(T) : Uint16Array.from(T), turn: Float32Array.from(turn.flat()), hands: Float32Array.from(axes) };
 }
-const joined = (L, id) => { const o = new Uint32Array(Math.ceil(L.length / 256) * 256 * 16); let a = 0; while (a < L.length) { let b = a; while (b < L.length && id[b] === id[a]) b++; o.set(packed(L.slice(a, b), id[a]).subarray(0, (b - a) * 16), a * 16); a = b; } return o; };
