@@ -19,7 +19,8 @@ void main() {
 
 export class Homes {
   constructor(sf) { this.sf = sf; this.n = 0; this.target = rt(12, N, { filter: 1003 /* the nearest texel */ }); this.texture = this.target.texture; this.pass = null; this.opening = null; }
-  open() { return this.opening ??= (async () => { const e = this.sf.engine, [{ INDOORS }, { TABLE }] = await Promise.all([import('../interiors/light.js'), import('../interiors/cell.js')]), P = new Pass(INDOORS + LIGHT(TABLE), { tRoom: { value: null }, tWin: { value: null }, tAir: { value: null }, uLampOn: { value: 1 }, uRoom: { value: new Int32Array(N) }, uPane: { value: new Int32Array(N * PANES) }, uMuch: { value: new Float32Array(N * PANES) }, uAt: { value: new Float32Array(N * 3) } }, { name: 'birds at home' }); await compiled(e.r, P); this.T = TABLE; this.pass = P; })(); }
+  open() { if (!this.opening) { this.opening = this.build(); this.opening.catch(() => { this.opening = null; }); } return this.opening; }
+  async build() { const e = this.sf.engine, [{ INDOORS }, { TABLE }] = await Promise.all([import('../interiors/light.js'), import('../interiors/cell.js')]), P = new Pass(INDOORS + LIGHT(TABLE), { tRoom: { value: null }, tWin: { value: null }, tAir: { value: null }, uLampOn: { value: 1 }, uRoom: { value: new Int32Array(N) }, uPane: { value: new Int32Array(N * PANES) }, uMuch: { value: new Float32Array(N * PANES) }, uAt: { value: new Float32Array(N * 3) } }, { name: 'birds at home' }); await compiled(e.r, P); this.T = TABLE; this.pass = P; }
   // Are there rooms on this page at all?
   get light() { const L = this.sf.inside?.light; return L?.live.length ? L : null; }
   begin() { this.n = 0; const s = this.sf.engine.plain?.uSun.value.y ?? 1; this.dark = 1 - smooth(-0.02, 0.10, s); /* by day nobody sees the light of a lamp out there */ }

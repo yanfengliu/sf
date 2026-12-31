@@ -5,6 +5,7 @@
 //   words of set() for tight places and slow air: narrow, tuck, hang, faces, perch: 0 (docs/work/birds.md)
 //   B.update(dt, clock)                             once per moment, after the people have moved
 //   await B.fine()                                  beforehand, for a look from less than an arm's length: has the shaders for it built
+//   B.forget()                                      lets go of those pictures again (about 100 MB each), when a film is closed
 //   await B.mirror({ bird: a, part: 'eye-left' })   beforehand, while nobody looks: what the city round that eye looks like, for its cornea to mirror. Also { at, out, hour, day }
 import { Drawn } from './draw.js';
 import { Sights } from './sight.js';
@@ -22,6 +23,9 @@ export class Birds {
   fine() { return this.D.fine(); }
   // Takes a picture of everything round an eye, about a second on a big canvas. Then every bird within a few metres of there mirrors it, as long as the hour is about the same. bird: an actor as just set; or at: the place of an eye, out: the way it looks. hour, day: in which light, without them as it is now. The camera and the hour are put back afterwards.
   async mirror({ bird, part = 'eye-left', at, out, ...o } = {}) { await this.D.fine(); if (bird) { const p = bird.place(part); at = p.at; out = p.ahead; } return (this.D.sights ??= new Sights(this.sf)).take({ at, out, ...o }); }
+  // Lets go of all pictures of mirror(), about 100 MB of the card each: when a film is closed. Whoever needs one again takes it again.
+  forget() { this.D.forget(); }
   update(dt, clock) { for (const f of this.flocks) f.set(clock); }
 }
-export async function open(sf) { if (sf.birds) return sf.birds; const B = new Birds(sf); await B.D.open(); return sf.birds = B; }
+const coming = new WeakMap(); // the city and a film may ask at the same time: there is one set of birds for a page. After a failure the next one who asks tries again
+export async function open(sf) { if (sf.birds) return sf.birds; let p = coming.get(sf); if (!p) { p = (async () => { const B = new Birds(sf); await B.D.open(); return sf.birds = B; })(); coming.set(sf, p); p.catch(() => coming.delete(sf)); } return p; }

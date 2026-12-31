@@ -61,4 +61,14 @@ for (const K of KINDS) {
   ok('slower than a walk it hangs in the air by itself', down.hang > 0.99 && past.hang === 0, `${down.hang.toFixed(2)} at 1.4 m/s, ${past.hang.toFixed(2)} at 11`); ok('and looks where it is told to, but only then', q.ahead[0] > 0.999 && q.up[1] > 0.999 && r.ahead[2] > 0.99);
   const bend = perch => { joints(R, { move: 'sit', beat: 0.3, seed: 3, perch }, o); return max(...Array.from(o.slice(TOES * 4, TOES * 4 + 3))); }; ok('on flat ground its toes lie flat', bend(0) < 12 && bend(0.009) > 40, `bend ${bend(0).toFixed(0)} and ${bend(0.009).toFixed(0)} a metre`);
 }
+// ---- the very second of a take-off and of a landing
+{
+  const R = rigOf(0), o = out(), at = [5, 20, -3], hold = { at, ahead: [0, 0, 1], along: [1, 0, 0], perch: 0.009 }; let far = 0, fell = ''; for (const T of [0, 10, 3.3, 1e-9, 7.1]) { const up = pilot(track([{ t: T, at: [5, 20.1, -3] }, { t: T + 2, at: [5, 21, 9] }, { t: T + 4, at: [9, 21, 22] }]), { seed: 3, leave: { ...hold, time: T } }), down = pilot(track([{ t: T - 4, at: [9, 21, -28] }, { t: T - 2, at: [5, 21, -15] }, { t: T, at: [5, 20.1, -3] }]), { seed: 3, land: { ...hold, time: T } }); for (const t of [T, T - 1e-12, T + 1e-12, T - 1e-15, T + 1e-6, T - 1e-6]) for (const fly of [up, down]) try { const b = joints(R, fly(t), o); if (!sane(o)) throw new Error('not a number'); far = max(far, dist(spot(R, b, o, 'feet').at, at)); } catch (e) { fell = `at ${t}: ${e.message}`; } }
+  ok('it may leave and land at any second, also at 0 and at 10', !fell && far < 6e-4, fell || `feet ${(far * 1000).toFixed(2)} mm off the twig`);
+}
+// ---- a helper that fails once
+{
+  const was = globalThis.Worker; let made = 0, broken = true, gone = 0; globalThis.Worker = class { constructor() { made++; } postMessage({ kinds }) { queueMicrotask(() => broken ? this.onerror({ message: 'no file' }) : kinds.forEach(kind => this.onmessage({ data: { kind, ms: 1 } }))); } terminate() { gone++; } }; const { build: load } = await import('../src/world/birds/draw.js'), log = console.log; console.log = () => {}; const first = await load().then(() => 'came', e => e.message); const left = made - gone; broken = false; const again = await load().then(g => g.length, e => e.message), same = load() === load(); console.log = log; globalThis.Worker = was;
+  ok('a load that failed is tried again, one that came is kept', first === 'birds: no file' && left <= 0 && again === KINDS.length && same, [first, left, again, same]);
+}
 void ring; void EYES; console.log(`${n - bad} of ${n} right in ${((performance.now() - t0) / 1000).toFixed(1)} s`); process.exit(bad ? 1 : 0);

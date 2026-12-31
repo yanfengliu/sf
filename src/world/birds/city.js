@@ -84,7 +84,7 @@ export class Life {
     if (b.s && d > 60 && (this.turn + b.k) % (d > 200 ? 4 : 2)) { b.s.fade = b.f; b.a.drift(p); } else { const s = b.s = b.fly(t); s.fade = b.f; b.a.set(s); }
   }
   update(dt, clock) {
-    const { sf, live } = this, c = this.cam = sf.engine.camera, e = this.eye = c.position; if (sf.film?.F) return this.rest(); this.day = soft(-0.12, 0.02, this.sun()); this.cone = cos(min(1.5, atan(tan(c.fov * PI / 360) * hypot(1, c.aspect)) + 0.03)); this.shown = 0; this.turn++;
+    const { sf, live } = this, c = this.cam = sf.engine.camera, e = this.eye = c.position; if (sf.film?.on) return this.rest(); /* F would mean that one is loaded, and stays set after it is closed */ this.day = soft(-0.12, 0.02, this.sun()); this.cone = cos(min(1.5, atan(tan(c.fov * PI / 360) * hypot(1, c.aspect)) + 0.03)); this.shown = 0; this.turn++;
     if (this.was && hypot(e.x - this.was[0], e.z - this.was[1]) > 90) this.fresh = true; this.was = [e.x, e.z];
     GULLS.forEach((p, k) => { const d = hypot(p.at[0] - e.x, p.at[1] - e.y, p.at[2] - e.z); let g = live.get(k); if (!g && d < REACH) live.set(k, g = new Gulls(this, p, k)); if (g && d > FAR) { g.remove(); live.delete(k); g = null; } if (!g) return; if (this.seen(p.at, g.wide)) g.set(clock, dt); else g.hide(); });
     this.parrots.set(clock); this.pelicans.set(clock); this.fresh = false;

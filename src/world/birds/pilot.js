@@ -68,7 +68,7 @@ export function pilot(way, { seed = 1, kind = 'parrot', leave, land, beats, calm
     }
     const s = air(t); let shift = null;
     if (leave && t < leave.time + FREE) { // away from the twig: until the feet let go the body moves over them, then by and by on its way
-      const u = (t - leave.start) / HOP, w = 1 - smooth(leave.time, leave.time + FREE, t); shift = t > leave.time ? bent(off, t - leave.time, w) : null;
+      const u = (t - leave.start) / HOP, w = 1 - smooth(leave.time, leave.time + FREE, t); shift = u >= LIFT || t > leave.time ? bent(off, max(0, t - leave.time), w) : null; // the very moment itself belongs to the air
       if (u < 1) { const [ahead, up] = between(leave.h, UP, s.ahead, s.up, smooth(LIFT, 1, u)), at = u < LIFT ? there(leave, t) : place(s.at.map((v, i) => v + shift[i]), ahead, up, less(offset(R, 'launch', u, seed), offset(R, 'fly', flaps(u), seed), smooth(LIFT, 1, u)), -1); return { at, ahead: u < LIFT ? leave.h : ahead, up: u < LIFT ? UP : up, move: 'launch', beat: u, from: 'sit', was: beatOf(t), blend: clamp(1 - u / 0.30, 0, 1), spread: s.spread * smooth(0.45, 1, u), turn: s.turn * smooth(0.5, 1, u), perch: leave.perch, along: leave.along, t, seed, calm }; }
       s.power = mix(1, s.power, smooth(leave.end, leave.time + FREE, t));
     }

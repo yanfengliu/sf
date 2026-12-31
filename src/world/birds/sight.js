@@ -16,7 +16,7 @@ void main() { vec3 c = vec3(0.0); float size = fwidth(vUv.x) * 2.0; for (int i =
   }
   async take({ at, out, hour, day, size = 3072, frames = 16 }) {
     const { sf } = this, e = sf.engine, c = e.camera, V = THREE.Vector3, was = { p: c.position.clone(), q: c.quaternion.clone(), fov: c.fov, aspect: c.aspect, near: c.near, macro: e.macro, shutter: e.shutter, hour: sf.time, day: sf.day, eye: sf.eye, view: c.view && { ...c.view }, debug: e.debug, jitter: e.jitter }; await compiled(e.r, this.pass);
-    const Z = new V(...out).normalize(), X = new V(0, 1, 0).cross(Z).normalize(), Y = new V().crossVectors(Z, X), M = new THREE.Matrix3().set(X.x, X.y, X.z, Y.x, Y.y, Y.z, Z.x, Z.y, Z.z) /* the city → the map */, back = M.clone().transpose(), tex = rt(size, size, { mips: true });
+    const Z = new V(...out).normalize(), X = new V(0, 1, 0).cross(Z).normalize(), Y = new V().crossVectors(Z, X), M = new THREE.Matrix3().set(X.x, X.y, X.z, Y.x, Y.y, Y.z, Z.x, Z.y, Z.z) /* the city → the map */, back = M.clone().transpose(), tex = rt(size, size, { mips: true }); let kept = false;
     try {
       e.macro = null; e.shutter = null; e.debug = 0; e.jitter = true; sf.eye = undefined; if (c.view?.enabled) c.clearViewOffset(); c.position.set(...at); c.near = 0.02; c.fov = 90; c.aspect = 1; c.updateProjectionMatrix(); this.taking = true; const light = hour !== undefined || day !== undefined; if (light) sf.setTime(hour ?? sf.time, day ?? sf.day); await sf.settle?.(); if (light) { e.bounce?.relight(3); e.afar.relight(true); }
       const clear = e.r.autoClear, m = new THREE.Matrix4(), O = new V(), to = new V(), up = new V(); e.r.setRenderTarget(tex); e.r.setClearColor(0, 0); e.r.clear(true, false, false);
@@ -24,12 +24,13 @@ void main() { vec3 c = vec3(0.0); float size = fwidth(vUv.x) * 2.0; for (int i =
         to.set(...f).applyMatrix3(back); up.set(...f[1] ? [0, 0, -f[1]] : [0, 1, 0]).applyMatrix3(back); m.lookAt(O.set(0, 0, 0), to, up); c.quaternion.setFromRotationMatrix(m); c.aspect = 1; c.updateProjectionMatrix(); e.reset(); for (let i = 0; i < frames; i++) e.render(1 / 60, sf.clock);
         const u = this.pass.uniforms; u.tIn.value = e.hist[e.frameNo & 1].texture; u.uGain.value = e.sky.gain; u.uFace.value.setFromMatrix4(m).transpose().multiply(back); e.r.autoClear = false; this.pass.render(e.r, tex); e.r.autoClear = clear;
       }
-      this.pass.uniforms.tIn.value = null; const sight = { at: [...at], M, tex: tex.texture, target: tex, hour: sf.time, day: sf.day }; this.list.push(sight); if (this.list.length > 4) this.list.shift().target.dispose(); return sight;
+      this.pass.uniforms.tIn.value = null; if (this.gone) throw new Error('birds: this picture is not wanted any more'); kept = true; const sight = { at: [...at], M, tex: tex.texture, target: tex, hour: sf.time, day: sf.day }; this.list.push(sight); if (this.list.length > 4) this.list.shift().target.dispose(); return sight;
     } finally {
-      this.taking = false; e.macro = was.macro; e.shutter = was.shutter; e.debug = was.debug; e.jitter = was.jitter; sf.eye = was.eye; c.position.copy(was.p); c.quaternion.copy(was.q); c.fov = was.fov; c.aspect = was.aspect; c.near = was.near; if (was.view?.enabled) { const v = was.view; c.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX, v.offsetY, v.width, v.height); } c.updateProjectionMatrix(); if (sf.time !== was.hour || sf.day !== was.day) { sf.setTime(was.hour, was.day); e.bounce?.relight(3); e.afar.relight(true); } e.r.setRenderTarget(null); e.reset();
+      if (!kept) tex.dispose(); this.taking = false; e.macro = was.macro; e.shutter = was.shutter; e.debug = was.debug; e.jitter = was.jitter; sf.eye = was.eye; c.position.copy(was.p); c.quaternion.copy(was.q); c.fov = was.fov; c.aspect = was.aspect; c.near = was.near; if (was.view?.enabled) { const v = was.view; c.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX, v.offsetY, v.width, v.height); } c.updateProjectionMatrix(); if (sf.time !== was.hour || sf.day !== was.day) { sf.setTime(was.hour, was.day); e.bounce?.relight(3); e.afar.relight(true); } e.r.setRenderTarget(null); e.reset();
     }
   }
   share(s, [x, y, z]) { const h = abs(s.hour - this.sf.time), d = hypot(s.at[0] - x, s.at[1] - y, s.at[2] - z); return (1 - soft(1, 6, d)) * (1 - soft(0.25, 0.7, min(h, 24 - h))); }
   near(at) { let best = null, most = 0; for (const s of this.list) { const k = this.share(s, at); if (k > most) { most = k; best = s; } } return best; }
-  dispose() { for (const s of this.list.splice(0)) s.target.dispose(); this.pass.material.dispose(); Pass.all.delete(this.pass); }
+  // Frees them all, about 100 MB each. One that is just being taken goes as well: whoever waits for it is told
+  dispose() { this.gone = true; for (const s of this.list.splice(0)) s.target.dispose(); this.pass.material.dispose(); Pass.all.delete(this.pass); }
 }
