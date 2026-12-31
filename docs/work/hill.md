@@ -40,6 +40,8 @@ The car park and the front are the third entry, `telegraph-hill`, in `round.js`.
 
 Before the door two hollow posts and two walls with a square opening close the terrace to both sides, so one reaches the round terrace only from the south; whoever comes from the car park goes up both flights straight to the door. In the middle of both flights stands a double handrail on single posts, on the line which the open map draws: people keep 60 cm to its side. The nosings of the steps are of red cement with a dark strip against slipping. Under the stairs, over a clipped hedge, hangs the long bronze plate of 1995 or so with the name of the tower; its text is not known to us, so rows of small raised bars stand for it.
 
+Behind the walls beside the door grow two shrubs higher than the roof of the gallery (scan: 6.1 and 6.4 m); their leaves are drawn half as large again and are half as many, because nobody comes close to them. On the west post and in the west bed stand two old rosettes, one on a stem of two and a half metres.
+
 Not built because it could not be confirmed or is gone in the scan of 2023: the kiosk, the toilet box, the letters on the rim of the island.
 
 People may use the benches: `BENCHES` in `places.js` with `seats()`; the hips are 17 cm before the back, the wood 45.5 cm above the ground.
