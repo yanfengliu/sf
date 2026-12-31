@@ -22,7 +22,7 @@ All rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, r
 - rooms, claude: two block, five more and some minor ones. rooms, codex: three block, fourteen in all and one broken test.
 - nature, claude: nothing blocks, eight findings. nature, codex: the cats of the city block (they were being switched on just then), eleven in all.
 - town, claude: not fit to ship before the roofs and the washing are mended, seven findings and some minor ones. town, codex: the washing blocks, thirteen in all.
-- folk, claude: nothing blocks, nine findings. folk, codex: no report came.
+- folk, claude: nothing blocks, nine findings. folk, codex: no report on the whole part, which was too long for it; asked again about people alone: one blocks, twelve in all.
 
 ## Findings and disposition
 
@@ -69,8 +69,8 @@ All rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, r
 | F-39 | The mirrored city in a bird's eye keeps about 100 MB each on the card for good | fixed, d3ad50c and the commit after it: closing a film frees them |
 | F-40 | Freshly opened green hydrangea heads turn brown near the lens, withered ones get a green crown | fixed, 1a70ed7 |
 | F-41 | Hydrangeas between 4.5 and 15 m have 60 percent more triangles, also in the shadow map | open, to be measured on the card |
-| F-42 | What a film opens in the garden stays there; one flower loads both special trees | in work |
-| F-43 | A load that failed once is never tried again: garden, birds, cats | in work |
+| F-42 | What a film opens in the garden stays there; one flower loads both special trees | fixed, fc76d77 |
+| F-43 | A load that failed once is never tried again: garden, birds, cats | fixed, fcc389a |
 | F-44 | Bees freeze in the air when the butterfly cannot be loaded | fixed, fcc389a |
 | F-45 | Every garden material carries 2 KB of numbers that only a film needs | in work |
 | F-46 | The city never creates its cats, and a name is hidden by a method | fixed, 765d350 and 5f0c63f |
@@ -79,24 +79,31 @@ All rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, r
 | F-49 | Leaves of the roost vanish between two rules of distance | fixed, 8b8a2ef |
 | F-50 | A take-off at second 0 or 10 exactly throws | fixed, d3ad50c |
 | F-51 | No gulls, though a film may ask for them | fixed, 7dc28b0 |
-| F-52 | Washing: freed rows are never joined; after about 14 neighbourhoods sheets vanish and every picture throws | in work, blocks |
-| F-53 | The page stops for seconds when the roofs arrive: ten programs are drawn without waiting for them | in work |
-| F-54 | A long lens overfills the table of the roofs, and a still then hangs | in work |
-| F-55 | Whole blocks of flues, dishes and chimneys pop in and out; roofs flicker when they open; details vanish when the picture gets larger | in work |
-| F-56 | The film does not wait for roofs and yards | in work |
-| F-57 | A roof helper that fails stalls a still for 13 minutes; a silent bridge helper keeps the film from starting | bridge fixed, 7e7307b, and the film no longer waits without a limit, 36750b2; roofs in work |
-| F-58 | Conduits on roofs can leave long diagonal triangles in 4K | in work |
-| F-59 | The long lens at the bridge makes the yards search 201,601 squares; back stairs pop in at up to 190 m; far washing keeps all its shapes | in work |
-| F-60 | A yard file that is old or missing takes the steam of the city along, without a word | in work |
+| F-52 | Washing: freed rows are never joined; after about 14 neighbourhoods sheets vanish and every picture throws | fixed, 17ab42b, `tools/yardtest.mjs` |
+| F-53 | The page stops for seconds when the roofs arrive: ten programs are drawn without waiting for them | fixed, e81c9c8, `tools/rooftest.mjs` |
+| F-54 | A long lens overfills the table of the roofs, and a still then hangs | fixed, e81c9c8 |
+| F-55 | Whole blocks of flues, dishes and chimneys pop in and out; roofs flicker when they open; details vanish when the picture gets larger | fixed, e81c9c8 |
+| F-56 | The film does not wait for roofs and yards | fixed, 36750b2, d20dd56, 17ab42b |
+| F-57 | A roof helper that fails stalls a still for 13 minutes; a silent bridge helper keeps the film from starting | fixed, 7e7307b, 36750b2, e81c9c8 |
+| F-58 | Conduits on roofs can leave long diagonal triangles in 4K | fixed, e81c9c8 |
+| F-59 | The long lens at the bridge makes the yards search 201,601 squares; back stairs pop in at up to 190 m; far washing keeps all its shapes | fixed, 17ab42b |
+| F-60 | A yard file that is old or missing takes the steam of the city along, without a word | fixed, 17ab42b |
 | F-61 | The two on the cable of the bridge stand at its end for the rest of the day | fixed, 7e7307b, `tools/bridgetest.mjs` |
 | F-62 | Lotta's Fountain gets the murals of Coit Tower; a gap under the tower's collar | fixed, 1feb41d and 8bdc60f, `tools/hilltest.mjs` |
 | F-63 | 36 KB of roof models in the first bundle | in work |
 | F-64 | Washing that is folded shrinks to a thread beyond 9 m, for everybody who looks into homes | in work |
 | F-65 | Folding is done inside wardrobes, above beds and half beside washing machines | in work |
-| F-66 | A film vehicle that fails while it is built leaves its parts in the city; after one failed load a film cannot open again | in work |
+| F-66 | A film vehicle that fails while it is built leaves its parts in the city; after one failed load a film cannot open again | fixed, 45fad72 and e112281, `tools/cabintest.mjs` |
 | F-67 | Two helpers for hands and faces stay for the whole visit, and are kept when they are dead | in work |
 | F-68 | Beyond 9 m a spoon hops while the hand glides, and who helps with homework may lean the wrong way | in work |
 | F-69 | A program for lashes is built although they are switched off | in work |
+| F-70 | A walker of a film who joins between two ticks has no footprints yet: the picture throws | in work, blocks |
+| F-71 | A walker who arrives at an exact second may stand up to two metres ahead, so pieces recorded apart do not fit | in work |
+| F-72 | Drivers and passengers never get their near faces: the head's place is kept in the vehicle's coordinates | in work |
+| F-73 | Residents who sit pay for every prop of every pose, 1.6 MB | in work |
+| F-74 | Near hands and faces are never let go down to their limit; a body without skin tone throws | in work |
+| F-75 | The grown-up who helps with homework props a hand in the air beside the table | in work |
+| F-76 | On the bridge's cable: hands 75 mm too high at every band, and reaching 54 m away in the last step of a turn | in work |
 
 ## Verification
 
