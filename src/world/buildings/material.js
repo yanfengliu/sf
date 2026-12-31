@@ -1,3 +1,4 @@
+import { FLASH, flashOf } from './flash.js';
 import * as THREE from 'three';
 import { gMaterial, FLAG } from '../../engine/materials.js';
 import { surfaces, SURF, SURF_GLSL } from '../surfaces.js';
@@ -50,7 +51,7 @@ ${M}
 flat in int vMat; flat in vec4 vS; in vec3 vCol; in vec4 vUv; in float vAo; in float vHall; uniform sampler2D tDigits;
 ${SURF_GLSL}
 ${TYPE_GLSL}
-${LIGHTS}
+${LIGHTS} ${FLASH}
 ${DEN}
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 vec3 unpack332(float b) { int i = int(b + 0.5); return vec3(float(i >> 5) + 0.5, float((i >> 2) & 7) + 0.5, float(i & 3) * 2.0 + 1.0) / 8.0; }
@@ -145,7 +146,7 @@ ${TABLES}
 void main() {
   int m = vMat, kind = int(vS.y + 0.5); vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; vec2 p = vUv.xy, h = vUv.zw, gx = dFdx(p), gy = dFdy(p), hx = dFdx(h), hy = dFdy(h); vec3 wx = dFdx(vWorld), wy = dFdy(vWorld), q1 = cross(wy, N), q2 = cross(N, wx), T = q1 * gx.x + q2 * gy.x, B = q1 * gx.y + q2 * gy.y; float ik = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-20); T *= ik; B *= ik;
   vec2 px = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); float pm = max(px.x, px.y), fine = sat(1.6 - pm * 90.0), seed = vS.x / 255.0, dither = ign(gl_FragCoord.xy, uFrameNo);
-  vec3 c = lin(vCol), V = normalize(vWorld - uCam), d = vec3(dot(V, T), dot(V, B), dot(V, N)); vec4 look = LOOK[m], wash = WASH[m]; float rough = look.x, metal = 0.0, flag = 0.0, aux = 0.0, cav = 1.0, bump = look.y, scl = look.w; int L = int(look.z); vec2 tl = vec2(0.0); bool gone = false, plain = look.y > 0.0, wall = m < 5 || m == STONE && kind < 9;
+  vec3 c = lin(vCol), V = normalize(vWorld - uCam), d = vec3(dot(V, T), dot(V, B), dot(V, N)); vec4 look = LOOK[m], wash = WASH[m]; float rough = look.x, metal = 0.0, flag = 0.0, aux = 0.0, cav = 1.0, bump = look.y, scl = look.w; int L = int(look.z); vec2 tl = vec2(0.0); bool gone = false, plain = look.y > 0.0, wall = m < 5 || m == STONE && kind < 9; if (wall || m == TRIM || m == WINDOW) c = weathered(c);
   vec2 pq = vec2(9.0), ph = vec2(0.0); float pb = 0.004, pk = 0.0; // a bevelled rectangle: the point, its half size, width of the bevel, strength
   float n1 = vnoise(p * wash.xy + seed * 40.0), n2 = vnoise(m == TRIM ? vWorld.xz * 5.0 : m == SIGN ? vec2(p.x * 7.0 + seed * 9.0, p.y * 0.7) : m == CLOTH ? vec2(p.x * 4.0 + seed * 60.0, p.y * 0.9) : m == ROOF_TILE ? p * 9.0 : p * 3.0 + seed * 9.0); c *= wash.z + wash.w * n1;
 
@@ -165,11 +166,11 @@ void main() {
     bool win = m == WINDOW; int cover = win ? kind & 7 : kind, room = win ? (kind >> 3) & 7 : int(vS.z + 0.5), id = int((win ? vS.z : vS.w) + 0.5); vec3 trim = c, sash = c; float inside = 1.0, lit = 1.0; bool coat = !shop && cover > 4; if (coat && !win) { sash = vec3(id > 127 ? 0.42 : 0.035); id &= 127; }
     if (win) { sash = lin(unpack332(vS.w)); inside = band(p.x, -h.x, h.x, px.x) * band(p.y, -h.y, h.y, px.y); vec3 s = vec3(dot(uSunDir, T), dot(uSunDir, B), dot(uSunDir, N)); // recess drawn flat: the sun reaches only the part of the pane the reveal does not shade
       if (s.z > 0.02) { vec2 o = p + 0.085 * s.xy / s.z; lit = band(o.x, -h.x, h.x, px.x) * band(o.y, -h.y, h.y, px.y); } cav = mix(1.0, 0.62 + 0.38 * smoothstep(0.0, 0.22, h.y - p.y), inside); trim *= (1.0 - 0.4 * ln(p.y, -h.y - 0.075, 0.02, px.y)) * (1.0 - ((kind >> 6) > 1 ? 0.45 : 0.0) * ln(p.y, h.y + 0.13, 0.02, px.y)); }
-    float b = id > 0 ? bars(p, h.x, h.y, id, px) : 0.0; Pane g = S; if (!shop) g = paneAt(p, d, h.x, h.y, cover, room, seed, px);
+    float b = id > 0 ? bars(p, h.x, h.y, id, px) : 0.0; Pane g = S; if (!shop) { g = paneAt(p, d, h.x, h.y, cover, room, seed, px); g.c *= mix(mix(1.0, BEHIND * (chance(seed, 12) < DRAWN ? 0.22 : 1.0), smoothstep(0.004, 0.030, pm)), 1.0, uNight); }
     if (shop && cover == 5) { g.c = mix(g.c, vec3(0.30, 0.34, 0.32), 0.35) * (0.85 + 0.25 * sin(p.x * 180.0) * fine); g.on *= 0.4; }
     float glass = inside * (1.0 - b), veil = sat(g.sun * 1.3 - 0.026); bool office = !shop && room > 5, paper = shop && cover > 6; float A = g.on * (shop ? shopLamps() : uNight * (office ? ${LAMP_OFFICE} : ${LAMP_HOME})), E = skyWall(); bool on = A > 0.0 && (paper || uSunDir.y < 0.004 - 0.012 * chance(seed, 8)); /* A: the lamps, E: the sky. While the sun is up a pane is glass, and what the lamps add makes the room behind it paler; then the pane gives light itself */ if (coat && !on) g.c = mix(coated(trim) * sheen(vWorld, N), vec3(0.24), 0.5 * veil); c = mix(trim, mix(g.c, sash * mix(0.35, 1.0, lit), b), inside);
     if (glass > 0.5) { tl = leanOf(shop ? p * 0.12 + vec2(0.0, 9.0) : p, seed); /* plate glass bends in one long wave, old panes in small ones */ vec3 l = shop ? lampS : office ? officeOf(chance(seed, 5)) : lampOf(chance(seed, 5)); float k = most(l), du = coat || paper ? 0.0 : dustOf(p, h, seed, px, n1), was = most(c) + 1e-3;
-      rough = paper ? 0.9 : 0.035; flag = paper || on ? 0.0 : ${FLAG.GLASS}.0; if (coat) { A = on ? A * 0.75 : 0.0; if (!on) metal = mix(0.85, 0.6, veil); } k = E + A * k; aux = on ? k - E : (was * mix(1.0, g.sun * lit, glass) + du * lit) / (was + du) * E / k; c = min((c * (E + A * l) + du * E) / (on ? k : E), vec3(0.95)); }
+      float off = shop ? 0.0 : sat(pm * 10.0 - 0.2); rough = paper ? 0.9 : mix(0.035, 0.18, shop ? 0.0 : sat(pm * 5.0 - 0.1)); tl = mix(tl, ajar(vec2(chance(seed, 13), chance(seed, 14)), chance(seed, 11)), off); flag = paper || on ? 0.0 : ${FLAG.GLASS}.0; if (coat) { A = on ? A * 0.75 : 0.0; if (!on) metal = mix(0.85, 0.6, veil); } k = E + A * k; aux = on ? k - E : (was * mix(1.0, g.sun * lit, glass) + du * lit) / (was + du) * E / k; c = min((c * (E + A * l) + du * E) / (on ? k : E), vec3(0.95)); }
   }
   if (m == NUMBER) { vec2 q = p / h; float n = vS.x * 100.0 + vS.y, digits = n > 999.0 ? 4.0 : n > 99.0 ? 3.0 : n > 9.0 ? 2.0 : 1.0, x = (-q.x * 0.5) * 4.0 + digits * 0.5, i = floor(x), k = mod(floor(n / pow(10.0, digits - 1.0 - i) + 0.001), 10.0); gone = i < 0.0 || i >= digits || textureLod(tDigits, vec2((k + fract(x)) / 10.0, q.y * 0.5 + 0.5), sat(log2(pm * 420.0)) * 3.0).r < 0.45; metal = 0.6; }
   if (m == LETTER) { // painted on a board, glowing tubes, gilded, or cut out of the air
@@ -277,4 +278,4 @@ void main() {
 
 const digits = () => drawing('digits', 640, 96, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '600 92px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (let i = 0; i < 10; i++) x.fillText(String(i), i * 64 + 32, 50); }, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 });
 let mat = null;
-export const houseMaterial = engine => mat ??= gMaterial({ name: 'house', vert: VERT, frag: FRAG, uniforms: { ...surfaces(engine), tDigits: { value: digits() }, tType: { value: letters() }, tStood: stood, ...leaves } });
+export const houseMaterial = engine => mat ??= gMaterial({ name: 'house', vert: VERT, frag: FRAG, uniforms: { ...surfaces(engine), tDigits: { value: digits() }, tType: { value: letters() }, tStood: stood, ...leaves, ...flashOf(engine) } });
