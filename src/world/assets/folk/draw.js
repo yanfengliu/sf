@@ -172,7 +172,7 @@ export class FolkDraw {
   async settle(cam, first = false) { const L = this.L; await L.dressed; if (first) return; await L.sharpen(true); await hurried(L, async () => { for (let i = 0; i < 400; i++) { this.choose(cam); L.pic.flush(true); if (!L.slots.some(s => s.busy)) break; await new Promise(r => setTimeout(r, 15)); } }); for (const s of L.slots) if (s.t0 !== undefined) s.t0 = -1e6; await this.fine.settle(this.list); await this.heads?.settle(cam); }
   // Once a frame, after the poses are written and before anything is drawn (the engine calls it).
   // Map sharpening waits for the clothing uploads, even when no one is in view.
-  flush() { this.L.pic.flush(); this.fine.tidy(); if (this.list.length) this.deform(this.engine.camera); }
+  flush() { this.L.pic.flush(); this.fine?.tidy(); if (this.list.length) this.deform(this.engine.camera); }
   deform(cam) {
     this.choose(cam); const D = this.deformer; D.frame(this.slots.filter(Boolean), this.young, this.out, this.tex[this.k], this.tex[this.k ^ 1], this.dt, this.time); this.dt = 0;
     for (const m of [this.mat.main, this.mat.shadow]) { const u = m.uniforms; u.tPos.value = D.now; u.tOld.value = D.old; u.tNear.value = D.row; u.tNearOld.value = D.rowOld; }
