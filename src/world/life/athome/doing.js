@@ -3,7 +3,7 @@
 //   WANTS[DOING[n]]                                              where that is done: [kind of place (places.js), how little it suits, poses that show it there (../../assets/folk/poses.js)], the best first
 //   lightOf(n)                                                   what light it needs after dark: 0 none, 1 one lamp, 2 all of them, 3 the television and one lamp
 // Pure data, for the page, for Node and for the tests. The numbers are written to files (days.js): add new ones at the end only.
-export const DOING = ['sleep', 'nap', 'wash', 'bath', 'eat', 'snack', 'coffee', 'cook', 'dishes', 'clean', 'laundry', 'watch', 'read', 'phone', 'call', 'talk', 'desk', 'write', 'cards', 'toys', 'mind', 'story', 'inbed', 'play', 'stretch', 'yoga', 'plants', 'look', 'rest', 'lie', 'fold', 'fix', 'stand', 'out', 'feed', 'help', 'brew'];
+export const DOING = ['sleep', 'nap', 'wash', 'bath', 'eat', 'snack', 'coffee', 'cook', 'dishes', 'clean', 'laundry', 'watch', 'read', 'phone', 'call', 'talk', 'desk', 'write', 'cards', 'toys', 'mind', 'story', 'inbed', 'play', 'stretch', 'yoga', 'plants', 'look', 'rest', 'lie', 'fold', 'fix', 'stand', 'out', 'feed', 'help', 'brew', 'homework', 'tutor'];
 export const DO = Object.fromEntries(DOING.map((n, i) => [n, i]));
 
 // Poses that are not there yet have a stand-in (`as` in the catalogue of poses); what is named here is what it should be one day.
@@ -45,6 +45,8 @@ export const WANTS = {
   out: [], // on the front steps, at the bins, in the garden: not in a room
   feed: [['chair', 0, ['sittalk']], ['sofa', 6, ['sittalk']], ['arm', 8, ['sittalk']], ['edge', 14, ['sittalk']], ['spot', 24, ['idle']], ['floor', 30, ['kneel']]],
   brew: [['counter', 0, ['pour']], ['stove', 5, ['pour']], ['sink', 9, ['pour']], ['chair', 20, ['coffee']], ['spot', 40, ['drink']]],
+  homework: [['chair', 0, ['homework']], ['desk', 3, ['homework']], ['sofa', 34, ['read']], ['arm', 34, ['read']], ['edge', 36, ['read']], ['floor', 38, ['legs']], ['spot', 70, ['idle']]],
+  tutor: [['beside', 0, ['over']], ['chair', 5, ['sittalk']], ['edge', 24, ['sittalk']], ['spot', 26, ['look']]], // helps with it: leans over whoever sits there
   help: [['sofa', 0, ['sittalk']], ['chair', 2, ['sittalk']], ['arm', 2, ['sittalk']], ['edge', 10, ['sittalk']], ['spot', 12, ['talk']], ['floor', 40, ['kneel']]],
 };
 
@@ -68,5 +70,5 @@ const WORDS = [
 export const knows = act => act in PLAIN;
 export function doingOf(act, task = '', age = 40, supper = false) {
   if (act === 'visit' && supper) return DO.eat; const w = task ? WORDS.find(([a, x]) => a === act && x.test(task)) : null; let d = w ? w[2] : PLAIN[act] ?? 'stand';
-  if (act === 'study' && age < 15 || d === 'desk' && age < 9) d = 'write'; if (d === 'phone' && age < 10) d = 'toys'; if (d === 'inbed' && act === 'story' && age > 12) d = 'read'; return DO[d];
+  if (act === 'study' && age < 15) d = 'homework'; if (d === 'desk' && age < 9) d = 'write'; if (d === 'phone' && age < 10) d = 'toys'; if (d === 'inbed' && act === 'story' && age > 12) d = 'read'; return DO[d];
 }

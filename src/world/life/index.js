@@ -2,6 +2,7 @@
 import { cableCarModel } from '../assets/cablecar.js';
 import { prepareCars } from '../assets/cars.js';
 import { folk } from './folk.js';
+import { athome } from './athome.js';
 import { Cycles } from './cycles.js';
 import { Fleet } from './fleet.js';
 import { Rolling } from './rolling.js';
@@ -16,4 +17,4 @@ export async function traffic(sf, engine) {
   if (sf.made) await Promise.all([prepareVehicles(MODELS), prepareCableCars()]).catch(e => console.error('[sf] lettering of the buses', e)); // tools/prepare.mjs takes the finished lettering from this page: every vehicle draws its own now
   return { T: roll, roll, fleet, cycles, update(dt, clock) { roll.update(dt, clock); fleet.update(dt, clock); cycles.update(dt, clock); } };
 }
-export async function people(sf, engine) { const C = await folk(sf, engine, { steps: sf.steps }); sf.pick(C.find); return C; }
+export async function people(sf, engine) { const C = await folk(sf, engine, { steps: sf.steps }); sf.pick(C.find); return athome(sf, engine, C); /* and those at home behind their windows */ }

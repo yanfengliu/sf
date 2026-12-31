@@ -9,18 +9,21 @@ import { DO, DOING, WANTS, lightOf } from './doing.js';
 import { sizes } from './places.js';
 
 const mix = (...a) => { let h = 2166136261; for (const v of a) { h ^= v | 0; h = Math.imul(h, 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; } return (h >>> 0) / 4294967296; };
-const BEDROOM = /^(bed|guest)/, WET = /bath|wc/, PRIVATE = new Set([DO.phone, DO.read, DO.desk, DO.write, DO.rest, DO.lie, DO.stretch, DO.yoga, DO.call, DO.nap, DO.play, DO.fold]), TOGETHER = new Set([DO.eat, DO.talk, DO.cards, DO.watch, DO.toys, DO.mind, DO.feed, DO.help, DO.coffee]), FLOOR = /^(floor|play|tvfloor|open)$/;
+const BEDROOM = /^(bed|guest)/, WET = /bath|wc/, PRIVATE = new Set([DO.phone, DO.read, DO.desk, DO.write, DO.rest, DO.lie, DO.stretch, DO.yoga, DO.call, DO.nap, DO.play, DO.fold]), TOGETHER = new Set([DO.homework, DO.tutor, DO.eat, DO.talk, DO.cards, DO.watch, DO.toys, DO.mind, DO.feed, DO.help, DO.coffee]), FLOOR = /^(floor|play|tvfloor|open)$/;
 // Who does things together: children at play and whoever minds them are one group.
-const kindOf = d => d === DO.mind || d === DO.toys ? DO.toys : d === DO.help ? DO.talk : d === DO.feed ? DO.eat : d;
+const kindOf = d => d === DO.mind || d === DO.toys ? DO.toys : d === DO.tutor ? DO.homework : d === DO.help ? DO.talk : d === DO.feed ? DO.eat : d;
 
 // The biggest household gets the home with the most beds, and so on down; homes to the street go first where they are alike. Spare homes stay empty.
 export function match(homes, families) {
   const F = families.map((f, i) => [i, f.people.filter(p => !p.guest).length]).sort((a, b) => b[1] - a[1] || a[0] - b[0]), H = homes.slice().sort((a, b) => (a.kind === 'guest') - (b.kind === 'guest') || b.sleeps - a.sleeps || b.front - a.front || b.area - a.area || a.id - b.id), of = new Map(); F.slice(0, H.length).forEach(([i], k) => of.set(H[k].id, i)); return { of, left: F.slice(H.length).map(f => f[0]) };
 }
 
-export function settle(places, families, day = 0) {
-  const { of, left } = match(places.homes, families), homes = [], spare = []; for (const h of places.homes) { const i = of.get(h.id); if (i === undefined) { spare.push(h.id); continue; } homes.push(live(places, h, families[i], i, day)); } return { homes, spare, left, places };
+// cast: homes with people of a film instead of those who live there: [{ home, people: [{ p, age, sex, mate, kin, near, want, stays }] }]. home: number of the plan's home; left out, the one nearest to the first `near`. near: [x, y, z], a place in the world they keep close to, such as the window they are to be seen in; want: a list as in WANTS (doing.js) instead of the usual one.
+export function settle(places, families, day = 0, cast = []) {
+  const film = new Map(cast.map(c => [c.home ?? closest(places.list, c.people.find(p => p.near)?.near), c])), { of, left } = match(places.homes.filter(h => !film.has(h.id)), families), homes = [], spare = []; for (const h of places.homes) { if (film.has(h.id)) { homes.push(live(places, h, film.get(h.id), -1, day)); continue; } const i = of.get(h.id); if (i === undefined) { spare.push(h.id); continue; } homes.push(live(places, h, families[i], i, day)); } return { homes, spare, left, places };
 }
+
+const closest = (list, at) => { let b = null, d = 1e9; if (at) for (const q of list) { const e = Math.hypot(q.x - at[0], (q.y + 1.2 - at[1]) * 2, q.z - at[2]); if (e < d) { d = e; b = q; } } return b?.home; };
 
 function live(places, h, family, number, day) {
   const Q = places.list.filter(q => q.home === h.id), rooms = places.rooms, by = id => places.list[id], people = family.people.map(p => ({ ...p, nest: null, stays: [], last: null })), busy = []; // busy: what is taken from when to when: { from, until, q, take, who, do, group }
@@ -33,17 +36,18 @@ function live(places, h, family, number, day) {
   // Then everything else in the order in which it begins: everybody takes the best place that is free for as long as they need it.
   later.sort((a, b) => a.from - b.from || (a.d === DO.cook ? -1 : 0) - (b.d === DO.cook ? -1 : 0) || a.w - b.w);
   for (const e of later) {
-    const { w, from, until, d, group } = e, x = people[w], want = WANTS[DOING[d]]; if (!want.length) { put(w, from, until, d, null, null); continue; }
+    const { w, from, until, d, group } = e, x = people[w], want = x.want ?? WANTS[DOING[d]]; if (!want.length) { put(w, from, until, d, null, null); continue; }
     const now = busy.filter(b => b.from < until && b.until > from && b.who !== w), before = busy.filter(b => b.who === w && b.until <= from + 1).sort((a, b) => b.until - a.until)[0]?.q, kin = TOGETHER.has(d) ? now.filter(b => kindOf(b.do) === kindOf(d) && (!group || !b.group || b.group === group) && Math.min(b.until, until) - Math.max(b.from, from) > 60) : [], own = x.nest?.q.room, story = d === DO.story ? now.find(b => b.do === DO.inbed || b.do === DO.sleep && people[b.who].age < 13) : null;
     let best = null, cost = 1e9; for (const [kind, base, clips] of want) for (const q of Q) {
       if (q.kind !== kind || q.bed !== undefined && (by(q.bed).shut)) continue; const room = rooms.get(q.room); let c = base + mix(x.p, q.id, day) * 3; if (c > cost + 60) continue;
+      if (x.near) c += 12 * Math.hypot(q.x - x.near[0], (q.y + 1.2 - x.near[1]) * 2, q.z - x.near[2]);
       if (before) c += q === before ? -3 : q.room === before.room ? 0 : room.k === rooms.get(before.room).k ? 1.5 : 4;
       if (BEDROOM.test(room.name)) { const owners = people.filter(y => y.nest?.q.room === q.room && !y.guest); if (owners.includes(x)) c -= PRIVATE.has(d) && (!x.kin || x.age > 11 && x.age < 25) ? 7 : 0; else c += owners.length ? d === DO.clean || d === DO.fold || d === DO.laundry ? 5 : d === DO.story || d === DO.mind || kin.some(b => b.q.room === q.room) ? 2 : 30 : 5; }
       if (q.roomy !== undefined && (d === DO.clean || d === DO.stretch || d === DO.yoga)) c += Math.max(0, 620 - q.roomy) / 25;
       if (q.kind === 'edge' && x.nest && q.bed !== x.nest.q.id && !story) c += 12;
       if (now.some(b => b.q.room === q.room && (b.do === DO.sleep || b.do === DO.inbed)) && d !== DO.nap && d !== DO.inbed && !(d === DO.story && story?.q.room === q.room) && room.name !== 'studio') c += 35;
       if (story) c += q.room === story.q.room ? q.bed === story.q.id ? -26 : -14 : 20;
-      if (kin.length) { const same = kin.filter(b => b.q.room === q.room); if (!same.length) c += 7; else { c -= 9; if (q.table !== undefined && q.table !== null) c += same.some(b => b.q.table === q.table) ? -14 : 10; if (d === DO.talk || d === DO.toys || d === DO.mind || d === DO.help) { const l = Math.min(...same.map(b => Math.hypot(b.q.x - q.x, b.q.z - q.z))); c += l < .45 ? 6 : l < 2.6 ? -4 : (l - 2.6) * 2; } } }
+      if (kin.length) { const same = kin.filter(b => b.q.room === q.room); if (!same.length) c += 7; else { c -= 9; if (q.table !== undefined && q.table !== null) c += same.some(b => b.q.table === q.table) ? -14 : 10; if (d === DO.talk || d === DO.toys || d === DO.mind || d === DO.help || d === DO.tutor) { const l = Math.min(...same.map(b => Math.hypot(b.q.x - q.x, b.q.z - q.z))); c += l < .45 ? 6 : l < 2.6 ? -4 : (l - 2.6) * 2; } } }
       else if (PRIVATE.has(d)) c += 2 * now.filter(b => b.q.room === q.room).length; if (WET.test(room.name) && now.some(b => b.q.room === q.room)) c += x.age < 10 || people[now.find(b => b.q.room === q.room).who].age < 10 ? 4 : 34;
       if (d !== DO.watch && !TOGETHER.has(d) && now.some(b => b.q.room === q.room && b.do === DO.watch)) c += d === DO.rest || d === DO.nap || d === DO.phone ? 0 : 5;
       if (FLOOR.test(q.kind)) { if (x.age > 64) c += 40; else if (x.age < 13 && (d === DO.watch || d === DO.cards || d === DO.phone)) c -= 14; } if (/^tv/.test(q.kind) && d !== DO.watch) continue;
