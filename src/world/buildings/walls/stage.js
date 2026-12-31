@@ -12,7 +12,15 @@ import { NEAR, join, recordOf, unfold } from '../../town/record.js';
 
 const LAYOUT = { position: [Float32Array, 3, false], aN: [Int8Array, 4, true], aCol: [Uint8Array, 4, false], aUv: [Int16Array, 4, false], aSd: [Uint8Array, 4, false] }, Q = new URLSearchParams(location.search);
 const get = async (n, want) => unpack(await (await fetch('/world/' + n)).arrayBuffer(), undefined, want);
+// &city: all houses of the city and nothing else, no ground, no trees: for windows and colours seen from afar. Views are places of the film.
+async function everywhere(sf, engine) {
+  const D = Math.PI / 180, see = (x, y, z, h, p, fov = 62) => ({ at: [x, z], y, look: [x + Math.sin(h * D) * Math.cos(p * D) * 50, y + Math.sin(p * D) * 50, z - Math.cos(h * D) * Math.cos(p * D) * 50], fov });
+  sf.views = { bay: see(1194, 114.5, -92, -94, -6), bay2: see(1158, 113, -85, -106, -13), bay3: see(1102, 93, -54, -117, -16), bay4: see(1034, 66, -6, -116, -11), towers: see(1102, 93, -54, -103, 1, 16), street: see(612, 48, -150, -94, -5), street2: see(490, 41, -141, -97, -1), street3: see(362, 41, -116.5, -100, 3), row: see(-292.6, 47.2, -62.6, -90, 5, 53), downtown: see(1484, 135, 717.5, 80, -6, 60) };
+  const [{ Town }, { Houses }] = await Promise.all([import('../../town/index.js'), import('../index.js')]), [l] = await get('land.bin', (it, k) => k === 'city'), v = sf.views.bay, list = (await get('buildings.bin'))[0].list.filter(h => !h.gone); await lettersReady();
+  const town = sf.town = new Town(null), homes = sf.homes = new Houses({ x: v.at[0], z: v.at[1], y: v.y, h: 0, zoom: 1, view: null }); await Promise.all([town.build(engine, { ...l, a: l.data.city.array }), homes.build(engine, list)]);
+}
 export async function stage(sf, engine, open) {
+  if (Q.has('city')) return everywhere(sf, engine);
   const names = (Q.get('house') ?? 't9778').split(','), [mark, { hero, city, strings }] = await Promise.all([marker(), shopTable(unpack)]), list = []; let first = null, T = null, at = null;
   for (const n of names) { const i = +n.slice(1); let r; if (n[0] === 'h') { first ??= (await get('buildings.bin'))[0].list.filter(h => !h.gone); r = first[i]; if (hero.has(i)) r.shops = hero.get(i); } else { at ??= await heightsFrom(null, get); for (let k = T ? T.sections : 0; !T || T.o.length / 2 <= i; k++) { const [it, tow] = await get(`homes/${k}.bin`), more = unfold(it, tow); T = T ? join([T, more]) : more; T.sections = k + 1; } r = recordOf(T, i, at, NEAR); if (city.get(i)) r.shops = city.get(i); if (strings.get(i)) r.strings = strings.get(i); } list.push([n, mark(r)]); }
   await lettersReady(); const pages = new Pages(engine, houseMaterial(engine), LAYOUT, { verts: 1 << 18, slots: 64, name: 'houses-near' }); for (const [, r] of list) { const g = build(r, 0); pages.put({ position: g.pos, aN: g.nor, aCol: g.col, aUv: g.uv, aSd: g.sd, index: g.idx }, g.pos.length / 3, new Float32Array(ballOf(r))); }

@@ -53,9 +53,14 @@ export class Walls {
   // The programs are made ready as soon as somebody may need them, not before.
   warm() { return this.built ??= compiled(this.engine.r, this.mat('brick')); }
 
+  // Where the light of the lamps, signs and shop windows round the lens comes from, all of it together: the bricks beside a joint keep it out of the joint. The more it comes from one side, the darker their shadow.
+  rake(eye) {
+    const list = this.engine.lamps?.small?.near ?? [], d = [0, 0, 0]; let all = 0; for (const q of list) { const v = [q.at[0] - eye.x, q.at[1] - eye.y, q.at[2] - eye.z], l2 = Math.max(0.3, v[0] ** 2 + v[1] ** 2 + v[2] ** 2), l = Math.sqrt(l2), face = Math.hypot(...q.dir) > 0.5 ? Math.max(0, -(q.dir[0] * v[0] + q.dir[1] * v[1] + q.dir[2] * v[2]) / l) : 1, w = (q.cd[0] * 0.2126 + q.cd[1] * 0.7152 + q.cd[2] * 0.0722) * face / l2; all += w; for (let k = 0; k < 3; k++) d[k] += v[k] / l * w; }
+    const L = Math.hypot(...d); if (L > 0.02) own.uRake.value.set(d[0] / L, d[1] / L, d[2] / L, Math.min(1, L / all) * L / (L + 0.6)); // 0.6 lux: what the sky and the far street give a wall at night
+  }
   // The lit windows that count for the walls near the lens, the nearest ones. The farther away and the farther down the list, the weaker, so that none of them comes or goes in one step.
   light(cam) {
-    const sun = frame.uSunDir.value; own.uWinN.value = 0; if (frame.uNight.value <= 0) return; const eye = cam.position, hour = nightHour(sun), list = []; for (const h of this.homes.values()) for (const w of h.panes ?? []) { const x = Math.max(0, Math.min(1, ((eye.x - w.p[0]) * w.u[0] + (eye.z - w.p[2]) * w.u[2]) / (w.u[0] ** 2 + w.u[2] ** 2))), y = Math.max(w.p[1], Math.min(w.p[1] + w.h, eye.y)), d = Math.hypot(w.p[0] + w.u[0] * x - eye.x, y - eye.y, w.p[2] + w.u[2] * x - eye.z); if (d > FAR || w.cover === 5 || !(w.lit ?? windowLit(w.seed, hour, w.late))) continue; list.push([d, w]); }
+    const sun = frame.uSunDir.value; own.uWinN.value = 0; own.uRake.value.w = 0; if (frame.uNight.value <= 0) return; this.rake(cam.position); const eye = cam.position, hour = nightHour(sun), list = []; for (const h of this.homes.values()) for (const w of h.panes ?? []) { const x = Math.max(0, Math.min(1, ((eye.x - w.p[0]) * w.u[0] + (eye.z - w.p[2]) * w.u[2]) / (w.u[0] ** 2 + w.u[2] ** 2))), y = Math.max(w.p[1], Math.min(w.p[1] + w.h, eye.y)), d = Math.hypot(w.p[0] + w.u[0] * x - eye.x, y - eye.y, w.p[2] + w.u[2] * x - eye.z); if (d > FAR || w.cover === 5 || !(w.lit ?? windowLit(w.seed, hour, w.late))) continue; list.push([d, w]); }
     list.sort((a, b) => a[0] - b[0]); const end = Math.min(FAR, list[PANES]?.[0] ?? FAR), n = Math.min(PANES, list.length); own.uWinN.value = n; const L = +LAMP_HOME * GLOW * frame.uNight.value;
     for (let i = 0; i < n; i++) { const [d, w] = list[i], c = lampOf(w.seed); own.uWinA.value[i].set(w.p[0] - eye.x, w.p[1] - eye.y, w.p[2] - eye.z, Math.min(1, (end - d) / (0.25 * end + 1e-3))); own.uWinB.value[i].set(w.u[0], 0, w.u[2], w.h); own.uWinC.value[i].set(c[0] * L, c[1] * L, c[2] * L, 0); }
   }
