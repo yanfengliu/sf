@@ -1,6 +1,7 @@
 // Draws the bees of the city that are further than an arm's length away: two small meshes (./speck.js), one honeybee and one bumblebee, as often as they are needed.
 //   const d = await openSpecks(engine, got)     got: { honey, bumble }, built by ../build.worker.js
 //   d.draw([{ kind, load, fade, now, was }])    once a picture, before it is drawn; now and was: { C, A, air } this moment and one picture ago
+//   d.casts(near)                               see ../flock.js
 // Where a bee is thinner than a pixel it is drawn a pixel thick and left out in as many pictures as it is too thick.
 import * as THREE from 'three';
 import { gMaterial } from '../../../../../engine/materials.js';
@@ -15,7 +16,11 @@ in vec4 aP, aQ, aN, aM, aC, iC, iY, iZ, jC, jY, jZ; uniform mat4 uClip, uNow, uW
 void main() {
   float part = floor(aP.w * 8.0 + 0.5), air = iY.w, shows = part == ${PART.FOLDED}.0 ? 1.0 - step(0.5, air) : part == ${PART.HAZE}.0 ? step(0.5, air) : part == ${PART.LOAD}.0 ? step(0.05, iZ.w) : 1.0, wide = max(1.0, 1.35 * uPix * length(iC.xyz - uEye) / 0.0046);
   vec3 q = mix(aP.xyz, aQ.xyz, air) * ${(SPAN / 1000).toFixed(4)} * wide * shows, n = normalize(mix(aN.xyz, aM.xyz, air)), p = iC.xyz + cross(iY.xyz, iZ.xyz) * q.x + iY.xyz * q.y + iZ.xyz * q.z, was = jC.xyz + cross(jY.xyz, jZ.xyz) * q.x + jY.xyz * q.y + jZ.xyz * q.z;
-  vTint = aC.rgb * aC.rgb; vAt = mix(aP.xyz, aQ.xyz, air) * ${SPAN}.0; vPart = part; vLook = vec2(aQ.w * 8.0, iC.w * (part == ${PART.HAZE}.0 ? aN.w : part == ${PART.FOLDED}.0 ? 0.42 : 1.0) / (wide * wide)); vWorld = uAt + p; vN = cross(iY.xyz, iZ.xyz) * n.x + iY.xyz * n.y + iZ.xyz * n.z; vCur = uNow * vec4(p, 1.0); vPrv = uWas * vec4(was, 1.0); gl_Position = uClip * vec4(p, 1.0);
+  vTint = aC.rgb * aC.rgb; vAt = mix(aP.xyz, aQ.xyz, air) * ${SPAN}.0; vPart = part; vLook = vec2(aQ.w * 8.0, iC.w * (part == ${PART.HAZE}.0 ? aN.w : part == ${PART.FOLDED}.0 ? 0.42 : 1.0) / (wide * wide)); 
+#ifndef SHADOW
+  vWorld = uAt + p; vN = cross(iY.xyz, iZ.xyz) * n.x + iY.xyz * n.y + iZ.xyz * n.z; vCur = uNow * vec4(p, 1.0); vPrv = uWas * vec4(was, 1.0);
+#endif
+  gl_Position = uClip * vec4(p, 1.0);
 }`;
 const FRAG = /* glsl */`
 in vec3 vTint, vAt; in vec2 vLook; flat in float vPart; uniform float uBig;
@@ -33,12 +38,15 @@ void main() {
   float under = clamp(vAt.y * 0.22 + 0.75, 0.30, 1.0) * mix(0.62, 1.0, smoothstep(0.0, 0.9, abs(vAt.z - 1.9))); writeG(c, N, rough, 0.0, 0.0, 0.0, vPart == ${PART.RINGS}.0 || vPart == 0.0 ? under : 1.0);
 }`;
 
+const SHADE = /* glsl */`in vec2 vLook; uniform float uFrameNo; out vec4 o; void main() { if (hash12(gl_FragCoord.xy + 13.7 * mod(uFrameNo, 61.0)) >= vLook.y) discard; o = vec4(1.0); }`; // wings let light through, whether they lie folded or beat
+
 class Specks {
   async open(engine, got) {
-    const uniforms = { ...placed(), uBig: { value: 0 } }, mat = gMaterial({ name: 'bee-far', vert: VERT, frag: FRAG, uniforms, side: THREE.DoubleSide }).main, ready = compiled(engine.r, mat);
-    this.kinds = await Promise.all(KINDS.map((kind, big) => { const s = got[kind]; return new Flock(engine, { name: 'bee-far', most: 16, rows: ['iC', 'iY', 'iZ', 'jC', 'jY', 'jZ'], mat, uniforms, before: u => { u.uBig.value = big; } }).open({ attributes: { aP: [s.P, 4, true], aQ: [s.Q, 4, true], aN: [s.N, 4, true], aM: [s.M, 4, true], aC: [s.C, 4, true] }, index: s.I }); })); await ready; return this;
+    const uniforms = { ...placed(), uBig: { value: 0 } }, { main: mat, shadow: shade } = gMaterial({ name: 'bee-far', vert: VERT, frag: FRAG, shadowFrag: SHADE, uniforms, side: THREE.DoubleSide }), ready = compiled(engine.r, mat, shade);
+    this.kinds = await Promise.all(KINDS.map((kind, big) => { const s = got[kind]; return new Flock(engine, { name: 'bee-far', most: 16, rows: ['iC', 'iY', 'iZ', 'jC', 'jY', 'jZ'], mat, shade, uniforms, before: u => { u.uBig.value = big; } }).open({ attributes: { aP: [s.P, 4, true], aQ: [s.Q, 4, true], aN: [s.N, 4, true], aM: [s.M, 4, true], aC: [s.C, 4, true] }, index: s.I }); })); await ready; return this;
   }
   draw(list) { this.kinds.forEach((k, i) => k.draw(list.filter(b => b.kind === KINDS[i]), (D, i, b, O) => { body(D, i, b.now, O, b.fade, b.now.air, b.load); body(D, i + 12, b.was, O, b.fade, b.was.air, b.load); })); }
+  casts(near) { for (const k of this.kinds) k.casts(near); }
   hide() { for (const k of this.kinds) k.hide(); }
 }
 export const openSpecks = (engine, got) => new Specks().open(engine, got);

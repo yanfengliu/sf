@@ -21,7 +21,13 @@ void main() {
   float part = floor(aP.w * 4.0 + 0.5), hind = part - 1.0, s = aQ.w < 0.0 ? -1.0 : 1.0; vec3 q, w, n, m, t = vec3(0.0), t2;
   if (part > 0.5) { q = wing(aP.xy, iW, hind, s, n, t); w = wing(aP.xy, jW, hind, s, m, t2); } else { q = mix(aP.xyz, aQ.xyz, iY.w); w = mix(aP.xyz, aQ.xyz, jY.w); n = normalize(mix(aN.xyz, aM.xyz, iY.w)); }
   vec3 X = cross(iY.xyz, iZ.xyz), p = iC.xyz + (X * q.x + iY.xyz * q.y + iZ.xyz * q.z) * ${SHARE}, was = jC.xyz + (cross(jY.xyz, jZ.xyz) * w.x + jY.xyz * w.y + jZ.xyz * w.z) * ${SHARE};
-  vTint = aC.rgb * aC.rgb; vAt = q * ${SPAN}.0; vPlane = aP.xy * ${SPAN}.0; vPart = part; vHalf = s; vShow = iC.w; vWorld = uAt + p; vThere = p; vN = X * n.x + iY.xyz * n.y + iZ.xyz * n.z; vSpan = X * t.x + iY.xyz * t.y + iZ.xyz * t.z; vCur = uNow * vec4(p, 1.0); vPrv = uWas * vec4(was, 1.0); gl_Position = uClip * vec4(p, 1.0);
+  vTint = aC.rgb * aC.rgb; vAt = q * ${SPAN}.0; vPlane = aP.xy * ${SPAN}.0; vPart = part; vHalf = s; vShow = iC.w; vThere = p; vSpan = X * t.x + iY.xyz * t.y + iZ.xyz * t.z;
+#ifdef SHADOW
+  p -= toLight(uAt + p) * 0.002; /* a little below itself, or a wing would lie in its own shade */
+#else
+  vWorld = uAt + p; vN = X * n.x + iY.xyz * n.y + iZ.xyz * n.z; vCur = uNow * vec4(p, 1.0); vPrv = uWas * vec4(was, 1.0);
+#endif
+  gl_Position = uClip * vec4(p, 1.0);
 }`;
 const FRAG = /* glsl */`
 in vec3 vTint, vAt, vThere, vSpan; in vec2 vPlane; in float vShow; flat in float vPart, vHalf; uniform vec3 uEye; uniform highp sampler2DArray tWings;
@@ -47,13 +53,18 @@ void main() {
   float back = dot(N, V); if (back < 0.12) N = normalize(N + V * (0.12 - back)); writeG(c, N, mix(0.90, 0.80, black), 0.0, ${FLAG.SHADED}.0, 1.0, 0.94);
 }`;
 
+// Yellow and orange scales let a third of the light through
+const SHADE = /* glsl */`in vec2 vPlane; in float vShow; flat in float vPart; uniform float uFrameNo; uniform highp sampler2DArray tWings; out vec4 o;
+void main() { float h = hash12(gl_FragCoord.xy + 13.7 * mod(uFrameNo, 61.0)); if (h >= vShow) discard; if (vPart > 0.5) { float hind = vPart - 1.0; vec4 F = hind > 0.5 ? ${v(...FRAME.hind)} : ${v(...FRAME.fore)}, T = textureLod(tWings, vec3((vPlane - F.xy) / F.zw, hind * 2.0), 2.0); if (h < 0.33 * (T.r + 0.6 * T.b) * (1.0 - T.a)) discard; } o = vec4(1.0); }`;
+
 class Butterflies {
   async open(engine, { mesh: s, pictures }) {
     const t = this.tex = new THREE.DataArrayTexture(pictures, PIC.w, PIC.h, 4); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
-    const uniforms = { ...placed(), tWings: { value: t } }, mat = gMaterial({ name: 'butterfly', vert: VERT, frag: FRAG, uniforms, side: THREE.DoubleSide }).main, ready = compiled(engine.r, mat); engine.r.initTexture(t);
-    this.all = await new Flock(engine, { name: 'butterfly', most: 4, rows: ['iC', 'iY', 'iZ', 'iW', 'jC', 'jY', 'jZ', 'jW'], mat, uniforms }).open({ attributes: { aP: [s.P, 4, true], aQ: [s.Q, 4, true], aN: [s.N, 4, true], aM: [s.M, 4, true], aC: [s.C, 4, true] }, index: s.I }); await ready; return this;
+    const uniforms = { ...placed(), tWings: { value: t } }, { main: mat, shadow: shade } = gMaterial({ name: 'butterfly', vert: VERT, frag: FRAG, shadowFrag: SHADE, uniforms, side: THREE.DoubleSide }), ready = compiled(engine.r, mat, shade); engine.r.initTexture(t);
+    this.all = await new Flock(engine, { name: 'butterfly', most: 4, rows: ['iC', 'iY', 'iZ', 'iW', 'jC', 'jY', 'jZ', 'jW'], mat, shade, uniforms }).open({ attributes: { aP: [s.P, 4, true], aQ: [s.Q, 4, true], aN: [s.N, 4, true], aM: [s.M, 4, true], aC: [s.C, 4, true] }, index: s.I }); await ready; return this;
   }
   draw(list) { this.all.draw(list, (D, i, b, O) => { for (const q of [b.now, b.was]) { body(D, i, q, O, b.fade, q.air, 0); D.set(q.W, i + 12); i += 16; } }); }
+  casts(near) { this.all.casts(near); }
   hide() { this.all.hide(); }
 }
 export const openButterflies = (engine, got) => new Butterflies().open(engine, got);
