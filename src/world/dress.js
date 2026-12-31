@@ -35,6 +35,7 @@ export async function gardens(sf, engine) {
   I.beds.forEach((b, i) => { const o = BEDS[b.id] ?? {}; made.push(G.fillBed(engine, { outline: b.ring.map(p => [p[0], p[1]]), heightAt: at, mix: o.mix ?? 'lombard', seed: i + 3, hedge: false, soil: false, density: o.density ?? 1, keep: I.hedges.filter(h => h.bed === b.id) })); void mean; });
   for (const [i, h] of I.hedges.entries()) { G.hedge(engine, h.p, { width: h.w, leaf: h.leaf, round: h.round ?? 0, seed: i + 5 }); if (h.bloom) G.overgrow(engine, h.p, { width: h.w, kind: h.bloom, tint: [0.84, 0.78, 1.65], seed: i + 40 }); }
   for (const [i, v] of (I.ivy || []).entries()) G.climber(engine, v.p, { kind: 'ivy', drop: v.drop, cover: 0.8, density: 1.5, seed: i + 3 });
+  made.push(G.bank(engine, { box: [4, -103, 127, -69], heightAt: at, open: (x, z) => sf.grid.kind(x, z) === GROUND.LOT, walls: sf.solids.list, seed: 3 })); // ivy on the yards north of the block that are too steep for anything else
   return { made };
 }
 export async function shores(sf, engine) {
