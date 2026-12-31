@@ -1,0 +1,11 @@
+// node tools/latertest.mjs     what comes into the city after its first picture (src/world/later.js): in order, once, and nobody holds up the others
+import { bring, open, PARTS } from '../src/world/later.js';
+let wrong = 0, n = 0; const ok = (what, right, saw) => { n++; if (!right) { wrong++; console.log('WRONG ', what, saw === undefined ? '' : JSON.stringify(saw)); } }, wait = ms => new Promise(r => setTimeout(r, ms));
+{ const log = [], said = [], sf = {}, part = (name, ms, move) => async (_, soft) => { log.push(`${name} begins ${soft}`); await wait(ms); log.push(`${name} stands`); return move; };
+  const stands = await bring(sf, { a: part('a', 8, (dt, clock) => log.push(`a ${dt} ${clock}`)), b: async () => { throw new Error('no file'); }, c: part('c', 1), d: part('d', 1, () => { throw new Error('fell over'); }), e: part('e', 1, () => log.push('e moves')) }, false, (...a) => said.push(a.join(' ')));
+  ok('one part after the other', log.join(', ') === 'a begins false, a stands, c begins false, c stands, d begins false, d stands, e begins false, e stands', log);
+  ok('a part that fails is reported and holds up nobody', said.length === 1 && /\bb\b.*no file/.test(said[0]) && stands.join() === 'a,d,e', [said, stands]);
+  log.length = 0; sf.later(.5, 7); sf.later(.5, 8); ok('whoever moves is told time and clock before every picture', log.join() === 'a 0.5 7,e moves,a 0.5 8,e moves', log); ok('and who falls over while moving is reported once and left out', said.length === 2 && /\bd\b.*fell over/.test(said[1]), said); }
+{ const sf = {}, log = []; let is = false; const all = bring(sf, { a: async () => log.push(is) && null }, true); await wait(120); ok('it waits until the page itself has come to rest', log.length === 0, log); is = sf.soft = true; await all; ok('and then it comes', log.join() === 'true', log); }
+{ const was = { ...PARTS }; for (const k in PARTS) delete PARTS[k]; let times = 0; PARTS.one = async () => { times++; }; const sf = { soft: true }; const a = open(sf, { soft: false }), b = open(sf); await Promise.all([a, b]); await open(sf); ok('however many ask for it, it is done once', times === 1 && a === b, times); delete PARTS.one; Object.assign(PARTS, was); }
+console.log(wrong ? `${wrong} of ${n} wrong` : `all ${n} right`); process.exitCode = wrong ? 1 : 0;

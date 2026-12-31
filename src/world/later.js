@@ -1,0 +1,18 @@
+// What comes into the city once its first picture stands: washing on the lines, things on the roofs, birds, cats, bees. One part after the other and each in a quiet moment, so that the start takes no longer and the picture does not stutter. A part that fails is reported and left out, the others come all the same.
+// A new part is one entry in PARTS: its name and a function that opens it (sf, soft). If that gives back a function, it is called before every picture, once everybody has moved: (dt, clock) => …
+// The page, a film and a test may all ask for it: it is done once. soft: somebody is looking around already. Without it (?still) nothing has to wait.
+export const PARTS = {
+  bridge: async sf => { (await import('./assets/landmarks/bridge/index.js')).open(sf); }, // its own steel, once a metre of it covers more than two pixels
+  washing: async (sf, soft) => { const { Yards } = await import('./assets/yards.js'), y = new Yards(sf.engine); if (!await y.open(undefined, { soft })) return; sf.yards = y; return () => y.update(sf.time, sf.day, sf.engine.camera.position); },
+};
+
+const nap = ms => new Promise(ok => setTimeout(ok, ms)), quiet = () => new Promise(ok => globalThis.requestIdleCallback ? requestIdleCallback(ok, { timeout: 2000 }) : setTimeout(ok, 20));
+let all = null;
+export const open = (sf, { soft = true } = {}) => all ??= bring(sf, PARTS, soft);
+
+export async function bring(sf, parts, soft, say = console.error) {
+  const moves = new Map(); sf.later = (dt, clock) => { for (const [name, move] of moves) try { move(dt, clock); } catch (e) { moves.delete(name); say(`[sf] ${name} stands still`, e); } };
+  for (let k = 0; soft && !sf.soft && k < 200; k++) await nap(100); // the page itself works on for some seconds after its first picture. Twenty at most: nothing is to wait for something that has gone wrong
+  for (const [name, part] of Object.entries(parts)) { if (soft) await quiet(); try { const move = await part(sf, soft); if (move) moves.set(name, move); } catch (e) { say(`[sf] ${name}`, e); } }
+  return [...moves.keys()];
+}

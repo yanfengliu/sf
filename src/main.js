@@ -56,7 +56,7 @@ if (STILL) bar.remove(); else { const get = () => fetch('/stamp.txt', { cache: '
 
 // Compile the dissolves, lakes, surf and ground sheets after the first picture. The daytime Hyde view
 // also gets its freeways, yards, street-name plates and dogs then, before their first use.
-const NIGHT = /^(lamps|lamp-points|stars|beams|beam-lamps|shore-lights|ropes|columns)$/, later = n => /-turn|^grown|^pond|^reeds|^surf$|^jets$|^falls$|^fog bank/.test(n) || day && NIGHT.test(n) || FIRST && /^(freeway|fence|turf|things-plate|dogs|leash|moving stairs)/.test(n);
+const NIGHT = /^(lamps|lamp-points|stars|beams|beam-lamps|shore-lights|ropes|columns)$/, later = n => /-turn|^grown|^pond|^reeds|^surf$|^jets$|^falls$|^fog bank|^washing|^steam|^yard/.test(n) || day && NIGHT.test(n) || FIRST && /^(freeway|fence|turf|things-plate|dogs|leash|moving stairs)/.test(n);
 // The largest shaders open in a light version (engine/drafts.js) if this browser has not built the whole ones before. A still picture always has the whole ones; the tool that lists the shaders needs both.
 const built = l => { try { return localStorage.getItem('shaders') === l; } catch { return false; } }, note = l => { try { localStorage.setItem('shaders', l); } catch {} };
 async function start() {
@@ -85,7 +85,7 @@ async function start() {
       const t = curbs.tRoads.value = spend(new THREE.DataTexture(c.edge, c.W, c.H, THREE.RGFormat, THREE.UnsignedByteType));
       t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
     })]);
-  if (LATER.includes('freeways')) e.decks = 0; /* cars wait for their freeway (world/freeways) */ sf.engine = e; sf.select = new Selection(sf, e, document.getElementById('card')); sf.things = new Things(sf); sf.panel = new Panel(sf, document.getElementById('panel')); sf.pick = f => sf.select.add(f); sf.pick(sf.things.find); sf.onClick = (x, y) => sf.select.click(x, y); const D = sf.dress = new dress.Dresser(sf, e, PARTS); sf.tick = (dt, clock) => { D.update(dt, clock); if (D.boats) sf.water.wakes(D.boats.boats, clock); sf.jets?.update(clock); sf.controls?.follow.place(dt); sf.select.update(dt); sf.panel.update(); }; /* the camera that follows somebody, outline and label come after everybody has moved */
+  if (LATER.includes('freeways')) e.decks = 0; /* cars wait for their freeway (world/freeways) */ sf.engine = e; sf.select = new Selection(sf, e, document.getElementById('card')); sf.things = new Things(sf); sf.panel = new Panel(sf, document.getElementById('panel')); sf.pick = f => sf.select.add(f); sf.pick(sf.things.find); sf.onClick = (x, y) => sf.select.click(x, y); const D = sf.dress = new dress.Dresser(sf, e, PARTS); sf.tick = (dt, clock) => { D.update(dt, clock); if (D.boats) sf.water.wakes(D.boats.boats, clock); sf.jets?.update(clock); sf.later?.(dt, clock); sf.controls?.follow.place(dt); sf.select.update(dt); sf.panel.update(); }; /* the camera that follows somebody, outline and label come after everybody has moved */
   const part = async (k, after) => { await after; if (want(k)) await D.part(k, () => dress[k](sf, e)); await mark(k); };
   // Things with their own surveyed heights go first; meanwhile the ground arrives, on which everything else stands.
   const plan = file.lines.then(([{ lines }]) => { sf.info = lines; }), alone = ALONE.map(k => part(k, k === 'objects' ? plan : null));
@@ -141,7 +141,7 @@ async function start() {
     sf.water.setShelter(lee);
     if (sf.made) sf.made.lee = lee;
   }
-  if (!Q.has('flat')) { e.afar.measure(o => /golden|^bay |wire|spars|folk|asset|garden|beam|impostor|leaf|bark/.test(`${o.name} ${o.material?.name}`), D.trees?.forest, o => /^(ground|city|bay|grown|alcatraz ground)$|^terrain/.test(o.name)); e.afar.relight(true); } await mark('light');
+  if (!Q.has('flat')) { e.afar.measure(o => /golden|^bay |wire|spars|folk|asset|garden|beam|impostor|leaf|bark/.test(`${o.name} ${o.material?.name}`), D.trees?.forest, o => /^(ground|city|bay|grown|alcatraz ground)$|^terrain/.test(o.name)); e.afar.relight(true); } await mark('light'); if (STILL && !RECORD && !Q.has('prepare') && want('later')) await (await import('./world/later.js')).open(sf, { soft: false }); // washing, roofs, animals: a visitor gets them after the first picture
   sf.step(1); await breathe(); sf.step(1); await mark('picture'); if (STILL && Q.has('rooms')) await (await import('./world/interiors/page.js')).open(sf); console.log('[sf] ready in', Math.round(performance.now() - t0), 'ms', JSON.stringify(lap)); sf.ready = true; stands();
   if (FIRST) {
     turns(e).hurry(homes.far.soft).then(() => homes.all());
@@ -174,7 +174,7 @@ async function start() {
       if (!dt) return;
       if (sf.film?.leads) { const live = sf.film.live; if (live) pace.begin(); sf.film.frame(dt); if (live) pace.end(now); return; }
       c.update(dt); c.shoulder?.place(c, dt); sf.sun.update(dt, c.keys); sf.stream(); pace.begin(); sf.step(1, dt); pace.end(now); sf.exit.update(dt); sf.navigation.update(now);
-      if (++seen === 6) { reveal(); setTimeout(() => import('./world/interiors/page.js').then(m => m.open(sf)).catch(err => console.error('[sf] insides', err)), 1200); /* rooms behind the panes, and walking in */ }
+      if (++seen === 6) { reveal(); setTimeout(() => import('./world/interiors/page.js').then(m => m.open(sf)).catch(err => console.error('[sf] insides', err)).then(() => want('later') && import('./world/later.js')).then(m => m && m.open(sf)).catch(err => console.error('[sf] later', err)), 1200); /* rooms behind the panes, and walking in; then all that comes into a city that stands */ }
     };
     requestAnimationFrame(loop);
   }

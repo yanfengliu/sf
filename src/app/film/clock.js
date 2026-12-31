@@ -6,8 +6,14 @@ const under = o => Math.max(0, (o?.asked?.size ?? 0) - (o?.ready?.length ?? 0)),
 // Rooms count only where the film goes through them or right past their windows (home() in cast.js).
 // 1 while the rooms along the camera's way are not finished. Once they stood they count as finished: later the sun moves in them, and they would be waited for in vain, because their light only goes on with the next picture.
 const rooms = sf => { const way = sf.inside?.path; if (!way || way.stood) return 0; way.stood = sf.inside.there(); return way.stood ? 0 : 1; };
-export function missing(sf) { return under(sf.town) + under(sf.homes) + (sf.sheets?.asked?.size ?? 0) + rooms(sf) + (sf.athome?.missing?.() ?? 0); }
+export function missing(sf) { return under(sf.town) + under(sf.homes) + (sf.sheets?.asked?.size ?? 0) + rooms(sf) + (sf.athome?.missing?.() ?? 0) + (sf.bridge?.missing?.() ?? 0); }
 const { max } = Math, nap = ms => new Promise(ok => setTimeout(ok, ms));
+
+// Some things come into the city only after its first picture: the rooms behind the panes, the washing on the lines, whatever stands on roofs. A film needs them before it takes its places: whoever starts it as soon as the page is there would fly through shut windows into houses without rooms. It does not wait for ever, something may have gone wrong.
+export async function furnished(sf, most = 20000) {
+  const t0 = performance.now(), left = () => max(0, most - (performance.now() - t0)), fail = e => console.error('[sf] film', e), rest = import('../../world/later.js').then(m => m.open(sf)).catch(fail);
+  import('../../world/interiors/page.js').then(m => m.open(sf)).catch(fail); while (!sf.inside && left()) await nap(40); await Promise.race([rest, nap(left())]);
+}
 
 // Loads for the camera's place without letting time pass. False when something did not come in time.
 // Doors, rooms and lamps move on by one picture in all of it, however often it has to look.

@@ -6,7 +6,7 @@ import { moonAt, sunAt } from '../runtime.js';
 import { Shutter } from '../../engine/shutter.js';
 import { zoomOf } from '../../world/buildings/near.js';
 import { Cast } from './cast.js';
-import { arrive, gather } from './clock.js';
+import { arrive, furnished, gather } from './clock.js';
 import { Found, Stage, paint, run, until } from './events.js';
 import { CLOCK, even, faults, filmOf, fine, goesOn, irisOf, mark, shotOf, spread, view } from './plan.js';
 import { Recorder } from './record.js';
@@ -32,10 +32,10 @@ export class Film {
   async go(t, { exact = false, on = false } = {}) {
     const F = this.F, mine = ++this.takes; this.take(); this.t = max(0, min(t, F.length)); let q = F.at(this.t); const s = min(q.length, this.t - q.start); this.busy = true; this.onChange?.();
     try {
-      this.stage?.leave(); this.stage = null; this.found = null; this.doing = 'measure'; await this.measure(q); if (this.takes !== mine) return false; this.n = F.shots.indexOf(q); if (F.take) { const f = filmOf(F.film, this.ground); F.take = f.take; F.shots = f.shots; } else { const fresh = shotOf(q.shot, F.film, this.ground); fresh.start = q.start; fresh.since = q.since; F.shots[this.n] = fresh; } q = this.q = F.shots[this.n]; if (F.film.cast && !this.cast) { this.doing = 'cast'; const C = await Cast.of(this.sf, F, this.ground); if (this.takes !== mine) { C.leave(); return false; } this.cast = C; } await this.sharpen(); if (this.takes !== mine) return false;
+      this.stage?.leave(); this.stage = null; this.found = null; this.doing = 'measure'; await this.measure(q); if (this.takes !== mine) return false; this.n = F.shots.indexOf(q); if (F.take) { const f = filmOf(F.film, this.ground); F.take = f.take; F.shots = f.shots; } else { const fresh = shotOf(q.shot, F.film, this.ground); fresh.start = q.start; fresh.since = q.since; F.shots[this.n] = fresh; } q = this.q = F.shots[this.n]; if (F.film.cast && !this.cast) { this.doing = 'cast'; if (this.sf.dress) await furnished(this.sf); if (this.takes !== mine) return false; const C = await Cast.of(this.sf, F, this.ground); if (this.takes !== mine) { C.leave(); return false; } this.cast = C; } await this.sharpen(); if (this.takes !== mine) return false;
       const past = q.world(s), cue = q.shot.cue; this.doing = 'arrive'; if (F.take) this.sf.clock = CLOCK + q.since + past; this.cast?.set(q.since + past, 0); this.place(q, s); this.watch(q, s); q.lead = 0; await arrive(this.sf, this.anew(q.hour + (cue ? 0 : past / 3600)), q.day, { on }); if (this.takes !== mine) return false;
       if (cue) { this.doing = 'wait'; q.lead = await this.wait(q, past); if (this.takes !== mine) return false; } this.doing = 'stage'; if (this.takes !== mine) return false; if (q.shot.follow) { const f = q.shot.follow; this.found = await Found.near(this.sf, f); if (!this.found) throw new Error(`nobody to follow near ${f.at?.map(round).join(', ')}`); }
-      this.gone = past; this.lit = null; this.light(q, s, true); this.stage = new Stage(this.sf, q, (x, z) => this.sf.groundAt(x, z)); this.stage.update(s, 0); this.cast?.set(q.since + past, 0); this.place(q, s, null, 0); this.watch(q, s); this.doing = 'gather'; await gather(this.sf); this.doing = 'people'; if (this.stage.people.length) await this.sf.dress.people.draw.settle(this.e.camera); this.sf.photos?.flush?.(); this.e.first = true; if (!on) this.e.warm = 0; this.doing = null; if (exact) return true; this.draw(0, 0); return true;
+      this.gone = past; this.lit = null; this.light(q, s, true); this.stage = new Stage(this.sf, q, (x, z) => this.sf.groundAt(x, z)); this.stage.update(s, 0); this.cast?.set(q.since + past, 0); this.place(q, s, null, 0); this.watch(q, s); this.doing = 'gather'; await gather(this.sf); this.doing = 'people'; if (this.stage.people.length) await this.sf.dress.people.draw.settle(this.e.camera); this.sf.photos?.flush?.(); this.e.first = true; if (!on) this.e.warm = 0; this.doing = null; if (exact) return true; this.draw(s, 0); return true;
     } finally { if (this.takes === mine) { this.busy = false; this.onChange?.(); } }
   }
   // Heights written as "~h" need the exact ground, which is only there once the camera has been near.

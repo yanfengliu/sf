@@ -99,12 +99,13 @@ Everything here stays in the city for every visitor. Nothing is a film set: the 
 | G | Air and yards: washing on lines, steam and smoke from roofs, a bakery door | things, `src/world/assets/yards` | two lines hang behind house 77 with a gap for the lens, 260 more in other yards by rule; steam and smoke in work |
 | I | A fine shadow of the sun round what is in focus, brightness by region for windows seen from inside, soft discs for what is out of focus, the low sun behind the bridge | engine | shadow, regions, discs, the sun behind the tower and the fog before a long lens stand; motion blur from few moments in work |
 | L | Everything one hears, worked out from the film itself, and a sound track in the film's file | sound, `tools/film/sound` | the whole minute is mixed, in step with the picture to the sample; voices of people still weak, nobody here can listen |
-| M | The bridge from close: bands and hand ropes of the cables, rivets, beacons, ironworkers in the morning | bridge, `src/world/assets/landmarks/bridge` | begun |
+| M | The bridge from close: bands and hand ropes of the cables, rivets, beacons, ironworkers in the morning | bridge, `src/world/assets/landmarks/bridge` | the steel of tower, cables, ropes and deck stands; people at work on the cable in work |
 | N | The roofs the film flies over and all others: everyday things, decks, lit skylights | roofs, `src/world/assets/roofs` | the roof before the back yard is dressed, the others in work |
 | O | The foot of Coit Tower and the park round it | hill, `src/world/assets/landmarks/coit` | terrace, plaza, lawn, walls and stairs lie as in the laser scan; the tower's concrete and windows in work |
 | P | Faces near the lens: skin, lashes, hair | faces, `src/world/assets/folk/face*` | begun |
 | Q | Walls near the lens: brick, stucco and boards with a real relief, pipes, far windows | walls, `src/world/buildings/walls` | begun |
 | R | The city at dusk: street lamps to the horizon, headlights, the light of signs and windows on street and walls | nightlights | begun |
+| S | Crowns of trees from 3 to 40 m: light through the leaves, real leaves on twigs with sky between them, bark, fallen leaves, wind | plants, `src/world/assets/trees` | begun |
 | K | A cat on the blue chair of house 77 that opens one eye, and cats at windows, on steps and garden walls of the whole city | cats, `src/world/assets/cats` | lies in the film with every hair and opens its eye there; the cats of the city in work |
 | H | Hands and poses: both hands on the grip lever in worn gloves, pouring from a kettle, cooking, washing up, the sofa, the piano, a child with bricks, cards that change hands; room light for everybody indoors | people | grip, pour and driving work; gloves and nails in work |
 
