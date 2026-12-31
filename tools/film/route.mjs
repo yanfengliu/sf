@@ -129,10 +129,12 @@ aim(36.75, [-294.2, 47.36, -62.62], -88, 5, 30, { speed: .5, f: 8 });
 // 6 a day on one tower
 aim(36.93, [-295.25, 48.25, -62.5], -83, 7, 45); // 80 cm beside the corner of the neighbours' house, which stands in the straight line
 aim(37.1, [-296.5, 50.3, -62.2], -80, 9, 60, { lens: 22, speed: 1, hour: 8.55 });
-aim(37.5, [-299, 66, -61.4], -77, 5, 200);
-aim(38.3, [-300.5, 108, -59.6], -75.5, 1, 900, { lens: 26, speed: 1.5, hour: 8.9 });
+aim(37.5, [-299, 71, -61.4], -77, 6, 200);
+// a gull hangs on the wind over the hill. Coming up from below the lens slows down beside it, time with it, and it looks round at us; then the lens lets go of it and reaches out for the bridge
+aim(38.05, [-300.2, 103.4, -60], -75.6, 2.5, 900, { lens: 25, speed: .45, focus: 1.8, f: 4 });
+aim(38.8, [-300.5, 107.6, -59.8], -75.3, 1, 900, { lens: 27, speed: .25, hour: 8.7, focus: 1.7, f: 4 });
 // While the lens reaches out for the tower the day begins to run: shadows sweep over the Marina, the fog flows, the light goes from the face of the tower round to its side and behind it. By the time it fills the picture it stands against a low sun
-at(39.4, [-302, 162, -60], [-5144.5, 135, -1358.2], { lens: 58, f: 0, speed: 7, hour: 10.6 });
+at(39.45, [-302, 153, -60], [-5144.5, 135, -1358.2], { lens: 58, f: 0, focus: 5000, speed: 11, hour: 10.5 });
 at(40.2, [-302, 180, -60], T, { speed: 14, hour: 14.1 });
 at(41.0, [-302, 191, -60], T, { fill: 120, hour: 16.9, sun: 179 });
 at(41.7, [-302, 194, -60], T, { fill: 112, hour: down(11, 146), sun: 146 });
@@ -193,8 +195,8 @@ round(58.3, E1, 1.6, SEEN + 1, 5, { fill: 1.1, speed: .22 }, add(E1, [.02, -.05,
 round(58.7, E1, .74, SEEN, 4, { fill: .45, speed: .25 }, add(E1, [0, -.03, 0]));
 // the last second the lens is tied to the eye itself
 [[59.1, .31, .16, 9], [59.5, .125, .042, 18], [60, .058, .0115, 36]].forEach(([t, d, fill, f]) => key(t, { at: [0, 0, -d], look: [0, 0, 0], on: 'home.eye-left', fill, f, ...(t === 59.5 ? { speed: .25 } : {}), ...(t === 60 ? { hour: 21.26 } : {}) }));
-for (const [t, hold, lift] of [[0, 0, 0], [16.9, 0, 0], [17.8, .5, .25], [20.0, .5, .25], [20.6, .1, .1], [22.9, .1, .1], [23.3, .45, .3], [25.4, .45, .3], [26.0, .1, .1], [29.95, .1, .1], [30.7, .6, .38], [33.7, .6, .34], [34.1, .6, .25], [36.1, .6, .25], [37.0, .15, .1], [47.8, .1, .1], [48.9, .45, .15], [51.6, .45, .15], [53.4, .2, .2], [58, 0, 0]]) key(t, { hold, lift }); // the street behind the windows of a room, lit rooms behind windows at dusk
-for (const [t, ev] of [[0, 0], [6.9, 0], [7.7, -.2], [10.6, -.2], [11.5, -.3], [13.7, -.3], [14.8, -.5], [17, -.5], [17.8, 0], [19.9, 0], [20.7, -.15], [23.5, -.15], [24.3, 0], [27.4, 0], [28.2, -.6], [29.5, -.7], [29.95, 0], [43.1, 0], [43.7, -.8], [45.4, -.8], [46.3, 0]]) key(t, { ev }); // sunlit fronts, a pale flower and white roofs at noon fill the picture: darker, or they turn to milk and show nothing. Later the sun stands in the picture: darker, or its sky burns out to plain yellow
+for (const [t, hold, lift] of [[0, 0, 0], [16.9, 0, 0], [17.8, .5, .25], [20.0, .5, .25], [20.6, .1, .1], [22.9, .1, .1], [23.3, .45, .3], [25.4, .45, .3], [26.0, .1, .1], [29.95, .1, .1], [30.7, .5, .15], [33.7, .5, .15], [34.1, .4, .05], [36.1, .4, .05], [37.0, .15, .1], [47.8, .1, .1], [48.9, .45, .15], [51.6, .45, .15], [53.4, .2, .2], [56.9, .2, .2], [57.5, .25, .35], [59.5, .25, .35], [59.9, 0, 0]]) key(t, { hold, lift }); // the street behind the windows of a room, lit rooms behind windows at dusk
+for (const [t, ev] of [[0, 0], [6.9, 0], [7.7, -.2], [10.6, -.2], [11.5, -.3], [13.7, -.3], [14.8, -.5], [17, -.5], [17.8, 0], [19.9, 0], [20.7, -.15], [23.5, -.15], [24.3, 0], [27.4, 0], [28.2, -.6], [29.5, -.7], [29.95, 0], [33.9, 0], [34.4, .2], [36.0, .2], [36.5, 0], [43.1, 0], [43.7, -.8], [45.4, -.8], [46.3, 0]]) key(t, { ev }); // sunlit fronts, a pale flower and white roofs at noon fill the picture: darker, or they turn to milk and show nothing. Later the sun stands in the picture: darker, or its sky burns out to plain yellow
 key(6.5, { lean: 0 }); key(7.3, { lean: 1 }); key(20.3, { lean: 0 });  key(26.65, { lean: 0 }); key(27.75, { lean: .8 }); key(29.25, { lean: .8 }); key(29.95, { lean: .35 }); key(30.4, { lean: 0 }); key(51.25, { lean: 0 }); key(52.3, { lean: .8 }); key(56.8, { lean: 0 });
 P.sort((a, b) => a.t - b.t);
 // Where the minute goes: seconds as written above -> seconds of the film
