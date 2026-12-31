@@ -59,7 +59,7 @@ void main() {
 // The same bank through a long lens, which lays half a kilometre of it across the whole picture. There steps of two hundred metres would tear it to shreds, and one sees what it is made of: heads of 160, 60, 20 and 8 metres that rise and roll on each other, solid, with creases between them.
 // Each place on the way through it asks how much of the sun still reaches it, through the heads near it and past the crests farther on. So with the sun behind the bank its body is dim, its thin upper rim glows, and the disc shines through that rim, weaker and redder.
 const LENS = VIEW + SKY_SAMPLE + AERIAL + FIELD + DUSK + /* glsl */`
-uniform float uTime; uniform highp sampler3D tHeads; uniform vec4 uLens; // how far the long lens has taken over (0 to 1), width of a pixel one metre away, metres by which the smooth layer lies lower than for others
+uniform float uTime; uniform highp sampler3D tHeads; uniform vec4 uLens; // how far the long lens has taken over (0 to 1), width of a pixel one metre away, metres by which the smooth layer lies lower than for others, how much the sun tears the front
 in vec2 vUv; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;
 const mat2 TURN = mat2(0.8, 0.6, -0.6, 0.8);
 float head(vec3 p, float size, float t) { return textureLod(tHeads, p / size, log2(max(t * uLens.y * 64.0 / size, 1.0))).r - 0.5; }
@@ -67,9 +67,11 @@ float head(vec3 p, float size, float t) { return textureLod(tHeads, p / size, lo
 float swell(vec3 p, float t) { p.xz += uMove.zw * 1.3; p.y = p.y * 1.25 - uTime * 1.1; return 36.0 * head(p, 620.0, t) + 16.0 * head(vec3(TURN * p.xz, p.y + 40.0).xzy, 230.0, t); }
 float knobs(vec3 p, float t) { p.xz = TURN * (p.zx + uMove.wz * 1.3); p.y = p.y * 1.25 - uTime * 0.7; return exp2(-max(t - 9000.0, 0.0) / 7000.0) /* a dozen kilometres off a thousand of them stand behind each other: only their mist is left */ * (7.0 * head(p, 83.0, t) + 2.8 * head(vec3(TURN * p.xz, p.y).xzy, 31.0, t)); }
 float sink(float t) { float d = max(t - 8000.0, 0.0); return d * d / 1.46e7; } // the earth is round: so much lower lies the sea there
-vec3 layer(float way, vec2 p, float t) { vec3 l = fogLayerOf(way, p, t * 0.5, t); l.x -= uLens.z; return l; }
+// When the sun of noon eats the front away it does not fade as a whole, or half transparent boards would stand on the water: its surface sinks, until only the highest heads are left, apart from each other and still dense.
+float front(float deep) { return mix(fogEdge(deep), smoothstep(40.0, 240.0, deep), uLens.w); }
+vec3 layer(float way, vec2 p, float t) { vec3 l = fogLayerOf(way, p, t * 0.5, t); l.x -= uLens.z + uLens.w * 78.0 * (1.0 - smoothstep(60.0, 760.0, l.z)); return l; }
 // deep: how far below its surface, in metres. How thick it is there, 0 to 1
-float body(float deep, float y, vec3 l, float t) { return smoothstep(0.0, 8.0 + 0.0007 * t, deep) * smoothstep(-16.0, 16.0, y - l.y) * fogEdge(l.z); }
+float body(float deep, float y, vec3 l, float t) { return smoothstep(0.0, 8.0 + 0.0007 * t, deep) * smoothstep(-16.0, 16.0, y - l.y) * front(l.z); }
 void main() {
   o1 = vec4(1e5, 1.0, 0.0, 0.0); ivec2 full = ivec2(gl_FragCoord.xy) * 2; float d = texelFetch(tDepth, min(full, textureSize(tDepth, 0) - 1), 0).r; vec2 uv = (vec2(full) + 0.5) / uRes; vec3 ray = rayAt(uv); float rl = length(ray), far = d <= 0.0 ? 60000.0 : min(linZ(d) * rl, 60000.0); vec3 dir = ray / rl; o = vec4(0.0, 0.0, 0.0, 1.0);
   float t = 0.0, end = far; if (uCam.y > ${TOP}.0) { if (dir.y >= -1e-4) return; t = (${TOP}.0 - uCam.y) / dir.y; } else if (dir.y > 1e-4) end = min(end, (${TOP}.0 - uCam.y) / dir.y + 2000.0); if (t >= end) return;
@@ -87,8 +89,8 @@ void main() {
             float a = 1.0 - exp(-c * thick * min(dt, end - t)), b = tr * a; sum += b; at += b * m; sq += b * m * m;
             // the sun: through what lies near, and past the crests on its way. When the moon has taken over but the sky still glows, both ways count: glowing is the one to the last glow
             float tau, glowing = 0.0, steep; for (int k = 0; k < ways; k++) { vec3 L = k == 0 && dusk > 0.0 ? D : L; float flat_ = max(length(L.xz), 0.02), rise = L.y / flat_, s = 0.0, ds = 12.0; tau = 0.0; steep = smoothstep(0.25, 0.45, L.y); vec3 lu = l; if (steep < 1.0) { for (int j = 0; j < 5; j++) { vec3 u = q + L * (s + ds * n); if (j > 2) lu = layer(fogWay(u.xz).x, u.xz, t); tau += body(lu.x + swell(u, t) + (j < 2 ? knobs(u, t) : 0.0) - u.y, u.y, lu, t) * thick * ds; s += ds; ds *= 2.1; }
-            for (int j = 0; j < 4; j++) { s *= 1.9; float y = q.y + rise * s; if (y > 300.0 || tau > 14.0) break; vec2 u = q.xz + L.xz / flat_ * s; lu = layer(fogWay(u).x, u, t); tau += 6.0 * smoothstep(-6.0, 24.0, lu.x - y) * fogEdge(lu.z); } }
-            if (steep > 0.0) { /* from high up it comes straight down through the layer: how much of that lies above is known without looking for it, and nothing flickers */ vec3 u = q + L * max(deep, 0.0) / L.y; tau = mix(tau, thick * fogEdge(l.z) * 0.5 * (max(deep, 0.0) + max(layer(fogWay(u.xz).x, u.xz, t).x + swell(u, t) + knobs(u, t) - q.y, 0.0)) / L.y, steep); } if (k == 0) glowing = tau; }
+            for (int j = 0; j < 4; j++) { s *= 1.9; float y = q.y + rise * s; if (y > 300.0 || tau > 14.0) break; vec2 u = q.xz + L.xz / flat_ * s; lu = layer(fogWay(u).x, u, t); tau += 6.0 * smoothstep(-6.0, 24.0, lu.x - y) * front(lu.z); } }
+            if (steep > 0.0) { /* from high up it comes straight down through the layer: how much of that lies above is known without looking for it, and nothing flickers */ vec3 u = q + L * max(deep, 0.0) / L.y; tau = mix(tau, thick * front(l.z) * 0.5 * (max(deep, 0.0) + max(layer(fogWay(u.xz).x, u.xz, t).x + swell(u, t) + knobs(u, t) - q.y, 0.0)) / L.y, steep); } if (k == 0) glowing = tau; }
             float high = smoothstep(-26.0, 14.0, q.y - l.x); // the crests see more of the sky than what lies between them
             vec3 amb = sky * mix(0.36, 0.95, high); if (dusk > 0.0) { float e = 12.0 + 0.002 * t; vec3 x = q + vec3(e, 0.0, 0.0), z = q + vec3(0.0, 0.0, e); amb = mix(amb, duskLight(normalize(vec3(h - swell(x, t) - knobs(x, t), e * 0.6, h - swell(z, t) - knobs(z, t))), high, glowing, last, zenith, glow), dusk); }
             rad += b * (uSunCol * (fwd * exp(-tau) + ((0.05 + 0.07 * steep) * exp(-0.07 * tau) + (0.27 - 0.07 * steep) * exp(-0.5 * tau)) * mix(0.55, 1.0, high)) + amb * (0.7 + 0.3 * exp(-max(deep, 0.0) / 14.0)) + fromBelow(q));
@@ -145,11 +147,11 @@ export class FogBank {
   }
   // Where fog can be at all with the front at this place: the distance to it lets the lines of sight leap over everything else.
   let(reach) {
-    if (this.at !== null && Math.abs(this.at - reach) < 40) return; this.at = reach; const { W, H, res } = this.field, N = W * H, d = new Float32Array(N), most = (reach + 560) / 50; for (let i = 0; i < N; i++) d[i] = this.way[i] <= most ? 0 : 1e6;
+    this.u.uFog.value.x = reach; /* the front itself moves without steps, there is room for that around the places below */ if (this.at !== null && Math.abs(this.at - reach) < 40) return; this.at = reach; const { W, H, res } = this.field, N = W * H, d = new Float32Array(N), most = (reach + 560) / 50; for (let i = 0; i < N; i++) d[i] = this.way[i] <= most ? 0 : 1e6;
     const go = (i, j, l) => { if (d[j] + l < d[i]) d[i] = d[j] + l; }, S = Math.SQRT2;
     for (let k = 0; k < H; k++) for (let i = 0; i < W; i++) { const o = k * W + i; if (i) go(o, o - 1, 1); if (k) { go(o, o - W, 1); if (i) go(o, o - W - 1, S); if (i < W - 1) go(o, o - W + 1, S); } }
     for (let k = H - 1; k >= 0; k--) for (let i = W - 1; i >= 0; i--) { const o = k * W + i; if (i < W - 1) go(o, o + 1, 1); if (k < H - 1) { go(o, o + W, 1); if (i) go(o, o + W - 1, S); if (i < W - 1) go(o, o + W + 1, S); } }
-    for (let i = 0; i < N; i++) { this.bytes[i * 2] = this.way[i]; this.bytes[i * 2 + 1] = Math.min(255, Math.max(0, (d[i] - 1.5) * res * 0.92 / 50)); } this.map.needsUpdate = true; this.u.uFog.value.x = reach;
+    for (let i = 0; i < N; i++) { this.bytes[i * 2] = this.way[i]; this.bytes[i * 2 + 1] = Math.min(255, Math.max(0, (d[i] - 1.5) * res * 0.92 / 50)); } this.map.needsUpdate = true;
   }
   clock(hour) { const i = Math.max(1, REACH.findIndex(q => q[0] >= hour)), [h0, a] = REACH[i - 1], [h1, b] = REACH[i]; this.let(a + (b - a) * (hour - h0) / (h1 - h0)); }
   // Its shaders come after the first picture; then it draws in within a few seconds.
@@ -161,6 +163,6 @@ export class FogBank {
     const flag = this.e.sky.haze.uFogLayer.value; flag.x = 0; if (this.at === null || this.off) return; flag.x = 1; this.size(to.width, to.height); const t = frame.uTime.value; this.amount = Math.min(1, this.amount + Math.max(0, t - frame.uPrevTime.value) / 6); this.u.uFog.value.z = 0.017 * this.amount * this.amount; this.u.uMove.value.set(-4.6 * t, 1.5 * t, -7.4 * t, 0.9 * t);
     const lamps = this.e.lamps, m = this.march.uniforms; m.uStreet.value = lamps?.on ? 0.5 * AROUND.full * LUX / Math.PI * frame.uGain.value * (1 - THREE.MathUtils.smoothstep(frame.uDusk.value, -4.4, -2.2)) : 0; if (lamps?.on) m.tAround.value = lamps.pass.uniforms.tAround.value;
     const p = this.e.view.uProj.value.y, k = longLens(Math.atan(1 / p) * 360 / Math.PI, !!this.e.shutter), { far } = this;
-    if (k < 1 || !far) this.march.render(r, this.out); if (k > 0) if (far) { far.uniforms.uLens.value.set(k, 4 / (p * to.height), 16 * k, 0); far.material.blending = k < 1 ? THREE.CustomBlending : THREE.NoBlending; far.material.blendAlpha = k; far.render(r, this.out); } else this.asked ??= (this.e.baking ??= []).push(this.ready().catch(e => console.error('[engine]', e))); this.over.uniforms.tFog.value = this.out.texture; this.over.render(r, to);
+    if (k < 1 || !far) this.march.render(r, this.out); if (k > 0) if (far) { far.uniforms.uLens.value.set(k, 4 / (p * to.height), 16 * k, this.e.shutter ? THREE.MathUtils.smoothstep(this.e.sky.sun.y, 0.35, 0.65) : 0); far.material.blending = k < 1 ? THREE.CustomBlending : THREE.NoBlending; far.material.blendAlpha = k; far.render(r, this.out); } else this.asked ??= (this.e.baking ??= []).push(this.ready().catch(e => console.error('[engine]', e))); this.over.uniforms.tFog.value = this.out.texture; this.over.render(r, to);
   }
 }
