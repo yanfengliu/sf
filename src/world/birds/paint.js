@@ -58,8 +58,28 @@ export const PAINT = {
         const p = q.what === 'p', t = q.i, top = q.what === 'r' ? WHITE : q.what === 'a' ? [0.050, 0.050, 0.054] : SLATE, under = q.what === 'r' ? WHITE : p ? mixc([0.46, 0.46, 0.465], [0.36, 0.36, 0.37], t / 9) : [0.360, 0.363, 0.375];
         return { a: vary(top, rnd, 0.03), b: vary(under, rnd, 0.03), red: q.what === 'r' ? 0 : q.what === 'a' ? 0 : q.what === 't' ? marks({ tip: 28 }) : p ? marks({ tip: t > 8 ? 7 : t > 6 ? 10 : t > 4 ? 13 : 22, black: t > 3 ? 0.88 - 0.10 * (t - 4) : 0, spot: t === 9 }) : marks({ tip: 22 }) };
       },
-      covert(r, t, x, l, rnd) { const id = r.id, c = r.under || id === 'axillary' || id === 'rump' || id === 'vent' || id === 'edge' ? WHITE : id === 'scapular' && t > 0.86 ? mixc(SLATE, WHITE, 0.2) : id === 'primary' && x > 1.6 ? [0.060, 0.061, 0.067] : SLATE; return { a: vary(c, rnd, 0.03), ...young(rnd, r.under ? 0 : 0.4) }; },
+      covert(r, t, x, l, rnd) { const id = r.id, c = r.under || id === 'axillary' || id === 'rump' || id === 'vent' || id === 'edge' ? WHITE : id === 'primary' && x > 1.6 ? [0.060, 0.061, 0.067] : SLATE; return { a: vary(c, rnd, 0.03), ...young(rnd, r.under ? 0 : 0.4) }; },
       leg(t, a, m, rnd) { return { a: vary(WHITE, rnd), ...young(rnd) }; },
+    };
+  },
+  // Blue-grey, darker on head and breast, two black bars on the wing, a black band before the end of the tail; the neck shines. `red` is here how dark a bird is: below 0.3 the plain wild kind, above that more and more small wing feathers are black (chequered), above 0.9 all of it.
+  pigeon(B) {
+    const BLUE = [0.250, 0.266, 0.300], SLATE = [0.074, 0.080, 0.095], GREEN = [0.030, 0.132, 0.080], PURPLE = [0.142, 0.040, 0.118], WINE = [0.118, 0.098, 0.118], BELLY = [0.190, 0.202, 0.226], BLACK = [0.020, 0.020, 0.024], SOOT = [0.036, 0.037, 0.044], PALE = [0.450, 0.455, 0.470], vary = (c, rnd, k = 0.05) => { const m = 1 + (rnd() - 0.5) * 2 * k; return c.map(v => v * m); };
+    return {
+      coat(B, p, u, a, rnd) {
+        const s = sin(a), far = B.end - u, up = step(-0.35, 0.45, s), n = patches(p[0] / 9 + 2, p[1] / 9 + 5, p[2] / 9 + 1); let c = mixc(mixc(WINE, BELLY, step(100, 165, far)), BLUE, up * step(92, 128, far + 12 * (n - 0.5))); c = mixc(SLATE, c, step(66, 112, far + 14 * (n - 0.5) - 10 * s)); const throat = step(30, 40, far + 8 * (n - 0.5)) * step(104, 84, far + 12 * (n - 0.5) + 8 * s), gloss = throat > 0.5; if (gloss) c = mixc(GREEN, PURPLE, step(62, 78, far + 16 * (n - 0.5) + 6 * (rnd() - 0.5)));
+        if (p[2] < -48 && s > 0.1) c = mixc(c, PALE, step(-48, -60, p[2]) * 0.8); /* a pale rump */ return { a: vary(c, rnd, 0.06), b: vary(gloss ? c.map(v => v * 0.8) : SOOT, rnd, 0.10), red: clamp(0.88 + 0.05 * (rnd() - 0.5), 0, 0.97), lift: 1, gloss };
+      },
+      quill(q, rnd) {
+        const p = q.what === 'p', t = q.i, top = q.what === 'r' ? [0.150, 0.160, 0.184] : q.what === 'a' ? [0.090, 0.090, 0.100] : p ? mixc([0.150, 0.150, 0.160], [0.082, 0.080, 0.086], t / 9) : [0.235, 0.248, 0.278], under = q.what === 'r' ? [0.200, 0.205, 0.220] : [0.330, 0.336, 0.355];
+        return { a: vary(top, rnd, 0.04), b: vary(under, rnd, 0.04), red: q.what === 'r' ? marks({ tip: 4, black: 0.76 }) : q.what === 'a' ? 0 : q.what === 't' ? marks({ tip: 4, black: 0.76 }) : p ? marks({ black: t < 3 ? 0.88 : 0.94 }) : marks({ tip: 4, black: t > 7 ? 0.70 : 0.76 }) };
+      },
+      covert(r, t, x, l, rnd) {
+        const id = r.id, dark = { b: vary(BLACK, rnd, 0.2), red: clamp(0.30 + 0.62 * rnd(), 0, 0.97) }; let c = BLUE; if (id === 'greater') { dark.red = 0.9; dark.band = t < 0.84; /* every one of them has a black end: the front bar */ } if (id === 'primary') { c = [0.105, 0.105, 0.115]; dark.red = 0.90; } if (id === 'hand' || id === 'lesser' && x > 1) { c = [0.180, 0.186, 0.206]; dark.red = 0.90; } if (id === 'margin' || id === 'edge') { c = mixc(BLUE, SLATE, 0.18); dark.red = max(dark.red, 0.7); } if (id === 'scapular') { c = mixc(BLUE, SLATE, 0.10); }
+        if (id === 'rump') { c = mixc([0.170, 0.180, 0.206], PALE, step(-82, -64, r.z)); dark.red = 0.88; } if (id === 'vent') { c = [0.170, 0.180, 0.205]; dark.red = 0.90; } if (r.under || id === 'axillary') { c = id === 'under-primary' ? [0.36, 0.365, 0.385] : PALE; dark.b = vary([0.12, 0.12, 0.13], rnd, 0.1); dark.red = 0.93; }
+        return { a: vary(c, rnd, 0.05), ...dark };
+      },
+      leg(t, a, m, rnd) { return { a: vary(BELLY, rnd), b: vary(SOOT, rnd), red: 0.90 }; },
     };
   },
 };

@@ -1,10 +1,12 @@
-// The birds nobody directs: gulls over the water's edge and the piers, the parrots of Telegraph Hill, pelicans in a line along the shore. They are there for everybody who walks through the city.
+// The birds nobody directs: gulls over the water's edge and on the piers, the parrots of Telegraph Hill, pelicans in a line along the shore, pigeons on the squares. They are there for everybody who walks through the city.
 //   const life = await openLife(sf);  life.update(dt, clock)      once per page, after its first picture (world/later.js), then once a picture
 //   life.shown                                                     how many birds this picture has
-// Who flies where follows from the clock, the hour and a seed; what is decided here is only which of them are near enough to be worked out. A film brings its own birds: while one plays these stay away.
+// Who flies where follows from the clock, the hour and a seed; what is decided here is only which of them are near enough to be worked out. Only pigeons know of others: they go up when somebody comes too close. A film brings its own birds: while one plays these stay away.
 import { Flock } from './flock.js';
-import { chance } from './moves.js';
+import { Stroll, burst } from './ground.js';
+import { LAST, LIFT, chance } from './moves.js';
 import { pilot, track } from './pilot.js';
+import { STANDS } from './stands.js';
 
 const { sin, cos, hypot, floor, ceil, abs, max, min, tan, atan, atan2, PI } = Math, soft = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const REACH = 640, FAR = 720 /* metres: so near a crowd wakes, so far it sleeps again */, CLOSE = 70 /* nearer than this they are worked out even behind one's back, for their shadows */;
@@ -77,10 +79,65 @@ export class Pelicans {
   remove() { if (this.F) { this.F.remove(); this.F = null; } this.k = null; }
 }
 
+// A gull's place on a pile or a lamp. It comes in from the sea, stands there for some minutes with its face to the wind and goes again: all of that follows from the clock. Only who walks up to it drives it off early.
+const IN = [[16, 165, 42, 90], [12, 120, 31, 62], [8.5, 80, 21, 34], [5.5, 47, 12, 13], [3.2, 24, 5.6, 3], [1.7, 10.5, 2.1, 0.5], [0.7, 3.4, 0.75, 0], [0, 0, 0.2, 0]] /* seconds before its feet touch, metres back, up, aside */, OUT = [[0, 0, 0.2, 0], [0.5, 2.2, 0.35, 0], [1.2, 7, 0.9, 0], [2.4, 18, 2.6, 1], [4.5, 40, 8, 5], [8, 76, 19, 22], [12, 114, 30, 62], [16, 146, 38, 108]] /* and away again, ahead */, WIND = 3.46 /* radians: where it looks when it looks into the wind, from the west-north-west */, STAY = 280, SCARED = 2.6;
+export class Stand {
+  constructor(L, at, i, share = 0.5) { const seed = 5200 + i, c = k => chance(seed, k, 660); Object.assign(this, { L, at, seed, share, k: i, T: 170 + 190 * c(1), late: c(2), f: 0, s: null, a: null, v: null, head: null }); }
+  on(k) { return chance(this.seed, k, 661) < this.share; }
+  start(k) { return (k - this.late) * this.T; }
+  // Where the way lies: into the wind if there is room before and behind it, else a little beside it
+  way() {
+    if (this.head !== null) return this.head; const { L, at } = this; let best = 1e9; for (const d of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2, 3.1]) { const w = WIND + d + 0.5 * (chance(this.seed, 3, 660) - 0.5), x = cos(w), z = sin(w); let bad = abs(d) * 0.4; for (const [p, q] of [[IN, -1], [OUT, 1]]) for (const [t, far, up] of p) if (t > 0.6 && far < 60) bad += max(0, L.over(at[0] + x * far * q, at[2] + z * far * q) + 1.4 - at[1] - up); if (bad < best - 1e-6) { best = bad; this.head = w; } } return this.head;
+  }
+  path(list, t0, dir, side) { const { L, at } = this, w = this.way(), x = cos(w), z = sin(w); return track(list.map(([t, far, up, off]) => { const p = [at[0] + x * far * dir - z * off * side, 0, at[2] + z * far * dir + x * off * side]; p[1] = at[1] + up; if (far > 30) p[1] = max(p[1], L.over(p[0], p[2]) + 6); return { t: t0 + dir * t, at: p }; })); }
+  // Its stay at the moment t, or the one it is coming to or just leaving: { a, ta, tb, state(t) }
+  visit(t) {
+    const k = floor(t / this.T + this.late); let a = null, b = null; if (this.on(k)) { a = k; b = k + 1; } else if (this.on(k - 1) && t < this.start(k) + 16) { a = k - 1; b = k; } else if (this.on(k + 1) && t > this.start(k + 1) - 16) { a = k + 1; b = k + 2; } if (a === null) return null; for (let i = 0; i < 9 && this.on(a - 1); i++) a--; for (let i = 0; i < 9 && this.on(b); i++) b++;
+    if (this.v?.a === a) return this.v; const { seed } = this, w = this.way(), ahead = [cos(w), 0, sin(w)], o = { at: this.at, ahead, along: [sin(w), 0, -cos(w)], perch: 0 }, ta = this.start(a), side = chance(seed, a, 662) < 0.5 ? 1 : -1, v = this.v = { a, ta, tb: this.start(b), in: pilot(this.path(IN, ta, -1, side), { seed, kind: 'gull', land: { ...o, time: ta } }), leave: null }; v.leave = tb => { v.tb = tb; v.out = pilot(this.path(OUT, tb, 1, side), { seed, kind: 'gull', leave: { ...o, time: tb } }); }; v.leave(v.tb); return v;
+  }
+  set(t, dt) {
+    const { L } = this, v = this.visit(t), e = L.eye, there = v && t > v.ta - 16 && t < v.tb + 16; if (!there) { this.hide(); return; }
+    if (t > v.ta + 1 && t < v.tb && e.y - this.at[1] < 3 && hypot(e.x - this.at[0], e.z - this.at[2]) < SCARED && hypot(e.x - this.at[0], e.y - this.at[1], e.z - this.at[2]) < 4) v.leave(t + LIFT * LAST.launch);
+    const s = t < v.ta + 3 ? v.in(t) : v.out(t); if (!L.seen(s.at, 3)) return this.hide(); L.shown++; this.f = min(1, soft(v.ta - 16, v.ta - 14.5, t), soft(v.tb + 15.5, v.tb + 14, t)); const d = hypot(s.at[0] - e.x, s.at[1] - e.y, s.at[2] - e.z); if (this.s?.move === 'sit' && s.move === 'sit' && d > 60 && (L.turn + this.k) % 4) return; this.a ??= L.B.actor({ kind: 'gull', seed: this.seed }); s.fade = this.f; this.s = s; this.a.set(s);
+  }
+  hide() { if (this.s) { this.a.set({ at: this.a.at, fade: 0 }); this.s = null; } }
+  remove() { this.a?.remove(); this.a = this.s = this.v = null; }
+}
+
+// Squares where pigeons pick up what people drop: x, z, how many of them
+export const SQUARES = [['Washington Square', 826, 74, 16], ['Union Square', 1061, 1494, 22], ['the Ferry Building', 2200, 705, 18], ['Embarcadero Plaza', 2132, 672, 14], ['Pier 39', 854, -805, 16], ['Ghirardelli Square', -299, -500, 10], ['Portsmouth Square', 1250, 727, 16], ['Civic Center', 176, 2425, 20], ['United Nations Plaza', 493, 2370, 16], ['Levi\'s Plaza', 1558, -94, 10], ['Huntington Park', 651, 1038, 12], ['Yerba Buena Gardens', 1496, 1804, 12], ['Fisherman\'s Wharf', 343, -727, 14], ['Victorian Park', -106, -572, 14], ['Powell Street', 1021, 1848, 18], ['Dolores Park', -651, 4645, 14]];
+const ASKS = 170 /* metres: from here on a pigeon is less than three points high */, SHY = 1.05, WARY = 2.3 /* so near somebody may come: people walk past all day long, but a visitor looks at them */, CALM = 40; // seconds they stay down, whoever comes
+
+// A flock on the ground. It has three places on its square; who comes too close drives it from one to the next.
+export class Pigeons {
+  constructor(L, [name, x, z, n], k) {
+    const { sf } = L, y = sf.groundAt(x, z), ground = (a, b) => sf.groundAt(a, b); Object.assign(this, { L, name, at: [x, y, z], n, k, calm: 0, turn: k, birds: [] });
+    this.homes = [0, 1, 2].map(j => { const a = (j / 3 + chance(k, 1, 650)) * 2 * PI, c = [x + cos(a) * 11, z + sin(a) * 11], P = []; for (let i = 0; i < n * 5 && P.length < n; i++) { const r = 0.72 * Math.sqrt(i + 0.5), w = i * 2.39996 + k, p = [c[0] + cos(w) * r, c[1] + sin(w) * r]; if (L.free(...p)) P.push([p[0], ground(...p), p[1]]); } return P; }).filter(P => P.length > n * 0.6); if (!this.homes.length) return;
+    const m = this.n = min(...this.homes.map(P => P.length)); for (const P of this.homes) P.length = m; this.set_ = floor(chance(k, 2, 650) * this.homes.length); this.birds = this.homes[this.set_].map((p, i) => { const seed = 7000 + k * 53 + i; return { k: i, seed, f: 0, s: null, go: null, walk: new Stroll({ seed, home: [p[0], p[2]], ground }), a: L.B.actor({ kind: 'pigeon', seed }) }; });
+    let top = -99; for (let i = 0; i < 12; i++) top = max(top, L.over(x + cos(i * PI / 6) * 17, z + sin(i * PI / 6) * 17)); this.high = max(12, top - y + 5); // their round stays above the roofs
+  }
+  now(b, t) { const g = b.go; if (g) { if (t < g.start) return b.walk.at(t); if (t < g.end + 1) return g.fly(t); b.walk.land(g.end, g.home, g.ahead, g.fly); b.go = null; } return b.walk.at(t); }
+  // Does anybody come too close?
+  watch(t) {
+    const { L, birds } = this, e = L.eye, F = L.sf.dress?.people?.residents?.F, near = (x, z, r) => birds.some(b => b.s && hypot(b.s.at[0] - x, b.s.at[2] - z) < r); if (hypot(e.x - this.at[0], e.z - this.at[2]) < 30 && e.y - this.at[1] < 3.2 && near(e.x, e.z, WARY)) return [e.x, e.z];
+    if (F) for (let s = 0; s < F.top; s++) if (F.on[s]) { const x = F.x[s], z = F.z[s]; if (abs(x - this.at[0]) < 20 && abs(z - this.at[2]) < 20 && near(x, z, SHY)) return [x, z]; } return null;
+  }
+  up(t, from) { const { homes } = this; let to = this.set_, best = -1; homes.forEach((P, j) => { const d = hypot(P[0][0] - from[0], P[0][2] - from[1]); if ((j !== this.set_ || homes.length < 2) && d > best) { best = d; to = j; } }); this.set_ = to; const go = burst(this.birds.map(b => ({ seed: b.seed, now: u => this.now(b, u) })), t, { from, homes: homes[to], at: this.at, high: this.high, seed: 80 + this.k }); this.birds.forEach((b, i) => { b.go = go[i]; }); this.calm = max(...go.map(g => g.end)) + CALM; }
+  set(t, dt) {
+    const { L, birds } = this, on = L.day > 0.5 ? 1 : 0; if (t < this.last - 1 || t > this.last + 5) { for (const b of birds) { b.go = null; b.walk.stay = null; } this.calm = t + 3; } this.last = t; // the clock was set to another moment
+    if (on && t > this.calm && ++this.turn % 3 === 0) { const from = this.watch(t); if (from) this.up(t, from); }
+    for (const b of birds) { b.f = L.fade(b.f, on, dt); if (b.f <= 0) { L.hide(b); continue; } const p = b.s?.at ?? [b.walk.home[0], this.at[1], b.walk.home[1]]; if (!L.seen(p, 3)) { L.hide(b); continue; } L.shown++; const e = L.eye, d = hypot(p[0] - e.x, p[1] - e.y, p[2] - e.z); if (b.s && d > 45 && (L.turn + b.k) % 2) continue; const s = b.s = this.now(b, t); s.fade = b.f; b.a.set(s); }
+  }
+  hide() { for (const b of this.birds) this.L.hide(b); }
+  remove() { for (const b of this.birds) b.a.remove(); }
+}
+
 export class Life {
-  constructor(sf, B, sun = () => 0.5) { Object.assign(this, { sf, B, sun, live: new Map(), eye: sf.engine.camera.position, fresh: true, shown: 0, day: 1, turn: 0, doors: new Map() }); this.parrots = new Parrots(this); this.pelicans = new Pelicans(this); }
+  constructor(sf, B, sun = () => 0.5) { Object.assign(this, { sf, B, sun, live: new Map(), squares: new Map(), stands: Object.values(STANDS).flat().map((p, i) => new Stand(this, p, i)), up: new Set(), eye: sf.engine.camera.position, fresh: true, shown: 0, day: 1, turn: 0, doors: new Map() }); this.parrots = new Parrots(this); this.pelicans = new Pelicans(this); }
   // How high the ground or the roofs stand round a place
   over(x, z) { const { sf } = this, S = sf.solids; let h = sf.groundAt(x, z); for (const [a, b] of [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]]) h = max(h, S?.inside?.(x + a, z + b)?.top ?? -99); return h; }
+  // Room for a pigeon on the ground: no wall, nothing that stands in the way, no steps
+  free(x, z) { const { sf } = this, S = sf.solids, g = sf.groundAt(x, z); for (const [a, b] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) if (S?.inside?.(x + a, z + b) || abs(sf.groundAt(x + a, z + b) - g) > 0.09) return false; return (sf.dress?.people?.space?.(x, z) ?? 2) > 0.4; }
   // A big crown of a garden with free air round it: there they sit. Without trees a place nine metres above the ground
   crown([name, x, z]) {
     let c = this.doors.get(name); if (c) return c; const C = this.sf.dress?.trees?.forest?.C, n = C ? C.length / 4 : 0, near = []; for (let i = 0; i < n; i++) { const a = C[4 * i] - x, b = C[4 * i + 2] - z; if (a < 45 && a > -45 && b < 45 && b > -45) near.push(i); }
@@ -98,8 +155,10 @@ export class Life {
     const { sf, live } = this, c = this.cam = sf.engine.camera, e = this.eye = c.position; if (sf.film?.on) return this.rest(); /* F would mean that one is loaded, and stays set after it is closed */ this.day = soft(-0.12, 0.02, this.sun()); this.cone = cos(min(1.5, atan(tan(c.fov * PI / 360) * hypot(1, c.aspect)) + 0.03)); this.shown = 0; this.turn++;
     if (this.was && hypot(e.x - this.was[0], e.z - this.was[1]) > 90) this.fresh = true; this.was = [e.x, e.z];
     GULLS.forEach((p, k) => { const d = hypot(p.at[0] - e.x, p.at[1] - e.y, p.at[2] - e.z); let g = live.get(k); if (!g && d < REACH) live.set(k, g = new Gulls(this, p, k)); if (g && d > FAR) { g.remove(); live.delete(k); g = null; } if (!g) return; if (this.seen(p.at, g.wide)) g.set(clock, dt); else g.hide(); });
+    for (const s of this.stands) { const near = this.day > 0.3 && hypot(s.at[0] - e.x, s.at[2] - e.z) < STAY; if (near) { this.up.add(s); s.set(clock, dt); } else if (this.up.delete(s)) s.remove(); }
+    SQUARES.forEach((p, k) => { const d = hypot(p[1] - e.x, p[2] - e.z); let g = this.squares.get(k); if (!g && d < ASKS && this.day > 0.5) this.squares.set(k, g = new Pigeons(this, p, k)); if (g && d > ASKS * 1.15) { g.remove(); this.squares.delete(k); g = null; } if (g) g.set(clock, dt); });
     this.parrots.set(clock); this.pelicans.set(clock); this.fresh = false;
   }
-  rest() { if (this.fresh) return; for (const g of this.live.values()) g.remove(); this.live.clear(); this.parrots.remove(); this.pelicans.remove(); this.fresh = true; this.shown = 0; }
+  rest() { if (this.fresh) return; for (const g of this.live.values()) g.remove(); this.live.clear(); for (const g of this.squares.values()) g.remove(); this.squares.clear(); for (const s of this.up) s.remove(); this.up.clear(); this.parrots.remove(); this.pelicans.remove(); this.fresh = true; this.shown = 0; }
 }
 export async function openLife(sf) { const [{ open }, { frame }] = await Promise.all([import('./index.js'), import('../../engine/materials.js')]); return new Life(sf, await open(sf), () => frame.uSunDir.value.y); }

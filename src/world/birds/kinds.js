@@ -3,6 +3,7 @@
 import { ring } from './kinds/ring.js';
 import { PELICAN } from './kinds/pelican.js';
 import { GULL } from './kinds/gull.js';
+import { PIGEON } from './kinds/pigeon.js';
 
 export const PARROT = {
   id: 'parrot', about: 'red-masked parakeet, Psittacara erythrogenys', long: 330, span: 550, kilo: 0.19, near: true /* eye.js and horn.js know it down to its pores */,
@@ -20,14 +21,14 @@ export const PARROT = {
   primaries: { long: [88, 92, 98, 106, 115, 124, 132, 138, 139, 130], wide: [18, 18, 17.5, 17, 16.5, 16, 15.5, 15, 14, 12.5] },
   secondaries: { long: [87, 85, 83, 82, 81, 80, 80, 78, 74, 70], wide: [18, 18.5, 19, 19, 19.5, 20, 20, 20, 19.5, 19] },
   tertials: { long: [64, 56, 46], wide: [18, 17, 15] },
-  tailFeathers: { long: [160, 150, 136, 120, 104, 90], wide: [16, 15.5, 15, 14, 13.5, 13], shut: 0.9, open: 9 /* degrees between neighbours */, roof: 5 /* shut, each lies turned by so many degrees more than its inner neighbour, like the sides of a roof */ },
+  tailFeathers: { long: [160, 150, 136, 120, 104, 90], wide: [16, 15.5, 15, 14, 13.5, 13], shut: 0.9, open: 7.4 /* degrees between neighbours: opened further they lie apart like the petals of a daisy */, roof: 5 /* shut, each lies turned by so many degrees more than its inner neighbour, like the sides of a roof */ },
   // ---- the body as a row of slices from the tail to the beak: [z, y of its middle, how far the slice is bent down, half its width, above the middle, below it, how square it is]
   slices: [[-84, 3, 0, 8, 4, 5, 2.1], [-74, 3, 0, 13, 8, 9, 2.1], [-62, 2, 0, 19, 14, 17, 2.1], [-46, 1, 0, 26.5, 22, 30, 2.15], [-28, 0, 0, 32, 29, 41, 2.2], [-8, -1, 0, 34, 33, 46, 2.2], [14, 0, 0, 34, 34, 44, 2.2], [33, 2, 0, 32.5, 33, 38.5, 2.2], [48, 4, -1, 30.5, 31.5, 34, 2.15], [61, 6, -4, 28, 29.5, 31, 2.1], [73, 7.5, -10, 25, 27, 29, 2.1], [84, 8, -20, 22, 23.5, 27.5, 2.15], [94, 6, -34, 19.6, 20.5, 25, 2.2], [102.5, 1, -50, 17.2, 17.8, 19, 2.25], [107, -6, -70, 13.6, 14.4, 16, 2.2], [106.5, -11.5, -86, 9.5, 11, 14.5, 2.1]],
   // The numbers above are a bird at ease. In the air its feathers lie close: how wide and how deep the body then is, as shares, and the height it shrinks towards.
   sleek: [0.90, 0.78, 8],
   // ---- its plumage. coat: by the distance from the beak in millimetres along the middle line: how long the feathers are and how wide for their length; row, side: how far apart they stand, as shares of their length; lap: how high a tip rests on the next rows, by the distance from the beak; bare: below 1 is naked skin round the eye (ahead, up from the middle of the iris)
   paint: 'parrot',
-  coat: { long: [[0, 2.3], [5, 3.2], [12, 4.7], [20, 6.0], [30, 7.6], [42, 9.9], [56, 13], [75, 16.5], [110, 18], [135, 17], [155, 18], [175, 20]], wide: [[0, 0.46], [12, 0.52], [24, 0.58], [40, 0.63], [80, 0.68], [200, 0.66]], lash: 0.52, brow: 120 /* how long those round the eye are, as a share */, row: 0.225, side: 0.25, dense: 0.80 /* how much closer they stand on the head */, jitter: 9, wild: 1.8 /* how much more unequal those of the head lie than the rest */, lap: [[0, 0.024], [50, 0.013], [90, 0.017], [130, 0.024]], roll: 3, face: 24, down: 78, bare: ring([6.8, 5.1, 4.45, 4.45, 5.0, 6.7, 5.5, 5.15, 5.3, 6.5, 7.3], [0, 45, 80, 110, 138, 163, 192, 225, 270, 305, 332]) },
+  coat: { from: 14 /* the end of the trunk lies under the coverts of the tail */, long: [[0, 2.3], [5, 3.2], [12, 4.7], [20, 6.0], [30, 7.6], [42, 9.9], [56, 13], [75, 16.5], [110, 18], [135, 17], [155, 18], [175, 20]], wide: [[0, 0.46], [12, 0.52], [24, 0.58], [40, 0.63], [80, 0.68], [200, 0.66]], lash: 0.52, brow: 120 /* how long those round the eye are, as a share */, row: 0.225, side: 0.25, dense: 0.80 /* how much closer they stand on the head */, jitter: 9, wild: 1.8 /* how much more unequal those of the head lie than the rest */, lap: [[0, 0.024], [50, 0.013], [90, 0.017], [130, 0.024]], roll: 3, face: 24, down: 78, bare: ring([6.8, 5.1, 4.45, 4.45, 5.0, 6.7, 5.5, 5.15, 5.3, 6.5, 7.3], [0, 45, 80, 110, 138, 163, 192, 225, 270, 305, 332]) },
   // Rows of coverts on the wing: how many, from where to where along the arm (0 elbow, 1 wrist, 2 end of the hand), how far ahead of the bones (1 the front edge), how long and wide from the first to the last. under: they lie below the wing. How high they stand and how they bend follows from the thickness of the wing (shape.js, THICK).
   coverts: [
     { id: 'greater', n: 11, from: 0.0, to: 1.0, ahead: 0.04, long: [[0, 30], [0.6, 33], [1, 31]], wide: [[0, 16], [1, 14]], cover: 0.42 },
@@ -70,5 +71,5 @@ export const PARROT = {
   grip: 9, // half the thickness of the branch its toes are made for
   stride: 46,
 };
-export const KINDS = [PARROT, PELICAN, GULL];
+export const KINDS = [PARROT, PELICAN, GULL, PIGEON];
 export const kindOf = k => typeof k === 'string' ? KINDS.findIndex(d => d.id === k) : k ?? 0;
