@@ -6,7 +6,7 @@ import { BX, BY, bondOf, isFront } from './laid.js';
 
 const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }), LAP = 65.28;
 // How far each kind of piece has to stand before what the house draws at the same place, metres. The house's own streaks of rain lie 3 to 4.5 mm before the wall: they are drawn again here, with real bricks under them.
-export const OFF = { wall: 0.0050, stain: 0.0052, arch: 0.0055 };
+export const OFF = { wall: 0.0050, stain: 0.0052, arch: 0.0055, trim: 0.0012 };
 
 export class Pieces {
   constructor() { this.pos = []; this.nor = []; this.tan = []; this.col = []; this.tint = []; this.uv = []; this.run = []; this.sd = []; this.idx = []; this.n = 0; }
@@ -64,6 +64,17 @@ export function bricks(g, r, st) {
       const across = s.y1 - s.y0 < s.x1 - s.x0, w = across ? s.x1 - s.x0 : s.y1 - s.y0, k = Math.max(1, Math.round(w / BY)) * BY / w, id = new Map(); for (const v of s.tris) out.tri(...v.map(i => { let q = id.get(i); if (q === undefined) { const [x, y] = s.xy(i), uv = across ? [y - s.y0, (x - s.x0) * k] : [x - s.x0, (y - s.y0) * k]; id.set(i, q = out.corner(place(i), s.n, ao(i), across ? s.b : s.t, across ? -s.hand : s.hand, [1, 1, 1], [...uv, 0, 0], [0, (across ? s.y1 - s.y0 : s.x1 - s.x0) + 0.12], OFF.wall, look)); } return q; })); continue;
     }
     const id = new Map(); s.tris.forEach((v, k) => { const b = s.rects[k], run = narrow ? inner ? [s.x0, s.x1 + 0.12] : [s.x0 - 0.15, s.x1] : runAt(s, (b[0] + b[1]) / 2, (b[2] + b[3]) / 2), key = run.map(q => q.toFixed(3)).join(); out.tri(...v.map(i => { const w = i + ':' + key; let q = id.get(w); if (q === undefined) { const [x, y] = s.xy(i), tint = [0, 1, 2].map(c => LIN[g.col[i * 4 + c]] / LIN[s.col[c]]); id.set(w, q = out.corner(place(i), s.n, ao(i), s.t, s.hand, tint, [x, y, ...uvw(i)], run, OFF.wall, look)); } return q; })); });
+  }
+  return out.finish();
+}
+// The painted wood and iron of a house: every flat side of a frame, sill, ledge or pipe by itself, measured from one of its corners, the first number along its longer side. Slivers are left to the house.
+export function painted(g, r) {
+  const out = new Pieces(), old = Math.max(0.15, Math.min(1, (2015 - (r.year || 1910)) / 100)) * (0.30 + 0.70 * (((r.seed * 37 + 11) % 97) / 96) ** 1.5), at = i => [g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2]], P = [0, 0, 0, 0]; let no = 0;
+  for (let k = 0; k + 5 < g.idx.length; k += 6) { // a rectangle is two triangles side by side with the first corner in common, as Geo.quad() leaves them
+    const a = g.idx[k], m = g.col[a * 4 + 3]; if (m !== MAT.TRIM && m !== MAT.METAL) { k -= 3; continue; } if (g.idx[k + 3] !== a || Math.max(g.idx[k + 1], g.idx[k + 2], g.idx[k + 4], g.idx[k + 5]) !== a + 3 || g.nor[a * 4 + 3] < 0 || m === MAT.METAL && g.sd[a * 4 + 2] > 199) { k -= 3; continue; }
+    for (let q = 0; q < 4; q++) P[q] = at(a + q); const u = P[1].map((v, q) => v - P[0][q]), v = P[3].map((w, q) => w - P[0][q]), U = Math.hypot(...u), V = Math.hypot(...v); no++; if (U < 0.004 || V < 0.004 || U * V < 0.0012 || Math.abs(u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) > 0.05 * U * V) continue;
+    const long = U >= V, t = (long ? u : v).map(x => x / (long ? U : V)), n = [0, 1, 2].map(q => g.nor[a * 4 + q] / 127), side = (long ? v : u).map(x => x / (long ? V : U)), hand = (n[1] * t[2] - n[2] * t[1]) * side[0] + (n[2] * t[0] - n[0] * t[2]) * side[1] + (n[0] * t[1] - n[1] * t[0]) * side[2], size = long ? [U, V] : [V, U], look = { col: [...g.col.subarray(a * 4, a * 4 + 3)], worn: old, even: 0, seed: g.sd[a * 4], how: m === MAT.METAL ? 1 : 0, joint: 0, deep: 0 }, shift = [(no * 7.31) % 61, (no * 3.17) % 47];
+    const i = [0, 1, 2, 3].map(q => { const x = [0, 1, 1, 0][q], y = [0, 0, 1, 1][q]; return out.corner(P[q], n, Math.abs(g.nor[(a + q) * 4 + 3]) / 127, t, hand, [1, 1, 1], [(long ? x : y) * size[0], (long ? y : x) * size[1], ...shift], size, OFF.trim, look); }); for (const [q, w, e] of [[0, 1, 2], [3, 4, 5]]) out.tri(i[g.idx[k + q] - a], i[g.idx[k + w] - a], i[g.idx[k + e] - a]);
   }
   return out.finish();
 }

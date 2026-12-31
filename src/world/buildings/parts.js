@@ -59,7 +59,7 @@ export function windowUnit(F, op, w, lod) {
     const yh = y1 + t * 1.15, cs = (s0 + s1) / 2; if (w.head === 3) for (const s of [s0 - t * 0.5, s1 + t * 0.5]) F.box(s - 0.045, s + 0.045, yh - 0.24, yh, 0, p + 0.07, lod ? 'F' : 'FLRB');
     else if (w.head === 4) { const hw = W / 2 + t + 0.10, h = hw * 0.36, y = yh + 0.07, d = p + 0.03; g.poly([F.p(cs - hw, y, d), F.p(cs + hw, y, d), F.p(cs, y + h, d)], F.out); for (const k of [-1, 1]) { const l = Math.hypot(hw, h), n = [F.t[0] * k * h / l, hw / l, F.t[1] * k * h / l], e = d + 0.06; g.quad(F.p(cs + k * hw, y + 0.045, 0), F.p(cs, y + h + 0.045, 0), F.p(cs, y + h + 0.045, e), F.p(cs + k * hw, y + 0.045, e), n); g.quad(F.p(cs + k * hw, y - 0.01, e), F.p(cs, y + h - 0.01, e), F.p(cs, y + h + 0.045, e), F.p(cs + k * hw, y + 0.045, e), F.out); } }
     else if (w.head === 5) for (const [a, b, c, e] of [[s0 - t, s0 - t + 0.05, y0 - 0.07, yh], [s1 + t - 0.05, s1 + t, y0 - 0.07, yh], [s0 - t, s1 + t, yh - 0.05, yh], [s0 - t, s1 + t, y0 - 0.12, y0 - 0.07]]) F.box(a, b, c, e, p, 0.17, 'FLRTB');
-  } else if (w.sill) { g.pen(MAT.TRIM, w.trimCol, sd, 0); F.box(s0 - 0.05, s1 + 0.05, y0 - 0.06, y0 + 0.006, -r, 0.05, lod ? 'FT' : 'FLRTB'); }
+  } else if (w.sill) { g.pen(MAT.TRIM, w.trimCol, sd, 0); F.box(s0 - 0.05, s1 + 0.05, y0 - 0.06, y0 + 0.006, -r - 0.045, 0.05, lod ? 'FT' : 'FLRTB'); /* it reaches under the frame, or bricks show between the two */ }
   if (lod) { pane(F, s0, s1, y0, y1, -r, { ...op, glass: col }, frameId(op, w)); return; }
   const f = w.stile || 0.045, mid = y0 + H * (w.split || 0.5);
   if (op.k === 'dh') { sash(F, s0, s1, mid - 0.018, y1, -r, f, w.nx || 1, w.ny || 1, col, op, sd); sash(F, s0, s1, y0, mid + 0.018, -r - 0.036, f, w.lx || 1, w.ly || 1, col, op, sd); }

@@ -9,10 +9,11 @@ import { away, wise } from './near.js';
 import { LAMP_HOME, lampOf, nightHour, windowLit } from './lights.js';
 import { PANES, own } from './walls/touch.js';
 import { brickMaterial } from './walls/brick.js';
+import { trimMaterial } from './walls/trim.js';
 
 const LAYOUT = { pos: ['position', 3, false], nor: ['aN', 4, true], tan: ['aT', 4, true], col: ['aCol', 4, true], tint: ['aTint', 4, true], uv: ['aUv', 4, false], run: ['aR', 4, false], sd: ['aSd', 4, false] };
 // PIXEL: a house takes over where a pixel covers so many metres of its wall; LEAST, MOST: but not nearer or farther than this. KEEP: what has come stays a little longer than it takes to ask for it. LOOK: pictures between two looks around. GLOW: brightness of a lit window as the wall beside it sees it, share of LAMP_HOME.
-const PIXEL = 0.0085, LEAST = 8, MOST = 40, KEEP = 1.3, LOOK = 10, GLOW = 0.36, FAR = 9;
+const KINDS = { brick: brickMaterial, trim: trimMaterial }, PIXEL = 0.0085, LEAST = 8, MOST = 40, KEEP = 1.3, LOOK = 10, GLOW = 0.36, FAR = 9;
 
 // A record as it can be sent. What a region adds by hand may hold functions; the helper asks the region for those itself.
 const still = o => Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'function')), sent = r => ({ ...still(r), ...(r.o2 ? { o2: still(r.o2) } : {}) });
@@ -53,9 +54,10 @@ export class Walls {
       o.onBeforeRender = () => { if (own.uBorn.value !== h.born) own.uBorn.value = h.born; o.material.uniformsNeedUpdate = true; }; this.view.add(o); h.meshes.push(o); } this.homes.set(key, h); return h;
   }
   drop(key, h) { for (const o of h.meshes ?? []) { this.view.remove(o); o.geometry.dispose(); } this.homes.delete(key); }
-  mats = {}; mat(k) { return (this.mats[k] ??= { brick: brickMaterial }[k](this.engine)).main; }
-  // The program is made ready when the first wall that needs it has come, not before.
-  warm() { return this.built ??= compiled(this.engine.r, this.mat('brick')).then(() => { this.done = true; }); }
+  mats = {}; mat(k) { return (this.mats[k] ??= KINDS[k](this.engine)).main; }
+  // A program is made ready when the first wall that needs it has come, not before.
+  built = {}; done = new Set(); warm(k) { return this.built[k] ??= compiled(this.engine.r, this.mat(k)).then(() => { this.done.add(k); }); }
+  all() { return Promise.all(Object.keys(KINDS).map(k => this.warm(k))); }
 
   // Where the light of the lamps, signs and shop windows round the lens comes from, all of it together: the bricks beside a joint keep it out of the joint. The more it comes from one side, the darker their shadow.
   rake(eye) {
@@ -70,7 +72,7 @@ export class Walls {
   }
   // Before every picture: one house at most is put up. One without such walls needs no program, it is only remembered.
   flush() {
-    const e = this.engine, next = this.ready[0]; if (next) { if (this.done || !Object.values(next.w.parts).some(Boolean)) this.put(this.ready.shift()); else this.warm(); }
+    const e = this.engine, next = this.ready[0]; if (next) { const wait = Object.keys(next.w.parts).filter(k => next.w.parts[k] && !this.done.has(k)); if (!wait.length) this.put(this.ready.shift()); else for (const k of wait) this.warm(k); }
     if (e.frameNo % LOOK === 0) this.look(this.eye(), 1); for (const h of this.homes.values()) if (h.born < 1) h.born = e.first ? 1 : Math.min(1, h.born + (e.dt || 0) / 0.5);
   }
   main(cam) {
@@ -80,7 +82,7 @@ export class Walls {
   }
   shadow() {}
   // For films and stills: everything around the eye is there.
-  async settle(eye = this.eye()) { await this.warm(); for (let k = 0; k < 400; k++) { while (this.ready.length) this.put(this.ready.shift()).born = 1; this.look(eye, 4); if (!this.missing && !this.jobs.size && !this.ready.length) break; if (!this.ready.length) await new Promise(ok => { this.woken = ok; setTimeout(ok, 200); }); } for (const h of this.homes.values()) h.born = 1; }
+  async settle(eye = this.eye()) { await this.all(); for (let k = 0; k < 400; k++) { while (this.ready.length) this.put(this.ready.shift()).born = 1; this.look(eye, 4); if (!this.missing && !this.jobs.size && !this.ready.length) break; if (!this.ready.length) await new Promise(ok => { this.woken = ok; setTimeout(ok, 200); }); } for (const h of this.homes.values()) h.born = 1; }
 }
 
 // Called once the first picture stands. soft: somebody is looking around already.
