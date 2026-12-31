@@ -26,16 +26,16 @@ export function place(S, out, x, from, at, o = {}) {
   return out;
 }
 // One way from the thing to the two ears
-const buffer = { m: new Float32Array(0) };
+const buffer = { m: new Float32Array(0), still: new Uint8Array(0) }, HUSH = 1e-9; // where nothing sounds nothing is worked out
 function hear(out, x, n0, a0, end, m, D, P, G, F, delay, late, { near, fall, reach, sides }, hall) {
-  const n = end - a0; if (n <= 0) return; if (buffer.m.length < n + 64) buffer.m = new Float32Array(n + 4096); const y = buffer.m; const strength = d => reach ? (reach / max(reach, d)) ** fall : (1 / max(near, d)) ** fall;
+  const n = end - a0; if (n <= 0) return; if (buffer.m.length < n + 64) { buffer.m = new Float32Array(n + 4096); buffer.still = new Uint8Array(ceil((n + 4096) / STEP) + 2); } const y = buffer.m, still = buffer.still; const strength = d => reach ? (reach / max(reach, d)) ** fall : (1 / max(near, d)) ** fall;
   // 1: at the head, without the head: pace, strength, dullness
-  let p1 = 0, p2 = 0; const at = k => a0 + k * STEP - delay[k] - (late ? late[k] : 0), cut = k => 1 - exp(-TAU * min(clear(D[k]), F[k]) * 1.55 / RATE); for (let k = 0, i = 0; i < n; k++) { let g = G[k] * strength(D[k]), c = cut(k), p = at(k); const dg = (G[k + 1] * strength(D[k + 1]) - g) / STEP, dc = (cut(k + 1) - c) / STEP, dp = (at(k + 1) - p) / STEP, e = min(n, i + STEP); for (; i < e; i++) { const v = between(x, p) * g; p1 += c * (v - p1); p2 += c * (p1 - p2); y[i] = p2; g += dg; c += dc; p += dp; } }
+  let p1 = 0, p2 = 0; const at = k => a0 + k * STEP - delay[k] - (late ? late[k] : 0), cut = k => 1 - exp(-TAU * min(clear(D[k]), F[k]) * 1.55 / RATE); for (let k = 0, i = 0; i < n; k++) { let g = G[k] * strength(D[k]), c = cut(k), p = at(k); const dg = (G[k + 1] * strength(D[k + 1]) - g) / STEP, dc = (cut(k + 1) - c) / STEP, dp = (at(k + 1) - p) / STEP, e = min(n, i + STEP); if (still[k] = abs(g) < HUSH && abs(G[k + 1]) < HUSH && abs(p1) < HUSH && abs(p2) < HUSH ? 1 : 0) { y.fill(0, i, e); p1 = p2 = 0; i = e; continue; } for (; i < e; i++) { const v = between(x, p) * g; p1 += c * (v - p1); p2 += c * (p1 - p2); y[i] = p2; g += dg; c += dc; p += dp; } }
   for (let i = n; i < n + 8; i++) y[i] = 0; if (hall) for (const [bus, s, w = 0.5] of hall[0] && Array.isArray(hall[0]) ? hall : [hall]) { const B = bus.in ?? bus, h = d => s * max(near, d) ** (fall - w); for (let k = 0, i = 0; i < n; k++) { let g = h(D[k]); const dg = (h(D[k + 1]) - g) / STEP, e = min(n, i + STEP); for (; i < e; i++) { B[n0 + a0 + i] += y[i] * g; g += dg; } } }
   // 2: each ear for itself: how much later than the middle of the head, and how much of the high part the head lets through
   for (const side of [1, -1]) {
     const O = side > 0 ? out.R : out.L, ear = k => { const d = max(1e-4, hypot(P[k * 3], P[k * 3 + 1], P[k * 3 + 2])), c = clamp(P[k * 3] * side / d * sides, -1, 1), X = c * d, a = acos(c), e = (a < PI / 2 ? -cos(a) : a - PI / 2) * HEAD / AIR * RATE + 13, de = sqrt(max(1e-8, d * d - 2 * X * HEAD + HEAD * HEAD)), g = clamp(max(d, near) / max(de, near * 0.7), 0.5, 2.2), back = P[k * 3 + 2] < 0 ? 1 + 0.4 * P[k * 3 + 2] / d : 1; return [e, g, (1.05 + 0.95 * cos(min(PI, a / (150 / 180)))) * back]; };
-    let s = 0, [e0, g0, h0] = ear(0); for (let k = 0, i = 0; i < n; k++) { const [e1, g1, h1] = ear(k + 1), de = (e1 - e0) / STEP, dg = (g1 - g0) / STEP, dh = (h1 - h0) / STEP, e = min(n, i + STEP); let E = e0, g = g0, h = h0; for (; i < e; i++) { const v = between(y, i - E + 13 > n + 4 ? n + 4 : i - E); s += KSHADE * (v - s); O[n0 + a0 + i] += (s + h * (v - s)) * g; E += de; g += dg; h += dh; } e0 = e1; g0 = g1; h0 = h1; }
+    let s = 0, [e0, g0, h0] = ear(0); for (let k = 0, i = 0; i < n; k++) { const [e1, g1, h1] = ear(k + 1), de = (e1 - e0) / STEP, dg = (g1 - g0) / STEP, dh = (h1 - h0) / STEP, e = min(n, i + STEP); let E = e0, g = g0, h = h0; if (still[k] && (k === 0 || still[k - 1]) && abs(s) < HUSH) { s = 0; i = e; } else for (; i < e; i++) { const v = between(y, i - E + 13 > n + 4 ? n + 4 : i - E); s += KSHADE * (v - s); O[n0 + a0 + i] += (s + h * (v - s)) * g; E += de; g += dg; h += dh; } e0 = e1; g0 = g1; h0 = h1; }
   }
 }
 

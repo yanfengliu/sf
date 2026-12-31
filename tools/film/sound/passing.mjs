@@ -1,14 +1,14 @@
 // What the lens flies past: roofs and crowns of trees close to its way, out of the same files the page reads (public/world). Where these are missing nothing passes, and the wind is only wind.
 //   const P = await passing(S);   P.near(t) → [left, right] how close something is on each side: 1 at arm's length, 0.35 at six metres, 0.1 at twenty, 0 in open air
-//   P.things: [{ t, d, at, side, kind, size }] every roof and crown at the moment it is closest: second of the film, metres, its place, metres to the right of the lens
+//   P.things: [{ t, d, at, side, kind, size }] every roof and crown at the moment it is closest: second of the film, metres, its place, metres to the right of the lens. P.ground(x, z): how high the ground lies there, null where nobody can say
 import fs from 'node:fs'; import path from 'node:path'; import { clamp } from './dsp.mjs';
 const { floor, hypot, max, min } = Math, WORLD = path.resolve(import.meta.dirname, '../../../public/world'), HZ = 240, FAR = 24, OFF = [-16, -11, -7, -4, -2, 0, 2, 4, 7, 11, 16];
 export const close = d => (6 / (6 + max(0, d))) ** 1.5;
 let kept = null;
 export async function passing(S) {
-  if (kept?.T === S.T && kept.name === S.film.name) return kept; const m = Math.ceil(S.T * HZ) + 2, L = new Float32Array(m), R = new Float32Array(m), things = []; let ready = false;
+  if (kept?.T === S.T && kept.name === S.film.name) return kept; const m = Math.ceil(S.T * HZ) + 2, L = new Float32Array(m), R = new Float32Array(m), things = []; let ready = false, floor0 = null;
   try {
-    const { unpack } = await import('../../bake/pack.mjs'), Rec = await import('../../../src/world/town/record.js'), { Solids } = await import('../../../src/world/solids.js'), open = f => unpack(fs.readFileSync(path.join(WORLD, f))), [land] = await open('land.bin'), ground = Rec.sampler({ ...land, a: land.data.city.array });
+    const { unpack } = await import('../../bake/pack.mjs'), Rec = await import('../../../src/world/town/record.js'), { Solids } = await import('../../../src/world/solids.js'), open = f => unpack(fs.readFileSync(path.join(WORLD, f))), [land] = await open('land.bin'), ground = floor0 = Rec.sampler({ ...land, a: land.data.city.array });
     // only what stands within thirty metres of the way counts
     const cell = 32, key = (x, z) => floor(x / cell) * 65536 + floor(z / cell), way = new Set(); for (let t = 0; t < S.T; t += 1 / 60) { const [x, , z] = S.at(t); for (let i = -1; i < 2; i++) for (let k = -1; k < 2; k++) way.add(key(x + i * cell, z + k * cell)); }
     const list = (await open('buildings.bin'))[0].list.filter(h => !h.gone && way.has(key(h.o[0], h.o[1]))); for (const f of fs.readdirSync(path.join(WORLD, 'homes')).filter(f => f.endsWith('.bin')).sort()) { const T = Rec.unfold(...await open(`homes/${f}`)); for (let i = 0; i < T.n; i++) if (way.has(key(...Rec.centre(T, i)))) list.push(Rec.recordOf(T, T.from + i, ground)); }
@@ -20,5 +20,5 @@ export async function passing(S) {
       L[i] = a; R[i] = b; }
     things.push(...seen.values()); things.sort((a, b) => a.t - b.t || a.d - b.d); ready = true;
   } catch (e) { console.warn('sound: the houses along the way cannot be read, only the wind is heard there:', e.message); }
-  const get = (c, t) => { const u = clamp(t * HZ, 0, m - 2), i = floor(u), f = u - i; return c[i] + (c[i + 1] - c[i]) * f; }; return kept = { T: S.T, name: S.film.name, near: t => [get(L, t), get(R, t)], things, ready };
+  const get = (c, t) => { const u = clamp(t * HZ, 0, m - 2), i = floor(u), f = u - i; return c[i] + (c[i + 1] - c[i]) * f; }; return kept = { T: S.T, name: S.film.name, near: t => [get(L, t), get(R, t)], things, ready, ground: floor0 };
 }

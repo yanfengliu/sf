@@ -11,7 +11,7 @@ async function passed(S) {
 }
 // The wash of the wings the lens follows: from -1 (between two beats) to 1 (in the middle of the stroke down), as far as they are close
 function beating(S, m) {
-  const { M, T, cast } = S, c = new Float32Array(m); for (const [name, a, b] of [['hero', M.leap, cast.hero?.to], ['chase', cast.chase?.from, M.landing], ['home', cast.home?.from, M.roost]]) { if (!cast[name] || !(b > a)) continue; const from = max(0, a), W = S.flight(name, from, min(T, b)); for (let i = 0; i < m; i++) { const t = i * STEP / RATE, k = round((t - from) * W.hz); if (k < 0 || k >= W.n) continue; const u = W.beats[k] % 1, p = S.lensAt(t), d = hypot(W.at[k * 3] - p[0], W.at[k * 3 + 1] - p[1], W.at[k * 3 + 2] - p[2]); c[i] = (u < 0.5 ? 1.9 * sin(TAU * u) ** 1.4 - 0.75 : -0.75) * min(1.1, W.force[k]) * clamp(2.6 / max(d, 0.1), 0, 1) ** 0.8; } } return c;
+  const { M, T, cast } = S, c = new Float32Array(m); for (const [name, a, b] of [['hero', M.leap, cast.hero?.to], ['chase', cast.chase?.from, M.landing], ['homeward', cast.homeward?.from, M.evening?.[0]], ['home', cast.home?.from, M.roost]]) { if (!cast[name] || !(b > a)) continue; const from = max(0, a), W = S.flight(name, from, min(T, b)); for (let i = 0; i < m; i++) { const t = i * STEP / RATE, k = round((t - from) * W.hz); if (k < 0 || k >= W.n) continue; const u = W.beats[k] % 1, p = S.lensAt(t), d = hypot(W.at[k * 3] - p[0], W.at[k * 3 + 1] - p[1], W.at[k * 3 + 2] - p[2]); c[i] = (u < 0.5 ? 1.9 * sin(TAU * u) ** 1.4 - 0.75 : -0.75) * min(1.1, W.force[k]) * clamp(2.6 / max(d, 0.1), 0, 1) ** 0.8; } } return c;
 }
 
 export async function wind(S) {
