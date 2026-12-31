@@ -2,7 +2,7 @@
 // Plain arithmetic without three.js, so that Node (tools/birdtest.mjs), helpers and the page run the same code. The shader that places feathers (look.js) follows fan(), joint() and blade() line by line.
 //   const R = rigOf(kind)            the measurements of a kind in metres and radians
 //   const p = new Pose(); …          a pose, filled in by moves.js
-//   solve(R, bird, p, out)           bird: { at, ahead, up, size, perch: half the thickness of the branch, along: which way it runs }; out: Float32Array(TEXELS * 4)
+//   solve(R, bird, p, out)           bird: { at, ahead, up, size, perch: half the thickness of the branch, 0 for something flat, along: which way it runs }; out: Float32Array(TEXELS * 4)
 //   spot(R, bird, out, 'eye')        → { at, ahead, up } in the world
 // Turns are quaternions [x, y, z, w]; places in `out` are in metres for a bird of size 1, seen from `at`.
 import { KINDS } from './kinds.js';
@@ -49,7 +49,7 @@ export const both = (p, name, v, w = v) => { p[P['l' + name]] = v; p[P['r' + nam
 // ---- measurements of a kind in metres and radians, and the resting place of its bones
 const made = [], m3 = a => a.map(v => v * MM), rad = a => a.map(v => v * D);
 export function rigOf(kind) {
-  if (made[kind]) return made[kind]; const K = KINDS[kind], h = K.head, shape = s => ({ arm: rad(s.arm), roll: s.roll * D, lean: s.lean * D, fan: rad(s.fan) }), R = made[kind] = { K, kind, neck: m3(K.neck), shoulder: m3(K.shoulder), hip: m3(K.hip), tail: m3(K.tail), head: m3(h.at), bow: h.pitch * D, eye: m3(h.eye), gaze: rad(h.gaze), jaw: m3(h.jaw), tip: m3(h.tip), arm: m3(K.arm), leg: m3(K.leg), open: shape(K.open), shut: shape(K.shut), wrap: { from: K.wrap.from * MM, to: K.wrap.to * MM, side: m3(K.wrap.side), round: m3(K.wrap.round), top: m3(K.wrap.top), hang: K.wrap.hang * MM, front: m3(K.wrap.front) }, tilt: K.tilt * D, quills: quillsOf(K), rest: [] };
+  if (made[kind]) return made[kind]; const K = KINDS[kind], h = K.head, shape = s => ({ arm: rad(s.arm), roll: s.roll * D, lean: s.lean * D, fan: rad(s.fan) }), R = made[kind] = { K, kind, neck: m3(K.neck), shoulder: m3(K.shoulder), hip: m3(K.hip), tail: m3(K.tail), head: m3(h.at), bow: h.pitch * D, eye: m3(h.eye), gaze: rad(h.gaze), jaw: m3(h.jaw), tip: m3(h.tip), arm: m3(K.arm), leg: m3(K.leg), open: shape(K.open), shut: shape(K.shut), wrap: { from: K.wrap.from * MM, to: K.wrap.to * MM, side: m3(K.wrap.side), round: m3(K.wrap.round), top: m3(K.wrap.top), hang: K.wrap.hang * MM, front: m3(K.wrap.front) }, tilt: K.tilt * D, quills: quillsOf(K), big: K.big ?? 1, tuck: K.tuck && { at: m3(K.tuck.at), hip: m3(K.tuck.hip) }, clench: K.tuck?.clench ?? 150 / (K.big ?? 1), heel: K.tuck ? K.tuck.heel * D : 2.55, rest: [] };
   const f = sheet(R, R.shoulder[2]); R.folded = [f[2], f[3], R.shoulder[2]]; const q0 = [0, 0, 0, 1], qh = turnX(V(), q0, -R.bow); R.rest[0] = { q: q0, p: [0, 0, 0] }; for (let j = 1; j <= 3; j++) R.rest[j] = neckAt(R, q0, [0, 0, 0], qh, R.head, j / 4, 0, { q: V(), p: V() }); R.rest[4] = { q: qh, p: R.head }; R.rest[5] = { q: qh, p: inHead(R, R.jaw) }; R.rest[6] = { q: q0, p: R.tail };
   for (const b of R.rest) b.i = back(V(), b.q); return R;
 }
@@ -57,7 +57,7 @@ export function rigOf(kind) {
 export function inHead(R, p) { const r = rot(V(), turnX(V(), [0, 0, 0, 1], -R.bow), p[0], p[1], p[2]); return [r[0] + R.head[0], r[1] + R.head[1], r[2] + R.head[2]]; }
 // The quills of one wing from the body to the tip. u: its place in the fan, see fan(). w: where it is rooted, as shares of shoulder, elbow, wrist and the end of the hand.
 function quillsOf(K) {
-  const s = K.secondaries, p = K.primaries, t = K.tertials, n = s.long.length, m = p.long.length, l = t.long.length, o = []; for (let i = l - 1; i >= 0; i--) { const h = 0.10 + 0.15 * i; o.push({ what: 't', i, long: t.long[i] * MM, wide: t.wide[i] * MM, u: 0.03 * (l - 1 - i), w: [h, 1 - h, 0, 0] }); }
+  const s = K.secondaries, p = K.primaries, t = K.tertials, n = s.long.length, m = p.long.length, l = t.long.length, o = []; for (let i = l - 1; i >= 0; i--) { const h = t.reach ? 0.05 + (t.reach - 0.05) * i / (l - 1) : 0.10 + 0.15 * i; o.push({ what: 't', i, long: t.long[i] * MM, wide: t.wide[i] * MM, u: t.reach ? 0.09 * (1 - i / (l - 1)) : 0.03 * (l - 1 - i), w: [h, 1 - h, 0, 0] }); } // reach: how far they go up the upper arm
   for (let i = n - 1; i >= 0; i--) { const f = i / (n - 1), g = 0.97 - 0.93 * f; o.push({ what: 's', i, long: s.long[i] * MM, wide: s.wide[i] * MM, u: 0.47 - 0.37 * f, w: [0, 1 - g, g, 0] }); } for (let i = 0; i < m; i++) { const f = i / (m - 1), g = 0.03 + 0.97 * f ** 0.92; o.push({ what: 'p', i, long: p.long[i] * MM, wide: p.wide[i] * MM, u: 0.53 + 0.47 * f, w: [0, 0, 1 - g, g] }); } return o;
 }
 const a0 = V(), a1 = V(), a2 = V();
@@ -99,12 +99,12 @@ function wing(R, p, a, m, o, k) {
 // Hip, knee and ankle from where the foot is. The thigh hides in the body, so the hip gives way when the foot is too far off.
 function leg(R, p, a, m, o, k, t, i, perch) {
   const tuck = p[a + 7], [femur, tibia, tarsus] = R.leg; slerp(qg, FF, F, tuck); rot(v1, qg, p[a] * i, p[a + 1] * i, p[a + 2] * i); turnY(q1, qg, p[a + 3]); turnX(q1, q1, -p[a + 4]);
-  if (tuck > 0) { rot(v2, qT, m * R.hip[0] * 0.82, R.hip[1] - 0.5 * femur, R.hip[2] - 0.94 * femur); for (let c = 0; c < 3; c++) v1[c] = mix(v1[c], v2[c] + pT[c], tuck); turnX(q2, qT, 2.55); slerp(q1, q1, q2, tuck); } // drawn up: the shank along the belly, the toes shut and pointing back
+  if (tuck > 0) { const K = R.tuck?.at; if (K) rot(v2, qT, m * K[0], K[1], K[2]); else rot(v2, qT, m * R.hip[0] * 0.82, R.hip[1] - 0.5 * femur, R.hip[2] - 0.94 * femur); for (let c = 0; c < 3; c++) v1[c] = mix(v1[c], v2[c] + pT[c], tuck); turnX(q2, qT, R.heel); slerp(q1, q1, q2, tuck); } // drawn up: the shank along the belly, the toes shut and pointing back
   const e = mix(p[a + 5], 1.15, tuck); turnX(q2, q1, -e); rot(v2, q2, 0, tarsus, 0); for (let c = 0; c < 3; c++) v2[c] += v1[c]; // ankle
-  rot(v3, qT, m * R.hip[0], R.hip[1], R.hip[2]); let x = v3[0] + pT[0] - v2[0], y = v3[1] + pT[1] - v2[1], z = v3[2] + pT[2] - v2[2], d = hypot(x, y, z) || 1e-9; x /= d; y /= d; z /= d; d = clamp(d, abs(tibia - femur) + 0.05 * femur, tibia + femur - 0.03 * femur);
+  const H = R.hip, J = R.tuck?.hip ?? H; rot(v3, qT, m * mix(H[0], J[0], tuck), mix(H[1], J[1], tuck), mix(H[2], J[2], tuck)); let x = v3[0] + pT[0] - v2[0], y = v3[1] + pT[1] - v2[1], z = v3[2] + pT[2] - v2[2], d = hypot(x, y, z) || 1e-9; x /= d; y /= d; z /= d; d = clamp(d, abs(tibia - femur) + 0.05 * femur, tibia + femur - 0.03 * femur);
   const g = (tibia * tibia + d * d - femur * femur) / (2 * tibia * d), h = sqrt(max(0, 1 - g * g)); rot(v4, qT, m * mix(0.35, -0.12, tuck), -0.25, 1); const n = v4[0] * x + v4[1] * y + v4[2] * z; let nx = v4[0] - n * x, ny = v4[1] - n * y, nz = v4[2] - n * z; const l = 1 / (hypot(nx, ny, nz) || 1); nx *= l; ny *= l; nz *= l; // the knee points ahead
   v0[0] = tibia * (x * g + nx * h); v0[1] = tibia * (y * g + ny * h); v0[2] = tibia * (z * g + nz * h); stand(q3, v0, v4); write(o, k, q3, v0[0] + v2[0], v0[1] + v2[1], v0[2] + v2[2]); write(o, k + 8, q2, v2[0], v2[1], v2[2]); write(o, k + 16, q1, v1[0], v1[1], v1[2]);
-  const c = mix(p[a + 6] / ((perch ?? R.K.grip * MM) * i + 0.0018), 150, tuck); o[t] = o[t + 1] = c; o[t + 2] = c; o[t + 3] = mix(p[a + 8], 0.2, tuck);
+  const c = mix(perch === 0 ? 5 * p[a + 6] / R.big /* flat ground: the toes lie on it */ : p[a + 6] / ((perch ?? R.K.grip * MM) * i + 0.0018 * R.big), R.clench, tuck); o[t] = o[t + 1] = c; o[t + 2] = c; o[t + 3] = mix(p[a + 8], 0.2, tuck);
 }
 function write(o, k, q, x, y, z) { o[k] = q[0]; o[k + 1] = q[1]; o[k + 2] = q[2]; o[k + 3] = q[3]; o[k + 4] = x; o[k + 5] = y; o[k + 6] = z; o[k + 7] = 0; }
 const ya = V(); // y along `y`, z as near as possible to `z`

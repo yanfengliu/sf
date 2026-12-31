@@ -1,7 +1,8 @@
 // The birds of the city. A bird is something somebody moves: set() says everything about one moment, and the same words always give the same picture. Nothing in here keeps time by itself.
 //   const B = await open(sf);                       once per page, after it stands. Sets sf.birds.
 //   const a = B.actor({ kind: 'parrot', seed: 3 }); a.set({ … }); a.place('eye'); a.remove();
-//   const F = B.flock({ kind, n, seed, path, … }); F.set(t); F.remove();
+//   const F = B.flock({ kind, n, seed, path, … }); F.set(t); F.remove();      line: { … }: one behind the other (flock.js)
+//   words of set() for tight places and slow air: narrow, tuck, hang, faces, perch: 0 (docs/work/birds.md)
 //   B.update(dt, clock)                             once per moment, after the people have moved
 //   await B.fine()                                  beforehand, for a look from less than an arm's length: has the shaders for it built
 //   await B.mirror({ bird: a, part: 'eye-left' })   beforehand, while nobody looks: what the city round that eye looks like, for its cornea to mirror. Also { at, out, hour, day }

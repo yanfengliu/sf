@@ -9,7 +9,7 @@ import { EXT, Group, aim, dataTexture, release, sees } from '../../engine/batch.
 import { compiled, tNoise } from '../../engine/common.js';
 import { KINDS, kindOf } from './kinds.js';
 import { EYES, Pose, TEXELS, rigOf, solve, spot } from './rig.js';
-import { LAST, blinks, breathes, chance, pose, pupils, third } from './moves.js';
+import { LAST, blinks, breathes, chance, poised, pose, pupils, third } from './moves.js';
 import { ROW } from './shape.js';
 import { FINE_FRAG, HEAD, KIND, OVER_FRAG, PER, SOLID_FRAG, SOLID_SHADE, SOLID_VERT, VANE_FRAG, VANE_SHADE, VANE_VERT, WIDTH } from './look.js';
 
@@ -30,7 +30,8 @@ export function solids(got) {
 // What the shaders need to know about a kind (look.js, K): its eye, the bones of its leg, its toes.
 function kindRow(k, body) {
   const K = KINDS[k], R = rigOf(k), o = new Float32Array(KIND * 4), E = body.eye; o.set(E.E, 0); o[3] = K.head.eyeball ?? 1; o.set(E.A, 4); o.set(E.U, 8); o.set(E.H, 12); o[16] = R.leg[1]; o[17] = R.leg[2]; o[19] = max(...R.quills.map(q => q.long));
-  K.foot.toes.forEach(([x, z, yaw, long, r, claw], i) => { o.set([x * MM, z * MM, yaw * D, r * MM], 20 + i * 4); o.set([long * MM, claw * MM, (K.foot.hook ?? 6.8) * MM, 0], 36 + i * 4); }); const W = R.wrap, two = v => [v[0], v[1] - v[0]]; o.set([R.folded[0], R.folded[1], W.hang, K.sleek[0], W.from, W.to, ...two(W.side), ...two(W.round), ...two(W.top), ...W.front], 52); o[39] = K.sleek[1]; o[43] = K.sleek[2] * MM; return o;
+  K.foot.toes.forEach(([x, z, yaw, long, r, claw], i) => { o.set([x * MM, z * MM, yaw * D, r * MM], 20 + i * 4); o.set([long * MM, claw * MM, (K.foot.hook ?? 6.8) * MM, 0], 36 + i * 4); }); const W = R.wrap, two = v => [v[0], v[1] - v[0]]; o.set([R.folded[0], R.folded[1], W.hang, K.sleek[0], W.from, W.to, ...two(W.side), ...two(W.round), ...two(W.top), ...W.front], 52); o[39] = K.sleek[1]; o[43] = K.sleek[2] * MM;
+  const L = K.look, tex = (i, c, w = 0) => o.set([...c, w], i * 4); tex(17, L.through, L.shafts ?? 0); tex(18, L.tips, L.inner[0]); tex(19, L.inside, L.inner[1]); tex(20, L.outer ?? [1, 1, 1], L.outer ? 0.6 : 0); tex(21, L.tail ?? [1, 1, 1], L.tail ? 0.5 : 0); tex(22, L.below, L.own); o.set([L.edges ?? 0, L.rims ?? 0, 0, K.big ?? 1], 92); tex(24, L.iris[0]); tex(25, L.iris[1]); tex(26, L.pale ?? [0, 0, 0]); if (L.young) { tex(27, L.young.quill, L.young.from); tex(28, L.young.horn); } return o;
 }
 
 // ---- one bird
@@ -39,7 +40,7 @@ class Bird {
   // Everything about this moment at once: what is left out takes its ordinary value, so that a moment never depends on the one before.
   set(s) { this.s = s; this.at[0] = s.at[0]; this.at[1] = s.at[1]; this.at[2] = s.at[2]; this.stale = true; this.told = true; return this; }
   solve() {
-    if (!this.stale) return; const { s, R, now } = this, b = this.bird ??= {}, P = this.D.pose, seed = s.seed ?? this.seed, t = s.t ?? (s.beat ?? 0) * (LAST[s.move] ?? 1) /* its own seconds: for blinks, pupils and trembling quills */; b.at = this.at; b.ahead = s.ahead ?? [0, 0, 1]; b.up = s.up ?? [0, 1, 0]; b.size = this.size; b.perch = s.perch; b.along = s.along; s.seed = seed; pose(R, b, s, P); solve(R, b, P, now);
+    if (!this.stale) return; const { s, R, now } = this, b = this.bird ??= {}, P = this.D.pose, seed = s.seed ?? this.seed, t = s.t ?? (s.beat ?? 0) * (LAST[s.move] ?? 1) /* its own seconds: for blinks, pupils and trembling quills */; b.at = this.at; b.ahead = s.ahead ?? [0, 0, 1]; b.up = s.up ?? [0, 1, 0]; b.size = this.size; b.perch = s.perch; b.along = s.along; s.seed = seed; if (s.hang > 0) poised(b, s); pose(R, b, s, P); solve(R, b, P, now);
     const e = blinks(t + seed * 1.7, seed); now[1] = s.lid ?? (s.move === 'sleep' ? 1 : e[0]); now[2] = s.third ?? (s.lid != null ? third(s.lid) : e[1]); now[3] = s.pupil != null ? clamp(s.pupil + breathes(t, seed), 0, 1) : pupils(t + seed * 2.3, seed); now[EYES * 4 + 4] = (s.t != null ? s.t * 8 : (s.beat ?? 0) * 3.7) % 64; this.stale = false;
   }
   // Where a part of it is in the world, as just set: { at, ahead, up }
@@ -78,7 +79,7 @@ export class Drawn {
     for (const [to, from] of [['uNow', 'uCurVP'], ['uWas', 'uPrevVP']]) { const m = this.u[to].value.elements, v = frame[from].value.elements; for (let i = 0; i < 12; i++) m[i] = v[i]; for (let i = 0; i < 4; i++) m[12 + i] = v[i] * e.x + v[4 + i] * e.y + v[8 + i] * e.z + v[12 + i]; }
     for (let i = 0; i < n; i++) {
       const b = list[i], [x, y, z] = b.at, w = d[i] = hypot(x - e.x, y - e.y, z - e.z), long = KINDS[b.kind].long * MM * b.size, r = long * 1.1; if (blind && w < 0.8) { see[i] = 0; continue; } s[i] = w * zoom * 0.33 / long; see[i] = b.fade > 0.003 && s[i] < LEVELS[STEPS] ? sees(x, y, z, r) >= 0 ? 2 : w < SHADE_FAR ? 1 : 0 : 0; if (!see[i]) { b.shown = null; b.told = false; continue; }
-      b.solve(); const q = i * W, was = b.shown, near = was && hypot(was[0] - x, was[1] - y, was[2] - z) < 14 /* further than that in one picture it did not fly but was put there */, p = near ? was : b.at; F[q] = x - e.x; F[q + 1] = y - e.y; F[q + 2] = z - e.z; F[q + 3] = b.size; F[q + 4] = p[0] - e.x; F[q + 5] = p[1] - e.y; F[q + 6] = p[2] - e.z; F[q + 7] = b.kind; F[q + 8] = chance(b.seed, 78); F[q + 9] = b.red; F[q + 10] = this.close && s[i] < NEAR ? 1 : 0; F[q + 11] = sight ? sights.share(sight, b.at) : 0; F.set(b.now, q + HEAD * 4); F.set(near ? b.old : b.now, q + HEAD * 4 + T); this.tBird.addUpdateRange(q, W);
+      b.solve(); const q = i * W, was = b.shown, near = was && hypot(was[0] - x, was[1] - y, was[2] - z) < 14 /* further than that in one picture it did not fly but was put there */, p = near ? was : b.at; F[q] = x - e.x; F[q + 1] = y - e.y; F[q + 2] = z - e.z; F[q + 3] = b.size; F[q + 4] = p[0] - e.x; F[q + 5] = p[1] - e.y; F[q + 6] = p[2] - e.z; F[q + 7] = b.kind; F[q + 8] = chance(b.seed, 78); F[q + 9] = b.red; F[q + 10] = this.close && s[i] < NEAR && KINDS[b.kind].near ? 1 : 0; F[q + 11] = sight ? sights.share(sight, b.at) : 0; F.set(b.now, q + HEAD * 4); F.set(near ? b.old : b.now, q + HEAD * 4 + T); this.tBird.addUpdateRange(q, W);
       b.old ??= new Float32Array(T); b.old.set(b.now); b.shown = [x, y, z]; b.told = false;
     }
     this.tBird.needsUpdate = true;
@@ -87,7 +88,7 @@ export class Drawn {
   main() {
     if (!this.on) return; const { view: G, close: C, see, s, list } = this; for (const g of G) g.begin(); if (C) for (const g of C) g.begin();
     for (let i = 0; i < (this.n ?? 0); i++) {
-      if (see[i] < 2) continue; const b = list[i], w = s[i], f = b.fade; if (w < NEAR * 2 && !C) this.fine(); if (C && w < NEAR) { G[0].put(b.kind * this.nl, i, f); C[0].put(b.kind * BARES, i, f); C[1].put(b.kind * BARES + STEPS, i, f); continue; }
+      if (see[i] < 2) continue; const b = list[i], w = s[i], f = b.fade; const near = KINDS[b.kind].near; /* the finest shaders know the parrot only */ if (near && w < NEAR * 2 && !C) this.fine(); if (near && C && w < NEAR) { G[0].put(b.kind * this.nl, i, f); C[0].put(b.kind * BARES, i, f); C[1].put(b.kind * BARES + STEPS, i, f); continue; }
       let l = 0; while (w > LEVELS[l + 1]) l++; const t = (LEVELS[l + 1] - w) / (LEVELS[l + 1] * FADE); if (f < 1) this.put(G, b, i, t < 0.5 && l < STEPS - 1 ? l + 1 : l, f); else if (t < 1) { this.put(G, b, i, l, max(0.001, t)); if (l < STEPS - 1) this.put(G, b, i, l + 1, -max(0.001, t)); } else this.put(G, b, i, l, 1);
     } for (const g of G) g.end(); if (C) for (const g of C) g.end();
   }
@@ -95,6 +96,6 @@ export class Drawn {
     if (!this.on) return; const S = this.engine.shadows, k = S.cams.indexOf(cam); for (const c of this.casts) for (const g of c) g.visible = false; const G = this.casts[k], w = cam.right - cam.left; if (!G || w >= 700 || !this.n) return; const { d, s, see, list } = this; aim(cam); for (const g of G) g.begin();
     for (let i = 0; i < this.n; i++) { if (!see[i]) continue; const b = list[i], [x, y, z] = b.at; if (d[i] > SHADE_FAR || sees(x, y, z, KINDS[b.kind].long * MM * b.size * 1.1) < 0) continue; const l = S.fine ? s[i] < LEVELS[1] ? 0 : 1 : w < 30 && s[i] < 5 ? 1 : w < 100 ? 2 : 3; this.put(G, b, i, l, min(1, b.fade, (SHADE_FAR - d[i]) / 20)); } for (const g of G) g.end();
   }
-  movers(f) { for (let i = 0; i < (this.n ?? 0); i++) if (this.d[i] < SHADE_FAR) { const [x, y, z] = this.list[i].at; f(x, y, z, 0.4); } }
+  movers(f) { for (let i = 0; i < (this.n ?? 0); i++) if (this.d[i] < SHADE_FAR) { const [x, y, z] = this.list[i].at; f(x, y, z, 1.2 * MM * KINDS[this.list[i].kind].long); } }
 }
 void floor;

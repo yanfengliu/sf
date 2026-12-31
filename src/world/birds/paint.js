@@ -7,6 +7,9 @@ const h3 = (x, y, z) => { let h = Math.imul(x, 0x9E3779B1) ^ Math.imul(y, 0x85EB
 // Soft patches in space, 0 … 1.
 function patches(x, y, z) { const i = floor(x), j = floor(y), k = floor(z), s = v => v * v * (3 - 2 * v), u = s(x - i), v = s(y - j), w = s(z - k); let r = 0; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) r += h3(i + a, j + b, k + c) * (a ? u : 1 - u) * (b ? v : 1 - v) * (c ? w : 1 - w); return r; }
 
+// What is drawn on a quill of other birds than the parrot (look.js, marks), kept in the place where body feathers have their `red`. tip: how many millimetres of its tip are white; black: where its black end begins, as a share of its length; spot: a white window in the black
+const TIPS = [0, 4, 7, 10, 13, 17, 22, 28], marks = ({ tip = 0, black = 0, spot = false }) => (TIPS.reduce((b, v, i) => Math.abs(v - tip) < Math.abs(TIPS[b] - tip) ? i : b, 0) + 8 * clamp(Math.round(black * 16), 0, 15) + (spot ? 128 : 0)) / 1024;
+
 export const PAINT = {
   parrot(B) {
     const G = { crown: [0.142, 0.236, 0.017], back: [0.092, 0.156, 0.013], breast: [0.158, 0.224, 0.023], belly: [0.188, 0.245, 0.032], rump: [0.108, 0.184, 0.015], wing: [0.080, 0.142, 0.013] }, RED = [0.560, 0.016, 0.010], ORANGE = [0.600, 0.140, 0.014], MAROON = [0.085, 0.007, 0.010], GOLD = [0.300, 0.250, 0.055], OLIVE = [0.200, 0.215, 0.040], q = turnX([], [0, 0, 0, 1], B.R.bow), eye = B.K.head.eye, seen = p => { const r = rot([], q, p[0] - B.K.head.at[0], p[1] - B.K.head.at[1], p[2] - B.K.head.at[2]); return [r[0], r[1] - eye[1], r[2] - eye[2]]; }; // in the head's own directions, from the height of the eyes
@@ -27,5 +30,23 @@ export const PAINT = {
       leg(t, a, m, rnd) { return { a: vary(mixc(G.belly, G.crown, 0.4), rnd), b: vary(RED, rnd), red: clamp(0.35 + 1.1 * rnd() + (t < 0.6 ? 0.2 : 0), 0, 0.985) }; },
     };
     void exp; void max; void cos; void dim;
+  },
+  // Silver-grey above, every feather with a pale middle and dark edges, brownish black below; white face, straw-coloured crown, the neck dark chestnut or, on birds that have done with breeding, white: here that is what `red` decides.
+  pelican(B) {
+    const SILVER = [0.300, 0.298, 0.292], GREY = [0.205, 0.198, 0.190], DARK = [0.070, 0.057, 0.048], BLACK = [0.024, 0.021, 0.019], WHITE = [0.640, 0.610, 0.540], STRAW = [0.600, 0.470, 0.200], NUT = [0.060, 0.026, 0.016], vary = (c, rnd, k = 0.14) => { const m = 1 + (rnd() - 0.5) * 2 * k; return c.map(v => v * m); };
+    return {
+      coat(B, p, u, a, rnd) {
+        const s = sin(a), far = B.end - u, up = step(-0.35, 0.45, s), n = patches(p[0] / 23, p[1] / 23, p[2] / 23); let c = mixc(mixc(DARK, GREY, 0.25 * n), mixc(GREY, SILVER, 0.6 * n), up), b = c, red = 1.2;
+        if (far < 470) { const face = step(100, 60, far), nape = step(-0.75, 0.15, s + 0.25 * (n - 0.5)), low = step(330, 460, far + 40 * (n - 0.5)); c = mixc(mixc(WHITE, NUT, nape), mixc(WHITE, STRAW, 0.75 * step(0.1, 0.8, s)), face); b = mixc(WHITE, STRAW, face * 0.75 * step(0.1, 0.8, s)); const body = mixc(DARK, GREY, up); c = mixc(c, body, low); b = mixc(b, body, low); red = 0.50 + 0.36 * (patches(p[0] / 40 + 3, p[1] / 30 + 5, p[2] / 40 + 1) - 0.5) + 0.07 * (rnd() - 0.5); }
+        return { a: vary(c, rnd, 0.10), b: vary(b, rnd, 0.08), red: clamp(red, 0, 0.985), lift: 1, core: mixc(c, b, 0.4) };
+      },
+      quill(q, rnd) { const t = q.what === 'p' ? q.i / 9 : 0, top = q.what === 'r' ? [0.115, 0.110, 0.104] : q.what === 'p' ? mixc([0.032, 0.029, 0.027], BLACK, t) : q.what === 'a' ? BLACK : q.what === 't' ? mixc([0.115, 0.108, 0.101], [0.240, 0.235, 0.228], q.i / 8) : mixc([0.056, 0.050, 0.046], [0.108, 0.101, 0.094], step(0.45, 1, q.i / 21)), under = q.what === 'r' ? [0.150, 0.142, 0.134] : q.what === 'p' ? mixc([0.095, 0.088, 0.082], [0.060, 0.055, 0.052], t) : [0.125, 0.117, 0.109]; return { a: vary(top, rnd, 0.10), b: vary(under, rnd, 0.08), red: 0 }; },
+      covert(r, t, x, l, rnd) {
+        const id = r.id; let c = SILVER; if (id === 'scapular') c = mixc(GREY, SILVER, 0.55); if (id === 'primary' || id === 'hand' || id === 'lesser' && x > 1) c = mixc([0.090, 0.084, 0.079], [0.038, 0.034, 0.031], step(1.0, 1.35, x)); if (id === 'greater') c = [0.270, 0.268, 0.262]; if (id === 'margin') c = x > 1 ? [0.055, 0.049, 0.045] : [0.215, 0.206, 0.196]; if (id === 'rump') c = GREY; if (id === 'vent') c = mixc(DARK, GREY, 0.5);
+        if (id === 'under-greater') c = [0.190, 0.182, 0.172]; if (id === 'under-primary') c = [0.120, 0.113, 0.106]; if (id === 'under-median') c = [0.150, 0.138, 0.126]; if (id === 'under-lesser' || id === 'under-hand') c = [0.085, 0.074, 0.065]; if (id === 'under-margin') c = [0.075, 0.064, 0.056]; if (id === 'axillary') c = [0.110, 0.099, 0.089];
+        return { a: vary(c, rnd, 0.13), b: vary(c, rnd, 0.13), red: 0.985 };
+      },
+      leg(t, a, m, rnd) { return { a: vary(DARK, rnd), b: vary(DARK, rnd), red: 0.985 }; },
+    };
   },
 };

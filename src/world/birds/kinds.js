@@ -1,12 +1,10 @@
 // The kinds of birds, as measured. Millimetres and degrees, for a bird of size 1 that lies in the air with its body level: x to its left, y up, z ahead, the middle of the trunk at 0.
 // rig.js turns these numbers into joints, shape.js into a body with feathers. Angles inside the wing: 0 points straight out, 90 straight back, below 0 ahead.
-// The border of the bare skin round an eye: how far it is from the middle of the iris in each direction (degrees, 0 ahead, 90 up). → (h, v) => 1 on the border, below 1 inside; ragged below and before the eye, where it ends in little lobes.
-function ring(far, at) {
-  const n = far.length, R = Array.from({ length: 360 }, (_, d) => { let i = n - 1; for (let k = 0; k < n; k++) if (at[k] <= d) i = k; const j = (i + 1) % n, w = (at[j] - at[i] + 360) % 360 || 360, t = ((d - at[i] + 360) % 360) / w, s = t * t * (3 - 2 * t), low = Math.max(0, Math.cos((d - 305) * Math.PI / 180)) ** 2; return far[i] + (far[j] - far[i]) * s + low * 0.16 * Math.sin(d * 0.733) * Math.sin(d * 0.31 + 1); });
-  return (h, v) => Math.hypot(h, v) / R[Math.floor((Math.atan2(v, h) * 180 / Math.PI + 720) % 360)];
-}
+import { ring } from './kinds/ring.js';
+import { PELICAN } from './kinds/pelican.js';
+
 export const PARROT = {
-  id: 'parrot', about: 'red-masked parakeet, Psittacara erythrogenys', long: 330, span: 550, kilo: 0.19,
+  id: 'parrot', about: 'red-masked parakeet, Psittacara erythrogenys', long: 330, span: 550, kilo: 0.19, near: true /* eye.js and horn.js know it down to its pores */,
   // ---- joints. head: its joint on the resting bird and how far it is bent down there; the rest of it seen from that joint in the head's own directions
   neck: [0, 8, 46], shoulder: [18, 12, 36], hip: [14, -4, -19], tail: [0, 3, -62], trunk: { back: 34, breast: 42 },
   head: { at: [0, 9, 82], pitch: -30, eye: [14.2, 12, 19.2] /* middle of the iris */, gaze: [27, 2] /* how far the eyes look ahead of straight sideways, and up */, jaw: [0, -4, 14], tip: [0, -22.4, 19] },
@@ -64,10 +62,12 @@ export const PARROT = {
   foot: { shank: 2.2, toes: [[-2.0, 0.9, -13, 14, 2.15, 7.5, 2], [1.8, 1.2, 9, 21, 2.3, 8.5, 3.2], [2.2, -1.2, 167, 18.5, 2.2, 8, 3], [-1.7, -0.9, 203, 9.5, 2.1, 6.5, 1.3]] },
   thigh: { rows: 7, from: 0.10, to: 1.02, wide: 8.5, long: 12, round: [[0, 9.5], [0.4, 8.5], [0.8, 5], [1.05, 3.2]] },
   // ---- how it moves
+  // ---- what the shaders know about its colours besides those of the single feathers (look.js, K): light through a quill; tips and inner vanes of the quills, and how far the inner ones go towards that; a tint on the outer vanes and on the inner ones of the tail; a quill from below, and how much its own colour counts for the light through it; the iris outside and inside
+  look: { through: [0.092, 0.200, 0.033], tips: [0.022, 0.034, 0.018], inside: [0.034, 0.046, 0.022], inner: [0.30, 0.88], outer: [0.80, 1.0, 1.35], tail: [1.35, 1.10, 0.8], below: [0.30, 0.25, 0.055], own: 0.4, iris: [[0.285, 0.070, 0.013], [0.070, 0.065, 0.040]] },
   beat: 8.6 /* wing beats a second */, speed: 13.5, stroke: [50, -34] /* degrees, wing up and down at full power */, half: 0.5 /* how far the wing shuts on the way up */,
   perch: { pitch: 42, at: [0, 50.5, -18.6], head: [0, 113, 31], feet: 11.5, lean: 26 }, flight: { pitch: 7, head: [0, 22, 85] },
   grip: 9, // half the thickness of the branch its toes are made for
   stride: 46,
 };
-export const KINDS = [PARROT];
+export const KINDS = [PARROT, PELICAN];
 export const kindOf = k => typeof k === 'string' ? KINDS.findIndex(d => d.id === k) : k ?? 0;

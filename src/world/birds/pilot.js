@@ -3,7 +3,8 @@
 //   const way = ring({ at: [x, y, z], radius, seconds, rise })   round and round a place
 //   const fly = pilot(way, { seed, kind, leave, land });  a.set(fly(t))
 //     leave: { time, at, ahead, along, perch }   it sits there until then; at `time` the feet let go. at: top of the bark (or a function of the time, if the twig sways), along: which way the twig runs, perch: half its thickness
-//     land:  { time, at, ahead, along, perch, acts }   the feet close at `time`, afterwards it sits. acts: [[58.7, 'shake'], …]: what it does then and when
+//     land:  { time, at, ahead, along, perch, acts, lead }   the feet close at `time`, afterwards it sits. acts: [[58.7, 'shake'], …]: what it does then and when. lead: 0.17: the right wing shuts so many seconds before the left one (below 0: after it), for a lens near its left side
+//     beats: [[time, how many], …]   for birds that sail and beat their wings only now and then (`glides` in kinds.js): when they do; or a function of the time that gives those near it. Without it they choose for themselves
 // t is the bird's own time. A film that runs its city five times as fast lets the bird's clock run slower, and the bird then covers hundreds of metres in one of its seconds. So nothing but its place follows from the speed: whatever is faster than TOP counts as TOP, and it leans by how fast the way turns, not by the forces such a turn would have.
 import { KINDS, kindOf } from './kinds.js';
 import { clamp, mix, rigOf, rot, facing, slerp, smooth } from './rig.js';
@@ -40,16 +41,20 @@ const place = (p, ahead, up, v, k = 1) => { facing(qa, ahead, up); const r = rot
 
 const less = (a, b, k) => [a[0] - b[0] * k, a[1] - b[1] * k, a[2] - b[2] * k], frac = x => x - floor(x + 0.5), LEAD = 1.6, FREE = 1.2; // a landing begins so many seconds before, a leap bends into the way within so many
 
-export function pilot(way, { seed = 1, kind = 'parrot', leave, land, calm = 0 } = {}) {
+export function pilot(way, { seed = 1, kind = 'parrot', leave, land, beats, calm = 0 } = {}) {
   const k = kindOf(kind), K = KINDS[k], R = rigOf(k), c = i => chance(seed, 91, i), f = K.beat * (0.95 + 0.10 * c(1)), f0 = c(2) * 40, C = {}, HOP = LAST.launch, SET = LAST.land;
   if (leave) leave = { ...leave, start: leave.time - LIFT * HOP, end: leave.time + (1 - LIFT) * HOP, h: level(leave.ahead ?? [0, 0, 1]) }; if (land) land = { ...land, start: land.time - GRIP * SET, end: land.time + (1 - GRIP) * SET, h: level(land.ahead ?? [0, 0, 1]) };
   // Beats: a steady count with a little wandering. After a leap and before a landing it is drawn to where those moves begin or end.
   const wild = t => f * t + f0 + 0.22 * sin(t * 0.9 + c(3) * 9) + 0.10 * sin(t * 2.3 + c(4) * 9), late = leave ? frac(flaps(1) - wild(leave.end)) : 0, soon = land ? frac(-wild(land.start)) : 0, phase = t => wild(t) + (leave ? late * (1 - smooth(leave.end, leave.end + 1.3, t)) : 0) + (land ? soon * smooth(land.start - 1.4, land.start - 0.05, t) : 0);
   // Small birds with fast wings beat all the time and rest for a moment now and then, most of all on the way down.
   const rest = t => { const L = 1.7, i = floor(t / L); let r = 0; for (let j = i - 1; j <= i; j++) if (chance(j, seed, 92) < (K.rests ?? 0.34)) { const at = (j + 0.3 + 0.7 * chance(j, seed, 93)) * L, d = 0.35 + 0.5 * chance(j, seed, 94); r = max(r, smooth(at - 0.16, at, t) * smooth(at + d + 0.16, at + d, t)); } return r; };
+  // Large birds sail and beat their wings a few times now and then. They begin with the wings on their way up, from where they are held in a glide (BEGIN), and end there. -> [how much of the glide is left, phase]
+  const BEGIN = 0.77, L = K.glides, when = w => { let t = (w - f0) / f; for (let i = 0; i < 4; i++) t -= (wild(t) - w) / f; return t; }, run = (t, start, n) => smooth(start - 0.09, start + 0.10, t) * smooth(start + n / f + 0.16, start + n / f - 0.06, t);
+  const sails = t => { if (beats) { let on = 0, s = 0; for (const [start, n] of typeof beats === 'function' ? beats(t) : beats) { const k = run(t, start, n); if (k > on) { on = k; s = start; } } return [1 - on, BEGIN + f * (t - s)]; } const i = floor(t / L.every); let on = 0; for (let j = i - 1; j <= i + 1; j++) { const n = L.beats[0] + floor(chance(j, seed, 96) * 0.999 * (L.beats[1] - L.beats[0] + 1)), start = when(Math.round(wild((j + 0.15 + 0.7 * chance(j, seed, 95)) * L.every) - BEGIN) + BEGIN); on = max(on, run(t, start, n)); } return [1 - on, wild(t)]; };
   const air = t => {
-    const o = course(way, t, C), climb = sin(o.slope) * o.speed, need = clamp(climb * 0.16 + o.push * 0.13, -1, 1.2), down = smooth(-0.8, -3.0, climb) * smooth(0.6, 0.1, need), busy = min(leave ? smooth(leave.end + 0.2, leave.end + 0.8, t) : 1, land ? smooth(land.start - 0.9, land.start - 1.5, t) : 1), slow = smooth(8, 4, o.speed), still = busy * max(rest(t) * smooth(0.22, 0.02, need), down * (0.55 + 0.45 * rest(t * 0.7 + 3))) * (1 - slow);
-    return { at: o.p, ahead: o.ahead, up: o.up, move: 'fly', beat: phase(t), power: clamp(0.42 + 0.55 * max(0, need) + 0.10 * abs(o.lean) + 0.3 * slow, 0, 1), from: 'glide', was: t / LAST.glide + f0, blend: still, spread: clamp(0.05 + 0.5 * slow + 0.25 * smooth(0, -6, o.push), 0, 1), turn: clamp(o.turn * 0.12, -0.35, 0.35), t, seed, calm };
+    const o = course(way, t, C), climb = sin(o.slope) * o.speed, need = clamp(climb * 0.16 + o.push * 0.13, -1, 1.2), down = smooth(-0.8, -3.0, climb) * smooth(0.6, 0.1, need), busy = min(leave ? smooth(leave.end + 0.2, leave.end + 0.8, t) : 1, land ? smooth(land.start - 0.9, land.start - 1.5, t) : 1), slow = smooth(8, 4, o.speed), [held, turns] = L ? sails(t) : [0, 0], still = L ? busy * held * (beats ? 1 : smooth(0.60, 0.25, need)) * (1 - slow) : busy * max(rest(t) * smooth(0.22, 0.02, need), down * (0.55 + 0.45 * rest(t * 0.7 + 3))) * (1 - slow);
+    const hang = L ? 0 : smooth(4.4, 1.6, o.raw) * (leave ? smooth(leave.end - 0.12, leave.end + 0.35, t) : 1);
+    return { at: o.p, ahead: o.ahead, up: o.up, hang, move: 'fly', beat: beats ? turns : phase(t), power: clamp(0.42 + 0.55 * max(0, need) + 0.10 * abs(o.lean) + 0.3 * slow, 0, 1), from: 'glide', was: t / LAST.glide + f0, blend: still, spread: clamp(0.05 + 0.5 * slow + 0.25 * smooth(0, -6, o.push), 0, 1), turn: clamp(o.turn * 0.12, -0.35, 0.35), t, seed, calm };
   };
   const beatOf = t => (t + c(5) * 50) / LAST.sit, sits = (s, t, extra) => ({ at: there(s, t), ahead: s.h, up: UP, move: 'sit', beat: beatOf(t), perch: s.perch, along: s.along, t, seed, calm, ...extra });
   // Where the middle of the body is and how it moves when the feet let go and when they close; the way is bent to meet both
@@ -69,8 +74,8 @@ export function pilot(way, { seed = 1, kind = 'parrot', leave, land, calm = 0 } 
     }
     if (land && t > land.time - LEAD) { // on to the twig: it bends its way to the place, brakes, reaches out, closes its feet and swings forward over them
       const w = smooth(land.time - LEAD, land.time, t), u = (t - land.start) / SET, [ahead, up] = between(s.ahead, s.up, land.h, UP, smooth(land.time - 0.9, land.time - 0.04, t)), more = bent(on, t - land.time, w), mid = s.at.map((v, i) => v + more[i]);
-      if (u > 0) return { at: u >= GRIP ? there(land, t) : place(mid, ahead, up, less(offset(R, 'land', u, seed), offset(R, 'brake', u * SET / LAST.brake, seed, 0.8), 1 - smooth(0, GRIP, u)), -1), ahead: u >= GRIP ? land.h : ahead, up: u >= GRIP ? UP : up, move: 'land', beat: u, perch: land.perch, along: land.along, t, seed, calm };
-      const b = smooth(land.start - 0.62, land.start - 0.02, t); s.at = mid; s.ahead = ahead; s.up = up; s.turn *= 1 - b; if (b > 0) { s.move = 'brake'; s.from = 'fly'; s.was = s.beat; s.blend = 1 - b; s.power = mix(s.power, 0.8, b); }
+      if (u > 0) return { at: u >= GRIP ? there(land, t) : place(mid, ahead, up, less(offset(R, 'land', u, seed), offset(R, 'brake', u * SET / LAST.brake, seed, 0.8), 1 - smooth(0, GRIP, u)), -1), ahead: u >= GRIP ? land.h : ahead, up: u >= GRIP ? UP : up, move: 'land', beat: u, perch: land.perch, along: land.along, t, seed, calm, lead: land.lead };
+      const b = smooth(land.start - 0.62, land.start - 0.02, t); s.at = mid; s.ahead = ahead; s.up = up; s.turn *= 1 - b; if (b > 0) { s.hang *= 1 - b; s.move = 'brake'; s.from = 'fly'; s.was = s.beat; s.blend = 1 - b; s.power = mix(s.power, 0.8, b); }
     }
     if (shift) s.at = s.at.map((v, i) => v + shift[i]); return s;
   };

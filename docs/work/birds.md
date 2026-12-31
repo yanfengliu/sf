@@ -14,15 +14,28 @@ B.update(dt, clock);                                   // once per moment, after
 ```
 
 - `at` is the middle of the body in the air and the point between the feet on a perch (top of the bark). `launch` starts with the one and ends with the other, `land` stands on its feet all the way.
-- Moves: sit, sleep, shake, preen, walk, launch, fly, glide, brake, land. `beat` grows by one per wing beat (fly, brake), from 0 to 1 (launch, land) or per loop (all others: `LAST[move]` seconds). `from`, `blend` (1 … 0) and `was` (the phase of that move) blend from another move.
-- `perch` (half the thickness of the branch in metres) and `along` (which way it runs) let the toes close round it.
-- Head: `look: [x, y, z]` turns it to a place, `eye: 'left'` or `'right'` lets that eye look straight at it; `turn`, `nod`, `tip` (radians) are added. `calm: 1` stops all glances and all drifting of head and body, only breathing and blinking go on; `lid: 0` stops the blinking too.
+- Moves: sit, sleep, shake, preen, walk, launch, fly, glide, brake, hover, land. `beat` grows by one per wing beat (fly, brake), from 0 to 1 (launch, land) or per loop (all others: `LAST[move]` seconds). `from`, `blend` (1 … 0) and `was` (the phase of that move) blend from another move.
+- `perch` (half the thickness of the branch in metres) and `along` (which way it runs) let the toes close round it. `perch: 0` is flat ground (a sill, a cornice, a pavement): the toes lie on it, `along` is not needed.
+- Head: `look: [x, y, z]` turns it to a place, `eye: 'left'` or `'right'` lets that eye look straight at it, `gaze` (0 … 1) says how much; `turn` (to its left), `nod` (up), `tip` (radians) are added. `calm: 1` stops all glances and all drifting of head and body, only breathing and blinking go on; `lid: 0` stops the blinking too.
 - `lid`, `third` (the inner lid), `pupil`, `ruffle`, `beak`, `spread`, `fold`, `fade`: 0 … 1.
-- `tuck`: 0 … 1, wings half folded and still, the tail closed: how a parrot slips through a gap. `fold` draws the wings in completely, for a dive.
+- `tuck`: 0 … 1, wings half folded and still, the tail closed: how a parrot slips through a gap (30 cm across, for no longer than 0.3 s). `narrow`: 0 … 1, a beat with half shut wings for a door (38 cm across, for as long as you like). `fold` draws the wings in completely, for a dive.
+- `hang`: 0 … 1, it stands in the air: upright, deep beats forward and back, tail spread, feet half let down. The pilot does it by itself where the way is slower than about 3 m/s in the bird's own time, so a flutter downwards is simply a way that sinks by 1 to 2.5 m/s. `faces`: where it looks while it hangs, in degrees from north to the east.
 - `place()` knows eye, eye-left, head, beak, back, breast, wing-left, wing-right, tip-left, tip-right, tail, tail-tip, feet.
 
-Flying: `pilot(way, { seed, kind, leave, land, calm })` returns `t => state`. `way(t)` gives a place; `track([{ t, at }, …])` makes a smooth way through points, `ring({ at, radius, seconds, rise })` one that goes round a place. `leave: { time, at, ahead, along, perch }`: it sits there until its feet let go at `time`. `land: { time, at, ahead, along, perch, acts: [[58.7, 'shake'], …] }`: its feet close at `time`. `at` may be a function of the time when the twig sways. Speeds above 18 m/s count as 18, it leans at most 55 degrees and climbs or dives by at most 35.
+Flying: `pilot(way, { seed, kind, leave, land, calm })` returns `t => state`. `way(t)` gives a place; `track([{ t, at }, …])` makes a smooth way through points, `ring({ at, radius, seconds, rise })` one that goes round a place. `leave: { time, at, ahead, along, perch }`: it sits there until its feet let go at `time`. `land: { time, at, ahead, along, perch, lead, acts: [[58.7, 'shake'], …] }`: its feet close at `time`; `lead` (seconds): the right wing shuts so much earlier than the left one, below zero the left one earlier. `at` may be a function of the time when the twig sways. Speeds above 18 m/s count as 18, it leans at most 55 degrees and climbs or dives by at most 35.
 
-Crowds: `B.flock({ kind, n, seed, path, room, groups, land, leave })`, see the head of `flock.js`.
+Crowds: `B.flock({ kind, n, seed, path, room, groups, land, leave })`, see the head of `flock.js`. With `line: { gap, side, lag, beats, where }` they fly one behind the other like pelicans: `gap` metres from bird to bird, each `side` metres beside the one before, and when the first comes past the place `where` it beats its wings `beats` times, the next one `lag` seconds after it, and so on down the line; without `beats` each beats when it likes.
 
 Very near pictures (closer than about half a metre): the camera's `near` has to be smaller than its usual 0.12 m, and `engine.macro = { x, y, z, r }` (`src/engine/macro.js`) gives the shadows of single feathers.
+
+## How it is built
+
+- `kinds.js` and `kinds/*.js`: everything measured, one record for each kind: bones, how it stands and flies, rows of feathers, colours of what is bare. `paint.js`: the colour of each feather.
+- `shape.js` lays the feathers (one record of 24 numbers each) in a helper (`build.worker.js`), `bare.js` makes what is bare: beak, eyes, legs, the skin under the feathers.
+- `rig.js` turns a pose of about 70 numbers into the places of the joints, `moves.js` makes the poses, `pilot.js` and `flock.js` choose the moves along a way.
+- `draw.js` puts the birds into two draw calls, `look.js` holds their shaders, `vane.js` the drawing of a single feather with its barbs, `eye.js` the eye and its lids, `horn.js` beak and claws from very near, `sight.js` the picture of the surroundings that an eye mirrors.
+- A new kind: copy `kinds/pelican.js`, measure the bird, add it to `KINDS` and give it a painter in `paint.js`. `node tools/birdtest.mjs` then checks its bones, its feet and its feathers.
+
+## Kinds
+
+Parrot (red-masked parakeet): bears a look from 5 mm. Brown pelican: made for a look from about 3 m and more; its flight feathers and the join of neck and shoulders are plain from nearer.
