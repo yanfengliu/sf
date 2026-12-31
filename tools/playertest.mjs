@@ -44,7 +44,7 @@ const plan = (house, more = {}) => ({ size: [1600, 900], fps: 24, samples: 2, sh
 
 // ---- waiting for the city
 { const { sf } = city(), t0 = Date.now(), late = { ...sf, engine: { ...sf.engine, baking: [new Promise(() => {})] } }; await arrive(late, 9, 179, { most: 60 }); ok('a helper that never answers does not hold a film up for ever', Date.now() - t0 < 4000, Date.now() - t0); let wrong = null; await arrive({ ...sf, engine: { ...sf.engine, baking: [new Promise((_, no) => setTimeout(() => no(new Error('broken')), 30))] } }, 9, 179, { most: 60 }).catch(e => { wrong = e.message; }); ok('one that breaks is said to be broken', wrong === 'broken', wrong);
-  ok('roofs, yards and bridge are waited for', missing({ roofs: { missing: () => 2 }, yards: { missing: () => 3 }, bridge: { missing: () => 4 } }) === 9 && missing({}) === 0 && missing({ roofs: { missing: 7 }, yards: {} }) === 0); }
+  ok('roofs, yards, bridge and near walls are waited for', missing({ roofs: { missing: () => 2 }, yards: { missing: () => 3 }, bridge: { missing: () => 4 }, walls: { missing: () => 5 } }) === 14 && missing({}) === 0 && missing({ roofs: { missing: 7 }, yards: {} }) === 0); }
 
 // ---- light measured beforehand
 { const { sf } = city(), f = new Film(sf), P = plan(1, { cast: {} }), stop = {}; f.load(P); let k = 0; const say = () => { if (++k === 2) stop.now = true; }; ok('a measurement that is broken off does not count', await f.prelight({ say, stop }) === false && !P.light && !f.iris, P.light?.V.length); ok('a whole one is kept with the film', await f.prelight() === true && P.light.of === mark(P) && near(P.light.V.at(-1)[0], 5.875, 0.13), P.light?.V.at(-1)); ok('and not made again', await f.prelight() === false);

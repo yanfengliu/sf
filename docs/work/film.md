@@ -6,7 +6,7 @@ A film is a plan: shots, camera points, a lens, the speed of time and events. Th
 
 1. Press V. The film desk opens at the bottom.
 2. Move to a view you like and press K. The view becomes a camera point. Move on, press K again: the camera glides from one to the other. A point lands where the film stands, or three seconds after the last one.
-3. P plays the film. A film of one take first runs through once behind a black sheet, so that nothing has to be built or fetched in the middle of it: half a minute to some minutes, and "Play at once" skips it. At its hidden changes a film that plays goes on without a stop, while a recording waits there until all of the next chapter has come. A pause shows the picture exactly as it will be in the file. Esc, or simply moving, gives the camera back to you.
+3. P plays the film. A film of one take first runs through once behind a black sheet, so that nothing has to be built or fetched in the middle of it: half a minute to some minutes, and "Play at once" skips it. "Back to the city" or Esc leaves the film while it does. At its hidden changes a film that plays goes on without a stop, while a recording waits there until all of the next chapter has come. A pause shows the picture exactly as it will be in the file. Esc, or simply moving, gives the camera back to you.
 4. Click a dot to change its second, lens, aperture, sharpness, speed of time, lean or brightness. Click a shot to change its length, time of day, day, fades, words, fog, or what has to pass by.
 5. "Record video" writes an MP4 (H.264) into your downloads. "Save" keeps the plan as a file that "Open" and `tools/film.mjs` read. The page remembers the last plan by itself.
 
@@ -38,6 +38,7 @@ The first is quick and small (960 by 540, 30 pictures a second), with twelve pic
 | `sun` | the day of the year whose sun stands in the sky, where it is not the film's own day: on day 112 it goes down behind the southern tower of the Golden Gate Bridge, seen from Russian Hill. People and timetables keep `day` |
 | `roll`, `ev`, `shutter` | lean in degrees, brighter or darker in stops, blur of movement (0 freezes it) |
 | `hold`, `lift` | 0 to 1: bring down what is much brighter than the middle of the picture and bring up what is much darker, the way a grader keeps the street behind a window. A room by day about 0.6 and 0.25, lit windows at dusk 0.45 and 0.15, a street 0.2 and 0.2. Above 0.8 a picture looks flat |
+| `crisp` | 0 to 1: the finest shade of the sun in the four metres round what the camera is about to pass, also for a wide lens. For washing, leaves or railings within two and a half metres of the lens; 0 is right everywhere else: two more maps are drawn with every picture meanwhile |
 
 Lens, aperture, speed and the rest run smoothly from point to point and never beyond what you wrote. The path of the camera is a curve through its points.
 
@@ -77,7 +78,7 @@ Lens, aperture, speed and the rest run smoothly from point to point and never be
 | `gaze` of a car | `{ "driver": "bee", "backR": "bee" }`: heads and eyes follow somebody of the cast, a moment late |
 | `crew` of a car | besides `riders`, `empty`, `who` and `pose` (`src/world/assets/cars/staged.js`): `"blink": { "driver": [18.4] }`: at which seconds of the film the lids are shut for a moment; `"rise": { "backR": 18.2 }`: from when on the hand of a passenger comes up towards what they look at. `gaze`: `{ "driver": "bee" }`, whom of the cast their eyes follow. `"mirror": 24.6`: the second at which the driver looks into the rear mirror. The car's own `mirror: second` (beside `crew`) says when its paint and glass are seen best: they mirror the street as it stands round the car then |
 | `person` | `"kind": "person", "at": [x, "~0", z], "faces": 90, "does": "photo", "from": 50, "to": 53`: somebody who is there for the film only, between those seconds. Or on foot: `"walk": [[x, z], [x, z]], "t": 51.5, "started": 8, "pace": 1, "carry": "bag"` has gone 8 metres along that way at second `t` and goes on at a pace of their own. Where they are follows from the second of the film alone, so pieces recorded one by one fit together. `"gaze": "parrot"` (or a place `[x, y, z]`): head and eyes follow somebody of the cast, a moment late. Whoever sits is put on the seat: `"at"` is the middle of the hips on it, `"drop": 0.455` how high it is above the ground |
-| `home` | `"kind": "home", "house": 77, "from": 30.2, "to": 36.3, "open": [{ "no": 18, "t": 30.3 }]`: a house the camera flies through. Its rooms are made ready before the camera comes and the recording waits for them; the windows of `open` (their number, or `at` a place near them) stand open with their nets flying when the camera passes at second `t`; `homes` puts others there than those who live in it (`cast` in `src/world/life/athome.js`), and what one of them does by the film's own seconds stands beside it: `sees: [from, to]` they look up into the lens, `turns: [[from, to, who or place], …]` they look at somebody, `laughs`, `dips` the head of a sleeper sinks, `cue: second` the card goes down (all in [life.md](life.md), "For a film"); `pour`: the second at which coffee is just being poured in the kitchen; `way` names places whose rooms have to be ready for a camera that only looks in |
+| `home` | `"kind": "home", "house": 77, "from": 30.2, "to": 36.3, "open": [{ "no": 18, "t": 30.3 }]`: a house the camera flies through. Its rooms are made ready before the camera comes and the recording waits for them; the windows of `open` (their number, or `at` a place near them) stand open with their nets flying when the camera passes at second `t`; `homes` puts others there than those who live in it (`cast` in `src/world/life/athome.js`), and what one of them does by the film's own seconds stands beside it: `sees: [from, to]` they look up into the lens, `turns: [[from, to, who or place], …]` they look at somebody, `laughs`, `dips` the head of a sleeper sinks, `cue: second` the card goes down (all in [life.md](life.md), "For a film"); `pour`: the second at which coffee is just being poured in the kitchen; `way` names places whose rooms have to be ready for a camera that only looks in `"bricks": 34.3` in one of `homes` knocks over the tower of toy bricks of that house so that its first brick is hit at this second. Where a cast says what somebody does besides (`sees`, `turns`, `laughs`, `dips`, `cue`, `leans`), the same words work for a `person` outside |
 | `ironworkers` | `"kind": "ironworkers", "from": 38, "to": 45.8, "t": 42.6, "down": 22.5`: the two who walk down the near main cable of the Golden Gate Bridge; at second `t` the first of them is `down` metres from the middle of the tower. The painters and whoever sees to the lamp come with them. Without a film they are there on working days from 7 to 15 h |
 | `light` in the film | how bright every moment is, measured beforehand, so that the iris moves before the light changes: without it a street seen after a dark room is white for a second. A recording measures it by itself when the plan has changed; `tools/film.mjs showcase --meter` writes it into the plan |
 
@@ -110,3 +111,63 @@ Use the shared camera or the original pictures when cutting an iteration sequenc
 `src/app/film/plan.js` turns a plan into curves, `index.js` plays them and tells the city where the camera will be in the next second (`sf.eye`, read by `src/world/buildings/near.js` and the street sheets), `cast.js` puts the cast on its ways, `clock.js` waits until everything around the camera has loaded, `events.js` finds, follows and stages, `record.js` and `mp4.js` write the file, `desk.js` is the strip at the bottom. `src/engine/shutter.js` averages the moments of a picture in linear light before glare, exposure and colour are worked out. That gives true blur of movement and of depth at the full size, without the help of earlier pictures.
 
 Two tests hold this together without a browser: `node tools/filmtest.mjs` for the arithmetic of plans and the film in `films/`, `node tools/playertest.mjs` for the player itself, in a city that is only made up: a plan that is changed, closed or broken off halfway, even distances between the pictures of one take, walkers in their places. In a film of one take all pictures lie on one grid from its first second to its last, whatever the length of its chapters.
+
+## Macro
+
+What the engine does for pictures 1 cm to 2 m wide, for wide open lenses and for long ones. Code in `src/engine/`: `macro.js` (fine maps of the sun's shade, corners at that scale, places counted from the camera), `lens.js`, `smear.js` and `shutter.js` (the open lens, the moments of a picture), `local.js` (brightness by region), `sky.js` and `fogbank.js` (evening sun and fog through a long lens). `node tools/heavy.mjs gpu -- node tools/macrotest.mjs` watches over all of it. With `--soft`, and then without the queue, the processor draws instead of the graphics card: everything but the milliseconds, in 20 seconds. With `--count` it only counts the textures of the light pass.
+
+### A fine shade of the sun
+
+`engine.macro = { x, y, z, r, k }` in metres: the middle of what is sharp, how far round it the fine shade reaches (0.02 to 300) and how far it has come in already, 0 to 1. `null` switches it off; then nothing is drawn, nothing is asked and after ten seconds no memory is held. A film sets it by itself (`fine()` in `src/app/film/plan.js`): for every picture less than 2.2 m wide, r being three quarters of that width, and when a long lens looks at something more than 400 m away and less than 330 m wide.
+
+- Two maps, one within the other, 4096 by 4096 cells each, depth in 32 bits. A cell of the inner one is r/2000 wide: 0.06 mm for a picture 16 cm wide. The outer one reaches three to eight times as far. What stands farther towards the sun than that still comes from the ordinary maps.
+- The half-shade has the width the sun gives it: 0.1 mm behind an edge 1 cm away, 0.7 mm at 10 cm, 7.6 mm at 80 cm. An edge lies within 0.04 mm of where it belongs at x = 1230 m and within 0.2 mm at x = 2200 m.
+- In a film picture of 8 and more moments the ordinary maps give the half-shade its real width as well (a visitor's city keeps it twice as wide, `BROAD` in `shadows.js`). The looks of all moments together share the disc of the sun evenly, and where the half-shade is wide each of them reads four cells smoothly: sunlight that comes into a room through a few gaps between leaves, a hundredth of the sun and still as bright as the room, falls without grain. The nearest map moves by a part of a cell from moment to moment, so its cells leave no teeth along an edge of light.
+- Whatever draws into the ordinary shadow maps is in it, at its finest level. A set that picks its detail for a shadow by distance or by the number of the map has to give its finest one while `engine.shadows.fine` is set. A shade thrown by a coarser body than the one in the picture shows as dark polygons on sleeves and as light coming through the skin.
+- Corners are darkened within the height of the picture instead of within a fixed metre, and contact is followed down to 1 mm.
+- Glass and other things that are drawn forward and ask for the sun themselves: what stands in every picture writes `EITHER` (from `macro.js`) where `SHADOW` was, adds `...engine.nearby` behind `...engine.shadows.uniforms` and asks `sunOn()`; its shader learns the fine maps only when somebody wants a near picture. What is only ever made for near pictures writes `FINE` and goes on calling `sunShadow()`. A shader may use 16 textures; one that is over the limit adds `#define STACKED` before it and calls `engine.bounce?.stack()` before it is drawn.
+- `await engine.readyMacro()` builds the shaders beforehand and throws with the name of the program that fails.
+
+### Places counted from the camera
+
+A 32-bit number steps by 0.12 mm at x = 1230 m. A picture 1.1 cm wide has 0.003 mm in a pixel, so corners that are sent as places of the city jump. `emitRel(rel, relWas, N)` in every G-buffer shader takes the way from the camera instead: `rel = mat3(M) * position + (origin - camera)`, the difference taken in JavaScript. What is drawn with it lies exact in every picture, from near or not: two skins a tenth of a millimetre apart show no cracks. The light pass, the maps of the shade, the corners and the open lens work that way by themselves while `engine.macro` is set. How far corners are off, in pixels of a picture 3840 wide, on average (at most):
+
+| Picture | `emit`, as always | `emit` with `engine.macro` | `emitRel` |
+| --- | --- | --- | --- |
+| 5 cm wide at x = 97 | 0.35 (1.13) | 0.25 (0.56) | 0.001 (0.002) |
+| 60 cm wide at x = -281 | 0.17 (0.42) | 0.07 (0.20) | 0.000 |
+| 1.1 cm wide at x = 1230 | 15.6 (50.6) | 13.0 (30.8) | 0.001 (0.002) |
+| 1.1 cm wide at x = 2200 | 30.5 (102.5) | 24.2 (58.6) | 0.001 (0.002) |
+
+### The open lens
+
+A film draws each moment of a picture from another point of the lens. `engine.shutter.lens = { wide, focus }` (metres) and the camera points of `engine.shutter.pieces(n)` belong together: the round opening is cut into n pieces of the same size, each moment looks through one of them, and before it is added whatever lies out of focus is spread over the shape of that piece. So a lamp becomes a whole, evenly lit disc and an edge a soft one with 8 moments already, where bare points would show as a handful of dots up to several thousand. `await engine.shutter.ready(engine)` builds what that needs.
+
+- 8 moments do for discs up to 50 pixels wide in a picture 1920 wide; 16 for what fills a third of the picture, such as the eye of a bird at f 36 mm and 5 mm of lens, 6 cm away. 32 are only worth it where something fine and near moves.
+- The edges of neighbouring pieces overlap softly. A lamp that only some points of the lens see, past a branch or a head, is a shaded disc and not one with a slice cut out of it.
+- Its price lies on top of each moment: 1.3 ms at 3840 by 2160.
+- What is seen through glass, hair or spray gets the blur and the way of what lies behind it.
+
+### Moments in between
+
+`engine.shutter.open(n, dt, share)` says how many moments a picture has, how long one picture lasts and during what share of it the shutter is open. Between two moments everything is drawn out along its own way (`smear.js`), so a quick pass leaves no row of ghosts: 8 moments look like 64 bare ones. Each moment lies a part of a pixel beside the others, evenly for any number of them; what is drawn as dots (leaves, hair, nets) stays even in motion. What moves less than a pixel stays as it is, to the last digit. `share` 0 leaves every moment as it was drawn. At 3840 by 2160 a moment costs 0.2 ms more where all is still and 0.9 ms more in a rush.
+
+### Brightness by region
+
+`engine.exposure.uLocal` = (hold, lift), 0 to 1 each: how much of what lies above the middle grey is brought down and how much of what lies below is brought up, without a halo at window frames or roofs. A camera point of a film has both as dials. Good values: rooms by day 0.6 and 0.25, lit windows at dusk 0.45 and 0.15, open streets 0.2 and 0.2. 0.05 ms at 1920 by 1080, nothing at 0 and 0.
+
+### Two dials for the whole picture
+
+- `engine.white`, in stops, 0 by default: by day the lens opens by up to so much until the brightest fiftieth of the picture is white. Good value 0.8. It does nothing towards a low sun and at night. Set it before the light of a film is measured.
+- `engine.exposure.uOne.value`, 0 to 1: deep shade gives up half of its own colour and takes a common cool grey, so that navy, olive and brown shadows of different places belong together. Films use 1.
+
+### Long lenses
+
+- Far shadow maps are asked by the size of their cells in the picture and not by distance alone; a tower 5 km away gets the fine maps when `engine.macro` lies on it.
+- From 200 mm on, and wholly from 1600 mm on, the air between the lens and what it looks at grows clearer, for films and visitors alike (`sky.clear()`): five kilometres of it would turn orange paint pink by day and swallow tower and sky in the evening. A photographer waits for such a day and screws a haze filter on.
+- The running fog is walked in finer steps when the picture is less than 14 degrees high, and wholly so from 8 degrees on; in films from 28 and 16 degrees on, because nobody waits for their pictures (`LENS` and `longLens()` in `fogbank.js`). After sunset its crests take the orange and pink of the sky and its hollows the blue; the lamps of streets and bridge make it shine from inside.
+- The setting sun is a disc one can look into, flattened by the air, with a rim in steps, hot in the middle and red along its lower edge, with thin bands of cloud drawn over it. The eye sets itself by the sky beside it and not by the disc. Whoever looks towards it gets gold and orange as they are, without the white balance of the day, and what is far brighter than white burns out through yellow.
+
+### What is loaded when
+
+`macro.maps.js`, `local.js`, `lens.js` with `smear.js` and the shaders in them come with the first picture that asks for them. `readyMacro()`, `readyLocal()` and `shutter.ready()` fetch and build them beforehand; without that the first pictures are drawn as if nobody had asked.
