@@ -28,9 +28,9 @@ const plan = (house, more = {}) => ({ size: [1600, 900], fps: 24, samples: 2, sh
 { const { sf } = city(), f = new Film(sf); let n = 0; sf.birds = { forget() { n++; } }; f.load(plan(1, { cast: {} })); await f.go(1); f.mirrored = new Set(['hero 0.9']); f.close(); ok('what the eyes of birds mirrored does not stay on the card', n === 1 && !f.mirrored, [n, f.mirrored]); f.close(); ok('closing twice does nothing the second time', n === 1, n); }
 
 // ---- flowers, bees and trees that only a film has opened
-{ const { sf } = city(), F = filmOf(plan(1, { cast: { lilac: { kind: 'flower', at: [0, 1, 0] } } })), again = () => Cast.of(sf, F, () => 0).catch(() => {}); let closed = 0; const part = async () => ({ close: async () => { closed++; } });
-  ok('nothing is closed that no film has opened', await tidy(part) === false && closed === 0); await again(); ok('what a film has opened goes back when it is closed, once', await tidy(part) === true && closed === 1 && await tidy(part) === false && closed === 1, closed);
-  await again(); ok('it stays when the next film has asked for it meanwhile', await tidy(async () => { await again(); return part(); }) === false && closed === 1, closed); }
+{ const { sf } = city(), F = filmOf(plan(1, { cast: { lilac: { kind: 'flower', at: [0, 1, 0] }, car: { kind: 'ev', at: [0, 0, 0] } } })), again = () => Cast.of(sf, F, () => 0).catch(() => {}); let closed = 0, cars = 0; const part = async k => k === 'cars' ? { forget: async () => { cars++; } } : { close: async () => { closed++; } };
+  ok('nothing is closed that no film has opened', await tidy(part) === false && closed === 0); await again(); ok('what a film has opened goes back when it is closed, once', await tidy(part) === true && closed === 1 && cars === 1 && await tidy(part) === false && closed === 1 && cars === 1, closed, cars);
+  await again(); ok('it stays when the next film has asked for it meanwhile', await tidy(async k => { await again(); return part(k); }) === false && closed === 1 && cars === 1, closed, cars); }
 
 // ---- a cast is made side by side
 { const C = new Cast({}), wait = (ms, v, bad) => new Promise((ok, no) => setTimeout(() => bad ? no(new Error(bad)) : ok(v), ms)), t0 = Date.now(); C.by.set('camera', { n: 0 }); await C.gather([['a', { ms: 120 }], ['b', { ms: 30 }], ['c', { ms: 90 }]], (k, o) => wait(o.ms, { n: k })); ok('they stand in the order of the plan, whoever came first', [...C.by.keys()].join() === 'camera,a,b,c' && C.by.get('b').n === 'b' && Date.now() - t0 < 230, [...C.by.keys()], Date.now() - t0);
