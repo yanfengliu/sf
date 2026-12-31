@@ -48,19 +48,29 @@ A cat gets into the picture only when all its shaders are ready, and nothing of 
 
 ## How it moves
 
-`skel.js` turns a row of 134 numbers (trunk, blades, the four paws and where they point, tail) into bones, `moves.js` makes the rows. Paws are planted: a paw on the ground does not slide, and a walking cat sets its hind paw into the print of the fore paw. Walking, trotting, turning, washing, getting up, jumping down and sitting down are all functions of the clock. In the city only cats that lie, sit and wash are there so far.
+`skel.js` turns a row of 134 numbers (trunk, blades, the four paws and where they point, tail) into bones, `moves.js` makes the rows. Paws are planted: a paw on the ground does not slide, and a walking cat sets its hind paw into the print of the fore paw. Walking, trotting, turning, washing, getting up, jumping down and sitting down are all functions of the clock.
+
+The tests hold these limits: a paw misses its place by at most 20 to 25 mm (only where a leg is too short for a moment), no joint is pushed harder than 700 m/s² (900 at the edge of a wall), no paw is deeper in the ground than 45 mm at a curb.
 
 ## The cats of the city
 
 `rule.js` says who is where: it follows from the place, the day and the hour alone, so the same place always has the same cat, and one that stays does so for about two and a half hours. Coats are as common as they are in life: tabby, black, black and white, orange first, seal point and calico last.
 
-`places.js` finds the places from what the city knows anyway: garden walls beside a sidewalk (0.35 to 1.6 m high, level, without a railing), the landing before a street door, window seats and cat trees behind the glass of those households that own one. At most one cat for a square of 100 m on walls: about one third of the squares in quiet streets, one fifth in others, none in busy ones, fewer at night. The map sheets are read by a helper of their own.
+`places.js` finds the places from what the city knows anyway: garden walls beside a sidewalk (0.35 to 1.6 m high, level, without a railing), the landing before a street door, window seats and cat trees behind the glass of those households that own one, and the bonnets of cars parked at the curb. At most one cat for a square of 100 m on walls: about one third of the squares in quiet streets, one fifth in others, none in busy ones, fewer at night. About one parked car in 150 has a cat by day, none in busy streets and none in lots that empty in the evening; it lies across the bonnet, at most 6 mm from the paint, and only where that leans less than 15 degrees: on a hill these are the cars that stand uphill. The map sheets are read by a helper of their own.
 
-`town.js` keeps at most six of them in the page, within 95 m (30 m indoors). Each has two versions: without single hairs while it is small in the picture, with few and wide hairs when it is larger than about 46 dots; one goes over into the other dot by dot. One cat after the other is grown, never two. Nobody appears nearer than 20 m while one looks. While a film runs they are not drawn. A helper that says nothing is given up, after ten seconds when it looks for places and after a minute when it grows a cat, so no still picture waits for ever.
+`town.js` keeps at most six of them in the page, within 95 m (30 m indoors). Each has two versions: without single hairs while it is small in the picture, with few and wide hairs when it is larger than about 46 dots; one goes over into the other dot by dot. One cat after the other is grown, never two. Nobody appears nearer than 20 m while one looks. While a film runs they are not drawn. A helper that says nothing is given up, after ten seconds when it looks for places and after a minute when it grows a cat, so no still picture waits for ever. When something goes wrong with one cat, only that one is taken out.
+
+Every third cat on a wall goes to and fro on it, where the wall is level for at least 2.6 m and wide enough to turn round at both ends (`roam.js`): it sits and looks round for 16 to 42 seconds, turns on the spot, walks to the other end and sits there. Where it is follows from the clock; it does not set off while somebody on foot would reach one of the two ends before it. Two walls of five are good for this, on the others the cat stays where it sits.
 
 ## When somebody comes
 
-A cat looks at whoever comes near, one that is asleep opens an eye. It does not leave yet, see below.
+A cat looks at whoever comes near; from 20 m on it begins to look where it could go, a little before every picture (`ways.js`: every place it can reach on foot within 9 m, no roadway, no step higher than 0.1 m, nothing thin in between). Nobody is feared who flies past, only who walks.
+
+At 9 m it chooses for where that person will be when it is time: a place where one is left alone, on a way that keeps 2.2 m from them if there is one, else 1.6 or 1.1. From a wall it jumps down (up to 0.95 m) if there is level ground below, or it runs on along the top, also back after turning round on the spot. The whole movement is looked at once before anybody sees it (`away.js`); a way with a jerk, a paw in the stone or no room to sit is thrown away. Where no good way is it stays and looks at them.
+
+It gets up when they are about 4 m away, a little earlier when they walk faster, is on its way before they are nearer than 2.5 m, trots off and sits down 3 to 9 m on. There it looks back at them as far as a cat can turn its head, and leaves again when they follow. It is taken away only when it has not been in the picture for a while, and its place stays empty for five to ten minutes.
+
+Of 145 places on real walls that were tried with somebody walking past or straight up to them, 130 cats leave; the others lie where every way ends at a house, a fence or the roadway.
 
 ## How to look at them
 
@@ -70,15 +80,10 @@ A cat looks at whoever comes near, one that is asleep opens an eye. It does not 
 
 ## What is still weak
 
+- Cats on a landing do not walk down its steps, and cats on a car do not jump down from it; they stay and look.
+- Warm places on roofs have no cats. The garden walls of the detailed streets round the start have none either; there cats lie on landings, on cars and behind the glass.
 - Cats throw no shadow from street lamps.
+- One that has run away sits down the way it ran, so it often shows its back; it does not turn round to watch.
 - The white in the corner of an open eye is a small dark triangle; the ears of dark cats are rather red against the light; irises are a little too bright outdoors.
 - Shadows of walking cats have ragged edges; the shadow of a black tail lies a little off.
-
-## What is open
-
-These parts are written and pass their tests without a browser, but nobody has seen them in the city yet, so they are not in the code here. They are kept outside Git in `.cache/cats-open/`, with their tests and a fuller version of these notes.
-
-- Leaving when somebody on foot comes near: up in time, down from the wall or along its top, a trot of 6 to 12 m, then it sits and watches. On real walls 130 of 145 cats find such a way.
-- Every third cat on a wall goes to and fro on it.
-- Cats on the bonnets of cars that stand at the curb, about one car in 150. The detailed streets round Lombard Street keep their parked cars in another list and would have none.
-- Not begun: cats that walk down the steps of a landing, warm places on roofs.
+- From a wall higher than 0.45 m the wrists go up to 50 mm through its edge for some hundredths of a second.

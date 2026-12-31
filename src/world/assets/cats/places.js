@@ -1,4 +1,4 @@
-// Where a cat of the city may lie or sit: on a garden wall beside a sidewalk, on the landing before a street door, on a window seat or a cat tree. Read from what the city knows anyway, never placed by hand. No three.js, no clock.
+// Where a cat of the city may lie or sit: on a garden wall beside a sidewalk, on the landing before a street door, on a window seat or a cat tree, on the bonnet of a parked car. Read from what the city knows anyway, never placed by hand. No three.js, no clock.
 import { hash } from './coats.js';
 
 const { floor, hypot, abs, min, max, atan2, ceil } = Math;
@@ -40,3 +40,8 @@ export function perch(p, wins) {
   if (!best) return null; const [w, l, , off] = best, dir = off < 0.6 ? atan2(w[3] / l, w[4] / l) : atan2(w[0] + w[3] / l * 0.6 - at[0], w[2] + w[4] / l * 0.6 - at[2]); return { at, dir, sill: w[1] - w[7] / 2 - at[1], wide, soft: p.kind !== 'bayseat' || p.soft };
 }
 void ceil;
+// On the bonnet of a parked car, across it, where that is level enough to lie on. Measured on the models themselves; tools/cattest.mjs looks whether they still fit: how far before the middle of the car (m), how high over the road (m), how much it leans to the front (degrees)
+export const BONNET = { hatch: [1.27, 0.943, 10.5], sedan: [1.33, 0.954, 7.5], boxy: [1.23, 0.909, 6.3], liftback: [1.45, 0.978, 11.2], crossover: [1.39, 1.07, 7.9], suv: [1.53, 1.164, 6.7], pickup: [1.68, 1.149, 5.6], ev: [1.3, 1.021, 8.6] };
+const LEVEL = Math.cos(15 * Math.PI / 180); // steeper than that nobody lies there: a car that stands uphill has a level bonnet, one that stands downhill has none
+// m: the matrix of the car (16 numbers, column after column), side: -1 .. 1, which way the cat lies
+export function bonnet(name, m, side = 1) { const q = BONNET[name]; if (!q) return null; const [z, y, a] = [-q[0], q[1], q[2] * Math.PI / 180], c = Math.cos(a), s = -Math.sin(a), k = side < 0 ? -1 : 1, up = [0, 1, 2].map(i => m[4 + i] * c + m[8 + i] * s); if (up[1] < LEVEL) return null; return { at: [0, 1, 2].map(i => m[4 + i] * y + m[8 + i] * z + m[12 + i]), up, dir: Math.atan2(m[0] * k, m[2] * k) + side * 0.3, front: Math.atan2(-m[8], -m[10]) }; }

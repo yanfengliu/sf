@@ -13,11 +13,13 @@ export function who(key) { const coat = pick(COMMON, hash(...key, 31)), h = hash
 export const part = (key, day, hour) => floor((day * 24 + hour) / 2.6 + hash(...key, 34));
 // How likely somebody is there. On walls and steps by day, in quiet streets more often than elsewhere, never in busy ones; at the window until late.
 const light = h => 0.3 + 0.7 * step(6, 8, h) * (1 - step(19, 21, h)), awake = h => 0.25 + 0.75 * step(6, 8, h) * (1 - step(21.5, 23.5, h));
-export const CHANCE = { wall: [0.36, 0.2, 0], landing: 0.034, cattree: 0.34, seat: 0.16 };
-export const there = (kind, key, day, hour, busy = 1) => hash(...key, part(key, day, hour) & 0xffff) < (kind === 'wall' ? CHANCE.wall[busy] * light(hour) : kind === 'landing' ? (busy > 1 ? 0 : CHANCE.landing * light(hour)) : CHANCE[kind] * awake(hour));
+export const CHANCE = { wall: [0.36, 0.2, 0], landing: 0.034, car: 0.007, cattree: 0.34, seat: 0.16 };
+export const there = (kind, key, day, hour, busy = 1) => hash(...key, part(key, day, hour) & 0xffff) < (kind === 'wall' ? CHANCE.wall[busy] * light(hour) : kind === 'landing' || kind === 'car' ? (busy > 1 ? 0 : CHANCE[kind] * light(hour)) : CHANCE[kind] * awake(hour));
 // Lying or sitting, as the place allows. A garden wall is as wide as a cat, a cat tree a little narrower than one is long.
-const POSE = { wall: [['loaf', 62], ['sit', 38]], landing: [['loaf', 30], ['curl', 24], ['sit', 22], ['wash', 24]], cattree: [['loaf', 58], ['sit', 42]], narrow: [['sit', 1]], seat: [['loaf', 36], ['sit', 34], ['curl', 30]] };
+const POSE = { wall: [['loaf', 62], ['sit', 38]], landing: [['loaf', 30], ['curl', 24], ['sit', 22], ['wash', 24]], cattree: [['loaf', 58], ['sit', 42]], narrow: [['sit', 1]], car: [['loaf', 60], ['curl', 40]], seat: [['loaf', 36], ['sit', 34], ['curl', 30]] };
 export const poseAt = (kind, key, day, hour) => pick(POSE[kind], hash(...key, (part(key, day, hour) & 0xffff) + 70000));
+// Every third cat on a wall does not stay in one place: it goes to and fro on it, if the wall is long and wide enough (roam.js)
+export const roams = (key, day, hour) => hash(...key, (part(key, day, hour) & 0xffff) + 210000) < 0.34;
 export const turnAt = (key, day, hour) => hash(...key, (part(key, day, hour) & 0xffff) + 140000) * 2 - 1; // -1 .. 1: which way it lies
 
 // ---- what it does while it stays: it breathes, dozes, looks round, blinks, washes. see: null or { left, down, near }: where somebody is, seen from its head (degrees), and how much that matters to it (0 .. 1)
@@ -31,5 +33,5 @@ export function living({ pose, seed, dim = 0 }) {
   return (t, see = null) => {
     const s = quiet(t), k = see?.near ?? 0; let open = s.open[0]; if (pose === 'loaf') open = mix(0.06, 0.8, step(0.3, 0.75, 0.5 + 0.5 * sin(t / 23 + hash(seed, 12) * 6.3) * sin(t / 9.1 + 2))); if (pose !== 'curl' && pose !== 'side' || k > 0) open *= blink(t, seed); open = mix(open, max(open, pose === 'curl' || pose === 'side' ? 0.5 : 0.95 * blink(t, seed)), k); s.open = [open, open]; s.third = s.third.map(v => v * (1 - k));
     const g = by ? glance(t, seed, by * (pose === 'loaf' ? step(0.1, 0.4, open) : 1)) : [0, 0], l = see ? [max(-most, min(most, see.left)), max(-32, min(26, see.down))] : g; s.look = [mix(g[0], l[0], k), mix(g[1], l[1], k)]; if (k) s.ear = s.ear.map(e => e.map(v => v * (1 - 0.8 * k)));
-    if (row) { row.set(ROWS.wash); s.row = washing(t + hash(seed, 13) * 20, row, seed); s.floor = 0; s.look = k > 0 ? [s.look[0] * 0.5, 0] : null; } return s; };
+    if (row) { row.set(ROWS.wash); s.row = washing(t + hash(seed, 13) * 20, row, seed, k); s.floor = 0; s.look = k > 0 ? [s.look[0] * 0.5, 0] : null; } return s; };
 }

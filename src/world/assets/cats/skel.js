@@ -33,18 +33,28 @@ const back = (o, i, a, ai) => { o[i] = -a[ai]; o[i + 1] = -a[ai + 1]; o[i + 2] =
 
 // ---- what never changes: how the legs and the neck lie at rest
 const frameAt = (z, u) => { const q = [0, 0, 0, 1]; look(q, 0, z[0], z[1], z[2], u[0], u[1], u[2]); return inv(q); };
+// How long a leg is when it is all but straight: quite straight makes the knee snap
+export const LONG = i => (LIMB[i].l1 + LIMB[i].l2) * 0.972;
 const LIMB = LEGS.map((n, i) => { const s = i & 1 ? 'R' : 'L', hind = i > 1, a = B[(hind ? 'fem' : 'arm') + s], b = B[(hind ? 'tib' : 'fore') + s], c = B[(hind ? 'met' : 'palm') + s], t = B[(hind ? 'toesH' : 'toesF') + s], ja = jt(a), jb = jt(b), jc = jt(c), ru = unit(sub(jc, ja)), e = sub(jb, ja), ed = e[0] * ru[0] + e[1] * ru[1] + e[2] * ru[2], looks = unit(sub(e, ru.map(v => v * ed))), x0 = cross(ru, looks), f = v => { const u = unit(v); return Float64Array.from(frameAt(u, cross(u, x0))); }; return { a, b, c, t, scap: hind ? -1 : B['scap' + s], l1: hypot(...e), l2: hypot(...sub(jc, jb)), fa: f(e), fb: f(sub(jc, jb)), foot: sub(jt(t), jc), looks }; });
 const NLEN = [0, 1, 2].map(i => hypot(...sub(jt(NECKS[i + 1]), jt(NECKS[i])))), NSUM = NLEN[0] + NLEN[1] + NLEN[2], NREST = [0, 1, 2].map(i => Float64Array.from(frameAt(sub(jt(NECKS[i + 1]), jt(NECKS[i])), [0, 1, 0]))), HOFF = sub(EYES, jt(B.head)), T = new Float64Array(32), NP = new Float64Array(12);
 
-export class Frame { constructor() { this.P = new Float64Array(BONES * 3); this.Q = new Float64Array(BONES * 4); this.over = new Float64Array(4); /* how far the trunk would have to come down so that each leg reaches its place (mm) */ } }
+export class Frame { constructor() { this.P = new Float64Array(BONES * 3); this.Q = new Float64Array(BONES * 4); } }
 // Puts the joint of bone b where its parent carries it
 function hang(P, Q, b) { const u = PARENT[b], i = b * 3; rot(P, i, Q, u * 4, OFF[i], OFF[i + 1], OFF[i + 2]); P[i] += P[u * 3]; P[i + 1] += P[u * 3 + 1]; P[i + 2] += P[u * 3 + 2]; }
 
-export function solve(d, S = new Frame(), floor = -1e9) {
-  const { P, Q } = S, p0 = B.pelvis; let miss = 0; for (let k = 0; k < 3; k++) P[p0 * 3 + k] = d[HIPS + k]; for (let k = 0; k < 4; k++) Q[p0 * 4 + k] = d[HIPQ + k];
-  // the spine from the hips to the chest, then all of it to where the chest is
+// The spine from the hips to the chest, then all of it to where the chest is
+function spine(d, { P, Q }) {
+  const p0 = B.pelvis; for (let k = 0; k < 3; k++) P[p0 * 3 + k] = d[HIPS + k]; for (let k = 0; k < 4; k++) Q[p0 * 4 + k] = d[HIPQ + k];
   for (let i = 0; i < 4; i++) { const b = SPINE[i]; hang(P, Q, b); mixTurn(T, 0, d, HIPQ, d, CHESTQ, ON[i]); if (i < 3) { euler(T, 4, d[ARCH + 1] * KA[i] * D, d[ARCH] * KA[i] * D, 0); times(Q, b * 4, T, 0, T, 4); } else for (let k = 0; k < 4; k++) Q[b * 4 + k] = T[k]; }
   const r = B.ribF; rot(T, 0, Q, r * 4, CH[0] - J[r * 3], CH[1] - J[r * 3 + 1], CH[2] - J[r * 3 + 2]); for (let k = 0; k < 3; k++) { const m = d[CHEST + k] - T[k] - P[r * 3 + k]; P[p0 * 3 + k] += m; for (let i = 0; i < 4; i++) P[SPINE[i] * 3 + k] += m; }
+}
+// The shoulder blade of a fore leg, then the joint its leg hangs from
+function hip(d, { P, Q }, L, a) { if (L.scap >= 0) { const b = L.scap; hang(P, Q, b); rot(T, 0, d, CHESTQ, d[a + SLIDE], d[a + SLIDE + 1], d[a + SLIDE + 2]); for (let k = 0; k < 3; k++) P[b * 3 + k] += T[k]; euler(T, 4, d[a + SWING + 1], d[a + SWING], d[a + SWING + 2]); times(Q, b * 4, Q, PARENT[b] * 4, T, 4); } hang(P, Q, L.a); }
+// For each leg the way from the hip or the shoulder to the heel or the wrist: out[i * 3 ..] (mm). Lays out no more of the cat than it needs
+export function spans(d, S, out) { spine(d, S); for (let i = 0; i < 4; i++) { const L = LIMB[i], a = legAt(i); hip(d, S, L, a); rot(T, 0, d, a + PAW, L.foot[0], L.foot[1], L.foot[2]); for (let k = 0; k < 3; k++) out[i * 3 + k] = d[a + k] - T[k] - S.P[L.a * 3 + k]; } return out; }
+
+export function solve(d, S = new Frame(), floor = -1e9) {
+  const { P, Q } = S; let miss = 0; spine(d, S);
   // the head is where it was asked to be, the neck reaches for it
   hang(P, Q, NECKS[0]); rot(T, 0, d, HEADQ, HOFF[0], HOFF[1], HOFF[2]); const n1 = NECKS[0] * 3, ax = P[n1], ay = P[n1 + 1], az = P[n1 + 2]; let zx = d[HEAD] - T[0], zy = d[HEAD + 1] - T[1], zz = d[HEAD + 2] - T[2]; const dx = zx - ax, dy = zy - ay, dz = zz - az, far = sqrt(dx * dx + dy * dy + dz * dz) || 1; let s = 0; NP[0] = ax; NP[1] = ay; NP[2] = az;
   for (let i = 0; i < 3; i++) { s += NLEN[i]; const t = s / NSUM, w = NSUM * t * (1 - t) * 2; NP[i * 3 + 3] = ax + dx * t + d[NECK] * w; NP[i * 3 + 4] = ay + dy * t + d[NECK + 1] * w; NP[i * 3 + 5] = az + dz * t + d[NECK + 2] * w; } if (far > NSUM) { const k = NSUM / far; zx = ax + dx * k; zy = ay + dy * k; zz = az + dz * k; }
@@ -53,8 +63,7 @@ export function solve(d, S = new Frame(), floor = -1e9) {
   const h = NECKS[3]; for (let k = 0; k < 3; k++) P[h * 3 + k] = NP[9 + k]; for (let k = 0; k < 4; k++) Q[h * 4 + k] = d[HEADQ + k]; for (const b of FACE) { hang(P, Q, b); for (let k = 0; k < 4; k++) Q[b * 4 + k] = d[HEADQ + k]; }
   // legs: from shoulder blade or hip to where the paw stands
   for (let i = 0; i < 4; i++) {
-    const L = LIMB[i], a = legAt(i); if (L.scap >= 0) { const b = L.scap; hang(P, Q, b); rot(T, 0, d, CHESTQ, d[a + SLIDE], d[a + SLIDE + 1], d[a + SLIDE + 2]); for (let k = 0; k < 3; k++) P[b * 3 + k] += T[k]; euler(T, 4, d[a + SWING + 1], d[a + SWING], d[a + SWING + 2]); times(Q, b * 4, Q, PARENT[b] * 4, T, 4); }
-    hang(P, Q, L.a); const A = L.a * 3, E = L.b * 3, C = L.c * 3; rot(T, 0, d, a + PAW, L.foot[0], L.foot[1], L.foot[2]); let ux = d[a] - T[0] - P[A], uy = d[a + 1] - T[1] - P[A + 1], uz = d[a + 2] - T[2] - P[A + 2]; const l = sqrt(ux * ux + uy * uy + uz * uz) || 1, w = min(max(l, abs(L.l1 - L.l2) * 1.02), (L.l1 + L.l2) * 0.999); ux /= l; uy /= l; uz /= l; miss = max(miss, abs(l - w)); if (S.over) { const q = (L.l1 + L.l2) * 0.972; /* a leg that is quite straight makes the knee snap */ S.over[i] = l > q ? (l - q) / max(0.4, -uy) : 0; }
+    const L = LIMB[i], a = legAt(i); hip(d, S, L, a); const A = L.a * 3, E = L.b * 3, C = L.c * 3; rot(T, 0, d, a + PAW, L.foot[0], L.foot[1], L.foot[2]); let ux = d[a] - T[0] - P[A], uy = d[a + 1] - T[1] - P[A + 1], uz = d[a + 2] - T[2] - P[A + 2]; const l = sqrt(ux * ux + uy * uy + uz * uz) || 1, w = min(max(l, abs(L.l1 - L.l2) * 1.02), (L.l1 + L.l2) * 0.999); ux /= l; uy /= l; uz /= l; miss = max(miss, abs(l - w));
     const k0 = (L.l1 * L.l1 + w * w - L.l2 * L.l2) / (2 * w), hh = sqrt(max(0, L.l1 * L.l1 - k0 * k0)); let nx = d[a + BEND], ny = d[a + BEND + 1], nz = d[a + BEND + 2]; const pd = nx * ux + ny * uy + nz * uz; nx -= ux * pd; ny -= uy * pd; nz -= uz * pd; const nl = sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= nl; ny /= nl; nz /= nl;
     P[E] = P[A] + ux * k0 + nx * hh; P[E + 1] = P[A + 1] + uy * k0 + ny * hh; P[E + 2] = P[A + 2] + uz * k0 + nz * hh; P[C] = P[A] + ux * w; P[C + 1] = P[A + 1] + uy * w; P[C + 2] = P[A + 2] + uz * w;
     const hx = uy * nz - uz * ny, hy = uz * nx - ux * nz, hz = ux * ny - uy * nx; for (const [q, f, b, l0, r0] of [[A, E, L.a, L.l1, L.fa], [E, C, L.b, L.l2, L.fb]]) { const gx = (P[f] - P[q]) / l0, gy = (P[f + 1] - P[q + 1]) / l0, gz = (P[f + 2] - P[q + 2]) / l0; look(T, 8, gx, gy, gz, gy * hz - gz * hy, gz * hx - gx * hz, gx * hy - gy * hx); times(Q, b * 4, T, 8, r0, 0); }
