@@ -1,0 +1,113 @@
+// What lies between the bones of a cat and its skin: ribs, muscles, belly, skull, cheeks, toes. Each is an egg or a rod that hangs on one bone or between two, so that it goes with every pose; where they meet they run into each other. No three.js.
+// Millimetres, in the place they have in the standing cat (bones.js).
+import { B, REST, TILT, about, blend, dirOfHead, inv, mul, ofHead, turn } from './bones.js';
+
+const { hypot, min, max, abs, sqrt, exp } = Math, HEAD = about(1, 0, 0, TILT), BACK = [0, -0.25, -1], DOWN = [0, -1, -0.25];
+// K: { fat, jowl, ruff }: how round it is, how broad its cheeks are, how much hair stands round its neck
+export function flesh(K = {}) {
+  const { fat = 1, jowl = 1 } = K, L = [], two = f => { for (const m of [1, -1]) f(m, m > 0 ? 'L' : 'R'); }; let g = 0, G = 0, leg = 0;
+  const group = k => { g++; G = k; }; // what follows is joined among itself with its own k, and then as a whole to all before it with this one
+  const egg = (bone, k, c, r, o = {}) => { const [a, b, t] = Array.isArray(bone) ? bone : [bone, bone, 0]; L.push({ egg: true, leg, g, G, a: B[a], b: B[b], t, k, c, r, q: o.q ?? [0, 0, 0, 1], hair: o.hair ?? 18, comb: o.comb ?? BACK, ...o }); };
+  const rod = (bone, k, p, q, r0, r1, o = {}) => { const [a, b] = Array.isArray(bone) ? bone : [bone, bone]; L.push({ egg: false, leg, g, G, a: B[a], b: B[b], t: 0, k, p, q: q, r0, r1, hair: o.hair ?? 18, comb: o.comb ?? BACK, ...o }); };
+  const D = Math.PI / 180, rx = a => about(1, 0, 0, a * D), rz = a => about(0, 0, 1, a * D), ry = a => about(0, 1, 0, a * D);
+
+  // ---- trunk
+  egg('ribF', 0, [0, 180, 96], [33, 53, 46], { hair: 20 });
+  egg(['ribF', 'ribB', 0.6], 22, [0, 182, 48], [38 * (0.7 + 0.3 * fat), 54, 52], { hair: 19 });
+  egg('ribB', 22, [0, 185, 2], [40 * (0.6 + 0.4 * fat), 51, 50], { hair: 20 });
+  egg(['loinF', 'loinB', 0.3], 24, [0, 185 - 3 * (fat - 1), -46], [38 * fat, 49 * (0.8 + 0.2 * fat), 50], { hair: 21, soft: 1 });
+  egg('loinB', 22, [0, 197, -88], [33 * (0.6 + 0.4 * fat), 40, 42], { hair: 21, soft: 0.6 });
+  egg('pelvis', 20, [0, 206, -122], [32, 33, 38], { hair: 22 });
+  group(16); rod(['ribF', 'ribB'], 1, [0, 224, 82], [0, 226, 20], 13, 13.5); rod(['ribB', 'loinF'], 1, [0, 226, 20], [0, 227, -42], 13.5, 13.5); rod(['loinF', 'pelvis'], 1, [0, 227, -42], [0, 225, -112], 13.5, 13); // the long muscles along the spine
+  group(18);
+  rod(['ribF', 'ribB'], 20, [0, 143, 122], [0, 146, 40], 19, 20, { hair: 24, comb: [0, -0.6, -0.8] }); // breastbone
+  egg('ribF', 18, [0, 164, 140], [30, 28, 22], { hair: 24, comb: DOWN }); // front of the chest
+  // ---- neck
+  group(20); rod(['ribF', 'neck2'], 0, [0, 196, 112], [0, 203, 150], 31, 27, { hair: 22 }); rod(['neck2', 'head'], 16, [0, 203, 150], ofHead(0, -3, -50), 27, 25, { hair: 20 });
+  rod(['ribF', 'neck3'], 16, [0, 220, 92], [0, 234, 160], 15, 15, { hair: 20 }); rod(['ribF', 'neck3'], 16, [0, 172, 140], [0, 198, 180], 20, 18, { hair: 22, comb: DOWN });
+  // ---- tail
+  group(14); for (let i = 0; i < 10; i++) { const p = REST.subarray(B['tail' + i] * 3, B['tail' + i] * 3 + 3), n = i < 9 ? REST.subarray(B['tail' + (i + 1)] * 3, B['tail' + (i + 1)] * 3 + 3) : [0, p[1] - 8, p[2] - 21]; rod(i < 9 ? ['tail' + i, 'tail' + (i + 1)] : 'tail9', 0.8, [...p], [...n], 9.6 - i * 0.52, 9.08 - i * 0.52, { hair: 24, comb: [0, -0.35, -0.94] }); }
+  leg = 1; two((m, s) => {
+    const F = (...p) => [m * p[0], p[1], p[2]], v = { hair: 11, comb: DOWN };
+    // ---- fore leg
+    group(14); egg('scap' + s, 0, F(25, 205, 114), [10, 40, 22], { q: mul(rx(-32), rz(m * -11)), hair: 18 }); // shoulder blade with its muscles
+    egg('scap' + s, 8, F(19, 231, 98), [7, 12, 16], { q: rx(-14), hair: 18 }); // its upper rim, which stands out over the back
+    egg('arm' + s, 14, F(29, 170, 138), [14, 19, 16], { hair: 16, comb: DOWN }); // point of the shoulder
+    rod(['arm' + s, 'arm' + s], 10, F(31, 166, 134), F(36, 121, 86), 16.5, 12.5, { hair: 14, comb: DOWN }); rod(['scap' + s, 'arm' + s], 12, F(28, 190, 96), F(37, 124, 80), 17, 11, { hair: 16, comb: DOWN }); // upper arm, and the big muscle behind it
+    group(7); rod(['fore' + s, 'fore' + s], 0, F(36.5, 117, 80), F(34.8, 74, 87), 11.6, 9.8, v); rod(['fore' + s, 'palm' + s], 0.8, F(34.8, 74, 87), F(34, 31, 92), 9.8, 8.6, v); egg('fore' + s, 9, F(37.5, 99, 86), [10.5, 21, 11.5], v); egg('fore' + s, 5, F(37, 121, 72), [5, 7, 5], { hair: 11, comb: DOWN }); // forearm, elbow
+    const foot = m > 0 ? 2 : 3; rod('palm' + s, 1.2, F(34, 31, 92), F(34, 14, 105.5), 8.5, 9.4, { ...v, hair: 8, foot }); egg('palm' + s, 4, F(34, 24, 99), [9.8, 7, 7.5], { ...v, hair: 9, foot }); // wrist, palm
+    egg('palm' + s, 4, F(25.5, 27, 96), [3.2, 6, 3.6], { q: rx(-20), hair: 6, comb: DOWN }); // the thumb, high up on the inner side
+    paw('palm' + s, 'toesF' + s, m, 34, 0, 1);
+    // ---- hind leg
+    group(26); egg('pelvis', 0, F(21, 214, -108), [16, 21, 34], { q: rx(8), hair: 22 }); // rump
+    rod(['pelvis', 'fem' + s], 14, F(24, 197, -110), F(35.5, 130, -80), 27, 15.5, { hair: 20, comb: DOWN }); rod(['pelvis', 'tib' + s], 15, F(21, 194, -145), F(33, 118, -102), 21, 13.5, { hair: 20, comb: DOWN }); egg('fem' + s, 14, F(31, 158, -110), [18, 36, 32], { q: rx(-22), hair: 20, comb: DOWN }); // thigh: before, behind, outside
+    egg('tib' + s, 11, F(35.5, 119, -75), [11, 13, 11], { hair: 14, comb: DOWN }); // knee
+    rod(['tib' + s, 'loinF'], 18, F(31, 134, -70), F(22, 156, -34), 9, 13, { hair: 26, comb: [0, -0.8, -0.5], soft: 1 }); rod(['fem' + s, 'loinB'], 18, F(26, 150, -78), F(16, 170, -52), 14, 16, { hair: 24, comb: [0, -0.8, -0.5], soft: 1 }); // the fold of skin from the knee to the belly
+    group(9); rod(['tib' + s, 'tib' + s], 0, F(35, 115, -78), F(32, 82, -128), 12.6, 8.4, { hair: 13, comb: [0, -0.7, -0.7] }); rod(['tib' + s, 'met' + s], 0.8, F(32, 82, -128), F(30, 60, -161), 8.4, 7.4, { hair: 11, comb: [0, -0.7, -0.6] }); rod('tib' + s, 9, F(33, 110, -97), F(31, 82, -140), 11, 5, { hair: 13, comb: [0, -0.7, -0.6] }); // shank with its calf
+    rod(['tib' + s, 'met' + s], 6, F(31, 86, -139), F(30, 64, -168), 3.8, 4.4, { hair: 10, comb: [0, -0.8, -0.4] }); egg('met' + s, 5, F(30, 61, -167), [6.4, 7.6, 6.8], { hair: 9, comb: DOWN }); // the tendon to the heel
+    rod('met' + s, 2, F(30, 60, -161), F(30, 15, -133), 7.6, 8.8, { hair: 9, comb: DOWN, foot: foot + 2 }); paw('met' + s, 'toesH' + s, m, 30, -238.5, 1.04);
+  });
+  // toes: four, the middle two ahead of the others; under them the pads
+  function paw(up, toes, m, x, z, g) { const foot = (z ? 4 : 2) + (m > 0 ? 0 : 1);
+    [[-11.6, 115, 4], [-4.1, 121.5, 4.4], [4.1, 121.5, 4.4], [11.6, 115, 4]].forEach(([dx, dz, r]) => { const X = m * x + dx * g, Z = dz + z, o = { hair: 3.6, comb: [0, -0.5, 1], toe: 1, foot }; rod([up, toes], 2.6, [m * x + dx * 0.72, 12, Z - 15], [X, 11, Z - 4], r * 1.05, r * 1.12, o); rod(toes, 1, [X, 11, Z - 4], [X + dx * 0.04, 6.6, Z + 3.6], r * 1.12, r * 1.04, o); egg(toes, 1.4, [X, 3.6, Z + 1.5], [r * 0.78, 3.4, r * 1.12], { hair: 0, comb: DOWN, pad: 1, foot }); });
+    egg(toes, 2.4, [m * x, 4.4, 104.5 + z], [8.6 * g, 4.4, 6.2 * g], { hair: 0, comb: DOWN, pad: 1, foot }); for (const e of [-1, 1]) egg(toes, 2, [m * x + e * 6 * g, 4.2, 101.5 + z], [4.4, 4, 5], { hair: 0, comb: DOWN, pad: 1, foot });
+  }
+  leg = 0; skull(egg, rod, two, jowl, group);
+  return L.map(p => ({ ...p, R: p.egg ? max(...p.r) : hypot(p.p[0] - p.q[0], p.p[1] - p.q[1], p.p[2] - p.q[2]) / 2 + max(p.r0, p.r1) }));
+}
+
+// The head, in its own frame (middle between the eyes, z to the nose).
+function skull(egg, rod, two, jowl, group) {
+  const e = (k, c, r, o = {}) => egg(o.bone ?? 'head', k, ofHead(...c), r, { hair: 8, ...o, q: mul(HEAD, o.q ?? [0, 0, 0, 1]), comb: dirOfHead(...(o.comb ?? [0, 0.5, -1])), from: NOSE, face: 1 }), d = (k, a, b, r0, r1, o = {}) => rod(o.bone ?? 'head', k, ofHead(...a), ofHead(...b), r0, r1, { hair: 8, ...o, comb: dirOfHead(...(o.comb ?? [0, 0.5, -1])), from: NOSE, face: 1 }), ax = (x, y, z, a) => about(x, y, z, a);
+  group(12); e(0, [0, 10, -26], [30, 27.5, 34], { hair: 8.5 }); // brain case
+  e(12, [0, 17.5, -4.5], [20.5, 16, 16.5], { hair: 6.3 }); // round forehead
+  d(9, [0, 5, 7.5], [0, -9, 26.5], 9.2, 5.6, { hair: 3.5, comb: [0, 0.8, -0.6] }); // bridge of the nose
+  e(9, [0, -18, 10], [15.5, 13, 16.5], { hair: 5, comb: [0, -0.2, -1] }); // upper jaw
+  two(m => {
+    e(9, [m * 16.5, 12.5, -2], [10.5, 7, 9], { hair: 5.5, comb: [m * 0.35, 0.8, -0.6] }); // brow
+    e(13, [m * 26, 8, -20], [12.5, 12, 15], { hair: 8.5, comb: [m * 0.45, 0.35, -0.9] }); // temple, from the brow to the ear
+    e(12, [m * 24.5, -9, -16], [12.5, 15, 19], { hair: 10, comb: [m * 0.6, -0.15, -1] }); // cheek bone
+    e(12, [m * 19 * jowl, -24, -14], [13.5 * jowl, 13, 17], { hair: 13, comb: [m * 0.5, -0.45, -1] }); // chewing muscle, jowl
+    e(7, [m * 11, -11, 12], [7.4, 8, 11.5], { hair: 4, comb: [m * 0.7, 0.1, -1] }); // from the nose to under the eye
+    e(10, [m * 27, 16.5, -32], [13.5, 10.5, 11.5], { hair: 6, comb: [m * 0.5, 0.45, -0.8] }); // foot of the ear
+    e(5, [m * EYE_X, 0, -2.2], [12.1, 12.1, 12.1], { hair: 3, comb: [m * 0.5, 0.2, -1], lid: 1 }); // the eyeball under its lids
+  });
+  e(8, [0, -31, 0], [13.5, 8, 18], { hair: 7, comb: [0, -0.4, -1] }); // lower jaw
+  group(1.6); e(0, [0, -30.6, 17], [8.2, 6.4, 7.6], { bone: 'jaw', hair: 5, comb: [0, -0.7, -0.6], low: 1 }); two(m => d(3, [m * 3, -29.6, 18], [m * 13.5, -27, 4], 5.6, 6, { bone: 'jaw', hair: 5, comb: [m * 0.3, -0.6, -0.8], low: 1 })); // chin and lower lip: a clear line where they meet the upper lip
+  group(2.2); two(m => { e(0.6, [m * 6.5, -19.6, 22.6], [7.5, 7.7, 9], { hair: 4, comb: [m * 0.9, -0.35, -0.7], upper: m }); e(4, [m * 11, -20.2, 14.5], [7.2, 7.8, 10.5], { hair: 4.5, comb: [m * 0.9, -0.3, -0.8], upper: m }); }); // cushions the whiskers stand in, over the lips
+  group(1.1); e(0, [0, -11.4, 29.6], [5.9, 4, 4.9], { hair: 0, nose: 1, q: ax(1, 0, 0, 0.35) }); two(m => e(2, [m * 4.4, -12.8, 28.6], [2.9, 2.9, 4], { hair: 0, nose: 1 })); e(2, [0, -15.6, 29.4], [2.7, 3.4, 3.6], { hair: 0, nose: 1 }); // leather of the nose with its two wings
+  two(m => { e(0.7, [m * 3.5, -13.6, 33.4], [1.45, 1.55, 3], { cut: 1 }); d(0.5, [m * 4, -13.2, 32.8], [m * 7.6, -11.4, 28.6], 0.75, 0.5, { cut: 1 }); }); d(0.6, [0, -14.6, 34.4], [0, -19, 32.6], 0.45, 0.5, { cut: 1 }); // nostrils with their slits, the groove between them
+}
+const EYE_X = 21.3, NOSE = ofHead(0, -11.5, 23); // the hair of a cat's face runs away from the nose on all sides
+
+// ---- all of it in one pose. bed: { at(x, y, z): how far above the thing the cat lies on, gap: how far the skin stays off it, sag: how far the flesh runs out sideways where it rests }
+export class Field {
+  constructor(parts, S, bed = null) {
+    this.bed = bed; this.parts = parts; const n = parts.length; this.n = n; this.kind = new Uint8Array(n); this.k = new Float64Array(n); this.c = new Float64Array(n * 3); this.d = new Float64Array(n * 3); this.r = new Float64Array(n * 3); this.m = new Float64Array(n * 9); this.R = new Float64Array(n); this.o = new Float64Array(n * 3); this.all = Int32Array.from({ length: n }, (_, i) => i); this.S = S; this.q = []; this.zone = Uint8Array.from(parts, p => p.face ? 1 : p.foot ?? 0); this.g = Int32Array.from(parts, p => p.g); this.G = Float64Array.from(parts, p => p.G); this.sort = Uint8Array.from(parts, p => p.face ? 2 : p.leg);
+    parts.forEach((p, i) => { const at = (b, v) => { const j = [REST[b * 3], REST[b * 3 + 1], REST[b * 3 + 2]], r = turn(S.Q[b], [v[0] - j[0], v[1] - j[1], v[2] - j[2]]); return [r[0] + S.P[b][0], r[1] + S.P[b][1], r[2] + S.P[b][2]]; }; this.k[i] = p.k;
+      if (p.egg) { const a = at(p.a, p.c), b = p.b === p.a ? a : at(p.b, p.c), c = a.map((v, k) => v + (b[k] - v) * p.t), g = p.b === p.a ? S.Q[p.a] : blend(S.Q[p.a], S.Q[p.b], p.t), q = mul(g, p.q), X = turn(q, [1, 0, 0]), Y = turn(q, [0, 1, 0]), Z = turn(q, [0, 0, 1]); this.kind[i] = p.cut ? 2 : 0; this.c.set(c, i * 3); this.r.set(p.r, i * 3); this.m.set([...X, ...Y, ...Z], i * 9); this.o.set(c, i * 3); this.R[i] = max(...p.r); this.q[i] = [g, g]; }
+      else { const a = at(p.a, p.p), b = at(p.b, p.q), d = b.map((v, k) => v - a[k]), l0 = hypot(p.q[0] - p.p[0], p.q[1] - p.p[1], p.q[2] - p.p[2]), l = hypot(...d), f = min(1.35, max(0.85, sqrt(l0 / max(l, 1)))); this.kind[i] = p.cut ? 3 : 1; this.c.set(a, i * 3); this.d.set(d, i * 3); this.r.set([p.r0 * f, p.r1 * f, 1 / max(l * l, 1e-6)], i * 3); this.o.set(a.map((v, k) => v + d[k] / 2), i * 3); this.R[i] = l / 2 + max(p.r0, p.r1) * f; this.q[i] = [S.Q[p.a], S.Q[p.b]]; } });
+  }
+  one(i, x, y, z) { const c = this.c, r = this.r, i3 = i * 3, X = x - c[i3], Y = y - c[i3 + 1], Z = z - c[i3 + 2]; if (this.kind[i] % 2 === 0) { const m = this.m, j = i * 9, a = (X * m[j] + Y * m[j + 1] + Z * m[j + 2]) / r[i3], b = (X * m[j + 3] + Y * m[j + 4] + Z * m[j + 5]) / r[i3 + 1], d = (X * m[j + 6] + Y * m[j + 7] + Z * m[j + 8]) / r[i3 + 2], k0 = sqrt(a * a + b * b + d * d), e = a / r[i3], f = b / r[i3 + 1], g = d / r[i3 + 2], k1 = sqrt(e * e + f * f + g * g); return k1 < 1e-9 ? -min(r[i3], r[i3 + 1], r[i3 + 2]) : k0 * (k0 - 1) / k1; }
+    const d = this.d, a = d[i3], b = d[i3 + 1], e = d[i3 + 2]; let h = (X * a + Y * b + Z * e) * r[i3 + 2]; h = h < 0 ? 0 : h > 1 ? 1 : h; const u = X - a * h, v = Y - b * h, w = Z - e * h; return sqrt(u * u + v * v + w * w) - (r[i3] + (r[i3 + 1] - r[i3]) * h); }
+  // Distance to the skin, less than nought inside. list: the parts that count here
+  at(x, y, z, list = this.all) {
+    let F = 1e9, f = 1e9, g = -1, J = 0, T = 1e9, A = 1e9, was = 0; const K = this.k, kind = this.kind, n = list.length;
+    // trunk, then legs, then the head. The head runs into the neck, but not into a leg it lies on: there it is one thing on another.
+    for (let q = 0; q <= n; q++) { const i = q < n ? list[q] : -1; if (i < 0 || this.g[i] !== g) { const h = J > 0 ? max(J - abs(F - f), 0) / J : 0; F = min(F, f) - h * h * J * 0.25; if (i < 0) break; g = this.g[i]; J = this.G[i]; f = 1e9; const now = this.sort[i]; if (now !== was) { if (was === 0) T = F; if (now === 2) { A = F; F = T; } was = now; } }
+      const d = this.one(i, x, y, z), k = K[i]; if (kind[i] > 1) { const e = -d, h = k > 0 ? max(k - abs(f - e), 0) / k : 0; f = max(f, e) + h * h * k * 0.25; } else { const h = k > 0 ? max(k - abs(f - d), 0) / k : 0; f = min(f, d) - h * h * k * 0.25; } }
+    F = min(F, A); if (this.bed) { const { gap, sag } = this.bed, b = this.bed.at(x, y, z) - gap; if (b < 40) { const w = 1 - max(0, b) / 40; F -= sag * w * w * (3 - 2 * w); const h = max(7 - abs(F + b), 0) / 7; F = max(F, -b) + h * h * 7 * 0.25; } }
+    return F; }
+  // How far the nearest part of one net (zone) is, and the nearest of all others
+  zones(x, y, z, list, zone) { let a = 1e9, b = 1e9; for (let q = 0; q < list.length; q++) { const i = list[q]; if (this.kind[i] > 1) continue; const d = this.one(i, x, y, z); if (this.zone[i] === zone) a = min(a, d); else b = min(b, d); } return a - b; }
+  // What a place of the skin belongs to: its bones with their weights (w: Float64Array(BONES)), where it is in the standing cat, how the hair runs there, how long it is, what kind of skin it is
+  feel(x, y, z, list, w, o = {}) {
+    w.fill(0); let lo = 1e9, sum = 0, hair = 0, soft = 0, nose = 1e9, pad = 1e9, low = 1e9, upL = 1e9, upR = 1e9, lid = 0, toe = 0, face = 0, tail = 0, rx = 0, ry = 0, rz = 0, cx = 0, cy = 0, cz = 0; const D = this.D ??= new Float64Array(this.n); for (const i of list) { D[i] = this.kind[i] > 1 ? 1e9 : this.one(i, x, y, z); if (D[i] < lo) lo = D[i]; }
+    for (const i of list) { const e = D[i] - lo; if (e > 26) continue; const p = this.parts[i]; if (p.nose) nose = min(nose, e); if (p.pad) pad = min(pad, e); if (p.low) low = min(low, e); if (p.upper === 1) upL = min(upL, e); if (p.upper === -1) upR = min(upR, e); const k = exp(-e / 5.5), i3 = i * 3; let g, r, rx0, ry0, rz0; sum += k;
+      if (p.egg) { g = this.q[i][0]; r = turn(inv(g), [x - this.c[i3], y - this.c[i3 + 1], z - this.c[i3 + 2]]); rx0 = p.c[0] + r[0]; ry0 = p.c[1] + r[1]; rz0 = p.c[2] + r[2]; w[p.a] += k * (1 - p.t); w[p.b] += k * p.t; }
+      else { const d = this.d, X = x - this.c[i3], Y = y - this.c[i3 + 1], Z = z - this.c[i3 + 2], h = max(0, min(1, (X * d[i3] + Y * d[i3 + 1] + Z * d[i3 + 2]) * this.r[i3 + 2])); g = p.a === p.b ? this.q[i][0] : blend(this.q[i][0], this.q[i][1], h); r = turn(inv(g), [X - d[i3] * h, Y - d[i3 + 1] * h, Z - d[i3 + 2] * h]); rx0 = p.p[0] + (p.q[0] - p.p[0]) * h + r[0]; ry0 = p.p[1] + (p.q[1] - p.p[1]) * h + r[1]; rz0 = p.p[2] + (p.q[2] - p.p[2]) * h + r[2]; w[p.a] += k * (1 - h); w[p.b] += k * h; }
+      rx += k * rx0; ry += k * ry0; rz += k * rz0; const cb = p.from ? [rx0 - p.from[0], ry0 - p.from[1], rz0 - p.from[2]] : p.comb, c = turn(g, cb), l = hypot(...cb) || 1; cx += k * c[0] / l; cy += k * c[1] / l; cz += k * c[2] / l; hair += k * p.hair; soft += k * (p.soft ?? 0); lid += k * (p.lid ?? 0); toe += k * (p.toe ?? 0); face += k * (p.face ?? 0); if (p.a >= B.tail0 && p.a <= B.tail9) tail += k; }
+    for (let b = 0; b < w.length; b++) w[b] /= sum; o.rest = [rx / sum, ry / sum, rz / sum]; o.comb = [cx / sum, cy / sum, cz / sum]; o.hair = hair / sum; o.soft = soft / sum; o.lid = lid / sum; o.toe = toe / sum; o.face = face / sum; o.tail = tail / sum; o.nose = max(0, 1 - nose / 0.5); o.pad = max(0, 1 - pad / 0.6); o.lo = lo; { const g = max(upL, upR) < 5 ? abs(upL - upR) : 9, h = min(upL, upR), k = max(h, low) < 5 ? abs(h - low) : 9; o.lip = max(low > h + 0.8 ? max(0, 1 - g / 0.9) : 0, max(0, 1 - k / 1.3)); } return o; }
+  near(x, y, z, r) { const l = [], o = this.o; for (let i = 0; i < this.n; i++) { const a = x - o[i * 3], b = y - o[i * 3 + 1], c = z - o[i * 3 + 2], s = this.R[i] + r + max(this.k[i], this.G[i]) + (this.bed ? 9 : 4); if (a * a + b * b + c * c < s * s) l.push(i); } return l; }
+  slope(x, y, z, list, e = 0.4) { const a = this.at(x + e, y - e, z - e, list), b = this.at(x - e, y - e, z + e, list), c = this.at(x - e, y + e, z - e, list), d = this.at(x + e, y + e, z + e, list), g = [a - b - c + d, -a - b + c + d, -a + b - c + d]; const l = hypot(...g) || 1; return [g[0] / l, g[1] / l, g[2] / l, l / (4 * e)]; }
+}

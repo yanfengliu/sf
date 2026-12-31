@@ -1,0 +1,66 @@
+// The coats of cats: which colour a hair has at its foot, in its middle and at its tip, told from where it stands on the cat. No three.js.
+// Places are those of the standing cat (bones.js, millimetres), so that a stripe stays where it is whatever the cat does.
+import { B, EYE, EYES, REST, TILT } from './bones.js';
+
+const { sin, cos, abs, min, max, floor, hypot, exp, sqrt } = Math, sat = x => x < 0 ? 0 : x > 1 ? 1 : x, step = (a, b, x) => { const t = sat((x - a) / (b - a)); return t * t * (3 - 2 * t); }, bell = (x, w) => exp(-x * x / (w * w));
+export const hash = (a, b = 0, c = 0, d = 0) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b ^ 0xc2b2ae35, 0x27d4eb2f) ^ Math.imul(c ^ 0x165667b1, 0x9e3779b1) ^ Math.imul(d ^ 0x7f4a7c15, 0x5bd1e995); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+// Soft noise, -1 .. 1
+export function noise(x, y, z, s = 0) { const X = floor(x), Y = floor(y), Z = floor(z), f = x - X, g = y - Y, h = z - Z, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), w = h * h * (3 - 2 * h); let r = 0; for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) r += hash(X + i, Y + j, Z + k, s) * (i ? u : 1 - u) * (j ? v : 1 - v) * (k ? w : 1 - w); return r * 2 - 1; }
+const rough = (x, y, z, s) => noise(x, y, z, s) * 0.62 + noise(x * 2.1 + 7, y * 2.1, z * 2.1, s + 1) * 0.28 + noise(x * 4.3, y * 4.3 + 3, z * 4.3, s + 2) * 0.14;
+const lin = v => { v /= 255; return v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, rgb = (r, g, b) => [lin(r), lin(g), lin(b)], WHITE = { foot: rgb(222, 216, 206), mid: rgb(243, 240, 233), tip: rgb(248, 246, 241) };
+
+// foot, mid, tip: a hair of the ground; dark: a hair of the stripes; white: how much of the cat is white (0 none, 0.3 paws, bib and muzzle, 0.6 half of it); how: 'plain', 'tabby', 'torn' (two colours in rags), 'point' (dark where it is cool)
+// leather of the nose, its outline and the lids, pads, iris (outer edge, middle, round the pupil), skin in the ear
+export const COATS = {
+  orange: { how: 'tabby', white: 0.34, ground: { foot: rgb(232, 200, 158), mid: rgb(224, 168, 108), tip: rgb(218, 156, 96) }, dark: { foot: rgb(196, 134, 82), mid: rgb(172, 94, 44), tip: rgb(156, 80, 36) }, pale: { foot: rgb(240, 218, 186), mid: rgb(240, 206, 160), tip: rgb(240, 208, 166) }, line: rgb(156, 84, 44), nose: rgb(222, 166, 156), rim: rgb(140, 92, 80), pads: rgb(220, 176, 168), iris: [rgb(126, 84, 24), rgb(206, 156, 60), rgb(188, 178, 84)], ear: rgb(226, 160, 142) },
+  tabby: { how: 'tabby', white: 0, ground: { foot: rgb(96, 84, 74), mid: rgb(172, 146, 112), tip: rgb(112, 94, 74) }, dark: { foot: rgb(74, 64, 57), mid: rgb(52, 43, 36), tip: rgb(36, 30, 26) }, pale: { foot: rgb(150, 138, 122), mid: rgb(206, 190, 162), tip: rgb(214, 200, 176) }, line: rgb(34, 28, 25), nose: rgb(160, 102, 90), rim: rgb(34, 27, 25), pads: rgb(58, 46, 43), iris: [rgb(70, 86, 34), rgb(148, 158, 70), rgb(182, 176, 86)], ear: rgb(206, 150, 134) },
+  tabbywhite: { base: 'tabby', white: 0.42, pads: rgb(204, 154, 146), nose: rgb(190, 130, 119) },
+  black: { how: 'plain', white: 0, ground: { foot: rgb(58, 49, 45), mid: rgb(27, 24, 24), tip: rgb(20, 18, 19) }, pale: { foot: rgb(58, 49, 45), mid: rgb(30, 27, 26), tip: rgb(24, 21, 21) }, line: rgb(16, 14, 14), nose: rgb(38, 32, 32), rim: rgb(20, 17, 17), pads: rgb(40, 34, 34), iris: [rgb(120, 74, 20), rgb(212, 150, 44), rgb(204, 180, 78)], ear: rgb(120, 88, 80) },
+  tuxedo: { base: 'black', white: 0.46, pads: rgb(204, 154, 147), nose: rgb(52, 42, 42), iris: [rgb(72, 92, 40), rgb(158, 172, 78), rgb(196, 188, 98)] },
+  tortie: { how: 'torn', white: 0, ground: { foot: rgb(62, 52, 47), mid: rgb(33, 28, 26), tip: rgb(24, 21, 20) }, dark: { foot: rgb(206, 150, 98), mid: rgb(196, 116, 56), tip: rgb(178, 96, 44) }, pale: { foot: rgb(120, 92, 70), mid: rgb(150, 98, 60), tip: rgb(150, 96, 58) }, line: rgb(26, 22, 21), nose: rgb(88, 58, 54), rim: rgb(26, 21, 20), pads: rgb(92, 66, 62), iris: [rgb(116, 78, 24), rgb(196, 146, 54), rgb(196, 176, 84)], ear: rgb(170, 120, 106) },
+  calico: { base: 'tortie', white: 0.6, pads: rgb(212, 164, 156), nose: rgb(208, 154, 144) },
+  grey: { how: 'plain', white: 0, ground: { foot: rgb(140, 142, 150), mid: rgb(104, 107, 116), tip: rgb(118, 121, 130) }, pale: { foot: rgb(142, 144, 152), mid: rgb(112, 115, 124), tip: rgb(126, 129, 138) }, line: rgb(70, 72, 80), nose: rgb(86, 84, 92), rim: rgb(62, 61, 68), pads: rgb(104, 96, 106), iris: [rgb(64, 96, 48), rgb(140, 168, 84), rgb(176, 186, 104)], ear: rgb(168, 140, 142) },
+  seal: { how: 'point', white: 0, ground: { foot: rgb(238, 226, 206), mid: rgb(228, 210, 184), tip: rgb(212, 190, 162) }, dark: { foot: rgb(120, 98, 84), mid: rgb(66, 48, 40), tip: rgb(50, 36, 31) }, pale: { foot: rgb(242, 232, 214), mid: rgb(236, 222, 200), tip: rgb(230, 214, 190) }, line: rgb(44, 32, 28), nose: rgb(58, 42, 39), rim: rgb(48, 35, 32), pads: rgb(70, 50, 47), iris: [rgb(46, 86, 150), rgb(92, 142, 200), rgb(140, 176, 216)], ear: rgb(150, 112, 104) },
+};
+for (const [n, c] of Object.entries(COATS)) if (c.base) COATS[n] = { ...COATS[c.base], ...c };
+
+const CT = cos(TILT), ST = sin(TILT), T0 = B.tail0 * 3, TAIL = [REST[T0], REST[T0 + 1], REST[T0 + 2]], TD = (() => { const l = hypot(9.5, 25.5); return [0, -9.5 / l, -25.5 / l]; })();
+// -> paint(x, y, z, t, c): t { face, toe, tail, ear } how much the place belongs to them; c: Float32Array(9), the three colours of a hair there
+export function coat(name, seed = 1) {
+  const K = COATS[name] ?? COATS.tabby, S = floor(hash(seed, 11) * 1e6), sh = hash(seed, 3) * 9, per = 21 + 5 * hash(seed, 5), w0 = K.white * (0.85 + 0.3 * hash(seed, 8)), C = new Float32Array(9), put = (o, h, k) => { for (let i = 0; i < 3; i++) { o[i] += (h.foot[i] - o[i]) * k; o[i + 3] += (h.mid[i] - o[i + 3]) * k; o[i + 6] += (h.tip[i] - o[i + 6]) * k; } };
+  return (x, y, z, t = {}, c = C) => {
+    c.fill(0); const a = abs(x), side = x < 0 ? 1 : 0, face = t.face ?? 0, tail = t.tail ?? 0; put(c, K.ground, 1);
+    // the head in its own frame
+    const X = x, Y0 = y - EYES[1], Z0 = z - EYES[2], Y = Y0 * CT + Z0 * ST, Z = Z0 * CT - Y0 * ST, eye = hypot(a - EYE[0], Y - EYE[1], Z - EYE[2]);
+    const n1 = rough(x / 46 + sh, y / 46, z / 46, S), n2 = noise(x / 15, y / 15, z / 15 + sh, S + 5), s = (x - TAIL[0]) * TD[0] + (y - TAIL[1]) * TD[1] + (z - TAIL[2]) * TD[2];
+    if (K.how === 'tabby') {
+      // the paler underside, and what is pale in the face
+      const under = (1 - face) * (1 - tail) * step(168, 138, y + n1 * 10) * step(58, 26, a + (y < 120 ? 0 : 12)); put(c, K.pale, under * 0.75);
+      let d = 0;
+      if (face < 0.5) {
+        const back = bell(a + n2 * 2, 7.5) * step(196, 214, y) * step(150, 120, z); d = max(d, back);
+        const ph = (z + n1 * 13 + (y - 190) * 0.12 * (z > 40 ? -1 : 1) + hash(S, side) * 5) / per, w = ph - floor(ph), len = 0.5 + 0.5 * hash(floor(ph) + 40, side, S), trunk = step(108, 130, y) * step(-150, -128, z) * step(150, 128, z); d = max(d, trunk * step(0.3, 0.2, abs(w - 0.5)) * step(150 - 24 * len, 172 - 22 * len, y + n2 * 14) * (0.72 + 0.28 * n2) * step(4, 12, a) * (0.4 + 0.6 * step(-0.55, 0.1, n2 + 0.45)));
+        const leg = step(140, 118, y) * (1 - tail), q = (y + n1 * 9 + (z > 0 ? 0 : z * 0.35)) / 19, v = q - floor(q); d = max(d, leg * step(0.27, 0.17, abs(v - 0.5)) * step(26, 34, a) * step(20, 44, y) * 0.9);
+        const neck = step(118, 136, z) * step(205, 190, y), r = (y - z * 0.6 + n1 * 8) / 23, u = r - floor(r); d = max(d, neck * step(0.2, 0.12, abs(u - 0.5)) * 0.8);
+        if (tail > 0) { const e = s / 26 + n2 * 0.12, f = e - floor(e); d = max(d * (1 - tail), tail * max(step(0.3, 0.2, abs(f - 0.5)) * step(8, 26, s), step(224, 238, s))); }
+      } else {
+        put(c, K.pale, face * max(step(17.5, 13.5, eye) * (t.lid ? 0.55 : 0.8), step(-3, -12, Y) * step(-22, -4, Z) * step(26, 17, a) * 0.95, step(-20, -29, Y) * 0.9)); // round the eyes, muzzle, chin
+        const fan = a * (1 - 0.012 * max(0, Y - 8)) + n2 * 1.1, m = max(bell(fan - 0.2, 1.5) * step(14, 24, Y), bell(fan - 6.6, 1.55), bell(fan - 13, 1.7) * step(9, 13, Y), bell(fan - 20, 2) * step(20, 26, Y) * 0.8); d = max(d, m * step(7, 12, Y) * step(-64, -44, Z) * (0.75 + 0.35 * n2)); // the M on the forehead, running back between the ears
+        const l1 = Y + 1.5 + 0.36 * (-10 - Z), l2 = Y + 17 + 0.42 * (-6 - Z) + 2 * n2; d = max(d, bell(l1 + n2 * 1.2, 2.1) * step(-9, -14, Z) * step(24, 29, a), bell(l2, 2.2) * step(-10, -18, Z) * step(20, 27, a) * 0.85); // from the corner of the eye across the cheek
+        const tan = bell(a, 7) * step(-13, -8, Y) * step(12, 4, Y) * step(6, 14, Z); for (let i = 0; i < 3; i++) { c[i + 3] *= 1 - tan * [0.06, 0.16, 0.26][i]; c[i + 6] *= 1 - tan * [0.06, 0.18, 0.3][i]; }
+      }
+      put(c, K.dark, sat(d));
+      if (t.ear) { const e = sat(t.ear); put(c, K.dark, e * 0.55); put(c, K.pale, e * (t.spot ?? 0) * 0.45); }
+    } else if (K.how === 'torn') { const q = rough(x / 30 + sh, y / 26, z / 34, S) + 0.55 * noise(x / 9, y / 9, z / 9, S + 9) * 0.6 + (face > 0.5 ? 0.12 * (x > 0 ? 1 : -1) : 0); put(c, K.dark, step(0.02, 0.09, q) * (0.82 + 0.18 * n2)); }
+    else if (K.how === 'point') { const mask = face * step(27, 15, hypot(a * 0.95, Y + 7, (Z - 14) * 0.75) + n2 * 2.5), sock = step(96, 40, y + n1 * 12), over = step(150, 226, y) * 0.16 * (1 - face); put(c, K.dark, sat(max(mask, sock * (1 - face), tail * step(-6, 40, s), t.ear ?? 0, over))); put(c, K.pale, (1 - face) * step(175, 142, y) * step(96, 120, y) * 0.8); }
+    else put(c, K.pale, 0.5 * (1 - face) * step(170, 140, y));
+    // white, from below and from ahead
+    if (w0 > 0) {
+      const e = rough(x / 34 + 3, y / 34 + sh, z / 34, S + 20) * 15; let w = 0;
+      if (face > 0.5) { const m = min(27 - hypot(a * 1.25, (Y + 19) * 1.08, (Z - 16) * 0.62) + w0 * 9, 4 - Y + w0 * 6), blaze = (w0 - 0.2) * 34 * step(27, 2, Y) ** 1.3 - a; w = max(step(-0.7, 0.7, m + e * 0.25), step(-0.6, 0.6, blaze + e * 0.18) * step(-26, 2, Z), step(-0.7, 0.7, -29 - Y + e * 0.2)); }
+      else if (tail < 0.5) { const line = 118 + w0 * 92 + step(112, 156, z) * (34 + w0 * 30) - step(20, -120, z) * 26 * (1 - w0) - step(-34, -76, z) * 60 * (1 - w0), body = line - y - max(0, a - 17) * 3.4 * (1 - w0) - step(24, 32, a) * step(84, 110, z) * 60 + e, sock = (z > 0 ? 22 + 116 * w0 : 18 + 128 * w0) - y + e * 0.7 + (hash(S, side, z > 0 ? 1 : 2) - 0.5) * 30; w = max(step(-1.4, 1.4, body), step(-1.2, 1.2, sock)); } else w = w0 > 0.4 && (t.tip ?? 0) > 0.5 ? step(-1, 1, s - 232 + e * 0.4) : 0;
+      put(c, WHITE, w);
+    }
+    void sqrt; return c;
+  };
+}
