@@ -46,3 +46,16 @@ Done means: seen on the stage beside photographs or film of the real thing, from
 ## B. Who there is
 
 Missing: children of 3 to 8, people over 70, more Asian faces and bodies of all ages (more than a third of the city), heavier people, and work clothes (Muni operator, builders' vests, scrubs, cooks, police, fire, aprons). Rocketbox has builders, cooks, nurses, police, firefighters and pilots under the same MIT licence that aren't fetched yet. To be settled before building: whether heads share one mesh, so that faces can be mixed from two or three; shape by numbers (age, weight, height, proportions of a child) computed on the page, not shipped; and graphics memory, which must not grow beyond today's 450 MB, so people are loaded by neighbourhood and need.
+
+# Faces near the lens
+
+Skin, eyes and hair for a lens at arm's length, 35 cm to 4 m, for all 49 bodies by rule. Files: `src/world/assets/folk/face/`, test `tools/facetest.mjs`, review stage `stage.html?asset=folk/face/stage&ids=Female_Adult_01,Male_Adult_01&walk=0&look=1` (add `room=77&in=12` for the kitchen of house 77).
+
+- Nothing is loaded until somebody is nearer than 9 m. A helper (`build.worker.js`) then makes the head of each body the first time it is wanted; it ends after a minute without work.
+- `index.js` keeps eight places. A head comes in from 4 m to 2.2 m; from there on the body leaves its own face away and this one draws all of it, painted hair and hats too. The four nearest get a rounder net from 2.2 m to 1.4 m (`head.js`): same corners and middles as the body, new points on curved patches, those on the border to the body pinned to its edges, so no gap can open.
+- Skin (`look.js`): four small tiles of real relief in millimetres (cheek, nose, lines, lips; `pores.js`) lie on the head at rest, so nothing swims when a face moves. Where pores, oil, blood, blue, beard and down are is drawn once for the layout all bodies share (`zones.js`). Who somebody is (rough, old, oily, freckles, spots of age) comes from the body and from a number of its own (`who.js`). `tone.js` brings face, neck, arms and hands to the red and green of real skin.
+- Light in rooms: the average of a room is wrong at a window. A tiny table on the card holds for each close head what comes from six sides and from every window and lamp; skin, lashes and hair use it, and it is read back five times a second so that clothes, hands and eyes get the light of the same place.
+- Hairs (`lashes.js`, `hair.js`, drawn by `strand.js`): each is a ribbon rooted in a triangle of the body's net, so it goes with every blink. Lashes and brows are always drawn, hairline and loose hairs get fewer with distance, down only within 1.2 m. A hair thinner than a dot is not sprinkled: fewer of them are drawn, each stronger, chosen by a number of their own.
+- Switches, one line each: `GROWN` (lashes) and `HAIRS` (all others) in `who.js`, `rooms` in the constructor of `index.js`.
+
+Still weak: painted hair keeps its painted folds, stubble is only painted, tears and the inside of the mouth are as before.

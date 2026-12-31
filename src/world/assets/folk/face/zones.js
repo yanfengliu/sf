@@ -23,6 +23,8 @@ const RIM = [[.070, .2835, .041, .0245, 1, 6]], EAR = [[.262, .352, .042, .062, 
 const bald = (x, y) => max(spot(x, y, [.070, .2835, .029, .0125, 1.6, 6]), spot(x, y, [.0155, .3555, .0085, .0055, 1.5, 4]));
 // Lips as they lie in the net; how they are painted differs from face to face, that is looked up in its own picture (skin.js here, lips()).
 export const lips = (x, y, w = .054) => { const t = clamp(x / w), up = .4045 - .0155 * pow(1 - t, .75) * (1 - .30 * exp(-((x / .007) ** 2))), low = .4045 + .0195 * pow(1 - t * t, .85); return x > w ? 0 : ease(up - .0022, up + .0022, y) * ease(low + .0026, low - .0026, y); };
+// How much down grows at a place, 0 to 1 (hair.js); on the ears it stays as it is painted
+export const downy = (u, v) => { const x = abs(u - .5); return clamp(sum(x, v, DOWN) * (1 - clamp(bald(x, v))) * (1 - lips(x, v))); };
 export function zones(n = ACROSS) {
   const a = new Uint8Array(n * n * 12), B = n * n * 4, C = B * 2; for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o += 4) {
     const x = abs((i + .5) / n - .5), y = (j + .5) / n, no = 1 - clamp(bald(x, y)), m = lips(x, y), s = no * (1 - m), put = (q, v) => { a[q] = clamp(v) * 255 + .5; };
