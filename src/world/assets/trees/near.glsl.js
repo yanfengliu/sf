@@ -17,7 +17,7 @@ void main() {
   if (nth >= int(aS.w >> 24) || t <= 0.0 || lost || h < lopped + rnd * 0.3 - 0.1) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int k = int(aS.w & 0xFFFFFFu) + nth, kind = int(aS.y >> 16); vec4 A = leafRow(k, 0), B = leafRow(k, 1), C = leafRow(k, 2), K6 = texelFetch(tKind, ivec2(6, kind), 0), K7 = texelFetch(tKind, ivec2(7, kind), 0); float W = texelFetch(tKind, ivec2(0, kind), 0).w;
   float x = c == 1 || c == 4 ? -1.0 : c == 3 || c == 6 ? 1.0 : 0.0; vec3 p, N, T, O = vec3(0.0);
-  float g = gust(aI0.xz, uTime) * uWind.z * M6.z, g0 = gust(aI0.xz, uPrevTime) * uWind.z * M6.z;
+  float g = gust(aI0.xz, uTime) * uWind.z * M6.z, g0 = gust(aI0.xz, uPrevTime) * uWind.z * M6.z, wave = gust(root.xz, uTime) * uWind.z * M6.w;
   if (A.w < 0.0) { // twig: a ribbon that turns its width to the eye
     float v = c == 0 ? 0.0 : c < 4 ? 0.12 : c < 7 ? 0.88 : 1.0, r = mix(-A.w, B.w, v) * ss; vec3 e = A.xyz + B.xyz * v + C.xyz * v * (1.0 - v), ax = yawed(qr(sq, B.xyz + C.xyz * (1.0 - 2.0 * v)), cs); p = yawed(qr(sq, e), cs) * ss; bool tied = C.w < 0.0;
     if (tied) { v = c == 0 ? -0.02 : c < 4 ? 0.05 : c < 7 ? 0.55 : 1.12; vec3 bow = -hold - length(hold) * way; p = hold * (1.0 - v) + bow * v * (1.0 - v); ax = bow * (1.0 - 2.0 * v) - hold; r = lr * mix(1.25, 0.8, sat(v)); } // the last row of every shoot: the twig that ties it to its branch, bent until it points the way the shoot does
@@ -28,13 +28,13 @@ void main() {
     float fo = K6.z * (0.7 + 0.6 * r1), cu = K6.w * (0.3 + 1.3 * r2), tw = K7.x * (r3 * 2.0 - 1.0) * y; vec3 q = vec3(x * wide * n, v * n, (abs(x) * wide * fo - 0.5 * cu * y * y) * n), m = normalize(vec3(-fo * x, cu * y, 1.0)), d_ = vec3(1.0, 0.0, fo * x); // m: upper side, d_: across
     float ct = cos(tw), st = sin(tw); q.xz = vec2(q.x * ct - q.z * st, q.x * st + q.z * ct); m.xz = vec2(m.x * ct - m.z * st, m.x * st + m.z * ct); d_.xz = vec2(d_.x * ct - d_.z * st, d_.x * st + d_.z * ct);
     // Each leaf nods and rolls about its stalk in its own time.
-    float fl = M6.w * uWind.z * (0.5 + 0.7 * gust(root.xz, uTime)), ph = 6.2831853 * fract(C.z * 3.77 + rnd), sp1 = 2.6 + 1.6 * r1; vec2 a1 = vec2(sin(uTime * sp1 + ph) * 0.6 + sin(uTime * sp1 * 1.63 + ph * 2.0) * 0.4, sin(uTime * sp1 * 0.83 + ph * 1.7)) * fl, a0 = vec2(sin(uPrevTime * sp1 + ph) * 0.6 + sin(uPrevTime * sp1 * 1.63 + ph * 2.0) * 0.4, sin(uPrevTime * sp1 * 0.83 + ph * 1.7)) * fl;
-    vec3 X = vec3(1.0, 0.0, 0.0), Y = vec3(0.0, 1.0, 0.0), q1 = qr(turn(X, a1.x * 0.16), qr(turn(Y, a1.y * 0.22), q)), q0 = qr(turn(X, a0.x * 0.16), qr(turn(Y, a0.y * 0.22), q)); m = qr(turn(X, a1.x * 0.16), qr(turn(Y, a1.y * 0.22), m));
+    float lone = fract(C.z * 3.77 + rnd), fl = 0.5 * uWind.z * M6.w + 0.7 * wave; vec2 a1 = tremble(lone, 1.0, uTime) * fl * vec2(0.22, 0.30), a0 = tremble(lone, 1.0, uPrevTime) * fl * vec2(0.22, 0.30);
+    vec3 X = vec3(1.0, 0.0, 0.0), Y = vec3(0.0, 1.0, 0.0), q1 = qr(turn(X, a1.x), qr(turn(Y, a1.y), q)), q0 = qr(turn(X, a0.x), qr(turn(Y, a0.y), q)); m = qr(turn(X, a1.x), qr(turn(Y, a1.y), m));
     p = yawed(qr(sq, A.xyz + qr(B, q1)), cs) * ss; O = yawed(qr(sq, qr(B, q0 - q1)), cs) * ss; N = yawed(qr(sq, qr(B, m)), cs); T = yawed(qr(sq, qr(B, d_)), cs); vL = vec2(x * K7.y, v); vG = vec4(aI2.y, float(kind), -1.0, 1.0); vR = C;
   }
   vO = vec4(yawed(octDec(vec2(float(b.w & 255u), float(b.w >> 8 & 255u)) / 127.5 - 1.0), cs), M5.x); vH = vec4(d.w * 2.0 - 1.0 + aI2.x, d.x, M6.y, M6.x); vT = T;
-  float tw1 = 6.2831853 * fract(rnd * 7.3 + aI2.z); vec3 om = vec3(sin(uTime * 1.9 + tw1), 0.0, sin(uTime * 2.3 + tw1 * 1.7)) * 0.022 * g * M6.w, om0 = vec3(sin(uPrevTime * 1.9 + tw1), 0.0, sin(uPrevTime * 2.3 + tw1 * 1.7)) * 0.022 * g0 * M6.w, p0 = p + O;
-  emit(root + p + cross(om, p) + limbSway(d.y, d.z, h, g, uTime), root + p0 + cross(om0, p0) + limbSway(d.y, d.z, h, g0, uPrevTime), N);
+  float own = fract(rnd * 7.3 + aI2.z); vec3 om = twigSwing(way, own, wave, uTime), p0 = p + O;
+  emit(root + p + cross(om, p - hold) + limbSway(d.y, d.z, h, g, uTime), root + p0 + cross(twigSwing(way, own, wave, uPrevTime), p0 - hold) + limbSway(d.y, d.z, h, g0, uPrevTime), N + cross(om, N));
 }`;
 const SHAPE = /* glsl */`
 uniform sampler2D tKind; in vec2 vL; in vec3 vT; flat in vec4 vO, vR, vH, vG;

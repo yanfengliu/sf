@@ -178,13 +178,17 @@ Thin wood gets the plain tile. The limb the parrots sit on is drawn by other sha
 
 ### Fallen leaves
 
-`fall.js` is the rule, `litter.js` draws. Every tree within some 40 m has up to 256 leaves of its own round its foot; which and where follows from the tree and the ground alone. More than a third lie along the kerb in heaps, some at walls, hardly any on the roadway. A leaf ends at a distance of its own, so they thin out instead of ending at a line. A blue gum also drops ribbons of bark.
+`fall.js` is the rule, `litter.js` draws. Every tree within some 40 m has up to 256 leaves of its own round its foot; which and where follows from the tree and the ground alone. More than a third lie along the kerb in heaps, some at walls, hardly any on the roadway. A leaf ends at a distance of its own, so they thin out instead of ending at a line. A blue gum also drops ribbons of bark. One leaf in fifty comes down from the crown every minute or two (`aloft()` in `litter.glsl.js`).
 
 The ground is asked 35 cm beside a kerb and carried on from there: the map of heights smears the step.
 
 ### Roots
 
 In soft ground (the squares that `turf.js` lets grass grow on) `creep()` in `fall.js` sends three to six roots out from the foot of every trunk thicker than 22 cm: they lie half in the ground, come up here and there and dive before a path. In a planting square of the sidewalk `pits.js` draws them itself, because there the ground is only a picture of depth. Round the squares of some old trees `brokenPavement()` adds cracks, a slab that stands a finger higher and now and then a patch of asphalt: a thin sheet of which only that is drawn, left out where the sidewalk is not flat.
+
+### Wind
+
+Everything that moves is a function of the city's clock: `gust()` rolls over the city, `limbSway()` bends limbs by their thickness and hardly moves them, `twigSwing()` turns a shoot about the place where it grows, once a second or so, downwind and back, and `tremble()` lets each leaf nod and roll two to four times a second in bursts that come and go. The two numbers of `wind` in `species.js` say how much of it a kind takes, limbs and leaves. The same second always looks the same, and the place a moment earlier (`uPrevTime`) goes into the motion vectors; the crown test reads the programs and complains when one of the two is asked differently. `garden/small/air.js` repeats `gust()` and `limbSway()` line for line for the birds on their branch: change them together.
 
 ### Trying things out
 
@@ -193,4 +197,7 @@ In soft ground (the squares that `turf.js` lets grass grow on) `creep()` in `fal
 ### Still open
 
 - `light-solid` (since `farSun()` changed), `tree-leaf`, `tree-impostor` and `tree-bark` belong to the first picture and have changed: before a release the recorded programs have to be made anew.
+- Very small pictures of cypresses and pines, further off than some 600 m, still cover up to a third too much.
+- Eight moments for a picture of the film leave a fine grain in crowns that fly past before a bright sky: a leaf there is a pixel or two wide and is seen eight times. Sixteen moments halve it.
+- Needles and scales have no single leaves. A redwood at arm's length shows needles two to three times too long, because its sprigs are photographs up to the lens.
 - `src/world/life/distant.js` still shakes a second number out of the dots (`fract(nz * 7.31 + 0.37)`), which strews pepper over people far off in a film. The line of `de()` belongs there.

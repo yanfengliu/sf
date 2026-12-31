@@ -47,6 +47,14 @@ float gust(vec2 p, float t) { vec2 q = p * 0.021 - uWind.xy * t * 0.16; return 0
 vec3 limbSway(float weight, float phase, float h, float g, float t) {
   float a = aI2.z * 6.2831853, ph = phase * 6.2831853 + a; vec3 dir = vec3(uWind.x, 0.0, uWind.y), side = vec3(-uWind.y, 0.0, uWind.x); float mid = sin(t * 1.35 + ph) * 0.6 + sin(t * 2.17 + ph * 1.7) * 0.4, m2 = sin(t * 1.71 + ph * 2.3 + 1.0);
   float lean = 0.0010 * h * h / (1.0 + 0.09 * h); vec3 o = dir * g * lean * (0.8 + 0.4 * sin(t * 0.8 + a)) + side * g * lean * 0.3 * sin(t * 0.63 + a * 1.3); return o + (dir * (0.4 + 0.6 * mid) + side * 0.5 * m2 + vec3(0.0, 0.35 * mid, 0.0)) * weight * g * 0.045; }
+// A twig swings with all its leaves about the place where it grows, about once a second: downwind and back, up and down, a little sideways. y: the way it points; the turn comes back as an axis times an angle.
+vec3 twigSwing(vec3 y, float own, float g, float t) {
+  float a = own * 6.2831853, f = 5.2 + 3.4 * fract(own * 7.9); vec3 dir = vec3(uWind.x, 0.0, uWind.y), side = vec3(-uWind.y, 0.0, uWind.x);
+  return cross(y, dir * (0.5 + 0.55 * sin(t * f + a) + 0.45 * sin(t * f * 0.53 + a * 2.3)) + side * 0.35 * sin(t * f * 0.71 + a * 3.1) + vec3(0.0, 0.5 * sin(t * f * 0.87 + a * 1.7), 0.0)) * 0.045 * g; }
+// A leaf nods about its stalk and rolls about its midrib, two to four times a second (a spray of them slower: k), in bursts that come and go, each in its own time.
+vec2 tremble(float own, float k, float t) {
+  float a = own * 6.2831853, f = (13.0 + 11.0 * fract(own * 5.31)) * k, b = 0.55 + 0.45 * sin(t * 1.1 + a * 5.0) * sin(t * 0.73 + a * 3.0);
+  return vec2(sin(t * f + a) * 0.65 + sin(t * f * 0.37 + a * 2.0) * 0.5, sin(t * f * 0.81 + a * 1.7)) * b; }
 vec3 yawed(vec3 p, vec2 cs) { return vec3(p.x * cs.x + p.z * cs.y, p.y, -p.x * cs.y + p.z * cs.x); }
 `;
 
@@ -69,7 +77,7 @@ ${QR}void main() {
   treeIn(); vec4 M0 = M(0), M5 = M(5), M6 = M(6), R = M(1); int kind = int(M0.x + 0.5), nv = kind == 0 ? 5 : 4, q = gl_VertexID / nv, c = gl_VertexID - q * nv, s = q, j = 0; vFade = aI1.w;
   if (kind < 2) { int V = int(M0.y); for (int i = 1; i < V; i++) { vec4 Q = M(1 + i); if (float(q) >= Q.x) R = Q; } int k = q - int(R.x), n = int(R.z); s = k / n; j = k - s * n; }
   s += int(R.y); ${SHOOT}  float hue = d.w * 2.0 - 1.0 + aI2.x, ao = d.x; vec2 u = vec2(float(c == 1 || c == 2), float(c == 2 || c == 3)); if (c == 4) u = vec2(0.5);
-  vec3 p = vec3(0.0), N, T, O = vec3(0.0); float layer = 0.0, side = 1.0, cov = 1.0, strip = 0.0, across = 0.0; vec4 tw = M(7);
+  vec3 p = vec3(0.0), N, T, O = vec3(0.0); float layer = 0.0, side = 1.0, cov = 1.0, strip = 0.0, across = 0.0, wave = gust(root.xz, uTime); vec4 tw = M(7);
 #ifndef FAR
   {
     int ci = int(R.w) + j - 1; vec4 A, B, C, D; bool st = j == 0; if (!st) { A = card(ci, 0); B = card(ci, 1); C = card(ci, 2); D = card(ci, 3); st = D.z > 0.5 && D.z < 1.5; }
@@ -86,14 +94,14 @@ ${QR}void main() {
 #endif
       hue = j == 0 ? 0.0 : D.x; ao *= 0.85; if (l < 1e-6) p = e0; if (M5.w == 0.0 && pruned()) lost = beyond(off + e0) || beyond(off + e1);
     } else {
-      float w = A.w, asp = C.y, y = (u.y - C.w) * w, x = (u.x - 0.5) * asp * w, mir = D.z > 1.5 ? -1.0 : 1.0; vec4 cq = B; float fo = floor(D.w) / 64.0, dr = fract(D.w); float fl = M6.w * uWind.z * (0.5 + 0.7 * gust(root.xz, uTime)); float w1 = 6.2831853 * fract(rnd + float(j) * 0.618034), wt = sin(uTime * 3.1 + w1) * 0.6 + sin(uTime * 4.7 + w1 * 2.0) * 0.4, wz = sin(uTime * 2.6 + w1 * 1.7);
-      float z = -dr * w * u.y * u.y - fo * abs(x), zy = -2.0 * dr * u.y, zx = c == 4 ? 0.0 : -fo * sign(x); vec3 X = qr(cq, vec3(mir, 0, 0)), Y = qr(cq, vec3(0, 1, 0)), Z = qr(cq, vec3(0, 0, 1));
+      float w = A.w, asp = C.y, y = (u.y - C.w) * w, x = (u.x - 0.5) * asp * w, mir = D.z > 1.5 ? -1.0 : 1.0; vec4 cq = B; float fo = floor(D.w) / 64.0, dr = fract(D.w); float fl = M6.w * uWind.z * (0.5 + 0.7 * wave) * 0.16, w1 = fract(rnd + float(j) * 0.618034); vec2 now = tremble(w1, 0.6, uTime) * fl;
+      float z = -dr * w * u.y * u.y - fo * abs(x), zy = now.x - 2.0 * dr * u.y, zx = c == 4 ? 0.0 : -fo * sign(x); vec3 X = qr(cq, vec3(mir, 0, 0)), Y = qr(cq, vec3(0, 1, 0)), Z = qr(cq, vec3(0, 0, 1));
 #if !defined(SHADOW) && !defined(CAPTURE)
       cov = smoothstep(0.04, 0.16, abs(dot(yawed(qr(sq, Z), cs), toEye(root + yawed(qr(sq, A.xyz + Y * (0.5 - C.w) * w), cs) * ss)))); // from its edge a flat card is a comb of leaves in one line, which no spray looks like: there it thins out
 #endif
-      vec3 lp = A.xyz + X * x + Y * y + Z * z; vec3 fv = Z * wt * fl * u.y * w * 0.16 + X * wz * fl * u.y * w * 0.05; p = yawed(qr(sq, lp + fv), cs) * ss; N = yawed(qr(sq, normalize(Z - X * zx - Y * zy)), cs); T = yawed(qr(sq, X), cs); layer = C.x; side = mir; hue += D.x * 0.45; ao *= D.y; if (M5.w == 0.0 && pruned()) lost = beyond(off + yawed(qr(sq, A.xyz + Y * (1.0 - C.w) * w), cs) * ss);
+      vec3 lp = A.xyz + X * x + Y * y + Z * z; p = yawed(qr(sq, lp + (Z * now.x + X * now.y * 0.35) * u.y * w), cs) * ss; N = yawed(qr(sq, normalize(Z - X * zx - Y * zy)), cs); T = yawed(qr(sq, X), cs); layer = C.x; side = mir; hue += D.x * 0.45; ao *= D.y; if (M5.w == 0.0 && pruned()) lost = beyond(off + yawed(qr(sq, A.xyz + Y * (1.0 - C.w) * w), cs) * ss);
 #ifndef SHADOW
-      { float pwt = sin(uPrevTime * 3.1 + w1) * 0.6 + sin(uPrevTime * 4.7 + w1 * 2.0) * 0.4, pwz = sin(uPrevTime * 2.6 + w1 * 1.7); O = yawed(qr(sq, Z * (pwt - wt) * fl * u.y * w * 0.16 + X * (pwz - wz) * fl * u.y * w * 0.05), cs) * ss; }
+      { vec2 was = tremble(w1, 0.6, uPrevTime) * fl - now; O = yawed(qr(sq, (Z * was.x + X * was.y * 0.35) * u.y * w), cs) * ss; }
 #endif
     }
   }
@@ -110,13 +118,13 @@ ${QR}void main() {
   if (M0.w > 0.5 && (strip < 0.5 || j == 0)) { float near = sat((uNear.y - length(uCam - root)) / max(uNear.y - uNear.x, 1e-3)); if (near > 0.0) vFade = -near; if (near >= 1.0) lost = true; }
 #endif
   vO = vec4(yawed(octDec(vec2(float(b.w & 255u), float(b.w >> 8 & 255u)) / 127.5 - 1.0), cs), M5.x);
-  float g = gust(aI0.xz, uTime) * uWind.z * M6.z, tw1 = 6.2831853 * fract(rnd * 7.3 + aI2.z); vec3 om = vec3(sin(uTime * 1.9 + tw1), 0.0, sin(uTime * 2.3 + tw1 * 1.7)) * 0.022 * g * M6.w; vec3 now = root + p + cross(om, p) + limbSway(d.y, d.z, h, g, uTime);
+  float g = gust(aI0.xz, uTime) * uWind.z * M6.z, own = fract(rnd * 7.3 + aI2.z), swing = wave * uWind.z * M6.w; vec3 om = twigSwing(way, own, swing, uTime), now = root + p + cross(om, p - hold) + limbSway(d.y, d.z, h, g, uTime); N += cross(om, N);
 #ifdef CAPTURE
   place(root + p); vN = N; vWorld = root + p; vCur = vPrv = vec4(1.0);
 #elif defined(SHADOW)
   emit(now, now, N);
 #else
-  float g0 = gust(aI0.xz, uPrevTime) * uWind.z * M6.z; vec3 om0 = vec3(sin(uPrevTime * 1.9 + tw1), 0.0, sin(uPrevTime * 2.3 + tw1 * 1.7)) * 0.022 * g0 * M6.w, p0 = p + O; emit(now, root + p0 + cross(om0, p0) + limbSway(d.y, d.z, h, g0, uPrevTime), N);
+  float g0 = gust(aI0.xz, uPrevTime) * uWind.z * M6.z; vec3 p0 = p + O; emit(now, root + p0 + cross(twigSwing(way, own, swing, uPrevTime), p0 - hold) + limbSway(d.y, d.z, h, g0, uPrevTime), N);
 #endif
   vT = T; vP = vec4(layer, h, side, strip); vU = vec4(u, across, cov); vH = vec4(hue, ao, M6.y, M6.x); vG = vec4(tw.rgb, aI2.y); if (lost || aI1.w == 0.0 || h < lopped + rnd * 0.3 - 0.1) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;

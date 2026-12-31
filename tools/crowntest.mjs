@@ -8,6 +8,7 @@ import { broken } from '../src/world/assets/trees/pits.js';
 import { LIES, MOST, ROAD, ROOTS, SHED, STOPS, WALL, creep, fall } from '../src/world/assets/trees/fall.js';
 import * as SH from '../src/world/assets/trees/shaders.js';
 import { beat } from '../src/engine/shutter.js';
+import { ONE_V } from '../src/world/assets/trees/near.glsl.js';
 
 const names = Object.keys(FOLIAGE), flat = new Set(['cord', 'needle']);
 // Cards and shoots as bakeLeaves makes them.
@@ -84,6 +85,12 @@ assert(backs > 120, `only ${backs} roots on 60 trees`);
 { const n = 400, item = { n, hero: [-50, -50, 5000, 50], data: { at: { array: Float32Array.from({ length: n * 2 }, (_, i) => i & 1 ? 0 : i * 5) }, kind: { array: Uint8Array.from({ length: n * 4 }, (_, i) => [0, 0, i % 3 ? 55 : 0, 128][i & 3]) }, seed: { array: Uint16Array.from({ length: n }, (_, i) => i * 40503 & 65535) } } };
   for (let i = 0; i < n; i++) item.data.kind.array[i * 4 + 2] = i % 5 ? 55 : 0; const walk = (x, z) => z > 1.3 ? null : 2 + 0.04 * x + 0.02 * z, all = f => { const w = broken(item, f); let s = w.next(); while (!s.done) s = w.next(); return s.value; }, B = all(walk); assert(B.count > 40 && B.count < 160, `${B.count} broken sidewalks beside ${n} trees`);
   for (const i of B.idx) { const h = walk(B.pos[i * 3], B.pos[i * 3 + 2]); assert(h != null && Math.abs(B.pos[i * 3 + 1] - h) < 0.006, 'broken pavement in the air or in the roadway'); } assert.equal(all(() => null).count, 0); assert.equal(all((x, z) => Math.sin(x * 9) * 0.4).count, 0, 'broken pavement on steps'); }
+
+// 9. The wind is a matter of the city's clock alone. Whatever swings now is asked in the same words for the moment before, or the motion of a leaf would be told wrong, and nobody asks for the number of the picture.
+for (const [n, prog] of Object.entries({ LEAF_V: SH.LEAF_V, BARK_V: SH.BARK_V, ONE_V })) {
+  for (const f of ['twigSwing', 'tremble', 'limbSway']) { const asked = t => new Set([...prog.matchAll(new RegExp(`${f}\\(([^()]*), ${t}\\)`, 'g'))].map(m => m[1].replace('g0', 'g'))), now = asked('uTime'), before = asked('uPrevTime'); assert.deepEqual([...before].sort(), [...now].sort(), `${n}: ${f}() now and a moment before`); if (n !== 'BARK_V' || f === 'limbSway') assert(now.size, `${n}: ${f}() is not asked at all`); }
+  assert(!/uFrame/.test(prog), `${n}: what moves hangs on the number of the picture`);
+}
 
 // The dots a leaf's edge is made of take even steps: the moments of one picture of a film show each share of a leaf as exactly as so many moments can.
 { const step = +/own \+ f \* ([\d.]+)\)/.exec(SH.DITHER)[1]; for (const n of [8, 12, 16, 24, 32]) for (let picture = 0; picture < 9; picture++) { const at = Array.from({ length: n }, (_, i) => (beat(i, n, picture) % 64 * step) % 1).sort((a, b) => a - b); at.push(at[0] + 1); for (let i = 0; i < n; i++) assert(Math.abs(at[i + 1] - at[i] - 1 / n) < 0.004, `${n} moments of picture ${picture}: a step of ${(at[i + 1] - at[i]).toFixed(3)}`); } }
