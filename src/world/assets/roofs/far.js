@@ -8,7 +8,12 @@ import { LAMP_HOME, LIGHTS } from '../../buildings/lights.js';
 import { SIZES } from './kinds.js'; import { DITHER, READ } from './table.js';
 
 // A pane over a lit room. light: see block.js. milky: plastic that scatters. -> what the lamps add to a white wall behind it
+const GLOW = (7 * 5.72 / 33400).toExponential(4); // what the strings over a terrace make of a white wall below them: 22 lux, 7 candela per square metre
 export const PANE = /* glsl */`${LIGHTS}
+float decksLit() { return min(1.0, homesLit() * 2.0); } // the share of the terraces whose lamps burn, as in strings.js
+void under(inout vec3 c, inout float aux, float light, float up) {
+  if (light < 3.0 || uSunDir.y > -0.004 || fract(light) > decksLit()) return; float E = skyWall(), A = uNight * ${GLOW} * (0.12 + 0.88 * sat(0.5 + 0.5 * up)); vec3 l = vec3(1.94, 0.80, 0.19); float k = E + A * most(l); c = min(c * (E + A * l) / k, vec3(0.95)); aux = k - E;
+}
 float burns(float light) { float k = floor(light); return k > 1.5 ? 0.62 : k > 0.5 ? step(fract(light), homesLit() * 1.2) : 0.0; } // over the stairs of a house of flats a lamp burns all night
 void pane(inout vec3 c, inout float rough, inout float flag, inout float aux, float light, bool milky) {
   float on = burns(light), h = fract(light * 7.31), A = uSunDir.y < -0.004 ? on * uNight * ${LAMP_HOME} * (milky ? 0.55 : 0.8) : 0.0, E = skyWall(); vec3 l = lampOf(h * 0.92);
@@ -38,7 +43,7 @@ const BOX_FRAG = /* glsl */`${PANE}
 flat in vec4 vC; flat in vec4 vG; flat in float vCut; in vec3 vQ;
 void main() {
   if (vCut != 0.0) { float n = ${DITHER}; if (vCut > 0.0 ? n < vCut : n > -vCut) discard; if (vCut > 0.0 && vG.x < 0.0 && fract(n * 7.13 + 0.37) > -vG.x) discard; }
-  vec3 N = normalize(vN), c = vC.rgb; float rough = vC.a, flag = 0.0, aux = 0.0, metal = 0.0; if (vG.x > 0.5) pane(c, rough, flag, aux, vG.y, vG.x < 1.5);
+  vec3 N = normalize(vN), c = vC.rgb; float rough = vC.a, flag = 0.0, aux = 0.0, metal = 0.0; if (vG.x > 0.5) pane(c, rough, flag, aux, vG.y, vG.x < 1.5); else under(c, aux, vG.y, N.y);
   writeG(c, N, rough, metal, flag, aux, 1.0);
 }`;
 const BAR_VERT = /* glsl */`precision highp float; precision highp int; uniform mat4 projectionMatrix, viewMatrix; uniform vec3 uCam; uniform float uPxW; uniform highp sampler2D tShape; ${READ}

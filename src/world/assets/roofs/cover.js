@@ -47,7 +47,8 @@ void slope(int part, int laid) {
     else {
       float cut = (laid == 8 ? ln(gap, 0.0035, fx) : ln(gap, laid == 11 ? 0.0035 : 0.0016, fx)) * rows;
       if (laid == 9 && !cap) { float low = step(0.52, id2), band = low * smoothstep(0.25 * e, 0.8 * e, f); c *= (0.86 + 0.26 * id) * (1.0 - 0.20 * band * rows) * (1.0 - 0.07 * low * cells); cut *= 0.55 * abs(low - step(0.52, h1((i + 1.0) * 13.7 + r * 3.1 + s * 19.0))) + 0.15; } // the lower layer shows between the teeth of the upper one
-      else if (laid == 10) { vec3 hue = id2 < 0.22 ? vec3(0.86, 1.04, 0.94) : id2 > 0.84 ? vec3(1.12, 0.96, 1.06) : vec3(1.0); c *= hue * (0.74 + 0.46 * id); c = mix(c, c * vec3(1.5, 1.05, 0.7), step(0.95, id) * 0.6); rough = 0.56 + 0.2 * n2; c *= 0.94 + 0.12 * vnoise(z * vec2(60.0, 9.0)) * fine(0.02, px); }
+      else if (laid == 10) { vec3 hue = id2 < 0.22 ? vec3(0.94, 1.02, 0.98) : id2 > 0.84 ? vec3(1.05, 0.98, 1.03) : vec3(1.0); c *= hue * (0.80 + 0.35 * id); c = mix(c, c * vec3(1.3, 1.02, 0.78), step(0.975, id) * 0.6); // grey, a few greener, a few towards violet, now and then one with iron in it
+         rough = 0.56 + 0.2 * n2; c *= 0.94 + 0.12 * vnoise(z * vec2(60.0, 9.0)) * fine(0.02, px); }
       else if (laid == 11) { float grain = mix(0.5, vnoise(vec2(x * 210.0 + id * 90.0, y * 5.0)), fine(0.006, fx)); c = mix(c, vec3(lum(c)) * vec3(1.05, 1.0, 0.94), 0.55 * id2); c *= (0.68 + 0.52 * id) * (0.86 + 0.28 * grain); }
       else c *= 0.86 + 0.22 * id;
       c *= 1.0 - (laid == 11 ? 0.62 : 0.5) * under * (0.7 + 0.6 * id2); c = mix(c, vec3(0.022), cut * (laid == 11 ? 0.85 : 0.62)); N = normalize(N + D * butt * (laid == 10 ? 0.35 : 0.6) * rows + A * (id - 0.5) * 0.05 * cells); c *= 1.0 + 0.30 * (n5 - 0.5) * (laid < 10 ? 1.0 : 0.4);

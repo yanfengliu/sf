@@ -29,7 +29,7 @@ export function skinOf(r, P) {
   if (!quads.length && !S) return null; const slope0 = covers.length; let floors = quads.length; if (S) for (const q of S.quads) if (q[9] === 5) { quads.push([...q.slice(0, 3), slope0 + q[3], ...q.slice(4)]); floors++; }
   // ---- edges: { a, t, n (over the roof), L, back: how far inside the line the free surface ends, up: height of what stands there }
   const lines = [], add = (a, b, back, up, kind) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.06) return; const t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; lines.push({ a, t, n: [-t[1], t[0]], L, back, up, kind }); };
-  F.rings.forEach((R, z) => R.forEach((a, i) => { const e = z ? {} : r.e[i] ?? {}; add(a, R[(i + 1) % R.length], BACK, z ? 0.2 : e.k === 'f' ? clamp(e.r ?? st.parapet, 0.12, 2.4) : clamp(e.r ?? 0.18, 0.1, 1.2), 'ring'); }));
+  F.rings.forEach((R, z) => R.forEach((a, i) => { const e = z ? {} : r.e[i] ?? {}; add(a, R[(i + 1) % R.length], e.back ?? BACK, z ? 0.2 : e.k === 'f' ? clamp(e.r ?? st.parapet, 0.12, 2.4) : clamp(e.r ?? 0.18, 0.1, 1.2), 'ring'); }));
   for (const { p, q, parts } of F.steps) { const foot = r.roof[parts[0][7]], rise = Math.max(...parts.map(w => Math.max(w[2] - w[4], w[3] - w[5]))); if (rise < 0.05) continue; if (foot?.well) add(p, q, KERB, 0.2, 'well'); else { add(p, q, 0, 0, 'drop'); add(q, p, 0, Math.min(0.32, rise), 'wall'); } }
   for (const s of F.sheds) { const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [s.u + i * s.hw, s.v + j * s.hd]); for (let i = 0; i < 4; i++) add(q[(i + 1) % 4], q[i], 0, 0.2, 'shed'); }
   // What stands up along them: the covering turned up the wall, a slanted strip in the corner, the metal on top. Along each edge the roof may change its level.
@@ -39,7 +39,7 @@ export function skinOf(r, P) {
     for (const { s0, s1, y } of runs) {
       const k = Math.max(0, F.cell(...at((s0 + s1) / 2))), c = cover(k); if (c < 0) continue; const p = [e.a[0] + e.t[0] * s0 + e.n[0] * e.back, e.a[1] + e.t[1] * s0 + e.n[1] * e.back], l = s1 - s0, high = Math.min(e.up - 0.03, 0.34), C = 0.085; if (high < 0.05) continue;
       quads.push([p[0], p[1], y, c, e.t[0] * l, e.t[1] * l, 0, 0, high, PART.UPSTAND, l, s0]); if (high > 0.12 && l > 0.5) quads.push([p[0] + e.n[0] * C, p[1] + e.n[1] * C, y, c, e.t[0] * l, e.t[1] * l, -e.n[0] * C, -e.n[1] * C, C, PART.CANT, l, s0]);
-      if (e.kind === 'ring' || e.kind === 'well') { const o = e.back + 0.03 + 0.02, a = [e.a[0] + e.t[0] * s0 + e.n[0] * (e.back + 0.03), e.a[1] + e.t[1] * s0 + e.n[1] * (e.back + 0.03)]; quads.push([a[0], a[1], y + e.up + 0.004, c, e.t[0] * l, e.t[1] * l, -e.n[0] * o, -e.n[1] * o, 0, PART.COPING, l, s0]); quads.push([a[0], a[1], y + e.up - 0.055, c, e.t[0] * l, e.t[1] * l, 0, 0, 0.059, PART.HEM, l, s0]); }
+      if ((e.kind === 'ring' || e.kind === 'well') && !r.given) { const o = e.back + 0.03 + 0.02, a = [e.a[0] + e.t[0] * s0 + e.n[0] * (e.back + 0.03), e.a[1] + e.t[1] * s0 + e.n[1] * (e.back + 0.03)]; quads.push([a[0], a[1], y + e.up + 0.004, c, e.t[0] * l, e.t[1] * l, -e.n[0] * o, -e.n[1] * o, 0, PART.COPING, l, s0]); quads.push([a[0], a[1], y + e.up - 0.055, c, e.t[0] * l, e.t[1] * l, 0, 0, 0.059, PART.HEM, l, s0]); }
     }
   }
   if (S) for (const q of S.quads) if (q[9] !== 5) quads.push([...q.slice(0, 3), slope0 + q[3], ...q.slice(4)]);

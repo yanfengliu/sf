@@ -13,8 +13,8 @@ const chance = (s, k) => { const x = Math.sin(s * 12.9898 + k * 78.233) * 43758.
 
 // F: the Floor of a house, church: is it one. -> null for a house without slopes, else { planes: [{ p, laid, col, top }], quads: [[u, v, y, plane, along u, along v, across u, across v, rise across, piece, rise along, three corners?]], eaves }
 export function slopesOf(r, F, church = false) {
-  if (!r.roof.some(m => m.p)) return null; const { roof, st } = F, { eu, ev, nu } = roof, nv = ev.length - 1, T = st.type !== undefined, { tiled, col } = pitchOf(r.rc ?? [150, 150, 150], st, r), year = r.year ?? 1920, x = chance(r.seed, 41), steep = Math.max(...r.roof.flatMap(m => (m.p ?? []).map(q => Math.hypot(q[0], q[1]))));
-  const laid = tiled ? LAID.TILE : church && steep > 0.8 ? (x < 0.75 ? LAID.SLATE : LAID.THICK) : year < 1932 && steep > 0.5 && x < 0.13 ? LAID.SHAKE : steep > 0.95 && x > 0.93 ? LAID.SLATE : x < 0.55 ? LAID.THICK : LAID.TABS;
+  if (!r.roof.some(m => m.p)) return null; const { roof, st } = F, { eu, ev, nu } = roof, nv = ev.length - 1, T = st.type !== undefined, { tiled, col } = r.laid ? { tiled: r.laid === LAID.TILE, col: r.slope } : pitchOf(r.rc ?? [150, 150, 150], st, r), year = r.year ?? 1920, x = chance(r.seed, 41), steep = Math.max(...r.roof.flatMap(m => (m.p ?? []).map(q => Math.hypot(q[0], q[1]))));
+  const laid = r.laid ?? (tiled ? LAID.TILE : church && steep > 0.8 ? (x < 0.75 ? LAID.SLATE : LAID.THICK) : year < 1932 && steep > 0.5 && x < 0.13 ? LAID.SHAKE : steep > 0.95 && x > 0.93 ? LAID.SLATE : x < 0.55 ? LAID.THICK : LAID.TABS);
   const planes = [], quads = [], index = new Map(), at = (q, u, v) => q[2] + q[0] * u + q[1] * v, planeOf = (k, z) => { const id = k * 64 + z; let i = index.get(id); if (i === undefined) { i = planes.length; index.set(id, i); planes.push({ p: r.roof[k].p[z], laid, col, top: -1e9 }); } return i; };
   const lowest = (k, u, v) => { let z = 0; const p = r.roof[k].p; for (let i = 1; i < p.length; i++) if (at(p[i], u, v) < at(p[z], u, v)) z = i; return z; };
   // A convex piece of a plane, cut into parallelograms and triangles.
@@ -34,12 +34,12 @@ export function slopesOf(r, F, church = false) {
     });
   }
   // ---- the overhang, as the house draws it, and the gutter that hangs along it
-  const eaves = [], ends = [], rings0 = r.ring, N = rings0.length, wet = chance(r.seed, 43) < 0.86;
+  const eaves = [], ends = [], rings0 = r.ring, N = rings0.length, wet = r.wet ?? chance(r.seed, 43) < 0.86;
   for (let i = 0; i < N; i++) {
     const a = rings0[i], b = rings0[(i + 1) % N], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.06) continue; const t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [t[1], -t[0]], k = r.e[i]?.k, P = (s, d) => [a[0] + t[0] * s + n[0] * d, a[1] + t[1] * s + n[1] * d], pr = roofLine(r, roof, a, b);
     for (let j = 0; j + 1 < pr.length; j++) {
       const [s0, h0, f0] = pr[j], [s1, h1, f1] = pr[j + 1]; if (s1 - s0 < 0.02 || Math.abs(h1 - h0) > 0.35 && s1 - s0 < 0.3 || f0 && f1) continue;
-      const m = (s0 + s1) / 2, q0 = P(m, -0.15), q1 = P(m, -0.45), y0 = roof.at(...q0), slope = Math.max(-1.6, Math.min(1.6, (y0 - roof.at(...q1)) / 0.3)), rake = T && !!st.gable && k === 'f' && Math.abs(h1 - h0) > 0.2 * (s1 - s0), ov = k === 'p' ? 0.02 : rake || Math.abs(slope) > 0.12 ? 0.38 : 0.2, d = slope * ov, c = Math.max(0, F.cell(...q0)); if (!r.roof[c].p) continue; const id = planeOf(c, lowest(c, ...q0)), in0 = 0.02 - slope * 0.12;
+      const m = (s0 + s1) / 2, q0 = P(m, -0.15), q1 = P(m, -0.45), y0 = roof.at(...q0), slope = Math.max(-1.6, Math.min(1.6, (y0 - roof.at(...q1)) / 0.3)), rake = T && !!st.gable && k === 'f' && Math.abs(h1 - h0) > 0.2 * (s1 - s0), ov = k === 'p' ? 0.02 : r.e[i]?.over ?? r.over ?? (rake || Math.abs(slope) > 0.12 ? 0.38 : 0.2), d = slope * ov, c = Math.max(0, F.cell(...q0)); if (!r.roof[c].p) continue; const id = planeOf(c, lowest(c, ...q0)), in0 = 0.02 - slope * 0.12;
       const strip = (d0, y, d1, z) => { const o = P(s0, d0), e = P(s1, d0), f = P(s0, d1); quads.push([o[0], o[1], h0 + y, id, e[0] - o[0], e[1] - o[1], f[0] - o[0], f[1] - o[1], z - y, PIECE.SLOPE, h1 - h0, 0]); }; strip(-0.12, in0, ov, d); if (k !== 'p') strip(-0.5, -slope * 0.5, -0.12, in0); // a gentle rise up to the overhang, which the house has laid two centimetres higher
       const eave = { i, a, t, n, s0, s1, h0, h1, d, ov, slope, id, k, L, falls: slope < -0.12 && Math.abs(h1 - h0) < 0.02 * (s1 - s0) + 0.02 }; eaves.push(eave);
     }

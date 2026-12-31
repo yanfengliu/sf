@@ -13,12 +13,12 @@ const within = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i
 const CHINA = [[735, 505], [1180, 430], [1330, 1215], [925, 1290]]; export const chinatown = r => within(CHINA, r.o[0], r.o[1]);
 const SUTRO = [-2973, 5194]; // old aerials look at the mast on the hill in the west
 // Every part of the plan draws its chances from a row of its own, so that a new rule for one does not move everything else. The numbers choose among cities that are all alike in kind.
-export const SALT = { seen: 11, sun: 12, way: 1, deck: 735, light: 3, flue: 15, pipe: 5, slope: 6, dish: 7, machine: 8, odds: 9, lay: 10 };
-const LIT = { STAIR: 2, ROOM: 1 }; // a skylight over the stairs of a house of flats is lit all night, one over a room when its people are at home
+export const SALT = { seen: 11, sun: 12, way: 1, deck: 735, light: 3, flue: 15, pipe: 5, slope: 6, dish: 7, machine: 8, odds: 9, lay: 10, china: 13 };
+const LIT = { ROOM: 1, STAIR: 2, STRINGS: 3 }; // a skylight over the stairs of a house of flats is lit all night, one over a room when its people are at home; strings of lamps shine on what stands below them
 
 export function planOf(r) {
-  const out = { things: [], lines: [], decks: [], spots: [], fall: [0, 1], drain: null }; if (r.gone || r.o2?.traced || !r.ring?.length) return out;
-  const F = new Floor(r), row = k => rng(r.seed * 71 + 29 + k * 1013); let R = row(SALT.way); const one = l => l[Math.floor(R() * l.length)], span = (a, b) => a + (b - a) * R(), sort = sortOf(r), { edges, area, pitched } = F, old = (r.year ?? 1915) < 1942, homes = clamp(r.un ?? 1, 1, 400), floors = clamp(r.fl ?? 2, 1, 40), china = chinatown(r); Object.assign(out, { sort, area, pitched, floor: F, china });
+  const out = { things: [], lines: [], strings: [], decks: [], spots: [], fall: [0, 1], drain: null }; if (r.gone || r.o2?.traced || !r.ring?.length) return out;
+  const F = new Floor(r), row = k => rng(r.seed * 71 + 29 + k * 1013); let R = row(SALT.way); const one = l => l[Math.floor(R() * l.length)], span = (a, b) => a + (b - a) * R(), sort = sortOf(r), { edges, area, pitched } = F, old = (r.year ?? 1915) < 1942, homes = clamp(r.un ?? 1, 1, 400), floors = clamp(r.fl ?? 2, 1, 40), china = chinatown(r), flats = sort === SORT.FLATS || china && floors > 2; Object.assign(out, { sort, area, pitched, floor: F, china });
   const tiny = area + pitched < 9; if (tiny && !F.seen.length) return out;
 
   // ---- four ways to find a place
@@ -55,7 +55,7 @@ export function planOf(r) {
 
   // ---- light from above. Over the stairs and the baths: one, or two and three in a row
   R = row(SALT.light);
-  const lightAt = (name, s, o = {}) => { const t = o.lean ? lean(name, { s, flush: true, gap: 0.2, m: 0.35 }) : open(name, { s, tries: 14, ...o }); if (t) t.lit = sort === SORT.FLATS || floors > 2 && R() < 0.5 ? LIT.STAIR : LIT.ROOM; return t; };
+  const lightAt = (name, s, o = {}) => { const t = o.lean ? lean(name, { s, flush: true, gap: 0.2, m: 0.35 }) : open(name, { s, tries: 14, ...o }); if (t) t.lit = flats || floors > 2 && R() < 0.5 ? LIT.STAIR : LIT.ROOM; return t; };
   if (area > 22) {
     const lights = sort === SORT.ROW ? (R() < 0.8) + (R() < 0.35) : sort === SORT.CONDO ? (R() < 0.6) + (R() < 0.4) : sort === SORT.OFFICE ? few(3, 0.3) : (R() < 0.78) + (R() < 0.4) + (R() < 0.2) + Math.floor(area / 320);
     const there = out.things.filter(t => KINDS[t.k].group === 'light').length; for (let i = there; i < Math.min(5, lights); i++) {
@@ -116,13 +116,30 @@ export function planOf(r) {
   }
   // ---- what people carry up and leave there
   R = row(SALT.odds);
-  if (area > 20 && (lived || china) && sort < 5) for (let i = 0, n = china ? Math.floor(R() * 4.4) : Math.floor(R() * 3); i < n; i++) { const t = atEdge(one(china ? ['pots_herbs', 'pots_herbs', 'pots_herbs', 'pot_shrub', 'buckets', 'folding_chair', 'planter_long', 'stool'] : ['pot_shrub', 'planter_long', 'pots_herbs']), { off: 0.08, like: { p: 1, a: 1, o: 1, f: 0.5, wall: 1 }, back: 0, stray: 0.5 }); if (t && china && R() < 0.5) beside(t, one(['pots_herbs', 'pot_shrub', 'buckets', 'stool']), { far: [0.03, 0.3] }); }
+  if (area > 20 && (lived || china) && sort < (china ? 6 : 5)) for (let i = 0, n = china ? Math.floor(R() * 4.4) : Math.floor(R() * 3); i < n; i++) { const t = atEdge(one(china ? ['pots_herbs', 'pots_herbs', 'pots_herbs', 'pot_shrub', 'buckets', 'folding_chair', 'planter_long', 'stool'] : ['pot_shrub', 'planter_long', 'pots_herbs']), { off: 0.08, like: { p: 1, a: 1, o: 1, f: 0.5, wall: 1 }, back: 0, stray: 0.5 }); if (t && china && R() < 0.5) beside(t, one(['pots_herbs', 'pot_shrub', 'buckets', 'stool']), { far: [0.03, 0.3] }); }
   if (area > 20 && R() < 0.13) (R() < 0.5 ? atEdge : open)(one(['ladder_flat', 'boards', 'boards', 'roof_rolls', 'buckets', 'ball', 'ball', 'folding_chair', 'folding_chair']), R() < 0.5 ? { off: 0.1, turn: Math.PI / 2 * +(R() < 0.7) } : {});
+  // ---- Chinatown: the pole of a family association behind the middle of the front, washing between two posts, stools one in the other
+  R = row(SALT.china); if (china && area > 30 && sort < 6) {
+    if (floors > 2 && R() < (sort > 3 ? 0.4 : 0.14)) { const { a, n } = F.front; for (const d of [0.5, 0.9, 1.5]) if (a && put('flag_pole', a[0] + n[0] * d, a[1] + n[1] * d, 0, { m: 0.12 })) break; }
+    if (R() < 0.36) washing(); if (R() < 0.26) atEdge('stool_stack', { off: 0.05, like: { p: 1, a: 1, o: 1, wall: 1 }, back: 0, stray: 0.4 });
+  }
   R = row(SALT.lay); lay(out, F, R, r);
   // Colours that nobody has asked for yet
   dye(); return out;
 
   function dye() { for (const t of out.things) { const d = KINDS[t.k].dyes; if (d && d !== 'own' && !t.dye) t.dye = d === 'wall' ? F.st.sideCol : d[Math.floor(t.seed * 977 % 1 * d.length)]; } }
+
+  // Two posts with three lines between them, and what was washed today.
+  function washing() {
+    const L = span(3.2, 5.4), P = F.points, H = 1.79; for (let i = 0; i < 18; i++) {
+      const p = P[Math.floor(R() * P.length)], a = R() < 0.5 ? 0 : Math.PI / 2; if (p[3] < 0.25) continue; const q = rect(p[0], p[1], L + 0.3, 1.3, a), y = F.fits(q, 0.32, 0.2); if (y === null) continue; F.take(q, y, 1.9); q.wash = 1;
+      const at = (x, z) => [q.u + x * q.c + z * q.s, q.v + z * q.c - x * q.s]; for (const s of [-1, 1]) { const e = at(s * L / 2, 0); thing(NUMBER.wash_pole, ...e, y, a, [1, 1, 1], rect(...e, 0.16, 1.1, a), { piece: 1 }); }
+      for (const z of [-0.42, 0, 0.42]) {
+        const dip = 0.012 * L + 0.02; out.lines.push({ a: [...at(-L / 2, z), y + H], b: [...at(L / 2, z), y + H], r: 0.0028, c: 5, dip }); if (z && R() < 0.3) continue;
+        for (let x = -L / 2 + span(0.12, 0.8); ;) { const name = one(['wash_shirt', 'wash_shirt', 'wash_shirt', 'wash_towel', 'wash_towel', 'wash_trousers', 'wash_trousers', 'wash_sheet']), K = KINDS[NUMBER[name]], s = span(0.78, 1.08), w = K.w * s; if (x + w > L / 2 - 0.12) break; const e = at(x + w / 2, z), t = (x + w / 2) / L + 0.5; thing(NUMBER[name], ...e, y + H - dip * 4 * t * (1 - t), a + (R() < 0.5 ? Math.PI : 0), [s, span(0.85, 1.12), 1], rect(...e, w, 0.1, a), { piece: 1 }); x += w + (R() < 0.8 ? span(0.02, 0.1) : span(0.25, 0.7)); }
+      } return true;
+    } return false;
+  }
 
   function seen(q) {
     const w = q.hw * 2, d = q.hd * 2, h = q.h, A = w * d, L = Math.max(w, d), S = Math.min(w, d), x = R(), home = sort < 4, along = w >= d ? Math.PI / 2 : 0, wall = { dye: F.st.sideCol };
@@ -135,7 +152,7 @@ export function planOf(r) {
     const wallish = () => { const K = KINDS[NUMBER.low_wall]; for (let f = 1; f > 0.3; f *= 0.9) for (const e of [0, 0.15, -0.15, 0.3, -0.3, 0.5, -0.5]) { const t = put('low_wall', q.u + (w >= d ? 0 : e), q.v + (w >= d ? e : 0), w >= d ? 0 : Math.PI / 2, { s: [L * f / K.w, clamp(h / K.h, 0.3, 2), 1], m: 0.2, gap: 0.02, ...wall }); if (t) return t; } return null; };
     // Several in a line along the longer side, each about so long.
     const line = (name, each, o = {}) => { const n = clamp(Math.round(L / each), 1, 9), long = L / n, out = []; for (let i = 0; i < n; i++) { const e = (i + 0.5) * long - L / 2, t = as(name, { ...o, to: o.across ? [S, long - 0.16] : [long - 0.16, S], u: q.u + (w >= d ? e : 0), v: q.v + (w >= d ? 0 : e), turn: along + (o.across ? Math.PI / 2 : 0) }); if (t) out.push(t); } return out; };
-    const light = t => { for (const b of Array.isArray(t) ? t : [t]) if (b) b.lit = sort === SORT.FLATS || floors > 2 && x < 0.5 ? LIT.STAIR : LIT.ROOM; return t; };
+    const light = t => { for (const b of Array.isArray(t) ? t : [t]) if (b) b.lit = flats || floors > 2 && x < 0.5 ? LIT.STAIR : LIT.ROOM; return t; };
     if (L / S > 3.4 && S < 1 && L > 2.1) { if (!home && h < 0.9 && x < 0.6) { const t = line('duct_run', 1.2, { across: 1, high: false }); if (t.length) return t; } return wallish(); }
     if (A < 0.75 && h > 0.75) return home && old ? as(x < 0.42 ? 'chimney_brick' : x < 0.7 ? 'chimney_stucco' : x < 0.84 ? 'chimney_metal' : 'flue_twin') : as(x < 0.4 ? 'flue_twin' : x < 0.7 ? 'flue_heater' : home ? 'chimney_metal' : 'duct_elbow', { high: x < 0.7 });
     if (A < 0.6) return as(h > 0.55 ? x < 0.4 ? 'vent_turbine' : x < 0.7 ? 'flue_heater' : 'vent_gooseneck' : x < 0.5 ? 'vent_box' : x < 0.8 ? 'vent_mushroom' : 'vent_gooseneck', { high: h > 0.3 });
@@ -159,7 +176,7 @@ const CHAIRS = ['deck_adirondack_red', 'deck_adirondack_teal', 'deck_adirondack_
 function terrace(out, F, R, r, sort, china, put, thing) {
   const luck = R(), high = clamp((r.y + (F.points[0]?.[2] ?? 0) - 32) / 45, 0, 1), chance = [0.09, 0.07, 0.12, 0.42, 0.04, 0.06, 0, 0.02][sort] * (china ? 0.5 : 1) * (1 + 1.5 * high); if (luck > chance || F.area < 26) return; const span = (a, b) => a + (b - a) * R(), one = l => l[Math.floor(R() * l.length)], way = F.sheds[0] ?? out.hatch;
   let best = null; for (const [w, d] of [[7.2, 5.0], [6.4, 4.8], [5.2, 4.2], [4.4, 3.6], [3.6, 3.0], [3.0, 2.6]]) { if (w * d > F.area * 0.5) continue; for (let i = 0; i < 18; i++) { const p = F.points[Math.floor(R() * F.points.length)], turned = R() < 0.5, q = rect(p[0], p[1], turned ? d : w, turned ? w : d, 0), y = F.fits(q, 0.32, 0.3); if (y === null) continue; const near = way ? Math.hypot(way.u - q.u, way.v - q.v) : 0, sc = -near * 0.12 + (p[3] > 0.6 ? 0.4 : p[3] < 0.35 ? 0.3 : 0) + R() * 0.5; if (!best || sc > best.sc) best = { sc, q, y }; } if (best) break; } if (!best) return;
-  const { q, y } = best, W = q.hw * 2, D = q.hd * 2, look = LOOKS[Math.floor(R() * LOOKS.length)], top = y + 0.16, deck = { u: q.u, v: q.v, w: W, d: D, y: top, look, lamps: R() < 0.5, seed: R(), q }; F.take(q, y, 1.2); q.deck = 1; out.decks.push(deck);
+  const { q, y } = best, W = q.hw * 2, D = q.hd * 2, look = LOOKS[Math.floor(R() * LOOKS.length)], top = y + 0.16, deck = { u: q.u, v: q.v, w: W, d: D, y: top, look, lamps: R() < 0.5, seed: R(), q }; F.take(q, y, 1.2); q.deck = 1; out.decks.push(deck); const first = out.things.length;
   thing(NUMBER.deck_floor, q.u, q.v, y, 0, [W, 1, D], q, { dye: look.boards, piece: 1 });
   // The railing goes round it; it leaves a gap towards the way up, and is not needed at a wall.
   const go = way ? [way.u - q.u, way.v - q.v] : [0, -1], sides = [[1, 0, q.hd, W], [0, -1, q.hw, D], [-1, 0, q.hd, W], [0, 1, q.hw, D]].map(([tu, tv, off, L]) => ({ tu, tv, nu: tv, nv: -tu, off: off - 0.07, L: L - 0.14 })); for (const s of sides) { s.nu = -s.tv; s.nv = s.tu; const e = [q.u + s.nu * (s.off + 0.55), q.v + s.nv * (s.off + 0.55)]; s.wall = [-0.3, 0.3].every(f => { const p = [e[0] + s.tu * s.L * f, e[1] + s.tv * s.L * f], h = F.level(...p); return h === null ? false : h > y + 1; }) || F.sheds.some(b => Math.abs(b.u - e[0]) < b.hw + 0.2 && Math.abs(b.v - e[1]) < b.hd + 0.2); s.gate = 0; } const gate = sides.filter(s => !s.wall).sort((a, b) => (b.nu * go[0] + b.nv * go[1]) - (a.nu * go[0] + a.nv * go[1]))[0]; if (gate) gate.gate = 1;
@@ -176,6 +193,12 @@ function terrace(out, F, R, r, sort, china, put, thing) {
   // plants and the grill along the railing, their backs to it
   const alongside = name => { const K = KINDS[NUMBER[name]]; for (let i = 0; i < 6; i++) { const s = one(sides), e = span(-0.5, 0.5) * (s.L - K.w - 0.1), b = s.off - 0.12 - K.d / 2, x = s.nu * b + s.tu * e, z = s.nv * b + s.tv * e, a = Math.atan2(s.nu, s.nv); if (s.gate && Math.abs(e) < 0.9) continue; const t = on(name, x, z, a); if (t) return [t, s, x, z, a]; } return null; };
   if (R() < 0.45) { const g = alongside('deck_grill'); if (g) spot('cook', g[2] - g[1].nu * 0.75, g[3] - g[1].nv * 0.75, g[4] + Math.PI); } for (let i = 0, n = 1 + Math.floor(R() * 4); i < n; i++) alongside(one(['planter_long', 'planter_long', 'pot_shrub', 'pot_shrub', 'pots_herbs'])); for (const s of sides) if (!s.wall && R() < 0.6) { const e = span(-0.3, 0.3) * s.L, b = s.off - 0.38, x = s.nu * b + s.tu * e, z = s.nv * b + s.tv * e; if (had.every(o => clearOf(rect(x, z, 0.5, 0.5), o, 0))) spot('stand', x, z, Math.atan2(-s.nu, -s.nv), { at: 'rail' }); }
+  // Strings of small lamps from post to post: round the sides, on some across. Whatever stands below them is lit by them (lit 3, one chance for the whole terrace).
+  if (deck.lamps && !small && !out.things.some(t => t.shade)) {
+    const G = rng(r.seed * 31 + 977), x = q.hw - 0.16, z = q.hd - 0.16, C = [[-x, -z], [x, -z], [x, z], [-x, z]], hang = (i, j) => { const [a, b] = [C[i], C[j]].map(c => [q.u + c[0], q.v + c[1], top + 2.34]), dip = 0.06 + 0.05 * Math.hypot(b[0] - a[0], b[1] - a[1]); out.lines.push({ a, b, r: 0.0035, c: 0, dip }); out.strings.push({ a, b, dip, glow: deck.seed }); };
+    for (const c of C) thing(NUMBER.string_post, q.u + c[0], q.v + c[1], top, 0, [1, 1, 1], rect(q.u + c[0], q.v + c[1], 0.1, 0.1), { dye: look.c, piece: 1 }); hang(0, 1); hang(1, 2); hang(2, 3); if (G() < 0.55) hang(3, 0); if (G() < 0.6) hang(0, 2); if (G() < 0.3) hang(1, 3);
+    for (let i = first; i < out.things.length; i++) { out.things[i].lit = LIT.STRINGS; out.things[i].glow = deck.seed; }
+  } else deck.lamps = false;
 }
 
 // ---- what runs over the roof: cables from the dishes and aerials to the nearest edge and down the wall, conduits and gas pipes on blocks of wood

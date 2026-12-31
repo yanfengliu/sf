@@ -4,7 +4,7 @@ import { EXT, Group, merge, outside, release } from '../../../engine/batch.js';
 import { furnitureFor } from '../furniture.js'; import { decalTexture } from '../../decals.js'; import { KIND } from '../../kit.js';
 import { THING } from './block.js'; import { KINDS } from './kinds.js'; import { PANE } from './far.js'; import { BAND, DITHER, READ } from './table.js';
 
-const TURBINE = KINDS.findIndex(k => k.name === 'vent_turbine');
+const TURBINE = KINDS.findIndex(k => k.name === 'vent_turbine'), WASH = ['wash_shirt', 'wash_sheet'].map(n => KINDS.findIndex(k => k.name === n));
 const VERT = /* glsl */`${READ} in vec3 position; in vec4 normal; in vec4 aCol; in vec4 aMat; in vec3 aUv;
 #ifndef SHADOW
 out vec4 vCol; flat out vec3 vTint; flat out vec4 vMat; out vec3 vUv; out vec3 vObj; out vec3 vObjN; flat out vec4 vSelf; flat out vec3 vEye; flat out vec2 vHalf;
@@ -14,6 +14,7 @@ flat out float vFade;
 float spin(Thing t, float time) { return t.kind == ${TURBINE} && position.y > 0.297 ? time * (5.0 + 5.0 * uWind.z * (0.6 + 0.8 * t.seed)) + t.seed * 6.0 : 0.0; }
 vec3 around(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
 vec3 stirred(Thing t, float time) {
+  if (t.kind >= ${WASH[0]} && t.kind <= ${WASH[1]}) { float h = max(0.0, -position.y), k = t.seed * 40.0, a = (0.05 + 0.16 * uWind.z) * sin(time * (1.5 + t.seed) + k) + 0.10 * uWind.z * sin(time * 3.7 + k * 1.3 + position.x * 5.0); return position + vec3(0.02 * uWind.z * sin(time * 2.9 + k) * h, 0.0, a * h); } // washing swings below its line
   vec3 p = t.kind == ${TURBINE} ? around(position, spin(t, time)) : position; if (aMat.z != ${KIND.LEAF}.0) return p;
   float h = max(0.0, p.y - 0.15), k = t.seed * 40.0; p.xz += (uWind.xy * 0.03 + 0.02 * vec2(sin(time * 1.7 + k + p.y * 4.0), sin(time * 2.3 + k * 1.7 + p.x * 6.0))) * h * uWind.z; return p;
 }
@@ -57,7 +58,7 @@ void main() {
   else if (kind == ${KIND.INTERIOR}) ao = 0.24;
   else if (kind == ${KIND.LIGHT}) { glow = aux * 24.0; rough = 0.3; }
   else if (kind >= 0) { c *= (0.93 + 0.14 * n1) * (1.0 + 0.10 * (n3 - 0.5)); rough = sat(rough + 0.12 * (n1 - 0.5)); }
-  if (kind != 21 && kind != 22) { float dust = up * up * (0.10 + 0.22 * smoothstep(0.35, 0.75, n1)); c = mix(c, vec3(0.20, 0.185, 0.16), dust * (1.0 - metal)); }
+  if (kind != 21 && kind != 22) { float dust = up * up * (0.10 + 0.22 * smoothstep(0.35, 0.75, n1)); c = mix(c, vec3(0.20, 0.185, 0.16), dust * (1.0 - metal)); if (flag == 0.0) under(c, glow, vSelf.y, N.y); }
   writeG(c, N, rough, metal, flag, glow, ao);
 }`;
 const SHADOW_FRAG = 'flat in float vFade; out vec4 o; void main() { o = vec4(1.0); }';
