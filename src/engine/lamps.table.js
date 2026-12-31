@@ -19,6 +19,6 @@ bool lampOld(vec2 foot) { return ((lampHash(foot) >> 8) & 255u) < 13u; }
 #endif
 `;
 // How a lamp shares out its light. c: 1 straight down, -1 straight up. q: 1 where its arm points, -1 behind it.
-//   0 flat glass under a hood (LED and cobra heads): most of it along the street, little behind, next to nothing above
+//   0 flat glass under a hood (LED and cobra heads): most of it along the street, little behind, next to nothing above; some leaves level or a little upwards, because arms and streets tilt and glass gets dirty: that is what is seen of them from a hill or across the bay
 //   1 globes and acorns   2 lanterns under a roof   3 pendants with a glass drop
-export const spread = (cls, c, q) => { const s = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, m = (a, b, t) => a + (b - a) * t; return cls === 0 ? (0.42 + 0.58 * s(0.97, 0.5, c)) * s(0.03, 0.26, c) * m(0.3, 1, s(-0.75, 0.25, q)) * (1 - 0.25 * Math.max(q, 0)) + 0.010 : cls === 1 ? m(0.22, 1, s(-0.92, -0.1, c)) * m(1, 0.45, s(0.75, 1, c)) : cls === 2 ? s(-0.55, 0, c) * m(1, 0.4, s(0.75, 1, c)) + 0.01 : s(-0.28, 0.22, c) * (0.6 + 0.4 * s(0.95, 0.5, c)) + 0.02; };
+export const spread = (cls, c, q) => { const s = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, m = (a, b, t) => a + (b - a) * t; return cls === 0 ? (0.42 + 0.58 * s(0.97, 0.5, c)) * s(0.03, 0.26, c) * m(0.3, 1, s(-0.75, 0.25, q)) * (1 - 0.25 * Math.max(q, 0)) + 0.010 + 0.030 * s(-0.35, 0.05, c) : cls === 1 ? m(0.22, 1, s(-0.92, -0.1, c)) * m(1, 0.45, s(0.75, 1, c)) : cls === 2 ? s(-0.55, 0, c) * m(1, 0.4, s(0.75, 1, c)) + 0.01 : s(-0.28, 0.22, c) * (0.6 + 0.4 * s(0.95, 0.5, c)) + 0.02; };

@@ -6,7 +6,7 @@ import { dataTexture } from './batch.js';
 import { GRID, KELVIN, PHOTOCELL, REACH } from './lamps.table.js';
 
 // How a lamp shares out its light, as in lamps.table.js.
-export const SPREAD = /* glsl */`float spread(int cls, float c, float q) { return cls == 0 ? (0.42 + 0.58 * smoothstep(0.97, 0.5, c)) * smoothstep(0.03, 0.26, c) * mix(0.3, 1.0, smoothstep(-0.75, 0.25, q)) * (1.0 - 0.25 * max(q, 0.0)) + 0.010 : cls == 1 ? mix(0.22, 1.0, smoothstep(-0.92, -0.1, c)) * mix(1.0, 0.45, smoothstep(0.75, 1.0, c)) : cls == 2 ? smoothstep(-0.55, 0.0, c) * mix(1.0, 0.4, smoothstep(0.75, 1.0, c)) + 0.01 : smoothstep(-0.28, 0.22, c) * (0.6 + 0.4 * smoothstep(0.95, 0.5, c)) + 0.02; }
+export const SPREAD = /* glsl */`float spread(int cls, float c, float q) { return cls == 0 ? (0.42 + 0.58 * smoothstep(0.97, 0.5, c)) * smoothstep(0.03, 0.26, c) * mix(0.3, 1.0, smoothstep(-0.75, 0.25, q)) * (1.0 - 0.25 * max(q, 0.0)) + 0.010 + 0.030 * smoothstep(-0.35, 0.05, c) : cls == 1 ? mix(0.22, 1.0, smoothstep(-0.92, -0.1, c)) * mix(1.0, 0.45, smoothstep(0.75, 1.0, c)) : cls == 2 ? smoothstep(-0.55, 0.0, c) * mix(1.0, 0.4, smoothstep(0.75, 1.0, c)) + 0.01 : smoothstep(-0.28, 0.22, c) * (0.6 + 0.4 * smoothstep(0.95, 0.5, c)) + 0.02; }
 float sent(vec4 H, vec4 K, vec3 d) { int cls = int(K.z) & 7; float s = sqrt(max(1.0 - d.y * d.y, 1e-4)); return K.x * spread(cls, -d.y, dot(d.xz, vec2(cos(H.w), sin(H.w))) / s); } // light sent in direction d
 `;
 // Two numbers of four for each lamp. H: where its light comes from, where its arm points (angle from x towards z). K: strength, its light cell, manner + 8 x colour, height of the ground below.
