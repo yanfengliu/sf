@@ -9,7 +9,7 @@ import { M, SORTS } from './looks.js';
 import { TABLE as T } from './cell.js';
 
 // Nets that are drawn by themselves for the moment, because the lens is close (close/net.js): line of the room, number of the light they hang before, share of them that remains here.
-export const NETS = 3, nets = { uNets: { value: Array.from({ length: NETS }, () => new THREE.Vector4(-1, -1, 1, 0)) } };
+export const NETS = 3, nets = { uNets: { value: Array.from({ length: NETS }, () => new THREE.Vector4(-1, -1, 1, 0)) }, uRails: { value: Array.from({ length: NETS }, () => new THREE.Vector4()) } }, AWAY = [[0.005, 0.055], [-0.1, 1.3]]; // uNets: line of the room, light it hangs in front of, how much of the room's own is left, how the air pulls at it. uRails: where along its rail, because several windows can share one light (railOf in close/net.js). AWAY: from where to where before the wall a net is, metres, hanging and blown up
 // One shader for everything inside a house: patterns in real sizes, then the light of the room (light.js). The result is handed on as light given off, because the light pass knows only outdoor light; sunlight that comes in through a window is added there, from the same shadow maps as in the street.
 const IDS = Object.entries(M).map(([k, v]) => `const int ${k} = ${v};`).join(' ');
 // What hangs in a window is lit by the lamps of the street as well, or it would turn black where the painted panes show it. Worked out at the corners: a lamp is far away beside the width of a window. N: out of the window.
@@ -247,7 +247,7 @@ void give(vec3 L, vec3 E, vec3 N, float rough, float nz) { float top = max(max(L
 #define LEAFY false
 #endif
 #ifdef PLAIN
-in vec3 vStreet; uniform vec4 uNets[${NETS}];
+in vec3 vStreet; uniform vec4 uNets[${NETS}], uRails[${NETS}];
 #endif
 void main() {
   int m = vMat, s = vRoom;
@@ -259,7 +259,7 @@ void main() {
   vec3 P = vec3(dot(w.xz, r1.xy), w.y, dot(w.xz, r1.zw)), glow = vec3(0.0);
 #ifdef PLAIN
   if (m == GLASSY && nz > (vS.y > 100.0 ? 0.06 + 0.94 * pow(1.0 - min(abs(dot(N, V)), 1.0), 5.0) : 0.45)) discard; // of clear glass one sees as many points as it mirrors light
-  if (m == VEIL && vS.y < 1.5) { float keep = 0.72; for (int i = 0; i < ${NETS}; i++) if (abs(uNets[i].x - float(s)) < 0.5 && abs(uNets[i].y - vS.w) < 0.5) keep *= uNets[i].z; if (nz > keep) discard; } else if (m == VEIL && vS.y > 3.5 && vS.y < 4.5 && vUv.w == 0.0 && px.y > 0.004 && nz > 0.92) discard;
+  if (m == VEIL && vS.y < 1.5) { float keep = 0.72; for (int i = 0; i < ${NETS}; i++) if (abs(uNets[i].x - float(s)) < 0.5 && abs(uNets[i].y - vS.w) < 0.5 && abs(uNets[i].w - vS.z) < 0.5) { vec4 R = uRails[i]; vec2 d = vWorld.xz - R.xy, a = uNets[i].w > 0.5 ? vec2(${AWAY[1].map(v => v.toFixed(3))}) : vec2(${AWAY[0].map(v => v.toFixed(3))}); float z = (d.y * R.z - d.x * R.w) / length(R.zw); if (abs(dot(d, R.zw)) < 1.0 && z > a.x && z < a.y) keep *= uNets[i].z; } if (nz > keep) discard; } else if (m == VEIL && vS.y > 3.5 && vS.y < 4.5 && vUv.w == 0.0 && px.y > 0.004 && nz > 0.92) discard;
   bool odd = m == VEIL || m == GLOW || m == SCREEN; Look k = looks(odd ? PAINT : m, lin(vCol), odd ? vec4(vS.x, 0.0, 0.0, 0.0) : vS, vUv, px);
 #else
   Look k = looks(m, lin(vCol), vS, vUv, px);
