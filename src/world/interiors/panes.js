@@ -13,12 +13,12 @@ import { TABLE as T } from './cell.js';
 // Two materials over the same panes: one for whoever stands outside, one for whoever stands in the room and sees it mirrored in the dark window at night.
 export const PANE = { position: [Float32Array, 3], aN: [Int8Array, 4, true], aUv: [Int16Array, 4], aSd: [Uint8Array, 4], aRoom: [Uint16Array, 2] };
 
-// list: the panes of a room as cell.js gives them. slot: its line in the tables of light.
+// list: the panes of a room as cell.js gives them. slot: its line in the tables of light. A pane of an open window carries the places it has in the closed one, so that bars, dust and waves in the glass go with it.
 export function glassOf(list, slot) {
   const n = list.length * 4, g = { position: new Float32Array(n * 3), aN: new Int8Array(n * 4), aUv: new Int16Array(n * 4), aSd: new Uint8Array(n * 4), aRoom: new Uint16Array(n * 2), index: new Uint32Array(list.length * 6) }, b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
   list.forEach((p, i) => {
-    const w = Math.hypot(p.a[0], p.a[2]), f = -p.a[0] * p.n[2] + p.a[2] * p.n[0] < 0 ? -1 : 1; // the pane's own u runs with the outside on the right, as on the painted ones
-    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([s, t], j) => { const v = i * 4 + j, x = [p.c[0] + p.a[0] * s * f, p.c[1] + p.h * t, p.c[2] + p.a[2] * s * f]; for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], x[k]); b[3 + k] = Math.max(b[3 + k], x[k]); } g.position.set(x, v * 3); g.aN.set([p.n[0] * 127, 0, p.n[2] * 127, 0].map(Math.round), v * 4); g.aUv.set([s * w, t * p.h, w, p.h].map(k => Math.round(k * 512)), v * 4); g.aSd.set([p.seed ?? 0, p.frame ?? 1, p.side ?? 0, p.mark ?? 0], v * 4); g.aRoom[v * 2] = slot; });
+    const w = Math.hypot(p.a[0], p.a[2]), [pu, pv] = p.at ?? [0, 0], [W, H] = p.whole ?? [w, p.h], f = -p.a[0] * p.n[2] + p.a[2] * p.n[0] < 0 ? -1 : 1; // the pane's own u runs with the outside on the right, as on the painted ones
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([s, t], j) => { const v = i * 4 + j, x = [p.c[0] + p.a[0] * s * f, p.c[1] + p.h * t, p.c[2] + p.a[2] * s * f]; for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], x[k]); b[3 + k] = Math.max(b[3 + k], x[k]); } g.position.set(x, v * 3); g.aN.set([p.n[0] * 127, 0, p.n[2] * 127, 0].map(Math.round), v * 4); g.aUv.set([s * w + pu * f, t * p.h + pv, W, H].map(k => Math.round(k * 512)), v * 4); g.aSd.set([p.seed ?? 0, p.frame ?? 1, p.side ?? 0, p.mark ?? 0], v * 4); g.aRoom[v * 2] = slot; });
     const k = i * 4, ax = p.a[0] * f, az = p.a[2] * f; g.index.set(-az * p.n[0] + ax * p.n[2] > 0 ? [k, k + 1, k + 2, k, k + 2, k + 3] : [k, k + 2, k + 1, k, k + 3, k + 2], i * 6);
   }); return { g, n, ball: [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2, Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2 + 0.05] };
 }

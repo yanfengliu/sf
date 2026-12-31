@@ -12,7 +12,7 @@ globalThis.Worker = class {
 try {
   const I = Object.assign(Object.create(Interiors.prototype), {
     jobs: 0, houses: new Map(), queue: [], asks: new Map(),
-    stock: { rec: () => ({ y: 1 }), known: () => null }
+    stock: { rec: () => ({ y: 1 }), known: () => null }, openings: { tell() {} }
   });
   const w = I.hire(), i = 3, id = 24;
   const request = { i, id, part: 0, lod: 1 };

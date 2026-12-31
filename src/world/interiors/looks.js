@@ -11,6 +11,8 @@ export const sortOf = new Uint8Array(Object.keys(M).length); Object.values(SORTS
 export const pick = (R, list) => list[Math.min(list.length - 1, Math.floor(R() * list.length))], pack = c => { c = rgb(c); return (c[0] >> 5) << 5 | (c[1] >> 5) << 2 | c[2] >> 6; }, byte = v => Math.max(0, Math.min(255, Math.round(v * 255)));
 // A chance number both the pane outside and the curtain inside can work out from the seed of a window (0..255) without rounding differences.
 export const chanceOf = (seed, salt) => ((seed * 167 + salt * 59 + 13) % 256 * 181 + 77) % 256 / 255;
+// Half of all drapes have a net between them.
+export const netBehind = seed => chanceOf(seed, 9) < 0.55;
 
 const WHITES = ['#f2efe6', '#efe9dc', '#ece7dc', '#f0ece2', '#eae6dd', '#f3f1ea'], CREAMS = ['#ece0c6', '#f0e6d0', '#e9ddc8', '#e8dabf', '#f1e8d6'], TINTS = ['#c3cdb6', '#b8c9cc', '#c7cfd4', '#d8c8bb', '#dccda6', '#cfc7b6', '#bfc3b4', '#d6d2c8', '#cbb9a8', '#b9c4d2', '#d8cfae', '#cfc3bd'], DEEP = ['#7b8b7b', '#56677a', '#9a7565', '#8d8468', '#6a5a5a', '#87908f', '#7d7262', '#5f6f64', '#6b7f86', '#454f5a'];
 export const WOODS = { oak: '#ba9468', honey: '#b08656', fir: '#a07350', walnut: '#5f4433', mahogany: '#6b4032', maple: '#ceb087', dark: '#413026', teak: '#8d6444', white: '#e9e5db', painted: '#dcd6c8', pine: '#c79a5f', ebony: '#2a221d' };

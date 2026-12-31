@@ -7,6 +7,7 @@ import { roomsOf } from './walls.js';
 import { fitDrive } from './drive.js';
 import { fitDoors } from './hang.js';
 import { furnish } from './furnish.js';
+import { byHand } from './byhand.js';
 import { area, box, holds, within } from './shape.js';
 import { STEP, ceiling } from './lids.js';
 
@@ -17,9 +18,11 @@ export function layout(r, ops = openings(r), known = null) {
   // Keep the surveyed outline when a bay returns over the door.
   const survey = r.o2?.groveApron || ops.bayReturn ? { ...r, survey: true } : r;
   const P = lower(nameRooms(planOf(survey, ops, known))), W = roomsOf(P), F = furnish(P, W);
-  const L = { P, W, F };
+  const L = { P, W, F }, own = byHand(r); // a home arranged by hand
+  own?.furnish(L);
   if (r.o2?.groveApron) fitDrive(L);
   fitDoors(L);
+  own?.doors(P);
   return L;
 }
 

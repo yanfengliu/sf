@@ -4,6 +4,7 @@ import { HEADS, SPREAD, lampU } from '../../engine/lamps.near.js';
 import { GRID, PHOTOCELL, REACH } from '../../engine/lamps.table.js';
 import { INDOORS } from './light.js';
 import { HUNG, hinges } from './hinges.js';
+import { DRAUGHT, SPELL } from './draught.js';
 import { M, SORTS } from './looks.js';
 import { TABLE as T } from './cell.js';
 
@@ -13,16 +14,27 @@ const IDS = Object.entries(M).map(([k, v]) => `const int ${k} = ${v};`).join(' '
 const STREET = /* glsl */`
 #if defined(PLAIN) && !defined(SHADOW)
 ${PHOTOCELL} ${SPREAD} ${HEADS}
-uniform highp usampler2D tLampCell, tLampList; uniform float uLamps; uniform highp sampler2D tRoom; out vec3 vStreet;
+uniform highp usampler2D tLampCell, tLampList; uniform float uLamps; out vec3 vStreet;
 vec3 street(vec3 p, vec3 N) {
   vec3 sum = vec3(0.0); if (uLamps < 0.5 || uDusk > -2.2) return sum; ivec2 c = ivec2(floor((p.xz - vec2(${GRID.x0}.0, ${GRID.z0}.0)) / ${GRID.cell}.0)); if (c.x < 0 || c.y < 0 || c.x >= ${GRID.n} || c.y >= ${GRID.n}) return sum; uint e = texelFetch(tLampCell, c, 0).r; int n = int(e & 127u), first = int(e >> 7);
   for (int j = 0; j < n; j++) { int q = first + j, i = int(texelFetch(tLampList, ivec2(q & 2047, q >> 11), 0).r); vec4 H = headOf(i); vec3 l = H.xyz - p; float r2 = dot(l, l), nl = dot(N, l); if (nl <= 0.0 || r2 > ${(REACH * REACH).toFixed(1)}) continue; vec4 K = kindOf(i); float on = lampOn(K.y), t = r2 / ${(REACH * REACH).toFixed(1)}, r = sqrt(r2); t = 1.0 - t * t; sum += uTone[int(K.z) >> 3] * (on * t * t * sent(H, K, -l / r) * nl / (r * max(r2, 0.25))); }
   return sum / PI; }
 #endif
 `;
+// Net or drape before an open window, moved by the draught. The cloth is drawn as it hangs in still air; aUv: metres along the rail and above the middle of the window, its fold at this corner, length of the cloth. o: the way into the room.
+const CLOTH = /* glsl */`
+#ifdef PLAIN
+uniform highp sampler2D tRoom;
+${DRAUGHT}
+void sway(inout vec3 p, inout vec3 was, inout vec3 n, vec4 uv, float air, float q, vec2 o) { float pull = mod(air, 8.0) * 0.16, u = floor(air / 8.0) * ${SPELL / 32};
+  vec3 m = vec3(o.x, 0.0, o.y); float L = uv.w, f = uv.z, s = max(L * 0.5 - 0.01 - uv.y, 0.0); vec3 rail = p + vec3(0.0, s, 0.0) - m * f, a = blown(s, L, uv.x, pull, q, uTime, u), b = blown(s, L, uv.x, pull, q, uPrevTime, u), N0 = m * cos(a.z) + vec3(0.0, sin(a.z), 0.0), T0 = m * sin(a.z) - vec3(0.0, cos(a.z), 0.0); float out1 = dot(n, m), up = n.y;
+  p = rail + m * a.x - vec3(0.0, a.y, 0.0) + N0 * f; was = rail + m * b.x - vec3(0.0, b.y, 0.0) + (m * cos(b.z) + vec3(0.0, sin(b.z), 0.0)) * f; n = n - m * out1 - vec3(0.0, up, 0.0) + N0 * out1 - T0 * up; }
+#endif
+`;
 const VERT = /* glsl */`
 ${IDS}
 ${HUNG}
+${CLOTH}
 ${STREET}
 in vec3 position; in vec4 aN, aCol, aUv, aSd, aVis; in vec2 aRoom; flat out int vMat; flat out vec4 vS; out vec4 vUv;
 #ifndef SHADOW
@@ -34,8 +46,15 @@ void main() {
   vRoom = int(aRoom.x + 0.5); vCol = aCol.rgb / 255.0; vVis = aVis; vNear = vec3(mod(aRoom.y, 256.0) / 255.0, floor(aRoom.y / 256.0) / 255.0, aN.w < 0.0 ? 1.0 : aN.w);
 #endif
   vec3 p = position, was = p, n = aN.xyz; if (aN.w < 0.0) hung(int(0.5 - aN.w * 127.0), p, was, n); // the leaf of a door
-#if defined(PLAIN) && !defined(SHADOW)
-  vStreet = vec3(0.0); if (vMat == VEIL && aSd.w < 5.5) { vec4 ax = texelFetch(tRoom, ivec2(1, vRoom), 0), d = texelFetch(tRoom, ivec2(${T.LIGHT + 2} + int(aSd.w + 0.5) * 5, vRoom), 0); vec2 o = ax.xy * d.x + ax.zw * d.y; vStreet = street(p, -vec3(o.x, 0.0, o.y)); }
+#ifdef PLAIN
+#ifndef SHADOW
+  vStreet = vec3(0.0);
+#endif
+  if (vMat == VEIL && aSd.w < 5.5) { int r = int(aRoom.x + 0.5); vec4 ax = texelFetch(tRoom, ivec2(1, r), 0), d = texelFetch(tRoom, ivec2(${T.LIGHT + 2} + int(aSd.w + 0.5) * 5, r), 0); vec2 o = ax.xy * d.x + ax.zw * d.y; if (aSd.z > 0.5 && aSd.y < 2.5) sway(p, was, n, vUv, aSd.z, aSd.x / 255.0, o);
+#ifndef SHADOW
+    vStreet = street(p, -vec3(o.x, 0.0, o.y));
+#endif
+  }
 #endif
 #ifdef SHADOW
   if (vMat == VEIL) p -= toLight(p) * 0.3; // cloth does not stand in its own light: moved along the ray, its shadow in the room stays where it is
