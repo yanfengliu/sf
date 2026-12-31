@@ -1,6 +1,6 @@
 {
   "about": "One owner per file. The longest pattern that fits a path wins; regions/<name>/ belongs to the session region:<name>. Read by tools/own.mjs and tools/desk.mjs. Only the lead changes this table.",
-  "number": { "lead": 0, "engine": 1, "streets": 2, "buildings": 3, "interiors": 4, "plants": 5, "things": 6, "people": 7, "life": 8, "data": 9, "freeways": 10, "birds": 11, "cats": 12, "sound": 13, "bridge": 14, "roofs": 15 },
+  "number": { "lead": 0, "engine": 1, "streets": 2, "buildings": 3, "interiors": 4, "plants": 5, "things": 6, "people": 7, "life": 8, "data": 9, "freeways": 10, "birds": 11, "cats": 12, "sound": 13, "bridge": 14, "roofs": 15, "hill": 16 },
   "frozen": ["tools/build/**"],
   "made": {
     "about": "Which data files of public/ whose scripts write. They are not in git: committing releases a role's files as they lie there (.cache/released), and other people's test pages and the published city use only released ones. The lead's are always taken as they are.",
@@ -40,6 +40,7 @@
   "birds": ["docs/work/birds.md", "src/world/birds/**", "src/world/assets/birds.js", "tools/birdtest.mjs"],
   "cats": ["docs/work/cats.md", "src/world/assets/cats.js", "src/world/assets/cats/**", "tools/cattest.mjs"],
   "bridge": ["docs/work/bridge.md", "src/world/assets/landmarks/bridges.js", "src/world/assets/landmarks/bridge/**", "tools/bridgetest.mjs"],
+  "hill": ["docs/work/hill.md", "src/world/assets/landmarks/coit.js", "src/world/assets/landmarks/coit/**", "src/world/assets/hill.js", "src/world/assets/hill/**", "tools/hilltest.mjs"],
   "roofs": ["docs/work/roofs.md", "src/world/assets/roofs.js", "src/world/assets/roofs/**", "src/world/assets/furniture/roof.js", "tools/rooftest.mjs"],
   "sound": ["docs/work/sound.md", "tools/film/sound.mjs", "tools/film/sound/**", "tools/soundtest.mjs", "tools/film/join.mjs", "src/app/film/mp4.js"]
 }
