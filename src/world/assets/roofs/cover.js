@@ -21,7 +21,7 @@ void main() {
     w = vec3(O.x + p.x * co + p.y * si, y, O.y - p.x * si + p.y * co); N = vec3(nb.x * co + nb.z * si, nb.y, -nb.x * si + nb.z * co); along = k2 * vec2(length(S), length(T)); }
   float d = distance(w, uCam); vec3 e = (uCam - w) / d; float up = (part == 0.0 || part == 5.0 ? 0.0035 : 0.005) + d * 0.00012; w += N * min(up, 0.03) + e * d * 0.00006;
   // what is still coming into view, and what is about to end
-  vK = vec4(part, texelFetch(tNew, ivec2(q.y, 0), 0).r, C.x, 0.0); vAx = vec3(co, si, C.w); vP = vec4(p, along); vec3 mid = vec3(O.x, y, O.y); float g = distance(mid, uCam) * uZoom; vK.y *= part == 0.0 || part == 5.0 ? smoothstep(uFar, uFar * 0.72, g) : smoothstep(uFine.x, uFine.x * 0.72, g); if (vK.y <= 0.0) { gl_Position = vec4(2, 2, 2, 1); return; }
+  vK = vec4(part, texelFetch(tNew, ivec2(q.y, 0), 0).r, C.x, 0.0); vAx = vec3(co, si, C.w); vP = vec4(p, along); vec3 mid = vec3(O.x, O.z + A.z, O.y); /* one point for the whole piece: corners that went one by one would leave splinters */ float g = distance(mid, uCam) * uZoom; vK.y *= part == 0.0 || part == 5.0 ? smoothstep(uFar, uFar * 0.72, g) : smoothstep(uFine.x, uFine.x * 0.72, g); if (vK.y <= 0.0) { gl_Position = vec4(2, 2, 2, 1); return; }
   emit(w, w, N);
 }
 #endif`;

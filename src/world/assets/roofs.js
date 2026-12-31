@@ -81,7 +81,11 @@ export class Roofs {
   // What counts for a block: its distance; through a long lens, for whatever lies where that looks, as much less as it brings it closer. A little beside the picture counts as well, for the lens turns: the longer it is, the less.
   aim(zoom = this.zoomNow()) { const c = this.engine.camera, { x, y, z, w } = c.quaternion, a = Math.tan(c.fov * Math.PI / 360) * Math.hypot(1, c.aspect || 1.78), r = this.ray; r.x = -2 * (x * z + w * y); r.y = -2 * (y * z - w * x); r.z = 2 * (x * x + y * y) - 1; r.wide = a * 1.15 + 0.03 + 0.09 * zoom; }
   ahead(q, eye) { const r = this.ray, a = q[0] - eye.x, b = q[1] - eye.y, c = q[2] - eye.z, t = a * r.x + b * r.y + c * r.z; return t > 0 && Math.hypot(a - t * r.x, b - t * r.y, c - t * r.z) < t * r.wide + q[3] + 40; }
-  weigh(q, eye, zoom) { const d = this.gap(q, eye); return zoom < 1 && d > 0 && this.ahead(q, eye) ? d * zoom : d; }
+  // A film also tells the lens of the next seconds (eye.lens), in the measure of the houses, which come at most three times as near. Here that lens counts in full, and what lies in both views counts once.
+  weigh(q, eye, zoom) {
+    const L = eye.lens; if (L && this.eyed !== eye) { this.eyed = eye; this.spot = { x: eye.x, y: eye.y, z: eye.z, also: eye.also, haste: eye.haste }; } const d = this.gap(q, L ? this.spot : eye); if (!(d > 0)) return 0; let k = zoom < 1 && this.ahead(q, eye) ? zoom : 1;
+    if (L) { const a = q[0] - eye.x, b = q[1] - eye.y, c = q[2] - eye.z, t = a * L.u[0] + b * L.u[1] + c * L.u[2]; if (t > 0 && Math.hypot(a - t * L.u[0], b - t * L.u[1], c - t * L.u[2]) < t * L.wide + q[3] + 12) k = Math.min(k, L.k * Math.max(1 / 3, zoom)); } return d * k;
+  }
   // Blocks of the town that have come since: in which square each of them lies.
   meet() { const T = this.sf.town; if (T?.T) for (; this.runs < T.runs.length; this.runs++) { const k = this.runs, [a, b] = T.runs[k]; this.squares.add('t' + k, ...centre(T.T, a - T.T.from)); this.place('t' + k, T.ball.slice(k * 4, k * 4 + 4), { run: k }, b - a); } }
   // How far the things of a block have come into view.
@@ -136,14 +140,16 @@ export class Roofs {
   put({ p, b, s }) { if (b) { p.way = false; this.stand(p, b); } else { p.paved = false; this.dress(p, s); } return weight(b ?? s); }
   // A block stands: what is seen from far away at once, small things and cables once it is near (tier).
   stand(p, b) {
-    if (p.on) return; Object.assign(b, { key: p.key, off: p.off, gap: 1e9, tiny: 0, skin: null, row: -1, row1: -1, line: -1 }); if (b.n0 && (b.row = this.lay(b.A.subarray(0, b.n0 * THING), b.n0, p.off)) < 0) { p.not = this.turns; return; }
+    if (p.on) return; Object.assign(b, { key: p.key, off: p.off, gap: 1e9, tiny: 0, skin: null, row: -1, row1: -1, line: -1, mute: -1 }); if (b.n0 && (b.row = this.lay(b.A.subarray(0, b.n0 * THING), b.n0, p.off)) < 0) { p.not = this.turns; return; }
     this.blocks.set(p.key, p.on = b); this.changed(); this.strings.due = true; this.squares.turn(p.key); this.tier(b, p.off);
   }
   tier(b, d) {
-    const reach = this.table.own.uReach.value, near = d < TINY * reach, n = b.n - b.n0; if (near === !!b.tiny || !b.n) return; if (!near && d < (TINY + 60) * reach) return; b.tiny = near ? 1 : 0;
-    if (near) { if (n) { b.row1 = this.lay(b.A.subarray(b.n0 * THING), n, d); if (b.row1 < 0) { b.tiny = 0; return; } } if (b.nl) b.line = this.lines.put(b.L, b.nl); }
+    const reach = this.table.own.uReach.value, near = d < TINY * reach, n = b.n - b.n0; if (near && b.tiny && b.line < 0 && b.mute !== this.turns && this.wire(b, d)) this.changed(); if (near === !!b.tiny || !b.n) return; if (!near && d < (TINY + 60) * reach) return; b.tiny = near ? 1 : 0;
+    if (near) { if (n) { b.row1 = this.lay(b.A.subarray(b.n0 * THING), n, d); if (b.row1 < 0) { b.tiny = 0; return; } } this.wire(b, d); }
     else { if (b.row1 >= 0) { this.table.give(b.row1, n); b.row1 = -1; } if (b.line >= 0) { this.lines.give(b.line, b.nl); b.line = -1; } } this.changed();
   }
+  // The cables of a block. While there is no room for them the block that counts as farthest gives up its own, unless this is the one; whoever goes without is asked again when eye or lens have changed.
+  wire(b, d) { while (b.nl && (b.line = this.lines.put(b.L, b.nl)) < 0) { const last = this.last(q => q.line >= 0); if (!last || last.off < d + 20) { b.mute = this.turns; return false; } this.lines.give(last.line, last.nl); last.line = -1; last.mute = this.turns; } return b.nl > 0; }
   // Room in the table for n things of a block that counts as `off` metres away. When it is full, the block that counts as farthest goes back to the shelf, unless this is the one.
   lay(A, n, off) { for (;;) { const row = this.table.put(A, n); if (row >= 0) return row; const last = this.last(q => q.row >= 0 || q.row1 >= 0); if (!last || last.off < off + 20) return -1; const p = this.places.get(last.key); this.drop(p); p.not = this.turns; } }
   // Nothing is let go because somebody looks elsewhere: a block stands until another needs its room.
