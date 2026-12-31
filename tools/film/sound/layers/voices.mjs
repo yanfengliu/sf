@@ -34,6 +34,20 @@ export function speak(n, d, who, L, run = () => 1, deep = () => 1, effort = 0.4)
 const evenly = (x, to = 0.12) => { let s = 0, k = 0; for (let i = 0; i < x.length; i++) if (abs(x[i]) > 1e-4) { s += x[i] * x[i]; k++; } return times(x, k ? to / sqrt(s / k) : 0); }; // everybody equally loud before they are placed
 const slow = (S, a = 0) => ({ run: t => clamp(S.speed(a + t) ** 0.42, 0.3, 1.1), deep: t => clamp(S.speed(a + t) ** 0.2, 0.62, 1) });
 
+// ---- whoever laughs in the flat, half a metre from the lens: hardly a voice, mostly breath. Air drawn in at the sight of the parrot, then hah, and a smaller hah. In real laughter a vowel lasts about 75 thousandths of a second between two breaths, the next one comes after 210 to 220, each is weaker, and surprise has more breath in it than voice (Provine and Yong 1991 and later studies). Here each falls on a shake of the trunk in the picture (SHAKE: sin(27 t) in src/world/life/athome.js). People of a film move by its own seconds, so nothing is slowed
+const SHAKE = TAU / 27, OLD = { man: { f0: 118, size: 1 }, woman: { f0: 188, size: 1.14 }, child: { f0: 285, size: 1.34 } };
+export function laugh(S) {
+  const { N, M, cast } = S, out = stereo(N); if (!M.flat) return out; const room = new Hall(N, { size: 4.2, time: 0.7, high: 0.5, bright: 3600, low: 0.8, seed: 51 });
+  for (const p of cast.flat.homes?.flatMap(h => h.people ?? []) ?? []) { if (!p.laughs || p.laughs[0] > S.T) continue; const d = dice(`laugh ${p.look}`), [a, b] = p.laughs, mouth = Array.isArray(p.at) ? [p.at[0], p.at[1] + (p.age < 14 ? 1 : 1.45), p.at[2]] : [p.near[0], p.near[1] + 0.4, p.near[2]] /* at: on the floor; near: a place about them, a metre above it */, who = OLD[p.age < 14 ? 'child' : p.sex === 2 ? 'woman' : 'man'], n = secs(b - a + 0.35), first = ceil((a + 0.12) / SHAKE) * SHAKE - a, hits = []; for (let t = first, i = 0; t < b - a - 0.02 && i < 6; t += SHAKE, i++) hits.push([t, [1, 0.6, 0.42, 0.3, 0.22, 0.15][i], 1.62 - 0.19 * i]);
+    // the breath: air in an open mouth, which has its resonances like a voice, only wider. It swells before the vowel and runs out after it
+    const w = wander(n, 22, d), air = (E, F, bright) => { const y = new Float32Array(n), z = white(n, d); for (const [k, [hz, g]] of F.entries()) add(y, band(z, hz * who.size, 2.6 + k * 0.5), 0, g); add(y, high(z, 5200, 0.7), 0, bright); return times(y, curveOf(n, (t, i) => E(t) * exp(0.22 * w[i]))); };
+    const x = air(t => hits.reduce((v, [t0, g]) => v + g * (t < t0 ? ramp(t, t0 - 0.065, t0 - 0.005) ** 1.5 : exp(-(t - t0) / 0.062)), 0), [[720, 1], [1360, 1], [2560, 0.62], [3700, 0.42], [4700, 0.3]], 0.17); add(x, air(t => 0.34 * ramp(t, 0, 0.11) * (1 - ramp(t, 0.12, first - 0.075)), [[480, 0.35], [1620, 1], [2700, 0.9], [3900, 0.6]], 0.30));
+    const L = [{ len: hits[0][0], v: 0, F: [720, 1360, 2560], p: 1.6 }]; for (const [t0, g, q] of hits) { L.push({ len: 0.026, v: 0.8 * g, a: 0, p: q * 1.05 }, { len: 0.046, v: 0.55 * g, a: 0, F: [660, 1330, 2500], p: q * 0.93 }); L.push({ len: SHAKE - 0.072, v: 0, p: q * 0.86, F: [720, 1360, 2560] }); } L.push({ len: 0.2, v: 0 }); const y = speak(n, d, who, L, () => 1, () => 1, 0.12), size = z => { let s = 0; for (const v of z) s += v * v; return sqrt(s); }; add(x, y, 0, VOICE * size(x) / size(y));
+    place(S, out, evenly(x), a, mouth, { near: 0.5, fall: 0.8, bend: 0.3, veil: false, gain: 0.085, hall: [[room, 0.22, 0.45]] }); }
+  room.run(out, 0.7); return out;
+}
+const VOICE = 0.8; // how much voice there is in the breath of a laugh
+
 // ---- those who ride on the cable car
 export function riders(S) {
   const { N, T, M } = S, out = stereo(N), C = M.cab; if (!C) return out; const d = dice('riders'), hall = new Hall(N, { size: 3.4, time: 0.3, high: 0.5, bright: 3000, low: 0.8, seed: 71 }), at = p => t => C.frame(t)(p), o = { near: 1.0, fall: 0.8, bend: 0.4, hall: [[hall, 0.3, 0.4]] }, one = (who, L, t, p, g, effort) => { const len = 3.2, { run, deep } = slow(S, t), x = evenly(speak(secs(len), d, people[who](d), L, run, deep, effort)); place(S, out, x, t, at(p), { ...o, gain: g }); };
