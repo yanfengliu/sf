@@ -50,7 +50,7 @@ vec3 sunNear(vec3 rel, vec3 lift, vec3 F, float own, bool skin, vec3 wp, vec3 N,
   if (uShOn < 0.5) return vec3(1.0); vec3 q = vec3(0.0), s = vec3(1.0); float turn = fract(noise * 7.7 + 0.31); int l = -1;
   for (int i = 0; i < 2; i++) if (l < 0) { vec3 p = uFineM * rel + uFineO[i].xyz; if (uFineB[i].w * (1.0 - smoothstep(0.8, 1.0, length(p) / uFineR[i].w)) > turn) { l = i; q = p; } }
   shSkip = 0.0; if (l >= 0) { s = fineSun(l, q + uFineM * lift, uFineM * F, own * (1.0 - smoothstep(0.03, 0.15, dot(F, L))), skin, noise); if (s.r <= 0.0) return s; shSkip = uFineR[l].y - q.z; }
-  float far = sunBeyond(wp, N, L, noise); return s * (skin ? pow(vec3(far), vec3(0.62, 0.88, 1.0)) : vec3(far)); }
+  float far = sunBeyond(wp, N, L, noise); return s * (skin ? pow(vec3(far), vec3(0.86, 0.96, 1.0)) : vec3(far)); }
 float sunShadow(vec3 wp, vec3 N, vec3 L, float noise) { return sunNear((wp - uFineCam) - uFineLo, vec3(0.0), N, 0.0, false, wp, N, L, noise).b; }
 `;
 
