@@ -62,6 +62,16 @@ In the shadow pass a petal lies a seventh of a millimetre further in than in the
 
 `garden/hydrangea.js`: two of the three kinds of head are built of 122 and 138 separate flowers of four petals each with dark gaps between them, the third stays as the film knows it. On one bush stand young green heads, open ones, fading ones and old ones with brown rims, from under half to a little over the usual size, some of them hanging (`crowd()`). Each head has its own place between pink and purple (`ofHead()` in `garden/veg.js`). At the second level (4.5 to 15 m) a head shows the same flowers in the same places, one photograph each.
 
+### Ivy on steep ground
+
+The yards beside the crooked block are bare earth where they are steeper than about 29 degrees: 474 m² between Hyde and Leavenworth Street, 125 m² of it on the north side beside the steps, up to 50 degrees and 5 m high. `streets.js` paints them dark green, so from the road they were a black sheet with a sharp edge. `bank()` in `garden/bed.js` plants ivy on all of it: it takes a box, a height function, a function that says where something may grow, and the outlines of the houses, and works on a grid of 25 cm.
+
+It measures the slope only between open spots, or every kerb would count as steep. Small ledges inside a slope belong to it, pieces under 4 m² are left alone. The ivy lies in cushions along the ground's normal, thins out over 2.5 m where the ground gets level, leaves gaps in which dead stems and dry leaves lie, hangs over the kerb below and climbs the foot of a house in uneven tongues up to 2 m high, single runners half a metre ahead of them.
+
+New on the plants' sheet are two single leaves of ivy, `il0` old and `il1` young, last in the list so that nothing else moves. `ivyRun` in `garden/plants.js` makes shoots of them: one that lies on something, one in an arc, one that stands up. They break the outline of the slope against the house behind it.
+
+Planted: 2,563 pieces on the north side, 28 to 100 ms once, or 10,838 for the whole block in 80 to 120 ms. Eight more draw calls, shadows included, and on the page's own thread 0.04 ms a picture. On the card, in full HD on the stage page with the other half of the machine busy: 0.1 to 0.3 ms from the road, up to 0.4 ms for somebody who stands in it, medians of 72 pictures each way scatter by as much. A carpet is 68 triangles near, 28 from 15 m and 8 from 50 m, a shoot about 170 up to 12 m, 26 from there on and 20 from 40 m.
+
 ### Leaves and stems near the lens
 
 `garden/small/foliage.js` draws the leaves of the hydrangeas from about a metre on (a long lens earlier, never beyond 2.2 m), the same leaves in the same places as the garden's plain ones: `leaves()`, `pairs()` and `stemPaths()` in `garden/hydrangea.js` hand them out for both. Shape and veins in `small/leaf.js`: four sorts, each with teeth of unequal size and a picture that keeps the distance to the middle of the nearest vein, not the vein itself, so that a vein has a clean edge at any size.

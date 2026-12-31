@@ -27,7 +27,7 @@ import { Dew, lost } from '../src/world/assets/garden/small/dew.js';
 import { Bees } from '../src/world/assets/garden/small/bee/draw.js';
 import { Small, close, open } from '../src/world/assets/garden/small.js';
 import { FOOT, HALF, LONG, flowers, outline, spot } from '../src/world/assets/garden/small/petal.js';
-import { fillBed } from '../src/world/assets/garden/bed.js';
+import { bank, fillBed } from '../src/world/assets/garden/bed.js';
 import { HYD, store } from '../src/world/assets/garden/store.js';
 import { AWAY, DOME, PETAL, YOUNG, away, gardenMaterial, nearer } from '../src/world/assets/garden/veg.js';
 import { layout } from '../src/world/assets/garden/sheet.js';
@@ -183,6 +183,16 @@ if (workerData === 'dew') {
 }
 }
 if (workerData === 'town') {
+// ---- Ivy on steep ground: a walk, a slope of 40 degrees above it with a house in it, a lawn on top, a mound too small to count and a second one beside the walk
+{
+  const e = { sets: [] }, S = store(e), house = [[10, 4], [18, 4], [18, 11], [10, 11]], WALK = 14, FOOT = 13.9, TOP = 8, H = (x, z) => z >= FOOT ? 50 : z > TOP ? 50.2 + (FOOT - z) * 0.84 : 50.2 + (FOOT - TOP) * 0.84 + (Math.hypot(x - 25, z - 2) < 0.7 ? 1.2 * (0.7 - Math.hypot(x - 25, z - 2)) : 0), L = []; let stems = null; S.flush = () => {}; S.put = (name, m, tint) => L.push({ name, m: m.elements.slice(), tint }); S.mat = () => ({}); S.solo = geo => { stems = geo; };
+  const plant = (more = {}) => { L.length = 0; const o = bank(e, { box: [0, 0, 30, 20], heightAt: H, open: (x, z) => z < WALK, walls: [{ p: house }], seed: 2, ...more }); return { o, L: L.slice() }; }, a = plant(), b = plant(), at = q => [q.m[12], q.m[13], q.m[14]], inHouse = ([x, , z], d) => x > 10 + d && x < 18 - d && z > 4 + d && z < 11 - d, wall = ([x, , z]) => Math.hypot(Math.max(10 - x, 0, x - 18), Math.max(4 - z, 0, z - 11));
+  ok('ivy: the same twice', JSON.stringify(a.L) === JSON.stringify(b.L) && a.o.plants === a.L.length && a.L.length > 300, `${a.L.length} ${b.L.length}`); ok('ivy: whole numbers', a.L.every(q => [...q.m, ...q.tint].every(Number.isFinite)) && stems.getAttribute('position').array.every(Number.isFinite)); ok('ivy: it knows how much is steep', near(a.o.area, 30 * (WALK - TOP) - 8 * 3, 14), `${a.o.area}`);
+  ok('ivy: nothing in the house', a.L.every(q => !inHouse(at(q), 0.02)), `${a.L.filter(q => inHouse(at(q), 0.02)).length}`); ok('ivy: over the edge of the walk, not across it', Math.max(...a.L.map(q => q.m[14])) < WALK + 0.45 && a.L.some(q => q.m[14] > WALK && q.name === 'ivyWall') && a.L.every(q => q.name === 'ivyWall' || q.m[14] < WALK + 0.15), `${Math.max(...a.L.map(q => q.m[14]))}`); ok('ivy: it thins out on the lawn', Math.min(...a.L.map(q => q.m[14])) > TOP - 3 && a.L.some(q => q.m[14] < TOP - 0.5), `${Math.min(...a.L.map(q => q.m[14]))}`);
+  const lift = a.L.map(q => { const p = at(q); return [p[1] - H(p[0], p[2]), wall(p), q.name]; }); ok('ivy: it lies on the ground', lift.every(([y, d, name]) => name === 'ivyWall' || d < 0.05 || y > -0.5 && y < 0.5), `${lift.filter(([y, d, name]) => name !== 'ivyWall' && d >= 0.05 && !(y > -0.5 && y < 0.5)).length}`); ok('ivy: it climbs the foot of the house', lift.some(([y, d]) => y > 1 && d < 0.1) && lift.every(([y, d]) => y < 0.5 || d < 0.35) && Math.max(...lift.map(q => q[0])) < 2.6, `${Math.max(...lift.map(q => q[0]))}`);
+  { const g = Plants.ivyRun(layout())[0].build(), P = g.getAttribute('position').array; let far = 0, low = 9; for (let i = 0; i < P.length; i += 3) { far = Math.max(far, Math.hypot(P[i], P[i + 1], P[i + 2])); low = Math.min(low, P[i + 1]); } ok('ivy: a shoot lies on the wall, not in it, and is as long as it is asked to be', P.every(Number.isFinite) && low > -0.05 && far > 0.55 && far < 0.80, `${low} ${far}`); }
+  ok('ivy: none on level ground', plant({ heightAt: () => 50 }).L.length === 0 && plant({ box: [20, 0, 30, 4] }).L.length === 0);
+}
 // ---- Bees for everybody: a row of beds from the city's own gardener, a walker along it, and who is to be seen
 {
   const e = { sets: [], camera: { position: { x: 0, y: 0, z: 0 } } }, S = store(e), slope = x => 60 - x * 0.16, A = layout(), flowersOf = { lavender: [Plants.lavender(A)[0].flowers], agapanthus: [Plants.agapanthus(A)[0].flowers, Plants.agapanthus(A, 34, 0.35)[0].flowers], rose: [Plants.rose(A)[0].flowers], stars: [Plants.stars(A)[0].flowers, Plants.stars(A, 58)[0].flowers] }; S.flush = () => {};
