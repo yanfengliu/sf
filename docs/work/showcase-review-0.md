@@ -99,11 +99,26 @@ All rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, r
 | F-69 | A program for lashes is built although they are switched off | in work |
 | F-70 | A walker of a film who joins between two ticks has no footprints yet: the picture throws | in work, blocks |
 | F-71 | A walker who arrives at an exact second may stand up to two metres ahead, so pieces recorded apart do not fit | in work |
-| F-72 | Drivers and passengers never get their near faces: the head's place is kept in the vehicle's coordinates | in work |
+| F-72 | Drivers and passengers never get their near faces: the head's place is kept in the vehicle's coordinates | fixed, b675602, with a check that failed before |
 | F-73 | Residents who sit pay for every prop of every pose, 1.6 MB | in work |
 | F-74 | Near hands and faces are never let go down to their limit; a body without skin tone throws | in work |
 | F-75 | The grown-up who helps with homework props a hand in the air beside the table | in work |
 | F-76 | On the bridge's cable: hands 75 mm too high at every band, and reaching 54 m away in the last step of a turn | in work |
+
+## Found by the builders themselves
+
+Faults of their own that no reviewer saw. Kept here because each is a kind that comes back.
+
+| Who | What | State |
+| --- | --- | --- |
+| lead | A film waited before every picture for whatever a long lens made worth asking for: 250 blocks of roofs, seconds each, seen by nobody in the kitchen | worked round while recording; roofs mend it |
+| lead | A number where the film asked for a function: every film page threw for six minutes. The test had a stand-in, not the real thing | fixed, 961c80b |
+| yards | Rows of a table were given back but never joined, so it filled up with holes | fixed |
+| yards | An error thrown inside the renderer by a guest of it stopped the picture; guests are now caught one by one | fixed |
+| yards | An estimate read packed numbers without their scale | fixed |
+| yards | Without its file of washing the yards threw at every picture, and took the steam of the roofs with them | fixed, e53db17 |
+| faces | Single hairs were drawn before the shade in corners was worked out, so each counted as a small wall and darkened the edge of the hair | in work, not in any commit |
+| sound | The parrots called with their beaks shut | 8367d05, not yet seen |
 
 ## Verification
 
