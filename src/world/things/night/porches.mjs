@@ -1,0 +1,30 @@
+// node src/world/things/night/porches.mjs : a lamp at the front doors of the houses around Lombard and Hyde Street, where the page begins -> porches.js beside this file. Half a minute. Again when buildings.bin or the doors of buildings/house.js change.
+// In that quarter only one house in eight has a garage, so the rule for the rest of the city (a lamp beside the garage door) leaves its doors dark. Where a door is follows from the whole house, and a helper of the page would need twelve seconds for that: so it is worked out here.
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { unpack } from '../../../../tools/bake/pack.mjs';
+import { build } from '../../buildings/house.js'; import { doorsOf } from '../../buildings/doors.js'; import { openShops } from '../../buildings/shops.js';
+const HERE = path.dirname(fileURLToPath(import.meta.url)), WORLD = path.join(HERE, '../../../../public/world'), read = async f => unpack(fs.readFileSync(path.join(WORLD, f)));
+const dice = (n, k) => { n = Math.imul(n + 1, 0x9E3779B1) + k * 7919; n = Math.imul(n ^ n >>> 15, 0x2C1B3C6D); n = Math.imul(n ^ n >>> 12, 0x297A2D39); return ((n ^ n >>> 15) >>> 0) / 4294967296; };
+// From p along d: how far to the nearest of the triangles T, seen from either side; none within `most`: most.
+const cast = (T, p, d, most) => { for (const [a, e, f] of T) { const hx = d[1] * f[2] - d[2] * f[1], hy = d[2] * f[0] - d[0] * f[2], hz = d[0] * f[1] - d[1] * f[0], det = e[0] * hx + e[1] * hy + e[2] * hz; if (Math.abs(det) < 1e-9) continue; const sx = p[0] - a[0], sy = p[1] - a[1], sz = p[2] - a[2], u = (sx * hx + sy * hy + sz * hz) / det; if (u < 0 || u > 1) continue; const qx = sy * e[2] - sz * e[1], qy = sz * e[0] - sx * e[2], qz = sx * e[1] - sy * e[0], v = (d[0] * qx + d[1] * qy + d[2] * qz) / det; if (v < 0 || u + v > 1) continue; const t = (f[0] * qx + f[1] * qy + f[2] * qz) / det; if (t > 1e-4 && t < most) most = t; } return most; };
+const shops = openShops(await read('shops.bin')), first = (await read('buildings.bin'))[0].list.filter(r => !r.gone), out = [], sum = { doors: 0, ceiling: 0, wall: 0, hidden: 0 };
+first.forEach((r, i) => {
+  const q = shops.hero.get(i); if (q) r = { ...r, shops: q }; const list = [], g = build(r, 1, list), D = doorsOf(r, list).filter(d => d.kind === 'home'), many = r.un ?? 1, own = [];
+  D.forEach((d, k) => {
+    sum.doors++; if (dice(r.seed + k * 131, 51) > (many > 3 ? 0.92 : many > 1 ? 0.7 : 0.5)) return; // who shares a house keeps the light on for the others
+    const M = [(d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2], n = d.n, w = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) || 1, t = [(d.b[0] - d.a[0]) / w, (d.b[1] - d.a[1]) / w]; if (own.some(o => Math.hypot(o[0] - M[0], o[1] - M[1]) < 1.7)) return;
+    const T = []; for (let j = 0; j < g.idx.length; j += 3) { const P = [0, 1, 2].map(c => { const v = g.idx[j + c] * 3; return [g.pos[v], g.pos[v + 1], g.pos[v + 2]]; }); if (P.every(p => p[0] < M[0] - 5) || P.every(p => p[0] > M[0] + 5) || P.every(p => p[2] < M[1] - 5) || P.every(p => p[2] > M[1] + 5) || P.every(p => p[1] < d.y0 - 1) || P.every(p => p[1] > d.y0 + 5)) continue; const [a, b, c] = P; T.push([a, b.map((v, x) => v - a[x]), c.map((v, x) => v - a[x])]); }
+    const at = (s, o, y) => [M[0] + t[0] * s + n[0] * o, y, M[1] + t[1] * s + n[1] * o], back = [-n[0], 0, -n[1]], up = [0, 1, 0], free = p => { let k = 0; for (const a of [-0.7, -0.35, 0, 0.35, 0.7]) { const c = Math.cos(a), s = Math.sin(a), h = [n[0] * c + t[0] * s, -0.15, n[1] * c + t[1] * s]; if (cast(T, p, h, 1.8) >= 1.8) k++; } return k; };
+    const before = [1, -1].map(k => { const s = k * (w / 2 + 0.32); return [s, 3.5 - cast(T, at(s, 3.5, d.y0 + 1.95), back, 5)]; }), deep = Math.min(...before.map(q => q[1])); let lamp = null; // how far the wall beside the door stands before its leaf
+    if (deep > 0.5) { const o = Math.min(deep, 1.8) * 0.5, h = 1.2 + cast(T, at(0, o, d.y0 + 1.2), up, 2.6); if (h < 3.7) { const p = at(0, o, d.y0 + h - 0.1); if (free(p) >= 2) lamp = [p, 1]; } }
+    if (!lamp) { const L = before.filter(q => q[1] > -0.2 && q[1] < 0.6).map(([s, o]) => at(s, o + 0.12, d.y0 + 1.95)).concat([at(0, Math.max(0, deep < 0.6 ? deep : 0) + 0.12, d.y1 + 0.26)]).filter(p => free(p) >= 3 && cast(T, p, back, 1) < 0.4); if (L.length) lamp = [L[Math.floor(dice(r.seed + k * 131, 53) * Math.min(L.length, 2))], 0]; }
+    if (!lamp) { sum.hidden++; return; } own.push(M); sum[lamp[1] ? 'ceiling' : 'wall']++; out.push([lamp[0][0], lamp[0][2], lamp[0][1], Math.atan2(n[1], n[0]), lamp[1]]);
+  });
+});
+// Low and high bytes of x and z in 1/32 m from the corner of the quarter and of the height in 1/100 m, then the direction in 128 steps and whether it hangs under a ceiling.
+const X0 = -480, Z0 = -800; out.sort((a, b) => Math.floor(a[0] / 64) - Math.floor(b[0] / 64) || a[1] - b[1] || a[0] - b[0]); const V = out.map(([x, z, y, f, c]) => [Math.round((x - X0) * 32), Math.round((z - Z0) * 32), Math.round(y * 100), (Math.round(f / (2 * Math.PI) * 128) & 127) << 1 | c]); if (V.some(v => v.some(q => !(q >= 0 && q < 65536)))) throw new Error('a lamp lies outside'); const B = Buffer.from([[0, 0], [1, 0], [2, 0], [0, 8], [1, 8], [2, 8], [3, 0]].flatMap(([k, s]) => V.map(v => v[k] >> s & 255)));
+fs.writeFileSync(path.join(HERE, 'porches.js'), `// Lamps at front doors around Lombard and Hyde Street, made by porches.mjs beside this file: ${out.length}, of them ${sum.ceiling} under the ceiling of a porch, the others at the wall.
+const LAMPS = '${B.toString('base64')}';
+// -> tell(x, y, z, facing, hangs: 1 under a ceiling, 0 at a wall, number)
+export function porches(tell) { const B = Uint8Array.from(atob(LAMPS), c => c.charCodeAt(0)), n = B.length / 7, at = (k, i) => B[k * n + i] + B[(k + 3) * n + i] * 256; for (let i = 0; i < n; i++) { const f = B[6 * n + i]; tell(at(0, i) / 32 + ${X0}, at(2, i) / 100, at(1, i) / 32 + ${Z0}, (f >> 1) / 128 * 2 * Math.PI, f & 1, i); } }
+`);
+console.log(out.length, 'lamps', JSON.stringify(sum), fs.statSync(path.join(HERE, 'porches.js')).size, 'bytes');
