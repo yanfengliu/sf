@@ -45,7 +45,7 @@ export class Film {
   }
   // What the eyes mirror that the lens comes close to (mirror: the second of the film at which they are seen best): the city round them, taken once before the film from their own place, in its own light.
   async mirrors(from, to) {
-    for (const [name, o] of Object.entries(this.F.film.cast ?? {})) for (const t of [o.mirror ?? []].flat()) { const key = `${name} ${t} ${mark(this.plan)}`; if (o.off || t < from - 2 || t > to + 2 || this.mirrored?.has(key)) continue; if (!await this.go(t, { exact: true })) return; const q = this.q, h = q.dial.hour(t - q.start) ?? q.hour; await this.cast.by.get(name)?.mirror?.({ hour: (h % 24 + 24) % 24, day: q.dial.sun(t - q.start) ?? q.day }); (this.mirrored ??= new Set()).add(key); }
+    for (const [name, o] of Object.entries(this.F.film.cast ?? {})) for (const t of [o.mirror ?? []].flat()) { const key = `${name} ${t} ${mark(this.plan)}`; if (o.off || t < from - 2 || t > to + 2 || this.mirrored?.has(key)) continue; if (!await this.go(t, { exact: true })) return; const q = this.q, h = q.dial.hour(t - q.start) ?? q.hour; try { await this.cast.by.get(name)?.mirror?.({ hour: (h % 24 + 24) % 24, day: q.dial.sun(t - q.start) ?? q.day }); } catch (e) { if (!this.on) return; throw e; } if (!this.on) return; (this.mirrored ??= new Set()).add(key); }
   }
   // The same hour again is a hair later each time, or the people would not notice that it begins anew.
   anew(hour) { return hour + 1e-7 * (this.begun = ((this.begun ?? 0) + 1) % 1000); }
@@ -126,7 +126,7 @@ export class Film {
   pause() { this.playing = false; this.onChange?.(); }
   // Back to the page as it was.
   close(back = true) {
-    this.takes++; this.playing = this.busy = this.stale = false; if (!this.on) return; this.on = false; this.stage?.leave(); this.stage = null; this.cast?.leave(); this.cast = null; this.found = null; this.end(); const c = this.e.camera, w = this.was, { sf } = this; sf.eye = null; this.e.macro = null; c.near = w.near; if (c.view) c.clearViewOffset(); this.sheet?.getContext('2d').clearRect(0, 0, this.sheet.width, this.sheet.height); sf.frame = null; this.e.scale = w.scale; this.e.exposure.uEV.value = w.ev; if (w.local) this.e.exposure.uLocal.value.fromArray(w.local); document.body.classList.remove('film'); sf.resize();
+    this.takes++; this.playing = this.busy = this.stale = false; if (!this.on) return; this.on = false; this.stage?.leave(); this.stage = null; this.cast?.leave(); this.cast = null; this.found = null; this.end(); const c = this.e.camera, w = this.was, { sf } = this; sf.birds?.forget?.(); this.mirrored = null; /* what an eye mirrors takes 100 MB on the card; the next film takes it anew */ sf.eye = null; this.e.macro = null; c.near = w.near; if (c.view) c.clearViewOffset(); this.sheet?.getContext('2d').clearRect(0, 0, this.sheet.width, this.sheet.height); sf.frame = null; this.e.scale = w.scale; this.e.exposure.uEV.value = w.ev; if (w.local) this.e.exposure.uLocal.value.fromArray(w.local); document.body.classList.remove('film'); sf.resize();
     if (back) { c.position.copy(w.p); c.quaternion.copy(w.q); } c.fov = back ? w.fov : c.fov; c.up.set(0, 1, 0); if (!back) { const a = new THREE.Euler().setFromQuaternion(c.quaternion, 'YXZ'); a.z = 0; c.quaternion.setFromEuler(a); } sf.setTime(back ? w.hour : this.lit ?? w.hour, back ? w.day : this.q?.day ?? w.day); c.updateProjectionMatrix(); this.e.reset(); sf.controls?.sync(); if (sf.controls) sf.controls.fov = c.fov; this.onChange?.();
   }
 

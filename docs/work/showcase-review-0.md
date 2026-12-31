@@ -64,7 +64,7 @@ All rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, r
 | F-36 | Which windows are lit changes where real rooms take over, 56 m away | in work |
 | F-37 | `clear()` does not find a window that `set()` stored by its place; `check-way.mjs` crashes | fixed, 42ea223 and c178192 |
 | F-38 | Bees and butterflies never come back once a film has been loaded; the cats and birds of the city had the same fault | in work |
-| F-39 | The mirrored city in a bird's eye keeps about 100 MB each on the card for good | in work |
+| F-39 | The mirrored city in a bird's eye keeps about 100 MB each on the card for good | fixed, d3ad50c and the commit after it: closing a film frees them |
 | F-40 | Freshly opened green hydrangea heads turn brown near the lens, withered ones get a green crown | in work |
 | F-41 | Hydrangeas between 4.5 and 15 m have 60 percent more triangles, also in the shadow map | open, to be measured on the card |
 | F-42 | What a film opens in the garden stays there; one flower loads both special trees | in work |
@@ -72,10 +72,10 @@ All rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, r
 | F-44 | Bees freeze in the air when the butterfly cannot be loaded | in work |
 | F-45 | Every garden material carries 2 KB of numbers that only a film needs | in work |
 | F-46 | The city never creates its cats, and a name is hidden by a method | fixed, 765d350 and 5f0c63f |
-| F-47 | A cat that cannot be finished leaves its meshes in the scene; every film leaves a pass of light | in work |
+| F-47 | A cat that cannot be finished leaves its meshes in the scene; every film leaves a pass of light | fixed, 05c5cb6 |
 | F-48 | A cast that has been overtaken by a newer one sends the newer one's birds off their branch | fixed, 3f5c5f4, `tools/playertest.mjs` |
 | F-49 | Leaves of the roost vanish between two rules of distance | in work |
-| F-50 | A take-off at second 0 or 10 exactly throws | in work |
+| F-50 | A take-off at second 0 or 10 exactly throws | fixed, d3ad50c |
 | F-51 | No gulls, though a film may ask for them | fixed, 7dc28b0 |
 
 ## Verification
