@@ -53,7 +53,7 @@ Slow motion pulls the sounds of the city down like a slowed tape, but not all th
 
 ## In the film's file
 
-The browser that records the films also packs the sound: AAC, 192 kbit/s, two sides. Where it cannot, Opus is used. The packed sound is unpacked again and laid over the original, so that a shift would be known and written into the file. Pictures and sound lie in turns of half a second (`into.mjs`, `join.mjs`, `src/app/film/mp4.js`). A film without sound comes out exactly as before. Pieces of a long film are joined first and get their sound afterwards.
+The browser that records the films also packs the sound: AAC, 192 kbit/s, two sides. Where it cannot, Opus is used. The packed sound is unpacked again and laid over the original, so that a shift would be known and written into the file. Packing can also push a peak up: if one goes over -1 decibel, everything is packed once more, quieter by just that much. Pictures and sound lie in turns of half a second (`into.mjs`, `join.mjs`, `src/app/film/mp4.js`). A film without sound comes out exactly as before. Pieces of a long film are joined first and get their sound afterwards.
 
 ## The test
 
