@@ -7,15 +7,16 @@ import { depthSheet } from '../../../engine/common.js';
 // The maps share one atlas. Its fields go to the landmarks that are largest in the picture; a map that comes or goes fades, so nobody sees it happen.
 const SIZE = 4096, CELL = SIZE / 10 | 0, FADE = 0.35, WITHIN = 430; // cells of 409 texels; closer than WITHIN metres the cascades show the same
 const FIELDS = [...[[0, 0], [4, 0]].map(p => [...p, 4]), ...[[8, 0], [8, 2], [0, 4], [2, 4], [4, 4], [6, 4], [8, 4], [0, 6], [2, 6], [4, 6], [6, 6], [8, 6]].map(p => [...p, 2]), ...Array.from({ length: 20 }, (_, i) => [i % 10, 8 + (i / 10 | 0), 1])].map(([x, y, w]) => ({ x: x * CELL, y: y * CELL, w: w * CELL, size: w === 4 ? 0 : w === 2 ? 1 : 2, tile: null }));
+export const LATE = 32; // first number of the landmarks that come and go
 const FROM = [650, 200, 24]; // from how many pixels across a landmark deserves a field of each size
 
 export class SunMap {
   constructor(engine) {
-    this.e = engine; this.tiles = [null]; this.last = new THREE.Vector3(); this.cam = new THREE.OrthographicCamera(); this.queue = new Set(); this.count = 0; this.next = 1; this.late = 64; // numbers below 64 fit into what Geo writes (tags.js); the landmarks that come and go get theirs above
+    this.e = engine; this.tiles = [null]; this.last = new THREE.Vector3(); this.cam = new THREE.OrthographicCamera(); this.queue = new Set(); this.count = 0; this.next = 1; this.late = LATE; // numbers up to 31 are all that Geo can write (tags.js), they belong to the sets; the landmarks that come and go get theirs above, on the way to the graphics card
     this.rt = new THREE.WebGLRenderTarget(SIZE, SIZE, { depthBuffer: true, format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); const d = this.rt.depthTexture = new THREE.DepthTexture(SIZE, SIZE, THREE.FloatType); d.minFilter = d.magFilter = THREE.LinearFilter; d.compareFunction = THREE.GreaterEqualCompare; sunU.tLm.value = d;
     this.T = new Float32Array(MAPS * 16); for (let i = 0; i < MAPS; i++) this.T[i * 16 + 14] = 1; const t = this.table = new THREE.DataTexture(this.T, 4, MAPS, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; sunU.tLmM.value = t;
   }
-  number(t, late) { t.id = late ? this.late++ : this.next++; if (t.id >= MAPS || !late && t.id > 31) throw new Error('no more numbers for the sunlight maps of landmarks'); this.tiles[t.id] = t; return t.id; }
+  number(t, late) { t.id = late ? this.late++ : this.next++; if (t.id >= MAPS || !late && t.id >= LATE) throw new Error('no more numbers for the sunlight maps of landmarks'); this.tiles[t.id] = t; return t.id; }
   // The ball a landmark fits into -> the number for Geo.setTile. weight: how much finer than others of its size it should be.
   reserve(sphere, weight = 1, late = false) { return this.number({ sphere, weight, scene: new THREE.Scene(), twins: [], field: null, on: 0, px: 0 }, late); }
   // A second structure of the same shape and orientation, moved by d, reads the same map.
