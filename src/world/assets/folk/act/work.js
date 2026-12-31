@@ -26,6 +26,17 @@ export class Upright extends Loose {
   }
 }
 
+// The same for feet with a height of their own ([x, z, yaw, y] each), and with a search for the posture that suits both hands.
+export class Stance extends Upright {
+  constructor(me, R, F) { super(me, R, F); this.foot.forEach((f, i) => { f.y = F[i][3] ?? 0; }); }
+  sit(t) { return this.me.probe(t, S => this.F.forEach(([x, z, yaw, y = 0], i) => S.foot[i].set(x, z, yaw, y))); }
+  // The nearest posture to t in which both hands (wrists W) are within reach and the weight is where it should be: tried in small steps, one thing after the other. most: how long each arm may be, as a share of itself; hang: see poise.
+  settle(t0, on, W, most, hang = 0) {
+    const A = this.L1 + this.L2, want = { ...t0 }, S = { share: .035, pitch: .09, bend: .08, side: .08, turn: .14, roll: .05 }, names = Object.keys(S), cost = t => { const pr = this.poise(t, on, W, t.share, hang); let c = 0; for (const n of names) c += ((t[n] - want[n]) / S[n]) ** 2; for (const i of [0, 1]) { const s = joint(pr, I.arm[i]), e = hypot(W[i][0] - s[0], W[i][1] - s[1], W[i][2] - s[2]) / A - most[i]; if (e > 0) c += (e / .010) ** 2; } return c; };
+    let t = { ...t0 }, c = cost(t); for (const h of [.6, .3, .15]) for (let n = 0; n < 5; n++) { let hit = false; for (const k of names) for (const s of [1, -1]) { const q = { ...t, [k]: t[k] + s * S[k] * h }; if (k === 'share' && (q.share > .985 || q.share < .80)) continue; const v = cost(q); if (v < c - 1e-3) { c = v; t = q; hit = true; break; } } if (!hit) break; } this.cost = c; this.poise(t, on, W, t.share, hang); return t;
+  }
+}
+
 // ---- a tool that both hands hold
 // Its frame [at, Y, Z] as an attitude, and how a hand lies in it.
 const flat = (y, z) => { const d = y[0] * z[0] + y[1] * z[1] + y[2] * z[2], v = plus(z, y, -d), l = 1 / (hypot(...v) || 1); return v.map(x => x * l); }, basis = ([, Y, Z], o) => { K.basis(o, Y[0], Y[1], Y[2], ...flat(Y, Z)); return o; };

@@ -32,6 +32,7 @@ export const S = new Sketch(), PROBE = new Sketch();
 let FX = 0, FY = 0, FZ = 0, CY = 1, SY = 0;
 export function stand(x, y, z, yaw) { FX = x; FY = y; FZ = z; CY = cos(yaw); SY = sin(yaw); YAW[1] = sin(yaw / 2); YAW[3] = cos(yaw / 2); }
 const W = (x, y, z, o) => { o[0] = FX + CY * x + SY * z; o[1] = FY + y; o[2] = FZ - SY * x + CY * z; return o; };
+export const outside = v => W(v[0], v[1], v[2], [0, 0, 0]); // a point of body space in the world of the posture that was made last
 export const inside = (x, y, z, o = [0, 0, 0]) => { const dx = x - FX, dz = z - FZ; o[0] = CY * dx - SY * dz; o[1] = y - FY; o[2] = SY * dx + CY * dz; return o; }; // and back
 export const pointAt = (i, x, y, z, o = [0, 0, 0]) => { K.rot(Q, i * 4, x, y, z, V); return inside(T[i * 3] + V[0], T[i * 3 + 1] + V[1], T[i * 3 + 2] + V[2], o); }; // a point fixed to a joint, seen from the body
 export const boneAt = (i, o = [0, 0, 0]) => inside(T[i * 3], T[i * 3 + 1], T[i * 3 + 2], o);

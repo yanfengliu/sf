@@ -3,8 +3,8 @@
 // The knob is no higher than the belt, so the arms come down to it: the right hand lies over the top, the ball in the hollow of the palm and the fingers hooked over the front, as on a gear stick; the left one closes round the shaft just below, with the latch before it under its fingers.
 // How the body stands is worked out for three slants of the lever and two loads and runs on one curve through them. Whoever pulls hangs back from it with the weight: the hips go back and down a moment before the lever comes, the left foot braces on the rest ahead, the arms are
 // long; when it is eased they follow it forward and stand up. Holding a rope that runs at 15 km/h with 150 to 250 N at the height of the belt takes a weight 15 to 25 cm behind the feet that push (a man of 80 kg), so that is how far back they are.
-import * as K from '../pose.js'; import { dice, drift } from './track.js'; import { Hand, Gaze, finish } from './hand.js'; import { joint } from './posture.js'; import { Upright, height, within, placed } from './work.js'; import { pick } from './garden.js'; import { atop, round, formed, close, touching } from './grips.js'; import { turnOf } from './table.js'; import { ready } from './solve.js'; import { weights } from './smooth.js'; import { together } from './flesh.js'; import { leverAt, PIVOT, LENGTH, HELD, PITCH, HANDLE } from '../../cablecar/lever.js';
-const { I } = K, D1 = Math.PI / 180, { sin, cos, min, max, hypot, atan2 } = Math, lerp = (a, b, t) => a + (b - a) * t, plus = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], unit = v => { const l = 1 / (hypot(v[0], v[1], v[2]) || 1); return [v[0] * l, v[1] * l, v[2] * l]; };
+import * as K from '../pose.js'; import { dice, drift } from './track.js'; import { Hand, Gaze, finish } from './hand.js'; import { Stance, height, within, placed } from './work.js'; import { outside } from './solve.js'; import { pick } from './garden.js'; import { atop, round, formed, close, touching } from './grips.js'; import { turnOf } from './table.js'; import { ready } from './solve.js'; import { weights } from './smooth.js'; import { together } from './flesh.js'; import { leverAt, PIVOT, LENGTH, HELD, PITCH, HANDLE } from '../../cablecar/lever.js';
+const D1 = Math.PI / 180, { sin, cos, min, max, hypot, atan2 } = Math, lerp = (a, b, t) => a + (b - a) * t, plus = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], unit = v => { const l = 1 / (hypot(v[0], v[1], v[2]) || 1); return [v[0] * l, v[1] * l, v[2] * l]; };
 // Where the feet are in the car, for whoever stands somewhere else than in one. LEFT: middle of the left hand, metres below the middle of the ball. GLOVE: leather between skin and iron. ROD: half the thickness of the latch.
 export const SPOT = [0, .735, -1.725], LEFT = .118, GLOVE = .0018, ROD = .006;
 const LOADS = [.35, 1.35], share = w => (w - LOADS[0]) / (LOADS[1] - LOADS[0]), PARTS = ['x', 'z', 'yaw', 'roll', 'pitch', 'low', 'bend', 'turn', 'side', 'nod', 'aheadL', 'aheadR', 'share'], LEAD = .13; // LEAD: seconds by which the body goes ahead of the hands
@@ -28,17 +28,9 @@ const fist = (b, i, [tilt, f], gap = 0, roll = 0) => formed(b, i, h => { const o
 const over = (b, i, tilt) => formed(b, i, h => atop(h, { ball: HANDLE.ball, bar: HANDLE.bar, tilt: tilt * D1, thick: GLOVE }));
 class Grasp extends Hand { fingers(L, w) { super.fingers(L, w); if (this.tight && this.squeeze > .001) close(L, this.tight, this.squeeze * w); } }
 
-// ---- how somebody stands to it
-class Stance extends Upright {
-  constructor(me, R, F) { super(me, R, F); this.foot.forEach((f, i) => { f.y = F[i][3]; }); }
-  sit(t) { return this.me.probe(t, S => this.F.forEach(([x, z, yaw, y], i) => S.foot[i].set(x, z, yaw, y))); }
-  // The nearest posture to t in which both hands (wrists W) are within reach and the weight is where it should be: tried in small steps, one thing after the other. most: how long each arm may be, as a share of itself; hang: see poise.
-  settle(t0, on, W, most, hang) {
-    const A = this.L1 + this.L2, want = { ...t0 }, S = { share: .035, pitch: .09, bend: .08, side: .08, turn: .14, roll: .05 }, names = Object.keys(S), cost = t => { const pr = this.poise(t, on, W, t.share, hang); let c = 0; for (const n of names) c += ((t[n] - want[n]) / S[n]) ** 2; for (const i of [0, 1]) { const s = joint(pr, I.arm[i]), e = hypot(W[i][0] - s[0], W[i][1] - s[1], W[i][2] - s[2]) / A - most[i]; if (e > 0) c += (e / .010) ** 2; } return c; };
-    let t = { ...t0 }, c = cost(t); for (const h of [.6, .3, .15]) for (let n = 0; n < 5; n++) { let hit = false; for (const k of names) for (const s of [1, -1]) { const q = { ...t, [k]: t[k] + s * S[k] * h }; if (k === 'share' && (q.share > .985 || q.share < .80)) continue; const v = cost(q); if (v < c - 1e-3) { c = v; t = q; hit = true; break; } } if (!hit) break; } this.cost = c; this.poise(t, on, W, t.share, hang); return t;
-  }
-}
 const Q0 = new Float64Array(4), basis = (f, o) => { K.basis(o, f.A[0], f.A[1], f.A[2], f.N[0], f.N[1], f.N[2]); return o; };
+
+// ---- the act
 const gripman = {
   body: 'stand', chest: true, *make(me) {
     const R = dice(me.p.seed * 173 + 29), k = me.b.k, now = leverOf(me, 0), mine = own(me), F = [[(.150 + R(-.012, .012)) * min(1, k), .285 * k, R(.04, .14), 0], [-R(.125, .150) * k, -R(.07, .11) * k, -R(.30, .46), 0]], D = new Stance(me, R, F), st = { D, F };
@@ -57,7 +49,7 @@ const gripman = {
     // ---- the eyes: on the street ahead, and now and then for a moment somewhere else
     const eye = me.lips + .06 * k, road = () => [R(-1.6, 1.6), eye - R(.5, 2.2), R(16, 34)], G = st.gaze = new Gaze(road(), .90, .5), T = R(50, 70); let c = R(3, 6); while (c < T - 6) { const [p, sh, stay] = R.pick([road(), .90, 0], [road(), .90, 0], [[R(5, 9), eye - .4, R(6, 12)], .82, R(.8, 1.6)], [[-R(5, 9), eye - .4, R(6, 12)], .82, R(.8, 1.6)], [[-R(1.2, 2), eye - .5, R(1.5, 2.5)], .7, R(.7, 1.2)]); G.to(c, p, sh, .5); if (stay) G.to(c + stay, road(), .90, .5); c += stay + R(3.4, 7); } 
     // For tests: how far the fingers are from the iron, and the middle of each hand from its place.
-    st.touches = (pr, S) => { const { p } = me, c = cos(p.yaw), s = sin(p.yaw), W = v => [p.x + c * v[0] + s * v[2], p.y + v[1], p.z - s * v[0] + c * v[2]], f = st.now, rod = (a, l, r) => ({ a: W(a), b: W(plus(a, f.A, l)), r }), L = [rod(plus(f.R, f.A, -.6), .6, HANDLE.bar), rod(f.R, .0001, HANDLE.ball)], o = []; if (mine) L.push(rod(plus(plus(f.R, f.A, HANDLE.latch[0] - LENGTH), f.N, lerp(HANDLE.gap[0], HANDLE.gap[1], f.squeeze)), HANDLE.latch[1] - HANDLE.latch[0], ROD)); for (const i of [0, 1]) touching(me.b, pr, i, L, GLOVE).forEach((d, j) => { if (d < 0 || !i || j === 1 || j === 2) o.push([`${'LR'[i]} finger ${j}`, d]); }); void S; return o; };
+    st.touches = pr => { const W = outside, f = st.now, rod = (a, l, r) => ({ a: W(a), b: W(plus(a, f.A, l)), r }), L = [rod(plus(f.R, f.A, -.6), .6, HANDLE.bar), rod(f.R, .0001, HANDLE.ball)], o = []; if (mine) L.push(rod(plus(plus(f.R, f.A, HANDLE.latch[0] - LENGTH), f.N, lerp(HANDLE.gap[0], HANDLE.gap[1], f.squeeze)), HANDLE.latch[1] - HANDLE.latch[0], ROD)); for (const i of [0, 1]) touching(me.b, pr, i, L, GLOVE).forEach((d, j) => { if (d < 0 || !i || j === 1 || j === 2) o.push([`${'LR'[i]} finger ${j}`, d]); }); return o; };
     return finish(st, T);
   },
   at(me, S, st, t, time) {
