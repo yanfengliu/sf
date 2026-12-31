@@ -38,7 +38,7 @@ void main() {
   // The other bricks stand in the light as balls of the same size, and the floor under the brick lies in its shade.
   float ao = 1.0; for (int j = 0; j < ${N} * uOne; j++) if (j != i) ao *= past(p, N, uB[j]); float low = 0.5 - 0.5 * N.y; ao *= 1.0 - 0.7 * low * exp(-max(p.y, 0.0) / 0.05); vec3 E = vec3(0.0); for (int j = 0; j < uOne; j++) E = lightAt(p, N); E *= ao;
   float nv = sat(dot(N, V)), F = 0.035 + 0.55 * pow(1.0 - nv, 5.0); vec3 R = reflect(-V, N), seen = vec3(0.0); if (dot(R, G) < 0.0) R = normalize(R - G * dot(R, G) * 1.05); for (int j = 0; j < uOne; j++) seen = seen1(uSlot, roomAt(p + G * 1e-3), planOf(R), mix(0.17, 0.32, bare), 1.0, vec4(1.0));
-  give(alb * E * (1.0 - F) + seen * F * ao * mix(1.0, 0.5, bare), E, N, nz);
+  vec3 D = alb * E * (1.0 - F); give(D + seen * F * ao * mix(1.0, 0.5, bare), D, E, N, nz);
 }`;
 
 export const LOOK = { vert: VERT, frag: FRAG, shadowFrag: SHADE };

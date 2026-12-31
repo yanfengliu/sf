@@ -1,6 +1,7 @@
 // What a thing sees of its surroundings when one looks at it from a hand's breadth: the light of the room (../light.js), the sun with its finest shadows (engine/macro.js), and the other things on the same table, which stand too close to be left out of a mirror.
 // Everything here is reckoned in the frame of the set (set.js): metres from the middle of the filter's rim, y up, -z ahead of whoever pours.
 import { FINE } from '../../../engine/macro.js';
+import { TABLE } from '../cell.js';
 import { INDOORS } from '../light.js';
 import { DOWN, MUG, SLOPE, TIP } from './set.js';
 
@@ -27,6 +28,12 @@ vec3 paperAt(vec3 p, vec3 d) { const float K = ${num(SLOPE * SLOPE)}; float h = 
 #else
 vec3 paperAt(vec3 p, vec3 d) { return mix(vec3(0.20, 0.11, 0.050), vec3(0.50, 0.37, 0.23), smoothstep(-0.25, 0.30, d.y)) * (found(1).rgb * 0.55 + uSunCol * found(2).y * 0.10); }
 #endif
+#ifndef THREAD
+uniform float uBody;
+// The bars of a window in a small sharp mirror; the tables know only how large it is. A frame all round, and in the middle the rails of the two sashes.
+float barred(vec3 P, vec3 r, float blur) { float c = 1.0; int n = int(rT(uSlot, 3).a + 0.5); for (int i = 0; i < 2; i++) { if (i >= n) break; int q = ${TABLE.LIGHT} + i * 5; vec4 a = rT(uSlot, q), b = rT(uSlot, q + 1), d = rT(uSlot, q + 2); vec3 m = vec3(d.x, 0.0, d.y), C = a.xyz - P; float rn = dot(r, m), w = length(b.xy); if (a.w > 0.5 || rn > -0.02 || w < 0.05) continue; float t = dot(C, m) / rn; vec3 h = r * t - C; float u = abs(dot(h.xz, b.xy)) / w, v = abs(h.y), e = blur * t + 0.004; if (t < 0.0 || u > w + e || v > b.z + e) continue;
+  c *= 1.0 - 0.93 * max(smoothstep(w - 0.055 - e, w - 0.055 + e, u), max(smoothstep(b.z - 0.060 - e, b.z - 0.060 + e, v), 1.0 - smoothstep(0.030 - e, 0.030 + e, v))); } return c; }
+#endif
 // What a ray from p meets: the filter, the table, the kettle, or the room. blur: half the width of the cone that is asked for. The room itself is asked only once, for the ray as it goes on after its last mirror: the compiler of Windows writes that part out for every call, and with more of them it needs minutes.
 vec3 around(vec3 p, vec3 d, float blur) {
   const float R = 0.0548; float in0 = (p.y - ${num(TIP)}) * ${num(SLOPE)}, cup = 0.0, b1 = blur; vec3 q = p, d1 = d, add = vec3(0.0), k = vec3(1.0); // the answer is add + k times what the room shows from q along d1; cup: how much of the cone of rays goes into the filter or stays in it
@@ -49,8 +56,17 @@ vec3 around(vec3 p, vec3 d, float blur) {
 #ifdef THREAD
       if (m > 0.5) { vec3 x = d * (g - sqrt(max(uPot.w * uPot.w - l * l, 0.0))) - o; d1 = reflect(d, normalize(vec3(x.x, x.y * 0.25 + uPot.w * 0.20, x.z))); q = uPot.xyz + x * 1.02; b1 = 0.10; float s = sat(-d1.y * 4.0); k = vec3(0.60, 0.575, 0.54) * (1.0 - s); add = vec3(0.31, 0.195, 0.092) * found(0).rgb * s; } else // brushed steel, which mirrors the room as upright bands
 #endif
-      { m *= 0.8; add = mix(add, vec3(0.55, 0.53, 0.50) * found(0).rgb * 0.8, m); k *= 1.0 - m; } } }
-  return add + k * seen1(uSlot, roomAt(q), planOf(d1), b1, 1.0, vec4(1.0)); }
+      { m *= 0.8; add = mix(add, vec3(0.55, 0.53, 0.50) * found(0).rgb * 0.8, m); k *= 1.0 - m; } }
+#ifndef THREAD
+    if (uBody > 0.5) { // whoever pours: an upright body in dark wool, two hands' breadths behind the filter
+      vec2 o2 = (p.xz - vec2(-0.02, 0.43)) * vec2(4.9, 7.4), e2 = d.xz * vec2(4.9, 7.4); float a = max(dot(e2, e2), 1e-6), b = dot(o2, e2), h = b * b - a * (dot(o2, o2) - 1.0); if (h > 0.0 && b < 0.0) { float t = (-b - sqrt(h)) / a, m = smoothstep(0.0, 0.35 + blur * 4.0, sqrt(h / a)) * (1.0 - smoothstep(0.28, 0.42, p.y + d.y * t)); add = mix(add, vec3(0.105, 0.088, 0.070) * (found(0).rgb * 0.45 + uSunCol * found(2).z * 0.03), m); k *= 1.0 - m; } }
+#endif
+  }
+  vec3 P1 = roomAt(q), r1 = planOf(d1);
+#ifndef THREAD
+  if (b1 < 0.08) k *= barred(P1, r1, b1);
+#endif
+  return add + k * seen1(uSlot, P1, r1, b1, 1.0, vec4(1.0)); }
 // The sun's disc in a mirror of a certain roughness: how bright it is there beside the light that falls on a surface facing it. n: surface, v: to the eye, l: to the sun
 float glint(vec3 n, vec3 v, vec3 l, float r) { vec3 h = normalize(v + l); float a = max(r * r, 0.0012), nh = sat(dot(n, h)), nl = sat(dot(n, l)), nv = abs(dot(n, v)) + 1e-4, q = nh * nh * (a * a - 1.0) + 1.0, k = 0.5 * a; return a * a / (PI * q * q) * nl * 0.25 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k)); }
 // The same for steel that has been brushed: narrow across the strokes, wide along them. t: which way the strokes run
@@ -66,6 +82,7 @@ void main() { int i = int(gl_FragCoord.x); vec3 up = vec3(0.0, 1.0, 0.0); o = ve
 `;
 // Handing over to the light pass (see give() in ../material.js). give: it adds the sun on a dull surface. own: the thing has reckoned with the sun itself, so the surface is turned out of it by as little as will do.
 export const GIVE = /* glsl */`
-void give(vec3 L, vec3 E, vec3 N, float nz) { float top = max(max(L.r, max(L.g, L.b)), max(E.r, max(E.g, E.b))), st = clamp(ceil(sqrt(top / 64.0) * 4095.0), 1.0, 4095.0) / 4095.0, aux = st * st * 64.0; vec3 a = sqrt(clamp(L / aux, 0.0, 1.0)) + (vec3(nz, fract(nz * 7.31 + 0.31), fract(nz * 13.7 + 0.73)) - 0.5) / 255.0; a = max(a, 0.0); writeG(a * a, normalize(uTurn * N), 0.9, 0.0, 10.0, aux, 0.0); }
-void own(vec3 L, vec3 N, float nz) { float s = dot(N, uSunL); if (s > -0.01) N = normalize(N - uSunL * (s + 0.01)); give(L, vec3(0.0), N, nz); }
+// D: the part of L that is the thing's own colour in the light of the room. What it mirrors or lets through is no colour: were it stored as one, the sun would light it as if it were white paint (coffee that mirrors a window looked like plaster). So aux is made as much larger as L is brighter than D, and what is stored is as dark as the thing itself.
+void give(vec3 L, vec3 D, vec3 E, vec3 N, float nz) { const vec3 W = vec3(0.2126, 0.7152, 0.0722); float d = dot(D, W), top = max(max(L.r, max(L.g, L.b)), max(max(D.r, max(D.g, D.b)), max(E.r, max(E.g, E.b))) * (d > 1e-7 ? max(dot(L, W) / d, 1.0) : 1.0)), st = clamp(ceil(sqrt(top / 64.0) * 4095.0), 1.0, 4095.0) / 4095.0, aux = st * st * 64.0; vec3 a = sqrt(clamp(L / aux, 0.0, 1.0)) + (vec3(nz, fract(nz * 7.31 + 0.31), fract(nz * 13.7 + 0.73)) - 0.5) / 255.0; a = max(a, 0.0); writeG(a * a, normalize(uTurn * N), 0.9, 0.0, 10.0, aux, 0.0); }
+void own(vec3 L, vec3 N, float nz) { float s = dot(N, uSunL); if (s > -0.01) N = normalize(N - uSunL * (s + 0.01)); give(L, vec3(0.0), vec3(0.0), N, nz); }
 `;
