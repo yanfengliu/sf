@@ -36,8 +36,8 @@ vec3 sleek(int w, vec3 v, float hold) { float k = S(1, w).z * (1.0 - hold), c = 
 float held(int a, int b, float f) { return a > 3 ? 1.0 : a == 3 || b == 6 ? f : 0.0; }
 void skin(int a, int b, float k, int w, vec3 v, out vec3 p, out vec4 q) { vec4 qa = S(${BODY} + a * 2, w), qb = S(${BODY} + b * 2, w); p = mix(turn(qa, v) + S(${BODY + 1} + a * 2, w).xyz, turn(qb, v) + S(${BODY + 1} + b * 2, w).xyz, k); q = between(qa, qb, k); }
 #ifndef SHADOW
-out vec3 vRel;
-void send(vec3 r, vec3 was, vec3 n) { vRel = r; vWorld = r + uCam; vN = n; vCur = uNow * vec4(r, 1.0); vPrv = uWas * vec4(was, 1.0); gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * r, 1.0); }
+out vec3 vRel; flat out vec3 vHome;
+void send(vec3 r, vec3 was, vec3 n) { vRel = r; vHome = H(3).xyz; vWorld = r + uCam; vN = n; vCur = uNow * vec4(r, 1.0); vPrv = uWas * vec4(was, 1.0); gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * r, 1.0); }
 #else
 uniform vec4 uNearMap;
 // The ordinary maps are far too coarse for a bird to shade itself with: in them it stands a little behind itself. The fine map of a picture from very near (engine/macro.js) holds every feather.
@@ -45,6 +45,20 @@ void send(vec3 r, vec3 was, vec3 n) { if (uNearMap.w > 0.5) { gl_Position = proj
 #endif
 `;
 const DITHER = 'float dn = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrameNo, vec2(0.06711056, 0.00583715)))); if (vFade > 0.0 ? dn > vFade : dn < -vFade) discard;', DITHER_SHADE = 'float dn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (vFade > 0.0 ? dn > vFade : dn < -vFade) discard;';
+
+// The light of a house (home.js). vHome: row of tHome from 1 on, 0: under the open sky; how far it is in a room; whether a lit pane is beside it
+const HOMELY = /* glsl */`
+flat in vec3 vHome; uniform sampler2D tHome;
+vec3 from6(int x, vec3 n) { ivec2 o = ivec2(x, int(vHome.x) - 1); vec3 w = n * n; return w.x * texelFetch(tHome, o + ivec2(n.x > 0.0 ? 0 : 1, 0), 0).rgb + w.y * texelFetch(tHome, o + ivec2(n.y > 0.0 ? 2 : 3, 0), 0).rgb + w.z * texelFetch(tHome, o + ivec2(n.z > 0.0 ? 4 : 5, 0), 0).rgb; }
+// Hands a surface to the light pass. broad: the way its wider surroundings look, thru: what it lets through of the light behind it, noise: 0 to 1. Under the sky it is what writeX makes of it. In a room it gives off all its light but the sun's, as walls and people do (folk/light.js). In a window the two are mixed pixel by pixel. Beside a lit pane the light of that comes on top.
+void give(vec3 c, vec3 n, vec3 broad, float rough, float flag, uint extra, float ao, vec3 thru, float noise) {
+  if (vHome.x > 0.5) { vec3 m = normalize(broad + n * 0.5);
+    if (vHome.y > noise) { vec3 E = from6(0, m), V = normalize(vRel), L = c * E * ao + thru * from6(0, -m) + from6(0, reflect(V, n)) * (0.03 + 0.4 * pow(1.0 - sat(-dot(V, n)), 5.0)) * sat(1.6 - 1.8 * rough) * ao; float high = max(max(max(L.r, L.g), L.b), max(max(E.r, E.g), E.b)), k = min(1.0, max(1.0, ceil(sqrt(high / 64.0) * 4095.0)) / 4095.0), aux = k * k * 64.0; writeG(L / aux, n, rough, 1.0, 10.0, aux, 0.0); return; }
+    if (vHome.z > 0.5) { vec3 X = from6(6, m), amb = skyIrr(broad) * ao; if (lum(X) * uGain > lum(amb) * 0.05 * (0.3 + noise)) { X = (c * X * ao + thru * from6(6, -m)) * uGain; vec3 sum = c * amb + X; float hold = max(max(c.r, c.g), max(c.b, 1e-3)), most = max(max(sum.r, sum.g), max(sum.b, 1e-7)); writeG(sum / most * hold, broad, rough, 0.0, 0.0, max(most / hold - lum(amb) * 0.9, 0.0) / uGain, ao); return; } } }
+  writeX(c, n, rough, flag, extra, ao); }
+// By how much an eye that looks to n is darker in a room
+vec3 dimmed(vec3 n) { return vHome.y <= 0.0 ? vec3(1.0) : mix(vec3(1.0), min(from6(0, n) * uGain / max(skyIrr(n), vec3(1e-6)), vec3(4.0)), vHome.y); }
+`;
 
 // ---- feathers
 export const VANE_VERT = DRAW_ID + BIRD + VANE_GLSL + /* glsl */`
@@ -95,8 +109,8 @@ void main() {
 
 export const VANE_SHADE = `flat in float vFade; in vec2 vP; flat in vec4 vC, vD; uniform vec4 uNearMap;\n${VANE_GLSL}${BARB_GLSL}\nvoid main() { ${DITHER_SHADE} int k = int(vC.z + 0.5); float side = vP.y > 0.0 ? 1.0 : 0.0, wide = 2.0 * vC.y * (side > 0.5 ? vD.x : 1.0 - vD.x); if (uNearMap.w > 0.5) { vec2 X = dFdx(vP), Y = dFdy(vP); if (barbs(k, vP, vC.x, wide, side, vC.w, 0.5 * (length(X) + length(Y))).held < fract(dn + vC.w * 5.0)) discard; } else if (abs(vP.y) > wide * broad(k, vP.x / vC.x) * 0.97) discard; }`; // in the fine map loose barbs let light through as they do in the picture
 
-export const VANE_FRAG = VANE_GLSL + BARB_GLSL + SHLIGHT + GAIN + FINE + /* glsl */`
-flat in float vFade; in vec3 vRel, vT; in vec2 vP; flat in vec4 vA, vB, vC, vD; flat in vec2 vG; flat in int vKind, vPlume; uniform vec3 uLightDir, uSunCol; uniform highp sampler2D tKind, tPlume, tOver;
+export const VANE_FRAG = VANE_GLSL + BARB_GLSL + SHLIGHT + GAIN + FINE + 'in vec3 vRel;' + HOMELY + /* glsl */`
+flat in float vFade; in vec3 vT; in vec2 vP; flat in vec4 vA, vB, vC, vD; flat in vec2 vG; flat in int vKind, vPlume; uniform vec3 uLightDir, uSunCol; uniform highp sampler2D tKind, tPlume, tOver;
 const float TIPS[8] = float[8](0.0, 4.0, 7.0, 10.0, 13.0, 17.0, 22.0, 28.0);
 vec4 K(int i) { return texelFetch(tKind, ivec2(i, vKind & 255), 0); } // 17: the light that comes through a quill, how pale the shafts are; 18: tips of quills, how dark the inner vane begins; 19: inner vanes, how dark they get; 20: outer vanes; 21: inner vanes of the tail; 22: the usual colour of a quill from below, how much its own counts for the light through it; 23: dark edges on small feathers, pale edges on quills, how pale the barbs of the second colour end; 26: the pale tips of quills; 27: quills of a young bird, from which redness on it is one
 // How much of the sky a place on a small feather sees past those that lie over it or beside it: seen from so far beside a rim, d (below 0: under it), that is h higher, half of it and more or less. Worked out as the bird sits; its feathers move together.
@@ -115,18 +129,18 @@ void main() {
   float cover = vD.y, shown = quill ? smoothstep(-0.10, 0.25, s) : smoothstep(cover - 0.55, cover - 0.10, s); vec3 c;
   if (quill) { bool top = vD.z > 0.5 || k == 5 ? !under : true; float ahead = side; c = top ? vA.rgb : vB.rgb; float dusk = k == 3 ? smoothstep(0.55, 1.0, s) : k == 5 ? smoothstep(0.80, 1.0, s) * 0.6 : 0.35 * smoothstep(0.75, 1.0, s); vec4 K18 = K(18), K19 = K(19), K20 = K(20), K21 = K(21); c = mix(c, K18.rgb, dusk * (top ? 0.65 : 0.45)); if (top && k != 5) c = ahead < 0.5 ? mix(c, K19.rgb, mix(K18.w, K19.w, smoothstep(0.05, 0.70, r))) : mix(c, c * K20.rgb, K20.w * smoothstep(0.1, 0.8, r)); if (top && k == 5) c = mix(c, c * K21.rgb, K21.w * smoothstep(0.2, 0.9, r) * (1.0 - s)); if (!top) c = mix(c, vec3(0.055, 0.050, 0.030), 0.55 * smoothstep(0.62, 1.0, 1.0 - edge)); else c = mix(c, vec3(0.30, 0.285, 0.265), K(23).y * smoothstep(0.80, 0.97, 1.0 - edge) * (k == 3 ? 0.3 : 1.0)); }
   else { float worn = vD.w, m = worn <= 0.0 ? 0.0 : worn >= 1.0 ? 1.0 : smoothstep(1.0 - worn * 0.75 - 0.14, 1.0 - worn * 0.75 + 0.14, s + 0.16 * (b.own - 0.5) - 0.10 * r); c = mix(vA.rgb, vB.rgb, m); vec4 K23 = K(23); c *= mix(1.0, 0.30, K23.x * (1.0 - m * step(0.001, K23.z)) * smoothstep(0.35, 0.95, 1.0 - edge)); if (K23.z > 0.0 && m > 0.0) { float end_ = max(smoothstep(0.35, 1.0, 1.0 - edge), smoothstep(0.70, 1.0, s)); end_ *= end_; c = mix(c * mix(1.0, 0.80, m), min(c * 1.15 + vec3(0.12, 0.085, 0.060), vec3(0.8)), m * K23.z * end_ * (0.6 + 0.8 * b.own)); } /* a red barb is deepest at its root and ends in salmon */ bool flat_ = k == 2 || k == 7; c *= mix(k == 1 ? 0.62 : flat_ ? 0.55 : 0.66, 1.0, shown) * mix(flat_ ? 1.20 : 1.0, 1.0, smoothstep(0.0, 0.12, edge)) * mix(0.92, 1.05, smoothstep(cover - 0.15, 0.92, s)); if (under) c = mix(c, vec3(0.13, 0.13, 0.09), 0.4); }
-  float white_ = 0.0, black_ = 0.0; int marks = vKind >> 8; if (quill && marks > 0) { float from_ = float(marks >> 3 & 15) / 16.0, tip_ = TIPS[marks & 7] * 0.001; if (from_ > 0.0) black_ = smoothstep(from_ - 0.025, from_ + 0.035, s + 0.04 * (b.own - 0.5) + (side < 0.5 ? -0.10 : 0.03) * r); if (tip_ > 0.0) white_ = smoothstep(-0.0015, 0.0015, vP.x - L + tip_ - 0.2 * a + 0.002 * (b.own - 0.5)); if ((marks & 128) != 0) white_ = max(white_, smoothstep(0.800, 0.812, s) * smoothstep(0.905, 0.893, s)); c = mix(mix(c, K(18).rgb, black_), K(26).rgb, white_); } // the black end of a quill, its white tip, a white window in the black
+  float white_ = 0.0, black_ = 0.0; int marks = vKind >> 8; if (quill && marks > 0) { float from_ = float(marks >> 3 & 15) / 16.0, tip_ = TIPS[marks & 7] * 0.001; if (from_ > 0.0) black_ = smoothstep(from_ - 0.025, from_ + 0.035, s + 0.04 * (b.own - 0.5) + (side < 0.5 ? -0.10 : 0.03) * r); if (tip_ > 0.0) white_ = smoothstep(-0.0015, 0.0015, vP.x - L + tip_ - 0.2 * a + 0.002 * (b.own - 0.5)); if ((marks & 128) != 0) white_ = max(white_, smoothstep(1.10, 0.90, (s - 0.855) * (s - 0.855) / 0.0028 + 0.55 * r * r)); c = mix(mix(c, K(18).rgb, black_), K(26).rgb, white_); } // the black end of a quill, its white tip, a white window in the black
   c *= b.tone; vec3 stem = quill ? (under ? vec3(0.32, 0.25, 0.14) : mix(mix(vec3(0.040, 0.032, 0.022), vec3(0.42, 0.37, 0.29), K(17).w), c, 0.45)) : c * 0.86; c = mix(c, stem, b.stem);
   n = normalize(n + t * b.lean.x + z * b.lean.y); // each barb a thin rod
   float strip = mix(vA.w, vB.w, s), hid = 0.0; if (vD.z > 0.5 && k < 5) { strip = clamp(abs(strip), 0.0012, 0.03); float away = under ? vP.y + 2.0 * W * (1.0 - vD.x) * form : 2.0 * W * vD.x * form - vP.y, sn = under ? vG.y : vG.x, so = s / max(sn, 0.05), fo = so < 1.0 ? broad(outline, so) : 0.0; /* so: where on its neighbour this place lies */ strip += 2.0 * W * (under ? 1.0 - vD.x : vD.x) * max(form - fo, 0.0); hid = sn < 0.0 ? 0.0 : smoothstep(strip * 0.75, strip * 1.35 + 0.0006, away) * smoothstep(1.0, 0.97, so); if (!under || quill) c *= 1.0 + (k == 2 || k == 7 ? 0.10 : 0.28) * smoothstep(0.0011, 0.0002, away); } // a wing feather lies under its neighbour: only a strip along one edge is in the open
   float ao = mix(quill ? 0.8 : k == 2 || k == 7 ? 0.74 : 0.84, 1.0, smoothstep(cover - 0.35, min(cover + 0.32, 0.95), s)) * mix(1.0, quill ? 0.42 : 0.62, hid); if (under && !quill) ao *= 0.75;
   float px = 0.5 * (length(X) + length(Y)), close = quill ? 0.0 : 1.0 - smoothstep(0.00012, 0.00034, px), sunny = 1.0; if (close > 0.0) { float deep, open = shelter(vP, deep); if (open >= 0.0) { ao = mix(ao, 0.13 + 0.87 * open, close); sunny = mix(1.0, 1.0 - 0.85 * deep, close); } }
   vec3 broadN = under ? -g : g; if (b.near > 0.0) broadN = normalize(mix(broadN, n, 0.70 * b.near)); /* from near each barb has a lit and a shaded side */ float rough = quill ? (vKind & 255) > 0 ? 0.78 : 0.54 /* dark quills of large birds have no gloss to speak of: with it the noon sun made them grey */ : k == 2 || k == 7 ? 0.80 : 0.86; float n1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), n2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0);
-  float nl = dot(broadN, uLightDir);
-  if (quill && nl < 0.0 && vD.w > 0.01) { // the sun is behind it: what comes through
-    float back_ = 2.0 * W * (1.0 - vD.x) * form + vP.y, two = vD.z > 0.5 ? smoothstep(abs(strip) * 0.8, abs(strip) * 1.2 + 0.0004, back_) * 1.0 + hid : 0.8; /* how many neighbours lie over this place */ float open = 0.0; if (uLightDir.y > -0.01) { open = sunNear(vRel, uLightDir * 0.004, uLightDir, 0.0, false, vWorld + uLightDir * 0.05, uLightDir, uLightDir, n1).g; if (open < 0.99) open = mix(0.30 * sunNear(vRel, uLightDir * 0.055, uLightDir, 0.0, false, vWorld + uLightDir * 0.06, uLightDir, uLightDir, n1).g, 1.0, open); } /* what only other feathers shade is not black: they let light through as well */ float sh = vD.w * exp2(-1.35 * two) * open; vec4 K22 = K(22); vec3 thru = K(17).rgb * mix(vec3(1.0), mix(mix(vB.rgb, K(18).rgb, black_), K(26).rgb, white_) / K22.rgb, K22.w) * mix(1.90, 0.80, smoothstep(0.0, 0.75, edge)) /* thinnest at the rim */ * (1.0 - 0.7 * b.stem) * mix(1.0, 0.45, k == 3 ? smoothstep(0.6, 1.0, s) : 0.0) * mix(0.55, 1.0, shown) * mix(1.0, b.tone, 0.7); vec3 light = (uSunCol * sh * sat(-nl * 1.05 + 0.02) * 0.62 + skyIrr(-broadN) * vD.w * exp2(-1.35 * two) * 0.8) * thru / PI; vec3 amb = skyIrr(broadN) * ao; vec3 sum = c * amb + light; float m = max(max(sum.r, sum.g), sum.b), aux = max(m - lum(amb) * 0.9 * max(max(c.r, c.g), c.b), 0.0); vec3 alb = sum / max(m, 1e-5); float hold = max(max(c.r, c.g), c.b); alb *= hold; writeG(alb, n, rough, 0.0, 0.0, aux / max(hold, 1e-3) / uGain, ao); return; }
+  float nl = dot(broadN, uLightDir), dense = 0.0; vec3 thru = vec3(0.0); if (quill && vD.w > 0.01) { float back_ = 2.0 * W * (1.0 - vD.x) * form + vP.y, two = vD.z > 0.5 ? smoothstep(abs(strip) * 0.8, abs(strip) * 1.2 + 0.0004, back_) * 1.0 + hid : 0.8; /* how many neighbours lie over this place */ dense = vD.w * exp2(-1.35 * two); vec4 K22 = K(22); thru = K(17).rgb * mix(vec3(1.0), mix(mix(vB.rgb, K(18).rgb, black_), K(26).rgb, white_) / K22.rgb, K22.w) * mix(1.90, 0.80, smoothstep(0.0, 0.75, edge)) /* thinnest at the rim */ * (1.0 - 0.7 * b.stem) * mix(1.0, 0.45, k == 3 ? smoothstep(0.6, 1.0, s) : 0.0) * mix(0.55, 1.0, shown) * mix(1.0, b.tone, 0.7); }
+  if (quill && nl < 0.0 && vD.w > 0.01 && vHome.y <= n1) { // the sun is behind it: what comes through
+    float open = 0.0; if (uLightDir.y > -0.01) { open = sunNear(vRel, uLightDir * 0.004, uLightDir, 0.0, false, vWorld + uLightDir * 0.05, uLightDir, uLightDir, n1).g; if (open < 0.99) open = mix(0.30 * sunNear(vRel, uLightDir * 0.055, uLightDir, 0.0, false, vWorld + uLightDir * 0.06, uLightDir, uLightDir, n1).g, 1.0, open); } /* what only other feathers shade is not black: they let light through as well */ float sh = dense * open; vec3 light = (uSunCol * sh * sat(-nl * 1.05 + 0.02) * 0.62 + skyIrr(-broadN) * dense * 0.8) * thru / PI; if (vHome.z > 0.5) light += (c * from6(6, broadN) * ao + thru * dense * 0.8 * from6(6, -broadN)) * uGain; vec3 amb = skyIrr(broadN) * ao; vec3 sum = c * amb + light; float m = max(max(sum.r, sum.g), sum.b), aux = max(m - lum(amb) * 0.9 * max(max(c.r, c.g), c.b), 0.0); vec3 alb = sum / max(m, 1e-5); float hold = max(max(c.r, c.g), c.b); alb *= hold; writeG(alb, n, rough, 0.0, 0.0, aux / max(hold, 1e-3) / uGain, ao); return; }
   rough = mix(rough, 0.52, b.near); float lit = sunny, occ = sat(ao * 1.1 - 0.1);
-  writeX(c, n, rough, 8.0, pack8(broadN, vec2(n1, n2)) | uint(lit * 15.0 + n1 * 0.999) << 16 | uint(occ * 14.0 + n2) << 20, ao);
+  give(c, n, broadN, rough, 8.0, pack8(broadN, vec2(n1, n2)) | uint(lit * 15.0 + n1 * 0.999) << 16 | uint(occ * 14.0 + n2) << 20, ao, thru * dense * 0.8, n1);
 }`;
 
 // ---- everything that is bare
@@ -166,57 +180,57 @@ void main() {
 export const SOLID_SHADE = `flat in float vFade; void main() { ${DITHER_SHADE} }`;
 
 // What both drawings of an eye need. tSeen: the round picture of the surroundings as a cornea mirrors it, uSeenM: turns the city to the way it was taken (sight.js); elsewhere the sky alone is mirrored.
-const SEEING = FINE + /* glsl */`
-in vec3 vRel, vE, vI; in vec4 vC; in vec2 vU; flat in vec4 vL, vM; flat in vec3 vX, vY, vZ; flat in vec2 vNear; /* x: is this eye drawn twice, y: how much of the picture of its surroundings counts */ uniform vec3 uLightDir, uSunCol; uniform sampler2D tEnv, tSeen; uniform mat3 uSeenM; float pxEye = 0.01;
+const SEEING = FINE + 'in vec3 vRel;' + /* glsl */`
+in vec3 vE, vI; in vec4 vC; in vec2 vU; flat in vec4 vL, vM; flat in vec3 vX, vY, vZ; flat in vec2 vNear; /* x: is this eye drawn twice, y: how much of the picture of its surroundings counts */ uniform vec3 uLightDir, uSunCol; uniform sampler2D tEnv, tSeen; uniform mat3 uSeenM; float pxEye = 0.01;
 vec3 sky(vec3 d, float blur) { float el = asin(clamp(d.y, -1.0, 1.0)); vec3 c = textureLod(tEnv, vec2(atan(d.z, d.x) / (2.0 * PI), el / PI + 0.5), blur).rgb; return d.y < 0.0 ? mix(c, vec3(lum(c)) * vec3(0.30, 0.29, 0.27), smoothstep(0.0, -0.12, d.y)) : c; }
 vec3 seen(vec3 d, float blur) { vec3 c = sky(d, blur); if (vNear.y > 0.0) { vec2 q = normalize(uSeenM * d + vec3(0.0, 0.0, 1.0)).xy; c = mix(c, textureLod(tSeen, q * 0.5 + 0.5, log2(max(pxEye * float(textureSize(tSeen, 0).x) * ${f(0.5 / EYE.bulge)}, 1e-4))).rgb * uGain, vNear.y); } return c; }
 vec3 sunAt(float n1) { return uLightDir.y > -0.01 && vL.z > -0.6 ? sunNear(vRel, uLightDir * 0.0003, uLightDir, 0.0004, false, vWorld + uLightDir * 0.02, uLightDir, uLightDir, n1) : vec3(0.0); }
 `;
-const LOOKS = SEEING + EYE_GLSL + /* glsl */`
+const LOOKS = SEEING + HOMELY + EYE_GLSL + /* glsl */`
 vec3 eyeball(float n1, vec2 nn) {
   pxEye = 0.5 * (length(dFdx(vE.xy)) + length(dFdy(vE.xy))); 
   return eyeLight(vE, normalize(vI), vL.w, vM.x, vM.y, vL.xyz, uSunCol * sunAt(n1), mat3(vX, vY, vZ), vM.z, pxEye, nn); }
 `;
 // Eyes that are very near, once more after the light, in the full range of numbers (draw.js)
-export const OVER_FRAG = COMMON + SHLIGHT + GAIN + `flat in float vFade; flat in int vPart; in vec3 vWorld; uniform float uFrameNo; uniform sampler2D tDepth; layout(location = 0) out vec4 o;` + LOOKS + /* glsl */`
-void main() { ${DITHER} if (texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > gl_FragCoord.z * 1.0002) discard; o = vec4(eyeball(hash12(gl_FragCoord.xy + 17.0 * uFrameNo), vec2(0.5)), 1.0); }`;
+export const OVER_FRAG = COMMON + SHLIGHT + GAIN + `#define writeG(a, b, c, d, e, f, g)\n#define writeX(a, b, c, d, e, f)\nflat in float vFade; flat in int vPart; in vec3 vWorld; uniform float uFrameNo; uniform sampler2D tDepth; layout(location = 0) out vec4 o;` + LOOKS + /* glsl */`
+void main() { ${DITHER} if (texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > gl_FragCoord.z * 1.0002) discard; o = vec4(eyeball(hash12(gl_FragCoord.xy + 17.0 * uFrameNo), vec2(0.5)) * dimmed(vZ), 1.0); }`;
 
 // Its own light, worked out in the shader: goes into the picture as it is
 const SHINE = /* glsl */`
 void shine(vec3 light, vec3 n, float r) { light = max(light / uGain, vec3(0.0)); float m = max(max(light.r, light.g), max(light.b, 1e-5)); vec3 a = sqrt(light / m) + (r - 0.5) / 255.0; writeG(a * a, n, 0.6, 1.0, 0.0, m, 0.0); }
 `;
 // What is bare, from farther than an arm's length: the right colours and forms, no pores
-export const SOLID_FRAG = SHLIGHT + GAIN + `flat in float vFade; flat in int vPart, vKind; uniform highp sampler2D tKind;` + SEEING + LIDS + SHINE + /* glsl */`
+export const SOLID_FRAG = SHLIGHT + GAIN + `flat in float vFade; flat in int vPart, vKind; uniform highp sampler2D tKind;` + SEEING + HOMELY + LIDS + SHINE + /* glsl */`
 vec3 plainEye(vec3 P, vec3 I, float wide, float lid, float third, vec3 L, vec3 sun, mat3 F) {
   float r = length(P.xy), pin = mix(0.95, 2.15, wide), gap = max(lidGap(P.xy, lid), 0.0); vec3 N = normalize(vec3(P.xy, sqrt(max(CORNEA * CORNEA - r * r, 0.5)))), c = mix(texelFetch(tKind, ivec2(25, vKind), 0).rgb, texelFetch(tKind, ivec2(24, vKind), 0).rgb, smoothstep(2.0, 2.5, r)); c = mix(c, vec3(0.018, 0.010, 0.008), smoothstep(2.95, 3.35, r)); c *= smoothstep(pin - 0.05, pin + 0.10, r); float brow = 1.0 - 0.5 * smoothstep(0.4, 3.6, P.y);
   vec3 light = c * (sun * sat(L.z * 1.6 + 0.35) * 0.8 / PI + skyIrr(F[2]) * brow); if (third > 0.0) { float u = P.x * 0.93 - P.y * 0.37 - mix(4.4, -4.6, third); light = mix(light, vec3(0.47, 0.45, 0.43) * (sun * sat(L.z) / PI + skyIrr(F[2])), 0.7 * smoothstep(-0.05, 0.05, u)); }
   vec3 R = reflect(I, N); float fr = 0.0209 + 0.9791 * pow(1.0 - sat(-dot(I, N)), 5.0), a2 = 0.0004, spot = exp(-(1.0 - dot(R, normalize(L))) / a2) / (2.0 * PI * a2), open = smoothstep(0.05, 0.35, asin(clamp(R.z, -1.0, 1.0))); return (light * (1.0 - fr) + seen(F * R, 0.0) * fr * open + sun * spot * fr * open) * smoothstep(-0.02, 0.35, gap); }
 void main() {
   ${DITHER}
-  float n1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), n2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0); if (vPart == ${PART.ball}) { if (vNear.x > 0.5) writeG(vec3(0.0), -uLightDir, 1.0, 0.0, 0.0, 0.0, 0.0); else { pxEye = 0.5 * (length(dFdx(vE.xy)) + length(dFdy(vE.xy))); shine(plainEye(vE, normalize(vI), vL.w, vM.x, vM.y, vL.xyz, uSunCol * sunAt(n1), mat3(vX, vY, vZ)), -uLightDir, n2); } return; }
+  float n1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), n2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0); if (vPart == ${PART.ball}) { if (vNear.x > 0.5) writeG(vec3(0.0), -uLightDir, 1.0, 0.0, 0.0, 0.0, 0.0); else { pxEye = 0.5 * (length(dFdx(vE.xy)) + length(dFdy(vE.xy))); shine(plainEye(vE, normalize(vI), vL.w, vM.x, vM.y, vL.xyz, uSunCol * sunAt(n1), mat3(vX, vY, vZ)) * dimmed(vZ), -uLightDir, n2); } return; }
   vec3 n = normalize(vN), c = vC.rgb; if (dot(n, vRel) > 0.0 && vPart != ${PART.lid}) { n = -n; if (vPart == ${PART.skin}) c *= 0.1; /* into the hollow behind the beak */ } float rough = 0.62, ao = vC.a; bool first = vC.a > 0.5; uint round_ = 12u;
   if (vPart == ${PART.lid}) { if (vC.a > 0.5) { float r = length(vI.xy); if (r - EDGE - (r - EDGE) / max(vU.y, 0.05) + 1.1 > 0.30 + lidPull(vI.xy, lidFar(r, vU.y), vM.x)) discard; float roll = smoothstep(4.05, 4.40, r); c = mix(vec3(0.030, 0.025, 0.026), vKind > 0 ? c : mix(vec3(0.185, 0.165, 0.165), mix(vec3(0.590, 0.500, 0.390), vec3(0.670, 0.570, 0.420), 0.5 + 0.5 * sin(r * 4.0 + vI.x)), roll), smoothstep(EDGE + 0.10, EDGE + 0.24, r)); ao = mix(0.6, 0.90, roll) * mix(1.0, 0.45, smoothstep(0.90, 1.0, vU.y)); rough = mix(0.28, 0.45, roll); } }
   else if (vKind > 0 && (vPart == ${PART.horn} || vPart == ${PART.leg} || vPart == ${PART.toe})) { bool horn = vPart == ${PART.horn}; round_ = horn ? 6u : 9u; ao = horn ? 0.95 * mix(0.55, 1.0, smoothstep(-0.02, 0.10, vU.x)) : 0.9; rough = horn ? 0.40 : 0.52; } // other birds than the parrot: the colours their builder gave them
   else if (vPart == ${PART.horn}) { float s = vU.x; round_ = 6u; c = mix(vec3(0.410, 0.248, 0.195), vec3(0.455, 0.312, 0.236), smoothstep(0.05, 0.42, s)); c = mix(c, vec3(0.135, 0.108, 0.094), 0.78 * smoothstep(0.80, 0.97, s) * (first ? 1.0 : 0.6)); if (!first) c = mix(c, vec3(0.340, 0.215, 0.165), 0.45); else c = mix(c, vec3(0.500, 0.345, 0.270), smoothstep(0.13, 0.10, s)); ao = 0.95 * mix(0.40, 1.0, smoothstep(-0.02, 0.32, s)); rough = 0.34; }
   else if (vPart == ${PART.leg} || vPart == ${PART.toe}) { round_ = 9u; if (first) { c = mix(vec3(0.165, 0.145, 0.135), vec3(0.235, 0.168, 0.147), vPart == ${PART.toe} ? smoothstep(0.05, -0.6, sin(vU.y * 2.0 * PI)) : 0.0); ao = 0.9; rough = 0.52; } else { c = mix(vec3(0.115, 0.090, 0.074), vec3(0.034, 0.028, 0.026), smoothstep(0.0, 0.60, vU.x)); ao = 1.0; rough = 0.33; } }
-  else { float o = vPart == ${PART.mouth} ? 0.3 : 0.8; if (vPart == ${PART.mouth}) { ao = 0.35; rough = 0.35; } writeX(c, n, rough, 8.0, pack8(n, vec2(n1, n2)) | 15u << 16 | uint(sat(o * ao) * 14.0 + n2) << 20, ao); return; }
-  writeX(c, n, rough, 4.0, pack8(n, vec2(n1, n2)) | round_ << 16 | 15u << 20, ao);
+  else { float o = vPart == ${PART.mouth} ? 0.3 : 0.8; if (vPart == ${PART.mouth}) { ao = 0.35; rough = 0.35; } give(c, n, n, rough, 8.0, pack8(n, vec2(n1, n2)) | 15u << 16 | uint(sat(o * ao) * 14.0 + n2) << 20, ao, vec3(0.0), n1); return; }
+  give(c, n, n, rough, 4.0, pack8(n, vec2(n1, n2)) | round_ << 16 | 15u << 20, ao, vec3(0.0), n1);
 }`;
 // The same from less than an arm's length: every wrinkle, scale and scratch (eye.js, horn.js). Its shader is built only when somebody comes that near or asks for it.
 export const FINE_FRAG = SHLIGHT + GAIN + `flat in float vFade; flat in int vPart;` + LOOKS + HORN_GLSL + SHINE + /* glsl */`void main() {
   ${DITHER}
-  float n1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), n2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0); if (vPart == ${PART.ball}) { if (vNear.x > 0.5) writeG(vec3(0.0), -uLightDir, 1.0, 0.0, 0.0, 0.0, 0.0); else shine(eyeball(n1, vec2(n1, n2)), -uLightDir, n2); return; }
+  float n1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), n2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0); if (vPart == ${PART.ball}) { if (vNear.x > 0.5) writeG(vec3(0.0), -uLightDir, 1.0, 0.0, 0.0, 0.0, 0.0); else shine(eyeball(n1, vec2(n1, n2)) * dimmed(vZ), -uLightDir, n2); return; }
   vec3 n = normalize(vN), broadN = n, c = vC.rgb; if (dot(n, vRel) > 0.0 && vPart != ${PART.lid}) { n = -n; broadN = n; if (vPart == ${PART.skin}) c *= 0.1; } float rough = 0.6, ao = vC.a, occ = 1.0; vec3 X = dFdx(vRel), Y = dFdy(vRel);
   if (vPart == ${PART.lid}) { // bare skin, see eye.js. The engine lets light go about in it as in any skin.
-    if (vC.a < 0.5) { writeX(c, n, 0.42, 4.0, pack8(broadN, vec2(n1, n2)) | 6u << 16 | 15u << 20, 0.8); return; } /* a bristle */
+    if (vC.a < 0.5) { give(c, n, broadN, 0.42, 4.0, pack8(broadN, vec2(n1, n2)) | 6u << 16 | 15u << 20, 0.8, vec3(0.0), n1); return; } /* a bristle */
     float px = 0.5 * (length(dFdx(vI.xy)) + length(dFdy(vI.xy))), v = vU.y, shut = vM.x, r = length(vI.xy), far = lidFar(r, v), s = atan(vI.y, vI.x) * 0.15915494 + 0.5, over = r - far + 1.1; if (r > ROLL && over > 0.10 + (0.16 + 0.50 * smoothstep(0.2, 1.0, -vI.y / r)) * ringNoise(s, 1.0, 40.0) + 0.14 * ringNoise(s, 5.0, 150.0) + lidPull(vI.xy, far, shut)) discard; /* it ends in little lobes between the first feathers */
     Skin k = lidSkin(vI.xy, vE.xy, far, shut, vM.z, max(px, 0.0005)); float g = lidGo(vI.xy, far, shut), a = (lidGo(vI.xy + vec2(0.01, 0.0), far, shut) - g) / 0.01, b = max(1.0 + (lidGo(vI.xy + vec2(0.0, 0.01), far, shut) - g) / 0.01, 0.15); vec2 l = vec2(k.slope.x - k.slope.y * a / b, k.slope.y / b); /* where it is drawn out its folds are flatter */ n = normalize(n - (vX * l.x + vY * l.y)); ao = k.ao * mix(1.0, 0.45, smoothstep(0.90, 1.0, v));
-    writeX(k.c, n, k.rough, 4.0, pack8(broadN, vec2(n1, n2)) | uint(mix(12.0, 9.0, shut)) << 16 | uint(mix(15.0, 9.0 + 2.0 * n2, shut * k.flesh)) << 20, ao); return; }
+    give(k.c, n, broadN, k.rough, 4.0, pack8(broadN, vec2(n1, n2)) | uint(mix(12.0, 9.0, shut)) << 16 | uint(mix(15.0, 9.0 + 2.0 * n2, shut * k.flesh)) << 20, ao, vec3(0.0), n1); return; }
   if (vPart == ${PART.horn} || vPart == ${PART.leg} || vPart == ${PART.toe}) { // horn and scales, see horn.js. Light goes about in them as in skin.
     float px = 500.0 * (length(X) + length(Y)); vec2 q; Skin k; uint round_ = 6u; bool first = vC.a > 0.5;
     if (vPart == ${PART.horn}) { q = vec2(vU.x * (first ? ${f(BEAKS.long)} : ${f(BEAKS.low[0])}), (vU.y - 0.5) * (first ? ${f(BEAKS.round)} : ${f(BEAKS.low[1])}) * mix(0.3, 1.0, smoothstep(1.0, 0.72, vU.x))); k = beak(q, vU.x, vU.y, first, vM.z, max(px, 0.0008)); }
     else { float seed = fract(vM.z * 5.7 + vM.w * 0.31); round_ = 9u; if (first) { q = vec2(vU.x * 64.0, vU.y * (vPart == ${PART.toe} ? 9.6 : 13.0)); k = foot(q, vPart == ${PART.toe} ? sin(vU.y * 2.0 * PI) : -2.0, max(px, 0.002), seed); } else { q = vec2(vU.x * 9.0, vU.y * 4.2); k = claw(q, vU.x, max(px, 0.001), seed); } }
-    n = perturb(n, vRel, q, normalize(vec3(-k.slope, 1.0))); writeX(k.c, n, k.rough, 4.0, pack8(broadN, vec2(n1, n2)) | round_ << 16 | uint(sat(k.flesh) * 14.0 + min(n2, 0.999)) << 20, k.ao); return; }
+    n = perturb(n, vRel, q, normalize(vec3(-k.slope, 1.0))); give(k.c, n, broadN, k.rough, 4.0, pack8(broadN, vec2(n1, n2)) | round_ << 16 | uint(sat(k.flesh) * 14.0 + min(n2, 0.999)) << 20, k.ao, vec3(0.0), n1); return; }
   if (vPart == ${PART.mouth}) { ao = 0.35; rough = 0.35; occ = 0.3; } else { rough = 0.62; occ = 0.8; }
-  writeX(c, n, rough, 8.0, pack8(broadN, vec2(n1, n2)) | uint(15.0) << 16 | uint(sat(occ * ao) * 14.0 + n2) << 20, ao);
+  give(c, n, broadN, rough, 8.0, pack8(broadN, vec2(n1, n2)) | uint(15.0) << 16 | uint(sat(occ * ao) * 14.0 + n2) << 20, ao, vec3(0.0), n1);
 }`;

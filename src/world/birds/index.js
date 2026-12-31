@@ -14,7 +14,7 @@ export { LAST, MOVES, LIFT, GRIP } from './moves.js';
 export { pilot, track, ring, course } from './pilot.js';
 
 export class Birds {
-  constructor(sf) { this.sf = sf; this.engine = sf.engine; this.D = new Drawn(this.engine); this.flocks = []; }
+  constructor(sf) { this.sf = sf; this.engine = sf.engine; this.D = new Drawn(this.engine, 400, sf); this.flocks = []; }
   actor(o) { return this.D.add(o); }
   // A crowd round a path, see flock.js. update() moves it, or call set(t) yourself and pass `own: true`.
   flock(o) { const f = new Flock(this, o); if (!o.own) this.flocks.push(f); return f; }

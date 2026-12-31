@@ -49,4 +49,17 @@ export const PAINT = {
       leg(t, a, m, rnd) { return { a: vary(DARK, rnd), b: vary(DARK, rnd), red: 0.985 }; },
     };
   },
+  // White; back and wings slate above, white below; black wing tips with white ends. Young birds are brown all over: `red` above 0.75 or so, those a little below it have brown tips to their feathers.
+  gull(B) {
+    const WHITE = [0.735, 0.725, 0.705], SLATE = [0.098, 0.102, 0.113], BROWN = [0.150, 0.113, 0.084], SOOT = [0.080, 0.060, 0.046], vary = (c, rnd, k = 0.05) => { const m = 1 + (rnd() - 0.5) * 2 * k; return c.map(v => v * m); }, young = (rnd, k = 0) => ({ b: vary(mixc(BROWN, SOOT, clamp(k + 0.5 * rnd(), 0, 1)), rnd, 0.14), red: clamp(0.75 + 0.05 * (rnd() - 0.5), 0, 0.97) });
+    return {
+      coat(B, p, u, a, rnd) { const s = sin(a), far = B.end - u, back = step(0.42, 0.62, s + 0.04 * (rnd() - 0.5)) * step(128, 142, far + 6 * (rnd() - 0.5)) * step(-92, -78, p[2]); return { a: vary(back > 0.5 ? SLATE.map(v => v * 1.35) /* as light as the wing beside it, whose feathers lie flatter */ : WHITE, rnd, 0.03), ...young(rnd, 0.5 * back), lift: 1 }; },
+      quill(q, rnd) {
+        const p = q.what === 'p', t = q.i, top = q.what === 'r' ? WHITE : q.what === 'a' ? [0.050, 0.050, 0.054] : SLATE, under = q.what === 'r' ? WHITE : p ? mixc([0.46, 0.46, 0.465], [0.36, 0.36, 0.37], t / 9) : [0.360, 0.363, 0.375];
+        return { a: vary(top, rnd, 0.03), b: vary(under, rnd, 0.03), red: q.what === 'r' ? 0 : q.what === 'a' ? 0 : q.what === 't' ? marks({ tip: 28 }) : p ? marks({ tip: t > 8 ? 7 : t > 6 ? 10 : t > 4 ? 13 : 22, black: t > 3 ? 0.88 - 0.10 * (t - 4) : 0, spot: t === 9 }) : marks({ tip: 22 }) };
+      },
+      covert(r, t, x, l, rnd) { const id = r.id, c = r.under || id === 'axillary' || id === 'rump' || id === 'vent' || id === 'edge' ? WHITE : id === 'scapular' && t > 0.86 ? mixc(SLATE, WHITE, 0.2) : id === 'primary' && x > 1.6 ? [0.060, 0.061, 0.067] : SLATE; return { a: vary(c, rnd, 0.03), ...young(rnd, r.under ? 0 : 0.4) }; },
+      leg(t, a, m, rnd) { return { a: vary(WHITE, rnd), ...young(rnd) }; },
+    };
+  },
 };

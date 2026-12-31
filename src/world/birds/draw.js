@@ -11,6 +11,7 @@ import { KINDS, kindOf } from './kinds.js';
 import { EYES, Pose, TEXELS, rigOf, solve, spot } from './rig.js';
 import { LAST, blinks, breathes, chance, poised, pose, pupils, third } from './moves.js';
 import { ROW } from './shape.js';
+import { Homes } from './home.js';
 import { FINE_FRAG, HEAD, KIND, OVER_FRAG, PER, SOLID_FRAG, SOLID_SHADE, SOLID_VERT, VANE_FRAG, VANE_SHADE, VANE_VERT, WIDTH } from './look.js';
 
 export const LEVELS = [0, 3, 9, 30, 95, 520]; const STEPS = LEVELS.length - 1, BARES = STEPS + 1 /* meshes of bare parts for each kind: one for each level and the two eyeballs alone */, NEAR = 0.8 /* nearer than that on a lens of 50 degrees what is bare is drawn with every wrinkle, and the eyes once more after the light; the shaders for it are built when the first bird comes within twice that, or when somebody waits for fine() */, FADE = 0.16, SHADE_FAR = 110, VANES = [0, 1, 2, 3, 3] /* which feathers go with which level */, clamp = (v, a, b) => v < a ? a : v > b ? b : v, { hypot, floor, max, min, ceil, round } = Math, MM = 0.001, D = Math.PI / 180;
@@ -36,9 +37,11 @@ function kindRow(k, body) {
 
 // ---- one bird
 class Bird {
-  constructor(D, { kind = 'parrot', seed = 1, size, red } = {}) { this.D = D; this.kind = kindOf(kind); this.R = rigOf(this.kind); this.seed = seed | 0; const c = i => chance(this.seed, 77, i); this.size = size ?? 0.94 + 0.12 * c(1); this.red = red ?? 0.30 + 0.45 * c(2); this.s = { move: 'sit' }; this.at = [0, 0, 0]; this.now = new Float32Array(TEXELS * 4); this.shown = null; this.stale = true; this.told = false; this.far = 0; }
+  constructor(D, { kind = 'parrot', seed = 1, size, red } = {}) { this.D = D; this.kind = kindOf(kind); this.R = rigOf(this.kind); this.seed = seed | 0; const c = i => chance(this.seed, 77, i); this.size = size ?? 0.94 + 0.12 * c(1); const y = KINDS[this.kind].young ?? 0; this.red = red ?? (c(2) < y ? 0.80 + 0.20 * c(3) /* a young one */ : 0.30 + 0.45 * c(2)); this.s = { move: 'sit' }; this.at = [0, 0, 0]; this.now = new Float32Array(TEXELS * 4); this.shown = null; this.stale = true; this.told = false; this.far = 0; }
   // Everything about this moment at once: what is left out takes its ordinary value, so that a moment never depends on the one before.
   set(s) { this.s = s; this.at[0] = s.at[0]; this.at[1] = s.at[1]; this.at[2] = s.at[2]; this.stale = true; this.told = true; return this; }
+  // Only on along its way, in the same attitude: for one so far off that its joints need not be worked out for every picture
+  drift(at) { this.at[0] = at[0]; this.at[1] = at[1]; this.at[2] = at[2]; return this; }
   solve() {
     if (!this.stale) return; const { s, R, now } = this, b = this.bird ??= {}, P = this.D.pose, seed = s.seed ?? this.seed, t = s.t ?? (s.beat ?? 0) * (LAST[s.move] ?? 1) /* its own seconds: for blinks, pupils and trembling quills */; b.at = this.at; b.ahead = s.ahead ?? [0, 0, 1]; b.up = s.up ?? [0, 1, 0]; b.size = this.size; b.perch = s.perch; b.along = s.along; s.seed = seed; if (s.hang > 0) poised(b, s); pose(R, b, s, P); solve(R, b, P, now);
     const e = blinks(t + seed * 1.7, seed); now[1] = s.lid ?? (s.move === 'sleep' ? 1 : e[0]); now[2] = s.third ?? (s.lid != null ? third(s.lid) : e[1]); now[3] = s.pupil != null ? clamp(s.pupil + breathes(t, seed), 0, 1) : pupils(t + seed * 2.3, seed); now[EYES * 4 + 4] = (s.t != null ? s.t * 8 : (s.beat ?? 0) * 3.7) % 64; this.stale = false;
@@ -50,7 +53,7 @@ class Bird {
 }
 
 export class Drawn {
-  constructor(engine, max = 400) { Object.assign(this, { engine, max, list: [], on: false, moves: true, pose: new Pose(), F: new Float32Array(max * WIDTH * 4), d: new Float32Array(max), s: new Float32Array(max), see: new Uint8Array(max), sights: null /* sight.js */ }); }
+  constructor(engine, max = 400, sf = { engine }) { Object.assign(this, { engine, max, homes: new Homes(sf), list: [], on: false, moves: true, pose: new Pose(), F: new Float32Array(max * WIDTH * 4), d: new Float32Array(max), s: new Float32Array(max), see: new Uint8Array(max), sights: null /* sight.js */ }); }
   add(o) { const b = new Bird(this, o); this.list.push(b); return b; }
   drop(b) { const i = this.list.indexOf(b); if (i >= 0) this.list.splice(i, 1); }
   // Put together in small steps with a pause after each.
@@ -64,25 +67,25 @@ export class Drawn {
     const b = solids(got), { p, N, B, C, U, J } = b; await rest();
     const solid = new THREE.BufferGeometry(); solid.setAttribute('position', new THREE.BufferAttribute(p, 3)); solid.setAttribute('aN', new THREE.BufferAttribute(N, 2, true)); solid.setAttribute('aB', whole(B, 4)); solid.setAttribute('aC', new THREE.BufferAttribute(C, 4, true)); solid.setAttribute('aU', new THREE.BufferAttribute(U, 2, true)); solid.setIndex(new THREE.BufferAttribute(J, 1)); release(solid); this.size = { vanes: A.map(l => l.i.length / 3), bare: [...b.count].map(c => c / 3), feathers: first[n] };
     const kinds = new Float32Array(n * KIND * 4), u = value => ({ value }), RGBA = [THREE.RGBAFormat, THREE.FloatType]; got.forEach((g, k) => kinds.set(kindRow(k, g), k * KIND * 4)); this.tBird = dataTexture(this.F, WIDTH, this.max, ...RGBA); this.nl = nl;
-    const S = engine.sky.u, U_ = this.u = { tList: u(null), tBird: u(this.tBird), tKind: u(dataTexture(kinds, KIND, n, ...RGBA)), tPlume: u(dataTexture(T, PER * ROW, rows, ...RGBA)), tOver: u(dataTexture(O, PER, rows, ...RGBA)) /* which feathers lie over which (shape.js, overs) */, uNow: u(new THREE.Matrix4()), uWas: u(new THREE.Matrix4()), uSunCol: S.uSunCol, uSH: engine.ambient.uSH, tEnv: u(engine.sky.env.texture), tSeen: u(this.black()), uSeenM: u(new THREE.Matrix3()), uNearMap: frame.uMacro, ...engine.shadows.uniforms, ...engine.nearby };
+    const S = engine.sky.u, U_ = this.u = { tList: u(null), tBird: u(this.tBird), tKind: u(dataTexture(kinds, KIND, n, ...RGBA)), tPlume: u(dataTexture(T, PER * ROW, rows, ...RGBA)), tOver: u(dataTexture(O, PER, rows, ...RGBA)) /* which feathers lie over which (shape.js, overs) */, uNow: u(new THREE.Matrix4()), uWas: u(new THREE.Matrix4()), uSunCol: S.uSunCol, uSH: engine.ambient.uSH, tEnv: u(engine.sky.env.texture), tHome: u(this.homes.texture), tSeen: u(this.black()), uSeenM: u(new THREE.Matrix3()), uNearMap: frame.uMacro, ...engine.shadows.uniforms, ...engine.nearby };
     const make = (name, vert, frag, shadowFrag) => { const m = gMaterial({ name, vert, frag, shadowFrag, uniforms: U_, side: THREE.DoubleSide }); for (const q of [m.main, m.shadow]) q.vertexShader = EXT + q.vertexShader; return m; }, mv = this.mv = make('birds', VANE_VERT, VANE_FRAG, VANE_SHADE), mb = this.mb = make('birds-bare', SOLID_VERT, SOLID_FRAG, SOLID_SHADE); await compiled(engine.r, mv.main, mv.shadow, mb.main, mb.shadow);
     const group = (scene, geo, m, parts, name) => { const g = new Group(engine, scene, geo, m, parts, { name }); g.moves = true; return g; }; this.view = [group(engine.opaque, vanes, mv.main, a, 'birds'), group(engine.opaque, solid, mb.main, b, 'birds-bare')]; this.casts = engine.shadows.cams.map((_, i) => [group(engine.casters, vanes, mv.shadow, a, 'birds-shadow' + i), group(engine.casters, solid, mb.shadow, b, 'birds-bare-shadow' + i)]); (engine.sets ??= []).push(this); this.on = true;
     this.build = async () => { const mf = make('birds-near', SOLID_VERT, FINE_FRAG, null).main, mo = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'birds-eyes', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.NoBlending, defines: { NOISE: 1, OVER: 1 }, uniforms: { ...frame, ...U_, tDepth: engine.view.tDepth, tNoise }, vertexShader: EXT + GVERT + SOLID_VERT, fragmentShader: OVER_FRAG }); await compiled(engine.r, mf, mo); this.close = [group(engine.opaque, solid, mf, b, 'birds-near'), group(engine.forward, solid, mo, b, 'birds-eyes')]; this.close[1].renderOrder = -10; /* before panes, smoke and rain */ }; return this;
   }
   // The shaders for a look from less than an arm's length: resolves when they are there
-  fine() { return this.building ??= this.build(); }
+  fine() { return this.building ??= Promise.all([this.build(), this.homes.open()]); }
   black() { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; }
   // ---- once a picture, after the camera is set and before the shadow maps are drawn
   flush() {
     const { engine, list, F, d, s, see } = this, n = this.n = min(list.length, this.max); if (!this.on || !n) return; const cam = engine.camera, e = cam.position, zoom = 2.1445 / cam.projectionMatrix.elements[5], W = WIDTH * 4, T = TEXELS * 4; aim(cam); this.tBird.clearUpdateRanges(); const { sights } = this, blind = sights?.taking; /* the picture of what a bird sees is taken from inside its head */ let sight = null, best = 1e9; if (sights?.list.length && !blind) { for (let i = 0; i < n; i++) { const [x, y, z] = list[i].at, w = hypot(x - e.x, y - e.y, z - e.z), q = w < best && sights.near(list[i].at); if (q) { best = w; sight = q; } } if (sight) { this.u.tSeen.value = sight.tex; this.u.uSeenM.value.copy(sight.M); } }
     // clip = matrix * place in the city = (matrix moved to the camera) * place from the camera: worked out here with twice as many digits as the shader has
     for (const [to, from] of [['uNow', 'uCurVP'], ['uWas', 'uPrevVP']]) { const m = this.u[to].value.elements, v = frame[from].value.elements; for (let i = 0; i < 12; i++) m[i] = v[i]; for (let i = 0; i < 4; i++) m[12 + i] = v[i] * e.x + v[4 + i] * e.y + v[8 + i] * e.z + v[12 + i]; }
-    for (let i = 0; i < n; i++) {
+    this.homes.begin(); for (let i = 0; i < n; i++) {
       const b = list[i], [x, y, z] = b.at, w = d[i] = hypot(x - e.x, y - e.y, z - e.z), long = KINDS[b.kind].long * MM * b.size, r = long * 1.1; if (blind && w < 0.8) { see[i] = 0; continue; } s[i] = w * zoom * 0.33 / long; see[i] = b.fade > 0.003 && s[i] < LEVELS[STEPS] ? sees(x, y, z, r) >= 0 ? 2 : w < SHADE_FAR ? 1 : 0 : 0; if (!see[i]) { b.shown = null; b.told = false; continue; }
-      b.solve(); const q = i * W, was = b.shown, near = was && hypot(was[0] - x, was[1] - y, was[2] - z) < 14 /* further than that in one picture it did not fly but was put there */, p = near ? was : b.at; F[q] = x - e.x; F[q + 1] = y - e.y; F[q + 2] = z - e.z; F[q + 3] = b.size; F[q + 4] = p[0] - e.x; F[q + 5] = p[1] - e.y; F[q + 6] = p[2] - e.z; F[q + 7] = b.kind; F[q + 8] = chance(b.seed, 78); F[q + 9] = b.red; F[q + 10] = this.close && s[i] < NEAR && KINDS[b.kind].near ? 1 : 0; F[q + 11] = sight ? sights.share(sight, b.at) : 0; F.set(b.now, q + HEAD * 4); F.set(near ? b.old : b.now, q + HEAD * 4 + T); this.tBird.addUpdateRange(q, W);
+      b.solve(); const q = i * W, was = b.shown, near = was && hypot(was[0] - x, was[1] - y, was[2] - z) < 14 /* further than that in one picture it did not fly but was put there */, p = near ? was : b.at; F[q] = x - e.x; F[q + 1] = y - e.y; F[q + 2] = z - e.z; F[q + 3] = b.size; F[q + 4] = p[0] - e.x; F[q + 5] = p[1] - e.y; F[q + 6] = p[2] - e.z; F[q + 7] = b.kind; F[q + 8] = chance(b.seed, 78); F[q + 9] = b.red; F[q + 10] = this.close && s[i] < NEAR && KINDS[b.kind].near ? 1 : 0; F[q + 11] = sight ? sights.share(sight, b.at) : 0; if (w < 12) this.homes.ask(b.at, F, q + 12); else F[q + 12] = F[q + 13] = F[q + 14] = 0; F.set(b.now, q + HEAD * 4); F.set(near ? b.old : b.now, q + HEAD * 4 + T); this.tBird.addUpdateRange(q, W);
       b.old ??= new Float32Array(T); b.old.set(b.now); b.shown = [x, y, z]; b.told = false;
     }
-    this.tBird.needsUpdate = true;
+    this.tBird.needsUpdate = true; this.homes.end();
   }
   put(G, b, i, l, fade) { G[0].put(b.kind * this.nl + VANES[l], i, fade); G[1].put(b.kind * BARES + l, i, fade); }
   main() {

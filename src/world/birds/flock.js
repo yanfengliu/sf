@@ -56,5 +56,7 @@ export class Flock {
   final(s, t) { const u = max(0, s.time - t), v0 = 12, v1 = 2.2, c = 0.55, d = v0 * u - (v0 - v1) * c * (1 - exp(-u / c)), [fx, fz] = level(s.ahead ?? [0, 0, 1]), g = (s.from ?? (chance(this.seed, 320, floor(s.time * 100)) - 0.5) * 130) * PI / 180 * soft(0.2, 2.6, u), a = put(s, s.time); return [a[0] - (fx * cos(g) + fz * sin(g)) * d, a[1] + 0.07 - 0.62 * u / 0.75 * exp(1 - u / 0.75), a[2] - (fz * cos(g) - fx * sin(g)) * d]; }
   bird(i, t = this.t) { return t === this.t && this.states[i] ? this.states[i] : this.fly[i](t); }
   set(t) { this.t = t; for (let i = 0; i < this.n; i++) { const s = this.states[i] = this.fly[i](t); s.fade = this.fade; this.actors[i].set(s); } return this; }
+  // The same for a crowd nobody directs: whoever is further from the eye than 60 m has its attitude worked out in every second picture only, and beyond 200 m in every fourth
+  easy(t, eye, turn) { this.t = t; const o = this.all(t); for (let i = 0; i < this.n; i++) { const j = i * 3, d = hypot(o[j] - eye.x, o[j + 1] - eye.y, o[j + 2] - eye.z), a = this.actors[i], s = this.states[i]; if (s && s.move === 'fly' && d > 60 && (turn + i) % (d > 200 ? 4 : 2)) { s.fade = this.fade; a.drift([o[j], o[j + 1], o[j + 2]]); } else { const q = this.states[i] = this.fly[i](t); q.fade = this.fade; a.set(q); } } return this; }
   remove() { for (const a of this.actors) a.remove(); const i = this.B.flocks.indexOf(this); if (i >= 0) this.B.flocks.splice(i, 1); }
 }

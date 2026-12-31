@@ -2,6 +2,7 @@
 // rig.js turns these numbers into joints, shape.js into a body with feathers. Angles inside the wing: 0 points straight out, 90 straight back, below 0 ahead.
 import { ring } from './kinds/ring.js';
 import { PELICAN } from './kinds/pelican.js';
+import { GULL } from './kinds/gull.js';
 
 export const PARROT = {
   id: 'parrot', about: 'red-masked parakeet, Psittacara erythrogenys', long: 330, span: 550, kilo: 0.19, near: true /* eye.js and horn.js know it down to its pores */,
@@ -69,5 +70,5 @@ export const PARROT = {
   grip: 9, // half the thickness of the branch its toes are made for
   stride: 46,
 };
-export const KINDS = [PARROT, PELICAN];
+export const KINDS = [PARROT, PELICAN, GULL];
 export const kindOf = k => typeof k === 'string' ? KINDS.findIndex(d => d.id === k) : k ?? 0;
