@@ -56,7 +56,7 @@ export class Crowd extends Streets {
   }
   // Somebody standing or sitting turns to something else, here or a step away. They go on with what they did until that is planned, then pass over into it within a second. o: clip and whatever else addStanding takes for a place.
   change(p, { heading, x, y, z, ...o }) {
-    if (!p.was || p.was.from !== undefined || !waits(p)) p.was = role(p); delete p.was.from; const at = { x, y, z }; for (const n in at) if (at[n] !== undefined) { p[n] = at[n]; if (p.matrix) p['l' + n] = at[n]; } Object.assign(p, { on: undefined, body: null, pole: null, hand: null }, o); if (heading !== undefined) p.yaw = heading + Math.PI;
+    if (!p.was || p.was.from !== undefined || !waits(p)) p.was = role(p); delete p.was.from; const at = { x, y, z }; for (const n in at) if (at[n] !== undefined) { p[n] = at[n]; if (p.matrix) p['l' + n] = at[n]; } Object.assign(p, { on: undefined, body: null, pole: null, pole2: null, hand: null }, o); if (heading !== undefined) p.yaw = heading + Math.PI;
     p.sits = SITS.has(p.clip); p.done = p.k = null; p.reel = new Reel(this.M, p.clip, p.v.it.sex, p.seed); if (!DOING[p.clip]) this.more(); return p;
   }
   // The light of the room, cabin or car somebody is in, on them and on what they hold, until it is told anew; null: they are outdoors. See light.js for the numbers.

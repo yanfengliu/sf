@@ -17,11 +17,11 @@ export function height(me, o, foot, share = .985) {
 export class Upright extends Loose {
   constructor(me, R, F) { super(me, R); this.F = F; this.foot = F.map(([x, z, yaw]) => ({ x, z, yaw })); }
   sit(t) { return this.me.probe(t, S => this.F.forEach(([x, z, yaw], i) => S.foot[i].set(x, z, yaw))); }
-  // Brings the weight over the feet: on is the share of the left one, W where the hands are. Shares of the body as in solve.js (de Leva 1996).
-  poise(t, on, W = null, share = .975) {
+  // Brings the weight over the feet: on is the share of the left one, W where the hands are, hang how far behind the feet it is for somebody who hangs on what the hands hold. Shares of the body as in solve.js (de Leva 1996).
+  poise(t, on, W = null, share = .975, hang = 0) {
     const { me, F, k } = this; let pr; for (let n = 0; n < 6; n++) {
       t.y = height(me, t, this.foot, share); pr = this.sit(t); const x = i => pr.T[i * 3], z = i => pr.T[i * 3 + 2]; let mx = x(B.head) * .069 + (x(B.spine2) + x(0)) * .2175, mz = (z(B.head) + .02) * .069 + (z(B.spine2) + z(0) + .04 * k) * .2175; for (let i = 0; i < 2; i++) { const w = W ? W[i] : joint(pr, I.hand[i]); mx += (x(I.arm[i]) * .55 + w[0] * .45) * .049 + lerp(x(0), F[i][0], .42) * .201; mz += (z(I.arm[i]) * .55 + w[2] * .45) * .049 + (lerp(z(0), F[i][1] + .03, .42)) * .201; }
-      const ex = F[0][0] * on + F[1][0] * (1 - on) - mx / 1.004, ez = F[0][1] * on + F[1][1] * (1 - on) + .045 * k - mz / 1.004; if (hypot(ex, ez) < .0015) break; t.x += ex * 1.16; t.z += ez * 1.16;
+      const ex = F[0][0] * on + F[1][0] * (1 - on) - mx / 1.004, ez = F[0][1] * on + F[1][1] * (1 - on) + .045 * k - hang - mz / 1.004; if (hypot(ex, ez) < .0015) break; t.x += ex * 1.16; t.z += ez * 1.16;
     } return pr;
   }
 }
