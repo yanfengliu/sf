@@ -4,14 +4,14 @@ import * as THREE from 'three';
 import { gMaterial, FLAG } from '../../../engine/materials.js';
 import { COMMON } from '../../../engine/common.js';
 import { B, COUNT } from './rig.js';
-import { ROW } from './pose.js';
+import { ROW, exact } from './pose.js';
 import { CLOSE, closeUp, data2, KIND } from './cast.js';
 import { STUFF_GLSL } from './things.js';
 import { INROOM } from './light.js';
 import { Deform, POINTS, SLOTS, WIDE, TALL } from './deform.js';
 import { Fine } from './fine.js';
 
-const VERT = /* glsl */`precision highp int; precision highp usampler2D; in uvec4 aI; in vec2 aUv; uniform highp sampler2D tDraw, tPose, tPrev, tPos, tOld, tNrm, tStr, tWho;${POINTS}
+const VERT = /* glsl */`precision highp int; precision highp usampler2D; in uvec4 aI; in vec2 aUv; uniform highp sampler2D tDraw, tPose, tPrev, tPos, tOld, tNrm, tStr, tWho, tNear, tNearOld; uniform vec4 uAnchor[${SLOTS * 2}];${POINTS}
 #ifdef GL_ANGLE_multi_draw
 #define DRAW gl_DrawID
 #else
@@ -33,6 +33,11 @@ void main() {
       q = (q + texelFetch(tOld, t, 0).xyz) * 0.5 - b;
 #endif
     } }
+  else if (slot < -1) { slot = -2 - slot; vec4 r0, r1, r2, p = vec4(P.xyz, 1.0); skin(tNear, slot, b, r0, r1, r2); w = vec3(dot(r0, p), dot(r1, p), dot(r2, p)); vec3 m = unoct(P.w); n = vec3(dot(r0.xyz, m), dot(r1.xyz, m), dot(r2.xyz, m)); // what somebody near holds, counted from the same anchor as they are
+#ifndef SHADOW
+    skin(tNearOld, slot, b, r0, r1, r2); q = vec3(dot(r0, p), dot(r1, p), dot(r2, p));
+#endif
+  }
   else { vec4 r0, r1, r2, p = vec4(P.xyz, 1.0); skin(tPose, row, b, r0, r1, r2); w = vec3(dot(r0, p), dot(r1, p), dot(r2, p)); vec3 m = unoct(P.w); n = vec3(dot(r0.xyz, m), dot(r1.xyz, m), dot(r2.xyz, m));
 #ifndef SHADOW
     skin(tPrev, row, b, r0, r1, r2); q = vec3(dot(r0, p), dot(r1, p), dot(r2, p));
@@ -41,7 +46,7 @@ void main() {
 #ifdef SHADOW
   q = w;
 #endif
-  emit(w, q, n);
+  if (slot >= 0) emitRel(w + relTo(uAnchor[slot].xyz), q + uAnchor[slot + ${SLOTS}].xyz, n); else emit(w, q, n);
 }`;
 // Static sampler choices keep all near slots in one multi-draw.
 const PAIRS = CLOSE.map((_, i) => 'tBC' + i + ', tBN' + i).join(', ');
@@ -65,7 +70,7 @@ void hair(vec3 c, vec3 mean, vec3 N, float thin, vec2 r) {
 void eye(vec3 Ng, vec2 r, vec3 paint) {
   int s = vB.x > 0.0 ? 0 : 1, row = int(vD.x + 0.5), who = vK.y, bone = s == 0 ? ${B.eyeL} : ${B.eyeR}; vec4 w0 = texelFetch(tWho, ivec2(0, who), 0), w1 = texelFetch(tWho, ivec2(1 + s, who), 0), w3 = texelFetch(tWho, ivec2(3, who), 0), w4 = texelFetch(tWho, ivec2(4, who), 0), up = texelFetch(tWho, ivec2(5 + s * 2, who), 0), lo = texelFetch(tWho, ivec2(6 + s * 2, who), 0);
   mat3 E = mat3(normalize(texelFetch(tPose, ivec2(bone * 3, row), 0).xyz), normalize(texelFetch(tPose, ivec2(bone * 3 + 1, row), 0).xyz), normalize(texelFetch(tPose, ivec2(bone * 3 + 2, row), 0).xyz)), H = mat3(normalize(texelFetch(tPose, ivec2(${B.head * 3}, row), 0).xyz), normalize(texelFetch(tPose, ivec2(${B.head * 3 + 1}, row), 0).xyz), normalize(texelFetch(tPose, ivec2(${B.head * 3 + 2}, row), 0).xyz)); // columns: world axes seen from the bone
-  vec3 e = normalize(vB - w1.xyz), V = E * normalize(uCam - vWorld), h = H * transpose(E) * e, S = H * uSunDir; float ri = w0.w, q = length(e.xy) / ri, front = step(0.0, e.z);
+  vec3 e = normalize(vB - w1.xyz), V = E * normalize(-fromCam()), h = H * transpose(E) * e, S = H * uSunDir; float ri = w0.w, q = length(e.xy) / ri, front = step(0.0, e.z);
   vec3 n = normalize(vec3(e.xy * mix(1.54, 1.0, smoothstep(0.86, 1.16, q)), e.z)), v = refract(-V, n, 0.75); float deep = 0.05 + 0.20 * sat(1.0 - q * q); vec2 p = (e.xy + v.xy * deep / max(-v.z, 0.35)) / ri; float d = length(p), px = length(fwidth(e.xy)) / ri + 0.02;
   float a = atan(p.y, p.x), fine = vnoise3(vec3(cos(a) * 26.0, sin(a) * 26.0, d * 3.0 + float(who))), wide = vnoise3(vec3(cos(a) * 8.0, sin(a) * 8.0, d * 5.0 + float(who) * 3.0)), pu = w3.w * 0.92; // pupils are small in daylight
   vec3 ir = w4.rgb * (0.55 + 0.55 * wide + 0.75 * (fine - 0.35)); ir = mix(ir, ir * vec3(1.35, 1.05, 0.65) + vec3(0.012, 0.006, 0.0), smoothstep(0.30, 0.0, abs(d - pu - 0.14)) * 0.6); ir *= 1.0 - 0.72 * smoothstep(0.72, 1.02, d); vec2 l2 = (E * uSunDir).xy; ir *= 1.0 + 0.75 * clamp(-dot(p, l2), -0.6, 1.0); ir = mix(vec3(0.004), ir, smoothstep(pu - px, pu + px + 0.03, d)); // sunlight focused by the dome falls on the far side
@@ -77,7 +82,7 @@ void eye(vec3 Ng, vec2 r, vec3 paint) {
   writeX(c, normalize(W * n), mix(0.075, 0.16, white), ${FLAG.EYE}.0, pack8(normalize(nd), r) | uint(sh * 15.0 + 0.5) << 16 | uint(occ * 15.0 + 0.5) << 20, ao); }
 void main() {
   if (abs(vD.y) < 0.999 && faded(uFrameNo)) discard; int kind = vK.x; float on = vE.z, nz = ign(gl_FragCoord.xy, uFrameNo); vec2 rn = vec2(nz, fract(nz * 7.31 + 0.37));
-  vec3 p1 = dFdx(vWorld), p2 = dFdy(vWorld), Ng = normalize(vN); vec2 d1 = dFdx(vUv), d2 = dFdy(vUv), gx = d1 * exp2(uMipBias), gy = d2 * exp2(uMipBias);
+  vec3 at = uMacro.w > 0.5 ? fromCam() : vWorld, p1 = dFdx(at), p2 = dFdy(at), Ng = normalize(vN); vec2 d1 = dFdx(vUv), d2 = dFdy(vUv), gx = d1 * exp2(uMipBias), gy = d2 * exp2(uMipBias);
   if (kind == ${KIND.CARD} || kind == ${KIND.GLASS}) { vec4 h = textureGrad(tSC, vec3(vUv, uFew + float(vK.y)), gx, gy); if (on > 0.0) h = mix(h, textureGrad(tBH, vec3(vUv, vE.y), gx, gy), on); if (h.a < 0.20 + 0.55 * nz) discard; if (kind == ${KIND.GLASS}) { if (indoor(h.rgb, Ng, .08, 1.0, 0.0)) return; writeG(h.rgb, Ng, 0.08, 0.0, 0.0, 0.0, 1.0); return; } hair(h.rgb, textureLod(tSC, vec3(vUv, uFew + float(vK.y)), 4.5).rgb, Ng, 1.0, rn); return; }
   if (!gl_FrontFacing) Ng = -Ng; if (kind == ${KIND.PROP}) { vec3 c; float r, metal, glow; stuff(int(vUv.x * 32.0), vB, fract(vD.w), vE.w, uTime, c, r, metal, glow); if (indoor(c, Ng, r, 1.0, glow)) return; writeG(c, Ng, r, metal, 0.0, glow, 1.0); return; } float side = kind == ${KIND.CLOTH} ? 0.0 : 1.0; vec3 L = vec3(vUv, float(vK.y * 2) + side), H = vec3(vUv, vE.y * 2.0 + side), c = textureGrad(tSC, L, gx, gy).rgb; vec2 t = textureGrad(tSN, L, gx, gy).rg, g = textureGrad(tSN, L + vec3(0.0, 0.0, uFew), gx, gy).rg; if (on > 0.0) { ${READ} }
   if (kind == ${KIND.EYE} && vE.x >= 0.0) { eye(Ng, rn, c); return; }
@@ -97,7 +102,7 @@ void main() {
 const SHADE = /* glsl */`precision highp int; in vec2 vUv; flat in ivec4 vK; uniform highp sampler2DArray tSC; uniform float uFew; out vec4 o; void main() { if (vK.x == ${KIND.CARD} && texture(tSC, vec3(vUv, uFew + float(vK.y))).a < 0.5) discard; o = vec4(1.0); }`;
 
 const _m = new THREE.Matrix4(), _f = new THREE.Frustum(), _s = new THREE.Sphere();
-export const DRAW = 12; // numbers per draw: pose row, share of the pixels, body, owner's number (2 more: somebody indoors, 4 more: hands in gloves) | close slot, close pictures, how far those have come in, lids | the light they stand in, 0
+export const DRAW = 12; // numbers per draw: pose row, share of the pixels, body, owner's number (2 more: somebody indoors, 4 more: hands in gloves) | close slot (what somebody with slot s holds: -2 - s), close pictures, how far those have come in, lids | the light they stand in, 0
 // people: { row, v: library entry, x, y, z, H, face?: Float32Array of shape weights in metres, light?: [r, g, b] of the room they are in }
 export class FolkDraw {
   constructor(engine, L) {
@@ -105,7 +110,7 @@ export class FolkDraw {
     this.visitor = new THREE.Vector4(0, 0, 0, -1); // light and pose row of whoever walks through a house with the camera (app/shoulder.js)
     const detail = {};
     for (const [i, q] of L.big.groups.entries()) { detail['tBC' + i] = u(q.C); detail['tBN' + i] = u(q.N); }
-    this.shared = { ...fixed, tDraw: u(null), tPose: u(null), tPrev: u(null), tPos: u(null), tOld: u(null), tNrm: u(this.deformer.nrm.textures[0]), tStr: u(this.deformer.nrm.textures[1]), tFold: u(L.folds), tSC: u(L.small.C), tSN: u(L.small.N), uFew: u(L.few), ...detail, tBH: u(L.big.H) }; const mat = this.mat = gMaterial({ name: 'folk', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: this.shared }); mat.shadow.uniforms = { ...mat.shadow.uniforms, tDraw: u(null) }; engine.r.extensions.has('WEBGL_multi_draw'); for (const m of [mat.main, mat.shadow]) m.vertexShader = '#extension GL_ANGLE_multi_draw : enable\n' + m.vertexShader;
+    this.shared = { ...fixed, tDraw: u(null), tPose: u(null), tPrev: u(null), tPos: u(null), tOld: u(null), tNear: u(null), tNearOld: u(null), uAnchor: u(this.deformer.anchor), tNrm: u(this.deformer.nrm.textures[0]), tStr: u(this.deformer.nrm.textures[1]), tFold: u(L.folds), tSC: u(L.small.C), tSN: u(L.small.N), uFew: u(L.few), ...detail, tBH: u(L.big.H) }; const mat = this.mat = gMaterial({ name: 'folk', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: this.shared }); mat.shadow.uniforms = { ...mat.shadow.uniforms, tDraw: u(null) }; engine.r.extensions.has('WEBGL_multi_draw'); for (const m of [mat.main, mat.shadow]) m.vertexShader = '#extension GL_ANGLE_multi_draw : enable\n' + m.vertexShader;
     this.fine = new Fine(this); this.mesh = {}; for (const [k, m, scene] of [['main', mat.main, engine.opaque], ['shadow', mat.shadow, engine.casters]]) { const o = new THREE.Mesh(L.geo, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.visible = false; Object.assign(o, { isBatchedMesh: true, _colorsTexture: null, _matricesTexture: null, _indirectTexture: null, _multiDrawInstances: null, _multiDrawCount: 0 }); scene.add(o); this.mesh[k] = o; }
     // Street crowds use their own atlas. Walking alone needs just the player's pose.
     this.moves = this.mesh.shadow.moves = true; this.room(1); (engine.sets ??= []).push(this);
@@ -137,6 +142,8 @@ export class FolkDraw {
   }
   begin() { this.k ^= 1; this.out = this.buf[this.k]; this.poseTables(); this.tex[this.k].needsUpdate = true; }
   fresh(row) { const o = row * ROW; this.buf[this.k ^ 1].set(this.out.subarray(o, o + ROW), o); this.tex[this.k ^ 1].needsUpdate = true; }
+  // The pose of somebody as exactly as it is known: { M, o }, three rows of [R | t] for every bone from M[o] on, in metres of the city. For whatever is laid on a body that a lens may come near to.
+  pose(p) { const E = exact(p, this.out); return E ? { M: E, o: 0 } : { M: this.out, o: p.row * ROW }; }
   // Nobody can see them: they keep their last pose until they come into view again.
   hold(row) { const o = row * ROW, a = this.buf[this.k ^ 1]; this.out.set(a.subarray(o, o + ROW), o); }
   // Decide who is close enough for the full treatment, keeping places stable.
@@ -152,7 +159,7 @@ export class FolkDraw {
   flush() { this.L.pic.flush(); if (this.list.length) this.deform(this.engine.camera); }
   deform(cam) {
     this.choose(cam); const D = this.deformer; D.frame(this.slots.filter(Boolean), this.young, this.out, this.tex[this.k], this.tex[this.k ^ 1], this.dt, this.time); this.dt = 0;
-    for (const m of [this.mat.main, this.mat.shadow]) { m.uniforms.tPos.value = D.now; m.uniforms.tOld.value = D.old; }
+    for (const m of [this.mat.main, this.mat.shadow]) { const u = m.uniforms; u.tPos.value = D.now; u.tOld.value = D.old; u.tNear.value = D.row; u.tNearOld.value = D.rowOld; }
   }
   // The light somebody stands in, null outdoors.
   light(p) { return p.row === this.visitor.w ? this.visitor : p.light ?? null; }
@@ -160,7 +167,7 @@ export class FolkDraw {
   bring(d, i, light) { d[i + 3] += 2; if (light === this.visitor) { d[i + 8] = light.x; d[i + 9] = light.y; d[i + 10] = light.z; } else { d[i + 8] = light[0]; d[i + 9] = light[1]; d[i + 10] = light[2]; } }
   // s: finer hands (fine.js) are drawn besides, so the body leaves its own out at the levels that know how.
   put(o, p, l, f, light = null, s = null) { const k = o._multiDrawCount++, L = p.v.lods[l], d = o.draws, i = k * DRAW, q = p.pic; o._multiDrawStarts[k] = L.start; o._multiDrawCounts[k] = s && L.less ? L.count - L.less[s.leaves] : L.count; d[i] = p.row; d[i + 1] = f; d[i + 2] = p.v.k; d[i + 3] = p.row * .137 % 1 + (p.gloves ? 4 : 0); d[i + 4] = p.slot >= 0 && l < 2 ? p.slot : -1; d[i + 5] = q ? q.z : 0; d[i + 6] = q ? Math.min(1, (performance.now() - q.t0) / 500) : 0; d[i + 7] = p.lids ? Math.round(p.lids[0] * 255) + Math.round(p.lids[1] * 255) * 256 : 0; if (light) this.bring(d, i, light); }
-  item(o, p, d, light = null) { const h = p.thing; if (!h || !(d < 70)) return; const k = o._multiDrawCount++, L = h.lods[d < 4.5 ? 0 : 1], q = o.draws, i = k * DRAW; o._multiDrawStarts[k] = L.start; o._multiDrawCounts[k] = L.count; q[i] = p.row; q[i + 1] = 1; q[i + 2] = h.k; q[i + 3] = p.row * .137 % 1; q[i + 4] = -1; q[i + 5] = q[i + 6] = 0; q[i + 7] = p.thingMode; if (light) this.bring(q, i, light); }
+  item(o, p, d, light = null) { const h = p.thing; if (!h || !(d < 70)) return; const k = o._multiDrawCount++, L = h.lods[d < 4.5 ? 0 : 1], q = o.draws, i = k * DRAW; o._multiDrawStarts[k] = L.start; o._multiDrawCounts[k] = L.count; q[i] = p.row; q[i + 1] = 1; q[i + 2] = h.k; q[i + 3] = p.row * .137 % 1; q[i + 4] = p.slot >= 0 ? -2 - p.slot : -1; q[i + 5] = q[i + 6] = 0; q[i + 7] = p.thingMode; if (light) this.bring(q, i, light); }
   cull(cam) { _m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _f.setFromProjectionMatrix(_m, cam.coordinateSystem, cam.reversedDepth); }
   seen(p, r = 1.2) { _s.center.set(p.x, p.y + p.H * .5, p.z); _s.radius = r; return _f.intersectsSphere(_s); }
   end(o) { o.visible = o._multiDrawCount > 0; if (o.visible) o.tex.needsUpdate = true; }
@@ -168,5 +175,8 @@ export class FolkDraw {
     const o = this.mesh.main, E = this.reach, last = E.length - 1; o._multiDrawCount = 0; this.fine.begin('main'); this.cull(cam); for (const p of this.list) { const d = p.far; if (!(d < E[last]) || !this.seen(p)) continue; const at = this.light(p), s = this.fine.of(p); this.item(o, p, d, at); if (this.force != null) { this.put(o, p, this.force, 1, at, s); if (s && this.force < 2) this.fine.put('main', p, s, 1, at); continue; } let l = 0; while (d > E[l]) l++; if (l === 0 && !(p.slot >= 0)) l = 1; const t = (E[l] - d) / (E[l] * this.fade), f = t < 1 ? Math.max(.001, t) : 1; this.put(o, p, l, f, at, s); if (t < 1 && l < last) this.put(o, p, l + 1, -f, at, s); if (s && l < 2) this.fine.put('main', p, s, l ? f : 1, at); } this.end(o);
   }
   movers(f) { for (const p of this.list) f(p.x, p.y + p.H * .5, p.z, p.H * .6); }
-  shadow(cam, eye) { const o = this.mesh.shadow; o._multiDrawCount = 0; this.fine.begin('shadow'); const w = cam.right - cam.left; if (w < 700) { this.cull(cam); for (const p of this.list) { const d = Math.hypot(p.x - eye.x, p.y + p.H * .5 - eye.y, p.z - eye.z); if ((w > 100 && d > 170) || !this.seen(p)) continue; if (w < 100) this.item(o, p, d); const l = w < 30 && d < 14 ? 1 : w < 100 ? 2 : 3, s = l === 1 ? this.fine.of(p) : null; this.put(o, p, l, 1, null, s); if (s) this.fine.put('shadow', p, s, 1); } } this.end(o); }
+  // The level at which the picture shows somebody.
+  level(p) { const E = this.reach; let l = 0; while (l < E.length - 1 && p.far > E[l]) l++; return l || (p.slot >= 0 ? 0 : 1); }
+  // engine.shadows.fine: the maps for a picture from very near (engine/macro.js). There the shade has to come from the very surface one sees, or edges of a coarser one stand out from it as dark patches.
+  shadow(cam, eye) { const o = this.mesh.shadow, fine = this.engine.shadows?.fine; o._multiDrawCount = 0; this.fine.begin('shadow'); const w = cam.right - cam.left; if (w < 700) { this.cull(cam); for (const p of this.list) { const d = Math.hypot(p.x - eye.x, p.y + p.H * .5 - eye.y, p.z - eye.z); if ((w > 100 && d > 170) || !this.seen(p)) continue; if (w < 100) this.item(o, p, fine ? p.far : d); const l = fine ? this.level(p) : w < 30 && d < 14 ? 1 : w < 100 ? 2 : 3, s = l < 2 ? this.fine.of(p) : null; this.put(o, p, l, 1, null, s); if (s) this.fine.put('shadow', p, s, 1); } } this.end(o); }
 }

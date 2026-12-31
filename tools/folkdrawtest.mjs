@@ -78,6 +78,10 @@ draw.list.length = 0;
 draw.begin(); check();
 join(0); check();
 assert.equal(draw.buf[draw.k ^ 1][0], draw.out[0]);
+// What somebody near holds hangs on their exact pose (-2 - slot), everybody else's on the table; bodies as ever.
+draw.main(camera); { const d = draw.mesh.main.draws; assert.equal(d[4], -2); assert.equal(d[DRAW + 4], 0); draw.list[0].slot = 3; draw.main(camera); assert.equal(d[4], -5); assert.equal(d[DRAW + 4], 3); draw.list[0].slot = -1; draw.main(camera); assert.equal(d[4], -1); assert.equal(d[DRAW + 4], -1); draw.list[0].slot = 0; }
+// In the maps for a picture from very near the shade comes from the level that the picture shows, in all others from the ones it always came from.
+{ const p = draw.list[0], S = draw.mesh.shadow, level = far => { p.far = far; draw.shadow(light, camera.position); return S._multiDrawStarts[S._multiDrawCount - 1] / 12; }; engine.shadows = { fine: false, cams: [light] }; assert.deepEqual([2, 9, 30].map(level), [1, 1, 1]); engine.shadows.fine = true; assert.deepEqual([2, 9, 30, 90, 400].map(level), [0, 1, 2, 3, 4]); p.slot = -1; assert.equal(level(2), 1); p.slot = 0; p.far = 5.3; engine.shadows.fine = false; }
 console.log('Player pose, hand object, fade and shadow rows preserved through cast growth and re-entry.');
 
 // Thirty people in thirty lit rooms, two outdoors and one who walks through a house with the camera.

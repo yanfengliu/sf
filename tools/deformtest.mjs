@@ -1,8 +1,9 @@
 // node tools/deformtest.mjs — one walker, an arriving cast and the motion kept between frames.
 import assert from 'node:assert/strict';
 import { Deform, SLOTS, WIDE, TALL, ROUNDS } from '../src/world/assets/folk/deform.js';
-import { NUMBERS, SCALE, flesh } from '../src/world/assets/folk/body.js';
+import { NUMBERS, SCALE, JOINTS, flesh } from '../src/world/assets/folk/body.js';
 import { ROW } from '../src/world/assets/folk/pose.js';
+import { B } from '../src/world/assets/folk/rig.js';
 
 const it = { muscles: [], soft: Array(11).fill([0, 0, 0, 0, 0, 0, 0]), bind: new Float32Array(240) };
 const people = Array.from({ length: SLOTS }, (_, i) => ({
@@ -87,4 +88,21 @@ for (const hz of [60, 120, 240]) for (const group of [false, true]) {
   const p = { v: { it: body }, seed: 4 }, stands = new Float32Array(ROW), none = new Float32Array(ROW), row = new Float32Array(NUMBERS); for (let b = 0; b < ROW; b += 12) { stands[b] = stands[b + 5] = stands[b + 10] = 1; stands[b + 7] = 1; }
   const whole = () => row.every(x => x - x === 0); for (const [M, n] of [[stands, 3], [none, 1], [stands, 40], [none, 3], [stands, 3]]) for (let i = 0; i < n; i++) { flesh(p, M, 0, 1 / 60, i / 60, row, 0); assert(whole(), 'broken numbers'); assert(row[SCALE] > .9); }
 }
-console.log('Single walker, cast growth, retained motion, an empty attitude and context restart at 60/120/240 Hz passed.');
+// Far from the middle of the city everybody near is counted from an anchor, a place of whole metres close to them. A pose has to come out right to a thousandth of a millimetre from there, and what was counted from the anchor of the picture before has to mean the same spot when that has moved on.
+{
+  const gl = { fenceSync() {}, flush() {}, getSyncParameter: () => 1, SIGNALED: 1, deleteSync() {}, isContextLost: () => false }, r = { domElement: new EventTarget(), compile: () => [], getContext: () => gl, initRenderTarget() {}, copyTextureToTexture() {}, setRenderTarget() {}, render() {} };
+  const d = new Deform({ r, frameNo: 1 }, {}), out = new Float32Array(SLOTS * ROW), slot = 5, p = { v: { it, base: 0, n: 3 }, seed: 1, row: 2, slot, exact: new Float64Array(ROW) }, E = p.exact, A = d.anchor, now = c => A[slot * 4 + c], was = c => A[(SLOTS + slot) * 4 + c], worst = { now: 0, was: 0, joint: 0 }; let last = null, moved = 0, held = null;
+  const pose = (x, z) => { for (let i = 0; i < ROW; i += 12) { const a = i * .003 + x; E.set([Math.cos(a), 0, Math.sin(a), x + .3 * Math.sin(i), 0, 1, 0, 97.123 + i * .001, -Math.sin(a), 0, Math.cos(a), z + .2 * Math.cos(i)], i); } out.set(E, p.row * ROW); };
+  const off = (R, at, M) => { let e = 0; for (let i = 3; i < ROW; i += 4) e = Math.max(e, Math.abs(R[slot * ROW + i] + at((i >> 2) % 3) - M[i])); return e; };
+  for (let f = 0; f < 1000; f++) {
+    pose(2190.123456789 + f * .028 + (f > 700 ? 300 : 0) /* and once far away at a stroke */, -3456.7654321 + f * .003); d.frame([p], f ? [] : [p], out, null, null, 1 / 60, f / 60); const k = d.k; for (let c = 0; c < 3; c++) assert(Number.isInteger(now(c)) && Math.abs(E[c * 4 + 3] - now(c)) < 8.5);
+    worst.now = Math.max(worst.now, off(d.rows[k], now, E)); if (last) { worst.was = Math.max(worst.was, off(d.rows[k ^ 1], was, last)); if (now(0) !== was(0)) moved++; if (held) for (let c = 0; c < 3; c++) assert.equal(was(c), held[c]); } last = E.slice(); held = [0, 1, 2].map(now);
+    worst.joint = Math.max(worst.joint, Math.abs(d.faces[slot * NUMBERS + JOINTS] + now(0) - E[B.thighL * 12 + 3]));
+  }
+  for (const k in worst) assert(worst[k] < 1e-6, `${k}: ${worst[k]}`); assert(moved >= 3 && moved <= 6, `the anchor moved ${moved} times`);
+  // Whoever writes another pose into the table is believed.
+  out[p.row * ROW + 3] += 1; d.frame([p], [], out, null, null, 1 / 60, 20); assert(Math.abs(d.rows[d.k][slot * ROW + 3] + now(0) - out[p.row * ROW + 3]) < 1e-6);
+  // Somebody else in the same slot starts with an anchor of their own, for both pictures.
+  const q = { v: { it, base: 0, n: 3 }, seed: 2, row: 9, slot }; out.fill(3, 9 * ROW, 10 * ROW); d.frame([q], [q], out, null, null, 1 / 60, 21); for (let c = 0; c < 3; c++) { assert.equal(now(c), 3); assert.equal(was(c), 3); }
+}
+console.log('Single walker, cast growth, retained motion, an empty attitude and context restart at 60/120/240 Hz passed; at x = 2200 poses are known to a thousandth of a millimetre.');

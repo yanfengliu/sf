@@ -1,12 +1,13 @@
 // People close to the camera go through this step on the graphics card before they are drawn: face shapes, muscles, skin over bones, soft tissue, then their clothes.
 // Clothes: every loose point has a place where the tailor put it (its target, which follows the bones). It hangs there like a weight on a string, is blown about, keeps its distance
 // to its neighbours in the weave, rests on the layer below, and skirts are pushed about by the legs. Twelve rounds of small corrections settle all that every frame.
+// Everything here is counted from an anchor of its own for each person: a place of whole metres close to them, so that a point is known to less than a thousandth of a millimetre wherever in the city they are. uAnchor holds it for this picture and, SLOTS further on, for the one before.
 import * as THREE from 'three';
 import { COMMON, built } from '../../../engine/common.js';
 import { UniformRows } from '../../../engine/rows.js';
 import { frame } from '../../../engine/materials.js';
-import { B } from './rig.js';
-import { ROW } from './pose.js';
+import { B, COUNT } from './rig.js';
+import { ROW, exact } from './pose.js';
 import { data2 } from './cast.js';
 import { flesh, FACES, MUSCLES, SOFT, SIT, SCALE, LEGS, FRESH, JOINTS, BIND, NUMBERS } from './body.js';
 export const SLOTS = 24, WIDE = 256, TALL = 20, ROUNDS = 12; // near people at once; texels each has in the deform textures
@@ -20,7 +21,7 @@ void across(vec3 n, out vec3 X, out vec3 Y) { X = normalize(abs(n.y) < 0.9 ? vec
 const QUAD = /* glsl */`
 precision highp float; precision highp int; uniform vec4 uSlot[${SLOTS}]; flat out ivec4 vS; void main() { vec4 s = uSlot[gl_InstanceID]; vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1), y = (vec2(0.0, ceil(s.y / ${WIDE}.0)) + s.w * ${TALL}.0) / ${SLOTS * TALL}.0; vS = ivec4(s + 0.5); gl_Position = vec4(c.x * 2.0 - 1.0, mix(y.x, y.y, c.y) * 2.0 - 1.0, 0.0, 1.0); }`; // uSlot: first point, points, pose row, slot
 const HEAD = `${COMMON}\nprecision highp int; precision highp usampler2D; precision highp isampler2D; flat in ivec4 vS;${POINTS}
-uniform highp sampler2D tFace, tPose; uniform highp usampler2D tMu, tRg; uniform vec4 uStep, uWind; // uStep: seconds since the last frame, clock
+uniform highp sampler2D tFace, tPose; uniform highp usampler2D tMu, tRg; uniform vec4 uStep, uWind, uAnchor[${SLOTS * 2}]; // uStep: seconds since the last frame, clock. tPose: the poses of those who are near, one row for each slot
 int point() { ivec2 p = ivec2(gl_FragCoord.xy); return (p.y - vS.w * ${TALL}) * ${WIDE} + p.x; }
 ivec2 cell(int i) { return ivec2(i & ${WIDE - 1}, vS.w * ${TALL} + (i >> 8)); }
 float num(int k) { return texelFetch(tFace, ivec2(k, vS.w), 0).r; }
@@ -28,7 +29,8 @@ vec3 num3(int k) { return vec3(num(k), num(k + 1), num(k + 2)); }
 bool lost(vec3 v) { uvec3 b = floatBitsToUint(v) & 0x7f800000u; return any(equal(b, uvec3(0x7f800000u))); } // not a number, or endless. Compared bit by bit: compilers optimise the usual tests away
 int next(uvec4 r, int k) { return int(r[k >> 1] >> ((k & 1) * 16) & 65535u); }
 // The bones point i hangs on. Skirts hang from the hips, not from the legs, unless their wearer sits.
-void hung(int i, int type, out vec4 r0, out vec4 r1, out vec4 r2) { skin(tPose, vS.z, texelFetch(tBw, spot(vS.x + i), 0), r0, r1, r2); if (type == 4) { float k = num(${SIT}); ivec2 c = ivec2(${B.pelvis * 3}, vS.z); r0 = mix(texelFetch(tPose, c, 0), r0, k); r1 = mix(texelFetch(tPose, c + ivec2(1, 0), 0), r1, k); r2 = mix(texelFetch(tPose, c + ivec2(2, 0), 0), r2, k); } }
+void hung(int i, int type, out vec4 r0, out vec4 r1, out vec4 r2) { skin(tPose, vS.w, texelFetch(tBw, spot(vS.x + i), 0), r0, r1, r2); if (type == 4) { float k = num(${SIT}); ivec2 c = ivec2(${B.pelvis * 3}, vS.w); r0 = mix(texelFetch(tPose, c, 0), r0, k); r1 = mix(texelFetch(tPose, c + ivec2(1, 0), 0), r1, k); r2 = mix(texelFetch(tPose, c + ivec2(2, 0), 0), r2, k); } }
+vec3 here() { return uAnchor[vS.w].xyz; } vec3 moved() { return uAnchor[vS.w + ${SLOTS}].xyz - uAnchor[vS.w].xyz; } // where the anchor is; what a place of the picture before has to be shifted by to be counted from it
 struct Weave { int type, mate; float loose, back, omega, air; };
 Weave weave(uvec4 m) { vec4 c = vec4(uvec4(m.z, m.z >> 8, m.z >> 16, m.z >> 24) & 255u) / 255.0; return Weave(int(m.w & 255u), int(m.w >> 16), 0.25 * c.x * c.x, 0.25 * c.y * c.y, c.z * 42.0, c.w); }
 `;
@@ -45,9 +47,9 @@ void main() { int i = point(); if (i >= vS.y) discard; ivec2 a = spot(vS.x + i);
 const START = HEAD + /* glsl */`uniform highp sampler2D tTgt; layout(location = 0) out vec4 o; layout(location = 1) out vec4 oV; void main() { if (point() >= vS.y) discard; o = texelFetch(tTgt, ivec2(gl_FragCoord.xy), 0); oV = vec4(0.0); }`;
 // 2. Where each loose point would go by itself in this frame: pulled back like a pendulum, slowed by the air, blown by the wind, dragged by its weight when the body leans over.
 const GUESS = HEAD + /* glsl */`uniform highp sampler2D tTgt, tTgt0, tTN, tOld, tVel; out vec4 o;
-void main() { int i = point(); if (i >= vS.y) discard; ivec2 q = ivec2(gl_FragCoord.xy), a = spot(vS.x + i); vec3 T = texelFetch(tTgt, q, 0).xyz, T0 = texelFetch(tTgt0, q, 0).xyz; uvec4 m = texelFetch(tMu, a, 0); Weave c = weave(m); float dt = uStep.x; if (c.type == 0 || c.type == 2 || c.loose < 0.003) { o = vec4(T, 0.0); return; }
-  vec3 x = texelFetch(tOld, q, 0).xyz, v = texelFetch(tVel, q, 0).xyz, V = dt > 0.0 ? (T - T0) / dt : vec3(0.0), N = texelFetch(tTN, q, 0).xyz; if (num(${FRESH}) > 0.5) { x = T0; v = V; } if (lost(x) || lost(v)) { x = T0; v = vec3(0.0); } if (lost(T0) || lost(N)) { o = vec4(T, 0.0); return; } if (distance(T, T0) > 0.5) { x = T0; V = v = vec3(0.0); } if (!(dt > 0.0) || distance(T, T0) > 0.5) { o = vec4(x + T - T0, 1.0); return; }
-  vec2 g = T.xz * 0.021 - uWind.xy * uStep.y * 0.16; vec3 dir = vec3(uWind.x, 0.0, uWind.y), e = T * 1.7 - dir * uStep.y * 1.6, W = dir * uWind.z * 1.5 * (0.35 + 0.9 * vnoise(g) + 0.35 * vnoise(g * 2.7 + 9.1)) + (vec3(vnoise3(e), vnoise3(e + 17.3), vnoise3(e + 41.9)) - 0.5) * 1.5 * uWind.z - v; float k = dot(W, N); // the side turned away from the wind only feels its suction
+void main() { int i = point(); if (i >= vS.y) discard; ivec2 q = ivec2(gl_FragCoord.xy), a = spot(vS.x + i); vec3 T = texelFetch(tTgt, q, 0).xyz, T0 = texelFetch(tTgt0, q, 0).xyz + moved(); uvec4 m = texelFetch(tMu, a, 0); Weave c = weave(m); float dt = uStep.x; if (c.type == 0 || c.type == 2 || c.loose < 0.003) { o = vec4(T, 0.0); return; }
+  vec3 x = texelFetch(tOld, q, 0).xyz + moved(), v = texelFetch(tVel, q, 0).xyz, V = dt > 0.0 ? (T - T0) / dt : vec3(0.0), N = texelFetch(tTN, q, 0).xyz; if (num(${FRESH}) > 0.5) { x = T0; v = V; } if (lost(x) || lost(v)) { x = T0; v = vec3(0.0); } if (lost(T0) || lost(N)) { o = vec4(T, 0.0); return; } if (distance(T, T0) > 0.5) { x = T0; V = v = vec3(0.0); } if (!(dt > 0.0) || distance(T, T0) > 0.5) { o = vec4(x + T - T0, 1.0); return; }
+  vec3 Tc = T + here(); vec2 g = Tc.xz * 0.021 - uWind.xy * uStep.y * 0.16; vec3 dir = vec3(uWind.x, 0.0, uWind.y), e = Tc * 1.7 - dir * uStep.y * 1.6, W = dir * uWind.z * 1.5 * (0.35 + 0.9 * vnoise(g) + 0.35 * vnoise(g * 2.7 + 9.1)) + (vec3(vnoise3(e), vnoise3(e + 17.3), vnoise3(e + 41.9)) - 0.5) * 1.5 * uWind.z - v; float k = dot(W, N); // the side turned away from the wind only feels its suction
   vec4 r0, r1, r2; hung(i, c.type, r0, r1, r2); vec3 f = c.air * (N * k * abs(k) * (k > 0.0 ? 5.0 : 13.0) + W * 0.8) + 9.81 * (vec3(r0.y, r1.y, r2.y) / num(${SCALE}) - vec3(0.0, 1.0, 0.0));
   float w = c.omega, z = 2.0 * (c.type == 4 ? 0.22 : 0.28) * w; o = vec4(x + dt * (v + dt * (w * w * (T - x) + z * V + f)) / (1.0 + dt * z + dt * dt * w * w), 1.0); }`;
 // 3. One round of corrections, repeated.
@@ -73,11 +75,11 @@ void main() { int i = point(); if (i >= vS.y) discard; ivec2 q = ivec2(gl_FragCo
     int g = int(m.w >> 16), from; vec3 c = texelFetch(tX, cell(g), 0).xyz, a = vec3(0.0), n = a, p = a, e; float best = distance(c, X.xyz), w = 0.0; for (int it = 0; it < 5; it++) { from = g; uvec4 r = texelFetch(tRg, spot(vS.x + from), 0); a = n = p = vec3(0.0); w = 0.0; for (int h = 0; h < 8; h++) { int j = next(r, h); if (j == 65535) break; if ((texelFetch(tMu, spot(vS.x + j), 0).w & 255u) != 4u) { p = vec3(0.0); continue; } e = texelFetch(tX, cell(j), 0).xyz; float d = distance(e, X.xyz); if (d < best) { best = d; g = j; } e -= c; n += cross(p, e); p = e; a += e; w += 1.0; } if (g == from) break; c = texelFetch(tX, cell(g), 0).xyz; }
     if (w > 1.5 && dot(n, n) > 1e-14) { n = normalize(n); a = -a / w; float l = length(a), free = smoothstep(0.012, 0.025, l) * smoothstep(-0.005, 0.02, dot(X.xyz - c, a / max(l, 1e-4))); X.xyz -= n * clamp(dot(X.xyz - c, n) + 0.007, 0.0, 0.06) * (1.0 - free); } }
   if (lost(X.xyz)) X = vec4(T, 0.0); // whatever went wrong, clothes stay on
-  o = vec4(X.xyz, 1.0); if (X.w == 0.0) { oV = vec4(0.0); return; } if (!(uStep.x > 0.0)) { oV = texelFetch(tVel, q, 0); return; } vec3 T0 = texelFetch(tTgt0, q, 0).xyz, V = (T - T0) / uStep.x, x0 = num(${FRESH}) > 0.5 ? T0 : texelFetch(tOld, q, 0).xyz, r = (X.xyz - x0) / uStep.x - V; oV = distance(T, T0) > 0.5 ? vec4(0.0) : vec4(V + r * min(1.0, 5.0 / max(length(r), 1e-4)), 0.0); if (lost(oV.xyz)) oV = vec4(0.0); }`;
+  o = vec4(X.xyz, 1.0); if (X.w == 0.0) { oV = vec4(0.0); return; } if (!(uStep.x > 0.0)) { oV = texelFetch(tVel, q, 0); return; } vec3 T0 = texelFetch(tTgt0, q, 0).xyz + moved(), V = (T - T0) / uStep.x, x0 = num(${FRESH}) > 0.5 ? T0 : texelFetch(tOld, q, 0).xyz + moved(), r = (X.xyz - x0) / uStep.x - V; oV = distance(T, T0) > 0.5 ? vec4(0.0) : vec4(V + r * min(1.0, 5.0 / max(length(r), 1e-4)), 0.0); if (lost(oV.xyz)) oV = vec4(0.0); }`;
 // 5. Which way every point faces, how sharply it curves, and how far the cloth around it is squeezed or stretched (along two directions across its normal in the bind pose). The edge of a hem is lit like its outside.
 const TURN = HEAD + /* glsl */`uniform highp sampler2D tPos, tTN; layout(location = 0) out vec4 o; layout(location = 1) out vec4 oE; vec3 at(int i) { return texelFetch(tPos, cell(i), 0).xyz; }
 void main() { int i = point(); if (i >= vS.y) discard; ivec2 a = spot(vS.x + i); vec4 P = texelFetch(tPt, a, 0); uvec4 b = texelFetch(tBw, a, 0), r = texelFetch(tRg, a, 0), m = texelFetch(tMu, a, 0); vec3 n = vec3(0.0), bend = vec3(0.0), nb = unoct(P.w), S = vec3(0.0), X, Y; float c = 0.0, k1 = num(${SCALE}); across(nb, X, Y); bool cloth = (m.w & 255u) == 1u || (m.w & 255u) == 4u; vec3 nt = texelFetch(tTN, ivec2(gl_FragCoord.xy), 0).xyz; if ((b.w & 2u) == 0u && (r.x >> 16) != 65535u) { vec3 p = at(i), e0 = vec3(0.0), f; int k = 0; for (; k < 8; k++) { int j = next(r, k); if (j == 65535) break; vec3 e = at(j) - p; bend -= e / max(dot(e, e), 1e-8); c += 1.0; if (k > 0) { vec3 g = cross(e0, e); if (!cloth || dot(g, nt) > 0.12 * length(g)) n += g; } else f = e; e0 = e; if (cloth) { vec3 g = texelFetch(tPt, spot(vS.x + j), 0).xyz - P.xyz; vec2 d = vec2(dot(g, X), dot(g, Y)); d /= max(length(d), 1e-5); S += clamp(length(e) / max(k1 * length(g), 1e-4) - 1.0, -0.6, 0.6) * vec3(d * d, d.x * d.y); } } if ((b.w & 1u) == 1u) { vec3 g = cross(e0, f); if (!cloth || dot(g, nt) > 0.12 * length(g)) n += g; } }
-  if (dot(n, n) < 1e-16) { vec4 r0, r1, r2; skin(tPose, vS.z, b, r0, r1, r2); n = vec3(dot(r0.xyz, nb), dot(r1.xyz, nb), dot(r2.xyz, nb)); } n = normalize(n); o = vec4(n, c > 0.0 ? clamp(2.0 * dot(n, bend) / c, 0.0, 400.0) : 20.0); S /= max(c, 1.0); oE = vec4(4.0 * S - vec3(S.x + S.y, S.x + S.y, 0.0), sqrt(weave(m).loose)); }`; // o.w: per metre
+  if (dot(n, n) < 1e-16) { vec4 r0, r1, r2; skin(tPose, vS.w, b, r0, r1, r2); n = vec3(dot(r0.xyz, nb), dot(r1.xyz, nb), dot(r2.xyz, nb)); } n = normalize(n); o = vec4(n, c > 0.0 ? clamp(2.0 * dot(n, bend) / c, 0.0, 400.0) : 20.0); S /= max(c, 1.0); oE = vec4(4.0 * S - vec3(S.x + S.y, S.x + S.y, 0.0), sqrt(weave(m).loose)); }`; // o.w: per metre
 
 // The quad shader addresses fixed strips of TALL rows. Keep the same
 // viewport when only slot zero has storage, so its texels land unchanged.
@@ -91,12 +93,12 @@ const target = (type, second, slots = 1) => {
 const F = THREE.FloatType, H = THREE.HalfFloatType;
 export class Deform {
   constructor(engine, L) {
-    this.engine = engine; this.k = 0; const u = v => ({ value: v }); this.aim = [target(F, H), target(F, H)]; this.state = [target(F, H), target(F, H)]; this.work = [target(F), target(F)]; this.nrm = target(H, H); this.faceT = data2(this.faces = new Float32Array(NUMBERS), NUMBERS, 1, THREE.RedFormat, THREE.FloatType, 'R32F'); this.slots = new UniformRows(SLOTS, 4); this.uStep = u(new THREE.Vector4());
-    const all = this.all = { uSlot: this.slots.uniform, uStep: this.uStep, uWind: frame.uWind, tPt: u(L.tPt), tBw: u(L.tBw), tMu: u(L.tMu), tRg: u(L.tRg), tSh: u(L.tSh), tFace: u(this.faceT), tPose: u(null), tTgt: u(null), tTgt0: u(null), tTN: u(null), tOld: u(null), tVel: u(null), tX: u(null), tPos: u(null) }; this.cam = new THREE.OrthographicCamera();
+    this.engine = engine; this.k = 0; const u = v => ({ value: v }); this.aim = [target(F, H), target(F, H)]; this.state = [target(F, H), target(F, H)]; this.work = [target(F), target(F)]; this.nrm = target(H, H); this.faceT = data2(this.faces = new Float32Array(NUMBERS), NUMBERS, 1, THREE.RedFormat, THREE.FloatType, 'R32F'); this.slots = new UniformRows(SLOTS, 4); this.uStep = u(new THREE.Vector4()); this.anchor = new Float32Array(SLOTS * 8); this.rows = [0, 1].map(() => new Float32Array(ROW)); this.rowT = this.rows.map(a => data2(a, COUNT * 3, 1, THREE.RGBAFormat, THREE.FloatType));
+    const all = this.all = { uSlot: this.slots.uniform, uStep: this.uStep, uWind: frame.uWind, uAnchor: u(this.anchor), tPt: u(L.tPt), tBw: u(L.tBw), tMu: u(L.tMu), tRg: u(L.tRg), tSh: u(L.tSh), tFace: u(this.faceT), tPose: u(null), tTgt: u(null), tTgt0: u(null), tTN: u(null), tOld: u(null), tVel: u(null), tX: u(null), tPos: u(null) }; this.cam = new THREE.OrthographicCamera();
     const step = (name, frag) => { const m = new THREE.RawShaderMaterial({ name: 'folk-' + name, glslVersion: THREE.GLSL3, vertexShader: QUAD, fragmentShader: frag, uniforms: all, depthTest: false, depthWrite: false, side: THREE.DoubleSide }), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Uint8Array(4), 1)); g.setIndex([0, 1, 2, 1, 3, 2]); g.instanceCount = 0; const o = new THREE.Mesh(g, m), s = new THREE.Scene(); o.frustumCulled = false; s.add(o); s.matrixWorldAutoUpdate = false; return { s, g }; };
     this.steps = Object.fromEntries(Object.entries({ move: MOVE, start: START, guess: GUESS, solve: SOLVE, keep: KEEP, turn: TURN }).map(([k, f]) => [k, step(k, f)]));
     engine.r.domElement?.addEventListener('webglcontextlost', () => {
-      for (const t of [...this.aim, ...this.state, ...this.work, this.nrm, this.faceT]) t.dispose();
+      for (const t of [...this.aim, ...this.state, ...this.work, this.nrm, this.faceT, ...this.rowT]) t.dispose();
       this.restart = true;
     });
     // The close passes are outside the main scene. Link them with the
@@ -158,6 +160,7 @@ export class Deform {
     faces.set(this.faces);
     this.faceT.dispose();
     this.faceT.image = { data: this.faces = faces, width: NUMBERS, height: SLOTS };
+    this.rowT.forEach((t, i) => { const a = new Float32Array(ROW * SLOTS); a.set(this.rows[i]); t.dispose(); t.image = { data: this.rows[i] = a, width: COUNT * 3, height: SLOTS }; t.needsUpdate = true; });
   }
   // Each group starts with move. All following passes index the same
   // rows, and successive solve draws even share one program.
@@ -175,7 +178,14 @@ export class Deform {
     step.g.instanceCount = L.length;
     r.setRenderTarget(rt); r.render(step.s, this.cam);
   }
-  // near: people with a slot; young: those who just got one; poses: matrices of everybody (data), their textures now and a frame ago.
+  // An anchor stays where it is until its person is eight metres away from it. Newcomers (w is 0) get one at once, for both pictures.
+  hang(a, M, o) {
+    const A = this.anchor, b = a + SLOTS * 4, fresh = !A[a + 3]; let far = fresh; for (let c = 0; c < 3; c++) { A[b + c] = A[a + c]; if (!(Math.abs(M[o + c * 4 + 3] - A[a + c]) < 8)) far = true; }
+    if (far) for (let c = 0; c < 3; c++) { const x = Math.round(M[o + c * 4 + 3]); A[a + c] = x - x === 0 ? x : 0; if (fresh) A[b + c] = A[a + c]; } A[a + 3] = 1;
+  }
+  // A pose counted from that anchor.
+  close(R, r, M, o, a) { const A = this.anchor, x = A[a], y = A[a + 1], z = A[a + 2]; R.set(M.length === ROW ? M : M.subarray(o, o + ROW), r); for (let i = 3; i < ROW; i += 12) { R[r + i] = M[o + i] - x; R[r + i + 4] = M[o + i + 4] - y; R[r + i + 8] = M[o + i + 8] - z; } }
+  // near: people with a slot; young: those who just got one; out: matrices of everybody; before: their texture a frame ago.
   frame(near, young, out, now, before, dt, time) {
     const r = this.engine.r, U = this.all, auto = r.autoClear;
     this.k ^= 1;
@@ -190,11 +200,15 @@ export class Deform {
     // draw, so walking up to the group never causes another allocation.
     if (this.faces.length === NUMBERS && out.length > ROW) this.expand(j, this.started && near.length > young.length);
     this.started = true; r.autoClear = false; dt = Math.min(dt, .04); this.uStep.value.set(dt, time, 0, 0);
-    for (const p of young) p.flesh = null; for (const p of near) { const o = p.slot * NUMBERS; if (p.face) this.faces.set(p.face, o); else this.faces.fill(0, o, o + FACES); flesh(p, out, p.row * ROW, dt, time, this.faces, o); } this.faceT.needsUpdate = true;
-    if (young.length) { this.group(young); U.tPose.value = before; this.run('move', aim[j], young); U.tTgt.value = aim[j].textures[0]; this.run('start', st[j], young); }
+    for (const p of young) { p.flesh = null; this.anchor[p.slot * 4 + 3] = 0; }
+    for (const p of near) { const q = p.slot * NUMBERS, a = p.slot * 4, E = exact(p, out), M = E ?? out, o = E ? 0 : p.row * ROW; this.hang(a, M, o); this.close(this.rows[k], p.slot * ROW, M, o, a); if (p.face) this.faces.set(p.face, q); else this.faces.fill(0, q, q + FACES); flesh(p, M, o, dt, time, this.faces, q, this.anchor, a); }
+    for (const p of young) this.close(this.rows[j], p.slot * ROW, before?.image?.data ?? out, p.row * ROW, p.slot * 4);
+    this.faceT.needsUpdate = this.rowT[k].needsUpdate = true;
+    if (young.length) { this.rowT[j].needsUpdate = true; this.group(young); U.tPose.value = this.rowT[j]; this.run('move', aim[j], young); U.tTgt.value = aim[j].textures[0]; this.run('start', st[j], young); }
     this.group(near);
-    U.tPose.value = now; this.run('move', aim[k], near); U.tTgt.value = aim[k].textures[0]; U.tTN.value = aim[k].textures[1]; U.tTgt0.value = aim[j].textures[0]; U.tOld.value = st[j].textures[0]; U.tVel.value = st[j].textures[1]; this.run('guess', this.work[0], near); let w = 0; for (let i = 0; i < ROUNDS; i++, w ^= 1) { U.tX.value = this.work[w].texture; this.run('solve', this.work[w ^ 1], near, i > 0); } U.tX.value = this.work[w].texture; this.run('keep', st[k], near);
+    U.tPose.value = this.rowT[k]; this.run('move', aim[k], near); U.tTgt.value = aim[k].textures[0]; U.tTN.value = aim[k].textures[1]; U.tTgt0.value = aim[j].textures[0]; U.tOld.value = st[j].textures[0]; U.tVel.value = st[j].textures[1]; this.run('guess', this.work[0], near); let w = 0; for (let i = 0; i < ROUNDS; i++, w ^= 1) { U.tX.value = this.work[w].texture; this.run('solve', this.work[w ^ 1], near, i > 0); } U.tX.value = this.work[w].texture; this.run('keep', st[k], near);
     U.tPos.value = st[k].textures[0]; this.run('turn', this.nrm, near); r.autoClear = auto; r.setRenderTarget(null);
   }
-  get now() { return this.state[this.k].textures[0]; } get old() { return this.state[this.k ^ 1].textures[0]; }
+  get now() { return this.state[this.k].textures[0]; } get old() { return this.state[this.k ^ 1].textures[0]; } // all points of those who are near
+  get row() { return this.rowT[this.k]; } get rowOld() { return this.rowT[this.k ^ 1]; } // and their poses
 }

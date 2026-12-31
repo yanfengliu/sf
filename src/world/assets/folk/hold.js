@@ -18,7 +18,7 @@ const fingers = (b, L, i, pose, w) => { for (const [k, q] of palms(b)[i].pose[po
 const face = (b, i, F, S, w) => { K.basis(q1, ...F, ...S); K.mul(q2, 0, q1, 0, palms(b)[i].q, 0); const h = I.hand[i] * 4; K.mix(Q, h, Q, h, q2, 0, w); };
 const reach = (b, L, i, p, elbow) => { const h = I.hand[i] * 4, x = Q[h], y = Q[h + 1], z = Q[h + 2], w = Q[h + 3]; K.hand(b, L, i, ...p, ...elbow); Q[h] = x; Q[h + 1] = y; Q[h + 2] = z; Q[h + 3] = w; }; // the hand keeps its own direction
 const tip = (b, i, f) => { const s = i ? 'R' : 'L', a = B[f + 3 + s], c = B[f + 2 + s]; return add(where(a), turned(a, [0, 1, 2].map(k => (b.b[a * 3 + k] - b.b[c * 3 + k]) * b.k * .8))); };
-const out = new Float32Array(12), res = { thing: null, m: out, mode: 0, at: null }; // x, y, z: the thing's axes in the world
+const out = new Float64Array(12), res = { thing: null, m: out, mode: 0, at: null }; // x, y, z: the thing's axes in the world
 const give = (thing, X, Y, Z, p, mode, k) => { for (let r = 0; r < 3; r++) { out[r * 4] = X[r] * k; out[r * 4 + 1] = Y[r] * k; out[r * 4 + 2] = Z[r] * k; out[r * 4 + 3] = p[r]; } res.thing = thing; res.mode = mode; res.at = p; return res; };
 // The one-handed grip on a phone: its place and axes relative to the hand. Fingers cross its back, a little upwards.
 const LEAN = 24 * D, inHand = (b, i) => { const P = palms(b)[i], h = I.hand[i], F = turned(h, P.F), S = turned(h, P.S), N = turned(h, P.N), s = i ? 1 : -1, c = Math.cos(LEAN), n = Math.sin(LEAN); return { F, S, N, X: sum(S, n * s, F, -c * s), Y: sum(S, c, F, n), Z: N, at: sum(where(h), 1, F, .080 * b.k, S, .020 * b.k, N, .0215 * b.k) }; };

@@ -5,10 +5,10 @@ import { gMaterial, FLAG } from '../../../engine/materials.js';
 import { compiled } from '../../../engine/common.js';
 import { B } from './rig.js';
 import { ROW } from './pose.js';
-import { WIDE, TALL } from './deform.js';
+import { WIDE, TALL, SLOTS } from './deform.js';
 import { INROOM } from './light.js';
 import { SIZE, TILE, STEEP, PART } from './leather.js';
-const VERT = /* glsl */`precision highp int; precision highp usampler2D; in vec4 aO, aP, aM, aQ, aS, aW; uniform highp usampler2D tSum; uniform highp sampler2D tPos, tOld, tNrm, tPose; uniform vec4 uMan; uniform mat3 uHand[2]; uniform float uBend[30], uOwn; // uMan: pose row, close slot, share of the pixels, size of the body
+const VERT = /* glsl */`precision highp int; precision highp usampler2D; in vec4 aO, aP, aM, aQ, aS, aW; uniform highp usampler2D tSum; uniform highp sampler2D tPos, tOld, tNrm, tPose; uniform vec4 uAnchor[${SLOTS * 2}], uMan; uniform mat3 uHand[2]; uniform float uBend[30], uOwn; // uMan: pose row, close slot, share of the pixels, size of the body
 out vec3 vB, vM; out vec4 vQ, vS, vW; out vec2 vZ; flat out int vPart; flat out float vOwn; // vB, vM: place and direction in the hand as it was made, mm: to the thumb, along the fingers, out of the palm. vZ: how far the joint nearby is bent, how much of a side seam there is
 ivec2 near(int i) { return ivec2(i & ${WIDE - 1}, int(uMan.y + 0.5) * ${TALL} + (i >> 8)); }
 vec3 with(int b, vec3 v) { int r = int(uMan.x + 0.5); return vec3(dot(texelFetch(tPose, ivec2(b * 3, r), 0).xyz, v), dot(texelFetch(tPose, ivec2(b * 3 + 1, r), 0).xyz, v), dot(texelFetch(tPose, ivec2(b * 3 + 2, r), 0).xyz, v)); }
@@ -20,7 +20,7 @@ void main() {
 #endif
       if (k + j == 0) w0 = a; w += f * (a - w0); n += f * texelFetch(tNrm, t, 0).xyz; } }
   vec3 more; if (part == 0) { n = normalize(n); more = n * (aO.w * uMan.w); } else { int a = right == 0 ? ${B.foreTwistL} : ${B.foreTwistR}, b = right == 0 ? ${B.handL} : ${B.handR}; float h = aP.w / 16384.0; vec3 m = uHand[right] * aM.xyz; more = mix(with(a, aO.xyz), with(b, aO.xyz), h); n = normalize(mix(with(a, m), with(b, m), h)); }
-  vB = aP.xyz / 64.0; vM = aM.xyz; vQ = vec4(aQ.xyz / 64.0, aQ.w / 16384.0); vS = vec4(aS.xyz / 64.0, 0.0); vW = aW; vZ = vec2(uBend[joint], aP.w / 16384.0); vPart = part; vOwn = uOwn * 13.0 + float(right) * 31.0; w = w0 + w + more; q = q0 + q + more; emit(w, q, n);
+  vB = aP.xyz / 64.0; vM = aM.xyz; vQ = vec4(aQ.xyz / 64.0, aQ.w / 16384.0); vS = vec4(aS.xyz / 64.0, 0.0); vW = aW; vZ = vec2(uBend[joint], aP.w / 16384.0); vPart = part; vOwn = uOwn * 13.0 + float(right) * 31.0; w = w0 + w + more; q = q0 + q + more; int s = int(uMan.y + 0.5); emitRel(w + relTo(uAnchor[s].xyz), q + uAnchor[s + ${SLOTS}].xyz, n);
 }`;
 const FRAG = /* glsl */`precision highp int; in vec3 vB, vM; in vec4 vQ, vS, vW; in vec2 vZ; flat in int vPart; flat in float vOwn; uniform highp sampler2DArray tHide; uniform vec4 uMan, uLit;
 ${INROOM}
@@ -77,7 +77,7 @@ export class Fine {
   }
   start() { this.state = 1; this.begun = ask('leather').then(a => { const t = this.hide = new THREE.DataArrayTexture(a, SIZE, SIZE, 3); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; const m = this.pool[0] ??= this.make(); return compiled(this.engine.r, m.main.material, m.shadow.material); }).then(() => { this.state = 2; }, e => { console.error('[sf] gloves', e); this.state = 3; }); }
   // One pair of hands: a body for the picture and one for the shadows, with numbers of their own and the shader of all.
-  make() { const u = v => ({ value: v }), S = this.draw.shared, own = { uMan: u(new THREE.Vector4()), uLit: u(new THREE.Vector4()), uBend: u(new Float32Array(30)), uOwn: u(0), uHand: u([new THREE.Matrix3(), new THREE.Matrix3()]), tSum: u(null) }, mat = gMaterial({ name: 'folk-hands', vert: VERT, frag: FRAG, side: THREE.DoubleSide, uniforms: { tPos: S.tPos, tOld: S.tOld, tNrm: S.tNrm, tPose: S.tPose, tHide: u(this.hide), ...own } }), it = { own, main: new THREE.Mesh(undefined, mat.main), shadow: new THREE.Mesh(undefined, mat.shadow) }; for (const [m, scene] of [[it.main, this.engine.opaque], [it.shadow, this.engine.casters]]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; scene.add(m); } it.shadow.moves = true; return it; }
+  make() { const u = v => ({ value: v }), S = this.draw.shared, own = { uMan: u(new THREE.Vector4()), uLit: u(new THREE.Vector4()), uBend: u(new Float32Array(30)), uOwn: u(0), uHand: u([new THREE.Matrix3(), new THREE.Matrix3()]), tSum: u(null) }, mat = gMaterial({ name: 'folk-hands', vert: VERT, frag: FRAG, side: THREE.DoubleSide, uniforms: { tPos: S.tPos, tOld: S.tOld, tNrm: S.tNrm, tPose: S.tPose, uAnchor: S.uAnchor, tHide: u(this.hide), ...own } }), it = { own, main: new THREE.Mesh(undefined, mat.main), shadow: new THREE.Mesh(undefined, mat.shadow) }; for (const [m, scene] of [[it.main, this.engine.opaque], [it.shadow, this.engine.casters]]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; scene.add(m); } it.shadow.moves = true; return it; }
   begin(kind) { for (const q of this.pool) if (q) q[kind].visible = false; }
   put(kind, p, s, f, light = null) {
     const it = this.pool[p.slot] ??= this.make(), m = it[kind], o = it.own; m.geometry = s.geo; m.visible = true; o.tSum.value = s.sums; o.uOwn.value = s.k % 7; const M = this.draw.out, r = p.row * ROW; o.uMan.value.set(p.row, p.slot, f, Math.hypot(M[r], M[r + 1], M[r + 2])); if (kind === 'shadow') { /* knows no light */ } else if (light) { const l = light.isVector4 ? [light.x, light.y, light.z] : light; o.uLit.value.set(l[0], l[1], l[2], 1); } else o.uLit.value.set(0, 0, 0, 0); o.uHand.value[0].fromArray(s.hands, 0); o.uHand.value[1].fromArray(s.hands, 9); this.bends(s.turn, M, r, o.uBend.value); m.material.uniformsNeedUpdate = true;

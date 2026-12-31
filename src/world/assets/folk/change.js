@@ -2,7 +2,7 @@
 // p.was holds what they did before (role); the crowd shows it alone as long as the plan is missing, then lets it dissolve into what comes: every bone turns from one attitude to the other,
 // so that limbs keep their length, and the body is held up where knees or feet would sink into the ground on the way.
 import { B, MOVED } from './rig.js'; import * as K from './pose.js'; import { Reel, DOING } from './reel.js';
-const { ROW, I } = K, { abs, max, min } = Math, lerp = (a, b, t) => a + (b - a) * t, ROLE = ['clip', 'reel', 'sits', 'drop', 'x', 'y', 'z', 'yaw', 'pole', 'pole2', 'phase', 'body', 'on', 'look', 'hand'], S = [new Float32Array(ROW), new Float32Array(ROW)], qa = new Float64Array(4), qb = new Float64Array(4);
+const { ROW, I } = K, { abs, max, min } = Math, lerp = (a, b, t) => a + (b - a) * t, ROLE = ['clip', 'reel', 'sits', 'drop', 'x', 'y', 'z', 'yaw', 'pole', 'pole2', 'phase', 'body', 'on', 'look', 'hand'], S = [new Float64Array(ROW), new Float64Array(ROW)], qa = new Float64Array(4), qb = new Float64Array(4);
 export const role = p => { const r = {}; for (const n of ROLE) r[n] = p[n]; if (p.matrix) { r.x = p.lx; r.y = p.ly; r.z = p.lz; } return r; };
 // Standing there, or sitting on that seat, as everybody does.
 export function standIn(M, p, sits) { const clip = sits ? 'sit' : 'idle'; return { ...role(p), clip, sits, body: null, pole: null, pole2: null, reel: new Reel(M, clip, p.v.it.sex, p.seed) }; }
