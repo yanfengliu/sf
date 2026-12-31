@@ -4,7 +4,7 @@ import { COMMON } from '../engine/common.js';
 import { VIEW } from '../engine/renderer.js';
 import { SKY_SAMPLE, AERIAL, LUX } from '../engine/sky.js';
 import { KELVIN, PHOTOCELL } from '../engine/lamps.table.js';
-import { FINE } from '../engine/macro.js';
+import { EITHER } from '../engine/macro.js';
 import { KIND } from './kit.js';
 import { decalTexture } from './decals.js';
 import { LED, LED_GLSL } from './headsigns.js';
@@ -118,9 +118,9 @@ out vec3 vW; out vec3 vN; out vec3 vC; flat out float vFade; void main() {
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 #endif
   } }`,
-    fragmentShader: COMMON + VIEW + SKY_SAMPLE + AERIAL + FINE + /* glsl */`in vec3 vW; in vec3 vN; in vec3 vC; flat in float vFade; out vec4 o; uniform sampler2D tEnv; uniform vec4 uMacro; uniform mat3 uRay;
+    fragmentShader: COMMON + VIEW + SKY_SAMPLE + AERIAL + EITHER + /* glsl */`in vec3 vW; in vec3 vN; in vec3 vC; flat in float vFade; out vec4 o; uniform sampler2D tEnv; uniform vec4 uMacro; uniform mat3 uRay;
 void main() { float d = texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r; if (d > gl_FragCoord.z * 1.0002) discard; vec3 v = uMacro.w > 0.5 ? uRay * vec3(gl_FragCoord.xy, 1.0) / gl_FragCoord.w : vW - uCam; float dist = length(v); vec3 V = -v / dist, N = normalize(vN); if (dot(N, V) < 0.0) N = -N; vec3 R = reflect(-V, N); float nv = sat(dot(N, V)), F = 0.045 + 0.955 * pow(1.0 - nv, 5.0);
-  vec3 r = textureLod(tEnv, vec2(atan(R.z, R.x) / (2.0 * PI), asin(clamp(abs(R.y) * 0.9 + 0.02, 0.0, 1.0)) / PI + 0.5), 1.0).rgb; if (R.y < 0.05) r *= mix(0.25, 1.0, sat(R.y * 8.0 + 0.6)); float sh = sunNear(v, vec3(0.0), N, 0.0, false, vW, N, uSun, ign(gl_FragCoord.xy, uFrame)).b; float sp = pow(sat(dot(R, uSun)), 14000.0) * 420.0; vec3 c = r * F + uSunCol * sh * sp * F + vC * vC * 0.006 * uSunCol * sh * sat(dot(N, uSun)); vec3 ins, tr; aerial(uCam, -V, dist, ins, tr); float T = mix(0.10, 0.72, vC.g) * (1.0 - F); o = vec4(c * tr * vFade, mix(1.0, T, vFade)); }` });
+  vec3 r = textureLod(tEnv, vec2(atan(R.z, R.x) / (2.0 * PI), asin(clamp(abs(R.y) * 0.9 + 0.02, 0.0, 1.0)) / PI + 0.5), 1.0).rgb; if (R.y < 0.05) r *= mix(0.25, 1.0, sat(R.y * 8.0 + 0.6)); float sh = sunOn(v, vW, N, uSun, ign(gl_FragCoord.xy, uFrame)); float sp = pow(sat(dot(R, uSun)), 14000.0) * 420.0; vec3 c = r * F + uSunCol * sh * sp * F + vC * vC * 0.006 * uSunCol * sh * sat(dot(N, uSun)); vec3 ins, tr; aerial(uCam, -V, dist, ins, tr); float T = mix(0.10, 0.72, vC.g) * (1.0 - F); o = vec4(c * tr * vFade, mix(1.0, T, vFade)); }` });
   return glassMat[k] = m;
 }
 

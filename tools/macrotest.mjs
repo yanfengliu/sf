@@ -7,7 +7,7 @@
 // How many textures does every kind of light pass ask for? A shader may ask 16; one more and all it paints stays black. This part needs no browser: node tools/macrotest.mjs --count
 // And where do corners land, in pixels of a picture 3840 wide, against the same sum in 64 bits? Modules are served from memory, so neither the city nor a page server is needed.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import { chromium } from 'playwright';
-import { Engine } from '../src/engine/renderer.js'; import { APPLY } from '../src/engine/bounce.js'; import { Sky } from '../src/engine/sky.js'; import { nearby } from '../src/engine/macro.js'; import { frame } from '../src/engine/materials.js'; import { longLens } from '../src/engine/fogbank.js';
+import { Engine } from '../src/engine/renderer.js'; import { APPLY } from '../src/engine/bounce.js'; import { Sky } from '../src/engine/sky.js'; import { nearby } from '../src/engine/macro.js'; import { glassMaterial } from '../src/world/assets.js'; import { frame } from '../src/engine/materials.js'; import { longLens } from '../src/engine/fogbank.js';
 
 // The textures that main() can reach in a shader, by name. Macros count like functions; lines that #if leaves out do not count.
 function textures(source) {
@@ -115,6 +115,9 @@ async function check() {
 assert(longLens(72) === 0 && longLens(16) === 0 && longLens(14.1) === 0 && longLens(7.5) === 1 && longLens(11) > 0.2 && longLens(11) < 0.8, 'the long lens takes over at the wrong place');
 // A picture from very near that breaks off in the middle must not leave its mark on the next one.
 assert.throws(() => Engine.prototype.render.call({ moment() { frame.uMacro.value.set(0, 0, 0, 2); throw new Error('broken off'); } }, 0, 0), /broken off/); assert.equal(frame.uMacro.value.w, 0, 'the next picture thinks that it is seen from very near');
+// The glass of cars is built before the first picture. It asks for the fine maps only once somebody wants a picture from very near.
+{ const text = glassMaterial({ view: {}, skyU: {}, sky: { haze: {}, env: { texture: null } }, shadows: { uniforms: {} }, nearby: nearby() }).fragmentShader, far = textures(text), close = textures('#define NEARBY\n' + text); assert(!far.includes('tFine') && far.includes('tShadow') && close.includes('tFine') && close.includes('tShadow') && close.length <= 16, `glass asks ${far} and from very near ${close}`);
+  const m = { fragmentShader: text, defines: {} }; assert(Engine.prototype.closer(m) && m.defines.NEARBY === '' && m.needsUpdate && !Engine.prototype.closer(m) && !Engine.prototype.closer({ fragmentShader: 'void main() {}' }), 'the switch for near pictures'); }
 count(); if (process.argv.includes('--count')) process.exit(0);
 let browser, context, timer;
 try {

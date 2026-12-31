@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { frame } from './materials.js';
-import { BEYOND } from './shadows.js';
+import { BEYOND, SHADOW } from './shadows.js';
 
 // Pictures of something small or far away: 1 to 60 cm wide from very near, an eye, a finger, a bee, the stitches of a steering wheel; or through a long lens, the top of a bridge from five kilometres. The ordinary maps of the sun's shade lie round the camera and know neither.
 //   engine.macro = { x, y, z, r }     the point in focus and how far round it things are looked at, in metres (r 0.02 to 300; three quarters of the width of the picture is about right). Set it again for every picture, or whenever the point moves. k: strength, 0 to 1
@@ -8,7 +8,7 @@ import { BEYOND } from './shadows.js';
 //   await engine.readyMacro()         beforehand, while nobody looks: fetches what draws the maps (macro.maps.js, nobody else loads it) and has the shaders built. Pictures drawn before it is there are ordinary ones
 // Three things change while it is set. The sun's shade comes from maps of its own: one for the ball of radius r round that point, with cells of about r / 2000, and one for a larger ball behind it, both with depths in 32 bits; farther out the ordinary maps go on. Shade in corners is gathered over the height of the picture instead of over a room. And corners are placed from the camera, not from the middle of the city (see uMacro in materials.js).
 // Everything that throws a shadow in the ordinary maps throws one here, through the same pass and in its finest form (engine.shadows.fine is true meanwhile). What stands farther towards the sun than the maps reach, two metres or three times r, is left to the ordinary ones.
-// Glass and whatever else lights itself: write FINE where SHADOW was in the text of the shader and add ...engine.nearby to its uniforms. sunShadow() is still called the same; it then asks these maps first. glassMaterial() in ../world/assets.js shows how a pane finds its place from the camera without the rounding of the city's metres.
+// Glass and whatever else lights itself and stands in every picture: write EITHER where SHADOW was in the text of the shader, add ...engine.nearby to its uniforms and ask sunOn(). What is only ever made for near pictures: FINE instead, and sunShadow() is still called the same; it asks these maps first. glassMaterial() in ../world/assets.js shows how a pane finds its place from the camera without the rounding of the city's metres.
 
 export const SUN = 0.00465; // half the width of the sun, as a slope
 // uFineM turns the city so that z points at the sun. For each of the two maps: uFineO: the camera in that frame, from the middle of the map, and the width of a cell. uFineR: half the width of the map, its upper end, its depth, the radius it is good for. uFineB: how many steps towards the sun, how high the first one reaches, how much longer each next one is, strength. uFineCam, uFineLo: the camera once more, for whoever knows only a place in the city.
@@ -53,6 +53,9 @@ vec3 sunNear(vec3 rel, vec3 lift, vec3 F, float own, bool skin, vec3 wp, vec3 N,
   float far = sunBeyond(wp, N, L, noise); return s * (skin ? pow(vec3(far), vec3(0.62, 0.88, 1.0)) : vec3(far)); }
 float sunShadow(vec3 wp, vec3 N, vec3 L, float noise) { return sunNear((wp - uFineCam) - uFineLo, vec3(0.0), N, 0.0, false, wp, N, L, noise).b; }
 `;
+
+// The ordinary maps alone, until somebody asks for a picture from very near: then the engine defines NEARBY for everything in its forward scene that holds this text, and has it built anew before it is needed (readyMacro). Nobody waits for these maps before the first picture. v: the spot from the camera
+export const EITHER = `#ifdef NEARBY\n${FINE}\nfloat sunOn(vec3 v, vec3 wp, vec3 N, vec3 L, float noise) { return sunNear(v, vec3(0.0), N, 0.0, false, wp, N, L, noise).b; }\n#else\n${SHADOW}\nfloat sunOn(vec3 v, vec3 wp, vec3 N, vec3 L, float noise) { return sunShadow(wp, N, L, noise); }\n#endif\n`;
 
 // What the shaders are told of the maps. The engine keeps one set (engine.nearby); with strengths of 0 nobody looks at them.
 export function nearby() { const two = () => ({ value: [0, 1].map(() => new THREE.Vector4(0, 0, 0, 0)) }); return { tFine: { value: null }, uFineM: { value: new THREE.Matrix3() }, uFineO: two(), uFineR: two(), uFineB: two(), uFineCam: frame.uCam, uFineLo: frame.uCamLo, uMacro: frame.uMacro, uCamLo: frame.uCamLo, uRay: frame.uRay }; }
