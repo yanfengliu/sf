@@ -8,7 +8,7 @@ import { SIZE } from './leather.js';
 import * as glove from './fine.glove.js';
 import * as bare from './fine.bare.js';
 export const NEAR = [1.7, 2.1]; // metres to the camera, the length of its lens counted in: up to here bare hands are the fine ones, from there on those of the body, in between one passes over into the other
-const SOON = 6, KEPT = 14; // from how far away bare hands are made in good time; for how many bodies they are kept
+const SOON = 6, KEPT = 14; // from how far away bare hands are made in good time; for how many bodies they are kept once nobody needs them any more
 const AGAIN = 10000, LIMIT = 30000, REST = 60000; // what failed is asked for again after ten seconds; a still or a film waits for half a minute at most; after a minute without work the helper ends
 // One helper for all. If it breaks down, or its script does not load, it is forgotten, and the next wish starts another.
 const helper = { last: 0, open: new Map(), w: null, end: 0 }, gone = e => { clearTimeout(helper.end); helper.w?.terminate(); helper.w = null; const L = [...helper.open.values()]; helper.open.clear(); for (const q of L) q.no(e); };
@@ -16,7 +16,7 @@ const ask = (job, args) => new Promise((ok, no) => {
   if (!helper.w) { const w = helper.w = new Worker(new URL('./hands.worker.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data: { id, out, error } }) => { const q = helper.open.get(id); helper.open.delete(id); if (!helper.open.size) { clearTimeout(helper.end); helper.end = setTimeout(gone, REST); } if (error) q?.no(new Error(error)); else q?.ok(out); }; w.onerror = e => { if (helper.w === w) gone(new Error('hands.worker.js: ' + (e.message || 'it did not load'))); }; }
   clearTimeout(helper.end); helper.open.set(++helper.last, { ok, no }); helper.w.postMessage({ id: helper.last, job, args });
 }), soon = p => { let t; return Promise.race([p, new Promise(r => { t = setTimeout(r, LIMIT); })]).finally(() => clearTimeout(t)); };
-const u = v => ({ value: v });
+const u = v => ({ value: v }), NOTHING = new THREE.BufferGeometry();
 
 // One way of drawing hands. sets: what has been made for each body; pool: for each close slot a mesh for the picture and one for the shadows.
 class Hands {
@@ -35,7 +35,10 @@ class Hands {
   put(kind, p, s, f, light) {
     const it = this.pool[p.slot] ??= this.make(), m = it[kind], o = it.own; m.geometry = s.geo; m.visible = true; o.tSum.value = s.sums; const M = this.draw.out, r = p.row * ROW; o.uMan.value.set(p.row, p.slot, f, Math.hypot(M[r], M[r + 1], M[r + 2])); if (kind === 'shadow') { /* knows no light */ } else if (light) { const l = light.isVector4 ? [light.x, light.y, light.z] : light; o.uLit.value.set(l[0], l[1], l[2], 1); } else o.uLit.value.set(0, 0, 0, 0); o.uHand.value[0].fromArray(s.hands, 0); o.uHand.value[1].fromArray(s.hands, 9); bends(s.turn, M, r, o.uBend.value); this.fill(o, p, s); o.uTone?.value.set(...(p.fair ? p.v.it.tone : [0, 0, 0]), p.fair ?? 0); m.material.uniformsNeedUpdate = true;
   }
-  drop(s) { this.sets.delete(s.k); s.geo.dispose(); s.sums.dispose(); }
+  drop(s) { this.sets.delete(s.k); for (const q of this.pool) if (q) for (const m of [q.main, q.shadow]) if (m.geometry === s.geo) { m.geometry = NOTHING; q.own.tSum.value = null; } s.geo.dispose(); s.sums.dispose(); }
+  // Once a second, also when nobody comes: as long as there are too many, those go that nobody near has needed for the longest time, and whatever was not needed for a minute.
+  tidy(now) { if (now < (this.next ?? 0)) return; this.next = now + 1000; let over = this.sets.size - KEPT; for (const s of [...this.sets.values()].filter(s => s.geo && now - s.used > 2000).sort((a, b) => a.used - b.used)) if (over-- > 0 || now - s.used > REST) this.drop(s); }
+  near(p) { const s = this.sets.get(p.v.k); if (s) s.used = performance.now(); }
 }
 // How far each joint is bent beyond what it is in the hand at rest, right angles.
 const A1 = [0, 0, 0], A2 = [0, 0, 0];
@@ -52,9 +55,10 @@ export class Fine {
   constructor(draw) { this.draw = draw; this.glove = new Hands(draw, GLOVE); this.skin = new Hands(draw, SKIN(draw)); this.kinds = [this.glove, this.skin]; }
   // Whoever wears gloves and comes near gets them made in good time, and whoever comes nearer still gets hands: one body after the other, the nearest first.
   ahead(list) {
-    const { glove, skin } = this; let next = null; for (const p of list) { if (!p.v.hands) continue; if (p.gloves) { if (p.far < 40 && glove.wants(p.v.k)) glove.set(p.v); } else if (p.slot >= 0 && p.far < SOON && (!next || p.far < next.far) && skin.wants(p.v.k)) next = p; }
-    if (next && !skin.busy) { skin.set(next.v); if (skin.sets.size > KEPT) { let old = null; const now = performance.now(); for (const s of skin.sets.values()) if (s.geo && now - s.used > 8000 && (!old || s.used < old.used)) old = s; if (old) skin.drop(old); } }
+    const { glove, skin } = this; let next = null; for (const p of list) { if (!p.v.hands) continue; if (p.gloves) { if (p.far < 40) { glove.near(p); if (glove.wants(p.v.k)) glove.set(p.v); } } else if (p.slot >= 0 && p.far < SOON) { skin.near(p); if ((!next || p.far < next.far) && skin.wants(p.v.k)) next = p; } }
+    if (next && !skin.busy) skin.set(next.v);
   }
+  tidy(now = performance.now()) { for (const k of this.kinds) k.tidy(now); }
   // For stills: waits until they are there, all of them at once and nothing half faded in.
   async settle(list) { for (const k of this.kinds) k.forget(); this.ahead(list); for (const p of list.filter(p => p.v.hands && !p.gloves && p.slot >= 0 && p.far < SOON).sort((a, b) => a.far - b.far).slice(0, 8)) this.skin.set(p.v); for (const k of this.kinds) { await soon(Promise.all([k.begun, ...[...k.sets.values()].map(s => s.made)])); for (const s of k.sets.values()) s.t0 = -1e6; } }
   // The finer hands of somebody, or null as long as there are none and wherever they would not show: then the body draws its own.

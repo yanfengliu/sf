@@ -1,4 +1,4 @@
-// node tools/folkdrawtest.mjs — the playable person uses one row until a cast joins in, and everybody brings the light of the room they are in.
+// node tools/folkdrawtest.mjs — the playable person uses one row until a cast joins in, and everybody brings the light of the room they are in.          --all: gloves and bare hands of all bodies instead of eight          --quick: without those, two seconds instead of twenty
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { FolkDraw, DRAW } from '../src/world/assets/folk/draw.js';
@@ -113,7 +113,7 @@ kit.flush(); assert.equal(kit.n, 66); for (let i = 0; i < 66; i++) { const o = i
 console.log('Everybody and what they hold in the light of their own room, nobody outdoors in any.');
 
 // Hands for a lens that comes near (hands.js): leather gloves (glove.js) and bare skin with nails (bare.js), made for everybody as the helper does it.
-{
+if (!process.argv.includes('--quick')) {
   const { default: fs } = await import('node:fs'), { unpack } = await import('./bake/pack.mjs'), { assemble } = await import('../src/world/assets/folk/assemble.js'), { glove } = await import('../src/world/assets/folk/glove.js'), { PART, leather, SIZE } = await import('../src/world/assets/folk/leather.js'), { bare, LAYER } = await import('../src/world/assets/folk/bare.js'), { skin } = await import('../src/world/assets/folk/skin.js'), { side, smoothed } = await import('../src/world/assets/folk/hands.js'), { NEAR } = await import('../src/world/assets/folk/fine.js'), { B } = await import('../src/world/assets/folk/rig.js');
   const D = assemble(await unpack(fs.readFileSync('public/world/folk/cast.bin'))), whole = a => { for (const x of a) if (x - x !== 0) return false; return true; }, pick = process.argv.includes('--all') ? D.people : D.people.filter((_, i) => i % 7 === 0 || D.people[i].id === 'Business_Male_04');
   for (const p of D.people) for (const [l, L] of p.lods.entries()) {
@@ -168,9 +168,19 @@ console.log('Everybody and what they hold in the light of their own room, nobody
     const rest = due.filter(t => t.on); assert.equal(rest.length, 1); assert.equal(rest[0].ms, 60000); assert(!threads.at(-1).gone); rest[0].f(); assert(threads.at(-1).gone, 'without work it ends');
     now += 11000; await within(S.set(v(1)).made); assert.equal(threads.length, n + 2); assert(!threads.at(-1).gone);
     const near = { ...v(5), hands: {} }; await within(F.settle([{ v: near, slot: 0, far: 1, gloves: null }])); assert(S.sets.get(5).failed); await within(F.settle([{ v: near, slot: 0, far: 1, gloves: null }])); // for a still what failed is tried afresh at once
+    // Of 32 bodies that were near once fourteen stay, those that are needed among them, without anybody new; after a minute only these.
+    S.sets.clear(); let dropped = 0; for (let k = 0; k < 32; k++) S.sets.set(k, { k, geo: { dispose() { dropped++; } }, sums: { dispose() {} }, used: now - 9000 + k }); const here = [{ v: v(3), slot: 0, far: 4, gloves: null }], frames = n => { for (let i = 0; i < n; i++) { now += 500; F.ahead(here); F.tidy?.(); } }; frames(10); assert.equal(S.sets.size, 14, 'hands that nobody needs are let go'); assert(S.sets.has(3) && S.sets.has(31) && !S.sets.has(0)); frames(130); assert.deepEqual([...S.sets.keys()], [3], 'after a minute only those who are near'); assert.equal(dropped, 31); S.sets.clear(); await new Promise(r => was.set(r, 5));
     globalThis.Worker = class { postMessage() {} terminate() {} }; for (const t of due) if (t.on && t.ms === 60000) t.f(); due.length = 0; const long = F.settle([{ v: v(6), slot: 0, far: 1, gloves: null }]); await new Promise(r => was.set(r, 20)); const limit = due.filter(t => t.on && t.ms >= 20000 && t.ms <= 40000); assert(limit.length, 'a still does not wait for ever'); for (let i = 0; i < 4; i++) { for (const t of due.splice(0)) if (t.on) t.f(); await new Promise(r => was.set(r, 5)); } await within(long);
   } finally { globalThis.Worker = was.Worker; globalThis.setTimeout = was.set; globalThis.clearTimeout = was.clear; console.error = was.error; if (was.now) Object.defineProperty(performance, 'now', was.now); else delete performance.now; }
   console.log('The helper for hands: forgotten when its script does not load, asked again, gone after a minute without work, and nobody waits for it longer than half a minute.');
+}
+
+// Faster loading for a still is switched off again when preparing fails, while the near heads never answer, and only with the last of several who wait.
+{
+  const L = { dressed: Promise.resolve(), sharpen: async () => {}, rush: false, pic: { crew: 2, rush: false, flush() {} }, slots: [{ busy: true }] }, make = more => Object.assign(Object.create(FolkDraw.prototype), { L, list: [], choose() {}, fine: { settle: async () => {} }, ...more }), calm = () => assert.deepEqual([L.pic.crew, L.pic.rush, L.rush], [2, false, false], 'loading goes on as before'), after = ms => new Promise(r => setTimeout(r, ms));
+  const a = make().settle(camera), b = make().settle(camera); await after(20); assert.equal(L.pic.crew, 8); L.slots[0].busy = false; await Promise.all([a, b]); calm(); L.slots[0].busy = true; const c = make().settle(camera); await after(20); const d = make().settle(camera); await after(20); L.slots[0].busy = false; await Promise.all([c, d]); calm();
+  await assert.rejects(make({ choose() { throw new Error('lost'); } }).settle(camera)); calm(); await assert.rejects(make({ fine: { settle: async () => { throw new Error('lost'); } } }).settle(camera)); calm(); void make({ heads: { settle: () => new Promise(() => {}) } }).settle(camera); await after(20); calm();
+  console.log('Faster loading for a still ends with the last who waits for it, also when preparing fails or never ends.');
 }
 
 // Things in people's hands: a shape is built when somebody first holds the thing, the fine one when a lens comes near, each once, and it is the shape that goods.js describes, also after the buffer has grown. What shares the shapes (life/dishes.js) sees them all.

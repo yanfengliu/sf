@@ -117,6 +117,8 @@ const SHADE = /* glsl */`precision highp int; in vec2 vUv; flat in ivec4 vK; uni
 const _m = new THREE.Matrix4(), _f = new THREE.Frustum(), _s = new THREE.Sphere();
 export const DRAW = 12; // numbers per draw: pose row, share of the pixels, body, owner's number (2 more: somebody indoors, 4 more: hands in gloves) | close slot (what somebody with slot s holds: -2 - s), close pictures, how far those have come in, lids | the light they stand in, 0
 // people: { row, v: library entry, x, y, z, H, face?: Float32Array of shape weights in metres, light?: [r, g, b] of the room they are in }
+// Large pictures come faster while somebody waits for a still: eight helpers at once, and the graphics card packs them (pictures.js), which would show in a moving picture. When the last of those who wait has them, or it has failed, all is as before.
+async function hurried(L, work) { const p = L.pic, h = L.haste ??= { n: 0, crew: 0 }; if (!h.n++) { h.crew = p.crew; p.crew = 8; } L.rush = p.rush = true; try { await work(); } finally { if (!--h.n) { L.rush = p.rush = false; p.crew = h.crew; } } }
 export class FolkDraw {
   constructor(engine, L) {
     Object.assign(this, { engine, L, list: [], cap: 0, slots: Array(SLOTS).fill(null), deformer: new Deform(engine, L), dt: 0, time: 0, reach: [5.5, 13, 36, 95, 1100], fade: .14 }); const u = v => ({ value: v }), fixed = { tPt: u(L.tPt), tBw: u(L.tBw), tWho: u(L.tWho) };
@@ -167,10 +169,10 @@ export class FolkDraw {
   }
   // For stills: waits until everybody near the camera has their large pictures.
   // first: everybody dressed is enough, the close-up pictures may come a moment later.
-  async settle(cam, first = false) { const L = this.L; await L.dressed; if (first) return; await L.sharpen(true); const crew = L.pic.crew; L.rush = L.pic.rush = true; L.pic.crew = 8; for (let i = 0; i < 400; i++) { this.choose(cam); L.pic.flush(true); if (!L.slots.some(s => s.busy)) break; await new Promise(r => setTimeout(r, 15)); } await this.fine.settle(this.list); await this.heads?.settle(cam); for (const s of L.slots) if (s.t0 !== undefined) s.t0 = -1e6; L.rush = L.pic.rush = false; L.pic.crew = crew; }
+  async settle(cam, first = false) { const L = this.L; await L.dressed; if (first) return; await L.sharpen(true); await hurried(L, async () => { for (let i = 0; i < 400; i++) { this.choose(cam); L.pic.flush(true); if (!L.slots.some(s => s.busy)) break; await new Promise(r => setTimeout(r, 15)); } }); for (const s of L.slots) if (s.t0 !== undefined) s.t0 = -1e6; await this.fine.settle(this.list); await this.heads?.settle(cam); }
   // Once a frame, after the poses are written and before anything is drawn (the engine calls it).
   // Map sharpening waits for the clothing uploads, even when no one is in view.
-  flush() { this.L.pic.flush(); if (this.list.length) this.deform(this.engine.camera); }
+  flush() { this.L.pic.flush(); this.fine.tidy(); if (this.list.length) this.deform(this.engine.camera); }
   deform(cam) {
     this.choose(cam); const D = this.deformer; D.frame(this.slots.filter(Boolean), this.young, this.out, this.tex[this.k], this.tex[this.k ^ 1], this.dt, this.time); this.dt = 0;
     for (const m of [this.mat.main, this.mat.shadow]) { const u = m.uniforms; u.tPos.value = D.now; u.tOld.value = D.old; u.tNear.value = D.row; u.tNearOld.value = D.rowOld; }
