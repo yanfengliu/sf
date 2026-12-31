@@ -8,7 +8,7 @@ import { zoomOf } from '../../world/buildings/near.js';
 import { Cast } from './cast.js';
 import { arrive, gather } from './clock.js';
 import { Found, Stage, paint, run, until } from './events.js';
-import { faults, filmOf, shotOf, spread, view } from './plan.js';
+import { faults, filmOf, irisOf, shotOf, spread, view } from './plan.js';
 import { Recorder } from './record.js';
 
 const D = Math.PI / 180, { max, min, abs, round, tan, hypot } = Math, EVERY = 0.004; // hours the sun moves before the light is worked out anew
@@ -16,11 +16,11 @@ const CLOCK = 1000, AHEAD = 1.2, NEAR = 0.02; // where the city's clock stands w
 const nap = ms => new Promise(ok => setTimeout(ok, ms)), _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
 
 export class Film {
-  constructor(sf) { Object.assign(this, { sf, F: null, q: null, t: 0, cast: null, rough: false, on: false, playing: false, busy: false, takes: 0, tall: new Map(), size: null, picture: null, onChange: null }); }
+  constructor(sf) { Object.assign(this, { sf, F: null, q: null, t: 0, cast: null, rough: false, iris: null, metering: false, sec: 0, on: false, playing: false, busy: false, takes: 0, tall: new Map(), size: null, picture: null, onChange: null }); }
   get e() { return this.sf.engine; }
   // Heights above the ground that have been measured where the camera is going; everywhere else the city as it is known from afar.
   ground = (x, z) => this.tall.get(`${x},${z}`) ?? this.sf.groundAt(x, z);
-  load(plan) { this.F = filmOf(plan, this.ground); this.plan = plan; this.cast?.leave(); this.cast = null; if (this.q) this.q = this.F.shots[min(this.F.shots.length - 1, max(0, this.n ?? 0))]; return this; }
+  load(plan) { this.F = filmOf(plan, this.ground); this.plan = plan; this.iris = irisOf(plan); this.cast?.leave(); this.cast = null; if (this.q) this.q = this.F.shots[min(this.F.shots.length - 1, max(0, this.n ?? 0))]; return this; }
   faults(plan = this.plan) { const S = this.sf.solids; return faults(plan, (x, z, y) => this.sf.groundAt(x, z, y), (x, y, z) => { const h = S?.inside?.(x, z); return h && h.top > y && y > this.sf.groundAt(x, z) ? 'a house' : null; }); }
   // Says who draws the next picture of the page: the film, or the page itself.
   get leads() { return this.on; }
@@ -53,7 +53,7 @@ export class Film {
   // ---- one moment
   // The camera at second s of a shot. lens: the point of the opening it looks through, { x, y } within a circle of one. dt: seconds of film since the last time, for whoever it goes along with
   place(q, s, lens = null, dt = 0) {
-    const c = this.e.camera, v = this.v = view(this.F, q, s, this.cast?.frames(q.since + q.world(s))), F = q.own && this.found ? this.found.frame(dt) : null, set = (o, p) => { if (!F) return o.set(...p); const a = Math.cos(F.a), b = Math.sin(F.a); return o.set(F.x + p[0] * a + p[2] * b, F.y + p[1], F.z - p[0] * b + p[2] * a); };
+    this.sec = q.start + s; const c = this.e.camera, v = this.v = view(this.F, q, s, this.cast?.frames(q.since + q.world(s))), F = q.own && this.found ? this.found.frame(dt) : null, set = (o, p) => { if (!F) return o.set(...p); const a = Math.cos(F.a), b = Math.sin(F.a); return o.set(F.x + p[0] * a + p[2] * b, F.y + p[1], F.z - p[0] * b + p[2] * a); };
     set(c.position, v.at); c.up.set(0, 1, 0); set(_v, v.look); c.quaternion.setFromRotationMatrix(_m.lookAt(c.position, _v, c.up)); if (v.roll) c.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), -v.roll * D)); c.fov = v.fov; const wide = v.wide / 2;
     if (lens && wide > 0) { const ox = lens.x * wide, oy = lens.y * wide, P = 1 / tan(v.fov * D / 2), w = this.e.w, h = this.e.h; c.translateX(ox); c.translateY(oy); c.setViewOffset(w, h, -P / c.aspect * ox * w / (2 * v.focus), P * oy * h / (2 * v.focus), w, h); } else if (c.view?.enabled) c.clearViewOffset(); c.updateMatrixWorld(); return v;
   }
@@ -84,7 +84,19 @@ export class Film {
   }
   trouble(e) { console.error('[sf] film', e); this.playing = false; this.busy = false; this.message = e.message; this.onChange?.(); }
   over(s) { const c = this.sheet; if (!c) return; const g = c.getContext('2d'), k = this.e.canvas ?? this.e.r.domElement; if (c.width !== k.width || c.height !== k.height) { c.width = k.width; c.height = k.height; } else if (this.painted) g.clearRect(0, 0, c.width, c.height); this.painted = paint(g, c.width, c.height, this.F, this.q, s, this.stage?.words ?? []); }
-  take() { if (this.on) return; this.on = true; const { sf } = this, c = this.e.camera; this.was = { p: c.position.clone(), q: c.quaternion.clone(), fov: c.fov, hour: sf.time, day: sf.day, scale: this.e.scale, ev: this.e.exposure.uEV.value, near: c.near }; c.near = NEAR; sf.controls?.follow.stop(); sf.controls?.free(); sf.select?.clear?.(); this.fit(); }
+  take() { if (this.on) return; this.on = true; this.shade(); const { sf } = this, c = this.e.camera; this.was = { p: c.position.clone(), q: c.quaternion.clone(), fov: c.fov, hour: sf.time, day: sf.day, scale: this.e.scale, ev: this.e.exposure.uEV.value, near: c.near }; c.near = NEAR; sf.controls?.follow.stop(); sf.controls?.free(); sf.select?.clear?.(); this.fit(); }
+  // Steps in before the last pass of the engine. An eye gets used to light after it has changed; in a film whose light was measured beforehand each picture already has its own setting.
+  shade() {
+    if (this.shaded) return; this.shaded = true; const { e } = this, P = e.pFinal, was = P.render, plain = Object.getPrototypeOf(P).render, U = P.uniforms, X = e.exposure, G = U.uGrade.value, W = U.uWB.value, half = e.exp?.[0].texture.type === THREE.HalfFloatType, one = half ? new Uint16Array(4) : new Float32Array(4), gain = () => Math.log2(e.sky.gain || 1);
+    P.render = (...a) => {
+      const l = this.on && !this.metering ? this.iris?.(this.sec) : null; if (!l) { was.apply(P, a); if (this.metering) { e.r.readRenderTargetPixels(e.exp[e.eye], 0, 0, 1, 1, one); const K = X.uKey.value, m = (half ? THREE.DataUtils.fromHalfFloat(one[0]) : one[0]) - K.x; this.measured = [min(13, max(-5, K.w - K.x - m * (m < 0 ? K.y : K.z))) + gain(), G.x, G.y, W.x, W.y, W.z]; e.warm = 0; } return; }
+      const auto = X.uAuto.value, ev = X.uEV.value, y = G.y; X.uAuto.value = 0; X.uEV.value = ev + l[0] - gain(); e.picture(l[1]); G.y = l[2]; W.set(l[3], l[4], l[5]); plain.apply(P, a); X.uAuto.value = auto; X.uEV.value = ev; G.y = y;
+    };
+  }
+  // Goes through the film in small single pictures and notes how a camera sets itself that is used to each of them at once. -> rows for even() in plan.js, whose result belongs into the plan as light: { of, V }
+  async meter({ from = 0, to = Infinity, every = 0.125, size = [480, 270], say, stop } = {}) {
+    const rows = [], it = this.sf.inside, { rough } = this; this.metering = this.rough = true; if (it) it.still = true; this.e.warm = 0; try { await this.record({ size, fps: round(1 / every), samples: 1, from, to, say, stop, each: () => rows.push([+this.t.toFixed(4), ...this.measured.map(v => +v.toFixed(4))]) }); return rows; } finally { this.metering = false; this.rough = rough; if (it) it.still = false; }
+  }
   // The picture has the shape of the film, whatever the window looks like.
   fit(size = null) { const a = this.F.aspect, [w, h] = size ?? [min(innerWidth, innerHeight * a), min(innerHeight, innerWidth / a)].map(round); this.sf.frame = size ? [w, h, 1] : [w, h]; if (size) this.e.scale = 1; this.sf.resize(); document.body.classList.add('film'); document.body.style.setProperty('--shape', a); }
   play() { this.playing = true; this.message = null; if (!this.on || !this.q || this.t >= this.F.length - 1e-3) this.go(this.t >= this.F.length - 1e-3 ? 0 : this.t).catch(e => this.trouble(e)); this.onChange?.(); }

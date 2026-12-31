@@ -74,9 +74,21 @@ export function view(F, q, t, frames = null) {
 export function spread(n) { const g = PI * (3 - Math.sqrt(5)); return Array.from({ length: n }, (_, i) => { const j = (i * 7 + 3) % n, k = gcd(7, n) === 1 ? j : (i * 5 + 2) % n, r = Math.sqrt((k + 0.5) / n); return { t: (i + 0.5) / n, x: r * Math.cos(k * g), y: r * Math.sin(k * g) }; }); }
 const gcd = (a, b) => b ? gcd(b, a % b) : a;
 
+// ---- light that was measured beforehand
+// light: { of: mark of the plan it was measured for, V: [[second of the film, exposure in stops, contrast, strength of colours, gains for red, green, blue], ...] }. Film.meter() makes it. Without it the camera gets used to every change of light a second late, like an eye.
+export const mark = film => { let h = 2166136261; const s = JSON.stringify([film.camera, film.shots, film.cast]); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
+export function irisOf(film) {
+  const V = film.light?.V; if (!V?.length) return null; return t => { let a = 0, b = V.length - 1; if (t <= V[a][0]) return V[a].slice(1); if (t >= V[b][0]) return V[b].slice(1); while (b - a > 1) { const m = a + b >> 1; if (V[m][0] <= t) a = m; else b = m; } const k = (t - V[a][0]) / (V[b][0] - V[a][0]); return V[a].slice(1).map((v, i) => v + (V[b][i + 1] - v) * k); };
+}
+// Evens measurements out over `soft` seconds to both sides, so that the iris opens and closes before the light changes and nothing pumps. cuts: seconds at which a new picture begins; nothing is carried across those.
+export function even(rows, soft = 0.3, cuts = []) {
+  const R = [...rows].sort((a, b) => a[0] - b[0]), part = t => cuts.reduce((n, c) => n + (t >= c - 1e-9 ? 1 : 0), 0), wide = R.map((r, i) => ((R[i + 1]?.[0] ?? r[0]) - (R[i - 1]?.[0] ?? r[0])) / 2 || 1e-3);
+  return R.map(r => { const sum = r.slice(1).fill(0); let all = 0; R.forEach((q, j) => { const d = (q[0] - r[0]) / soft; if (abs(d) > 3 || part(q[0]) !== part(r[0])) return; const w = exp(-d * d / 2) * wide[j]; all += w; q.slice(1).forEach((v, i) => { sum[i] += v * w; }); }); return [r[0], ...sum.map(v => v / all)].map(v => +v.toFixed(4)); });
+}
+
 // What is wrong with a plan, in words for whoever wrote it. solid(x, y, z): whether a wall is there. ground as above.
 export function faults(film, ground, solid = () => null) {
-  const out = [], strange = (p, name) => { for (const k in p) if (!(k in DIALS) && !['t', 'at', 'look', 'on', 'name', 'why', 'through'].includes(k)) out.push(`${name}: nobody knows "${k}"`); }; let F; for (const p of film.camera ?? []) strange(p, 'the camera'); try { F = filmOf(film, ground); } catch (e) { return [e.message]; } if (F.take && F.take.K.at(-1).t > F.length + 1e-6) out.push(`the camera has a point at ${F.take.K.at(-1).t} s, but the film ends after ${F.length} s`); if (F.size.some(v => v % 2)) out.push('width and height of the picture have to be even numbers');
+  const out = [], strange = (p, name) => { for (const k in p) if (!(k in DIALS) && !['t', 'at', 'look', 'on', 'name', 'why', 'through'].includes(k)) out.push(`${name}: nobody knows "${k}"`); }; let F; for (const p of film.camera ?? []) strange(p, 'the camera'); try { F = filmOf(film, ground); } catch (e) { return [e.message]; } if (F.take && F.take.K.at(-1).t > F.length + 1e-6) out.push(`the camera has a point at ${F.take.K.at(-1).t} s, but the film ends after ${F.length} s`); if (F.size.some(v => v % 2)) out.push('width and height of the picture have to be even numbers'); if (film.light && film.light.of !== mark(film)) out.push('the light was measured for an earlier version of this film (tools/film.mjs with --meter does it again)');
   for (const [i, q] of F.shots.entries()) { const name = q.shot.name ?? `shot ${i + 1}`; if (!(q.length > 0)) out.push(`${name}: no length`); for (const p of q.take ? [] : q.shot.camera) { if (p.t > q.length + 1e-6) out.push(`${name}: a camera point at ${p.t} s, but the shot ends after ${q.length} s`); strange(p, name); }
     if (q.own) continue; let under = null, wall = null; for (let t = 0; t <= q.length; t += 0.1) { if (q.at.tied?.(t)) continue; const [x, y, z] = q.at(t); if (under === null && y < ground(x, z, y + 0.5) + 0.1) under = t; if (wall === null && !q.shot.through) { const w = solid(x, y, z); if (w) wall = [t, w]; } } if (under !== null) out.push(`${name}: the camera goes into the ground after ${under.toFixed(1)} s`); if (wall) out.push(`${name}: the camera is inside ${wall[1]} after ${wall[0].toFixed(1)} s`); }
   return out;
