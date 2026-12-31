@@ -3,29 +3,29 @@
 import { gMaterial } from '../../../engine/materials.js';
 import { surfaces, SURF, SURF_GLSL } from '../../surfaces.js';
 import { FLASH, flashOf } from '../flash.js';
+import { BOARDS } from './boards.js';
 import { TOUCH_FRAG, TOUCH_VERT, own } from './touch.js';
 
 // vS: seed; 0 painted stucco, 1 bare cement, 2 narrow boards, 3 boards with a hollow along their upper edge, 4 narrow ones, 5 upright boards, 6 shingles; height of a row in centimetres if it has one of its own. vW.x: how old the paint is, 0..1
-const FRAG = /* glsl */`${SURF_GLSL} ${TOUCH_FRAG} ${FLASH}
+const FRAG = /* glsl */`${SURF_GLSL} ${TOUCH_FRAG} ${FLASH} ${BOARDS}
 float S;
 // The same noise turned by an angle r: two of them laid over each other show no grid.
 vec3 bent(vec2 p, vec2 r) { mat2 m = mat2(r.x, r.y, -r.y, r.x); vec3 s = slope(m * p); s.yz = s.yz * m; return s; }
-// A row of boards or shingles at a place: which piece, and how far it is to its left and right end. As in ../material.js. The ends of shingles are moved to either side by up to a share a of half their width.
-float start(float i, float r, float a) { return i + (h1(i * 3.1 + r * 17.0) - 0.5) * a; }
-vec4 pieceAt(float r, float px_, float w, float a, bool board) { float x = px_ / w + h1(r + (board ? S * 9.0 : S * 7.0)) * 9.0, i = floor(x); i += x < start(i, r, a) ? -1.0 : x < start(i + 1.0, r, a) ? 0.0 : 1.0; return vec4(i, (x - start(i, r, a)) * w, (start(i + 1.0, r, a) - x) * w, h1((board ? i * 1.3 : i * 5.3) + r * 11.0 + S)); }
+// A row of boards or shingles at a place: which piece, and how far it is to its left and right end.
+vec4 pieceAt(float r, float px_, float w, float a, bool board) { float x = px_ / w + h1(r + (board ? S * 9.0 : S * 7.0)) * 9.0, i = pieceOf(x, r, a); return vec4(i, (x - start(i, r, a)) * w, (start(i + 1.0, r, a) - x) * w, h1((board ? i * 1.3 : i * 5.3) + r * 11.0 + S)); }
 void main() {
   vec3 rel = fromCam(); float dist = length(rel); if (ign(gl_FragCoord.xy, uFrameNo) < max(smoothstep(uReach * 0.70, uReach, dist), 1.0 - uBorn)) discard;
   vec3 N = normalize(vN), V = rel / dist, d = vec3(dot(V, vTan), dot(V, vBin), dot(V, N)), L = vec3(dot(uSunDir, vTan), dot(uSunDir, vBin), dot(uSunDir, N)); vec2 p = vUv.xy, gx = dFdx(p), gy = dFdy(p), pxy = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); float px = max(pxy.x, pxy.y), seed = vS.x / 255.0, old = vW.x; S = seed;
   int how = int(vS.y + 0.5); bool rows = how > 1 && how < 5 || how == 6, wood = how > 1, tile = how == 6, hollow = how == 3; float near = 1.0 - smoothstep(0.0035, 0.0085, px), fine = 1.0 - smoothstep(0.0010, 0.0030, px), micro = 1.0 - smoothstep(0.0004, 0.0013, px);
-  vec3 c = weathered(lin(vCol)) * vTint, was; vec2 P = p, tl = vec2(0.0); float cav = 1.0, share = 1.0, butt = 1.0, id = 0.5, ends = 1.0, pd = 0.0; bool under = false; if (!wood) c *= 0.955 + 0.09 * vnoise(p * vec2(0.55, 0.80) + seed * 40.0); vec2 v = d.xy / max(-d.z, 0.12) * near;
+  vec3 c = weathered(lin(vCol)) * vTint, was; vec4 far_ = vec4(1.0, 1.0, 1.0, how == 6 ? 0.12 : 0.0); float lost = 0.0; vec2 P = p, tl = vec2(0.0); float cav = 1.0, share = 1.0, butt = 1.0, id = 0.5, ends = 1.0, pd = 0.0; bool under = false; if (!wood) c *= 0.955 + 0.09 * vnoise(p * vec2(0.55, 0.80) + seed * 40.0); vec2 v = d.xy / max(-d.z, 0.12) * near;
 
   if (rows) { // what the look meets: the face of a row, or from below the edge of the one above it
     float e = how == 2 ? 0.114 : hollow ? (vS.z > 0.5 ? vS.z * 0.01 : 0.152) : tile ? 0.135 : 0.092, w = tile ? 0.125 : 3.7, a = tile ? 0.6 : 0.0, thick = tile ? 0.0085 : hollow ? 0.0100 : 0.0095, r = floor(p.y / e); vec4 q = pieceAt(r, p.x, w, a, !tile), o = pieceAt(r + 1.0, p.x, w, a, !tile); float jag = (tile ? 0.0060 : 0.0) * near, y0 = r * e + (q.w - 0.5) * jag, y1 = (r + 1.0) * e + (o.w - 0.5) * jag;
     if (p.y > y1) { r += 1.0; q = o; o = pieceAt(r + 1.0, p.x, w, a, !tile); y0 = y1; y1 = (r + 1.0) * e + (o.w - 0.5) * jag; } else if (p.y < y0) { r -= 1.0; o = q; q = pieceAt(r, p.x, w, a, !tile); y1 = y0; y0 = r * e + (q.w - 0.5) * jag; }
     id = q.w; float T = thick * (tile ? 0.75 + 0.5 * o.w : 1.0), H = y1 - y0, f = p.y - y0, t = hollow ? T * pow(sat((f - H + 0.034) / 0.034), 1.6) : T * f / max(H - T * v.y, 0.02); under = v.y > 0.0 && H - f < v.y * T; if (under) { t = (H - f) / v.y; } P = p + v * t; f = clamp(P.y - y0, 0.0, H); butt = H - f; pd = f;
     float lean = hollow ? 0.45 * smoothstep(0.034, 0.012, butt) : T / H; tl.y += lean * (under ? 0.0 : 1.0); float w_ = 0.0006 + 0.8 * px; if (L.z > 0.0 && !under) share = smoothstep(-w_, w_, butt - t * max(L.y, 0.0) / max(L.z, 0.02) - 0.0004); cav = under ? 0.42 : 1.0 - 0.62 * exp(-butt / (T * 0.9)) * near;
-    float g = tile ? 0.0016 + 0.0022 * h1(q.x * 7.7 + r) : 0.0011, m = min(q.y, q.z), gap = 1.0 - smoothstep(g, g + 0.0006 + px, m); ends = m; c *= tile ? 0.86 + 0.26 * id : 0.975 + 0.05 * id; c *= 1.0 - (tile ? 0.72 : 0.50) * gap * near; cav *= 1.0 - 0.5 * gap * near; if (tile) tl += near * vec2((id - 0.5) * 0.09, (h1(id * 37.0) - 0.5) * 0.05); else tl += near * vec2(0.0, (id - 0.5) * 0.035); P.x += id * 13.0;
-    was = weathered(lin(vCol)) * vTint * (tile ? 0.86 + 0.26 * id : 0.975 + 0.05 * id) * (1.0 - (tile ? 0.60 : 0.62) * band(p.y - r * e, e - (hollow ? 0.020 : 0.011), e, pxy.y)); }
+    float g = tile ? 0.0016 + 0.0022 * h1(q.x * 7.7 + r) : 0.0011, m = min(q.y, q.z), gap = 1.0 - smoothstep(g, g + 0.0006 + px, m); ends = m; c *= tile ? 0.86 + 0.26 * id : 0.955 + 0.09 * id; c *= 1.0 - (tile ? 0.72 : 0.50) * gap * near; cav *= 1.0 - 0.5 * gap * near; if (tile) tl += near * vec2((id - 0.5) * 0.09, (h1(id * 37.0) - 0.5) * 0.05); else tl += near * vec2(0.0, (id - 0.5) * 0.035); P.x += id * 13.0;
+    was = weathered(lin(vCol)) * vTint; if (tile) was *= (0.86 + 0.26 * id) * (1.0 - 0.60 * band(p.y - r * e, e - 0.011, e, pxy.y)); else { float w2 = vnoise(vec2(p.x * 5.5 + seed * 70.0, p.y * 0.35)), w5 = vnoise(p * vec2(11.0, 29.0) + seed * 50.0), age = h1(seed * 57.0 + 0.3), low = p.y - r * e; far_ = boards(low, e, hollow, id, band(q.y, 0.0, 0.005, pxy.x), sat(0.5 * h1(r * 3.7 + seed) + 0.7 * w2), pxy.y, L); lost = bared(vec3(vnoise(p * 3.0 + seed * 9.0), w2, w5), low, id, abs(vUv.z) + abs(vUv.w) > 0.001 ? vUv.z : 9.0, age * age, px); was = mix(was * far_.x, TIMBER * (0.7 + 0.6 * w5), lost); } }
   else if (how == 5) { float e = 0.203, i = floor(p.x / e), x = p.x - i * e, z = min(x, e - x); id = h1(i * 1.7 + seed * 20.0); c *= 0.965 + 0.07 * id; was = c * (1.0 - 0.55 * band(x, 0.0, 0.011, pxy.x)); float k = near * (1.0 - smoothstep(0.004, 0.0065, z)); tl.x += sign(x - 0.5 * e) * -0.75 * k; cav *= 1.0 - 0.45 * k; c *= 1.0 - 0.35 * near * (1.0 - smoothstep(0.0, 0.0012 + px, z)); P.y += id * 17.0; pd = z; }
   else was = c;
 
@@ -43,7 +43,7 @@ void main() {
     vec2 s = vec2(grain.y * 0.012, grain.z); if (how == 5 || tile) s = s.yx; tl -= s * (tile ? 0.20 : 0.085); vec2 ab = a.yz * vec2(0.012, 0.030) + b.yz * vec2(0.012, 0.030); if (how == 5 || tile) ab = ab.yx; tl -= ab * near + k3.yz * 0.05; c *= (1.0 + (tile ? 0.16 : 0.05) * (grain.x - 0.5)) * (1.0 + 0.07 * near * (a.x - 0.5)); }
 
   // paint that has come off: lower edges, ends of boards and the foot of the wall go first
-  float edge_ = rows ? exp(-pd / 0.010) + 0.6 * exp(-ends / 0.012) : how == 5 ? 0.7 * exp(-pd / 0.006) : 0.0, k = 0.09 * (id - 0.6) + 0.47 * a.x + 0.33 * b.x + 0.20 * mix(0.5, k3.x, fine) + 0.10 * edge_ * (0.4 + 0.6 * vnoise(P * 14.0 + 21.0)) + 0.11 * foot + (wood ? 0.17 : 0.12) * (old - 0.62) - (wood ? 0.02 : 0.085 - 0.10 * loose) + 0.17 * (vnoise(p * vec2(0.9, 1.3) + seed * 60.0) - 0.5), w = 0.006 + 4.0 * px, off = how == 1 || tile ? 0.0 : smoothstep(0.675 - w, 0.675 + w, k), bare = how == 1 ? 0.0 : tile ? 0.45 * smoothstep(0.62, 0.86, k) : smoothstep(0.730 - w, 0.730 + w, k), rim = near * off * (1.0 - smoothstep(0.675 + w, 0.705 + w, k));
+  float edge_ = rows ? exp(-pd / 0.010) + 0.6 * exp(-ends / 0.012) : how == 5 ? 0.7 * exp(-pd / 0.006) : 0.0, k = 0.09 * (id - 0.6) + 0.47 * a.x + 0.33 * b.x + 0.20 * mix(0.5, k3.x, fine) + 0.10 * edge_ * (0.4 + 0.6 * vnoise(P * 14.0 + 21.0)) + 0.11 * foot + (wood ? 0.17 : 0.12) * (old - 0.62) + 0.30 * lost - (wood ? 0.02 : 0.085 - 0.10 * loose) + 0.17 * (vnoise(p * vec2(0.9, 1.3) + seed * 60.0) - 0.5), w = 0.006 + 4.0 * px, off = how == 1 || tile ? 0.0 : smoothstep(0.675 - w, 0.675 + w, k), bare = how == 1 ? 0.0 : tile ? 0.45 * smoothstep(0.62, 0.86, k) : smoothstep(0.730 - w, 0.730 + w, k), rim = near * off * (1.0 - smoothstep(0.675 + w, 0.705 + w, k));
   float which = h1(seed * 23.0 + 0.4); vec3 coat = mix(mix(mix(vec3(0.40, 0.39, 0.35), vec3(0.18, 0.21, 0.19), step(0.55, which)), vec3(0.29, 0.225, 0.16), step(0.80, which)), c, 0.52), raw = wood ? mix(vec3(0.255, 0.228, 0.196), vec3(0.150, 0.123, 0.099), smoothstep(0.30, 0.75, grain.x)) * (0.8 + 0.4 * b.x) : vec3(0.250, 0.242, 0.222) * (0.75 + 0.3 * k3.x + 0.2 * grit.x);
   vec2 g = a.yz * 9.0 * 0.47 + b.yz * 50.0 * 0.33 + k3.yz * 231.0 * 0.20 * fine; if (how == 5 || tile) g = g.yx; c = mix(c, coat * (0.92 + 0.16 * a.x), off * near); c = mix(c, raw, bare * near); tl -= normalize(g + 1e-5) * rim * 0.45; cav *= 1.0 - 0.15 * rim;
   if (how > 1 && how < 5) { // nails, one to every stud, above the lower edge; some have rusted through the paint
@@ -57,9 +57,9 @@ void main() {
   rough = mix(rough, 0.90, max(max(off * 0.7, bare), sat(foot + rain * 0.5)));
 
   // seen from farther away: as the house draws it
-  Surf f = surf(wood ? ${SURF.PAINTED} : ${SURF.STUCCO}, p, gx, gy); c = mix(was, c, near); c = min(c * mix(vec3(1.0), clamp(f.col / 0.485, 0.35, 1.9), mix(1.0, 0.35, near)), vec3(0.86)); tl += f.n.xy * mix(1.0, 0.25, near) * (how == 1 ? 0.12 : wood ? 1.0 : 0.85); cav *= mix(1.0, f.cav, mix(1.0, 0.4, near)); if (rows) tl.y = mix(hollow ? 0.0 : tile ? 0.12 : 0.10, tl.y, near);
+  Surf f = surf(wood ? ${SURF.PAINTED} : ${SURF.STUCCO}, p, gx, gy); c = mix(was, c, near); c = min(c * mix(vec3(1.0), clamp(f.col / 0.485, 0.35, 1.9), mix(1.0, 0.35, near)), vec3(0.86)); tl += f.n.xy * mix(1.0, 0.25, near) * (how == 1 ? 0.12 : wood ? 1.0 : 0.85); if (rows) { cav = mix(far_.y, cav, near); tl.y = mix(far_.w, tl.y, near); } cav *= mix(1.0, f.cav, mix(1.0, 0.4, near));
 
-  vec3 n = under ? normalize(N * 0.25 - vBin) : normalize(N + vTan * tl.x + vBin * tl.y); float flag = SHADED, aux = under ? 0.0 : mix(1.0, share, near);
+  vec3 n = under ? normalize(N * 0.25 - vBin) : normalize(N + vTan * tl.x + vBin * tl.y); float flag = SHADED, aux = mix(far_.z, under ? 0.0 : share, near);
   if (uNight > 0.0) { if (uWinN > 0) { vec3 from, tone; windows(rel, N, from, tone); glow(c, flag, aux, tone * max(dot(n, from), 0.0) * mix(1.0, cav, 0.5)); } vec3 r = vec3(dot(uRake.xyz, vTan), dot(uRake.xyz, vBin), dot(uRake.xyz, N)); if (rows && uRake.w > 0.0 && r.z > 0.0 && !under) cav *= mix(1.0, 0.35 + 0.65 * smoothstep(-0.001 - px, 0.001 + px, butt - 0.008 * max(r.y, 0.0) / max(r.z, 0.03)), uRake.w * near); }
   writeG(c, n, rough, 0.0, flag, aux, vAo * cav);
 }`;
