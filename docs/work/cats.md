@@ -1,0 +1,84 @@
+# Cats
+
+Code: `src/world/assets/cats.js` and `src/world/assets/cats/`. Test page: `/stage.html?asset=cats`. Test without a browser: `node tools/cattest.mjs` (about 20 seconds).
+
+There are two uses: one cat that a lens comes close to (the film: half asleep on the back of the blue chair in house 77), and the cats of the ordinary city, which are where they are by rule. Both are the same animal, grown by the same code; only the number of hairs differs.
+
+## How to use them
+
+```js
+import { open } from 'src/world/assets/cats.js';
+const C = await open(sf);                                   // once per page; loads the shaders and the helpers
+const c = await C.cat({ kind: 'short', coat: 'orange', seed: 3, pose: 'drape', at: [x, y, z], dir: 0.16, keys, seen });
+c.set(clock);                                               // how it is at that moment: a pure function of the clock
+c.place('eye-left');                                        // where a part of it is in the city: eye-left, eye-right, face, nose, chest, tail
+c.remove();
+```
+
+- `kind`: `short`, `slim` or `long` hair. `coat`: orange, tabby, tabbywhite, black, tuxedo (black and white), tortie, calico, grey, seal. `seed`: where the white ends and how the stripes run.
+- `pose`: `drape` (along the top of the back of an armchair), `loaf`, `sit`, `wash`, `side`, `curl`, `stand`. `at` is where the pose stands: for `drape` the middle of the top of the chair's back, for the others the ground under its middle. `dir` is the way it looks: 0 is +z, turning to +x.
+- `keys`: `[{ t, open: [left, right], ear: [[turn, tilt, fold], …], head, tail: [side, up], pupil, third, gaze }]`, every key at its own clock; what a key leaves out goes on as before. Lids open from 0 to 1, `third` is the inner lid, `pupil` half its width in millimetres, all turns in degrees.
+- `seen`: places of the lens. What none of them can see grows no hair, which saves time and memory. `loose`: how many single hairs lie beside it on what it lies on (110 for one in a room).
+- `behind`: a window that stands in its eyes, `{ at: its middle, along: [x, z] the way it runs, wide, high, times: 3, light: 0.5 }`. Without it the eye mirrors only what the room has.
+- `thick`: 1 is a whole coat (640,000 hairs on the film's cat), 0.05 is what the cats of the city have near by, 0 is none.
+
+## How one is made
+
+`bones.js` is the skeleton: 46 bones, in millimetres, measured from photographs of walking cats seen from the side: with the shoulder at 1, the way from the shoulder to the buttock is 1.29, the trunk is 0.5 deep, elbow and knee are at 0.47, the wrist at 0.17, the heel at 0.22, the tail is 0.9 to 1.1 long. The shoulder blades are free: they stand out over the back when it crouches and slide when it walks.
+
+`flesh.js` lays muscles, fat, skin folds, skull, cheeks, paws and pads round the bones as about 180 rounded bodies that flow into each other. `skin.js` draws a net over them: coarse on the trunk, one millimetre on the head, 0.4 on the nose. Where a cat rests its flesh spreads: a pose names its bed and how broad the weight presses the trunk.
+
+`pose.js` says a pose the way one would tell it to somebody who keeps cats: where the hips are and how they are turned, where the head lies, where each paw is and where it points, how the tail runs. Spine, neck and joints between follow.
+
+`face.js` holds what a face needs: lids that close over a round eye, thin ears with a pocket at the edge and long hair inside, whiskers in four rows, the hairs over the eyes. `coats.js` paints the coat in the frame of the standing cat, so stripes stay where they belong in every pose; each hair has three colours, at its foot, in its middle and at its tip.
+
+`grow.js` plants the hairs one by one. Each knows its tuft and lies in it, bends round the body, never goes into the body or into the chair, and knows how much light reaches it from six sides. Every triangle of the skin draws its numbers from its own place, so two helpers can share a cat and the result is the same byte for byte. The film's cat takes 2.8 seconds with two helpers (before: 13 to 18) and never holds up the page for longer than 7 ms.
+
+## How it is drawn
+
+`near.js` puts one cat into the picture, `look.js` holds the shaders. In a room it takes the light of the windows and of the room from the tables of `src/world/interiors/`; outdoors it goes through the same steps as people and dogs, with the hair light of the engine. Hairs are ribbons whose corners the card works out from twelve numbers. Farther away fewer of them are drawn, each as much wider. A hair thinner than a dot covers only its share of the dots.
+
+The eye is a ball with a cornea in front of it: the iris lies deeper and moves against the pupil when the lens moves, the pupil is a slit, the inner corner is wet, the upper lid throws a shadow. In the film all windows of the living room stand behind the cat, and an eye without a point of light looks stuffed. In front of it, 10.9 m away through the two doors the lens has come through, are the two kitchen windows: they stand over the pupil with their bars. The cornea would show them five dots wide in a picture of 3840 dots; they are drawn three times as large and much brighter than optics allow, as a photographer's lamp would do it. The nose is grained like leather and wet. Light from behind comes red through the ears, less where veins are.
+
+White fur lights itself: what its folds hide from the window it gives back in its own colour (`given` in `look.js`), so white stays white in the hollows, orange gets warmer there and black stays black. Along the edge of the cat the light of a window behind it comes through the outer hairs.
+
+For the city `near.js` has two ways to grow and draw one: far off without single hairs, near by with few and wide ones over a skin that shows the coat. The distant one has 15,000 triangles, in the main picture and in the nearest shadows; the near one has up to 460,000 together with its shadows. Whatever of cat and shadow cannot lie in the picture is not handed to the card.
+
+A cat gets into the picture only when all its shaders are ready, and nothing of it stays behind when it goes.
+
+## How it moves
+
+`skel.js` turns a row of 134 numbers (trunk, blades, the four paws and where they point, tail) into bones, `moves.js` makes the rows. Paws are planted: a paw on the ground does not slide, and a walking cat sets its hind paw into the print of the fore paw. Walking, trotting, turning, washing, getting up, jumping down and sitting down are all functions of the clock. In the city only cats that lie, sit and wash are there so far.
+
+## The cats of the city
+
+`rule.js` says who is where: it follows from the place, the day and the hour alone, so the same place always has the same cat, and one that stays does so for about two and a half hours. Coats are as common as they are in life: tabby, black, black and white, orange first, seal point and calico last.
+
+`places.js` finds the places from what the city knows anyway: garden walls beside a sidewalk (0.35 to 1.6 m high, level, without a railing), the landing before a street door, window seats and cat trees behind the glass of those households that own one. At most one cat for a square of 100 m on walls: about one third of the squares in quiet streets, one fifth in others, none in busy ones, fewer at night. The map sheets are read by a helper of their own.
+
+`town.js` keeps at most six of them in the page, within 95 m (30 m indoors). Each has two versions: without single hairs while it is small in the picture, with few and wide hairs when it is larger than about 46 dots; one goes over into the other dot by dot. One cat after the other is grown, never two. Nobody appears nearer than 20 m while one looks. While a film runs they are not drawn. A helper that says nothing is given up, after ten seconds when it looks for places and after a minute when it grows a cat, so no still picture waits for ever.
+
+## When somebody comes
+
+A cat looks at whoever comes near, one that is asleep opens an eye. It does not leave yet, see below.
+
+## How to look at them
+
+`node tools/desk.mjs cats` opens the test page on port 5312 and a capture browser on 5412. Views of the stage: `f1` to `f7` (what the film's lens sees), `face`, `eye`, `nose`, `paw`, `ear`, `body`, `top`, `back`. The film's place needs `&id=77&rooms=9`. `&set=street` puts the cats of the city side by side on a pavement: resting, washing, walking, and how they look from afar.
+
+`sf.cats` is the town in the page: `sf.cats.cats` who is there, `sf.cats.look(sf.engine.camera.position)` who should be.
+
+## What is still weak
+
+- Cats throw no shadow from street lamps.
+- The white in the corner of an open eye is a small dark triangle; the ears of dark cats are rather red against the light; irises are a little too bright outdoors.
+- Shadows of walking cats have ragged edges; the shadow of a black tail lies a little off.
+
+## What is open
+
+These parts are written and pass their tests without a browser, but nobody has seen them in the city yet, so they are not in the code here. They are kept outside Git in `.cache/cats-open/`, with their tests and a fuller version of these notes.
+
+- Leaving when somebody on foot comes near: up in time, down from the wall or along its top, a trot of 6 to 12 m, then it sits and watches. On real walls 130 of 145 cats find such a way.
+- Every third cat on a wall goes to and fro on it.
+- Cats on the bonnets of cars that stand at the curb, about one car in 150. The detailed streets round Lombard Street keep their parked cars in another list and would have none.
+- Not begun: cats that walk down the steps of a landing, warm places on roofs.
