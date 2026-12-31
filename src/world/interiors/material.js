@@ -246,7 +246,13 @@ Look looks(int m, vec3 c, vec4 S, vec4 uv, vec2 px) {
   k.c = c; return k;
 }
 // Light given off, for the light pass to hand on as it is. top: the brightest of what is stored, so that the colour that sunlight falls on is about that of the thing itself.
-void give(vec3 L, vec3 E, vec3 N, float rough, float nz) { float top = max(max(L.r, max(L.g, L.b)), max(E.r, max(E.g, E.b))), st = clamp(ceil(sqrt(top / 64.0) * 4095.0), 1.0, 4095.0) / 4095.0, aux = st * st * 64.0; vec3 a = sqrt(clamp(L / aux, 0.0, 1.0)) + (vec3(nz, fract(nz * 7.31 + 0.31), fract(nz * 13.7 + 0.73)) - 0.5) / 255.0; a = max(a, 0.0); writeG(a * a, N, rough, 0.0, ${FLAG.ROOM}.0, aux, 0.0); }
+#ifdef PLAIN
+// Whether something that covers only the share s of what lies behind it is drawn at this dot now. An ordinary picture takes dots by chance and smooths them over time. A film picture of n moments takes whole moments, the same number at every dot, so that no dots are left; what that is too few or too many is made up in light (dose). r: 0.5, or a chance of its own for each dot while one thing fades into another.
+uniform vec2 uMoment; float dose = 1.0;
+bool drawn(float s, float nz, float least, float r) { if (uMoment.y < 1.5) return nz <= s; float n = uMoment.y, k = max(floor(s * n + r), least); if (k < 0.5) return false; dose = s * n / k; return mod(uMoment.x + floor(ign(gl_FragCoord.xy, 0.0) * n), n) < k; }
+#endif
+// L: all the light that leaves here, D: the part of it that is its own colour. The sun lights what is stored as colour: what is mirrored or glows makes the scale larger instead, or the sun would light it like white paint.
+void give(vec3 L, vec3 D, vec3 E, vec3 N, float rough, float nz) { const vec3 W = vec3(0.2126, 0.7152, 0.0722); float d = dot(D, W), top = max(max(L.r, max(L.g, L.b)), max(E.r, max(E.g, E.b)) * (d > 1e-7 ? clamp(dot(L, W) / d, 1.0, 16.0) : 1.0)), st = clamp(ceil(sqrt(top / 64.0) * 4095.0), 1.0, 4095.0) / 4095.0, aux = st * st * 64.0; vec3 a = sqrt(clamp(L / aux, 0.0, 1.0)) + (vec3(nz, fract(nz * 7.31 + 0.31), fract(nz * 13.7 + 0.73)) - 0.5) / 255.0; a = max(a, 0.0); writeG(a * a, N, rough, 0.0, ${FLAG.ROOM}.0, aux, 0.0); }
 #ifdef PLAIN
 #define LEAFY m == LEAF
 #else
@@ -259,13 +265,13 @@ void main() {
   int m = vMat, s = vRoom;
 #ifdef PLAIN
   if (m == OUTER) { writeG(lin(vCol), normalize(vN), 0.5, 0.0, 0.0, 0.0, 1.0); return; }
-  if (m == SHUT) { int k = int(vS.x + 0.5), i = int(vS.y + 0.5); float n = ign(gl_FragCoord.xy, uFrameNo); if (k < ${T.SHUTS} && n < rT(s, ${T.SHUT} + (k >> 2))[k & 3]) discard; vec4 q = rT(s, 2); vec3 L = i < ${T.LIGHTS} ? wT(s, i, 0).rgb : air(s, vec3(q.x + q.z * 0.5, 1.2, q.y + q.w * 0.5), vec3(0.0, 1.0, 0.0), q, rT(s, 0).w) * 0.4; give(L * 0.8, vec3(0.0), normalize(vN), 0.8, n); return; }
+  if (m == SHUT) { int k = int(vS.x + 0.5), i = int(vS.y + 0.5); float n = ign(gl_FragCoord.xy, uFrameNo); if (k < ${T.SHUTS} && n < rT(s, ${T.SHUT} + (k >> 2))[k & 3]) discard; vec4 q = rT(s, 2); vec3 L = i < ${T.LIGHTS} ? wT(s, i, 0).rgb : air(s, vec3(q.x + q.z * 0.5, 1.2, q.y + q.w * 0.5), vec3(0.0, 1.0, 0.0), q, rT(s, 0).w) * 0.4; give(L * 0.8, vec3(0.0), vec3(0.0), normalize(vN), 0.8, n); return; }
 #endif
   vec4 r0 = rT(s, 0), r1 = rT(s, 1), bx = rT(s, 2), fl = rT(s, 3); int nw = int(fl.a + 0.5), nl = int(rT(s, 4).a + 0.5); vec3 N = normalize(vN), w = vWorld - r0.xyz, V = normalize(uCam - vWorld); if (LEAFY && dot(N, V) < 0.0) N = -N; vec2 p = vUv.xy, gx = dFdx(p), gy = dFdy(p); vec3 wx = dFdx(vWorld), wy = dFdy(vWorld), q1 = cross(wy, N), q2 = cross(N, wx), Tg = q1 * gx.x + q2 * gy.x, Bt = q1 * gx.y + q2 * gy.y; float ik = inversesqrt(max(dot(Tg, Tg), dot(Bt, Bt)) + 1e-20); Tg *= ik; Bt *= ik; vec2 px = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); float nz = ign(gl_FragCoord.xy, uFrameNo);
   vec3 P = vec3(dot(w.xz, r1.xy), w.y, dot(w.xz, r1.zw)), glow = vec3(0.0);
 #ifdef PLAIN
-  if (m == GLASSY && nz > (vS.y > 100.0 ? 0.06 + 0.94 * pow(1.0 - min(abs(dot(N, V)), 1.0), 5.0) : 0.45)) discard; // of clear glass one sees as many points as it mirrors light
-  if (m == VEIL && vS.y < 1.5) { float keep = 0.72; for (int i = 0; i < ${NETS}; i++) if (abs(uNets[i].x - float(s)) < 0.5 && abs(uNets[i].y - vS.w) < 0.5 && abs(uNets[i].w - vS.z) < 0.5) { vec4 R = uRails[i * 2], Y = uRails[i * 2 + 1]; vec2 d = vWorld.xz - R.xy; float z = (d.y * R.z - d.x * R.w) / length(R.zw); if (abs(dot(d, R.zw)) < 1.0 && z > Y.z && z < Y.w && vWorld.y > Y.x && vWorld.y < Y.y) keep *= uNets[i].z; } if (nz > keep) discard; } else if (m == VEIL && vS.y > 3.5 && vS.y < 4.5 && vUv.w == 0.0 && px.y > 0.004 && nz > 0.92) discard;
+  if (m == GLASSY && !drawn(vS.y > 100.0 ? 0.06 + 0.94 * pow(1.0 - min(abs(dot(N, V)), 1.0), 5.0) : 0.45, nz, 1.0, 0.5)) discard; // of clear glass one sees as many points as it mirrors light
+  if (m == VEIL && vS.y < 1.5) { float keep = 0.72, r = 0.5; for (int i = 0; i < ${NETS}; i++) if (abs(uNets[i].x - float(s)) < 0.5 && abs(uNets[i].y - vS.w) < 0.5 && abs(uNets[i].w - vS.z) < 0.5) { vec4 R = uRails[i * 2], Y = uRails[i * 2 + 1]; vec2 d = vWorld.xz - R.xy; float z = (d.y * R.z - d.x * R.w) / length(R.zw); if (abs(dot(d, R.zw)) < 1.0 && z > Y.z && z < Y.w && vWorld.y > Y.x && vWorld.y < Y.y) { keep *= uNets[i].z; r = ign(gl_FragCoord.yx, 7.0); } } if (!drawn(keep, nz, 0.0, r)) discard; } else if (m == VEIL && vS.y > 3.5 && vS.y < 4.5 && vUv.w == 0.0 && px.y > 0.004 && nz > 0.92) discard;
   bool odd = m == VEIL || m == GLOW || m == SCREEN; Look k = looks(odd ? PAINT : m, lin(vCol), odd ? vec4(vS.x, 0.0, 0.0, 0.0) : vS, vUv, px);
 #else
   Look k = looks(m, lin(vCol), vS, vUv, px);
@@ -275,12 +281,12 @@ void main() {
 #ifdef PLAIN
   if (vS.w > 0.5 && (m == WOOD || m == PAINT || m == METAL)) { int j = int(rT(s, ${T.LIGHT} + int(vS.w - 0.5) * 5 + 1).w); if (j >= 0) { vec4 b0 = rT(j, 0); if (b0.w > 0.0) { s = j; P.y = clamp(P.y + r0.y - b0.y, 0.02, b0.w - 0.02); r0 = b0; bx = rT(s, 2); nw = int(rT(s, 3).a + 0.5); nl = int(rT(s, 4).a + 0.5); vis = vec4(1.0); near = vec2(1.0); } } } // a door ajar: the side that looks into the next room
 #endif
-  int o = -1; float part = 0.0; if (s == vRoom) { // where two storeys of a stairwell meet, the light of both
+  int o = -1; float both = 0.0; if (s == vRoom) { // where two storeys of a stairwell meet, the light of both
     vec4 st = rT(s, ${T.STACK}); if (st.z > 0.0 || st.w > 0.0) { const float D = 1.2; vec4 hole = rT(s, ${T.HOLE}); vec2 e = max(hole.xy - P.xz, P.xz - hole.zw);
-      if (st.z > 0.0) { o = int(st.x + 0.5); float d = vWorld.y - rT(o, 0).y; part = st.z * (1.0 - smoothstep(0.05, 0.7, max(e.x, e.y))) * (int(rT(o, ${T.STACK}).y + 0.5) == s ? smoothstep(-D, D, d) : smoothstep(-2.0 * D, 0.0, d)); }
-      if (st.w > 0.0) { int j = int(st.y + 0.5); float q = st.w * (1.0 - (int(rT(j, ${T.STACK}).x + 0.5) == s ? smoothstep(-D, D, P.y) : smoothstep(0.0, 2.0 * D, P.y))); if (q > part) { part = q; o = j; } } } }
-  vec3 E = vec3(0.0); int times = part > 0.004 ? 2 : 1; for (int i = 0; i < times; i++) { bool b = i > 0; int r = b ? o : s; vec4 a0 = b ? rT(r, 0) : r0, a2 = b ? rT(r, 2) : bx; vec3 q = b ? vec3(P.x, vWorld.y - a0.y, P.z) : P;
-    E += (b ? part : times > 1 ? 1.0 - part : 1.0) * (windows(r, b ? int(rT(r, 3).a + 0.5) : nw, q, n, b ? vec4(1.0) : vis) + lamps(r, b ? int(rT(r, 4).a + 0.5) : nl, q, n, b ? vec2(1.0) : near) + air(r, q, n, a2, a0.w) * ao); }
+      if (st.z > 0.0) { o = int(st.x + 0.5); float d = vWorld.y - rT(o, 0).y; both = st.z * (1.0 - smoothstep(0.05, 0.7, max(e.x, e.y))) * (int(rT(o, ${T.STACK}).y + 0.5) == s ? smoothstep(-D, D, d) : smoothstep(-2.0 * D, 0.0, d)); }
+      if (st.w > 0.0) { int j = int(st.y + 0.5); float q = st.w * (1.0 - (int(rT(j, ${T.STACK}).x + 0.5) == s ? smoothstep(-D, D, P.y) : smoothstep(0.0, 2.0 * D, P.y))); if (q > both) { both = q; o = j; } } } }
+  vec3 E = vec3(0.0); int times = both > 0.004 ? 2 : 1; for (int i = 0; i < times; i++) { bool b = i > 0; int r = b ? o : s; vec4 a0 = b ? rT(r, 0) : r0, a2 = b ? rT(r, 2) : bx; vec3 q = b ? vec3(P.x, vWorld.y - a0.y, P.z) : P;
+    E += (b ? both : times > 1 ? 1.0 - both : 1.0) * (windows(r, b ? int(rT(r, 3).a + 0.5) : nw, q, n, b ? vec4(1.0) : vis) + lamps(r, b ? int(rT(r, 4).a + 0.5) : nl, q, n, b ? vec2(1.0) : near) + air(r, q, n, a2, a0.w) * ao); }
 #ifdef PLAIN
   if (m == VEIL) { // cloth in a window: lit by the room on this side and by the day on the other
     int kind = int(vS.y + 0.5), i = int(vS.w + 0.5); if (kind == 5) { glow = wT(s, i, 0).rgb * lin(vCol) * 0.6 * step(float(i), 5.0); c *= 0.6; } else if (i < 6) { vec4 a = rT(s, ${T.LIGHT} + i * 5), d = rT(s, ${T.LIGHT} + i * 5 + 2); vec3 mm = vec3(d.x, 0.0, d.y), sun = vec3(dot(uLightDir.xz, r1.xy), uLightDir.y, dot(uLightDir.xz, r1.zw)), all = wT(s, i, 3).rgb, direct = uSunCol * max(-dot(sun, mm), 0.0) * wT(s, i, 0).a / PI, lamp = vStreet * 0.85; /* seen from the street cloth looks as it does on the painted pane, which loses nothing in the glass and lies nearer to the sun: head is how much of the opening the lintel leaves in the sun at the pane and at the cloth */ vec2 head = max(1.0 - vec2(0.1, kind == 2 ? 0.21 : 0.165) * abs(uLightDir.y) / (2.0 * rT(s, ${T.LIGHT} + i * 5 + 1).z * max(-dot(sun, mm), 0.02)), 0.0); vec3 outer = max(all - direct, vec3(0.0)) + direct * (head.x - head.y); float th = kind == 1 ? 0.42 : kind == 2 ? 0.035 : kind == 3 ? 0.22 : kind == 6 ? 0.21 : 0.12, sl = abs(dot(n, mm)), sd = vS.x / 255.0; if (kind < 3) th *= 0.35 + 0.65 * sl * sl; if (kind < 4) { float wide = vnoise(vec2(sd * 71.0 - 2.6 * p.x + 0.3 * p.y, p.y * 0.5 + sd * 9.0)); c = min(c * (kind == 1 ? 0.61 + 0.72 * wide : kind == 2 ? 0.67 + 0.50 * wide : 0.94 + 0.12 * wide), vec3(0.92)); } /* broad folds, the same as on the painted panes */ if (kind == 4) { if (dot(n, mm) > 0.0) glow = c * (all + lamp) * 0.18; else E += (outer * 1.45 + lamp * 1.35) * (0.5 + 0.45 * sl); } else if (dot(n, mm) > 0.0) glow = c * (all + lamp) * th * 0.8; else { glow = c * E * th; E = kind == 6 ? max(all - direct, vec3(0.0)) * 0.72 + lamp * 1.56 : (outer + lamp * 1.35) * (kind < 3 ? 0.63 + 0.77 * sl : 1.4); /* strips hang in shops, whose ledges keep off a steep sun */ ao = 1.0; } } }
@@ -293,10 +299,14 @@ void main() {
     glow = t * 0.042 * on; } }
   else if (m == LEAF) E += (windows(s, min(nw, 2), P, -n, vVis)) * vec3(0.9, 1.1, 0.3) * 0.7;
 #endif
-  vec3 L = c * E; if (k.pile > 0.0) L += sqrt(c) * E * 0.10 * k.pile * pow(1.0 - nv, 3.0) * (1.0 + 2.2 * sat(2.0 - 1800.0 * max(px.x, px.y)) * (vnoise(vUv.xy * vec2(2300.0, 1700.0)) - 0.4)); // loose fibres catch light at the edge
-  if (k.gloss > 0.02) { float metal = step(0.001, k.metal.r + k.metal.g); vec3 f0 = mix(vec3(0.04), k.metal, metal), F = f0 + (1.0 - f0) * pow(1.0 - nv, 5.0) * mix(1.0 - 0.75 * k.rough, 1.0, 0.0); F *= mix(sqrt(k.gloss), 1.0, metal); F *= smoothstep(0.008, 0.028, max(F.r, max(F.g, F.b))); if (F.g + F.r > 0.002) { vec3 R = reflect(-v, n); if (metal < 0.5) R.y = n.y > 0.7 ? max(R.y, 0.004) : R.y; L = L * (1.0 - F * (1.0 - metal)) + F * seen1(s, P, R, k.rough * k.rough * 1.3 + 0.002, ao, vis); } }
-  L += glow;
-  give(L, E, N, max(k.rough, 0.22), nz);
+  vec3 L = c * E; if (k.pile > 0.0) L += sqrt(c) * E * 0.10 * k.pile * pow(1.0 - nv, 3.0) * (1.0 + 2.2 * sat(2.0 - 1800.0 * max(px.x, px.y)) * (vnoise(vUv.xy * vec2(2300.0, 1700.0)) - 0.4)); vec3 D = L; // loose fibres catch light at the edge
+  if (k.gloss > 0.02) { float metal = step(0.001, k.metal.r + k.metal.g); vec3 f0 = mix(vec3(0.04), k.metal, metal), F = f0 + (1.0 - f0) * pow(1.0 - nv, 5.0) * mix(1.0 - 0.75 * k.rough, 1.0, 0.0); F *= mix(sqrt(k.gloss), 1.0, metal); F *= smoothstep(0.008, 0.028, max(F.r, max(F.g, F.b))); if (F.g + F.r > 0.002) { vec3 R = reflect(-v, n); if (metal < 0.5) R.y = n.y > 0.7 ? max(R.y, 0.004) : R.y; D = L * (1.0 - F * (1.0 - metal)); L = D + F * seen1(s, P, R, k.rough * k.rough * 1.3 + 0.002, ao, vis); } }
+  L += glow; if (m == VEIL) D = L;
+#ifdef PLAIN
+  L *= dose; D *= dose;
+#endif
+ 
+  give(L, D, E, N, max(k.rough, 0.22), nz);
 }`;
 
 let made = null;
