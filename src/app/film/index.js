@@ -8,7 +8,7 @@ import { zoomOf } from '../../world/buildings/near.js';
 import { Cast } from './cast.js';
 import { arrive, gather } from './clock.js';
 import { Found, Stage, paint, run, until } from './events.js';
-import { CLOCK, even, faults, filmOf, irisOf, mark, shotOf, spread, view } from './plan.js';
+import { CLOCK, even, faults, filmOf, fine, irisOf, mark, shotOf, spread, view } from './plan.js';
 import { Recorder } from './record.js';
 
 const D = Math.PI / 180, { max, min, abs, round, tan, hypot } = Math, EVERY = 0.004; // hours the sun moves before the light is worked out anew
@@ -55,12 +55,10 @@ export class Film {
   place(q, s, lens = null, dt = 0) {
     this.sec = q.start + s; const c = this.e.camera, v = this.v = view(this.F, q, s, this.cast?.frames(q.since + q.world(s))), F = q.own && this.found ? this.found.frame(dt) : null, set = (o, p) => { if (!F) return o.set(...p); const a = Math.cos(F.a), b = Math.sin(F.a); return o.set(F.x + p[0] * a + p[2] * b, F.y + p[1], F.z - p[0] * b + p[2] * a); };
     set(c.position, v.at); c.up.set(0, 1, 0); set(_v, v.look); c.quaternion.setFromRotationMatrix(_m.lookAt(c.position, _v, c.up)); if (v.roll) c.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), -v.roll * D)); c.fov = v.fov; const wide = v.wide / 2;
-    if (lens && wide > 0) { const ox = lens.x * wide, oy = lens.y * wide, P = 1 / tan(v.fov * D / 2), w = this.e.w, h = this.e.h; c.translateX(ox); c.translateY(oy); c.setViewOffset(w, h, -P / c.aspect * ox * w / (2 * v.focus), P * oy * h / (2 * v.focus), w, h); } else if (c.view?.enabled) c.clearViewOffset(); c.updateMatrixWorld(); this.e.macro = q.own ? null : this.near(v); this.e.exposure.uLocal?.value.set(v.hold, v.lift); return v;
+    if (lens && wide > 0) { const ox = lens.x * wide, oy = lens.y * wide, P = 1 / tan(v.fov * D / 2), w = this.e.w, h = this.e.h; c.translateX(ox); c.translateY(oy); c.setViewOffset(w, h, -P / c.aspect * ox * w / (2 * v.focus), P * oy * h / (2 * v.focus), w, h); } else if (c.view?.enabled) c.clearViewOffset(); c.updateMatrixWorld(); this.e.macro = q.own ? null : fine(v); this.e.exposure.uLocal?.value.set(v.hold, v.lift); return v;
   }
-  // A picture less than two metres wide gets a fine shade of the sun and of corners round what is sharp in it (engine/macro.js). It comes in gradually on the way there.
-  near(v) { const W = 36 / v.lens * v.focus, k = max(0, min(1, 2.2 - W)); if (!k) return null; const d = v.look.map((c, i) => c - v.at[i]), l = hypot(...d) || 1, [x, y, z] = v.at.map((c, i) => c + d[i] / l * v.focus); return { x, y, z, r: max(0.02, min(2, 0.75 * W)), k }; }
   // Whether the film ever comes as close as that, or treats bright and dark parts of a picture apart (hold, lift): then the shaders for it are built before it begins, not in the middle of it.
-  async sharpen() { if (this.fine || !this.e.readyMacro) return; this.fine = true; const F = this.F; if (this.e.readyLocal && [F.film, ...F.film.shots].some(s => s.camera?.some(p => p.hold > 0 || p.lift > 0))) await this.e.readyLocal(); for (let t = 0; t < F.length; t += 0.2) { const q = F.at(t), s = t - q.start; if (q.own) continue; let v; try { v = view(F, q, s, this.cast?.frames(q.since + q.world(s))); } catch { continue; } if (this.near(v)) { await this.e.readyMacro(); return; } } }
+  async sharpen() { if (this.fine || !this.e.readyMacro) return; this.fine = true; const F = this.F; if (this.e.readyLocal && [F.film, ...F.film.shots].some(s => s.camera?.some(p => p.hold > 0 || p.lift > 0))) await this.e.readyLocal(); for (let t = 0; t < F.length; t += 0.2) { const q = F.at(t), s = t - q.start; if (q.own) continue; let v; try { v = view(F, q, s, this.cast?.frames(q.since + q.world(s))); } catch { continue; } if (fine(v)) { await this.e.readyMacro(); return; } } }
   // Tells the city where the camera will be in the next seconds and what a long lens shows far away, so that all of it stands and has finished dissolving by the time one looks at it (world/buildings/near.js).
   watch(q, s) {
     if (q.own) { this.sf.eye = null; return; } const F = this.F, { x, y, z } = this.e.camera.position, zoom = f => tan(25 * D) / tan(f * D / 2), eye = { x, y, z, also: null, lens: null }, also = [], t0 = q.start + s; let last = [x, y, z], long = null;

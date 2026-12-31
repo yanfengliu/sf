@@ -102,6 +102,11 @@ export function pacer(F, most) {
   const own = t => { const u = t / h; if (u <= 0) return t * v(0); if (u >= N) return W[N] + (t - F.length) * v(F.length); const i = Math.floor(u); return W[i] + (W[i + 1] - W[i]) * (u - i); };
   own.back = w => { if (w <= 0) return w / Math.max(1e-3, v(0)); if (w >= W[N]) return F.length + (w - W[N]) / Math.max(1e-3, v(F.length)); let a = 0, b = N; while (b - a > 1) { const m = a + b >> 1; if (W[m] <= w) a = m; else b = m; } return (a + (w - W[a]) / (W[b] - W[a] || 1)) * h; }; return own; // back: the second of the film at which that clock shows w
 }
+// Where a picture needs a finer shade of the sun, and of corners, than the maps of the city hold (engine/macro.js): when it is less than two metres wide, or when a long lens looks at something far away. → { x, y, z, r, k }: round what is sharp, r metres far; k: it comes in gradually on the way there. Or null
+export function fine(v) {
+  const W = 36 / v.lens * v.focus, near = 2.2 - W, far = Math.min((v.focus - 400) / 200, (330 - W) / 60), k = clamp(max(near, far), 0, 1); if (!k) return null; const d = v.look.map((c, i) => c - v.at[i]), l = hypot(...d) || 1, [x, y, z] = v.at.map((c, i) => c + d[i] / l * v.focus);
+  return { x, y, z, r: clamp(0.75 * W, 0.02, near > 0 ? 2 : 250), k };
+}
 // Everything the camera needs to know at second t of a shot. frames: where the cast stands at this moment, see moving()
 export function view(F, q, t, frames = null) {
   const D = q.dial, at = q.at(t, frames), look = q.look(t, frames, q.take ? at : null), far = hypot(look[0] - at[0], look[1] - at[1], look[2] - at[2]), focus = D.focus(t), f = D.f(t), part = D.filled(t), [, , short, long] = DIALS.lens, lens = part > 0 ? exp(log(clamp(SENSOR * max(far, 1e-3) / D.fill(t), short, long)) * part + log(D.lens(t)) * (1 - part)) : D.lens(t);
