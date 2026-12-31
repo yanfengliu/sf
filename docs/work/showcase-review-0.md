@@ -1,0 +1,69 @@
+# Independent reviews of the film and what the city gained for it
+
+The change is about 200 commits long, so it was reviewed in parts. For each part a clone was made that holds the city of the day with the old state of that part, and one commit on top with the new state; two reviewers read only that commit and whatever they needed around it. Mechanics: `../fleet/docs/skills/multi-cli-review.md`.
+
+## Target
+
+| Round | Part | State of `main` | Asked |
+| --- | --- | --- | --- |
+| core | `src/app/film`, `src/engine`, start and later parts of the page, `films`, `tools/film` | 6313af3 | does it do what it is for without breaking the ordinary city? |
+| rooms | `src/world/life`, `src/world/interiors`, `src/world/buildings` | 31 December, 05:20 | the same |
+
+## Reviewers and coverage
+
+Both rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, both reports complete, trees unchanged afterwards. They read the code and ran tests and probes in Node. The data of the city is not in the clone, so no picture, no time on the card and no sound was judged by them.
+
+## Reports
+
+- core, claude: nothing blocks, eleven findings. core, codex: three findings block, sixteen in all.
+- rooms, claude: two block, five more and some minor ones. rooms, codex: three block, fourteen in all and one broken test.
+
+## Findings and disposition
+
+| Id | What was found | What became of it |
+| --- | --- | --- |
+| F-1 | Opposite the setting sun stood a second one | fixed, 5f2b98e |
+| F-2 | A film that is changed while it is paused or on its way goes on without its cast, or with the old one | fixed, fbcb707, `tools/playertest.mjs` |
+| F-3 | Every chapter of a take began its own count of pictures: uneven steps at the seams | fixed, fbcb707: one grid for the whole take |
+| F-4 | Closing a film leaves `sf.clock` where the film had it | declined: it is a running count of seconds since the page began, everything is anchored anew when the hour is set, and setting it back would itself be a jump. That people who are just leaving stay behind when it goes back was true: fixed, 93833e0 |
+| F-5 | A picture that throws leaves the macro state and the exposure changed | fixed, 7a3ec89 and fbcb707 |
+| F-6 | Zooming in on foot starts the film's fog | fixed, f8b0a9d: below 14 degrees, which nobody on foot reaches |
+| F-7 | The fine shadow is compiled into ordinary glass before the first picture | fixed, ec519cb |
+| F-8 | Every sunlit pixel near the camera asks two shadow maps | open, to be measured on the card |
+| F-9 | A bridge that fails to load holds up every picture | fixed, bc51d7e: tried twice, waited for a minute at most |
+| F-10 | A film started before the page has settled can stall, and rooms that come late stay without open windows and coffee | fixed, fbcb707 |
+| F-11 | Jumping back cancels the way through the rooms ahead | fixed, fbcb707: a home ends only its own way |
+| F-12 | The flock dives through the picture where it should vanish | fixed, fbcb707: hidden by its fading, not by its place |
+| F-13 | Walkers of a film are twelve metres too far along | fixed, a15c1c9 |
+| F-14 | A measurement of light that is broken off counts as complete; another hour of the film does not count as a change | fixed, fbcb707 |
+| F-15 | Drafts of four moments smear things that stand still | open |
+| F-16 | Flower and bee leave their traces in the garden | fixed with `remove()` of both, fbcb707 |
+| F-17 | The halo of the moon is 45 percent weaker | fixed, 207f487 |
+| F-18 | "Only this shot" records with an old light | fixed, fbcb707 |
+| F-19 | Closing while on the way moves the visitor's camera | fixed, fbcb707 |
+| F-20 | Washing may appear in the middle of a film | fixed, cd3b857: the recording waits for all later parts, a minute at most |
+| F-21 | Whoever walks about never sees the near walls, and what is made for them piles up | fixed, 543d3f0: one house at a time, nothing is kept, `tools/walltest.mjs` goes past 119 houses the ordinary way |
+| F-22 | Somebody taken out of a house can come back for ever | fixed, bb619dd |
+| F-23 | A window a film has opened can stay open | fixed, 960a11f |
+| F-24 | Whoever goes inside after dark stands in the dark | fixed, bb619dd |
+| F-25 | The recording may begin with the coarse room or the shut window | fixed, c178192 |
+| F-26 | A way that passes outside a window asks for no room | fixed, 16eb45d |
+| F-27 | Lamps and televisions stay on where nobody lives any more | in work |
+| F-28 | People at home appear and vanish in full view | in work |
+| F-29 | Two sleep in the same place on a folding sofa | in work |
+| F-30 | A rider of the cable car stands in a forbidden place | in work |
+| F-31 | An old file of residents throws in the middle of a picture | in work |
+| F-32 | The helper of the residents keeps every sheet and plans every house twice | in work |
+| F-33 | One of two curtains vanishes when the other gets its near mesh | in work |
+| F-34 | The steam of the coffee is computed behind the camera and keeps 45 MB on the card | in work |
+| F-35 | 65 KB of residents in the first bundle, and ten times as many corners in every near window | in work |
+| F-36 | Which windows are lit changes where real rooms take over, 56 m away | in work |
+| F-37 | `clear()` does not find a window that `set()` stored by its place; `check-way.mjs` crashes | fixed, 42ea223 and c178192 |
+
+## Verification
+
+To be filled in when the last finding is closed: tests of the final state, and which findings have a test that fails without the fix.
+
+## Round outcome
+
+Open.

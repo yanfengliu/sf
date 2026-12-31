@@ -137,6 +137,8 @@ Everything here stays in the city for every visitor. Nothing is a film set: the 
 4. The final film: 3840 by 2160, 60 pictures a second, 32 moments each. One to two hours on an RTX 4090.
 5. Sound comes last. Nothing is planned that needs a licence: wind, wings, a bell, a kettle can be made by ourselves. Music only with a licence the owner agreed to.
 
+Two reviewers who built none of it read the code part by part; what they found and what became of it stands in [showcase-review-0.md](showcase-review-0.md).
+
 ## What one will hear
 
 Begun, `tools/film/sound.mjs`. It can only be measured here, nobody who builds it can hear it, so the last word is the owner's. No music unless the owner chooses some. Every sound is worked out by ourselves, comes from the place where its thing stands, and gets louder, duller and lower with distance and speed like the thing itself. Slow motion pulls the sounds down with it, as a slowed tape does: a wing beat becomes a gust, the hum of the bee a purr. One thing always leads; the rest makes room for it.
