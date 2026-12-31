@@ -7,6 +7,8 @@ export const LIGHTS = {
   light_hyde: { at: [[0, 9.32, -2.67]], as: LED, lm: 9000, tone: 0 }, light_painted: { at: [[0, 8.44, -2.22]], as: LED, lm: 6200, tone: 0 }, light_straight: { at: [[0, 7.69, -1.92]], as: LED, lm: 5600, tone: 0 }, light_lombard: { at: [[0, 8.36, -2.17]], as: LED, lm: 5800, tone: 3 }, lamp_concrete: { at: [[0, 8.61, -2.37]], as: LED, lm: 9500, tone: 0 }, lamp_twin: { at: [[0, 9.80, -2.42], [0, 9.80, 2.42]], as: LED, lm: 11000, tone: 0 }, pole_light: { at: [[0, 7.38, -2.30]], as: LED, lm: 5400, tone: 1 },
   // On the bridges (assets/landmarks/bridges.js): sodium behind amber glass on the Golden Gate, white lamps over and under the roadways of the Bay Bridge.
   bridge_gate: { at: [[0, 9.35, 0]], as: PENDANT, lm: 25000, tone: 2 }, bridge_bay: { at: [[0, 10.32, 0]], as: LED, lm: 15000, tone: 1 }, bridge_low: { at: [[0, 6.2, 0]], as: LED, lm: 7000, tone: 1 }, bridge_east: { at: [[0, 17.5, 0]], as: LED, lm: 24000, tone: 1 }, tower_uplight: { at: [[0, 0, 0]], as: GLOBE, lm: 2500, tone: 2 },
+  // At the outer railing of each sidewalk of the Golden Gate Bridge, x and z of the glass itself: 250 watts of sodium, of which the amber glass lets 60 percent out.
+  bridge_side: { at: [[0, 6.5, 0]], as: PENDANT, lm: 16000, tone: 2 },
   // a parklet's two strings of nine small bulbs, about 90 lumens each (assets/furniture/cafe.js)
   parklet_roof: { at: [[-1.45, 2.26, 0], [1.45, 2.26, 0]], as: GLOBE, lm: 800, tone: 3 },
   lamp_lantern: { at: [[0, 4.30, 0]], as: LANTERN, lm: 3600, tone: 3 }, lamp_dragon: { at: [[0, 4.97, 0]], as: LANTERN, lm: 3400, tone: 3 }, lamp_acorn: { at: [[0, 4.20, 0]], as: GLOBE, lm: 4400, tone: 0 }, lamp_acorn_bay: { at: [[0, 4.20, 0]], as: GLOBE, lm: 4400, tone: 0 }, lamp_tear: { at: [[0, 7.24, -1.4]], as: PENDANT, lm: 7200, tone: 0 }, lamp_tear2: { at: [[0, 7.24, -1.4], [0, 7.24, 1.4]], as: PENDANT, lm: 7200, tone: 0 }, lamp_bay: { at: [[0, 7.24, -1.4], [0, 7.24, 1.4]], as: PENDANT, lm: 7200, tone: 0 }, lamp_globes: { at: [[0, 9.36, 0], [-0.62, 8.84, 0], [0.62, 8.84, 0]], as: GLOBE, lm: 4600, tone: 3 },
@@ -27,8 +29,8 @@ export function quarter(map, low) {
 
 // kinds: names; posts: x, y, z, turn, number of the name for each. houses: { n, start, o, y, p, x0, z0 } as in town/record.js; rings: further outlines, x and z of their corners, ends: where each ends.
 // task: something else to prepare for the night (night/), which comes through the same door.
-export async function lamps({ task, kinds, posts, houses: T, rings, ends }) {
-  if (task === 'streams') return (await import('./night/streams.job.js')).streams(); if (task === 'small') return (await import('./night/small.job.js')).small();
+export async function lamps({ task, boxes, kinds, posts, houses: T, rings, ends }) {
+  if (task === 'streams') return (await import('./night/streams.job.js')).streams(); if (task === 'small') return (await import('./night/small.job.js')).small(boxes);
   const L = kinds.map(k => LIGHTS[k]); let n = 0; for (let i = 0; i < posts.length; i += 5) n += L[posts[i + 4]].at.length;
   const head = new Float32Array(2048 * Math.ceil(n / 1024) * 4), foot = new Float32Array(n * 2); let h = 0;
   for (let i = 0; i < posts.length; i += 5) {
