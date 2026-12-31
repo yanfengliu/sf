@@ -4,8 +4,10 @@
 // Steam ends where the air has swallowed it: what is thinner than that is gone, not faint. So a plume frays into wisps and has no outline.
 //   const s = new Steam(engine); await s.open(soft); const mine = s.add([{ at: [x, y, z], kind: 'flue' }, …]); … s.update(hour, day, eye) before every picture; s.remove(mine)
 import * as THREE from 'three';
+import { dataTexture } from '../../../engine/batch.js';
 import { COMMON, GAIN, Pass, SHLIGHT, compiled, rt } from '../../../engine/common.js';
 import { HEADS, SPREAD, lampU } from '../../../engine/lamps.near.js';
+import * as SMALL from '../../../engine/lamps.small.js';
 import { AROUND, GRID, PHOTOCELL, REACH } from '../../../engine/lamps.table.js';
 import { frame, gMaterial } from '../../../engine/materials.js';
 import { VIEW } from '../../../engine/renderer.js';
@@ -28,19 +30,27 @@ void main() {
   float a = sat(0.5 + (w * 0.62 + (h - 0.44) * 1.25)), b = sat(0.5 + ((1.0 - (cells(p * 8.0, 8, 7) * 0.6 + cells(p * 16.0, 16, 8) * 0.4)) - 0.44) * 1.7 + waves(p * 12.0, 12, 9) * 0.35);
   o = vec4(a, b, sat(0.5 + waves(p * 3.0, 3, 10) * 0.75 + waves(p * 6.0, 6, 11) * 0.38), sat(0.5 + waves(p * 3.0, 3, 12) * 0.75 + waves(p * 6.0, 6, 13) * 0.38)); }`;
 
-// Light at every place of every plume, once a picture: how much of the sun gets there; what the street lamps send, and from where
-const SHINE = GAIN + PHOTOCELL + SPREAD + HEADS + /* glsl */`
+// The small lamps as the steam sees them (engine/lamps.small.js): show windows, lit signs, awnings, lanterns. Each is a line of light, and a spot in the air is lit from all sides alike
+const SMALLER = SMALL.SOURCE ? SMALL.SOURCE.replace('uniform float uDusk;', '') + /* glsl */`uniform highp usampler2D tSmallCell, tSmallList; uniform float uSmall;
+void smaller(vec3 p, inout vec3 sum, inout vec3 way, inout float all) {
+  if (uSmall < 0.5) return; ivec2 c = ivec2(floor((p.xz - vec2(${GRID.x0}.0, ${GRID.z0}.0)) / ${GRID.cell}.0)); if (c.x < 0 || c.y < 0 || c.x >= ${GRID.n} || c.y >= ${GRID.n}) return; uint e = texelFetch(tSmallCell, c, 0).r; int n = int(e & 127u), first = int(e >> 7);
+  for (int j = 0; j < n; j++) { int q = first + j, i = int(texelFetch(tSmallList, ivec2(q & 2047, q >> 11), 0).r & 262143u); uvec4 K = sourceOf(i); /* the higher bits say which part of the square it reaches */ vec3 l = placeOf(K) - p; float h = float(K.w & 127u) * 0.05, reach = float((K.w >> 22) & 31u) + 1.0, drop = float(K.w >> 27) * 0.5; if (l.y > drop + 0.3 || dot(l, l) > (reach + h) * (reach + h)) continue;
+    vec2 f = facing(K); vec3 t = vec3(-f.y, 0.0, f.x), b = l + t * clamp(-dot(l, t), -h, h); float D2 = dot(b, b), w = D2 / (reach * reach); if (w >= 1.0) continue; float on = burns(K.w), D = sqrt(D2); if (on > 0.0) on *= lobe(int(K.z >> 29), f, -b / max(D, 1e-3)); if (on <= 0.0) continue; w = 1.0 - w * w;
+    vec3 I = candelas(K) * (on * w * w / (D * sqrt(D2 + h * h) + 0.12)); float E = lum(I); sum += I; way += b / max(D, 1e-3) * E; all += E; } }
+` : '';
+// Light at every place of every plume, once a picture: how much of the sun gets there; what lamps send, and from where
+const SHINE = GAIN + PHOTOCELL + SPREAD + HEADS + SMALLER + /* glsl */`
 uniform highp sampler2D tPlume; uniform highp usampler2D tLampCell, tLampList; uniform float uLamps; uniform vec3 uSun, uSunCol; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
 void main() {
   ivec2 q = ivec2(gl_FragCoord.xy); vec3 p = texelFetch(tPlume, ivec2(${HEAD}, q.y * 2), 0).xyz + texelFetch(tPlume, ivec2(q.x + 1, q.y * 2), 0).xyz; o0 = vec4(uSunCol * (uSun.y > -0.01 ? sunShadow(p, uSun, uSun, 0.5) : 0.0), 1.0); vec3 sum = vec3(0.0), way = vec3(0.0); float all = 0.0;
   if (uLamps > 0.5 && uDusk < -2.2) { ivec2 c = ivec2(floor((p.xz - vec2(${GRID.x0}.0, ${GRID.z0}.0)) / ${GRID.cell}.0)); if (c.x >= 0 && c.y >= 0 && c.x < ${GRID.n} && c.y < ${GRID.n}) { uint e = texelFetch(tLampCell, c, 0).r; int n = min(int(e & 127u), 24), first = int(e >> 7);
     for (int j = 0; j < n; j++) { int k = first + j, i = int(texelFetch(tLampList, ivec2(k & 2047, k >> 11), 0).r); vec4 H = headOf(i); vec3 l = H.xyz - p; float r2 = dot(l, l), t = r2 / ${num(REACH * REACH)}; if (t > 1.0) continue; vec4 K = kindOf(i); float on = lampOn(K.y); if (on <= 0.0) continue; t = 1.0 - t * t; vec3 L = l * inversesqrt(max(r2, 1e-4)); float E = on * t * t * sent(H, K, -L) / max(r2, 0.4); sum += uTone[int(K.z) >> 3] * E; way += L * E; all += E; } } }
-  o1 = vec4(sum * uGain, 1.0); o2 = vec4(all > 0.0 ? way / all : vec3(0.0), 1.0); }`;
+${SMALLER ? '  smaller(p, sum, way, all);\n' : ''}  o1 = vec4(sum * uGain, 1.0); o2 = vec4(all > 0.0 ? way / all : vec3(0.0), 1.0); }`;
 
 const VERT = /* glsl */`precision highp float; precision highp int; precision highp sampler2D; in vec3 position; uniform mat4 projectionMatrix, viewMatrix; uniform vec3 uCam; uniform sampler2D tPlume; flat out int vRow; flat out float vNear; void main() { vRow = gl_InstanceID; vec4 b = texelFetch(tPlume, ivec2(${ROUND}, gl_InstanceID * 2), 0); vNear = length(b.xyz - uCam) - b.w; gl_Position = projectionMatrix * viewMatrix * vec4(texelFetch(tPlume, ivec2(${HULL} + gl_VertexID, gl_InstanceID * 2), 0).xyz + position * 0.0, 1.0); }`;
 const FRAG = COMMON + GAIN + VIEW + SKY_SAMPLE + AERIAL + SHLIGHT + /* glsl */`
 flat in int vRow; flat in float vNear; out vec4 o; uniform highp sampler2D tPlume; uniform sampler2D tSun, tLamp, tWay, tAround; uniform sampler3D tBillow; uniform float uPhase[${LEVELS}]; uniform vec2 uDrift; uniform float uPx, uDusk; // uPhase: how far each size of eddies has come at the mouth; uDrift: where the wind blows; uPx: width of a pixel one metre away
-const float LAST = ${num(NODES - 1)}, ACROSS = 2.3; // so many radii to one cube of billows
+const float LAST = ${num(NODES - 1)}, ACROSS = 2.3, ON = 0.5; // so many radii to one cube of billows; half of the light that droplets turn aside goes on so nearly straight that it still counts as what lies behind: a light wall loses its lines behind steam, it does not turn dark. Only the light of one direction that is turned aside once is reckoned without that half; what comes from all sides, or has been turned aside many times, is not: a thick cloud is as bright as white paint
 float ahead(float c, float g) { float g2 = g * g; return (1.0 - g2) * 0.0795775 / pow(max(1.0 + g2 - 2.0 * g * c, 1e-3), 1.5); }
 float phase(float c) { return 0.55 * ahead(c, 0.80) + 0.45 * ahead(c, 0.12); } // droplets send most of the light on nearly straight: against the sun and before a lamp steam shines
 // The billows a spot is in. a: where in the mouth its air came from, t: seconds since it left, f: how many cubes of billows pass there in a second. Two sizes of eddies, the finer one giving way as the plume opens and slows down. Whatever moves with the air keeps its place in them
@@ -75,9 +85,9 @@ void main() {
         if (body > 1e-4) {
           // What stands between here and the sun: the way out of the plume, and the next billow on it
           vec2 l = vec2(dot(uSun, e1), dot(uSun, e2)), c1 = m * ACROSS; float sl = length(l); l /= max(sl, 1e-3); float cl = dot(c1, l), out_ = sqrt(max(cl * cl - dot(c1, c1) + 1.0, 0.0)) - cl, next = billows(m + l * 0.20, age, f1, max(lod, 0.0) + 1.0, B.z).r;
-          float K = B.x * body, shade = B.x * (0.3 * body + 0.7 * seen(thick * max(g, 0.25) * form(next, 0.5, torn), B.y) * old) * out_ * R * 0.62 / max(sl, 0.4), a1 = 1.0 - exp(-K * dt), many = 0.06 + 0.15 * (1.0 - exp(-K * R));
+          float K = B.x * body, shade = 0.7 * B.x * (0.3 * body + 0.7 * seen(thick * max(g, 0.25) * form(next, 0.5, torn), B.y) * old) * out_ * R * 0.62 / max(sl, 0.4), a1 = 1.0 - exp(-ON * K * dt), many = 0.06 + 0.15 * (1.0 - exp(-K * R));
           vec2 lu = vec2((ul + 0.5) / 16.0, (float(vRow) + 0.5) / ${num(MOST)}); vec3 S = textureLod(tSun, lu, 0.0).rgb, G = textureLod(tLamp, lu, 0.0).rgb, Y = textureLod(tWay, lu, 0.0).rgb; float yl = length(Y);
-          L += T * a1 * (S * (sunny * exp(-shade) + many * exp(-0.6 * shade)) + mix(low, up, 0.5 + 0.5 * clamp(away.y / R, -1.0, 1.0)) * 0.5 * (1.0 + exp(-0.5 * shade)) + G * (mix(0.0795775, phase(dot(d, Y / max(yl, 1e-3))), yl) + many));
+          L += T * a1 * (S * (sunny / ON * exp(-shade) + many * exp(-0.6 * shade)) + mix(low, up, 0.5 + 0.5 * clamp(away.y / R, -1.0, 1.0)) * 0.5 * (1.0 + exp(-0.5 * shade)) + G * (mix(0.0795775, phase(dot(d, Y / max(yl, 1e-3))) / ON, yl) + many));
           at += T * a1 * t; sum += T * a1; T *= 1.0 - a1; if (T < 0.01) { T = 0.0; break; } } } }
     float go = r > 1.0 ? max(dt, (r - 1.0) * R * 0.75) : dt; t += go; if (t > s.y) break; u = clamp(ul + go * dot(d, X) / len, 0.0, LAST); }
   if (sum < 1e-4) discard; vec3 ins, tr; aerial(uCam, d, at / sum, ins, tr); o = vec4((L * tr + ins * (1.0 - T)) * C.z, mix(1.0, T, C.z)); } // FOGGY: drawn after the bank of fog, it fades in it by itself
@@ -91,8 +101,8 @@ export class Steam {
   // soft: somebody is looking around already, so the billows are drawn a few layers at a time
   async open(soft = false) {
     const e = this.e, N = 64, V = this.volume = new THREE.WebGL3DRenderTarget(N, N, N, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: false, depthBuffer: false, stencilBuffer: false, colorSpace: THREE.NoColorSpace }); V.texture.wrapR = THREE.RepeatWrapping;
-    const t = this.table = new THREE.DataTexture(new Float32Array(WIDE * MOST * 2 * 4), WIDE, MOST * 2, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; this.shine = rt(16, MOST, { count: 3 }); this.uPhase = { value: new Float32Array(LEVELS) }; this.uPx = { value: 0.001 }; this.wind = { value: new THREE.Vector2(1, 0) }; const none = this.none = new THREE.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true; this.around = { value: none };
-    this.pBillow = new Pass(BILLOWS, { uLayer: { value: 0 } }, { name: 'steam-billows' }); this.pShine = new Pass(SHADOW + SHINE, { ...e.shadows.uniforms, ...lampU, tPlume: { value: t }, uSun: e.skyU.uSun, uSunCol: e.skyU.uSunCol, uGain: frame.uGain }, { name: 'steam-light' });
+    const t = this.table = new THREE.DataTexture(new Float32Array(WIDE * MOST * 2 * 4), WIDE, MOST * 2, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; this.shine = rt(16, MOST, { count: 3 }); this.uPhase = { value: new Float32Array(LEVELS) }; this.uPx = { value: 0.001 }; this.wind = { value: new THREE.Vector2(1, 0) }; const none = this.none = new THREE.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true; this.around = { value: none }; const U = THREE.UnsignedIntType, one = (n, f, i) => ({ value: dataTexture(new Uint32Array(n), 1, 1, f, U, i) }); this.small = { tSmall: one(4, THREE.RGBAIntegerFormat, 'RGBA32UI'), tSmallCell: one(1, THREE.RedIntegerFormat, 'R32UI'), tSmallList: one(1, THREE.RedIntegerFormat, 'R32UI'), uWhen: { value: new THREE.Vector4() }, uSmall: { value: 0 } };
+    this.pBillow = new Pass(BILLOWS, { uLayer: { value: 0 } }, { name: 'steam-billows' }); this.pShine = new Pass(SHADOW + SHINE, { ...e.shadows.uniforms, ...lampU, ...this.small, tPlume: { value: t }, uSun: e.skyU.uSun, uSunCol: e.skyU.uSunCol, uGain: frame.uGain }, { name: 'steam-light' });
     const g = this.geo = new THREE.InstancedBufferGeometry(), I = [0, 3, 2, 0, 2, 1, 4, 5, 6, 4, 6, 7]; for (let k = 0; k < 4; k++) { const q = (k + 1) % 4; I.push(k, q, q + 4, k, q + 4, k + 4); } g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24), 3)); g.setIndex(I); g.instanceCount = 0;
     const m = this.mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'steam', side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...e.view, ...e.skyU, ...e.sky.haze, ...e.ambient, uGain: frame.uGain, uDusk: frame.uDusk, tPlume: { value: t }, tBillow: { value: V.texture }, tSun: { value: this.shine.textures[0] }, tLamp: { value: this.shine.textures[1] }, tWay: { value: this.shine.textures[2] }, tAround: this.around, uPhase: this.uPhase, uPx: this.uPx, uDrift: this.wind } });
     const o = this.mesh = new THREE.Mesh(g, m); o.name = 'steam'; o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = 8; o.visible = false; e.forward.add(o); await compiled(e.r, this.pBillow, this.pShine, m);
@@ -123,7 +133,7 @@ export class Steam {
     }); this.table.needsUpdate = true;
   }
   // After the shadows of this picture are drawn, before anything else
-  main() { if (!this.on || !this.count) return; const r = this.e.r, was = r.getRenderTarget(); this.pShine.render(r, this.shine); r.setRenderTarget(was); }
+  main() { if (!this.on || !this.count) return; const e = this.e, r = e.r, was = r.getRenderTarget(), l = e.lamps?.small, u = this.small; if (u.uSmall.value = l?.on === true ? 1 : 0) { for (const k of ['tSmall', 'tSmallCell', 'tSmallList']) u[k].value = l.pass.uniforms[k].value; u.uWhen.value.fromArray(l.rule(e.sky.sun, frame.uDusk.value, frame.uNight.value)); } this.pShine.render(r, this.shine); r.setRenderTarget(was); }
   shadow() {}
 }
 

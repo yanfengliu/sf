@@ -7,13 +7,13 @@ export const NODES = 14, SPAN = 1.7, BEAT = 0.25, THIN = 1.85; // THIN: how it t
 // r: radius of the mouth in metres. out: metres a second there. lift: how fast warm air still climbs later on. life: seconds until the last wisp is gone, in the cool of the morning. thick: how many times over light is halted on its way across the mouth. wide: how it opens on its way. calm: how much of the wind gets there. sky: how much of the sky is seen from there.
 // puff: how unevenly it comes, beat: seconds from one breath to the next. clear: metres above the mouth before hot vapour turns into droplets. cool: how much it needs cool air to be seen at all (kitchens and laundries steam all day). hours: from, to
 export const KINDS = {
-  flue: { r: 0.075, out: 1.5, lift: 0.42, life: 2.9, thick: 1.5, wide: 0.15, calm: 0.75, sky: 1, puff: 0.35, beat: 1.6, clear: 0.07, cool: 0.9, hours: [0, 24] },
-  hood: { r: 0.24, out: 2.4, lift: 0.60, life: 3.4, thick: 0.95, wide: 0.17, calm: 0.70, sky: 1, puff: 0.45, beat: 1.1, clear: 0.02, cool: 0.35, hours: [10.6, 22.6] },
-  vent: { r: 0.075, out: 1.0, lift: 0.45, life: 2.2, thick: 1.1, wide: 0.17, calm: 0.30, sky: 0.6, puff: 0.6, beat: 1.3, clear: 0.01, cool: 0.35, hours: [11, 22.3] },
-  fan: { r: 0.13, out: 1.4, lift: 0.45, life: 2.8, thick: 2.4, wide: 0.17, calm: 0.36, sky: 0.6, puff: 0.6, beat: 1.3, clear: 0.01, cool: 0.35, hours: [11, 22.3] },
-  laundry: { r: 0.085, out: 3.0, lift: 0.55, life: 3.2, thick: 3.2, wide: 0.17, calm: 0.35, sky: 0.6, puff: 0.7, beat: 2.3, clear: 0.02, cool: 0.2, hours: [7.2, 21.2] },
-  bakery: { r: 0.16, out: 1.8, lift: 0.60, life: 3.0, thick: 1.6, wide: 0.17, calm: 0.55, sky: 0.9, puff: 0.4, beat: 1.7, clear: 0.02, cool: 0.4, hours: [3.5, 21.2] },
-  manhole: { r: 0.34, out: 0.75, lift: 0.62, life: 5.6, thick: 3.2, wide: 0.20, calm: 0.42, sky: 0.5, puff: 0.75, beat: 2.1, clear: 0, cool: 0.45, hours: [0, 24] },
+  flue: { r: 0.075, out: 1.5, lift: 0.42, life: 2.9, thick: 2.6, wide: 0.15, calm: 0.75, sky: 1, puff: 0.35, beat: 1.6, clear: 0.07, cool: 0.9, hours: [0, 24] },
+  hood: { r: 0.24, out: 2.4, lift: 0.60, life: 3.4, thick: 1.8, wide: 0.17, calm: 0.70, sky: 1, puff: 0.45, beat: 1.1, clear: 0.02, cool: 0.35, hours: [10.6, 22.6] },
+  vent: { r: 0.075, out: 1.0, lift: 0.45, life: 2.2, thick: 2.2, wide: 0.17, calm: 0.30, sky: 0.6, puff: 0.6, beat: 1.3, clear: 0.01, cool: 0.35, hours: [11, 22.3] },
+  fan: { r: 0.13, out: 1.4, lift: 0.45, life: 2.8, thick: 6.0, wide: 0.17, calm: 0.36, sky: 0.6, puff: 0.6, beat: 1.3, clear: 0.01, cool: 0.35, hours: [11, 22.3] },
+  laundry: { r: 0.085, out: 3.0, lift: 0.55, life: 3.2, thick: 5.5, wide: 0.17, calm: 0.35, sky: 0.6, puff: 0.7, beat: 2.3, clear: 0.02, cool: 0.2, hours: [7.2, 21.2] },
+  bakery: { r: 0.16, out: 1.8, lift: 0.60, life: 3.0, thick: 2.8, wide: 0.17, calm: 0.55, sky: 0.9, puff: 0.4, beat: 1.7, clear: 0.02, cool: 0.4, hours: [3.5, 21.2] },
+  manhole: { r: 0.34, out: 0.75, lift: 0.62, life: 5.6, thick: 4.5, wide: 0.20, calm: 0.42, sky: 0.5, puff: 0.75, beat: 2.1, clear: 0, cool: 0.45, hours: [0, 24] },
 };
 const { abs, sqrt, min, max, hypot, sin, cos, floor } = Math, smooth = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, rnd = n => { const s = Math.imul(n * 7919 + 17 | 0, 2654435761) >>> 0, t = Math.imul(s ^ s >>> 15, 2246822519) >>> 0; return ((t ^ t >>> 13) >>> 0) / 4294967296; };
 

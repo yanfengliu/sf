@@ -28,7 +28,7 @@ New places: `node tools/heavy.mjs bake --gb 6 --as things -- node src/world/asse
 
 ## Steam and smoke
 
-`steam.js` draws, `plume.js` says where the steam of a source is at a second of the clock, how wide and how dense. A plume is a bent tube of 14 nodes; the shader walks through it, so there are no cards that could be seen from the side, and the camera may fly through it. Light: sun with its shade, sky, lamps.
+`steam.js` draws, `plume.js` says where the steam of a source is at a second of the clock, how wide and how dense. A plume is a bent tube of 14 nodes; the shader walks through it, so there are no cards that could be seen from the side, and the camera may fly through it. Light: sun with its shade, sky, street lamps, and the small lamps of `engine/lamps.small.js` (signs, awnings, show windows, lanterns): before a light wall in the evening it is they that make steam visible at all. Half of what droplets turn aside goes on so nearly straight that it still shows what lies behind, so a wall behind steam loses its lines and does not turn dark; a thick cloud is as bright as white paint in the same light, and no brighter.
 
 - A source: `{ at: [x, y, z], kind, seed }`, kind one of `flue`, `hood`, `vent`, `fan`, `manhole`, `laundry`, `bakery` (`KINDS`). Optional: `dir` (which way it blows out; what blows sideways comes out of a wall, and then the wind runs along that wall and never into it), `r` (radius of the mouth), `much`, `hours`, `always: true`.
 - `sf.yards.steam.add(list)` and `.remove(list)`. The roofs need neither: whatever block lies in `sf.roofs.blocks` with a field `steam` brings its sources with it, and takes them away when it goes.
