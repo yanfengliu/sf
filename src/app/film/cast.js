@@ -48,13 +48,14 @@ function home(sf, F, o, frames) {
   }, leave: () => { quit(); for (const q of o.open ?? []) R?.openings?.clear(house, q.no ?? q.at); if (o.homes) H?.cast(house, null); if (o.pour !== undefined) R?.pour?.(house, null); } };
 }
 // Somebody who is there for the film only, between the seconds from and to. Either at a place, at: [x, 0, z], busy with something (does: a word of DOING in ../../world/assets/folk/reel.js or a pose of poses.js, faces: degrees from north to the east), or on foot along walk: [[x, z], …], started metres along it at the beginning of the film's second t (t: the one they are seen at), at their own pace times `pace`.
+// gaze: somebody of the cast, or a place [x, y, z]: eyes and head follow it, a seventh of a second late.
 // Where a walker is follows from the second of the film alone, so that a film recorded in pieces fits together (exact: no run-up as for those who live in the city, which would bring them twelve metres too far).
-function extra(sf, F, o, ground) {
-  const C = sf.dress.people, { from = 0, to = F.length } = o, { kind, at, walk, who, does, faces = 0, t = from, started = 0, pace = 1, from: _f, to: _t, ...more } = o, a = faces * Math.PI / 180; let p = null, last = null; const quit = () => { if (p) C.remove(p); p = null; last = null; }, far = w => max(0, started + p.w.st.speed * (w - F.world(t)));
+function extra(sf, F, o, ground, frames) {
+  const C = sf.dress.people, { from = 0, to = F.length } = o, { kind, at, walk, who, does, faces = 0, t = from, started = 0, pace = 1, gaze, from: _f, to: _t, ...more } = o, a = faces * Math.PI / 180; let p = null, last = null; const quit = () => { if (p) C.remove(p); p = null; last = null; }, far = w => max(0, started + p.w.st.speed * (w - F.world(t)));
   return { get it() { return p; }, frame: () => { const [x, y, z] = p ? [p.x, p.y, p.z] : walk ? spot([walk[0][0], '~0', walk[0][1]], ground) : spot(at, ground); return frameOf({ at: [x, y, z], ahead: [Math.sin(a), 0, -Math.cos(a)] }); }, leave: quit, set: w => {
     const s = when(F, w); if (s < from - 1.5 || s > to + .5) return quit(); if (!p) { if (walk) p = C.addWalker({ ...more, variant: who, path: walk.map(([x, z]) => [x, ground(x, z), z]), speedScale: pace, pause: 1e6, exact: true }); else { const [x, y, z] = spot(at, ground); p = C.addStanding({ ...more, variant: who, clip: does ?? 'idle', x, y, z, heading: -a, ground: null }); } }
     if (walk) { p.startAt = far(w); if (last === null || w < last - .01 || w > last + 1) p.w.start(p.startAt); } last = w;
-  } };
+  }, gaze: gaze && (w => { if (!p) return; const at = Array.isArray(gaze) ? gaze : frames(F.world(max(0, when(F, w) - .14)))(gaze)?.([0, 0, 0]); p.look = at ? { v: 1, head: at } : null; }) };
 }
 // A bird keeps its own clock (pace), so everything it does is worked out in that. branch: 'perch': it sits s metres along the branch of the parrots and sways with it. calm: how still it holds its head, 0 to 1, or [[t, calm], …]. pose: { lid: [[t, 0 … 1], …], pupil: …, beak: …, ruffle: …, turn: … }: what it does at which second of the film (src/world/birds knows the words), smoothly from one to the next
 async function bird(sf, F, o, ground, frames) {
@@ -72,7 +73,7 @@ async function make(sf, F, name, o, ground, frames) {
   if (kind === 'ghost') return { frame: w => { const q = own(w); if (o.faces === undefined) return frameOf(q); const a = o.faces * Math.PI / 180; return frameOf({ at: q.at, ahead: [Math.sin(a), 0, -Math.cos(a)] }); } }; // nobody at all, only a place that moves; faces: degrees from north, if it does not look where it goes
   if (WHEELS.has(kind)) {
     const { staged, ...ways } = await only(import.meta.glob('../../world/assets/cars/staged.js')); let path = own && (w => { const q = own(w); return { ...q, steer: atan(q.bend * BASE) }; }); if (typeof o.path === 'string') { const lane = await ways[o.path](sf), t0 = F.world(o.t ?? 0), from = o.from ?? 0; path = w => lane(from + w - t0); } // a way that is known by its name: `from` seconds along it at second `t` of the film
-    const { blink, rise } = o.crew || {}, city = L => Object.fromEntries(Object.entries(L).map(([who, t]) => [who, Array.isArray(t) ? t.map(t => F.world(t)) : F.world(t)])), crew = blink || rise ? { ...o.crew, ...(blink && { blink: city(blink) }), ...(rise && { rise: city(rise) }) } : o.crew; // whose lids shut and whose hand rises at which second of the film
+    const { blink, rise, mirror: glass } = o.crew || {}, city = L => Object.fromEntries(Object.entries(L).map(([who, t]) => [who, Array.isArray(t) ? t.map(t => F.world(t)) : F.world(t)])), crew = blink || rise || glass ? { ...o.crew, ...(blink && { blink: city(blink) }), ...(rise && { rise: city(rise) }), ...(glass && { mirror: city(glass) }) } : o.crew; // whose lids shut, whose hand rises and who looks into the mirror at which second of the film
     const v = await staged(sf, { ...o, crew, path }), gaze = o.gaze && Object.entries(o.gaze); // gaze: { driver: 'bee' }: eyes and head follow somebody of the cast, a seventh of a second late
     return { it: v, frame: w => framed(v.frame(w).matrix.elements), set: (w, dt) => v.set(w, dt), mirror: when => v.mirror?.(when) /* what paint and glass show of the street */, gaze: gaze && (w => { const see = frames(F.world(max(0, when(F, w) - 0.14))); for (const [who, what] of gaze) v.look(who, see(what)?.([0, 0, 0]) ?? null); }), leave: () => v.remove() };
   }
@@ -81,7 +82,7 @@ async function make(sf, F, name, o, ground, frames) {
   if (kind === 'home') return home(sf, F, o, frames);
   if (kind === 'flower') { const f = (await small(sf)).flower(o); return { it: f, frame: w => frameOf(f.frame(CLOCK + w)), leave: () => f.remove?.() }; } // a flower that nods in the wind; its axes stay those of the city
   if (BEES[kind]) { const S = await small(sf), fly = course(o.path, t => CLOCK + F.world(t), c => c - CLOCK, ground, frames), sit = o.sit && { ...o.sit, until: CLOCK + F.world(o.sit.t) }, b = S.bee({ ...o, kind: BEES[kind], path: fly, sit }); return { it: b, frame: w => frameOf({ at: sit && CLOCK + w < sit.until ? sit.at : fly(CLOCK + w), ahead: [0, 0, -1] }), set: w => b.set(CLOCK + w), leave: () => b.remove() }; }
-  if (kind === 'person') return extra(sf, F, o, ground);
+  if (kind === 'person') return extra(sf, F, o, ground, frames);
   if (kind === 'cat') { const { open } = await only(import.meta.glob('../../world/assets/cats.js')), q = cat(F, o, w => frames(w)('camera')([0, 0, 0])), c = await (await open(sf)).cat(q), ahead = [Math.sin(q.dir), 0, Math.cos(q.dir)]; return { it: c, frame: (w, part = 'face') => frameOf({ at: c.place(part, CLOCK + w), ahead }), set: w => c.set(CLOCK + w), leave: () => c.remove() }; }
   throw new Error(`the cast of the film: nobody knows what "${name}" is (${kind})`);
 }
