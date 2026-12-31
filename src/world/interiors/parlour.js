@@ -10,7 +10,7 @@ const { PI, sin, cos, min, max, sqrt, abs } = Math, TAU = 2 * PI, soft = (a, b, 
 const enamel = (b, c, gloss = 200) => b.pen.mat(M.PAINT, c, byte(b.R()), gloss), paper = (b, c, kind = 0) => b.pen.mat(M.PAPERS, c, byte(b.R()), kind, 0), bound = (b, c) => b.pen.mat(M.CLOTH, c, byte(b.R()), 0, 0, 45);
 
 // An open book, face down: its boards slope from the back to both sides, the leaves show at head and foot. col: its cloth, mark: colour of what is printed on it
-function bookDown(b, x, y, z, yaw, { w = 0.142, h = 0.108, col = '#2f5d62', mark = '#e6d3a1' } = {}) {
+export function bookDown(b, x, y, z, yaw, { w = 0.142, h = 0.108, col = '#2f5d62', mark = '#e6d3a1' } = {}) {
   const { pen } = b, n = pen.lod ? 4 : 14, rise = 0.027, T0 = 0.0024, up = s => { const q = abs(s); return 0.0030 + rise * (1 - q) ** 0.82 * (0.75 + 0.25 * q) - (q < 0.055 ? 0.0016 * (1 - q / 0.055) : 0); }; // s: -1..1 from edge to edge, h: half as long as the back
   pen.at({ p: [x, y, z], yaw }, () => {
     bound(b, col); pen.sheet((s, t) => [(s * 2 - 1) * w, up(s * 2 - 1), (t * 2 - 1) * h], n * 2, 2, { turn: -1 });
@@ -23,7 +23,7 @@ function bookDown(b, x, y, z, yaw, { w = 0.142, h = 0.108, col = '#2f5d62', mark
   }); pen.small(x - w * 0.8, y, z - h * 0.8, x + w * 0.8, y + 0.014, z + h * 0.8);
 }
 // A pair of glasses, folded, lying on the rims
-function glasses(b, x, y, z, yaw, c = '#3a2417') {
+export function glasses(b, x, y, z, yaw, c = '#3a2417') {
   const { pen } = b; if (pen.lod > 1) return; pen.at({ p: [x, y, z], yaw }, () => { pen.mat(M.PLASTIC, c, byte(b.R()), 190); const ring = e => Array.from({ length: 33 }, (_, i) => { const a = i / 32 * TAU, k = abs(cos(a)) ** 0.72 * Math.sign(cos(a)), m = abs(sin(a)) ** 0.80 * Math.sign(sin(a)); return [e * 0.0335 + 0.0238 * k, 0.0215 + 0.0185 * m, 0.0016 * k * e]; });
     pen.at({ tilt: 1.30 }, () => { for (const e of [-1, 1]) tube(pen, ring(e), 0.0017, 7, 0.75); tube(pen, through([[-0.0105, 0.026, 0], [-0.004, 0.0300, 0.0012], [0.004, 0.0300, 0.0012], [0.0105, 0.026, 0]], 4), 0.0018, 7); for (const [e, d] of [[-1, 0.0050], [1, 0.0095]]) tube(pen, through([[e * 0.0590, 0.032, 0], [e * 0.0600, 0.0325, -d], [e * 0.020, 0.0300, -d - 0.001], [-e * 0.045, 0.026, -d], [-e * 0.064, 0.014, -d]], 4), 0.0015, 6, 1.5); });
   });
@@ -71,11 +71,12 @@ export const PARLOUR = {
     pen.can([0, 0, 0], [0, h, 0], r * 0.95, 2);
   },
 };
-// A rug that lies as rugs do: it has a thickness, low waves where people walk, one corner that has been kicked up, and threads at both its narrow ends. Drawn with whatever the pen holds; edge: the colour of its rim
+// A rug that lies as rugs do: it has a thickness, low waves where people walk, one corner that has been kicked up, and threads at both its narrow ends. Drawn with whatever the pen holds; edge: the colour of its rim. p.kick [z, reach]: where the end at -x has been pushed up by those who come in
 export function walked(b, w, d, edge) {
-  const { pen } = b, W = w / 2, D = d / 2, rise = (x, z) => { const near = min(W - abs(x), D - abs(z)), q = Math.hypot(W + x, D - z), up = soft(0.30, 0.0, q) ** 1.6; return 0.0085 + 0.0030 * (sin(x * 4.3 + z * 2.1 + 0.6) + 0.7 * sin(x * 2.2 - z * 6.4 + 2.0)) * soft(0, 0.12, near) + 0.034 * up; }, n = 44, m = 32;
+  const { pen } = b, K = b.p.kick, W = w / 2, D = d / 2, rise = (x, z) => { const near = min(W - abs(x), D - abs(z)), q = Math.hypot(W + x, D - z), up = soft(0.30, 0.0, q) ** 1.6; return 0.0085 + 0.0030 * (sin(x * 4.3 + z * 2.1 + 0.6) + 0.7 * sin(x * 2.2 - z * 6.4 + 2.0)) * soft(0, 0.12, near) + 0.034 * up + (K ? 0.044 * soft(K[1], 0, abs(z - K[0])) * soft(0.30, 0, W + x) ** 1.4 : 0); }, n = 44, m = 32;
   pen.sheet((s, t) => { const x = -W + w * s, z = -D + d * t; return [x, rise(x, z), z]; }, n, m, { turn: -1, uv: (s, t) => [-W + w * s, -D + d * t, W, D] });
   pen.mat(M.CLOTH, tone(edge, 0.75), 3, 0, 0, 200); const under = y => max(0.0004, y - (y > 0.014 ? 0.0085 : 0.0145)); for (const e of [-1, 1]) { pen.sheet((s, t) => { const x = -W + w * s, y = rise(x, e * D); return [x, y + (under(y) - y) * t, e * (D + 0.0004)]; }, n, 1, { two: true }); pen.sheet((s, t) => { const z = -D + d * s, y = rise(e * W, z); return [e * (W + 0.0004), y + (under(y) - y) * t, z]; }, m, 1, { two: true }); }
   pen.sheet((s, t) => { const x = -W + 0.42 * s, z = D - 0.42 * t; return [x, rise(x, z) - 0.0062, z]; }, 10, 10, { turn: -1 }); // the back of the corner that is up
+  if (K) pen.sheet((s, t) => { const x = -W + 0.30 * s, z = K[0] + K[1] * (1 - 2 * t); return [x, max(0.0003, rise(x, z) - 0.0062), z]; }, 8, 10, { turn: -1 });
   pen.mat(M.CLOTH, '#e3d9c0', 5, 0, 0, 120); const k = Math.round(d / 0.0125), R = i => { const v = sin(i * 91.7) * 4375.85; return v - Math.floor(v); }; for (const e of [-1, 1]) for (let i = 0; i < k; i++) { const z = -D + (i + 0.5) * d / k, l = 0.046 + 0.012 * R(i + e * 300), a = (R(i * 3 + e * 77) - 0.5) * 0.9, y0 = rise(e * W, z) - 0.003, mid = [e * (W + l * 0.5), min(y0, 0.0045), z + sin(a) * l * 0.35], end = [e * (W + l * cos(a)), 0.0022, z + sin(a) * l + 0.006 * (R(i + 9) - 0.5)]; tube(pen, [[e * (W - 0.001), y0, z], mid, end], [0.0019, 0.0021, 0.0024], 5); }
 }

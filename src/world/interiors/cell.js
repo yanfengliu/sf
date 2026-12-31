@@ -20,7 +20,7 @@ import { sideOf } from './sides.js';
 //   STACK, of a stairwell and of a hall it goes up from: lines of the rooms above and below, how far each of them counts, 0 to 1   HOLE: the part of the plan where the ceiling is open to the room above, x0 z0 x1 z1
 export const TABLE = { W: 103, LIGHT: 6, LIGHTS: 6, LAMP: 36, LAMPS: 6, EDGE: 48, EDGES: 48, STATE: 96, SHUT: 97, SHUTS: 16, STACK: 101, HOLE: 102 };
 const NOBODY = { style: 'plain', wood: 0.4, hue: 0.2, hue2: 0.6, metal: 0.5, clutter: 0.15, tidy: 0.9, kids: 0, people: 0, money: 0.5, hobbies: [], pet: null, seed: 1 }; // rooms that belong to nobody
-const FAR = 4.6, LITTLE = /^(plate|spicerack|detector|extinguisher|clock|vent|sign|picture|shoes|bag|books|toys|laundry|hooks|guitar|mat|nightstand|board|mailboxes|openshelf|calendar|drawing|snapshot|hookrail|goods|photowall|papercut|coats)$/;
+const FAR = 4.6, LITTLE = /^(plate|spicerack|detector|extinguisher|clock|vent|sign|picture|shoes|bag|books|toys|laundry|hooks|guitar|mat|nightstand|board|mailboxes|openshelf|calendar|drawing|snapshot|hookrail|slippers|goods|photowall|papercut|coats)$/;
 
 // Colour and strength of the lamps in a room, about 1 in brightness: what the painted panes of the house show for the same window or shop. Now and then the only light is a screen.
 // How light it is with the lamps on, in lux, averaged over walls, floor and ceiling. One candela per square metre is 0.00017 in the engine's unit (buildings/lights.js).

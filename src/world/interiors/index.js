@@ -4,7 +4,7 @@ import { homesLit, nightHour, shopLight, shopStrength, windowLit } from '../buil
 import { LAYOUT } from './pen.js';
 import { TABLE } from './cell.js';
 import { Light, shadeOf } from './light.js';
-import { roomMaterials } from './material.js';
+import { programmes, roomMaterials } from './material.js';
 import { PANE, glassOf, paneMaterials } from './panes.js';
 import { dig } from './under.js';
 import { Hinges } from './hinges.js';
@@ -50,7 +50,7 @@ export class Interiors {
     };
     this.light = new Light(engine); this.close = new Close(this); this.mats = roomMaterials(engine, this.light); this.glass = paneMaterials(engine, this.light); const L = this.light, G = this.glass;
     // quiet: resolves when the page has finished its own shaders. Built at the same time, those of the rooms cost it a third of its pictures for 14 seconds, afterwards none. hurry(): somebody wants to go in now.
-    this.ready = Promise.race([quiet, new Promise(ok => { this.hurry = ok; })]).then(() => compiled(engine.r, ...this.mats.flatMap(m => [m.main, m.shadow]), G.out.main, G.within.main, L.pOut, L.pAir, L.pBack, L.pGets)).then(() => this.paged(G)).then(() => { this.open = true; this.fast ??= this.hire(); });
+    this.ready = Promise.race([quiet, new Promise(ok => { this.hurry = ok; })]).then(() => compiled(engine.r, ...this.mats.flatMap(m => [m.main, m.shadow]), G.out.main, G.within.main, L.pOut, L.pAir, L.pBack, L.pGets)).then(() => Promise.all([this.paged(G), programmes(engine.r)])).then(() => { this.open = true; this.fast ??= this.hire(); });
     this.helpers = Array.from({ length: helpers }, () => this.hire()); this.slow = this.fast = null;
   }
   // The buffers. What goes into a page that was made just now appears at once instead of dissolving into view, so the first page of every kind is ready before the first room, and the next one before the last is full (spare).
