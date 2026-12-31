@@ -19,11 +19,13 @@ export function bridge(S) {
 }
 // Two ironworkers walk down the near cable beside the tower (src/world/assets/landmarks/bridge/men.js), small in the long lens. From the belt of each a line runs to both hand ropes, and every step drags its steel hook on: it jumps over the strands, rings briefly and lies still. One hears it only when the day has raced by and the city all but stands still. They walk by the seconds of the film, so nothing here is slowed.
 const PACE = 0.5, MAP = PACE / 1.15, STRIDE = 0.41, GAP = 5.2, BEHIND = [0.5, 0.75]; // as in men.js: metres a second along the cable and on the map, metres a step, from the one to the other, from the belt back to the hooks
+// Where a hook is at second t. q: the two in the film's cast, i: which of them, h: on the rope to their one or their other side
+export const hookOf = (q, i = 0, h = 0) => { const [side, east] = q.walk ?? [-1, 1]; return t => { const s = side * (q.down + (t - q.t) * MAP - i * (q.gap ?? GAP) / 1.15 - BEHIND[h]); return [GG.X(s, east * TL), cable(s) + HAND.up, GG.Z(s, east * TL)]; }; };
 export function hooks(S) {
   const { N, T, M } = S, out = stereo(N), q = Object.values(S.cast).find(o => o.kind === 'ironworkers'), B = M.bridge; if (!q || !B) return out;
-  const [side, east] = q.walk ?? [-1, 1], still = t => (1 - ramp(S.speed(t), 1.2, 9)) * clamp(S.lens(t) / 1200) ** 1.5;
+  const still = t => (1 - ramp(S.speed(t), 1.2, 9)) * clamp(S.lens(t) / 1200) ** 1.5;
   // the picture brings them close: their place in it, seven metres from our ears
-  const at = (i, h) => t => { const s = side * (q.down + (t - q.t) * MAP - i * (q.gap ?? GAP) / 1.15 - BEHIND[h]), p = [GG.X(s, east * TL), cable(s) + HAND.up, GG.Z(s, east * TL)], m = S.lensAt(t), d = p.map((v, k) => v - m[k]), on = k => d[0] * m[k] + d[1] * m[k + 1] + d[2] * m[k + 2], z = on(9), k = S.lens(t) / 18 / z, x = on(3) * k + (h ? 0.06 : -0.06), y = on(6) * k; return [0, 1, 2].map(c => m[c] + 7 * (m[3 + c] * x + m[6 + c] * y + m[9 + c])); };
+  const at = (i, h) => t => { const p = hookOf(q, i, h)(t), m = S.lensAt(t), d = p.map((v, k) => v - m[k]), on = k => d[0] * m[k] + d[1] * m[k + 1] + d[2] * m[k + 2], z = on(9), k = S.lens(t) / 18 / z, x = on(3) * k + (h ? 0.06 : -0.06), y = on(6) * k; return [0, 1, 2].map(c => m[c] + 7 * (m[3 + c] * x + m[6 + c] * y + m[9 + c])); };
   // what runs away along a stretched steel rope comes back from the next hanger, high tones first: a tiny falling chirp. d: metres there and back
   const chirp = d => { const K = 12, t0 = d / 2 / Math.sqrt(TAU * 8500 * K), t1 = d / 2 / Math.sqrt(TAU * 260 * K), n = secs(t1), y = new Float32Array(n); for (let i = secs(t0); i < n; i++) { const t = i / RATE; y[i] = sin(d * d / 4 / K / t) * (t0 / t) ** 1.1 * ramp(t, t0, t0 * 1.25) * (1 - ramp(t, t1 * 0.6, t1)); } return y; }, away = [[12.6, 0.5], [17.8, 0.34]].map(([d, g]) => [chirp(d), g]);
   // two hundred metres over the water nothing throws a sound back but the tower beside them, once and dull
