@@ -6,6 +6,7 @@ import { MORNING } from './morning.js';
 import { PIECES, cloth, drawers, legs, metal, paint, screen, small, wood } from './pieces.js';
 import { FITTINGS, chrome, glass, rail, steel, white } from './fittings.js';
 import { FIXINGS } from './fixings.js';
+import { LIVED } from './lived.js';
 
 // Goods on a shelf seen from the front: a picture along its edge, drawn by the shader, with holes where nothing stands, and a second row behind it. kind: numbers of WARE in sales.js, -1 nothing.
 export function goods(b, x0, x1, y, h, z, kind, d) {
@@ -114,4 +115,4 @@ function till(b) {
   const { pen, w, d, h, p, R, z } = b, W = w / 2, Z = d / 2, k = b.o.counter; if (k < 0.55) wood(b, 0.4, 60); else paint(b, '#e6e2d6', 90); pen.box(-W, 0.08, -Z, W, h - 0.04, Z - 0.03, { r: 0.003, skip: 'D' }); pen.mat(M.PLASTIC, '#1d1e20', 4, 30); pen.box(-W + 0.03, 0, -Z + 0.03, W - 0.03, 0.08, Z - 0.07, { skip: 'UD' }); if (k < 0.3) wood(b, 0.2, 170); else pen.mat(M.STONE, k < 0.7 ? '#c9c2b2' : '#4e4a46', 4, 3, 120); pen.box(-W - 0.01, h - 0.04, -Z, W + 0.01, h, Z, { r: 0.005 }); pen.block(-W, 0, -Z, W, h, Z); if (p.bare) return;
   for (let i = 0, n = w > 2.1 ? 2 : 1; i < n; i++) register(b, n > 1 ? (i - 0.5) * w * 0.5 : -0.12, h, -0.02); if (/grocery|liquor|deli|hardware|books|gift/.test(z?.as ?? '') && w > 1.4) { metal(b, '#8f9192', 90); const a = W - 0.52, e = W - 0.1; for (let i = 0; i < 2; i++) { metal(b, '#8f9192', 90); pen.box(a, h + 0.01 + i * 0.15, -0.02 - i * 0.07, e, h + 0.018 + i * 0.15, 0.17 - i * 0.07); goods(b, a + 0.01, e - 0.01, h + 0.02 + i * 0.15, 0.13, 0.15 - i * 0.07, 1, 0.14); } } else if (R() < 0.7) small.vase(b, W - 0.22, h, 0.05, 1); small.jar(b, -W + 0.2, h, 0.1); small.papers(b, -W + 0.42, h, 0.05, 2);
 }
-export const ALL = { ...PIECES, ...FITTINGS, ...WARES, ...FIXINGS, ...MORNING };
+export const ALL = { ...PIECES, ...FITTINGS, ...WARES, ...FIXINGS, ...MORNING, ...LIVED };

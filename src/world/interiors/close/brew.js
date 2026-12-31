@@ -11,6 +11,7 @@ import * as STEAM from './steam.js';
 import * as WATER from './water.js';
 import { SHAPE } from './shape.js';
 import { DOWN, MUG } from './set.js';
+import { within } from '../light.js';
 
 const FINE = 1.7, GONE = 26, FADE = 0.4; // metres up to which the fine meshes stand and up to which anything is drawn; seconds of the dissolve
 const PERIOD = 12, STEP = 3.7, v4 = n => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)), M4 = () => new THREE.Matrix4(), val = v => ({ value: v });
@@ -41,10 +42,10 @@ export class Brew {
     const put = (scene, g, mat, more) => { const o = new THREE.Mesh(g, mat); g.boundingSphere = ball; o.name = mat.name; o.matrixAutoUpdate = false; o.matrix = o.matrixWorld = O; o.visible = false; o.moves = true; Object.assign(o, more); o.onBeforeRender = (_, __, cam) => this.set(o, cam); scene.add(o); this.list.push(o); return o; };
     for (const name of ['set', 'kettle', 'jug']) got[name].forEach((m, l) => {
       const g = new THREE.BufferGeometry(); for (const k in SHAPE) { const [b, p] = T.buffer(m[k], { size: SHAPE[k][1], normalized: SHAPE[k][2] }); g.setAttribute(k, b); wait.push(p); } const [I, p] = T.buffer(m.index, { index: true }); wait.push(p); g.setIndex(I); g.setDrawRange(0, m.m);
-      if (name === 'jug') glass.forEach((mat, i) => put(e.forward, g, mat, { level: l, renderOrder: i - 2 })); else { put(e.opaque, g, skin.main, { level: l, pot: name === 'kettle' }); put(e.casters, g, skin.shadow, { level: l, pot: name === 'kettle', cast: true }); }
+      if (name === 'jug') glass.forEach((mat, i) => put(e.forward, g, mat, { level: l, order: [2 + i, i - 8] })); else { put(e.opaque, g, skin.main, { level: l, pot: name === 'kettle' }); put(e.casters, g, skin.shadow, { level: l, pot: name === 'kettle', cast: true }); }
     });
     const wet = Brew.water(); water.forEach((w, i) => { put(e.opaque, wet, w.main, { flow: i }); put(e.casters, wet, w.shadow, { flow: i, cast: true }); });
-    { const g = new THREE.BoxGeometry(2, 2, 2); put(e.forward, g, this.fog, { steam: true, renderOrder: 5 }); }
+    { const g = new THREE.BoxGeometry(2, 2, 2); put(e.forward, g, this.fog, { steam: true, order: [5, -6] }); }
     let there = false; const all = Promise.all(wait).then(() => { there = true; }); while (!there) { T.flush(); await Promise.race([all, new Promise(ok => setTimeout(ok, 8))]); } this.on = true; if (!e.sets.includes(this)) e.sets.push(this); return this;
   }
   // Where it stands. r: the room (its line in the tables of light is r.slot), q: what the plan says (cell.js, rooms())
@@ -79,6 +80,7 @@ export class Brew {
   main(cam) {
     if (!this.on) return; const zoom = Math.tan(cam.fov * Math.PI / 360) / Math.tan(25 * Math.PI / 180), d = this.far(cam.position) * zoom, yes = this.shown() && d < GONE, l = d < FINE ? 0 : 1; if (!yes) { for (const o of this.list) o.visible = false; return; }
     const t = this.engine.dt || 0.016; this.fade = this.fresh ? (this.engine.first ? 1 : 0) : Math.min(1, (this.fade ?? 0) + Math.min(0.1, t) / FADE); this.fresh = false; this.u.uFade.value = this.fade;
+    const out = !within(this.light, this.room.slot, cam.position); for (const o of this.list) if (o.order) o.renderOrder = o.order[out ? 1 : 0]; // from outside a net and a pane come after it
     for (const o of this.list) o.visible = (o.level === undefined || o.level === l) && (o.flow === undefined || this.flows[o.flow].runs) && !o.cast; this.level = l; this.pass.render(this.engine.r, this.tiny); if (d < 9) this.steam(); for (const o of this.list) if (o.steam) o.visible = d < 9; this.engine.r.setRenderTarget(null);
   }
   shadow(cam, eye) {

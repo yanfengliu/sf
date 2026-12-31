@@ -8,6 +8,8 @@ import { DRAUGHT, SPELL } from './draught.js';
 import { M, SORTS } from './looks.js';
 import { TABLE as T } from './cell.js';
 
+// Nets that are drawn by themselves for the moment, because the lens is close (close/net.js): line of the room, number of the light they hang before, share of them that remains here.
+export const NETS = 3, nets = { uNets: { value: Array.from({ length: NETS }, () => new THREE.Vector4(-1, -1, 1, 0)) } };
 // One shader for everything inside a house: patterns in real sizes, then the light of the room (light.js). The result is handed on as light given off, because the light pass knows only outdoor light; sunlight that comes in through a window is added there, from the same shadow maps as in the street.
 const IDS = Object.entries(M).map(([k, v]) => `const int ${k} = ${v};`).join(' ');
 // What hangs in a window is lit by the lamps of the street as well, or it would turn black where the painted panes show it. Worked out at the corners: a lamp is far away beside the width of a window. N: out of the window.
@@ -39,6 +41,8 @@ ${STREET}
 in vec3 position; in vec4 aN, aCol, aUv, aSd, aVis; in vec2 aRoom; flat out int vMat; flat out vec4 vS; out vec4 vUv;
 #ifndef SHADOW
 flat out int vRoom; out vec3 vCol; out vec4 vVis; out vec3 vNear;
+#else
+flat out float vBeat;
 #endif
 void main() {
   vMat = int(aCol.a + 0.5); vS = aSd; vUv = aUv / 512.0;
@@ -57,15 +61,15 @@ void main() {
   }
 #endif
 #ifdef SHADOW
-  if (vMat == VEIL) p -= toLight(p) * 0.3; // cloth does not stand in its own light: moved along the ray, its shadow in the room stays where it is
+  vBeat = projectionMatrix[0][0] > 0.05 ? 1.0 : 0.0; if (vMat == VEIL) p -= toLight(p) * 0.3; // cloth does not stand in its own light: moved along the ray, its shadow in the room stays where it is
 #endif
   emit(p, was, n);
 }`;
-// Cloth in a window lets part of the sun through: a share of the texels of its shadow stays open.
+// Cloth in a window lets part of the sun through: a share of the texels of its shadow stays open. In the maps right round the lens, which are drawn for every picture, it is others each time (vBeat), so that many pictures or many moments of the shutter make one even shade of them; in the maps that are kept for a while they stay the same.
 const SHADE = /* glsl */`
 ${IDS}
-flat in int vMat; flat in vec4 vS; in vec4 vUv; out vec4 o;
-void main() { if (vMat == SHUT) discard; float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (vMat == VEIL && vS.y < 1.5 && n < 0.42) discard; if (vMat == GLASSY && n < 0.8) discard; o = vec4(1.0); }`;
+flat in int vMat; flat in vec4 vS; in vec4 vUv; flat in float vBeat; out vec4 o; uniform float uFrameNo;
+void main() { if (vMat == SHUT) discard; float n = ign(gl_FragCoord.xy, uFrameNo * vBeat); if (vMat == VEIL && vS.y < 1.5 && n < 0.42) discard; if (vMat == GLASSY && n < 0.8) discard; o = vec4(1.0); }`;
 
 const PATTERNS = /* glsl */`
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
@@ -84,6 +88,7 @@ const vec3 PACKS[12] = vec3[](vec3(0.72, 0.70, 0.64), vec3(0.50, 0.055, 0.035), 
 vec3 spine(float h) { return SPINES[int(h1(h * 7.7 + 1.0) * 15.99)] * (0.75 + 0.5 * h1(h * 13.3 + 2.0)); }
 vec3 hued(float h) { return PACKS[int(h1(h * 7.7 + 1.0) * 11.99)] * (0.8 + 0.4 * h1(h * 13.3 + 2.0)); }
 // Wood grain, p.x along it: 0..1 around a half.
+float trowel(vec2 p) { return 0.0020 * vnoise(p * 4.5) + 0.0006 * vnoise(mat2(0.8, 0.6, -0.6, 0.8) * p * 13.0 + 5.0) + 0.00012 * vnoise(mat2(0.6, -0.8, 0.8, 0.6) * p * 45.0 + 9.0); } // how far plaster spread by hand stands out, metres
 float grain(vec2 p, float seed, float fine) { p.y += 0.012 * vnoise(vec2(p.x * 2.1, p.y * 9.0) + seed * 31.0); float a = vnoise(vec2(p.x * 2.6, p.y * 70.0) + seed * 57.0), b = vnoise(vec2(p.x * 9.0, p.y * 310.0) + seed * 23.0); return mix(0.5, 0.62 * a + 0.38 * mix(0.5, b, fine), sat(fine * 1.6 + 0.25)); }
 // Regular hexagons, flats one unit apart. xy: from the middle of the cell, zw: which cell.
 vec4 hexes(vec2 p) { const vec2 R = vec2(1.0, 1.7320508), H = R * 0.5; vec2 a = mod(p, R) - H, b = mod(p - H, R) - H, g = dot(a, a) < dot(b, b) ? a : b; return vec4(g, p - g); }
@@ -143,7 +148,8 @@ Look ware(Look k, vec2 p, vec2 z, int kind, float seed, vec2 px) {
 
 // What each material looks like: one branch of looks() each. A shader gets those of its own sort only (SORTS in looks.js).
 const LOOKS = /* glsl */`
-  if (m == PAINT) { k.gloss = S.y / 255.0; k.rough = mix(0.8, 0.22, k.gloss); c *= 0.985 + 0.03 * vnoise(p * vec2(1.3, 0.8) + seed * 40.0); k.tilt = (vec2(vnoise(p * 420.0), vnoise(p * 420.0 + 9.0)) - 0.5) * 0.016 * fine; k.gloss *= 0.8; }
+  if (m == PAINT) { k.gloss = S.y / 255.0; k.rough = mix(0.8, 0.22, k.gloss); c *= 0.985 + 0.03 * vnoise(p * vec2(1.3, 0.8) + seed * 40.0); k.tilt = (vec2(vnoise(p * 420.0), vnoise(p * 420.0 + 9.0)) - 0.5) * 0.016 * fine; k.gloss *= 0.8;
+    if (S.z > 0.5) { vec2 q = p + seed * 7.0; float h = trowel(q); k.tilt -= (vec2(trowel(q + vec2(0.006, 0.0)), trowel(q + vec2(0.0, 0.006))) - h) / 0.006 * (S.z / 255.0) + (vec2(vnoise(p * 190.0 + 3.0), vnoise(p * 190.0 + 11.0)) - 0.5) * 0.05 * mid * (S.z / 255.0); } } // old plaster under many coats of paint: the broad waves of the trowel and the grain of the roller
   else if (m == PAPER) { int kind = int(S.y + 0.5); vec3 d = un332(S.z); float a = 0.0; k.gloss = 0.05;
     if (kind == 0) a = row(p.x, 0.106, 0.0, 0.053, px.x) * 0.55 + 0.45 * row(p.x, 0.106, 0.062, 0.066, px.x) + 0.45 * row(p.x, 0.106, 0.093, 0.097, px.x);
     else if (kind == 1) { vec2 q = p / vec2(0.265, 0.38); float col = floor(q.x); q.y += 0.5 * mod(col, 2.0); vec2 f = vec2(fract(q.x) - 0.5, fract(q.y) - 0.5); float r = length(f * vec2(1.0, 0.82)), t = atan(f.y, abs(f.x)), e = 0.30 + 0.09 * cos(t * 6.0) - 0.05 * cos(t * 10.0); a = smoothstep(0.02 + px.x * 4.0, 0.0, abs(r - e) - 0.028) + smoothstep(0.02 + px.x * 4.0, 0.0, r - 0.11 - 0.03 * cos(t * 5.0)); a = min(a, 1.0) * 0.75; }
@@ -189,9 +195,12 @@ const LOOKS = /* glsl */`
   else if (m == BOOKS) { vec2 z = uv.zw; float w = 0.034, i = floor(p.x / w), f = p.x - i * w, a = 0.30 * (h1(i * 3.0 + seed * 40.0) - 0.5) * w; if (f < w * 0.2 + a && i > 0.0) { i -= 1.0; } float id = h1(i * 5.7 + seed * 63.0), top = z.y * (0.74 + 0.26 * h1(id * 9.0)); vec3 b = spine(id); float gap = row(p.x, w, 0.0, 0.003, px.x), y = p.y / top; b = mix(b, vec3(0.60, 0.52, 0.34), 0.75 * step(0.4, h1(id * 5.0)) * (bnd(y, 0.78, 0.80, px.y / top) + bnd(y, 0.20, 0.215, px.y / top) + bnd(y, 0.60, 0.74, px.y / top) * step(0.35, vnoise(vec2(p.x * 60.0, p.y * 240.0))) * 0.8)); c = mix(vec3(0.02, 0.016, 0.012), b * (1.0 - 0.7 * gap), smoothstep(top + px.y, top, p.y)); k.gloss = 0.2 * step(0.5, h1(id * 3.0)); k.rough = 0.45; k.cav = 1.0 - 0.4 * gap; }
   else if (m == ART) { c = art(p, uv.zw, c, un332(S.z), un332(S.w), seed, int(S.y + 0.5), px); k.gloss = 0.5; k.rough = 0.12; }
   else if (m == BOARD) { if (S.y < 0.5) { float a = vnoise(p * vec2(3.0, 7.0) + seed * 9.0), t = smoothstep(0.60, 0.66, vnoise(p * vec2(26.0, 60.0) + seed * 40.0)) * step(0.42, fract(p.y / 0.13)) * step(0.4, vnoise(p * vec2(1.4, 3.0) + 9.0)); bool dark = lum(c) < 0.2; c = dark ? mix(c * (0.9 + 0.9 * a * 0.3), vec3(0.62), t * 0.7 * mid) : mix(c, vec3(0.05, 0.08, 0.25), t * 0.8 * mid); k.gloss = dark ? 0.05 : 0.6; k.rough = 0.25; } else { c *= 0.70 + 0.55 * vnoise(p * 240.0); vec2 g = p / vec2(0.24, 0.31), i = floor(g), f = (fract(g) - 0.5) * vec2(0.24, 0.31) + (hash22(i + seed * 30.0) - 0.5) * 0.06; float on = step(0.3, h1(i.x * 3.0 + i.y * 5.0 + seed * 9.0)) * inbox(turned(f, (h1(i.x + i.y) - 0.5) * 0.12), vec2(0.075, 0.10), px); vec3 pp = h1(i.x * 7.0 + i.y) > 0.7 ? hued(h1(i.y * 3.0 + i.x)) : vec3(0.74); pp *= 1.0 - 0.5 * row(f.y, 0.012, 0.0, 0.004, px.y) * step(abs(f.x), 0.06) * mid; c = mix(c, pp, on); } }
-  else if (m == PAPERS) { if (S.y > 0.5) { float j = floor(p.y / 0.0055), n = mod(j + S.x, 9.0), t = row(p.y, 0.0055, 0.0, 0.0021, px.y) * mix(0.8, step(0.2, vnoise(vec2(p.x * 80.0, j * 3.0))), mid); if (uv.z > 0.0) { vec2 e = uv.zw - 0.013; t *= step(1.0, n) * inbox(p, e, px) * step(p.x, n > 7.5 ? 0.1 * e.x : e.x * (0.9 + 0.1 * h1(j))); } c *= 1.0 - 0.6 * t; } /* paragraphs between margins on a sheet, a label all round */ c *= 0.96 + 0.06 * vnoise(p * 40.0); }
+  else if (m == PAPERS) { int kind = int(S.y + 0.5); if (kind == 2) { float g = vnoise(p * 640.0 + seed * 40.0) * 0.62 + vnoise(p * 1500.0) * 0.38; c = mix(c, vec3(0.84, 0.81, 0.72), mix(0.16, 0.85 * (1.0 - smoothstep(0.30, 0.47, g)), fine)); k.gloss = 0.12; k.rough = 0.6; } /* crayon: the grain of the paper stays white */ else if (kind == 3) { float b = vnoise(p * vec2(120.0, 760.0) + seed * 9.0), a = vnoise(p * vec2(700.0, 130.0)); c *= mix(1.0, 0.86 + 0.16 * b + 0.12 * a, fine); k.tilt = (vec2(a, b) - 0.5) * 0.30 * fine; k.gloss = 0.35; k.rough = 0.42; } /* paint with the marks of the brush */ if (kind == 1) { float j = floor(p.y / 0.0055), n = mod(j + S.x, 9.0), t = row(p.y, 0.0055, 0.0, 0.0021, px.y) * mix(0.8, step(0.2, vnoise(vec2(p.x * 80.0, j * 3.0))), mid); if (uv.z > 0.0) { vec2 e = uv.zw - 0.013; t *= step(1.0, n) * inbox(p, e, px) * step(p.x, n > 7.5 ? 0.1 * e.x : e.x * (0.9 + 0.1 * h1(j))); } c *= 1.0 - 0.6 * t; } /* paragraphs between margins on a sheet, a label all round */ c *= 0.96 + 0.06 * vnoise(p * 40.0); }
   else if (m == GOODS) return ware(k, p, uv.zw, int(S.y + 0.5), seed, px);
-  else if (m == STONE) { int kind = int(S.y + 0.5); k.gloss = S.z / 255.0; k.rough = mix(0.5, 0.08, k.gloss); if (kind == 0) { vec2 q = p * 2.2 + seed * 9.0 + (vec2(vnoise(p * 3.0), vnoise(p * 3.0 + 7.0)) - 0.5) * 1.6; float v = abs(vnoise(q) - 0.5) * 2.0, v2 = abs(vnoise(q * 2.7 + 3.0) - 0.5) * 2.0; c *= 1.0 - 0.45 * smoothstep(0.10, 0.0, v) - 0.22 * smoothstep(0.08, 0.0, v2); c *= 0.94 + 0.1 * vnoise(p * 5.0); } else if (kind == 1) { float a = vnoise(p * 260.0), b = vnoise(p * 170.0 + 9.0); c *= mix(1.0, 0.45 + 1.1 * a, fine); c = mix(c, vec3(0.45, 0.42, 0.38), smoothstep(0.72, 0.8, b) * fine); } else if (kind == 2) { vec2 q = p * 70.0, i = floor(q); float s = 9.0, id = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = i + vec2(x, y); float d = length(o + hash22(o) - q); if (d < s) { s = d; id = h1(o.x * 3.1 + o.y * 7.7); } } float on = smoothstep(0.46, 0.36, s) * step(0.3, id); c = mix(c, id < 0.55 ? c * 0.55 : id < 0.8 ? c * vec3(0.8, 0.6, 0.45) : vec3(0.75), on * mix(0.35, 1.0, fine)); } else c *= 0.95 + 0.1 * vnoise(p * 300.0) * fine; }
+  else if (m == STONE) { int kind = int(S.y + 0.5); k.gloss = S.z / 255.0; k.rough = mix(0.5, 0.08, k.gloss); if (kind == 0) { vec2 q = p * 2.2 + seed * 9.0 + (vec2(vnoise(p * 3.0), vnoise(p * 3.0 + 7.0)) - 0.5) * 1.6; float v = abs(vnoise(q) - 0.5) * 2.0, v2 = abs(vnoise(q * 2.7 + 3.0) - 0.5) * 2.0; c *= 1.0 - 0.45 * smoothstep(0.10, 0.0, v) - 0.22 * smoothstep(0.08, 0.0, v2); c *= 0.94 + 0.1 * vnoise(p * 5.0); } else if (kind == 1) { float a = vnoise(p * 260.0), b = vnoise(p * 170.0 + 9.0); c *= mix(1.0, 0.45 + 1.1 * a, fine); c = mix(c, vec3(0.45, 0.42, 0.38), smoothstep(0.72, 0.8, b) * fine); } else if (kind == 2) { vec2 q = p * 70.0, i = floor(q); float s = 9.0, id = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = i + vec2(x, y); float d = length(o + hash22(o) - q); if (d < s) { s = d; id = h1(o.x * 3.1 + o.y * 7.7); } } float on = smoothstep(0.46, 0.36, s) * step(0.3, id); c = mix(c, id < 0.55 ? c * 0.55 : id < 0.8 ? c * vec3(0.8, 0.6, 0.45) : vec3(0.75), on * mix(0.35, 1.0, fine)); } else if (kind == 4) { // beans, lentils, corn heaped against glass. S.w: how long one is, tenths of a millimetre
+    float len = S.w * 1e-4, on = FADE(1.0 / len), top = -1.0, id = 0.5; vec2 q = p / (len * 0.62), i = floor(q), sl = vec2(0.0); if (on > 0.0) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = i + vec2(x, y), h = hash22(o + 7.3 + S.x), d = q - o - 0.5 - (hash22(o + S.x) - 0.5) * 0.7, a = vec2(cos(h.x * 6.28), sin(h.x * 6.28)), e = vec2(dot(d, a) / 0.85, dot(d, vec2(-a.y, a.x)) / 0.60); float z = 1.0 - dot(e, e) + 0.5 * h.y; if (z > top) { top = z; id = h.y; sl = e.x / 0.85 * a + e.y / 0.60 * vec2(-a.y, a.x); } }
+    c *= mix(0.72, (0.62 + 0.62 * id) * mix(0.16, 1.0, smoothstep(-0.05, 0.85, top)), on); k.tilt = sl * 0.8 * on; k.cav = mix(0.8, 0.45 + 0.55 * smoothstep(0.0, 0.9, top), on); k.gloss *= mix(0.4, 1.0, on); }
+  else c *= 0.95 + 0.1 * vnoise(p * 300.0) * fine; }
   else if (m == BRICK) { float ch = 0.068, cw = 0.21, r = floor(p.y / ch), x = p.x + 0.5 * cw * mod(r, 2.0), i = floor(x / cw), t = h1(i * 7.7 + r * 13.1 + seed), in1 = row(x, cw, 0.005, cw - 0.005, px.x) * row(p.y, ch, 0.005, ch - 0.005, px.y); c *= 0.72 + 0.5 * t; if (S.y > 0.5) c *= 0.25 + 0.5 * sat(p.y); c = mix(vec3(0.30, 0.28, 0.25) * (S.y > 0.5 ? 0.15 : 1.0), c * (0.85 + 0.3 * vnoise(p * 130.0)), in1); k.cav = 0.75 + 0.25 * in1; }
   else if (m == MIRROR) { k.metal = c; c = vec3(0.0); k.rough = 0.0; k.gloss = 1.0; }
   else if (m == GLASSY) { k.gloss = 1.0; if (S.y > 100.0) { k.metal = vec3(0.92); c = vec3(0.0); k.rough = 0.0; } else { c *= 0.35; k.rough = 0.04; } } // clear panes show what they mirror and nothing else
@@ -231,7 +240,7 @@ void give(vec3 L, vec3 E, vec3 N, float rough, float nz) { float top = max(max(L
 #define LEAFY false
 #endif
 #ifdef PLAIN
-in vec3 vStreet;
+in vec3 vStreet; uniform vec4 uNets[${NETS}];
 #endif
 void main() {
   int m = vMat, s = vRoom;
@@ -243,7 +252,7 @@ void main() {
   vec3 P = vec3(dot(w.xz, r1.xy), w.y, dot(w.xz, r1.zw)), glow = vec3(0.0);
 #ifdef PLAIN
   if (m == GLASSY && nz > (vS.y > 100.0 ? 0.06 + 0.94 * pow(1.0 - min(abs(dot(N, V)), 1.0), 5.0) : 0.45)) discard; // of clear glass one sees as many points as it mirrors light
-  if (m == VEIL && vS.y < 1.5) { if (nz > 0.72) discard; } else if (m == VEIL && vS.y > 3.5 && vS.y < 4.5 && vUv.w == 0.0 && px.y > 0.004 && nz > 0.92) discard;
+  if (m == VEIL && vS.y < 1.5) { float keep = 0.72; for (int i = 0; i < ${NETS}; i++) if (abs(uNets[i].x - float(s)) < 0.5 && abs(uNets[i].y - vS.w) < 0.5) keep *= uNets[i].z; if (nz > keep) discard; } else if (m == VEIL && vS.y > 3.5 && vS.y < 4.5 && vUv.w == 0.0 && px.y > 0.004 && nz > 0.92) discard;
   bool odd = m == VEIL || m == GLOW || m == SCREEN; Look k = looks(odd ? PAINT : m, lin(vCol), odd ? vec4(vS.x, 0.0, 0.0, 0.0) : vS, vUv, px);
 #else
   Look k = looks(m, lin(vCol), vS, vUv, px);
@@ -280,4 +289,4 @@ void main() {
 
 let made = null;
 // One material for each sort, in the order of SORTS.
-export const roomMaterials = (engine, light) => made ??= Object.entries(SORTS).map(([name, l]) => gMaterial({ name: 'rooms ' + name, vert: VERT, frag: fragOf(l.split(' ')), shadowFrag: SHADE, shadowSide: THREE.DoubleSide, defines: name === 'plain' ? { PLAIN: 1 } : {}, uniforms: { ...light.u, ...hinges, ...lampU, uSunCol: engine.plain.uSunCol } }));
+export const roomMaterials = (engine, light) => made ??= Object.entries(SORTS).map(([name, l]) => gMaterial({ name: 'rooms ' + name, vert: VERT, frag: fragOf(l.split(' ')), shadowFrag: SHADE, shadowSide: THREE.DoubleSide, defines: name === 'plain' ? { PLAIN: 1 } : {}, uniforms: { ...light.u, ...hinges, ...lampU, ...nets, uSunCol: engine.plain.uSunCol } }));

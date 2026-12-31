@@ -107,7 +107,7 @@ export class Interiors {
     } else if (c.air !== r.air) this.refit(r, c);
     const seen = c.lampSeen, a = new Uint16Array(c.n * 2); for (let i = 0; i < c.n; i++) { a[i * 2] = r.slot; a[i * 2 + 1] = seen[i]; }
     if (!p.k) p.opaque = c.opaque;
-    const old = p.h, on = this.pages[c.lod > 1 ? 1 : 0]; p.h = c.sets.map(q => { const g = { aRoom: a.subarray(q.v * 2, (q.v + q.n) * 2), index: c.index.subarray(q.i, q.i + q.m) }, t = on[q.s]; for (const f of FIELDS) { const w = LAYOUT[f][1]; g[f] = c[f].subarray(q.v * w, (q.v + q.n) * w); } return [t, t.put(g, q.n, c.ball)]; }); this.drop(old); p.lod = c.lod; return true;
+    const old = p.h, on = this.pages[c.lod > 1 ? 1 : 0]; p.h = c.sets.map(q => { const g = { aRoom: a.subarray(q.v * 2, (q.v + q.n) * 2), index: c.index.subarray(q.i, q.i + q.m) }, t = on[q.s]; for (const f of FIELDS) { const w = LAYOUT[f][1]; g[f] = c[f].subarray(q.v * w, (q.v + q.n) * w); } return [t, t.put(g, q.n, c.ball)]; }); this.drop(old); p.lod = c.lod; this.close.nets.set(p, c.nets); return true;
   }
   glaze(r, c) { r.pane?.forEach((h, j) => this.sheets[j].drop(h)); r.pane = null; if (!c.glass.length) return; const { g, n, ball } = glassOf(c.glass, r.slot); r.pane = this.sheets.map(s => s.put({ ...g, index: g.index.slice() }, n, ball)); }
   // A window of a room that stands has been opened or shut (airing.js): it gets a new line in the table of light and new glass with the first part that comes. Lamps, doors and neighbours stay as they are.
@@ -123,7 +123,7 @@ export class Interiors {
   // A room goes when nobody can look into it any more. Answers whether it is gone.
   leave(r) {
     if (r.slot < 0) return true; if (r.live) this.tell(r, false); if (!r.leaving) { r.leaving = true; r.since = this.time; } if (this.time < r.since + FADE || r.sides.some(k => r.h.sides[k].open || this.time < r.h.sides[k].shutAt + FADE) || r.parts.some(p => this.busy(p))) return false;
-    this.close.leave(r); for (const p of r.parts) { this.drop(p.h); p.h = p.opaque = null; p.lod = -1; } r.pane?.forEach((h, j) => this.sheets[j].drop(h)); r.pane = null; for (const o of r.h.rooms.values()) if (o.slot >= 0) for (const k of [0, 1]) if ((k ? o.down : o.up) === r.id) this.light.stack(o.slot, k, -1, false, true); const s = r.slot; r.slot = -1; r.leaving = false; r.since = -1; this.fresh.delete(r);
+    this.close.leave(r); for (const p of r.parts) { this.close.nets.set(p, null); this.drop(p.h); p.h = p.opaque = null; p.lod = -1; } r.pane?.forEach((h, j) => this.sheets[j].drop(h)); r.pane = null; for (const o of r.h.rooms.values()) if (o.slot >= 0) for (const k of [0, 1]) if ((k ? o.down : o.up) === r.id) this.light.stack(o.slot, k, -1, false, true); const s = r.slot; r.slot = -1; r.leaving = false; r.since = -1; this.fresh.delete(r);
     for (const o of r.h.rooms.values()) if (o.slot >= 0) for (const d of o.doors) if (d.to === r.id) this.light.link(o.slot, d.light, -1); this.light.give(s); return true;
   }
   // New rooms: whole, dissolved into view and with settled light they may be looked into. The rounds of light are counted, not its age, which falls back whenever the sun moves on.

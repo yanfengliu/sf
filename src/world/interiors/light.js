@@ -115,6 +115,8 @@ const apart = (a, b, at = 0) => { let d = 0, m = 1e-12, k = 1e-12; for (let i = 
 
 export const half = x => { const m = x & 1023, k = x >> 10 & 31; return (x >> 15 ? -1 : 1) * (k ? 2 ** (k - 15) * (1 + m / 1024) : m * 2 ** -24); }; // a number of 16 bits as the graphics card keeps them
 
+// Is a place of the world inside the walls of the room with this line?
+export const within = (light, slot, p) => { const D = light.data, o = slot * T.W * 4, x = p.x - D[o], z = p.z - D[o + 2], u = x * D[o + 4] + z * D[o + 5] - D[o + 8], v = x * D[o + 6] + z * D[o + 7] - D[o + 9]; return u > 0 && v > 0 && u < D[o + 10] && v < D[o + 11]; };
 export class Light {
   constructor(engine) {
     this.engine = engine; const r = engine.r, near = { filter: THREE.NearestFilter }; this.data = new Float32Array(T.W * SLOTS * 4); const t = this.table = new THREE.DataTexture(this.data, T.W, SLOTS, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true;

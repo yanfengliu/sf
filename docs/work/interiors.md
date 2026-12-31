@@ -69,6 +69,17 @@ On the block in the kitchen of house 77 stand kettle, cone with paper filter, gl
 - steam.js: a block of air in 5.4 million cells while a film draws, 0.4 million otherwise. For each of them the way of the air is followed back down to where it left the coffee; threads and veils are drawn there, so they stay fine, and eddies on the way fold them. Rays then go through the block step by step. Drawn up to 9 m.
 - U comes from whoever films; nobody has to ask for the pour. U + 2.0 s is the best moment: the stream is long and steady, beads fall, the steam is up.
 
+### Seen from a hand's breadth
+
+`L.way` in byhand.js is the way of a lens. Along it a room at level 0 is drawn finer (`pen.fine` in pen.js): round things get as many sides as it takes to miss their circle by less than 0.08 mm, small things throw small shadows of their own. Rooms without such a way are built as before and take no longer.
+
+- lived.js: what a family hangs up where it eats: an open shelf with its radio, jars, mugs on hooks and a trailing plant (`openshelf`), a calendar, children's drawings held by tape (`drawing`), a snapshot behind glass, a rail with towel, colander, apron and pan (`hookrail`).
+- cloth.js: a net of points that falls, is pinned where it hangs, keeps clear of what lies behind and before it, and comes to rest: towels and aprons. 80 ms each, only where a lens comes near.
+- pictures.js: pictures as geometry, every patch and stroke a flat shape an eighth of a millimetre over what lies under it; sharp at any distance. All of them are made up here. `ARTS` painted, `KIDS` with crayons.
+- shade.js: how much of a room's light small things keep from each other: rays from every corner against the boxes they have been told of (`pen.small`). The inside of a mug is left out (`pen.hollow`).
+- brass.js: latch, keeper and lifts of a sash window, hooks for cups and coats, with screws whose slots stand as somebody left them. forms.js: tubes, straps and screws all of them are made of.
+- close/net.js: from 4.4 m on a net at a window becomes a thin cloth of threads, counted exactly over each pixel, seen through without bending what lies behind; two layers get denser, the hem is folded threefold and stitched. The room's own net keeps throwing the shadow and leaves the picture by the same share.
+
 ### A perch for parrots
 
 On the wall beside the open kitchen window hangs a piece of plum branch on two arms of cedar, with a dish of seeds on twine (close/branch.js, wood.js, perch.js; `outside` in byhand.js). It belongs to the wall and is there for everybody, up to 120 m away. The top of the branch passes through (-280.971, 47.06, -69.792) along (0.163, 0, 0.987); there it is 22 mm thick. The dish swings a little in the wind.
@@ -139,6 +150,7 @@ Details worth flying into, kept up to date while rooms are made.
 - In through a front door: the leaf swings, the hall is dim, the stair climbs to a landing with light from the flat above.
 - Through a kitchen window as coffee is poured, out again over a light well full of laundry.
 - House 77, kitchen, morning: round the stream of coffee at 35 to 45 cm, from (-281.75, 47.22, -70.28) over (-282.10, 47.20, -70.27) to (-282.33, 47.17, -70.08), looking at (-281.93, 47.08, -69.92), 22 cm wide. The beads turn the room upside down; light comes through the paper from behind.
+- The long wall of the same kitchen, behind the table: mugs under the shelf, lentils in their jar, a cable car in crayon under its rainbow, a towel on its hook.
 - The same kitchen from outside: the branch with the dish of seeds before the open window, bark, screws and rust at 50 cm.
 - Up a Romeo stair from landing to landing, a different home behind every door.
 - Along the corridor of an apartment block at seven in the evening, doors ajar, each room lit differently.

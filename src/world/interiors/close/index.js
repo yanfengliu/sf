@@ -7,11 +7,12 @@
 import { byHand } from '../byhand.js';
 import { Brew } from './brew.js';
 import { seedFor } from './coffee.js';
+import { Nets } from './net.js';
 import { NEAR, Perch } from './perch.js';
 
 const KINDS = { brew: Brew }, OUTSIDE = { perch: Perch };
 export class Close {
-  constructor(inside) { this.inside = inside; this.pours = new Map(); this.things = {}; this.rooms = new Set(); }
+  constructor(inside) { this.inside = inside; this.pours = new Map(); this.things = {}; this.rooms = new Set(); this.nets = new Nets(inside.engine, inside.light); }
   seedOf(i) { const U = this.pours.get(i); return U === undefined ? 0 : seedFor(U); }
   find(i, kind) { for (const r of this.inside.houses.get(i)?.rooms?.values() ?? []) for (const q of r.close ?? []) if (q.kind === kind) return [r, q]; return null; }
   pour(i, U) { if (U !== undefined) { if (U === null) this.pours.delete(i); else this.pours.set(i, U); const b = this.things.brew; if (b?.thing?.room?.i === i) { b.thing.seed = this.seedOf(i); b.thing.active = null; } } const f = this.find(i, 'brew'); return f && { seed: this.seedOf(i), at: f[1].at, n: f[1].n, from: this.pours.get(i) ?? null }; }
@@ -27,5 +28,5 @@ export class Close {
   // Is all of it there that has been asked for?
   whole() { return !this.out?.some(q => q.thing && !q.ready && !q.lost); }
   // Is everything there that belongs to this room?
-  there(r) { return !(r.close ?? []).some(q => { const t = this.things[q.kind]; return KINDS[q.kind] && !(t?.lost || t?.ready && t.at?.[0] === r); }); }
+  there(r) { return (this.nets.on || !r.parts.some(p => this.nets.parts.has(p))) && !(r.close ?? []).some(q => { const t = this.things[q.kind]; return KINDS[q.kind] && !(t?.lost || t?.ready && t.at?.[0] === r); }); }
 }
