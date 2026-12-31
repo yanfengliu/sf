@@ -5,6 +5,7 @@
 //   front  [dx, dz] every wall that looks this way, to 50 degrees, is a front, although no street of the survey runs along it
 //   from   height above the sea at which the house begins, where something else stands below it (the mouth of a tunnel); its ground lies nowhere lower and nothing of it reaches further down
 //   look   (in set) the front of a tall building as a whole, from skyline.js
+//   hang   (in set) what every window of the house has behind its panes: 0 nothing, 1 sheer, 2 drapes, 3 roller blind, 4 slats
 //   bare   true: only the house itself; the towers the scan shows on it are built by hand elsewhere (src/world/assets/landmarks/towers.js)
 //   gar    [[wall, metres from its start to the middle of the garage, width]], two at most, where the driveways of the survey put them wrong or the house is modelled by hand
 //   stack  (in set) roofs above roofs for the version seen from more than 560 m: col their tiles, top how high it all reaches above the sea, at: [{ at [u, v] the middle in the record's axes, drums [[half the side, from, to] …], roofs [[half the side of the upper edge, its height, how far it reaches out, how far it falls] …] }]
@@ -101,6 +102,8 @@ export const KNOWN = [
   { at: [1182.75, 978], name: 'Sing Chong Building', set: { traced: 'singchong', year: 1908, wall: 'BA9868', side: 'AE8A5C', trim: 'DAD5C6', sash: 'DDD9CE', cornice: 'pagoda', tileCol: 'A84C32', brick: 1, gh: 6.4, fh: 3.8, winW: 1.1, winH: 1.9, sillH: 0.6, gap: 1.4, stack: { col: '9C4731', top: 60, at: [{ at: [5.35, -9], drums: [[3.2, 46.9, 49.6], [1.9, 51.9, 55.4]], roofs: [[2.2, 51.95, 1.78, 2.35], [0.5, 57.9, 2.8, 2.95]] }, { at: [-6.88, -9.46], drums: [[2.5, 46.9, 48.8]], roofs: [[0.4, 50.95, 3, 2.35]] }, { at: [5.8, 10.33], drums: [[2.5, 46.9, 48.8]], roofs: [[0.4, 50.95, 3, 2.35]] }] } } },
   // Offices of the bridge beside the toll lanes: smooth cream walls, flat roof with a slim orange edge, tall narrow windows with small iron balconies, everything of metal in the orange of the bridge (k174665715, k307895359, k493473909, c53708223; aerial of 2022).
   { at: [-4969.9, -590.9], type: T.OFFICE_STUCCO, name: 'Toll plaza offices of the Golden Gate Bridge', front: [0.756, -0.654], set: { shop: 0, wall: 'D9CBAF', side: 'D9CBAF', trim: 'A34E35', sash: '8E4431', door: '8E4431', iron: 'A34E35', cornice: 'eave', gh: 1.6, fh: 3.7, winW: 0.95, winH: 2.1, sillH: 0.3, gap: 2.6, balconet: { p: 0.8, h: 0.92, d: 0.34, from: 2 }, roof: 'A9A7A1' } },
+  // A brick house on Grant Avenue whose flats a film looks into in the evening (docs/work/showcase.md): nobody has drawn the curtains.
+  { at: [1157, 855], set: { hang: 0 } },
   // Buildings newer than the city's survey, found late (tools/bake/houses/stock.mjs): what the lot's old record cannot say.
   { at: [-238.25, 1715.5], type: T.CLINIC, name: 'CPMC Van Ness Campus', set: { wall: 'C9C7C0' } }, { at: [1485, 1707.25], type: T.TOWER_NEW, name: 'Four Seasons Private Residences' }, { at: [541.5, 2565.5], type: T.TOWER_NEW, name: '33 8th at Trinity Place' },
   { at: [956.5, 2064.75], type: T.OFFICE_GLASS, name: 'Livat Mall' }, { at: [-3407, 4177.5], type: T.PARKING, name: 'UCSF Main Parking Garage' }, { at: [-529.75, 2593], type: T.CONDO_NEW, name: '555 Fulton' },
