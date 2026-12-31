@@ -76,3 +76,10 @@ street.main(cam);
 assert.deepEqual(street.boxes.ids, [3, 0, 2, 1]);
 assert.deepEqual(street.bars.ids, street.boxes.ids);
 console.log('Room walls preserve long strokes near an opening and keep both shadow lists');
+// A contact wire and its ropes fade where a lens flies past them, and nowhere else: from 4 m on they are drawn exactly as before, and no other wire ever changes.
+{
+  const { readFileSync } = await import('node:fs'), source = readFileSync(new URL('../src/world/things/wires.js', import.meta.url), 'utf8'), line = source.match(/if \(look == 12 \|\| look == 13\) vOn \*= smoothstep\(([\d.]+), ([\d.]+), distance\(p, uCam\)\);/);
+  assert(line, 'the line that lets a near contact wire fade'); assert.equal(source.split('vOn *=').length, 2, 'nothing else touches how much of a wire shows'); const [a, b] = line.slice(1).map(Number), share = d => { const t = Math.min(1, Math.max(0, (d - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let d = 3.95; d < 700; d += 0.05) assert.equal(share(d), 1, `a contact wire ${d.toFixed(2)} m away is drawn as before`); assert.equal(share(1.4), 0); assert(share(2.7) > 0.4 && share(2.7) < 0.6);
+}
+console.log('Contact wires fade only within 3.9 m of the lens');
