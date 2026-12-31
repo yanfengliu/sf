@@ -56,3 +56,27 @@ The page's own bookkeeping is tested without a graphics card: 90 yards of the ci
 The shaders are read by a small compiler (`glsl.mjs`): names nobody knows, an int where a float belongs, a uniform nobody gives. So a slip of the pen shows in the test and not after half an hour in the queue for the card. `checkMaterial(material)` takes any material `gMaterial()` makes, other parts of the city may use it as well.
 
 The same compiler runs them on the processor (`run(text, { stage, defines, uniforms })`), and `page.mjs` puts up the lines with the page's own classes and a stand-in for the renderer: `const p = await page(); p.at(clock, seconds since the picture before); p.cloth(piece, i, j)` gives the place of a spot of cloth now and one picture ago, `p.gear('peg')` every corner of the pegs. So the test measures what is really drawn, to the last digit and without the card: motion vectors, cloth between the jaws of its pegs. Measure there first when something looks wrong in a picture.
+
+## What it costs
+
+Measured on the card alone at 1920 by 1080, every draw of this part timed by itself, the middle of 60 pictures; the processor on a machine that was busy with other things, so these are the most. Limits: 0.25 ms on the card where no line is near, 0.8 ms in a yard with three lines.
+
+| Where | Card | Processor |
+|---|---|---|
+| Hyde and Lombard, no line in reach | 0.00 ms | 0.1 ms |
+| Grant Avenue in the evening, no line near, 47 plumes | 0.21 ms | 1.9 ms |
+| Over the roofs in the morning, 6 lines, 20 plumes | 0.15 ms | 1.2 ms |
+| The yard with the most lines, 13 in the picture | 0.32 ms | 0.8 ms |
+| The film's yard from the edge of the roof, 56 pieces | 0.74 ms | 1.2 ms |
+| The same, half a metre before the sheets | 1.31 ms | 1.1 ms |
+
+The last one is over the limit, and only the closest mesh makes it so (0.95 ms): somebody stands right before the cloth.
+
+## Open
+
+- White sheets that the sun only strokes show the coarse cells of the ordinary maps of the shade. The film has finer ones there (`crisp` in `films/showcase.json`), a visitor does not.
+- Two layers of one shirt or dress lie in each other in a twentieth to a sixth of their area. Nobody has seen it in a picture yet.
+- The sticks of the lemon tree are straight and bare from half a metre.
+- The tips of long shadows of the washing are dotted in the yard with the most lines.
+- A fast lens needs many moments a picture: with eight a rope of two pixels stands there as eight lines side by side. The film's yard moves 4 to 40 pixels while the shutter is open (1920 wide).
+- Steam does not come from open kitchen doors, only from fans, vents, hoods and flues.
