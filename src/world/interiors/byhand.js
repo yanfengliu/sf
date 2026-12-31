@@ -1,4 +1,5 @@
-// Homes arranged by hand on top of the rules: where a film looks from ten centimetres away. A home is found by its lot and its seed, so nobody else gets its things when the numbers of the houses change. Places are millimetres of the plan, as furnish.js writes them.
+// Homes arranged by hand on top of the rules: where a film looks from ten centimetres away. A home is found by its lot, or by where it stands (houses outside the first area have no lot), and by its seed, so nobody else gets its things when the numbers of the houses change. Places are millimetres of the plan, as furnish.js writes them.
+// known: facts that count instead of what the city's files say. furnish(L), doors(P): changes to the finished plan.
 const near = (list, kind, x, z) => list.filter(p => p.kind === kind).reduce((a, p) => { const d = Math.hypot(p.at[0] - x, p.at[1] - z); return !a || d < a[0] ? [d, p] : a; }, null)?.[1];
 
 // Three floors up over Lombard Street, west of Hyde. In the morning the sun stands low before the kitchen window, whoever lives here makes coffee, and a straight line leads from that window through hall and living room out over the street.
@@ -19,5 +20,7 @@ const LOMBARD = {
   // The way from the kitchen into the hall has lost its door, as in many an old kitchen.
   doors(P) { P.doors.find(d => d.id === 12).fit = { leaf: false, open: 1 }; },
 };
-const HOMES = { '0500020A:52476': LOMBARD };
-export const byHand = r => HOMES[r.lot + ':' + r.seed] ?? null;
+// A brick house on the west side of Grant Avenue between Clay and Sacramento: three shops, and flats above them behind the windows of the street, as in most houses of Chinatown. The files know only the shops and leave the storeys above to offices.
+const GRANT = { known: { units: 3, kind: 'homes' } };
+const HOMES = { '0500020A:52476': LOMBARD, '1157,855:39986': GRANT };
+export const byHand = r => HOMES[(r.lot ?? Math.round(r.o[0]) + ',' + Math.round(r.o[1])) + ':' + r.seed] ?? null;

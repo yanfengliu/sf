@@ -17,12 +17,12 @@ export function layout(r, ops = openings(r), known = null) {
   // sloping concrete is fitted to that floor after furnishing.
   // Keep the surveyed outline when a bay returns over the door.
   const survey = r.o2?.groveApron || ops.bayReturn ? { ...r, survey: true } : r;
-  const P = lower(nameRooms(planOf(survey, ops, known))), W = roomsOf(P), F = furnish(P, W);
-  const L = { P, W, F }, own = byHand(r); // a home arranged by hand
-  own?.furnish(L);
+  const own = byHand(r), P = lower(nameRooms(planOf(survey, ops, own?.known ? { ...known, ...own.known } : known))), W = roomsOf(P), F = furnish(P, W);
+  const L = { P, W, F };
+  own?.furnish?.(L); // a home arranged by hand
   if (r.o2?.groveApron) fitDrive(L);
   fitDoors(L);
-  own?.doors(P);
+  own?.doors?.(P);
   return L;
 }
 
