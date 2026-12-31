@@ -8,7 +8,7 @@ const { sin, cos, abs, min, max, PI, sqrt, hypot, sign: way } = Math, H = PI / 2
 // A curve through points, asked by the length along it from its start: at(s) -> the point there.
 export function ruler(P, n = 160) { const c = through(P), Q = steps(0, 1, n).map(c), L = [0]; for (let i = 1; i <= n; i++) L.push(L[i - 1] + Math.hypot(...Q[i].map((v, k) => v - Q[i - 1][k]))); const at = s => { s = clamp(s, 0, L[n]); let a = 0, b = n; while (b - a > 1) { const m = (a + b) >> 1; if (L[m] <= s) a = m; else b = m; } const t = (s - L[a]) / (L[b] - L[a] || 1); return Q[a].map((v, k) => v + (Q[b][k] - v) * t); }; return { at, length: L[n], find: (k, v) => { let i = 0; while (i < n && Q[i][k] < v) i++; return L[i]; } }; }
 // Position and normal of a surface pos(u, v), the normal towards the side of `out`.
-const skin = (pos, out) => (u, v) => { const e = 1e-3, p = pos(u, v), n = unit(cross(less(pos(u + e, v), pos(u - e, v)), less(pos(u, v + e), pos(u, v - e)))); return dot(n, out) < 0 ? [...p, -n[0], -n[1], -n[2]] : [...p, ...n]; };
+export const skin = (pos, out) => (u, v) => { const e = 1e-3, p = pos(u, v), n = unit(cross(less(pos(u + e, v), pos(u - e, v)), less(pos(u, v + e), pos(u, v - e)))); return dot(n, out) < 0 ? [...p, -n[0], -n[1], -n[2]] : [...p, ...n]; };
 
 // Panels: { u: [a, b], v: [c, d], look, ribs: distance of cross seams, puff }, all in metres on the surface. Seams get a row of stitches on the side named by `sew` (u, U, v, V).
 export function upholster(f, C, base, panels) {
