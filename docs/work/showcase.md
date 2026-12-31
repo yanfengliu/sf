@@ -36,16 +36,18 @@ The seconds are those of the film. The points and dials stand in `films/showcase
 
 - 0 to 1 s. Black, then a lid opens. One eye fills the picture (1.1 cm wide). Fibres of the iris, amber outside and grey inside. The pupil narrows. In the wet cornea, curved, the towers of downtown and the first light. Speed 0.4. The lens is tied to the eye itself, because the twig sways and the bird breathes.
 - 1 to 3.3 s. Straight back and then round to the front, four times wider every half second: 4 cm, 16 cm, 64 cm, 1 m. Bare skin with its fine lines, the red mask feather by feather, the beak, the whole bird on its branch, another asleep behind it. Behind it the bay at first light.
-- 3.3 to 5.3 s. It lets go of the twig, and time nearly stands still (speed 0.17). The bird hangs in the air a hand's breadth under its branch while the camera goes round it at 80 to 90 cm: from the front with the sunrise behind it, by way of the bay and the islands, to its back with the tower, the city and the first sun on them. Light through the flight feathers, their tips bent by the first beat.
+- 3.3 to 5.3 s. It lets go of the twig, and time nearly stands still (speed 0.17). The bird hangs in the air a hand's breadth under its branch while the camera goes round it at 80 to 90 cm: from the front with the sunrise behind it, by way of the bay and the islands, to its back with the tower, the city and the first sun on them. Light through the flight feathers, their tips bent by the first beat. By the tower the early birds among the people: two at the parapet with the sun in their faces, tai chi on the plaza, somebody stretches on the lawn.
 - 5.3 to 6.5 s. Time runs again and it is off, 2.6 m/s off the branch, 12 m/s a second later, as a parrot can. The camera falls in behind it.
 
 ### 2. The race, 6.5 to 12.8 s, 5:55 to 7:20
 
-- Time runs five times as fast and the sun much faster still. After the bird down the hill and over the roofs, wide lens, 45 m up. Street lamps go out, shadows shorten as one watches, the streets fill.
+- Time runs five times as fast and the sun much faster still. With the bird down the hill and over the roofs, wide lens, 45 m up: it flies a metre ahead and to the right, so that one sees its side and its red face and not only its tail. Street lamps go out, shadows shorten as one watches, the streets fill.
 - North between the two spires of Saints Peter and Paul, just above the gold cross on the gable, slower for a second. Lean left into Lombard Street: the crooked block stands at its end like a wall of flowers.
 - The people and cars of the morning take over here (first hidden change, at 9.9 s between the spires).
 
 ### 3. The crooked block, 12.8 to 22 s, 7:24
+
+On both stairs stand and climb about 120 visitors, taking pictures of each other and of the bends (`tools/film/crowd.mjs`), and four more cars creep down before and behind ours.
 
 - 12.8 to 16.5 s. Brakes at the foot of the hill, low over the beds, past the bonnet of a pale car that waits in the bend. Then round a lilac head of hydrangea by the north, ever closer (4 m, 1 m, 40 cm, 18 cm) and ever slower, until the camera looks back down the hill and the sun shines through the petals: 5 cm wide, speed 0.07. Veins, dew with the street upside down in every drop, a bee cleaning the pollen off its legs. Behind it, melted into circles, brick, the sunlit houses, the car rolling by.
 - 16.5 to 19.9 s. The bee takes off and we go after it: over the flower, down to the driver's open window (speed 0.25), and slower inside. The bee flies ten centimetres before the lens the whole way, an eighth of the picture wide from wing to wing, and everything behind it is sharp too. The driver has just blinked and catches it with her eyes at arm's length; it passes between the seats, beside it the child in the back who lifts a hand to it; out at the other window, where we overtake it.
@@ -59,21 +61,21 @@ The seconds are those of the film. The points and dials stand in `films/showcase
 ### 5. The flat, 26.2 to 36 s, 8:40
 
 - 26.2 to 28.9 s. After the bird over the roofs, time up to six times as fast; it joins us from the left and flies four metres ahead.
-- 28.9 to 30.3 s. Down over the edge of a roof into a back yard, and there hangs the washing in the morning sun. A gust lifts a striped cloth, the bird slips through between it and a white sheet, we two metres behind it, the cloth 43 cm from the lens. Then it brakes, wings and tail spread, and lands on a perch beside an open kitchen window while time slows down (speed 0.75 at the edge, 0.45 in the gap, 0.15 at the window). The bird alone stays in real time until it sits, or it would have to fly four times too fast.
-- 30.3 to 33 s. Speed 0.05, half past eight by the sun, because then it reaches the stream between the leaves of the tree (in the yard it was twenty past nine: the sun goes back a little in the gap, where nobody can see it). In below the lifted net. Water runs from a long spout into the coffee: a rope of glass that breaks into beads, steam in the morning sun. We go round it at 35 to 45 cm on its north side, by a third of a circle, until the light comes towards us.
-- 33 to 35.4 s. Past whoever pours, a whip over the wall, and the person at breakfast looks up straight into the lens; on to the hall, dark for a moment. French doors. Somebody reads. A tower of toy bricks is falling and every brick is in the air. Then slowly down to the cat that lies along the back of the blue chair, until its face, chin on its paw, is 40 cm away: it opens one eye. Over it and to the window. The living room has no direct sun in the morning, so the beam with its dust belongs to the kitchen.
-- 35.4 to 36 s. Out at the front window, already turning towards the bridge.
+- 28.4 to 30.7 s. Down over the edge of a roof into a back yard, and there hangs the washing in the morning sun. A gust lifts a striped cloth, the bird slips through between it and a white sheet, we two metres behind it, the cloth 43 cm from the lens. Then it brakes, wings and tail spread, and lands on a perch beside an open kitchen window while time slows down (speed 0.75 at the edge, 0.45 in the gap, 0.15 at the window). The bird alone stays in real time until it sits, or it would have to fly four times too fast.
+- 30.7 to 33 s. Speed 0.05, half past eight by the sun, because then it reaches the stream between the leaves of the tree (in the yard it was twenty past nine: the sun goes back a little in the gap, where nobody can see it). In below the lifted net. Water runs from a long spout into the coffee: a rope of glass that breaks into beads, steam in the morning sun. We go round it at 35 to 45 cm on its north side, by a third of a circle, until the light comes towards us.
+- 33 to 35.9 s. Wings behind us: the parrot comes in at the window too, over the lens, which whips round after it over the wall, and there it hangs before the person at breakfast, who looks up. It flies ahead of us through the hall, dark for a moment, past French doors and somebody who reads, over the cat and out at the other window. The cat lies along the back of the blue chair, chin on its paw. An ear turns after the bird, then, while the lens comes down to 40 cm before its face, it opens one eye. Over it and to the window. The living room has no direct sun in the morning, so the beam with its dust belongs to the kitchen.
+- 35.9 to 36.6 s. Out at the front window, where the parrot flies already, turning towards the bridge.
 
 ### 6. A day in four seconds, 36 to 45.8 s, 7:50 to 20:48
 
-- Straight up. At 150 m the sun lets go: noon at 41 s, sunset at 43.5 s. The lens gets longer all the while, and the Golden Gate Bridge comes up over the roofs, larger and larger, though we fly away from it (from 22 to 1,600 mm).
-- 40 to 44.2 s. The top of the south tower fills the picture above the running fog: two people walk down the main cable in the white morning, then a whole day runs through in a second and a half, its shadows wandering over the steel. It runs slower the lower the sun stands, for the sun goes down exactly behind the tower, as it does on 22 April and 20 August: half a degree wide, three quarters as high as the picture at 1600 mm, with seven pelicans in a line in front of it. The sun has its own day here (`sun` 112), the people below keep theirs.
+- Straight up, past the bird. At 150 m the sun lets go: noon at 39.3 s, late afternoon at 40.5 s, sunset at 43.5 s. The lens gets longer all the while, and the Golden Gate Bridge comes up over the roofs, larger and larger, though we fly away from it (from 22 to 1,600 mm).
+- 39.5 to 44.2 s. The top of the south tower fills the picture above the running fog. The day runs while the lens reaches for it: shadows sweep over the Marina, the light goes from the face of the tower round to its side and behind it, two people walk down the main cable. It runs slower the lower the sun stands, for the sun goes down exactly behind the tower, as it does on 22 April and 20 August: half a degree wide, three quarters as high as the picture at 1600 mm, with seven pelicans in a line in front of it. The sun has its own day here (`sun` 112), the people below keep theirs.
 - The evening's people and cars take over here (second hidden change, at 40.7 s).
-- 44.2 to 46.5 s. The sun is in the fog. The lens lets go and we fly backwards, 1.8 km across the whole city, the bridge and the glow still in the middle of the picture, while the lamps come on below.
+- 44.2 to 46.5 s. The sun is in the fog. The lens lets go and we fly backwards, 1.8 km across the whole city, the bridge and the glow still in the middle of the picture, while the lamps come on below. From 45 s the parrot and five of its own follow us, their faces to the lens, against the last light.
 
 ### 7. Lanterns, 46.5 to 52.8 s, 20:58
 
-- Backwards over a roof edge and down the front of an old brick house on Grant Avenue (house 11669). Three storeys, three evenings: the lens stops for half a second a metre before each pane, so that the room fills the picture, and drops past the bricks in between; speed 0.22 to 0.3. From top to bottom: a child at homework with a grown-up leaning over, somebody cooks behind them; four at cards with tea; the light of a television on somebody asleep, and an old person who folds laundry at the window.
+- Backwards over a roof edge and down the front of an old brick house on Grant Avenue (house 11669). Three storeys, three evenings, each in a light of its own: the parrot flutters down from window to window beside us, the lens stops for half a second a metre before each pane, so that the room fills the picture, and drops past the bricks in between; speed 0.22 to 0.3. From top to bottom: a child at homework with a grown-up leaning over, somebody cooks behind them; four at cards with tea; the light of a television on somebody asleep, and an old person who folds laundry at the window.
 - Past a string of lanterns, along the street 3 m above the people, right round the corner into Clay Street.
 
 ### 8. The roost, 52.8 to 60 s, 21:00 to 21:12
@@ -96,11 +98,14 @@ Everything here stays in the city for every visitor. Nothing is a film set: the 
 | F | Small life: bees, a butterfly, dew and a falling petal on the hydrangeas, and the branch the parrot sits on, with bark, lichen and leaves | plants | bee, dew and perch stand; the roost and the same for all gardens in work |
 | G | Air and yards: washing on lines, steam and smoke from roofs, a bakery door | things, `src/world/assets/yards` | two lines hang behind house 77 with a gap for the lens, 260 more in other yards by rule; steam and smoke in work |
 | I | A fine shadow of the sun round what is in focus, brightness by region for windows seen from inside, soft discs for what is out of focus, the low sun behind the bridge | engine | shadow, regions, discs, the sun behind the tower and the fog before a long lens stand; motion blur from few moments in work |
-| L | Everything one hears, worked out from the film itself, and a sound track in the film's file | sound, `tools/film/sound` | begun |
+| L | Everything one hears, worked out from the film itself, and a sound track in the film's file | sound, `tools/film/sound` | the whole minute is mixed, in step with the picture to the sample; voices of people still weak, nobody here can listen |
 | M | The bridge from close: bands and hand ropes of the cables, rivets, beacons, ironworkers in the morning | bridge, `src/world/assets/landmarks/bridge` | begun |
-| N | The roofs the film flies over and all others: everyday things, decks, lit skylights | roofs, `src/world/assets/roofs` | begun |
-| O | The foot of Coit Tower and the park round it | hill, `src/world/assets/landmarks/coit` | begun |
-| K | A cat on the blue chair of house 77 that opens one eye, and cats at windows, on steps and garden walls of the whole city | cats, `src/world/assets/cats` | lies in the film with every hair and opens its eye there, not yet judged in the film's own pictures; the cats of the city in work |
+| N | The roofs the film flies over and all others: everyday things, decks, lit skylights | roofs, `src/world/assets/roofs` | the roof before the back yard is dressed, the others in work |
+| O | The foot of Coit Tower and the park round it | hill, `src/world/assets/landmarks/coit` | terrace, plaza, lawn, walls and stairs lie as in the laser scan; the tower's concrete and windows in work |
+| P | Faces near the lens: skin, lashes, hair | faces, `src/world/assets/folk/face*` | begun |
+| Q | Walls near the lens: brick, stucco and boards with a real relief, pipes, far windows | walls, `src/world/buildings/walls` | begun |
+| R | The city at dusk: street lamps to the horizon, headlights, the light of signs and windows on street and walls | nightlights | begun |
+| K | A cat on the blue chair of house 77 that opens one eye, and cats at windows, on steps and garden walls of the whole city | cats, `src/world/assets/cats` | lies in the film with every hair and opens its eye there; the cats of the city in work |
 | H | Hands and poses: both hands on the grip lever in worn gloves, pouring from a kettle, cooking, washing up, the sofa, the piano, a child with bricks, cards that change hands; room light for everybody indoors | people | grip, pour and driving work; gloves and nails in work |
 
 ## Rules for whoever builds a part
@@ -144,7 +149,7 @@ Begun, `tools/film/sound.mjs`. It can only be measured here, nobody who builds i
 | 16.5 to 19.9 | the bee in the car, now left, now right | the motor's thin whine, the indicator, leather; outside becomes dull and clear again at the windows |
 | 19.9 to 26.2 | the cable under the street, then the grip: a clatter with a ring to it | the bell, two and three strokes; people who hold on |
 | 26.2 to 30 | wings and wind over the roofs | cloth that flaps on a line |
-| 30 to 36 | the stream of coffee, every drop | the room: a clock, a spoon on a cup, a page that is turned; then the net in the wind |
+| 30 to 36.6 | the stream of coffee, every drop; at 33 wings, from behind over our heads | the room: a clock, a spoon on a cup, a page that is turned, the cat's purr; then the net in the wind |
 | 36 to 45.8 | wind in the cables of the bridge | a whole day in four seconds: gulls, a ferry, the horn, crickets |
 | 45.8 to 52.8 | behind each window another evening, muffled by the pane | plates, cards on a table, a television, voices in the street |
 | 52.8 to 60 | the flock comes home: ninety voices, then a few, then one | the bridge hums; with the lid everything is still |
