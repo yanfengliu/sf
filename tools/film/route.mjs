@@ -278,21 +278,24 @@ const cast = {
     { t: clock(35.54), head: [0, -5, 0], open: [.86, .08], third: [.1, .45] },
     { t: clock(35.58), gaze: [-16, 31] },
     { t: clock(35.91), open: [.3, .05], third: [.4, .5] }].map(k => ({ ...k, t: +k.t.toFixed(3) })) },
-  evening: { kind: 'home', house: 11669, from: clock(48.4), to: clock(51.7), way: [[1171.8, 38.6, 851.7], [1171.8, 34.8, 851.7], [1171.8, 31.1, 851.7]], homes: [ // the lens only looks in: these are places in the three rooms
+  evening: { kind: 'home', house: 11669, from: clock(48.4), to: 52.9, way: [[1171.8, 38.6, 851.7], [1171.8, 34.8, 851.7], [1171.8, 31.1, 851.7], // the three rooms, then the show windows we pass: one way for all of them (SHOPS below)
+    [1171.5, 26.9, 826.4], [1170.6, 26.8, 834.5], [1170.6, 26.7, 841.8], [1166.5, 27, 807], [1168, 26.9, 820], [1179, 26.9, 816.3], [1178, 27, 806], [1178.4, 27, 802.6], [1190, 25.7, 784.5]], homes: [ // the lens only looks in: these are places in the three rooms
     { home: 6, people: [ // above: homework, somebody leans over it, somebody cooks behind them
       { age: 10, sex: 1, look: 'Male_Child_01', tall: 142, does: 'homework', at: 'chair', near: [1170.91, 38, 850.5], sees: [clock(49.58), clock(50.1)] },                  // looks up as we come to the pane, whoever helps a moment later
       { age: 41, sex: 2, look: 'Female_Adult_05', does: 'tutor', at: 'beside', near: [1170.99, 38, 850.97], cue: 48.45, sees: [clock(49.77), clock(50.2)] },
       { age: 40, sex: 1, look: 'Male_Adult_09', does: 'cook', at: 'stove', near: [1172.08, 38, 851.43], turns: [[47, null, [1172.15, 37.85, 851.9]]] }] },
     { home: 3, people: [ // in the middle: four at cards, tea on the table
-      { age: 25, sex: 1, look: 'Male_Adult_10', does: 'cards', at: 'chair', near: [1171.57, 34.2, 852.95], cue: 53, turns: [[clock(50.27), clock(50.9), [1171.95, 34.0, 852.8]]] },
+      { age: 25, sex: 1, look: 'Male_Adult_10', does: 'cards', at: 'chair', near: [1171.57, 34.2, 852.95], cue: 53, leans: [[46, 53, 0, 6]], turns: [[clock(50.27), clock(50.9), [1171.95, 34.0, 852.8]]] },
       { age: 58, sex: 2, look: 'Female_Adult_09', does: 'cards', at: 'chair', near: [1171.66, 34.2, 853.5], cue: 55, turns: [[clock(50.46), clock(51), 'Female_Adult_03']], laughs: [clock(50.45), clock(51)] },
-      { age: 22, sex: 2, look: 'Female_Adult_03', does: 'cards', at: 'chair', near: [1172.41, 34.2, 853.92], cue: 47.9 },
-      { age: 64, sex: 1, look: 'Male_Adult_05', does: 'cards', at: 'chair', near: [1172.14, 34.2, 852.31], cue: clock(50.42) }] },                        // lays the card down while we stand before the pane
+      { age: 22, sex: 2, look: 'Female_Adult_03', does: 'cards', at: 'chair', near: [1172.41, 34.2, 853.92], cue: 47.9, on: { reach: .38, table: .72 }, leans: [[46, 53, -5]] },
+      { age: 64, sex: 1, look: 'Male_Adult_05', does: 'cards', at: 'chair', near: [1172.14, 34.2, 852.31], cue: clock(50.42), on: { reach: .4 }, leans: [[46, 49.8, -5], [49.85, 53, -13]] }] },                        // lays the card down while we stand before the pane
     { home: 0, people: [ // below: one asleep in front of the television, one folds laundry at the window
-      { age: 73, sex: 2, look: 'Business_Female_02', does: 'watch', at: 'tvsofa', clip: 'nod', near: [1172.04, 30.5, 850.75], dips: [clock(51.0), clock(51.5)] },
+      { age: 73, sex: 2, look: 'Business_Female_02', does: 'watch', at: 'tvarm', clip: 'nod', near: [1171.1, 30.5, 852.12], dips: [clock(51.0), clock(51.5)] },
       { age: 78, sex: 1, look: 'Business_Male_07', does: 'fold', at: [1173.08, 30, 852.78], faces: [1173.87, 30, 852.65], clip: 'fold', on: { table: .75, reach: .38 }, cue: 50.85, turns: [[47, 50.15, [1173.5, 30.1, 852.7]], [clock(50.7), clock(51.08), 'Business_Female_02']], sees: [clock(51.12), clock(51.7)] }] },
     { home: 8, people: [] }] }, // above on the right only a strip of a room lies behind the pane: it stays dark
 };
+// SHOPS: guests at tables, somebody who serves them, customers before the shelves behind the show windows of Grant Avenue. The number says how many of the places are taken. Their windows stand in the way of `evening`, because the rooms ahead are asked for along one way at a time
+for (const [house, full] of Object.entries({ 11662: .9, 11663: 1, 11665: .85, 11666: .9, 11651: 1 })) cast['shop' + house] = { kind: 'home', house: +house, from: 50.4, to: 53.2, way: [], homes: [{ shop: 'all', full }] };
 // Whoever strolls on Grant Avenue while we fly over their heads: [who, metres to the south, metres before the western house fronts, what they do, further words]. The pavements lie at 0 to 1.9 and at 9.5 to 11.4 m, Clay Street crosses at 790 to 800. Nobody of them has the body of somebody behind the three windows, who were seen from a metre a second earlier
 const grant = (z, u) => { const x = 1173.6 + (z - 850.9) * .165; return [+(x + .987 * u).toFixed(2), +(z - .163 * u).toFixed(2)]; }, NORTH = 350.6, STROLL = { from: clock(51.3), to: clock(53.6), t: clock(51.95) };
 const walks = (who, z, u, north, o = {}) => { const a = grant(north ? 858 : 772, u), b = grant(north ? 772 : 858, u); return { kind: 'person', who, walk: [a, b], started: +Math.hypot(a[0] - grant(z, u)[0], a[1] - grant(z, u)[1]).toFixed(2), ...STROLL, ...o }; };
