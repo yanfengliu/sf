@@ -17,7 +17,9 @@ import * as Leaf from '../src/world/assets/garden/small/leaf.js';
 import { Act } from '../src/world/assets/garden/small/bee/act.js';
 import { KINDS } from '../src/world/assets/garden/small/bee/shape.js';
 import { GLOW, NUMBERS, beads, glow, sunOf } from '../src/world/assets/garden/small/drops.js';
-import { lost } from '../src/world/assets/garden/small/dew.js';
+import { Dew, lost } from '../src/world/assets/garden/small/dew.js';
+import { Bees } from '../src/world/assets/garden/small/bee/draw.js';
+import { Small } from '../src/world/assets/garden/small.js';
 import { FOOT, HALF, LONG, flowers, outline, spot } from '../src/world/assets/garden/small/petal.js';
 
 let n = 0, bad = 0; const ok = (what, good, more = '') => { n++; if (!good) { bad++; console.log('FAIL', what, more); } }, near = (a, b, e) => Math.abs(a - b) <= e, dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i])), t0 = performance.now();
@@ -85,6 +87,12 @@ class Bed extends Blooms { constructor() { super({}, { flowers: [{ variant: 0, t
   ok('leaves near the lens lie where the plain ones do', b.L.length > 400 && off < 0.002, `${b.L.length} leaves, ${off} m`); ok('every shoot has its stem', b.S.length === sk.S.length && b.T.every(P => P.flat().every(Number.isFinite)));
   const way = [f.spot(b, 40, 0, 0.5), f.spot(b, 40, 0, 1)], out = f.clear(way, 0.05); ok('a leaf in the way of a camera is left out', out.leaves > 0 && f.left.get(0).rows[40] === 1 && f.gone.length >= out.leaves, JSON.stringify(out)); f.clear(null); ok('and comes back', f.left.size === 0 && f.gone.length === 0);
   for (let c = 0; c < Leaf.SORTS; c++) for (let l = 0; l < Leaf.LEVELS; l++) { const { A, B, I } = Leaf.mesh(c, l), n = A.length / 4; let wrong = 0, small = 0; for (let t = 0; t < I.length; t += 3) { const [p, q, s] = [I[t], I[t + 1], I[t + 2]], x = (A[q * 4] - A[p * 4]) * (A[s * 4 + 1] - A[p * 4 + 1]) - (A[q * 4 + 1] - A[p * 4 + 1]) * (A[s * 4] - A[p * 4]); if (A[p * 4 + 3] || A[q * 4 + 3] || A[s * 4 + 3]) continue; small++; if (x * B[p * 4 + 3] < -1e-7) wrong++; } ok(`leaf ${c}, level ${l}: whole numbers, corners there`, A.every(Number.isFinite) && I.every(i => i < n)); ok(`leaf ${c}, level ${l}: faces outwards`, wrong <= small * 0.01, `${wrong} of ${small}`); }
+}
+// ---- What a film takes out of the garden comes back when it is over
+{
+  const bed = new Bed(), S = Object.assign(new Small({ engine: {} }), { blooms: bed, foliage: new Foliage({}, { flowers: bed.plants }), bees: new Bees({}, bed), dew: new Dew({}, bed, {}) }), at = [93.692, 62.683, -78.687], sit = { at, normal: [0.05, 0.57, -0.82], ahead: [0.126, 0.812, 0.569], until: 1010 }, all = () => [S.foliage.gone.length, S.blooms.gone.length, S.dew.bare.length, S.blooms.sitting.size, S.bees.all.size];
+  const ways = [[[93.6, 62.3, -78.6], [93.5, 62.1, -78.5]], [[93.2, 62.3, -79.2], [93.3, 62.1, -78.9]]].map(clear => S.flower({ at, clear })), one = S.foliage.gone.length, plain = S.flower({ at }), bee = S.bee({ kind: 'honey', seed: 7, load: 1, path: t => [at[0], at[1] + t - 1010, at[2]], sit }); ok('leaves and dew make room for a film', one > 0 && S.blooms.gone.length === one && S.dew.bare.length === 3 && S.blooms.sitting.size === 1, all().join());
+  ways[1].remove(); const two = S.foliage.gone.length; ok('each way gives back its own leaves', two < one && two > 0, `${one} ${two}`); plain.remove(); ways[0].remove(); ways[0].remove(); bee.remove(); ok('nothing of it stays when the film is over', all().every(n => n === 0), all().join());
 }
 }
 if (workerData === 'dew') {

@@ -1,6 +1,6 @@
 // Leaves and stems of the hydrangeas nearest to the lens. From a metre or so on they take the place of the garden's own (../veg.js, nearer): the same leaves in the same places, each with its teeth, its net of veins, the dents between them and its stalk (./leaf.js), and stems with nodes, pores and old bark.
 //   const f = await openFoliage(engine, store)
-//   f.clear(points, r)            leaves and leafy shoots that would stand in the way of a camera on that line are left out; null brings them back
+//   f.clear(points, r)            leaves and leafy shoots that would stand in the way of a camera on that line (or on several lines) are left out; null brings them back
 //   f.spot(leaf, x, v)            where a spot of a leaf lies at rest, in the city
 // The two kinds share out the pixels while one gives way to the other, so nothing is seen of it.
 import * as THREE from 'three';
@@ -134,7 +134,7 @@ export class Foliage {
   spot(b, k, x, v, z = 0) { const l = b.L[k], q = bend(x, v, z, l.droop, l.twist, l.chance), A = b.A, o = k * NUMBERS; return [0, 1, 2].map(r => b.foot[r] + A[o + r * 4] * q[0] + A[o + r * 4 + 1] * q[1] + A[o + r * 4 + 2] * q[2] + A[o + r * 4 + 3]); }
   round(p, R) { const out = [], P = this.plants; for (let i = 0; i < P.length; i++) { const m = P[i].m; if (abs(m[12] - p[0]) < R + 0.95 && abs(m[14] - p[2]) < R + 0.95 && abs(m[13] + 0.6 - p[1]) < R + 1.1) out.push(this.bush(i)); } return out; }
   clear(points, r = 0.1) {
-    this.left = new Map(); this.gone = []; if (!points) return { leaves: 0, stems: 0 }; const way = []; for (let i = 0; i + 1 < points.length; i++) { const a = points[i], b = points[i + 1], n = Math.ceil(hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.03); for (let k = 0; k <= n; k++) way.push(a.map((x, q) => x + (b[q] - x) * k / n)); }
+    this.left = new Map(); this.gone = []; if (!points) return { leaves: 0, stems: 0 }; const way = []; for (const line of typeof points[0]?.[0] === 'number' ? [points] : points) for (let i = 0; i + 1 < line.length; i++) { const a = line[i], b = line[i + 1], n = Math.ceil(hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.03); for (let k = 0; k <= n; k++) way.push(a.map((x, q) => x + (b[q] - x) * k / n)); }
     const off = p => { let d = 1e9; for (const q of way) d = min(d, hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])); return d; }, near = new Set(); for (const p of way) for (const b of this.round(p, 0.3)) near.add(b); let nl = 0, ns = 0;
     for (const b of near) {
       const stems = b.S.map((s, j) => { let d = 1e9; const P = b.T[j]; for (let k = 0; k < 3; k++) for (let q = 0; q <= 12; q++) d = min(d, off(P[k].map((x, e) => x + (P[k + 1][e] - x) * q / 12)) - 0.005); return !s.head && d < r + 0.02 ? d : 1e9; }), rows = new Uint8Array(b.L.length), rods = new Uint8Array(b.S.length);

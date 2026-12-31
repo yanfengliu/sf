@@ -1,6 +1,6 @@
 // Dew on the flower heads nearest to the lens. Nothing of a drop is painted: a pixel follows its ray to the skin of the water, into it, to the petal under it or out again on the other side, and looks at what stands there.
 //   const d = await openDew(engine, blooms, sf)      sf.time, the hour of the day, says how much has dried
-//   d.dry(head, points, r)        no drops round these places of a head (metres of the city, the head at rest): a bee sits there. null: none
+//   d.dry(who, head, points, r)   no drops round these places of a head (metres of the city, the head at rest): a bee sits there. Without places they come back
 // Where the drops sit comes from ./drops.js; they ride on the petals of ./blooms.js and sway, tremble and give way with them.
 // What a drop shows: the petal under it, larger than it is, with its veins; on it the sunlight that the drop has gathered (worked out beforehand, ./drops.js, glow); through its upper part and in its skin the neighbouring heads, the leaves below, the houses and trees of the street as the height map of the city knows them, the sky and the sun, everything upside down where the light went through.
 // Three passes: its shape as a black surface with the right depth and movement, so that shade, blur and whatever is in front of it are right; then, on top, what it shows. The light it throws on the petal behind it is added to the petal before that.
@@ -17,7 +17,7 @@ import { GLOW, NUMBERS } from './drops.js';
 import { FOOT, HALF, LONG } from './petal.js';
 
 const { max, min, tan, hypot, PI } = Math, F = x => x.toFixed(5), sat = x => max(0, min(1, x));
-const HEADS = 5, FAR = 0.9, DRY = 4, BALLS = 6, PATCH = 3; // heads with dew at once; up to so many metres from a normal lens; places without drops; neighbouring heads that are seen in a drop; a drop smaller than so many pixels throws no light of its own
+const HEADS = 5, FAR = 0.9, DRY = 6, BALLS = 6, PATCH = 3; // heads with dew at once; up to so many metres from a normal lens; places without drops; neighbouring heads that are seen in a drop; a drop smaller than so many pixels throws no light of its own
 
 // How many square millimetres the drops have lost at an hour of the day (the area of a drop shrinks evenly). They grow from ten in the evening until five; from eight on the sun takes them, the small ones first, and at ten they are gone.
 export const lost = hour => { const h = ((hour % 24) + 24) % 24; return h > 21.9 || h < 5 ? 2.2 * (1 - sat(((h + 2.1) % 24) / 7.1)) : 2.3 * sat((h - 7.8) / 2.1) ** 1.2; };
@@ -129,8 +129,8 @@ void main() {
 
 const _t = new THREE.Matrix4(), _v = new THREE.Matrix4(), _o = { now: null, fade: 1, material: null };
 export class Dew {
-  constructor(engine, blooms, sf) { this.engine = engine; this.blooms = blooms; this.sf = sf; this.on = false; this.moves = true; this.bare = []; this.shown = []; this.amount = 1; }
-  dry(head, points, r = 0.004) { this.bare = head && points ? points.slice(0, DRY).map(p => ({ head, at: head.into(p), r: r / head.r })) : []; }
+  constructor(engine, blooms, sf) { this.engine = engine; this.blooms = blooms; this.sf = sf; this.on = false; this.moves = true; this.dried = new Map(); this.bare = []; this.shown = []; this.amount = 1; }
+  dry(who, head = null, points = null, r = 0.004) { if (head && points) this.dried.set(who, points.map(p => ({ head, at: head.into(p), r: r / head.r }))); else this.dried.delete(who); this.bare = [...this.dried.values()].flat().slice(0, DRY); }
   async open(got) {
     const e = this.engine, B = this.blooms, T = trickle(e), wait = [], box = new THREE.BufferGeometry(), V = [], I = []; for (const z of [0, 1]) for (const y of [-1, 1]) for (const x of [-1, 1]) V.push(x, y, z); for (const [a, b, c, d] of [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]) I.push(a, c, b, a, d, c); box.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(V), 3)); box.setIndex(new THREE.BufferAttribute(Uint16Array.from(I), 1));
     const flat = new THREE.BufferGeometry(); flat.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); flat.setIndex(new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1));
