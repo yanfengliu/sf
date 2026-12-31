@@ -18,7 +18,7 @@ export class Shutter {
   ready(engine) { return (this.glass ??= new Lens(engine)).ready(); }
   // shift: how much brighter the numbers of this moment are than those of the one before (the engine changes its unit when the light changes). -> the finished picture, or null while more moments are missing
   add(r, now, shift = 1, engine = null) {
-    const i = this.i++; if (this.lens && this.cut?.length === this.n && this.raw && engine) now = (this.glass ??= new Lens(engine)).draw(r, now, engine.hdr, this.lens, this.cut[i], this.n); this.shift = i ? this.shift * shift : shift; if (this.n < 2) { this.i = 0; this.frame++; return now; }
+    const i = this.i++; if (this.lens && this.cut?.length === this.n && this.raw && engine) now = (this.glass ??= new Lens(engine)).draw(r, now, engine.hdr, this.lens, this.cut[i]); this.shift = i ? this.shift * shift : shift; if (this.n < 2) { this.i = 0; this.frame++; return now; }
     if (!this.sum || this.sum[0].width !== now.width || this.sum[0].height !== now.height) { for (const t of this.sum ?? []) t.dispose(); this.sum = [0, 1].map(() => rt(now.width, now.height, { type: THREE.FloatType })); }
     const u = this.pMean.uniforms; u.tNew.value = now.texture; u.tSum.value = this.sum[(i + 1) & 1].texture; u.uK.value.set(1 / (i + 1), shift); this.pMean.render(r, this.sum[i & 1]); if (this.i < this.n) return null; this.i = 0; this.frame++; return this.sum[i & 1];
   }
