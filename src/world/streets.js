@@ -52,8 +52,8 @@ vec2 seam(vec2 p) { vec2 i = floor(p), f = fract(p), A = vec2(9.0), B = vec2(9.0
 void main() {
   int m = int(vT.x + 0.5), sub = int(vT.y + 0.5); bool gone = underRoom(vWorld.xz); /* rooms below the ground (interiors/under.js) */
 #ifdef GROWN
-  bool tennis = m == ${M.LOT} && sub == 2;
-  if (tennis) sub = vT.z > 0.5 ? 1 : 0;
+  int game = m == ${M.LOT} && sub > 1 ? sub : 0; // a court: ground/tennis.js
+  if (game > 0) sub = vT.z > 0.5 ? 1 : 0;
   bool poured = sub > 15; sub &= 15; { float w = m == ${M.PAINT} || m == ${M.PATCH} ? 0.0 : vAxis; w = 0.164113 + w * 0.785398; TC = cos(w); TS = sin(w); }
   gone = gone || freeHole(vWorld.xz); { vec2 q = (vWorld.xz - uHole.xy) / uHole.zw; if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0 && textureLod(tHole, q, 0.0).r > 0.5) gone = true; } // the wharf models bring their own ground
 #endif
@@ -241,19 +241,39 @@ void main() {
     else { float e = min(vG.z - abs(u.x), vG.w - abs(u.y)); if (sub == 3) { c = mix(s.col * 0.62 * (0.8 + 0.4 * n3), iron, smoothstep(0.034, 0.028, length(u - vec2(0.0, 0.05)))); metal = 0.0; rough = 0.9; } else { vec2 q = u * 26.0, h = fract(vec2(q.x + q.y, q.y - q.x) * 0.707) - 0.5; c = mix(vec3(0.16, 0.155, 0.15), vec3(0.27, 0.265, 0.26), smoothstep(0.2, 0.06, min(abs(h.x), abs(h.y))) * sat(1.0 - px * 50.0)) * (0.75 + 0.5 * n3); metal = 0.5; rough = 0.48; } c *= 1.0 - 0.75 * band(e, 0.012, 0.02, px); } }
   else if (m == ${M.TILE}) { vec2 f = fract(vG.xy / 0.06) - 0.5, tl = abs(fract(vG.xy / 0.305 + 0.5) - 0.5) * 0.305; float r = length(f), nr = sat(1.0 - px * 30.0), dome = smoothstep(0.24, 0.15, r); c = vec3(0.70, 0.385, 0.030) * (0.72 + 0.3 * n2); c = mix(c, vec3(0.16, 0.13, 0.09), (0.18 + 0.35 * n1) * (1.0 - dome * nr * 0.8)) * (1.0 - 0.4 * max(band(tl.x, 0.0, 0.003, px), band(tl.y, 0.0, 0.003, px))); nn = gridN(f / max(r, 1e-3) * smoothstep(0.13, 0.19, r) * smoothstep(0.26, 0.2, r) * nr * 0.7); rough = 0.72; cav = 1.0; }
 #ifdef GROWN
-  if (tennis) {
+  if (game > 0) {
     // Integrate the actual width over a pixel. No second surface, and
     // no frame-dependent wear test on a white line seen at a distance.
     float u = abs(vG.x), v = abs(vG.y), H = vG.z, W = abs(vG.w), k = H / 11.885;
+    float du = gF.x, dv = gF.y, ink;
+    if (game == 2) {
     float I = vG.w < 0.0 ? W : W - 1.37 * k, S = 6.40 * k;
-    float du = gF.x, dv = gF.y;
     float sides = band(v, W - .025, W + .025, dv);
     if (vG.w > 0.0) sides += band(v, I - .025, I + .025, dv);
     float along = sides * band(u, -H, H, du) + band(v, -.025, .025, dv) *
       (band(u, -S, S, du) + band(u, H - .12, H, du));
     float across = band(u, H - .025, H + .025, du) * band(v, -W, W, dv)
       + band(u, S - .025, S + .025, du) * band(v, -I, I, dv);
-    float ink = (1.0 - (1.0 - sat(along)) * (1.0 - sat(across))) * (0.88 + 0.09 * n2);
+    ink = (1.0 - (1.0 - sat(along)) * (1.0 - sat(across))) * (0.88 + 0.09 * n2);
+    } else {
+      // The same for the other games. LINE: a stripe at a distance from the middle; RING: a circle round a place on the long axis.
+#define LINE(x, at, w) band(x, (at) - .025, (at) + .025, w)
+#define RING(q, r) LINE(length(q), r, (du * abs((q).x) + dv * abs((q).y)) / max(length(q), .01))
+      float along = LINE(v, W, dv) * band(u, -H, H + .025, du), across = LINE(u, H, du) * band(v, -W, W + .025, dv), rings = 0.0;
+      if (game == 7) { along += LINE(v, 0.0, dv) * band(u, -H, H, du); across += LINE(u, 0.0, du) * band(v, -W, W, dv); }
+      else if (game == 6) across += (LINE(u, 0.0, du) + LINE(u, H / 3.0, du)) * band(v, -W, W, dv);
+      else if (game == 5) { float s = H / 6.705; across += LINE(u, 2.13 * s, du) * band(v, -W, W, dv); along += LINE(v, 0.0, dv) * band(u, 2.13 * s, H, du); }
+      else { // basketball, whole or half: e = metres from the end line under the basket
+        float s = W / 7.62, e = game == 3 ? H - u : vG.x + H; vec2 mid = vec2(game == 3 ? vG.x : vG.x - H, vG.y), key = vec2(e - 5.79 * s, vG.y), hoop = vec2(e - 1.575 * s, vG.y);
+        if (game == 3) across += LINE(u, 0.0, du) * band(v, -W, W, dv);
+        across += LINE(e, 5.79 * s, du) * band(v, -2.44 * s, 2.44 * s + .025, dv);
+        along += LINE(v, 2.44 * s, dv) * band(e, 0.0, 5.79 * s, du) + LINE(v, 6.02 * s, dv) * band(e, 0.0, 1.575 * s, du);
+        rings = RING(mid, 1.83 * s) * (game == 3 ? 1.0 : step(mid.x, 0.0)) + RING(key, 1.83 * s) * step(0.0, key.x) + RING(hoop, 6.02 * s) * step(0.0, hoop.x);
+      }
+      ink = 1.0 - (1.0 - sat(along)) * (1.0 - sat(across)) * (1.0 - sat(rings));
+      // Balls and shoes wear it down in broad places; close by it comes off as a fine speckle.
+      if (ink > 0.0) ink *= mix(smoothstep(0.16, 0.44, 0.45 * vnoise(p * 61.0) + 0.30 * vnoise(p * 9.0 + 3.0) + 0.25 * n1), 0.84, sat(px * 30.0 - 0.45)) * (0.70 + 0.26 * n2);
+    }
     c = mix(c, vec3(.66, .655, .63), ink);
     nn *= 1.0 - .45 * ink; rough = mix(rough, .62, ink);
   }

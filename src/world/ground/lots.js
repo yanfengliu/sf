@@ -10,13 +10,13 @@ export function lots(Y, { O, lay: street, box, PLACE }) {
   // Only one coat reaches a given point, even where the court and
   // the surrounding paint overlap several older outlines.
   const C = coats(Y, box);
-  paintCourts(Y, box, C, (ring, c, court) => {
+  const inked = paintCourts(Y, box, C, (ring, c, court) => {
     const up = c.field ? .003 : LIFT.coat;
     lay.over(ring.map(p => [p[0], p[1], 0, 0]), ok, (v, nx, nz) => {
       const id = v.map(p => {
         if (!court) return O.v(p[0], p[1] + up, p[2], nx, 1, nz, 0, 0, 0, 9, 0, M.LOT, 1, c.look, 128);
-        const { x, z, dx, dz, h, w } = court, a = p[0] - x, b = p[2] - z;
-        return O.v(p[0], p[1] + up, p[2], nx, 1, nz, 0, a * dx + b * dz, b * dx - a * dz, h, w, M.LOT, 2, c.look, 128);
+        const { x, z, dx, dz, h, w, game } = court, a = p[0] - x, b = p[2] - z;
+        return O.v(p[0], p[1] + up, p[2], nx, 1, nz, 0, a * dx + b * dz, b * dx - a * dz, h, w, M.LOT, game, c.look, 128);
       });
       // Intersections can coincide after rounding to the vertex buffer.
       const P = O.P, a = 3 * id[0];
@@ -47,7 +47,7 @@ export function lots(Y, { O, lay: street, box, PLACE }) {
   // Courts in their own frame: u along the length, v across.
   for (let i = 0; i < Y.ck.length; i++) {
     const code = Y.ck[i];
-    if (code === COURT.TENNIS || code === COURT.SINGLES) continue;
+    if (inked.has(i)) continue; // its lines are in the surface already
     const cx = x0 + Y.ca[i * 5] / FINE, cz = z0 + Y.ca[i * 5 + 1] / FINE, t = Y.ca[i * 5 + 2] / TURN, dx = Math.cos(t), dz = Math.sin(t), L = Y.ca[i * 5 + 3] / FINE, B = Y.ca[i * 5 + 4] / FINE, wear = 40 + (i * 53) % 90; let hw = 0.025;
     const seg = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.02) return; const n = Math.ceil(l / 12), eu = (b[0] - a[0]) / l, ev = (b[1] - a[1]) / l; for (let k = 0; k < n; k++) { const s = (k + 0.5) / n, u = a[0] + (b[0] - a[0]) * s, v = a[1] + (b[1] - a[1]) * s; line(cx + dx * u - dz * v, cz + dz * u + dx * v, dx * eu - dz * ev, dz * eu + dx * ev, l / n / 2 + 0.01, hw, wear, i * 17 & 255); } }, rect = (u0, v0, u1, v1) => { seg([u0, v0], [u1, v0]); seg([u1, v0], [u1, v1]); seg([u1, v1], [u0, v1]); seg([u0, v1], [u0, v0]); }, arc = (u, v, r, a0, a1) => { const n = Math.max(6, Math.ceil(Math.abs(a1 - a0) * Math.sqrt(r) * 4)), P = k => { const a = a0 + (a1 - a0) * k / n; return [u + Math.cos(a) * r, v + Math.sin(a) * r]; }; for (let k = 0; k < n; k++) seg(P(k), P(k + 1)); }, H = L / 2, K = B / 2, PI = Math.PI;
     if (code === COURT.PICKLEBALL) { const s = L / 13.41; rect(-H, -K, H, K); for (const e of [-1, 1]) { seg([e * 2.13 * s, -K], [e * 2.13 * s, K]); seg([e * 2.13 * s, 0], [e * H, 0]); } }
