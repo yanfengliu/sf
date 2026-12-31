@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { FLAG } from '../../../engine/materials.js';
 import { LodSet, copied } from '../../assets.js'; import { COPIES } from '../../../engine/batch.js';
 import { decalTexture } from '../../decals.js';
-import { K, WINS, SEA } from './geo.js';
+import { K, WINS, WIN_ID, SEA } from './geo.js'; import { LAMP_HOME, LAMP_OFFICE, LIGHTS } from '../../buildings/lights.js';
 
 // A moored hull rocks a little: small roll and pitch about its own axes, plus heave.
 export const SWAY = /* glsl */`
@@ -54,6 +54,11 @@ vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878
 float bars(float x, float p, float w, float f) { x /= p; f = max(f / p, 1e-4); float d = w / p, a = x - 0.5 * f, b = x + 0.5 * f; return sat((floor(b) * d + min(fract(b), d) - floor(a) * d - min(fract(a), d)) / f); }
 float mid(float x, float p, float w, float f) { return bars(x - 0.5 * (p - w), p, w, f); }
 ${TIDE}
+${LIGHTS}
+// After dark: which panes have a lamp on behind them, by the rules of the houses (buildings/lights.js), here with whole numbers taken from the place of a window or a shop. The lamps that a shop throws on the quay count the same way (things/night/wharf.mjs).
+float chance(int s, int k) { return float((((s * 167 + k * 59 + 13) & 255) * 181 + 77) & 255) / 255.0; }
+int seedAt(vec2 p, int k) { ivec2 r = ivec2(floor(p * 0.03)); return (r.x * 73 + r.y * 151 + k * 37 + 11) & 255; }
+void shine(inout vec3 c, inout float glow, inout float flag, vec3 l, float g) { float m = most(l); if (m * g > 0.0) { c = mix(c, l / m, g); glow = m * g; flag = 0.0; } } // l: what comes out of the room, g: how much of the point is glass
 void main() {
   if (vFade < 0.999 && faded(uFrameNo)) discard;
   int kind = int(vMat.z + 0.5); float ppm = 0.5 * uRes.y * uProj.y / length(vWorld - uCam); if (kind > 31) { if (float(kind >> 5) * 0.12 * ppm < 2.2) discard; kind &= 31; } // slivers give way to lines
@@ -77,10 +82,24 @@ void main() {
         float v = gy / A.w, e = max(fw.y / A.w, 0.004), sh = hash12(floor(vObj.xz * 0.03) + 5.0); bar = 1.0 - (1.0 - bar) * (1.0 - bars(gy - A.w * 0.74, 50.0, 0.08, fw.y)); float goods = smoothstep(0.35, 0.75, vnoise(vec2(uv.x * 2.7 + h * 20.0, gy * 2.4))) * smoothstep(0.66, 0.42, v) * k; gl = mix(vec3(0.045, 0.043, 0.04), mix(vec3(0.24, 0.14, 0.075), vec3(0.11, 0.15, 0.17), h), goods * 0.8); gl += vec3(0.22, 0.19, 0.14) * k * step(0.82, vnoise(vec2(uv.x * 5.0, 3.0))) * smoothstep(0.03, 0.0, abs(v - 0.86));
         vec3 acc = sh < 0.25 ? vec3(0.045, 0.105, 0.08) : sh < 0.5 ? vec3(0.04, 0.07, 0.14) : sh < 0.75 ? vec3(0.17, 0.04, 0.032) : base * 0.55; float low = 1.0 - smoothstep(0.17 - e, 0.17 + e, v); gl = mix(gl, acc, low); if (v < 0.17) bar = max(bar, 0.6); }
       if (C.y > 1.5) { gl = vec3(0.028, 0.027, 0.025) * (0.6 + 0.8 * n1) + vec3(0.09) * k * step(0.5, h) * smoothstep(0.5, 0.0, abs(gy - 0.45)) * smoothstep(0.35, 0.6, vnoise(vec2(uv.x * 0.55, h * 9.0))); bar = 0.0; }
-      vec3 fr = mix(base * 1.2, vec3(0.62, 0.60, 0.55), 0.45); c = mix(c, fr, sat(all - win)); c = mix(c, mix(gl, fr, bar), win); c *= 1.0 - 0.35 * mid(uv.x, A.x, A.z + 0.2, fw.x) * bars(uv.y - B.x + B.y + 0.10, A.y, 0.10, fw.y); float g = win * (1.0 - bar); if (C.y > 1.5) rough = 0.9; else if (g > 0.75) { flag = ${FLAG.GLASS}.0; rough = 0.05; } else rough = mix(0.8, 0.25, g); }
+      vec3 fr = mix(base * 1.2, vec3(0.62, 0.60, 0.55), 0.45); c = mix(c, fr, sat(all - win)); c = mix(c, mix(gl, fr, bar), win); c *= 1.0 - 0.35 * mid(uv.x, A.x, A.z + 0.2, fw.x) * bars(uv.y - B.x + B.y + 0.10, A.y, 0.10, fw.y); float g = win * (1.0 - bar); if (C.y > 1.5) rough = 0.9; else if (g > 0.75) { flag = ${FLAG.GLASS}.0; rough = 0.05; } else rough = mix(0.8, 0.25, g);
+      if (uNight > 0.0 && g > 0.0) { // three windows are one shop, four one restaurant. In a garage the lamps burn all night; who works in a shed or a museum has mostly gone home
+        bool shop = w == ${WIN_ID.shop}, sells = shop || w == ${WIN_ID.ribbon}, park = C.y > 1.5, work = w == ${WIN_ID.shed} || w >= ${WIN_ID.ferry} && w <= ${WIN_ID.port} || w >= ${WIN_ID.lounge}; float v = sat(gy / A.w), one = A.x * (shop ? 3.0 : sells ? 4.0 : 1.0), i = floor(uv.x / one), see = sat(1.6 - 1.2 * max(fw.x / one, fw.y / A.y));
+        int s = seedAt(vObj.xz + vec2(Nn.z, -Nn.x) * ((i + 0.5) * one - uv.x), int(i) + (sells ? 0 : 5 * int(cell.y))); float many = park ? 1.0 : sells ? shopsLit() : work ? officeLit(false) : homesLit(), on = step(uSunDir.y, 0.004 - 0.012 * chance(s, 8)) * mix(many, sells ? max(step(chance(s, 6), many), 0.07 * step(chance(s, 9), 0.5)) : step(chance(s, 7), many), see);
+        vec3 l = park ? vec3(1.12, 0.975, 0.78) * ${LAMP_OFFICE} * uNight * (0.12 + 2.5 * see * mid(uv.x, A.x, 1.2, fw.x) * (1.0 - smoothstep(0.02, 0.03 + fw.y / A.w, abs(v - 0.84)))) : sells ? mix(SHOPLAMP * 0.8, shopLampOf(chance(s, 5)), see) * shopLamps() * (shop ? 1.0 : 0.45) : mix(OFFICELAMP, lampOf(chance(s, 5)), see) * uNight * ${LAMP_HOME}; // a garage: its ceiling and the tubes under it
+        shine(c, oaux, flag, l * on * (park ? vec3(1.0) : shop ? mix(vec3(0.36, 0.35, 0.33), max(gl * 1.7, vec3(0.05)), 0.75 * smoothstep(0.66, 0.42, v)) * (0.7 + 0.5 * v) : mix(vec3(0.34, 0.33, 0.31), gl * 2.0, 0.4) * (0.6 + 0.6 * v)), g * (shop ? smoothstep(0.15, 0.19, v) : 1.0)); } }
     else rough = sat(rough + 0.1 * (n1 - 0.5)); }
   else if (${is('DOOR')}) { c *= (0.86 + 0.2 * n1) * (1.0 - 0.32 * bars(uv.y, 0.12, 0.03, fw.y)); c = mix(c, vec3(0.10, 0.08, 0.06), 0.35 * smoothstep(0.55, 0.85, vnoise(vec2(uv.x * 1.3, uv.y * 0.5 + 2.0)))); rough = 0.6; }
-  else if (${is('GLASS')}) { float k = aux > 0.0 ? smoothstep(0.7, 2.6, aux * 4.0 * ppm) : 1.0; c = mix(vec3(0.17), c * (0.8 + 0.4 * n1), k); flag = k > 0.5 ? ${FLAG.GLASS}.0 : 0.0; rough = mix(0.5, 0.05, k); } // aux: height of the pane in 4 m; tiny ones turn grey
+  else if (${is('GLASS')}) { float k = aux > 0.0 ? smoothstep(0.7, 2.6, aux * 4.0 * ppm) : 1.0; c = mix(vec3(0.17), c * (0.8 + 0.4 * n1), k); flag = k > 0.5 ? ${FLAG.GLASS}.0 : 0.0; rough = mix(0.5, 0.05, k); // aux: height of the pane in 4 m; tiny ones turn grey
+    if (uNight > 0.0) { // whoever sails has the lamps on in the saloons, and none in the wheelhouse above, or nobody could see out of it; at the berths one boat in ten is lived in; on old ships and under skylights a lamp is left on here and there
+      #ifdef MOVING
+      float on = step(vObj.y, 7.7);
+      #elif defined(INSTANCED)
+      float on = step(vSeed, 0.1) * 0.5;
+      #else
+      float on = step(chance(seedAt(vObj.xz * 4.0, 3), 7), 0.25) * 0.4;
+      #endif
+      shine(c, oaux, flag, OFFICELAMP * uNight * ${LAMP_OFFICE} * 0.8 * on, 1.0); } }
   else if (${is('SAIL')}) { // cross-cut cloth: panel seams, a little creasing, and sun glowing through from behind
     float seam = bars(uv.y, 0.95, 0.03, fw.y); c *= (0.965 + 0.05 * vnoise(vec2(uv.x * 1.2, uv.y * 0.35))) * (1.0 - 0.20 * seam) * (1.0 - 0.04 * mod(floor(uv.y / 0.95), 2.0)); vec3 V = normalize(uCam - vWorld); if (dot(N, V) < 0.0) N = -N; float thru = max(-dot(N, uSunDir), 0.0); oaux = thru * lum(uSunCol) / uGain * 0.42 / PI; rough = 0.7; }
   else if (${is('SAND')}) { c *= (0.86 + 0.22 * big) * (0.93 + 0.14 * n1) * (0.95 + 0.1 * n2); float wet = smoothstep(1.75, 1.25, vObj.y + 0.3 * (big - 0.5)); c *= 1.0 - 0.52 * wet; rough = mix(0.95, 0.35, wet); }
