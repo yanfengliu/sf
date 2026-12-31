@@ -10,17 +10,17 @@ import { store } from '../store.js';
 const { hypot, max, min, abs, asin, PI } = Math, sat = x => max(0, min(1, x)), WAKE = 25, SLEEP = 40, JUMP = 12, CLOSE = 6.5, CUT = 0.35;
 const built = what => new Promise((ok, no) => { const w = new Worker(new URL('./build.worker.js', import.meta.url), { type: 'module' }); w.onerror = e => no(new Error(what + ': ' + e.message)); w.onmessage = ({ data }) => { w.terminate(); console.log('[sf] ' + what + ' of the city: built in', Math.round(data.ms), 'ms, away from the page'); ok(data); }; w.postMessage(what); });
 class Town {
-  constructor(sf) { this.sf = sf; this.engine = sf.engine; this.store = store(sf.engine); this.near = Infinity; this.looked = -1e9; this.seen = new Map(); this.list = []; this.flying = []; this.k = 1; this.cut = -1e9; this.sure = false; sf.engine.sets.push(this); }
-  main() {} shadow() {} flush() { this.update(0, frame.uTime.value); }
+  constructor(sf) { this.sf = sf; this.engine = sf.engine; this.store = store(sf.engine); this.near = Infinity; this.looked = -1e9; this.seen = new Map(); this.list = []; this.flying = []; this.k = 1; this.cut = -1e9; this.sure = false; this.again = -Infinity; this.tries = 0; sf.engine.sets.push(this); }
+  main() {} shadow() {} flush() { try { this.update(0, frame.uTime.value); } catch (err) { this.failed = true; this.rest(); console.error('[sf] bees', err); } } // nobody hangs in the air then, and the pictures go on
 
   look(e) { let q = Infinity; for (const L of [this.store.flowers, this.store.blooms]) for (const { m } of L) { const x = m[12] - e.x, y = m[13] - e.y, z = m[14] - e.z, d = x * x + y * y + z * z; if (d < q) q = d; } this.near = Math.sqrt(q); }
-  async load() {
-    const [{ Swarm }, { openSpecks }, got, { hydrangeaLods }] = await Promise.all([import('./swarm.js'), import('./bee/specks.js'), built('town'), import('../hydrangea.js')]), s = new Swarm({ shoots: v => hydrangeaLods.last[v].S, seats: got.seats }); this.specks = await openSpecks(this.engine, got); this.swarm = s; this.plants();
-    const [{ Flight }, { openButterflies }, more] = await Promise.all([import('./butterfly/flight.js'), import('./butterfly/look.js'), built('butterfly')]); this.wings = await openButterflies(this.engine, more); this.Flight = Flight;
-  }
+  async bees() { const [{ Swarm }, { openSpecks }, got, { hydrangeaLods }] = await Promise.all([import('./swarm.js'), import('./bee/specks.js'), built('town'), import('../hydrangea.js')]), s = new Swarm({ shoots: v => hydrangeaLods.last[v].S, seats: got.seats }); this.specks = await openSpecks(this.engine, got); this.swarm = s; this.plants(); }
+  async butterflies() { const [{ Flight }, { openButterflies }, more] = await Promise.all([import('./butterfly/flight.js'), import('./butterfly/look.js'), built('butterfly')]); this.wings = await openButterflies(this.engine, more); this.Flight = Flight; }
+  // What cannot be fetched is left out for half a minute and then asked for again, five times at most; the bees do not wait for the butterflies
+  async load() { if (!this.swarm) await this.bees(); if (!this.Flight) await this.butterflies(); }
   plants() { const { flowers, blooms } = this.store; this.count = flowers.length + blooms.length; this.job = this.swarm.planting([...flowers.map(f => ({ name: 'hydrangea', ...f })), ...blooms]); this.flight = null; if (this.sure) while (!this.job.next().done); }
-  start() { return this.loading ??= this.load().catch(err => { this.failed = true; console.error('[sf] bees', err); }); }
-  async all() { this.sure = true; await this.start(); if (!this.failed) while (!this.job.next().done); this.now = null; return this; }
+  start() { if (performance.now() < this.again || this.tries > 4) return; return this.loading ??= this.load().catch(err => { this.loading = null; this.tries++; this.again = performance.now() + 30000; console.error('[sf] bees', err); }); }
+  async all() { this.sure = true; await this.start(); if (this.swarm) while (!this.job.next().done); this.now = null; return this; }
 
   // The light of the hour. When somebody turns the clock, all of them fade away and those of the new hour come.
   light(dt) {
@@ -34,7 +34,7 @@ class Town {
     for (const b of rule.at(clock, this.eye, this.sure)) { const T = b.trip; let from = this.seen.get(T); if (from === undefined) this.seen.set(T, from = fresh || clock - T.begin < 1 || b.d > late ? -1e9 : b.d < near ? Infinity : clock); b.fade *= sat((clock - from) / 1.2) * max(0, this.k); if (b.fade > 0.01) { b.now = rule.pose(T, clock); b.was = step > 0 ? rule.pose(T, clock - step) : b.now; out.push(b); } } return out;
   }
   update(dt, clock) {
-    if (this.failed || clock === this.now) return; const e = this.engine.camera.position, F = this.sf.film?.F; this.now = this.clock = clock; if (F) { this.rest(); this.gone = true; return; }
+    if (this.failed || clock === this.now) return; const e = this.engine.camera.position, film = this.sf.film?.on; this.now = this.clock = clock; if (film) { this.rest(); this.gone = true; return; } // a film brings its own; once it is closed it stays loaded (film.F), but these come back
     if (abs(clock - this.looked) > 0.5) { this.looked = clock; this.look(e); if (this.near < WAKE) this.start(); } if (!this.swarm || this.near > SLEEP) { if (this.list.length + this.flying.length) this.rest(); return; }
     const S = this.swarm, step = max(0, frame.uTime.value - frame.uPrevTime.value), was = this.eye; this.eye = [e.x, e.y, e.z]; if (this.gone || was && hypot(e.x - was[0], e.y - was[1], e.z - was[2]) > JUMP) { this.gone = false; this.cut = clock; this.seen.clear(); }
     if (!this.job.done) { this.job.done = this.job.next().done; if (!this.job.done) return; } if (this.count !== this.store.flowers.length + this.store.blooms.length) this.plants(); this.light(dt || step); if (this.Flight && !this.flight) { this.flight = new this.Flight(S); this.flight.light(this.hour); }
