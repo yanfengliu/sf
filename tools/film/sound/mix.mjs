@@ -1,5 +1,5 @@
 // Puts the layers together. At any moment one thing leads: it keeps its place, and everything else steps back a little for as long as it really sounds. Then the whole is brought to its loudness, the peaks stay below their line, and with the closing lid everything is still.
-import { LEVELS, LOUD, TOP } from './levels.mjs'; import { RATE, STEP, clamp, dB, mix, points, ramp, soft, toDb } from './dsp.mjs'; import { stereo } from './space.mjs'; import { brake, course, lufs, loudness, powers } from './loud.mjs';
+import { LEVELS, LOUD, TOP } from './levels.mjs'; import { RATE, STEP, clamp, dB, high, mix, points, ramp, soft, toDb } from './dsp.mjs'; import { stereo } from './space.mjs'; import { brake, course, lufs, loudness, powers } from './loud.mjs';
 const { max, min, exp, sqrt, floor, round } = Math;
 
 // Who leads from when on, read from the film: [second, [layers], how many decibels the others step back]. Two names: both lead together.
@@ -21,7 +21,7 @@ const trimmed = X => { let a = Infinity, b = -1; for (const s of ['L', 'R']) { c
 export function mixer(S, { dry = false } = {}) {
   const all = new Map(), m = points(S.N);
   return {
-    add(name, X, level = 0) { const P = powers(X), C = course(X, 0.4, P); all.set(name, { X: trimmed(X), g: dB(level), C }); return C.map(v => v + level); },
+    add(name, X, level = 0, P = powers(X)) { const C = course(X, 0.4, P); all.set(name, { X: trimmed(X), g: dB(level), C }); return C.map(v => v + level); },
     done() {
       const sum = stereo(S.N), L = leads(S), T = i => min(S.T, i * STEP / RATE), names = [...Object.keys(LEVELS).filter(k => all.has(k)), ...[...all.keys()].filter(k => !(k in LEVELS))]; // always in the same order, whoever is ready first
       const lead = new Float32Array(m), back = new Float32Array(m), who = new Array(m); { const loud = new Float32Array(m); let q = 0; for (let i = 0; i < m; i++) { const t = T(i); while (q + 1 < L.length && L[q + 1][0] <= t) q++; who[i] = L[q]; let v = -120; for (const n of L[q][1]) { const c = all.get(n); if (c) v = max(v, c.C[min(c.C.length - 1, floor(t * 10))] + toDb(c.g)); } loud[i] = v; back[i] = L[q][2] * soft((v + 52) / 16); } // nobody steps back for somebody who is silent
@@ -29,11 +29,12 @@ export function mixer(S, { dry = false } = {}) {
       const share = new Map(); for (const name of names) { const { X, g } = all.get(name); if (!X) continue; const c = new Float32Array(m); share.set(name, c); if (dry) c.fill(g); else { for (let i = 0; i < m; i++) c[i] = who[i][1].includes(name) ? 0 : 1; for (let i = 1; i < m; i++) c[i] = c[i - 1] + (1 - exp(-STEP / RATE / 0.16)) * (c[i] - c[i - 1]); for (let i = m - 2; i >= 0; i--) c[i] = c[i + 1] + (1 - exp(-STEP / RATE / 0.12)) * (c[i] - c[i + 1]); for (let i = 0; i < m; i++) c[i] = g * dB(-back[i] * c[i]); }
         for (const s of ['L', 'R']) { const x = X[s], y = sum[s]; for (let i = 0; i < x.length; i++) { const p = X.at + i, k = p / STEP | 0, f = p / STEP - k; y[p] += x[i] * (c[k] + (c[k + 1] - c[k]) * f); } } }
       if (dry) return { ...sum, braked: 0, gain: 0, leads: L };
+      for (const s of ['L', 'R']) sum[s] = high(sum[s], 30, 0.7); // what no loudspeaker gives back only moves its membrane
       // the lid: from its first movement on everything fades, and when it is shut there is nothing left
       const a = S.M.lidFrom, b = S.M.lid; for (const s of ['L', 'R']) { const y = sum[s]; for (let i = 0; i < 240; i++) y[i] *= i / 240; if (a && b) for (let i = round(a * RATE); i < y.length; i++) { const u = (i / RATE - a) / (b - a); y[i] *= u >= 1 ? 0 : (1 - soft(u)) ** 1.5; } else for (let i = 0; i < 2400; i++) y[y.length - 1 - i] *= i / 2400; }
       const heard = {}; let gain = 0, braked = 0; for (let k = 0; k < 2; k++) { const l = loudness(sum); if (l < -100) break; const g = LOUD - l; gain += g; for (const s of ['L', 'R']) { const y = sum[s]; for (let i = 0; i < y.length; i++) y[i] *= dB(g); } braked = min(braked, brake(sum, TOP - 0.1)); if (Math.abs(LOUD - loudness(sum)) < 0.15) break; }
       for (const [name, c] of share) heard[name] = all.get(name).C.map((v, i) => max(-120, v + toDb(c[min(m - 1, round((i + 0.5) * 0.1 * RATE / STEP))]) + gain)); // what of each layer is left in the end, in LUFS over 0.4 s, ten times a second
-      return { ...sum, braked, gain, leads: L, heard };
+      return { ...sum, braked, gain, leads: L, heard, parts: names.filter(k => share.has(k)).map(name => ({ name, ...all.get(name).X, c: share.get(name), g: dB(gain) })) }; // parts: each layer from sample `at` on, times its curve c, times g
     },
   };
 }

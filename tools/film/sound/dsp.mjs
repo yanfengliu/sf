@@ -64,8 +64,8 @@ export const between = (x, p) => { const i = floor(p), u = p - i, n = x.length; 
 export function tape(x, rate, n = Infinity) {
   const c = isCurve(rate), y = new Float32Array(min(n, c ? n : ceil(x.length / rate) + 4)); let p = 0, k = 0; const m = y.length; for (let i = 0; i < m; k++) { let r = c ? rate[min(k, rate.length - 1)] : rate; const d = c ? (rate[min(k + 1, rate.length - 1)] - r) / STEP : 0, e = min(m, i + STEP); for (; i < e; i++) { if (p >= x.length + 2) return y.subarray(0, i); y[i] = between(x, p); p += r; r += d; } } return y;
 }
-// Sounds that ring: L is a list of [hertz, strength, seconds until 60 dB quieter, phase]. The attack takes `soft` seconds.
-export function ring(L, dur, softness = 0) {
+// Sounds that ring: L is a list of [hertz, strength, seconds until 60 dB quieter, phase]. The blow itself takes `softness` seconds, and never no time at all: that would be a click.
+export function ring(L, dur, softness = 0.00025) {
   const n = secs(dur), y = new Float32Array(n); for (const [f, a, t60, ph = 0] of L) { if (f >= 21000 || f <= 0) continue; const w = TAU * f / RATE, d = exp(-6.9078 / (t60 * RATE)), c = cos(w) * d, s = sin(w) * d; let u = cos(ph) * a, v = sin(ph) * a; const e = min(n, secs(t60 * 1.6)); for (let i = 0; i < e; i++) { y[i] += v; const t = u * c - v * s; v = u * s + v * c; u = t; } }
   if (softness) { const m = min(n, secs(softness)); for (let i = 0; i < m; i++) y[i] *= 0.5 - 0.5 * cos(PI * i / m); } const m = min(n, 480); for (let i = 0; i < m; i++) y[n - 1 - i] *= i / m; return y;
 }
