@@ -8,6 +8,7 @@ export const PARTS = {
   walls: async (sf, soft) => (await import('./buildings/walls.js')).open(sf, soft), // bricks one could touch, on the houses within some metres of the lens
   bees: async sf => { const t = await (await import('./assets/garden/small/town.js')).town(sf); return (dt, clock) => t.update(dt, clock); }, // bees and bumblebees at the flower beds, now and then a butterfly
   cats: async (sf, soft) => { const c = await (await import('./assets/cats.js')).town(sf, soft); return (dt, clock) => c.update(dt, clock); }, // on garden walls and before street doors, none in busy streets; hidden while a film runs
+  leaves: async (sf, soft) => { await (await import('./assets/trees.js')).closeUp?.(sf, soft); }, // every leaf by itself in the crowns next to the lens, fallen ones round the trees
 };
 
 const nap = ms => new Promise(ok => setTimeout(ok, ms)), quiet = () => new Promise(ok => globalThis.requestIdleCallback ? requestIdleCallback(ok, { timeout: 2000 }) : setTimeout(ok, 20));
