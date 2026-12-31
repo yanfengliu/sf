@@ -22,5 +22,5 @@ export class Part {
 export class Levels {
   constructor(list, fade = 0.12) { this.list = list; this.wide = fade; }
   // far: metres to the camera, by a lens of 50 degrees
-  show(far) { const { list: L, wide } = this; let l = 0; while (l < L.length && far > L[l].far) l++; for (const [i, q] of L.entries()) { let a = 0; if (i === l) { const t = (q.far - far) / (q.far * wide); a = t < 1 && i + 1 < L.length ? Math.max(0.001, t) : 1; } else if (i === l + 1) { const p = L[l], t = (p.far - far) / (p.far * wide); a = t < 1 ? -Math.max(0.001, t) : 0; } for (const p of q.parts) p.fade(a); } return l; }
+  show(far) { const { list: L, wide } = this, A = new Map(); let l = 0; while (l < L.length && far > L[l].far) l++; for (const [i, q] of L.entries()) { let a = 0; if (i === l) { const t = (q.far - far) / (q.far * wide); a = t < 1 && i + 1 < L.length ? Math.max(0.001, t) : 1; } else if (i === l + 1) { const p = L[l], t = (p.far - far) / (p.far * wide); a = t < 1 ? -Math.max(0.001, t) : 0; } for (const p of q.parts) A.set(p, A.get(p) ? 1 : a); } for (const [p, a] of A) p.fade(a); return l; } // what belongs to both stays whole while they change
 }
