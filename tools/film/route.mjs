@@ -192,6 +192,7 @@ round(58.7, E1, .74, SEEN, 4, { fill: .45, speed: .25 }, add(E1, [0, -.03, 0]));
 // the last second the lens is tied to the eye itself
 [[59.1, .31, .16, 9], [59.5, .125, .042, 18], [60, .058, .0115, 36]].forEach(([t, d, fill, f]) => key(t, { at: [0, 0, -d], look: [0, 0, 0], on: 'home.eye-left', fill, f, ...(t === 59.5 ? { speed: .25 } : {}), ...(t === 60 ? { hour: 21.2 } : {}) }));
 for (const [t, hold, lift] of [[0, 0, 0], [16.9, 0, 0], [17.8, .5, .25], [20.0, .5, .25], [20.6, .1, .1], [22.9, .1, .1], [23.3, .45, .3], [25.4, .45, .3], [26.0, .1, .1], [29.95, .1, .1], [30.7, .6, .38], [33.7, .6, .38], [36.1, .6, .3], [37.0, .15, .1], [47.8, .1, .1], [48.9, .45, .15], [51.6, .45, .15], [53.4, .2, .2], [58, 0, 0]]) key(t, { hold, lift }); // the street behind the windows of a room, lit rooms behind windows at dusk
+for (const [t, ev] of [[0, 0], [43.1, 0], [43.7, -.8], [45.4, -.8], [46.3, 0]]) key(t, { ev }); // the sun stands in the picture: darker, or its sky burns out to plain yellow
 key(6.5, { lean: 0 }); key(7.3, { lean: 1 }); key(20.3, { lean: 0 });  key(26.65, { lean: 0 }); key(27.75, { lean: .8 }); key(29.25, { lean: .8 }); key(29.95, { lean: .35 }); key(30.4, { lean: 0 }); key(51.25, { lean: 0 }); key(52.3, { lean: .8 }); key(56.8, { lean: 0 });
 P.sort((a, b) => a.t - b.t);
 // Where the minute goes: seconds as written above -> seconds of the film
@@ -271,7 +272,7 @@ const shots = [
   { name: 'The eye', length: clock(7.05), day: 179, hour: 5.87, through: true, fade: { in: .25 } }, // changes while the lens turns through the trees: the light is still that of the first hour, but below it is a morning with people on their way to work and tai chi in Washington Square
   { name: 'Lombard Street', length: +(clock(41.7) - clock(7.05)).toFixed(3), day: 179, hour: 8.2, through: true },
   { name: 'A day', length: +(clock(47.1) - clock(41.7)).toFixed(3), day: 179, hour: 20.8, through: true },
-  { name: 'Lanterns', length: +(60 - clock(47.1)).toFixed(3), day: 190, hour: 20.97, /* a Saturday: half as many people again on Grant Avenue as on the Tuesday */ fade: { out: .3 }, events: [{ t: +(57.3 - clock(47.1)).toFixed(3), say: '© OpenStreetMap contributors, City and County of San Francisco, USGS', place: 'corner', for: 2.5, size: .55 }] },
+  { name: 'Lanterns', length: +(60 - clock(47.1)).toFixed(3), day: 190, hour: 20.97, through: true, /* a Saturday: half as many people again on Grant Avenue as on the Tuesday */ fade: { out: .3 }, events: [{ t: +(57.3 - clock(47.1)).toFixed(3), say: '© OpenStreetMap contributors, City and County of San Francisco, USGS', place: 'corner', for: 2.5, size: .55 }] },
 ];
 // Where those stand who carry the lens, at second w of the city since the film began (F: the film as filmOf makes it): good enough to judge the way without the city (look.mjs)
 const drives = (p, h, down, v, t) => (w, F) => { const s = v * (w - F.world(t)), a = [sin(h * D) * cos(down * D), -sin(down * D), -cos(h * D) * cos(down * D)]; return frameOf({ at: p.map((c, i) => c + a[i] * s), ahead: a }); };
