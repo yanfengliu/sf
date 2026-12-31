@@ -1,0 +1,10 @@
+// Things people have in their hands at home, besides those of the kitchen (goods.kitchen.js). Frames as in goods.table.js: flat things have x to the reader's right, y up the page, z towards the eyes.
+import { Shape, M, tools } from './shapes.js'; const { loft, sheet } = tools, make = f => fine => { const s = new Shape(); f(s, fine, fine ? 1 : 0); return s; };
+const { exp, abs, min, max } = Math;
+export const HOME = {
+  // A pencil, held like the pen: its point .0345 below the fingers, six sides, a rubber at the end.
+  pencil: make((s, f) => { loft(s, [[0, -.0345, 0, .0004, .0004], [0, -.0310, 0, .0009, .0009]], f ? 8 : 4, M.BLACK); loft(s, [[0, -.0312, 0, .0009, .0009], [0, -.0170, 0, .0036, .0036]], f ? 12 : 6, M.PALE); loft(s, [[0, -.0172, 0, .0037, .0037], [0, .1080, 0, .0037, .0037]], 6, M.YELLOW); loft(s, [[0, .1080, 0, .0038, .0038], [0, .1180, 0, .0038, .0038]], f ? 12 : 6, M.ALU); loft(s, [[0, .1180, 0, .0034, .0034], [0, .1245, 0, .0033, .0033], [0, .1255, 0, .0022, .0022]], f ? 12 : 6, M.RED); }),
+  // An exercise book lying open. The origin is the middle of the right page, which is written on; the fold lies .097 to its left. Its paper is .0052 above the table, away from the fold.
+  copybook: make((s, f) => { const W = .190, H = .247, x0 = -.097, n = f ? 14 : 5; s.plate(x0, 0, W * 2 + .008, H + .006, 0, .0014, .003, .0003, [M.BLUE, M.BLUE, M.BLUE], 1);
+    const leaf = (d, h, m) => { const top = x => .0014 + (h - .0014) * (1 - exp(-x / .011)) + .0018 * exp(-(((x - .030) / .024) ** 2)) * (d < 0 ? 1.6 : .35); sheet(s, (u, v) => { const x = W * u ** 1.6 + .0004; return [x0 + d * x, (d > 0 ? v - .5 : .5 - v) * H, top(x)]; }, n, 2, m); for (const y of [-1, 1]) sheet(s, (u, v) => { const x = W * u ** 1.6; return [x0 + d * x, y * H / 2, .0014 + (top(x) - .0014) * v]; }, n, 1, M.PAPER); sheet(s, (u, v) => [x0 + d * (W + .0004), (u - .5) * H, .0014 + (top(W) - .0014) * v], 2, 1, M.PAPER); }; leaf(1, .0052, M.NOTES); leaf(-1, .0046, M.NOTES); }),
+}; void abs; void min; void max;
