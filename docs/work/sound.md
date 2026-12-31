@@ -42,6 +42,7 @@ Slow motion pulls the sounds of the city down like a slowed tape, but not all th
 - Bee (`layers/bee.mjs`): 230 strokes a second (honeybees: 210 to 240), two pushes of air for each. In slow motion there are fewer strokes, down to a purr of which one hears every one. It sways as it turns, and is brought forward on its flight to the car, because the eye follows it there.
 - Electric car and the line before and behind it (`layers/car.mjs`): the orders of a motor with a gear of 9 to 1, the soft chord that warns people at walking pace, a brick under the tyres every ten centimetres, a relay as indicator, leather. The four others idle.
 - Cable car (`layers/cable.mjs`): the rope in its trough, the lever's pawl from the car's own movement, jaws that take hold, wheels, and a bronze dish of 26.5 cm with tones at 1 to 2.6 to 4.8 to 7.5, each of them double.
+- Those who ride on it (`riders` in `layers/voices.mjs`): each cheers or laughs from the seat under whose name the film has them, slowed down with the car. The child on the bench alone moves by the seconds of the film: as its hand goes up towards the parrot it says "oh!" in its own voice, half hidden behind grip and wings, and is done half a second before the bell strikes again.
 - Church (`layers/bells.mjs`): one stroke of a bell of about a ton: hum, prime, minor third, fifth, octave and the row above, in pairs that beat. Its pitch falls as we pass.
 - Fog horns (same file): the bridge has two tones in the middle and a lower one at the south tower, as the bridge district describes them. Their notes are published nowhere; ours are estimated from the length of the trumpets. A little more of their overtones is left than two kilometres of air would leave, so that a small loudspeaker plays them too. The one at noon has the water to itself for half a second, then the gulls answer.
 - Bridge (`layers/bridge.mjs`): since its railing was renewed in 2020 it sings in a west wind, between 280 and 700 Hz, mostly near 440. The chord goes with us over the evening city until the first window.
@@ -66,7 +67,7 @@ The browser that records the films also packs the sound: AAC, 192 kbit/s, two si
 ## What only an ear can judge
 
 - Whether the parrots sound like parrots or like a machine that screams. Their figures are right; charm is not a figure.
-- Whether voices without words are pleasant or uncanny, most of all where time is slow: on the stairs from 14 to 20 s and in the cable car.
+- Whether voices without words are pleasant or uncanny, most of all where time is slow: on the stairs from 14 to 20 s and in the cable car. There the child's "oh!" at 24.7 s is not slowed; if that stands out, take `true` from its line in `riders` and it is slowed like the others.
 - Whether one makes out "Telegraph Hill" behind the last pane at 50.6 s, and whether the answer of our parrot at 51.4 s is understood as one. Both are pleasant if they are and do no harm if they are not.
 - Whether the bee inside the car is close enough to be exciting and far enough not to annoy.
 - Whether the wind reads as speed. It was an even hiss once; since then it is quieter, darker and has gaps.
