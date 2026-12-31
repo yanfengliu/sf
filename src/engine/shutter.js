@@ -8,10 +8,14 @@ import { Smear } from './smear.js';
 //   engine.shutter.lens = { wide, focus }  how wide the lens is open and where it is sharp, in metres: lamps out of focus become discs and not a handful of dots, see lens.js. The camera then has to look through engine.shutter.pieces(n), one after the other. null: moments are added as they are
 //   engine.shutter = null                  and dispose() it
 // While it is set, render() hands every moment to add() and goes on to brightness, glare and development only with the last one. The light is averaged before it becomes a picture, so a lamp in motion draws a bright line.
+// Leaves, hair and whatever is just appearing are drawn as dots, a different set of them in every frame (ign() in common.js), and a few frames later the eye sees half a leaf. A film picture has just its n moments for that: so the sets are chosen for them, and n moments show n even steps of it. As the frames come by themselves, 8 of them fall into five steps, and a grid of dots remains. -> the frame number for moment i of this picture; close to whole numbers, for whoever counts with them
+const TURN = 5.588238 * (0.06711056 + 0.00583715) * 53, common = (a, b) => (b ? common(b, a % b) : a);
+export function beat(i, n, picture) { let k = Math.max(1, Math.round(n * 0.618034)); while (common(k, n) > 1) k++; const from = picture % Math.max(1, Math.floor(64 / n)) * n, d = ((i * k % n) / n - TURN * i) % 1; return from + i + (d < -0.5 ? d + 1 : d > 0.5 ? d - 1 : d) / TURN; }
 export class Shutter {
   constructor(n = 1) { this.lens = null; this.n = n; this.i = 0; this.frame = 0; this.dt = 1 / 60; this.share = 0.5; this.shift = 1; this.pMean = new Pass('in vec2 vUv; out vec4 o; uniform sampler2D tSum, tNew; uniform vec2 uK; void main() { vec3 c = min(max(textureLod(tNew, vUv, 0.0).rgb, vec3(0.0)), vec3(6.0e4)); if (uK.x < 1.0) c = mix(textureLod(tSum, vUv, 0.0).rgb * uK.y, c, uK.x); o = vec4(c, 1.0); }', { tSum: { value: null }, tNew: { value: null }, uK: { value: new THREE.Vector2(1, 1) } }, { name: 'shutter' }); }
   // Many moments smooth out edges and noise by themselves; with few of them each still leans on those before it.
   get raw() { return this.n >= 8; }
+  get beat() { return beat(this.i, this.n, this.frame); }
   open(n = this.n, dt = this.dt, share = this.share) { this.n = Math.max(1, n); this.i = 0; this.dt = dt; this.share = share; }
   // Where to look through the lens, for each of n moments: [{ t, x, y }]
   pieces(n = this.n) { return this.cut?.length === n ? this.cut : this.cut = pieces(n); }

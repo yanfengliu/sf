@@ -21,9 +21,9 @@ const SKYUV = /* glsl */`
 vec2 skyUV(vec3 d, vec3 s) { float el = asin(clamp(d.y, -1.0, 1.0)); float v = 0.5 + 0.5 * sign(el) * sqrt(abs(el) / (PI * 0.5)); float az = atan(d.z, d.x) - atan(s.z, s.x); return vec2(fract(az / (2.0 * PI)), v); }
 `;
 export const SKY_SAMPLE = SKYUV + /* glsl */`
-uniform sampler2D tSky; uniform vec3 uSun, uSunCol; uniform float uSunE;
-// Film and camera sensors record a deeper blue than the bare spectrum gives; away from the hazy horizon the visible sky gets that extra depth.
-vec3 skyRadiance(vec3 d) { vec3 c = textureLod(tSky, skyUV(d, uSun), 0.0).rgb * uSunE; float k = smoothstep(0.0, 0.32, d.y); return max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + 0.36 * k) * mix(vec3(1.0), vec3(1.04, 0.95, 1.07), k), 0.0); }
+uniform sampler2D tSky; uniform vec3 uSun, uSunCol; uniform float uSunE, uPale;
+// Film and camera sensors record a deeper blue than the bare spectrum gives; away from the hazy horizon the visible sky gets that extra depth. uPale: 0 by day, 1 at night, when both film and eye lose the colours of what is dark.
+vec3 skyRadiance(vec3 d) { vec3 c = textureLod(tSky, skyUV(d, uSun), 0.0).rgb * uSunE; float k = smoothstep(0.0, 0.32, d.y); return max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + k * mix(0.36, -0.28, uPale)) * mix(vec3(1.0), vec3(1.04, 0.95, 1.07), k * (1.0 - uPale)), 0.0); }
 // How far below the level line sea and sky meet for an eye that is so high: the sea sinks by r r / 14600 km beyond eight kilometres (src/world/water.js). The sky was made for an eye at the shore, so its horizon is let down to that line.
 float horizonDip(float high) { return 2.0 * (sqrt(6.4e7 + 1.46e7 * max(high, 0.0)) - 8000.0) / 1.46e7; }
 vec3 skyward(vec3 d, float high) { float dip = horizonDip(high), y = d.y + dip; return vec3(d.x, max(y - dip * smoothstep(0.0, 0.35, y), 0.0021), d.z); }
@@ -36,9 +36,17 @@ uniform vec3 uRim[3], uHalo; uniform vec4 uDisc;
 vec3 aureole(vec3 d) { float c = dot(d, uSun), a = degrees(c > 0.999 ? max(length(d - uSun), 0.0047) /* even across the disc itself */ : acos(clamp(c, -1.0, 1.0))); return uHalo * (9.0 * exp(-a / 0.55) + 0.9 * exp(-a / 2.2) + 0.10 * exp(-a / 7.0)) * smoothstep(-0.02, 0.01, d.y); }
 vec3 sunDisc(vec3 d, float px) {
   float h = length(uSun.xz); vec3 q = (d - uSun) / uDisc.x; /* the difference of two numbers close to each other: nothing is lost */ vec2 p = vec2((uSun.x * q.z - uSun.z * q.x) / h, q.y * h - (uSun.x * q.x + uSun.z * q.z) / h * uSun.y); if (dot(d, uSun) < 0.0 /* the way opposite lies just as near to that line */ || max(abs(p.x), abs(p.y)) > 1.1 + px / uDisc.x) return vec3(0.0);
+  // The air lies in layers, and each bends the light a little differently: the rim gets steps, where one layer ends and the next begins.
+  float lay = vnoise(vec2(p.y * 6.5 + 4.0, 1.7)) - 0.5; p.x *= 1.0 + uDisc.z * 1.3 * smoothstep(-0.12, 0.12, lay) * smoothstep(1.0, -0.4, p.y);
   float low = smoothstep(0.5, -1.0, p.y), y = p.y / (1.0 - uDisc.y) + uDisc.z * low * (vnoise(vec2(p.x * 0.7 + 3.0, p.y * 5.0 + uTime * 0.05)) + 0.45 * vnoise(vec2(p.x * 1.9 - uTime * 0.03, p.y * 13.0 + 7.0)) + 0.2 * vnoise(vec2(p.x * 9.0 + uTime * 0.2, p.y * 29.0)) - 0.82), r = length(vec2(p.x, y)), e = px / uDisc.x;
-  return exp(uRim[0] + (uRim[1] + uRim[2] * p.y) * p.y) * (1.0 - vec3(0.52, 0.64, 0.80) * (1.0 - sqrt(max(1.0 - r * r, 0.0)))) /* darker and redder towards the rim, where one looks into higher and cooler layers of the sun */ * (1.0 - smoothstep(1.0 - e, 1.0 + e, r));
+  return exp(uRim[0] + (uRim[1] + uRim[2] * p.y) * p.y) * pow(vec3(max(sqrt(max(1.0 - r * r, 0.0)), 0.03)), mix(vec3(0.35, 0.5, 0.7), vec3(0.5, 0.95, 1.7), uDisc.w)) /* darker and redder towards the rim, where one looks into higher and cooler layers of the sun: hot in the middle, orange at the edge */ * (1.0 - smoothstep(1.0 - e, 1.0 + e, r));
 }
+`;
+// Thin bands of cloud, far out over the ocean, as they lie there on most evenings: they draw over the lower part of the setting sun and glow at their edges. uDisc.w: how low the sun stands, 0 by day
+export const BANDS = /* glsl */`
+vec3 bands(vec3 c, vec3 d) {
+  float e = degrees(asin(d.y)); if (uDisc.w <= 0.0 || e < -0.7 || e > 2.2) return c; float a = degrees(atan(d.z, -d.x)); e += 0.07 * (vnoise(vec2(a * 0.37 + 7.0, 2.5)) - 0.5) + 0.022 * (vnoise(vec2(a * 1.4, 5.1)) - 0.5) /* no ruler has drawn them */; float n = 0.56 * vnoise(vec2(a * 0.55 + 3.0, e * 11.0 + 0.6)) + 0.30 * vnoise(vec2(a * 1.6 + 9.0, e * 31.0 + 0.12 * a)) + 0.10 * vnoise(vec2(a * 4.1 + 2.0, e * 83.0 + 0.5 * a)) + 0.04 * vnoise(vec2(a * 9.0, e * 210.0)) /* drawn out into fibres by the wind */, b = smoothstep(0.52, 0.80, n) * smoothstep(1.5, 0.15, e) * uDisc.w;
+  vec3 through = exp(-b * vec3(1.15, 1.4, 1.55)); return c * through + aureole(d) * (1.0 - through) * 0.16; }
 `;
 // Closed-form aerial perspective for low altitudes: exponential media integrated along the segment, sunlight constant.
 // The fog bank as whatever is drawn after it meets it (forward scene, FOGGY is set by the renderer): a colour = light of the fog in front of something this far away, a = what gets through. fogbank.js fills the two textures.
@@ -73,11 +81,11 @@ export class Sky {
     // sun: where the sun stands, also below the horizon. light: what casts the shadows, the sun or later the moon; every shader knows it as uSun. moon: direction, share of the sun's strength.
     // gain: pictures are kept in numbers of limited fineness, and a street at night is ten thousand times darker than by day. So all light is multiplied by this before it is written, and the exposure knows about it.
     this.light = new THREE.Vector3(0, 1, 0); this.moon = { dir: new THREE.Vector3(0, -1, 0), share: 0 }; this.gain = 1;
-    this.mie = 6; this.mieH = 0.9; this.hazy = 1.9; /* how bright the disc of the setting sun is */ this.glow = 0.009; this.dirty = true; // glow: candela per square metre overhead that come from the city itself
+    this.hazeM = new THREE.Vector4(); this.pale = 0; /* how much of its colour the night sky loses */ this.mie = 6; this.mieH = 0.9; this.hazy = 3.2; /* how bright the disc of the setting sun is */ this.glow = 0.009; this.dirty = true; // glow: candela per square metre overhead that come from the city itself
     const f = { type: THREE.HalfFloatType };
     this.tT = rt(256, 64, f); this.tM = rt(32, 32, f); this.tS = rt(384, 192, f); this.tS.texture.wrapS = THREE.RepeatWrapping;
     this.env = rt(512, 256, { mips: true }); this.env.texture.wrapS = THREE.RepeatWrapping;
-    const u = this.u = { uMie: { value: 1 }, uMieH: { value: 1.2 }, uSun: { value: this.light }, tTr: { value: this.tT.texture }, tMs: { value: this.tM.texture }, tSky: { value: this.tS.texture }, uSunE: { value: this.E }, uSunCol: { value: new THREE.Vector3() }, uAlt: { value: 0.08 }, uTime: { value: 0 }, uCloud: { value: 0.12 }, uCloudAt: { value: new THREE.Vector2(130, -340) }, uSkyA: { value: new THREE.Vector4(1, 0, 0, 1) }, uSkyB: { value: new THREE.Vector4(1, 0, 0, 0) }, uGlow: { value: new THREE.Vector3() }, uTurn: { value: new THREE.Vector2(1, 0) } }; this.disc = { uHalo: { value: new THREE.Vector3() }, uRim: { value: [0, 1, 2].map(() => new THREE.Vector3()) }, uDisc: { value: new THREE.Vector4(0.00465, 0, 0, 0) } };
+    const u = this.u = { uMie: { value: 1 }, uMieH: { value: 1.2 }, uSun: { value: this.light }, tTr: { value: this.tT.texture }, tMs: { value: this.tM.texture }, tSky: { value: this.tS.texture }, uSunE: { value: this.E }, uPale: { value: 0 }, uSunCol: { value: new THREE.Vector3() }, uAlt: { value: 0.08 }, uTime: { value: 0 }, uCloud: { value: 0.12 }, uCloudAt: { value: new THREE.Vector2(130, -340) }, uSkyA: { value: new THREE.Vector4(1, 0, 0, 1) }, uSkyB: { value: new THREE.Vector4(1, 0, 0, 0) }, uGlow: { value: new THREE.Vector3() }, uTurn: { value: new THREE.Vector2(1, 0) } }; this.disc = { uHalo: { value: new THREE.Vector3() }, uRim: { value: [0, 1, 2].map(() => new THREE.Vector3()) }, uDisc: { value: new THREE.Vector4(0.00465, 0, 0, 0) } };
     this.pT = new Pass(ATMOS + `in vec2 vUv; out vec4 o; void main() { float H = sqrt(RT*RT-RG*RG), rho = H * vUv.y, r = sqrt(rho*rho+RG*RG), a = RT - r, b = rho + H, d = a + vUv.x * (b - a), mu = d == 0.0 ? 1.0 : clamp((H*H - rho*rho - d*d) / (2.0*r*d), -1.0, 1.0);
       vec4 tau = vec4(0); float L = max(0.0, raySphere(r, mu, RT).y); for (int i = 0; i < 48; i++) { float t = (float(i) + 0.5) / 48.0 * L; float rr = sqrt(r*r + t*t + 2.0*r*mu*t); vec4 a1, e, m; medium(rr - RG, a1, m, e); tau += e * L / 48.0; } o = exp(-tau); }`, u, { name: 'transmittance' });
     this.pM = new Pass(ATMOS + `in vec2 vUv; out vec4 o; uniform sampler2D tTr; void main() { float mus = vUv.x * 2.0 - 1.0, r = RG + 0.01 + vUv.y * (RT - RG - 0.02); vec4 L2 = vec4(0), F = vec4(0); vec3 sd = vec3(sqrt(max(0.0, 1.0-mus*mus)), mus, 0.0);
@@ -104,11 +112,13 @@ export class Sky {
   // Colour and shape of its disc. low: 0 high in the sky, 1 where one can look into it.
   face(G) {
     const { uRim: { value: rim }, uDisc: { value: D }, uHalo: { value: H } } = this.disc, y = this.sun.y, el = Math.asin(y) * 180 / Math.PI, low = 1 - THREE.MathUtils.smoothstep(el, 1.5, 7), lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], mid = lum(this.through(y)), level = this.E * G * Math.exp((1 - low) * Math.log(1100 * mid) + low * Math.log(this.hazy * mid ** 0.6));
-    const L = [-1, 0, 1].map(k => { const c = this.through(y + k * D.x), l = lum(c), bright = l / mid; return c.map((v, i) => { const soft = Math.log(c[0] / l) + Math.log(Math.max(v, 1e-9) / c[0]) * [0, 0.75, 0.5][i], white = Math.log(0.7 + 0.3 * v / l); /* so bright that film and eye see it nearly white; its full colour would come out lime green */ return Math.log(level * bright) + low * soft + (1 - low) * white; }); });
+    const L = [-1, 0, 1].map(k => { const c = this.through(y + k * D.x), l = lum(c), bright = l / mid; return c.map((v, i) => { const soft = Math.log(c[0] / l) + Math.log(Math.max(v, 1e-9) / c[0]) * [0, [1.5, 0.78, 0.62][k + 1], [1.0, 0.5, 0.4][k + 1]][i] /* its lower edge is seen through the most air: there it turns orange and red */, white = Math.log(0.7 + 0.3 * v / l); /* so bright that film and eye see it nearly white; its full colour would come out lime green */ return Math.log(level * bright) + low * soft + (1 - low) * white; }); });
     // Light that has been scattered on its way is a little paler than what comes straight.
     { const own = this.light.dot(this.sun) > 0.999 ? low : 0 /* by night the moon stands here */, S = this.sunCol, l = lum(S.toArray()), c = [S.x * 0.96, S.y, S.z * 1.06], p = c.map((v, i) => S.x * (Math.max(v, 1e-9) / S.x) ** [1, 0.64, 0.42][i]), q = l / Math.max(lum(p), 1e-9); H.set(...c.map((v, i) => (v + (p[i] * q - v) * own || 0) * (1 - 0.45 * own /* or the disc would not stand out from it */))); }
-    rim[0].set(...L[1]); rim[1].set(...L[2].map((v, i) => (v - L[0][i]) / 2)); rim[2].set(...L[2].map((v, i) => (v + L[0][i]) / 2 - L[1][i])); const near = Math.exp(-Math.max(el, 0) / 2.2); D.y = 0.115 * near; D.z = 0.03 * near;
+    rim[0].set(...L[1]); rim[1].set(...L[2].map((v, i) => (v - L[0][i]) / 2)); rim[2].set(...L[2].map((v, i) => (v + L[0][i]) / 2 - L[1][i])); const near = Math.exp(-Math.max(el, 0) / 2.2); D.y = 0.115 * near; D.z = 0.03 * near; D.w = low * THREE.MathUtils.smoothstep(el, -8, -3);
   }
+  // Whoever takes a lens of a metre and more to a tower miles away waits for a day with clear air and screws a haze filter on: or five kilometres of air would make orange paint pink by day and swallow tower and sky alike in the evening. k: how much of the haze is left, r: how much of the blue of the clean air
+  clear(k, r = 1) { const h = this.haze.uHazeM.value, c = this.haze.uHazeR.value, s = 1e-3; h.x = this.hazeM.x * k; h.y = this.hazeM.y * k; h.z = this.hazeM.z * k; c.x = 7.09e-3 * s * r; c.y = 13.76e-3 * s * r; c.z = 33.1e-3 * s * r; }
   setSun(v, moon = null) { if (this.sun.distanceToSquared(v) > 1e-10) { this.sun.copy(v); this.dirty = true; this.run = null; } if (moon && this.moon.dir.distanceToSquared(moon.dir) > 1e-10) { this.moon = moon; this.dirty = true; this.run = null; } }
   // Light of sun and sky and the haze, for where the sun stands now. Two numbers come back from the graphics card, and asking for them stops the page until the card has done all it was given before.
   update() { if (!this.dirty) return; this.dirty = false; this.run = null; const s = this.steps(); let q = s.next(); while (!q.done) { const [t, x, y, w, h] = q.value, b = new Uint16Array(w * h * 4); this.r.readRenderTargetPixels(t, x, y, w, h, b); q = s.next(Float32Array.from(b, half)); } }
@@ -123,6 +133,7 @@ export class Sky {
     // The model takes the air for a ball of one kind and the ground for white everywhere: once the sun is down its sky stays twice as bright as in life. Lux on open ground against the astronomers' table (Janiczek and DeYoung), with this: 64 to 63 with the sun 3.2 degrees down, 24 to 23.5 at 4.2, 7 to 8 at 5.2, 2.4 to 2.7 at 6.2. By day and down to one degree above the horizon it was right already.
     const down = 1 - Math.asin(S.y) * 180 / Math.PI, dusk = 1 - 0.54 * Math.min(1, Math.max(0, down / 5));
     { const a0 = Math.atan2(this.light.z, this.light.x), rel = (o, v, w) => { const h = Math.hypot(v.x, v.z), a = Math.atan2(v.z, v.x) - a0; o.set(h * Math.cos(a), v.y, h * Math.sin(a), w); }; rel(u.uSkyA.value, S, S.y > -0.33 ? G * dusk : 0); rel(u.uSkyB.value, M.dir, M.dir.y > -0.1 && S.y < 0.03 ? M.share * G : 0); u.uTurn.value.set(Math.cos(a0), Math.sin(a0)); u.uGlow.value.set(1.12, 1.0, 0.86).multiplyScalar(this.glow * LUX / this.E * G * smooth(-S.y, -0.02, 0.09)); }
+    u.uPale.value = this.pale * smooth(-S.y, 0.02, 0.11);
     this.pT.render(r, this.tT); this.pM.render(r, this.tM); this.pS.render(r, this.tS);
     // Sunlight at ground level through the transmittance table.
     const RG = 6360, RT = 6460, rr = RG + 0.05, mu = this.light.y, H = Math.sqrt(RT * RT - RG * RG), rho = Math.sqrt(rr * rr - RG * RG), d = -rr * mu + Math.sqrt(rr * rr * (mu * mu - 1) + RT * RT), a = RT - rr, x = (d - a) / (rho + H - a), y = rho / H;
@@ -130,7 +141,7 @@ export class Sky {
     this.sunCol.set((px[0] + px[1]) / 2, px[2], px[3]).multiplyScalar(this.E * vis * G); this.face(G);
     this.pE.render(r, this.env); this.integrate(yield [this.tS, 0, 0, 384, 192]);
     const amb = this.avgUp, s = 1e-3; // per metre
-    this.haze.uHazeR.value.set(7.09e-3 * s, 13.76e-3 * s, 33.1e-3 * s, 8000); const m = 4.44e-3 * s * this.mie; this.haze.uHazeM.value.set(m * 0.82, m, m * 1.22, this.mieH * 1000);
+    this.haze.uHazeR.value.set(7.09e-3 * s, 13.76e-3 * s, 33.1e-3 * s, 8000); const m = 4.44e-3 * s * this.mie; this.haze.uHazeM.value.set(m * 0.82, m, m * 1.22, this.mieH * 1000); this.hazeM.copy(this.haze.uHazeM.value);
     this.haze.uHazeSun.value.copy(this.sunCol); this.haze.uHazeAmb.value.copy(amb).multiplyScalar(0.19).addScaledVector(u.uGlow.value, 7 * this.E); this.plain.uSunCol.value.copy(this.sunCol).divideScalar(G); this.sh.forEach((v, i) => this.plain.uSH.value[i].copy(v).divideScalar(G)); // haze at night is lit from below
   }
   // Light on shaded surfaces is a little warmer than the sky model alone gives: measured shade in photographs sits near 11,000 K, the model's near 14,500 K.
@@ -157,7 +168,7 @@ vec3 clouds(vec3 sky, vec3 d) {
   float broad = cfbm(vec2(f.x * 0.060, f.y * 0.26) + 5.0, 1.0), fib = cfbm(vec2(f.x * 0.11, f.y * 1.2) + 3.0, near), hair = cfbm(vec2(f.x * 0.30, f.y * 5.0), near * near);
   float c = smoothstep(0.60 - uCloud * 0.5, 0.88 - uCloud * 0.5, group) * smoothstep(0.34, 0.80, broad * 0.62 + fib * 0.38) * (0.5 + hair); c = clamp(c, 0.0, 1.0) * 0.62 * smoothstep(0.015, 0.20, d.y);
   sky = mix(sky, uSunCol * vec3(1.0, 1.045, 1.12) * (0.050 + 0.10 * pow(mu, 7.0)) + sky * 0.75, c);
-  float az = atan(d.z, d.x), sea = smoothstep(-0.25, -0.62, d.x / max(length(d.xz), 1e-4)) ; float top = 0.020 + 0.020 * cfbm(vec2(az * 9.0 + uTime * 0.0004, 3.0), 1.0) + 0.006 * cfbm(vec2(az * 60.0, d.y * 160.0 + 7.0), 1.0);
-  float bank = sea * smoothstep(top, top - 0.013, d.y); return mix(sky, uSunCol * (0.040 + 0.05 * pow(mu, 6.0)) + sky * 0.45, bank * 0.72);
+  float az = atan(d.z, -d.x) /* counted from the west: counted from the east it jumps by a full circle just where the sun goes down, and the bank had an upright edge there */, sea = smoothstep(-0.25, -0.62, d.x / max(length(d.xz), 1e-4)) ; float top = 0.020 + 0.020 * cfbm(vec2(az * 9.0 + uTime * 0.0004, 3.0), 1.0) + 0.006 * cfbm(vec2(az * 60.0, d.y * 160.0 + 7.0), 1.0);
+  float noon = smoothstep(0.10, 0.55, uSun.y), bank = sea * smoothstep(top, top - mix(0.013, 0.024, noon), d.y); return mix(sky, uSunCol * ((0.040 + 0.05 * pow(mu, 6.0)) + noon * vec3(0.115, 0.125, 0.138) /* lit from above it is a bright veil; without that a grey smudge would lie over the horizon at noon */) + sky * 0.45, bank * (0.72 - 0.10 * noon));
 }
 `;
