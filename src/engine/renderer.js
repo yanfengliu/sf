@@ -46,6 +46,8 @@ const AO_NEAR = AO_AT.replace('0.015 * Z + 0.02', '16.0 * Z / (uProj.y * uRes.y)
         vec3 rel = ray * Z, F = facetAt(d, rel, N), lift = hair ? N * 0.001 + L * 0.006 : vec3(0.0), threefold = vec3(1.0); float cell = fineCell(rel);`;
 const PIX = new THREE.Matrix3(), DIR = new THREE.Vector3(), halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
+// Glass whose shader can ask the fine maps of pictures from very near and does not do so yet, see EITHER in macro.js.
+const farGlass = m => !!m?.fragmentShader?.includes('#ifdef NEARBY') && m.defines?.NEARBY === undefined;
 export class Engine {
   constructor(canvas, { shadowSize = 2048 } = {}) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', reversedDepthBuffer: true });
@@ -63,7 +65,7 @@ export class Engine {
     { const gl = r.getContext(); for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS]) r.state.pixelStorei(k, 0); }
     r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.sortObjects = false; r.info.autoReset = false;
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.12, 600000); this.opaque = new THREE.Scene(); this.casters = new THREE.Scene(); this.forward = new THREE.Scene(); this.water = new THREE.Scene();
-    { const add = this.forward.add; this.forward.add = (...list) => { for (const o of list) o.traverse(({ material: m }) => { if (m?.isRawShaderMaterial && m.fragmentShader.includes('FOGGY')) (m.defines ??= {}).FOGGY = ''; if (this.close) this.closer(m); }); return add.apply(this.forward, list); }; } /* what is drawn after the fog bank fades in it by itself */ this.scenes = [this.opaque, this.casters, this.forward, this.water]; for (const s of this.scenes) s.matrixWorldAutoUpdate = false; // what moves writes its own matrixWorld; everything else is placed once, see settle()
+    { const add = this.forward.add; this.forward.add = (...list) => { let glass = false; for (const o of list) o.traverse(({ material: m }) => { if (m?.isRawShaderMaterial && m.fragmentShader.includes('FOGGY')) (m.defines ??= {}).FOGGY = ''; if (this.close && farGlass(m)) glass = true; }); const it = add.apply(this.forward, list); if (glass) (this.baking ??= []).push(this.closeGlass().catch(e => console.error('[engine]', e))); return it; }; } /* what is drawn after the fog bank fades in it by itself */ this.scenes = [this.opaque, this.casters, this.forward, this.water]; for (const s of this.scenes) s.matrixWorldAutoUpdate = false; // what moves writes its own matrixWorld; everything else is placed once, see settle()
     this.sky = new Sky(r); this.shadows = new Shadows(r, shadowSize, (this.afar = new Afar(this)).u); this.frameNo = 0; this.scale = 1; this.jitter = true; this.first = true; this.debug = 0;
     const v = this.view = { tDepth: { value: null }, uProj: { value: new THREE.Vector4() }, uDz: { value: new THREE.Vector2() }, uCamRot: { value: new THREE.Matrix3() }, uCam: frame.uCam, uRes: { value: new THREE.Vector2() }, uFrame: { value: 0 } };
     const none = new THREE.DataTexture(new Uint32Array(4), 1, 1, THREE.RGBAIntegerFormat, THREE.UnsignedIntType); none.internalFormat = 'RGBA32UI'; none.needsUpdate = true; this.g = { tG: { value: none } }; /* whole numbers from the start: whatever draws before the first frame would be refused otherwise */ const S = this.sky, sk = { tSky: S.u.tSky, uSun: S.u.uSun, uSunCol: S.u.uSunCol, uSunE: S.u.uSunE, uTime: S.u.uTime, uCloud: S.u.uCloud, uNoon: S.u.uNoon, uCloudAt: S.u.uCloudAt, uPale: S.u.uPale }; this.skyU = sk; this.plain = S.plain;
@@ -322,10 +324,16 @@ export class Engine {
   // Pictures from very near, see macro.js: await engine.readyMacro() before engine.macro is set for the first time.
   get macro() { return this.focus ?? null; }
   set macro(v) { this.focus = v; if (v) this.soon('fineMap', this.readyMacro); }
-  // It throws with the name of the shader if one of them does not work on this computer; the picture would be black.
-  async readyMacro() { const m = this.fineMap ?? new (await import('./macro.maps.js')).Macro(this), glass = new Set(); this.close = true; this.forward.traverse(({ material: q }) => { if (this.closer(q)) glass.add(q); }); await linked(this.r, ...this.pLight.near(), ...this.cornersNear(), ...glass); await this.fog?.ready?.(); /* a tower through a long lens: the fog behind it, see fogbank.js */ this.fineMap ??= m; }
-  // Glass that has to know the fine maps from now on, see EITHER in macro.js. -> whether its shader has to be built anew
-  closer(m) { if (!m?.fragmentShader?.includes('#ifdef NEARBY') || m.defines?.NEARBY !== undefined) return false; (m.defines ??= {}).NEARBY = ''; m.needsUpdate = true; return true; }
+  // It throws with the name of the shader if one of them does not work on this computer; the picture would be black. Until all of them do, nothing that stands in the city is touched, and whoever calls again starts from the beginning.
+  async readyMacro() { const m = this.fineMap ?? new (await import('./macro.maps.js')).Macro(this); await this.closeGlass(Promise.all([linked(this.r, ...this.pLight.near(), ...this.cornersNear()), this.fog?.ready?.() /* a tower through a long lens: the fog behind it, see fogbank.js */])); this.fineMap ??= m; }
+  // From then on glass has to know the fine maps. Its new shader is tried on a copy, and the glass itself changes over when all of it works, together with what has been put up meanwhile. rest: what else has to be ready
+  async closeGlass(rest) {
+    const far = () => { const list = new Set(); this.forward.traverse(({ material: q }) => { if (farGlass(q)) list.add(q); }); return [...list]; }, tried = new Map();
+    try {
+      for (let q; (q = far().filter(g => !tried.has(g))).length || rest; rest = null) { for (const g of q) tried.set(g, new g.constructor({ name: g.name, glslVersion: g.glslVersion, vertexShader: g.vertexShader, fragmentShader: g.fragmentShader, uniforms: g.uniforms, defines: { ...g.defines, NEARBY: '' } })); await Promise.all([rest, linked(this.r, ...q.map(g => tried.get(g)))]); }
+      for (const g of tried.keys()) { (g.defines ??= {}).NEARBY = ''; g.needsUpdate = true; } this.close = true; if (tried.size) await compiled(this.r, ...tried.keys()); // they take over the finished shaders of their copies, so those may go
+    } finally { for (const c of tried.values()) c.dispose(); }
+  }
   // Nobody loads the code or the shaders for either before they are asked for. Who has not waited gets ordinary pictures until they are there; sf.settle() waits.
   soon(what, ready) { if (!this[what] && !(this.asked ??= {})[what]) (this.baking ??= []).push(this.asked[what] = ready.call(this).catch(e => console.error('[engine]', e))); return this[what] ?? null; }
   render(dt, time) { try { this.moment(dt, time); } finally { const m = frame.uMacro.value; if (m.w) m.set(0, 0, 0, 0); /* or what is drawn next would think that it is seen from very near, whatever went wrong here */ } }
