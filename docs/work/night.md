@@ -21,6 +21,19 @@ What gives light at night, from where it comes, how strong it is and what it cos
 - Beyond 1,100 m, or nearer where the streets are full, points take over (src/world/things/night/streams.js): 32,457 cars on 2,431 lanes at the busiest hour, 19,000 at nine in the evening. They keep to the lanes of the near cars, slow down and brake in waves as at red lights, and are worked out on the graphics card from the time of day alone.
 - The table comes from a helper in about a second (streams.job.js, 2 MB in memory, no file).
 
+## Shop windows, signs, lanterns, lamps at doors (src/engine/lamps.small*.js, src/world/things/night/small*.js)
+
+- 134,689 small lights by rule from the numbers that draw the houses: 26,744 show windows and lobbies (130 cd for every metre of front in the white of that shop), 11,696 lit boxes, 5,435 signs across the pavement, 2,783 rows of lamps over a board, neon, the word OPEN, 38 strings of lanterns, 80,328 lamps beside garage doors, at back doors and over the doors on roofs.
+- A window or a sign is a line of light: its pool on the pavement is as long as the shop is wide. What it throws is as strong as what it shows: 150 cd/m² for a lit box, coloured by its plastic.
+- Shops go dark one by one after closing time as their windows do; the lamp at the door goes out in half of the houses towards midnight; signs stay.
+- Every square of 16 m has a list of those that reach it, so all of them are lit at any distance. 10 MB in memory and on the card, made by a helper in four seconds when the sun is lower than 3.5 degrees. A film and a still picture wait for it (engine.baking).
+- `engine.lamps.small.near`: at most eight that are strongest at the lens, for surfaces that are lit one by one: `{ at, dir, cd, size, reach }`, candelas as they burn now, dir of length 0 for all sides.
+- They cast no shadows. What stands close together is darkened by the ambient occlusion.
+
+## Red lamps on roofs (src/world/things/floods.js, places from night/small.job.js)
+
+- Two steady red ones of 65 cd at the edge of the highest roof of everything from 95 m on and of 35 to 90 percent of the houses from 61 m on; a slow flash of 2,000 cd from 150 m on, or where a hill lifts a tower as high. The Golden Gate Bridge has its own (assets/landmarks/bridge).
+
 ## Checks
 
 `node tools/nighttest.mjs`, seconds, without a browser.
