@@ -103,7 +103,7 @@ All rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, r
 | F-73 | Residents who sit pay for every prop of every pose, 1.6 MB | fixed, 781e3c6 |
 | F-74 | Near hands and faces are never let go down to their limit; a body without skin tone throws | fixed, 7e22fc4, 0833edf and b675602 |
 | F-75 | The grown-up who helps with homework props a hand in the air beside the table | fixed, cddd77c |
-| F-76 | On the bridge's cable: hands 75 mm too high at every band, and reaching 54 m away in the last step of a turn | in work |
+| F-76 | On the bridge's cable: hands 75 mm too high at every band, and reaching 54 m away in the last step of a turn | fixed, f2e2ba8 and 76fbb93 |
 
 ## Found by the builders themselves
 
@@ -111,7 +111,7 @@ Faults of their own that no reviewer saw. Kept here because each is a kind that 
 
 | Who | What | State |
 | --- | --- | --- |
-| lead | A film waited before every picture for whatever a long lens made worth asking for: 250 blocks of roofs, seconds each, seen by nobody in the kitchen | worked round while recording; roofs mend it |
+| lead | A film waited before every picture for whatever a long lens made worth asking for: 250 blocks of roofs, seconds each, seen by nobody in the kitchen | fixed, e7f7d53 |
 | lead | A number where the film asked for a function: every film page threw for six minutes. The test had a stand-in, not the real thing | fixed, 961c80b |
 | yards | Rows of a table were given back but never joined, so it filled up with holes | fixed |
 | yards | An error thrown inside the renderer by a guest of it stopped the picture; guests are now caught one by one | fixed |
@@ -119,6 +119,38 @@ Faults of their own that no reviewer saw. Kept here because each is a kind that 
 | yards | Without its file of washing the yards threw at every picture, and took the steam of the roofs with them | fixed, e53db17 |
 | faces | Single hairs were drawn before the shade in corners was worked out, so each counted as a small wall and darkened the edge of the hair | in work, not in any commit |
 | sound | The parrots called with their beaks shut | 8367d05, not yet seen |
+
+## The third cut, read by somebody who built none of it
+
+A critic looked at 177 stills of the third cut at full size and at some pictures between them. Strongest: through the cable car (23.25 to 25 s), the sun behind the tower (42.75 to 45 s), the bee on the petal (15.5 to 16.4 s). What was wrong, the most damaging first:
+
+| No. | Second | What | State |
+| --- | --- | --- | --- |
+| C-1 | 50.7 | The man in the last window bends down: a bare dome with a dotted hair patch, no hands, a placeholder on the television | another man since 2430acd; pose, crown and television in work |
+| C-2 | 17.9 | The driver: shadow edges glow like embers, a dotted line along the hair, a brow without hairs | embers fixed, 8864c25; hair in work |
+| C-3 | 0 and 59.5 | The eye: beads of the lid are pulled into grains when it closes, skin like wood grain, the iris mirrors nothing | in work |
+| C-4 | 50.0 | The card player's beard is gone from one picture to the next; cups hover over the table | in work |
+| C-5 | 37.0 | Half the picture is empty sky, and for eight seconds nobody is there to follow | a gull hangs beside the lens, d8c33fa; crowns of the trees in work |
+| C-6 | 14.0 | The slope beside the steps is a black sheet without a leaf | in work |
+| C-7 | 47.75, 49.0, 33.0 | Nothing but blurred brick or a back | signs, pipes and stains on the brick, 54ed0ac; judged again |
+| C-8 | 48.0 | The evening kitchen is lit from everywhere; a half transparent red ball passes over the wall | in work |
+| C-9 | 34.0 to 36.0 | A milky veil; grey cat, newspaper without print, two blocks on the sill, a flash of white dashes at 36.0 | contrast raised, 4d3baed; the rest in work |
+| C-10 | 31.0 to 32.75 | A grey veil; coffee like dishwater, a filter like a clay pot | contrast raised, 4d3baed; coffee in work |
+| C-11 | 58 to 59 | Birds without a bright rim before their lamps; notch at the beak | in work |
+| C-12 | 12.5, 34.25, 46.75 | The parrot from behind is a ball on two sticks | flies lower and higher, 34db9e7; the stroke in work |
+| C-13 | 5.0 to 6.25 | Shrubs like eggs on bare paving; an orange kinked line on the lawn | feet and beds, c06373a; the line in work |
+| C-14 | 51.5 to 52.5 | Signs that light nothing | fixed, d61adf6, 863f3ba and ec188ea |
+| C-15 | 53.0 to 56.25 | Windows like tiles, no streaks of light on the bay, stairs in the paving, credit line over lit windows | paving laid by hand; credit line earlier and larger, a8e46f4; streaks in work; windows stay as they are |
+| C-16 | 38.5 to 39.5 | A blue board of water, fog that dissolves, a raspberry red bridge | in work |
+| C-17 | 14.25 to 15.0 | Leaves flat as paper, a stem cut off | in work |
+| C-18 | 9.5 | The church is a plaster model and its clock is wrong | in work |
+| C-19 | 8.75, 28.75, 36.25 | Walls and a roof with nothing on them | in work |
+| C-20 | 42.5 to 43.75 | The sun falls while the clouds stand still | tried in a copy first |
+| C-21 | 4.25, 26.25, 45.25 | Shapes that stick together | 45.25 changed with 34db9e7; the rest in work |
+| C-22 | 25.25 | The bench facing us is empty and nobody looks at the parrot | in work |
+| C-23 | 46.75 | Patches like melting snow on the roofs, every skylight lit | in work |
+| C-24 | 10.75 | A playground without lines or people | lines, library: 0d779c6, 0ad3ed7; the rest in work |
+| C-25 | 17.0, 22.25, 26.75, 52.5 | Surfaces drawn instead of built; two dark bands across the night sky | in work |
 
 ## Verification
 
