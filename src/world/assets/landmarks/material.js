@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { gMaterial, FLAG } from '../../../engine/materials.js';
 import { LUX } from '../../../engine/sky.js';
 import { LIGHTS } from '../../buildings/lights.js';
+import { DEN } from '../../buildings/den.js';
 import { styleTexture } from './styles.js';
 import { TAGS } from './tags.js';
 
@@ -38,15 +39,9 @@ vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878
 float I(float x, float a, float b) { return floor(x) * (b - a) + clamp(fract(x), a, b) - a; }
 float cov(float x, float w, float a, float b) { if (b <= a) return 0.0; return mix((I(x + 0.5 * w, a, b) - I(x - 0.5 * w, a, b)) / w, b - a, smoothstep(0.55, 1.25, w)); }
 float bars(float x, float w, float t) { return cov(x + 0.5, w, 0.5 - 0.5 * t, 0.5 + 0.5 * t); }
-// A lit room behind a window. at: metres from its lower corner in the wall, d: the ray into it (z = 1 inwards), size: width, height of the ceiling, depth, px: size of a pixel in metres. 1 = the mean of what one sees.
+${DEN}
 // A hall seen through its glass: dark and light parts, posts, rows of lamps under the ceiling. b: where the line of sight meets the depth of the hall, metres.
 float hallLight(vec2 b, float seed) { float n = vnoise(b * vec2(0.13, 0.21) + seed), w = max(fwidth(b.x), fwidth(b.y)), k = 1.0 - smoothstep(0.1, 0.5, w), post = mix(1.0, step(0.07, abs(fract(b.x / 7.3) - 0.5)), k * 0.6), row = mix(0.12, smoothstep(0.36, 0.30, abs(fract(b.y / 4.1) - 0.5) * 4.1) * step(0.35, fract(b.x / 2.45)), k); return (0.25 + 1.5 * n * n) * post + 1.6 * row; }
-float chamber(vec2 at, vec3 d, vec3 size, bool home, float k, float px) {
-  vec3 t = vec3(d.x > 0.0 ? (size.x - at.x) / d.x : at.x / max(-d.x, 1e-4), d.y > 0.0 ? (size.y - at.y) / max(d.y, 1e-4) : at.y / max(-d.y, 1e-4), size.z); float e = max(min(t.x, min(t.y, t.z)), 0.0); vec2 p = at + d.xy * e; float dark = mix(1.15, 0.75, e / size.z);
-  if (t.y <= t.x && t.y <= t.z) { if (d.y < 0.0) return 0.30 * dark; // floor and furniture
-    vec2 w = vec2(px, px / max(abs(d.y), 0.05)); if (home) { vec2 l = (vec2(p.x, e) - vec2(size.x, size.z) * vec2(0.35 + 0.3 * k, 0.45)) / (0.22 + w); return dark * 1.1 + 16.0 * exp(-dot(l, l) * 1.5) * 0.05 / ((0.22 + w.x) * (0.22 + w.y)); }
-    vec2 g = vec2(p.x / 2.4, e / 2.4 + 0.3); return dark * 0.9 + 15.0 * cov(g.x, max(w.x / 2.4, 1e-3), 0.38, 0.62) * cov(g.y, max(w.y / 2.4, 1e-3), 0.25, 0.75); } // rows of panels in the ceiling
-  float shelf = step(p.y, 0.9 + 1.2 * step(0.55, hash12(floor(vec2(p.x + e, 3.0 * k) * 0.9)))) * step(t.z, t.x); return dark * mix(1.25, 0.55, shelf * sat(1.0 - px * 1.5)) * (0.75 + 0.35 * p.y / size.y); }
 // Concrete as it came out of its forms (styles of the kind cast; numbers and their meaning in coit/look.js). p: metres along the wall and height above the sea. A: height of a pour, height of one of the joints between two, width of the boards (below 0 they lie), depth of their marks. B: length of a sheet, how much the tones differ, grain of the coat, width of a flute. e: the smallest size that counts.
 // Gives the relief in metres and a tone, 1 the mean. All of it has its place on the wall, so that far and near carry the same marks.
 vec2 castAt(vec2 p, vec4 A, vec4 B, float ties, float e, float s) {
@@ -107,14 +102,14 @@ void main() {
     vec2 rs = sign(v.xy) * s.xy / s.z; float rl = clamp(max(rs.x, rs.y), 0.0, 2.2) * 0.65, wA = lum(cw), wB = lum(cr), wC = lum(cb); lit = (wA + wB * rl + wC * (cG > 1e-4 ? cL / cG : 0.0)) / max(wA + wB + wC, 1e-5);
     ao *= 1.0 - cO * 0.35 * sat(t0.z / (0.35 * min(os.x * c.x, os.y * c.y))); rough = mix(rough, mix(Q.w, 0.16, far * 0.7), gl); metal = G.w * gl + R.w * cG * (1.0 - gr);
     vec2 tl = (vec2(hp, hash12(pid + 8.3)) - 0.5) * Q.z * (1.0 - far) * gl; N = normalize(N + T * tl.x + U * tl.y);
-    // After dark a window shows the room behind it: ceiling lamps from below, back wall and floor from above. Rooms are several windows wide and lit as a whole.
+    // After dark a window shows the room behind it (den() in ../../buildings/den.js): ceiling lamps from below, desks and floor from above. Rooms are several windows wide and lit as a whole.
     // A passage behind the glass whose lamps burn day and night; by day the light that falls in from outside joins them.
     if (Q.y > 4.5) { float on = cG * gr * (1.0 - m); vec3 see = passage(vec2(q.x * c.x, (q.y + 0.15) * c.y), -v.xy / v.z, c.y * 1.4, 3.0, max(fw.x * c.x, fw.y * c.y)) * vec3(1.20, 0.98, 0.68); writeG(mix(alb, see * 0.10, on), N, rough, metal, 0.0, on * (Q.y - 5.0) * mix(12.0, 1.0, uNight) * ${(30 / 0.10 * LUX).toFixed(5)}, ao); return; }
     if (uNight > 0.01 && Q.y > 2.5) glow = vec3(1.44, 0.92, 0.50) * cG * gr * (1.0 - m) * (Q.y - 3.0) * sat(homesLit() / 0.2) * hallLight(q.xy * c.xy - v.xy / max(v.z, 0.3) * 9.0, seed) * ${(30 * LUX).toFixed(5)}; // one hall behind the whole wall
     else if (uNight > 0.01 && Q.y > 1.5) glow = crown(vT, uTime) * cO * ${(70 * LUX).toFixed(5)};
-    else if (uNight > 0.01 && Q.y != 0.0) { bool home = Q.y < 0.0; float pane = cG * gr * (1.0 - m), n = max(1.0, floor((home ? 3.4 : 6.5) / c.x + 0.5)), rx = floor(q.x / n), tall = max(1.0, floor(c.y / 5.6 + 0.5)); /* windows over several floors */ vec2 rid = vec2(rx, floor(q.y * tall)) + vec2(seed * 3.1, seed * 1.7); float r = hash12(rid + 33.0), k = hash12(rid + 40.0), p = abs(Q.y) * homesLit() / 0.36, fy = smoothstep(0.4, 1.1, fw.y), few = max(fy, smoothstep(0.4, 1.1, fw.x / n)); if (!home) p = min(p * mix(hash12(vec2(rid.y, seed + 5.0)) < 0.22 ? 2.2 : 0.45, 0.835, fy), 0.96); // offices: one floor in five is lit nearly throughout, on the others here and there a room
-      float on = step(1.0 - p, hash12(rid + 21.0)), see = 1.0; if (on > 0.0 && far < 1.0) see = mix(mix(chamber(vec2((q.x - rx * n) * c.x, fract(q.y * tall) * c.y / tall), vec3(-v.xy / v.z, 1.0), vec3(n * c.x, max(O.w * c.y, c.y - 0.5) / tall, home ? 4.5 : 7.5), home, k, max(fw.x * c.x, fw.y * c.y)), 0.6, bl), 1.0, far);
-      glow = mix(k < (home ? 0.25 : 0.65) ? vec3(1.36, 0.94, 0.56) : vec3(1.77, 0.845, 0.272), home ? vec3(1.67, 0.87, 0.34) : vec3(1.50, 0.91, 0.46), few) * pane * mix(on * (0.35 + 1.25 * r * r), p * 0.77, few) * see * (home ? ${(15 * LUX).toFixed(5)} : ${(30 * LUX).toFixed(5)}); }
+    else if (uNight > 0.01 && Q.y != 0.0) { bool home = Q.y < 0.0; float pane = cG * gr * (1.0 - m), n = max(1.0, floor((home ? 3.4 : 6.5) / c.x + 0.5)), rx = floor(q.x / n), tall = max(1.0, floor(c.y / 5.6 + 0.5)); /* windows over several floors */ vec2 rid = vec2(rx, floor(q.y * tall)) + vec2(seed * 3.1, seed * 1.7); float k = hash12(rid + 40.0), p = abs(Q.y) * homesLit() / 0.36, fy = smoothstep(0.4, 1.1, fw.y), few = max(fy, smoothstep(0.4, 1.1, fw.x / n)); if (!home) p = min(p * mix(hash12(vec2(rid.y, seed + 5.0)) < 0.22 ? 2.2 : 0.45, 0.835, fy), 0.96); // offices: one floor in five is lit nearly throughout, on the others here and there a room
+      float on = step(1.0 - p, hash12(rid + 21.0)), other = hash12(rid + 57.0); vec3 see = vec3(1.0); if (on > 0.0 && far < 1.0) see = mix(mix(den(vec2((q.x - rx * n) * c.x, fract(q.y * tall) * c.y / tall), -v.xy / v.z, vec3(n * c.x, max(O.w * c.y, c.y - 0.5) / tall, home ? 4.5 : 7.5), home, vec4(k, other, hash12(rid + 71.0), hash12(rid + 83.0)), max(fw.x * c.x, fw.y * c.y)), vec3(0.62), bl), vec3(1.0), far);
+      glow = mix(home ? 1.25 * lampOf(other) : officeOf(other), home ? vec3(1.67, 0.87, 0.34) : vec3(1.50, 0.91, 0.46), few) * pane * 0.77 * mix(on, p, few) * see * (home ? ${(15 * LUX).toFixed(5)} : ${(30 * LUX).toFixed(5)}); }
   }
   { float g = max(glow.r, max(glow.g, glow.b)); if (g > 1e-6) { vec3 c = mix(alb, glow / g, g / (g + 2.0e-4)); writeG(c, N, rough, metal, 0.0, lum(glow) / max(lum(c), 0.01) * uNight, ao); return; } } // where a pixel holds wall and window, the light is right and the colour lies between the two
   float power = t0.x <= 0.0 && t0.z > 0.5 ? 1.0 : uNight;
