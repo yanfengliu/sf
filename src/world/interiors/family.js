@@ -20,8 +20,14 @@ export function lampCap(b) {
   if (f[0] || f[1]) { const l = Math.hypot(f[0], f[1]), P = [], q = -0.075; for (let i = 0; i <= 14; i++) { const t = i / 14; P.push([0, a[1] + (q - a[1]) * t, 0]); } tube(pen, P, 0.0032, 7); const S = []; for (let i = 0; i <= 18; i++) { const t = i / 18; S.push([f[0] * t, q + (top - q) * t - 0.16 * l * 4 * t * (1 - t) * 0.6, f[1] * t]); } tube(pen, S, 0.0032, 7); brass(b); pen.rod([0, 0, 0], [0, q - 0.004, 0], 0.0022, { n: 7 }); } else tube(pen, Array.from({ length: 9 }, (_, i) => [0, a[1] + (top - a[1]) * i / 8, 0]), 0.0032, 7);
   brass(b); pen.at({ p: [f[0], 0, f[1]] }, () => pen.lathe(0, 0, [[0.006, -0.022], [0.030, -0.018], [0.046, -0.009], [0.050, 0]], { n: 26 }));
 }
+// A ball of milk glass on a rod: it shines to all sides, brightest on what stands close below. p.hang: how high over the floor its middle is, millimetres
+export function lampBall(b) {
+  const { pen, p, R } = b, r = 0.135, y = (p.hang ?? 2050) / 1000 - p.room3, n = pen.lod ? 24 : 72, L = b.lamp([0, y, 0], r, '#ffe2bb', 1), k = 1.02, P = []; pen.mat(M.GLOW, '#f7efdf', byte(R()), L, 205); for (let i = 0; i <= 26; i++) { const a = -PI / 2 + (PI * 0.915) * i / 26; P.push([max(0, r * k * cos(a)), y + r * 0.96 * sin(a)]); } pen.lathe(0, 0, P, { n });
+  const t = P.at(-1), c = t[1]; brass(b); pen.lathe(0, 0, [[t[0] + 0.0015, c - 0.004], [t[0] + 0.008, c - 0.001], [t[0] + 0.009, c + 0.010], [t[0] + 0.003, c + 0.022], [t[0] * 0.72, c + 0.034], [0.014, c + 0.044], [0.011, c + 0.062], [0.0065, c + 0.068]], { n: pen.lod ? 16 : 44 }); pen.rod([0, c + 0.06, 0], [0, -0.02, 0], 0.0062, { n: pen.lod ? 6 : 16 }); pen.lathe(0, 0, [[0.0075, -0.040], [0.016, -0.034], [0.044, -0.020], [0.060, -0.008], [0.062, 0]], { n: pen.lod ? 14 : 40 });
+  if (!pen.lod) for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + 0.4, x = cos(a), z = sin(a), q = t[0] + 0.009; pen.rod([x * q, c + 0.004, z * q], [x * (q + 0.009), c + 0.004, z * (q + 0.009)], 0.0021, { n: 8 }); pen.ball(x * (q + 0.011), c + 0.004, z * (q + 0.011), 0.0036, { n: 10 }); }
+}
 // A short lamp under a wall cupboard
-export function underLamp(b) { const { pen, R } = b, L = b.lamp([0, -0.055, 0.02], 0.05, '#ffd9a4', b.p.power ?? 0.12, 1); enamel(b, '#e6e2d8', 120); pen.box(-0.24, -0.026, -0.035, 0.24, 0, 0.035, { r: 0.006, skip: 'D' }); pen.mat(M.GLOW, '#fff4dc', byte(R()), L, 235); pen.box(-0.232, -0.034, -0.028, 0.232, -0.024, 0.028, { r: 0.005, skip: 'U' }); }
+export function underLamp(b) { const { pen, R } = b, L = b.lamp([0, -0.055, 0.02], 0.05, '#ffd9a4', b.p.power === undefined ? 0.12 : 1, 1); /* the power of a piece is counted in cell.js */ enamel(b, '#e6e2d8', 120); pen.box(-0.24, -0.026, -0.035, 0.24, 0, 0.035, { r: 0.006, skip: 'D' }); pen.mat(M.GLOW, '#fff4dc', byte(R()), L, 235); pen.box(-0.232, -0.034, -0.028, 0.232, -0.024, 0.028, { r: 0.005, skip: 'U' }); }
 
 // ---- on a worktop, each with its middle at x, z on the height y
 const bottle = (b, x, y, z, r, h, glass, lid, label, fill = 1) => {
