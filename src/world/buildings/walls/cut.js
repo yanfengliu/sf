@@ -1,0 +1,70 @@
+// Takes a finished house apart: its brick walls, piece by piece, with everything a shader needs to draw each brick by itself. No three.js here, this runs in a helper and in Node.
+// The house's own numbers are rough, a step of 4 mm along the wall. Here every corner gets its place on the wall from where it really stands, one sum for each wall, so that joints run through from piece to piece.
+// Every piece also learns where its stretch of masonry begins and ends (between two windows, at a corner), for that is where bricks are cut.
+import { MAT } from '../geo.js';
+import { BX, BY, bondOf, isFront } from './laid.js';
+
+const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }), LAP = 65.28;
+// How far each kind of piece has to stand before what the house draws at the same place, metres. The house's own streaks of rain lie 3 to 4.5 mm before the wall: they are drawn again here, with real bricks under them.
+export const OFF = { wall: 0.0050, stain: 0.0052, arch: 0.0055 };
+
+export class Pieces {
+  constructor() { this.pos = []; this.nor = []; this.tan = []; this.col = []; this.tint = []; this.uv = []; this.run = []; this.sd = []; this.idx = []; this.n = 0; }
+  // n: outwards, t: the way of the first number on the wall, hand: 1 if the second one goes along n x t, else -1. look: { col, worn, even, seed, how, joint, deep }, run: [from, to], off: see OFF.
+  corner(p, n, ao, t, hand, tint, uv, run, off, look) {
+    this.pos.push(...p); this.nor.push(...n.map(v => Math.round(v * 127)), Math.round(Math.min(1, ao) * 127)); this.tan.push(...t.map(v => Math.round(v * 127)), hand > 0 ? 127 : -127); this.col.push(...look.col, Math.round(look.worn * 255)); this.tint.push(...tint.map(v => Math.max(0, Math.min(255, Math.round(v * 127.5)))), Math.round(look.even * 255));
+    this.uv.push(...uv); this.run.push(run[0], run[1], off, 0); this.sd.push(look.seed & 255, look.how, Math.round(look.joint * 1e4), Math.round(look.deep * 1e4)); return this.n++;
+  }
+  tri(a, b, c) { this.idx.push(a, b, c); }
+  finish() {
+    if (!this.n) return null; const box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = 0; i < this.pos.length; i++) { const k = i % 3, v = this.pos[i]; if (v < box[k]) box[k] = v; if (v > box[k + 3]) box[k + 3] = v; }
+    return { pos: new Float32Array(this.pos), nor: new Int8Array(this.nor), tan: new Int8Array(this.tan), col: new Uint8Array(this.col), tint: new Uint8Array(this.tint), uv: new Float32Array(this.uv), run: new Float32Array(this.run), sd: new Uint8Array(this.sd), idx: new Uint32Array(this.idx), box };
+  }
+}
+// The part of a polygon between two values of its number k; all other numbers are mixed on the way.
+function between(poly, lo, hi, k) {
+  for (const [at, s] of [[lo, 1], [hi, -1]]) { const out = []; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], x = (a[k] - at) * s, y = (b[k] - at) * s; if (x >= 0) out.push(a); if (x * y < 0) { const t = x / (x - y); out.push(a.map((v, i) => v + (b[i] - v) * t)); } } poly = out; } return poly;
+}
+
+// Every connected piece of a house in this material, upright ones measured along the wall. o: the corner that all lengths are taken from, [x, y, z] in the world.
+export function sheets(g, want, o) {
+  const N = g.pos.length / 3, up = new Int32Array(N).fill(-1), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, T = [];
+  for (let k = 0; k < g.idx.length; k += 3) { const i = g.idx[k]; if (!want(g.col[i * 4 + 3], g.nor[i * 4 + 1], i)) continue; const v = [i, g.idx[k + 1], g.idx[k + 2]]; T.push(v); for (const q of v) if (up[q] < 0) up[q] = q; const a = root(v[0]); up[root(v[1])] = a; up[root(v[2])] = a; }
+  const all = new Map(); for (const v of T) { const a = root(v[0]); let s = all.get(a); if (!s) all.set(a, s = { tris: [], v: new Set() }); s.tris.push(v); for (const q of v) s.v.add(q); }
+  const list = []; for (const s of all.values()) {
+    const i = s.tris[0][0], n = [0, 1, 2].map(k => g.nor[i * 4 + k] / 127), l = Math.hypot(...n) || 1; s.n = n.map(v => v / l); s.i = i; s.flat = Math.abs(s.n[1]) > 0.5; s.verts = [...s.v];
+    s.at = q => [g.pos[q * 3] - o[0], g.pos[q * 3 + 1] - o[1], g.pos[q * 3 + 2] - o[2]]; const U = q => [g.uv[q * 4] / 256, g.uv[q * 4 + 1] / 256];
+    if (!s.flat) { const h = Math.hypot(s.n[0], s.n[2]), t = [s.n[2] / h, 0, -s.n[0] / h]; let turn = 0; for (const [a, b, c] of s.tris) for (const [p, q] of [[a, b], [b, c]]) { const A = s.at(p), B = s.at(q); turn += (U(q)[0] - U(p)[0]) * ((B[0] - A[0]) * t[0] + (B[2] - A[2]) * t[2]); } if (turn < 0) { t[0] = -t[0]; t[2] = -t[2]; } s.t = t; s.lean = Math.abs(s.n[1]) > 0.02; const f = s.n[1], m = Math.hypot(s.n[0] * f, 1 - f * f, s.n[2] * f); s.b = s.lean ? [-s.n[0] * f / m, (1 - f * f) / m, -s.n[2] * f / m] : [0, 1, 0]; /* the sides of an arch lean */ }
+    else { let best = 0; for (const [a, b, c] of s.tris) { const A = s.at(a), B = s.at(b), C = s.at(c), ua = U(a), ub = U(b), uc = U(c), d = (ub[0] - ua[0]) * (uc[1] - ua[1]) - (uc[0] - ua[0]) * (ub[1] - ua[1]); if (Math.abs(d) <= best) continue; best = Math.abs(d); const e = [0, 1, 2].map(k => B[k] - A[k]), f = [0, 1, 2].map(k => C[k] - A[k]), unit = v => { const m = Math.hypot(...v) || 1; return v.map(x => x / m); }; s.t = unit(e.map((x, k) => (x * (uc[1] - ua[1]) - f[k] * (ub[1] - ua[1])) / d)); s.b = unit(e.map((x, k) => (f[k] * (ub[0] - ua[0]) - x * (uc[0] - ua[0])) / d)); } if (!best) continue; }
+    // one sum for the whole piece: what the rough numbers are on average beyond the true lengths
+    const along = q => { const p = s.at(q); return p[0] * s.t[0] + p[1] * s.t[1] + p[2] * s.t[2]; }, over = q => { const p = s.at(q); return p[0] * s.b[0] + p[1] * s.b[1] + p[2] * s.b[2]; }; let ox = 0, oy = 0; for (const q of s.verts) { ox += U(q)[0] - along(q); oy += U(q)[1] - over(q); } s.ox = ox / s.verts.length; s.oy = s.flat || s.lean ? oy / s.verts.length : LAP * Math.round(oy / s.verts.length / LAP); s.xy = q => [along(q) + s.ox, over(q) + s.oy];
+    s.hand = (s.n[1] * s.t[2] - s.n[2] * s.t[1]) * s.b[0] + (s.n[2] * s.t[0] - s.n[0] * s.t[2]) * s.b[1] + (s.n[0] * s.t[1] - s.n[1] * s.t[0]) * s.b[2]; s.off = q => { const p = s.at(q); return p[0] * s.n[0] + p[1] * s.n[1] + p[2] * s.n[2]; };
+    s.x0 = s.y0 = 1e9; s.x1 = s.y1 = -1e9; for (const q of s.verts) { const [x, y] = s.xy(q); s.x0 = Math.min(s.x0, x); s.x1 = Math.max(s.x1, x); s.y0 = Math.min(s.y0, y); s.y1 = Math.max(s.y1, y); } s.sd = [...g.sd.subarray(i * 4, i * 4 + 4)]; s.col = [...g.col.subarray(i * 4, i * 4 + 3)]; list.push(s);
+  }
+  return list;
+}
+// Rectangles of a wall in its own measure, and at any height the stretch of masonry that holds a place.
+export function stretches(s) { s.rects = s.tris.map(v => { const p = v.map(s.xy); return [Math.min(...p.map(q => q[0])), Math.max(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[1]))]; }); s.rows = [...new Set(s.rects.flatMap(r => [Math.round(r[2] * 500) / 500, Math.round(r[3] * 500) / 500]))].sort((a, b) => a - b).filter((y, k, l) => !k || y - l[k - 1] > 0.003); return s; }
+export function runAt(s, x, y) { let a = x, b = x; const cut = s.rects.filter(r => r[2] < y && r[3] > y).sort((p, q) => p[0] - q[0]); let lo = null, hi = 0; for (const r of cut) { if (lo === null || r[0] > hi + 0.003) { if (lo !== null && x >= lo && x <= hi) break; lo = r[0]; hi = r[1]; } else hi = Math.max(hi, r[1]); } if (lo !== null) { a = lo; b = hi; } return [a, b]; }
+
+// The bricks of a house. r: its record, st: its style, g: as build(r, 0) gives it.
+export function bricks(g, r, st) {
+  const o = [r.o[0], r.y, r.o[1]], out = new Pieces(), list = sheets(g, (m, up) => (m & 63) === MAT.BRICK && up < 89, o), walls = [], stains = [];
+  const uvw = i => [g.uv[i * 4 + 2] / 256, g.uv[i * 4 + 3] / 256], ao = i => Math.abs(g.nor[i * 4 + 3]) / 127, place = i => [g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2]];
+  const lookOf = s => { const own = bondOf(r, isFront(st, s.col, 0, MAT.BRICK)), paint = s.sd[1] > 5; return { col: s.col, worn: own.worn, even: (s.sd[2] >> 2) / 63, seed: s.sd[0], how: (s.sd[2] & 3) + (paint ? 4 : 0), joint: s.sd[3] * 1e-4, deep: paint ? own.deep * 0.6 : own.deep }; };
+  // a stain lies a few millimetres before a wall that holds it whole
+  for (const s of list) if (!s.flat) stretches(s); const big = list.filter(s => !s.flat && s.tris.length > 1 && (s.x1 - s.x0) * (s.y1 - s.y0) > 0.3);
+  const under = s => { if (s.flat) return null; const q = s.verts[0], [x, y] = s.xy(q), d = s.off(q); for (const w of big) { if (w === s || w.n[0] * s.n[0] + w.n[2] * s.n[2] < 0.9999 || Math.abs(w.ox - s.ox) > 0.006 || s.x0 < w.x0 - 0.01 || s.x1 > w.x1 + 0.01 || s.y0 < w.y0 - 0.01 || s.y1 > w.y1 + 0.01) continue; for (let k = 0; k < w.tris.length; k++) { const b = w.rects[k]; if (x < b[0] - 0.01 || x > b[1] + 0.01 || y < b[2] - 0.01 || y > b[3] + 0.01) continue; const [A, B, C] = w.tris[k].map(v => [...w.xy(v), w.off(v)]), D = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]); if (Math.abs(D) < 1e-6) continue; const u = ((x - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (y - A[1])) / D, v = ((B[0] - A[0]) * (y - A[1]) - (x - A[0]) * (B[1] - A[1])) / D, at = A[2] + u * (B[2] - A[2]) + v * (C[2] - A[2]); if (d - at > 0.0006 && d - at < 0.009) return w; } } return null; };
+  for (const s of list) { const w = under(s); if (w) { s.wall = w; stains.push(s); } else walls.push(s); }
+  // stains first: what lies in front is drawn first, and the wall behind it is not drawn twice
+  for (const s of stains) { const w = s.wall, look = lookOf(w), base = w.col.map(v => LIN[v]); for (const v of s.tris) { const poly = v.map(i => { const [x, y] = s.xy(i), p = place(i), [h, k] = uvw(i); return [y, x + w.ox - s.ox, ...p, h, k, ...[0, 1, 2].map(c => LIN[g.col[i * 4 + c]] / base[c]), ao(i)]; }); const lo = Math.min(...poly.map(p => p[0])), hi = Math.max(...poly.map(p => p[0])), cuts = [lo - 1, ...w.rows.filter(y => y > lo + 0.002 && y < hi - 0.002), hi + 1]; for (let k = 0; k + 1 < cuts.length; k++) { let q = between(poly, cuts[k], cuts[k + 1], 0); if (q.length < 3) continue; const cx = q.reduce((a, p) => a + p[1], 0) / q.length, cy = q.reduce((a, p) => a + p[0], 0) / q.length, run = runAt(w, cx, cy); q = between(q, run[0], run[1], 1); if (q.length < 3) continue; const i = q.map(p => out.corner([p[2], p[3], p[4]], w.n, p[10], w.t, w.hand, [p[7], p[8], p[9]], [p[1], p[0], p[5], p[6]], run, OFF.stain, look)); for (let j = 1; j + 1 < i.length; j++) out.tri(i[0], i[j], i[j + 1]); } } }
+  for (const s of walls) {
+    const look = lookOf(s), narrow = s.tris.length === 2 && s.x1 - s.x0 < 0.7, inner = s.sd[1] === 0; if (inner) { const w = big.find(q => q.sd[1] > 0); if (w) look.how = lookOf(w).how; }
+    if (s.flat) { // the underside of a lintel: bricks on edge, their ends to the street, as many as fit without cutting one
+      const across = s.y1 - s.y0 < s.x1 - s.x0, w = across ? s.x1 - s.x0 : s.y1 - s.y0, k = Math.max(1, Math.round(w / BY)) * BY / w, id = new Map(); for (const v of s.tris) out.tri(...v.map(i => { let q = id.get(i); if (q === undefined) { const [x, y] = s.xy(i), uv = across ? [y - s.y0, (x - s.x0) * k] : [x - s.x0, (y - s.y0) * k]; id.set(i, q = out.corner(place(i), s.n, ao(i), across ? s.b : s.t, across ? -s.hand : s.hand, [1, 1, 1], [...uv, 0, 0], [0, (across ? s.y1 - s.y0 : s.x1 - s.x0) + 0.12], OFF.wall, look)); } return q; })); continue;
+    }
+    const id = new Map(); s.tris.forEach((v, k) => { const b = s.rects[k], run = narrow ? inner ? [s.x0, s.x1 + 0.12] : [s.x0 - 0.15, s.x1] : runAt(s, (b[0] + b[1]) / 2, (b[2] + b[3]) / 2), key = run.map(q => q.toFixed(3)).join(); out.tri(...v.map(i => { const w = i + ':' + key; let q = id.get(w); if (q === undefined) { const [x, y] = s.xy(i), tint = [0, 1, 2].map(c => LIN[g.col[i * 4 + c]] / LIN[s.col[c]]); id.set(w, q = out.corner(place(i), s.n, ao(i), s.t, s.hand, tint, [x, y, ...uvw(i)], run, OFF.wall, look)); } return q; })); });
+  }
+  return out.finish();
+}
+export { BX, BY };

@@ -1,0 +1,77 @@
+// The walls near the lens. From across the street the picture that the house itself carries is enough (material.js); within some metres every brick, board and patch of plaster is drawn again on the same wall by a shader of its own kind, with relief that light can rake over, and further away it dissolves into the picture of the house.
+// The houses round the camera are taken apart by a helper (walls/worker.js, walls/cut.js), one after the other, after the first picture. Nothing here casts a shadow: that is the house's own business. See docs/work/buildings.md.
+import * as THREE from 'three';
+import { frame } from '../../engine/materials.js';
+import { aim, sees } from '../../engine/batch.js';
+import { compiled } from '../../engine/common.js';
+import { part } from '../town/record.js';
+import { away, wise } from './near.js';
+import { LAMP_HOME, lampOf, nightHour, windowLit } from './lights.js';
+import { PANES, own } from './walls/touch.js';
+import { brickMaterial } from './walls/brick.js';
+
+const LAYOUT = { pos: ['position', 3, false], nor: ['aN', 4, true], tan: ['aT', 4, true], col: ['aCol', 4, true], tint: ['aTint', 4, true], uv: ['aUv', 4, false], run: ['aR', 4, false], sd: ['aSd', 4, false] };
+// PIXEL: a house takes over where a pixel covers so many metres of its wall; LEAST, MOST: but not nearer or farther than this. KEEP: what has come stays a little longer than it takes to ask for it. LOOK: pictures between two looks around. GLOW: brightness of a lit window as the wall beside it sees it, share of LAMP_HOME.
+const PIXEL = 0.0085, LEAST = 8, MOST = 40, KEEP = 1.3, LOOK = 10, GLOW = 0.36, FAR = 9;
+
+export class Walls {
+  constructor(sf, engine) {
+    Object.assign(this, { sf, engine, homes: new Map(), jobs: new Map(), ready: [], next: 1, reach: LEAST, count: 0 });
+    this.view = new THREE.Group(); this.view.name = 'house-walls'; engine.opaque.add(this.view); const c = engine.opaque.children; c.unshift(c.splice(c.indexOf(this.view), 1)[0]); // first of all, so that the house's own picture behind it costs nothing
+    engine.sets.push(this);
+  }
+  eye() { return this.sf.eye ?? this.engine.camera.position; }
+  // How far a wall is drawn anew: as far as its bricks are larger than a few pixels, so a long lens reaches farther.
+  far(cam = this.engine.camera) { return Math.max(LEAST, Math.min(MOST, PIXEL * this.engine.h / (2 * Math.tan(cam.fov * Math.PI / 360)))); }
+  // Every house whose ball comes within R metres of the eye: its name, how far it is, what the helper needs.
+  near(eye, R) {
+    const out = [], { homes: H, town: T } = this.sf, gap = (b, q) => wise(eye) ? away(eye, b[q], b[q + 1], b[q + 2], b[q + 3]) : Math.hypot(b[q] - eye.x, b[q + 1] - eye.y, b[q + 2] - eye.z) - b[q + 3];
+    if (H?.ball) for (let i = 0, b = H.ball, n = b.length; i < n; i += 4) { if (Math.abs(b[i] - eye.x) > R + b[i + 3] && !wise(eye)) continue; const d = gap(b, i); if (d < R) out.push(['h' + (i >> 2), Math.max(d, 0), i >> 2]); }
+    if (T?.held) for (const q of T.held.values()) { if (T.gap(q.k, eye) > R) continue; for (let j = 0; j < q.house.length; j++) { const d = gap(q.ball, j * 4); if (d < R) out.push(['t' + q.house[j], Math.max(d, 0), q.house[j]]); } }
+    return out;
+  }
+  // Asks for what is missing, nearest first, and lets go of what lies behind.
+  look(eye, most) {
+    const R = this.far(), list = this.near(eye, R * KEEP), seen = new Set(); for (const [k] of list) seen.add(k); for (const [k, h] of this.homes) if (!seen.has(k) && !h.fixed) this.drop(k, h);
+    const want = list.filter(([k, d]) => d < R && !this.homes.has(k) && !this.asked(k)).sort((a, b) => a[1] - b[1]); this.missing = want.length;
+    for (const [k, , i] of want) { if (this.jobs.size >= most) break; this.ask(k, k[0] === 'h' ? { hero: i } : { T: part(this.sf.town.T, i, i + 1) }); }
+  }
+  ask(key, what) {
+    if (!this.worker) { this.worker = new Worker(new URL('./walls/worker.js', import.meta.url), { type: 'module' }); this.worker.onmessage = ({ data }) => this.hear(data); this.worker.onerror = e => { e.preventDefault(); console.error('[sf] walls: ' + (e.message || 'the helper failed')); for (const k of this.jobs.values()) this.homes.set(k, { failed: true }); this.jobs.clear(); this.worker.terminate(); this.worker = null; this.woken?.(); }; }
+    const job = this.next++; this.jobs.set(job, key); this.worker.postMessage({ job, ...what });
+  }
+  asked(key) { for (const k of this.jobs.values()) if (k === key) return true; return this.ready.some(r => r.key === key); }
+  hear(d) { const key = this.jobs.get(d.job); this.jobs.delete(d.job); if (d.error) { console.error('[sf] walls: ' + d.error); this.homes.set(key, { failed: true }); } else this.ready.push({ key, w: d.w }); this.woken?.(); }
+  put({ key, w }) {
+    const h = { key, panes: w.panes, meshes: [], born: this.engine.first ? 1 : 0 }; for (const [k, p] of Object.entries(w.parts)) if (p) {
+      const g = new THREE.BufferGeometry(); for (const [n, [name, size, norm]] of Object.entries(LAYOUT)) g.setAttribute(name, new THREE.BufferAttribute(p[n], size, norm)); g.setIndex(new THREE.BufferAttribute(p.idx.length && p.pos.length / 3 < 65536 ? new Uint16Array(p.idx) : p.idx, 1));
+      const o = new THREE.Mesh(g, this.mat(k)); o.name = 'house-' + k; o.frustumCulled = false; o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; o.visible = false; o.userData = { box: p.box, mid: [0, 1, 2].map(q => (p.box[q] + p.box[q + 3]) / 2), r: Math.hypot(...[0, 1, 2].map(q => p.box[q + 3] - p.box[q])) / 2 };
+      o.onBeforeRender = () => { if (own.uBorn.value !== h.born) own.uBorn.value = h.born; o.material.uniformsNeedUpdate = true; }; this.view.add(o); h.meshes.push(o); } this.homes.set(key, h); return h;
+  }
+  drop(key, h) { for (const o of h.meshes ?? []) { this.view.remove(o); o.geometry.dispose(); } this.homes.delete(key); }
+  mats = {}; mat(k) { return (this.mats[k] ??= { brick: brickMaterial }[k](this.engine)).main; }
+  // The programs are made ready as soon as somebody may need them, not before.
+  warm() { return this.built ??= compiled(this.engine.r, this.mat('brick')); }
+
+  // The lit windows that count for the walls near the lens, the nearest ones. The farther away and the farther down the list, the weaker, so that none of them comes or goes in one step.
+  light(cam) {
+    const sun = frame.uSunDir.value; own.uWinN.value = 0; if (frame.uNight.value <= 0) return; const eye = cam.position, hour = nightHour(sun), list = []; for (const h of this.homes.values()) for (const w of h.panes ?? []) { const x = Math.max(0, Math.min(1, ((eye.x - w.p[0]) * w.u[0] + (eye.z - w.p[2]) * w.u[2]) / (w.u[0] ** 2 + w.u[2] ** 2))), y = Math.max(w.p[1], Math.min(w.p[1] + w.h, eye.y)), d = Math.hypot(w.p[0] + w.u[0] * x - eye.x, y - eye.y, w.p[2] + w.u[2] * x - eye.z); if (d > FAR || w.cover === 5 || !(w.lit ?? windowLit(w.seed, hour, w.late))) continue; list.push([d, w]); }
+    list.sort((a, b) => a[0] - b[0]); const end = Math.min(FAR, list[PANES]?.[0] ?? FAR), n = Math.min(PANES, list.length); own.uWinN.value = n; const L = +LAMP_HOME * GLOW * frame.uNight.value;
+    for (let i = 0; i < n; i++) { const [d, w] = list[i], c = lampOf(w.seed); own.uWinA.value[i].set(w.p[0] - eye.x, w.p[1] - eye.y, w.p[2] - eye.z, Math.min(1, (end - d) / (0.25 * end + 1e-3))); own.uWinB.value[i].set(w.u[0], 0, w.u[2], w.h); own.uWinC.value[i].set(c[0] * L, c[1] * L, c[2] * L, 0); }
+  }
+  flush() { const e = this.engine; if (this.ready.length && this.done) this.put(this.ready.shift()); if (e.frameNo % LOOK === 0) { this.look(this.eye(), 1); if (this.homes.size && !this.built) this.warm().then(() => { this.done = true; }); } for (const h of this.homes.values()) if (h.born < 1) h.born = e.first ? 1 : Math.min(1, h.born + (e.dt || 0) / 0.5); }
+  main(cam) {
+    const e = this.engine; if (!this.homes.size) return; const near = cam === e.camera, R = own.uReach.value = this.far(cam), eye = cam.position; if (near) aim(cam); let any = false;
+    for (const h of this.homes.values()) for (const o of h.meshes ?? []) { const { box: b, mid: m, r } = o.userData; o.visible = near && h.born > 0 && Math.hypot(Math.max(b[0] - eye.x, 0, eye.x - b[3]), Math.max(b[1] - eye.y, 0, eye.y - b[4]), Math.max(b[2] - eye.z, 0, eye.z - b[5])) < R && sees(m[0], m[1], m[2], r) >= 0 && !e.opaque.roomMask?.hides(m[0], m[1], m[2], r); any ||= o.visible; }
+    if (any) this.light(cam);
+  }
+  shadow() {}
+  // For films and stills: everything around the eye is there.
+  async settle(eye = this.eye()) { await this.warm(); this.done = true; for (let k = 0; k < 400; k++) { while (this.ready.length) this.put(this.ready.shift()).born = 1; this.look(eye, 4); if (!this.missing && !this.jobs.size && !this.ready.length) break; if (!this.ready.length) await new Promise(ok => { this.woken = ok; setTimeout(ok, 200); }); } for (const h of this.homes.values()) h.born = 1; }
+}
+
+// Called once the first picture stands. soft: somebody is looking around already.
+export async function open(sf, soft) {
+  if (sf.walls) return; const W = sf.walls = new Walls(sf, sf.engine), was = sf.settle; if (was) sf.settle = async first => { await was(first); await W.settle(); };
+}
+export const stage = async (sf, engine) => (await import('./walls/stage.js')).stage(sf, engine, open);

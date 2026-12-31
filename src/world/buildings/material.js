@@ -6,6 +6,7 @@ import { drawing } from '../decals.js';
 import { TYPE_GLSL, letters } from './type/sheet.js';
 import { AJAR, leaves } from './swing.js';
 import { PANES } from './glass.js';
+import { TONES } from './walls/laid.js';
 import { LAMP_BULB, LAMP_HOME, LAMP_NEON, LAMP_OFFICE, LAMP_SIGN, LAMP_SILK, LIGHTS } from './lights.js';
 
 // One shader for every part of a house. Pattern sizes are real: board exposures, brick courses, shingle rows, tile pans, all in metres.
@@ -131,6 +132,7 @@ float bars(vec2 p, float hw, float hh, int f, vec2 px) {
 }
 // Share of a pixel w wide that lies in a..b of a pattern repeating every P. Far away it settles at the pattern's true average.
 float rowOf(float x, float P, float a, float b, float w) { vec2 X = vec2(x - 0.5 * w, x + 0.5 * w), f = floor(X / P), I = f * (b - a) + clamp(X - f * P, a, b); return (I.y - I.x) / max(w, 1e-5); }
+${TONES}
 // Raised or sunk rectangle: 1 inside, and the slope of its bevelled edge.
 float panel(vec2 q, vec2 h, float bev, out vec2 slope) { vec2 d = h - abs(q); float e = min(d.x, d.y); slope = e > 0.0 && e < bev ? (d.x < d.y ? vec2(sign(q.x), 0.0) : vec2(0.0, sign(q.y))) : vec2(0.0); return step(0.0, e); }
 ${TABLES}
@@ -195,10 +197,12 @@ void main() {
     float e = vS.z > 0.5 ? vS.z * 0.01 : 0.127, hr = vS.w > 0.5 ? vS.w * 0.01 : e, r = floor(p.y / hr), f = p.y - r * hr, x = p.x / e + 0.5 * mod(r, 2.0), i = floor(x), z = (x - i - 0.5) * e, R = e * (kind > 5 && mod(r, 2.0) > 0.5 ? 0.37 : 0.5), H = kind > 5 ? hr * 0.85 : R, o = f < H ? length(vec2(z, (f - H) * R / H)) - R : abs(z) - R, near = sat(1.7 - pm / e * 2.2); if (o > 0.0) { r -= 1.0; i = floor(p.x / e + 0.5 * mod(r, 2.0)); }
     vec3 two = kind < 6 ? vec3(1.0) : mod(r, 2.0) < 0.5 ? vec3(0.70, 0.60, 0.50) : vec3(1.55, 1.73, 1.88); // 6: every other row narrower and in a second paint, blue between slate
     c *= mix(vec3(0.86), two * (0.88 + 0.22 * h1(i * 5.3 + r * 11.0 + seed)) * (1.0 - 0.55 * (1.0 - smoothstep(0.001, 0.006 + px.x, abs(o)))) * (o > 0.0 ? 0.74 : 1.0), near); tl.y += 0.10 * near; }
-  if (m == BRICK || m == TILE || m == STONE && wall) { // cells with joints: bricks (6: painted, bricks and joints in one colour whose mean is the paint), blocks of stone, glazed tiles on the base of a shop, slabs of marble, mosaic on the floor of a doorway
-    bool brick = m == BRICK, tile = m == TILE; vec2 z = brick ? vec2(0.2135, 0.0677) : tile ? TILES[kind] : vec2(0.9, 0.42); float g = brick ? 0.005 : !tile ? 0.0075 : kind > 7 && kind != 10 ? 0.0012 : 0.0018, r = floor(p.y / z.y); vec2 q = vec2(p.x + (tile && kind != 1 ? 0.0 : 0.5 * z.x * mod(r, 2.0)), p.y), i = vec2(floor(q.x / z.x), r); float body = rowOf(q.x, z.x, g, z.x - g, px.x) * rowOf(q.y, z.y, g, z.y - g, px.y), id = h1(i.x * 7.7 + i.y * 13.1 + seed), near = sat(1.5 - pm / z.x * 2.0), light = smoothstep(0.20, 0.42, lum(c)); vec3 joint = tile ? vec3(0.20, 0.19, 0.17) : vec3(0.36, 0.34, 0.30); pq = q - (i + 0.5) * z; ph = z * 0.5 - 0.003;
-    if (brick) { c *= kind > 5 ? 1.01 + 0.06 * id : mix(0.72 + 0.5 * id, 0.875 + 0.2 * id, light); if (kind > 5) { joint = c * 0.8; L = ${SURF.PAINTED}; } else if (id > 0.90) c *= mix(vec3(0.62, 0.60, 0.66), vec3(0.90, 0.88, 0.86), light); pb = 0.006; pk = 0.55 * fine; cav = 0.7 + 0.3 * body; }
-    if (!brick && !tile) { c *= 0.95 + 0.1 * id; joint = c * 0.5; }
+  if (m == BRICK) { // laid by the rule that the walls near the lens follow too (walls/laid.js). 6: painted, bricks and joints in one colour whose mean is the paint. vS.z: the bond, and how alike the bricks are; vS.w: half of a joint in tenths of a millimetre
+    int how = int(vS.z + 0.5); ivec2 id; vec3 at; float body = courses(p, how & 3, vS.w > 0.5 ? vS.w * 1e-4 : 0.005, px, id, at); vec3 a = rnd(id, int(vS.x + 0.5)), joint = kind > 5 ? c * 0.8 : lime(seed); if (kind > 5) { c *= 1.01 + 0.06 * a.x; L = ${SURF.PAINTED}; } else c = mix(c, fired(c, a, smoothstep(0.20, 0.42, lum(c)), float(how >> 2) / 63.0), sat(1.6 - pm * 14.0));
+    pb = 0.006; pk = 0.55 * fine; cav = 0.7 + 0.3 * body; pq = at.xy; ph = vec2(at.z, 0.5 * BY) - 0.003; c = mix(joint, c, body); if (kind < 6) c = mix(c, SALT, 0.75 * BLOOM * salt(p, seed)); }
+  if (m == TILE || m == STONE && wall) { // cells with joints: blocks of stone, glazed tiles on the base of a shop, slabs of marble, mosaic on the floor of a doorway
+    bool tile = m == TILE; vec2 z = tile ? TILES[kind] : vec2(0.9, 0.42); float g = !tile ? 0.0075 : kind > 7 && kind != 10 ? 0.0012 : 0.0018, r = floor(p.y / z.y); vec2 q = vec2(p.x + (tile && kind != 1 ? 0.0 : 0.5 * z.x * mod(r, 2.0)), p.y), i = vec2(floor(q.x / z.x), r); float body = rowOf(q.x, z.x, g, z.x - g, px.x) * rowOf(q.y, z.y, g, z.y - g, px.y), id = h1(i.x * 7.7 + i.y * 13.1 + seed), near = sat(1.5 - pm / z.x * 2.0); vec3 joint = tile ? vec3(0.20, 0.19, 0.17) : vec3(0.36, 0.34, 0.30); pq = q - (i + 0.5) * z; ph = z * 0.5 - 0.003;
+    if (!tile) { c *= 0.95 + 0.1 * id; joint = c * 0.5; }
 #ifndef LITE
     if (tile && kind == 4) { vec3 was = c; vec2 r = q * 2.3 + i * 3.7 + seed * 50.0; float v = vnoise(r) + 0.5 * vnoise(r * 2.3) + 0.25 * n2; c *= 0.7 + 0.6 * n1; c = mix(was, mix(c, c * 2.2 + 0.10, 0.55 * (1.0 - smoothstep(0.0, 0.07, abs(v - 0.9)))), uFull); }
 #endif

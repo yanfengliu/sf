@@ -12,6 +12,7 @@ import { T as KNOWN } from './types.js';
 import { gable as gableRoof, roofsOf, slopeOf, strip as roofStrip } from './rooflines.js';
 import { measure, shopFront } from './front.js';
 import { age, fitFront, fitSide } from './fixtures.js';
+import { mark } from './walls/laid.js';
 import { lateFloor } from './lights.js';
 import { BACK, buildRear, buildTops, leaf, openRear, rearOf, topsOf } from './rears.js';
 import { dropAt, gallery, lampion, lampions, pagoda } from './china.js';
@@ -576,5 +577,5 @@ function make(r, lod, room) {
     const a = P(main.i), b = P(main.i + main.m), L = len(a, b), F = new Face(g, a, b), y = Math.max(roofAt(...[F.p(L * 0.3, 0, -1), F.p(L * 0.7, 0, -1)].map(p => [p[0], p[2]])[0]), topFront); g.pen(MAT.METAL, st.pergola, 4); const D = 2.6, H = 2.35, n = 5; for (let i = 0; i <= n; i++) { const s = 0.2 + (L - 0.4) * i / n; bar(g, F.p(s, y, -0.15), F.p(s, y + H, -0.15), 0.035); bar(g, F.p(s, y, -D), F.p(s, y + H, -D), 0.035); bar(g, F.p(s, y + H, 0.1), F.p(s, y + H, -D - 0.2), 0.03); }
     for (const d of [-0.15, -D * 0.5, -D]) bar(g, F.p(0.05, y + H, d), F.p(L - 0.05, y + H, d), 0.035); for (const h of [0.55, 1.05]) bar(g, F.p(0.2, y + h, -0.15), F.p(L - 0.2, y + h, -0.15), 0.018); if (lod < 2) for (let i = 1; i < L / 0.14; i++) bar(g, F.p(0.2 + i * 0.14 * (L - 0.4) / L, y + 0.1, -0.15), F.p(0.2 + i * 0.14 * (L - 0.4) / L, y + 1.05, -0.15), 0.008);
   }
-  return g.finish(r.o, r.a, r.y);
+  mark(g, r, st, MAT.BRICK); return g.finish(r.o, r.a, r.y);
 }
