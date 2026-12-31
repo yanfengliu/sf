@@ -36,7 +36,7 @@ float ran(vec2 p) { ivec2 i = ivec2(floor(p / vec2(0.19, 1.15))); vec3 r = rnd(i
 void main() {
   vec3 rel = fromCam(); float dist = length(rel); if (ign(gl_FragCoord.xy, uFrameNo) < max(smoothstep(uReach * 0.70, uReach, dist), 1.0 - uBorn)) discard;
   vec3 N = normalize(vN), V = rel / dist, d = vec3(dot(V, vTan), dot(V, vBin), dot(V, N)); vec2 p = vUv.xy, gx = dFdx(p), gy = dFdy(p); vec2 pxy = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); float px = max(pxy.x, pxy.y), seed = vS.x / 255.0;
-  int how = int(vS.y + 0.5); bond = how & 3; bool paint = (how & 4) != 0; S = int(vS.x + 0.5); run = vR.xy; G = vS.z * 1e-4; W = vW.x; float deep = vS.w * 1e-4, even = vW.y, near = 1.0 - smoothstep(0.0016, 0.0032, px), micro = 1.0 - smoothstep(0.0006, 0.0018, px); J = mix(0.0042, 0.0010, even) * (0.6 + 0.6 * W);
+  int how = int(vS.y + 0.5); bond = how & 3; bool paint = (how & 4) != 0; S = int(vS.x + 0.5); run = vR.xy; G = vS.z * 1e-4; W = vW.x; float deep = vS.w * 1e-4, even = vW.y, near = 1.0 - smoothstep(0.0040, 0.0085, px), fine = 1.0 - smoothstep(0.0012, 0.0032, px), micro = 1.0 - smoothstep(0.0006, 0.0018, px); /* joints are drawn as such while they are wider than a pixel or two; holes and grain, which are smaller, go earlier */ J = mix(0.0042, 0.0010, even) * (0.6 + 0.6 * W);
   vec3 wall = lin(vCol), lime_ = lime(seed); float light = smoothstep(0.20, 0.42, lum(wall));
 
   // ---- what the look meets: 0 the face of a brick, 1 its side in the joint, 2 the mortar
@@ -46,18 +46,18 @@ void main() {
 
   // ---- its colour, and the slope of what is rough on it
   vec2 at = P - q.m, k = abs(at) - q.b + rc, out_ = k.x > 0.0 && k.y > 0.0 ? normalize(k) * sign(at) : k.x > k.y ? vec2(sign(at.x), 0.0) : vec2(0.0, sign(at.y)); float o = outline(at, q.b, rc) + back; vec2 tl = vec2(0.0); float cav = 1.0, rough = 0.90;
-  vec3 s1 = slope(P * 71.0 + q.a.x * 91.0), s2 = slope(P * 240.0 + q.a.x * 91.0), s3 = slope(P * 790.0 + 5.0), s4 = slope(P * 1700.0 + 9.0); vec3 clay = fired(wall, q.a, light, new_ ? 0.6 : even), c;
+  const vec3 EVEN = vec3(0.5, 0.0, 0.0); vec3 s1 = mix(EVEN, slope(P * 71.0 + q.a.x * 91.0), near), s2 = mix(EVEN, slope(P * 240.0 + q.a.x * 91.0), fine), s3 = mix(EVEN, slope(P * 790.0 + 5.0), micro), s4 = mix(EVEN, slope(P * 1700.0 + 9.0), micro); vec3 clay = fired(wall, q.a, light, new_ ? 0.6 : even), c;
   if (new_) clay *= mix(vec3(1.34, 1.22, 1.12), vec3(1.10), light);
   if (part < 2) { // clay: darker towards one end where it stood in the fire, clouds from the flames, creases from the mould and pits where a pebble or a straw has burnt out, the drag of the wire on bricks that were cut
     float cloud = vnoise(P * vec2(17.0, 29.0) + q.a.yz * 77.0), cutBy = smoothstep(0.45, 0.60, even), drag = vnoise(vec2(P.x * 830.0 + q.a.x * 50.0, P.y * 27.0)); c = clay * (1.0 - 0.20 * (1.0 - even) * smoothstep(-0.3, 1.0, at.x / q.b.x * sign(q.a.y - 0.5))) * (0.80 + 0.40 * mix(cloud, s1.x, 0.35)); c *= mix(vec3(1.06, 0.99, 0.93), vec3(0.93, 1.01, 1.08), cloud);
-    float swarm = smoothstep(0.50, 0.86, vnoise(P * vec2(19.0, 27.0) + q.a.zx * 60.0)); vec3 h1_ = near > 0.0 ? pit(P * vec2(88.0, 105.0) + s1.yz * 0.8, 0.006 + W * swarm * (0.05 + 0.30 * q.a.x * q.a.x), S + 11) : vec3(0.0), h2_ = near > 0.0 ? pit(P * vec2(24.0, 118.0) + q.a.xy * 9.0, (0.02 + 0.09 * step(0.72, q.a.y)) * W, S + 12) : vec3(0.0), h3_ = near > 0.0 ? pit(P * 27.0 + q.a.yx * 5.0, 0.022 * W, S + 13) : vec3(0.0); float hole = max(max(h1_.z, h2_.z), h3_.z);
-    c *= (0.84 + 0.32 * s2.x) * (1.0 + 0.30 * micro * (s4.x - 0.5)) * (1.0 - 0.48 * hole * near) * mix(1.0, 0.86 + 0.28 * drag, cutBy * micro); c = mix(c, vec3(0.50, 0.47, 0.41), 0.6 * near * smoothstep(0.965, 0.985, vnoise(P * 290.0 + 31.0)) * (1.0 - even));
-    cav *= 1.0 - 0.38 * hole * near; tl -= (s1.yz * 0.060 * W + s2.yz * 0.090 + micro * (s3.yz * 0.11 + s4.yz * 0.13)) * mix(1.0, 0.55, even); tl += (h1_.xy + h2_.xy * vec2(0.35, 1.0) + h3_.xy) * 0.9 * near + vec2((drag - 0.5) * 0.35 * cutBy * micro, 0.0) + (q.a.yx - 0.5) * 0.045 * W;
+    float swarm = smoothstep(0.50, 0.86, vnoise(P * vec2(19.0, 27.0) + q.a.zx * 60.0)); vec3 h1_ = fine > 0.0 ? fine * pit(P * vec2(88.0, 105.0) + s1.yz * 0.8, 0.006 + W * swarm * (0.05 + 0.30 * q.a.x * q.a.x), S + 11) : vec3(0.0), h2_ = fine > 0.0 ? fine * pit(P * vec2(24.0, 118.0) + q.a.xy * 9.0, (0.02 + 0.09 * step(0.72, q.a.y)) * W, S + 12) : vec3(0.0), h3_ = near > 0.0 ? pit(P * 27.0 + q.a.yx * 5.0, 0.022 * W, S + 13) : vec3(0.0); float hole = max(max(h1_.z, h2_.z), h3_.z);
+    c *= (0.84 + 0.32 * s2.x) * (1.0 + 0.30 * (s4.x - 0.5)) * (1.0 - 0.48 * hole * near) * mix(1.0, 0.86 + 0.28 * drag, cutBy * micro); c = mix(c, vec3(0.50, 0.47, 0.41), 0.6 * near * fine * smoothstep(0.965, 0.985, vnoise(P * 290.0 + 31.0)) * (1.0 - even));
+    cav *= 1.0 - 0.38 * hole * near; tl -= (s1.yz * 0.060 * W + s2.yz * 0.090 + s3.yz * 0.11 + s4.yz * 0.13) * mix(1.0, 0.55, even); tl += (h1_.xy + h2_.xy * vec2(0.35, 1.0) + h3_.xy) * 0.9 * near + vec2((drag - 0.5) * 0.35 * cutBy * micro, 0.0) + (q.a.yx - 0.5) * 0.045 * W;
     float edge_ = rc * 0.9, b = sat((o + edge_) / edge_); if (part == 0) { tl += out_ * near * b / sqrt(1.06 - b * b); cav *= 1.0 - 0.22 * near * b; c = mix(c, lime_ * 0.85, near * (paint ? 0.0 : 0.55) * (1.0 - smoothstep(0.0, 0.006, -o)) * smoothstep(0.42, 0.72, vnoise(P * 47.0 + 3.0))); }
     else { c = mix(c * 0.8, lime_ * 0.8, 0.5 * s1.x); tl = tl * 0.6 + side * 3.2 * sat(1.4 - (t - q.z) / 0.004) + side * 1.6; cav *= mix(0.80, 0.34, sat((t - q.z) / max(deep, 0.003))); } }
   else { // mortar: sand of many colours in lime, lumpy, rising towards the bricks, crumbled out in places
     vec3 m = new_ ? vec3(0.30, 0.295, 0.28) : lime_, g1 = grain(P * 980.0, S + 21), g2 = grain(P * 470.0 + 7.0, S + 22); float sand = 1.0 - smoothstep(0.00035, 0.0010, px); c = m * (0.72 + 0.30 * s2.x + 0.26 * s3.x); c = mix(c, c * (g1.y > 0.72 ? vec3(1.55, 1.49, 1.38) : g1.y > 0.44 ? vec3(1.14, 1.02, 0.86) : vec3(0.50, 0.48, 0.48)), sand * g1.x * 0.8); c = mix(c, g2.y > 0.6 ? vec3(0.44, 0.41, 0.36) : g2.y > 0.3 ? vec3(0.25, 0.17, 0.11) : vec3(0.085, 0.082, 0.085), micro * g2.x * step(g2.z, 0.20) * 0.85);
-    tl -= s1.yz * 0.10 + s2.yz * 0.18 + micro * (s3.yz * 0.20 + s4.yz * 0.16); tl -= out_ * 0.9 * (1.0 - smoothstep(0.0005, 0.0040, o)) * near; cav = mix(1.0, mix(0.50, 0.72, sat(o / 0.005)), sat(D / 0.007)); rough = 0.95; }
+    tl -= s1.yz * 0.10 + s2.yz * 0.18 + s3.yz * 0.20 + s4.yz * 0.16; tl -= out_ * 0.9 * (1.0 - smoothstep(0.0005, 0.0040, o)) * near; cav = mix(1.0, mix(0.50, 0.72, sat(o / 0.005)), sat(D / 0.007)); rough = 0.95; }
 
   // ---- seen from farther away the joints are thinner than a pixel: their share of it, their colour and their shade
   ivec2 id_; vec3 at_; float body = courses(p, bond, G, pxy, id_, at_);
@@ -69,7 +69,7 @@ void main() {
   if (near > 0.0 && !paint) c = mix(c, SALT * 1.12, 0.62 * near * ran(P));
   c = mix(c, SALT, (paint ? 0.0 : BLOOM) * salt(p, seed) * mix(0.75, part == 2 ? 1.0 : 0.25 + 0.75 * smoothstep(-0.018, 0.0, o) * (0.5 + s1.x), near));
   c = aged(c, p, vUv.zw, seed); c *= mix(vec3(1.0), vTint, sat(0.62 + 0.9 * (s1.x - 0.5) + 0.5 * (vnoise(P * vec2(26.0, 5.0)) - 0.5)));
-  Surf f = surf(${SURF.CLAY}, P, gx, gy); c = min(c * mix(vec3(1.0), clamp(f.col / 0.44, 0.35, 1.9), mix(1.0, 0.22, near)), vec3(0.86)); tl += f.n.xy * 0.8 * (1.0 - 0.7 * near); cav *= mix(1.0, f.cav, mix(1.0, 0.3, near)); // the picture of clay strews its spots too evenly for a near look
+  Surf f = surf(${SURF.CLAY}, P, gx, gy); c = min(c * mix(vec3(1.0), clamp(f.col / 0.44, 0.35, 1.9), mix(0.45, 0.22, near)), vec3(0.86)); tl += f.n.xy * 0.8 * (1.0 - 0.7 * near); cav *= mix(1.0, f.cav, mix(1.0, 0.3, near)); // the picture of clay strews its spots too evenly for a near look
 
   // ---- light: how much of the sun the bricks around let through, the same for what comes from a lit window or a lamp
   vec3 L = vec3(dot(uSunDir, vTan), dot(uSunDir, vBin), dot(uSunDir, N)), n = normalize(N + vTan * tl.x + vBin * tl.y); float flag = SHADED, aux = 1.0;

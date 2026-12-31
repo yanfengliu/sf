@@ -2,6 +2,7 @@
 // The small things stand only near the eye, up to 62 m: where the next version of the house takes over they are about as thin as a pixel, or hardly darker than the wall behind them. What is long or large (pipes, the line of tar, a dish, the box of the meters) is kept up to 170 m in a plainer form; lod tells which. Shares are estimates from photographs of the Sunset, the Richmond, the Mission and Alamo Square. What a house has follows from its seed.
 import { MAT, bar, clamp, rng } from './geo.js';
 import { shade } from './parts.js';
+import { hang } from './hung.js';
 
 const GREY = [[150, 152, 150], [122, 124, 124], [168, 166, 158]], TAR = [44, 42, 40];
 const hits = (holes, s0, s1, y0, y1, m = 0.05) => holes.some(h => h.s0 < s1 + m && h.s1 > s0 - m && h.y0 < y1 + m && h.y1 > y0 - m);
@@ -74,6 +75,7 @@ export function fitFront(F, w) {
     for (let i = 0, k = R() < 0.55 ? 1 + (R() < 0.3) : 0; i < 9 && k; i++) { const c = 0.35 + (L - 0.7) * R(), y0 = R() < 0.6 ? lo(c) + 0.28 : belt - 0.62; if (y0 < belt - 0.4 && free(c - 0.2, c + 0.2, y0 - 0.05, y0 + 0.22)) { grille(F, c, y0, 0.32, 0.17, R() < 0.6 ? shade(w.wall, 0.9) : pick(GREY), sd); k--; } }
   }
   for (let i = 0, k = R() < 0.4 ? 1 : 0; i < 8 && k; i++) { const c = 0.4 + (L - 0.8) * R(), y = belt + 0.35 + (top(c) - belt - 1.4) * R(); if (y > belt + 0.3 && y < top(c) - 0.9 && free(c - 0.16, c + 0.16, y - 0.1, y + 0.25)) { cap(F, c, y, shade(w.wall, 0.95), sd); k--; } }
+  hang(F, w, solid, free);
 }
 
 // A wall that faces a yard, a lane or the neighbor. nb: height of the neighbor's roof where one stands against it; flats: homes in the house

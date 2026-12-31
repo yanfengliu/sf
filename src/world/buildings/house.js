@@ -7,7 +7,7 @@ import { baysOf, cutBays, groundOf, levelsOf, lineOf, livingAt, roofLine, roofOf
 import { approach } from './steep.js';
 import { traced } from './block.js';
 import { towersOf } from './towers.js';
-import { LOBBY, corners, dress, inOrder, share, trading } from './shops.js';
+import { LOBBY, corners, dress, inOrder, quarter, share, trading } from './shops.js';
 import { T as KNOWN } from './types.js';
 import { gable as gableRoof, roofsOf, slopeOf, strip as roofStrip } from './rooflines.js';
 import { measure, shopFront } from './front.js';
@@ -324,7 +324,7 @@ function make(r, lod, room) {
       for (const x of w.x) if (x.k === 'bay') { const g0 = lo(x.s0 - w.s0), g1 = lo(x.s1 - w.s0), foot = !split && (x.s1 - x.s0 > 3.4 || Math.abs(g0 - g1) > 0.35 || !!x.door || T && !!st.bay?.low || G - Math.max(g0, g1) < 0.4), y0 = split ? top0 : foot ? Math.min(g0, g1) - 0.7 : Math.min(Math.max(g0, g1) + 0.5, G - 0.06); if (!split && !foot) drawWall(F, x.s0 - w.s0, x.s1 - w.s0, yb, y0 + 0.05, [], st.wallMat, st.wallCol, mid); const y1 = bay(x, w, F, y0, lift, lo, at), a = x.s0 - w.s0, b = x.s1 - w.s0, pr = topOf(x).map(p => [p[0] + a, Math.max(p[1], y1)]); if (Math.max(...pr.map(p => p[1])) < y1 + 0.25) continue;
         pr[0][0] = a; pr[pr.length - 1][0] = b; for (const q of gabs) if (q.s0 < b && q.s1 > a) pr.splice(0, 99, ...under(pr, Math.max(q.y0, y1))); if (T && Math.max(...pr.map(p => p[1])) < y1 + 0.05) continue; const hs = rows(F, a, b, topFn(pr), () => y1 - 0.4, { from: 0, group: st.pair && b - a > 3.4 ? 2 : 1 }).filter(h => h.y0 > y1 + 0.3); drawWall(F, a, b, y1, pr, hs, st.wallMat, st.wallCol, mid); place(hs); } // the wall above a bay that ends below the roof
       if (st.brow && dressed && split && f.sells && L > 1.5 && browAt() > 0.3) pagoda(K, [at(w.s0 + 0.03), at(w.s1 - 0.03)], top0 + browAt(), brow());
-      if (lod < 2 && !st.glazed && nf < TALL) fitFront(F, { lod, L, lo, top: s => Math.min(...profile(at(w.s0 + Math.max(0.01, s - 0.06)), at(w.s0 + Math.min(L - 0.01, s + 0.06)), lift).map(p => p[1])), belt: top0 ?? G, holes: F.cut ?? [], bays: w.x.filter(x => x.k === 'bay').map(x => [x.s0 - w.s0, x.s1 - w.s0]), wall: st.wallCol, trim: st.trimCol, seed: r.seed, turn: r.a, year: r.o2?.year || r.year || 1925, kind: st.kind, floors: nf, sells: f.sells });
+      if (lod < 2 && !st.glazed && nf < TALL) fitFront(F, { lod, L, lo, top: s => Math.min(...profile(at(w.s0 + Math.max(0.01, s - 0.06)), at(w.s0 + Math.min(L - 0.01, s + 0.06)), lift).map(p => p[1])), belt: top0 ?? G, holes: F.cut ?? [], bays: w.x.filter(x => x.k === 'bay').map(x => [x.s0 - w.s0, x.s1 - w.s0]), wall: st.wallCol, trim: st.trimCol, seed: r.seed, turn: r.a, year: r.o2?.year || r.year || 1925, kind: st.kind, floors: nf, sells: f.sells, china: quarter(r.o[0], r.o[1]) === 'china', depth: st.win?.depth });
       for (const q of gabs) gableWall(F, q, mid); if (T) trims(w, F, L, at, topOf, split ? top0 : yb + 0.7, lift);
       if (split && st.belt && L > 2 && lod < 2) {
         // Raised doors belong to the upper wall. Their thresholds also
