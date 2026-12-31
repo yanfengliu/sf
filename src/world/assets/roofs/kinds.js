@@ -101,10 +101,14 @@ export const KINDS = [
   { name: 'folding_chair', size: 3, w: 0.6, d: 0.62, h: 0.82, gap: 0.05, reach: 44, seen: 200, group: 'seat', loose: 1, dyes: ['#8b8f8c', '#6a5a48', '#3c4a55', '#c9c6bc'], far: [box(0, 0.42, -0.02, 0.42, 0.03, 0.4, 'dye', 0.7), box(0, 0.6, 0.2, 0.42, 0.2, 0.03, 'dye', 0.7), bar([-0.21, 0, -0.24], [-0.21, 0.8, 0.2], 0.012, '#8b8f8c', 0.4), bar([0.21, 0, -0.24], [0.21, 0.8, 0.2], 0.012, '#8b8f8c', 0.4), bar([-0.19, 0, 0.24], [-0.19, 0.43, -0.16], 0.012, '#8b8f8c', 0.4), bar([0.19, 0, 0.24], [0.19, 0.43, -0.16], 0.012, '#8b8f8c', 0.4)] },
   { name: 'roof_drain', size: 0, w: 0.4, d: 0.4, h: 0.13, gap: 0.25, reach: 30, seen: 110, group: 'drain', far: [bar([0, 0, 0], [0, 0.12, 0], 0.13, '#2b2826', 0, 0.8, 0.07)] },
   { name: 'walk_pad', size: 0, w: 0.62, d: 0.92, h: 0.04, gap: 0, reach: 46, seen: 330, group: 'pad', far: [box(0, 0, 0, 0.6, 0.035, 0.9, '#7d7a72', 0.95)] },
+  { name: 'table_set', size: 2, w: 0.98, d: 0.62, h: 0.15, gap: 0, reach: 40, seen: 110, group: 'odds', dyes: ['#8f3d36', '#2f5a78', '#d0a63c', '#3d6b52', '#d6d2c6'], far: [box(0.02, 0, 0, 0.96, 0.02, 0.58, '#a08d74', 0.6), box(0.14, 0.02, -0.17, 0.2, 0.12, 0.2, '#a2683a', 0.5)] },
+  { name: 'jacket', size: 0, w: 0.6, d: 0.74, h: 0.98, gap: 0, reach: 46, seen: 160, group: 'odds', dyes: ['#2d3f5c', '#7a2f2c', '#54604a', '#b89a62', '#33363a'], far: [box(0, 0.44, 0.31, 0.48, 0.52, 0.08, 'dye', 0.95)] },
   { name: 'post_block', size: 0, w: 0.14, d: 0.32, h: 0.1, gap: 0, reach: 40, seen: 130, group: 'block', far: [box(0, 0, 0, 0.1, 0.09, 0.28, '#6b5a45', 0.95)] },
 ];
 // Things that end sooner than this are only on the card for the blocks nearby (tier 1).
 export const NEARBY = 430; KINDS.forEach(k => { k.seen ??= SIZES[k.size].seen; k.tier = +(k.seen <= NEARBY); });
+// A block stores its things by what is drawn of them, so that one call draws many: first what is seen from far away (0: large things, whose shade falls far; 1: the others that are boxes; 2: boxes with bars, seen less far; 3: bars alone, seen less far), then what only the blocks nearby show (4: boxes alone; 5: boxes with bars; 6: many bars; 7: one or two bars).
+export const SORTS = 8, MIDDLE = 760, LARGE = 1, FEW = 2; /* FEW: bars of whatever has only one or two */ KINDS.forEach(k => { const bars = k.far.filter(f => f.bar).length, boxes = k.far.length - bars, large = Math.sqrt(Math.max(k.w, k.d) * k.h) >= LARGE || bars > 0; k.sort = k.tier ? !bars ? 4 : boxes ? 5 : bars > 2 ? 6 : 7 : k.seen > MIDDLE ? large ? 0 : 1 : boxes ? 2 : 3; });
 export const NUMBER = Object.fromEntries(KINDS.map((k, i) => [k.name, i]));
 // The same as rows of a texture. boxes: four texels each (middle and glow; half sizes and roughness; colour and whether the thing's own colour goes in), bars: three (from and radius; to and radius there; colour, metal in tenths + roughness, negative with the thing's own colour).
 export function tables() {

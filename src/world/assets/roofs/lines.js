@@ -44,8 +44,11 @@ export class Lines {
   get shaders() { return [this.solid.material, this.thin.material, this.casts[0].material]; }
   put(L, n) { const row = this.rows.take(n); if (row >= 0) this.rows.send(row, L); return row; }
   give(row, n) { this.rows.give(row, n); }
-  draw(groups, list, reach) { for (const G of groups) { G.spans(true); for (const b of list) { if (!(b.line >= 0) || b.gap > reach) continue; const a = b.line * WIDE; if (b.straight) G.span(0, a, b.straight); if (b.nl > b.straight) G.span(1, a + b.straight, b.nl - b.straight); } G.spans(false); } }
-  main(list, zoom) { this.draw([this.solid], list, 40 / zoom * this.table.own.uReach.value); this.draw([this.thin], list, REACH / zoom); }
-  shadow(c, list) { this.draw([this.casts[c]], list, 60); }
+  // hung: with the cables that hang through, not only pipes and what lies flat
+  draw(G, list, reach, hung = true) { G.spans(true); for (let i = list.length - 1; i >= 0; i--) { const b = list[i]; if (!(b.line >= 0) || b.gap > reach) continue; const a = b.line * WIDE; if (b.straight) G.span(0, a, b.straight); if (hung && b.nl > b.straight) G.span(1, a + b.straight, b.nl - b.straight); } G.spans(false); }
+  main(list, zoom) { this.draw(this.solid, list, 40 / zoom * this.table.own.uReach.value); this.draw(this.thin, list, REACH / zoom); }
+  // Hanging cables are thinner than a dot of the second shadow.
+  shadow(c, list) { this.draw(this.casts[c], list, 60, !c); }
+  show(c) { const G = this.casts[c]; if (G) G.visible = G._multiDrawCount > 0; }
   hide() { for (const g of this.casts) g.visible = false; }
 }

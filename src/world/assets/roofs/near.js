@@ -1,9 +1,11 @@
 // The things on the roofs near the camera: the models of ../furniture/roof.js, all in one buffer, drawn in one call for each camera. Where each one stands is read from the table that the far form reads as well (table.js), so the two dissolve into each other at the same place.
+import * as THREE from 'three';
 import { linked } from '../../../engine/common.js';
 import { FLAG, gMaterial } from '../../../engine/materials.js';
 import { EXT, Group, merge, outside, release } from '../../../engine/batch.js';
+import { trickle } from '../../../engine/trickle.js';
 import { furnitureFor } from '../furniture.js'; import { decalTexture } from '../../decals.js'; import { KIND } from '../../kit.js';
-import { THING } from './block.js'; import { KINDS } from './kinds.js'; import { PANE } from './far.js'; import { BAND, DITHER, READ } from './table.js';
+import { THING, WIDE } from './block.js'; import { KINDS } from './kinds.js'; import { PANE } from './far.js'; import { BAND, DITHER, READ } from './table.js';
 
 const TURBINE = KINDS.findIndex(k => k.name === 'vent_turbine'), WASH = ['wash_shirt', 'wash_sheet'].map(n => KINDS.findIndex(k => k.name === n)), WIRED = ['skylight_pitched', 'skylight_lantern'].map(n => KINDS.findIndex(k => k.name === n));
 const MID = K => K.h * (K.hung ? -0.5 : 0.5); // how high the middle of a thing lies over its place: what hangs on a line hangs below it
@@ -65,21 +67,35 @@ void main() {
 }`;
 const SHADOW_FRAG = 'flat in float vFade; out vec4 o; void main() { o = vec4(1.0); }';
 
+// All models side by side in one buffer, as merge() makes it, but in portions, a few models a picture, and sent to the graphics card a little at a time.
+async function pour(engine, list, breathe) {
+  const names = Object.keys(list[0].attributes), corners = g => g.attributes[names[0]].count, start = new Uint32Array(list.length), count = new Uint32Array(list.length); let nv = 0, ni = 0, v = 0; list.forEach((g, i) => { start[i] = ni; ni += count[i] = g.index.count; nv += corners(g); });
+  const geo = new THREE.BufferGeometry(), index = new (nv <= 65535 ? Uint16Array : Uint32Array)(ni), parts = names.map(k => { const a = list[0].attributes[k]; return { k, a, array: new a.array.constructor(nv * a.itemSize) }; }), T = trickle(engine), sent = [];
+  for (const [i, g] of list.entries()) { for (const { k, a, array } of parts) array.set(g.attributes[k].array, v * a.itemSize); const src = g.index.array, d = start[i]; for (let j = 0; j < src.length; j++) index[d + j] = src[j] + v; v += corners(g); await breathe(); }
+  for (const { k, a, array } of parts) { const [b, there] = T.buffer(array, { size: a.itemSize, normalized: a.normalized }); if (a.gpuType) b.gpuType = a.gpuType; geo.setAttribute(k, b); sent.push(there); } const [b, there] = T.buffer(index, { index: true }); geo.setIndex(b); await Promise.all([...sent, there]); return { geo, start, count };
+}
+
 export class Near {
   constructor(engine, table) { this.engine = engine; this.table = table; this.n = 0; this.C = this.D = new Float32Array(0); this.picked = -1; }
-  // Built by the helpers once the first picture stands. Nothing is drawn before its programs are ready.
-  async build(F = null) {
-    F ??= await furnitureFor({ things: KINDS.map(k => k.name) }); const geos = [], L = this.L = KINDS.map(() => null), names = ['position', 'normal', 'aCol', 'aMat', 'aUv'], tidy = g => { for (const k of Object.keys(g.attributes)) if (!names.includes(k)) g.deleteAttribute(k); return g; };
-    KINDS.forEach((K, i) => { const l = F.things[K.name].lods; L[i] = l.slice(0, 3).map((q, j) => { geos.push(tidy(q.glass ? merge([tidy(q.geo), tidy(q.glass)]).geo : q.geo)); return { part: geos.length - 1, far: j === Math.min(2, l.length - 1) ? 1e9 : q.far }; }); const mid = MID(K); let r = 0; for (const q of l) { q.geo.computeBoundingBox(); const b = q.geo.boundingBox; r = Math.max(r, Math.hypot(Math.max(-b.min.x, b.max.x), Math.max(mid - b.min.y, b.max.y - mid), Math.max(-b.min.z, b.max.z))); } K.ball = r + (K.hung ? 0.3 * K.h : 0); /* washing swings */ });
+  // Built by the helpers once the first picture stands. Nothing is drawn before its programs are ready. breathe: lets the next picture through, see pace() in ../roofs.js.
+  async build(F = null, breathe = null) {
+    F ??= await furnitureFor({ things: KINDS.map(k => k.name) }); await breathe?.(); const geos = [], L = this.L = KINDS.map(() => null), names = ['position', 'normal', 'aCol', 'aMat', 'aUv'], tidy = g => { for (const k of Object.keys(g.attributes)) if (!names.includes(k)) g.deleteAttribute(k); return g; };
+    for (const [i, K] of KINDS.entries()) { const l = F.things[K.name].lods; L[i] = l.slice(0, 3).map((q, j) => { geos.push(tidy(q.glass ? merge([tidy(q.geo), tidy(q.glass)]).geo : q.geo)); return { part: geos.length - 1, far: j === Math.min(2, l.length - 1) ? 1e9 : q.far }; }); const mid = MID(K); let r = 0; for (const q of l) { q.geo.computeBoundingBox(); const b = q.geo.boundingBox; r = Math.max(r, Math.hypot(Math.max(-b.min.x, b.max.x), Math.max(mid - b.min.y, b.max.y - mid), Math.max(-b.min.z, b.max.z))); } K.ball = r + (K.hung ? 0.3 * K.h : 0); /* washing swings */ await breathe?.(); }
     this.far = new Float32Array(KINDS.length * 2); L.forEach((l, i) => { this.far[i * 2] = l[0].far; this.far[i * 2 + 1] = l[1]?.far ?? 1e9; }); this.parts = new Int32Array(KINDS.length * 3); L.forEach((l, i) => { for (let j = 0; j < 3; j++) this.parts[i * 3 + j] = l[Math.min(j, l.length - 1)].part; });
-    const e = this.engine, G = merge(geos), mat = gMaterial({ name: 'asset-roofs', vert: VERT, frag: FRAG, shadowFrag: SHADOW_FRAG, side: 2, uniforms: { tList: { value: null }, tDecal: { value: decalTexture() }, ...this.table.own } }); for (const m of [mat.main, mat.shadow]) m.vertexShader = EXT + m.vertexShader; this.tris = G.geo.index.count / 3; await linked(e.r, mat.main, mat.shadow);
-    this.view = new Group(e, e.opaque, G.geo, mat.main, G, { name: 'asset-roofs' }); this.casts = [0, 1].map(i => new Group(e, e.casters, G.geo, mat.shadow, G, { name: 'asset-roofs-near-shadow' + i })); release(G.geo); this.mat = mat; return this;
+    const e = this.engine, G = breathe ? await pour(e, geos, breathe) : merge(geos); await breathe?.(); const mat = gMaterial({ name: 'asset-roofs', vert: VERT, frag: FRAG, shadowFrag: SHADOW_FRAG, side: 2, uniforms: { tList: { value: null }, tDecal: { value: decalTexture() }, ...this.table.own } }); for (const m of [mat.main, mat.shadow]) m.vertexShader = EXT + m.vertexShader; this.tris = G.geo.index.count / 3; for (const m of [mat.main, mat.shadow]) { await breathe?.(true); await linked(e.r, m); }
+    this.view = new Group(e, e.opaque, G.geo, mat.main, G, { name: 'asset-roofs' }); this.casts = [0, 1].map(i => new Group(e, e.casters, G.geo, mat.shadow, G, { name: 'asset-roofs-near-shadow' + i })); if (!breathe) release(G.geo); this.mat = mat; return this;
   }
   // The things that may be near enough while the camera stays within `play` metres of here: number in the table, kind, middle, radius, height above the middle, size.
   gather(blocks, eye, zoom, play) {
-    const fine = this.table.own.uReach.value; let n = 0, C = this.C; const W = 8; for (const b of blocks) { const q = b.ball, top = 300 * fine / zoom + play; if (Math.hypot(q[0] - eye.x, q[1] - eye.y, q[2] - eye.z) - q[3] > top) continue; const { A } = b; for (const r of b.runs) { if (r.row < 0) continue; for (let i = r.at; i < r.at + r.n; i++) {
-      const o = i * THING, K = KINDS[A[o + 4]], sy = A[o + 6], y = A[o + 1] + MID(K) * sy, d = Math.hypot(A[o] - eye.x, y - eye.y, A[o + 2] - eye.z) - play; if (d * zoom > K.reach * fine) continue; if (n * W + W > C.length) { const D = new Float32Array(Math.max(4096, C.length * 2)); D.set(C); C = D; }
-      const p = n++ * W; C[p] = r.first + i - r.at; C[p + 1] = A[o + 4]; C[p + 2] = A[o]; C[p + 3] = y; C[p + 4] = A[o + 2]; C[p + 5] = K.ball * Math.max(A[o + 5], sy, A[o + 7]) + Math.abs(MID(K) * sy * Math.sin(A[o + 11])) + 0.05; /* leaning on a slope */ C[p + 6] = K.reach * fine; } } } this.C = C; this.n = n; if (this.D.length < n) this.D = new Float32Array(C.length / W); this.picked = -1;
+    const fine = this.table.own.uReach.value, W = 8, top = 300 * fine / zoom + play; let n = 0, C = this.C;
+    for (const { ball: q, A, n: all, n0, row, row1 } of blocks) {
+      const u = q[0] - eye.x, v = q[1] - eye.y, w = q[2] - eye.z; if (Math.sqrt(u * u + v * v + w * w) - q[3] > top) continue; if ((n + all) * W > C.length) { const D = new Float32Array(Math.max(4096, (n + all) * W * 2)); D.set(C); C = D; }
+      for (let i = row < 0 ? n0 : 0, end = row1 < 0 ? n0 : all; i < end; i++) {
+        const o = i * THING, K = KINDS[A[o + 4]], sy = A[o + 6], x = A[o], y = A[o + 1] + MID(K) * sy, z = A[o + 2], reach = K.reach * fine, most = reach / zoom + play, dx = x - eye.x, dy = y - eye.y, dz = z - eye.z; if (dx * dx + dy * dy + dz * dz > most * most) continue;
+        const p = n++ * W; C[p] = i < n0 ? row * WIDE + i : row1 * WIDE + i - n0; C[p + 1] = A[o + 4]; C[p + 2] = x; C[p + 3] = y; C[p + 4] = z; C[p + 5] = K.ball * Math.max(A[o + 5], sy, A[o + 7]) + Math.abs(MID(K) * sy * Math.sin(A[o + 11])) + 0.05; /* leaning on a slope */ C[p + 6] = reach;
+      }
+    }
+    this.C = C; this.n = n; if (this.D.length < n) this.D = new Float32Array(C.length / W); this.picked = -1;
   }
   // How far each of them is now, once a picture for all its cameras.
   pick(eye, zoom, frame) { if (this.picked === frame) return; this.picked = frame; const { C, D, n } = this; for (let i = 0, p = 0; i < n; i++, p += 8) { const dx = C[p + 2] - eye.x, dy = C[p + 3] - eye.y, dz = C[p + 4] - eye.z; D[i] = Math.sqrt(dx * dx + dy * dy + dz * dz) * zoom; } }
@@ -92,7 +108,7 @@ export class Near {
       const F = l === 0 ? f0 : l === 1 ? f1 : 1e9, t = (F - d) / (F * BAND); if (t >= 1) G.put(q, C[p], 1); else { const f = Math.max(0.001, t); G.put(q, C[p], f); G.put(parts[k * 3 + l + 1], C[p], -f); }
     } G.end();
   }
-  // The inner two shadows. least: what is smaller than a dot of the shadow picture casts nothing.
-  shadow(c, least) { const G = this.casts[c], { C, D, n, far, parts } = this; G.begin(); for (let i = 0, p = 0; i < n; i++, p += 8) { const d = D[i], R = C[p + 6], r = C[p + 5]; if (R - d <= R * BAND * 0.5 || r < least || outside(C[p + 2], C[p + 3], C[p + 4], r)) continue; const k = C[p + 1]; G.put(parts[k * 3 + (d < far[k * 2] ? 0 : d < far[k * 2 + 1] ? 1 : 2)], C[p], 1); } G.end(); }
+  // The inner two shadows. least: what is smaller than two dots of the shadow picture casts nothing. In the second one a dot is as large as what the finest model has more than the next.
+  shadow(c, least) { const G = this.casts[c], { C, D, n, far, parts } = this; G.begin(); for (let i = 0, p = 0; i < n; i++, p += 8) { const d = D[i], R = C[p + 6], r = C[p + 5]; if (R - d <= R * BAND * 0.5 || r < least || outside(C[p + 2], C[p + 3], C[p + 4], r)) continue; const k = C[p + 1]; G.put(parts[k * 3 + (d >= far[k * 2 + 1] ? 2 : c || d >= far[k * 2] ? 1 : 0)], C[p], 1); } G.end(); }
   hide() { for (const g of this.casts ?? []) g.visible = false; }
 }

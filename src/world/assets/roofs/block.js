@@ -1,8 +1,8 @@
 // The roofs of one block of houses as rows of numbers in the metres of the city: what plan.js puts there, ready for the graphics card. No three.js: made in the worker, checked in Node.
 // A thing is three times four numbers: x, y, z and its turn; kind and how much broader, higher and deeper than its model; chance number, colour of its own (red, green and blue as one whole number), light, tilt (on slopes).
 // Light: 0 none, 1 and a chance below 1: over a room, 2 and a chance: over the stairs, 3 and the chance of the terrace: below strings of lamps. A line is two times four: from and radius, to and what it is (colour as a whole number, behind the point how far it hangs through in the middle, in units of sixteen metres).
-// The order: what is seen from far away (tier 0), then what only the blocks nearby show, each sorted by size, so that the far version draws whole runs of them.
-import { KINDS } from './kinds.js';
+// The order: by their sort (kinds.js), first what is seen from far away, then what only the blocks nearby show. cuts: where each sort begins, and the end.
+import { KINDS, SORTS } from './kinds.js';
 import { planOf } from './plan.js';
 import { skinsOf } from './skin.js';
 
@@ -26,10 +26,10 @@ export function blockOf(list, trouble = null, plans = plansOf(list, trouble)) {
   const all = [], lines = [], steam = [], bulbs = [], b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], grow = (p, m) => { for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], p[i] - m); b[i + 3] = Math.max(b[i + 3], p[i] + m); } };
   for (const [r, P] of plans) {
     if (!P.things.length) continue; const at = placed(r); steam.push(...mouths(r, P, at)); for (const s of P.strings) bulbs.push(...bulbsOf(at(...s.a), at(...s.b), s.dip, s.glow * 0.999));
-    for (const t of P.things) { const p = at(t.u, t.v, t.y), K = KINDS[t.k]; grow(p, Math.max(K.w * t.s[0], K.d * t.s[2]) / 2); b[4] = Math.max(b[4], p[1] + K.h * t.s[1]); all.push({ k: t.k, key: K.tier * 8 + [2, 1, 0, 3][K.size], v: [...p, r.a + t.a, t.k, ...t.s, t.seed, t.dye ? whole(t.dye) : 0, t.lit ? t.lit + (t.glow ?? t.seed * 613 % 1) * 0.999 : 0, t.tilt ?? 0] }); }
+    for (const t of P.things) { const p = at(t.u, t.v, t.y), K = KINDS[t.k]; grow(p, Math.max(K.w * t.s[0], K.d * t.s[2]) / 2); b[4] = Math.max(b[4], p[1] + K.h * t.s[1]); all.push({ k: t.k, key: K.sort, v: [...p, r.a + t.a, t.k, ...t.s, t.seed, t.dye ? whole(t.dye) : 0, t.lit ? t.lit + (t.glow ?? t.seed * 613 % 1) * 0.999 : 0, t.tilt ?? 0] }); }
     for (const l of P.lines) { const p = at(l.a[0], l.a[1], l.a[2]), q = at(l.b[0], l.b[1], l.b[2]); grow(p, 0); grow(q, 0); lines.push({ hung: +(l.dip > 0), v: [...p, l.r, ...q, l.c + Math.min(15.9, l.dip) / 16] }); }
   }
-  all.sort((p, q) => p.key - q.key); lines.sort((p, q) => p.hung - q.hung); const n = all.length, A = new Float32Array(n * THING), L = new Float32Array(lines.length * LINE), runs = []; let run = null, n0 = 0;
-  all.forEach((t, i) => { A.set(t.v, i * THING); const K = KINDS[t.k]; if (!run || run.key !== t.key) runs.push(run = { key: t.key, size: K.size, tier: K.tier, at: i, n: 0, far: 0 }); run.n++; run.far = Math.max(run.far, K.seen); if (!K.tier) n0 = i + 1; }); lines.forEach((l, i) => L.set(l.v, i * LINE));
-  return { n, n0, A, runs: runs.map(({ size, tier, at, n, far }) => ({ size, tier, at, n, far })), L, nl: lines.length, straight: lines.filter(l => !l.hung).length, steam, bulbs: new Float32Array(bulbs), ball: n ? [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2, Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2] : [0, 0, 0, 0] };
+  all.sort((p, q) => p.key - q.key); lines.sort((p, q) => p.hung - q.hung); const n = all.length, A = new Float32Array(n * THING), L = new Float32Array(lines.length * LINE), cuts = new Array(SORTS + 1).fill(0);
+  all.forEach((t, i) => { A.set(t.v, i * THING); cuts[t.key + 1]++; }); for (let k = 0; k < SORTS; k++) cuts[k + 1] += cuts[k]; lines.forEach((l, i) => L.set(l.v, i * LINE));
+  return { n, n0: cuts[4], A, cuts, L, nl: lines.length, straight: lines.filter(l => !l.hung).length, steam, bulbs: new Float32Array(bulbs), ball: n ? [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2, Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2] : [0, 0, 0, 0] };
 }
