@@ -7,7 +7,7 @@ import { lay } from './laid.js';
 import { apron, hung as towel } from './cloth.js';
 import { M, byte } from './looks.js';
 import { blend, tone } from './pen.js';
-import { ARTS, INK, KIDS, PAINT, Sheet } from './pictures.js';
+import { ARTS, INK, KIDS, PAINT, PHOTOS, Sheet } from './pictures.js';
 
 const { PI, sin, cos, min, max, hypot, abs, atan2, sqrt, floor } = Math, TAU = 2 * PI, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), step = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 const china = (b, c, s = 34) => b.pen.mat(M.CHINA, c, byte(b.R()), s), iron = (b, c = '#2e2d2c', r = 120) => b.pen.mat(M.METAL, c, byte(b.R()), r), board = (b, c, gloss = 70) => b.pen.mat(M.WOOD, c, byte(b.R()), gloss), stuff = (b, c, gloss = 60) => b.pen.mat(M.PLASTIC, c, byte(b.R()), gloss), linen = (b, c, kind = 0, two = 0) => b.pen.mat(M.CLOTH, c, byte(b.R()), kind, two);
@@ -108,7 +108,7 @@ export const LIVED = {
   // A small picture behind glass, a little askew
   snapshot(b) {
     const { pen, w, h, d, p, R } = b, z = -d / 2; if (pen.lod > 1) return; pen.at({ p: [0, h / 2, z], roll: p.a ?? 0 }, () => { const X = w / 2, Y = h / 2, f = 0.017, T = 0.016; board(b, p.col ?? '#5a3a26', 120); for (const [m, n, a] of [[0, Y, 0], [0, -Y, PI], [X, 0, -PI / 2], [-X, 0, PI / 2]]) { const l = a % PI ? Y : X; pen.at({ p: [m, n, 0], roll: a }, () => { const prof = [[0, 0.001], [0, T - 0.003], [-0.0016, T - 0.0006], [-0.0045, T], [-f * 0.6, T - 0.002], [-f + 0.0012, T - 0.0062], [-f, T - 0.0078]]; let last = null; prof.forEach(([y, q], i) => { const A = prof[max(0, i - 1)], B = prof[min(prof.length - 1, i + 1)], u = -(B[1] - A[1]), v = B[0] - A[0], k = hypot(u, v) || 1, e = [pen.v(-l - y, y, q, 0, -u / k, -v / k, -l, i * 0.004), pen.v(l + y, y, q, 0, -u / k, -v / k, l, i * 0.004)]; if (last) pen.four(last[0], last[1], e[1], e[0]); last = e; }); }); }
-      pen.mat(M.PAPERS, '#efe9da', 3, 0, 0); pen.quad([-X + f, -Y + f, 0.0072], [X - f, -Y + f, 0.0072], [X - f, Y - f, 0.0072], [-X + f, Y - f, 0.0072], [0, 0, 1]); const s = new Sheet(pen, (u, v, k) => [u, v, 0.0072 + k, 0, 0, 1], R, { fine: pen.fine ? 1 : 0.35 }); (p.art ? ARTS[p.art] : beach)(s, w - 2 * f - 0.024, h - 2 * f - 0.024); pen.mat(M.GLASSY, '#e8f0ee', 4, 140); pen.quad([-X + f, -Y + f, 0.0088], [X - f, -Y + f, 0.0088], [X - f, Y - f, 0.0088], [-X + f, Y - f, 0.0088], [0, 0, 1]); pen.small(-X, -Y, -0.01, X, Y, T - 0.002); });
+      pen.mat(M.PAPERS, '#efe9da', 3, 0, 0); pen.quad([-X + f, -Y + f, 0.0072], [X - f, -Y + f, 0.0072], [X - f, Y - f, 0.0072], [-X + f, Y - f, 0.0072], [0, 0, 1]); const s = new Sheet(pen, (u, v, k) => [u, v, 0.0072 + k, 0, 0, 1], R, { fine: pen.fine ? 1 : 0.35 }); (ARTS[p.art] ?? PHOTOS[p.art] ?? beach)(s, w - 2 * f - 0.024, h - 2 * f - 0.024); pen.mat(M.GLASSY, '#e8f0ee', 4, 140); pen.quad([-X + f, -Y + f, 0.0088], [X - f, -Y + f, 0.0088], [X - f, Y - f, 0.0088], [-X + f, Y - f, 0.0088], [0, 0, 1]); pen.small(-X, -Y, -0.01, X, Y, T - 0.002); });
   },
   // A rail with hooks: from the side of the window a towel, a colander, an apron, a small pan
   hookrail(b) {

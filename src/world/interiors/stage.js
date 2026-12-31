@@ -1,6 +1,6 @@
 // Test stage for the insides: /stage.html?asset=interiors&id=811&t=13. One house with its real rooms, seen from the street, from the two best places in each room (views r12, r12b), from the street door inwards and back towards it (in, out).
 //   turn=0.5  inner doors stand half way between the way they were drawn and wide open
-//   rooms=3,4,5  only these rooms   floor=1  only this floor   lod=1  level of detail   bare  no house around the rooms   real  levels by distance and painted panes far away, as in the city; else every room is there at once
+//   rooms=3,4,5  only these rooms   floor=1  only this floor   lod=1  level of detail   own=11669  a house of the city out of data/work/house-11669.json ({ r, known }) in place of one of the detailed streets   bare  no house around the rooms   real  levels by distance and painted panes far away, as in the city; else every room is there at once
 import * as THREE from 'three';
 import { unpack } from '../pack.js';
 import { build } from '../buildings/house.js';
@@ -19,7 +19,7 @@ import { eyes } from './page.js';
 const HOUSE = { position: [Float32Array, 3, false], aN: [Int8Array, 4, true], aCol: [Uint8Array, 4, false], aUv: [Int16Array, 4, false], aSd: [Uint8Array, 4, false] };
 
 export async function stage(sf, engine) {
-  const Q = new URLSearchParams(location.search), id = +(Q.get('id') ?? 811), recs = (await unpack(await (await fetch('/world/buildings.bin')).arrayBuffer()))[0].list, known = await (await fetch('/data/work/interiors.json')).json().catch(() => []), { hero } = await shopTable(unpack), shops = hero.get(recs.slice(0, id).filter(h => !h.gone).length), r = { ...recs[id], ...(shops ? { shops } : {}), ...(recs[id].o2?.traced ? {} : { o: [0, 0], y: 0.15 }) }; // a house modelled by hand knows only its own place in the city
+  const Q = new URLSearchParams(location.search), id = +(Q.get('id') ?? 811), recs = (await unpack(await (await fetch('/world/buildings.bin')).arrayBuffer()))[0].list, known = await (await fetch('/data/work/interiors.json')).json().catch(() => []), { hero } = await shopTable(unpack), shops = hero.get(recs.slice(0, id).filter(h => !h.gone).length), own = Q.get('own') ? await (await fetch('/data/work/house-' + Q.get('own') + '.json')).json() : null, r = own ? { ...own.r, o: [0, 0], y: 0.15 } : { ...recs[id], ...(shops ? { shops } : {}), ...(recs[id].o2?.traced ? {} : { o: [0, 0], y: 0.15 }) }; if (own) known[id] = own.known; // a house modelled by hand knows only its own place in the city
   const only = Q.get('rooms')?.split(',').map(Number), lod = +(Q.get('lod') ?? 0), real = Q.has('real'); let panes = () => true;
   if (!Q.has('bare')) { // the house: its body, and the painted panes of its four sides
     const g = build(r, 0), nv = g.pos.length / 3, c = Math.cos(r.a), s = Math.sin(r.a), group = [[], [], [], [], []]; for (let i = 0; i < g.idx.length; i += 3) group[1 + paneOf(g, g.idx[i], c, s)].push(g.idx[i], g.idx[i + 1], g.idx[i + 2]);

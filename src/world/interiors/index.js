@@ -3,7 +3,7 @@ import { Pages, turns } from '../../engine/batch.js';
 import { homesLit, nightHour, shopLight, shopStrength, windowLit } from '../buildings/lights.js';
 import { LAYOUT } from './pen.js';
 import { TABLE } from './cell.js';
-import { Light } from './light.js';
+import { Light, shadeOf } from './light.js';
 import { roomMaterials } from './material.js';
 import { PANE, glassOf, paneMaterials } from './panes.js';
 import { dig } from './under.js';
@@ -215,6 +215,13 @@ export class Interiors {
   inflow(r, p = null) {
     const L = this.light, D = L.data, o = r.slot * TABLE.W * 4, known = L.seen[r.slot], sky = this.engine.plain, open = known ? 0 : (sky.uSH.value[0].y * 0.886 + sky.uSunCol.value.y * Math.max(sky.uSun.value.y, 0)) / Math.PI; let all = 0, day = 0, sees = false;
     for (let i = 0; i < D[o + 15]; i++) { const k = TABLE.LIGHT + i * 5, a = D[o + k * 4 + 3], f = (p ? this.reaches(r, i, ...p) : 1) * 4 * Math.hypot(D[o + k * 4 + 4], D[o + k * 4 + 5]) * D[o + k * 4 + 6], T = D[o + k * 4 + 10], S = D[o + k * 4 + 11], v = known ? luma(L.sight(r.slot, i, a === 1 ? 0 : 3)) : open * (a === 0 ? 0.12 : a === 1 ? 0.01 : 0.02); sees ||= a !== 1; all += f * (T + S) * v; if (a !== 1) day += f * (T + S) * v; } return { all, day, sees, known };
+  }
+  // The light on somebody whose head is at a place of the world in room r, as crowd.lit() takes it (light arriving, divided by pi): what windows and lamps give the whole room, bounced about in it, and besides each lamp for itself, by its distance and its shade. → [r, g, b], or null without a line in the table
+  lightAt(r, x, y, z) {
+    if (!r || r.slot < 0) return null; const D = this.light.data, o = r.slot * TABLE.W * 4, w = D[o + 10], d = D[o + 11], A = w * d, S = 2 * (w + d) * D[o + 3], all = 2 * A + S, q = (i, c) => D[o + i * 4 + c], on = this.light.u.uLampOn.value, e = this.engine.plain, sh = e.uSH.value[0], sun = e.uSunCol.value, up = Math.max(e.uSun.value.y, 0), dx = x - D[o], dy = y - D[o + 1], dz = z - D[o + 2], X = dx * D[o + 4] + dz * D[o + 5], Z = dx * D[o + 6] + dz * D[o + 7], out = [0, 0, 0];
+    for (let c = 0; c < 3; c++) { const open = (sh.getComponent(c) * 0.886 + sun.getComponent(c) * up) / Math.PI, m = Math.min(0.8, (q(3, c) * A + q(5, c) * A + q(4, c) * S) / all); let win = 0, flux = 0, near = 0; for (let i = 0; i < D[o + 15]; i++) { const k = o + (TABLE.LIGHT + i * 5) * 4; win += 4 * Math.hypot(D[k + 4], D[k + 5]) * D[k + 6] * (D[k + 10] + D[k + 11]) * open * (D[k + 3] === 0 ? 0.12 : 0.015); }
+      for (let i = 0; i < D[o + 19]; i++) { const k = o + (TABLE.LAMP + i * 2) * 4, R = D[k + 3], L = D[k + 4 + c] * D[k + 7] * on; if (!L) continue; flux += L * 4 * R * R; const a = D[k] - X, b = D[k + 1] - dy, f = D[k + 2] - Z, l2 = a * a + b * b + f * f; near += L * R * R / (l2 + R * R * 0.5) * shadeOf(R, b / Math.sqrt(l2 + 1e-6)); }
+      out[c] = (win * (1 / 0.8) + Math.PI * flux * m) / (all * (1 - m)) + near * 0.6; } return out; // six tenths: whoever stands beside a lamp turns only part of themselves towards it
   }
   // How light the day makes a room, in lux, averaged over all it is made of, or at a place p. null: not known yet.
   daylight(r, p = null) { if (r.slot < 0 || !this.light.seen[r.slot]) return null; const D = this.light.data, o = r.slot * TABLE.W * 4, A = D[o + 10] * D[o + 11], S = 2 * (D[o + 10] + D[o + 11]) * D[o + 3], L = k => luma([D[o + k * 4], D[o + k * 4 + 1], D[o + k * 4 + 2]]), m = (L(3) * A + L(5) * A + L(4) * S) / (2 * A + S); return this.inflow(r, p).day * Math.PI / ((2 * A + S) * (1 - m)) / LUX; }
