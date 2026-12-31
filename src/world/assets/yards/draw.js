@@ -98,12 +98,12 @@ vec3 motif(int what, vec2 q, float e, vec3 one, vec3 two, out float a) { vec3 c 
   return c; }
 // The pegs and both ropes throw a finer shade on the cloth below them than the maps of the sun can hold. P: the place, L: towards the sun, n: how many pegs. -> 1 where nothing of them is in the way
 float lee(float e, float r, float w) { return (clamp(e + r, -w, w) - clamp(e - r, -w, w)) / (2.0 * w); }
-float near(float t) { return smoothstep(0.03, 0.06, t) * (1.0 - smoothstep(0.35, 1.1, t)); } // further down one would no longer see whose shade it is
+float near(float t) { return smoothstep(0.03, 0.06, t) * (1.0 - smoothstep(0.10, 0.60, t)); } // further down one would no longer see whose shade it is
 float pinned(int id, vec3 P, vec3 L, int n, float px) {
   vec4 A = piece(id, 0), B = piece(id, 1), C = piece(id, 2); vec2 o = P.xz - B.xz; vec3 q = vec3(dot(o, C.xy), P.y - B.y, dot(o, C.zw)), l = vec3(dot(L.xz, C.xy), L.y, dot(L.xz, C.zw)); if (l.y < 0.05) return 1.0; int row = int(A.y); float dark = 0.0, flat_ = length(l.xz), t;
-  for (int k = 0; k < 2; k++) { vec2 r = rope(row, 0, k, q.x, B.w); t = (r.x - q.y) / l.y; r = rope(row, 0, k, q.x + l.x * t, B.w); t = (r.x - q.y) / l.y; if (t < 0.03 || t > 1.1) continue; dark = max(dark, lee(abs(q.z + l.z * t - r.y) * l.y / length(l.yz), ROPE, max(t * 0.0047, px)) * near(t)); }
-  for (int k = 0; k < n; k++) { float s = texelFetch(tPiece, ivec2(8 + k / 4, id), 0)[k & 3]; vec2 r = rope(row, 0, 0, s, B.w), d = vec2(s - q.x, r.y - q.z); t = dot(d, l.xz) / (flat_ * flat_); if (t < 0.03 || t > 1.1) continue; float w = max(t * 0.0047, px), y = q.y + l.y * t - r.x, e = abs(d.x * l.z - d.y * l.x) / flat_, wide = (abs(l.z) * 0.005 + abs(l.x) * 0.0085) / flat_; dark = max(dark, lee(e, wide, w) * lee(abs(y - 0.0205), 0.0375, max(w * l.y, 1e-4)) * near(t)); }
-  return 1.0 - dark; }
+  for (int k = 0; k < 2; k++) { vec2 r = rope(row, 0, k, q.x, B.w); t = (r.x - q.y) / l.y; r = rope(row, 0, k, q.x + l.x * t, B.w); t = (r.x - q.y) / l.y; if (t < 0.03 || t > 0.6) continue; dark = max(dark, lee(abs(q.z + l.z * t - r.y) * l.y / length(l.yz), ROPE, max(t * 0.0047, px)) * near(t)); }
+  for (int k = 0; k < n; k++) { float s = texelFetch(tPiece, ivec2(8 + k / 4, id), 0)[k & 3]; vec2 r = rope(row, 0, 0, s, B.w), d = vec2(s - q.x, r.y - q.z); t = dot(d, l.xz) / (flat_ * flat_); if (t < 0.03 || t > 0.6) continue; float w = max(t * 0.0047, px), y = q.y + l.y * t - r.x, e = abs(d.x * l.z - d.y * l.x) / flat_, wide = (abs(l.z) * 0.005 + abs(l.x) * 0.0085) / flat_; dark = max(dark, lee(e, wide, w) * lee(abs(y - 0.0205), 0.0375, max(w * l.y, 1e-4)) * near(t)); }
+  return 1.0 - 0.8 * dark; }
 void main() {
   { float a = 1.0 - smoothstep(uFar - 40.0, uFar - 6.0, length(fromCam())); if (a < 1.0 && ign(gl_FragCoord.xy, uFrameNo) >= a) discard; }
   vec4 K = texelFetch(tPiece, ivec2(3, vId.x), 0), T = texelFetch(tPiece, ivec2(4, vId.x), 0), M = texelFetch(tPiece, ivec2(5, vId.x), 0), H = texelFetch(tNet, ivec2(vId.y, 1), 0), F = texelFetch(tNet, ivec2(vId.y, 2), 0), Q = texelFetch(tPiece, ivec2(7, vId.x), 0);

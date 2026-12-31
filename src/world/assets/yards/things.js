@@ -8,7 +8,7 @@ import { GOODS } from './goods.js';
 
 // near: so far it is seen, metres at a field of view of 50 degrees. room: copies. tints: colours of its paint or cloth. r, h: how wide and high it is. to: which side stands against a wall or fence: 'z' its back (+z), 'x' its right (+x, a bicycle leans that way), none: it stands free
 export const THINGS = [
-  { name: 'back_stairs', near: 260, room: 2 },
+  { name: 'back_stairs', near: 260, room: 2 }, { name: 'vent_box', near: 90, room: 4 },
   { name: 'cart_black', r: 0.36, h: 1.1, near: 120, room: 40, to: 'z' }, { name: 'cart_blue', r: 0.36, h: 1.1, near: 120, room: 40, to: 'z' }, { name: 'cart_green', r: 0.36, h: 1.1, near: 120, room: 40, to: 'z' },
   { name: 'bicycle', r: 0.9, h: 1.06, near: 90, room: 24, to: 'x', gap: 0.17, tints: ['#33455c', '#9e1f1a', '#29544d', '#dbdbd4', '#212426', '#c7611a', '#4d7a99'] },
   { name: 'lemon_tub', near: 120, room: 24 }, { name: 'tomato_pot', near: 80, room: 32 }, { name: 'planter_barrel', r: 0.35, h: 0.7, near: 90, room: 24 }, { name: 'pots_group', r: 0.5, h: 0.6, near: 80, room: 24, to: 'z' }, { name: 'planter_long', r: 0.6, h: 0.6, near: 90, room: 24, to: 'z' }, { name: 'pot_shrub', r: 0.4, h: 1.0, near: 90, room: 32 }, { name: 'pots_herbs', r: 0.4, h: 0.4, near: 60, room: 24, to: 'z' },
@@ -57,7 +57,10 @@ const WEST = -1.4064, SOUTH = 0.165, NORTH = 3.305; export const HOME = [
 ];
 // What stands in the other yards, by rule (stuff.mjs): names, and five whole numbers for each thing: its name, x and z in 1/20 m, its turn in 1/64, its colour
 export const stuff = q => { const out = []; for (let i = 0; q && i < q.at.length; i += 5) out.push({ name: q.names[q.at[i]], at: [q.at[i + 1] / 20, null, q.at[i + 2] / 20], yaw: q.at[i + 3] * Math.PI / 32, tone: q.at[i + 4] }); return out; };
-export const home = () => HOME.map(([name, x, z, yaw, tone = 0, y = null]) => ({ name, at: [x, y, z], yaw, tone }));
+// The mouth of a kitchen's fan over the awning of a shop on Grant Avenue, which the film passes at dusk; the steam that comes out of it is VENT
+const SHOP = [1171.05, 29.55, 825.1], OUT = [0.987, -0.162], FAN = ['vent_box', SHOP[0], SHOP[2], Math.atan2(-OUT[0], -OUT[1]), 0, SHOP[1]];
+export const VENT = { at: [SHOP[0] + OUT[0] * 0.17, SHOP[1] + 0.11, SHOP[2] + OUT[1] * 0.17], kind: 'vent', dir: [OUT[0] * 0.95, 0.31, OUT[1] * 0.95], r: 0.13, out: 1.5, thick: 1.5, life: 3.0, calm: 0.5 };
+export const home = () => [...HOME, FAN].map(([name, x, z, yaw, tone = 0, y = null]) => ({ name, at: [x, y, z], yaw, tone }));
 
 // All kinds side by side
 export async function stage(sf, engine) {

@@ -12,7 +12,7 @@ import { FIRST, WEAVE, basket, cutOf, make, out } from './yards/hang.js';
 import { MOST, Pose } from './yards/pose.js';
 import { SAMPLES, hangs } from './yards/rope.js';
 import { Steam } from './yards/steam.js';
-import { Things, home, stuff } from './yards/things.js';
+import { Things, VENT, home, stuff } from './yards/things.js';
 
 export const RANGE = 230; // metres: further off nobody can tell what hangs there
 const LINES = 40, PIECES = 512, PARTS = [3, 1, 0.5, 0.25], STEPS = [0.0026, 0.010, 0.030], SHADE = 110, CALM = 0.8; // parts: see surface() in draw.js; steps: from so many metres to a pixel on the next one does; SHADE: so near, a line outside the picture is drawn if its shadow may fall into it; CALM: so many pixels a spot of cloth may be off, at worst
@@ -33,7 +33,7 @@ export class Yards {
     const ends = [['iEnd', 3]], lines = [['iLine', 1]], pegs = [['iPeg', 4], ['iKind', 4]]; this.sets = { peg: [this.add(peg(), mat.pegs, pegs, 512), this.add(stick(), mat.pegs, pegs, 1024)], rope: [this.add(loop(), mat.rope, lines, LINES, 1), this.add(loop(56, 4, 4), mat.rope, lines, LINES)], wheel: [this.add(pulley(), mat.wheel, ends, LINES * 2), this.add(disc(), mat.wheel, ends, LINES * 2)], spread: [this.add(spreader(), mat.spread, [['iSpread', 2]], LINES * 2)] };
     (e.sets ??= []).push(this); this.on = true; this.roofs = roofs;
     // Steam: what the file lists, and what comes with the roofs. Whoever else builds pipes and hoods adds theirs with steam.add(list) and takes them away with steam.remove()
-    const s = new Steam(e); await s.open(soft).then(() => { s.add(pose.steam ?? []); this.steam = s; }, err => console.error('[sf] steam', err));
+    const s = new Steam(e); await s.open(soft).then(() => { s.add([VENT, ...pose.steam ?? []]); this.steam = s; }, err => console.error('[sf] steam', err));
     // What stands in the yards: bins, bicycles, tubs, a sandbox (yards/things.js)
     if (!ground) return true; const t = new Things(e, ground); await t.open(soft).then(() => { t.add(home()); t.add(stuff(pose.stuff)); this.things = t; }, err => console.error('[sf] things in the yards', err)); return true;
   }

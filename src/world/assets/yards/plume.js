@@ -18,9 +18,10 @@ const { abs, sqrt, min, max, hypot, sin, cos, floor } = Math, smooth = (a, b, x)
 
 // How well breath can be seen in the air of the city: 1 on a cool damp morning, little on a warm afternoon
 export const chill = hour => { const h = ((hour % 24) + 24) % 24; return 0.22 + 0.78 * max(1 - smooth(8.6, 11.2, h), smooth(18.6, 22.5, h)); };
-// Is it at work at this hour? Kitchens and laundries begin and stop on their own minute; the flue of a house burns for a while in the morning and in the evening, not all of them at once
+// Is it at work at this hour? Kitchens and laundries begin and stop on their own minute; the flue of a house burns for a while in the morning and in the evening. Few of them can be seen: nearly every house has two, and most let their steam out so warm and thin that nobody notices (SHOWS: the share of those one does)
+export const SHOWS = 0.26;
 export function working(s, hour) {
-  const [a, b] = s.hours ?? KINDS[s.kind].hours, k = rnd(s.seed + 5), h = ((hour % 24) + 24) % 24; if (s.kind === 'flue') { const u = h * 60 / (26 + 16 * k) + 7 * k, on = 0.42 + 0.4 * max(smooth(5.4, 6.6, h) * (1 - smooth(9.2, 11, h)), smooth(17.5, 19, h) * (1 - smooth(22, 23.5, h))) - 0.25 * smooth(23, 24, h), f = u - floor(u); return s.always ? 1 : smooth(0, 0.03, f) * (1 - smooth(on, on + 0.05, f)); }
+  const [a, b] = s.hours ?? KINDS[s.kind].hours, k = rnd(s.seed + 5), h = ((hour % 24) + 24) % 24; if (s.kind === 'flue') { if (!s.always && rnd(s.seed + 9) > SHOWS) return 0; const u = h * 60 / (26 + 16 * k) + 7 * k, on = 0.12 + 0.36 * max(smooth(5.4, 6.6, h) * (1 - smooth(9.2, 11, h)), smooth(17.5, 19, h) * (1 - smooth(22, 23.5, h))) - 0.08 * smooth(23, 24, h), f = u - floor(u); return s.always ? 1 : smooth(0, 0.03, f) * (1 - smooth(on, on + 0.05, f)); }
   if (b - a >= 24) return 1; const o = (k - 0.5) * 0.7; return smooth(a + o - 0.02, a + o + 0.05, h) * (1 - smooth(b + o - 0.05, b + o + 0.02, h));
 }
 
