@@ -28,7 +28,7 @@ export class Way {
     for (const i of this.houses) {
       const h = it.houses.get(i); if (!h?.rooms) { list.push(`house ${i}`); sign.push(i); busy ||= h ? h.w.line.includes(h.plan) : it.jobs > 0 || it.stock.known(i) === undefined; continue; } if (!this.known.has(h)) this.mark(h, it); const sides = new Set();
       for (const r of h.rooms.values()) {
-        if (!r.film || r.dead) continue; for (const k of r.sides) sides.add(h.sides[k]); const why = r.slot < 0 ? (r.parts.some(p => waits.has(p)) ? 'no place left for it' : 'not built') : r.parts.some(p => p.stale || p.asked >= 0 || p.lod !== max(0, it.want(p, eye)) || it.busy(p)) ? 'not in full detail' : !r.live || !it.light.lit[r.slot] ? 'not lit' : !it.close.there(r) ? 'without what is seen from close by' : ''; if (!why) continue;
+        if (!r.film || r.dead) continue; for (const k of r.sides) sides.add(h.sides[k]); const why = r.slot < 0 ? (r.parts.some(p => waits.has(p)) ? 'no place left for it' : 'not built') : r.parts.some(p => it.old(p) || p.asked >= 0 || p.lod !== max(0, it.want(p, eye)) || it.busy(p)) ? 'not in full detail' : !r.live || !it.light.lit[r.slot] ? 'not lit' : !it.close.there(r) ? 'without what is seen from close by' : ''; if (!why) continue;
         list.push(`room ${r.id} (${r.name}) of house ${i}: ${why}`); making(r); if (why.startsWith('without')) busy = true;
       }
       for (const s of sides) if (!(s.open && it.time >= s.since + FADE) && s.rooms.some(r => !r.dead)) { const late = s.rooms.filter(r => !r.live && !r.dead); list.push(`the panes on side ${s.k} of house ${i}${late.length ? `, which wait for rooms ${late.map(r => r.id).join(', ')}` : ''}`); sign.push(s.open ? 1 : 0); for (const r of late) making(r); }

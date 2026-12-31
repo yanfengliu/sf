@@ -26,7 +26,7 @@ export class Airing {
   }
   // Hands a house that has been planned what it needs to know, and has the rooms made anew that stand otherwise.
   tell(h) {
-    if (!h?.rooms?.size) return; const now = this.of(h), was = h.air ?? new Map(), other = (a, b) => a?.k !== b?.k || a?.lift !== b?.lift || a?.u !== b?.u, list = [...new Set([...now.keys(), ...was.keys()])].filter(no => other(now.get(no), was.get(no))); h.air = now; if (!list.length) return;
-    h.w.postMessage({ i: h.i, air: [...now].map(([no, a]) => [no, a.k, a.lift, a.u]) }); const parts = new Set(); for (const r of h.rooms.values()) if (r.wins.some(w => list.includes(w[6]))) for (const p of r.parts) { p.stale = true; parts.add(p); } const Q = this.it.queue; for (let k = Q.length - 1; k >= 0; k--) if (parts.has(Q[k][0])) Q.splice(k, 1);
+    if (!h?.rooms?.size) return; const now = h.air = this.of(h), other = new Set(); for (const r of h.rooms.values()) { const k = r.wins.filter(w => now.has(w[6])).map(w => { const a = now.get(w[6]); return [w[6], a.k, a.lift, a.u].join(':'); }).join(' '); if (k !== r.aired) other.add(r); r.aired = k; } if (!other.size) return;
+    h.w.postMessage({ i: h.i, air: [...now].map(([no, a]) => [no, a.k, a.lift, a.u]) }); const Q = this.it.queue; for (let k = Q.length - 1; k >= 0; k--) if (other.has(Q[k][0].r)) Q.splice(k, 1);
   }
 }

@@ -89,11 +89,13 @@ export class Interiors {
     }
     if (!current) return;
     if (d.id === undefined) {
-      h.rooms = new Map((d.rooms ?? []).map(r => { const o = { ...r, tall: r.h + (r.use === 'stair' ? 0.45 : 0), i: d.i, h, slot: -1, lamps: 0, on: undefined, guest: false, live: false, leaving: false, since: -1, film: false, due: 0, pane: null, sides: [...new Set(r.wins.map(w => w[5]))] }; o.parts = r.parts.map((ball, k) => ({ r: o, k, ball, lod: -1, asked: -1, h: null })); return [r.id, o]; }));
+      h.rooms = new Map((d.rooms ?? []).map(r => { const o = { ...r, tall: r.h + (r.use === 'stair' ? 0.45 : 0), i: d.i, h, slot: -1, lamps: 0, on: undefined, guest: false, live: false, leaving: false, since: -1, film: false, due: 0, aired: '', pane: null, sides: [...new Set(r.wins.map(w => w[5]))] }; o.parts = r.parts.map((ball, k) => ({ r: o, k, ball, lod: -1, asked: -1, sent: '', made: '', h: null })); return [r.id, o]; }));
       h.sides = [0, 1, 2, 3].map(k => { const rooms = [...h.rooms.values()].filter(r => r.sides.includes(k)); return { k, open: false, want: false, shutAt: -9, rooms, wins: rooms.flatMap(r => r.wins.filter(w => w[5] === k)), blind: d.blinds?.[k] ?? null, bh: null }; }); h.foot = d.foot ?? null; h.ways = d.ways ? new Ways(d.ways) : null; h.street = new Map(d.street ?? []); h.doors = new Map((d.street ?? []).map(([id, no]) => [no, id])); this.openings.tell(h); return;
     }
-    const r = h.rooms.get(d.id), p = r?.parts[d.part]; if (!p) return; p.asked = -1; if (p.stale) return; /* a window has been opened or shut since it was asked for */ if (d.c) this.queue[this.aim?.i === d.i ? 'unshift' : 'push']([p, d.c]); else r.dead = true;
+    const r = h.rooms.get(d.id), p = r?.parts[d.part]; if (!p) return; p.asked = -1; if (p.sent !== r.aired) return; /* a window has been opened or shut since it was asked for */ if (d.c) this.queue[this.aim?.i === d.i ? 'unshift' : 'push']([p, d.c]); else r.dead = true;
   }
+  // Does a part stand there with a window open that has been shut meanwhile, or the other way round? aired: which windows of the room are to stand open (airing.js); sent: the same when the part was last asked for; made: for the one that stands. A drawing may be thrown away on its way, so only what stands can say that nothing is owed.
+  old(p) { return p.lod >= 0 && p.made !== p.r.aired; }
   // The level a part of a room should have; -1: none. need: panes stand open, or are about to, that this room lies behind. seen: one of its windows faces the eye.
   want(p, eye) {
     const { r, ball: b } = p; if (r.dead) return -1; if (this.force) return this.force(r);
@@ -107,7 +109,7 @@ export class Interiors {
     } else if (c.air !== r.air) this.refit(r, c);
     const seen = c.lampSeen, a = new Uint16Array(c.n * 2); for (let i = 0; i < c.n; i++) { a[i * 2] = r.slot; a[i * 2 + 1] = seen[i]; }
     if (!p.k) p.opaque = c.opaque;
-    const old = p.h, on = this.pages[c.lod > 1 ? 1 : 0]; p.h = c.sets.map(q => { const g = { aRoom: a.subarray(q.v * 2, (q.v + q.n) * 2), index: c.index.subarray(q.i, q.i + q.m) }, t = on[q.s]; for (const f of FIELDS) { const w = LAYOUT[f][1]; g[f] = c[f].subarray(q.v * w, (q.v + q.n) * w); } return [t, t.put(g, q.n, c.ball)]; }); this.drop(old); p.lod = c.lod; this.close.nets.set(p, c.nets); return true;
+    const old = p.h, on = this.pages[c.lod > 1 ? 1 : 0]; p.h = c.sets.map(q => { const g = { aRoom: a.subarray(q.v * 2, (q.v + q.n) * 2), index: c.index.subarray(q.i, q.i + q.m) }, t = on[q.s]; for (const f of FIELDS) { const w = LAYOUT[f][1]; g[f] = c[f].subarray(q.v * w, (q.v + q.n) * w); } return [t, t.put(g, q.n, c.ball)]; }); this.drop(old); p.lod = c.lod; p.made = p.sent; this.close.nets.set(p, c.nets); return true;
   }
   glaze(r, c) { r.pane?.forEach((h, j) => this.sheets[j].drop(h)); r.pane = null; if (!c.glass.length) return; const { g, n, ball } = glassOf(c.glass, r.slot); r.pane = this.sheets.map(s => s.put({ ...g, index: g.index.slice() }, n, ball)); }
   // A window of a room that stands has been opened or shut (airing.js): it gets a new line in the table of light and new glass with the first part that comes. Lamps, doors and neighbours stay as they are.
@@ -162,13 +164,13 @@ export class Interiors {
       for (const s of h.sides) { const on = s.wins.length > 0 && (h.own || !shy) && (!!F || h.own || need(s) || s.wins.some(w => front(w, eye) > (s.open ? -9 : -6) && Math.hypot(w[0] - eye.x, w[1] - eye.y, w[2] - eye.z) < (s.open ? far : R))); if (on === !!s.want || on && used + s.rooms.length > ROOMY && !need(s)) continue; s.want = on; used += on ? s.rooms.length : -s.rooms.length; } for (const s of h.sides) if (s.open && !s.want) this.turn(h, s, false);
       for (const r of h.rooms.values()) {
         r.need = r.sides.some(k => h.sides[k].want); r.due = !way ? 0 : r.film ? 2 : r.sides.some(k => need(h.sides[k])) ? 1 : 0; if (r.due && !r.dead) { if (r.slot < 0) lack++; else if (!this.light.lit[r.slot]) this.light.ahead.add(r.slot); } r.seen = r.wins.some(w => front(w, eye) > -0.5); const L = r.parts.map(p => this.want(p, eye)); if (L.every(l => l < 0)) { if (!this.leave(r)) { left++; going++; } continue; } left++; if (r.leaving) { r.leaving = false; r.since = -1; this.fresh.add(r); }
-        r.parts.forEach((p, k) => { const l = L[k] < 0 ? 2 : L[k]; if ((l !== p.lod || p.stale) && p.asked < 0 && !waiting.has(p)) todo.push([A?.at && A.i === i ? (r.id === A.room ? -1e6 : Math.hypot(p.ball[0] - A.at.x, p.ball[1] - A.at.y, p.ball[2] - A.at.z) - 1e5) : r.due ? (r.due > 1 ? -1e4 : -5e3) + W.off(p.ball) : l * 1e2 + Math.hypot(p.ball[0] - eye.x, p.ball[1] - eye.y, p.ball[2] - eye.z), i, p, l]); });
+        r.parts.forEach((p, k) => { const l = L[k] < 0 ? 2 : L[k]; if ((l !== p.lod || this.old(p)) && p.asked < 0 && !waiting.has(p)) todo.push([A?.at && A.i === i ? (r.id === A.room ? -1e6 : Math.hypot(p.ball[0] - A.at.x, p.ball[1] - A.at.y, p.ball[2] - A.at.z) - 1e5) : r.due ? (r.due > 1 ? -1e4 : -5e3) + W.off(p.ball) : l * 1e2 + Math.hypot(p.ball[0] - eye.x, p.ball[1] - eye.y, p.ball[2] - eye.z), i, p, l]); });
       }
       for (const s of h.sides) if (s.want && !s.open && s.rooms.every(r => r.live || r.dead || (F && F(r) < 0))) this.turn(h, s, true);
       if (!left && !way && (shy || d > far + 8) && !(this.time < h.kept) && !h.sides.some(s => s.open || this.time < s.shutAt + FADE)) { h.w.postMessage({ i, drop: 1 }); this.houses.delete(i); }
     }
     this.lack = lack; if (lack > this.light.free.length + going) this.yield(lack - this.light.free.length - going, eye); const mine = new Set(W && !W.stood ? [...W.houses].map(i => this.houses.get(i)?.w) : []); // helpers that work for the way of a film take at most one job for somebody else
-    this.clear(eye); todo.sort((a, b) => a[0] - b[0]); for (const [, i, p, l] of todo) { const w = p ? this.houses.get(i).w : this.helper(i); if (w.jobs >= (own?.w === w && i !== A.i || mine.has(w) && !W.houses.has(i) ? 1 : this.most)) continue; if (p) { p.asked = l; p.stale = false; this.ask(w, { i, id: p.r.id, lod: l, part: p.k }); } else { this.start(i, w); } }
+    this.clear(eye); todo.sort((a, b) => a[0] - b[0]); for (const [, i, p, l] of todo) { const w = p ? this.houses.get(i).w : this.helper(i); if (w.jobs >= (own?.w === w && i !== A.i || mine.has(w) && !W.houses.has(i) ? 1 : this.most)) continue; if (p) { p.asked = l; p.sent = p.r.aired; this.ask(w, { i, id: p.r.id, lod: l, part: p.k }); } else { this.start(i, w); } }
   }
   // The table of light is full, and rooms on the way of a film have no line in it: the houses farthest from that way and from the eye get their painted panes back, and their rooms go. short: how many lines are missing
   yield(short, eye) { const W = this.path, far = []; for (const [i, h] of this.houses) { if (!h.rooms || h.own || h.guest || W.houses.has(i) || W.shy.has(i)) continue; let n = 0; for (const r of h.rooms.values()) if (r.slot >= 0 && !r.leaving) n++; if (n) far.push([W.off(this.stock.ball(i), eye), i, n]); } far.sort((a, b) => b[0] - a[0]); for (const [, i, n] of far) { if (short <= 0) break; W.shy.add(i); short -= n; } }
