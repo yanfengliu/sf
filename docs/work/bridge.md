@@ -5,11 +5,11 @@
 ## How it is put together
 
 - `plan.js`: the bridge in numbers. Frame of a tower: s metres along the bridge from the middle of the south tower to the north, t metres across it to the east, y metres above the sea. It is loaded at the start, so numbers that only the close parts need stand in `work.js`.
-- `body.js`: legs, struts, brackets, saddles and the lamps on top as closed bodies, used by the bridge that stands from the start. The bodies run 10 cm into each other, so no sun leaks through a joint into the shadow.
+- `body.js`: legs, struts, brackets, and what stands on a leg as it looks from afar (platform, saddle, pedestal, lamp, the two dishes), all closed bodies, used by the bridge that stands from the start. The bodies run 10 cm into each other, so no sun leaks through a joint into the shadow.
 - `steel.js`: the material that takes the place of the plain one: cells, plates, seams, about 600,000 rivets a tower, paint of different age, salt and rust. Everything is worked out in the pixel from the place on the wall and averaged over the pixel, so rows of rivets come in by themselves as one gets nearer and never flicker. A rivet is not geometry: it tilts the paint and throws a small shade.
-- `head.js`: what stands on and hangs from a tower: galleries, rails, ladders, doors, manholes, the penthouse on the cable, beacons on their pedestals, floodlights, mast with wind instruments, stays, wires.
+- `head.js`: what stands on and hangs from a tower. Both have over each leg a platform with rails, a cast saddle, a pedestal with its cage, sleeves in which the cables end, and between the legs the walkway with its steps and rails, galleries, ladders, doors, manholes, and one lamp that turns, on the eastern leg. Only the south tower has the frame with two dishes and a white antenna and the mast with wind instruments. The north tower is the same one turned round, because the main span lies on its other side.
 - `rope.js`: the skin of the cable with its wire winding, five patterns of cast bands, the loops of the hangers, clamps, hand ropes on their posts. Each is made once and set in place many times.
-- `rods.js`: ropes and rods that keep their width in light and shade below a pixel; they are blended over the picture instead of being cut out of it.
+- `rods.js`: ropes and rods that keep their width in light and shade below a pixel; they are blended over the picture instead of being cut out of it. They are drawn after the bank of fog, so they fade in it by themselves.
 - `cradle.js`: the painters' frame on the second strut and two platforms that hang from the south tower.
 - `men.js`, `dress.js`, `fit.js`: who works there and what they wear.
 - `close.js`, `close.worker.js`: the close parts are built in a helper beside the page. `index.js`: when they are fetched and shown.
@@ -18,7 +18,7 @@
 ## When it is there
 
 - The city asks for the close parts (`src/world/later.js`) when a metre of a tower or of its cables covers 2.4 pixels. The people come at 6 pixels a metre. Nothing of it is loaded before, and nothing is drawn or worked out while nobody looks closely.
-- They come in without a step: the outline of the plain bridge is that of the fine one (at most 0.93 square metres of it vanish), and with `uIn` at 0 the new material paints exactly what the old one painted.
+- They come in without a step: the outline of the plain bridge is that of the fine one (at most 0.31 square metres of it vanish), and with `uIn` at 0 the new material paints exactly what the old one painted.
 - If a part cannot be fetched, the plain bridge stays, the page tries once more after six seconds, and `missing()` says 0, so that no film waits for it. If a helper never answers, the same happens after a minute: everything that waits for it is let go at once and the helper is ended. What comes later still makes nothing: every step first asks whether anybody waits, so no helper is started and nothing is put into the city that nobody looks after.
 - Cost, at 1920x1080 on the stage: 0.15 to 0.23 ms on the card, 0.12 to 0.19 ms on the main thread. Limits: 0.5 and 0.3.
 
@@ -41,7 +41,7 @@ From the operator's pages and the chief engineer's report:
 - Four struts above the road, each about three cells wide, with folded plates on their faces. Balconies run around the legs. There is a lift in the east leg; the climb by ladders takes up to 20 minutes.
 - Main cable 36 3/8 inches with its wrapping, 27,572 wires in 61 strands, 7,650 feet long, sag 470 feet. The wrapping ends about 15 feet before a saddle at a collar; over the saddle lies a groove with a steel cover, in its middle a small penthouse with manholes.
 - A cast band every 50 feet, held by bolts; over it run two loops of rope of 2 11/16 inches, so four parts hang down. 250 pairs, renewed from 1972 to 1976.
-- Turning beacons stand on pedestals above the two eastern saddles.
+- Turning beacons stand on pedestals above the two eastern saddles: one red light a tower, not one in the middle.
 - The top of a tower moves up to 22 inches towards the shore and 18 towards the channel.
 - Sidewalk 10 feet, roadway 62 feet, 90 feet from cable to cable.
 
@@ -50,11 +50,14 @@ From photographs:
 - One hand rope on each side, 1.10 m above the cable and 0.42 m beside it, on pairs of thin rods at every band.
 - Every wall between two cells carries four rows of rivets, 15 cm apart, staggered. Level rows come every 2.29 m, by turns a seam of two plates and a stiffener behind them, and change from cell to cell. Heads are 36 to 38 mm wide.
 - Galleries stand out 0.53 m on brackets 0.6 m apart, with two rails at 0.6 and 1.15 m.
+- The top of the south tower, as it was on 15 April 2017: the legs go straight up to a platform that stands out 0.28 m at its ends and 0.58 m at its sides, on short brackets. The saddle is a ribbed casting of two unequal halves: the cable comes up more steeply from the shore, so the highest point of its back lies 0.42 m towards the main span. On it a pedestal that gets narrower, with a cage of two frames of angle iron whose openings have eight sides. The men's ropes end there on turnbuckles.
+- Between the legs, on the walkway: a frame of channels with two dishes 3 m across, one to the hill in the north and one down to the toll plaza, with stays to their rims, and behind it a white whip antenna. It ends at the height of the cages. Older photographs show other things there, so the year matters.
 - Rain leaves darker streaks below the ledges, patches of newer paint are richer, old paint in the sun is paler.
 
 ## Colour
 
 - International Orange. The operator gives about CMYK 0/69/100/6 or sRGB 192, 54, 44 for a sample. In photographs the sunny side is about 220, 110, 80 to 229, 103, 64 and the shady side 121 to 125, 54, 47. The albedo `IO` in `plan.js` comes out like that here at noon.
+- By day the bridge looks raspberry red from the city, and that is the air, not the paint: at 5 km and 9 in the morning red is still four fifths paint, green only a third and blue a tenth. Measured in photographs: from Pier 39 the hue is 308 to 336 degrees, from Twin Peaks 336 to 343, with a long lens in full sun 354. The paint has 16, the published sample 4.
 - Through 5 to 9 km of air the shade turns violet: the blue light the air itself adds. Photographers take it away with a filter. The renderer does that by the length of the lens: nothing up to 200 mm, most of it from 1600 mm on.
 
 ## Sources
@@ -65,9 +68,12 @@ Looked at, nothing taken from them:
 - Operator, how the towers were built: https://www.goldengate.org/exhibits/worlds-tallest-bridge-towers/
 - The chief engineer's report of 1937: https://archive.org/details/goldengatebridge1970gold
 - Photographs of the Historic American Engineering Record at Wikimedia Commons, public domain: HAER CAL,38-SANFRA,140 numbers 25 and 32, HAER CA-31 numbers 27, 28, 30 and 31, and the views from and of the top of the south tower of 1984.
+- For the top: "Golden Gate Bridge tower views 01.jpg" to "18.jpg", 15 April 2017 (CC BY-SA 4.0), and "GoldenGateBridge BatteryEastTrail(2025).jpg", all at Wikimedia Commons.
+- For the colour by day, at Wikimedia Commons: "Golden Gate Bridge from Pier 39.JPG", "Golden gate bridge seen from twin peaks.jpg", "Golden Gate 04 2015 SFO 1751.JPG".
 - Photographs at Wikimedia Commons: "Golden Gate Bridge architecture 10.jpg" (CC BY 2.5), "Golden Gate Bridge, detail South tower.jpg" (CC BY-SA 4.0), "Golden Gate Bridge - Top.jpg" (CC BY-SA 3.0), "A different view of Golden Gate Bridge.jpg".
 
 ## Still weak
 
 - The cups and the vane of the wind mast do not turn yet.
+- On the steep piece of cable beside the tower the hips of the two who walk there jump by 4 to 7 cm at a step (the walk belongs to `folk`).
 - Below the road and on the sidewalk the bridge is still the plain one.

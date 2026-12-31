@@ -34,8 +34,8 @@ export const STRUTS = [
 ].map(s => ({ ...s, from: s.foot + 2.1 * s.k, to: s.lip - 1.51 * s.k, deep: DEEP }));
 // Outline [s, y] of a strut, half of it from the top down; the other half is the same mirrored.
 export const outline = ({ top, lip, foot, deep: d, k }) => [[d, top], [d, lip + (top - lip) * 0.72], [d + LIP, lip + 0.05], [d + LIP, lip], [d, lip - 0.45], [d, foot + 0.68 * k], [d + LIP, foot + 0.4 * k], [d + LIP, foot + 0.35 * k], [d, foot]];
-// Steps on top of a strut beside the legs: [how far the upper edge reaches from the leg, how far the foot of its slope does, how high it stands]. The uppermost strut has one long step instead: the platform of the leg goes on over it.
-export const TREADS = [[0.5, 0.97, 1], [1.8, 2.16, 0.62], [4.3, 4.55, 0.28]], LANDING = { t: [8.44, 7.46], y: DECK - 0.3 };
+// Steps on top of a strut beside the legs: [how far the upper edge reaches from the leg, how far the foot of its slope does, how high it stands]. The uppermost strut has two long steps instead: a landing, and on it a second block on the level of the leg's platform.
+export const TREADS = [[0.5, 0.97, 1], [1.8, 2.16, 0.62], [4.3, 4.55, 0.28]], LANDING = { t: [8.44, 7.46], y: DECK - 0.3, up: [11.05, 10.45], half: 1.8 };
 // The brackets under its ends are steps that lie one behind the other, each of them an L: an arm under the strut and one down the leg. half: half its depth; reach: how far the arm under the strut reaches from the leg at its upper and lower edge; y: from where to where below the strut that arm goes; down: how far the arm on the leg stands off it and where its face ends; under: the slope below that face, [off the leg, half its depth, height].
 export const STEPS = [
   { half: 2.1, reach: [4.15, 4.05], y: [0, 0.48] },
@@ -45,12 +45,16 @@ export const STEPS = [
 export const CORBEL = { half: 1.69, reach: [1.68, 1], y: [1.2, 2.48] }; // the last step slopes back to the leg
 
 // ---- the top of a leg ----
-// EDGE: how far the platform stands out over the steel. The saddle: a bell of cast steel under the cable, [height, half length, half width], and the line of its back, [s, y] from the middle out. PLINTH: the pedestal on it, [height, half length, half width] below and above. CAGE: the platform on top of that, half its length and width, floor, rail; LANTERN: the top of the lamp in it.
-export const EDGE = 0.58, SADDLE = [[DECK, 3.55, 1.5], [DECK + 0.45, 3.46, 1.2], [DECK + 1.3, 3.32, 0.9], [DECK + 2.15, 3.2, 0.72]], BACK = [[0, 227.05], [1, 227], [1.9, 226.8], [2.6, 226.43], [3.2, 225.95]];
-export const PLINTH = [[226.9, 1.02, 0.67], [228.95, 0.545, 0.6]], CAGE = [0.82, 0.68, 229.07, 230.14], LANTERN = 230.75;
+// Measured from photographs taken on top of the south tower in 2017. The main span lies to the north of that tower: the other one is the same, turned round.
+// EDGE: how far the platform stands out over the steel, along the bridge and across it. SADDLE: the ribbed foot of the cast saddle, [height, half length, half width]. back(s): the line of its back, a circle whose highest point lies a little towards the main span, because the cable comes up more steeply from the shore; BACK: points of it. PLINTH: the pedestal on it, sections like those of the saddle. CAGE: the platform on top of that, half its length and width, floor, rail; LANTERN: foot and top of the lamp in it. LUG: where the men's ropes end on the pedestal, metres from its middle.
+export const EDGE = [0.28, 0.58], SADDLE = [[DECK, 3.62, 1.5], [224.12, 3.5, 1.42], [224.98, 3.3, 1.4], [225.85, 3.2, 0.86]];
+export const back = s => 219.82 + Math.sqrt(50.41 - (s - 0.42) ** 2), BACK = [-3.2, -2.5, -1.7, -0.7, 0.42, 1.5, 2.4, 3.2].map(s => [s, back(s)]);
+export const PLINTH = [[226.6, 1.12, 0.69], [226.87, 1.04, 0.67], [227.2, 0.95, 0.655], [228.68, 0.4, 0.6]], CAGE = [0.86, 0.68, 228.74, 229.75], LANTERN = [229.7, 230.45], LUG = { s: 0.76, y: 228.18, t: 0.42 };
+// DISHES: two reflectors on a frame in the middle of the south tower's uppermost strut, for radio beams to the hill in the north and to the toll plaza: the middle of the rim, [s, y, t], and which way they look. BOWL: radius, depth, and how far the drum behind reaches.
+const aim = (turn, up) => [Math.cos(up) * Math.cos(turn), Math.sin(up), -Math.cos(up) * Math.sin(turn)], DEG = Math.PI / 180; export const BOWL = [1.5, 0.5, 0.59], DISHES = [{ at: [1.46, 224.91, -0.52], look: aim(29 * DEG, 2.5 * DEG) }, { at: [-1.75, 224.49, -1], look: aim(174 * DEG, -12 * DEG) }];
 
 // ---- cables and hangers ----
-export const PI = 227.4, LOW = 82.4, END = -341; // the lines of a cable's two sides meet 746 feet above the sea in the middle of the tower; its lowest point; where the side span ends
+export const PI = 227.05, LOW = 82.4, END = -341; // how high over the sea the lines of a cable's two sides meet in the middle of the tower; its lowest point; where the side span ends
 export const FIRST = 16.2, BAYS = 82, BAY = (LG - 2 * FIRST) / BAYS, SIDES = 21, SIDEBAY = 15.24; // first hanger from the middle of a tower, bays between the hangers of the main span, hangers of a side span
 export const RC = 0.4625; // the cable with its wrapping
 const side = (d, end) => { const u = d / -END; return PI + (road(end) + 4.2 - PI) * u - 41.6 * u * (1 - u); }; // a side span: d metres from the tower, end: where it meets the pylon

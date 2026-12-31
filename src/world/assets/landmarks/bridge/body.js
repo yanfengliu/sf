@@ -1,6 +1,5 @@
 import { STY, plain } from '../styles.js';
-import { shade } from '../mesh.js';
-import { BACK, CAGE, CELL, CORBEL, DECK, DEEP, EDGE, FOLD, HIP, IO, MATT, LANDING, LANTERN, PLINTH, SADDLE, SHAFTS, STEPS, STRUTS, TL, TREADS, half, outline } from './plan.js';
+import { BACK, BOWL, CAGE, CELL, CORBEL, DECK, DEEP, DISHES, EDGE, FOLD, HIP, IO, MATT, LANDING, LANTERN, PLINTH, SADDLE, SHAFTS, STEPS, STRUTS, TL, TREADS, half, outline } from './plan.js';
 
 // The steel of a tower of the Golden Gate Bridge: legs and struts. The bridge that stands from the start is made of it, and the same surfaces are what one sees close by, in a finer material (steel.js), so nothing moves when that comes in.
 // Every body is closed and reaches at least ten centimetres into its neighbour, so the sun finds no seam to shine through.
@@ -58,9 +57,9 @@ export function strut(G, S) {
   }
   G.seed = 32 + no; G.tag(); const y = q => S.foot - q * S.k, o = q => S.end - q * S.k;
   for (const m of [1, -1]) {
-    // On top, beside the leg: steps with sloping ends, or the leg's platform that goes on over the uppermost strut. back: the face of the leg they begin at.
+    // On top, beside the leg: steps with sloping ends, or the landing and the block over the uppermost strut. back: the face of the leg they begin at.
     const back = m * (TL - half([3, 3, 5, 7][i0]) + 0.12), tread = (a, b, h) => carry(G, [[back, S.top - 0.1], [m * b, S.top - 0.1], [m * b, S.top], [m * a, h], [back, h]], 0.02 - DEEP, DEEP - 0.02, false);
-    if (i0) TREADS.forEach(([a, b, h]) => tread(o(a), o(b), S.top + h * S.k)); else tread(...LANDING.t, LANDING.y);
+    if (i0) TREADS.forEach(([a, b, h]) => tread(o(a), o(b), S.top + h * S.k)); else { tread(...LANDING.t, LANDING.y); const { up: [a, b], y: h, half: w } = LANDING; carry(G, [[back, h - 0.1], [m * b, h - 0.1], [m * b, h], [m * a, DECK - 0.012], [back, DECK - 0.012]], -w, w, false); }
     // Below, the brackets.
     const leg = m * (S.end + 1.2); for (const { half: g, reach: [r0, r1], y: [a, b], down, under } of STEPS) {
       const P = [[leg, y(a) + 0.12], [m * o(r0), y(a) + 0.12], [m * o(r0), y(a)], [m * o(r1), y(b)]]; if (down) P.push([m * o(down[0]), y(b)], [m * o(down[0]), y(down[1])], [leg, y(down[1])]); else P.push([leg, y(b)]); carry(G, P, -g, g, false);
@@ -71,12 +70,20 @@ export function strut(G, S) {
 }
 export const steel = G => { for (const m of [1, -1]) leg(G, m); for (const S of STRUTS) strut(G, S); };
 
-// The top of a leg as it looks from afar: platform, saddle, pedestal and lantern. Close by, head.js takes its place.
-export function head(G, m) {
+// The top of a leg as it looks from afar: platform, saddle, pedestal, and the lamp on it if this is the leg that has one. Close by, head.js takes its place.
+export function head(G, m, lit = m > 0) {
   const t = m * TL, ring = (a, b) => [[-a, t + b], [a, t + b], [a, t - b], [-a, t - b]], solid = L => { for (let i = 0; i + 1 < L.length; i++) G.loft(ring(L[i][1], L[i][2]), L[i][0], ring(L[i + 1][1], L[i + 1][2]), L[i + 1][0]); const z = L[L.length - 1]; G.cap2(ring(L[0][1], L[0][2]), L[0][0], false); G.cap2(ring(z[1], z[2]), z[0]); };
-  G.use(IO, { rough: MATT, sty: STY.metal, seed: 83 }); const a = half(7) + EDGE, b = half(3) + EDGE; solid([[DECK - 0.3, a, b], [DECK, a, b]]); solid(SADDLE);
-  const y = SADDLE[3][0] - 0.15, P = [...BACK, [BACK[4][0], y]]; carry(G, [...P, ...P.slice(1).reverse().map(([s, h]) => [-s, h])], t - SADDLE[3][2], t + SADDLE[3][2]);
-  solid(PLINTH); solid([[PLINTH[1][0] - 0.02, CAGE[0], CAGE[1]], [CAGE[2], CAGE[0], CAGE[1]]]); G.lathe(0, t, [[0, CAGE[2] - 0.05], [0.2, CAGE[2] - 0.05], [0.2, LANTERN - 0.4], [0.27, LANTERN - 0.36], [0, LANTERN]], 8);
+  G.use(IO, { rough: MATT, sty: STY.metal, seed: 83 }); const a = half(7) + EDGE[0], b = half(3) + EDGE[1], [c, d, f] = CAGE; solid([[DECK - 0.3, a, b], [DECK, a, b]]); solid(SADDLE);
+  const y = SADDLE[3][0] - 0.25; carry(G, [[-3.2, y], [3.2, y], ...BACK.slice().reverse()], t - 0.72, t + 0.72); solid(PLINTH); solid([[f - 0.1, c, d], [f, c, d]]); G.lathe(0, t, [[0, f - 0.05], [0.16, f - 0.05], [0.16, LANTERN[lit ? 1 : 0]], [0, LANTERN[lit ? 1 : 0]]], 8);
 }
-// The big red light in the middle of the uppermost strut, as it looks from afar.
-export function lamp(G) { G.use(shade(IO, 0.8), { rough: 0.6, sty: STY.metal, seed: 83 }); G.lathe(0, 0, [[0, 222.6], [0.34, 222.6], [0.34, 225.9], [0.5, 225.9], [0.5, 226], [0, 226]], 10); G.use(0x8c1f16, { rough: 0.25, sty: STY.metal, seed: 83 }); G.lathe(0, 0, [[0, 225.98], [0.36, 225.98], [0.36, 226.75], [0, 226.75]], 10); }
+// The two dishes between the legs of the south tower, as they look from afar.
+export function dishes(G) {
+  const [R, deep, drum] = BOWL; G.use(IO, { rough: MATT, sty: STY.metal, seed: 83 });
+  for (const { at: o, look: [a, b, c] } of DISHES) { const l = Math.hypot(a, c); turn(G, [[-c / l, 0, a / l], [-a, -b, -c], [a * b / l, -l, c * b / l], o], () => G.lathe(0, 0, [[0, deep], [R, 0], [R, 0.13], [0.52, drum], [0, drum]], 12)); }
+}
+// Whatever f writes is moved by M: three columns and a place, [x, y, z, o], each of them [x, y, z].
+export function turn(G, [X, Y, Z, O], f) {
+  const { ox, oy, oz, c, s } = G, W = ([x, y, z]) => [x * c + z * s, y, z * c - x * s], n0 = G.n, o = G.place(...O); G.at(); f(G); G.ox = ox; G.oy = oy; G.oz = oz; G.c = c; G.s = s; X = W(X); Y = W(Y); Z = W(Z); const { P, N } = G;
+  for (let i = n0; i < G.n; i++) { const j = i * 3, x = P[j], y = P[j + 1], z = P[j + 2]; for (let k = 0; k < 3; k++) P[j + k] = X[k] * x + Y[k] * y + Z[k] * z + o[k];
+    const w = N[i], a = w << 24 >> 24, b = w << 16 >> 24, d = w << 8 >> 24, v = [0, 1, 2].map(k => X[k] * a + Y[k] * b + Z[k] * d), l = Math.hypot(...v) || 1; N[i] = (w & 0xff000000 | (Math.round(v[0] / l * 127) & 255) | (Math.round(v[1] / l * 127) & 255) << 8 | (Math.round(v[2] / l * 127) & 255) << 16) >>> 0; }
+}

@@ -17,7 +17,7 @@ const WHO = ['Delivery_Male_01', 'Female_Adult_01'];
 const smooth = x => x * x * (3 - 2 * x), wave = (t, T, by = 0) => { const x = (t / T + by) % 1; return x < 0.5 ? smooth(x * 2) : 1 - smooth(x * 2 - 1); }, REACH = 0.53, painter = (c, along, o) => ({ s: c.wall - REACH, t: c.t[0] + along, y: c.floor, on: { wall: 1.5, reach: REACH, rail: [1.07, c.wall - REACH - c.s + c.wide / 2, 0.021], thing: 'roller' }, roll: c.wall - 0.0245, line: [c.s - c.wide / 2 - 0.1, c.t[0] + 1.2, 2.1], ...o });
 const POSTS = [
   painter(CRADLES[0], 1.69, { who: 'Male_Adult_14', seed: 77 }), painter(CRADLES[1], 0.62, { who: 'Wood_Male_01', seed: 78 }),
-  { who: 'Male_Adult_12', s: -0.53, t: TL - 0.06, y: CAGE[2], hand: time => [0.34, 0.1 + 0.05 * (wave(time, 1.3) - 0.5), 1.3 + 0.12 * wave(time, 3.1)], seed: 79, line: [-CAGE[0], TL - 0.3, 1.05] },
+  { who: 'Male_Adult_12', s: -0.53, t: TL - 0.06, y: CAGE[2], hand: time => [0.34, 0.1 + 0.05 * (wave(time, 1.3) - 0.5), 1.3 + 0.12 * wave(time, 3.1)], seed: 79, line: [-CAGE[0], TL - 0.3, 0.97] },
 ];
 const CREW = [...WHO, ...POSTS.map(q => q.who)], MAX = CREW.length, N = BONES.length;
 // Where in the shader's table a part of one of them is: their bones one person after the other, then handle and roller of each painter, last a place for the rollers of those who have none.

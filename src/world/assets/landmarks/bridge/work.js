@@ -1,4 +1,4 @@
-import { DECK, DEEP, FOLD, HAND, HANGERS, LG, RC, SPANS, STRUTS, TL, half, slope } from './plan.js';
+import { DECK, DEEP, FOLD, HAND, HANGERS, LG, LUG, RC, SPANS, STRUTS, TL, cable, half, slope } from './plan.js';
 
 // Measures that only the close parts need, so they stand apart from plan.js, which is there from the start: what is up on the bridge for the people who look after it, and what stands along the sidewalks.
 // RIG: the painters' frame on the second strut of the south tower, where its arms reach out to the south and how high.
@@ -9,9 +9,9 @@ export const CRADLES = [
   hung(-DEEP - FOLD, 0.76, { t: [RIG.t[0] - 0.12, RIG.t[1] + 0.12], floor: 188.18, top: STRUTS[1].top + RIG.y - 0.12, pots: 1 }),
   hung(-half(7) - 0.02, 0.7, { t: [-TL - 1.5, -TL + 1.5], floor: 205.4, top: DECK + 0.1, pots: -1 }),
 ];
-// How high over the cable's middle a hand rope runs at s: from post to post at the bands, 7 cm lower half way. At a tower it ends over the collar of the sleeve, 7.02 m from its middle.
+// How high over the cable's middle a hand rope runs at s: from post to post at the bands, 7 cm lower half way. At a tower it runs up to the pedestal on the saddle, where a turnbuckle keeps it tight.
 const over = s => RC * Math.hypot(1, slope(s)) + HAND.up;
-export const handRope = s => { let i = 0; while (i < HANGERS.length - 2 && HANGERS[i + 1] < s) i++; let a = HANGERS[i], b = HANGERS[i + 1], p = over(a), q = over(b); for (const m of [0, LG]) if (a < m && b > m) { if (s < m) { b = m - 7.02; q = RC + HAND.up; } else { a = m + 7.02; p = RC + HAND.up; } } const u = Math.max(0, Math.min(1, (s - a) / (b - a))); return p + (q - p) * u - 0.28 * u * (1 - u); };
+export const handRope = s => { let i = 0; while (i < HANGERS.length - 2 && HANGERS[i + 1] < s) i++; let a = HANGERS[i], b = HANGERS[i + 1], p = over(a), q = over(b), slack = 0.28; for (const m of [0, LG]) if (a < m && b > m) { slack = 0.1; if (s < m) { b = m - LUG.s; q = LUG.y - cable(b); } else { a = m + LUG.s; p = LUG.y - cable(a); } } const u = Math.max(0, Math.min(1, (s - a) / (b - a))); return p + (q - p) * u - slack * u * (1 - u); };
 
 // ---- the sidewalks ----
 // Pieces on the deck are drawn with x along the bridge, y above the road and z away from the road, each from a line of its own: FENCE the outer railing, KERB the steel girder beside the road with the railing of 2003 on it. PANEL: how long a panel is drawn; set in place it becomes as long as it has to be.
