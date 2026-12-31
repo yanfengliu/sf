@@ -7,7 +7,7 @@ What gives light at night, from where it comes, how strong it is and what it cos
 - Everything follows from the clock of the city and from numbers of its own. No dice while the page runs: the film asks for moments in any order.
 - By day nothing of it runs. A helper starts when the sun is lower than 3.5 degrees; until then neither files are read nor memory taken.
 - A lamp that is smaller than a pixel keeps its candelas: it is drawn 0.85 pixels wide and dimmer in the same measure. So nothing shimmers and nothing gets brighter by going away.
-- Haze and fog dim a light as they dim everything else. Houses and hills hide it, because it is tested against the depth of the picture.
+- Haze and fog dim a light as they dim everything else, by its distance along the line of sight, not along the axis of the lens. Houses and hills hide it, because it is tested against the depth of the picture.
 
 ## Street lamps (src/engine/lamps*.js, src/world/things/lamps*.js)
 
@@ -30,6 +30,7 @@ What gives light at night, from where it comes, how strong it is and what it cos
 ## Cars
 
 - Around the camera every car drives by itself and has its own lamps (src/world/things/headlights.js): discs for what is seen, cones for what is lit. From 120 m on only the end that faces the camera has lamps, one on each side.
+- Two dipped headlamps give the road 50 lux three metres ahead, 14 at ten and 5 at eighteen. Up to 140 m from the camera a car lights everything that stands before it. From there to 640 m the pool on the road stays, 28 m long and in a hull as flat as itself, because from above a street shows more of those pools than of the lamps: a car driving away was two dim red points until then.
 - Beyond 1,100 m, or nearer where the streets are full, points take over (src/world/things/night/streams.js): 32,457 cars on 2,431 lanes at the busiest hour, 19,000 at nine in the evening. They keep to the lanes of the near cars, slow down and brake in waves as at red lights, and are worked out on the graphics card from the time of day alone.
 - The table comes from a helper in about a second (streams.job.js, 2 MB in memory, no file).
 
@@ -39,21 +40,45 @@ What gives light at night, from where it comes, how strong it is and what it cos
 
 ## Shop windows, signs, lanterns, lamps at doors (src/engine/lamps.small*.js, src/world/things/night/small*.js)
 
-- 175,451 small lights, nearly all of them by rule from the numbers that draw the houses: 30,087 show windows and lobbies (100 cd for every metre of front and two metres of height, up to three and a half times that behind tall glass, lobbies 1.6 times as much, in the white of that shop; a front wider than 12.5 m has several), 10,679 lit boxes, 1,597 lit awnings, 5,600 signs across the pavement, 2,839 rows of lamps over a board, neon (70 cd for some eight metres of tube), the word OPEN, 38 strings of lanterns, 115,736 lamps beside garage doors, at front and back doors and over 80 of 100 doors on roofs.
+- 175,750 small lights, nearly all of them by rule from the numbers that draw the houses: 30,087 show windows and lobbies (100 cd for every metre of front and two metres of height, up to three and a half times that behind tall glass, lobbies 1.6 times as much, in the white of that shop; a front wider than 12.5 m has several), 10,679 lit boxes, 1,597 lit awnings, 5,600 signs across the pavement, 2,839 rows of lamps over a board, neon (70 cd for some eight metres of tube), the word OPEN, 44 strings of lanterns, 115,736 lamps beside garage doors, at front and back doors and over 80 of 100 doors on roofs.
 - One house in four has neither a shop nor a lobby nor a garage, above all the blocks of flats in the Tenderloin, on Nob Hill, in North Beach and in the Mission. Their front doors have a lamp of their own, 27,210 of them: at nearly every door that ten or more households share, at 7 of 10 for two or three, at every second for one. Around Lombard and Hyde Street, where the page begins, houses have records of their own (buildings.bin) and every door is asked, garage or not: 1,349 lamps. They hang under the ceiling of the porch or on the wall beside the door, placed by src/world/things/night/porches.mjs on the houses as they are drawn. That takes four helpers three quarters of a minute, too long for the page, so porches.js beside it holds the places: 196 KB, 119 KB compressed, read by the helper at dusk. nighttest.mjs looks for some of them at the doors and says when they have to be made again.
 - 84 houses are built by hand (Columbus Avenue, Broadway, Stockton Street, the bazaars of Grant Avenue, the crooked block of Lombard Street) and follow none of these rules. byhand.mjs builds each of them at full detail and reads the light off every surface that shines: boards, neon tubes, letters, lanterns, lamps in the ceiling of an entrance, panes of a shop. What touches belongs together, and one group gives one light with the candelas of its area: 753 in byhand.js, 17 KB. nighttest.mjs builds two of the houses again and says when the file has to be made again.
 - The lit poster at the end of each of the 780 bus shelters shines to both sides, 200 to 400 cd.
 - A window or a sign is a line of light: its pool on the pavement is as long as the shop is wide. A lit box sends out 330 cd/m², coloured by its plastic, as boxes in life do; its face is drawn with 150, because a picture set for the street burns it out even so. An awning is dark on top: its light goes ahead into the street and down on the pavement, not up along the wall. The strengths stand in lamps.small.table.js (PER_METRE, BOXED), one place for the rules, the houses built by hand and the waterfront.
 - In Grant Avenue signs and windows now give about the same: 9 lux and 7 on average from wall to wall, lamps 7, everything thrown about 2.5. Before it was 3, 9, 7 and 2, and the pavement was grey. The brick wall of house 11669 gets 65 lux of red at 3 m, 27 at 6 m, 13 at 10 m.
 - Shops go dark one by one after closing time as their windows do; the lamp at the door goes out in half of the houses towards midnight; signs stay.
-- Every square of 16 m has a list of those that reach it, at most 85, so all of them are lit at any distance; a window or a lamp at a wall is left out of the squares behind that wall. 11 MB in memory and on the card, made by a helper in four to five seconds when the sun is lower than 3.5 degrees. A film and a still picture wait for it (engine.baking).
+- Every square of 16 m has a list of those that reach it, at most 85, so all of them are lit at any distance; a window or a lamp at a wall is left out of the squares behind that wall. Behind each number in a list stands which part of the square that light reaches, from and to in eighths, so a spot in Grant Avenue has 65 in its list and reads 38. 11 MB in memory and on the card, made by a helper in four to five seconds when the sun is lower than 3.5 degrees. A film and a still picture wait for it (engine.baking).
 - `engine.lamps.small.near`: at most eight that are strongest at the lens, for surfaces that are lit one by one: `{ at, dir, cd, size, reach }`, candelas as they burn now, dir of length 0 for all sides.
 - They cast no shadows. What stands close together is darkened by the ambient occlusion.
+- Within 26 m of the camera the lamp at a door or a garage is a thing (night/fixtures.js): an opal globe of 20 cm under a cap of metal on an arm at the wall, or under a round base at the ceiling of a porch, in black iron, bronze, white enamel or brass. The nearest 128 at once, all in one call, only after dark. From 21 to 26 m its shine passes over into the point of light that stands for it from afar.
 
 ## The northern waterfront (src/world/things/night/wharf.*, src/world/assets/waterfront/material.js)
 
 - It is built by hand and has no records, so nothing there shone: neither panes nor lamps. Now its windows go by the rules of the houses (src/world/buildings/lights.js): three windows side by side are one shop, four one restaurant, each with its own hour of closing; sheds, ferries and the museum have mostly gone home; in the garages the lamps burn all night. At nine in the evening 63 of 100 panes of its shops are lit and 31 of its rooms, in the streets behind it 73 and 29. By day nothing.
 - wharf.mjs reads the light off the same models in a second and writes wharf.js, 8 KB: 63 lamps on quays and piers (acorns of 4,200 lumens, on high posts LED heads of 6,500), 207 show windows, 45 lamps over the doors of the sheds, the two lights at the mouth of the harbour. A window and its pool on the quay go on and off together, because the generator counts the number of a shop with the very line of the shader. nighttest.mjs says when the file has to be made again.
+
+## Ships in the bay (src/world/things/night/boats.js)
+
+- Every ship under way shows what the rules at sea ask for: white at the mast over the bow, green to starboard, red to port, white astern, a yacht under sail all in one lamp at the top of its mast. So the colours tell which way it is going. Candelas about twice the least that is asked for: 90 at a mast (190 on the container ship), 9 at the sides (24). From three kilometres that is one pixel of 1 to 11 cd/m² on black water. The two lights at the mouth of the harbour flash every four seconds.
+
+## Lamps mirrored in the bay (standing() in src/engine/sea.js, src/engine/columns.js, lamps on the quay in night/quays.js)
+
+- The last picture is averaged over blocks of 2 by 8 pixels with the distance of its light (columns.js), and every pixel of water adds up what its waves mirror of it (sea.js). By day neither is asked for.
+- Three faults made the bay an even blue sheet at night. A lamp that stands before water, on a bridge, a ship or a low shore seen from above, was left out as water. The strip in which a pixel looks for lamps was as wide at the foot of a lamp as far away from it, so every streak was spread thin over ten times its width. And lamps were taken from the smoothed picture, in which small bright points lose half to two thirds of their light; now from the raw one.
+- How wide a streak is: a wave that leans sideways by b moves the mirrored lamp by b (sin of the view + sin of the lamp) D / (D + d), D from the water to the lamp, d from the eye to the water. So a streak begins as a thin bright thread at the quay and widens towards the viewer. nighttest.mjs holds that against rays thrown back one by one: right to 4 percent.
+- Seven flood lamps of 8,000 to 21,000 cd hang on lamp posts that stand on the shore of Treasure Island anyway. On every far shore a few lights outshine all others, and only under those a streak is long.
+
+## Lamps on the piers (src/world/things/night/piers.mjs, piers.js)
+
+- The city's list ends at the quay, so the piers lay black in the bay. Pier 7 is known from photographs: two rows of acorn lamps thirty feet (9.14 m) apart at its railings, pairs of benches half way between them, more lamps on the platform in the middle and around the head. The benches are in our data, and the 54 lamps stand where they ask for them.
+- Everything else is a rule, not a record: a flood lamp of 700 to 1,500 cd over the apron every 21 m along the walls of the sheds that look at the water, 6 m above the deck, one in three sheds still with orange sodium and one lamp in eight broken, round the Ferry Building softer and all of 3000 K (201 lamps); on open decks a post at the edge every 30 m where no wall and no other lamp is near (130); in the railing of Pier 14 small warm lights every 5 m (77). They burn all night.
+- Benches: of the 3,112 benches of the city 1,676 had no lamp within 22 m. On squares and quays of the eastern half one lamp now stands at the end of a bench for every 28 m of them, never on a road, in a trunk or against another thing (182 lamps, the acorn of the Embarcadero). The large parks in the west stay as dark as they are.
+- piers.mjs makes them anew from the outlines of the decks (data/work/piers.json) and of the houses on them in nine seconds; nighttest.mjs says when that is needed.
+
+## Crowns lit from below (src/world/things/floods.js, places in night/uplights.js)
+
+- In the squares downtown 80 tall trees beside a path, one in every 19 m, have a lamp in the ground at their foot: 23 to 53 lux half way up, next to nothing at the top. These lamps are not in the city's list, they are a rule of ours, because a lawn with trees was a black hole in the flight over the park before the Ferry Building. parks.mjs writes the places together with the lamps along the paths.
+- From the post of one park lamp there a spotlight shines on the branch where the parrots sleep (ROOST in night/small.js): 50 lux of 2700 K from behind on the left, seven metres around the branch, for the last picture of the film and for whoever flies up to them.
 
 ## Red lamps on roofs (src/world/things/floods.js, places from night/small.job.js)
 
@@ -62,7 +87,13 @@ What gives light at night, from where it comes, how strong it is and what it cos
 ## What it costs
 
 - Measured at 2560 by 1440, 146 m up with the whole city in view (film, 45.5 s): street lamps 0.08 ms, small lights 0.06 ms, the points of both 0.06 ms, cars from afar 0.01 ms. Together 0.2 ms of a picture of 9.7 ms.
-- On the main thread 0.04 ms for 1,100 cars around the camera and next to nothing for the rest. The loop over the cars asks first whether a car is too far or out of the picture and makes nothing new in memory; before that it took 0.3 ms.
+- In Grant Avenue at eye height, with some fifty signs and windows around: small lights 1.47 ms, street lamps 0.51 ms, headlamps and beams 0.14 ms. That was before the lists of the small lights left out what cannot reach a spot: since then a pixel there reads 38 of 65 instead of all.
+- On the main thread, in Node: 0.04 to 0.07 ms for the cars around the camera, 0.02 to 0.03 ms for ships, 0.01 to 0.02 ms for lamps of landmarks, crowns and quays (before 0.11 to 0.15). The loops ask first whether something is too far or out of the picture and make nothing new in memory.
+- Not measured yet, for want of a turn on the card: the mirror of the bay at night before and after its change (it reads 48 to 72 places of the blurred picture for a pixel of water instead of 48), the pools before cars from afar, Grant Avenue with the shorter lists, the lamps at doors. The jobs for it are written and only need a page: each compares old and new in the same picture.
+
+## Before a release
+
+- The list of shaders for a first visit (public/world/shaders.bin, tools/shaders.mjs) has to be recorded again. Changed since the last one: light-sky, light-water, light-people, light-solid (all four carry the text of sea.js), lamps, beams, shore-lights, things-wire. Not in it yet: columns, small-lamps, small-points, far-traffic, door-lamps. Until then a browser builds them when they are first needed, those of the night at dusk.
 
 ## Checks
 
