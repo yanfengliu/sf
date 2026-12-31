@@ -4,9 +4,11 @@ Code: `src/world/assets/yards.js` and `src/world/assets/yards/`. Data: `public/w
 
 ## How it gets into the city
 
-`src/world/later.js` opens the part `washing` after the first picture: `new Yards(engine)`, `open(url, { soft, ground, roofs })`, then `update(hour, day, eye)` before every picture. Steam and the things in the yards are opened by `Yards` itself. `soft` means that somebody is looking around already: everything is built in small bites. A page that meets a file of another version (`VERSION` in `play.js`) draws no washing and says nothing.
+`src/world/later.js` opens the part `washing` after the first picture: `new Yards(engine)`, `open(url, { soft, ground, roofs, now })`, then `update(hour, day, eye)` before every picture. Steam and the things in the yards are opened by `Yards` itself. `soft` means that somebody is looking around already: everything is built in small bites. A page without the file, or with one of another version (`VERSION` in `play.js`), draws no washing and says so in the console; the steam of the roofs, the fan on Grant Avenue and the things in the film's yard come all the same.
 
-For a still picture or the start of a film: `await sf.yards.settle(hour, day, eye)`. If the camera leaps by more than 60 m, `update` puts everything up at once by itself.
+For a film: `sf.yards.missing()`. It needs no tick: it puts up washing, steam and things for where the camera stands now and answers how many lines are still missing, 0 when all is there (`app/film/clock.js` asks it before every picture). For a still picture: `await sf.yards.settle(hour, day, eye)`. If the camera leaps by more than 60 m, `update` puts everything up at once by itself.
+
+The renderer calls washing and steam while it draws. An error there must not cost the picture (`guard.js`): it is told, that part is cleared and begins anew with the next picture, and after the third time it stays away.
 
 ## Washing
 
@@ -17,6 +19,7 @@ Every picture is a function of the city's clock alone. The cloth was moved befor
 - The rope (`rope.js`) sags under the weight of what hangs on it, sways, and is drawn out again as the wind lifts the cloth. Wheels hang from a wall, a rail (`HELD`) or a limb (`HELD.TREE` + its radius).
 - `PASS` is the second of the city's clock at which the film goes through the gap in line A. If the film's clock changes there, change `PASS` and nothing else.
 - Washing is out by day on some of the lines (`out()`), never on all, and at night most ropes are bare.
+- The cloth of all pieces that hang near the camera lies in one table (`pose.js`), handed out in stretches of rows (`rows.js`). Free stretches that touch become one; if there is room but no stretch wide enough, everybody moves together. A line hangs whole or not at all: the nearest lines that fit are chosen (`choose()` in `yards.js`), so its pegs always hold their own pieces. The fullest place of the city takes 991 of 1536 rows.
 - What it costs: grades 1 to 3 of all pieces go in one call, the finest grade of a piece has a buffer of its own that is built when somebody comes that near. A piece far away uses fewer shapes. A quiet line outside the picture is not worked out at all.
 
 New places: `node tools/heavy.mjs bake --gb 6 --as things -- node src/world/assets/yards/place.mjs`, half a minute. New cloth: `node src/world/assets/yards/bake.mjs`, some minutes. Both keep the other lists in the file. If the houses have changed since the walls were last worked out, the first run takes a quarter of an hour; `SF_STALE=1` takes the walls that are there.
@@ -34,7 +37,7 @@ New places: `node tools/heavy.mjs bake --gb 6 --as things -- node src/world/asse
 
 ## What stands in the yards
 
-`things.js`: kinds, how far each is seen and how many copies there are; the copies go to whatever is nearest. Models are the street furniture's and those of `goods.js` and `stairs.js`, built by a helper. Heights are asked from the page's ground.
+`things.js`: kinds, how far each is seen and how many copies there are; the copies go to whatever is nearest, through a long lens to the nearest of what it looks at. Models are the street furniture's and those of `goods.js` and `stairs.js`, built by a helper. Heights are asked from the page's ground.
 
 - `HOME`: the yard of the film behind the house at (-281, -70), by hand.
 - All others by rule: `stuff.mjs` reads houses, fences, trees and ground of the old quarters and furnishes half of the yards, nearly all within 95 m of the film's. Who lives there decides what stands there: a family, somebody who gardens, somebody who sits outside, nobody who cares. A thing keeps clear of walls, stairs, paths, fences, plants and doors, does not stand within 5.5 m of one like it that belongs to a neighbour, and stands only where the ground is level enough for it (`sizes.js` has the room each needs).
@@ -44,3 +47,5 @@ New places: `node tools/heavy.mjs bake --gb 6 --as things -- node src/world/asse
 ## What the test holds
 
 The wind comes back to where it began. No piece hangs on its neighbour, no spreader in the cloth, no two lines nearer than 1.2 m except in the film's yard. Pegs hold their cloth to 9 mm. In the gap of line A there are 0.60 m of air on both sides at the second of the film. Plumes bend no further than they are wide. No two things stand in each other, and none of the list stands in the film's yard.
+
+The page's own bookkeeping is tested without a graphics card: 90 yards of the city one after the other with nothing lost, nothing in the wrong row and nothing thrown; a film that cuts to another yard; an error while a picture is drawn; a missing file; long lenses that see what they look at and search nothing else; and the error of far washing with fewer shapes, which is told at 0.8 to 2.1 times what it is.
