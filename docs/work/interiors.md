@@ -18,7 +18,9 @@ Every building gets floors, homes, rooms, stairs, doors, furniture and places to
 - `sf.inside.houseAt(x, z, far = 6)`: the number of the house that stands there or nearest, −1 if there is none.
 - `sf.inside.at(point)`: the room a point lies in, or null. `sf.inside.lamps(i, { id, home }, on)`: switches lamps of a room or a home. `sf.inside.hinges.turn(i, door, to)`: opens an inner door.
 - `sf.inside.openings.set(i, window, k = 1, { lift = 1, up = 0 })`: opens a window of house i (see "Windows that stand open"); `.clear(i, window?)`, `.windows(i)`, `.hem(i, window, t0, t1)`.
-- `await sf.inside.along(points, { most = 30000 })`: for films. `points` is a way through houses, places `[x, y, z]` of the world in order. The rooms along it and all others of the same houses are made as if somebody stood at every place of that way, and they stay until `along(null)`. `true` as soon as they stand with all their detail, are lit and have real glass in every window that is not open; `false` after `most` milliseconds. It works on while no picture is drawn. `sf.inside.there()` says the same at once and costs nothing: a film asks before each picture. The houses themselves have to be loaded in full, so the camera has to be within about 100 m (from 110 m away it works); a way given earlier just waits.
+- `await sf.inside.along(points, { most = 30000 })`: for films. `points` is a way through houses, places `[x, y, z]` of the world in order. The rooms along it and all others of the same houses are made as if somebody stood at every place of that way, and they stay until `along(null)`. `true` as soon as they stand with all their detail, are lit and have real glass in every window that is not open; `false` after `most` milliseconds. It works on while no picture is drawn. `sf.inside.there()` says the same at once and costs nothing: a film asks before each picture. A room that has been lit once counts as lit until its place on the lists goes to another room, however the daylight changes. The houses themselves have to be loaded in full, so the camera has to be within about 100 m (from 110 m away it works); a way given earlier just waits.
+- `sf.inside.pour(i, U)`: in house i, where coffee is made by hand, the water of the long pour starts to run at second U of the city's clock and again every 12 s (see "Coffee by hand"). `pour(i, null)` takes that back, `pour(i)` says `{ seed, at, n, from }`: seed of `pourAt`, where whoever pours stands and which way they look.
+- `sf.inside.houses.get(i).brewing`: `life` sets it to false while nobody stands there; then the kettle stands on the table and nothing runs. `room.tv` (0 to 1): how brightly the television of a room shines, set by `life` as well.
 - While a film draws, rooms, doors and light move on once a picture, by `engine.dt` and the city's clock, however many moments the picture has.
 - Exposure and white balance follow the room by themselves (`eyes` in page.js), within a third of a second at a door.
 
@@ -53,6 +55,22 @@ How cloth moves stands in draught.js, once as JavaScript for the tests and once 
 ## A home arranged by hand
 
 House 77 (lot 0500020A, three floors up over Lombard Street) is flown through in the film of [showcase.md](showcase.md). byhand.js changes what the rules have furnished: a butcher's block instead of two counters under the middle window, the table turned out of the way, French doors 8.5 cm further from the fireplace, no leaf in the kitchen door. morning.js holds the pieces that only it has. Everything else in that house comes from the rules, and a change of the rules changes it: `check-open.mjs` says whether the way is still free.
+
+The brick house on Grant Avenue (1157,855:39986) got flats above its shops, and three of its rooms are arranged for a film that looks in from the street: a kitchen where a child does its schoolwork, four people at cards, a sofa before a television and linen being folded. `lay` on a table names what lies on it (laid.js: `cards`, `school`, `linen`), `pots` puts pot and pan on a range, `telly` on a zone makes its first lamp a television. `cat` on an armchair keeps it free for a cat: nobody sits down there, no cushion and no throw lie on it, and the top of its back gives way by 15 mm where the cat lies.
+
+### Coffee by hand
+
+On the block in the kitchen of house 77 stand kettle, cone with paper filter, glass jug and mug. A lens comes within ten centimetres of them, so they are not part of the room's furniture but drawn by themselves (close/): meshes of about 111,000 corners built in a helper, in the frame of [showcase.md](showcase.md) (middle of the filter's rim), with their own shaders; from 1.7 m on a version of 11,000 corners, from 26 m on nothing. `L.close` in byhand.js says where.
+
+- coffee.js: every number of the pour as a function of the city's clock and a seed: how the stream leaves the spout (tip and movement of the kettle from `pourAt` in ../src/world/assets/folk/pour.js), how it falls, where it wobbles and comes apart, beads, splashes, rings, how high the coffee stands. The same second is always the same water. `check-coffee.mjs` asks for that, for no jumps between moments of 0.05 ms, and that nothing falls beside the filter.
+- water.js: the stream is no mesh with a texture. Every pixel follows its ray into the exact shape of the water and out again, up to three times, and looks at what stands there.
+- skin.js: paper with fibres and light through it, wet grounds, foam and bubbles, glaze, brushed steel, walnut, cork, stoneware. glass.js: the jug. near.js: what all of them see of their surroundings: the light of the room, the sun with its finest shadows, and each other.
+- steam.js: a block of air in 5.4 million cells while a film draws, 0.4 million otherwise. For each of them the way of the air is followed back down to where it left the coffee; threads and veils are drawn there, so they stay fine, and eddies on the way fold them. Rays then go through the block step by step. Drawn up to 9 m.
+- U comes from whoever films; nobody has to ask for the pour. U + 2.0 s is the best moment: the stream is long and steady, beads fall, the steam is up.
+
+### A perch for parrots
+
+On the wall beside the open kitchen window hangs a piece of plum branch on two arms of cedar, with a dish of seeds on twine (close/branch.js, wood.js, perch.js; `outside` in byhand.js). It belongs to the wall and is there for everybody, up to 120 m away. The top of the branch passes through (-280.971, 47.06, -69.792) along (0.163, 0, 0.987); there it is 22 mm thick. The dish swings a little in the wind.
 
 ## Homes around a court
 
@@ -118,6 +136,8 @@ Details worth flying into, kept up to date while rooms are made.
 - From the avenue on Treasure Island, enter the double doors at (4007, -2192). The staircase rises opposite the entrance. Follow a guided visit to the kitchen and broad windows of generated home 3 in `c259`.
 - In through a front door: the leaf swings, the hall is dim, the stair climbs to a landing with light from the flat above.
 - Through a kitchen window as coffee is poured, out again over a light well full of laundry.
+- House 77, kitchen, morning: round the stream of coffee at 35 to 45 cm, from (-281.75, 47.22, -70.28) over (-282.10, 47.20, -70.27) to (-282.33, 47.17, -70.08), looking at (-281.93, 47.08, -69.92), 22 cm wide. The beads turn the room upside down; light comes through the paper from behind.
+- The same kitchen from outside: the branch with the dish of seeds before the open window, bark, screws and rust at 50 cm.
 - Up a Romeo stair from landing to landing, a different home behind every door.
 - Along the corridor of an apartment block at seven in the evening, doors ajar, each room lit differently.
 - A bay window from inside: the curve of the street and the cable car pass behind the sheer curtain.

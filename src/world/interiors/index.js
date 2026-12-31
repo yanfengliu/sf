@@ -11,6 +11,7 @@ import { Hinges } from './hinges.js';
 import { Ways } from './ways.js';
 import { Stock } from './stock.js';
 import { Airing } from './airing.js';
+import { Close } from './close/index.js';
 import { frame } from '../../engine/materials.js';
 
 // The insides of houses near the camera, room by room, in three levels of detail. Helpers plan and build them; here they are chosen, sent to the graphics card a few at a time, and lit.
@@ -46,7 +47,7 @@ export class Interiors {
       }
       return p.opaque;
     };
-    this.light = new Light(engine); this.mats = roomMaterials(engine, this.light); this.glass = paneMaterials(engine, this.light); const L = this.light, G = this.glass;
+    this.light = new Light(engine); this.close = new Close(this); this.mats = roomMaterials(engine, this.light); this.glass = paneMaterials(engine, this.light); const L = this.light, G = this.glass;
     // quiet: resolves when the page has finished its own shaders. Built at the same time, those of the rooms cost it a third of its pictures for 14 seconds, afterwards none. hurry(): somebody wants to go in now.
     this.ready = Promise.race([quiet, new Promise(ok => { this.hurry = ok; })]).then(() => compiled(engine.r, ...this.mats.flatMap(m => [m.main, m.shadow]), G.out.main, G.within.main, L.pOut, L.pAir, L.pBack, L.pGets)).then(() => this.paged(G)).then(() => { this.open = true; this.fast ??= this.hire(); });
     this.helpers = Array.from({ length: helpers }, () => this.hire()); this.slow = this.fast = null;
@@ -101,7 +102,7 @@ export class Interiors {
   // Puts a finished part of a room on the card. The room's line in the tables of light is made with the first one that arrives.
   put(p, c) {
     const r = p.r; if (r.slot < 0) {
-      r.slot = this.light.take(c.table); if (r.slot < 0) return false; Object.assign(r, { doors: c.doors, shuts: c.shuts, lamps: c.lamps, screen: c.screen, hung: c.hung, ways: c.ways, up: c.up, down: c.down, air: c.air, live: false, leaving: false, since: -1 }); this.join(r); this.burn(r); this.fresh.add(r); this.glaze(r, c); for (const k of c.glass.length ? r.sides : []) this.light.glass(r.slot, k, r.h.sides[k].open ? 1 : 0, true);
+      r.slot = this.light.take(c.table); if (r.slot < 0) return false; Object.assign(r, { doors: c.doors, shuts: c.shuts, lamps: c.lamps, screen: c.screen, hung: c.hung, ways: c.ways, up: c.up, down: c.down, air: c.air, live: false, leaving: false, since: -1 }); this.join(r); this.burn(r); this.fresh.add(r); this.glaze(r, c); this.close.join(r); for (const k of c.glass.length ? r.sides : []) this.light.glass(r.slot, k, r.h.sides[k].open ? 1 : 0, true);
     } else if (c.air !== r.air) this.refit(r, c);
     const seen = c.lampSeen, a = new Uint16Array(c.n * 2); for (let i = 0; i < c.n; i++) { a[i * 2] = r.slot; a[i * 2 + 1] = seen[i]; }
     if (!p.k) p.opaque = c.opaque;
@@ -121,7 +122,7 @@ export class Interiors {
   // A room goes when nobody can look into it any more. Answers whether it is gone.
   leave(r) {
     if (r.slot < 0) return true; if (r.live) this.tell(r, false); if (!r.leaving) { r.leaving = true; r.since = this.time; } if (this.time < r.since + FADE || r.sides.some(k => r.h.sides[k].open || this.time < r.h.sides[k].shutAt + FADE) || r.parts.some(p => this.busy(p))) return false;
-    for (const p of r.parts) { this.drop(p.h); p.h = p.opaque = null; p.lod = -1; } r.pane?.forEach((h, j) => this.sheets[j].drop(h)); r.pane = null; for (const o of r.h.rooms.values()) if (o.slot >= 0) for (const k of [0, 1]) if ((k ? o.down : o.up) === r.id) this.light.stack(o.slot, k, -1, false, true); const s = r.slot; r.slot = -1; r.leaving = false; r.since = -1; this.fresh.delete(r);
+    this.close.leave(r); for (const p of r.parts) { this.drop(p.h); p.h = p.opaque = null; p.lod = -1; } r.pane?.forEach((h, j) => this.sheets[j].drop(h)); r.pane = null; for (const o of r.h.rooms.values()) if (o.slot >= 0) for (const k of [0, 1]) if ((k ? o.down : o.up) === r.id) this.light.stack(o.slot, k, -1, false, true); const s = r.slot; r.slot = -1; r.leaving = false; r.since = -1; this.fresh.delete(r);
     for (const o of r.h.rooms.values()) if (o.slot >= 0) for (const d of o.doors) if (d.to === r.id) this.light.link(o.slot, d.light, -1); this.light.give(s); return true;
   }
   // New rooms: whole, dissolved into view and with settled light they may be looked into.
@@ -134,7 +135,7 @@ export class Interiors {
   // Lamps: by day in shops, offices and in halls and stairs that people share. After dark, one after the other, wherever the painted panes of the house show light (buildings/lights.js), so that nothing goes on or off when real rooms take their place; until the simulation says better through lamps(). Whoever comes near a room without a window, or walks through a hall, finds the light on.
   burn(r) {
     const sun = this.engine.sky.sun, c = chance(r.i, r.id), t = Math.max(0, Math.min(1, (0.02 - sun.y) / 0.11)), dark = t * t * (3 - 2 * t) > 0.1 + 0.8 * c, hour = nightHour(sun); // dark: uNight of the engine has passed this room's own moment
-    const lit = r.front ? (dark ? (r.front.cover === 6 ? 0 : shopLight(r.front.seed, hour)) : r.front.trade !== 'vacant' && r.front.cover < 5) : dark ? (r.seed === undefined ? r.shared || c < homesLit(hour) : voted(r, hour)) : r.shared ? !/store|laundry|garage/.test(r.name) : BUSY.test(r.name), on = r.on ?? (r.guest || lit), n = Math.min(r.lamps, TABLE.LAMPS), h = this.here, mine = h && h.i === r.i && (h === r || (h.home >= 0 && h.home === r.home)), full = mine || !(r.dim < 1) ? 1 : r.front ? Math.min(1, r.dim * shopStrength(sun.y)) : r.dim + (1 - r.dim) * Math.max(0, Math.min(1, (sun.y + 0.03) / 0.45)); for (let k = 0; k < n; k++) this.light.lamp(r.slot, k, full * (r.screen ? (k ? (r.on ?? r.guest ? 1 : 0) : dark && (lit || r.guest) ? 1 : 0) : on && on < 1 ? (k ? 0 : Math.min(1, on * n)) : on ? 1 : 0)); // the first light of some rooms is a television; a shop that has closed leaves one of its lamps on; full: see dimOf() in cell.js
+    const lit = r.front ? (dark ? (r.front.cover === 6 ? 0 : shopLight(r.front.seed, hour)) : r.front.trade !== 'vacant' && r.front.cover < 5) : dark ? (r.seed === undefined ? r.shared || c < homesLit(hour) : voted(r, hour)) : r.shared ? !/store|laundry|garage/.test(r.name) : BUSY.test(r.name), on = r.on ?? (r.guest || lit), n = Math.min(r.lamps, TABLE.LAMPS), h = this.here, mine = h && h.i === r.i && (h === r || (h.home >= 0 && h.home === r.home)), full = mine || !(r.dim < 1) ? 1 : r.front ? Math.min(1, r.dim * shopStrength(sun.y)) : r.dim + (1 - r.dim) * Math.max(0, Math.min(1, (sun.y + 0.03) / 0.45)); for (let k = 0; k < n; k++) this.light.lamp(r.slot, k, !k && r.screen && r.tv !== undefined ? r.tv : full * (r.screen ? (k ? (r.on ?? r.guest ? 1 : 0) : dark && (lit || r.guest) ? 1 : 0) : on && on < 1 ? (k ? 0 : Math.min(1, on * n)) : on ? 1 : 0)); // the first light of some rooms is a television (r.tv, 0 to 1, if somebody has said whether it runs); a shop that has closed leaves one of its lamps on; full: see dimOf() in cell.js
   }
   // Switches the lamps of a room, or of a whole home, on or off. id: room, or null with home: number of the home.
   lamps(i, { id = null, home = null }, on) { for (const r of this.houses.get(i)?.rooms?.values() ?? []) if (id === r.id || (id === null && r.home === home)) { r.on = on; if (r.slot >= 0) this.burn(r); } }
@@ -187,10 +188,12 @@ export class Interiors {
   }
   // Does everything along that way stand? True as well while there is none.
   there() {
-    for (const i of this.path?.houses ?? []) { const h = this.houses.get(i); if (!h?.rooms) return false; if (h.sides.some(s => s.wins.length && !(s.open && this.time >= s.since + FADE) && s.rooms.some(r => !r.dead))) return false; for (const r of h.rooms.values()) if (!r.dead && (!r.live || this.light.age[r.slot] < 30 || r.parts.some(p => p.stale || p.asked >= 0 || p.lod !== Math.max(0, this.want(p, this.engine.camera.position)) || this.busy(p)))) return false; } return true;
+    if (!this.close.whole()) return false; for (const i of this.path?.houses ?? []) { const h = this.houses.get(i); if (!h?.rooms) return false; if (h.sides.some(s => s.wins.length && !(s.open && this.time >= s.since + FADE) && s.rooms.some(r => !r.dead))) return false; for (const r of h.rooms.values()) if (!r.dead && (!r.live || !this.close.there(r) || !this.light.lit[r.slot] || r.parts.some(p => p.stale || p.asked >= 0 || p.lod !== Math.max(0, this.want(p, this.engine.camera.position)) || this.busy(p)))) return false; } return true;
   }
+  // Coffee by hand in house i (close/index.js): since which second of the city's clock the water runs, and where whoever pours stands.
+  pour(i, U) { return this.close.pour(i, U); }
   // Every frame. zoom: longer lenses bring houses closer (buildings/near.js).
-  update(eye, zoom = 1) { if (!this.open) return; const dt = this.engine.dt || 0.016, clock = frame.uTime.value, city = this.engine.shutter ? Math.max(0, clock - (this.clock ?? clock)) : dt; this.clock = clock; /* doors turn by the clock of the city, which a film slows down */ if (this.tick % 24 === 0 && (this.here || this.aim || this.expect || this.guests?.size)) this.light.peek(); this.time += this.engine.first ? 1 : Math.min(0.1, dt); this.zoom = zoom; if (this.tick % 10 === 0) this.guest(eye); if (this.tick % 30 === 0) this.dusk(); this.take(eye, SEND); this.ripen(); if (++this.tick % 6 === 0) this.plan(eye); else if (this.tick % 6 === 3) this.spare(); this.hinges.update(this.engine.first ? 1e9 : city); this.light.update(null, dt); }
+  update(eye, zoom = 1) { if (!this.open) return; const dt = this.engine.dt || 0.016, clock = frame.uTime.value, city = this.engine.shutter ? Math.max(0, clock - (this.clock ?? clock)) : dt; this.clock = clock; /* doors turn by the clock of the city, which a film slows down */ if (this.tick % 24 === 0 && (this.here || this.aim || this.expect || this.guests?.size)) this.light.peek(); this.time += this.engine.first ? 1 : Math.min(0.1, dt); this.zoom = zoom; if (this.tick % 10 === 0) this.guest(eye); if (this.tick % 30 === 0) { this.dusk(); this.close.look(eye); } this.take(eye, SEND); this.ripen(); if (++this.tick % 6 === 0) this.plan(eye); else if (this.tick % 6 === 3) this.spare(); this.hinges.update(this.engine.first ? 1e9 : city); this.light.update(null, dt); }
   // The room a point is in, or null.
   at(p) {
     for (const [i, h] of this.houses) { const b = this.stock.ball(i); if (!h.rooms || Math.hypot(b[0] - p.x, b[1] - p.y, b[2] - p.z) > b[3] + 1) continue; const within = l => { let c = false; for (let a = 0, e = l.length - 1; a < l.length; e = a++) if ((l[a][1] > p.z) !== (l[e][1] > p.z) && p.x < (l[e][0] - l[a][0]) * (p.z - l[a][1]) / (l[e][1] - l[a][1]) + l[a][0]) c = !c; return c; }; for (const r of h.rooms.values()) if (r.sunk && p.y > r.y - r.sunk.deep - 0.05 && p.y < r.y && within(r.sunk.loop)) return r; for (const r of h.rooms.values()) { if (p.y < r.y - 0.05 || p.y > r.y + r.tall) continue; let inside = false; for (const l of r.loops) if (within(l)) inside = !inside; if (inside) return r; } }
@@ -220,6 +223,6 @@ export class Interiors {
   async settle(eye, rounds = 28) {
     await this.ready; const was = this.most; this.most = 1e9;
     for (let n = 0; n < 12; n++) { this.time += 1; this.guest(eye); this.dusk(); this.plan(eye); const busy = this.jobs || this.queue.length || this.fresh.size || this.stock.loading; while (this.jobs || this.queue.length || this.stock.loading) { this.engine.finish?.(); if (!this.take(eye, 1e9)) await new Promise(ok => setTimeout(ok, 5)); } this.engine.finish?.(); if (this.fresh.size) this.light.settle(RIPE); this.time += 1; this.ripen(); if (!busy && n > 2) break; if (this.here) this.light.peek(true); }
-    this.most = was; this.engine.finish?.(); this.hinges.update(1e9); this.light.settle(rounds);
+    this.close.look(eye); while (!this.close.whole()) await new Promise(ok => setTimeout(ok, 8)); this.most = was; this.engine.finish?.(); this.hinges.update(1e9); this.light.settle(rounds);
   }
 }
