@@ -94,10 +94,10 @@ export class Crowd extends Streets {
   // Out of sight and not close by: no work. margin: metres to spare around them.
   idle(p, margin) { if (p.far === undefined || p.far < 24 || p.born || this.awake || this.draw.seen(p, margin)) { if (p.asleep) { p.asleep = false; p.born = true; p.k = p.end = null; } return false; } if (!p.asleep) { p.asleep = true; this.draw.hold(p.row); if (p.matrix) this.follow(p); } else if (p.matrix) this.follow(p); return true; }
   // Whoever does something of their own has to be planned for, which takes some milliseconds a person (act/index.js). In every frame a part of that is done (plan: so many milliseconds), for whoever is nearest and in sight.
-  // While pictures of a film are taken (engine.shutter) each waits for everybody in it: the city hardly moves there, and whoever began by standing about would do so for seconds.
+  // While pictures of a film are taken (engine.shutter) each waits for everybody in it, and those come first, whoever else stands nearer: the city hardly moves there, and whoever began by standing about would do so for seconds.
   plans(time, cam) {
     const a = this.acts, L = this.next ??= [], film = p => !!this.engine.shutter && !(p.far > 95) && this.draw.seen(p, 3); if (!a) return; L.length = 0; for (const l of [this.stands, this.riders]) for (const p of l) if (waits(p) || p.body?.cold && p.far < 42) L.push(p); if (!L.length) return;
-    if (L.length > 1) { for (const p of L) p.rank = (p.far ?? Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z)) * (this.draw.seen(p, 3) ? 1 : 2); L.sort((p, q) => p.rank - q.rank); }
+    if (L.length > 1) { for (const p of L) p.rank = (p.far ?? Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z)) * (this.draw.seen(p, 3) ? 1 : 2) - (film(p) ? 1e6 : 0); L.sort((p, q) => p.rank - q.rank); }
     for (let i = 0, t = performance.now(), end = t + (this.plan ?? 1.2); i < L.length && (t < end || film(L[i])); i++, t = performance.now()) { const p = L[i]; if (!a.prepare(p, time, film(p) ? Infinity : end)) return; p.done = p.clip; if (p.asleep) p.was = null; }
   }
   follow(p) { const M = typeof p.matrix === 'function' ? p.matrix() : p.matrix, e = M?.elements; if (!e) return; const { lx, ly, lz } = p; p.x = e[0] * lx + e[4] * ly + e[8] * lz + e[12]; p.y = e[1] * lx + e[5] * ly + e[9] * lz + e[13]; p.z = e[2] * lx + e[6] * ly + e[10] * lz + e[14]; }
