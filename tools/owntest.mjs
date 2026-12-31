@@ -1,6 +1,10 @@
 // node tools/owntest.mjs — read the board without marking anyone's news as seen.
 import assert from 'node:assert/strict';
+import { from } from './lib/steady.mjs';
 import { forCommit, plans, roles } from './own.mjs';
+
+// Pages of others: a file somebody begins to edit after the page was asked for still comes as last committed; one's own as it lies there.
+assert.deepEqual([from(undefined, false, 5, 9), from(undefined, false, 12, 9), from(undefined, false, undefined, 9), from('M', false, 5, 9), from('D', false, undefined, 9), from('??', false, 5, 9), from(undefined, true, 12, 9)], ['disk', 'commit', 'commit', 'commit', 'commit', 'nowhere', 'disk']);
 
 const draft = ['??', 'src/world/assets/vehicles/bus/coach/stage.js'], checked = ['M', 'src/world/assets/landmarks.js'];
 const changes = [draft, checked, ['M', 'tools/own.mjs']], notes = ['title', 'checks'];

@@ -9,9 +9,13 @@ export function before() {
   return m;
 }
 
+// Where a file of the page comes from. state: how it differs from the last commit when the page was asked for (undefined: not at all), at: when it was last written, looked: when the page was asked for.
+// Files are read long after that. Whoever begins to edit one in between would otherwise get half of their work into somebody else's page.
+export const from = (state, own, at, looked) => state === '??' ? 'nowhere' : state || !own && !(at <= looked) ? 'commit' : 'disk';
+
 export function steady(role = null) {
-  let key = null, open = new Map(), building = false, back = new Map(); const committed = f => git('show', 'HEAD:' + f);
-  const look = () => { open = new Map(changed().filter(([, f]) => PART.test(f) && ![role].flat().includes(owner(f))).map(([s, f]) => [f, s])); const k = git('rev-parse', 'HEAD') + [...open].map(q => q.join(' ') + (fs.statSync(path.join(ROOT, q[0]), { throwIfNoEntry: false })?.mtimeMs ?? '')).join('|'), fresh = k !== key; key = k; return fresh; };
+  let key = null, open = new Map(), building = false, back = new Map(), head = 'HEAD', looked = 0; const committed = f => git('show', head + ':' + f), mine = f => !PART.test(f) || [role].flat().includes(owner(f)), written = f => fs.statSync(path.join(ROOT, f), { throwIfNoEntry: false })?.mtimeMs;
+  const look = () => { looked = Date.now(); head = git('rev-parse', 'HEAD').trim(); open = new Map(changed().filter(([, f]) => PART.test(f) && ![role].flat().includes(owner(f))).map(([s, f]) => [f, s])); const k = head + [...open].map(q => q.join(' ') + (written(q[0]) ?? '')).join('|'), fresh = k !== key; key = k; return fresh; };
   return {
     name: 'steady', enforce: 'pre', config(_, env) { building = env.command === 'build'; }, buildStart() { if (building) look(); if (building && !role) back = before(); }, hotUpdate: () => [], // the page is never reloaded behind anybody's back
     configureServer(server) { look();
@@ -19,7 +23,7 @@ export function steady(role = null) {
       server.middlewares.use((q, s, next) => { if (/\.html|\/(\?|$)/.test(q.url) && /html/.test(q.headers.accept ?? '') && look()) for (const e of Object.values(server.environments)) e.moduleGraph.invalidateAll(); next(); }); },
     resolveId(from, by) { if (!by || !/^[./]/.test(from)) return null; const p = from[0] === '/' ? path.join(ROOT, from) : path.resolve(path.dirname(by.split('?')[0]), from.split('?')[0]); return open.get(rel(p)) === 'D' ? p.replaceAll('\\', '/') : null; },
     load(id) {
-      const f = rel(id), s = open.get(f); if (back.has(f)) return git('show', back.get(f) + ':' + f); if (!s) return null; if (s !== '??') return committed(f); if (f.startsWith('regions/')) return 'export default null;'; // a region file nobody has committed yet: as if it were not there
+      const f = rel(id), s = open.get(f); if (back.has(f)) return git('show', back.get(f) + ':' + f); const own = mine(f), where = from(s, own, own ? 0 : written(f), looked); if (where === 'disk') return null; if (where === 'commit') return committed(f); if (f.startsWith('regions/')) return 'export default null;'; // a region file nobody has committed yet: as if it were not there
       const m = `${f} belongs to ${owner(f)} and is not committed yet`; if (building) throw new Error(m); return `throw new Error(${JSON.stringify(m)});`;
     },
     transformIndexHtml: { order: 'pre', handler(html, c) { const f = rel(c.filename); return open.has(f) && open.get(f) !== '??' ? committed(f) : html; } },
