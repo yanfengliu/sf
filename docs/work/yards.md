@@ -1,0 +1,44 @@
+# Yards: washing, steam, and what stands behind the houses
+
+Code: `src/world/assets/yards.js` and `src/world/assets/yards/`. Data: `public/world/yards.bin` (not in Git, under 3 MB). Test without a browser: `node tools/yardtest.mjs`. Test pages: `/stage.html?asset=yards` (the film's yard between plain walls), `&steam`, `&things` (all kinds side by side), `&things=back_stairs` (one of them).
+
+## How it gets into the city
+
+`src/world/later.js` opens the part `washing` after the first picture: `new Yards(engine)`, `open(url, { soft, ground, roofs })`, then `update(hour, day, eye)` before every picture. Steam and the things in the yards are opened by `Yards` itself. `soft` means that somebody is looking around already: everything is built in small bites. A page that meets a file of another version (`VERSION` in `play.js`) draws no washing and says nothing.
+
+For a still picture or the start of a film: `await sf.yards.settle(hour, day, eye)`. If the camera leaps by more than 60 m, `update` puts everything up at once by itself.
+
+## Washing
+
+Every picture is a function of the city's clock alone. The cloth was moved beforehand by a solver on the processor (`cloth.js`, `wind.js`, `bake.mjs`): 13 kinds of pieces (`cuts.js`), each through a loop of 24 seconds. What is kept of a piece is its mean, a few dozen shapes and the share of each shape in every picture. The page adds them up on the card (`pose.js`), for this picture and the one before, and the surface between the spots is a smooth curve (`draw.js`). So motion vectors are right at any speed, backwards too.
+
+- A line: `{ a, b, start, pull, load }` in `hang.js`. `a` and `b` are the pins of the wheels, `start` the second of the loop at the clock's zero, `pull` the tension in newtons, `load` a list of pieces. `strung(s, list)` puts pieces side by side. `FIRST` holds the five lines of the film, everything else comes from the list of places and a seed (`basket`).
+- A piece: `[name, metres along the rope, look(tone, { more, third, print, pitch, sheer, weave, size, wet }), seconds ahead]`. The last number lets one piece hang at another second of the loop. `kid()` is the same cut at 0.6 of its size. Prints are numbered in `draw.js`.
+- The rope (`rope.js`) sags under the weight of what hangs on it, sways, and is drawn out again as the wind lifts the cloth. Wheels hang from a wall, a rail (`HELD`) or a limb (`HELD.TREE` + its radius).
+- `PASS` is the second of the city's clock at which the film goes through the gap in line A. If the film's clock changes there, change `PASS` and nothing else.
+- Washing is out by day on some of the lines (`out()`), never on all, and at night most ropes are bare.
+- What it costs: grades 1 to 3 of all pieces go in one call, the finest grade of a piece has a buffer of its own that is built when somebody comes that near. A piece far away uses fewer shapes. A quiet line outside the picture is not worked out at all.
+
+New places: `node tools/heavy.mjs bake --gb 6 --as things -- node src/world/assets/yards/place.mjs`, half a minute. New cloth: `node src/world/assets/yards/bake.mjs`, some minutes. Both keep the other lists in the file. If the houses have changed since the walls were last worked out, the first run takes a quarter of an hour; `SF_STALE=1` takes the walls that are there.
+
+## Steam and smoke
+
+`steam.js` draws, `plume.js` says where the steam of a source is at a second of the clock, how wide and how dense. A plume is a bent tube of 14 nodes; the shader walks through it, so there are no cards that could be seen from the side, and the camera may fly through it. Light: sun with its shade, sky, lamps.
+
+- A source: `{ at: [x, y, z], kind, seed }`, kind one of `flue`, `hood`, `vent`, `manhole`, `laundry`, `bakery` (`KINDS`). Optional: `dir` (which way it blows out), `r` (radius of the mouth), `much`, `hours`, `always: true`.
+- `sf.yards.steam.add(list)` and `.remove(list)`. The roofs need neither: whatever block lies in `sf.roofs.blocks` with a field `steam` brings its sources with it, and takes them away when it goes.
+- 80 manholes downtown lie in the file (`sources.mjs`): only there the city has a steam network.
+- At most 56 plumes a picture, the nearest and largest, none beyond 420 m.
+
+## What stands in the yards
+
+`things.js`: kinds, how far each is seen and how many copies there are; the copies go to whatever is nearest. Models are the street furniture's and those of `goods.js` and `stairs.js`, built by a helper. Heights are asked from the page's ground.
+
+- `HOME`: the yard of the film behind the house at (-281, -70), by hand.
+- All others by rule: `stuff.mjs` reads houses, fences, trees and ground of the old quarters and furnishes half of the yards, nearly all within 95 m of the film's. Who lives there decides what stands there: a family, somebody who gardens, somebody who sits outside, nobody who cares. A thing keeps clear of walls, stairs, paths, fences, plants and doors, and stands only where the ground is level enough for it (`sizes.js` has the room each needs).
+- New list: `node tools/heavy.mjs bake --gb 5 --as things -- node src/world/assets/yards/stuff.mjs`, then the same with `--put`, which writes it into the file.
+- The wooden back stairs (`stairs.js`) stand once, in the film's yard. `STAIRS` holds their measures; the place for a person on the top landing is written beside `HOME`.
+
+## What the test holds
+
+The wind comes back to where it began. No piece hangs on its neighbour, no spreader in the cloth, no two lines nearer than 1.2 m except in the film's yard. Pegs hold their cloth to 9 mm. In the gap of line A there are 0.60 m of air on both sides at the second of the film. Plumes bend no further than they are wide. No two things stand in each other, and none of the list stands in the film's yard.

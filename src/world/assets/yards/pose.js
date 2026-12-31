@@ -20,7 +20,7 @@ export class Pose {
   constructor(engine) { this.e = engine; this.items = new Map(); this.slots = []; this.free = []; this.top = 0; this.on = false; this.half = { value: 0 }; this.did = 0; }
   // False when there is no file or it was made for another version of the page. soft: somebody is looking around already, so it is done in small steps, and the shapes go to the graphics card a little with every picture; without it all at once. url: another file than the city's
   async open(url, soft = false) {
-    const rest = () => soft && new Promise(ok => setTimeout(ok)), items = await (url ? fetch(url).then(async r => unpack(await r.arrayBuffer())) : load('yards.bin')).catch(() => null); if (!items) return false; const [head, ...list] = items; if (head.version !== VERSION || head.rate !== RATE) return false; this.places = head.places; this.steam = head.steam; this.things = head.things;
+    const rest = () => soft && new Promise(ok => setTimeout(ok)), items = await (url ? fetch(url).then(async r => unpack(await r.arrayBuffer())) : load('yards.bin')).catch(() => null); if (!items) return false; const [head, ...list] = items; if (head.version !== VERSION || head.rate !== RATE) return false; this.places = head.places; this.steam = head.steam; this.stuff = head.stuff;
     let size = 0; for (const it of list) { it.at = size; size += it.n * (it.shapes + 1); } const high = Math.ceil(size / WIDE), all = new Int16Array(WIDE * high * 4);
     for (const it of list) {
       // back from the order of the file (by width of the nets) to the order of the spots

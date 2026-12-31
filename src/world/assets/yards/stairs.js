@@ -6,7 +6,7 @@ const { PI, abs, sin, cos, sqrt, max, min, hypot, atan2, round } = Math;
 export const STAIRS = { floors: [2.82, 5.83, 8.84], step: 0.188, going: 0.26, wide: 2.06, a: 0.52, b: -0.78, c: -2.60, d: -3.62 }; // metres: heights of the floors above the ground, a step, the depth of the landing; from a to b the landing before the doors, from b to c the flights, from c to d the landing half way
 const { floors: L, step: S, going: G, wide: W, a: A, b: B, c: C, d: D } = STAIRS, HALF = [L[0] - 8 * S, L[0] + 8 * S, L[1] + 8 * S], IN = [-0.08, -0.98], OUT = [-1.10, -2.00], POST = 0.11, RAIL = 1.0; // IN, OUT: the two lanes of the flights
 const GREEN = '#74857a', DEEP = '#66766c', TREAD = '#69766e', BARE = '#9b8a72', M = { rough: 0.66, kind: 'PAINT' }, EDGE = { color: '#93907f', rough: 0.85, kind: 'WOOD' };
-const hx = c => [1, 3, 5].map(i => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2);
+const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 
 // A board whose upper side is worn: paint gone where feet go. x0..x1, z0..z1, top at y, t thick; worn(x, z) -> 0..1. n, m: into how many fields its upper side is cut
 function board(k, x0, x1, y, t, z0, z1, n, m, worn, tone = 1) {

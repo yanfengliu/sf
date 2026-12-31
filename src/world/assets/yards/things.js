@@ -8,6 +8,7 @@ import { GOODS } from './goods.js';
 
 // near: so far it is seen, metres at a field of view of 50 degrees. room: copies. tints: colours of its paint or cloth. r, h: how wide and high it is. to: which side stands against a wall or fence: 'z' its back (+z), 'x' its right (+x, a bicycle leans that way), none: it stands free
 export const THINGS = [
+  { name: 'back_stairs', near: 260, room: 2 },
   { name: 'cart_black', r: 0.36, h: 1.1, near: 120, room: 40, to: 'z' }, { name: 'cart_blue', r: 0.36, h: 1.1, near: 120, room: 40, to: 'z' }, { name: 'cart_green', r: 0.36, h: 1.1, near: 120, room: 40, to: 'z' },
   { name: 'bicycle', r: 0.9, h: 1.06, near: 90, room: 24, to: 'x', gap: 0.17, tints: ['#33455c', '#9e1f1a', '#29544d', '#dbdbd4', '#212426', '#c7611a', '#4d7a99'] },
   { name: 'lemon_tub', near: 120, room: 24 }, { name: 'tomato_pot', near: 80, room: 32 }, { name: 'planter_barrel', r: 0.35, h: 0.7, near: 90, room: 24 }, { name: 'pots_group', r: 0.5, h: 0.6, near: 80, room: 24, to: 'z' }, { name: 'planter_long', r: 0.6, h: 0.6, near: 90, room: 24, to: 'z' }, { name: 'pot_shrub', r: 0.4, h: 1.0, near: 90, room: 32 }, { name: 'pots_herbs', r: 0.4, h: 0.4, near: 60, room: 24, to: 'z' },
@@ -17,7 +18,7 @@ export const THINGS = [
   { name: 'deck_adirondack_teal', r: 0.45, h: 0.95, near: 90, room: 32 }, { name: 'deck_adirondack_white', r: 0.45, h: 0.95, near: 90, room: 24 }, { name: 'folding_chair', r: 0.3, h: 0.85, near: 80, room: 32 }, { name: 'deck_table', r: 0.8, h: 0.75, near: 90, room: 20 }, { name: 'deck_set', r: 1.3, h: 2.5, near: 140, room: 16 }, { name: 'bench_wood', r: 0.9, h: 0.9, near: 90, room: 16, to: 'z' }, { name: 'buckets', r: 0.35, h: 0.35, near: 50, room: 16, to: 'z' },
 ];
 for (const t of THINGS) if (GOODS[t.name]) t.own = true;
-const NONE = new THREE.Matrix4().makeScale(0, 0, 0), WHITE = [1, 1, 1], rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255), CELL = 48, STRAY = 5, STEPS = [0.20, 0.52, 1]; // STRAY: how far the camera may go before the copies are handed out again
+const NONE = new THREE.Matrix4().makeScale(0, 0, 0), WHITE = [1, 1, 1], rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255), CELL = 48, STRAY = 5, STEPS = [0.20, 0.52, 1], FINE = 30, AGAIN = 6; // STRAY: how far the camera may go before the copies are handed out again. FINE: nearer than this the ground is asked anew each time, further off by one in AGAIN: a finer ground may have come since
 
 // The models of the names given: { name: { lods, radius, height } }
 export async function models(names) {
@@ -32,27 +33,31 @@ export class Things {
     this.of = new Map(kinds.map((k, i) => [k.name, i])); this.on = true;
   }
   // list: [{ name, at: [x, y, z] of its foot (y null: on the ground), yaw (its front looks to -z, turned by that much about the upright), tone: a number that picks its colour }]
-  add(list) { for (const t of list) { t.lies = t.at[1] === null; if (t.lies) t.at[1] = this.ground(t.at[0], t.at[2]); const k = Math.floor(t.at[0] / CELL) + ',' + Math.floor(t.at[2] / CELL), c = this.cells.get(k); if (c) c.push(t); else this.cells.set(k, [t]); this.n++; } this.at.x = 1e9; return list; }
+  add(list) { for (const t of list) { t.lies = t.at[1] === null; const k = Math.floor(t.at[0] / CELL) + ',' + Math.floor(t.at[2] / CELL), c = this.cells.get(k); if (c) c.push(t); else this.cells.set(k, [t]); this.n++; } this.at.x = 1e9; return list; }
   // Before every picture: the copies of each kind to whatever stands nearest. eye: where the camera is or will be
   update(eye) {
     if (!this.on || !this.n) return; const c = this.e.camera, zoom = Math.tan(Math.min(50, c.fov) * Math.PI / 360) / Math.tan(25 * Math.PI / 180); if (this.at.distanceToSquared(eye) < STRAY * STRAY && Math.abs(zoom / this.zoom - 1) < 0.05) return; this.at.copy(eye); this.zoom = zoom;
-    const near = [], R = 145 / zoom, K = this.kinds; for (let a = Math.floor((eye.x - R) / CELL); a <= Math.floor((eye.x + R) / CELL); a++) for (let b = Math.floor((eye.z - R) / CELL); b <= Math.floor((eye.z + R) / CELL); b++) for (const t of this.cells.get(a + ',' + b) ?? []) { const d = Math.hypot(t.at[0] - eye.x, t.at[1] - eye.y, t.at[2] - eye.z) * zoom, k = this.of.get(t.name); if (k !== undefined && d < K[k].near + STRAY) { if (t.lies) t.at[1] = this.ground(t.at[0], t.at[2]); /* the fine ground may have come since */ near.push([d, k, t]); } } near.sort((p, q) => p[0] - q[0]);
+    const near = [], R = 145 / zoom, K = this.kinds, turn = this.turn = ((this.turn ?? 0) + 1) % AGAIN; let i = 0; for (let a = Math.floor((eye.x - R) / CELL); a <= Math.floor((eye.x + R) / CELL); a++) for (let b = Math.floor((eye.z - R) / CELL); b <= Math.floor((eye.z + R) / CELL); b++) for (const t of this.cells.get(a + ',' + b) ?? []) { const k = this.of.get(t.name), flat = Math.hypot(t.at[0] - eye.x, t.at[2] - eye.z); if (k === undefined || flat * zoom > K[k].near + STRAY) continue; if (t.lies && (t.at[1] === null || flat < FINE || i++ % AGAIN === turn)) t.at[1] = this.ground(t.at[0], t.at[2]); const d = Math.hypot(flat, t.at[1] - eye.y) * zoom; if (d < K[k].near + STRAY) near.push([d, k, t]); } near.sort((p, q) => p[0] - q[0]);
     for (const k of K) { k.n = 0; k.full = k.near; } for (const [d, i, t] of near) { const k = K[i]; if (k.n >= k.room) { k.full = Math.min(k.full, Math.max(6, d - STRAY)); continue; } const s = Math.sin(t.yaw), o = Math.cos(t.yaw); k.pool.set(k.n++, _m.set(o, 0, s, t.at[0], 0, 1, 0, t.at[1], -s, 0, o, t.at[2], 0, 0, 0, 1), k.colours?.[(t.tone ?? 0) % k.colours.length] ?? WHITE); }
     for (const k of K) { for (let i = k.n; i < k.used; i++) k.pool.set(i, NONE); k.used = k.n; const f = k.full / k.near; for (let j = 0; j < k.steps.length; j++) k.pool.F[j] = k.steps[j] * f; k.pool.far = k.pool.shadowFar = k.full; }
   }
 }
 const _m = new THREE.Matrix4();
 
-// What stands behind the house at (-281, -70), where the film flies through: what, x, z, turn (its front to -z, turned by that much), which of its colours. WEST: its back to the walls in the west, SOUTH: to the low wall or the fence in the south, NORTH: to the house in the north
+// What stands behind the house at (-281, -70), where the film flies through: what, x, z, turn (its front to -z, turned by that much), which of its colours, how high if not on the ground. WEST: its back to the walls in the west, SOUTH: to the low wall or the fence in the south, NORTH: to the house in the north
 const WEST = -1.4064, SOUTH = 0.165, NORTH = 3.305; export const HOME = [
+  // wooden stairs up the tall house in the west, beside its fire escape. The top landing, 49.74 high, has room for somebody at (-278.67, -79.83) who looks out over the yard, turned by WEST
+  ['back_stairs', -280.19, -79.53, WEST, 0, 40.90],
   // the narrow court under the fire escape
-  ['cart_black', -277.60, -73.54, SOUTH + 0.05], ['cart_blue', -278.24, -73.43, SOUTH - 0.07], ['cart_green', -279.38, -77.22, WEST + 0.06], ['bicycle', -279.35, -75.43, Math.PI + 0.164, 1], ['hose_tap', -279.91, -79.80, WEST, 2], ['can_zinc', -278.95, -78.95, 0.6], ['folding_chair', -278.35, -78.25, WEST + 0.5], ['pots_group', -279.55, -78.35, WEST],
+  ['cart_black', -277.60, -73.54, SOUTH + 0.05], ['cart_blue', -278.24, -73.43, SOUTH - 0.07], ['cart_green', -278.95, -73.30, SOUTH + 0.02], ['bicycle', -279.35, -75.43, Math.PI + 0.164, 1], ['hose_tap', -279.24, -76.35, WEST, 2], ['can_zinc', -278.65, -76.95, 0.6], ['folding_chair', -278.30, -77.95, WEST + 0.5], ['pots_group', -279.62, -78.35, WEST],
   // the lawn of the flat with the kitchen
-  ['sandbox', -277.90, -70.20, 0.25], ['trike', -278.95, -68.95, 2.2, 0], ['ball', -276.85, -68.55, 0], ['pool', -278.05, -66.75, 0.4, 0], ['deck_adirondack_white', -276.55, -67.35, 1.25], ['deck_adirondack_teal', -276.45, -66.05, 1.85], ['lemon_tub', -280.30, -68.05, 0.4], ['can_green', -279.82, -67.72, 2.4], ['tomato_pot', -280.62, -70.55, 1], ['tomato_pot', -280.72, -71.25, 3], ['hose_tap', -280.76, -69.30, WEST, 0], ['basket', -275.75, -69.95, 0.9, 0], ['barrow', -279.75, -65.55, 0.7, 0], ['tools', -279.00, -64.53, SOUTH], ['logs', -277.62, -64.95, SOUTH], ['compost', -276.25, -65.62, SOUTH],
+  ['sandbox', -277.90, -70.20, 0.25], ['trike', -278.95, -68.95, 2.2, 0], ['ball', -276.85, -68.55, 0], ['pool', -278.05, -66.75, 0.4, 0], ['deck_adirondack_white', -276.50, -67.38, 1.25], ['deck_adirondack_teal', -276.80, -66.42, 1.85], ['lemon_tub', -280.30, -68.05, 0.4], ['can_green', -279.58, -67.50, 2.4], ['tomato_pot', -280.62, -70.55, 1], ['tomato_pot', -280.72, -71.25, 3], ['hose_tap', -280.76, -69.30, WEST, 0], ['basket', -275.75, -69.95, 0.9, 0], ['barrow', -279.75, -65.55, 0.7, 0], ['tools', -279.00, -64.53, SOUTH], ['logs', -277.62, -64.95, SOUTH], ['compost', -276.25, -65.62, SOUTH],
   // the yard of the house in the north
   ['deck_set', -272.55, -80.25, 0.2], ['grill', -270.55, -80.75, 0.5], ['pots_group', -274.15, -81.66, NORTH], ['buckets', -271.45, -82.15, NORTH], ['basket', -276.05, -80.55, 1.4, 1], ['tomato_pot', -273.20, -76.20, 0], ['tomato_pot', -272.40, -76.40, 2], ['tomato_pot', -271.60, -76.60, 4], ['tomato_pot', -272.90, -75.20, 1], ['tomato_pot', -272.05, -75.40, 5], ['bird_bath', -270.45, -77.85, 0], ['barrow', -270.70, -74.95, 2.1, 1], ['can_green', -273.75, -77.25, 1.1],
 ];
-export const home = () => HOME.map(([name, x, z, yaw, tone = 0]) => ({ name, at: [x, null, z], yaw, tone }));
+// What stands in the other yards, by rule (stuff.mjs): names, and five whole numbers for each thing: its name, x and z in 1/20 m, its turn in 1/64, its colour
+export const stuff = q => { const out = []; for (let i = 0; q && i < q.at.length; i += 5) out.push({ name: q.names[q.at[i]], at: [q.at[i + 1] / 20, null, q.at[i + 2] / 20], yaw: q.at[i + 3] * Math.PI / 32, tone: q.at[i + 4] }); return out; };
+export const home = () => HOME.map(([name, x, z, yaw, tone = 0, y = null]) => ({ name, at: [x, y, z], yaw, tone }));
 
 // All kinds side by side
 export async function stage(sf, engine) {

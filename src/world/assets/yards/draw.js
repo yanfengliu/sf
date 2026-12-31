@@ -48,8 +48,10 @@ void main() {
 #ifndef SHADOW
   b = place(id, 1, A, net, m); vec4 C = piece(id, 2); vFlat = aFlat; vEdge = aEdge; vId = ivec2(id, int(aAt.z + 0.5)); vHand = A.w * (C.x * C.w - C.y * C.z);
 #else
-  if (texelFetch(tNet, ivec2(int(aAt.z + 0.5), 2), 0).w > 11.5) w = vec3(0.0); // net throws no shade worth drawing
-  w -= toLight(w) * 0.035; // for its shadow the cloth stands a little behind itself, seen from the sun: nothing else changes, but where the light only strokes it, it no longer shades itself in steps
+  float what = texelFetch(tNet, ivec2(int(aAt.z + 0.5), 2), 0).w; vec3 L = toLight(w); vec2 C = piece(id, 2).zw;
+  // For its shadow the cloth stands a little behind itself, seen from the sun: whatever is nearer than that throws no shade on it. A flat cloth that the light only strokes gets more of it: the maps are too coarse for the shade of one fold on the next, it would have a torn edge
+  w -= L * (0.035 + (what < 0.5 && piece(id, 6).w == 0.0 ? 0.20 * (1.0 - smoothstep(0.15, 0.55, abs(dot(L.xz, C)) / max(length(L.xz), 0.05))) : 0.0));
+  if (what > 11.5) w = vec3(0.0); // net throws no shade worth drawing
 #endif
   emit(w, b, n);
 }`;
@@ -96,10 +98,11 @@ vec3 motif(int what, vec2 q, float e, vec3 one, vec3 two, out float a) { vec3 c 
   return c; }
 // The pegs and both ropes throw a finer shade on the cloth below them than the maps of the sun can hold. P: the place, L: towards the sun, n: how many pegs. -> 1 where nothing of them is in the way
 float lee(float e, float r, float w) { return (clamp(e + r, -w, w) - clamp(e - r, -w, w)) / (2.0 * w); }
+float near(float t) { return smoothstep(0.03, 0.06, t) * (1.0 - smoothstep(0.35, 1.1, t)); } // further down one would no longer see whose shade it is
 float pinned(int id, vec3 P, vec3 L, int n, float px) {
   vec4 A = piece(id, 0), B = piece(id, 1), C = piece(id, 2); vec2 o = P.xz - B.xz; vec3 q = vec3(dot(o, C.xy), P.y - B.y, dot(o, C.zw)), l = vec3(dot(L.xz, C.xy), L.y, dot(L.xz, C.zw)); if (l.y < 0.05) return 1.0; int row = int(A.y); float dark = 0.0, flat_ = length(l.xz), t;
-  for (int k = 0; k < 2; k++) { vec2 r = rope(row, 0, k, q.x, B.w); t = (r.x - q.y) / l.y; r = rope(row, 0, k, q.x + l.x * t, B.w); t = (r.x - q.y) / l.y; if (t < 0.03 || t > 3.0) continue; dark = max(dark, lee(abs(q.z + l.z * t - r.y) * l.y / length(l.yz), ROPE, max(t * 0.0047, px)) * smoothstep(0.03, 0.06, t)); }
-  for (int k = 0; k < n; k++) { float s = texelFetch(tPiece, ivec2(8 + k / 4, id), 0)[k & 3]; vec2 r = rope(row, 0, 0, s, B.w), d = vec2(s - q.x, r.y - q.z); t = dot(d, l.xz) / (flat_ * flat_); if (t < 0.03 || t > 3.0) continue; float w = max(t * 0.0047, px), y = q.y + l.y * t - r.x, e = abs(d.x * l.z - d.y * l.x) / flat_, wide = (abs(l.z) * 0.005 + abs(l.x) * 0.0085) / flat_; dark = max(dark, lee(e, wide, w) * lee(abs(y - 0.0205), 0.0375, max(w * l.y, 1e-4)) * smoothstep(0.03, 0.06, t)); }
+  for (int k = 0; k < 2; k++) { vec2 r = rope(row, 0, k, q.x, B.w); t = (r.x - q.y) / l.y; r = rope(row, 0, k, q.x + l.x * t, B.w); t = (r.x - q.y) / l.y; if (t < 0.03 || t > 1.1) continue; dark = max(dark, lee(abs(q.z + l.z * t - r.y) * l.y / length(l.yz), ROPE, max(t * 0.0047, px)) * near(t)); }
+  for (int k = 0; k < n; k++) { float s = texelFetch(tPiece, ivec2(8 + k / 4, id), 0)[k & 3]; vec2 r = rope(row, 0, 0, s, B.w), d = vec2(s - q.x, r.y - q.z); t = dot(d, l.xz) / (flat_ * flat_); if (t < 0.03 || t > 1.1) continue; float w = max(t * 0.0047, px), y = q.y + l.y * t - r.x, e = abs(d.x * l.z - d.y * l.x) / flat_, wide = (abs(l.z) * 0.005 + abs(l.x) * 0.0085) / flat_; dark = max(dark, lee(e, wide, w) * lee(abs(y - 0.0205), 0.0375, max(w * l.y, 1e-4)) * near(t)); }
   return 1.0 - dark; }
 void main() {
   { float a = 1.0 - smoothstep(uFar - 40.0, uFar - 6.0, length(fromCam())); if (a < 1.0 && ign(gl_FragCoord.xy, uFrameNo) >= a) discard; }
@@ -134,7 +137,7 @@ void main() {
   c *= mix(vec3(1.0), c * 0.35 + 0.42, damp); rough = mix(rough, 0.46, damp);
   N = perturb(N, fromCam(), f, normalize(vec3(-slope, 1.0)));
   // What comes through from the other side: the sun, the sky. Counted as light of the cloth's own
-  int pins = int(Q.w + 0.5); float thin = what == 12 ? 0.45 : pow(mix(K.z, sqrt(K.z), 0.55 * damp), layers) * F.y, ao = F.x > 0.5 && (gl_FrontFacing == (vHand > 0.0)) == (F.x > 1.5) ? 0.55 : 1.0, lit = 0.0; vec3 L = uLightDir; float back = dot(-N, L), pin = pins > 0 && away < 9.0 && L.y > 0.05 ? mix(pinned(vId.x, vWorld, L, pins, pr), 1.0, smoothstep(6.0, 9.0, away)) : 1.0; if (pin < 0.99 && back < 0.0) c *= mix(1.0, 0.22 + 0.78 * pin, sunShadow(vWorld, N, L, ign(gl_FragCoord.xy, uFrameNo))); if (thin > 0.004) { if (back > 0.0 && L.y > -0.01) lit += pin * dot(uSunCol, vec3(0.2126, 0.7152, 0.0722)) * sunShadow(vWorld + L * F.z, L, L, ign(gl_FragCoord.xy, uFrameNo)) * back / PI * (1.0 + 0.8 * pow(sat(dot(V, L)), 6.0)); lit += dot(skyIrr(-N), vec3(0.2126, 0.7152, 0.0722)); }
+  int pins = int(Q.w + 0.5); float thin = what == 12 ? 0.45 : pow(mix(K.z, sqrt(K.z), 0.55 * damp), layers) * F.y, ao = F.x > 0.5 && (gl_FrontFacing == (vHand > 0.0)) == (F.x > 1.5) ? 0.55 : 1.0, lit = 0.0; vec3 L = uLightDir; float back = dot(-N, L), pin = pins > 0 && away < 9.0 && L.y > 0.05 ? mix(pinned(vId.x, vWorld, L, pins, pr), 1.0, smoothstep(6.0, 9.0, away)) : 1.0; if (pin < 0.99 && back < 0.0) { /* only the sun is missing in it, not the sky */ float s = -back * dot(uSunCol, vec3(0.2126, 0.7152, 0.0722)) * sunShadow(vWorld, N, L, ign(gl_FragCoord.xy, uFrameNo)); c *= 1.0 - (1.0 - pin) * s / (s + dot(skyIrr(N), vec3(0.2126, 0.7152, 0.0722)) * 1.25 + 1e-4); } if (thin > 0.004) { if (back > 0.0 && L.y > -0.01) lit += pin * dot(uSunCol, vec3(0.2126, 0.7152, 0.0722)) * sunShadow(vWorld + L * F.z, L, L, ign(gl_FragCoord.xy, uFrameNo)) * back / PI * (1.0 + 0.8 * pow(sat(dot(V, L)), 6.0)); lit += dot(skyIrr(-N), vec3(0.2126, 0.7152, 0.0722)); }
   writeG(c, N, rough, 0.0, 0.0, lit * thin / max(uGain, 1e-3), ao);
 }`;
 
