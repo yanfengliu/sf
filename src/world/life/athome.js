@@ -2,22 +2,24 @@
 //   const home = athome(sf, engine, crowd)      once; it follows the rooms by itself as soon as there are any (sf.inside), and steps with the crowd
 //   home.at(i)                  → [{ person, room, place, act, clip, heading, seat, x, y, z, from, until, … }]      who is at home in house i now, seen or not (athome/stays.js, line). i: number of the house as in sf.inside.houseAt(x, z)
 //   await home.all(i)           → the same, once the rooms of that house stand and everybody in them who can be seen is there, in their pose
+//   home.missing()              → how many people who can be seen from here are still on their way: for a film, which asks before every picture (app/film/clock.js)
 //   home.cast(i, homes)         people of a film instead of those who live there, for all day: [{ people: [{ age, sex, does, near }] }], see cast() below; null: those who live there again
 // Who is at home comes from public/world/life/home (athome/days.js); a helper (athome/helper.worker.js) plans the house and gives everybody their places. Here is decided who is drawn, how, and which lamps burn.
 // Drawn by the crowd (../assets/folk): the nearest as everybody on the street, posed anew in every picture; the others from a few pictures of what they do that a second helper works out (athome/poser.worker.js), blended into each other.
 // Nobody comes or goes before one's eyes: the panes of a house open only when its people are there (turn), and people change their place while nobody can see it.
+// Nobody is there without a pose either: whoever comes brings the first pictures of what they do along, and only then takes a place in the crowd.
 import { ROW } from '../assets/folk/pose.js'; import { waits } from '../assets/folk/change.js'; import { POSES, shown } from '../assets/folk/poses.js';
 import { zoomOf } from '../buildings/near.js'; import { place } from '../interiors/stock.js'; import { sheetAt } from '../sheets.js';
 import { DO, WANTS } from './athome/doing.js'; import { F, FIELDS, line, now } from './athome/stays.js';
 
-const CLOSE = 9, FEW = 10, REACH = 62, MOST = 160, LINGER = 3, PATIENCE = 2200; // metres within which the crowd poses people itself, and how many at most; as far as people are drawn, and how many; seconds somebody stays who cannot be seen any more; milliseconds panes wait for people
+const CLOSE = 9, FEW = 10, REACH = 62, MOST = 160, LINGER = 3, PATIENCE = 2200, AT_ONCE = 6; // metres within which the crowd poses people itself, and how many at most; as far as people are drawn, and how many; seconds somebody stays who cannot be seen any more; milliseconds panes wait for people; pictures of so many people are asked for at a time, so that whoever comes nearer meanwhile need not wait long
 const { hypot, abs, max, min, floor } = Math, DAY = 86400, LYING = /^(bed|sofabed|pallet)$/, GROUND = /^(floor|tvfloor|play|open)$/, chance = (a, b) => { const v = Math.sin(a * 12.9 + b * 78.2) * 43758.5; return v - floor(v); };
 // Poses nobody has made yet, and what comes closest to them where the usual stand-in would stand on a chair or a bed.
 const STANDIN = { homework: 'write', piano: 'type', sofa: 'sleep', back: 'sleep', belly: 'sleep', sitguitar: 'sit', toys: 'toys' }, BODY = { sit: 'sit', lie: 'sleep', ground: 'legs', stand: 'idle' };
 const bodyAt = e => (LYING.test(e.kind) ? 'lie' : e.seat ? 'sit' : GROUND.test(e.kind) && POSES[shown(e.clip)]?.body === 'ground' ? 'ground' : 'stand');
 export function poseAt(e) { const want = bodyAt(e); for (const n of [e.clip, STANDIN[e.clip]]) if (n && POSES[n]) { const m = shown(n); if (POSES[m].body === want) return m; } return BODY[want]; }
 // What one of the pictures takes: how many there are and how far apart. Whoever lies or rests hardly moves.
-const PICTURES = { sleep: [3, 3], together: [3, 3], curled: [3, 3], nod: [5, 1.6], rest: [6, 1.4], watch: [7, 1.2], read: [8, 1], paper: [8, 1], sitlisten: [8, 1], sittalk: [14, .5], sitphone: [8, .9], look: [8, 1], idle: [8, 1], crossed: [8, 1] }, USUAL = [16, .4];
+const PICTURES = { sleep: [3, 3], together: [3, 3], curled: [3, 3], nod: [5, 1.6], rest: [6, 1.4], watch: [7, 1.2], read: [8, 1], paper: [8, 1], sitlisten: [8, 1], sittalk: [14, .5], sitphone: [8, .9], look: [8, 1], idle: [8, 1], crossed: [8, 1], pour: [24, .5] }, USUAL = [16, .4], ROUND = new Set(['pour']); // ROUND: goes round with the clock (../assets/folk/pour.js), everything else there and back
 const sent = r => (typeof r.o2?.traced === 'function' ? { ...r, o2: { ...r.o2, traced: true } } : r), nap = ms => new Promise(ok => setTimeout(ok, ms));
 
 export function athome(sf, engine, crowd) {
@@ -42,7 +44,7 @@ export class AtHome {
     s.held ??= performance.now(); if (performance.now() - s.held > PATIENCE || !this.base) return true; const H = this.houses.get(h.i); if (!H?.ready || H.fresh) return false;
     const ids = new Set(s.rooms.map(r => r.id)); return H.people.every(q => !q.want || !ids.has(q.room) || this.stands(q));
   }
-  stands(q) { return !!q.p && (q.keys?.rows ? true : q.near && !waits(q.p)); }
+  stands(q) { return !!q.p; }
 
   helper() { if (!this.w) { this.w = new Worker(new URL('./athome/helper.worker.js', import.meta.url), { type: 'module' }); this.w.onmessage = ({ data }) => this.got(data); this.w.onerror = e => console.error('[sf] helper of people at home', e.message); } return this.w; }
   // Asks who lives in a house and where they are all day.
@@ -52,7 +54,7 @@ export class AtHome {
   }
   got(d) {
     if (d.ask !== undefined) { this.asks.get(d.ask)?.(d.way); this.asks.delete(d.ask); return; } this.jobs--; if (d.error) console.error('[sf] people of house', d.i, d.error); const H = this.houses.get(d.i); if (!H || H.want !== d.day + ':' + d.cast) return; for (const q of H.people) this.leave(q);
-    Object.assign(H, { ready: true, fresh: true, homes: d.homes ?? [], spare: d.spare ?? [], left: d.left, stays: d.stays, clips: d.clips, ons: d.ons, rooms: new Map(d.rooms.map(r => [r.id, r])), people: (d.people ?? []).map(({ p: id, ...q }) => ({ ...q, id, H, size: .4 + (q.tall ?? 180) / 300, now: -1, shown: -1, at: null, room: -1, p: null, keys: null, near: false, want: false, d: 1e9, until: -9, mix: 1 })), lit: new Map() });
+    Object.assign(H, { ready: true, fresh: true, homes: d.homes ?? [], spare: d.spare ?? [], left: d.left, stays: d.stays, clips: d.clips, ons: d.ons, rooms: new Map(d.rooms.map(r => [r.id, r])), people: (d.people ?? []).map(({ p: id, ...q }) => ({ ...q, id, H, size: .4 + (q.tall ?? 180) / 300, now: -1, shown: -1, at: null, room: -1, p: null, keys: null, near: false, want: false, coming: null, d: 1e9, until: -9, mix: 1 })), lit: new Map() });
   }
   forget(H) { for (const q of H.people) this.leave(q); this.houses.delete(H.i); this.w?.postMessage({ drop: H.i }); }
 
@@ -60,7 +62,7 @@ export class AtHome {
   update(dt, clock) {
     const t0 = performance.now(), it = this.attach(), b = this.crowd.residents?.base; if (!it || !b) return; const jumped = b !== this.base; if (jumped) { if (b.day !== this.base?.day) for (const H of this.houses.values()) for (const q of H.people) this.leave(q); this.base = b; } this.T = (b.T + clock - b.clock + DAY) % DAY; this.clock = clock;
     const c = this.engine.camera, eye = this.eye = c.position, zoom = this.zoom = zoomOf(c.fov); this.tick++; if (jumped || this.tick % 6 === 0) this.plan(eye, zoom); let k = 0; for (const H of this.houses.values()) if (H.ready && (jumped || H.fresh || k++ % 6 === this.tick % 6)) this.look(H, eye, zoom, jumped);
-    if (jumped || this.tick % 6 === 1) this.choose(); this.serve(this.calm ? 1e9 : 2); this.cost.ms += (performance.now() - t0 - this.cost.ms) * .05;
+    if (jumped || this.tick % 6 === 1) this.choose(); this.serve(this.calm ? 1e9 : 2); this.kettles(); this.cost.ms += (performance.now() - t0 - this.cost.ms) * .05;
   }
   // Which houses there are: new ones are asked about, the nearest first.
   plan(eye, zoom) {
@@ -77,32 +79,40 @@ export class AtHome {
         const o = s * FIELDS, room = q.room = A[o + F.ROOM], l = A[o + F.LIGHT]; if (room >= 0) { const was = need.get(room) ?? 0; need.set(room, l === 3 || was === 3 ? (l === 2 || was === 2 ? 4 : 3) : was === 4 ? 4 : max(was, l)); }
         if (A[o + F.CLIP] >= 0 && q.size > .45) { const r = h.rooms.get(room), x = A[o + F.X], y = A[o + F.Y] + (A[o + F.SEAT] ? .3 : 1.1), z = A[o + F.Z]; if (r && r.slot >= 0) { d = hypot(x - eye.x, y - eye.y, z - eye.z) / zoom; want = d < (within ? 24 : REACH) && (within && d < 24 || through(H.rooms.get(room), eye, x, y, z, .9)); } }
       }
-      q.d = d; if (want) q.until = this.clock + LINGER; else if (q.p && this.clock < q.until && q.until - this.clock <= LINGER && h.rooms.get(q.at.room)?.slot >= 0) want = true; q.want = want; if (q.p && q.now !== q.shown) this.move(q, jumped, eye); if (q.p) this.shine(q, h.rooms.get(q.at.room));
+      q.d = d; if (want) q.until = this.clock + LINGER; else if (!jumped && q.p && this.clock < q.until && q.until - this.clock <= LINGER && h.rooms.get(q.at.room)?.slot >= 0) want = true; q.want = want; if (q.p && q.now !== q.shown) this.move(q, jumped, eye); if (q.p) this.shine(q, h.rooms.get(q.at.room));
     }
+    h.brewing = H.people.some(q => q.p && q.pose === 'pour' && q.at.kind === 'brew'); // the kettle stands while nobody makes coffee
     this.lamps(H, h, need);
   }
+  // Kettle and water belong to the room (../interiors/coffee.js), the hands to the crowd: both follow the same clock, which a film may set (sf.inside.pour).
+  poured(q, on) { if (q.pose !== 'pour' || q.at.kind !== 'brew') return on; const P = this.it.pour?.(q.H.i); return P ? { ...on, own: true, seed: P.seed } : { ...on, seed: 0 }; }
+  kettles() { for (const q of this.present) { if (q.pose !== 'pour' || q.at.kind !== 'brew') continue; const P = this.it.pour?.(q.H.i); if (P && P.seed !== q.p.on?.seed) { this.crowd.change(q.p, { clip: 'pour', on: this.poured(q, q.at.on) }); if (!q.near) this.solve(q); } } }
   // Who is drawn: the nearest of all who can be seen; the first of them by the crowd itself.
   choose() {
     const L = this.wanted; L.length = 0; for (const H of this.houses.values()) for (const q of H.people) { if (q.want) L.push(q); else if (q.p) this.leave(q); } L.sort((a, b) => a.d - b.d); let close = 0;
     L.forEach((q, k) => { if (k >= MOST) { q.want = false; this.leave(q); return; } const near = close < FEW && q.d < CLOSE * (q.near ? 1.15 : 1); if (near) close++; q.close = near; if (q.p && q.near !== near) this.turnTo(q, near); }); if (L.length > MOST) L.length = MOST; this.cost.near = close; this.cost.people = L.length;
   }
-  // Those who are still missing come, a few in a picture.
-  serve(most) { for (const q of this.wanted) { if (most <= 0) break; if (q.p || !q.want || q.now < 0) continue; if (this.taken(q)) continue; this.enter(q); most--; } }
+  // Those who are still missing come as soon as the pictures of what they do are there, a few in a picture; the nearest are asked for first.
+  serve(most) { for (const q of this.wanted) { if (most <= 0) break; if (q.p || !q.want || q.now < 0) continue; if (q.coming?.now !== q.now) { if (this.waitsFor.size < (this.calm ? 1e9 : AT_ONCE)) this.call(q); continue; } if (!q.coming.keys || this.taken(q)) continue; this.enter(q); most--; } }
+  // Asks for the pictures of what somebody does now, before they are seen there.
+  call(q) { const e = line(q.H, q, q.now), c = q.coming = { now: q.now, e, pose: poseAt(e), keys: null, lost: false }; this.pictures(q, e, c.pose, K => { if (K) c.keys = K; else c.lost = true; }); }
   // Does somebody who has not left yet still have the place?
   taken(q) { const o = q.now * FIELDS, id = q.H.stays[o + F.PLACE]; return q.H.people.some(x => x !== q && x.p && x.at.place === id && x.at.kind !== 'bed'); }
 
   // ---- one person
+  seed(q) { return 11 + q.id % 99991; }
   enter(q) {
-    const e = q.at = line(q.H, q, q.now), clip = poseAt(e), C = this.crowd, sits = e.seat > 0 && !LYING.test(e.kind), p = q.p = C.addStanding({ variant: q.look ?? undefined, clip, x: e.x, y: e.y, z: e.z, heading: e.heading, seed: 11 + q.id % 99991, tall: q.size, ground: null, on: e.on, ...(sits ? { drop: e.seat } : {}) }); q.shown = q.now; q.pose = clip; q.keys = q.last = null; q.near = true; q.new = true; this.present.push(q); this.turnTo(q, q.close); q.mix = 1; q.last = null; const r = this.it.houses.get(q.H.i)?.rooms.get(e.room); this.shine(q, r); return p;
+    const { e, pose, keys } = q.coming; Object.assign(q, { at: e, pose, keys, coming: null }); const C = this.crowd, dr = C.draw, sits = e.seat > 0 && !LYING.test(e.kind), p = q.p = C.addStanding({ variant: q.look ?? this.seed(q), clip: q.pose, x: e.x, y: e.y, z: e.z, heading: e.heading, seed: this.seed(q), tall: q.size, ground: null, on: this.poured(q, e.on), ...(sits ? { drop: e.seat } : {}) }); q.shown = q.now; q.last = null; q.near = q.new = true; this.present.push(q); this.turnTo(q, q.close); q.mix = 1; q.last = null;
+    dr.out.set(q.keys.rows.subarray(0, ROW), p.row * ROW); dr.fresh(p.row); this.shine(q, this.it.houses.get(q.H.i)?.rooms.get(e.room)); return p; // the row may have been somebody else's
   }
-  leave(q) { if (!q.p) return; this.crowd.remove(q.p); const k = this.present.indexOf(q); if (k >= 0) this.present.splice(k, 1); q.p = q.keys = q.at = null; q.near = false; q.shown = -1; }
+  leave(q) { if (!q.p) return; q.coming = q.keys && { now: q.shown, e: q.at, pose: q.pose, keys: q.keys, lost: false }; /* should they be seen again in a moment */ this.crowd.remove(q.p); const k = this.present.indexOf(q); if (k >= 0) this.present.splice(k, 1); q.p = q.at = null; q.near = false; q.shown = -1; }
   // Whose turn it is to pose them: the crowd's, or the pictures from the helper. Until those have come they stay as they were last seen.
   turnTo(q, near) { const S = this.crowd.stands, k = S.indexOf(q.p); if (near && k < 0) S.push(q.p); else if (!near && k >= 0) S.splice(k, 1); if (q.near !== near) { q.mix = 0; q.last = near ? null : this.crowd.draw.out.slice(q.p.row * ROW, (q.p.row + 1) * ROW); } q.near = near; if (!near && !q.keys) this.solve(q); }
   // The next thing of the day. In the same place they go over to it as one watches; to another place only while nobody can see them.
   move(q, jumped, eye) {
     const gone = q.now < 0 || q.H.stays[q.now * FIELDS + F.CLIP] < 0, seen = !jumped && this.visible(q, q.at, eye); if (gone) { if (!seen) this.leave(q); return; } const e = line(q.H, q, q.now);
-    if (!jumped && e.place === q.at.place && e.kind === q.at.kind) { const clip = poseAt(e), sits = e.seat > 0 && !LYING.test(e.kind); q.at = e; q.shown = q.now; if (clip !== q.pose) { q.pose = clip; this.crowd.change(q.p, { clip, on: e.on, x: e.x, y: e.y, z: e.z, heading: e.heading, ...(sits ? { drop: e.seat } : {}) }); if (q.near) q.keys = null; else this.solve(q); } return; }
-    if (seen || !jumped && this.visible(q, e, eye) || this.taken(q)) return; this.leave(q); if (q.want) this.enter(q);
+    if (!jumped && e.place === q.at.place && e.kind === q.at.kind) { const clip = poseAt(e), sits = e.seat > 0 && !LYING.test(e.kind); q.at = e; q.shown = q.now; if (clip !== q.pose) { q.pose = clip; this.crowd.change(q.p, { clip, on: this.poured(q, e.on), x: e.x, y: e.y, z: e.z, heading: e.heading, ...(sits ? { drop: e.seat } : {}) }); if (q.near) q.keys = null; else this.solve(q); } return; }
+    if (jumped) { this.leave(q); return; } if (seen || this.visible(q, e, eye) || this.taken(q)) return; if (q.coming?.now !== q.now) { this.call(q); return; } const c = q.coming; if (!c.keys) return; this.leave(q); q.coming = c; if (q.want) this.enter(q);
   }
   visible(q, e, eye) { const R = q.H.rooms.get(e.room), h = this.it.houses.get(q.H.i), y = e.y + (e.seat ? .3 : 1.1); return !!h && (h.in || h.sides.some(s => s.open)) && this.crowd.draw.seen({ x: e.x, y: e.y - .5, z: e.z, H: 2 }, 1) && (h.in || through(R, eye, e.x, y, e.z, .35)); }
   // The light of the room they are in: read by the crowd from the tables of the rooms in every picture if it knows how, else as an average.
@@ -114,25 +124,26 @@ export class AtHome {
     const D = this.it.light.data, W = D.length / 4 / 1024, o = r.slot * W * 4, w = D[o + 10], d = D[o + 11], A = w * d, S = 2 * (w + d) * D[o + 3], all = 2 * A + S, q = (i, c) => D[o + i * 4 + c], out = [0, 0, 0], on = this.it.light.u.uLampOn.value, sky = this.engine.plain, sh = sky.uSH.value[0], sun = sky.uSunCol.value, up = max(sky.uSun.value.y, 0);
     for (let c = 0; c < 3; c++) { const open = (sh.getComponent(c) * .886 + sun.getComponent(c) * up) / Math.PI; let win = 0; for (let i = 0; i < D[o + 15]; i++) { const k = o + (6 + i * 5) * 4, a = D[k + 3]; win += 4 * hypot(D[k + 4], D[k + 5]) * D[k + 6] * (D[k + 10] + D[k + 11]) * open * (a === 0 ? .12 : .015); } const m = min(.8, (q(3, c) * A + q(5, c) * A + q(4, c) * S) / all); let lamp = 0; for (let i = 0; i < D[o + 19]; i++) { const k = o + (36 + i * 2) * 4; lamp += D[k + 4 + c] * D[k + 7] * on * 4 * D[k + 3] ** 2; } out[c] = (win + Math.PI * lamp) / (all * (1 - m)) / .8; } return out;
   }
-  // Asks for the pictures of somebody further away.
-  solve(q) {
-    const w = this.poser(), e = q.at, id = ++this.number, [n, step] = PICTURES[q.pose] ?? USUAL, v = q.p.v, sits = e.seat > 0 && !LYING.test(e.kind); q.solving = id; this.waitsFor.set(id, q); w.postMessage({ id, look: v.id, tall: q.size, seed: q.p.seed, clip: q.pose, on: e.on, x: e.x, y: e.y, z: e.z, heading: e.heading, drop: sits ? e.seat : .45, n, step, at: 0 });
+  // Asks for new pictures of somebody who is there: because they do something else now, or have gone further away.
+  solve(q) { const mine = q.solving = {}; this.pictures(q, q.at, q.pose, K => { if (!K || q.solving !== mine || !q.p) return; if (q.keys && !q.near) q.mix = 0; q.keys = K; }); }
+  pictures(q, e, pose, put) {
+    const w = this.poser(), id = ++this.number, [n, step] = PICTURES[pose] ?? USUAL, v = this.crowd.variant(q.look ?? this.seed(q)), sits = e.seat > 0 && !LYING.test(e.kind); this.waitsFor.set(id, put); w.postMessage({ id, look: v.id, tall: q.size, seed: this.seed(q), clip: pose, on: this.poured({ H: q.H, pose, at: e }, e.on), x: e.x, y: e.y, z: e.z, heading: e.heading, drop: sits ? e.seat : .45, n, step, at: 0 });
   }
   poser() {
     if (this.pw) return this.pw; const w = this.pw = new Worker(new URL('./athome/poser.worker.js', import.meta.url), { type: 'module' }), A = this.crowd.A; w.onerror = e => console.error('[sf] helper of poses at home', e.message);
-    w.onmessage = ({ data: d }) => { const q = this.waitsFor.get(d.id); this.waitsFor.delete(d.id); if (d.error) console.error('[sf] pose at home', d.error); if (!q?.p || q.solving !== d.id || !d.rows) return; const [n, step] = PICTURES[q.pose] ?? USUAL; if (q.keys?.rows && !q.near) q.mix = 0; q.keys = { rows: d.rows, n, step, place: d.place, things: d.things.map(t => (t ? [A.things[t[0]], t[1]] : null)), items: d.items.map(l => l.map(t => ({ ...t, was: new Float32Array(12), seen: -9 }))) }; };
+    w.onmessage = ({ data: d }) => { const put = this.waitsFor.get(d.id); this.waitsFor.delete(d.id); if (d.error) console.error('[sf] pose at home', d.error); put?.(d.rows ? { rows: d.rows, n: d.n, step: d.step, place: d.place, things: d.things.map(t => (t ? [A.things[t[0]], t[1]] : null)), items: d.items.map(l => l.map(t => ({ ...t, was: new Float32Array(12), seen: -9 }))) } : null); };
     w.postMessage({ open: { people: A.people.map(({ k, it, id }) => ({ k, it, id })), things: A.things } }); return w;
   }
 
   // After the crowd: whoever is further away gets their pose from the pictures. Whoever comes nearer or goes further away passes over from the one to the other within half a second.
   pose(dt, clock) {
     if (!this.present.length) return; const t0 = performance.now(), dr = this.crowd.draw, out = dr.out; for (const q of this.present) {
-      const p = q.p, o = p.row * ROW, K = q.keys?.rows ? q.keys : null; if (q.near && !waits(p) && (q.mix >= 1 || !K)) { q.new = false; q.last = null; continue; }
-      if (!K) { if (!q.near) { if (q.mix < 1 && q.last) out.set(q.last, o); else out.fill(0, o, o + ROW); } continue; } if (!q.new && !dr.seen(p, 1.5) && p.far > 5) { dr.hold(p.row); continue; }
-      const u = clock / K.step + p.seed * .37, N = 2 * (K.n - 1), v = ((u % N) + N) % N, w = v < K.n - 1 ? v : N - v, k = min(K.n - 2, floor(w)), f = w - k, a = k * ROW, b = a + ROW, R = K.rows, g = 1 - f;
+      const p = q.p, o = p.row * ROW, K = q.keys; if (q.near && !waits(p) && (q.mix >= 1 || !K)) { q.new = false; q.last = null; continue; }
+      if (!K) { if (!q.near) dr.hold(p.row); continue; } if (!q.new && !dr.seen(p, 1.5) && p.far > 5) { dr.hold(p.row); continue; }
+      const round = ROUND.has(q.pose), u = clock / K.step + (round ? 0 : p.seed * .37), N = round ? K.n : 2 * (K.n - 1), v = ((u % N) + N) % N, w = round || v < K.n - 1 ? v : N - v, k = min(round ? K.n - 1 : K.n - 2, floor(w)), next = (k + 1) % K.n, f = w - k, a = k * ROW, b = next * ROW, R = K.rows, g = 1 - f;
       if (q.mix < 1) { q.mix = min(1, q.mix + max(dt, 1e-3) * 2); const m = q.mix * q.mix * (3 - 2 * q.mix), far = q.near && !waits(p) ? 1 - m : q.near ? 1 : m, L = q.near ? null : q.last ??= out.slice(o, o + ROW); for (let i = 0; i < ROW; i++) { const x = R[a + i] * g + R[b + i] * f; out[o + i] = L ? L[i] + (x - L[i]) * far : out[o + i] + (x - out[o + i]) * far; } if (q.mix >= 1) q.last = null; }
       else { for (let i = 0; i < ROW; i++) out[o + i] = R[a + i] * g + R[b + i] * f; if (!q.near) q.last = null; }
-      const j = f < .5 ? k : k + 1, t = K.things[j]; p.thing = t?.[0] ?? null; p.thingMode = t?.[1] ?? 0; p.items = K.items[j].length ? K.items[j] : null; p.count = K.items[j].length; if (K.place) p.place = K.place; if (q.new) { q.new = false; dr.fresh(p.row); }
+      const j = f < .5 ? k : next, t = K.things[j]; p.thing = t?.[0] ?? null; p.thingMode = t?.[1] ?? 0; p.items = K.items[j].length ? K.items[j] : null; p.count = K.items[j].length; if (K.place) p.place = K.place; if (q.new) { q.new = false; dr.fresh(p.row); }
     } this.cost.ms += (performance.now() - t0) * .05;
   }
 
@@ -147,12 +158,17 @@ export class AtHome {
 
   // ---- for films, tests and still pictures
   at(i) { const H = this.houses.get(i); if (!H?.ready) return []; return H.people.map(q => { const s = now(H, q, this.T); return s < 0 ? null : line(H, q, s); }).filter(Boolean); }
+  // Everything that can be done now for everybody who ought to be seen from here at this moment, without letting time pass → how many are still on their way, or -1 if there are no rooms yet. free: people may change their place before one's eyes, for nobody has seen anything yet.
+  round(free = false) {
+    const it = this.attach(), C = this.crowd, b = C.residents?.base; if (!it || !b) return -1; const calm = this.calm, c = this.engine.camera, eye = this.eye = c.position, zoom = this.zoom = zoomOf(c.fov); free ||= b !== this.base; this.base = b; this.clock = this.sf.clock; this.T = (b.T + this.clock - b.clock + DAY) % DAY; this.calm = true; C.draw.cull(c);
+    try { this.plan(eye, zoom); for (const H of this.houses.values()) if (H.ready) this.look(H, eye, zoom, free); this.choose(); this.serve(1e9); } finally { this.calm = calm; }
+    let n = this.todo + this.jobs; for (const q of this.wanted) if (q.want && !q.p && !(q.coming?.now === q.now && q.coming.lost) && !this.taken(q)) n++;
+    for (const q of this.present) if (q.near && waits(q.p)) { if (!C.acts) { C.more(); n++; continue; } C.acts.ready(q.p); q.p.done = q.p.clip; if (free || q.new) q.p.was = null; } return n;
+  }
+  missing() { return max(0, this.round()); }
   // Everybody in their place, as if they had been there all along: for a still picture and before a film begins.
   async settle(most = 40000) {
-    const C = this.crowd; for (const t0 = performance.now(); performance.now() - t0 < most;) {
-      const it = this.attach(), b = C.residents?.base; if (!it || !b) return false; const jumped = b !== this.base; if (jumped) this.base = b; this.clock = this.sf.clock; this.T = (b.T + this.clock - b.clock + DAY) % DAY; const c = this.engine.camera, eye = this.eye = c.position, zoom = this.zoom = zoomOf(c.fov); C.draw.cull(c);
-      this.plan(eye, zoom); if (!this.todo && !this.jobs) { for (const H of this.houses.values()) this.look(H, eye, zoom, true); this.choose(); this.serve(1e9); if (this.present.some(q => q.near && waits(q.p))) { await C.more(); for (const q of this.present) if (q.near && waits(q.p)) { C.acts.ready(q.p); q.p.done = q.p.clip; q.p.was = null; } } if (this.present.every(q => this.stands(q)) && this.wanted.every(q => q.p || this.taken(q))) break; } await nap(15);
-    } for (const q of this.present) { q.mix = 1; q.p.was = null; } await C.draw.settle(this.engine.camera); return true;
+    for (const t0 = performance.now(); performance.now() - t0 < most;) { const n = this.round(true); if (n < 0) return false; if (!n) break; await nap(15); } for (const q of this.present) { q.mix = 1; q.p.was = null; } await this.crowd.draw.settle(this.engine.camera); return true;
   }
   async all(i, { most = 30000 } = {}) {
     const good = () => { const H = this.houses.get(i), h = this.it?.houses.get(i); return !!H?.ready && !H.fresh && H.want === this.base.day + ':' + (this.casts.get(i)?.number ?? 0) && !!h?.rooms && H.people.every(q => !q.want || this.stands(q)); }; for (const t0 = performance.now(); performance.now() - t0 < most;) { const was = this.calm; this.calm = true; try { await this.settle(2000); } finally { this.calm = was; } if (good()) return this.at(i); await nap(30); } return this.at(i);
@@ -160,9 +176,10 @@ export class AtHome {
   // Puts people of a film into the homes of a house, for the whole day. homes: [{ home, people }]      home: number of the home in the plan; left out, the one nearest to the first `near` of its people
   //   people: [{ age, sex: 1 man, 2 woman, does, near, at, clip, look, tall, mate }]      does: a word of DOING (athome/doing.js) or a list [[from hour, to hour, word], …]; near: [x, y, z] a place in the world they keep close to, such as the window they are to be seen in;
   //   at: kind of place (athome/places.js) they should have, clip: the pose they should show there; look: name of the body (crowd.variants), left out: one that suits; tall: as in the files, 180 is as the body was made
+  //   or exactly there: at: [x, y, z] of the world, y anywhere in the storey; faces: [x, y, z] what they are turned to; seat: how high they sit, left out: they stand; clip and on: pose and its sizes as in ../assets/folk/poses.js
   cast(i, homes) {
     if (!homes) { this.casts.delete(i); return; } const A = this.crowd.A, used = new Set(), sexOf = s => (s === 1 || s === 'm' ? 'm' : 'f'), sec = h => ((h + 20) % 24) * 3600; const body = (x, n) => { const l = A.people.map(v => [abs(v.it.age - x.age) + (used.has(v.id) ? 9 : 0) + (v.it.child !== undefined && !!v.it.child !== x.age < 15 ? 40 : 0) + chance(n, v.k), v]).filter(q => q[1].it.sex === sexOf(x.sex)).sort((a, b) => a[0] - b[0]); return l[0][1].id; };
-    const list = homes.map((h, j) => ({ home: h.home, people: h.people.map((x, k) => { const look = x.look ?? body(x, i * 7 + j * 31 + k); used.add(look); const does = Array.isArray(x.does) ? x.does.map(([a, b, d]) => [sec(a), sec(b) || DAY, DO[d], x.group ?? 0]).sort((a, b) => a[0] - b[0]) : [[0, DAY, DO[x.does ?? 'rest'], x.group ?? 0]], first = Array.isArray(x.does) ? x.does[0][2] : x.does ?? 'rest'; return { p: 900000 + (i % 1000) * 100 + j * 10 + k, look, tall: x.tall ?? 180, age: x.age, sex: sexOf(x.sex) === 'm' ? 1 : 2, mate: x.mate ?? -1, guest: false, kin: true, near: x.near ?? null, stays: does, ...(x.at || x.clip ? { want: [[x.at ?? WANTS[first][0][0], -40, [x.clip ?? WANTS[first].find(w => w[0] === x.at)?.[2][0] ?? WANTS[first][0][2][0]]], ...WANTS[first]] } : {}) }; }) })); this.casts.set(i, { number: ++this.casting, homes: list });
+    const list = homes.map((h, j) => ({ home: h.home, people: h.people.map((x, k) => { const look = x.look ?? body(x, i * 7 + j * 31 + k); used.add(look); const does = Array.isArray(x.does) ? x.does.map(([a, b, d]) => [sec(a), sec(b) || DAY, DO[d], x.group ?? 0]).sort((a, b) => a[0] - b[0]) : [[0, DAY, DO[x.does ?? 'rest'], x.group ?? 0]], first = Array.isArray(x.does) ? x.does[0][2] : x.does ?? 'rest'; return { p: 900000 + (i % 1000) * 100 + j * 10 + k, look, tall: x.tall ?? 180, age: x.age, sex: sexOf(x.sex) === 'm' ? 1 : 2, mate: x.mate ?? -1, guest: false, kin: true, near: x.near ?? null, stays: does, ...(Array.isArray(x.at) ? { spot: { at: x.at, heading: x.faces ? Math.atan2(x.at[0] - x.faces[0], x.at[2] - x.faces[2]) : x.heading ?? 0, seat: x.seat ?? 0, clip: x.clip ?? WANTS[first][0][2][0], on: x.on ?? {} } } : x.at || x.clip ? { want: [[x.at ?? WANTS[first][0][0], -40, [x.clip ?? WANTS[first].find(w => w[0] === x.at)?.[2][0] ?? WANTS[first][0][2][0]]], ...WANTS[first]] } : {}) }; }) })); this.casts.set(i, { number: ++this.casting, homes: list });
   }
 }
 

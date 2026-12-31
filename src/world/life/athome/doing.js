@@ -44,7 +44,7 @@ export const WANTS = {
   stand: [['spot', 0, ['idle', 'crossed', 'phone']], ['view', 4, ['look']], ['counter', 4, ['idle', 'drink']], ['open', 4, ['idle']], ['sofa', 12, ['sit']], ['arm', 12, ['sit']], ['chair', 12, ['sit']], ['edge', 14, ['sit']]],
   out: [], // on the front steps, at the bins, in the garden: not in a room
   feed: [['chair', 0, ['sittalk']], ['sofa', 6, ['sittalk']], ['arm', 8, ['sittalk']], ['edge', 14, ['sittalk']], ['spot', 24, ['idle']], ['floor', 30, ['kneel']]],
-  brew: [['counter', 0, ['pour']], ['stove', 5, ['pour']], ['sink', 9, ['pour']], ['chair', 20, ['coffee']], ['spot', 40, ['drink']]],
+  brew: [['brew', -20, ['pour']], ['counter', 0, ['pour']], ['stove', 5, ['pour']], ['sink', 9, ['pour']], ['chair', 20, ['coffee']], ['spot', 40, ['drink']]],
   homework: [['chair', 0, ['homework']], ['desk', 3, ['homework']], ['sofa', 34, ['read']], ['arm', 34, ['read']], ['edge', 36, ['read']], ['floor', 38, ['legs']], ['spot', 70, ['idle']]],
   tutor: [['beside', 0, ['over']], ['chair', 5, ['sittalk']], ['edge', 24, ['sittalk']], ['spot', 26, ['look']]], // helps with it: leans over whoever sits there
   help: [['sofa', 0, ['sittalk']], ['chair', 2, ['sittalk']], ['arm', 2, ['sittalk']], ['edge', 10, ['sittalk']], ['spot', 12, ['talk']], ['floor', 40, ['kneel']]],

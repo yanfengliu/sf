@@ -10,6 +10,7 @@ import { sizes } from './places.js';
 
 const mix = (...a) => { let h = 2166136261; for (const v of a) { h ^= v | 0; h = Math.imul(h, 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; } return (h >>> 0) / 4294967296; };
 const BEDROOM = /^(bed|guest)/, WET = /bath|wc/, PRIVATE = new Set([DO.phone, DO.read, DO.desk, DO.write, DO.rest, DO.lie, DO.stretch, DO.yoga, DO.call, DO.nap, DO.play, DO.fold]), TOGETHER = new Set([DO.homework, DO.tutor, DO.eat, DO.talk, DO.cards, DO.watch, DO.toys, DO.mind, DO.feed, DO.help, DO.coffee]), FLOOR = /^(floor|play|tvfloor|open)$/;
+const MORNING = 7.5 * 3600, BREW = 420; // until half past eleven; seconds it takes to make a cup
 // Who does things together: children at play and whoever minds them are one group.
 const kindOf = d => d === DO.mind || d === DO.toys ? DO.toys : d === DO.tutor ? DO.homework : d === DO.help ? DO.talk : d === DO.feed ? DO.eat : d;
 
@@ -18,9 +19,10 @@ export function match(homes, families) {
   const F = families.map((f, i) => [i, f.people.filter(p => !p.guest).length]).sort((a, b) => b[1] - a[1] || a[0] - b[0]), H = homes.slice().sort((a, b) => (a.kind === 'guest') - (b.kind === 'guest') || b.sleeps - a.sleeps || b.front - a.front || b.area - a.area || a.id - b.id), of = new Map(); F.slice(0, H.length).forEach(([i], k) => of.set(H[k].id, i)); return { of, left: F.slice(H.length).map(f => f[0]) };
 }
 
-// cast: homes with people of a film instead of those who live there: [{ home, people: [{ p, age, sex, mate, kin, near, want, stays }] }]. home: number of the plan's home; left out, the one nearest to the first `near`. near: [x, y, z], a place in the world they keep close to, such as the window they are to be seen in; want: a list as in WANTS (doing.js) instead of the usual one.
+// cast: homes with people of a film instead of those who live there: [{ home, people: [{ p, age, sex, mate, kin, near, want, spot, stays }] }]. home: number of the plan's home; left out, the one of the first `spot`, or the one nearest to the first `near`. near: [x, y, z], a place in the world they keep close to, such as the window they are to be seen in; want: a list as in WANTS (doing.js) instead of the usual one.
+// spot: { at: [x, y, z], heading, seat, clip, on }: exactly there, whatever the plan has in that place. y: anywhere in the storey; heading and on: as in ../../assets/folk/crowd.js; seat: how high they sit above the floor, 0: they stand.
 export function settle(places, families, day = 0, cast = []) {
-  const film = new Map(cast.map(c => [c.home ?? closest(places.list, c.people.find(p => p.near)?.near), c])), { of, left } = match(places.homes.filter(h => !film.has(h.id)), families), homes = [], spare = []; for (const h of places.homes) { if (film.has(h.id)) { homes.push(live(places, h, film.get(h.id), -1, day)); continue; } const i = of.get(h.id); if (i === undefined) { spare.push(h.id); continue; } homes.push(live(places, h, families[i], i, day)); } return { homes, spare, left, places };
+  const film = new Map(cast.map(c => [c.home ?? places.roomAt(...(c.people.find(p => p.spot)?.spot.at ?? [1e9, 0, 0]))?.home ?? closest(places.list, c.people.find(p => p.near)?.near), c])), { of, left } = match(places.homes.filter(h => !film.has(h.id)), families), homes = [], spare = []; for (const h of places.homes) { if (film.has(h.id)) { homes.push(live(places, h, film.get(h.id), -1, day)); continue; } const i = of.get(h.id); if (i === undefined) { spare.push(h.id); continue; } homes.push(live(places, h, families[i], i, day)); } return { homes, spare, left, places };
 }
 
 const closest = (list, at) => { let b = null, d = 1e9; if (at) for (const q of list) { const e = Math.hypot(q.x - at[0], (q.y + 1.2 - at[1]) * 2, q.z - at[2]); if (e < d) { d = e; b = q; } } return b?.home; };
@@ -31,8 +33,10 @@ function live(places, h, family, number, day) {
   const clash = (q, take, from, until, who, shy = true) => { for (const b of busy) { if (b.until <= from || b.from >= until || b.who === who) continue; if (b.take.some(t => take.includes(t)) || shy && (q.shy?.has(b.q.id) || b.q === q && b.take.some(t => take.includes(t)))) return true; } return false; };
   const put = (w, from, until, d, q, clip, group = 0, part = 0) => { const s = { from, until, do: d, q, clip, part, group }; people[w].stays.push(s); if (q) busy.push({ from, until, q, take: part && q.take.length > 1 ? [q.take[part > 0 ? 0 : 1]] : q.take, who: w, do: d, group }); return s; };
 
-  // First of all the beds, because they are taken for hours.
-  const later = []; people.forEach((x, w) => { for (const [from, until, d, group = 0] of family.people[w].stays) { const n = x.nest; if ((d === DO.sleep || d === DO.inbed) && n) { const take = n.part && n.q.take.length > 1 ? [n.q.take[n.part > 0 ? 0 : 1]] : n.q.take; if (!clash(n.q, take, from, until, w, false)) { put(w, from, until, d, n.q, 'sleep', group, n.part); continue; } } later.push({ w, from, until, d: d === DO.sleep ? DO.nap : d, group }); } });
+  // First of all the beds, because they are taken for hours. Whoever has an exact spot in a film is there all day.
+  const later = []; people.forEach((x, w) => { if (x.spot) { const { at, heading = 0, seat = 0, clip = 'idle', on = {} } = x.spot, room = places.roomAt(...at), q = { id: -2 - w, home: h.id, room: room?.id ?? -1, kind: 'spot', x: at[0], y: room ? places.floorOf(room) : at[1], z: at[2], heading, up: seat, take: ['film' + w, ...Q.filter(o => o.room === room?.id && Math.hypot(o.x - at[0], o.z - at[2]) < .5).flatMap(o => o.take)], p: [0, 0], n: [0, 1], on }; for (const [from, until, d, group = 0] of family.people[w].stays) put(w, from, until, d, q, clip, group); return; } for (const [from, until, d, group = 0] of family.people[w].stays) { const n = x.nest; if ((d === DO.sleep || d === DO.inbed) && n) { const take = n.part && n.q.take.length > 1 ? [n.q.take[n.part > 0 ? 0 : 1]] : n.q.take; if (!clash(n.q, take, from, until, w, false)) { put(w, from, until, d, n.q, 'sleep', group, n.part); continue; } } later.push({ w, from, until, d: d === DO.sleep ? DO.nap : d, group }); } });
+  // Where coffee is made by hand, whoever has some in the morning makes it first, one after the other.
+  if (Q.some(q => q.kind === 'brew')) for (const e of later.filter(e => e.d === DO.coffee && e.from < MORNING).sort((a, b) => a.from - b.from || a.w - b.w)) { const until = Math.min(e.from + BREW, (e.from + e.until) / 2); if (later.some(o => o.d === DO.brew && o.from < until && o.until > e.from)) continue; later.push({ ...e, until, d: DO.brew }); e.from = until; }
   // Then everything else in the order in which it begins: everybody takes the best place that is free for as long as they need it.
   later.sort((a, b) => a.from - b.from || (a.d === DO.cook ? -1 : 0) - (b.d === DO.cook ? -1 : 0) || a.w - b.w);
   for (const e of later) {
@@ -63,11 +67,11 @@ function live(places, h, family, number, day) {
   for (const x of people) x.stays.sort((a, b) => a.from - b.from); return { id: h.id, family: number, people };
 }
 
-// Who sleeps where, for the whole day: couples in a wide bed, everybody else in a bed of their own as long as there are any, then children two in a wide bed, then the sofa, a bed on the floor, and at last whoever still has room beside them.
+// Who sleeps where, for the whole day: couples in a wide bed, the old before the young, everybody else in a bed of their own as long as there are any, then children two in a wide bed, then the sofa, a bed on the floor, and at last whoever still has room beside them.
 function nests(people, Q, rooms, day) {
   const beds = Q.filter(q => q.kind === 'bed' && !q.shut).map(q => ({ q, who: [] })), room = b => rooms.get(b.q.room), wide = b => b.q.places > 1, rank = b => (BEDROOM.test(room(b).name) ? 0 : 1) + (b.q.folds ? 2 : 0), done = new Set(), set = (w, b, part) => { people[w].nest = { q: b.q, part, number: b.q.id * 97 + day }; b.who.push(w); done.add(w); };
   const live = people.map((_, i) => i).filter(i => !people[i].guest); // guests who sleep do it on what is left
-  for (const w of live) { const m = people[w].mate; if (m < 0 || done.has(w) || done.has(m) || !people[m]) continue; const b = beds.filter(b => !b.who.length && wide(b)).sort((a, c) => rank(a) - rank(c) || c.q.wide - a.q.wide || a.q.id - c.q.id)[0]; if (b) { set(w, b, 1); set(m, b, -1); } }
+  for (const w of live.slice().sort((a, b) => (people[b].age > 67) - (people[a].age > 67) || a - b)) { const m = people[w].mate; if (m < 0 || done.has(w) || done.has(m) || !people[m]) continue; const b = beds.filter(b => !b.who.length && wide(b)).sort((a, c) => rank(a) - rank(c) || c.q.wide - a.q.wide || a.q.id - c.q.id)[0]; if (b) { set(w, b, 1); set(m, b, -1); } }
   const one = live.filter(w => !done.has(w)).sort((a, b) => (people[b].age > 17) - (people[a].age > 17) || people[b].age - people[a].age || a - b);
   for (const w of one) { const child = people[w].age < 18, b = beds.filter(b => !b.who.length).sort((a, c) => rank(a) - rank(c) || (child ? a.q.wide - c.q.wide : c.q.wide - a.q.wide) || a.q.id - c.q.id)[0]; if (b) set(w, b, wide(b) ? mix(people[w].p, 3) < .5 ? 1 : -1 : 0); }
   const share = (w, fits) => { const b = beds.filter(b => b.who.length === 1 && wide(b) && fits(people[b.who[0]])).sort((a, c) => Math.abs(people[a.who[0]].age - people[w].age) - Math.abs(people[c.who[0]].age - people[w].age) || a.q.id - c.q.id)[0]; if (b) set(w, b, -people[b.who[0]].nest.part || 1); return !!b; };
@@ -81,7 +85,7 @@ export function at(S, T) {
 }
 export function shape(h, x, s) {
   const q = s.q; if (!q) return { person: x.p, home: h.id, room: -1, place: null, act: DOING[s.do], clip: null, heading: 0, seat: 0, light: 0 };
-  let { x: X, z: Z, y } = q, on = s.clip ? sizes(s.clip, q) : {}, clip = s.clip; if (q.kind === 'bed' && s.part) { const n = x.nest; if (n && h.people.some(o => o !== x && o.nest?.q === q)) { clip = 'together'; Object.assign(on, { number: n.number, part: s.part, wide: q.wide }); } else { const e = s.part * q.wide / 4; X += Math.cos(q.heading) * -e; Z += Math.sin(q.heading) * e; on.wide = q.wide / 2; } } // half of a wide bed
+  let { x: X, z: Z, y } = q, on = q.on ?? (s.clip ? sizes(s.clip, q) : {}), clip = s.clip; if (q.kind === 'bed' && s.part) { const n = x.nest; if (n && h.people.some(o => o !== x && o.nest?.q === q)) { clip = 'together'; Object.assign(on, { number: n.number, part: s.part, wide: q.wide }); } else { const e = s.part * q.wide / 4; X += Math.cos(q.heading) * -e; Z += Math.sin(q.heading) * e; on.wide = q.wide / 2; } } // half of a wide bed
   return { person: x.p, home: h.id, room: q.room, place: q.id, act: DOING[s.do], clip, heading: q.heading, seat: q.up, light: lightOf(s.do), x: X, y: y + q.up, z: Z, on, kind: q.kind };
 }
 // What light the people in each room need after dark: the greatest of all who are in it, but none where somebody sleeps, unless the others there need it to see.
