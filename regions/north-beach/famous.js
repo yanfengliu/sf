@@ -10,6 +10,7 @@ import { COLUMNS as POSTERS, PYLONS, TOTEM, WEST, world as harry } from './harry
 import { CURB, RUN, STAIRS, at as tunnel } from './tunnel-plan.js';
 import { COLUMNS as PILLARS, TABLES as GAMES, at as portsmouth } from './portsmouth-plan.js';
 import { HYDE, TAYLOR } from './turntables-plan.js';
+import { DOORS as BOOKS, WALLS as LIBRARY } from './library-plan.js';
 import { AT as COIT, ENTRY } from '../../src/world/assets/landmarks/coit/plan.js';
 import { PARK } from '../../src/world/assets/hill/places.js';
 const ROOF = [[-4.38, 28.82], [-1.62, 28.82], [-4.38, 31.58], [-1.62, 31.58]].map(([x, z]) => [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => portsmouth(x + a * 0.1, z + b * 0.1)));
@@ -60,7 +61,9 @@ export default [
     ring: [[1215.26,699.35],[1228.22,777.68],[1289.68,767.52],[1276.73,689.18]], walls: [[[1226.89,750.64],[1229.6,767.02],[1233.25,766.41],[1230.54,750.04]], [[1247.97,748.52],[1248.15,749.61],[1249.24,749.43],[1249.06,748.34]], [[1242.69,763.74],[1242.82,764.53],[1244.1,764.31],[1243.97,763.53]], [[1231.37,710.65],[1231.48,711.28],[1232.56,711.1],[1232.46,710.47]], [[1218.04,707.05],[1218.31,708.73],[1219.54,708.52],[1219.26,706.85]], [[1269.06,757.45],[1269.75,761.59],[1275.08,760.71],[1274.39,756.57]], ...PLAY, ...ROOF], open: () => import('./portsmouth-square.js') },
   { id: 'turntable-hyde', name: 'Cable car turntable, Beach and Hyde Street', text: 'End of the Powell and Hyde line; the crew turns every car by hand\nNamed after Friedel Klussmann, who led the citizens that saved the cable cars in 1947', at: HYDE.at, ground: 8.6, r: 31, top: 4.6, flat: true, near: 3, face: [0.8, 0.6], free: true, walls: HYDE.lamps.map(([x, z]) => [[x - 0.2, z - 0.2], [x - 0.2, z + 0.2], [x + 0.2, z + 0.2], [x + 0.2, z - 0.2]]), open: () => import('./turntables.js').then(m => ({ default: m.default(HYDE) })) },
   { id: 'turntable-taylor', name: 'Cable car turntable, Bay and Taylor Street', text: 'End of the Powell and Mason line\nThe crew turns every car by hand', at: TAYLOR.at, ground: 3.9, r: 29, top: 2, flat: true, near: 3, face: [0.16, 0.99], free: true, walls: [], open: () => import('./turntables.js').then(m => ({ default: m.default(TAYLOR) })) },
+  { id: 'north-beach-library', name: 'North Beach Branch Library', text: 'Opened in 2014 on the triangle between Columbus Avenue, Lombard and Mason Street\nGlass on all three corners lets it glow after dark; architects: Leddy Maytum Stacy', at: [558.97, -126.8], ground: 10.4, r: 31, top: 9.9, flat: true, face: [-0.65, 0.76], free: true,
+    ring: LIBRARY, walls: [LIBRARY], doors: BOOKS.map(d => { const a = LIBRARY[d.side], b = LIBRARY[(d.side + 1) % 3]; return [a[0] + (b[0] - a[0]) * d.at, d.y, a[1] + (b[1] - a[1]) * d.at, d.side ? 80.4 : 220.5]; }), open: () => import('./library.js') },
   { id: 'coit', name: 'Coit Tower', text: 'Opened in October 1933 with money Lillie Hitchcock Coit had left to the city she loved\nArchitects: Arthur Brown Jr. and Henry Howard; raw concrete, 170 feet above its terrace\nIn 1934 some two dozen artists painted the walls inside', at: COIT, ground: 91, r: 12.7, top: 52.3, flat: true, face: [-0.256, -0.967], over: [[1205.87, -110.27]],
-    ring: ENTRY.ring, walls: [ENTRY.wall], doors: ENTRY.doors, open: () => import('../../src/world/assets/landmarks/coit/index.js') },
+    ring: ENTRY.ring, walls: [ENTRY.wall, ...ENTRY.beside], doors: ENTRY.doors, open: () => import('../../src/world/assets/landmarks/coit/index.js') },
   { id: 'pioneer-park', name: 'Pioneer Park', text: 'Given to the city in 1876 by citizens who had bought the hilltop together\nThe tower has stood in its middle since 1933', ...PARK, flat: true, near: 5, face: [0.966, -0.257], free: true, open: () => import('../../src/world/assets/hill/park.js') },
 ];

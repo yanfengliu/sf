@@ -92,5 +92,7 @@ drop.push([908.4, -755.6, 2], [919, -750.6, 2]); // Pier 39: two trees on the la
 // Harry Bridges Plaza: planes on both sides of the platforms and before the Ferry Building, measured one by one
 drop.push(...Array.from({ length: 12 }, (_, i) => -88 + i * 16).flatMap(u => [22, 38, 54].map(v => [...harry(u, v), 11.4])));
 add.push(...row('plane', PLANES.map(([u, v, h, r]) => [...harry(u, v), h, r])));
+drop.push([553.4, -133.5, 2], [547.9, -124.8, 0.5]); // the library on Columbus Avenue: machines on its roof the scan's reader took for a crown, and a street tree whose stem stood in the wall
+add.push(...row('afrocarpus', [[547.35, -124.15, 8.3, 2]], { street: true }));
 drop.push(...bare); // Portsmouth Square
 export default { drop, add };
