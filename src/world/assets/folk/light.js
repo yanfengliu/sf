@@ -15,7 +15,7 @@ void inRoom(vec3 c, vec3 N, float rough, vec3 E, vec3 glow) {
 }
 float fall(vec3 N) { return clamp(0.64 + dot(N, vec3(-0.16, 0.43, 0.24)), 0.2, 1.2); } // how much of it reaches a side turned towards N: most from above
 `;
-// The same three numbers for one place in the room, where a face near the lens has had them measured (room.here, face/index.js): they take the place of the average as they come in, and give it back when they get old.
-export function placed(l, room, now = performance.now()) { const a = asLight(l), h = room?.here; if (!a || !h || h.line !== room.room?.slot) return a; const k = Math.min(1, Math.max(0, (now - h.from) / 600)) * Math.min(1, Math.max(0, 3 - (now - h.at) / 1000)); return k > 0 ? a.map((v, c) => v + (h.l[c] - v) * k) : a; }
+// The same three numbers for one place in the room, where a face near the lens has had them measured (room.here, face/index.js): they take the place of the average by the share k, which grows while they are measured and shrinks afterwards.
+export function placed(l, room) { const a = asLight(l), h = room?.here; return a && h && h.k > 0 && h.line === room.room?.slot ? a.map((v, c) => v + (h.l[c] - v) * h.k) : a; }
 // Whatever somebody calls a light, as three numbers, or null for none.
 export function asLight(l) { if (l == null) return null; const a = Array.isArray(l) || ArrayBuffer.isView(l) ? [l[0], l[1], l[2]] : l.isColor ? [l.r, l.g, l.b] : [l.x, l.y, l.z]; if (!a.every(v => v >= 0 && v < Infinity)) throw new Error('not a light: ' + a); return a; }
