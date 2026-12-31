@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { FolkDraw, DRAW } from '../src/world/assets/folk/draw.js';
 import { Crowd } from '../src/world/assets/folk/crowd.js';
 import { Kit } from '../src/world/assets/folk/act/kit.js';
+import { GOODS, PAINT } from '../src/world/assets/folk/act/goods.js';
 import { ROW } from '../src/world/assets/folk/pose.js';
 
 const gl = { fenceSync() {}, flush() {}, getSyncParameter: () => 1, SIGNALED: 1, deleteSync() {} };
@@ -170,4 +171,19 @@ console.log('Everybody and what they hold in the light of their own room, nobody
     globalThis.Worker = class { postMessage() {} terminate() {} }; for (const t of due) if (t.on && t.ms === 60000) t.f(); due.length = 0; const long = F.settle([{ v: v(6), slot: 0, far: 1, gloves: null }]); await new Promise(r => was.set(r, 20)); const limit = due.filter(t => t.on && t.ms >= 20000 && t.ms <= 40000); assert(limit.length, 'a still does not wait for ever'); for (let i = 0; i < 4; i++) { for (const t of due.splice(0)) if (t.on) t.f(); await new Promise(r => was.set(r, 5)); } await within(long);
   } finally { globalThis.Worker = was.Worker; globalThis.setTimeout = was.set; globalThis.clearTimeout = was.clear; console.error = was.error; if (was.now) Object.defineProperty(performance, 'now', was.now); else delete performance.now; }
   console.log('The helper for hands: forgotten when its script does not load, asked again, gone after a minute without work, and nobody waits for it longer than half a minute.');
+}
+
+// Things in people's hands: a shape is built when somebody first holds the thing, the fine one when a lens comes near, each once, and it is the shape that goods.js describes, also after the buffer has grown. What shares the shapes (life/dishes.js) sees them all.
+{
+  const built = [], own = { ...GOODS }, ids = Object.keys(GOODS); for (const id of ids) GOODS[id] = fine => { built.push(id + (fine ? ' fine' : '')); return own[id](fine); };
+  try {
+    const cam = new THREE.PerspectiveCamera(70, 1, .1, 80), sun = new THREE.OrthographicCamera(-10, 10, 10, -10, .1, 80); for (const c of [cam, sun]) c.updateMatrixWorld();
+    const e = { camera: cam, shadows: { cams: [sun] }, opaque: new THREE.Scene(), casters: new THREE.Scene(), r: { extensions: { has: () => false }, getContext: () => ({}) } }, list = [], kit = new Kit(e, { draw: { out: new Float32Array(12), list } }), { geo } = kit, share = Object.assign(Object.create(Object.getPrototypeOf(kit)), { engine: e, num: kit.num, reach: kit.reach, geo, mat: kit.mat, start: kit.start, count: kit.count, room: 0, n: 0, crowd: { draw: { out: null, list } } }); share.need(8);
+    const hold = (id, z) => ({ far: 6, seed: 3, place: [0, 0, -z, 1, 0], count: 1, items: [{ id, bone: -1, tint: 0, was: new Float32Array(12), seen: -9, m: Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0) }] });
+    assert.equal(built.length, 0, 'nothing is built before somebody holds something'); assert(kit.view.geometry.index.count > 0);
+    list.push(hold('mug', 20)); kit.flush(); assert.deepEqual(built, ['mug']); kit.flush(); share.flush(); assert.equal(built.length, 1, 'only once'); list[0].place[2] = -2; kit.flush(); assert.deepEqual(built, ['mug', 'mug fine']); kit.main(); assert.equal(kit.view._multiDrawCount, 1); assert.equal(kit.view._multiDrawCounts[0], kit.count[kit.num.mug * 2]); assert(kit.view._multiDrawCounts[0] > 0);
+    let freed = 0; geo.addEventListener('dispose', () => freed++); list.length = 0; for (const id of ids) list.push(hold(id, 2)); share.flush(); kit.flush(); assert.equal(built.length, ids.length * 2); assert(freed > 0, 'what became too small is given back'); assert.equal(new Set(built).size, built.length);
+    const a = geo.attributes, X = geo.index.array; for (const id of ids) for (const plain of [0, 1]) { const s = own[id](!plain), k = kit.num[id] * 2 + plain, o = kit.start[k]; assert.equal(kit.count[k], s.T.length, id); let far = 0; for (let i = 0; i < s.T.length; i++) { const v = s.T[i], w = X[o + i], m = PAINT[s.M[v]]; for (let c = 0; c < 3; c++) { assert(Math.abs(a.position.array[w * 3 + c] - s.P[v * 3 + c]) < 1e-6, id); assert.equal(a.normal.array[w * 4 + c], Math.round(s.N[v * 3 + c] * 127) || 0, id); } assert.equal(a.aKind.array[w * 4], m.k ?? 0, id); assert.equal(a.aCol.array[w * 4 + 3], Math.round(m.r * 255), id); far = Math.max(far, Math.hypot(s.P[v * 3], s.P[v * 3 + 1], s.P[v * 3 + 2])); } assert(kit.reach[kit.num[id]] > far - 1e-6, id); }
+  } finally { Object.assign(GOODS, own); }
+  console.log(`Things in hands: none of the ${ids.length} is built before somebody holds it, each at each level once, and all are what they are meant to be.`);
 }
