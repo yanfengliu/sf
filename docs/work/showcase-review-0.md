@@ -90,19 +90,19 @@ All rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, r
 | F-60 | A yard file that is old or missing takes the steam of the city along, without a word | fixed, 17ab42b |
 | F-61 | The two on the cable of the bridge stand at its end for the rest of the day | fixed, 7e7307b, `tools/bridgetest.mjs` |
 | F-62 | Lotta's Fountain gets the murals of Coit Tower; a gap under the tower's collar | fixed, 1feb41d and 8bdc60f, `tools/hilltest.mjs` |
-| F-63 | 36 KB of roof models in the first bundle | in work |
+| F-63 | 36 KB of roof models in the first bundle | fixed, b08adfe and e7f7d53, `tools/rooftest.mjs`: eleven new checks failed before |
 | F-64 | Washing that is folded shrinks to a thread beyond 9 m, for everybody who looks into homes | in work |
 | F-65 | Folding is done inside wardrobes, above beds and half beside washing machines | in work |
 | F-66 | A film vehicle that fails while it is built leaves its parts in the city; after one failed load a film cannot open again | fixed, 45fad72 and e112281, `tools/cabintest.mjs` |
 | F-67 | Two helpers for hands and faces stay for the whole visit, and are kept when they are dead | in work |
 | F-68 | Beyond 9 m a spoon hops while the hand glides, and who helps with homework may lean the wrong way | in work |
 | F-69 | A program for lashes is built although they are switched off | in work |
-| F-70 | A walker of a film who joins between two ticks has no footprints yet: the picture throws | in work, blocks |
-| F-71 | A walker who arrives at an exact second may stand up to two metres ahead, so pieces recorded apart do not fit | in work |
+| F-70 | A walker of a film who joins between two ticks has no footprints yet: the picture throws | fixed, f2e2ba8 and bfcd87e, with checks that failed before |
+| F-71 | A walker who arrives at an exact second may stand up to two metres ahead, so pieces recorded apart do not fit | fixed, f2e2ba8 |
 | F-72 | Drivers and passengers never get their near faces: the head's place is kept in the vehicle's coordinates | fixed, b675602, with a check that failed before |
-| F-73 | Residents who sit pay for every prop of every pose, 1.6 MB | in work |
-| F-74 | Near hands and faces are never let go down to their limit; a body without skin tone throws | in work |
-| F-75 | The grown-up who helps with homework props a hand in the air beside the table | in work |
+| F-73 | Residents who sit pay for every prop of every pose, 1.6 MB | fixed, 781e3c6 |
+| F-74 | Near hands and faces are never let go down to their limit; a body without skin tone throws | fixed, 7e22fc4, 0833edf and b675602 |
+| F-75 | The grown-up who helps with homework props a hand in the air beside the table | fixed, cddd77c |
 | F-76 | On the bridge's cable: hands 75 mm too high at every band, and reaching 54 m away in the last step of a turn | in work |
 
 ## Found by the builders themselves

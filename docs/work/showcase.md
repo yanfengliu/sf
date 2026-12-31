@@ -68,7 +68,7 @@ On both stairs stand and climb about 120 visitors, taking pictures of each other
 
 ### 6. A day in four seconds, 36 to 45.8 s, 7:50 to 21:06
 
-- Straight up, past the bird. At 150 m the sun lets go: noon at 39.3 s, late afternoon at 40.5 s, sunset at 43.5 s. The lens gets longer all the while, and the Golden Gate Bridge comes up over the roofs, larger and larger, though we fly away from it (from 22 to 1,600 mm).
+- Straight up, past the bird. At 105 m a western gull hangs on the wind, 1.7 m from the lens: lens and time slow down beside it for two thirds of a second (37.5 to 38.15 s), it looks round at us, then the lens lets go of it and reaches out for the bridge. At 150 m the sun lets go: noon at 39.3 s, late afternoon at 40.5 s, sunset at 43.5 s. The lens gets longer all the while, and the Golden Gate Bridge comes up over the roofs, larger and larger, though we fly away from it (from 22 to 1,600 mm).
 - 39.5 to 44.2 s. The top of the south tower fills the picture above the running fog. The day runs while the lens reaches for it: shadows sweep over the Marina, the light goes from the face of the tower round to its side and behind it, two people walk down the main cable. It runs slower the lower the sun stands, for the sun goes down exactly behind the tower, as it does on 22 April and 20 August: half a degree wide, three quarters as high as the picture at 1600 mm, with seven pelicans in a line in front of it. The sun has its own day here (`sun` 112), the people below keep theirs.
 - The evening's people and cars take over here (second hidden change, at 40.7 s).
 - 44.2 to 46.5 s. The sun is in the fog. The lens lets go and we fly backwards, 1.8 km across the whole city, the bridge and the glow still in the middle of the picture, while the lamps come on below. From 45 s the parrot and five of its own follow us, their faces to the lens, against the last light.
@@ -153,7 +153,7 @@ Begun, `tools/film/sound.mjs`. It can only be measured here, nobody who builds i
 | 19.9 to 26.2 | the cable under the street, then the grip: a clatter with a ring to it | the bell, two and three strokes; people who hold on |
 | 26.2 to 30 | wings and wind over the roofs | cloth that flaps on a line |
 | 30 to 36.6 | the stream of coffee, every drop; at 33 wings, from behind over our heads | the room: a clock, a spoon on a cup, a page that is turned, the cat's purr; then the net in the wind |
-| 36 to 45.8 | wind in the cables of the bridge | a whole day in four seconds: gulls, a ferry, the horn, crickets |
+| 36 to 45.8 | wind on the way up, a hush beside the gull, then wind in the cables of the bridge | a whole day in four seconds: gulls, a ferry, the horn, crickets |
 | 45.8 to 52.8 | behind each window another evening, muffled by the pane | plates, cards on a table, a television, voices in the street |
 | 52.8 to 60 | the flock comes home: ninety voices, then a few, then one | the bridge hums; with the lid everything is still |
 
