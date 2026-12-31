@@ -4,6 +4,7 @@
 export const PARTS = {
   bridge: async sf => { (await import('./assets/landmarks/bridge/index.js')).open(sf); }, // its own steel, once a metre of it covers more than two pixels
   washing: async (sf, soft) => { const { Yards } = await import('./assets/yards.js'), y = new Yards(sf.engine); if (!await y.open(undefined, { soft, ground: sf.groundAt, roofs: () => sf.roofs?.blocks })) return; sf.yards = y; return () => y.update(sf.time, sf.day, sf.engine.camera.position); },
+  roofs: async sf => { await (await import('./assets/roofs.js')).open(sf, sf.engine); }, // chimneys, flues, skylights, terraces, cables and the surface of the roofs
   walls: async (sf, soft) => (await import('./buildings/walls.js')).open(sf, soft), // bricks one could touch, on the houses within some metres of the lens
 };
 
