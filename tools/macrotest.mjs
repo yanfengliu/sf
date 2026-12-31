@@ -106,6 +106,8 @@ async function check() {
   // Just below the horizon the direction opposite to the sun lies just above it.
   { const { Sky, SKY_SAMPLE, DISC } = await import('/src/engine/sky.js'), { Pass } = await import('/src/engine/common.js'), S = new Sky(r), t = new T.WebGLRenderTarget(64, 64, { ...near, format: T.RGBAFormat, type: T.FloatType, depthBuffer: false }), a = new Float32Array(64 * 64 * 4); S.setSun(new V(0.6, -0.007, 0.8).normalize()); S.update();
     const p = new Pass(SKY_SAMPLE + S.CLOUDS + DISC + 'in vec2 vUv; out vec4 o; uniform float uWay; void main() { vec2 q = (vUv - 0.5) * 0.02; o = vec4(sunDisc(normalize(uWay * uSun + vec3(0.8 * q.x, q.y, -0.6 * q.x)), 1e-4), 1.0); }', { ...S.u, ...S.disc, uWay: { value: 1 } }), most = way => { p.uniforms.uWay.value = way; p.render(r, t); gl.readPixels(0, 0, 64, 64, gl.RGBA, gl.FLOAT, a); return Math.max(...a.filter((_, i) => i % 4 < 3)); }; out.suns = [most(1), most(-1)]; r.setRenderTarget(null); t.dispose(); }
+  // The glow round the low sun is held back, that of the moon is not.
+  { const { Sky } = await import('/src/engine/sky.js'), S = new Sky(r), glow = (sun, moon) => { S.setSun(new V(...sun).normalize(), moon && { ...S.moon, dir: new V(...moon).normalize(), share: 2e-6 }); S.update(); return S.disc.uHalo.value.y / S.sunCol.y; }; out.halo = { sun: glow([0.6, 0.02, 0.8]), noon: glow([0.6, 1, 0.8]), moon: glow([0.6, -0.5, 0.8], [-0.5, 0.6, 0.2]) }; r.setRenderTarget(null); }
   out.gl = gl.getError(); r.dispose(); return out;
 }
 
@@ -133,5 +135,6 @@ try {
   { const l = o.local; console.log(`a window five stops above the room: the room gets ${l.room.toFixed(2)} stops at the frame, ${l.roomFar.toFixed(2)} far from it, the window ${l.window.toFixed(2)} and ${l.windowFar.toFixed(2)}; while the picture moves that changes by ${l.moves.toFixed(3)}; ${l.ms.toFixed(3)} ms`); assert(Math.abs(l.room - l.roomFar) < 0.12 && Math.abs(l.window - l.windowFar) < 0.12, 'a halo along the frame'); assert(l.moves < 0.05, 'brightness pumps while the picture moves'); }
   for (const c of o.corners) { console.log(`${c.wide * 100} cm wide at x ${c.x}: corners are off by ${c.old.mean.toFixed(2)} px (${c.old.max.toFixed(2)} at most), ${c.near.mean.toFixed(2)} (${c.near.max.toFixed(2)}) in a picture from very near, ${c.rel.mean.toFixed(3)} (${c.rel.max.toFixed(3)}) with emitRel`); assert(c.rel.max < 0.1 && c.near.max <= c.old.max * 1.05); }
   console.log(`the sun below the horizon: ${o.suns[0].toExponential(1)} where it stands, ${o.suns[1]} opposite`); assert(o.suns[0] > 0 && o.suns[1] === 0, 'a second sun opposite the real one');
+  console.log(`glow against light: ${o.halo.noon.toFixed(2)} round the sun at noon, ${o.halo.sun.toFixed(2)} when it is low, ${o.halo.moon.toFixed(2)} round the moon`); assert(Math.abs(o.halo.noon - 1) < 0.02 && Math.abs(o.halo.moon - 1) < 0.02 && o.halo.sun < 0.9, 'the glow round the moon is held back');
   console.log('macrotest passed');
 } finally { clearTimeout(timer); try { await context?.close(); } finally { await browser?.close(); } }
