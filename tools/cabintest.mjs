@@ -6,6 +6,7 @@ import { preset } from '../src/world/decals.js';
 import { SPECS } from '../src/world/assets/cars/specs.js';
 import { build } from '../src/world/assets/cars/model.js';
 import { cabin } from '../src/world/assets/cars/cabin.js';
+import { opened, aired } from '../src/world/assets/cars.js';
 import { THROUGH, LOOKS, HEADS, bow } from '../src/world/assets/cars/through.js';
 import { glance, lids } from '../src/world/assets/cars/glance.js';
 import { leverAt, moves, onLever, PIVOT, LENGTH } from '../src/world/assets/cablecar/lever.js';
@@ -70,6 +71,9 @@ await part('windows', () => {
   ev = cabin(SPECS.find(o => o.name === 'ev'), build, { fl: 1, fr: 1 }); const near = g => within(flat(g), [-1.2, 1.0, -0.4], [1.2, 1.5, 0.7]), solid = [near(ev.body), near(ev.inside)], glass = near(ev.glass), across = { left: [-1.2, -0.56], right: [0.56, 1.2] }; let holes = 0;
   for (let z = -0.27; z <= 0.06; z += 0.033) for (let y = 1.07; y <= 1.36; y += 0.029) for (const [side, [a, b]] of Object.entries(across)) { for (const m of solid) assert.equal(meets(m, y, z, a, b), 0, `something stands in the open window, ${side}, at ${y.toFixed(2)} ${z.toFixed(2)}`); assert.equal(meets(glass, y, z, a, b), 0, `glass in an open window, ${side}`); holes++; }
   for (const [side, [a, b]] of Object.entries(across)) assert(meets(glass, 1.25, 0.6, a, b) > 0, `the rear window is shut, ${side}`); say.push(`${holes} lines through the open front windows`);
+  // Traffic: the pane of the driver is left out of the glass, the door has a hole behind it, the other panes stay
+  const o = SPECS.find(o => o.name === 'sedan'), b = build(o, 0, { wheels: false }), body = within(flat(b.solid.geometry()), [-1.2, 0.95, -0.7], [1.2, 1.4, 0.2]), pane = flat(opened('sedan', b.glass.geometry(), ['fl'])); for (let z = -0.28; z <= 0.05; z += 0.055) for (let y = 1.02; y <= 1.24; y += 0.04) { assert.equal(meets(body, y, z, -1.2, -0.56) + meets(pane, y, z, -1.2, -0.56), 0, `traffic: something stands in the open window at ${y.toFixed(2)} ${z.toFixed(2)}`); assert(meets(pane, y, z, 0.56, 1.2) > 0, 'traffic: the window on the other side is shut'); }
+  const share = (hour, day) => { let n = 0; for (let i = 0; i < 4000; i++) if (aired((i * 0.61803) % 1, { hour, day })) n++; return n / 4000; }; assert(share(14, 255) > 0.10 && share(14, 255) < 0.18 && share(8.2, 179) === 0 && share(12, 15) < 0.05, 'who drives with a window down');
 });
 const wheelTurn = -0.115 * 13, onRim = (a, w) => ([x, y, z]) => { const u = x * cos(w) - y * sin(w), v = x * sin(w) + y * cos(w), [cx, cy, cz] = ev.rim.at; return [cx + u, cy + v * cos(a) - z * sin(a), cz + v * sin(a) + z * cos(a)]; };
 await part('wheel', () => {

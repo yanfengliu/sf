@@ -42,10 +42,21 @@ export function carModels({ only = carNames, steer = 0, far = FAR } = {}) {
   return only.map(name => { const mat = assetMaterial({ instanced: true }), L = model(name)[steer]; return { ...size(spec(name)), steer, opts: { shadowBias: 2.5 }, lods: far.map((f, k) => ({ ...L[k], mat, far: f })) }; });
 }
 
-// One car in pieces for traffic: the body with its glass, one wheel, and where the four wheels sit. The wheel's axle runs along x with its face towards +x.
-export function carParts(name, { lod = 0 } = {}) {
-  const o = spec(name), b = model(name).parts[Math.min(2, lod)]; return { ...size(o), ...b, radius: o.tyre.R, wheels: b.axles.flatMap(([x, R, z]) => [1, -1].map(side => ({ x: side * x, y: R, z, side, front: z < 0 }))) };
+// Its glass without the panes of some doors. A corner of such a pane says in aUv.x which door it belongs to (model.js); left is the side of whoever drives, -x.
+const airy = new Map();
+export function opened(name, g, open) {
+  const key = name + open.join(); if (airy.has(key)) return airy.get(key); const P = g.attributes.position.array, U = g.attributes.aUv.array, I = g.index.array, keep = []; for (let i = 0; i < I.length; i += 3) { const v = I[i], door = Math.round(U[v * 4] / 4096); if (!door || !open.includes('fr'[door - 1] + (P[v * 3] < 0 ? 'l' : 'r'))) keep.push(I[i], I[i + 1], I[i + 2]); }
+  const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) o.setAttribute(k, a); o.setIndex(new THREE.BufferAttribute(I.constructor.from(keep), 1)); o.boundingSphere = g.boundingSphere; o.boundingBox = g.boundingBox; airy.set(key, o); return o;
 }
+// One car in pieces for traffic: the body with its glass, one wheel, and where the four wheels sit. The wheel's axle runs along x with its face towards +x.
+// open: the panes that are down, of 'fl', 'fr', 'rl', 'rr': the glass of level 0 has none there, and the door has a real opening. aired() says who drives like that.
+export function carParts(name, { lod = 0, open = null } = {}) {
+  const o = spec(name), b = { ...model(name).parts[Math.min(2, lod)] }; if (open?.length && !lod) b.glass = opened(name, b.glass, open); return { ...size(o), ...b, radius: o.tyre.R, wheels: b.axles.flatMap(([x, R, z]) => [1, -1].map(side => ({ x: side * x, y: R, z, side, front: z < 0 }))) };
+}
+// Which windows are down in a car with this seed (0 to 1), at this hour of this day: null, or a list for carParts. One driver in seven on a warm afternoon in September, hardly anybody on a winter morning; the same car always answers the same.
+const mild = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+export const AIRED = [['fl'], ['fl', 'fr']];
+export function aired(seed, { hour = 14, day = 250 } = {}) { const warm = mild(9, 13, hour) * (1 - mild(17.5, 21, hour)) * (0.25 + 0.75 * mild(-0.4, 0.8, Math.cos((day - 255) / 365 * 2 * Math.PI))), u = (seed * 61.803 + 0.137) % 1; return u < 0.105 * warm ? AIRED[0] : u < 0.145 * warm ? AIRED[1] : null; }
 // Its tyres: radius, radius of the rim, half the width.
 export const tyreOf = name => { const t = spec(name).tyre; return [t.R, t.rim, t.w / 2]; };
 // Where its lamps are, once prepareCars() is through: { front, rear }, each [[x, y, z, radius]] for the right side; the left side mirrors them.
