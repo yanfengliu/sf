@@ -45,7 +45,7 @@ export class Roost extends Levels {
     await this.stand(got, [['wood', u => gMaterial({ name: 'roost-wood', vert: TOP_V, frag: TOP_F, shadowFrag: TOP_S, uniforms: u, side: THREE.DoubleSide })]], { uLean: v3(2), uOwn: v3(BOUGHS_AT_MOST * 2), uGusts: { value: new THREE.Vector2(1, 1) }, uFoot: { value: FOOT } });
     const c = new Crown(e, this, got.crown); await c.ready; this.crown = c; return this;
   }
-  main(cam) { super.main(cam); if (!this.crown) return; const see = Math.min(1.5, Math.tan(cam.fov * Math.PI / 360) / Math.tan(25 * Math.PI / 180)), d = this.far(cam.position) * see, F = this.shown; this.crown.main(d, see, F[2] || F[1] ? 1 : F[0]); }
+  main(cam) { super.main(cam); if (!this.crown) return; const see = Math.min(1.5, Math.tan(cam.fov * Math.PI / 360) / Math.tan(25 * Math.PI / 180)), p = cam.position, F = this.shown; this.crown.main([p.x - ORIGIN[0], p.y - ORIGIN[1], p.z - ORIGIN[2]], see, F[2] || F[1] ? 1 : F[0]); }
   shadow(cam, eye) { super.shadow(cam, eye); const on = l => this.casts[l].some(o => o.visible); this.crown?.shadow(on(2) || on(1), on(0)); }
 }
 let open = null;
