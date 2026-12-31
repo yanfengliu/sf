@@ -77,7 +77,7 @@ export function roof(f, C, K) {
 
 // ---- the floor: carpet, a rise towards the pedals, mats with a sewn edge
 export function floor(f, C, K) {
-  const y = K.floor, z0 = K.zs - 0.03, z1 = K.bench ? K.bench[0] + 0.10 : K.seat[0] + 0.5, toe = K.wheel[2] - 0.30, rise = z => 0.34 * smooth(toe, z0 - 0.10, z) ** 1.0, W = 0.80; f.now = C.carpet; f.sheet(steps(-1, 1, 60), steps(z0, z1, 60), (u, z) => { const x = u * min(W, K.side(z, y + 0.12)[0] - 0.052); return [x, y - 0.006 + rise(z) + 0.03 * smooth(0.17, 0.12, abs(x)), z]; }, { toward: [0, 2, 0] });
+  const y = K.floor, z0 = K.zs - 0.03, z1 = K.bench ? K.bench[0] + 0.10 : K.seat[0] + 0.5, toe = K.wheel[2] - 0.38, rise = z => 0.34 * smooth(toe, z0 - 0.10, z) ** 1.0, W = 0.80; f.now = C.carpet; f.sheet(steps(-1, 1, 60), steps(z0, z1, 60), (u, z) => { const x = u * min(W, K.side(z, y + 0.12)[0] - 0.052); return [x, y - 0.006 + rise(z) + 0.03 * smooth(0.17, 0.12, abs(x)), z]; }, { toward: [0, 2, 0] });
   for (const s of [-1, 1]) { f.now = C.mat; f.pad((x, z) => [x, y - 0.004 + rise(z), z, 0, 1, 0], [s * K.px - 0.20, s * K.px + 0.20], [toe - 0.10, K.seat[0] - 0.28], { r: 0.004, high: () => 0.007, skirt: 0.004, du: 0.03, dv: 0.03 }); f.now = C.rubber; f.tube([[-0.198, toe - 0.098], [0.198, toe - 0.098], [0.198, K.seat[0] - 0.282], [-0.198, K.seat[0] - 0.282]].flatMap((p, i, L) => dense([p, L[(i + 1) % 4]], 0.03).slice(0, -1)).map(([x, z]) => [s * K.px + x, y + 0.002 + rise(z), z]), 0.0035, { ring: true, sides: 8, up: [0, 1, 0] }); }
 }
 

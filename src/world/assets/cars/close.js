@@ -29,14 +29,17 @@ void main() {
 #endif
 }`;
 
+// Turning, and where a finger has been: also for the polish over it (polish.js).
+export const HAND = /* glsl */`vec2 spin(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+float touch(vec2 p) { vec2 g = p / 0.034, c = floor(g), o = hash22(c + 11.0); if (hash12(c + 4.0) < 0.55) return 0.0; vec2 d = spin((g - c - 0.3 - 0.4 * o) * 0.034, o.x * 6.28) / vec2(0.0062, 0.0088); float r = length(d), w = 0.5 + 0.5 * cos((length(d * vec2(6.2, 8.8) + vec2(2.0, 5.0) + 0.8 * vnoise(p * 300.0))) * 6.28 / 0.47); return (1.0 - smoothstep(0.7, 1.0, r)) * (0.35 + 0.65 * w); }
+`;
 const FRAG = /* glsl */`
 in vec3 vObj, vNo, vLoc; in vec4 vCol; flat in vec4 vMat; in float vWear; in vec2 vUv; flat in float vFade; uniform sampler2D tSheet; uniform mat4 modelMatrix;
 bool faded(float f) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); return vFade > 0.0 ? n > vFade : n < -vFade; }
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 float seen(float size, float px) { return 1.0 - smoothstep(size * 0.3, size * 1.0, px); }
 vec3 cell(vec2 p) { vec2 i = floor(p), f = p - i; float a = 8.0, b = 8.0, id = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + 0.12 + 0.76 * hash22(i + g) - f; float d = dot(r, r); if (d < a) { b = a; a = d; id = hash12(i + g + 7.7); } else if (d < b) b = d; } return vec3(sqrt(a), sqrt(b), id); }
-vec2 spin(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
-float streak(vec2 p, float l, float w) { return vnoise(vec2(p.x / l, p.y / w)); }
+${HAND}float streak(vec2 p, float l, float w) { return vnoise(vec2(p.x / l, p.y / w)); }
 // One flock of short hairs lying every way
 float hairs(vec2 p, float w) { return max(max(streak(spin(p, 0.4), w * 14.0, w), streak(spin(p, 1.5), w * 11.0, w)), streak(spin(p, 2.5), w * 17.0, w)); }
 // Cloth of yarns over and under each other: x height, y number of the yarn on top, z 1 where the one along x is
@@ -72,8 +75,6 @@ float high(int k, vec3 q, float px, float a, float wear) {
 // Dust: a veil, grains, now and then a fibre. How much of the surface it covers
 float dust(vec2 p, float px) { float d = 0.018 + 0.030 * smoothstep(0.30, 0.80, vnoise(p * 9.0) * 0.5 + vnoise(p * 41.0) * 0.3 + vnoise(p * 190.0) * 0.2); for (int i = 0; i < 2; i++) { float s = i == 0 ? 0.0042 : 0.0017; vec2 g = p / s + float(i) * 17.3, c = floor(g), o = hash22(c); float r = (0.10 + 0.16 * hash12(c + 5.0)) * (i == 0 ? 0.35 : 0.42), on = step(0.62, hash12(c + 9.0)); d = max(d, on * seen(0.0009, px) * (1.0 - smoothstep(r * 0.6, r, length((g - c - 0.25 - 0.5 * o) * vec2(1.0, 0.7 + 0.6 * o.x))))); }
   vec2 g = p / 0.021, c = floor(g), o = hash22(c + 3.0), l = spin(g - c - 0.5, o.x * 6.28); if (o.y > 0.70) { float b = l.y - 0.10 * sin(l.x * 9.0 + o.x * 40.0); d = max(d, seen(0.00035, px) * step(abs(l.x), 0.13 + 0.13 * o.x) * (1.0 - smoothstep(0.0016, 0.0045, abs(b)))); } return d; }
-// Where a finger has been
-float touch(vec2 p) { vec2 g = p / 0.034, c = floor(g), o = hash22(c + 11.0); if (hash12(c + 4.0) < 0.55) return 0.0; vec2 d = spin((g - c - 0.3 - 0.4 * o) * 0.034, o.x * 6.28) / vec2(0.0062, 0.0088); float r = length(d), w = 0.5 + 0.5 * cos((length(d * vec2(6.2, 8.8) + vec2(2.0, 5.0) + 0.8 * vnoise(p * 300.0))) * 6.28 / 0.47); return (1.0 - smoothstep(0.7, 1.0, r)) * (0.35 + 0.65 * w); }
 
 void main() {
   if (vFade < 0.999 && faded(uFrameNo)) discard;
@@ -95,9 +96,9 @@ void main() {
   else if (k == ${F.CHROME}) { rough = sat(rough + 0.10 * touch(p) + 0.05 * big * mid); }
   else if (k == ${F.BRASS}) { float t = sat(a * 1.25 + 0.75 * (big - 0.5) + 0.30 * (mid - 0.5) - 1.1 * wear + 0.10); c = mix(c, c * vec3(0.30, 0.24, 0.20) + vec3(0.012, 0.008, 0.004), t * 0.85); float f = touch(p); c = mix(c, c * vec3(0.72, 0.62, 0.50), f * 0.5 * (1.0 - t)); rough = sat(mix(rough, 0.55, t) + 0.14 * f + 0.06 * (mid - 0.5)); metal *= 1.0 - 0.35 * t; }
   else if (k == ${F.IRON}) { float b = chips(p, wear, a), rim = b * (1.0 - smoothstep(0.55, 0.98, chips(p, wear * 0.93, a))); vec3 bare = mix(vec3(0.115, 0.105, 0.098), vec3(0.17, 0.075, 0.03), smoothstep(0.35, 0.75, vnoise(p * 410.0))); c = mix(c * (0.92 + 0.14 * big), bare, b); c = mix(c, vec3(0.20, 0.17, 0.13), rim * 0.7); rough = mix(sat(rough + 0.10 * (mid - 0.5)), 0.52, b); metal = mix(metal, 0.65, b); }
-  else if (k == ${F.OAK}) { vec4 w = oak(q, px); float bn = bareness(q, wear, a), b = smoothstep(-0.035, 0.035, bn), thin = smoothstep(-0.17, 0.0, bn), fib = w.z - 0.5; vec3 v = c * (1.06 - 0.26 * w.x + 0.24 * fib + 0.22 * w.w) * (0.86 + 0.28 * big); v *= 1.0 - 0.62 * w.y; v = mix(v, vec3(dot(v, vec3(0.45, 0.45, 0.10))) * vec3(1.30, 0.95, 0.62), thin * 0.55); vec3 g = mix(vec3(0.225, 0.152, 0.088), vec3(0.140, 0.116, 0.092), 0.25 + 0.7 * big) * (1.08 - 0.30 * w.x + 0.42 * fib) * (1.0 - 0.55 * w.y); float rim = b * (1.0 - smoothstep(0.02, 0.09, bn)); c = mix(v, g, b); c = mix(c, c * 0.55, rim * 0.6 * seen(0.0015, px)); rough = mix(sat(rough + 0.16 * (mid - 0.5) + 0.12 * w.y + 0.10 * touch(p) + 0.22 * thin), 0.86, b); }
+  else if (k == ${F.OAK}) { vec4 w = oak(q, px); float bn = bareness(q, wear, a), b = smoothstep(-0.035, 0.035, bn), thin = 0.35 * smoothstep(-0.46, -0.08, bn) + 0.65 * smoothstep(-0.17, 0.0, bn), fib = w.z - 0.5, way = q.y + 0.71 * q.z, band = vnoise(vec2(q.x * 1.9, way * 44.0)) - 0.5; vec3 v = c * (1.10 - 0.40 * w.x + 0.36 * fib + 0.24 * w.w + 0.34 * band) * (0.86 + 0.28 * big); v *= 1.0 - 0.72 * w.y; v = mix(v, dot(v, vec3(0.45, 0.45, 0.10)) * vec3(1.74, 1.36, 0.96), thin * 0.62); /* where hands go the varnish is thin, pale and dull */ vec3 g = mix(vec3(0.225, 0.152, 0.088), vec3(0.140, 0.116, 0.092), 0.25 + 0.7 * big) * (1.08 - 0.30 * w.x + 0.42 * fib) * (1.0 - 0.55 * w.y); float rim = b * (1.0 - smoothstep(0.02, 0.09, bn)); c = mix(v, g, b); c = mix(c, c * 0.55, rim * 0.6 * seen(0.0015, px)); rough = mix(sat(rough + 0.16 * (mid - 0.5) + 0.12 * w.y + 0.10 * touch(p) + 0.22 * thin), 0.86, b); }
   else if (k == ${F.RUBBER}) { c *= 0.88 + 0.2 * big; c = mix(c, vec3(0.13, 0.125, 0.115), 0.16 * mid + 0.22 * wear * big); rough = sat(rough + 0.08 * (mid - 0.5)); }
-  else if (k == ${F.WEB}) { float s = mod(floor(q.y / 0.0047 + 100.5), 2.0) * 2.0 - 1.0, d = (q.x + s * q.y * 1.1) / 0.00105, v = seen(0.00105, px); c *= mix(0.92, 0.72 + 0.36 * (0.5 + 0.5 * cos(2.0 * PI * d)), v) * (0.92 + 0.14 * vnoise(vec2(q.x * 60.0, q.y * 2100.0))); rough = 0.78; }
+  else if (k == ${F.WEB}) { float s = mod(floor(q.y / 0.0047 + 100.5), 2.0) * 2.0 - 1.0, d = (q.x + s * q.y * 1.1) / 0.00105, v = seen(0.00105, px); c *= mix(0.92, 0.72 + 0.36 * (0.5 + 0.5 * cos(2.0 * PI * d)), v) * (0.92 + 0.14 * vnoise(vec2(q.x * 60.0, q.y * 2100.0))); rough = 0.9; }
   else if (k == ${F.THREAD}) { float t = abs(sin(PI * (q.x + q.y * 0.9) / 0.00062)); c *= mix(0.95, 0.60 + 0.50 * t, seen(0.0005, px)) * (0.88 + 0.24 * hash12(vec2(floor(q.z * 97.0), 2.0))); rough = 0.60; }
   else if (k == ${F.SCREEN}) { // aux: how bright; metal: its glass is cracked. What shines is stored as a dark colour times a large number, so that daylight does not make the picture white.
     vec3 t = textureGrad(tSheet, vUv, tx * 0.6, ty * 0.6).rgb; float f = touch(p), crack = 0.0; if (metal > 0.5) { vec2 u = vUv + vec2(${(384 / 2048).toFixed(6)}, 0.0); float e = 1.0 / 2048.0; crack = textureGrad(tSheet, u, tx, ty).r; vec2 s = vec2(textureGrad(tSheet, u + vec2(e, 0.0), tx, ty).r - textureGrad(tSheet, u - vec2(e, 0.0), tx, ty).r, textureGrad(tSheet, u - vec2(0.0, e), tx, ty).r - textureGrad(tSheet, u + vec2(0.0, e), tx, ty).r); vec3 T = ox * ty.y - oy * tx.y; if (dot(T, T) > 1e-24) { T = normalize(T); n = normalize(n - 0.55 * (s.x * T + s.y * cross(n, T)) + (hash12(vec2(cell(p / 0.011).z * 91.0, 1.0)) - 0.5) * 0.010 * T); } }
@@ -109,7 +110,7 @@ void main() {
 
   if (k == ${F.SOFT} || k == ${F.HARD} || k == ${F.GLOSS} || k == ${F.RUBBER} || k == ${F.IRON} || k == ${F.SCREEN}) { float d = dust(p + 0.013, px) * smoothstep(0.35, 0.9, up) * sat(vCol.a * 3.0); c = mix(c, vec3(0.30, 0.285, 0.26), d); rough = mix(rough, 0.9, d); metal *= 1.0 - d; glow *= 1.0 - d; }
   rough = sqrt(sat(rough * rough + slope * slope + min(0.25 * dot(fn, fn), 0.12))); // a sharp edge or a thread less than a point wide has light from many sides
-  writeG(c, normalize(mat3(modelMatrix) * n), rough, metal, ${FLAG.DEFAULT}.0, glow, ao);
+  writeG(c, normalize(mat3(modelMatrix) * n), rough, metal, k == ${F.WEB} ? ${FLAG.CLOTH}.0 : ${FLAG.DEFAULT}.0, glow, ao); // a belt is cloth: grey in the sun and the same grey in the shade, without a shine of its own
 }`;
 
 const kept = new Map();

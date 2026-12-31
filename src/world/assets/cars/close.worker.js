@@ -13,7 +13,7 @@ import { SHEET as WIDE, print } from '../cablecar/prints.js';
 const JOBS = {
   // number: the sheet of that cable car, without one the sheet of the cars
   async sheet({ number } = {}) { const n = number ? WIDE : SHEET, c = new OffscreenCanvas(n, n), x = c.getContext('2d'); if (number) print(x, number); else paint(x); return createImageBitmap(c, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); },
-  car({ name, rects, down }) { const t = performance.now(), o = SPECS.find(s => s.name === name); preset(rects); const out = cabin(o, build, down); forget([o]); out.body = flat(out.body.geometry()); out.glass = flat(out.glass.geometry()); out.ms = Math.round(performance.now() - t); return out; },
+  car({ name, rects, down }) { const t = performance.now(), o = SPECS.find(s => s.name === name); preset(rects); const out = cabin(o, build, down); forget([o]); out.body = flat(out.body.geometry()); out.glass = flat(out.glass.geometry()); out.tyre = flat(out.tyre); out.ms = Math.round(performance.now() - t); return out; },
   // The open part of a cable car.
   cab({ number, rects }) { const t = performance.now(); preset(rects); const out = cab(number); out.body = flat(out.body); out.ms = Math.round(performance.now() - t); return out; },
   // Trunk and thighs of those who sit in a car, for their belts: the page itself hands all it knows about bodies to the graphics card and forgets it.

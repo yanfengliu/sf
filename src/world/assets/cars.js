@@ -46,6 +46,8 @@ export function carModels({ only = carNames, steer = 0, far = FAR } = {}) {
 export function carParts(name, { lod = 0 } = {}) {
   const o = spec(name), b = model(name).parts[Math.min(2, lod)]; return { ...size(o), ...b, radius: o.tyre.R, wheels: b.axles.flatMap(([x, R, z]) => [1, -1].map(side => ({ x: side * x, y: R, z, side, front: z < 0 }))) };
 }
+// Its tyres: radius, radius of the rim, half the width.
+export const tyreOf = name => { const t = spec(name).tyre; return [t.R, t.rim, t.w / 2]; };
 // Where its lamps are, once prepareCars() is through: { front, rear }, each [[x, y, z, radius]] for the right side; the left side mirrors them.
 export const carLamps = name => made?.get(name)?.lamps ?? null;
 const _a = new THREE.Matrix4(), _r = new THREE.Matrix4();

@@ -94,6 +94,8 @@ function pose(S, M, o, back) {
   const n = S.n; if (Y.length < n * 3) Y = new Float64Array(n * 3); const put = (x, y, z, i) => { const q = back; if (q) { Y[i] = q[0] * x + q[4] * y + q[8] * z + q[12]; Y[i + 1] = q[1] * x + q[5] * y + q[9] * z + q[13]; Y[i + 2] = q[2] * x + q[6] * y + q[10] * z + q[14]; } else { Y[i] = x; Y[i + 1] = y; Y[i + 2] = z; } }, X = S.X;
   if (!M) for (let i = 0; i < n * 3; i++) Y[i] = X[i]; else for (let i = 0; i < n; i++) { const a = X[i * 3], b = X[i * 3 + 1], c = X[i * 3 + 2]; let x = 0, y = 0, z = 0; for (let j = 0; j < 4; j++) { const w = S.w[i * 4 + j]; if (!w) continue; const k = o + S.bone[i * 4 + j] * 12; x += w * (M[k] * a + M[k + 1] * b + M[k + 2] * c + M[k + 3]); y += w * (M[k + 4] * a + M[k + 5] * b + M[k + 6] * c + M[k + 7]); z += w * (M[k + 8] * a + M[k + 9] * b + M[k + 10] * c + M[k + 11]); } put(x, y, z, i * 3); }
 }
+// How far behind the middle of the wheel whoever drives sits, by the length of their arms: their elbows are then bent by 60 degrees and their back lies in the seat.
+export const behind = b => 0.30 + 0.94 * (b.arm[0].L1 + b.arm[0].L2 - 0.494);
 // The highest spot of head and hair, in the metres of the car (up only).
 export const crownOf = (S, M, o = 0) => { const [b, [x, y, z]] = S.crown, k = o + b * 12 + 4; return M[k] * x + M[k + 1] * y + M[k + 2] * z + M[k + 3]; };
 export function leanOn(h, S, M, o = 0, back = null) {

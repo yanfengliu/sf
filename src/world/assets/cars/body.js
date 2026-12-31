@@ -6,9 +6,9 @@ export const M = {
   paint: mat({ color: '#ffffff', rough: 0.4, metal: 0.22, kind: 'PAINT', tint: 1 }), dark: mat({ color: '#141414', rough: 0.9, kind: 'INTERIOR' }), black: mat({ color: '#191a1b', rough: 0.6 }), gloss: mat({ color: '#141415', rough: 0.14, kind: 'PAINT' }), rubber: mat({ color: '#1b1b1b', rough: 0.82 }), trim: mat({ color: '#262728', rough: 0.74 }),
   chrome: mat({ color: '#d4d6d8', rough: 0.12, metal: 1 }), satin: mat({ color: '#a9abad', rough: 0.35, metal: 0.9 }), glass: mat({ color: '#c0d8cc', kind: 'GLASS', rough: 0.04 }), privacy: mat({ color: '#2a3a34', kind: 'GLASS', rough: 0.04 }), lens: mat({ color: '#ffffff', kind: 'GLASS', rough: 0.04 }), pane: mat({ color: '#2b3335', kind: 'GLASS', rough: 0.04 }),
 };
-Object.assign(E, { BELT: 9, SCREEN: 10, DITCH: 11, SEAM: 12 });
+Object.assign(E, { BELT: 9, SCREEN: 10, DITCH: 11, SEAM: 12, BOWL: 13 });
 const G0 = 0.0044; // half a shut line plus the rolled edge
-const EDGE = { [E.GAP]: G0, [E.FINE]: G0, [E.SEAM]: 0.0032, [E.ARCH]: 0.004, [E.WIN]: 0.003, [E.BELT]: 0.003, [E.SCREEN]: 0.003, [E.LAMP]: 0.0024, [E.HOLE]: 0.004, [E.UNDER]: 0.008, [E.DITCH]: 0.012 };
+const EDGE = { [E.GAP]: G0, [E.FINE]: G0, [E.SEAM]: 0.0032, [E.ARCH]: 0.004, [E.WIN]: 0.003, [E.BELT]: 0.003, [E.SCREEN]: 0.003, [E.LAMP]: 0.0024, [E.HOLE]: 0.004, [E.UNDER]: 0.008, [E.DITCH]: 0.012, [E.BOWL]: 0.005 };
 const P = -1, K = M.dark, B = M.black, R = M.rubber;
 export const STYLE = {
   [E.GAP]: [[0.0016, -0.001, 0.7, 0.7, P], [0.0022, -0.006, 1, 0.1, K], [0.0098, -0.0105, 0.2, 1, K]],
@@ -21,6 +21,7 @@ export const STYLE = {
   [E.HOLE]: [[0.0026, -0.0014, 0.7, 0.7, P], [0.004, -0.007, 1, 0, P], [0.004, -0.045, 1, 0, K]],
   [E.UNDER]: [[0.005, -0.003, 0.7, 0.7, P], [0.008, -0.012, 1, 0, P], [0.008, -0.07, 1, 0, K]],
   [E.SOFT]: [[0.004, -0.0007, 0, 1, P]],
+  [E.BOWL]: [[0.0018, -0.0003, 0.33, 0.94, P], [0.0033, -0.0011, 0.68, 0.73, P], [0.0044, -0.0022, 0.90, 0.43, P], [0.005, -0.0034, 0.97, 0.24, P]], // the bowl behind a handle (handle.js)
   [E.DITCH]: [[0.0012, -0.001, 0.6, 0.8, P], [0.002, -0.0045, 1, 0.2, B], [0.0055, -0.0035, 0, 1, R], [0.0135, -0.005, 0, 1, R]],
 };
 export const BRIGHT = { [E.WIN]: [[0.002, -0.001, 0.7, 0.7, P], [0.0028, -0.003, 1, 0, B], [0.0036, 0.0012, -0.6, 0.8, M.chrome], [0.0105, 0.0004, 0.5, 0.85, M.chrome], [0.0125, -0.0035, 0.6, 0.7, R], [0.0145, -0.054, 1, 0, B]], [E.BELT]: [[0.002, -0.001, 0.7, 0.7, P], [0.0028, 0.0005, -0.4, 0.9, M.chrome], [0.009, 0.0022, 0.1, 1, M.chrome], [0.012, 0.0008, 0.7, 0.7, R], [0.0165, -0.006, 1, 0.1, R], [0.0165, -0.054, 1, 0, B]] };
@@ -47,6 +48,9 @@ export function soften(L, r, min = 0.4) {
   for (let i = 0; i < n; i++) { const s = len[i], c = C.find(c => c.i === i); if (c) { const A = at(s - c.d), Z = at(s + c.d), p = L[i], fa = L[(i + n - 1) % n][2], m = Math.max(3, Math.ceil(T[i] / 0.2)); for (let k = 0; k <= m; k++) { const t = k / m, g = 1 - t; out.push([g * g * A[0] + 2 * g * t * p[0] + t * t * Z[0], g * g * A[1] + 2 * g * t * p[1] + t * t * Z[1], k < m / 2 ? fa : p[2]]); } continue; } if (C.some(c => { const d = Math.abs(s - len[c.i]); return Math.min(d, tot - d) < c.d + 1e-6; })) continue; out.push(L[i]); }
   return out;
 }
+
+// A grid of rows with every cell parted into four.
+export const parted = (A, nr, fill) => { const L = []; A.forEach((a, i) => { if (i) L.push((A[i - 1] + a) / 2); L.push(a); }); const T = new Float64Array(nr); return new Rows(L, 2 * nr - 1, (a, R, q) => { fill(a, T, 0); for (let j = 0; j < nr; j++) { R[q + 2 * j] = T[j]; if (j) R[q + 2 * j - 1] = (T[j - 1] + T[j]) / 2; } }); };
 
 export class Shape {
   constructor(o) {
@@ -166,8 +170,8 @@ export class Shape {
   lampOn(L, chart, f = E.LAMP) { const l = dense(L, 0.03).map(p => { const H = this.wrap.at(p[0], p[1]), q = chart.inv(H[0], H[1], H[2]); return [q[0], q[1], f]; }); return Math.abs(area(l)) > 1e-4 ? ccw(l) : null; }
   disc(c, Rr, f = E.ARCH) { const Z = []; for (let i = -7; i <= 43; i++) { const t = i / 36 * Math.PI; Z.push([c.s + Math.cos(t) * Rr, c.y + Math.sin(t) * Rr, f]); } const a = Z[0], b = Z.at(-1); return ccw([...Z, [b[0] + 0.015, -0.3, f], [a[0] - 0.015, -0.3, f]]); }
 
-  grid(k = 1) { // wrap chart mesh: columns follow stations, rows follow the character lines and the crown. k = 1 near, 2 mid, 4 far, 8 farthest
-    if (this.G[k]) return this.G[k]; const wr = this.wrap, sk = this.skin, o = this.o, cr = this.crown, w = k === 1 ? [0.08, 0.05, 0.082] : k === 2 ? [0.14, 0.1, 0.17] : k === 4 ? [0.4, 0.22, 0.45] : [0.5, 0.45, 0.9], flank = () => { if (k > 2) return range(wr.s1, wr.s2, w[2]); if (k === 1 && o.cols) return o.cols.flatMap(([a, d], i) => i + 1 < o.cols.length ? range(a, o.cols[i + 1][0], d).slice(0, -1) : [wr.s2]); const z = o.arch.R + (k === 1 ? 0.2 : 0.14), d = k === 1 ? 0.062 : 0.105, c = this.arches.map(q => q.s), cut = [wr.s1, Math.min(c[0] + z, c[1] - z), Math.max(c[0] + z, c[1] - z), wr.s2]; return [...range(cut[0], cut[1], d), ...range(cut[1], cut[2], k === 1 ? 0.1 : 0.2).slice(1), ...range(cut[2], cut[3], d).slice(1)]; },
+  grid(k = 1) { // wrap chart mesh: columns follow stations, rows follow the character lines and the crown. k = 1 near, 2 mid, 4 far, 8 farthest, 0.5 for a lens at arm's length: that of k = 1 with every cell parted twice
+    if (this.G[k]) return this.G[k]; if (k === 0.5) { const g = this.grid(1); return this.G[k] = parted(g.A, g.nr, g.fill); } const wr = this.wrap, sk = this.skin, o = this.o, cr = this.crown, w = k === 1 ? [0.08, 0.05, 0.082] : k === 2 ? [0.14, 0.1, 0.17] : k === 4 ? [0.4, 0.22, 0.45] : [0.5, 0.45, 0.9], flank = () => { if (k > 2) return range(wr.s1, wr.s2, w[2]); if (k === 1 && o.cols) return o.cols.flatMap(([a, d], i) => i + 1 < o.cols.length ? range(a, o.cols[i + 1][0], d).slice(0, -1) : [wr.s2]); const z = o.arch.R + (k === 1 ? 0.2 : 0.14), d = k === 1 ? 0.062 : 0.105, c = this.arches.map(q => q.s), cut = [wr.s1, Math.min(c[0] + z, c[1] - z), Math.max(c[0] + z, c[1] - z), wr.s2]; return [...range(cut[0], cut[1], d), ...range(cut[1], cut[2], k === 1 ? 0.1 : 0.2).slice(1), ...range(cut[2], cut[3], d).slice(1)]; },
       A = [...range(wr.a0 - w[0], wr.a1, w[0]), ...range(wr.a1, wr.s1, w[1]).slice(1), ...flank().slice(1), ...range(wr.s2, wr.a2, w[1]).slice(1), ...range(wr.a2, wr.a3 + w[0], w[0]).slice(1)];
     if (k > 2) { const md = new Tab(o.rows?.main ?? 0.8, wr.a0, wr.a3, 64), lo = o.rows?.low ?? 0.27, up = k === 4 ? [0.5, 1] : [1], c2 = k === 4 ? [-0.035, 0.03] : [0], nr = 2 + up.length + (k === 4 ? 1 : 0) + c2.length + 3; return this.G[k] = new Rows(A, nr, (a, R, q) => { const c = cr.at(a), m = Math.min(md.at(a), c - 0.115), l = Math.min(lo, m - 0.15); let j = q; R[j++] = 0.07; R[j++] = l; for (const u of up) R[j++] = l + (m - l) * u; if (k === 4) R[j++] = (m + c + c2[0]) / 2; for (const d of c2) R[j] = Math.max(c + d, R[j - 1] + 0.002), j++; for (const d of [0.05, 0.08, 0.45]) R[j] = R[j - 1] + d, j++; }); }
     // Rows sit on both character lines and round the crown. In between they close up where the section bends, so the shading error is even over the whole side.
@@ -179,7 +183,7 @@ export class Shape {
     return this.G[k] = new Rows(A, nr, (a, R, q) => { const K = key(a), m = K[3] - ch[0], l = K[1] - cl[0]; let j = q; const run = g => { for (const f of T[g]) R[j++] = K[g * 2] + (K[g * 2 + 1] - K[g * 2]) * f.at(a); }; R[j++] = K[0]; run(0); for (const d of cl) R[j++] = l + d; run(1); for (const d of ch) R[j++] = m + d; run(2); for (const d of c2) R[j] = Math.max(K[6] + d, R[j - 1] + 0.002), j++; for (const d of [0.05, 0.08, 0.45]) R[j] = R[j - 1] + d, j++; });
   }
   // Mesh for a profile chart whose rows gather where the surface turns: equal steps of length plus turning, column by column.
-  flow(ch, A, b0, b1, nr, bend = 0.16) {
+  flow(ch, A, b0, b1, nr, bend = 0.16, fine = false) { if (fine) { const g = this.flow(ch, A, b0, b1, nr, bend); return parted(g.A, g.nr, g.fill); }
     const m = Math.max(24, Math.ceil((b1 - b0) / 0.022)), h = (b1 - b0) / m, C = new Float64Array(m + 1); return new Rows(A, nr, (a, R, q) => {
       const x = Math.max(0, a); let px = 0, py = 0, pz = 0; for (let i = 0; i <= m; i++) { const H = ch.at(x, b0 + i * h), t = i && this.skin.ok ? Math.min(0.5, Math.hypot(H[3] - px, H[4] - py, H[5] - pz)) : 0; px = H[3]; py = H[4]; pz = H[5]; C[i] = i ? C[i - 1] + h + t * bend : 0; }
       for (let g = 0; g < 2; g++) { let l = 0; for (let i = 1; i < m; i++) { const c = C[i]; C[i] = (l + 2 * c + C[i + 1]) / 4; l = c; } } const T = C[m]; let k = 1; for (let j = 0; j < nr; j++) { const c = T * j / (nr - 1); while (k < m && C[k] < c) k++; R[q + j] = b0 + (k - 1 + Math.max(0, Math.min(1, (c - C[k - 1]) / (C[k] - C[k - 1])))) * h; } });
@@ -188,5 +192,5 @@ export class Shape {
   panel(buf, chart, loops, grid, m, { lod = 0, off = 0, styles = STYLE, edge = EDGE, tol } = {}) {
     if (!loops.length) return []; buf.m = m; chart.off = off; if (lod === 1) [styles, edge] = middle(styles, edge); const L = loops.flatMap(l => untangle(inset(simplify(l, tol ?? (lod ? 0.0025 : 0.001)), f => edge[f] ?? 0), Math.sign(area(l)))); const r = fill(buf, chart, L, grid, this.L2); dress(buf, r, styles); chart.off = 0; return r;
   }
-  sidePanel(buf, loops, m, o = {}) { return this.panel(buf, this.wrap, loops, this.grid([1, 2, 4, 8][o.lod || 0]), m, o); }
+  sidePanel(buf, loops, m, o = {}) { return this.panel(buf, this.wrap, loops, this.grid(o.fine ? 0.5 : [1, 2, 4, 8][o.lod || 0]), m, o); }
 }

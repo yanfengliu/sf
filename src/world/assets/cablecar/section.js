@@ -1,21 +1,21 @@
 // The open part of a Powell car for a lens at a hand's breadth: oak posts, white grab poles in their ball sockets, wrought brackets, the lettered beams, the two slatted benches back to back, the floor with its grating over the pit. body.js has the same things for the street; near(number, { bare: true }) leaves them out.
-//   section(f, C, S)     adds all of it to the Fine mesh f, in the metres of the car. C: finishes(), S: where its lettering lies on the sheet (prints.js), or null
+//   section(f, C)     adds all of it to the Fine mesh f, in the metres of the car. C: finishes()
 import { D } from './util.js';
-import { steps, move, turnX, turnY, turnZ, chain, oblong, chance, clamp, smooth } from '../cars/fine.js';
-import { board, cutout, flat, screw, nut, rivet, socket, chamfered, fillet, bend, H } from './pieces.js';
+import { steps, move, turnX, turnY, turnZ, chain, oblong, chance, clamp, smooth, bell } from '../cars/fine.js';
+import { board, cutout, flat, screw, nut, socket, chamfered, fillet, bend, H } from './pieces.js';
 
-const { sin, cos, min, max, abs, hypot, PI } = Math, FRONT = -4.10, BACK = D.cabF, UP = turnZ(H), LONG = turnY(-H); // a board stands upright, or lies along the car
+const { sin, cos, abs, PI } = Math, FRONT = -4.10, BACK = D.cabF, UP = turnZ(H), LONG = turnY(-H); // a board stands upright, or lies along the car
 export const HATCH = [0.25, -3.10, -2.10]; // the opening in the floor: half its width, from, to
 const BENCH = [-3.93, -1.80], POST = D.postX - 0.036, LEAN = 0.17;
 
 // ---- posts, poles, brackets
 function post(f, C, z, no) {
   f.now = C.oak; f.at(move(POST, 0, z), () => chamfered(f, [[0.745, 0.036, 0.040, 0.0016], [0.7462, 0.036, 0.040, 0.0016], [0.80, 0.036, 0.040, 0.0016], [0.880, 0.036, 0.040, 0.0018], [0.892, 0.036, 0.040, 0.0045], [0.904, 0.036, 0.040, 0.0100], [0.918, 0.036, 0.040, 0.0120], ...steps(1.0, 1.96, 12).map(y => [y, 0.036, 0.040, 0.0120]), [1.996, 0.036, 0.040, 0.0120], [2.010, 0.036, 0.040, 0.0100], [2.022, 0.036, 0.040, 0.0045], [2.034, 0.036, 0.040, 0.0018], [2.070, 0.036, 0.040, 0.0016], [2.0755, 0.036, 0.040, 0.0016], [2.0772, 0.0352, 0.0392, 0.0016], [2.0800, 0.0338, 0.0375, 0.0018], [2.0865, 0.0310, 0.0335, 0.0022], [2.0950, 0.0290, 0.0302, 0.0024], [2.1050, 0.0282, 0.0288, 0.0024], [2.115, 0.0280, 0.0285, 0.0024], ...steps(2.18, 2.45, 4).map(y => [y, 0.0280, 0.0285, 0.0024]), [2.512, 0.0280, 0.0285, 0.0024]],
-    { no, worn: (x, y, z, e) => e * (0.55 + 0.45 * smooth(1.05, 1.35, y) * (1 - smooth(1.7, 2.0, y))) + 0.16 * smooth(1.2, 1.4, y) * (1 - smooth(1.55, 1.8, y)) })); // bare where hands and shoulders come by
-  f.now = C.brass; for (const y of [0.80, 0.86]) f.at(chain(move(POST + 0.0361, y, z), turnY(H)), () => screw(f, 0.0062, { turn: 0.4 + y * 7 + no }));
+    { no, worn: (x, y, z, e) => e * (0.55 + 0.45 * smooth(1.05, 1.35, y) * (1 - smooth(1.7, 2.0, y))) + 0.42 * smooth(1.12, 1.42, y) * (1 - smooth(1.62, 1.92, y)) * (0.75 + 0.5 * chance(no, Math.round(y * 9))) })); // pale where hands and shoulders come by
+  f.now = C.brass; for (const y of [0.80, 0.86, 1.245, 1.905]) f.at(chain(move(POST + 0.0361, y, z), turnY(H)), () => screw(f, 0.0062, { turn: 0.4 + y * 7 + no })); for (const s of [-1, 1]) for (const y of [0.83, 1.12, 1.52, 1.875]) f.at(chain(move(POST + 0.004 * s, y + 0.006 * s, z + s * 0.0401), turnY(s > 0 ? 0 : PI)), () => screw(f, 0.0058, { turn: 1.1 + y * 11 + no + s })); for (const y of [1.30, 1.80]) f.at(chain(move(POST - 0.0361, y, z), turnY(-H)), () => screw(f, 0.0058, { turn: 2.3 + y * 5 + no }));
 }
 function grab(f, C, x, z, y0, y1, arm, { low = true, seed = 1 } = {}) {
-  const r = 0.0185, d = x - arm, Y = [y0 + 0.012, y0 + 0.045, y0 + 0.07, ...steps(y0 + 0.14, y1 - 0.14, 7), y1 - 0.07, y1 - 0.045, y1 - 0.012]; f.now = C.enamel; f.at(move(x, 0, z), () => f.lathe(Y.map(y => [r, y]), 44, { wear: j => j < 2 || j > Y.length - 3 ? 0.62 : 0.20 + 0.12 * chance(seed, j) }));
+  const r = 0.0185, d = x - arm, Y = [y0 + 0.012, y0 + 0.045, y0 + 0.07, ...steps(y0 + 0.14, y1 - 0.14, 7), y1 - 0.07, y1 - 0.045, y1 - 0.012]; f.now = C.enamel; f.at(move(x, 0, z), () => f.lathe(Y.map(y => [r, y]), 44, { wear: j => j < 2 || j > Y.length - 3 ? 0.62 : 0.06 + 0.42 * bell(Y[j] - 1.48 - 0.2 * chance(seed, 50), 0.16) + 0.10 * chance(seed, j) }));
   f.at(move(x, y1, z), () => socket(f, C, d, -1, { seed: seed * 7 + 1 })); f.at(move(x, y0, z), () => socket(f, C, d, 1, { brass: low, seed: seed * 7 + 2 }));
 }
 function bracket(f, C, z, d) {
@@ -63,6 +63,6 @@ function floor(f, C) {
   f.now = C.steel; for (const s of [-1, 1]) for (const [x, z] of [[0.048, h1 - 0.030], [0.222, h0 + 0.026], [0.222, g0 - 0.016]]) f.at(chain(move(s * x, T, z), turnX(-H)), () => screw(f, 0.0068, { turn: z * 20 + s, high: 0.3 }));
 }
 
-export function section(f, C, S = null) {
-  f.twin(() => { for (const [i, z] of D.posts.entries()) { post(f, C, z, 10 + i); grab(f, C, D.poleX, z, 1.335, 2.137, D.postX, { seed: 3 + i }); bracket(f, C, z, 1); bracket(f, C, z, -1); } bracket(f, C, BACK - 0.004, -1); grab(f, C, D.poleX + 0.012, BACK - 0.012, 1.30, 2.15, 1.10, { low: false, seed: 9 }); beam(f, C); bench(f, C); }); floor(f, C); void S; void rivet; void hypot; void min; void max; return f;
+export function section(f, C) {
+  f.twin(() => { for (const [i, z] of D.posts.entries()) { post(f, C, z, 10 + i); grab(f, C, D.poleX, z, 1.335, 2.137, D.postX, { seed: 3 + i }); bracket(f, C, z, 1); bracket(f, C, z, -1); } bracket(f, C, BACK - 0.004, -1); grab(f, C, D.poleX + 0.012, BACK - 0.012, 1.30, 2.15, 1.10, { low: false, seed: 9 }); beam(f, C); bench(f, C); }); floor(f, C); return f;
 }

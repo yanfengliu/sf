@@ -110,7 +110,7 @@ export const bounds = Ls => { let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for 
 
 // ---------------------------------------------------------------- grids: curvilinear meshes in chart space, addressed as unit squares
 export class Rows { // columns at A[i]; row heights R[i * nr + j] vary from column to column
-  constructor(A, nr, fn) { this.A = A; this.nc = A.length; this.nr = nr; this.R = new Float64Array(A.length * nr); for (let i = 0; i < A.length; i++) fn(A[i], this.R, i * nr); }
+  constructor(A, nr, fn) { this.A = A; this.nc = A.length; this.nr = nr; this.fill = fn; this.R = new Float64Array(A.length * nr); for (let i = 0; i < A.length; i++) fn(A[i], this.R, i * nr); }
   col(a) { const A = this.A; let l = 0, h = this.nc - 1; while (h - l > 1) { const m = (l + h) >> 1; if (A[m] <= a) l = m; else h = m; } return l; }
   uv(a, b, o) { const i = this.col(a), nr = this.nr, R = this.R, f = (a - this.A[i]) / (this.A[i + 1] - this.A[i]), p = i * nr, q = p + nr; let l = 0, h = nr - 1; while (h - l > 1) { const m = (l + h) >> 1; if (R[p + m] + (R[q + m] - R[p + m]) * f <= b) l = m; else h = m; } const r0 = R[p + l] + (R[q + l] - R[p + l]) * f, r1 = R[p + l + 1] + (R[q + l + 1] - R[p + l + 1]) * f; o[0] = i + f; o[1] = l + (b - r0) / (r1 - r0); }
   vAt(i, b) { const p = i * this.nr, R = this.R; let l = 0, h = this.nr - 1; while (h - l > 1) { const m = (l + h) >> 1; if (R[p + m] <= b) l = m; else h = m; } return l + (b - R[p + l]) / (R[p + l + 1] - R[p + l]); }

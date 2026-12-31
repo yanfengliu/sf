@@ -6,11 +6,11 @@ const { sin, cos, abs, sign, min, max, hypot, sqrt, PI } = Math, H = PI / 2;
 
 // The finishes of a cable car. a: how worn (oak, iron) or how tarnished (brass).
 export const finishes = () => ({
-  oak: look('#8b5a31', { k: 'OAK', r: 0.30, a: 0.45 }), slat: look('#96693c', { k: 'OAK', r: 0.36, a: 0.55 }), rail: look('#84542d', { k: 'OAK', r: 0.27, a: 0.70 }), plank: look('#5d4a37', { k: 'OAK', r: 0.72, a: 0.80 }), duck: look('#8b7350', { k: 'OAK', r: 0.80, a: 1 }),
+  oak: look('#7f5733', { k: 'OAK', r: 0.30, a: 0.45 }), slat: look('#89643e', { k: 'OAK', r: 0.36, a: 0.55 }), rail: look('#7a5230', { k: 'OAK', r: 0.27, a: 0.70 }), plank: look('#5d4a37', { k: 'OAK', r: 0.72, a: 0.80 }), duck: look('#8b7350', { k: 'OAK', r: 0.80, a: 1 }),
   enamel: look('#dedbd1', { k: 'IRON', r: 0.26, a: 0.42 }), black: look('#121213', { k: 'IRON', r: 0.33, a: 0.55 }), red: look('#86191a', { k: 'IRON', r: 0.30, a: 0.70 }), grey: look('#4b4d4e', { k: 'IRON', r: 0.46, a: 0.80 }), blue: look('#7fa7b8', { k: 'IRON', r: 0.36, a: 0.45 }), maroon: look('#3d0a10', { k: 'IRON', r: 0.34, a: 0.35 }),
   steel: look('#b3b0aa', { k: 'BRUSHED', r: 0.24, m: 1 }), bar: look('#8a8781', { k: 'BRUSHED', r: 0.36, m: 1 }), worn: look('#6f6a63', { k: 'BRUSHED', r: 0.48, m: 0.9 }), brass: look('#c39c4d', { k: 'BRASS', r: 0.20, m: 1, a: 0.42 }), dull: look('#a98544', { k: 'BRASS', r: 0.30, m: 1, a: 0.72 }), bronze: look('#8d7a55', { k: 'BRASS', r: 0.34, m: 1, a: 0.80 }),
   dark: look('#0b0b0b', { k: 'DARK' }), rubber: look('#1c1c1d', { k: 'RUBBER', r: 0.8 }), rope: look('#a08a64', { k: 'THREAD', r: 0.9 }), leather: look('#4a2f1c', { k: 'LEATHER', r: 0.5, a: 0.2 }), paint: look('#ffffff', { k: 'PRINT', r: 0.36, a: 1 }), glazed: look('#ffffff', { k: 'PRINT', r: 0.05, a: 1 }),
-  ceil: look('#9c6936', { k: 'OAK', r: 0.34, a: 0.30 }), rib: look('#794b26', { k: 'OAK', r: 0.32, a: 0.40 }), grip: look('#b98a52', { k: 'OAK', r: 0.24, a: 0.20 }), porcelain: look('#e9e6de', { k: 'GLOSS', r: 0.10 }), gilt: look('#b58a35', { k: 'GLOSS', r: 0.30, m: 0.45 }),
+  ceil: look('#8f6439', { k: 'OAK', r: 0.34, a: 0.30 }), rib: look('#6f482a', { k: 'OAK', r: 0.32, a: 0.40 }), grip: look('#b98a52', { k: 'OAK', r: 0.24, a: 0.20 }), porcelain: look('#e9e6de', { k: 'GLOSS', r: 0.10 }), gilt: look('#b58a35', { k: 'GLOSS', r: 0.30, m: 0.45 }),
   cloth: look('#161920', { k: 'FELT', r: 0.95 }), patent: look('#070708', { k: 'GLOSS', r: 0.09 }), band: look('#0d0c0c', { k: 'LEATHER', r: 0.30, a: 0.2 }),
 });
 
