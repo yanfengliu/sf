@@ -15,7 +15,7 @@
 //   v.set(t, dt)      puts all of it where it is at second t. dt: seconds since the last call, 0: it was put there
 //   v.frame(t)        { matrix } of the body with its slope and its lean, { road } of the wheels, and steer, run, speed, turn (angle of the steering wheel, to the left if positive). Draws and moves nothing
 //   v.look(id, at)    eyes and head of whoever has that place follow a place in the city ([x, y, z], told anew for every picture: a bee), null: they look where they like. Who drives gives it a glance and no more: glance.js
-//   v.mirror({ hour, day })   takes the pictures of the street that paint, panes and brass of this vehicle mirror, from the place where v.set has put it (around.js). Until then they show the sky alone
+//   v.mirror({ hour, day, stop })   takes the pictures of the street that paint, panes and brass of this vehicle mirror, from the place where v.set has put it (around.js). Until then they show the sky alone. stop: { now } is looked at between two of its ten directions: now = true ends it early and leaves the sky
 //   forget()          when a film closes and its vehicles are gone: gives back what they were made of, 50 to 60 MB each on the graphics card. The next one that is staged is built anew, two to three seconds a vehicle: so not between two runs of the same film
 //                     While a film is there but closed (sf.film.on), staged() turns away whoever asks, with an error: nobody would call forget() for what a cast that comes too late has built
 //   v.places          [{ id, p, heading, ... }] everywhere somebody can be;   v.people: Map from the id of a place to the person;   v.remove()

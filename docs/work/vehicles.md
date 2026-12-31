@@ -95,9 +95,13 @@ The electric car (`ev`) and the Powell cable car stand up to a lens that flies t
 
 `staged(sf, { kind, seed, tint, windows, crew, path, … })` in `src/world/assets/cars/staged.js` puts a car or a cable car with everybody in it on a way of its own. At the same second of the city it is at the same place, to a hair, however often and in whatever steps one asks; the head of the file lists every option. Two ways lie in `cars/ways.js`: `crooked(sf)` down the crooked block of Lombard Street and `hyde(sf)` along the rails of Hyde Street.
 
-`v.set(t, dt)` moves it, `v.frame(t)` only says where it will be (a camera is tied to that), `v.look(id, at)` lets somebody follow a bee with their eyes, `v.mirror({ hour, day })` takes the pictures of the street which paint, panes and brass mirror, `v.remove()` takes it away. `v.places` names every seat and every place to stand; `crew.empty` keeps some of them free, `crew.who` puts a certain person on one. `crew.tall: { backR: 0.82 }` makes a child of about seven out of one of the crowd's, who are all 1.43 m tall, and gives it a seat for children with wings beside the head (`cars/booster.js`).
+`v.set(t, dt)` moves it, `v.frame(t)` only says where it will be (a camera is tied to that), `v.look(id, at)` lets somebody follow a bee with their eyes, `v.mirror({ hour, day })` takes the pictures of the street which paint, panes and brass mirror, `v.remove()` takes it away. `v.places` names every seat and every place to stand; `crew.empty` keeps some of them free, `crew.who` puts a certain person on one. `crew.tall: { backR: 0.82 }` makes a child of about seven out of one of the crowd's, who are all 1.43 m tall, and gives it a seat for children with wings beside the head (`cars/booster.js`). `crew.rise: { backR: [18.0, 18.6] }` lets the free hand of a passenger come up towards what they look at between two seconds, `crew.moved: { benchL2: -0.14 }` pushes somebody along the bench by so many metres, and `crew.bag: 'benchL3'` puts a bag from the market on that place of the cable car.
 
-`forget()` of the same file gives back what vehicles were made of, some 60 MB on the graphics card for the electric car and 50 MB for the cable car. A film calls it when it closes. Whoever stages a vehicle after that waits two to three seconds for it. If building one fails, everything of it leaves the city again, and the next try starts afresh.
+Whoever does not drive follows with `v.look` what flies past close before their nose without a jerk: they look a step and a half beyond it, and what is further away than twelve metres does not interest them yet.
+
+`forget()` of the same file gives back what vehicles were made of, some 60 MB on the graphics card for the electric car and 50 MB for the cable car. A film calls it when it closes. Whoever stages a vehicle after that waits two to three seconds for it. What a vehicle alone wears, because it mirrors its own street, goes with `v.remove()`. Of every material one stays that nobody wears and that knows no pictures, or three would throw the program away with the last one and the next film would wait for the driver.
+
+A vehicle comes into the city with its first `v.set()`: while it is being built, or while the cast of a film waits for others, nothing of it stands anywhere, and its people are deep under the ground. If building one fails, everything of it goes again, and the next try starts afresh. While a film is there but closed (`sf.film.on` is false), whoever asks for a vehicle is turned away with an error: nobody would call `forget()` for it. `v.mirror({ hour, day, stop })` looks at `stop.now` between two of its ten directions, for somebody who wants to see the film at once.
 
 Ways straight through the open windows and through the cable car, tested for air, and where the lens looks on them: `cars/through.js` (`THROUGH`, `LOOKS`, `HEADS`).
 
@@ -113,7 +117,7 @@ To look at them alone: `/stage.html?asset=cars/staged&kind=ev&race=1&windows=fro
 | `cars/labels.js`, `cablecar/prints.js` | everything printed: instruments, the map of the crooked block, permit, notices. Own drawings, no brands |
 | `cars/inner.js`, `cockpit.js`, `trim.js`, `seats.js`, `cabin.js` | the inside of a car; `cabin(name)` builds it, `closeup.js` asks a helper for it and keeps it |
 | `cars/booster.js` | the seat for a small child: back with wings, cushion, armrests, hooks for the belt |
-| `cars/tote.js` | a canvas bag on the empty seat beside whoever drives, with a map, lavender and a child's drawing. It stays at home when somebody sits there, or with `crew.bag: false` |
+| `cars/tote.js` | a canvas bag on the empty seat beside whoever drives, with a map, lavender and a child's drawing. It stays at home when somebody sits there, or with `crew.bag: false`. And a green one with bread and leeks for a bench of the cable car |
 | `cars/belts.js`, `worn.js` | belts: the way of the strap over a body of any size, laid anew for every picture over the skin as it is posed |
 | `cars/shell.js`, `around.js`, `polish.js` | the outside: varnish, panes and brass that mirror two pictures of the street taken once from beside the vehicle, with distances, so that near things are mirrored where they belong; dust above the sills, scratches, what the wipers leave |
 | `cars/glance.js` | how somebody who drives looks at something: a glance and back to the road |
@@ -124,15 +128,15 @@ To look at them alone: `/stage.html?asset=cars/staged&kind=ev&race=1&windows=fro
 
 ### What it costs
 
-Triangles of the level nearest to the eye (cars up to 7 m, cable car up to 21 m, in a film only): `ev` inside 845,000, body 115,000, steering wheel 57,000, each road wheel 22,000, a seat for a child 59,000, the bag 122,000; the other eight between 664,000 (`van`) and 858,000 (`suv`) inside. Cable car: open part and inside 577,000, body 108,000, lever 19,000, each cap 7,700. A helper builds a car in 1.7 to 2.7 s and the cable car in about 1.6 s, once; the page only draws the prints. The ordinary levels of the city are unchanged.
+Triangles of the level nearest to the eye (cars up to 7 m, cable car up to 21 m, in a film only): `ev` inside 849,000 with 122,000 of them in the bag, body 115,000, steering wheel 57,000, each road wheel 22,000, a seat for a child 59,000; the other eight between 664,000 (`van`) and 862,000 (`suv`) inside. Cable car: open part and inside 577,000, body 108,000, lever 19,000, each cap 7,700, the bag from the market 83,000. A helper builds a car in 1.7 to 2.7 s and the cable car in about 1.6 s, once; the page only draws the prints. The ordinary levels of the city are unchanged.
 
 ### Windows down in traffic
 
-`carParts(name, { open: ['fl'] })` in `cars.js` gives a model of the city whose front windows are down, and `aired(seed, { hour, day })` says which cars drive like that: one in seven on a warm September afternoon, nobody on a cool morning. Nothing asks for either yet: it needs five short lines in `world/life/rolling.js`, which belongs to `life`.
+A window that is down is down at every distance: `carParts(name, { lod, open: ['fl'] })` in `cars.js` leaves the pane out of level 0, and on the levels whose panes are painted on the body `gaping()` makes a dull dark opening of it. That gives a model of the city whose front windows are down, and `aired(seed, { hour, day })` says which cars drive like that: one in seven on a warm September afternoon, nobody on a cool morning. Nothing asks for either yet: it needs five short lines in `world/life/rolling.js`, which belongs to `life`.
 
 ### What the test holds
 
-`node tools/cabintest.mjs`, Node alone, some ten seconds on a quiet machine: air round the ways through both vehicles, open windows are real holes, the lever is smooth and the same at the same second, the wheel turns about its own axis, no arm of a rider in the next one, a hand closed round every pole, a small child free of the wings of its seat with the strap beside the neck, nothing left in the city when a vehicle goes or cannot be built, no two faces in one plane.
+`node tools/cabintest.mjs`, Node alone, some ten seconds on a quiet machine: air round the ways through both vehicles, open windows are real holes, the lever is smooth and the same at the same second, the wheel turns about its own axis, no arm of a rider in the next one, a hand closed round every pole, a small child free of the wings of its seat with the strap beside the neck, windows open on every level, nothing in the city while a vehicle is being built, nor when it goes or cannot be built, as many materials after three films as after one, nothing built for a film that has been closed, no two faces in one plane.
 
 ### Learned on the way
 
@@ -140,6 +144,10 @@ Triangles of the level nearest to the eye (cars up to 7 m, cable car up to 21 m,
 - Hands hold a post at the street's side: beside the oak posts there is no room for the wrist of the other hand.
 - An edge narrower than a point of the picture must not mirror the sun sharply, or it turns into a chain of beads: the bend of the surface inside a point goes into the roughness, in the G-buffer as well as in the varnish.
 - What a rolled edge in a gap mirrors, seen along it, is the other side of the gap. With the sky in it the edge became a row of pale dashes, on the shaded side of the car as well.
+- With few samples in a point of the picture even that is not enough: some of them hit a bright edge and others miss it, a string of pearls again. So an edge that turns within a centimetre and is narrower than a point gives up most of what it mirrors.
+- A roof seen along its length mirrors a whole house front, and its windows became a chessboard. Every small wave of the varnish moves what it shows far up and down and hardly sideways: thirteen degrees up and down, one and a half sideways, and it lies there long and soft as in real paint.
+- A knit has to fade before two points of the picture meet one of its loops. Later the rows of loops and the rows of points make stripes together.
+- An empty lining lives from the light on it. The sun that wet stones and leaves beside the road throw up through the window draws spots on it, and because they stay with the road they wander over the cloth as the car rolls.
 - The linings are made from the skin of the body and look the way it looks, outwards. They have to be turned before the light on them is measured; or the roof lining carries the light of the slit between cloth and sheet metal, as brown clouds.
 - Paint on a board chips down to wood and paint on iron down to iron; one colour for both looked wrong at once.
 - One sideways step of the seat, or of a head, moves the gap a camera flies through. After any change of posture run the test before the next picture.

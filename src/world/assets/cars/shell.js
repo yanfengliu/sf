@@ -62,7 +62,8 @@ float carved(vec3 o, float px) { float r = length(o.yz), a = atan(o.z, o.y), x =
 const DUST = 'vec3(0.300, 0.262, 0.212)';
 const HULL = /* glsl */`uniform mat4 modelMatrix;
 // Which way the car as a whole looks at a place: its sides, its roof, its ends. An edge in a gap on the side away from the sun may well face the sun; no map of the shade is fine enough to know that the door is before it. And what such an edge mirrors, seen along it, is the other side of the gap and not the sky.
-vec3 hull(vec3 o) { vec3 q = vec3(o.x / 0.87, (o.y - 0.78) / 0.74, o.z / 2.1), a = q * q * q; return normalize(sign(q) * a * a / vec3(0.87, 0.74, 2.1)); }
+vec3 hull(vec3 o) { return normalize(vec3(o.x / 0.757, (o.y - 0.78) / 0.548, o.z / 4.41)); } // an egg 1.74 m wide, 1.48 high and 4.2 long
+float rolled(vec3 n, float px) { return smoothstep(60.0, 160.0, max(length(dFdx(n)), length(dFdy(n))) / max(px, 1e-5)); } // 1 where it turns within a centimetre
 `;
 
 const FRAG = FADED + '#ifdef WHEEL\n' + 'uniform vec4 uGrime; float seen(float size, float px) { return 1.0 - smoothstep(size * 0.3, size, px); }\n' + TROD + '#else\n' + WORN + HULL + '#endif\n' + /* glsl */`
@@ -85,7 +86,7 @@ void main() {
   if (kind != ${KIND.INTERIOR}) { c = mix(c, ${DUST}, g.x); rough = mix(rough, 0.92, g.x); }
   { float al = rough * rough; rough = sqrt(sqrt(min(1.0, al * al + 0.5 * dot(dn, dn)))); } // a rolled edge narrower than a point of the picture faces every way at once: without this the sun makes a chain of beads of it
 #ifndef WHEEL
-  if (coat && flag == 0.0 && kind != ${KIND.LIGHT}) { float roll = smoothstep(60.0, 160.0, max(length(dFdx(n)), length(dFdy(n))) / max(px, 1e-5)); float sun = 1.0 - roll * (1.0 - smoothstep(0.0, 0.25, dot(mat3(modelMatrix) * hull(vObj), uSunDir))); if (sun < 0.98) { flag = ${FLAG.SHADED}.0; oaux = sun; } } // the rolled edges of doors and roof on the side away from the sun: what the map of the shade lets through there are single points, a dotted line along every gap
+  if (coat && flag == 0.0 && kind != ${KIND.LIGHT}) { float roll = rolled(n, px), sun = 1.0 - roll * (1.0 - smoothstep(0.0, 0.25, dot(mat3(modelMatrix) * hull(vObj), uSunDir))); if (sun < 0.98) { flag = ${FLAG.SHADED}.0; oaux = sun; } } // the rolled edges of doors and roof on the side away from the sun: what the map of the shade lets through there are single points, a dotted line along every gap
 #endif
   writeG(c, N, rough, metal, flag, oaux, ao);
 }`;
@@ -109,13 +110,13 @@ vec3 wayTo() { return uMacro.w > 0.5 ? uRay * vec3(gl_FragCoord.xy, 1.0) / gl_Fr
 `;
 const COAT = WORN + HULL + /* glsl */`void main() {
   float d = texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r; if (abs(d - gl_FragCoord.z) > gl_FragCoord.z * 5e-4 || (vFade < 0.999 && faded(vFade, uFrameNo))) discard;
-  vec3 v = wayTo(), vx = dFdx(v), vy = dFdy(v), n = normalize(vObjN); float dist = length(v), px = max(length(vx), length(vy)), side = gl_FrontFacing ? 1.0 : -1.0; vec3 V = -v / dist, whole = mat3(modelMatrix) * hull(vObj); int shine = shineOf(vMat); float roll = smoothstep(60.0, 160.0, max(length(dFdx(n)), length(dFdy(n))) / max(px, 1e-5)); /* 1 where it turns within a centimetre */ n *= side; vec3 g = grime(vObj, n, px);
+  vec3 v = wayTo(), vx = dFdx(v), vy = dFdy(v), n = normalize(vObjN); float dist = length(v), px = max(length(vx), length(vy)), side = gl_FrontFacing ? 1.0 : -1.0; vec3 V = -v / dist, whole = mat3(modelMatrix) * hull(vObj); int shine = shineOf(vMat); float roll = rolled(n, px), thin = 1.0 - 0.85 * roll * smoothstep(0.0005, 0.0013, px); /* an edge narrower than a point of the picture is hit by some of its samples and missed by others: as bright as it is it would be a string of pearls */ n *= side; vec3 g = grime(vObj, n, px);
   vec3 b = shine == 1 ? 0.0060 * seen(0.005, px) * bumps(vObj / 0.0058) + 0.0044 * seen(0.016, px) * bumps(vObj / 0.021 + 7.0) + 0.0030 * bumps(vObj / 0.110 + 3.0) : vec3(0.0); // varnish is never quite even: orange peel
   vec3 N = normalize(mat3(modelMatrix) * normalize(n + b)); float nv = max(dot(N, V), 0.0); if (nv <= 0.0) { N = normalize(N - V * dot(N, V)); } vec3 R = reflect(-V, N), Rx = dFdx(R), Ry = dFdy(R); float bend = max(dot(Rx, Rx), dot(Ry, Ry)); if (bend > 0.49) { float k = 0.7 / sqrt(bend); Rx *= k; Ry *= k; } // the rolled edge of a door is narrower than a point of the picture: it mirrors all of the street at once and no single glint
   float lies = shine != 3 ? smoothstep(0.80, 0.95, N.y) * (1.0 - smoothstep(0.42, 0.72, nv)) : 0.0; if (lies > 0.0) { vec3 T = normalize(N - R * dot(N, R)), S = cross(R, T); vec2 e = max(abs(vec2(dot(Rx, S), dot(Rx, T))), abs(vec2(dot(Ry, S), dot(Ry, T)))); Rx = S * length(vec2(e.x, 0.026 * lies)); Ry = T * length(vec2(e.y, 0.22 * lies)); } // roof and bonnet seen along them: each small wave of the varnish moves what they mirror far up and down and hardly sideways. So it lies there long and soft, as lights do on a wet street
   float F = 0.043 + 0.957 * graze(nv, bend), open = shine == 1 && vCol.a > 0.5 ? sat((vCol.a - 0.5) * 2.0) : 1.0, clean = (1.0 - 0.92 * g.x) * (1.0 - 0.8 * g.y) * open * open, soft = 0.0012 + 0.05 * g.x + 0.012 * g.z; if (shine == 2) F = 2.0 * F / (1.0 + F); bool trim = shine == 1 && vCol.a < 0.5 && abs(n.x) > 0.55; if (shine == 4) { soft += 0.05; F *= 0.8; } if (trim) { soft += 0.05; F *= 0.5; }
-  vec3 m = mirrored(uCam + v, R, vx, vy, Rx, Ry, soft) * uGain * (1.0 - 0.92 * roll * (1.0 - smoothstep(-0.10, 0.30, dot(whole, R)))), f = vec3(F); if (trim) m = mix(m, vec3(lum(m)), 0.8); if (shine == 3) f = mix(vec3(0.60, 0.61, 0.62), vec3(1.0), graze(nv, bend));
-  float a = sqrt(sat(2.0e-5 + 0.09 * min(bend, 4.0) + soft * soft * 0.25)), sp = sunIn(N, V, a, 0.03 + 0.05 * g.z + 0.05 * g.x); vec3 c = m * f; if (sp * F > 1e-3) { float sh = sunNear(v, vec3(0.0), N, 0.0, false, uCam + v, N, uSun, ign(gl_FragCoord.xy, uFrame)).b * smoothstep(-0.12, 0.12, dot(whole, uSun)); c += uSunCol * sh * sp * f; }
+  vec3 m = mirrored(uCam + v, R, vx, vy, Rx, Ry, soft) * uGain * (1.0 - 0.92 * roll * (1.0 - smoothstep(-0.10, 0.30, dot(whole, R)))) * thin, f = vec3(F); if (trim) m = mix(m, vec3(lum(m)), 0.8); if (shine == 3) f = mix(vec3(0.60, 0.61, 0.62), vec3(1.0), graze(nv, bend));
+  float a = sqrt(sat(2.0e-5 + 0.09 * min(bend, 4.0) + soft * soft * 0.25)), sp = sunIn(N, V, a, 0.03 + 0.05 * g.z + 0.05 * g.x); vec3 c = m * f; if (sp * F > 1e-3) { float sh = sunNear(v, vec3(0.0), N, 0.0, false, uCam + v, N, uSun, ign(gl_FragCoord.xy, uFrame)).b * (1.0 - roll * (1.0 - smoothstep(-0.12, 0.12, dot(whole, uSun)))) * thin; c += uSunCol * sh * sp * f; }
   if (shine == 1 && vCol.a > 0.5) { vec3 q = vObj / 0.00042, i = floor(q), r = hash33(i); vec3 t = normalize(N + 0.55 * (r - 0.5)), H = normalize(V + uSun); float k = pow(sat(dot(t, H)), 900.0) * step(0.80, r.x) * seen(0.0011, px) * (1.0 - smoothstep(0.25, 0.42, length(q - i - 0.5))); if (k > 0.01) c += uSunCol * k * 0.9 * (1.0 - F) * sat(dot(N, uSun)) * lin(uTint.rgb); } // flakes of metal in the paint
   vec3 ins, tr; aerial(uCam, -V, dist, ins, tr); o = vec4(c * tr * clean, shine == 3 ? 1.0 - clean : 1.0 - F * clean);
 }`;
