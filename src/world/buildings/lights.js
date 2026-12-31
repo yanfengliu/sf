@@ -6,7 +6,7 @@
 // With real numbers the camera needs no tricks: it opens by nine stops at night, and windows, signs and neon then stand to each other as they do in a photograph.
 const CD = 5.72 / 33400, f = cd => (cd * CD).toFixed(5);
 // Rooms are drawn as daylight shows them, dark towards the back, so the first two say how bright a white wall would be if all of the daylight share were lamp light. Seen from the street a room then has 10 to 60 cd/m2, a show window about 100: each shop burns its own lamps (shopLampOf).
-export const LAMP_HOME = f(80), LAMP_OFFICE = f(75), LAMP_SHOP = f(80), LAMP_SIGN = f(150), LAMP_NEON = f(800), LAMP_BULB = f(4000), LAMP_SILK = f(48);
+export const LAMP_HOME = f(140), LAMP_OFFICE = f(110), LAMP_SHOP = f(80), LAMP_SIGN = f(150), LAMP_NEON = f(800), LAMP_BULB = f(4000), LAMP_SILK = f(48);
 // The same in plain numbers for the rooms behind the glass (../interiors/): is the window or the shop with this seed (0..255, as openings() gives it) lit now, and in which colour? sun: direction towards the sun.
 const clamp = v => Math.max(0, Math.min(1, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t, chance = (seed, salt) => ((((seed & 255) * 167 + salt * 59 + 13) % 256) * 181 + 77) % 256 / 255;
 export const nightHour = sun => Math.atan2(sun.x, -sun.z);
