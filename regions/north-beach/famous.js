@@ -11,6 +11,7 @@ import { CURB, RUN, STAIRS, at as tunnel } from './tunnel-plan.js';
 import { COLUMNS as PILLARS, TABLES as GAMES, at as portsmouth } from './portsmouth-plan.js';
 import { HYDE, TAYLOR } from './turntables-plan.js';
 import { AT as COIT, ENTRY } from '../../src/world/assets/landmarks/coit/plan.js';
+import { PARK } from '../../src/world/assets/hill/places.js';
 const ROOF = [[-4.38, 28.82], [-1.62, 28.82], [-4.38, 31.58], [-1.62, 31.58]].map(([x, z]) => [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => portsmouth(x + a * 0.1, z + b * 0.1)));
 const PLAY = GAMES.map(t => [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => portsmouth(t.x + a * (t.on === 'block' ? 0.48 : 0.42), t.z + b * (t.on === 'block' ? 0.48 : 0.42))));
 const PAVILION = PILLARS.map(([x, z]) => [[-0.24, -0.24], [-0.24, 0.24], [0.24, 0.24], [0.24, -0.24]].map(([a, b]) => portsmouth(x + a, z + b)));
@@ -61,4 +62,5 @@ export default [
   { id: 'turntable-taylor', name: 'Cable car turntable, Bay and Taylor Street', text: 'End of the Powell and Mason line\nThe crew turns every car by hand', at: TAYLOR.at, ground: 3.9, r: 29, top: 2, flat: true, near: 3, face: [0.16, 0.99], free: true, walls: [], open: () => import('./turntables.js').then(m => ({ default: m.default(TAYLOR) })) },
   { id: 'coit', name: 'Coit Tower', text: 'Opened in October 1933 with money Lillie Hitchcock Coit had left to the city she loved\nArchitects: Arthur Brown Jr. and Henry Howard; raw concrete, 170 feet above its terrace\nIn 1934 some two dozen artists painted the walls inside', at: COIT, ground: 91, r: 12.7, top: 52.3, flat: true, face: [-0.256, -0.967], over: [[1205.87, -110.27]],
     ring: ENTRY.ring, walls: [ENTRY.wall], doors: ENTRY.doors, open: () => import('../../src/world/assets/landmarks/coit/index.js') },
+  { id: 'pioneer-park', name: 'Pioneer Park', text: 'Given to the city in 1876 by citizens who had bought the hilltop together\nThe tower has stood in its middle since 1933', ...PARK, flat: true, near: 5, face: [0.966, -0.257], free: true, open: () => import('../../src/world/assets/hill/park.js') },
 ];
