@@ -5,7 +5,7 @@ import { drafts } from './drafts.js';
 // Uniforms every world material shares, updated once a frame.
 // uSunDir: where the sun is, also below the horizon. uLightDir: what casts the shadows, the sun or at night the moon. uNight: 0 by day, 1 once the sun stands five degrees below the horizon. uDusk: height of the sun in degrees.
 // uBeam: whence the light comes whose shadows are being drawn, a direction (w 0) or a place (w 1). Shaders that turn something towards the light when it casts its shadow ask toLight().
-// uMacro, uCamLo: for a picture taken from very near (macro.js) corners are placed from the camera and no longer from the middle of the city, whose numbers step by 0.12 mm at x = 1230. uCamLo is what 32 bits leave out of uCam. uMacro.xyz: the camera of the picture as the camera that draws now sees it (zero, or a place in a shadow map); w: 1 to 2 while this is so, 0 for everything ordinary. uRay: turns a pixel of that picture into the way from the camera to it, one metre deep. uFineAt: the ball for which such a picture has fine maps of the sun's shade; how much they count already is what uMacro.w has above 1.
+// uMacro, uCamLo: for a picture taken from very near (macro.js) corners are placed from the camera and no longer from the middle of the city, whose numbers step by 0.12 mm at x = 1230. uCamLo is what 32 bits leave out of uCam. uMacro.xyz: the camera of the picture as the camera that draws now sees it (zero, or a place in a shadow map); w: 1 to 2 while this is so; 0.25 while an ordinary picture is drawn, where only what comes through emitRel() is placed from the camera; 0 for any other camera. uRay: turns a pixel of that picture into the way from the camera to it, one metre deep. uFineAt: the ball for which such a picture has fine maps of the sun's shade; how much they count already is what uMacro.w has above 1.
 // uGain: pictures of the night are kept brighter than they are (Sky.gain). Light from uSunCol, uSH, the sky and its pictures has it already, the light pass gives it to aux. Only what is drawn forward and shines by itself multiplies its light with it.
 export const frame = {
   uTime: { value: 0 }, uPrevTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uCurVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() },
@@ -24,8 +24,8 @@ void emit(vec3 w, vec3 pw, vec3 n) { vWorld = w; vN = n; vCur = uCurVP * vec4(w,
 uniform vec4 uBeam; vec3 toLight(vec3 p) { return uBeam.w > 0.5 ? normalize(uBeam.xyz - p) : uBeam.xyz; }
 void emit(vec3 w, vec3 pw, vec3 n) { gl_Position = clipOf(w); }
 #endif
-// The same for a corner that is known from the camera (rel). pw: where it was one picture ago, in the city.
-void emitRel(vec3 rel, vec3 pw, vec3 n) { emit(uCam + (rel + uCamLo), pw, n); if (uMacro.w > 0.5) gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * rel + uMacro.xyz, 1.0); }
+// The same for a corner that is known from the camera (rel), exactly in every picture: at x = 1171 the numbers of the city step by 0.12 mm, and a skin that lies 0.09 mm over another one would show cracks. pw: where it was one picture ago, in the city.
+void emitRel(vec3 rel, vec3 pw, vec3 n) { emit(uCam + (rel + uCamLo), pw, n); if (uMacro.w > 0.1) gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * rel + uMacro.xyz, 1.0); }
 `;
 export const GFRAG = /* glsl */`${COMMON}
 // One packed output instead of three: the Windows driver layer compiles a shader with several outputs a second time at its first draw, while the page waits.
