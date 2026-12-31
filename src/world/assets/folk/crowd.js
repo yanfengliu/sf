@@ -98,10 +98,10 @@ export class Crowd extends Streets {
   plans(time, cam) {
     const a = this.acts, L = this.next ??= [], film = p => !!this.engine.shutter && !(p.far > 95) && this.draw.seen(p, 3); if (!a) return; L.length = 0; for (const l of [this.stands, this.riders]) for (const p of l) if (waits(p) || p.body?.cold && p.far < 42) L.push(p); if (!L.length) return;
     if (L.length > 1) { for (const p of L) p.rank = (p.far ?? Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z)) * (this.draw.seen(p, 3) ? 1 : 2) - (film(p) ? 1e6 : 0); L.sort((p, q) => p.rank - q.rank); }
-    for (let i = 0, t = performance.now(), end = t + (this.plan ?? 1.2); i < L.length && (t < end || film(L[i])); i++, t = performance.now()) { const p = L[i]; if (!a.prepare(p, time, film(p) ? Infinity : end)) return; p.done = p.clip; if (p.asleep) p.was = null; }
+    for (let i = 0, t = performance.now(), end = t + (this.plan ?? 1.2); i < L.length && (t < end || film(L[i])); i++, t = performance.now()) { const p = L[i], r = a.prepare(p, time, film(p) ? Infinity : end); if (r === null) continue; if (!r) return; p.done = p.clip; if (p.asleep) p.was = null; }
   }
   follow(p) { const M = typeof p.matrix === 'function' ? p.matrix() : p.matrix, e = M?.elements; if (!e) return; const { lx, ly, lz } = p; p.x = e[0] * lx + e[4] * ly + e[8] * lz + e[12]; p.y = e[1] * lx + e[5] * ly + e[9] * lz + e[13]; p.z = e[2] * lx + e[6] * ly + e[10] * lz + e[14]; }
-  async settle(first) { await this.draw.settle(this.engine.camera, first); if (!first && this.coming) { await this.coming; for (const l of [this.stands, this.riders]) for (const p of l) { if (waits(p)) { this.acts.ready(p); p.done = p.clip; } p.was = null; } /* for a still picture everybody is at it */ await this.draw.settle(this.engine.camera); } }
+  async settle(first) { await this.draw.settle(this.engine.camera, first); if (!first && this.coming) { await this.coming; for (const l of [this.stands, this.riders]) for (const p of l) { if (waits(p)) { this.acts.ready(p); p.done = p.clip; } p.was = null; } /* for a still picture everybody is at it, with everything in their hands */ const S = this.acts.kit?.geo.shelf; if (S) S.hurry = performance.now() + 10000; await this.draw.settle(this.engine.camera); } }
   // Where a walker is at this moment, for whoever walks beside them.
   now(p) { return p.w.view(this.part ?? 1e-6); }
   birth(p) { if (p.born) { p.born = false; this.draw.fresh(p.row); } }
