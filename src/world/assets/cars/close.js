@@ -21,6 +21,9 @@ flat out float vFade;
 void main() {
   vec4 p = vec4(position, 1.0); vFade = uTint.a; emitRel(mat3(modelMatrix) * position + relTo(modelMatrix[3].xyz), (uPrevModel * vec4(before, 1.0)).xyz, normalize(mat3(modelMatrix) * normal.xyz));
   gl_Position = projectionMatrix * modelViewMatrix * p; // by way of the city's metres the last tenth of a millimetre would get lost, a whole point of the picture at 20 cm
+#if defined(BENDS) && !defined(SHADOW)
+  { float z = min((modelViewMatrix * p).z + 0.007, -0.021); gl_Position.z = (projectionMatrix[2][2] * z + projectionMatrix[3][2]) / -z * gl_Position.w; } // cloth swings a little further than worn.js can know: a strap still lies on top of it
+#endif
 #ifndef SHADOW
   vObj = position; vNo = normal.xyz; vLoc = aLoc; vCol = aCol; vMat = aMat; vWear = normal.w; vUv = aUv;
 #endif
@@ -94,7 +97,7 @@ void main() {
   else if (k == ${F.IRON}) { float b = chips(p, wear, a), rim = b * (1.0 - smoothstep(0.55, 0.98, chips(p, wear * 0.93, a))); vec3 bare = mix(vec3(0.115, 0.105, 0.098), vec3(0.17, 0.075, 0.03), smoothstep(0.35, 0.75, vnoise(p * 410.0))); c = mix(c * (0.92 + 0.14 * big), bare, b); c = mix(c, vec3(0.20, 0.17, 0.13), rim * 0.7); rough = mix(sat(rough + 0.10 * (mid - 0.5)), 0.52, b); metal = mix(metal, 0.65, b); }
   else if (k == ${F.OAK}) { vec4 w = oak(q, px); float b = bareness(q, wear, a), fib = w.z - 0.5; vec3 v = c * (1.06 - 0.26 * w.x + 0.24 * fib + 0.22 * w.w) * (0.86 + 0.28 * big); v *= 1.0 - 0.62 * w.y; vec3 g = mix(vec3(0.27, 0.205, 0.135), vec3(0.20, 0.18, 0.155), 0.35 + 0.5 * big) * (1.08 - 0.30 * w.x + 0.42 * fib) * (1.0 - 0.55 * w.y); float rim = b * (1.0 - bareness(q, wear * 0.94, a)); c = mix(v, g, b); c = mix(c, c * 0.45, rim * 0.6 * seen(0.0015, px)); rough = mix(sat(rough + 0.16 * (mid - 0.5) + 0.12 * w.y + 0.10 * touch(p)), 0.86, b); }
   else if (k == ${F.RUBBER}) { c *= 0.88 + 0.2 * big; c = mix(c, vec3(0.13, 0.125, 0.115), 0.16 * mid + 0.22 * wear * big); rough = sat(rough + 0.08 * (mid - 0.5)); }
-  else if (k == ${F.WEB}) { float s = mod(floor(q.y / 0.0047 + 100.5), 2.0) * 2.0 - 1.0, d = (q.x + s * q.y * 1.1) / 0.00105, v = seen(0.00105, px); c *= mix(0.92, 0.72 + 0.36 * (0.5 + 0.5 * cos(2.0 * PI * d)), v) * (0.92 + 0.14 * vnoise(vec2(q.x * 60.0, q.y * 2100.0))); rough = 0.62; }
+  else if (k == ${F.WEB}) { float s = mod(floor(q.y / 0.0047 + 100.5), 2.0) * 2.0 - 1.0, d = (q.x + s * q.y * 1.1) / 0.00105, v = seen(0.00105, px); c *= mix(0.92, 0.72 + 0.36 * (0.5 + 0.5 * cos(2.0 * PI * d)), v) * (0.92 + 0.14 * vnoise(vec2(q.x * 60.0, q.y * 2100.0))); rough = 0.78; }
   else if (k == ${F.THREAD}) { float t = abs(sin(PI * (q.x + q.y * 0.9) / 0.00062)); c *= mix(0.95, 0.60 + 0.50 * t, seen(0.0005, px)) * (0.88 + 0.24 * hash12(vec2(floor(q.z * 97.0), 2.0))); rough = 0.60; }
   else if (k == ${F.SCREEN}) { // aux: how bright; metal: its glass is cracked. What shines is stored as a dark colour times a large number, so that daylight does not make the picture white.
     vec3 t = textureGrad(tSheet, vUv, tx * 0.6, ty * 0.6).rgb; float f = touch(p), crack = 0.0; if (metal > 0.5) { vec2 u = vUv + vec2(${(384 / 2048).toFixed(6)}, 0.0); float e = 1.0 / 2048.0; crack = textureGrad(tSheet, u, tx, ty).r; vec2 s = vec2(textureGrad(tSheet, u + vec2(e, 0.0), tx, ty).r - textureGrad(tSheet, u - vec2(e, 0.0), tx, ty).r, textureGrad(tSheet, u - vec2(0.0, e), tx, ty).r - textureGrad(tSheet, u + vec2(0.0, e), tx, ty).r); vec3 T = ox * ty.y - oy * tx.y; if (dot(T, T) > 1e-24) { T = normalize(T); n = normalize(n - 0.55 * (s.x * T + s.y * cross(n, T)) + (hash12(vec2(cell(p / 0.011).z * 91.0, 1.0)) - 0.5) * 0.010 * T); } }

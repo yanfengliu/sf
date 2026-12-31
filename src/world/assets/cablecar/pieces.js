@@ -1,0 +1,62 @@
+// Pieces of wood, iron and brass for a lens at a hand's breadth: boards with a grain of their own, screws, nuts, the ball sockets of the grab poles, flat iron. stand.js and section.js put them together; meshes by ../cars/fine.js, drawn by ../cars/close.js.
+//   const C = finishes();  f.now = C.oak;  f.at(move(...), () => board(f, 2.1, 0.046, 0.016, { r: 0.004, no: 3 }));
+import { look, steps, clamp, smooth, move, turnX, turnY, turnZ, chain, oblong, chance } from '../cars/fine.js';
+
+const { sin, cos, abs, sign, min, max, hypot, sqrt, PI } = Math, H = PI / 2;
+
+// The finishes of a cable car. a: how worn (oak, iron) or how tarnished (brass).
+export const finishes = () => ({
+  oak: look('#8d5423', { k: 'OAK', r: 0.30, a: 0.45 }), slat: look('#95602c', { k: 'OAK', r: 0.36, a: 0.55 }), rail: look('#854d1f', { k: 'OAK', r: 0.27, a: 0.70 }), plank: look('#5d4a37', { k: 'OAK', r: 0.72, a: 0.80 }), duck: look('#8b7350', { k: 'OAK', r: 0.80, a: 1 }),
+  enamel: look('#dedbd1', { k: 'IRON', r: 0.26, a: 0.42 }), black: look('#121213', { k: 'IRON', r: 0.33, a: 0.55 }), red: look('#86191a', { k: 'IRON', r: 0.30, a: 0.70 }), grey: look('#4b4d4e', { k: 'IRON', r: 0.46, a: 0.80 }), blue: look('#7fa7b8', { k: 'IRON', r: 0.36, a: 0.45 }), maroon: look('#3d0a10', { k: 'IRON', r: 0.34, a: 0.35 }),
+  steel: look('#b3b0aa', { k: 'BRUSHED', r: 0.24, m: 1 }), bar: look('#8a8781', { k: 'BRUSHED', r: 0.36, m: 1 }), worn: look('#6f6a63', { k: 'BRUSHED', r: 0.48, m: 0.9 }), brass: look('#c39c4d', { k: 'BRASS', r: 0.20, m: 1, a: 0.42 }), dull: look('#a98544', { k: 'BRASS', r: 0.30, m: 1, a: 0.72 }), bronze: look('#8d7a55', { k: 'BRASS', r: 0.34, m: 1, a: 0.80 }),
+  dark: look('#0b0b0b', { k: 'DARK' }), rubber: look('#1c1c1d', { k: 'RUBBER', r: 0.8 }), rope: look('#a08a64', { k: 'THREAD', r: 0.9 }), leather: look('#4a2f1c', { k: 'LEATHER', r: 0.5, a: 0.2 }), print: look('#ffffff', { k: 'PRINT', r: 0.42 }), paint: look('#ffffff', { k: 'PRINT', r: 0.36, a: 1 }),
+});
+
+// A board along x, h high (y) and w deep (z) about the origin. r: radius of its edges. brim: how far from an edge the varnish suffers. worn(x, y, z, edge) -> 0 to 1; edge is 1 on the rounding. crown: how far its top is domed. no: which part of the tree it is cut from.
+export function board(f, l, h, w, { r = 0.003, step = 0.12, brim = 0.005, worn = null, ends = 0.75, crown = 0, seg = 3, no = 0 } = {}) {
+  r = min(r, h / 2 - 1e-5, w / 2 - 1e-5); const thin = min(h, w) / 2 - r, in_ = min(brim, thin * 0.9), S = [], X = l / 2;
+  for (const [y, z, a] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) { const cy = y * (h / 2 - r), cz = z * (w / 2 - r), put = (t, d, e) => { const c = cos(t), s = sin(t); S.push({ y: cy + d * s, z: cz - d * c, c, s, e, my: cy, mz: cz, sy: y, sz: z }); }, t0 = a * H; if (in_ > 1e-4) put(t0, in_, 0); for (let i = 0; i <= seg; i++) put(t0 + H * i / seg, 0, 1); if (in_ > 1e-4) put(t0 + H, -in_, 0); } S.push(S[0]); // round the section: from the top over +z and below to -z
+  const V = [{ x: -X, hub: true }], n = max(1, Math.round((l - 2 * r) / step)), out = i => { const t = i / seg * H; return { x: X - r * (1 - cos(t)), k: r * (1 - sin(t)), e: 1 }; }, round = []; if (in_ > 1e-4) round.push({ x: X, k: r + in_, e: 0 }); for (let i = 0; i <= seg; i++) round.push(out(i)); if (l > 4 * (r + brim)) round.push({ x: X - r - brim, k: 0, e: 0 });
+  for (const q of round) V.push({ ...q, x: -q.x }); for (let i = 1; i < n; i++) { const x = -X + r + (l - 2 * r) * i / n; if (abs(x) < X - r - brim * 1.5) V.push({ x, k: 0, e: 0 }); } for (const q of round.slice().reverse()) V.push(q); V.push({ x: X, hub: true });
+  const ox = chance(no, 1) * 7, oy = chance(no, 2) * 0.16 - 0.02, oz = chance(no, 3) * 0.16 - 0.02, turn = chance(no, 4) > 0.5 ? -1 : 1, at = (s, v) => { if (v.hub) return [v.x, 0, 0]; if (v.k > r) return [v.x, s.my - s.sy * (v.k - r), s.mz - s.sz * (v.k - r)]; const y = s.y + s.c * (r - v.k), z = s.z + s.s * (r - v.k); return [v.x, crown && y > 0 ? y + crown * (1 - (2 * z / w) ** 2) : y, z]; };
+  return f.sheet(S, V, at, { ringU: true, loc: (s, v) => { const p = at(s, v); return [p[0] * turn + ox, p[1] + oy, p[2] + oz]; }, wear: (s, v) => { const e = v.hub ? 0.2 : v.e ? ends : s.e * 0.8; if (!worn) return e; const p = at(s, v); return worn(p[0], p[1], p[2], max(s.e, v.e ?? 0)); } });
+}
+// Wood (or whatever has a grain) cut to an outline in x and y, thick along z: as Fine.slab, with a place of its own in the tree. grain: 'x' or 'y'.
+export function cutout(f, P, h, { no = 0, grain = 'x', ...o } = {}) { const a = f.n; f.slab(P, h, o); const ox = chance(no, 1) * 7, oy = chance(no, 2) * 0.16, oz = chance(no, 3) * 0.16; for (let i = a; i < f.n; i++) { const k = i * 3, x = f.P[k], y = f.P[k + 1]; f.L[k] = (grain === 'x' ? x : y) + ox; f.L[k + 1] = (grain === 'x' ? y : -x) + oy; f.L[k + 2] = f.P[k + 2] + oz; } return f; }
+// Flat iron along a line, a thick towards `up` and b wide across it, its edges rounded.
+export function flat(f, P, a, b, up, { e = min(a, b) * 0.24, caps = 'flat', worn = 0.9, ...o } = {}) { const S = oblong(a, b, e, 3), Q = []; for (let i = 0; i < S.length; i++) { const p = S[i], q = S[(i + 1) % S.length]; Q.push(p); if (hypot(p[0] - q[0], p[1] - q[1]) > 4 * e) { const u = [(q[0] - p[0]), (q[1] - p[1])], l = hypot(...u), d = min(0.004, l * 0.2); Q.push([p[0] + u[0] / l * d, p[1] + u[1] / l * d, 1], [q[0] - u[0] / l * d, q[1] - u[1] / l * d, 1]); } } Q.push(Q[0]); return f.tube(P, 1, { shape: Q, up, caps, wear: s => s[2] ? 0.12 : worn, ...o }); }
+
+// The head of a wood screw at the origin, facing z. turn: how its slot lies.
+export function screw(f, r = 0.005, { turn = 0.4, high = 0.45, slot = 0.13, sides = 14 } = {}) {
+  const line = [-1, -0.8, -0.55, -0.32, -slot - 0.05, -slot, -slot + 0.03, 0, slot - 0.03, slot, slot + 0.05, 0.32, 0.55, 0.8, 1], top = q => high * r * (sqrt(max(0, 1.16 - q * q)) - 0.4) / 0.677;
+  return f.at(turnZ(turn), () => f.sheet(steps(-1, 1, sides), line, (u, v) => { const x = u * sqrt(1 - v * v / 2), y = v * sqrt(1 - u * u / 2); return [x * r, y * r, top(min(1, hypot(x, y))) - 0.42 * high * r * (1 - smooth(slot - 0.03, slot + 0.01, abs(v)))]; }, { toward: [0, 0, 1], wear: (u, v) => abs(v) < 0.2 ? 0 : 0.4 }));
+}
+// A six-sided nut on its washer with a bit of thread out of it, facing z.
+export function nut(f, r = 0.008, { washer = 1.45, h = 0.8, turn = 0.2, thread = 0.45 } = {}) {
+  const six = Array.from({ length: 6 }, (_, i) => [cos(i * PI / 3 + turn) * r * 1.12, sin(i * PI / 3 + turn) * r * 1.12]); let z = 0; if (washer) { f.at(turnX(H), () => f.lathe([[r * washer, -0.0003], [r * washer, r * 0.12], [r * washer - r * 0.05, r * 0.17], [0, r * 0.17]], 28, { wear: j => j ? 0.6 : 0.2 })); z = r * 0.15; }
+  f.at(move(0, 0, z), () => f.slab(six, r * h, { r: r * 0.10, back: 0 })); if (thread) f.at(chain(move(0, 0, z + r * h - 0.0004), turnX(H)), () => f.lathe([[r * 0.56, 0], [r * 0.56, r * thread], [r * 0.46, r * (thread + 0.08)], [0, r * (thread + 0.08)]], 18, { wear: () => 0.3 })); return f;
+}
+// A round head, hammered over, facing z.
+export const rivet = (f, r = 0.007, h = 0.6) => f.at(turnX(H), () => f.lathe([[r, -0.0003], [r, r * 0.06], [r * 0.95, r * h * 0.32], [r * 0.80, r * h * 0.62], [r * 0.55, r * h * 0.86], [r * 0.28, r * h * 0.97], [0, r * h]], 18, { wear: () => 0.5 }));
+// A bar whose section goes over from a flat one to a round one: rows of [y, half wide along x, half deep along z, how square: 2 round to 12]. Along y.
+export const morph = (f, rows, { sides = 32, wear = null } = {}) => { const A = Array.from({ length: sides + 1 }, (_, i) => { const t = i / sides * 2 * PI; return t; }), pt = (a, [y, x, z, n]) => { const c = cos(a), s = sin(a), k = (abs(c) ** n + abs(s) ** n) ** (-1 / n), g = n > 2.01 ? k : 1; return [c * g * x, y, s * g * z]; }; return f.sheet(A, rows, pt, { ringU: true, flip: true, loc: (a, q, u, v) => [v, u, 0], wear: wear && ((a, q) => wear(q, a)) }); };
+
+// An upright bar of wood with chamfered edges. rows: [y, half wide along x, half deep along z, how wide the chamfer is]
+export function chamfered(f, rows, { no = 0, worn = null, e = 0.0022 } = {}) {
+  const S = []; for (let q = 0; q < 4; q++) { const t = q * H; for (const [k, a] of [[0, 0], [0, 22.5], [0, 45], [1, 45], [1, 67.5], [1, 90]]) S.push({ q, k, a: t + a * PI / 180, e: 1 }); for (const u of [0.10, 0.90]) S.push({ q, side: u, e: 0 }); } S.push(S[0]);
+  const spot = (q, k, a, [y, x, z, c]) => { c = max(c, e * 0.6); const A = q % 2 ? z : x, B = q % 2 ? x : z, g = 0.41421 * e, m = k ? [A - c - g, B - e] : [A - e, B - c - g], t = a - q * H, u = m[0] + cos(t) * e, v = m[1] + sin(t) * e; return [[u, v], [-v, u], [-u, -v], [v, -u]][q]; }; // the first quarter runs from +x to +z
+  const at = (s, r) => { let p; if (s.side === undefined) p = spot(s.q, s.k, s.a, r); else { const a = spot(s.q, 1, (s.q + 1) * H, r), b = spot((s.q + 1) % 4, 0, ((s.q + 1) % 4) * H, r); p = [a[0] + (b[0] - a[0]) * s.side, a[1] + (b[1] - a[1]) * s.side]; } return [p[0], r[0], p[1]]; };
+  const ox = chance(no, 1) * 7, oy = chance(no, 2) * 0.16 - 0.02, oz = chance(no, 3) * 0.16 - 0.02; return f.sheet(S, rows, at, { ringU: true, flip: true, loc: (s, r) => { const p = at(s, r); return [p[1] + ox, p[0] + oy, p[2] + oz]; }, wear: (s, r) => { const p = at(s, r); return worn ? worn(p[0], p[1], p[2], s.e) : s.e * 0.7; } });
+}
+// An outline with its corners rounded, each by its own radius; and a line in space with round bends.
+export function fillet(P, R, n = 5) { const m = P.length, O = []; for (let i = 0; i < m; i++) { const p = P[i], a = P[(i + m - 1) % m], b = P[(i + 1) % m], u = [a[0] - p[0], a[1] - p[1]], v = [b[0] - p[0], b[1] - p[1]], lu = hypot(...u), lv = hypot(...v), c = (u[0] * v[0] + u[1] * v[1]) / lu / lv, half = Math.acos(clamp(c, -1, 1)) / 2, r = R[i] ?? R, d = min(r / Math.tan(half), lu * 0.48, lv * 0.48), q = d * Math.tan(half), w = [u[0] / lu + v[0] / lv, u[1] / lu + v[1] / lv], lw = hypot(...w) || 1, o = [p[0] + w[0] / lw * q / sin(half), p[1] + w[1] / lw * q / sin(half)], s = [p[0] + u[0] / lu * d - o[0], p[1] + u[1] / lu * d - o[1]], e = [p[0] + v[0] / lv * d - o[0], p[1] + v[1] / lv * d - o[1]]; let a0 = Math.atan2(s[1], s[0]), a1 = Math.atan2(e[1], e[0]) - a0; a1 -= Math.round(a1 / 2 / PI) * 2 * PI; for (let k = 0; k <= n; k++) O.push([o[0] + cos(a0 + a1 * k / n) * q, o[1] + sin(a0 + a1 * k / n) * q]); } return O; }
+export function bend(P, r, n = 8) { const O = [P[0]]; for (let i = 1; i < P.length - 1; i++) { const p = P[i], u = P[i - 1].map((v, k) => v - p[k]), v = P[i + 1].map((w, k) => w - p[k]), lu = hypot(...u), lv = hypot(...v), half = Math.acos(clamp((u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / lu / lv, -1, 1)) / 2, d = r / Math.tan(half), w = u.map((q, k) => q / lu + v[k] / lv), lw = hypot(...w), o = p.map((q, k) => q + w[k] / lw * r / sin(half)), a = p.map((q, k) => q + u[k] / lu * d - o[k]), b = p.map((q, k) => q + v[k] / lv * d - o[k]), t = PI - 2 * half; for (let k = 0; k <= n; k++) { const s = k / n * t; O.push(o.map((q, j) => q + (a[j] * sin(t - s) + b[j] * sin(s)) / sin(t))); } } O.push(P.at(-1)); return O; }
+
+// One end of a grab pole: the ball it stands in, the neck and the plate with its two screws. The pole goes along y, the ball is at the origin, the plate at x = -d. up: 1 the pole goes on upwards, -1 downwards.
+export function socket(f, C, d, up, { r = 0.0275, pole = 0.0185, brass = false, seed = 0 } = {}) {
+  const P = [[0, -r * 1.05], [r * 0.20, -r * 1.05], [r * 0.30, -r * 1.02], [r * 0.32, -r * 0.965]]; for (let i = 2; i <= 16; i++) { const a = -H + i / 20 * PI; P.push([cos(a) * r, sin(a) * r]); } P.push([pole + 0.0048, r * 0.80], [pole + 0.0056, r * 0.84], [pole + 0.0056, r * 1.05], [pole + 0.0044, r * 1.13], [pole + 0.0014, r * 1.15], [pole - 0.0002, r * 1.12]);
+  f.now = brass ? C.brass : C.black; f.at(up > 0 ? move(0, 0, 0) : turnX(PI), () => f.lathe(P, 44, { wear: j => j > P.length - 6 ? 0.75 : 0.25 + 0.3 * chance(seed, j) }));
+  f.now = C.black; f.at(turnZ(H), () => f.lathe([[0.0118, r * 0.86], [0.0116, r * 0.98], [0.0098, r * 1.12], [0.0092, (r * 1.1 + d) / 2], [0.0098, d - 0.0105], [0.0122, d - 0.0080], [0.0165, d - 0.0066]], 28, { wear: () => 0.3 }));
+  f.at(chain(move(-d, 0, 0), turnY(H)), () => { f.now = C.black; f.slab(oblong(0.040, 0.082, 0.0195, 10), 0.0072, { r: 0.0022, back: 0 }); f.now = C.brass; for (const y of [-0.0285, 0.0285]) f.at(move(0, y, 0.0071), () => screw(f, 0.0056, { turn: 0.3 + 2.4 * chance(seed, y * 900) })); }); return f;
+}
+export { H, clamp, smooth, sign };

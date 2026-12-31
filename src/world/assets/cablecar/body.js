@@ -92,7 +92,7 @@ function front(m, L) {
 }
 
 // ---- Open grip section
-function open(m, L) {
+function open(m, L, bare) {
   const zF = -4.10, zB = D.cabF; m.use(F.rubber); slab(m, [-1.0, 0.70, zF], [1.0, D.floor - 0.004, zB], 0); 
   m.mirrorX((_, s) => {
     // Sill beam, steel nosing with fine ribs, running board and its toe board
@@ -121,7 +121,7 @@ function open(m, L) {
   // Lettering that must not be mirrored
   for (const s of ['R', 'L']) face(m, s, U => { m.use({ ...F.blue, decal: L.two }); for (const z of [-1.245, -2.115, -2.965]) { const u = U(z); m.quad([u - 0.235, 0.637, 1.0492], [u + 0.235, 0.637, 1.0492], [u + 0.235, 0.678, 1.0492], [u - 0.235, 0.678, 1.0492]); } const d = L.hold; for (const z of D.posts) { const u = U(z); m.use({ ...F.wood, decal: null }); m.s.decal = d; const id = [[-0.014, 2.17, 0, 1], [0.014, 2.17, 0, 0], [0.014, 2.40, 1, 0], [-0.014, 2.40, 1, 1]].map(([du, y, a, b]) => m.vert([u + du, y, D.postX - 0.0068], [0, 0, 1], 1 - a, 1 - b)); m.face(id[0], id[1], id[2]); m.face(id[0], id[2], id[3]); } });
   for (const s of [1, -1]) for (const z of [-1.25, -2.115, -2.965]) { m.use({ ...F.wood, decal: L.danger }); const x = s * 0.9992, h = 0.125; m.quad([x, 2.513, z + s * h * -1], [x, 2.513, z + s * h], [x, 2.573, z + s * h], [x, 2.573, z - s * h], [-s, 0, 0]); }
-  grip(m);
+  if (!bare) grip(m); // stand.js has one that moves
 }
 
 // Gripman's stand: grip lever on its quadrant, wheel-brake pedal, track-brake lever and the red emergency lever
@@ -182,4 +182,4 @@ function interior(m) {
   m.use({ color: '#d8c49a', kind: 'LIGHT', aux: 0.02 }); for (const z of [-0.2, 1.1, 2.4]) m.mirrorX(() => m.sphere(0.034, 10, { at: [0.78, ceilY(0.78, z) - 0.035, z] })); m.mirrorX(() => m.sphere(0.034, 10, { at: [0.72, ceilY(0.72, -2.95) - 0.035, -2.95] }));
 }
 
-export function body(m, L) { cabinSide(m, L, 1); cabinSide(m, L, -1); bulkhead(m, L, 'F'); bulkhead(m, L, 'B'); front(m, L); open(m, L); rear(m, L); interior(m); }
+export function body(m, L, bare = false) { cabinSide(m, L, 1); cabinSide(m, L, -1); bulkhead(m, L, 'F'); bulkhead(m, L, 'B'); front(m, L); open(m, L, bare); rear(m, L); interior(m); }
