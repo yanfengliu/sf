@@ -18,7 +18,7 @@ float fogThick(vec3 p, float t) { vec3 l = fogLayer(p.xz, t); if (l.z <= 0.0 || 
 `;
 // When the sun is low or gone, the fog shows the sky above it, and that has two colours then: what slopes towards the sunset turns orange and pink, what faces away or lies between the crests takes the blue of the other half and of the zenith. Thin crests let the glow behind them through. And what lies far off drowns in the glow of the horizon.
 const DUSK = SHLIGHT + /* glsl */`
-uniform vec3 uSunDir;
+uniform vec3 uSunDir; // where the sun stands, also below the horizon. The last glow comes from there until it has faded out, and not from uSun: once the sun is four degrees down that is the moon, somewhere else altogether
 // The lamps of the city come on while the sky still has plenty of light: here it is night only once the sun stands ten degrees below the horizon.
 float fogNight() { return smoothstep(0.095, 0.17, -uSunDir.y); }
 float duskOf(float night) { return (1.0 - smoothstep(0.02, 0.16, uSunDir.y)) * (1.0 - night); }
@@ -48,11 +48,11 @@ void main() {
     }
     t += dt; if (t > end) break;
   }
-  if (sum < 0.002) return; at /= sum; o1.rg = vec2(at, max(1.8 * sqrt(max(sq / sum - at * at, 0.0)), 6.0)); vec3 P = uCam + dir * at, L = uSun; vec2 g = normalize(L.xz + 1e-5); float e = 110.0;
+  if (sum < 0.002) return; at /= sum; o1.rg = vec2(at, max(1.8 * sqrt(max(sq / sum - at * at, 0.0)), 6.0)); vec3 P = uCam + dir * at, L = uSun; vec2 g = normalize(L.xz + 1e-5), last = normalize(uSunDir.xz + 1e-5); float e = 110.0;
   // lit like a white, slightly rough blanket: by its slope, by what of it rises towards the sun, darker the deeper one looks into it
   vec3 l0 = fogLayer(P.xz, at); vec3 F = vec3(P.x, l0.x, P.z); float n0 = puffs(F, at), hx = fogLayer(P.xz + vec2(e, 0.0), at).x - l0.x + (puffs(F + vec3(14.0, 0.0, 0.0), at) - n0) * 105.0, hz = fogLayer(P.xz + vec2(0.0, e), at).x - l0.x + (puffs(F + vec3(0.0, 0.0, 14.0), at) - n0) * 105.0, hs = fogLayer(P.xz + g * 260.0, at).x, low = max(l0.x - P.y, 0.0);
   vec3 N = normalize(vec3(-hx, e * 0.5, -hz)); float up = max(L.y, 0.02), lit = sat((dot(N, L) + 0.18) / 1.18) * exp(-max(hs - P.y - 260.0 * up / max(length(L.xz), 0.05), 0.0) / 60.0) * exp(-low / 95.0), c = dot(dir, L);
-  vec3 sky = uHazeAmb / 0.19; sky = mix(vec3(lum(sky)), sky, 0.5) /* light that has bounced about inside a cloud has lost the blue of the sky */; float night = fogNight(); sky *= mix(vec3(1.0), vec3(0.27, 0.225, 0.18), night); /* at night only the city below lights it */ vec3 amb = sky * mix(0.42, 0.95, exp(-low / 120.0)); float dusk = duskOf(night); if (dusk > 0.0) amb = mix(amb, duskLight(N, exp(-low / 60.0), uFog.z * max(hs - P.y + 40.0, 0.0) * 2.0, g, duskZenith(), duskGlow(g)), dusk);
+  vec3 sky = uHazeAmb / 0.19; sky = mix(vec3(lum(sky)), sky, 0.5) /* light that has bounced about inside a cloud has lost the blue of the sky */; float night = fogNight(); sky *= mix(vec3(1.0), vec3(0.27, 0.225, 0.18), night); /* at night only the city below lights it */ vec3 amb = sky * mix(0.42, 0.95, exp(-low / 120.0)); float dusk = duskOf(night); if (dusk > 0.0) { float hd = dot(g, last) > 0.9999 ? hs : fogLayer(P.xz + last * 260.0, at).x; amb = mix(amb, duskLight(N, exp(-low / 60.0), uFog.z * max(hd - P.y + 40.0, 0.0) * 2.0, last, duskZenith(), duskGlow(last)), dusk); }
   vec3 rad = uSunCol * (0.215 * lit + 0.035 * pow(sat(c), 6.0) * (0.3 + tr)) + amb + fromBelow(P);
   vec3 ins, ta; aerial(uCam, dir, at, ins, ta); o = vec4((rad * ta + ins) * (1.0 - tr), tr); if (dusk > 0.0) o.rgb = drown(o.rgb, dir, at, dusk, tr);
 }`;
@@ -73,9 +73,9 @@ float body(float deep, float y, vec3 l, float t) { return smoothstep(0.0, 8.0 + 
 void main() {
   o1 = vec4(1e5, 1.0, 0.0, 0.0); ivec2 full = ivec2(gl_FragCoord.xy) * 2; float d = texelFetch(tDepth, min(full, textureSize(tDepth, 0) - 1), 0).r; vec2 uv = (vec2(full) + 0.5) / uRes; vec3 ray = rayAt(uv); float rl = length(ray), far = d <= 0.0 ? 60000.0 : min(linZ(d) * rl, 60000.0); vec3 dir = ray / rl; o = vec4(0.0, 0.0, 0.0, 1.0);
   float t = 0.0, end = far; if (uCam.y > ${TOP}.0) { if (dir.y >= -1e-4) return; t = (${TOP}.0 - uCam.y) / dir.y; } else if (dir.y > 1e-4) end = min(end, (${TOP}.0 - uCam.y) / dir.y + 2000.0); if (t >= end) return;
-  float thick = uFog.z * mix(1.0, 2.8, uLens.x), n = fract(ign(gl_FragCoord.xy, 0.0) + 0.618034 * uFrame), loose = 0.7 + 0.3 * fract(ign(gl_FragCoord.yx + 37.0, 0.0) + 0.754878 * uFrame) /* no two lines of sight take the same steps, or the steps show as thin lines along every crest */, tr = 1.0, at = 0.0, sq = 0.0, sum = 0.0; vec3 L = uSun, rad = vec3(0.0); float night = fogNight(); L.y = max(L.y, 0.06 * smoothstep(0.002, -0.010, uSunDir.y) * (1.0 - night)); /* once the sun is down the light comes from the glow above the horizon */
-  float flat_ = max(length(L.xz), 0.02), rise = L.y / flat_, a0 = degrees(length(dir - L)), fwd = 3.2 * exp(-a0 / 0.5) + 0.9 * exp(-a0 / 2.0) + 0.2 * exp(-a0 / 7.0) + 0.04; // what the droplets throw forward, close round the sun most of all
-  vec3 sky = uHazeAmb / 0.19; sky = mix(vec3(lum(sky)), sky, 0.5); sky *= mix(vec3(1.0), vec3(0.27, 0.225, 0.18), night); float dusk = duskOf(night); vec3 zenith = duskZenith(), glow = duskGlow(L.xz / flat_);
+  float thick = uFog.z * mix(1.0, 2.8, uLens.x), n = fract(ign(gl_FragCoord.xy, 0.0) + 0.618034 * uFrame), loose = 0.7 + 0.3 * fract(ign(gl_FragCoord.yx + 37.0, 0.0) + 0.754878 * uFrame) /* no two lines of sight take the same steps, or the steps show as thin lines along every crest */, tr = 1.0, at = 0.0, sq = 0.0, sum = 0.0; vec3 L = uSun, D = uSunDir, rad = vec3(0.0); float night = fogNight(); D.y = max(D.y, 0.06 * smoothstep(0.002, -0.010, D.y) * (1.0 - night)); /* once the sun is down the light comes from the glow above the horizon */ bool moon = dot(uSun, uSunDir) < 0.999; if (!moon) L = D;
+  float a0 = degrees(length(dir - L)), fwd = 3.2 * exp(-a0 / 0.5) + 0.9 * exp(-a0 / 2.0) + 0.2 * exp(-a0 / 7.0) + 0.04; // what the droplets throw forward, close round the sun most of all
+  vec3 sky = uHazeAmb / 0.19; sky = mix(vec3(lum(sky)), sky, 0.5); sky *= mix(vec3(1.0), vec3(0.27, 0.225, 0.18), night); float dusk = duskOf(night); vec2 last = D.xz / max(length(D.xz), 0.02); vec3 zenith = duskZenith(), glow = duskGlow(last); int ways = moon && dusk > 0.0 ? 2 : 1;
   for (int i = 0; i < 520; i++) {
     float more = float(i) / 170.0, dt; more = 1.0 + more * more; /* whoever has come far in small steps takes longer ones: every line of sight gets to its end */ vec3 p = uCam + dir * t; p.y += sink(t); vec2 w = fogWay(p.xz);
     if (w.y > 260.0) dt = (w.y - 200.0) * loose; else {
@@ -85,12 +85,12 @@ void main() {
           dt = (8.0 + 0.001 * t) * more * loose; float m = t + dt * n; vec3 q = uCam + dir * m; q.y += sink(m); float h = swell(q, t) + knobs(q, t), deep = l.x + h - q.y, c = body(deep, q.y, l, t);
           if (c > 0.0) {
             float a = 1.0 - exp(-c * thick * min(dt, end - t)), b = tr * a; sum += b; at += b * m; sq += b * m * m;
-            // the sun: through what lies near, and past the crests on its way
-            float tau = 0.0, s = 0.0, ds = 12.0, steep = smoothstep(0.25, 0.45, L.y); vec3 lu = l; if (steep < 1.0) { for (int j = 0; j < 5; j++) { vec3 u = q + L * (s + ds * n); if (j > 2) lu = layer(fogWay(u.xz).x, u.xz, t); tau += body(lu.x + swell(u, t) + (j < 2 ? knobs(u, t) : 0.0) - u.y, u.y, lu, t) * thick * ds; s += ds; ds *= 2.1; }
+            // the sun: through what lies near, and past the crests on its way. When the moon has taken over but the sky still glows, both ways count: glowing is the one to the last glow
+            float tau, glowing = 0.0, steep; for (int k = 0; k < ways; k++) { vec3 L = k == 0 && dusk > 0.0 ? D : L; float flat_ = max(length(L.xz), 0.02), rise = L.y / flat_, s = 0.0, ds = 12.0; tau = 0.0; steep = smoothstep(0.25, 0.45, L.y); vec3 lu = l; if (steep < 1.0) { for (int j = 0; j < 5; j++) { vec3 u = q + L * (s + ds * n); if (j > 2) lu = layer(fogWay(u.xz).x, u.xz, t); tau += body(lu.x + swell(u, t) + (j < 2 ? knobs(u, t) : 0.0) - u.y, u.y, lu, t) * thick * ds; s += ds; ds *= 2.1; }
             for (int j = 0; j < 4; j++) { s *= 1.9; float y = q.y + rise * s; if (y > 300.0 || tau > 14.0) break; vec2 u = q.xz + L.xz / flat_ * s; lu = layer(fogWay(u).x, u, t); tau += 6.0 * smoothstep(-6.0, 24.0, lu.x - y) * fogEdge(lu.z); } }
-            if (steep > 0.0) { /* from high up it comes straight down through the layer: how much of that lies above is known without looking for it, and nothing flickers */ vec3 u = q + L * max(deep, 0.0) / L.y; tau = mix(tau, thick * fogEdge(l.z) * 0.5 * (max(deep, 0.0) + max(layer(fogWay(u.xz).x, u.xz, t).x + swell(u, t) + knobs(u, t) - q.y, 0.0)) / L.y, steep); }
+            if (steep > 0.0) { /* from high up it comes straight down through the layer: how much of that lies above is known without looking for it, and nothing flickers */ vec3 u = q + L * max(deep, 0.0) / L.y; tau = mix(tau, thick * fogEdge(l.z) * 0.5 * (max(deep, 0.0) + max(layer(fogWay(u.xz).x, u.xz, t).x + swell(u, t) + knobs(u, t) - q.y, 0.0)) / L.y, steep); } if (k == 0) glowing = tau; }
             float high = smoothstep(-26.0, 14.0, q.y - l.x); // the crests see more of the sky than what lies between them
-            vec3 amb = sky * mix(0.36, 0.95, high); if (dusk > 0.0) { float e = 12.0 + 0.002 * t; vec3 x = q + vec3(e, 0.0, 0.0), z = q + vec3(0.0, 0.0, e); amb = mix(amb, duskLight(normalize(vec3(h - swell(x, t) - knobs(x, t), e * 0.6, h - swell(z, t) - knobs(z, t))), high, tau, L.xz / flat_, zenith, glow), dusk); }
+            vec3 amb = sky * mix(0.36, 0.95, high); if (dusk > 0.0) { float e = 12.0 + 0.002 * t; vec3 x = q + vec3(e, 0.0, 0.0), z = q + vec3(0.0, 0.0, e); amb = mix(amb, duskLight(normalize(vec3(h - swell(x, t) - knobs(x, t), e * 0.6, h - swell(z, t) - knobs(z, t))), high, glowing, last, zenith, glow), dusk); }
             rad += b * (uSunCol * (fwd * exp(-tau) + ((0.05 + 0.07 * steep) * exp(-0.07 * tau) + (0.27 - 0.07 * steep) * exp(-0.5 * tau)) * mix(0.55, 1.0, high)) + amb * (0.7 + 0.3 * exp(-max(deep, 0.0) / 14.0)) + fromBelow(q));
             tr *= 1.0 - a; if (tr < 0.012) { tr = 0.0; break; } dt = clamp(0.5 / max(c * thick, 1e-4), dt * 0.6, dt);
           }
