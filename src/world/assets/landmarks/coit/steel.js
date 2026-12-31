@@ -2,7 +2,7 @@
 import { CON, STEEL, S } from './look.js';
 import { Y } from './plan.js';
 import { along, at, gap } from './forms.js';
-const { cos, sin, PI, hypot, min, max } = Math, ROWS = [92.06, 92.65, 93.235, 93.82, 94.4], ROW = 2.34;
+const { cos, sin, PI, hypot, min, max } = Math, ROWS = [92.06, 92.65, 93.235, 93.82, 94.4], ROW = 2.34, PANE = 0.55;
 
 // One flat third of a front between a and b (frame of its side, turned by r). doors: the middle two leaves are doors; ajar: they stand open.
 export function window3(q, r, a, b, { doors = false, ajar = false, seed = 1 } = {}) {
@@ -14,19 +14,19 @@ export function window3(q, r, a, b, { doors = false, ajar = false, seed = 1 } = 
   // darkness behind it all, except behind an open door
   G.use(0x1b1b1a, { sty: S.dark, rough: 0.9, ao: 0.3 }); for (const [x0, x1] of ajar ? [[0, c - h], [c + h, L]] : [[0, L]]) G.quad(x0, y0, -0.06, x1, y0, -0.06, x1, y1, -0.06, x0, y1, -0.06); if (ajar) G.quad(c - h, bar + 0.05, -0.06, c + h, bar + 0.05, -0.06, c + h, y1, -0.06, c - h, y1, -0.06);
   // the panes beside and above the leaves
-  const glass = (x0, x1, u0, u1, z, n = 1) => { G.use(0x808080, { sty: S.glass, rough: 0.06, seed: seed * 7 + Math.round(x0 * 9) }); G.quad(x0, u0, z, x1, u0, z, x1, u1, z, x0, u1, z, 0, 0, n, (u1 - u0) / ROW); };
+  const glass = (x0, x1, u0, u1, z) => { G.use(0x808080, { sty: S.glass, rough: 0.06, seed: seed * 7 + Math.round(x0 * 9) }); G.quad(x0, u0, z, x1, u0, z, x1, u1, z, x0, u1, z, x0 / PANE, (u0 - ROWS[0]) / ROW, x1 / PANE, (u1 - ROWS[0]) / ROW); };
   for (const s of [-1, 1]) { const x0 = s < 0 ? 0.06 : c + h + 0.07, x1 = s < 0 ? c - h - 0.07 : L - 0.06; glass(x0, x1, ROWS[0], ROWS[4], -0.02); glass(x0, x1, bar + 0.1, y1 - 0.055, -0.02); glass(s < 0 ? c - h - 0.02 : c + 0.015, s < 0 ? c - 0.015 : c + h + 0.02, bar + 0.1, y1 - 0.055, -0.02); steel(G); G.quad(x0, y0, -0.012, x1, y0, -0.012, x1, ROWS[0], -0.012, x0, ROWS[0], -0.012, 0, 0, 0.6, 0.34); rail(x0, x1, ROWS[0] - 0.02, 0.05, 0.01); rail(x0, x1, y0, 0.05, 0.01); rail(x0, x1, ROWS[4], 0.045, 0.012); }
   // the two leaves
-  for (const s of [-1, 1]) { const p = G.place(c + s * h, 0, 0.012), t = ajar ? s * (s < 0 ? 1.36 : 1.42) : 0; for (const g of [G, F]) { set(g); g.at(p[0], 0, p[2], Math.atan2(g.s, g.c) + t); } leaf(G, F, s, h - 0.008, bar, steel, doors); set(G); }
+  for (const s of [-1, 1]) { const p = G.place(c + s * h, 0, 0.012), t = ajar ? s * (s < 0 ? 1.36 : 1.42) : 0; for (const g of [G, F]) { set(g); g.at(p[0], 0, p[2], Math.atan2(g.s, g.c) + t); } leaf(G, F, s, h - 0.008, bar, steel, doors, c + s * h); set(G); }
   set(F); steel(F); for (const s of [-1, 1]) { const x0 = s < 0 ? 0.06 : c + h + 0.07, x1 = s < 0 ? c - h - 0.07 : L - 0.06; for (const y of ROWS.slice(1, 4)) F.box(x0, y - 0.0125, -0.02, x1, y + 0.0125, 0.012, 'lrk'); }
   if (ajar) room(q, r);
 }
-// A leaf w wide that hangs on x = 0 and reaches to the middle (s: -1 the left one). Its stiles, rails, plate, glass; near by bars, hinges, handle and closer.
-function leaf(G, F, s, w, top, steel, door) {
+// A leaf w wide that hangs on x = 0 and reaches to the middle (s: -1 the left one). from: where along the window it hangs, so that the passage behind all panes is one. Its stiles, rails, plate, glass; near by bars, hinges, handle and closer.
+function leaf(G, F, s, w, top, steel, door, from) {
   const X = x => -s * x, box = (g, x0, x1, u0, u1, z0, z1, k = '') => g.box(min(X(x0), X(x1)), u0, z0, max(X(x0), X(x1)), u1, z1, k), y = Y.sill + 0.012, e = 0.042; steel(G);
   box(G, 0, e, y, top, -0.022, 0.022, 'b'); box(G, w - e, w, y, top, -0.022, 0.022, 'b'); for (const [u, t] of [[y, 0.05], [ROWS[0] - 0.02, 0.05], [top - 0.05, 0.05]]) box(G, e, w - e, u, u + t, -0.02, 0.02, 'lr');
   for (const z of [0.009, -0.009]) { const f = z > 0 ? -s : s, x0 = X(f > 0 ? e : w - e), x1 = X(f > 0 ? w - e : e); G.quad(x0, y + 0.05, z, x1, y + 0.05, z, x1, ROWS[0] - 0.02, z, x0, ROWS[0] - 0.02, z, 0, 0, 0.5, 0.3); }
-  G.use(0x808080, { sty: S.glass, rough: 0.06, seed: 31 + s }); for (const z of [0.004, -0.004]) { const f = z > 0 ? -s : s, x0 = X(f > 0 ? e : w - e), x1 = X(f > 0 ? w - e : e); G.quad(x0, ROWS[0] + 0.03, z, x1, ROWS[0] + 0.03, z, x1, top - 0.05, z, x0, top - 0.05, z, 0, 0, 1, (top - 0.08 - ROWS[0]) / ROW); }
+  G.use(0x808080, { sty: S.glass, rough: 0.06, seed: 31 + s }); for (const z of [0.004, -0.004]) { const f = z > 0 ? -s : s, x0 = X(f > 0 ? e : w - e), x1 = X(f > 0 ? w - e : e); G.quad(x0, ROWS[0] + 0.03, z, x1, ROWS[0] + 0.03, z, x1, top - 0.05, z, x0, top - 0.05, z, (from + x0) / PANE, 0.03 / ROW, (from + x1) / PANE, (top - 0.05 - ROWS[0]) / ROW); }
   steel(F); for (const u of ROWS.slice(1, 4)) box(F, e, w - e, u - 0.0125, u + 0.0125, -0.016, 0.016, 'lr'); if (!door) return;
   for (const u of [92.0, 93.1, 94.2]) F.lathe(X(-0.004), 0.026, [[0.011, u], [0.011, u + 0.09]], 6); F.use(0x8d8a80, { sty: S.metal, rough: 0.35 }); box(F, e, w - e, 92.72, 92.75, 0.05, 0.075, 'lr'); for (const x of [e + 0.02, w - e - 0.02]) box(F, x - 0.012, x + 0.012, 92.715, 92.755, 0.018, 0.055, 'bt'); F.use(0x77736a, { sty: S.metal, rough: 0.45 }); box(F, 0.06, 0.34, top - 0.11, top - 0.055, 0.02, 0.066);
 }

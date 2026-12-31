@@ -13,8 +13,8 @@ cast('coit-shaft', { pour: 1.7, at: 125.81, board: 0.11345, deep: 0.0010, panel:
 cast('coit-crown', { pour: 1.53, at: 129.25, board: 0.143, deep: 0.0010, panel: 2.36, tone: 0.06, under: [[143.2, 1.9], [139.14, 1.5], [137.2, 1.7], [130.34, 0.9]], foot: [129.2, 0.6, 0.5], run: 0.8, top: 0.6, ties: 0.4 });
 plain('coit-tile', 'brick', { joint: [0.236, 0.158, 0.011, 0.55], weather: [0.42, 0, 0.3, 0] });
 // Glass between steel bars: one leaf is four panes high, the row above it one pane. The bars painted here stand where window3() (steel.js) puts real ones for a near lens.
-win('coit-glass', { cell: [0.55, 2.34], open: [0, 0, 1, 1], depth: 0.004, panes: [1, 4], bar: [0, 0.026], glass: '#14181a', shine: 0.34, frame: '#5f574c', blinds: 0, lit: 3.05, tilt: 0.02, rough: 0.055, kind: 'metal', weather: [0.03, 0, 0, 0] });
+win('coit-glass', { cell: [0.55, 2.34], open: [0, 0, 1, 1], depth: 0.004, panes: [1, 4], bar: [0, 0.026], glass: '#14181a', shine: 0.34, frame: '#5f574c', blinds: 0, lit: 5.9, tilt: 0.02, rough: 0.055, kind: 'metal', weather: [0.03, 0, 0, 0] });
 // Afar a whole third of a front: five posts, six rows.
-win('coit-bay', { cell: [2.7, 3.43], open: [0.02, 0.02, 0.98, 0.98], depth: 0.05, panes: [4, 6], bar: [0.09, 0.05], glass: '#15191b', shine: 0.32, frame: '#5f574c', blinds: 0, lit: 3.05, tilt: 0.01, rough: 0.08, kind: 'metal', weather: [0.03, 0, 0, 0] });
+win('coit-bay', { cell: [2.7, 3.43], open: [0.02, 0.02, 0.98, 0.98], depth: 0.05, panes: [4, 6], bar: [0.09, 0.05], glass: '#15191b', shine: 0.32, frame: '#5f574c', blinds: 0, lit: 5.9, tilt: 0.01, rough: 0.08, kind: 'metal', weather: [0.03, 0, 0, 0] });
 win('coit-balusters', { cell: [0.238, 0.66], open: [0.24, 0, 0.76, 1], depth: 0.16, glass: '#3a3732', frame: '#8a867c', blinds: 0, lit: 0, rough: 0.8, kind: 'concrete', weather: [0.07, 0, 0, 0] });
 export const S = { wall: STY['coit-wall'], lintel: STY['coit-lintel'], column: STY['coit-column'], base: STY['coit-base'], shaft: STY['coit-shaft'], crown: STY['coit-crown'], tile: STY['coit-tile'], glass: STY['coit-glass'], bay: STY['coit-bay'], balusters: STY['coit-balusters'], metal: STY.smooth, dark: STY.dark, pane: STY.glass };
