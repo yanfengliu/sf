@@ -1,7 +1,7 @@
 // The entrance: a block of concrete before the gallery with a deep porch between two fluted columns, over it the phoenix in its round field and a bundle of rods on either side, a plaque of bronze, the flagpole on the roof. Numbers: plan.js.
 import { flag, mould, pole } from '../kit.js';
 import { CON, DOOR, STEEL, S } from './look.js';
-import { F, G as K, Y } from './plan.js';
+import { E, F, G as K, Y } from './plan.js';
 import { at, fluted, gap, joint } from './forms.js';
 const { PI, sin, cos, hypot, min, max } = Math;
 
@@ -13,7 +13,7 @@ export function front(q) {
   // behind it the higher middle with a rim of its own, and the strips at both sides
   const A = [[-aw, az], [aw, az], [aw, 5.6], [-aw, 5.6]]; mould(G, A, [[0, Y.roof - 0.1], ...top(Y.attic + 0.2), [-rim + e, Y.attic + 0.2 - e / 2], [-rim, Y.attic + 0.2 - e], [-rim, Y.attic - 0.02]], { closed: true }); G.cap2(A.map(([x, y]) => [x * 0.95, y]), Y.attic);
   for (const s of [-1, 1]) { const x0 = s > 0 ? w - 0.05 : -fw, x1 = s > 0 ? fw : -w + 0.05, L = s > 0 ? [[x0, fz], [x1, fz], [x1, 8.6]] : [[x0, 8.6], [x0, fz], [x1, fz]]; mould(G, L, [[0, y0], ...top(Y.flank)]); G.quad(x0, Y.flank, fz - e, x1, Y.flank, fz - e, x1, Y.flank, 8.6, x0, Y.flank, 8.6, 0, 0, 0.4, 2.5); G.quad(x1, Y.roof, 8.6, x0, Y.roof, 8.6, x0, Y.flank, 8.6, x1, Y.flank, 8.6, 0, Y.roof, 0.4, Y.flank); }
-  porch(q, floor); if (near) { relief(q.fine, z); door(q, floor); plaque(q.fine, z); }
+  corners(q); porch(q, floor); if (near) { relief(q.fine, z); door(q, floor); plaque(q.fine, z); }
   at(G); pole(G, 0, F.pole.z, Y.front - 0.05, F.pole.top, 0.055); flag(G, 0.05, F.pole.top - 0.5, F.pole.z, 1.35, 0.82, 'us', { seed: 4, lines: true });
 }
 // The front of the block, 2 w wide: porch, and near by the round field and the two upright ones sunk into it.
@@ -24,6 +24,17 @@ function face(G, near, w, z, y0, y1, floor) {
   // the square round the field, then its slanting edge and its ground
   const n = 48, edge = a => { const c = cos(a), s = sin(a), k = min(0.78 / max(1e-6, Math.abs(c)), (s > 0 ? yt - R.y : R.y - yb) / max(1e-6, Math.abs(s))); return [c * k, R.y + s * k]; }, cut = [...new Set([...Array.from({ length: n }, (_, i) => i / n * 2 * PI), ...[[0.78, yt], [-0.78, yt], [-0.78, yb], [0.78, yb]].map(([x, y]) => (Math.atan2(y - R.y, x) + 2 * PI) % (2 * PI))].map(v => +v.toFixed(6)))].sort((a, b) => a - b);
   for (let i = 0; i < cut.length; i++) { const a = cut[i], b = cut[(i + 1) % cut.length], p = (t, k) => [cos(t) * k, R.y + sin(t) * k], A = p(a, R.r), B = p(b, R.r), C = edge(b), D = edge(a), E = p(a, R.r - 0.03), H = p(b, R.r - 0.03); G.quad8(...A, z, ...D, z, ...C, z, ...B, z, ...A, ...D, ...C, ...B); G.quad(...E, z - 0.07, ...A, z, ...B, z, ...H, z - 0.07, 0, 0, 0.1, 0.1); const o = G.v(0, R.y, z - 0.07, 0, 0, 1, 0, R.y); G.v(...E, z - 0.07, 0, 0, 1, ...E); G.v(...H, z - 0.07, 0, 0, 1, ...H); G.t(o, o + 1, o + 2); }
+}
+// At both outer corners of the terrace a hollow post, higher than a room and open above, where things grow; a wall with a square opening joins it to the front.
+function corners(q) {
+  const { body: G, near } = q, { post: P, wall: W } = E, e = near ? 0.018 : 0, y0 = 89.8, [h0, h1, s0, s1] = W.hole, use = (sty, seed, more) => G.use(CON, { sty: S[sty], seed, rough: 0.92, ...more }); at(G);
+  for (const s of [-1, 1]) {
+    at(G); use('wall', 31 + s); const box = ([a, b], [c, d]) => s > 0 ? [[a, d], [b, d], [b, c], [a, c]] : [[-b, d], [-a, d], [-a, c], [-b, c]], A = box(P.x, P.z), r = P.rim, t = P.top; mould(G, A, [[0, y0], [0, t - e], ...(near ? [[-e, t], [-r + e, t], [-r, t - e]] : [[-r, t]]), [-r, P.earth - 0.05]], { closed: true });
+    G.use(0x3f382b, { sty: S.pane, rough: 0.98 }); G.cap2(box([P.x[0] + r, P.x[1] - r], [P.z[0] + r, P.z[1] - r]), P.earth);
+    // the wall: one side looks to the door, the other to the shrubs
+    use('wall', 35 + s, { ao: 0.92 }); const inside = -s * PI / 2, far = [W.z[0], W.z[1]]; at(G, inside); const flip = ([a, b]) => s > 0 ? [a, b] : [-b, -a], [u0, u1] = flip(far), [v0, v1] = flip([h0, h1]); gap(G, u0, u1, y0, W.top - e, -W.x[0], [v0, v1, s0, s1], W.x[1] - W.x[0]);
+    at(G, -inside); const [p0, p1] = flip([-far[1], -far[0]]), [q0, q1] = flip([-h1, -h0]); gap(G, p0, p1, y0, W.top - e, W.x[1], [q0, q1, s0, s1], 0); at(G); const T = box(W.x, W.z); if (near) mould(G, T, [[0, W.top - e], [-e, W.top]], { closed: true }); G.cap2(box([W.x[0] + e, W.x[1] - e], [W.z[0] + e, W.z[1] - e]), W.top);
+  }
 }
 // The porch: sides, ceiling, floor, back wall with the door; two columns in front.
 function porch(q, floor) {
