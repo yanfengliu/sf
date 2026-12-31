@@ -20,6 +20,7 @@ export function layout(r, ops = openings(r), known = null) {
   const own = byHand(r), P = lower(nameRooms(planOf(survey, ops, own?.known ? { ...known, ...own.known } : known))), W = roomsOf(P), F = furnish(P, W);
   const L = { P, W, F };
   own?.furnish?.(L); // a home arranged by hand
+  if (L.way) for (const p of F.pieces) p.show = true; // for a film's lens, which comes close: such a home gets the fine things, every other one the plain ones
   if (r.o2?.groveApron) fitDrive(L);
   fitDoors(L);
   own?.doors?.(P);
