@@ -23,7 +23,7 @@ export function shaft({ high: G, near }) {
   const put = (cuts, more) => fluted(G, 0, 0, cuts.map(y => [y, r(y)]), N, B.deep, s, { wide, ...more }), flute = d => ((floor(d / (360 / N)) % N) + N) % N, cut = near ? [...new Set(B.slits.map(([d]) => flute(d)))] : [], h = 0.5;
   put(cuts, { only: Array.from({ length: N }, (_, i) => i).filter(i => !cut.includes(i)) }); for (const i of cut) { const own = B.slits.filter(([d]) => flute(d) === i).map(q => q[1]); put([...cuts, ...own.flatMap(y => [y - h, y + h])].sort((p, q) => p - q), { only: [i], skip: (k, y) => (k === 4 || k === 5) && own.some(m => abs(y - m) < h) }); }
   for (const [d, y] of near ? B.slits : []) { at(G, d * RAD); const z = r(y) - B.deep * 0.96, w = 0.075, m = 0.1 * wide; use(G, 'shaft', 73); gap(G, -m, m, y - h, y + h, z, [-w, w, y - h + 0.02, y + h - 0.02], 0.26); G.use(0x26282a, { sty: S.pane, rough: 0.12, ao: 0.5 }); G.quad(-w, y - h, z - 0.22, w, y - h, z - 0.22, w, y + h, z - 0.22, -w, y + h, z - 0.22); }
-  if (near) scallops(G, Y.flutes, r1, B.deep, N, s, e, false); use(G, 'shaft', 72);
+  at(G); if (near) scallops(G, Y.flutes, r1, B.deep, N, s, e, false); use(G, 'shaft', 72);
   G.lathe(0, 0, near ? [[e, Y.flutes], [e, Y.collar - 0.035], [e - 0.03, Y.collar], [4.95, Y.collar + 0.012], [4.93, Y.foot - 0.1], [4.86, Y.foot - 0.05], [4.2, Y.foot - 0.05]] : [[e, Y.flutes], [e, Y.collar], [4.94, Y.collar], [4.94, Y.foot - 0.06], [4.2, Y.foot - 0.06]], near ? 96 : 32);
 }
 export function crown({ top: G, near }) {
