@@ -116,8 +116,8 @@ export class Film {
   // ---- finished pictures
   // Picture number k of a shot, added up from many moments: what a camera would have caught while its shutter was open.
   async shoot(q, k, n = this.F.samples) {
-    const { sf, e } = this, T = 1 / this.F.fps, s0 = k * T; e.shutter ??= new Shutter(); this.light(q, s0, false, true); const v = this.place(q, s0, null, T), open = v.shutter / 360 * T, still = open * v.speed < 1e-6 && !v.wide; this.watch(q, s0); if (!await gather(sf)) this.late = (this.late ?? 0) + 1; n = q.shot.samples ?? n; if (still) n = max(8, n >> 1); if (v.wide) { const blur = v.wide * e.h / (2 * tan(v.fov * D / 2) * v.focus); n = min(n * 4, max(n, Math.ceil((blur / 2) ** 2))); } /* enough points of the lens that a blurred lamp is a disc and not a handful of dots */
-    e.shutter.open(n, T); e.exposure.uEV.value = v.ev; const S = this.spots?.length === n ? this.spots : this.spots = spread(n); for (const m of S) { const s = s0 + m.t * open; this.pass(q, s, T / n); this.place(q, s, m, 0); e.render(T / n, sf.clock); }
+    const { sf, e } = this, T = 1 / this.F.fps, s0 = k * T; e.shutter ??= new Shutter(); this.light(q, s0, false, true); const v = this.place(q, s0, null, T), open = v.shutter / 360 * T, still = open * v.speed < 1e-6 && !v.wide; this.watch(q, s0); if (!await gather(sf)) this.late = (this.late ?? 0) + 1; n = q.shot.samples ?? n; if (still) n = max(8, n >> 1);
+    e.shutter.open(n, T); e.exposure.uEV.value = v.ev; const wide = e.shutter.lens = v.wide ? { wide: v.wide, focus: v.focus } : null; if (wide) await e.shutter.ready(e); const S = wide ? e.shutter.pieces(n) : this.spots?.length === n ? this.spots : this.spots = spread(n); /* through a wide lens what is out of focus becomes a disc, however few moments there are (engine/lens.js) */ for (const m of S) { const s = s0 + m.t * open; this.pass(q, s, T / n); this.place(q, s, m, 0); e.render(T / n, sf.clock); }
     this.picture = e.r.domElement;
   }
   // A quick picture that nobody keeps: eyes, doors and whatever is dissolving go on as if the film had been running all along.

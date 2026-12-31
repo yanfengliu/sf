@@ -19,10 +19,11 @@ const aims = new Map(), aim = (t, at, h, p, far, o = {}) => { key(t, { at, look:
 const mix3 = (a, b, k) => a.map((v, i) => +(v + (b[i] - v) * k).toFixed(4)), round = (t, c, d, h, e, o = {}, look = c) => key(t, { at: add(c, mul(dir(h, e), d)), look, ...o }); // d metres from c, seen from there towards h and e degrees up
 
 // 1 the eye: straight before it, then round to the front of the bird, the sunrise behind it. The first second and a half the lens is tied to the eye itself, for the twig sways and the bird breathes
-[[0, .055, .011, 5.6], [1.0, .061, .014], [1.4, .10, .03]].forEach(([t, d, fill, f], i) => key(t, { at: [0, 0, -d], look: [0, 0, 0], on: 'hero.eye-left', fill, ...(i ? {} : { f, speed: .4, hour: 5.9 }) }));
-round(1.75, E0, .19, 196, 4, { fill: .085 }, add(E0, [0, -.006, 0]));
-round(2.1, E0, .36, 199, 5, { fill: .24 }, add(E0, [.006, -.025, 0]));
-round(2.5, E0, .66, 209, 5, { fill: .55, hour: 5.94 }, add(E0, [.02, -.06, 0]));
+// f: a lens of about 5 mm across. A wider one is sharp for less than a millimetre from so near, a narrower one shows the city behind as sharp as the bird
+[[0, .055, .011, 36], [1.0, .061, .014, 31], [1.4, .10, .03, 22]].forEach(([t, d, fill, f], i) => key(t, { at: [0, 0, -d], look: [0, 0, 0], on: 'hero.eye-left', fill, f, ...(i ? {} : { speed: .4, hour: 5.9 }) }));
+round(1.75, E0, .19, 196, 4, { fill: .085, f: 13 }, add(E0, [0, -.006, 0]));
+round(2.1, E0, .36, 199, 5, { fill: .24, f: 8 }, add(E0, [.006, -.025, 0]));
+round(2.5, E0, .66, 209, 5, { fill: .55, f: 5.6, hour: 5.94 }, add(E0, [.02, -.06, 0]));
 round(2.95, E0, .99, 221, -1, { fill: 1.0, f: 4 }, add(E0, [.03, -.09, 0]));
 // it lets go at LEAP. Time nearly stands still: the lens goes round the bird, which hangs in the air on open wings, from the sunrise over the bay by way of the islands to the city in its first light; then time runs again and it is off. hero(t): the way it is asked to fly, bird(t): where the middle of its body really is, after its own pilot
 const LEAP = 3.3, PACE = .6, SPEED = [[0, .4], [2.5, .4], [3.0, .3], [3.4, .17], [4.9, .17], [5.3, .3], [5.7, .6], [6.1, 1.2], [6.5, 2], [6.9, 3]];
@@ -160,7 +161,7 @@ round(57.9, E1, 2.9, SEEN + 1, 5, { fill: 2.1, speed: .25 }, add(E1, [.05, .02, 
 round(58.3, E1, 1.6, SEEN + 1, 5, { fill: 1.1, speed: .22 }, add(E1, [.02, -.05, 0]));
 round(58.7, E1, .74, SEEN, 4, { fill: .45, speed: .25 }, add(E1, [0, -.03, 0]));
 // the last second the lens is tied to the eye itself
-[[59.1, .31, .16], [59.5, .125, .042, 5.6], [60, .058, .0115]].forEach(([t, d, fill, f]) => key(t, { at: [0, 0, -d], look: [0, 0, 0], on: 'home.eye-left', fill, ...(f ? { f, speed: .25 } : {}), ...(t === 60 ? { hour: 21.2 } : {}) }));
+[[59.1, .31, .16, 9], [59.5, .125, .042, 18], [60, .058, .0115, 36]].forEach(([t, d, fill, f]) => key(t, { at: [0, 0, -d], look: [0, 0, 0], on: 'home.eye-left', fill, f, ...(t === 59.5 ? { speed: .25 } : {}), ...(t === 60 ? { hour: 21.2 } : {}) }));
 for (const [t, hold, lift] of [[0, 0, 0], [16.9, 0, 0], [17.8, .5, .25], [20.0, .5, .25], [20.6, .1, .1], [22.9, .1, .1], [23.3, .4, .2], [25.4, .4, .2], [26.0, .1, .1], [29.6, .1, .1], [30.55, .6, .25], [36.1, .6, .25], [37.0, .1, .1], [47.8, .1, .1], [48.9, .45, .15], [51.6, .45, .15], [53.4, .2, .2], [58, 0, 0]]) key(t, { hold, lift }); // the street behind the windows of a room, lit rooms behind windows at dusk
 key(6.5, { lean: 0 }); key(7.3, { lean: 1 }); key(20.3, { lean: 0 });  key(26.65, { lean: 0 }); key(27.75, { lean: .8 }); key(29.25, { lean: .8 }); key(30.1, { lean: 0 }); key(51.25, { lean: 0 }); key(52.3, { lean: .8 }); key(56.8, { lean: 0 });
 P.sort((a, b) => a.t - b.t);
