@@ -13,3 +13,11 @@ export function unwhole(crowd) {
     if (p.slot >= 0 && F) { const q = p.slot * NUMBERS; for (let i = 0; i < NUMBERS; i++) { const x = F[q + i]; if (x - x !== 0 || i >= MUSCLES && i < SOFT && Math.abs(x) > .08 || i >= SOFT && i < SOFT + 36 && Math.abs(x) > .4) { bad(i >= MUSCLES && i < SOFT + 36 ? 'muscles without a number: no neck, trunk and legs' : 'a hole in the numbers of the body'); break; } } }
   } return out;
 }
+
+// How near a way comes to the people who are drawn: for a camera that is to pass between them. way: [[x, y, z], …] in the world → [{ id, clip, part, near, at }], the nearest first; near: metres from the middle of a joint to the way (a head is about .11 thick from there, a knee or a hand .06), at: which point of the way
+export function beside(crowd, way, within = 3) {
+  const dr = crowd.draw, M = dr.out, names = Object.keys(B).filter(n => B[n] < MOVED), out = []; for (const p of dr.list) {
+    if (p.asleep || !way.some(q => hypot(q[0] - p.x, q[2] - p.z) < within)) continue; let best = null; for (const n of names) { const s = spot(M, p.row * ROW, p.v.it.bind, B[n], B[n]); if (n === 'head') s[1] += .09; for (let i = 1; i < way.length; i++) { const a = way[i - 1], b = way[i], d = [0, 1, 2].map(c => b[c] - a[c]), l = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, t = l ? Math.max(0, Math.min(1, [0, 1, 2].reduce((m, c) => m + (s[c] - a[c]) * d[c], 0) / l)) : 0, r = hypot(...[0, 1, 2].map(c => a[c] + d[c] * t - s[c])); if (!best || r < best.near) best = { id: p.v.id, clip: p.clip, part: n, near: +r.toFixed(3), at: i }; } }
+    if (best) out.push(best);
+  } return out.sort((a, b) => a.near - b.near);
+}

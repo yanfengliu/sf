@@ -102,7 +102,7 @@ export class AtHome {
   // ---- one person
   seed(q) { return 11 + q.id % 99991; }
   enter(q) {
-    const { e, pose, keys } = q.coming; Object.assign(q, { at: e, pose, keys, coming: null }); const C = this.crowd, dr = C.draw, sits = e.seat > 0 && !LYING.test(e.kind), p = q.p = C.addStanding({ variant: q.look ?? this.seed(q), clip: q.pose, x: e.x, y: e.y, z: e.z, heading: e.heading, seed: this.seed(q), tall: q.size, ground: null, on: this.poured(q, e.on), ...(sits ? { drop: e.seat } : {}) }); q.shown = q.now; q.last = null; q.near = q.new = true; this.present.push(q); this.turnTo(q, q.close); q.mix = 1; q.last = null;
+    const { e, pose, keys } = q.coming; Object.assign(q, { at: e, pose, keys, coming: null }); const C = this.crowd, dr = C.draw, sits = e.seat > 0 && !LYING.test(e.kind), p = q.p = C.addStanding({ variant: q.look ?? this.seed(q), clip: q.pose, x: e.x, y: e.y, z: e.z, heading: e.heading, seed: this.seed(q), tall: q.size, age: q.age, ground: null, on: this.poured(q, e.on), ...(sits ? { drop: e.seat } : {}) }); q.shown = q.now; q.last = null; q.near = q.new = true; this.present.push(q); this.turnTo(q, q.close); q.mix = 1; q.last = null;
     dr.out.set(q.keys.rows.subarray(0, ROW), p.row * ROW); dr.fresh(p.row); this.shine(q, this.it.houses.get(q.H.i)?.rooms.get(e.room)); return p; // the row may have been somebody else's
   }
   leave(q) { if (!q.p) return; q.coming = q.keys && { now: q.shown, e: q.at, pose: q.pose, keys: q.keys, lost: false }; /* should they be seen again in a moment */ this.crowd.remove(q.p); const k = this.present.indexOf(q); if (k >= 0) this.present.splice(k, 1); q.p = q.at = null; q.near = false; q.shown = -1; }
@@ -127,7 +127,7 @@ export class AtHome {
   // Asks for new pictures of somebody who is there: because they do something else now, or have gone further away.
   solve(q) { const mine = q.solving = {}; this.pictures(q, q.at, q.pose, K => { if (!K || q.solving !== mine || !q.p) return; if (q.keys && !q.near) q.mix = 0; q.keys = K; }); }
   pictures(q, e, pose, put) {
-    const w = this.poser(), id = ++this.number, [n, step] = PICTURES[pose] ?? USUAL, v = this.crowd.variant(q.look ?? this.seed(q)), sits = e.seat > 0 && !LYING.test(e.kind); this.waitsFor.set(id, put); w.postMessage({ id, look: v.id, tall: q.size, seed: this.seed(q), clip: pose, on: this.poured({ H: q.H, pose, at: e }, e.on), x: e.x, y: e.y, z: e.z, heading: e.heading, drop: sits ? e.seat : .45, n, step, at: 0 });
+    const w = this.poser(), id = ++this.number, [n, step] = PICTURES[pose] ?? USUAL, v = this.crowd.variant(q.look ?? this.seed(q)), sits = e.seat > 0 && !LYING.test(e.kind); this.waitsFor.set(id, put); w.postMessage({ id, look: v.id, tall: q.size, age: q.age, seed: this.seed(q), clip: pose, on: this.poured({ H: q.H, pose, at: e }, e.on), x: e.x, y: e.y, z: e.z, heading: e.heading, drop: sits ? e.seat : .45, n, step, at: 0 });
   }
   poser() {
     if (this.pw) return this.pw; const w = this.pw = new Worker(new URL('./athome/poser.worker.js', import.meta.url), { type: 'module' }), A = this.crowd.A; w.onerror = e => console.error('[sf] helper of poses at home', e.message);

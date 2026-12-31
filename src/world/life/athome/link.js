@@ -54,7 +54,7 @@ function live(places, h, family, number, day) {
       if (kin.length) { const same = kin.filter(b => b.q.room === q.room); if (!same.length) c += 7; else { c -= 9; if (q.table !== undefined && q.table !== null) c += same.some(b => b.q.table === q.table) ? -14 : 10; if (d === DO.talk || d === DO.toys || d === DO.mind || d === DO.help || d === DO.tutor) { const l = Math.min(...same.map(b => Math.hypot(b.q.x - q.x, b.q.z - q.z))); c += l < .45 ? 6 : l < 2.6 ? -4 : (l - 2.6) * 2; } } }
       else if (PRIVATE.has(d)) c += 2 * now.filter(b => b.q.room === q.room).length; if (WET.test(room.name) && now.some(b => b.q.room === q.room)) c += x.age < 10 || people[now.find(b => b.q.room === q.room).who].age < 10 ? 4 : 34;
       if (d !== DO.watch && !TOGETHER.has(d) && now.some(b => b.q.room === q.room && b.do === DO.watch)) c += d === DO.rest || d === DO.nap || d === DO.phone ? 0 : 5;
-      if (FLOOR.test(q.kind)) { if (x.age > 64) c += 40; else if (x.age < 13 && (d === DO.watch || d === DO.cards || d === DO.phone)) c -= 14; } if (/^tv/.test(q.kind) && d !== DO.watch) continue;
+      if (FLOOR.test(q.kind)) { if (x.age > 64) c += 40; else if (x.age < 13 && (d === DO.watch || d === DO.cards || d === DO.phone)) c -= 14; } if (!x.want && /^tv/.test(q.kind) && d !== DO.watch) continue;
       if (c >= cost) continue; if (clash(q, q.take, from, until, w)) continue; cost = c; best = [q, clips];
     }
     // The seats before the television are ordinary seats as well.
