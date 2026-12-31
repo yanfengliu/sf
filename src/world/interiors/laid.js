@@ -22,8 +22,8 @@ function sum(s, R, x, y, q, a, c, col) { const put = (t, j) => [...t].forEach((f
 
 // Something round for shade.js: [radius, from, to] for every storey of it, three boxes each, all of them inside its skin. They begin a hair above what it stands on: a spot of the table under it has them over itself and is dark, so that the shadow begins right at its foot.
 const stands = (pen, x, z, y, ...rings) => { if (pen.fine) for (const [r, y0, y1] of rings) for (const [a, c] of [[0.94, 0.33], [0.70, 0.70], [0.33, 0.94]]) pen.small(x - r * a, y + max(y0, 0.0036), z - r * c, x + r * a, y + y1, z + r * c); };
-// The rim of a plate or saucer, which hangs free over the table: twenty small ones in a ring. h: how high
-const rim = (pen, x, z, y, r, h) => { if (pen.fine) for (let i = 0; i < 20; i++) { const a = i * PI / 10, u = x + r * 0.87 * cos(a), v = z + r * 0.87 * sin(a), k = r * 0.10; pen.small(u - k, y + h, v - k, u + k, y + h + 0.0014, v + k); } };
+// The rim of a plate or saucer, which hangs free over the table: small ones in a ring that leave no gap, or its shadow is a comb. h: how high
+const rim = (pen, x, z, y, r, h) => { if (pen.fine) for (let i = 0; i < 36; i++) { const a = i * PI / 18, u = x + r * 0.87 * cos(a), v = z + r * 0.87 * sin(a), k = r * 0.092; pen.small(u - k, y + h, v - k, u + k, y + h + 0.0014, v + k); } };
 
 export const lay = {
   saucer(b, x, y, z, r = 0.072, col = '#f1ede3') { if (b.pen.lod > 1) return; stands(b.pen, x, z, y, [r * 0.47, 0, 0.0050]); rim(b.pen, x, z, y, r, 0.0108); shine(b, col); round_(b.pen, x, z, [[r * 0.46, y], [r * 0.52, y + 0.003], [r * 0.8, y + 0.008], [r, y + 0.0155], [r * 0.985, y + 0.0172], [r * 0.78, y + 0.0105], [r * 0.5, y + 0.0058], [0, y + 0.0052]], 40); },
