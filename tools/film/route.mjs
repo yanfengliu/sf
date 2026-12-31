@@ -109,13 +109,13 @@ aim(33.6, add(W0, mul(U, 2.65)), 183, -3, 1.4, { lens: 27 });
 aim(33.8, add(W0, mul(U, 3.55)), 203, -3, 3, { lens: 24, f: 8 });
 aim(34.0, add(W0, mul(U, 4.9)), 228, -2, 4.5);
 at(34.2, add(W0, mul(U, 6.3)), add(W0, mul(U, 12.5)), { speed: .08, shutter: 180, f: 8 });
-// down to the cat on the back of the blue chair, a hand's breadth and a half before its face, over it and out by the window
-const CAT = [-290.69, 46.84, -64.63], low = (u, y) => { const p = add(W0, mul(U, u)); return [p[0], y, p[2]]; };
-at(34.55, low(8.1, 47.2), add(CAT, [-.6, .22, .39]), { speed: .08, lens: 25 });
-at(34.9, low(9.5, 47.0), add(CAT, [0, .03, 0]), { speed: .1, lens: 29, f: 4 });
-at(35.25, low(10.28, 46.94), CAT, { speed: .3, lens: 37 });
-at(35.55, low(10.58, 46.975), add(CAT, [-.02, .015, .025]), { speed: .35, lens: 37, f: 5.6 }); // it slides out of the picture below while we go over it
-at(35.7, low(10.78, 47.075), add(low(10.78, 47.075), mul(dir(-106, -14.5), .8)), { speed: .32, lens: 33 });
+// down to the cat on the back of the blue chair, chin on its paw (CAT: between its eyes), until 40 cm before its face, over it and out by the window
+const CAT = [-290.611, 46.775, -64.704], low = (u, y) => { const p = add(W0, mul(U, u)); return [p[0], y, p[2]]; };
+at(34.55, low(8.1, 47.2), add(CAT, [-.6, .25, .42]), { speed: .08, lens: 25 });
+at(34.9, low(9.5, 47.0), add(CAT, [-.01, .015, -.045]), { speed: .1, lens: 29, f: 4 });
+at(35.22, [-290.02, 46.90, -64.865], CAT, { speed: .28, lens: 37 });
+at(35.5, [-290.215, 46.87, -64.80], add(CAT, [-.01, -.003, 0]), { speed: .32, lens: 37, f: 5.6 }); // it slides out of the picture below while we go over it
+at(35.72, low(10.78, 47.06), add(low(10.78, 47.06), mul(dir(-106, -13), .7)), { speed: .32, lens: 33 });
 aim(35.88, low(11.12, 47.2), -108.5, -7.5, 2, { speed: .3, lens: 29 });
 aim(36.12, low(11.95, 47.27), -110, 0, 6, { speed: .2, lens: 25, f: 8 });
 aim(36.45, low(13.2, 47.29), -103, 1, 12, { lens: 24, speed: .2 });   // out by the window, turning towards the bridge: to the left stands the neighbours' blank wall
