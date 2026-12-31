@@ -38,7 +38,7 @@ ${FOGGED} uniform vec4 uFogLayer;
 flat in vec3 vC; flat in vec4 vP; out vec4 o;
 void main() { float cov = clamp(vP.w - length(gl_FragCoord.xy - vP.xy) + 0.5, 0.0, 1.0); if (cov <= 0.0 || texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > vP.z) discard; vec3 c = vC * cov;
 #ifdef FOGGY
-  if (uFogLayer.x > 0.5) c *= fogFront(1.0 / gl_FragCoord.w).a;
+  if (uFogLayer.x > 0.5) c *= fogFront(length(rayAt(gl_FragCoord.xy / uRes)) / gl_FragCoord.w).a; // the bank is measured along the line of sight, not along the axis of the lens
 #endif
   o = vec4(c, lum(c) * gl_FragCoord.w); }`;
 
