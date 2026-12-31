@@ -2,6 +2,7 @@
 // Places are millimetres in the frame of the cat as it was grown: x to its left, y up, z ahead. uTurn carries them into the city (in metres), uFrom says where the cat lies from the lens: so nothing trembles however near the lens is.
 import { FLAG } from '../../../engine/materials.js';
 import { INDOORS } from '../../interiors/light.js';
+import { TABLE } from '../../interiors/cell.js';
 import { BONES } from './bones.js';
 import { ACROSS, BUNDLE } from './pack.js';
 
@@ -32,6 +33,9 @@ vec3 lt(int x, float e) { return mix(texelFetch(tLight, ivec2(x, 0), 0).rgb, tex
 float endOf(float z) { return clamp((200.0 - z) / 350.0, 0.0, 1.0); }
 // Light from all round on a side facing n. P, M: how much of it gets through from +x, +y, +z and from -x, -y, -z
 vec3 around(vec3 n, vec3 P, vec3 M, float e) { vec3 w = n * n, v = mix(M, P, step(vec3(0.0), n)) * w; return v.x * lt(n.x < 0.0 ? 1 : 0, e) + v.y * lt(n.y < 0.0 ? 3 : 2, e) + v.z * lt(n.z < 0.0 ? 5 : 4, e); }
+// The same on a coat of colour h: what the coat's own bulges and folds hide of the light they give back in their colour, white fur nearly all of it and black fur nothing
+vec3 given(float v, vec3 h) { return v / (1.0 - 0.92 * h * (1.0 - v)); }
+vec3 aroundOf(vec3 n, vec3 P, vec3 M, float e, vec3 h) { vec3 w = n * n, v = mix(M, P, step(vec3(0.0), n)); return w.x * given(v.x, h) * lt(n.x < 0.0 ? 1 : 0, e) + w.y * given(v.y, h) * lt(n.y < 0.0 ? 3 : 2, e) + w.z * given(v.z, h) * lt(n.z < 0.0 ? 5 : 4, e); }
 float through(vec3 L, vec3 P, vec3 M) { return dot(mix(M, P, step(vec3(0.0), L)), L * L); }
 bool window(int i, float e, out vec3 L, out vec3 c) { c = lt(12 + i, e); L = lt(6 + i, e); if (dot(c, c) < 1e-9) return false; L = normalize(L); return true; }
 `;
@@ -66,7 +70,7 @@ vec3 roomAt(vec3 r) { vec4 a = rT(uSlot, 1); vec3 w = r + (uCam - rT(uSlot, 0).x
 void main() { if (away()) discard;
   float r1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), e = endOf(vP.z); vec3 N = normalize(vNc), V = normalize(-vRel * uTurn), P = vec3(vV.x, vV.z, vWf.x), M = vec3(vV.y, vV.w, vWf.y), L, c; float bare = max(vK.x, vK.y), wet = max(vK.x, vK.z), inner = vK.w;
   vec3 col = mix(vUnder, vMid, max(max(bare, uBare), max(vK.z, inner))), n = N; if (bare > 0.4) n = normalize(N + cobbles(vP, vK.x > vK.y ? 0.55 : 0.8) * (vK.x > vK.y ? 0.34 : 0.42) * smoothstep(0.4, 0.8, bare)); if (vK.z > 0.3) n = normalize(N + (vnoise3(vP * 2.7) - 0.5) * 0.3);
-  vec3 E = around(n, P, M, e), G = vec3(0.0); float soft = max(bare, max(vK.z, inner)) * 0.35;
+  vec3 E = aroundOf(n, P, M, e, bare > 0.4 ? vec3(0.3) : col), G = vec3(0.0); float soft = max(bare, max(vK.z, inner)) * 0.35;
   for (int i = 0; i < 6; i++) { if (!window(i, e, L, c)) continue; float nl = dot(n, L), v = through(L, P, M); E += c * v * sat((nl + soft) / (1.0 + soft)) * mix(vec3(1.0), vec3(1.0, 0.86, 0.82), soft * 2.0 * (1.0 - sat(nl)));
     // An ear is a leaf: light from behind comes through it, red, less where veins and the gristle of its foot are
     if (inner > 0.5) { float back = sat(-nl * 1.15 + 0.12), q = abs(vnoise3(vP * vec3(0.21, 0.09, 0.21)) - 0.5) * 2.0, vein = 1.0 - 0.5 * (1.0 - smoothstep(0.02, 0.2, q)), thick_ = 0.45 + 0.55 * vnoise3(vP * 0.13 + 4.0); G += c * v * back * vein * thick_ * vec3(0.30, 0.082, 0.044) * mix(0.2, 1.0, sat(vV.z * 1.4)); } }
@@ -112,12 +116,12 @@ void main() {
   r += S * (side * half_); vec3 was = uTurnWas * (o * 0.001) + uFromWas + S * (side * half_);
 #ifndef SHADOW
   vec3 P = vec3(b8(C.x, 24), b8(C.z, 24), b8(C.w, 8)), M = vec3(b8(C.y, 24), b8(C.w, 0), b8(C.w, 16)), h = mix(mix(rgb8(C.x), rgb8(C.y), smoothstep(0.05, 0.4, t)), rgb8(C.z), smoothstep(0.7, 1.0, t)), V = E * uTurn; float e = endOf(p.z);
-  float up = kind == 2 ? 1.0 : (0.34 + 0.66 * lay) * min(1.0, t * 1.6 + 0.12), dp = kind == 1 || kind == 2 ? 1.0 : 0.3 + 0.7 * up * up; vec3 deep = pow(vec3(dp), 1.0 - 0.8 * h); // light goes about in white fur and hardly in black
+  float up = kind == 2 ? 1.0 : (0.34 + 0.66 * lay) * min(1.0, t * 1.6 + 0.12), dp = kind == 1 || kind == 2 ? 1.0 : 0.3 + 0.7 * up * up; vec3 deep = pow(vec3(dp), 1.0 - 0.9 * h); // light goes about in white fur and hardly in black
   vCol = h * deep; vHair = vec4(side, full / half_, lay, rnd); vT = X;
 #ifdef INSIDE
-  vec3 Am = around(Nc, P, M, e), l = h * Am * deep, L, c1; float most = max(Am.r, max(Am.g, Am.b));
-  for (int i = 0; i < 6; i++) { if (!window(i, e, L, c1)) continue; float tl = dot(Tc, L), sn = sqrt(max(0.0, 1.0 - tl * tl)), nl = dot(Nc, L), see = through(L, P, M), te = dot(Tc, V), sp = max(0.0, sn * sqrt(max(0.0, 1.0 - te * te)) - tl * te), wrap = sat(nl * 0.75 + 0.25), back = pow(max(0.0, -dot(V, L)), 5.0) * 1.6 * exp(-(1.0 - up) * 2.2); vec3 sh = pow(vec3(exp(-(1.0 - up) * th * 0.5 / max(0.12, nl + 0.2))), 1.0 - 0.45 * h);
-    l += c1 * see * (sh * (h * sn * wrap + pow(sp, 60.0) * 0.12 * (0.2 + 0.8 * h) * sat(nl + 0.4)) + back * sqrt(h) * 0.5); most += max(c1.r, max(c1.g, c1.b)) * see * wrap; }
+  vec3 Am = aroundOf(Nc, P, M, e, h), l = h * Am * deep, L, c1; float most = max(Am.r, max(Am.g, Am.b));
+  for (int i = 0; i < 6; i++) { if (!window(i, e, L, c1)) continue; float tl = dot(Tc, L), sn = sqrt(max(0.0, 1.0 - tl * tl)), nl = dot(Nc, L), see = through(L, P, M), te = dot(Tc, V), sp = max(0.0, sn * sqrt(max(0.0, 1.0 - te * te)) - tl * te), wrap = sat(nl * 0.75 + 0.25), back = kind == 2 ? 0.8 * pow(max(0.0, -dot(V, L)), 5.0) : 3.0 * pow(max(0.0, -dot(V, L)), 3.0) * exp(-(1.0 - up) * 2.2) * smoothstep(0.7, 0.1, abs(dot(Nc, V))); /* light that comes through the hairs along the edge of the cat */ vec3 sh = pow(vec3(exp(-(1.0 - up) * th * 0.5 / max(0.12, nl + 0.2))), 1.0 - 0.45 * h);
+    l += c1 * see * (sh * (h * sn * wrap + pow(sp, 60.0) * 0.12 * (0.2 + 0.8 * h) * sat(nl + 0.4)) + back * sqrt(h)); most += max(c1.r, max(c1.g, c1.b)) * see * wrap; }
   vLit = l; vN = vec3(0.0); vHair.z = most;
 #else
   vLit = vec3((P.x + P.y + P.z + M.x + M.y + M.z) / 4.2, th, up);
@@ -127,7 +131,7 @@ void main() {
 }`;
 const HAIR_IN = /* glsl */`in vec3 vRel, vCol, vLit, vT; in vec4 vHair;`;
 export const HAIR_FRAG = FADE + HAIR_IN + ROOMED + /* glsl */`
-void main() { if (away()) discard; float r1 = hash12(gl_FragCoord.xy + vHair.w * 91.0 + 17.0 * uFrameNo); if (r1 > vHair.y) discard; float round_ = 1.0 - 0.35 * vHair.x * vHair.x; hand(vCol, vLit * round_, normalize(vN), vHair.z, fract(r1 * 57.3)); }`;
+void main() { if (away()) discard; float r1 = hash12(gl_FragCoord.xy + vHair.w * 91.0 + 17.0 * uFrameNo); if (r1 > vHair.y) discard; vec3 round_ = 1.0 - vHair.x * vHair.x * (0.35 - 0.25 * vCol); hand(vCol, vLit * round_, normalize(vN), vHair.z, fract(r1 * 57.3)); }`;
 export const HAIR_OUT = FADE + HAIR_IN + /* glsl */`
 void main() { if (away()) discard; float r1 = hash12(gl_FragCoord.xy + vHair.w * 91.0 + 17.0 * uFrameNo), r2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0); if (r1 > vHair.y) discard; vec3 N = normalize(vN), T = normalize(vT), X = normalize(abs(N.y) < 0.9 ? vec3(N.z, 0.0, -N.x) : vec3(0.0, -N.z, N.y)), Y = cross(N, X); T -= N * dot(N, T); float an = atan(dot(T, Y), dot(T, X)) / (2.0 * PI), up = vLit.z;
   writeX(vCol * (1.0 - 0.35 * vHair.x * vHair.x), N, 0.5, ${FLAG.HAIR}.0, uint(floor(fract(an + 1.0) * 255.0 + r1)) & 255u | uint(clamp(up * up, 0.0, 1.0) * 15.0 + 0.5) << 8 | uint(clamp(up * 7.0 + r2, 0.0, 15.0)) << 12 | uint(clamp(exp(-(1.0 - up) * vLit.y * 0.4), 0.0, 1.0) * 255.0) << 16, clamp(vLit.x * (0.35 + 0.65 * up), 0.0, 1.0)); }`;
@@ -148,7 +152,7 @@ vec3 iris(vec2 q, float pupil, float px, out float in_, out float edge_) {
   vec3 c = mix(uIris[2], uIris[1], smoothstep(0.02, 0.38 + 0.2 * (n3 - 0.5), v)); c = mix(c, uIris[0], smoothstep(0.62, 1.0, v) * 0.75); c *= mix(1.0, 0.62 + 0.55 * n1 + 0.35 * (n2 - 0.5), 0.35 + 0.65 * fine); c = mix(c, c * vec3(0.55, 0.42, 0.35), smoothstep(0.62, 0.86, n3 * 0.6 + n1 * 0.4) * 0.6); c *= 1.0 - 0.5 * exp(-g * g * 14.0); /* the dark ruff round the pupil */ return c * mix(0.16, 1.0, edge_); }
 `;
 export const EYE_FRAG = FADE + ROOMED + LIT + INDOORS + EYEBALL() + /* glsl */`
-uniform int uSlot;
+uniform int uSlot; uniform vec4 uPane[2]; // a window far behind the lens, seen through open doors: its middle (city, m) and half its width; the way it runs (x, z), half its height, how bright it stands in the eye (0: none)
 vec3 planOf(vec3 v) { vec4 a = rT(uSlot, 1); v = uTurn * v; return vec3(dot(v.xz, a.xy), v.y, dot(v.xz, a.zw)); }
 vec3 roomAt(vec3 r) { vec4 a = rT(uSlot, 1); vec3 w = r + (uCam - rT(uSlot, 0).xyz); return vec3(dot(w.xz, a.xy), w.y, dot(w.xz, a.zw)); }
 void main() { if (away()) discard;
@@ -162,7 +166,8 @@ void main() { if (away()) discard;
   // the third lid, a pale skin that slides out of the inner corner of a sleepy eye
   if (uLids.w > 0.0) { float m = p.x * 0.94 + p.y * 0.34 - mix(-10.6, 1.0, uLids.w) - 0.35 * sin(p.y * 0.5), a = smoothstep(0.12, -0.12, m); vec3 h = mix(vec3(0.56, 0.42, 0.38), vec3(0.20, 0.12, 0.10), smoothstep(-0.9, -0.15, m) * 0.7) * (0.9 + 0.2 * vnoise(p.xy * 1.7)); G = mix(G, h * E * shade * sat(dot(N, vec3(0.2, 0.3, 0.9)) + 0.2), a); }
   float nv = sat(-dot(I, N)), F = 0.021 + 0.979 * pow(1.0 - nv, 5.0); vec3 M = reflect(I, N); float up = asin(clamp(M.y, -1.0, 1.0)), open = smoothstep(uLids.x + 58.0 * DEG, uLids.x + 26.0 * DEG, up) * smoothstep(-52.0 * DEG, -24.0 * DEG, up) * smoothstep(-0.05, 0.3, M.z + 0.25 * M.x); // what the lids, the cheek and the nose leave of the room in the mirror
-  vec3 mir = mix(uSkin * E * 0.5, seen1(uSlot, roomAt(vRel), planOf(uEye * M), 0.012 + 0.05 * tear, 1.0, vec4(1.0)), open); G = G * (1.0 - F) + mir * F * mix(0.4, 1.0, shade); hand(vec3(0.03), G, normalize(uTurn * (uEye * N)), max(E.r, max(E.g, E.b)) * 0.2, r1);
+  vec3 mir = mix(uSkin * E * 0.5, seen1(uSlot, roomAt(vRel), planOf(uEye * M), 0.012 + 0.05 * tear, 1.0, vec4(1.0)), open); G = G * (1.0 - F) + mir * F * mix(0.4, 1.0, shade); if (uPane[1].w > 0.0) { vec3 C = uPane[0].xyz - uCam - vRel, W = uTurn * (uEye * M), n = vec3(-uPane[1].y, 0.0, uPane[1].x), S = vec3(0.0); float k = dot(C, n) / dot(W, n); vec2 h = vec2(dot((W * k - C).xz, uPane[1].xy) / uPane[0].w, (W.y * k - C.y) / uPane[1].z), f = max(fwidth(h), vec2(1e-4)), a = abs(h), v = clamp((1.0 - a) / f + 0.5, 0.0, 1.0) * clamp((a - 0.08) / f + 0.5, 0.0, 1.0); for (int i = 0; i < ${TABLE.LIGHTS}; i++) if (rT(uSlot, ${TABLE.LIGHT} + i * 5).w < 0.5) S = max(S, wT(uSlot, i, 0).rgb); G += S * (uPane[1].w * v.x * v.y * step(0.0, k) * open * mix(0.55, 1.0, smoothstep(-0.5, 0.2, h.y))); }
+  hand(vec3(0.03), G, normalize(uTurn * (uEye * N)), max(E.r, max(E.g, E.b)) * 0.2, r1);
 }`;
 export const EYE_OUT = FADE + EYEBALL() + /* glsl */`
 void main() { if (away()) discard; float r1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), r2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0), px = 0.5 * (length(dFdx(vE)) + length(dFdy(vE))); vec3 p = vE, I = normalize(vI); float t = atan(length(p.xy), p.z), c = cos(t), z = 1.8, k = z * c + sqrt(max(0.0, z * z * c * c - z * z + 9.6 * 9.6)), clear = smoothstep(-0.35, 0.35, k - 10.8); vec3 N = normalize(mix(normalize(p), normalize(p - vec3(0.0, 0.0, z)), clear));
