@@ -33,16 +33,16 @@ export const poses = (o = {}) => { const L = Object.entries(o).map(([k, v]) => [
 const course = (K, clock, back, ground, frames) => { const P = [...K].sort((a, b) => a.t - b.t), Q = rail(P.map(p => clock(p.t)), P.map(p => ({ on: p.on ?? null, v: p.on ? p.at : spot(p.at, ground) })), true), tied = P.some(p => p.on); return u => Q(u, tied ? frames(back(u)) : null); };
 
 // A house of the film. from, to: between which seconds the camera is in it or before its panes; the rooms on its way are made ready before it comes and are waited for (gather in clock.js). way: [[x, y, z], …]: other places whose rooms have to be ready, for a camera that only looks in
-// open: [{ no, t, k, lift }]: windows that stand open. no: their number, or at: a place near them; t: the second of the film when the camera passes, the net behind it is up by then. homes: who is at home instead of those who live there (cast() in ../../world/life/athome.js)
-const NEAR = 95, NET = 2.5; // metres from which on rooms can be made ready; seconds of the city a net needs to go up, with some to spare
+// open: [{ no, t, k, lift }]: windows that stand open. no: their number, or at: a place near them; t: the second of the film when the camera passes, the net behind it is up by then. homes: who is at home instead of those who live there (cast() in ../../world/life/athome.js). pour: the second at which coffee is just being poured in the kitchen (interiors/close)
+const NEAR = 95, NET = 2.5, POUR = 2; // metres from which on rooms can be made ready; seconds of the city a net needs to go up, with some to spare; seconds after which water that is poured looks best
 function home(sf, F, o, frames) {
   const R = sf.inside, H = sf.athome, { house, from = 0, to = F.length } = o, at = t => { const q = F.at(t); return view(F, q, t - q.start, frames(F.world(t))).at; }; let asked = null, way = o.way ?? null;
-  for (const q of o.open ?? []) R?.openings?.set(house, q.no ?? q.at, q.k ?? 1, { lift: q.lift ?? 1, up: CLOCK + F.world(q.t ?? from) - NET }); if (o.homes) H?.cast(house, o.homes);
+  for (const q of o.open ?? []) R?.openings?.set(house, q.no ?? q.at, q.k ?? 1, { lift: q.lift ?? 1, up: CLOCK + F.world(q.t ?? from) - NET }); if (o.homes) H?.cast(house, o.homes); if (o.pour !== undefined) R?.pour?.(house, CLOCK + F.world(o.pour) - POUR);
   const quit = () => { if (asked) R.along(null); asked = null; };
   return { it: R, frame: () => null, set: w => {
     if (!R?.along) return; const t = when(F, w); if (t < from - 6 || t > to + 0.5) return quit(); if (asked) return; way ??= Array.from({ length: Math.ceil((to - from) / 0.25) + 1 }, (_, i) => at(min(to, from + i * 0.25)));
     const p = at(max(0, min(F.length, t))); if (way.some(q => hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < NEAR)) asked = R.along(way, { most: 60000 });
-  }, leave: () => { quit(); for (const q of o.open ?? []) R?.openings?.clear(house, q.no ?? q.at); if (o.homes) H?.cast(house, null); } };
+  }, leave: () => { quit(); for (const q of o.open ?? []) R?.openings?.clear(house, q.no ?? q.at); if (o.homes) H?.cast(house, null); if (o.pour !== undefined) R?.pour?.(house, null); } };
 }
 // A bird keeps its own clock (pace), so everything it does is worked out in that. branch: 'perch': it sits s metres along the branch of the parrots and sways with it. calm: how still it holds its head, 0 to 1, or [[t, calm], …]. pose: { lid: [[t, 0 … 1], …], pupil: …, beak: …, ruffle: …, turn: … }: what it does at which second of the film (src/world/birds knows the words), smoothly from one to the next
 async function bird(sf, F, o, ground, frames) {

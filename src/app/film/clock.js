@@ -4,7 +4,8 @@ import { zoomOf } from '../../world/buildings/near.js';
 // How many pieces are still under way for where the camera stands now. What has come but waits until a change of detail before it is over does not count: that ends with the pictures.
 const under = o => Math.max(0, (o?.asked?.size ?? 0) - (o?.ready?.length ?? 0)), all = sf => (sf.town?.asked?.size ?? 0) + (sf.homes?.asked?.size ?? 0) + (sf.sheets?.asked?.size ?? 0);
 // Rooms count only where the film goes through them or right past their windows (home() in cast.js).
-const rooms = sf => (sf.inside?.path && !sf.inside.there() ? 1 : 0);
+// 1 while the rooms along the camera's way are not finished. Once they stood they count as finished: later the sun moves in them, and they would be waited for in vain, because their light only goes on with the next picture.
+const rooms = sf => { const way = sf.inside?.path; if (!way || way.stood) return 0; way.stood = sf.inside.there(); return way.stood ? 0 : 1; };
 export function missing(sf) { return under(sf.town) + under(sf.homes) + (sf.sheets?.asked?.size ?? 0) + rooms(sf) + (sf.athome?.missing?.() ?? 0); }
 const { max } = Math, nap = ms => new Promise(ok => setTimeout(ok, ms));
 

@@ -126,6 +126,24 @@ Everything here stays in the city for every visitor. Nothing is a film set: the 
 4. The final film: 3840 by 2160, 60 pictures a second, 32 moments each. One to two hours on an RTX 4090.
 5. Sound comes last. Nothing is planned that needs a licence: wind, wings, a bell, a kettle can be made by ourselves. Music only with a licence the owner agreed to.
 
+## What one will hear
+
+A plan, nothing of it is built. No music unless the owner chooses some. Every sound is worked out by ourselves, comes from the place where its thing stands, and gets louder, duller and lower with distance and speed like the thing itself. Slow motion pulls the sounds down with it, as a slowed tape does: a wing beat becomes a gust, the hum of the bee a purr. One thing always leads; the rest makes room for it.
+
+| Seconds | What leads | Behind it |
+| --- | --- | --- |
+| 0 to 3.3 | nearly silence: feathers rub, the bird breathes | two notes of the fog horn at the bridge, far away; the first calls of the flock |
+| 3.3 to 6.5 | one single beat of the wings, stretched to three seconds | the flock passes from right to left, held in the air |
+| 6.5 to 12.8 | wind, and wings at five beats a second | roofs rush by; one stroke of the church bell as we pass between the spires at 9.9, its pitch falls behind us |
+| 12.8 to 16.5 | the wind drops, the bee: 230 Hz, falling to a purr as time slows down | leaves, a car rolling over brick |
+| 16.5 to 19.9 | the bee in the car, now left, now right | the motor's thin whine, the indicator, leather; outside becomes dull and clear again at the windows |
+| 19.9 to 26.2 | the cable under the street, then the grip: a clatter with a ring to it | the bell, two and three strokes; people who hold on |
+| 26.2 to 30 | wings and wind over the roofs | cloth that flaps on a line |
+| 30 to 36 | the stream of coffee, every drop | the room: a clock, a spoon on a cup, a page that is turned; then the net in the wind |
+| 36 to 45.8 | wind in the cables of the bridge | a whole day in four seconds: gulls, a ferry, the horn, crickets |
+| 45.8 to 52.8 | behind each window another evening, muffled by the pane | plates, cards on a table, a television, voices in the street |
+| 52.8 to 60 | the flock comes home: ninety voices, then a few, then one | the bridge hums; with the lid everything is still |
+
 ## For the owner to decide
 
 - Nothing blocks the work. The idea with the parrot, the order of the stations and the title are the lead's; say so if you want another one.
