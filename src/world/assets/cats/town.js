@@ -35,11 +35,11 @@ class Cat {
 
 export class Town {
   // grown: what cats.js offers: a cat grown away from the page
-  constructor(sf, grown) { Object.assign(this, { sf, grown, cats: new Map(), sheets: new Map(), kept: new Map(), lands: new Map(), next: 0, busy: false, sure: false, eye: null, speed: 0, helper: null }); }
+  constructor(sf, grown) { Object.assign(this, { sf, grown, late: 10000 /* ms after which a helper that says nothing is given up */, cats: new Map(), sheets: new Map(), kept: new Map(), lands: new Map(), next: 0, busy: false, sure: false, eye: null, speed: 0, helper: null }); }
   // ---- places
   sheet(n) {
-    if (n === HOME || !this.sf.sheets?.names?.has(n)) return null; let s = this.sheets.get(n); if (s) return s.squares ? s : null; if (this.asked) return null; this.asked = n; this.sheets.set(n, s = {});
-    s.soon = new Promise(ok => { const w = this.helper ??= new Worker(new URL('./places.worker.js', import.meta.url), { type: 'module' }), end = d => { this.asked = null; w.terminate(); this.helper = null; if (d.error) console.warn('[sf] no garden walls for cats on sheet', n, d.error); s.loud = d.loud ?? []; s.squares = new Map((d.squares ?? []).map(q => [q.sx + ',' + q.sz, q])); if (this.sheets.size > 6) this.sheets.delete(this.sheets.keys().next().value); ok(s); }; w.onmessage = ({ data }) => end(data); w.onerror = e => end({ error: e.message }); w.postMessage({ n }); }); return null;
+    if (n === HOME || !this.sf.sheets?.names?.has(n)) return null; let s = this.sheets.get(n); const again = s?.again < performance.now(); if (s && !again) return s.squares ? s : null; if (this.asked) return null; this.asked = n; this.sheets.set(n, s = {});
+    s.soon = new Promise(ok => { const w = this.helper ??= new Worker(new URL('./places.worker.js', import.meta.url), { type: 'module' }), clock = setTimeout(() => end({ error: 'its helper says nothing', mute: true }), this.late), end = d => { clearTimeout(clock); this.asked = null; w.terminate(); this.helper = null; if (d.mute) { s.mute = true; if (!again) s.again = performance.now() + 60000; } /* it is asked for once more, by a new helper */ if (d.error) console.warn('[sf] no garden walls for cats on sheet', n, d.error); s.loud = d.loud ?? []; s.squares = new Map((d.squares ?? []).map(q => [q.sx + ',' + q.sz, q])); if (this.sheets.size > 6) this.sheets.delete(this.sheets.keys().next().value); ok(s); }; w.onmessage = ({ data }) => end(data); w.onerror = e => end({ error: e.message }); w.postMessage({ n }); }); return null;
   }
   loud(x, z) { const s = this.sheets.get(sheetAt(x, z)); if (!s?.loud) return false; for (let i = 0, L = s.loud; i < L.length; i += 4) if (abs(L[i] - x) < 90 && abs(L[i + 1] - z) < 90 && apart(x, z, L[i], L[i + 1], L[i + 2], L[i + 3]) < 17) return true; return false; }
   // The top of the wall as it is drawn: level enough and wide enough, or no place
@@ -75,9 +75,11 @@ export class Town {
   }
   // One cat after the other is grown, the one that needs it most first
   job() { let best = null, much = 0; for (const c of this.cats.values()) { if (!c.want) continue; const need = !c.close && c.dots > SOON ? 'close' : !c.far && !c.close ? 'far' : null; if (need && (c.dots ?? 1) > much && !(c.failed > 2)) { much = c.dots ?? 1; best = [c, need]; } } return best; }
-  async work() { if (this.busy || this.speed > 25 && !this.sure) return; const j = this.job(); if (!j) return; this.busy = true; const [c, how] = j; try { await c.put(how, await this.get(c, how)); } catch (e) { c.failed = (c.failed ?? 0) + 1; console.error('[sf] cat', e); } this.busy = false; }
+  // A still picture waits for the sheet that has been asked for. -> false: its helper says nothing, then it waits for no other
+  async waits() { const s = this.sheets.get(this.asked); await s?.soon; return !s?.mute; }
+  async work() { if (this.busy || this.speed > 25 && !this.sure) return; const j = this.job(); if (!j) return; this.busy = true; const [c, how] = j; try { await c.put(how, await this.get(c, how)); } catch (e) { c.failed = (c.failed ?? 0) + 1; console.error('[sf] cat', e); this.busy = false; return false; } this.busy = false; }
   async get(c, how) { const k = c.called(how); let d = this.kept.get(k); if (d) this.kept.delete(k); else d = await this.grown(c.ask(how)); this.kept.set(k, d); if (this.kept.size > KEPT) this.kept.delete(this.kept.keys().next().value); return d; }
-  async all() { const { sf } = this, cam = sf.engine.camera; this.sure = true; for (let k = 0; k < 9 && this.asked; k++) await this.sheets.get(this.asked)?.soon; for (let k = 0; k < 4; k++) { this.look(cam.position); if (!this.asked) break; await this.sheets.get(this.asked)?.soon; } this.next = 0; this.update(0, frame.uTime.value); for (let k = 0; k < 40; k++) { while (this.busy) await new Promise(ok => setTimeout(ok, 20)); if (!this.job()) break; await this.work(); } this.update(0, frame.uTime.value); return this; }
+  async all() { const { sf } = this, cam = sf.engine.camera; this.sure = true; for (let k = 0; k < 9 && this.asked; k++) if (!await this.waits()) break; for (let k = 0; k < 4; k++) { this.look(cam.position); if (!this.asked || !await this.waits()) break; } this.next = 0; this.update(0, frame.uTime.value); for (let k = 0, bad = 0; k < 40; k++) { while (this.busy) await new Promise(ok => setTimeout(ok, 20)); if (bad > 1 || !this.job()) break; if (await this.work() === false) bad++; } this.update(0, frame.uTime.value); return this; }
   close() { this.stopped = true; for (const c of this.cats.values()) c.remove(); this.cats.clear(); this.kept.clear(); this.helper?.terminate(); }
 }
 void walls;
