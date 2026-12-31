@@ -39,11 +39,13 @@ const NEAR = 95, NET = 2.5, POUR = 2; // metres from which on rooms can be made 
 function home(sf, F, o, frames) {
   const R = sf.inside, H = sf.athome, { house, from = 0, to = F.length } = o, at = t => { const q = F.at(t); return view(F, q, t - q.start, frames(F.world(t))).at; }; let asked = null, way = o.way ?? null;
   for (const q of o.open ?? []) R?.openings?.set(house, q.no ?? q.at, q.k ?? 1, { lift: q.lift ?? 1, up: CLOCK + F.world(q.t ?? from) - NET }); if (o.homes) H?.cast(house, o.homes); if (o.pour !== undefined) R?.pour?.(house, CLOCK + F.world(o.pour) - POUR);
-  const quit = () => { if (asked) R.along(null); asked = null; };
-  return { it: R, frame: () => null, set: w => {
+  const quit = () => { if (asked) R.along(null); asked = null; }, lookers = (o.homes ?? []).flatMap(h => h.people ?? []).filter(p => p.sees);
+  // sees: [from, to] of somebody who is at home: between these seconds of the film they look up into the lens, a third of a second later than one would wish
+  const gaze = lookers.length ? w => { const t = when(F, w), eye = at(max(0, min(F.length, t))); for (const p of lookers) { const [a, b = 1e9] = p.sees, x = max(0, min(1, (t - a) / 0.3, (b - t) / 0.3)); H?.eyes?.(house, p.look, t < a - 3 || t > b + 3 ? null : eye, x * x * (3 - 2 * x)); } } : null;
+  return { it: R, frame: () => null, set: w => { gaze?.(w);
     if (!R?.along) return; const t = when(F, w); if (t < from - 6 || t > to + 0.5) return quit(); if (asked) return; way ??= Array.from({ length: Math.ceil((to - from) / 0.25) + 1 }, (_, i) => at(min(to, from + i * 0.25)));
     const p = at(max(0, min(F.length, t))); if (way.some(q => hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < NEAR)) asked = R.along(way, { most: 60000 });
-  }, leave: () => { quit(); for (const q of o.open ?? []) R?.openings?.clear(house, q.no ?? q.at); if (o.homes) H?.cast(house, null); if (o.pour !== undefined) R?.pour?.(house, null); } };
+  }, leave: () => { quit(); for (const p of lookers) H?.eyes?.(house, p.look, null); for (const q of o.open ?? []) R?.openings?.clear(house, q.no ?? q.at); if (o.homes) H?.cast(house, null); if (o.pour !== undefined) R?.pour?.(house, null); } };
 }
 // A bird keeps its own clock (pace), so everything it does is worked out in that. branch: 'perch': it sits s metres along the branch of the parrots and sways with it. calm: how still it holds its head, 0 to 1, or [[t, calm], …]. pose: { lid: [[t, 0 … 1], …], pupil: …, beak: …, ruffle: …, turn: … }: what it does at which second of the film (src/world/birds knows the words), smoothly from one to the next
 async function bird(sf, F, o, ground, frames) {

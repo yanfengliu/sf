@@ -100,11 +100,14 @@ at(30.55, add(W0, mul(U, -.9), [0, .05, 0]), add(K, [0, .14, .1]), { lens: 24, s
 at(30.8, W0, add(K, [0, .08, .06]), { lens: 24, speed: .06 });
 // round the stream on its north side until the sun comes towards us
 [[31.2, [-281.80, 47.22, -70.30], .36], [31.6, [-282.05, 47.21, -70.30], .27], [32.0, [-282.25, 47.18, -70.17], .22], [32.4, [-282.33, 47.16, -70.05], .22], [32.75, [-282.38, 47.16, -69.97], .27]].forEach(([t, p, fill], i) => at(t, p, K, { fill, speed: .05, ...(i ? {} : { f: 5.6 }) }));
-// past whoever pours and past the table to the hall
-aim(33.1, add(W0, mul(U, 1.45)), 108, -2, .9, { lens: 26, speed: .06, f: 8 });
-aim(33.42, add(W0, mul(U, 2.1)), 146, -5, 1.8, { lens: 24, shutter: 120 });
-aim(33.7, add(W0, mul(U, 3.1)), 190, -5, 2.6);
-aim(33.95, add(W0, mul(U, 4.6)), 222, -2, 4);
+// past whoever pours, with a whip over the wall to whoever eats and looks up at us, and on to the hall
+const EATER = [-283.35, 47.17, -67.8];
+aim(32.98, add(W0, mul(U, 1.3)), 118, -2, 1.2, { lens: 26, speed: .06, f: 8 });
+aim(33.2, add(W0, mul(U, 1.66)), 172, -2, 1.8, { shutter: 180 });
+at(33.42, add(W0, mul(U, 2.15)), add(EATER, [-.12, -.03, 0]), { lens: 28, speed: .06, f: 5.6 });
+at(33.62, add(W0, mul(U, 2.7)), add(EATER, [-.3, -.02, 0]), { lens: 27 });
+aim(33.82, add(W0, mul(U, 3.65)), 200, -3, 3, { lens: 24, f: 8 });
+aim(34.0, add(W0, mul(U, 4.9)), 226, -2, 4.5);
 at(34.2, add(W0, mul(U, 6.3)), add(W0, mul(U, 12.5)), { speed: .08, shutter: 180, f: 8 });
 // down to the cat on the back of the blue chair, a hand's breadth and a half before its face, over it and out by the window
 const CAT = [-290.69, 46.84, -64.63], low = (u, y) => { const p = add(W0, mul(U, u)); return [p[0], y, p[2]]; };
@@ -141,14 +144,21 @@ aim(47.8, [1072, 76, 795], -76, -5, 700, { lens: 24, speed: .8, hour: 21.02, shu
 aim(48.2, [1139, 57.5, 836.5], -83, -7, 150, { speed: .5, f: 5.6 });
 aim(48.55, [1163.5, 48.2, 844.8], -90, -11, 60, { speed: .35, shutter: 180 });
 aim(48.85, [1173.2, 43.7, 847.4], -96, -17, 24, { lens: 24, speed: .3 });   // over the low part of the parapet (42.2), the stepped gable stands to the left
-aim(49.15, [1176.0, 41.7, 849.4], -103, -25, 8);
-aim(49.5, [1176.9, 39.7, 851.2], -98, -10, 10, { speed: .3, lens: 21 });
-aim(50.2, [1177.0, 36.1, 851.7], -100, -9, 10, { speed: .3 });
-aim(50.85, [1176.9, 32.6, 851.3], -96, -8, 10, { lens: 21, speed: .3 });
-aim(51.25, [1177.3, 30.5, 847.6], -73, -6, 20, { lens: 24, speed: .35 });
-aim(51.6, [1177.5, 29.3, 840.5], -46, -2, 30, { lens: 23, speed: .4 });
-aim(51.95, [1175.4, 28.9, 830], -20, 1, 40, { lens: 22, speed: .5, shutter: 90 });
-aim(52.3, [1173.0, 28.9, 817], 5, 2, 50, { f: 0 });
+// Three windows, three evenings. The lens stops a metre before each pane, so that the room fills the picture, and drops past the bricks in between
+const pane = (z, y, off, along = 0) => { const x = 1173.6 + (z - 850.9) * .165; return [x + .987 * off + .163 * along, y, z - .163 * off + .987 * along]; }; // off: metres before the wall; along: metres to the south
+aim(49.12, [1175.5, 41.9, 849.6], -100, -34, 5);
+at(49.42, pane(850.9, 39.0, 1.15, .12), [1171.35, 38.35, 850.85], { speed: .3, lens: 23 });
+at(49.78, pane(850.9, 38.72, 1.0, .02), [1171.3, 38.4, 850.8], { speed: .22, lens: 25 });       // above: homework
+at(50.02, pane(851.9, 36.9, 1.2), [1171.6, 36.3, 852.2], { speed: .3 });
+at(50.26, pane(852.6, 35.05, 1.1, -.3), [1171.95, 34.55, 853.0], { speed: .22, lens: 25 });
+at(50.62, pane(852.6, 34.8, .92, -.16), [1171.95, 34.62, 853.05], { speed: .22, lens: 26 });     // in the middle: cards and tea
+at(50.86, pane(852.6, 33.0, 1.2, -.1), [1172.3, 32.4, 852.7], { speed: .3 });
+at(51.1, pane(852.6, 31.35, 1.05, -.12), [1172.85, 31.15, 852.55], { speed: .24, lens: 25 });    // below: laundry, and asleep behind it
+at(51.32, pane(852.3, 31.15, 1.15, -.1), [1172.4, 31.1, 851.6], { speed: .28, lens: 24 });
+aim(51.55, [1176.6, 30.7, 848.9], -80, -5, 20, { lens: 23, speed: .35 });
+aim(51.8, [1177.5, 29.6, 841.5], -46, -2, 30, { lens: 23, speed: .4 });
+aim(52.05, [1175.6, 28.9, 830], -20, 1, 40, { lens: 22, speed: .5, shutter: 90 });
+aim(52.34, [1173.1, 28.9, 817], 5, 2, 50, { f: 0 });
 aim(52.6, [1172.4, 29.3, 805], 29, 3, 70, { lens: 21, speed: 1, hour: 21.06 });
 aim(52.85, [1174, 30.2, 797], 50, 4, 90, { speed: 1.5 });
 aim(53.1, [1181, 32, 792.3], 66, 7, 120, { speed: 2, shutter: 120 });
@@ -224,7 +234,7 @@ const cast = {
   flower, bee, ...birds,
   flat: { kind: 'home', house: 77, from: clock(30.4), to: clock(36.9), open: [{ no: 18, t: clock(30.5) }, { no: 0, t: clock(36.5) }], pour: clock(31.95), homes: [{ people: [ // at least 39 cm lie between the lens and the nearest hand
     { age: 67, sex: 2, look: 'Female_Adult_14', does: 'brew', near: [-281.88, 47, -69.5] },
-    { age: 29, sex: 2, look: 'Female_Party_02', does: 'eat', at: 'chair', near: [-283.12, 47, -67.79], clip: 'eat' },
+    { age: 29, sex: 2, look: 'Female_Party_02', does: 'eat', at: 'chair', near: [-283.12, 47, -67.79], clip: 'eat', sees: [clock(33.18), clock(35)] },
     { age: 71, sex: 1, look: 'Male_Adult_03', does: 'read', at: 'tvsofa', near: [-292.56, 47, -65.28], clip: 'paper' }] }] },
   evening: { kind: 'home', house: 11669, from: clock(48.4), to: clock(51.7), way: [[1171.8, 38.6, 851.7], [1171.8, 34.8, 851.7], [1171.8, 31.1, 851.7]], homes: [ // the lens only looks in: these are places in the three rooms
     { home: 6, people: [ // above: homework, somebody leans over it, somebody cooks behind them

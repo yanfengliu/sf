@@ -61,7 +61,7 @@ The seconds are those of the film. The points and dials stand in `films/showcase
 - 26.2 to 29.2 s. After the bird over the roofs, time up to six times as fast. Then down into a back yard, past a tree and over washing on two lines; a kitchen window stands open, the net curtain lifts.
 - 29.2 to 30.2 s. Speed 0.3. The bird is there first: it lands on a perch beside the window, its face to the wall and the sun on its back, wings and tail spread as a brake, its shadow on the boards.
 - 30.2 to 33 s. Speed 0.05, about 8:40 by the sun, because only then it reaches the kitchen. In below the lifted net. Coffee runs from a long spout into a filter: a rope of brown glass that breaks into beads, steam in the morning sun. We go round it at 35 to 45 cm on its north side, by a third of a circle, until the light comes towards us.
-- 33 to 35.4 s. Past whoever pours and past the breakfast table to the hall, dark for a moment. French doors. Somebody reads. A tower of toy bricks is falling and every brick is in the air. Then slowly down to the cat that lies along the back of the blue chair, a hand's breadth and a half before its face: it opens one eye. Over it and to the window. The living room has no direct sun in the morning, so the beam with its dust belongs to the kitchen.
+- 33 to 35.4 s. Past whoever pours, a whip over the wall, and the person at breakfast looks up straight into the lens; on to the hall, dark for a moment. French doors. Somebody reads. A tower of toy bricks is falling and every brick is in the air. Then slowly down to the cat that lies along the back of the blue chair, a hand's breadth and a half before its face: it opens one eye. Over it and to the window. The living room has no direct sun in the morning, so the beam with its dust belongs to the kitchen.
 - 35.4 to 36 s. Out at the front window, already turning towards the bridge.
 
 ### 6. A day in four seconds, 36 to 45.8 s, 7:50 to 20:48
@@ -73,7 +73,7 @@ The seconds are those of the film. The points and dials stand in `films/showcase
 
 ### 7. Lanterns, 46.5 to 52.8 s, 20:58
 
-- Backwards over a roof edge and down the front of an old brick house on Grant Avenue (house 11669), 3 m from the panes, speed 0.3. Three storeys, three evenings, about a second each, from top to bottom: a child at homework with a grown-up leaning over, somebody cooks behind them; four at cards with tea; the light of a television on somebody asleep, and an old person who folds laundry at the window.
+- Backwards over a roof edge and down the front of an old brick house on Grant Avenue (house 11669). Three storeys, three evenings: the lens stops for half a second a metre before each pane, so that the room fills the picture, and drops past the bricks in between; speed 0.22 to 0.3. From top to bottom: a child at homework with a grown-up leaning over, somebody cooks behind them; four at cards with tea; the light of a television on somebody asleep, and an old person who folds laundry at the window.
 - Past a string of lanterns, along the street 3 m above the people, right round the corner into Clay Street.
 
 ### 8. The roost, 52.8 to 60 s, 21:00 to 21:12
