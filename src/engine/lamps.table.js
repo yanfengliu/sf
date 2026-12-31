@@ -6,8 +6,22 @@ export const KELVIN = [[1.70, 0.86, 0.32], [1.36, 0.94, 0.56], [2.25, 0.70, 0.03
 // One in twenty of the lamps on wooden poles still is of the old orange kind.
 const hashOf = (x, z) => { let q = (Math.imul(Math.floor(x * 4 + 0.5), 73856093) ^ Math.imul(Math.floor(z * 4 + 0.5), 19349663)) >>> 0; q = Math.imul(q ^ (q >>> 13), 1274126177) >>> 0; return q ^ (q >>> 16); };
 export const cellOf = (x, z) => -2.4 - (hashOf(x, z) & 255) / 255 * 2, isOld = (x, z) => (hashOf(x, z) >>> 8 & 255) < 13;
-// The light a whole neighbourhood throws back: how much lamp light falls on every square metre, in squares of 64 m, kept as the root of its share of FULL lux.
-export const AROUND = { cell: 64, n: GRID.n * GRID.cell / 64, full: 90 };
+// The light a whole neighbourhood throws back: how much lamp light falls on every square metre, in squares of 64 m, kept as the root of its share of FULL lux; the fourth number is the height of the streets there, in steps from the lowest.
+export const AROUND = { cell: 64, n: GRID.n * GRID.cell / 64, full: 90, low: -40, step: 1.6 };
+// Asphalt is dull from above and shines from afar, when one looks along it: then the flat tops of its stones stand in line, polished by tyres. A lamp comes back from it as a long streak towards the eye, as measured on real roads (class R3 of the CIE). a: the square of the roughness.
+export const STREAK = /* glsl */`
+#ifndef STREAK
+#define STREAK
+float streak(float a, vec3 N, vec3 V, vec3 alb) { float m = max(alb.r, max(alb.g, alb.b)), grey = 1.0 - (m - min(alb.r, min(alb.g, alb.b))) / max(m, 1e-3); return mix(a, min(a, 0.50), smoothstep(0.80, 0.95, N.y) * smoothstep(0.36, 0.20, m) * smoothstep(0.60, 0.80, grey) * smoothstep(0.34, 0.05, abs(dot(N, V)))); }
+#endif
+`;
+// That light comes from the streets, so the feet of the houses get most of it and their tops little. h: metres above the street.
+export const CANYON = /* glsl */`
+#ifndef CANYON
+#define CANYON
+float canyon(float h) { return 0.30 + 1.50 * exp(max(h, 0.0) / -13.0); }
+#endif
+`;
 export const PHOTOCELL = /* glsl */`
 #ifndef PHOTOCELL
 #define PHOTOCELL

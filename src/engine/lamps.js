@@ -8,12 +8,12 @@ import { AO_AT, GBUF, VIEW } from './renderer.js';
 import { AERIAL, LUX, SKY_SAMPLE } from './sky.js';
 import { frame } from './materials.js';
 import { dataTexture, spend } from './batch.js';
-import { AROUND, GRID, PHOTOCELL, REACH, WAYS } from './lamps.table.js';
+import { AROUND, CANYON, GRID, PHOTOCELL, REACH, STREAK, WAYS } from './lamps.table.js';
 import { HEADS, SPREAD, lampU } from './lamps.near.js';
 import { LAMP_SHADOW, LampShadows } from './lamps.shadows.js';
 
 const LIGHT = /* glsl */`out vec4 o; uniform highp usampler2D tLampCell, tLampList, tWalls; uniform sampler2D tAround; uniform vec4 uLeaf;
-${PHOTOCELL} ${SPREAD} ${HEADS} ${LAMP_SHADOW}
+${PHOTOCELL} ${CANYON} ${STREAK} ${SPREAD} ${HEADS} ${LAMP_SHADOW}
 // Is the way from lamp i to a spot v away from it (r metres) free of houses? Between two directions the wall runs straight, and it may have bays and entrances up to its own depth.
 float open(int i, vec2 v, float r) { float f = atan(v.y, v.x) * ${(WAYS / 2).toFixed(1)} / PI - 0.5; int a = int(floor(f)), k = i * ${WAYS}; ivec2 p = ivec2(k & 2047, k >> 11); float w = mix(float(texelFetch(tWalls, p + ivec2(a & ${WAYS - 1}, 0), 0).r), float(texelFetch(tWalls, p + ivec2((a + 1) & ${WAYS - 1}, 0), 0).r), fract(f)) / 32768.0, d = 1.0 / max(w, 1e-4); return 1.0 - smoothstep(d + 0.9, d + 2.7, r); }
 float ggx(vec3 N, vec3 V, vec3 L, float a, float size) { float w = min(a + size, 1.0); vec3 H = normalize(V + L); float nh = sat(dot(N, H)), nl = sat(dot(N, L)), nv = abs(dot(N, V)) + 1e-4, a2 = w * w, d = nh * nh * (a2 - 1.0) + 1.0, k = 0.5 * w; return a * a / (PI * d * d) * nl * 0.25 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k)); }
@@ -21,9 +21,9 @@ void main() {
   float d = textureLod(tDepth, vUv, 0.0).r; if (d <= 0.0) discard; uvec4 Q = gAt(vUv); int flag = int(Q.x >> 24); if (flag == 5 || flag == 10) discard; vec3 ray = rayAt(vUv); float Z = linZ(d), rl = length(ray), dist = Z * rl; vec3 dir = ray / rl, wp = uCam + ray * Z, V = -dir;
   ivec2 c = ivec2(floor((wp.xz - vec2(${GRID.x0}.0, ${GRID.z0}.0)) / ${GRID.cell}.0)); if (c.x < 0 || c.y < 0 || c.x >= ${GRID.n} || c.y >= ${GRID.n}) discard; uint e = texelFetch(tLampCell, c, 0).r; int n = int(e & 127u), first = int(e >> 7);
   vec4 A = gA(Q), B = gB(Q), C = gC(Q); vec3 alb = A.rgb * A.rgb, N = octDec(B.xy); bool leaf = flag == 1, flesh = flag == 4 || flag == 7 || flag == 8; float rough = clamp(B.z, 0.045, 1.0), metal = leaf || flesh ? 0.0 : B.w, ao = min(aoAt(Z), 1.0) * C.w, thru = leaf ? C.z : 0.0; if (leaf) { float g = lum(alb); alb = max(mix(vec3(g), alb, uLeaf.x), vec3(0.0)) * uLeaf.yzw; }
-  vec3 dif = alb * (1.0 - metal), f0 = mix(vec3(flag == 2 ? 0.075 : 0.04), alb, metal), tc = alb * vec3(1.9, 2.2, 1.2) * thru; float a = rough * rough, noise = ign(gl_FragCoord.xy, uFrame);
+  vec3 dif = alb * (1.0 - metal), f0 = mix(vec3(flag == 2 ? 0.075 : 0.04), alb, metal), tc = alb * vec3(1.9, 2.2, 1.2) * thru; float a = leaf || flesh ? rough * rough : streak(rough * rough, N, V, alb), noise = ign(gl_FragCoord.xy, uFrame);
   // What streets, walls and windows all around throw back: mostly from below, so walls and eaves get more of it than roofs.
-  vec3 city = textureLod(tAround, (wp.xz - vec2(${GRID.x0}.0, ${GRID.z0}.0)) / ${(AROUND.n * AROUND.cell).toFixed(1)}, 0.0).rgb, sum = city * city * ${(AROUND.full * LUX / Math.PI).toExponential(4)} * (1.0 - smoothstep(-4.4, -2.2, uDusk)) * (dif + tc * 0.5) * ao * (0.062 + 0.030 * (1.0 - N.y));
+  vec4 city = textureLod(tAround, (wp.xz - vec2(${GRID.x0}.0, ${GRID.z0}.0)) / ${(AROUND.n * AROUND.cell).toFixed(1)}, 0.0); vec3 sum = city.rgb * city.rgb * ${(AROUND.full * LUX / Math.PI).toExponential(4)} * (1.0 - smoothstep(-4.4, -2.2, uDusk)) * (dif + tc * 0.5) * ao * (0.062 + 0.030 * (1.0 - N.y)) * canyon(wp.y - city.a * ${(255 * AROUND.step).toFixed(1)} + ${(-AROUND.low).toFixed(1)});
   for (int j = 0; j < n; j++) {
     int q = first + j, i = int(texelFetch(tLampList, ivec2(q & 2047, q >> 11), 0).r); vec4 H = headOf(i); vec3 l = H.xyz - wp; float r2 = dot(l, l); if (r2 > ${(REACH * REACH).toFixed(1)}) continue; vec4 K = kindOf(i); float on = lampOn(K.y); if (on <= 0.0) continue;
     float r = sqrt(r2), t = r2 / ${(REACH * REACH).toFixed(1)}, rh = length(l.xz); t = 1.0 - t * t; vec3 L = l / r; on *= t * t; float way = rh > 1.5 ? open(i, -l.xz, rh) : 1.0; int slot = slotOf(i); float seen = slot >= 0 ? uSlot[slot] : 0.0; if (seen > 0.0) way = mix(way, lampShade(slot, -l, leaf && dot(N, l) < 0.0 ? -N : N, int(K.z) % 8 == 1 ? 0.18 : 0.14, noise), seen); on *= way; if (on <= 0.0) continue; float shut = mix(mix(1.0, ao * ao, 0.85), mix(1.0, ao, 0.55), seen); /* lamps too far away for shadows darken what the sky's light also reaches badly, as under cars */ vec3 tone = uTone[int(K.z) >> 3] * on; float E = sent(H, K, -L) / max(r2, 0.04), nl = dot(N, L);

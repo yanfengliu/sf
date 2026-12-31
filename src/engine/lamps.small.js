@@ -7,7 +7,7 @@ import { AO_AT, GBUF, VIEW } from './renderer.js';
 import { AERIAL, FOGGED, LUX, SKY_SAMPLE } from './sky.js';
 import { frame } from './materials.js';
 import { dataTexture } from './batch.js';
-import { GRID } from './lamps.table.js';
+import { AROUND, CANYON, GRID, STREAK } from './lamps.table.js';
 import { SPAN, UP, unpack } from './lamps.small.table.js';
 
 const g = v => Number.isInteger(v) ? v + '.0' : String(v), START = -0.6; // degrees of sun from which on the first of them count
@@ -22,14 +22,16 @@ float burns(uint w) { int seed = int((w >> 7) & 255u), when = int((w >> 15) & 7u
 // The share of its light that goes in direction d. n: which way it faces in plan.
 float lobe(int k, vec2 n, vec3 d) { float c = dot(n, d.xz); return k == 0 ? max(c, 0.0) : k == 1 ? smoothstep(-0.05, 0.05, c) * (0.25 + 0.75 * max(c, 0.0)) : k == 2 ? 1.0 : k == 3 ? 0.12 + 0.88 * abs(c) : k == 4 ? smoothstep(-0.35, 0.2, c) * (0.55 + 0.45 * smoothstep(0.7, -0.2, d.y)) : smoothstep(0.05, 0.75, -d.y); }
 `;
-const LIGHT = /* glsl */`out vec4 o; uniform highp usampler2D tSmallCell, tSmallList; uniform vec4 uLeaf; ${SOURCE}
+const LIGHT = /* glsl */`out vec4 o; uniform highp usampler2D tSmallCell, tSmallList; uniform sampler2D tGlow; uniform vec4 uLeaf; ${SOURCE} ${CANYON} ${STREAK}
 float ggx(vec3 N, vec3 V, vec3 L, float a, float size) { float w = min(a + size, 1.0); vec3 H = normalize(V + L); float nh = sat(dot(N, H)), nl = sat(dot(N, L)), nv = abs(dot(N, V)) + 1e-4, a2 = w * w, d = nh * nh * (a2 - 1.0) + 1.0, k = 0.5 * w; return a * w / (PI * d * d) * nl * 0.25 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k)); }
 void main() {
   float d = textureLod(tDepth, vUv, 0.0).r; if (d <= 0.0) discard; vec3 ray = rayAt(vUv); float Z = linZ(d); vec3 wp = uCam + ray * Z;
-  ivec2 c = ivec2(floor((wp.xz - vec2(${g(GRID.x0)}, ${g(GRID.z0)})) / ${g(GRID.cell)})); if (c.x < 0 || c.y < 0 || c.x >= ${GRID.n} || c.y >= ${GRID.n}) discard; uint e = texelFetch(tSmallCell, c, 0).r; int n = int(e & 127u), first = int(e >> 7); if (n == 0) discard;
+  ivec2 c = ivec2(floor((wp.xz - vec2(${g(GRID.x0)}, ${g(GRID.z0)})) / ${g(GRID.cell)})); if (c.x < 0 || c.y < 0 || c.x >= ${GRID.n} || c.y >= ${GRID.n}) discard; uint e = texelFetch(tSmallCell, c, 0).r; int n = int(e & 127u), first = int(e >> 7); vec4 glow = textureLod(tGlow, (wp.xz - vec2(${g(GRID.x0)}, ${g(GRID.z0)})) / ${g(AROUND.n * AROUND.cell)}, 0.0); bool lit = max(glow.r, glow.g) > 0.06; if (n == 0 && !lit) discard;
   uvec4 Q = gAt(vUv); int flag = int(Q.x >> 24); if (flag == 5 || flag == 10) discard; float rl = length(ray), dist = Z * rl; vec3 dir = ray / rl, V = -dir;
   vec4 A = gA(Q), B = gB(Q), C = gC(Q); vec3 alb = A.rgb * A.rgb, N = octDec(B.xy); bool leaf = flag == 1, flesh = flag == 4 || flag == 7 || flag == 8; float rough = clamp(B.z, 0.045, 1.0), metal = leaf || flesh ? 0.0 : B.w, ao = -1.0, thru = leaf ? C.z : 0.0; if (leaf) { float g = lum(alb); alb = max(mix(vec3(g), alb, uLeaf.x), vec3(0.0)) * uLeaf.yzw; }
-  vec3 dif = alb * (1.0 - metal), f0 = mix(vec3(flag == 2 ? 0.075 : 0.04), alb, metal), sum = vec3(0.0), R = reflect(dir, N); float a = rough * rough;
+  vec3 dif = alb * (1.0 - metal), f0 = mix(vec3(flag == 2 ? 0.075 : 0.04), alb, metal), sum = vec3(0.0), R = reflect(dir, N); float a = leaf || flesh ? rough * rough : streak(rough * rough, N, V, alb);
+  // What windows and signs all around throw back from wall to wall, most of it at the feet of the houses.
+  if (lit) { ao = min(aoAt(Z), 1.0) * C.w; sum = glow.rgb * glow.rgb * ${(AROUND.full * LUX / Math.PI).toExponential(4)} * (0.7 * uWhen.x * min(uWhen.w, 1.5) + 0.3 * uWhen.y) * (dif + (leaf ? alb * thru : vec3(0.0))) * ao * (0.062 + 0.030 * (1.0 - N.y)) * canyon(wp.y - glow.a * ${g(255 * AROUND.step)} + ${g(-AROUND.low)}); }
   for (int j = 0; j < n; j++) {
     int q = first + j, i = int(texelFetch(tSmallList, ivec2(q & 2047, q >> 11), 0).r); uvec4 K = sourceOf(i); vec3 l = placeOf(K) - wp; float h = float(K.w & 127u) * 0.05, reach = float((K.w >> 22) & 31u) + 1.0, drop = float(K.w >> 27) * 0.5; if (l.y > drop + 0.3 || dot(l, l) > (reach + h) * (reach + h)) continue;
     vec2 f = facing(K); vec3 t = vec3(-f.y, 0.0, f.x), p = l + t * clamp(-dot(l, t), -h, h); float D2 = dot(p, p), w = D2 / (reach * reach); if (w >= 1.0) continue; float on = burns(K.w); if (on <= 0.0) continue; int k = int(K.z >> 29);
@@ -69,10 +71,10 @@ const chance = (seed, salt) => (((seed * 167 + salt * 59 + 13) & 255) * 181 + 77
 export const burns = (q, when, dusk) => { if (q.when === 0) return chance(q.seed, 6) <= when[0] ? when[3] : chance(q.seed, 9) < 0.5 ? 0.07 * when[3] : 0; if (q.when === 1) return when[1]; const at = -1.4 - 3.4 * chance(q.seed, 3), on = smooth(at + 0.1, at - 0.1, dusk); return q.when === 2 ? (chance(q.seed, 4) <= when[2] ? on : 0) : on; };
 
 export class SmallLamps {
-  // data: { n, spot, cell, list, bulbs }, see the job. when(sun, dusk, night): what burns at that moment, the four numbers of uWhen (../world/things/night/small.js).
-  constructor(engine, { n, spot, cell, list, bulbs }, when) {
+  // data: { n, spot, cell, list, bulbs, glow }, see the job. when(sun, dusk, night): what burns at that moment, the four numbers of uWhen (../world/things/night/small.js).
+  constructor(engine, { n, spot, cell, list, bulbs, glow }, when) {
     Object.assign(this, { engine, n, spot, cell, list, bulbs, rule: when, ready: false, near: [] }); const I = THREE.RedIntegerFormat, U = THREE.UnsignedIntType, own = this.u = { tSmall: { value: dataTexture(spot, 2048, spot.length / 8192, THREE.RGBAIntegerFormat, U, 'RGBA32UI') }, uWhen: { value: new THREE.Vector4() }, uDusk: frame.uDusk, uGain: frame.uGain, uPxW: { value: 0.001 } }, env = { ...engine.view, ...engine.skyU, ...engine.sky.haze };
-    this.pass = new Pass(VIEW + GBUF + SKY_SAMPLE + AERIAL + GAIN + 'in vec2 vUv;\n' + AO_AT + LIGHT, { ...env, ...engine.g, ...own, tSmallCell: { value: dataTexture(cell, GRID.n, GRID.n, I, U, 'R32UI') }, tSmallList: { value: dataTexture(list, 2048, list.length / 2048, I, U, 'R32UI') }, tAO: { value: null }, uLeaf: engine.leaf }, { name: 'small-lamps', blending: THREE.CustomBlending }); Object.assign(this.pass.material, { blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+    this.pass = new Pass(VIEW + GBUF + SKY_SAMPLE + AERIAL + GAIN + 'in vec2 vUv;\n' + AO_AT + LIGHT, { ...env, ...engine.g, ...own, tSmallCell: { value: dataTexture(cell, GRID.n, GRID.n, I, U, 'R32UI') }, tSmallList: { value: dataTexture(list, 2048, list.length / 2048, I, U, 'R32UI') }, tGlow: { value: dataTexture(glow, AROUND.n, AROUND.n, THREE.RGBAFormat, THREE.UnsignedByteType) }, tAO: { value: null }, uLeaf: engine.leaf }, { name: 'small-lamps', blending: THREE.CustomBlending }); Object.assign(this.pass.material, { blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }); const G = this.pass.uniforms.tGlow.value; G.minFilter = G.magFilter = THREE.LinearFilter;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Uint8Array(bulbs * 4), 4)); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); const p = this.points = new THREE.Points(geo, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'small-points', transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, uniforms: { ...env, ...own }, vertexShader: VERT, fragmentShader: COMMON + VIEW + FRAG })); Object.assign(p, { name: 'small-points', frustumCulled: false, renderOrder: 6, matrixAutoUpdate: false, visible: false }); engine.forward.add(p);
   }
   async build() { await compiled(this.engine.r, this.pass, this.points.material); this.ready = true; return this; }
