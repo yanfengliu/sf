@@ -1,5 +1,5 @@
 // Wings. Every beat follows the beat of the bird in the picture: the stroke down pushes air away, the feathers shake in it, on the way up they open like blinds and rattle softly, and where the wing turns round they slide over one another. In slow motion one beat becomes a gust with all of that inside.
-import { RATE, TAU, clamp, mix, dice, scatter, white, band, high, low, svf, slope, times, add, points, STEP, curveOf, tape, hump, pluck, product, level, ramp, soft, rms, between, secs } from '../dsp.mjs'; import { place, stereo, Hall } from '../space.mjs';
+import { RATE, TAU, clamp, mix, dice, scatter, white, band, high, low, svf, slope, times, add, points, STEP, curveOf, tape, hump, pluck, product, level, ramp, soft, rms, between, secs, wander } from '../dsp.mjs'; import { place, stereo, Hall } from '../space.mjs';
 const { sin, cos, PI, exp, max, min, abs, floor, round, sqrt, ceil, tanh } = Math;
 
 // Tufts of down and vanes sliding over each other: short scraps of noise, thicker where `much` (a curve, scraps a second) says so
@@ -15,6 +15,12 @@ export function wing(n, phase, force, slow, seed, { hang = () => 0, narrow = () 
   const shake = new Float32Array(m); { let s1 = 0, s2 = 0; for (let i = 0; i < m; i++) { const R = (max(0.02, slow(i)) / 0.6) ** 0.6, g = Math.tan(PI * min(300, 41 * R) * STEP / RATE), k = 0.42, x = d.gauss() * 4.2 / sqrt(R), v = (s1 + g * (x - s2)) / (1 + g * (g + k)), w = s2 + g * v; s1 = 2 * v - s1; s2 = 2 * w - s2; shake[i] = clamp(v * k, -2.2, 2.2); } }
   const wob = (c, k) => c.map((v, i) => v * max(0.05, 1 + k * shake[i])), x = white(n, d), A = svf(x, 'low', edge, 0.8), B = band(x, edge, 1.1), z = white(n, d), U = band(z, ue, 1.0), H = band(z, he, 0.8), y = new Float32Array(n);
   add(y, times(high(A, 48, 0.7), wob(body, 0.42)), 0, 1.15); add(y, times(B, wob(bl, 0.55)), 0, 1.0); add(y, times(U, wob(up, 0.7)), 0, 1.0); add(y, times(H, wob(hiss, 0.6)), 0, 0.30); add(y, rustle(n, much, d, clamp((slow(m >> 1) / 0.6) ** 0.35, 0.4, 1.1)), 0, 0.30); for (let i = 0; i < n; i++) y[i] = y[i] * 0.5 + thump[i] * 0.5; return slope(y, 2300);
+}
+
+// A wing that does not beat but lies on the wind: air runs over it, louder and brighter with every breath of wind, and the tips of the long feathers tremble in it, in short flurries. gust: a curve round 0; flurry: a curve from 0 to 1; R: how slowed it sounds. One metre away
+export function sail(n, gust, flurry, seed, R = 1) {
+  const m = points(n), d = dice(seed), x = white(n, d), z = white(n, d), w = wander(n, 9, d), v = wander(n, 3.4, d), edge = new Float32Array(m), loud = new Float32Array(m), thin = new Float32Array(m), tips = new Float32Array(m), at = new Float32Array(m); let p = d(); for (let i = 0; i < m; i++) { const g = clamp(gust[i], -2, 2), beat = max(0, sin(TAU * p)) ** 1.6; p += 34 * R * (1 + 0.20 * clamp(w[i], -2, 2)) * STEP / RATE; edge[i] = clamp(640 * R * exp(0.40 * g), 90, 4000); loud[i] = exp(0.75 * g); thin[i] = exp(1.25 * g); tips[i] = flurry[i] * (0.22 + 1.5 * beat) * (1 + 0.3 * clamp(v[i], -2, 2)); at[i] = clamp(1350 * R * exp(0.3 * g) * (0.8 + 0.6 * beat), 150, 9000); }
+  const y = times(slope(band(x, edge, 0.55), 3000), loud); add(y, times(slope(high(x, 2300 * R, 0.6), 5200), thin), 0, 0.09); add(y, times(band(z, at, 1.0), tips), 0, 0.95); add(y, rustle(n, flurry.map(f => 6 + 190 * f), d, clamp(R, 0.4, 1.1)), 0, 0.22); return y;
 }
 
 export async function wings(S) {

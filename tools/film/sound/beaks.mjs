@@ -1,8 +1,8 @@
-// The beak of a parrot that calls: how far it is open at which second, so that the picture moves with what one hears. When and how long comes out of the same calls as the sound. The bill itself opens in one go, stays open, dips a little where two syllables meet, and shuts.
+// The beak of a bird that calls: how far it is open at which second, so that the picture moves with what one hears. When and how long comes out of the same calls as the sound. The bill itself opens in one go, stays open, dips a little where two syllables meet, and shuts.
 //   node tools/film/sound/beaks.mjs <film.json>            prints it, and how large the bird is in the picture just then
 //   node tools/film/sound/beaks.mjs <film.json> --write    writes tools/film/beaks.json, out of which route.mjs puts it into the film. When the route moves the calls: this first, then route.mjs once more
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { sceneOf } from './scene.mjs'; import { calls } from './layers/calls.mjs';
+import { sceneOf } from './scene.mjs'; import { calls, gulls } from './layers/calls.mjs';
 const { abs, max, min, round } = Math;
 export const BEAKS = fileURLToPath(new URL('../beaks.json', import.meta.url));
 const EARLY = 0.05, OPEN = 0.04, SHUT = 0.06, LATE = 0.07, // seconds: it begins to open so long before one hears anything and is open so long after; it begins to shut so long before the end and is shut so long after
@@ -22,10 +22,10 @@ export function openings(K, least = 0.25) { const L = []; let low = K[0]; for (l
 
 // name of the bird → { keys, seen: its calls }. Only birds that are in the film one by one; whoever half sleeps with the bill all but shut is left out
 export async function beaks(film, S = null) {
-  S = { ...(S ?? await sceneOf(film)), said: [] }; await calls(S); const all = {};
+  S = { ...(S ?? await sceneOf(film)), said: [] }; await calls(S); gulls(S); const all = {};
   for (const q of S.said.sort((a, b) => a.t - b.t)) {
     if (!S.cast[q.who]?.path || q.wide < 0.2) continue; const mid = q.t + q.long / 2, m = S.lensAt(mid), p = S.bird(q.who)(mid).at, d = [0, 1, 2].map(k => p[k] - m[k]), [right, up, ahead] = [3, 6, 9].map(k => d[0] * m[k] + d[1] * m[k + 1] + d[2] * m[k + 2]), across = 2 * ahead * 18 / S.lens(q.t); // metres the picture shows from side to side where the bird is
-    (all[q.who] ??= { seen: [] }).seen.push({ ...q, fast: max(...[q.t, mid, q.t + q.long].map(S.speed)) > FAST, inside: ahead > 0 && abs(right) < across / 2 && abs(up) < across * 9 / 32, share: ahead > 0 ? 0.33 / max(0.1, across) : 0 }); }
+    (all[q.who] ??= { seen: [] }).seen.push({ ...q, fast: max(...[q.t, mid, q.t + q.long].map(S.speed)) > FAST, inside: ahead > 0 && abs(right) < across / 2 && abs(up) < across * 9 / 32, share: ahead > 0 ? (S.cast[q.who].kind === 'gull' ? 0.62 : 0.33) / max(0.1, across) : 0 }); }
   for (const L of Object.values(all)) L.keys = course(L.seen); return all;
 }
 // What does not fit in the keys somebody else holds, a file for instance: a call without an opening within 0.05 s of its beginning, an opening without a call

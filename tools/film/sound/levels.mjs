@@ -22,7 +22,7 @@ export const LEVELS = {
   cat: 0,         // the purr of the cat on the chair
   bridge: 0,      // wind in the cables of the Golden Gate Bridge
   horns: 0,       // fog horns and a ferry
-  gulls: 0,       // gulls at noon
+  gulls: 0,       // gulls: as we shoot up past them, the one beside us, and at noon
   crickets: 0,    // crickets after dark
   evenings: 0,    // what sounds through three window panes on Grant Avenue
   baybridge: 0,   // the hum of the Bay Bridge at the roost
