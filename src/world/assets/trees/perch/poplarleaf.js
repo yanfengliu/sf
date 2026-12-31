@@ -8,7 +8,7 @@ export const NEAR = 1.15, MIDDLE = 15; // metres at a normal lens up to which a 
 export const CROWN_V = SWAY + /* glsl */`
 in vec3 aG; in vec4 aL0; in vec4 aL1; in vec4 aL2; in vec4 aL3; in vec4 aL4; uniform vec3 uEye; uniform float uSee, uLevel; // uEye: the lens measured from ORIGIN, uSee: a long lens brings things nearer, uLevel: which mesh this is, below 0: draw every leaf
 #ifndef SHADOW
-out vec3 vG; flat out vec4 vLeaf;
+out vec4 vG; flat out vec4 vLeaf;
 #endif
 float wide(float v) { return pow(max(sin(3.14159265 * pow(v, 0.46)), 0.0), 0.95) * (0.55 + 0.45 * smoothstep(0.0, 0.16, v)); }
 vec3 turn(vec3 v, vec3 om) { float a = length(om); if (a < 1e-6) return v; vec3 k = om / a; float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c); }
@@ -36,12 +36,12 @@ void main() {
   vec3 at = now + swing(aL0.xyz, w, 0, uTime); stand(at, at, r.N);
 #else
   vec3 q = turn(blade(r, aG.x, aG.y), vec3(0.0)), n; float e = 0.03, u1 = aG.x > 0.5 ? aG.x - e : aG.x + e, v0 = clamp(aG.y, 0.04, 0.93); vec3 c = blade(r, aG.x, v0), du = (blade(r, u1, v0) - c) * sign(u1 - aG.x), dv = blade(r, aG.x, v0 + e) - c; n = aG.z > 0.5 ? r.N : normalize(cross(du, dv)); if (dot(n, r.N) < 0.0) n = -n; n = turn(n, r.T * om.z + r.X * om.x + r.N * om.y);
-  vG = aG; vLeaf = vec4(aL3.x, aL3.y, aL0.w, aL3.w); stand(now + swing(aL0.xyz, w, 0, uTime), leafAt(r, stir(uPrevTime, uGusts.y), aG) + swing(aL0.xyz, w, 1, uPrevTime), n);
+  vG = vec4(aG, 1.0 - 1.45 * fract(aL4.w)); vLeaf = vec4(aL3.x, aL3.y, aL0.w, aL3.w); stand(now + swing(aL0.xyz, w, 0, uTime), leafAt(r, stir(uPrevTime, uGusts.y), aG) + swing(aL0.xyz, w, 1, uPrevTime), n);
 #endif
   if (abs(uFade) > 0.999) vFade = f; if (f == 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 export const CROWN_F = DITHER + SLOPE + /* glsl */`
-in vec3 vG; flat in vec4 vLeaf;
+in vec4 vG; flat in vec4 vLeaf;
 float wide(float v) { return pow(max(sin(3.14159265 * pow(v, 0.46)), 0.0), 0.95) * (0.55 + 0.45 * smoothstep(0.0, 0.16, v)); }
 struct Vein { float h, rib, vein, net; };
 // p: across and along in millimetres, e: from the edge, len: length of the blade. Two strong veins leave the foot with the midrib, the others follow at an even angle and bend towards the tip.
@@ -52,7 +52,7 @@ Vein veins(vec2 p, float e, float len, float px) {
   v.h = v.rib * 0.20 + v.vein * 0.085 + v.net * 0.018 - 0.16 * mid * pow(abs(sin(3.14159 * q)), 0.7) * -1.0 * smoothstep(0.0, 6.0, e) + (vnoise(p * 6.0) - 0.5) * 0.008 * fine; return v; }
 void main() {
   float n = dn(uFrameNo); if (faded(n)) discard; vec3 N = normalize(vN); bool under = !gl_FrontFacing; if (under) N = -N; float len = vLeaf.x * 1000.0, seed = vLeaf.z, young = vLeaf.w, tr = 0.62, rough = 0.42; vec3 c;
-  if (vG.z > 0.5) { c = mix(vec3(0.150, 0.185, 0.060), vec3(0.200, 0.120, 0.060), 0.5 * smoothstep(0.35, 0.8, hash12(vec2(seed * 31.0, 4.0)))); writeG(c, N, 0.55, 0.0, 1.0, 0.15, 0.9); return; }
+  if (vG.z > 0.5) { c = mix(vec3(0.150, 0.185, 0.060), vec3(0.200, 0.120, 0.060), 0.5 * smoothstep(0.35, 0.8, hash12(vec2(seed * 31.0, 4.0)))); writeG(c, N, 0.55, 0.0, 1.0, 0.15, vG.w); return; }
   vec2 p = vec2(vG.x * wide(vG.y) * 0.5 * vLeaf.y * len, vG.y * len), dx = dFdx(p), dy = dFdy(p); float px = max(length(dx), length(dy)), w = wide(vG.y) * 0.5 * vLeaf.y * len, e = w - abs(p.x), k = max(1.0, 0.03 / max(length(dx), 1e-6));
   // small round teeth, bent towards the tip
   float saw = fract((p.y + 0.55 * abs(p.x) + 3.0 * hash12(vec2(floor(p.y / 7.0), seed * 40.0))) / 2.7), cut = 0.95 * (1.0 - pow(saw, 0.7)) * smoothstep(0.03, 0.10, vG.y) * smoothstep(0.98, 0.86, vG.y); if (px < 0.9 && e * 0.8 < cut) discard;
@@ -63,6 +63,6 @@ void main() {
   // a few have turned, most have a spot or two, and the margin is a fine pale line
   float old = smoothstep(0.93, 1.0, hash12(vec2(seed * 13.0, 9.0))); c = mix(c, vec3(0.330, 0.250, 0.035) * (0.8 + 0.4 * big), old * smoothstep(0.25, 0.7, big + 0.4 * vG.y)); c = mix(c, vec3(0.170, 0.190, 0.080), (1.0 - smoothstep(0.10, 0.35 + px, e - cut)) * 0.5 * (1.0 - smoothstep(0.3, 0.8, px)));
   float d = length(fract(p / 17.0 + seed * 7.0) - 0.5 - 0.6 * (hash22(floor(p / 17.0 + seed * 7.0) + seed * 90.0) - 0.5)) * 17.0, spot = (1.0 - smoothstep(0.5, 1.1, d + 0.5 * small)) * step(0.72, hash12(floor(p / 17.0 + seed * 7.0) + seed * 60.0)); c = mix(c, vec3(0.090, 0.050, 0.025), spot * 0.85); tr *= 1.0 - 0.6 * spot;
-  writeG(c, N, rough, 0.0, ${FLAG.FOLIAGE}.0, tr, 0.86);
+  writeG(c, N, rough, 0.0, ${FLAG.FOLIAGE}.0, tr, 0.94 * vG.w);
 }`;
 export const CROWN_S = DITHER + 'void main() { if (faded(dn(5.0))) discard; }';

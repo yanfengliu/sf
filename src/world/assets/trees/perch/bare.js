@@ -12,7 +12,7 @@ Dead dead(vec3 m, float r, float high, float px) {
   Dead d; float fine = 1.0 - smoothstep(0.05, 0.22, px), mid = 1.0 - smoothstep(0.3, 1.3, px), thick = smoothstep(2.6, 6.5, r), a = m.z * 0.0021; m.xy = mat2(cos(a), -sin(a), sin(a), cos(a)) * m.xy; // the grain of a poplar turns slowly round it
   vec3 w = vec3(m.xy + (vec2(n3(m * 0.11 + 3.0), n3(m * 0.13 + 9.0)) - 0.5) * 1.6, m.z); d.b = bark(m, 0.0, high, px);
   // where the bark has come off: long islands with ragged rims, wide on what the weather meets
-  float f = n3(vec3(w.xy * 0.070, w.z * 0.0125) + 41.0) + 0.24 * (n3(vec3(w.xy * 0.30, w.z * 0.055) + 7.0) - 0.5) + 0.11 * mid * (n3(w * vec3(1.1, 1.1, 0.30) + 17.0) - 0.5) + 0.05 * fine * (n3(w * vec3(3.7, 3.7, 1.3)) - 0.5) + 0.07 * high, T = mix(0.66, 0.475, thick), e = 0.004 + 0.012 * px;
+  float f = n3(vec3(w.xy * 0.070, w.z * 0.0125) + 41.0) + 0.24 * (n3(vec3(w.xy * 0.30, w.z * 0.055) + 7.0) - 0.5) + 0.11 * mid * (n3(w * vec3(1.1, 1.1, 0.30) + 17.0) - 0.5) + 0.05 * fine * (n3(w * vec3(3.7, 3.7, 1.3)) - 0.5) + 0.07 * high, T = mix(0.80, 0.60, thick), e = 0.004 + 0.012 * px;
   d.bare = smoothstep(T - e, T + e, f); d.edge = (1.0 - d.bare) * (1.0 - smoothstep(0.0, 0.030, T - f)); d.gap = d.bare * (1.0 - smoothstep(0.0, 0.022, f - T));
   // bare wood: fibres, finer and finer, cracks as long as a hand, and the dark paths of the rain
   float g1 = n3(vec3(w.xy * 1.9, w.z * 0.030)) - 0.5, g2 = n3(vec3(w.xy * 5.6, w.z * 0.085) + 11.0) - 0.5, g3 = n3(vec3(w.xy * 14.0, w.z * 0.30) + 23.0) - 0.5; d.grain = g1 * 0.5 + g2 * 0.6 * mid + g3 * 0.55 * fine;
