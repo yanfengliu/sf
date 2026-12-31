@@ -130,13 +130,15 @@ aim(36.75, [-294.2, 47.36, -62.62], -88, 5, 30, { speed: .5, f: 8 });
 aim(36.93, [-295.25, 48.25, -62.5], -83, 7, 45); // 80 cm beside the corner of the neighbours' house, which stands in the straight line
 aim(37.1, [-296.5, 50.3, -62.2], -80, 9, 60, { lens: 22, speed: 1, hour: 8.55 });
 aim(37.5, [-299, 66, -61.4], -77, 5, 200);
-aim(38.3, [-300.5, 108, -59.6], -75.5, 1, 900, { lens: 26 });
-at(39.4, [-302, 162, -60], [-5144.5, 135, -1358.2], { lens: 58, f: 0 });
-at(41.0, [-302, 191, -60], T, { fill: 120, speed: .5, hour: 9.1, sun: 179 });
-at(41.7, [-302, 194, -60], T, { fill: 112, speed: .5, hour: 9.4, sun: 179 });
+aim(38.3, [-300.5, 108, -59.6], -75.5, 1, 900, { lens: 26, speed: 1.5, hour: 8.9 });
+// While the lens reaches out for the tower the day begins to run: shadows sweep over the Marina, the fog flows, the light goes from the face of the tower round to its side and behind it. By the time it fills the picture it stands against a low sun
+at(39.4, [-302, 162, -60], [-5144.5, 135, -1358.2], { lens: 58, f: 0, speed: 7, hour: 10.6 });
+at(40.2, [-302, 180, -60], T, { speed: 14, hour: 14.1 });
+at(41.0, [-302, 191, -60], T, { fill: 120, hour: 16.9, sun: 179 });
+at(41.7, [-302, 194, -60], T, { fill: 112, hour: down(11, 146), sun: 146 });
 // The sun runs through the day and goes down exactly behind the tower, as it does on 22 April and 20 August: half a degree wide, it fills most of this picture. It runs slower the lower it stands, and is itself again before the lens sees the city
-at(42.2, [-302, 194.4, -60], T, { fill: 112, speed: 14 });  // the fog runs with the day
-at(42.9, [-302, 194.9, -60], T, { fill: 112, speed: 14 });
+at(42.2, [-302, 194.4, -60], T, { fill: 112, speed: 14, hour: down(6.4, 126), sun: 126 });  // the fog runs with the day
+at(42.9, [-302, 194.9, -60], T, { fill: 112, speed: 10, hour: down(3.3, 115), sun: 115 });
 at(43.3, [-302, 195.2, -60], T, { fill: 112, speed: 2, sun: 112, hour: down(2.1, 112) });
 at(43.75, [-302, 195.6, -60], T, { fill: 112, speed: .5, hour: down(.66, 112) });
 at(44.35, [-302, 196, -60], T, { fill: 112, hour: down(.3, 112) });
@@ -196,7 +198,7 @@ for (const [t, ev] of [[0, 0], [27.4, 0], [28.2, -.55], [29.3, -.55], [29.75, 0]
 key(6.5, { lean: 0 }); key(7.3, { lean: 1 }); key(20.3, { lean: 0 });  key(26.65, { lean: 0 }); key(27.75, { lean: .8 }); key(29.25, { lean: .8 }); key(29.95, { lean: .35 }); key(30.4, { lean: 0 }); key(51.25, { lean: 0 }); key(52.3, { lean: .8 }); key(56.8, { lean: 0 });
 P.sort((a, b) => a.t - b.t);
 // Where the minute goes: seconds as written above -> seconds of the film
-const TIME = [[0, 0], [6.5, 6.5], [13.2, 12.8], [20.4, 20.1], [29.7, 29.22], [30.6, 30.45], [36.6, 36.0], [41, 40.0], [44.7, 43.5], [48.2, 46.85], [49.3, 47.95], [50.95, 50.6], [53.4, 53.1], [60, 60]], clock = t => { let i = 0; while (i < TIME.length - 2 && t > TIME[i + 1][0]) i++; const [a, A] = TIME[i], [b, B] = TIME[i + 1]; return +(A + (t - a) / (b - a) * (B - A)).toFixed(3); };
+const TIME = [[0, 0], [6.5, 6.5], [13.2, 12.8], [20.4, 20.1], [29.7, 29.22], [30.6, 30.45], [33.7, 33.32], [34.9, 34.33], [35.6, 35.28] /* the cat's face */, [36.6, 36.0], [41, 40.0], [44.7, 43.5], [48.2, 46.85], [49.3, 47.95], [50.95, 50.6], [53.4, 53.1], [60, 60]], clock = t => { let i = 0; while (i < TIME.length - 2 && t > TIME[i + 1][0]) i++; const [a, A] = TIME[i], [b, B] = TIME[i + 1]; return +(A + (t - a) / (b - a) * (B - A)).toFixed(3); };
 for (const [i, q] of P.entries()) { const A = aims.get(q.t); if (!A) continue; const near = [P[i - 1], P[i + 1]].filter(n => n?.at && !n.on).map(n => hypot(...n.at.map((c, k) => c - q.at[k]))); q.look = add(q.at, mul(dir(A[0], A[1]), Math.max(A[2], ...near.map(d => 3 * d)))); }
 // Nearer than a metre the lens goes along with the flower, which nods in the wind
 const CLOSE = P.filter(q => q.t > 15.2 && q.t < 17.2), CLEAR = P.filter(q => q.t > 14.5 && q.t < 17.7).map(q => q.at); for (const q of CLOSE) if (q.at) Object.assign(q, { on: 'flower', at: add(q.at, mul(F, -1)), look: add(q.look, mul(F, -1)) });
@@ -247,22 +249,24 @@ const cast = {
     { age: 67, sex: 2, look: 'Female_Adult_14', does: 'brew', near: [-281.88, 47, -69.5] },
     { age: 29, sex: 2, look: 'Female_Party_02', does: 'eat', at: 'chair', near: [-283.12, 47, -67.79], clip: 'eat', sees: [clock(33.18), clock(35)] },
     { age: 71, sex: 1, look: 'Male_Adult_03', does: 'read', at: 'tvsofa', near: [-292.56, 47, -65.28], clip: 'paper' }] }] },
-  // asleep along the back of the blue chair, chin on its paw; when the lens is before its face it opens the eye on our side and turns an ear, no more
+  // asleep along the back of the blue chair, chin on its paw. First the ear on our side turns, then the eye opens while the lens comes from 1.3 to 0.6 m: the third lid slides back, the look jumps up into the lens and follows it, the pupil narrows; once we are over it, it goes on sleeping
   cat: { kind: 'cat', hair: 'short', coat: 'orange', seed: 3, pose: 'drape', at: [-290.728, 46.713, -64.882], dir: .164, from: clock(33.3), to: clock(36.3), keys: [
-    { t: clock(34.86), open: [.1, .05], ear: [[-6, 0, 0], [24, 6, 4]], tail: [0, 0] }, { t: clock(35.14), open: [.84, .07], ear: [[-14, 0, 0], [2, 0, 0]] }, { t: clock(35.3), tail: [4, 10] }, { t: clock(35.6), open: [.7, .06], tail: [16, 22] }] },
+    { t: clock(34.03), open: [.06, .04], ear: [[-4, 0, 0], [24, 6, 4]], tail: [0, 0], head: [0, 0, 0], third: [.8, .5], pupil: 3.2, gaze: [0, 3] }, { t: clock(34.45), ear: [[-4, 0, 0], [24, 6, 4]] }, { t: clock(34.94), tail: [8, 18] }, { t: clock(34.98), open: [.06, .04], third: [.8, .5], gaze: [0, 3] },
+    { t: clock(35.03), ear: [[-13, 0, 0], [1, 0, 0]] }, { t: clock(35.14), open: [.3, .05], third: [.6, .5], gaze: [0, 7] }, { t: clock(35.28), pupil: 3.2 }, { t: clock(35.31), gaze: [-3, 25], head: [0, 0, 0] }, { t: clock(35.35), open: [.88, .08], third: [.14, .45] }, { t: clock(35.49), gaze: [-6, 28], pupil: 1.8 },
+    { t: clock(35.54), head: [0, -5, 0], open: [.86, .08], third: [.1, .45] }, { t: clock(35.58), gaze: [-16, 31] }, { t: clock(35.91), open: [.3, .05], third: [.4, .5] }].map(k => ({ ...k, t: +k.t.toFixed(3) })) },
   evening: { kind: 'home', house: 11669, from: clock(48.4), to: clock(51.7), way: [[1171.8, 38.6, 851.7], [1171.8, 34.8, 851.7], [1171.8, 31.1, 851.7]], homes: [ // the lens only looks in: these are places in the three rooms
     { home: 6, people: [ // above: homework, somebody leans over it, somebody cooks behind them
       { age: 10, sex: 1, look: 'Male_Child_01', tall: 142, does: 'homework', at: 'chair', near: [1170.91, 38, 850.5], sees: [clock(49.58), clock(50.1)] },                  // looks up as we come to the pane, whoever helps a moment later
-      { age: 41, sex: 2, look: 'Female_Adult_05', does: 'tutor', at: [1171.07, 37.5, 851.04], faces: [1171.58, 37.5, 850.45], clip: 'over', on: { table: .75, reach: .5 }, sees: [clock(49.77), clock(50.2)] },
-      { age: 40, sex: 1, look: 'Male_Adult_09', does: 'cook', at: 'stove', near: [1172.08, 38, 851.43] }] },
+      { age: 41, sex: 2, look: 'Female_Adult_05', does: 'tutor', at: 'beside', near: [1170.99, 38, 850.97], cue: 48.45, sees: [clock(49.77), clock(50.2)] },
+      { age: 40, sex: 1, look: 'Male_Adult_09', does: 'cook', at: 'stove', near: [1172.08, 38, 851.43], turns: [[47, null, [1172.15, 37.85, 851.9]]] }] },
     { home: 3, people: [ // in the middle: four at cards, tea on the table
-      { age: 25, sex: 1, look: 'Male_Adult_10', does: 'cards', at: 'chair', near: [1171.57, 34.2, 852.95], turns: [[clock(50.27), clock(50.9), [1171.95, 34.0, 852.8]]] },
-      { age: 58, sex: 2, look: 'Female_Adult_09', does: 'cards', at: 'chair', near: [1171.66, 34.2, 853.5], turns: [[clock(50.46), clock(51), 'Female_Adult_03']], laughs: [clock(50.45), clock(51)] },
-      { age: 22, sex: 2, look: 'Female_Adult_03', does: 'cards', at: 'chair', near: [1172.41, 34.2, 853.92] },
+      { age: 25, sex: 1, look: 'Male_Adult_10', does: 'cards', at: 'chair', near: [1171.57, 34.2, 852.95], cue: 53, turns: [[clock(50.27), clock(50.9), [1171.95, 34.0, 852.8]]] },
+      { age: 58, sex: 2, look: 'Female_Adult_09', does: 'cards', at: 'chair', near: [1171.66, 34.2, 853.5], cue: 55, turns: [[clock(50.46), clock(51), 'Female_Adult_03']], laughs: [clock(50.45), clock(51)] },
+      { age: 22, sex: 2, look: 'Female_Adult_03', does: 'cards', at: 'chair', near: [1172.41, 34.2, 853.92], cue: 47.9 },
       { age: 64, sex: 1, look: 'Male_Adult_05', does: 'cards', at: 'chair', near: [1172.14, 34.2, 852.31], cue: clock(50.42) }] },                        // lays the card down while we stand before the pane
     { home: 0, people: [ // below: one asleep in front of the television, one folds laundry at the window
       { age: 73, sex: 2, look: 'Business_Female_02', does: 'watch', at: 'tvsofa', clip: 'nod', near: [1172.04, 30.5, 850.75], dips: [clock(51.0), clock(51.5)] },
-      { age: 78, sex: 1, look: 'Business_Male_07', does: 'fold', at: [1173.08, 30, 852.78], faces: [1173.87, 30, 852.65], clip: 'fold', on: { table: .75, reach: .38 }, turns: [[clock(50.7), clock(51.08), 'Business_Female_02']], sees: [clock(51.12), clock(51.7)] }] },
+      { age: 78, sex: 1, look: 'Business_Male_07', does: 'fold', at: [1173.08, 30, 852.78], faces: [1173.87, 30, 852.65], clip: 'fold', on: { table: .75, reach: .38 }, cue: 50.85, turns: [[47, 50.15, [1173.5, 30.1, 852.7]], [clock(50.7), clock(51.08), 'Business_Female_02']], sees: [clock(51.12), clock(51.7)] }] },
     { home: 8, people: [] }] }, // above on the right only a strip of a room lies behind the pane: it stays dark
 };
 // Whoever strolls on Grant Avenue while we fly over their heads: [who, metres to the south, metres before the western house fronts, what they do, further words]. The pavements lie at 0 to 1.9 and at 9.5 to 11.4 m, Clay Street crosses at 790 to 800. Nobody of them has the body of somebody behind the three windows, who were seen from a metre a second earlier
