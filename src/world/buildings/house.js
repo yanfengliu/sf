@@ -52,7 +52,8 @@ function make(r, lod, room) {
   const lv = levelsOf(r, st, roof), { faces, main, back, gf, gh, G, nf, fh, topFront, shopTop } = lv, T = st.type !== undefined, K = { g, st, lod, sd: r.seed & 255, turn: r.a }, trades = trading(r), meets = trades ? corners(r, faces) : [], cuts = new Map(); let units = 0; const inFace = new Set(); for (const f of faces) for (let q = 0; q < f.m; q++) inFace.add((f.i + q) % n);
   const floors = []; for (let k = -8, m = Math.max(nf + 6, Math.ceil(((r.top ?? r.h) - G) / fh) + 1); k < m; k++) floors.push(G + k * fh);
   const par = i => { const v = r.e[(i + n) % n].r; return r.e[(i + n) % n].k === 'f' ? clamp(v ?? st.parapet, 0.12, 2.4) : clamp(v ?? 0.18, 0.1, 1.2); };
-  const seed = () => Math.floor(R() * 256), hang = by => st.hang ?? by, win = (s0, s1, y0, y1, k = st.op, res = true) => ({ s0, s1, y0, y1, k, seed: seed(), cover: hang(coverFor(R, res)), room: Math.floor(R() * 6), ...(st.coat ? { coat: st.coat } : {}) });
+  let nth = 0; const own = s => r.lives?.[nth++] ?? s; // where it is known who lives here, a window has a number that was made for them (lives.js); chance has drawn one all the same, so nothing else about the house changes
+  const seed = () => Math.floor(R() * 256), hang = by => st.hang ?? by, win = (s0, s1, y0, y1, k = st.op, res = true) => ({ s0, s1, y0, y1, k, seed: own(seed()), cover: hang(coverFor(R, res)), room: Math.floor(R() * 6), ...(st.coat ? { coat: st.coat } : {}) });
 
   const behind = rearOf(r, lv, roof), above = topsOf(r, lv, roof);
 

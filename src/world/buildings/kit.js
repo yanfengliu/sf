@@ -52,7 +52,9 @@ export class Kit {
   }
 
   // ---- openings. n: sashes side by side (number, or list of relative widths); nx, ny: panes in each sash
-  win(s0, s1, y0, y1, o = {}) { return { t: 'win', s0, s1, y0, y1, n: 1, nx: 1, ny: 1, trim: 0.09, depth: 0.1, seed: Math.floor(this.R() * 256), cover: o.cover ?? [0, 1, 2, 3, 4][Math.floor(this.R() * 5)], room: Math.floor(this.R() * 6), ...o }; }
+  // The number of the next window: the one made for whoever lives behind it (lives.js), otherwise the one that chance has drawn.
+  own(s) { return this.r.lives?.[this.nth = (this.nth ?? -1) + 1] ?? s; }
+  win(s0, s1, y0, y1, o = {}) { return { t: 'win', s0, s1, y0, y1, n: 1, nx: 1, ny: 1, trim: 0.09, depth: 0.1, seed: this.own(Math.floor(this.R() * 256)), cover: o.cover ?? [0, 1, 2, 3, 4][Math.floor(this.R() * 5)], room: Math.floor(this.R() * 6), ...o }; }
   door(s0, s1, y0, y1, o = {}) { return { t: 'door', s0, s1, y0, y1, depth: 0.18, seed: Math.floor(this.R() * 256), cut: true, ...o }; }
   garage(s0, s1, y0, y1, o = {}) { return { t: 'garage', s0, s1, y0, y1, depth: 0.16, seed: Math.floor(this.R() * 256), kind: 1, ...o }; }
   // A shop front from s0 to s1, for the holes of wall(). top: how high its sign may reach, o: { name, zh, trade, no, street, look }, the words of docs/work/buildings.md, "Shops by hand". The wall's opt.ground(s) says how high the ground lies along it, else opt.low.
