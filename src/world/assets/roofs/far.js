@@ -5,16 +5,18 @@ import { FLAG, frame, gMaterial } from '../../../engine/materials.js';
 import { EXT, Group } from '../../../engine/batch.js';
 import { AFAR } from '../../../engine/afar.js'; import { COMMON, GAIN, SHLIGHT } from '../../../engine/common.js'; import { VIEW } from '../../../engine/renderer.js'; import { AERIAL, SKY_SAMPLE } from '../../../engine/sky.js';
 import { LAMP_HOME, LIGHTS } from '../../buildings/lights.js';
-import { SIZES } from './kinds.js'; import { DITHER, READ } from './table.js';
+import { SIZES } from './kinds.js'; import { DITHER, FAR, READ } from './table.js';
 
 // A pane over a lit room. light: see block.js. milky: plastic that scatters. -> what the lamps add to a white wall behind it
 const GLOW = (7 * 5.72 / 33400).toExponential(4); // what the strings over a terrace make of a white wall below them: 22 lux, 7 candela per square metre
 export const PANE = /* glsl */`${LIGHTS}
-float decksLit() { return min(1.0, homesLit() * 2.0); } // the share of the terraces whose lamps burn, as in strings.js
+float decksLit() { return floor(min(1.0, homesLit() * 2.0) * 50.0 + 0.5) / 50.0; } // the share of the terraces whose lamps burn, as in strings.js
 void under(inout vec3 c, inout float aux, float light, float up) {
   if (light < 3.0 || uSunDir.y > -0.004 || fract(light) > decksLit()) return; float E = skyWall(), A = uNight * ${GLOW} * (0.12 + 0.88 * sat(0.5 + 0.5 * up)); vec3 l = vec3(1.94, 0.80, 0.19); float k = E + A * most(l); c = min(c * (E + A * l) / k, vec3(0.95)); aux = k - E;
 }
-float burns(float light) { float k = floor(light); return k > 1.5 ? 0.62 : k > 0.5 ? step(fract(light), homesLit() * 1.2) : 0.0; } // over the stairs of a house of flats a lamp burns all night
+// Over the stairs of a house of flats a weak lamp burns all night, in more than every second one bright enough to be seen; rooms are lit when their people are at home. No two are equally bright.
+float burns(float light) { float k = floor(light), h = fract(light * 7.31); return k > 2.5 ? 0.0 : k > 1.5 ? step(fract(light), 0.58) * (0.12 + 0.30 * h * h) : k > 0.5 ? step(fract(light), homesLit() * 1.2) * (0.30 + 0.70 * h) : 0.0; }
+float below(vec3 p, float seed) { vec2 d = p.xz - 0.7 * vec2(fract(seed * 17.3) - 0.5, fract(seed * 31.7) - 0.5); return 0.62 + 0.62 * exp(-0.9 * dot(d, d)); } // brightest over the lamp
 void pane(inout vec3 c, inout float rough, inout float flag, inout float aux, float light, bool milky) {
   float on = burns(light), h = fract(light * 7.31), A = uSunDir.y < -0.004 ? on * uNight * ${LAMP_HOME} * (milky ? 0.55 : 0.8) : 0.0, E = skyWall(); vec3 l = lampOf(h * 0.92);
   if (A > 0.0) { float k = E + A * most(l); c = milky ? vec3(0.72, 0.71, 0.68) : vec3(0.42, 0.38, 0.33); c = min(c * (E + A * l) / k, vec3(0.95)); aux = k - E; rough = milky ? 0.4 : 0.12; flag = 0.0; } else if (!milky) { flag = ${FLAG.GLASS}.0; aux = 0.0; }
@@ -43,7 +45,7 @@ const BOX_FRAG = /* glsl */`${PANE}
 flat in vec4 vC; flat in vec4 vG; flat in float vCut; in vec3 vQ;
 void main() {
   if (vCut != 0.0) { float n = ${DITHER}; if (vCut > 0.0 ? n < vCut : n > -vCut) discard; if (vCut > 0.0 && vG.x < 0.0 && fract(n * 7.13 + 0.37) > -vG.x) discard; }
-  vec3 N = normalize(vN), c = vC.rgb; float rough = vC.a, flag = 0.0, aux = 0.0, metal = 0.0; if (vG.x > 0.5) pane(c, rough, flag, aux, vG.y, vG.x < 1.5); else under(c, aux, vG.y, N.y);
+  vec3 N = normalize(vN), c = vC.rgb; float rough = vC.a, flag = 0.0, aux = 0.0, metal = 0.0; if (vG.x > 0.5) { pane(c, rough, flag, aux, vG.y, vG.x < 1.5); if (aux > 0.0) c *= below(vQ, vG.z); } else under(c, aux, vG.y, N.y);
   writeG(c, N, rough, metal, flag, aux, 1.0);
 }`;
 const BAR_VERT = /* glsl */`precision highp float; precision highp int; uniform mat4 projectionMatrix, viewMatrix; uniform vec3 uCam; uniform float uPxW; uniform highp sampler2D tShape; ${READ}
@@ -82,7 +84,8 @@ export class Far {
     this.view = group(engine.opaque, gBox, box.main, pB, 'asset-roofs-far'); this.bars = group(engine.forward, gBar, overlay(engine, 'asset-roofs-bars', BAR_VERT, { ...own, tShape: tBar }), pS, 'asset-roofs-bars'); this.bars.renderOrder = 4;
     this.castBox = cams.slice(0, 4).map((_, i) => i ? group(engine.casters, gBox, box.shadow, pB, 'asset-roofs-shadow' + i) : null); this.castBar = cams.slice(0, 4).map((_, i) => i ? group(engine.casters, gBar, bar, pS, 'asset-roofs-bar-shadow' + i) : null);
   }
-  // list: blocks in view, farthest first, so that a near flue lies over a far one. reach: no thing farther than this.
-  draw(groups, list, reach) { for (const G of groups) { G.spans(true); for (const b of list) for (const r of b.runs) { if (r.row < 0 || b.gap > Math.min(r.far, reach)) continue; G.span(r.size, r.first, r.n); } G.spans(false); } }
+  get shaders() { return [...new Set([this.view, this.bars, ...this.castBox, ...this.castBar].filter(Boolean).map(g => g.material))]; }
+  // list: blocks in view, farthest first, so that a near flue lies over a far one. reach: no thing farther than this. A long lens and a fine picture show things from as much farther away here as in the shader (READ in table.js), or whole blocks would come and go at once.
+  draw(groups, list, reach) { const { uZoom, uReach } = this.table.own, zoom = uZoom.value, fine = uReach.value; for (const G of groups) { G.spans(true); for (const b of list) for (const r of b.runs) { if (r.row < 0 || b.gap > reach || b.gap * zoom > Math.min(r.far * fine, FAR)) continue; G.span(r.size, r.first, r.n); } G.spans(false); } }
   hide() { for (const l of [this.castBox, this.castBar]) for (const g of l) if (g) g.visible = false; }
 }

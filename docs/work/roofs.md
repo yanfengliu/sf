@@ -12,7 +12,7 @@ What the laser scan saw comes first. A box below the height of a shed is a stand
 
 Then come the things that belong together: flues over the kitchens, vents over the baths, a hatch or a stair head, skylights over stairs and wells, one drain at the lowest place, cables from the aerial and the dishes to the edge, gas pipes to the machines. Each group draws its chances from a row of numbers of its own, so that a change in one of them does not move all the others.
 
-In Chinatown people live over the shops and offices: there these houses also have pots with herbs, buckets, stools one in the other, washing on lines between two posts, and on some the pole for the flag of a family association behind the middle of the front.
+In Chinatown people live over the shops and offices: there most of the old houses of more than two floors count as flats and have their chimneys, flues and stairs with skylights, and on their roofs are pots with herbs, buckets, stools one in the other, washing on lines between two posts, and on some the pole for the flag of a family association behind the middle of the front.
 
 `famous.js` holds the few roofs that belong to landmarks and not to houses: the nave of Saints Peter and Paul with its slates, ridge and gutters, and the flat roofs over its aisles.
 
@@ -22,13 +22,19 @@ A thing within its reach (30 to 260 m, longer through a long lens) is a model wi
 
 Bars, cables, guy wires and pipes thinner than a pixel are ribbons one pixel wide that cover their share of it, drawn over the finished light (`lines.js`, `BAR_FRAG` in `far.js`), so that they neither break up nor shimmer. Their shadows leave out as many dots as they are thinner than one.
 
-The surface of the roofs near the eye is a covering of its own over the plain one of the house (`skin.js`, `cover.js`): gravel, rolled sheets with laps a metre apart, white coating, aluminium paint, foil, smooth tar. Each has its age, its patches, the rings of old puddles towards the drain, tar at the walls, moss at the north side, sheet metal with joints on the parapet. Pitched roofs get shingles, slates, shakes or tiles with ridge, valley, gutter and fascia (`slopes.js`). Farther away the plain roof of the house has the same mean tone.
+The surface of the roofs near the eye is a covering of its own over the plain one of the house (`skin.js`, `cover.js`): gravel, rolled sheets with laps a metre apart, white coating, aluminium paint, foil, smooth tar. Each has its age, its patches, the rings of old puddles towards the drain, tar at the walls, moss at the north side, sheet metal with joints on the parapet; from a few metres one sees the leaves that the rain has carried to the drain, what the gulls have left, and rust that has run down from an old cap. Pitched roofs get shingles, slates, shakes or tiles with ridge, valley, gutter and fascia (`slopes.js`). Farther away the plain roof of the house has the same mean tone.
 
 `worker.js` lays out the blocks around the camera in a helper, the nearest first, after the first picture.
 
+Nothing is drawn, and the houses keep their plain boxes, until every program and every model is ready (`build()` in `roofs.js`); what has come by then dissolves into view. Should the models fail, the boxes and bars of the far form stand near the eye as well; should the programs fail, the boxes of the houses stay.
+
+Things are shown to 1,500 m. Through a long lens they are shown as much farther away as it brings them closer, but only where the lens looks (`weigh()`). When the table is full the block that counts as farthest gives up its place, and what finds no room is not asked for again until another block has gone. A helper that has failed or has not answered for a minute is given up: what has come stays, and nobody waits any longer.
+
+`sf.roofs.missing()` tells a film how many blocks are still on their way for where the camera stands now, without letting time pass; 0 when all stands or when the helper is lost.
+
 ## Night
 
-A skylight over the stairs of a house of flats is lit all night, one over a room when its people are at home, by the same rule as the windows. Over some terraces hang strings of small lamps from post to post (`strings.js`); on a Saturday evening most of them burn, and what stands below them is lit. The bulbs over the doors on the roof belong to the small lamps of the city (`src/engine/lamps.small.js`).
+A skylight over a room is lit when its people are at home, by the same rule as the windows; below more than every second skylight over the stairs of a house of flats a weak lamp burns all night. No two are equally bright, and each is brightest over its lamp. Over some terraces hang strings of small lamps from post to post (`strings.js`): every lamp is a round globe of its own, from afar a point that keeps its candelas; where they hang comes with each block (`bulbsOf` in `block.js`). On a Saturday evening most of them burn, and what stands below them is lit by the same rule. The bulbs over the doors on the roof belong to the small lamps of the city (`src/engine/lamps.small.js`).
 
 ## What other parts ask for
 
@@ -38,7 +44,7 @@ A skylight over the stairs of a house of flats is lit all night, one over a room
 
 `/stage.html?asset=roofs` shows the houses of the first area with their roofs and nothing else, `&town` those of the whole city, `&kinds` every model in rows, `&plain` the houses without this part. `&still=1` gives stills with `sf.still(…)`.
 
-`node tools/rooftest.mjs` lays out 3,500 roofs in Node: the same twice, nothing through anything else, nothing over an edge or a light well, everything on its surface, how much there is on each sort of house, near and far of the same size, every level roof covered, every box of the scan replaced by a thing in its place. `--count` prints the densities.
+`node tools/rooftest.mjs` lays out 3,500 roofs in Node: the same twice, nothing through anything else, nothing over an edge or a light well, everything on its surface, how much there is on each sort of house, near and far of the same size, every level roof covered, every box of the scan replaced by a thing in its place. A second part streams the roofs on a graphics card of cardboard: nothing before the programs are ready, every program waited for, a long lens that asks for no more than fits, a helper that fails or never answers. `--count` prints the densities.
 
 ## What it costs
 

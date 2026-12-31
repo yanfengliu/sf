@@ -15,6 +15,6 @@ onmessage = async ({ data: d }) => {
   try {
     let list; if (d.famous) list = d.famous.map(i => FAMOUS[i]); else if (d.hero) { await heroes(); list = d.hero.map(i => first[i]); } else { const [at, [mark, { city, strings }]] = await Promise.all([heights(), all()]), { T } = d; list = Array.from({ length: T.n }, (_, k) => { const i = T.from + k, r = recordOf(T, i, at, NEAR), s = city.get(i), l = strings.get(i); if (s) r.shops = s; if (l) r.strings = l; return mark(r); }); }
     if (d.skin) { const s = skinOfBlock(list, trouble); postMessage({ job: d.job, skin: s }, s ? [s.covers.buffer, s.quads.buffer, s.map.buffer] : []); return; }
-    const b = blockOf(list, trouble); postMessage({ job: d.job, b }, [b.A.buffer, b.L.buffer]);
+    const b = blockOf(list, trouble); postMessage({ job: d.job, b }, [b.A.buffer, b.L.buffer, b.bulbs.buffer]);
   } catch (e) { postMessage({ job: d.job, error: String(e?.stack || e) }); }
 };
