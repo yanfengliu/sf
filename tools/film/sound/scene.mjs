@@ -10,6 +10,7 @@ export const far = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), away 
 // Places of the city that make a sound, in metres as in the models of the city
 const turned = (X, Z, R) => (x, y, z) => [X + x * cos(R) + z * sin(R), y, Z - x * sin(R) + z * cos(R)], church = turned(824.27, 8.105, 0.1668); // src/world/assets/landmarks/churches.js
 export const PLACES = {
+  telly: [1172.6, 30.2, 854.3], // the television in the last evening of house 11669: room 5 of its plan, opposite the armchair
   spires: [church(-11, 54, -5.35), church(11, 54, -5.35)], bell: church(11, 54.5, -5.35), nave: church(0, 40, -5.35), // the towers of Saints Peter and Paul, their bell openings
   tower: [-5144.5, 150, -1358.2], tower2: [-5269.8, 150, -2632.2], midspan: [-5207, 62, -1995], pier: [-5144.5, 10, -1358.2], hills: [[-6100, 200, -4300], [-4300, 160, -5200], [-7000, 240, -3300]], // the Golden Gate Bridge (bridges.js) and the headlands behind it
   pyramid: [1479.6, 120, 693.4], poplars: [[1947, 640], [1955, 635], [1956, 650]], park: [2012, 20, 625], bough: [-0.251, 0.064, 0.966], // showcase.md, "Frames things agree on"
