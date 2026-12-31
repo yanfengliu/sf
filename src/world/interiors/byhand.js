@@ -2,7 +2,7 @@
 // L.way: where a film's lens goes, [x, height above the floor, z]; what stands beside that way gets as many sides as it takes (cell.js, close).
 // known: facts that count instead of what the city's files say. furnish(L), doors(P): changes to the finished plan. L.close: things that are drawn by themselves because a lens comes within a hand's breadth (close/index.js).
 // cat on an armchair: it is kept free, and the top of its back gives way where a cat lies. lay on a table: what lies on it (laid.js). pots on a range: a pot at the back on the left, a pan in front on the right. telly on a zone: its first lamp is a television, whatever the seed of its window says.
-import { M } from './looks.js';
+import { M, pack } from './looks.js';
 
 const near = (list, kind, x, z) => list.filter(p => p.kind === kind).reduce((a, p) => { const d = Math.hypot(p.at[0] - x, p.at[1] - z); return !a || d < a[0] ? [d, p] : a; }, null)?.[1];
 
@@ -23,7 +23,9 @@ const LOMBARD = {
     L.close = [{ kind: 'brew', room: KITCHEN, at: [5440, 12280], n: [1, 0], top: [-0.32, 0.49, -0.97, -0.16] }]; // coffee by hand. at: where whoever pours stands, n: where they look, top: the edges of the table in their frame (left, right, far, near), metres
     const T = near(K, 'table', 5211, 11458); T.at = [4480, 11110]; T.lay = 'breakfast'; for (const [x, z, X, Z] of [[5716, 11733, 4985, 11385], [5716, 11183, 4985, 10835], [4706, 11733, 3975, 11385], [4706, 11183, 3975, 10835]]) seat(near(K, 'chair', x, z), [X, Z]);
     // The room is painted a warm white, with white tiles as high as the worktops need them and a row of blue ones on top (looks.js, finish).
-    L.paint = { [KITCHEN]: { wall: { id: M.PAINT, col: '#f4eedf', s: [31, 90] }, low: { h: 1.242, col: '#f2efe6', tile: [54, 0], row: { from: 1.188, col: '#34608f', tile: [27, 0] }, cap: null } } };
+    L.paint = { [KITCHEN]: { wall: { id: M.PAINT, col: '#f4eedf', s: [31, 90] }, low: { h: 1.242, col: '#f2efe6', tile: [54, 0], row: { from: 1.188, col: '#34608f', tile: [27, 0] }, cap: null } },
+      // Hall and living room: panels of painted wood up to the height of a chair's back, above them a paper in warm white with leaves of a pale green, so that the light of the windows gets as far as the hall
+      [HALL]: { wall: { id: M.PAPER, col: '#efe5cd', s: [140, 1, pack('#c4c49c'), 10] }, low: { h: 0.98, col: '#f3efe4', wood: false, panel: true } }, [LIVING]: { wall: { id: M.PAPER, col: '#efe5cd', s: [90, 1, pack('#c4c49c'), 10] }, low: { h: 0.98, col: '#f3efe4', wood: false, panel: true } } };
     // An old gas range against the long wall, where it is seen from the window and from the door; a cupboard stands where it was. The cupboard in the recess is an old hutch with plates in it.
     { const S = near(K, 'range', 7625, 11120), u = F.uses.find(u => u.room === KITCHEN && u.kind === 'cook' && u.piece === 'range'); S.at = [4020, 10010]; S.n = [1, 0]; Object.assign(S, { w: 840, d: 640, h: 920, style: 'old', pots: [['saucepan', 0, 2.4], ['skillet', 1, 0.3]], shelf: true, hour: 8.45 }); if (u) { u.at = [4660, 10010]; u.n = [-1, 0]; }
       add(KITCHEN, 'counter', [7625, 11120], [-1, 0], 760, 620, 910, { style: near(K, 'counter', 7625, 11830).style, v: 0.52 }); Object.assign(near(K, 'uppers', 7770, 11120), { hood: false, y: 1400, h: 720 }); Object.assign(near(K, 'cabinet', 3278, 9100), { style: 'hutch', col: '#8fa79b' }); rm(near(K, 'clock', 3722, 9985)); }
@@ -37,7 +39,7 @@ const LOMBARD = {
     // The pictures of hall, dining room and living room are drawn, one by one, and hang a little askew as pictures do; on the bare wall between bookcase and heater the photographs of the family.
     { const what = ['boats', 'plant', 'street', 'hills', 'still', 'bird', 'shapes', 'hills', 'plant', 'boats', 'street', 'bird'], wood = ['#5a3a26', '#2e2620', '#a98a55', '#6d4a2c', '#d9d2c0']; let i = 0; for (const p of all) if (p.kind === 'picture' && [HALL, LIVING, DINING].includes(p.room)) { Object.assign(p, { kind: 'snapshot', art: p.room === LIVING && p.at[0] === 1284 ? 'boats' : what[i % 12], col: wood[(i * 3) % 5], a: ((i * 7) % 5 - 2) * 0.004, spread: [0.08, 0.12, 0.05] }); i++; } }
     add(LIVING, 'photowall', [1280, 4760], [1, 0], 960, 20, 620, { y: 1180, flat: true, spread: [0.08, 0.12, 0.05], set: [[-300, 420, 300, 380, 'family', '#2e2620', 0.008], [30, 470, 240, 300, 'grandfather', '#5a3a26', -0.010], [320, 430, 270, 340, 'wedding', '#a98a55', 0.006], [-330, 90, 230, 180, 'hills', '#d9d2c0', -0.012], [-60, 150, 210, 260, 'girl', '#8a5a3a', 0.012], [170, 90, 200, 160, 'graduate', '#d9d2c0', 0], [395, 110, 170, 210, 'boy', '#2e2620', -0.008]] });
-    rm(near(in_(LIVING), 'boxes', 934, 1740));
+    rm(near(in_(LIVING), 'boxes', 934, 1740)); near(in_(LIVING), 'coffeetable', 2063, 1049).lay = 'parlour'; add(LIVING, 'logs', [800, 1735], [0, -1], 390, 390, 270);
     near(in_(LIVING), 'armchair', 2327, 2493).cat = true; // the blue armchair belongs to the cat (../assets/cats): nobody sits down there, nothing lies on it
   },
   // A branch for the parrots, screwed to the wall between two kitchen windows (close/perch.js). at: on the face of the wall, from the origin and the ground of the record; way: out of the wall.
