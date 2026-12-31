@@ -3,11 +3,12 @@
 import { gMaterial } from '../../../engine/materials.js';
 import { surfaces, SURF, SURF_GLSL } from '../../surfaces.js';
 import { KEPT } from '../brickwork.js';
+import { FLASH, flashOf } from '../flash.js';
 import { LAID, TONES } from './laid.js';
 import { TOUCH_FRAG, TOUCH_VERT, own } from './touch.js';
 
-// aSd: seed; 0 to 3 the bond, + 4 painted over, + 8 the ghost of a painted sign, whose colour comes as vTint; half of a joint and its depth in tenths of a millimetre. vW: worn, even (0..1).
-const FRAG = /* glsl */`${SURF_GLSL} ${TOUCH_FRAG} ${TONES} ${LAID}
+// aSd: seed; 0 to 3 the bond, + 4 painted over, + 8 the ghost of a painted sign, whose colour comes as vTint, + 16 lime that has run down; half of a joint and its depth in tenths of a millimetre. vW: worn, even (0..1).
+const FRAG = /* glsl */`${SURF_GLSL} ${TOUCH_FRAG} ${FLASH} ${TONES} ${LAID}
 struct Brick { vec2 m, b; float z; vec3 a; }; // its middle, half its size, how far its face lies behind the outermost, its chance numbers
 int S, bond; vec2 run; float G, J, W; // seed; bond; stretch of wall; half a joint; how uneven the work is, metres; how worn, 0..1
 Brick brickOf(Cell c) {
@@ -38,7 +39,7 @@ void main() {
   vec3 rel = fromCam(); float dist = length(rel); if (ign(gl_FragCoord.xy, uFrameNo) < max(smoothstep(uReach * 0.70, uReach, dist), 1.0 - uBorn)) discard;
   vec3 N = normalize(vN), V = rel / dist, d = vec3(dot(V, vTan), dot(V, vBin), dot(V, N)); vec2 p = vUv.xy, gx = dFdx(p), gy = dFdy(p); vec2 pxy = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); float px = max(pxy.x, pxy.y), seed = vS.x / 255.0;
   int how = int(vS.y + 0.5); bond = how & 3; bool paint = (how & 4) != 0; S = int(vS.x + 0.5); run = vR.xy; G = vS.z * 1e-4; W = vW.x; float deep = vS.w * 1e-4, even = vW.y, near = 1.0 - smoothstep(0.0040, 0.0085, px), fine = 1.0 - smoothstep(0.0012, 0.0032, px), micro = 1.0 - smoothstep(0.0006, 0.0018, px); /* joints are drawn as such while they are wider than a pixel or two; holes and grain, which are smaller, go earlier */ J = mix(0.0042, 0.0010, even) * (0.6 + 0.6 * W);
-  vec3 wall = lin(vCol), lime_ = lime(seed); float light = smoothstep(0.20, 0.42, lum(wall));
+  vec3 wall = weathered(lin(vCol)), lime_ = lime(seed); float light = smoothstep(0.20, 0.42, lum(wall));
 
   // ---- what the look meets: 0 the face of a brick, 1 its side in the joint, 2 the mortar
   Brick q = brickOf(lay(p, bond, run)); float rc = mix(0.0050, 0.0018, even), D = deep * (0.62 + 0.76 * vnoise(p * 7.0 + seed * 90.0)) + 0.008 * W * smoothstep(0.80, 0.95, vnoise(p * vec2(17.0, 19.0) + seed * 50.0)), t = q.z * near, back = worn(p, q.a.x * 91.0); vec2 v = d.xy / max(-d.z, 0.10) * near, P = p + v * t, side = vec2(0.0); int part = 0;
@@ -66,7 +67,8 @@ void main() {
   if (paint) { // one paint over bricks and joints; where it has come off the brick shows
     float off = near * smoothstep(0.60, 0.66, vnoise(P * 4.3 + seed * 30.0) * 0.55 + vnoise(P * 23.0) * 0.35 + vnoise(P * 90.0) * 0.18 + 0.10 * W - 0.10); vec3 coat = wall * (1.01 + 0.06 * q.a.x) * mix(0.80 + 0.20 * body, part == 0 ? 1.0 : 0.86, near) * (1.0 + 0.05 * (s1.x - 0.5)); c = mix(coat, fired(vec3(0.262, 0.105, 0.066), q.a, 0.0, 0.0) * (0.75 + 0.5 * s2.x), off * step(float(part), 1.5)); rough = mix(0.62, 0.90, off); tl *= mix(0.72, 1.0, off); }
 
-  bool sign = (how & 8) != 0; if (sign) { // an old paint that sun and rain have taken: gone from the edges of the bricks first, from some bricks altogether, kept longest in the pores and in the lee of the joints
+  bool sign = (how & 8) != 0; if ((how & 16) != 0) { float k = sat((lum(vTint) - lum(wall)) / 0.42), f = 0.5 * vnoise(P * vec2(61.0, 17.0) + 3.0) + 0.3 * s1.x + 0.2 * vnoise(P * vec2(210.0, 60.0)); k *= smoothstep(0.62 - 0.55 * k, 0.80 - 0.40 * k, f) * (part == 1 ? 0.6 : 1.0); c = mix(c, SALT * (0.80 + 0.30 * s2.x), 0.88 * k); rough = 0.92; tl *= 1.0 - 0.3 * k; } // lime that has run down over bricks and joints alike
+  else if (sign) { // an old paint that sun and rain have taken: gone from the edges of the bricks first, from some bricks altogether, kept longest in the pores and in the lee of the joints
     float keep = 0.44 * vnoise(p * vec2(2.7, 1.9) + seed * 20.0) + 0.34 * vnoise(P * vec2(17.0, 23.0) + 4.0) + 0.22 * s1.x + 0.30 * (q.a.y - 0.5) + 0.16 * (s2.x - 0.5) + (part == 0 ? -0.30 * smoothstep(-0.011, -0.001, o) : 0.03) - 0.10 * W, cover = mix(${KEPT}, 0.88 * smoothstep(0.24, 0.58, keep), near); c = mix(c, vTint * (0.84 + 0.32 * s2.x) * (part == 1 ? 0.75 : 1.0), cover); rough = mix(rough, 0.80, cover); }
 
   // ---- years: salt that water has carried out of the wall, rain, dirt, and what drips from sills and irons
@@ -83,4 +85,4 @@ void main() {
   writeG(c, n, rough, 0.0, flag, aux, vAo * cav);
 }`;
 let mat = null;
-export const brickMaterial = engine => mat ??= gMaterial({ name: 'wall-brick', vert: TOUCH_VERT, frag: FRAG, uniforms: { ...surfaces(engine), ...own } });
+export const brickMaterial = engine => mat ??= gMaterial({ name: 'wall-brick', vert: TOUCH_VERT, frag: FRAG, uniforms: { ...surfaces(engine), ...own, ...flashOf(engine) } });

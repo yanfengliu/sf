@@ -9,7 +9,7 @@ const FRAG = /* glsl */`${TOUCH_FRAG} ${FLASH}
 void main() {
   vec3 rel = fromCam(); float dist = length(rel); if (ign(gl_FragCoord.xy, uFrameNo) < max(smoothstep(uReach * 0.45, uReach * 0.65, dist), 1.0 - uBorn)) discard;
   vec3 N = normalize(vN); vec2 p = vUv.xy, q = p + vUv.zw, size = vR.xy, gx = dFdx(p), gy = dFdy(p), m = min(p, size - p); float px = max(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))), near = 1.0 - smoothstep(0.0015, 0.0050, px), fine = 1.0 - smoothstep(0.0004, 0.0013, px), seed = vS.x / 255.0, up = sat(N.y), under = sat(-N.y), e = min(m.x, m.y); bool iron = vS.y > 0.5;
-  vec3 c = weathered(lin(vCol)) * (0.96 + 0.07 * vnoise(q * vec2(1.1, 2.3))), was = c; float old = vW.x;
+  vec3 c = (iron ? lin(vCol) : weathered(lin(vCol))) * (0.96 + 0.07 * vnoise(q * vec2(1.1, 2.3))), was = c; float old = vW.x;
 
   // the film: strokes of the brush along the board, a wave where it ran before it dried
   vec3 s1 = slope(q * vec2(7.0, 380.0)), s2 = slope(q * vec2(23.0, 1150.0)), s3 = slope(q * vec2(19.0, 43.0)); float brush = iron ? 0.35 : 1.0; vec2 tl = -(vec2(s1.y * 0.02, s1.z) * 0.07 * near * brush + vec2(s2.y * 0.02, s2.z) * 0.10 * fine * brush + s3.yz * vec2(0.020, 0.045)); c *= 1.0 + 0.045 * near * brush * (s1.x - 0.5) + 0.05 * (s3.x - 0.5);

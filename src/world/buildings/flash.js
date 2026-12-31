@@ -1,4 +1,7 @@
 // What the fronts of near and far houses have in common about paint and glass, so that nothing changes where one version takes over from the other. For any shader that has uSunDir, sat and lum.
+const sat = v => Math.max(0, Math.min(1, v)), smooth = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+// weathered() of the shader below once more, for whoever takes a house apart and has to know how two of its colours look beside each other (walls/cut.js). Red, green and blue, linear.
+export function weathered(c) { const l = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722, a = Math.max(...c) - Math.min(...c), yellow = smooth(0.02, 0.10, Math.min(c[0], c[1]) - c[2]), k = 1 + (0.50 + (-0.38 * smooth(0.34, 0.16, a) - 0.50) * yellow) * smooth(0.25, 0.6, l), d = 1 - 0.24 * smooth(0.30, 0.85, l); return c.map(v => Math.max(l + (v - l) * k, 0) * d); }
 export const FLASH = /* glsl */`
 const float BEHIND = 0.62; // how bright a blind or a curtain is that hangs behind a pane, beside one that hangs before it
 const float DRAWN = 0.42; // share of the blinds and curtains that people have drawn back by day

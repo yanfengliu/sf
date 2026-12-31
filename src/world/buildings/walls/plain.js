@@ -10,8 +10,9 @@ const FRAG = /* glsl */`${SURF_GLSL} ${TOUCH_FRAG} ${FLASH}
 float S;
 // The same noise turned by an angle r: two of them laid over each other show no grid.
 vec3 bent(vec2 p, vec2 r) { mat2 m = mat2(r.x, r.y, -r.y, r.x); vec3 s = slope(m * p); s.yz = s.yz * m; return s; }
-// A row of boards or shingles at a place: which piece, and how far it is to its left and right end. As in ../material.js.
-vec4 pieceAt(float r, float px_, float w, float a, bool board) { float x = px_ / w + h1(r + (board ? S * 9.0 : S * 7.0)) * 9.0, i = floor(x), j; j = (h1(i * 3.1 + r * 17.0) - 0.5) * a; if (x < i + j) { i -= 1.0; j = (h1(i * 3.1 + r * 17.0) - 0.5) * a; } return vec4(i, (x - i - j) * w, (i + 1.0 + (h1((i + 1.0) * 3.1 + r * 17.0) - 0.5) * a - x) * w, h1((board ? i * 1.3 : i * 5.3) + r * 11.0 + S)); }
+// A row of boards or shingles at a place: which piece, and how far it is to its left and right end. As in ../material.js. The ends of shingles are moved to either side by up to a share a of half their width.
+float start(float i, float r, float a) { return i + (h1(i * 3.1 + r * 17.0) - 0.5) * a; }
+vec4 pieceAt(float r, float px_, float w, float a, bool board) { float x = px_ / w + h1(r + (board ? S * 9.0 : S * 7.0)) * 9.0, i = floor(x); i += x < start(i, r, a) ? -1.0 : x < start(i + 1.0, r, a) ? 0.0 : 1.0; return vec4(i, (x - start(i, r, a)) * w, (start(i + 1.0, r, a) - x) * w, h1((board ? i * 1.3 : i * 5.3) + r * 11.0 + S)); }
 void main() {
   vec3 rel = fromCam(); float dist = length(rel); if (ign(gl_FragCoord.xy, uFrameNo) < max(smoothstep(uReach * 0.70, uReach, dist), 1.0 - uBorn)) discard;
   vec3 N = normalize(vN), V = rel / dist, d = vec3(dot(V, vTan), dot(V, vBin), dot(V, N)), L = vec3(dot(uSunDir, vTan), dot(uSunDir, vBin), dot(uSunDir, N)); vec2 p = vUv.xy, gx = dFdx(p), gy = dFdy(p), pxy = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); float px = max(pxy.x, pxy.y), seed = vS.x / 255.0, old = vW.x; S = seed;

@@ -13,15 +13,18 @@ import { plainMaterial } from './walls/plain.js';
 import { trimMaterial } from './walls/trim.js';
 
 const LAYOUT = { pos: ['position', 3, false], nor: ['aN', 4, true], tan: ['aT', 4, true], col: ['aCol', 4, true], tint: ['aTint', 4, true], uv: ['aUv', 4, false], run: ['aR', 4, false], sd: ['aSd', 4, false] };
-// PIXEL: a house takes over where a pixel covers so many metres of its wall; LEAST, MOST: but not nearer or farther than this. KEEP: what has come stays a little longer than it takes to ask for it. LOOK: pictures between two looks around. PANE: brightness of a lit window as a whole, seven candela per square metre in the unit of the engine, for panes with no real room behind them; THRU: how much of the light of its room gets out, by what hangs in the window (bare, net, drapes, roller blind, slats, shutter).
-const KINDS = { brick: brickMaterial, plain: plainMaterial, trim: trimMaterial }, PIXEL = 0.0085, LEAST = 8, MOST = 40, KEEP = 1.3, LOOK = 10, PANE = 7 * 5.72 / 33400, THRU = [0.85, 0.64, 0.60, 0.45, 0.46, 0], FAR = 9;
+// PIXEL: a house takes over where a pixel covers so many metres of its wall; LEAST, MOST: but not nearer or farther than this. AHEAD: it is asked for a little before that, so that it stands when it begins to show. KEEP: what has come stays a little longer than it takes to ask for it. PATIENCE: so long, in milliseconds, a film waits for a helper or a program that says nothing. LOOK: pictures between two looks around. PANE: brightness of a lit window as a whole, seven candela per square metre in the unit of the engine, for panes with no real room behind them; THRU: how much of the light of its room gets out, by what hangs in the window (bare, net, drapes, roller blind, slats, shutter).
+const KINDS = { brick: brickMaterial, plain: plainMaterial, trim: trimMaterial }, PIXEL = 0.0085, LEAST = 8, MOST = 40, AHEAD = 1.1, KEEP = 1.3, PATIENCE = 60000, LOOK = 10, PANE = 7 * 5.72 / 33400, THRU = [0.85, 0.64, 0.60, 0.45, 0.46, 0], FAR = 9;
 
 // A record as it can be sent. What a region adds by hand may hold functions; the helper asks the region for those itself.
 const still = o => Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'function')), sent = r => ({ ...still(r), ...(r.o2 ? { o2: still(r.o2) } : {}) });
 
+// Metres from a place to a box.
+const gap = (b, p) => Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[3]), Math.max(b[1] - p.y, 0, p.y - b[4]), Math.max(b[2] - p.z, 0, p.z - b[5]));
+
 export class Walls {
   constructor(sf, engine) {
-    Object.assign(this, { sf, engine, homes: new Map(), jobs: new Map(), ready: [], next: 1, reach: LEAST, count: 0 });
+    Object.assign(this, { sf, engine, homes: new Map(), jobs: new Map(), ready: [], next: 1, short: 0, since: 0 });
     this.view = new THREE.Group(); this.view.name = 'house-walls'; engine.opaque.add(this.view); const c = engine.opaque.children; c.unshift(c.splice(c.indexOf(this.view), 1)[0]); // first of all, so that the house's own picture behind it costs nothing
     engine.sets.push(this);
   }
@@ -36,10 +39,10 @@ export class Walls {
     return out;
   }
   record(key, i) { if (key[0] === 'h') return this.sf.homes.recs[i]; const T = this.sf.town, r = recordOf(T.T, i, T.ground, NEAR), s = T.shops?.get(i), l = T.strings?.get(i); if (s) r.shops = s; if (l) r.strings = l; return r; }
-  // Asks for what is missing, nearest first, and lets go of what lies behind, also of what has come and was never put up. most: so many may be under way or wait here at once.
+  // Asks for what is missing, nearest first, and lets go of what lies behind, also of what has come and was never put up. most: so many may be under way or wait here at once. short: how many houses are due and do not stand yet, whether they have been asked for or not.
   look(eye, most) {
     const R = this.far(), list = this.near(eye, R * KEEP), seen = new Set(); for (const [k] of list) seen.add(k); for (const [k, h] of this.homes) if (!seen.has(k) && !h.fixed) this.drop(k, h); this.ready = this.ready.filter(r => seen.has(r.key));
-    const want = list.filter(([k, d]) => d < R && !this.homes.has(k) && !this.asked(k)).sort((a, b) => a[1] - b[1]); this.missing = want.length;
+    const due = list.filter(([k, d]) => d < R * AHEAD && !this.homes.has(k)), want = due.filter(([k]) => !this.asked(k)).sort((a, b) => a[1] - b[1]); this.short = due.length;
     for (const [k, , i] of want) { if (this.jobs.size + this.ready.length >= most) break; try { this.ask(k, { r: sent(this.record(k, i)) }); } catch (e) { this.homes.set(k, { failed: true }); console.error('[sf] walls: ' + (e?.message ?? e)); } }
   }
   ask(key, what) {
@@ -49,10 +52,11 @@ export class Walls {
   asked(key) { for (const k of this.jobs.values()) if (k === key) return true; return this.ready.some(r => r.key === key); }
   hear(d) { const key = this.jobs.get(d.job); this.jobs.delete(d.job); if (d.error) { console.error('[sf] walls: ' + d.error); this.homes.set(key, { failed: true }); } else this.ready.push({ key, w: d.w }); this.woken?.(); }
   put({ key, w }) {
-    const h = { key, panes: w.panes, meshes: [], born: this.engine.first ? 1 : 0 }; for (const [k, p] of Object.entries(w.parts)) if (p) {
+    const h = { key, panes: w.panes, meshes: [], born: 0 }; for (const [k, p] of Object.entries(w.parts)) if (p) {
       const g = new THREE.BufferGeometry(); for (const [n, [name, size, norm]] of Object.entries(LAYOUT)) g.setAttribute(name, new THREE.BufferAttribute(p[n], size, norm)); g.setIndex(new THREE.BufferAttribute(p.idx.length && p.pos.length / 3 < 65536 ? new Uint16Array(p.idx) : p.idx, 1));
       const o = new THREE.Mesh(g, this.mat(k)); o.name = 'house-' + k; o.frustumCulled = false; o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; o.visible = false; o.userData = { box: p.box, mid: [0, 1, 2].map(q => (p.box[q] + p.box[q + 3]) / 2), r: Math.hypot(...[0, 1, 2].map(q => p.box[q + 3] - p.box[q])) / 2 };
-      o.onBeforeRender = () => { if (own.uBorn.value !== h.born) own.uBorn.value = h.born; o.material.uniformsNeedUpdate = true; }; this.view.add(o); h.meshes.push(o); } this.homes.set(key, h); return h;
+      o.onBeforeRender = () => { if (own.uBorn.value !== h.born) own.uBorn.value = h.born; o.material.uniformsNeedUpdate = true; }; this.view.add(o); h.meshes.push(o); }
+    const eye = this.engine.camera.position, R = this.far(); if (this.engine.first || h.meshes.every(o => gap(o.userData.box, eye) > R)) h.born = 1; /* nobody sees it come */ this.homes.set(key, h); return h;
   }
   drop(key, h) { for (const o of h.meshes ?? []) { this.view.remove(o); o.geometry.dispose(); } this.homes.delete(key); }
   mats = {}; mat(k) { return (this.mats[k] ??= KINDS[k](this.engine)).main; }
@@ -78,19 +82,22 @@ export class Walls {
     list.sort((a, b) => a[0] - b[0]); const end = Math.min(FAR, list[PANES]?.[0] ?? FAR), n = Math.min(PANES, list.length); own.uWinN.value = n; const L = frame.uNight.value;
     for (let i = 0; i < n; i++) { const [d, w, c] = list[i]; own.uWinA.value[i].set(w.p[0] - eye.x, w.p[1] - eye.y, w.p[2] - eye.z, Math.min(1, (end - d) / (0.25 * end + 1e-3))); own.uWinB.value[i].set(w.u[0], 0, w.u[2], w.h); own.uWinC.value[i].set(c[0] * L, c[1] * L, c[2] * L, 0); }
   }
-  // Before every picture: one house at most is put up. One without such walls needs no program, it is only remembered.
+  // Puts up what has come, so many houses at most. One whose program is not ready waits; one without such walls needs none, it is only remembered.
+  rush(most = Infinity) { this.ready = this.ready.filter(r => { const wait = Object.keys(r.w.parts).filter(k => r.w.parts[k] && !this.done.has(k)); for (const k of wait) this.warm(k); if (wait.length || most < 1) return true; most--; this.put(r); return false; }); }
+  // Before every picture: one house at most.
   flush() {
-    const e = this.engine, next = this.ready[0]; if (next) { const wait = Object.keys(next.w.parts).filter(k => next.w.parts[k] && !this.done.has(k)); if (!wait.length) this.put(this.ready.shift()); else for (const k of wait) this.warm(k); }
-    if (e.frameNo % LOOK === 0) this.look(this.eye(), 1); for (const h of this.homes.values()) if (h.born < 1) h.born = e.first ? 1 : Math.min(1, h.born + (e.dt || 0) / 0.5);
+    const e = this.engine; this.rush(1); if (e.frameNo % LOOK === 0) this.look(this.eye(), 1); for (const h of this.homes.values()) if (h.born < 1) h.born = e.first ? 1 : Math.min(1, h.born + (e.dt || 0) / 0.5);
   }
   main(cam) {
     const e = this.engine; if (!this.homes.size) return; const near = cam === e.camera, R = own.uReach.value = this.far(cam), eye = cam.position; if (near) aim(cam); let any = false;
-    for (const h of this.homes.values()) for (const o of h.meshes ?? []) { const { box: b, mid: m, r } = o.userData; o.visible = near && h.born > 0 && Math.hypot(Math.max(b[0] - eye.x, 0, eye.x - b[3]), Math.max(b[1] - eye.y, 0, eye.y - b[4]), Math.max(b[2] - eye.z, 0, eye.z - b[5])) < R && sees(m[0], m[1], m[2], r) >= 0 && !e.opaque.roomMask?.hides(m[0], m[1], m[2], r); any ||= o.visible; }
+    for (const h of this.homes.values()) for (const o of h.meshes ?? []) { const { box, mid: m, r } = o.userData; o.visible = near && h.born > 0 && gap(box, eye) < R && sees(m[0], m[1], m[2], r) >= 0 && !e.opaque.roomMask?.hides(m[0], m[1], m[2], r); any ||= o.visible; }
     if (any) this.light(cam);
   }
   shadow() {}
-  // For films and stills: everything around the eye is there.
-  async settle(eye = this.eye()) { await this.all(); for (let k = 0; k < 400; k++) { while (this.ready.length) this.put(this.ready.shift()).born = 1; this.look(eye, 4); if (!this.missing && !this.jobs.size && !this.ready.length) break; if (!this.ready.length) await new Promise(ok => { this.woken = ok; setTimeout(ok, 200); }); } for (const h of this.homes.values()) h.born = 1; }
+  // For a film, which asks before every picture and lets no time pass meanwhile (../../app/film/clock.js): how many houses it has to wait for where the lens stands now, those not asked for yet, those the helper works on and those whose program is not ready.
+  missing() { this.rush(); this.look(this.eye(), 6); if (!this.short) this.since = 0; else if (performance.now() - (this.since ||= performance.now()) > PATIENCE) return 0; return this.short; }
+  // For stills, and before a film begins: everything around the eye is there.
+  async settle(eye = this.eye()) { await this.all(); for (let k = 0; k < 400; k++) { this.rush(); this.look(eye, 4); if (!this.short) break; if (!this.ready.length) await new Promise(ok => { this.woken = ok; setTimeout(ok, 200); }); } for (const h of this.homes.values()) h.born = 1; }
 }
 
 // Called once the first picture stands. soft: somebody is looking around already.
