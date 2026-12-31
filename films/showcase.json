@@ -310,6 +310,8 @@
     "early5": {"kind":"person","who":"Sports_Female_02","at":[1214,"~0",-84.19],"does":"stretch","faces":75,"seed":65,"from":0,"to":7.534},
     "early6": {"kind":"person","who":"Male_Adult_20","walk":[[1200.09,-81.64],[1196.52,-88.87],[1192.67,-98.71]],"t":6,"started":7,"carry":"cup","seed":66,"from":0,"to":7.534},
     "early7": {"kind":"person","who":"Sports_Male_04","walk":[[1178.42,-144.59],[1170.65,-173.57]],"t":4.3,"started":3,"gait":"jog","seed":67,"from":0,"to":7.534},
+    "early8": {"kind":"person","who":"Female_Adult_07","at":[1206.02,91.57,-88.24],"does":"sittalk","drop":0.455,"on":{"back":0.17,"wide":1.8},"faces":75,"seed":68,"from":0,"to":7.534},
+    "early9": {"kind":"person","who":"Male_Adult_18","at":[1205.8,91.58,-89.05],"does":"sitlisten","drop":0.455,"on":{"back":0.17,"wide":1.8},"faces":75,"seed":69,"from":0,"to":7.534},
     "north1": {"kind":"person","who":"Female_Adult_09","at":[2.62,"~0",-67.2],"does":"selfie","faces":262.1,"from":10.919,"to":23.236,"seed":200},
     "north2": {"kind":"person","who":"Male_Adult_14","at":[2.62,"~0",-67.77],"does":"pose","faces":249.1,"from":10.919,"to":23.236,"seed":201},
     "north3": {"kind":"person","who":"Male_Adult_01","at":[5.26,"~0",-67.61],"does":"point","faces":138,"from":10.919,"to":23.236,"seed":207},
