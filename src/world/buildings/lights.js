@@ -17,6 +17,8 @@ export const shopStrength = y => mix(1, 3.8, smooth(-0.12, -0.04, y));
 export const lateFloor = (house, k) => { const x = ((house & 255) * 29 + (k & 255) * 97 + 41) % 251; return (x * x * 7 + x * 31 + (house & 255) * (k & 7) * 3 + 19) % 251 < 50; };
 export const officeLit = (late, hour) => late ? 0.92 : hour < 0 ? mix(0.17, 0.04, smooth(-1.0, -0.4, hour)) : mix(0.04, 0.13, smooth(0.9, 1.4, hour));
 export const windowLit = (seed, hour, late) => chance(seed, 7) <= (late === undefined ? homesLit(hour) : officeLit(late, hour)), shopLit = (seed, hour) => chance(seed, 6) <= shopsLit(hour);
+// The same for a room with several windows, votes: [[seed, size in square metres], …]: from which share of burning windows on (homesLit) most of its panes are lit. undefined: it has no windows.
+export const glowOf = votes => { if (!votes?.length) return undefined; const l = votes.map(([seed, size]) => [chance(seed, 7), size]).sort((a, b) => a[0] - b[0]), half = l.reduce((s, q) => s + q[1], 0) / 2; let sum = 0; for (const [c, size] of l) if ((sum += size) > half) return c; return l.at(-1)[0]; };
 // How much of its light a shop burns: all of it while it is open; when it has closed, one in two leaves a small light on for the night.
 export const shopLight = (seed, hour) => shopLit(seed, hour) ? 1 : chance(seed, 9) < 0.5 ? 0.07 : 0;
 // The lamps of a shop, a colour times a brightness: panels and tubes of 4000 kelvin, warm spots, cool old tubes.
