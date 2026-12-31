@@ -40,7 +40,7 @@ export function cableLights(engine, list) {
   } };
 }
 
-// What drives in the page now: the cars around the camera, and beyond them the lamps of all the others (night/streams.js). Those come from a helper as soon as the sun is low.
+// What drives in the page now: the cars around the camera, beyond them the lamps of all the others (night/streams.js), and the ships in the bay (night/boats.js). The last two are fetched as soon as the sun is low.
 export function drive(sf, beams) {
   const e = sf.engine, traffic = () => sf.dress?.traffic?.T; let edge = 1100, far = null;
   const shine = carLights(e, car => { const T = traffic(); if (T) for (const c of T.all) if (c.M && c.on && c.was?.on) car(c.name, c.M, c.seed, c.v < 0.25 ? 1 : sat((-c.a - 0.35) / 0.5)); });
@@ -50,6 +50,6 @@ export function drive(sf, beams) {
   beams.sources.push(cableLights(e, () => (sf.dress?.traffic?.cars ?? []).filter(o => o.c.on)));
   // The moment of the day in seconds: that of the people, once they are there.
   const moment = () => { const b = sf.dress?.people?.residents?.base; return b ? b.T + 14400 + sf.clock - b.clock : sf.time * 3600 + sf.clock; };
-  const come = async () => { const [{ Streams }, data] = await Promise.all([import('./night/streams.js'), work('lamps', { name: 'cars from afar', task: 'streams' })]); e.glows.push(await new Streams(e, data, { moment, from: () => (handAt(edge)[0] + handAt(edge)[1]) / 2 }).build()); };
+  const come = async () => { const [{ Streams }, { shipLights }, data] = await Promise.all([import('./night/streams.js'), import('./night/boats.js'), work('lamps', { name: 'cars from afar', task: 'streams' })]); beams.sources.push(shipLights(e, () => sf.dress?.boats?.boats ?? [])); e.glows.push(await new Streams(e, data, { moment, from: () => (handAt(edge)[0] + handAt(edge)[1]) / 2 }).build()); };
   const look = () => { if (!far && e.sky.sun.y < 0.06) (e.baking ??= []).push(far = come().catch(err => console.error('[sf] far traffic', err))); }, was = sf.onTime; sf.onTime = h => { was?.(h); look(); }; look();
 }
