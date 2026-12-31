@@ -154,10 +154,10 @@ export class AtHome {
     if (jumped) { this.leave(q); return; } if (seen || this.visible(q, e, eye) || this.taken(q)) return; if (q.coming?.now !== q.now) { this.call(q); return; } const c = q.coming; if (!c.keys) return; this.leave(q); q.coming = c; if (q.want) this.enter(q);
   }
   visible(q, e, eye) { const R = q.H.rooms.get(e.room), h = this.it.houses.get(q.H.i), y = e.y + (e.seat ? .3 : 1.1); return !!h && (h.in || h.sides.some(s => s.open)) && this.crowd.draw.seen({ x: e.x, y: e.y - .5, z: e.z, H: 2 }, 1) && (h.in || through(R, eye, e.x, y, e.z, .35)); }
-  // The light of the room they are in: read by the crowd from the tables of the rooms in every picture if it knows how, else as an average.
+  // The light of the room they are in, told anew for every picture: its mean, the window or lamp their eyes mirror, and the room with the tables of its windows and lamps.
   shine(q, r) {
     if (!r || r.slot < 0) return; const pane = q.near && q.d < GLINT && q.p.head ? glint(this.it.light, r.slot, q.p.head, this.engine.plain, q.pane ??= { to: [0, 0, 0], half: [0, 0], shine: [0, 0, 0], across: [1, 0] }) : null;
-    if (this.byRoom !== false && q.lit === r && q.p.light && q.has === pane) return; q.has = pane; const l = this.guess(r); this.crowd.lit(q.p, l, pane); if (this.byRoom === false) return; try { this.crowd.lit(q.p, { room: r, of: this.it.light }, pane); this.byRoom = true; q.lit = r; } catch { this.byRoom = false; }
+    const from = q.from ??= { room: r, of: this.it.light }; from.room = r; this.crowd.lit(q.p, this.guess(r), pane, from); // three numbers for clothes and for everybody farther off; the room itself for a face close to the lens
   }
   // Light that falls on somebody in the middle of a room, from its windows and lamps and what walls and floor throw back, in the crowd's way of counting (../assets/folk/light.js). What windows let in follows from the sky of this moment.
   guess(r) {
