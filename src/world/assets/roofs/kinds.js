@@ -110,7 +110,7 @@ export const NUMBER = Object.fromEntries(KINDS.map((k, i) => [k.name, i]));
 export function tables() {
   const K = KINDS.length, nB = Math.max(...SIZES.map(s => s.boxes)), nS = Math.max(...SIZES.map(s => s.bars)), boxes = new Float32Array(K * nB * 12), bars = new Float32Array(K * nS * 12), kinds = new Float32Array(K * 4);
   KINDS.forEach((k, i) => {
-    let b = 0, s = 0; const m = SIZES[k.size]; kinds.set([k.reach, k.seen, k.h, 0], i * 4);
+    let b = 0, s = 0; const m = SIZES[k.size]; kinds.set([k.reach, k.seen, k.hung ? -k.h : k.h, 0], i * 4); /* what hangs has its middle below its place */
     for (const f of k.far) if (f.bar) bars.set([...f.a, f.r, ...f.b, f.r1, ...f.c, (Math.round(f.metal * 10) + Math.min(0.99, f.rough)) * (f.dye ? -1 : 1)], (i * nS + s++) * 12); else boxes.set([...f.at, f.glow, ...f.half, f.rough, ...f.c, f.dye], (i * nB + b++) * 12);
     if (b > m.boxes || s > m.bars) throw new Error(`${k.name} has more parts than its size allows`);
   }); return { K, nB, nS, boxes, bars, kinds };

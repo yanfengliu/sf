@@ -6,6 +6,7 @@ import { furnitureFor } from '../furniture.js'; import { decalTexture } from '..
 import { THING } from './block.js'; import { KINDS } from './kinds.js'; import { PANE } from './far.js'; import { BAND, DITHER, READ } from './table.js';
 
 const TURBINE = KINDS.findIndex(k => k.name === 'vent_turbine'), WASH = ['wash_shirt', 'wash_sheet'].map(n => KINDS.findIndex(k => k.name === n)), WIRED = ['skylight_pitched', 'skylight_lantern'].map(n => KINDS.findIndex(k => k.name === n));
+const MID = K => K.h * (K.hung ? -0.5 : 0.5); // how high the middle of a thing lies over its place: what hangs on a line hangs below it
 const VERT = /* glsl */`${READ} in vec3 position; in vec4 normal; in vec4 aCol; in vec4 aMat; in vec3 aUv;
 #ifndef SHADOW
 out vec4 vCol; flat out vec3 vTint; flat out vec4 vMat; out vec3 vUv; out vec3 vObj; out vec3 vObjN; flat out vec4 vSelf; flat out vec3 vEye; flat out vec2 vHalf;
@@ -67,9 +68,9 @@ const SHADOW_FRAG = 'flat in float vFade; out vec4 o; void main() { o = vec4(1.0
 export class Near {
   constructor(engine, table) { this.engine = engine; this.table = table; this.n = 0; this.C = this.D = new Float32Array(0); this.picked = -1; }
   // Built by the helpers once the first picture stands. Nothing is drawn before its programs are ready.
-  async build() {
-    const F = await furnitureFor({ things: KINDS.map(k => k.name) }), geos = [], L = this.L = KINDS.map(() => null), names = ['position', 'normal', 'aCol', 'aMat', 'aUv'], tidy = g => { for (const k of Object.keys(g.attributes)) if (!names.includes(k)) g.deleteAttribute(k); return g; };
-    KINDS.forEach((K, i) => { const l = F.things[K.name].lods; L[i] = l.slice(0, 3).map((q, j) => { geos.push(tidy(q.glass ? merge([tidy(q.geo), tidy(q.glass)]).geo : q.geo)); return { part: geos.length - 1, far: j === Math.min(2, l.length - 1) ? 1e9 : q.far }; }); let r = 0; for (const q of l) { q.geo.computeBoundingBox(); const b = q.geo.boundingBox; r = Math.max(r, Math.hypot(Math.max(-b.min.x, b.max.x), Math.max(-b.min.y, b.max.y) - K.h / 2, Math.max(-b.min.z, b.max.z))); } K.ball = r; });
+  async build(F = null) {
+    F ??= await furnitureFor({ things: KINDS.map(k => k.name) }); const geos = [], L = this.L = KINDS.map(() => null), names = ['position', 'normal', 'aCol', 'aMat', 'aUv'], tidy = g => { for (const k of Object.keys(g.attributes)) if (!names.includes(k)) g.deleteAttribute(k); return g; };
+    KINDS.forEach((K, i) => { const l = F.things[K.name].lods; L[i] = l.slice(0, 3).map((q, j) => { geos.push(tidy(q.glass ? merge([tidy(q.geo), tidy(q.glass)]).geo : q.geo)); return { part: geos.length - 1, far: j === Math.min(2, l.length - 1) ? 1e9 : q.far }; }); const mid = MID(K); let r = 0; for (const q of l) { q.geo.computeBoundingBox(); const b = q.geo.boundingBox; r = Math.max(r, Math.hypot(Math.max(-b.min.x, b.max.x), Math.max(mid - b.min.y, b.max.y - mid), Math.max(-b.min.z, b.max.z))); } K.ball = r + (K.hung ? 0.3 * K.h : 0); /* washing swings */ });
     this.far = new Float32Array(KINDS.length * 2); L.forEach((l, i) => { this.far[i * 2] = l[0].far; this.far[i * 2 + 1] = l[1]?.far ?? 1e9; }); this.parts = new Int32Array(KINDS.length * 3); L.forEach((l, i) => { for (let j = 0; j < 3; j++) this.parts[i * 3 + j] = l[Math.min(j, l.length - 1)].part; });
     const e = this.engine, G = merge(geos), mat = gMaterial({ name: 'asset-roofs', vert: VERT, frag: FRAG, shadowFrag: SHADOW_FRAG, side: 2, uniforms: { tList: { value: null }, tDecal: { value: decalTexture() }, ...this.table.own } }); for (const m of [mat.main, mat.shadow]) m.vertexShader = EXT + m.vertexShader; this.tris = G.geo.index.count / 3; await linked(e.r, mat.main, mat.shadow);
     this.view = new Group(e, e.opaque, G.geo, mat.main, G, { name: 'asset-roofs' }); this.casts = [0, 1].map(i => new Group(e, e.casters, G.geo, mat.shadow, G, { name: 'asset-roofs-near-shadow' + i })); release(G.geo); this.mat = mat; return this;
@@ -77,8 +78,8 @@ export class Near {
   // The things that may be near enough while the camera stays within `play` metres of here: number in the table, kind, middle, radius, height above the middle, size.
   gather(blocks, eye, zoom, play) {
     const fine = this.table.own.uReach.value; let n = 0, C = this.C; const W = 8; for (const b of blocks) { const q = b.ball, top = 300 * fine / zoom + play; if (Math.hypot(q[0] - eye.x, q[1] - eye.y, q[2] - eye.z) - q[3] > top) continue; const { A } = b; for (const r of b.runs) { if (r.row < 0) continue; for (let i = r.at; i < r.at + r.n; i++) {
-      const o = i * THING, K = KINDS[A[o + 4]], sy = A[o + 6], y = A[o + 1] + K.h * sy * 0.5, d = Math.hypot(A[o] - eye.x, y - eye.y, A[o + 2] - eye.z) - play; if (d * zoom > K.reach * fine) continue; if (n * W + W > C.length) { const D = new Float32Array(Math.max(4096, C.length * 2)); D.set(C); C = D; }
-      const p = n++ * W; C[p] = r.first + i - r.at; C[p + 1] = A[o + 4]; C[p + 2] = A[o]; C[p + 3] = y; C[p + 4] = A[o + 2]; C[p + 5] = K.ball * Math.max(A[o + 5], sy, A[o + 7]) + 0.05; C[p + 6] = K.reach * fine; } } } this.C = C; this.n = n; if (this.D.length < n) this.D = new Float32Array(C.length / W); this.picked = -1;
+      const o = i * THING, K = KINDS[A[o + 4]], sy = A[o + 6], y = A[o + 1] + MID(K) * sy, d = Math.hypot(A[o] - eye.x, y - eye.y, A[o + 2] - eye.z) - play; if (d * zoom > K.reach * fine) continue; if (n * W + W > C.length) { const D = new Float32Array(Math.max(4096, C.length * 2)); D.set(C); C = D; }
+      const p = n++ * W; C[p] = r.first + i - r.at; C[p + 1] = A[o + 4]; C[p + 2] = A[o]; C[p + 3] = y; C[p + 4] = A[o + 2]; C[p + 5] = K.ball * Math.max(A[o + 5], sy, A[o + 7]) + Math.abs(MID(K) * sy * Math.sin(A[o + 11])) + 0.05; /* leaning on a slope */ C[p + 6] = K.reach * fine; } } } this.C = C; this.n = n; if (this.D.length < n) this.D = new Float32Array(C.length / W); this.picked = -1;
   }
   // How far each of them is now, once a picture for all its cameras.
   pick(eye, zoom, frame) { if (this.picked === frame) return; this.picked = frame; const { C, D, n } = this; for (let i = 0, p = 0; i < n; i++, p += 8) { const dx = C[p + 2] - eye.x, dy = C[p + 3] - eye.y, dz = C[p + 4] - eye.z; D[i] = Math.sqrt(dx * dx + dy * dy + dz * dz) * zoom; } }
