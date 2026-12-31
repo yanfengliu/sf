@@ -1,0 +1,91 @@
+// The things on the roofs near the camera: the models of ../furniture/roof.js, all in one buffer, drawn in one call for each camera. Where each one stands is read from the table that the far form reads as well (table.js), so the two dissolve into each other at the same place.
+import { FLAG, gMaterial } from '../../../engine/materials.js';
+import { EXT, Group, merge, outside, release } from '../../../engine/batch.js';
+import { furnitureFor } from '../furniture.js'; import { decalTexture } from '../../decals.js'; import { KIND } from '../../kit.js';
+import { THING } from './block.js'; import { KINDS } from './kinds.js'; import { PANE } from './far.js'; import { BAND, DITHER, READ } from './table.js';
+
+const TURBINE = KINDS.findIndex(k => k.name === 'vent_turbine');
+const VERT = /* glsl */`${READ} in vec3 position; in vec4 normal; in vec4 aCol; in vec4 aMat; in vec3 aUv;
+#ifndef SHADOW
+out vec4 vCol; flat out vec3 vTint; flat out vec4 vMat; out vec3 vUv; out vec3 vObj; out vec3 vObjN; flat out vec4 vSelf; flat out vec3 vEye; flat out vec2 vHalf;
+#endif
+flat out float vFade;
+// Leaves nod in the wind, the head of a turbine turns with it. Both go by the clock alone.
+float spin(Thing t, float time) { return t.kind == ${TURBINE} && position.y > 0.297 ? time * (5.0 + 5.0 * uWind.z * (0.6 + 0.8 * t.seed)) + t.seed * 6.0 : 0.0; }
+vec3 around(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
+vec3 stirred(Thing t, float time) {
+  vec3 p = t.kind == ${TURBINE} ? around(position, spin(t, time)) : position; if (aMat.z != ${KIND.LEAF}.0) return p;
+  float h = max(0.0, p.y - 0.15), k = t.seed * 40.0; p.xz += (uWind.xy * 0.03 + 0.02 * vec2(sin(time * 1.7 + k + p.y * 4.0), sin(time * 2.3 + k * 1.7 + p.x * 6.0))) * h * uWind.z; return p;
+}
+void main() {
+  uint e = listed(); Thing t = thing(int(e & 0xFFFFFu)); vFade = fadeOf(e); if (vFade > 0.0) vFade *= max(t.born, 0.001); vec3 p = t.m * (stirred(t, uTime) * t.s), n = t.kind == ${TURBINE} ? around(normal.xyz, spin(t, uTime)) : normal.xyz; n = normalize(t.m * (n / t.s));
+#ifdef SHADOW
+  emit(t.at + p, t.at + p, n);
+#else
+  vCol = aCol; vTint = t.dye; vMat = aMat; vUv = aUv; vObj = position * t.s; vObjN = normal.xyz; vSelf = vec4(t.seed, t.light, float(t.kind), t.s.x); vEye = (uCam - t.at) * t.m; vHalf = vec2(0.297, 0.597) * t.s.xz;
+  emitRel(relTo(t.at) + p, t.at + t.m * (stirred(t, uPrevTime) * t.s), n);
+#endif
+}`;
+const FRAG = /* glsl */`${PANE}
+in vec4 vCol; flat in vec3 vTint; flat in vec4 vMat; in vec3 vUv; in vec3 vObj; in vec3 vObjN; flat in vec4 vSelf; flat in vec3 vEye; flat in vec2 vHalf; flat in float vFade; uniform sampler2D tDecal;
+vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
+float bandOf(float x, float a, float b, float px) { return clamp((min(b, x + 0.5 * px) - max(a, x - 0.5 * px)) / px, 0.0, 1.0); }
+void main() {
+  if (vFade < 0.999) { float n = ${DITHER}; if (vFade > 0.0 ? n > vFade : n < -vFade) discard; }
+  int kind = int(vMat.z + 0.5); float rough = vMat.x / 255.0, metal = vMat.y / 255.0, aux = vMat.w / 255.0, flag = 0.0, glow = 0.0, ao = 1.0; vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+  vec3 c = lin(mix(vCol.rgb, vTint, vCol.a)); if (vUv.z > -0.5) { vec4 t = texture(tDecal, vUv.xy, uMipBias); c = mix(c, t.rgb, t.a); }
+  vec3 q = vObj + vSelf.x * 31.7; float n1 = vnoise3(q * 3.1), n2 = vnoise3(q * 23.0), px = length(fwidth(vObj)), fine = sat(1.0 - px * 60.0), up = sat(N.y), n3 = fine > 0.0 ? vnoise3(q * 210.0) : 0.5;
+  if (kind == 20) { // boards of a deck: 14 cm wide with a gap of 6 mm, 3 to 4 m long, a pair of nails at every joist
+    if (vObjN.y > 0.5) { bool turn = fract(vSelf.x * 7.7) > 0.5; vec2 p = turn ? vObj.xz : vObj.zx, w = fwidth(p); float W = 0.14, i = floor(p.x / W), x = p.x - i * W, off = hash12(vec2(i, vSelf.x * 90.0)) * 3.0, L = 3.2, j = floor((p.y + off) / L), y = p.y + off - j * L, id = hash12(vec2(i * 1.7 + 3.0, j + vSelf.x * 50.0)), gap = max(bandOf(x, 0.0, 0.006, w.x), bandOf(y, 0.0, 0.004, w.y));
+      float g = vnoise(vec2(p.x * 160.0 + id * 40.0, p.y * 3.0)), g2 = vnoise(vec2(p.x * 38.0 + id * 17.0, p.y * 0.9 + id * 9.0)), near = sat(1.4 - w.x * 160.0); c *= 0.80 + 0.40 * id; c *= mix(1.0, 0.76 + 0.48 * mix(g2, g, 0.45), near); c = mix(c, vec3(0.30, 0.29, 0.27), 0.30 * smoothstep(0.35, 0.8, n1)); /* grey where the sun has bleached it */
+      vec2 nail = vec2(min(abs(x - 0.03), abs(x - 0.116)), abs(fract(p.y / 0.4) - 0.5) * 0.4); c = mix(c, vec3(0.05), 0.7 * (1.0 - smoothstep(0.003, 0.004 + w.x, length(nail))) * sat(1.3 - w.x * 220.0)); c *= 1.0 - 0.86 * gap; rough = 0.82; ao = 1.0 - 0.6 * gap; }
+    kind = -1; }
+  if (kind == 21) { c *= 0.90 + 0.14 * n1; float dirt = sat(0.55 - 0.9 * N.y) + 0.35 * smoothstep(0.55, 0.85, n1); c = mix(c, vec3(0.24, 0.22, 0.18), 0.4 * dirt); pane(c, rough, flag, glow, vSelf.y, true); if (glow > 0.0) c *= 1.0 - 0.35 * dirt; }
+  else if (kind == 22) { // clear glass over a shaft 0.8 m deep: painted sides, a dark room below. Where the look goes is reckoned out, there is no shaft
+    vec3 d = normalize(vObj - vEye); vec2 t2 = (vHalf - sign(d.xz) * vObj.xz) / (abs(d.xz) + 1e-4); float tw = min(t2.x, t2.y), tb = 0.8 / max(-d.y, 1e-3), dep = min(tw, tb) * max(-d.y, 0.0); vec3 h = vObj + d * min(tw, tb);
+    bool wall = tw < tb; float stain = vnoise(vec2(h.x + h.z, h.y) * 5.0 + vSelf.x * 30.0); c = wall ? vec3(0.42, 0.40, 0.35) * (0.75 + 0.4 * stain) * exp(-1.6 * dep) : vec3(0.09, 0.075, 0.06) * (0.7 + 0.6 * vnoise(h.xz * 4.0 + vSelf.x * 9.0)); vec3 dust = vec3(0.30, 0.28, 0.24); float dim = 0.10 + 0.22 * smoothstep(0.4, 0.9, n1) + 0.35 * sat(1.0 - 14.0 * min(vHalf.x - abs(vObj.x), vHalf.y - abs(vObj.z))); rough = 0.05;
+    vec3 room = c; pane(c, rough, flag, glow, vSelf.y, false); if (glow > 0.0) c *= sat(0.30 + (wall ? 1.25 * dep : 1.1)) * (1.0 - 0.5 * dim); else c = mix(room, dust, dim); }
+  else if (kind == ${KIND.LEAF}) { flag = ${FLAG.FOLIAGE}.0; glow = aux; c *= 0.8 + 0.4 * n1; rough = 0.55; }
+  else if (kind == ${KIND.WOOD}) { float g = vnoise3(q * vec3(38.0, 5.0, 5.0) + n1 * 2.0) * 0.6 + vnoise3(q * vec3(5.0, 38.0, 38.0)) * 0.4; c *= 0.78 + 0.44 * mix(0.5, g, fine); rough = sat(rough + 0.2 * (g - 0.5)); }
+  else if (kind == ${KIND.METAL}) { c *= (0.86 + 0.26 * n1) * (1.0 + 0.14 * (n3 - 0.5)); rough = sat(rough * (0.8 + 0.5 * n1) + 0.14 * (n2 - 0.5) * fine); }
+  else if (kind == ${KIND.FABRIC}) { float w = sin(vObj.x * 900.0) * sin(vObj.y * 900.0); c *= 0.86 + 0.22 * n1 + 0.10 * w * sat(1.0 - px * 900.0); rough = 0.92; }
+  else if (kind == ${KIND.CONCRETE}) { c *= 0.80 + 0.26 * n1 + 0.16 * (n2 - 0.5) * fine + 0.10 * (n3 - 0.5); c *= 1.0 - 0.22 * sat(1.0 - up) * smoothstep(0.35, 0.8, vnoise(vec2(q.x * 6.0 + q.z * 6.0, q.y * 0.7))); rough = 0.93; }
+  else if (kind == ${KIND.INTERIOR}) ao = 0.24;
+  else if (kind == ${KIND.LIGHT}) { glow = aux * 24.0; rough = 0.3; }
+  else if (kind >= 0) { c *= (0.93 + 0.14 * n1) * (1.0 + 0.10 * (n3 - 0.5)); rough = sat(rough + 0.12 * (n1 - 0.5)); }
+  if (kind != 21 && kind != 22) { float dust = up * up * (0.10 + 0.22 * smoothstep(0.35, 0.75, n1)); c = mix(c, vec3(0.20, 0.185, 0.16), dust * (1.0 - metal)); }
+  writeG(c, N, rough, metal, flag, glow, ao);
+}`;
+const SHADOW_FRAG = 'flat in float vFade; out vec4 o; void main() { o = vec4(1.0); }';
+
+export class Near {
+  constructor(engine, table) { this.engine = engine; this.table = table; this.n = 0; this.C = this.D = new Float32Array(0); this.picked = -1; }
+  // Built by the helpers once the first picture stands.
+  async build() {
+    const F = await furnitureFor({ things: KINDS.map(k => k.name) }), geos = [], L = this.L = KINDS.map(() => null), names = ['position', 'normal', 'aCol', 'aMat', 'aUv'], tidy = g => { for (const k of Object.keys(g.attributes)) if (!names.includes(k)) g.deleteAttribute(k); return g; };
+    KINDS.forEach((K, i) => { const l = F.things[K.name].lods; L[i] = l.slice(0, 3).map((q, j) => { geos.push(tidy(q.glass ? merge([tidy(q.geo), tidy(q.glass)]).geo : q.geo)); return { part: geos.length - 1, far: j === Math.min(2, l.length - 1) ? 1e9 : q.far }; }); let r = 0; for (const q of l) { q.geo.computeBoundingBox(); const b = q.geo.boundingBox; r = Math.max(r, Math.hypot(Math.max(-b.min.x, b.max.x), Math.max(-b.min.y, b.max.y) - K.h / 2, Math.max(-b.min.z, b.max.z))); } K.ball = r; });
+    this.far = new Float32Array(KINDS.length * 2); L.forEach((l, i) => { this.far[i * 2] = l[0].far; this.far[i * 2 + 1] = l[1]?.far ?? 1e9; }); this.parts = new Int32Array(KINDS.length * 3); L.forEach((l, i) => { for (let j = 0; j < 3; j++) this.parts[i * 3 + j] = l[Math.min(j, l.length - 1)].part; });
+    const e = this.engine, G = merge(geos), mat = gMaterial({ name: 'asset-roofs', vert: VERT, frag: FRAG, shadowFrag: SHADOW_FRAG, side: 2, uniforms: { tList: { value: null }, tDecal: { value: decalTexture() }, ...this.table.own } }); for (const m of [mat.main, mat.shadow]) m.vertexShader = EXT + m.vertexShader; this.tris = G.geo.index.count / 3;
+    this.view = new Group(e, e.opaque, G.geo, mat.main, G, { name: 'asset-roofs' }); this.casts = [0, 1].map(i => new Group(e, e.casters, G.geo, mat.shadow, G, { name: 'asset-roofs-near-shadow' + i })); release(G.geo); this.mat = mat; return this;
+  }
+  // The things that may be near enough while the camera stays within `play` metres of here: number in the table, kind, middle, radius, height above the middle, size.
+  gather(blocks, eye, zoom, play) {
+    const fine = this.table.own.uReach.value; let n = 0, C = this.C; const W = 8; for (const b of blocks) { const q = b.ball, top = 300 * fine / zoom + play; if (Math.hypot(q[0] - eye.x, q[1] - eye.y, q[2] - eye.z) - q[3] > top) continue; const { A } = b; for (const r of b.runs) { if (r.row < 0) continue; for (let i = r.at; i < r.at + r.n; i++) {
+      const o = i * THING, K = KINDS[A[o + 4]], sy = A[o + 6], y = A[o + 1] + K.h * sy * 0.5, d = Math.hypot(A[o] - eye.x, y - eye.y, A[o + 2] - eye.z) - play; if (d * zoom > K.reach * fine) continue; if (n * W + W > C.length) { const D = new Float32Array(Math.max(4096, C.length * 2)); D.set(C); C = D; }
+      const p = n++ * W; C[p] = r.first + i - r.at; C[p + 1] = A[o + 4]; C[p + 2] = A[o]; C[p + 3] = y; C[p + 4] = A[o + 2]; C[p + 5] = K.ball * Math.max(A[o + 5], sy, A[o + 7]) + 0.05; C[p + 6] = K.reach * fine; } } } this.C = C; this.n = n; if (this.D.length < n) this.D = new Float32Array(C.length / W); this.picked = -1;
+  }
+  // How far each of them is now, once a picture for all its cameras.
+  pick(eye, zoom, frame) { if (this.picked === frame) return; this.picked = frame; const { C, D, n } = this; for (let i = 0, p = 0; i < n; i++, p += 8) { const dx = C[p + 2] - eye.x, dy = C[p + 3] - eye.y, dz = C[p + 4] - eye.z; D[i] = Math.sqrt(dx * dx + dy * dy + dz * dz) * zoom; } }
+  // mask: what lies behind walls when the camera is indoors.
+  main(mask) {
+    const G = this.view, { C, D, n, far, parts } = this; G.begin();
+    for (let i = 0, p = 0; i < n; i++, p += 8) {
+      const d = D[i], R = C[p + 6]; if (d >= R) continue; const x = C[p + 2], y = C[p + 3], z = C[p + 4], r = C[p + 5]; if (outside(x, y, z, r) || mask?.hides(x, y, z, r)) continue;
+      const k = C[p + 1], f0 = far[k * 2], f1 = far[k * 2 + 1], l = d < f0 ? 0 : d < f1 ? 1 : 2, q = parts[k * 3 + l], near = (R - d) / (R * BAND); if (near < 1) { G.put(q, C[p], Math.max(0.001, near)); continue; } // its far form fills the gaps, in the same pixels
+      const F = l === 0 ? f0 : l === 1 ? f1 : 1e9, t = (F - d) / (F * BAND); if (t >= 1) G.put(q, C[p], 1); else { const f = Math.max(0.001, t); G.put(q, C[p], f); G.put(parts[k * 3 + l + 1], C[p], -f); }
+    } G.end();
+  }
+  // The inner two shadows. least: what is smaller than a dot of the shadow picture casts nothing.
+  shadow(c, least) { const G = this.casts[c], { C, D, n, far, parts } = this; G.begin(); for (let i = 0, p = 0; i < n; i++, p += 8) { const d = D[i], R = C[p + 6], r = C[p + 5]; if (R - d <= R * BAND * 0.5 || r < least || outside(C[p + 2], C[p + 3], C[p + 4], r)) continue; const k = C[p + 1]; G.put(parts[k * 3 + (d < far[k * 2] ? 0 : d < far[k * 2 + 1] ? 1 : 2)], C[p], 1); } G.end(); }
+  hide() { for (const g of this.casts ?? []) g.visible = false; }
+}

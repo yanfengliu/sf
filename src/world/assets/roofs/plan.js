@@ -1,0 +1,194 @@
+// What stands on the roof of a house and where: a pure function of its record, the same on every visit. No three.js: the worker, Node and the page ask here.
+// The kind of house says what there is: old wooden flats have a flue for the stove of every floor, one beside the other at the light well, a chimney at the wall to the neighbour, skylights over stairs and baths; new flats have machines in a row and terraces; shops have the fans of their kitchens; and so on. The seed says which of it, how much and where.
+// Studied from photographs of the roofs of North Beach taken from Coit Tower and from the aerial pictures of Russian Hill.
+import { clamp, rng } from '../../buildings/geo.js';
+import { Floor, WALL, rect } from './floor.js';
+import { KINDS, NUMBER } from './kinds.js';
+
+export const SORT = { WOOD: 0, ROW: 1, FLATS: 2, CONDO: 3, SHOP: 4, OFFICE: 5, WORKS: 6, PUBLIC: 7 };
+const OF = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1, 2, 3, 0, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 2, 2, 3, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 4, 7, 7, 7, 7, 6];
+export const sortOf = r => r.type !== undefined ? OF[r.type] ?? 1 : /^COM/.test(r.use ?? '') ? SORT.SHOP : (r.un ?? 1) > 8 ? SORT.FLATS : (r.year ?? 1920) > 1965 ? SORT.CONDO : (r.year ?? 1920) > 1924 && (r.un ?? 1) < 2 ? SORT.ROW : SORT.WOOD;
+// Chinatown between Bush and Broadway, Powell and Kearny, whose roofs are lived on.
+const within = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
+const CHINA = [[735, 505], [1180, 430], [1330, 1215], [925, 1290]]; export const chinatown = r => within(CHINA, r.o[0], r.o[1]);
+const SUTRO = [-2973, 5194]; // old aerials look at the mast on the hill in the west
+// Every part of the plan draws its chances from a row of its own, so that a new rule for one does not move everything else. The numbers choose among cities that are all alike in kind.
+export const SALT = { seen: 11, sun: 12, way: 1, deck: 735, light: 3, flue: 15, pipe: 5, slope: 6, dish: 7, machine: 8, odds: 9, lay: 10 };
+const LIT = { STAIR: 2, ROOM: 1 }; // a skylight over the stairs of a house of flats is lit all night, one over a room when its people are at home
+
+export function planOf(r) {
+  const out = { things: [], lines: [], decks: [], spots: [], fall: [0, 1], drain: null }; if (r.gone || r.o2?.traced || !r.ring?.length) return out;
+  const F = new Floor(r), row = k => rng(r.seed * 71 + 29 + k * 1013); let R = row(SALT.way); const one = l => l[Math.floor(R() * l.length)], span = (a, b) => a + (b - a) * R(), sort = sortOf(r), { edges, area, pitched } = F, old = (r.year ?? 1915) < 1942, homes = clamp(r.un ?? 1, 1, 400), floors = clamp(r.fl ?? 2, 1, 40), china = chinatown(r); Object.assign(out, { sort, area, pitched, floor: F, china });
+  const tiny = area + pitched < 9; if (tiny && !F.seen.length) return out;
+
+  // ---- four ways to find a place
+  const thing = (k, u, v, y, a, s, q, o = {}) => { const t = { k, name: KINDS[k].name, u, v, y, a, s, q, seed: R(), ...o }; out.things.push(t); return t; };
+  // Puts a thing down where it fits. s: how much broader, higher and deeper than its model.
+  const put = (name, u, v, a, { s = [1, 1, 1], gap, m = WALL + 0.06, dye } = {}) => { const k = NUMBER[name], K = KINDS[k], q = rect(u, v, K.w * s[0], K.d * s[2], a), y = F.fits(q, m, gap ?? K.gap); if (y === null) return null; q.gap = K.gap; F.take(q, y, K.h * s[1]); return thing(k, u, v, y, a, s, q, { dye }); };
+  // Tries places on edges of the given kinds. off: how far from the edge its back stands. Fronts come last: nobody puts a pipe where the street sees it.
+  const LIKE = { well: 3.2, p: 1.3, a: 1.1, o: 1.2, drop: 0.5, wall: 0.5, f: 0.05 }, hold = edges.filter(e => e.L > 0.9), edge = like => { let sum = 0; const w = hold.map(e => { const v = (like[e.k] ?? 0) * Math.min(9, e.L) * (e.over > 3 && e.k === 'p' ? 0.7 : 1); sum += v; return v; }); if (!sum) return null; let x = R() * sum; for (let i = 0; i < hold.length; i++) if ((x -= w[i]) <= 0) return hold[i]; return hold.at(-1); };
+  const atEdge = (name, { like = LIKE, off = 0.06, tries = 9, turn = 0, back = 0.12, stray = 0.9, ...o } = {}) => { const K = KINDS[NUMBER[name]]; for (let i = 0; i < tries; i++) { const e = edge(like); if (!e) return null; const half = K.w * (o.s?.[0] ?? 1) / 2 + 0.15, d = WALL + off + K.d * (o.s?.[2] ?? 1) / 2 + R() * R() * stray; if (e.L < half * 2) continue; const s = span(half, e.L - half), p = F.by(e, s, d); if (F.front.of(...p) < F.front.depth * back && F.front.depth > 7) continue; const t = put(name, ...p, F.turnTo(e) + turn, o); if (t) { t.e = e; t.at = s; return t; } } return null; };
+  // Anywhere on the open roof, seldom near the street. where: share of the depth of the house, from and to.
+  const open = (name, { where = [0.2, 1], turn = null, tries = 12, ...o } = {}) => { const P = F.points; for (let i = 0; i < tries && P.length; i++) { const p = P[Math.floor(R() * P.length)]; if (p[3] < where[0] || p[3] > where[1]) continue; const t = put(name, p[0] + span(-0.4, 0.4), p[1] + span(-0.4, 0.4), turn ?? one([0, Math.PI / 2]), o); if (t) return t; } return null; };
+  // Beside something that stands already.
+  const beside = (t, name, { far = [0.1, 0.7], turn = null, tries = 8, ...o } = {}) => { if (!t) return null; const K = KINDS[NUMBER[name]]; for (let i = 0; i < tries; i++) { const side = one([[1, 0], [-1, 0], [1, 0], [-1, 0], [0, -1], [0, 1]]), x = side[0] * (t.q.hw + K.w / 2 + span(...far)) + (side[0] ? 0 : span(-0.4, 0.4)), z = side[1] * (t.q.hd + K.d / 2 + span(...far)) + (side[1] ? 0 : span(-0.15, 0.15)), n = put(name, t.u + x * t.q.c + z * t.q.s, t.v + z * t.q.c - x * t.q.s, turn ?? t.a, o); if (n) { n.e = t.e; return n; } } return null; };
+  // On a slope. flush: it lies on the slope, its +z down the hill; else it stands upright. sun: only on slopes that look south.
+  const lean = (name, { where = [0.25, 1], s = [1, 1, 1], flush = false, tries = 14, gap, m = 0.25, high = 0, sun = false } = {}) => {
+    const P = F.leaning, k = NUMBER[name], K = KINDS[k]; let best = null; for (let i = 0; i < tries && P.length; i++) {
+      const p = P[Math.floor(R() * P.length)], sl = p[2], g = Math.hypot(sl.p[0], sl.p[1]); if (p[3] < where[0] || p[3] > where[1] || flush && (g < 0.05 || g > 1.6)) continue; if (sun && !(sunny(sl.p) > 0.35)) continue;
+      const a = flush ? Math.atan2(-sl.p[0], -sl.p[1]) : one([0, Math.PI / 2]), q = rect(p[0] + span(-0.3, 0.3), p[1] + span(-0.3, 0.3), K.w * s[0], K.d * s[2] / (flush ? Math.hypot(1, g) : 1), a), f = F.leans(q, m, gap ?? K.gap); if (!f) continue; if (!best || f.y > best.f.y) best = { f, q, a, g }; if (!high || i > high) break; }
+    if (!best) return null; const { f, q, a, g } = best; q.gap = K.gap; F.take(q, f.y, K.h * s[1]); return thing(k, q.u, q.v, f.y, a, s, q, { tilt: flush ? Math.atan(g) : 0, lean: 1 }); };
+  const sunny = p => (p[0] * Math.sin(r.a) - p[1] * Math.cos(r.a)) / (Math.hypot(p[0], p[1]) || 1); // how far a slope looks south, where z grows
+  const south = az => -az * Math.PI / 180 - r.a, tall = (a, b) => [1, span(a, b), 1], few = (n, p) => { let c = 0; for (let i = 0; i < n; i++) if (R() < p) c++; return c; };
+
+  // ---- the fall of the roof: mostly away from the street, and at its low end a drain with a strainer of cast iron
+  const D = rng(r.seed * 37 + 5), fd = D(), fs = D() < 0.5 ? 1 : -1; out.fall = fd < 0.7 ? F.front.n : [F.front.n[1] * fs, -F.front.n[0] * fs]; out.drain = null;
+  if (area > 34 && D() < 0.78) { const P = F.points.map(p => [p[0] * out.fall[0] + p[1] * out.fall[1], p]), most = Math.max(...P.map(p => p[0])), low = P.filter(p => p[0] > most - 1.3); for (let i = 0; i < 9 && !out.drain; i++) { const p = low[Math.floor(D() * low.length)][1], t = put('roof_drain', p[0] + (D() - 0.5) * 0.4, p[1] + (D() - 0.5) * 0.4, D() * 6, { m: WALL + 0.2 }); if (t) out.drain = [t.u, t.v]; } }
+
+  // ---- what the laser scan has seen on this roof stands where it was seen, as the thing that it probably is: pipes and chimneys, skylights, heads of stairs, machines, panels
+  R = row(SALT.seen); for (const q of [...F.seen].sort((a, b) => b.hw * b.hd - a.hw * a.hd)) seen(q); if (tiny) { dye(); return out; }
+  // ---- ways up: a hatch where no shed of the stairs stands
+  if (area > 24 && !F.sheds.length && !out.hatch && R() < (floors > 1 ? 0.86 : sort > 3 ? 0.8 : 0.4)) { const guard = (r.year ?? 0) > 1975 || R() < (sort > 3 ? 0.4 : 0.14); out.hatch = open(guard ? 'hatch_rail' : 'roof_hatch', { where: [0.3, 0.8], tries: 20 }) ?? open('roof_hatch', { tries: 20 }); }
+  // ---- terraces of their own, where the house has made none; the more one sees from up there, the more of them
+  R = row(SALT.deck); if (!F.tops.decks.length && !r.rm?.some(m => m[3] === 3)) terrace(out, F, R, r, sort, china, put, thing);
+  const lived = !!(out.decks.length || F.tops.decks.length), homely = sort < 4, dwell = sort === SORT.WOOD || sort === SORT.ROW;
+
+  // ---- light from above. Over the stairs and the baths: one, or two and three in a row
+  R = row(SALT.light);
+  const lightAt = (name, s, o = {}) => { const t = o.lean ? lean(name, { s, flush: true, gap: 0.2, m: 0.35 }) : open(name, { s, tries: 14, ...o }); if (t) t.lit = sort === SORT.FLATS || floors > 2 && R() < 0.5 ? LIT.STAIR : LIT.ROOM; return t; };
+  if (area > 22) {
+    const lights = sort === SORT.ROW ? (R() < 0.8) + (R() < 0.35) : sort === SORT.CONDO ? (R() < 0.6) + (R() < 0.4) : sort === SORT.OFFICE ? few(3, 0.3) : (R() < 0.78) + (R() < 0.4) + (R() < 0.2) + Math.floor(area / 320);
+    const there = out.things.filter(t => KINDS[t.k].group === 'light').length; for (let i = there; i < Math.min(5, lights); i++) {
+      const dome = R() < ((r.year ?? 0) > 1960 || sort > 3 ? 0.6 : 0.34), name = dome ? 'skylight_dome' : R() < 0.36 && area > 60 ? 'skylight_pitched' : 'skylight_flat', s = dome ? [span(0.75, 1.25), 1, span(0.75, 1.25)] : name === 'skylight_flat' ? [span(0.9, 1.6), 1, span(0.75, 1.35)] : [span(0.7, 1.05), span(0.8, 1), span(0.65, 1.15)]; const t = lightAt(name, s); if (!t) continue;
+      if (R() < 0.27) { const K = KINDS[t.k], step = K.w * s[0] + span(0.35, 0.9), n = R() < 0.4 ? 3 : 2; for (let j = 1; j < n; j++) { const b = put(name, t.u + step * j * t.q.c, t.v - step * j * t.q.s, t.a, { s }); if (!b) break; b.lit = t.lit; } }
+    }
+    // Workshops and halls: a whole field of them
+    if (sort === SORT.WORKS && area > 260) { const t = lightAt(one(['skylight_dome', 'skylight_pitched', 'skylight_flat']), [1.25, 1, 1.3], { where: [0.05, 0.6], tries: 24 }); if (t) { const K = KINDS[t.k], sx = K.w * 1.25 + span(2.2, 4.5), sz = K.d * 1.3 + span(2.2, 4.5); for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (i || j) { const x = i * sx, z = j * sz, b = put(t.name, t.u + x * t.q.c + z * t.q.s, t.v + z * t.q.c - x * t.q.s, t.a, { s: t.s }); if (b) b.lit = t.lit; } } }
+    if (sort !== SORT.WOOD && R() < 0.12) open('skylight_tube');
+  }
+  R = row(SALT.flue); if (homely && area > 9) {
+    // ---- chimneys at the walls to the neighbours, on old houses
+    const chim = old ? sort === SORT.ROW ? +(R() < 0.75) : (R() < 0.62) + (R() < 0.3) : +(R() < 0.12); for (let i = out.things.filter(t => KINDS[t.k].group === 'chimney').length; i < chim; i++) atEdge(sort === SORT.ROW ? one(['chimney_stucco', 'chimney_stucco', 'chimney_brick', 'chimney_metal']) : one(['chimney_brick', 'chimney_brick', 'chimney_brick', 'chimney_stucco', 'chimney_metal']), { like: { p: 2, a: 1.4, o: 0.6, well: 0.3 }, off: -0.02, s: [span(0.85, 1.1), span(0.75, 1.12), span(0.9, 1.1)] });
+    // ---- the flues of kitchens and boilers. In a house of flats one lies over the other, so their flues come out side by side
+    const stacks = sort === SORT.FLATS ? clamp(Math.round(homes / floors * 0.8), 2, 9) : sort === SORT.WOOD ? clamp(Math.round(area / 75 + span(-0.4, 0.6)), 1, 4) : 1 + (R() < 0.3);
+    for (let i = 0; i < stacks; i++) {
+      const c = R(), f = floors >= 3 ? 'flue_trio' : floors === 2 ? 'flue_twin' : 'flue_furnace', name = sort === SORT.ROW ? c < 0.45 ? 'flue_furnace' : c < 0.8 ? 'flue_heater' : 'flue_clay' : sort === SORT.CONDO ? c < 0.5 ? 'flue_heater' : c < 0.7 ? 'flue_twin' : 'vent_mushroom' : c < 0.42 ? f : c < 0.56 ? 'flue_clay' : c < 0.68 ? 'flue_tees' : c < 0.8 ? 'flue_furnace' : c < 0.92 ? 'flue_group' : 'flue_heater';
+      const t = atEdge(name, { s: [1, name.startsWith('flue_t') || name === 'flue_clay' ? span(0.7, 1.12) : span(0.8, 1.1), 1] }) ?? open('flue_heater', { s: tall(0.85, 1.15) }); if (!t) continue; t.warm = 1; if (name === 'flue_clay' && R() < 0.6) beside(t, 'flue_clay', { far: [0.12, 0.3], s: tall(0.7, 1.05) });
+      for (let j = 0, n = 1 + (R() < 0.7) + (R() < 0.35); j < n; j++) beside(t, one(['vent_pipe', 'vent_pipe', 'vent_pipe_white', 'vent_pipe_tall', 'vent_mushroom', 'vent_gooseneck']), { far: [0.12, 1.1], s: tall(0.6, 1.5) });
+    }
+  }
+  // ---- the pipes that air the drains stand about by themselves
+  R = row(SALT.pipe);
+  const drains = sort > 3 ? 3 + few(4, 0.5) + Math.floor(area / 220) : Math.round(clamp(1 + homes * 0.5, 1, sort === SORT.FLATS ? 16 : 5) * span(0.7, 1.3));
+  if (area > 9) for (let i = 0; i < Math.min(24, drains); i++) { const t = R() < 0.55 ? atEdge(one(['vent_pipe', 'vent_pipe_white', 'vent_pipe_tall', 'vent_pipe']), { off: 0.1, s: tall(0.6, 1.6) }) : open(one(['vent_pipe', 'vent_pipe', 'vent_pipe_white', 'vent_pipe_tall', 'vent_box', 'vent_mushroom']), { s: tall(0.6, 1.5) }); if (t && R() < 0.35) beside(t, one(['vent_pipe', 'vent_pipe_white']), { far: [0.15, 0.6], s: tall(0.6, 1.3) }); }
+  if (area > 30 && R() < 0.3) open(one(['vent_box', 'vent_mushroom', 'vent_turbine', 'vent_gooseneck']));
+  // A turbine for every bay of a workshop, in line
+  if (sort === SORT.WORKS && R() < 0.6) { const t = open('vent_turbine', { s: [1.3, 1.3, 1.3] }); if (t) for (let j = 1, d = span(3.5, 6); j < 5; j++) if (!put('vent_turbine', t.u + d * j * t.q.c, t.v - d * j * t.q.s, t.a, { s: t.s })) break; }
+
+  // ---- slopes: a chimney through the roof, pipes near the ridge, windows and panels lying on it
+  R = row(SALT.slope); if (pitched > 14) {
+    if (homely && old && R() < 0.72) lean(one(['chimney_brick', 'chimney_brick', 'chimney_stucco', 'chimney_metal']), { s: [span(0.8, 1), span(0.75, 1.05), span(0.85, 1)], high: 5, gap: 0.2 });
+    for (let i = 0, n = 1 + few(3, 0.55) + Math.floor(pitched / 130); i < n; i++) { const t = lean(one(['vent_pipe', 'vent_pipe', 'vent_pipe_tall', 'vent_pipe_white', 'flue_heater', 'vent_gooseneck']), { s: tall(0.7, 1.2), high: 3 }); if (t && t.name === 'flue_heater') t.warm = 1; }
+    if (R() < 0.45) for (let i = 0, n = 1 + few(3, 0.5); i < n; i++) lean('vent_box', { flush: true, s: [0.85, 0.6, 0.85], high: 6, where: [0.1, 1] });
+    if (R() < 0.34) for (let i = 0, n = 1 + few(2, 0.45); i < n; i++) lightAt('skylight_flat', [span(0.8, 1.35), 1, span(0.7, 1)], { lean: 1 });
+    if (homely && R() < 0.2) { const t = lean('satellite_dish', { tries: 10 }); if (t) { t.a = south(one([139, 151, 165])); t.air = 1; } }
+    if (!F.tops.suns.length && R() < 0.07) { const t = lean('solar_flush', { flush: true, sun: true, tries: 24, m: 0.4, where: [0, 1] }); if (t) field(t, 'solar_flush', 1.045, 1.725 / Math.hypot(1, Math.tan(t.tilt)), 3 + few(3, 0.5), 2 + few(1, 0.4)); }
+  }
+  // More of the same panels over and on, row by row, as long as they lie wholly on the same slope.
+  function field(t, name, sx, sz, nx, nz) { let n = 1; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { if (!i && !j) continue; const x = i * sx, z = -j * sz, K = KINDS[t.k], q = rect(t.u + x * t.q.c + z * t.q.s, t.v + z * t.q.c - x * t.q.s, K.w - 0.03, K.d / Math.hypot(1, Math.tan(t.tilt)) - 0.03, t.a), f = F.leans(q, 0.2, 0); if (!f) continue; F.take(q, f.y, K.h); thing(t.k, q.u, q.v, f.y, t.a, t.s, q, { tilt: t.tilt, lean: 1 }); n++; } return n; }
+
+  // ---- dishes look at the satellites over the south-east, old aerials at the mast on the hill
+  R = row(SALT.dish); if (area > 16) {
+    if (sort !== SORT.OFFICE) for (let i = 0, n = sort === SORT.FLATS ? Math.floor(R() * R() * clamp(homes / 3, 1, 8)) : sort > 3 ? few(1, 0.25) : (R() < 0.3) + (R() < 0.12) + (china ? (R() < 0.4) : 0); i < n; i++) { const block = R() < 0.4, name = block ? 'dish_blocks' : 'satellite_dish', turn = south(one([139, 139, 151, 165]) + span(-2, 2)), last = out.things.findLast(t => t.name === 'satellite_dish' || t.name === 'dish_blocks'); const t = i && R() < 0.65 ? beside(last, name, { far: [0.05, 0.5], turn }) : placeTurned(name, turn); if (t) t.air = 1; }
+    if (homely && R() < (old ? 0.2 : 0.06)) { const az = Math.atan2(SUTRO[0] - r.o[0], -(SUTRO[1] - r.o[1])), t = placeTurned('aerial', -az - r.a + Math.PI / 2 + span(-0.2, 0.2)); if (t) t.air = 1; }
+  }
+  // ---- panels on one roof in twelve that has none yet, over the back half where nobody walks
+  R = row(SALT.sun); if (homely && area > 45 && !out.decks.length && !F.tops.suns.length && !out.things.some(t => t.name === 'solar_tilt') && R() < 0.1) { let best = null; for (let i = 0; i < 40; i++) { const p = F.points[Math.floor(R() * F.points.length)], w = one([3.6, 5.3, 7.1]), d = one([1.2, 2.5, 3.8, 5.1]), turned = Math.abs(Math.sin(Math.round((-Math.PI - r.a) / (Math.PI / 2)) * Math.PI / 2)) > 0.5, q = rect(p[0], p[1], turned ? d : w, turned ? w : d, 0); if (w * d > area * 0.42 || best && w * d <= best.hw * best.hd * 4) continue; if (F.fits(q, 0.4, 0.25) !== null) best = q; } if (best) panels(best); }
+  // ---- machines
+  R = row(SALT.machine);
+  if (homely && area > 20 && (sort === SORT.CONDO || R() < (sort === SORT.FLATS ? 0.3 : china ? 0.3 : 0.1))) for (let i = 0, n = sort === SORT.CONDO ? 1 + Math.floor(R() * Math.min(5, homes)) : 1 + (R() < 0.3), t = null; i < n; i++) { const name = sort === SORT.CONDO && R() < 0.6 ? 'hvac_unit' : 'ac_split', dye = t?.dye ?? one(KINDS[NUMBER.ac_split].dyes); t = t ? beside(t, KINDS[t.k].name, { far: [0.3, 0.5], dye }) : atEdge(name, { off: 0.25, dye }) ?? open(name, { dye }); if (!t) break; }
+  if (!homely && area > 24) {
+    const hot = sort === SORT.SHOP && (r.shops?.some?.(s => /food|cafe|rest|bar|pizza|bakery|noodle|tea/i.test(s?.trade ?? s?.kind ?? '')) || R() < (china ? 0.75 : 0.5)), big = Math.min(6, Math.round(area / 260));
+    for (let i = 0, n = sort === SORT.SHOP ? +(R() < 0.45) + (area > 200) : sort === SORT.WORKS ? few(2, 0.4) : 1 + big, t = null; i < n; i++) { const dye = t?.dye ?? one(KINDS[NUMBER.rtu].dyes); t = (t && beside(t, 'rtu', { far: [0.8, 1.6], dye })) || open('rtu', { dye, tries: 16, where: [0.25, 1] }); if (t) t.hum = 1; }
+    if (hot) for (let i = 0, n = 1 + few(2, 0.4); i < n; i++) { const t = open('fan_upblast', { where: [0.4, 1] }); if (!t) break; t.greasy = 1; if (R() < 0.35) beside(t, 'duct_elbow', { far: [0.3, 0.8] }); }
+    if (hot || R() < 0.3) for (let i = 0, n = 1 + few(2, 0.5), t = null; i < n; i++) t = (t && beside(t, 'cooler_unit', { far: [0.25, 0.5], dye: t.dye })) || atEdge('cooler_unit', { off: 0.2, dye: one(KINDS[NUMBER.cooler_unit].dyes) });
+    for (let i = 0, n = few(4, 0.45); i < n; i++) atEdge(one(['ac_split', 'ac_split', 'hvac_unit']), { off: 0.25, dye: one(KINDS[NUMBER.ac_split].dyes) }); for (let i = 0, n = few(3, 0.45); i < n; i++) open(one(['vent_mushroom', 'vent_box', 'vent_turbine', 'vent_gooseneck'])); if (R() < 0.5) { const t = atEdge(one(['flue_furnace', 'flue_heater', 'flue_twin'])); if (t) t.warm = 1; }
+  }
+  // ---- what people carry up and leave there
+  R = row(SALT.odds);
+  if (area > 20 && (lived || china) && sort < 5) for (let i = 0, n = china ? Math.floor(R() * 4.4) : Math.floor(R() * 3); i < n; i++) { const t = atEdge(one(china ? ['pots_herbs', 'pots_herbs', 'pots_herbs', 'pot_shrub', 'buckets', 'folding_chair', 'planter_long', 'stool'] : ['pot_shrub', 'planter_long', 'pots_herbs']), { off: 0.08, like: { p: 1, a: 1, o: 1, f: 0.5, wall: 1 }, back: 0, stray: 0.5 }); if (t && china && R() < 0.5) beside(t, one(['pots_herbs', 'pot_shrub', 'buckets', 'stool']), { far: [0.03, 0.3] }); }
+  if (area > 20 && R() < 0.13) (R() < 0.5 ? atEdge : open)(one(['ladder_flat', 'boards', 'boards', 'roof_rolls', 'buckets', 'ball', 'ball', 'folding_chair', 'folding_chair']), R() < 0.5 ? { off: 0.1, turn: Math.PI / 2 * +(R() < 0.7) } : {});
+  R = row(SALT.lay); lay(out, F, R, r);
+  // Colours that nobody has asked for yet
+  dye(); return out;
+
+  function dye() { for (const t of out.things) { const d = KINDS[t.k].dyes; if (d && d !== 'own' && !t.dye) t.dye = d === 'wall' ? F.st.sideCol : d[Math.floor(t.seed * 977 % 1 * d.length)]; } }
+
+  function seen(q) {
+    const w = q.hw * 2, d = q.hd * 2, h = q.h, A = w * d, L = Math.max(w, d), S = Math.min(w, d), x = R(), home = sort < 4, along = w >= d ? Math.PI / 2 : 0, wall = { dye: F.st.sideCol };
+    // A model as large as the box, its z along the longer side; a little smaller each time it does not fit. The boxes of the scan reach over edges and steps, which real things do not: then it stands smaller and a little aside. high: false when its own height is right
+    const as = (name, { o = {}, high = true, to = [L, S], u = q.u, v = q.v, turn = along } = {}) => {
+      const K = KINDS[NUMBER[name]], at = (f, du, dv) => put(name, u + du, v + dv, turn, { s: [clamp(to[1] * f / K.w, 0.6, 2.15), high ? clamp(h / K.h, 0.62, 1.7) : 1, clamp(to[0] * f / K.d, 0.6, 2.15)], m: 0.2, gap: 0.03, ...o });
+      for (let f = 1; f > 0.55; f *= 0.88) { const t = at(f, 0, 0); if (t) return t; } for (const far of [0.25, 0.5, 0.85, 1.3]) for (const f of [0.86, 0.6]) for (let k = 0; k < 8; k++) { const t = at(f, far * Math.cos(k * Math.PI / 4), far * Math.sin(k * Math.PI / 4)); if (t) return t; } return null;
+    };
+    // Long and narrow: a low wall between two roofs or a kerb, on works and offices also a duct of sheet metal
+    const wallish = () => { const K = KINDS[NUMBER.low_wall]; for (let f = 1; f > 0.3; f *= 0.9) for (const e of [0, 0.15, -0.15, 0.3, -0.3, 0.5, -0.5]) { const t = put('low_wall', q.u + (w >= d ? 0 : e), q.v + (w >= d ? e : 0), w >= d ? 0 : Math.PI / 2, { s: [L * f / K.w, clamp(h / K.h, 0.3, 2), 1], m: 0.2, gap: 0.02, ...wall }); if (t) return t; } return null; };
+    // Several in a line along the longer side, each about so long.
+    const line = (name, each, o = {}) => { const n = clamp(Math.round(L / each), 1, 9), long = L / n, out = []; for (let i = 0; i < n; i++) { const e = (i + 0.5) * long - L / 2, t = as(name, { ...o, to: o.across ? [S, long - 0.16] : [long - 0.16, S], u: q.u + (w >= d ? e : 0), v: q.v + (w >= d ? 0 : e), turn: along + (o.across ? Math.PI / 2 : 0) }); if (t) out.push(t); } return out; };
+    const light = t => { for (const b of Array.isArray(t) ? t : [t]) if (b) b.lit = sort === SORT.FLATS || floors > 2 && x < 0.5 ? LIT.STAIR : LIT.ROOM; return t; };
+    if (L / S > 3.4 && S < 1 && L > 2.1) { if (!home && h < 0.9 && x < 0.6) { const t = line('duct_run', 1.2, { across: 1, high: false }); if (t.length) return t; } return wallish(); }
+    if (A < 0.75 && h > 0.75) return home && old ? as(x < 0.42 ? 'chimney_brick' : x < 0.7 ? 'chimney_stucco' : x < 0.84 ? 'chimney_metal' : 'flue_twin') : as(x < 0.4 ? 'flue_twin' : x < 0.7 ? 'flue_heater' : home ? 'chimney_metal' : 'duct_elbow', { high: x < 0.7 });
+    if (A < 0.6) return as(h > 0.55 ? x < 0.4 ? 'vent_turbine' : x < 0.7 ? 'flue_heater' : 'vent_gooseneck' : x < 0.5 ? 'vent_box' : x < 0.8 ? 'vent_mushroom' : 'vent_gooseneck', { high: h > 0.3 });
+    if (h < 0.75 && A < 4) { if (!home && x < 0.45) { const t = as(x < 0.2 ? 'cooler_unit' : x < 0.33 ? 'hvac_unit' : 'fan_upblast', { high: false, o: { dye: x < 0.2 ? '#a9a79c' : undefined } }); if (t && t.name === 'fan_upblast') t.greasy = sort === SORT.SHOP ? 1 : 0; return t; } return light(h > 0.5 && L > 1.3 && x < 0.55 ? as('skylight_pitched', { high: false }) : L / S > 1.5 || x > 0.72 ? L > 2.2 ? line('skylight_flat', 1.5, { high: false }) : as('skylight_flat', { high: false }) : as('skylight_dome', { high: false })); }
+    if (h < 0.75) { if (A > 5 && x < (home ? 0.5 : 0.35)) return panels(q, L, S); return light(S > 1.9 && x < 0.75 ? line('skylight_pitched', 3.0, { high: false }) : line(x < 0.88 ? 'skylight_dome' : 'skylight_flat', 1.6, { high: false, across: x >= 0.88 })); }
+    if (!home) { if (A > 2) return line('rtu', 3.1, { o: { dye: one(KINDS[NUMBER.rtu].dyes) }, across: 1, high: A < 9 }).forEach(t => { t.hum = 1; }); return as(x < 0.4 ? 'hvac_unit' : x < 0.65 ? 'cooler_unit' : x < 0.85 ? 'duct_elbow' : 'chimney_metal', { high: x > 0.65, o: x >= 0.4 && x < 0.65 ? { dye: '#a9a79c' } : {} }); }
+    if (A < 1.6 && old && x < 0.45) return as(x < 0.25 ? 'chimney_brick' : 'chimney_stucco'); if (A < 2.2 && x < 0.62) return as('hvac_unit', { high: false });
+    if (S > 1.25 && A > 2 && (A > 9 || x < 0.4)) return light(A > 10 && L > 5.4 ? line('skylight_lantern', 4.2, { o: wall }) : as('skylight_lantern', { o: wall })); const t = as('stair_head', { o: wall, turn: along + (x < 0.7 ? 0 : Math.PI) }); if (t && !out.hatch && !F.sheds.length) out.hatch = t; return t;
+  }
+  // Solar panels in rows, tipped towards the south, their long sides across.
+  function panels(q, L, S) {
+    const K = KINDS[NUMBER.solar_tilt], a = Math.round((-Math.PI - r.a) / (Math.PI / 2)) * Math.PI / 2, turned = Math.abs(Math.sin(a)) > 0.5, W = turned ? q.hd * 2 : q.hw * 2, D = turned ? q.hw * 2 : q.hd * 2, nx = Math.max(1, Math.floor((W + 0.1) / (K.w + 0.02))), nz = Math.max(1, Math.floor((D + 0.3) / (K.d + 0.26))); void L; void S; let n = 0;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = (i - (nx - 1) / 2) * (K.w + 0.02), z = (j - (nz - 1) / 2) * (K.d + 0.26); if (put('solar_tilt', q.u + x * Math.cos(a) + z * Math.sin(a), q.v + z * Math.cos(a) - x * Math.sin(a), a, { m: 0.2, gap: 0 })) n++; } return n;
+  }
+  function placeTurned(name, turn) { const K = KINDS[NUMBER[name]]; for (let i = 0; i < 10; i++) { const e = edge({ p: 1.2, a: 1.2, o: 1.6, drop: 0.6, well: 0.4, f: 0.12 }); if (!e) break; const p = F.by(e, span(0.4, e.L - 0.4), WALL + 0.12 + K.d * 0.62 + R() * R() * 1.2), t = put(name, ...p, turn); if (t) { t.e = e; return t; } } return open(name, { turn }); }
+}
+
+// ---- terraces: boards on a frame, a railing on the open sides, and what one needs to sit there
+const LOOKS = [{ boards: '#8f887c', rail: 'wood', c: '#8f8576' }, { boards: '#7c5b43', rail: 'wood', c: '#7a5a42' }, { boards: '#77403a', rail: 'wood', c: '#d2cfc5' }, { boards: '#a08463', rail: 'steel', c: '#2b2d2e' }, { boards: '#756c61', rail: 'steel', c: '#3b3d3c' }, { boards: '#8b8a86', rail: 'cable', c: '#3a3c3d' }, { boards: '#a98f6d', rail: 'cable', c: '#4a4c4d' }, { boards: '#8a8073', rail: 'wood', c: '#cfcabd' }];
+const CHAIRS = ['deck_adirondack_red', 'deck_adirondack_teal', 'deck_adirondack_yellow', 'deck_adirondack_white'];
+function terrace(out, F, R, r, sort, china, put, thing) {
+  const luck = R(), high = clamp((r.y + (F.points[0]?.[2] ?? 0) - 32) / 45, 0, 1), chance = [0.09, 0.07, 0.12, 0.42, 0.04, 0.06, 0, 0.02][sort] * (china ? 0.5 : 1) * (1 + 1.5 * high); if (luck > chance || F.area < 26) return; const span = (a, b) => a + (b - a) * R(), one = l => l[Math.floor(R() * l.length)], way = F.sheds[0] ?? out.hatch;
+  let best = null; for (const [w, d] of [[7.2, 5.0], [6.4, 4.8], [5.2, 4.2], [4.4, 3.6], [3.6, 3.0], [3.0, 2.6]]) { if (w * d > F.area * 0.5) continue; for (let i = 0; i < 18; i++) { const p = F.points[Math.floor(R() * F.points.length)], turned = R() < 0.5, q = rect(p[0], p[1], turned ? d : w, turned ? w : d, 0), y = F.fits(q, 0.32, 0.3); if (y === null) continue; const near = way ? Math.hypot(way.u - q.u, way.v - q.v) : 0, sc = -near * 0.12 + (p[3] > 0.6 ? 0.4 : p[3] < 0.35 ? 0.3 : 0) + R() * 0.5; if (!best || sc > best.sc) best = { sc, q, y }; } if (best) break; } if (!best) return;
+  const { q, y } = best, W = q.hw * 2, D = q.hd * 2, look = LOOKS[Math.floor(R() * LOOKS.length)], top = y + 0.16, deck = { u: q.u, v: q.v, w: W, d: D, y: top, look, lamps: R() < 0.5, seed: R(), q }; F.take(q, y, 1.2); q.deck = 1; out.decks.push(deck);
+  thing(NUMBER.deck_floor, q.u, q.v, y, 0, [W, 1, D], q, { dye: look.boards, piece: 1 });
+  // The railing goes round it; it leaves a gap towards the way up, and is not needed at a wall.
+  const go = way ? [way.u - q.u, way.v - q.v] : [0, -1], sides = [[1, 0, q.hd, W], [0, -1, q.hw, D], [-1, 0, q.hd, W], [0, 1, q.hw, D]].map(([tu, tv, off, L]) => ({ tu, tv, nu: tv, nv: -tu, off: off - 0.07, L: L - 0.14 })); for (const s of sides) { s.nu = -s.tv; s.nv = s.tu; const e = [q.u + s.nu * (s.off + 0.55), q.v + s.nv * (s.off + 0.55)]; s.wall = [-0.3, 0.3].every(f => { const p = [e[0] + s.tu * s.L * f, e[1] + s.tv * s.L * f], h = F.level(...p); return h === null ? false : h > y + 1; }) || F.sheds.some(b => Math.abs(b.u - e[0]) < b.hw + 0.2 && Math.abs(b.v - e[1]) < b.hd + 0.2); s.gate = 0; } const gate = sides.filter(s => !s.wall).sort((a, b) => (b.nu * go[0] + b.nv * go[1]) - (a.nu * go[0] + a.nv * go[1]))[0]; if (gate) gate.gate = 1;
+  const rail = NUMBER['rail_' + look.rail]; for (const s of sides) { if (s.wall) continue; const n = Math.max(2, Math.round(s.L / 1.3)), m = s.L / n, g = s.gate ? Math.floor(R() * n) : -1, a = Math.atan2(-s.tv, s.tu); for (let i = 0; i < n; i++) { const x = -s.L / 2 + (i + 0.5) * m, at = e => [q.u + s.nu * s.off + s.tu * (x + e), q.v + s.nv * s.off + s.tv * (x + e)]; if (i === g) { const p = at(-m / 2); thing(NUMBER.rail_post, ...p, top, a, [1, 1, 1], rect(...p, 0.1, 0.1), { dye: look.c, piece: 1 }); continue; } const p = at(0); thing(rail, ...p, top, a, [m / 1.2, 1, 1], rect(...p, m, 0.1, a), { dye: look.c, piece: 1 }); } if (n - 1 === g || s === sides.at(-1) || sides[(sides.indexOf(s) + 1) % 4].wall) { const p = [q.u + s.nu * s.off + s.tu * s.L / 2, q.v + s.nv * s.off + s.tv * s.L / 2]; thing(NUMBER.rail_post, ...p, top, a, [1, 1, 1], rect(...p, 0.1, 0.1), { dye: look.c, piece: 1 }); } }
+  // ---- furniture, in a small world of its own: x along u, z along v from the middle of the boards
+  const had = [], on = (name, x, z, a, { s = [1, 1, 1], gap = 0.04, tight = false } = {}) => { const k = NUMBER[name], K = KINDS[k], b = rect(x, z, K.w * s[0], K.d * s[2], a), ex = Math.abs(b.c) * b.hw + Math.abs(b.s) * b.hd, ez = Math.abs(b.s) * b.hw + Math.abs(b.c) * b.hd; if (Math.abs(x) + ex > q.hw - 0.16 || Math.abs(z) + ez > q.hd - 0.16) return null; if (!tight && had.some(o => !clearOf(b, o, gap))) return null; had.push(b); const t = thing(k, q.u + x, q.v + z, top, a, s, rect(q.u + x, q.v + z, K.w * s[0], K.d * s[2], a), { piece: 1 }); return t; }, clearOf = (A, B, g) => { const x = Math.abs(A.u - B.u), y = Math.abs(A.v - B.v); return x > Math.abs(A.c) * A.hw + Math.abs(A.s) * A.hd + Math.abs(B.c) * B.hw + Math.abs(B.s) * B.hd + g || y > Math.abs(A.s) * A.hw + Math.abs(A.c) * A.hd + Math.abs(B.s) * B.hw + Math.abs(B.c) * B.hd + g; };
+  const spot = (kind, x, z, a, o = {}) => out.spots.push({ kind, u: q.u + x, v: q.v + z, y: top, a, ...o }), mood = R(), small = Math.min(W, D) < 3.1;
+  if (mood < 0.45 && !small) { // a table with chairs, now and then under an umbrella
+    const along = W > D ? 0 : Math.PI / 2, x0 = span(-0.4, 0.4) * (q.hw - 1.4), z0 = span(-0.4, 0.4) * (q.hd - 1.4), c = Math.cos(along), s = Math.sin(along); if (on('deck_table', x0, z0, along, { gap: 0.8 })) for (const [i, j] of [[-0.38, -1], [0.38, -1], [-0.38, 1], [0.38, 1]]) { if (R() < 0.18) continue; const x = i + span(-0.04, 0.04), z = j * span(0.7, 0.86), X = x0 + x * c + z * s, Z = z0 + z * c - x * s, a = along + (j > 0 ? 0 : Math.PI) + span(-0.16, 0.16), t = on('deck_chair', X, Z, a, { tight: true }); if (t) spot('sit', X, Z, a, { seat: 0.51, at: 'table' }); }
+    if (R() < 0.42) { const t = on(one(['deck_umbrella', 'deck_umbrella_green', 'deck_umbrella_closed']), x0, z0, 0, { tight: true }); if (t) t.shade = 1; }
+  } else if (mood < 0.78) { // two chairs that look at the view
+    const side = one(sides.filter(s => !s.gate && !s.wall).length ? sides.filter(s => !s.gate && !s.wall) : sides), a = Math.atan2(-side.nu, -side.nv), kind = R() < 0.7 ? one(CHAIRS) : 'deck_lounger', back = side.off - (kind === 'deck_lounger' ? 1.35 : 0.95); for (const e of [-0.55, 0.55]) { const x = side.nu * back + side.tu * e, z = side.nv * back + side.tv * e, t = on(kind, x, z, a + (kind === 'deck_lounger' ? 0 : e * 0.25)); if (t) spot(kind === 'deck_lounger' ? 'lie' : 'sit', x, z, t.a, { seat: kind === 'deck_lounger' ? 0.38 : 0.36, at: 'view' }); }
+  } else for (let i = 0, n = 1 + Math.floor(R() * 3); i < n; i++) { const x = span(-0.7, 0.7) * q.hw, z = span(-0.7, 0.7) * q.hd, a = span(-3.1, 3.1), t = on(R() < 0.6 ? 'folding_chair' : 'deck_chair', x, z, a); if (t) spot('sit', x, z, a, { seat: 0.45, at: 'open' }); }
+  // plants and the grill along the railing, their backs to it
+  const alongside = name => { const K = KINDS[NUMBER[name]]; for (let i = 0; i < 6; i++) { const s = one(sides), e = span(-0.5, 0.5) * (s.L - K.w - 0.1), b = s.off - 0.12 - K.d / 2, x = s.nu * b + s.tu * e, z = s.nv * b + s.tv * e, a = Math.atan2(s.nu, s.nv); if (s.gate && Math.abs(e) < 0.9) continue; const t = on(name, x, z, a); if (t) return [t, s, x, z, a]; } return null; };
+  if (R() < 0.45) { const g = alongside('deck_grill'); if (g) spot('cook', g[2] - g[1].nu * 0.75, g[3] - g[1].nv * 0.75, g[4] + Math.PI); } for (let i = 0, n = 1 + Math.floor(R() * 4); i < n; i++) alongside(one(['planter_long', 'planter_long', 'pot_shrub', 'pot_shrub', 'pots_herbs'])); for (const s of sides) if (!s.wall && R() < 0.6) { const e = span(-0.3, 0.3) * s.L, b = s.off - 0.38, x = s.nu * b + s.tu * e, z = s.nv * b + s.tv * e; if (had.every(o => clearOf(rect(x, z, 0.5, 0.5), o, 0))) spot('stand', x, z, Math.atan2(-s.nu, -s.nv), { at: 'rail' }); }
+}
+
+// ---- what runs over the roof: cables from the dishes and aerials to the nearest edge and down the wall, conduits and gas pipes on blocks of wood
+function lay(out, F, R, r) {
+  const span = (a, b) => a + (b - a) * R(), clear = (a, b, m) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 0.35); let y = null; for (let i = 0; i <= n; i++) { const p = [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n], h = F.level(...p); if (h === null || (y !== null && Math.abs(h - y) > 0.06)) return false; y = h; if (m && F.taken.some(q => q !== m && !q.line && (q.h ?? 1) > 0.05 && !q.keep && Math.abs((p[0] - q.u) * q.c - (p[1] - q.v) * q.s) < q.hw + 0.05 && Math.abs((p[0] - q.u) * q.s + (p[1] - q.v) * q.c) < q.hd + 0.05)) return false; } return true; };
+  for (const t of out.things) {
+    if (!t.air || t.lean || R() < 0.25) continue; const from = [t.u, t.v]; let best = null; for (const e of F.edges) { if (e.k === 'wall' || e.k === 'f' && R() < 0.8) continue; const s = clamp((from[0] - e.a[0]) * e.t[0] + (from[1] - e.a[1]) * e.t[1] + span(-1.5, 1.5), 0.2, e.L - 0.2), p = F.by(e, s, WALL + 0.02), d = Math.hypot(p[0] - from[0], p[1] - from[1]) * (e.k === 'well' ? 0.7 : 1); if (d > 0.5 && (!best || d < best.d) && clear(from, p, t.q)) best = { d, e, s, p }; } if (!best) continue;
+    const { e, s, p } = best, y = t.y, mid = [(from[0] + p[0]) / 2 + span(-0.25, 0.25), (from[1] + p[1]) / 2 + span(-0.25, 0.25)], black = R() < 0.6, c = black ? 0 : 1, top = y + (e.k === 'well' || e.k === 'drop' ? 0.2 : Math.min(1.2, Math.max(0.12, e.over < 2.5 ? e.over : 0.3))) + 0.02, over = F.by(e, s, -0.03), low = F.by(e, s, -0.04); const pts = [[...from, y + 0.03], [...mid, y + 0.012], [...p, y + 0.015], [...p, top], [...over, top], [...low, top - span(0.8, 3)]]; if (e.k === 'p' && e.over > 0.5) pts.length = 3;
+    for (let i = 0; i + 1 < pts.length; i++) out.lines.push({ a: pts[i], b: pts[i + 1], r: 0.0045, c, dip: 0 });
+  }
+  // A pipe on blocks runs square to the walls, from one of the flues or machines towards an edge.
+  const from = out.things.filter(t => !t.lean && !t.piece && (t.warm || KINDS[t.k].group === 'machine')); if (from.length && R() < 0.5) for (let i = 0; i < 6; i++) {
+    const t = from[Math.floor(R() * from.length)], ax = R() < 0.5, dir = R() < 0.5 ? -1 : 1, L = span(3, 9), side = 0.35 + (ax ? t.q.hd : t.q.hw) * 1.1, a = [t.u + (ax ? 0 : side), t.v + (ax ? side : 0)], b = [a[0] + (ax ? dir * L : 0), a[1] + (ax ? 0 : dir * L)]; if (F.fits(rect((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ax ? L + 0.4 : 0.4, ax ? 0.4 : L + 0.4), WALL, 0.04) === null) continue; const h = 0.12, gas = R() < 0.4, n = Math.max(2, Math.round(L / 1.6)), rr = gas ? 0.021 : 0.014, c = gas ? 2 : 3;
+    out.lines.push({ a: [...a, t.y + h], b: [...b, t.y + h], r: rr, c, dip: 0 }); out.lines.push({ a: [...a, t.y + h], b: [...a, t.y + 0.01], r: rr, c, dip: 0 }); if (R() < 0.6) out.lines.push({ a: [...b, t.y + h], b: [...b, t.y + 0.01], r: rr, c, dip: 0 });
+    for (let k = 0; k <= n; k++) { const f = (k + 0.15) / (n + 0.3), u = a[0] + (b[0] - a[0]) * f, v = a[1] + (b[1] - a[1]) * f; out.things.push({ k: NUMBER.post_block, name: 'post_block', u, v, y: t.y, a: ax ? 0 : Math.PI / 2, s: [1, 1, 1], q: { ...rect(u, v, 0.14, 0.32, ax ? 0 : Math.PI / 2), line: 1 }, seed: R(), piece: 1 }); } F.taken.push({ ...rect((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ax ? L : 0.2, ax ? 0.2 : L), y: t.y, h: 0.15, line: 1 }); break; }
+}
