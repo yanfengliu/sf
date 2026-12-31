@@ -100,10 +100,16 @@ export function pose(R, bird, s, p) {
   const seed = s.seed | 0, o = { power: clamp(s.power ?? 0.6, 0, 1), calm: clamp(s.calm ?? 0, 0, 1) }; p.fill(0); (DO[s.move] ?? sit)(p, R, s.beat ?? 0, seed, o); let b = s.from && s.blend > 0 ? min(1, s.blend) : 0;
   if (b) { b = b * b * (3 - 2 * b); C.fill(0); const q = C; (DO[s.from] ?? sit)(q, R, s.was ?? s.beat ?? 0, seed, o); for (let i = 0; i < p.length; i++) p[i] = mix(p[i], q[i], b); }
   if (s.fold > 0) for (const n of ['l', 'r']) { const f = clamp(s.fold, 0, 1); p[P[n + 'arm']] = mix(p[P[n + 'arm']], 0.86, f); p[P[n + 'hand']] = mix(p[P[n + 'hand']], 0.90, f); p[P[n + 'flap']] = mix(p[P[n + 'flap']], 2 * D, f); p[P[n + 'lift']] *= 1 - f; p[P[n + 'blind']] *= 1 - f; }
+  if (s.tuck > 0) tucked(p, clamp(s.tuck, 0, 1));
   if (s.spread != null) p[P.spread] = max(p[P.spread], clamp(s.spread, 0, 1)); if (s.ruffle != null) { p[P.ruffle] = max(p[P.ruffle], s.ruffle); p[P.crown] = max(p[P.crown], s.ruffle * 0.8); } if (s.beak != null) p[P.jaw] = max(p[P.jaw], clamp(s.beak, 0, 1));
   // In a turn the tail is laid over towards it and spread, the inner wing drawn in a little.
   const ly = bird.up[2] * bird.ahead[0] - bird.up[0] * bird.ahead[2], bank = p[P.level] > 0 ? clamp(ly / (hypot(bird.ahead[0], bird.ahead[2]) || 1), -1, 1) : 0; /* above 0: left wing up */ if (bank) { p[P.troll] += bank * 14 * D; p[P.spread] = min(1, p[P.spread] + 0.14 * abs(bank)); p[P.larm] += 0.05 * max(0, -bank); p[P.rarm] += 0.05 * max(0, bank); }
   if (s.look) towards(R, bird, s.look, p, s.gaze ?? 1, s.eye, 0.06 * (1 - o.calm)); if (s.turn) p[P.hyaw] += s.turn; if (s.nod) p[P.hpitch] += s.nod; if (s.tip) p[P.hroll] += s.tip; return p;
+}
+// Wings drawn in for a moment to slip through a gap: elbow and wrist half folded, tips pointing back, what is left of the beat hardly shows, the tail closed. It holds its breath, so to say: nothing carries it, it shoots through and opens again.
+function tucked(p, f) {
+  for (const n of ['l', 'r']) { const to = (k, v, keep = 0.12) => { const i = P[n + k]; p[i] = mix(p[i], v + (p[i] - v) * keep, f); }; to('arm', 0.60); to('hand', 0.66); to('flap', 5 * D); to('sweep', -4 * D); to('lean', 0); to('twist', 0); to('lift', -3 * D); to('load', 0.10); to('blind', 0, 0); to('alula', 0, 0); to('quiver', 0.35); }
+  p[P.spread] = mix(p[P.spread], 0, f); p[P.tpitch] = mix(p[P.tpitch], 1 * D, f * 0.8); p[P.tbend] *= 1 - f; p[P.pitch] = mix(p[P.pitch], 2 * D, f * 0.7);
 }
 // Turns the head to a place in the world. The eyes look sideways: it brings the place some way to one side of the beak, as birds do, and tips the head a little. eye: 'left' or 'right': this eye looks straight at it. rest: how much of its own glances it keeps.
 function towards(R, bird, to, p, k, eye, rest) {

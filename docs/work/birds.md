@@ -18,6 +18,7 @@ B.update(dt, clock);                                   // once per moment, after
 - `perch` (half the thickness of the branch in metres) and `along` (which way it runs) let the toes close round it.
 - Head: `look: [x, y, z]` turns it to a place, `eye: 'left'` or `'right'` lets that eye look straight at it; `turn`, `nod`, `tip` (radians) are added. `calm: 1` stops all glances and all drifting of head and body, only breathing and blinking go on; `lid: 0` stops the blinking too.
 - `lid`, `third` (the inner lid), `pupil`, `ruffle`, `beak`, `spread`, `fold`, `fade`: 0 … 1.
+- `tuck`: 0 … 1, wings half folded and still, the tail closed: how a parrot slips through a gap. `fold` draws the wings in completely, for a dive.
 - `place()` knows eye, eye-left, head, beak, back, breast, wing-left, wing-right, tip-left, tip-right, tail, tail-tip, feet.
 
 Flying: `pilot(way, { seed, kind, leave, land, calm })` returns `t => state`. `way(t)` gives a place; `track([{ t, at }, …])` makes a smooth way through points, `ring({ at, radius, seconds, rise })` one that goes round a place. `leave: { time, at, ahead, along, perch }`: it sits there until its feet let go at `time`. `land: { time, at, ahead, along, perch, acts: [[58.7, 'shake'], …] }`: its feet close at `time`. `at` may be a function of the time when the twig sways. Speeds above 18 m/s count as 18, it leans at most 55 degrees and climbs or dives by at most 35.
