@@ -26,6 +26,9 @@ try {
     const { I, r, mail, answer, step, rest } = city(); I.openings.set(0, 18); step(); assert.equal(mail.length, 1); I.openings.clear(0); answer(); step(); assert.equal(r.air, ''); rest(); assert.equal(r.air, ''); assert.equal(I.queue.length + mail.length, 0); }
   { // Shut while the finished drawing waits in the queue.
     const { I, r, mail, answer, step, rest } = city(); I.openings.set(0, 18); step(); answer(); assert.equal(I.queue.length, 1); I.openings.clear(0); assert.equal(I.queue.length, 0); rest(); assert.equal(r.air, ''); }
+  { // Asked for in every picture, as by a film: made once. When somebody else shuts it meanwhile, it stands open again.
+    const { I, r, mail, answer, step, rest } = city(), say = () => I.openings.set(0, 18, 1, { lift: 0.5, up: 1003 }); say(); step(); assert.equal(mail.length, 1); answer(); for (let k = 0; k < 12; k++) { say(); step(); } assert.equal(r.air, '18:1:0.5:11'); assert.equal(mail.length, 0, 'a room is made anew though nothing has changed');
+    I.openings.clear(0); for (let k = 0; k < 12; k++) { say(); step(); while (mail.length) answer(); } assert.equal(r.air, '18:1:0.5:11', 'the window stays shut that a film asks for in every picture'); I.openings.clear(0); rest(); assert.equal(r.air, ''); }
   { // Opened and shut before anybody has moved: nothing to do.
     const { I, mail, step } = city(); I.openings.set(0, 18).clear(0); step(); assert.equal(mail.length, 0, 'a room is made anew for nothing'); }
   { // A second window is opened while the first is on its way.

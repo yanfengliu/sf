@@ -6,7 +6,7 @@
 //   sf.inside.openings.set(77, 18, 1, { up: 1003 })    a net in strong air falls back once in every 16 s; it goes up at this second of the city's clock (and 16 s later, and so on), is up 1.3 s after it and stays so for 10 s
 //   sf.inside.openings.hem(77, 18, 1005, 1012)         height of the lowest place of that net between two seconds of the clock, metres above the sea
 //   sf.inside.openings.clear(77)                       as it was
-// It can be said at any time, also long before the house is there. A room that already stands is made anew and dissolves over.
+// It can be said at any time, also long before the house is there. A room that already stands is made anew and dissolves over. The same again changes nothing and costs nothing, so a film may say it in every picture.
 import { SPELL, lowest, packed, unpacked } from './draught.js';
 import { netBehind } from './looks.js';
 
@@ -14,7 +14,10 @@ import { netBehind } from './looks.js';
 const named = q => (typeof q !== 'object' ? q : (Array.isArray(q) ? q : [q.x, q.y, q.z]).join());
 export class Airing {
   constructor(it) { this.it = it; this.wishes = new Map(); }
-  set(i, which, k = 1, { lift = 1, up = 0 } = {}) { if (!this.wishes.has(i)) this.wishes.set(i, new Map()); this.wishes.get(i).set(named(which), { which, k: Math.max(0, Math.min(1, k)), lift, u: ((up % SPELL) + SPELL) % SPELL }); this.tell(this.it.houses.get(i)); return this; }
+  set(i, which, k = 1, { lift = 1, up = 0 } = {}) {
+    if (!this.wishes.has(i)) this.wishes.set(i, new Map()); const W = this.wishes.get(i), name = named(which), was = W.get(name), q = { which, k: Math.max(0, Math.min(1, k)), lift, u: ((up % SPELL) + SPELL) % SPELL };
+    if (was && was.k === q.k && was.lift === q.lift && was.u === q.u) return this; W.set(name, q); this.tell(this.it.houses.get(i)); return this;
+  }
   clear(i, which) { const w = this.wishes.get(i); if (which === undefined) this.wishes.delete(i); else w?.delete(named(which)); this.tell(this.it.houses.get(i)); return this; }
   // All windows of a house that is there: [{ no, at: the middle of its opening, out: [x, z] the way out, room, name, k, lift }]
   windows(i) { const h = this.it.houses.get(i), out = []; for (const r of h?.rooms?.values() ?? []) for (const w of r.wins) if (w[6] !== undefined) out.push({ no: w[6], at: w.slice(0, 3), out: [w[3], w[4]], room: r.id, name: r.name, k: h.air?.get(w[6])?.k ?? 0, lift: h.air?.get(w[6])?.lift ?? 0 }); return out; }
