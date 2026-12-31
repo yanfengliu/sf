@@ -33,7 +33,7 @@ export class Plume {
     const d = this.dir ?? [0, 1, 0], l = hypot(...d) || 1, h = hypot(d[0], d[2]); this.dir = d.map(v => v / l); /* what blows sideways comes out of a wall, and no wind blows into a wall: there it runs along it (face: which way the wall looks) */ this.face = h > 0.5 * l ? [d[0] / h, d[2] / h] : null; this.slow = 3.2 * this.r / this.out; /* b squared: the jet loses its speed over a few widths of its mouth */ this.b = sqrt(this.slow); this.age = new Float64Array(NODES); this.set(1);
   }
   // The weather of the hour: warm dry air swallows steam sooner. cold: chill() of the hour
-  set(cold) { const c = 1 - this.cool * (1 - cold); if (c === this.c) return; this.c = c; this.T = this.life * (0.35 + 0.65 * c); for (let i = 0; i < NODES; i++) this.age[i] = this.T * (i / (NODES - 1)) ** SPAN; const [, , , R] = this.free(this.T); this.R0 = 1.25 * this.r; this.gone = (this.R0 / R) ** THIN; }
+  set(cold) { const c = 1 - this.cool * (1 - cold); if (c === this.c) return; this.c = c; this.wet = this.cool > 0.8 ? 1 : 0.42 + 0.58 * cold; /* what leaves a kitchen is as moist at noon, but less of it turns white */ this.T = this.life * (0.35 + 0.65 * c); for (let i = 0; i < NODES; i++) this.age[i] = this.T * (i / (NODES - 1)) ** SPAN; const [, , , R] = this.free(this.T); this.R0 = 1.25 * this.r; this.gone = (this.R0 / R) ** THIN; }
   // Without any wind: how far out of the mouth after so many seconds, and how wide
   free(t) { const j = 2 * this.b * this.out * (sqrt(t + this.slow) - this.b), up = this.lift * t * t / (t + 0.6), [a, b, c] = this.dir; return [a * j, b * j + up, c * j, 1.25 * this.r + this.wide * (j + up) + 0.05 * t]; }
   // The wind at its mouth at a second of the clock, from a table of moments BEAT apart, so that each is worked out once
@@ -55,6 +55,8 @@ export class Plume {
       out[o + i * 4] = X + n1 * e; out[o + i * 4 + 1] = y + n3 * e * 0.7; out[o + i * 4 + 2] = Z + n2 * e; out[o + i * 4 + 3] = r; out[p + i * 4] = (this.R0 / r) ** THIN * this.breath(left); out[p + i * 4 + 1] = a; out[p + i * 4 + 2] = 0; out[p + i * 4 + 3] = 0; }
   }
 }
+// A ball round all places of a plume with their width, in metres of the city: middle and radius
+export function ball(a, o, to, at) { let x = 0, y = 0, z = 0, r = 0; for (let i = 0; i < NODES; i++) { x += a[o + i * 4] / NODES; y += a[o + 1 + i * 4] / NODES; z += a[o + 2 + i * 4] / NODES; } for (let i = 0; i < NODES; i++) r = max(r, hypot(a[o + i * 4] - x, a[o + 1 + i * 4] - y, a[o + 2 + i * 4] - z) + 1.1 * a[o + 3 + i * 4]); a[to] = at[0] + x; a[to + 1] = at[1] + y; a[to + 2] = at[2] + z; a[to + 3] = r * 1.01 + 0.02; }
 // A box with slanting sides round all places of a plume, its long way from the mouth to the end. a: where nodes() has written its row, from o on; the eight corners, in metres of the city, go to `to`
 export function hull(a, o, to, at) {
   const n = NODES, x = i => a[o + i * 4], y = i => a[o + 1 + i * 4], z = i => a[o + 2 + i * 4], R = i => a[o + 3 + i * 4] * 1.12; let X = x(n - 1) - x(0), Y = y(n - 1) - y(0), Z = z(n - 1) - z(0); const L = hypot(X, Y, Z) || 1; X /= L; Y /= L; Z /= L; let sx = -Z, sy = 0, sz = X, l = hypot(sx, sz); if (l < 1e-3) { sx = 1; sz = 0; l = 1; } sx /= l; sz /= l; const tx = Y * sz - Z * sy, ty = Z * sx - X * sz, tz = X * sy - Y * sx; // s x t = way

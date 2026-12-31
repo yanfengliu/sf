@@ -12,10 +12,10 @@ import { VIEW } from '../../../engine/renderer.js';
 import { SHADOW } from '../../../engine/shadows.js';
 import { AERIAL, LUX, SKY_SAMPLE } from '../../../engine/sky.js';
 import { guard } from './guard.js';
-import { NODES, Plume, SPAN, chill, hull, working } from './plume.js';
+import { NODES, Plume, SPAN, ball, chill, hull, working } from './plume.js';
 
 export const MOST = 56, REACHES = 420; // plumes in one picture; metres from which the largest are drawn
-const WIDE = 32, HEAD = NODES + 2, HULL = HEAD + 3, LEVELS = 10, FIRST = 1 / 64, num = v => (Number.isInteger(v) ? v + '.0' : String(v)); // tPlume, two rows for each plume. First row: a place before the mouth, NODES places with their radius, one after the end; three texels for the plume as a whole; the eight corners of its hull. Second row: how thick it is at each place
+const WIDE = 32, HEAD = NODES + 2, HULL = HEAD + 3, ROUND = HULL + 8, LEVELS = 10, FIRST = 1 / 64, num = v => (Number.isInteger(v) ? v + '.0' : String(v)); // tPlume, two rows for each plume. First row: a place before the mouth, NODES places with their radius, one after the end; three texels for the plume as a whole; the eight corners of its hull; a ball round all of it. Second row: how thick it is at each place
 // Billows without seams, 64 x 64 x 64: r rounded heads with creases between them, g the same finer, b and a two ways aside
 const BILLOWS = /* glsl */`
 in vec2 vUv; out vec4 o; uniform float uLayer; const float N = 64.0;
@@ -37,9 +37,9 @@ void main() {
     for (int j = 0; j < n; j++) { int k = first + j, i = int(texelFetch(tLampList, ivec2(k & 2047, k >> 11), 0).r); vec4 H = headOf(i); vec3 l = H.xyz - p; float r2 = dot(l, l), t = r2 / ${num(REACH * REACH)}; if (t > 1.0) continue; vec4 K = kindOf(i); float on = lampOn(K.y); if (on <= 0.0) continue; t = 1.0 - t * t; vec3 L = l * inversesqrt(max(r2, 1e-4)); float E = on * t * t * sent(H, K, -L) / max(r2, 0.4); sum += uTone[int(K.z) >> 3] * E; way += L * E; all += E; } } }
   o1 = vec4(sum * uGain, 1.0); o2 = vec4(all > 0.0 ? way / all : vec3(0.0), 1.0); }`;
 
-const VERT = /* glsl */`precision highp float; precision highp int; precision highp sampler2D; in vec3 position; uniform mat4 projectionMatrix, viewMatrix; uniform sampler2D tPlume; flat out int vRow; void main() { vRow = gl_InstanceID; gl_Position = projectionMatrix * viewMatrix * vec4(texelFetch(tPlume, ivec2(${HULL} + gl_VertexID, gl_InstanceID * 2), 0).xyz + position * 0.0, 1.0); }`;
+const VERT = /* glsl */`precision highp float; precision highp int; precision highp sampler2D; in vec3 position; uniform mat4 projectionMatrix, viewMatrix; uniform vec3 uCam; uniform sampler2D tPlume; flat out int vRow; flat out float vNear; void main() { vRow = gl_InstanceID; vec4 b = texelFetch(tPlume, ivec2(${ROUND}, gl_InstanceID * 2), 0); vNear = length(b.xyz - uCam) - b.w; gl_Position = projectionMatrix * viewMatrix * vec4(texelFetch(tPlume, ivec2(${HULL} + gl_VertexID, gl_InstanceID * 2), 0).xyz + position * 0.0, 1.0); }`;
 const FRAG = COMMON + GAIN + VIEW + SKY_SAMPLE + AERIAL + SHLIGHT + /* glsl */`
-flat in int vRow; out vec4 o; uniform highp sampler2D tPlume; uniform sampler2D tSun, tLamp, tWay, tAround; uniform sampler3D tBillow; uniform float uPhase[${LEVELS}]; uniform vec2 uDrift; uniform float uPx, uDusk; // uPhase: how far each size of eddies has come at the mouth; uDrift: where the wind blows; uPx: width of a pixel one metre away
+flat in int vRow; flat in float vNear; out vec4 o; uniform highp sampler2D tPlume; uniform sampler2D tSun, tLamp, tWay, tAround; uniform sampler3D tBillow; uniform float uPhase[${LEVELS}]; uniform vec2 uDrift; uniform float uPx, uDusk; // uPhase: how far each size of eddies has come at the mouth; uDrift: where the wind blows; uPx: width of a pixel one metre away
 const float LAST = ${num(NODES - 1)}, ACROSS = 2.3; // so many radii to one cube of billows
 float ahead(float c, float g) { float g2 = g * g; return (1.0 - g2) * 0.0795775 / pow(max(1.0 + g2 - 2.0 * g * c, 1e-3), 1.5); }
 float phase(float c) { return 0.55 * ahead(c, 0.80) + 0.45 * ahead(c, 0.12); } // droplets send most of the light on nearly straight: against the sun and before a lamp steam shines
@@ -52,7 +52,7 @@ float seen(float x, float gone) { return x * x / (x + gone + 1e-5); }
 void main() {
   // A: middle of the mouth, seconds the plume lasts. B: droplets (what stops light, a metre), what the air swallows, chance number, radius of the mouth. C: metres until it turns white, share of the sky, how much of it is shown, length of a step in radii
   int row = vRow * 2; vec4 A = texelFetch(tPlume, ivec2(${HEAD}, row), 0), B = texelFetch(tPlume, ivec2(${HEAD + 1}, row), 0), C = texelFetch(tPlume, ivec2(${HEAD + 2}, row), 0);
-  vec2 uv = gl_FragCoord.xy / uRes; vec3 ray = rayAt(uv); float rl = length(ray); vec3 d = ray / rl, eye = uCam - A.xyz; float z = texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r, end = z > 0.0 ? linZ(z) * rl : 1e6;
+  vec2 uv = gl_FragCoord.xy / uRes; vec3 ray = rayAt(uv); float rl = length(ray); vec3 d = ray / rl, eye = uCam - A.xyz; float z = texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r, end = z > 0.0 ? linZ(z) * rl : 1e6; if (end < vNear) discard; /* a house stands before all of it */
   // From where to where the ray can meet it: the balls round its places
   vec2 s = vec2(1e6, 0.0); for (int i = 1; i <= ${NODES}; i++) { vec4 n = texelFetch(tPlume, ivec2(i, row), 0); vec3 m = eye - n.xyz; float b = dot(m, d), h = b * b - dot(m, m) + n.w * n.w * 1.21; if (h > 0.0) { h = sqrt(h); s = vec2(min(s.x, -b - h), max(s.y, -b + h)); } }
   s = vec2(max(s.x, 0.0), min(s.y, end)); if (s.y <= s.x) discard;
@@ -119,7 +119,7 @@ export class Steam {
     this.around.value = this.e.lamps?.pass?.uniforms.tAround?.value ?? this.none;
     list.forEach((p, i) => {
       const o = i * 2 * WIDE * 4, q = o + WIDE * 4, N = NODES; p.nodes(t, W, a, o + 4, q + 4); for (const b of [o, q]) for (let k = 0; k < 4; k++) { a[b + k] = 2 * a[b + 4 + k] - a[b + 8 + k]; a[b + (N + 1) * 4 + k] = 2 * a[b + N * 4 + k] - a[b + (N - 1) * 4 + k]; } a[o + 3] = Math.max(0.5 * a[o + 7], a[o + 3]);
-      const h = o + HEAD * 4, step = Math.min(0.62, 0.27 + 0.0045 * p.d); a.set([...p.at, p.T, p.thick / (2 * p.r), p.gone * 1.6 / 1.0, (p.seed * 0.618034) % 1, p.r, p.clear, p.sky, Math.min(1, p.show), step], h); hull(a, o + 4, o + HULL * 4, p.at);
+      const h = o + HEAD * 4, step = Math.min(0.62, 0.27 + 0.0045 * p.d); a.set([...p.at, p.T, p.thick * p.wet / (2 * p.r), p.gone * 1.6 / 1.0, (p.seed * 0.618034) % 1, p.r, p.clear, p.sky, Math.min(1, p.show), step], h); hull(a, o + 4, o + HULL * 4, p.at); ball(a, o + 4, o + ROUND * 4, p.at);
     }); this.table.needsUpdate = true;
   }
   // After the shadows of this picture are drawn, before anything else
