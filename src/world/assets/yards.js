@@ -13,7 +13,7 @@ import { guard } from './yards/guard.js';
 import { ROWS, Pose } from './yards/pose.js';
 import { SAMPLES, hangs } from './yards/rope.js';
 import { Steam } from './yards/steam.js';
-import { Things, VENT, boxes, home, stuff } from './yards/things.js';
+import { Things, boxes, home, stuff } from './yards/things.js';
 
 export const RANGE = 230; // metres: further off nobody can tell what hangs there
 const LINES = 40, PIECES = 512, PARTS = [3, 1, 0.5, 0.25], STEPS = [0.0026, 0.010, 0.030], SHADE = 110, CALM = 0.8; // parts: see surface() in draw.js; steps: from so many metres to a pixel on the next one does; SHADE: so near, a line outside the picture is drawn if its shadow may fall into it; CALM: so many pixels a spot of cloth may be off, at worst
@@ -29,7 +29,7 @@ export class Yards {
   async open(url, { soft = false, ground, roofs, now } = {}) {
     const e = this.e, pose = this.pose = new Pose(e); this.roofs = roofs; this.now = now; const there = await pose.open(url, soft); if (there) await this.cloth(soft); else console.error(`[sf] washing: public/world/yards.bin ${pose.why}. No washing hangs, only the roofs steam, and nothing stands in most yards`);
     // Steam: what the file lists, and what comes with the roofs. Whoever else builds pipes and hoods adds theirs with steam.add(list) and takes them away with steam.remove()
-    const s = new Steam(e), from = [VENT, ...pose.steam ?? []]; await s.open(soft).then(() => { s.add(from); this.steam = s; }, err => console.error('[sf] steam', err));
+    const s = new Steam(e), from = pose.steam ?? []; await s.open(soft).then(() => { s.add(from); this.steam = s; }, err => console.error('[sf] steam', err));
     // What stands in the yards: bins, bicycles, tubs, a sandbox (yards/things.js)
     if (ground) { const t = new Things(e, ground); await t.open(soft).then(() => { t.add(home()); t.add(boxes(from)); t.add(stuff(pose.stuff)); this.things = t; }, err => console.error('[sf] things in the yards', err)); } return this.on || !!this.steam || !!this.things;
   }
@@ -78,8 +78,8 @@ export class Yards {
   }
   // Before every picture. hour, day: of the city; eye: where the camera is or will be in a moment; all: build everything at once (a still picture, the start of a film); whole: put up all that is missing, though the washing one sees stays as it is
   update(hour = 12, day = 179, eye = this.e.camera.position, all = false, whole = all) {
-    const e = this.e, c = e.camera, px = this.px.value = 2 * Math.tan(c.fov * Math.PI / 360) / (e.h ?? 1080), leap = all || Math.abs(hour - (this.hour ?? -9)) > 0.05 || day !== this.day || this.at.distanceToSquared(eye) > 3600; /* the camera is suddenly somewhere else: everything there at once */ this.hour = hour; this.day = day; this.built = false;
-    c.updateMatrixWorld(); aim(c); if (this.steam) { this.steam.follow(this.roofs?.(), leap || whole); this.steam.update(hour, day, eye); } this.things?.update(eye, whole); if (!this.on) return;
+    const e = this.e, c = e.camera, leap = all || Math.abs(hour - (this.hour ?? -9)) > 0.05 || day !== this.day || this.at.distanceToSquared(eye) > 3600; /* the camera is suddenly somewhere else: everything there at once */ this.hour = hour; this.day = day; this.built = false;
+    c.updateMatrixWorld(); aim(c); if (this.steam) { this.steam.follow(this.roofs?.(), leap || whole); this.steam.update(hour, day, eye); } this.things?.update(eye, whole); if (!this.on) return; const px = this.px.value = 2 * Math.tan(c.fov * Math.PI / 360) / (e.h ?? 1080);
     if (leap || whole || this.at.distanceToSquared(eye) > 9 || this.waits) { this.at.copy(eye); this.short = this.choose(hour, day, eye, leap, leap || whole); }
     // How finely each of them is drawn. Outside the picture it may still throw a shadow into it: then its ball is moved away from the sun, as far as the shadow can reach
     const at = c.position, S = this.sets, sun = e.sky.light, reach = sun.y > 0.02 ? Math.min(70, 15 / sun.y) : 0;

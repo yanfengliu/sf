@@ -8,7 +8,7 @@ import { GOODS } from './goods.js';
 
 // near: so far it is seen, metres at a field of view of 50 degrees. room: copies. tints: colours of its paint or cloth. r, h: how wide and high it is. to: which side stands against a wall or fence: 'z' its back (+z), 'x' its right (+x, a bicycle leans that way), none: it stands free
 export const THINGS = [
-  { name: 'back_stairs', near: 260, room: 2 }, { name: 'vent_box', near: 90, room: 16 },
+  { name: 'back_stairs', near: 260, room: 2 }, { name: 'vent_box', near: 90, room: 20 },
   { name: 'cart_black', r: 0.36, h: 1.1, near: 120, room: 40, to: 'z' }, { name: 'cart_blue', r: 0.36, h: 1.1, near: 120, room: 40, to: 'z' }, { name: 'cart_green', r: 0.36, h: 1.1, near: 120, room: 40, to: 'z' },
   { name: 'bicycle', r: 0.9, h: 1.06, near: 90, room: 24, to: 'x', gap: 0.17, tints: ['#33455c', '#9e1f1a', '#29544d', '#dbdbd4', '#212426', '#c7611a', '#4d7a99'] },
   { name: 'lemon_tub', near: 120, room: 24 }, { name: 'tomato_pot', near: 80, room: 32 }, { name: 'planter_barrel', r: 0.35, h: 0.7, near: 90, room: 24 }, { name: 'pots_group', r: 0.5, h: 0.6, near: 80, room: 24, to: 'z' }, { name: 'planter_long', r: 0.6, h: 0.6, near: 90, room: 24, to: 'z' }, { name: 'pot_shrub', r: 0.4, h: 1.0, near: 90, room: 32 }, { name: 'pots_herbs', r: 0.4, h: 0.4, near: 60, room: 24, to: 'z' },
@@ -61,10 +61,7 @@ const WEST = -1.4064, SOUTH = 0.165, NORTH = 3.305; export const HOME = [
 ];
 // What stands in the other yards, by rule (stuff.mjs): names, and five whole numbers for each thing: its name, x and z in 1/20 m, its turn in 1/64, its colour
 export const stuff = q => { const out = []; for (let i = 0; q && i < q.at.length; i += 5) out.push({ name: q.names[q.at[i]], at: [q.at[i + 1] / 20, null, q.at[i + 2] / 20], yaw: q.at[i + 3] * Math.PI / 32, tone: q.at[i + 4] }); return out; };
-// The mouth of a kitchen's fan over the awning of a shop on Grant Avenue, which the film passes at dusk. All others are in the file (fans.mjs)
-const SHOP = [1171.05, 29.55, 825.1], OUT = [0.987, -0.162];
-export const VENT = { at: [SHOP[0] + OUT[0] * 0.17, SHOP[1] + 0.11, SHOP[2] + OUT[1] * 0.17], kind: 'fan', dir: [OUT[0] * 0.95, 0.31, OUT[1] * 0.95], out: 1.5, life: 3.2, calm: 0.5, box: 1 };
-// The louvred boxes on the walls out of which steam comes: one for every source of steam that says box. Its mouth lies 17 cm before the wall and 11 cm above the foot of the box
+// The louvred boxes on the walls out of which steam comes: one for every source of steam that says box (fans.mjs finds them). Its mouth lies 17 cm before the wall and 11 cm above the foot of the box
 export const boxes = list => list.filter(s => s.box).map(s => { const [x, , z] = s.dir, l = Math.hypot(x, z); return { name: 'vent_box', at: [s.at[0] - x / l * 0.17, s.at[1] - 0.11, s.at[2] - z / l * 0.17], yaw: Math.atan2(-x, -z), tone: 0 }; });
 export const home = () => HOME.map(([name, x, z, yaw, tone = 0, y = null]) => ({ name, at: [x, y, z], yaw, tone }));
 

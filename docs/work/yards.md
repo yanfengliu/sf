@@ -4,7 +4,7 @@ Code: `src/world/assets/yards.js` and `src/world/assets/yards/`. Data: `public/w
 
 ## How it gets into the city
 
-`src/world/later.js` opens the part `washing` after the first picture: `new Yards(engine)`, `open(url, { soft, ground, roofs, now })`, then `update(hour, day, eye)` before every picture. Steam and the things in the yards are opened by `Yards` itself. `soft` means that somebody is looking around already: everything is built in small bites. A page without the file, or with one of another version (`VERSION` in `play.js`), draws no washing and says so in the console; the steam of the roofs, the fan on Grant Avenue and the things in the film's yard come all the same.
+`src/world/later.js` opens the part `washing` after the first picture: `new Yards(engine)`, `open(url, { soft, ground, roofs, now })`, then `update(hour, day, eye)` before every picture. Steam and the things in the yards are opened by `Yards` itself. `soft` means that somebody is looking around already: everything is built in small bites. A page without the file, or with one of another version (`VERSION` in `play.js`), draws no washing and says so in the console; the steam of the roofs and the things in the film's yard come all the same.
 
 For a film: `sf.yards.missing()`. It needs no tick: it puts up washing, steam and things for where the camera stands now and answers how many lines are still missing, 0 when all is there (`app/film/clock.js` asks it before every picture). For a still picture: `await sf.yards.settle(hour, day, eye)`. If the camera leaps by more than 60 m, `update` puts everything up at once by itself.
 
@@ -32,8 +32,8 @@ New places: `node tools/heavy.mjs bake --gb 6 --as things -- node src/world/asse
 - `sf.yards.steam.add(list)` and `.remove(list)`. The roofs need neither: whatever block lies in `sf.roofs.blocks` with a field `steam` brings its sources with it, and takes them away when it goes.
 - 80 manholes downtown lie in the file (`sources.mjs`): only there the city has a steam network.
 - Of the flues of houses one in four ever shows its steam (`SHOWS`), and those burn by turns: on a cool morning 13 to 15 of 100 at one time, at noon hardly any. Fans over kitchens work from half past ten in the morning to half past ten at night.
-- Steam that comes out of a bare wall looks wrong. A source that says `box: 1` gets a louvred box on the wall by itself (`boxes()` in `things.js`). One hangs by hand over a shop on Grant Avenue, where the film passes at dusk (`VENT`).
-- The others come by rule (`fans.mjs`): kitchens, laundries and bakeries, many round Grant and Columbus Avenue, few elsewhere, none in high houses. The front of the house is built as in the page and read like a relief; the box hangs on bare flat wall over the sign and the awning of its own shop, beside the windows, with nothing in the way of the steam. New list: `node src/world/assets/yards/fans.mjs`, a quarter of a minute, then the same with `--put`.
+- Steam that comes out of a bare wall looks wrong. A source that says `box: 1` gets a louvred box on the wall by itself (`boxes()` in `things.js`).
+- Where they are follows from the shops the city has (`fans.mjs`): only places that cook, wash or bake in its own data, kitchens, laundries and bakeries, many round Grant and Columbus Avenue, all along the film's way there, few elsewhere, none in high houses. The front of the house is built as in the page and read like a relief; the box hangs on bare flat wall over the sign and the awning of its own shop, beside the windows, with nothing in the way of the steam. New list: `node src/world/assets/yards/fans.mjs`, a quarter of a minute, then the same with `--put`.
 - At most 56 plumes a picture, the nearest and largest, none beyond 420 m.
 
 ## What stands in the yards
