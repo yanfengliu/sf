@@ -5,8 +5,11 @@ import { depthSheet } from './common.js';
 
 // Four stable cascades in one depth atlas. The nearest is drawn every frame. The others take turns, whichever is most out of date, so no frame pays for all of them.
 // That holds for what stands still. Whatever moves (o.moves) is drawn into a copy of those in every frame: a car on a freeway half a kilometre away would otherwise be seven metres ahead of its own shadow.
+// A map knows only what is on top. Where a hill hides the sun it hides the edge of the roof under it as well, and with one width of half-shade for both, light would fall on the wall below the roof. So the nearest map holds only what stands within BACK metres; for everything farther away the next one is asked, and either has its own half-shade.
 // beyond: the same maps for a picture taken from very near (macro.js). They then speak only for what stands farther towards the sun than shSkip metres; everything nearer is in that picture's own map.
-const lookup = beyond => AFAR + /* glsl */`${beyond ? '\nfloat shSkip = 0.0;' : ''}
+const BACK = 40, OVER = 3; // OVER: so far the two maps know the same things, or the edge between them would let a line of light through
+const lookup = beyond => AFAR + /* glsl */`
+float shSkip = 0.0; // what stands less than this over a spot is somebody else's business
 uniform sampler2D tShadow; uniform mat4 uShM[4]; uniform vec4 uShP[4]; uniform vec2 uShC[4]; uniform float uShOn;
 // SUN_FIND, SUN_TAPS: how often the map is asked for what stands in the way, and for how much of the sun it hides
 #ifndef SUN_TAPS
@@ -20,11 +23,11 @@ vec2 vogel(int i, int n, float phi) { float r = sqrt((float(i) + 0.5) / float(n)
 float shadowAt(int c, vec3 wp, vec3 N, vec3 L, float noise, float softScale) {
   float tx = uShP[c].x, nl = sat(dot(N, L)); vec3 p = wp + N * tx * (1.2 + 1.6 * sqrt(1.0 - nl * nl)) + L * tx * 0.4;
   vec4 s = uShM[c] * vec4(p, 1.0); float z = s.z, ext = tx * float(textureSize(tShadow, 0).x) * 0.5; float phi = noise * 6.2831853;
-  float bias = ${beyond ? 'max(tx * 0.35 + 0.004, shSkip)' : 'tx * 0.35 + 0.004'}, sr = clamp(0.35 * softScale, tx * 2.0, 0.9) / ext, sum = 0.0, n = 0.0;
+  float bias = max(tx * 0.35 + 0.004, shSkip), sr = clamp(max(0.35, shSkip * 0.019) * softScale, tx * 2.0, 0.9) / ext, sum = 0.0, n = 0.0;
   for (int i = 0; i < SUN_FIND; i++) { vec2 o = vogel(i, SUN_FIND, phi) * sr; float d = shDepth(c, s.xy + o); if (d < z - bias && length(o) * ext < (z - d) * 0.024 * softScale + tx * 1.5) { sum += d; n += 1.0; } } // whatever is too close to spread its shade this far does not count
   for (int i = 0; i < 4; i++) { float d = shDepth(c, s.xy + vogel(i, 4, phi + 0.8) * tx * 1.2 / ext); if (d < z - bias) { sum += d; n += 1.0; } }
 #if SUN_TAPS > 20
-  if (n < 0.5) { sum = z - 6.0; n = 1.0; } // a leaf that the search has missed still throws its shade
+  if (n < 0.5) { if (shSkip > 10.0) return 1.0; sum = z - 6.0; n = 1.0; } // a leaf that the search has missed still throws its shade
 #else
   if (n < 0.5) return 1.0;
 #endif
@@ -33,10 +36,10 @@ float shadowAt(int c, vec3 wp, vec3 N, vec3 L, float noise, float softScale) {
   return lit / float(SUN_TAPS);
 }
 float ${beyond ? 'sunBeyond' : 'sunShadow'}(vec3 wp, vec3 N, vec3 L, float noise) {
-  if (uShOn < 0.5) return 1.0;
+  if (uShOn < 0.5) return 1.0; float lit = 1.0, turn = 7.31;${beyond ? '' : ' shSkip = 0.0;'}
   // One map gives way to the next over a fifth of its width, about a middle that glides with the camera: the maps themselves are drawn anew only now and then, and a border tied to them would jump with them.
-  for (int c = 0; c < 4; c++) { vec4 s = uShM[c] * vec4(wp, 1.0); vec2 e = abs(s.xy - 0.5), g = abs(s.xy - uShC[c]); if (max(e.x, e.y) < 0.492 && max(g.x, g.y) < 0.46 - 0.10 * noise && s.z > 0.0 && s.z < uShP[c].y) return shadowAt(c, wp, N, L, fract(noise * 7.31), 1.0); }
-  return farSun(wp, N, L);
+  for (int c = 0; c < 4; c++) { vec4 s = uShM[c] * vec4(wp, 1.0); vec2 e = abs(s.xy - 0.5), g = abs(s.xy - uShC[c]); if (max(e.x, e.y) < 0.492 && max(g.x, g.y) < 0.46 - 0.10 * noise && s.z > 0.0 && s.z < uShP[c].y) { lit *= shadowAt(c, wp, N, L, fract(noise * turn), 1.0); if (c > 0 || lit <= 0.0) return lit; shSkip = max(shSkip, s.z - ${OVER.toFixed(1)}); turn = 11.48; } }
+  return lit * farSun(wp, N, L);
 }
 `;
 export const SHADOW = lookup(false), BEYOND = lookup(true);
@@ -63,7 +66,7 @@ export class Shadows {
     this.still.length = this.movers.length = 0; for (const o of scene.children) (o.moves ? this.movers : this.still).push(o);
     frame.uBeam.value.set(L.x, L.y, L.z, 0); for (let c = 0; c < 4; c++) {
       if (!all && !turn.includes(c)) { this.move(c); continue; } const R = this.radii[c], tx = 2 * R / this.size, ctr = want[c]; this.centers[c].copy(ctr); this.last[c] = time;
-      const a = Math.round(ctr.dot(X) / tx) * tx, b = Math.round(ctr.dot(Y) / tx) * tx, back = c === 3 ? 2600 : 900, range = back + R + (c === 3 ? 1500 : 500);
+      const a = Math.round(ctr.dot(X) / tx) * tx, b = Math.round(ctr.dot(Y) / tx) * tx, back = [BACK, 900, 900, 2600][c], range = back + R + [BACK, 500, 500, 1500][c];
       // Keep the world on the same depth steps when the eye moves.
       const step = range / 65535, d = Math.round(ctr.dot(L) / step) * step;
       const cam = this.cams[c]; cam.left = -R; cam.right = R; cam.top = R; cam.bottom = -R; cam.near = 0; cam.far = range;

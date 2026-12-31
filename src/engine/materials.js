@@ -5,11 +5,11 @@ import { drafts } from './drafts.js';
 // Uniforms every world material shares, updated once a frame.
 // uSunDir: where the sun is, also below the horizon. uLightDir: what casts the shadows, the sun or at night the moon. uNight: 0 by day, 1 once the sun stands five degrees below the horizon. uDusk: height of the sun in degrees.
 // uBeam: whence the light comes whose shadows are being drawn, a direction (w 0) or a place (w 1). Shaders that turn something towards the light when it casts its shadow ask toLight().
-// uMacro, uCamLo: for a picture taken from very near (macro.js) corners are placed from the camera and no longer from the middle of the city, whose numbers step by 0.12 mm at x = 1230. uCamLo is what 32 bits leave out of uCam. uMacro.xyz: the camera of the picture as the camera that draws now sees it (zero, or a place in a shadow map); w: 1 while this is so, 0 for everything ordinary. uRay: turns a pixel of that picture into the way from the camera to it, one metre deep.
+// uMacro, uCamLo: for a picture taken from very near (macro.js) corners are placed from the camera and no longer from the middle of the city, whose numbers step by 0.12 mm at x = 1230. uCamLo is what 32 bits leave out of uCam. uMacro.xyz: the camera of the picture as the camera that draws now sees it (zero, or a place in a shadow map); w: 1 to 2 while this is so, 0 for everything ordinary. uRay: turns a pixel of that picture into the way from the camera to it, one metre deep. uFineAt: the ball for which such a picture has fine maps of the sun's shade; how much they count already is what uMacro.w has above 1.
 // uGain: pictures of the night are kept brighter than they are (Sky.gain). Light from uSunCol, uSH, the sky and its pictures has it already, the light pass gives it to aux. Only what is drawn forward and shines by itself multiplies its light with it.
 export const frame = {
   uTime: { value: 0 }, uPrevTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uCurVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() },
-  uWind: { value: new THREE.Vector4(0.86, 0.5, 1.0, 0) }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uLightDir: { value: new THREE.Vector3(0, 1, 0) }, uNight: { value: 0 }, uDusk: { value: 90 }, uGain: { value: 1 }, uBeam: { value: new THREE.Vector4(0, 1, 0, 0) }, uMipBias: { value: -0.5 }, uFrameNo: { value: 0 }, uMacro: { value: new THREE.Vector4(0, 0, 0, 0) }, uCamLo: { value: new THREE.Vector3() }, uRay: { value: new THREE.Matrix3() },
+  uWind: { value: new THREE.Vector4(0.86, 0.5, 1.0, 0) }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uLightDir: { value: new THREE.Vector3(0, 1, 0) }, uNight: { value: 0 }, uDusk: { value: 90 }, uGain: { value: 1 }, uBeam: { value: new THREE.Vector4(0, 1, 0, 0) }, uMipBias: { value: -0.5 }, uFrameNo: { value: 0 }, uMacro: { value: new THREE.Vector4(0, 0, 0, 0) }, uCamLo: { value: new THREE.Vector3() }, uRay: { value: new THREE.Matrix3() }, uFineAt: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
 export const FLAG = { DEFAULT: 0, FOLIAGE: 1, GLASS: 2, PAINT: 3, SKIN: 4, WATER: 5, SHADED: 6, HAIR: 7, EYE: 8, CLOTH: 9, ROOM: 10 }; // SHADED: aux is the share of sunlight that small ledges drawn on the surface let through. ROOM: inside a house, aux is all of its light but the sun's
 export const GVERT = /* glsl */`${COMMON}
@@ -34,7 +34,9 @@ layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(locat
 #else
 layout(location = 0) out highp uvec4 oG;
 #endif
-in vec4 vCur, vPrv; in vec3 vWorld; in vec3 vN; uniform vec3 uCam, uSunDir; uniform float uTime, uNight, uMipBias, uFrameNo; uniform vec4 uMacro; uniform mat3 uRay;
+in vec4 vCur, vPrv; in vec3 vWorld; in vec3 vN; uniform vec3 uCam, uSunDir; uniform float uTime, uNight, uMipBias, uFrameNo; uniform vec4 uMacro, uFineAt; uniform mat3 uRay;
+// How far the light pass finds the sun's shade of this spot in the fine maps, 0 to 1. Whoever brings a map of its own for far away, as the landmarks do, leaves the shade to them there.
+float fineHere() { return uMacro.w > 1.0 ? (uMacro.w - 1.0) * (1.0 - smoothstep(0.7, 0.8, distance(vWorld, uFineAt.xyz) / uFineAt.w)) : 0.0; }
 // Where this pixel lies from the camera. In a picture from very near the places of the city step by many pixels: materials that are looked at from there take slopes from this, dFdx(fromCam()) and perturb(N, fromCam(), uv, t), and not from vWorld. (Not done in perturb itself: it would change the last digit of ordinary pictures.)
 vec3 fromCam() { return uMacro.w > 0.5 ? uRay * vec3(gl_FragCoord.xy, 1.0) / gl_FragCoord.w : vWorld - uCam; }
 // albedo is linear. aux: foliage translucency, glass interior light, or emissive strength, depending on the flag.
