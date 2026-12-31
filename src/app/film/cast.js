@@ -82,14 +82,17 @@ async function make(sf, F, name, o, ground, frames) {
   throw new Error(`the cast of the film: nobody knows what "${name}" is (${kind})`);
 }
 
+// Who sits on which branch of the parrots from when to when, in seconds of the city: it gives way under them and swings when somebody lands or leaps off
+export const guests = (cast, clock) => { const on = {}; for (const o of Object.values(cast ?? {})) if (!o.off) for (const how of ['sit', 'leave', 'land']) { const s = o[how]; if (s?.branch) (on[s.branch] ??= []).push({ s: s.s, kg: 0.18, come: how === 'land' ? clock(s.t) : -Infinity, leave: how === 'leave' ? clock(s.t) : Infinity }); } return on; };
 export class Cast {
-  constructor(film) { this.film = film; this.by = new Map(); }
+  constructor(film) { this.film = film; this.by = new Map(); this.rest = []; }
   static async of(sf, F, ground) {
     const C = new Cast(F.film), lens = w => { const t = max(0, min(when(F, w), F.length)), q = F.at(t), v = view(F, q, t - q.start, C.frames(w)); return frameOf({ at: v.at, ahead: v.look.map((c, i) => c - v.at[i]) }); }; C.by.set('camera', { frame: lens });
-    try { for (const [name, o] of Object.entries(F.film.cast ?? {})) if (!o.off) C.by.set(name, await make(sf, F, name, o, ground, w => C.frames(w))); } catch (e) { C.leave(); throw e; } return C;
+    try { for (const [branch, list] of Object.entries(guests(F.film.cast, t => CLOCK + F.world(t)))) { const b = (await small(sf))[branch]; b.birds(list); C.rest.push(() => b.birds([])); }
+      for (const [name, o] of Object.entries(F.film.cast ?? {})) if (!o.off) C.by.set(name, await make(sf, F, name, o, ground, w => C.frames(w))); } catch (e) { C.leave(); throw e; } return C;
   }
   // For the points of the camera and of ways that are tied to somebody.
   frames(w) { const seen = new Map(); return on => { if (seen.has(on)) return seen.get(on); const [name, part] = on.split('.'), who = this.by.get(name), f = who ? who.frame(w, part) : null; seen.set(on, f); return f; }; }
   set(w, dt) { for (const who of this.by.values()) who.set?.(w, dt); for (const who of this.by.values()) who.gaze?.(w); }
-  leave() { for (const who of this.by.values()) who.leave?.(); this.by.clear(); }
+  leave() { for (const who of this.by.values()) who.leave?.(); this.by.clear(); for (const f of this.rest.splice(0)) f(); }
 }
