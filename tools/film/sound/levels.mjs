@@ -22,6 +22,7 @@ export const LEVELS = {
   laugh: 0,       // whoever pours the coffee, surprised by the parrot: a breathed laugh close by
   cat: 0,         // the purr of the cat on the chair
   bridge: 0,      // wind in the cables of the Golden Gate Bridge
+  hooks: 0,       // the safety hooks of two ironworkers on its cable, pulled along the hand rope step by step
   horns: 0,       // fog horns and a ferry
   gulls: 0,       // gulls: as we shoot up past them, the one beside us, and at noon
   crickets: 0,    // crickets after dark
@@ -29,5 +30,5 @@ export const LEVELS = {
   baybridge: 0,   // the hum of the Bay Bridge at the roost
 };
 // Which file of layers/ a thing is made in, where it is not the one of its own name
-export const FILES = { rush: 'wind', carbell: 'cable', riders: 'voices', street: 'voices', crowd: 'voices', evenings: 'voices', laugh: 'voices', flock: 'wings', church: 'bells', horns: 'bells', gulls: 'calls', crickets: 'air', cat: 'home', baybridge: 'bridge' };
+export const FILES = { rush: 'wind', carbell: 'cable', riders: 'voices', street: 'voices', crowd: 'voices', evenings: 'voices', laugh: 'voices', flock: 'wings', church: 'bells', horns: 'bells', gulls: 'calls', crickets: 'air', cat: 'home', baybridge: 'bridge', hooks: 'bridge' };
 export const LOUD = -16, TOP = -1.5; // how loud the whole film is (LUFS), and what its peaks stay below (decibels, true peak)

@@ -1,5 +1,5 @@
 // Wind in the bridges. Since its railing was renewed in 2020 the Golden Gate Bridge sings in a west wind: thin slats, tones between 280 and 700 Hz that swell and beat against each other, as of a wet finger on glasses. Under it the ropes: they hum the deeper the thicker they are (Strouhal: a fifth of the wind's speed through their width). The long lens brings our ears there with it.
-import { RATE, TAU, STEP, clamp, mix, dice, white, band, low, high, wander, points, ramp, span, soft, add, secs, curveOf, times, slope } from '../dsp.mjs'; import { place, stereo, Hall } from '../space.mjs';
+import { RATE, TAU, STEP, clamp, mix, dice, white, band, low, high, wander, points, ramp, span, soft, add, secs, curveOf, times, slope, ring } from '../dsp.mjs'; import { place, stereo, Hall } from '../space.mjs'; import { GG, HAND, TL, cable } from '../../../../src/world/assets/landmarks/bridge/plan.js';
 const { sin, cos, exp, max, min, floor, PI, abs } = Math;
 // Tones that the wind draws out of edges. No edge is quite like its neighbour: each tone is a choir of `many` that lie a hair apart and catch the wind each at its own moment, and round them narrow noise. L: [[hertz, strength], …]
 export function singing(n, L, gust, seed, { pure = 0.6, width = 90, many = 7, apart = 0.0036 } = {}) {
@@ -16,6 +16,27 @@ export function bridge(S) {
   // on the way back over the city the chord goes along, thinner and higher, as far as the first window: only what is left of it at the top, far ahead where the bridge grows small
   { const end = M.panes?.[0]?.t ?? b, a1 = B[1] - 0.7, n1 = secs(end + 0.12 - a1), breath = wander(n1, 0.7, 'afterglow').map(v => 0.45 * clamp(v, -1.5, 1.5)), g = t => ramp(t, a1, B[1] + 0.5) * mix(1, 0.8, clamp((t - B[1] - 0.5) / max(0.1, end - B[1] - 0.8))) * (1 - ramp(t, end - 0.22, end + 0.1)); if (end > B[1] + 1) for (const [L, x, k] of [[[[587.3, 1], [880, 0.62]], -5, 0.150], [[[440, 0.45], [880.9, 0.5], [1174.7, 0.34]], 5.5, 0.145], [[[1760, 1]], 1, 0.012]]) place(S, out, singing(n1, L, breath, `afterglow ${x}`, { pure: 0.8, width: 130 }), a1, side(x, 2, 16), { ...o, gain: t => k * g(t), hall: [hall, 0.5, 0.5] }); }
   hall.run(out, 0.8); return out;
+}
+// Two ironworkers walk down the near cable beside the tower (src/world/assets/landmarks/bridge/men.js), small in the long lens. From the belt of each a line runs to both hand ropes, and every step drags its steel hook on: it jumps over the strands, rings briefly and lies still. One hears it only when the day has raced by and the city all but stands still. They walk by the seconds of the film, so nothing here is slowed.
+const PACE = 0.5, MAP = PACE / 1.15, STRIDE = 0.41, GAP = 5.2, BEHIND = [0.5, 0.75]; // as in men.js: metres a second along the cable and on the map, metres a step, from the one to the other, from the belt back to the hooks
+export function hooks(S) {
+  const { N, T, M } = S, out = stereo(N), q = Object.values(S.cast).find(o => o.kind === 'ironworkers'), B = M.bridge; if (!q || !B) return out;
+  const [side, east] = q.walk ?? [-1, 1], still = t => (1 - ramp(S.speed(t), 1.2, 9)) * clamp(S.lens(t) / 1200) ** 1.5;
+  // the picture brings them close: their place in it, seven metres from our ears
+  const at = (i, h) => t => { const s = side * (q.down + (t - q.t) * MAP - i * (q.gap ?? GAP) / 1.15 - BEHIND[h]), p = [GG.X(s, east * TL), cable(s) + HAND.up, GG.Z(s, east * TL)], m = S.lensAt(t), d = p.map((v, k) => v - m[k]), on = k => d[0] * m[k] + d[1] * m[k + 1] + d[2] * m[k + 2], z = on(9), k = S.lens(t) / 18 / z, x = on(3) * k + (h ? 0.06 : -0.06), y = on(6) * k; return [0, 1, 2].map(c => m[c] + 7 * (m[3 + c] * x + m[6 + c] * y + m[9 + c])); };
+  // what runs away along a stretched steel rope comes back from the next hanger, high tones first: a tiny falling chirp. d: metres there and back
+  const chirp = d => { const K = 12, t0 = d / 2 / Math.sqrt(TAU * 8500 * K), t1 = d / 2 / Math.sqrt(TAU * 260 * K), n = secs(t1), y = new Float32Array(n); for (let i = secs(t0); i < n; i++) { const t = i / RATE; y[i] = sin(d * d / 4 / K / t) * (t0 / t) ** 1.1 * ramp(t, t0, t0 * 1.25) * (1 - ramp(t, t1 * 0.6, t1)); } return y; }, away = [[12.6, 0.5], [17.8, 0.34]].map(([d, g]) => [chirp(d), g]);
+  // two hundred metres over the water nothing throws a sound back but the tower beside them, once and dull
+  for (const i of [0, 1]) for (const h of [0, 1]) {
+    const d = dice(`hook ${i} ${h}`), own = d.between(0.93, 1.07), first = q.t + (h ? 0.27 : 0.08) - (q.down * 1.15 - i * (q.gap ?? GAP)) % STRIDE / PACE;
+    for (let k = Math.ceil((B[0] - first) * PACE / STRIDE); ; k++) {
+      const t = first + k * STRIDE / PACE + d.between(-0.03, 0.03), long = d.between(0.07, 0.15), many = 4 + floor(d() * 4), x = new Float32Array(secs(0.55)), g = 0.55 * exp(0.45 * clamp(d.gauss(), -1.6, 1.6)); let u = 0; if (t > min(T - 0.6, B[1])) break;
+      for (let j = 0; j < many; j++) { const a = (j ? 0.75 * sin(PI * (j + 0.6) / (many + 0.2)) : 0.8) * d.between(0.5, 1), blow = ring([[2870, 1, 0.16], [4430, 0.8, 0.12], [6640, 0.5, 0.08], [9180, 0.25, 0.05], [1240, 0.35, 0.03]].map(([f, a, s]) => [f * own * d.between(0.996, 1.004), a * d.between(0.6, 1.2), s, d() * TAU]), 0.26, 0.0006); add(x, blow, secs(u), a); if (!j) for (const [y, b] of away) add(x, y, secs(u), a * b); u += long / many * d.between(0.6, 1.4); }
+      const y = new Float32Array(secs(0.85)), tower = 2 * (q.down - i * (q.gap ?? GAP)) / 343; add(y, x); add(y, low(x.slice(), 2600, 0.6), secs(tower), 0.22);
+      if (still(t) > 0.01) place(S, out, y, t, at(i, h), { reach: 7, bend: 0, veil: false, gain: v => 0.06 * g * still(v) });
+    }
+  }
+  return out;
 }
 // Far away over the water, at the roost: the tyres on the deck of the Bay Bridge, a soft low chord
 export function baybridge(S) {
