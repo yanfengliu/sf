@@ -61,7 +61,7 @@ export function swinging(f0, f1, g, u, o) {
 // --- one walker ------------------------------------------------------------------------------------------------------------------------------------------------
 const Q = {}, Q2 = {}, soft = (a, b, e) => { const d = b - a; return d > e ? a : d < -e ? b : Math.min(a, b) - (e - Math.abs(d)) * (e - Math.abs(d)) / (4 * e); };
 export class Walker {
-  // style: { speed m/s on the flat, width of step, toe-out, side bias }
+  // style: { speed m/s on the flat, width of step, toe-out, side bias, steep: speed and step stay as they are along the way however steep it is (on a cable, act/ropes.js) }
   constructor(b, routes, style, seed) {
     this.b = b; this.routes = routes; this.st = style; this.seed = seed; this.F = []; this.r = 0; this.d = 0; this.lat = style.lane; this.v = style.speed; this.p = 0; this.k = 0; this.hold = 0; this.want = null; this.turn = 0; this.count = 0; this.dist = 0; this.g = b.foot[0]; this.s0 = { F: [], p: 0, len: 1, v: 0 }; this.s1 = {}; this.L0 = Math.sqrt(.348 * style.speed) * Math.pow(b.H / 1.75, .75) * (style.stride ?? 1);
   }
@@ -69,7 +69,7 @@ export class Walker {
     this.r = r; this.F.length = 0; this.endD = this.aim = this.spot = undefined; this.count = Math.floor(rnd(this.seed, 5) * 2); if (!this.routes[r].loop && d > this.routes[r].L) { d -= this.routes[r].L; this.r = r = 1 - r; } this.ease = 0; const R = this.routes[r]; d = R.loop ? d : clamp(d, this.L0 * 2.2, R.L - this.L0 * 1.2); this.d = d - this.L0 * 2; this.lat = this.st.lane; this.v = this.st.speed; this.turn = 0; this.hold = 0; this.p = 0; for (let i = 0; i < 5; i++) this.plan(null); this.seg(); this.p = 0;
   }
   print(R, d, lat, side, w = null) { // footprint on the ground
-    const o = side ? -1 : 1, st = this.st; R.at(d, Q); const y = (w ?? Q.w), lx = Math.cos(y), lz = -Math.sin(y), e = lat + o * st.width / 2, f = { x: Q.x + lx * e, z: Q.z + lz * e, y: Q.y, cx: Q.x + lx * lat, cz: Q.z + lz * lat, side, w: y, yaw: y + o * st.toe, d, lat, nx: 0, ny: 1, nz: 0, strike: 19 * D, off: 58 * D, rise: RISE, lift: .012, stair: 0, g: Q.g };
+    const o = side ? -1 : 1, st = this.st; R.at(d, Q); const y = (w ?? Q.w), lx = Math.cos(y), lz = -Math.sin(y), e = lat + o * st.width / 2, f = { x: Q.x + lx * e, z: Q.z + lz * e, y: Q.y, cx: Q.x + lx * lat, cz: Q.z + lz * lat, side, w: y, yaw: y + o * st.toe, d, lat, nx: 0, ny: 1, nz: 0, strike: 19 * D, off: 58 * D, rise: RISE, lift: .012, stair: 0, g: Q.g, way: R };
     let gx = Q.g * Math.sin(Q.w), gz = Q.g * Math.cos(Q.w); if (R.ground) { f.y = R.ground(f.x, f.z); const s = .07, a = R.ground(f.x + s, f.z), b = R.ground(f.x - s, f.z), c = R.ground(f.x, f.z + s), q = R.ground(f.x, f.z - s); gx = Math.abs(a - b) < .06 ? (a - b) / (2 * s) : gx; gz = Math.abs(c - q) < .06 ? (c - q) / (2 * s) : gz; } const l = 1 / Math.hypot(gx, 1, gz); f.nx = -gx * l; f.ny = l; f.nz = -gz * l; return f;
   }
   // Add one footprint. crowd: things to keep clear of, or null.
@@ -80,7 +80,7 @@ export class Walker {
       f = this.print(R, T.d, 0, side, a); const o = side ? -1 : 1, e = st.width * .62; f.cx = c.x; f.cz = c.z; f.x = c.x + Math.cos(a) * o * e; f.z = c.z - Math.sin(a) * o * e; if (R.ground) f.y = R.ground(f.x, f.z); else { R.at(T.d, Q); f.y = Q.y + (f.x - Q.x) * Q.g * Math.sin(Q.w) + (f.z - Q.z) * Q.g * Math.cos(Q.w); } f.strike = 6 * D; f.off = 30 * D; f.lift = .02; f.slow = T.adv * 1.9; f.turning = 1;
       if (T.k >= T.n) { this.r = 1 - this.r; R = this.routes[this.r]; const D0 = R.L - T.d; R.at(D0, Q); const s = (c.x - Q.x) * Math.sin(Q.w) + (c.z - Q.z) * Math.cos(Q.w); this.d = Math.max(0, D0 + s); this.lat = (c.x - Q.x) * Math.cos(Q.w) - (c.z - Q.z) * Math.sin(Q.w); f.d = this.d; f.lat = this.lat; this.turn = 0; } F.push(f); return;
     }
-    const slope = prev ? prev.g : 0, stairs = prev ? prev.stair : 0; let L = this.L0 * (slope > 0 ? 1 - .75 * slope : 1 + 1.5 * slope) * (.985 + .03 * rnd(this.seed, this.count)); if (this.ease) L *= .70 + .1 * (3 - this.ease); L = Math.max(L, .3 * this.L0); let d = this.d + L, stop = false;
+    const slope = prev ? prev.g : 0, stairs = prev ? prev.stair : 0; let L = this.L0 * (st.steep ? 1 / Math.hypot(1, slope) : slope > 0 ? 1 - .75 * slope : 1 + 1.5 * slope) * (.985 + .03 * rnd(this.seed, this.count)); if (this.ease) L *= .70 + .1 * (3 - this.ease); L = Math.max(L, .3 * this.L0); let d = this.d + L, stop = false;
     if (this.want === 'stop') { stop = true; } if (!R.loop && d > (this.endD ?? R.L) - .02) { stop = true; if (!this.want) this.want = 'end'; }
     if (stop && prev) d = this.d; // bring the feet together
     let step = 0; if (!stop && R.risers.length) { // one riser at a time, whole foot on the tread
@@ -104,7 +104,7 @@ export class Walker {
   // Advance by dt at speed v. crowd: see plan().
   move(dt, crowd) {
     const F = this.F, z = this.s0; this.crowd = crowd; for (let i = 0; i < 5; i++) z.F[i] = F[i]; z.p = this.p; z.len = this.len; z.v = 0; z.hold = this.hold > 0; if (this.hold > 0) { this.hold -= dt; if (this.hold > 0) return; this.hold = 0; this.resume(); }
-    const A = F[2], C = F[3], cad = this.st.speed / this.L0, s = A.g; let v = this.st.speed * (this.brake ?? 1) * (s > 0 ? 1 - 1.5 * s : 1 + .9 * s); const stair = A.stair || C.stair, cap = this.len * cad * (stair ? 1 : C.turning || A.turning ? .92 : 1.12); v = Math.min(v, cap); if (C.stopped) v = Math.min(Math.max(v, this.st.speed * .4), Math.sqrt(Math.max(.02, 1.5 * this.len * (1.12 - this.p)))); if (F[4].stopped && !C.stopped) v = Math.min(v, this.st.speed * .72); if (A.stopped) v = Math.min(v, .22 + 1.1 * this.p); if (this.want && !C.stopped) v = Math.max(v, Math.min(cap, this.st.speed * .5));
+    const A = F[2], C = F[3], cad = this.st.speed / this.L0, s = A.g; let v = this.st.speed * (this.brake ?? 1) * (this.st.steep ? 1 / Math.hypot(1, s) : s > 0 ? 1 - 1.5 * s : 1 + .9 * s); const stair = A.stair || C.stair, cap = this.len * cad * (stair ? 1 : C.turning || A.turning ? .92 : 1.12); v = Math.min(v, cap); if (C.stopped) v = Math.min(Math.max(v, this.st.speed * .4), Math.sqrt(Math.max(.02, 1.5 * this.len * (1.12 - this.p)))); if (F[4].stopped && !C.stopped) v = Math.min(v, this.st.speed * .72); if (A.stopped) v = Math.min(v, .22 + 1.1 * this.p); if (this.want && !C.stopped) v = Math.max(v, Math.min(cap, this.st.speed * .5));
     this.v += clamp(v - this.v, -1.6 * dt, 1.1 * dt); this.v = clamp(this.v, .16 * this.len, cap * 1.1); this.dist += this.v * dt; z.v = this.v; this.p += this.v * dt / this.len; let guard = 0;
     while (this.p >= 1 && guard++ < 6) { const l = this.len; if (F[3].stopped) { this.p = 1; this.v = .1; this.arrive(); return; } this.p = (this.p - 1) * l; F.shift(); const N = F[3], z = N?.pre; if (crowd && z && !N.stopped && !N.turning && !this.turn && !A.stair) { F.pop(); F[2].off = z.off; this.d = z.d; this.lat = z.lat; this.count = z.count; this.plan(crowd); } while (F.length < 5) this.plan(crowd); this.seg(); this.p /= this.len; }
   }
