@@ -1,5 +1,8 @@
 // The light of the place where somebody is. Outdoors the light pass finds it by itself; in a room, a cabin or a car it has to be told, and falls on skin, hair and clothes and on what they hold.
-//   crowd.lit(p, [r, g, b])      from now on p stands in this light; null: outdoors again
+//   crowd.lit(p, [r, g, b])          from now on p stands in this light; null: outdoors again
+//   crowd.lit(p, [r, g, b], pane)    and the eyes of p mirror a bright window, or in the evening a lamp: pane = { to: [x, y, z], half: [w, h], shine: [r, g, b], across: [x, z] }
+//     to: from the head to its middle, half: half its width and height, metres; across: level, of length one, along its width (left out: it faces the head); shine: how bright it is, in the same unit as the light. Axes of the world, or of the vehicle for whoever rides.
+//     It is read in every picture, so the same object may be changed in place; only for people within six metres who have a close slot (p.far < 6 && p.slot >= 0).
 // The three numbers are those of the rooms (world/interiors/light.js): light arriving divided by pi, before the gain of the night, so that a white sheet of paper shines with just that and a wall of colour c with c times it.
 import { FLAG } from '../../../engine/materials.js';
 export const INROOM = /* glsl */`

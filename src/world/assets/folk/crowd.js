@@ -4,7 +4,7 @@
 //   crowd.addStanding({ variant, clip, x, y, z, heading, phase, look });   // clips: see DOING in reel.js
 //   crowd.addWalker({ variant, path: [[x, y, z], ...], startAt, speedScale });
 //   crowd.addPassenger({ variant, clip, matrix, x, y, z, heading, pole });
-//   crowd.lit(p, [r, g, b]);                                              // the light of the room they are in (light.js); null: outdoors
+//   crowd.lit(p, [r, g, b], pane);                                        // the light of the room they are in, and what their eyes mirror (light.js); null: outdoors
 //   crowd.update(dt, time);                                                // every frame, before engine.render
 //
 // variant is an id or a number (crowd.variants lists them). heading is a rotation about y: 0 faces -z, positive turns left. Heights are the ground under the feet;
@@ -61,7 +61,7 @@ export class Crowd extends Streets {
     p.sits = SITS.has(p.clip); p.done = p.k = null; p.reel = new Reel(this.M, p.clip, p.v.it.sex, p.seed); if (!DOING[p.clip]) this.more(); return p;
   }
   // The light of the room, cabin or car somebody is in, on them and on what they hold, until it is told anew; null: they are outdoors. See light.js for the numbers.
-  lit(p, light) { p.light = asLight(light); return p; }
+  lit(p, light, pane = null) { p.light = asLight(light); p.pane = p.light && pane; return p; }
   // These people belong together: they talk in turns and look at whoever speaks.
   group(L) { const g = { seed: L[0].seed * 13 + 5, all: L, others: L.map(p => L.filter(q => q !== p)) }; for (const p of L) { p.group = g; p.hear = new Reel(this.M, 'listen', p.v.it.sex, p.seed + 1, 7); p.speak = new Reel(this.M, 'talk', p.v.it.sex, p.seed + 2, 7); } return g; }
   // startAt: metres along the path; beyond its length they start on the way back. lane: metres left of the path line to keep to (default: the right-hand side). half: how far either side they may stray.
