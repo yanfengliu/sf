@@ -97,7 +97,7 @@ export class Stand {
   }
   set(t, dt) {
     const { L } = this, v = this.visit(t), e = L.eye, there = v && t > v.ta - 16 && t < v.tb + 16; if (!there) { this.hide(); return; }
-    if (t > v.ta + 1 && t < v.tb && e.y - this.at[1] < 3 && hypot(e.x - this.at[0], e.z - this.at[2]) < SCARED && hypot(e.x - this.at[0], e.y - this.at[1], e.z - this.at[2]) < 4) v.leave(t + LIFT * LAST.launch);
+    const soon = t + LIFT * LAST.launch; if (t > v.ta + 1 && v.tb > soon + 0.05 /* once is enough: planned anew in every picture it would never leave */ && e.y - this.at[1] < 3 && hypot(e.x - this.at[0], e.z - this.at[2]) < SCARED && hypot(e.x - this.at[0], e.y - this.at[1], e.z - this.at[2]) < 4) v.leave(soon);
     const s = t < v.ta + 3 ? v.in(t) : v.out(t); if (!L.seen(s.at, 3)) return this.hide(); L.shown++; this.f = min(1, soft(v.ta - 16, v.ta - 14.5, t), soft(v.tb + 15.5, v.tb + 14, t)); const d = hypot(s.at[0] - e.x, s.at[1] - e.y, s.at[2] - e.z); if (this.s?.move === 'sit' && s.move === 'sit' && d > 60 && (L.turn + this.k) % 4) return; this.a ??= L.B.actor({ kind: 'gull', seed: this.seed }); s.fade = this.f; this.s = s; this.a.set(s);
   }
   hide() { if (this.s) { this.a.set({ at: this.a.at, fade: 0 }); this.s = null; } }
@@ -153,7 +153,7 @@ export class Life {
   }
   update(dt, clock) {
     const { sf, live } = this, c = this.cam = sf.engine.camera, e = this.eye = c.position; if (sf.film?.on) return this.rest(); /* F would mean that one is loaded, and stays set after it is closed */ this.day = soft(-0.12, 0.02, this.sun()); this.cone = cos(min(1.5, atan(tan(c.fov * PI / 360) * hypot(1, c.aspect)) + 0.03)); this.shown = 0; this.turn++;
-    if (this.was && hypot(e.x - this.was[0], e.z - this.was[1]) > 90) this.fresh = true; this.was = [e.x, e.z];
+    if (this.was && hypot(e.x - this.was[0], e.z - this.was[1]) > 90) this.fresh = true; this.was = [e.x, e.z]; if (abs(this.day - (this.had ?? this.day)) > 0.3) this.fresh = true; this.had = this.day; // … and so does who has set the clock from night to day
     GULLS.forEach((p, k) => { const d = hypot(p.at[0] - e.x, p.at[1] - e.y, p.at[2] - e.z); let g = live.get(k); if (!g && d < REACH) live.set(k, g = new Gulls(this, p, k)); if (g && d > FAR) { g.remove(); live.delete(k); g = null; } if (!g) return; if (this.seen(p.at, g.wide)) g.set(clock, dt); else g.hide(); });
     for (const s of this.stands) { const near = this.day > 0.3 && hypot(s.at[0] - e.x, s.at[2] - e.z) < STAY; if (near) { this.up.add(s); s.set(clock, dt); } else if (this.up.delete(s)) s.remove(); }
     SQUARES.forEach((p, k) => { const d = hypot(p[1] - e.x, p[2] - e.z); let g = this.squares.get(k); if (!g && d < ASKS && this.day > 0.5) this.squares.set(k, g = new Pigeons(this, p, k)); if (g && d > ASKS * 1.15) { g.remove(); this.squares.delete(k); g = null; } if (g) g.set(clock, dt); });

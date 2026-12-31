@@ -6,7 +6,7 @@
 //   B.update(dt, clock)                             once per moment, after the people have moved
 //   await B.fine()                                  beforehand, for a look from less than an arm's length: has the shaders for it built
 //   B.forget()                                      lets go of those pictures again (about 100 MB each), when a film is closed
-//   await B.mirror({ bird: a, part: 'eye-left' })   beforehand, while nobody looks: what the city round that eye looks like, for its cornea to mirror. Also { at, out, hour, day }
+//   await B.mirror({ bird: a, part: 'eye-left' })   beforehand, while nobody looks: what the city round that eye looks like, for its cornea to mirror. Also { at, out, hour, day, stop }
 import { Drawn } from './draw.js';
 import { Sights } from './sight.js';
 import { Flock } from './flock.js';
@@ -21,8 +21,8 @@ export class Birds {
   flock(o) { const f = new Flock(this, o); if (!o.own) this.flocks.push(f); return f; }
   // The shaders for a look from less than an arm's length. They are built by themselves when the first bird comes near; a film waits for them beforehand.
   fine() { return this.D.fine(); }
-  // Takes a picture of everything round an eye, about a second on a big canvas. Then every bird within a few metres of there mirrors it, as long as the hour is about the same. bird: an actor as just set; or at: the place of an eye, out: the way it looks. hour, day: in which light, without them as it is now. The camera and the hour are put back afterwards.
-  async mirror({ bird, part = 'eye-left', at, out, ...o } = {}) { await this.D.fine(); if (bird) { const p = bird.place(part); at = p.at; out = p.ahead; } return (this.D.sights ??= new Sights(this.sf)).take({ at, out, ...o }); }
+  // Takes a picture of everything round an eye, about a second on a big canvas. Then every bird within a few metres of there mirrors it, as long as the hour is about the same. bird: an actor as just set; or at: the place of an eye, out: the way it looks. hour, day: in which light, without them as it is now. The camera and the hour are put back afterwards. Resolves with null, and nothing is kept, when stop.now is set meanwhile or forget() called.
+  async mirror({ bird, part = 'eye-left', at, out, ...o } = {}) { await this.D.fine(); if (o.stop?.now) return null; if (bird) { const p = bird.place(part); at = p.at; out = p.ahead; } return (this.D.sights ??= new Sights(this.sf)).take({ at, out, ...o }); }
   // Lets go of all pictures of mirror(), about 100 MB of the card each: when a film is closed. Whoever needs one again takes it again.
   forget() { this.D.forget(); }
   update(dt, clock) { for (const f of this.flocks) f.set(clock); }

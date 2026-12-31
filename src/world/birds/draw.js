@@ -38,7 +38,7 @@ function kindRow(k, body) {
 
 // ---- one bird
 class Bird {
-  constructor(D, { kind = 'parrot', seed = 1, size, red, morph } = {}) { this.D = D; this.kind = kindOf(kind); this.R = rigOf(this.kind); this.seed = seed | 0; const c = i => chance(this.seed, 77, i); this.size = size ?? 0.94 + 0.12 * c(1); const y = KINDS[this.kind].young ?? 0; const m = c(4); this.morph = morph ?? (!KINDS[this.kind].morphs || red !== undefined ? 0 : m < 0.07 ? 1 : m < 0.10 ? 2 : m < 0.19 ? 3 : 0) /* a flock of pigeons has red, white and pied ones */; this.red = red ?? (KINDS[this.kind].morphs ? c(2) : c(2) < y ? 0.80 + 0.20 * c(3) /* a young one */ : 0.30 + 0.45 * c(2)); this.s = { move: 'sit' }; this.at = [0, 0, 0]; this.now = new Float32Array(TEXELS * 4); this.shown = null; this.stale = true; this.told = false; this.far = 0; }
+  constructor(D, { kind = 'parrot', seed = 1, size, red, morph } = {}) { this.D = D; this.kind = kindOf(kind); this.R = rigOf(this.kind); this.seed = seed | 0; const c = i => chance(this.seed, 77, i); this.size = size ?? 0.94 + 0.12 * c(1); const y = KINDS[this.kind].young ?? 0; const m = c(4); this.morph = morph ?? (!KINDS[this.kind].morphs || red !== undefined ? 0 : m < 0.07 ? 1 : m < 0.10 ? 2 : m < 0.19 ? 3 : 0) /* a flock of pigeons has red, white and pied ones */; this.red = red ?? (KINDS[this.kind].morphs ? c(2) : c(2) < y ? 0.80 + 0.20 * c(3) /* a young one */ : 0.30 + 0.45 * c(2)); this.s = { move: 'sit', fade: 0 /* nobody sees it before somebody has said where it is */ }; this.at = [0, 0, 0]; this.now = new Float32Array(TEXELS * 4); this.shown = null; this.stale = true; this.told = false; this.far = 0; }
   // Everything about this moment at once: what is left out takes its ordinary value, so that a moment never depends on the one before.
   set(s) { this.s = s; this.at[0] = s.at[0]; this.at[1] = s.at[1]; this.at[2] = s.at[2]; this.stale = true; this.told = true; return this; }
   // Only on along its way, in the same attitude: for one so far off that its joints need not be worked out for every picture
@@ -74,7 +74,7 @@ export class Drawn {
     this.build = async () => { const mf = make('birds-near', SOLID_VERT, FINE_FRAG, null).main, mo = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'birds-eyes', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.NoBlending, defines: { NOISE: 1, OVER: 1 }, uniforms: { ...frame, ...U_, tDepth: engine.view.tDepth, tNoise }, vertexShader: EXT + GVERT + SOLID_VERT, fragmentShader: OVER_FRAG }); await compiled(engine.r, mf, mo); this.close = [group(engine.opaque, solid, mf, b, 'birds-near'), group(engine.forward, solid, mo, b, 'birds-eyes')]; this.close[1].renderOrder = -10; /* before panes, smoke and rain */ }; return this;
   }
   // The shaders for a look from less than an arm's length: resolves when they are there
-  fine() { if (!this.building) { this.building = Promise.all([this.build(), this.homes.open()]); this.building.catch(() => { this.building = null; }); } return this.building; }
+  fine() { if (!this.building) { this.building = this.build(); this.building.catch(() => { this.building = null; }); } return Promise.all([this.building, this.homes.open()]); } // each of the two is made once; one that failed is tried again by the next who asks
   // Lets go of the pictures that eyes mirror (sight.js): about 100 MB of the card each
   forget() { this.sights?.dispose(); this.sights = null; if (this.u) this.u.tSeen.value = this.blank; }
   black() { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; }
@@ -95,7 +95,7 @@ export class Drawn {
   main() {
     if (!this.on) return; const { view: G, close: C, see, s, list } = this; for (const g of G) g.begin(); if (C) for (const g of C) g.begin();
     for (let i = 0; i < (this.n ?? 0); i++) {
-      if (see[i] < 2) continue; const b = list[i], w = s[i], f = b.fade; const near = KINDS[b.kind].near; /* the finest shaders know the parrot only */ if (near && w < NEAR * 2 && !C) this.fine(); if (near && C && w < NEAR) { G[0].put(b.kind * this.nl, i, f); C[0].put(b.kind * BARES, i, f); C[1].put(b.kind * BARES + STEPS, i, f); continue; }
+      if (see[i] < 2) continue; const b = list[i], w = s[i], f = b.fade; const near = KINDS[b.kind].near; /* the finest shaders know the parrot only */ if (near && w < NEAR * 2 && !C && !this.building && (this.tries = (this.tries ?? 0) + 1) < 4) this.fine().catch(() => {}); if (near && C && w < NEAR) { G[0].put(b.kind * this.nl, i, f); C[0].put(b.kind * BARES, i, f); C[1].put(b.kind * BARES + STEPS, i, f); continue; }
       let l = 0; while (w > LEVELS[l + 1]) l++; const t = (LEVELS[l + 1] - w) / (LEVELS[l + 1] * FADE); if (f < 1) this.put(G, b, i, t < 0.5 && l < STEPS - 1 ? l + 1 : l, f); else if (t < 1) { this.put(G, b, i, l, max(0.001, t)); if (l < STEPS - 1) this.put(G, b, i, l + 1, -max(0.001, t)); } else this.put(G, b, i, l, 1);
     } for (const g of G) g.end(); if (C) for (const g of C) g.end();
   }

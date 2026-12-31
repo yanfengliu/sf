@@ -20,14 +20,14 @@ void main() {
 
 export class Homes {
   constructor(sf) { this.sf = sf; this.n = 0; this.target = rt(12, N, { filter: 1003 /* the nearest texel */ }); this.texture = this.target.texture; this.pass = null; this.opening = null; }
-  open() { if (!this.opening) { this.opening = this.build(); this.opening.catch(() => { this.opening = null; }); } return this.opening; }
+  open() { if (!this.opening) { this.opening = this.build(); this.opening.catch(() => { this.opening = null; this.failed = (this.failed ?? 0) + 1; }); } return this.opening; }
   async build() { const e = this.sf.engine, [{ INDOORS }, { TABLE }] = await Promise.all([import('../interiors/light.js'), import('../interiors/cell.js')]), P = new Pass(INDOORS + LIGHT(TABLE), { tRoom: { value: null }, tWin: { value: null }, tAir: { value: null }, uLampOn: { value: 1 }, tSix: { value: null }, uSpot: { value: new Int32Array(N) }, uRoom: { value: new Int32Array(N) }, uPane: { value: new Int32Array(N * PANES) }, uMuch: { value: new Float32Array(N * PANES) }, uAt: { value: new Float32Array(N * 3) } }, { name: 'birds at home' }); await compiled(e.r, P); this.T = TABLE; this.pass = P; }
   // Are there rooms on this page at all?
   get light() { const L = this.sf.inside?.light; return L?.live.length ? L : null; }
   begin() { this.n = 0; const s = this.sf.engine.plain?.uSun.value.y ?? 1; this.dark = 1 - smooth(-0.02, 0.10, s); /* by day nobody sees the light of a lamp out there */ }
   // spot: how much the light of the place counts that sight.js has measured there (six: its six colours), for a bird under the open sky
   ask(at, out, o, spot = 0) {
-    out[o] = out[o + 1] = out[o + 2] = 0; const L = this.light; if (!L && !(spot > 0) || this.n >= N) return; if (!this.pass) { this.open(); return; }
+    out[o] = out[o + 1] = out[o + 2] = 0; const L = this.light; if (!L && !(spot > 0) || this.n >= N) return; if (!this.pass) { if (!this.opening && !(this.failed > 3)) this.open().catch(() => {}); return; }
     if (spot > 0 && !(L && this.sf.inside.at({ x: at[0], y: at[1], z: at[2] })?.slot >= 0)) { const u = this.pass.uniforms; u.uSpot.value[this.n] = 1; out[o] = ++this.n; out[o + 1] = spot; out[o + 2] = 2; return; } if (!L) return;
     const { T, n } = this, U = this.pass.uniforms, D = L.data, [px, py, pz] = at, here = this.sf.inside.at({ x: px, y: py, z: pz }), found = this.found ??= []; let room = here && here.slot >= 0 ? here.slot : -1, deep = room >= 0 ? 1 : 0; found.length = 0;
     for (const s of L.live) { const r = s * T.W * 4, x = px - D[r], y = py - D[r + 1], z = pz - D[r + 2], u = x * D[r + 4] + z * D[r + 5], v = x * D[r + 6] + z * D[r + 7]; if (y < -REACH || y > D[r + 3] + REACH || u < D[r + 8] - REACH || v < D[r + 9] - REACH || u > D[r + 8] + D[r + 10] + REACH || v > D[r + 9] + D[r + 11] + REACH) continue;
