@@ -4,7 +4,6 @@
 //   b.live(seat, clock)           where that spot is at any second: { p, n, x, y }, with the wind in the bush, the trembling of the single flower and whoever sits on it
 //   b.sway(head, clock)           how far the wind has carried a whole head from its place
 //   b.press(who, seat, how)       somebody sits there. how(clock) -> { down, kick }: how many metres the spot has given way downwards, and against the petal's face; null or 0: not there
-//   b.clear(points, r)            leaves of hydrangeas that would stand in the way of a camera on that line are left out; null brings them back
 // Heads move as stiff bodies, exactly as the garden's shader moves the coarser ones, so nothing jumps when one takes over from the other.
 import * as THREE from 'three';
 import { gMaterial, frame } from '../../../../engine/materials.js';
@@ -24,7 +23,7 @@ const FAR = 0.85, NEAR = 0.20, FINE = 3, HEADS_AT_ONCE = 12, GIVES = 4; // FAR, 
 const RATE = [5.1, 7.7, 4.3, 9.3], WOBBLE = 0.018, FLUTTER = 0.0022;
 const turn = (q, W) => { const a = len(W); if (a < 1e-7) return q; const k = W.map(x => x / a), c = cos(a), s = sin(a), x = cross(k, q), d = dot(k, q) * (1 - c); return q.map((v, i) => v * c + x[i] * s + k[i] * d); };
 
-const LIVE = /* glsl */`
+export const GIVING = GIVES, LIVE = /* glsl */`
 uniform vec4 uPhase[2]; uniform vec2 uBreeze, uGiveId[${GIVES}]; uniform vec4 uGive[${GIVES * 2}]; // phases of the trembling now and before, strength of the wind now and before; who sits where, and how far flower and petal give way: now, then before
 vec3 turned(vec3 q, vec3 W) { float a = length(W); if (a < 1e-6) return q; vec3 k = W / a; return q * cos(a) + cross(k, q) * sin(a) + k * dot(k, q) * (1.0 - cos(a)); }
 // i: 0 now, 1 a picture ago. id: number of the flower, petal 0 to 3, share: how far the corner goes with its flower, v: place along the petal. n is turned as well.
@@ -45,37 +44,45 @@ void main() {
 #ifndef SHADOW
   vec3 n1 = normal.xyz, was = live(position, n1, aB.xyz, aB.w, id, petal, aU.w, 1); vU = aU; vAo = normal.w; vK = aK; vSort = vec2(sort, mod(petal + id, 4.0)); vRel = uMat * p; vWorld = uAt + vRel; vN = normalize(uTurn * n); vCur = uNow * vec4(p, 1.0); vPrv = uWas * vec4(was, 1.0);
 #else
-  vSort = sort + 8.0 * mod(id * 3.0 + petal, 4.0);
+  vSort = sort + 8.0 * mod(id * 3.0 + petal, 4.0); if (sort < 1.5) p -= n * clamp(6.0 * dot(normalize(uTurn * n), toLight(uAt)), -1.0, 1.0) * 0.0011; // a petal throws its shade from a seventh of a millimetre inside: its flat facets would shade each other where the sun grazes them
 #endif
   gl_Position = uClip * vec4(p, 1.0);
 }`;
-const FRAG = /* glsl */`
-in vec4 vU; in vec3 vRel; in float vAo; flat in vec4 vK; flat in vec2 vSort; uniform sampler2DArray tVein; uniform vec4 uTint; uniform vec3 uHead; uniform float uFade, uLens; // uTint: colour of the bush, age of the head. uHead: chance number, millimetres in one length of a petal, daylight
-${PETALS}
-float dn(float f) { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); }
-vec3 slope(vec3 N, vec3 p, float hx, float hy, float k) { vec3 a = dFdx(p) * k, b = dFdy(p) * k, r1 = cross(b, N), r2 = cross(N, a); float d = dot(a, r1); vec3 g = sign(d) * (hx * r1 + hy * r2); return normalize(abs(d) * N - g); }
+// The look of a petal at any spot of it, also for what lies under a drop of dew (./dew.js). uTint: colour of the bush, age of the head. uHead: chance number, millimetres in one length of a petal, daylight
+export const SKIN = /* glsl */`uniform sampler2DArray tVein; uniform vec4 uTint; uniform vec3 uHead;
 // The skin of a petal: a mosaic of cells 35 micrometres wide, each a little dome. x: 1 in the middle of one, 0 where two meet; y: its chance number
 vec2 cells(vec2 p) { vec2 i = floor(p), f = p - i; float a = 9.0, b = 9.0, who = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = vec2(x, y), r = hash22(i + c + 7.0), d = c + 0.15 + 0.7 * r - f; float q = dot(d, d); if (q < a) { b = a; a = q; who = r.x; } else if (q < b) b = q; } return vec2(sat((sqrt(b) - sqrt(a)) * 1.6), who); }
-// A petal is thin. With the sun behind it one sees the light that has come through, in the colour that is left after the way. The light pass is then told of the side the sun shines on, turned away from the eye as with cloth and glass against the light, or the petal would lie in its own shade.
-void through(vec3 c, vec3 N, float ao) {
-  vec3 dir = normalize(fromCam()), M = -N; float nl = dot(M, uSunDir), d = dot(M, dir); if (d < 0.33) M = normalize(M - dir * d) * 0.944 + dir * 0.33; float m = dot(M, uSunDir); if (m < 0.2) { M = normalize(M + uSunDir * (0.2 - m)); m = max(dot(M, uSunDir), 0.12); }
-  writeG(min(c * sqrt(c) * 0.96 * (0.12 + 0.88 * nl) / m, vec3(0.93)), M, 0.84, 0.0, 0.0, 0.0, min(1.0, ao * 1.3)); }
 struct Skin { float h, vein, wide, net, cell, chance; };
 // m: place on the petal in millimetres, q: the same in lengths of the petal, px: millimetres to a pixel. h: how far the upper side stands out, in millimetres
 Skin skin(vec2 q, float layer, float px) {
   Skin s; vec2 m = q * uHead.y; vec2 t = textureLod(tVein, vec3((q - vec2(${X0}, ${Y0})) / ${SPAN}, layer), 0.0).rg; float d = t.r * ${REACH} * uHead.y, w = t.g * 0.006 * uHead.y, fine = 1.0 - smoothstep(0.018, 0.045, px), mid = 1.0 - smoothstep(0.06, 0.20, px);
   s.wide = sat(w / 0.09); s.vein = (0.35 + 0.65 * s.wide) * (1.0 - smoothstep(0.0, 0.035 + 0.06 * s.wide + px, d)); vec2 b = m + 0.16 * (vec2(vnoise(m * 2.1), vnoise(m * 2.1 + 31.0)) - 0.5); vec2 n = mid > 0.0 ? cells(b * vec2(3.1, 2.4)) : vec2(0.5); s.net = mid * (1.0 - smoothstep(0.03, 0.16 + px * 2.0, n.x)) * (1.0 - s.vein); vec2 c = fine > 0.0 ? cells(m * 28.0) : vec2(0.5); s.cell = fine * (c.x - 0.5); s.chance = fine * (c.y - 0.5);
   s.h = -(0.001 + 0.011 * s.wide) * exp(-d * d / (0.006 + 0.030 * s.wide)) - 0.0008 * s.net + 0.0022 * s.cell + 0.05 * (vnoise(m * 0.45 + layer * 9.0) - 0.5); return s; }
+// Its colour. q: place in lengths of the petal, v: share of the way from its foot to its tip, rim: millimetres to its edge, r: chance number of the petal, sun: how squarely the sun meets the side one sees
+vec3 lamina(vec2 q, float v, float rim, float layer, float r, Skin s, float sun) {
+  vec2 m = q * uHead.y; float age = uTint.w, edge = exp(-rim / 0.55); vec3 j = fract(vec3(uHead.x * 7.13, uHead.x * 13.7, uHead.x * 29.1)) - 0.5, tint = uTint.rgb * (1.0 + vec3(0.24 * j.x, 0.03 - 0.16 * abs(j.y), 0.26 * j.z));
+  vec3 c = bloom(tint, age, r, 0.6 * edge) * (0.88 + 0.24 * r); float l = lum(c), foot = 1.0 - smoothstep(0.02, 0.42, v), cloudy = vnoise(m * 0.42 + layer * 13.0 + r * 40.0) - 0.5, spotty = vnoise(m * 2.7 + 90.0) - 0.5;
+  c = mix(c, vec3(0.80, 0.83, 0.66) * (0.35 + 0.65 * l / max(l, 0.35)), 0.42 * foot * foot); c *= 1.0 + 0.16 * cloudy + 0.07 * spotty; c = mix(c, c * c / max(max(c.r, max(c.g, c.b)), 0.05) * 1.04, min(0.22 * edge + 0.55 * s.vein + 0.10 * s.net, 0.8)); // deeper in colour at the rim and along the veins
+  c *= 1.0 - 0.13 * s.vein - 0.030 * s.net + 0.10 * s.cell + 0.07 * s.chance;
+  float back = smoothstep(0.10, -0.20, sun); c *= 1.0 - back * (0.26 * s.vein + 0.07 * s.net); // against the light the veins are dark
+  return c; }
+`;
+const FRAG = /* glsl */`
+in vec4 vU; in vec3 vRel; in float vAo; flat in vec4 vK; flat in vec2 vSort; uniform float uFade, uLens;
+${PETALS}${SKIN}
+float dn(float f) { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); }
+vec3 slope(vec3 N, vec3 p, float hx, float hy, float k) { vec3 a = dFdx(p) * k, b = dFdy(p) * k, r1 = cross(b, N), r2 = cross(N, a); float d = dot(a, r1); vec3 g = sign(d) * (hx * r1 + hy * r2); return normalize(abs(d) * N - g); }
+// A petal is thin. With the sun behind it one sees the light that has come through, in the colour that is left after the way. The light pass is then told of the side the sun shines on, turned away from the eye as with cloth and glass against the light, or the petal would lie in its own shade.
+void through(vec3 c, vec3 N, float ao) {
+  vec3 dir = normalize(fromCam()), M = -N; float nl = max(dot(M, uSunDir), 0.0), d = dot(M, dir); if (d < 0.33) M = normalize(M - dir * d) * 0.944 + dir * 0.33; float m = dot(M, uSunDir); if (m < 0.2) { M = normalize(M + uSunDir * (0.2 - m)); m = max(dot(M, uSunDir), 0.12); }
+  writeG(min(c * sqrt(c) * 0.96 * (0.12 + 0.88 * nl) / m, vec3(0.93)), M, 0.84, 0.0, 0.0, 0.0, min(1.0, ao * 1.3)); }
 void main() {
   float n = dn(uFrameNo); if (n > uFade || (uMacro.w < 0.5 && n > smoothstep(0.15, 0.6, distance(vWorld, uCam) * uLens))) discard;
-  int sort = int(vSort.x + 0.5); float side = gl_FrontFacing ? 1.0 : -1.0; vec3 N = normalize(vN) * side, at = vRel * 1000.0; float hue = floor(vK.z * 255.0 + 0.5) / 4.0 + 0.03, r = min(fract(hue) * 1.3, 1.0), age = uTint.w; vec3 j = fract(vec3(uHead.x * 7.13, uHead.x * 13.7, uHead.x * 29.1)) - 0.5, tint = uTint.rgb * (1.0 + vec3(0.24 * j.x, 0.03 - 0.16 * abs(j.y), 0.26 * j.z)); float ao = vAo * uHead.z;
+  int sort = int(vSort.x + 0.5); float side = gl_FrontFacing ? 1.0 : -1.0; vec3 N = normalize(vN) * side, at = vRel * 1000.0; float hue = floor(vK.z * 255.0 + 0.5) / 4.0 + 0.03, r = min(fract(hue) * 1.3, 1.0), age = uTint.w; vec3 j = fract(vec3(uHead.x * 7.13, uHead.x * 13.7, uHead.x * 29.1)) - 0.5, tint = uTint.rgb * (1.0 + vec3(0.24 * j.x, 0.03 - 0.16 * abs(j.y), 0.26 * j.z)); float ao = vAo * uHead.z, sun = dot(N, uSunDir); // which side the sun is on says the shape of the petal, not its fine relief
   if (sort <= 1) {
-    vec2 q = vU.xy * 2.0, dx = dFdx(q), dy = dFdy(q), m = q * uHead.y; float layer = vSort.y, px = max(length(dx), length(dy)) * uHead.y, k = max(1.0, 0.010 / max(px, 1e-5)); Skin s = skin(q, layer, px); float rim = vU.z * uHead.y, edge = exp(-rim / 0.55);
+    vec2 q = vU.xy * 2.0, dx = dFdx(q), dy = dFdy(q); float layer = vSort.y, px = max(length(dx), length(dy)) * uHead.y, k = max(1.0, 0.010 / max(px, 1e-5)); Skin s = skin(q, layer, px); float rim = vU.z * uHead.y;
     if (sort == 0) { float hx = skin(q + dx * k, layer, px).h - s.h, hy = skin(q + dy * k, layer, px).h - s.h; N = slope(N, at, hx * side, hy * side, k); }
-    vec3 c = bloom(tint, age, r, 0.6 * edge) * (0.88 + 0.24 * r); float l = lum(c), foot = 1.0 - smoothstep(0.02, 0.42, vU.w), cloudy = vnoise(m * 0.42 + layer * 13.0 + r * 40.0) - 0.5, spotty = vnoise(m * 2.7 + 90.0) - 0.5;
-    c = mix(c, vec3(0.80, 0.83, 0.66) * (0.35 + 0.65 * l / max(l, 0.35)), 0.42 * foot * foot); c *= 1.0 + 0.16 * cloudy + 0.07 * spotty; c = mix(c, c * c / max(max(c.r, max(c.g, c.b)), 0.05) * 1.04, min(0.22 * edge + 0.55 * s.vein + 0.10 * s.net, 0.8)); // deeper in colour at the rim and along the veins
-    c *= 1.0 - 0.13 * s.vein - 0.030 * s.net + 0.10 * s.cell + 0.07 * s.chance;
-    float sun = dot(N, uSunDir), back = smoothstep(0.10, -0.20, sun); c *= 1.0 - back * (0.26 * s.vein + 0.07 * s.net); // against the light the veins are dark
+    vec3 c = lamina(q, vU.w, rim, layer, r, s, sun);
     if (sort == 1) c = mix(c, vec3(0.84, 0.80, 0.80), 0.25); c = min(c, vec3(0.93)); if (sun < 0.0) through(c, N, ao); else petals(c, N, ao); return; }
   float g = vnoise(vec2(vU.x * 11.0, vU.y * 37.0) + vK.y * 91.0), f = vnoise(at.xy * 9.0 + at.z * 7.0); vec3 c; float rough = 0.7;
   if (sort == 2) { c = mix(bloom(tint, age, 0.4, 0.0), vec3(0.62, 0.66, 0.44), 0.45) * (0.80 + 0.25 * g + 0.10 * f) * (1.0 - 0.30 * smoothstep(0.55, 1.0, -vU.z) * smoothstep(0.05, 0.4, vU.y)); rough = 0.5; }
@@ -88,7 +95,7 @@ void main() {
 const SHADE = /* glsl */`flat in float vSort; uniform float uFrameNo; out vec4 o; void main() { int s = int(vSort + 0.5); ivec2 p = ivec2(gl_FragCoord.xy); if ((s & 7) < 2 && ((p.x + 2 * p.y + (s >> 3) + int(uFrameNo)) & 3) == 0) discard; o = vec4(1.0); }`;
 
 export class Blooms {
-  constructor(engine, store) { this.engine = engine; this.store = store; this.heads = new Map(); this.sitting = new Map(); this.gone = []; this.shown = []; this.on = false; this.moves = true; }
+  constructor(engine, store) { this.engine = engine; this.store = store; this.heads = new Map(); this.sitting = new Map(); this.gone = []; /* leaves and stems the garden leaves out, see ./foliage.js, clear */ this.shown = []; this.on = false; this.moves = true; }
   get plants() { return this.store.flowers; }
   shoots(f) { return hydrangeaLods.last[f.variant].S; }
   head(i, j) { const k = i * 128 + j; let h = this.heads.get(k); if (!h) this.heads.set(k, h = new Head(this.plants[i], this.shoots(this.plants[i])[j], k)); return h; }
@@ -109,13 +116,6 @@ export class Blooms {
     return { p: add(h.place(add(f.pivot, at)), w), n: h.normal(turn(s.n, W)).map(x => x * k), y: norm(h.way(long)) };
   }
   press(who, seat, how) { if (seat) this.sitting.set(who, { seat, how }); else this.sitting.delete(who); }
-  clear(points, r = 0.1) {
-    this.gone = []; if (!points) return 0; const path = []; for (let i = 0; i + 1 < points.length; i++) { const a = points[i], b = points[i + 1], n = Math.ceil(Math.hypot(...a.map((x, k) => b[k] - x)) / 0.03); for (let k = 0; k <= n; k++) path.push(a.map((x, q) => x + (b[q] - x) * k / n)); }
-    for (const f of this.plants) { const m = f.m; if (!path.some(p => Math.hypot(p[0] - m[12], p[2] - m[14]) < 1.2)) continue; const g = this.store.model('hydrangea')[f.variant].lods[0].geo, P = g.attributes.position.array, U = g.attributes.aUv.array, D = g.attributes.aData.array; let run = null; const end = () => { if (run && run.d < r) { const c = [0, 1, 2].map(k => (run.lo[k] + run.hi[k]) / 2), R = Math.hypot(...run.lo.map((x, k) => run.hi[k] - x)) / 2 + 0.012; this.gone.push({ at: c, r: R, phase: run.ph, d: run.d }); } run = null; };
-      for (let i = 0; i < P.length / 3; i++) { if (U[i * 3 + 2] !== 2) { end(); continue; } const ph = D[i * 4 + 2] / 255, hue = D[i * 4 + 3]; if (!run || run.ph !== ph || run.hue !== hue) { end(); run = { ph, hue, d: 9, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }; } const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], w = [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]; for (let k = 0; k < 3; k++) { run.lo[k] = min(run.lo[k], w[k]); run.hi[k] = max(run.hi[k], w[k]); } for (const p of path) run.d = min(run.d, Math.hypot(p[0] - w[0], p[1] - w[1], p[2] - w[2])); } end(); }
-    this.gone.sort((a, b) => a.d - b.d); return this.gone.length;
-  }
-
   async open(got) {
     const e = this.engine, T = trickle(e), wait = [], NAME = { P: ['position', 3, false], N: ['normal', 4, true], U: ['aU', 4, true], K: ['aK', 4, true], B: ['aB', 4, true] }, ball = new THREE.Sphere(new THREE.Vector3(), 1.5);
     this.geo = got.heads.map(level => level.map(h => { const g = new THREE.BufferGeometry(); for (const k in NAME) { const [name, size, normalized] = NAME[k], [b, p] = T.buffer(h[k], { size, normalized }); g.setAttribute(name, b); wait.push(p); } const [I, p] = T.buffer(h.I, { index: true }); wait.push(p); g.setIndex(I); g.setDrawRange(0, h.I.length); g.boundingSphere = ball; return g; })); this.count = got.heads.map(l => l.map(h => h.I.length / 3));
@@ -131,7 +131,8 @@ export class Blooms {
   set(o, cam) {
     const { u } = this, q = o.now, h = q.h, M = h.M, N = h.N; Blooms.lift(u.uClip.value, _vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), h, q.sway[0]); u.uFade.value = o.fade; q.H.forEach((v, i) => u.uPhase.value[i].set(...v)); u.uBreeze.value.set(q.g[0], q.g[1]);
     for (let k = 0; k < GIVES; k++) { const a = q.gives[0][k], b = q.gives[1][k], who = a ?? b; u.uGiveId.value[k].set(who ? who.id : -9, who ? who.petal : -9); u.uGive.value[k].set(...(a ? [...a.W, a.A] : [0, 0, 0, 0])); u.uGive.value[k + GIVES].set(...(b && b.id === who.id && b.petal === who.petal ? [...b.W, b.A] : [0, 0, 0, 0])); }
-    if (o.material === this.mat.main) { Blooms.lift(u.uNow.value, frame.uCurVP.value, h, q.sway[0]); Blooms.lift(u.uWas.value, frame.uPrevVP.value, h, q.sway[1]); u.uMat.value.set(M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]); u.uTurn.value.set(N[0], N[3], N[6], N[1], N[4], N[7], N[2], N[5], N[8]); u.uAt.value.set(h.at[0] + q.sway[0][0], h.at[1] + q.sway[0][1], h.at[2] + q.sway[0][2]); u.uTint.value.set(...h.tint, h.age * 0.92); u.uHead.value.set(h.phase, h.r * 208, h.ao); }
+    u.uMat.value.set(M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]); u.uTurn.value.set(N[0], N[3], N[6], N[1], N[4], N[7], N[2], N[5], N[8]); u.uAt.value.set(h.at[0] + q.sway[0][0], h.at[1] + q.sway[0][1], h.at[2] + q.sway[0][2]);
+    if (o.material !== this.mat.shadow) { Blooms.lift(u.uNow.value, frame.uCurVP.value, h, q.sway[0]); Blooms.lift(u.uWas.value, frame.uPrevVP.value, h, q.sway[1]); u.uTint.value.set(...h.tint, h.age * 0.92); u.uHead.value.set(h.phase, h.r * 208, h.ao); }
     o.material.uniformsNeedUpdate = true;
   }
   // At the start of every picture: which heads are near enough, and where they are now and were one picture ago.

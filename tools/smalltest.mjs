@@ -5,11 +5,16 @@ import { grow } from '../src/world/assets/trees/species.js';
 import { Perch } from '../src/world/assets/trees/perch.js';
 import { LIMB, ORIGIN, SEATS, TREE, branch, main, seat, thick } from '../src/world/assets/trees/perch/grow.js';
 import { gust, limbAt, leanAt, vnoise } from '../src/world/assets/garden/small/air.js';
-import { skeleton } from '../src/world/assets/garden/hydrangea.js';
+import { hydrangeaLods, skeleton } from '../src/world/assets/garden/hydrangea.js';
 import { head as build } from '../src/world/assets/garden/small/flower.js';
 import { Blooms } from '../src/world/assets/garden/small/blooms.js';
+import { Foliage } from '../src/world/assets/garden/small/foliage.js';
+import * as Leaf from '../src/world/assets/garden/small/leaf.js';
 import { Act } from '../src/world/assets/garden/small/bee/act.js';
 import { KINDS } from '../src/world/assets/garden/small/bee/shape.js';
+import { GLOW, NUMBERS, beads, glow, sunOf } from '../src/world/assets/garden/small/drops.js';
+import { lost } from '../src/world/assets/garden/small/dew.js';
+import { FOOT, HALF, LONG, flowers, outline, spot } from '../src/world/assets/garden/small/petal.js';
 
 let n = 0, bad = 0; const ok = (what, good, more = '') => { n++; if (!good) { bad++; console.log('FAIL', what, more); } }, near = (a, b, e) => Math.abs(a - b) <= e, dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i])), t0 = performance.now();
 
@@ -44,5 +49,21 @@ class Bed extends Blooms { constructor() { super({}, { flowers: [{ variant: 0, t
     const e = new Bed(), free = bee(e, kind); free.leave(); const give = t => p.blooms.live(p.seat, t).p.map((x, i) => x - e.live(free.seat, t).p[i]), low = give(until - 1), size = Math.hypot(...low); ok(`${kind}: the petal gives way under it`, size > 0.0004 && size < 0.02 && low[1] < 0, `${size}`); ok(`${kind}: and swings back`, Math.hypot(...give(until + 2)) < 2e-5 && Array.from({ length: 60 }, (_, i) => give(until + i * 0.004)).some(d => d.reduce((s, x, i) => s + x * low[i], 0) < -0.2 * size * size), `${Math.hypot(...give(until + 2))}`);
   }
   const b = bee(); ok('its wings beat 230 times a second', near(b.wings(until + 1).beat - b.wings(until).beat, 230, 1e-6));
+}
+// ---- Leaves near the lens: each lies where the garden draws its plain one, and its mesh is sound
+{
+  const sheet = { uv: () => [0, 0], rect: () => [0, 0, 1, 1], by: {} }, { sk, g0 } = hydrangeaLods(sheet, { shoots: 44, heads: 3, R: 0.46, H: 0.72, cap: 0.9, upright: 0.85, spring: 7 }, 22), m = [0.9, 0.1, 0.8, 0, -0.1, 1.2, 0, 0, -0.8, 0, 0.9, 0, 93.3, 61.7, -78.9, 1], f = new Foliage({}, { flowers: [{ variant: 0, tint: [1, 1, 1], m }] }), b = f.bush(0), at = i => [0, 1, 2].map(k => m[k] * g0.P[i * 3] + m[4 + k] * g0.P[i * 3 + 1] + m[8 + k] * g0.P[i * 3 + 2] + m[12 + k]); let off = 0; b.L.forEach((_, k) => { off = Math.max(off, dist(at(k * 11), f.spot(b, k, 0, 0)), dist(at(k * 11 + 10), f.spot(b, k, 0, 1))); });
+  ok('leaves near the lens lie where the plain ones do', b.L.length > 400 && off < 0.002, `${b.L.length} leaves, ${off} m`); ok('every shoot has its stem', b.S.length === sk.S.length && b.T.every(P => P.flat().every(Number.isFinite)));
+  const way = [f.spot(b, 40, 0, 0.5), f.spot(b, 40, 0, 1)], out = f.clear(way, 0.05); ok('a leaf in the way of a camera is left out', out.leaves > 0 && f.left.get(0).rows[40] === 1 && f.gone.length >= out.leaves, JSON.stringify(out)); f.clear(null); ok('and comes back', f.left.size === 0 && f.gone.length === 0);
+  for (let c = 0; c < Leaf.SORTS; c++) for (let l = 0; l < Leaf.LEVELS; l++) { const { A, B, I } = Leaf.mesh(c, l), n = A.length / 4; let wrong = 0, small = 0; for (let t = 0; t < I.length; t += 3) { const [p, q, s] = [I[t], I[t + 1], I[t + 2]], x = (A[q * 4] - A[p * 4]) * (A[s * 4 + 1] - A[p * 4 + 1]) - (A[q * 4 + 1] - A[p * 4 + 1]) * (A[s * 4] - A[p * 4]); if (A[p * 4 + 3] || A[q * 4 + 3] || A[s * 4 + 3]) continue; small++; if (x * B[p * 4 + 3] < -1e-7) wrong++; } ok(`leaf ${c}, level ${l}: whole numbers, corners there`, A.every(Number.isFinite) && I.every(i => i < n)); ok(`leaf ${c}, level ${l}: faces outwards`, wrong <= small * 0.01, `${wrong} of ${small}`); }
+}
+// ---- Dew: every drop lies on its petal, none in another, and no more light comes out of one than falls on it
+{
+  const D = beads(2), k = D.length / NUMBERS, at = i => D.subarray(i * NUMBERS, (i + 1) * NUMBERS), by = new Map(); let off = 0, small = 1, big = 0, order = true, into = 0; for (const f of flowers(2).flowers) for (const p of f.petals) by.set(f.i * 4 + p.k, p);
+  const rows = new Map(); for (let i = 0; i < k; i++) { const q = at(i), p = by.get(q[17] * 4 + q[16]), v = (q[13] - FOOT) / LONG, w = HALF * outline(v, p.c); if (!q[11]) off = Math.max(off, dist([q[0], q[1], q[2]], spot(p, w > 1e-4 ? q[12] / w : 0, v).p) * 100); small = Math.min(small, q[3]); big = Math.max(big, q[3]); if (i && q[3] > at(i - 1)[3] + 1e-9) order = false; const id = q[17] * 4 + q[16]; if (!rows.has(id)) rows.set(id, []); rows.get(id).push(i); }
+  for (const L of rows.values()) for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) { const p = at(L[a]), q = at(L[b]); if (p[3] < 0.0002 && q[3] < 0.0002) continue; if (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) * 0.1 < 0.75 * (p[3] + q[3])) into++; }
+  ok('dew: whole numbers', D.every(Number.isFinite) && k > 10000, `${k} drops`); ok('dew: every drop lies on its petal', off < 0.02, `${off} mm`); ok('dew: drops from under a tenth of a millimetre to three across, the large ones first', order && small > 3e-5 && big > 0.0012 && big < 0.0016, `${small} ${big}`); ok('dew: no drop stands in another', into <= k * 0.001, `${into}`);
+  const G = glow(), cell = (GLOW.x1 - GLOW.x0) / GLOW.w * (2 * GLOW.y / GLOW.h); for (const j of [0, 5, 10]) { let sum = 0; for (let i = 0; i < GLOW.w * GLOW.h; i++) sum += (G[j * GLOW.w * GLOW.h + i] / 255) ** 2 * GLOW.most * cell; const falls = Math.PI * Math.hypot(sunOf(j)[2], 0.9 * sunOf(j)[0]); ok(`dew: light through a drop, sun ${j}`, sum < falls * 1.03 && sum > falls * 0.45, `${sum.toFixed(2)} of ${falls.toFixed(2)}`); }
+  ok('dew: whole at half past seven, gone at ten, back before dawn', lost(7.42) === 0 && lost(10) > 2.1 && lost(12) > 2.1 && lost(4.99) < 0.05 && lost(23) > lost(2) && lost(21.95) > 2.1 && lost(8.6) > 0.1 && lost(8.6) < 1, [7.42, 8.6, 10, 21.95, 23, 2, 4.99].map(lost).join());
 }
 console.log(`${bad ? 'smalltest: ' + bad + ' of ' + n + ' checks failed' : 'smalltest: ' + n + ' checks passed'} in ${Math.round(performance.now() - t0)} ms`); process.exit(bad ? 1 : 0);

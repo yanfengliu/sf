@@ -28,9 +28,35 @@ Three levels: under 3 m about 300,000 triangles, to 45 m 14,000, to 280 m 4,000.
 
 A petal the sun shines on from behind is written with the normal of its sunny side, turned at least 0.33 away from the eye, and the colour of the light that comes through. The light pass looks for things in the way of the sun a few millimetres off in the picture unless the normal says that the sun side is turned away, and would otherwise find the petal itself and leave it black.
 
-`small.flower({ at, clear })` names a head: `frame(clock)` says where the wind has carried the place `at`. `clear` is the way of a camera; leaves that stand within 10 cm of it are left out.
+`small.flower({ at, clear })` names a head: `frame(clock)` says where the wind has carried the place `at`. `clear` is the way of a camera; leaves and leafy shoots that stand within 10 cm of it are left out.
+
+In the shadow pass a petal lies a seventh of a millimetre further in than in the picture. Otherwise its flat facets would shade each other where the sun grazes them.
 
 `blooms.live(seat, clock)` is the spot of a petal as the wind, the neighbours and those who sit on it have moved it. The shader does the same in the piece called LIVE. Whoever changes one has to change the other.
+
+### Leaves and stems near the lens
+
+`garden/small/foliage.js` draws the leaves of the hydrangeas from about a metre on (a long lens earlier, never beyond 2.2 m), the same leaves in the same places as the garden's plain ones: `leaves()`, `pairs()` and `stemPaths()` in `garden/hydrangea.js` hand them out for both. Shape and veins in `small/leaf.js`: four sorts, each with teeth of unequal size and a picture that keeps the distance to the middle of the nearest vein, not the vein itself, so that a vein has a clean edge at any size.
+
+The hand-over is one number for both sides: `nearer` in `garden/veg.js`. Up to there the garden leaves a pixel out, from there on `foliage.js` does, by the same noise, so the two share the pixels without a gap.
+
+What is taken out of the garden's meshes (`away`) is decided in each pixel. Moving only some corners of a leaf out of the picture stretches it into a beam right across it.
+
+`bend()` and `BEND` are the same lines in JavaScript and in the shader: where a spot of a leaf lies as the leaf hangs. Whoever changes one has to change the other.
+
+With the sun behind a leaf the light that comes through is written as with the petals. Which of the two cases it is says the shape of the leaf, never its fine relief: else veins get black lines beside them.
+
+### Dew
+
+`garden/small/drops.js` says where the drops sit on a flower head: about 18,000 a head, from 0.07 to 2.8 mm across, more on petals that look at the sky, beside the veins and along the edges, one at the tip of some petals that hang down. `garden/small/dew.js` draws them on up to five heads within 90 cm.
+
+Nothing of a drop is painted. A pixel follows its ray to the skin of the water, by what the angle asks partly back into the street and partly into the drop, and there to the petal, which it sees larger than it is, or out again at the other side. The street is the height map of the city (`engine.afar`) with walls, windows and crowns, the neighbouring heads are balls, the rest is the sky. So the street stands upside down in a drop and the sun is a point in it.
+
+The sunlight that a drop gathers on the petal is worked out once for sixteen heights of the sun by following 90,000 rays each (`glow()`), and laid under every drop as a small picture. Nothing about it is chosen by eye: no more light comes out than goes in, `tools/smalltest.mjs` counts it.
+
+The colour of the petal under the water comes from `lamina()` in `blooms.js`, the same that draws the petal.
+
+At half past seven in the morning all of it is there. From eight on the area of every drop shrinks by the same amount, so the small ones go first; at ten the last is gone. Between ten in the evening and five it grows again. No drop lies where a bee is to walk.
 
 ### Bees
 
