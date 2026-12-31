@@ -27,15 +27,15 @@
   ],
   "freeways": ["docs/work/freeways.md", "src/world/freeways/**", "tools/bake/freeways.mjs", "tools/bake/freeways/**"],
   "buildings": ["docs/work/buildings.md", "src/world/buildings/**", "src/world/town/**", "tools/bake/buildings.mjs", "tools/bake/roofs.mjs", "tools/bake/city.mjs", "tools/bake/shops.mjs", "tools/bake/houses/**"],
-  "interiors": ["docs/work/interiors.md", "src/world/interiors/**", "src/world/assets/interiors.js", "tools/bake/interiors/**"],
-  "plants": ["docs/work/plants.md", "src/world/assets/trees.js", "src/world/assets/trees/**", "src/world/assets/garden.js", "src/world/assets/garden/**", "src/world/foliage.js", "tools/bake/trees.mjs", "tools/bake/trees/**", "tools/bake/grown.mjs", "tools/bake/plants.mjs"],
+  "interiors": ["docs/work/interiors.md", "src/world/interiors/**", "src/world/assets/interiors.js", "tools/bake/interiors/**", "tools/insidetest.mjs", "tools/silltest.mjs"],
+  "plants": ["docs/work/plants.md", "src/world/assets/trees.js", "src/world/assets/trees/**", "src/world/assets/garden.js", "src/world/assets/garden/**", "src/world/foliage.js", "tools/bake/trees.mjs", "tools/bake/trees/**", "tools/bake/grown.mjs", "tools/bake/plants.mjs", "tools/smalltest.mjs"],
   "things": [
-    "docs/work/things.md",
+    "docs/work/things.md", "docs/work/vehicles.md", "tools/cabintest.mjs",
     "src/world/objects.js", "src/world/decals.js", "src/world/kit.js", "src/world/town/parked.js",
     "src/world/assets/furniture.js", "src/world/assets/furniture/**", "src/world/assets/cars.js", "src/world/assets/cars/**", "src/world/assets/vehicles.js", "src/world/headsigns.js", "src/world/assets/vehicles/**", "src/world/assets/cablecar.js", "src/world/assets/cablecar/**",
     "src/world/assets/waterfront.js", "src/world/assets/waterfront/**", "src/world/assets/landmarks.js", "src/world/assets/landmarks/**", "tools/bake/dress.mjs", "src/world/things/**", "tools/bake/things.mjs", "tools/bake/things/**"
   ],
-  "people": ["src/world/assets/folk.js", "src/world/assets/folk/**", "src/world/clear.js", "src/world/clear.scan.js", "tools/bake/folk.mjs", "tools/bake/folk/**", "tools/peopletest.mjs", "tools/folktest.mjs", "tools/page/**", "docs/work/people.md"],
+  "people": ["src/world/assets/folk.js", "src/world/assets/folk/**", "src/world/clear.js", "src/world/clear.scan.js", "tools/bake/folk.mjs", "tools/bake/folk/**", "tools/peopletest.mjs", "tools/folktest.mjs", "tools/deformtest.mjs", "tools/folkdrawtest.mjs", "tools/page/**", "docs/work/people.md"],
   "life": ["docs/work/life.md", "src/life/**", "src/world/life/**", "tools/bake/life/**", "tools/life/**"],
   "data": ["docs/work/data.md", "tools/data/**"],
   "birds": ["docs/work/birds.md", "src/world/birds/**", "src/world/assets/birds.js", "tools/birdtest.mjs"]
