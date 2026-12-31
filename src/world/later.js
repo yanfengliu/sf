@@ -3,7 +3,7 @@
 // The page, a film and a test may all ask for it: it is done once. soft: somebody is looking around already. Without it (?still) nothing has to wait.
 export const PARTS = {
   bridge: async sf => { (await import('./assets/landmarks/bridge/index.js')).open(sf); }, // its own steel, once a metre of it covers more than two pixels
-  washing: async (sf, soft) => { const { Yards } = await import('./assets/yards.js'), y = new Yards(sf.engine); if (!await y.open(undefined, { soft })) return; sf.yards = y; return () => y.update(sf.time, sf.day, sf.engine.camera.position); },
+  washing: async (sf, soft) => { const { Yards } = await import('./assets/yards.js'), y = new Yards(sf.engine); if (!await y.open(undefined, { soft, ground: sf.groundAt, roofs: () => sf.roofs?.blocks })) return; sf.yards = y; return () => y.update(sf.time, sf.day, sf.engine.camera.position); },
   walls: async (sf, soft) => (await import('./buildings/walls.js')).open(sf, soft), // bricks one could touch, on the houses within some metres of the lens
 };
 
