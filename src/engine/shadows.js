@@ -6,6 +6,7 @@ import { depthSheet } from './common.js';
 // Four stable cascades in one depth atlas. The nearest is drawn every frame. The others take turns, whichever is most out of date, so no frame pays for all of them.
 // That holds for what stands still. Whatever moves (o.moves) is drawn into a copy of those in every frame: a car on a freeway half a kilometre away would otherwise be seven metres ahead of its own shadow.
 // A map knows only what is on top. Where a hill hides the sun it hides the edge of the roof under it as well, and with one width of half-shade for both, light would fall on the wall below the roof. So the nearest map holds only what stands within BACK metres; for everything farther away the next one is asked, and either has its own half-shade.
+// The sun is half a degree wide: ten metres under a leaf its half-shade is nine centimetres wide, and among them the light falls in round spots of that size, pictures of the sun.
 // beyond: the same maps for a picture taken from very near (macro.js). They then speak only for what stands farther towards the sun than shSkip metres; everything nearer is in that picture's own map.
 const BACK = 40, OVER = 3; // OVER: so far the two maps know the same things, or the edge between them would let a line of light through
 const lookup = beyond => AFAR + /* glsl */`
@@ -19,30 +20,42 @@ uniform sampler2D tShadow; uniform mat4 uShM[4]; uniform vec4 uShP[4]; uniform v
 // uShP: texel size in metres, depth range, atlas scale, validity. uShC: where in its map the middle of each cascade ought to be now
 const vec2 ATL[4] = vec2[4](vec2(0.0), vec2(0.5, 0.0), vec2(0.0, 0.5), vec2(0.5, 0.5));
 float shDepth(int c, vec2 uv) { return (1.0 - texelFetch(tShadow, ivec2((uv * 0.5 + ATL[c]) * vec2(textureSize(tShadow, 0))), 0).r) * uShP[c].y; }
-vec2 vogel(int i, int n, float phi) { float r = sqrt((float(i) + 0.5) / float(n)), a = float(i) * 2.399963 + phi; return r * vec2(cos(a), sin(a)); }
+// Do the four cells round a place let the sun through to depth z, each by how near it lies? In a room one sees a hundredth of the sun, through a few gaps between leaves far away, and that is as bright as all the rest: with the same number of reads such light comes out two to three times as even as by asking one cell at a time.
+float shSoft(int c, vec2 uv, float z) { vec2 q = (uv * 0.5 + ATL[c]) * vec2(textureSize(tShadow, 0)) - 0.5, f = fract(q); ivec2 i = ivec2(floor(q)); vec4 l = step(vec4(z), (1.0 - vec4(texelFetch(tShadow, i, 0).r, texelFetch(tShadow, i + ivec2(1, 0), 0).r, texelFetch(tShadow, i + ivec2(0, 1), 0).r, texelFetch(tShadow, i + ivec2(1, 1), 0).r)) * uShP[c].y); vec2 m = mix(l.xz, l.yw, f.x); return mix(m.x, m.y, f.y); }
+// One of n places spread evenly over a disc, all of them turned by some angle. at: its cosine and sine. uLooks: which way each of them lies, see looks(). uEven: 1 while a picture is added up from many moments whose dots are evenly apart (shutter.js)
+uniform vec2 uLooks[36]; uniform float uEven, uSunWide; // uSunWide: how much wider a half-shade gets with every metre behind the edge that throws it, see BROAD
+vec2 turned(float a) { return vec2(cos(a), sin(a)); }
+vec2 vogel(int i, int n, vec2 at) { vec2 d = uLooks[i]; return sqrt((float(i) + 0.5) / float(n)) * vec2(d.x * at.x - d.y * at.y, d.x * at.y + d.y * at.x); }
 float shadowAt(int c, vec3 wp, vec3 N, vec3 L, float noise, float softScale) {
   float tx = uShP[c].x, nl = sat(dot(N, L)); vec3 p = wp + N * tx * (1.2 + 1.6 * sqrt(1.0 - nl * nl)) + L * tx * 0.4;
-  vec4 s = uShM[c] * vec4(p, 1.0); float z = s.z, ext = tx * float(textureSize(tShadow, 0).x) * 0.5; float phi = noise * 6.2831853;
+  vec4 s = uShM[c] * vec4(p, 1.0); float z = s.z, ext = tx * float(textureSize(tShadow, 0).x) * 0.5; float phi = noise * 6.2831853; vec2 at = turned(phi);
   float bias = max(tx * 0.35 + 0.004, shSkip), sr = clamp(max(0.35, shSkip * 0.019) * softScale, tx * 2.0, 0.9) / ext, sum = 0.0, n = 0.0;
-  for (int i = 0; i < SUN_FIND; i++) { vec2 o = vogel(i, SUN_FIND, phi) * sr; float d = shDepth(c, s.xy + o); if (d < z - bias && length(o) * ext < (z - d) * 0.024 * softScale + tx * 1.5) { sum += d; n += 1.0; } } // whatever is too close to spread its shade this far does not count
-  for (int i = 0; i < 4; i++) { float d = shDepth(c, s.xy + vogel(i, 4, phi + 0.8) * tx * 1.2 / ext); if (d < z - bias) { sum += d; n += 1.0; } }
+  for (int i = 0; i < SUN_FIND; i++) { vec2 o = vogel(i, SUN_FIND, at) * sr; float d = shDepth(c, s.xy + o); if (d < z - bias && length(o) * ext < (z - d) * 0.024 * softScale + tx * 1.5) { sum += d; n += 1.0; } } // whatever is too close to spread its shade this far does not count
+  at = turned(phi + 0.8); for (int i = 0; i < 4; i++) { float d = shDepth(c, s.xy + vogel(i, 4, at) * tx * 1.2 / ext); if (d < z - bias) { sum += d; n += 1.0; } }
 #if SUN_TAPS > 20
-  if (n < 0.5) { if (shSkip > 10.0) return 1.0; sum = z - 6.0; n = 1.0; } // a leaf that the search has missed still throws its shade
+  const bool sure = true;
 #else
-  if (n < 0.5) return 1.0;
+  bool sure = uEven > 0.5;
 #endif
-  float pen = clamp((z - sum / n) * 0.0095 * softScale, tx * mix(1.7, 0.9, smoothstep(0.08, 0.45, nl)) /* where the light grazes, one cell of the map covers metres of a roof: its corners would show like the teeth of a comb */, 0.9) / ext, lit = 0.0;
-  for (int i = 0; i < SUN_TAPS; i++) { float d = shDepth(c, s.xy + vogel(i, SUN_TAPS, phi + 1.7) * pen); lit += step(z - bias - pen * ext * 0.25, d); }
+  if (n < 0.5) { if (!sure || shSkip > 10.0) return 1.0; sum = z - 6.0; n = 1.0; } // a leaf that the search has missed still throws its shade: on people, who come near, and in a film, where nobody waits
+  float pen = clamp((z - sum / n) * uSunWide * softScale, tx * mix(1.7, 0.9, smoothstep(0.08, 0.45, nl)) /* where the light grazes, one cell of the map covers metres of a roof: its corners would show like the teeth of a comb */, 0.9) / ext, lit = 0.0;
+  at = turned(phi + 1.7); z -= bias + pen * ext * 0.25;
+  if (uEven > 0.5 && pen * ext > tx * 2.5) for (int i = 0; i < SUN_TAPS; i++) lit += shSoft(c, s.xy + vogel(i, SUN_TAPS, at) * pen, z);
+  else for (int i = 0; i < SUN_TAPS; i++) lit += step(z, shDepth(c, s.xy + vogel(i, SUN_TAPS, at) * pen));
   return lit / float(SUN_TAPS);
 }
 float ${beyond ? 'sunBeyond' : 'sunShadow'}(vec3 wp, vec3 N, vec3 L, float noise) {
-  if (uShOn < 0.5) return 1.0; float lit = 1.0, turn = 7.31;${beyond ? '' : ' shSkip = 0.0;'}
+  if (uShOn < 0.5) return 1.0; float lit = 1.0, turn = uEven > 0.5 ? 1.0 : 7.31, edge = uEven > 0.5 ? fract(noise * 3.0) : noise;${beyond ? '' : ' shSkip = 0.0;'}
   // One map gives way to the next over a fifth of its width, about a middle that glides with the camera: the maps themselves are drawn anew only now and then, and a border tied to them would jump with them.
-  for (int c = 0; c < 4; c++) { vec4 s = uShM[c] * vec4(wp, 1.0); vec2 e = abs(s.xy - 0.5), g = abs(s.xy - uShC[c]); if (max(e.x, e.y) < 0.492 && max(g.x, g.y) < 0.46 - 0.10 * noise && s.z > 0.0 && s.z < uShP[c].y) { lit *= shadowAt(c, wp, N, L, fract(noise * turn), 1.0); if (c > 0 || lit <= 0.0) return lit; shSkip = max(shSkip, s.z - ${OVER.toFixed(1)}); turn = 11.48; } }
+  for (int c = 0; c < 4; c++) { vec4 s = uShM[c] * vec4(wp, 1.0); vec2 e = abs(s.xy - 0.5), g = abs(s.xy - uShC[c]); if (max(e.x, e.y) < 0.492 && max(g.x, g.y) < 0.46 - 0.10 * edge && s.z > 0.0 && s.z < uShP[c].y) { lit *= shadowAt(c, wp, N, L, fract(noise * turn), 1.0); if (c > 0 || lit <= 0.0) return lit; shSkip = max(shSkip, s.z - ${OVER.toFixed(1)}); if (uEven < 0.5) turn = 11.48; } }
   return lit * farSun(wp, N, L);
 }
 `;
 export const SHADOW = lookup(false), BEYOND = lookup(true);
+// Half the width of the sun, seen from a metre away: a visitor's city has always had shade twice as soft as that, a film picture has it as it is.
+const BROAD = [0.0095, 0.00465];
+// Which way the places on that disc lie, each by the golden angle from the one before. The moments of a film picture turn all of them by even parts of a circle; and as the golden angle is almost three eighths of one, those of 8 moments would all stand in 8 spokes. So for n moments each is moved on within its part, and together they leave no gap: that halves the grain of soft shade.
+export function looks(n = 1) { return Array.from({ length: 36 }, (_, i) => { const a = 2 * Math.PI * (n > 1 ? (Math.floor(i * 0.381966 * n) + i * 0.618034 % 1) / n : i * 0.3819660); return new THREE.Vector2(Math.cos(a), Math.sin(a)); }); }
 
 const P = new THREE.Vector3();
 export class Shadows {
@@ -51,10 +64,12 @@ export class Shadows {
     this.rt = new THREE.WebGLRenderTarget(N, N, { depthBuffer: true, format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.rt.depthTexture = new THREE.DepthTexture(N, N, THREE.UnsignedShortType); this.rt.depthTexture.minFilter = this.rt.depthTexture.magFilter = THREE.NearestFilter;
     this.radii = [11, 42, 150, 520]; this.period = [0, 1 / 60, 1 / 22, 1 / 4]; this.last = [-9, -9, -9, -9]; this.cams = this.radii.map(() => new THREE.OrthographicCamera()); this.lamp = new THREE.PerspectiveCamera(); this.lamp.left = -49; this.lamp.right = 49; this.cams.push(this.lamp); // the fifth looks from a street lamp (lamps.shadows.js); left and right say how fine its pictures are, as with the others
-    this.uniforms = { tShadow: { value: this.rt.depthTexture }, uShM: { value: this.radii.map(() => new THREE.Matrix4()) }, uShP: { value: this.radii.map(() => new THREE.Vector4()) }, uShC: { value: this.radii.map(() => new THREE.Vector2(0.5, 0.5)) }, uShOn: { value: 1 }, ...far };
+    this.uniforms = { tShadow: { value: this.rt.depthTexture }, uShM: { value: this.radii.map(() => new THREE.Matrix4()) }, uShP: { value: this.radii.map(() => new THREE.Vector4()) }, uShC: { value: this.radii.map(() => new THREE.Vector2(0.5, 0.5)) }, uShOn: { value: 1 }, uLooks: { value: looks() }, uEven: { value: 0 }, uSunWide: { value: BROAD[0] }, ...far }; this.moments = 1; this.part = [0, 0];
     this.kept = new THREE.WebGLRenderTarget(size, size * 3, { depthBuffer: true, format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.kept.depthTexture = new THREE.DepthTexture(size, size * 3, THREE.UnsignedShortType); this.kept.depthTexture.minFilter = this.kept.depthTexture.magFilter = THREE.NearestFilter; this.kept.scissorTest = this.rt.scissorTest = true; // the outer three without whatever moves, one above the other
     this.some = new THREE.Scene(); this.some.matrixWorldAutoUpdate = false; this.still = []; this.movers = []; this.lastSun = new THREE.Vector3(); this.centers = this.radii.map(() => new THREE.Vector3(1e9, 0, 0)); this.force = true;
   }
+  // n: how many moments the picture is added up from, 1 for the ordinary ones that come by themselves; i: which of them comes now. The nearest map is drawn anew for each of them, every time moved by a part of a cell: so the cells, which stood as teeth along an edge of light, blend into each other.
+  many(n, i = 0) { this.part = n > 1 ? [0.5698403, 0.7548777].map(k => (i * k + 0.5) % 1 - 0.5) : [0, 0]; if (n === this.moments) return; this.moments = n; this.uniforms.uLooks.value = looks(n); this.uniforms.uEven.value = n > 1 ? 1 : 0; this.uniforms.uSunWide.value = BROAD[n > 1 ? 1 : 0]; }
   // `ground(x, z)` keeps each cascade centred on what is visible rather than on empty air.
   update(scene, camera, sun, invalidate = false, time = 0) {
     const r = this.r, dt = Math.min(0.1, Math.max(0, time - (this.time ?? time))), up = Math.abs(sun.y) > 0.99 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
@@ -65,8 +80,8 @@ export class Shadows {
     const late = this.radii.map((R, c) => Math.max((time - this.last[c]) / (this.period[c] || 1e-9), this.centers[c].distanceTo(want[c]) / (R * 0.05))), turn = [0, ...[1, 2, 3].filter(c => late[c] > 0.9).sort((a, b) => late[b] - late[a]).slice(0, dt > 0.0125 ? 2 : 1)];
     this.still.length = this.movers.length = 0; for (const o of scene.children) (o.moves ? this.movers : this.still).push(o);
     frame.uBeam.value.set(L.x, L.y, L.z, 0); for (let c = 0; c < 4; c++) {
-      if (!all && !turn.includes(c)) { this.move(c); continue; } const R = this.radii[c], tx = 2 * R / this.size, ctr = want[c]; this.centers[c].copy(ctr); this.last[c] = time;
-      const a = Math.round(ctr.dot(X) / tx) * tx, b = Math.round(ctr.dot(Y) / tx) * tx, back = [BACK, 900, 900, 2600][c], range = back + R + [BACK, 500, 500, 1500][c];
+      if (!all && !turn.includes(c)) { this.move(c); continue; } const R = this.radii[c], tx = 2 * R / this.size, ctr = want[c], [px, py] = c ? [0, 0] : this.part; this.centers[c].copy(ctr); this.last[c] = time;
+      const a = (Math.round(ctr.dot(X) / tx) + px) * tx, b = (Math.round(ctr.dot(Y) / tx) + py) * tx, back = [BACK, 900, 900, 2600][c], range = back + R + [BACK, 500, 500, 1500][c];
       // Keep the world on the same depth steps when the eye moves.
       const step = range / 65535, d = Math.round(ctr.dot(L) / step) * step;
       const cam = this.cams[c]; cam.left = -R; cam.right = R; cam.top = R; cam.bottom = -R; cam.near = 0; cam.far = range;

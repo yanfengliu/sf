@@ -23,15 +23,15 @@ export class Smear {
     this.pSmear = new Pass(`out vec4 o; uniform sampler2D tIn, tWay, tReach; uniform float uFrame;
       void main() {
         ivec2 P = ivec2(gl_FragCoord.xy), last = textureSize(tIn, 0) - 1; vec2 size = vec2(last + 1); vec3 c = texelFetch(tIn, P, 0).rgb; o = vec4(c, 1.0); vec2 far = texelFetch(tReach, P / ${TILE}, 0).xy; float L = length(far); if (L < 1.0) return;
-        vec3 me = texelFetch(tWay, P, 0).xyz; vec2 own = me.xy; float l = length(own), Z = me.z, j = ign(gl_FragCoord.xy, uFrame), stay = 1.0; vec4 front = vec4(0.0), same = vec4(0.0), back = vec4(0.0); vec3 s = c, b = c; bool alike = distance(own, far) < 0.25 * L; // alike: nothing here moves otherwise than this spot itself
+        vec3 me = texelFetch(tWay, P, 0).xyz; vec2 own = me.xy; float l = length(own), Z = me.z, wild = ign(gl_FragCoord.xy, uFrame), j = l > ${MANY}.0 ? wild : 0.5 /* One place for each pixel of the way leaves no gap. Shifted by chance, leaves, hair and nets that are drawn as dots would come out too bright or too dark, for their dots stand where the same chance puts them */, stay = 1.0; vec4 front = vec4(0.0), same = vec4(0.0), back = vec4(0.0); vec3 s = c, b = c; bool alike = distance(own, far) < 0.25 * L; // alike: nothing here moves otherwise than this spot itself
         if (l >= 1.0) { float n = clamp(ceil(max(abs(own.x), abs(own.y))), 2.0, ${MANY}.0);
           for (float i = 0.0; i < n; i += 1.0) {
             vec2 e = own * ((i + j) / n - 0.5), at = gl_FragCoord.xy + e; ivec2 S = clamp(ivec2(floor(at)), ivec2(0), last); vec3 q = textureLod(tIn, at / size, 0.0).rgb, w = texelFetch(tWay, S, 0).xyz; float ls = length(w.xy), r = length(e), gap = (Z - w.z) / min(Z, w.z), near = smoothstep(0.02, 0.06, gap), behind = smoothstep(0.02, 0.06, -gap), here = sat(ls * 0.5 - r + 1.0) * l / (n * max(ls, 1.0));
             front += vec4(q, 1.0) * near * here; same += vec4(q, 1.0) * (1.0 - near - behind) * here; back += vec4(q, 1.0) * behind * (here + 0.01 / (1.0 + r)); }
           if (same.a > 1e-3) s = same.rgb / same.a; b = back.a > 1e-4 ? back.rgb / back.a : s; }
-        if (!alike) { float n = clamp(ceil(max(abs(far.x), abs(far.y))), 2.0, ${MANY}.0); front = vec4(0.0); // something else rushes through
+        if (!alike) { float n = clamp(ceil(max(abs(far.x), abs(far.y))), 2.0, ${MANY}.0), g = L > ${MANY}.0 ? wild : 0.5; front = vec4(0.0); // something else rushes through
           for (float i = 0.0; i < n; i += 1.0) {
-            vec2 e = far * ((i + j) / n - 0.5), at = gl_FragCoord.xy + e; ivec2 S = clamp(ivec2(floor(at)), ivec2(0), last); vec3 w = texelFetch(tWay, S, 0).xyz; float ls = length(w.xy), near = smoothstep(0.02, 0.06, (Z - w.z) / w.z); if (near <= 0.0 || ls < 1.0) continue; float along = abs(dot(w.xy, far)) / (ls * L);
+            vec2 e = far * ((i + g) / n - 0.5), at = gl_FragCoord.xy + e; ivec2 S = clamp(ivec2(floor(at)), ivec2(0), last); vec3 w = texelFetch(tWay, S, 0).xyz; float ls = length(w.xy), near = smoothstep(0.02, 0.06, (Z - w.z) / w.z); if (near <= 0.0 || ls < 1.0) continue; float along = abs(dot(w.xy, far)) / (ls * L);
             front += vec4(textureLod(tIn, at / size, 0.0).rgb, 1.0) * near * along * along * sat(ls * 0.5 - length(e) + 1.0) * L / (n * ls); } }
         float f = min(front.a, 1.0); if (l >= 1.0) stay = sat(same.a / max(1.0 - f, 1e-3)); o = vec4(mix(mix(b, s, stay), front.rgb / max(front.a, 1e-4), f), 1.0); }`, { tIn: { value: null }, tWay: { value: null }, tReach: { value: null }, uFrame: engine.view.uFrame }, { name: 'smear' });
   }

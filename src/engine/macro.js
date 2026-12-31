@@ -35,12 +35,12 @@ float fineRay(int l, vec4 R, vec4 B, vec3 q, vec2 slope, vec2 j, vec2 s, float b
 vec3 fineSun(int l, vec3 q, vec3 n, float own, bool skin, float noise) {
   vec4 R = uFineR[l], B = uFineB[l]; float cell = uFineO[l].w, phi = noise * 6.2831853, steep = n.z > 0.0 ? min(length(n.xy) / max(n.z, 1e-3), 40.0) : 0.0, bias = max(own, cell * (0.5 + 0.08 * steep + 0.02 * steep * steep)); vec2 slope = -normalize(n.xy + 1e-9) * steep;
 #ifdef FINE_SKIN
-  if (skin) { vec3 sum = vec3(0.0), all = vec3(1e-9); vec2 down = normalize(n.xy + 1e-9); float low = max(abs(n.z), 0.05); // light creeps equally far in every direction along the skin; where the sun grazes it, a step down the slope looks short from the sun
+  if (skin) { vec3 sum = vec3(0.0), all = vec3(1e-9); vec2 aside = turned(phi + 4.0), up = turned(phi * 3.0 + 2.0), down = normalize(n.xy + 1e-9); float low = max(abs(n.z), 0.05); // light creeps equally far in every direction along the skin; where the sun grazes it, a step down the slope looks short from the sun
     for (int k = 0; k < SKIN_RAYS; k++) { float t = (float(k) + fract(noise * 5.3)) / float(SKIN_RAYS), r = 3.2 * t * t, a = float(k) * 2.399963 + phi; vec3 w = sqrt(r) * r * exp(-r * r / vec3(2.0, 0.4, 0.09)) * vec3(1.0, 5.0, 22.0); // millimetres
-      float seen = fineRay(l, R, B, q, slope, r * 0.001 * (down * (cos(a) * low) + vec2(-down.y, down.x) * sin(a)) + vogel(k, SKIN_RAYS, phi + 4.0) * 0.8 * cell, vogel(k, SKIN_RAYS, phi * 1.7 + 2.0) * ${SUN}, bias + r * 0.0012 * (1.0 + min(steep, 4.0)), own, fract(noise * 11.7 + float(k) * 0.618034)); sum += w * seen; all += w; }
+      float seen = fineRay(l, R, B, q, slope, r * 0.001 * (down * (cos(a) * low) + vec2(-down.y, down.x) * sin(a)) + vogel(k, SKIN_RAYS, aside) * 0.8 * cell, vogel(k, SKIN_RAYS, up) * ${SUN}, bias + r * 0.0012 * (1.0 + min(steep, 4.0)), own, fract(noise * 11.7 + float(k) * 0.618034)); sum += w * seen; all += w; }
     return sum / all; }
 #endif
-  float lit = 0.0; for (int k = 0; k < FINE_RAYS; k++) lit += fineRay(l, R, B, q, slope, vogel(k, FINE_RAYS, phi * 1.7 + 2.0) * 0.8 * cell, vogel(k, FINE_RAYS, phi) * ${SUN}, bias, own, fract(noise * 11.7 + float(k) * 0.618034));
+  float lit = 0.0; vec2 aside = turned(phi * 3.0 + 2.0), up = turned(phi); for (int k = 0; k < FINE_RAYS; k++) lit += fineRay(l, R, B, q, slope, vogel(k, FINE_RAYS, aside) * 0.8 * cell, vogel(k, FINE_RAYS, up) * ${SUN}, bias, own, fract(noise * 11.7 + float(k) * 0.618034));
   return vec3(lit / float(FINE_RAYS)); }
 // Width of a cell of the finest map that knows this spot, 0 where only the ordinary ones do.
 float fineCell(vec3 rel) { for (int i = 0; i < 2; i++) if (uFineB[i].w > 0.0 && length(uFineM * rel + uFineO[i].xyz) < 0.9 * uFineR[i].w) return uFineO[i].w; return 0.0; }
