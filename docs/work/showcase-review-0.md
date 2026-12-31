@@ -22,6 +22,7 @@ All rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, r
 - rooms, claude: two block, five more and some minor ones. rooms, codex: three block, fourteen in all and one broken test.
 - nature, claude: nothing blocks, eight findings. nature, codex: the cats of the city block (they were being switched on just then), eleven in all.
 - town, claude: not fit to ship before the roofs and the washing are mended, seven findings and some minor ones. town, codex: the washing blocks, thirteen in all.
+- folk, claude: nothing blocks, nine findings. folk, codex: no report came.
 
 ## Findings and disposition
 
@@ -83,13 +84,19 @@ All rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, r
 | F-54 | A long lens overfills the table of the roofs, and a still then hangs | in work |
 | F-55 | Whole blocks of flues, dishes and chimneys pop in and out; roofs flicker when they open; details vanish when the picture gets larger | in work |
 | F-56 | The film does not wait for roofs and yards | in work |
-| F-57 | A roof helper that fails stalls a still for 13 minutes; a silent bridge helper keeps the film from starting | in work |
+| F-57 | A roof helper that fails stalls a still for 13 minutes; a silent bridge helper keeps the film from starting | bridge fixed, 7e7307b, and the film no longer waits without a limit, 36750b2; roofs in work |
 | F-58 | Conduits on roofs can leave long diagonal triangles in 4K | in work |
 | F-59 | The long lens at the bridge makes the yards search 201,601 squares; back stairs pop in at up to 190 m; far washing keeps all its shapes | in work |
 | F-60 | A yard file that is old or missing takes the steam of the city along, without a word | in work |
-| F-61 | The two on the cable of the bridge stand at its end for the rest of the day | in work |
-| F-62 | Lotta's Fountain gets the murals of Coit Tower; a gap under the tower's collar | in work |
+| F-61 | The two on the cable of the bridge stand at its end for the rest of the day | fixed, 7e7307b, `tools/bridgetest.mjs` |
+| F-62 | Lotta's Fountain gets the murals of Coit Tower; a gap under the tower's collar | fixed, 1feb41d and 8bdc60f, `tools/hilltest.mjs` |
 | F-63 | 36 KB of roof models in the first bundle | in work |
+| F-64 | Washing that is folded shrinks to a thread beyond 9 m, for everybody who looks into homes | in work |
+| F-65 | Folding is done inside wardrobes, above beds and half beside washing machines | in work |
+| F-66 | A film vehicle that fails while it is built leaves its parts in the city; after one failed load a film cannot open again | in work |
+| F-67 | Two helpers for hands and faces stay for the whole visit, and are kept when they are dead | in work |
+| F-68 | Beyond 9 m a spoon hops while the hand glides, and who helps with homework may lean the wrong way | in work |
+| F-69 | A program for lashes is built although they are switched off | in work |
 
 ## Verification
 
