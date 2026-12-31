@@ -68,7 +68,7 @@ export class Walker {
   // Stand on the route at d with a stride already under way. whole: all footprints from the beginning of the way are laid first, so the feet are where they would be had somebody walked there, wherever they are put down: pieces of a film that are recorded apart fit together.
   start(d, r = 0, whole = false) {
     this.r = r; this.F.length = 0; this.endD = this.aim = this.spot = undefined; this.count = Math.floor(rnd(this.seed, 5) * 2); if (!this.routes[r].loop && d > this.routes[r].L) { d -= this.routes[r].L; this.r = r = 1 - r; } this.ease = 0; const R = this.routes[r]; d = R.loop ? d : clamp(d, this.L0 * 2.2, R.L - this.L0 * 1.2); this.d = !whole ? d - this.L0 * 2 : R.loop ? -3 * this.L0 : 0; this.lat = this.st.lane; this.v = this.st.speed; this.turn = 0; this.hold = 0; this.p = 0; for (let i = 0; i < 5; i++) this.plan(null); const F = this.F, z = this.s0;
-    if (whole) { const to = d + this.L0 / 2; while ((F[2].d + F[3].d) / 2 <= to && !F[3].stopped) { F.shift(); this.plan(null); } const l = F[2].d - F[1].d, m = F[3].d - F[2].d, e = to - (F[1].d + F[2].d) / 2; this.p = clamp(2 * e / (l + Math.sqrt(Math.max(0, l * l + 2 * (m - l) * e)) || 1)); } // where() solved for the place
+    if (whole) { const to = d + this.L0 / 2; let most = 60 + 12 * (to - this.d) / this.L0; /* steps: whoever does not get there after that begins just before it, as everybody else does */ while ((F[2].d + F[3].d) / 2 <= to && !F[3].stopped) { if (--most < 0) return this.start(d, r); F.shift(); this.plan(null); } const l = F[2].d - F[1].d, m = F[3].d - F[2].d, e = to - (F[1].d + F[2].d) / 2; this.p = clamp(2 * e / (l + Math.sqrt(Math.max(0, l * l + 2 * (m - l) * e)) || 1)); } // where() solved for the place
     this.seg(); for (let i = 0; i < 5; i++) z.F[i] = F[i]; z.p = this.p; z.len = this.len; z.v = 0; z.hold = false; // until the first tick has run they are seen here
   }
   print(R, d, lat, side, w = null) { // footprint on the ground
@@ -88,7 +88,9 @@ export class Walker {
     if (stop && prev) d = this.d; // bring the feet together
     let step = 0; if (!stop && R.risers.length) { // one riser at a time, whole foot on the tread
       const len = this.b.foot[0].heel / .27, toe = .735 * len, heel = .275 * len, here = R.tread(this.d), fit = t => { const lo = t.a > -1e8 ? t.a + heel + (t.ha > 0 ? -.035 : .012) : -1e9, hi = t.b < 1e8 ? t.b - toe + (t.hb > 0 ? -.022 : .045) : 1e9; return lo > hi ? [(lo + hi) / 2, (lo + hi) / 2] : [lo, hi]; }, a = fit(here), c0 = clamp(d, a[0], a[1]); let best = c0, cost = Math.abs(c0 - d) + (c0 - this.d < L * .42 ? 9 : 0);
-      if (here.b < 1e8 && here.b - this.d < L * 1.7) { const nx = R.tread(here.b + .02), c = fit(nx), c1 = clamp(d, c[0], c[1]), q = Math.abs(c1 - d) + (c1 - this.d > L * 1.5 ? 4 : 0); if (q <= cost) { best = c1; cost = q; step = here.hb; } } d = best;
+      // The next tread; past one too short for a foot (a ledge, a drain) also the one behind it: they step over what they cannot stand on, and only where nothing else is within reach onto the middle of it.
+      if (here.b < 1e8 && here.b - this.d < L * 1.7) for (let t = here, rise = 0, k = 0; k < 12 && t.b < 1e8; k++) { rise += t.hb; t = R.tread(t.b + .02); const room = t.b - t.a > .5 * len, c = fit(t), x = room ? clamp(d, Math.min(c[0] + (k ? .06 : 0), c[1]), c[1]) : (t.a + t.b) / 2, q = Math.abs(x - d) + (x - this.d > L * 1.5 ? 4 : 0) + (room ? 0 : 2); if (q <= cost) { best = x; cost = q; step = rise; } if (room || x > d) break; }
+      d = best - this.d < .1 * L ? d : best; // every step gets on, or they would tread on the spot for ever
     }
     // Sideways: keep to the lane, and make room for people early.
     let lat = this.lat; if (!stop) { let to = st.lane; if (crowd) to = crowd(this, R, d, L); const m = (this.ease ? .34 : .20) * (step ? .7 : 1), l0 = lat; lat += clamp(to - lat, -m, m);
@@ -100,8 +102,10 @@ export class Walker {
     if (up || (stairs > 0 && gap < .45)) { f.stair = up ? 1 : 0; f.strike = 2 * D; f.off = 44 * D; f.rise = .43; f.lift = up ? .055 + .25 * Math.max(0, h) : .03; } else if (down || (stairs < 0 && gap < .45)) { f.stair = down ? -1 : 0; f.strike = down ? -17 * D : 4 * D; f.off = 40 * D; f.rise = .40; f.lift = .03; }
     else { const s = f.g; f.strike = (s > 0 ? Math.max(5, 19 - 85 * s) : 19 + 30 * s) * D * wide; f.off = (s < 0 ? 58 + 90 * s : 58 + 30 * s) * D * Math.max(.25, wide); f.rise = RISE - Math.max(0, s) * .3; f.lift = .020 + .05 * Math.abs(s); if (prev) prev.off *= clamp(.35 + .65 * wide); }
     if (stop) { f.strike = 0; f.off = 0; f.lift = .022; f.stopped = 1; if (prev) prev.off = 0; }
-    const q = F[n - 2]; f.hump = q && !f.stair && !prev.stair ? Math.max(0, prev.y - (q.y + f.y) / 2) : 0; f.pre = pre; f.gap = gap; this.lat = lat; this.d = d; F.push(f); if (this.ease > 0) this.ease--;
+    const q = F[n - 2]; f.hump = q && !f.stair && !prev.stair ? Math.max(0, prev.y - (q.y + f.y) / 2, R.risers.length ? this.ledge(R, q, f) : 0) : 0; f.pre = pre; f.gap = gap; this.lat = lat; this.d = d; F.push(f); if (this.ease > 0) this.ease--;
   }
+  // How much higher a foot is lifted that is carried from a to b over something standing between them: a third more than that is high and 2 cm, since the heel comes down close behind it.
+  ledge(R, a, b) { let h = 0, t = R.tread(a.d); if (a.way !== R) return 0; for (let k = 0; k < 12; k++) { t = R.tread(t.b + 1e-3); if (!(t.b < b.d)) break; const m = (t.a + t.b) / 2; h = Math.max(h, R.at(m, Q).y - lerp(a.y, b.y, (m - a.d) / (b.d - a.d))); } return h > 0 ? Math.min(h * 1.3 + .02, .35) : 0; }
   // Length and shape of the current stretch of pelvis path: quadratic curve from the middle of (B, A) to the middle of (A, C), pulled towards A.
   seg() { const [, B, A, C] = this.F; const ax = (B.x + A.x) / 2, az = (B.z + A.z) / 2, bx = (A.x + C.x) / 2, bz = (A.z + C.z) / 2; let l = 0, px = ax, pz = az; for (let i = 1; i <= 4; i++) { const t = i / 4, u = 1 - t, x = u * u * ax + 2 * u * t * A.x + t * t * bx, z = u * u * az + 2 * u * t * A.z + t * t * bz; l += Math.hypot(x - px, z - pz); px = x; pz = z; } this.len = Math.max(l, .09); }
   // Advance by dt at speed v. crowd: see plan(). since: how many seconds of the tick were over when they came to where they are now (view() counts from its beginning).
