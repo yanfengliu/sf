@@ -14,7 +14,9 @@ import { riders, room, STANDS, HELD } from '../src/world/assets/cablecar/places.
 import { stand, clasp, riding, post, tipped } from '../src/world/assets/cablecar/stance.js';
 import * as THREE from 'three';
 import { flat as pack } from '../src/world/flat.js';
+import { Pass } from '../src/engine/common.js';
 import * as closeup from '../src/world/assets/cars/closeup.js';
+import { staged, forget } from '../src/world/assets/cars/staged.js';
 
 const ROOT = new URL('../', import.meta.url), { hypot, min, max, abs, sin, cos, PI, floor } = Math, say = [], t0 = performance.now(), took = {};
 const part = async (name, run) => { const t = performance.now(); await run(); took[name] = ((performance.now() - t) / 1000).toFixed(1); };
@@ -143,7 +145,7 @@ await part('ways, cable car', () => {
   for (const k of ['west', 'east']) { let a = air(THROUGH[k], { inside, body }); for (let t = 0; t < 14; t += 0.7) { const q = lever(leverAt(100 + t, 3).angle), b = air(THROUGH[k], { shaft: moved(flat(car.shaft), q), latch: moved(flat(car.latch), q) }, 0.5, 40); if (b.d < a.d) a = b; } assert(a.d >= 0.12, `${k}: ${a.d.toFixed(3)} m of air at ${a.at?.map(v => v.toFixed(2))} beside ${a.by}`); say.push(`${k} ${(a.d * 100).toFixed(1)} cm from the ${a.by}`); }
 });
 
-// ---- what has failed once is tried again. The helpers only pretend here: what they are asked for goes wrong on purpose
+// ---- a vehicle of a film that cannot be built leaves nothing behind, and what has failed once is tried again. Helpers, engine and crowd only pretend here: what they are asked for goes wrong on purpose
 await part('failures', async () => {
   const { skinOf } = await import('../src/world/assets/cars/belts.js'), box = () => pack(new THREE.BoxGeometry(0.1, 0.1, 0.1)), lod = () => ({ geo: box(), glass: box(), tris: 12 }), ways = riders(), helpers = []; let broken = null;
   const JOBS = { // what load.worker.js and close.worker.js answer
@@ -159,9 +161,18 @@ await part('failures', async () => {
   try {
     // One failure, then the next try: a script that did not load, a job that threw, a sheet that could not be drawn
     for (const [what, ask] of [['script', () => closeup.closeCab(23)], ['cab', () => closeup.closeCab(19)], ['sheet', () => closeup.closeSheet(9)], ['skins', () => closeup.skins(['Male_Adult_03', 'Female_Child_01'])]]) { broken = what; await assert.rejects(within10(ask()), /it did not load|no /, `${what} should have failed`); broken = null; try { assert(await within10(ask())); } catch (e) { assert.fail(`${what}: what has failed once can never be asked for again: ${e.message}`); } }
+    // Building goes wrong half way
+    const scene = () => new THREE.Scene(), gl = { SIGNALED: 1, fenceSync: () => 1, deleteSync() {}, flush() {}, getSyncParameter: () => 1, isContextLost: () => false }, engine = { opaque: scene(), casters: scene(), forward: scene(), sets: [], camera: new THREE.PerspectiveCamera(), view: {}, skyU: {}, sky: { haze: {}, env: { texture: null } }, shadows: { uniforms: {} }, nearby: {}, ambient: { uSH: { value: null } }, r: { compile: () => new Set(), properties: { get: () => ({}) }, getContext: () => gl } };
+    const crowd = folk?.C ?? { riders: [], acts: null, more: () => new Promise(() => {}), remove(p) { this.riders.splice(this.riders.indexOf(p), 1); }, addPassenger(o) { if (o.variant === 'Nobody') throw new Error('no such person: Nobody'); const p = { ...o, v: { id: o.variant, it: {} }, b: { H: 1.7 }, lx: o.x, ly: o.y, lz: o.z }; this.riders.push(p); return p; } };
+    const sf = { engine, clock: 100, groundAt: () => 0, dress: { people: crowd } }, there = () => ({ solid: engine.opaque.children.length, shade: engine.casters.children.length, glass: engine.forward.children.length, sets: engine.sets.length, people: crowd.riders.length, passes: Pass.all.size }), empty = there();
+    for (const [what, o] of [['', { kind: 'ev', crew: { riders: 1, who: { driver: 'Nobody' } } }], ['', { kind: 'ev', crew: { riders: 1, empty: ['front'], who: { backR: 'Nobody' } } }], ['skins', { kind: 'ev', windows: 'front', seed: 9 }], ['', { kind: 'powell', number: 23, crew: { riders: 1, who: { boardL7: 'Nobody' } } }]]) {
+      forget(); broken = what || null; await assert.rejects(within10(staged(sf, o)), /no such person: Nobody|no skins/); broken = null; assert.deepEqual(there(), empty, `a ${o.kind} that could not be built stays in the city`);
+    }
+    // And all of it goes with the vehicle
+    let n = 0; for (const o of [{ kind: 'ev', windows: 'front', seed: 4 }, ...folk ? [{ kind: 'powell', number: 23, seed: 3, crew: { riders: 2 } }] : []]) { const v = await within10(staged(sf, o)); n += there().solid; assert(there().people >= 2 && there().solid > 9); v.remove(); assert.deepEqual(there(), empty, `a ${o.kind} that was removed stays in the city`); }
     // Models and sheets can be given back; whoever asks again gets new ones
-    const a = await closeup.closeCab(23), t = await closeup.closeSheet(23); let gone = 0; for (const g of [a.body, a.inside, a.shaft, a.latch, a.pawl, a.gripman, a.conductor, t]) g.addEventListener('dispose', () => gone++); closeup.forget(); await Promise.resolve(); await new Promise(r => setTimeout(r)); assert.equal(gone, 8, 'models and sheets of the close level are given back'); const b = await within10(closeup.closeCab(23)); assert(b !== a && b.body !== a.body); closeup.forget();
-    say.push('what has failed is tried again');
+    const a = await closeup.closeCab(23), t = await closeup.closeSheet(23); let gone = 0; for (const g of [a.body, a.inside, a.shaft, a.latch, a.pawl, a.gripman, a.conductor, t]) g.addEventListener('dispose', () => gone++); forget(); await Promise.resolve(); await new Promise(r => setTimeout(r)); assert.equal(gone, 8, 'models and sheets of the close level are given back'); const b = await within10(closeup.closeCab(23)); assert(b !== a && b.body !== a.body); forget();
+    say.push(`${n} pieces of two vehicles come and go, and nothing stays when building fails`);
   } finally { globalThis.Worker = was; }
 });
 
