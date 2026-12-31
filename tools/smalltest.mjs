@@ -22,7 +22,7 @@ import { Foliage } from '../src/world/assets/garden/small/foliage.js';
 import * as Leaf from '../src/world/assets/garden/small/leaf.js';
 import { Act } from '../src/world/assets/garden/small/bee/act.js';
 import { visit } from '../src/world/assets/garden/small/bee/visit.js';
-import { KINDS } from '../src/world/assets/garden/small/bee/shape.js';
+import { BONE, KINDS, WINGS } from '../src/world/assets/garden/small/bee/shape.js';
 import { GLOW, LANE, LEAF, LEAFY, NUMBERS, SLIDER, TOOTH, beads, glow, leafBeads, sunOf } from '../src/world/assets/garden/small/drops.js';
 import { Dew, lost } from '../src/world/assets/garden/small/dew.js';
 import { Bees } from '../src/world/assets/garden/small/bee/draw.js';
@@ -108,6 +108,8 @@ class Bed extends Blooms { constructor() { super({}, { flowers: [{ variant: 0, t
     const T = Array.from({ length: 60 }, (_, i) => until - 6 + i * 0.113), p = bee(new Bed(), kind), a = T.map(t => p.at(t)); b.leave(); let other = 0; const again = bee(new Bed(), kind); for (const i of [...T.keys()].reverse()) { const q = again.at(T[i]); other = Math.max(other, dist(q.C, a[i].C), ...q.M.map((m, k) => dist(m, a[i].M[k]))); } ok(`${kind}: same second, same bee`, other === 0, `${other}`);
     const e = new Bed(), free = bee(e, kind); free.leave(); const give = t => p.blooms.live(p.seat, t).p.map((x, i) => x - e.live(free.seat, t).p[i]), low = give(until - 1), size = Math.hypot(...low); ok(`${kind}: the petal gives way under it`, size > 0.0004 && size < 0.02 && low[1] < 0, `${size}`); ok(`${kind}: and swings back`, Math.hypot(...give(until + 2)) < 2e-5 && Array.from({ length: 60 }, (_, i) => give(until + i * 0.004)).some(d => d.reduce((s, x, i) => s + x * low[i], 0) < -0.2 * size * size), `${Math.hypot(...give(until + 2))}`);
   }
+  for (const kind of ['honey', 'bumble']) { // they turn back above the petal, as long as it is under them
+    const bed = new Bed(), b = bee(bed, kind); let low = 9; for (let ms = -22; ms <= 20; ms += 0.25) { const t = until + ms / 1000, { A, C, M } = b.at(t), { p, n } = bed.live(b.seat, t); for (let i = 0; i < 4; i++) { const m = M[BONE.WING + i], k = KINDS[kind].wing[i >> 1] / WINGS[i >> 1].L; for (const [x, y] of WINGS[i >> 1].edge) { const v = [0, 1, 2].map(j => (m[j] * x + m[3 + j] * y) * k + m[9 + j]); low = Math.min(low, [0, 1, 2].reduce((h, j) => h + (C[j] + (A[j] * v[0] + A[3 + j] * v[1] + A[6 + j] * v[2]) * 1e-3 - p[j]) * n[j], 0) * 1e3); } } } ok(`${kind}: its wings never strike through the petal it leaves`, low > 0, `${low.toFixed(2)} mm`); }
   const b = bee(); ok('its wings beat 230 times a second', near(b.wings(until + 1).beat - b.wings(until).beat, 230, 1e-6));
 }
 // ---- A bee that comes when it is asked for: down on its flower at that second, on foot to the middle and back, away

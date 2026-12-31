@@ -23,10 +23,11 @@ export function leg(B, i, T, n, { flat = 18 * DEG, steep = [58, 56, 50][i >> 1] 
   const claw = add(Q, norm(add(goal, Q, -1)), L[4]); return { bones: [piece(J0, J1, side), piece(J1, K1, side), piece(K1, K2, side), piece(K2, Q, side), piece(Q, goal, n), piece(claw, goal, n)], joints: [J0, J1, K1, K2, Q, goal], miss, spare }; // miss: millimetres it stays short of the spot; spare: how much further it could reach, or draw itself in, before it has to change its bearing
 }
 
-// ---- Wings. beat: number of beats since the wing began to swing, k: how far it swings, 1 as in the air; open: 0 folded over the back, 1 spread. Both ends of a beat turn the wing over, so its tip draws an eight.
+// ---- Wings. beat: number of beats since the wing began to swing, k: how far it swings, 1 as in the air; open: 0 folded over the back, 1 spread; low: 1 while there is a petal close under it: then it turns back before it would strike the petal. Both ends of a beat turn the wing over, so its tip draws an eight.
 const PLANE = 57 * DEG, FRONT = [0, -sin(PLANE), -cos(PLANE)], ABOVE = [0, cos(PLANE), -sin(PLANE)]; // the plane in which it swings, fixed to the body: forwards and down, and what is above it
-export function wing(B, w, beat, k, open, more = 0) {
-  const s = w & 1 ? 1 : -1, hind = w >> 1, h = B.hinge[hind], H = [h[0] * s, h[1], h[2]], a = TAU * beat, fi = (more * 0.10 + 0.05 * (1 - k)) + (0.96 + 0.10 * abs(more)) * k * -cos(a), th = (0.06 + 0.11 * sin(2 * a + 0.5)) * k + 0.10 * (1 - k), S = tanh(2.6 * sin(a + 0.22)) / tanh(2.6), g = PI / 2 - (PI / 2 - 0.72) * S * k - 0.75 * (1 - k); // fi: along the plane, th: out of it, g: how steep the front edge stands
+const LOW = 0.06; // how far down it may swing over a petal
+export function wing(B, w, beat, k, open, more = 0, low = 0) {
+  const s = w & 1 ? 1 : -1, hind = w >> 1, h = B.hinge[hind], H = [h[0] * s, h[1], h[2]], a = TAU * beat, wide = 0.96 + 0.10 * abs(more), d = low * (1 - LOW / wide) / 2, fi = (more * 0.10 + 0.05 * (1 - k)) + wide * k * (-cos(a) * (1 - d) - d), th = (0.06 + 0.11 * sin(2 * a + 0.5)) * k + 0.10 * (1 - k), S = tanh(2.6 * sin(a + 0.22)) / tanh(2.6), g = PI / 2 - (PI / 2 - 0.72) * S * k - 0.75 * (1 - k); // fi: along the plane, th: out of it, g: how steep the front edge stands
   const X = [s, 0, 0], ex0 = add(X.map(x => x * cos(fi)), FRONT, sin(fi)), et = add(X.map(x => x * -sin(fi)), FRONT, cos(fi)), ex = norm(add(ex0.map(x => x * cos(th)), ABOVE, sin(th))), up = norm(add(ABOVE, ex, -dot(ABOVE, ex))), tz = norm(add(et, ex, -dot(et, ex))); let ey = norm(add(tz.map(x => x * cos(g)), up, sin(g))), E = ex, F = ey, P = H;
   if (hind) { const c = cos(0.45), q = sin(0.45); E = norm(add(ex.map(x => x * c), ey, -q)); F = norm(add(ey.map(x => x * c), ex, q)); const f = B.hinge[0]; P = add([f[0] * s, f[1], f[2]], ey, -0.82 * B.wing[0] / 9.3); } // the hooks of the hind wing hold on to the edge of the fore wing
   if (open < 1) { const rest = hind ? [[0.20 * s, 0.000, 1], [0.94 * s, -0.17, 0]] : [[0.24 * s, 0.045, 1], [0.96 * s, -0.21, 0]], rx = norm(rest[0]), ry = norm(add(rest[1], rx, -dot(rest[1], rx))), t = open * open * (3 - 2 * open); [E, F] = between([rx, ry], [E, F], t); P = mix3(H, P, t); }
@@ -37,8 +38,8 @@ function between([a, b], [c, d], t) { const A = [...a, ...b, ...cross(a, b)], C 
 
 // ---- The whole bee. A posture:
 //   head: [down, left, roll]; belly: [down, curl of each ring, left], breath: -1..1; feelers: [[lift, spread, elbow], [...]]; jaw: 0..1; tongue: [0 folded away under the head .. 1 pointing down and forward, how much of it is out]
-//   legs: six times { at, n } in the axes of the body; wings: { beat, k, open, more }
-export const CALM = { head: [0.10, 0, 0], belly: [0.10, 0.045, 0], breath: 0, feelers: [[0, 0, 0], [0, 0, 0]], jaw: 0, tongue: [0, 0], wings: { beat: 0, k: 0, open: 0, more: 0 } };
+//   legs: six times { at, n } in the axes of the body; wings: { beat, k, open, more, low }
+export const CALM = { head: [0.10, 0, 0], belly: [0.10, 0.045, 0], breath: 0, feelers: [[0, 0, 0], [0, 0, 0]], jaw: 0, tongue: [0, 0], wings: { beat: 0, k: 0, open: 0, more: 0, low: 0 } };
 export function bones(kind, p) {
   const B = KINDS[kind], M = new Array(BONES), put = (i, m) => { M[i] = m; }; put(BONE.THORAX, [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
   const H = mul(mul(mul(mul(shift(B.neck), Ry(p.head[1])), Rx(-p.head[0])), Rz(p.head[2])), shift([0, 0, 0])); put(BONE.HEAD, H); const big = kind === 'bumble', C = [0, -0.34, -0.98 * (big ? 1.15 : 1)], hd = B.head, q = big ? 1.12 : 1;
@@ -51,7 +52,7 @@ export function bones(kind, p) {
   { const t = sat(p.tongue[0]), a = mix(0.10, 2.15, t * t * (3 - 2 * t)), b0 = [0, C[1] - hd[1] * 0.93, C[2] + 0.12], d = [0, -sin(a), cos(a)], b1 = add(b0, d, B.tongue[0]), out = sat(p.tongue[1]), c0 = add(b1, d, -B.tongue[1] * (1 - out) * 0.97 - 0.05); put(BONE.SHEATH, mul(H, piece(b0, b1, [0, -d[2], d[1]]))); put(BONE.TONGUE, mul(H, piece(c0, add(c0, d), [0, -d[2], d[1]]))); }
   let R = mul(shift(B.waist), mul(Ry(p.belly[2]), Rx(p.belly[0]))); for (let k = 0; k < 6; k++) { put(BONE.RING + k, R); const step = B.cut[k + 1] - B.cut[k]; R = mul(R, mul(shift([0, 0, step * (1 + (k < 5 ? 0.022 * p.breath : 0))]), mul(Ry(p.belly[2] * 0.3), Rx(p.belly[1])))); }
   let miss = 0; for (let i = 0; i < 6; i++) { const l = leg(B, i, p.legs[i].at, p.legs[i].n, p.legs[i].how); l.bones.forEach((m, k) => put(BONE.LEG + i * 6 + k, m)); miss = max(miss, l.miss); }
-  const w = p.wings; for (let i = 0; i < 4; i++) put(BONE.WING + i, wing(B, i, w.beat, w.k, w.open, w.more)); M.miss = miss; return M;
+  const w = p.wings; for (let i = 0; i < 4; i++) put(BONE.WING + i, wing(B, i, w.beat, w.k, w.open, w.more, w.low)); M.miss = miss; return M;
 }
 // Where the feet of a leg hang in the air: tucked in flight, stretched out for landing (body's axes, millimetres of a honeybee)
 export const HANG = { fly: [[0.95, -2.35, -2.35], [2.05, -3.55, 0.75], [1.95, -4.05, 6.1]], land: [[2.3, -4.35, -4.3], [4.0, -4.6, -0.9], [3.3, -5.0, 4.2]], stand: [[2.55, 0, -3.7], [4.25, 0, 0.2], [3.65, 0, 5.0]] };
