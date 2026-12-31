@@ -12,6 +12,8 @@ import { LAMP_BULB, LAMP_HOME, LAMP_NEON, LAMP_OFFICE, LAMP_SIGN, LAMP_SILK, LIG
 // Structure matters for load time: derivatives once at the top, settings chosen per material, then a single texture lookup at the end.
 // A first visit opens with a light version, built with LITE (src/engine/drafts.js): shops are dark inside, letters, notices, goods, marble and the stains of flat roofs are missing. A few seconds later the whole shader takes over and uFull (0 to 1) lets them come in.
 const M = Object.entries(MAT).map(([k, v]) => `const int ${k} = ${v};`).join(' ');
+// The map of left(): its corner and the side of a square in metres, and the uniform, which holds none until ../assets/roofs.js opens.
+export const STOOD = { x: -10240, z: -6800, cell: 160 }, stood = { value: null };
 const VERT = /* glsl */`
 ${M}
 in vec3 position; in vec4 aN; in vec4 aCol; in vec4 aUv; in vec4 aSd;
@@ -21,11 +23,15 @@ flat out int vMat; flat out vec4 vS; out vec3 vCol; out vec4 vUv; out float vAo;
 // Lanterns and the ropes they hang from swing with the wind (china.js): aUv.z how deep the rope hangs, aUv.w how far below it this corner is, aSd.x the beat of the rope, aSd.z of the lantern, aSd.w the way they swing.
 vec3 swing(float t) { float a = aSd.x * 0.37, b = aSd.z * 0.53, w = aSd.w * 0.02464; return vec3(cos(w), 0.0, sin(w)) * uWind.z * (aUv.z / 256.0 * (0.05 + 0.09 * sin(t * 1.15 + a) + 0.03 * sin(t * 2.7 + a * 1.7)) + aUv.w / 256.0 * (0.10 * sin(t * 2.1 + b) + 0.05 * sin(t * 3.3 + b * 1.3))); }
 ${AJAR}
+// Boxes on level roofs for what the laser scan saw there (house.js) carry 64 more in the number of their material. Where real things stand instead (../assets/roofs.js), a map says for every square of 160 m how far those have come into view, and the box goes in the same measure, in the same dither. Without that part the map is empty and every box stays.
+uniform highp sampler2D tStood;
+float left(vec2 at) { ivec2 n = textureSize(tStood, 0); return n.x < 2 ? 0.0 : texelFetch(tStood, clamp(ivec2(floor((at - vec2(${STOOD.x}.0, ${STOOD.z}.0)) / ${STOOD.cell}.0)), ivec2(0), n - 1), 0).r; }
 void main() {
-  int m = int(aCol.a + 0.5); vec3 p = position, was = p, n = aN.xyz; if (m == SILK) { p += swing(uTime); was += swing(uPrevTime); } if (aN.w < 0.0) ajar(p, was, n, (int(0.5 - aN.w * 127.0) & 1) == 1);
+  int m = int(aCol.a + 0.5); float gone = 0.0; if (m > 63) { m -= 64; gone = left(position.xz); } vec3 p = position, was = p, n = aN.xyz; if (m == SILK) { p += swing(uTime); was += swing(uPrevTime); } if (aN.w < 0.0) ajar(p, was, n, (int(0.5 - aN.w * 127.0) & 1) == 1);
 #ifndef SHADOW
-  vMat = m; vS = aSd; vCol = aCol.rgb / 255.0; vUv = aUv / 256.0; vAo = abs(aN.w); vHall = 1.0 - 0.8 * ajarBy;
+  vMat = m; vS = aSd; vCol = aCol.rgb / 255.0; vUv = aUv / 256.0; vAo = abs(aN.w); vHall = 1.0 - 0.8 * ajarBy + gone; if (gone > 0.99) p.y = was.y = -3000.0;
 #else
+  if (gone > 0.5) p.y = -3000.0; // far below the ground it throws no shadow
   if (m == SCREEN || m == BARS || m == LETTER) p = vec3(0.0); // railings seen from afar are drawn as mostly air, letters lie on what they are painted on
 #endif
   emit(p, was, n);
@@ -254,13 +260,13 @@ void main() {
   if (wall && abs(h.x) + abs(h.y) > 0.001) { // rain runs down from ledges, dirt splashes up from the ground
     float worn = h1(seed * 57.0 + 0.3); worn *= worn; /* years since the last coat of paint: few houses show them all. The runs down the wall are as often lighter as darker, so the far version keeps the same mean */ c *= 1.0 + 0.34 * worn * (w1 - 0.5);
     float run = w2 * w3; c *= mix(vec3(1.0), vec3(0.80, 0.78, 0.74), sat(run * 1.7 - 0.2) * exp(-max(h.y, 0.0) * 0.55) * (0.5 + 0.7 * worn)) * mix(vec3(1.0), vec3(0.74, 0.71, 0.66), sat(1.0 - h.x / (0.35 + 0.5 * w4)) * 0.55); }
-  if (gone) discard;
+  if (gone || dither < vHall * 1.01 - 1.015) discard; // above 1, vHall tells how much of a stand-in on a roof has gone
   vec2 bev; panel(pq, ph, pb, bev); tl += bev * pk;
   if (scl > 0.0) { Surf s = surf(L, p * scl, gx * scl, gy * scl); c = min(c * clamp(s.col / (L == ${SURF.CONCRETE} ? vec3(0.393, 0.380, 0.346) : vec3(L == ${SURF.GRAVEL} ? 0.40 : L == ${SURF.CLAY} ? 0.44 : 0.485)), 0.35, 1.9), vec3(0.86)); tl += s.n.xy * bump; cav *= s.cav; }
   if (vHall < 0.6 && flag > 1.5 && flag < 2.5) flag = aux = 0.0; rough = mix(rough, 1.0, sat(1.25 - 1.25 * vHall)); // the leaf in the hall is seen nearly edge on: neither its paint nor its pane may mirror a sky that does not shine in there
-  writeG(min(c, vec3(plain ? 0.86 : 1.0)), normalize(N + T * tl.x + B * tl.y), rough, metal, flag, aux, (plain || m == GLASS || m == WINDOW || m == SHOP ? vAo : 1.0) * cav * vHall); // vHall: a door that stands open in the hall
+  writeG(min(c, vec3(plain ? 0.86 : 1.0)), normalize(N + T * tl.x + B * tl.y), rough, metal, flag, aux, (plain || m == GLASS || m == WINDOW || m == SHOP ? vAo : 1.0) * cav * min(vHall, 1.0)); // vHall: a door that stands open in the hall
 }`;
 
 const digits = () => drawing('digits', 640, 96, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '600 92px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (let i = 0; i < 10; i++) x.fillText(String(i), i * 64 + 32, 50); }, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 });
 let mat = null;
-export const houseMaterial = engine => mat ??= gMaterial({ name: 'house', vert: VERT, frag: FRAG, uniforms: { ...surfaces(engine), tDigits: { value: digits() }, tType: { value: letters() }, ...leaves } });
+export const houseMaterial = engine => mat ??= gMaterial({ name: 'house', vert: VERT, frag: FRAG, uniforms: { ...surfaces(engine), tDigits: { value: digits() }, tType: { value: letters() }, tStood: stood, ...leaves } });
