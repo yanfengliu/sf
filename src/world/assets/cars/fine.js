@@ -2,7 +2,7 @@
 // Every vertex knows where it lies on its piece, in metres (loc: along the grain or the thread, across it, into it), so that grain, weave and scratches keep their size and stick to what moves. wear: 0 whole, 1 the edge that everybody touches.
 //   const f = new Fine();  f.now = look('#2b2c2e', { k: 'SOFT', r: 0.6 });  f.at(move(0, 1, 0), () => f.box(0.2, 0.1, 0.3, 0.01));  f.out() -> what flat.js calls a flat geometry
 const { hypot, sin, cos, tan, min, max, abs, PI, ceil, round, floor, sqrt } = Math, EPS = 1e-14;
-export const F = Object.fromEntries(['SOFT', 'LEATHER', 'WEAVE', 'FELT', 'CARPET', 'HARD', 'GLOSS', 'BRUSHED', 'CHROME', 'BRASS', 'IRON', 'OAK', 'RUBBER', 'WEB', 'THREAD', 'PRINT', 'SCREEN', 'EDGE', 'HOLES', 'CRUMB', 'MIRROR', 'DARK'].map((k, i) => [k, i]));
+export const F = Object.fromEntries(['SOFT', 'LEATHER', 'WEAVE', 'FELT', 'CARPET', 'HARD', 'GLOSS', 'BRUSHED', 'CHROME', 'BRASS', 'IRON', 'OAK', 'RUBBER', 'WEB', 'THREAD', 'PRINT', 'SCREEN', 'EDGE', 'HOLES', 'CRUMB', 'MIRROR', 'DARK', 'KNIT'].map((k, i) => [k, i]));
 
 // ---- numbers
 export const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], less = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], times = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], size = a => hypot(a[0], a[1], a[2]), unit = a => { const l = size(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);

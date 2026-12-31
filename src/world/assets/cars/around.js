@@ -43,11 +43,12 @@ export class Around {
   get ready() { return this.uniforms.uRound.value.x > 0; }
   on(is) { this.uniforms.uRound.value.x = is && this.tex ? 1 : 0; }
   async take(M, { out = 1.32, up = 1.05, back = -0.2, hour, day, size = 2560, frames = 12 } = {}) {
-    const { sf, uniforms: U } = this, e = sf.engine, c = e.camera, V = THREE.Vector3, was = { p: c.position.clone(), q: c.quaternion.clone(), fov: c.fov, aspect: c.aspect, near: c.near, macro: e.macro, shutter: e.shutter, hour: sf.time, day: sf.day, eye: sf.eye, view: c.view && { ...c.view }, debug: e.debug, jitter: e.jitter }; await compiled(e.r, this.pass);
+    const { sf, uniforms: U } = this, e = sf.engine, c = e.camera, V = THREE.Vector3; await compiled(e.r, this.pass); if (this.gone) return this;
+    const was = { p: c.position.clone(), q: c.quaternion.clone(), fov: c.fov, aspect: c.aspect, near: c.near, macro: e.macro, shutter: e.shutter, hour: sf.time, day: sf.day, eye: sf.eye, view: c.view && { ...c.view }, debug: e.debug, jitter: e.jitter };
     this.tex ??= rt(size * 2, size, { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, mips: true }); this.tex.texture.anisotropy = 8; this.far ??= rt(1536, 768, { type: THREE.HalfFloatType, format: THREE.RedFormat }); this.on(false);
     const right = new V(1, 0, 0).transformDirection(M); right.y = 0; right.normalize(); U.uRoundSide.value.copy(right);
     try {
-      e.macro = null; e.shutter = null; e.debug = 0; e.jitter = true; sf.eye = undefined; if (c.view?.enabled) c.clearViewOffset(); c.position.set(-out, up, back).applyMatrix4(M); c.near = 0.05; c.fov = 90; c.aspect = 1; c.updateProjectionMatrix(); this.taking = true; const light = hour !== undefined || day !== undefined; if (light) sf.setTime(hour ?? sf.time, day ?? sf.day); await sf.settle?.(); if (light) { e.bounce?.relight(3); e.afar.relight(true); }
+      e.macro = null; e.shutter = null; e.debug = 0; e.jitter = true; sf.eye = undefined; if (c.view?.enabled) c.clearViewOffset(); c.position.set(-out, up, back).applyMatrix4(M); c.near = 0.05; c.fov = 90; c.aspect = 1; c.updateProjectionMatrix(); this.taking = true; const light = hour !== undefined || day !== undefined; if (light) sf.setTime(hour ?? sf.time, day ?? sf.day); await sf.settle?.(); if (this.gone) return this; if (light) { e.bounce?.relight(3); e.afar.relight(true); }
       const clear = e.r.autoClear, m = new THREE.Matrix4(), O = new V(), to = new V(), upwards = new V(), u = this.pass.uniforms; for (const t of [this.tex, this.far]) { t.scissorTest = false; e.r.setRenderTarget(t); e.r.setClearColor(0, 0); e.r.clear(true, false, false); }
       for (const s of [0, 1]) {
         const at = U.uRoundAt.value[s].set(s ? out : -out, up, back).applyMatrix4(M), Z = right.clone().multiplyScalar(s ? 1 : -1), X = new V(0, 1, 0).cross(Z).normalize(), Y = new V().crossVectors(Z, X), Q = U.uRoundM.value[s].set(X.x, X.y, X.z, Y.x, Y.y, Y.z, Z.x, Z.y, Z.z) /* the city → the map */, city = Q.clone().transpose(); c.position.copy(at);
@@ -58,9 +59,9 @@ export class Around {
       }
       u.tIn.value = u.tD.value = null; U.tRound.value = this.tex.texture; U.tFar.value = this.far.texture; this.on(true); this.hour = sf.time; this.day = sf.day;
     } finally {
-      this.taking = false; e.macro = was.macro; e.shutter = was.shutter; e.debug = was.debug; e.jitter = was.jitter; sf.eye = was.eye; c.position.copy(was.p); c.quaternion.copy(was.q); c.fov = was.fov; c.aspect = was.aspect; c.near = was.near; if (was.view?.enabled) { const v = was.view; c.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX, v.offsetY, v.width, v.height); } c.updateProjectionMatrix(); if (sf.time !== was.hour || sf.day !== was.day) { sf.setTime(was.hour, was.day); e.bounce?.relight(3); e.afar.relight(true); } e.r.setRenderTarget(null); e.reset();
+      this.taking = false; e.debug = was.debug; e.jitter = was.jitter; if (!this.gone) /* whoever took the vehicle away in the meantime has put camera and hour where they want them */ { e.macro = was.macro; e.shutter = was.shutter; sf.eye = was.eye; c.position.copy(was.p); c.quaternion.copy(was.q); c.fov = was.fov; c.aspect = was.aspect; c.near = was.near; if (was.view?.enabled) { const v = was.view; c.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX, v.offsetY, v.width, v.height); } c.updateProjectionMatrix(); if (sf.time !== was.hour || sf.day !== was.day) { sf.setTime(was.hour, was.day); e.bounce?.relight(3); e.afar.relight(true); } } e.r.setRenderTarget(null); e.reset();
     }
     return this;
   }
-  dispose() { this.on(false); this.tex?.dispose(); this.far?.dispose(); this.tex = this.far = null; this.pass.material.dispose(); Pass.all.delete(this.pass); }
+  dispose() { this.gone = true; this.on(false); this.tex?.dispose(); this.far?.dispose(); this.tex = this.far = null; this.pass.material.dispose(); Pass.all.delete(this.pass); }
 }

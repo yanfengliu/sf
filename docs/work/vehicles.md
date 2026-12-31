@@ -113,6 +113,7 @@ To look at them alone: `/stage.html?asset=cars/staged&kind=ev&race=1&windows=fro
 | `cars/labels.js`, `cablecar/prints.js` | everything printed: instruments, the map of the crooked block, permit, notices. Own drawings, no brands |
 | `cars/inner.js`, `cockpit.js`, `trim.js`, `seats.js`, `cabin.js` | the inside of a car; `cabin(name)` builds it, `closeup.js` asks a helper for it and keeps it |
 | `cars/booster.js` | the seat for a small child: back with wings, cushion, armrests, hooks for the belt |
+| `cars/tote.js` | a canvas bag on the empty seat beside whoever drives, with a map, lavender and a child's drawing. It stays at home when somebody sits there, or with `crew.bag: false` |
 | `cars/belts.js`, `worn.js` | belts: the way of the strap over a body of any size, laid anew for every picture over the skin as it is posed |
 | `cars/shell.js`, `around.js`, `polish.js` | the outside: varnish, panes and brass that mirror two pictures of the street taken once from beside the vehicle, with distances, so that near things are mirrored where they belong; dust above the sills, scratches, what the wipers leave |
 | `cars/glance.js` | how somebody who drives looks at something: a glance and back to the road |
@@ -123,7 +124,7 @@ To look at them alone: `/stage.html?asset=cars/staged&kind=ev&race=1&windows=fro
 
 ### What it costs
 
-Triangles of the level nearest to the eye (cars up to 7 m, cable car up to 21 m, in a film only): `ev` inside 779,000, body 115,000, steering wheel 57,000, each road wheel 22,000, a seat for a child 59,000; the other eight between 597,000 (`van`) and 792,000 (`suv`) inside. Cable car: open part and inside 577,000, body 108,000, lever 19,000, each cap 7,700. A helper builds a car in 1.7 to 2.7 s and the cable car in about 1.6 s, once; the page only draws the prints. The ordinary levels of the city are unchanged.
+Triangles of the level nearest to the eye (cars up to 7 m, cable car up to 21 m, in a film only): `ev` inside 845,000, body 115,000, steering wheel 57,000, each road wheel 22,000, a seat for a child 59,000, the bag 122,000; the other eight between 664,000 (`van`) and 858,000 (`suv`) inside. Cable car: open part and inside 577,000, body 108,000, lever 19,000, each cap 7,700. A helper builds a car in 1.7 to 2.7 s and the cable car in about 1.6 s, once; the page only draws the prints. The ordinary levels of the city are unchanged.
 
 ### Windows down in traffic
 
@@ -138,6 +139,8 @@ Triangles of the level nearest to the eye (cars up to 7 m, cable car up to 21 m,
 - A folded arm whose hand hides behind a post looks like a stump. So a rider's hand has to reach beyond the cuff and to be the far end of the arm, and the test asks for both.
 - Hands hold a post at the street's side: beside the oak posts there is no room for the wrist of the other hand.
 - An edge narrower than a point of the picture must not mirror the sun sharply, or it turns into a chain of beads: the bend of the surface inside a point goes into the roughness, in the G-buffer as well as in the varnish.
+- What a rolled edge in a gap mirrors, seen along it, is the other side of the gap. With the sky in it the edge became a row of pale dashes, on the shaded side of the car as well.
+- The linings are made from the skin of the body and look the way it looks, outwards. They have to be turned before the light on them is measured; or the roof lining carries the light of the slit between cloth and sheet metal, as brown clouds.
 - Paint on a board chips down to wood and paint on iron down to iron; one colour for both looked wrong at once.
 - One sideways step of the seat, or of a head, moves the gap a camera flies through. After any change of posture run the test before the next picture.
 - The two pictures of the street are taken from where the vehicle stands at that moment. For a way of some metres one place in its middle is enough.
