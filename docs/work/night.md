@@ -33,6 +33,10 @@ What gives light at night, from where it comes, how strong it is and what it cos
 - Beyond 1,100 m, or nearer where the streets are full, points take over (src/world/things/night/streams.js): 32,457 cars on 2,431 lanes at the busiest hour, 19,000 at nine in the evening. They keep to the lanes of the near cars, slow down and brake in waves as at red lights, and are worked out on the graphics card from the time of day alone.
 - The table comes from a helper in about a second (streams.job.js, 2 MB in memory, no file).
 
+## Traffic lights (src/world/things/signals.js)
+
+- 7,923 heads. By night a lens that is smaller than a pixel (from some 300 to 800 m on) becomes a point with the candelas of a real LED signal: 365 red, 475 green, 910 yellow along its street, a twentieth of that for somebody who looks down on it. They are seen to 9 km, by day to 2.6 km as before. Near by a lens stays at a quarter of its real brightness, because the picture is exposed for the street.
+
 ## Shop windows, signs, lanterns, lamps at doors (src/engine/lamps.small*.js, src/world/things/night/small*.js)
 
 - 142,900 small lights by rule from the numbers that draw the houses: 29,035 show windows and lobbies (130 cd for every metre of front and two metres of height, up to three and a half times that behind tall glass, lobbies 1.6 times as much, in the white of that shop; a front wider than 12.5 m has several), 11,696 lit boxes, 5,435 signs across the pavement, 2,783 rows of lamps over a board, neon, the word OPEN, 38 strings of lanterns, 86,248 lamps beside garage doors, at back doors and over 80 of 100 doors on roofs.
