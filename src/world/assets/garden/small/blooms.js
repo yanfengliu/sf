@@ -10,7 +10,7 @@ import { FLAG, gMaterial, frame } from '../../../../engine/materials.js';
 import { compiled } from '../../../../engine/common.js';
 import { trickle } from '../../../../engine/trickle.js';
 import { AWAY, PETALS, away, lens } from '../veg.js';
-import { hydrangeaLods } from '../hydrangea.js';
+import { aged, hydrangeaLods } from '../hydrangea.js';
 import { add, cross, dot, len, norm } from '../math.js';
 import { REACH, SIZE, SPAN, X0, Y0 } from './veins.js';
 import { Head, spot } from './petal.js';
@@ -138,7 +138,7 @@ export class Blooms {
     const { u } = this, q = o.now, h = q.h, M = h.M, N = h.N; Blooms.lift(u.uClip.value, _vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), h, q.sway[0]); u.uFade.value = o.fade; q.H.forEach((v, i) => u.uPhase.value[i].set(...v)); u.uBreeze.value.set(q.g[0], q.g[1]);
     for (let k = 0; k < GIVES; k++) { const a = q.gives[0][k], b = q.gives[1][k], who = a ?? b; u.uGiveId.value[k].set(who ? who.id : -9, who ? who.petal : -9); u.uGive.value[k].set(...(a ? [...a.W, a.A] : [0, 0, 0, 0])); u.uGive.value[k + GIVES].set(...(b && b.id === who.id && b.petal === who.petal ? [...b.W, b.A] : [0, 0, 0, 0])); }
     u.uMat.value.set(M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]); u.uTurn.value.set(N[0], N[3], N[6], N[1], N[4], N[7], N[2], N[5], N[8]); u.uAt.value.set(h.at[0] + q.sway[0][0], h.at[1] + q.sway[0][1], h.at[2] + q.sway[0][2]);
-    if (o.material !== this.mat.shadow) { Blooms.lift(u.uNow.value, frame.uCurVP.value, h, q.sway[0]); Blooms.lift(u.uWas.value, frame.uPrevVP.value, h, q.sway[1]); u.uTint.value.set(...h.tint, h.age * 0.92); u.uHead.value.set(h.phase, h.r * 208, h.ao); }
+    if (o.material !== this.mat.shadow) { Blooms.lift(u.uNow.value, frame.uCurVP.value, h, q.sway[0]); Blooms.lift(u.uWas.value, frame.uPrevVP.value, h, q.sway[1]); u.uTint.value.set(...h.tint, aged(h.age)); u.uHead.value.set(h.phase, h.r * 208, h.ao); }
     o.material.uniformsNeedUpdate = true;
   }
   // At the start of every picture: which heads are near enough, and where they are now and were one picture ago.

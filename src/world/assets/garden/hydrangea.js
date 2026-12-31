@@ -84,7 +84,9 @@ export function hydrangeaLods(A, opts, seed) {
 }
 // The head's age is only known when it is placed: write it into each floret's packed byte.
 // Every corner of a petal must carry the same byte: age and random number share it, and a blend of two values would read as stripes.
-function repack(g, b, piece, age) { let seen = 0, first = 0; for (let i = 0; i < piece.n; i++) { const k = piece.U[i * 3 + 2]; let y = piece.P[i * 3 + 1]; if (k === PETAL) { if (seen++ % 4 === 0) first = y; y = first; } const a = age > YOUNG ? age : age * (0.72 + 0.42 * clamp(y * 1.25)); g.D[(b + i) * 4 + 3] = k === PETAL ? petalHue(a, (piece.D[i * 4 + 3] * 63.75 % 1) * 1.34) : a; } }
+// How old a flower is that sits at a height of its head: towards the crown they are further on, k 0.72 to 1.14. What has withered stays withered, and what has just opened (YOUNG) is green all over.
+export const aged = (age, k = 0.92) => age > YOUNG ? age : Math.min(0.95, age * k);
+function repack(g, b, piece, age) { let seen = 0, first = 0; for (let i = 0; i < piece.n; i++) { const k = piece.U[i * 3 + 2]; let y = piece.P[i * 3 + 1]; if (k === PETAL) { if (seen++ % 4 === 0) first = y; y = first; } const a = aged(age, 0.72 + 0.42 * clamp(y * 1.25)); g.D[(b + i) * 4 + 3] = k === PETAL ? petalHue(a, (piece.D[i * 4 + 3] * 63.75 % 1) * 1.34) : a; } }
 const memo = new WeakMap(), once = (A, k, f) => { let m = memo.get(A); if (!m) memo.set(A, m = {}); return m[k] ??= f(); };
 const heroHeads = A => once(A, 'h0', () => HEADS.map(o => mophead(A, o))), nearHeads = A => once(A, 'h1', () => HEADS.map((o, i) => o.calm < 1 ? headCards(A, i, o) : headNear(A, 3 + i))), midHeads = A => once(A, 'h2', () => [0, 1, 2].map(i => dome(A, new Veg(32), i, [0, 0.95, 1.8], 6)));
 

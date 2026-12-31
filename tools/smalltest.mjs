@@ -26,6 +26,7 @@ import { Small } from '../src/world/assets/garden/small.js';
 import { FOOT, HALF, LONG, flowers, outline, spot } from '../src/world/assets/garden/small/petal.js';
 import { fillBed } from '../src/world/assets/garden/bed.js';
 import { HYD, store } from '../src/world/assets/garden/store.js';
+import { DOME, PETAL, YOUNG } from '../src/world/assets/garden/veg.js';
 import { layout } from '../src/world/assets/garden/sheet.js';
 import * as Plants from '../src/world/assets/garden/plants.js';
 import { ROW, seats } from '../src/world/assets/garden/small/seats.js';
@@ -110,6 +111,12 @@ class Bed extends Blooms { constructor() { super({}, { flowers: [{ variant: 0, t
   const bed = new Bed(), S = Object.assign(new Small({ engine: {} }), { blooms: bed, foliage: new Foliage({}, { flowers: bed.plants }), bees: new Bees({}, bed), dew: new Dew({}, bed, {}) }), at = [93.692, 62.683, -78.687], sit = { at, normal: [0.05, 0.57, -0.82], ahead: [0.126, 0.812, 0.569], until: 1010 }, all = () => [S.foliage.gone.length, S.blooms.gone.length, S.dew.bare.length, S.blooms.sitting.size, S.bees.all.size];
   const ways = [[[93.6, 62.3, -78.6], [93.5, 62.1, -78.5]], [[93.2, 62.3, -79.2], [93.3, 62.1, -78.9]]].map(clear => S.flower({ at, clear })), one = S.foliage.gone.length, plain = S.flower({ at }), bee = S.bee({ kind: 'honey', seed: 7, load: 1, path: t => [at[0], at[1] + t - 1010, at[2]], sit }); ok('leaves and dew make room for a film', one > 0 && S.blooms.gone.length === one && S.dew.bare.length === 3 && S.blooms.sitting.size === 1, all().join());
   ways[1].remove(); const two = S.foliage.gone.length; ok('each way gives back its own leaves', two < one && two > 0, `${one} ${two}`); plain.remove(); ways[0].remove(); ways[0].remove(); bee.remove(); ok('nothing of it stays when the film is over', all().every(n => n === 0), all().join());
+}
+// ---- A head is as old from near as from afar: what is withered stays brown up to its crown, what has just opened stays green all over
+{
+  const { sk, g0, g1 } = hydrangeaLods({ uv: () => [0, 0], rect: () => [0, 0, 1, 1], by: {} }, HYD[0], 4), ages = sk.S.filter(s => s.head).map(s => s.head.age); ok('young and withered heads on one bush', ages.some(a => a > YOUNG) && ages.some(a => a > 0.84 && a <= YOUNG), ages.map(a => a.toFixed(2)).join());
+  [g0, g1].forEach((g, l) => { /* the core of a head stands behind its petals in the first mesh, before them in the second */ let h = l ? -1 : 0, was = -1, wrong = 0, n = 0; for (let i = 0; i < g.n; i++) { const k = g.U[i * 3 + 2]; if (l ? k === DOME && was !== DOME : k === PETAL && was === DOME) h++; was = k; if (k === PETAL && h >= 0) n++; if (k === PETAL && h >= 0 && (Math.floor(g.D[i * 4 + 3] * 63.75 + 0.03) / 63 > YOUNG) !== (ages[h] > YOUNG)) wrong++; } ok(`level ${l}: no flower on the wrong side of its age`, h === ages.length - 1 && n > 1000 && wrong === 0, `${wrong} of ${n} corners, ${h + 1} heads`); });
+  const near = ages.map(age => { const u = Object.fromEntries(['uClip', 'uNow', 'uWas'].map(k => [k, { value: new THREE.Matrix4() }])), v = () => ({ value: new THREE.Vector4() }), four = n => ({ value: Array.from({ length: n }, () => new THREE.Vector4()) }), b = Object.assign(new Blooms({}, { flowers: [] }), { mat: {}, u: { ...u, uFade: v(), uPhase: four(2), uBreeze: v(), uGiveId: { value: Array.from({ length: 16 }, () => new THREE.Vector2()) }, uGive: four(32), uMat: { value: new THREE.Matrix3() }, uTurn: { value: new THREE.Matrix3() }, uAt: v(), uTint: v(), uHead: v() } }), one = [1, 0, 0, 0, 1, 0, 0, 0, 1], cam = new THREE.PerspectiveCamera(), w = [[0, 0, 0], [0, 0, 0]]; b.set({ now: { h: { M: [...one, 0, 0, 0], N: one, at: [0, 0, 0], tint: [1, 1, 1], age, phase: 0, r: 1, ao: 1 }, sway: w, H: [[0, 0, 0, 0], [0, 0, 0, 0]], g: [0, 0], gives: [[], []] }, fade: 1, material: {} }, cam); return b.u.uTint.value.w; }); ok('and so it is with every petal round', near.every((a, i) => (a > YOUNG) === (ages[i] > YOUNG)), near.map(a => a.toFixed(3)).join());
 }
 }
 if (workerData === 'dew') {
