@@ -14,6 +14,7 @@ import { measure, shopFront } from './front.js';
 import { age, fitFront, fitSide } from './fixtures.js';
 import { brickwork } from './brickwork.js';
 import { risers } from './risers.js';
+import { blind } from './blind.js';
 import { CROWN, lee, sills } from './ledges.js';
 import { isFront, mark } from './walls/laid.js';
 import { lateFloor } from './lights.js';
@@ -530,6 +531,7 @@ function make(r, lod, room) {
     if (hs[0]?.ribbed) lights = () => { for (const h of hs) unit(F, h, W); };
     else for (const h of hs) unit(F, h, W);
     if (lod < 2 && !near && foot === null && nf < TALL && !st.glazed && !rear?.k && (e.k !== 'p' || e.nb !== undefined)) fitSide(F, { lod, L, lo, top: tf, holes: [...hs, ...doors, ...(door ? [door] : [])], seed: r.seed, col, nb: e.k === 'p' ? e.nb : undefined, flats: r.un });
+    if (!near && foot === null && nf < TALL && !st.glazed && !rear?.k) blind(F, { lod, L, lo, top: tf, holes: [...hs, ...doors, ...(door ? [door] : [])], seed: r.seed, col, nb: e.k === 'p' ? e.nb ?? 99 : undefined, year: r.o2?.year || r.year, skin: F.skin?.[0] ?? skinOf(F, hs, mat, col, along(i).low, Math.min(...pr.map(p => p[1]))), ends: [i - 1, i + 1].map(q => r.e[(q + r.e.length) % r.e.length].k === 'f') });
     if (lod < 2 && !near && mat === MAT.BRICK && foot === null && nf < TALL && !st.glazed && !rear?.k && (e.k !== 'p' || e.nb !== undefined)) bricks.push([F, { front: false, L, lo: e.k === 'p' ? s => Math.max(e.nb, lo(s)) : lo, top: tf }]);
     if (!rear) return; const sd = r.seed & 255; for (const q of doors) leaf(F, q.s0, q.s1, q.y0, q.y1, 0, 1, st, sd, lod);
     // the way into the yard, where neither stair nor deck stands before it

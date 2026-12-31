@@ -35,7 +35,7 @@ export function age(F, s0, s1, yb, top, holes, w) {
 }
 
 // A downpipe from y1 down to y0 with a strap every two metres and a shoe at its foot.
-function pipe(F, s, y0, y1, col, seed, lod, r = 0.036) {
+export function pipe(F, s, y0, y1, col, seed, lod, r = 0.036) {
   if (!(y1 > y0 + 0.8)) return; const g = F.g, d = r + 0.03; g.pen(MAT.METAL, col, seed); if (lod) { F.box(s - r, s + r, y0 + 0.05, y1, 0, d + r, 'FLR'); return; } bar(g, F.p(s, y0 + 0.12, d), F.p(s, y1, d), r, 7); bar(g, F.p(s, y0 + 0.14, d), F.p(s, y0 + 0.03, d + 0.10), r, 6);
   for (let y = y0 + 0.9; y < y1 - 0.3; y += 2.05) F.box(s - r - 0.018, s + r + 0.018, y, y + 0.035, 0, d + r + 0.004, 'FTB');
 }
@@ -45,7 +45,7 @@ function grille(F, s, y, w, h, col, seed) {
   for (let i = 0; i < n; i++) F.front(s - w / 2 + 0.02, s + w / 2 - 0.02, y + h * (i + 0.3) / n, y + h * (i + 0.72) / n, 0.016);
 }
 // The hood of a fan or a dryer.
-function cap(F, s, y, col, seed) { const g = F.g; g.pen(MAT.METAL, col, seed); F.box(s - 0.085, s + 0.085, y, y + 0.15, 0, 0.075, 'FLRT'); g.pen(MAT.DARK, [20, 20, 20], seed); F.front(s - 0.065, s + 0.065, y - 0.025, y + 0.005, 0.03); }
+export function cap(F, s, y, col, seed) { const g = F.g; g.pen(MAT.METAL, shade(col, 0.66), seed); F.front(s - 0.108, s + 0.108, y - 0.02, y + 0.172, 0.006); /* the plate behind it: without its edge a hood in the colour of the wall is not seen, only its dark mouth */ g.pen(MAT.METAL, col, seed); F.box(s - 0.085, s + 0.085, y, y + 0.15, 0, 0.075, 'FLRT'); g.pen(MAT.DARK, [20, 20, 20], seed); F.front(s - 0.065, s + 0.065, y - 0.025, y + 0.005, 0.03); }
 // A dish on an arm, turned to the south. turn: angle of the house.
 function dish(g, p, turn, seed, lod) {
   const X = Math.cos(turn), Z = Math.sin(turn), S = [0.17 * X - 0.98 * Z, 0.17 * Z + 0.98 * X], N = [S[0] * 0.80, 0.60, S[1] * 0.80], U = [-S[1], 0, S[0]], V = [N[1] * U[2] - N[2] * U[1], N[2] * U[0] - N[0] * U[2], N[0] * U[1] - N[1] * U[0]], c = [p[0] + N[0] * 0.14, p[1] + 0.42, p[2] + N[2] * 0.14], M = lod ? 7 : 12, back = N.map(v => -v), pole = [p[0], p[1] + 0.42, p[2]];
