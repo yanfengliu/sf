@@ -98,8 +98,8 @@ export const CLOCK = 1000; // where the city's clock stands when a film of one t
 // The second of the film at which w seconds have passed in the city: world() the other way round.
 export function when(F, w) { let a = 0, b = F.length; if (w <= 0) return w / Math.max(1e-3, F.shots[0].dial.speed(0)); if (w >= F.world(b)) return b + (w - F.world(b)) / Math.max(1e-3, F.at(b).dial.speed(b - F.at(b).start)); for (let i = 0; i < 48; i++) { const m = (a + b) / 2; if (F.world(m) < w) a = m; else b = m; } return (a + b) / 2; }
 // A clock of its own for somebody of the cast: it goes with the city in slow motion, but never faster than `most` seconds in a second of the film. So a bird that leads the camera through a morning of ten seconds still beats its wings as a bird does.
-export function pacer(F, most) {
-  const N = Math.max(1, Math.ceil(F.length * 120)), h = F.length / N, W = new Float64Array(N + 1), v = t => { const q = F.at(Math.min(t, F.length)); return Math.min(most, q.dial.speed(t - q.start)); }; for (let i = 0; i < N; i++) W[i + 1] = W[i] + (v(i * h) + 4 * v((i + 0.5) * h) + v((i + 1) * h)) / 6 * h;
+export function pacer(F, most, free) {
+  const N = Math.max(1, Math.ceil(F.length * 120)), h = F.length / N, W = new Float64Array(N + 1), loose = free ? curve(free.map(p => p[0]), free.map(p => p[1]), false, true) : () => 0, v = t => { const q = F.at(Math.min(t, F.length)), k = loose(t); return Math.min(most, q.dial.speed(t - q.start)) * (1 - k) + k; }; for (let i = 0; i < N; i++) W[i + 1] = W[i] + (v(i * h) + 4 * v((i + 0.5) * h) + v((i + 1) * h)) / 6 * h;
   const own = t => { const u = t / h; if (u <= 0) return t * v(0); if (u >= N) return W[N] + (t - F.length) * v(F.length); const i = Math.floor(u); return W[i] + (W[i + 1] - W[i]) * (u - i); };
   own.back = w => { if (w <= 0) return w / Math.max(1e-3, v(0)); if (w >= W[N]) return F.length + (w - W[N]) / Math.max(1e-3, v(F.length)); let a = 0, b = N; while (b - a > 1) { const m = a + b >> 1; if (W[m] <= w) a = m; else b = m; } return (a + (w - W[a]) / (W[b] - W[a] || 1)) * h; }; return own; // back: the second of the film at which that clock shows w
 }
