@@ -108,7 +108,7 @@ at(30.8, W0, add(K, [0, .08, .06]), { lens: 24, speed: .06 });
 [[31.2, [-281.80, 47.22, -70.30], .36], [31.6, [-282.05, 47.21, -70.30], .27], [32.0, [-282.25, 47.18, -70.17], .22], [32.4, [-282.33, 47.16, -70.05], .22], [32.75, [-282.38, 47.16, -69.97], .27]].forEach(([t, p, fill], i) => at(t, p, K, { fill, speed: .05, ...(i ? {} : { f: 5.6 }) }));
 // past whoever pours, with a whip over the wall to whoever eats and looks up at us, and on to the hall
 const EATER = [-283.35, 47.17, -67.8];
-aim(32.98, add(W0, mul(U, 1.3)), 118, -2, 1.2, { lens: 26, speed: .06, f: 8 });
+aim(32.96, add(W0, mul(U, 1.3)), 115, 10, .95, { lens: 26, speed: .06, f: 8 }); // up to her face, which turns after the parrot
 aim(33.2, add(W0, mul(U, 1.66)), 172, -2, 1.8, { shutter: 180 });
 at(33.42, add(W0, mul(U, 2.15)), add(EATER, [-.12, -.03, 0]), { lens: 28, speed: .06, f: 5.6 });
 aim(33.6, add(W0, mul(U, 2.65)), 183, -3, 1.4, { lens: 27 });
@@ -300,7 +300,7 @@ const cast = {
       { age: 64, sex: 1, look: 'Male_Adult_05', does: 'cards', at: 'chair', near: [1172.14, 34.2, 852.31], cue: clock(50.42), on: { reach: .4 }, leans: [[46, 49.8, -5], [49.85, 53, -13]] }] },                        // lays the card down while we stand before the pane
     { home: 0, people: [ // below: one asleep in front of the television, one folds laundry at the window
       { age: 73, sex: 2, look: 'Business_Female_02', does: 'watch', at: 'tvarm', clip: 'nod', near: [1171.1, 30.5, 852.12], dips: [clock(51.0), clock(51.5)] },
-      { age: 31, sex: 1, look: 'Male_Adult_20', does: 'fold', at: [1173.08, 30, 852.78], faces: [1173.87, 30, 852.65], clip: 'fold', on: { table: .75, reach: .38 }, cue: 55.2, turns: [[47, 50.1, [1173.5, 30.1, 852.7]], [50.2, 51.5, 'hero']] }] }, // looks after the parrot, while behind him somebody nods off
+      { age: 31, sex: 1, look: 'Male_Adult_20', does: 'fold', at: [1173.08, 30, 852.78], faces: [1173.87, 30, 852.65], clip: 'fold', on: { table: .75, reach: .38, show: 2.4, turned: .6 } /* holds up the towel by its corners, half turned to the parrot */, cue: 50.3, turns: [[47, 50.2, [1173.5, 30.5, 852.7]], [50.05, 50.9, 'homeward']], sees: [50.6, 51.6] }] }, // looks after the parrot, while behind him somebody nods off
     { home: 8, people: [] }] }, // above on the right only a strip of a room lies behind the pane: it stays dark
 };
 // SHOPS: guests at tables, somebody who serves them, customers before the shelves behind the show windows of Grant Avenue. The number says how many of the places are taken. Their windows stand in the way of `evening`, because the rooms ahead are asked for along one way at a time
