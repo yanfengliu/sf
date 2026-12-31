@@ -5,7 +5,7 @@ import { areas, walls } from './ground.js';
 import { groundAt } from './level.js';
 import { forms } from './forms.js';
 import { BARK, dice, GUM as PALE, leaf, RED } from './litter.js';
-import { BENCHES, BINS, BOARD, EDGE, GUM, LAMPS, PARK, SHRUBS } from './places.js';
+import { BENCHES, BINS, BOARD, CORNER, EDGE, GUM, LAMPS, PARK, SHRUBS } from './places.js';
 import { DECK, PARAPET, STAIR_S, STAIR_W, arc, noise, world } from './plan.js';
 import { BODY, lump, mix, mound, shrub, straps } from './plants.js';
 import { bench, bin, board, cup, GLOBE, lamp, pipes, stand } from './props.js';
@@ -53,6 +53,17 @@ function bed(G, fine, name) {
       else if (n < 0.46 && k < 0.8) tuft(0.34 + 0.22 * big, k < 0.3 ? 1 + floor(tone * 2.5) : 0); else if (n > 0.52 && k < 0.42 && gap(px, pz) > 0.34) { const r = 0.26 + 0.30 * big * big; bush(r, r * (1.2 + 0.7 * tall), 0.04, k < 0.2 ? [0x45572f, 0x6f8048] : BUSH, false); } } }
 }
 
+// ---- the two tall shrubs at the southern corners of the gallery stand in round beds: a curb of concrete a hand high, its upper edges broken, soil below its rim, strap leaves round the foot of the shrub, moss on the side that never sees the sun
+function corner(G, fine, [a, b, r], rad, seed) {
+  const [x, y, z] = on([a, b]), R = dice(seed), n = fine ? 48 : 10, w = 0.13, ring = q => Array.from({ length: n }, (_, i) => [x + sin(i / n * 2 * PI) * q, z + cos(i / n * 2 * PI) * q]), top = y + 0.15; G.at(0, 0, 0, 0);
+  const wet = k => G.use(mix(0x918b80, 0x6d705c, k), { sty: STY.concrete, rough: 0.92, seed: seed % 50 });
+  if (fine) { wet(0.45); G.loft(ring(rad + 0.004), y - 0.1, ring(rad), y + 0.05); wet(0.12); G.loft(ring(rad), y + 0.05, ring(rad), top - 0.016); wet(0); G.loft(ring(rad), top - 0.016, ring(rad - 0.016), top); G.ring(ring(rad - 0.016), ring(rad - w + 0.016), top); wet(0.2); G.loft(ring(rad - w + 0.016), top, ring(rad - w), top - 0.016); G.loft([...ring(rad - w)].reverse(), y + 0.02, [...ring(rad - w)].reverse(), top - 0.016);
+    for (let i = 0; i < 7; i++) { const t = (i + 0.2 * R()) / 7 * 2 * PI, s = sin(t), c = cos(t), px = c * 0.004, pz = -s * 0.004, q = (o, h) => [x + s * o, h, z + c * o]; G.use(0x35322d, { sty: STY['hill-leaf'], rough: 1 }); const A = q(rad + 0.0015, y + 0.004), B = q(rad + 0.0015, top - 0.01), C = q(rad - 0.012, top + 0.0015), D = q(rad - w + 0.012, top + 0.0015); G.quad(A[0] - px, A[1], A[2] - pz, A[0] + px, A[1], A[2] + pz, B[0] + px, B[1], B[2] + pz, B[0] - px, B[1], B[2] - pz); G.quad(C[0] - px, C[1], C[2] - pz, C[0] + px, C[1], C[2] + pz, D[0] + px, D[1], D[2] + pz, D[0] - px, D[1], D[2] - pz); } } // open joints
+  else { wet(0.1); G.loft(ring(rad), y - 0.1, ring(rad), top); G.ring(ring(rad), ring(rad - w), top); }
+  G.use(0x4a3e32, { sty: STY['hill-leaf'], rough: 0.95 }); G.cap2(ring(rad - w), y + 0.075, true);
+  for (let i = 0; i < 17; i++) { const t = (i + 0.7 * R()) / 17 * 2 * PI, d = rad - w - 0.17 - 0.16 * R(), k = R(), size = 0.23 + 0.13 * R(), px = x + sin(t) * d, pz = z + cos(t) * d; if (fine) straps(G, px, y + 0.07, pz, dice(seed * 40 + i), size, k < 0.22 ? 1 : 0); else if (i % 2 === 0) lump(G, px, y + 0.05, pz, size * BODY.straps[0] * 1.4, size * BODY.straps[1], STRAP, k * 9); }
+}
+
 // ---- pipe rails beside the stair to the west path, bent back at both ends
 function rails(G) {
   const f = STAIR_W, y = t => f.y[0] + (f.y[1] - f.y[0]) * t, a = t => f.foot[0] + (f.head[0] - f.foot[0]) * t; G.at(0, 0, 0, 0); G.use(0x7c8790, { sty: STY.smooth, rough: 0.45 }); for (const [b, posts] of [[f.foot[1] + f.wide / 2 - 0.09, false], [f.foot[1] - f.wide / 2 + 0.09, true]]) {
@@ -74,6 +85,7 @@ function plainBoard(G) { iron(G, 0x33413a); for (const x of [-0.62, 0.62]) G.box
 export default (ctx, near) => {
   const F = forms(ctx, near, 'park'), twigs = ctx.thin(), pickets = ctx.thin();
   SHRUBS.forEach(([a, b, r, h], i) => F.two(`shrub ${i}`, 14, (G, fine) => shrub(G, on([a, b]), r * 1.06, h, 31 + i, fine)));
+  F.two('beds at the corners', 16, (G, fine) => CORNER.forEach((rad, i) => corner(G, fine, SHRUBS[i], rad, 61 + i)));
   F.two('furniture', 16, (G, fine) => { BENCHES.forEach((q, i) => { stand(G, on(q.at), q.face); fine ? bench(G, i * 3) : plainBench(G); }); for (const p of BINS) { stand(G, on(p), 40); if (fine) bin(G); else { iron(G); G.lathe(0, 0, [[0.29, 0], [0.32, 0.9], [0, 0.93]], 7); } } stand(G, on(BOARD.at), BOARD.face); fine ? board(G) : plainBoard(G); for (const p of LAMPS) { stand(G, on(p), 75); lamp(G, fine); } });
   for (const p of LAMPS) { const [x, y, z] = on(p); ctx.glow([x, y + GLOBE, z], { cd: 160, reach: 14 }); }
   for (const name in BEDS) F.two(name[0].toLowerCase() + name.slice(1), 16, (G, fine) => bed(G, fine, name));

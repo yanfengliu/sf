@@ -36,6 +36,8 @@ Shrubs are lumpy mounds covered by two coats: broad dark sprays that hide the bo
 
 Beds, the slope below the terrace and the boxes beside the lower stairs are planted by the names of their areas in `ground.js`: strap leaves with dry tips, agapanthus, low shrubs. What grows where follows a noise of the place, so the same plant forms groups.
 
+The two tall shrubs at the southern corners of the gallery stand in round beds: a curb of concrete a hand high with open joints, soil, strap leaves and a few agapanthus (`CORNER` in `places.js` says how far they reach). At the hour of the film trees to the east shade the terrace, so these shrubs throw no long shadows over the slabs; only later in the morning they do.
+
 The car park and the front are the third entry, `telegraph-hill`, in `round.js`. The island has a rim in two tiers of painted concrete with open joints every four feet, a low green railing, bushes with orange pincushion flowers, agaves, and in the middle the empty plinth with six sides, which has carried no figure since 2020; on its top lies the broken mortar. Its curb is painted red, worn where tyres touch it. Seven coin telescopes stand on the low wall; `SCOPES` says where, which way they look, and where somebody stands who looks through one. The wall carries a black pipe that keeps people from sitting on it, and in the north-west a fence of wire. Lines, zebra and words on the road are nets of small pieces of paint, some of them gone; from afar they are three times as wide and a third as strong, so that they do not flicker.
 
 Before the door two hollow posts and two walls with a square opening close the terrace to both sides, so one reaches the round terrace only from the south; whoever comes from the car park goes up both flights straight to the door. In the middle of both flights stands a double handrail on single posts, on the line which the open map draws: people keep 60 cm to its side. The nosings of the steps are of red cement with a dark strip against slipping. Under the stairs, over a clipped hedge, hangs the long bronze plate of 1995 or so with the name of the tower; its text is not known to us, so rows of small raised bars stand for it.
@@ -46,4 +48,42 @@ Not built because it could not be confirmed or is gone in the scan of 2023: the 
 
 People may use the benches: `BENCHES` in `places.js` with `seats()`; the hips are 17 cm before the back, the wood 45.5 cm above the ground.
 
+Every thing of the park and the car park has two forms (`forms.js`): a plain one of a few triangles that is there from the first moment, and a fine one that takes its place when one can see its leaves and slats. Where a metre covers 10 to 26 pixels the forms change over, each kind at its own number, for leaves on the ground at 66, for grass at 100. So nothing vanishes as one comes nearer, and a visitor far away pays for 5,440 and 4,056 triangles, not for 223,000 and 204,000.
+
 `tools/hilltest.mjs` checks that no outline crosses itself, that no slit is open between two pieces of the ground, that no wall and no thing stands in the way of ten ways people take, that these ways can be walked without a jump, that thirteen places lie as high as measured, that one can stand at every telescope, that every thing stands on its ground and in no other, that park and car park are built the same twice, that the ring under the tower's collar touches every flute (it once sat half a flute off, and one looked into the shaft), and that no other window style reaches the number of the painted passage.
+
+`tools/hilltest.mjs` builds all this through the catalogue `regions/north-beach/famous.js`, as the city does. For a while it built `round.js` by itself and could not notice that the catalogue never opened the car park. It looks from 32 distances and says so when something of the far version is missing at one of them; it also says so when a wall that stops people ends higher than what stands there.
+
+What `tools/landmark.mjs` says about the two parts (31 December): the near and the far version of the park differ in 7, 8 and 27 % of their outlines (from the east, the north, above), those of the car park in 17, 23 and 20 %; it allows 4 %. In our view it counts every piece of the near version at once, also leaves, blades of grass and thin rails that are not yet drawn at the distance where the versions change; the figures stand here as the tool gives them.
+
+## The church on Washington Square
+
+Saints Peter and Paul (`regions/north-beach/peter-paul.js`, its plan in `peter-paul-plan.js`) comes from the laser scan of 2023: every outline and height was read from half a million points, seen from above and from the sides, and the order of its ornament from photographs that were only looked at. From above 77 % of all spots lie within 15 cm of the scan and 89 % within half a metre; the rest are edges and the small turrets.
+
+The old model stood 1.8 m too far west and had a steep roof of slate, five metres higher than the flat one that is really there. The new one has a flat nave behind a low parapet, the gable of the front with its buttress behind it, and two towers whose foot, belfry, gallery, lantern and spire end where the scan ends.
+
+Both versions come from the same lines: the far one has 15,729 triangles (the old model had 13,342), the near one 195,000 and is opened only from about 230 m on. `tools/landmark.mjs` says WRONG for the far one because it allows 6,000; the lead allowed 20,013 for this church, half as many again as the old model had.
+
+Its stone is cut in blocks: the shared material reads from a style's `more` whether the joints of a course are broken, how much the blocks differ in tone, how deep the joints lie, how strong the rain streaks are, and four ledges from which they start (`landmarks/material.js`, kind `stone`). A plain stone has zeros there and looks as before. Metal can mirror in its own colour the same way (`ppGold`: gold leaf).
+
+The clock on the west tower goes with the clock of the city. The line across the front is the first of Dante's Paradise, in letters with an edge that throws a shadow. The roofs behind the parapets are three records in `src/world/assets/roofs/famous.js`, so they are covered and furnished like any other roof.
+
+Simpler than the real thing: the reliefs in the two round fields and over the side doors, and the four figures on their consoles (lion, angel, eagle, ox), which are plain bodies. The two notice boards beside the side doors are left out, because their text is not known to us.
+
+## The branch library and the playground on Columbus Avenue
+
+The North Beach Branch Library (`library.js`, `library-plan.js`) stands on the triangle between Columbus Avenue, Lombard and the closed end of Mason Street. Roof and height come from the scan, the walls from the open map; the height of its band of glass and the places of its two doors are guessed from photographs.
+
+The ground of the playground behind it is laid by hand in `playground-plan.js`, traced over the public aerial picture: the closed end of Mason Street in concrete, beds along Columbus Avenue, lawn, sand and soft ground, the ring paths, the red beds, and one coat of green paint under all courts. A region may do so for any park or yard with the key `yards` (`regions/README.md`); it repaints the map of looks before anything is drawn and leaves courts and their lines on top.
+
+The lines of all 1,093 courts of the city are part of the surface now (`src/world/streets.js`): they keep their width from close by and their right share of white from the air, instead of flickering.
+
+## Still open
+
+Not seen on a graphics card yet: the church from the square, at night and in rain, the car park, the two forms of park and car park as one walks towards them, the hilltop at night and in rain, and what they cost in milliseconds.
+
+The cure for hard edges between soft kinds of ground (lawn against soil, mulch and wild grass) is written and tried in a drawing on the processor, but not put in; it would touch every park, so it waits for a look on the card.
+
+On the playground castle and swings stand north of the tennis courts, where the city's data puts them, on soft ground laid for them, not in the sand farther west as in reality. The backstop of the softball field, the lines of two courts whose sport the map does not name, and the details on the roofs of pool house and clubhouse are missing. Volleyball courts have no net anywhere in the city.
+
+Small flaws of the hill: the bed along the terrace lies up to half a metre too high in the south-west, a jump in the ground east of the stairs, two small pieces of road paint in the car park that lie face down, the relief over the door is simpler than the real one (wings, flames, axes).
