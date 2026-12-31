@@ -59,3 +59,58 @@ Skin, eyes and hair for a lens at arm's length, 35 cm to 4 m, for all 49 bodies 
 - Switches, one line each: `GROWN` (lashes) and `HAIRS` (all others) in `who.js`, `rooms` in the constructor of `index.js`.
 
 Still weak: painted hair keeps its painted folds, stubble is only painted, tears and the inside of the mouth are as before.
+
+# Hands at work, and the light of a room
+
+Made for the film (`showcase.md`, part H): somebody's hands and face may fill the picture at a twentieth of the speed. Every act says in the first lines of its file what it takes in `on`; `poses.js` has the sizes that hold if nothing is said. This section says where things are, what they promise, and what is missing.
+
+## The light of a room
+
+- `crowd.lit(p, light, pane, room)`: `light` is `[r, g, b]` in the unit of the rooms' light, null outdoors. Everybody carries their own, in the row that each draw reads anyway (`draw.js`), and what they hold has it too (`act/kit.js`). Nobody outdoors pays for it. `folkdrawtest` checks that thirty people in thirty rooms each have their own and people outdoors none.
+- `pane`: `{ to, half, shine, across }`, the window or lamp that the eyes mirror: from the head to its middle, half its size, how bright, and which way it is wide. Only within 6 m. `room` is for the heads near the lens (`face/`).
+
+## Hands
+
+- `hands.worker.js` makes fine hands from those of each body the first time a lens is within 6 m: leather gloves with seams, creases and worn palms (`glove.js`, `leather.js`) for whoever has `p.gloves`, else bare skin with nails (`bare.js`, `skin.js`). From 2.1 m to 1.7 m they come in for the body's own. Fourteen bodies are kept, the helper ends after a minute without work; one that says nothing is ended and replaced once, and a still waits half a minute at most.
+- The pose of people near the camera is worked out in 64 bits and drawn from an anchor near by, so a long lens does not tremble far from the middle of the city.
+- `st.flat` in an act names hands that lie flat; the test measures them on the skin as it is drawn, not on the skeleton.
+- `crowd.acts.outline(p)` gives the outline of a body (`lowest`, `farthest`, by part), for a belt over shoulder, chest and hip.
+
+## What they do
+
+- `grip` (`lever.js`): both hands on the lever of a cable car, in gloves; it goes by `cablecar/lever.js`. `on.lever` its seed, or `pole` and `pole2`.
+- `pour` (`kitchen.js`, `../pour.js`): `pourAt(clock, seed)` says where kettle and spout are, for the hand and for whoever draws kettle and water. `on.own`, `on.seed` are read anew in every picture.
+- `drive` (`wheels.js`): `on.turn` in radians, a function of the clock (then the hands know what is coming) or a number; hands go along for about 60 degrees and take the rim again. `on.mirror` for looks into the mirror at certain seconds.
+- `cook` (`on.lid === false`, `on.laid`), `chop`, `dishes`, `teeth` (`counter.js`), `fold` (`linen.js`: `on.deep`, `on.show`, `on.turned`), `paint` (`painter.js`), `sofa`, `bricks` (`on.falls`, `on.reach`, `on.aside`: the tower itself is in `interiors/close/topple.js`), `marvel`, `homework` with `over` for the grown-up beside it (`study.js`: `on.to`, `on.by`, `on.ends`), `pole` and `ropes` for riders and bridge workers, `paper` with a printed newspaper (`news.js`, set in type by a helper when a reader is within 14 m).
+- Seconds: `on.at` is the second of the clock at which the key moment of an act happens (`st.key`), `on.falls` the same for the tower of bricks; a film's `cue` sets `on.at`. Names in `live` of an act are read anew in every picture without a new plan.
+- `p.look`: where somebody looks; `nod` in it says how far the head goes along (0: the eyes alone), `shut` how far the lids are closed.
+- Movement is a function of the clock and a seed. An act may ask only for `t`: hands try out moments that lie ahead (`Body.rehearse`).
+
+## Things in hands
+
+- `goods*.js` holds the shapes, `shelf.js` one buffer for all. A shape is made by `shelf.worker.js` when somebody is about to hold it (the plan of an act asks, and every hand that will take something, 1.2 s before), the fine one when a lens is within 12 m. On the page's own thread that takes less than a millisecond. Whoever would begin with empty hands stands about a moment longer. Pictures of a film (`engine.shutter`) and ten seconds after `crowd.settle()` get everything at once.
+- `between.js` lets things glide between stored poses: `keep`, `carry`, and `pass` for whoever goes over from pictures stored beforehand to the pose of the moment.
+
+## In a film
+
+- Whoever comes into a film is at it from the first picture on; `p.was` with `made` is a stand-in that is dropped if nobody saw it (`seen`). While pictures are taken, those in the picture are planned first and without a limit.
+- Walkers with `exact` stand where `startAt` says to the millimetre; a film that is moved on puts them anew, whether back, by a second or by minutes. On a slope and for joggers `startAt` has to be the way really gone, or pieces recorded apart do not fit by some centimetres.
+- Footprints get on by a tenth of a step at least and end after a fixed number. What is too short for a foot (a ledge, a drain) is stepped over.
+
+## Looking and testing
+
+- Stage: the first lines of `act/stage.js` name all parameters. Useful for hands: `&eyes=thumb2R:.10:.16:.30:14` puts a camera beside a bone, `&macro=x:y:z:r` takes a picture from very near, `&place=2200:-900` puts all of it far from the middle of the city, `&help=1` the helper beside the child, `&pole=`, `&hang=`, `&frees=`, `&rise=` for riders and ropes, `&lit=` and `&pane=` for the light.
+- `folktest.mjs name,name [--few] [--long]`: every pose on every body. Besides the poses: `kettle`, `rim`, `arms`, `near`, `look`, `way` (footprints and walkers of a film), `glide` (things between stored poses), `film` (who is at it when), `struck` (brick and tower). `folkdrawtest.mjs [--quick]`: gloves, bare hands, light, the helpers, all shapes.
+- The limit of 60 microseconds a body fails on a busy machine and holds on a quiet one.
+
+## Still open
+
+- Not made, a stand-in shows: `piano`, `water`, `hug`, `deal` (cards that change hands round a table; `cards` is for each player alone), and the others without `made` in `poses.js`.
+- Tendons that rise when a hand grips, and skin that whitens where it presses, are not made.
+- Wide cuffs of two bodies (`Female_Adult_06`, `Female_Child_02`) go about 3 cm into a table on which the hand lies flat.
+- `lean`: one wrist of `Business_Female_02` is bent a little further than the test allows (1.81 of 1.75).
+- Captured clips, and pictures stored beforehand, are blended along straight lines; nobody has looked at that in slow motion. The acts of the film do not use them within 16 m.
+- `folktest` over all poses at once fails on 42 captured ones (taichi, throw, guitar, swing, slide, climb, crawl and others), before this work as after it; not looked into.
+- On a steep path the hips jump 4 to 7 cm from one step to the next.
+- Heads of small children are too small for their bodies, and from 65 on only the gait is another one.
+- Not seen on the card so far: `chop`, `dishes`, `teeth`, `sofa`, `bricks`, `over` at the end of a table. They were looked at as plain bodies drawn on the processor, from several sides and in strips of eight moments.
