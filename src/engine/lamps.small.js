@@ -20,7 +20,7 @@ vec3 candelas(uvec4 K) { return vec3(float(K.z & 255u), float((K.z >> 8) & 255u)
 float chance(int seed, int salt) { return float((((seed * 167 + salt * 59 + 13) & 255) * 181 + 77) & 255) / 255.0; }
 float burns(uint w) { int seed = int((w >> 7) & 255u), when = int((w >> 15) & 7u); if (when == 0) return chance(seed, 6) <= uWhen.x ? uWhen.w : chance(seed, 9) < 0.5 ? 0.07 * uWhen.w : 0.0; if (when == 1) return uWhen.y; float at = -1.4 - 3.4 * chance(seed, 3), on = smoothstep(at + 0.1, at - 0.1, uDusk); return when == 2 ? on * step(chance(seed, 4), uWhen.z) : on; }
 // The share of its light that goes in direction d. n: which way it faces in plan.
-float lobe(int k, vec2 n, vec3 d) { float c = dot(n, d.xz); return k == 0 ? max(c, 0.0) : k == 1 ? smoothstep(-0.05, 0.05, c) * (0.25 + 0.75 * max(c, 0.0)) : k == 2 ? 1.0 : k == 3 ? 0.12 + 0.88 * abs(c) : k == 4 ? smoothstep(-0.35, 0.2, c) * (0.55 + 0.45 * smoothstep(0.7, -0.2, d.y)) : smoothstep(0.05, 0.75, -d.y); }
+float lobe(int k, vec2 n, vec3 d) { float c = dot(n, d.xz); return k == 0 ? max(c, 0.0) : k == 1 ? smoothstep(-0.05, 0.05, c) * (0.25 + 0.75 * max(c, 0.0)) : k == 2 ? 1.0 : k == 3 ? 0.12 + 0.88 * abs(c) : k == 4 ? smoothstep(-0.35, 0.2, c) * (0.55 + 0.45 * smoothstep(0.7, -0.2, d.y)) : k == 5 ? smoothstep(0.05, 0.75, -d.y) : 0.05 + 0.75 * max(c, 0.0) + 0.55 * max(-d.y, 0.0); }
 `;
 const LIGHT = /* glsl */`out vec4 o; uniform highp usampler2D tSmallCell, tSmallList; uniform sampler2D tGlow; uniform vec4 uLeaf; ${SOURCE} ${CANYON} ${STREAK}
 float ggx(vec3 N, vec3 V, vec3 L, float a, float size) { float w = min(a + size, 1.0); vec3 H = normalize(V + L); float nh = sat(dot(N, H)), nl = sat(dot(N, L)), nv = abs(dot(N, V)) + 1e-4, a2 = w * w, d = nh * nh * (a2 - 1.0) + 1.0, k = 0.5 * w; return a * w / (PI * d * d) * nl * 0.25 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k)); }
@@ -37,7 +37,7 @@ void main() {
     vec2 f = facing(K); vec3 t = vec3(-f.y, 0.0, f.x), p = l + t * clamp(-dot(l, t), -h, h); float D2 = dot(p, p), w = D2 / (reach * reach); if (w >= 1.0) continue; float on = burns(K.w); if (on <= 0.0) continue; int k = int(K.z >> 29);
     float D = sqrt(D2), size = float((K.w >> 18) & 15u) * 0.06 + 0.04, give = lobe(k, f, -p / max(D, 1e-3)); w = 1.0 - w * w; if (ao < 0.0) ao = min(aoAt(Z), 1.0) * C.w; vec3 I = candelas(K) * (on * w * w * smoothstep(drop + 0.3, drop, l.y) * mix(1.0, ao * ao, 0.8));
     // The pavement before a window or under a sign is bright too and lights the walls above it from below: an eighth of the light, from a patch at its foot. Only what stands in front of that wall gets it.
-    if (k < 2 || k == 5) { vec3 b = p + vec3(f.x * 1.7, k == 0 ? -1.6 : -3.2, f.y * 1.7); float b2 = dot(b, b) + 1.5 + h * h, ib = inversesqrt(b2); sum += I * dif * (0.125 / PI * max(-b.y * ib, 0.0) * max(dot(N, b) * ib, 0.0) * smoothstep(-1.4, -0.5, -dot(l.xz, f)) / b2); }
+    if (k < 2 || k > 4) { vec3 b = p + vec3(f.x * 1.7, k == 0 ? -1.6 : -3.2, f.y * 1.7); float b2 = dot(b, b) + 1.5 + h * h, ib = inversesqrt(b2); sum += I * dif * (0.125 / PI * max(-b.y * ib, 0.0) * max(dot(N, b) * ib, 0.0) * smoothstep(-1.4, -0.5, -dot(l.xz, f)) / b2); }
     if (give <= 0.0) continue; I *= give;
     // The light of a line: exact for the part of it that lies before the surface.
     vec3 L0 = l - t * h, L1 = l + t * h; float d0 = length(L0), d1 = length(L1), under = d0 * d1 + dot(L0, L1) + 2.0 * size * size, nl = (dot(N, L0) / max(d0, 1e-3) + dot(N, L1) / max(d1, 1e-3)) / under;
