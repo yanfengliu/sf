@@ -32,7 +32,7 @@ const Q0 = new Float64Array(4), basis = (f, o) => { K.basis(o, f.A[0], f.A[1], f
 
 // ---- the act
 const gripman = {
-  body: 'stand', chest: true, *make(me) {
+  body: 'stand', chest: true, *make(me) { me.p.gloves ??= me.on.gloves !== false;
     const R = dice(me.p.seed * 173 + 29), k = me.b.k, now = leverOf(me, 0), mine = own(me), F = [[(.150 + R(-.012, .012)) * min(1, k), .285 * k, R(.04, .14), 0], [-R(.125, .150) * k, -R(.07, .11) * k, -R(.30, .46), 0]], D = new Stance(me, R, F), st = { D, F };
     st.as = mine ? [HELD - 6.2 * PITCH, HELD - 2.8 * PITCH, HELD + .5 * PITCH] : [now.a - .20, now.a, now.a + .20]; const all = []; st.as.forEach((a, n) => { for (const w of LOADS) all.push({ a, w, s: n / 2, f: slanted(me, now, a) }); });
     // ---- the trunk, with the wrists about where they will be

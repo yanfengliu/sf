@@ -102,3 +102,32 @@ const kit = new Kit(Object.assign(engine, { shadows: { cams: [light] } }), { dra
 for (const p of draw.list) Object.assign(p, { items: [thing2(), thing2()], count: 2, place: [p.x, 1, p.z, 1, 0], seed: 1 });
 kit.flush(); assert.equal(kit.n, 66); for (let i = 0; i < 66; i++) { const o = i * 32, a = kit.data.a, l = draw.light(draw.list[i >> 1]); near([a[o + 12] % 2, a[o + 13], a[o + 14]], [.2, .3, .4]); assert.equal(a[o + 12] >= 2, !!l); if (l) near([...a.subarray(o + 28, o + 31)], l); }
 console.log('Everybody and what they hold in the light of their own room, nobody outdoors in any.');
+
+// Hands for a lens that comes near (hands.js) and leather gloves (glove.js), made for everybody as the helper does it.
+{
+  const { default: fs } = await import('node:fs'), { unpack } = await import('./bake/pack.mjs'), { assemble } = await import('../src/world/assets/folk/assemble.js'), { glove } = await import('../src/world/assets/folk/glove.js'), { PART, leather, SIZE } = await import('../src/world/assets/folk/leather.js'), { B } = await import('../src/world/assets/folk/rig.js');
+  const D = assemble(await unpack(fs.readFileSync('public/world/folk/cast.bin'))), whole = a => { for (const x of a) if (x - x !== 0) return false; return true; }, pick = process.argv.includes('--all') ? D.people : D.people.filter((_, i) => i % 7 === 0 || D.people[i].id === 'Business_Male_04');
+  for (const p of D.people) for (const [l, L] of p.lods.entries()) {
+    assert.equal(!!L.less, l < 2); if (!L.less) continue; const { hand, glove } = L.less; assert(hand > 0 && hand % 3 === 0 && glove % 3 === 0 && glove >= hand && glove < L.count * .4, p.id);
+    // What is left out at the end are hands, what stays has no corner on a finger.
+    const main = j => D.bw[(p.base + D.I[D.idx[L.start / 4 + j] * 4]) * 4] & 255, isHand = b => b >= B.thumb1L && b <= B.pinky3R || b === B.handL || b === B.handR; let kept = 0; for (let j = 0; j < L.count - glove; j++) if (isHand(main(j)) && main(j) >= B.thumb1L) kept++; assert.equal(kept, 0, p.id + ' keeps bits of fingers under a glove');
+  }
+  for (const p of pick) {
+    const g = glove(p.hands, 3), n = g.n; assert(n < 65536 && g.sums.length % 4096 === 0 && g.sums.length >= n * 16, p.id); for (const k of ['aO', 'turn', 'hands']) assert(whole(g[k]), p.id + ' ' + k); for (const t of g.T) assert(t < n);
+    for (let v = 0; v < n; v++) { let s = 0; for (let q = 0; q < 16; q++) { const x = g.sums[v * 16 + q]; s += x >>> 16; if (x) assert((x & 65535) < p.n); } assert.equal(s, 65535, p.id + ': shares of a point of the glove'); const part = g.aM[v * 4 + 3], far = Math.hypot(g.aO[v * 4], g.aO[v * 4 + 1], g.aO[v * 4 + 2]); if (part === PART.HAND) assert(far === 0 && g.aO[v * 4 + 3] > .0008 && g.aO[v * 4 + 3] < .010, p.id + ': ' + g.aO[v * 4 + 3]); else assert(far < .09, p.id + ': cuff ' + far); const joint = g.aS[v * 4 + 3]; assert(joint >= 0 && joint < 30); }
+  }
+  const t = leather(); assert.equal(t.length, SIZE * SIZE * 12); for (let k = 0; k < 3; k++) { let a = 0, b = 0; for (let i = 0; i < SIZE * SIZE; i++) { a += t[(k * SIZE * SIZE + i) * 4] - 127.5; b += t[(k * SIZE * SIZE + i) * 4 + 1] - 127.5; } assert(Math.abs(a / SIZE / SIZE) < 1.5 && Math.abs(b / SIZE / SIZE) < 1.5, 'leather leans'); }
+
+  // Whoever wears gloves and is near leaves the hands of the body out; everybody else is drawn exactly as before.
+  globalThis.Worker ??= class { postMessage() {} }; // a helper that never answers
+  draw.list.length = 0; draw.begin(); draw.force = null; for (let i = 0; i < 4; i++) join(i); const P = draw.list, less = { hand: 1, glove: 2 }, w = { k: 7, hands: {}, lods: v.lods.map((l, i) => ({ ...l, less: i < 2 ? less : null })) }; for (const p of P) { p.v = w; p.thing = null; p.far = 2; p.slot = p.row; }
+  const count = (kind, row) => { const o = draw.mesh[kind], out = []; for (let i = 0; i < o._multiDrawCount; i++) if (o.draws[i * DRAW] === row) out.push(o._multiDrawCounts[i]); return out; }, seen = kind => draw.fine.pool.map((q, i) => q?.[kind].visible ? i : -1).filter(i => i >= 0); draw.visitor.w = -1;
+  Object.assign(P[1], { gloves: true }); Object.assign(P[2], { gloves: true, far: 13.2 }); Object.assign(P[3], { gloves: true, far: 5.2 });
+  draw.main(camera); assert.deepEqual([0, 1, 2, 3].map(r => count('main', r)), [[6], [6], [6], [6, 6]]); assert.deepEqual(seen('main'), []); assert(draw.mesh.main.draws[DRAW + 3] >= 4 && draw.mesh.main.draws[3] < 2); // not made yet: the hand of the body, painted
+  draw.fine.state = 2; draw.fine.sets.set(7, { k: 7, geo: new THREE.BufferGeometry(), leaves: 'glove', turn: new Float32Array(240), hands: new Float32Array(18), sums: null });
+  draw.main(camera); assert.deepEqual([0, 1, 2, 3].map(r => count('main', r)), [[6], [4], [6], [4, 4]]); assert.deepEqual(seen('main'), [1, 3]); assert.equal(draw.fine.pool[3].own.uMan.value.z, 1); // fading between the two near levels both leave them out, and the gloves are there once
+  P[2].far = 12; draw.main(camera); assert.deepEqual(count('main', 2), [4, 6]); assert(draw.fine.pool[2].own.uMan.value.z < 1); // on the way to the third level both dissolve together
+  draw.shadow(light, camera.position); assert.deepEqual([0, 1].map(r => count('shadow', r)), [[6], [4]]); assert.deepEqual(seen('shadow'), [1, 2, 3]);
+  P.forEach(p => { p.gloves = null; }); draw.main(camera); draw.shadow(light, camera.position); assert.deepEqual([...seen('main'), ...seen('shadow')], []); assert.deepEqual(count('main', 1), [6]);
+  console.log(`Gloves on ${pick.length} of ${D.people.length} bodies: every point hangs on the body with a share of one, fingers are left out only under them.`);
+}
