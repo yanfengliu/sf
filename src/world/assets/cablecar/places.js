@@ -13,7 +13,7 @@ const BOARD = [
   [[0, 1, -0.10], [0, -1, 0.35], [1, 1, -0.40], [2, 1, -0.30], [1, -1, 0.25], [2, -1, 0.05], [3, -1, 0.30]],
   [[3, -1, -0.30], [1, 1, 0.20], [0, -1, -0.40], [1, -1, -0.05], [2, 1, 0.05], [2, -1, -0.20], [0, 1, 0.30]],
 ];
-const onBoard = (s, [i, k, turn], { x: far = X, away = AWAY } = {}) => { const [x, z] = POLES[i]; return { p: [s * far, D.boardY, z + k * away], heading: s * (k > 0 ? turn : turn > 0 ? PI - turn : -PI - turn), pose: 'hold', hold: [[s * x, 1.72, z]], holds: true, low: 1.46, high: 2.08, lane: LANE, place: 'board', gap: (k > 0 ? ['cabin', 'rear', 'middle'] : ['rear', 'middle', 'front', 'cabin'])[i], pole: i }; };
+const onBoard = (s, [i, k, turn], { x: far = X, away = AWAY } = {}) => { const [x, z] = POLES[i]; return { p: [s * far, D.boardY, z + k * away], heading: s * (k > 0 ? turn : turn > 0 ? PI - turn : -PI - turn), pose: 'pole', hold: [[s * x, 1.72, z]], holds: true, low: 1.46, high: 2.08, lane: LANE, place: 'board', gap: (k > 0 ? ['cabin', 'rear', 'middle'] : ['rear', 'middle', 'front', 'cabin'])[i], pole: i }; };
 // In the cabin leather straps hang from a rail over the knees of those who sit there (body.js makes them here).
 export const STRAPS = { x: 0.70, low: 2.039, z: Array.from({ length: 9 }, (_, i) => D.cabF + 0.30 + (D.cabR - D.cabF - 0.60) * i / 8) };
 

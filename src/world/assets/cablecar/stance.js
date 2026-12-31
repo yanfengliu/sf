@@ -1,6 +1,8 @@
 // Where and how somebody stands who holds on to a pole or a strap: both feet on the wood, the arm bent a little, so that the hand is always the far end of the arm, clear of the wooden posts and in the middle of their own gap.
 // places.js says what there is to hold and which way they would like to look. Long arms, high shoulders and wide feet differ, so the body itself is measured, and of all turns and both hands the one that suits it is taken.
 //   stand(crowd, person, place)       puts somebody of folk/crowd.js (pose `hold`) there: feet, turn, hand and the point they hold
+//   clasp(person, place, { away, turn, high, hand }, rows)   puts somebody in the pose `pole` (../folk/act/rider.js) on the running board: they hang back from the pole and out over the street, so their feet are close to it. away: from the pole to the feet, metres. turn: how far they face the street, radians; below zero they look into the car. high: the hand above the board, as a share of their height. rows: the bones as they are now, once the crowd knows the pose, so that both feet come to stand on the wood
+//   riding(place, r, first)   how somebody hangs there when nobody says: options for clasp and for the pose. r(0) … r(3): numbers from 0 to 1 of their own; first: one that all on this car share
 //   joint(person, rows, o, name)      a joint of a posed body, in the metres it was posed in
 //   post(point)                       metres from a point to the nearest wooden post of the open part
 import { B } from '../folk/rig.js'; import { ROW } from '../folk/pose.js'; import { Reel } from '../folk/reel.js'; import { D } from './size.js';
@@ -11,9 +13,18 @@ export function post([x, , z]) { let e = 9; for (const c of D.posts) { const a =
 // Whoever hangs out from the running board is tipped outwards about the line their feet stand on: q.tip, in radians. to(p): from the metres they are posed in to those of the car; across(x, y): how far across an upright pole at x is for them at their height y; high(y, x): how high a place of the car is for them; foot, turn: the line, and by how much a matrix turns them about it (z)
 const STAND = 1.13; export function tipped({ p: [x0, y0], tip = 0 }) { const s = sign(x0) || 1, foot = s * STAND, c = cos(tip), n = s * sin(tip); return { foot, turn: -s * tip, to: ([x, y, z]) => [foot + (x - foot) * c + (y - y0) * n, y0 - (x - foot) * n + (y - y0) * c, z], across: (x, y) => foot + (x - foot - (y - y0) * n) / c, high: (y, x) => y0 + (y - y0 + (x - foot) * n) / c }; }
 
+const FEET = ['footL', 'toeL', 'footR', 'toeR'], ABOUT = [[0.0875, -0.018], [0.105, 0.152], [-0.140, 0.035], [-0.182, 0.200]], WOOD = (D.boardIn + D.boardX) / 2 + 0.018; // ankle and ball of both feet in that pose, to their left and ahead of them, as long as nobody can measure them; and the line in the middle of the board where they belong
+// Two on one side never do the same with their free hand. Only whoever has nobody ahead of them films, with the phone held out: at the foremost pole looking ahead, at the last one looking back.
+const FREE = ['hang', 'phone', 'hang', 'film'], GAPS = ['front', 'middle', 'rear', 'cabin'];
+export function riding(q, r, first = 0) { const z = q.hold[0][2], ahead = q.p[2] > z ? z < -3 : z > -1, does = FREE[(Math.floor(first * 4) + GAPS.indexOf(q.gap)) % 4], free = does === 'film' && !ahead ? 'phone' : does; return { to: [sign(q.p[0]), 0], free, glad: free === 'hang' ? max(0, 1.3 * r(0) - 0.3) : 0.5 + 0.5 * r(0), away: free === 'film' ? 0.320 + 0.015 * r(1) : 0.285 + 0.030 * r(1) /* with more spread somebody's back meets the hand of the next one */, turn: free === 'film' ? -0.42 + 0.12 * r(2) : -0.30 + 0.45 * r(2), high: 0.75 + 0.05 * r(3) }; }
+export function clasp(p, q, { away = 0.31, turn = -0.15, high = 0.77, free, hand } = {}, rows) {
+  const [hx, , hz] = q.hold[0], s = sign(q.p[0]), k = sign(q.p[2] - hz), h = k > 0 ? -s * turn : PI + s * turn, X = rows ? FEET.map(f => joint(p, rows, 0, f)[0] - p.lx) : ABOUT.map(([l, a]) => -(cos(h) * l + sin(h) * a) * p.b.k), x = s * WOOD - (min(...X) + max(...X)) / 2, z = hz + k * sqrt(max(0.04, away * away - (x - hx) ** 2));
+  return Object.assign(p, { lx: x, x, lz: z, z, yaw: h + PI, hand: hand ?? +(s * k > 0 === (free !== 'film')), pole: [hx, clamp(q.p[1] + high * p.b.H, q.low, q.high), hz], body: null }); // they hold on with the hand at the street, because the wooden post leaves little room for the other one. Whoever films the street needs that hand for it
+}
+
 const QUIET = [[/^idle_(breathe_0[1-3]|neutral_0[1-4])$/, 1]]; // whoever holds on in a moving car takes no steps and keeps the other hand down
 const OPEN = 0.90, LOW = 0.36, FROM = 0.34, TO = 0.54, GAP = 0.69, TIMES = 12; // the way from shoulder to wrist as a share of the arm; how far below the shoulder the hand may be; how far from their pole they stand; how far shoulders and elbows may reach, so that whoever holds the next pole keeps room for a hand
-const SIDES = ['L', 'R'], FEET = ['footL', 'toeL', 'footR', 'toeR'];
+const SIDES = ['L', 'R'];
 export function stand(crowd, p, q) {
   const [hx, hy, hz] = q.hold[0], K = tipped(q), o = Object.create(p); p.reel = new Reel(crowd.M, QUIET, p.v.it.sex, p.seed); Object.assign(o, { x: 0, y: q.p[1], z: 0, yaw: PI, reel: p.reel, pole: null, look: null, body: null });
   // The shoulders on average and the feet, with the body at the origin and its face to the front of the car.
