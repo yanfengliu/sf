@@ -9,7 +9,7 @@ const PINK = '#8c7f76', DIAMOND = { stone: 'concrete', colour: PINK, size: [0.76
 const RAW = { stone: 'concrete', colour: '#a5a095', size: [2.44, 4.88], joint: 0.006, vary: 0.05 }, WHITE = { stone: 'concrete', colour: '#bdb9ae', size: 0 }, NOSE = { stone: 'concrete', colour: '#93827a', size: 0 }, CURB = { stone: 'concrete', colour: '#938b80', size: [1.83, 1.83], joint: 0.006 };
 const RUBBLE = { stone: 'granite', colour: '#7b7368', other: '#8a6a4e', share: 0.28, size: [0.36, 0.21], joint: 0.024, grout: '#8b8578', vary: 0.65, bond: 'random' };
 const ROCK = { stone: 'granite', colour: '#6f685e', other: '#7c6552', share: 0.3, size: [1.15, 0.7], joint: 0.05, grout: '#40372c', vary: 0.7, bond: 'random' };
-const LAWN = { stone: 'lawn', colour: '#46562c' }, THIN = { stone: 'lawn', colour: '#67653f' }, BARE = { stone: 'soil', colour: '#6a5a47' }, BED = { stone: 'soil', colour: '#45372a' }, IVY = { stone: 'mulch', colour: '#43362a' }, LITTER = { stone: 'soil', colour: '#5a4a38' };
+const LAWN = { stone: 'lawn', colour: '#46562c' }, THIN = { stone: 'lawn', colour: '#67653f' }, BARE = { stone: 'soil', colour: '#62594a' }, BED = { stone: 'soil', colour: '#3c372b' }, IVY = { stone: 'mulch', colour: '#3d3f29' }, LITTER = { stone: 'soil', colour: '#4a4437' };
 const circle = (at, r, n = 40) => arc(at[0], at[1], r, 0, 360 * (n - 1) / n, n - 1);
 
 // ---- the lawn: worn where people cut across it, round the tree and before the steps

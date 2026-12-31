@@ -1,0 +1,61 @@
+// Pioneer Park round the foot of Coit Tower: what stands and lies on the ground that ground.js lays. Benches, bins, a lamp, the notice board, clipped shrubs, the railing of the deck, fallen leaves, bark and twigs, tufts of grass where the mower does not reach. Two versions, as docs/work/landmarks.md asks for.
+import { plain, STY } from '../landmarks/styles.js';
+import { inside, shade } from '../landmarks/mesh.js';
+import { areas, walls } from './ground.js';
+import { groundAt } from './level.js';
+import { BARK, dice, GUM as PALE, leaf, RED } from './litter.js';
+import { BENCHES, BINS, BOARD, GUM, LAMPS, SHRUBS } from './places.js';
+import { DECK, PARAPET, arc, noise, world } from './plan.js';
+import { bench, bin, board, cup, GLOBE, lamp, stand } from './props.js';
+plain('hill-leaf', 'concrete', { weather: [0, 0, 0, 0] });
+const { PI, abs, cos, exp, floor, hypot, max, min, sin, sqrt } = Math, on = ([a, b]) => { const [x, z] = world(a, b); return [x, groundAt(x, z)?.y ?? 90, z]; }, mix = (a, b, t) => [16, 8, 0].reduce((o, k) => o | Math.round((a >> k & 255) + ((b >> k & 255) - (a >> k & 255)) * t) << k, 0);
+
+// ---- a shrub that is cut back now and then: a dark lumpy body on a few stems, small leaves all over it, paler where the last shoots stand
+function shrub(G, [x, y, z], r, h, seed, near) {
+  const R = dice(seed), low = 0.16, half = (h - low) / 2, mid = y + low + half, full = v => (1 - abs(v) ** 2.5) ** 0.4 / sqrt(max(1e-4, 1 - v * v)), lump = (u, v, w) => 1 + 0.42 * (noise(u * 1.6 + seed * 3.1 + w, v * 1.6 + w * 1.3 + 9) - 0.5) + 0.22 * (noise(u * 3.9 + w * 2 + 7, v * 3.9 + seed) - 0.5) + 0.12 * (noise(u * 9 + w * 5, v * 9 + w * 4 + seed) - 0.5);
+  const at = (u, v, w, k) => { const l = lump(u, v, w) * k, f = min(1.45, full(v)); return [x + u * r * l * f, mid + v * half * (1 + (l - 1) * 0.6), z + w * r * l * f]; };
+  const n = near ? 30 : 9, m = near ? 16 : 5, o = G.n; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = (i % n) / n * 2 * PI, e = (j / m - 0.5) * PI * 0.985, u = cos(e) * cos(a), v = sin(e), w = cos(e) * sin(a), k = noise(u * 7 + w * 5 + seed, v * 8 + w * 6); G.use(near ? mix(0x222c17, 0x46572d, k) : mix(0x2f3c20, 0x4b5c31, 0.4 + 0.4 * v + 0.2 * k), { sty: STY['hill-leaf'], rough: 0.85, ao: near ? 0.72 + 0.24 * v : 0.74 + 0.24 * v }); G.v(...at(u, v, w, near ? 0.93 : 1), u, v, w, 0, 0); }
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = o + j * (n + 1) + i, b = a + n + 1; G.t(a, b, b + 1); G.t(a, b + 1, a + 1); }
+  for (let i = 0; i < (near ? 5 : 1); i++) { const a = R() * 2 * PI, d = 0.12 + 0.2 * R(); G.use(0x4b4035, { sty: STY['hill-leaf'], rough: 0.9, ao: 0.7 }); G.tube(x + cos(a) * d, y - 0.15, z + sin(a) * d, x + cos(a) * r * 0.45, y + low + half * 0.4, z + sin(a) * r * 0.45, 0.045, 0.028, near ? 7 : 4); } if (!near) return;
+  const N = floor(620 * r * (r + h)); for (let i = 0; i < N; i++) { // leaves stand round the ends of the shoots, tilted outwards and up
+    const v = 0.985 - 1.97 * (i + R()) / N, a = i * 2.39996 + R(), q = sqrt(max(0, 1 - v * v)), u = q * cos(a), w = q * sin(a), deep = R(), p = at(u, v, w, 0.935 + 0.11 * deep ** 1.6), L = 0.095 + 0.07 * R(), W = L * (0.42 + 0.16 * R()); let nx = u + (R() - 0.5) * 1.1, ny = v * 0.8 + 0.3 + (R() - 0.5) * 0.9, nz = w + (R() - 0.5) * 1.1; const l = hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+    const t = R() * 2 * PI; let tx = cos(t), ty = 0.35 * (R() - 0.2), tz = sin(t); const d = tx * nx + ty * ny + tz * nz; tx -= d * nx; ty -= d * ny; tz -= d * nz; const s = hypot(tx, ty, tz) || 1; tx /= s; ty /= s; tz /= s; const bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx, young = deep > 0.72 && v > -0.3 ? R() * noise(u * 3 + 5 + seed, w * 3 + v * 3) * 1.5 : 0, col = shade(mix(mix(0x33451f, 0x566c36, R()), 0x86964a, min(1, young * 0.7)), 0.82 + 0.36 * R()), b = G.n;
+    G.use(col, { sty: STY['hill-leaf'], rough: 0.48, ao: 0.5 + 0.45 * deep + 0.05 * v }); const f = (s1, s2, up) => G.v(p[0] + tx * s1 + bx * s2 + nx * up, p[1] + ty * s1 + by * s2 + ny * up, p[2] + tz * s1 + bz * s2 + nz * up, nx * 0.6 + u * 0.4, ny * 0.6 + v * 0.4, nz * 0.6 + w * 0.4, 0, 0); f(-L / 2, 0, 0); f(L * 0.02, -W / 2, 0.007); f(L / 2, 0, -0.005); f(L * 0.02, W / 2, 0.007); G.t(b, b + 1, b + 2); G.t(b, b + 2, b + 3);
+  }
+}
+
+// ---- where leaves come to lie: under the gum, along walls and curbs, in drifts everywhere else
+const LINES = walls.flatMap(w => w.line.slice(1).map((q, i) => ({ a: w.line[i], b: q, half: w.thick / 2 }))), CELLS = new Map(), cell = (x, z) => floor(x) * 8192 + floor(z), gap = (x, z) => { let d = 9; for (const { a, b, half } of CELLS.get(cell(x, z)) ?? []) { const ux = b[0] - a[0], uz = b[1] - a[1], L = ux * ux + uz * uz || 1, t = max(0, min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / L)); d = min(d, hypot(x - a[0] - ux * t, z - a[1] - uz * t) - half); } return d; };
+for (const l of LINES) for (let x = floor(min(l.a[0], l.b[0]) - 0.9); x <= max(l.a[0], l.b[0]) + 0.9; x++) for (let z = floor(min(l.a[1], l.b[1]) - 0.9); z <= max(l.a[1], l.b[1]) + 0.9; z++) { const k = cell(x, z); if (!CELLS.has(k)) CELLS.set(k, []); CELLS.get(k).push(l); } // the walls near every square metre
+const BLOCK = [[-9.9, -9.9], [9.9, -9.9], [9.9, 9.9], [-9.9, 9.9]], GRASS = /lawn|Bare soil|Tuft/, STAIRS = /stairs|Boxes|Island|car park|Car park|Seats|New concrete|landing/;
+function fallen(G, W, n) {
+  const R = dice(5), [gx, gz] = world(...GUM); let put = 0; for (let i = 0; i < n * 30 && put < n; i++) {
+    const a = -15.8 + R() * 30, b = -34 + R() * 25.5, k = R(), kind = R(), size = R(), turn = R() * 2 * PI, bow = R(), tint = R(); if (inside(BLOCK, a, b)) continue; const [x, z] = world(a, b), under = exp(-(((x - gx) ** 2 + (z - gz) ** 2) / 90)), drift = noise(x / 1.7 + 4, z / 1.7 + 9), fine = noise(x / 0.45 + 40, z / 0.45), base = (0.06 + 0.42 * max(0, drift - 0.42) + 0.5 * under) * (0.4 + 1.2 * fine); if (k > base + 0.12 + 0.75 * (0.25 + drift)) continue; const w = gap(x, z); if (w < 0.02 || k > base + 0.12 + 0.75 * exp(-w / 0.14) * (0.25 + drift)) continue;
+    const g = groundAt(x, z); if (!g || STAIRS.test(g.name) || k > base + 0.75 * exp(-w / 0.14) * (0.25 + drift) + (/Bed|slope|Slope/.test(g.name) ? 0.12 : 0)) continue; const soft = GRASS.test(g.name); put++; const y = g.y + (soft ? 0.022 + 0.02 * bow : 0.004);
+    if (kind < 0.045 + 0.10 * under) { const L = 0.18 + 0.5 * size; leaf(G, x, y, z, L, 0.022 + 0.03 * tint, turn, 0.05 * (bow - 0.4), BARK[floor(tint * 2.99)], STY['hill-leaf']); } else if (kind < 0.13) { const L = 0.10 + 0.42 * size, c = cos(turn) * L / 2, s = sin(turn) * L / 2; W.use(0x6b5a48, 0.9); W.seg(x - c, y + 0.004, z - s, x + c, y + 0.006 + 0.03 * bow, z + s, 0.0018 + 0.003 * tint); }
+    else { const red = kind > 0.80, L = red ? 0.05 + 0.045 * size : 0.07 + 0.085 * size; leaf(G, x, y, z, L, L * (red ? 0.40 : 0.15 + 0.09 * tint), turn, (bow - 0.32) * 0.36, (red ? RED : PALE)[floor(tint * (red ? 3.99 : 6.99))], STY['hill-leaf'], bow > 0.75 ? 0.025 : 0); }
+  }
+}
+// Grass that the mower leaves standing: along the walls of the lawn, round its worn places, in the joints at the foot of the walls.
+function tufts(G) {
+  const R = dice(11), tuft = (x, y, z, high, n, dry) => { for (let i = 0; i < n; i++) { const a = R() * 2 * PI, h = high * (0.55 + 0.6 * R()), out = h * (0.25 + 0.7 * R()), r = 0.03 * R(), w = 0.0028 + 0.0022 * R(), px = x + cos(a) * r, pz = z + sin(a) * r, g = a + PI / 2 + (R() - 0.5), c = cos(g) * w, s = sin(g) * w, col = shade(mix(0x43562a, dry > R() ? 0x9a8a5a : 0x66783a, R()), 0.85 + 0.35 * R()), nx = cos(a) * 0.35, nz = sin(a) * 0.35, b = G.n, turn = R() < 0.5; G.use(col, { sty: STY['hill-leaf'], rough: 0.7, ao: 0.55 }); G.v(px - c, y - 0.01, pz - s, nx, 0.9, nz, 0, 0); G.v(px + c, y - 0.01, pz + s, nx, 0.9, nz, 0, 0); G.use(col, { sty: STY['hill-leaf'], rough: 0.7, ao: 0.95 }); G.v(px + cos(a) * out * 0.45 + c * 0.8, y + h * 0.7, pz + sin(a) * out * 0.45 + s * 0.8, nx, 0.9, nz, 0, 0); G.v(px + cos(a) * out * 0.45 - c * 0.8, y + h * 0.7, pz + sin(a) * out * 0.45 - s * 0.8, nx, 0.9, nz, 0, 0); G.v(px + cos(a) * out, y + h * 0.95, pz + sin(a) * out, nx, 0.9, nz, 0, 0); if (turn) { G.t(b, b + 1, b + 2); G.t(b, b + 2, b + 3); G.t(b + 3, b + 2, b + 4); } else { G.t(b, b + 2, b + 1); G.t(b, b + 3, b + 2); G.t(b + 3, b + 4, b + 2); } } };
+  for (const a of areas) { if (!/Worn lawn|Bare soil/.test(a.name)) continue; const soil = a.name === 'Bare soil', P = a.ring; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], L = hypot(q[0] - p[0], q[1] - p[1]); for (let s = R() * 0.1; s < L; s += 0.05 + 0.13 * R()) { const t = s / L, o = (R() + R() - 1) * 0.24, x = p[0] + (q[0] - p[0]) * t - (q[1] - p[1]) / L * o, z = p[1] + (q[1] - p[1]) * t + (q[0] - p[0]) / L * o, g = groundAt(x, z); if (g && GRASS.test(g.name)) tuft(x, g.y, z, soil ? 0.05 + 0.05 * R() : 0.045 + 0.04 * R(), 5 + floor(R() * 4), soil ? 0.5 : 0.3); } } }
+  for (const { a, b, half } of LINES) { const L = hypot(b[0] - a[0], b[1] - a[1]); for (let s = R() * 0.2; s < L; s += 0.05 + 0.2 * R()) for (const m of [-1, 1]) { const t = s / L, o = m * (half + 0.015 + 0.05 * R() * R()), x = a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) / L * o, z = a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / L * o, g = groundAt(x, z); if (!g || STAIRS.test(g.name)) continue; if (GRASS.test(g.name)) tuft(x, g.y, z, 0.07 + 0.09 * R(), 6 + floor(R() * 5), 0.25); else if (/path|Plaza/i.test(g.name) && R() < 0.10) tuft(x, g.y, z, 0.03 + 0.05 * R(), 4, 0.5); } }
+}
+
+// ---- the railing on the low wall of the deck: flat bar on top, square pickets a hand apart, a round handrail inside
+function railing(G, W) {
+  const r = DECK.r + 0.02, y0 = DECK.wall, y1 = y0 + 0.92, A = arc(0, 0, r, DECK.from + 0.6, DECK.to - 7, 80), I = arc(0, 0, r - 0.09, DECK.from + 0.6, DECK.to - 7, 80), at = ([a, b]) => world(a, b); G.at(0, 0, 0, 0); G.use(0x8b8d8a, { sty: STY.smooth, rough: 0.5 });
+  for (let i = 0; i < A.length - 1; i++) { const [x0, z0] = at(A[i]), [x1, z1] = at(A[i + 1]); G.beam(x0, y1, z0, x1, y1, z1, 0.05, 0.012, 0, 1, 0, i === 0 || i === A.length - 2); G.beam(x0, y0 + 0.09, z0, x1, y0 + 0.09, z1, 0.03, 0.012, 0, 1, 0); const [u0, v0] = at(I[i]), [u1, v1] = at(I[i + 1]); G.tube(u0, y0 + 0.62, v0, u1, y0 + 0.62, v1, 0.019, 0.019, 8); }
+  for (let i = 0; i <= 80; i += 10) { const [x, z] = at(A[i]), [u, v] = at(I[i]); G.beam(x, y0 - 0.02, z, x, y1, z, 0.038, 0.038, x - u, 0, z - v); G.beam(x, y0 + 0.57, z, u, y0 + 0.60, v, 0.012, 0.012); } W.use(0x858785, 1); for (let i = 0; i < 80; i++) { const [x, z] = at(A[i]), [u, v] = at(A[i + 1]); W.seg(x + (u - x) * 0.5, y0 + 0.09, z + (v - z) * 0.5, x + (u - x) * 0.5, y1 - 0.006, z + (v - z) * 0.5, 0.0065); }
+}
+
+export default (ctx, near) => {
+  const things = ctx.geo(), green = ctx.geo(), light = ctx.geo(), grass = ctx.geo(), thin = ctx.thin();
+  SHRUBS.forEach(([a, b, r, h], i) => shrub(green, on([a, b]), r, h, 31 + i, near)); for (const p of LAMPS) { stand(things, on(p), 75); lamp(things, near); const [x, y, z] = on(p); ctx.glow([x, y + GLOBE, z], { cd: 160, reach: 14 }); }
+  if (near) {
+    BENCHES.forEach((q, i) => { stand(things, on(q.at), q.face); bench(things, i * 3); }); BINS.forEach(p => { stand(things, on(p), 40); bin(things); }); stand(things, on(BOARD.at), BOARD.face); board(things); railing(things, thin); fallen(light, thin, 3600); tufts(grass);
+    { const [x, z] = world(12.46, 4.72); stand(things, [x, PARAPET.top + 0.002, z], 60); cup(things); } // somebody has left it on the parapet
+  } else { for (const q of BENCHES) { stand(things, on(q.at), q.face); things.use(0x86735c, { sty: STY.smooth, rough: 0.8 }); things.box(-0.91, 0.36, 0, 0.91, 0.44, 0.45, ''); things.box(-0.91, 0.5, -0.15, 0.91, 0.88, -0.05, ''); } for (const p of BINS) { stand(things, on(p), 40); things.use(0x2a352e, { sty: STY.smooth, rough: 0.6 }); things.lathe(0, 0, [[0.29, 0], [0.3, 0.9], [0, 0.93]], 7); } }
+  ctx.put('park things', things, near ? { feature: 0.02 } : {}); ctx.put('park shrubs', green, {}); if (near) { ctx.put('park leaves', light, { feature: 0.012 }); ctx.put('park grass', grass, { feature: 0.008 }); ctx.wires('park twigs and pickets', thin, { round: true, feature: 0.012 }); }
+};

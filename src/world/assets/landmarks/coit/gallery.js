@@ -4,7 +4,10 @@ import { CON, LINTEL, TILE, STEEL, S } from './look.js';
 import { B, F, G as K, Y, polar } from './plan.js';
 import { at, fluted, joint, mirror, out, round, turn } from './forms.js';
 import { slit, window3 } from './steel.js';
-const { PI, min, max, abs, asin } = Math, RAD = PI / 180;
+import { inside } from '../mesh.js';
+import { noise } from '../../hill/plan.js';
+import { strew } from '../../hill/litter.js';
+const { PI, min, max, abs, asin } = Math, RAD = PI / 180, DRAINS = [[8.0, -8.0], [-8.0, -8.0], [8.0, 7.9], [-8.0, 7.9]];
 export const SIDES = [PI / 2, PI, -PI / 2], LEAN = asin(K.lean / K.R) / RAD; // west, south, east; the angle at which a bow meets its piers
 // The outline of the building at the height of the lintel, from the right edge of the entrance block round to its left one. n: corners of a bow.
 export const outline = n => { const bow = [[-K.step, K.half], [-K.step, K.out], [-K.flat, K.out], ...round(K.R, -LEAN, LEAN, n), [K.flat, K.out], [K.step, K.out], [K.step, K.half]], wing = [[-K.half, K.north], [-F.wing[0], K.north], [-F.wing[0], F.wing[1]], [-F.flank[0] + 0.3, F.wing[1]]]; return [...mirror(wing), ...turn(SIDES[0], bow), [K.half, -K.half], ...turn(SIDES[1], bow), [-K.half, -K.half], ...turn(SIDES[2], bow), ...wing]; };
@@ -26,12 +29,22 @@ export function gallery(q) {
   // The tiles run on under the square base. Along the walls, where the rain dries last, a strip that grows darker.
   function terrace(rim) {
     const y = Y.roof, P = shift(rim, 0.01 - K.wall); G.use(TILE, { sty: S.tile, seed: 22, rough: 0.8 }); G.cap2(P, y); if (!near) return;
+    stains(P, y + 0.002);
     const edge = (A, B, k0, k1) => { for (let i = 0; i + 1 < A.length; i++) { const [a, b, c, d] = [A[i], A[i + 1], B[i + 1], B[i]]; if ((b[0] - a[0]) * (c[0] - d[0]) + (b[1] - a[1]) * (c[1] - d[1]) < 1e-4) continue; /* short pieces turn over where the strip bends */ const v = [[a, k0], [b, k0], [c, k1], [d, k1]].map(([p, k]) => { G.use(TILE, { sty: S.tile, seed: 22, rough: 0.8, ao: k }); return G.v(p[0], y + 0.005, p[1], 0, 1, 0, p[0], p[1]); }); G.t(v[0], v[1], v[2]); G.t(v[0], v[2], v[3]); } };
     edge(P, shift(rim, -K.wall - 0.6), 0.45, 1); const s = [[-B.x, B.z], [-B.x, -B.z], [B.x, -B.z], [B.x, B.z]], t = s.map(([x, z]) => [x * 1.09, z * 1.09]); edge(s, t, 0.5, 1);
     drains();
   }
+  // Ninety years of rain and shoes: paler where people from the doors walk, dark and brown in the hollows that drain last and round the drains. Leaves of the gums lie in the corners of the parapet.
+  function stains(P, y) {
+    const d = 0.5, m = 26, on = (i, j) => { const x = i * d, z = j * d; return i >= -m && j >= -m && [[0, 0], [d, 0], [d, d], [0, d]].every(([a, b]) => inside(P, x + a, z + b)) && (abs(x + d / 2) > B.x + 0.3 || abs(z + d / 2) > B.z + 0.3); }, L = new Map(), cell = []; for (let i = -m; i < m; i++) for (let j = -m; j < m; j++) if (on(i, j)) cell.push([i, j]);
+    const has = new Set(cell.map(c => c.join())), at4 = (i, j) => [[i, j], [i - 1, j], [i, j - 1], [i - 1, j - 1]].every(c => has.has(c.join())), mix = (a, b, t) => [16, 8, 0].reduce((o, k) => o | Math.round((a >> k & 255) + ((b >> k & 255) - (a >> k & 255)) * t) << k, 0);
+    const corner = (i, j) => { const key = i + ',' + j; if (L.has(key)) return L.get(key); const x = i * d, z = j * d; let col = TILE, rough = 0.8; if (at4(i, j)) { const k = [-1, 0, 1].every(a => [-1, 0, 1].every(b => at4(i + a, j + b))) ? 1 : 0.4; /* towards the walls the strips take over */ const n = noise(x * 0.42 + 31, z * 0.42 + 7), f = noise(x * 1.35 + 3, z * 1.35 + 50), wet = max(0, ...DRAINS.map(([a, b]) => 1 - Math.hypot(x - a, z - b) / 1.6)), dark = min(1, max(0, (n - 0.45) * 1.9) + max(0, f - 0.55) * 0.9 + wet * 0.8), pale = max(0, 0.42 - n) * 1.5 + max(0, 0.38 - f) * 0.7; col = mix(mix(TILE, 0x4d3a30, k * min(0.72, dark)), 0xb08a76, k * min(0.55, pale)); rough = 0.8 - 0.25 * wet; }
+      G.use(col, { sty: S.tile, seed: 22, rough }); const v = G.v(x, y, z, 0, 1, 0, x, z); L.set(key, v); return v; };
+    for (const [i, j] of cell) { const a = corner(i, j), b = corner(i, j + 1), c = corner(i + 1, j + 1), e = corner(i + 1, j); G.t(a, b, c); G.t(a, c, e); }
+    const spots = [[-8.35, -8.35, 1.1, 90], [8.3, -8.3, 1.0, 70], [8.35, 7.9, 0.9, 50], [-8.3, 7.9, 1.0, 50], [6.6, -9.4, 0.7, 40], [-6.7, -9.4, 0.8, 50], [5.95, 0.4, 0.5, 30], [0.4, -6.1, 0.6, 30]]; at(q.fine); spots.forEach(([x, z, r, k], i) => strew(q.fine, k, (u, v) => { const a = u * 2 * PI, e = r * v * v, X = x + Math.cos(a) * e, Z = z + Math.sin(a) * e; return inside(P, X, Z) && (abs(X) > B.x + 0.05 || abs(Z) > B.z + 0.05) ? [X, y + 0.006, Z] : null; }, { seed: 60 + i, sty: S.metal, drift: 0.2 }));
+  }
   // Four drains in the corners of the terrace: a round grate in a shallow dish.
-  function drains() { for (const [x, z] of [[8.0, -8.0], [-8.0, -8.0], [8.0, 7.9], [-8.0, 7.9]]) { G.use(0x3b3a38, { sty: S.metal, rough: 0.55, seed: 3 }); G.lathe(x, z, [[0.15, Y.roof], [0.15, Y.roof + 0.012], [0.125, Y.roof + 0.016]], 20); for (let i = 0; i < 9; i++) { const a = i / 9 * 2 * PI, b = a + 0.42, p = (r, w) => [x + r * Math.cos(w), Y.roof + 0.016, z + r * Math.sin(w)]; G.quad(...p(0.03, a), ...p(0.03, b), ...p(0.125, b), ...p(0.125, a)); G.quad(...p(0.125, a), ...p(0.125, b), ...p(0.03, b), ...p(0.03, a)); } } }
+  function drains() { for (const [x, z] of DRAINS) { G.use(0x3b3a38, { sty: S.metal, rough: 0.55, seed: 3 }); G.lathe(x, z, [[0.15, Y.roof], [0.15, Y.roof + 0.012], [0.125, Y.roof + 0.016]], 20); for (let i = 0; i < 9; i++) { const a = i / 9 * 2 * PI, b = a + 0.42, p = (r, w) => [x + r * Math.cos(w), Y.roof + 0.016, z + r * Math.sin(w)]; G.quad(...p(0.03, a), ...p(0.03, b), ...p(0.125, b), ...p(0.125, a)); G.quad(...p(0.125, a), ...p(0.125, b), ...p(0.03, b), ...p(0.03, a)); } } }
   // A round front: plinth, floor behind it, columns, the underside of the lintel with a ring round every column, three flat windows.
   function bow(r, i) {
     const m = near ? 32 : 8, R = K.R - 0.012, [[x0, z0], [x1, z1]] = K.glass, line = [[-x1, z1], [-x0, z0], [x0, z0], [x1, z1]], back = x => { const t = min(abs(x), x1); return (t < x0 ? z0 : z0 + (z1 - z0) * (t - x0) / (x1 - x0)) - 0.05; };
