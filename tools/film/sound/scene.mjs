@@ -13,7 +13,6 @@ export const PLACES = {
   spires: [church(-11, 54, -5.35), church(11, 54, -5.35)], bell: church(11, 54.5, -5.35), nave: church(0, 40, -5.35), // the towers of Saints Peter and Paul, their bell openings
   tower: [-5144.5, 150, -1358.2], tower2: [-5269.8, 150, -2632.2], midspan: [-5207, 62, -1995], pier: [-5144.5, 10, -1358.2], hills: [[-6100, 200, -4300], [-4300, 160, -5200], [-7000, 240, -3300]], // the Golden Gate Bridge (bridges.js) and the headlands behind it
   pyramid: [1479.6, 120, 693.4], poplars: [[1947, 640], [1955, 635], [1956, 650]], park: [2012, 20, 625], bough: [-0.251, 0.064, 0.966], // showcase.md, "Frames things agree on"
-  lines: [[[-267.95, 51.02, -78.5], [-278.86, 50.86, -77.8]], [[-267.95, 48.22, -78.66], [-279.06, 47.98, -78.98]]], // washing behind house 77, yards/hang.js
   windows: [[-281.41, 47.20, -70.45], [-293.13, 47.29, -62.91]], stream: [-281.93, 47.08, -69.92], jug: [-281.93, 46.98, -69.92], // the two windows of the flat, and where water runs into the filter
   baybridge: [3300, 60, -420], ferry: [-1900, 6, -3300], alcatraz: [250, 30, -2700], clay: x => [x, 4, 793.5 - (x - 1174) * 0.162],
 };
