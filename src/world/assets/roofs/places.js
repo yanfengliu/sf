@@ -8,7 +8,7 @@ import { KINDS } from './kinds.js'; import { planOf } from './plan.js'; import {
 
 const known = new WeakMap(), plan = r => { let P = known.get(r); if (!P) known.set(r, P = planOf(r)); return P; }, KIND = { cook: 'grill', stand: 'view', lie: 'lie' };
 export function terraceOf(r) {
-  const P = plan(r), D = P.decks[0]; if (!D) return null; const at = placed(r), T = P.things.find(t => t.name === 'deck_table' && t.piece);
+  const P = plan(r), D = P.decks[0]; if (!D) return null; const at = placed(r), T = P.things.find(t => t.name === 'deck_table' && t.piece && !t.step);
   return { at: at(D.u, D.v, D.y), w: D.w, d: D.d, turn: r.a, lamps: D.lamps, rail: 1.06, places: P.spots.map(s => { const [x, y, z] = at(s.u, s.v, s.y), kind = KIND[s.kind] ?? (s.at === 'table' ? 'chair' : s.at === 'view' ? 'lounge' : 'open'); return { kind, x, y, z, heading: r.a + s.a, up: s.seat ?? 0, ...(kind === 'chair' ? { top: 0.74, edge: 0.32, table: T ? 1 : 0 } : kind === 'grill' ? { top: 0.9, edge: 0.42 } : kind === 'lie' ? { long: 1.9 } : {}) }; }) };
 }
 export const steamOf = r => mouths(r, plan(r)); // those of a whole block come with it as its field steam, see sf.roofs.blocks

@@ -13,7 +13,7 @@ const within = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i
 const CHINA = [[735, 505], [1180, 430], [1330, 1215], [925, 1290]]; export const chinatown = r => within(CHINA, r.o[0], r.o[1]);
 const SUTRO = [-2973, 5194]; // old aerials look at the mast on the hill in the west
 // Every part of the plan draws its chances from a row of its own, so that a new rule for one does not move everything else. The numbers choose among cities that are all alike in kind.
-export const SALT = { seen: 11, sun: 12, way: 1, deck: 735, light: 3, flue: 15, pipe: 5, slope: 6, dish: 7, machine: 8, odds: 9, lay: 10, china: 13, plant: 17, bare: 2402, loose: 226 };
+export const SALT = { step: 294, seen: 11, sun: 12, way: 1, deck: 735, light: 3, flue: 15, pipe: 5, slope: 6, dish: 7, machine: 8, odds: 9, lay: 10, china: 13, plant: 17, bare: 2402, loose: 226 };
 const LIT = { ROOM: 1, STAIR: 2, STRINGS: 3 }; // a skylight over the stairs of a house of flats is lit all night, one over a room when its people are at home; strings of lamps shine on what stands below them
 
 export function planOf(r) {
@@ -54,6 +54,8 @@ export function planOf(r) {
   R = row(SALT.plant); if (area > 150 && sort !== SORT.WOOD && sort !== SORT.ROW) plant();
   // ---- terraces of their own, where the house has made none; the more one sees from up there, the more of them
   R = row(SALT.deck); if (!F.tops.decks.length && !r.rm?.some(m => m[3] === 3)) terrace(out, F, R, r, sort, china, put, thing);
+  // ---- tall houses of flats whose upper floors stand back: whoever lives there walks out onto the step
+  R = row(SALT.step); if (sort === SORT.FLATS) steps(out, F, R, r, put, thing);
   const lived = !!(out.decks.length || F.tops.decks.length), homely = sort < 4, dwell = sort === SORT.WOOD || sort === SORT.ROW;
 
   // ---- light from above. Over the stairs and the baths: one, or two and three in a row
@@ -255,6 +257,31 @@ function terrace(out, F, R, r, sort, china, put, thing) {
     for (const c of C) thing(NUMBER.string_post, q.u + c[0], q.v + c[1], top, 0, [1, 1, 1], rect(q.u + c[0], q.v + c[1], 0.1, 0.1), { dye: look.c, piece: 1 }); hang(0, 1); hang(1, 2); hang(2, 3); if (G() < 0.55) hang(3, 0); if (G() < 0.6) hang(0, 2); if (G() < 0.3) hang(1, 3);
     for (let i = first; i < out.things.length; i++) { out.things[i].lit = LIT.STRINGS; out.things[i].glow = deck.seed; }
   } else deck.lamps = false;
+}
+
+// ---- the steps of tall houses. Where a wall higher than a door rises from a level part more than twenty metres up, somebody has a terrace: a railing of pipes on every open side of it, tubs with shrubs at the railing and at the wall, a table or two loungers, now and then lamps from the wall to posts at the railing
+const PIPES = ['#8f918d', '#8f918d', '#b9b7ae', '#3a3d3e', '#4d5a53'];
+function steps(out, F, R, r, put, thing) {
+  const span = (a, b) => a + (b - a) * R(), one = l => l[Math.floor(R() * l.length)], cell = F.area / Math.max(1, F.points.length), had = [], K = KINDS[NUMBER.rail_pipe], dye = one(PIPES), along = e => Math.atan2(-e.t[1], e.t[0]);
+  // Edges that go on in one line are one edge for a railing.
+  const walls = F.edges.filter(e => e.k === 'wall' && e.over > 2.3 && e.L > 2.4 && e.y > 20); if (!walls.length) return; const rims = F.edges.filter(e => /^[foa]$|drop|well/.test(e.k) && e.over <= 0.9).map(e => ({ ...e }));
+  for (let i = 0; i < rims.length; i++) for (let j = 0; j < rims.length; j++) { const p = rims[i], q = rims[j], x = q.a[0] - p.a[0], z = q.a[1] - p.a[1], s = x * p.t[0] + z * p.t[1]; if (i === j || p.t[0] * q.t[0] + p.t[1] * q.t[1] < 0.999 || Math.abs(x * p.n[0] + z * p.n[1]) > 0.05 || s < p.L - 0.05 || s > p.L + 0.7 || (p.k.length > 1) !== (q.k.length > 1)) continue; p.L = s + q.L; rims.splice(j, 1); if (j < i) i--; j = -1; }
+  for (const w of walls.sort((a, b) => b.L - a.L)) {
+    const y = w.y; if (had.some(h => Math.abs(h - y) < 0.1)) continue; had.push(y); const free = F.points.filter(p => Math.abs(p[2] - y) < 0.06); if (free.length * cell < 5 || R() > 0.9) continue; const rails = [];
+    for (const e of rims) { if (e.L < 1.2) continue; const at = q => F.level(...F.by(e, q, WALL + 0.18)), falls = p => !F.inside(...p) || y - F.roof.at(...p) > 0.9, here = q => Math.abs((at(q) ?? -99) - y) < 0.06 && (e.k.length === 1 || falls(F.by(e, q, -0.4))); // a low step needs none
+      let a = -1, stood = 0; for (let q = 0.3; q < e.L + 0.1; q += 0.1) { const on = q <= e.L - 0.3 && here(q); if (on && a < 0) a = q; if (on || a < 0) continue; const from = a === 0.3 ? a : a + 0.2, L = q - 0.1 - from - (q > e.L - 0.3 ? 0 : 0.2), n = Math.max(1, Math.round(L / 1.9)), m = L / n; a = -1; if (L > 0.8) for (let i = 0; i < n; i++) if (put('rail_pipe', ...F.by(e, from + (i + 0.5) * m, WALL + 0.18), along(e), { s: [(m - 0.03) / K.w, 1, 1], m: 0.12, gap: 0.01, dye })) stood += m; } if (stood > 1.5) rails.push(e); }
+    // a table with its chairs, or two loungers, where there is room for them
+    const mood = R(); let set = null; for (let i = 0; i < 26 && !set && free.length; i++) { const p = one(free), a = along(w) + (R() < 0.5 ? 0 : Math.PI / 2), q = rect(p[0], p[1], mood < 0.62 ? 2.3 : 2.0, 2.3, a); if (F.fits(q, 0.1, 0.12) === null) continue; set = { q, a, from: out.things.length, u: p[0], v: p[1] }; F.take(q, y, 1); }
+    if (set) { const at = (x, z) => [set.u + x * Math.cos(set.a) + z * Math.sin(set.a), set.v + z * Math.cos(set.a) - x * Math.sin(set.a)], stand = (name, x, z, a) => { const k = NUMBER[name], [u, v] = at(x, z); return thing(k, u, v, y, set.a + a, [1, 1, 1], rect(u, v, KINDS[k].w, KINDS[k].d, set.a + a), { piece: 1, step: 1 }); };
+      if (mood < 0.62) { stand('deck_table', 0, 0, 0); for (const [i, j] of [[-0.38, -1], [0.38, -1], [-0.38, 1], [0.38, 1]]) if (R() < 0.8) stand('deck_chair', i + span(-0.03, 0.03), j * span(0.72, 0.84), (j > 0 ? 0 : Math.PI) + span(-0.15, 0.15)); if (R() < 0.7) stand(one(['deck_umbrella', 'deck_umbrella_green', 'deck_umbrella_closed', 'deck_umbrella_closed']), 0, 0, 0); }
+      else for (const i of [-0.5, 0.5]) stand('deck_lounger', i, span(-0.08, 0.08), 0); set.to = out.things.length; }
+    // tubs, two or three side by side, their backs to the railing or the wall
+    const sides = [...rails, ...rails, w]; for (let i = 0, n = Math.min(7, 2 + Math.round(free.length * cell / 14)); i < n; i++) { const e = one(sides), name = one(['planter_long', 'planter_long', 'pot_shrub', 'pot_shrub', 'pots_herbs']), T = KINDS[NUMBER[name]], many = 1 + Math.floor(R() * 3); let s = span(0.5, Math.max(0.6, e.L - 0.6)); for (let k = 0; k < many && s < e.L - 0.4; k++, s += T.w + 0.12) { const p = F.by(e, s, (e === w ? 0.16 : WALL + 0.4) + T.d / 2); if (Math.abs((F.level(...p) ?? -99) - y) < 0.06) put(name, ...p, F.turnTo(e), { m: 0.1, gap: 0.03 }); } }
+    // lamps on a wire from the wall to posts at the other side of the table
+    if (set && w.over > 2.7 && R() < 0.5) { const P = []; for (const [d, far] of [[-1.7, 0], [-1.7, 1], [1.7, 0], [1.7, 1]]) { const s = (set.u - w.a[0]) * w.t[0] + (set.v - w.a[1]) * w.t[1] + d, deep = (set.u - w.a[0]) * w.n[0] + (set.v - w.a[1]) * w.n[1] + 1.55; if (s < 0.2 || s > w.L - 0.2 || deep > 7) break; P.push(far ? { p: F.by(w, s, deep), post: 1 } : { p: F.by(w, s, 0.03) }); }
+      const open = (a, b) => { for (let i = 1; i < 12; i++) { const u = a[0] + (b[0] - a[0]) * i / 12, v = a[1] + (b[1] - a[1]) * i / 12, h = F.level(u, v); if (h === null || Math.abs(h - y) > 0.06 || F.sheds.some(q => Math.abs(q.u - u) < q.hw + 0.1 && Math.abs(q.v - v) < q.hd + 0.1)) return false; } return true; };
+      const round = out.things.slice(set.from, set.to).some(t => /umbrella/.test(t.name)), ways = round ? [[0, 1], [1, 3], [3, 2]] : [[0, 1], [1, 2], [2, 3]]; /* round an umbrella, else to and fro */ if (P.length === 4 && ways.every(([i, j]) => open(P[i].p, P[j].p)) && P.every(o => !o.post || F.fits(rect(...o.p, 0.1, 0.1), 0.1, 0.02) !== null)) { const glow = R(), posts = P.filter(o => o.post).map(o => put('string_post', ...o.p, 0, { m: 0.1, gap: 0.02, dye: '#3b3d3c' })), top = o => [...o.p, y + (o.post ? 2.36 : 2.55)]; for (const [i, j] of ways) { const a = top(P[i]), b = top(P[j]), dip = 0.06 + 0.05 * Math.hypot(b[0] - a[0], b[1] - a[1]); out.lines.push({ a, b, r: 0.0035, c: 0, dip }); out.strings.push({ a, b, dip, glow }); } for (let i = set.from; i < set.to; i++) { out.things[i].lit = LIT.STRINGS; out.things[i].glow = glow; } for (const t of posts) { t.lit = LIT.STRINGS; t.glow = glow; } } }
+  }
 }
 
 // ---- what runs over the roof: cables from the dishes and aerials to the nearest edge and down the wall, conduits and gas pipes on blocks of wood
