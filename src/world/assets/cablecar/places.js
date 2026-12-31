@@ -1,6 +1,6 @@
 // Where people ride in a Powell car, in plain numbers: for the model (build.js), for films (../cars/staged.js) and, without three.js, for the traffic of the city (../../life/models.js).
 //   riders() → { seats, standing }     p: the surface under them (the seat, or the floor they stand on); heading 0 faces the front and turns left when positive; floor: the height for the feet of seated people; hold: points on poles, straps and levers for their hands, right hand first; holds: one hand is on it, and stance.js finds the turn, the hand and the distance that suit whoever stands there; lane: between which lines along the car the feet have to stay
-//   room(a, b)                         can both of these places be taken at once? If not, one of the two people stays at home
+//   room(a, b, knees)                  can both of these places be taken at once? If not, one of the two people stays at home. knees: how far apart along the car somebody on the bench and somebody before it have to be
 //   STANDS                             for the city: [section, x, y, z, heading, [numbers of the seats whose knees are in the way, as in riders().seats]]. All of them can be taken at once
 import { D } from './size.js';
 const { sin, cos, PI } = Math, H = PI / 2, BENCH = [-3.62, -3.11, -2.60, -2.09], KNEES = 0.50;
@@ -31,9 +31,11 @@ export function riders() {
 }
 
 // One person to a gap and to a pole, and nobody in front of the knees of whoever sits on the bench.
-export function room(a, b) {
+// The frame of something that stands on a bench and leans on its back: rows of a 3 x 4, x along the bench, y up its back, z out of it. s: -1 the left bench, 1 the right one
+export const onBench = (s, z) => { const c = Math.cos(0.164), n = Math.sin(0.164); return [0, -s * n, s * c, s * 0.416, 0, c, n, 1.1545, -s, 0, 0, z]; };
+export function room(a, b, knees = KNEES) {
   if (a.p[0] * b.p[0] < 0) return true; const boards = (a.place === 'board') + (b.place === 'board');
-  return boards === 2 ? a.gap !== b.gap && a.pole !== b.pole : !(boards === 1 && (a.place === 'bench' || b.place === 'bench') && Math.abs(a.p[2] - b.p[2]) < KNEES);
+  return boards === 2 ? a.gap !== b.gap && a.pole !== b.pole : !(boards === 1 && (a.place === 'bench' || b.place === 'bench') && Math.abs(a.p[2] - b.p[2]) < knees);
 }
 
 // The traffic takes any of its places at any time and in poses of its own: a hand on a pole, a phone, just standing. There are not enough pictures for every arm, so all hold on with the right hand at one place, HELD: seen from whoever stands there, facing z: x to their left, z ahead, y half a metre below the height of the hand, because the pose lets it slide that far (../../life/poses.js).

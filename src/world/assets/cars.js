@@ -11,6 +11,7 @@ import { assetMaterial, mover, LodSet } from '../assets.js';
 import { lettering } from './cars/parts.js';
 import { SPECS } from './cars/specs.js';
 import { rects } from '../decals.js';
+import { KIND } from '../kit.js';
 import { work } from '../load.js';
 import { whole } from '../flat.js';
 
@@ -48,10 +49,19 @@ export function opened(name, g, open) {
   const key = name + open.join(); if (airy.has(key)) return airy.get(key); const P = g.attributes.position.array, U = g.attributes.aUv.array, I = g.index.array, keep = []; for (let i = 0; i < I.length; i += 3) { const v = I[i], door = Math.round(U[v * 4] / 4096); if (!door || !open.includes('fr'[door - 1] + (P[v * 3] < 0 ? 'l' : 'r'))) keep.push(I[i], I[i + 1], I[i + 2]); }
   const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) o.setAttribute(k, a); o.setIndex(new THREE.BufferAttribute(I.constructor.from(keep), 1)); o.boundingSphere = g.boundingSphere; o.boundingBox = g.boundingBox; airy.set(key, o); return o;
 }
+// From level 1 on the panes are painted on the body. Where one is down there is a dull dark opening instead, in which no sky is mirrored: every piece of window that lies where level 0 has the pane of that door, and the seats that show through it.
+const boxes = new WeakMap(), hollow = new WeakMap(), DULL = [240, 0, KIND.INTERIOR];
+const doorsOf = g => { if (!boxes.has(g)) { const P = g.attributes.position.array, U = g.attributes.aUv.array, D = {}; for (const v of g.index.array) { const door = Math.round(U[v * 4] / 4096); if (!door) continue; const b = D['fr'[door - 1] + (P[v * 3] < 0 ? 'l' : 'r')] ??= [9, -9, 9, -9]; for (const k of [0, 1]) { const x = P[v * 3 + 2 - k]; b[k * 2] = Math.min(b[k * 2], x); b[k * 2 + 1] = Math.max(b[k * 2 + 1], x); } } boxes.set(g, D); } return boxes.get(g); };
+export function gaping(name, g, open, glass = model(name).parts[0].glass) {
+  const K = hollow.get(g) ?? hollow.set(g, new Map()).get(g), key = open.join(); if (K.has(key)) return K.get(key); const P = g.attributes.position.array, I = g.index.array, M = g.attributes.aMat.array.slice(), C = g.attributes.aCol.array.slice(), up = new Map(), root = v => { while (up.get(v) !== v) v = up.get(v); return v; }, parts = new Map();
+  for (let i = 0; i < I.length; i += 3) { const t = [I[i], I[i + 1], I[i + 2]]; if (t.some(v => M[v * 4 + 2] !== KIND.GLASS)) continue; for (const v of t) if (!up.has(v)) up.set(v, v); up.set(root(t[1]), root(t[0])); up.set(root(t[2]), root(t[0])); } for (const v of up.keys()) { const r = root(v); (parts.get(r) ?? parts.set(r, []).get(r)).push(v); }
+  const D = doorsOf(glass), over = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0)); for (const L of parts.values()) { const y = L.map(v => P[v * 3 + 1]), z = L.map(v => P[v * 3 + 2]), a = [Math.min(...z), Math.max(...z), Math.min(...y), Math.max(...y)], side = P[L[0] * 3] < 0 ? 'l' : 'r'; if (open.some(k => { const b = D[k]; return b && k[1] === side && over(a[0], a[1], b[0], b[1]) * over(a[2], a[3], b[2], b[3]) > 0.7 * (a[1] - a[0]) * (a[3] - a[2]); })) for (const v of L) { M.set(DULL, v * 4); for (let k = 0; k < 3; k++) C[v * 4 + k] *= 0.7; } }
+  const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) o.setAttribute(k, a); for (const [k, a] of [['aMat', M], ['aCol', C]]) { const w = g.attributes[k]; o.setAttribute(k, new THREE.BufferAttribute(a, w.itemSize, w.normalized)); } o.setIndex(g.index); o.boundingSphere = g.boundingSphere; o.boundingBox = g.boundingBox; K.set(key, o); return o;
+}
 // One car in pieces for traffic: the body with its glass, one wheel, and where the four wheels sit. The wheel's axle runs along x with its face towards +x.
-// open: the panes that are down, of 'fl', 'fr', 'rl', 'rr': the glass of level 0 has none there, and the door has a real opening. aired() says who drives like that.
+// open: the panes that are down, of 'fl', 'fr', 'rl', 'rr': the glass of level 0 has none there, and the door has a real opening; the body of the other levels has a dark one. aired() says who drives like that.
 export function carParts(name, { lod = 0, open = null } = {}) {
-  const o = spec(name), b = { ...model(name).parts[Math.min(2, lod)] }; if (open?.length && !lod) b.glass = opened(name, b.glass, open); return { ...size(o), ...b, radius: o.tyre.R, wheels: b.axles.flatMap(([x, R, z]) => [1, -1].map(side => ({ x: side * x, y: R, z, side, front: z < 0 }))) };
+  const o = spec(name), b = { ...model(name).parts[Math.min(2, lod)] }; if (open?.length) { if (lod) b.body = gaping(name, b.body, open); else b.glass = opened(name, b.glass, open); } return { ...size(o), ...b, radius: o.tyre.R, wheels: b.axles.flatMap(([x, R, z]) => [1, -1].map(side => ({ x: side * x, y: R, z, side, front: z < 0 }))) };
 }
 // Which windows are down in a car with this seed (0 to 1), at this hour of this day: null, or a list for carParts. One driver in seven on a warm afternoon in September, hardly anybody on a winter morning; the same car always answers the same.
 const mild = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };

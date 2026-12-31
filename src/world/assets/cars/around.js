@@ -1,5 +1,5 @@
 // What stands round a vehicle, as its paint, its chrome and its panes mirror it: two pictures of the whole city, taken once while nobody looks, one from a place beside its left side and one from beside its right, each with how far away everything is.
-//   const A = new Around(sf);   await A.take(M, { out, up, back, hour, day })     M: where the vehicle stands (Matrix4). out, up, back: how far beside its middle, above its road and behind its middle the pictures are taken, metres. Without an hour in the light of the moment
+//   const A = new Around(sf);   await A.take(M, { out, up, back, hour, day, stop })     M: where the vehicle stands (Matrix4). out, up, back: how far beside its middle, above its road and behind its middle the pictures are taken, metres. Without an hour in the light of the moment. stop: { now: true } ends it before the next of the ten directions: then there are no pictures, A.ready stays false, and camera and hour are as they were
 //   A.uniforms    for materials that write MIRRORED into their text (shell.js) and then ask mirrored(place in the city, direction, its steps to the next pixel, …)
 //   A.on(false)   as if there were no pictures; A.dispose()
 // Why two: whatever leaves a side of a car leaves it to that side, and from beside it one sees all of that, also the road at its foot with the shade of the car on it. What goes up, ahead and back is in both, and there one goes over into the other.
@@ -42,18 +42,20 @@ export class Around {
   }
   get ready() { return this.uniforms.uRound.value.x > 0; }
   on(is) { this.uniforms.uRound.value.x = is && this.tex ? 1 : 0; }
-  async take(M, { out = 1.32, up = 1.05, back = -0.2, hour, day, size = 2560, frames = 12 } = {}) {
-    const { sf, uniforms: U } = this, e = sf.engine, c = e.camera, V = THREE.Vector3; await compiled(e.r, this.pass); if (this.gone) return this;
+  async take(M, { out = 1.32, up = 1.05, back = -0.2, hour, day, size = 2560, frames = 12, stop } = {}) {
+    const { sf, uniforms: U } = this, e = sf.engine, c = e.camera, V = THREE.Vector3, over = () => this.gone || stop?.now; await compiled(e.r, this.pass); if (over()) return this;
     const was = { p: c.position.clone(), q: c.quaternion.clone(), fov: c.fov, aspect: c.aspect, near: c.near, macro: e.macro, shutter: e.shutter, hour: sf.time, day: sf.day, eye: sf.eye, view: c.view && { ...c.view }, debug: e.debug, jitter: e.jitter };
     this.tex ??= rt(size * 2, size, { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, mips: true }); this.tex.texture.anisotropy = 8; this.far ??= rt(1536, 768, { type: THREE.HalfFloatType, format: THREE.RedFormat }); this.on(false);
     const right = new V(1, 0, 0).transformDirection(M); right.y = 0; right.normalize(); U.uRoundSide.value.copy(right);
+    const stand = at => { e.macro = null; e.shutter = null; e.debug = 0; e.jitter = true; sf.eye = undefined; if (c.view?.enabled) c.clearViewOffset(); c.position.copy(at); c.near = 0.05; c.fov = 90; c.aspect = 1; };
     try {
-      e.macro = null; e.shutter = null; e.debug = 0; e.jitter = true; sf.eye = undefined; if (c.view?.enabled) c.clearViewOffset(); c.position.set(-out, up, back).applyMatrix4(M); c.near = 0.05; c.fov = 90; c.aspect = 1; c.updateProjectionMatrix(); this.taking = true; const light = hour !== undefined || day !== undefined; if (light) sf.setTime(hour ?? sf.time, day ?? sf.day); await sf.settle?.(); if (this.gone) return this; if (light) { e.bounce?.relight(3); e.afar.relight(true); }
+      stand(new V(-out, up, back).applyMatrix4(M)); c.updateProjectionMatrix(); this.taking = true; const light = hour !== undefined || day !== undefined; if (light) sf.setTime(hour ?? sf.time, day ?? sf.day); await sf.settle?.(); if (over()) return this; if (light) { e.bounce?.relight(3); e.afar.relight(true); }
       const clear = e.r.autoClear, m = new THREE.Matrix4(), O = new V(), to = new V(), upwards = new V(), u = this.pass.uniforms; for (const t of [this.tex, this.far]) { t.scissorTest = false; e.r.setRenderTarget(t); e.r.setClearColor(0, 0); e.r.clear(true, false, false); }
       for (const s of [0, 1]) {
-        const at = U.uRoundAt.value[s].set(s ? out : -out, up, back).applyMatrix4(M), Z = right.clone().multiplyScalar(s ? 1 : -1), X = new V(0, 1, 0).cross(Z).normalize(), Y = new V().crossVectors(Z, X), Q = U.uRoundM.value[s].set(X.x, X.y, X.z, Y.x, Y.y, Y.z, Z.x, Z.y, Z.z) /* the city → the map */, city = Q.clone().transpose(); c.position.copy(at);
+        const at = U.uRoundAt.value[s].set(s ? out : -out, up, back).applyMatrix4(M), Z = right.clone().multiplyScalar(s ? 1 : -1), X = new V(0, 1, 0).cross(Z).normalize(), Y = new V().crossVectors(Z, X), Q = U.uRoundM.value[s].set(X.x, X.y, X.z, Y.x, Y.y, Y.z, Z.x, Z.y, Z.z) /* the city → the map */, city = Q.clone().transpose(); stand(at);
         for (const f of FACES) {
-          to.set(...f).applyMatrix3(city); upwards.set(...f[1] ? [0, 0, -f[1]] : [0, 1, 0]).applyMatrix3(city); m.lookAt(O.set(0, 0, 0), to, upwards); c.quaternion.setFromRotationMatrix(m); c.aspect = 1; c.updateProjectionMatrix(); e.reset(); for (let i = 0; i < frames; i++) e.render(1 / 60, sf.clock);
+          if (s || f !== FACES[0]) { await new Promise(ok => setTimeout(ok)); if (over()) return this; stand(at); } // a click gets its turn between two of them
+          to.set(...f).applyMatrix3(city); upwards.set(...f[1] ? [0, 0, -f[1]] : [0, 1, 0]).applyMatrix3(city); m.lookAt(O.set(0, 0, 0), to, upwards); c.quaternion.setFromRotationMatrix(m); c.updateProjectionMatrix(); e.reset(); for (let i = 0; i < frames; i++) e.render(1 / 60, sf.clock);
           u.tIn.value = e.hist[e.frameNo & 1].texture; u.tD.value = e.gb.depthTexture; u.uDz.value.set(c.projectionMatrix.elements[14], c.projectionMatrix.elements[10]); u.uFace.value.setFromMatrix4(m).transpose().multiply(city); e.r.autoClear = false; for (const [t, far] of [[this.tex, 0], [this.far, 1]]) { u.uK.value.set(e.sky.gain, 1.5, far); const { width: w, height: h } = t; t.viewport.set(s * w / 2, 0, w / 2, h); t.scissor.set(s * w / 2, 0, w / 2, h); t.scissorTest = true; this.pass.render(e.r, t); t.scissorTest = false; t.viewport.set(0, 0, w, h); } e.r.autoClear = clear;
         }
       }
@@ -63,5 +65,5 @@ export class Around {
     }
     return this;
   }
-  dispose() { this.gone = true; this.on(false); this.tex?.dispose(); this.far?.dispose(); this.tex = this.far = null; this.pass.material.dispose(); Pass.all.delete(this.pass); }
+  dispose() { this.gone = true; this.on(false); this.tex?.dispose(); this.far?.dispose(); this.tex = this.far = this.uniforms.tRound.value = this.uniforms.tFar.value = null; this.pass.material.dispose(); Pass.all.delete(this.pass); }
 }
