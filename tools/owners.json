@@ -17,8 +17,7 @@
   "lead": ["**"],
   "engine": [
     "docs/work/engine.md", "src/engine/**", "src/app/pacer.js", "src/world/assets.js", "src/world/water.js", "src/world/flat.js",
-    "tools/lab/**", "tools/skylab.mjs", "tools/flicker.mjs", "tools/poptest.mjs", "tools/swaptest.mjs", "tools/shaders.mjs"
-  ],
+    "tools/lab/**", "tools/skylab.mjs", "tools/flicker.mjs", "tools/poptest.mjs", "tools/swaptest.mjs", "tools/shaders.mjs", "tools/macrotest.mjs", "tools/shadowtest.mjs", "tools/depthtest.mjs", "tools/occlusiontest.mjs"],
   "streets": [
     "docs/work/streets.md",
     "src/world/streets.js", "src/world/ground/**", "src/world/surfaces.js", "src/world/terrain.js", "src/world/city.js", "src/world/heights.js", "src/world/photos.js", "src/world/photos.card.js", "src/world/bay.js", "src/world/shores.js",

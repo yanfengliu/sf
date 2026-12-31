@@ -7,15 +7,17 @@ export function missing(sf) { return under(sf.town) + under(sf.homes) + (sf.shee
 const nap = ms => new Promise(ok => setTimeout(ok, ms));
 
 // Loads for the camera's place without letting time pass. False when something did not come in time.
+// Doors, rooms and lamps move on by one picture in all of it, however often it has to look.
 export async function gather(sf, most = 6000) {
-  const t0 = performance.now(); let last = -1; for (;;) { sf.stream(); const n = all(sf); if (!missing(sf) && n === last) return true; last = n; if (performance.now() - t0 > most) return false; await nap(missing(sf) ? 3 : 0); }
+  const t0 = performance.now(); let last = -1; for (;;) { sf.stream(); sf.engine.dt = 1e-9; const n = all(sf); if (!missing(sf) && n === last) return true; last = n; if (performance.now() - t0 > most) return false; await nap(missing(sf) ? 3 : 0); }
 }
 // Arrives somewhere: everything around is there, wholly, the light has settled and nothing is left of the last picture.
 // The rooms behind the panes come as they do in the page, nearest first: all of them, down to the last flat across the bay, would take minutes.
-export async function arrive(sf, hour, day, rooms = 5000) {
+// on: the film goes on without a cut, so eyes stay used to the light they were in.
+export async function arrive(sf, hour, day, { rooms = 5000, on = false } = {}) {
   await Promise.race([sf.whole, nap(60000)]); if (sf.fog) sf.fog.amount = 1; // right after its first picture the page still works on full shaders, fog, fountains and the finer street furniture; none of that may turn up in the middle of a film
-  const e = sf.engine, at = () => [e.camera.position, zoomOf(e.camera.fov)], D = sf.dress; if (hour !== sf.time || day !== sf.day) sf.setTime(hour, day);
+  const e = sf.engine, at = () => [sf.eye ?? e.camera.position, zoomOf(e.camera.fov)], D = sf.dress; if (hour !== sf.time || day !== sf.day) sf.setTime(hour, day);
   await Promise.all(e.baking ?? []); await sf.sheets?.settle(...at()); await Promise.all([sf.homes?.settle(...at()), sf.town?.settle(...at()), D?.landmarks?.settle?.(), D?.people?.settle?.(), sf.photos?.sharpen(true)]);
   sf.inside?.hurry?.(); await sf.inside?.ready; /* the shaders of the rooms are otherwise held back: a film that begins early would look into empty windows */ const R = sf.inside, t0 = performance.now(), idle = () => !R || !(R.jobs || R.queue?.length || R.stock?.loading); for (let calm = 0; R && calm < 4 && performance.now() - t0 < rooms;) { sf.stream(); calm = idle() ? calm + 1 : 0; await nap(8); }
-  e.bounce?.relight(3); e.afar.relight(true); e.reset();
+  e.bounce?.relight(3); e.afar.relight(true); if (on) e.first = true; else e.reset();
 }

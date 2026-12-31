@@ -6,7 +6,7 @@
 const { max, exp, log, hypot, atan, tan, PI, abs } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // name: [value when nobody says anything, in steps of factors instead of sums, smallest, largest]
 export const DIALS = {
-  lens: [35, true, 8, 1200], // focal length in millimetres, as on a full-frame camera: 24 wide, 50 like the eye, 200 far away
+  lens: [35, true, 8, 2400], // focal length in millimetres, as on a full-frame camera: 24 wide, 50 like the eye, 200 far away
   fill: [null, true, 0.01, 1e5], // metres across the picture at the point it looks at. The lens follows from it, so what stands there keeps its size however far the camera is. Between a point with `fill` and one with `lens` the one turns into the other
   f: [0, false, 0, 64], // aperture: 1.4 blurs what is not in focus, 16 hardly does. 0: everything is sharp
   focus: ['look', true, 0.05, 1e5], // metres, or "look": on the point the camera looks at
@@ -26,7 +26,7 @@ function slopes(T, V, flow, tame) {
   for (let i = 1; i < n - 1; i++) { const a = T[i] - T[i - 1], b = T[i + 1] - T[i]; m[i] = tame ? (d[i - 1] * d[i] <= 0 ? 0 : 3 * (a + b) / ((2 * b + a) / d[i - 1] + (b + 2 * a) / d[i])) : (d[i - 1] * b + d[i] * a) / (a + b); }
   if (flow) { m[0] = n > 2 ? (3 * d[0] - m[1]) / 2 : d[0]; m[n - 1] = n > 2 ? (3 * d[n - 2] - m[n - 2]) / 2 : d[n - 2]; if (tame) for (const [i, k] of [[0, 0], [n - 1, n - 2]]) m[i] = m[i] * d[k] <= 0 ? 0 : clamp(m[i], -3 * abs(d[k]), 3 * abs(d[k])); } return m;
 }
-function curve(T, V, flow, tame) {
+export function curve(T, V, flow, tame) {
   const m = slopes(T, V, flow, tame), n = T.length; if (n === 1) return () => V[0];
   return t => { if (t <= T[0]) return flow && !tame ? V[0] + m[0] * (t - T[0]) : V[0]; if (t >= T[n - 1]) return flow && !tame ? V[n - 1] + m[n - 1] * (t - T[n - 1]) : V[n - 1]; let i = 0; while (t > T[i + 1]) i++; const h = T[i + 1] - T[i], s = (t - T[i]) / h, q = 1 - s; return V[i] * (1 + 2 * s) * q * q + h * m[i] * s * q * q + V[i + 1] * s * s * (3 - 2 * s) - h * m[i + 1] * s * s * q; };
 }
@@ -34,8 +34,9 @@ function curve(T, V, flow, tame) {
 function moving(T, P, flow) {
   const n = T.length, rest = P.map((p, i) => { const q = P[i + 1]; return !!q && (p.on ?? null) === (q.on ?? null) && p.v.every((c, a) => c === q.v[a]); }), still = k => rest[k] || rest[k - 1]; if (!P.some(p => p.on) && !rest.includes(true)) { const C = [0, 1, 2].map(a => curve(T, P.map(p => p.v[a]), flow, false)); return t => C.map(c => c(t)); }
   const spot = (i, frames) => { const { v, on } = P[i]; if (!on) return v; const f = frames?.(on); if (!f) throw new Error(`a camera point is tied to "${on}", and nobody of that name is there`); return f(v); };
-  return (t, frames) => { if (n === 1) return [...spot(0, frames)]; let i = 0; while (i < n - 2 && t > T[i + 1]) i++; const near = [max(0, i - 1), i, i + 1, Math.min(n - 1, i + 2)], V = new Map(near.map(k => [k, spot(k, frames)])), slope = a => { const d = k => (V.get(k + 1)[a] - V.get(k)[a]) / (T[k + 1] - T[k]), mid = k => { const l = T[k] - T[k - 1], r = T[k + 1] - T[k]; return (d(k - 1) * r + d(k) * l) / (l + r); }; return [still(i) ? 0 : i > 0 ? mid(i) : flow ? n > 2 ? (3 * d(0) - mid(1)) / 2 : d(0) : 0, still(i + 1) ? 0 : i + 1 < n - 1 ? mid(i + 1) : flow ? n > 2 ? (3 * d(n - 2) - mid(n - 2)) / 2 : d(n - 2) : 0]; };
+  const path = (t, frames) => { if (n === 1) return [...spot(0, frames)]; let i = 0; while (i < n - 2 && t > T[i + 1]) i++; const near = [max(0, i - 1), i, i + 1, Math.min(n - 1, i + 2)], V = new Map(near.map(k => [k, spot(k, frames)])), slope = a => { const d = k => (V.get(k + 1)[a] - V.get(k)[a]) / (T[k + 1] - T[k]), mid = k => { const l = T[k] - T[k - 1], r = T[k + 1] - T[k]; return (d(k - 1) * r + d(k) * l) / (l + r); }; return [still(i) ? 0 : i > 0 ? mid(i) : flow ? n > 2 ? (3 * d(0) - mid(1)) / 2 : d(0) : 0, still(i + 1) ? 0 : i + 1 < n - 1 ? mid(i + 1) : flow ? n > 2 ? (3 * d(n - 2) - mid(n - 2)) / 2 : d(n - 2) : 0]; };
     const h = T[i + 1] - T[i], s = (t - T[i]) / h; return [0, 1, 2].map(a => { const p = V.get(i)[a], q = V.get(i + 1)[a], [m0, m1] = slope(a); if (s <= 0) return p + (flow ? m0 * (t - T[i]) : 0); if (s >= 1) return q + (flow ? m1 * (t - T[i + 1]) : 0); const r = 1 - s; return p * (1 + 2 * s) * r * r + h * m0 * s * r * r + q * s * s * (3 - 2 * s) - h * m1 * s * s * r; }); };
+  path.tied = t => { let i = 0; while (i < n - 2 && t > T[i + 1]) i++; return P.slice(max(0, i - 1), i + 3).some(p => p.on); }; return path; // whether somebody of the cast has a say in where the camera is at that moment
 }
 const points = (K, k) => K.filter(p => p[k] !== undefined && p[k] !== null), tied = (p, k) => typeof p.on === 'object' ? p.on?.[k] ?? null : p.on ?? null;
 // ground(x, z): height of the ground, asked for where a height is written as "~h".
@@ -52,7 +53,7 @@ function lead(camera, ground, flow, own, whole, name) {
 }
 // One shot, ready to be asked. film: for what holds everywhere. take: the one camera of a film without cuts, start: second of the film at which the shot begins
 export function shotOf(shot, film = {}, ground = () => 0, take = null, start = 0) {
-  const own = !!shot.follow && !take, L = shot.length ?? max(1, ...(shot.camera ?? []).map((p, i) => p.t ?? i)), C = take ?? lead(shot.camera, ground, !!shot.flow, own, k => shot[k] ?? film[k], `shot "${shot.name ?? ''}"`), from = take ? start : 0, later = f => take ? (t, ...more) => f(t + from, ...more) : f;
+  const own = !!shot.follow && !take, L = shot.length ?? max(1, ...(shot.camera ?? []).map((p, i) => p.t ?? i)), C = take ?? lead(shot.camera, ground, !!shot.flow, own, k => shot[k] ?? film[k], `shot "${shot.name ?? ''}"`), from = take ? start : 0, later = f => { if (!take) return f; const g = (t, ...more) => f(t + from, ...more); if (f.tied) g.tied = t => f.tied(t + from); return g; };
   const at = later(C.at), look = later(C.look), dial = Object.fromEntries(Object.entries(C.dial).map(([k, f]) => [k, later(f)]));
   // Seconds that have passed in the city t seconds into the shot.
   const N = max(1, Math.ceil(L * 120)), W = new Float64Array(N + 1); for (let i = 0; i < N; i++) W[i + 1] = W[i] + (dial.speed(i * L / N) + 4 * dial.speed((i + 0.5) * L / N) + dial.speed((i + 1) * L / N)) / 6 * L / N;
@@ -61,8 +62,8 @@ export function shotOf(shot, film = {}, ground = () => 0, take = null, start = 0
 }
 // The whole film: its shots with their beginnings.
 export function filmOf(film, ground) {
-  const take = film.camera ? lead(film.camera, ground, film.flow !== false, false, k => film[k], 'the film') : null, shots = []; let t = 0; for (const s of film.shots ?? []) { const q = shotOf(s, film, ground, take, t); q.start = t; t += q.length; shots.push(q); } if (!shots.length) throw new Error('the film has no shots'); const [w, h] = film.size ?? [1920, 1080];
-  return { film, take, shots, length: t, size: [w, h], aspect: w / h, fps: film.fps ?? 60, samples: film.samples ?? 16, shutter: film.shutter ?? 180, at(t) { let q = shots[0]; for (const s of shots) if (t >= s.start - 1e-9) q = s; return q; } };
+  const take = film.camera ? lead(film.camera, ground, film.flow !== false, false, k => film[k], 'the film') : null, shots = []; let t = 0, since = 0; for (const s of film.shots ?? []) { const q = shotOf(s, film, ground, take, t); q.start = t; q.since = since; t += q.length; since += q.world(q.length); shots.push(q); } if (!shots.length) throw new Error('the film has no shots'); const [w, h] = film.size ?? [1920, 1080];
+  return { film, take, shots, length: t, size: [w, h], aspect: w / h, fps: film.fps ?? 60, samples: film.samples ?? 16, shutter: film.shutter ?? 180, at(t) { let q = this.shots[0]; for (const s of this.shots) if (t >= s.start - 1e-9) q = s; return q; }, world(t) { const q = this.at(t); return q.since + q.world(t - q.start); } }; // world: seconds that have passed in the city since the film began, whatever hour its chapters are
 }
 // Everything the camera needs to know at second t of a shot. frames: where the cast stands at this moment, see moving()
 export function view(F, q, t, frames = null) {
@@ -75,9 +76,9 @@ const gcd = (a, b) => b ? gcd(b, a % b) : a;
 
 // What is wrong with a plan, in words for whoever wrote it. solid(x, y, z): whether a wall is there. ground as above.
 export function faults(film, ground, solid = () => null) {
-  const out = [], strange = (p, name) => { for (const k in p) if (!(k in DIALS) && !['t', 'at', 'look', 'on', 'name', 'why'].includes(k)) out.push(`${name}: nobody knows "${k}"`); }; let F; try { F = filmOf(film, ground); } catch (e) { return [e.message]; } if (F.size.some(v => v % 2)) out.push('width and height of the picture have to be even numbers');
+  const out = [], strange = (p, name) => { for (const k in p) if (!(k in DIALS) && !['t', 'at', 'look', 'on', 'name', 'why', 'through'].includes(k)) out.push(`${name}: nobody knows "${k}"`); }; let F; for (const p of film.camera ?? []) strange(p, 'the camera'); try { F = filmOf(film, ground); } catch (e) { return [e.message]; } if (F.take && F.take.K.at(-1).t > F.length + 1e-6) out.push(`the camera has a point at ${F.take.K.at(-1).t} s, but the film ends after ${F.length} s`); if (F.size.some(v => v % 2)) out.push('width and height of the picture have to be even numbers');
   for (const [i, q] of F.shots.entries()) { const name = q.shot.name ?? `shot ${i + 1}`; if (!(q.length > 0)) out.push(`${name}: no length`); for (const p of q.take ? [] : q.shot.camera) { if (p.t > q.length + 1e-6) out.push(`${name}: a camera point at ${p.t} s, but the shot ends after ${q.length} s`); strange(p, name); }
-    if (q.own) continue; let under = null, wall = null; for (let t = 0; t <= q.length; t += 0.1) { const [x, y, z] = q.at(t); if (under === null && y < ground(x, z, y + 0.5) + 0.1) under = t; if (wall === null) { const w = solid(x, y, z); if (w) wall = [t, w]; } } if (under !== null) out.push(`${name}: the camera goes into the ground after ${under.toFixed(1)} s`); if (wall) out.push(`${name}: the camera is inside ${wall[1]} after ${wall[0].toFixed(1)} s`); }
+    if (q.own) continue; let under = null, wall = null; for (let t = 0; t <= q.length; t += 0.1) { if (q.at.tied?.(t)) continue; const [x, y, z] = q.at(t); if (under === null && y < ground(x, z, y + 0.5) + 0.1) under = t; if (wall === null && !q.shot.through) { const w = solid(x, y, z); if (w) wall = [t, w]; } } if (under !== null) out.push(`${name}: the camera goes into the ground after ${under.toFixed(1)} s`); if (wall) out.push(`${name}: the camera is inside ${wall[1]} after ${wall[0].toFixed(1)} s`); }
   return out;
 }
 export const stamp = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 9.95 ? '0' : ''}${s.toFixed(1)}`; };

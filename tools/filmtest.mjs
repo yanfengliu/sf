@@ -2,6 +2,7 @@
 // One unbroken camera has to stay unbroken where one chapter hands over to the next, a point tied to something that drives and turns has to stand still in there, and a lens that follows from `fill` has to keep its target the same size.
 // With names of films: their plans are read as well, and what the page can only find out on the spot (heights, walls) is left out.
 import fs from 'node:fs'; import path from 'node:path'; import { DIALS, SENSOR, faults, filmOf, view } from '../src/app/film/plan.js';
+import { frameOf, way } from '../src/app/film/cast.js'; import { away, spots, wise } from '../src/world/buildings/near.js';
 const ROOT = path.resolve(import.meta.dirname, '..'), { hypot, cos, sin, abs, max, PI } = Math; let bad = 0, asked = 0;
 const ok = (what, yes, more = '') => { asked++; if (!yes) { bad++; console.log(`WRONG  ${what} ${more}`); } }, near = (a, b, e = 1e-9) => abs(a - b) <= e, gap = (a, b) => hypot(...a.map((v, i) => v - b[i]));
 
@@ -30,6 +31,11 @@ for (const t of [2, 3, 4, 5]) ok(`is where the plan says within the car at ${t} 
 // Down from the sky in equal steps of the scale, four times closer every second: that is how a dive has to be planned, or it shoots past its target.
 const zoom = filmOf({ size: [1920, 1080], camera: [...[4096, 1024, 256, 64, 16].map((d, i) => ({ t: i, at: [0, 2 + d * 0.3, d], look: [0, 2, 0], fill: 12 })), { t: 6, at: [0, 2, 6], look: [0, 2, -4], lens: 28 }], shots: [{ length: 6 }] }), [Z] = zoom.shots, cut = DIALS.lens[3];
 for (const t of [0.5, 1.5, 2.5, 3.5, 4]) { const v = view(zoom, Z, t), far = gap(v.at, v.look); if (SENSOR * far / 12 < cut) ok(`its target fills twelve metres of picture at ${t} s`, near(SENSOR * far / v.lens, 12, 1e-6)); } ok('then hands over to the lens of the plan', near(view(zoom, Z, 6).lens, 28, 1e-9)); { let step = 0, was = null; for (let t = 0; t <= 6; t += 1 / 120) { const l = Math.log(view(zoom, Z, t).lens); if (was !== null) step = max(step, abs(l - was)); was = l; } ok('the lens never jumps', step < 0.2, step.toFixed(3)); }
+
+// ---- what the city is told about a camera that knows its way (world/buildings/near.js), and ways of the cast
+{ const e = { x: 0, y: 0, z: 0 }; ok('an ordinary eye is asked the ordinary way', !wise(e) && near(away(e, 3, 0, 4, 1), 4)); const w = { ...e, also: [[100, 0, 0], [200, 0, 0]] }; ok('a house counts as close as the camera will come', wise(w) && near(away(w, 190, 0, 0), 10) && near(away(w, -30, 0, 0), 30)); ok('a rush makes everything count less', near(away({ ...w, haste: 3 }, 190, 0, 0), 30));
+  const l = { ...e, lens: { u: [0, 0, -1], wide: 0.02, k: 0.1 } }; ok('a long lens brings close what it shows', near(away(l, 0, 0, -5000), 500) && near(away(l, 90, 0, -5000), hypot(90, 5000) / 10, 1e-9)); ok('and nothing beside or behind it', near(away(l, 900, 0, -5000), hypot(900, 5000)) && near(away(l, 0, 0, 5000), 5000)); const S = spots(l, 760); ok('streets are wanted all along a long view', S.length > 8 && S.some(([, z]) => z < -5000) && S.every(([, , k]) => k > 0 && k <= 1)); }
+{ const Q = { world: t => t < 2 ? t : 2 + (t - 2) * 0.05 }, go = way([{ t: 0, at: [0, 5, 0] }, { t: 2, at: [0, 5, -20] }, { t: 6, at: [0.02, 5, -22] }], Q), a = go(1), b = go(2.1); ok('somebody of the cast looks where they go', gap(a.ahead, [0, 0, -1]) < 0.02 && a.run > 5 && b.run > a.run); ok('slow motion slows them down as well', b.speed < 25 && b.speed > 5, b.speed.toFixed(2)); const f = frameOf({ at: [1, 2, 3], ahead: [1, 0, 0] }); ok('their own right hand is where it belongs', gap(f([1, 0, 0]), [1, 2, 4]) < 1e-9 && gap(f([0, 0, -1]), [2, 2, 3]) < 1e-9); }
 
 // ---- films of before keep working
 for (const f of fs.readdirSync(path.join(ROOT, 'films')).filter(f => f.endsWith('.json'))) { const plan = JSON.parse(fs.readFileSync(path.join(ROOT, 'films', f), 'utf8')), wrong = faults(plan, () => 0).filter(w => !/ground|inside/.test(w)); ok(`films/${f} can be read`, !wrong.length, wrong.join('; ')); }
