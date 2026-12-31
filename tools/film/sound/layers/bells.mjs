@@ -18,8 +18,8 @@ export function horn(L, dur, { bright = 1, rough = 0.03, seed = 1, rise = 0.16, 
 export function horns(S) {
   const { N, T, M, PLACES } = S, out = stereo(N), hills = [[1.35, 0.30, 460, -0.6, 0.5], [2.6, 0.20, 400, 0.5, 0.9], [4.1, 0.12, 330, -0.2, 1.4]];
   // the Golden Gate Bridge has two horns that talk to each other: the higher one in the middle looks towards the city, the lower one out to sea. Nobody publishes their notes; these are worked out from the length of the trumpets.
-  const fog = (L, t, dur, g, p, o = {}) => { const x = horn(L, dur, { bright: 0.9, seed: L[0], rise: 0.22, fall: 0.35 }); place(S, out, x, t, p, { reach: 6000, gain: g, bend: 0, near: 100, dull: 700, veil: false, sides: 1.3, ...o }); const y = stereo(N); echoes(y, low(x, 600), t, hills.map(([a, b, ...r]) => [a, b * g * 1.5, ...r]), L[0]); for (const s of ['L', 'R']) add(out[s], y[s]); };
-  if (M.leap) { fog([196, 196.9], M.leap * 0.085, 0.95, 0.036, PLACES.midspan); fog([146.8, 147.3], M.leap * 0.085 + 1.42, 1.15, 0.042, PLACES.midspan); }
+  const fog = (L, t, dur, g, p, o = {}) => { const x = horn(L, dur, { bright: 1.7, seed: L[0], rise: 0.22, fall: 0.35 }); place(S, out, x, t, p, { reach: 6000, gain: 1.4 * g, bend: 0, near: 100, dull: 1100 /* so much is left of its overtones that a telephone plays it too */, veil: false, sides: 1.3, ...o }); const y = stereo(N); echoes(y, low(x, 600), t, hills.map(([a, b, ...r]) => [a, b * g * 1.5, ...r]), L[0]); for (const s of ['L', 'R']) add(out[s], y[s]); };
+  if (M.leap) { fog([196, 196.9], M.leap * 0.085, 0.95, 0.029, PLACES.midspan); fog([146.8, 147.3], M.leap * 0.085 + 1.42, 1.15, 0.034, PLACES.midspan); }
   // once more, one note alone, far off, while the lens is out over the water and the bridge has not begun to sing
   if (M.bridge) fog([146.8, 147.3], M.bridge[0] - 0.42, 1.35, 0.060, PLACES.midspan);
   if (M.day) { const eve = M.hours(19.3) ?? M.day + 0.8; fog([116.5, 117, 146.8], eve + 0.15, 1.5, 0.13, PLACES.pier);

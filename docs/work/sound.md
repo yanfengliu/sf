@@ -31,19 +31,19 @@ Slow motion pulls the sounds of the city down like a slowed tape, but not all th
 
 `passing.mjs` reads the roofs and trees along the way from the same files as the page (`public/world`). They make the swells and lulls of the wind. Without these files there is a warning, and the wind is only wind.
 
-`mix.mjs` holds who leads when (`leads`). The others step back by 3 to 6 decibels, only while the leader really sounds. From the first movement of the lid everything fades, and with the closed lid there is silence to the last sample.
+`mix.mjs` holds who leads when (`leads`). The others step back by 3 to 7 decibels, only while the leader really sounds. From the first movement of the lid everything fades, and with the closed lid there is silence to the last sample.
 
 ## What is what, and where its figures come from
 
 - Wind and what passes (`layers/wind.mjs`): a soft roar that falls by more than 6 decibels an octave, gusts within gusts, a swell on the side where a roof, a crown or a tower goes by, and a moment of stillness behind it. The beats of the bird ahead can be felt in it.
 - Wings (`layers/wings.mjs`): each beat follows the beat of the bird in the picture. The stroke down pushes air, the vanes shake in it, on the way up the feathers open and rattle softly. Half shut wings (at a door) beat smaller, higher and softer, tucked ones are still, and on the perch each wing shuts when it shuts in the picture. In the flat the parrot calls from the window, comes in from the left, passes over our heads and is gone to the right; the lens turns after it. Down the brick wall it leads between the windows and steps back before each of them. The seven pelicans before the sun beat their wings twice each, one after the other: soft and deep, brought near by the long lens.
-- Calls (`layers/calls.mjs`): cherry-headed conures. A stack of overtones over 0.6 to 1.3 kHz, strongest between 2 and 5 kHz, whose pitch trembles 45 to 80 times a second; screams in two syllables, short cries in flight, small talk and murmurs on the branch. Every bird has a voice of its own. Ours calls when it turns its head round to us. After published descriptions and sonograms of parakeets of this family.
+- Calls (`layers/calls.mjs`): cherry-headed conures. A stack of overtones over 0.6 to 1.3 kHz, strongest between 2 and 5 kHz, whose pitch trembles 45 to 80 times a second; screams in two syllables, short cries in flight, small talk and murmurs on the branch. Every bird has a voice of its own. Ours calls when it turns its head round to us. The ninety at the end are a crowd: up to a hundred cries a second, each from the place where one of them flies, so that it swells as they come round us; whoever sits only chats, and two murmurs are left before the lid. After published descriptions and sonograms of parakeets of this family.
 - Gulls (same file): western gull after a sonogram of the National Park Service: three notes a second, an arch from 1 to 1.55 kHz, the first overtone strongest.
-- Bee (`layers/bee.mjs`): 230 strokes a second (honeybees: 210 to 240), two pushes of air for each. In slow motion there are fewer strokes, down to a purr of which one hears every one.
+- Bee (`layers/bee.mjs`): 230 strokes a second (honeybees: 210 to 240), two pushes of air for each. In slow motion there are fewer strokes, down to a purr of which one hears every one. It sways as it turns, and is brought forward on its flight to the car, because the eye follows it there.
 - Electric car and the line before and behind it (`layers/car.mjs`): the orders of a motor with a gear of 9 to 1, the soft chord that warns people at walking pace, a brick under the tyres every ten centimetres, a relay as indicator, leather. The four others idle.
 - Cable car (`layers/cable.mjs`): the rope in its trough, the lever's pawl from the car's own movement, jaws that take hold, wheels, and a bronze dish of 26.5 cm with tones at 1 to 2.6 to 4.8 to 7.5, each of them double.
 - Church (`layers/bells.mjs`): one stroke of a bell of about a ton: hum, prime, minor third, fifth, octave and the row above, in pairs that beat. Its pitch falls as we pass.
-- Fog horns (same file): the bridge has two tones in the middle and a lower one at the south tower, as the bridge district describes them. Their notes are published nowhere; ours are estimated from the length of the trumpets.
+- Fog horns (same file): the bridge has two tones in the middle and a lower one at the south tower, as the bridge district describes them. Their notes are published nowhere; ours are estimated from the length of the trumpets. A little more of their overtones is left than two kilometres of air would leave, so that a small loudspeaker plays them too.
 - Bridge (`layers/bridge.mjs`): since its railing was renewed in 2020 it sings in a west wind, between 280 and 700 Hz, mostly near 440. The chord goes with us over the evening city until the first window.
 - Coffee (`layers/coffee.mjs`): each bead of water that is drawn makes its click and mostly a bubble. A bubble of radius r sings at 3.26 / r hertz (Minnaert 1933) and dies away as in van den Doel 2005.
 - Flat (`layers/home.mjs`): a clock five times a second of the city's time, a spoon on a cup, a newspaper, the nets at both windows, and the purr of the cat, 25 to 28 knocks a second of its own time, brighter when it breathes in.
@@ -57,7 +57,7 @@ The browser that records the films also packs the sound: AAC, 192 kbit/s, two si
 
 ## The test
 
-`node tools/soundtest.mjs` needs no browser and takes about half a minute. It makes the whole mix once and every second layer again and compares them, looks for jumps, for a standing part, for peaks and for silence after the lid, asks at each stretch whether the leader can be heard through everything else, and reads back from a film's file when each picture and each packet of sound is due. `--table` prints how loud each chapter is and who leads when.
+`node tools/soundtest.mjs` needs no browser and takes about half a minute. It makes the whole mix once and every second layer again and compares them, looks for jumps, for a standing part, for peaks and for silence after the lid, asks at each stretch whether the leader can be heard through everything else, whether it holds its own on a telephone (one loudspeaker, nothing below 400 Hz) and whether anything gets lost when both sides are added up, and reads back from a film's file when each picture and each packet of sound is due. `--table` prints how loud each chapter is and who leads when.
 
 ## What only an ear can judge
 
@@ -67,4 +67,4 @@ The browser that records the films also packs the sound: AAC, 192 kbit/s, two si
 - Whether the wind reads as speed. It was an even hiss once; since then it is quieter, darker and has gaps.
 - Whether the chord of the bridge is wonder or music. If it is too much like music: `bridge=-4`.
 - Whether the call from the kitchen window at 32.6 s is a joy or a fright. If it is a fright: the first line of `ours('guest', …)` in `calls.mjs`.
-- Everything about small loudspeakers: the wings, the purr and the horns live partly below 150 Hz, where a telephone gives back little.
+- Small loudspeakers. By the numbers every leader except the fog horn at 38.8 s holds its own on a telephone. But the wings, the purr and the horns live partly below 150 Hz, and how much of their weight one misses there only trying tells.
