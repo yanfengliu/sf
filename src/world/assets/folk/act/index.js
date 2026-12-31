@@ -17,6 +17,8 @@ export class Acts {
     let b = p.body; if (!b || b.name0 !== p.clip) { const n = this.name(p.clip), def = ACTS[n]; if (!def) { if (n === p.clip) { p.clip = 'idle'; } else { p.clip = n; p.sits = SITS.has(n); } if (!DOING[p.clip]) p.clip = 'idle'; p.reel = new Reel(this.C.M, p.clip, p.v.it.sex, p.seed); return null; } b = p.body = new Body(this.C, p, def, n, { ...POSES[n]?.on, ...p.on }); b.name0 = p.clip; p.sits = def.body === 'sit'; }
     if (b.plan && !b.work(until)) return undefined; return b;
   }
+  // Somebody is told to do what they do already, with other numbers. If these are such that the act reads anew in every picture (live: their names), it goes on without a new plan and nobody passes over into anything. True if that is so.
+  goesOn(p, o) { const b = p.body, live = b?.def.live; if (!live || b.name0 !== o.clip || Object.keys(o).some(n => n !== 'clip' && n !== 'on')) return false; const on = { ...POSES[b.name]?.on, ...o.on }; for (const n of new Set([...Object.keys(on), ...Object.keys(b.on)])) if (on[n] !== b.on[n] && !live.includes(n)) return false; p.on = o.on; b.on = on; return true; }
   body(clip) { const n = this.name(clip); return ACTS[n]?.body ?? (SITS.has(n) ? 'sit' : 'stand'); }
   // Somebody whose turn it is: the plan, and the elbows of the first moments, as far as that gets until a certain moment. True once they can begin. Who lies or rides has nobody to stand in for them and is not seen before that.
   prepare(p, time, until) { const b = this.ready(p, until); if (b === undefined) return false; if (b) { if (!b.warm(time, until)) return false; b.cold = p.far > 45; } return true; }

@@ -1,14 +1,14 @@
 // What people do on their feet at a counter, a stove or a sink. on.counter (stove, sink): height of its top; on.reach: how far ahead of the hips the middle of the work is, the front edge is .17 nearer.
-import * as K from '../pose.js'; import { dice, drift } from './track.js'; import { spot, Gaze, finish } from './hand.js'; import { round, formed, touching } from './grips.js'; import { outside } from './solve.js'; import { Turns } from './turns.js'; import { pourAt, PERIOD, POUR, KETTLE } from '../pour.js';
+import * as K from '../pose.js'; import { dice, drift } from './track.js'; import { spot, Gaze, finish } from './hand.js'; import { round, formed, touching } from './grips.js'; import { outside } from './solve.js'; import { Turns } from './turns.js'; import { grip } from './grips.js'; import { turnOf } from './table.js'; import { smooth } from './track.js'; import { pourAt, PERIOD, POUR, KETTLE } from '../pour.js';
 const { sin, cos, min, max, PI, hypot } = Math, lerp = (a, b, t) => a + (b - a) * t, V = new Float64Array(3), unit = v => { const l = 1 / (hypot(...v) || 1); return v.map(x => x * l); }, UP = [0, 1, 0], plus = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], ease = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 
 // ---- coffee, poured by hand from a kettle with a long spout. Where the kettle is at any moment stands in ../pour.js, in a frame that is turned half round against this one (+x to the right, -z ahead); so both hold the same one, whoever draws it.
-// on.own: kettle, filter and water are drawn by somebody else; on.seed: the seed that pourAt is asked with, if it is not that of the person.
+// on.own: kettle, filter and water are drawn by somebody else; on.seed: the seed that pourAt is asked with, if it is not that of the person. Both are read anew in every picture, so hand and kettle never part when somebody sets another second of the pour.
 const over = v => [-v[0], v[1], -v[2]], turned = (q, x, y, z) => { K.rot(q, 0, x, y, z, V); return over(V); };
 const pour = {
-  body: 'stand', chest: true, *make(me) {
-    const R = dice(me.p.seed * 191 + 83), { on } = me, k = me.b.k, dy = (on.counter ?? POUR.counter) - POUR.counter, dz = (on.reach ?? .42) + POUR.filter[2], seed = on.seed ?? me.p.seed, F = [[R(.10, .125) * k, R(.00, .03) * k, R(.12, .30), 0], [-R(.11, .14) * k, -R(.02, .06) * k, -R(.18, .36), 0]], D = new Turns(me, R, F), at = p => { const v = over(p); return [v[0], v[1] + dy, v[2] + dz]; };
-    const st = { D, seed, at, T: PERIOD }, way = (u, time = u * PERIOD - seed * 3.7) => { const p = st.now = pourAt(time, seed), q = p.handle.turn; return [at(p.handle.at), turned(q, 0, 1, 0), turned(q, 0, 0, -1)]; };
+  body: 'stand', chest: true, live: ['own', 'seed'], *make(me) {
+    const R = dice(me.p.seed * 191 + 83), { on } = me, k = me.b.k, dy = (on.counter ?? POUR.counter) - POUR.counter, dz = (on.reach ?? .42) + POUR.filter[2], F = [[R(.10, .125) * k, R(.00, .03) * k, R(.12, .30), 0], [-R(.11, .14) * k, -R(.02, .06) * k, -R(.18, .36), 0]], D = new Turns(me, R, F), at = p => { const v = over(p); return [v[0], v[1] + dy, v[2] + dz]; };
+    const st = { D, at, T: PERIOD }, way = (u, time) => { const p = st.now = time === undefined ? pourAt(u * PERIOD) : pourAt(time, me.on.seed ?? me.p.seed), q = p.handle.turn; return [at(p.handle.at), turned(q, 0, 1, 0), turned(q, 0, 0, -1)]; };
     // The trunk: a little to the right where the kettle stands, over the filter while it runs, the left hand on the counter carrying some of the weight.
     const busy = u => .5 - .5 * cos(2 * PI * u), lean = R(-.02, .03), want = u => { const g = busy(u); return { yaw: lerp(-.10, .02, g), roll: lerp(.025, -.030, g), pitch: lerp(.045, .06, g), low: .02, bend: lerp(.07, .13, g) + lean, turn: lerp(-.10, .06, g), side: lerp(.05, -.035, g), nod: lerp(.03, .07, g), share: .982, aheadR: .03, aheadL: .02 }; };
     const other = at(POUR.other); other[1] = POUR.counter + dy + .001; const left = spot(me, 0, { g: 'press', at: other, F: unit([-R(.16, .34), 0, 1]), N: [0, -1, 0], own: .4, under: true });
@@ -21,9 +21,31 @@ const pour = {
     st.touches = pr => { const W = outside, [p, Y] = D.f[1], bar = { a: W(plus(p, Y, -.05)), b: W(plus(p, Y, .05)), r: .012 }, top = W([other[0], POUR.counter + dy - 5, other[2]]), L = touching(me.b, pr, 0, [{ a: top, b: plus(top, UP, 1e-4), r: 5 }]); return [...touching(me.b, pr, 1, [bar]).map((d, j) => ['R finger ' + j, d]), ...L.map((d, j) => ['L finger ' + j, d])]; }; return st;
   },
   at(me, S, st, t, time) {
-    const { D, seed, at } = st, now = time + seed * 3.7, u = ((now % PERIOD) + PERIOD) % PERIOD / PERIOD, f = D.play(S, u, time)[1], p = st.now; st.gaze.play(S, now); const s = p.t, busy = ease(2.6, 3.6, s) * (1 - ease(10, 11, s)), n = me.p.seed;
+    const { D, at } = st, now = time + (me.on.seed ?? me.p.seed) * 3.7, u = ((now % PERIOD) + PERIOD) % PERIOD / PERIOD, f = D.play(S, u, time)[1], p = st.now; st.gaze.play(S, now); const s = p.t, busy = ease(2.6, 3.6, s) * (1 - ease(10, 11, s)), n = me.p.seed;
     S.effort = .05; S.add = Object.assign(st.face ??= {}, { press: .16 * busy * (1 - .5 * ease(4.6, 5.2, s) * (1 - ease(5.6, 6.2, s))), browDown: .10 * busy, squint: .08 * busy, smileL: st.pleased * ease(4.6, 5.3, s) * (1 - ease(6.2, 7.4, s)), smileR: st.pleased * .9 * ease(4.6, 5.3, s) * (1 - ease(6.2, 7.4, s)), browIn: .06 * busy * (1 + drift(n + 9, time * .4)) });
     if (me.on.own) return; S.put('kettle', f[0], f[1], f[2].map(x => -x)); const y = POUR.counter, c = at([POUR.filter[0], y, POUR.filter[2]]); S.put('dripper', c, UP, [0, 0, 1]); if (p.flow > .04) { const q = at(p.tip); S.put('stream', q, UP, [0, 0, 1], 0, .5 + .5 * p.flow, (p.tip[1] - y - .176) / .1 / (.5 + .5 * p.flow)); }
   },
 };
-export const ACTS = { pour }; void KETTLE;
+
+// ---- cooking: a wooden spoon goes round in a pan, a few times and then a few times more, and the left hand holds the pan by its handle. The pan stands where the rooms put it (fittings.js, `pots` on a range), .19 to the right with its middle at on.reach, the handle to the left and a little towards the cook.
+// on.laid: pot and pan are drawn by the room; the spoon and what is in the pan come with the cook.
+const PAN = { x: -.19, up: .034, from: [.125, .036, -.020], to: [.295, .065, -.080], spoon: .262, round: .058 }; // up: its bottom above the stove; from, to: the ends of its handle from the middle of the bottom; spoon: from the fingers to the tip; round: how wide the spoon goes
+const cook = {
+  body: 'stand', chest: true, *make(me) {
+    const R = dice(me.p.seed * 197 + 89), { on } = me, k = me.b.k, s = me.p.seed, C = [PAN.x, (on.stove ?? .92) + PAN.up, on.reach ?? .42], F = [[R(.10, .13) * k, R(.01, .04) * k, R(.04, .20), 0], [-R(.11, .15) * k, -R(.01, .05) * k, -R(.26, .46), 0]], D = new Turns(me, R, F), over = [C[0] + R(.020, .055), C[1] + .212 * k, C[2] - R(.040, .070)] /* where the fingers are over the middle: for five bodies the wrist had least to do there */, st = { D, C, steps: [] };
+    const way = (u, time) => { const a = 2 * PI * u, w = time === undefined ? 0 : 1, r = PAN.round * (1 + .10 * w * drift(s + 31, time * .3 || 0)), x = r * cos(a) + .012 * w * drift(s + 32, time * .21 || 0), z = r * sin(a) + .010 * w * drift(s + 33, time * .19 || 0), tip = [C[0] + x, C[1] + .0150, C[2] + z], Y = unit([over[0] + x * .60 - tip[0], over[1] - tip[1], over[2] + z * .55 - tip[2]]); return [plus(tip, Y, PAN.spoon), Y, [0, 0, 1]]; };
+    const lean = R(-.02, .04), want = u => { const c = cos(2 * PI * u), n = sin(2 * PI * u); return { yaw: -.12, roll: .015 - .004 * c, pitch: .05 + .004 * n, low: .02, bend: .12 + lean + .012 * n, turn: -.05 + .024 * c, side: .02 - .010 * c, nod: .08, share: .982, aheadR: .05 + .02 * n, aheadL: .05 }; };
+    const a = plus(C, PAN.from), b = plus(C, PAN.to), Y = unit(plus(a, b, -1)), at = [0, 1, 2].map(c => lerp(a[c], b[c], .64)), left = spot(me, 0, { g: formed(me.b, 0, h => round(h, .0100, { tilt: 24 * PI / 180, f: .084, along: .034, beta: -32 * PI / 180, over: 0 })), at, Y, F: unit([0, -.45, 1]), own: .5, under: true, lean: .16, loose: [[Y, .8]] });
+    yield* D.plan({ want, on: () => .5, most: () => [.95, .94], hands: [{ rest: left }, { way, grips: [[42, .087, .026, -38], [30, .084, .030, -34], [16, .080, .032, -30]].map(([tilt, f, along, beta], n) => [formed(me.b, 1, h => round(h, .0068, { tilt: tilt * PI / 180, f, along, beta: beta * PI / 180, over: 0 })), n * .1]) }] }); // the thumb lies on the shaft
+    // ---- how often it goes round: every turn is one smooth step of the angle, begun while the one before still runs, so a few of them make an even pace
+    const T0 = R(1.35, 1.75); let t = R(.3, .8), way1 = R.chance(.75) ? 1 : -1; const gz = st.gaze = new Gaze(plus(C, [.02, .02, .01]), .62, .6), pot = [.19, C[1] + .14, C[2] + .28], aside = () => R.pick(pot, [R(.02, .10), at[1], at[2]], [R(1.2, 2.2), me.lips + R(-.2, .1), R(.8, 1.8)], [R(-.3, .3), me.lips + R(-.1, .15), C[2] + .40]);
+    for (let g = 0; g < 5; g++) { for (let n = R.pick(3, 4, 4, 5, 6); n > 0; n--) { st.steps.push([t, way1]); t += T0 * R(.95, 1.05); if (n === 2 && R.chance(.6)) { gz.to(t, aside(), R(.55, .8), .8, .7); gz.to(t + R(1.2, 2), plus(C, [R(-.03, .04), .02, R(-.02, .03)]), .62, .6, .6); } } t += T0 * 1.05 + R(.2, 1.8); if (R.chance(.35)) way1 = -way1; if (R.chance(.5)) { gz.to(t - R(1, 1.6), aside(), R(.55, .8), .8, .7); gz.to(t + .3, plus(C, [.01, .02, 0]), .62, .6, .6); } }
+    st.angle = u => { let x = 0; for (const [a, d] of st.steps) x += d * smooth((u - a) / (2 * T0)); return x; }; st.glad = R(0, .2); finish(st, t + T0 * 1.2);
+    st.touches = pr => { const W = outside, [p, Y2] = D.f[1], bar = (p, Y, r, l) => ({ a: W(plus(p, Y, -l)), b: W(plus(p, Y, l)), r }); return [...touching(me.b, pr, 1, [bar(p, Y2, .0066, .05)]).map((d, j) => ['R finger ' + j, d]), ...touching(me.b, pr, 0, [bar(at, Y, .0100, .05)]).map((d, j) => ['L finger ' + j, d])]; }; return st;
+  },
+  at(me, S, st, t, time) {
+    const { D, C } = st, now = turnOf(t, st.T), x = st.angle(now), f = D.play(S, x - Math.floor(x), time)[1], n = me.p.seed; st.gaze.play(S, now); S.effort = .04; S.add = Object.assign(st.face ??= {}, { press: .10 * (1 + drift(n + 8, time * .3)), smileL: st.glad * (1 + drift(n + 7, time * .1)), smileR: st.glad * .9 * (1 + drift(n + 7, time * .1)) });
+    S.put('ladle', f[0], f[1], f[2]); S.put('fry', C, UP, [0, 0, 1]); if (!me.on.laid) S.put('pan', C, UP, [0, 0, 1]);
+  },
+};
+export const ACTS = { pour, cook }; void KETTLE;
