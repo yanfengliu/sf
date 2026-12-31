@@ -135,13 +135,13 @@ export function step(b, f, i, yaw0) {
     const s = i ? -1 : 1, q = f.limp, F = I.foot[i], T0 = I.toe[i]; K.about(q0, 0, 0, 1, -s * q[1]); K.mul(q1, 0, Q, I.shin[i] * 4, q0, 0); K.about(q0, 1, 0, 0, q[0]); K.mul(q2, 0, q1, 0, q0, 0); K.about(q0, 0, 1, 0, s * q[2]); K.mul(Q, F * 4, q2, 0, q0, 0); K.about(q0, 1, 0, 0, q[3] ?? 0); K.mul(Q, T0 * 4, Q, F * 4, q0, 0); K.place(b, T0); return; }
   K.sole(b, i, yaw, f.pitch, f.toe, 0, 1, 0);
 }
-// Head and eyes. Without a place to look at they wander as they like, or go to whoever the caller named.
+// Head and eyes. Without a place to look at they wander as they like, or go to whoever the caller named (p.look; p.look.nod: how far the head goes along, 0 the eyes alone, 1 or left out as usual).
 // On the way from one place to the next (S.from, with what is left of it for head and eyes) directions are blended, not places: a place half way could lie inside the head.
 const way = (q, w, x, y, z, o) => { W(q[0], q[1], q[2], V); let a = V[0] - x, b = V[1] - y, c = V[2] - z, l = 1 / (hypot(a, b, c) || 1); o[0] = a * l; o[1] = b * l; o[2] = c * l; if (w > .001) { W(S.from[0], S.from[1], S.from[2], V); a = V[0] - x; b = V[1] - y; c = V[2] - z; l = 1 / (hypot(a, b, c) || 1); for (let i = 0; i < 3; i++) o[i] *= 1 - w; o[0] += a * l * w; o[1] += b * l * w; o[2] += c * l * w; l = 1 / (hypot(o[0], o[1], o[2]) || 1); o[0] *= l; o[1] *= l; o[2] *= l; } return o; };
 const one = (q, e, f) => { W(q[0], q[1], q[2], V); return 1 / max(.08, hypot(V[0] - (T[e] + T[f]) / 2, V[1] - (T[e + 1] + T[f + 1]) / 2, V[2] - (T[e + 2] + T[f + 2]) / 2)); }; // one over the distance of a point from between the eyes
 export function look(C, p, b, S, L, time) {
-  const e = I.eye[0] * 3, f = I.eye[1] * 3; if (!S.look) { attend(p, time, E1, E2); if (S.head) C.head(p, b, E2, .85 * min(1, S.head / .75), L); return; } const n = S.free > .001 ? S.free : 0, m = n > .5 ? 1 : 0; if (n) attend(p, time, F1, F2);
-  way(S.nose, S.was[0], (T[e] + T[f]) / 2, (T[e + 1] + T[f + 1]) / 2, (T[e + 2] + T[f + 2]) / 2, E2); if (n) for (let c = 0; c < 3; c++) E2[c] = lerp(E2[c], F2[c], n); const h = lerp(S.head, .85, n); if (h) C.head(p, b, E2, h, L);
+  const e = I.eye[0] * 3, f = I.eye[1] * 3; if (!S.look) { attend(p, time, E1, E2); if (S.head) C.head(p, b, E2, .85 * min(1, S.head / .75) * (p.look?.nod ?? 1), L); return; } const n = S.free > .001 ? S.free : 0, k = n * (p.look?.nod ?? 1), m = n > .5 ? 1 : 0; if (n) attend(p, time, F1, F2);
+  way(S.nose, S.was[0], (T[e] + T[f]) / 2, (T[e + 1] + T[f + 1]) / 2, (T[e + 2] + T[f + 2]) / 2, E2); if (n) for (let c = 0; c < 3; c++) E2[c] = lerp(E2[c], F2[c], k); const h = lerp(S.head, .85, k); if (h) C.head(p, b, E2, h, L);
   way(S.eye, S.was[1], (T[e] + T[f]) / 2, (T[e + 1] + T[f + 1]) / 2, (T[e + 2] + T[f + 2]) / 2, E1); S.close = one(S.eye, e, f); if (S.was[1] > .001) S.close += (one(S.from, e, f) - S.close) * S.was[1]; if (m) { for (let c = 0; c < 3; c++) E1[c] = F1[c]; S.close = p.close; }
 }
 const MODE = { screen: 0, aim: E1, mood: null, lively: 1, close: .1, effort: 0, voice: false };
