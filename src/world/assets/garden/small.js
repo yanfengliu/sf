@@ -1,6 +1,7 @@
 // The smallest things of the city: bees at work, dew, petals that fall, a butterfly, and the two places where the wild parrots sleep (../trees/perch.js, ../trees/roost.js).
 //   const small = await open(sf, 'garden')  once the page stands, never before its first picture. 'garden', 'perch', 'roost': only what is named is fetched, several at once if you like, and everything if nothing is named. Everybody gets the same one, and what could not be fetched is asked for again by the next
 //   await close()                         all of it out of the city and off the graphics card, as soon as it stands: when a film is over. Who opens later gets new ones
+//                                         A cast on its way does not hear at once that its film has been closed. It may ask for the next part only then: open() turns it away with an error as long as no film is on, for nobody would close again what it opened
 //   const small = await borrow(sf)        the garden alone, for ./small/near.js: somebody stands before the flowers. giveBack() closes it again unless a film has asked for it as well
 //   small.update(dt, clock)               once a picture; clock is the city's clock (sf.clock)
 //   small.perch, small.roost              the branch by Coit Tower and the bare top of the poplar by the Embarcadero (../trees/roost.js): seat(s, clock), birds([…]), see there
@@ -43,6 +44,6 @@ export class Small {
   frame(who) { return who === 'bee' && this.staged ? this.staged.at(this.clock) : null; }
   update(dt, clock) { this.clock = clock; this.staged?.set(clock); }
 }
-let now = null; const mine = sf => now ??= new Small(sf);
-export const open = (sf, ...parts) => { const s = mine(sf); s.film = true; return s.open(...parts).then(s => { for (const p of [s.blooms, s.foliage]) if (p) p.since = undefined; return s; }); }, close = async () => { const s = now; now = null; await s?.leave(); };
+let now = null; const mine = sf => now ??= new Small(sf), over = sf => sf.film && !sf.film.on; // on the page of a visitor who has never called for a film, and on the stage page, there is no sf.film: they open and close as they like
+export const open = async (sf, ...parts) => { if (over(sf)) throw new Error(`the film that asks for ${parts.join(', ') || 'small life'} has been closed`); const s = mine(sf); s.film = true; await s.open(...parts); for (const p of [s.blooms, s.foliage]) if (p) p.since = undefined; return s; }, close = async () => { const s = now; now = null; await s?.leave(); };
 export const borrow = sf => mine(sf).open('garden'), giveBack = () => now && !now.film ? close() : null;
