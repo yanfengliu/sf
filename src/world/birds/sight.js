@@ -9,7 +9,7 @@ import { GAIN, Pass, SHLIGHT, compiled, rt } from '../../engine/common.js';
 
 const FACES = [[0, 0, 1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, -1]], { hypot, abs, min, max, sin, cos, atan2 } = Math, soft = (a, b, v) => { v = min(1, max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 
-const GLOW = 0.87, NIGHT = -0.06 /* so low the sun stands when lamps are lit */, LAMP = [-0.10, 0.26, 0.0115] /* a lamp high up before the eye: its place on the map and its size. It is the last light the eye shows before the lids meet */;
+const GLOW = 0.60, NIGHT = -0.06 /* so low the sun stands when lamps are lit */, LAMP = [-0.10, 0.26, 0.0115] /* a lamp high up before the eye: its place on the map and its size. It is the last light the eye shows before the lids meet */;
 
 export class Sights {
   constructor(sf) {

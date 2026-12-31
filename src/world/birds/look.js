@@ -194,7 +194,7 @@ void main() {
 export const SOLID_SHADE = `flat in float vFade; void main() { ${DITHER_SHADE} }`;
 
 // The picture of its surroundings stands in the cornea so much brighter than it does in truth: the cornea lies before pupil and iris alike, but over the orange of the iris the truth is hardly to be seen.
-const GLASS = 1.9;
+const GLASS = 2.7;
 // What both drawings of an eye need. tSeen: the round picture of the surroundings as a cornea mirrors it, uSeenM: turns the city to the way it was taken (sight.js); elsewhere the sky alone is mirrored.
 const SEEING = FINE + 'in vec3 vRel;' + /* glsl */`
 in vec3 vE, vI; in vec4 vC; in vec2 vU; flat in vec4 vL, vM; flat in vec3 vX, vY, vZ; flat in vec2 vNear; /* x: is this eye drawn twice, y: how much of the picture of its surroundings counts */ uniform vec3 uLightDir, uSunCol; uniform sampler2D tEnv, tSeen; uniform mat3 uSeenM; float pxEye = 0.01;
