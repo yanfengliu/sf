@@ -22,15 +22,19 @@ The limb sways in `trees/shaders.js`; `garden/small/air.js` works out the same w
 
 Three levels: under 3 m about 300,000 triangles, to 45 m 14,000, to 280 m 4,000.
 
-### The dead top where the flock sleeps
+### The poplar top where the flock sleeps
 
-`trees/roost.js`, shape in `trees/perch/poplar.js`, look in `trees/perch/bare.js`: the dead top of a Lombardy poplar in the park at the foot of Clay Street (2022, 621.5), 24 to 27 m up, seven branches without leaves on a stem that comes out of the living crown. The living tree below is one of the tree library; `roost.js` stands it up itself as long as the city's own list (`regions/embarcadero/trees.js`) has none in that place.
+`trees/roost.js`, shape in `trees/perch/poplar.js`, look in `trees/perch/bare.js`: the top of a Lombardy poplar in the park at the foot of Clay Street (2022, 621.5), 24 to 27 m up, seven branches that storms have bent out level, on a stem that comes out of the crown. The living tree below is one of the tree library; `roost.js` stands it up itself as long as the city's own list (`regions/embarcadero/trees.js`) has none in that place.
 
 `roost.seats` are sixteen places for birds with the direction each one faces, `roost.seat(s, clock)` and `roost.birds([{ s, kg, come, leave }])` are the same as with the other branch. The first figure of `s` is the branch, the rest the metres along it: 11.477 is the seat of the hero of the film, 11.745 that of its mate. A bird that lands makes its branch dip 45 mm for a moment and 15 mm at rest; the others feel nothing.
 
 `free()` in `poplar.js` keeps twigs away from the birds, from the lens that comes along z 622 from the west, and from the way a bird flies in from the south-east (`LANDING`). `tools/smalltest.mjs` checks all three, and that every seat is level within 12.5 degrees and smooth for 5 cm.
 
 Where a branch leaves the stem the skins of both are pulled onto one rounded surface (`weld()`), so that there is no crease.
+
+It is June, so the top is in full leaf. `trees/perch/crown.js` hangs about 4,300 leaves on the younger twigs, twenty numbers each; the card draws a leaf from these numbers (`poplarleaf.js`, `leaves.js`) and picks one of three meshes for each leaf by its own distance. A poplar's stalk is flat, so its leaves tremble across the wind before the twig moves at all. Leaves keep out of the way of birds, of the lens along z 622, of a landing bird and of the window behind the hero in which the clock tower and the bridge stand (`LENS`); `tools/smalltest.mjs` checks all of it.
+
+`roost.more` are 27 more places for the flock, found by the same rules on every branch that is thick and level enough: many of them a hand's breadth apart, so that pairs can sit pressed together.
 
 ### What the two branches share
 

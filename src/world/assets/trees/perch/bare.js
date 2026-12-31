@@ -1,23 +1,10 @@
 // How the dead top of a poplar looks from a hand's breadth (../roost.js): grey wood, silver where the weather gets at it, with long cracks from drying; what is left of the bark lies on it in olive scales; lichen on everything that looks up. Lengths inside are millimetres.
 // The noise, the lichen and the way a height becomes a slope are those of the living branch, skin.js.
 import { DITHER, RELIEF, SLOPE } from './skin.js';
+import { SWAY } from './sway.js';
 
-export const BOUGHS_AT_MOST = 8;
-const SWAY = /* glsl */`
-uniform mat4 uClip; uniform vec3 uLean[2], uOwn[${BOUGHS_AT_MOST * 2}]; uniform vec2 uGusts; uniform float uFoot, uFade; flat out float vFade;
-#ifndef SHADOW
-uniform mat4 uNow, uWas;
-#endif
-vec3 twigs(float ph, float t, float g) { float a = ph * 6.2831853; vec3 dir = vec3(uWind.x, 0.0, uWind.y), side = vec3(-uWind.y, 0.0, uWind.x); return (dir * (0.3 + 0.4 * sin(t * 4.9 + a) + 0.2 * sin(t * 9.1 + a * 2.3)) + side * (0.4 * sin(t * 5.7 + a * 1.7) + 0.2 * sin(t * 11.3 + a)) + vec3(0.0, 0.35 * sin(t * 6.3 + a * 1.3), 0.0)) * g * 0.007; }
-// w: share of the branch's own bend, of its twig's, phase of the twig, number of the branch. i: 0 now, 1 one picture ago
-vec3 swing(vec3 p, vec4 w, int i, float t) { float h = max(0.0, p.y + uFoot); return uLean[i] * (0.0010 * h * h / (1.0 + 0.09 * h)) + uOwn[int(w.w + 0.5) + i * ${BOUGHS_AT_MOST}] * w.x + twigs(w.z, t, i == 0 ? uGusts.x : uGusts.y) * w.y; }
-void stand(vec3 now, vec3 was, vec3 n) {
-  vFade = uFade; gl_Position = uClip * vec4(now, 1.0);
-#ifndef SHADOW
-  vWorld = now; vN = n; vCur = uNow * vec4(now, 1.0); vPrv = uWas * vec4(was, 1.0);
-#endif
-}
-`;
+export { BOUGHS_AT_MOST } from './sway.js';
+
 // m: place on the straightened stick, r: its radius, high: how far this side looks up, px: size of a pixel
 const DEAD = RELIEF + /* glsl */`
 struct Dead { float h, bare, edge, gap, crack, grain, stain, streak; Bark b; };

@@ -1,6 +1,7 @@
-// Builds the wood one can look at from a hand's breadth away from the page: the branch of ../perch.js or the dead top of the poplar, ../roost.js. Three levels one after the other, joined into one set of buffers.
+// Builds the wood one can look at from a hand's breadth away from the page: the branch of ../perch.js or the top of the poplar, ../roost.js, with its leaves. Three levels one after the other, joined into one set of buffers.
 import { branch } from './grow.js';
 import { top } from './poplar.js';
+import { crown, meshes } from './crown.js';
 
 const SIZE = { P: 3, N: 3, S: 4, W: 4, K: 4, L: 2, A: 4, V: 4 };
 export function pack(levels) {
@@ -13,4 +14,4 @@ export function pack(levels) {
   }
   return [out, share];
 }
-if (typeof WorkerGlobalScope !== 'undefined') self.onmessage = ({ data }) => { const t = performance.now(), levels = [0, 1, 2].map(data === 'roost' ? top : branch), [out, share] = pack(levels); out.leaves = levels[2].leaves; out.ms = performance.now() - t; self.postMessage(out, share); };
+if (typeof WorkerGlobalScope !== 'undefined') self.onmessage = ({ data }) => { const t = performance.now(), levels = [0, 1, 2].map(data === 'roost' ? top : branch), [out, share] = pack(levels); out.leaves = levels[2].leaves; if (data === 'roost') { const c = crown(), m = meshes(); out.crown = { rows: c.rows, meshes: m }; share.push(c.rows.buffer, ...m.flatMap(x => [x.G.buffer, x.I.buffer])); } out.ms = performance.now() - t; self.postMessage(out, share); };

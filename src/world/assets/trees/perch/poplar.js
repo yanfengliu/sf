@@ -1,4 +1,4 @@
-// The dead top of the poplar the parrots sleep on by the Embarcadero, ../roost.js: a bare stem that stands three metres out of its own leaves, with seven branches that bend out level, stubs of others, and rising shoots with twigs of their own, many broken off.
+// The top of the poplar the parrots sleep on by the Embarcadero, ../roost.js: an old stem with seven branches that storms have bent out level, stubs of others, and rising shoots with twigs of their own, some broken off; the younger ones carry the leaves (crown.js).
 // Metres from ORIGIN, x east, y up, z south. No three.js in here: tools/smalltest.mjs builds it in Node.
 import { rng, clamp, sat, mix, smooth, add, sub, mul, dot, len, norm, orth, rotAbout, noise } from '../util.js';
 import { dice, seedAt } from '../shape.js';
@@ -42,7 +42,8 @@ const FORK = curve(P([[2021.60, 24.265, 621.30], [2021.50, 24.40, 621.18], [2021
 let room = null; export const free = () => room ??= [...SEATS.flatMap(s => { const a = at(s.s).axis, f = s.faces * Math.PI / 180, back = [-Math.sin(f), 0, Math.cos(f)]; return [[add(a, [0, 1, 0], 0.05), add(a, [0, 1, 0], 0.19), 0.085], [add(a, back, 0.03), add(add(a, back, 0.11), [0, 1, 0], -0.15), 0.045]]; }), ...[[[2013.5, 24.56, 622], [2021.05, 24.56, 622], 0.26], ...LANDING.slice(1).map((q, i) => [LANDING[i], q, 0.23])].map(([a, b, r]) => [...P([a, b]), r])];
 // The way the hero comes in on, down from the south-east: nothing stands within 23 cm of it but the branch it lands on
 export const LANDING = [[2023.6, 26.35, 625.4], [2022.5, 25.75, 623.95], [2021.75, 25.28, 622.85], [2021.40, 24.86, 622.12]];
-const away = (p, [a, b, r]) => { const d = sub(b, a), t = sat(dot(sub(p, a), d) / Math.max(1e-9, dot(d, d))); return len(sub(p, add(a, d, t))) - r; }, clears = (pts, r) => pts.every(p => free().every(q => away(p, q) > r));
+const away = (p, [a, b, r]) => { const d = sub(b, a), t = sat(dot(sub(p, a), d) / Math.max(1e-9, dot(d, d))); return len(sub(p, add(a, d, t))) - r; };
+export const clears = (pts, r) => pts.every(p => free().every(q => away(p, q) > r));
 
 // Shoots: long thin twigs, one every hand's breadth, to the left and to the right in turn, all of them turning upwards, each with a few twigs of its own. b: { c, r(s), from: where the first one stands, seats }
 function shoots(b, seed) {
@@ -66,25 +67,36 @@ function weld(M, own, [from, to], reach, other, guess, K) { // the corners from.
   }
 }
 
+// All limbs, with the thinner one that goes on to the north: i: number of the branch, c: its way, R(s): its thickness, own(s): how it moves there (see top below), and the shoots that stand on it. Worked out once: the wood and the leaves (crown.js) hang on the same.
+let all = null; export function limbs() {
+  if (all) return all;
+  const L = BOUGHS.map(b => ({ i: b.i, c: b.c, r: b.r, offset: b.i * 4.5, R: s => b.r(s) * swell(b, s) * (b.i ? 1 + 0.22 * Math.exp(-s / (b.r(0) * 2.2)) : 1), own: s => [b.i ? bend(b, s) : 0, 0, 0, b.i], seats: SEATS.filter(s => s.on === b.i).map(s => s.s - 10 * b.i), from: b.i ? b.c.L * 0.20 : 2.75, wide: b.i ? 1 : 2.2, tip: b.tip, knots: KNOTS[b.i], at: b.i ? 0.02 : 0 })), root = skinOf(L[1], FORK.at(0).p, 0.7).s, share = bend(BOUGHS[1], root);
+  L.push({ i: 1, c: FORK, r: s => line(FORK_R, s / FORK.L) * 0.001, offset: 36.5, R: s => line(FORK_R, s / FORK.L) * 0.001 * (1 + 0.25 * Math.exp(-s / 0.02)), own: s => [share + 0.30 * sat(s / FORK.L) ** 2, 0, 0, 1], from: 0.14, wide: 1, knots: [], at: 0.004, fork: true, root });
+  for (const b of L) { b.shoots = [...shoots(b, 7000 + (b.fork ? 9 : b.i) * 37), ...shoots({ ...b, from: b.i ? b.from * 0.6 : 2.60, wide: b.i ? 0.62 : 0.9 }, 7500 + (b.fork ? 9 : b.i) * 41).map(n => ({ ...n, soft: true, broken: false }))]; for (const n of b.shoots) { n.foot = b.own(n.s).slice(); n.foot[2] = n.ph; n.k = (n.long / 0.4) ** 1.3; n.own = x => n.k * sat(x / n.c.L) ** 2; for (const t of n.kids) t.own = x => n.own(t.x) + 0.35 * (t.c.L / 0.12) * sat(x / t.c.L) ** 2; } }
+  return all = L;
+}
+// Room for the rest of the flock: pairs a hand's breadth apart on every branch that is thick and level enough, wherever no twig is in the way. The wood is as it is; only the leaves make room for them.
+const roomy = (k, s) => { const b = BOUGHS[k], f = b.c.at(s), r = b.r(s); if (r < 0.0045 || r > 0.017 || Math.abs(f.T[1]) > 0.50 || s < 0.25) return false; const a = add(f.p, [0, 1, 0], 0.045), z = add(f.p, [0, 1, 0], 0.17); if (SEATS.some(q => len(sub(at(q.s).axis, f.p)) < 0.105)) return false; if (way0.some(q => away(add(f.p, [0, 1, 0], 0.09), q) < 0.06)) return false; for (const l of limbs()) for (const n of l.shoots) { if (len(sub(n.c.at(0).p, f.p)) > n.c.L + 0.5) continue; for (const c of [n.c, ...n.kids.map(t => t.c)]) for (let x = 0; x <= c.L; x += 0.02) if (away(c.at(x).p, [a, z, 0.042]) < 0) return false; } for (const o of BOUGHS) if (o !== b) for (let x = 0; x <= o.c.L; x += 0.03) if (away(o.c.at(x).p, [a, z, 0.05]) < 0) return false; return true; };
+const way0 = [[[2013.5, 24.56, 622], [2021.05, 24.56, 622], 0.26], ...LANDING.slice(1).map((q, i) => [LANDING[i], q, 0.23])].map(([a, b, r]) => [...P([a, b]), r]);
+export const MORE = (() => { const q = rng(5151), out = []; for (let k = 1; k < BOUGHS.length; k++) { let last = -1; for (let s = 0.25; s < BOUGHS[k].c.L - 0.12; s += 0.01) { if (s - last < 0.10 || out.some(o => o.on !== k && len(sub(at(o.s).axis, BOUGHS[k].c.at(s).p)) < 0.13) || !roomy(k, s)) continue; const T = BOUGHS[k].c.at(s).T, h = Math.atan2(T[0], -T[2]) * 57.29578, side = q() < 0.72 ? 1 : -1, w = [h + 90, h - 90].map(x => ((x % 360) + 360) % 360).sort((a, b) => Math.abs(((a - 275 + 540) % 360) - 180) - Math.abs(((b - 275 + 540) % 360) - 180)); out.push({ on: k, s: 10 * k + s, faces: Math.round(w[side > 0 ? 0 : 1] + q.s(14) + 360) % 360 }); last = s; } } return out; })();
 // fine: 2 for the lens, 1 from three metres on, 0 for a distance where a twig is a stroke. W: share of the branch's bend, of the twig's own, its phase, number of the branch
 export function top(fine = 2) {
   const wood = new Pile('P', 'N', 'S', 'W', 'K', 'L'), hero = SEATS[0].s - 10; let part = 40;
   const lumps = (o, k = 1) => (s, a) => 1 + k * 0.05 * noise(s * 13 + o, Math.cos(a) * 0.9, Math.sin(a) * 0.9 + 3) + k * 0.028 * noise(s * 49 + o, Math.cos(a) * 1.9 + 7, Math.sin(a) * 1.9);
   // the scars of every spring stand round a twig like rings
   const rings = (L, seed) => { const q = rng(Math.round(seed * 7) + 3), at = []; for (let x = q.r(0.02, 0.07); x < L; x += q.r(0.03, 0.11)) at.push([x, q.r(0.12, 0.34)]); return x => { let k = 1; for (const [y, h] of at) { const d = (x - y) / 0.0022; if (d > -3 && d < 3) k += h * Math.exp(-d * d); } return k; }; };
-  const twig = (c, r0, foot, seed, own, { broken = false, R = 0, rough = 1 } = {}) => { const here = part, ring = fine > 1 ? rings(c.L, seed) : () => 1; part += c.L + 0.07; stick(wood, c, { r: x => mix(r0, r0 * (broken ? 0.62 : 0.34), sat(x / c.L)) * (1 + 0.9 * Math.exp(-Math.max(0, x - R) / (r0 * 1.6))) * ring(x), from: R * 0.35, step: [0.14, 0.032, 0.0045][fine], sides: [3, 5, r0 > 0.0022 ? 14 : 9][fine], sway: x => [foot[0], own(x), foot[2], foot[3]], offset: here, bump: fine > 1 ? lumps(here, 0.8 * rough) : null, tip: fine > 1 && broken ? 'break' : 'point', age: () => 0 }); };
-  const limbs = BOUGHS.map(b => ({ i: b.i, c: b.c, r: b.r, offset: b.i * 4.5, R: s => b.r(s) * swell(b, s) * (b.i ? 1 + 0.22 * Math.exp(-s / (b.r(0) * 2.2)) : 1), own: s => [b.i ? bend(b, s) : 0, 0, 0, b.i], seats: SEATS.filter(s => s.on === b.i).map(s => s.s - 10 * b.i), from: b.i ? b.c.L * 0.20 : 2.75, wide: b.i ? 1 : 2.2, tip: b.tip, knots: KNOTS[b.i], at: b.i ? 0.02 : 0 })), h = limbs[1], root = skinOf(limbs[1], FORK.at(0).p, 0.7).s, share = bend(BOUGHS[1], root);
-  limbs.push({ i: 1, c: FORK, r: s => line(FORK_R, s / FORK.L) * 0.001, offset: 36.5, R: s => line(FORK_R, s / FORK.L) * 0.001 * (1 + 0.25 * Math.exp(-s / 0.02)), own: s => [share + 0.30 * sat(s / FORK.L) ** 2, 0, 0, 1], from: 0.14, wide: 1, knots: [], at: 0.004, fork: true });
-  const spans = [];
-  for (const b of limbs) {
+  // soft: this year's, smooth, and so thin among its leaves that fewer corners do
+  const twig = (c, r0, foot, seed, own, { broken = false, R = 0, rough = 1, soft = false } = {}) => { const here = part, ring = fine > 1 && !soft ? rings(c.L, seed) : () => 1; part += c.L + 0.07; stick(wood, c, { r: x => mix(r0, r0 * (broken ? 0.62 : 0.34), sat(x / c.L)) * (1 + 0.9 * Math.exp(-Math.max(0, x - R) / (r0 * 1.6))) * ring(x), from: R * 0.35, step: [0.14, soft ? 0.045 : 0.032, soft ? 0.010 : 0.0045][fine], sides: [3, soft ? 4 : 5, soft ? 7 : r0 > 0.0022 ? 14 : 9][fine], sway: x => [foot[0], own(x), foot[2], foot[3]], offset: here, bump: fine > 1 && !soft ? lumps(here, 0.8 * rough) : null, tip: fine > 1 && broken ? 'break' : 'point', age: () => soft ? 1 : 0 }); };
+  const L = limbs(), h = L[1], root = L.at(-1).root, spans = [];
+  for (const b of L) {
     const start = wood.n, shape = { r: b.R, sway: b.own, bump: fine ? lumps(b.offset * 1.55) : null, offset: b.offset, age: () => 0 };
     if (fine > 1 && b === h) { const a = Math.max(0.1, hero - 0.62), z = Math.min(b.c.L - 0.05, hero + 0.62); let last = stick(wood, b.c, { ...shape, from: b.at, to: a, step: 0.006, sides: 48, tip: 'none' }); last = stick(wood, b.c, { ...shape, from: a, to: z, step: 0.0026, sides: 48, first: last, tip: 'none' }); stick(wood, b.c, { ...shape, from: z, step: 0.005, sides: 48, first: last, tip: 'point' }); }
     else stick(wood, b.c, { ...shape, from: b.at, step: [0.14, 0.035, 0.007][fine], sides: [5, 10, b.i ? 26 : 40][fine], tip: fine > 1 ? b.tip ?? 'point' : 'point' });
     spans.push([start, wood.n]);
   }
-  if (fine) limbs.forEach((b, k) => { if (!k) return; const stem = b.fork ? h : limbs[0], own = spans[k], its = spans[b.fork ? 1 : 0], K = b.R(0) * (b.fork ? 0.8 : 1.0), s = skinOf(stem, b.c.at(0).p, b.fork ? root : clamp(b.c.at(0).p[1] + ORIGIN[1] - 20.3, 0, stem.c.L)).s; weld(wood, b, own, [0, b.R(0) * 9], stem, s, K); weld(wood, stem, its, [s - 0.16, s + 0.16], b, 0.03, K); });
+  if (fine) L.forEach((b, k) => { if (!k) return; const stem = b.fork ? h : L[0], own = spans[k], its = spans[b.fork ? 1 : 0], K = b.R(0) * (b.fork ? 0.8 : 1.0), s = skinOf(stem, b.c.at(0).p, b.fork ? root : clamp(b.c.at(0).p[1] + ORIGIN[1] - 20.3, 0, stem.c.L)).s; weld(wood, b, own, [0, b.R(0) * 9], stem, s, K); weld(wood, stem, its, [s - 0.16, s + 0.16], b, 0.03, K); });
   if (!fine) return { wood };
-  for (const b of limbs) {
+  for (const b of L) {
     for (const n of b.knots) {
       if (n.kind === 'scar') continue; const q = rng(n.seed), f = b.c.at(n.s), R = b.r(n.s); let angle = n.angle; if (n.near < 0.16) angle = Math.PI + 0.9 * Math.sin(n.angle); // below where birds sit close by
       const o = add(mul(f.A, Math.cos(angle)), f.B, Math.sin(angle)), T0 = norm(add(add(o, f.T, 0.75), [0, 1, 0], b.i ? 0.10 : 0.5)), long = n.kind === 'spur' ? q.r(0.008, 0.035) : q.r(0.015, 0.09) * (b.i ? 1 : 2.2), r0 = Math.min(R * 0.62, n.kind === 'spur' ? q.r(0.0020, 0.0032) : q.r(0.0028, 0.0060) * (b.i ? 1 : 1.6)), pts = [f.p, add(f.p, T0, R * 1.5)], m = Math.max(2, Math.round(long / 0.03)); let d = T0, p = pts[1];
@@ -92,10 +104,7 @@ export function top(fine = 2) {
       if (fine < 2 && long < 0.03) continue; const c = curve(pts, f.T, 0.003), foot = b.own(n.s), here = part, spur = n.kind === 'spur'; part += c.L + 0.07; const ring = x => spur ? 1 + 0.16 * Math.max(0, Math.sin(x * 2100 + n.seed)) ** 3 + 0.35 * smooth(c.L - 0.006, c.L, x) : 1;
       stick(wood, c, { r: x => mix(r0, spur ? r0 * 0.5 : r0 * 0.86, sat(x / c.L)) * (1 + 0.8 * Math.exp(-Math.max(0, x - R) / (r0 * 1.5))) * ring(x), from: R * 0.35, step: fine > 1 ? (spur ? 0.0014 : 0.004) : 0.03, sides: fine > 1 ? (spur ? 10 : 16) : 5, sway: () => [foot[0], 0, 0, b.i], offset: here, bump: fine > 1 ? lumps(here, 0.8) : null, tip: fine > 1 && !spur ? 'break' : 'point', age: () => 0 });
     }
-    for (const n of shoots(b, 7000 + (b.fork ? 9 : b.i) * 37)) {
-      const foot = b.own(n.s).slice(); foot[2] = n.ph; const k = (n.long / 0.4) ** 1.3, own = x => k * sat(x / n.c.L) ** 2; twig(n.c, n.r0, foot, n.ph * 999, own, { broken: n.broken, R: b.r(n.s) });
-      for (const t of n.kids) twig(t.c, n.r0 * 0.62, foot, t.seed, x => own(t.x) + 0.35 * (t.c.L / 0.12) * sat(x / t.c.L) ** 2, { broken: t.seed % 1 < 0.3, R: n.r0 * 0.7, rough: 0.6 });
-    }
+    for (const n of b.shoots) { twig(n.c, n.r0, n.foot, n.ph * 999, n.own, { broken: n.broken, R: b.r(n.s), soft: n.soft }); for (const t of n.kids) twig(t.c, n.r0 * 0.62, n.foot, t.seed, t.own, { broken: !n.soft && t.seed % 1 < 0.3, R: n.r0 * 0.7, rough: 0.6, soft: n.soft }); }
   }
   return { wood };
 }

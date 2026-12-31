@@ -1,4 +1,5 @@
 // node tools/smalltest.mjs        the smallest things of the city, without a browser: src/world/assets/garden/small.js and the two places where the parrots sleep, src/world/assets/trees/{perch,roost}.js
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import * as THREE from 'three';
 import { frame } from '../src/engine/materials.js';
 import { grow } from '../src/world/assets/trees/species.js';
@@ -6,6 +7,7 @@ import { Perch } from '../src/world/assets/trees/perch.js';
 import { LIMB, ORIGIN, SEATS, TREE, branch, main, seat, thick } from '../src/world/assets/trees/perch/grow.js';
 import { Roost } from '../src/world/assets/trees/roost.js';
 import * as Poplar from '../src/world/assets/trees/perch/poplar.js';
+import { PER, crown, meshes } from '../src/world/assets/trees/perch/crown.js';
 import { gust, limbAt, leanAt, vnoise } from '../src/world/assets/garden/small/air.js';
 import { hydrangeaLods, skeleton } from '../src/world/assets/garden/hydrangea.js';
 import { head as build } from '../src/world/assets/garden/small/flower.js';
@@ -19,7 +21,10 @@ import { lost } from '../src/world/assets/garden/small/dew.js';
 import { FOOT, HALF, LONG, flowers, outline, spot } from '../src/world/assets/garden/small/petal.js';
 
 let n = 0, bad = 0; const ok = (what, good, more = '') => { n++; if (!good) { bad++; console.log('FAIL', what, more); } }, near = (a, b, e) => Math.abs(a - b) <= e, dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i])), t0 = performance.now();
+// Three parts side by side, each in a thread of its own.
+if (isMainThread) { const sums = await Promise.all(['wood', 'bee', 'dew'].map(part => new Promise((done, no) => { const w = new Worker(new URL(import.meta.url), { workerData: part }); w.once('message', done); w.once('error', no); }))); for (const q of sums) { n += q.n; bad += q.bad; } console.log(`${bad ? 'smalltest: ' + bad + ' of ' + n + ' checks failed' : 'smalltest: ' + n + ' checks passed'} in ${Math.round(performance.now() - t0)} ms`); process.exit(bad ? 1 : 0); }
 
+if (workerData === 'wood') {
 // ---- The branch
 { // it grows out of the limb where the limb is: the corners in perch/grow.js are those of the tree itself
   const { pos, uv, dat } = grow(TREE.kind, TREE.k).bark[0], c = Math.cos(TREE.yaw), s = Math.sin(TREE.yaw), at = i => { const x = pos[i * 3] * TREE.wide, y = pos[i * 3 + 1] * TREE.tall, z = pos[i * 3 + 2] * TREE.wide; return [x * c + z * s + TREE.foot[0] - ORIGIN[0], y + TREE.foot[1] - ORIGIN[1], -x * s + z * c + TREE.foot[2] - ORIGIN[2]]; };
@@ -48,6 +53,16 @@ for (const fine of [0, 1, 2]) {
   const s = S[0].s, r = new Roost({}), q = new Roost({}); r.birds([{ s, kg: 0.18, come: 100, leave: 120 }]); const sink = t => q.seat(s, t).at[1] - r.seat(s, t).at[1]; ok('roost: same second, same place', dist(r.seat(s, 101.3).at, r.seat(s, 101.3).at) === 0 && sink(99.9) === 0); let deep = 0, jump = 0, was = r.seat(s, 99.9).at; for (let t = 99.9; t < 104; t += 0.001) { deep = Math.max(deep, sink(t)); const a = r.seat(s, t).at; jump = Math.max(jump, dist(a, was)); was = a; }
   ok('roost: the branch gives way as the hero lands', deep > 0.025 && deep < 0.06, `${deep}`); ok('roost: and carries it', near(sink(108), 0.015, 0.002), `${sink(108)}`); ok('roost: without a jerk', jump < 0.0012, `${jump}`); ok('roost: at rest again after it has left', Math.abs(sink(126)) < 2e-4, `${sink(126)}`); ok('roost: its neighbours on other branches feel nothing', dist(r.seat(S[2].s, 100.2).at, q.seat(S[2].s, 100.2).at) === 0);
 }
+// ---- The leaves of the roost: every one hangs on its twig, out of the way of the birds, of the lens and of what the lens wants to see
+{
+  const { rows, n: many, ball } = crown(), O = Poplar.ORIGIN, unit = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, plus = (a, b, k) => a.map((x, i) => x + b[i] * k), to = (p, [a, b, r]) => { const d = b.map((x, i) => x - a[i]), l = d.reduce((s, x) => s + x * x, 0), t = Math.min(1, Math.max(0, p.reduce((s, x, i) => s + (x - a[i]) * d[i], 0) / (l || 1))); return dist(p, plus(a, d, t)) - r; };
+  const birds = [...Poplar.SEATS, ...Poplar.MORE].map(s => { const a = Poplar.at(s.s).axis; return [plus(a, [0, 1, 0], 0.05), plus(a, [0, 1, 0], 0.16), 0.03]; }), lens = [[2013.5, 24.56, 622], [2021.05, 24.56, 622], 0].map((q, i) => i < 2 ? q.map((x, k) => x - O[k]) : q), eye = [2020.95, 24.57, 621.98].map((x, i) => x - O[i]); let inBird = 0, inLens = 9, before = 0, inView = 0, size = [9, 0];
+  for (let i = 0; i < many; i++) { const q = rows.subarray(i * PER, (i + 1) * PER), P = [...q.slice(0, 3)], out = [...q.slice(4, 7)], way = unit(plus(out.map(x => x * (1 - q[11])), [0, -1, 0], q[11])), end = plus(plus(P, out, 0.55 * q[7]), way, 0.45 * q[7]), mid = plus(end, way, q[12] * 0.45), tip = plus(end, way, q[12]); size = [Math.min(size[0], q[12]), Math.max(size[1], q[12])]; for (const p of [end, mid, tip]) { if (birds.some(b => to(p, b) < 0)) inBird++; const d = to(p, lens); inLens = Math.min(inLens, d); if (p === mid && d < 0.55) before++; } const v = mid.map((x, k) => x - eye[k]), h = Math.atan2(v[0], -v[2]) * 57.3, up = Math.atan2(v[1], Math.hypot(v[0], v[2])) * 57.3; if (v[0] > 0.02 && h > 63 && h < 103 && up > -7 && up < 19) inView++; }
+  ok('leaves: whole numbers', rows.every(Number.isFinite) && many > 3000 && many < 7000, `${many}`); ok('leaves: none where a bird sits', inBird === 0, `${inBird}`); ok('leaves: the way of the lens is free, some stand beside it', inLens > 0.22 && before > 8, `${inLens.toFixed(2)} ${before}`); ok('leaves: the lights behind the hero are free', inView === 0, `${inView}`); ok('leaves: as large as in life', size[0] > 0.025 && size[1] < 0.075, size.join()); ok('leaves: all in one ball', ball[1] < 4.2, `${ball[1]}`);
+  const M = meshes(); ok('leaves: three meshes, each plainer', M.length === 3 && M.every((m, i) => !i || m.I.length < M[i - 1].I.length / 3) && M.every(m => m.I.every(x => x < m.G.length / 3))); ok('room for the flock', Poplar.MORE.length > 20 && Poplar.MORE.every(m => { const a = Poplar.at(m.s); return Math.abs(a.along[1]) < 0.51 && a.radius > 0.004 && a.radius < 0.02; }), `${Poplar.MORE.length}`);
+}
+}
+if (workerData === 'bee') {
 // ---- The flower heads: whole numbers, outsides out
 for (const c of [0, 1, 2]) { const g = build(c, false); for (const k of ['P', 'N', 'U', 'K', 'B', 'I']) ok(`no holes in the numbers of head ${c}: ${k}`, g[k].every(Number.isFinite)); let top = 0; for (const i of g.I) if (i > top) top = i; ok('every corner is there', top < g.P.length / 3, `${top}`); }
 // ---- A bee on the flower the film goes to: its bush as it stands in the city, the seat as the film asks for it
@@ -71,6 +86,8 @@ class Bed extends Blooms { constructor() { super({}, { flowers: [{ variant: 0, t
   const way = [f.spot(b, 40, 0, 0.5), f.spot(b, 40, 0, 1)], out = f.clear(way, 0.05); ok('a leaf in the way of a camera is left out', out.leaves > 0 && f.left.get(0).rows[40] === 1 && f.gone.length >= out.leaves, JSON.stringify(out)); f.clear(null); ok('and comes back', f.left.size === 0 && f.gone.length === 0);
   for (let c = 0; c < Leaf.SORTS; c++) for (let l = 0; l < Leaf.LEVELS; l++) { const { A, B, I } = Leaf.mesh(c, l), n = A.length / 4; let wrong = 0, small = 0; for (let t = 0; t < I.length; t += 3) { const [p, q, s] = [I[t], I[t + 1], I[t + 2]], x = (A[q * 4] - A[p * 4]) * (A[s * 4 + 1] - A[p * 4 + 1]) - (A[q * 4 + 1] - A[p * 4 + 1]) * (A[s * 4] - A[p * 4]); if (A[p * 4 + 3] || A[q * 4 + 3] || A[s * 4 + 3]) continue; small++; if (x * B[p * 4 + 3] < -1e-7) wrong++; } ok(`leaf ${c}, level ${l}: whole numbers, corners there`, A.every(Number.isFinite) && I.every(i => i < n)); ok(`leaf ${c}, level ${l}: faces outwards`, wrong <= small * 0.01, `${wrong} of ${small}`); }
 }
+}
+if (workerData === 'dew') {
 // ---- Dew: every drop lies on its petal, none in another, and no more light comes out of one than falls on it
 {
   const D = beads(2), k = D.length / NUMBERS, at = i => D.subarray(i * NUMBERS, (i + 1) * NUMBERS), by = new Map(); let off = 0, small = 1, big = 0, order = true, into = 0; for (const f of flowers(2).flowers) for (const p of f.petals) by.set(f.i * 4 + p.k, p);
@@ -80,4 +97,5 @@ class Bed extends Blooms { constructor() { super({}, { flowers: [{ variant: 0, t
   const G = glow(), cell = (GLOW.x1 - GLOW.x0) / GLOW.w * (2 * GLOW.y / GLOW.h); for (const j of [0, 5, 10]) { let sum = 0; for (let i = 0; i < GLOW.w * GLOW.h; i++) sum += (G[j * GLOW.w * GLOW.h + i] / 255) ** 2 * GLOW.most * cell; const falls = Math.PI * Math.hypot(sunOf(j)[2], 0.9 * sunOf(j)[0]); ok(`dew: light through a drop, sun ${j}`, sum < falls * 1.03 && sum > falls * 0.45, `${sum.toFixed(2)} of ${falls.toFixed(2)}`); }
   ok('dew: whole at half past seven, gone at ten, back before dawn', lost(7.42) === 0 && lost(10) > 2.1 && lost(12) > 2.1 && lost(4.99) < 0.05 && lost(23) > lost(2) && lost(21.95) > 2.1 && lost(8.6) > 0.1 && lost(8.6) < 1, [7.42, 8.6, 10, 21.95, 23, 2, 4.99].map(lost).join());
 }
-console.log(`${bad ? 'smalltest: ' + bad + ' of ' + n + ' checks failed' : 'smalltest: ' + n + ' checks passed'} in ${Math.round(performance.now() - t0)} ms`); process.exit(bad ? 1 : 0);
+}
+parentPort.postMessage({ n, bad });
