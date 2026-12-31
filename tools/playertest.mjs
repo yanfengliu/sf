@@ -1,6 +1,6 @@
 // The player of films (src/app/film/index.js) without a browser, in a city that is only made up: node tools/playertest.mjs
 // Whoever changes a film while it stands still or is on its way somewhere, closes it halfway or breaks off a measurement gets what they asked for and nothing left over from before. The pictures of a film of one take follow one another evenly across its chapters.
-import * as THREE from 'three'; import { Film } from '../src/app/film/index.js'; import { CLOCK, filmOf, mark, pictures } from '../src/app/film/plan.js'; import { Streets, TICK } from '../src/world/assets/folk/streets.js';
+import * as THREE from 'three'; import { Film } from '../src/app/film/index.js'; import { CLOCK, filmOf, mark, pictures } from '../src/app/film/plan.js'; import { Streets, TICK } from '../src/world/assets/folk/streets.js'; import { dropLeaving } from '../src/world/life/residents.js';
 let bad = 0, asked = 0; const ok = (what, yes, more = '') => { asked++; if (!yes) { bad++; console.log(`WRONG  ${what} `, more); } }, near = (a, b, e = 1e-9) => Math.abs(a - b) <= e, nap = ms => new Promise(ok => setTimeout(ok, ms));
 
 // ---- a page and a city that note what is done to them
@@ -39,5 +39,8 @@ const plan = (house, more = {}) => ({ size: [1600, 900], fps: 24, samples: 2, sh
 // ---- where a walker of a film is
 { const S = new Streets(), v = 1.3, walker = (startAt, prompt) => { const p = { startAt, prompt, x: 0, y: 0, z: 0, h: 0, w: { st: { speed: v }, routes: [{ L: 1e3 }], d: 0, start(d) { this.d = d; }, where() {} } }; return p; }, A = walker(20, true), B = walker(20, false); S.walkers = [A, B]; S.stands = []; S.simT = null; S.tick = () => { for (const p of S.walkers) p.w.d += v * TICK; }; const go = T => { if (S.simT === null || T > S.simT + 3) S.rewind(T); while (S.simT <= T) { S.sharpStart(T); S.tick(S.simT); S.simT += TICK; } };
   go(500); ok('a walker of a film is where the film says at the moment of a jump', near(A.w.d, 20, 2 * v * TICK), A.w.d); ok('those who live in the city have walked ten seconds by then', near(B.w.d, 20 + S.lead * v, 3 * v * TICK), B.w.d); go(502); ok('from then on they walk', near(A.w.d, 20 + 2 * v, 3 * v * TICK), A.w.d); }
+
+// ---- a film may set the city's clock back
+{ const F = { top: 4, on: [1, 1, 1, 0], a1: [1790.2, 1e300, 900, 1790] }; dropLeaving(F, CLOCK); ok('whoever was just leaving is gone and does not stand there until that second comes round again', F.a1[0] < CLOCK - 1 && F.a1[1] === 1e300 && F.a1[2] === 900 && F.a1[3] === 1790, F.a1); }
 
 console.log(bad ? `${bad} of ${asked} wrong` : `${asked} right`); process.exit(bad ? 1 : 0);

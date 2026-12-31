@@ -54,6 +54,9 @@ export function settleSlots(F, clock) {
   }
 }
 
+// A film may set the city's clock back. Whoever had been told to go by the old clock would then stand still until that moment comes round again: they go at once.
+export function dropLeaving(F, clock) { for (let s = 0; s < F.top; s++) if (F.on[s] && F.a1[s] < 1e300 && F.a1[s] > clock) F.a1[s] = clock - 9; }
+
 export async function residents(sf, engine, crowd, under) {
   const visits = new Guests();
   let floors = null; const foot = (x, z) => { const y = floors ? floors.at(x, z) : NaN; return y === y ? y : under(x, z); }; // on Pier 39 the boards count
@@ -65,7 +68,7 @@ export async function residents(sf, engine, crowd, under) {
   const look = () => { const e = engine.camera.matrixWorld.elements, h = hyp(e[8], e[10]); return h < 0.45 ? null : { x: -e[8] / h, z: -e[10] / h, zoom: engine.camera.projectionMatrix.elements[5] / 2.1445, wide: Math.cos(Math.min(3.1, Math.atan(1 / engine.camera.projectionMatrix.elements[0]) / h + 0.12)) }; }, at = clock => { const c = engine.camera.position; W.postMessage({ at: { T: base.T + clock - base.clock, x: c.x, z: c.z, look: look(), half: [C?.half ?? 0, B?.half ?? 0] } }); };
   // From the page's hour to seconds after four in the morning, and the day that began then.
   const moment = () => { const h = sf.time ?? 10.4, day = sf.day ?? 179, early = h < 4; return { T: ((h + 20) % 24) * HOUR, day: early ? day - 1 : day }; };
-  const jump = clock => { const { T, day } = moment(), wd = weekday(day), d = dayFor(about.days, day, wd === 0 || wd === 6 || day === 185); if (d === undefined) return; const cam = engine.camera.position; base = { T, clock, day: d }; F.day = day; visits.rows = null; epochs.set(++epoch, clock); if (epochs.size > 6) epochs.delete(epoch - 6); W.postMessage({ jump: { day: d, T, x: cam.x, z: cam.z, off: clock - T, epoch } }); play.away(); C?.away(clock); B?.away(clock); Y?.away(clock); last = clock; };
+  const jump = clock => { const { T, day } = moment(), wd = weekday(day), d = dayFor(about.days, day, wd === 0 || wd === 6 || day === 185); if (d === undefined) return; const cam = engine.camera.position; base = { T, clock, day: d }; F.day = day; visits.rows = null; epochs.set(++epoch, clock); if (epochs.size > 6) epochs.delete(epoch - 6); W.postMessage({ jump: { day: d, T, x: cam.x, z: cam.z, off: clock - T, epoch } }); if (clock < last) dropLeaving(F, clock); play.away(); C?.away(clock); B?.away(clock); Y?.away(clock); last = clock; };
   // Heights: the helper knows the sills of doors, the ground is known here. A number below -9000 hides how far up to the sill somebody is.
   const level = (y, x, z) => { if (y === y && y > -9000) return y; const g = foot(x, z); if (y !== y) return g; const n = Math.round(-y - 10000), w = Math.floor(n / 1000), sill = n - w * 1000 - 100; return g + (sill - g) * w / 999; };
   // Where the ground leaps like a wall between the two ends of a step (a terrace whose stairs nobody has built), nobody climbs through the air: they walk up to its foot, fade and appear on top. distant.js shows every piece that way that is steeper than any stairs. Here: at which share of the way the leap is, and the heights before and behind it.
