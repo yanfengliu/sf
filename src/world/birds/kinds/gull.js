@@ -62,6 +62,6 @@ export const GULL = {
   look: { through: [0.300, 0.280, 0.250], shafts: 0.1, tips: [0.020, 0.018, 0.018], inside: [0.090, 0.093, 0.102], inner: [0.10, 0.45], below: [0.34, 0.34, 0.35], own: 1, iris: [[0.50, 0.42, 0.16], [0.44, 0.36, 0.13]], pale: [0.735, 0.725, 0.705], young: { quill: [0.060, 0.047, 0.038], from: 0.75, horn: [0.030, 0.024, 0.022] } },
   // wings raised at the shoulder and bent down at the wrist: the bow of a gull that sails
   beat: 3.2, speed: 11.5, stroke: [44, -26], half: 0.42, glides: { beats: [3, 8], every: 6.4 }, sail: { flap: 9, lift: -15, arm: 0.05, hand: 0.10, load: 0.38 },
-  perch: { pitch: 9, at: [0, 152, -10], head: [0, 262, 92], feet: 27, lean: 6 }, flight: { pitch: 3, head: [0, 25, 146], level: 0.9 },
+  perch: { pitch: 9, at: [0, 152, -10], head: [0, 238, 98], feet: 27, lean: 6 }, flight: { pitch: 3, head: [0, 24, 129], level: 0.9 },
   grip: 40, stride: 170, young: 0.25, // one in four is not yet white
 };
