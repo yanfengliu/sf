@@ -36,6 +36,7 @@ The first is quick and small (960 by 540, 30 pictures a second), with twelve pic
 | `speed` | of the city: 0.1 is slow motion, 60 lets a minute pass in a second |
 | `hour` | moves the sun by itself, whatever the city's clock says |
 | `roll`, `ev`, `shutter` | lean in degrees, brighter or darker in stops, blur of movement (0 freezes it) |
+| `hold`, `lift` | 0 to 1: bring down what is much brighter than the middle of the picture and bring up what is much darker, the way a grader keeps the street behind a window. A room by day about 0.6 and 0.25, lit windows at dusk 0.45 and 0.15, a street 0.2 and 0.2. Above 0.8 a picture looks flat |
 
 Lens, aperture, speed and the rest run smoothly from point to point and never beyond what you wrote. The path of the camera is a curve through its points.
 
@@ -66,13 +67,15 @@ Lens, aperture, speed and the rest run smoothly from point to point and never be
 | `cast` in the film | who is on a way of their own: `"cab": { "kind": "powell", "path": "hyde", "t": 25, "from": 27.44, "through": "west" }` drives the way of that name and is at its second 27.44 when the film is at 25. A `path` can also be a list of points `{ "t": 3, "at": [x, y, z] }`. Kinds: the cars and `powell` (`src/world/assets/cars/staged.js` says what else they take), birds (`src/world/birds`), `person`, and `ghost`: nobody at all, only a place that moves, to try a way before its driver exists |
 | ways of the cast | a point of a way can be tied like a point of the camera: `"on": "cab"` for a bird that flies through the cable car. `"on": "camera"` counts from the lens: [0.3, 0.1, -3] is 3 m ahead, a little to the right. So a bird leads the camera round every corner, whatever is changed later. Whoever is tied to somebody stands behind them in the list |
 | `pace`, `from`, `to`, `calm` of a bird | `"pace": 0.6`: it lives with the city in slow motion, but never faster than 0.6 of the film, or its wings would hum when the city runs five times as fast. `from`, `to`: between which seconds it is there. `calm`: how still it holds its head, 0 to 1, or `[[0, 1], [2.4, 1], [3, 0]]`. `leave` and `land`, each with its second `t`, say where it sits before and after: `{ "t": 3.5, "branch": "perch", "s": 1.5 }` or a place with `at`, `ahead` and `along` |
+| `pose` of a bird | `{ "lid": [[0, 1], [0.15, 1], [0.6, 0]], "pupil": [[0, 0.95], [1.1, 0.4]] }`: a lid opens, a pupil tightens, at these seconds of the film. Also `beak`, `ruffle`, `turn`, `nod` and the other words of [birds.md](birds.md). A camera point `"on": "hero.eye-left"` is tied to that eye: [0, 0, -0.055] is 5.5 cm straight before it |
 | `flower`, `bee` | `"kind": "flower", "at": [x, y, z]` is a flower that nods in the wind: tie the camera to it for anything nearer than a metre. A bee takes `sit` (where and until when) and a `path` |
 | `gaze` of a car | `{ "driver": "bee", "backR": "bee" }`: heads and eyes follow somebody of the cast, a moment late |
+| `home` | `"kind": "home", "house": 77, "from": 30.2, "to": 36.3, "open": [{ "no": 18, "t": 30.3 }]`: a house the camera flies through. Its rooms are made ready before the camera comes and the recording waits for them; the windows of `open` (their number, or `at` a place near them) stand open with their nets flying when the camera passes at second `t`; `homes` puts others there than those who live in it (`cast` in `src/world/life/athome.js`); `way` names places whose rooms have to be ready for a camera that only looks in |
 | `light` in the film | how bright every moment is, measured beforehand, so that the iris moves before the light changes: without it a street seen after a dark room is white for a second. A recording measures it by itself when the plan has changed; `tools/film.mjs showcase --meter` writes it into the plan |
 
 Slow motion slows everybody down, the camera not: a point is where the camera is at that second of the film. A path through very different distances wants its points at even factors of distance, for example 2.5 m, 0.6 m, 0.17 m, 0.05 m, or it rushes at the end. In fast flight a short `shutter` (60 to 120) keeps the picture crisp. What the camera looks at never swings beyond the points you wrote; keep it about as far away from one point to the next, or it turns quickly in between. In flight it should lie further away than the camera travels until the next point, three times as far is good: a camera that flies past what it looks at turns right round.
 
-`tools/film.mjs showcase --at 9.4,17.6 --size 3840x2160` makes photographs of single seconds.
+`tools/film.mjs showcase --at 9.4,17.6 --size 3840x2160` makes photographs of single seconds. `--slice 5` records a long film in pieces of five seconds and joins them without touching a picture (`tools/film/join.mjs`): a piece that is done stays done, so after a breakdown the same command goes on where it was.
 
 ## Good to know
 

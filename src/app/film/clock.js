@@ -3,13 +3,15 @@ import { zoomOf } from '../../world/buildings/near.js';
 
 // How many pieces are still under way for where the camera stands now. What has come but waits until a change of detail before it is over does not count: that ends with the pictures.
 const under = o => Math.max(0, (o?.asked?.size ?? 0) - (o?.ready?.length ?? 0)), all = sf => (sf.town?.asked?.size ?? 0) + (sf.homes?.asked?.size ?? 0) + (sf.sheets?.asked?.size ?? 0);
-export function missing(sf) { return under(sf.town) + under(sf.homes) + (sf.sheets?.asked?.size ?? 0); }
-const nap = ms => new Promise(ok => setTimeout(ok, ms));
+// Rooms count only where the film goes through them or right past their windows (home() in cast.js).
+const rooms = sf => (sf.inside?.path && !sf.inside.there() ? 1 : 0);
+export function missing(sf) { return under(sf.town) + under(sf.homes) + (sf.sheets?.asked?.size ?? 0) + rooms(sf) + (sf.athome?.missing?.() ?? 0); }
+const { max } = Math, nap = ms => new Promise(ok => setTimeout(ok, ms));
 
 // Loads for the camera's place without letting time pass. False when something did not come in time.
 // Doors, rooms and lamps move on by one picture in all of it, however often it has to look.
 export async function gather(sf, most = 6000) {
-  const t0 = performance.now(); let last = -1; for (;;) { sf.stream(); sf.engine.dt = 1e-9; const n = all(sf); if (!missing(sf) && n === last) return true; last = n; if (performance.now() - t0 > most) return false; await nap(missing(sf) ? 3 : 0); }
+  const t0 = performance.now(); let last = -1; for (;;) { sf.stream(); sf.engine.dt = 1e-9; const n = all(sf); if (!missing(sf) && n === last) return true; last = n; if (performance.now() - t0 > (rooms(sf) ? max(most, 45000) : most)) return false; await nap(missing(sf) ? 3 : 0); }
 }
 // Arrives somewhere: everything around is there, wholly, the light has settled and nothing is left of the last picture.
 // The rooms behind the panes come as they do in the page, nearest first: all of them, down to the last flat across the bay, would take minutes.
