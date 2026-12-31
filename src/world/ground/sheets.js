@@ -10,6 +10,7 @@ import { Pages, turns } from '../../engine/batch.js';
 import { compiled } from '../../engine/common.js';
 import { load } from '../load.js';
 import { HOME, boxOf, sheetAt, sheetsNear } from '../sheets.js';
+import { spots, wise } from '../buildings/near.js';
 import { Lay } from './lay.js';
 import { PLACE } from './facts.js';
 import { GROUND as M, heightIn } from '../heights.js';
@@ -56,7 +57,9 @@ export class Sheets {
     for (let i = 0; i < I.length; i += 3) for (let e = 0; e < 3; e++) { const a = I[i + e], b = I[i + (e + 1) % 3]; if (!(on[a] & on[b])) continue; const ya = P[a * 3 + 1], yb = P[b * 3 + 1], fa = far(a), fb = far(b); if (Math.max(ya, yb, fa, fb) < 1.2) continue; const q = put(a, ya), r = put(b, yb), s = put(a, fa + Math.sign(fa - ya) * 0.08), u = put(b, fb + Math.sign(fb - yb) * 0.08); o.index.push(q, r, s, r, u, s, q, s, r, r, s, u); }
     if (!o.index.length) return null; let y0 = 1e9, y1 = -1e9; for (let i = 1; i < o.position.length; i += 3) { y0 = Math.min(y0, o.position[i]); y1 = Math.max(y1, o.position[i]); } return { o, ball: [mx, (y0 + y1) / 2, mz, Math.hypot(box[2] - box[0], y1 - y0, box[3] - box[1]) / 2] };
   }
-  gap(name, eye) { const b = boxOf(name); return Math.hypot(Math.max(b[0] - eye.x, 0, eye.x - b[2]), Math.max(b[1] - eye.z, 0, eye.z - b[3])); }
+  gap(name, eye) { const b = boxOf(name), to = (x, z) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3])); let d = to(eye.x, eye.z); if (wise(eye)) for (const [x, z, k] of spots(eye, REACH)) d = Math.min(d, to(x, z) / k); return d; }
+  // The sheets somebody at this place needs, nearest first.
+  around(eye, reach) { return wise(eye) ? [...new Set(spots(eye, REACH).flatMap(([x, z, k]) => sheetsNear(x, z, reach * k)))].map(n => [this.gap(n, eye), n]).sort((a, b) => a[0] - b[0]).map(q => q[1]) : sheetsNear(eye.x, eye.z, reach); }
   update(eye, zoom = 1) {
     const reach = REACH * Math.min(2, zoom), a = this.ahead;
     if (a && (this.open || a.done) && this.gap(a.n, eye) > reach) this.ahead = null;
@@ -65,7 +68,7 @@ export class Sheets {
       this.aheadOf(eye);
       return;
     }
-    if (!this.asked.size) for (const n of sheetsNear(eye.x, eye.z, reach)) if (this.names.has(n) && !this.held.has(n) && !this.bad.has(n)) { this.ask(n); break; }
+    if (!this.asked.size) for (const n of this.around(eye, reach)) if (this.names.has(n) && !this.held.has(n) && !this.bad.has(n)) { this.ask(n); break; }
     for (const [n, s] of this.held) if (this.gap(n, eye) > reach * KEEP) this.leave(n, s); this.make(eye); this.send(PORTION); this.blend();
   }
   // There is room for the maps of LAYERS sheets (yards.js). When a near one waits for its place, the furthest one goes, unless some are going already.
@@ -89,7 +92,7 @@ export class Sheets {
   cover(s, f) { if (s.name !== HOME) this.terrain.cover(s.name, f); this.fences.show(s.name, f); }
   leave(n, s) { if (s.state === 'coming' || this.pages.shown(s.h) < 1) return; this.held.delete(n); this.here.splice(this.here.indexOf(s), 1); (this.gone ??= new Set()).add(s); this.pages.drop(s.h); if (s.hem) this.pages.drop(s.hem); if (s.u) this.walls.drop(s.u); this.turf.stir(); this.onChange?.(s, false); }
   // Everything near, right now: for still pictures.
-  async settle(eye, zoom = 1) { await this.prepare(); const reach = REACH * Math.min(2, zoom); for (const [n, s] of this.held) if (this.gap(n, eye) > reach * KEEP) this.leave(n, s); this.engine.finish(); this.blend(); await Promise.all(sheetsNear(eye.x, eye.z, reach).filter(n => this.names.has(n) && !this.held.has(n) && !this.bad.has(n)).map(n => this.ask(n))); this.send(1e12, true); this.engine.finish(); this.blend(); await this.turf.wait; }
+  async settle(eye, zoom = 1) { await this.prepare(); const reach = REACH * Math.min(2, zoom); for (const [n, s] of this.held) if (this.gap(n, eye) > reach * KEEP) this.leave(n, s); this.engine.finish(); this.blend(); await Promise.all(this.around(eye, reach).filter(n => this.names.has(n) && !this.held.has(n) && !this.bad.has(n)).map(n => this.ask(n))); this.send(1e12, true); this.engine.finish(); this.blend(); await this.turf.wait; }
   // Height and material of the ground at a place, null and 255 where no sheet of streets is shown.
   of(x, z) { const n = this.here.length ? sheetAt(x, z) : null; return n ? this.held.get(n)?.state === 'here' ? this.held.get(n) : null : null; }
   at(x, z) { return this.of(x, z)?.lay.at(x, z) ?? null; }
