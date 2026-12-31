@@ -40,17 +40,62 @@ void main() {
   vec3 sky = uHazeAmb / 0.19; sky = mix(vec3(lum(sky)), sky, 0.5) /* light that has bounced about inside a cloud has lost the blue of the sky */; sky *= mix(vec3(1.0), vec3(0.27, 0.225, 0.18), uNight); /* at night only the city below lights it */ vec3 rad = uSunCol * (0.215 * lit + 0.035 * pow(sat(c), 6.0) * (0.3 + tr)) + sky * mix(0.42, 0.95, exp(-low / 120.0));
   vec3 ins, ta; aerial(uCam, dir, at, ins, ta); o = vec4((rad * ta + ins) * (1.0 - tr), tr);
 }`;
+// The same bank through a long lens, which lays half a kilometre of it across the whole picture. There steps of two hundred metres would tear it to shreds, and one sees what it is made of: heads of 160, 60, 20 and 8 metres that rise and roll on each other, solid, with creases between them.
+// Each place on the way through it asks how much of the sun still reaches it, through the heads near it and past the crests farther on. So with the sun behind the bank its body is dim, its thin upper rim glows, and the disc shines through that rim, weaker and redder.
+const LENS = VIEW + SKY_SAMPLE + AERIAL + FIELD + /* glsl */`
+uniform float uNight, uTime; uniform highp sampler3D tHeads; uniform vec4 uLens; // how far the long lens has taken over (0 to 1), width of a pixel one metre away, metres by which the smooth layer lies lower than for others
+in vec2 vUv; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;
+const mat2 TURN = mat2(0.8, 0.6, -0.6, 0.8);
+float head(vec3 p, float size, float t) { return textureLod(tHeads, p / size, log2(max(t * uLens.y * 64.0 / size, 1.0))).r - 0.5; }
+// Metres that the heads stand out of the smooth layer: the two large sizes, the two small ones. They drift with the wind and rise, so they swell and sink.
+float swell(vec3 p, float t) { p.xz += uMove.zw * 1.3; p.y = p.y * 1.25 - uTime * 1.1; return 36.0 * head(p, 620.0, t) + 16.0 * head(vec3(TURN * p.xz, p.y + 40.0).xzy, 230.0, t); }
+float knobs(vec3 p, float t) { p.xz = TURN * (p.zx + uMove.wz * 1.3); p.y = p.y * 1.25 - uTime * 0.7; return exp2(-max(t - 9000.0, 0.0) / 7000.0) /* a dozen kilometres off a thousand of them stand behind each other: only their mist is left */ * (7.0 * head(p, 83.0, t) + 2.8 * head(vec3(TURN * p.xz, p.y).xzy, 31.0, t)); }
+float sink(float t) { float d = max(t - 8000.0, 0.0); return d * d / 1.46e7; } // the earth is round: so much lower lies the sea there
+vec3 layer(float way, vec2 p, float t) { vec3 l = fogLayerOf(way, p, t * 0.5); l.x -= uLens.z; return l; }
+// deep: how far below its surface, in metres. How thick it is there, 0 to 1
+float body(float deep, float y, vec3 l, float t) { return smoothstep(0.0, 8.0 + 0.0007 * t, deep) * smoothstep(-16.0, 16.0, y - l.y) * fogEdge(l.z); }
+void main() {
+  o1 = vec4(1e5, 1.0, 0.0, 0.0); ivec2 full = ivec2(gl_FragCoord.xy) * 2; float d = texelFetch(tDepth, min(full, textureSize(tDepth, 0) - 1), 0).r; vec2 uv = (vec2(full) + 0.5) / uRes; vec3 ray = rayAt(uv); float rl = length(ray), far = d <= 0.0 ? 60000.0 : min(linZ(d) * rl, 60000.0); vec3 dir = ray / rl; o = vec4(0.0, 0.0, 0.0, 1.0);
+  float t = 0.0, end = far; if (uCam.y > ${TOP}.0) { if (dir.y >= -1e-4) return; t = (${TOP}.0 - uCam.y) / dir.y; } else if (dir.y > 1e-4) end = min(end, (${TOP}.0 - uCam.y) / dir.y + 2000.0); if (t >= end) return;
+  float thick = uFog.z * mix(1.0, 2.8, uLens.x), n = fract(ign(gl_FragCoord.xy, 0.0) + 0.618034 * uFrame), tr = 1.0, at = 0.0, sq = 0.0, sum = 0.0; vec3 L = uSun, rad = vec3(0.0);
+  float flat_ = max(length(L.xz), 0.02), rise = L.y / flat_, a0 = degrees(length(dir - L)), fwd = 3.2 * exp(-a0 / 0.5) + 0.9 * exp(-a0 / 2.0) + 0.2 * exp(-a0 / 7.0) + 0.04; // what the droplets throw forward, close round the sun most of all
+  vec3 sky = uHazeAmb / 0.19; sky = mix(vec3(lum(sky)), sky, 0.5); sky *= mix(vec3(1.0), vec3(0.27, 0.225, 0.18), uNight);
+  for (int i = 0; i < 520; i++) {
+    float more = float(i) / 170.0, dt; more = 1.0 + more * more; /* whoever has come far in small steps takes longer ones: every line of sight gets to its end */ vec3 p = uCam + dir * t; p.y += sink(t); vec2 w = fogWay(p.xz);
+    if (w.y > 260.0) dt = w.y - 200.0; else {
+      vec3 l = layer(w.x, p.xz, t); float over = p.y - l.x - 28.0;
+      if (over > 0.0) dt = max(16.0 + 0.002 * t, 0.8 * over / (abs(dir.y) + 0.25)); else if (l.z < 30.0) dt = 45.0 - 0.5 * l.z; else {
+        over = p.y - l.x - swell(p, t) - 5.0; if (over > 0.0) dt = max(6.0 + 0.0008 * t, over / 0.6) * more; else {
+          dt = (8.0 + 0.001 * t) * more; float m = t + dt * n; vec3 q = uCam + dir * m; q.y += sink(m); float deep = l.x + swell(q, t) + knobs(q, t) - q.y, c = body(deep, q.y, l, t);
+          if (c > 0.0) {
+            float a = 1.0 - exp(-c * thick * min(dt, end - t)), b = tr * a; sum += b; at += b * m; sq += b * m * m;
+            // the sun: through what lies near, and past the crests on its way
+            float tau = 0.0, s = 0.0, ds = 12.0; vec3 lu = l; for (int j = 0; j < 5; j++) { vec3 u = q + L * (s + ds * n); if (j > 2) lu = layer(fogWay(u.xz).x, u.xz, t); tau += body(lu.x + swell(u, t) + (j < 2 ? knobs(u, t) : 0.0) - u.y, u.y, lu, t) * thick * ds; s += ds; ds *= 2.1; }
+            for (int j = 0; j < 4; j++) { s *= 1.9; float y = q.y + rise * s; if (y > 300.0 || tau > 14.0) break; vec2 u = q.xz + L.xz / flat_ * s; lu = layer(fogWay(u).x, u, t); tau += 6.0 * smoothstep(-6.0, 24.0, lu.x - y) * fogEdge(lu.z); }
+            float high = smoothstep(-26.0, 14.0, q.y - l.x); // the crests see more of the sky than what lies between them
+            rad += b * (uSunCol * (fwd * exp(-tau) + (0.05 * exp(-0.07 * tau) + 0.27 * exp(-0.5 * tau)) * mix(0.55, 1.0, high)) + sky * mix(0.36, 0.95, high) * (0.7 + 0.3 * exp(-max(deep, 0.0) / 14.0)));
+            tr *= 1.0 - a; if (tr < 0.012) { tr = 0.0; break; } dt = clamp(0.5 / max(c * thick, 1e-4), dt * 0.6, dt);
+          }
+        }
+      }
+    }
+    t += dt; if (t > end) break;
+  }
+  if (sum < 0.002) return; at /= sum; o1.rg = vec2(at, max(1.8 * sqrt(max(sq / sum - at * at, 0.0)), 6.0)); vec3 ins, ta; aerial(uCam, dir, at, ins, ta); o = vec4(rad / sum * ta * (1.0 - tr) + ins * (1.0 - tr), tr);
+}`;
 const OVER = VIEW + /* glsl */`
 in vec2 vUv; uniform sampler2D tFog; out vec4 o;
 float zAt(ivec2 q) { float d = texelFetch(tDepth, min(q, textureSize(tDepth, 0) - 1), 0).r; return d <= 0.0 ? 60000.0 : min(linZ(d), 60000.0); }
 void main() {
   ivec2 me = ivec2(gl_FragCoord.xy), m = textureSize(tFog, 0) - 1; vec2 f = vec2(me) * 0.5; ivec2 b = ivec2(floor(f)); vec2 w = f - vec2(b); float Z = zAt(me); vec4 s = vec4(0.0); float sum = 0.0;
-  for (int k = 0; k < 4; k++) { ivec2 q = b + ivec2(k & 1, k >> 1); float a = ((k & 1) == 0 ? 1.0 - w.x : w.x) * (k < 2 ? 1.0 - w.y : w.y); a = (a + 0.002) / (0.02 + abs(zAt(q * 2) - Z) / Z); s += texelFetch(tFog, clamp(q, ivec2(0), m), 0) * a; sum += a; }
+  for (int k = 0; k < 4; k++) { ivec2 q = b + ivec2(k & 1, k >> 1); float a = ((k & 1) == 0 ? 1.0 - w.x : w.x) * (k < 2 ? 1.0 - w.y : w.y); float apart = abs(zAt(q * 2) - Z) / Z; a = (a + 0.002) / (0.0004 + apart * apart); /* one part in a hundred from the wrong side of an edge would already draw a bright line where the sun stands behind the fog */ s += texelFetch(tFog, clamp(q, ivec2(0), m), 0) * a; sum += a; }
   o = s / sum; if (o.a > 0.9995) discard;
 }`;
 
+// Both pictures below as numbers of 16 bits: with 8 the smooth layer would be a flight of steps, seen from so low.
+const fine = v => Uint16Array.from(v, THREE.DataUtils.toHalfFloat);
 // A picture of clouds without seams, 256 x 256.
-function drift() {
+function drift(exact) {
   const N = 256, v = new Float32Array(N * N); let seed = 7; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647; let amp = 1;
   for (let c = 4; c <= 128; c *= 2) {
     const g = Float32Array.from({ length: c * c }, R), s = N / c, q = (p, r) => g[(r % c) * c + p % c];
@@ -58,7 +103,14 @@ function drift() {
     amp *= 0.52;
   }
   let lo = 1e9, hi = -1e9; for (const q of v) { lo = Math.min(lo, q); hi = Math.max(hi, q); }
-  const t = new THREE.DataTexture(Uint8Array.from(v, q => (q - lo) / (hi - lo) * 255), N, N, THREE.RedFormat); return Object.assign(t, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, unpackAlignment: 1, needsUpdate: true });
+  const t = new THREE.DataTexture(exact ? fine(v.map(q => (q - lo) / (hi - lo))) : Uint8Array.from(v, q => (q - lo) / (hi - lo) * 255), N, N, THREE.RedFormat, exact ? THREE.HalfFloatType : THREE.UnsignedByteType); return Object.assign(t, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, unpackAlignment: 1, needsUpdate: true });
+}
+
+// Rounded heads with creases between them, 64 x 64 x 64, without seams: how near the nearest of 4 x 4 x 4 scattered points is.
+function heads() {
+  const N = 64, C = 4, S = N / C, P = []; let seed = 11; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647; for (let i = 0; i < C ** 3; i++) P.push([0.12 + 0.76 * R(), 0.12 + 0.76 * R(), 0.12 + 0.76 * R(), 0.75 + 0.5 * R()]); const v = new Float32Array(N ** 3), of = (i, j, k) => P[((k + C) % C * C + (j + C) % C) * C + (i + C) % C];
+  for (let z = 0, o = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, o++) { const X = (x + 0.5) / S, Y = (y + 0.5) / S, Z = (z + 0.5) / S, a = Math.floor(X), b = Math.floor(Y), c = Math.floor(Z); let best = 9; for (let k = -1; k < 2; k++) for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const p = of(a + i, b + j, c + k), dx = a + i + p[0] - X, dy = b + j + p[1] - Y, dz = c + k + p[2] - Z, d = (dx * dx + dy * dy + dz * dz) * p[3]; if (d < best) best = d; } v[o] = Math.max(0, 1 - best * 1.05); }
+  const mid = v.reduce((a, b) => a + b) / v.length - 0.5; return Object.assign(new THREE.Data3DTexture(fine(v.map(q => q - mid)), N, N, N), { format: THREE.RedFormat, type: THREE.HalfFloatType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, unpackAlignment: 1, needsUpdate: true });
 }
 
 export class FogBank {
@@ -81,9 +133,12 @@ export class FogBank {
   clock(hour) { const i = Math.max(1, REACH.findIndex(q => q[0] >= hour)), [h0, a] = REACH[i - 1], [h1, b] = REACH[i]; this.let(a + (b - a) * (hour - h0) / (h1 - h0)); }
   // Its shaders come after the first picture; then it draws in within a few seconds.
   open(now = false) { return compiled(this.e.r, this.march, this.over).then(() => { this.amount = now ? 1 : 0; this.e.fog = this; }); }
+  // The version for long lenses, made when one is first used.
+  async ready() { const far = this.far ?? new Pass(LENS, { ...this.march.uniforms, uTime: this.e.skyU.uTime, tDrift: { value: drift(true) }, tHeads: { value: heads() }, uLens: { value: new THREE.Vector4() } }, { name: 'fog bank far' }); Object.assign(far.material, { blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor }); await compiled(this.e.r, far); this.far ??= far; }
   size(w, h) { const a = Math.ceil(w / 2), b = Math.ceil(h / 2); if (this.out?.width === a && this.out.height === b) return; this.out?.dispose(); this.out = rt(a, b, { filter: THREE.NearestFilter, count: 2 }); const h2 = this.e.sky.haze; h2.tFogA.value = this.out.textures[0]; h2.tFogB.value = this.out.textures[1]; }
   render(r, to) {
     const flag = this.e.sky.haze.uFogLayer.value; flag.x = 0; if (this.at === null || this.off) return; flag.x = 1; this.size(to.width, to.height); const t = frame.uTime.value; this.amount = Math.min(1, this.amount + Math.max(0, t - frame.uPrevTime.value) / 6); this.u.uFog.value.z = 0.017 * this.amount * this.amount; this.u.uMove.value.set(-4.6 * t, 1.5 * t, -7.4 * t, 0.9 * t);
-    this.march.render(r, this.out); this.over.uniforms.tFog.value = this.out.texture; this.over.render(r, to);
+    const p = this.e.view.uProj.value.y, wide = 5.67 / p /* 1 in a picture twenty degrees high */; const k = 1 - THREE.MathUtils.smoothstep(wide, 0.5, 0.9), { far } = this;
+    if (k < 1 || !far) this.march.render(r, this.out); if (k > 0) if (far) { far.uniforms.uLens.value.set(k, 4 / (p * to.height), 16 * k, 0); far.material.blending = k < 1 ? THREE.CustomBlending : THREE.NoBlending; far.material.blendAlpha = k; far.render(r, this.out); } else this.asked ??= (this.e.baking ??= []).push(this.ready().catch(e => console.error('[engine]', e))); this.over.uniforms.tFog.value = this.out.texture; this.over.render(r, to);
   }
 }

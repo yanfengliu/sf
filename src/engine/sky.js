@@ -27,7 +27,18 @@ vec3 skyRadiance(vec3 d) { vec3 c = textureLod(tSky, skyUV(d, uSun), 0.0).rgb * 
 // How far below the level line sea and sky meet for an eye that is so high: the sea sinks by r r / 14600 km beyond eight kilometres (src/world/water.js). The sky was made for an eye at the shore, so its horizon is let down to that line.
 float horizonDip(float high) { return 2.0 * (sqrt(6.4e7 + 1.46e7 * max(high, 0.0)) - 8000.0) / 1.46e7; }
 vec3 skyward(vec3 d, float high) { float dip = horizonDip(high), y = d.y + dip; return vec3(d.x, max(y - dip * smoothstep(0.0, 0.35, y), 0.0021), d.z); }
-vec3 aureole(vec3 d) { float a = degrees(acos(clamp(dot(d, uSun), -1.0, 1.0))); return uSunCol * vec3(0.96, 1.0, 1.06) * (9.0 * exp(-a / 0.55) + 0.9 * exp(-a / 2.2) + 0.10 * exp(-a / 7.0)) * smoothstep(-0.02, 0.01, d.y); } // scattered forward by haze and by the lens
+`;
+// The disc of the sun, half a degree wide. High up it is so bright that film and eye see nothing but white. Low over the sea one looks at it through three hundred kilometres of air and can look into it: every quarter of a degree further down takes away half of its light, and more of the yellow than of the red. The air also lifts its lower edge more than the upper one, and where layers of warm and cold air lie on each other the rim is wavy.
+// uRim: logarithm of the disc's colour in the middle, how that grows with the height and how that bends (heights in parts of its radius). uDisc: radius, how much the air flattens it, how far the waves reach, 0.
+export const DISC = /* glsl */`
+uniform vec3 uRim[3], uHalo; uniform vec4 uDisc;
+// What haze and lens scatter forward, round the sun. uHalo: its colour
+vec3 aureole(vec3 d) { float c = dot(d, uSun), a = degrees(c > 0.999 ? max(length(d - uSun), 0.0047) /* even across the disc itself */ : acos(clamp(c, -1.0, 1.0))); return uHalo * (9.0 * exp(-a / 0.55) + 0.9 * exp(-a / 2.2) + 0.10 * exp(-a / 7.0)) * smoothstep(-0.02, 0.01, d.y); }
+vec3 sunDisc(vec3 d, float px) {
+  float h = length(uSun.xz); vec3 q = (d - uSun) / uDisc.x; /* the difference of two numbers close to each other: nothing is lost */ vec2 p = vec2((uSun.x * q.z - uSun.z * q.x) / h, q.y * h - (uSun.x * q.x + uSun.z * q.z) / h * uSun.y); if (max(abs(p.x), abs(p.y)) > 1.1 + px / uDisc.x) return vec3(0.0);
+  float low = smoothstep(0.5, -1.0, p.y), y = p.y / (1.0 - uDisc.y) + uDisc.z * low * (vnoise(vec2(p.x * 0.7 + 3.0, p.y * 5.0 + uTime * 0.05)) + 0.45 * vnoise(vec2(p.x * 1.9 - uTime * 0.03, p.y * 13.0 + 7.0)) + 0.2 * vnoise(vec2(p.x * 9.0 + uTime * 0.2, p.y * 29.0)) - 0.82), r = length(vec2(p.x, y)), e = px / uDisc.x;
+  return exp(uRim[0] + (uRim[1] + uRim[2] * p.y) * p.y) * (1.0 - vec3(0.52, 0.64, 0.80) * (1.0 - sqrt(max(1.0 - r * r, 0.0)))) /* darker and redder towards the rim, where one looks into higher and cooler layers of the sun */ * (1.0 - smoothstep(1.0 - e, 1.0 + e, r));
+}
 `;
 // Closed-form aerial perspective for low altitudes: exponential media integrated along the segment, sunlight constant.
 // The fog bank as whatever is drawn after it meets it (forward scene, FOGGY is set by the renderer): a colour = light of the fog in front of something this far away, a = what gets through. fogbank.js fills the two textures.
@@ -62,11 +73,11 @@ export class Sky {
     // sun: where the sun stands, also below the horizon. light: what casts the shadows, the sun or later the moon; every shader knows it as uSun. moon: direction, share of the sun's strength.
     // gain: pictures are kept in numbers of limited fineness, and a street at night is ten thousand times darker than by day. So all light is multiplied by this before it is written, and the exposure knows about it.
     this.light = new THREE.Vector3(0, 1, 0); this.moon = { dir: new THREE.Vector3(0, -1, 0), share: 0 }; this.gain = 1;
-    this.mie = 6; this.mieH = 0.9; this.glow = 0.009; this.dirty = true; // glow: candela per square metre overhead that come from the city itself
+    this.mie = 6; this.mieH = 0.9; this.hazy = 1.9; /* how bright the disc of the setting sun is */ this.glow = 0.009; this.dirty = true; // glow: candela per square metre overhead that come from the city itself
     const f = { type: THREE.HalfFloatType };
     this.tT = rt(256, 64, f); this.tM = rt(32, 32, f); this.tS = rt(384, 192, f); this.tS.texture.wrapS = THREE.RepeatWrapping;
     this.env = rt(512, 256, { mips: true }); this.env.texture.wrapS = THREE.RepeatWrapping;
-    const u = this.u = { uMie: { value: 1 }, uMieH: { value: 1.2 }, uSun: { value: this.light }, tTr: { value: this.tT.texture }, tMs: { value: this.tM.texture }, tSky: { value: this.tS.texture }, uSunE: { value: this.E }, uSunCol: { value: new THREE.Vector3() }, uAlt: { value: 0.08 }, uTime: { value: 0 }, uCloud: { value: 0.12 }, uCloudAt: { value: new THREE.Vector2(130, -340) }, uSkyA: { value: new THREE.Vector4(1, 0, 0, 1) }, uSkyB: { value: new THREE.Vector4(1, 0, 0, 0) }, uGlow: { value: new THREE.Vector3() }, uTurn: { value: new THREE.Vector2(1, 0) } };
+    const u = this.u = { uMie: { value: 1 }, uMieH: { value: 1.2 }, uSun: { value: this.light }, tTr: { value: this.tT.texture }, tMs: { value: this.tM.texture }, tSky: { value: this.tS.texture }, uSunE: { value: this.E }, uSunCol: { value: new THREE.Vector3() }, uAlt: { value: 0.08 }, uTime: { value: 0 }, uCloud: { value: 0.12 }, uCloudAt: { value: new THREE.Vector2(130, -340) }, uSkyA: { value: new THREE.Vector4(1, 0, 0, 1) }, uSkyB: { value: new THREE.Vector4(1, 0, 0, 0) }, uGlow: { value: new THREE.Vector3() }, uTurn: { value: new THREE.Vector2(1, 0) } }; this.disc = { uHalo: { value: new THREE.Vector3() }, uRim: { value: [0, 1, 2].map(() => new THREE.Vector3()) }, uDisc: { value: new THREE.Vector4(0.00465, 0, 0, 0) } };
     this.pT = new Pass(ATMOS + `in vec2 vUv; out vec4 o; void main() { float H = sqrt(RT*RT-RG*RG), rho = H * vUv.y, r = sqrt(rho*rho+RG*RG), a = RT - r, b = rho + H, d = a + vUv.x * (b - a), mu = d == 0.0 ? 1.0 : clamp((H*H - rho*rho - d*d) / (2.0*r*d), -1.0, 1.0);
       vec4 tau = vec4(0); float L = max(0.0, raySphere(r, mu, RT).y); for (int i = 0; i < 48; i++) { float t = (float(i) + 0.5) / 48.0 * L; float rr = sqrt(r*r + t*t + 2.0*r*mu*t); vec4 a1, e, m; medium(rr - RG, a1, m, e); tau += e * L / 48.0; } o = exp(-tau); }`, u, { name: 'transmittance' });
     this.pM = new Pass(ATMOS + `in vec2 vUv; out vec4 o; uniform sampler2D tTr; void main() { float mus = vUv.x * 2.0 - 1.0, r = RG + 0.01 + vUv.y * (RT - RG - 0.02); vec4 L2 = vec4(0), F = vec4(0); vec3 sd = vec3(sqrt(max(0.0, 1.0-mus*mus)), mus, 0.0);
@@ -84,6 +95,20 @@ export class Sky {
     this.pE = new Pass(SKY_SAMPLE + CLOUDS + `in vec2 vUv; out vec4 o; void main() { float az = vUv.x * 2.0 * PI, el = (vUv.y - 0.5) * PI; vec3 d = vec3(cos(el)*cos(az), sin(el), cos(el)*sin(az)); vec3 c = skyRadiance(vec3(d.x, max(d.y, 0.004), d.z)); if (d.y > 0.0) c = clouds(c, d); o = vec4(c, 1.0); }`, u, { name: 'env' });
     this.sh = Array.from({ length: 9 }, () => new THREE.Vector3()); this.sunCol = u.uSunCol.value; this.plain = { uSun: u.uSun, uSunCol: { value: new THREE.Vector3() }, uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) } }; /* the same light without the gain, for whoever keeps light in a texture from one frame to the next */ this.haze = { uHazeR: { value: new THREE.Vector4() }, uHazeM: { value: new THREE.Vector4() }, uHazeAmb: { value: new THREE.Vector3() }, uHazeSun: { value: new THREE.Vector3() }, uHazeDir: { value: this.light }, uFogLayer: { value: new THREE.Vector4() }, tFogA: { value: null }, tFogB: { value: null } };
   }
+  // How much of the sun's light gets through the air to somebody two hundred metres above the sea, for red, green and blue: the same air as in the shaders above, but without steps, for a long lens draws the sun half a picture wide. up: sine of the height
+  through(up, high = 0.2) {
+    const RG = 6360, RT = 6460, r = RG + high, L = -r * up + Math.sqrt(r * r * (up * up - 1) + RT * RT), t = [0, 0, 0, 0], n = 96; let was = 0;
+    for (let i = 1; i <= n; i++) { const now = (i / n) ** 2 * L, w = now - was, a = (now + was) / 2; was = now; const h = Math.max(0, Math.sqrt(r * r + a * a + 2 * r * up * a) - RG), dR = Math.exp(-h / 8), dM = 4.44e-3 * Math.exp(-h / this.mieH) * this.mie, dO = Math.max(0, 1 - Math.abs(h - 25) / 15); t[0] += w * (5.9e-3 * dR + 0.79 * dM + 1.1e-3 * dO); t[1] += w * (8.28e-3 * dR + 0.85 * dM + 4.36e-3 * dO); t[2] += w * (13.76e-3 * dR + dM + 1.69e-3 * dO); t[3] += w * (33.1e-3 * dR + 1.22 * dM); }
+    const T = t.map(v => Math.exp(-v)); return [(T[0] + T[1]) / 2, T[2], T[3]];
+  }
+  // Colour and shape of its disc. low: 0 high in the sky, 1 where one can look into it.
+  face(G) {
+    const { uRim: { value: rim }, uDisc: { value: D }, uHalo: { value: H } } = this.disc, y = this.sun.y, el = Math.asin(y) * 180 / Math.PI, low = 1 - THREE.MathUtils.smoothstep(el, 1.5, 7), lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], mid = lum(this.through(y)), level = this.E * G * Math.exp((1 - low) * Math.log(1100 * mid) + low * Math.log(this.hazy * mid ** 0.6));
+    const L = [-1, 0, 1].map(k => { const c = this.through(y + k * D.x), l = lum(c), bright = l / mid; return c.map((v, i) => { const soft = Math.log(c[0] / l) + Math.log(Math.max(v, 1e-9) / c[0]) * [0, 0.75, 0.5][i], white = Math.log(0.7 + 0.3 * v / l); /* so bright that film and eye see it nearly white; its full colour would come out lime green */ return Math.log(level * bright) + low * soft + (1 - low) * white; }); });
+    // Light that has been scattered on its way is a little paler than what comes straight.
+    { const S = this.sunCol, l = lum(S.toArray()), c = [S.x * 0.96, S.y, S.z * 1.06], p = c.map((v, i) => S.x * (Math.max(v, 1e-9) / S.x) ** [1, 0.64, 0.42][i]), q = l / Math.max(lum(p), 1e-9); H.set(...c.map((v, i) => (v + (p[i] * q - v) * low || 0) * (1 - 0.45 * low /* or the disc would not stand out from it */))); }
+    rim[0].set(...L[1]); rim[1].set(...L[2].map((v, i) => (v - L[0][i]) / 2)); rim[2].set(...L[2].map((v, i) => (v + L[0][i]) / 2 - L[1][i])); const near = Math.exp(-Math.max(el, 0) / 2.2); D.y = 0.115 * near; D.z = 0.03 * near;
+  }
   setSun(v, moon = null) { if (this.sun.distanceToSquared(v) > 1e-10) { this.sun.copy(v); this.dirty = true; this.run = null; } if (moon && this.moon.dir.distanceToSquared(moon.dir) > 1e-10) { this.moon = moon; this.dirty = true; this.run = null; } }
   // Light of sun and sky and the haze, for where the sun stands now. Two numbers come back from the graphics card, and asking for them stops the page until the card has done all it was given before.
   update() { if (!this.dirty) return; this.dirty = false; this.run = null; const s = this.steps(); let q = s.next(); while (!q.done) { const [t, x, y, w, h] = q.value, b = new Uint16Array(w * h * 4); this.r.readRenderTargetPixels(t, x, y, w, h, b); q = s.next(Float32Array.from(b, half)); } }
@@ -100,7 +125,7 @@ export class Sky {
     // Sunlight at ground level through the transmittance table.
     const RG = 6360, RT = 6460, rr = RG + 0.05, mu = this.light.y, H = Math.sqrt(RT * RT - RG * RG), rho = Math.sqrt(rr * rr - RG * RG), d = -rr * mu + Math.sqrt(rr * rr * (mu * mu - 1) + RT * RT), a = RT - rr, x = (d - a) / (rho + H - a), y = rho / H;
     const px = yield [this.tT, Math.min(255, Math.max(0, Math.floor(x * 256))), Math.min(63, Math.floor(y * 64)), 1, 1], vis = smooth(mu, -0.012, 0.006) * (byMoon ? M.share * smooth(-S.y, 0.07, 0.12) : 1);
-    this.sunCol.set((px[0] + px[1]) / 2, px[2], px[3]).multiplyScalar(this.E * vis * G);
+    this.sunCol.set((px[0] + px[1]) / 2, px[2], px[3]).multiplyScalar(this.E * vis * G); this.face(G);
     this.pE.render(r, this.env); this.integrate(yield [this.tS, 0, 0, 384, 192]);
     const amb = this.avgUp, s = 1e-3; // per metre
     this.haze.uHazeR.value.set(7.09e-3 * s, 13.76e-3 * s, 33.1e-3 * s, 8000); const m = 4.44e-3 * s * this.mie; this.haze.uHazeM.value.set(m * 0.82, m, m * 1.22, this.mieH * 1000);
