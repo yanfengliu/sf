@@ -10,7 +10,7 @@ import { SIZE } from '../leather.js';
 import { NATURAL } from './tone.js';
 import { GROWN } from './who.js';
 const f = x => x.toFixed(4);
-export const SEATS = 8, LIFT = 9e-5, HALF = { AIR: 0, WAY: 6, WIN: 6 + T.LIGHTS, TO: 6 + T.LIGHTS * 2, LAMP: 6 + T.LIGHTS * 2 + T.LAMPS, W: 6 + (T.LIGHTS + T.LAMPS) * 2 }; // heads at once; metres the skin is moved towards the lens; what lies where in a line of the light table
+export const SEATS = 8, ROWS = 24, LIFT = 9e-5, HALF = { AIR: 0, WAY: 6, WIN: 6 + T.LIGHTS, TO: 6 + T.LIGHTS * 2, LAMP: 6 + T.LIGHTS * 2 + T.LAMPS, W: 6 + (T.LIGHTS + T.LAMPS) * 2 }; // heads at once; lines of the light table, one for each of them and the rest for whoever else is close; metres the skin is moved towards the lens; what lies where in a line of the light table
 
 // Where a corner is now: a point of the body, or the middle of two, bent out as the finest level of the body bends it (draw.js). uHead: close slot, first point of the body, share of the pixels, row in the light table
 export const PLACE = /* glsl */`precision highp int; precision highp usampler2D; uniform highp sampler2D tPos, tOld, tNrm; uniform vec4 uAnchor[${SLOTS * 2}], uHead;${POINTS}
@@ -31,7 +31,7 @@ void main() {
 
 // ---- light on somebody in a room, found once for every picture for each head (LIGHT below): 0.. what comes from six sides, then the way to each window and its light, then the way to each lamp and its light. Arriving light divided by pi, as in the rooms
 export const LIGHT = INDOORS + /* glsl */`
-uniform vec4 uAt[${SEATS}]; out vec4 o; // uAt: a head in the city, and the line of its room, -1 for none
+uniform vec4 uAt[${ROWS}]; out vec4 o; // uAt: a head in the city, and the line of its room, -1 for none
 vec3 sideOf(int i) { float s = (i & 1) == 0 ? 1.0 : -1.0; return i < 2 ? vec3(s, 0.0, 0.0) : i < 4 ? vec3(0.0, s, 0.0) : vec3(0.0, 0.0, s); }
 void main() {
   int x = int(gl_FragCoord.x), s = int(uAt[int(gl_FragCoord.y)].w); o = vec4(0.0); if (s < 0) return; vec4 a = rT(s, 1); vec3 w = uAt[int(gl_FragCoord.y)].xyz - rT(s, 0).xyz, P = vec3(dot(w.xz, a.xy), w.y, dot(w.xz, a.zw));
@@ -102,7 +102,7 @@ void main() {
   Y.x /= max(Y.y, 1e-3); H /= max(Y.y, 1e-3); H.x = sat(H.x); G *= uNear;
   // Lashes that were painted into the pictures are thin dark strokes: the brightest of what lies around takes their place, real ones stand there now (lashes.js). The edge of a lid is a rim of moist flesh, two millimetres wide.
   if (${GROWN} && z2.b > 0.02 && uNear > 0.0) { vec3 m = c; float l = lum(c); for (int i = 0; i < 12; i++) { float a = float(i) * 2.399963, w = sqrt((float(i) + 0.7) / 12.0) * 7.0 / 2048.0; vec3 q = on > 0.5 ? textureLod(tHC, vec3(vUv + vec2(cos(a), sin(a)) * w, uPic.y), max(0.0, log2(max(dot2, 0.01)))).rgb : textureLod(tSC, vec3(vUv + vec2(cos(a), sin(a)) * w, L.z), 0.0).rgb; float k = lum(q); if (k > l) { l = k; m = q; } } c = mix(c, m * 0.94, z2.b * uNear * smoothstep(1.04, 1.35, l / max(lum(c), 1e-4))); }
-  if (vRim.x > 0.01) { float l = max(lum(c), uBright * 0.40); c = mix(c, l * vec3(1.62, 0.86, 0.74), vRim.x * 0.55 * uNear); }
+  if (vRim.x > 0.01) { float l = max(lum(c), uBright * 0.40); c = mix(c, l * vec3(1.46, 0.87, 0.76), vRim.x * 0.55 * uNear); }
   // Colour: brought to that of real skin, darker and redder where it is fine and full of blood, bluish where it is thin.
   c = natural(c, uTone, uNear); if (z2.r > 0.01) c *= mix(1.0, clamp(uBright / max(lum(textureLod(tSC, L, 4.6).rgb), 0.01), 0.7, 1.7), 0.62 * z2.r * uNear); // shade that was painted into the pictures under the jaw and on the neck
   vec3 c0 = c; float big = vnoise3(vB * 130.0 + move) - 0.5, mid = vnoise3(vB * 420.0 + move) - 0.5; c *= exp(-vec3(0.05, 0.16, 0.13) * (0.8 * H.y + 0.45 * big + 0.30 * mid) * (0.35 + 0.75 * uWho.x) * (1.0 - 0.5 * dark)); c *= exp(-vec3(0.05, 0.34, 0.30) * z1.r * uWho.w * (1.0 - 0.75 * dark)); c *= mix(vec3(1.0), vec3(0.88, 0.93, 1.0), z1.g * (0.55 + 0.45 * uWho.y));
@@ -110,7 +110,7 @@ void main() {
   if (uMore.y > 0.01) { float s = dots(vB * 1000.0 + move * 1.7, 11.0, 0.55, 0.33) * uMore.y * (1.0 - lips); c *= exp(-vec3(0.22, 0.40, 0.52) * s); }
   c *= 1.0 - vec3(0.20, 0.32, 0.34) * (H.x * mix(1.0, 0.6, dark)); c = mix(c0, c, uNear);
   // Gloss: oily down the middle of the face, dry at the sides and on the neck, wet on the lips. A pore is dull.
-  float r2 = mix(0.53, 0.335, sat(z0.g * uWho.z)); r2 = mix(r2, 0.36, lips); r2 += 0.05 * H.y + 0.10 * H.x + 0.03 * uWho.y; r2 = pow(pow(r2, 4.0) + 1.2 * Y.x, 0.25); r2 = mix(r2, 0.20, vRim.y); rough = mix(rough, clamp(r2, 0.16, 1.0), uNear);
+  float r2 = mix(0.53, 0.335, sat(z0.g * uWho.z)); r2 = mix(r2, 0.36, lips); r2 += 0.05 * H.y + 0.10 * H.x + 0.03 * uWho.y; r2 = pow(pow(r2, 4.0) + 1.2 * Y.x, 0.25); r2 = mix(r2, 0.27, vRim.y); rough = mix(rough, clamp(r2, 0.16, 1.0), uNear);
   float nv = sat(dot(N, V)); rough = mix(rough, 1.0, uNear * 0.8 * pow(1.0 - nv, 4.0)); // seen along the surface its own relief hides the sky
   vec3 r1 = cross(py, N), r3 = cross(N, px); float d = dot(px, r1); N = normalize(abs(d) * N - sign(d) * (G.x * r1 + G.y * r3)); if (dot(N, V) < 0.02) N = normalize(N + V * (0.02 - dot(N, V)));
   vec3 vis = clamp(vec3(dot(vec3(vP.x, vP.y, vP.z), vec3(1.0 / 3.0)), dot(vec3(vQ.x, vQ.y, vQ.z), vec3(1.0 / 3.0)), 0.0), 0.0, 1.0); vec3 b2 = vM * vM; float own = dot(mix(vQ, vP, step(vec3(0.0), vM)), b2) * 0.55 + 0.225 * (vis.x + vis.y); ao = mix(1.0, own * (1.0 - 0.30 * H.x), 0.85 * uNear);

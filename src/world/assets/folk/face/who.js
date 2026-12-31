@@ -2,6 +2,8 @@
 const { min, max } = Math, clamp = x => min(1, max(0, x)), ease = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 // Whether lashes grow as hairs (lashes.js); off until they have been judged in pictures, and the painted ones stay as long
 export const GROWN = false;
+// The same for the hairs of brows, of the edge of the hair and those that stand off it (hair.js)
+export const HAIRS = false;
 export const chance = (k, n) => { let t = Math.imul(k + 1, 0x9E3779B1) ^ Math.imul(n + 7, 0x85EBCA6B); t = Math.imul(t ^ t >>> 15, 0x2C1B3C6D); t = Math.imul(t ^ t >>> 13, 0x297A2D39); return ((t ^ t >>> 16) >>> 0) / 4294967296; };
 // tone, bright: how the skin is in their pictures, and how bright. skin: how rough it is, how old (0 to 1), how oily, how easily it reddens. more: freckles, spots of age, how dark it is, a number of its own
 const lum = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
