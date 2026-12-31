@@ -1,6 +1,6 @@
 // Roof clutter seen from the hill and from the air: vents, flues, chimneys, skylights, dish, aerial, hatch, and a roof deck. Origin on the roof surface.
 import { Kit, art, clear, fill, pic, part, def, bend, curve, hang, rrect, ngon, foot, blotch, shade, mixfx, noise, clamp, lerp, rng, vec, PI, TAU } from './lib.js';
-import { M, INK } from './signs.js'; import { text } from './type.js'; import { IRON, PIT, CONC, SS, RUB, over, louvre, ringOf, tile } from './kerb.js'; import { TERRA, BLACK } from './rails.js'; import { DARK } from './poles.js'; import '../roofs/models.js';
+import { M, INK } from './signs.js'; import { text } from './type.js'; import { IRON, PIT, CONC, SS, RUB, over, louvre, ringOf, tile } from './kerb.js'; import { TERRA, BLACK } from './rails.js'; import { DARK } from './poles.js';
 
 const Zp = [PI / 2, 0, 0], both = fn => { for (const s of [-1, 1]) fn(s); }, VF = [16, 50, 220], BF = [25, 80, 500];
 const ZINC = { color: '#8d918f', rough: 0.55, metal: 0.35, kind: 'METAL' }, LEAD = { color: '#6f7274', rough: 0.7, metal: 0.2 }, TARRY = { color: '#3c3a37', rough: 0.95 };

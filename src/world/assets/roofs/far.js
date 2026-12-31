@@ -16,7 +16,7 @@ void under(inout vec3 c, inout float aux, float light, float up) {
 }
 // Over the stairs of a house of flats a weak lamp burns all night, in more than every second one bright enough to be seen; rooms are lit when their people are at home. No two are equally bright.
 float burns(float light) { float k = floor(light), h = fract(light * 7.31); return k > 2.5 ? 0.0 : k > 1.5 ? step(fract(light), 0.58) * (0.12 + 0.30 * h * h) : k > 0.5 ? step(fract(light), homesLit() * 1.2) * (0.30 + 0.70 * h) : 0.0; }
-float below(vec3 p, float seed) { vec2 d = p.xz - 0.7 * vec2(fract(seed * 17.3) - 0.5, fract(seed * 31.7) - 0.5); return 0.62 + 0.62 * exp(-0.9 * dot(d, d)); } // brightest over the lamp
+float below(vec3 p, float seed) { vec2 d = p.xz - 0.7 * vec2(fract(seed * 17.3) - 0.5, fract(seed * 31.7) - 0.5); return 0.24 + 0.98 * exp(-1.5 * dot(d, d)); } // brightest over the lamp, dim at its ends
 void pane(inout vec3 c, inout float rough, inout float flag, inout float aux, float light, bool milky) {
   float on = burns(light), h = fract(light * 7.31), A = uSunDir.y < -0.004 ? on * uNight * ${LAMP_HOME} * (milky ? 0.55 : 0.8) : 0.0, E = skyWall(); vec3 l = lampOf(h * 0.92);
   if (A > 0.0) { float k = E + A * most(l); c = milky ? vec3(0.72, 0.71, 0.68) : vec3(0.42, 0.38, 0.33); c = min(c * (E + A * l) / k, vec3(0.95)); aux = k - E; rough = milky ? 0.4 : 0.12; flag = 0.0; } else if (!milky) { flag = ${FLAG.GLASS}.0; aux = 0.0; }

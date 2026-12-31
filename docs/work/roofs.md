@@ -22,15 +22,19 @@ A thing within its reach (30 to 260 m, longer through a long lens) is a model wi
 
 Bars, cables, guy wires and pipes thinner than a pixel are ribbons one pixel wide that cover their share of it, drawn over the finished light (`lines.js`, `BAR_FRAG` in `far.js`), so that they neither break up nor shimmer. Their shadows leave out as many dots as they are thinner than one.
 
-The surface of the roofs near the eye is a covering of its own over the plain one of the house (`skin.js`, `cover.js`): gravel, rolled sheets with laps a metre apart, white coating, aluminium paint, foil, smooth tar. Each has its age, its patches, the rings of old puddles towards the drain, tar at the walls, moss at the north side, sheet metal with joints on the parapet; from a few metres one sees the leaves that the rain has carried to the drain, what the gulls have left, and rust that has run down from an old cap. Pitched roofs get shingles, slates, shakes or tiles with ridge, valley, gutter and fascia (`slopes.js`). Farther away the plain roof of the house has the same mean tone.
+The surface of the roofs near the eye is a covering of its own over the plain one of the house (`skin.js`, `cover.js`): gravel, rolled sheets with laps a metre apart, white coating, aluminium paint, foil, smooth tar. Each has its age, its patches, the rings of old puddles towards the drain, tar at the walls, moss at the north side, sheet metal with joints on the parapet; from a few metres one sees the silt that a puddle leaves at its rim, the leaves that the rain has carried to the drain, what the gulls have left, and rust that has run down from an old cap. Pitched roofs get shingles, slates, shakes or tiles with ridge, valley, gutter and fascia (`slopes.js`); the ridge of a slate roof is a roll of sheet metal, and strips of it run along its gables. Farther away the plain roof of the house has the same mean tone.
 
-`worker.js` lays out the blocks around the camera in a helper, the nearest first, after the first picture.
+`worker.js` lays out the blocks around the camera in a helper, the nearest first, after the first picture. The things of a block and its surface come from one plan, in one job where both are wanted. The map of a surface is painted row by row, and only where an edge, a thing or a path reaches; most of the time of a block once went into that map.
 
 Nothing is drawn, and the houses keep their plain boxes, until every program and every model is ready (`build()` in `roofs.js`); what has come by then dissolves into view. Should the models fail, the boxes and bars of the far form stand near the eye as well; should the programs fail, the boxes of the houses stay.
 
-Things are shown to 1,500 m. Through a long lens they are shown as much farther away as it brings them closer, but only where the lens looks (`weigh()`). When the table is full the block that counts as farthest gives up its place, and what finds no room is not asked for again until another block has gone. A helper that has failed or has not answered for a minute is given up: what has come stays, and nobody waits any longer.
+Things are shown to 1,500 m. Through a long lens they are shown as much farther away as it brings them closer, but only where the lens looks (`weigh()`).
 
-`sf.roofs.missing()` tells a film how many blocks are still on their way for where the camera stands now, without letting time pass; 0 when all stands or when the helper is lost.
+`look()` keeps the books: for every block of the city one entry with all that is known of it. Wanted are the nearest blocks and the nearest surfaces, as many as the stores on the graphics card hold. Nothing is let go because somebody looks elsewhere: a block stands until a nearer one needs its room, and then goes to a shelf in the page, from where it comes back without the helper. The shelf holds 24 MB; what nobody has wanted for longest goes first. Whoever finds no room is asked again only when eye or lens have changed, so that two blocks cannot push each other out for ever, and whoever waits for the end of it does not wait in vain.
+
+Indoors only blocks are wanted that one of the windows of the house may show (`windows()`, `shows()`), and those within 150 m.
+
+`sf.roofs.missing()` tells a film how many blocks it has to wait for where the camera stands now, without letting time pass: those that count as nearer than 320 m, and those whose larger things (a metre) cover three pixels. The others come while the film goes on and dissolve into view. 0 when nothing of that is missing, or when the helper is lost: one that has failed or has not answered for a minute is given up, and what has come stays. `settle()`, for stills and before a film begins, waits for everything.
 
 ## Night
 
@@ -44,7 +48,7 @@ A skylight over a room is lit when its people are at home, by the same rule as t
 
 `/stage.html?asset=roofs` shows the houses of the first area with their roofs and nothing else, `&town` those of the whole city, `&kinds` every model in rows, `&plain` the houses without this part. `&still=1` gives stills with `sf.still(…)`.
 
-`node tools/rooftest.mjs` lays out 3,500 roofs in Node: the same twice, nothing through anything else, nothing over an edge or a light well, everything on its surface, how much there is on each sort of house, near and far of the same size, every level roof covered, every box of the scan replaced by a thing in its place. A second part streams the roofs on a graphics card of cardboard: nothing before the programs are ready, every program waited for, a long lens that asks for no more than fits, a helper that fails or never answers. `--count` prints the densities.
+`node tools/rooftest.mjs` lays out 3,500 roofs in Node: the same twice, nothing through anything else, nothing over an edge or a light well, everything on its surface, how much there is on each sort of house, near and far of the same size, every level roof covered, every box of the scan replaced by a thing in its place. A second part streams the roofs on a graphics card of cardboard: nothing before the programs are ready, every program waited for, a film that waits only for what it can see, somebody who turns round three times without anything being built twice, more surfaces wanted than fit and still an end to the jobs, indoors only what a window shows, a helper that fails or never answers. `--count` prints the densities.
 
 ## What it costs
 

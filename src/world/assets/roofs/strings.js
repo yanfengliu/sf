@@ -7,7 +7,7 @@ import { VIEW } from '../../../engine/renderer.js';
 import { AERIAL, LUX, SKY_SAMPLE } from '../../../engine/sky.js';
 import { homesLit, nightHour } from '../../buildings/lights.js';
 
-const ROOM = 8192, REACH = 1500, CD = 1.7, SIZE = 0.027, TONE = [1.72, 0.86, 0.24]; // lamps there is room for; metres to which they are drawn; candelas of one; its radius; warm white
+const ROOM = 8192, REACH = 1500, STEP = 120, CD = 1.7, SIZE = 0.027, TONE = [1.72, 0.86, 0.24]; // lamps there is room for; metres to which they are drawn; metres the camera goes before they are picked anew; candelas of one; its radius; warm white
 export const decksLit = sun => Math.floor(Math.min(1, homesLit(nightHour(sun)) * 2) * 50 + 0.5) / 50;
 
 const VERT = /* glsl */`precision highp float; precision highp int; precision highp sampler2D;
@@ -25,13 +25,13 @@ export class Strings {
     const p = this.points = new THREE.Points(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'asset-roofs-strings', transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, uniforms: { ...engine.view, ...engine.skyU, ...engine.sky.haze, uGain: frame.uGain, ...this.u }, vertexShader: VERT, fragmentShader: COMMON + VIEW + FRAG })); Object.assign(p, { name: 'asset-roofs-strings', frustumCulled: false, renderOrder: 6, matrixAutoUpdate: false, visible: false }); engine.forward.add(p);
   }
   async build() { await compiled(this.engine.r, this.points.material); this.ready = true; this.engine.glows.push(this); }
-  // Puts the lamps of all blocks one behind the other; if there is no room for all, the farthest go without.
+  // Puts the lamps of all blocks within reach one behind the other; if there is no room for all, the farthest go without.
   gather() {
-    this.due = false; const e = this.engine.camera.position, l = [...this.blocks.values()].filter(b => b.bulbs?.length); let n = l.reduce((s, b) => s + b.bulbs.length / 4, 0); if (n > ROOM) l.sort((a, b) => Math.hypot(a.ball[0] - e.x, a.ball[2] - e.z) - Math.hypot(b.ball[0] - e.x, b.ball[2] - e.z));
+    this.due = false; const e = this.engine.camera.position, l = [...this.blocks.values()].filter(b => b.bulbs?.length && Math.hypot(b.ball[0] - e.x, b.ball[2] - e.z) - b.ball[3] < REACH + STEP); this.at = { x: e.x, z: e.z }; let n = l.reduce((s, b) => s + b.bulbs.length / 4, 0); if (n > ROOM) l.sort((a, b) => Math.hypot(a.ball[0] - e.x, a.ball[2] - e.z) - Math.hypot(b.ball[0] - e.x, b.ball[2] - e.z));
     n = 0; for (const b of l) { if (n + b.bulbs.length / 4 > ROOM) break; this.P.array.set(b.bulbs, n * 4); n += b.bulbs.length / 4; } this.geo.setDrawRange(0, n); this.P.clearUpdateRanges(); this.P.addUpdateRange(0, n * 4); this.P.needsUpdate = true;
   }
   prepare() {
-    const e = this.engine, k = Math.max(0, Math.min(1, (-0.6 - frame.uDusk.value) / 0.6)), on = k * k * (3 - 2 * k); if (!(this.points.visible = this.ready && on > 0)) return; if (this.due) this.gather();
+    const e = this.engine, k = Math.max(0, Math.min(1, (-0.6 - frame.uDusk.value) / 0.6)), on = k * k * (3 - 2 * k); if (!(this.points.visible = this.ready && on > 0)) return; if (this.due || !this.at || Math.hypot(this.at.x - e.camera.position.x, this.at.z - e.camera.position.z) > STEP) this.gather();
     this.u.uOn.value = on; this.u.uShare.value = decksLit(frame.uSunDir.value); this.u.uPxW.value = 2 / (e.camera.projectionMatrix.elements[5] * e.h); if (!this.geo.drawRange.count) this.points.visible = false;
   }
 }
