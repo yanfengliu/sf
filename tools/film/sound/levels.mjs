@@ -1,0 +1,30 @@
+// The handles. One line for each thing one hears: how much louder (+) or quieter (-) it should be than it was built, in decibels. 6 is clearly louder, 10 about twice as loud. null: it is left out.
+// After a change: node tools/film/sound.mjs films/showcase.json .cache/film/sound/showcase.wav
+export const LEVELS = {
+  wind: 0,        // the air at the lens, faster and slower with it
+  rush: 0,        // roofs, towers, trees and window frames that go by close
+  air: 0,         // outdoors when nothing happens: a breath of wind, leaves, the city far away
+  close: 0,       // feathers and breath of the parrot, its claws, its lids
+  wings: 0,       // the wings of the parrot that leads us
+  flock: 0,       // the wings of all others
+  calls: 0,       // the voices of the parrots
+  bee: 0,         // the bee, and others in the bed before it takes off
+  car: 0,         // the electric car: motor, tyres on brick, indicator, leather
+  cable: 0,       // the cable under the street, wheels, the grip
+  carbell: 0,     // the bell of the cable car
+  riders: 0,      // people on the cable car
+  church: 0,      // the bell of Saints Peter and Paul
+  street: 0,      // steps and voices on Grant Avenue
+  washing: 0,     // cloth that flaps on the line
+  coffee: 0,      // water into the filter, drops into the jug
+  home: 0,        // clock, spoon, page, bricks, cat, net curtains
+  bridge: 0,      // wind in the cables of the Golden Gate Bridge
+  horns: 0,       // fog horns and a ferry
+  gulls: 0,       // gulls at noon
+  crickets: 0,    // crickets after dark
+  evenings: 0,    // what sounds through three window panes on Grant Avenue
+  baybridge: 0,   // the hum of the Bay Bridge at the roost
+};
+// Which file of layers/ a thing is made in, where it is not the one of its own name
+export const FILES = { rush: 'wind', carbell: 'cable', riders: 'voices', street: 'voices', evenings: 'voices', flock: 'wings', church: 'bells', horns: 'bells', gulls: 'calls', crickets: 'air', baybridge: 'bridge' };
+export const LOUD = -16, TOP = -1.5; // how loud the whole film is (LUFS), and what its peaks stay below (decibels, true peak)

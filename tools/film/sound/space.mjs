@@ -1,0 +1,62 @@
+// Puts sounds where their things are: how loud and how dull they arrive, which ear hears them first, what the walls throw back, how the pitch goes when they come near or go away, and the rooms that ring on.
+// The two ears sit 17.5 cm apart on the lens and turn with it, with a head between them (after Woodworth, and Brown and Duda 1998), so the picture and the sound agree on where a thing is, with headphones and with loudspeakers.
+import { RATE, STEP, TAU, clamp, mix, between, dice, curveOf } from './dsp.mjs';
+const { max, min, exp, log, sin, cos, abs, sqrt, floor, acos, PI, tanh, hypot, round, ceil } = Math, AIR = 343, HEAD = 0.0875, KSHADE = 1 - exp(-TAU * (AIR / HEAD * 2 / TAU) / RATE), M = new Float64Array(12);
+
+export const stereo = n => ({ L: new Float32Array(n), R: new Float32Array(n) });
+export const over = (out, more, g = 1) => { for (const s of ['L', 'R']) { const a = out[s], b = more[s]; for (let i = 0; i < a.length; i++) a[i] += b[i] * g; } return out; };
+// Above which frequency the air has swallowed half of the strength after d metres (ISO 9613 at 15 degrees and 70 percent)
+const clear = d => clamp(1500 / sqrt(max(d, 1) / 1000), 300, 21000);
+
+// x: the sound as its thing makes it, one metre away; from: the second of the film at which it begins; at: its place, or t => place.
+//   near: closer than this it does not get louder (metres); fall: how fast it gets quieter with distance (1: by nature, 0.5: half as fast); reach: up to that distance it does not fall at all
+//   bend: how much the pitch follows the coming and going (1: by nature, 0: not at all), top: metres a second that count at most, sync: second at which the sound must be in step with the picture, tie: within how many seconds it is drawn back into step (Infinity for a single stroke that rings on)
+//   sides: more than 1 draws it further out to its side than it is
+//   zoom: share by which a long lens brings it closer; veil: false: walls round the lens do not dull it; dull: hertz, or t => hertz, above which something else swallows it; gain: number or t => number
+//   walls: [{ at, n, keep, dull }, …] flat walls that throw it back (a point on it, its direction, how much comes back, up to which frequency), or t => such a list; hall: { L, R } or a list of [bus, strength, how fast that falls with distance]
+export function place(S, out, x, from, at, o = {}) {
+  const { near = 0.25, fall = 1, reach = 0, bend = 1, top = 45, zoom = 0, tie = 1.6, veil = true, gain = 1, dull = 21000, sync = null, walls = null, hall = null, sides = 1 } = o, n0 = round(from * RATE), n = x.length, N = out.L.length; if (n0 >= N || n0 + n <= 0) return out;
+  const a0 = max(0, -n0), lengthen = 1 + 0.2 * bend, end = min(N - n0, ceil(n * lengthen) + 256), m = ceil((end - a0) / STEP) + 2, fixed = typeof at !== 'function' ? at : null, loud = typeof gain === 'function' ? gain : null, soft = typeof dull === 'function' ? dull : null;
+  // the course of everything along the way: distance, ears, dullness
+  const D = new Float64Array(m), P = new Float64Array(m * 3), G = new Float64Array(m), F = new Float64Array(m), T = new Float64Array(m); for (let k = 0; k < m; k++) { const t = T[k] = (n0 + a0 + k * STEP) / RATE, p = fixed ?? at(t); S.lensAt(t, M); const dx = p[0] - M[0], dy = p[1] - M[1], dz = p[2] - M[2]; P[k * 3] = dx * M[3] + dy * M[4] + dz * M[5]; P[k * 3 + 1] = dx * M[6] + dy * M[7] + dz * M[8]; P[k * 3 + 2] = dx * M[9] + dy * M[10] + dz * M[11]; let d = hypot(dx, dy, dz); if (zoom) { const z = S.lens(t) / 24; if (z > 1) { const ahead = clamp((P[k * 3 + 2] / d - 0.8) * 5); d /= z ** (zoom * ahead); } } D[k] = d; const [vg, vf] = veil ? S.veil(t) : [1, 21000]; G[k] = (loud ? loud(t) : gain) * vg; F[k] = min(soft ? soft(t) : dull, vf); }
+  // pitch: the distance as a delay, but never faster than `top` metres a second, and drawn back to nothing within seconds so that nothing drifts away from the picture
+  const delay = new Float64Array(m); if (bend) { let v = 0; const pull = exp(-STEP / RATE / tie); for (let k = 1; k < m; k++) { const s = (D[k] - D[k - 1]) * RATE / STEP; v = v * pull + tanh(s / top) * top * STEP / AIR * bend; delay[k] = v; } if (sync !== null) { const i = clamp(round((sync * RATE - n0 - a0) / STEP), 0, m - 1), d = delay[i]; for (let k = 0; k < m; k++) delay[k] -= d; } }
+  hear(out, x, n0, a0, end, m, D, P, G, F, delay, null, { near, fall, reach, sides }, hall);
+  if (walls) { const list = typeof walls === 'function' ? walls : () => walls, first = list(T[0]); for (let w = 0; w < first.length; w++) { const D2 = new Float64Array(m), P2 = new Float64Array(m * 3), G2 = new Float64Array(m), F2 = new Float64Array(m), late = new Float64Array(m); for (let k = 0; k < m; k++) { const t = T[k], q = list(t)[w], p = fixed ?? at(t), h = (p[0] - q.at[0]) * q.n[0] + (p[1] - q.at[1]) * q.n[1] + (p[2] - q.at[2]) * q.n[2]; S.lensAt(t, M); const dx = p[0] - 2 * h * q.n[0] - M[0], dy = p[1] - 2 * h * q.n[1] - M[1], dz = p[2] - 2 * h * q.n[2] - M[2]; P2[k * 3] = dx * M[3] + dy * M[4] + dz * M[5]; P2[k * 3 + 1] = dx * M[6] + dy * M[7] + dz * M[8]; P2[k * 3 + 2] = dx * M[9] + dy * M[10] + dz * M[11]; D2[k] = hypot(dx, dy, dz); G2[k] = G[k] * q.keep; F2[k] = min(F[k], q.dull ?? 6000); late[k] = max(0, (D2[k] - D[k]) / AIR * RATE); } hear(out, x, n0, a0, end, m, D2, P2, G2, F2, delay, late, { near, fall, reach, sides }, null); } }
+  return out;
+}
+// One way from the thing to the two ears
+const buffer = { m: new Float32Array(0) };
+function hear(out, x, n0, a0, end, m, D, P, G, F, delay, late, { near, fall, reach, sides }, hall) {
+  const n = end - a0; if (n <= 0) return; if (buffer.m.length < n + 64) buffer.m = new Float32Array(n + 4096); const y = buffer.m; const strength = d => reach ? (reach / max(reach, d)) ** fall : (1 / max(near, d)) ** fall;
+  // 1: at the head, without the head: pace, strength, dullness
+  let p1 = 0, p2 = 0; const at = k => a0 + k * STEP - delay[k] - (late ? late[k] : 0), cut = k => 1 - exp(-TAU * min(clear(D[k]), F[k]) * 1.55 / RATE); for (let k = 0, i = 0; i < n; k++) { let g = G[k] * strength(D[k]), c = cut(k), p = at(k); const dg = (G[k + 1] * strength(D[k + 1]) - g) / STEP, dc = (cut(k + 1) - c) / STEP, dp = (at(k + 1) - p) / STEP, e = min(n, i + STEP); for (; i < e; i++) { const v = between(x, p) * g; p1 += c * (v - p1); p2 += c * (p1 - p2); y[i] = p2; g += dg; c += dc; p += dp; } }
+  for (let i = n; i < n + 8; i++) y[i] = 0; if (hall) for (const [bus, s, w = 0.5] of hall[0] && Array.isArray(hall[0]) ? hall : [hall]) { const B = bus.in ?? bus, h = d => s * max(near, d) ** (fall - w); for (let k = 0, i = 0; i < n; k++) { let g = h(D[k]); const dg = (h(D[k + 1]) - g) / STEP, e = min(n, i + STEP); for (; i < e; i++) { B[n0 + a0 + i] += y[i] * g; g += dg; } } }
+  // 2: each ear for itself: how much later than the middle of the head, and how much of the high part the head lets through
+  for (const side of [1, -1]) {
+    const O = side > 0 ? out.R : out.L, ear = k => { const d = max(1e-4, hypot(P[k * 3], P[k * 3 + 1], P[k * 3 + 2])), c = clamp(P[k * 3] * side / d * sides, -1, 1), X = c * d, a = acos(c), e = (a < PI / 2 ? -cos(a) : a - PI / 2) * HEAD / AIR * RATE + 13, de = sqrt(max(1e-8, d * d - 2 * X * HEAD + HEAD * HEAD)), g = clamp(max(d, near) / max(de, near * 0.7), 0.5, 2.2), back = P[k * 3 + 2] < 0 ? 1 + 0.4 * P[k * 3 + 2] / d : 1; return [e, g, (1.05 + 0.95 * cos(min(PI, a / (150 / 180)))) * back]; };
+    let s = 0, [e0, g0, h0] = ear(0); for (let k = 0, i = 0; i < n; k++) { const [e1, g1, h1] = ear(k + 1), de = (e1 - e0) / STEP, dg = (g1 - g0) / STEP, dh = (h1 - h0) / STEP, e = min(n, i + STEP); let E = e0, g = g0, h = h0; for (; i < e; i++) { const v = between(y, i - E + 13 > n + 4 ? n + 4 : i - E); s += KSHADE * (v - s); O[n0 + a0 + i] += (s + h * (v - s)) * g; E += de; g += dg; h += dh; } e0 = e1; g0 = g1; h0 = h1; }
+  }
+}
+
+// A room that rings on: lines of different length that feed each other, their highs dying sooner than their lows. bus.in takes the sound, run() adds what the room makes of it to both sides.
+//   size: metres from wall to wall; time: seconds until 60 dB quieter in the middle; high: share of that time above `bright` hertz; low: share below 200 Hz; wait: seconds before it answers
+export class Hall {
+  constructor(n, { size = 5, time = 0.5, high = 0.5, bright = 4000, low = 1, wait = 0, seed = 1, spread = 1 } = {}) { this.in = new Float32Array(n); Object.assign(this, { n, size, time, high, bright, low, wait, seed, spread }); }
+  run(out, g = 1) {
+    const { n, size, time, high, bright, low, wait, spread } = this, d = dice(this.seed), K = 12, base = size / AIR * RATE, len = Array.from({ length: K }, (_, i) => max(23, round(base * (0.42 + 1.25 * ((i * 0.618034 + 0.3) % 1)) + d.between(-3, 3)) | 1)), lines = len.map(l => new Float32Array(l + 40)), pos = new Int32Array(K), s = new Float64Array(K), b = new Float64Array(K), v = new Float64Array(K), G = len.map(l => 10 ** (-3 * l / RATE / time)), H = len.map((l, i) => { const gh = 10 ** (-3 * l / RATE / (time * high)); return clamp(gh / G[i], 0.05, 1); }), W = len.map((l, i) => clamp(10 ** (-3 * l / RATE / (time * low)) / G[i], 0.3, 1.25)), kh = 1 - exp(-TAU * bright / RATE), kl = 1 - exp(-TAU * 200 / RATE), X = this.in, w0 = round(wait * RATE), signL = len.map((_, i) => i % 2 ? 1 : -1), signR = len.map((_, i) => (i >> 1) % 2 ? 1 : -1), first = X.findIndex(v => v !== 0); if (first < 0) return out;
+    // two short passes that smear every knock before it goes round
+    const A = [0.0031, 0.0047, 0.0083].map(t => ({ b: new Float32Array(max(7, round(t * RATE * clamp(size / 6, 0.15, 1.6)))), i: 0 })); let last = n; for (let i = n - 1; i > first; i--) if (X[i] !== 0) { last = min(n, i + ceil(time * 1.3 * RATE) + w0); break; } const k1 = g / sqrt(K) * 1.7;
+    const phase = len.map(() => d() * TAU), slow = len.map(() => d.between(0.3, 0.9)); let mod = new Float64Array(K), step = new Float64Array(K); for (let i = first; i < last; i++) {
+      if ((i & 63) === 0 || i === first) for (let j = 0; j < K; j++) { const a = 3 + 2.4 * sin(phase[j] + TAU * slow[j] * i / RATE), c = 3 + 2.4 * sin(phase[j] + TAU * slow[j] * (i + 64) / RATE); mod[j] = a; step[j] = (c - a) / 64; }
+      let x = i >= w0 ? X[i - w0] : 0; for (const a of A) { const q = a.b[a.i], u = x - 0.6 * q; a.b[a.i] = u; x = q + 0.6 * u; if (++a.i >= a.b.length) a.i = 0; }
+      let sum = 0, l = 0, r = 0; for (let j = 0; j < K; j++) { const L = lines[j], z = L.length; let p = pos[j] - len[j] + 5 - mod[j]; if (p < 0) p += z; const q = p | 0, f = p - q, e = L[q], h = L[q + 1 < z ? q + 1 : 0]; let u = e + (h - e) * f; s[j] += kh * (u - s[j]); u = s[j] + H[j] * (u - s[j]); b[j] += kl * (u - b[j]); u = (u + (W[j] - 1) * b[j]) * G[j]; v[j] = u; sum += u; l += u * signL[j]; r += u * signR[j]; mod[j] += step[j]; }
+      sum *= 2 / K; for (let j = 0; j < K; j++) { lines[j][pos[j]] = v[j] - sum + x * (j % 3 ? 1 : -1); if (++pos[j] >= lines[j].length) pos[j] = 0; } const c = (l + r) * 0.5, e = (l - r) * 0.5 * spread; out.L[i] += (c + e) * k1; out.R[i] += (c - e) * k1;
+    } return out;
+  }
+}
+// The inside of a box as a list of walls. o: its middle; X, Y, Z: its directions; half: half its size along them; keep: how much comes back, one number or six (left, right, floor, ceiling, front, back)
+export const box = (o, X, Y, Z, half, keep = 0.7, dull = 6000) => [[X, half[0]], [X, -half[0]], [Y, -half[1]], [Y, half[1]], [Z, half[2]], [Z, -half[2]]].map(([a, h], i) => ({ at: o.map((v, k) => v + a[k] * h), n: a, keep: Array.isArray(keep) ? keep[i] : keep, dull }));
+// Echoes off far hillsides: [[seconds, strength, hertz it is dulled to, side (-1 left … 1 right), seconds it is smeared over], …]
+export function echoes(out, x, from, L, seed = 1) { const n0 = round(from * RATE), N = out.L.length; for (const [i, [t, g, f, side, wide]] of L.entries()) { const d = dice(seed + i), taps = 14; for (let q = 0; q < taps; q++) { const at = n0 + round((t + wide * (q / taps) ** 1.4 * d.between(0.8, 1.2)) * RATE), k = g * exp(-2.2 * q / taps) * d.sign() * d.between(0.5, 1.2) / sqrt(taps), pan = clamp(side + d.between(-0.4, 0.4), -1, 1), l = k * sqrt((1 - pan) / 2), r = k * sqrt((1 + pan) / 2), c = 1 - exp(-TAU * f / RATE); let a = 0, b = 0; for (let j = 0; j < x.length; j++) { a += c * (x[j] - a); b += c * (a - b); const o = at + j; if (o >= 0 && o < N) { out.L[o] += b * l; out.R[o] += b * r; } } } } return out; }
+export { AIR, HEAD, mix, curveOf };

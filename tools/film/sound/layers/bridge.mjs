@@ -1,0 +1,21 @@
+// Wind in the bridges. Since its railing was renewed in 2020 the Golden Gate Bridge sings in a west wind: thin slats, tones between 280 and 700 Hz that swell and beat against each other, as of a wet finger on glasses. Under it the ropes: they hum the deeper the thicker they are (Strouhal: a fifth of the wind's speed through their width). The long lens brings our ears there with it.
+import { RATE, TAU, STEP, clamp, mix, dice, white, band, low, high, wander, points, ramp, span, soft, add, secs, curveOf, times, level } from '../dsp.mjs'; import { place, stereo, Hall } from '../space.mjs';
+const { sin, cos, exp, max, min, floor, PI, abs } = Math;
+// A tone that the wind draws out of an edge: narrow noise round a tone that comes and goes. L: [[hertz, strength], …]
+export function singing(n, L, gust, seed, { pure = 0.6, width = 90 } = {}) {
+  const y = new Float32Array(n), m = points(n); for (const [q, [f0, g]] of L.entries()) { const d = dice(`${seed} ${q}`), w = wander(n, 0.45 + 0.13 * q, d), v = wander(n, 2.6, d), f = new Float32Array(m), a = new Float32Array(m); for (let i = 0; i < m; i++) { const u = gust[min(m - 1, i + q * 61)]; f[i] = f0 * (1 + 0.006 * u + 0.003 * v[i]); a[i] = g * exp(1.05 * u + 0.85 * w[i] + 0.25 * v[i] - 0.7); } const z = band(band(white(n, d), f, width), f, width / 2), o = new Float32Array(n); let p1 = d() * TAU, p2 = d() * TAU; const beat = d.between(0.7, 2.4); for (let k = 0, i = 0; i < n; k++) { const e = min(n, i + STEP), c = f[k] * TAU / RATE, b = (f[k] + beat) * TAU / RATE; for (; i < e; i++) { p1 += c; p2 += b; o[i] = sin(p1) + 0.62 * sin(p2) + 0.10 * sin(2 * p1) + 0.05 * sin(3 * p1); } } times(o, 0.11 * pure); add(o, z, 0, 2.2 * (1 - 0.5 * pure)); times(o, a); add(y, o); } return y;
+}
+export function bridge(S) {
+  const { N, T, M } = S, out = stereo(N), B = M.bridge; if (!B) return out; const a = max(0, (M.flat?.to ?? B[0] - 2) + 0.6), b = min(T, B[1] + 2.3), n = secs(b - a), gust = wander(n, 0.5, 'bridge gust'), hall = new Hall(N, { size: 70, time: 2.8, high: 0.35, bright: 2200, low: 0.6, wait: 0.05, seed: 91 });
+  // how near the bridge feels: from the focal length, 24 mm far away, 1600 mm there
+  const there = t => clamp(Math.log(max(24, S.lens(t)) / 24) / Math.log(1200 / 24)) ** 1.4 * ramp(t, a, a + 1.5) * (1 - ramp(t, B[1] + 0.1, b)), side = (x, y, z) => t => { const m = S.lensAt(t); return [0, 1, 2].map(c => m[c] + m[3 + c] * x + m[6 + c] * y + m[9 + c] * z); }, o = { reach: 100, bend: 0, veil: false };
+  const put = (x, p, g, more = {}) => place(S, out, x, a, side(...p), { ...o, gain: t => g * there(t), hall: [hall, 0.35, 0.5], ...more });
+  put(singing(n, [[293, 0.7], [440, 1.0], [587, 0.35]], gust, 'slats a'), [-14, 2, 16], 0.042); put(singing(n, [[349, 0.6], [441.6, 0.7], [523, 0.55], [698, 0.2]], gust, 'slats b'), [15, 3, 15], 0.039); put(singing(n, [[146.5, 1], [220, 0.55]], gust, 'cable', { pure: 0.75, width: 60 }), [-3, -4, 20], 0.030); put(singing(n, [[55, 1], [82.5, 0.8], [110, 0.6]], gust, 'ropes', { pure: 0.3, width: 14 }), [4, -5, 20], 0.012);
+  // the wind itself, high up over the water
+  for (const s of [-1, 1]) { const w = wander(n, 0.8, `over ${s}`), x = white(n, `sea ${s}`), y = add(band(x, curveOf(n, (t, i) => 420 * exp(0.45 * gust[i] + 0.3 * w[i])), 0.6), band(x, curveOf(n, (t, i) => 1700 * exp(0.4 * gust[i] + 0.3 * w[i])), 1.4), 0, 0.3); times(y, curveOf(n, (t, i) => exp(0.7 * gust[i] + 0.45 * w[i]))); put(y, [16 * s, 1, 10], 0.012, { hall: null }); }
+  hall.run(out, 0.8); return out;
+}
+// Far away over the water, at the roost: the tyres on the deck of the Bay Bridge, a soft low chord
+export function baybridge(S) {
+  const { N, T, M, PLACES } = S, out = stereo(N); if (!M.roost) return out; const a = M.roost - 2.6, b = M.lid ?? T, n = secs(b - a), gust = wander(n, 0.35, 'deck'), x = singing(n, [[110, 0.8], [164.8, 1], [220, 0.4]], gust, 'deck', { pure: 0.25, width: 16 }), y = low(high(white(n, 'tyres'), 90), 420, 0.6); times(y, curveOf(n, (t, i) => 0.5 * exp(0.5 * gust[i]))); add(x, y, 0, 0.5); place(S, out, x, a, PLACES.baybridge, { reach: 5000, bend: 0, sides: 1.2, gain: t => 0.030 * ramp(t, a, a + 1.6) * (1 - ramp(t, (M.lidFrom ?? b - 0.5) - 0.1, b - 0.02)) }); return out;
+}

@@ -1,0 +1,39 @@
+// Puts the layers together. At any moment one thing leads: it keeps its place, and everything else steps back a little for as long as it really sounds. Then the whole is brought to its loudness, the peaks stay below their line, and with the closing lid everything is still.
+import { LEVELS, LOUD, TOP } from './levels.mjs'; import { RATE, STEP, clamp, dB, mix, points, ramp, soft, toDb } from './dsp.mjs'; import { stereo } from './space.mjs'; import { brake, course, lufs, loudness, powers } from './loud.mjs';
+const { max, min, exp, sqrt, floor, round } = Math;
+
+// Who leads from when on, read from the film: [second, [layers], how many decibels the others step back]. Two names: both lead together.
+export function leads(S) {
+  const { M, T } = S, L = [[0, ['close'], 3]], put = (t, who, back = 5) => { if (t !== null && t !== undefined && Number.isFinite(t) && t < T) L.push([max(0, t), who, back]); };
+  if (M.leap) { put(M.leap - 0.35, ['wings'], 4); put(M.leap + 3.1, ['wind', 'wings'], 4); }
+  if (M.bell) { put(M.bell - 0.5, ['church'], 5); put(M.bell + 1.1, ['wind', 'wings'], 4); }
+  if (M.takeoff) { put(M.takeoff - 3.4, ['bee'], 5); } if (M.car) put(M.car.to + 0.55, ['cable'], 4);
+  if (M.cab) { put(M.car ? M.car.to + 1.2 : M.cab.from - 2, ['cable'], 4); put(M.cab.to + 0.9, ['carbell'], 4); put(M.cab.to + 2.1, ['wings', 'wind'], 4); }
+  if (M.landing) { put(M.landing - 1.05, ['washing'], 4); put(M.landing - 0.35, ['wings'], 4); } if (M.flat) { put(M.flat.from + 0.2, ['coffee'], 6); put(M.flat.from + 2.75, ['home', 'coffee'], 5); put(M.flat.to + 0.15, ['wind'], 4); }
+  if (M.bridge) { put(M.bridge[0] - 0.6, ['bridge'], 4); put(M.bridge[1] + 0.35, ['wind'], 4); }
+  if (M.panes?.length) { put(M.evening[0] + 0.55, ['evenings'], 6); put(M.panes.at(-1).t + 0.55, ['street'], 5); put(M.evening[1] + 1.35, ['calls'], 4); } else if (M.roost) put(M.roost - 5, ['calls'], 4);
+  if (M.roost) put(M.roost + 0.75, ['close', 'calls'], 5);
+  return L.sort((a, b) => a[0] - b[0]);
+}
+export const leader = (S, t, L = leads(S)) => { let q = L[0]; for (const p of L) if (p[0] <= t) q = p; return q; };
+
+const trimmed = X => { let a = Infinity, b = -1; for (const s of ['L', 'R']) { const x = X[s]; let i = 0; while (i < x.length && x[i] === 0) i++; let j = x.length - 1; while (j >= i && x[j] === 0) j--; a = min(a, i); b = max(b, j); } return b < a ? null : { at: a, L: X.L.slice(a, b + 1), R: X.R.slice(a, b + 1) }; }; // only the part where something sounds
+export function mixer(S, { dry = false } = {}) {
+  const all = new Map(), m = points(S.N);
+  return {
+    add(name, X, level = 0) { const P = powers(X), C = course(X, 0.4, P); all.set(name, { X: trimmed(X), g: dB(level), C }); return C.map(v => v + level); },
+    done() {
+      const sum = stereo(S.N), L = leads(S), T = i => min(S.T, i * STEP / RATE), names = [...Object.keys(LEVELS).filter(k => all.has(k)), ...[...all.keys()].filter(k => !(k in LEVELS))]; // always in the same order, whoever is ready first
+      const lead = new Float32Array(m), back = new Float32Array(m), who = new Array(m); { const loud = new Float32Array(m); let q = 0; for (let i = 0; i < m; i++) { const t = T(i); while (q + 1 < L.length && L[q + 1][0] <= t) q++; who[i] = L[q]; let v = -120; for (const n of L[q][1]) { const c = all.get(n); if (c) v = max(v, c.C[min(c.C.length - 1, floor(t * 10))] + toDb(c.g)); } loud[i] = v; back[i] = L[q][2] * soft((v + 52) / 16); } // nobody steps back for somebody who is silent
+        for (let i = 1; i < m; i++) back[i] = back[i - 1] + (1 - exp(-STEP / RATE / 0.16)) * (back[i] - back[i - 1]); for (let i = m - 2; i >= 0; i--) back[i] = back[i + 1] + (1 - exp(-STEP / RATE / 0.12)) * (back[i] - back[i + 1]); }
+      for (const name of names) { const { X, g } = all.get(name); if (!X) continue; const c = new Float32Array(m); if (dry) c.fill(g); else { for (let i = 0; i < m; i++) c[i] = who[i][1].includes(name) ? 0 : 1; for (let i = 1; i < m; i++) c[i] = c[i - 1] + (1 - exp(-STEP / RATE / 0.16)) * (c[i] - c[i - 1]); for (let i = m - 2; i >= 0; i--) c[i] = c[i + 1] + (1 - exp(-STEP / RATE / 0.12)) * (c[i] - c[i + 1]); for (let i = 0; i < m; i++) c[i] = g * dB(-back[i] * c[i]); }
+        for (const s of ['L', 'R']) { const x = X[s], y = sum[s]; for (let i = 0; i < x.length; i++) { const p = X.at + i, k = p / STEP | 0, f = p / STEP - k; y[p] += x[i] * (c[k] + (c[k + 1] - c[k]) * f); } } }
+      if (dry) return { ...sum, braked: 0, gain: 0, leads: L };
+      // the lid: from its first movement on everything fades, and when it is shut there is nothing left
+      const a = S.M.lidFrom, b = S.M.lid; for (const s of ['L', 'R']) { const y = sum[s]; for (let i = 0; i < 240; i++) y[i] *= i / 240; if (a && b) for (let i = round(a * RATE); i < y.length; i++) { const u = (i / RATE - a) / (b - a); y[i] *= u >= 1 ? 0 : (1 - soft(u)) ** 1.5; } else for (let i = 0; i < 2400; i++) y[y.length - 1 - i] *= i / 2400; }
+      let gain = 0, braked = 0; for (let k = 0; k < 2; k++) { const l = loudness(sum); if (l < -100) break; const g = LOUD - l; gain += g; for (const s of ['L', 'R']) { const y = sum[s]; for (let i = 0; i < y.length; i++) y[i] *= dB(g); } braked = min(braked, brake(sum, TOP - 0.1)); if (Math.abs(LOUD - loudness(sum)) < 0.15) break; }
+      return { ...sum, braked, gain, leads: L };
+    },
+  };
+}
+export { mix, clamp, ramp, lufs };
