@@ -17,6 +17,7 @@ export const DIALS = {
   lift: [0, false, 0, 1], // brings up what is much darker: 0.25 in a room, 0.15 at dusk
   speed: [1, true, 1e-3, 600], // of time: 0.05 is slow motion, 60 lets a minute pass in a second
   hour: [null, false, -24, 48], // where the sun stands. Left out, it goes along with the city's own time
+  sun: [null, false, 1, 366], // the day of the year whose sun stands in the sky, where it is not the film's own day: on day 112 it goes down behind the southern tower of the Golden Gate Bridge. People, timetables and the moon keep their day
   shutter: [null, false, 0, 360], // degrees: 180 is what films use, 0 freezes every movement
 };
 export const SENSOR = 36; // millimetres across

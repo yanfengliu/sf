@@ -22,6 +22,7 @@ function walk(at, a, b) {
   return w => { const v = pace(w), speed = hypot(...v), u = (w - a) / (h || 1), i = max(0, min(n - 1, Math.floor(u))), run = u <= 0 ? (w - a) * speed : u >= n ? S[n] + (w - b) * speed : S[i] + (S[i + 1] - S[i]) * (u - i); if (speed > 1e-3) face = v; else for (let d = 0.1; !face && d < 60; d *= 2) for (const s of [1, -1]) { const g = pace(w + s * d); if (!face && hypot(...g) > 1e-3) face = g; } const p = pace(w - 0.05), q = pace(w + 0.05), f = hypot(v[0], v[2]); return { at: at(w), ahead: norm(face ?? [0, 0, -1]), up: [0, 1, 0], run, speed, bend: f > 0.05 ? ((q[0] - p[0]) * v[2] - (q[2] - p[2]) * v[0]) / 0.1 / f ** 3 : 0 }; };
 }
 
+export const BEES = { bee: 'honey', bumblebee: 'bumble' }; // what the film calls them, and what world/assets/garden/small/bee does
 const BIRDS = new Set(['parrot', 'gull', 'pelican', 'pigeon', 'hawk', 'crow', 'cormorant', 'hummingbird', 'duck', 'heron']), WHEELS = new Set(['ev', 'powell', 'sedan', 'suv', 'van', 'taxi']), BASE = 2.8; // metres between the axles, for the angle of the front wheels
 const only = files => { const [load] = Object.values(files); if (!load) throw new Error('that part of the cast is not built yet'); return load(); };
 const spot = (at, ground) => typeof at[1] === 'string' ? [at[0], ground(at[0], at[2]) + parseFloat(at[1].replace('~', '')), at[2]] : at, small = async sf => (await only(import.meta.glob('../../world/assets/garden/small.js'))).open(sf);
@@ -55,7 +56,7 @@ async function bird(sf, F, o, ground, frames) {
 // frame(w, part): their own frame at that second; set(w, dt): puts them there; gaze(w): where they look, once all are in their places; leave(): takes them out of the city
 // frames(w): the frames of everybody who stands before them in the cast
 async function make(sf, F, name, o, ground, frames) {
-  const own = Array.isArray(o.path) && !BIRDS.has(o.kind) && o.kind !== 'bee' ? way(o.path, F, ground, frames) : null, { kind } = o;
+  const own = Array.isArray(o.path) && !BIRDS.has(o.kind) && !BEES[o.kind] ? way(o.path, F, ground, frames) : null, { kind } = o;
   if (kind === 'ghost') return { frame: w => { const q = own(w); if (o.faces === undefined) return frameOf(q); const a = o.faces * Math.PI / 180; return frameOf({ at: q.at, ahead: [Math.sin(a), 0, -Math.cos(a)] }); } }; // nobody at all, only a place that moves; faces: degrees from north, if it does not look where it goes
   if (WHEELS.has(kind)) {
     const { staged, ...ways } = await only(import.meta.glob('../../world/assets/cars/staged.js')); let path = own && (w => { const q = own(w); return { ...q, steer: atan(q.bend * BASE) }; }); if (typeof o.path === 'string') { const lane = await ways[o.path](sf), t0 = F.world(o.t ?? 0), from = o.from ?? 0; path = w => lane(from + w - t0); } // a way that is known by its name: `from` seconds along it at second `t` of the film
@@ -65,7 +66,7 @@ async function make(sf, F, name, o, ground, frames) {
   if (BIRDS.has(kind)) { if (!o.n) return bird(sf, F, o, ground, frames); const { open } = await only(import.meta.glob('../../world/birds/index.js')), B = await open(sf), clock = pacer(F, o.pace ?? 0.6), city = u => F.world(clock.back(u)), way = course(o.path, clock, city, ground, frames), { from = -1e9, to = 1e9 } = o, path = u => { const p = way(u), t = clock.back(u); return t < from || t > to ? [p[0], -900, p[2]] : p; }, f = B.flock({ ...o, path, land: o.land?.map(q => ({ ...q, time: clock(q.t) })) }); return { it: f, frame: w => frameOf({ at: path(clock(when(F, w))), ahead: [0, 0, -1] }), set: w => f.set(clock(when(F, w))), leave: () => f.remove() }; }
   if (kind === 'home') return home(sf, F, o, frames);
   if (kind === 'flower') { const f = (await small(sf)).flower(o); return { it: f, frame: w => frameOf(f.frame(CLOCK + w)) }; } // a flower that nods in the wind; its axes stay those of the city
-  if (kind === 'bee') { const S = await small(sf), fly = course(o.path, t => CLOCK + F.world(t), c => c - CLOCK, ground, frames), sit = o.sit && { ...o.sit, until: CLOCK + F.world(o.sit.t) }, b = S.bee({ ...o, path: fly, sit }); return { it: b, frame: w => frameOf({ at: sit && CLOCK + w < sit.until ? sit.at : fly(CLOCK + w), ahead: [0, 0, -1] }), set: w => b.set(CLOCK + w), leave: () => b.remove() }; }
+  if (BEES[kind]) { const S = await small(sf), fly = course(o.path, t => CLOCK + F.world(t), c => c - CLOCK, ground, frames), sit = o.sit && { ...o.sit, until: CLOCK + F.world(o.sit.t) }, b = S.bee({ ...o, kind: BEES[kind], path: fly, sit }); return { it: b, frame: w => frameOf({ at: sit && CLOCK + w < sit.until ? sit.at : fly(CLOCK + w), ahead: [0, 0, -1] }), set: w => b.set(CLOCK + w), leave: () => b.remove() }; }
   if (kind === 'person') { const C = sf.dress.people, [x, y, z] = spot(o.at, ground), p = C.addStanding({ ...o, variant: o.who, clip: o.does ?? 'idle', x, y, z, heading: (o.faces ?? 0) * -Math.PI / 180, ground: null }), a = (o.faces ?? 0) * Math.PI / 180; return { it: p, frame: () => frameOf({ at: [p.x, p.y, p.z], ahead: [Math.sin(a), 0, -Math.cos(a)] }), leave: () => C.remove(p) }; }
   throw new Error(`the cast of the film: nobody knows what "${name}" is (${kind})`);
 }

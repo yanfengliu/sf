@@ -2,7 +2,7 @@
 // One unbroken camera has to stay unbroken where one chapter hands over to the next, a point tied to something that drives and turns has to stand still in there, and a lens that follows from `fill` has to keep its target the same size.
 // With names of films: their plans are read as well, and what the page can only find out on the spot (heights, walls) is left out.
 import fs from 'node:fs'; import path from 'node:path'; import { CLOCK, DIALS, SENSOR, even, faults, filmOf, irisOf, mark, pacer, view, when } from '../src/app/film/plan.js';
-import { fine } from '../src/app/film/plan.js'; import { Cast, frameOf, poses, steps, way } from '../src/app/film/cast.js'; import { away, spots, wise } from '../src/world/buildings/near.js';
+import { fine } from '../src/app/film/plan.js'; import { BEES, Cast, frameOf, poses, steps, way } from '../src/app/film/cast.js'; import { KINDS } from '../src/world/assets/garden/small/bee/shape.js'; import { away, spots, wise } from '../src/world/buildings/near.js';
 const ROOT = path.resolve(import.meta.dirname, '..'), { hypot, cos, sin, abs, max, PI } = Math; let bad = 0, asked = 0;
 const ok = (what, yes, more = '') => { asked++; if (!yes) { bad++; console.log(`WRONG  ${what} ${more}`); } }, near = (a, b, e = 1e-9) => abs(a - b) <= e, gap = (a, b) => hypot(...a.map((v, i) => v - b[i]));
 
@@ -83,6 +83,10 @@ for (const t of [0.5, 1.5, 2.5, 3.5, 4]) { const v = view(zoom, Z, t), far = gap
 // ---- light measured beforehand
 { const raw = Array.from({ length: 81 }, (_, i) => [i / 8, i < 40 ? 0 : 4, 2, 1, 1, 1, 1]), V = even(raw, 0.3), f = { light: { V } }, l = irisOf(f); ok('the iris begins to open before the light changes', l(4.7)[0] > 0.3 && l(4.7)[0] < 2, l(4.7)[0]); ok('and is done soon after', near(l(6.2)[0], 4, 0.02)); ok('what stays the same stays the same', V.every(v => near(v[2], 2, 1e-6))); ok('it holds at both ends', l(-3)[0] === V[0][1] && l(99)[0] === V[80][1]);
   const W = even(raw, 0.3, [5]), k = irisOf({ light: { V: W } }); ok('nothing leaks across a cut', near(k(4.875)[0], 0, 1e-6) && near(k(5)[0], 4, 1e-6)); ok('without a measurement the camera looks for itself', irisOf({}) === null); const A = { shots: [{ length: 2 }], camera: [{ t: 0, at: [0, 5, 0], look: [0, 5, -9] }] }, wrong = faults({ ...A, light: { of: 'x', V } }, () => 0), fine = faults({ ...A, light: { of: mark(A), V } }, () => 0); ok('an old measurement is noticed', wrong.some(w => /light/.test(w)) && !fine.some(w => /light/.test(w)), [wrong, fine]); }
+
+// ---- insects, and the day of the sun
+ok('every insect of a film is one the garden can draw', Object.values(BEES).every(k => KINDS[k]));
+{ const P = filmOf({ shots: [{ length: 4, day: 179, hour: 9 }], camera: [{ t: 0, at: [0, 5, 0], look: [9, 5, 0], hour: 9, sun: 179 }, { t: 2, at: [1, 5, 0], look: [9, 5, 0], hour: 19.7, sun: 112 }, { t: 4, at: [2, 5, 0], look: [9, 5, 0] }] }, () => 0), q = P.at(1); ok('the sun may stand as on another day while people keep theirs', q.day === 179 && near(q.dial.sun(2), 112) && q.dial.sun(1) > 112 && q.dial.sun(1) < 179 && near(q.dial.sun(3.5), 112)); ok('without a day of its own the sun keeps the film\'s day', filmOf({ shots: [{ length: 1 }], camera: [{ t: 0, at: [0, 5, 0], look: [9, 5, 0] }] }, () => 0).at(0).dial.sun(0) === null); }
 
 // ---- films of before keep working
 for (const f of fs.readdirSync(path.join(ROOT, 'films')).filter(f => f.endsWith('.json'))) { const plan = JSON.parse(fs.readFileSync(path.join(ROOT, 'films', f), 'utf8')), wrong = faults(plan, () => 0).filter(w => !/ground|inside/.test(w)); ok(`films/${f} can be read`, !wrong.length, wrong.join('; ')); }

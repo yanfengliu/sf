@@ -35,6 +35,7 @@ The first is quick and small (960 by 540, 30 pictures a second), with twelve pic
 | `f`, `focus` | the aperture (1.4 blurs a lot, 16 hardly, 0 everything is sharp) and metres to what is sharp, or "look" |
 | `speed` | of the city: 0.1 is slow motion, 60 lets a minute pass in a second |
 | `hour` | moves the sun by itself, whatever the city's clock says |
+| `sun` | the day of the year whose sun stands in the sky, where it is not the film's own day: on day 112 it goes down behind the southern tower of the Golden Gate Bridge, seen from Russian Hill. People and timetables keep `day` |
 | `roll`, `ev`, `shutter` | lean in degrees, brighter or darker in stops, blur of movement (0 freezes it) |
 | `hold`, `lift` | 0 to 1: bring down what is much brighter than the middle of the picture and bring up what is much darker, the way a grader keeps the street behind a window. A room by day about 0.6 and 0.25, lit windows at dusk 0.45 and 0.15, a street 0.2 and 0.2. Above 0.8 a picture looks flat |
 
