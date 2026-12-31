@@ -30,8 +30,10 @@ export function away(q, p) { const v = [p[0] - q.at[0], p[1] - q.at[1]], a = Mat
 
 // Which size of the pose is the height of the work before somebody.
 const TOP = { cook: 'stove', chop: 'counter', pour: 'counter', serve: 'counter', dishes: 'sink', sink: 'sink', teeth: 'sink' }, SEATED = new Set(['chair', 'desk', 'sofa', 'arm', 'windowseat', 'tvsofa', 'tvarm', 'edge', 'piano']);
+// What lies on a table or stands on a range that somebody has furnished by hand (lay, pots in ../../interiors/byhand.js): nobody brings that along once more.
+const READY = { cards: 'cards', write: 'school', homework: 'school', over: 'school', fold: 'linen' };
 export function sizes(clip, q) {
-  const on = {}; if (q.top) { on[TOP[clip] ?? 'table'] = q.top; on.reach = Math.round((q.edge + (q.up ? .18 : .17)) * 100) / 100; } if (SEATED.has(q.kind)) { on.back = q.back; if (q.kind === 'edge') on.wide = 1.2; if (q.look && /watch|nod|rest/.test(clip)) on.look = q.look; } if (q.long) { on.long = q.long; on.wide = q.wide; } return on;
+  const on = {}, by = q.by ?? q.piece; if (READY[clip] && by?.lay === READY[clip] || by?.pots && clip === 'cook') on.laid = true; if (q.top) { on[TOP[clip] ?? 'table'] = q.top; on.reach = Math.round((q.edge + (q.up ? .18 : .17)) * 100) / 100; } if (SEATED.has(q.kind)) { on.back = q.back; if (q.kind === 'edge') on.wide = 1.2; if (q.look && /watch|nod|rest/.test(clip)) on.look = q.look; } if (q.long) { on.long = q.long; on.wide = q.wide; } return on;
 }
 
 export function placesOf(L) {
