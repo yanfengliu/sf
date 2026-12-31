@@ -35,7 +35,7 @@ uniform vec3 uRim[3], uHalo; uniform vec4 uDisc;
 // What haze and lens scatter forward, round the sun. uHalo: its colour
 vec3 aureole(vec3 d) { float c = dot(d, uSun), a = degrees(c > 0.999 ? max(length(d - uSun), 0.0047) /* even across the disc itself */ : acos(clamp(c, -1.0, 1.0))); return uHalo * (9.0 * exp(-a / 0.55) + 0.9 * exp(-a / 2.2) + 0.10 * exp(-a / 7.0)) * smoothstep(-0.02, 0.01, d.y); }
 vec3 sunDisc(vec3 d, float px) {
-  float h = length(uSun.xz); vec3 q = (d - uSun) / uDisc.x; /* the difference of two numbers close to each other: nothing is lost */ vec2 p = vec2((uSun.x * q.z - uSun.z * q.x) / h, q.y * h - (uSun.x * q.x + uSun.z * q.z) / h * uSun.y); if (max(abs(p.x), abs(p.y)) > 1.1 + px / uDisc.x) return vec3(0.0);
+  float h = length(uSun.xz); vec3 q = (d - uSun) / uDisc.x; /* the difference of two numbers close to each other: nothing is lost */ vec2 p = vec2((uSun.x * q.z - uSun.z * q.x) / h, q.y * h - (uSun.x * q.x + uSun.z * q.z) / h * uSun.y); if (dot(d, uSun) < 0.0 /* the way opposite lies just as near to that line */ || max(abs(p.x), abs(p.y)) > 1.1 + px / uDisc.x) return vec3(0.0);
   float low = smoothstep(0.5, -1.0, p.y), y = p.y / (1.0 - uDisc.y) + uDisc.z * low * (vnoise(vec2(p.x * 0.7 + 3.0, p.y * 5.0 + uTime * 0.05)) + 0.45 * vnoise(vec2(p.x * 1.9 - uTime * 0.03, p.y * 13.0 + 7.0)) + 0.2 * vnoise(vec2(p.x * 9.0 + uTime * 0.2, p.y * 29.0)) - 0.82), r = length(vec2(p.x, y)), e = px / uDisc.x;
   return exp(uRim[0] + (uRim[1] + uRim[2] * p.y) * p.y) * (1.0 - vec3(0.52, 0.64, 0.80) * (1.0 - sqrt(max(1.0 - r * r, 0.0)))) /* darker and redder towards the rim, where one looks into higher and cooler layers of the sun */ * (1.0 - smoothstep(1.0 - e, 1.0 + e, r));
 }
