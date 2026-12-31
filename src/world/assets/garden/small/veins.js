@@ -4,12 +4,12 @@ import { FOOT, HALF, LONG, outline } from './petal.js';
 import { rng } from '../math.js';
 
 const { hypot, min, max, abs, floor, atan2, cos, sqrt } = Math;
-export const SIZE = 512, X0 = -0.62, Y0 = -0.06, SPAN = 1.28, REACH = 0.05; // the picture covers SPAN x SPAN from (X0 , Y0); distances are kept up to REACH
-const FIELD = 0.046, TALL = 1.45; // width of a field (about a millimetre), and how much longer than wide it is
+export const SIZE = 1024, X0 = -0.62, Y0 = -0.06, SPAN = 1.28, REACH = 0.022; // the picture covers SPAN x SPAN from (X0 , Y0); distances are kept up to REACH
+const FIELD = 0.034, TALL = 1.55; // width of a field (0.7 millimetres), and how much longer than wide it is
 export function venation(c) {
   const r = rng(c * 97 + 5), seeds = [], grid = new Map(), cell = FIELD * 1.2, key = (x, y) => floor(x / cell) * 4096 + floor(y / cell) + 9999999, inside = (x, y, k) => { const v = (y - FOOT) / LONG; return v > 0 && v < 1 && abs(x) < HALF * outline(v, c) * k; };
   // The middles of the fields, in a plane squeezed along the petal: rows like a honeycomb, each moved at random
-  const Yn = (LONG + 0.25) / TALL, row = FIELD * 0.866; for (let j = -3; j * row < Yn; j++) for (let i = -16; i <= 16; i++) { const p = [(i + (j & 1) * 0.5 + (r() - 0.5) * 0.92) * FIELD, (j + (r() - 0.5) * 0.92) * row + FOOT / TALL]; if (abs(p[0]) > 0.70) continue; const k = key(...p); (grid.get(k) ?? grid.set(k, []).get(k)).push(seeds.length); seeds.push(p); }
+  const Yn = (LONG + 0.25) / TALL, row = FIELD * 0.866; for (let j = -3; j * row < Yn; j++) for (let i = -22; i <= 22; i++) { const p = [(i + (j & 1) * 0.5 + (r() - 0.5) * 0.92) * FIELD, (j + (r() - 0.5) * 0.92) * row + FOOT / TALL]; if (abs(p[0]) > 0.70) continue; const k = key(...p); (grid.get(k) ?? grid.set(k, []).get(k)).push(seeds.length); seeds.push(p); }
   // Each field is what is left of a square after cutting halfway to every neighbour. A corner is known by the three fields that meet there, so corners of neighbours are the same corner.
   const at = new Map(), P = [], E = new Map(), corner = (a, b, d, x, y) => { const k = [a, b, d].sort((p, q) => p - q).join(); let i = at.get(k); if (i === undefined) { at.set(k, i = P.length); P.push([x, y * TALL]); } return i; };
   seeds.forEach(([sx, sy], a) => {

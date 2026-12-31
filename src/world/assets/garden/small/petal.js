@@ -2,12 +2,12 @@
 // The head for the camera that goes right in (flower.js) is built from these surfaces, and the feet of the bees and the drops of dew rest on the very same ones.
 // A petal has its own metres: x across, y from the middle of the flower to its tip, z out of the flower, all in lengths of the petal's size s. u -1..1 from edge to edge, v 0..1 from foot to tip.
 import { HEADS, florets, headFrame } from '../hydrangea.js';
+import { outline } from '../sheet.js';
 import { add, apply, cross, dot, len, mul, norm } from '../math.js';
 
 const { sin, abs, max, min, PI } = Math, sat = x => max(0, min(1, x));
 export const FOOT = -0.017, LONG = 1.185, HALF = 0.563; // where the petal begins, how long it is, half its width where it is widest: as in the photograph it wears from further away (garden/sheet.js, pt0 to pt3)
-// Half the width along the petal, as a share of HALF
-export const outline = (v, k) => sin(PI * min(1, 0.05 + 0.95 * v ** 0.80)) ** 0.60 * (0.30 + 0.70 * min(1, v * 1.9)) * (1 - 0.035 * sin(v * 15 + k * 2.3));
+export { outline }; // half the width along the petal, as a share of HALF
 // How far the petal stands out of its plane at x, y. The two flat triangles it is made of from further away are the guide; here it is round. p: the petal, with its bends z and the numbers of its waves
 export function height(p, x, y) {
   const t = max(0, (y + 0.06) / 1.30), side = x > 0 ? p.z[0] : p.z[2], a = abs(x) / 0.70, v = sat((y - FOOT) / LONG), e = min(1, a * 0.70 / HALF);

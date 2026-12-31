@@ -34,7 +34,7 @@ void main() {
   if (sort == ${SORT.EYE}) { // brown-black, a mosaic of lenses 24 micrometres wide
     vec2 e = vU.xy * ${(SPAN / 4).toFixed(2)} * vec2(1.0, 1.0) / 0.024; float near = 1.0 - smoothstep(0.008, 0.020, px); vec2 f = facet(e); vec2 fx = facet(e + dFdx(e) * k), fy = facet(e + dFdy(e) * k); c = mix(vec3(0.020, 0.012, 0.009), vec3(0.045, 0.024, 0.014), 0.5 + 0.5 * near * (f.y - 0.5)); c *= mix(1.0, 0.55 + 0.6 * smoothstep(0.0, 0.25, f.x), near); N = slope(N, at, (fx.x - f.x) * 0.0042 * near, (fy.x - f.x) * 0.0042 * near, k); rough = mix(0.34, 0.24, near); plain = false; }
   else if (sort == ${SORT.OCELLUS}) { c = vec3(0.014, 0.009, 0.007); rough = 0.21; plain = false; }
-  else if (sort == ${SORT.THORAX}) { c = mix(vec3(0.026, 0.019, 0.014), vec3(0.055, 0.036, 0.022), g); rough = 0.44; }
+  else if (sort == ${SORT.THORAX}) { c = mix(vec3(0.040, 0.023, 0.012), vec3(0.075, 0.042, 0.018), g); rough = 0.60; }
   else if (sort == ${SORT.HEAD}) { c = mix(vec3(0.018, 0.014, 0.012), vec3(0.036, 0.024, 0.017), g); float lip = smoothstep(-0.7, -1.1, q.y + 0.34) * (1.0 - smoothstep(0.5, 0.9, abs(q.x))); c = mix(c, vec3(0.055, 0.028, 0.016), lip * 0.6); rough = 0.38; }
   else if (sort == ${SORT.RING}) { // amber in front, each ring dark at its rear edge, the last three dark all over; the belly paler
     float s = vU.x * ${SPAN}.0, t = clamp(vU.y * 2.0, 0.0, 1.0), top = vU.z, ring = floor(vU.w * 8.0 + 0.5), wob = 0.10 * (vnoise(vec2(q.x * 1.7, ring * 7.0)) - 0.5) + 0.05 * (g - 0.5), edge = smoothstep(0.52 + wob, 0.80 + wob, t), low = smoothstep(-0.10, -0.42, top); vec3 amber = vec3(0.40, 0.165, 0.036) * (0.75 + 0.5 * vnoise(q.xy * 1.3 + s)), dark = vec3(0.030, 0.018, 0.012);
@@ -66,7 +66,7 @@ void main() {
 #else
   vec3 s = normalize(cross(d, uBeam.w > 0.5 ? vec3(0.3, 0.8, 0.5) : uBeam.xyz) + vec3(1e-7, 0.0, 0.0)); float px = uPix;
 #endif
-  float fluff = aS.w / 255.0, broad = w * 0.001 * (1.0 + 2.4 * fluff) * mix(1.0, 0.30, t * t), wide = max(broad, 0.60 * px); vW = broad / wide; vSide = vec2(side, L * t); vT = t; vDir = d; vK = vec4(aS.yzw, aC.w); p += s * side * wide;
+  float fluff = aS.w / 255.0, broad = w * 0.001 * (1.0 + 2.4 * fluff) * mix(1.0, aS.y > 5.5 ? 1.0 : 0.30, t * t), wide = max(broad, 0.60 * px); vW = broad / wide; vSide = vec2(side, L * t); vT = t; vDir = d; vK = vec4(aS.yzw, aC.w); p += s * side * wide;
 #ifdef SHADOW
   vRoot = vec3(0.0);
 #else
@@ -74,14 +74,16 @@ void main() {
 #endif
   gl_Position = uClip * vec4(p, 1.0);
 }`;
-const STRAND = /* glsl */`in float vT, vW; in vec3 vDir; in vec2 vSide; flat in vec4 vK; flat in vec3 vRoot;
+const STRAND = /* glsl */`in float vT, vW; in vec3 vDir; in vec2 vSide; flat in vec4 vK; flat in vec3 vRoot; // vK: colour (6: pollen), chance, how feathery, light at its root
 // A bee's hair is a feather: a thin shaft with short side twigs all along. How much of the ribbon is there at this spot
 float strand() { float f = vK.z / 255.0, x = abs(vSide.x), shaft = 1.0 - smoothstep(0.26, 0.42, x), twigs = f * 0.62 * step(0.42, fract(vSide.y * 26.0 - x * 0.55 + vK.y * 0.37)) * (1.0 - 0.55 * x); return vW * mix(1.0, max(shaft, twigs), smoothstep(0.02, 0.15, f)); }
 `;
 export const HAIR_FRAG = /* glsl */`${STRAND} uniform float uFade;
 void main() {
   float r = fract(ign(gl_FragCoord.xy, 0.0) + 0.618034 * uFrameNo + vK.y * 0.0137), r2 = fract(r * 7.31 + 0.37); if (strand() < r || r2 > uFade) discard;
-  int tone = int(vK.x + 0.5); float ch = vK.y / 255.0, t = vT; vec3 c = tone == 0 ? mix(vec3(0.24, 0.115, 0.030), vec3(0.58, 0.375, 0.145), 0.70 * t + 0.30 * ch) : tone == 1 ? mix(vec3(0.46, 0.385, 0.255), vec3(0.66, 0.590, 0.440), t) : tone == 2 ? vec3(0.040, 0.026, 0.018) : tone == 3 ? mix(vec3(0.24, 0.115, 0.036), vec3(0.46, 0.270, 0.095), t) : tone == 4 ? mix(vec3(0.62, 0.450, 0.070), vec3(0.80, 0.680, 0.230), t) : vec3(0.016, 0.013, 0.012); c *= 0.80 + 0.35 * ch;
+  if (vK.x > 5.5) { // a grain of pollen that hangs in the fur: a ball
+    vec2 b = vec2(vSide.x, vT * 2.0 - 1.0); float q = dot(b, b); if (q > 1.0) discard; vec3 V1 = -normalize(fromCam()), T1 = normalize(vDir - V1 * dot(vDir, V1)); writeG(mix(vec3(0.66, 0.36, 0.045), vec3(0.88, 0.66, 0.20), vK.y / 255.0), normalize(V1 * sqrt(1.0 - q) + T1 * b.y + cross(T1, V1) * b.x), 0.62, 0.0, 0.0, 0.0, 0.9); return; }
+  int tone = int(vK.x + 0.5); float ch = vK.y / 255.0, t = vT; vec3 c = tone == 0 ? mix(vec3(0.105, 0.048, 0.014), vec3(0.29, 0.165, 0.055), 0.70 * t + 0.30 * ch) : tone == 1 ? mix(vec3(0.20, 0.150, 0.085), vec3(0.36, 0.300, 0.195), t) : tone == 2 ? vec3(0.040, 0.026, 0.018) : tone == 3 ? mix(vec3(0.140, 0.065, 0.019), vec3(0.26, 0.142, 0.046), t) : tone == 4 ? mix(vec3(0.62, 0.450, 0.070), vec3(0.80, 0.680, 0.230), t) : vec3(0.016, 0.013, 0.012); c *= 0.80 + 0.35 * ch;
   vec3 T = normalize(vDir), V = normalize(uCam - vWorld), N = normalize(vRoot * 1.0 + V * 0.35 + T * 0.35); N = normalize(N - T * dot(N, T) * 0.8); vec3 X = normalize(abs(N.y) < 0.9 ? vec3(N.z, 0.0, -N.x) : vec3(0.0, -N.z, N.y)), Y = cross(N, X); T -= N * dot(N, T); float an = atan(dot(T, Y), dot(T, X)) / (2.0 * PI), thin = tone == 2 || tone == 5 ? 0.35 : 0.95, lift = mix(0.55, 1.45, t);
   writeX(c, N, 0.42, ${FLAG.HAIR}.0, uint(floor(fract(an + 1.0) * 255.0 + r)) & 255u | uint(thin * 15.0 + 0.5) << 8 | uint(clamp(sat(lift * 0.5) * 15.0 + r2, 0.0, 15.0)) << 12 | uint(sat(0.35 + 0.3 * ch) * 255.0) << 16, mix(0.22, 1.0, t) * vK.w);
 }`;
@@ -119,10 +121,10 @@ vec3 film(float d, float ct) { // light of three broad bands off a skin d microm
 void main() {
   float z = texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r; if (z > gl_FragCoord.z * 1.0002) discard; vec3 v = vRel - uEye; float dist = length(v); vec3 V = -v / dist, N = normalize(vN), Nw = N; float hind = step(1.5, vWho.x); vec2 p = vP / uTone.w, uv = webAt(p, hind);
   vec2 g = texture(tWing, uv).rg, e = vec2(1.0 / ${WPIC.w}.0, 0.5 / ${WPIC.h}.0); float px = max(length(dFdx(p)), length(dFdy(p))), vein = veinAt(g, px), thick = g.g;
-  vec2 slope = vec2(texture(tWing, uv + vec2(e.x, 0.0)).r - texture(tWing, uv - vec2(e.x, 0.0)).r, texture(tWing, uv + vec2(0.0, e.y)).r - texture(tWing, uv - vec2(0.0, e.y)).r); float crease = vnoise(p * vec2(2.3, 5.1) + 7.0) - 0.5, fine = vnoise(p * vec2(9.0, 21.0)) - 0.5; N = normalize(N + normalize(vAx) * (slope.x * 0.35 + 0.10 * crease + 0.05 * fine) + normalize(vAy) * (slope.y * 0.35 + 0.12 * crease)); if (dot(N, V) < 0.0) N = -N;
-  float nv = max(dot(N, V), 0.02), F = 0.049 + 0.951 * pow(1.0 - nv, 5.0), ct = sqrt(1.0 - (1.0 - nv * nv) / 2.465), dk = 0.62 - 0.30 * vX + 0.13 * crease + 0.10 * (1.0 - g.r) + 0.03 * fine; vec3 R = reflect(-V, N), bands = film(dk, ct), rf = 4.0 * F * mix(vec3(dot(bands, vec3(0.33))), bands, 0.42) * 0.55; rf /= 1.0 + rf;
-  vec3 env = textureLod(tEnv, vec2(atan(R.z, R.x) / (2.0 * PI), asin(clamp(abs(R.y) * 0.9 + 0.02, 0.0, 1.0)) / PI + 0.5), 2.0).rgb; if (R.y < 0.05) env *= mix(0.25, 1.0, sat(R.y * 8.0 + 0.6)); vec3 W = uAt + vRel, L = uSun, H = normalize(V + L); float sh = sunShadow(W + V * 0.0004, N, L, ign(gl_FragCoord.xy, uFrame)), nl = dot(N, L), nh = sat(dot(N, H)), a2 = 0.022, dg = a2 / (PI * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0)); vec3 sun = uSunCol * sh, sky = skyIrr(N);
-  vec3 c = rf * env + rf * sun * min(dg, 14.0) * sat(nl) * 0.25; // the sky in it, and the sun
+  vec2 slope = vec2(texture(tWing, uv + vec2(e.x, 0.0)).r - texture(tWing, uv - vec2(e.x, 0.0)).r, texture(tWing, uv + vec2(0.0, e.y)).r - texture(tWing, uv - vec2(0.0, e.y)).r); float crease = vnoise(p * vec2(1.1, 2.7) + 7.0) - 0.5, fine = vnoise(p * vec2(9.0, 21.0)) - 0.5, fold = vnoise(p * vec2(0.7, 3.9) + 31.0) - 0.5; N = normalize(N + normalize(vAx) * (slope.x * 0.40 + 0.30 * crease + 0.04 * fine) + normalize(vAy) * (slope.y * 0.40 + 0.52 * fold + 0.05 * fine)); if (dot(N, V) < 0.0) N = -N;
+  float nv = max(dot(N, V), 0.02), F = 0.049 + 0.951 * pow(1.0 - nv, 5.0), ct = sqrt(1.0 - (1.0 - nv * nv) / 2.465), dk = 0.62 - 0.30 * vX + 0.13 * crease + 0.10 * (1.0 - g.r) + 0.03 * fine; vec3 R = reflect(-V, N), bands = film(dk, ct), rf = 4.0 * F * mix(vec3(dot(bands, vec3(0.33))), bands, 0.38) * 0.36; rf /= 1.0 + rf;
+  vec3 env = textureLod(tEnv, vec2(atan(R.z, R.x) / (2.0 * PI), asin(clamp(abs(R.y) * 0.9 + 0.02, 0.0, 1.0)) / PI + 0.5), 2.0).rgb; if (R.y < 0.05) env *= mix(0.25, 1.0, sat(R.y * 8.0 + 0.6)); vec3 W = uAt + vRel, L = uSun, H = normalize(V + L); float sh = sunShadow(W + V * 0.0004, N, L, ign(gl_FragCoord.xy, uFrame)), nl = dot(N, L), nh = sat(dot(N, H)), a2 = 0.0022, dg = a2 / (PI * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0)); vec3 sun = uSunCol * sh, sky = skyIrr(N);
+  vec3 c = rf * env + rf * sun * min(dg, 14.0) * sat(nl) * 0.13; // the sky in it, and the sun: it flashes in a few folds only, the rest of the wing stays clear
   float far = dot(Nw, V) * dot(Nw, L) < 0.0 ? 1.0 : 0.0; // 1: the sun shines on the side that one does not see
   vec3 brown = mix(vec3(0.120, 0.052, 0.018), vec3(0.030, 0.016, 0.009), thick), lit = brown * (sun * abs(nl) / PI * (1.0 - far) + sky) + vec3(0.60, 0.30, 0.10) * brown * sun * abs(nl) * far * 0.55; float many = 0.035 + 0.05 * (1.0 - vX) + 0.03 * fine; // the skin itself: a breath of brown, and tiny hairs that scatter
   c = mix(c + vec3(0.50, 0.42, 0.30) * uTone.rgb * many * (sun * abs(nl) / PI * 0.8 + sky), lit, vein * 0.92); float through = mix((1.0 - max(rf.r, max(rf.g, rf.b)) * 0.8) * (0.93 - many), 0.10 + 0.25 * (1.0 - thick), vein * 0.92);

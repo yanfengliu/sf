@@ -40,6 +40,8 @@ Where a branch leaves the stem the skins of both are pulled onto one rounded sur
 
 `garden/small/blooms.js` puts a head of real petals in the place of a hydrangea's own head once the lens comes nearer than 85 cm (a long lens earlier), and the finest one from 20 cm. Each petal sits where `florets()` in `garden/hydrangea.js` puts the garden's petal, so the change is not seen. Shape in `small/petal.js` and `small/flower.js`, veins in `small/veins.js`: a net of cells in which sap flows to the foot, so thick veins split into thin ones. All of it is built beside the page.
 
+A petal has soft furrows between its veins and a skin of domed cells 38 micrometres wide, each with a glint of its own. Its edge is one smooth line, the same for the petals near the lens and for the photographs the city's heads are made of (`outline()` in `garden/sheet.js`).
+
 A petal the sun shines on from behind is written with the normal of its sunny side, turned at least 0.33 away from the eye, and the colour of the light that comes through. The light pass looks for things in the way of the sun a few millimetres off in the picture unless the normal says that the sun side is turned away, and would otherwise find the petal itself and leave it black.
 
 `small.flower({ at, clear })` names a head: `frame(clock)` says where the wind has carried the place `at`. `clear` is the way of a camera; leaves and leafy shoots that stand within 10 cm of it are left out.
@@ -47,6 +49,10 @@ A petal the sun shines on from behind is written with the normal of its sunny si
 In the shadow pass a petal lies a seventh of a millimetre further in than in the picture. Otherwise its flat facets would shade each other where the sun grazes them.
 
 `blooms.live(seat, clock)` is the spot of a petal as the wind, the neighbours and those who sit on it have moved it. The shader does the same in the piece called LIVE. Whoever changes one has to change the other.
+
+### The hydrangeas of the whole city
+
+`garden/hydrangea.js`: two of the three kinds of head are built of 122 and 138 separate flowers of four petals each with dark gaps between them, the third stays as the film knows it. On one bush stand young green heads, open ones, fading ones and old ones with brown rims, from under half to a little over the usual size, some of them hanging (`crowd()`). Each head has its own place between pink and purple (`ofHead()` in `garden/veg.js`). At the second level (4.5 to 15 m) a head shows the same flowers in the same places, one photograph each.
 
 ### Leaves and stems near the lens
 

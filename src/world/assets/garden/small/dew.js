@@ -84,7 +84,7 @@ float fresnel(float c, float from, float to) { float s = from / to; s = s * s * 
 vec3 allRound(vec3 N, vec3 c, float ao) {
   vec3 g = vec3(1.0, 0.97, 0.90) * uSunCol * max(uSun.y, 0.0) / PI, w = vec3(1.0, 0.96, 0.88), b = w * (uSunCol * length(uSun.xz) * sat(uSun.y * 1.9) * 0.127 + uSH[0] * 0.21) / PI * 0.35 * sat(N.y) + (g * 0.073 + w * uSH[0] * 0.112 / PI) * (1.0 - abs(N.y)) + (g * 0.098 + uSH[0] * 0.073 / PI) * sat(-N.y);
   return (skyIrr(N) * 0.72 + b) * max(vec3(ao), ((ao * (2.0404 * c - 0.3324) + (-4.7951 * c + 0.6417)) * ao + (2.7552 * c + 0.6903)) * ao); }
-float petalEdge(float v) { return ${F(HALF)} * pow(max(sin(PI * min(1.0, 0.05 + 0.95 * pow(max(v, 0.0), 0.80))), 0.0), 0.60) * (0.30 + 0.70 * min(1.0, v * 1.9)); }
+float petalEdge(float v) { float f = 1.0 - min(1.0, v / 0.66); return ${F(HALF)} * pow(max(sin(PI * min(1.0, 0.05 + 0.95 * pow(max(v, 0.0), 0.87))), 0.0), 0.58) * (1.0 - 0.70 * f * f); }
 // The petal at spot q (radii from the foot of the drop), under the water or beside it
 vec3 petalAt(vec2 q, bool under, float px) {
   vec2 Q = dSpot.xy + q * dSpot.z; float v = clamp((Q.y - ${F(FOOT)}) / ${F(LONG)}, 0.02, 0.985); Skin s = skin(Q, dSkin.x, px); vec3 c = lamina(Q, v, max(dSpot.w - length(q) * dSpot.z * uHead.y, 0.05), dSkin.x, dSkin.y, s, sunL.z), N = dAx[2]; float ao = dSkin.z * uHead.z * dCorner; vec3 sky = allRound(N, c, ao);

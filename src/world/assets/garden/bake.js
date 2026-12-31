@@ -68,7 +68,8 @@ void main() {
     if (under) c = c * 0.7 + vec3(0.038, 0.046, 0.030); h = -0.010 * mid - 0.002 * vein + vK.w * vnoise(vec2(x * 11.0, v * 9.0) + sd * 7.0);
     if (age > 0.0) { float e = vnoise(q * 5.0 + sd * 3.0) * 0.6 + 0.5 * au * v; c = mix(c, vec3(0.20, 0.10, 0.04) * (0.6 + 0.6 * fine), smoothstep(1.0 - age, 1.15 - age, e)); } aux *= 1.0 - 0.4 * mid;
   } else if (k == 3) { // petal: faint fan of veins, pale heart. aux 1 stores how close the rim is, for browning later
-    float fan = u * 4.5 + sin(v * 4.0 + sd * 6.0) * 0.25, vein = 1.0 - smoothstep(0.05, 0.17, abs(fract(fan) - 0.5)); c *= 0.90 + 0.14 * mott; c *= 1.0 - 0.13 * vein * smoothstep(0.05, 0.3, v); c *= 0.84 + 0.20 * smoothstep(0.25, 0.95, max(au, v)); c = mix(c, c * vec3(0.84, 0.95, 0.70), smoothstep(0.26, 0.04, v));
+    float fan = u * 4.5 + sin(v * 4.0 + sd * 6.0) * 0.25, vein = 1.0 - smoothstep(0.05, 0.17, abs(fract(fan) - 0.5)); c *= 0.90 + 0.14 * mott; c *= 1.0 - 0.13 * vein * smoothstep(0.05, 0.3, v); c *= 0.84 + 0.20 * smoothstep(0.25, 0.95, max(au, v)); c = mix(c, c * vec3(0.84, 0.95, 0.70), smoothstep(0.26, 0.04, v)); if (vK.z > 0.5) c *= mix(1.0, 0.62, smoothstep(0.36, 0.05, v)); // p1 1: a petal of a hydrangea, dark towards the middle of its flower
+    
     h = -0.0045 * vein + 0.050 * vnoise(vec2(u * 1.3, v * 2.6) + sd * 19.0); aux = aux > 0.5 ? max(smoothstep(0.70, 1.0, au), smoothstep(0.76, 1.0, v)) * (0.55 + 0.45 * mott) : aux;
   } else if (k == 4) { // strap: parallel veins, sometimes a margin stripe (p1 veins, p2 margin width)
     float l = fract(u * vK.z + sd), s = vnoise(vec2(u * vK.z * 1.3 + sd * 7.0, v * 2.2)); c *= 0.80 + 0.30 * s + 0.08 * fine; c = mix(c, c * 1.35 + 0.008, 0.45 * (1.0 - smoothstep(0.0, 0.22, abs(l - 0.5)))); if (vK.w > 0.0) c = mix(c, vec3(0.36, 0.33, 0.13), smoothstep(1.0 - vK.w, 1.0 - vK.w * 0.7, au));

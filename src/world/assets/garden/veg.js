@@ -82,10 +82,17 @@ void main() {
   if (out1 > 0.5) vNear = -1.0;
 #endif
 }`;
+export const YOUNG = 0.955; // ages above this mean a head that has just opened
 // How the petals of every flower take their colour and the light: also for the heads that small/blooms.js draws petal by petal.
 export const BLOOM = /* glsl */`
+// The colour of one head on a bush: a little lighter, darker, redder than the next, and where the soil changes some run from pink over to purple. phase: the shoot's own number.
+vec3 ofHead(vec3 t, float phase, float soil) {
+  vec3 j = fract(vec3(phase * 7.13, phase * 13.7, phase * 29.1)) - 0.5; float top = max(t.r, max(t.g, t.b)), rich = smoothstep(0.35, 0.75, 1.0 - min(t.r, min(t.g, t.b)) / max(top, 0.01)), p = 0.5 * (t.r + t.b);
+  t = mix(t, vec3(p * 0.93, min(t.g + 0.03, 0.6 * p), p * 1.06), soil * rich * smoothstep(0.30, 1.0, fract(phase * 5.3 + 0.17))); return t * (1.0 + vec3(0.24 * j.x, 0.03 - 0.16 * abs(j.y), 0.26 * j.z));
+}
 // Late-season flower colour. t: the plant's fresh colour, age 0..1, r: this floret, rim: how close to the petal's edge.
 vec3 bloom(vec3 t, float age, float r, float rim) {
+  if (age > ${YOUNG.toFixed(3)}) return mix(mix(vec3(0.30, 0.40, 0.115), vec3(0.50, 0.54, 0.24), sat(r)), t, 0.10 + 0.22 * r + 0.30 * rim); // just opened: small, greenish, the colour comes in from the edges
   float g = sat(age + (r - 0.5) * 0.55 * smoothstep(0.06, 0.45, age)), l = lum(t); vec3 dusty = mix(vec3(l * 0.95 + 0.04), t, 0.62) * vec3(0.93, 0.84, 0.76), green = mix(vec3(0.37, 0.355, 0.145), t, 0.25), paper = mix(vec3(0.33, 0.20, 0.105), t, 0.12);
   vec3 c = mix(t, dusty, smoothstep(0.12, 0.42, g)); c = mix(c, r > 0.42 ? green : dusty * 0.86, smoothstep(0.36, 0.60, g)); c = mix(c, paper * (0.75 + 0.5 * r), smoothstep(0.62, 0.90, g)); return mix(c, paper * 0.62, rim * smoothstep(0.22, 0.60, g) * 0.75);
 }
@@ -95,12 +102,18 @@ export const PETALS = BLOOM + /* glsl */`
 vec3 face(vec3 N);
 vec3 thin(vec3 N) { float s = dot(N, uSunDir), k = s > 0.0 ? 0.14 + 0.86 * s : 0.14 - 0.28 * s; vec3 T = N - uSunDir * s; return normalize(T * (sqrt(max(0.0, 1.0 - k * k)) / max(length(T), 1e-3)) + uSunDir * k); }
 // Petals out of the sun are lit by their neighbours: that light has passed through or off petals, so it is warmer and deeper in colour than the sky, and pale petals pass on more of it.
-void petals(vec3 c, vec3 N, float ao) { float s = dot(N, uSunDir), lit = smoothstep(-0.10, 0.70, s) * smoothstep(0.20, 0.80, ao); float top = max(max(c.r, max(c.g, c.b)), 0.05), warm = smoothstep(-0.15, 0.25, (c.r - c.b) / top); vec3 deep = min(c * mix(vec3(1.0), c / top, 0.30 * warm) * vec3(1.0, 1.0 - 0.20 * mix(0.25, 1.0, warm) * smoothstep(0.02, 0.22, (c.b - c.g) / top), 1.0 + 0.06 * warm) * mix(vec3(0.97, 0.95, 0.92), vec3(1.25, 1.06, 0.92), smoothstep(0.22, -0.12, s)), vec3(0.93)); float open = min(1.0, ao / (1.0 - 0.8 * lum(c) * (1.0 - ao)) + 0.16 * (1.0 - ao)); writeG(mix(deep, c, lit), face(thin(N)), 0.84, 0.0, 0.0, 0.0, open); }
+#ifndef MARK
+#define MARK 0.0, 0.0
+#endif
+#ifndef ROUGH
+#define ROUGH 0.84
+#endif
+void petals(vec3 c, vec3 N, float ao) { float s = dot(N, uSunDir), lit = smoothstep(-0.10, 0.70, s) * smoothstep(0.20, 0.80, ao); float top = max(max(c.r, max(c.g, c.b)), 0.05), warm = smoothstep(-0.15, 0.25, (c.r - c.b) / top); vec3 full = c * mix(vec3(1.0), c / top, 0.48 * (1.0 - smoothstep(0.45, 0.80, 1.0 - min(c.r, min(c.g, c.b)) / top))) * 0.95; /* in full light the sun goes through the colour twice, in and out, so pale petals stay lilac or pink */ vec3 deep = min(c * mix(vec3(1.0), c / top, 0.30 * warm) * vec3(1.0, 1.0 - 0.20 * mix(0.25, 1.0, warm) * smoothstep(0.02, 0.22, (c.b - c.g) / top), 1.0 + 0.06 * warm) * mix(vec3(0.97, 0.95, 0.92), vec3(1.25, 1.06, 0.92), smoothstep(0.22, -0.12, s)), vec3(0.93)); float open = min(1.0, ao / (1.0 - 0.8 * lum(c) * (1.0 - ao)) + 0.16 * (1.0 - ao)); writeG(mix(deep, full, lit), face(thin(N)), ROUGH, 0.0, MARK, open); }
 // Soft plant normals can end up pointing away from the eye, where the lighting would see a mirror-like edge. Keep them on this side.
 vec3 face(vec3 N) { vec3 V = normalize(uCam - vWorld); float d = dot(N, V); return d < 0.25 ? normalize(N + V * (0.25 - d)) : N; }
 `;
 const FRAG = /* glsl */`
-in vec3 vUv; in vec4 vD; in float vOut; flat in vec4 vI; flat in float vFade; uniform sampler2D tAlb, tNor, tSkinA, tSkinN, tTwigA, tTwigN; uniform vec3 uStemA, uStemB; uniform vec4 uP, uV; uniform vec2 uLook; uniform vec3 uNear; uniform float uLens; // uV: wind, tinted, age of flowers in far photographs, mass. uLook: how far the leaves of the plants that turn yellow have got, strength of patches along a hedge
+in vec3 vUv; in vec4 vD; in float vOut; flat in vec4 vI; flat in float vFade; uniform sampler2D tAlb, tNor, tSkinA, tSkinN, tTwigA, tTwigN; uniform vec3 uStemA, uStemB; uniform vec4 uP, uV; uniform vec3 uLook; uniform vec3 uNear; uniform float uLens; // uV: wind, tinted, age of flowers in far photographs, mass. uLook: how far the leaves of the plants that turn yellow have got, strength of patches along a hedge, how far the heads of one bush drift from pink to purple
 float dn(float f) { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); }
 ${PETALS}vec3 leafTint(vec3 c, float hue, float plant) { // most leaves drift between blue and yellow green, the last tenth have turned
   float d = min(hue / 0.88, 1.0) * 2.0 - 1.0, p = plant * 2.0 - 1.0, t0 = 0.88 - uLook.x * smoothstep(0.50, 1.0, plant), turn = sat((hue - t0) / (1.0 - t0)); c *= vec3(1.0 + (0.85 * d + 0.55 * p) * uP.z, 1.0 + (0.35 * d + 0.20 * p) * uP.z, 1.0 - (0.35 * d + 0.25 * p) * uP.z);
@@ -126,7 +139,7 @@ void main() {
   vec4 a = texture(tAlb, vUv.xy, uMipBias), m = texture(tNor, vUv.xy, uMipBias); float al = a.a, w = max(fwidth(al), 1e-3); al = sat((al - 0.5) / w + 0.5); if (al < 0.06 + 0.88 * n) discard;
   bool own = k >= 2 && k <= 4; float s = gl_FrontFacing ? 1.0 : -1.0; vec3 B = own ? normalize(vN) * s : normalize(cross(dFdx(fromCam()), dFdy(fromCam()))); if (!own && dot(B, uCam - vWorld) < 0.0) B = -B;
   vec2 t = (m.xy * 2.0 - 1.0) * s; if (k == 2) t *= 1.35; vec3 N = perturb(B, fromCam(), vUv.xy, vec3(t, sqrt(max(0.05, 1.0 - dot(t, t))))), c = a.rgb * a.rgb; float ao = vD.x * m.w;
-  if (k == 3 || k == 4) { float q = vD.w * 63.75 + 0.03, r = k == 3 ? fract(q) * 1.3 : vnoise(vUv.xy * 420.0 + vD.z * 90.0), age = k == 3 ? floor(q) / 63.0 : vD.w; vec3 j = fract(vec3(vD.z * 7.13, vD.z * 13.7, vD.z * 29.1)) - 0.5; petals(c * 1.16 * (0.86 + 0.28 * r) * bloom(vI.rgb * (1.0 + vec3(0.24 * j.x, 0.03 - 0.16 * abs(j.y), 0.26 * j.z)), age, r, m.z), N, ao); return; }
+  if (k == 3 || k == 4) { float q = vD.w * 63.75 + 0.03, r = k == 3 ? fract(q) * 1.3 : vnoise(vUv.xy * 420.0 + vD.z * 90.0), age = k == 3 ? floor(q) / 63.0 : vD.w; if (uLook.z > 0.0) { float l = lum(vI.rgb); c *= k == 4 ? mix(0.27 + 0.42 * l, 1.0, smoothstep(0.30, 0.80, vD.x)) : mix(0.52 + 0.34 * l, 1.0, smoothstep(0.22, 0.80, vD.x)); } /* what lies deeper in a head stands in the shade of its flowers, finer than the shadow maps know; pale flowers let more light in */ petals(c * 1.16 * (0.86 + 0.28 * r) * bloom(ofHead(vI.rgb, vD.z, uLook.z), age, r, m.z), N, ao); return; }
   if (!own) N = normalize(mix(N, normalize(vN), uP.y)); N = face(N); c = uLook.y > 0.0 ? patchy(leafTint(c, vD.w, 0.5)) : leafTint(c, vD.w, vI.w);
   if (k == 5) { // petals hold translucency at 0 in this photograph, so the mask survives mipmapping
     float tx = length(fwidth(vUv.xy)) * 2048.0, q = sat(1.0 - m.z / mix(0.58, 0.80, smoothstep(2.0, 7.0, tx))); vec3 base = vec3(0.066, 0.097, 0.012) * m.w; vec3 pet = max(a.rgb * a.rgb - base * (1.0 - q), 0.0) * smoothstep(0.03, 0.15, q); float r = vnoise(vWorld.xz * 6.0 + vWorld.y * 5.0); c = max(c - pet, 0.0) + pet * 1.16 * bloom(vI.rgb, (0.04 + 0.95 * r * r * r * r) * uV.z, r, 0.0); if (q > n) { petals(c, N, ao); return; } }
@@ -134,11 +147,11 @@ void main() {
 }`;
 const SHADE = /* glsl */`in vec3 vUv; in float vNear; uniform vec3 uNear; uniform sampler2D tAlb; out vec4 o; void main() { if (vNear < uNear.z || vUv.z > 0.5 && vUv.z < 5.5 && texture(tAlb, vUv.xy).a < 0.42) discard; o = vec4(1.0); }`;
 
-// stem: two linear colours the limbs run between. hue: how far leaves drift. soft: weight of the outward normal on cards. wind: scale. tinted: the instance colour multiplies the leaves instead of colouring flowers. mass: how far the lighting treats it as a crowd of leaves. turn: how far leaves yellow on the third of the plants that go first. patchy: tone drifting along a hedge or across a lawn instead of from plant to plant. near: small/foliage.js draws the leaves nearest to the lens.
+// stem: two linear colours the limbs run between. hue: how far leaves drift. soft: weight of the outward normal on cards. wind: scale. tinted: the instance colour multiplies the leaves instead of colouring flowers. mass: how far the lighting treats it as a crowd of leaves. turn: how far leaves yellow on the third of the plants that go first. patchy: tone drifting along a hedge or across a lawn instead of from plant to plant. soil: how far the flower heads of one plant drift from pink to purple, as they do where the soil changes. near: small/foliage.js draws the leaves nearest to the lens.
 // What stands right in front of the lens dissolves. A film that goes into a flower brings the near plane of its camera closer, and this distance shrinks with it.
 export const lens = { value: 1 }, before = cam => { lens.value = Math.max(1, 0.12 / cam.near); };
-export function gardenMaterial(sheet, { stem = [[0.075, 0.095, 0.028], [0.13, 0.095, 0.060]], rough = 0.92, soft = 0.40, hue = 0.16, trans = 1, wind = 1, tinted = false, fade = 1, mass = 1, turn = 0, patchy = 0, near = false } = {}) {
-  const v = a => new THREE.Vector3(...a); return copied({ name: 'garden', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: { tAlb: { value: sheet.alb }, tNor: { value: sheet.nor }, tSkinA: { value: sheet.skin.alb }, tSkinN: { value: sheet.skin.nor }, tTwigA: { value: sheet.twig.alb }, tTwigN: { value: sheet.twig.nor }, uStemA: { value: v(stem[0]) }, uStemB: { value: v(stem[1]) }, uP: { value: new THREE.Vector4(rough, soft, hue, trans) }, uV: { value: new THREE.Vector4(wind, tinted ? 1 : 0, fade, mass) }, uLook: { value: new THREE.Vector2(turn, patchy) }, uLens: lens, uNear: near ? nearer : { value: new THREE.Vector3() }, uAways: away.n, uAway: away.at, uAwayBy: away.by } });
+export function gardenMaterial(sheet, { stem = [[0.075, 0.095, 0.028], [0.13, 0.095, 0.060]], rough = 0.92, soft = 0.40, hue = 0.16, trans = 1, wind = 1, tinted = false, fade = 1, mass = 1, turn = 0, patchy = 0, soil = 0, near = false } = {}) {
+  const v = a => new THREE.Vector3(...a); return copied({ name: 'garden', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: { tAlb: { value: sheet.alb }, tNor: { value: sheet.nor }, tSkinA: { value: sheet.skin.alb }, tSkinN: { value: sheet.skin.nor }, tTwigA: { value: sheet.twig.alb }, tTwigN: { value: sheet.twig.nor }, uStemA: { value: v(stem[0]) }, uStemB: { value: v(stem[1]) }, uP: { value: new THREE.Vector4(rough, soft, hue, trans) }, uV: { value: new THREE.Vector4(wind, tinted ? 1 : 0, fade, mass) }, uLook: { value: new THREE.Vector3(turn, patchy, soil) }, uLens: lens, uNear: near ? nearer : { value: new THREE.Vector3() }, uAways: away.n, uAway: away.at, uAwayBy: away.by } });
 }
 // Petal data packs the head's age and the floret's own random number into one byte: 64 ages, 4 shades.
 export const petalHue = (age, r) => (Math.min(63, Math.floor(clamp(age) * 63.99)) + Math.floor(clamp(r) * 3.99) * 0.25) / 63.75;

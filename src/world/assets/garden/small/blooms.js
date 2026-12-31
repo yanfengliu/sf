@@ -6,7 +6,7 @@
 //   b.press(who, seat, how)       somebody sits there. how(clock) -> { down, kick }: how many metres the spot has given way downwards, and against the petal's face; null or 0: not there
 // Heads move as stiff bodies, exactly as the garden's shader moves the coarser ones, so nothing jumps when one takes over from the other.
 import * as THREE from 'three';
-import { gMaterial, frame } from '../../../../engine/materials.js';
+import { FLAG, gMaterial, frame } from '../../../../engine/materials.js';
 import { compiled } from '../../../../engine/common.js';
 import { trickle } from '../../../../engine/trickle.js';
 import { AWAY, PETALS, away, lens } from '../veg.js';
@@ -50,38 +50,43 @@ void main() {
 }`;
 // The look of a petal at any spot of it, also for what lies under a drop of dew (./dew.js). uTint: colour of the bush, age of the head. uHead: chance number, millimetres in one length of a petal, daylight
 export const SKIN = /* glsl */`uniform sampler2DArray tVein; uniform vec4 uTint; uniform vec3 uHead;
-// The skin of a petal: a mosaic of cells 35 micrometres wide, each a little dome. x: 1 in the middle of one, 0 where two meet; y: its chance number
+// The skin of a petal: a mosaic of cells 38 micrometres wide, each a little dome that glitters. x: 1 in the middle of one, 0 where two meet; y: its chance number
 vec2 cells(vec2 p) { vec2 i = floor(p), f = p - i; float a = 9.0, b = 9.0, who = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = vec2(x, y), r = hash22(i + c + 7.0), d = c + 0.15 + 0.7 * r - f; float q = dot(d, d); if (q < a) { b = a; a = q; who = r.x; } else if (q < b) b = q; } return vec2(sat((sqrt(b) - sqrt(a)) * 1.6), who); }
-struct Skin { float h, vein, wide, net, cell, chance; };
-// m: place on the petal in millimetres, q: the same in lengths of the petal, px: millimetres to a pixel. h: how far the upper side stands out, in millimetres
+struct Skin { float h, vein, wide, cell, chance; };
+// m: place on the petal in millimetres, q: the same in lengths of the petal, px: millimetres to a pixel. h: how far the upper side stands out, in millimetres: the veins lie in soft furrows, the fields between them bulge a little, and every cell is a dome of its own
 Skin skin(vec2 q, float layer, float px) {
-  Skin s; vec2 m = q * uHead.y; vec2 t = textureLod(tVein, vec3((q - vec2(${X0}, ${Y0})) / ${SPAN}, layer), 0.0).rg; float d = t.r * ${REACH} * uHead.y, w = t.g * 0.006 * uHead.y, fine = 1.0 - smoothstep(0.018, 0.045, px), mid = 1.0 - smoothstep(0.06, 0.20, px);
-  s.wide = sat(w / 0.09); s.vein = (0.35 + 0.65 * s.wide) * (1.0 - smoothstep(0.0, 0.035 + 0.06 * s.wide + px, d)); vec2 b = m + 0.16 * (vec2(vnoise(m * 2.1), vnoise(m * 2.1 + 31.0)) - 0.5); vec2 n = mid > 0.0 ? cells(b * vec2(3.1, 2.4)) : vec2(0.5); s.net = mid * (1.0 - smoothstep(0.03, 0.16 + px * 2.0, n.x)) * (1.0 - s.vein); vec2 c = fine > 0.0 ? cells(m * 28.0) : vec2(0.5); s.cell = fine * (c.x - 0.5); s.chance = fine * (c.y - 0.5);
-  s.h = -(0.001 + 0.011 * s.wide) * exp(-d * d / (0.006 + 0.030 * s.wide)) - 0.0008 * s.net + 0.0022 * s.cell + 0.05 * (vnoise(m * 0.45 + layer * 9.0) - 0.5); return s; }
-// Its colour. q: place in lengths of the petal, v: share of the way from its foot to its tip, rim: millimetres to its edge, r: chance number of the petal, sun: how squarely the sun meets the side one sees
+  Skin s; vec2 m = q * uHead.y; vec2 t = textureLod(tVein, vec3((q - vec2(${X0}, ${Y0})) / ${SPAN}, layer), 0.0).rg; float d = t.r * ${REACH} * uHead.y, w = t.g * 0.006 * uHead.y, fine = 1.0 - smoothstep(0.014, 0.034, px);
+  s.wide = sat((w - 0.022) / 0.075); s.vein = (0.11 + 0.89 * s.wide) * (1.0 - smoothstep(0.0, 0.018 + 0.05 * s.wide + 0.8 * px, d)) * min(1.0, (2.0 * w + 0.05) / max(px, 1e-4)); vec2 c = fine > 0.0 ? cells(m * 26.0) : vec2(0.5); s.cell = fine * (c.x - 0.5); s.chance = fine * (c.y - 0.5);
+  s.h = -(0.0015 + 0.026 * s.wide) * exp(-d * d / (0.004 + 0.050 * s.wide)) + 0.0070 * fine * c.x + 0.07 * (vnoise(m * 0.42 + layer * 9.0) - 0.5) + 0.012 * (vnoise(m * 1.5 + layer * 5.0) - 0.5); return s; }
+// Its colour. q: place in lengths of the petal, v: share of the way from its foot to its tip, rim: millimetres to its edge, r: chance number of the petal, sun: how squarely the sun meets the side one sees.
+// A petal is deepest in colour at its heart and grows paler outwards; right at the foot is a small eye of green.
 vec3 lamina(vec2 q, float v, float rim, float layer, float r, Skin s, float sun) {
-  vec2 m = q * uHead.y; float age = uTint.w, edge = exp(-rim / 0.55); vec3 j = fract(vec3(uHead.x * 7.13, uHead.x * 13.7, uHead.x * 29.1)) - 0.5, tint = uTint.rgb * (1.0 + vec3(0.24 * j.x, 0.03 - 0.16 * abs(j.y), 0.26 * j.z));
-  vec3 c = bloom(tint, age, r, 0.6 * edge) * (0.88 + 0.24 * r); float l = lum(c), foot = 1.0 - smoothstep(0.02, 0.42, v), cloudy = vnoise(m * 0.42 + layer * 13.0 + r * 40.0) - 0.5, spotty = vnoise(m * 2.7 + 90.0) - 0.5;
-  c = mix(c, vec3(0.80, 0.83, 0.66) * (0.35 + 0.65 * l / max(l, 0.35)), 0.42 * foot * foot); c *= 1.0 + 0.16 * cloudy + 0.07 * spotty; c = mix(c, c * c / max(max(c.r, max(c.g, c.b)), 0.05) * 1.04, min(0.22 * edge + 0.55 * s.vein + 0.10 * s.net, 0.8)); // deeper in colour at the rim and along the veins
-  c *= 1.0 - 0.13 * s.vein - 0.030 * s.net + 0.10 * s.cell + 0.07 * s.chance;
-  float back = smoothstep(0.10, -0.20, sun); c *= 1.0 - back * (0.26 * s.vein + 0.07 * s.net); // against the light the veins are dark
-  return c; }
+  vec2 m = q * uHead.y; float age = uTint.w; vec3 tint = ofHead(uTint.rgb, uHead.x, 1.0);
+  vec3 c = bloom(tint, age, r, 0.6 * exp(-rim / 0.55)); float l = lum(c), top = max(max(c.r, max(c.g, c.b)), 0.05), rich = smoothstep(0.08, 0.40, 1.0 - min(c.r, min(c.g, c.b)) / top) * (1.0 - smoothstep(0.25, 0.60, age)); c = max(mix(vec3(l), c, 1.0 + 0.45 * rich), 0.02) * (0.80 + 0.22 * r);
+  float eye = 1.0 - smoothstep(0.03, 0.13, v), heart = 1.0 - smoothstep(0.06, 0.62, v), far = smoothstep(0.25, 0.95, v), cloudy = vnoise(m * 0.38 + layer * 13.0 + r * 40.0) - 0.5, spotty = vnoise(m * 2.7 + 90.0) - 0.5, grain = vnoise(m * 11.0 + 40.0) - 0.5;
+  c = mix(c, c * vec3(0.76, 0.54, 0.98), 0.85 * heart * rich); c = mix(c, mix(vec3(l), c, 0.72) * 1.06, 0.45 * far * (0.7 + 0.8 * cloudy)); c = mix(c, vec3(0.62, 0.66, 0.44) * (0.4 + 0.6 * l / max(l, 0.35)), 0.55 * eye); c *= 1.0 + 0.22 * cloudy + 0.10 * spotty + 0.07 * grain;
+  float fleck = smoothstep(0.900, 0.945, vnoise(m * 1.15 + r * 71.0 + layer * 17.0)) * smoothstep(0.25, 0.7, r); c = mix(c, vec3(0.30, 0.165, 0.075) * (0.6 + 0.8 * l), 0.55 * fleck); // small brown spots, on some petals
+  top = max(max(c.r, max(c.g, c.b)), 0.05); c = mix(c, c * c / top, min(0.34 * exp(-rim / 0.35) + 0.80 * s.vein, 0.90)); c *= 0.93 - 0.26 * s.vein + 0.10 * s.cell + 0.10 * s.chance; // deeper at the rim and along the veins
+  return c * (1.0 - smoothstep(0.10, -0.20, sun) * 0.42 * s.vein); } // against the light the veins are dark
 `;
 const FRAG = /* glsl */`
 in vec4 vU; in vec3 vRel; in float vAo; flat in vec4 vK; flat in vec2 vSort; uniform float uFade, uLens;
+#define MARK ${FLAG.SHADED}.0, 1.0 // thin things know their own shade: they throw it from inside, so the light need not leave a gap before it looks for what is in its way, and no lit strip stays behind a rolled rim
+float gRough = 0.84; // how rough: a petal's own cells are smooth domes where one can see them singly
+#define ROUGH gRough
 ${PETALS}${SKIN}
 float dn(float f) { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); }
 vec3 slope(vec3 N, vec3 p, float hx, float hy, float k) { vec3 a = dFdx(p) * k, b = dFdy(p) * k, r1 = cross(b, N), r2 = cross(N, a); float d = dot(a, r1); vec3 g = sign(d) * (hx * r1 + hy * r2); return normalize(abs(d) * N - g); }
 // A petal is thin. With the sun behind it one sees the light that has come through, in the colour that is left after the way. The light pass is then told of the side the sun shines on, turned away from the eye as with cloth and glass against the light, or the petal would lie in its own shade.
 void through(vec3 c, vec3 N, float ao) {
   vec3 dir = normalize(fromCam()), M = -N; float nl = max(dot(M, uSunDir), 0.0), d = dot(M, dir); if (d < 0.33) M = normalize(M - dir * d) * 0.944 + dir * 0.33; float m = dot(M, uSunDir); if (m < 0.2) { M = normalize(M + uSunDir * (0.2 - m)); m = max(dot(M, uSunDir), 0.12); }
-  writeG(min(c * sqrt(c) * 0.96 * (0.12 + 0.88 * nl) / m, vec3(0.93)), M, 0.84, 0.0, 0.0, 0.0, min(1.0, ao * 1.3)); }
+  writeG(min(c * sqrt(c) * 1.18 * (0.12 + 0.88 * nl) / m, vec3(0.93)), M, 0.84, 0.0, MARK, min(1.0, ao * 1.3)); }
 void main() {
   float n = dn(uFrameNo); if (n > uFade || (uMacro.w < 0.5 && n > smoothstep(0.15, 0.6, distance(vWorld, uCam) * uLens))) discard;
-  int sort = int(vSort.x + 0.5); float side = gl_FrontFacing ? 1.0 : -1.0; vec3 N = normalize(vN) * side, at = vRel * 1000.0; float hue = floor(vK.z * 255.0 + 0.5) / 4.0 + 0.03, r = min(fract(hue) * 1.3, 1.0), age = uTint.w; vec3 j = fract(vec3(uHead.x * 7.13, uHead.x * 13.7, uHead.x * 29.1)) - 0.5, tint = uTint.rgb * (1.0 + vec3(0.24 * j.x, 0.03 - 0.16 * abs(j.y), 0.26 * j.z)); float ao = vAo * uHead.z, sun = dot(N, uSunDir); // which side the sun is on says the shape of the petal, not its fine relief
+  int sort = int(vSort.x + 0.5); float side = gl_FrontFacing ? 1.0 : -1.0; vec3 N = normalize(vN) * side, at = vRel * 1000.0; float hue = floor(vK.z * 255.0 + 0.5) / 4.0 + 0.03, r = min(fract(hue) * 1.3, 1.0), age = uTint.w; vec3 tint = ofHead(uTint.rgb, uHead.x, 1.0); if (sort == 1) { N = normalize(cross(dFdx(vRel), dFdy(vRel))); if (dot(N, fromCam()) > 0.0) N = -N; } float ao = vAo * uHead.z, sun = dot(N, uSunDir); // which side the sun is on says the shape of the petal, not its fine relief
   if (sort <= 1) {
     vec2 q = vU.xy * 2.0, dx = dFdx(q), dy = dFdy(q); float layer = vSort.y, px = max(length(dx), length(dy)) * uHead.y, k = max(1.0, 0.010 / max(px, 1e-5)); Skin s = skin(q, layer, px); float rim = vU.z * uHead.y;
-    if (sort == 0) { float hx = skin(q + dx * k, layer, px).h - s.h, hy = skin(q + dy * k, layer, px).h - s.h; N = slope(N, at, hx * side, hy * side, k); }
+    if (sort == 0) { float hx = skin(q + dx * k, layer, px).h - s.h, hy = skin(q + dy * k, layer, px).h - s.h; N = slope(N, at, hx * side, hy * side, k); gRough = mix(0.84, 0.46, 1.0 - smoothstep(0.012, 0.030, px)); }
     vec3 c = lamina(q, vU.w, rim, layer, r, s, sun);
     if (sort == 1) c = mix(c, vec3(0.84, 0.80, 0.80), 0.25); c = min(c, vec3(0.93)); if (sun < 0.0) through(c, N, ao); else petals(c, N, ao); return; }
   float g = vnoise(vec2(vU.x * 11.0, vU.y * 37.0) + vK.y * 91.0), f = vnoise(at.xy * 9.0 + at.z * 7.0); vec3 c; float rough = 0.7;
@@ -94,6 +99,7 @@ void main() {
 // A petal lets a quarter of the sun through: one in four of the cells of its shadow stays open, in an even pattern that every petal begins elsewhere and every picture shifts, so that it leaves no grain.
 const SHADE = /* glsl */`flat in float vSort; uniform float uFrameNo; out vec4 o; void main() { int s = int(vSort + 0.5); ivec2 p = ivec2(gl_FragCoord.xy); if ((s & 7) < 2 && ((p.x + 2 * p.y + (s >> 3) + int(uFrameNo)) & 3) == 0) discard; o = vec4(1.0); }`;
 
+export const material = uniforms => gMaterial({ name: 'bloom', vert: VERT, frag: FRAG.replace('aoShare(vU.y)', 'smoothstep(0.5, 0.0, vU.y)'), shadowFrag: SHADE, uniforms, side: THREE.DoubleSide });
 export class Blooms {
   constructor(engine, store) { this.engine = engine; this.store = store; this.heads = new Map(); this.sitting = new Map(); this.gone = []; /* leaves and stems the garden leaves out, see ./foliage.js, clear */ this.shown = []; this.on = false; this.moves = true; }
   get plants() { return this.store.flowers; }
@@ -121,7 +127,7 @@ export class Blooms {
     this.geo = got.heads.map(level => level.map(h => { const g = new THREE.BufferGeometry(); for (const k in NAME) { const [name, size, normalized] = NAME[k], [b, p] = T.buffer(h[k], { size, normalized }); g.setAttribute(name, b); wait.push(p); } const [I, p] = T.buffer(h.I, { index: true }); wait.push(p); g.setIndex(I); g.setDrawRange(0, h.I.length); g.boundingSphere = ball; return g; })); this.count = got.heads.map(l => l.map(h => h.I.length / 3));
     const veins = new THREE.DataArrayTexture(got.veins, SIZE, SIZE, 4); veins.format = THREE.RGFormat; veins.type = THREE.UnsignedByteType; veins.minFilter = veins.magFilter = THREE.LinearFilter; veins.unpackAlignment = 1; veins.needsUpdate = true;
     const four = n => ({ value: Array.from({ length: n }, () => new THREE.Vector4()) }), u = this.u = { uClip: { value: new THREE.Matrix4() }, uNow: { value: new THREE.Matrix4() }, uWas: { value: new THREE.Matrix4() }, uMat: { value: new THREE.Matrix3() }, uTurn: { value: new THREE.Matrix3() }, uAt: { value: new THREE.Vector3() }, uPhase: four(2), uBreeze: { value: new THREE.Vector2() }, uGiveId: { value: Array.from({ length: GIVES }, () => new THREE.Vector2(-9, -9)) }, uGive: four(GIVES * 2), tVein: { value: veins }, uTint: { value: new THREE.Vector4() }, uHead: { value: new THREE.Vector3() }, uFade: { value: 1 }, uLens: lens };
-    const mat = this.mat = gMaterial({ name: 'bloom', vert: VERT, frag: FRAG.replace('aoShare(vU.y)', 'smoothstep(0.5, 0.0, vU.y)'), shadowFrag: SHADE, uniforms: u, side: THREE.DoubleSide }); wait.push(compiled(e.r, mat.main, mat.shadow));
+    const mat = this.mat = material(u); wait.push(compiled(e.r, mat.main, mat.shadow));
     const mesh = (m, scene) => { const o = new THREE.Mesh(this.geo[0][0], m); o.name = m.name; o.matrixAutoUpdate = false; o.frustumCulled = false; o.visible = false; o.moves = true; o.onBeforeRender = (_, __, cam) => this.set(o, cam); scene.add(o); return o; };
     this.views = Array.from({ length: HEADS_AT_ONCE + FINE }, () => mesh(mat.main, e.opaque)); this.casts = Array.from({ length: HEADS_AT_ONCE }, () => mesh(mat.shadow, e.casters));
     let there = false; const all = Promise.all(wait).then(() => { there = true; }); while (!there) { T.flush(); await Promise.race([all, new Promise(ok => setTimeout(ok, 8))]); } (e.sets ??= []).push(this); this.on = true; return this;
