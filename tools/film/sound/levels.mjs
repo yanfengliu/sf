@@ -31,4 +31,5 @@ export const LEVELS = {
 };
 // Which file of layers/ a thing is made in, where it is not the one of its own name
 export const FILES = { rush: 'wind', carbell: 'cable', riders: 'voices', street: 'voices', crowd: 'voices', evenings: 'voices', laugh: 'voices', flock: 'wings', church: 'bells', horns: 'bells', gulls: 'calls', crickets: 'air', cat: 'home', baybridge: 'bridge', hooks: 'bridge' };
+export const VOICES = 1; // how far slow motion pulls down the people on the stairs, on the cable car and in the street. 1: as built (at a quarter of the speed five semitones lower and about half as fast), 0.5: half of that, 0: they talk as in life, however slow everything round them is
 export const LOUD = -16, TOP = -1.5; // how loud the whole film is (LUFS), and what its peaks stay below (decibels, true peak)

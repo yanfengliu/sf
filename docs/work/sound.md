@@ -19,7 +19,7 @@ A WAV that exists already is used as it is. After a change of the film or of a h
 
 ## The handles
 
-`tools/film/sound/levels.mjs` has one line for each thing one hears, in decibels: 0 is as built, 6 clearly louder, 10 about twice as loud, `null` leaves it out. The last line of that file says how loud the whole film is (-16 LUFS) and what the peaks stay below (-1.5 decibels). To try something once: `--levels wind=-3,bee=2`.
+`tools/film/sound/levels.mjs` has one line for each thing one hears, in decibels: 0 is as built, 6 clearly louder, 10 about twice as loud, `null` leaves it out. The last line of that file says how loud the whole film is (-16 LUFS) and what the peaks stay below (-1.5 decibels). To try something once: `--levels wind=-3,bee=2`. `VOICES` in the same file says how far slow motion pulls down the people on the stairs, on the cable car and in the street: 1 as built, 0 and they talk as in life while everything round them is slow. Both ends pass the whole test.
 
 ## How a sound gets to its place
 
@@ -68,7 +68,7 @@ The browser that records the films also packs the sound: AAC, 192 kbit/s, two si
 ## What only an ear can judge
 
 - Whether the parrots sound like parrots or like a machine that screams. Their figures are right; charm is not a figure.
-- Whether voices without words are pleasant or uncanny, most of all where time is slow: on the stairs from 14 to 20 s and in the cable car. There the child's "oh!" at 24.7 s is not slowed; if that stands out, take `true` from its line in `riders` and it is slowed like the others.
+- Whether voices without words are pleasant or uncanny, most of all where time is slow: on the stairs from 14 to 20 s and in the cable car. If they are uncanny: `VOICES = 0` in `levels.mjs`. In the cable car the child's "oh!" at 24.7 s is not slowed; if that stands out, take `true` from its line in `riders` and it is slowed like the others.
 - Whether one makes out "Telegraph Hill" behind the last pane from 50.3 to 51.05 s, and whether the answer of our parrot at 51.4 s is understood as one. Both are pleasant if they are and do no harm if they are not.
 - Whether the bee inside the car is close enough to be exciting and far enough not to annoy.
 - Whether the wind reads as speed. It was an even hiss once; since then it is quieter, darker and has gaps.
