@@ -82,8 +82,22 @@ The lines of all 1,093 courts of the city are part of the surface now (`src/worl
 
 Not seen on a graphics card yet: the church from the square, at night and in rain, the car park, the two forms of park and car park as one walks towards them, the hilltop at night and in rain, and what they cost in milliseconds.
 
-The cure for hard edges between soft kinds of ground (lawn against soil, mulch and wild grass) is written and tried in a drawing on the processor, but not put in; it would touch every park, so it waits for a look on the card.
+Hard edges between soft kinds of ground, in every park and back yard: where lawn meets soil, mulch or lawn of another tone, the map of looks (`src/world/ground/yards.card.js`) draws a sharp line along spots of 65 cm. The cure is written but not put in, because it touches every park and nobody has seen it on a graphics card.
+
+The cure: where one soft kind meets the next, each stands in the other in small tufts, a hand's breadth on lawns and beds, a metre out on wild ground as today, so that from farther away one fades into the other. Paving, curbs and walls keep their edges. It replaces the line of `yardWild` and the first part of the line that calls it, up to its comment:
+
+```glsl
+bool yardSoft(uvec4 k) { return all(greaterThanEqual(k, uvec4(${SOFT}u))); }
+bool yardWild(uvec4 k, int l) { return natural(l * 256 + int(k.x)) && natural(l * 256 + int(k.w)); } /* of four soft spots */
+  if (yardSoft(k)) { bool wild = yardWild(k, l); float s = wild ? 0.8 : 8.0; vec2 v = u + wob * (wild ? 2.0 : 1.0) + (wild ? 3.0 : 2.6) * (vec2(vnoise(p * s + 5.0), vnoise(p * s + 47.0)) - 0.5); ivec2 j = ivec2(floor(v)); uvec4 n = yardFour(j, l); if (yardSoft(n) && (!wild || yardWild(n, l))) { u = v; i = j; k = n; wob = vec2(0); } }
+```
+
+Its pictures, left before and right after, for Alta Plaza, Dolores Park and two back yards: `.cache/hill/soft-edges-before-after.jpg`, drawn on the processor from the city's own maps; the lines once more: `.cache/hill/yard-new.txt`. Both lie only on the machine where they were made.
+
+What it costs is an open question: two more noises and four to six more reads for every pixel of soft ground. It has to be measured on the card where lawn fills the picture, and looked at from the air in motion, because fine tufts could shimmer there.
 
 On the playground castle and swings stand north of the tennis courts, where the city's data puts them, on soft ground laid for them, not in the sand farther west as in reality. The backstop of the softball field, the lines of two courts whose sport the map does not name, and the details on the roofs of pool house and clubhouse are missing. Volleyball courts have no net anywhere in the city.
+
+The room for machines on the back roof of the church is a bare box; the film sees it for a moment at 10.0 s. It wants a door, a vent and a downpipe.
 
 Small flaws of the hill: the bed along the terrace lies up to half a metre too high in the south-west, a jump in the ground east of the stairs, two small pieces of road paint in the car park that lie face down, the relief over the door is simpler than the real one (wings, flames, axes).
