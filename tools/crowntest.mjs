@@ -4,6 +4,7 @@ import { FOLIAGE } from '../src/world/assets/trees/foliage-specs.js';
 import { SPECIES } from '../src/world/assets/trees/species.js';
 import { rng } from '../src/world/assets/trees/util.js';
 import * as SH from '../src/world/assets/trees/shaders.js';
+import { beat } from '../src/engine/shutter.js';
 
 const names = Object.keys(FOLIAGE), flat = new Set(['cord', 'needle']);
 // Cards and shoots as bakeLeaves makes them.
@@ -47,5 +48,8 @@ const pass = fs.readFileSync(new URL('../src/engine/renderer.js', import.meta.ur
 for (const s of ['0.028', '1.9, 2.2, 1.2']) assert(pass.includes(s), `the lighting pass no longer has ${s}: look at through() in trees/shaders.js`);
 assert(/float through\(/.test(SH.LEAF_F) && /float through\(/.test(SH.IMP_F), 'cards and pictures of far trees share the same light');
 assert(!/uTune/.test(SH.LEAF_F + SH.IMP_F + SH.LEAF_V), 'a dial for trying out was left in');
+
+// The dots a leaf's edge is made of take even steps: the moments of one picture of a film show each share of a leaf as exactly as so many moments can.
+{ const step = +/own \+ f \* ([\d.]+)\)/.exec(SH.DITHER)[1]; for (const n of [8, 12, 16, 24, 32]) for (let picture = 0; picture < 9; picture++) { const at = Array.from({ length: n }, (_, i) => (beat(i, n, picture) % 64 * step) % 1).sort((a, b) => a - b); at.push(at[0] + 1); for (let i = 0; i < n; i++) assert(Math.abs(at[i + 1] - at[i] - 1 / n) < 0.004, `${n} moments of picture ${picture}: a step of ${(at[i + 1] - at[i]).toFixed(3)}`); } }
 
 console.log(`${names.length} kinds of leaves: light, shine and twigs hold.` + (rows.length ? ` Leaves over a square metre of ground: ${Object.entries(rows.reduce((o, r) => { (o[r.id] ??= []).push(r.lai); return o; }, {})).map(([id, L]) => `${id} ${(L.reduce((a, b) => a + b, 0) / L.length).toFixed(1)}`).join(', ')}` : ' No grown trees here, crowns not counted.'));

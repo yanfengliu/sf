@@ -112,8 +112,10 @@ vec3 inner(vec3 c, float ao) { return c * mix(vec3(0.72, 0.93, 1.25), vec3(1.0),
 // Leaves seen against the sun show what comes through them, with the sun behind us what they throw back. One leaf knows by its angle; where many share a pixel it follows from mu, the cosine between the way to the eye and the way to the light.
 float against(float mu) { return 0.75 - 0.5 * mu; }
 `;
-const DITHER = /* glsl */`
+export const DITHER = /* glsl */`
 flat in float vFade; float dn(float f) { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); }
+// The edges of leaves have dots of their own. They take the same even steps from picture to picture, only in another order, so that the two know nothing of each other: 151.23784 is seven times TURN in shutter.js, where beat() sees to it that the moments of a film picture come out even. own: a number of the leaf.
+float de(float f, float own) { return fract(52.9829189 * fract(dot(gl_FragCoord.yx, vec2(0.06711056, 0.00583715))) + own + f * 151.23784); }
 bool faded(float n) { return vFade < 0.9999 && (vFade > 0.0 ? n > vFade : n < -vFade); }
 float lens(float d) { return smoothstep(0.30, 0.95, d); } // leaves right in front of the lens dissolve instead of flashing past
 #ifdef CAPTURE
@@ -164,7 +166,7 @@ void main() {
 #ifdef CAPTURE
   clipTile(); float n = 0.5;
 #else
-  float n = dn(uFrameNo); if (faded(n) || n > lens(distance(vWorld, uCam))) discard; n = fract(n * 13.7 + 0.31 + vP.x * 0.618);
+  float n = dn(uFrameNo); if (faded(n) || n > lens(distance(vWorld, uCam))) discard; n = de(uFrameNo, vP.x * 0.618);
 #endif
 #ifndef FAR
   if (vP.w > 0.5) { if (vU.w < 0.98 && n > vU.w) discard; vec3 S = normalize(vT), V = normalize(vN); float x = clamp(vU.z, -1.0, 1.0); vec3 N = normalize(S * x + V * sqrt(1.0 - x * x)); vec3 c = vH.x < -0.5 ? vG.rgb * vec3(2.3, 0.85, 0.32) : mix(vG.rgb, vG.rgb * vec3(0.95, 1.25, 0.6), 0.25); /* a stalk of ripe dates is orange */
@@ -224,7 +226,7 @@ void main() {
 #ifdef CAPTURE
   clipTile();
 #else
-  float n = dn(uFrameNo); if (faded(n) || (vCov < 0.98 && fract(n * 13.7 + 0.31) > vCov)) discard;
+  float n = dn(uFrameNo); if (faded(n) || (vCov < 0.98 && de(uFrameNo, 0.0) > vCov)) discard;
 #endif
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; vec4 a = texture(tBarkA, vec3(vB, vLayer), -0.5), b = texture(tBarkB, vec3(vB, vLayer), -0.5); vec3 c = a.rgb * a.rgb; vec2 t = (b.xy * 2.0 - 1.0) * (0.35 + 0.65 * vD.w); vec3 nn = perturb(N, vWorld, vB, vec3(t, sqrt(max(0.05, 1.0 - dot(t, t)))));
   float foot = smoothstep(0.35, 0.0, vHt + 0.12 * (a.a - 0.5)); c = mix(c, vec3(0.055, 0.048, 0.038), foot * 0.45); float ao = vD.x * b.w * mix(1.0, 0.75, foot);
@@ -292,7 +294,7 @@ bool shorn(float t) { if (vF2.y <= 0.0) return false; vec3 q = vPt + vV * (t - d
 vec4 look3(out vec4 B, out vec3 Ns, out float D, out float lod) { begin(); freed(vPt + vV * gT); lod = clamp(log2(max(length(fwidth(gP)) * 0.7 / (vGm.y * 2.0) * ${TILE.toFixed(1)}, 0.5)) - 0.3, 0.0, 4.0); vec4 A = vec4(0.0); B = vec4(0.0); Ns = vec3(0.0); D = 0.0; view(vK.xy, vW3.x, lod, A, B, Ns, D); view(vK.zw, vW3.y, lod, A, B, Ns, D); view(vF.xy, vW3.z, lod, A, B, Ns, D); return A; }
 `;
 export const IMP_F = 'flat in vec4 vF;\n' + IMP_COMMON + GLOW + /* glsl */`
-void main() { float n = dn(uFrameNo); if (faded(n)) discard; vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); n = fract(n * 13.7 + 0.31); if (A.a <= mix(0.5, n, 0.8) || shorn(D / A.a)) discard; float k = 1.0 / A.a; vec3 c = A.rgb * k; c *= c; float ao = B.w * k; N = normalize(vec3(N.x * vCs.x + N.z * vCs.y, N.y, -N.x * vCs.y + N.z * vCs.x));
+void main() { float n = dn(uFrameNo); if (faded(n)) discard; vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); n = de(uFrameNo, 0.0); if (A.a <= mix(0.5, n, 0.8) || shorn(D / A.a)) discard; float k = 1.0 / A.a; vec3 c = A.rgb * k; c *= c; float ao = B.w * k; N = normalize(vec3(N.x * vCs.x + N.z * vCs.y, N.y, -N.x * vCs.y + N.z * vCs.x));
   c *= vec3(1.0 + 0.26 * vHu.x, 1.0 + 0.13 * vHu.x, 1.0 - 0.12 * vHu.x) * vHu.y; gl_FragDepth = projectionMatrix[3].w > 0.5 ? gl_FragCoord.z + D * k * vF2.w * projectionMatrix[2].z /* the picture from above for the bounced light has no perspective */ : projectionMatrix[3].z / max(1.0 / gl_FragCoord.w - D * k * vF2.w, 0.05) - projectionMatrix[2].z; if (vPt.y < vG2.y) writeG(c, N, 0.85, 0.0, 0.0, 0.0, ao); else writeG(inner(c, ao), N, fract(vG2.w), floor(vG2.w) + 0.95, 1.0, through(vG2.x * against(dot(normalize(uCam - vWorld), uLightDir)) * (0.35 + 0.65 * ao), c.g), ao); }`;
 // The cascade only stores depth. A color output makes ANGLE rebuild this
 // shader on the first draw to the depth-only target, after the link finished.
