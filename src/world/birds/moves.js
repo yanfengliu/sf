@@ -1,0 +1,102 @@
+// What a bird does, as poses (rig.js). Every move is a function of its phase and the bird's seed alone, so any moment can be asked for in any order.
+//   pose(R, bird, s, out)     s: { move, beat, power, from, was, blend, spread, fold, look, … } as in index.js → fills the Pose `out`
+// Phase: one wing beat for fly and brake; for launch and land the way from 0 to 1; for everything else one loop, LAST seconds long (a walk goes on by the metre: one loop is a stride). It may grow for ever: what a sitting bird looks at is different in every loop.
+// `at` is the middle of the body in the air and the point between the feet on a perch. launch starts with the one and ends with the other, land the other way round.
+import { P, Pose, both, clamp, mix, smooth, rot, facing, slerp } from './rig.js';
+
+const D = Math.PI / 180, TAU = Math.PI * 2, MM = 0.001, { sin, cos, exp, floor, abs, hypot, atan2, max, min } = Math;
+export const LAST = { sit: 4, shake: 1.7, preen: 7, sleep: 6, walk: 0.55, launch: 0.5, land: 0.45, glide: 4, fly: 1 / 8.6, brake: 1 / 9.5 };
+export const MOVES = Object.keys(LAST);
+
+// ---- chance that is always the same for the same numbers
+export function chance(a, b = 0, c = 0) { let h = Math.imul(a | 0, 0x9E3779B1) ^ Math.imul(b | 0, 0x85EBCA77) ^ Math.imul(c | 0, 0xC2B2AE3D); h ^= h >>> 15; h = Math.imul(h, 0x2C1B3C6D); h ^= h >>> 12; h = Math.imul(h, 0x297A2D39); h ^= h >>> 15; return (h >>> 0) / 4294967296; }
+const drift = (t, seed, k) => { const a = chance(seed, k, 1) * TAU, b = chance(seed, k, 2) * TAU, u = 0.8 + 0.4 * chance(seed, k, 3); return 0.6 * sin(t * u + a) + 0.4 * sin(t * u * 2.37 + b); }; // a slow wandering between -1 and 1
+const hump = (x, m, k) => exp(k * (cos(TAU * (x - m)) - 1)); // once per turn, rising to 1 at m
+
+// Head movements. A bird looks at one thing, then with a jerk of a tenth of a second at the next. t in seconds. → [turn, nod, tip], about -1 … 1
+const CELL = 0.85, JERK = 0.095, glance = [0, 0, 0];
+function fixed(k, seed, o) { let j = k; for (let n = 0; n < 5 && chance(j, seed, 11) < 0.42; n++) j--; const wide = chance(j, seed, 12) < 0.3 ? 1 : 0.55; o[0] = (chance(j, seed, 13) * 2 - 1) * wide; o[1] = chance(j, seed, 14) * 2 - 1; o[2] = chance(j, seed, 15) * 2 - 1; return o; }
+const g0 = [0, 0, 0], g1 = [0, 0, 0];
+export function glances(t, seed) { const k = floor(t / CELL), at = (k + 0.1 + 0.7 * chance(k, seed, 16)) * CELL, u = smooth(at, at + JERK, t); fixed(k - 1, seed, g0); fixed(k, seed, g1); for (let c = 0; c < 3; c++) glance[c] = mix(g0[c], g1[c], u); return glance; }
+// Blinks: the lower lid comes up, the inner lid sweeps across from the front. t in seconds. → [lid, inner lid]
+const eyelid = [0, 0]; export function blinks(t, seed) { const T = 3.1, k = floor(t / T); eyelid[0] = eyelid[1] = 0; for (let i = 0; i < 2; i++) { const kind = chance(k, seed, 21 + i); if (kind < 0.35) continue; const at = (k + 0.08 + 0.4 * i + 0.3 * chance(k, seed, 23 + i)) * T, u = (t - at) / 0.13; if (u <= 0 || u >= 1) continue; const v = sin(Math.PI * u) ** 1.5; if (kind > 0.72) eyelid[0] = v; eyelid[1] = max(eyelid[1], v); } return eyelid; }
+// Parrots narrow and widen their pupils at will. t in seconds. → 0 narrow … 1 wide
+export function pupils(t, seed) { const T = 5.3, k = floor(t / T), pins = chance(k, seed, 31) < 0.3 ? smooth(0.1, 0.5, t / T - k) * smooth(1, 0.7, t / T - k) : 0; return clamp(0.42 + 0.10 * drift(t * 0.9, seed, 32) - pins * 0.30 * (0.5 + 0.5 * sin(t * 7)), 0, 1); }
+
+// ---- on a perch
+function perched(p, R) { const K = R.K.perch; p[P.pitch] = K.pitch * D; p[P.x] = 0; p[P.y] = K.at[1] * MM; p[P.z] = K.at[2] * MM; p[P.hx] = 0; p[P.hy] = K.head[1] * MM; p[P.hz] = K.head[2] * MM; p[P.hpitch] = 3 * D; p[P.tpitch] = 2 * D; both(p, 'side', 1); both(p, 'arm', 1); both(p, 'hand', 1); both(p, 'fx', K.feet * MM, -K.feet * MM); both(p, 'fyaw', 8 * D, -8 * D); both(p, 'flean', K.lean * D); both(p, 'curl', 1); both(p, 'toes', 0.5); }
+function sit(p, R, s, seed, o) {
+  perched(p, R); const t = s * LAST.sit, k = 1 - (o?.calm ?? 0), b = sin(TAU * t * 0.72 + seed), g = glances(t, seed), w = drift(t * 0.35, seed, 1) * k, v = drift(t * 0.5, seed, 2) * k; for (let c = 0; c < 3; c++) g[c] *= k;
+  p[P.y] += 0.0006 * b + 0.0012 * v; p[P.x] += 0.0016 * w; p[P.yaw] = 2.5 * D * w; p[P.roll] = -1.5 * D * w; p[P.pitch] += (0.7 * b + 1.8 * v) * D; p[P.puff] = 0.5 + 0.5 * b; p[P.tpitch] += (0.8 * b - 1.0 * v) * D; p[P.tyaw] = -1.5 * D * w; p[P.ruffle] = 0.10 + 0.05 * drift(t * 0.2, seed, 3);
+  p[P.hyaw] = g[0] * 62 * D; p[P.hpitch] += (g[1] * 13 - 1) * D; p[P.hroll] = g[2] * 9 * D; p[P.hx] += 0.0016 * w + 0.0035 * g[0]; p[P.hy] += 0.0012 * v + 0.003 * g[1]; p[P.hz] += 0.0025 * g[1] - 0.003 * abs(g[0]);
+}
+function sleep(p, R, s, seed) { perched(p, R); const t = s * LAST.sleep, b = sin(TAU * t * 0.45 + seed); p[P.puff] = 0.7 + 0.3 * b; p[P.ruffle] = 0.42 + 0.02 * b; p[P.crown] = 0.3; p[P.y] -= 0.006; p[P.pitch] += (4 + 0.6 * b) * D; p[P.hyaw] = 168 * D; p[P.hpitch] = -34 * D; p[P.hy] -= 0.012; p[P.hz] -= 0.020; p[P.hx] = 0.004; }
+function shake(p, R, s, seed) {
+  perched(p, R); const u = s - floor(s), up = smooth(0.02, 0.26, u) * smooth(1, 0.66, u), on = smooth(0.24, 0.36, u) * smooth(0.80, 0.52, u), t = u * LAST.shake, a = TAU * 13 * t;
+  p[P.ruffle] = 0.10 + 0.9 * up; p[P.crown] = 0.9 * up; p[P.puff] = 0.5 + up; p[P.roll] = 7 * D * on * sin(a); p[P.yaw] = 4 * D * on * sin(a + 0.9); p[P.pitch] += (-7 * up) * D; p[P.y] += 0.004 * up; both(p, 'flap', (5 * up + 6 * on * sin(a + 0.5)) * D, (5 * up - 6 * on * sin(a + 0.5)) * D); both(p, 'arm', 1 - 0.08 * up); both(p, 'quiver', on); p[P.spread] = 0.25 * up; p[P.tyaw] = 9 * D * on * sin(a - 1.1);
+  p[P.hroll] = 24 * D * on * sin(a - 0.7); p[P.hyaw] = 10 * D * on * sin(a - 0.2); p[P.hpitch] += -9 * D * up; p[P.hy] += 0.004 * up; p[P.hz] += 0.004 * up;
+}
+function preen(p, R, s, seed) {
+  perched(p, R); const k = floor(s), u = s - k, go = smooth(0.02, 0.10, u) * smooth(0.99, 0.90, u), kind = floor(chance(k, seed, 41) * 3), m = chance(k, seed, 42) < 0.5 ? 1 : -1, t = u * LAST.preen, pull = (t * 0.9) % 1, draw = smooth(0, 0.75, pull) * smooth(1, 0.86, pull), nib = 0.5 + 0.5 * sin(TAU * 7 * t), aim = kind === 0 ? [74, -62, 20, 0.012, 0.112, 0.056] : kind === 1 ? [150, -30, -24, 0.022, 0.122, 0.026] : [104, -58, -10, 0.021, 0.108, 0.040]; // the breast, the back, under the wing
+  p[P.ruffle] = 0.10 + 0.26 * go; p[P.roll] = -m * 4 * D * go; p[P.yaw] = m * 5 * D * go; p[P.puff] = 0.5 + 0.5 * sin(TAU * t * 0.7);
+  p[P.hyaw] = m * go * (aim[0] + 6 * draw) * D; p[P.hpitch] = mix(3, aim[1] + 16 * draw, go) * D; p[P.hroll] = m * go * (aim[2] + 5 * draw) * D; p[P.hx] = m * go * aim[3]; p[P.hy] = mix(p[P.hy], aim[4] + 0.006 * draw, go); p[P.hz] = mix(p[P.hz], aim[5], go); p[P.jaw] = go * (0.12 + 0.22 * nib);
+  const a = m > 0 ? 'l' : 'r'; if (kind === 2) { p[P[a + 'flap']] = 24 * D * go; p[P[a + 'arm']] = 1 - 0.12 * go; p[P[a + 'hand']] = 1 - 0.10 * go; }
+}
+// One stride: right foot, left foot. The feet stand still when the phase grows by metres / stride.
+function walk(p, R, s, seed) {
+  perched(p, R); const K = R.K, half = K.stride * MM * 0.31, step = (name, u, x) => { u -= floor(u); const on = 0.62, z = u < on ? mix(half, -half, u / on) : mix(-half, half, smooth(on, 1, u)), y = u < on ? 0 : 0.009 * sin(Math.PI * (u - on) / (1 - on)) ** 1.3, f = u < on ? 0 : sin(Math.PI * (u - on) / (1 - on)); p[P[name + 'fz']] = z; p[P[name + 'fy']] = y; p[P[name + 'fx']] = x; p[P[name + 'fyaw']] = 0; p[P[name + 'curl']] = 0.95 - 0.75 * f; p[P[name + 'fpitch']] = -0.45 * f; p[P[name + 'flean']] = (K.perch.lean + 10 * z / half) * D; };
+  step('r', s, -0.006); step('l', s + 0.5, 0.006); const a = TAU * s, g = glances(s * LAST.walk, seed); p[P.pitch] = (K.perch.pitch - 17) * D; p[P.y] -= 0.006 + 0.0018 * cos(2 * a); p[P.z] += 0.004; p[P.x] = 0.006 * sin(a + 0.5); p[P.roll] = 7 * D * sin(a + 0.5); p[P.yaw] = 9 * D * sin(a - 0.4); p[P.tyaw] = -11 * D * sin(a - 0.7); p[P.tpitch] = -6 * D;
+  p[P.hx] = 0.004 * sin(a + 0.5); p[P.hy] -= 0.017; p[P.hz] += 0.019 + 0.004 * cos(2 * a + 0.6); p[P.hyaw] = g[0] * 30 * D; p[P.hpitch] = (-7 + g[1] * 8) * D; p[P.ruffle] = 0.06;
+}
+
+// ---- in the air
+function flying(p, R) { const K = R.K.flight; p[P.pitch] = K.pitch * D; p[P.hx] = 0; p[P.hy] = K.head[1] * MM; p[P.hz] = K.head[2] * MM; p[P.level] = 0.85; both(p, 'tuck', 1); both(p, 'fx', 0.012, -0.012); both(p, 'fy', -0.03); both(p, 'fz', -0.04); p[P.air] = 1; }
+// The wings through one beat; a: phase as an angle, 0 with the wings up. Down: stretched, front edge low, tips bent up. Up: elbow and wrist draw in, the hand hangs and its quills open like slats.
+function beatWings(p, a, amp, top, bottom, half, o) {
+  const s = a / TAU, w = a + 0.14 * sin(a), up = hump(s, 0.735, 2.3), late = hump(s, 0.765, 2.3), c = cos(w), d = sin(a);
+  both(p, 'flap', ((top + bottom) / 2 * amp + (top - bottom) / 2 * amp * c) * D); both(p, 'arm', half * amp * 0.92 * up); both(p, 'hand', half * amp * 1.10 * late); both(p, 'sweep', (-3 + 9 * c * amp) * D); both(p, 'lean', (1 - 8 * d * amp) * D); both(p, 'twist', (2 - 13 * sin(a - 0.3) * amp) * D); both(p, 'lift', (10 * sin(a - 0.15) * amp - 25 * late * amp) * D); both(p, 'load', 0.22 + amp * (0.62 * sin(a - 0.12) + 0.10 * cos(2 * a))); both(p, 'blind', 0.52 * late * amp); both(p, 'alula', 0.08); both(p, 'quiver', 0.35 + 0.65 * max(0, d));
+  p[P.y] -= 0.0046 * d * amp * o; p[P.z] += 0.0012 * cos(a - 0.6) * amp * o; p[P.pitch] += 1.9 * sin(a - 0.5) * amp * D; p[P.tpitch] += 2.6 * sin(a - 1.3) * amp * D; p[P.tbend] = 0.5 * sin(a - 1.7) * amp;
+}
+function fly(p, R, s, seed, o) { flying(p, R); const amp = mix(0.34, 1, o.power), K = R.K; p[P.pitch] += 5 * D * o.power; p[P.spread] = 0.06 + 0.10 * o.power; beatWings(p, TAU * s, amp, K.stroke[0], K.stroke[1], K.half, 1); both(p, 'ruffle', 0); }
+function glide(p, R, s, seed) { flying(p, R); const t = s * LAST.glide, a = drift(t * 1.7, seed, 51), b = drift(t * 2.3, seed, 52); both(p, 'flap', (3 + 1.6 * a + 1.2 * b) * D, (3 + 1.6 * a - 1.2 * b) * D); both(p, 'arm', 0.07 + 0.02 * a); both(p, 'hand', 0.09 + 0.03 * a); both(p, 'load', 0.40 + 0.06 * a + 0.05 * b, 0.40 + 0.06 * a - 0.05 * b); both(p, 'twist', 1.5 * b * D, -1.5 * b * D); both(p, 'quiver', 0.5); p[P.spread] = 0.16 + 0.04 * b; p[P.tyaw] = 2 * b * D; p[P.troll] = 3 * a * D; }
+function brake(p, R, s, seed, o) {
+  flying(p, R); const K = R.K; p[P.pitch] = 50 * D; p[P.hy] = 0.068; p[P.hz] = 0.050; p[P.hpitch] = -9 * D; p[P.level] = 1; beatWings(p, TAU * s, mix(0.5, 0.95, o.power), 62, -14, 0.36, 1); for (const n of ['l', 'r']) { p[P[n + 'arm']] = 0.20 + 0.6 * p[P[n + 'arm']]; p[P[n + 'hand']] = 0.16 + 0.7 * p[P[n + 'hand']]; p[P[n + 'sweep']] -= 9 * D; p[P[n + 'load']] += 0.35; } both(p, 'alula', 1); p[P.spread] = 0.95; p[P.tpitch] = 24 * D; p[P.tbend] -= 0.45;
+  both(p, 'tuck', 0); both(p, 'fx', 0.014, -0.014); both(p, 'fy', -0.050); both(p, 'fz', 0.044); both(p, 'fpitch', 42 * D); both(p, 'flean', 24 * D); both(p, 'curl', 0.10); both(p, 'toes', 1);
+}
+// Off the perch: crouch and look, the wings open and rise, the legs push, the first deep beat. The feet let go at LIFT; until then `at` has to stay on the perch.
+export const LIFT = 0.42, GRIP = 0.40;
+export const flaps = u => { const q = u - 0.34; return (q <= 0 ? 0 : q < 0.08 ? q * q / 0.16 : q - 0.04) / 0.30 - 0.02; }; // how many beats the wings have done at a moment of the leap
+const A = new Pose(), B = new Pose();
+function launch(p, R, s, seed, o) {
+  const u = clamp(s, 0, 1), down = smooth(0, 0.24, u) * smooth(0.42, 0.27, u), push = clamp((u - 0.27) / (LIFT - 0.27), 0, 1) ** 2 /* faster and faster until the feet let go */, off = smooth(LIFT, 1, u), open = smooth(0.16, 0.34, u), free = smooth(0.27, 0.62, u); A.fill(0); perched(A, R); B.fill(0); fly(B, R, flaps(u), seed, { power: 1 });
+  A[P.y] -= 0.017 * down; A[P.z] += 0.010 * down; A[P.pitch] += (-15 * down + 4 * free) * D; A[P.y] += 0.034 * push; A[P.z] += 0.029 * push; A[P.hy] += -0.018 * down + 0.034 * push - 0.006 * free; A[P.hz] += 0.016 * down + 0.029 * push + 0.004 * free; /* the head goes with the body */ A[P.hpitch] = -4 * D; both(A, 'curl', 1 - 0.8 * smooth(LIFT - 0.06, LIFT + 0.02, u)); both(A, 'flean', (R.K.perch.lean - 20 * free) * D); A[P.level] = 0.85 * off;
+  for (let i = 0; i < p.length; i++) p[i] = mix(A[i], B[i], off); for (const a of [P.lflap, P.rflap]) for (let i = 0; i < 12; i++) p[a + i] = mix(A[a + i], B[a + i], i === 0 ? smooth(0.14, 0.36, u) : open); // the wings are ahead of the rest
+  for (const n of ['l', 'r']) p[P[n + 'tuck']] = smooth(LIFT + 0.02, 0.92, u); p[P.spread] = max(p[P.spread], 0.55 * open * smooth(1, 0.6, u));
+}
+// On to the perch: it hangs before it with wings spread, the feet close at GRIP, the body swings forward over them and the wings shut. From its beginning on `at` is the point between the feet.
+function land(p, R, s, seed, o) {
+  const u = clamp(s, 0, 1), q = clamp((u - GRIP) / (0.94 - GRIP), 0, 1), sat = 1 - (1 - q) * (1 - q), shut = smooth(0.46, 0.98, u), hit = smooth(GRIP, 0.56, u) * smooth(0.95, 0.60, u); A.fill(0); perched(A, R); B.fill(0); brake(B, R, u * LAST.land / LAST.brake, seed, { power: 0.8 });
+  const y = -B[P.lfy], z = -B[P.lfz]; for (const n of ['', 'h']) { B[P[n + 'y']] += y; B[P[n + 'z']] += z; } for (const n of ['fy', 'fz']) both(B, n, 0); both(B, 'fx', A[P.lfx], A[P.rfx]); // the braking bird, seen from between its feet
+  for (let i = 0; i < p.length; i++) p[i] = mix(B[i], A[i], sat); for (const a of [P.lflap, P.rflap]) for (let i = 0; i < 12; i++) p[a + i] = mix(B[a + i], A[a + i], i === 3 ? smooth(0.5, 1, u) : shut); const g = smooth(0, GRIP, u); for (const n of ['l', 'r']) for (const k of ['fyaw', 'fpitch', 'flean', 'toes']) p[P[n + k]] = mix(B[P[n + k]], A[P[n + k]], k === 'flean' ? sat : g); both(p, 'curl', mix(0.10, 1, smooth(GRIP - 0.05, GRIP + 0.10, u))); both(p, 'tuck', 0);
+  p[P.y] -= 0.012 * hit; p[P.pitch] -= 9 * D * hit; p[P.hy] -= 0.008 * hit; p[P.tpitch] += 10 * D * hit; p[P.spread] = mix(0.95, 0, smooth(0.45, 1, u));
+}
+const DO = { sit, sleep, shake, preen, walk, fly, glide, brake, launch, land }, C = new Pose(), v = [0, 0, 0, 0], F = [0, 0, 0, 1], G = [0, 0, 0, 1], UP = [0, 1, 0];
+export const aloft = m => m === 'fly' || m === 'glide' || m === 'brake';
+
+// What `at` stands for differs between a perch and the air. How far the middle of the body is from it in a pose, in the bird's own directions: for whoever plans a flight (pilot.js).
+export function offset(R, move, beat, seed = 0, power = 1) { C.fill(0); (DO[move] ?? sit)(C, R, beat, seed, { power }); return [C[P.x], C[P.y], C[P.z]]; }
+
+export function pose(R, bird, s, p) {
+  const seed = s.seed | 0, o = { power: clamp(s.power ?? 0.6, 0, 1), calm: clamp(s.calm ?? 0, 0, 1) }; p.fill(0); (DO[s.move] ?? sit)(p, R, s.beat ?? 0, seed, o); let b = s.from && s.blend > 0 ? min(1, s.blend) : 0;
+  if (b) { b = b * b * (3 - 2 * b); C.fill(0); const q = C; (DO[s.from] ?? sit)(q, R, s.was ?? s.beat ?? 0, seed, o); for (let i = 0; i < p.length; i++) p[i] = mix(p[i], q[i], b); }
+  if (s.fold > 0) for (const n of ['l', 'r']) { const f = clamp(s.fold, 0, 1); p[P[n + 'arm']] = mix(p[P[n + 'arm']], 0.86, f); p[P[n + 'hand']] = mix(p[P[n + 'hand']], 0.90, f); p[P[n + 'flap']] = mix(p[P[n + 'flap']], 2 * D, f); p[P[n + 'lift']] *= 1 - f; p[P[n + 'blind']] *= 1 - f; }
+  if (s.spread != null) p[P.spread] = max(p[P.spread], clamp(s.spread, 0, 1)); if (s.ruffle != null) { p[P.ruffle] = max(p[P.ruffle], s.ruffle); p[P.crown] = max(p[P.crown], s.ruffle * 0.8); } if (s.beak != null) p[P.jaw] = max(p[P.jaw], clamp(s.beak, 0, 1));
+  // In a turn the tail is laid over towards it and spread, the inner wing drawn in a little.
+  const ly = bird.up[2] * bird.ahead[0] - bird.up[0] * bird.ahead[2], bank = p[P.level] > 0 ? clamp(ly / (hypot(bird.ahead[0], bird.ahead[2]) || 1), -1, 1) : 0; /* above 0: left wing up */ if (bank) { p[P.troll] += bank * 14 * D; p[P.spread] = min(1, p[P.spread] + 0.14 * abs(bank)); p[P.larm] += 0.05 * max(0, -bank); p[P.rarm] += 0.05 * max(0, bank); }
+  if (s.look) towards(R, bird, s.look, p, s.gaze ?? 1, s.eye, 0.06 * (1 - o.calm)); if (s.turn) p[P.hyaw] += s.turn; if (s.nod) p[P.hpitch] += s.nod; if (s.tip) p[P.hroll] += s.tip; return p;
+}
+// Turns the head to a place in the world. The eyes look sideways: it brings the place some way to one side of the beak, as birds do, and tips the head a little. eye: 'left' or 'right': this eye looks straight at it. rest: how much of its own glances it keeps.
+function towards(R, bird, to, p, k, eye, rest) {
+  facing(F, bird.ahead, bird.up); if (p[P.level] > 0) { facing(G, bird.ahead, UP); slerp(G, F, G, p[P.level]); } else for (let c = 0; c < 4; c++) G[c] = F[c]; rot(v, F, p[P.hx], p[P.hy], p[P.hz]); const x = to[0] - bird.at[0] - v[0], y = to[1] - bird.at[1] - v[1], z = to[2] - bird.at[2] - v[2]; rot(v, [-G[0], -G[1], -G[2], G[3]], x, y, z);
+  const yaw = atan2(v[0], v[2]), nod = atan2(v[1], hypot(v[0], v[2])), off = eye === 'left' ? 1 : eye === 'right' ? -1 : 0, side = off || clamp(yaw / (12 * D), -1, 1), by = off ? Math.PI / 2 - R.gaze[0] : 24 * D, t = clamp(yaw - side * by, -150 * D, 150 * D), up = nod - (off ? R.gaze[1] : 0), g = [p[P.hyaw], p[P.hpitch], p[P.hroll]]; p[P.hyaw] = mix(g[0], t + rest * g[0], k); p[P.hpitch] = mix(g[1], clamp(up * (off ? cos(by) : 0.92), -75 * D, 60 * D) + rest * g[1], k); p[P.hroll] = mix(g[2], off ? side * up * sin(by) : side * nod * 0.25, k); p[P.hx] += k * 0.004 * clamp(t, -1, 1); p[P.hy] += k * 0.006 * clamp(nod, -1, 1);
+}
