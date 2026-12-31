@@ -6,8 +6,8 @@ import { BEAKS } from './horn.js';
 
 const { sin, cos, sqrt, abs, sign, min, max, hypot, floor, round, PI, atan2 } = Math, D = PI / 180, MM = 0.001;
 export const PART = { skin: 0, horn: 1, lid: 2, ball: 3, leg: 5, toe: 6, wing: 7, mouth: 8 };
-// The eye, in millimetres from the middle of the iris: the cornea is a ball of radius `bulge` whose middle lies `deep` below the iris, the white of the eye a larger one; `edge`: where the lids end when it is open; `beads`: where the dark warts round it end (eye.js draws them).
-export const EYE = { bulge: 4.4, deep: 2.86, ball: 7, under: 6.15, iris: 3.34, edge: 3.62, beads: 4.02 };
+// The eye, in millimetres from the middle of the iris: the cornea is a ball of radius `bulge` whose middle lies `deep` below the iris, the white of the eye a larger one; `edge`: where the lids end when it is open; `roll`: as far as that their edge is a soft roll, which moves as one piece (eye.js draws it).
+export const EYE = { bulge: 4.4, deep: 2.86, ball: 7, under: 6.15, iris: 3.34, edge: 3.50, roll: 4.30 };
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const n = 1 / (hypot(a[0], a[1], a[2]) || 1); return [a[0] * n, a[1] * n, a[2] * n]; }, lerp = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 // A smooth line through points, t from 0 to 1.
@@ -39,12 +39,20 @@ function wing(M, B, nt, nc, { behind, thick, tone }) {
 const ball = r => max(r < EYE.bulge ? sqrt(EYE.bulge ** 2 - r * r) - EYE.deep : -9, sqrt(EYE.ball ** 2 - min(r, 6.9) ** 2) - EYE.under); // how far out the eyeball reaches at r from its middle
 const tag = (e, part, k = 0) => [e, k, 0, part];
 function eyeball(M, e, rings, spokes) { M.sheet(rings, spokes, (s, t) => { const r = s * (EYE.edge + 0.25), a = t * 2 * PI, x = r * cos(a), y = r * sin(a), R = r < 3.3 ? EYE.bulge : EYE.ball, z = ball(r); return { p: [x, y, z], n: unit([x, y, sqrt(max(0.01, R * R - r * r))]), c: [0.1, 0.05, 0.02], b: tag(e, PART.ball), u: [0, 0] }; }, { round: true }); }
+// Fine bristles between the warts of the roll, longer on the upper lid. They go with it: the second number of u is 0 as on the edge, the fourth of the colour says what they are.
+function bristles(M, e) {
+  let s = 4711 + e * 977; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, n = 116; for (let i = 0; i < n; i++) {
+    const a = (i + 0.9 * rnd()) / n * 2 * PI, top = 0.5 + 0.5 * sin(a), r = EYE.edge + 0.22 + 0.52 * rnd(), long = (0.13 + 0.30 * rnd() * (0.35 + 0.65 * top) + 0.16 * top * rnd()) * (0.8 + 0.4 * rnd()), w = 0.0065 + 0.0045 * rnd(), rise = (38 + 30 * rnd()) * D, side = (rnd() - 0.5) * 1.3, bend = 0.6 + 0.9 * rnd(), sway = (rnd() - 0.5) * 1.1, o = [cos(a), sin(a), 0], t = [-sin(a), cos(a), 0], z = ball(r) + 0.36; if (rnd() < 0.18) continue;
+    M.sheet(6, 3, (u, v) => { const f = v * 2 * PI, l = u * long, lean = rise - bend * u * 0.6, g = side + sway * u * 0.5, d = [0, 1, 2].map(k => o[k] * cos(lean) * cos(g) + t[k] * cos(lean) * sin(g) + (k === 2 ? sin(lean) : 0)), x = unit(cross(d, [0, 0, 1])), y = cross(x, d), q = w * (1 - 0.90 * u ** 1.5), n = [0, 1, 2].map(k => x[k] * cos(f) + y[k] * sin(f)); return { p: [o[0] * r + d[0] * l + n[0] * q, o[1] * r + d[1] * l + n[1] * q, z + d[2] * l + n[2] * q], n, c: [0.055 + 0.05 * u, 0.043 + 0.035 * u, 0.040 + 0.03 * u, 0], b: tag(e, PART.lid), u: [u, 0] }; }, { round: true });
+  }
+}
 function eyes(M, B, { rings, spokes }) {
   const L = B.K.coat; for (const e of [0, 1]) {
     const F = B.eyeFrame(e); eyeball(M, e, max(3, round(rings * 0.35)), spokes);
     // the skin round it: from the edge of the lids to a little below the first feathers. How the head lies there is taken from its surface.
-    const far = new Float64Array(spokes + 1), under = []; for (let j = 0; j <= spokes; j++) { const a = j / spokes * 2 * PI; let r = 4; while (r < 12 && L.bare(r * cos(a), r * sin(a)) < 1) r += 0.05; far[j] = r + 1.1; } for (let u = B.end - 45; u < B.end; u += 0.8) for (let k = -50; k <= 90; k += 2) { const d = sub(B.at(u, (e ? 180 - k : k) * D), F.E); under.push([dot(d, F.H), dot(d, F.U), dot(d, F.A)]); } const level = (x, y) => { let w = 0, l = 0; for (const p of under) { const q = 1 / ((p[0] - x) ** 2 + (p[1] - y) ** 2 + 0.05) ** 2; w += q; l += q * p[2]; } return l / w; };
-    M.sheet(rings, spokes, (s, t) => { const a = t * 2 * PI, j = round(t * spokes), q = s ** 1.35, r = mix(EYE.edge, far[j], q), x = r * cos(a), y = r * sin(a), hug = ball(r) + 0.16 + 0.28 * smooth(EYE.edge, EYE.beads, r), k = smooth(0.12, 0.62, q), z = mix(hug, level(x, y) + 0.40 - 0.85 * smooth(0.60, 1, q), k); return { p: [x, y, z], c: [1, 1, 1], b: tag(e, PART.lid), u: [t, q] }; }, { round: true, out: 1 });
+    const far = new Float64Array(spokes + 1), under = []; for (let j = 0; j <= spokes; j++) { const a = j / spokes * 2 * PI; let r = 4; while (r < 12 && L.bare(r * cos(a), r * sin(a)) < 1) r += 0.05; far[j] = r + 1.1; } for (let u = B.end - 45; u < B.end; u += 0.8) for (let k = -50; k <= 90; k += 2) { const d = sub(B.at(u, (e ? 180 - k : k) * D), F.E); under.push([dot(d, F.H), dot(d, F.U), dot(d, F.A)]); } const level = (x, y) => { let w = 0, l = 0; for (const p of under) { const q = 1 / ((p[0] - x) ** 2 + (p[1] - y) ** 2 + 0.6) ** 2; w += q; l += q * p[2]; } return l / w; };
+    M.sheet(rings, spokes, (s, t) => { const a = t * 2 * PI, j = round(t * spokes), q = s ** 1.35, r = mix(EYE.edge, far[j], q), x = r * cos(a), y = r * sin(a), hug = ball(r) + 0.10 + 0.32 * sqrt(1 - (1 - min(1, (r - EYE.edge) / 0.26)) ** 2) - 0.16 * smooth(4.12, 4.6, r), k = smooth(0.14, 0.88, q), z = mix(hug, level(x, y) + 0.30 - 0.75 * smooth(0.60, 1, q), k); return { p: [x, y, z], c: [1, 1, 1], b: tag(e, PART.lid), u: [t, q] }; }, { round: true, out: 1 });
+    if (rings > 20) bristles(M, e);
   }
 }
 

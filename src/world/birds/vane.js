@@ -10,7 +10,7 @@ float broad(int k, float s) { vec4 g = FORM[k]; if (s < g.x) return mix(g.y, 1.0
 export const BARB_GLSL = /* glsl */`
 float chance2(float a, float b) { vec3 q = fract(vec3(a, b, a) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // For each kind of vane: distance between barbs in millimetres, how far they run along the shaft for each step across it, how much more of that towards the rim, how unequal they are in length
-const vec4 BARB[8] = vec4[8](vec4(0.30, 1.05, 1.25, 0.34), vec4(0.120, 1.10, 1.50, 0.60), vec4(0.34, 0.75, 0.75, 0.05), vec4(0.40, 1.05, 0.35, 0.030), vec4(0.40, 0.95, 0.45, 0.035), vec4(0.42, 1.10, 0.45, 0.040), vec4(0.30, 1.05, 1.35, 0.42), vec4(0.34, 0.85, 0.80, 0.06));
+const vec4 BARB[8] = vec4[8](vec4(0.30, 1.05, 1.25, 0.34), vec4(0.120, 2.10, 1.70, 0.62), vec4(0.34, 0.75, 0.75, 0.05), vec4(0.40, 1.05, 0.35, 0.030), vec4(0.40, 0.95, 0.45, 0.035), vec4(0.42, 1.10, 0.45, 0.040), vec4(0.30, 1.05, 1.35, 0.42), vec4(0.34, 0.85, 0.80, 0.06));
 // x: how loose the barbs hang at the rim, 0 a closed vane; y: how much they cling together in little strands there
 const vec2 LOOSE[8] = vec2[8](vec2(0.95, 0.34), vec2(1.0, 0.55), vec2(0.10, 0.0), vec2(0.0), vec2(0.0), vec2(0.0), vec2(1.0, 0.60), vec2(0.30, 0.10));
 // held: how much of this place is feather and not a gap; tone: how bright against the average; lean: how the surface leans along the shaft and across; stem: 1 on the shaft; edge: 0 at the rim … 1 at the shaft; own: a number of its own for each barb
