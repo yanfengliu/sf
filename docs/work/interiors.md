@@ -55,7 +55,7 @@ How cloth moves stands in draught.js, once as JavaScript for the tests and once 
 
 ## A home arranged by hand
 
-House 77 (lot 0500020A, three floors up over Lombard Street) is flown through in the film of [showcase.md](showcase.md). byhand.js changes what the rules have furnished: a butcher's block instead of two counters under the middle window, the table turned out of the way, French doors 8.5 cm further from the fireplace, no leaf in the kitchen door. morning.js holds the pieces that only it has. Everything else in that house comes from the rules, and a change of the rules changes it: `check-open.mjs` says whether the way is still free.
+House 77 (lot 0500020A, three floors up over Lombard Street) is flown through in the film of [showcase.md](showcase.md). byhand.js changes what the rules have furnished: a butcher's block instead of two counters under the middle window, the table turned out of the way, an enamelled stove from before the war where the wall beside the table was bare, a kitchen dresser full of plates, a hook rail with towel, apron and copper pan, the table laid for breakfast, walls of warm white over white tiles with a blue row (`L.paint`: what one room is painted and tiled with), French doors 8.5 cm further from the fireplace, no leaf in the kitchen door. morning.js holds the pieces that only it has. Everything else in that house comes from the rules, and a change of the rules changes it: `check-open.mjs` says whether the way is still free.
 
 The brick house on Grant Avenue (1157,855:39986) got flats above its shops, and three of its rooms are arranged for a film that looks in from the street: a kitchen where a child does its schoolwork, four people at cards, a sofa before a television and linen being folded. `lay` on a table names what lies on it (laid.js: `cards`, `school`, `linen`), `pots` puts pot and pan on a range, `telly` on a zone makes its first lamp a television. `cat` on an armchair keeps it free for a cat: nobody sits down there, no cushion and no throw lie on it, and the top of its back gives way by 15 mm where the cat lies.
 
@@ -74,6 +74,8 @@ On the block in the kitchen of house 77 stand kettle, cone with paper filter, gl
 `L.way` in byhand.js is the way of a lens. Along it a room at level 0 is drawn finer (`pen.fine` in pen.js): round things get as many sides as it takes to miss their circle by less than 0.08 mm, small things throw small shadows of their own. Rooms without such a way are built as before and take no longer.
 
 - lived.js: what a family hangs up where it eats: an open shelf with its radio, jars, mugs on hooks and a trailing plant (`openshelf`), a calendar, children's drawings held by tape (`drawing`), a snapshot behind glass, a rail with towel, colander, apron and pan (`hookrail`).
+- food.js: what lies on a table in the morning (bread, crumbs, butter, jam, milk, bowls of cereal and fruit, a folded newspaper). laid.js puts it there: `lay: 'breakfast'`, with a cloth. cooking.js: stoves of enamel and iron, pots and pans (`pots`, `hang` on a hook rail, `plug` for whatever has a cable). hutch.js: the dresser, and the clock on the wall, which shows the hour of the film (`b.p.hour`).
+- upholstery.js: seams with cords, padding that is not quite even, the round ends of arms, and on a chair with `cat` hairs and pulled threads. Close to a lens cloth is woven (CLOTH in material.js): threads over and under each other, each with its own thickness and tone.
 - cloth.js: a net of points that falls, is pinned where it hangs, keeps clear of what lies behind and before it, and comes to rest: towels and aprons. 80 ms each, only where a lens comes near.
 - pictures.js: pictures as geometry, every patch and stroke a flat shape an eighth of a millimetre over what lies under it; sharp at any distance. All of them are made up here. `ARTS` painted, `KIDS` with crayons.
 - shade.js: how much of a room's light small things keep from each other: rays from every corner against the boxes they have been told of (`pen.small`). The inside of a mug is left out (`pen.hollow`).
@@ -151,6 +153,8 @@ Details worth flying into, kept up to date while rooms are made.
 - Through a kitchen window as coffee is poured, out again over a light well full of laundry.
 - House 77, kitchen, morning: round the stream of coffee at 35 to 45 cm, from (-281.75, 47.22, -70.28) over (-282.10, 47.20, -70.27) to (-282.33, 47.17, -70.08), looking at (-281.93, 47.08, -69.92), 22 cm wide. The beads turn the room upside down; light comes through the paper from behind.
 - The long wall of the same kitchen, behind the table: mugs under the shelf, lentils in their jar, a cable car in crayon under its rainbow, a towel on its hook.
+- Its stove, at arm's length: enamel worn at the edges, five taps, a kettle's ring, the pot with yesterday's stock; beside it the blue row in the tiles and the dresser with its plates in the sun.
+- The living room of the same flat: over the back of the blue armchair, from 45 cm: weave, cord, a cat's hairs.
 - The same kitchen from outside: the branch with the dish of seeds before the open window, bark, screws and rust at 50 cm.
 - Up a Romeo stair from landing to landing, a different home behind every door.
 - Along the corridor of an apartment block at seven in the evening, doors ajar, each room lit differently.

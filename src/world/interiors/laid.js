@@ -1,4 +1,6 @@
 // What people have put on a table laid by hand (p.lay in byhand.js): cups with tea in them, cards, schoolwork, folded linen. Drawn with the same pen as the furniture (pieces.js), but rounder, because a film looks at these tables. All in the frame of the table: x to its right, y up, z to its front, metres.
+import { toaster } from './cooking.js';
+import { food } from './food.js';
 import { through, tube } from './forms.js';
 import { M, byte } from './looks.js';
 
@@ -33,6 +35,12 @@ export const LAID = {
   cards(b) { const { h, R } = b, y = h; for (const [x, z, a] of [[-0.40, 0.23, 2.4], [0.13, 0.285, 0.6], [-0.43, -0.17, 3.9], [0.44, 0.17, 1.0]]) { lay.saucer(b, x, y, z); lay.cup(b, x, y + 0.0055, z, a + R() * 0.5, { what: 'tea', fill: 0.55 + 0.3 * R() }); } lay.teapot(b, 0.24, y, -0.21, 2.5); lay.deck(b, -0.10, y, -0.03, 0.12); for (const [x, z, a] of [[0.045, -0.035, 0.05], [0.065, -0.005, 0.5], [0.035, 0.02, -0.3]]) lay.card(b, x, y + 0.0006 * (1 + x * 20), z, a); for (const [x, z, a] of [[-0.27, 0.10, 0.4], [0.30, 0.10, -0.5]]) for (let i = 0; i < 3; i++) lay.card(b, x + i * 0.004, y + 0.0005 * (i + 1), z + i * 0.003, a + i * 0.06, false); lay.plate(b, -0.2, y, -0.26, 0.085); b.pen.mat(M.PLASTIC, '#c08a4a', 7, 40); if (!b.pen.lod) for (const [x, z, k] of [[-0.225, -0.27, 0], [-0.185, -0.285, 0], [-0.19, -0.24, 0], [-0.205, -0.262, 0.009]]) b.pen.cyl(x, z, y + 0.006 + k, y + 0.0145 + k, 0.022, 0.021, { n: 20 }); },
   // Schoolwork: front the grown-up's chair, back the child's, both along x
   school(b) { const { h, w } = b, y = h; void w; lay.exercise(b, 0.10, y, 0.02, PI / 2 + 0.12); lay.exercise(b, -0.16, y, -0.13, PI / 2 - 0.5); lay.pencil(b, 0.19, y, 0.2, 1.1); lay.pencil(b, -0.05, y, 0.16, 0.3, '#3f7f5a'); lay.pencil(b, -0.09, y, 0.19, 0.6, '#b8402f'); lay.cup(b, 0.28, y, -0.17, 0.8, { kind: 'mug', what: 'milk', fill: 0.6, col: '#c9d6d8' }); lay.plate(b, -0.33, y, 0.14, 0.09); lay.apple(b, -0.33, y + 0.006, 0.14); },
+  // Breakfast in house 77: the bread and what is plugged in along the wall behind it, what has been eaten at the front. Whoever sits at the wall has the place from x -0.02 to 0.55 for their own plate.
+  breakfast(b, { cover, cloth }) { const { h, w, d, pen } = b, y = h + 0.0098; cloth(b, '#ece7da', 2, '#496daa'); cover(b, -w / 2 - 0.006, w / 2 + 0.006, -d / 2 - 0.006, d / 2 + 0.006, h + 0.008, h - 0.2, 0.001, '', 0.004);
+    toaster(b, -0.440, y, -0.170, 0.22, { cable: [[-0.505, y + 0.004, -0.300], [-0.520, y + 0.0035, -0.345], [-0.530, h + 0.004, -0.392], [-0.545, h - 0.06, -0.440], [-0.575, h - 0.10, -0.560], [-0.598, h + 0.02, -0.690], [-0.602, h + 0.22, -0.728], [-0.600, h + 0.332, -0.734]] });
+    const t = food.board(b, -0.165, y, -0.205, 0.10, 0.30, 0.18); food.loaf(b, -0.215, y + t, -0.225, -0.35); food.slice(b, -0.085, y + t, -0.185, 0.5); food.slice(b, -0.092, y + t + 0.0118, -0.194, 0.9, { seed: 5, tilt: -0.05 }); food.knife(b, -0.170, y + t, -0.132, 0.12); food.crumbs(b, -0.10, y + t, -0.160, 0.07, 70); food.crumbs(b, -0.05, y, -0.09, 0.10, 40);
+    food.milk(b, 0.035, y, -0.315); food.jam(b, -0.325, y, 0.045); food.butter(b, -0.180, y, 0.040, 0.25); food.bowl(b, -0.385, y, 0.225, 0.120); food.half(b, 0.040, y + 0.006, 0.015, 1, [0.10, 0.4, 0.05]); lay.plate(b, 0.035, y, 0.030, 0.082); food.half(b, 0.012, y + 0.007, 0.052, 1, [-0.12, 1.4, -0.08]);
+    lay.plate(b, -0.070, y, 0.215, 0.098); lay.cup(b, 0.075, y, 0.155, 0.9, { kind: 'mug', what: 'coffee', fill: 0.45, col: '#c9a24a' }); food.crumbs(b, -0.060, y + 0.006, 0.215, 0.05, 40); food.cereal(b, 0.265, y, 0.235, 0.7); food.news(b, 0.435, y, 0.155, 1.45); void pen; },
   // Linen being folded
   linen(b) { const y = b.h; lay.folded(b, -0.34, y, 0.02, 0.03, ['#e9e6dc', '#8fa3b0', '#e9e6dc', '#c9b48c', '#a9574a']); lay.folded(b, -0.02, y, 0.03, -0.05, ['#d8d2c4', '#7a8a6c', '#eeece4']); },
 };

@@ -74,6 +74,8 @@ void main() {
 #else
   vec3 gd = (uSunCol * max(uSun.y, 0.0) + uSH[0] * 0.886) / PI; sinb = 0.32; G = gd * 0.15; vec2 sh2 = uSun.xz / max(length(uSun.xz), 1e-4); float face = max(-dot(sh2, out3.xz), 0.0); W = vec3(0.50, 0.47, 0.42) * (uSunCol * length(uSun.xz) * face * 0.8 / PI + uSH[0] * 0.886 * 0.4 / PI + gd * 0.08); S = skyIrr(out3) * 1.05;
 #endif
+  // By day the houses and trees across the way colour what comes in, but less than one would reckon: rooms look out on far more than the one spot that has been asked, and an eye that has got used to a room takes the cast off.
+  { vec3 day = gd / max(lum(gd), 1e-6); float keep = mix(1.0, 0.4, smoothstep(1e-4, 1e-3, lum(gd))); W = mix(day * lum(W), W, keep); G = mix(day * lum(G), G, keep); }
   if (k == 0) { o = vec4(S, lit); return; } if (k == 1) { o = vec4(W, sinb / sqrt(1.0 - sinb * sinb)); return; } if (k == 2) { o = vec4(G, 0.0); return; }
   float bt2 = asin(sinb), up = 0.5 - (bt2 + sinb * sqrt(1.0 - sinb * sinb)) / PI; o = vec4(S * up + W * (0.5 - up) + G * 0.5 + uSunCol * max(dot(uSun, out3), 0.0) * lit / PI, 1.0); }`;
 
