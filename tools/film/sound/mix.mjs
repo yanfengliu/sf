@@ -7,10 +7,10 @@ export function leads(S) {
   const { M, T } = S, L = [[0, ['close'], 3]], put = (t, who, back = 5) => { if (t !== null && t !== undefined && Number.isFinite(t) && t < T) L.push([max(0, t), who, back]); };
   if (M.leap) { put(M.leap - 0.35, ['wings'], 4); put(M.leap + 3.1, ['wind', 'wings'], 4); }
   if (M.bell) { put(M.bell - 0.5, ['church'], 5); put(M.bell + 1.1, ['wind', 'wings'], 4); }
-  if (M.takeoff) { put(M.takeoff - 3.4, ['bee'], 5); } if (M.car) put(M.car.to + 0.55, ['cable'], 4);
-  if (M.cab) { put(M.car ? M.car.to + 1.2 : M.cab.from - 2, ['cable'], 4); put(M.cab.to + 0.9, ['carbell'], 4); put(M.cab.to + 2.1, ['wings', 'wind'], 4); }
-  if (M.landing) { put(M.landing - 1.05, ['washing'], 4); put(M.landing - 0.35, ['wings'], 4); } if (M.flat) { put(M.flat.from + 0.2, ['coffee'], 6); put(M.flat.from + 2.75, ['home', 'coffee'], 5); put(M.flat.to + 0.15, ['wind'], 4); }
-  if (M.bridge) { put(M.bridge[0] - 0.6, ['bridge'], 4); put(M.bridge[1] + 0.35, ['wind'], 4); }
+  if (M.takeoff) { put(M.takeoff - 3.4, ['bee'], 5); } if (M.car) put(M.car.to + 0.55, ['wings', 'calls'], 3);
+  if (M.cab) { put(M.cab.from - 0.95, ['carbell', 'cable'], 4); put(M.cab.from + 0.45, ['cable'], 4); put(M.cab.to + 0.9, ['carbell'], 4); put(M.cab.to + 2.1, ['wings', 'wind'], 4); }
+  if (M.landing) { put(M.landing - 1.05, ['washing'], 4); put(M.landing - 0.35, ['wings'], 4); } if (M.flat) { put(M.flat.from - 0.12, ['coffee', 'rush'], 4); put(M.flat.from + 0.5, ['coffee'], 6); put(M.flat.from + 2.75, ['home', 'coffee'], 5); if (M.cat) put(M.cat - 0.75, ['cat'], 6); put(M.flat.to - 0.25, ['home', 'rush'], 4); put(M.flat.to + 0.5, ['wind', 'bridge'], 4); }
+  if (M.bridge) { put(M.bridge[0] - 0.5, ['horns'], 3); put(M.bridge[0] + 0.7, ['bridge'], 4); put(M.bridge[1] + 0.35, ['bridge', 'wind'], 4); }
   if (M.panes?.length) { put(M.evening[0] + 0.55, ['evenings'], 6); put(M.panes.at(-1).t + 0.55, ['street'], 5); put(M.evening[1] + 1.35, ['calls'], 4); } else if (M.roost) put(M.roost - 5, ['calls'], 4);
   if (M.roost) put(M.roost + 0.75, ['close', 'calls'], 5);
   return L.sort((a, b) => a[0] - b[0]);
@@ -26,13 +26,14 @@ export function mixer(S, { dry = false } = {}) {
       const sum = stereo(S.N), L = leads(S), T = i => min(S.T, i * STEP / RATE), names = [...Object.keys(LEVELS).filter(k => all.has(k)), ...[...all.keys()].filter(k => !(k in LEVELS))]; // always in the same order, whoever is ready first
       const lead = new Float32Array(m), back = new Float32Array(m), who = new Array(m); { const loud = new Float32Array(m); let q = 0; for (let i = 0; i < m; i++) { const t = T(i); while (q + 1 < L.length && L[q + 1][0] <= t) q++; who[i] = L[q]; let v = -120; for (const n of L[q][1]) { const c = all.get(n); if (c) v = max(v, c.C[min(c.C.length - 1, floor(t * 10))] + toDb(c.g)); } loud[i] = v; back[i] = L[q][2] * soft((v + 52) / 16); } // nobody steps back for somebody who is silent
         for (let i = 1; i < m; i++) back[i] = back[i - 1] + (1 - exp(-STEP / RATE / 0.16)) * (back[i] - back[i - 1]); for (let i = m - 2; i >= 0; i--) back[i] = back[i + 1] + (1 - exp(-STEP / RATE / 0.12)) * (back[i] - back[i + 1]); }
-      for (const name of names) { const { X, g } = all.get(name); if (!X) continue; const c = new Float32Array(m); if (dry) c.fill(g); else { for (let i = 0; i < m; i++) c[i] = who[i][1].includes(name) ? 0 : 1; for (let i = 1; i < m; i++) c[i] = c[i - 1] + (1 - exp(-STEP / RATE / 0.16)) * (c[i] - c[i - 1]); for (let i = m - 2; i >= 0; i--) c[i] = c[i + 1] + (1 - exp(-STEP / RATE / 0.12)) * (c[i] - c[i + 1]); for (let i = 0; i < m; i++) c[i] = g * dB(-back[i] * c[i]); }
+      const share = new Map(); for (const name of names) { const { X, g } = all.get(name); if (!X) continue; const c = new Float32Array(m); share.set(name, c); if (dry) c.fill(g); else { for (let i = 0; i < m; i++) c[i] = who[i][1].includes(name) ? 0 : 1; for (let i = 1; i < m; i++) c[i] = c[i - 1] + (1 - exp(-STEP / RATE / 0.16)) * (c[i] - c[i - 1]); for (let i = m - 2; i >= 0; i--) c[i] = c[i + 1] + (1 - exp(-STEP / RATE / 0.12)) * (c[i] - c[i + 1]); for (let i = 0; i < m; i++) c[i] = g * dB(-back[i] * c[i]); }
         for (const s of ['L', 'R']) { const x = X[s], y = sum[s]; for (let i = 0; i < x.length; i++) { const p = X.at + i, k = p / STEP | 0, f = p / STEP - k; y[p] += x[i] * (c[k] + (c[k + 1] - c[k]) * f); } } }
       if (dry) return { ...sum, braked: 0, gain: 0, leads: L };
       // the lid: from its first movement on everything fades, and when it is shut there is nothing left
       const a = S.M.lidFrom, b = S.M.lid; for (const s of ['L', 'R']) { const y = sum[s]; for (let i = 0; i < 240; i++) y[i] *= i / 240; if (a && b) for (let i = round(a * RATE); i < y.length; i++) { const u = (i / RATE - a) / (b - a); y[i] *= u >= 1 ? 0 : (1 - soft(u)) ** 1.5; } else for (let i = 0; i < 2400; i++) y[y.length - 1 - i] *= i / 2400; }
-      let gain = 0, braked = 0; for (let k = 0; k < 2; k++) { const l = loudness(sum); if (l < -100) break; const g = LOUD - l; gain += g; for (const s of ['L', 'R']) { const y = sum[s]; for (let i = 0; i < y.length; i++) y[i] *= dB(g); } braked = min(braked, brake(sum, TOP - 0.1)); if (Math.abs(LOUD - loudness(sum)) < 0.15) break; }
-      return { ...sum, braked, gain, leads: L };
+      const heard = {}; let gain = 0, braked = 0; for (let k = 0; k < 2; k++) { const l = loudness(sum); if (l < -100) break; const g = LOUD - l; gain += g; for (const s of ['L', 'R']) { const y = sum[s]; for (let i = 0; i < y.length; i++) y[i] *= dB(g); } braked = min(braked, brake(sum, TOP - 0.1)); if (Math.abs(LOUD - loudness(sum)) < 0.15) break; }
+      for (const [name, c] of share) heard[name] = all.get(name).C.map((v, i) => max(-120, v + toDb(c[min(m - 1, round((i + 0.5) * 0.1 * RATE / STEP))]) + gain)); // what of each layer is left in the end, in LUFS over 0.4 s, ten times a second
+      return { ...sum, braked, gain, leads: L, heard };
     },
   };
 }

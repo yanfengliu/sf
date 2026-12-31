@@ -8,7 +8,7 @@ export function church(S) {
   const { N, T, M, PLACES } = S, out = stereo(N); if (!M.bell) return out; const d = dice('church'), nominal = 776, dur = 7, x = ring(TONES.flatMap(([k, g, s, b]) => [[k * nominal, g * 0.62, s, d() * TAU], [k * nominal + b, g * 0.38, s * 0.92, d() * TAU]]), dur, 0.0012), n = secs(0.12); add(x, product(band(white(n, d), 2600, 0.5), pluck(n, 0.0004, 0.006)), 0, 1.6); add(x, product(band(white(n, d), 240, 0.9), pluck(n, 0.002, 0.022)), 0, 1.6); level(x, 1);
   // it is struck when we are still before the spires, so that it is loudest between them and falls away behind
   const t0 = M.bell - 0.46, square = new Hall(N, { size: 46, time: 2.4, high: 0.35, bright: 2200, low: 0.7, wait: 0.07, seed: 31 }); times(x, curveOf(x.length, t => 1 - ramp(t, 3.4, 6.5))); const walls = [-1, 1].map(s => ({ at: PLACES.spires[s < 0 ? 0 : 1], n: [Math.cos(0.1668), 0, -Math.sin(0.1668)], keep: 0.35, dull: 3500 }));
-  place(S, out, x, t0, PLACES.bell, { near: 9, reach: 14, fall: 0.62, gain: 0.60, bend: 1, top: 62, sync: t0, tie: Infinity, walls, hall: [square, 0.35, 0.35] }); square.run(out, 0.5); return out;
+  place(S, out, x, t0, PLACES.bell, { near: 9, reach: 14, fall: 0.62, gain: 0.35, bend: 1, top: 62, sync: t0, tie: Infinity, walls, hall: [square, 0.35, 0.35] }); square.run(out, 0.5); return out;
 }
 
 // A horn driven by air: it begins a little flat and dull, opens up, stands with a slow beat between its two or three trumpets, and sags at the end. L: hertz of each trumpet
@@ -20,6 +20,8 @@ export function horns(S) {
   // the Golden Gate Bridge has two horns that talk to each other: the higher one in the middle looks towards the city, the lower one out to sea. Nobody publishes their notes; these are worked out from the length of the trumpets.
   const fog = (L, t, dur, g, p, o = {}) => { const x = horn(L, dur, { bright: 0.9, seed: L[0], rise: 0.22, fall: 0.35 }); place(S, out, x, t, p, { reach: 6000, gain: g, bend: 0, near: 100, dull: 700, veil: false, sides: 1.3, ...o }); const y = stereo(N); echoes(y, low(x, 600), t, hills.map(([a, b, ...r]) => [a, b * g * 1.5, ...r]), L[0]); for (const s of ['L', 'R']) add(out[s], y[s]); };
   if (M.leap) { fog([196, 196.9], M.leap * 0.085, 0.95, 0.036, PLACES.midspan); fog([146.8, 147.3], M.leap * 0.085 + 1.42, 1.15, 0.042, PLACES.midspan); }
+  // once more, one note alone, far off, while the lens is out over the water and the bridge has not begun to sing
+  if (M.bridge) fog([146.8, 147.3], M.bridge[0] - 0.42, 1.35, 0.060, PLACES.midspan);
   if (M.day) { const eve = M.hours(19.3) ?? M.day + 0.8; fog([116.5, 117, 146.8], eve + 0.15, 1.5, 0.13, PLACES.pier);
     // a ferry pulls out in the afternoon: one long note of two trumpets
     const t = M.hours(14.2) ?? M.day, x = horn([233.1, 311.5], 0.95, { bright: 1.25, seed: 7, rise: 0.09, fall: 0.2 }); place(S, out, x, t, PLACES.ferry, { reach: 3000, gain: 0.075, bend: 0, near: 100, dull: 1300, veil: false, sides: 1.6 }); const y = stereo(N); echoes(y, low(x, 900), t, [[0.9, 0.035, 700, 0.5, 0.4], [1.9, 0.022, 550, -0.5, 0.8]], 3); for (const s of ['L', 'R']) add(out[s], y[s]); }
