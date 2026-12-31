@@ -3,7 +3,7 @@ import { Recorder } from './recorder.js';
 // Which landmarks are built together, each set by one helper. Regions add theirs in regions/<region>/landmarks.js.
 const SETS = {
   bridges: async () => { const m = await import('./bridges.js'); return [m.bayWest, m.bayEast, m.goldenGate]; },
-  towers: async () => { const [b, c, d, e, f] = await Promise.all([import('./towers.js'), import('./ghirardelli.js'), import('./churches.js'), import('./sutro.js'), import('./masts.js')]); return [b.towers, c.ghirardelli, d.saintsPeterPaul, d.graceCathedral, e.sutro, f.masts]; },
+  towers: async () => { const [b, c, d, e, f] = await Promise.all([import('./towers.js'), import('./ghirardelli.js'), import('./churches.js'), import('./sutro.js'), import('./masts.js')]); return [b.towers, c.ghirardelli, d.graceCathedral, e.sutro, f.masts]; },
   alcatraz: async () => [(await import('./alcatraz.js')).alcatraz],
 }, REGIONS = import.meta.glob('../../../../regions/*/landmarks.js'), FAMOUS = import.meta.glob('../../../../regions/*/famous.js');
 export async function record(set) {
