@@ -3,7 +3,7 @@ import { gMaterial, FLAG } from '../../../engine/materials.js';
 import { LUX } from '../../../engine/sky.js';
 import { LIGHTS } from '../../buildings/lights.js';
 import { DEN } from '../../buildings/den.js';
-import { styleTexture } from './styles.js';
+import { PASSAGE, styleTexture } from './styles.js';
 import { TAGS } from './tags.js';
 
 // Up to this many landmarks have a map of their own sunlight (sunmap.js); number 0 is nobody's.
@@ -104,7 +104,7 @@ void main() {
     vec2 tl = (vec2(hp, hash12(pid + 8.3)) - 0.5) * Q.z * (1.0 - far) * gl; N = normalize(N + T * tl.x + U * tl.y);
     // After dark a window shows the room behind it (den() in ../../buildings/den.js): ceiling lamps from below, desks and floor from above. Rooms are several windows wide and lit as a whole.
     // A passage behind the glass whose lamps burn day and night; by day the light that falls in from outside joins them.
-    if (Q.y > 4.5) { float on = cG * gr * (1.0 - m); vec3 see = passage(vec2(q.x * c.x, (q.y + 0.15) * c.y), -v.xy / v.z, c.y * 1.4, 3.0, max(fw.x * c.x, fw.y * c.y)) * vec3(1.20, 0.98, 0.68); writeG(mix(alb, see * 0.10, on), N, rough, metal, 0.0, on * (Q.y - 5.0) * mix(12.0, 1.0, uNight) * ${(30 / 0.10 * LUX).toFixed(5)}, ao); return; }
+    if (Q.y > ${PASSAGE - 1}.0) { float on = cG * gr * (1.0 - m); vec3 see = passage(vec2(q.x * c.x, (q.y + 0.15) * c.y), -v.xy / v.z, c.y * 1.4, 3.0, max(fw.x * c.x, fw.y * c.y)) * vec3(1.20, 0.98, 0.68); writeG(mix(alb, see * 0.10, on), N, rough, metal, 0.0, on * (Q.y - ${PASSAGE}.0) * mix(12.0, 1.0, uNight) * ${(30 / 0.10 * LUX).toFixed(5)}, ao); return; }
     if (uNight > 0.01 && Q.y > 2.5) glow = vec3(1.44, 0.92, 0.50) * cG * gr * (1.0 - m) * (Q.y - 3.0) * sat(homesLit() / 0.2) * hallLight(q.xy * c.xy - v.xy / max(v.z, 0.3) * 9.0, seed) * ${(30 * LUX).toFixed(5)}; // one hall behind the whole wall
     else if (uNight > 0.01 && Q.y > 1.5) glow = crown(vT, uTime) * cO * ${(70 * LUX).toFixed(5)};
     else if (uNight > 0.01 && Q.y != 0.0) { bool home = Q.y < 0.0; float pane = cG * gr * (1.0 - m), n = max(1.0, floor((home ? 3.4 : 6.5) / c.x + 0.5)), rx = floor(q.x / n), tall = max(1.0, floor(c.y / 5.6 + 0.5)); /* windows over several floors */ vec2 rid = vec2(rx, floor(q.y * tall)) + vec2(seed * 3.1, seed * 1.7); float k = hash12(rid + 40.0), p = abs(Q.y) * homesLit() / 0.36, fy = smoothstep(0.4, 1.1, fw.y), few = max(fy, smoothstep(0.4, 1.1, fw.x / n)); if (!home) p = min(p * mix(hash12(vec2(rid.y, seed + 5.0)) < 0.22 ? 2.2 : 0.45, 0.835, fy), 0.96); // offices: one floor in five is lit nearly throughout, on the others here and there a room
