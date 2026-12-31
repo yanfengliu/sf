@@ -4,7 +4,7 @@ export const axis = (x, z, x1, z1) => { const L = Math.hypot(x1 - x, z1 - z), ux
 export const GG = axis(-5144.5, -1358.2, -5269.8, -2632.2);
 export const LG = 1280.1; // from tower to tower
 export const TL = 13.716; // from the middle of the bridge to the middle of a leg and of a main cable
-export const IO = 0xb8452e; // International Orange
+export const IO = 0xc4521f, MATT = 0.78; // International Orange. The operator gives sRGB 192, 54, 44 for a sample of it; the daylight here and the blue of the air take yellow away, so the paint has a little more of it. MATT: years in salt air leave it hardly any gloss
 export const road = s => s < -150 ? 71.8 + 0.0285 * (s + 150) : s < 0 ? 74.5 + 0.01 * s - 0.016 / 300 * s * s : s > LG ? 74.5 - 0.004 * (s - LG) : 77.7 - 3.2 * ((s - LG / 2) / (LG / 2)) ** 2;
 
 // ---- the legs ----
@@ -65,3 +65,9 @@ export const ROPE = { s: 0.15, t: 0.225, r: 0.0341, clamp: 1.95, side: 0.53 };
 export const HAND = { up: 1.1, side: 0.42, r: 0.0095 };
 // The cast bands at the hangers are the longer the steeper the cable runs, because the ropes cross them upright: five patterns, for slopes of 0, 7, 14, 21 and 28 degrees. half: half their length.
 export const BANDS = [[0, 0.46], [7, 0.5], [14, 0.6], [21, 0.74], [28, 0.86]].map(([deg, half]) => ({ deg, half })), slope = s => { const i = NODES.findIndex(n => Math.abs(n[0] - s) < 0.1), a = NODES[Math.max(0, i - 1)], b = NODES[Math.min(NODES.length - 1, i + 1)]; return (b[1] - a[1]) / (b[0] - a[0]); }, bandOf = s => Math.min(4, Math.round(Math.abs(Math.atan(slope(s))) * 180 / Math.PI / 7));
+// ---- who works up here ----
+// RIG: the painters' frame on the second strut of the south tower, where its arms reach out to the south and how high. CRADLE: the platform that hangs from it, s: its middle, FLOOR: height of its floor.
+export const RIG = { t: [-4.4, 0.2], reach: DEEP + 1.25, y: 2.25 }, FLOOR = 188.62, CRADLE = { s: -3.42, wide: 0.76, t: [RIG.t[0] - 0.12, RIG.t[1] + 0.12] };
+// How high over the cable's middle a hand rope runs at s: from post to post at the bands, 7 cm lower half way. At a tower it ends over the collar of the sleeve, 7.02 m from its middle.
+const over = s => RC * Math.hypot(1, slope(s)) + HAND.up;
+export const handRope = s => { let i = 0; while (i < HANGERS.length - 2 && HANGERS[i + 1] < s) i++; let a = HANGERS[i], b = HANGERS[i + 1], p = over(a), q = over(b); for (const m of [0, LG]) if (a < m && b > m) { if (s < m) { b = m - 7.02; q = RC + HAND.up; } else { a = m + 7.02; p = RC + HAND.up; } } const u = Math.max(0, Math.min(1, (s - a) / (b - a))); return p + (q - p) * u - 0.28 * u * (1 - u); };

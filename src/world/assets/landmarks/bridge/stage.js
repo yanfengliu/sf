@@ -1,0 +1,22 @@
+import { Context } from '../context.js';
+import { goldenGate } from '../bridges.js';
+import { GG, IO, LG, TL, cable, road } from './plan.js';
+
+// For whoever works on the Golden Gate Bridge: /stage.html?asset=landmarks/bridge/stage   The bridge alone over flat water, under the real sky, at its place in the city.
+// Views: film (as chapter 6 of the film sees the south tower, with the fine maps of the sun's shade), film-top, film-low, film-cable: parts of that picture, larger; walk, up, cable, span, road, hills. &plain: only what stands there from the start. &men: with the people who work there by day and hour (views film-men, film-paint, men, men-ahead, paint), &men=film: where the film has them.
+// To try something, a view can have more behind its name: film+air=.35 (only so much of the blue of the air in front of it), film+paint=c4551f (another paint, on everything that is orange).
+const film = (y, wide, dt = 0, ds = 0) => { const eye = [-302, 195, -60], to = [GG.X(ds, dt), y, GG.Z(ds, dt)], d = Math.hypot(to[0] - eye[0], to[1] - eye[1], to[2] - eye[2]); return { at: [eye[0], eye[2]], y: eye[1], look: to, fov: 2 * Math.atan(wide * 9 / 32 / d) * 180 / Math.PI, macro: { x: to[0], y, z: to[2], r: Math.max(20, wide * 0.75) } }; };
+const from = (s, t, y, s1, t1, y1, fov) => ({ at: [GG.X(s, t), GG.Z(s, t)], y, look: [GG.X(s1, t1), y1, GG.Z(s1, t1)], fov });
+export async function stage(sf, engine) {
+  const Q = new URLSearchParams(location.search), ctx = new Context(engine); engine.opaque.children.find(o => o.geometry?.type === 'PlaneGeometry')?.geometry.translate(GG.x, 0, GG.z); goldenGate(ctx); sf.dress = { landmarks: { ctx } };
+  { const [{ Beams }, { floodLights }] = await Promise.all([import('../../../../engine/beams.js'), import('../../../things/floods.js')]), b = new Beams(engine); b.sources.push(floodLights(engine, ctx.lights)); engine.beams = await b.build(); }
+  sf.views = {
+    film: film(214, 112), 'film-top': film(222, 34), 'film-low': film(192, 40), 'film-cable': film(214, 30), hills: { at: [-302, -60], y: 195, look: [GG.x, 150, GG.z], fov: 6 },
+    'film-men': film(213.6, 17, TL, -23), 'film-paint': film(190.4, 14, -2, -3.4), men: from(-24.5, TL + 5.5, 216.2, -22.5, TL, 215.2, 46), 'men-ahead': from(-33, TL + 2.2, 211.5, -23, TL, 214.4, 32), paint: from(-9.5, -6.2, 190.6, -3.4, -2, 189.6, 46),
+    walk: from(-30, 12.2, road(-30) + 1.7, 0, 4, 150, 62), up: from(-9.5, 12.4, road(-9) + 1.7, 0, 10, 160, 50), cable: from(LG / 2 - 6, 12, road(LG / 2) + 1.7, LG / 2 + 9, TL, cable(LG / 2 + 9), 50), span: from(60, 40, 150, 0, 0, 190, 50), road: from(-60, 5, road(-60) + 1.4, 0, 0, 120, 60), top: from(-14, 26, 238, 0, 6, 224, 55) };
+  let air = 1, paint = IO; const H = engine.sky.haze.uHazeR.value, put = H.set.bind(H), lin = h => [16, 8, 0].map(b => { const c = (h >> b & 255) / 255; return c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }), back = c => Math.round(255 * Math.min(1, c < 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)); H.set = (r, g, b, w) => put(r * air, g * air, b * air, w);
+  const dye = to => { const f = lin(to).map((v, i) => v / lin(paint)[i]); paint = to; engine.opaque.traverse(o => { const c = o.geometry?.attributes?.aCol; if (!c || o.userData.dyed === to) return; o.userData.dyed = to; const T = [0, 1, 2].map(k => Uint8Array.from({ length: 256 }, (_, i) => back(lin(i * 65793)[k] * f[k]))), a = c.array, n = c.itemSize; for (let i = 0; i < a.length; i += n) if (a[i] > a[i + 1] * 1.6 && a[i] > a[i + 2] * 1.6) for (let k = 0; k < 3; k++) a[i + k] = T[k][a[i + k]]; c.needsUpdate = true; }); };
+  const set = sf.setView; sf.setView = v => { const [name, ...more] = typeof v === 'string' ? v.split('+') : [v], M = Object.fromEntries(more.map(q => q.split('='))); air = +(M.air ?? 1); const to = M.paint ? parseInt(M.paint, 16) : IO; if (to !== paint) dye(to); set(name); engine.macro = (typeof name === 'string' ? sf.views[name] : name)?.macro ?? null; }; (engine.baking ??= []).push(engine.readyMacro());
+  if (Q.has('men')) { const C = sf.dress.people = await (await import('../../folk/crowd.js')).createCrowd(engine); let film = null; sf.tick = (dt, t) => { film?.set(t - 100); C.update(dt, t); }; sf.film_ = async () => { film = await (await import('./men.js')).crew(sf, { down: 21 }, { world: t => t, when: w => w }); }; }
+  if (!Q.has('plain')) await (await import('./index.js')).open(sf).ready(); if (Q.get('men') === 'film') await sf.film_();
+}

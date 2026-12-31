@@ -1,6 +1,6 @@
 import { STY, plain } from '../styles.js';
 import { shade } from '../mesh.js';
-import { BACK, CAGE, CELL, CORBEL, DECK, DEEP, EDGE, FOLD, HIP, IO, LANDING, LANTERN, PLINTH, SADDLE, SHAFTS, STEPS, STRUTS, TL, TREADS, half, outline } from './plan.js';
+import { BACK, CAGE, CELL, CORBEL, DECK, DEEP, EDGE, FOLD, HIP, IO, MATT, LANDING, LANTERN, PLINTH, SADDLE, SHAFTS, STEPS, STRUTS, TL, TREADS, half, outline } from './plan.js';
 
 // The steel of a tower of the Golden Gate Bridge: legs and struts. The bridge that stands from the start is made of it, and the same surfaces are what one sees close by, in a finer material (steel.js), so nothing moves when that comes in.
 // Every body is closed and reaches at least ten centimetres into its neighbour, so the sun finds no seam to shine through.
@@ -20,7 +20,7 @@ const lid = (G, t, y, a, b, up) => { up ? G.quad(-a, y, t + b, a, y, t + b, a, y
 
 // One leg, m: 1 the east one, -1 the west one.
 export function leg(G, m) {
-  const t = m * TL; G.use(IO, { rough: 0.55, sty: LEG });
+  const t = m * TL; G.use(IO, { rough: MATT, sty: LEG });
   SHAFTS.forEach((S, k) => {
     const R = S.map(([y, ns, nt]) => [y, half(ns), half(nt), ns, nt]), z = R[R.length - 1]; for (let i = 0; i + 1 < R.length; i++) sleeve(G, t, R[i], R[i + 1], k);
     G.seed = 0; G.tag(); lid(G, t, R[0][0], R[0][1], R[0][2], false); if (k < 2) lid(G, t, z[0], z[1], z[2], true); else { sleeve(G, t, z, [HIP[1], 0.002, half(5) - 0.05, 0, 0], 0); lid(G, t, HIP[1], 0.002, half(5) - 0.05, true); }
@@ -49,7 +49,7 @@ function wedge(G, [y0, a0, p0, q0], [y1, a1, p1, q1]) {
 
 // A strut between the legs with its folded ribs and the stepped brackets under its ends.
 export function strut(G, S) {
-  const h = outline(S), ends = S.end + 1.6, i0 = STRUTS.indexOf(S), no = i0 + 1; G.use(IO, { rough: 0.55, sty: STRUT, seed: no }); /* the seed says which strut this is, and whether it is a rib (16) or a bracket (32) */ carry(G, [...h, ...h.map(([s, y]) => [-s, y]).reverse()], -ends, ends);
+  const h = outline(S), ends = S.end + 1.6, i0 = STRUTS.indexOf(S), no = i0 + 1; G.use(IO, { rough: MATT, sty: STRUT, seed: no }); /* the seed says which strut this is, and whether it is a rib (16) or a bracket (32) */ carry(G, [...h, ...h.map(([s, y]) => [-s, y]).reverse()], -ends, ends);
   const w = 2 * S.wide / S.folds, d = S.deep, r = d + FOLD, up = 0.26, dn = 0.5; G.seed = 16 + no; G.tag();
   for (let i = 0; i < S.folds; i++) for (const e of [1, -1]) {
     const F = (j, s, y) => [e * s, y, -e * (j * w - S.wide)]; // the ribs from left to right as seen from outside
@@ -74,7 +74,7 @@ export const steel = G => { for (const m of [1, -1]) leg(G, m); for (const S of 
 // The top of a leg as it looks from afar: platform, saddle, pedestal and lantern. Close by, head.js takes its place.
 export function head(G, m) {
   const t = m * TL, ring = (a, b) => [[-a, t + b], [a, t + b], [a, t - b], [-a, t - b]], solid = L => { for (let i = 0; i + 1 < L.length; i++) G.loft(ring(L[i][1], L[i][2]), L[i][0], ring(L[i + 1][1], L[i + 1][2]), L[i + 1][0]); const z = L[L.length - 1]; G.cap2(ring(L[0][1], L[0][2]), L[0][0], false); G.cap2(ring(z[1], z[2]), z[0]); };
-  G.use(IO, { rough: 0.55, sty: STY.metal, seed: 83 }); const a = half(7) + EDGE, b = half(3) + EDGE; solid([[DECK - 0.3, a, b], [DECK, a, b]]); solid(SADDLE);
+  G.use(IO, { rough: MATT, sty: STY.metal, seed: 83 }); const a = half(7) + EDGE, b = half(3) + EDGE; solid([[DECK - 0.3, a, b], [DECK, a, b]]); solid(SADDLE);
   const y = SADDLE[3][0] - 0.15, P = [...BACK, [BACK[4][0], y]]; carry(G, [...P, ...P.slice(1).reverse().map(([s, h]) => [-s, h])], t - SADDLE[3][2], t + SADDLE[3][2]);
   solid(PLINTH); solid([[PLINTH[1][0] - 0.02, CAGE[0], CAGE[1]], [CAGE[2], CAGE[0], CAGE[1]]]); G.lathe(0, t, [[0, CAGE[2] - 0.05], [0.2, CAGE[2] - 0.05], [0.2, LANTERN - 0.4], [0.27, LANTERN - 0.36], [0, LANTERN]], 8);
 }
