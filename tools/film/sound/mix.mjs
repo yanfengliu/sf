@@ -11,7 +11,7 @@ export function leads(S) {
   if (M.cab) { put(M.cab.from - 0.95, ['carbell', 'cable'], 4); put(M.cab.from + 0.45, ['cable'], 4); put(M.cab.to + 0.9, ['carbell'], 4); put(M.cab.to + 2.1, ['wings', 'wind', 'calls'], 4); }
   if (M.landing) { put(M.landing - 1.05, ['washing'], 4); put(M.landing - 0.35, ['wings'], 4); } if (M.flat) { put(M.flat.from - 0.12, ['coffee', 'rush'], 4); put(M.flat.from + 0.5, ['coffee'], 6); if (M.guest) { put(M.guest - 0.42, ['wings'], 6); put(max(M.guest + 0.9, M.flat.from + 2.75), ['home', 'coffee'], 5); } else put(M.flat.from + 2.75, ['home', 'coffee'], 5); if (M.cat) put(M.cat - 0.75, ['cat'], 6); put(M.flat.to - 0.25, ['home', 'rush'], 4); put(M.flat.to + 0.5, Object.values(S.cast).some(o => o.kind === 'gull') ? ['gulls', 'wind'] : ['wind', 'bridge'], 4); }
   if (M.bridge) { put(M.bridge[0] - 0.5, ['horns'], 3); const noon = M.hours?.(11.2); if (noon) put(M.bridge[0] + 0.15, ['gulls'], 3); put(M.bridge[0] + (noon ? 1.1 : 0.7), ['bridge'], 4); put(M.bridge[1] + 0.35, ['bridge', 'wind'], 4); }
-  if (M.panes?.length) { put(M.evening[0] + 0.55, ['evenings', 'wings'], 6); put(M.panes.at(-1).t + 0.55, ['street'], 5); put(M.evening[1] + 1.35, ['calls'], 4); } else if (M.roost) put(M.roost - 5, ['calls'], 4);
+  if (M.panes?.length) { put(M.evening[0] + 0.55, ['evenings', 'wings'], 6); put(M.panes.at(-1).t + 0.55, ['street'], 5); put(M.evening[1] + 1.35, ['calls', 'flock'], 4); } else if (M.roost) put(M.roost - 5, ['calls', 'flock'], 4);
   if (M.roost) put(M.roost + 0.75, ['close', 'calls'], 5);
   return L.sort((a, b) => a[0] - b[0]);
 }
