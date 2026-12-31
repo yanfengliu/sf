@@ -21,6 +21,7 @@ const plaza = [
 ];
 export default {
   areas: [
+    { name: 'Clay Street, before the tower at Drumm Street and under its front, which stands on a set-back ground floor', only: 'lot', ring: [[1912.1, 677.7], [1987, 665.3], [1988.3, 679.3], [1917.5, 691]], pave: { stone: 'concrete', colour: '#8c8984' } }, // the photograph from above shows its shadow here, which the map of yards took for asphalt, and nothing below the front
     ...plaza,
     ...WALK.map(w => ({ name: 'The Embarcadero, promenade', ring: ring(w), only: 'raised', pave: SLABS })),
     ...SIDES.map(w => ({ name: 'The Embarcadero, strips beside the tracks', ring: ring(w), only: 'raised', pave: CONCRETE })),
