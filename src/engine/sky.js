@@ -45,7 +45,7 @@ vec3 sunDisc(vec3 d, float px) {
 // Thin bands of cloud, far out over the ocean, as they lie there on most evenings: they draw over the lower part of the setting sun and glow at their edges. uDisc.w: how low the sun stands, 0 by day
 export const BANDS = /* glsl */`
 vec3 bands(vec3 c, vec3 d) {
-  float e = degrees(asin(d.y)); if (uDisc.w <= 0.0 || e < -0.7 || e > 2.2) return c; float a = degrees(atan(d.z, -d.x)); e += 0.07 * (vnoise(vec2(a * 0.37 + 7.0, 2.5)) - 0.5) + 0.022 * (vnoise(vec2(a * 1.4, 5.1)) - 0.5) /* no ruler has drawn them */; float n = 0.56 * vnoise(vec2(a * 0.55 + 3.0, e * 11.0 + 0.6)) + 0.30 * vnoise(vec2(a * 1.6 + 9.0, e * 31.0 + 0.12 * a)) + 0.10 * vnoise(vec2(a * 4.1 + 2.0, e * 83.0 + 0.5 * a)) + 0.04 * vnoise(vec2(a * 9.0, e * 210.0)) /* drawn out into fibres by the wind */, b = smoothstep(0.52, 0.80, n) * smoothstep(1.5, 0.15, e) * uDisc.w;
+  float e = degrees(asin(d.y)), side = smoothstep(-0.3, 0.4, dot(normalize(d.xz), normalize(uSun.xz + 1e-5))) /* only on the sun's half of the sky */; if (uDisc.w * side <= 0.0 || e < -0.7 || e > 2.2) return c; float a = degrees(atan(d.z, -d.x)); e += 0.07 * (vnoise(vec2(a * 0.37 + 7.0, 2.5)) - 0.5) + 0.022 * (vnoise(vec2(a * 1.4, 5.1)) - 0.5) /* no ruler has drawn them */; float n = 0.56 * vnoise(vec2(a * 0.55 + 3.0, e * 11.0 + 0.6)) + 0.30 * vnoise(vec2(a * 1.6 + 9.0, e * 31.0 + 0.12 * a)) + 0.10 * vnoise(vec2(a * 4.1 + 2.0, e * 83.0 + 0.5 * a)) + 0.04 * vnoise(vec2(a * 9.0, e * 210.0)) /* drawn out into fibres by the wind */, b = smoothstep(0.52, 0.80, n) * smoothstep(1.5, 0.15, e) * uDisc.w * side;
   vec3 through = exp(-b * vec3(1.15, 1.4, 1.55)); return c * through + aureole(d) * (1.0 - through) * 0.16; }
 `;
 // Closed-form aerial perspective for low altitudes: exponential media integrated along the segment, sunlight constant.
@@ -81,7 +81,7 @@ export class Sky {
     // sun: where the sun stands, also below the horizon. light: what casts the shadows, the sun or later the moon; every shader knows it as uSun. moon: direction, share of the sun's strength.
     // gain: pictures are kept in numbers of limited fineness, and a street at night is ten thousand times darker than by day. So all light is multiplied by this before it is written, and the exposure knows about it.
     this.light = new THREE.Vector3(0, 1, 0); this.moon = { dir: new THREE.Vector3(0, -1, 0), share: 0 }; this.gain = 1;
-    this.hazeM = new THREE.Vector4(); this.pale = 0; /* how much of its colour the night sky loses */ this.mie = 6; this.mieH = 0.9; this.hazy = 3.2; /* how bright the disc of the setting sun is */ this.glow = 0.009; this.dirty = true; // glow: candela per square metre overhead that come from the city itself
+    this.hazeM = new THREE.Vector4(); this.pale = 1; /* how much of its colour the night sky loses */ this.mie = 6; this.mieH = 0.9; this.hazy = 3.2; /* how bright the disc of the setting sun is */ this.glow = 0.009; this.dirty = true; // glow: candela per square metre overhead that come from the city itself
     const f = { type: THREE.HalfFloatType };
     this.tT = rt(256, 64, f); this.tM = rt(32, 32, f); this.tS = rt(384, 192, f); this.tS.texture.wrapS = THREE.RepeatWrapping;
     this.env = rt(512, 256, { mips: true }); this.env.texture.wrapS = THREE.RepeatWrapping;
