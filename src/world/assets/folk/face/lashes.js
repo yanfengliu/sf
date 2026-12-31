@@ -1,0 +1,28 @@
+// The rims of the lids and the lashes on them, by rule from the net of a head: all heads have the same kind of net round the eyes. It is closed behind the ball; counted in rings from its middle point there come the inside of the lids, their back edge, their front edge (the lash line) and the skin of the lid. Pure numbers, no three.js.
+import { FACE } from './head.js';
+import { chance } from './who.js';
+const { hypot, min, max, abs, PI } = Math, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, ease = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+// For both eyes (left first): c, r: the ball. ring: how many rings from the middle each point of the net lies, up to 5. up, lo: the front edge of the upper and the lower lid as points, from the nose outwards. tri: a triangle of the skin of the lid on each edge between two of them
+export function lids(b) {
+  const { P, W, K, T } = b, at = v => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], next = new Map(), tris = []; for (let t = 0; t < T.length; t += 3) { if (K[T[t]] !== FACE) continue; const q = [W[T[t]], W[T[t + 1]], W[T[t + 2]]]; tris.push(q); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (i !== j) { if (!next.has(q[i])) next.set(q[i], new Set()); next.get(q[i]).add(q[j]); } }
+  return b.it.eyes.map(e => {
+    let mid = -1, d = 1e9; for (const v of next.keys()) { const p = at(v), l = hypot(p[0] - e.c[0], p[1] - e.c[1]) + max(0, p[2] - e.c[2]) * 9; if (l < d) { d = l; mid = v; } }
+    const ring = new Map([[mid, 0]]); let edge = [mid]; for (let r = 1; r <= 5; r++) { const more = []; for (const v of edge) for (const w of next.get(v)) if (!ring.has(w)) { ring.set(w, r); more.push(w); } edge = more; }
+    const L = [...ring].filter(q => q[1] === 3).map(q => q[0]), s = Math.sign(e.c[0]), out = v => at(v)[0] * s, A = L.reduce((a, v) => (out(v) < out(a) ? v : a)), B = L.reduce((a, v) => (out(v) > out(a) ? v : a)), pa = at(A), pb = at(B), over = v => { const p = at(v); return p[1] - (pa[1] + (pb[1] - pa[1]) * (p[0] - pa[0]) / (pb[0] - pa[0])); };
+    // Along each lid from corner to corner, always over edges of the net
+    const chain = up => { const M = new Set(L.filter(v => v === A || v === B || (over(v) > 0) === up)), way = [A]; let v = A; while (v !== B) { const n = [...next.get(v)].filter(w => M.has(w) && !way.includes(w)).sort((p, q) => out(p) - out(q)); if (!n.length) break; v = n.find(w => w !== B) ?? B; way.push(v); if (way.length > 24) break; } return way; };
+    const tri = way => way.slice(1).map((v, i) => { const u = way[i]; let best = null, high = -1; for (const q of tris) if (q.includes(u) && q.includes(v)) { const w = q.find(x => x !== u && x !== v), r = ring.get(w) ?? 9; if (r > high) { high = r; best = [u, v, w]; } } return best; }), up = chain(true), lo = chain(false);
+    return { c: e.c, r: e.r, s, ring, up, lo, upT: tri(up), loT: tri(lo), mid, A, B }; }); }
+// A hair as numbers: points i j k of its triangle and its place in it (weights of j and k), root and way at rest, bend added to the way towards the tip, length and width in metres, what it is, a number of its own
+export const LASH = 0;
+export function lashes(b, who, eyes = lids(b)) {
+  const { P } = b, at = v => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], H = [], k = who.k; let n = 0; const r = () => chance(k * 31 + 7, 1000 + n++), her = who.her, colour = her ? [.010, .008, .007] : who.child ? [.040, .024, .016] : [.022, .014, .010], small = who.child ? .82 : 1 - .12 * who.old;
+  for (const e of eyes) for (const up of [1, 0]) {
+    const way = up ? e.up : e.lo, tri = up ? e.upT : e.loT, Q = way.map(at), len = [0]; for (let i = 1; i < Q.length; i++) len.push(len[i - 1] + hypot(...sub(Q[i], Q[i - 1]))); const all = len.at(-1), count = Math.round((up ? (her ? 128 : 104) : her ? 66 : 54) * (1 - .25 * who.old)); let clump = 0, left = 0, lean = 0;
+    for (let i = 0; i < count; i++) {
+      const s = .05 + .95 * ((i + .8 * r()) / count), d = s * all; let g = 1; while (g < len.length - 1 && len[g] < d) g++; const t = (d - len[g - 1]) / (len[g] - len[g - 1]), q = tri[g - 1]; if (!q) continue; if (left-- <= 0) { left = r() * 3.2 | 0; clump = s; lean = r() - .5; } // two to four stand together, their tips lean towards each other
+      const w = [t, .015 + .10 * r()], p0 = at(q[0]), p1 = at(q[1]), p2 = at(q[2]), root = add(add(p0, sub(p1, p0), w[0] * (1 - w[1])), sub(p2, p0), w[1]), x = (root[0] - e.c[0]) / .0125, f = [0, 0, 1], u = [0, 1, 0], side = [1, 0, 0], jit = () => (r() - .5) * .16;
+      const far = up ? (her ? .0068 + .0036 * ease(0, .72, s) - .0012 * ease(.86, 1, s) : .0056 + .0026 * ease(0, .7, s) - .0010 * ease(.86, 1, s)) : her ? .0034 + .0030 * ease(.05, .8, s) : .0028 + .0022 * ease(.05, .8, s), L = far * small * (.72 + .42 * r()) * (up && r() < .12 ? .6 : 1);
+      const way0 = up ? unit([x * .30 + jit(), -.10 + jit(), 1]) : unit([x * .28 + jit(), -.50 + jit(), 1]), way1 = up ? unit([x * .72 + jit() * 1.6 + (clump - s) * e.s * 5, (her ? 1.25 : .85) + jit(), .75]) : unit([x * .60 + jit() * 1.6 + (clump - s) * e.s * 5, -.62 + jit() * 2 + .18 * lean, .55]);
+      H.push({ tri: q, w, root, way: way0, bend: sub(way1, way0), len: L, wide: (up ? .000088 : .000066) * (.8 + .35 * r()) * (who.child ? .8 : 1), kind: LASH, colour, gloss: .7, own: r(), out: unit(sub(root, e.c)) }); } }
+  return H; }

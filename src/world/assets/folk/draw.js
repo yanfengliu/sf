@@ -10,6 +10,7 @@ import { STUFF_GLSL } from './things.js';
 import { INROOM } from './light.js';
 import { Deform, POINTS, SLOTS, WIDE, TALL } from './deform.js';
 import { Fine } from './fine.js';
+import { NATURAL } from './face/tone.js';
 
 const VERT = /* glsl */`precision highp int; precision highp usampler2D; in uvec4 aI; in vec2 aUv; uniform highp sampler2D tDraw, tPose, tPrev, tPos, tOld, tNrm, tStr, tWho, tNear, tNearOld; uniform vec4 uAnchor[${SLOTS * 2}];${POINTS}
 #ifdef GL_ANGLE_multi_draw
@@ -55,8 +56,8 @@ const READ = CLOSE.map((n, i) => {
   const test = i + 1 < CLOSE.length ? 'if (vE.y < ' + (first + n) + '.0) ' : '';
   return test + '{ vec3 h = H - vec3(0.0, 0.0, ' + (first * 2) + '.0); c = mix(c, textureGrad(tBC' + i + ', h, gx, gy).rgb, on); t = mix(t, textureGrad(tBN' + i + ', h, gx, gy).rg, on); }';
 }).join(' else ');
-const FRAG = /* glsl */`precision highp int; in vec2 vUv; in vec3 vB; in vec3 vC; in vec3 vT; in vec4 vM; flat in ivec4 vK; flat in vec4 vD, vE; flat in vec3 vL; uniform highp sampler2DArray tSC, tSN, ${PAIRS}, tBH, tFold; uniform float uFew; uniform highp sampler2D tWho, tPose;
-${INROOM}
+const FRAG = /* glsl */`precision highp int; in vec2 vUv; in vec3 vB; in vec3 vC; in vec3 vT; in vec4 vM; flat in ivec4 vK; flat in vec4 vD, vE; flat in vec3 vL; uniform highp sampler2DArray tSC, tSN, ${PAIRS}, tBH, tFold; uniform float uFew; uniform highp sampler2D tWho, tPose; uniform float uFair[${SLOTS}]; // uFair: how much of the orange in their pictures the skin of those near the lens loses
+${INROOM}${NATURAL}
 // Whoever is in a room has its light on skin, clothes and hands. vL: how much there is; below nothing outdoors.
 // The one bright window (or lamp) that eyes mirror: uPane holds for each close slot where its middle is from the head and half its width, the direction along its width and half its height, and how bright it is. A window that is higher than a lamp has a bar across its middle.
 uniform vec4 uPane[${SLOTS * 3}];
@@ -100,6 +101,7 @@ void main() {
   if (kind == ${KIND.MOUTH}) { if (indoor(c, N, .30, .36, 0.0)) return; writeG(c * 0.8, N, 0.30, 0.0, 0.0, 0.0, 0.45); return; }
   if (vK.w == 2) { bool gold = c.r > 1.5 * c.b; c = gold ? vec3(0.83, 0.56, 0.24) : vec3(0.66, 0.65, 0.62); if (indoor(c, Ng, 0.3, 1.0, 0.0)) return; writeG(c, Ng, 0.24, 1.0, 0.0, 0.0, 1.0); return; } // a ring is plain metal
   if (vK.w == 1) { float n1 = vnoise3(vB * 60.0), n2 = vnoise3(vB * 190.0); c = mix(vec3(0.29, 0.125, 0.045), vec3(0.075, 0.048, 0.030), sat(n1 * 0.9 + n2 * 0.4 - 0.25)); if (indoor(c, Ng, 0.55, 1.0, 0.0)) return; writeG(c, Ng, 0.55, 0.0, 0.0, 0.0, 1.0); return; } // gloves, as long as nobody is near enough to see their seams (fine.js)
+  if (vK.z >= 0 && g.g > 0.30 + 0.40 * nz) c = natural(c, texelFetch(tWho, ivec2(3, vK.y), 0).rgb, uFair[vK.z]);
   if (indoor(c, N, 0.62, 1.0, 0.0)) return;
   if (g.g > 0.30 + 0.40 * nz) { writeX(c, N, side > 0.5 ? mix(0.60, 0.36, sat(g.r * 2.2)) : mix(0.66, 0.50, sat(g.r * 1.6)), ${FLAG.SKIN}.0, pack8(Ng, rn) | uint(clamp(log2(max(vC.x, 4.0) / 4.0) / 0.45 + rn.x, 0.0, 15.0)) << 16 | uint(clamp((vC.y / 6.0 - 1.6) / 1.7 + rn.y, 0.0, 15.0)) << 20, 1.0); return; }
   if (kind == ${KIND.FACE} && texelFetch(tWho, ivec2(0, vK.y), 0).z < 0.5) { hair(c, textureLod(tSC, L, 4.5).rgb, Ng, 0.0, rn); return; }
@@ -116,7 +118,7 @@ export class FolkDraw {
     this.visitor = new THREE.Vector4(0, 0, 0, -1); // light and pose row of whoever walks through a house with the camera (app/shoulder.js)
     const detail = {};
     for (const [i, q] of L.big.groups.entries()) { detail['tBC' + i] = u(q.C); detail['tBN' + i] = u(q.N); }
-    this.shared = { ...fixed, tDraw: u(null), tPose: u(null), tPrev: u(null), tPos: u(null), tOld: u(null), tNear: u(null), tNearOld: u(null), uAnchor: u(this.deformer.anchor), uPane: u(this.panes = new Float32Array(SLOTS * 12)), tNrm: u(this.deformer.nrm.textures[0]), tStr: u(this.deformer.nrm.textures[1]), tFold: u(L.folds), tSC: u(L.small.C), tSN: u(L.small.N), uFew: u(L.few), ...detail, tBH: u(L.big.H) }; const mat = this.mat = gMaterial({ name: 'folk', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: this.shared }); mat.shadow.uniforms = { ...mat.shadow.uniforms, tDraw: u(null) }; engine.r.extensions.has('WEBGL_multi_draw'); for (const m of [mat.main, mat.shadow]) m.vertexShader = '#extension GL_ANGLE_multi_draw : enable\n' + m.vertexShader;
+    this.shared = { ...fixed, tDraw: u(null), tPose: u(null), tPrev: u(null), tPos: u(null), tOld: u(null), tNear: u(null), tNearOld: u(null), uAnchor: u(this.deformer.anchor), uPane: u(this.panes = new Float32Array(SLOTS * 12)), uFair: u(this.fair = new Float32Array(SLOTS)), tNrm: u(this.deformer.nrm.textures[0]), tStr: u(this.deformer.nrm.textures[1]), tFold: u(L.folds), tSC: u(L.small.C), tSN: u(L.small.N), uFew: u(L.few), ...detail, tBH: u(L.big.H) }; const mat = this.mat = gMaterial({ name: 'folk', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: this.shared }); mat.shadow.uniforms = { ...mat.shadow.uniforms, tDraw: u(null) }; engine.r.extensions.has('WEBGL_multi_draw'); for (const m of [mat.main, mat.shadow]) m.vertexShader = '#extension GL_ANGLE_multi_draw : enable\n' + m.vertexShader;
     this.reads = { pairs: PAIRS, read: READ }; this.fine = new Fine(this); this.mesh = {}; for (const [k, m, scene] of [['main', mat.main, engine.opaque], ['shadow', mat.shadow, engine.casters]]) { const o = new THREE.Mesh(L.geo, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.visible = false; Object.assign(o, { isBatchedMesh: true, _colorsTexture: null, _matricesTexture: null, _indirectTexture: null, _multiDrawInstances: null, _multiDrawCount: 0 }); scene.add(o); this.mesh[k] = o; }
     // Street crowds use their own atlas. Walking alone needs just the player's pose.
     this.moves = this.mesh.shadow.moves = true; this.room(1); (engine.sets ??= []).push(this);
@@ -156,10 +158,11 @@ export class FolkDraw {
   choose(cam) {
     const e = cam.position, z = 2.1445 / cam.projectionMatrix.elements[5], far = this.reach[1] * 1.16; for (const p of this.list) { p.far = Math.hypot(p.x - e.x, p.y + p.H * .55 - e.y, p.z - e.z) * z; } const want = this.list.filter(p => p.far < far * (p.slot >= 0 ? 1.1 : 1)).sort((a, b) => a.far * (a.slot >= 0 ? .9 : 1) - b.far * (b.slot >= 0 ? .9 : 1)).slice(0, SLOTS), keep = new Set(want); this.slots.forEach((p, i) => { if (p && (!keep.has(p) || p.slot !== i)) { if (p.slot === i) p.slot = -1; this.slots[i] = null; } }); this.young = []; for (const p of want) if (!(p.slot >= 0)) { const i = this.slots.indexOf(null); if (i < 0) break; this.slots[i] = p; p.slot = i; this.young.push(p); }
     this.fine.ahead(this.list); const now = performance.now() / 1000; for (const p of this.list) p.pic = null; for (const p of want) if (p.slot >= 0) p.pic = closeUp(this.L, p.v.k, now, p.far < 9); // nearest first
+    if (!this.heads && this.L.sharp && want.length && want[0].far < 9) { const come = import('./face/index.js').then(m => { this.heads = new m.Faces(this); }, e => console.error('[sf] near faces', e)); this.heads = { settle: cam => come.then(() => this.heads.come || this.heads.settle(cam)), come }; } // skin, eyes and hair for a lens at arm's length, once somebody is that near
   }
   // For stills: waits until everybody near the camera has their large pictures.
   // first: everybody dressed is enough, the close-up pictures may come a moment later.
-  async settle(cam, first = false) { const L = this.L; await L.dressed; if (first) return; await L.sharpen(true); const crew = L.pic.crew; L.rush = L.pic.rush = true; L.pic.crew = 8; for (let i = 0; i < 400; i++) { this.choose(cam); L.pic.flush(true); if (!L.slots.some(s => s.busy)) break; await new Promise(r => setTimeout(r, 15)); } await this.fine.settle(this.list); for (const s of L.slots) if (s.t0 !== undefined) s.t0 = -1e6; L.rush = L.pic.rush = false; L.pic.crew = crew; }
+  async settle(cam, first = false) { const L = this.L; await L.dressed; if (first) return; await L.sharpen(true); const crew = L.pic.crew; L.rush = L.pic.rush = true; L.pic.crew = 8; for (let i = 0; i < 400; i++) { this.choose(cam); L.pic.flush(true); if (!L.slots.some(s => s.busy)) break; await new Promise(r => setTimeout(r, 15)); } await this.fine.settle(this.list); await this.heads?.settle(cam); for (const s of L.slots) if (s.t0 !== undefined) s.t0 = -1e6; L.rush = L.pic.rush = false; L.pic.crew = crew; }
   // Once a frame, after the poses are written and before anything is drawn (the engine calls it).
   // Map sharpening waits for the clothing uploads, even when no one is in view.
   flush() { this.L.pic.flush(); if (this.list.length) this.deform(this.engine.camera); }
@@ -183,7 +186,7 @@ export class FolkDraw {
   seen(p, r = 1.2) { _s.center.set(p.x, p.y + p.H * .5, p.z); _s.radius = r; return _f.intersectsSphere(_s); }
   end(o) { o.visible = o._multiDrawCount > 0; if (o.visible) o.tex.needsUpdate = true; }
   main(cam) {
-    const o = this.mesh.main, E = this.reach, last = E.length - 1; o._multiDrawCount = 0; this.mirror(); this.fine.begin('main'); this.cull(cam); for (const p of this.list) { const d = p.far; if (!(d < E[last]) || !this.seen(p)) continue; const at = this.light(p), s = this.fine.of(p), h = s ? this.fine.share(p, s) : 0; this.item(o, p, d, at); if (this.force != null) { this.put(o, p, this.force, 1, at, s); if (s && this.force < 2) this.fine.put('main', p, s, 1, at); continue; } let l = 0; while (d > E[l]) l++; if (l === 0 && !(p.slot >= 0)) l = 1; const t = (E[l] - d) / (E[l] * this.fade), f = t < 1 ? Math.max(.001, t) : 1; this.put(o, p, l, f, at, s); if (t < 1 && l < last) this.put(o, p, l + 1, -f, at, s); if (s && l < 2) { this.fine.put('main', p, s, h < 1 ? h : l ? f : 1, at); if (h < 1) this.put(o, p, l, -h, at, s, true); } } this.end(o); // its own hands go as the finer ones come
+    const o = this.mesh.main, E = this.reach, last = E.length - 1; o._multiDrawCount = 0; this.mirror(); for (let i = 0; i < SLOTS; i++) this.fair[i] = this.slots[i]?.fair ?? 0; this.fine.begin('main'); this.cull(cam); for (const p of this.list) { const d = p.far; if (!(d < E[last]) || !this.seen(p)) continue; const at = this.light(p), s = this.fine.of(p), h = s ? this.fine.share(p, s) : 0; this.item(o, p, d, at); if (this.force != null) { this.put(o, p, this.force, 1, at, s); if (s && this.force < 2) this.fine.put('main', p, s, 1, at); continue; } let l = 0; while (d > E[l]) l++; if (l === 0 && !(p.slot >= 0)) l = 1; const t = (E[l] - d) / (E[l] * this.fade), f = t < 1 ? Math.max(.001, t) : 1; this.put(o, p, l, f, at, s); if (t < 1 && l < last) this.put(o, p, l + 1, -f, at, s); if (s && l < 2) { this.fine.put('main', p, s, h < 1 ? h : l ? f : 1, at); if (h < 1) this.put(o, p, l, -h, at, s, true); } } this.end(o); // its own hands go as the finer ones come
   }
   movers(f) { for (const p of this.list) f(p.x, p.y + p.H * .5, p.z, p.H * .6); }
   // The level at which the picture shows somebody.

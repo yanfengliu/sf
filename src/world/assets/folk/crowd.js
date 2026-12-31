@@ -22,7 +22,7 @@ import { animate, attend, speaker, spell, turn } from './face.js';
 import { hold } from './hold.js';
 import { show, standIn, role, waits } from './change.js';
 import { hang } from './act/hang.js';
-import { asLight } from './light.js';
+import { placed } from './light.js';
 // Whatever goes beyond standing, talking, sitting and walking lies in act/ and is loaded after the first picture, once somebody needs it.
 
 const { Q, T, I, ROW, Build } = K, D = Math.PI / 180, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, ease = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -61,7 +61,7 @@ export class Crowd extends Streets {
     p.sits = SITS.has(p.clip); p.done = p.k = null; p.reel = new Reel(this.M, p.clip, p.v.it.sex, p.seed); if (!DOING[p.clip]) this.more(); return p;
   }
   // The light of the room, cabin or car somebody is in, on them and on what they hold, until it is told anew; null: they are outdoors. See light.js for the numbers.
-  lit(p, light, pane = null) { p.light = asLight(light); p.pane = p.light && pane; return p; }
+  lit(p, light, pane = null, room = null) { p.light = placed(light, room); p.pane = p.light && pane; p.room = p.light && room; return p; }
   // These people belong together: they talk in turns and look at whoever speaks.
   group(L) { const g = { seed: L[0].seed * 13 + 5, all: L, others: L.map(p => L.filter(q => q !== p)) }; for (const p of L) { p.group = g; p.hear = new Reel(this.M, 'listen', p.v.it.sex, p.seed + 1, 7); p.speak = new Reel(this.M, 'talk', p.v.it.sex, p.seed + 2, 7); } return g; }
   // startAt: metres along the path; beyond its length they start on the way back. lane: metres left of the path line to keep to (default: the right-hand side). half: how far either side they may stray.

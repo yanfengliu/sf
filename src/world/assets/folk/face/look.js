@@ -1,0 +1,107 @@
+// How a face looks from an arm's length: the skin of the head once more, corner by corner where the body has it (draw.js), a hair's breadth nearer to the lens. Colour and large forms come from the body's own pictures, read as draw.js reads them; what those cannot hold is added here:
+// pores and fine lines (pores.js), what differs from place to place (zones.js), and the shade the head throws on itself (shade.js). All of it goes with uNear, 0 to 1: at 0 this is to the last digit what the body draws by itself.
+import { FLAG } from '../../../../engine/materials.js';
+import { B } from '../rig.js';
+import { POINTS, WIDE, TALL, SLOTS } from '../deform.js';
+import { INDOORS } from '../../../interiors/light.js';
+import { TABLE as T } from '../../../interiors/cell.js';
+import { COVERS, STEEP, LEVELS, KIND } from './pores.js';
+import { SIZE } from '../leather.js';
+import { NATURAL } from './tone.js';
+import { GROWN } from './who.js';
+const f = x => x.toFixed(4);
+export const SEATS = 8, LIFT = 9e-5, HALF = { AIR: 0, WAY: 6, WIN: 6 + T.LIGHTS, TO: 6 + T.LIGHTS * 2, LAMP: 6 + T.LIGHTS * 2 + T.LAMPS, W: 6 + (T.LIGHTS + T.LAMPS) * 2 }; // heads at once; metres the skin is moved towards the lens; what lies where in a line of the light table
+
+// Where a corner is now: a point of the body, or the middle of two, bent out as the finest level of the body bends it (draw.js). uHead: close slot, first point of the body, share of the pixels, row in the light table
+export const PLACE = /* glsl */`precision highp int; precision highp usampler2D; uniform highp sampler2D tPos, tOld, tNrm; uniform vec4 uAnchor[${SLOTS * 2}], uHead;${POINTS}
+ivec2 near(int i) { return ivec2(i & ${WIDE - 1}, int(uHead.x + 0.5) * ${TALL} + (i >> 8)); }
+ivec2 rest(int i) { return spot(int(uHead.y + 0.5) + i); }
+void stand(vec3 w, vec3 q, vec3 n, float lift) { int s = int(uHead.x + 0.5); vec3 rel = w + relTo(uAnchor[s].xyz); rel *= 1.0 - lift / max(length(rel), 1e-3); emitRel(rel, q + uAnchor[s + ${SLOTS}].xyz, n); }
+`;
+export const SKIN_VERT = PLACE + /* glsl */`in uvec2 aI; in vec2 aUv; in vec4 aS, aZ; out vec2 vUv, vC, vRim; out vec3 vB, vM, vP, vQ; // vB, vM: place and direction in the body at rest, metres. vC: curvature and thickness as in draw.js. vRim: the edge of the lids, and how wet it is. vP, vQ: how much light from right, above, front and from left, below, behind gets there
+void main() {
+  int A = int(aI.x), B = int(aI.y); ivec2 s = near(A); vec3 w = texelFetch(tPos, s, 0).xyz, q = texelFetch(tOld, s, 0).xyz; vec4 nc = texelFetch(tNrm, s, 0), P = texelFetch(tPt, rest(A), 0); vec3 n = nc.xyz; vB = P.xyz; vM = unoct(P.w); vC = vec2(nc.w, float(texelFetch(tBw, rest(A), 0).w >> 8 & 255u));
+  if (B != A) { ivec2 t = near(B); vec3 w1 = texelFetch(tPos, t, 0).xyz, g = w1 - w; vec4 mc = texelFetch(tNrm, t, 0), P1 = texelFetch(tPt, rest(B), 0); vec3 m = mc.xyz, b = (dot(g, n) * n - dot(g, m) * m) * 0.125; vC = (vC + vec2(mc.w, float(texelFetch(tBw, rest(B), 0).w >> 8 & 255u))) * 0.5; w = (w + w1) * 0.5 - b; q = (q + texelFetch(tOld, t, 0).xyz) * 0.5 - b; n = normalize(n + m); vB = (vB + P1.xyz) * 0.5; vM = normalize(vM + unoct(P1.w)); }
+  vUv = aUv; vP = vec3(aS.x, aS.z, aZ.x); vQ = vec3(aS.y, aS.w, aZ.y); vRim = aZ.zw; stand(w, q, n, ${LIFT}); }`;
+
+// ---- light on somebody in a room, found once for every picture for each head (LIGHT below): 0.. what comes from six sides, then the way to each window and its light, then the way to each lamp and its light. Arriving light divided by pi, as in the rooms
+export const LIGHT = INDOORS + /* glsl */`
+uniform vec4 uAt[${SEATS}]; out vec4 o; // uAt: a head in the city, and the line of its room, -1 for none
+vec3 sideOf(int i) { float s = (i & 1) == 0 ? 1.0 : -1.0; return i < 2 ? vec3(s, 0.0, 0.0) : i < 4 ? vec3(0.0, s, 0.0) : vec3(0.0, 0.0, s); }
+void main() {
+  int x = int(gl_FragCoord.x), s = int(uAt[int(gl_FragCoord.y)].w); o = vec4(0.0); if (s < 0) return; vec4 a = rT(s, 1); vec3 w = uAt[int(gl_FragCoord.y)].xyz - rT(s, 0).xyz, P = vec3(dot(w.xz, a.xy), w.y, dot(w.xz, a.zw));
+  #define planOf(v) vec3(dot((v).xz, a.xy), (v).y, dot((v).xz, a.zw))
+  #define cityOf(v) vec3(a.x * (v).x + a.z * (v).z, (v).y, a.y * (v).x + a.w * (v).z)
+  if (x < 6) { o.rgb = air(s, P, planOf(sideOf(x)), rT(s, 2), rT(s, 0).w); return; }
+  if (x < ${HALF.TO}) { int i = (x - 6) % ${T.LIGHTS}, n = int(rT(s, 3).a + 0.5); if (i >= n) return; vec3 V = vec3(0.0); float all = 0.0; const vec3 Y = vec3(0.2126, 0.7152, 0.0722);
+    for (int k = 0; k < 6; k++) { vec3 m = planOf(sideOf(k)), e = windows(s, i + 1, P, m, vec4(1.0)); if (i > 0) e -= windows(s, i, P, m, vec4(1.0)); float l = dot(e, Y); V += sideOf(k) * l; all += l; }
+    if (dot(V, V) < 1e-12) return; vec3 D = normalize(V); if (x < ${HALF.WIN}) { vec4 c = rT(s, ${T.LIGHT} + i * 5), b = rT(s, ${T.LIGHT + 1} + i * 5); o = vec4(D, min(0.9, sqrt(4.0 * length(b.xy) * b.z / PI) / max(distance(c.xyz, P), 0.2))); return; }
+    vec3 m = planOf(D); o.rgb = windows(s, i + 1, P, m, vec4(1.0)); if (i > 0) o.rgb -= windows(s, i, P, m, vec4(1.0)); o.rgb = max(o.rgb, 0.0); return; }
+  int i = (x - ${HALF.TO}) % ${T.LAMPS}, n = int(rT(s, 4).a + 0.5); if (i >= n) return; vec4 c = rT(s, ${T.LAMP} + i * 2), b = rT(s, ${T.LAMP + 1} + i * 2); if (b.w <= 0.0) return; vec3 d = c.xyz - P; float d2 = dot(d, d);
+  if (x < ${HALF.LAMP}) o = vec4(normalize(cityOf(d)), min(0.9, c.w / sqrt(d2 + 1e-4))); else o.rgb = b.rgb * (b.w * uLampOn * c.w * c.w / (d2 + c.w * c.w * 0.5)); }`;
+
+// Who it is. uWho: how rough the skin is, how old (0 to 1), how oily, how easily it reddens. uMore: freckles, age spots, how dark the skin is (0 light, 1 very dark), a number of their own. uPic: line in the small pictures, layer in the large ones, how far those have come in. uLit: light of the place somebody is in, w 1 where there is one, 2 where the table knows it. uTurn: from the city to the head at rest. uTone, uBright: how the skin is in its pictures, and how bright.
+export const UNIFORMS = /* glsl */`uniform highp sampler2D tLit; uniform float uNear; uniform vec4 uHead, uLit; uniform mat3 uTurn;
+bool faded(float f) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); return n > uHead.z; }
+`;
+const HEAD = /* glsl */`precision highp int; in vec2 vUv, vC, vRim; in vec3 vB, vM, vP, vQ; uniform highp sampler2DArray tSC, tSN, tHC, tHN; uniform sampler2DArray tRelief, tZone; uniform vec3 uTone; uniform float uFew, uBright, uLost[${LEVELS * 4}]; uniform vec4 uWho, uMore, uPic;
+`;
+// Lights itself in a room. Every light is weakened by what of the head stands before it. S: how much gets through along a way (city).
+export const ROOM = /* glsl */`
+vec4 lt(int x) { return texelFetch(tLit, ivec2(x, int(uHead.w + 0.5)), 0); }
+float open(vec3 d) { d = uTurn * d; vec3 g = d * d; return dot(mix(vQ, vP, step(vec3(0.0), d)), g) / max(g.x + g.y + g.z, 1e-6); }
+float lobe(float c) { c = 0.5 + 0.5 * c; return c * c; }
+// What comes from all round on a side facing n: the light of that side, less what the head itself takes away of it.
+vec3 around(vec3 n) { vec3 w = n * n, sum = vec3(0.0); float a = 0.0, b = 1e-9; for (int i = 0; i < 6; i++) { vec3 d = vec3(0.0); float s = (i & 1) == 0 ? 1.0 : -1.0; d[i >> 1] = s; vec3 L = lt(i).rgb; float l = lum(L) * lobe(dot(n, d)); a += l * open(d); b += l; if (n[i >> 1] * s > 0.0) sum += L * w[i >> 1]; } return sum * (a / b); }
+float ggx1(float nh, float a) { float a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (PI * d * d); }
+// One light: L the way to it, big how large it looks (sine of half its width). Light creeps a little round into the shade, red farther than blue.
+void lamp(vec3 L, float big, vec3 E, vec3 N, vec3 Ns, vec3 V, float a, vec3 creep, inout vec3 dif, inout vec3 spec) {
+  float o = open(L), v = smoothstep(0.12 - 0.10 * big, 0.80 + 0.15 * big, o); vec3 k = creep + big * 0.35, x = vec3(dot(normalize(mix(N, Ns, 0.8)), L), dot(normalize(mix(N, Ns, 0.5)), L), dot(normalize(mix(N, Ns, 0.2)), L)), q = (x + k) * (x + k) / (4.0 * k); q = mix(q, max(x, 0.0), step(k, abs(x))); dif += E * q * mix(vec3(v), pow(vec3(v), vec3(0.80, 0.95, 1.0)), 0.7);
+  float nl = dot(N, L); if (nl <= 0.0) return; vec3 H = normalize(L + V); float nh = sat(dot(N, H)), vh = sat(dot(V, H)), nv = max(dot(N, V), 0.05), a1 = min(1.0, a * 1.35 + big * 0.4), a2 = min(1.0, a * 0.72 + big * 0.4), F = 0.028 + 0.972 * pow(1.0 - vh, 5.0); spec += E * (PI * v * nl * F * (0.55 * ggx1(nh, a1 * a1) + 0.45 * ggx1(nh, a2 * a2)) / (4.0 * mix(nl, 1.0, 0.3) * mix(nv, 1.0, 0.3))); }
+void byRoom(vec3 N, vec3 Ns, vec3 V, float a, vec3 creep, out vec3 dif, out vec3 spec) {
+  dif = around(normalize(mix(N, Ns, 0.5))); vec3 R = reflect(-V, N); float nv = sat(dot(N, V)); spec = around(R) * (0.028 + (1.0 - a) * 0.5 * pow(1.0 - nv, 5.0));
+  for (int i = 0; i < ${T.LIGHTS}; i++) { vec3 E = lt(${HALF.WIN} + i).rgb; if (E.r + E.g + E.b < 1e-7) continue; vec4 L = lt(${HALF.WAY} + i); lamp(L.xyz, L.w, E, N, Ns, V, a, creep, dif, spec); }
+  for (int i = 0; i < ${T.LAMPS}; i++) { vec3 E = lt(${HALF.LAMP} + i).rgb; if (E.r + E.g + E.b < 1e-7) continue; vec4 L = lt(${HALF.TO} + i); lamp(L.xyz, L.w, E, N, Ns, V, a, creep, dif, spec); } }
+// Hands on what is given off as it is, like the surfaces of a room (../light.js says why the brightness goes into the scale). o: what is given off, c: its colour, E: light falling on it
+void given(vec3 o, vec3 c, vec3 E, vec3 N, float rough, float r) { float high = max(max(max(o.r, E.r), max(o.g, E.g)), max(max(o.b, E.b), 1e-4)), scale = min(1.0, max(1.0, ceil(sqrt(high / 64.0) * 4095.0)) / 4095.0), aux = scale * scale * 64.0; vec3 a = max(sqrt(clamp(o / aux, 0.0, 1.0)) + (vec3(r, fract(r * 7.31 + 0.31), fract(r * 13.7 + 0.73)) - 0.5) / 255.0, 0.0); writeG(a * a, N, rough, 1.0, ${FLAG.ROOM}.0, aux, 0.0); }
+float fall(vec3 N) { return clamp(0.64 + dot(N, vec3(-0.16, 0.43, 0.24)), 0.2, 1.2); }
+`;
+export const SKIN_FRAG = HEAD + UNIFORMS + ROOM + NATURAL + /* glsl */`
+// All heights are millimetres. What a layer adds to the slope of the surface is counted per pixel: slope along a coordinate times how fast that runs across the picture.
+vec3 bx, by, face; float sharp; vec2 G = vec2(0.0), H = vec2(0.0), Y = vec2(0.0); // H: depth in pores and lines, blotch. Y: slope lost in a picture as coarse as this, weight
+const float COVER[4] = float[4](${COVERS.map(f).join(', ')});
+void sheet(vec2 p, vec2 dx, vec2 dy, int kind, float deep, float much) {
+  if (much < 0.015) return; float mm = COVER[kind]; vec4 t = textureGrad(tRelief, vec3(p / mm, float(kind)), dx * sharp / mm, dy * sharp / mm); vec2 s = (t.xy * 2.0 - 1.0) * (${f(STEEP)} * much * deep); G += vec2(dot(s, dx), dot(s, dy)); H += vec2(t.z * deep, t.w - 0.5) * much;
+  float l = clamp(log2(max(length(dx), length(dy)) * sharp * ${SIZE}.0 / mm), 0.0, ${LEVELS - 1}.0), i = floor(l); int o = kind * ${LEVELS} + int(i); Y += vec2(mix(uLost[o], uLost[min(o + 1, kind * ${LEVELS} + ${LEVELS - 1})], l - i) * deep * deep, 1.0) * much; }
+// Laid on from three sides, by where a place lies in the head at rest, so that it stays where it is whatever the face does.
+void wrap(int kind, float deep, float much, vec3 move) { vec3 p = vB * 1000.0 + move; if (much < 0.015) return; sheet(p.xy, bx.xy, by.xy, kind, deep, much * face.z); sheet(p.zy, bx.zy, by.zy, kind, deep, much * face.x); sheet(p.xz, bx.xz, by.xz, kind, deep, much * face.y); }
+// Freckles and the spots of age: soft dots of many sizes round scattered places, cell millimetres apart. few: how many of the places have none
+float dots(vec3 p, float cell, float few, float wide) { p /= cell; vec3 i = floor(p), f = p - i; float d = 0.0; for (int k = 0; k < 8; k++) { vec3 o = vec3(k & 1, k >> 1 & 1, k >> 2), q = i + o - step(f, vec3(0.5)), h = hash33(q + 7.3); float r = wide * (0.35 + 0.65 * h.x * h.x), e = length(q + 0.25 + 0.5 * h.zxy - p) + 0.10 * (vnoise3(p * 5.0) - 0.5); if (fract(h.y * 7.7 + h.z) > few) d = max(d, smoothstep(r, r * 0.45, e) * (0.45 + 0.55 * h.z)); } return d; }
+void main() {
+  if (uHead.z < 0.999 && faded(uFrameNo)) discard; float nz = ign(gl_FragCoord.xy, uFrameNo), on = uPic.z; vec2 rn = vec2(nz, fract(nz * 7.31 + 0.37)), d1 = dFdx(vUv), d2 = dFdy(vUv), gx = d1 * exp2(uMipBias), gy = d2 * exp2(uMipBias); vec3 P = fromCam(), px = dFdx(P) * 1000.0, py = dFdy(P) * 1000.0, Ng = normalize(vN), V = -normalize(P); if (!gl_FrontFacing) Ng = -Ng;
+  vec3 L = vec3(vUv, uPic.x * 2.0 + 1.0), Q = vec3(vUv, uPic.y), c = textureGrad(tSC, L, gx, gy).rgb; vec2 g = textureGrad(tSN, L + vec3(0.0, 0.0, uFew), gx, gy).rg; if (!(g.g > 0.30 + 0.40 * nz)) discard; // hair: the body has drawn it
+  // The relief in the pictures of the body is good for forms of more than half a millimetre. What is finer there is only noise.
+  float dot2 = max(length(gx), length(gy)) * 2048.0, wide = mix(1.0, max(1.0, 2.6 / max(dot2, 0.05)), uNear); vec2 t = textureGrad(tSN, L, gx, gy).rg; if (on > 0.0) { c = mix(c, textureGrad(tHC, Q, gx, gy).rgb, on); t = mix(t, textureGrad(tHN, Q, gx * wide, gy * wide).rg, on); } t = t * 2.0 - 1.0; t.y = -t.y;
+  vec3 q1 = cross(py, Ng), q2 = cross(Ng, px), T = q1 * d1.x + q2 * d2.x, Bt = q1 * d1.y + q2 * d2.y; float k = inversesqrt(max(dot(T, T), dot(Bt, Bt)) + 1e-20); vec3 N = normalize(T * k * t.x + Bt * k * t.y + Ng * sqrt(max(0.05, 1.0 - dot(t, t)))); float rough = mix(0.60, 0.36, sat(g.r * 2.2)), ao = 1.0;
+  vec4 z0 = texture(tZone, vec3(vUv, 0.0)), z1 = texture(tZone, vec3(vUv, 1.0)), z2 = texture(tZone, vec3(vUv, 2.0)); sharp = exp2(uMipBias); bx = dFdx(vB) * 1000.0; by = dFdy(vB) * 1000.0; face = pow(abs(normalize(vM)), vec3(7.0)); face /= face.x + face.y + face.z;
+  float pores = z0.r, lined = z0.b, lips = z0.a, nose = smoothstep(0.62, 0.92, pores) * (1.0 - lips), line = lined * (1.0 - nose) * (1.0 - lips), rest = (1.0 - nose - line) * (1.0 - lips); vec3 move = vec3(uMore.w * 17.0, uMore.w * 29.0, uMore.w * 11.0); float dark = uMore.z;
+  wrap(${KIND.CHEEK}, uWho.x * (0.55 + 1.1 * pores), rest, move); wrap(${KIND.NOSE}, uWho.x * mix(0.8, 1.1, pores), nose, move); wrap(${KIND.LINED}, uWho.x * (0.55 + 0.75 * uWho.y), line, move);
+  if (lips > 0.015) { vec2 m = vec2(vUv.y * 2048.0 * 0.23, vUv.x * 2048.0 * 0.20) + move.xy; sheet(m, vec2(d1.y * 2048.0 * 0.23, d1.x * 2048.0 * 0.20), vec2(d2.y * 2048.0 * 0.23, d2.x * 2048.0 * 0.20), ${KIND.LIPS}, 0.8, lips); } // folds run across the lips
+  Y.x /= max(Y.y, 1e-3); H /= max(Y.y, 1e-3); H.x = sat(H.x); G *= uNear;
+  // Lashes that were painted into the pictures are thin dark strokes: the brightest of what lies around takes their place, real ones stand there now (lashes.js). The edge of a lid is a rim of moist flesh, two millimetres wide.
+  if (${GROWN} && z2.b > 0.02 && uNear > 0.0) { vec3 m = c; float l = lum(c); for (int i = 0; i < 12; i++) { float a = float(i) * 2.399963, w = sqrt((float(i) + 0.7) / 12.0) * 7.0 / 2048.0; vec3 q = on > 0.5 ? textureLod(tHC, vec3(vUv + vec2(cos(a), sin(a)) * w, uPic.y), max(0.0, log2(max(dot2, 0.01)))).rgb : textureLod(tSC, vec3(vUv + vec2(cos(a), sin(a)) * w, L.z), 0.0).rgb; float k = lum(q); if (k > l) { l = k; m = q; } } c = mix(c, m * 0.94, z2.b * uNear * smoothstep(1.04, 1.35, l / max(lum(c), 1e-4))); }
+  if (vRim.x > 0.01) { float l = max(lum(c), uBright * 0.40); c = mix(c, l * vec3(1.62, 0.86, 0.74), vRim.x * 0.55 * uNear); }
+  // Colour: brought to that of real skin, darker and redder where it is fine and full of blood, bluish where it is thin.
+  c = natural(c, uTone, uNear); if (z2.r > 0.01) c *= mix(1.0, clamp(uBright / max(lum(textureLod(tSC, L, 4.6).rgb), 0.01), 0.7, 1.7), 0.62 * z2.r * uNear); // shade that was painted into the pictures under the jaw and on the neck
+  vec3 c0 = c; float big = vnoise3(vB * 130.0 + move) - 0.5, mid = vnoise3(vB * 420.0 + move) - 0.5; c *= exp(-vec3(0.05, 0.16, 0.13) * (0.8 * H.y + 0.45 * big + 0.30 * mid) * (0.35 + 0.75 * uWho.x) * (1.0 - 0.5 * dark)); c *= exp(-vec3(0.05, 0.34, 0.30) * z1.r * uWho.w * (1.0 - 0.75 * dark)); c *= mix(vec3(1.0), vec3(0.88, 0.93, 1.0), z1.g * (0.55 + 0.45 * uWho.y));
+  if (uMore.x > 0.01) { float s = dots(vB * 1000.0 + move, 3.1, 0.62 - 0.40 * uMore.x * z1.r, 0.34) * uMore.x * (1.0 - lips) * smoothstep(0.55, 0.40, vUv.y); c *= exp(-vec3(0.26, 0.52, 0.72) * s); }
+  if (uMore.y > 0.01) { float s = dots(vB * 1000.0 + move * 1.7, 11.0, 0.55, 0.33) * uMore.y * (1.0 - lips); c *= exp(-vec3(0.22, 0.40, 0.52) * s); }
+  c *= 1.0 - vec3(0.20, 0.32, 0.34) * (H.x * mix(1.0, 0.6, dark)); c = mix(c0, c, uNear);
+  // Gloss: oily down the middle of the face, dry at the sides and on the neck, wet on the lips. A pore is dull.
+  float r2 = mix(0.53, 0.335, sat(z0.g * uWho.z)); r2 = mix(r2, 0.36, lips); r2 += 0.05 * H.y + 0.10 * H.x + 0.03 * uWho.y; r2 = pow(pow(r2, 4.0) + 1.2 * Y.x, 0.25); r2 = mix(r2, 0.20, vRim.y); rough = mix(rough, clamp(r2, 0.16, 1.0), uNear);
+  float nv = sat(dot(N, V)); rough = mix(rough, 1.0, uNear * 0.8 * pow(1.0 - nv, 4.0)); // seen along the surface its own relief hides the sky
+  vec3 r1 = cross(py, N), r3 = cross(N, px); float d = dot(px, r1); N = normalize(abs(d) * N - sign(d) * (G.x * r1 + G.y * r3)); if (dot(N, V) < 0.02) N = normalize(N + V * (0.02 - dot(N, V)));
+  vec3 vis = clamp(vec3(dot(vec3(vP.x, vP.y, vP.z), vec3(1.0 / 3.0)), dot(vec3(vQ.x, vQ.y, vQ.z), vec3(1.0 / 3.0)), 0.0), 0.0, 1.0); vec3 b2 = vM * vM; float own = dot(mix(vQ, vP, step(vec3(0.0), vM)), b2) * 0.55 + 0.225 * (vis.x + vis.y); ao = mix(1.0, own * (1.0 - 0.30 * H.x), 0.85 * uNear);
+  if (uLit.w > 0.5) { vec3 plain = uLit.rgb * fall(N), dif = plain, spec = vec3(0.0); if (uLit.w > 1.5) byRoom(N, Ng, V, rough, clamp(vC.x * vec3(0.0026, 0.0010, 0.0005) + vec3(0.03, 0.015, 0.01), 0.0, 0.4), dif, spec); else dif *= ao; dif = mix(plain, dif, uNear); given(c * dif + spec * uNear, c, dif, N, mix(0.62, 1.0, uNear), nz); return; }
+  writeX(c, N, rough, ${FLAG.SKIN}.0, pack8(Ng, rn) | uint(clamp(log2(max(vC.x, 4.0) / 4.0) / 0.45 + rn.x, 0.0, 15.0)) << 16 | uint(clamp((vC.y / 6.0 - 1.6) / 1.7 + rn.y, 0.0, 15.0)) << 20, ao); }`;
+export const HEADBONE = B.head;
