@@ -86,3 +86,50 @@ Triangles at the four levels. All of them drive in the city except the coach, wh
 | `scooter` | 43,989 | 3,104 | 630 | 177 | the same |
 
 Lamps (`LAMP`) burn on every one of a kind from dusk on: parked bicycles cannot be dark yet, that needs a switch for each one in `src/world/assets.js`.
+
+## Vehicles one can fly through
+
+The electric car (`ev`) and the Powell cable car stand up to a lens that flies through them at a hand's breadth, slowed down and in 4K (the film: `docs/work/showcase.md`). The eight other car models get the same inside for nothing. Everything here is drawn only near the eye: the city's traffic costs what it did before.
+
+### Putting one on a way
+
+`staged(sf, { kind, seed, tint, windows, crew, path, … })` in `src/world/assets/cars/staged.js` puts a car or a cable car with everybody in it on a way of its own. At the same second of the city it is at the same place, to a hair, however often and in whatever steps one asks; the head of the file lists every option. Two ways lie in `cars/ways.js`: `crooked(sf)` down the crooked block of Lombard Street and `hyde(sf)` along the rails of Hyde Street.
+
+`v.set(t, dt)` moves it, `v.frame(t)` only says where it will be (a camera is tied to that), `v.look(id, at)` lets somebody follow a bee with their eyes, `v.mirror({ hour, day })` takes the pictures of the street which paint, panes and brass mirror, `v.remove()` takes it away. `v.places` names every seat and every place to stand; `crew.empty` keeps some of them free, `crew.who` puts a certain person on one.
+
+Ways straight through the open windows and through the cable car, tested for air, and where the lens looks on them: `cars/through.js` (`THROUGH`, `LOOKS`, `HEADS`).
+
+To look at them alone: `/stage.html?asset=cars/staged&kind=ev&race=1&windows=front&tint=pale%20teal&seed=4&faces=22` and `/stage.html?asset=cars/staged&kind=powell&number=23&through=west&seed=3&faces=-9`. `&macro=0.6` adds the fine shadows of a film; `sf.staged.mirror()` the pictures of the surroundings, which on the stage are only the ground and the sky.
+
+### What is where
+
+| File | What |
+| --- | --- |
+| `cars/fine.js` | meshes for things seen from 10 cm: rounded blocks, turned and swept shapes, upholstery, stitches. Each point knows where it lies on its piece, in metres, and how worn it is |
+| `cars/close.js` | their finish: leather, cloth, webbing, brushed metal, brass, iron and boards under paint, oak under old varnish, screens, dust. All worked out from the place on the piece; what is finer than a point of the picture fades into the roughness |
+| `cars/ambient.js` | how much light reaches a spot in the cabin, laid down in the colours when it is built |
+| `cars/labels.js`, `cablecar/prints.js` | everything printed: instruments, the map of the crooked block, permit, notices. Own drawings, no brands |
+| `cars/inner.js`, `cockpit.js`, `trim.js`, `seats.js`, `cabin.js` | the inside of a car; `cabin(name)` builds it, `closeup.js` asks a helper for it and keeps it |
+| `cars/belts.js`, `worn.js` | belts: the way of the strap over a body of any size, laid anew for every picture over the skin as it is posed |
+| `cars/shell.js`, `around.js`, `polish.js` | the outside: varnish, panes and brass that mirror two pictures of the street taken once from beside the vehicle, with distances, so that near things are mirrored where they belong; dust above the sills, scratches, what the wipers leave |
+| `cars/glance.js` | how somebody who drives looks at something: a glance and back to the road |
+| `cablecar/lever.js` | the grip lever: `leverAt(clock, seed)` gives angle and both hands; the people's hands and the lever use the same function |
+| `cablecar/section.js`, `pieces.js`, `ceiling.js`, `wall.js`, `signs.js`, `stand.js`, `cab.js` | the open part: posts, benches, grab poles, floor with its grating and the pit, bell cord, ceiling, front wall of the cabin, lever with quadrants and rods |
+| `cablecar/places.js`, `stance.js` | who can stand where at the same time, and how: hand round a pole, feet on the wood |
+
+### What it costs
+
+Triangles of the level nearest to the eye (cars up to 7 m, cable car up to 9 m, in a film only): `ev` inside 779,000, body 115,000, steering wheel 57,000, each road wheel 22,000; the other eight between 597,000 (`van`) and 792,000 (`suv`) inside. Cable car: open part and inside 577,000, body 108,000, lever 19,000, each cap 7,700. A helper builds a car in 1.7 to 2.7 s and the cable car in about 1.6 s, once; the page only draws the prints. The ordinary levels of the city are unchanged.
+
+### What the test holds
+
+`node tools/cabintest.mjs`, Node alone, some ten seconds on a quiet machine: air round the ways through both vehicles, open windows are real holes, the lever is smooth and the same at the same second, the wheel turns about its own axis, no arm of a rider in the next one, a hand closed round every pole, no two faces in one plane.
+
+### Learned on the way
+
+- A folded arm whose hand hides behind a post looks like a stump. So a rider's hand has to reach beyond the cuff and to be the far end of the arm, and the test asks for both.
+- Hands hold a post at the street's side: beside the oak posts there is no room for the wrist of the other hand.
+- An edge narrower than a point of the picture must not mirror the sun sharply, or it turns into a chain of beads: the bend of the surface inside a point goes into the roughness, in the G-buffer as well as in the varnish.
+- Paint on a board chips down to wood and paint on iron down to iron; one colour for both looked wrong at once.
+- One sideways step of the seat, or of a head, moves the gap a camera flies through. After any change of posture run the test before the next picture.
+- The two pictures of the street are taken from where the vehicle stands at that moment. For a way of some metres one place in its middle is enough.

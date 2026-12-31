@@ -33,7 +33,7 @@ function lines(f, C) {
 function windows(f, C) {
   const [u0, u1, v0, v1] = WIN, a = u0 + 0.0424, b = u1 - 0.0424, y0 = v0 + 0.0324, y1 = v1 - 0.0684, g0 = a + 0.0556, g1 = b - 0.0556, gy = v0 + 0.095, gt = v1 - 0.105, spring = 2.236, mid = -0.0110;
   for (const s of [-1, 1]) {
-    f.now = C.enamel; f.at(move(0, 0, -0.0125), () => f.slab(closed([[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([x, y]) => [s * x, y]), 0.055), 0.0265, { r: 0.0042, back: 0, seg: 4, holes: [closed(arch(u0 + 0.040, u1 - 0.040, v0 + 0.030, v1 - 0.066, 0.055, 18).map(([x, y]) => [s * x, y]), 0.055)] }));
+    f.now = C.white; f.at(move(0, 0, -0.0125), () => f.slab(closed([[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([x, y]) => [s * x, y]), 0.055), 0.0265, { r: 0.0042, back: 0, seg: 4, holes: [closed(arch(u0 + 0.040, u1 - 0.040, v0 + 0.030, v1 - 0.066, 0.055, 18).map(([x, y]) => [s * x, y]), 0.055)] }));
     line(f, flank(closed(arch(u0 + 0.040, u1 - 0.040, v0 + 0.030, v1 - 0.066, 0.055, 18), 0.055), s), [[-0.0135, 0.0138], [-0.0128, 0.0154], [-0.0110, 0.0166], [-0.0088, 0.0170], [-0.0064, 0.0164], [-0.0048, 0.0150], [-0.0042, 0.0138]], true, 0.55, 2 + s); // a bead round the opening
     for (const [x, y] of [[u0 + 0.018, v0 + 0.05], [u0 + 0.018, (v0 + v1) / 2], [u0 + 0.018, v1 - 0.05], [u1 - 0.018, v0 + 0.05], [u1 - 0.018, (v0 + v1) / 2], [u1 - 0.018, v1 - 0.05]]) f.at(move(s * x, y, 0.0137), () => screw(f, 0.0044, { turn: x * 37 + y * 11, sides: 10, high: 0.25 }));
     // The sash: two stiles, a rail below, the arched one above; they stop the glass with a small moulding
