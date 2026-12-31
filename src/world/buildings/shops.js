@@ -7,6 +7,8 @@ export function openShops(items) {
   const one = t => { const m = new Map(), D = t.data, at = k => D[k].array; for (let i = 0; i < t.n; i++) { const h = at('house')[i], q = { e: at('wall')[i], s: at('at')[i] / 10, trade: tradeOf(at('trade')[i]), name: t.names[at('word')[i]], han: t.han[i] ?? '', no: at('no')[i], street: t.streets?.[at('street')[i]] ?? '', zh: at('zh')?.[i] ?? 0 }; (m.get(h) ?? m.set(h, []).get(h)).push(q); } return m; };
   // strings of lanterns that begin at a house (china.js): both ends as [x, height, z], metres from its middle and foot
   const strings = new Map(), S = items[2]; if (S) for (let i = 0; i < S.n; i++) { const e = Array.from(S.data.ends.array.subarray(i * 6, i * 6 + 6), v => v / 100), h = S.data.house.array[i]; (strings.get(h) ?? strings.set(h, []).get(h)).push({ a: [e[0], e[2], e[1]], b: [e[3], e[5], e[4]], beat: S.data.beat.array[i] }); }
+  // Six more in Grant Avenue on both sides of Clay Street, where the rule of the bake left a gap of 66 m: house on the west side, both ends, beat.
+  if (S) for (const [h, a, b, beat] of [[9774, [8.4, 7.39, -1.28], [18.85, 7.25, -3.01], 176], [9771, [6.43, 7.14, 5.6], [17.49, 6.86, 3.76], 231], [9771, [6.01, 7.17, -3.58], [16.22, 7.25, -5.27], 223], [9757, [10.02, 7.75, 3.94], [22.7, 7.59, 1.83], 83], [9757, [8.58, 7.57, -5.28], [22.41, 7.46, -7.57], 235], [9756, [10.16, 7.92, 6.18], [23.62, 7.92, 3.95], 228]]) (strings.get(h) ?? strings.set(h, []).get(h)).push({ a, b, beat });
   return { city: one(items[0]), hero: one(items[1]), strings, south: items[3] ? one(items[3]) : new Map() /* beyond the county line, numbered on after the city's houses */ };
 }
 // The page and its helpers fetch the table themselves; without it the houses stand there with plain trades. unpack: ../pack.js
