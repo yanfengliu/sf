@@ -21,4 +21,6 @@ export class Track {
 // Slow wandering between -1 and 1, one bump per unit of t: how a hand in the air drifts, how a body sways.
 export const drift = (s, t) => { const k = Math.floor(t), f = t - k, u = f * f * (3 - 2 * f), a = rnd(s, k), b = rnd(s, k + 1); return (a + (b - a) * u) * 2 - 1; };
 // A row of dice of one's own.
+// Where eyes rest that wander over something: they stay, and jump within a twentieth of a second, `rate` times a second on average; -1 to 1.
+export const darts = (s, t, rate) => { const x = t * rate; let n = Math.floor(x); if (x - n < .5 * rnd(s + 31, n)) n--; const f = (x - n - .5 * rnd(s + 31, n)) / rate / .05, b = rnd(s, n); if (f >= 1) return b * 2 - 1; const a = rnd(s, n - 1); return (a + (b - a) * smooth(f)) * 2 - 1; };
 export const dice = seed => { let k = 0; const R = (a = 1, b) => { const u = rnd(seed, k++); return b === undefined ? u * a : a + (b - a) * u; }; R.pick = (...l) => l[Math.floor(R() * l.length) % l.length]; R.chance = p => R() < p; R.mark = () => k; R.back = n => { k = n; }; return R; };

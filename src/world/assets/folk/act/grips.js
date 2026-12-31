@@ -85,6 +85,12 @@ const PHONE = { at: [.102, .018, .033], lean: 24 * D, tilt: 15 * D, half: .0368,
 // Bends of finger f whose pad is to be x ahead of the wrist and n out of the palm; the outer joint bends .6 of the middle one.
 const padTo = (f, u, x, n) => { const q = f.l[2] / 1.08 - .006 * u, v = .0078 * u, R = b => [f.l[0] + f.l[1] * cos(b) + q * cos(1.6 * b) - v * sin(1.6 * b), f.l[1] * sin(b) + q * sin(1.6 * b) + v * cos(1.6 * b)], D0 = hypot(x - f.a[0], n - f.a[2]); let lo = .08, hi = 1.75; for (let k = 0; k < 22; k++) { const m = (lo + hi) / 2; if (hypot(...R(m)) > D0) lo = m; else hi = m; } const b = (lo + hi) / 2, [p, r] = R(b), a = clamp(atan2(n - f.a[2], x - f.a[0]) - atan2(r, p), -8 * D, 60 * D); return [a, a + b, a + 1.6 * b]; };
 // All the ways to hold something. Each is a function of the hand and, for bars, of the radius.
+// A flat thing in the fingers of one hand, its far edge in their pads, the thumb on its face at key: [towards the near edge, up, off the face]. at: its middle; lean: how far its long side points along the fingers; tilt: how far its far edge is raised out of the palm.
+const slab = (h, { at, lean, tilt, half, glass }, [x, y, z]) => {
+  const u = h.size, c = cos(lean), s = sin(lean), X = [-c * cos(tilt), s * cos(tilt), -sin(tilt)], Y = [s, c, 0], Z = [-c * sin(tilt), s * sin(tilt), cos(tilt)], on = (x, y, z) => [0, 1, 2].map(j => (at[j] + X[j] * x + Y[j] * y + Z[j] * z) * u);
+  const edge = h.finger.map(f => { const p = on(-half, 0, 0), y = (f.a[1] - p[1]) / u / c; return on(-half, y, 0); }), aim = edge.map(p => [p[0], p[2]]); let q; for (let n = 0; n < 5; n++) { q = bones(h, h.finger.map((f, j) => padTo(f, u, ...aim[j]))); edge.forEach((p, j) => { const w = pad(h, q, j, .006, .0078); aim[j][0] += p[0] - w[0]; aim[j][1] += p[2] - w[2]; }); }
+  return { q: meet(h, q, on(x, y, z + glass), [.2, .8, 1], .3), at: at.map(v => v * u), axis: Y, up: Z };
+};
 export const GRIPS = {
   bar: (h, r = .014, o) => round(h, r, o), // broom, handle, saddle grip, rail
   hammer: (h, r = .015) => round(h, r, { tilt: 24 * D }), pole: (h, r = .012) => round(h, r, { tilt: -16 * D, f: .080, along: .024 }), /* pole: the thumb points up a shaft that the arm comes down to, so the shaft lies the other way across the palm: lower hand on a broom, a rake, a mop */ tool: (h, r = .0135) => round(h, r, { tilt: 42 * D, f: .087, along: .016 }), /* tool: the handle lies across the palm from the root of the forefinger to the heel of the hand, and what is on it goes on almost in line with the forearm: trowel, screwdriver, scraper */ hook: (h, r = .008) => round(h, r, { tilt: 2 * D, f: .098, beta: 20 * D, least: .4 }), // bag handles hang in the bent fingers
@@ -134,11 +140,9 @@ export const GRIPS = {
   show: (h, dip = .65) => { const u = h.size, E = [tipTo(h.finger[0], .160 * u, .030 * u), ...deg([[50, 66, 36], [56, 72, 40], [60, 72, 42]])], q = [...bones(h, E), ...oppose(h, [.088 * u, .034 * u, .050 * u], [0, 1, .5])], c = pad(h, q, 0, .0075, 0); return { q, at: [c[0] + sin(dip) * .0078 * u, c[1], c[2] + cos(dip) * .0078 * u], axis: [0, 1, 0], up: [0, 0, -1] }; }, // dip: how steeply it comes down
   mouse: shape([[22, 26, 10], [24, 28, 12], [36, 38, 20], [42, 38, 20]], [.082, .042, .050], [0, 1, .2], (h, q, u) => ({ at: [.076 * u, -.002 * u, .031 * u], axis: [0, 1, 0], up: [0, 0, -1] })),
   // axis: the way the phone stands up, up: out of its glass. r: which of KEYS the thumb is at.
-  phone: (h, r = 0) => {
-    const u = h.size, { at, lean, tilt, half, glass } = PHONE, c = cos(lean), s = sin(lean), X = [-c * cos(tilt), s * cos(tilt), -sin(tilt)], Y = [s, c, 0], Z = [-c * sin(tilt), s * sin(tilt), cos(tilt)], on = (x, y, z) => [0, 1, 2].map(j => (at[j] + X[j] * x + Y[j] * y + Z[j] * z) * u);
-    const edge = h.finger.map(f => { const p = on(-half, 0, 0), y = (f.a[1] - p[1]) / u / c; return on(-half, y, 0); }), aim = edge.map(p => [p[0], p[2]]); let q; for (let n = 0; n < 5; n++) { q = bones(h, h.finger.map((f, j) => padTo(f, u, ...aim[j]))); edge.forEach((p, j) => { const w = pad(h, q, j, .006, .0078); aim[j][0] += p[0] - w[0]; aim[j][1] += p[2] - w[2]; }); }
-    const [x, y, z] = KEYS[r]; return { q: meet(h, q, on(x, y, z + glass), [.2, .8, 1], .3), at: at.map(v => v * u), axis: Y, up: Z };
-  },
+  phone: (h, r = 0) => slab(h, PHONE, KEYS[r]),
+  // A remote control in the half open hand: it lies on the fingers, slantwise, points past the root of the index finger, and the thumb is on its keys.
+  remote: h => slab(h, { at: [.083, .010, .034], lean: 46 * D, tilt: 16 * D, half: .0225, glass: .0088 }, [.002, .028, .0005]),
   // A flat thing lying on the fingers with the thumb on top: plate, book, tray, tablet.
   plate: shape([[24, 14, 6], [22, 14, 6], [20, 14, 6], [20, 12, 6]], [.092, .030, .058], [0, 1, .6], (h, q, u) => ({ at: [.120 * u, 0, .046 * u], axis: [0, 1, 0], up: [0, 0, 1] })), palm: shape([[10, 14, 6], [8, 12, 6], [8, 12, 6], [10, 14, 8]], [.084, .066, .020], [-.2, 1, .1], null, [.10, .02, -.08, -.18]),
 };
