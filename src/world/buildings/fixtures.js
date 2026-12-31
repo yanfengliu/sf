@@ -2,12 +2,12 @@
 // The small things stand only near the eye, up to 62 m: where the next version of the house takes over they are about as thin as a pixel, or hardly darker than the wall behind them. What is long or large (pipes, the line of tar, a dish, the box of the meters) is kept up to 170 m in a plainer form; lod tells which. Shares are estimates from photographs of the Sunset, the Richmond, the Mission and Alamo Square. What a house has follows from its seed.
 import { MAT, bar, clamp, rng } from './geo.js';
 import { shade } from './parts.js';
-import { hang } from './hung.js';
+import { hang, stand } from './hung.js';
 
 const GREY = [[150, 152, 150], [122, 124, 124], [168, 166, 158]], TAR = [44, 42, 40];
 const hits = (holes, s0, s1, y0, y1, m = 0.05) => holes.some(h => h.s0 < s1 + m && h.s1 > s0 - m && h.y0 < y1 + m && h.y1 > y0 - m);
 
-// The paint. w: { gnd, hi: as the wall has them (geo.js, wall), pen(): sets its material, col: its colour, seed, side: it faces a yard or a neighbor rather than the street }. The pieces wear the wall's own material and coordinates, so that boards, joints and grain run through them.
+// The paint. w: { gnd, hi: as the wall has them (geo.js, wall), pen(): sets its material, col: its colour, seed, side: it faces a yard or a neighbor rather than the street, brick: a wall of old bricks }. The pieces wear the wall's own material and coordinates, so that boards, joints and grain run through them.
 export function age(F, s0, s1, yb, top, holes, w) {
   if (s1 + F.s0 > 127 || top > 127 || s1 - s0 < 0.6) return; w.pen();
   const g = F.g, L = s1 - s0, R = rng(w.seed * 977 + Math.round(L * 91) + Math.round(top * 13)), worn = R() ** 1.6, n = F.out;
@@ -21,6 +21,9 @@ export function age(F, s0, s1, yb, top, holes, w) {
     const k = (0.10 + 0.22 * R()) * (0.35 + 0.9 * worn), long = Math.min(0.35 + 0.95 * R(), h.y0 - yb - 0.12), half = 0.05 + 0.06 * R();
     if (R() < 0.62 && s - half > s0 && s + half < s1 && long > 0.25 && !hits(holes, s - half, s + half, h.y0 - long, h.y0 - 0.08, 0)) mark(s, h.y0 - 0.055, half, long, k);
   }
+  // soot and dust below a sill, between the streaks at its ends, where no rain comes to wash them off
+  if (w.brick && holes.length < 60) { const Q = rng(w.seed * 613 + Math.round(L * 37)); for (const h of holes) { const k = (0.10 + 0.20 * Q()) * (0.5 + 0.7 * worn), long = Math.min(0.35 + 0.60 * Q(), h.y0 - yb - 0.15), y = h.y0 - 0.055; if (h.t || long < 0.25 || h.s1 - h.s0 < 0.7 || h.s0 < s0 || h.s1 > s1 || hits(holes, h.s0, h.s1, y - long, y - 0.05, 0)) continue;
+    const c = shade(w.col, 1 - k), S = [h.s0 + 0.08, h.s0 + 0.28, h.s1 - 0.28, h.s1 - 0.08], a = S.map((s, i) => at(s, y, 0.0026, i % 3 ? c : w.col)), b = S.map(s => at(s, y - long, 0.0026, w.col)); for (let i = 0; i < 3; i++) { g.tri(a[i], a[i + 1], b[i + 1]); g.tri(a[i], b[i + 1], b[i]); } } }
   // patches: along the foot where a hand can reach, now and then higher up
   const patch = (a, b, y0, y1, d, c) => { if (a < s0 + 0.05 || b > s1 - 0.05 || y0 < yb || y1 > top - 0.1 || hits(holes, a, b, y0, y1)) return; const q = [at(a, y0, d, c), at(b, y0, d, c), at(b, y1, d, c), at(a, y1, d, c)]; g.tri(q[0], q[3], q[2]); g.tri(q[0], q[2], q[1]); };
   const tint = () => { const k = 0.90 + 0.17 * R(), m = (w.col[0] + w.col[1] + w.col[2]) / 3; return w.col.map(v => clamp(Math.round((v * 0.86 + m * 0.14) * k), 0, 255)); };
@@ -51,12 +54,12 @@ function dish(g, p, turn, seed, lod) {
   for (let i = 0; i < M; i++) { const a = i / M * 6.2832, b = (i + 1) / M * 6.2832; g.poly([c, at(a, 0.27, 0.05), at(b, 0.27, 0.05)], N); g.poly([[0, 1, 2].map(k => c[k] - N[k] * 0.012), at(a, 0.27, 0.036), at(b, 0.27, 0.036)], back); }
 }
 
-// A front on the street. w: { L, lo(s): the ground, top(s): upper edge of the wall, belt: where the ground floor ends, holes: every opening, bays: [[s0, s1]], wall, trim: colours, seed, turn, year, kind, floors, sells, lod }
+// A front on the street. w: { L, lo(s): the ground, top(s): upper edge of the wall, belt: where the ground floor ends, holes: every opening, bays: [[s0, s1]], wall, trim: colours, piers: [[s0, s1, how far they stand out]], seed, turn, year, kind, floors, sells, lod }
 export function fitFront(F, w) {
-  const { L, lo, top, belt, holes, bays, seed, lod } = w; if (L < 2.6) return;
+  const { L, lo, top, belt, holes, bays, piers = [], seed, lod } = w; if (L < 2.6) return;
   const g = F.g, R = rng(seed * 401 + Math.round(L * 7)), sd = seed & 255, solid = [...holes, ...bays.map(([s0, s1]) => ({ s0, s1, y0: belt - 0.3, y1: 99 }))], free = (a, b, y0, y1) => a > 0.03 && b < L - 0.03 && !hits(solid, a, b, y0, y1), old = w.kind !== 'modern' && w.year < 1975, pick = l => l[Math.floor(R() * l.length)];
   const west = R() < 0.5, near = west ? 0.13 : L - 0.13, far = L - near, in_ = west ? 1 : -1, level = (s, to) => Math.abs(top(clamp(s, 0.12, L - 0.12)) - top(clamp(s + to * 0.8, 0.12, L - 0.12))) < 0.05, tone = R() < 0.62 ? shade(w.wall, 0.94) : R() < 0.5 ? shade(w.trim, 0.96) : pick(GREY); // the pipe hangs at one end of the front, the wires come in at the other
-  if (R() < (old ? 0.46 : 0.12)) for (const s of [near, far]) if (free(s - 0.08, s + 0.08, lo(s) + 0.1, top(s) - 0.1)) { pipe(F, s, lo(s), top(s) - 0.08, tone, sd, lod); break; }
+  if (R() < (old ? 0.46 : 0.12)) for (const s of [near, far]) if (free(s - 0.08, s + 0.08, lo(s) + 0.1, top(s) - 0.1) && stand(F, piers, s - 0.06, s + 0.06, () => pipe(F, s, lo(s), top(s) - 0.08, tone, sd, lod))) break;
   if (old && w.floors < 5 && rng(seed * 613 + 1)() < 0.07 && level(near, in_)) { const s = clamp(near + in_ * 0.3, 0.35, L - 0.35); dish(g, F.p(s, top(s) - 0.05, -0.12), w.turn, sd, lod); }
   if (w.kind === 'marina' && !w.sells && rng(seed * 811 + 3)() < 0.3) for (const h of w.holes) if (!h.t && h.y0 > belt && h.s1 - h.s0 > 0.8 && h.s1 - h.s0 < 3.2) { // a shelf for flower pots under the windows, on brackets
     const a = h.s0 - 0.12, b = h.s1 + 0.12, y = h.y0 - 0.36; if (!free(a, b, y - 0.1, y + 0.12) || y - 0.12 < belt + 0.15) continue; g.pen(MAT.TRIM, w.trim, sd, 0); F.box(a, b, y, y + 0.05, 0, 0.19, lod ? 'FTB' : 'FLRTB'); if (!lod) for (let i = 0, n = Math.max(2, Math.round((b - a) / 0.55)); i < n; i++) { const s = a + 0.1 + (b - a - 0.2) * i / (n - 1); F.box(s - 0.025, s + 0.025, y - 0.09, y, 0, 0.14, 'FLRB'); }
@@ -68,13 +71,13 @@ export function fitFront(F, w) {
   }
   if (!w.sells) {
     const s = far - in_ * 0.24, y = lo(s) + 1.25 + 0.3 * R(), end = belt + 0.1; // a box, and the cable that comes to it along the foot of the main floor
-    if (R() < 0.42 && free(s - 0.12, s + 0.12, y - 0.05, y + 0.35)) {
+    if (R() < 0.42 && free(s - 0.12, s + 0.12, y - 0.05, y + 0.35)) stand(F, piers, s - 0.11, s + 0.11, () => {
       g.pen(MAT.METAL, R() < 0.5 ? shade(w.wall, 0.9) : pick(GREY), sd); F.box(s - 0.1, s + 0.1, y, y + 0.28, 0, 0.085); g.pen(MAT.METAL, R() < 0.7 ? shade(w.wall, 0.84) : [58, 58, 60], sd); /* most cables were painted with the wall */
-      if (free(s - 0.02, s + 0.02, y + 0.28, end)) { bar(g, F.p(s, y + 0.28, 0.008), F.p(s, end, 0.008), 0.0065, 4); let e = s; while (e > 0.2 && e < L - 0.2 && !bays.some(([a, b]) => e > a - 0.1 && e < b + 0.1) && !hits(holes, e - 0.02, e + 0.02, end - 0.03, end + 0.03)) e -= in_ * 0.15; if (Math.abs(e - s) > 0.5) bar(g, F.p(s, end, 0.01), F.p(e, end, 0.01), 0.0065, 4); }
-    }
-    for (let i = 0, k = R() < 0.55 ? 1 + (R() < 0.3) : 0; i < 9 && k; i++) { const c = 0.35 + (L - 0.7) * R(), y0 = R() < 0.6 ? lo(c) + 0.28 : belt - 0.62; if (y0 < belt - 0.4 && free(c - 0.2, c + 0.2, y0 - 0.05, y0 + 0.22)) { grille(F, c, y0, 0.32, 0.17, R() < 0.6 ? shade(w.wall, 0.9) : pick(GREY), sd); k--; } }
+      if (free(s - 0.02, s + 0.02, y + 0.28, end)) { bar(g, F.p(s, y + 0.28, 0.008), F.p(s, end, 0.008), 0.0065, 4); let e = s; while (e > 0.2 && e < L - 0.2 && !bays.some(([a, b]) => e > a - 0.1 && e < b + 0.1) && !hits(holes, e - 0.02, e + 0.02, end - 0.03, end + 0.03)) e -= in_ * 0.15; if (Math.abs(e - s) > 0.5 && !piers.length) bar(g, F.p(s, end, 0.01), F.p(e, end, 0.01), 0.0065, 4); }
+    });
+    for (let i = 0, k = R() < 0.55 ? 1 + (R() < 0.3) : 0; i < 9 && k; i++) { const c = 0.35 + (L - 0.7) * R(), y0 = R() < 0.6 ? lo(c) + 0.28 : belt - 0.62; if (y0 < belt - 0.4 && free(c - 0.2, c + 0.2, y0 - 0.05, y0 + 0.22) && stand(F, piers, c - 0.17, c + 0.17, () => grille(F, c, y0, 0.32, 0.17, R() < 0.6 ? shade(w.wall, 0.9) : pick(GREY), sd))) k--; }
   }
-  for (let i = 0, k = R() < 0.4 ? 1 : 0; i < 8 && k; i++) { const c = 0.4 + (L - 0.8) * R(), y = belt + 0.35 + (top(c) - belt - 1.4) * R(); if (y > belt + 0.3 && y < top(c) - 0.9 && free(c - 0.16, c + 0.16, y - 0.1, y + 0.25)) { cap(F, c, y, shade(w.wall, 0.95), sd); k--; } }
+  for (let i = 0, k = R() < 0.4 ? 1 : 0; i < 8 && k; i++) { const c = 0.4 + (L - 0.8) * R(), y = belt + 0.35 + (top(c) - belt - 1.4) * R(); if (y > belt + 0.3 && y < top(c) - 0.9 && free(c - 0.16, c + 0.16, y - 0.1, y + 0.25) && stand(F, piers, c - 0.1, c + 0.1, () => cap(F, c, y, shade(w.wall, 0.95), sd))) k--; }
   hang(F, w, solid, free);
 }
 

@@ -1,5 +1,6 @@
 // Facade parts: windows, doors, garage doors, bays, fire escapes, balconies. Every part exists in a near version (lod 0) and a light one (lod 1) with the same layout.
 import { MAT, Face, bar, clamp, note, sweep } from './geo.js';
+import { BX, BY } from './walls/laid.js';
 
 export const shade = (c, k) => c.map(v => clamp(Math.round(v * k), 0, 255));
 export const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
@@ -16,7 +17,13 @@ function pane(F, s0, s1, y0, y1, d, op, frame = 0) {
 function sash(F, s0, s1, y0, y1, d, f, nx, ny, col, op, seed) {
   const g = F.g; g.pen(MAT.TRIM, col, seed, 1); F.box(s0, s0 + f, y0, y1, d - 0.035, d, 'FR'); F.box(s1 - f, s1, y0, y1, d - 0.035, d, 'FL'); F.box(s0 + f, s1 - f, y0, y0 + f * 1.25, d - 0.035, d, 'FT'); F.box(s0 + f, s1 - f, y1 - f, y1, d - 0.035, d, 'FB');
   const a0 = s0 + f, a1 = s1 - f, b0 = y0 + f * 1.25, b1 = y1 - f, m = 0.011; for (let i = 1; i < nx; i++) { const s = a0 + (a1 - a0) * i / nx; F.box(s - m, s + m, b0, b1, d - 0.03, d - 0.006, 'FLR'); } for (let j = 1; j < ny; j++) { const y = b0 + (b1 - b0) * j / ny; F.box(a0, a1, y - m, y + m, d - 0.03, d - 0.006, 'FTB'); }
+  if (op.putty) for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) putty(F, i ? a0 + (a1 - a0) * i / nx + m : a0, i + 1 < nx ? a0 + (a1 - a0) * (i + 1) / nx - m : a1, j ? b0 + (b1 - b0) * j / ny + m : b0, j + 1 < ny ? b0 + (b1 - b0) * (j + 1) / ny - m : b1, d);
   pane(F, a0, a1, b0, b1, d - 0.026, op);
+}
+// Panes of old wooden sashes sit in putty: a slope a centimetre wide all round, from the wood down to the glass, painted over with the sash. Where two of them cross in a corner, the one in front shows, which is the mitre.
+function putty(F, s0, s1, y0, y1, d) {
+  const u = d - 0.008, v = d - 0.0255, w = 0.0105, l = Math.hypot(w, u - v), side = (a, b, c, e, t, y) => F.g.quad(F.p(a[0], a[1], u), F.p(b[0], b[1], u), F.p(c[0], c[1], v), F.p(e[0], e[1], v), [(F.t[0] * t * (u - v) + F.out[0] * w) / l, y * (u - v) / l, (F.t[1] * t * (u - v) + F.out[2] * w) / l]);
+  side([s0, y0], [s0, y1], [s0 + w, y1], [s0 + w, y0], 1, 0); side([s1, y0], [s1, y1], [s1 - w, y1], [s1 - w, y0], -1, 0); side([s0, y0], [s1, y0], [s1, y0 + w], [s0, y0 + w], 0, 1); side([s0, y1], [s1, y1], [s1, y1 - w], [s0, y1 - w], 0, -1);
 }
 const frameId = (op, w) => ({ dh: 1, cas: 2, sl: 3, fx: 4, tri: 5 }[op.k] || 1) | (Math.min(7, op.k === 'fx' && w.nx > 1 ? w.nx * Math.max(1, Math.round((op.s1 - op.s0) / (w.mull || 1.5))) : w.nx || 1) << 3) | ((w.ny || 1) > 1 ? 64 : 0);
 const pack332 = c => (c[0] >> 5) << 5 | (c[1] >> 5) << 2 | c[2] >> 6;
@@ -42,6 +49,10 @@ export function archBand(F, s0, s1, y1, rise, how, yb, t, p, lod) {
   for (let i = 0; i < n; i++) { const [a, b, q, e] = [A[i], A[i + 1], B[i + 1], B[i]]; g.quad(F.p(a[0], a[1], p), F.p(b[0], b[1], p), F.p(q[0], q[1], p), F.p(e[0], e[1], p), F.out); if (!lod) { const dx = q[0] - e[0], dy = q[1] - e[1], l = Math.hypot(dx, dy) || 1; g.quad(F.p(e[0], e[1], 0), F.p(q[0], q[1], 0), F.p(q[0], q[1], p), F.p(e[0], e[1], p), [-F.t[0] * dy / l, dx / l, -F.t[1] * dy / l]); } }
   if (y0 - yb > 0.05) { F.box(s0 - t, s0, yb, y0, 0, p, S); F.box(s1, s1 + t, yb, y0, 0, p, S); }
 }
+// How far the bricks over an opening reach beyond it on both sides: ten centimetres, but not into those of the next one, nor beyond the piece of wall a..b.
+export const wings = (h, holes, a, b) => holes.reduce(([l, r], q) => q === h || q.y1 < h.y1 - BX || q.y0 > h.y1 + BX ? [l, r] : [q.s1 <= h.s0 + 0.01 ? Math.max(0, Math.min(l, (h.s0 - q.s1) / 2)) : l, q.s0 >= h.s1 - 0.01 ? Math.max(0, Math.min(r, (q.s0 - h.s1) / 2)) : r], [clamp(h.s0 - a, 0, 0.1), clamp(b - h.s1, 0, 0.1)]);
+// Bricks on end over a flat opening, as many as fit without cutting one, l and r beyond it. col: the colour of the wall; its seed and kind, for its mortar or its paint.
+function soldiers(F, s0, s1, y, [l, r, col], [seed, kind], sd) { const a = s0 - l, W = s1 - s0 + l + r, n = Math.round(W / BY), row = sd % 97; F.g.pen(MAT.BRICK, col, seed, kind, 3, 0); F.front(a, a + W, y, y + BX, 0.004, (s, h) => [h - y, (row + (s - a) / W * n) * BY, 0, 0]); }
 /* op: { s0, s1, y0, y1, k, seed, cover, room } with k: dh (double hung), cas (casements), sl (slider), fx (fixed), tri (fixed centre with side sashes), arch
    w: { trim, trimCol, sashCol, depth, nx, ny, head, sill }, head: 0 or 1 a plain board, 2 a hood, 3 a hood on brackets, 4 a pediment, 5 a deep frame all round. op.arch: 'round' or 'seg', then w.wall says what the wall is made of. */
 export function windowUnit(F, op, w, lod) {
@@ -60,8 +71,9 @@ export function windowUnit(F, op, w, lod) {
     else if (w.head === 4) { const hw = W / 2 + t + 0.10, h = hw * 0.36, y = yh + 0.07, d = p + 0.03; g.poly([F.p(cs - hw, y, d), F.p(cs + hw, y, d), F.p(cs, y + h, d)], F.out); for (const k of [-1, 1]) { const l = Math.hypot(hw, h), n = [F.t[0] * k * h / l, hw / l, F.t[1] * k * h / l], e = d + 0.06; g.quad(F.p(cs + k * hw, y + 0.045, 0), F.p(cs, y + h + 0.045, 0), F.p(cs, y + h + 0.045, e), F.p(cs + k * hw, y + 0.045, e), n); g.quad(F.p(cs + k * hw, y - 0.01, e), F.p(cs, y + h - 0.01, e), F.p(cs, y + h + 0.045, e), F.p(cs + k * hw, y + 0.045, e), F.out); } }
     else if (w.head === 5) for (const [a, b, c, e] of [[s0 - t, s0 - t + 0.05, y0 - 0.07, yh], [s1 + t - 0.05, s1 + t, y0 - 0.07, yh], [s0 - t, s1 + t, yh - 0.05, yh], [s0 - t, s1 + t, y0 - 0.12, y0 - 0.07]]) F.box(a, b, c, e, p, 0.17, 'FLRTB');
   } else if (w.sill) { g.pen(MAT.TRIM, w.trimCol, sd, 0); F.box(s0 - 0.05, s1 + 0.05, y0 - 0.06, y0 + 0.006, -r - 0.045, 0.05, lod ? 'FT' : 'FLRTB'); /* it reaches under the frame, or bricks show between the two */ }
+  if (!A && !w.trim && op.wing && w.lay) soldiers(F, s0, s1, y1, op.wing, w.lay, sd);
   if (lod) { pane(F, s0, s1, y0, y1, -r, { ...op, glass: col }, frameId(op, w)); return; }
-  const f = w.stile || 0.045, mid = y0 + H * (w.split || 0.5);
+  const f = w.stile || 0.045, mid = y0 + H * (w.split || 0.5); op.putty = w.putty;
   if (op.k === 'dh') { sash(F, s0, s1, mid - 0.018, y1, -r, f, w.nx || 1, w.ny || 1, col, op, sd); sash(F, s0, s1, y0, mid + 0.018, -r - 0.036, f, w.lx || 1, w.ly || 1, col, op, sd); }
   else if (op.k === 'cas') { const n = Math.max(1, Math.round(W / 0.62)); for (let i = 0; i < n; i++) sash(F, s0 + W * i / n, s0 + W * (i + 1) / n, y0, y1, -r - (i % 2) * 0.004, f, w.nx || 1, w.ny || 1, col, op, sd); }
   else if (op.k === 'sl') { const m = s0 + W * (sd % 3 === 0 ? 0.36 : 0.5), a = (sd & 1) ? 0.03 : 0; sash(F, s0, m + 0.02, y0, y1, -r - a, f * 0.75, 1, 1, col, op, sd); sash(F, m - 0.02, s1, y0, y1, -r - (0.03 - a), f * 0.75, 1, 1, col, op, sd); }

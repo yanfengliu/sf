@@ -2,10 +2,11 @@
 // Nothing here is a picture: all of it follows from the place on the wall and the seed of the house, so it is as sharp as the lens.
 import { gMaterial } from '../../../engine/materials.js';
 import { surfaces, SURF, SURF_GLSL } from '../../surfaces.js';
+import { KEPT } from '../brickwork.js';
 import { LAID, TONES } from './laid.js';
 import { TOUCH_FRAG, TOUCH_VERT, own } from './touch.js';
 
-// aSd: seed; 0 to 2 the bond, + 4 painted over, + 8 bricks on end in an arch; half of a joint and its depth in tenths of a millimetre. vW: worn, even (0..1).
+// aSd: seed; 0 to 3 the bond, + 4 painted over, + 8 the ghost of a painted sign, whose colour comes as vTint; half of a joint and its depth in tenths of a millimetre. vW: worn, even (0..1).
 const FRAG = /* glsl */`${SURF_GLSL} ${TOUCH_FRAG} ${TONES} ${LAID}
 struct Brick { vec2 m, b; float z; vec3 a; }; // its middle, half its size, how far its face lies behind the outermost, its chance numbers
 int S, bond; vec2 run; float G, J, W; // seed; bond; stretch of wall; half a joint; how uneven the work is, metres; how worn, 0..1
@@ -65,10 +66,13 @@ void main() {
   if (paint) { // one paint over bricks and joints; where it has come off the brick shows
     float off = near * smoothstep(0.60, 0.66, vnoise(P * 4.3 + seed * 30.0) * 0.55 + vnoise(P * 23.0) * 0.35 + vnoise(P * 90.0) * 0.18 + 0.10 * W - 0.10); vec3 coat = wall * (1.01 + 0.06 * q.a.x) * mix(0.80 + 0.20 * body, part == 0 ? 1.0 : 0.86, near) * (1.0 + 0.05 * (s1.x - 0.5)); c = mix(coat, fired(vec3(0.262, 0.105, 0.066), q.a, 0.0, 0.0) * (0.75 + 0.5 * s2.x), off * step(float(part), 1.5)); rough = mix(0.62, 0.90, off); tl *= mix(0.72, 1.0, off); }
 
+  bool sign = (how & 8) != 0; if (sign) { // an old paint that sun and rain have taken: gone from the edges of the bricks first, from some bricks altogether, kept longest in the pores and in the lee of the joints
+    float keep = 0.44 * vnoise(p * vec2(2.7, 1.9) + seed * 20.0) + 0.34 * vnoise(P * vec2(17.0, 23.0) + 4.0) + 0.22 * s1.x + 0.30 * (q.a.y - 0.5) + 0.16 * (s2.x - 0.5) + (part == 0 ? -0.30 * smoothstep(-0.011, -0.001, o) : 0.03) - 0.10 * W, cover = mix(${KEPT}, 0.88 * smoothstep(0.24, 0.58, keep), near); c = mix(c, vTint * (0.84 + 0.32 * s2.x) * (part == 1 ? 0.75 : 1.0), cover); rough = mix(rough, 0.80, cover); }
+
   // ---- years: salt that water has carried out of the wall, rain, dirt, and what drips from sills and irons
-  if (near > 0.0 && !paint) c = mix(c, SALT * 1.12, 0.62 * near * ran(P));
+  if (near > 0.0 && !paint) c = mix(c, SALT, 0.62 * near * ran(P) * smoothstep(0.15, 0.80, 0.7 * s1.x + 0.3 * vnoise(P * vec2(90.0, 23.0))));
   c = mix(c, SALT, (paint ? 0.0 : BLOOM) * salt(p, seed) * mix(0.75, part == 2 ? 1.0 : 0.25 + 0.75 * smoothstep(-0.018, 0.0, o) * (0.5 + s1.x), near));
-  c = aged(c, p, vUv.zw, seed); c *= mix(vec3(1.0), vTint, sat(0.62 + 0.9 * (s1.x - 0.5) + 0.5 * (vnoise(P * vec2(26.0, 5.0)) - 0.5)));
+  c = aged(c, p, vUv.zw, seed); if (!sign) c *= mix(vec3(1.0), vTint, sat(0.62 + 0.9 * (s1.x - 0.5) + 0.5 * (vnoise(P * vec2(26.0, 5.0)) - 0.5)));
   Surf f = surf(${SURF.CLAY}, P, gx, gy); c = min(c * mix(vec3(1.0), clamp(f.col / 0.44, 0.35, 1.9), mix(0.45, 0.22, near)), vec3(0.86)); tl += f.n.xy * 0.8 * (1.0 - 0.7 * near); cav *= mix(1.0, f.cav, mix(1.0, 0.3, near)); // the picture of clay strews its spots too evenly for a near look
 
   // ---- light: how much of the sun the bricks around let through, the same for what comes from a lit window or a lamp

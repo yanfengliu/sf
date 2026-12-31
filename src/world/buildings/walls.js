@@ -9,11 +9,12 @@ import { away, wise } from './near.js';
 import { lampOf, nightHour, windowLit } from './lights.js';
 import { PANES, own } from './walls/touch.js';
 import { brickMaterial } from './walls/brick.js';
+import { plainMaterial } from './walls/plain.js';
 import { trimMaterial } from './walls/trim.js';
 
 const LAYOUT = { pos: ['position', 3, false], nor: ['aN', 4, true], tan: ['aT', 4, true], col: ['aCol', 4, true], tint: ['aTint', 4, true], uv: ['aUv', 4, false], run: ['aR', 4, false], sd: ['aSd', 4, false] };
 // PIXEL: a house takes over where a pixel covers so many metres of its wall; LEAST, MOST: but not nearer or farther than this. KEEP: what has come stays a little longer than it takes to ask for it. LOOK: pictures between two looks around. PANE: brightness of a lit window as a whole, seven candela per square metre in the unit of the engine, for panes with no real room behind them; THRU: how much of the light of its room gets out, by what hangs in the window (bare, net, drapes, roller blind, slats, shutter).
-const KINDS = { brick: brickMaterial, trim: trimMaterial }, PIXEL = 0.0085, LEAST = 8, MOST = 40, KEEP = 1.3, LOOK = 10, PANE = 7 * 5.72 / 33400, THRU = [0.85, 0.64, 0.60, 0.45, 0.46, 0], FAR = 9;
+const KINDS = { brick: brickMaterial, plain: plainMaterial, trim: trimMaterial }, PIXEL = 0.0085, LEAST = 8, MOST = 40, KEEP = 1.3, LOOK = 10, PANE = 7 * 5.72 / 33400, THRU = [0.85, 0.64, 0.60, 0.45, 0.46, 0], FAR = 9;
 
 // A record as it can be sent. What a region adds by hand may hold functions; the helper asks the region for those itself.
 const still = o => Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'function')), sent = r => ({ ...still(r), ...(r.o2 ? { o2: still(r.o2) } : {}) });
