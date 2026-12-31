@@ -65,8 +65,11 @@ export class Walker {
   constructor(b, routes, style, seed) {
     this.b = b; this.routes = routes; this.st = style; this.seed = seed; this.F = []; this.r = 0; this.d = 0; this.lat = style.lane; this.v = style.speed; this.p = 0; this.k = 0; this.hold = 0; this.want = null; this.turn = 0; this.count = 0; this.dist = 0; this.g = b.foot[0]; this.s0 = { F: [], p: 0, len: 1, v: 0 }; this.s1 = {}; this.L0 = Math.sqrt(.348 * style.speed) * Math.pow(b.H / 1.75, .75) * (style.stride ?? 1);
   }
-  start(d, r = 0) { // stand on the route at d with a stride already under way
-    this.r = r; this.F.length = 0; this.endD = this.aim = this.spot = undefined; this.count = Math.floor(rnd(this.seed, 5) * 2); if (!this.routes[r].loop && d > this.routes[r].L) { d -= this.routes[r].L; this.r = r = 1 - r; } this.ease = 0; const R = this.routes[r]; d = R.loop ? d : clamp(d, this.L0 * 2.2, R.L - this.L0 * 1.2); this.d = d - this.L0 * 2; this.lat = this.st.lane; this.v = this.st.speed; this.turn = 0; this.hold = 0; this.p = 0; for (let i = 0; i < 5; i++) this.plan(null); this.seg(); this.p = 0;
+  // Stand on the route at d with a stride already under way. whole: all footprints from the beginning of the way are laid first, so the feet are where they would be had somebody walked there, wherever they are put down: pieces of a film that are recorded apart fit together.
+  start(d, r = 0, whole = false) {
+    this.r = r; this.F.length = 0; this.endD = this.aim = this.spot = undefined; this.count = Math.floor(rnd(this.seed, 5) * 2); if (!this.routes[r].loop && d > this.routes[r].L) { d -= this.routes[r].L; this.r = r = 1 - r; } this.ease = 0; const R = this.routes[r]; d = R.loop ? d : clamp(d, this.L0 * 2.2, R.L - this.L0 * 1.2); this.d = !whole ? d - this.L0 * 2 : R.loop ? -3 * this.L0 : 0; this.lat = this.st.lane; this.v = this.st.speed; this.turn = 0; this.hold = 0; this.p = 0; for (let i = 0; i < 5; i++) this.plan(null); const F = this.F, z = this.s0;
+    if (whole) { const to = d + this.L0 / 2; while ((F[2].d + F[3].d) / 2 <= to && !F[3].stopped) { F.shift(); this.plan(null); } const l = F[2].d - F[1].d, m = F[3].d - F[2].d, e = to - (F[1].d + F[2].d) / 2; this.p = clamp(2 * e / (l + Math.sqrt(Math.max(0, l * l + 2 * (m - l) * e)) || 1)); } // where() solved for the place
+    this.seg(); for (let i = 0; i < 5; i++) z.F[i] = F[i]; z.p = this.p; z.len = this.len; z.v = 0; z.hold = false; // until the first tick has run they are seen here
   }
   print(R, d, lat, side, w = null) { // footprint on the ground
     const o = side ? -1 : 1, st = this.st; R.at(d, Q); const y = (w ?? Q.w), lx = Math.cos(y), lz = -Math.sin(y), e = lat + o * st.width / 2, f = { x: Q.x + lx * e, z: Q.z + lz * e, y: Q.y, cx: Q.x + lx * lat, cz: Q.z + lz * lat, side, w: y, yaw: y + o * st.toe, d, lat, nx: 0, ny: 1, nz: 0, strike: 19 * D, off: 58 * D, rise: RISE, lift: .012, stair: 0, g: Q.g, way: R };
@@ -78,7 +81,7 @@ export class Walker {
     if (this.turn) { // on the spot, in a small arc
       const T = this.turn; T.k++; const a = prev.w + T.a / T.n, c = T.c, e0 = prev.w + T.a / T.n / 2, tx = c.x + Math.sin(e0) * T.adv, tz = c.z + Math.cos(e0) * T.adv; if (!this.open || this.open(this, tx, tz)) { c.x = tx; c.z = tz; } // if the way round is taken, turn on the spot
       f = this.print(R, T.d, 0, side, a); const o = side ? -1 : 1, e = st.width * .62; f.cx = c.x; f.cz = c.z; f.x = c.x + Math.cos(a) * o * e; f.z = c.z - Math.sin(a) * o * e; if (R.ground) f.y = R.ground(f.x, f.z); else { R.at(T.d, Q); f.y = Q.y + (f.x - Q.x) * Q.g * Math.sin(Q.w) + (f.z - Q.z) * Q.g * Math.cos(Q.w); } f.strike = 6 * D; f.off = 30 * D; f.lift = .02; f.slow = T.adv * 1.9; f.turning = 1;
-      if (T.k >= T.n) { this.r = 1 - this.r; R = this.routes[this.r]; const D0 = R.L - T.d; R.at(D0, Q); const s = (c.x - Q.x) * Math.sin(Q.w) + (c.z - Q.z) * Math.cos(Q.w); this.d = Math.max(0, D0 + s); this.lat = (c.x - Q.x) * Math.cos(Q.w) - (c.z - Q.z) * Math.sin(Q.w); f.d = this.d; f.lat = this.lat; this.turn = 0; } F.push(f); return;
+      if (T.k >= T.n) { this.r = 1 - this.r; R = this.routes[this.r]; const D0 = R.L - T.d; R.at(D0, Q); const s = (c.x - Q.x) * Math.sin(Q.w) + (c.z - Q.z) * Math.cos(Q.w); this.d = Math.max(0, D0 + s); this.lat = (c.x - Q.x) * Math.cos(Q.w) - (c.z - Q.z) * Math.sin(Q.w); f.d = this.d; f.lat = this.lat; f.way = R; this.turn = 0; } F.push(f); return;
     }
     const slope = prev ? prev.g : 0, stairs = prev ? prev.stair : 0; let L = this.L0 * (st.steep ? 1 / Math.hypot(1, slope) : slope > 0 ? 1 - .75 * slope : 1 + 1.5 * slope) * (.985 + .03 * rnd(this.seed, this.count)); if (this.ease) L *= .70 + .1 * (3 - this.ease); L = Math.max(L, .3 * this.L0); let d = this.d + L, stop = false;
     if (this.want === 'stop') { stop = true; } if (!R.loop && d > (this.endD ?? R.L) - .02) { stop = true; if (!this.want) this.want = 'end'; }
@@ -101,22 +104,22 @@ export class Walker {
   }
   // Length and shape of the current stretch of pelvis path: quadratic curve from the middle of (B, A) to the middle of (A, C), pulled towards A.
   seg() { const [, B, A, C] = this.F; const ax = (B.x + A.x) / 2, az = (B.z + A.z) / 2, bx = (A.x + C.x) / 2, bz = (A.z + C.z) / 2; let l = 0, px = ax, pz = az; for (let i = 1; i <= 4; i++) { const t = i / 4, u = 1 - t, x = u * u * ax + 2 * u * t * A.x + t * t * bx, z = u * u * az + 2 * u * t * A.z + t * t * bz; l += Math.hypot(x - px, z - pz); px = x; pz = z; } this.len = Math.max(l, .09); }
-  // Advance by dt at speed v. crowd: see plan().
-  move(dt, crowd) {
+  // Advance by dt at speed v. crowd: see plan(). since: how many seconds of the tick were over when they came to where they are now (view() counts from its beginning).
+  move(dt, crowd, since = 0) {
     const F = this.F, z = this.s0; this.crowd = crowd; for (let i = 0; i < 5; i++) z.F[i] = F[i]; z.p = this.p; z.len = this.len; z.v = 0; z.hold = this.hold > 0; if (this.hold > 0) { this.hold -= dt; if (this.hold > 0) return; this.hold = 0; this.resume(); }
     const A = F[2], C = F[3], cad = this.st.speed / this.L0, s = A.g; let v = this.st.speed * (this.brake ?? 1) * (this.st.steep ? 1 / Math.hypot(1, s) : s > 0 ? 1 - 1.5 * s : 1 + .9 * s); const stair = A.stair || C.stair, cap = this.len * cad * (stair ? 1 : C.turning || A.turning ? .92 : 1.12); v = Math.min(v, cap); if (C.stopped) v = Math.min(Math.max(v, this.st.speed * .4), Math.sqrt(Math.max(.02, 1.5 * this.len * (1.12 - this.p)))); if (F[4].stopped && !C.stopped) v = Math.min(v, this.st.speed * .72); if (A.stopped) v = Math.min(v, .22 + 1.1 * this.p); if (this.want && !C.stopped) v = Math.max(v, Math.min(cap, this.st.speed * .5));
-    this.v += clamp(v - this.v, -1.6 * dt, 1.1 * dt); this.v = clamp(this.v, .16 * this.len, cap * 1.1); this.dist += this.v * dt; z.v = this.v; this.p += this.v * dt / this.len; let guard = 0;
+    this.v += clamp(v - this.v, -1.6 * dt, 1.1 * dt); this.v = clamp(this.v, .16 * this.len, cap * 1.1); this.dist += this.v * dt; z.v = this.v; if (since) z.p -= z.v * since / z.len; this.p += this.v * dt / this.len; let guard = 0;
     while (this.p >= 1 && guard++ < 6) { const l = this.len; if (F[3].stopped) { this.p = 1; this.v = .1; this.arrive(); return; } this.p = (this.p - 1) * l; F.shift(); const N = F[3], z = N?.pre; if (crowd && z && !N.stopped && !N.turning && !this.turn && !A.stair) { F.pop(); F[2].off = z.off; this.d = z.d; this.lat = z.lat; this.count = z.count; this.plan(crowd); } while (F.length < 5) this.plan(crowd); this.seg(); this.p /= this.len; }
   }
   arrive() { // both feet down, side by side
-    const w = this.want; this.want = null; if (w === 'end') { this.next = 'turn'; this.hold = this.st.pause * (.35 + rnd(this.seed, this.count) * 1.3); } else { this.next = 'go'; this.hold = this.rest ?? 4; } this.since = 0;
+    const w = this.want; this.want = null; if (w === 'end') { this.next = 'turn'; this.hold = this.st.pause * (.35 + rnd(this.seed, this.count) * 1.3); } else { this.next = 'go'; this.hold = this.rest ?? 4; } this.hold = Math.max(1e-6, this.hold); // also without a pause they come to a stand: resume() goes on from there
   }
   resume() { // set off again from standing, turning round first at the end of the route
     const F = this.F, A = F[2], C = F[3]; F.length = 4; this.ease = 3; Object.assign(A, { off: 42 * D, rise: .5 }); Object.assign(C, { off: 50 * D, rise: .37 }); if (this.next === 'turn') { const R = this.routes[this.r], n = 4, D1 = -this.st.lane - this.lat; this.turn = { k: 0, n, a: Math.PI * (D1 >= 0 ? 1 : -1), adv: this.tight ? .02 : clamp(Math.abs(D1) * Math.PI / 2 / n, .08, .30), d: this.d, c: { x: (A.x + C.x) / 2, z: (A.z + C.z) / 2 } }; this.tight = 0; } F.shift(); while (F.length < 5) this.plan(this.crowd ?? null); this.seg(); this.p = 0; this.next = null; this.fromRest = 1; this.aim = this.endD = undefined;
   }
   get standing() { return this.hold > 0; }
   // The segment and phase `a` seconds into the tick that `move` last made.
-  view(a) { const z = this.s0, o = this.s1, p = z.p + z.v * a / z.len; if (p < 1 || z.hold || this.len === z.len && this.F[2] === z.F[2]) { o.F = z.F; o.p = Math.min(p, 1); o.len = z.len; } else { o.F = this.F; o.p = clamp((p - 1) * z.len / this.len); o.len = this.len; } o.v = z.v || this.v; return o; }
+  view(a) { const z = this.s0, o = this.s1, p = z.p + z.v * a / z.len; if (p < 1 || z.hold || this.len === z.len && this.F[2] === z.F[2]) { o.F = z.F; o.p = Math.min(p, 1); o.len = z.len; } else { o.F = this.F; o.p = clamp((p - 1) * z.len / this.len); o.len = this.len; } if (o.p < 0) o.p = 0; o.v = z.v || this.v; return o; }
   // Where the pelvis is over the ground now.
   where(o, s = this) { const [, B, A, C] = s.F, t = s.p, u = 1 - t, a = u * u * .5, b = u * u * .5 + 2 * u * t + t * t * .5, c = t * t * .5; o.x = B.x * a + A.x * b + C.x * c; o.z = B.z * a + A.z * b + C.z * c; o.y = B.y * a + A.y * b + C.y * c; o.w = A.w + wrap(B.w - A.w) * a + wrap(C.w - A.w) * c; return o; }
   // Fill pelvis, trunk and feet controls. Arms are set by the caller from o.swing.
