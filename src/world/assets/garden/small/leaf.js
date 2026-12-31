@@ -19,14 +19,14 @@ const teethOf = new Map();
 export function teeth(c) {
   if (teethOf.has(c)) return teethOf.get(c); const r = rng(c * 131 + 17), n = 23 + (c * 2) % 3, first = 0.055, last = 0.966, out = {}; for (const side of [1, -1]) {
     const d = Array.from({ length: n }, (_, i) => (0.60 + 0.80 * r()) * (0.50 + 0.70 * sin(PI * min(1, 0.14 + 0.84 * (i + 0.5) / n)) ** 0.8) * (r() < 0.14 ? 0.5 : 1)), sum = d.reduce((x, y) => x + y, 0); let s = first;
-    out[side] = d.map(x => { const a = s, b = s += x / sum * (last - first), h = (b - a) * (0.24 + 0.22 * r()) * (1 - 0.35 * sat((a - 0.8) / 0.17)), e = a + (b - a) * 0.90, p = outline(c, side, e), t = way(c, side, e); return { a, b, h, tip: [p[0] + side * t[1] * h + t[0] * h * 0.18, p[1] - side * t[0] * h + t[1] * h * 0.18] }; }); }
+    out[side] = d.map(x => { const a = s, b = s += x / sum * (last - first), h = (b - a) * (0.22 + 0.20 * r()) * (1 - 0.35 * sat((a - 0.8) / 0.17)), e = a + (b - a) * 0.90, p = outline(c, side, e), t = way(c, side, e); return { a, b, h, tip: [p[0] + side * t[1] * h + t[0] * h * 0.18, p[1] - side * t[0] * h + t[1] * h * 0.18] }; }); }
   teethOf.set(c, out); return out;
 }
 // A row of corners for each spot of the edge that matters. fine: also the backs of the teeth. -> [{ s: [left, right], x: [[x, v], [x, v]] of the toothed edge }]
 export function rows(c, fine) {
   const T = teeth(c), R = [], put = (l, r) => R.push({ s: [l.s, r.s], x: [l.p, r.p] }), bare = s => put(...[-1, 1].map(k => ({ s, p: outline(c, k, s) }))); bare(0); bare(0.02); bare(0.04);
-  const at = (side, t, q) => { const s = t.a + (t.b - t.a) * q, h = q >= 0.9 ? t.h : t.h * (q / 0.9) ** 1.35, p = outline(c, side, s), w = way(c, side, s); return q >= 0.9 ? { s, p: t.tip } : { s, p: [p[0] + side * w[1] * h, p[1] - side * w[0] * h] }; };
-  T[1].forEach((_, i) => { for (const q of fine ? [0, 0.40, 0.72, 0.90] : [0, 0.90]) put(at(-1, T[-1][i], q), at(1, T[1][i], q)); }); bare(0.968); bare(0.985); bare(1); return R;
+  const at = (side, t, q) => { const s = t.a + (t.b - t.a) * q, h = q >= 0.9 ? t.h : t.h * (0.35 * q / 0.9 + 0.65 * (1 - (1 - q / 0.9) ** 2.2)), /* the back of a tooth is round, its tip points forward: with a straight or hollow back a leaf looks cut out with scissors */ p = outline(c, side, s), w = way(c, side, s); return q >= 0.9 ? { s, p: t.tip } : { s, p: [p[0] + side * w[1] * h, p[1] - side * w[0] * h] }; };
+  T[1].forEach((_, i) => { for (const q of fine ? [0, 0.16, 0.38, 0.66, 0.90] : [0, 0.30, 0.90]) put(at(-1, T[-1][i], q), at(1, T[1][i], q)); }); bare(0.968); bare(0.985); bare(1); return R;
 }
 const LEVEL = [{ fine: true, across: [0, 0.10, 0.25, 0.40, 0.55, 0.70, 0.84, 0.95, 1], thick: true, rib: [26, 9] }, { fine: false, across: [0, 0.45, 0.92, 1], thick: false, rib: [9, 5] }, { fine: false, across: [0, 1], thick: false, rib: [4, 3] }];
 export const LEVELS = LEVEL.length;

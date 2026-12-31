@@ -74,9 +74,10 @@ void main() {
   } else if (k == 4) { // strap: parallel veins, sometimes a margin stripe (p1 veins, p2 margin width)
     float l = fract(u * vK.z + sd), s = vnoise(vec2(u * vK.z * 1.3 + sd * 7.0, v * 2.2)); c *= 0.80 + 0.30 * s + 0.08 * fine; c = mix(c, c * 1.35 + 0.008, 0.45 * (1.0 - smoothstep(0.0, 0.22, abs(l - 0.5)))); if (vK.w > 0.0) c = mix(c, vec3(0.36, 0.33, 0.13), smoothstep(1.0 - vK.w, 1.0 - vK.w * 0.7, au));
     c = mix(c, vec3(0.23, 0.15, 0.07) * (0.7 + 0.6 * s), smoothstep(1.0 - age, 1.02 - age * 0.75, v + 0.16 * (s - 0.5))); h = 0.010 * abs(l - 0.5);
-  } else if (k == 6) { // palmate veins: ivy. u is the angle around the stalk, v the distance from it
-    float w = 0.0; for (int i = 0; i < 5; i++) { float A = float(i - 2); A = sign(A) * (abs(A) * 0.40 + 0.02 * A * A); w = max(w, (1.0 - smoothstep(0.012, 0.036, abs(u - A) * v * 1.7)) * smoothstep(1.0, 0.75, v)); }
-    float s = vnoise(vec2(u * 16.0, v * 11.0) + sd * 9.0); c *= 0.78 + 0.26 * mott + 0.14 * s; c = mix(c, vec3(0.13, 0.17, 0.075), w * 0.62); if (under) c = c * 0.75 + vec3(0.035, 0.046, 0.026); h = -0.010 * w + 0.012 * s; aux *= 1.0 - 0.4 * w;
+  } else if (k == 6) { // palmate veins: ivy. u is the angle around the stalk, v the distance from it. Five veins that bow a little and thin out to the tips, with side veins between them, only somewhat lighter than the leaf: white straight ones make a star of every leaf
+    float w = 0.0, near = 9.0; for (int i = 0; i < 5; i++) { float A = float(i - 2); A = sign(A) * (abs(A) * 0.40 + 0.02 * A * A) + 0.050 * v * sin(v * 4.0 + sd * 40.0 + float(i) * 2.4); float d = abs(u - A) * v * 1.7, b = mix(0.017, 0.005, v); near = min(near, d); w = max(w, (1.0 - smoothstep(b * 0.5, b * 1.7, d)) * smoothstep(1.0, 0.70, v)); }
+    float t = fract((v - near * 1.15) * 7.0 + sd), z = (1.0 - smoothstep(0.03, 0.13, min(t, 1.0 - t))) * smoothstep(0.95, 0.6, v); w = max(w, 0.32 * z);
+    float s = vnoise(vec2(u * 16.0, v * 11.0) + sd * 9.0); c *= 0.78 + 0.26 * mott + 0.14 * s; c = mix(c, c * vec3(2.3, 1.95, 2.4) + vec3(0.012, 0.014, 0.008), w * 0.70); if (under) c = c * 0.75 + vec3(0.035, 0.046, 0.026); h = -0.010 * w + 0.012 * s; aux *= 1.0 - 0.4 * w;
   } else if (k == 7) { float w = vnoise(vec2(abs(u) * 2.0 - v * 9.0, v * 2.0) + sd * 11.0); c *= 0.55 + 0.55 * mott + 0.45 * w * fine; h = 0.03 * w; }
   else if (k == 8) { float g = vnoise(vec2(u * 7.0 + sd * 19.0, v * 1.6)), g2 = vnoise(vec2(u * 23.0 + sd * 7.0, v * 3.0)); c *= 0.60 + 0.52 * g + 0.30 * g2; h = 0.05 * g + 0.03 * g2; }
   else { c *= 0.86 + 0.28 * vnoise(vec2(u * 2.0, v * 14.0) + sd * 9.0); }
