@@ -1,6 +1,8 @@
 // What people hold, between two stored poses (crowd.js: keyed for those who stand some way off, steps for those who walk there; life/athome.js for whoever is posed ahead of time): spoon, roller and hand truck glide from one pose to the next like the hands that hold them, instead of hopping along behind.
 //   keep(L, p)                         the things of a person as they are now, copied into L. What hangs on no bone is told in metres of the city (or of the vehicle), no longer from where the person stands: whoever walks is somewhere else a moment later. Its place is HERE then
 //   carry(to, A, B, f) → how many      to: the things that are drawn, the same from picture to picture (the kit remembers in them where they were); A, B: the things of the two poses, f: how far it is from A to B
+//   pass(to, L, p, f)                  for whoever goes over from pictures stored beforehand to the pose of the moment, or back (life/athome.js): p holds the things of the stored pictures as they are now, L those that keep() took of the other pose, f: the share of the stored one, the same as for the body.
+//                                      Afterwards p holds what lies in between, in `to`
 // Things that are in both lie in between. Whatever is only in one of them is there for the half that belongs to it.
 const { sqrt } = Math, none = () => ({ id: null, bone: -1, tint: 0, m: new Float64Array(12), was: new Float64Array(12), seen: -9, narrow: undefined }), taken = [], hue = (a, b) => a === b || Array.isArray(a) && Array.isArray(b) && a[0] === b[0] && a[1] === b[1] && a[2] === b[2] /* a colour is told anew each time */, same = (a, b) => a.id === b.id && a.bone === b.bone && hue(a.tint, b.tint);
 export const HERE = Float64Array.of(0, 0, 0, 1, 0);
@@ -11,6 +13,8 @@ export function keep(L, p) {
     for (let c = 0; c < 4; c++) { const w = c === 3 ? 1 : 0, x = m[c], z = m[8 + c]; M[c] = q[3] * x + q[4] * z + w * q[0]; M[4 + c] = m[4 + c] + w * q[1]; M[8 + c] = -q[4] * x + q[3] * z + w * q[2]; }
   } L.length = n; return L;
 }
+
+export function pass(to, L, p, f) { p.count = carry(to, L, keep(p.passed ??= [], p), f); p.items = p.count ? to : null; if (p.count) p.place = HERE; }
 
 export function carry(to, A, B, f) {
   let n = 0; taken.length = 0; const g = 1 - f, put = (a, b) => {
