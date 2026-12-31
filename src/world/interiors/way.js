@@ -1,6 +1,6 @@
 // A film's way through houses: which rooms its lens will see, whether they stand, and when it is no use to wait any longer (along() and there() in index.js).
 export const FADE = 0.45, ROOMY = 760; // seconds a dissolve takes; rooms behind all open walls together: the table of light has 1,024 lines, so a wall of a tower with more rooms than are left keeps its painted panes
-const STEP = 1.5, FINE = 0.3, PASS = 12, DEEP = 9; // metres: between the places from which levels are measured, and between those at which a room is looked for; how near the lens passes a window that counts; how far one looks through a second open door
+const STEP = 1.5, FINE = 0.3, BESIDE = 3, PASS = 12, DEEP = 9; // metres: between the places from which levels are measured, and between those at which a room is looked for; how near the lens passes a house outside that belongs to its way, the nearest one at each place; how near it passes a window of such a house that counts; how far one looks through a second open door
 const STILL = 2000, LONG = 20000; // milliseconds after which nobody waits any longer: nothing has moved and nothing is under way; nothing has moved although something is said to be under way
 const { min, max, ceil, hypot } = Math, apart = (a, b) => hypot(a[0] - b.x, a[1] - b.y, a[2] - b.z), front = (w, p) => (p.x - w[0]) * w[3] + (p.z - w[2]) * w[4];
 
@@ -9,7 +9,7 @@ export class Way {
   constructor(points, stock) {
     Object.assign(this, { houses: new Set(), at: [], fine: [], shy: new Set(), known: new Map(), stood: false, gave: false, sign: null, since: 0 }); const P = points.map(p => (Array.isArray(p) ? { x: p[0], y: p[1], z: p[2] } : { x: p.x, y: p.y, z: p.z }));
     for (const [step, list] of [[STEP, this.at], [FINE, this.fine]]) P.forEach((p, k) => { const q = P[k + 1] ?? p, n = max(1, ceil(hypot(q.x - p.x, q.y - p.y, q.z - p.z) / step)); for (let j = 0; j < n; j++) list.push({ x: p.x + (q.x - p.x) * j / n, y: p.y + (q.y - p.y) * j / n, z: p.z + (q.z - p.z) * j / n }); });
-    this.at = this.at.filter(p => { const i = stock.at(p.x, p.z, 0.05), b = i < 0 ? null : stock.ball(i); if (!b || apart(b, p) >= b[3]) return false; this.houses.add(i); return true; });
+    this.at = this.at.filter(p => { const i = stock.at(p.x, p.z, BESIDE), b = i < 0 ? null : stock.ball(i); if (!b || apart(b, p) >= b[3] + BESIDE) return false; this.houses.add(i); return true; });
   }
   // How far a ball is from this way. from: another place that counts as well
   off(b, from = null) { let d = from ? apart(b, from) : 1e9; for (const p of this.at) d = min(d, apart(b, p)); return d - b[3]; }
