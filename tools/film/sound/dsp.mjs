@@ -19,6 +19,8 @@ export function dice(seed) {
   next.between = (p, q) => p + (q - p) * next(); next.int = n => floor(next() * n); next.pick = L => L[floor(next() * L.length)]; next.wait = mean => -mean * log(1 - next()); next.sign = () => next() < 0.5 ? -1 : 1; next.near = (v, k = 0.1) => v * exp(k * next.gauss()); return next; // near: about v, give or take the share k
 }
 export function white(n, seed) { const d = typeof seed === 'function' ? seed : dice(seed), x = new Float32Array(n); for (let i = 0; i < n; i++) x[i] = d.gauss(); return x; }
+// Calls put(sample, how many a second) for events that fall by chance, much[…] of them a second: a curve, which may begin at nothing and stand still in between
+export function scatter(n, much, d, put) { let due = d.wait(1); for (let j = 0, i = 0; i < n; j++, i += STEP) { const r = much[min(much.length - 1, j)]; let left = r * STEP / RATE, at = i; while (left > due) { left -= due; at += due / r * RATE; due = d.wait(1); const k = round(at); if (k < n) put(k, r); } due -= left; } }
 // A value that wanders: mean 0, spread 1, with movements of about `hz` a second and slower. A curve of n samples.
 export function wander(n, hz, seed) {
   const d = typeof seed === 'function' ? seed : dice(seed), m = ceil(n / STEP) + 2, c = new Float32Array(m), k = 1 - exp(-TAU * hz * STEP / RATE), g = sqrt((2 - k) / k); let p = d.gauss() / g, q = p; const h = 1.25; for (let i = 0; i < m; i++) { p += k * (d.gauss() - p); q += k * (p - q); c[i] = q * g * h * 1.13; } return c;
