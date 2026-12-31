@@ -75,7 +75,7 @@ Lens, aperture, speed and the rest run smoothly from point to point and never be
 
 Slow motion slows everybody down, the camera not: a point is where the camera is at that second of the film. A path through very different distances wants its points at even factors of distance, for example 2.5 m, 0.6 m, 0.17 m, 0.05 m, or it rushes at the end. In fast flight a short `shutter` (60 to 120) keeps the picture crisp. What the camera looks at never swings beyond the points you wrote; keep it about as far away from one point to the next, or it turns quickly in between. In flight it should lie further away than the camera travels until the next point, three times as far is good: a camera that flies past what it looks at turns right round.
 
-`tools/film.mjs showcase --at 9.4,17.6 --size 3840x2160` makes photographs of single seconds. `--slice 5` records a long film in pieces of five seconds and joins them without touching a picture (`tools/film/join.mjs`): a piece that is done stays done, so after a breakdown the same command goes on where it was.
+`tools/film.mjs showcase --at 9.4,17.6 --size 3840x2160` makes photographs of single seconds. `--slice 5` records a long film in pieces of five seconds and joins them without touching a picture (`tools/film/join.mjs`): a piece that is done stays done, so after a breakdown the same command goes on where it was. `--check` asks the page it is given: the published city may not yet know a new word of a plan, so name the page of the current work.
 
 ## Good to know
 

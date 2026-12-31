@@ -1,6 +1,6 @@
 # The showcase film: As the Parrot Flies
 
-One minute, one unbroken take, one day. The owner asked for it on 30 December 2026: "a 1 min video showcasing the city, with extraordinary details in every single frame. The flight path should be creative, such as passing through cars, people's homes, slow motion, zooming in and out, etc." This page is the plan. The plan file the city plays is `films/showcase.json`; how films work is in [film.md](film.md).
+One minute, one unbroken take, one day. The owner asked for it on 30 December 2026: "a 1 min video showcasing the city, with extraordinary details in every single frame. The flight path should be creative, such as passing through cars, people's homes, slow motion, zooming in and out, etc." This page is the plan. The plan file the city plays is `films/showcase.json`. It is made by `node tools/film/route.mjs`: whoever wants another way changes it there, and `tools/filmtest.mjs` sees to it that both agree. How films work is in [film.md](film.md).
 
 ## The idea
 
@@ -48,7 +48,7 @@ The seconds are those of the film. The points and dials stand in `films/showcase
 ### 3. The crooked block, 12.8 to 22 s, 7:24
 
 - 12.8 to 16.5 s. Brakes at the foot of the hill, low over the beds, past the bonnet of a pale car that waits in the bend. Then round a lilac head of hydrangea by the north, ever closer (4 m, 1 m, 40 cm, 18 cm) and ever slower, until the camera looks back down the hill and the sun shines through the petals: 5 cm wide, speed 0.07. Veins, dew with the street upside down in every drop, a bee cleaning the pollen off its legs. Behind it, melted into circles, brick, the sunlit houses, the car rolling by.
-- 16.5 to 19.9 s. The bee takes off and we go after it: over the flower, down to the driver's open window (speed 0.15), past the driver's face, a child in the back who looks after the bee, out at the other side.
+- 16.5 to 19.9 s. The bee takes off and we go after it: over the flower, down to the driver's open window (speed 0.25), and slower inside: past the driver's face at 25 cm, over hands and wheel, a look at the child in the back who follows the bee with the eyes, out at the other window.
 - 19.9 to 22 s. Up in a loop and backwards over the roof of the car, up the whole block: bed after bed comes into the picture, then the hill with Coit Tower where we came from, the bay, the towers of downtown. Speed back to 1. The parrot comes after us from between the trees.
 
 ### 4. The cable car, 22 to 26.2 s, 7:32
@@ -71,14 +71,14 @@ The seconds are those of the film. The points and dials stand in `films/showcase
 - The evening's people and cars take over here (second hidden change, at 40.7 s).
 - 43.5 to 46.5 s. The lens lets go and we fly backwards, 1.8 km across the whole city, the bridge and the glow still in the middle of the picture, while the lamps come on below.
 
-### 7. Lanterns, 46.5 to 52.8 s, 20:51
+### 7. Lanterns, 46.5 to 52.8 s, 20:58
 
-- Backwards over a roof edge and down the front of an old brick house on Grant Avenue (house 11669), 3 m from the panes, speed 0.3. Three storeys, three evenings, about a second each: somebody folds laundry at the window and looks at the street, the light of a television; dominoes and tea at a big table; a child at homework with a grown-up leaning over.
+- Backwards over a roof edge and down the front of an old brick house on Grant Avenue (house 11669), 3 m from the panes, speed 0.3. Three storeys, three evenings, about a second each, from top to bottom: a child at homework with a grown-up leaning over, somebody cooks behind them; four at cards with tea; the light of a television on somebody asleep, and an old person who folds laundry at the window.
 - Past a string of lanterns, along the street 3 m above the people, right round the corner into Clay Street.
 
 ### 8. The roost, 52.8 to 60 s, 21:00 to 21:12
 
-- 52.8 to 56.5 s. Up like a thrown ball, with the spire of the Transamerica Pyramid ahead; slowest at the top, 135 m up and 10 m from its lit offices, with the whole bay and the lights of the Bay Bridge behind them; down between the crossed steel of the Alcoa building and the towers of the Embarcadero Center. We overtake the flock on the way.
+- 52.8 to 56.5 s. Up like a thrown ball, with the spire of the Transamerica Pyramid ahead; slowest at the top, 135 m up and 10 m from its lit offices, with the whole bay and the lights of the Bay Bridge behind them; down between the crossed steel of the Alcoa building and the towers of the Embarcadero Center. Sixteen parrots come over a roof of Grant Avenue into the picture and fly with us; the other ninety we overtake on the way.
 - 56.5 to 57.8 s. Between two poplars over the lawn: the lit tower of the Ferry Building, the chains of light on the bridge. The flock swings round the trees once and comes down. Ours comes in from the right, brakes and lands beside its own, a few steps before the lens, in slow motion (speed 0.25).
 - 57.8 to 60 s. In to the same left eye, two to four times closer every half second; for the last second the lens is tied to it. The afterglow and the towers stand in it. The lid closes from below. Black. Small in the corner: © OpenStreetMap contributors, City and County of San Francisco, USGS.
 
