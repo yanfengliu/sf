@@ -7,7 +7,7 @@ import { distances } from './clear.js';
 import { assemble, wear } from './assets/folk/assemble.js';
 import { grow } from './ground/grow.js'; import { apart, apartTiles } from './ground/apart.js';
 import { Lay } from './ground/lay.js';
-import { lotsOf } from './ground/home.js';
+import { lotsOf } from './ground/home.js'; import { repaint } from './ground/repaint.js';
 import { panels } from './ground/fences.js';
 import { banks, growing } from './ground/yards.js';
 import { coats, slabs, within } from './ground/outlines.js';
@@ -51,11 +51,11 @@ const JOBS = {
     return { ...apartTiles(items, ball), hero, outer, steps };
   },
   // The streets of one sheet of the map, grown from the facts about them, with what lies between the houses (yard.bin), and the ground's triangles in buckets for asking heights.
-  async sheet([it], path, hand) { const box = boxOf(path.split('/')[1]), y = marsh(await fetched(path.replace('ground.bin', 'yard.bin')).then(l => plain(l[0]), () => null), box, await (lakes ??= fetched('ponds.bin').then(ponds, () => []))), D = plain(it), bare = slabs(D), { lay, say, ...out } = grow(D, box, hand, y); return { ...apart(out), say, ...yards(y, Object.assign(new Lay(lay.P, lay.I, lay.K, box), { N: lay.N }), box, out.softs, bare) }; },
+  async sheet([it], path, hand) { const box = boxOf(path.split('/')[1]), y = repaint(marsh(await fetched(path.replace('ground.bin', 'yard.bin')).then(l => plain(l[0]), () => null), box, await (lakes ??= fetched('ponds.bin').then(ponds, () => []))), hand?.yards, box), D = plain(it), bare = slabs(D), { lay, say, ...out } = grow(D, box, hand, y); return { ...apart(out), say, ...yards(y, Object.assign(new Lay(lay.P, lay.I, lay.K, box), { N: lay.N }), box, out.softs, bare) }; },
   // The same for the detailed sheet, whose ground is there already: only its lots are drawn anew.
   async lots([it], path, args) {
     const items = args?.streets ? await unpack(args.streets) : await fetched('streets.bin');
-    const box = boxOf(path.split('/')[1]), y = { ...plain(it), W: it.W, H: it.H }, { lay, ...out } = lotsOf(items, y, box);
+    const box = boxOf(path.split('/')[1]), y = repaint({ ...plain(it), W: it.W, H: it.H }, args?.hand?.yards, box), { lay, ...out } = lotsOf(items, y, box);
     return { ...apart(out), ...yards(y, lay, box) };
   },
   // Trees grown beforehand: the numbers and shoots of each, and all their wood in one buffer, three pieces to a tree (near, middle, far).
