@@ -104,7 +104,13 @@ export class Cast {
   static async of(sf, F, ground) {
     const C = new Cast(F.film), lens = w => { const t = max(0, min(when(F, w), F.length)), q = F.at(t), v = view(F, q, t - q.start, C.frames(w)); return frameOf({ at: v.at, ahead: v.look.map((c, i) => c - v.at[i]) }); }; C.by.set('camera', { frame: lens });
     try { for (const [branch, list] of Object.entries(guests(F.film.cast, t => CLOCK + F.world(t)))) { C.rest.push(host((await small(sf, branch))[branch], list)); }
-      for (const [name, o] of Object.entries(F.film.cast ?? {})) if (!o.off) C.by.set(name, await make(sf, F, name, o, ground, w => C.frames(w))); } catch (e) { C.leave(); throw e; } return C;
+      await C.gather(Object.entries(F.film.cast ?? {}).filter(([, o]) => !o.off), (name, o) => make(sf, F, name, o, ground, w => C.frames(w)), F.film.camera); } catch (e) { C.leave(); throw e; } return C;
+  }
+  // All are made side by side, because each of them mostly waits for its models and helpers: one after the other, a cast of two hundred takes minutes on a busy computer. Only who is tied to somebody named before waits for that one. They stand in the order of the plan. When somebody cannot be made, whoever comes later still is taken in, so that leave() sends everybody away.
+  async gather(list, make, camera = null) {
+    const made = new Map(), names = o => { const out = new Set(), look = v => { if (typeof v === 'string') out.add(v.split('.')[0]); else if (v && typeof v === 'object') for (const x of Object.values(v)) look(x); }; look(o); return out; }, lens = names(camera);
+    for (const [name, o] of list) { const n = names(o), need = [...n, ...n.has('camera') ? lens : []].filter(k => made.has(k)).map(k => made.get(k)); made.set(name, Promise.all(need).then(() => make(name, o)).then(who => { this.by.set(name, who); })); }
+    const all = await Promise.allSettled(made.values()), by = this.by; this.by = new Map([...by].filter(([k]) => !made.has(k))); for (const k of made.keys()) if (by.has(k)) this.by.set(k, by.get(k)); const bad = all.find(q => q.status === 'rejected'); if (bad) throw bad.reason;
   }
   // For the points of the camera and of ways that are tied to somebody.
   frames(w) { const seen = new Map(); return on => { if (seen.has(on)) return seen.get(on); const [name, part] = on.split('.'), who = this.by.get(name), f = who ? who.frame(w, part) : null; seen.set(on, f); return f; }; }

@@ -32,6 +32,11 @@ const plan = (house, more = {}) => ({ size: [1600, 900], fps: 24, samples: 2, sh
   ok('nothing is closed that no film has opened', await tidy(part) === false && closed === 0); await again(); ok('what a film has opened goes back when it is closed, once', await tidy(part) === true && closed === 1 && await tidy(part) === false && closed === 1, closed);
   await again(); ok('it stays when the next film has asked for it meanwhile', await tidy(async () => { await again(); return part(); }) === false && closed === 1, closed); }
 
+// ---- a cast is made side by side
+{ const C = new Cast({}), wait = (ms, v, bad) => new Promise((ok, no) => setTimeout(() => bad ? no(new Error(bad)) : ok(v), ms)), t0 = Date.now(); C.by.set('camera', { n: 0 }); await C.gather([['a', { ms: 120 }], ['b', { ms: 30 }], ['c', { ms: 90 }]], (k, o) => wait(o.ms, { n: k })); ok('they stand in the order of the plan, whoever came first', [...C.by.keys()].join() === 'camera,a,b,c' && C.by.get('b').n === 'b' && Date.now() - t0 < 230, [...C.by.keys()], Date.now() - t0);
+  const E = new Cast({}), saw = {}; await E.gather([['lead', { ms: 60 }], ['mate', { path: [{ on: 'lead.eye' }] }], ['tail', { path: [{ on: 'camera' }] }], ['free', {}]], async (k, o) => { saw[k] = E.by.has('lead'); return wait(o.ms ?? 1, {}); }, [{ t: 0, on: 'lead' }]); ok('who is tied to somebody, or to the lens that is, waits for that one, and nobody else does', saw.mate && saw.tail && !saw.free, saw);
+  const D = new Cast({}); let left = 0; const why = await D.gather([['a', {}], ['b', {}]], k => k === 'a' ? wait(10, null, 'no such body') : wait(60, { leave: () => left++ })).catch(e => e.message); D.leave(); ok('when one cannot be made, those who come later are sent away too', why === 'no such body' && left === 1, why, left); }
+
 // ---- the shade of film stock
 { const { sf } = city(), f = new Film(sf), X = sf.engine.exposure; f.load(plan(1, { cast: {}, light: { V: [[0, 2, 1, 1, 1, 1, 1], [6, 2, 1, 1, 1, 1, 1]] } })); await f.go(1); const during = X.uOne.value; f.close(); ok('deep shade is that of film stock while a film runs, and the visitor\'s own again after it', during === 1 && X.uOne.value === 0, during, X.uOne.value); }
 
