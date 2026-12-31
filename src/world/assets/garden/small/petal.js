@@ -28,9 +28,9 @@ export function flowers(c) {
 // A spot of petal p in the metres of the head (its radius is 1): { p, n }, n points out of the flower.
 export function spot(p, u, v) { const y = FOOT + LONG * v, x = u * HALF * outline(v, p.c); return at(p, x, y); }
 function at(p, x, y) { const [a, b] = slope(p, x, y), m = p.m, n = norm([m[6] - a * m[0] - b * m[3], m[7] - a * m[1] - b * m[4], m[8] - a * m[2] - b * m[5]]); return { p: apply(m, [x, y, height(p, x, y)]), n }; }
-// The first petal of head c that a ray meets: from o along d (metres of the head), at most far away -> { t, p, n, petal, u, v } or null. n faces the ray. skip: leaves out petals nearer than this.
-export function ray(c, o, d, far = 1e9, skip = 0) {
-  const l = len(d), D = d.map(x => x / l); let best = null; for (const p of flowers(c).petals) {
+// The first petal of head c that a ray meets: from o along d (metres of the head), at most far away -> { t, p, n, petal, u, v } or null. n faces the ray. skip: leaves out petals nearer than this. among: only these petals are asked.
+export function ray(c, o, d, far = 1e9, skip = 0, among = null) {
+  const l = len(d), D = d.map(x => x / l); let best = null; for (const p of among ?? flowers(c).petals) {
     const e = [p.mid[0] - o[0], p.mid[1] - o[1], p.mid[2] - o[2]], k = dot(e, D); if (k < -p.R || k - p.R > far * l || (best && k - p.R > best.t * l) || dot(e, e) - k * k > p.R * p.R) continue;
     const m = p.m, s2 = p.f.s * p.f.s, q = [o[0] - m[9], o[1] - m[10], o[2] - m[11]], O = [0, 3, 6].map(i => (q[0] * m[i] + q[1] * m[i + 1] + q[2] * m[i + 2]) / s2), V = [0, 3, 6].map(i => (D[0] * m[i] + D[1] * m[i + 1] + D[2] * m[i + 2]) / s2);
     // walk along the ray in steps and look on which side of the petal it is
@@ -54,7 +54,9 @@ export class Head {
   normal(n) { const m = this.N; return norm([m[0] * n[0] + m[3] * n[1] + m[6] * n[2], m[1] * n[0] + m[4] * n[1] + m[7] * n[2], m[2] * n[0] + m[5] * n[1] + m[8] * n[2]]); }
   into(p) { const q = [p[0] - this.at[0], p[1] - this.at[1], p[2] - this.at[2]], m = this.N; return [q[0] * m[0] + q[1] * m[1] + q[2] * m[2], q[0] * m[3] + q[1] * m[4] + q[2] * m[5], q[0] * m[6] + q[1] * m[7] + q[2] * m[8]]; }
   turn(d) { const m = this.N; return [d[0] * m[0] + d[1] * m[1] + d[2] * m[2], d[0] * m[3] + d[1] * m[4] + d[2] * m[5], d[0] * m[6] + d[1] * m[7] + d[2] * m[8]]; }
+  // The petals within R metres of one of these places: whoever sends many rays there asks only them
+  around(P, R) { const q = P.map(p => this.into(p)), r = 1.15 * R / this.r; return flowers(this.c).petals.filter(p => q.some(o => Math.hypot(p.mid[0] - o[0], p.mid[1] - o[1], p.mid[2] - o[2]) < r + p.R)); }
   // The same questions in the city's metres, for the head at rest
   spot(p, u, v) { const q = spot(p, u, v); return { p: this.place(q.p), n: this.normal(q.n) }; }
-  ray(o, d, far = 1e9) { const q = ray(this.c, this.into(o), this.turn(d), far); return q && { ...q, p: this.place(q.p), n: this.normal(q.n) }; }
+  ray(o, d, far = 1e9, among = null) { const q = ray(this.c, this.into(o), this.turn(d), far, 0, among); return q && { ...q, p: this.place(q.p), n: this.normal(q.n) }; }
 }

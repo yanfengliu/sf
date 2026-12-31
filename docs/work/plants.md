@@ -88,11 +88,15 @@ At half past seven in the morning all of it is there. From eight on the area of 
 
 `small.bee({ seed, load, path, sit })` is a bee that does as it is told: `set(clock)` once a picture, `remove()` at the end. `path(clock)` gives a place in the city, `sit: { at, normal, ahead, until }` a seat on a petal and the second it leaves. Before that second it drinks, turns, walks up the petal, washes its feelers and presses the pollen into its baskets.
 
-Shape in `small/bee/shape.js` (honey bee and yellow-faced bumblebee), joints in `rig.js`, what it does in `act.js`, look in `look.js`, drawing in `draw.js`. The feet stand on spots of the petal, not on places in the air, and the legs are worked out from there; their pieces never change length.
+`small.stage({ flower, bee, land })` calls one bee to the head nearest to a place (`small/bee/visit.js`): it comes down from 12 m or more, brakes in front of the flower, reaches out and touches it with its hind feet at exactly the second `land` of the city's clock. Then it folds its wings, walks to the middle, drinks, walks up again, cleans itself and leaves. `small.frame('bee')` says where it is in this picture. The number `bee` decides which sort it is, what it carries and how it flies.
+
+Shape in `small/bee/shape.js` (honey bee and yellow-faced bumblebee), joints in `rig.js`, what it does in `act.js`, how it walks in `walk.js`, look in `look.js`, drawing in `draw.js`. The feet stand on spots of the petals, not on places in the air, and the legs are worked out from there; their pieces never change length.
+
+A way on foot is planned for the flower at rest. Every half millimetre the body is laid on what is under its six feet, with a smooth line through these postures. Three feet stand while three step. A foot tries the place it likes best, then others round it, and takes the best one it can reach from where it lands to where it lifts, both with the flower at rest and pressed down; without one it is held in the air. In the wind and under the weight the body goes with the spots its feet stand on, moved by their mean and turned as they turn, and where a leg would be too short the body comes after it. So no foot slides: `tools/smalltest.mjs` measures it.
 
 The wings beat 230 times a second. When a picture is averaged from eight moments or more, they are drawn at the exact angle of each moment. Otherwise up to 48 thin copies share the way since the last picture, one for ten degrees of the beat. They have no depth of their own; only their veins are written into the depth.
 
-A petal gives way under a bee like a spring and swings back when it leaves. At most four bees push at once.
+Every foot presses the flower and the petal it stands on with the share of the weight it carries (`blooms.press`). They give way like a spring, further at the landing than at rest, and swing back when the bee has gone. The shader knows up to eight pressed petals of a head at a time.
 
 ### Bees for everybody, and a butterfly
 

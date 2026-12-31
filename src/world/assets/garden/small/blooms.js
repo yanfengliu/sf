@@ -3,7 +3,8 @@
 //   b.seat(at, normal)            the spot of a petal nearest to a place of the city, for the flower at rest: { head, petal, u, v }
 //   b.live(seat, clock)           where that spot is at any second: { p, n, x, y }, with the wind in the bush, the trembling of the single flower and whoever sits on it
 //   b.sway(head, clock)           how far the wind has carried a whole head from its place
-//   b.press(who, seat, how)       somebody sits there. how(clock) -> { down, kick }: how many metres the spot has given way downwards, and against the petal's face; null or 0: not there
+//   b.press(who, seat, how)       somebody sits on that head. how(clock) -> [{ spot, w, down }], the feet that stand there: on which spot, how much of the weight each carries, 0 to 1, and how many metres it presses the flower down; null: nobody. Without a seat: gone
+//   b.yields(spot, down)          how far a spot gives way under one foot that presses it so deep
 // Heads move as stiff bodies, exactly as the garden's shader moves the coarser ones, so nothing jumps when one takes over from the other.
 import * as THREE from 'three';
 import { FLAG, gMaterial, frame } from '../../../../engine/materials.js';
@@ -18,7 +19,7 @@ import { gust, windAt } from './air.js';
 import { drop, stand } from './part.js';
 
 const { abs, max, min, sin, cos, sqrt, floor, PI } = Math, TAU = 2 * PI, sat = x => max(0, min(1, x));
-const FAR = 0.85, NEAR = 0.20, FINE = 3, HEADS_AT_ONCE = 12, GIVES = 4; // FAR, NEAR: metres from the lens to the head at a normal lens where the two levels begin
+const FAR = 0.85, NEAR = 0.20, FINE = 3, HEADS_AT_ONCE = 12, GIVES = 8; // FAR, NEAR: metres from the lens to the head at a normal lens where the two levels begin
 
 // ---- What a single flower does by itself. The same lines stand in the shader below.
 const RATE = [5.1, 7.7, 4.3, 9.3], WOBBLE = 0.018, FLUTTER = 0.0022;
@@ -101,6 +102,8 @@ void main() {
 const SHADE = /* glsl */`flat in float vSort; uniform float uFrameNo; out vec4 o; void main() { int s = int(vSort + 0.5); ivec2 p = ivec2(gl_FragCoord.xy); if ((s & 7) < 2 && ((p.x + 2 * p.y + (s >> 3) + int(uFrameNo)) & 3) == 0) discard; o = vec4(1.0); }`;
 
 export const material = uniforms => gMaterial({ name: 'bloom', vert: VERT, frag: FRAG.replace('aoShare(vU.y)', 'smoothstep(0.5, 0.0, vU.y)'), shadowFrag: SHADE, uniforms, side: THREE.DoubleSide });
+// The pushes of now and those of one picture ago, side by side for every petal: [who, now, then]
+const pairs = (now, was) => { const L = now.map(a => [a, a, was.find(b => b.id === a.id && b.petal === a.petal)]); for (const b of was) if (!now.some(a => a.id === b.id && a.petal === b.petal)) L.push([b, null, b]); return L; };
 export class Blooms {
   constructor(engine, store) { this.engine = engine; this.store = store; this.heads = new Map(); this.sitting = new Map(); this.gone = []; /* leaves and stems the garden leaves out, see ./foliage.js, clear */ this.shown = []; this.on = false; this.moves = true; }
   get plants() { return this.store.flowers; }
@@ -115,14 +118,21 @@ export class Blooms {
   sway(h, t) { return windAt(h.mid, h.root, h.weight, h.phase, 0, max(0, h.mid[1] - h.root[1]), t, frame.uWind.value); }
   breeze(h, t) { return gust(h.root[0], h.root[2], t, frame.uWind.value) * frame.uWind.value.z; }
   phases(t) { return RATE.map(w => (t * w) % TAU); }
-  // What everybody who sits on head h does to it at that second: [{ id, petal, W, A }]
-  gives(h, t) { const out = []; for (const { seat, how } of this.sitting.values()) { if (seat.head !== h || out.length >= GIVES) continue; const q = how(t); if (!q || (!q.down && !q.kick)) continue; const f = seat.petal.f, s = spot(seat.petal, seat.u, seat.v), g = norm(h.turn([0, -1, 0])), r = s.p.map((x, i) => x - f.pivot[i]), push = g.map((x, i) => (x * q.down - s.n[i] * q.kick) / h.r), W = cross(r, push).map(x => x * 0.7 / max(0.01, dot(r, r))); out.push({ id: f.i, petal: seat.petal.k, W, A: -dot(push, s.n) * 0.75 / max(0.2, seat.v) ** 1.6 }); } return out; }
+  // What everybody who sits on head h does to it at that second: [{ id, petal, W, A }], a flower that turns about its stalk and a petal of it that bends. Every foot pushes with what it carries; several on one flower share it.
+  gives(h, t) {
+    const old = this.given; if (old && old.t === t && old.h === h) return old.out; const L = []; for (const { seat, how } of this.sitting.values()) if (seat.head === h) for (const q of how(t) ?? []) if (q.w > 1e-3 && q.spot.head === h) L.push(q);
+    const all = new Map(), one = new Map(), g = norm(h.turn([0, -1, 0])); for (const { spot: s, w } of L) { all.set(s.petal.f, (all.get(s.petal.f) ?? 0) + w); one.set(s.petal, (one.get(s.petal) ?? 0) + w); }
+    const out = new Map(); for (const { spot: s, w, down } of L) { const p = s.petal, f = p.f, q = spot(p, s.u, s.v), r = add(q.p, f.pivot, -1), push = g.map(x => x * down / h.r), W = cross(r, push), a = w * 0.7 / max(0.01, dot(r, r)) / max(1, all.get(f)), o = out.get(p) ?? { id: f.i, petal: p.k, W: [0, 0, 0], A: 0, w: 0 }; o.W = add(o.W, W, a); o.A -= dot(push, q.n) * 0.75 / max(0.2, s.v) ** 1.6 * w / max(1, one.get(p)); o.w += w; out.set(p, o); }
+    const list = [...out.values()]; if (list.length > GIVES) list.sort((a, b) => b.w - a.w).length = GIVES; this.given = { t, h, out: list }; return list;
+  }
+  // How far a spot gives way when somebody presses it, and nothing else, `down` metres deep: metres, in the axes of the city
+  yields(s, down) { const h = s.head, p = s.petal, q = spot(p, s.u, s.v), r = add(q.p, p.f.pivot, -1), push = norm(h.turn([0, -1, 0])).map(x => x * down / h.r), W = cross(r, push).map(x => x * 0.7 / max(0.01, dot(r, r))), A = -dot(push, q.n) * 0.75 / max(0.2, s.v) ** 1.6; return h.way(add(turn(add(r, q.n, -A * max(s.v, 0) ** 1.6), W), r, -1)); }
   live(seat, t) {
     const { head: h, petal: p, u, v } = seat, s = spot(p, u, v), f = p.f, H = this.phases(t), g = this.breeze(h, t), id = f.i; let W = [sin(H[0] + id * 2.399963), 0.6 * sin(H[1] + id * 4.1), sin(H[2] + id * 1.77)].map(x => x * WOBBLE * g), A = FLUTTER * g * sin(H[3] + id * 5.3 + p.k * 1.9);
     for (const q of this.gives(h, t)) if (q.id === id) { W = add(W, q.W); if (q.petal === p.k) A += q.A; } const w = this.sway(h, t), at = turn(add(add(s.p, s.n, -A * max(v, 0) ** 1.6), f.pivot, -1), W), k = seat.side ?? 1, long = turn([p.m[3], p.m[4], p.m[5]], W);
     return { p: add(h.place(add(f.pivot, at)), w), n: h.normal(turn(s.n, W)).map(x => x * k), y: norm(h.way(long)) };
   }
-  press(who, seat, how) { if (seat) this.sitting.set(who, { seat, how }); else this.sitting.delete(who); }
+  press(who, seat, how) { this.given = null; if (seat) this.sitting.set(who, { seat, how }); else this.sitting.delete(who); }
   async open(got) {
     const e = this.engine, T = trickle(e), wait = [], NAME = { P: ['position', 3, false], N: ['normal', 4, true], U: ['aU', 4, true], K: ['aK', 4, true], B: ['aB', 4, true] }, ball = new THREE.Sphere(new THREE.Vector3(), 1.5);
     this.geo = got.heads.map(level => level.map(h => { const g = new THREE.BufferGeometry(); for (const k in NAME) { const [name, size, normalized] = NAME[k], [b, p] = T.buffer(h[k], { size, normalized }); g.setAttribute(name, b); wait.push(p); } const [I, p] = T.buffer(h.I, { index: true }); wait.push(p); g.setIndex(I); g.setDrawRange(0, h.I.length); g.boundingSphere = ball; return g; })); this.count = got.heads.map(l => l.map(h => h.I.length / 3));
@@ -137,7 +147,7 @@ export class Blooms {
   static lift(out, vp, h, w) { const m = h.M; return out.set(m[0], m[3], m[6], h.at[0] + w[0], m[1], m[4], m[7], h.at[1] + w[1], m[2], m[5], m[8], h.at[2] + w[2], 0, 0, 0, 1).premultiply(vp); }
   set(o, cam) {
     const { u } = this, q = o.now, h = q.h, M = h.M, N = h.N; Blooms.lift(u.uClip.value, _vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), h, q.sway[0]); u.uFade.value = o.fade; q.H.forEach((v, i) => u.uPhase.value[i].set(...v)); u.uBreeze.value.set(q.g[0], q.g[1]);
-    for (let k = 0; k < GIVES; k++) { const a = q.gives[0][k], b = q.gives[1][k], who = a ?? b; u.uGiveId.value[k].set(who ? who.id : -9, who ? who.petal : -9); u.uGive.value[k].set(...(a ? [...a.W, a.A] : [0, 0, 0, 0])); u.uGive.value[k + GIVES].set(...(b && b.id === who.id && b.petal === who.petal ? [...b.W, b.A] : [0, 0, 0, 0])); }
+    const both = q.both ??= pairs(...q.gives); for (let k = 0; k < GIVES; k++) { const g = both[k]; u.uGiveId.value[k].set(g ? g[0].id : -9, g ? g[0].petal : -9); for (const i of [0, 1]) { const x = g?.[i + 1]; u.uGive.value[k + i * GIVES].set(...(x ? [...x.W, x.A] : [0, 0, 0, 0])); } }
     u.uMat.value.set(M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]); u.uTurn.value.set(N[0], N[3], N[6], N[1], N[4], N[7], N[2], N[5], N[8]); u.uAt.value.set(h.at[0] + q.sway[0][0], h.at[1] + q.sway[0][1], h.at[2] + q.sway[0][2]);
     if (o.material !== this.mat.shadow) { Blooms.lift(u.uNow.value, frame.uCurVP.value, h, q.sway[0]); Blooms.lift(u.uWas.value, frame.uPrevVP.value, h, q.sway[1]); u.uTint.value.set(...h.tint, aged(h.age)); u.uHead.value.set(h.phase, h.r * 208, h.ao); }
     o.material.uniformsNeedUpdate = true;

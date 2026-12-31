@@ -104,9 +104,9 @@ export class Swarm {
     const L = T.legs[i], p = along(L, t), k = ramp(L.T[0], L.T[L.T.length - 1], t), w = L.a && k < 1 ? this.sway(L.a.b, t) : null, z = L.b && k > 0 ? this.sway(L.b.b, t) : null; for (let j = 0; j < 3; j++) p[j] += (w ? w[j] * (1 - k) : 0) + (z ? z[j] * k : 0); return p;
   }
   pose(T, t) {
-    const S = T.stops; let i = 0; while (i < S.length && t > S[i].until) i++; const s = S[i], C = this.path(T, t), on = (z, u) => { const q = this.sits(z, u); return frameOn(q.n, q.y); }; if (s && t >= s.from) return { C, A: on(s, t), air: 0, stop: i };
+    const S = T.stops; let i = 0; while (i < S.length && t > S[i].until) i++; const s = S[i], C = this.path(T, t), on = (z, u) => { const q = this.sits(z, u); return frameOn(q.n, q.y); }; if (s && t >= s.from) return { C, A: on(s, t), air: 0, stop: i, nose: 0, lean: 0, push: 0 };
     const L = T.legs[i], h = 0.005, H = 0.014, P = u => this.path(T, max(T.legs[0].T[0], min(T.legs.at(-1).T.at(-1), u))), a = P(t - h), b = P(t + h), p0 = P(t - H), p2 = P(t + H), q = hold(this.look(L, t), b.map((x, k) => (x - a[k]) / 2 / h), p0.map((x, k) => (x + p2[k] - 2 * C[k]) / H / H));
-    let A = q.A; if (L.a && t < L.T[0] + 0.16) A = slerp(on(L.a, L.a.until), A, ramp(0, 0.16, t - L.T[0])); if (L.b && t > L.b.from - 0.16) A = slerp(A, on(L.b, L.b.from), ramp(-0.16, 0, t - L.b.from)); return { C, A, air: 1, stop: i };
+    let A = q.A; if (L.a && t < L.T[0] + 0.16) A = slerp(on(L.a, L.a.until), A, ramp(0, 0.16, t - L.T[0])); if (L.b && t > L.b.from - 0.16) A = slerp(A, on(L.b, L.b.from), ramp(-0.16, 0, t - L.b.from)); return { C, A, air: 1, stop: i, nose: q.nose, lean: q.lean, push: q.push };
   }
 
   // ---- Who is seen from one place

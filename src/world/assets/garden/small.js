@@ -5,13 +5,17 @@
 //   small.perch, small.roost              the branch by Coit Tower and the bare top of the poplar by the Embarcadero (../trees/roost.js): seat(s, clock), birds([…]), see there
 //   small.flower({ at, clear })           the flower head round that place: frame(clock) -> { at, ahead, up }, the place itself as the wind carries it, in the axes of the city. clear: [[x, y, z], …], a way of a camera from which leaves and leafy shoots are kept away. remove() puts them back
 //   small.bee({ seed, load, path, sit })  a bee that does as it is told: set(clock) once a picture, at(clock), remove(), which gives the petal its dew back. See ./small/bee/act.js
+//   small.stage({ flower: [x, y, z], bee: seed, land, stay, kind })   one bee that comes down on the head nearest to that place and touches it at exactly that second of the city's clock (./small/bee/visit.js); the next one takes its place. null where no head stands
+//   small.frame('bee')                    that bee in this picture: { at, ahead, up }, right after update; null while it is not there
 // Everything is worked out from the clock and a chance number, nothing remembers the picture before.
 import { openPerch } from '../trees/perch.js';
 import { openRoost } from '../trees/roost.js';
+import { frame } from '../../../engine/materials.js';
 import { store } from './store.js';
 import { openBlooms } from './small/blooms.js';
 import { openFoliage } from './small/foliage.js';
 import { openBees } from './small/bee/draw.js';
+import { visit } from './small/bee/visit.js';
 import { openDew } from './small/dew.js';
 
 // What there is to open. One thing at a time is remembered, so that after a failure only that is fetched again
@@ -30,7 +34,9 @@ export class Small {
   async leave() { for (const p of this.asked) await p; for (const p of this.made.values()) (await p.catch(() => null))?.leave(); this.made.clear(); }
   flower({ at, clear = null }) { const B = this.blooms, h = B.round(at, 0.3)[0]?.[1], who = {}; if (clear) { this.ways.set(who, clear); this.free(); } return { head: h, remove: () => { if (this.ways.delete(who)) this.free(); }, frame: t => { const w = h ? B.sway(h, t) : [0, 0, 0]; return { at: [at[0] + w[0], at[1] + w[1], at[2] + w[2]], ahead: [0, 0, -1], up: [0, 1, 0] }; } }; }
   free() { this.foliage.clear(this.ways.size ? [...this.ways.values()] : null, 0.1); this.blooms.gone = this.foliage.gone; } // leaves stand aside for the ways that are asked for now, and for no other
-  bee(o) { const b = this.bees.add(o), a = b.act, off = b.remove; if (a.seat) { this.dew.dry(b, a.seat.head, [0.15, 0.55, 1].map(s => a.body(a.end * s).C), 0.0062 * a.k); b.remove = () => { off(); this.dew.dry(b); }; } return b; } // no dew where it walks
-  update(dt, clock) { this.clock = clock; }
+  bee(o) { const b = this.bees.add(o), a = b.act, off = b.remove; if (a.seat) { this.dew.dry(b, a.seat.head, [a.up, a.down].flatMap(w => w ? [0.15, 0.55, 1].map(s => w.body(w.end * s).C) : []), 0.0062 * a.k); b.remove = () => { off(); this.dew.dry(b); }; } return b; } // no dew where it walks
+  stage({ flower, bee = 1, land, ...more }) { this.staged?.remove(); const v = visit(this.blooms, { flower, seed: bee, land, sun: frame.uSunDir.value.toArray(), ...more }); return this.staged = v && this.bee(v); }
+  frame(who) { return who === 'bee' && this.staged ? this.staged.at(this.clock) : null; }
+  update(dt, clock) { this.clock = clock; this.staged?.set(clock); }
 }
 let now = null; export const open = (sf, ...parts) => (now ??= new Small(sf)).open(...parts), close = async () => { const s = now; now = null; await s?.leave(); };
