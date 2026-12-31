@@ -157,8 +157,10 @@
     {"t":38.545,"at":[-302,162,-60],"look":[-5144.5,135,-1358.2],"lens":58,"f":0},
     {"t":40,"at":[-302,191,-60],"look":[-5144.5,214,-1358.2],"fill":120,"speed":0.5,"hour":9.1,"sun":179},
     {"t":40.662,"at":[-302,194,-60],"look":[-5144.5,214,-1358.2],"fill":112,"speed":0.5,"hour":9.4,"sun":179},
-    {"t":42.176,"at":[-302,195.2,-60],"look":[-5144.5,214,-1358.2],"fill":112,"speed":0.5,"sun":112,"hour":19.5836},
-    {"t":42.601,"at":[-302,195.6,-60],"look":[-5144.5,214,-1358.2],"fill":112,"hour":19.7088},
+    {"t":41.135,"at":[-302,194.4,-60],"look":[-5144.5,214,-1358.2],"fill":112,"speed":14},
+    {"t":41.797,"at":[-302,194.9,-60],"look":[-5144.5,214,-1358.2],"fill":112,"speed":14},
+    {"t":42.176,"at":[-302,195.2,-60],"look":[-5144.5,214,-1358.2],"fill":112,"speed":2,"sun":112,"hour":19.5836},
+    {"t":42.601,"at":[-302,195.6,-60],"look":[-5144.5,214,-1358.2],"fill":112,"speed":0.5,"hour":19.7088},
     {"t":43.169,"at":[-302,196,-60],"look":[-5144.5,214,-1358.2],"fill":112,"hour":19.7402},
     {"t":43.596,"at":[-302,196,-60],"look":[-5144.5,214,-1358.2],"fill":114,"speed":1,"hour":19.7612},
     {"t":44.074,"at":[-258,195,-33],"look":[-5144.5,214,-1358.2],"fill":170,"sun":112,"hour":19.7927},
@@ -224,8 +226,8 @@
     "evening": {"kind":"home","house":11669,"from":47.05,"to":51.365,"way":[[1171.8,38.6,851.7],[1171.8,34.8,851.7],[1171.8,31.1,851.7]],"homes":[{"home":6,"people":[{"age":10,"sex":1,"look":"Male_Child_01","tall":142,"does":"homework","at":"chair","near":[1170.91,38,850.5]},{"age":41,"sex":2,"look":"Female_Adult_05","does":"tutor","at":[1171.07,37.5,851.04],"faces":[1171.58,37.5,850.45],"clip":"over","on":{"table":0.75,"reach":0.5}},{"age":40,"sex":1,"look":"Male_Adult_09","does":"cook","at":"stove","near":[1172.08,38,851.43]}]},{"home":3,"people":[{"age":25,"sex":1,"look":"Male_Adult_10","does":"cards","at":"chair","near":[1171.57,34.2,852.95]},{"age":58,"sex":2,"look":"Female_Adult_09","does":"cards","at":"chair","near":[1171.66,34.2,853.5]},{"age":22,"sex":2,"look":"Female_Adult_03","does":"cards","at":"chair","near":[1172.41,34.2,853.92]},{"age":64,"sex":1,"look":"Male_Adult_05","does":"cards","at":"chair","near":[1172.14,34.2,852.31]}]},{"home":0,"people":[{"age":73,"sex":2,"look":"Business_Female_02","does":"watch","at":"tvsofa","clip":"nod","near":[1172.04,30.5,850.75]},{"age":78,"sex":1,"look":"Business_Male_07","does":"fold","at":[1173.08,30,852.78],"faces":[1173.87,30,852.65],"clip":"fold","on":{"table":0.75,"reach":0.38}}]},{"home":8,"people":[]}]}
   },
   "shots": [
-    {"name":"The eye","length":9.885,"day":179,"hour":5.87,"through":true,"fade":{"in":0.25}},
-    {"name":"Lombard Street","length":30.777,"day":179,"hour":8.27,"through":true},
+    {"name":"The eye","length":7.017,"day":179,"hour":5.87,"through":true,"fade":{"in":0.25}},
+    {"name":"Lombard Street","length":33.645,"day":179,"hour":8.2,"through":true},
     {"name":"A day","length":5.135,"day":179,"hour":20.8,"through":true},
     {"name":"Lanterns","length":14.203,"day":190,"hour":20.97,"fade":{"out":0.3},"events":[{"t":11.503,"say":"© OpenStreetMap contributors, City and County of San Francisco, USGS","place":"corner","for":2.5,"size":0.55}]}
   ]

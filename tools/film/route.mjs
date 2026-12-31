@@ -119,8 +119,10 @@ at(39.4, [-302, 162, -60], [-5144.5, 135, -1358.2], { lens: 58, f: 0 });
 at(41.0, [-302, 191, -60], T, { fill: 120, speed: .5, hour: 9.1, sun: 179 });
 at(41.7, [-302, 194, -60], T, { fill: 112, speed: .5, hour: 9.4, sun: 179 });
 // The sun runs through the day and goes down exactly behind the tower, as it does on 22 April and 20 August: half a degree wide, it fills most of this picture. It runs slower the lower it stands, and is itself again before the lens sees the city
-at(43.3, [-302, 195.2, -60], T, { fill: 112, speed: .5, sun: 112, hour: down(2.1, 112) });
-at(43.75, [-302, 195.6, -60], T, { fill: 112, hour: down(.66, 112) });
+at(42.2, [-302, 194.4, -60], T, { fill: 112, speed: 14 });  // the fog runs with the day
+at(42.9, [-302, 194.9, -60], T, { fill: 112, speed: 14 });
+at(43.3, [-302, 195.2, -60], T, { fill: 112, speed: 2, sun: 112, hour: down(2.1, 112) });
+at(43.75, [-302, 195.6, -60], T, { fill: 112, speed: .5, hour: down(.66, 112) });
 at(44.35, [-302, 196, -60], T, { fill: 112, hour: down(.3, 112) });
 at(44.8, [-302, 196, -60], T, { fill: 114, speed: 1, hour: down(.06, 112) });
 at(45.3, [-258, 195, -33], T, { fill: 170, sun: 112, hour: down(-.3, 112) });
@@ -232,8 +234,8 @@ const cast = {
     { home: 8, people: [] }] }, // above on the right only a strip of a room lies behind the pane: it stays dark
 };
 const shots = [
-  { name: 'The eye', length: clock(10.1), day: 179, hour: 5.87, through: true, fade: { in: .25 } },
-  { name: 'Lombard Street', length: +(clock(41.7) - clock(10.1)).toFixed(3), day: 179, hour: 8.27, through: true },
+  { name: 'The eye', length: clock(7.05), day: 179, hour: 5.87, through: true, fade: { in: .25 } }, // changes while the lens turns through the trees: the light is still that of the first hour, but below it is a morning with people on their way to work and tai chi in Washington Square
+  { name: 'Lombard Street', length: +(clock(41.7) - clock(7.05)).toFixed(3), day: 179, hour: 8.2, through: true },
   { name: 'A day', length: +(clock(47.1) - clock(41.7)).toFixed(3), day: 179, hour: 20.8, through: true },
   { name: 'Lanterns', length: +(60 - clock(47.1)).toFixed(3), day: 190, hour: 20.97, /* a Saturday: half as many people again on Grant Avenue as on the Tuesday */ fade: { out: .3 }, events: [{ t: +(57.3 - clock(47.1)).toFixed(3), say: '© OpenStreetMap contributors, City and County of San Francisco, USGS', place: 'corner', for: 2.5, size: .55 }] },
 ];
