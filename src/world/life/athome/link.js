@@ -12,6 +12,8 @@ import { evening, serve, told } from './shops.js';
 const mix = (...a) => { let h = 2166136261; for (const v of a) { h ^= v | 0; h = Math.imul(h, 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; } return (h >>> 0) / 4294967296; };
 const BEDROOM = /^(bed|guest)/, WET = /bath|wc/, PRIVATE = new Set([DO.phone, DO.read, DO.desk, DO.write, DO.rest, DO.lie, DO.stretch, DO.yoga, DO.call, DO.nap, DO.play, DO.fold]), TOGETHER = new Set([DO.homework, DO.tutor, DO.eat, DO.talk, DO.cards, DO.watch, DO.toys, DO.mind, DO.feed, DO.help, DO.coffee]), FLOOR = /^(floor|play|tvfloor|open)$/;
 const MORNING = 7.5 * 3600, BREW = 420, SPRAWL = .4; // until half past eleven; seconds it takes to make a cup; how many of those who have the television to themselves lie down before it
+// By day, from seven to half past seven, whoever has time gets up now and then, about every EVERY seconds, and looks out of a window for some minutes, in the morning with a cup in the hand.
+const IDLE = new Set([DO.rest, DO.read, DO.phone, DO.desk, DO.write, DO.watch, DO.coffee, DO.stand, DO.lie, DO.call, DO.clean]), DAY = [3 * 3600, 15.5 * 3600], EVERY = 4500, GLANCE = [360, 780], EARLY = ['drink', 'look', 'drink', 'crossed'], LATER = ['look', 'drink', 'crossed', 'look', 'phone'];
 // Who does things together: children at play and whoever minds them are one group.
 const kindOf = d => d === DO.mind || d === DO.toys ? DO.toys : d === DO.tutor ? DO.homework : d === DO.help ? DO.talk : d === DO.feed ? DO.eat : d;
 
@@ -68,7 +70,15 @@ function live(places, h, family, number, day) {
     if (!best) { put(w, from, until, d, null, null).lost = true; continue; }
     const [q, clips] = best; put(w, from, until, d, q, clips[Math.floor(mix(x.p, d, day, 7) * clips.length)], group);
   }
-  for (const x of people) x.stays.sort((a, b) => a.from - b.from); return { id: h.id, family: number, people };
+  for (const x of people) x.stays.sort((a, b) => a.from - b.from);
+  // Their seat stays theirs meanwhile. Best is a window without a net, to the street, in the room they are in; nobody goes where somebody sleeps or into the bedroom of others. The people of a film do what they were told and nothing else.
+  const views = number < 0 ? [] : Q.filter(q => q.kind === 'view' && q.clear > .2 && !WET.test(rooms.get(q.room).name)); if (views.length) people.forEach((x, w) => {
+    if (x.age < 5) return; const all = []; for (const s of x.stays) { all.push(s); if (!s.q || s.q.kind === 'view' || !IDLE.has(s.do)) continue; const a = Math.max(s.from, DAY[0]), b = Math.min(s.until, DAY[1]), n = Math.floor((b - a) / EVERY + mix(x.p, s.from, day, 5)), part = (b - a) / n;
+      for (let k = 0; k < n; k++) { const long = GLANCE[0] + (GLANCE[1] - GLANCE[0]) * mix(x.p, s.from, k, day, 6); if (part < long + 120) break; const from = Math.round(a + part * k + (part - long) * mix(x.p, s.from, k, day, 7)), until = Math.round(from + long); let best = null, cost = 1e9; for (const q of views) { const owners = people.filter(y => y.nest?.q.room === q.room && !y.guest), c = (q.room === s.q.room ? 0 : 4) + (1 - q.clear) * 8 + (q.front ? 0 : 3) + (!owners.length || owners.includes(x) ? 0 : owners.some(y => y.kin && x.kin) ? 6 : 1e9) + mix(x.p, q.id, k, day) * 4; if (c >= cost || clash(q, q.take, from, until, w) || busy.some(e => e.q.room === q.room && e.who !== w && e.from < until && e.until > from && (e.do === DO.sleep || e.do === DO.inbed || e.do === DO.nap))) continue; cost = c; best = q; }
+        if (!best) continue; const clips = from < 6.5 * 3600 ? EARLY : LATER, last = all.pop(), look = { from, until, do: DO.look, q: best, clip: clips[Math.floor(mix(x.p, from, day, 8) * clips.length)], part: 0, group: 0 }; if (from > last.from) all.push({ ...last, until: from }); all.push(look); if (until < last.until) all.push({ ...last, from: until }); busy.push({ from, until, q: best, take: best.take, who: w, do: DO.look, group: 0 }); if (until >= last.until) break; }
+    } x.stays = all;
+  });
+  return { id: h.id, family: number, people };
 }
 
 // Who sleeps where, for the whole day: couples in a wide bed, the old before the young, everybody else in a bed of their own as long as there are any, then children two in a wide bed, then the sofa, a bed on the floor, and at last whoever still has room beside them.

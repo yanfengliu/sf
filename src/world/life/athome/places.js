@@ -11,7 +11,7 @@
 // Kinds: chair (at a table), beside (standing next to a chair at a table, for whoever leans over somebody who sits there), desk, sofa, arm, windowseat, tvsofa, tvarm (the same, facing the television), sofabed (lying on the sofa), bed, edge (sitting on the side of a bed), bedside, stove, brew (where coffee is made by hand), counter, sink, basin, tub, washer, bench, piano, closet, view (at a window), plant, play, open, floor, tvfloor, spot, pallet (a bed on the floor).
 // Pure, no three.js. Sizes of the furniture are those of ../../interiors/pieces.js.
 import { holds } from '../../interiors/shape.js';
-import { toWorld } from '../../interiors/inside.js';
+import { toWorld } from '../../interiors/inside.js'; import { chanceOf, netBehind } from '../../interiors/looks.js';
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1], side = n => [n[1], -n[0]], go = (p, n, d) => [p[0] + n[0] * d, p[1] + n[1] * d];
 export const HARD = p => !p.flat && p.h > 60 && (p.y ?? 0) < 1500 && !/^(curtain|picture|plate|detector|uppers|clock|hooks|extinguisher|duct|vent|exit|sign)$/.test(p.kind) && !(p.kind === 'lamp' && (p.y ?? 0) > 1200); // what stands in the way of somebody on the floor
@@ -37,6 +37,8 @@ export function sizes(clip, q) {
 }
 
 // Is there room on top of a piece to fold the washing: a metre beside each other for heap, cloth and pile, or sixty centimetres square, where heap and pile lie behind the cloth (../../assets/folk/act/linen.js)? Not on a wardrobe, not on a bed.
+// How well somebody who stands at a window can look out, and can be seen: 1 a bare pane or a blind that ends above their eyes, .3 through a net or slats, 0 not at all. The shares of the curtains are those of light() in ../../interiors/cell.js.
+const clear = ({ win: { cover = 0, seed = 0 }, sill, head }) => { const c = chanceOf(seed, 1); return cover === 2 && !netBehind(seed) ? .72 - .42 * c : cover === 3 ? +(head - (head - sill) * (.18 + .72 * c) > 1720) : cover === 0 ? 1 : cover < 5 ? .3 : 0; };
 const spread = p => (p.h < 650 || p.h > 1100 ? undefined : p.w >= 1000 && p.d >= 400 ? 'wide' : p.w >= 600 && p.d >= 600 ? 'deep' : undefined);
 
 export function placesOf(L) {
@@ -86,7 +88,7 @@ export function placesOf(L) {
       else if (p.kind === 'piano') { const at = go(p.at, p.n, p.d / 2 + 300); if (free(at, [p]) > 60) add('piano', at, [-p.n[0], -p.n[1]], { up: .48, piece: p, foot: go(at, p.n, 450), top: .72, edge: .3, back: 0 }); }
       else if (p.kind === 'plant') { const d = [[0, 1], [1, 0], [0, -1], [-1, 0]].map(v => [free(go(p.at, v, 620), null), v]).sort((a, b) => b[0] - a[0])[0]; if (d[0] > 200) add('plant', go(p.at, d[1], 620), [-d[1][0], -d[1][1]], { piece: p }); }
     }
-    for (const s of room.w.segs) for (const w of s.wins) { if (w.win.i === undefined || w.head < 1500 || w.sill > 1450 || w.s1 - w.s0 < 380) continue; const m = go(s.a, s.t, (w.s0 + w.s1) / 2); for (const d of [520, 620, 420, 760, 900]) { const at = go(m, s.n, d); if (free(at) < 200) continue; add('view', at, [-s.n[0], -s.n[1]], { win: w.win.i }); break; } }
+    for (const s of room.w.segs) for (const w of s.wins) { if (w.win.i === undefined || w.head < 1500 || w.sill > 1450 || w.s1 - w.s0 < 380) continue; const m = go(s.a, s.t, (w.s0 + w.s1) / 2); for (const d of [520, 620, 420, 760, 900]) { const at = go(m, s.n, d); if (free(at) < 200) continue; add('view', at, [-s.n[0], -s.n[1]], { win: w.win.i, clear: clear(w), front: s.n[1] > .5 }); break; } }
     // Free floor, the roomiest first, a good step apart and clear of the doors: to sit on (half a metre all round) or to stand.
     const b = room.loops.flat().reduce((q, v) => [Math.min(q[0], v[0]), Math.min(q[1], v[1]), Math.max(q[2], v[0]), Math.max(q[3], v[1])], [1e9, 1e9, -1e9, -1e9]), seen = [], mid = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; if (/closet|store|garage/.test(room.name)) continue;
     for (let x = b[0] + 150; x < b[2]; x += 220) for (let z = b[1] + 150; z < b[3]; z += 220) { const p = [x, z], c = free(p); if (c > 230) seen.push([Math.min(c, 700) - 200 * Math.max(0, 1 - Math.min(...room.doors.map(d => Math.hypot(d[0] - x, d[1] - z)), 1e9) / 800), p, c]); } seen.sort((p, q) => q[0] - p[0]);
