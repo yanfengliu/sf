@@ -9,6 +9,7 @@ import { marker } from '../regions.js';
 import { unpack } from '../pack.js';
 import { shopTable } from '../buildings/shops.js';
 import { Away, balls } from '../buildings/parted.js';
+import { away, wise } from '../buildings/near.js';
 import { doors } from '../buildings/swing.js';
 import { towersOf } from '../buildings/towers.js';
 
@@ -100,10 +101,10 @@ export class Town {
   sees(eye) { return !this.south && this.whole && (eye.z > 3600 || eye.y > 150); }
   more(now) { return this.south ??= (async () => { await this.whole; const n = this.T.n, lot = await this.lot(SOUTH.map(k => ({ sections: [k], first: n }))); if (now) this.put(lot, this.tiles(lot, new THREE.BufferAttribute(lot.idx, 1), 1)); else await this.late(lot); this.T.n = n; })().catch(e => console.error('[houses] south of the city', e)); }
   async awaited() { let on = true; this.more(true).then(() => { on = false; }); while (on) { trickle(this.engine).flush(); await new Promise(r => setTimeout(r, 4)); } }
-  gap(k, eye) { const q = k * 4, b = this.ball; return Math.hypot(b[q] - eye.x, b[q + 1] - eye.y, b[q + 2] - eye.z) - b[q + 3]; }
+  gap(k, eye) { const q = k * 4, b = this.ball; if (wise(eye)) return away(eye, b[q], b[q + 1], b[q + 2], b[q + 3]); return Math.hypot(b[q] - eye.x, b[q + 1] - eye.y, b[q + 2] - eye.z) - b[q + 3]; }
 
   // ---- in full around the camera: blocks within BLOCK metres, single houses nearer still
-  want(q, j, eye) { const b = q.ball, o = j * 4, z = this.zoom, d = Math.hypot(b[o] - eye.x, b[o + 1] - eye.y, b[o + 2] - eye.z) - b[o + 3] * 0.8, cur = q.lod[j]; return d < NEAR * z * (cur === 0 ? KEEP : 1) ? 0 : d < MID * z * (cur < 2 ? KEEP : 1) ? 1 : 2; }
+  want(q, j, eye) { const b = q.ball, o = j * 4, z = this.zoom, d = wise(eye) ? away(eye, b[o], b[o + 1], b[o + 2], b[o + 3] * 0.8) : Math.hypot(b[o] - eye.x, b[o + 1] - eye.y, b[o + 2] - eye.z) - b[o + 3] * 0.8, cur = q.lod[j]; return d < NEAR * z * (cur === 0 ? KEEP : 1) ? 0 : d < MID * z * (cur < 2 ? KEEP : 1) ? 1 : 2; }
   wide(k) { return BLOCK * this.fine[k] * this.zoom * (this.held.has(k) ? KEEP : 1); }
   send(key, job, msg) {
     this.asked.set(key, job);
@@ -132,14 +133,14 @@ export class Town {
     const todo = [], z = this.zoom; for (const k of [...this.held.keys()]) if (this.gap(k, eye) > this.wide(k)) this.leave(k);
     // Reject blocks beyond the detail radius on either map axis. Keep the
     // same 3D distance for transitions at the edge and for ordering requests.
-    const b = this.ball;
+    const b = this.ball, far = wise(eye);
     for (let k = 0, n = this.runs.length; k < n; k++) {
       const q = k * 4, reach = BLOCK * this.fine[k] * z, r = reach + b[q + 3];
-      if (Math.abs(b[q] - eye.x) > r || Math.abs(b[q + 2] - eye.z) > r) continue;
+      if (!far && (Math.abs(b[q] - eye.x) > r || Math.abs(b[q + 2] - eye.z) > r)) continue;
       const g = this.gap(k, eye);
       if (g < reach && !this.held.has(k) && !this.asked.has(k)) todo.push([g, k, -1, 2]);
     }
-    for (const q of this.held.values()) { const far = this.gap(q.k, eye) > MID * z * KEEP; if (far && !q.near.size) continue; for (let j = 0; j < q.house.length; j++) { const w = far ? 2 : this.want(q, j, eye); if (w === q.lod[j]) continue; if (w === 2) this.plain(q, j); else if (!this.asked.has(-1 - q.house[j])) todo.push([Math.hypot(q.ball[j * 4] - eye.x, q.ball[j * 4 + 2] - eye.z), q.k, j, w]); } }
+    for (const q of this.held.values()) { const far = this.gap(q.k, eye) > MID * z * KEEP; if (far && !q.near.size) continue; for (let j = 0; j < q.house.length; j++) { const w = far ? 2 : this.want(q, j, eye); if (w === q.lod[j]) continue; if (w === 2) this.plain(q, j); else if (!this.asked.has(-1 - q.house[j])) todo.push([wise(eye) ? away(eye, q.ball[j * 4], q.ball[j * 4 + 1], q.ball[j * 4 + 2]) : Math.hypot(q.ball[j * 4] - eye.x, q.ball[j * 4 + 2] - eye.z), q.k, j, w]); } }
     const work = this.missed?.size ? this.retry(todo) : todo;
     work.sort((a, b) => a[0] - b[0]); for (const [, k, j, lod] of work) { if (this.asked.size >= room) break; if (j < 0) this.send(k, k, { cell: k, T: part(this.T, ...this.runs[k]) }); else { const i = this.held.get(k).house[j]; this.send(-1 - i, [k, j], { house: i, lod, T: part(this.T, i, i + 1) }); } }
   }

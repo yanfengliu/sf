@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { houseMaterial } from './material.js';
 import { Tiles, Pages, release, merge } from '../../engine/batch.js';
-import { ASIDE, MID, KEEP, ballOf, level, shown } from './near.js';
+import { ASIDE, MID, KEEP, away, ballOf, level, shown, wise } from './near.js';
 import { lettersReady } from './type/sheet.js';
 import { unpack } from '../pack.js';
 import { shopTable } from './shops.js';
@@ -44,6 +44,7 @@ export class Houses {
   want(i, eye) {
     // Even a house keeping its current detail must fit within this reach.
     const q = i * 4, b = this.ball, x = b[q] - eye.x, z = b[q + 2] - eye.z, radius = b[q + 3];
+    if (wise(eye)) return level(away(eye, b[q], b[q + 1], b[q + 2], radius * 0.8), this.zoom, this.level[i]);
     const reach = MID * this.zoom * KEEP + radius;
     if (Math.abs(x) > reach || Math.abs(z) > reach) return 2;
     return level(Math.hypot(x, b[q + 1] - eye.y, z) - radius * 0.8, this.zoom, this.level[i]);
@@ -58,7 +59,7 @@ export class Houses {
   panes(i, k, away) { return this.away.turn(this.pages, this.near.get(i), i, k, away); }
   // What is missing, nearest first, to whichever helper has least to do.
   plan(eye, room) {
-    const todo = []; for (let i = 0; i < this.n; i++) { const w = this.want(i, eye); if (w === this.level[i]) continue; if (w === 2) { if (!this.busy(i)) this.drop(i); continue; } if (!this.asked.has(i)) { const q = i * 4; if (this.view && !shown(this.view, this.ball[q], this.ball[q + 2], this.ball[q + 3] + ASIDE)) continue; todo.push([w * 1e4 + Math.hypot(this.ball[q] - eye.x, this.ball[q + 2] - eye.z), i, w]); } }
+    const todo = []; for (let i = 0; i < this.n; i++) { const w = this.want(i, eye); if (w === this.level[i]) continue; if (w === 2) { if (!this.busy(i)) this.drop(i); continue; } if (!this.asked.has(i)) { const q = i * 4; if (this.view && !shown(this.view, this.ball[q], this.ball[q + 2], this.ball[q + 3] + ASIDE)) continue; todo.push([w * 1e4 + (wise(eye) ? away(eye, this.ball[q], this.ball[q + 1], this.ball[q + 2]) : Math.hypot(this.ball[q] - eye.x, this.ball[q + 2] - eye.z)), i, w]); } }
     todo.sort((a, b) => a[0] - b[0]); for (const [, i, lod] of todo) { if (this.asked.size >= room) break; let w = this.workers[0]; for (const v of this.workers) if (v.jobs < w.jobs) w = v; w.jobs++; this.asked.set(i, lod); w.postMessage({ i, lod }); }
   }
   // From now on whatever is near, on all sides.
