@@ -6,7 +6,7 @@ A film is a plan: shots, camera points, a lens, the speed of time and events. Th
 
 1. Press V. The film desk opens at the bottom.
 2. Move to a view you like and press K. The view becomes a camera point. Move on, press K again: the camera glides from one to the other. A point lands where the film stands, or three seconds after the last one.
-3. P plays the film. A pause shows the picture exactly as it will be in the file. Esc, or simply moving, gives the camera back to you.
+3. P plays the film. A film of one take first runs through once behind a black sheet, so that nothing has to be built or fetched in the middle of it: half a minute to some minutes, and "Play at once" skips it. A pause shows the picture exactly as it will be in the file. Esc, or simply moving, gives the camera back to you.
 4. Click a dot to change its second, lens, aperture, sharpness, speed of time, lean or brightness. Click a shot to change its length, time of day, day, fades, words, fog, or what has to pass by.
 5. "Record video" writes an MP4 (H.264) into your downloads. "Save" keeps the plan as a file that "Open" and `tools/film.mjs` read. The page remembers the last plan by itself.
 

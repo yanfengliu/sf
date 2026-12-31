@@ -71,7 +71,7 @@ export class Film {
       const t = t0 + k * AHEAD / 8, p = F.take ? F.at(t) : q; if (t > p.start + p.length + 1e-6) break; const u = t - p.start; let v; try { v = view(F, p, u, this.cast?.frames(p.since + p.world(u))); } catch { break; /* tied to somebody who is not there */ }
       if (k && hypot(v.at[0] - last[0], v.at[1] - last[1], v.at[2] - last[2]) > 6) also.push(last = v.at); if (k < 5 && (!long || v.fov < long.fov * 0.98)) long = v;
     }
-    if (also.length) { eye.also = also; if (this.rough) eye.haste = 1 + min(3, hypot(also.at(-1)[0] - x, also.at(-1)[1] - y, also.at(-1)[2] - z) / AHEAD / 60); } /* a draft does without the detail that a rush blurs anyway */ const k = zoomOf(this.e.camera.fov) / zoom(long.fov); if (k < 0.98) { const d = long.look.map((c, i) => c - long.at[i]), l = hypot(...d) || 1; eye.lens = { u: d.map(c => c / l), wide: tan(long.fov * D / 2) * hypot(1, F.aspect) * 1.15, k }; } this.sf.eye = eye;
+    if (also.length) { eye.also = also; if (this.rough || this.live) eye.haste = 1 + min(3, hypot(also.at(-1)[0] - x, also.at(-1)[1] - y, also.at(-1)[2] - z) / AHEAD / 60); } /* a draft and a film that is only played do without the detail that a rush blurs anyway */ const k = zoomOf(this.e.camera.fov) / zoom(long.fov); if (k < 0.98) { const d = long.look.map((c, i) => c - long.at[i]), l = hypot(...d) || 1; eye.lens = { u: d.map(c => c / l), wide: tan(long.fov * D / 2) * hypot(1, F.aspect) * 1.15, k }; } this.sf.eye = eye;
   }
   // exact: for a finished picture, which has the time to work out all light that comes back from ground and walls
   light(q, s, all = false, exact = false) {
@@ -108,9 +108,16 @@ export class Film {
   async prelight({ from = 0, to = Infinity, say, stop, keep = from <= 0 && to >= this.F.length } = {}) {
     const P = this.plan; if (!P.camera || P.light?.of === mark(P)) return false; this.iris = null; const rows = await this.meter({ from: max(0, from - 1), to: min(this.F.length, to + 1), say, stop }); if (!rows.length || stop?.now) return false; /* half a measurement would hold the light of its last second to the end of the film */ const light = { of: mark(P), V: even(rows) }; if (keep) P.light = light; this.iris = irisOf({ light }); return true;
   }
+  // Before a film of one take runs in the page for the first time, the city goes through it once in single pictures, `every` seconds apart and as large as they will be seen, behind a black sheet. Then the shaders it needs are built, whatever it shows has been fetched, eyes mirror their surroundings and the light of every moment is known. Without that the page stands still for seconds wherever something appears for the first time.
+  async rehearse({ every = 0.5, say, stop = {} } = {}) {
+    const P = this.plan; if (!P.camera) return true; const of = mark(P), a = this.F.aspect, k = min(globalThis.devicePixelRatio ?? 1, 2), size = [min(innerWidth, innerHeight * a), min(innerHeight, innerWidth / a)].map(v => max(2, round(v * k / 2) * 2)); this.veil(); this.iris = null;
+    const rows = await this.meter({ every, size, say, stop }); if (this.plan !== P || !this.on || stop.now) { if (this.plan === P) this.iris = irisOf(P); return false; } this.iris = irisOf(P.light?.of === of ? P : { light: { of, V: even(rows) } }); return true;
+  }
+  veil() { const c = this.sheet; if (!c) return; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); this.painted = true; }
   // The picture has the shape of the film, whatever the window looks like.
   fit(size = null) { const a = this.F.aspect, [w, h] = size ?? [min(innerWidth, innerHeight * a), min(innerHeight, innerWidth / a)].map(round); this.sf.frame = size ? [w, h, 1] : [w, h]; if (size) this.e.scale = 1; this.sf.resize(); document.body.classList.add('film'); document.body.style.setProperty('--shape', a); }
-  play() { this.playing = true; this.message = null; if (!this.on || !this.q || this.stale && !this.busy || this.t >= this.F.length - 1e-3) this.go(this.t >= this.F.length - 1e-3 ? 0 : this.t).catch(e => this.trouble(e)); this.onChange?.(); }
+  // t: from which second on; left out: from where it stands
+  play(t = null) { this.playing = true; this.message = null; const at = t ?? (this.t >= this.F.length - 1e-3 ? 0 : this.t); if (t !== null || !this.on || !this.q || this.stale && !this.busy || at !== this.t) this.go(at).catch(e => this.trouble(e)); this.onChange?.(); }
   pause() { this.playing = false; this.onChange?.(); }
   // Back to the page as it was.
   close(back = true) {

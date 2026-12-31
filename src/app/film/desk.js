@@ -42,7 +42,7 @@ export class Desk {
   kept() { try { return JSON.parse(localStorage.getItem(KEEP)); } catch { return null; } }
   where(name) { return Object.keys(FILMS).find(k => k.endsWith(`/${name}.json`)); }
   async open(name) { if (name === '') return; const k = this.where(name); if (k) this.use(clone(await FILMS[k]())); }
-  use(plan) { this.film.pause(); this.plan = plan; this.shot = 0; this.point = this.event = null; this.past = []; this.apply(); }
+  use(plan) { this.film.pause(); this.fresh = true; this.plan = plan; this.shot = 0; this.point = this.event = null; this.past = []; this.apply(); }
   // Every change goes through here: it is remembered, and the film is worked out anew. False when the plan would not work.
   change(run) { this.past.push(JSON.stringify(this.plan)); if (this.past.length > 60) this.past.shift(); run(this.plan); return this.apply(); }
   undo() { const s = this.past.pop(); if (!s) return; this.plan = JSON.parse(s); this.apply(); }
@@ -64,7 +64,12 @@ export class Desk {
   }
 
   // ---- playing
-  toggle() { const f = this.film; if (!this.plan.shots.length || f.recording) return; if (f.playing) { f.pause(); this.stood = f.n; if (!f.busy) f.still().catch(e => f.trouble(e)); } else { if (!f.on) f.t = this.head0 ?? f.t; f.play(); } this.stir(); this.show(); }
+  toggle() { const f = this.film; if (!this.plan.shots.length || f.recording) return; if (f.playing) { f.pause(); this.stood = f.n; if (!f.busy) f.still().catch(e => f.trouble(e)); } else { if (!f.on) f.t = this.head0 ?? f.t; if (this.fresh && this.plan.camera) this.ready(f.t); else f.play(); } this.stir(); this.show(); }
+  // Once after a film of one take has been opened, the city goes through it unseen. Whoever is in a hurry starts at once, and sees it stop wherever something is new.
+  async ready(from) {
+    const f = this.film, stop = this.stop = {}, bar = el('progress', { max: 1, value: 0 }), left = el('output', { textContent: 'Getting the film ready' }), done = () => { this.panel = null; this.busyRow = null; this.show(); }; this.fresh = false; this.panel = 'busy'; this.busyRow = [bar, left, this.b('Play at once', () => { stop.now = true; })]; this.show();
+    try { await f.rehearse({ stop, say: (d, n, s) => { bar.value = d / n; left.textContent = `Getting the film ready, ${s < 90 ? `${round(s)} seconds left` : `${round(s / 60)} minutes left`}`; } }); done(); if (f.on) { f.play(from); this.show(); this.stir(); } } catch (e) { done(); f.trouble(e); }
+  }
   // The camera goes back to whoever holds the mouse, right where the film stands.
   release() { const f = this.film; if (!f.on || f.recording) return; this.head0 = f.t; this.stood = f.n; f.close(false); this.show(); }
   async go(t) { const f = this.film; f.pause(); this.head0 = t; this.at(t); try { if (await f.go(t)) { this.stood = f.n; await f.still(); } } catch (e) { f.trouble(e); } }
