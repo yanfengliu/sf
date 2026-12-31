@@ -30,6 +30,8 @@ try {
     const { I, mail, step } = city(); I.openings.set(0, 18).clear(0); step(); assert.equal(mail.length, 0, 'a room is made anew for nothing'); }
   { // A second window is opened while the first is on its way.
     const { I, r, answer, step, rest } = city(); I.openings.set(0, 18); step(); I.openings.set(0, 19, 0.5); answer(); rest(); assert.equal(r.air, '18:1:1:0 19:0.5:1:0'); }
+  { // A window named by a place: shut again under the same place, whether it is written as an object or as a list.
+    const { I, r, rest } = city(), p = { x: 3, y: 1.5, z: 0 }; I.openings.set(0, p); rest(); assert.equal(r.air, '19:1:1:0'); I.openings.clear(0, p); rest(); assert.equal(r.air, '', 'a window named by a place cannot be shut'); I.openings.set(0, [3, 1.5, 0]).clear(0, p); assert.equal(I.openings.wishes.get(0).size, 0); }
   console.log('Windows opened and shut in every order: passed.');
 } finally { if (saved === undefined) delete globalThis.Worker; else globalThis.Worker = saved; }
 function eyeBack(step) { step(-3); }

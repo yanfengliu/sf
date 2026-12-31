@@ -10,10 +10,12 @@
 import { SPELL, lowest, packed, unpacked } from './draught.js';
 import { netBehind } from './looks.js';
 
+// A window is meant by its number or by a place, [x, y, z] or { x, y, z }.
+const named = q => (typeof q !== 'object' ? q : (Array.isArray(q) ? q : [q.x, q.y, q.z]).join());
 export class Airing {
   constructor(it) { this.it = it; this.wishes = new Map(); }
-  set(i, which, k = 1, { lift = 1, up = 0 } = {}) { if (!this.wishes.has(i)) this.wishes.set(i, new Map()); this.wishes.get(i).set(Array.isArray(which) ? which.join() : typeof which === 'object' ? [which.x, which.y, which.z].join() : which, { which, k: Math.max(0, Math.min(1, k)), lift, u: ((up % SPELL) + SPELL) % SPELL }); this.tell(this.it.houses.get(i)); return this; }
-  clear(i, which) { const w = this.wishes.get(i); if (which === undefined) this.wishes.delete(i); else w?.delete(Array.isArray(which) ? which.join() : which); this.tell(this.it.houses.get(i)); return this; }
+  set(i, which, k = 1, { lift = 1, up = 0 } = {}) { if (!this.wishes.has(i)) this.wishes.set(i, new Map()); this.wishes.get(i).set(named(which), { which, k: Math.max(0, Math.min(1, k)), lift, u: ((up % SPELL) + SPELL) % SPELL }); this.tell(this.it.houses.get(i)); return this; }
+  clear(i, which) { const w = this.wishes.get(i); if (which === undefined) this.wishes.delete(i); else w?.delete(named(which)); this.tell(this.it.houses.get(i)); return this; }
   // All windows of a house that is there: [{ no, at: the middle of its opening, out: [x, z] the way out, room, name, k, lift }]
   windows(i) { const h = this.it.houses.get(i), out = []; for (const r of h?.rooms?.values() ?? []) for (const w of r.wins) if (w[6] !== undefined) out.push({ no: w[6], at: w.slice(0, 3), out: [w[3], w[4]], room: r.id, name: r.name, k: h.air?.get(w[6])?.k ?? 0, lift: h.air?.get(w[6])?.lift ?? 0 }); return out; }
   // Which window of a house that is there is meant: its line in the list of the room (cell.js, rooms), or null.
