@@ -6,6 +6,7 @@ export const PARTS = {
   washing: async (sf, soft) => { const { Yards } = await import('./assets/yards.js'), y = new Yards(sf.engine); if (!await y.open(undefined, { soft, ground: sf.groundAt, roofs: () => sf.roofs?.blocks })) return; sf.yards = y; return () => y.update(sf.time, sf.day, sf.engine.camera.position); },
   roofs: async sf => { await (await import('./assets/roofs.js')).open(sf, sf.engine); }, // chimneys, flues, skylights, terraces, cables and the surface of the roofs
   walls: async (sf, soft) => (await import('./buildings/walls.js')).open(sf, soft), // bricks one could touch, on the houses within some metres of the lens
+  bees: async sf => { const t = await (await import('./assets/garden/small/town.js')).town(sf); return (dt, clock) => t.update(dt, clock); }, // bees and bumblebees at the flower beds, now and then a butterfly
 };
 
 const nap = ms => new Promise(ok => setTimeout(ok, ms)), quiet = () => new Promise(ok => globalThis.requestIdleCallback ? requestIdleCallback(ok, { timeout: 2000 }) : setTimeout(ok, 20));
