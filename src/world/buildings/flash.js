@@ -3,8 +3,8 @@ const sat = v => Math.max(0, Math.min(1, v)), smooth = (a, b, v) => { const t = 
 // weathered() of the shader below once more, for whoever takes a house apart and has to know how two of its colours look beside each other (walls/cut.js). Red, green and blue, linear.
 export function weathered(c) { const l = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722, a = Math.max(...c) - Math.min(...c), yellow = smooth(0.02, 0.10, Math.min(c[0], c[1]) - c[2]), k = 1 + (0.50 + (-0.38 * smooth(0.34, 0.16, a) - 0.50) * yellow) * smooth(0.25, 0.6, l), d = 1 - 0.24 * smooth(0.30, 0.85, l); return c.map(v => Math.max(l + (v - l) * k, 0) * d); }
 export const FLASH = /* glsl */`
-const float BEHIND = 0.62; // how bright a blind or a curtain is that hangs behind a pane, beside one that hangs before it
-const float DRAWN = 0.42; // share of the blinds and curtains that people have drawn back by day
+const float BEHIND = 0.50; // how bright a blind or a curtain is that hangs behind a pane, beside one that hangs before it
+const float DRAWN = 0.56; // share of the blinds and curtains that people have drawn back by day
 uniform vec3 uPlainSun; // light of the sun without the gain of the night
 // Paint that has stood in the street for years: white is no longer white (seven tenths of the light at most), what is nearly white has lost its cream, other tints show more. Dark and strong colours stay as they are.
 vec3 weathered(vec3 c) { float l = lum(c), a = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)), yellow = smoothstep(0.02, 0.10, min(c.r, c.g) - c.b); return max(mix(vec3(l), c, 1.0 + mix(0.50, -0.38 * smoothstep(0.34, 0.16, a), yellow) * smoothstep(0.25, 0.6, l)), vec3(0.0)) * (1.0 - 0.24 * smoothstep(0.30, 0.85, l)); }
