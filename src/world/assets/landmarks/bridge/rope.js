@@ -1,6 +1,7 @@
 import { Geo } from '../mesh.js';
 import { STY, plain } from '../styles.js';
-import { BANDS, GG, HAND, HANGERS, IO, LG, MATT, NODES, RC, ROPE, TL, bandOf, cable, handRope, slope } from './plan.js';
+import { BANDS, GG, HAND, HANGERS, IO, LG, MATT, NODES, RC, ROPE, TL, bandOf, cable, slope } from './plan.js';
+import { handRope } from './work.js';
 import { bolt, box, carry, paint, spin } from './parts.js';
 
 // The cables of the Golden Gate Bridge from close by. Everything that comes again and again is made once and set in place many times (index.js): the skin of a cable between two hangers, the cast bands, the ropes that run over them in their grooves, the clamps below.

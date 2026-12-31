@@ -135,7 +135,7 @@ export function bayEast(ctx) {
 
 // ---- Golden Gate Bridge (1937) ----
 // Main span 1280 m, side spans 343 m, towers 227.4 m, cables 27.4 m apart, stiffening truss 7.6 m deep. Its numbers stand in bridge/plan.js, legs, struts and saddles are made in bridge/body.js, and what one only sees close by comes with bridge/index.js.
-const IOD = 0x9b4119, GGC = 0xbdb5a3;
+const IOD = 0x9b4120, GGC = 0xbdb5a3;
 function ggTower(G, F, south) {
   steel(G);
   for (const m of [1, -1]) { // the walkway round the outside of a leg, on the level of the sidewalk, which it joins before and behind it

@@ -12,7 +12,7 @@ import { steel, steelU } from './steel.js';
 //   their tops    platforms, saddles, lamps, rails (head.js) in place of the plain 'golden gate heads'
 //   the cables    skin, bands, loops and clamps are set in place one by one where the camera sees them larger than SMALL
 const TOP = 3.2, STEEL = 2, SMALL = 5; // pixels per metre from which on each of them is there
-const helper = () => new Promise((ok, no) => { const w = new Worker(new URL('./close.worker.js', import.meta.url), { type: 'module' }); w.onerror = e => no(new Error('bridge: ' + e.message)); w.onmessage = ({ data }) => { w.terminate(); ok(data); }; });
+const helper = () => new Promise((ok, no) => { const w = new Worker(new URL('./close.worker.js', import.meta.url), { type: 'module' }); w.onerror = e => { w.terminate(); no(new Error('bridge: ' + (e.message ?? 'its helper does not start'))); }; w.onmessage = ({ data }) => { w.terminate(); ok(data); }; });
 const still = o => { o.matrixAutoUpdate = false; return o; }, ball = new THREE.Sphere(), cone = new THREE.Frustum(), turnM = new THREE.Matrix4();
 export class Close {
   static async make(e) { const c = new Close(e, await helper()); await compiled(e.r, ...c.shaders); c.stand(); return c; }

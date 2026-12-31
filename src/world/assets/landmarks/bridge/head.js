@@ -1,6 +1,7 @@
 import { STY } from '../styles.js';
 import { offset } from '../mesh.js';
-import { BACK, CAGE, CELL, DECK, DEEP, EDGE, IO, LANDING, LANTERN, PI, PLINTH, RC, RIG, RINGS, SHAFTS, STRUTS, TL, TREADS, at, cable, half } from './plan.js';
+import { BACK, CAGE, CELL, DECK, DEEP, EDGE, IO, LANDING, LANTERN, PI, PLINTH, RC, RINGS, SHAFTS, STRUTS, TL, TREADS, at, cable, half } from './plan.js';
+import { RIG } from './work.js';
 import { along, bar, bolt, box, carry, ladder, norm, paint, rail, spin, turn } from './parts.js';
 
 // What stands on a tower of the Golden Gate Bridge and hangs on its walls, as one sees it from close by: the platforms over the legs with rails, the cast saddles, the pedestals with their cages and red lamps, the sleeves in which the cables come in, walkways, hatches, doors, galleries. Measures from photographs, see docs/work/bridge.md.
