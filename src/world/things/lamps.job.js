@@ -21,7 +21,7 @@ const perLumen = [0, 1, 2, 3].map(cls => { let sum = 0; const A = 48, B = 48; fo
 // kinds: names; posts: x, y, z, turn, number of the name for each. houses: { n, start, o, y, p, x0, z0 } as in town/record.js; rings: further outlines, x and z of their corners, ends: where each ends.
 // task: something else to prepare for the night (night/), which comes through the same door.
 export async function lamps({ task, kinds, posts, houses: T, rings, ends }) {
-  if (task === 'streams') return (await import('./night/streams.job.js')).streams();
+  if (task === 'streams') return (await import('./night/streams.job.js')).streams(); if (task === 'small') return (await import('./night/small.job.js')).small();
   const L = kinds.map(k => LIGHTS[k]); let n = 0; for (let i = 0; i < posts.length; i += 5) n += L[posts[i + 4]].at.length;
   const head = new Float32Array(2048 * Math.ceil(n / 1024) * 4), foot = new Float32Array(n * 2); let h = 0;
   for (let i = 0; i < posts.length; i += 5) {
