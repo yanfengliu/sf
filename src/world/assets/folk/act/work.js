@@ -26,10 +26,10 @@ export class Upright extends Loose {
   }
 }
 
-// The same for feet with a height of their own ([x, z, yaw, y] each), and with a search for the posture that suits both hands.
+// The same for feet with a height of their own and a raised heel ([x, z, yaw, y, pitch] each, pitch < 0: heel up), and with a search for the posture that suits both hands.
 export class Stance extends Upright {
-  constructor(me, R, F) { super(me, R, F); this.foot.forEach((f, i) => { f.y = F[i][3] ?? 0; }); }
-  sit(t) { return this.me.probe(t, S => this.F.forEach(([x, z, yaw, y = 0], i) => S.foot[i].set(x, z, yaw, y))); }
+  constructor(me, R, F) { super(me, R, F); this.foot.forEach((f, i) => { f.y = F[i][3] ?? 0; f.pitch = F[i][4] ?? 0; }); }
+  sit(t) { return this.me.probe(t, S => this.F.forEach(([x, z, yaw, y = 0, pitch = 0], i) => S.foot[i].set(x, z, yaw, y, pitch))); }
   // The nearest posture to t in which both hands (wrists W) are within reach and the weight is where it should be: tried in small steps, one thing after the other. most: how long each arm may be, as a share of itself; hang: see poise.
   settle(t0, on, W, most, hang = 0) {
     const A = this.L1 + this.L2, want = { ...t0 }, S = { share: .035, pitch: .09, bend: .08, side: .08, turn: .14, roll: .05 }, names = Object.keys(S), cost = t => { const pr = this.poise(t, on, W, t.share, hang); let c = 0; for (const n of names) c += ((t[n] - want[n]) / S[n]) ** 2; for (const i of [0, 1]) { const s = joint(pr, I.arm[i]), e = hypot(W[i][0] - s[0], W[i][1] - s[1], W[i][2] - s[2]) / A - most[i]; if (e > 0) c += (e / .010) ** 2; } return c; };

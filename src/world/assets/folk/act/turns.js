@@ -1,6 +1,6 @@
 // Work on one's feet that goes round and round: both hands on things that move along known ways and come back to where they began, or resting somewhere, the trunk with them.
 // The hands are on their ways in every picture, whatever the clock says. How the trunk stands and how the elbows turn is worked out for an odd number of moments of one round, and runs on one closed curve through all of them (smooth.js), so slow motion shows no steps.
-//   const W = new Turns(me, R, F, n)            F: the feet, [x, z, yaw, height] each; n: moments that are looked at
+//   const W = new Turns(me, R, F, n)            F: the feet, [x, z, yaw, height, pitch] each (pitch < 0: heel up); n: moments that are looked at
 //   yield* W.plan({ want, on, most, hang, hands: [left, right] })
 //       want(u) → how the trunk would like to be at u (0 to 1 of a round), in the names of PARTS; on(u): share of the weight on the left foot; most(u): how long the two arms may be, as shares of themselves; hang(u): see Upright.poise
 //       a hand is { way: (u, time) → [at, Y, Z], grips: [[grip, what it costs], …], near: [x, y, z], each: roll → cost, rolls, own }: something it holds, by the frame that has; near: roughly where the wrist is from there. time is only given when it is drawn.
@@ -26,6 +26,6 @@ export class Turns extends Stance {
   play(S, u, time) {
     const { ring, me, hands } = this, r = ring.at(u), n = me.p.seed, f = this.f ??= []; let long = 0; PARTS.forEach((p, j) => { if (p === 'share') long = r[j]; else S[p] = r[j]; }); S.stay = .8; S.still = 0; S.help = 0; S.balance = 0;
     S.x += .004 * drift(n + 1, time * .33); S.z += .003 * drift(n + 2, time * .29); S.bend += .010 * drift(n + 3, time * .27); S.turn += .012 * drift(n + 4, time * .21); S.side += .008 * drift(n + 5, time * .17);
-    this.F.forEach(([x, z, yaw, y = 0], i) => S.foot[i].set(x, z, yaw, y)); S.y = height(me, S, S.foot, max(.8, long)); for (const i of [0, 1]) { const h = this.H[i], s = h.L[0].s; if (hands[i].way) { f[i] = hands[i].way(u, time); placed(f[i][0], basis(f[i], Q0), this.rel[i], s); } s.el.turn = r[PARTS.length + i]; h.play(S, u); } return f;
+    this.F.forEach(([x, z, yaw, y = 0, pitch = 0], i) => S.foot[i].set(x, z, yaw, y, pitch)); S.y = height(me, S, S.foot, max(.8, long)); for (const i of [0, 1]) { const h = this.H[i], s = h.L[0].s; if (hands[i].way) { f[i] = hands[i].way(u, time); placed(f[i][0], basis(f[i], Q0), this.rel[i], s); } s.el.turn = r[PARTS.length + i]; h.play(S, u); } return f;
   }
 }
