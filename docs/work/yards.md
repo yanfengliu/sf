@@ -28,6 +28,8 @@ New places: `node tools/heavy.mjs bake --gb 6 --as things -- node src/world/asse
 - A source: `{ at: [x, y, z], kind, seed }`, kind one of `flue`, `hood`, `vent`, `manhole`, `laundry`, `bakery` (`KINDS`). Optional: `dir` (which way it blows out), `r` (radius of the mouth), `much`, `hours`, `always: true`.
 - `sf.yards.steam.add(list)` and `.remove(list)`. The roofs need neither: whatever block lies in `sf.roofs.blocks` with a field `steam` brings its sources with it, and takes them away when it goes.
 - 80 manholes downtown lie in the file (`sources.mjs`): only there the city has a steam network.
+- Of the flues of houses one in four ever shows its steam (`SHOWS`), and those burn by turns: on a cool morning 13 to 15 of 100 at one time, at noon hardly any. Fans over kitchens work from half past ten in the morning to half past ten at night.
+- One fan has a mouth of its own in the wall over a shop on Grant Avenue (`VENT` and `SHOP` in `things.js`), where the film passes at dusk. Steam that comes out of a bare wall looks wrong: whoever adds a `vent` puts a `vent_box` there too.
 - At most 56 plumes a picture, the nearest and largest, none beyond 420 m.
 
 ## What stands in the yards
@@ -35,7 +37,7 @@ New places: `node tools/heavy.mjs bake --gb 6 --as things -- node src/world/asse
 `things.js`: kinds, how far each is seen and how many copies there are; the copies go to whatever is nearest. Models are the street furniture's and those of `goods.js` and `stairs.js`, built by a helper. Heights are asked from the page's ground.
 
 - `HOME`: the yard of the film behind the house at (-281, -70), by hand.
-- All others by rule: `stuff.mjs` reads houses, fences, trees and ground of the old quarters and furnishes half of the yards, nearly all within 95 m of the film's. Who lives there decides what stands there: a family, somebody who gardens, somebody who sits outside, nobody who cares. A thing keeps clear of walls, stairs, paths, fences, plants and doors, and stands only where the ground is level enough for it (`sizes.js` has the room each needs).
+- All others by rule: `stuff.mjs` reads houses, fences, trees and ground of the old quarters and furnishes half of the yards, nearly all within 95 m of the film's. Who lives there decides what stands there: a family, somebody who gardens, somebody who sits outside, nobody who cares. A thing keeps clear of walls, stairs, paths, fences, plants and doors, does not stand within 5.5 m of one like it that belongs to a neighbour, and stands only where the ground is level enough for it (`sizes.js` has the room each needs).
 - New list: `node tools/heavy.mjs bake --gb 5 --as things -- node src/world/assets/yards/stuff.mjs`, then the same with `--put`, which writes it into the file.
 - The wooden back stairs (`stairs.js`) stand once, in the film's yard. `STAIRS` holds their measures; the place for a person on the top landing is written beside `HOME`.
 
