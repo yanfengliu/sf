@@ -30,8 +30,10 @@ export function wander(n, hz, seed) {
 export const points = n => ceil(n / STEP) + 2;
 export const curveOf = (n, f, from = 0) => { const m = points(n), c = new Float32Array(m); for (let i = 0; i < m; i++) c[i] = f((from + i * STEP) / RATE, i); return c; };
 const isCurve = v => v instanceof Float32Array;
+// A curve has one value for every STEP samples. An envelope with one for every sample would be read 64 times too slowly, and mostly be silent: once a cloth and an eyelid lost half of their sound that way
+const asCurve = (c, x) => { if (c.length === x.length && x.length > 2 * STEP) throw new Error('this is a curve with one value for every sample: product() takes those, everything else wants curveOf() or wander()'); return true; };
 export const read = (c, i) => { const u = i / STEP, k = floor(u); return k < 0 ? c[0] : k + 1 >= c.length ? c[c.length - 1] : c[k] + (c[k + 1] - c[k]) * (u - k); };
-export function times(x, c) { if (!isCurve(c)) { for (let i = 0; i < x.length; i++) x[i] *= c; return x; } const n = x.length; for (let k = 0, i = 0; i < n; k++) { let v = c[min(k, c.length - 1)]; const d = (c[min(k + 1, c.length - 1)] - v) / STEP, e = min(n, i + STEP); for (; i < e; i++) { x[i] *= v; v += d; } } return x; }
+export function times(x, c) { if (!isCurve(c)) { for (let i = 0; i < x.length; i++) x[i] *= c; return x; } asCurve(c, x); const n = x.length; for (let k = 0, i = 0; i < n; k++) { let v = c[min(k, c.length - 1)]; const d = (c[min(k + 1, c.length - 1)] - v) / STEP, e = min(n, i + STEP); for (; i < e; i++) { x[i] *= v; v += d; } } return x; }
 export function add(out, x, at = 0, g = 1) { const a = max(0, -at), b = min(x.length, out.length - at); for (let i = a; i < b; i++) out[at + i] += x[i] * g; return out; }
 // How loud a sound is, as a curve: its power, evened out over `ms`
 export function follow(x, ms) { const c = new Float32Array(points(x.length)), k = 1 - exp(-STEP / RATE / (ms / 1000)); let e = 0; for (let j = 0; j < c.length; j++) { let s = 0; const a = j * STEP, b = min(x.length, a + STEP); for (let i = a; i < b; i++) s += x[i] * x[i]; e += k * (s / STEP - e); c[j] = sqrt(e); } return c; }
@@ -44,14 +46,14 @@ export const level = (x, to = 1) => { const p = peak(x); if (p > 0) for (let i =
 export const faint = (a, b) => a < 1e-18 && a > -1e-18 && b < 1e-18 && b > -1e-18, still = (x, i, e) => { for (; i < e; i++) if (x[i] !== 0) return false; return true; };
 // kind: low, high, band (peak stays at 1), notch. After Zavalishin, stands still or moving
 export function svf(x, kind, f, q = 0.707, y = new Float32Array(x.length)) {
-  const n = x.length, cf = isCurve(f), cq = isCurve(q); let s1 = 0, s2 = 0, g = tan(PI * clamp(cf ? f[0] : f, 5, 22000) / RATE), k = 1 / (cq ? q[0] : q); const m = kind === 'low' ? 0 : kind === 'band' ? 1 : kind === 'high' ? 2 : 3;
+  const n = x.length, cf = isCurve(f) && asCurve(f, x), cq = isCurve(q) && asCurve(q, x); let s1 = 0, s2 = 0, g = tan(PI * clamp(cf ? f[0] : f, 5, 22000) / RATE), k = 1 / (cq ? q[0] : q); const m = kind === 'low' ? 0 : kind === 'band' ? 1 : kind === 'high' ? 2 : 3;
   for (let j = 0, i = 0; i < n; j++) { const e = min(n, i + STEP); let g1 = g, k1 = k; if (cf) g1 = tan(PI * clamp(f[min(j + 1, f.length - 1)], 5, 22000) / RATE); if (cq) k1 = 1 / q[min(j + 1, q.length - 1)]; const dg = (g1 - g) / STEP, dk = (k1 - k) / STEP; if (faint(s1, s2)) { s1 = s2 = 0; if (still(x, i, e)) { y.fill(0, i, e); i = e; g = g1; k = k1; continue; } }
     for (; i < e; i++) { const a1 = 1 / (1 + g * (g + k)), a2 = g * a1, v3 = x[i] - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + g * a2 * v3; s1 = 2 * v1 - s1; s2 = 2 * v2 - s2; y[i] = m === 0 ? v2 : m === 1 ? k * v1 : m === 2 ? x[i] - k * v1 - v2 : x[i] - k * v1; g += dg; k += dk; } g = g1; k = k1; }
   return y;
 }
 export const low = (x, f, q) => svf(x, 'low', f, q), high = (x, f, q) => svf(x, 'high', f, q), band = (x, f, q) => svf(x, 'band', f, q);
 // One gentle slope (6 dB an octave)
-export function slope(x, f, y = new Float32Array(x.length)) { const n = x.length, c = isCurve(f), kOf = v => 1 - exp(-TAU * clamp(v, 1, 23000) / RATE); let s = 0, k = kOf(c ? f[0] : f); for (let j = 0, i = 0; i < n; j++) { const e = min(n, i + STEP), k1 = c ? kOf(f[min(j + 1, f.length - 1)]) : k, d = (k1 - k) / STEP; if (faint(s, 0)) { s = 0; if (still(x, i, e)) { y.fill(0, i, e); i = e; k = k1; continue; } } for (; i < e; i++) { s += k * (x[i] - s); y[i] = s; k += d; } k = k1; } return y; }
+export function slope(x, f, y = new Float32Array(x.length)) { const n = x.length, c = isCurve(f) && asCurve(f, x), kOf = v => 1 - exp(-TAU * clamp(v, 1, 23000) / RATE); let s = 0, k = kOf(c ? f[0] : f); for (let j = 0, i = 0; i < n; j++) { const e = min(n, i + STEP), k1 = c ? kOf(f[min(j + 1, f.length - 1)]) : k, d = (k1 - k) / STEP; if (faint(s, 0)) { s = 0; if (still(x, i, e)) { y.fill(0, i, e); i = e; k = k1; continue; } } for (; i < e; i++) { s += k * (x[i] - s); y[i] = s; k += d; } k = k1; } return y; }
 export const rise = (x, f) => { const y = slope(x, f); for (let i = 0; i < x.length; i++) y[i] = x[i] - y[i]; return y; };
 // A bell or a shelf of `db` decibels at f (after Bristow-Johnson)
 export function tilt(x, kind, f, db, q = 0.8, y = new Float32Array(x.length)) {
@@ -66,7 +68,7 @@ export function centre(x, f = 18) { const r = 1 - TAU * f / RATE; let a = 0, b =
 export const between = (x, p) => { const i = floor(p), u = p - i, n = x.length; if (i < -1 || i > n) return 0; const a = i > 0 ? x[i - 1] : 0, b = i >= 0 && i < n ? x[i] : 0, c = i + 1 < n ? x[i + 1] : 0, d = i + 2 < n ? x[i + 2] : 0; return b + u * 0.5 * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a))); };
 // The same sound at another pace: rate is a number or a curve (1: as it is, 0.5: half as fast and an octave lower), n: how many samples to make at most. Ends where the sound ends.
 export function tape(x, rate, n = Infinity) {
-  const c = isCurve(rate), y = new Float32Array(min(n, c ? n : ceil(x.length / rate) + 4)); let p = 0, k = 0; const m = y.length; for (let i = 0; i < m; k++) { let r = c ? rate[min(k, rate.length - 1)] : rate; const d = c ? (rate[min(k + 1, rate.length - 1)] - r) / STEP : 0, e = min(m, i + STEP); for (; i < e; i++) { if (p >= x.length + 2) return y.subarray(0, i); y[i] = between(x, p); p += r; r += d; } } return y;
+  const c = isCurve(rate) && asCurve(rate, x), y = new Float32Array(min(n, c ? n : ceil(x.length / rate) + 4)); let p = 0, k = 0; const m = y.length; for (let i = 0; i < m; k++) { let r = c ? rate[min(k, rate.length - 1)] : rate; const d = c ? (rate[min(k + 1, rate.length - 1)] - r) / STEP : 0, e = min(m, i + STEP); for (; i < e; i++) { if (p >= x.length + 2) return y.subarray(0, i); y[i] = between(x, p); p += r; r += d; } } return y;
 }
 // Sounds that ring: L is a list of [hertz, strength, seconds until 60 dB quieter, phase]. The blow itself takes `softness` seconds, and never no time at all: that would be a click.
 export function ring(L, dur, softness = 0.00025) {
