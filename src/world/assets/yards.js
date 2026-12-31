@@ -6,7 +6,7 @@ import { compiled } from '../../engine/common.js';
 import { frame, gMaterial } from '../../engine/materials.js';
 import { gust } from './garden/small/air.js';
 import { LAP, edges, sewn } from './yards/cuts.js';
-import { PIECE, PINS, clothMaterial, surface } from './yards/draw.js';
+import { PIECE, PINS, clothMaterial, surface, woven } from './yards/draw.js';
 import { RAIL, VERTS, disc, gearMaterial, loop, peg, pulley, spreader, stick } from './yards/gear.js';
 import { FIRST, WEAVE, basket, cutOf, make, out } from './yards/hang.js';
 import { guard } from './yards/guard.js';
@@ -16,14 +16,14 @@ import { Steam } from './yards/steam.js';
 import { Things, boxes, home, stuff } from './yards/things.js';
 
 export const RANGE = 230; // metres: further off nobody can tell what hangs there
-const LINES = 40, PIECES = 512, PARTS = [3, 1, 0.5, 0.25], STEPS = [0.0026, 0.010, 0.030], SHADE = 110, CALM = 0.8; // parts: see surface() in draw.js; steps: from so many metres to a pixel on the next one does; SHADE: so near, a line outside the picture is drawn if its shadow may fall into it; CALM: so many pixels a spot of cloth may be off, at worst
+const LINES = 40, PIECES = 512, PARTS = [3, 1, 0.5, 0.25], STEPS = [0.0026, 0.010, 0.030], CLOSE = 0.0011, SHADE = 110, CALM = 0.8; // parts: see woven() in draw.js; steps: from so many metres to a pixel on the next one does; close: nearer than that a stripe would be seen to run round a fold in short straight lines, the mesh is twice as fine; SHADE: so near, a line outside the picture is drawn if its shadow may fall into it; CALM: so many pixels a spot of cloth may be off, at worst
 const table = (w, h, format) => { const t = new THREE.DataTexture(new Float32Array(w * h * (format === THREE.RGFormat ? 2 : 4)), w, h, format, THREE.FloatType); t.needsUpdate = true; return t; }, grade = (q, was, steps) => { let k = steps.findIndex(s => q < s); if (k < 0) k = steps.length; if (was !== undefined && k !== was && Math.abs(k - was) === 1 && Math.abs(q / steps[Math.min(k, was)] - 1) < 0.1) return was; return k; };
 export class Yards {
   constructor(engine) { this.e = engine; this.moves = true; this.places = [...FIRST]; this.loads = new Map(); this.on = false; this.at = new THREE.Vector3(); this.clear(); guard(this, 'washing', ['update', 'missing', 'flush', 'main', 'shadow']); }
   // No line hangs, and nothing of them is drawn, until the next update puts them up again
   clear() {
     this.lines = []; this.free = Array.from({ length: PIECES }, (_, i) => PIECES - 1 - i); this.rows = Array.from({ length: LINES }, (_, i) => LINES - 1 - i); this.pose?.clear(); this.at.x = 1e9; this.waits = false; this.short = 0;
-    for (const g of [this.view, ...this.casts ?? [], ...this.fine?.values() ?? []]) if (g) g.visible = false; for (const list of Object.values(this.sets ?? {})) for (const m of list) { m.n = 0; m.done(); if (m.l) m.l[1].visible = false; }
+    for (const g of [this.view, ...this.casts ?? [], ...[...this.fine?.values() ?? []].flat()]) if (g) g.visible = false; for (const list of Object.values(this.sets ?? {})) for (const m of list) { m.n = 0; m.done(); if (m.l) m.l[1].visible = false; }
   }
   // soft: somebody is looking around already, see pose.js. ground: (x, z) -> how high the ground is there, for what stands in the yards; without it nothing stands there. roofs: () -> the blocks of roofs that lie there now, whose flues and fans steam. now: () -> hour and day of the city, for missing(). url: another file than the city's public/world/yards.bin. Without that file, or with one for another version of the page, no washing hangs, which is told; steam and things come all the same. False when nothing came at all
   async open(url, { soft = false, ground, roofs, now } = {}) {
@@ -43,7 +43,7 @@ export class Yards {
     const u = { uHalf: pose.half, tPose: { value: pose.texture }, tPiece: { value: this.pieces }, tRope: { value: this.ropes }, tNet: { value: this.nets }, uPx: this.px, uFar: { value: RANGE } }, mat = this.mat = { cloth: clothMaterial(e, u), pegs: gearMaterial('washing-pegs', VERTS.PEG, u), rope: gearMaterial('washing-rope', VERTS.ROPE, u), wheel: gearMaterial('washing-wheel', VERTS.WHEEL, u), spread: gearMaterial('washing-spread', VERTS.SPREAD, u) };
     await compiled(e.r, ...Object.values(mat).flatMap(m => [m.main, m.shadow]));
     // The cloth: all pieces in three grades in one buffer and one call, the finest grade of a piece in a buffer of its own once somebody comes that near
-    const list = []; for (const k of names) { for (const g of [1, 2, 3]) list.push(this.net(k, g)); if (soft) await new Promise(ok => setTimeout(ok)); } const parts = merge(list), group = (scene, m, name) => { const g = new Group(e, scene, parts.geo, m, parts, { name }); g.moves = true; return g; }; this.kinds = new Map(names.map((k, i) => [k, i * 3])); this.view = group(e.opaque, mat.cloth.main, 'washing'); this.casts = [0, 1, 2].map(i => group(e.casters, mat.cloth.shadow, 'washing-shadow' + i)); release(parts.geo); this.fine = new Map();
+    const list = []; for (const k of names) { for (const g of [1, 2, 3]) list.push(this.net(k, g)); if (soft) await new Promise(ok => setTimeout(ok)); } const parts = merge(list), group = (scene, m, name) => { const g = new Group(e, scene, parts.geo, m, parts, { name }); g.moves = true; return g; }; this.kinds = new Map(names.map((k, i) => [k, i * 3])); this.view = group(e.opaque, mat.cloth.main, 'washing'); this.casts = [0, 1, 2].map(i => group(e.casters, mat.cloth.shadow, 'washing-shadow' + i)); release(parts.geo); this.fine = new Map(); this.loom = new Map();
     const ends = [['iEnd', 3]], lines = [['iLine', 1]], pegs = [['iPeg', 4], ['iKind', 4]]; this.sets = { peg: [this.add(peg(), mat.pegs, pegs, 512), this.add(stick(), mat.pegs, pegs, 1024)], rope: [this.add(loop(), mat.rope, lines, LINES, 1), this.add(loop(56, 4, 4), mat.rope, lines, LINES)], wheel: [this.add(pulley(), mat.wheel, ends, LINES * 2), this.add(disc(), mat.wheel, ends, LINES * 2)], spread: [this.add(spreader(), mat.spread, [['iSpread', 2]], LINES * 2)] };
     (e.sets ??= []).push(this); this.on = true;
   }
@@ -53,8 +53,11 @@ export class Yards {
     for (const [k, size] of attrs) { const a = new THREE.InstancedBufferAttribute(new Float32Array(size * most), size); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, a); } geo.instanceCount = 0; const s = { geo, attrs, most, far, n: 0, l: [[this.e.opaque, mat.main], [this.e.casters, mat.shadow]].map(([scene, m]) => { const o = new THREE.Mesh(geo, m); o.name = m.name; o.frustumCulled = false; o.matrixAutoUpdate = false; o.moves = true; o.visible = false; scene.add(o); return o; }) };
     s.put = (...v) => { if (s.n >= most) return; let q = 0; for (const [k, size] of attrs) { const a = geo.attributes[k].array; for (let i = 0; i < size; i++) a[s.n * size + i] = v[q++]; } s.n++; }; s.done = () => { if (s.n) for (const [k] of attrs) { const a = geo.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, s.n * a.itemSize); a.needsUpdate = true; } geo.instanceCount = s.n; s.l[0].visible = s.n > 0; s.n = 0; }; return s;
   }
-  // The finest mesh of one kind of piece. One is built with a picture, unless there is time; until then the next one does
-  finest(name, now) { let g = this.fine.get(name); if (g || this.built && !now) return g; this.built = true; const geo = this.net(name, 0); g = new Group(this.e, this.e.opaque, geo, this.mat.cloth.main, { start: [0], count: [geo.index.count] }, { name: 'washing-' + name }); g.moves = true; release(geo); this.fine.set(name, g); return g; }
+  // The fine mesh of one kind of piece for the picture and for the maps of the shade, or the one for somebody who stands right before it (close). A few rows are woven with every picture, unless there is time (now); until it is done the next coarser one does
+  finest(name, now, close = false) {
+    const key = close ? name + ', close' : name, had = this.fine.get(key); if (had || this.built && !now) return had; this.built = true; const cut = cutOf(name), rows = this.loom.get(key) ?? woven(cut, this.first[name], close ? [cut.w > 1.2 ? 5 : 6, 6] : PARTS[0], i => cut.held.has(i) ? LAP[name] : 0), t = performance.now(); let r; do r = rows.next(); while (!r.done && (now || performance.now() - t < 2)); if (!r.done) { this.loom.set(key, rows); return; } this.loom.delete(key);
+    const geo = r.value, two = [[this.e.opaque, 'main'], [this.e.casters, 'shadow']].map(([scene, what]) => { const g = new Group(this.e, scene, geo, this.mat.cloth[what], { start: [0], count: [geo.index.count] }, { name: `washing-${what} ${key}` }); g.moves = true; return g; }); release(geo); this.fine.set(key, two); return two;
+  }
   // What hangs on a line on that day, and how much room it takes: rows for its cloth, numbers for its pieces and for itself
   load(place, day) { const key = place.load ? 0 : day, had = this.loads.get(place); if (had?.key === key) return had; const load = place.load ?? basket(place.seed * 17 + day, Math.hypot(place.b[0] - place.a[0], place.b[2] - place.a[2]) - 0.7), q = { key, load, rows: load.reduce((s, [name]) => s + this.pose.rowsOf(name), 0), n: load.length + 1 }; this.loads.set(place, q); return q; }
   // Puts up one line with everything that hangs on it on that day: the whole of it, or nothing (null) when there is no room for all
@@ -89,7 +92,7 @@ export class Yards {
         l.fine = grade(q, l.fine, [0.005]); S.rope[l.fine].put(l.id); const g = l.wheels = grade(q, l.wheels, [0.007, 0.03]); if (g < 2) { S.wheel[g].put(l.id, 0, l.held[0]); S.wheel[g].put(l.id, 1, l.held[1]); if (!g) for (const s of l.spacers) S.spread[0].put(l.id, s); }
         const h = l.pins = grade(q, l.pins, [0.004, 0.014]); if (h < 2) { for (const w of l.pegs) { const p = l.by.get(w.piece); S.peg[h].put(p.id, this.first[p.name] + w.peg.g, w.peg.u, w.s, w.kind < 0.62 ? 0 : 1, w.tone, (w.kind * 37 % 1 - 0.5) * 0.16, (w.tone * 53 % 1 - 0.5) * 0.14); } for (const w of l.loose) S.peg[h].put(l.id, -1, 0, w.s, w.kind < 0.62 ? 0 : 1, w.tone, (w.kind * 37 % 1 - 0.5) * 0.3, (w.tone * 53 % 1 - 0.5) * 0.9); }
       }
-      for (const p of l.pieces) { const d = Math.max(0.3, Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z) - 0.7), k = p.grade = grade(d * px, p.grade, STEPS); p.near = view && !k ? this.finest(p.name, leap || whole) : null; p.slot.seen = true; p.slot.use = this.pose.enough(p.slot.it, view ? d * px * CALM : Math.max(0.03, d * px * 2)); }
+      for (const p of l.pieces) { const d = Math.max(0.3, Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z) - 0.7), k = p.grade = grade(d * px, p.grade, STEPS); p.close = view && !k && d * px < CLOSE * (p.close ? 1.1 : 1); p.near = view && !k ? p.close && this.finest(p.name, leap || whole, true) || this.finest(p.name, leap || whole) : null; p.slot.seen = true; p.slot.use = this.pose.enough(p.slot.it, view ? d * px * CALM : Math.max(0.03, d * px * 2)); }
     }
     for (const list of Object.values(S)) for (const m of list) m.done();
   }
@@ -104,11 +107,11 @@ export class Yards {
     if (some) this.ropes.needsUpdate = true; P.flush();
   }
   // What the camera sees of the cloth
-  main() { if (!this.on) return; const G = this.view; G.begin(); for (const g of this.fine.values()) g.begin(); for (const l of this.lines) if (l.view) for (const p of l.pieces) if (p.near) p.near.put(0, p.id, 1); else G.put(p.part + Math.max(1, p.grade) - 1, p.id, 1); G.end(); for (const g of this.fine.values()) g.end(); }
-  // What a shadow map shows: the nearest one everything, the next one cloth and ropes, the third cloth, the last one and the street lamps nothing. A finer mesh than its cells would be wasted
+  main() { if (!this.on) return; const G = this.view; G.begin(); for (const [g] of this.fine.values()) g.begin(); for (const l of this.lines) if (l.view) for (const p of l.pieces) if (p.near) p.near[0].put(0, p.id, 1); else G.put(p.part + Math.max(1, p.grade) - 1, p.id, 1); G.end(); for (const [g] of this.fine.values()) g.end(); }
+  // What a shadow map shows: the nearest one everything, the next one cloth and ropes, the third cloth, the last one and the street lamps nothing. A finer mesh than its cells would be wasted. Into the maps for pictures from very near (engine/macro.js) goes the very mesh one sees
   shadow(cam) {
-    if (!this.on) return; const c = this.e.shadows.cams.indexOf(cam), G = this.casts[c]; for (const g of this.casts) g.visible = false; for (const list of Object.values(this.sets)) for (const m of list) m.l[1].visible = c >= 0 && c <= m.far && m.geo.instanceCount > 0; if (!G) return;
-    aim(cam); G.begin(); for (const l of this.lines) if (l.show) for (const p of l.pieces) if (sees(p.x, p.y, p.z, p.r) >= 0) G.put(p.part + Math.max(c + 1, p.grade) - 1, p.id, 1); G.end();
+    if (!this.on) return; const c = this.e.shadows.cams.indexOf(cam), G = this.casts[c]; const near = this.e.shadows.fine; for (const g of this.casts) g.visible = false; for (const [, g] of this.fine.values()) { g.begin(); if (!near) g.end(); } for (const list of Object.values(this.sets)) for (const m of list) m.l[1].visible = c >= 0 && c <= m.far && m.geo.instanceCount > 0; if (!G) return;
+    aim(cam); G.begin(); for (const l of this.lines) if (l.show) for (const p of l.pieces) if (sees(p.x, p.y, p.z, p.r) >= 0) if (near && p.near) p.near[1].put(0, p.id, 1); else G.put(p.part + Math.max(c + 1, p.grade) - 1, p.id, 1); G.end(); if (near) for (const [, g] of this.fine.values()) g.end();
   }
 }
 
