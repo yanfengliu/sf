@@ -23,7 +23,7 @@ export const GULLS = [
 export const GARDENS = [['Coit Tower', 1262, -62], ['the Filbert steps', 1335, -20], ['Washington Square', 826, 74], ['Levi\'s Plaza', 1560, -60], ['George Sterling Park', -10, -90], ['Joseph Conrad Square', -180, -420], ['Fort Mason', -900, -330], ['Sue Bierman Park', 1985, 600]];
 // Which of them one after the other: never further than they fly in two minutes, and to the park by the ferries along the water instead of between the towers
 const TOUR = [0, 2, 4, 5, 6, 5, 2, 1, 3, 7, 3];
-const FLOCK = 26, SLOT = 150 /* seconds from one departure to the next; what is left of them they sit in the crowns, unseen */, FAST = 13.5, WAY = 330, START = 3, TOWER = [1210, -105, 33] /* Coit Tower: they fly round it */;
+const FLOCK = 26, SLOT = 150 /* seconds from one departure to the next; what is left of them they sit in the crowns, unseen */, FAST = 13.5, WAY = 330, START = 3, TOWER = [1210, -105, 33] /* Coit Tower: they fly round it */, HOME = 7, LOW = 0.10 /* so low stands the sun (its sine) half an hour before it goes: then all of them are at the trees where they sleep, and in the morning as long */, ALL = 36;
 // The way of the pelicans, off the heads of the piers
 export const SHORE = [[-7200, -1500], [-5150, -1720], [-3900, -1180], [-2650, -1130], [-1700, -1110], [-900, -1130], [-300, -1290], [320, -1400], [930, -1330], [1420, -1130], [1880, -850], [2330, -260], [2700, 420], [3020, 1150], [3300, 1900], [3700, 3100]];
 
@@ -42,9 +42,9 @@ class Gulls {
 
 // The parrots' round: they sit somewhere for a while, then all of them are off with a circle over the trees, on to the next garden, once round there and down into the crowns.
 export class Parrots {
-  constructor(L) { this.L = L; this.legs = new Map(); this.doors = []; this.k = null; }
+  constructor(L) { this.L = L; this.legs = new Map(); this.doors = []; this.k = null; this.low = false; }
   // Where their k-th way begins; it ends where the next one begins
-  spot(k) { const n = TOUR.length; return TOUR[(k % n + n) % n]; }
+  spot(k) { const n = TOUR.length; return this.low ? HOME : TOUR[(k % n + n) % n]; }
   // The points of a way, one after the other: asking how high the houses stand below takes a moment, so it is done a little in every picture before they set off
   *plan(k) {
     const { L } = this, a = L.crown(GARDENS[this.spot(k)]), b = L.crown(GARDENS[this.spot(k + 1)]), dx0 = b[0] - a[0], dz0 = b[2] - a[2], far = hypot(dx0, dz0) || 1, dx = dx0 / far, dz = dz0 / far, to = atan2(dz, dx), turn = chance(k, 8, 631) < 0.5 ? 1 : -1, Q = [];
@@ -53,7 +53,7 @@ export class Parrots {
     // Out of the crown c in a widening circle that leaves in the direction of the way, and into the next one like this backwards. Beside Coit Tower they fly round the tower. s: 0 in the crown … 1; h: metres above the roofs
     const loop = (c, way) => { const by = hypot(c[0] - TOWER[0], c[2] - TOWER[1]) < 45, [x, z] = by ? TOWER : [c[0], c[2]], w1 = to - turn * PI / 2, at = atan2(c[2] - z, c[0] - x), r0 = by ? hypot(c[0] - x, c[2] - z) : 0, r1 = by ? TOWER[2] : 24; let arc = 2 * PI * 0.86; if (by) { arc = ((w1 - at) * turn * way % (2 * PI) + 4 * PI) % (2 * PI); if (arc < 3) arc += 2 * PI; }
       const n = by ? ceil(arc * r1 / 14) : 9, P = []; for (let i = 1; i < n; i++) { const s = i / n, g = min(1, s * 1.7), w = w1 - way * turn * arc * (1 - s), r = r0 + (r1 - r0) * (1 - (1 - g) ** 2); P.push([x + cos(w) * r, z + sin(w) * r, 6 + 11 * g]); } Q.push(...(way > 0 ? P : P.reverse())); };
-    loop(a, 1); const n0 = Q.length, m = max(1, floor(far / 36)); for (let i = 1; i < m; i++) { const s = i / m, w = sin(s * PI) * out; if (min(s, 1 - s) * far > 40) Q.push([a[0] + dx0 * s - dz * w, a[2] + dz0 * s + dx * w, 17 + 9 * sin(s * PI)]); } const n1 = Q.length; loop(b, -1);
+    loop(a, 1); if (far < 2) { const w1 = to - turn * PI / 2, n = 26, wide = 14 + 12 * chance(k, 7, 633); for (let i = 1; i < n; i++) { const s = i / n, q = sin(s * PI), w = w1 + turn * 4 * PI * s, r = 24 + wide * q; Q.push([a[0] + cos(w) * r, a[2] + sin(w) * r, 17 + 5 * q + 2 * sin(s * 13)]); } } /* at home: twice round the trees over the lawn before they go in */ const n0 = Q.length, m = max(1, floor(far / 36)); for (let i = 1; i < m; i++) { const s = i / m, w = sin(s * PI) * out; if (min(s, 1 - s) * far > 40) Q.push([a[0] + dx0 * s - dz * w, a[2] + dz0 * s + dx * w, 17 + 9 * sin(s * PI)]); } const n1 = Q.length; loop(b, -1);
     const H = []; let last = -99; for (let i = 0; i < Q.length; i++) { const [x, z, h] = Q[i], q = Q[i + 1]; let top = max(L.over(x, z), last), v = -99; if (q) { const n = ceil(hypot(q[0] - x, q[1] - z) / 12); for (let j = 1; j < n; j++) v = max(v, L.over(x + (q[0] - x) * j / n, z + (q[1] - z) * j / n)); } last = v; H.push(max(top, v) + h); yield; } /* what stands between two points counts for both */
     const lift = (i, j) => { H[i] = max(H[i], H[j] - (i < n0 || i >= n1 ? 0.42 : 0.27) * hypot(Q[i][0] - Q[j][0], Q[i][1] - Q[j][1])); }; for (let i = 1; i < H.length; i++) lift(i, i - 1); for (let i = H.length - 2; i >= 0; i--) lift(i, i + 1); // they do not go up a house like a lift
     const P = [], put = (x, y, z) => { const l = P.at(-1); P.push({ t: l ? l.t + max(0.35, hypot(x - l.at[0], y - l.at[1], z - l.at[2]) / FAST) : START, at: [x, y, z] }); };
@@ -61,9 +61,9 @@ export class Parrots {
   }
   leg(k) { let g = this.legs.get(k); if (!g) { this.legs.set(k, g = { job: this.plan(k) }); if (this.legs.size > 4) this.legs.delete(this.legs.keys().next().value); } if (g.job) { const r = g.job.next(); if (r.done) { Object.assign(g, r.value); g.job = null; } } return g.job ? null : g; }
   set(t) {
-    const { L } = this, k = floor(t / SLOT), u = t - k * SLOT, e = L.eye; if (L.day < 0.5) return this.remove(); if (u > 20) this.leg(k + 1); const g = this.leg(k); if (!g || u > g.T + 3 || e.x < g.box[0] || e.x > g.box[1] || e.z < g.box[2] || e.z > g.box[3]) return this.remove();
-    if (this.k !== k) { this.remove(); this.k = k; this.F = new Flock(L.B, { kind: 'parrot', n: FLOCK, seed: 60 + k % 97, path: g.way, room: [4.5, 2.5, 26], groups: 4, span: [START, g.T], pace: FAST }); this.from = L.fresh || u < 1 ? -9 : t; }
-    this.F.fade = soft(this.from, this.from + 1.5, t); this.F.easy(u, e, L.turn); L.shown += FLOCK;
+    const { L } = this, k = floor(t / SLOT), u = t - k * SLOT, e = L.eye; if (!this.F || L.fresh) { const low = L.sun() < LOW; if (low !== this.low) { this.low = low; this.legs.clear(); } if (L.day < 0.5) return this.remove(); } /* nobody vanishes from the air because the hour has come */ if (u > 20) this.leg(k + 1); const g = this.leg(k); if (!g || u > g.T + 3 || e.x < g.box[0] || e.x > g.box[1] || e.z < g.box[2] || e.z > g.box[3]) return this.remove();
+    if (this.k !== k) { this.remove(); this.k = k; this.F = new Flock(L.B, { kind: 'parrot', n: this.low ? ALL : FLOCK, seed: 60 + k % 97, path: g.way, room: this.low ? [7, 4, 60] : [4.5, 2.5, 26], groups: this.low ? 5 : 4, span: [START, g.T], pace: FAST }); this.from = L.fresh || u < 1 ? -9 : t; }
+    this.F.fade = soft(this.from, this.from + 1.5, t); this.F.easy(u, e, L.turn); L.shown += this.F.n ?? FLOCK;
   }
   remove() { if (this.F) { this.F.remove(); this.F = null; } this.k = null; }
 }
