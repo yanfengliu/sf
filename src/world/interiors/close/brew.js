@@ -21,7 +21,7 @@ const ALL = [-0.57, -0.67, -0.62, 0.67, 0.57, 0.62], P = M4(); // a box round ev
 export function pictured(cam, O, b) { const e = P.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(O).elements, n = [0, 0, 0, 0, 0]; for (let i = 0; i < 8; i++) { const x = b[i & 1 ? 3 : 0], y = b[i & 2 ? 4 : 1], z = b[i & 4 ? 5 : 2], [X, Y, W] = [0, 1, 3].map(k => e[k] * x + e[k + 4] * y + e[k + 8] * z + e[k + 12]); n[0] += X > W; n[1] += X < -W; n[2] += Y > W; n[3] += Y < -W; n[4] += W <= 0; } return !n.includes(8); }
 
 export class Brew {
-  constructor(engine, light) { this.engine = engine; this.light = light; this.on = false; this.room = null; this.seed = 0; this.active = null; this.moves = true; this.idle = 0; this.clouds = {}; this.R = new THREE.Matrix3(); this.Rw = new THREE.Matrix3(); this.P = this.Pw = [0, 0, 0]; }
+  constructor(engine, light) { this.engine = engine; this.light = light; this.on = false; this.room = null; this.seed = 0; this.asked = false; this.active = null; this.moves = true; this.idle = 0; this.clouds = {}; this.R = new THREE.Matrix3(); this.Rw = new THREE.Matrix3(); this.P = this.Pw = [0, 0, 0]; }
   // The stream is a tube of rings around its middle line and a box round every drop; the shader puts them where they belong.
   static water() {
     const { RINGS: n, SIDES: m } = WATER, P = [], B = [], I = []; for (let i = 0; i <= n; i++) for (let j = 0; j < m; j++) { const a = j / m * 2 * Math.PI; P.push(Math.cos(a), Math.sin(a), i / n); B.push(0, 1); } P.push(0, 0, 0, 0, 0, 1); B.push(0, 0, 0, 0); const o = (n + 1) * m;
@@ -56,8 +56,9 @@ export class Brew {
     this.room = r; this.q = q; const [fx, fz] = q.n, O = this.O, S = [SET.x, SET.rim, SET.z]; O.makeBasis(new THREE.Vector3(-fz, 0, fx), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-fx, 0, -fz)); const at = new THREE.Vector3(...S).applyMatrix4(O).add(new THREE.Vector3(...q.at)); O.setPosition(at); this.back = O.clone().invert();
     const u = this.u; u.uTurn.value.setFromMatrix4(O); u.uAt.value.copy(at); u.uTop.value.set(q.top[0] - S[0], q.top[1] - S[0], q.top[2] - S[2], q.top[3] - S[2]); this.fresh = true; this.active = null;
   }
-  // The clock by which somebody pours; while nobody is there the kettle stands on the table. Whoever comes or goes in the middle of a pour does so once the kettle has been put down.
-  pose(clock) { const f = clock + this.seed * STEP, t = f - PERIOD * Math.floor(f / PERIOD), want = this.room.h.brewing !== false; if (this.active === null || t < TIMES.hold || t > TIMES.down) this.active = want; return this.active ? clock : clock - t; }
+  // The clock by which somebody pours. Kettle and hand follow the same one, so the kettle is in the air from the very picture in which somebody stands there, also in the middle of a pour, and always where a film has asked for it (asked): in a film the clock may stand nearly still, and nothing can wait for the next round.
+  // When nobody is there any more it is put down first, and then it stays on the table.
+  pose(clock) { const f = clock + this.seed * STEP, t = f - PERIOD * Math.floor(f / PERIOD); if (this.asked || this.room.h.brewing !== false) this.active = true; else if (!this.active || t < TIMES.hold || t > TIMES.down) this.active = false; return this.active ? clock : clock - t; }
   look(clock) {
     const c = this.pose(clock), s = streamAt(c, this.seed), h = s.now.handle, lv = levelAt(this.active ? s.t : 0), hit = streamPoint(s, s.fall), S = [SET.x, SET.rim, SET.z], local = p => p.map((v, i) => v - S[i]);
     return { s, drip: dripAt(c, this.seed), at: local(h.at), turn: h.turn, level: lv, hit: [hit.at[0] - S[0], hit.at[2] - S[2]], strong: s.runs ? hit.flow : 0, pot: local(turn(h.turn, POT.slice(0, 3)).map((v, i) => v + h.at[i])), drops: this.active ? splashes(s).map(p => ({ ...p, at: local(p.at) })) : [] };

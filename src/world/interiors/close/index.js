@@ -1,5 +1,6 @@
 // What a film looks at from a hand's breadth: drawn by itself, finer than the rooms around it, with its own clock. The plan says where (L.close in ../byhand.js); here it is fetched when its room comes near and put away when the room goes.
 //   sf.inside.pour(77, 1003)   coffee in house 77: the water of the long pour leaves the spout at this second of the city's clock, runs for 4.45 s, and does so again every 12 s (a first short watering comes 3.05 to 1.65 s before it)
+//                              The kettle is in the air at that second whoever is there or not, and whether this was asked before the house was planned, before its people came or in the middle of a pour. The same second again changes nothing, so a film may ask in every picture
 //   sf.inside.pour(77, null)   that is over: from now on as if nobody had asked
 //   sf.inside.pour(77)         -> { seed, at: [x, y, z], n: [x, z], from }: for whoever draws the person: pourAt(clock, seed) of ../../assets/folk/pour.js in the frame that stands at `at` and looks along n. null: nobody makes coffee by hand there, or the house has not been planned yet
 //   sf.inside.close.out        things that hang outside on a house made by hand (outside in ../byhand.js) and are there for everybody: [{ kind, i, at, thing, ready }]
@@ -15,10 +16,11 @@ export class Close {
   constructor(inside) { this.inside = inside; this.pours = new Map(); this.things = {}; this.rooms = new Set(); this.nets = new Nets(inside.engine, inside.light); }
   seedOf(i) { const U = this.pours.get(i); return U === undefined ? 0 : seedFor(U); }
   find(i, kind) { for (const r of this.inside.houses.get(i)?.rooms?.values() ?? []) for (const q of r.close ?? []) if (q.kind === kind) return [r, q]; return null; }
-  pour(i, U) { if (U !== undefined) { if (U === null) this.pours.delete(i); else this.pours.set(i, U); const b = this.things.brew; if (b?.thing?.room?.i === i) { b.thing.seed = this.seedOf(i); b.thing.active = null; } } const f = this.find(i, 'brew'); return f && { seed: this.seedOf(i), at: f[1].at, n: f[1].n, from: this.pours.get(i) ?? null }; }
+  pour(i, U) { if (U !== undefined && U !== (this.pours.get(i) ?? null)) { if (U === null) this.pours.delete(i); else this.pours.set(i, U); const b = this.things.brew?.thing; if (b?.room?.i === i) { this.tune(b, i); b.active = null; } } const f = this.find(i, 'brew'); return f && { seed: this.seedOf(i), at: f[1].at, n: f[1].n, from: this.pours.get(i) ?? null }; }
+  tune(brew, i) { brew.seed = this.seedOf(i); brew.asked = this.pours.has(i); }
   // A room with such things has been put up, or has gone.
   join(r) { for (const q of r.close ?? []) { this.rooms.add(r); const K = KINDS[q.kind]; if (!K) continue; const t = this.things[q.kind] ??= { thing: new K(this.inside.engine, this.inside.light), at: null }; t.want = [r, q]; t.open ??= t.thing.open().then(() => { t.ready = true; this.put(t); }, e => { t.lost = true; console.error(String(e?.stack ?? e)); }); this.put(t); } }
-  put(t) { if (!t.ready || !t.want || t.at === t.want) return; t.at = t.want; const [r, q] = t.want; t.thing.seed = this.seedOf(r.i); t.thing.place(r, q); }
+  put(t) { if (!t.ready || !t.want || t.at === t.want) return; t.at = t.want; const [r, q] = t.want; this.tune(t.thing, r.i); t.thing.place(r, q); }
   leave(r) { if (!this.rooms.delete(r)) return; for (const t of Object.values(this.things)) if (t.want?.[0] === r) { t.want = t.at = null; if (t.ready) t.thing.gone(); } }
   // What hangs outside is made ready when somebody comes near.
   look(eye) {
