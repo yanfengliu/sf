@@ -21,7 +21,7 @@ From east to west along one line, 1.5 km long, then one great zoom, then backwar
 | 2 | Down over North Beach, north between the spires of Saints Peter and Paul, left into Lombard Street | 824, 61, 3 | 5:55 to 7:15 |
 | 3 | The crooked block of Lombard: a flower, and a car in the bend beside it | 93.7, 62.6, -78.6 and 96.9, 60.3, -77.1 | 7:24 |
 | 4 | Cable car on the crest of Hyde Street | -5.7, 85.9, -55.5 | 7:32 |
-| 5 | A flat west of Hyde: kitchen, hall, living room (house 77) | -281.4, 47.2, -70.5 to -293.1, 47.3, -62.9 | about 7:45 by the sun, 8:16 by what people do |
+| 5 | A flat west of Hyde: kitchen, hall, living room (house 77) | -281.4, 47.2, -70.5 to -293.1, 47.3, -62.9 | about 8:40 by the sun, 8:16 by what people do |
 | 6 | Straight up from Lombard, and the long lens to the Golden Gate | -300, 48 to 196, -60 | 7:50 to 20:45 |
 | 7 | Grant Avenue in Chinatown: three storeys of windows of one brick house, then the street | 1176, 40 to 28, 851 | 20:51 |
 | 8 | Up from Chinatown past the windows of the Transamerica Pyramid, down between the towers of Clay Street to the park where the parrots sleep, with the Ferry Building and the Bay Bridge behind the trees | 1181, 32, 792 over 1484, 135, 718 to 2005, 22, 611 | 21:00 to 21:12 |
@@ -34,9 +34,10 @@ The seconds are those of the film. The points and dials stand in `films/showcase
 
 ### 1. The eye, 0 to 6.5 s, 5:52
 
-- 0 to 1 s. Black, then a lid opens. One eye fills the picture (1.1 cm wide). Fibres of the iris, amber outside and grey inside. The pupil narrows. In the wet cornea, curved, the towers of downtown and the first light. Speed 0.4.
-- 1 to 3.5 s. Out along a curve round the head, four times wider every half second: 4 cm, 16 cm, 64 cm, 2.5 m. Bare skin with its fine lines, the red mask feather by feather, the beak, the whole bird on its branch, two more asleep beside it. Behind it the bay at first light.
-- 3.5 to 6.5 s. It crouches and jumps, a third as fast as in life. The camera hangs below and in front of the branch and turns with the bird as it passes a metre away: light through the flight feathers, their tips bent by the first beats, the tower above, then after it to the west. How fast it gets away is what a parrot manages: 2.6 m/s off the branch, 12 m/s a second later.
+- 0 to 1 s. Black, then a lid opens. One eye fills the picture (1.1 cm wide). Fibres of the iris, amber outside and grey inside. The pupil narrows. In the wet cornea, curved, the towers of downtown and the first light. Speed 0.4. The lens is tied to the eye itself, because the twig sways and the bird breathes.
+- 1 to 3.3 s. Straight back and then round to the front, four times wider every half second: 4 cm, 16 cm, 64 cm, 1 m. Bare skin with its fine lines, the red mask feather by feather, the beak, the whole bird on its branch, another asleep behind it. Behind it the bay at first light.
+- 3.3 to 5.3 s. It lets go of the twig, and time nearly stands still (speed 0.17). The bird hangs in the air a hand's breadth under its branch while the camera goes round it at 80 to 90 cm: from the front with the sunrise behind it, by way of the bay and the islands, to its back with the tower, the city and the first sun on them. Light through the flight feathers, their tips bent by the first beat.
+- 5.3 to 6.5 s. Time runs again and it is off, 2.6 m/s off the branch, 12 m/s a second later, as a parrot can. The camera falls in behind it.
 
 ### 2. The race, 6.5 to 12.8 s, 5:55 to 7:20
 
@@ -55,12 +56,13 @@ The seconds are those of the film. The points and dials stand in `films/showcase
 - It tips over the crest and we go through it backwards (speed 0.07 to 0.08). First its posts and the riders on the running board close in from both sides and frame the crooked street, Coit Tower and the bay. Then the lever, both gloves, the gripman's face. The parrot comes after us, between the posts, straight at the lens.
 - Out on the other side: the whole car with its riders, then it rolls down Hyde Street towards Alcatraz while we turn after it to the north, over the roofs, past the Golden Gate in its fog, to the west. The bird has passed the lens and is ahead again.
 
-### 5. The flat, 26.2 to 36 s, 7:45
+### 5. The flat, 26.2 to 36 s, 8:40
 
-- 26.2 to 29.6 s. After the bird over the roofs, down past a tree, leaves brush past, a kitchen window stands open, the net curtain lifts.
-- 29.6 to 32 s. Speed 0.05. The bird sits on the sill and looks in. Coffee runs from a long spout into a filter: a rope of brown glass that breaks into beads, steam in the morning sun. We go round it by a third of a circle, so that the window with the sun ends up behind it.
-- 32 to 34.5 s. The hall, dark for a moment. French doors. Breakfast is on the table, somebody reads. A tower of toy bricks is falling and every brick is in the air. A cat on the blue chair opens one eye.
-- 34.5 to 36 s. Dust in a beam of sun. Out at the front window.
+- 26.2 to 29.2 s. After the bird over the roofs, time up to six times as fast. Then down into a back yard, past a tree and over washing on two lines; a kitchen window stands open, the net curtain lifts.
+- 29.2 to 30.2 s. Speed 0.3. The bird is there first: it lands on a perch beside the window, its face to the wall and the sun on its back, wings and tail spread as a brake, its shadow on the boards.
+- 30.2 to 33 s. Speed 0.05, about 8:40 by the sun, because only then it reaches the kitchen. In below the lifted net. Coffee runs from a long spout into a filter: a rope of brown glass that breaks into beads, steam in the morning sun. We go round it at 35 to 45 cm on its north side, by a third of a circle, until the light comes towards us.
+- 33 to 35.4 s. Past whoever pours and past the breakfast table to the hall, dark for a moment. French doors. Somebody reads. A tower of toy bricks is falling and every brick is in the air. A cat on the blue chair opens one eye. The living room has no direct sun in the morning, so the beam with its dust belongs to the kitchen.
+- 35.4 to 36 s. Out at the front window, already turning towards the bridge.
 
 ### 6. A day in four seconds, 36 to 45.8 s, 7:50 to 20:48
 
@@ -77,8 +79,8 @@ The seconds are those of the film. The points and dials stand in `films/showcase
 ### 8. The roost, 52.8 to 60 s, 21:00 to 21:12
 
 - 52.8 to 56.5 s. Up like a thrown ball, with the spire of the Transamerica Pyramid ahead; slowest at the top, 135 m up and 10 m from its lit offices, with the whole bay and the lights of the Bay Bridge behind them; down between the crossed steel of the Alcoa building and the towers of the Embarcadero Center. We overtake the flock on the way.
-- 56.5 to 57.5 s. Between two poplars over the lawn: the lit tower of the Ferry Building, the chains of light on the bridge. The flock swings round the trees once and comes down. Ours sits beside its own.
-- 57.5 to 60 s. In to the eye, four times closer every half second. The afterglow and the towers stand in it. The lid closes from below. Black. Small in the corner: San Francisco. © OpenStreetMap contributors, City and County of San Francisco, USGS.
+- 56.5 to 57.8 s. Between two poplars over the lawn: the lit tower of the Ferry Building, the chains of light on the bridge. The flock swings round the trees once and comes down. Ours comes in from the right, brakes and lands beside its own, a few steps before the lens, in slow motion (speed 0.25).
+- 57.8 to 60 s. In to the same left eye, two to four times closer every half second; for the last second the lens is tied to it. The afterglow and the towers stand in it. The lid closes from below. Black. Small in the corner: © OpenStreetMap contributors, City and County of San Francisco, USGS.
 
 ## What the city needs for it
 
@@ -86,15 +88,15 @@ Everything here stays in the city for every visitor. Nothing is a film set: the 
 
 | | What | Who | State |
 | --- | --- | --- | --- |
-| A | One take: a camera curve through all chapters, points tied to moving things, lens by width, houses loaded ahead of the camera, a cast on ways of its own, light measured beforehand so that the iris moves before the light changes | lead, `src/app/film` | works; rooms ahead of the camera come with D |
-| B | Birds: hero parrot, flock, then gulls, pigeons, pelicans and others | birds, `src/world/birds` | in work |
+| A | One take: a camera curve through all chapters, points tied to moving things, lens by width, houses and rooms ready ahead of the camera, a cast on ways of its own, recording in pieces, light measured beforehand so that the iris moves before the light changes | lead, `src/app/film` | works |
+| B | Birds: hero parrot, flock, then pelicans, gulls, pigeons | birds, `src/world/birds` | parrot and flock fly; eye from close, landing and the other kinds in work |
 | C | A car one can fly through: windows down, gauges, belts, stitches, a wheel that turns. The Powell car: a lever that moves, worn brass, empty and full seats, a stage for both on a given path | things, `src/world/assets/cars`, `cablecar` | in work |
-| D | House 77: windows that stand open, curtains that move, a real kitchen at breakfast, pouring coffee, steam, food, a cat, falling bricks, rounder small things | interiors | in work |
-| E | People at home: whoever the simulation says is at home is seen in the room, doing what they do | life | in work |
+| D | House 77 and the house on Grant Avenue (11669): windows that stand open, curtains that move, a real kitchen at breakfast, pouring coffee, steam, food, a cat, falling bricks, rounder small things | interiors | windows open and nets fly, rooms are ready ahead of the camera; breakfast and small things in work |
+| E | People at home: whoever the simulation says is at home is seen in the room, doing what they do | life | works; the evening on Grant Avenue in work |
 | F | Small life: bees, a butterfly, dew and a falling petal on the hydrangeas, and the branch the parrot sits on, with bark, lichen and leaves | plants | in work |
-| G | Air and yards: washing on lines, steam and smoke from roofs, a bakery door | things | to do |
+| G | Air and yards: washing on lines, steam and smoke from roofs, a bakery door | things, `src/world/assets/yards` | in work |
 | I | A fine shadow of the sun round what is in focus, and brightness by region for windows seen from inside | engine | in work |
-| H | Hands and poses: both hands on the grip lever in worn gloves, pouring from a kettle, cooking, washing up, the sofa, the piano, a child with bricks, cards that change hands; room light for everybody indoors | people | in work |
+| H | Hands and poses: both hands on the grip lever in worn gloves, pouring from a kettle, cooking, washing up, the sofa, the piano, a child with bricks, cards that change hands; room light for everybody indoors | people | grip, pour and driving work; gloves and nails in work |
 
 ## Rules for whoever builds a part
 

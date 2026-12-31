@@ -11,10 +11,10 @@ State of 30 December 2026. See [the second pass](second-pass.md) for the expert 
 - The first nine stations have 33 ways down. Riders use 24 moving escalators. Verify which flights and stops still lack riders, and the feet at B2 and at landing edges. Chinatown and Union Square have their first fitted entrances. The hall layouts and depths are estimates. The underground railway, Glen Park, Balboa Park, Forest Hill and other Central Subway stations need further work. Stops outside Muni need poles. Kelp and driftwood are missing. The 1,333 rented and private bicycles and scooters at 4,194 racks stay in the same places all day. The dock reader still needs a visible and usable system.
 - Many famous buildings still wear a front made by rule (list in [landmarks.md](landmarks.md)). Moscone Center has its exterior on main. The halls, Palace Hotel, Main Library and Davies Symphony Hall still lack public rooms.
 - United Nations Plaza has its monument and pillars. The figure, stonework and lettering are approximate. People cleared the bases in a replay. Look at groups on the ground at the nine new flights at the two Russian Hill sites.
-- The turntables of the cable cars at Powell and Market, Beach and Hyde and Bay Street are built but do not turn, and the arch at Beach and Hyde is missing (its place is not known).
+- The crews push their cable cars round on the turntables at Powell and Market, Beach and Hyde and Bay Street, but the wooden disc itself lies still under the car. The arch at Beach and Hyde is missing (its place is not known).
 - The relief on Lotta's Fountain is suggested (leaves, lions, three figures at work), not copied; its inscriptions are lines, not letters.
 - 24 fountains run. Their basins are as large as in the aerial picture, their walls and jets are made by rule; figures are missing (the mermaids of Ghirardelli Square, the tortoises on Nob Hill, the dandelions). About 24 more on the map are hidden under trees or roofs in the picture and are left out.
-- The film over the whole city is not made; it comes when the city is done, with what the owner wants in it. The tool for it works ([film.md](film.md)), tried with placed people, fog, a running sun and 4K: no sound, only cuts and fades between shots, and every take meets other traffic.
+- The showcase film of one minute is planned and drafted ([showcase.md](showcase.md)), its plan file is `films/showcase.json`. The tool for films ([film.md](film.md)) has no sound, and every take meets other traffic; only the cast of a film is the same each time.
 
 ## People and traffic
 
