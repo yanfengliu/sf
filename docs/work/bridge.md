@@ -19,7 +19,7 @@
 
 - The city asks for the close parts (`src/world/later.js`) when a metre of a tower or of its cables covers 2.4 pixels. The people come at 6 pixels a metre. Nothing of it is loaded before, and nothing is drawn or worked out while nobody looks closely.
 - They come in without a step: the outline of the plain bridge is that of the fine one (at most 0.93 square metres of it vanish), and with `uIn` at 0 the new material paints exactly what the old one painted.
-- If a part cannot be fetched, the plain bridge stays, the page tries once more after six seconds, and `missing()` says 0, so that no film waits for it. If a helper never answers, the same happens after a minute: everything that waits for it is let go at once and the helper is ended.
+- If a part cannot be fetched, the plain bridge stays, the page tries once more after six seconds, and `missing()` says 0, so that no film waits for it. If a helper never answers, the same happens after a minute: everything that waits for it is let go at once and the helper is ended. What comes later still makes nothing: every step first asks whether anybody waits, so no helper is started and nothing is put into the city that nobody looks after.
 - Cost, at 1920x1080 on the stage: 0.15 to 0.23 ms on the card, 0.12 to 0.19 ms on the main thread. Limits: 0.5 and 0.3.
 
 ## The people

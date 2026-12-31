@@ -47,12 +47,16 @@ export const way = (side, east, from = FROM, to = TO, steps = false) => {
 };
 
 export class Crew {
+  // stop: a signal that nobody waits for them any longer. Then nothing of theirs is put into the city.
+  static async make(sf, stop) { const c = new Crew(sf); await c.ready; stop?.throwIfAborted(); c.stand(); return c; }
   constructor(sf) {
     const e = this.e = sf.engine; this.sf = sf; const g = this.g = new THREE.BufferGeometry(); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
     const rows = k => Array.from({ length: k }, () => new THREE.Vector4()), u = this.u = { uNow: { value: rows(ROWS) }, uWas: { value: rows(ROWS) } }; this.mat = worn(u);
-    const put = (mat, scene) => { const o = new THREE.Mesh(g, mat); o.name = 'bridge gear'; o.matrixAutoUpdate = o.frustumCulled = o.visible = false; o.moves = true; scene.add(o); return o; }; this.main_ = put(this.mat.main, e.opaque); this.cast = put(this.mat.shadow, e.casters);
-    const m = this.m = WHO.length * 2 * 6 + POSTS.length * 6; this.ropes = new Rods(e, 'bridge safety lines', { A: new Float32Array(m * 4), B: new Float32Array(m * 4), K: new Uint32Array(m), n: m }, 0); this.ropes.rm = 0.03; for (const o of [this.ropes.main, this.ropes.cast, this.ropes.rib]) { o.frustumCulled = false; o.moves = true; }
     this.men = []; this.film = null; this.holds = false; this.dress(); this.ready = Promise.all([compiled(e.r, this.mat.main, this.mat.shadow), import('../../folk/act/index.js').then(m => { this.holds = 'ropes' in (m.LOADS ?? {}); }).catch(() => {})]); // holds: the crowd knows how to walk with both hands on ropes
+  }
+  stand() {
+    const { e, g } = this, put = (mat, scene) => { const o = new THREE.Mesh(g, mat); o.name = 'bridge gear'; o.matrixAutoUpdate = o.frustumCulled = o.visible = false; o.moves = true; scene.add(o); return o; }; this.main_ = put(this.mat.main, e.opaque); this.cast = put(this.mat.shadow, e.casters);
+    const m = this.m = WHO.length * 2 * 6 + POSTS.length * 6; this.ropes = new Rods(e, 'bridge safety lines', { A: new Float32Array(m * 4), B: new Float32Array(m * 4), K: new Uint32Array(m), n: m }, 0); this.ropes.rm = 0.03; for (const o of [this.ropes.main, this.ropes.cast, this.ropes.rib]) { o.frustumCulled = false; o.moves = true; }
   }
   get crowd() { return this.sf.dress?.people ?? this.sf.crowd ?? null; }
   // What they wear, each on their own body, once the crowd is there.
