@@ -26,6 +26,10 @@ Flying: `pilot(way, { seed, kind, leave, land, calm })` returns `t => state`. `w
 
 Crowds: `B.flock({ kind, n, seed, path, room, groups, land, leave })`, see the head of `flock.js`. With `line: { gap, side, lag, beats, where }` they fly one behind the other like pelicans: `gap` metres from bird to bird, each `side` metres beside the one before, and when the first comes past the place `where` it beats its wings `beats` times, the next one `lag` seconds after it, and so on down the line; without `beats` each beats when it likes.
 
+Eyes that mirror their surroundings: `await B.mirror({ bird, part: 'eye-left', hour, day })` takes a picture of everything round that eye, about a second on a big canvas. Every bird within a few metres of there then mirrors it. The same picture says from where the light comes there (six colours from six sides); with `sf.birds.D.local = 1` the bird stands in that light before sunrise and after sunset instead of the even light of the engine's sky. That is switched off until a picture of the film has shown that it is better. Such a picture takes about 100 MB of the card: `B.forget()` lets go of all of them, call it when a film is closed.
+
+In a house: a bird in a room takes the light of that room (`home.js`, from the tables of `src/world/interiors/`), in the depth of a window the two lights pass into each other, and after dark a lit window warms whoever flies past it within five metres. Nothing has to be asked for; without rooms on the page nothing happens.
+
 Very near pictures (closer than about half a metre): the camera's `near` has to be smaller than its usual 0.12 m, and `engine.macro = { x, y, z, r }` (`src/engine/macro.js`) gives the shadows of single feathers.
 
 ## How it is built
@@ -36,6 +40,10 @@ Very near pictures (closer than about half a metre): the camera's `near` has to 
 - `draw.js` puts the birds into two draw calls, `look.js` holds their shaders, `vane.js` the drawing of a single feather with its barbs, `eye.js` the eye and its lids, `horn.js` beak and claws from very near, `sight.js` the picture of the surroundings that an eye mirrors.
 - A new kind: copy `kinds/pelican.js`, measure the bird, add it to `KINDS` and give it a painter in `paint.js`. `node tools/birdtest.mjs` then checks its bones, its feet and its feathers.
 
+## The birds nobody directs
+
+`city.js`, opened by `src/world/later.js` once the first picture stands: gulls on the wind over seventeen places at the water, on the piers and over three hills (the list `GULLS`: place, height, how many by day and by night), 26 parrots that fly from one of eight gardens to the next every two and a half minutes (`GARDENS`, in the order of `TOUR`), over what really stands below them and round Coit Tower, and sit unseen in the crowns between, five to nine pelicans in a line along the shore (`SHORE`). Where they are follows from the clock and a seed; only crowds within 640 m of the camera are awake, only birds in the picture or nearer than 70 m are worked out, and the attitude of those further away than 60 m only in every second picture. While a film plays they are gone.
+
 ## Kinds
 
-Parrot (red-masked parakeet): bears a look from 5 mm. Brown pelican: made for a look from about 3 m and more; its flight feathers and the join of neck and shoulders are plain from nearer.
+Parrot (red-masked parakeet): bears a look from 5 mm. Brown pelican: made for a look from about 3 m and more; its flight feathers and the join of neck and shoulders are plain from nearer. Western gull: from about 1.5 m in flight and 3 m standing; one in four is a brown young one (`red` above 0.8). `red` means the amount of red for a parrot.

@@ -52,12 +52,14 @@ flat in vec3 vHome; uniform sampler2D tHome;
 vec3 from6(int x, vec3 n) { ivec2 o = ivec2(x, int(vHome.x) - 1); vec3 w = n * n; return w.x * texelFetch(tHome, o + ivec2(n.x > 0.0 ? 0 : 1, 0), 0).rgb + w.y * texelFetch(tHome, o + ivec2(n.y > 0.0 ? 2 : 3, 0), 0).rgb + w.z * texelFetch(tHome, o + ivec2(n.z > 0.0 ? 4 : 5, 0), 0).rgb; }
 // Hands a surface to the light pass. broad: the way its wider surroundings look, thru: what it lets through of the light behind it, noise: 0 to 1. Under the sky it is what writeX makes of it. In a room it gives off all its light but the sun's, as walls and people do (folk/light.js). In a window the two are mixed pixel by pixel. Beside a lit pane the light of that comes on top.
 void give(vec3 c, vec3 n, vec3 broad, float rough, float flag, uint extra, float ao, vec3 thru, float noise) {
-  if (vHome.x > 0.5) { vec3 m = normalize(broad + n * 0.5);
+  if (vHome.x > 0.5) { vec3 m = flag < 5.0 ? n : normalize(broad + n * 0.5);
     if (vHome.y > noise) { vec3 E = from6(0, m), V = normalize(vRel), L = c * E * ao + thru * from6(0, -m) + from6(0, reflect(V, n)) * (0.03 + 0.4 * pow(1.0 - sat(-dot(V, n)), 5.0)) * sat(1.6 - 1.8 * rough) * ao; float high = max(max(max(L.r, L.g), L.b), max(max(E.r, E.g), E.b)), k = min(1.0, max(1.0, ceil(sqrt(high / 64.0) * 4095.0)) / 4095.0), aux = k * k * 64.0; writeG(L / aux, n, rough, 1.0, 10.0, aux, 0.0); return; }
-    if (vHome.z > 0.5) { vec3 X = from6(6, m), amb = skyIrr(broad) * ao; if (lum(X) * uGain > lum(amb) * 0.05 * (0.3 + noise)) { X = (c * X * ao + thru * from6(6, -m)) * uGain; vec3 sum = c * amb + X; float hold = max(max(c.r, c.g), max(c.b, 1e-3)), most = max(max(sum.r, sum.g), max(sum.b, 1e-7)); writeG(sum / most * hold, broad, rough, 0.0, 0.0, max(most / hold - lum(amb) * 0.9, 0.0) / uGain, ao); return; } } }
+    if (abs(vHome.z - 1.0) < 0.5) { vec3 X = from6(6, m), amb = skyIrr(broad) * ao; if (lum(X) * uGain > lum(amb) * 0.05 * (0.3 + noise)) { X = (c * X * ao + thru * from6(6, -m)) * uGain; vec3 sum = c * amb + X; float hold = max(max(c.r, c.g), max(c.b, 1e-3)), most = max(max(sum.r, sum.g), max(sum.b, 1e-7)); writeG(sum / most * hold, broad, rough, 0.0, 0.0, max(most / hold - lum(amb) * 0.9, 0.0) / uGain, ao); return; } } }
   writeX(c, n, rough, flag, extra, ao); }
+// Light from all sides but the sun's: the sky's, or that of the place itself
+vec3 fill(vec3 n) { vec3 c = skyIrr(n); return vHome.z > 1.5 ? mix(c, from6(0, n) * uGain, vHome.y) : c; }
 // By how much an eye that looks to n is darker in a room
-vec3 dimmed(vec3 n) { return vHome.y <= 0.0 ? vec3(1.0) : mix(vec3(1.0), min(from6(0, n) * uGain / max(skyIrr(n), vec3(1e-6)), vec3(4.0)), vHome.y); }
+vec3 dimmed(vec3 n) { return vHome.y <= 0.0 || vHome.z > 1.5 ? vec3(1.0) : mix(vec3(1.0), min(from6(0, n) * uGain / max(skyIrr(n), vec3(1e-6)), vec3(4.0)), vHome.y); }
 `;
 
 // ---- feathers
@@ -203,7 +205,7 @@ void shine(vec3 light, vec3 n, float r) { light = max(light / uGain, vec3(0.0));
 export const SOLID_FRAG = SHLIGHT + GAIN + `flat in float vFade; flat in int vPart, vKind; uniform highp sampler2D tKind;` + SEEING + HOMELY + LIDS + SHINE + /* glsl */`
 vec3 plainEye(vec3 P, vec3 I, float wide, float lid, float third, vec3 L, vec3 sun, mat3 F) {
   float r = length(P.xy), pin = mix(0.95, 2.15, wide), gap = max(lidGap(P.xy, lid), 0.0); vec3 N = normalize(vec3(P.xy, sqrt(max(CORNEA * CORNEA - r * r, 0.5)))), c = mix(texelFetch(tKind, ivec2(25, vKind), 0).rgb, texelFetch(tKind, ivec2(24, vKind), 0).rgb, smoothstep(2.0, 2.5, r)); c = mix(c, vec3(0.018, 0.010, 0.008), smoothstep(2.95, 3.35, r)); c *= smoothstep(pin - 0.05, pin + 0.10, r); float brow = 1.0 - 0.5 * smoothstep(0.4, 3.6, P.y);
-  vec3 light = c * (sun * sat(L.z * 1.6 + 0.35) * 0.8 / PI + skyIrr(F[2]) * brow); if (third > 0.0) { float u = P.x * 0.93 - P.y * 0.37 - mix(4.4, -4.6, third); light = mix(light, vec3(0.47, 0.45, 0.43) * (sun * sat(L.z) / PI + skyIrr(F[2])), 0.7 * smoothstep(-0.05, 0.05, u)); }
+  vec3 light = c * (sun * sat(L.z * 1.6 + 0.35) * 0.8 / PI + fill(F[2]) * brow); if (third > 0.0) { float u = P.x * 0.93 - P.y * 0.37 - mix(4.4, -4.6, third); light = mix(light, vec3(0.47, 0.45, 0.43) * (sun * sat(L.z) / PI + fill(F[2])), 0.7 * smoothstep(-0.05, 0.05, u)); }
   vec3 R = reflect(I, N); float fr = 0.0209 + 0.9791 * pow(1.0 - sat(-dot(I, N)), 5.0), a2 = 0.0004, spot = exp(-(1.0 - dot(R, normalize(L))) / a2) / (2.0 * PI * a2), open = smoothstep(0.05, 0.35, asin(clamp(R.z, -1.0, 1.0))); return (light * (1.0 - fr) + seen(F * R, 0.0) * fr * open + sun * spot * fr * open) * smoothstep(-0.02, 0.35, gap); }
 void main() {
   ${DITHER}
