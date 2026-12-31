@@ -13,12 +13,15 @@ import { SHAPE } from './shape.js';
 import { DOWN, MUG } from './set.js';
 import { within } from '../light.js';
 
-const FINE = 1.7, GONE = 26, FADE = 0.4; // metres up to which the fine meshes stand and up to which anything is drawn; seconds of the dissolve
+const FINE = 1.7, GONE = 26, FADE = 0.4, IDLE = 240; // metres up to which the fine meshes stand and up to which anything is drawn; seconds of the dissolve; moments without steam in the picture after which its block of air is given back
 const PERIOD = 12, STEP = 3.7, v4 = n => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)), M4 = () => new THREE.Matrix4(), val = v => ({ value: v });
 const POT = [0, -0.032, -0.115, 0.071]; // the kettle's body as a ball, in its own frame
+const ALL = [-0.57, -0.67, -0.62, 0.67, 0.57, 0.62], P = M4(); // a box round everything that is drawn here
+// Can the camera see anything of a box (x0 y0 z0 x1 y1 z1 in the frame O)? Not if all its corners lie beyond the same edge of the picture, or behind the lens.
+export function pictured(cam, O, b) { const e = P.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(O).elements, n = [0, 0, 0, 0, 0]; for (let i = 0; i < 8; i++) { const x = b[i & 1 ? 3 : 0], y = b[i & 2 ? 4 : 1], z = b[i & 4 ? 5 : 2], [X, Y, W] = [0, 1, 3].map(k => e[k] * x + e[k + 4] * y + e[k + 8] * z + e[k + 12]); n[0] += X > W; n[1] += X < -W; n[2] += Y > W; n[3] += Y < -W; n[4] += W <= 0; } return !n.includes(8); }
 
 export class Brew {
-  constructor(engine, light) { this.engine = engine; this.light = light; this.on = false; this.room = null; this.seed = 0; this.active = null; this.moves = true; this.R = new THREE.Matrix3(); this.Rw = new THREE.Matrix3(); this.P = this.Pw = [0, 0, 0]; }
+  constructor(engine, light) { this.engine = engine; this.light = light; this.on = false; this.room = null; this.seed = 0; this.active = null; this.moves = true; this.idle = 0; this.clouds = {}; this.R = new THREE.Matrix3(); this.Rw = new THREE.Matrix3(); this.P = this.Pw = [0, 0, 0]; }
   // The stream is a tube of rings around its middle line and a box round every drop; the shader puts them where they belong.
   static water() {
     const { RINGS: n, SIDES: m } = WATER, P = [], B = [], I = []; for (let i = 0; i <= n; i++) for (let j = 0; j < m; j++) { const a = j / m * 2 * Math.PI; P.push(Math.cos(a), Math.sin(a), i / n); B.push(0, 1); } P.push(0, 0, 0, 0, 0, 1); B.push(0, 0, 0, 0); const o = (n + 1) * m;
@@ -36,7 +39,7 @@ export class Brew {
     const glass = [THREE.BackSide, THREE.FrontSide].map(side => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'coffee-jug', side, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, uniforms: { ...e.view, ...this.u, uGain: frame.uGain, uBack: val(side === THREE.BackSide ? 1 : 0) }, vertexShader: GLASS.VERT, fragmentShader: GLASS.FRAG(), defines: { NOISE: 1 } }));
     for (const g of glass) g.uniforms.tNoise = skin.main.uniforms.tNoise; this.pass = new Pass(PROBE, { ...this.u, uFrameNo: frame.uFrameNo }, { name: 'coffee-light' });
     { // the block of air that holds the steam, and its picture in slices
-      const s = this.air = { uCells: val(new THREE.Vector3()), uCellsS: val(new THREE.Vector3()), uSource: val(v4(3)), uHeat: val(new THREE.Vector3(1, 0.7, 0.5)), uClock: val(0), tWay: val(null), tLit: val(null), uThick: val(32), uSteps: val(132) }, tNoise = skin.main.uniforms.tNoise; this.fillAir = new Pass(STEAM.FILL, { ...this.u, ...s, tNoise }, { name: 'steam-air', defines: { NOISE: 1 } }); this.litAir = new Pass(STEAM.LIT, { ...this.u, ...s, tNoise }, { name: 'steam-sun', defines: { NOISE: 1 } }); this.clouds = {};
+      const s = this.air = { uCells: val(new THREE.Vector3()), uCellsS: val(new THREE.Vector3()), uSource: val(v4(3)), uHeat: val(new THREE.Vector3(1, 0.7, 0.5)), uClock: val(0), tWay: val(null), tLit: val(null), uThick: val(32), uSteps: val(132) }, tNoise = skin.main.uniforms.tNoise; this.fillAir = new Pass(STEAM.FILL, { ...this.u, ...s, tNoise }, { name: 'steam-air', defines: { NOISE: 1 } }); this.litAir = new Pass(STEAM.LIT, { ...this.u, ...s, tNoise }, { name: 'steam-sun', defines: { NOISE: 1 } });
       this.fog = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'steam', side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, uniforms: { ...e.view, ...this.u, ...s, tNoise, uGain: frame.uGain }, vertexShader: STEAM.VERT, fragmentShader: STEAM.FRAG, defines: { NOISE: 1 } }); }
     const wait = [compiled(e.r, this.fillAir, this.litAir, this.fog, skin.main, skin.shadow, ...water.flatMap(w => [w.main, w.shadow]), ...glass, this.pass)], ball = new THREE.Sphere(new THREE.Vector3(0.05, -0.05, 0), 0.62), O = this.O = M4(); this.list = [];
     const put = (scene, g, mat, more) => { const o = new THREE.Mesh(g, mat); g.boundingSphere = ball; o.name = mat.name; o.matrixAutoUpdate = false; o.matrix = o.matrixWorld = O; o.visible = false; o.moves = true; Object.assign(o, more); o.onBeforeRender = (_, __, cam) => this.set(o, cam); scene.add(o); this.list.push(o); return o; };
@@ -78,18 +81,20 @@ export class Brew {
   far(p) { return this.room ? Math.hypot(p.x - this.u.uAt.value.x, p.y - this.u.uAt.value.y, p.z - this.u.uAt.value.z) : 1e9; }
   shown() { return this.on && this.room && this.room.slot >= 0 && this.room.parts.every(p => p.lod >= 0); }
   main(cam) {
-    if (!this.on) return; const zoom = Math.tan(cam.fov * Math.PI / 360) / Math.tan(25 * Math.PI / 180), d = this.far(cam.position) * zoom, yes = this.shown() && d < GONE, l = d < FINE ? 0 : 1; if (!yes) { for (const o of this.list) o.visible = false; return; }
+    if (!this.on) return; const zoom = Math.tan(cam.fov * Math.PI / 360) / Math.tan(25 * Math.PI / 180), d = this.far(cam.position) * zoom, yes = this.shown() && d < GONE, l = d < FINE ? 0 : 1; const air = yes && d < 9 && pictured(cam, this.O, STEAM.BOX); if (air) this.idle = 0; else if (++this.idle === IDLE) this.free(); if (!yes) { for (const o of this.list) o.visible = false; return; }
     const t = this.engine.dt || 0.016; this.fade = this.fresh ? (this.engine.first ? 1 : 0) : Math.min(1, (this.fade ?? 0) + Math.min(0.1, t) / FADE); this.fresh = false; this.u.uFade.value = this.fade;
     const out = !within(this.light, this.room.slot, cam.position); for (const o of this.list) if (o.order) o.renderOrder = o.order[out ? 1 : 0]; // from outside a net and a pane come after it
-    for (const o of this.list) o.visible = (o.level === undefined || o.level === l) && (o.flow === undefined || this.flows[o.flow].runs) && !o.cast; this.level = l; this.pass.render(this.engine.r, this.tiny); if (d < 9) this.steam(); for (const o of this.list) if (o.steam) o.visible = d < 9; this.engine.r.setRenderTarget(null);
+    for (const o of this.list) o.visible = (o.level === undefined || o.level === l) && (o.flow === undefined || this.flows[o.flow].runs) && !o.cast; this.level = l; if (pictured(cam, this.O, ALL)) this.pass.render(this.engine.r, this.tiny); if (air) this.steam(); for (const o of this.list) if (o.steam) o.visible = air; this.engine.r.setRenderTarget(null);
   }
   shadow(cam, eye) {
     if (!this.on) return; const wide = cam.isOrthographicCamera ? cam.right - cam.left : 99, d = this.far(eye ?? cam.position), yes = this.shown() && (wide < 4 || wide < 30 && d < 14), l = this.engine.shadows.fine || wide < 4 ? 0 : 1; for (const o of this.list) if (o.cast) o.visible = yes && (o.level === undefined || o.level === l) && (o.flow === undefined || this.flows[o.flow].runs);
   }
   // Fills the block of air for this moment: finely for a film, in fewer cells for whoever just walks by.
   steam() {
-    const e = this.engine, fine = e.shutter || e.first || this.sharp, size = fine ? STEAM.FULL : STEAM.QUICK, a = this.now, s = this.air, S = [SET.x, SET.rim, SET.z], [t, l] = this.clouds[fine ? 1 : 0] ??= size.map(n => rt(n[0] * STEAM.ACROSS, n[2] * Math.ceil(n[1] / STEAM.ACROSS), { type: THREE.HalfFloatType })); s.uCells.value.set(...size[0]); s.uCellsS.value.set(...size[1]); s.tWay.value = t.texture; s.tLit.value = l.texture; s.uSteps.value = fine ? 132 : 48; s.uClock.value = frame.uTime.value % 4096;
+    const e = this.engine, fine = e.shutter || e.first || this.sharp, size = fine ? STEAM.FULL : STEAM.QUICK, a = this.now, s = this.air, S = [SET.x, SET.rim, SET.z]; this.free(fine ? 1 : 0); const [t, l] = this.clouds[fine ? 1 : 0] ??= size.map(n => rt(n[0] * STEAM.ACROSS, n[2] * Math.ceil(n[1] / STEAM.ACROSS), { type: THREE.HalfFloatType })); s.uCells.value.set(...size[0]); s.uCellsS.value.set(...size[1]); s.tWay.value = t.texture; s.tLit.value = l.texture; s.uSteps.value = fine ? 132 : 48; s.uClock.value = frame.uTime.value % 4096;
     s.uSource.value[0].set(0, a.level.y - S[1] + a.level.dome * 0.5, 0, a.level.wide * 0.95); s.uSource.value[1].set(MUG.x, DOWN + MUG.h - 0.0165, MUG.z, 0.037); s.uSource.value[2].set(a.s.now.tip[0] - S[0], a.s.now.tip[1] - S[1] + 0.003, a.s.now.tip[2] - S[2], 0.0075); this.fillAir.render(e.r, t); this.litAir.render(e.r, l);
   }
-  gone() { this.room = null; for (const o of this.list ?? []) o.visible = false; }
+  // Gives the blocks of air back to the graphics card (43 MB while a film draws, 3 otherwise), but for the one that is in use.
+  free(but) { for (const k in this.clouds) if (+k !== but) { for (const t of this.clouds[k]) t.dispose(); delete this.clouds[k]; if (but === undefined) this.air.tWay.value = this.air.tLit.value = null; } }
+  gone() { this.room = null; for (const o of this.list ?? []) o.visible = false; this.free(); }
 }
