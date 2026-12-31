@@ -247,6 +247,9 @@ const cast = {
     { age: 67, sex: 2, look: 'Female_Adult_14', does: 'brew', near: [-281.88, 47, -69.5] },
     { age: 29, sex: 2, look: 'Female_Party_02', does: 'eat', at: 'chair', near: [-283.12, 47, -67.79], clip: 'eat', sees: [clock(33.18), clock(35)] },
     { age: 71, sex: 1, look: 'Male_Adult_03', does: 'read', at: 'tvsofa', near: [-292.56, 47, -65.28], clip: 'paper' }] }] },
+  // asleep along the back of the blue chair, chin on its paw; when the lens is before its face it opens the eye on our side and turns an ear, no more
+  cat: { kind: 'cat', hair: 'short', coat: 'orange', seed: 3, pose: 'drape', at: [-290.728, 46.713, -64.882], dir: .164, from: clock(33.3), to: clock(36.3), keys: [
+    { t: clock(34.86), open: [.1, .05], ear: [[-6, 0, 0], [24, 6, 4]], tail: [0, 0] }, { t: clock(35.14), open: [.84, .07], ear: [[-14, 0, 0], [2, 0, 0]] }, { t: clock(35.3), tail: [4, 10] }, { t: clock(35.6), open: [.7, .06], tail: [16, 22] }] },
   evening: { kind: 'home', house: 11669, from: clock(48.4), to: clock(51.7), way: [[1171.8, 38.6, 851.7], [1171.8, 34.8, 851.7], [1171.8, 31.1, 851.7]], homes: [ // the lens only looks in: these are places in the three rooms
     { home: 6, people: [ // above: homework, somebody leans over it, somebody cooks behind them
       { age: 10, sex: 1, look: 'Male_Child_01', tall: 142, does: 'homework', at: 'chair', near: [1170.91, 38, 850.5], sees: [clock(49.58), clock(50.1)] },                  // looks up as we come to the pane, whoever helps a moment later
