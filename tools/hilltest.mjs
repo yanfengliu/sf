@@ -8,6 +8,8 @@ for (const p of [[0, 0], [13.4, -8], [-21, 54]]) { const q = P.plan(...P.world(.
 made([{ region: 'hill', value: G }], (at, what) => assert.fail(`${at}: ${what}`));
 const cross = (a, b, c, d) => { const s = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return s(a, b, c) * s(a, b, d) < -1e-9 && s(c, d, a) * s(c, d, b) < -1e-9; };
 for (const a of G.areas) { const r = a.ring, n = r.length; for (let i = 0; i < n; i++) { assert(r[i].every(Number.isFinite), a.name + ': no number'); for (let j = i + 2; j < n; j++) if ((j + 1) % n !== i) assert(!cross(r[i], r[i + 1], r[j], r[(j + 1) % n]), `${a.name}: its ring crosses itself near ${P.plan(...r[i]).map(v => v.toFixed(1))}`); } }
+const looks = (v, at) => { if (v && typeof v === 'object') { if (Array.isArray(v.size)) assert(v.size.length > 1 && v.size[0] > 0 && v.size[1] > 0, `${at}: slabs need a length and a width, or none at all: with one of them 0 the face is drawn black`); for (const [k, q] of Object.entries(v)) if (k !== 'size') looks(q, at); } };
+for (const a of [...G.areas, ...G.walls, ...G.steps]) looks(a, a.name ?? 'a wall');
 said.push(`${G.areas.length} areas, ${G.walls.length} walls, ${G.steps.length} flights`);
 
 // ---- the ways people take: wide enough between the walls
