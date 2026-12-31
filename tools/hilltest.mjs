@@ -60,6 +60,21 @@ said.push(`${names.length} things, none in another or in a way, ${Math.round(muc
   said.push(`at ${checks} distances everything that stands there from afar is there (at worst ${(least * 100).toFixed(0)} % of its outline)`);
 }
 
+// ---- walls end where they end: whoever walks is stopped by a post, a bench, the shaft, whoever flies over them goes straight on
+{
+  const { Works } = await import('../src/world/assets/landmarks/stream.js'), { Solids } = await import('../src/world/solids.js'); let over = 0;
+  for (const [id, build] of Object.entries({ coit, 'pioneer-park': park, 'telegraph-hill': round })) {
+    const w = ENTRIES[id], list = Works.prototype.walls.call({ list: [w] }, () => null), S = new Solids([]); S.town = { outlines: () => [] }; S.change([], list); const c = new Recorder(true); build(c, true); const { position: V } = c.single(), push = (x, y, z) => { const p = { x, y, z }; S.push(p, 0.6); return hypot(p.x - x, p.z - z) + abs(p.y - y); };
+    list.forEach(({ p, top }, i) => {
+      const x = p.reduce((a, q) => a + q[0], 0) / p.length, z = p.reduce((a, q) => a + q[1], 0) / p.length, big = id === 'coit' && i < 4, others = list.filter((o, k) => k !== i && o.top > top && (inside(o.p, x, z) || Math.min(...o.p.map((a, j) => near([x, z], [a, o.p[(j + 1) % o.p.length]]))) < 0.7)); if (big) return;
+      let high = 0; for (let k = 0; k < V.length; k += 3) if (V[k + 1] > high && hypot(V[k] - x, V[k + 2] - z) < 4 && inside(p, V[k], V[k + 2])) high = V[k + 1]; assert(high && abs(high - top) < 0.75, `${id}: wall ${i} ends at ${top.toFixed(1)}, what stands there at ${high.toFixed(1)}`);
+      assert(push(x + 0.05, top - 0.5, z) > 0.1, `${id}: nothing stops whoever walks into wall ${i}`); if (others.length) return; for (const up of [1.5, 5, 30]) { assert(push(x + 0.05, top + up, z) < 1e-6, `${id}: whoever flies ${up} m above wall ${i} is pushed aside in clear air`); over++; }
+    });
+    if (id === 'coit') { const [x, z] = P.world(0, 0), at = (d, y) => push(x + d, y, z); assert(at(8.5, 105) < 1e-6 && at(-8.5, 99) < 1e-6, 'over the roof of the gallery one is pushed aside in clear air'); assert(at(5.7, 120) > 0.1 && at(8.5, 95) > 0.1 && at(5.6, 100.5) > 0.1, 'nothing stops whoever flies into the tower'); }
+  }
+  said.push(`${over} times over a wall and none in the way`);
+}
+
 // ---- no slit between two pieces of the ground: a place without ground that has some on both sides, and no wall over it (a few corners remain where two paths meet at an angle)
 {
   const at = (a, b) => groundAt(...P.world(a, b)), slits = []; for (const [a0, b0, a1, b1, s, most] of [[-13, 8, 13, 37, 0.05, 20], [-18, -36, 15, 8, 0.07, 30], [-21, 37, 22, 78, 0.12, 4]]) { const found = []; for (let b = b0; b <= b1; b += s) for (let a = a0; a <= a1; a += s) if (!at(a, b) && ((at(a - 0.3, b) && at(a + 0.3, b)) || (at(a, b - 0.3) && at(a, b + 0.3))) && !walls.some(w => w.l.slice(1).some((q, i) => near([a, b], [w.l[i], q]) < w.half))) found.push([a, b]); assert(found.length <= most, `the ground has a slit near ${found[found.length >> 1]?.map(v => v.toFixed(2))} (${found.length} places)`); slits.push(found.length); } said.push(`no slit in the ground (${slits.join(', ')} places left in corners)`);
