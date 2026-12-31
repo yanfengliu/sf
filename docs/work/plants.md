@@ -22,6 +22,20 @@ The limb sways in `trees/shaders.js`; `garden/small/air.js` works out the same w
 
 Three levels: under 3 m about 300,000 triangles, to 45 m 14,000, to 280 m 4,000.
 
+### The dead top where the flock sleeps
+
+`trees/roost.js`, shape in `trees/perch/poplar.js`, look in `trees/perch/bare.js`: the dead top of a Lombardy poplar in the park at the foot of Clay Street (2022, 621.5), 24 to 27 m up, seven branches without leaves on a stem that comes out of the living crown. The living tree below is one of the tree library; `roost.js` stands it up itself as long as the city's own list (`regions/embarcadero/trees.js`) has none in that place.
+
+`roost.seats` are sixteen places for birds with the direction each one faces, `roost.seat(s, clock)` and `roost.birds([{ s, kg, come, leave }])` are the same as with the other branch. The first figure of `s` is the branch, the rest the metres along it: 11.477 is the seat of the hero of the film, 11.745 that of its mate. A bird that lands makes its branch dip 45 mm for a moment and 15 mm at rest; the others feel nothing.
+
+`free()` in `poplar.js` keeps twigs away from the birds, from the lens that comes along z 622 from the west, and from the way a bird flies in from the south-east (`LANDING`). `tools/smalltest.mjs` checks all three, and that every seat is level within 12.5 degrees and smooth for 5 cm.
+
+Where a branch leaves the stem the skins of both are pulled onto one rounded surface (`weld()`), so that there is no crease.
+
+### What the two branches share
+
+`trees/perch/levels.js` holds the three levels, the matrices without tremble and the dissolve between them. `trees/perch/swing.js` says how a branch gives way: one line for landing and one for leaving, both worked out from the second they happen, so any moment can be asked for in any order. The noise, the lichen and the slope from a height come from `skin.js` for both; whoever changes them has to look at both branches.
+
 ### Flower heads for a lens at a hand's breadth
 
 `garden/small/blooms.js` puts a head of real petals in the place of a hydrangea's own head once the lens comes nearer than 85 cm (a long lens earlier), and the finest one from 20 cm. Each petal sits where `florets()` in `garden/hydrangea.js` puts the garden's petal, so the change is not seen. Shape in `small/petal.js` and `small/flower.js`, veins in `small/veins.js`: a net of cells in which sap flows to the foot, so thick veins split into thin ones. All of it is built beside the page.

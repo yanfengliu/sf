@@ -17,15 +17,16 @@ void stand(vec3 now, vec3 was, vec3 n) {
 }
 `;
 const NOISES = /* glsl */`
+const mat3 ASKEW = mat3(0.36, 0.48, -0.80, -0.80, 0.60, 0.0, 0.48, 0.64, 0.60); // turned against the wood, so that nothing that grows on it stands in rows
 float n3(vec3 p) { float z = floor(p.z), f = p.z - z; f *= f * (3.0 - 2.0 * f); return mix(vnoise(p.xy + z * vec2(37.0, 17.0)), vnoise(p.xy + (z + 1.0) * vec2(37.0, 17.0)), f); }
 // Round spots strewn through space, one to a cell at most. x: how far inside the nearest one p lies (1 in its middle, 0 at the edge), y: its chance number, zw: where p lies as seen from it, along and across.
 vec4 spots(vec3 p, float many, vec2 size, vec3 around) {
   vec3 b = floor(p - 0.5); vec4 best = vec4(-1e3, 0.0, 0.0, 0.0);
-  for (int i = 0; i < 8; i++) { vec3 c = b + vec3(i & 1, i >> 1 & 1, i >> 2), r = hash33(c + 17.0); if (r.x > many) continue; vec3 o = p - c - 0.5 - (hash33(c + 51.0) - 0.5) * 0.5; float R = mix(size.x, size.y, r.y), k = 1.0 - length(o) / R; if (k > best.x) best = vec4(k, r.z, o.z / R, dot(o, around) / R); }
+  for (int i = 0; i < 8; i++) { vec3 c = b + vec3(i & 1, i >> 1 & 1, i >> 2), r = hash33(c + 17.0); if (r.x > many) continue; vec3 o = p - c - 0.5 - (hash33(c + 51.0) - 0.5) * 0.74; float R = mix(size.x, size.y, r.y), k = 1.0 - length(o) / R; if (k > best.x) best = vec4(k, r.z, o.z / R, dot(o, around) / R); }
   return best; }
 `;
 // Height of the bark over the smooth stick, in millimetres. m: place on the straightened stick in millimetres, age: 0 old wood to 1 this year's, high: how far this side looks up, px: size of a pixel; what is finer than that is left out.
-const RELIEF = NOISES + /* glsl */`
+export const RELIEF = NOISES + /* glsl */`
 struct Bark { float h, plate, torn, crack, crust, moss, orange, cup, rimmed, pore, dip, groove, speck; };
 // A ragged sheet of paper: 1 where it lies, by how far the noise is over the threshold.
 Bark bark(vec3 m, float age, float high, float px) {
@@ -42,24 +43,24 @@ Bark bark(vec3 m, float age, float high, float px) {
   vec4 s = spots(vec3(m.xy, m.z * 1.7) / 4.6, 0.30, vec2(0.10, 0.21), round); float lip = smoothstep(0.0, 0.5, s.x) * (1.0 - one) * mid, slit = (1.0 - smoothstep(0.04, 0.22 + px * 0.5, abs(s.z + 0.2 * g2))) * smoothstep(0.2, 0.5, s.x) * (1.0 - one) * fine; b.pore = lip;
   b.speck = smoothstep(0.62, 0.80, n3(m * vec3(2.3, 2.3, 1.7) + 81.0)) * smoothstep(0.45, 0.7, n3(m * 0.23 + 15.0)) * fine;
   // lichen. First a crust as thin as paint, in wide patches with ragged rims and black dots
-  float where = n3(m * vec3(0.03, 0.03, 0.012) + 70.0) + 0.12 * high, cr = n3(m * vec3(0.11, 0.11, 0.07) + 33.0) + 0.22 * (n3(m * vec3(0.42, 0.42, 0.33) + 5.0) - 0.5) + 0.12 * mid * (n3(m * 1.7 + 12.0) - 0.5) + 0.10 * (where - 0.5); b.crust = smoothstep(0.585 - 0.01 * px, 0.615 + 0.02 * px, cr) * (0.35 + 0.65 * old); b.moss = b.orange = b.cup = b.groove = b.rimmed = 0.0; float hl = b.crust * (0.05 + 0.06 * mid * (n3(m * 2.7 + 3.0) - 0.4));
+  vec3 warp = (vec3(n3(m * 0.33 + 14.0), n3(m * 0.33 + 24.0), n3(m * 0.33 + 34.0)) - 0.5) * 3.4, tilted = ASKEW * ((m + warp * 1.7) * vec3(0.11, 0.11, 0.07)); float where = n3(m * vec3(0.03, 0.03, 0.012) + 70.0) + 0.12 * high, cr = 0.5 + 0.70 * (n3(tilted + 33.0) + n3(ASKEW * tilted * 1.27 + 63.0) - 1.0) + 0.26 * (n3(tilted * 3.7 + 5.0) - 0.5) + 0.16 * mid * (n3(ASKEW * m * 1.1 + 12.0) - 0.5) + 0.10 * (where - 0.5); b.crust = smoothstep(0.585 - 0.01 * px, 0.615 + 0.02 * px, cr) * (0.35 + 0.65 * old); b.moss = b.orange = b.cup = b.groove = b.rimmed = 0.0; float hl = b.crust * (0.05 + 0.06 * mid * (n3(m * 2.7 + 3.0) - 0.4));
   // then rosettes with lobes round their rim, crumbs and cups in the middle; two sizes, and where they meet they grow into each other
-  float many = (0.24 + 0.42 * high) * (0.35 + 0.65 * old) * smoothstep(0.36, 0.60, where); vec3 warp = (vec3(n3(m * 0.33 + 14.0), n3(m * 0.33 + 24.0), n3(m * 0.33 + 34.0)) - 0.5) * 3.4; vec4 l = spots((m + warp) / 14.0, many, vec2(0.12, 0.62), round), l2 = spots((m + warp) / 6.0 + 40.0, many * 1.1, vec2(0.10, 0.55), round); if (l2.x > l.x + 0.05) l = l2;
+  float many = (0.24 + 0.42 * high) * (0.35 + 0.65 * old) * smoothstep(0.36, 0.60, where); vec4 l = spots((m + warp) / 14.0, many, vec2(0.12, 0.62), round), l2 = spots((m + warp) / 6.0 + 40.0, many * 1.1, vec2(0.10, 0.55), round); if (l2.x > l.x + 0.05) l = l2;
   if (l.x > -0.5) {
     float gold = step(0.66, l.y), rho = 1.0 - l.x, a = atan(l.w, l.z) + 1.1 * (n3(m * 0.55 + 4.0) - 0.5), k = floor(mix(11.0, 7.0, gold) + 5.0 * fract(l.y * 17.0)), at = a / 6.2831853 * k, i = floor(at), far = hash12(vec2(mod(i, k), l.y * 91.0)), half_ = step(0.62, rho);
     float u = abs(fract(at) - 0.5) * 2.0, u2 = abs(fract(at * 2.0 + 0.5 * far) - 0.5) * 2.0, lobe = sqrt(max(0.0, 1.0 - 0.92 * u * u)), tip = 0.56 + 0.30 * far + 0.15 * lobe - 0.05 * u2 + 0.42 * (n3(m * 0.8 + 4.0) - 0.5), in_ = tip - rho + 0.07 * fine * (n3(m * 4.0) - 0.5);
     float on = smoothstep(-0.005 - 0.05 * px, 0.010 + 0.05 * px, in_), mids = 1.0 - smoothstep(0.38, 0.70, rho + 0.3 * (n3(m * 0.9 + 44.0) - 0.5)), crumbs = n3(m * mix(3.1, 2.2, gold) + 8.0); b.orange = gold * on; b.moss = on; b.groove = on * (1.0 - mids) * smoothstep(0.80, 0.97, max(u, u2 * half_)) * mid * 0.8;
     hl = mix(hl, 0.0, on) + on * (0.10 + 0.20 * (1.0 - exp(-max(in_, 0.0) * 16.0)) + (1.0 - mids) * 0.16 * lobe * mid + mids * 0.30 * (crumbs - 0.3) * mid + 0.06 * fine * (n3(m * 7.0) - 0.5)) - b.groove * 0.10;
-    if (px < 0.35) { vec4 q = spots(m / mix(1.0, 2.1, gold), mix(0.55, 0.95, gold), vec2(0.20, 0.50), round); float c = smoothstep(0.0, 0.10, q.x) * smoothstep(0.06, 0.22, in_) * (1.0 - smoothstep(0.2, 0.35, px)) * on; b.cup = c * smoothstep(0.16, 0.30, q.x); b.rimmed = c * (1.0 - smoothstep(0.14, 0.30, q.x)); hl += c * mix(0.10, 0.34, gold) * (1.0 - 0.45 * smoothstep(0.12, 0.35, q.x)); }
+    if (px < 0.35) { vec4 q = spots(ASKEW * (m + 0.35 * warp) / mix(1.0, 2.1, gold), mix(0.55, 0.95, gold), vec2(0.20, 0.50), round); float c = smoothstep(0.0, 0.10, q.x) * smoothstep(0.06, 0.22, in_) * (1.0 - smoothstep(0.2, 0.35, px)) * on; b.cup = c * smoothstep(0.16, 0.30, q.x); b.rimmed = c * (1.0 - smoothstep(0.14, 0.30, q.x)); hl += c * mix(0.10, 0.34, gold) * (1.0 - 0.45 * smoothstep(0.12, 0.35, q.x)); }
   }
   float wr = (g1 * 0.17 * mid + g2 * 0.075 * mid + (g3 * 0.036 + g4 * 0.012) * fine) * (0.45 + 0.55 * old) - crease * 0.06;
   b.dip = g1 * 0.45 + g2 * 0.75 * mid + g3 * 0.9 * fine + g4 * 0.55 * fine - 0.45 * crease; b.h = (n3(w * vec3(0.17, 0.17, 0.05)) - 0.5) * 0.6 + one * 0.16 + two * 0.13 + b.torn * 0.10 + wr - b.crack * 0.26 + (lip * 0.11 - slit * 0.10) * mid;
   b.h = mix(b.h, b.h * 0.5, b.moss) + hl; b.crack = max(b.crack, slit * 0.6) * (1.0 - b.moss); return b; }
 `;
-const DITHER = /* glsl */`flat in float vFade; float dn(float f) { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); } bool faded(float n) { return vFade < 0.9999 && (vFade > 0.0 ? n > vFade : n < -vFade); }
+export const DITHER = /* glsl */`flat in float vFade; float dn(float f) { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); } bool faded(float n) { return vFade < 0.9999 && (vFade > 0.0 ? n > vFade : n < -vFade); }
 `;
 // Normal of a surface whose height is known here and one step to the right and up. k: how many times wider than a pixel the step was.
-const SLOPE = /* glsl */`vec3 slope(vec3 N, vec3 p, float hx, float hy, float k) { vec3 a = dFdx(p) * k, b = dFdy(p) * k, r1 = cross(b, N), r2 = cross(N, a); float d = dot(a, r1); vec3 g = sign(d) * (hx * r1 + hy * r2); return normalize(abs(d) * N - g); }
+export const SLOPE = /* glsl */`vec3 slope(vec3 N, vec3 p, float hx, float hy, float k) { vec3 a = dFdx(p) * k, b = dFdy(p) * k, r1 = cross(b, N), r2 = cross(N, a); float d = dot(a, r1); vec3 g = sign(d) * (hx * r1 + hy * r2); return normalize(abs(d) * N - g); }
 `;
 
 export const WOOD_V = SWAY + RELIEF + /* glsl */`
@@ -88,7 +89,7 @@ void main() {
     c = mix(c, vec3(0.150, 0.150, 0.082), 0.45 * smoothstep(0.42, 0.8, n3(m * vec3(0.06, 0.06, 0.03) + 55.0) + 0.10 * b.dip) * (0.55 + 0.45 * N.y)); // a breath of green and dirt on what looks up
     c *= clamp(1.0 + 0.95 * b.dip, 0.35, 1.5); c = mix(c, vec3(0.055, 0.045, 0.034), 0.6 * b.speck);
     vec3 young = mix(vec3(0.235, 0.125, 0.070), vec3(0.215, 0.205, 0.075), smoothstep(0.3, 0.7, t1)) * (0.75 + 0.5 * t2); float y = smoothstep(0.25, 0.85, vK.w); c = mix(c, young * (1.0 + 0.4 * b.dip), y); rough = mix(0.86, 0.55, y);
-    float dots = smoothstep(0.72, 0.80, n3(m * 3.1 + 19.0)) * (1.0 - smoothstep(0.15, 0.4, px)); c = mix(c, mix(vec3(0.290, 0.300, 0.225), vec3(0.385, 0.375, 0.300), t4) * (0.86 + 0.28 * t3) * (1.0 - 0.75 * dots), b.crust * 0.78);
+    float dots = smoothstep(0.72, 0.80, n3(ASKEW * m * 3.1 + 19.0)) * (1.0 - smoothstep(0.15, 0.4, px)); c = mix(c, mix(vec3(0.290, 0.300, 0.225), vec3(0.385, 0.375, 0.300), t4) * (0.86 + 0.28 * t3) * (1.0 - 0.75 * dots), b.crust * 0.78);
     vec3 grey = mix(vec3(0.280, 0.305, 0.195), vec3(0.430, 0.445, 0.320), n3(m * 0.9 + 2.0)); grey *= 0.78 + 0.44 * t4; grey = mix(grey, vec3(0.085, 0.060, 0.040), b.cup * 0.9); grey = mix(grey, vec3(0.50, 0.51, 0.40), b.rimmed * 0.7); grey *= 1.0 - 0.72 * b.groove;
     vec3 gold = mix(vec3(0.430, 0.205, 0.024), vec3(0.500, 0.330, 0.070), n3(m * 0.8 + 6.0)); gold = mix(gold, vec3(0.330, 0.300, 0.130), 0.5 * smoothstep(0.55, 0.8, n3(m * 0.45 + 16.0))); gold *= 0.70 + 0.55 * t4; gold = mix(gold, vec3(0.430, 0.130, 0.012), b.cup * 0.9); gold = mix(gold, vec3(0.560, 0.360, 0.075), b.rimmed * 0.6); gold *= 1.0 - 0.68 * b.groove;
     c = mix(c, mix(grey, gold, step(0.001, b.orange)), b.moss * 0.96); rough = mix(rough, 0.95, b.moss); c *= 1.0 - 0.78 * b.crack; ao *= 1.0 - 0.5 * b.crack; ao *= clamp(1.0 + 0.45 * min(b.dip, 0.0) * (1.0 - b.moss), 0.5, 1.0);

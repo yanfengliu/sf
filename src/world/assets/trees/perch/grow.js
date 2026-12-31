@@ -64,14 +64,14 @@ const share = (a, b) => { const x = Math.max(WELD - Math.abs(a - b), 0) / WELD /
 // Wood: P place, N normal, S place as if the piece were straight (across, across, along) with its radius: the bark is worked out from these and so has no seam. W how it sways: share of the branch's own bend, of its twig's, phase of the twig, weight of the limb.
 // K kind, light that reaches it, share of the limb's own bark, age (0 old wood, 1 this year's). L place in the picture of the limb's bark.
 export const KIND = { BARK: 0, LICHEN: 1, STRIP: 2, BUD: 3, POD: 4, BREAK: 5 };
-class Pile {
+export class Pile {
   constructor(...keys) { this.keys = keys; for (const k of [...keys, 'I']) this[k] = []; this.n = 0; }
   put(o) { for (const k of this.keys) for (const x of o[k]) this[k].push(x); return this.n++; }
   quad(a, b, c, d) { this.I.push(a, b, c, a, c, d); }
 }
 const ring = (M, a, b, n) => { for (let i = 0; i < n; i++) { const j = (i + 1) % n; M.quad(a[i], a[j], b[j], b[i]); } };
 // A round stick along a curve. r(s) -> radius, bump(s, angle) -> factor on it.
-function stick(M, c, { r, from = 0, to = c.L, step = 0.008, sides = 12, sway, kind = 0, age = () => 0, light = 1, offset = 0, bump = null, first = null, tip = 'point' }) {
+export function stick(M, c, { r, from = 0, to = c.L, step = 0.008, sides = 12, sway, kind = 0, age = () => 0, light = 1, offset = 0, bump = null, first = null, tip = 'point' }) {
   const n = Math.max(1, Math.ceil((to - from) / step)); let last = first;
   for (let j = first ? 1 : 0; j <= n; j++) {
     const s = mix(from, to, j / n), f = c.at(s), R = r(s), row = [], w = sway(s), slope = (r(Math.min(c.L, s + 0.002)) - r(Math.max(0, s - 0.002))) / 0.004;

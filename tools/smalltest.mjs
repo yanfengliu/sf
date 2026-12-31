@@ -1,9 +1,11 @@
-// node tools/smalltest.mjs        the smallest things of the city, without a browser: src/world/assets/garden/small.js and the parrots' branch, src/world/assets/trees/perch.js
+// node tools/smalltest.mjs        the smallest things of the city, without a browser: src/world/assets/garden/small.js and the two places where the parrots sleep, src/world/assets/trees/{perch,roost}.js
 import * as THREE from 'three';
 import { frame } from '../src/engine/materials.js';
 import { grow } from '../src/world/assets/trees/species.js';
 import { Perch } from '../src/world/assets/trees/perch.js';
 import { LIMB, ORIGIN, SEATS, TREE, branch, main, seat, thick } from '../src/world/assets/trees/perch/grow.js';
+import { Roost } from '../src/world/assets/trees/roost.js';
+import * as Poplar from '../src/world/assets/trees/perch/poplar.js';
 import { gust, limbAt, leanAt, vnoise } from '../src/world/assets/garden/small/air.js';
 import { hydrangeaLods, skeleton } from '../src/world/assets/garden/hydrangea.js';
 import { head as build } from '../src/world/assets/garden/small/flower.js';
@@ -33,6 +35,18 @@ for (let s = SEATS.from; s <= SEATS.to; s += 0.02) { const q = seat(s); ok('leve
   const p = new Perch({}), a = p.seat(1.5, 123.456), b = p.seat(1.5, 99); p.seat(1.5, 500); ok('same second, same place', dist(a.at, p.seat(1.5, 123.456).at) === 0); ok('it sways', dist(a.at, b.at) > 1e-5 && dist(a.at, b.at) < 0.1, `${dist(a.at, b.at)}`);
   p.birds([{ s: 1.5, kg: 0.18, leave: 200 }]); const q = new Perch({}), low = q.seat(1.5, 190).at[1] - p.seat(1.5, 190).at[1]; ok('a bird weighs it down', low > 0.003 && low < 0.02, `${low}`); ok('long after the leap it is as before', dist(p.seat(1.5, 206).at, q.seat(1.5, 206).at) < 2e-4, `${dist(p.seat(1.5, 206).at, q.seat(1.5, 206).at)}`);
   let up = 0; for (let t = 200; t < 201; t += 0.01) up = Math.max(up, p.seat(1.5, t).at[1] - q.seat(1.5, t).at[1]); ok('it swings back after the leap', up > 0.003, `${up}`); let jump = 0, was = p.seat(1.5, 199).at; for (let t = 199.001; t < 202; t += 0.001) { const x = p.seat(1.5, t).at; jump = Math.max(jump, dist(x, was)); was = x; } ok('without a jerk', jump < 0.0012, `${jump}`);
+}
+// ---- The roost: the bare top of the poplar with its sixteen seats
+for (const fine of [0, 1, 2]) {
+  const { wood } = Poplar.top(fine), { P, N, I } = wood; for (const q of [...wood.keys, 'I']) ok(`roost: no holes in the numbers: ${q}`, wood[q].every(Number.isFinite)); let wrong = 0, most = 0;
+  for (let i = 0; i < I.length; i += 3) { const [a, c, d] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], u = [0, 1, 2].map(j => P[c + j] - P[a + j]), v = [0, 1, 2].map(j => P[d + j] - P[a + j]), x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; most = Math.max(most, a, c, d); if (x.reduce((s, y, j) => s + y * (N[a + j] + N[c + j] + N[d + j]), 0) < -1e-12) wrong++; } ok('roost: outsides out', wrong < I.length / 3 * 0.01, `${wrong} of ${I.length / 3}`); ok('roost: every corner is there', most < P.length);
+  if (fine === 2) { const { W } = wood, F = Poplar.free(); let close = 9, many = 0; for (let i = 0; i < P.length / 3; i++) { if (W[i * 4 + 1] < 0.004) continue; many++; const p = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]; for (const [a, b, r] of F) { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / l)); close = Math.min(close, Math.hypot(p[0] - a[0] - d[0] * t, p[1] - a[1] - d[1] * t, p[2] - a[2] - d[2] * t) - r); } } ok('roost: no twig where birds sit, where the lens comes or where a bird flies in', many > 5e4 && close > 0, `${many} corners, ${close}`); }
+}
+{
+  const S = Poplar.SEATS, A = S.map(s => Poplar.at(s.s)), O = Poplar.ORIGIN; S.forEach((s, i) => { const a = A[i]; ok('roost: level where birds sit', Math.abs(Math.asin(a.along[1])) < 12.5 * Math.PI / 180, `${i}: ${Math.asin(a.along[1]) * 57.3}`); ok('roost: thin enough for their feet', a.radius > 0.0065 && a.radius < 0.0115, `${i}: ${a.radius}`); for (const d of [-0.03, 0.03]) ok('roost: no knot under their feet', Math.abs(Poplar.at(s.s + d).radius - a.radius) < 0.0012, `${i}`); for (let j = 0; j < i; j++) ok('roost: room for two birds', dist(a.at, A[j].at) > 0.17, `${j} ${i}: ${dist(a.at, A[j].at)}`); });
+  ok('roost: one free seat for the hero and one for its mate beside it', near(dist(A[0].at, A[1].at), 0.27, 0.02), `${dist(A[0].at, A[1].at)}`); let free = 9; for (let x = 2014; x < 2021.05; x += 0.05) for (const b of Poplar.BOUGHS) for (let s = 0; s < b.c.L; s += 0.03) free = Math.min(free, dist(b.c.at(s).p, [x - O[0], 24.55 - O[1], 622 - O[2]]) + (b.i === 1 && x > 2020.7 ? 1 : 0)); ok('roost: nothing stands in the way of a lens from the west', free > 0.2, `${free}`);
+  const s = S[0].s, r = new Roost({}), q = new Roost({}); r.birds([{ s, kg: 0.18, come: 100, leave: 120 }]); const sink = t => q.seat(s, t).at[1] - r.seat(s, t).at[1]; ok('roost: same second, same place', dist(r.seat(s, 101.3).at, r.seat(s, 101.3).at) === 0 && sink(99.9) === 0); let deep = 0, jump = 0, was = r.seat(s, 99.9).at; for (let t = 99.9; t < 104; t += 0.001) { deep = Math.max(deep, sink(t)); const a = r.seat(s, t).at; jump = Math.max(jump, dist(a, was)); was = a; }
+  ok('roost: the branch gives way as the hero lands', deep > 0.025 && deep < 0.06, `${deep}`); ok('roost: and carries it', near(sink(108), 0.015, 0.002), `${sink(108)}`); ok('roost: without a jerk', jump < 0.0012, `${jump}`); ok('roost: at rest again after it has left', Math.abs(sink(126)) < 2e-4, `${sink(126)}`); ok('roost: its neighbours on other branches feel nothing', dist(r.seat(S[2].s, 100.2).at, q.seat(S[2].s, 100.2).at) === 0);
 }
 // ---- The flower heads: whole numbers, outsides out
 for (const c of [0, 1, 2]) { const g = build(c, false); for (const k of ['P', 'N', 'U', 'K', 'B', 'I']) ok(`no holes in the numbers of head ${c}: ${k}`, g[k].every(Number.isFinite)); let top = 0; for (const i of g.I) if (i > top) top = i; ok('every corner is there', top < g.P.length / 3, `${top}`); }
