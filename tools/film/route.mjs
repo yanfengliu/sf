@@ -143,13 +143,13 @@ at(43.3, [-302, 195.2, -60], T, { fill: 112, speed: 2, sun: 112, hour: down(2.1,
 at(43.75, [-302, 195.6, -60], T, { fill: 112, speed: .5, hour: down(.66, 112) });
 at(44.35, [-302, 196, -60], T, { fill: 112, hour: down(.3, 112) });
 at(44.8, [-302, 196, -60], T, { fill: 114, speed: 1, hour: down(.06, 112) });
-at(45.3, [-258, 195, -33], T, { fill: 170, sun: 112, hour: down(-.3, 112) });
-at(45.8, [-80, 188, 77], [-5144.5, 205, -1358.2], { lens: 220, sun: 135, hour: down(-1.2, 135) });
-at(46.3, [215, 173, 262], [-5144.5, 185, -1358.2], { lens: 90, sun: 172, hour: down(-2.9, 172) });
-at(46.8, [560, 146, 480], [-4600, 130, -1180], { lens: 42, sun: 190, hour: down(-4.3, 190), speed: 1 });
+at(45.3, [-258, 195, -33], T, { fill: 170, sun: 112, hour: down(-.7, 112) });
+at(45.8, [-80, 188, 77], [-5144.5, 205, -1358.2], { lens: 220, sun: 135, hour: down(-2.6, 135) });
+at(46.3, [215, 173, 262], [-5144.5, 185, -1358.2], { lens: 90, sun: 172, hour: down(-4.8, 172) });
+at(46.8, [560, 146, 480], [-4600, 130, -1180], { lens: 42, sun: 190, hour: down(-6, 190), speed: 1 } /* the sky is then a thirtieth as bright as at three degrees: lamps and windows of the whole city stand against the last glow */);
 aim(47.3, [880, 111, 681], -72, -2, 2600, { lens: 27 });
 // 7 lanterns: backwards over a roof, down along the windows, out into the street
-aim(47.8, [1072, 76, 795], -76, -5, 700, { lens: 24, speed: .8, hour: 21.02, shutter: 150 });
+aim(47.8, [1072, 76, 795], -76, -5, 700, { lens: 24, speed: .8, hour: 21.13, shutter: 150 });
 aim(48.2, [1139, 57.5, 836.5], -83, -7, 150, { speed: .5, f: 5.6 });
 aim(48.55, [1163.5, 48.2, 844.8], -90, -11, 60, { speed: .35, shutter: 180 });
 aim(48.85, [1173.2, 43.7, 847.4], -96, -17, 24, { lens: 24, speed: .3 });   // over the low part of the parapet (42.2), the stepped gable stands to the left
@@ -168,7 +168,7 @@ aim(51.56, [1176.5, 30.6, 848.9], -72, -5, 20, { lens: 23, speed: .35 });
 aim(51.8, [1177.5, 29.6, 841.5], -45, -3, 30, { lens: 23, speed: .4 });
 aim(52.05, [1175.6, 28.9, 830], -20, 1, 40, { lens: 22, speed: .5, shutter: 90 });
 aim(52.34, [1173.1, 28.9, 817], 5, 2, 50, { f: 0 });
-aim(52.6, [1172.4, 29.3, 805], 29, 3, 70, { lens: 21, speed: 1, hour: 21.06 });
+aim(52.6, [1172.4, 29.3, 805], 29, 3, 70, { lens: 21, speed: 1, hour: 21.16 });
 aim(52.85, [1174, 30.2, 797], 50, 4, 90, { speed: 1.5 });
 aim(53.1, [1181, 32, 792.3], 66, 7, 120, { speed: 2, shutter: 120 });
 // 8 home: up like a thrown ball, slowest at the top beside the lit offices of the Pyramid with the whole bay behind them, and down between the towers of Clay Street to the poplars where the parrots sleep
@@ -183,16 +183,16 @@ aim(55.4, [1590, 113, 709], 82, -13, 320);
 aim(55.65, [1680, 84, 703], 81, -11, 320);
 aim(55.9, [1772, 52, 692], 80, -6, 300);
 aim(56.15, [1858, 28, 678.5], 80, -1, 280);
-aim(56.4, [1921, 18, 662], 82, 3, 280, { lens: 22, speed: 2, hour: 21.14, shutter: 120 });
+aim(56.4, [1921, 18, 662], 82, 3, 280, { lens: 22, speed: 2, hour: 21.21, shutter: 120 });
 aim(56.65, [1956, 17.6, 642.5], 82, 4, 260, { speed: 1.2 });
 aim(56.95, [1986, 22.6, 624.5], 84, 3, 40, { lens: 26, speed: 1.1, f: 4, shutter: 180 });
 round(57.3, E1, 7.4, SEEN + 2, 5, { lens: 30, speed: 1 }, add(E1, [2, .2, .1]));
-round(57.6, E1, 4.4, SEEN + 2, 5, { fill: 3.5, speed: .6, hour: 21.2 }, add(E1, [.3, .1, .1]));
+round(57.6, E1, 4.4, SEEN + 2, 5, { fill: 3.5, speed: .6, hour: 21.26 }, add(E1, [.3, .1, .1]));
 round(57.9, E1, 2.9, SEEN + 1, 5, { fill: 2.1, speed: .25 }, add(E1, [.05, .02, .02]));
 round(58.3, E1, 1.6, SEEN + 1, 5, { fill: 1.1, speed: .22 }, add(E1, [.02, -.05, 0]));
 round(58.7, E1, .74, SEEN, 4, { fill: .45, speed: .25 }, add(E1, [0, -.03, 0]));
 // the last second the lens is tied to the eye itself
-[[59.1, .31, .16, 9], [59.5, .125, .042, 18], [60, .058, .0115, 36]].forEach(([t, d, fill, f]) => key(t, { at: [0, 0, -d], look: [0, 0, 0], on: 'home.eye-left', fill, f, ...(t === 59.5 ? { speed: .25 } : {}), ...(t === 60 ? { hour: 21.2 } : {}) }));
+[[59.1, .31, .16, 9], [59.5, .125, .042, 18], [60, .058, .0115, 36]].forEach(([t, d, fill, f]) => key(t, { at: [0, 0, -d], look: [0, 0, 0], on: 'home.eye-left', fill, f, ...(t === 59.5 ? { speed: .25 } : {}), ...(t === 60 ? { hour: 21.26 } : {}) }));
 for (const [t, hold, lift] of [[0, 0, 0], [16.9, 0, 0], [17.8, .5, .25], [20.0, .5, .25], [20.6, .1, .1], [22.9, .1, .1], [23.3, .45, .3], [25.4, .45, .3], [26.0, .1, .1], [29.95, .1, .1], [30.7, .6, .38], [33.7, .6, .38], [36.1, .6, .3], [37.0, .15, .1], [47.8, .1, .1], [48.9, .45, .15], [51.6, .45, .15], [53.4, .2, .2], [58, 0, 0]]) key(t, { hold, lift }); // the street behind the windows of a room, lit rooms behind windows at dusk
 for (const [t, ev] of [[0, 0], [27.4, 0], [28.2, -.55], [29.3, -.55], [29.75, 0], [43.1, 0], [43.7, -.8], [45.4, -.8], [46.3, 0]]) key(t, { ev }); // white roofs at noon close below us: darker, or they show nothing. Later the sun stands in the picture: darker, or its sky burns out to plain yellow
 key(6.5, { lean: 0 }); key(7.3, { lean: 1 }); key(20.3, { lean: 0 });  key(26.65, { lean: 0 }); key(27.75, { lean: .8 }); key(29.25, { lean: .8 }); key(29.95, { lean: .35 }); key(30.4, { lean: 0 }); key(51.25, { lean: 0 }); key(52.3, { lean: .8 }); key(56.8, { lean: 0 });
@@ -298,7 +298,7 @@ const shots = [
   { name: 'The eye', length: clock(7.05), day: 179, hour: 5.87, through: true, fade: { in: .25 } }, // changes while the lens turns through the trees: the light is still that of the first hour, but below it is a morning with people on their way to work and tai chi in Washington Square
   { name: 'Lombard Street', length: +(clock(41.7) - clock(7.05)).toFixed(3), day: 179, hour: 8.2, through: true },
   { name: 'A day', length: +(clock(47.1) - clock(41.7)).toFixed(3), day: 179, hour: 20.8, through: true },
-  { name: 'Lanterns', length: +(60 - clock(47.1)).toFixed(3), day: 190, hour: 20.97, through: true, /* a Saturday: half as many people again on Grant Avenue as on the Tuesday */ fade: { out: .3 }, events: [{ t: +(clock(55.5) - clock(47.1)).toFixed(3), say: '© OpenStreetMap contributors, City and County of San Francisco, USGS', place: 'corner', for: 2.6, size: .45, ink: .72 }] },
+  { name: 'Lanterns', length: +(60 - clock(47.1)).toFixed(3), day: 190, hour: 21.08, through: true, /* a Saturday: half as many people again on Grant Avenue as on the Tuesday */ fade: { out: .3 }, events: [{ t: +(clock(55.5) - clock(47.1)).toFixed(3), say: '© OpenStreetMap contributors, City and County of San Francisco, USGS', place: 'corner', for: 2.6, size: .45, ink: .72 }] },
 ];
 // Where those stand who carry the lens, at second w of the city since the film began (F: the film as filmOf makes it): good enough to judge the way without the city (look.mjs)
 const drives = (p, h, down, v, t) => (w, F) => { const s = v * (w - F.world(t)), a = [sin(h * D) * cos(down * D), -sin(down * D), -cos(h * D) * cos(down * D)]; return frameOf({ at: p.map((c, i) => c + a[i] * s), ahead: a }); };
