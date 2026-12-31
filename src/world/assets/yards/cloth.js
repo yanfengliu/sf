@@ -15,6 +15,8 @@ export class Cloth {
     const root = Int32Array.from({ length: n }, (_, i) => i), find = i => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
     const edge = (g, e, k) => { const { o, nu, nv } = this.nets[g]; return e === 'u0' ? o + k * nu : e === 'u1' ? o + k * nu + nu - 1 : e === 'v0' ? o + k : o + (nv - 1) * nu + k; };
     for (const [g, e, a, b, h, d, c, q] of cut.seams ?? []) { const m = abs(b - a) * f, x = Math.sign(b - a), y = Math.sign(q - c); for (let k = 0; k <= m; k++) { const i = find(edge(g, e, a * f + x * k)), j = find(edge(h, d, c * f + y * k)); if (i !== j) root[max(i, j)] = min(i, j); } }
+    // An edge that is sewn on in the middle of another net: n spots of it, along column col from row on
+    for (const { g, e, h, col, row, n: long } of cut.inner ?? []) for (let k = 0; k <= (long - 1) * f; k++) { const { o, nu } = this.nets[h], i = find(edge(g, e, k)), j = find(o + (row * f + k) * nu + col * f); if (i !== j) root[max(i, j)] = min(i, j); }
     const id = this.id = new Int32Array(n), of = []; { const num = new Map(); for (let i = 0; i < n; i++) { const r = find(i); if (!num.has(r)) { num.set(r, of.length); of.push(r); } id[i] = num.get(r); } } const N = this.N = of.length; this.all = n;
     this.x = new Float64Array(N * 3); this.v = new Float64Array(N * 3); this.p = new Float64Array(N * 3); this.w = new Float64Array(N); this.m = new Float64Array(N); this.area = new Float64Array(N); this.normal = new Float64Array(N * 3); this.air = new Float64Array(N * 3);
     // Where every spot lies on the table and where it hangs at first

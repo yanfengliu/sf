@@ -45,11 +45,14 @@ void main() {
   int id = int(iPiece + 0.5); vec4 A = piece(id, 0), net = texelFetch(tNet, ivec2(int(aAt.z + 0.5), 0), 0); vec3 n, m, w = place(id, 0, A, net, n), b = w;
 #ifndef SHADOW
   b = place(id, 1, A, net, m); vec4 C = piece(id, 2); vFlat = aFlat; vEdge = aEdge; vId = ivec2(id, int(aAt.z + 0.5)); vHand = A.w * (C.x * C.w - C.y * C.z);
+#else
+  if (texelFetch(tNet, ivec2(int(aAt.z + 0.5), 2), 0).w > 11.5) w = vec3(0.0); // net throws no shade worth drawing
+  w -= toLight(w) * 0.035; // for its shadow the cloth stands a little behind itself, seen from the sun: nothing else changes, but where the light only strokes it, it no longer shades itself in steps
 #endif
   emit(w, b, n);
 }`;
 const FRAG = SHLIGHT + FINE + /* glsl */`
-in vec2 vFlat; in vec4 vEdge; flat in ivec2 vId; flat in float vHand; uniform highp sampler2D tPiece, tNet; uniform vec3 uLightDir, uSunCol; uniform float uGain, uFar;
+in vec2 vFlat; in vec4 vEdge; flat in ivec2 vId; flat in float vHand; uniform highp sampler2D tPiece, tNet; uniform vec3 uLightDir, uSunCol; uniform float uGain, uFar, uTry;
 float band(float x, float w, float px) { return smoothstep(-px, px, w * 0.5 - abs(x)); }
 // Stripes and grids that are not finer than the picture: the mean where they would be
 float wave(float x, float pitch, float px) { return sin(x / pitch * 6.2831853) * (1.0 - smoothstep(0.22, 0.55, px / pitch)); }
@@ -58,6 +61,8 @@ float stripe(float x, float share, float px) { float t = abs(fract(x) - 0.5) - 0
 vec2 creases(vec2 p, float size, float seed) { vec2 g = p / size + seed, i = floor(g), s = vec2(0.0);
   for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 c = i + vec2(x, y); vec3 h = hash33(vec3(c, 3.7)); float a = h.x * 3.14159; vec2 e = vec2(cos(a), sin(a)), r = g - c - 0.5 - (h.yz - 0.5) * 0.9; float t = dot(r, e), k = fract(h.x * 61.7), len = 0.45 + 0.5 * k, q = 1.0 - t * t / (len * len); if (q <= 0.0) continue;
     float w = 0.05 + 0.09 * fract(h.y * 47.3), d = (r.y * e.x - r.x * e.y + 0.09 * sin(t * 4.0 + h.y * 6.0)) / w; s += vec2(-e.y, e.x) * d * exp(-d * d) * q * q * (fract(h.z * 37.1) < 0.5 ? -1.0 : 1.0) * (0.35 + 0.65 * k); } return s; }
+// Between the creases it is made of small flat faces that lean every way, as crumpled paper is. The slope of the face a spot lies on; soft: how round the edges between them are
+vec2 faces(vec2 p, float size, float seed, float soft) { vec2 g = p / size + seed, i = floor(g), s = vec2(0.0); float D[9], m = 9.0, W = 0.0; vec2 L[9]; for (int k = 0; k < 9; k++) { vec2 c = i + vec2(k % 3, k / 3) - 1.0; vec3 h = hash33(vec3(c, 5.1)); vec2 r = g - c - 0.5 - (h.xy - 0.5) * 0.9; D[k] = dot(r, r); L[k] = vec2(h.z, fract(h.z * 57.31 + h.x * 3.17)) * 2.0 - 1.0; m = min(m, D[k]); } for (int k = 0; k < 9; k++) { float w = exp((m - D[k]) / soft); s += L[k] * w; W += w; } return s / W; }
 // A row of stitches: d metres beside it, a metres along it
 float stitches(float d, float a, float px) { return band(d, 0.0009, px * 0.5) * mix(smoothstep(0.14, 0.22, abs(fract(a / 0.0027) - 0.5)), 0.66, smoothstep(0.3, 0.9, px / 0.0027)); }
 // Cloth that lies on cloth: d is less than 0 on the upper piece, dir points away from it
@@ -89,16 +94,18 @@ void main() {
   float layers = 1.0, rough = 0.86; vec2 slope = vec2(0.0); vec3 thread = weave == 4 && T.b > T.r * 1.5 ? vec3(0.46, 0.25, 0.07) : c * 0.80;
   // Denim fades where it is worn and beside its seams
   if (weave == 4 || weave == 7) { float jeans = weave == 4 ? 1.0 : 0.35, slub = vnoise(vec2(f.x * 1900.0, f.y * 70.0)) - 0.5, wear = smoothstep(0.35, 0.8, vnoise(f * vec2(9.0, 5.0) + seed * 17.0)) * 0.35 + 0.5 * exp(-min(vEdge.x, vEdge.y) / 0.006) * (0.5 + 0.5 * wave(f.y, 0.011, px)) + 0.4 * exp(-vEdge.z / 0.02); c = mix(c, c * 1.55 + 0.018, wear * jeans); c *= 1.0 + 0.26 * jeans * jeans * slub * (1.0 - smoothstep(0.0004, 0.0018, px)); }
+  // The wings of the bee are white net with a dark rim: threads two millimetres apart, from further off a third of the light stays on them
+  if (what == 12) { float rim = smoothstep(0.004 + px, 0.004 - px, min(vEdge.y, min(vEdge.z, vEdge.w))), n = smoothstep(0.12, 0.45, px / 0.0022); vec2 q = abs(fract(vec2(f.x + f.y, f.x - f.y) / 0.0022) - 0.5), t = smoothstep(vec2(0.40 - px / 0.0022), vec2(0.40 + px / 0.0022), q); if (ign(gl_FragCoord.xy + 31.0, uFrameNo) >= max(mix(1.0 - (1.0 - t.x) * (1.0 - t.y), 0.36, n), rim)) discard; c = mix(vec3(0.80, 0.82, 0.86), vec3(0.03), rim); }
   // Hems are folded twice; a seam is a ridge. H: how wide the hem at each edge is (less than 0: a seam)
   for (int k = 0; k < 4; k++) { float h = H[k], d = vEdge[k], a = k < 2 ? f.y : f.x; vec2 dir = k == 0 ? vec2(1, 0) : k == 1 ? vec2(-1, 0) : k == 2 ? vec2(0, 1) : vec2(0, -1); if (h > 0.0) { layers += 2.0 * smoothstep(h + px, h - px, d); onto(d - h, dir, px, slope, c); c = mix(c, thread, 0.55 * stitches(d - h + 0.0024, a, px)); if (h < 0.05) slope += (k < 2 ? vec2(0, 1) : vec2(1, 0)) * 0.22 * wave(a, 0.014 + 0.004 * sin(a * 31.0), px) * smoothstep(h * 1.6, 0.0, d); } else if (h < 0.0) { layers += smoothstep(-h + px, -h - px, d); float e = (d + h) / max(0.0015, px); slope -= dir * exp(-e * e) * 0.5 * min(1.0, 0.0015 / px); slope += (k < 2 ? vec2(0, 1) : vec2(1, 0)) * 0.20 * wave(a, 0.013 + 0.003 * sin(a * 37.0), px) * exp(-d / 0.008); } }
   if (what > 0 && px < 0.012) tailor(what, f, vEdge, px, thread, c, slope, layers, rough);
   // Creases stay in cotton until it is ironed, more in some places than in others; knitwear and towels have few
-  { float k = (weave == 0 ? 1.0 : weave == 4 || weave == 7 ? 0.9 : weave == 1 ? 0.30 : 0.12) * (0.35 + 0.9 * vnoise(f * 5.0 + seed * 91.0)); if (k > 0.05) { float a = 1.0 - smoothstep(0.006, 0.02, px), b = 1.0 - smoothstep(0.002, 0.007, px); if (a > 0.0) slope += creases(f, weave == 4 || weave == 7 ? 0.085 : 0.062, seed * 37.0) * 0.46 * k * a; if (b > 0.0) slope += creases(f.yx, 0.024, seed * 53.0) * 0.22 * k * b; } }
+  { float k = (weave == 0 ? 1.0 : weave == 4 || weave == 7 ? 0.9 : weave == 1 ? 0.30 : 0.12) * (0.35 + 0.9 * vnoise(f * 5.0 + seed * 91.0)); if (k > 0.05) { float a = 1.0 - smoothstep(0.006, 0.02, px), b = 1.0 - smoothstep(0.002, 0.007, px); if (uTry < 0.5) { if (a > 0.0) slope += creases(f, weave == 4 || weave == 7 ? 0.085 : 0.062, seed * 37.0) * 0.46 * k * a; if (b > 0.0) slope += creases(f.yx, 0.024, seed * 53.0) * 0.22 * k * b; } else { if (a > 0.0) slope += (faces(mat2(0.8, 0.6, -0.6, 0.8) * f, weave == 4 || weave == 7 ? 0.075 : 0.052, seed * 37.0, 0.12) * 0.13 + creases(f, 0.11, seed * 37.0) * 0.22) * k * a; if (b > 0.0) slope += faces(mat2(0.6, -0.8, 0.8, 0.6) * f, 0.019, seed * 53.0, 0.13) * 0.06 * k * b; } } }
   if (weave == 0) { float a = wave(g.x, 0.00042, px), b = wave(g.y, 0.00042, px); slope += vec2(a, b) * 0.16; c *= 1.0 + 0.05 * a * b; } else if (weave == 1 || weave == 5) { float s = weave == 5 ? 0.0032 : 0.0011, a = wave(g.x, s, px), b = wave(g.y + 0.25 * s * a, s * 0.75, px); slope += vec2(a * 0.35, b * 0.22); c *= 1.0 + 0.06 * a; }
   else if (weave == 2) { float a = vnoise(f * 520.0), b = vnoise(f * 260.0 + 7.0), k = 1.0 - smoothstep(0.0012, 0.004, px); slope += (vec2(a, vnoise(f * 520.0 + 31.0)) - 0.5) * 1.1 * k; c *= 0.86 + 0.28 * mix(0.5, a * 0.6 + b * 0.4, k); rough = 1.0; } else if (weave == 3) { float a = wave(f.x, 0.0075, px), b = wave(f.y, 0.0075, px); slope += vec2(a, b) * 0.5; c *= 1.0 - 0.08 * a * b; } else if (weave == 4 || weave == 7) { float a = wave(f.x * 0.6 + f.y * 0.8, weave == 7 ? 0.0008 : 0.0011, px); slope += vec2(0.6, 0.8) * a * 0.22; c *= 1.0 + 0.10 * a; }
   N = perturb(N, fromCam(), f, normalize(vec3(-slope, 1.0)));
   // What comes through from the other side: the sun, the sky. Counted as light of the cloth's own
-  float thin = pow(K.z, layers) * F.y, ao = F.x > 0.5 && (gl_FrontFacing == (vHand > 0.0)) == (F.x > 1.5) ? 0.55 : 1.0, lit = 0.0; vec3 L = uLightDir; float back = dot(-N, L); if (thin > 0.004) { if (back > 0.0 && L.y > -0.01) lit += dot(uSunCol, vec3(0.2126, 0.7152, 0.0722)) * sunShadow(vWorld + L * F.z, L, L, ign(gl_FragCoord.xy, uFrameNo)) * back / PI * (1.0 + 0.8 * pow(sat(dot(V, L)), 6.0)); lit += dot(skyIrr(-N), vec3(0.2126, 0.7152, 0.0722)); }
+  float thin = what == 12 ? 0.45 : pow(K.z, layers) * F.y, ao = F.x > 0.5 && (gl_FrontFacing == (vHand > 0.0)) == (F.x > 1.5) ? 0.55 : 1.0, lit = 0.0; vec3 L = uLightDir; float back = dot(-N, L); if (thin > 0.004) { if (back > 0.0 && L.y > -0.01) lit += dot(uSunCol, vec3(0.2126, 0.7152, 0.0722)) * sunShadow(vWorld + L * F.z, L, L, ign(gl_FragCoord.xy, uFrameNo)) * back / PI * (1.0 + 0.8 * pow(sat(dot(V, L)), 6.0)); lit += dot(skyIrr(-N), vec3(0.2126, 0.7152, 0.0722)); }
   writeG(c, N, rough, 0.0, 0.0, lit * thin / max(uGain, 1e-3), ao);
 }`;
 

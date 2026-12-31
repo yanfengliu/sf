@@ -9,18 +9,20 @@ export const WEAVE = { sheet: 0, poplin: 0, viscose: 0, jersey: 1, terry: 2, waf
 const hex = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
 export const look = (tone, o = {}) => ({ tone: hex(tone), more: hex(o.more ?? tone), print: 0, pitch: 0.05, sheer: 0.24, ...o, ...(o.more ? { more: hex(o.more) } : {}) });
 
+// PASS: what the city's clock shows when the film flies through the gap in line A (film/showcase.json: 1000 and the seconds that have passed in the city since it began). At that moment a gust has just lifted the striped cloth beside the gap, second LIFTED of the loop.
+export const PASS = 1042.0, LIFTED = 12.8;
 // The two lines behind the house at (-281, -70): from the wall of the tall house in the east, beside its windows, to the fire escape in the west. The film dives past them.
 export const FIRST = [
-  { a: [-267.73, 51.16, -78.50], b: [-278.934, 51.20, -77.80], held: [HELD.WALL, HELD.RAIL], start: 3.1, gain: 1.0, pull: 230, always: true, seed: 1, load: [
+  { a: [-267.73, 51.16, -78.50], b: [-278.934, 51.20, -77.80], held: [HELD.WALL, HELD.RAIL], start: LIFTED - PASS, gain: 1.0, pull: 230, always: true, seed: 1, load: [
     ['socks', 0.40, look('#D8D4C8', { more: '#8E3B34', print: 3, pitch: 0.018 })], ['socks', 0.64, look('#343842')], ['socks', 0.88, look('#B9B3A4')],
     ['tee', 1.46, look('#B5483C', { sheer: 0.10 })], ['shirt', 2.28, look('#DCE6F0', { more: '#7F9CC2', print: 1, pitch: 0.011, sheer: 0.22 })], ['bee', 2.95, look('#E9B52A', { more: '#1C1916', print: 3, pitch: 0.092, sheer: 0.08 })],
     ['pillow', 3.52, look('#EFECE4')], ['pillow', 4.06, look('#E6E9EC', { more: '#9FB4C9', print: 1, pitch: 0.030 })],
-    ['laid', 5.42, look('#EDE9DF', { more: '#7D97B3', print: 1, pitch: 0.075 })], ['sheet', 7.56, look('#F2F0EA')], ['small', 9.06, look('#E8DFC9', { more: '#B4574A', print: 2, pitch: 0.055 })], ['towel', 9.66, look('#6F9A98', { sheer: 0.03 })],
+    ['laid', 5.40, look('#EDE9DF', { more: '#7D97B3', print: 1, pitch: 0.075 })], ['sheet', 8.44, look('#F2F0EA')], ['towel', 9.98, look('#6F9A98', { sheer: 0.03 })],
   ] },
   { a: [-267.73, 48.24, -78.66], b: [-279.105, 48.18, -78.84], held: [HELD.WALL, HELD.RAIL], start: 14.6, gain: 0.85, pull: 230, always: true, seed: 2, load: [
-    ['towel', 0.75, look('#D9CDB8', { sheer: 0.03 })], ['small', 1.32, look('#EDEBE4', { more: '#5C7FA3', print: 3, pitch: 0.12 })], ['tee', 1.99, look('#E9E7E1')], ['tee', 8.76, look('#4C6A58', { sheer: 0.10 })],
-    ['trousers', 2.63, look('#555E6B', { sheer: 0.0 })], ['trousers', 3.18, look('#8C8068', { sheer: 0.02, weave: 7 })], ['apron', 3.79, look('#C9563F', { more: '#F0E8DA', print: 2, pitch: 0.022, sheer: 0.08 })],
-    ['cloth', 4.93, look('#F0ECE2', { more: '#C4685C', print: 2, pitch: 0.10 })], ['dress', 5.93, look('#E4C766', { more: '#F6F1E2', print: 4, pitch: 0.055, sheer: 0.2 })], ['pillow', 6.51, look('#F0EDE6')], ['cloth', 7.50, look('#C8D6DE')], ['socks', 9.35, look('#3A3A3E')], ['socks', 9.60, look('#A9462F', { more: '#E8DCC8', print: 3, pitch: 0.03 })], ['towel', 10.08, look('#C98F7A', { sheer: 0.03 })],
+    ['towel', 0.75, look('#D9CDB8', { sheer: 0.03 })], ['small', 1.32, look('#EDEBE4', { more: '#5C7FA3', print: 3, pitch: 0.12 })], ['tee', 1.99, look('#E9E7E1')], ['tee', 8.80, look('#4C6A58', { sheer: 0.10 })],
+    ['trousers', 2.71, look('#555E6B', { sheer: 0.0 })], ['trousers', 3.25, look('#8C8068', { sheer: 0.02, weave: 7 })], ['apron', 3.87, look('#C9563F', { more: '#F0E8DA', print: 2, pitch: 0.022, sheer: 0.08 })],
+    ['cloth', 5.05, look('#F0ECE2', { more: '#C4685C', print: 2, pitch: 0.10 })], ['dress', 6.02, look('#E4C766', { more: '#F6F1E2', print: 4, pitch: 0.055, sheer: 0.2 })], ['pillow', 6.58, look('#F0EDE6')], ['cloth', 7.55, look('#C8D6DE')], ['socks', 9.38, look('#3A3A3E')], ['socks', 9.62, look('#A9462F', { more: '#E8DCC8', print: 3, pitch: 0.03 })], ['towel', 10.08, look('#C98F7A', { sheer: 0.03 })],
   ] },
 ];
 
