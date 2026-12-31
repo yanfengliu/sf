@@ -6,6 +6,8 @@ import { shade } from './parts.js';
 const { min, max, floor, ceil, round, abs, cos, sin, PI } = Math, C = 0.1; // side of a cell, metres
 const lin = v => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }, byte = v => clamp(round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)), 0, 255);
 export const KEPT = 0.45; // how much of the paint of an old sign is still there on average; walls/brick.js spreads it over bricks and joints
+// The colour a wall shows where so much of a paint is left on it.
+export const faded = (wall, paint) => paint.map((v, i) => byte(lin(wall[i]) + (lin(v) - lin(wall[i])) * KEPT));
 
 // Where a wall is bare: cells of 10 cm, set where something stands before it or an opening lies.
 function field(F, L, y0, y1, holes) {
@@ -58,7 +60,7 @@ export const GLYPH = {
   W: [0.98, [leg(0.20, 0, 0, 1), leg(0.20, 0, (0.98 - S_) / 2, 1), leg(0.78 - S_, 0, (0.98 - S_) / 2, 1), leg(0.78 - S_, 0, 0.98 - S_, 1)]],
   Y: [0.68, [leg((0.68 - S_) / 2, 0.40, 0, 1), leg((0.68 - S_) / 2, 0.40, 0.68 - S_, 1), box(0.34 - T / 2, 0, 0.34 + T / 2, 0.42)]],
 };
-const GAP = 0.13, BLANK = 0.36, wide = s => [...s].reduce((a, c) => a + (c === ' ' ? BLANK : GLYPH[c][0] + GAP), -GAP);
+const GAP = 0.13, BLANK = 0.36; export const wide = s => [...s].reduce((a, c) => a + (c === ' ' ? BLANK : GLYPH[c][0] + GAP), -GAP); // width of a word whose letters are 1 high
 // Trades of the years when these walls were blank and near the tracks and the wharves; no firm, no name.
 export const PHRASES = ['FURNISHED ROOMS', 'HOTEL', 'DRY GOODS', 'LAUNDRY', 'HARDWARE', 'FURNITURE', 'CARPETS', 'STORAGE', 'STABLES', 'COAL WOOD', 'HAY GRAIN', 'PAINTS OILS', 'MACARONI', 'BATHS', 'CIGARS', 'BAKERY', 'STOVES RANGES', 'TRUNKS', 'HARNESS', 'TEAS COFFEES', 'BOOTS SHOES', 'SODA WORKS', 'IRON WORKS', 'ROOMS BATHS', 'MACHINE SHOP', 'SILKS TEAS', 'FRESH FISH', 'WINES SPIRITS', 'PLUMBING', 'PRINTING', 'WAGONS', 'TINWARE', 'STEAM LAUNDRY', 'RICE TEA', 'COFFEE SPICES', 'LODGING', 'PRODUCE'];
 // How a phrase fills a rectangle: in one line or in two, every line as wide as the other or as high as may be. -> its lines with their height
