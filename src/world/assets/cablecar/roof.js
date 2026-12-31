@@ -30,9 +30,9 @@ function skin(m, T, L) {
   m.use(F.canvas); m.mirrorX(() => { const p = range(0, 1, 7).map(t => { const x = lerp(0.93, 0.61, t), z = lerp(-4.13, T.zF < -3 ? -3.42 : -3.2, t); return [x, roofY(x, z) + 0.004, z]; }); m.sweep([[-0.013, -0.01], [0.013, -0.01], [0.011, 0.012], [-0.011, 0.012]], p); const q = range(3.3, -3.75, 12).map(z => [1.05, roofY(1.05, z) + 0.002, z]); m.sweep([[-0.008, -0.01], [0.008, -0.01], [0.006, 0.013], [-0.006, 0.013]], q); });
 }
 
-// Ceilings: narrow varnished boards running lengthwise with carlines across them.
-function ceilings(m, T, fine) {
-  const P = 0.075, off = 0.047, zones = [[-4.11, -0.85, F.ceil], [-0.75, 2.97, { ...F.inside, color: '#9a6a3c' }], [3.07, 4.1, F.ceil]];
+// Ceilings: narrow varnished boards running lengthwise with carlines across them. bare: not those of the open part, which ceiling.js makes.
+function ceilings(m, T, bare) {
+  const P = 0.075, off = 0.047, zones = [[-4.11, -0.85, F.ceil], [-0.75, 2.97, { ...F.inside, color: '#9a6a3c' }], [3.07, 4.1, F.ceil]].slice(bare ? 1 : 0);
   const endF = x => -4 - 0.235 * (1 - Math.min(1, (Math.abs(x) + 0.012) / ROOF_X) ** 3) ** (1 / 3), endR = x => 3.5 + 0.68 * (1 - Math.min(1, (Math.abs(x) + 0.012) / ROOF_X) ** 3.2) ** (1 / 3.2), y = (x, z) => roofY(x, z) - off; // plan outline of the roof
   for (const [z0, z1, fin] of zones) for (let i = -15; i <= 15; i++) {
     const x = i * P, a = x - P / 2, b = x + P / 2, g = 0.0022, open = Math.abs(x) < W - 0.03, runs = open ? [[z0, Math.min(z1, T.zF + 0.02)], [Math.max(z0, T.zR - 0.02), z1]] : [[z0, z1]];
@@ -41,7 +41,7 @@ function ceilings(m, T, fine) {
   }
   m.use(F.ceilDark); for (const [z0, z1] of [[-4.11, T.zF], [T.zR, 4.1]]) sheet(m, range(z0, z1, 14), 12, z => Math.max(0.02, roofX(z) - 0.012), (x, z) => roofY(x, z) - off + 0.012, { down: true }); m.mirrorX(() => sheet(m, range(T.zF, T.zR, 2), 5, z => 1.17, (x, z) => roofY(x, z) - off + 0.012, { down: true, x0: W }));
   const arc = (z, a, b, n) => range(a, b, n).map(x => [x, roofY(x, z) - off - 0.013, z]); const sec = [[-0.015, -0.015], [0.015, -0.015], [0.015, 0.015], [-0.015, 0.015]];
-  for (let z = -3.95; z < 4.1; z += 0.345) { if (Math.abs(z + 0.8) < 0.09 || Math.abs(z - 3.02) < 0.09) continue; const lim = Math.min(z > 3 ? 1.13 : 1.02, roofX(z) - 0.05); m.use(z > -0.8 && z < 3 ? { ...F.inside, color: '#7f522b' } : F.rib); if (z > T.zF - 0.02 && z < T.zR + 0.02) m.mirrorX(() => m.sweep(sec, arc(z, W + 0.01, lim, 4), { caps: false })); else m.sweep(sec, arc(z, -lim, lim, 12), { caps: false }); }
+  for (let z = -3.95; z < 4.1; z += 0.345) { if (bare && z < -0.8 || Math.abs(z + 0.8) < 0.09 || Math.abs(z - 3.02) < 0.09) continue; const lim = Math.min(z > 3 ? 1.13 : 1.02, roofX(z) - 0.05); m.use(z > -0.8 && z < 3 ? { ...F.inside, color: '#7f522b' } : F.rib); if (z > T.zF - 0.02 && z < T.zR + 0.02) m.mirrorX(() => m.sweep(sec, arc(z, W + 0.01, lim, 4), { caps: false })); else m.sweep(sec, arc(z, -lim, lim, 12), { caps: false }); }
 }
 
 function clerestory(m, T, L) {
@@ -101,8 +101,8 @@ function routeBoards(m, L, T) {
   });
 }
 
-export function roof(m, L, type) {
-  const T = TYPES[type]; skin(m, T, L); ceilings(m, T); clerestory(m, T, L); if (type === 'B') { brow(m, T.zF, -3.42); brow(m, 2.48, 3.07); m.use(F.canvas); m.box(0.39, 0.03, 0.54, { at: [0, 2.965, -2.98], bevel: 0.006 }); m.use(F.tan); for (const z of [-2.76, -3.2]) m.box(0.34, 0.03, 0.03, { at: [0, 2.94, z], bevel: 0.004 }); }
+export function roof(m, L, type, bare = false) {
+  const T = TYPES[type]; skin(m, T, L); ceilings(m, T, bare); clerestory(m, T, L); if (type === 'B') { brow(m, T.zF, -3.42); brow(m, 2.48, 3.07); m.use(F.canvas); m.box(0.39, 0.03, 0.54, { at: [0, 2.965, -2.98], bevel: 0.006 }); m.use(F.tan); for (const z of [-2.76, -3.2]) m.box(0.34, 0.03, 0.03, { at: [0, 2.94, z], bevel: 0.004 }); }
   bell(m, T.bell); if (type === 'A') { m.use(F.tan); m.box(0.16, 0.018, 0.16, { at: [T.bell[0], clY(T, 0.05) + 0.004, T.bell[2]], bevel: 0.004 }); } routeBoards(m, L, T);
   // Marker globes at the four corners, amber ahead and red behind, on short black stems
   for (const [x, z, c] of [[1.0, -4.02, '#b9501c'], [0.9, 3.95, '#a5161d']]) m.mirrorX(() => { const y = roofY(x, z); m.use(F.iron); m.cyl(0.026, 0.02, 0.018, 12, { at: [x, y - 0.004, z] }); m.cyl(0.0165, 0.0135, 0.052, 12, { at: [x, y + 0.012, z] }); m.cyl(0.02, 0.022, 0.012, 12, { at: [x, y + 0.06, z] }); if (type === 'B') m.use({ color: c, kind: 'LIGHT', aux: 0.012 }).sphere(0.034, 16, { at: [x, y + 0.099, z] }); else { const s = Math.sign(z); m.cyl(0.0255, 0.0255, 0.05, 14, { at: [x, y + 0.05, z], caps: false }); m.sphere(0.0255, 14, { at: [x, y + 0.10, z] }); m.at({ p: [x, y + 0.086, z + s * 0.022], r: [s * PI / 2, 0, 0] }, () => m.use({ color: c, kind: 'LIGHT', aux: 0.014 }).revolve([[0.0175, 0], [0.0175, 0.006], [0.011, 0.012], [0, 0.0135]], 14)); } });

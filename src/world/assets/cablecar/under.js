@@ -36,10 +36,11 @@ function truck(m) {
   m.use(F.grime); slab(m, [-X, 0.40, -0.13], [X, 0.50, 0.13], 0.012); slab(m, [-X, 0.14, -0.05], [X, 0.18, 0.05], 0.006); for (const s of [-1, 1]) slab(m, [-X - 0.02, 0.45, s * (A + 0.14) - 0.02], [X + 0.02, 0.52, s * (A + 0.14) + 0.02], 0.005);
 }
 
-export function under(m, L) {
+// hatch: [half its width, from, to], the pit under the gripman (section.js)
+export function under(m, L, hatch = null) {
   for (const z of [D.truckF, D.truckR]) m.at({ p: [0, 0, z] }, () => truck(m));
   // Underframe: sills, needle beams and floor boards seen from below.
-  m.use(F.dark); slab(m, [-1.0, 0.645, -4.08], [1.0, 0.70, 3.0], 0); slab(m, [-0.98, 0.56, 3.0], [0.98, 0.615, 3.98], 0);
+  m.use(F.dark); if (hatch) { const [w, a, b] = hatch; slab(m, [-1.0, 0.645, -4.08], [1.0, 0.70, a - 0.012], 0); slab(m, [-1.0, 0.645, b + 0.012], [1.0, 0.70, 3.0], 0); slab(m, [-1.0, 0.645, a - 0.012], [-w - 0.012, 0.70, b + 0.012], 0); slab(m, [w + 0.012, 0.645, a - 0.012], [1.0, 0.70, b + 0.012], 0); } else slab(m, [-1.0, 0.645, -4.08], [1.0, 0.70, 3.0], 0); slab(m, [-0.98, 0.56, 3.0], [0.98, 0.615, 3.98], 0);
   m.mirrorX(() => { slab(m, [0.28, 0.53, -4.1], [0.38, 0.65, 4.05], 0.006); slab(m, [0.86, 0.53, -4.1], [0.955, 0.65, 3.02], 0.006); });
   for (const z of [-4.0, -3.45, -1.75, -0.92, 0.2, 2.0, 2.95]) slab(m, [-0.97, 0.52, z - 0.05], [0.97, 0.63, z + 0.05], 0.005);
   m.use(F.iron); m.mirrorX(() => { m.tube([[0.62, 0.55, -0.9], [0.62, 0.36, -0.35], [0.62, 0.36, 0.0], [0.62, 0.55, 0.3]], 0.012, 6); m.rod([0.18, 0.44, -1.7], [0.18, 0.44, 0.35], 0.014, 6); });

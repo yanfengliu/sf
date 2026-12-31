@@ -1,18 +1,9 @@
-// Shared dimensions, finishes and shape helpers for the cable car.
-// Sizes come from a camera solve over ten photographs, tied to the published 27 ft 6 in length, 8 ft width and 1067 mm gauge.
+// Shared finishes and shape helpers for the cable car. Its dimensions D: size.js.
 import * as THREE from 'three';
+import { D } from './size.js';
 export const PI = Math.PI, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, smooth = t => (t = clamp(t), t * t * (3 - 2 * t));
 
-export const D = {
-  zF: -4.2, zR: 4.2, // bumper faces
-  cabF: -0.80, cabR: 3.003, side: 1.14, // enclosed cabin
-  winC: [2.462, 1.534, 0.606, -0.322], winPost: [1.998, 1.070, 0.142], // window centres and the posts between them
-  sill: 1.574, panelTop: 2.502, belt: 0.98, ledge: 0.712, skirtT: 0.588, skirtB: 0.378,
-  floor: 0.735, posts: [-1.693, -2.539, -3.394], postX: 1.05, poleX: 1.137, boardY: 0.383, boardX: 1.219,
-  dashB: 0.737, dashT: 1.532, dashX: 1.026, seam: 0.309, bumperB: 0.555, bumperX: 1.207,
-  plat: 0.63, poleZ: 3.96, rearPoleX: 0.983,
-  truckF: -2.585, truckR: 1.16, axle: 0.73, wheelR: 0.29, rail: 0.5635,
-};
+export { D };
 
 // Finishes. Colours are measured from the photos relative to the white paint in the same light. The bodywork is brushed enamel,
 // so it uses a satin finish; the kit's clear-coated car paint mirrors too much sky for it.

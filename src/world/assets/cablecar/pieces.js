@@ -6,10 +6,12 @@ const { sin, cos, abs, sign, min, max, hypot, sqrt, PI } = Math, H = PI / 2;
 
 // The finishes of a cable car. a: how worn (oak, iron) or how tarnished (brass).
 export const finishes = () => ({
-  oak: look('#8d5423', { k: 'OAK', r: 0.30, a: 0.45 }), slat: look('#95602c', { k: 'OAK', r: 0.36, a: 0.55 }), rail: look('#854d1f', { k: 'OAK', r: 0.27, a: 0.70 }), plank: look('#5d4a37', { k: 'OAK', r: 0.72, a: 0.80 }), duck: look('#8b7350', { k: 'OAK', r: 0.80, a: 1 }),
+  oak: look('#8b5a31', { k: 'OAK', r: 0.30, a: 0.45 }), slat: look('#96693c', { k: 'OAK', r: 0.36, a: 0.55 }), rail: look('#84542d', { k: 'OAK', r: 0.27, a: 0.70 }), plank: look('#5d4a37', { k: 'OAK', r: 0.72, a: 0.80 }), duck: look('#8b7350', { k: 'OAK', r: 0.80, a: 1 }),
   enamel: look('#dedbd1', { k: 'IRON', r: 0.26, a: 0.42 }), black: look('#121213', { k: 'IRON', r: 0.33, a: 0.55 }), red: look('#86191a', { k: 'IRON', r: 0.30, a: 0.70 }), grey: look('#4b4d4e', { k: 'IRON', r: 0.46, a: 0.80 }), blue: look('#7fa7b8', { k: 'IRON', r: 0.36, a: 0.45 }), maroon: look('#3d0a10', { k: 'IRON', r: 0.34, a: 0.35 }),
   steel: look('#b3b0aa', { k: 'BRUSHED', r: 0.24, m: 1 }), bar: look('#8a8781', { k: 'BRUSHED', r: 0.36, m: 1 }), worn: look('#6f6a63', { k: 'BRUSHED', r: 0.48, m: 0.9 }), brass: look('#c39c4d', { k: 'BRASS', r: 0.20, m: 1, a: 0.42 }), dull: look('#a98544', { k: 'BRASS', r: 0.30, m: 1, a: 0.72 }), bronze: look('#8d7a55', { k: 'BRASS', r: 0.34, m: 1, a: 0.80 }),
-  dark: look('#0b0b0b', { k: 'DARK' }), rubber: look('#1c1c1d', { k: 'RUBBER', r: 0.8 }), rope: look('#a08a64', { k: 'THREAD', r: 0.9 }), leather: look('#4a2f1c', { k: 'LEATHER', r: 0.5, a: 0.2 }), print: look('#ffffff', { k: 'PRINT', r: 0.42 }), paint: look('#ffffff', { k: 'PRINT', r: 0.36, a: 1 }),
+  dark: look('#0b0b0b', { k: 'DARK' }), rubber: look('#1c1c1d', { k: 'RUBBER', r: 0.8 }), rope: look('#a08a64', { k: 'THREAD', r: 0.9 }), leather: look('#4a2f1c', { k: 'LEATHER', r: 0.5, a: 0.2 }), paint: look('#ffffff', { k: 'PRINT', r: 0.36, a: 1 }), glazed: look('#ffffff', { k: 'PRINT', r: 0.05, a: 1 }),
+  ceil: look('#9c6936', { k: 'OAK', r: 0.34, a: 0.30 }), rib: look('#794b26', { k: 'OAK', r: 0.32, a: 0.40 }), grip: look('#b98a52', { k: 'OAK', r: 0.24, a: 0.20 }), porcelain: look('#e9e6de', { k: 'GLOSS', r: 0.10 }), gilt: look('#b58a35', { k: 'GLOSS', r: 0.30, m: 0.45 }),
+  cloth: look('#161920', { k: 'FELT', r: 0.95 }), patent: look('#070708', { k: 'GLOSS', r: 0.09 }), band: look('#0d0c0c', { k: 'LEATHER', r: 0.30, a: 0.2 }),
 });
 
 // A board along x, h high (y) and w deep (z) about the origin. r: radius of its edges. brim: how far from an edge the varnish suffers. worn(x, y, z, edge) -> 0 to 1; edge is 1 on the rounding. crown: how far its top is domed. no: which part of the tree it is cut from.
@@ -56,7 +58,7 @@ export function bend(P, r, n = 8) { const O = [P[0]]; for (let i = 1; i < P.leng
 export function socket(f, C, d, up, { r = 0.0275, pole = 0.0185, brass = false, seed = 0 } = {}) {
   const P = [[0, -r * 1.05], [r * 0.20, -r * 1.05], [r * 0.30, -r * 1.02], [r * 0.32, -r * 0.965]]; for (let i = 2; i <= 16; i++) { const a = -H + i / 20 * PI; P.push([cos(a) * r, sin(a) * r]); } P.push([pole + 0.0048, r * 0.80], [pole + 0.0056, r * 0.84], [pole + 0.0056, r * 1.05], [pole + 0.0044, r * 1.13], [pole + 0.0014, r * 1.15], [pole - 0.0002, r * 1.12]);
   f.now = brass ? C.brass : C.black; f.at(up > 0 ? move(0, 0, 0) : turnX(PI), () => f.lathe(P, 44, { wear: j => j > P.length - 6 ? 0.75 : 0.25 + 0.3 * chance(seed, j) }));
-  f.now = C.black; f.at(turnZ(H), () => f.lathe([[0.0118, r * 0.86], [0.0116, r * 0.98], [0.0098, r * 1.12], [0.0092, (r * 1.1 + d) / 2], [0.0098, d - 0.0105], [0.0122, d - 0.0080], [0.0165, d - 0.0066]], 28, { wear: () => 0.3 }));
+  f.now = C.black; f.at(turnZ(H), () => f.lathe([[0.0118, r * 0.86], [0.0116, r * 0.98], [0.0098, r * 1.12], [0.0092, (r * 1.12 + d - 0.0105) / 2], [0.0098, d - 0.0105], [0.0122, d - 0.0080], [0.0165, d - 0.0066]], 28, { wear: () => 0.3 }));
   f.at(chain(move(-d, 0, 0), turnY(H)), () => { f.now = C.black; f.slab(oblong(0.040, 0.082, 0.0195, 10), 0.0072, { r: 0.0022, back: 0 }); f.now = C.brass; for (const y of [-0.0285, 0.0285]) f.at(move(0, y, 0.0071), () => screw(f, 0.0056, { turn: 0.3 + 2.4 * chance(seed, y * 900) })); }); return f;
 }
 export { H, clamp, smooth, sign };

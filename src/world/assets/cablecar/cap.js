@@ -1,0 +1,24 @@
+// The uniform cap of gripman and conductor: a band and a soft crown of dark cloth, a peak of patent leather, a strap over it on two buttons, a badge. Made on the head of the crowd's bodies as they stand in their bind pose, so the bone of the head carries it (../cars/hat.js).
+//   cap(C, 'gripman' | 'conductor') -> Fine
+import { Fine, steps, move, turnX, turnY, chain, clamp } from '../cars/fine.js';
+import { lie } from './prints.js';
+
+const { sin, cos, PI, sqrt, max, min } = Math, A = 0.1000, B = 0.1118, MID = [0, 1.7095, 0.0172], TILT = -0.186; // half the width and half the length of the band inside; its middle; the front stands higher
+const round = (a, off) => [sin(a) * (A + off), cos(a) * (B + off)]; // a: 0 in front, to the left of whoever wears it
+// Outward and up, from the lining over the band to the welt of the crown. [out, up, wear, 1: goes with the soft top]
+const SIDE = [[-0.0042, 0.0300, 0, 0], [-0.0042, 0.0020, 0, 0], [-0.0034, -0.0008, 0.3, 0], [-0.0010, -0.0018, 0.5, 0], [0.0014, -0.0010, 0.5, 0], [0.0022, 0.0012, 0.3, 0], [0.0025, 0.0060, 0, 0], [0.0027, 0.0200, 0, 0], [0.0027, 0.0340, 0, 0], [0.0026, 0.0362, 0, 0], [0.0040, 0.0368, 0.4, 0], [0.0050, 0.0384, 0.6, 0], [0.0046, 0.0402, 0.5, 0], [0.0030, 0.0410, 0.2, 0], [0.0034, 0.0440, 0, 0.1], [0.0054, 0.0520, 0, 0.3], [0.0080, 0.0620, 0, 0.5], [0.0104, 0.0720, 0, 0.7], [0.0120, 0.0820, 0, 0.9], [0.0128, 0.0908, 0, 1], [0.0132, 0.0932, 0.2, 1], [0.0148, 0.0940, 0.6, 1], [0.0158, 0.0958, 0.8, 1], [0.0152, 0.0978, 0.7, 1], [0.0134, 0.0986, 0.4, 1], [0.0114, 0.0984, 0.1, 1]];
+export function cap(C, who) {
+  const f = new Fine(), N = 72, ring = steps(0, 2 * PI, N); f.at(chain(move(...MID), turnX(TILT)), () => {
+    // Cloth gives: the top leans back a little, sags in the middle and has a few soft folds
+    const lift = (a, k) => k * (0.0090 * (0.5 + 0.5 * cos(a)) ** 2 - 0.0030 * (0.5 - 0.5 * cos(a)) + 0.0011 * sin(3 * a + 0.8) + 0.0008 * sin(5 * a + 2.1)), belly = (a, k, h) => 0.0016 * sin(PI * clamp((h - 0.042) / 0.048)) * sin(4 * a + 1.2) + 0.0010 * k * sin(7 * a), top = SIDE.at(-1);
+    f.now = C.cloth; f.sheet(ring, SIDE, (a, [o, h, , k]) => { const [x, z] = round(a, o + belly(a, k, h)); return [x, h + lift(a, k), z]; }, { ringU: true, toward: [0, 0.04, 9], wear: (a, [, , w]) => w });
+    f.sheet(ring, [1, 0.93, 0.82, 0.68, 0.52, 0.36, 0.20, 0.08, 0], (a, s) => { const [x, z] = round(a, top[0]), g = 1 - s; return [x * s, top[1] + lift(a, 1) * (0.25 + 0.75 * s) + 0.0030 * sin(PI * min(1, g * 1.6)) * (0.5 - 0.5 * g) + 0.0012 * g * g + 0.0022 * sin(x * s * 48 + 1) * sin(z * s * 39 + 0.6) * min(1, g * 4) * (0.3 + s), z * s]; }, { ringU: true, toward: [0, 9, 0], wear: 0.06, loc: (a, s) => { const [x, z] = round(a, top[0]); return [x * s, z * s, 0.01]; } });
+    // Where the peak is sewn on, the band is hidden by the strap; the strap ends under its buttons
+    const E = 66 * PI / 180, U = steps(-E, E, 48), reach = a => 0.054 * sqrt(max(0, cos(a / E * PI / 2))) ** 1.15 + 0.0004, drop = (a, e) => -0.40 * e - 2.2 * e * e - 0.0045 * (1 - cos(a)) * (e / 0.05), peak = (a, t, d) => { const e = reach(a) * t, [x, z] = round(a, 0.0016), l = Math.hypot(sin(a) / A, cos(a) / B), n = [sin(a) / A / l, cos(a) / B / l]; return [x + n[0] * e * 0.86, 0.0042 + drop(a, e) + d, z + n[1] * e + 0.10 * e * cos(a)]; };
+    const V = [[0, 0.0010], [0.25, 0.0010], [0.5, 0.0010], [0.75, 0.0010], [0.93, 0.0010], [0.965, 0.0014], [0.985, 0.0014], [1, 0.0008], [1.004, 0], [1, -0.0008], [0.985, -0.0012], [0.95, -0.0010], [0.75, -0.0010], [0.5, -0.0010], [0.25, -0.0010], [0, -0.0010]]; f.now = C.patent; f.sheet(U, V, (a, [t, d]) => peak(a, t, d), { toward: [0, 9, 9], wear: (a, [t]) => t > 0.95 ? 0.7 : 0.1 });
+    f.now = C.band; f.sheet(U, [[0.0028, 0.0058], [0.0040, 0.0060], [0.0046, 0.0070], [0.0048, 0.0115], [0.0046, 0.0160], [0.0040, 0.0170], [0.0028, 0.0172]], (a, [o, h]) => { const [x, z] = round(a, o); return [x, h, z]; }, { toward: [0, 0.01, 9], wear: (a, [, h]) => h < 0.0065 || h > 0.0165 ? 0.6 : 0.2 });
+    for (const s of [-1, 1]) { const [x, z] = round(s * (E + 0.02), 0.0040); f.now = C.brass; f.at(chain(move(x, 0.0115, z), turnY(s * (E + 0.02 + 0.10)), turnX(PI / 2)), () => f.lathe([[0.0074, -0.0012], [0.0074, 0.0006], [0.0068, 0.0014], [0.0050, 0.0026], [0.0026, 0.0033], [0, 0.0035]], 28, { wear: j => j > 2 ? 0.8 : 0.3 })); }
+    // The badge sits on the band, over the middle of the strap, and follows its curve a little
+    const w = 0.040, h = 0.030, z = B + 0.0052; f.now = C.brass; f.at(chain(move(0, 0.0275, z - 0.0008), turnX(-0.06)), () => { f.slab(steps(0, 1, 40).slice(0, 40).map(t => [cos(t * 2 * PI) * w / 2, sin(t * 2 * PI) * h / 2]), 0.0022, { r: 0.0009, back: 0 }); f.now = C.paint; f.at(move(0, 0, 0.00235), () => f.card(w * 0.94, h * 0.94, lie(who))); });
+  }); return f;
+}
