@@ -67,14 +67,15 @@ void main() {
 const M4 = () => new THREE.Matrix4(), val = v => ({ value: v }), smooth = (a, b, v) => { const u = Math.max(0, Math.min(1, (v - a) / (b - a))); return u * u * (3 - 2 * u); }, lin = c => new THREE.Color(c);
 // Where a net hangs along its rail, for whoever has to tell it from its neighbours: the middle x, z in the world, and the direction of the rail divided by half its length. Whatever belongs to it gives less than 1 in dot(place - middle, direction). Half a centimetre more is for the folds; the next net may hang one centimetre beside it.
 export const railOf = q => { const m = (q.x0 + q.x1) / 2, w = (q.x1 - q.x0) / 2 + 0.005; return [q.at[0] + q.x[0] * m, q.at[2] + q.x[2] * m, q.n[2] / w, -q.n[0] / w]; }; // the direction comes from the way into the room, so that this lies to one side of it in mirrored houses too
-// Does a place of the world on a net at which the air pulls like `air` belong to net q? The same question as in material.js; light and room are settled before.
-export const holds = (q, [x, , z], air) => { const [mx, mz, u, v] = railOf(q), a = x - mx, b = z - mz, [from, to] = AWAY[q.air > 0.5 ? 1 : 0], far = (b * u - a * v) / Math.hypot(u, v); return q.air === air && Math.abs(a * u + b * v) < 1 && far > from && far < to; };
+// heights: from where to where it hangs, above the sea. Does a place of the world on a net at which the air pulls like `air` belong to net q? The same question as in material.js; light and room are settled before.
+export const heights = q => [q.at[1] + q.y0 - 0.03, q.at[1] + q.y1 + 0.03];
+export const holds = (q, [x, y, z], air) => { const [mx, mz, u, v] = railOf(q), a = x - mx, b = z - mz, [from, to] = AWAY[q.air > 0.5 ? 1 : 0], far = (b * u - a * v) / Math.hypot(u, v); return q.air === air && Math.abs(a * u + b * v) < 1 && far > from && far < to && y > heights(q)[0] && y < heights(q)[1]; };
 export class Nets {
   constructor(engine, light) { this.engine = engine; this.light = light; this.parts = new Map(); this.on = false; this.step = 0; }
   // The nets of a part of a room, as cell.js gives them; null: that part has gone, or is so far away that nobody can tell.
   set(part, list) {
     if (!list?.length) { this.parts.delete(part); return; }
-    this.parts.set(part, list.filter(q => q.light < T.LIGHTS).map(q => { const [k, u] = unpacked(q.air), len = q.y1 - q.y0, O = M4().makeBasis(new THREE.Vector3(...q.x), new THREE.Vector3(0, 1, 0), new THREE.Vector3(...q.n)); O.setPosition(q.at[0], q.at[1] + q.y1, q.at[2]); return { O, back: O.clone().invert(), turn: new THREE.Matrix3().setFromMatrix4(O), at: new THREE.Vector3().setFromMatrixPosition(O), light: q.light, air: q.air, rail: new THREE.Vector4(...railOf(q)), cut: new THREE.Vector4(q.x0, q.x1, len, 0), blow: new THREE.Vector4(k, u, q.seed / 255, q.L || len), fold: new THREE.Vector4(q.z, q.a, q.f, q.s), reach: Math.hypot((q.x1 - q.x0) / 2, len) }; }));
+    this.parts.set(part, list.filter(q => q.light < T.LIGHTS).map(q => { const [k, u] = unpacked(q.air), len = q.y1 - q.y0, O = M4().makeBasis(new THREE.Vector3(...q.x), new THREE.Vector3(0, 1, 0), new THREE.Vector3(...q.n)); O.setPosition(q.at[0], q.at[1] + q.y1, q.at[2]); return { O, back: O.clone().invert(), turn: new THREE.Matrix3().setFromMatrix4(O), at: new THREE.Vector3().setFromMatrixPosition(O), light: q.light, air: q.air, rail: new THREE.Vector4(...railOf(q)), tall: new THREE.Vector4(...heights(q), 0, 0), cut: new THREE.Vector4(q.x0, q.x1, len, 0), blow: new THREE.Vector4(k, u, q.seed / 255, q.L || len), fold: new THREE.Vector4(q.z, q.a, q.f, q.s), reach: Math.hypot((q.x1 - q.x0) / 2, len) }; }));
     this.open();
   }
   open() {
@@ -90,7 +91,7 @@ export class Nets {
     if (!this.on) return; const zoom = Math.tan(cam.fov * Math.PI / 360) / Math.tan(25 * Math.PI / 180), t = frame.uTime.value, dt = t - frame.uPrevTime.value, s = this.engine.shutter, found = [], v = new THREE.Vector3(); for (const [part, list] of this.parts) if (part.r.slot >= 0) for (const q of list) { if ((q.at.distanceTo(cam.position) - q.reach) * zoom > FROM) continue; v.copy(cam.position).applyMatrix4(q.back); const d = this.away(q, v, t) * zoom; if (d < FROM) found.push({ q, d, slot: part.r.slot, room: v.z > q.fold.x - 0.02 }); }
     // a moment of the shutter is short; between two pictures it is shut for longer, and that way does not count
     if (s?.raw) { if (s.i > 0 && dt > 0) this.step = dt; this.share = dt > 0 ? Math.min(1, (this.step || dt / s.n) / dt) : 0; } else this.share = 0;
-    found.sort((a, b) => a.d - b.d); this.list.forEach((o, i) => { const f = found[i], m = nets.uNets.value[i]; o.visible = !!f; if (!f) { m.set(-1, -1, 1, 0); return; } const show = 1 - smooth(WHOLE, FROM, f.d); Object.assign(o, { net: f.q, slot: f.slot, show, near: 1 - smooth(SMALL[1], SMALL[0], f.d), geometry: this.strips[f.d < SMALL[0] ? 1 : 0], renderOrder: f.room ? 1 : -3 }); m.set(f.slot, f.q.light, 1 - show, f.q.air); nets.uRails.value[i].copy(f.q.rail); });
+    found.sort((a, b) => a.d - b.d); this.list.forEach((o, i) => { const f = found[i], m = nets.uNets.value[i]; o.visible = !!f; if (!f) { m.set(-1, -1, 1, 0); return; } const show = 1 - smooth(WHOLE, FROM, f.d); Object.assign(o, { net: f.q, slot: f.slot, show, near: 1 - smooth(SMALL[1], SMALL[0], f.d), geometry: this.strips[f.d < SMALL[0] ? 1 : 0], renderOrder: f.room ? 1 : -3 }); m.set(f.slot, f.q.light, 1 - show, f.q.air); nets.uRails.value[i * 2].copy(f.q.rail); nets.uRails.value[i * 2 + 1].copy(f.q.tall); });
   }
   shadow() {} // the room's own net throws it
   tell(o, cam) {
