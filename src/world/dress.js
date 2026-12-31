@@ -46,6 +46,6 @@ export async function waterfront(sf, engine) { const m = await code('waterfront'
 export async function boats(sf, engine) { const m = await code('waterfront'); return m.placeBoats(engine); }
 
 export async function parked(sf, engine) { const [{ Parked }, { prepareCars }, data] = await Promise.all([code('parked'), code('cars'), load('parked.bin')]); await prepareCars(); return new Parked(engine, data[0], sf.groundAt, sf.coarse, 1, () => [sf.time, sf.day]); }
-export async function things(sf, engine) { const [{ Things, tell }, data] = await Promise.all([code('things'), load('things.bin')]), T = new Things(engine, data[0], sf.coarse, data[1]); if (data[1]) T.say = tell(T, data[1], sf); return T; }
+export async function things(sf, engine) { const [{ Things, tell }, data, { withParks }] = await Promise.all([code('things'), load('things.bin'), import('./things/night/parks.js')]), T = new Things(engine, withParks(data[0]), sf.coarse, data[1]); if (data[1]) T.say = tell(T, data[1], sf); return T; }
 export { cars, objects } from './objects.js';
 export { traffic, people, prepareCableCars } from './life/index.js';
