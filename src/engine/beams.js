@@ -15,7 +15,11 @@ const BEAM_VERT = /* glsl */`precision highp float; precision highp int; precisi
 void main() { // the hull is turned inside out: its far faces are the ones that get drawn, so it also works with the camera inside
   vA = texelFetch(tBeam, ivec2(0, gl_InstanceID), 0); vB = texelFetch(tBeam, ivec2(1, gl_InstanceID), 0); vC = texelFetch(tBeam, ivec2(2, gl_InstanceID), 0); vec3 p; float R = vA.w;
   if (vB.w > 1.5) p = vA.xyz + vec3(-position.x, position.y, position.z * 2.0 - 1.0) * R;
-  else { vec3 d = vB.xyz, s = normalize(cross(d, abs(d.y) > 0.95 ? vec3(1, 0, 0) : vec3(0, 1, 0))), u = cross(s, d); float t = position.z, w = vC.w, k = w; if (vB.w > 0.5) { w = 0.80; k = position.y > 0.0 ? 0.12 : 0.36; } p = vA.xyz + d * (t * R - (1.0 - t) * 0.2) + s * position.x * (0.5 + t * R * w) + u * position.y * (0.8 * (1.0 - t) + t * R * k + 0.1); }
+  else {
+    vec3 d = vB.xyz, s = normalize(cross(d, abs(d.y) > 0.95 ? vec3(1, 0, 0) : vec3(0, 1, 0))), u = cross(s, d); float t = position.z, w = vC.w, k = w;
+    if (vB.w > 0.5 && w <= 0.0) p = vA.xyz + d * t * R + s * position.x * (3.5 + t * R * 0.14) + u * (position.y > 0.0 ? 0.3 : -2.6); // a car far away: of its light only the pool on the road, in a hull as flat as that
+    else { if (vB.w > 0.5) { w = 0.80; k = position.y > 0.0 ? 0.12 : 0.36; } p = vA.xyz + d * (t * R - (1.0 - t) * 0.2) + s * position.x * (0.5 + t * R * w) + u * position.y * (0.8 * (1.0 - t) + t * R * k + 0.1); }
+  }
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 const BEAM_FRAG = /* glsl */`flat in vec4 vA, vB, vC; uniform vec4 uLeaf; out vec4 o;
@@ -46,7 +50,7 @@ const DISC_FRAG = /* glsl */`in vec2 vQ; flat in vec3 vC; flat in vec4 vP; flat 
 void main() { if (texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > vP.w * 1.0002) discard; float cov = clamp((vR.x - length(vQ)) / vR.y + 0.5, 0.0, 1.0); if (cov <= 0.0) discard; vec3 v = vP.xyz - uCam, ins, tr; float d = length(v); aerial(uCam, v / d, d, ins, tr); vec3 c = vC * tr * uGain; c *= min(1.0, 6000.0 / max(max(c.r, max(c.g, c.b)), 1.0)) * cov; o = vec4(c, lum(c) * gl_FragCoord.w); }`;
 
 export class Beams {
-  constructor(engine, { beams = 384, discs = 4096 } = {}) {
+  constructor(engine, { beams = 768, discs = 4096 } = {}) {
     Object.assign(this, { engine, sources: [], ready: false, nB: 0, nD: 0 }); this.B = new Float32Array(beams * 12); this.D = new Float32Array(discs * 12); this.tB = dataTexture(this.B, 3, beams, THREE.RGBAFormat, THREE.FloatType); this.tD = dataTexture(this.D, 3, discs, THREE.RGBAFormat, THREE.FloatType);
     const env = { ...engine.view, ...engine.skyU, ...engine.sky.haze, uGain: frame.uGain }, make = (name, g, order, uniforms, vertexShader, fragmentShader, side) => { g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); const m = new THREE.Mesh(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name, side, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, uniforms: { ...env, ...uniforms }, vertexShader, fragmentShader })); m.name = name; m.frustumCulled = false; m.renderOrder = order; m.matrixAutoUpdate = false; m.visible = false; engine.forward.add(m); return m; };
     const box = new THREE.InstancedBufferGeometry(); box.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1], 3)); box.setIndex([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5]); // seen from outside, counterclockwise with z towards the viewer
@@ -54,7 +58,7 @@ export class Beams {
     const quad = new THREE.InstancedBufferGeometry(); quad.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2)); quad.setIndex([0, 1, 2, 0, 2, 3]); this.discs = make('beam-lamps', quad, 7, { uPxW: this.uPxW = { value: 0.001 }, uTime: frame.uTime, tDisc: { value: this.tD } }, DISC_VERT, COMMON + VIEW + SKY_SAMPLE + AERIAL + GAIN + DISC_FRAG, THREE.DoubleSide);
   }
   async build() { await compiled(this.engine.r, this.beams.material, this.discs.material); this.ready = true; return this; }
-  // x, y, z: the lamp. dx, dy, dz: where it points (length one). cd: candelas on its axis. tone: colour. reach: metres. wide: tangent of half the opening of a cone.
+  // x, y, z: the lamp. dx, dy, dz: where it points (length one). cd: candelas on its axis. tone: colour. reach: metres. wide: tangent of half the opening of a cone; 0 for a dipped headlamp of which only the pool on the road is seen.
   beam(x, y, z, dx, dy, dz, manner, reach, cd, tone, wide = 0.4) { const { B } = this, o = this.nB * 12; if (o >= B.length || cd <= 0) return; this.nB++; const k = cd * LUX; B[o] = x; B[o + 1] = y; B[o + 2] = z; B[o + 3] = reach; B[o + 4] = dx; B[o + 5] = dy; B[o + 6] = dz; B[o + 7] = manner; B[o + 8] = tone[0] * k; B[o + 9] = tone[1] * k; B[o + 10] = tone[2] * k; B[o + 11] = wide; }
   // size: radius of the glass. every: seconds between two flashes.
   disc(x, y, z, dx, dy, dz, lobe, size, cd, tone, every = 0) { const { D } = this, o = this.nD * 12; if (o >= D.length || cd <= 0) return; this.nD++; const k = cd * LUX; D[o] = x; D[o + 1] = y; D[o + 2] = z; D[o + 3] = size; D[o + 4] = dx; D[o + 5] = dy; D[o + 6] = dz; D[o + 7] = lobe; D[o + 8] = tone[0] * k; D[o + 9] = tone[1] * k; D[o + 10] = tone[2] * k; D[o + 11] = every; }
