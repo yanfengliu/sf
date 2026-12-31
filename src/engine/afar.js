@@ -13,7 +13,8 @@ vec3 afloat(vec3 p) { return vec3(p.x, max(p.y, 0.95), p.z); }
 bool farAt(vec3 p, vec2 n, out vec2 s, out float tx) {
   tx = uFar0.w; vec2 q = (p.xz + n * tx * 1.4 - uFar0.xy) / uFar0.z; vec2 e = min(q, 1.0 - q); if (min(e.x, e.y) > 0.004) { s = textureLod(tFar0, vec2(q.x, 1.0 - q.y), 0.0).rg; return true; }
   tx = uFar1.w; q = (p.xz + n * tx * 0.8 - uFar1.xy) / uFar1.z; e = min(q, 1.0 - q); if (min(e.x, e.y) > 0.004) { s = textureLod(tFar1, vec2(q.x, 1.0 - q.y), 0.0).rg; return true; } return false; }
-float farSun(vec3 p, vec3 N, vec3 L) { vec2 s; float tx; if (uFarOn < 0.5 || !farAt(p, N.xz, s, tx)) return 1.0; p = afloat(p); float leaf = step(0.9995, dot(N, L)); return smoothstep(-0.15 - 0.62 * tx, 0.05, p.y + leaf * (1.0 + tx) - s.x); }
+// Leaves ask with the way to the sun in place of a normal. The heights know a crown as a solid pillar, and in the shade of itself all of it but the top would be black. So a leaf asks from where its ray has left its own crown, some metres on towards the sun: that side of a tree is light and the other dark, and houses and other trees shade it as before.
+float farSun(vec3 p, vec3 N, vec3 L) { vec2 s; float tx; if (dot(N, L) > 0.9995) { p += L * min(7.0 / max(length(L.xz), 0.3), 20.0); N = vec3(0.0); } if (uFarOn < 0.5 || !farAt(p, N.xz, s, tx)) return 1.0; p = afloat(p); return smoothstep(-0.15 - 0.62 * tx, 0.05, p.y - s.x); }
 // Share of the sky a surface sees between the houses around it: a street is about as deep as they are high on average.
 float farSky(vec3 p, vec3 N) { vec2 s; float tx; if (uFarOn < 0.5 || !farAt(p, N.xz * 2.0, s, tx)) return 1.0; p = afloat(p); float m = max(s.y - p.y, 0.0) / 4.6; return inversesqrt(1.0 + m * m); }
 `;
