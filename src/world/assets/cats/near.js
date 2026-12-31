@@ -1,6 +1,6 @@
 // One cat as grown (grow.js): its meshes, its bones for every moment, and the light of the room it lies in. Shaders: look.js. A cat that moves is grown standing and carried along by its bones (skel.js, moves.js).
 import * as THREE from 'three';
-import { dataTexture } from '../../../engine/batch.js';
+import { aim, dataTexture, outside } from '../../../engine/batch.js';
 import { Pass, compiled, rt } from '../../../engine/common.js';
 import { frame, gMaterial } from '../../../engine/materials.js';
 import { B, BONES, EYE, REST, ofHead, turn } from './bones.js';
@@ -10,7 +10,7 @@ import { ACROSS, BUNDLE, CORNERS } from './pack.js';
 import { Frame, bring, solve } from './skel.js';
 import { carry, stir } from './stir.js';
 
-const FRAME = new Frame(), FAR = 30, RINGS = 6 /* corners along a hair */, val = v => ({ value: v }), M4 = () => new THREE.Matrix4(), M3 = () => new THREE.Matrix3(), V3 = () => new THREE.Vector3(), { min, max, abs, hypot, sin, cos, ceil, tan, PI } = Math;
+const FRAME = new Frame(), FAR = 30, ROUND = 0.7 /* metres about the middle of a cat that hold all of it, its hair and its raised tail too */, DROP = 6 /* metres below it, at most, that its shadow falls on */, RINGS = 6 /* corners along a hair */, val = v => ({ value: v }), M4 = () => new THREE.Matrix4(), M3 = () => new THREE.Matrix3(), V3 = () => new THREE.Vector3(), { min, max, abs, hypot, sin, cos, ceil, tan, PI } = Math;
 const eyeSpot = m => ofHead(m * EYE[0], EYE[1], EYE[2] + 11), SPOTS = { 'eye-left': ['eyeL', eyeSpot(1)], 'eye-right': ['eyeR', eyeSpot(-1)], face: ['head', ofHead(0, 0, 8)], nose: ['head', ofHead(0, -12, 33)], chest: ['ribF', [0, 180, 90]], tail: ['tail9', [REST[B.tail9 * 3], REST[B.tail9 * 3 + 1] - 8, REST[B.tail9 * 3 + 2] - 21]] }, PINNED = new Set(['eyeL', 'eyeR']);
 // The corners of a bundle of hairs come from their numbers alone; only the order of the triangles is a buffer.
 const bundles = {}; const bundle = rings => bundles[rings] ??= (() => { const I = []; for (let h = 0; h < BUNDLE; h++) for (let r = 0; r + 1 < rings; r++) { const a = (h * rings + r) * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } return new THREE.BufferAttribute(new Uint16Array(I), 1); })();
@@ -46,7 +46,7 @@ export class Near {
   set(clock) { this.clock = clock; return this; }
   // At the start of every moment: where every bone is and where it was a moment ago
   flush() {
-    if (!this.on) return; const { u, d } = this, c = this.engine.camera.position, T = frame.uTime.value, dt = max(0, min(0.1, T - frame.uPrevTime.value)), t = this.clock ?? T; if (!this.show) { this.seen = -1; return; } const still = this.calm && this.held; if (!still) { if (dt > 0 && abs(this.seen - t + dt) < 1e-6) this.was.set(this.now); else this.bonesAt(t - dt, this.was); this.held = this.bonesAt(t, this.now); if (this.calm) this.was.set(this.now); this.seen = t; this.bones.set(this.now); this.bones.set(this.was, BONES * 8); u.tBones.value.needsUpdate = true; } const now = this.held;
+    if (!this.on) return; const { u, d } = this, c = this.engine.camera.position, T = frame.uTime.value, dt = max(0, min(0.1, T - frame.uPrevTime.value)), t = this.clock ?? T; this.shaded = !!this.show && this.shades(); this.idle = !this.show || !this.shaded && !this.within(this.engine.camera); if (this.idle) { this.seen = -1; return; } const still = this.calm && this.held; if (!still) { if (dt > 0 && abs(this.seen - t + dt) < 1e-6) this.was.set(this.now); else this.bonesAt(t - dt, this.was); this.held = this.bonesAt(t, this.now); if (this.calm) this.was.set(this.now); this.seen = t; this.bones.set(this.now); this.bones.set(this.was, BONES * 8); u.tBones.value.needsUpdate = true; } const now = this.held;
     u.uTurn.value.set(...this.turn); u.uTurnWas.value.copy(u.uTurn.value); u.uFrom.value.set(this.at[0] - c.x, this.at[1] - c.y, this.at[2] - c.z); u.uFromWas.value.copy(u.uFrom.value);
     for (const [to, from] of [['uNow', 'uCurVP'], ['uWas', 'uPrevVP']]) { const m = u[to].value.elements, v = frame[from].value.elements; for (let i = 0; i < 12; i++) m[i] = v[i]; for (let i = 0; i < 4; i++) m[12 + i] = v[i] * c.x + v[4 + i] * c.y + v[8 + i] * c.z + v[12 + i]; }
     if (still) return; const h = B.head, Q = [0, 1, 2, 3].map(i => d.Q[h * 4 + i]); this.eyes.forEach(({ q, u: x }, i) => { const b = B[q.m > 0 ? 'eyeL' : 'eyeR'], A = q.axes.map(a => turn(Q, a)), C = turn(Q, [0, 1, 2].map(k => q.c[k] - REST[h * 3 + k])).map((v, k) => v + d.P[h * 3 + k]); for (const [o, m, at] of [[this.now, x.uEye.value, x.uEyeAt.value], [this.was, x.uEyeWas.value, x.uEyeAtWas.value]]) { const r = [0, 1, 2, 3].map(k => o[b * 8 + k]), [X, Y, Z] = A.map(a => turn(r, a)); m.set(X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2]); at.set(...carry(o, b, C)); } const w = now.open?.[i] ?? 0; x.uLids.value.set(OPEN.up * w, OPEN.low * w, now.pupil ?? 1.6, now.third?.[i] ?? 0); });
@@ -57,14 +57,18 @@ export class Near {
   far(p) { const q = this.spot; return hypot(p.x - q[0], p.y - q[1], p.z - q[2]); }
   // Its room, as long as that is there
   home() { if (!this.light) return null; if (!this.r || this.r.slot < 0 || this.r.leaving) this.r = this.room(this.at); return this.r && this.r.slot >= 0 ? this.r : null; }
+  // Is any of it in the picture of this camera? What is not is not handed to the card
+  within(cam) { const q = this.spot; aim(cam); return !outside(q[0], q[1], q[2], ROUND * this.size); }
+  // The same for its shadow, which lies somewhere on the way from it away from the sun
+  shades() { const { camera, sky } = this.engine, L = sky?.light; if (!L) return true; aim(camera); const q = this.spot, l = hypot(L.x, L.y, L.z), far = min(30, DROP / max(0.05, L.y / l)); for (let s = 0; ; s += ROUND * 1.7) { const t = min(s, far) / l; if (!outside(q[0] - L.x * t, q[1] - L.y * t, q[2] - L.z * t, ROUND)) return true; if (s >= far) return false; } }
   main(cam) {
-    if (!this.on) return; const e = this.engine, r = this.home(), far = this.far(cam.position), yes = this.show !== 0 && (!this.light || !!r) && far < this.reach, px = 2 * tan(cam.fov * PI / 360) / e.h; for (const o of this.list) o.visible = yes && !o.cast; if (!yes) return;
+    if (!this.on) return; const e = this.engine, r = this.home(), far = this.far(cam.position), yes = !this.idle && (!this.light || !!r) && far < this.reach && this.within(cam), px = 2 * tan(cam.fov * PI / 360) / e.h; for (const o of this.list) o.visible = yes && !o.cast; if (!yes) return;
     // Farther away a dot covers many hairs: then fewer of them are drawn, each as much wider
     const u = this.u, d = this.d, thick = d.thick ?? 1, all = d.hair.n / thick, n = ceil(min(d.hair.n, all * min(1, max(0.012, 0.26e-3 / (px * max(0.05, far - 0.15))))) / BUNDLE); u.uPix.value = px; u.uShow.value = this.show; if (this.coat) { u.uMore.value = min(6.5, max(1, all / (n * BUNDLE))); this.coat.geometry.instanceCount = n; }
     if (r) { u.uSlot.value = r.slot; const E = this.pass.uniforms.uEnd.value, T = this.turn; [[0, 90, 190], [0, 70, -140]].forEach((p, i) => E[i].set(...[0, 1, 2].map(k => this.at[k] + (T[k * 3] * p[0] + T[k * 3 + 1] * p[1] + T[k * 3 + 2] * p[2]) * 0.001))); this.pass.render(e.r, this.tiny); e.r.setRenderTarget(null); }
   }
-  shadow(cam, eye) { if (!this.on) return; const wide = cam.isOrthographicCamera ? cam.right - cam.left : 99, far = this.far(eye ?? cam.position), yes = abs(this.show) > 0.5 && far < this.reach && (!this.light || !!this.home()) && (wide < 4 || wide < 30 && far < 14 || wide < 90 && far < 46); for (const o of this.list) if (o.cast) o.visible = yes && (o.body || wide < 30); }
-  movers(f) { if (this.on && this.show && !this.light) f(this.spot[0], this.spot[1] + 0.05, this.spot[2], 0.35); }
+  shadow(cam, eye) { if (!this.on) return; const wide = cam.isOrthographicCamera ? cam.right - cam.left : 99, far = this.far(eye ?? cam.position), yes = this.shaded && abs(this.show) > 0.5 && far < this.reach && (!this.light || !!this.home()) && (wide < 4 || wide < 30 && far < 14 || wide < 90 && far < 46) && this.within(cam); for (const o of this.list) if (o.cast) o.visible = yes && (o.body || wide < 30); }
+  movers() {} // street lamps draw no shadow of it, so they need no new pictures for it
   remove() {
     this.on = false; this.gone = true; this.wait.length = 0; const s = this.engine.sets ?? [], i = s.indexOf(this); if (i >= 0) s.splice(i, 1); for (const o of this.list.splice(0)) { o.parent?.remove(o); o.geometry.dispose(); }
     for (const { main, shadow } of this.own.splice(0)) for (const m of [main, shadow]) { m?.uniforms.tHair?.value.dispose(); m?.dispose(); } this.u?.tBones.value.dispose(); this.tiny?.dispose(); if (this.pass) { this.pass.material.dispose(); Pass.all.delete(this.pass); } this.pass = this.tiny = this.d = null;

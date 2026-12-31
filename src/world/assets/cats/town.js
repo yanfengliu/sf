@@ -74,7 +74,7 @@ export class Town {
     for (const [n, c] of this.cats) if (!now.has(n) && (c.room || !this.seen(c.at, cam) || c.d > 45)) c.want = false; // whoever is looked at stays until one looks away
   }
   // One cat after the other is grown, the one that needs it most first
-  job() { let best = null, much = 0; for (const c of this.cats.values()) { if (!c.want) continue; const need = !c.close && c.dots > SOON ? 'close' : !c.far && !c.close ? 'far' : null; if (need && (c.dots ?? 1) > much && !(c.failed > 2)) { much = c.dots ?? 1; best = [c, need]; } } return best; }
+  job() { let best = null, much = 0; for (const c of this.cats.values()) { if (!c.want) continue; const need = !c.close && c.dots > SOON ? 'close' : !c.far && (!c.close || c.dots < FINE) ? 'far' : null /* whoever was grown for near by needs the other one too as soon as one goes away */, k = (c.dots ?? 1) * (need === 'far' && c.close ? 0.5 : 1); if (need && k > much && !(c.failed > 2)) { much = k; best = [c, need]; } } return best; }
   // A still picture waits for the sheet that has been asked for. -> false: its helper says nothing, then it waits for no other
   async waits() { const s = this.sheets.get(this.asked); await s?.soon; return !s?.mute; }
   async work() { if (this.busy || this.speed > 25 && !this.sure) return; const j = this.job(); if (!j) return; this.busy = true; const [c, how] = j; try { await c.put(how, await this.get(c, how)); } catch (e) { c.failed = (c.failed ?? 0) + 1; console.error('[sf] cat', e); this.busy = false; return false; } this.busy = false; }
