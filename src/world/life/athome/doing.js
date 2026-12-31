@@ -20,7 +20,7 @@ export const WANTS = {
   dishes: [['sink', 0, ['dishes']], ['counter', 8, ['wipe', 'chop']], ['stove', 16, ['wipe', 'cook']], ['spot', 60, ['idle']]],
   clean: [['open', 0, ['sweep', 'vacuum', 'mop']], ['spot', 4, ['sweep', 'vacuum', 'mop']], ['counter', 14, ['wipe']], ['closet', 16, ['fold', 'look']], ['view', 18, ['look']]],
   laundry: [['washer', 0, ['fold']], ['closet', 14, ['fold']], ['counter', 30, ['fold']], ['spot', 40, ['idle']]],
-  watch: [['tvsofa', 0, ['watch']], ['tvarm', 2, ['watch']], ['tvchair', 14, ['watch']], ['tvfloor', 20, ['legs', 'grass']], ['sofa', 26, ['sitphone', 'watch']], ['arm', 27, ['sitphone', 'watch']], ['windowseat', 32, ['sitphone']], ['edge', 30, ['sitphone']], ['desk', 28, ['watch']], ['chair', 32, ['watch', 'sitphone']], ['floor', 40, ['legs']], ['spot', 60, ['phone']]],
+  watch: [['sofabed', -4, ['sofa']], ['tvsofa', 0, ['watch']], ['tvarm', 2, ['watch']], ['tvchair', 14, ['watch']], ['tvfloor', 20, ['legs', 'grass']], ['sofa', 26, ['sitphone', 'watch']], ['arm', 27, ['sitphone', 'watch']], ['windowseat', 32, ['sitphone']], ['edge', 30, ['sitphone']], ['desk', 28, ['watch']], ['chair', 32, ['watch', 'sitphone']], ['floor', 40, ['legs']], ['spot', 60, ['phone']]],
   read: [['arm', 0, ['read', 'read', 'paper']], ['windowseat', 1, ['read']], ['sofa', 3, ['read']], ['edge', 14, ['read']], ['desk', 12, ['read']], ['chair', 14, ['read', 'paper']], ['floor', 36, ['legs']], ['spot', 60, ['phone']]],
   phone: [['sofa', 0, ['sitphone']], ['arm', 1, ['sitphone']], ['windowseat', 2, ['sitphone']], ['edge', 6, ['sitphone']], ['chair', 8, ['sitphone']], ['desk', 10, ['sitphone']], ['view', 14, ['phone']], ['floor', 24, ['legs']], ['spot', 24, ['phone']]],
   call: [['view', 0, ['call']], ['open', 3, ['call']], ['spot', 5, ['call']], ['counter', 10, ['call']], ['arm', 14, ['sit']], ['sofa', 14, ['sit']], ['edge', 16, ['sit']], ['chair', 18, ['sit']]],
@@ -39,7 +39,7 @@ export const WANTS = {
   look: [['view', 0, ['look', 'crossed', 'look', 'drink']], ['windowseat', 1, ['sit']], ['arm', 16, ['rest']], ['spot', 24, ['idle']], ['sofa', 20, ['rest']], ['chair', 26, ['rest']], ['edge', 26, ['sit']]],
   rest: [['arm', 0, ['rest']], ['sofa', 1, ['rest']], ['windowseat', 4, ['rest']], ['edge', 10, ['rest']], ['chair', 10, ['rest']], ['desk', 18, ['rest']], ['floor', 30, ['legs']], ['spot', 40, ['idle']]],
   lie: [['sofabed', 0, ['sofa']], ['sofa', 6, ['rest', 'sitphone']], ['edge', 8, ['rest']], ['arm', 8, ['rest']], ['chair', 24, ['rest']], ['floor', 30, ['legs']], ['spot', 60, ['idle']]],
-  fold: [['closet', 0, ['fold', 'look']], ['bedside', 2, ['fold']], ['washer', 12, ['fold']], ['spot', 20, ['idle']]],
+  fold: [['closet', 0, ['fold', 'look']], ['washer', 8, ['fold']], ['bedside', 12, ['idle']], ['counter', 14, ['fold']], ['spot', 20, ['idle']]], // fold: only where there is a top for it (spread in places.js)
   fix: [['bench', 0, ['bench']], ['desk', 10, ['write']], ['chair', 14, ['write']], ['open', 14, ['kneel']], ['floor', 16, ['kneel', 'squat']], ['counter', 24, ['chop']], ['spot', 26, ['idle']]],
   stand: [['spot', 0, ['idle', 'crossed', 'phone']], ['view', 4, ['look']], ['counter', 4, ['idle', 'drink']], ['open', 4, ['idle']], ['sofa', 12, ['sit']], ['arm', 12, ['sit']], ['chair', 12, ['sit']], ['edge', 14, ['sit']]],
   out: [], // on the front steps, at the bins, in the garden: not in a room
