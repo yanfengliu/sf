@@ -1,0 +1,15 @@
+// The light of the place where somebody is. Outdoors the light pass finds it by itself; in a room, a cabin or a car it has to be told, and falls on skin, hair and clothes and on what they hold.
+//   crowd.lit(p, [r, g, b])      from now on p stands in this light; null: outdoors again
+// The three numbers are those of the rooms (world/interiors/light.js): light arriving divided by pi, before the gain of the night, so that a white sheet of paper shines with just that and a wall of colour c with c times it.
+import { FLAG } from '../../../engine/materials.js';
+export const INROOM = /* glsl */`
+// Hands on what is given off as it is, like the surfaces of a room. c: colour, E: light falling on it, glow: light of its own.
+// The light pass takes what is stored for the colour in direct sun too. So the brightness goes into the scale, or even dark hair would shine almost white wherever the sun reaches it.
+void inRoom(vec3 c, vec3 N, float rough, vec3 E, vec3 glow) {
+  vec3 L = c * E + glow, top = max(L, E); float high = max(max(top.r, top.g), top.b), scale = min(1.0, max(1.0, ceil(sqrt(high / 64.0) * 4095.0)) / 4095.0), aux = scale * scale * 64.0;
+  writeG(L / aux, N, rough, 1.0, ${FLAG.ROOM}.0, aux, 0.0); // metal, which rooms have no use for, says that this is somebody who moves
+}
+float fall(vec3 N) { return clamp(0.64 + dot(N, vec3(-0.16, 0.43, 0.24)), 0.2, 1.2); } // how much of it reaches a side turned towards N: most from above
+`;
+// Whatever somebody calls a light, as three numbers, or null for none.
+export function asLight(l) { if (l == null) return null; const a = Array.isArray(l) || ArrayBuffer.isView(l) ? [l[0], l[1], l[2]] : l.isColor ? [l.r, l.g, l.b] : [l.x, l.y, l.z]; if (!a.every(v => v >= 0 && v < Infinity)) throw new Error('not a light: ' + a); return a; }
