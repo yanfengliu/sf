@@ -207,7 +207,10 @@ const cast = {
   car: { kind: 'ev', tint: 'pale teal', windows: 'front', path: 'crooked', t: clock(18.3), from: 59.05, seed: 4, crew: { riders: 1, empty: ['front', 'backL', 'backM'] }, gaze: { driver: 'bee', backR: 'bee' } },
   cab: { kind: 'powell', path: 'hyde', t: clock(25), from: 27.44, through: 'west', number: 23, seed: 3 },
   flower, bee, ...birds,
-  flat: { kind: 'home', house: 77, from: clock(30.4), to: clock(36.9), open: [{ no: 18, t: clock(30.5) }, { no: 0, t: clock(36.5) }], pour: clock(31.95) },
+  flat: { kind: 'home', house: 77, from: clock(30.4), to: clock(36.9), open: [{ no: 18, t: clock(30.5) }, { no: 0, t: clock(36.5) }], pour: clock(31.95), homes: [{ people: [ // at least 39 cm lie between the lens and the nearest hand
+    { age: 67, sex: 2, look: 'Female_Adult_14', does: 'brew', near: [-281.88, 47, -69.5] },
+    { age: 29, sex: 2, look: 'Female_Party_02', does: 'eat', at: 'chair', near: [-283.12, 47, -67.79], clip: 'eat' },
+    { age: 71, sex: 1, look: 'Male_Adult_03', does: 'read', at: 'tvsofa', near: [-292.56, 47, -65.28], clip: 'paper' }] }] },
   evening: { kind: 'home', house: 11669, from: clock(48.4), to: clock(51.7), way: [[1171.8, 38.6, 851.7], [1171.8, 34.8, 851.7], [1171.8, 31.1, 851.7]] }, // the lens only looks in: these are places in the three rooms
 };
 const shots = [
