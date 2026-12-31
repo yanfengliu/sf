@@ -64,8 +64,8 @@ void main() {
   vec3 E = around(n, P, M, e), G = vec3(0.0); float soft = max(bare, max(vK.z, inner)) * 0.35;
   for (int i = 0; i < 6; i++) { if (!window(i, e, L, c)) continue; float nl = dot(n, L), v = through(L, P, M); E += c * v * sat((nl + soft) / (1.0 + soft)) * mix(vec3(1.0), vec3(1.0, 0.86, 0.82), soft * 2.0 * (1.0 - sat(nl)));
     // An ear is a leaf: light from behind comes through it, red, less where veins and the gristle of its foot are
-    if (inner > 0.5) { float back = sat(-nl * 1.15 + 0.12), q = abs(vnoise3(vP * vec3(0.21, 0.09, 0.21)) - 0.5) * 2.0, vein = 1.0 - 0.45 * (1.0 - smoothstep(0.02, 0.16, q)) ; G += c * v * back * vein * vec3(0.46, 0.135, 0.075) * mix(0.35, 1.0, sat(vV.z * 1.4)); } }
-  float fur = vWf.z; G += col * E * mix(vec3(1.0), pow(vec3(0.42), 1.0 - 0.8 * col), smoothstep(0.1, 0.6, fur) * uCoat);
+    if (inner > 0.5) { float back = sat(-nl * 1.15 + 0.12), q = abs(vnoise3(vP * vec3(0.21, 0.09, 0.21)) - 0.5) * 2.0, vein = 1.0 - 0.5 * (1.0 - smoothstep(0.02, 0.2, q)), thick_ = 0.45 + 0.55 * vnoise3(vP * 0.13 + 4.0); G += c * v * back * vein * thick_ * vec3(0.30, 0.082, 0.044) * mix(0.2, 1.0, sat(vV.z * 1.4)); } }
+  float fur = vWf.z; G += col * E * mix(vec3(1.0), pow(vec3(0.5), 1.0 - 0.9 * col), smoothstep(0.1, 0.6, fur) * uCoat);
   if (wet > 0.4) { float nv = sat(dot(n, V)), F = 0.03 + 0.97 * pow(1.0 - nv, 5.0); vec3 R = reflect(-V, n); float g = through(R, P, M) * smoothstep(-0.15, 0.25, dot(R, N)); G = G * (1.0 - F) + seen1(uSlot, roomAt(vRel), planOf(R), vK.x > vK.z ? 0.16 : 0.07, 1.0, vec4(1.0)) * F * g * smoothstep(0.4, 0.8, wet); }
   hand(col, G, normalize(uTurn * n), max(E.r, max(E.g, E.b)), r1);
 }`;
@@ -92,7 +92,7 @@ void main() {
   float u = t * 3.0, a = u - 1.0, b = u - 2.0, d = u - 3.0; vec3 p = p0 * (-a * b * d / 6.0) + p1 * (u * b * d / 2.0) + p2 * (-u * a * d / 2.0) + p3 * (u * a * b / 6.0), g = p0 * (-(b * d + a * d + a * b) / 6.0) + p1 * ((b * d + u * d + u * b) / 2.0) + p2 * (-(a * d + u * d + u * a) / 2.0) + p3 * ((a * b + u * b + u * a) / 6.0);
   vec3 n = octDec(vec2(b8(B.z, 0), b8(B.z, 8)) * 2.0 - 1.0); int b0 = int(B.z >> 16 & 63u), b1 = int(B.z >> 22 & 63u), kind = int(B.w >> 24); float w = float(B.z >> 28) / 15.0, wide = float(B.w & 255u) / 200.0, rnd = b8(B.w, 8), lay = b8(B.w, 16), th = float(C.w >> 24) / 10.0;
   vec3 q = p + w * moved(b0, 0, p, n) + (1.0 - w) * moved(b1, 0, p, n), o = p + w * moved(b0, 1, p, n) + (1.0 - w) * moved(b1, 1, p, n); vec4 Q = turnOf(w > 0.5 ? b0 : b1); vec3 Tc = normalize(rot(Q, g)), Nc = rot(Q, n);
-  vec3 r = uTurn * (q * 0.001) + uFrom, X = uTurn * Tc, E = -normalize(r); float taper = kind == 2 ? 1.0 - 0.8 * t : (0.75 + 0.5 * t) * (1.0 - 0.85 * smoothstep(0.55, 1.0, t)), full = wide * taper * uMore * 0.0005, least = length(r) * uPix * 0.36, half_ = max(full, least);
+  vec3 r = uTurn * (q * 0.001) + uFrom, X = uTurn * Tc, E = -normalize(r); float taper = kind == 2 ? (1.0 - 0.8 * t) * smoothstep(-0.02, 0.05, t) : kind == 3 ? smoothstep(-0.1, 0.35, t) * (1.0 - 0.8 * smoothstep(0.5, 1.0, t)) : (0.75 + 0.5 * t) * (1.0 - 0.85 * smoothstep(0.55, 1.0, t)), full = wide * taper * uMore * 0.0005, least = length(r) * uPix * 0.36, half_ = max(full, least);
 #ifdef SHADOW
   half_ = max(full, 0.00012); vec3 S = normalize(cross(X, vec3(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z)) + 1e-6);
 #else
@@ -106,7 +106,7 @@ void main() {
 #ifdef INSIDE
   vec3 Am = around(Nc, P, M, e), l = h * Am * deep, L, c1; float most = max(Am.r, max(Am.g, Am.b));
   for (int i = 0; i < 6; i++) { if (!window(i, e, L, c1)) continue; float tl = dot(Tc, L), sn = sqrt(max(0.0, 1.0 - tl * tl)), nl = dot(Nc, L), see = through(L, P, M), te = dot(Tc, V), sp = max(0.0, sn * sqrt(max(0.0, 1.0 - te * te)) - tl * te), wrap = sat(nl * 0.75 + 0.25), back = pow(max(0.0, -dot(V, L)), 5.0) * 1.6 * exp(-(1.0 - up) * 2.2); vec3 sh = pow(vec3(exp(-(1.0 - up) * th * 0.5 / max(0.12, nl + 0.2))), 1.0 - 0.45 * h);
-    l += c1 * see * (sh * (h * sn * wrap + pow(sp, 60.0) * 0.12 * (0.4 + 0.6 * h) * sat(nl + 0.4)) + back * sqrt(h) * 0.5); most += max(c1.r, max(c1.g, c1.b)) * see * wrap; }
+    l += c1 * see * (sh * (h * sn * wrap + pow(sp, 60.0) * 0.12 * (0.2 + 0.8 * h) * sat(nl + 0.4)) + back * sqrt(h) * 0.5); most += max(c1.r, max(c1.g, c1.b)) * see * wrap; }
   vLit = l; vN = vec3(0.0); vHair.z = most;
 #else
   vLit = vec3((P.x + P.y + P.z + M.x + M.y + M.z) / 4.2, th, up);

@@ -11,7 +11,7 @@ export async function stage(sf, engine, C) {
     await rooms(sf, engine); const r = (await unpack(await (await fetch('/world/buildings.bin')).arrayBuffer()))[0].list[id], own = r.o2?.traced, d = own ? [0, 0, 0] : [-r.o[0], 0.15 - r.y, -r.o[1]], move = p => p.map((v, i) => v + d[i]); at = move(CHAIR.at); dir = CHAIR.dir; sf.shift = d;
     const pts = (await (await fetch('/films/showcase.json')).json()).camera.filter(p => p.at && p.t > 32 && p.t < 37); let ln = 24; for (const p of pts) { p.lens ??= ln; ln = p.lens; }
     sf.film = t => { const i = Math.max(0, pts.findIndex(p => p.t > t) - 1), a = pts[i], b = pts[i + 1], u = (t - a.t) / (b.t - a.t), m = (x, y) => x + (y - x) * u, q = move([0, 1, 2].map(k => m(a.at[k], b.at[k]))), l = move([0, 1, 2].map(k => m(a.look[k], b.look[k]))); return { at: [q[0], q[2]], y: q[1], look: l, fov: 2 * Math.atan(10.125 / m(a.lens, b.lens)) * 180 / Math.PI, inside: true }; };
-    [34.1, 34.43, 34.6, 34.75, 34.9, 35.03, 35.17].forEach((t, i) => { views['f' + (i + 1)] = sf.film(t); });
+    [34.1, 34.35, 34.5, 34.75, 35, 35.2, 35.35].forEach((t, i) => { views['f' + (i + 1)] = sf.film(t); });
   } else {
     const m = gMaterial({ name: 'cat-wall', uniforms: { uAt: { value: new THREE.Vector3(...at) } }, vert: 'in vec3 position, normal; uniform vec3 uAt; out vec3 vL; void main() { vL = position; emit(uAt + position, uAt + position, normal); }', frag: 'in vec3 vL; void main() { float a = fbm(vL.xz * 9.0 + vL.y * 5.0); writeG(vec3(0.33, 0.30, 0.27) * (0.8 + 0.4 * a), vN, 0.9, 0.0, 0.0, 0.0, 1.0); }' }), g = new THREE.BoxGeometry(0.24, 1.2, 2.4).translate(0, -0.6, 0); for (const [s, q] of [[e.opaque, m.main], [e.casters, m.shadow]]) { const o = new THREE.Mesh(g, q); o.frustumCulled = false; s.add(o); }
   }

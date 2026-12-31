@@ -57,7 +57,7 @@ export function coat(name, seed = 1) {
     // white, from below and from ahead
     if (w0 > 0) {
       const e = rough(x / 34 + 3, y / 34 + sh, z / 34, S + 20) * 15; let w = 0;
-      if (face > 0.5) { const m = min(27 - hypot(a * 1.25, (Y + 19) * 1.08, (Z - 16) * 0.62) + w0 * 9, 4 - Y + w0 * 6), blaze = (w0 - 0.2) * 34 * step(27, 2, Y) ** 1.3 - a; w = max(step(-0.7, 0.7, m + e * 0.25), step(-0.6, 0.6, blaze + e * 0.18) * step(-26, 2, Z), step(-0.7, 0.7, -29 - Y + e * 0.2)); }
+      if (face > 0.5) { const m = min(27 - hypot(a * 1.25, (Y + 19) * 1.08, (Z - 16) * 0.62) + w0 * 9, 4 - Y + w0 * 6), blaze = Y < 17 ? (w0 - 0.12) * 27 * (1 - max(0, Y) / 17) ** 0.75 - a : -9; w = max(step(-0.7, 0.7, m + e * 0.25), step(-0.6, 0.6, blaze + e * 0.18) * step(-26, 2, Z), step(-0.7, 0.7, -29 - Y + e * 0.2)); }
       else if (tail < 0.5) { const line = 118 + w0 * 92 + step(112, 156, z) * (34 + w0 * 30) - step(20, -120, z) * 26 * (1 - w0) - step(-34, -76, z) * 60 * (1 - w0), body = line - y - max(0, a - 17) * 3.4 * (1 - w0) - step(24, 32, a) * step(84, 110, z) * 60 + e, sock = (z > 0 ? 22 + 116 * w0 : 18 + 128 * w0) - y + e * 0.7 + (hash(S, side, z > 0 ? 1 : 2) - 0.5) * 30; w = max(step(-1.4, 1.4, body), step(-1.2, 1.2, sock)); } else w = w0 > 0.4 && (t.tip ?? 0) > 0.5 ? step(-1, 1, s - 232 + e * 0.4) : 0;
       put(c, WHITE, w);
     }
