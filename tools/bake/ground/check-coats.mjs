@@ -9,16 +9,16 @@ import { unpack } from '../pack.mjs';
 import { boxOf } from '../../../src/world/sheets.js';
 import { coats, within } from '../../../src/world/ground/outlines.js';
 import { visibleCoats } from '../../../src/world/ground/coats.js';
-import { paintCourts } from '../../../src/world/ground/tennis.js';
+import { GAME, paintCourts } from '../../../src/world/ground/tennis.js';
 import { COURT, FINE, TURN } from '../../../src/world/ground/yards.js';
 
 function shape(r, more = []) {
   const x = r.map(p => p[0]), z = r.map(p => p[1]);
   return { rings: [r, ...more], x0: Math.min(...x), z0: Math.min(...z), x1: Math.max(...x), z1: Math.max(...z) };
 }
-let sheets = 0, courts = 0, samples = 0, tennis = 0, marks = 0;
+let sheets = 0, courts = 0, samples = 0, tennis = 0, games = 0, onTop = 0, marks = 0;
 function verify(name, C, Y, box) {
-  const mesh = [];
+  const mesh = []; let inked;
   const draw = (p, source, court) => {
     let area = 0;
     for (let i = 1; i + 1 < p.length; i++) {
@@ -28,8 +28,9 @@ function verify(name, C, Y, box) {
     assert(Number.isFinite(area) && area >= -1e-7);
     if (area > 1e-7) mesh.push({ ...shape(p), source, court });
   };
-  if (Y) paintCourts(Y, box, C, draw);
+  if (Y) inked = paintCourts(Y, box, C, draw);
   else visibleCoats(C, draw);
+  sample.inked = inked;
   function sample(x, z) {
     let expected;
     for (const q of C) if ((!expected?.field || q.field) && within(q, x, z)) expected = q;
@@ -107,10 +108,22 @@ for (const name of fs.readdirSync(path.join(OUT, 'sheets'))) {
         mark(end * (half - .06), 0);
       }
       tennis++;
-    }
+    } else if (sample.inked.has(j)) {
+      // The other games: outline and both middle lines carry their own
+      // frame and their own game, right to the outer edge of the line.
+      const half = Y.ca[k + 3] / (2 * FINE), width = Y.ca[k + 4] / (2 * FINE), game = GAME[Y.ck[j]];
+      for (let n = -10; n <= 10; n++) for (const [a, b] of [[half + .02, 0], [-half - .02, 0], [0, 0]].flatMap(([e]) => [[e, n / 10 * width], [n / 10 * half, e && Math.sign(e) * (width + .02)]])) {
+        const q = sample(x + u * a - v * b, z + v * a + u * b);
+        assert.ok(q && q.x === x && q.z === z && q.game === game, name + ' line of game ' + game + ' at ' + [a, b] + ' lost its court');
+        assert.ok(q.h === half && q.w === width && q.dx === u && q.dz === v);
+        marks++;
+      }
+      games++;
+    } else if (GAME[Y.ck[j]]) onTop++;
     courts++;
   }
 }
 assert(courts > 0);
 assert(tennis > 0);
-console.log({ sheets, courts, samples, tennis, marks });
+assert(games > 9 * onTop, 'most courts get their lines from the surface');
+console.log({ sheets, courts, samples, tennis, games, onTop, marks });
