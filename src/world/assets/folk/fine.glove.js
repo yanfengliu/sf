@@ -3,6 +3,7 @@ import { FLAG } from '../../../engine/materials.js';
 import { B } from './rig.js';
 import { WIDE, TALL, SLOTS } from './deform.js';
 import { INROOM } from './light.js';
+import { FROM } from './face/from.js';
 import { TILE, STEEP, PART } from './leather.js';
 export const VERT = /* glsl */`precision highp int; precision highp usampler2D; in vec4 aO, aP, aM, aQ, aS, aW; uniform highp usampler2D tSum; uniform highp sampler2D tPos, tOld, tNrm, tPose; uniform vec4 uAnchor[${SLOTS * 2}], uMan; uniform mat3 uHand[2]; uniform float uBend[30], uOwn; // uMan: pose row, close slot, share of the pixels, size of the body
 out vec3 vB, vM; out vec4 vQ, vS, vW; out vec2 vZ; flat out int vPart; flat out float vOwn; // vB, vM: place and direction in the hand as it was made, mm: to the thumb, along the fingers, out of the palm. vZ: how far the joint nearby is bent, how much of a side seam there is
@@ -19,9 +20,9 @@ void main() {
   vB = aP.xyz / 64.0; vM = aM.xyz; vQ = vec4(aQ.xyz / 64.0, aQ.w / 16384.0); vS = vec4(aS.xyz / 64.0, 0.0); vW = aW; vZ = vec2(uBend[joint], aP.w / 16384.0); vPart = part; vOwn = uOwn * 13.0 + float(right) * 31.0; w = w0 + w + more; q = q0 + q + more; int s = int(uMan.y + 0.5); emitRel(w + relTo(uAnchor[s].xyz), q + uAnchor[s + ${SLOTS}].xyz, n);
 }`;
 export const FRAG = /* glsl */`precision highp int; in vec3 vB, vM; in vec4 vQ, vS, vW; in vec2 vZ; flat in int vPart; flat in float vOwn; uniform highp sampler2DArray tHide; uniform vec4 uMan, uLit;
-${INROOM}
+${INROOM}${FROM}
 bool faded(float f) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); return uMan.z > 0.0 ? n > uMan.z : n < -uMan.z; }
-void put(vec3 c, vec3 N, float rough, float flag, float ao) { if (uLit.w > 0.5) inRoom(c, N, rough, uLit.rgb * (fall(N) * ao), vec3(0.0)); else writeG(c, N, rough, 0.0, flag, 0.0, ao); }
+void put(vec3 c, vec3 N, float rough, float flag, float ao) { if (uLit.w > 0.5) inRoom(c, N, rough, uLit.rgb * (fall(N, int(uMan.y + 0.5)) * ao), vec3(0.0)); else writeG(c, N, rough, 0.0, flag, 0.0, ao); }
 // All heights are millimetres. What a layer adds to the slope of the surface is counted per pixel: slope along a coordinate times how fast that runs across the picture.
 vec3 bx, by, face; float sharp; vec2 G = vec2(0.0), H = vec2(0.0); // H: height of the grain and depth of the creases here, 0 to 1
 vec2 across(float x) { return vec2(dFdx(x), dFdy(x)); }

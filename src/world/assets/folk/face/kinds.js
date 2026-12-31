@@ -1,0 +1,6 @@
+// What each corner of a body belongs to, put right. In five bodies some corners near the eyes are marked wrongly: corners on the rim of a lid as eyeball, for they lie so close to it, and a piece of the white was seen in the lid; or a corner of the ball as face, and a piece of skin lay on the eye. The ball and the face hang together nowhere, so in each piece of what touches a corner marked as eyeball the larger number is right. Pure numbers; made once for each body.
+export const FACE = 1, EYE = 2, CARD = 4;
+export function kinds(T, was) {
+  const E = []; let mixed = false; for (let t = 0; t < T.length; t += 3) { const a = was[T[t]], b = was[T[t + 1]], c = was[T[t + 2]]; if (a === EYE || b === EYE || c === EYE) { E.push(T[t], T[t + 1], T[t + 2]); mixed ||= a === FACE || b === FACE || c === FACE; } } if (!mixed) return was;
+  const K = was.slice(), root = new Map(E.map(v => [v, v])), find = v => { while (root.get(v) !== v) v = root.get(v); return v; }; for (let t = 0; t < E.length; t += 3) { root.set(find(E[t + 1]), find(E[t])); root.set(find(E[t + 2]), find(E[t])); }
+  const more = new Map(); for (const v of root.keys()) { const r = find(v); more.set(r, (more.get(r) ?? 0) + (was[v] === EYE ? 1 : -1)); } for (const v of root.keys()) K[v] = more.get(find(v)) > 0 ? EYE : FACE; return K; }

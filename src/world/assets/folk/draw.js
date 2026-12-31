@@ -11,6 +11,8 @@ import { INROOM } from './light.js';
 import { Deform, POINTS, SLOTS, WIDE, TALL } from './deform.js';
 import { Fine } from './fine.js';
 import { NATURAL } from './face/tone.js';
+import { FROM, ABOVE } from './face/from.js';
+import { AMONG } from './face/edge.js';
 
 const VERT = /* glsl */`precision highp int; precision highp usampler2D; in uvec4 aI; in vec2 aUv; uniform highp sampler2D tDraw, tPose, tPrev, tPos, tOld, tNrm, tStr, tWho, tNear, tNearOld; uniform vec4 uAnchor[${SLOTS * 2}];${POINTS}
 #ifdef GL_ANGLE_multi_draw
@@ -62,7 +64,7 @@ const READ = CLOSE.map((n, i) => {
   return test + '{ vec3 h = H - vec3(0.0, 0.0, ' + (first * 2) + '.0); c = mix(c, textureGrad(tBC' + i + ', h, gx, gy).rgb, on); t = mix(t, textureGrad(tBN' + i + ', h, gx, gy).rg, on); }';
 }).join(' else ');
 const FRAG = /* glsl */`precision highp int; in vec2 vUv; in vec3 vB; in vec3 vC; in vec3 vT; in vec4 vM; flat in ivec4 vK; flat in vec4 vD, vE; flat in vec3 vL; uniform highp sampler2DArray tSC, tSN, ${PAIRS}, tBH, tFold; uniform float uFew; uniform highp sampler2D tWho, tPose; uniform float uFair[${SLOTS}]; // uFair: how much of the orange in their pictures the skin of those near the lens loses
-${INROOM}${NATURAL}
+${INROOM}${FROM}${NATURAL}${AMONG}
 // Whoever is in a room has its light on skin, clothes and hands. vL: how much there is; below nothing outdoors.
 // The one bright window (or lamp) that eyes mirror: uPane holds for each close slot where its middle is from the head and half its width, the direction along its width and half its height, and how bright it is. A window that is higher than a lamp has a bar across its middle.
 uniform vec4 uPane[${SLOTS * 3}];
@@ -70,12 +72,12 @@ vec3 pane(vec3 N) {
   if (vK.z < 0) return vec3(0.0); vec4 a = uPane[vK.z * 3], b = uPane[vK.z * 3 + 1]; if (a.w <= 0.0) return vec3(0.0); vec3 V = normalize(-fromCam()), R = reflect(-V, N), U = vec3(b.x, 0.0, b.y), F = vec3(-U.z, 0.0, U.x); float o = dot(R, F), m = dot(a.xyz, F), t = m / (abs(o) < 1e-4 ? 1e-4 : o); if (t <= 0.0) return vec3(0.0);
   vec3 h = R * t - a.xyz; vec2 q = vec2(dot(h, U), h.y), s = min(fwidth(q) * 0.8, 9.0) + 0.012 * t, d = smoothstep(-s, s, vec2(a.w, b.z) - abs(q)); float bar = b.z > 0.30 ? 1.0 - 0.9 * (1.0 - smoothstep(0.018 - s.y * 0.5, 0.030 + s.y, abs(q.y))) * sat(0.06 / s.y) : 1.0;
   return uPane[vK.z * 3 + 2].rgb * (d.x * d.y * bar * (0.026 + 0.974 * pow(1.0 - sat(dot(N, V)), 5.0))); }
-bool indoor(vec3 c, vec3 N, float rough, float ao, float glow) { if (vL.r < 0.0) return false; inRoom(c, N, rough, vL * (fall(N) * ao), c * glow); return true; }
+bool indoor(vec3 c, vec3 N, float rough, float ao, float glow) { if (vL.r < 0.0) return false; inRoom(c, N, rough, vL * (fall(N, vK.z) * ao), c * glow); return true; }
 bool faded(float f) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); return vD.y > 0.0 ? n > vD.y : n < -vD.y; }
 ${STUFF_GLSL}
-// Hair: vT runs along the strands from root to tip; mean is the picture's average colour around here, so single strands stand out from it.
-void hair(vec3 c, vec3 mean, vec3 N, float thin, vec2 r) {
-  float sleek = sat((texelFetch(tWho, ivec2(4, vK.y), 0).w - 0.32) / 0.32), lift = lum(c) / max(lum(mean), 1e-4), ao = 1.0; vec3 X = normalize(abs(N.y) < 0.9 ? vec3(N.z, 0.0, -N.x) : vec3(0.0, -N.z, N.y)), Y = cross(N, X); mat3 M = mat3(vM.x, vM.z, vM.w, vM.z, vM.y, vC.z, vM.w, vC.z, 1.0 - vM.x - vM.y); vec3 MX = M * X, MY = M * Y; float an = 0.5 * atan(2.0 * dot(X, MY), dot(X, MX) - dot(Y, MY) + 1e-6); if (dot(X * cos(an) + Y * sin(an), vT) < 0.0) an += PI; an /= 2.0 * PI; float sf = sat(0.5 + (lift - 1.0) * 0.9 * (1.3 - sleek)); // lighter and darker strands catch the light at slightly different places
+// Hair: vT runs along the strands from root to tip; lift is how far this one stands out from those around it.
+void hair(vec3 c, float lift, vec3 N, float thin, vec2 r) {
+  float sleek = sat((texelFetch(tWho, ivec2(4, vK.y), 0).w - 0.32) / 0.32), ao = 1.0; vec3 X = normalize(abs(N.y) < 0.9 ? vec3(N.z, 0.0, -N.x) : vec3(0.0, -N.z, N.y)), Y = cross(N, X); mat3 M = mat3(vM.x, vM.z, vM.w, vM.z, vM.y, vC.z, vM.w, vC.z, 1.0 - vM.x - vM.y); vec3 MX = M * X, MY = M * Y; float an = 0.5 * atan(2.0 * dot(X, MY), dot(X, MX) - dot(Y, MY) + 1e-6); if (dot(X * cos(an) + Y * sin(an), vT) < 0.0) an += PI; an /= 2.0 * PI; float sf = sat(0.5 + (lift - 1.0) * 0.9 * (1.3 - sleek)); // lighter and darker strands catch the light at slightly different places
   if (indoor(c, N, 0.48, ao, 0.0)) return;
   writeX(c, N, mix(0.50, 0.30, sleek), ${FLAG.HAIR}.0, uint(floor(fract(an + 1.0) * 255.0 + r.x)) & 255u | uint(thin * 15.0 + 0.5) << 8 | uint(clamp(sat(lift * 0.5) * 15.0 + r.y, 0.0, 15.0)) << 12 | uint(sf * 255.0) << 16, ao); }
 // The eyeball, from what is known of real ones: a clear dome over a flat disc of fibres. e: place on the ball, both in the eye's own axes and in units of its radius.
@@ -90,12 +92,12 @@ void eye(vec3 Ng, vec2 r, vec3 paint) {
   // Lids: their edges stand about two millimetres proud of the ball and shade it from the sky and from a high sun.
   float bl = (s == 0 ? mod(vE.w, 256.0) : floor(vE.w / 256.0)) / 255.0, yl = lo.x + lo.y * h.x + lo.z * h.x * h.x, yu = mix(up.x + up.y * h.x + up.z * h.x * h.x, yl, bl), gu = max(yu - h.y, 0.0), gl = max(h.y - yl, 0.0), end = min(abs(h.x - up.w), abs(h.x - lo.w)); float ao = (1.0 - 0.78 * exp(-gu / 0.17)) * (1.0 - 0.42 * exp(-gl / 0.10)) * (1.0 - 0.45 * exp(-end / 0.16)), sh = smoothstep(-0.03, 0.05, gu - 0.17 * max(S.y, 0.0) / max(S.z, 0.25)) * smoothstep(-0.03, 0.05, end - 0.10 * abs(S.x) / max(S.z, 0.3));
   vec3 R = H * transpose(E) * reflect(-V, n); float occ = smoothstep(0.62, 0.30, R.y) * smoothstep(-0.75, -0.35, R.y) * (1.0 - 0.6 * exp(-gu / 0.10)); float wet = smoothstep(0.075, 0.02, gl) * (1.0 - white * 0.3); c = mix(c, vec3(0.42, 0.24, 0.20), wet * 0.45); n = normalize(n + vec3(0.0, 0.55, 0.15) * wet); mat3 W = transpose(E); vec3 nd = mix(W * vec3(0.0, 0.0, 1.0), W * e, max(white, 0.35));
-  if (vL.r >= 0.0) { vec3 N = normalize(W * n); inRoom(c, N, 0.16, vL * (fall(N) * ao), pane(N) * (1.0 - 0.8 * exp(-gu / 0.06))); return; }
+  if (vL.r >= 0.0) { vec3 N = normalize(W * n); inRoom(c, N, 0.16, vL * (fall(N, vK.z) * ao), pane(N) * (1.0 - 0.8 * exp(-gu / 0.06))); return; }
   writeX(c, normalize(W * n), mix(0.075, 0.16, white), ${FLAG.EYE}.0, pack8(normalize(nd), r) | uint(sh * 15.0 + 0.5) << 16 | uint(occ * 15.0 + 0.5) << 20, ao); }
 void main() {
   if (abs(vD.y) < 0.999 && faded(uFrameNo)) discard; int kind = vK.x; float on = vE.z, nz = ign(gl_FragCoord.xy, uFrameNo); vec2 rn = vec2(nz, fract(nz * 7.31 + 0.37));
   vec3 at = uMacro.w > 0.5 ? fromCam() : vWorld, p1 = dFdx(at), p2 = dFdy(at), Ng = normalize(vN); vec2 d1 = dFdx(vUv), d2 = dFdy(vUv), gx = d1 * exp2(uMipBias), gy = d2 * exp2(uMipBias);
-  if (kind == ${KIND.CARD} || kind == ${KIND.GLASS}) { vec4 h = textureGrad(tSC, vec3(vUv, uFew + float(vK.y)), gx, gy); if (on > 0.0) h = mix(h, textureGrad(tBH, vec3(vUv, vE.y), gx, gy), on); if (h.a < 0.20 + 0.55 * nz) discard; if (kind == ${KIND.GLASS}) { if (indoor(h.rgb, Ng, .08, 1.0, 0.0)) return; writeG(h.rgb, Ng, 0.08, 0.0, 0.0, 0.0, 1.0); return; } if (vK.z >= 0) h.rgb = natural(h.rgb, texelFetch(tWho, ivec2(3, vK.y), 0).rgb, min(uFair[vK.z], 1.0)); hair(h.rgb, textureLod(tSC, vec3(vUv, uFew + float(vK.y)), 4.5).rgb, Ng, 1.0, rn); return; }
+  if (kind == ${KIND.CARD} || kind == ${KIND.GLASS}) { vec4 h = textureGrad(tSC, vec3(vUv, uFew + float(vK.y)), gx, gy); if (on > 0.0) h = mix(h, textureGrad(tBH, vec3(vUv, vE.y), gx, gy), on); if (h.a < 0.20 + 0.55 * nz) discard; if (kind == ${KIND.GLASS}) { if (indoor(h.rgb, Ng, .08, 1.0, 0.0)) return; writeG(h.rgb, Ng, 0.08, 0.0, 0.0, 0.0, 1.0); return; } if (vK.z >= 0) h.rgb = natural(h.rgb, texelFetch(tWho, ivec2(3, vK.y), 0).rgb, min(uFair[vK.z], 1.0)); hair(h.rgb, lum(h.rgb) / max(lum(textureLod(tSC, vec3(vUv, uFew + float(vK.y)), 4.5).rgb), 1e-4), Ng, 1.0, rn); return; }
   if (!gl_FrontFacing) Ng = -Ng; if (kind == ${KIND.PROP}) { vec3 c; float r, metal, glow; stuff(int(vUv.x * 32.0), vB, fract(vD.w), vE.w, uTime, c, r, metal, glow); if (indoor(c, Ng, r, 1.0, glow)) return; writeG(c, Ng, r, metal, 0.0, glow, 1.0); return; } float side = kind == ${KIND.CLOTH} ? 0.0 : 1.0; vec3 L = vec3(vUv, float(vK.y * 2) + side), H = vec3(vUv, vE.y * 2.0 + side), c = textureGrad(tSC, L, gx, gy).rgb; vec2 t = textureGrad(tSN, L, gx, gy).rg, g = textureGrad(tSN, L + vec3(0.0, 0.0, uFew), gx, gy).rg; if (on > 0.0) { ${READ} }
   if (kind == ${KIND.EYE} && vE.x >= 0.0) { eye(Ng, rn, c); return; }
   t = t * 2.0 - 1.0; t.y = -t.y; vec3 q1 = cross(p2, Ng), q2 = cross(Ng, p1), T = q1 * d1.x + q2 * d2.x, Bt = q1 * d1.y + q2 * d2.y; float k = inversesqrt(max(dot(T, T), dot(Bt, Bt)) + 1e-20);
@@ -109,7 +111,7 @@ void main() {
   if (vK.z >= 0 && (g.g > 0.30 + 0.40 * nz || kind == ${KIND.FACE} && texelFetch(tWho, ivec2(0, vK.y), 0).z < 0.5 /* hair as well, or it changes its colour at the temple */)) c = natural(c, texelFetch(tWho, ivec2(3, vK.y), 0).rgb, min(uFair[vK.z], 1.0));
   if (indoor(c, N, 0.62, 1.0, 0.0)) return;
   if (g.g > 0.30 + 0.40 * nz) { writeX(c, N, side > 0.5 ? mix(0.60, 0.36, sat(g.r * 2.2)) : mix(0.66, 0.50, sat(g.r * 1.6)), ${FLAG.SKIN}.0, pack8(Ng, rn) | uint(clamp(log2(max(vC.x, 4.0) / 4.0) / 0.45 + rn.x, 0.0, 15.0)) << 16 | uint(clamp((vC.y / 6.0 - 1.6) / 1.7 + rn.y, 0.0, 15.0)) << 20, 1.0); return; }
-  if (kind == ${KIND.FACE} && texelFetch(tWho, ivec2(0, vK.y), 0).z < 0.5) { hair(c, textureLod(tSC, L, 4.5).rgb, Ng, 0.0, rn); return; }
+  if (kind == ${KIND.FACE} && texelFetch(tWho, ivec2(0, vK.y), 0).z < 0.5) { hair(c, stands(among(L, lum(c), 0.0)), Ng, 0.0, rn); return; }
   vec3 m0 = textureLod(tSC, L, 5.0).rgb; float y0 = lum(m0); m0 = 0.019 * exp(-y0 / 0.035) * mix(vec3(1.0), m0 / max(y0, 0.003), 0.6); c = c * (1.0 + 0.65 * lum(m0) / max(y0, 0.006)) + 0.35 * m0; writeG(c, N, mix(0.90, 0.40, sat(g.r * 1.6)), 0.0, ${FLAG.CLOTH}.0, 0.0, 1.0); // no dyed cloth is blacker than about three percent
 }`;
 const SHADE = /* glsl */`precision highp int; in vec2 vUv; flat in ivec4 vK; uniform highp sampler2DArray tSC; uniform float uFew; out vec4 o; void main() { if (vK.x == ${KIND.CARD} && texture(tSC, vec3(vUv, uFew + float(vK.y))).a < 0.5) discard; o = vec4(1.0); }`;
@@ -125,7 +127,7 @@ export class FolkDraw {
     this.visitor = new THREE.Vector4(0, 0, 0, -1); // light and pose row of whoever walks through a house with the camera (app/shoulder.js)
     const detail = {};
     for (const [i, q] of L.big.groups.entries()) { detail['tBC' + i] = u(q.C); detail['tBN' + i] = u(q.N); }
-    this.shared = { ...fixed, tDraw: u(null), tPose: u(null), tPrev: u(null), tPos: u(null), tOld: u(null), tNear: u(null), tNearOld: u(null), uAnchor: u(this.deformer.anchor), uPane: u(this.panes = new Float32Array(SLOTS * 12)), uFair: u(this.fair = new Float32Array(SLOTS)), tNrm: u(this.deformer.nrm.textures[0]), tStr: u(this.deformer.nrm.textures[1]), tFold: u(L.folds), tSC: u(L.small.C), tSN: u(L.small.N), uFew: u(L.few), ...detail, tBH: u(L.big.H) }; const mat = this.mat = gMaterial({ name: 'folk', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: this.shared }); mat.shadow.uniforms = { ...mat.shadow.uniforms, tDraw: u(null) }; engine.r.extensions.has('WEBGL_multi_draw'); for (const m of [mat.main, mat.shadow]) m.vertexShader = '#extension GL_ANGLE_multi_draw : enable\n' + m.vertexShader;
+    this.shared = { ...fixed, tDraw: u(null), tPose: u(null), tPrev: u(null), tPos: u(null), tOld: u(null), tNear: u(null), tNearOld: u(null), uAnchor: u(this.deformer.anchor), uPane: u(this.panes = new Float32Array(SLOTS * 12)), uFair: u(this.fair = new Float32Array(SLOTS)), uFrom: u(this.from = Float32Array.from({ length: SLOTS * 4 }, (_, i) => ABOVE[i % 4])), tNrm: u(this.deformer.nrm.textures[0]), tStr: u(this.deformer.nrm.textures[1]), tFold: u(L.folds), tSC: u(L.small.C), tSN: u(L.small.N), uFew: u(L.few), ...detail, tBH: u(L.big.H) }; const mat = this.mat = gMaterial({ name: 'folk', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: this.shared }); mat.shadow.uniforms = { ...mat.shadow.uniforms, tDraw: u(null) }; engine.r.extensions.has('WEBGL_multi_draw'); for (const m of [mat.main, mat.shadow]) m.vertexShader = '#extension GL_ANGLE_multi_draw : enable\n' + m.vertexShader;
     this.reads = { pairs: PAIRS, read: READ }; this.fine = new Fine(this); this.mesh = {}; for (const [k, m, scene] of [['main', mat.main, engine.opaque], ['shadow', mat.shadow, engine.casters]]) { const o = new THREE.Mesh(L.geo, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.visible = false; Object.assign(o, { isBatchedMesh: true, _colorsTexture: null, _matricesTexture: null, _indirectTexture: null, _multiDrawInstances: null, _multiDrawCount: 0 }); scene.add(o); this.mesh[k] = o; }
     // Street crowds use their own atlas. Walking alone needs just the player's pose.
     this.moves = this.mesh.shadow.moves = true; this.room(1); (engine.sets ??= []).push(this);

@@ -9,6 +9,7 @@ import { STEEP } from './leather.js';
 import { WIDE, TALL, SLOTS } from './deform.js';
 import { INROOM } from './light.js';
 import { NATURAL } from './face/tone.js';
+import { FROM } from './face/from.js';
 const f1 = x => x.toFixed(4), TIPS = ['L', 'R'].flatMap(s => NAMES.map(n => B[n + '3' + s]));
 export const VERT = /* glsl */`precision highp int; precision highp usampler2D; in uvec2 aI; in vec2 aU; in vec4 aO, aP, aM, aE, aQ; uniform highp usampler2D tSum; uniform highp sampler2D tPos, tOld, tNrm, tPose; uniform vec4 uAnchor[${SLOTS * 2}], uMan; uniform mat3 uHand[2]; // aI: which point, which finger. uMan: pose row, close slot, share of the pixels, size of the body
 out vec2 vUv, vC; out vec3 vB, vM; out vec4 vQ; out float vEdge; flat out int vPart, vFinger; // vB, vM: place and direction in the hand as it was made, mm: to the thumb, along the fingers, out of the palm. vQ: beside and above the line through its finger, along it from its root, how far that can be trusted. vEdge: mm to where the arm begins. vC: curvature and thickness as in draw.js
@@ -34,10 +35,10 @@ void main() {
 export const frag = (pairs, read) => /* glsl */`precision highp int; in vec2 vUv, vC; in vec3 vB, vM; in vec4 vQ; in float vEdge; flat in int vPart, vFinger; uniform highp sampler2DArray tSC, tSN, ${pairs}, tSkin; uniform float uFew, uOwn, uBend[30]; uniform vec4 uMan, uLit, uTone, uPic, uLook, uPaint, uJoint[10], uNail[10], uPads[10]; // uTone: how the skin of this body is in its pictures, and how much of the orange in them it loses (face/tone.js). uPic: as vE in draw.js. uLook: which body, how deep its lines are, how red its joints. uPaint: colour on the nails and how much of it. uJoint: mm from the root of a finger to its second and last joint and to its end, half its width. uNail: how it is cut (whole number) and mm it reaches beyond the flesh (hundredths), mm from the root of the finger to its own, its length, half its width. uPads: where a finger ends anew (bare.js, cap): the place in the pictures that has the colour of its pad, mm from its root to the cut, 1 if it does
 ${NATURAL}
 #define vE uPic
-${INROOM}
+${INROOM}${FROM}
 bool faded(float f) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); return uMan.z > 0.0 ? n > uMan.z : n < -uMan.z; }
 void flesh(vec3 c, vec3 N, vec3 Ng, float rough, float ao, vec2 r) {
-  if (uLit.w > 0.5) { inRoom(c, N, mix(0.62, rough, sat(vEdge / 12.0)), uLit.rgb * (fall(N) * ao), vec3(0.0)); return; }
+  if (uLit.w > 0.5) { inRoom(c, N, mix(0.62, rough, sat(vEdge / 12.0)), uLit.rgb * (fall(N, int(uMan.y + 0.5)) * ao), vec3(0.0)); return; }
   writeX(c, N, rough, ${FLAG.SKIN}.0, pack8(Ng, r) | uint(clamp(log2(max(vC.x, 4.0) / 4.0) / 0.45 + r.x, 0.0, 15.0)) << 16 | uint(clamp((vC.y / 6.0 - 1.6) / 1.7 + r.y, 0.0, 15.0)) << 20, ao); }
 // All heights are millimetres. What a layer adds to the slope of the surface is counted per pixel: slope along a coordinate times how fast that runs across the picture.
 vec3 bx, by, face; float sharp, mm; vec2 G = vec2(0.0), H = vec2(0.0); // H: height of the net and depth of the lines here, 0 to 1
@@ -76,7 +77,7 @@ void main() {
   } else {
     vec4 E = uPads[f]; float anew = E.w > 0.5 ? smoothstep(E.z - 2.6, E.z - 0.5, u) : 0.0; if (anew > 0.0 && vPart == ${LAYER.SKIN}) c = mix(c, textureGrad(tSC, vec3(E.xy, uLook.x * 2.0), vec2(0.004, 0.0), vec2(0.0, 0.004)).rgb, anew);
     t = (t * 2.0 - 1.0) * (1.0 - anew); t.y = -t.y; vec3 q1 = cross(py, Ng), q2 = cross(Ng, px), T = q1 * d1.x + q2 * d2.x, Bt = q1 * d1.y + q2 * d2.y; float k = inversesqrt(max(dot(T, T), dot(Bt, Bt)) + 1e-20); N = normalize(T * k * t.x + Bt * k * t.y + Ng * sqrt(max(0.05, 1.0 - dot(t, t)))); rough = mix(0.66, 0.50, sat(g.r * 1.6));
-    if (cloth) { vec3 m0 = textureLod(tSC, L, 5.0).rgb; float y0 = lum(m0); m0 = 0.019 * exp(-y0 / 0.035) * mix(vec3(1.0), m0 / max(y0, 0.003), 0.6); c = c * (1.0 + 0.65 * lum(m0) / max(y0, 0.006)) + 0.35 * m0; if (uLit.w > 0.5) inRoom(c, N, 0.62, uLit.rgb * fall(N), vec3(0.0)); else writeG(c, N, mix(0.90, 0.40, sat(g.r * 1.6)), 0.0, ${FLAG.CLOTH}.0, 0.0, 1.0); return; } // gloves that belong to the body
+    if (cloth) { vec3 m0 = textureLod(tSC, L, 5.0).rgb; float y0 = lum(m0); m0 = 0.019 * exp(-y0 / 0.035) * mix(vec3(1.0), m0 / max(y0, 0.003), 0.6); c = c * (1.0 + 0.65 * lum(m0) / max(y0, 0.006)) + 0.35 * m0; if (uLit.w > 0.5) inRoom(c, N, 0.62, uLit.rgb * fall(N, int(uMan.y + 0.5)), vec3(0.0)); else writeG(c, N, mix(0.90, 0.40, sat(g.r * 1.6)), 0.0, ${FLAG.CLOTH}.0, 0.0, 1.0); return; } // gloves that belong to the body
     float r2 = max(x * x + y * y, 0.04), a = atan(x, y), b = atan(x, -y), back = mix(smoothstep(-0.15, 0.45, -vM.z), smoothstep(-0.30, 0.50, y / sqrt(r2)), chart), lines = uLook.y; vec2 da = (y * across(x) - x * across(y)) / r2 * J.w, dz = across(u); // da: how far one goes round the finger from pixel to pixel, mm
     face = pow(abs(normalize(vM)), vec3(5.0)); face /= face.x + face.y + face.z;
     // The nearest joint: z mm beyond it, bent 0 to 1.
