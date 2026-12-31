@@ -6,7 +6,7 @@
 // Feathers are not modelled one by one: a row says where a feather is rooted, how it lies, how long and wide it is, how it bends and what colours it has. Its outline, shaft and barbs are drawn by the shader.
 import { KINDS } from './kinds.js';
 import { rigOf, sheet, turnX, turnY, turnZ, mul, rot, facing, clamp, mix, smooth, inHead } from './rig.js';
-import { bare } from './bare.js';
+import { onBeak, bare } from './bare.js';
 import { PAINT } from './paint.js';
 import { VANE_GLSL } from './vane.js';
 
@@ -147,6 +147,13 @@ function cards(B, P, paint, set) {
   const T = K.tailFeathers, c = paint.quill({ what: 'r', i: 1 }, half); for (const m of [-1, 0, 1]) { const q = lying([0, 0, -1], [0, 1, 0]); turnY(q, q, -m * T.shut * 0.42 * T.long.length * D); P.add({ p: [m * 4 * B.big, K.tail[1], K.tail[2] + 4 * B.big], q, long: T.long[m ? T.long.length >> 1 : 0], wide: T.wide[0] * 0.217 * T.long.length, bend: 0.05, camber: 0, vane: VANE.tail, bones: [6, 6, 0], fan: -m * 0.5 * T.long.length * (T.open - T.shut) * D, seed: 0.5, a: c.a, b: c.b, red: 0, cover: 0.1, lift: 0 }, set); }
 }
 // ---- the feathers beside the wing, laid on the body like the rest of the coat but longer; they give way when the wing is shut under them
+// The tuft over the root of the beak: the foremost feathers of the forehead stand forwards and hang down over the ridge, dark, narrow and uneven, so that plumage and horn have no gap between them. Row 0 lies on the horn itself, the others on those before them.
+function tuft(B, P, paint, { set, seed, coarse = false }) {
+  const rnd = dice(seed), n = coarse ? 11 : 28; for (let k = 0; k < 5; k++) for (let i = 0; i < n; i++) {
+    const g = ((i + rnd()) / n - 0.5) * 116, a = (90 + g) * D, w = smooth(56, 12, abs(g)), t = clamp(0.5 + g / 180, 0.08, 0.92), u = B.end - [0.1, 0.3, 1.2, 2.3, 3.6][k] - [0.1, 0.5, 0.9, 1.2, 1.6][k] * rnd(), f = B.frame(u, a), rim = B.at(B.end, a), root = onBeak(B, 0.05, t), tip = onBeak(B, mix(0.07, 0.30, w) * mix(0.72, 1.12, rnd()), clamp(t + (rnd() - 0.5) * 0.10, 0.05, 0.95)), far = [1, 0.95, 0.60, 0.30, 0.02][k], p = f.p.map((v, c) => k ? v - f.n[c] * 0.25 : mix(rim[c], root[c], 0.45)), e = tip.map((v, c) => mix(rim[c], v, far) + f.n[c] * [0.15, 0.5, 0.8, 0.9, 0.7][k]), d = sub(e, p), long = hypot(...d); if (long < 1.2) continue;
+    const bow = mix(0.25, 0.55, rnd()) * (k ? 1 : 0.7), Q = lying(unit(d), f.n), c = paint.coat(B, f.p, u, a, rnd, f), dark = mix(0.32, 0.80, rnd()) + mix(-0.05, 0.34, k / 4), red = v => [v[0] * dark, v[1] * dark * 0.8, v[2] * dark * 0.85]; turnX(Q, Q, (rnd() - 0.5) * 30 * D); turnZ(Q, Q, bow / 2); P.add({ p, q: Q, long, wide: clamp(long * 0.34, 0.8, 2.2) * (coarse ? 1.7 : 1), bend: bow, camber: 0.05, vane: VANE.face, bones: B.bones(u), fan: 0, seed: rnd(), a: red(c.a), b: red(c.b), red: c.red, cover: -0.1, lift: 0.9 }, set); }
+}
+
 function scapulars(B, P, paint, { set, seed, coarse = false }) {
   const rnd = dice(seed), K = B.K; for (const r of K.scapulars) { const n = coarse ? ceil_(r.n * 0.6) : r.n; for (let i = 0; i < n; i++) for (const m of [1, -1]) { const t = (i + 0.5 + (rnd() - 0.5) * 0.4) / n, u = B.along(mix(r.from, r.to, t)), a = (r.at + (rnd() - 0.5) * 5) * D, f = B.frame(u, m > 0 ? a : PI - a), long = ramp(t, ...r.long) * mix(0.94, 1.06, rnd()), wide = ramp(t, ...r.wide) * (coarse ? 1.3 : 1), side = unit(cross(f.t, f.n)), o = (r.out + (rnd() - 0.5) * 8) * D * (dot(side, [m, 0, 0]) > 0 ? 1 : -1), dir = unit(f.t.map((v, k) => v * cos(o) + side[k] * sin(o))), Q = lying(dir, f.n), c = paint.covert(r, t, 0, 0, rnd); turnX(Q, Q, (rnd() - 0.5) * 8 * D); turnZ(Q, Q, 6 * D);
     P.add({ p: f.p.map((v, k) => v - f.n[k] * 0.3 * B.big), q: Q, long, wide, bend: 14 * D, camber: 0.012 / B.big, vane: VANE.covert, bones: [0, 0, 0], fan: r.rise * MM * (r.rise > 0 ? smooth(38, 8, f.p[2]) : 1), seed: rnd(), a: c.a, b: c.b, red: c.red, cover: 0.45, lift: 0.8 }, set); } }
@@ -174,7 +181,7 @@ function overs(P, list, big) {
 }
 export function build(kind) {
   const t0 = performance.now(), K = KINDS[kind], B = new Body(kind), P = new Plumage(K.vanes ?? 0, K.big ?? 1), paint = PAINT[K.paint](B), SET = { coat: 0, quills: 1, coverts: 2, tail: 3, legs: 4, coat2: 5, quills2: 6, coverts2: 7, tail2: 8, legs2: 9, cards: 10, scap: 11, scap2: 12 };
-  coat(B, P, paint, { set: SET.coat, seed: 11 }); if (K.coat.lash && K.coat.fringe !== false) fringe(B, P, paint, { set: SET.coat, seed: 16 }); if (K.coat.brow) brow(B, P, paint, { set: SET.coat, seed: 18 }); wings(B, P, paint, { set: { quills: SET.quills, coverts: SET.coverts }, seed: 12 }); tail(B, P, paint, { set: SET.tail, seed: 13 }); legs(B, P, paint, { set: SET.legs, seed: 14 }); scapulars(B, P, paint, { set: SET.scap, seed: 15 });
+  coat(B, P, paint, { set: SET.coat, seed: 11 }); if (K.coat.lash && K.coat.fringe !== false) fringe(B, P, paint, { set: SET.coat, seed: 16 }); if (K.coat.brow) { brow(B, P, paint, { set: SET.coat, seed: 18 }); tuft(B, P, paint, { set: SET.coat, seed: 19 }); tuft(B, P, paint, { set: SET.coat2, seed: 19, coarse: true }); } wings(B, P, paint, { set: { quills: SET.quills, coverts: SET.coverts }, seed: 12 }); tail(B, P, paint, { set: SET.tail, seed: 13 }); legs(B, P, paint, { set: SET.legs, seed: 14 }); scapulars(B, P, paint, { set: SET.scap, seed: 15 });
   coat(B, P, paint, { fine: 2.1, set: SET.coat2, seed: 21 }); wings(B, P, paint, { set: { quills: SET.quills2, coverts: SET.coverts2 }, seed: 12, coarse: true }); legs(B, P, paint, { set: SET.legs2, seed: 24, fine: 1.9 }); scapulars(B, P, paint, { set: SET.scap2, seed: 15, coarse: true });
   cards(B, P, paint, SET.cards);
   const long = i => P.a[i][3] / MM / B.big, quill = i => (P.a[i][11] & 7) === VANE.tail, level = () => ({ v: [], i: [] }), near = level(), mid = level(), far = level(), tiny = level(), F = SET;
