@@ -12,4 +12,6 @@ export const open = sf => made ??= (async () => {
   };
   return { cat, grown };
 })();
+// The cats of the ordinary city (cats/town.js). In src/world/later.js: cats: async (sf, soft) => { const c = await (await import('./assets/cats.js')).town(sf, soft); return (dt, clock) => c.update(dt, clock); },
+export const town = async (sf, soft = true) => { const [{ Town }, { grown }] = await Promise.all([import('./cats/town.js'), open(sf)]), t = sf.cats = new Town(sf, grown); if (!soft && sf.settle) { const { settle } = sf; sf.settle = async first => { await settle(first); if (!first) await t.all(); }; } return t; }; // without soft: still pictures, everybody is there at once
 export const stage = async (sf, engine) => (await import('./cats/stage.js')).stage(sf, engine, await open(sf));

@@ -61,6 +61,8 @@ export const sit = {
   hips: { at: [0, 62, -95], turn: [0, -44, 0] }, chest: { turn: [0, -38, 0], at: [0, 157, 36] }, arch: [-8, 0],
   head: { at: [0, 276, 122], turn: [0, 4, 0] }, neck: [0, 0, 0.25], foreL: straight.L, foreR: straight.R, hindL: crouched.L, hindR: crouched.R,
   tail: [[10, 14, -178], [52, 10, -178], [84, 10, -134], [94, 10, -70], [86, 10, -4], [58, 10, 60], [20, 10, 100]] };
+// Washing: it sits, the right fore paw is lifted to the mouth
+export const wash = { ...sit, head: { at: [0, 268, 126], turn: [-4, 24, 0] }, neck: [0, 0.1, 0.25], foreR: { paw: [-29, 178, 172], way: [0.06, 0.97, 0.23], up: [-0.1, 0.24, -0.97], bend: [-0.28, -0.85, 0.5], toes: 20, swing: [-11, 0, 0] } };
 // Asleep on its side, stretched out
 export const side = {
   bed: { at: flat, gap: 2, sag: 6 },
@@ -81,4 +83,4 @@ export const curl = {
   hindR: { paw: [46, 14, -92], way: [1, 0, 0.5], up: [0, 1, 0.2], bend: [0.2, 0.1, 1], toes: 8 },
   hindL: { paw: [60, 24, -106], way: [1, -0.1, 0.4], up: [0, 1, 0.2], bend: [0.4, 0.4, 1], toes: 8 },
   tail: [[24, 26, -146], [72, 12, -152], [120, 10, -124], [146, 10, -70], [150, 10, -8], [132, 10, 46]] };
-export const POSES = { stand, drape, loaf, sit, side, curl };
+export const POSES = { stand, drape, loaf, sit, wash, side, curl };
