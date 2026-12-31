@@ -1,4 +1,5 @@
 // Shaders for trees. Nothing but data textures feeds the leaf shader: gl_VertexID picks the shoot, the card on it and the corner.
+import { BARK, BARKS } from './bark.js';
 import { BOX, LOFT } from './grow.js';
 import { DRAW_ID } from '../../../engine/batch.js';
 import { ANGLES, NEAR, RISE, SOFT, STEP } from './clear.js';
@@ -226,9 +227,9 @@ export const LEAF_S = SAMPLE + DITHER + /* glsl */`void main() { vec4 m;
   if (faded(dn(5.0))) discard; }`;
 
 export const BARK_V = COMMON_V + /* glsl */`
-in vec3 position; in vec4 normal; in vec2 aUv; in vec4 aData; out vec4 vD; out vec2 vB; flat out float vLayer; flat out float vFade; out float vHt; out float vCov;
+in vec3 position; in vec4 normal; in vec2 aUv; in vec4 aData; out vec4 vD; out vec2 vB; flat out float vLayer; flat out float vFade; out vec3 vAt; flat out float vSeed; out float vCov; // vAt: the place beside the foot of the tree, in the tree's own frame and before the wind
 void main() { treeIn(); vec2 cs = vec2(cos(aI0.w), sin(aI0.w)); vec3 sc = vec3(aI1.y, aI1.z, aI1.y), w = yawed(position * sc, cs), n = normalize(yawed(normal.xyz / sc, cs)); float thin = 1.0; bool off = lopped > 0.0 && normal.w < 0.999 && normal.w * ${LOFT.toFixed(2)} * sc.y < lopped + 0.1; /* wood whose leaves all hang below the height a street tree is pruned to goes with them */
-  if (off || pruned()) { vec3 in_ = n * (aData.w * 0.09 * sc.x); w -= in_; float R = M(5).w * sc.x; if (R > 0.0 && pruned()) thin = sqrt(squeezed(w, R)); if (off) { thin = 0.0; if (aData.w > 0.998) w.xz = vec2(0.0); } w += in_ * thin; } w += aI0.xyz; /* the middle of a branch moves, it stays round, and gets thinner where most of its leaves are gone */ vec4 M6 = M(6); float h = max(0.0, position.y * sc.y); vFade = aI1.w; vD = aData; vB = aUv; vLayer = M(7).w + (aUv.x < -0.5 ? 1.0 : 0.0); vHt = position.y; vCov = off ? 0.0 : 1.0;
+  if (off || pruned()) { vec3 in_ = n * (aData.w * 0.09 * sc.x); w -= in_; float R = M(5).w * sc.x; if (R > 0.0 && pruned()) thin = sqrt(squeezed(w, R)); if (off) { thin = 0.0; if (aData.w > 0.998) w.xz = vec2(0.0); } w += in_ * thin; } w += aI0.xyz; /* the middle of a branch moves, it stays round, and gets thinner where most of its leaves are gone */ vec4 M6 = M(6); float h = max(0.0, position.y * sc.y); vFade = aI1.w; vD = aData; vB = aUv; vLayer = M(7).w + (aUv.x < -0.5 ? 1.0 : 0.0); vAt = position * sc; vSeed = aI2.z; vCov = off ? 0.0 : 1.0;
 #if !defined(SHADOW) && !defined(CAPTURE)
   { float r = aData.w * 0.09 * sc.x * thin, pw = uPix * length(uCam - w) * 0.55; if (r < pw && aData.w < 0.99 && !off) { w += n * (pw - r); vCov = r / pw; } }
 #endif
@@ -240,19 +241,56 @@ void main() { treeIn(); vec2 cs = vec2(cos(aI0.w), sin(aI0.w)); vec3 sc = vec3(a
   float g = gust(aI0.xz, uTime) * uWind.z * M6.z, g0 = gust(aI0.xz, uPrevTime) * uWind.z * M6.z; emit(w + limbSway(aData.y, aData.z, h, g, uTime), w + limbSway(aData.y, aData.z, h, g0, uPrevTime), n);
 #endif
 }`;
-export const BARK_F = DITHER + /* glsl */`in vec4 vD; in vec2 vB; flat in float vLayer; in float vHt; in float vCov; uniform sampler2DArray tBarkA, tBarkB;
+const list = (k, f) => `const float ${k}[${BARKS.length}] = float[${BARKS.length}](${BARKS.map(b => f(BARK[b]).toFixed(4)).join(', ')});`;
+const SKIN = /* glsl */`
+#define BARK_A(q) textureGrad(tBarkA, vec3(q, vLayer), gx, gy)
+#define BARK_B(q) textureGrad(tBarkB, vec3(q, vLayer), gx, gy)
+// The skin of a stem from arm's length to some metres. uv: tiles round the stem and along it, gx, gy: how far they go within a pixel, go, to: how far they go on the way of the eye, and towards the sun, through the whole depth of the bark, lit: the sun can reach it, near: how much of the relief can be seen,
+// p: the place beside the foot of the tree, n: outwards, seed: of the tree, thick: 1 for a stem, 0 for a twig, grain: 1 for bark that tears along the stem, crust: 1 where lichen stays, 0 on bark that peels off with it. -> colour, normal in the frame of the skin, roughness, share of the sky, share of the sun. plain: the picture as it is, for thin wood and the stumps of fronds
+void skin(vec2 uv, vec2 gx, vec2 gy, vec2 go, vec2 to, bool lit, float near, vec3 p, vec3 n, float seed, float thick, float grain, float crust, bool plain, out vec3 col, out vec3 nt, out float ro, out float cav, out float sun) {
+  // No piece of bark comes twice: every hand's breadth to arm's length another part of the tile is laid on, and the change follows the furrows.
+  float k = vnoise(vec2(dot(p.xz, mix(vec2(2.3, 1.7), vec2(6.7, 4.1), grain)) + seed * 71.0, p.y * mix(1.9, 0.55, grain) + seed * 29.0)) * mix(7.0, 5.0, grain) + seed * 13.0, i = floor(k), f = sat((k - i - 0.2) / 0.6), w = f; vec2 o1 = fract(vec2(i * 0.7549, i * 0.5698)), o2 = fract(vec2((i + 1.0) * 0.7549, (i + 1.0) * 0.5698)); bool two = !plain && f > 0.0 && f < 1.0; if (f >= 1.0) o1 = o2; if (plain) { o1 = vec2(0.0); near = 0.0; }
+  vec2 q = uv; sun = 1.0; if (two) { float h1 = BARK_A(q + o1).a, h2 = BARK_A(q + o2).a, rag = vnoise(uv * vec2(15.0, 27.0)) + 0.5 * vnoise(uv * vec2(43.0, 71.0)) - 0.75; w = smoothstep(0.42, 0.58, f + 4.0 * f * (1.0 - f) * (0.40 * (h2 - h1) + 0.55 * rag)); } // the higher piece lies on top, and its border is torn
+#define SKIN_H(q) (two ? mix(BARK_A((q) + o1).a, BARK_A((q) + o2).a, w) : BARK_A((q) + o1).a)
+  if (near > 0.01) { // the eye looks into the furrows
+    go *= near; to *= near; const int N = 9; float s = 1.0 / float(N), z = 0.0, h = SKIN_H(q), was = 1.0 - h; for (int j = 0; j < N; j++) { if (1.0 - h <= z) break; was = 1.0 - h - z; z += s; h = SKIN_H(uv + go * z); } float over = z - (1.0 - h); z = max(0.0, z - s * (z > 0.0 ? over / max(over + was, 1e-4) : 0.0)); q = uv + go * z;
+    if (lit) { float top = 1.0 - z, sh = 0.0; for (int j = 1; j <= 4; j++) { float t = float(j) * 0.25 * z; sh = max(sh, (SKIN_H(q + to * t) - top - t) * (5.0 - float(j)) * 0.8); } sun = 1.0 - sat(sh) * near; } // and they lie in the shade of their edges
+  }
+  vec4 a = BARK_A(q + o1), b = BARK_B(q + o1); if (two) { a = mix(a, BARK_A(q + o2), w); b = mix(b, BARK_B(q + o2), w); } col = a.rgb * a.rgb; vec2 t = b.xy * 2.0 - 1.0; ro = b.z; cav = b.w;
+  // Large stains, algae where the sun never comes and near the ground, crusts of lichen on every second tree. Thin wood has none of them.
+  if (!plain) { float m1 = vnoise(vec2(dot(p.xz, vec2(3.1, 2.3)) + seed * 17.0, p.y * 1.3)), m2 = vnoise(vec2(dot(p.xz, vec2(9.0, -7.0)) + seed * 53.0, p.y * 7.0)); col *= 0.80 + 0.40 * m1;
+    float shady = smoothstep(0.25, -0.8, n.z) * smoothstep(0.35, 0.75, 0.6 * m2 + 0.5 * m1) * smoothstep(4.5, 0.2, p.y); col = mix(col, vec3(0.085, 0.100, 0.052) * (0.7 + 0.8 * a.a), shady * 0.55);
+    float much = crust * step(0.4, seed) * smoothstep(0.42, 0.80, m2 * 0.55 + m1 * 0.55); if (much > 0.0) { // round crusts as wide as a coin or a saucer, with a crinkled rim, paler there than in the middle
+      float li = 0.10 * much, rim = 0.5; if (near > 0.0) { vec2 g = uv * 9.0, c0 = floor(g); float best = 0.0, wr = vnoise(uv * 90.0) * 0.10 + vnoise(uv * 37.0) * 0.14 - 0.12; for (int j = 0; j < 9; j++) { vec2 c = c0 + vec2(j % 3 - 1, j / 3 - 1); float h = hash12(mod(c, 512.0) + seed * 311.0); if (h > 0.45 * much) continue; vec2 o = c + 0.2 + 0.6 * vec2(hash12(mod(c, 512.0) + seed * 97.0 + 7.0), hash12(mod(c, 512.0) + seed * 57.0 + 3.0)); float r = 0.10 + 0.55 * pow(h / (0.45 * much + 1e-3), 1.6) * (0.3 + 0.7 * much), d = (length(g - o) + wr) / r; if (d < 1.0 && 1.0 - d * 0.5 > best) { best = 1.0 - d * 0.5; rim = smoothstep(0.55, 0.95, d); } } li = mix(li, smoothstep(0.50, 0.54, best) * (0.55 + 0.45 * a.a), near); }
+      vec3 lc = seed > 0.85 ? vec3(0.44, 0.27, 0.05) : vec3(0.27, 0.30, 0.23); col = mix(col, lc * (0.75 + 0.45 * rim) * (0.75 + 0.5 * a.a), li * 0.62); } }
+  nt = vec3(t * (0.35 + 0.65 * thick), 1.0); nt.z = sqrt(max(0.05, 1.0 - dot(nt.xy, nt.xy)));
+#undef SKIN_H
+}
+`;
+export const BARK_F = DITHER + /* glsl */`in vec4 vD; in vec2 vB; flat in float vLayer; in vec3 vAt; flat in float vSeed; in float vCov; uniform sampler2DArray tBarkA, tBarkB; uniform float uPix;
+${list('DEEP', b => b.depth)} ${list('GRAIN', b => b.grain ?? 0)} ${list('CRUST', b => b.crust ?? 1)}
+#ifndef CAPTURE
+${SKIN}
+#endif
 void main() {
 #ifdef CAPTURE
   clipTile();
 #else
   float n = dn(uFrameNo); if (faded(n) || (vCov < 0.98 && de(uFrameNo, 0.0) > vCov) || n > max(lens(distance(vWorld, uCam)), smoothstep(0.25, 0.50, vD.w))) discard; // a twig right in front of the lens goes with its leaves, wood thicker than some four centimetres stays
 #endif
-  vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; vec4 a = texture(tBarkA, vec3(vB, vLayer), -0.5), b = texture(tBarkB, vec3(vB, vLayer), -0.5); vec3 c = a.rgb * a.rgb; vec2 t = (b.xy * 2.0 - 1.0) * (0.35 + 0.65 * vD.w); vec3 nn = perturb(N, vWorld, vB, vec3(t, sqrt(max(0.05, 1.0 - dot(t, t)))));
-  float foot = smoothstep(0.35, 0.0, vHt + 0.12 * (a.a - 0.5)); c = mix(c, vec3(0.055, 0.048, 0.038), foot * 0.45); float ao = vD.x * b.w * mix(1.0, 0.75, foot);
+  vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; vec3 c, t; float rough, cav;
+#ifdef CAPTURE
+  { vec4 a = texture(tBarkA, vec3(vB, vLayer), -0.5), b = texture(tBarkB, vec3(vB, vLayer), -0.5); c = a.rgb * a.rgb; vec2 q = (b.xy * 2.0 - 1.0) * (0.35 + 0.65 * vD.w); t = vec3(q, sqrt(max(0.05, 1.0 - dot(q, q)))); rough = b.z; cav = b.w; }
+#else
+  { vec2 d1 = dFdx(vB), d2 = dFdy(vB); vec3 p1 = dFdx(vWorld), p2 = dFdy(vWorld), q1 = cross(p2, N), q2 = cross(N, p1), T = q1 * d1.x + q2 * d2.x, B = q1 * d1.y + q2 * d2.y, V = normalize(uCam - vWorld); float det = dot(p1, q1), deep = DEEP[int(vLayer)], sun, far = length(uCam - vWorld); // T and B, divided by det: how u and v grow along the skin
+    if (abs(det) < 1e-14) det = 1e30; float near = smoothstep(0.8, 2.6, deep / (far * uPix)) * smoothstep(0.3, 1.0, vD.w); vec2 go = -vec2(dot(V, T), dot(V, B)) / det * deep / max(dot(V, N), 0.22); float up = dot(uSunDir, N); vec2 to = vec2(dot(uSunDir, T), dot(uSunDir, B)) / det * deep / max(up, 0.25);
+    skin(vB, d1 * 0.7071, d2 * 0.7071, go, to, up > 0.0, near, vAt, N, vSeed, vD.w, GRAIN[int(vLayer)], CRUST[int(vLayer)], vB.x < -0.5 || vD.w < 0.97, c, t, rough, cav, sun); c *= 0.42 + 0.58 * sun; }
+#endif
+  vec3 nn = perturb(N, vWorld, vB, t); float foot = smoothstep(0.30, 0.0, vAt.y); c = mix(c, vec3(0.055, 0.048, 0.038), foot * 0.45); float ao = vD.x * cav * mix(1.0, 0.75, foot);
 #ifdef CAPTURE
   capture(c, nn, 0.0, ao);
 #else
-  writeG(c, nn, b.z, 0.0, 0.0, 0.0, ao);
+  writeG(c, nn, rough, 0.0, 0.0, 0.0, ao);
 #endif
 }`;
 export const BARK_S = DITHER + /* glsl */`void main() { if (faded(dn(5.0))) discard; }`;

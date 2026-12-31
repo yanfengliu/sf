@@ -170,9 +170,25 @@ There is room for 6,000 pieces of 16 leaves. When more shoots are near, the reac
 
 With the lens one metre from a crown they cost 0.5 to 0.7 ms a picture in most kinds and 1.1 ms in the densest (fig, brush box), measured at 2560 by 1440 on the card this is built on; from some metres on nothing.
 
+### Bark
+
+`bark.js` paints a tile of about 60 cm for each kind, `skin()` in `shaders.js` lays it on the stem: two shifted tiles share the skin with a torn border between them, so that no piece comes twice, and from some metres on the eye looks into the furrows, which also lie in their own shade. Stains, algae on the north side and lichen come on top, by the number of the tree. Bark that peels carries no lichen (`crust`).
+
+Thin wood gets the plain tile. The limb the parrots sit on is drawn by other shaders with the same tile (`perch/skin.js`) and has to go over into its tree without a seam: whatever is new on thick stems must stay off below 9 cm.
+
+### Fallen leaves
+
+`fall.js` is the rule, `litter.js` draws. Every tree within some 40 m has up to 256 leaves of its own round its foot; which and where follows from the tree and the ground alone. More than a third lie along the kerb in heaps, some at walls, hardly any on the roadway. A leaf ends at a distance of its own, so they thin out instead of ending at a line. A blue gum also drops ribbons of bark.
+
+The ground is asked 35 cm beside a kerb and carried on from there: the map of heights smears the step.
+
+### Roots
+
+In soft ground (the squares that `turf.js` lets grass grow on) `creep()` in `fall.js` sends three to six roots out from the foot of every trunk thicker than 22 cm: they lie half in the ground, come up here and there and dive before a path. In a planting square of the sidewalk `pits.js` draws them itself, because there the ground is only a picture of depth. Round the squares of some old trees `brokenPavement()` adds cracks, a slab that stands a finger higher and now and then a patch of asphalt: a thin sheet of which only that is drawn, left out where the sidewalk is not flat.
+
 ### Trying things out
 
-`/stage.html?asset=trees&only=ficus,plane` shows every kind without the city: a small page, soon there. `__trees.closeUp(false)` in its console brings the single leaves.
+`/stage.html?asset=trees&only=ficus,plane` shows every kind without the city: a small page, soon there. `__trees.closeUp(false)` in its console brings the single leaves, `__trees.shed(__forest, undefined, false)` the fallen ones and the roots.
 
 ### Still open
 

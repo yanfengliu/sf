@@ -4,6 +4,8 @@ import { FOLIAGE } from '../src/world/assets/trees/foliage-specs.js';
 import { SPECIES } from '../src/world/assets/trees/species.js';
 import { rng } from '../src/world/assets/trees/util.js';
 import { SINGLE, WIDTH, singles } from '../src/world/assets/trees/single.js';
+import { broken } from '../src/world/assets/trees/pits.js';
+import { LIES, MOST, ROAD, ROOTS, SHED, STOPS, WALL, creep, fall } from '../src/world/assets/trees/fall.js';
 import * as SH from '../src/world/assets/trees/shaders.js';
 import { beat } from '../src/engine/shutter.js';
 
@@ -61,7 +63,29 @@ for (const n of SINGLE) {
   });
 }
 
+// 6. Fallen leaves on a made-up street that runs aslant: they lie on the ground, none in a house, few where cars drive, many along the kerb, and tomorrow they lie where they lie today.
+const across = (x, z) => (z + 0.12 * x) / Math.hypot(1, 0.12), street = { what: (x, z) => { const a = across(x, z); return a > 0 && a < 7 ? ROAD : a < -3.2 ? WALL : LIES; }, height: (x, z) => 0.08 * x - 0.02 * z + (street.what(x, z) === ROAD ? 0 : 0.15) }; let fallen = 0, kerb = 0, driven = 0;
+for (const kind of Object.keys(SHED)) for (const seed of [0.1, 0.5, 0.9]) {
+  const lay = () => { const out = []; for (const _ of fall({ x: 5.3, z: -1.9, R: 3, seed, kind }, street, (...q) => out.push(q))); return out; }, L = lay(); assert(FOLIAGE[kind], `${kind}: no such leaf`); assert.deepEqual(L, lay(), `${kind}: fallen leaves not the same twice`); assert(L.length > 8 && L.length <= MOST, `${kind}: ${L.length} fallen leaves`);
+  for (const [x, y, z, gx, gz] of L) { const a = across(x, z); assert.notEqual(street.what(x, z), WALL, 'a leaf in a house'); assert(Math.abs(y - street.height(x, z)) < 0.01, `a leaf ${(y - street.height(x, z)).toFixed(3)} m above the ground`); assert(Math.abs(gx - 0.08) < 0.01 && Math.abs(gz + 0.02) < 0.01, 'a leaf lies aslant'); fallen++; if (a > 0 && a < 0.42) kerb++; else if (a > 0 && a < 7) driven++; }
+}
+assert(kerb > fallen * 0.25 && driven < fallen * 0.16, `along the kerb ${kerb}, on the roadway ${driven} of ${fallen} fallen leaves`);
+
+// 7. Roots show where something grows and nowhere else: they start in the trunk, lie half in the ground, end below it and stay on this side of the path. Thin trees and palms have none.
+let backs = 0; const lawn = { height: (x, z) => 0.05 * x - 0.03 * z, soft: (x, z) => z < 1.6 };
+for (let i = 0; i < 60; i++) {
+  const tree = { x: i * 7.3, z: 0, r: 0.12 + (i % 7) * 0.05, seed: (i * 0.618) % 1, kind: 'ficus' }, dig = (t, ask = lawn) => { const out = []; for (const _ of creep(t, ask, P => out.push(P))); return out; }, L = dig(tree); assert.deepEqual(L, dig(tree), 'roots not the same twice'); assert(L.length <= ROOTS, `${L.length} roots`); backs += L.length;
+  for (const P of L) { assert.equal(P.length, STOPS * 4); const over = k => P[k * 4 + 1] - lawn.height(P[k * 4], P[k * 4 + 2]), last = STOPS - 1; assert(Math.hypot(P[0] - tree.x, P[2]) < tree.r, 'a root starts beside its trunk'); assert(over(last) + P[last * 4 + 3] < 0.005, 'the end of a root sticks out'); for (let k = 1; k < STOPS; k++) assert(over(k) < 0.09 && P[k * 4 + 3] < 0.14, 'a root lies on the ground like a snake'); for (let k = 0; k <= last; k++) assert(P[k * 4 + 2] < 1.75, 'a root runs under the path'); }
+  assert.equal(dig({ ...tree, r: 0.08 }).length + dig({ ...tree, kind: 'fan' }).length + dig(tree, { ...lawn, soft: () => false }).length, 0, 'roots where there should be none');
+}
+assert(backs > 120, `only ${backs} roots on 60 trees`);
+
+// 8. Roots break the pavement round some old trees in their squares: only there, flat on the sidewalk, never over its kerb and never on steps.
+{ const n = 400, item = { n, hero: [-50, -50, 5000, 50], data: { at: { array: Float32Array.from({ length: n * 2 }, (_, i) => i & 1 ? 0 : i * 5) }, kind: { array: Uint8Array.from({ length: n * 4 }, (_, i) => [0, 0, i % 3 ? 55 : 0, 128][i & 3]) }, seed: { array: Uint16Array.from({ length: n }, (_, i) => i * 40503 & 65535) } } };
+  for (let i = 0; i < n; i++) item.data.kind.array[i * 4 + 2] = i % 5 ? 55 : 0; const walk = (x, z) => z > 1.3 ? null : 2 + 0.04 * x + 0.02 * z, all = f => { const w = broken(item, f); let s = w.next(); while (!s.done) s = w.next(); return s.value; }, B = all(walk); assert(B.count > 40 && B.count < 160, `${B.count} broken sidewalks beside ${n} trees`);
+  for (const i of B.idx) { const h = walk(B.pos[i * 3], B.pos[i * 3 + 2]); assert(h != null && Math.abs(B.pos[i * 3 + 1] - h) < 0.006, 'broken pavement in the air or in the roadway'); } assert.equal(all(() => null).count, 0); assert.equal(all((x, z) => Math.sin(x * 9) * 0.4).count, 0, 'broken pavement on steps'); }
+
 // The dots a leaf's edge is made of take even steps: the moments of one picture of a film show each share of a leaf as exactly as so many moments can.
 { const step = +/own \+ f \* ([\d.]+)\)/.exec(SH.DITHER)[1]; for (const n of [8, 12, 16, 24, 32]) for (let picture = 0; picture < 9; picture++) { const at = Array.from({ length: n }, (_, i) => (beat(i, n, picture) % 64 * step) % 1).sort((a, b) => a - b); at.push(at[0] + 1); for (let i = 0; i < n; i++) assert(Math.abs(at[i + 1] - at[i] - 1 / n) < 0.004, `${n} moments of picture ${picture}: a step of ${(at[i + 1] - at[i]).toFixed(3)}`); } }
 
-console.log(`${names.length} kinds of leaves: light, shine and twigs hold.` + ` ${alone} single leaves next to the lens.` + (rows.length ? ` Leaves over a square metre of ground: ${Object.entries(rows.reduce((o, r) => { (o[r.id] ??= []).push(r.lai); return o; }, {})).map(([id, L]) => `${id} ${(L.reduce((a, b) => a + b, 0) / L.length).toFixed(1)}`).join(', ')}` : ' No grown trees here, crowns not counted.'));
+console.log(`${names.length} kinds of leaves: light, shine and twigs hold.` + ` ${alone} single leaves next to the lens, ${fallen} fallen ones on a street, ${kerb} of them along the kerb, ${backs} roots in a lawn.` + (rows.length ? ` Leaves over a square metre of ground: ${Object.entries(rows.reduce((o, r) => { (o[r.id] ??= []).push(r.lai); return o; }, {})).map(([id, L]) => `${id} ${(L.reduce((a, b) => a + b, 0) / L.length).toFixed(1)}`).join(', ')}` : ' No grown trees here, crowns not counted.'));

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { TreeLib } from './trees/draw.js';
-import { plantingSquares } from './trees/pits.js';
+import { brokenPavement, plantingSquares } from './trees/pits.js';
+import { GROUND } from '../heights.js';
+import { boxOf } from '../sheets.js';
 import { gMaterial } from '../../engine/materials.js';
 import { work } from '../load.js';
 
@@ -15,8 +17,15 @@ export async function buildTrees(engine, data, { groundAt = null, coarse = null,
   return { lib: T, forest, item, squares: pits, count: forest.n, ms: { ...T.times, forest: +(performance.now() - t0).toFixed(0) } };
 }
 
-// What comes once the first picture stands (PARTS in later.js): every leaf by itself in the crowns next to the lens.
-export async function closeUp(sf, soft) { await (await treeModels(sf.engine)).closeUp(soft); }
+// What comes once the first picture stands (PARTS in later.js): every leaf by itself in the crowns next to the lens, and fallen leaves round the foot of the trees.
+export async function closeUp(sf, soft) {
+  const T = await treeModels(sf.engine), forest = sf.dress?.trees?.forest; await T.closeUp(soft); if (!forest) return;
+  const { LIES, ROAD, WALL } = await import('./trees/fall.js'), drives = new Set([GROUND.ASPHALT, GROUND.PAINT, GROUND.PATCH, GROUND.COVER, GROUND.BRICK]);
+  const kind = (x, z) => { for (const g of [sf.grid, sf.outer, sf.sheets]) { const k = g?.kind(x, z) ?? 255; if (k !== 255) return k; } return 255; }, what = (x, z) => { if (sf.solids?.inside?.(x, z)) return WALL; const k = kind(x, z); return k === GROUND.WALL ? WALL : drives.has(k) ? ROAD : LIES; };
+  const grows = (x, z) => { const s = sf.sheets?.of(x, z), b = s?.turf && (s.box ?? boxOf(s.name)); if (!b) return false; const k = (Math.floor(z) - b[1]) * (b[2] - b[0]) + Math.floor(x) - b[0]; return (s.turf[k >> 3] >> (k & 7) & 1) === 1; }; // the squares that grow, as turf.js reads them
+  await T.shed(forest, { height: (x, z) => sf.groundAt(x, z), what, soft: grows, known: (x, z) => kind(x, z) !== 255 && (!sf.sheets || !!sf.sheets.of(x, z)) }, soft);
+  if (sf.dress.trees.squares) await brokenPavement(sf.engine, sf.dress.trees.item, (x, z) => what(x, z) === LIES ? sf.groundAt(x, z) : null, soft);
+}
 
 // The bushes of the wild hills (tools/bake/trees/bushes.mjs): a wood of its own, which comes once the first picture stands. Drawn up to `reach` metres away, where a bush is a pixel or two wide.
 export async function buildBushes(engine, data, { coarse, reach = 1200 }) { const item = Array.isArray(data) ? data.find(d => d.name === 'trees') : data, T = await treeModels(engine), laid = await work('forest', await T.order(item, { coarse })).catch(() => null); return T.forest(item, { coarse, laid, reach }); }

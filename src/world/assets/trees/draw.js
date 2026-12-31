@@ -117,6 +117,8 @@ export class TreeLib {
   forest(list, o) { return new Forest(this, list, o); }
   // Single leaves for the crowns next to the lens (near.js). Asked for once the first picture stands; soft: somebody is looking around already. From then on every wood has them.
   closeUp(soft = true) { return this.opening ??= import('./near.js').then(async m => { const N = new m.CloseUp(this); await N.open(soft); const t = this.tModel, a = t.image.data; for (const q of this.models) if (N.at[q.S.fol]) a[q.i * 3 * 32 + 3] = 1; t.needsUpdate = true; return this.near = N; }); }
+  // Fallen leaves round the trees of one wood (litter.js), asked for in the same way. ground: { height, what, known }
+  shed(forest, ground, soft = true) { return this.shedding ??= import('./litter.js').then(async m => { const L = await new m.Litter(this, ground).open(soft); forest.litter = L; return L; }); }
   // Everything a helper needs to lay out a forest; the answer goes to forest() as `laid`. -> arguments of layout()
   // The first picture waits for these heights. Give the browser a turn about
   // every 8 ms, then resume ahead of other loading jobs if possible. Later
@@ -183,7 +185,7 @@ export class Forest {
   }
   main(cam) {
     const h = this.engine.h || 1080, k = this.lib.lodScale * clamp((h / 1080 * Math.tan(Math.PI * 25 / 180) / Math.tan(cam.fov * Math.PI / 360)) ** (this.engine.fine ? 1 : 0.75), 0.6, 4), L = this.lib.uLod.value; this.lib.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / h; L.set(25 * k, 80 * k, this.impostors ? 250 * k : 1e5, L.w); if (this.reach && this.view.imp) this.view.imp.own.uReach.value = this.reach * (this.zoom = k);
-    const F = [L.x, L.y, L.z], G = this.view, near = this.nearest(cam, k); this.fill(cam, 'main', cam.position, Math.min(L.z, 2000) + 20, (i, d) => { let l = 0; while (l < 2 && d > F[l]) l++; if (l === 0) near?.take(i); if (this.force != null) return this.put(i, this.force, 1, G); const t = (F[l] - d) / (F[l] * BAND); if (t < 1) { this.put(i, l, Math.max(0.001, t), G); if (l < 2) this.put(i, l + 1, -Math.max(0.001, t), G); } else this.put(i, l, 1, G); }, G); near?.end();
+    const F = [L.x, L.y, L.z], G = this.view, near = this.nearest(cam, k), fallen = this.force ? null : this.litter; fallen?.begin(cam.position); this.fill(cam, 'main', cam.position, Math.min(L.z, 2000) + 20, (i, d) => { let l = 0; while (l < 2 && d > F[l]) l++; if (l === 0) near?.take(i); if (d < 60) fallen?.take(this, i); if (this.force != null) return this.put(i, this.force, 1, G); const t = (F[l] - d) / (F[l] * BAND); if (t < 1) { this.put(i, l, Math.max(0.001, t), G); if (l < 2) this.put(i, l + 1, -Math.max(0.001, t), G); } else this.put(i, l, 1, G); }, G); near?.end(); fallen?.end();
   }
   nearest(cam, k) { const N = this.lib.near; this.uNear.value.set(0, 0); if (!N || this.force) return null; this.close ??= N.crowns(this); this.close.begin(cam.position, N.reach * k); return this.close; }
   shadow(cam, eye) {
