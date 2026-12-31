@@ -8,15 +8,19 @@ The change is about 200 commits long, so it was reviewed in parts. For each part
 | --- | --- | --- | --- |
 | core | `src/app/film`, `src/engine`, start and later parts of the page, `films`, `tools/film` | 6313af3 | does it do what it is for without breaking the ordinary city? |
 | rooms | `src/world/life`, `src/world/interiors`, `src/world/buildings` | 31 December, 05:20 | the same |
+| nature | `src/world/birds`, cats, garden and trees in `src/world/assets` | 1be081c | the same |
+| town | yards, roofs and landmarks in `src/world/assets`, `src/world/later.js` | 1be081c | the same |
+| folk | people, cars and cable car in `src/world/assets` | f8e037c | the same |
 
 ## Reviewers and coverage
 
-Both rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, both reports complete, trees unchanged afterwards. They read the code and ran tests and probes in Node. The data of the city is not in the clone, so no picture, no time on the card and no sound was judged by them.
+All rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, reports complete, trees unchanged afterwards. They read the code and ran tests and probes in Node. The data of the city is not in the clone, so no picture, no time on the card and no sound was judged by them.
 
 ## Reports
 
 - core, claude: nothing blocks, eleven findings. core, codex: three findings block, sixteen in all.
 - rooms, claude: two block, five more and some minor ones. rooms, codex: three block, fourteen in all and one broken test.
+- nature, claude: nothing blocks, eight findings. nature, codex: the cats of the city block (they were being switched on just then), eleven in all.
 
 ## Findings and disposition
 
@@ -59,6 +63,20 @@ Both rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, 
 | F-35 | 65 KB of residents in the first bundle, and ten times as many corners in every near window | in work |
 | F-36 | Which windows are lit changes where real rooms take over, 56 m away | in work |
 | F-37 | `clear()` does not find a window that `set()` stored by its place; `check-way.mjs` crashes | fixed, 42ea223 and c178192 |
+| F-38 | Bees and butterflies never come back once a film has been loaded; the cats and birds of the city had the same fault | in work |
+| F-39 | The mirrored city in a bird's eye keeps about 100 MB each on the card for good | in work |
+| F-40 | Freshly opened green hydrangea heads turn brown near the lens, withered ones get a green crown | in work |
+| F-41 | Hydrangeas between 4.5 and 15 m have 60 percent more triangles, also in the shadow map | open, to be measured on the card |
+| F-42 | What a film opens in the garden stays there; one flower loads both special trees | in work |
+| F-43 | A load that failed once is never tried again: garden, birds, cats | in work |
+| F-44 | Bees freeze in the air when the butterfly cannot be loaded | in work |
+| F-45 | Every garden material carries 2 KB of numbers that only a film needs | in work |
+| F-46 | The city never creates its cats, and a name is hidden by a method | fixed, 765d350 and 5f0c63f |
+| F-47 | A cat that cannot be finished leaves its meshes in the scene; every film leaves a pass of light | in work |
+| F-48 | A cast that has been overtaken by a newer one sends the newer one's birds off their branch | fixed, 3f5c5f4, `tools/playertest.mjs` |
+| F-49 | Leaves of the roost vanish between two rules of distance | in work |
+| F-50 | A take-off at second 0 or 10 exactly throws | in work |
+| F-51 | No gulls, though a film may ask for them | fixed, 7dc28b0 |
 
 ## Verification
 
