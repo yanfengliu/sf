@@ -17,6 +17,8 @@ const bundles = {}; const bundle = rings => bundles[rings] ??= (() => { const I 
 const strands = (rings, n) => { const g = new THREE.InstancedBufferGeometry(); g.setIndex(bundle(rings)); g.instanceCount = ceil(n / BUNDLE); g.boundingSphere = new THREE.Sphere(V3(), 1e6); return g; };
 const hairs = h => dataTexture(h.a, ACROSS * 3, h.h, THREE.RGBAIntegerFormat, THREE.UnsignedIntType, 'RGBA32UI');
 
+// Two ways to grow a cat of the city and how each is drawn: far off without single hairs, near by with few and wide ones over a skin that shows the coat
+export const FAR_OFF = { grown: { thick: 0, fine: 5, grid: 12 }, drawn: { coat: 2.4, bare: 1 } }, NEAR_BY = { grown: { thick: 0.05, fine: 2, grid: 9 }, drawn: { coat: 1.6, bare: 0.85 } };
 export class Near {
   // d: a cat from the worker. light: the light of the rooms (interiors/light.js) for a cat in a house, null outdoors. state: clock -> how it holds itself (stir.js, with pupil: half its width in mm, third: [left, right] how far the third lid has come; row: where its body is, if that is not as it was grown (moves.js), floor: how high the ground is there)
   // reach: how far away it is still drawn (m). coat: how far the skin is lifted into the coat, bare: how much it shows the colour of the coat, for cats with few hairs or none

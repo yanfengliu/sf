@@ -48,14 +48,14 @@ export const stand = { hips: { at: [0, 215, -97], turn: [0, 0, 0] }, chest: { tu
 // On the ground: how far above it a place is
 const flat = (x, y, z) => y, both = f => ({ L: f(1), R: f(-1) });
 // The loaf: on the breast, the fore paws folded in under it, the hind legs folded beside the belly, the tail along the body
-const folded = both(m => ({ paw: [m * 24, 17, 141], way: [-m * 0.55, -0.1, -1], up: [0, -1, 0.1], bend: [m * 0.22, -0.3, -1], toes: 20, slide: [3, 0, -4] })), tucked = both(m => ({ paw: [m * 46, 15, -122], way: [m * 0.1, -0.12, 1], up: [m * 0.1, 1, 0.1], bend: [m * 0.4, 0.3, 1], toes: 4 }));
+const folded = both(m => ({ paw: [m * 24, 17, 141], way: [-m * 0.55, -0.1, -1], up: [0, -1, 0.1], bend: [m * 0.22, -0.3, -1], toes: 20, slide: [3, 0, -4] })), tucked = both(m => ({ paw: [m * 46, 15, -122], way: [m * 0.1, -0.12, 1], up: [m * 0.1, 1, 0.1], bend: [m * 0.4, 0.3, 1], toes: 46 })); // the hind foot lies on the ground from the heel to the toes
 export const loaf = {
   bed: { at: flat, gap: 2, sag: 9, spread: { ribF: [1.12, 1, 1], ribB: [1.3, 0.98, 1], loinF: [1.5, 0.96, 1], loinB: [1.5, 1, 1], pelvis: [1.35, 1, 1] } },
   hips: { at: [0, 92, -78], turn: [0, -15, 0] }, chest: { turn: [0, 10, 0], at: [0, 60, 84] }, arch: [-8, 0],
   head: { at: [0, 180, 192], turn: [0, 6, 0] }, neck: [0, 0.3, 0.1], foreL: folded.L, foreR: folded.R, hindL: tucked.L, hindR: tucked.R,
   tail: [[12, 38, -172], [44, 13, -190], [84, 10, -168], [104, 10, -114], [108, 10, -50], [104, 10, 10], [94, 10, 60]] };
 // Sitting upright, the tail round the paws
-const straight = both(m => ({ paw: [m * 18, 30, 66], way: [0, -0.79, 0.62], up: [0, 1, 0.5], bend: [m * 0.35, -0.2, -1], toes: 0 })), crouched = both(m => ({ paw: [m * 36, 15, -150], way: [m * 0.2, -0.1, 1], up: [0, 1, 0.1], bend: [m * 0.4, 0.6, 0.6], toes: 2 }));
+const straight = both(m => ({ paw: [m * 18, 30, 66], way: [0, -0.79, 0.62], up: [0, 1, 0.5], bend: [m * 0.35, -0.2, -1], toes: 0 })), crouched = both(m => ({ paw: [m * 36, 15, -150], way: [m * 0.2, -0.1, 1], up: [0, 1, 0.1], bend: [m * 0.4, 0.6, 0.6], toes: 47 }));
 export const sit = {
   bed: { at: flat, gap: 2, sag: 5, spread: { loinF: [1.12, 1, 1], loinB: [1.25, 1, 1], pelvis: [1.25, 1, 1] } },
   hips: { at: [0, 62, -95], turn: [0, -44, 0] }, chest: { turn: [0, -38, 0], at: [0, 157, 36] }, arch: [-8, 0],

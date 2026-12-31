@@ -8,20 +8,20 @@
 import { frame } from '../../../engine/materials.js';
 import { HOME, sheetAt } from '../../sheets.js';
 import { hash } from './coats.js';
-import { Near } from './near.js';
+import { FAR_OFF, NEAR_BY, Near } from './near.js';
 import { SQUARE, apart, landing, perch, walls } from './places.js';
 import { living, poseAt, there, turnAt, who } from './rule.js';
 
 const { floor, round, hypot, max, min, abs, atan2, sin, cos, tan, PI } = Math, sat = x => max(0, min(1, x)), whole = (...p) => p.map(v => round(v * 4));
 const REACH = 95, HOMES = 30, MOST = 6, INSIDE = 3; // metres: how far away a cat outdoors and one behind a window are drawn; at most so many at a time, and so many of them in houses
 const TALL = 0.28, FINE = 46, SOON = 24, SHY = 20; // height of a cat (m); dots it is high in the picture before its hairs are drawn, and before they are grown; nearer than SHY metres nobody appears while one looks
-const FAR = { thick: 0, fine: 5, grid: 12 }, CLOSE = { thick: 0.05, fine: 2, grid: 9 }, DAY = { far: { coat: 2.4, bare: 1 }, close: { coat: 1, bare: 0.6 } }, KEPT = 14; // two ways to grow a cat, how they are drawn, and how many grown ones are kept
+const HOW = { far: FAR_OFF, close: NEAR_BY }, KEPT = 14; // how many grown ones are kept
 
 class Cat {
   constructor(place, sf) { Object.assign(this, place, { sf, show: 0, share: 0, far: null, close: null, want: true, watch: 0, see: { left: 0, down: 0, near: 0 }, gone: false }); this.id = who(place.key); this.lives = living({ pose: this.pose, seed: this.id.seed * 97 + (abs(place.key[0]) % 89), dim: place.room ? 0.6 : 0 }); this.state = t => this.lives(t, this.see); }
-  name(how) { const { coat, build, seed } = this.id; return [coat, build, seed, this.pose, how].join(' '); }
-  ask(how) { const { coat, build, seed } = this.id; return { coat, build, seed, pose: this.pose, ...(how === 'far' ? FAR : CLOSE) }; }
-  async put(how, d) { const r = this.room, n = new Near(this.sf.engine, d, { light: r ? this.sf.inside.light : null, room: () => (r && !r.leaving && r.slot >= 0 ? r : null), at: this.at, dir: this.dir, up: this.up, state: this.state, reach: REACH * 1.2, ...DAY[how] }); n.show = 0; await n.open(); if (this.gone) return n.remove(); this[how] = n; }
+  called(how) { const { coat, build, seed } = this.id; return [coat, build, seed, this.pose, how].join(' '); }
+  ask(how) { const { coat, build, seed } = this.id; return { coat, build, seed, pose: this.pose, ...HOW[how].grown }; }
+  async put(how, d) { const r = this.room, n = new Near(this.sf.engine, d, { light: r ? this.sf.inside.light : null, room: () => (r && !r.leaving && r.slot >= 0 ? r : null), at: this.at, dir: this.dir, up: this.up, state: this.state, reach: REACH * 1.2, ...HOW[how].drawn }); n.show = 0; await n.open(); if (this.gone) return n.remove(); this[how] = n; }
   // eye: the camera; d: metres to it; dots: how high the cat is in the picture; seen: it lies in the picture
   move(dt, eye, d, dots, seen) {
     const { far, close } = this, any = far || close, fine = close && (!far || dots > FINE * (this.share > 0.5 ? 0.88 : 1.12)) ? 1 : 0, was = this.show; if (!any) return;
@@ -76,7 +76,7 @@ export class Town {
   // One cat after the other is grown, the one that needs it most first
   job() { let best = null, much = 0; for (const c of this.cats.values()) { if (!c.want) continue; const need = !c.close && c.dots > SOON ? 'close' : !c.far && !c.close ? 'far' : null; if (need && (c.dots ?? 1) > much && !(c.failed > 2)) { much = c.dots ?? 1; best = [c, need]; } } return best; }
   async work() { if (this.busy || this.speed > 25 && !this.sure) return; const j = this.job(); if (!j) return; this.busy = true; const [c, how] = j; try { await c.put(how, await this.get(c, how)); } catch (e) { c.failed = (c.failed ?? 0) + 1; console.error('[sf] cat', e); } this.busy = false; }
-  async get(c, how) { const k = c.name(how); let d = this.kept.get(k); if (d) this.kept.delete(k); else d = await this.grown(c.ask(how)); this.kept.set(k, d); if (this.kept.size > KEPT) this.kept.delete(this.kept.keys().next().value); return d; }
+  async get(c, how) { const k = c.called(how); let d = this.kept.get(k); if (d) this.kept.delete(k); else d = await this.grown(c.ask(how)); this.kept.set(k, d); if (this.kept.size > KEPT) this.kept.delete(this.kept.keys().next().value); return d; }
   async all() { const { sf } = this, cam = sf.engine.camera; this.sure = true; for (let k = 0; k < 9 && this.asked; k++) await this.sheets.get(this.asked)?.soon; for (let k = 0; k < 4; k++) { this.look(cam.position); if (!this.asked) break; await this.sheets.get(this.asked)?.soon; } this.next = 0; this.update(0, frame.uTime.value); for (let k = 0; k < 40; k++) { while (this.busy) await new Promise(ok => setTimeout(ok, 20)); if (!this.job()) break; await this.work(); } this.update(0, frame.uTime.value); return this; }
   close() { this.stopped = true; for (const c of this.cats.values()) c.remove(); this.cats.clear(); this.kept.clear(); this.helper?.terminate(); }
 }
