@@ -36,10 +36,11 @@ export class AtHome {
   constructor(sf, engine, crowd) { Object.assign(this, { sf, engine, crowd, it: null, houses: new Map(), casts: new Map(), sights: new Map(), casting: 0, base: null, T: 0, tick: 0, jobs: 0, asks: new Map(), number: 0, present: [], wanted: [], calm: false, cost: { ms: 0, people: 0, near: 0 }, waitsFor: new Map(), v: [0, 0, 0], fast: false, strict: false, unasked: 0 }); }
 
   // ---- the rooms
-  // Follows the rooms once they are open. Three of their steps are extended here: panes open only when the people behind them are there; a television burns for whoever watches it; and a still picture waits for the people as well.
+  // Follows the rooms once they are open. Three of their steps are extended here: panes open only when the people behind them are there; a visitor's own light wins over lamps that are off for want of people; and a still picture waits for the people as well.
   attach() {
-    const it = this.sf.inside; if (!it?.open) return null; if (this.it === it) return it; this.it = it; const { turn, settle } = it;
+    const it = this.sf.inside; if (!it?.open) return null; if (this.it === it) return it; this.it = it; const { turn, settle, burn } = it;
     it.turn = (h, s, open) => { if (open && !this.calm && !this.there(h, s)) return; s.held = undefined; turn.call(it, h, s, open); };
+    it.burn = r => { const { on } = r; if (on === false && r.guest) r.on = undefined; try { burn.call(it, r); } finally { r.on = on; } }; // whoever goes inside finds light as before, also where those who live there need none
     it.settle = async (...a) => { this.calm = true; try { await settle.apply(it, a); await this.settle(); it.light.settle(); } finally { this.calm = false; } };
     return it;
   }
@@ -57,14 +58,16 @@ export class AtHome {
     H.want = want; H.asked = true; this.jobs++; this.helper().postMessage({ i, r: sent(r), known, key: place(m[0], m[2]), sheet: own ? 'J3' : sheetAt(m[0], m[2]), day: this.base.day, cast: c?.homes ?? [], number: c?.number ?? 0 });
   }
   got(d) {
-    if (d.ask !== undefined) { this.asks.get(d.ask)?.(d.way); this.asks.delete(d.ask); return; } this.jobs--; if (d.error) console.error('[sf] people of house', d.i, d.error); const H = this.houses.get(d.i); if (!H || H.want !== d.day + ':' + d.cast) return; H.asked = false; for (const q of H.people) this.leave(q);
+    if (d.ask !== undefined) { this.asks.get(d.ask)?.(d.way); this.asks.delete(d.ask); return; } this.jobs--; if (d.error) console.error('[sf] people of house', d.i, d.error); const H = this.houses.get(d.i); if (!H || H.want !== d.day + ':' + d.cast) return; H.asked = false; this.dismiss(H.people);
     Object.assign(H, { ready: true, fresh: true, homes: d.homes ?? [], shops: new Set(d.shops), spare: d.spare ?? [], left: d.left, stays: d.stays, clips: d.clips, ons: d.ons, rooms: new Map(d.rooms.map(r => [r.id, r])), people: (d.people ?? []).map(({ p, ...q }) => somebody(H, p, q)), guests: d.guests ? { ...d.guests, on: new Map() } : null, lit: new Map() });
   }
   // Guests of a restaurant are somebody only while they are there: hundreds come and go in a day.
   come(H, T) {
-    const { from, until, on, first, look, looks, tall, age, sex, home, p } = H.guests; for (let k = 0; k < from.length; k++) { const here = from[k] <= T && T < until[k], q = on.get(k); if (here && !q) { const x = somebody(H, p[k], { look: looks[look[k]], tall: tall[k], age: age[k], sex: sex[k], guest: true, home: home[k], mate: -1, first: first + k, n: 1 }); on.set(k, x); H.people.push(x); } else if (!here && q && !q.p) { on.delete(k); H.people.splice(H.people.indexOf(q), 1); } }
+    const { from, until, on, first, look, looks, tall, age, sex, home, p } = H.guests; for (let k = 0; k < from.length; k++) { const here = from[k] <= T && T < until[k], q = on.get(k); if (here && !q) { const x = somebody(H, p[k], { look: looks[look[k]], tall: tall[k], age: age[k], sex: sex[k], guest: true, home: home[k], mate: -1, first: first + k, n: 1 }); on.set(k, x); H.people.push(x); } else if (!here && q && !q.p) { on.delete(k); H.people.splice(H.people.indexOf(q), 1); this.dismiss([q]); } }
   }
-  forget(H) { for (const q of H.people) this.leave(q); this.houses.delete(H.i); this.w?.postMessage({ drop: H.i }); }
+  // Who does not belong to a house any more goes out of the crowd at once and does not come back, whatever is still on its way for them.
+  dismiss(L) { for (const q of L) { this.leave(q); q.want = false; q.gone = true; } this.wanted = this.wanted.filter(q => !q.gone); }
+  forget(H) { this.dismiss(H.people); this.houses.delete(H.i); this.w?.postMessage({ drop: H.i }); }
 
   // ---- how far a film waits
   // How fast the lens flies, in metres a second of the film (or of the page). T: seconds from the picture before to this one. Whatever is faster than an aeroplane is a cut, not a flight.
