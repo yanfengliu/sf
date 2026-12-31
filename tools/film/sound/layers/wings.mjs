@@ -14,7 +14,7 @@ export function wing(n, phase, force, slow, seed, { hang = () => 0, narrow = () 
   // the vanes shake: a tremble in the strength, slower when time is
   const shake = new Float32Array(m); { let s1 = 0, s2 = 0; for (let i = 0; i < m; i++) { const R = (max(0.02, slow(i)) / 0.6) ** 0.6, g = Math.tan(PI * min(300, 41 * R) * STEP / RATE), k = 0.42, x = d.gauss() * 4.2 / sqrt(R), v = (s1 + g * (x - s2)) / (1 + g * (g + k)), w = s2 + g * v; s1 = 2 * v - s1; s2 = 2 * w - s2; shake[i] = clamp(v * k, -2.2, 2.2); } }
   const wob = (c, k) => c.map((v, i) => v * max(0.05, 1 + k * shake[i])), x = white(n, d), A = svf(x, 'low', edge, 0.8), B = band(x, edge, 1.1), z = white(n, d), U = band(z, ue, 1.0), H = band(z, he, 0.8), y = new Float32Array(n);
-  add(y, times(high(A, 70, 0.7), wob(body, 0.42)), 0, 0.85); add(y, times(B, wob(bl, 0.55)), 0, 1.0); add(y, times(U, wob(up, 0.7)), 0, 1.0); add(y, times(H, wob(hiss, 0.6)), 0, 0.42); add(y, rustle(n, much, d, clamp((slow(m >> 1) / 0.6) ** 0.35, 0.4, 1.1)), 0, 0.30); for (let i = 0; i < n; i++) y[i] = y[i] * 0.5 + thump[i] * 0.5; return slope(y, 3200);
+  add(y, times(high(A, 48, 0.7), wob(body, 0.42)), 0, 1.15); add(y, times(B, wob(bl, 0.55)), 0, 1.0); add(y, times(U, wob(up, 0.7)), 0, 1.0); add(y, times(H, wob(hiss, 0.6)), 0, 0.30); add(y, rustle(n, much, d, clamp((slow(m >> 1) / 0.6) ** 0.35, 0.4, 1.1)), 0, 0.30); for (let i = 0; i < n; i++) y[i] = y[i] * 0.5 + thump[i] * 0.5; return slope(y, 2300);
 }
 
 export async function wings(S) {
