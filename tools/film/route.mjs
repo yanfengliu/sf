@@ -326,7 +326,7 @@ const shots = [
   { name: 'The eye', length: clock(7.05), day: 179, hour: 5.87, through: true, fade: { in: .25 } }, // changes while the lens turns through the trees: the light is still that of the first hour, but below it is a morning with people on their way to work and tai chi in Washington Square
   { name: 'Lombard Street', length: +(clock(41.7) - clock(7.05)).toFixed(3), day: 179, hour: 8.2, through: true },
   { name: 'A day', length: +(clock(47.1) - clock(41.7)).toFixed(3), day: 179, hour: 20.8, through: true },
-  { name: 'Lanterns', length: +(60 - clock(47.1)).toFixed(3), day: 190, hour: 21.08, through: true, /* a Saturday: half as many people again on Grant Avenue as on the Tuesday */ fade: { out: .3 }, events: [{ t: +(clock(55.5) - clock(47.1)).toFixed(3), say: '© OpenStreetMap contributors, City and County of San Francisco, USGS', place: 'corner', for: 2.6, size: .45, ink: .72 }] },
+  { name: 'Lanterns', length: +(60 - clock(47.1)).toFixed(3), day: 190, hour: 21.08, through: true, /* a Saturday: half as many people again on Grant Avenue as on the Tuesday */ fade: { out: .3 }, events: [{ t: +(clock(54.6) - clock(47.1)).toFixed(3), say: '© OpenStreetMap contributors, City and County of San Francisco, USGS', place: 'corner', for: 3.5, size: .5, ink: .8 }] },
 ];
 // Where those stand who carry the lens, at second w of the city since the film began (F: the film as filmOf makes it): good enough to judge the way without the city (look.mjs)
 const drives = (p, h, down, v, t) => (w, F) => { const s = v * (w - F.world(t)), a = [sin(h * D) * cos(down * D), -sin(down * D), -cos(h * D) * cos(down * D)]; return frameOf({ at: p.map((c, i) => c + a[i] * s), ahead: a }); };

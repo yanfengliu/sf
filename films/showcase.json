@@ -469,6 +469,6 @@
     {"name":"The eye","length":7.017,"day":179,"hour":5.87,"through":true,"fade":{"in":0.25}},
     {"name":"Lombard Street","length":33.645,"day":179,"hour":8.2,"through":true},
     {"name":"A day","length":5.135,"day":179,"hour":20.8,"through":true},
-    {"name":"Lanterns","length":14.203,"day":190,"hour":21.08,"through":true,"fade":{"out":0.3},"events":[{"t":9.498,"say":"© OpenStreetMap contributors, City and County of San Francisco, USGS","place":"corner","for":2.6,"size":0.45,"ink":0.72}]}
+    {"name":"Lanterns","length":14.203,"day":190,"hour":21.08,"through":true,"fade":{"out":0.3},"events":[{"t":8.558,"say":"© OpenStreetMap contributors, City and County of San Francisco, USGS","place":"corner","for":3.5,"size":0.5,"ink":0.8}]}
   ]
 }
