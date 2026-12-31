@@ -17,6 +17,8 @@ float lidMeet(float x) { return 1.90 - 0.085 * x * x; }
 float lidFar(float r, float hold) { return EDGE + max(r - EDGE, 0.0) / max(hold, 0.02); }
 // How far a place q of the open eye goes up when the eye is shut by that share. The corners stay, the edge between them goes to where the lids meet, the roll along the edge moves as one piece and the skin behind it unfolds.
 float lidGo(vec2 q, float far, float shut) { float r = max(length(q), 1e-3), u = sat((r - ROLL) / max(far - ROLL, 0.3)); vec2 e = q / r * EDGE; return (lidMeet(e.x) - e.y) * shut * mix(1.0 - u, 1.0 - u * u * (3.0 - 2.0 * u), 0.4); }
+// How far the border of the bare skin has come nearer to the middle by that: so much of what else lies under the feathers shows now.
+float lidPull(vec2 q, float far, float shut) { return 0.9 * max(-q.y * lidGo(q, far, shut), 0.0) / max(length(q), 1e-3); }
 // The same with how far out it lies then: on the ball, if that reaches farther out than the skin did.
 vec3 lidMove(vec3 v, float hold, float shut) { if (shut <= 0.0) return v; float r = length(v.xy), go = lidGo(v.xy, lidFar(r, hold), shut); vec2 q = v.xy + vec2(0.0, go); float R = length(q), a = R < CORNEA ? sqrt(CORNEA * CORNEA - R * R) - CORNEA_IN : -9.0, c = sqrt(BALL * BALL - min(R, 6.9) * min(R, 6.9)) - BALL_IN, w = max(0.6 - abs(a - c), 0.0) / 0.6, on = max(a, c) + w * w * 0.15 + clamp(v.z - ballAt(r), 0.10, hold < 0.001 ? 3.0 : 0.44), h = max(0.8 - abs(v.z - on), 0.0) / 0.8; return vec3(q, mix(v.z, max(v.z, on) + h * h * 0.2, sat(abs(go) * 1.2))); }
 // How far a place on the eyeball is from the edge of the nearest lid; below 0 the lid covers it.
