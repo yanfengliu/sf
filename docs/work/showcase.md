@@ -96,6 +96,7 @@ Everything here stays in the city for every visitor. Nothing is a film set: the 
 | F | Small life: bees, a butterfly, dew and a falling petal on the hydrangeas, and the branch the parrot sits on, with bark, lichen and leaves | plants | in work |
 | G | Air and yards: washing on lines, steam and smoke from roofs, a bakery door | things, `src/world/assets/yards` | in work |
 | I | A fine shadow of the sun round what is in focus, and brightness by region for windows seen from inside | engine | in work |
+| L | Everything one hears, worked out from the film itself, and a sound track in the film's file | sound, `tools/film/sound` | begun |
 | K | A cat on the blue chair of house 77 that opens one eye, and cats at windows, on steps and garden walls of the whole city | cats, `src/world/assets/cats` | begun |
 | H | Hands and poses: both hands on the grip lever in worn gloves, pouring from a kettle, cooking, washing up, the sofa, the piano, a child with bricks, cards that change hands; room light for everybody indoors | people | grip, pour and driving work; gloves and nails in work |
 
@@ -129,7 +130,7 @@ Everything here stays in the city for every visitor. Nothing is a film set: the 
 
 ## What one will hear
 
-A plan, nothing of it is built. No music unless the owner chooses some. Every sound is worked out by ourselves, comes from the place where its thing stands, and gets louder, duller and lower with distance and speed like the thing itself. Slow motion pulls the sounds down with it, as a slowed tape does: a wing beat becomes a gust, the hum of the bee a purr. One thing always leads; the rest makes room for it.
+Begun, `tools/film/sound.mjs`. It can only be measured here, nobody who builds it can hear it, so the last word is the owner's. No music unless the owner chooses some. Every sound is worked out by ourselves, comes from the place where its thing stands, and gets louder, duller and lower with distance and speed like the thing itself. Slow motion pulls the sounds down with it, as a slowed tape does: a wing beat becomes a gust, the hum of the bee a purr. One thing always leads; the rest makes room for it.
 
 | Seconds | What leads | Behind it |
 | --- | --- | --- |
