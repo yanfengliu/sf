@@ -4,7 +4,7 @@ import { clamp, rng } from './geo.js';
 import { shade } from './parts.js';
 import { cap, pipe } from './fixtures.js';
 
-const TAR = [56, 53, 51], PIPES = [[214, 212, 204], [150, 153, 150], [168, 166, 158], [104, 78, 62]], SALT = 155, { min, max, floor, round } = Math;
+const TAR = [56, 53, 51], PIPES = [[214, 212, 204], [150, 153, 150], [168, 166, 158], [104, 78, 62]], SALT = 1337, { min, max, floor, round } = Math;
 
 // F: a wall. w: { lod: 0 to 2, L, lo(s), top(s), nb: height of the roof that stands against it, if one does, seed, col, skin: as drawWall left it, holes, year, ends: [the street begins at its first end, at its last end] }
 export function blind(F, w) {
