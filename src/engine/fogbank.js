@@ -113,6 +113,8 @@ function heads() {
   const mid = v.reduce((a, b) => a + b) / v.length - 0.5; return Object.assign(new THREE.Data3DTexture(fine(v.map(q => q - mid)), N, N, N), { format: THREE.RedFormat, type: THREE.HalfFloatType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, unpackAlignment: 1, needsUpdate: true });
 }
 
+// How far the long lens has taken over, by the height of the picture: not at all at 14 degrees and more, for on foot one can zoom in to 16 (src/app/controls.js), and all of it at 8.
+export const longLens = degrees => 1 - THREE.MathUtils.smoothstep(Math.tan(degrees * Math.PI / 360) / Math.tan(Math.PI / 18), 0.40, 0.70);
 export class FogBank {
   constructor(engine, field) {
     this.e = engine; const { W, H, x0, z0, res } = this.field = field; this.way = field.data.way.array; this.bytes = new Uint8Array(W * H * 2);
@@ -138,7 +140,7 @@ export class FogBank {
   size(w, h) { const a = Math.ceil(w / 2), b = Math.ceil(h / 2); if (this.out?.width === a && this.out.height === b) return; this.out?.dispose(); this.out = rt(a, b, { filter: THREE.NearestFilter, count: 2 }); const h2 = this.e.sky.haze; h2.tFogA.value = this.out.textures[0]; h2.tFogB.value = this.out.textures[1]; }
   render(r, to) {
     const flag = this.e.sky.haze.uFogLayer.value; flag.x = 0; if (this.at === null || this.off) return; flag.x = 1; this.size(to.width, to.height); const t = frame.uTime.value; this.amount = Math.min(1, this.amount + Math.max(0, t - frame.uPrevTime.value) / 6); this.u.uFog.value.z = 0.017 * this.amount * this.amount; this.u.uMove.value.set(-4.6 * t, 1.5 * t, -7.4 * t, 0.9 * t);
-    const p = this.e.view.uProj.value.y, wide = 5.67 / p /* 1 in a picture twenty degrees high */; const k = 1 - THREE.MathUtils.smoothstep(wide, 0.5, 0.9), { far } = this;
+    const p = this.e.view.uProj.value.y, k = longLens(Math.atan(1 / p) * 360 / Math.PI), { far } = this;
     if (k < 1 || !far) this.march.render(r, this.out); if (k > 0) if (far) { far.uniforms.uLens.value.set(k, 4 / (p * to.height), 16 * k, 0); far.material.blending = k < 1 ? THREE.CustomBlending : THREE.NoBlending; far.material.blendAlpha = k; far.render(r, this.out); } else this.asked ??= (this.e.baking ??= []).push(this.ready().catch(e => console.error('[engine]', e))); this.over.uniforms.tFog.value = this.out.texture; this.over.render(r, to);
   }
 }
