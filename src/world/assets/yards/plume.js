@@ -10,6 +10,7 @@ export const KINDS = {
   flue: { r: 0.075, out: 1.5, lift: 0.42, life: 2.9, thick: 1.5, wide: 0.15, calm: 0.75, sky: 1, puff: 0.35, beat: 1.6, clear: 0.07, cool: 0.9, hours: [0, 24] },
   hood: { r: 0.24, out: 2.4, lift: 0.60, life: 3.4, thick: 0.95, wide: 0.17, calm: 0.70, sky: 1, puff: 0.45, beat: 1.1, clear: 0.02, cool: 0.35, hours: [10.6, 22.6] },
   vent: { r: 0.075, out: 1.0, lift: 0.45, life: 2.2, thick: 1.1, wide: 0.17, calm: 0.30, sky: 0.6, puff: 0.6, beat: 1.3, clear: 0.01, cool: 0.35, hours: [11, 22.3] },
+  fan: { r: 0.13, out: 1.4, lift: 0.45, life: 2.8, thick: 2.4, wide: 0.17, calm: 0.36, sky: 0.6, puff: 0.6, beat: 1.3, clear: 0.01, cool: 0.35, hours: [11, 22.3] },
   laundry: { r: 0.085, out: 3.0, lift: 0.55, life: 3.2, thick: 3.2, wide: 0.17, calm: 0.35, sky: 0.6, puff: 0.7, beat: 2.3, clear: 0.02, cool: 0.2, hours: [7.2, 21.2] },
   bakery: { r: 0.16, out: 1.8, lift: 0.60, life: 3.0, thick: 1.6, wide: 0.17, calm: 0.55, sky: 0.9, puff: 0.4, beat: 1.7, clear: 0.02, cool: 0.4, hours: [3.5, 21.2] },
   manhole: { r: 0.34, out: 0.75, lift: 0.62, life: 5.6, thick: 3.2, wide: 0.20, calm: 0.42, sky: 0.5, puff: 0.75, beat: 2.1, clear: 0, cool: 0.45, hours: [0, 24] },
@@ -29,7 +30,7 @@ export class Plume {
   // source: { at: [x, y, z] middle of the mouth, kind, r?, dir?: [x, y, z] where it blows if not upwards, much?: 0..1, hours?: [from, to], … } — anything of KINDS may be given
   constructor(source, seed = 1) {
     const K = KINDS[source.kind] ?? KINDS.vent; Object.assign(this, K, source); this.seed = source.seed ?? seed; const k = rnd(this.seed), q = rnd(this.seed + 1); this.k = k; this.life *= 0.85 + 0.3 * q; this.much ??= 1; this.gusts = new Map();
-    const d = this.dir ?? [0, 1, 0], l = hypot(...d) || 1; this.dir = d.map(v => v / l); this.slow = 3.2 * this.r / this.out; /* b squared: the jet loses its speed over a few widths of its mouth */ this.b = sqrt(this.slow); this.age = new Float64Array(NODES); this.set(1);
+    const d = this.dir ?? [0, 1, 0], l = hypot(...d) || 1, h = hypot(d[0], d[2]); this.dir = d.map(v => v / l); /* what blows sideways comes out of a wall, and no wind blows into a wall: there it runs along it (face: which way the wall looks) */ this.face = h > 0.5 * l ? [d[0] / h, d[2] / h] : null; this.slow = 3.2 * this.r / this.out; /* b squared: the jet loses its speed over a few widths of its mouth */ this.b = sqrt(this.slow); this.age = new Float64Array(NODES); this.set(1);
   }
   // The weather of the hour: warm dry air swallows steam sooner. cold: chill() of the hour
   set(cold) { const c = 1 - this.cool * (1 - cold); if (c === this.c) return; this.c = c; this.T = this.life * (0.35 + 0.65 * c); for (let i = 0; i < NODES; i++) this.age[i] = this.T * (i / (NODES - 1)) ** SPAN; const [, , , R] = this.free(this.T); this.R0 = 1.25 * this.r; this.gone = (this.R0 / R) ** THIN; }
@@ -45,9 +46,9 @@ export class Plume {
   // The row of puffs at second t. Writes for each: place relative to the mouth, radius; and how thick it is there. out: Float32Array, o: where it begins (NODES * 4 numbers), p: where the second four begin
   // Every puff was carried by all the wind that blew since it left, so we walk back in time from puff to puff and add up. F: the way of the air itself, E: what a puff stays behind because the wind has to take hold of it first (LAG seconds)
   nodes(t, W, out, o, p) {
-    const S = 2.6 * this.calm, LAG = 0.55; let a = 0, Fx = 0, Fz = 0, Ex = 0, Ez = 0, px = 0, py = 0, pz = 0;
+    const S = 2.6 * this.calm, LAG = 0.55, wall = this.face; let a = 0, Fx = 0, Fz = 0, Ex = 0, Ez = 0, px = 0, py = 0, pz = 0;
     for (let i = 0; i < NODES; i++) {
-      const to = this.age[i], gap = to - a, m = Math.ceil(gap / 0.2), d = gap / max(m, 1), k = Math.exp(-d / LAG); for (let j = 0; j < m; j++) { const at = t - a - d / 2, w = this.wind(at, W), v = this.veer(at), c = cos(v), n = sin(v), x = w * (W.x * c - W.y * n), z = w * (W.x * n + W.y * c); Fx += x * d; Fz += z * d; Ex = Ex * k + x * LAG * (1 - k); Ez = Ez * k + z * LAG * (1 - k); a += d; } a = to;
+      const to = this.age[i], gap = to - a, m = Math.ceil(gap / 0.2), d = gap / max(m, 1), k = Math.exp(-d / LAG); for (let j = 0; j < m; j++) { const at = t - a - d / 2, w = this.wind(at, W), v = this.veer(at), c = cos(v), n = sin(v); let x = w * (W.x * c - W.y * n), z = w * (W.x * n + W.y * c); if (wall) { const q = min(0, x * wall[0] + z * wall[1]); x -= q * wall[0]; z -= q * wall[1]; } Fx += x * d; Fz += z * d; Ex = Ex * k + x * LAG * (1 - k); Ez = Ez * k + z * LAG * (1 - k); a += d; } a = to;
       const [x, y, z, r0] = this.free(a), low = S * (0.75 + 0.25 * smooth(0, 3, y)), dx = (Fx - Ex) * low, dz = (Fz - Ez) * low, r = r0 + 0.03 * hypot(dx, dz), left = t - a, X = x + dx, Z = z + dz, step = hypot(X - px, y - py, Z - pz); px = X; py = y; pz = Z;
       // and each leaves a little to one side, and turns with the eddies of the yard; never so much that the row folds, and what is finer than it can show is left out
       const h = left * 0.55 + this.k * 90, q = 0.6 * Math.exp(-(gap * gap) * 9), e = min(r, 1.5 * step) * a * a / (a * a + 0.25), n1 = vnoise(h, this.seed * 0.73 + 3) - 0.5 + q * (vnoise(h * 2.9, this.seed + 11.3) - 0.5), n2 = vnoise(h + 31.7, this.seed * 0.91 + 8) - 0.5 + q * (vnoise(h * 2.9 + 5, this.seed + 17.9) - 0.5), n3 = vnoise(h * 1.3 + 57, this.seed * 1.7) - 0.5;

@@ -1,0 +1,50 @@
+// node src/world/assets/yards/fans.mjs [--put] [--at x,z,r]     a minute. Finds where the fan of a kitchen, the dryer of a laundry and the oven of a bakery blow out of the wall over their shop and writes the list to .cache/yards/fans.json; --put: that list into the head of public/world/yards.bin, nothing is searched; --at: only shops round a place, nothing is written
+// The front of the house is built as in the page and looked at from the street like a relief: how far out is the outermost thing at every spot, and what is it made of. A fan hangs on bare flat wall: over the sign and the awning of its own shop, not before a window, with nothing in the way of the steam above it.
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import { pack, unpack } from '../../../../tools/bake/pack.mjs'; import { records, town } from '../../../../tools/bake/interiors/pool.mjs'; import { MAT } from '../../buildings/geo.js'; import { build } from '../../buildings/house.js'; import { VENT } from './things.js'; import { lot } from './wind.js';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..'), FILE = path.join(ROOT, 'public/world/yards.bin'), LIST = path.join(ROOT, '.cache/yards/fans.json'), { hypot, min, max, floor, ceil, abs, cos, sin } = Math, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
+
+const KITCHEN = { restaurant: 1, asian: 1, pizza: 1, fastfood: 0.8, taqueria: 1, cafe: 0.35 }, TALL = [16.5, 24], WALL = new Set([MAT.STUCCO, MAT.SIDING, MAT.SHINGLE, MAT.BRICK, MAT.CONCRETE, MAT.TRIM, MAT.STONE, MAT.WOOD, MAT.TILE]);
+// Which share of the shops has one: many in the old quarters round Grant Avenue and Columbus Avenue, few elsewhere
+const old = (x, z) => x > 1000 && x < 1330 && z > 560 && z < 1010 ? 0.6 : x > 560 && x < 1330 && z > -260 && z <= 560 ? 0.45 : x > -520 && x < 560 && z > -400 && z < 900 ? 0.35 : 0.12;
+const W = 0.27, LOW = -0.04, HIGH = 0.31, CELL = 0.03; // half the width of the box with its flange, from where to where it reaches above its foot; one spot of the relief. TALL: in houses higher than that kitchens blow out over the roof (the second number: in the old quarters)
+
+// Everything the house says of its openings, in metres of the city instead of its own axes
+export function openingsOf(r) { const open = [], g = build(r, 0, open), c = cos(r.a), n = sin(r.a), at = ([u, v]) => [r.o[0] + u * c + v * n, r.o[1] - u * n + v * c], way = ([u, v]) => [u * c + v * n, v * c - u * n]; return { g, open: open.map(o => ({ ...o, a: at(o.a), b: at(o.b), n: way(o.n), y0: r.y + o.y0, y1: r.y + o.y1, ...(o.from ? { from: at(o.from), to: at(o.to), floor: r.y + o.floor } : {}) })) }; }
+// The relief of a wall between two corners of it: from s = 0 to L, from height y0 to y1. -> how far out (metres from the line A B), and the material
+export function relief(g, A, B, n, y0, y1) {
+  const L = hypot(B[0] - A[0], B[1] - A[1]), t = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], nx = ceil(L / CELL), ny = ceil((y1 - y0) / CELL), far = new Float32Array(nx * ny).fill(-9), mat = new Uint8Array(nx * ny).fill(255), P = g.pos, q = [0, 1, 2].map(() => [0, 0, 0]);
+  for (let k = 0; k < g.idx.length; k += 3) {
+    let out = -9, back = 9, a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let j = 0; j < 3; j++) { const i = g.idx[k + j] * 3, u = P[i] - A[0], v = P[i + 2] - A[1], e = q[j]; e[0] = (u * t[0] + v * t[1]) / CELL; e[1] = (P[i + 1] - y0) / CELL; e[2] = u * n[0] + v * n[1]; out = max(out, e[2]); back = min(back, e[2]); a = min(a, e[0]); b = max(b, e[0]); c = min(c, e[1]); d = max(d, e[1]); }
+    if (out < -1.5 || back > 3 || b < 0 || d < 0 || a > nx || c > ny) continue; const [p0, p1, p2] = q, det = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1]), m = g.col[g.idx[k] * 4 + 3];
+    if (abs(det) < 1e-6) { for (let i = max(0, floor(a)); i <= min(nx - 1, b); i++) for (let j = max(0, floor(c)); j <= min(ny - 1, d); j++) if (out > far[j * nx + i]) { far[j * nx + i] = out; mat[j * nx + i] = m; } continue; } /* seen from the edge: whatever stands out there counts as far as it reaches */
+    for (let i = max(0, floor(a)); i <= min(nx - 1, b); i++) for (let j = max(0, floor(c)); j <= min(ny - 1, d); j++) { const x = i + 0.5, y = j + 0.5, w1 = ((x - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (y - p0[1])) / det, w2 = ((p1[0] - p0[0]) * (y - p0[1]) - (x - p0[0]) * (p1[1] - p0[1])) / det; if (w1 < -1e-3 || w2 < -1e-3 || w1 + w2 > 1.001) continue; const e = p0[2] + (p1[2] - p0[2]) * w1 + (p2[2] - p0[2]) * w2; if (e > far[j * nx + i]) { far[j * nx + i] = e; mat[j * nx + i] = m; } }
+  } return { far, mat, nx, ny, L, t };
+}
+// A place for a fan over one shop of a house, or null. u: what the house says of the shop: from, to (its party walls), n, floor
+export function spot(g, open, u, rnd) {
+  const y0 = u.floor + 2.35, y1 = u.floor + 6.6, R = relief(g, u.from, u.to, u.n, y0, y1), { far, mat, nx, ny, L, t } = R, wins = open.filter(o => abs(o.n[0] * u.n[0] + o.n[1] * u.n[1]) > 0.98).map(o => { const s = p => (p[0] - u.from[0]) * t[0] + (p[1] - u.from[1]) * t[1], a = s(o.a), b = s(o.b), d = (o.a[0] - u.from[0]) * u.n[0] + (o.a[1] - u.from[1]) * u.n[1]; return { a: min(a, b), b: max(a, b), y0: o.y0, y1: o.y1, d }; }).filter(o => abs(o.d) < 1.2), want = (rnd() < 0.5 ? 0.2 : 0.8) * L; let best = null;
+  for (let y = y0 + 0.1; y < y1 - 1; y += 0.06) for (let s = W + 0.12; s < L - W - 0.12; s += 0.09) {
+    if (wins.some(o => o.a < s + W + 0.16 && o.b > s - W - 0.16 && o.y0 < y + HIGH + 0.12 && o.y1 > y + LOW - 0.12)) continue; const i0 = floor((s - W) / CELL), i1 = floor((s + W) / CELL), j0 = floor((y + LOW - y0) / CELL), j1 = floor((y + HIGH - y0) / CELL); let lo = 9, hi = -9, ok = true;
+    for (let j = j0; ok && j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * nx + i, e = far[k]; lo = min(lo, e); hi = max(hi, e); if (!WALL.has(mat[k]) || hi - lo > 0.013) { ok = false; break; } } if (!ok || hi < -0.3 || hi > 0.3) continue;
+    let above = -9; for (let j = j1 + 1; j <= min(ny - 1, j1 + ceil(0.9 / CELL)); j++) for (let i = i0; i <= i1; i++) above = max(above, far[j * nx + i]); if (above > hi + 0.24) continue; /* a cornice or a balcony over it */
+    const under = wins.some(o => o.a < s + 0.15 && o.b > s - 0.15 && o.y0 >= y + HIGH && o.y0 < y + 1.9), bad = (y - y0) + (under ? 0.45 : 0) + 0.12 * abs(s - want) + 0.1 * rnd(); if (!best || bad < best.bad) best = { bad, s, y, d: hi };
+  } return best;
+}
+const kindOf = t => t === 'laundry' ? 'laundry' : t === 'bakery' ? 'bakery' : KITCHEN[t] ? 'fan' : null;
+export async function fans({ at = null, log = console.log } = {}) {
+  const T = await town(), out = [], t0 = Date.now(), list = records().filter(r => !r.gone && r.shops?.length).map(r => [r.o[0], r.o[1], () => r]); for (let i = 0; i < T.n; i++) { const [x, z] = T.at(i); list.push([x, z, () => T.record(i)]); } let looked = 0, none = 0;
+  for (const [x, z, get] of list) {
+    if (at && hypot(x - at[0], z - at[1]) > at[2] + 40) continue; const r = get(); if (r.gone || r.h > TALL[+(old(r.o[0], r.o[1]) > 0.2)] || !r.shops?.some(s => kindOf(s.trade))) continue; const R = lot(Math.abs(Math.round(r.o[0] * 13.7 + r.o[1] * 71.3)) + 5), share = old(r.o[0], r.o[1]), mine = new Set(); for (const s of r.shops) { const k = kindOf(s.trade); if (k && R() < (k === 'fan' ? share * KITCHEN[s.trade] : min(0.9, share + 0.4))) mine.add(s.trade + '|' + s.name); } if (!mine.size) continue;
+    let g, open; try { ({ g, open } = openingsOf(r)); } catch (e) { log('house', r.id ?? '', e.message); continue; } looked++; const units = new Map(); for (const o of open) if (o.unit !== undefined && o.from && mine.has(o.trade + '|' + o.name)) { const l = hypot(o.to[0] - o.from[0], o.to[1] - o.from[1]), w = units.get(o.unit); if (!w || l > w.l) units.set(o.unit, { ...o, l }); }
+    for (const u of units.values()) { if (u.l < 1.6) continue; const b = spot(g, open, u, R); if (!b) { none++; continue; } const t = [(u.to[0] - u.from[0]) / u.l, (u.to[1] - u.from[1]) / u.l], p = [u.from[0] + t[0] * b.s + u.n[0] * b.d, u.from[1] + t[1] * b.s + u.n[1] * b.d], [nx, nz] = u.n, k = kindOf(u.trade), y = b.y; if (at && hypot(p[0] - at[0], p[1] - at[1]) > at[2]) continue; if (hypot(p[0] - VENT.at[0], p[1] - VENT.at[2]) < 7 || out.some(q => hypot(q.at[0] - p[0], q.at[2] - p[1]) < 4.5)) continue;
+      // The mouth lies 17 cm before the wall and 11 cm above the foot of the box; laundries blow down a little, all others up
+      const up = k === 'laundry' ? -0.12 : 0.31, l = hypot(1, up); out.push({ at: [r2(p[0] + nx * 0.17), r2(y + 0.11), r2(p[1] + nz * 0.17)], kind: k, dir: [r3(nx / l), r3(up / l), r3(nz / l)], much: r2(0.55 + 0.45 * R()), box: 1, ...(log === console.log && at ? { name: u.name, over: r2(b.y - u.floor), wide: r2(u.l) } : {}) }); }
+  } log('houses built', looked, 'fans', out.length, 'no bare wall', none, ((Date.now() - t0) / 1000).toFixed(0) + ' s', JSON.stringify(out.reduce((a, q) => { a[q.kind] = (a[q.kind] ?? 0) + 1; return a; }, {}))); return out;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); const i = process.argv.indexOf('--at');
+  if (process.argv.includes('--put')) { const [head, ...list] = await unpack(fs.readFileSync(FILE)); head.steam = [...(head.steam ?? []).filter(s => !s.box), ...JSON.parse(fs.readFileSync(LIST))]; for (const it of list) for (const k in it.data) if (k[0] === 'g') it.data[k].row = +k.slice(1); const f = pack([head, ...list]); fs.writeFileSync(FILE + '.new', f); fs.renameSync(FILE + '.new', FILE); console.log('put', head.steam.length, 'sources into', path.relative(ROOT, FILE), (f.length / 1e6).toFixed(2), 'MB'); }
+  else { const l = await fans({ at: i > 0 ? process.argv[i + 1].split(',').map(Number) : null }); if (i > 0) for (const q of l) console.log(JSON.stringify(q)); else { fs.mkdirSync(path.dirname(LIST), { recursive: true }); fs.writeFileSync(LIST, JSON.stringify(l)); console.log(JSON.stringify(l.slice(0, 4))); } } process.exit(0);
+}

@@ -28,11 +28,12 @@ New places: `node tools/heavy.mjs bake --gb 6 --as things -- node src/world/asse
 
 `steam.js` draws, `plume.js` says where the steam of a source is at a second of the clock, how wide and how dense. A plume is a bent tube of 14 nodes; the shader walks through it, so there are no cards that could be seen from the side, and the camera may fly through it. Light: sun with its shade, sky, lamps.
 
-- A source: `{ at: [x, y, z], kind, seed }`, kind one of `flue`, `hood`, `vent`, `manhole`, `laundry`, `bakery` (`KINDS`). Optional: `dir` (which way it blows out), `r` (radius of the mouth), `much`, `hours`, `always: true`.
+- A source: `{ at: [x, y, z], kind, seed }`, kind one of `flue`, `hood`, `vent`, `fan`, `manhole`, `laundry`, `bakery` (`KINDS`). Optional: `dir` (which way it blows out; what blows sideways comes out of a wall, and then the wind runs along that wall and never into it), `r` (radius of the mouth), `much`, `hours`, `always: true`.
 - `sf.yards.steam.add(list)` and `.remove(list)`. The roofs need neither: whatever block lies in `sf.roofs.blocks` with a field `steam` brings its sources with it, and takes them away when it goes.
 - 80 manholes downtown lie in the file (`sources.mjs`): only there the city has a steam network.
 - Of the flues of houses one in four ever shows its steam (`SHOWS`), and those burn by turns: on a cool morning 13 to 15 of 100 at one time, at noon hardly any. Fans over kitchens work from half past ten in the morning to half past ten at night.
-- One fan has a mouth of its own in the wall over a shop on Grant Avenue (`VENT` and `SHOP` in `things.js`), where the film passes at dusk. Steam that comes out of a bare wall looks wrong: whoever adds a `vent` puts a `vent_box` there too.
+- Steam that comes out of a bare wall looks wrong. A source that says `box: 1` gets a louvred box on the wall by itself (`boxes()` in `things.js`). One hangs by hand over a shop on Grant Avenue, where the film passes at dusk (`VENT`).
+- The others come by rule (`fans.mjs`): kitchens, laundries and bakeries, many round Grant and Columbus Avenue, few elsewhere, none in high houses. The front of the house is built as in the page and read like a relief; the box hangs on bare flat wall over the sign and the awning of its own shop, beside the windows, with nothing in the way of the steam. New list: `node src/world/assets/yards/fans.mjs`, a quarter of a minute, then the same with `--put`.
 - At most 56 plumes a picture, the nearest and largest, none beyond 420 m.
 
 ## What stands in the yards
@@ -46,6 +47,6 @@ New places: `node tools/heavy.mjs bake --gb 6 --as things -- node src/world/asse
 
 ## What the test holds
 
-The wind comes back to where it began. No piece hangs on its neighbour, no spreader in the cloth, no two lines nearer than 1.2 m except in the film's yard. Pegs hold their cloth to 9 mm. In the gap of line A there are 0.60 m of air on both sides at the second of the film. Plumes bend no further than they are wide. No two things stand in each other, and none of the list stands in the film's yard.
+The wind comes back to where it began. No piece hangs on its neighbour, no spreader in the cloth, no two lines nearer than 1.2 m except in the film's yard. Pegs hold their cloth to 9 mm. In the gap of line A there are 0.60 m of air on both sides at the second of the film. Plumes bend no further than they are wide, and what blows out of a wall never goes back into it. No two things stand in each other, and none of the list stands in the film's yard.
 
 The page's own bookkeeping is tested without a graphics card: 90 yards of the city one after the other with nothing lost, nothing in the wrong row and nothing thrown; a film that cuts to another yard; an error while a picture is drawn; a missing file; long lenses that see what they look at and search nothing else; and the error of far washing with fewer shapes, which is told at 0.8 to 2.1 times what it is.

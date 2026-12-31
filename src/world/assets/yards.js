@@ -13,7 +13,7 @@ import { guard } from './yards/guard.js';
 import { ROWS, Pose } from './yards/pose.js';
 import { SAMPLES, hangs } from './yards/rope.js';
 import { Steam } from './yards/steam.js';
-import { Things, VENT, home, stuff } from './yards/things.js';
+import { Things, VENT, boxes, home, stuff } from './yards/things.js';
 
 export const RANGE = 230; // metres: further off nobody can tell what hangs there
 const LINES = 40, PIECES = 512, PARTS = [3, 1, 0.5, 0.25], STEPS = [0.0026, 0.010, 0.030], SHADE = 110, CALM = 0.8; // parts: see surface() in draw.js; steps: from so many metres to a pixel on the next one does; SHADE: so near, a line outside the picture is drawn if its shadow may fall into it; CALM: so many pixels a spot of cloth may be off, at worst
@@ -29,9 +29,9 @@ export class Yards {
   async open(url, { soft = false, ground, roofs, now } = {}) {
     const e = this.e, pose = this.pose = new Pose(e); this.roofs = roofs; this.now = now; const there = await pose.open(url, soft); if (there) await this.cloth(soft); else console.error(`[sf] washing: public/world/yards.bin ${pose.why}. No washing hangs, only the roofs steam, and nothing stands in most yards`);
     // Steam: what the file lists, and what comes with the roofs. Whoever else builds pipes and hoods adds theirs with steam.add(list) and takes them away with steam.remove()
-    const s = new Steam(e); await s.open(soft).then(() => { s.add([VENT, ...pose.steam ?? []]); this.steam = s; }, err => console.error('[sf] steam', err));
+    const s = new Steam(e), from = [VENT, ...pose.steam ?? []]; await s.open(soft).then(() => { s.add(from); this.steam = s; }, err => console.error('[sf] steam', err));
     // What stands in the yards: bins, bicycles, tubs, a sandbox (yards/things.js)
-    if (ground) { const t = new Things(e, ground); await t.open(soft).then(() => { t.add(home()); t.add(stuff(pose.stuff)); this.things = t; }, err => console.error('[sf] things in the yards', err)); } return this.on || !!this.steam || !!this.things;
+    if (ground) { const t = new Things(e, ground); await t.open(soft).then(() => { t.add(home()); t.add(boxes(from)); t.add(stuff(pose.stuff)); this.things = t; }, err => console.error('[sf] things in the yards', err)); } return this.on || !!this.steam || !!this.things;
   }
   // Everything that is needed to draw washing, once the file with the cloth is there
   async cloth(soft) {
