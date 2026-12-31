@@ -1,6 +1,6 @@
 // The player of films (src/app/film/index.js) without a browser, in a city that is only made up: node tools/playertest.mjs
 // Whoever changes a film while it stands still or is on its way somewhere, closes it halfway or breaks off a measurement gets what they asked for and nothing left over from before. The pictures of a film of one take follow one another evenly across its chapters.
-import * as THREE from 'three'; import { Film } from '../src/app/film/index.js'; import { CLOCK, filmOf, mark, pictures } from '../src/app/film/plan.js'; import { host } from '../src/app/film/cast.js'; import { Streets, TICK } from '../src/world/assets/folk/streets.js'; import { dropLeaving } from '../src/world/life/residents.js'; import { PARTS } from '../src/world/later.js';
+import * as THREE from 'three'; import { Film } from '../src/app/film/index.js'; import { CLOCK, filmOf, mark, pictures } from '../src/app/film/plan.js'; import { host } from '../src/app/film/cast.js'; import { arrive, missing } from '../src/app/film/clock.js'; import { Streets, TICK } from '../src/world/assets/folk/streets.js'; import { dropLeaving } from '../src/world/life/residents.js'; import { PARTS } from '../src/world/later.js';
 let bad = 0, asked = 0; const ok = (what, yes, more = '') => { asked++; if (!yes) { bad++; console.log(`WRONG  ${what} `, more); } }, near = (a, b, e = 1e-9) => Math.abs(a - b) <= e, nap = ms => new Promise(ok => setTimeout(ok, ms));
 
 // ---- a page and a city that note what is done to them
@@ -26,6 +26,10 @@ const plan = (house, more = {}) => ({ size: [1600, 900], fps: 24, samples: 2, sh
 { let come; const { sf } = city({ whole: new Promise(ok => { come = ok; }) }), f = new Film(sf); f.load(plan(1, { cast: {} })); const way = f.go(5); await nap(5); f.close(); ok('hour and day are the visitor\'s again', sf.time === 10 && sf.day === 179, sf.time); come(); ok('and stay it when the city is there at last', await way === false && sf.time === 10 && sf.day === 179, [sf.time, sf.day]); }
 
 { const { sf } = city(), f = new Film(sf); let n = 0; sf.birds = { forget() { n++; } }; f.load(plan(1, { cast: {} })); await f.go(1); f.mirrored = new Set(['hero 0.9']); f.close(); ok('what the eyes of birds mirrored does not stay on the card', n === 1 && !f.mirrored, [n, f.mirrored]); f.close(); ok('closing twice does nothing the second time', n === 1, n); }
+
+// ---- waiting for the city
+{ const { sf } = city(), t0 = Date.now(), late = { ...sf, engine: { ...sf.engine, baking: [new Promise(() => {})] } }; await arrive(late, 9, 179, { most: 60 }); ok('a helper that never answers does not hold a film up for ever', Date.now() - t0 < 4000, Date.now() - t0); let wrong = null; await arrive({ ...sf, engine: { ...sf.engine, baking: [new Promise((_, no) => setTimeout(() => no(new Error('broken')), 30))] } }, 9, 179, { most: 60 }).catch(e => { wrong = e.message; }); ok('one that breaks is said to be broken', wrong === 'broken', wrong);
+  ok('roofs, yards and bridge are waited for', missing({ roofs: { missing: () => 2 }, yards: { missing: () => 3 }, bridge: { missing: () => 4 } }) === 9 && missing({}) === 0); }
 
 // ---- light measured beforehand
 { const { sf } = city(), f = new Film(sf), P = plan(1, { cast: {} }), stop = {}; f.load(P); let k = 0; const say = () => { if (++k === 2) stop.now = true; }; ok('a measurement that is broken off does not count', await f.prelight({ say, stop }) === false && !P.light && !f.iris, P.light?.V.length); ok('a whole one is kept with the film', await f.prelight() === true && P.light.of === mark(P) && near(P.light.V.at(-1)[0], 5.875, 0.13), P.light?.V.at(-1)); ok('and not made again', await f.prelight() === false);
