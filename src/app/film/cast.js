@@ -39,13 +39,11 @@ const NEAR = 95, NET = 2.5, POUR = 2; // metres from which on rooms can be made 
 function home(sf, F, o, frames) {
   const R = sf.inside, H = sf.athome, { house, from = 0, to = F.length } = o, at = t => { const q = F.at(t); return view(F, q, t - q.start, frames(F.world(t))).at; }; let asked = null, way = o.way ?? null;
   for (const q of o.open ?? []) R?.openings?.set(house, q.no ?? q.at, q.k ?? 1, { lift: q.lift ?? 1, up: CLOCK + F.world(q.t ?? from) - NET }); if (o.homes) H?.cast(house, o.homes); if (o.pour !== undefined) R?.pour?.(house, CLOCK + F.world(o.pour) - POUR);
-  const quit = () => { if (asked) R.along(null); asked = null; }, lookers = (o.homes ?? []).flatMap(h => h.people ?? []).filter(p => p.sees);
-  // sees: [from, to] of somebody who is at home: between these seconds of the film they look up into the lens, a third of a second later than one would wish
-  const gaze = lookers.length ? w => { const t = when(F, w), eye = at(max(0, min(F.length, t))); for (const p of lookers) { const [a, b = 1e9] = p.sees, x = max(0, min(1, (t - a) / 0.3, (b - t) / 0.3)); H?.eyes?.(house, p.look, t < a - 3 || t > b + 3 ? null : eye, x * x * (3 - 2 * x)); } } : null;
-  return { it: R, frame: () => null, set: w => { gaze?.(w);
-    if (!R?.along) return; const t = when(F, w); if (t < from - 6 || t > to + 0.5) return quit(); if (asked) return; way ??= Array.from({ length: Math.ceil((to - from) / 0.25) + 1 }, (_, i) => at(min(to, from + i * 0.25)));
+  const quit = () => { if (asked) R.along(null); asked = null; }, acts = o.homes?.length && H?.act; // sees, turns, laughs, dips, cue: what they do besides, by the film's own seconds (act() in ../../world/life/athome.js)
+  return { it: R, frame: () => null, set: w => { const now = when(F, w); if (acts) H.act(house, now, at(max(0, min(F.length, now))));
+    if (!R?.along) return; const t = now; if (t < from - 6 || t > to + 0.5) return quit(); if (asked) return; way ??= Array.from({ length: Math.ceil((to - from) / 0.25) + 1 }, (_, i) => at(min(to, from + i * 0.25)));
     const p = at(max(0, min(F.length, t))); if (way.some(q => hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < NEAR)) asked = R.along(way, { most: 60000 });
-  }, leave: () => { quit(); for (const p of lookers) H?.eyes?.(house, p.look, null); for (const q of o.open ?? []) R?.openings?.clear(house, q.no ?? q.at); if (o.homes) H?.cast(house, null); if (o.pour !== undefined) R?.pour?.(house, null); } };
+  }, leave: () => { quit(); for (const q of o.open ?? []) R?.openings?.clear(house, q.no ?? q.at); if (o.homes) H?.cast(house, null); if (o.pour !== undefined) R?.pour?.(house, null); } };
 }
 // Somebody who is there for the film only, between the seconds from and to. Either at a place, at: [x, 0, z], busy with something (does: a word of DOING in ../../world/assets/folk/reel.js or a pose of poses.js, faces: degrees from north to the east), or on foot along walk: [[x, z], …], started metres along it at the beginning of the film's second t (t: the one they are seen at), at their own pace times `pace`.
 // Where a walker is follows from the second of the film alone, so that a film recorded in pieces fits together.

@@ -246,17 +246,17 @@ const cast = {
     { age: 71, sex: 1, look: 'Male_Adult_03', does: 'read', at: 'tvsofa', near: [-292.56, 47, -65.28], clip: 'paper' }] }] },
   evening: { kind: 'home', house: 11669, from: clock(48.4), to: clock(51.7), way: [[1171.8, 38.6, 851.7], [1171.8, 34.8, 851.7], [1171.8, 31.1, 851.7]], homes: [ // the lens only looks in: these are places in the three rooms
     { home: 6, people: [ // above: homework, somebody leans over it, somebody cooks behind them
-      { age: 10, sex: 1, look: 'Male_Child_01', tall: 142, does: 'homework', at: 'chair', near: [1170.91, 38, 850.5] },
-      { age: 41, sex: 2, look: 'Female_Adult_05', does: 'tutor', at: [1171.07, 37.5, 851.04], faces: [1171.58, 37.5, 850.45], clip: 'over', on: { table: .75, reach: .5 } },
+      { age: 10, sex: 1, look: 'Male_Child_01', tall: 142, does: 'homework', at: 'chair', near: [1170.91, 38, 850.5], sees: [clock(49.58), clock(50.1)] },                  // looks up as we come to the pane, whoever helps a moment later
+      { age: 41, sex: 2, look: 'Female_Adult_05', does: 'tutor', at: [1171.07, 37.5, 851.04], faces: [1171.58, 37.5, 850.45], clip: 'over', on: { table: .75, reach: .5 }, sees: [clock(49.77), clock(50.2)] },
       { age: 40, sex: 1, look: 'Male_Adult_09', does: 'cook', at: 'stove', near: [1172.08, 38, 851.43] }] },
     { home: 3, people: [ // in the middle: four at cards, tea on the table
-      { age: 25, sex: 1, look: 'Male_Adult_10', does: 'cards', at: 'chair', near: [1171.57, 34.2, 852.95] },
-      { age: 58, sex: 2, look: 'Female_Adult_09', does: 'cards', at: 'chair', near: [1171.66, 34.2, 853.5] },
+      { age: 25, sex: 1, look: 'Male_Adult_10', does: 'cards', at: 'chair', near: [1171.57, 34.2, 852.95], turns: [[clock(50.27), clock(50.9), [1171.95, 34.0, 852.8]]] },
+      { age: 58, sex: 2, look: 'Female_Adult_09', does: 'cards', at: 'chair', near: [1171.66, 34.2, 853.5], turns: [[clock(50.46), clock(51), 'Female_Adult_03']], laughs: [clock(50.45), clock(51)] },
       { age: 22, sex: 2, look: 'Female_Adult_03', does: 'cards', at: 'chair', near: [1172.41, 34.2, 853.92] },
-      { age: 64, sex: 1, look: 'Male_Adult_05', does: 'cards', at: 'chair', near: [1172.14, 34.2, 852.31] }] },
+      { age: 64, sex: 1, look: 'Male_Adult_05', does: 'cards', at: 'chair', near: [1172.14, 34.2, 852.31], cue: clock(50.42) }] },                        // lays the card down while we stand before the pane
     { home: 0, people: [ // below: one asleep in front of the television, one folds laundry at the window
-      { age: 73, sex: 2, look: 'Business_Female_02', does: 'watch', at: 'tvsofa', clip: 'nod', near: [1172.04, 30.5, 850.75] },
-      { age: 78, sex: 1, look: 'Business_Male_07', does: 'fold', at: [1173.08, 30, 852.78], faces: [1173.87, 30, 852.65], clip: 'fold', on: { table: .75, reach: .38 } }] },
+      { age: 73, sex: 2, look: 'Business_Female_02', does: 'watch', at: 'tvsofa', clip: 'nod', near: [1172.04, 30.5, 850.75], dips: [clock(51.0), clock(51.5)] },
+      { age: 78, sex: 1, look: 'Business_Male_07', does: 'fold', at: [1173.08, 30, 852.78], faces: [1173.87, 30, 852.65], clip: 'fold', on: { table: .75, reach: .38 }, turns: [[clock(50.7), clock(51.08), 'Business_Female_02']], sees: [clock(51.12), clock(51.7)] }] },
     { home: 8, people: [] }] }, // above on the right only a strip of a room lies behind the pane: it stays dark
 };
 // Whoever strolls on Grant Avenue while we fly over their heads: [who, metres to the south, metres before the western house fronts, what they do, further words]. The pavements lie at 0 to 1.9 and at 9.5 to 11.4 m, Clay Street crosses at 790 to 800
