@@ -13,7 +13,17 @@ What gives light at night, from where it comes, how strong it is and what it cos
 
 - 54,368 lamps, all of them drawn and all of them light what stands around them within 38 m, near or far. 58 percent white LED of 3000 K, 33 percent 4000 K on wooden poles, 5 percent 2700 K in historic glass, 2 percent old orange sodium.
 - Each has a light cell of its own and comes on between 2.4 and 4.4 degrees of sun below the horizon, some twelve minutes in all.
+- 1,340 of them stand along the paths of 129 parks and squares (src/world/things/night/parks.js, made by parks.mjs in six seconds from the walkers' ways and the open map): 211 places from the map, the others by rule, one every 28 m. Wild hills stay dark. They are acorn lamps of 4,400 lumens on posts of 4.2 m, with light to all sides, so the crowns above them are lit from below. The file is 6 KB compressed and comes with the other things of the city, because the posts stand there by day too.
 - An LED lamp of 9,500 lumens sends 1,900 cd onto its street, 120 cd level and 30 cd upwards. The last two used to be nothing, and that is why a hill saw a dark city: real arms and streets tilt, and glass gets dirty.
+
+## Streets that glow from below (tAround in src/engine/lamps.js, tGlow in lamps.small.js)
+
+- What pavements, walls and windows throw back and forth is kept as lumens per square metre in squares of 64 m, one map for the street lamps and one for shops, signs and lamps at doors, and spread to the neighbouring squares.
+- The fourth number of a square is the height of its streets. The light is strongest at the feet of the houses and falls to a fifth forty metres up (canyon() in lamps.table.js), so roofs and tops of towers stay blue while the streets between them glow.
+
+## Shine on asphalt
+
+- Asphalt is dull from above and shines when one looks along it. streak() in lamps.table.js narrows the shine there to what was measured on real roads (class R3 of the lighting engineers): right within a factor of 1.3 over thirty directions, before 1.9. A lamp or a sign now comes back as a streak towards the eye, two to three times as bright in its middle as before and darker beside it. Pavements of concrete keep their dull look.
 
 ## Cars
 
@@ -23,7 +33,7 @@ What gives light at night, from where it comes, how strong it is and what it cos
 
 ## Shop windows, signs, lanterns, lamps at doors (src/engine/lamps.small*.js, src/world/things/night/small*.js)
 
-- 134,689 small lights by rule from the numbers that draw the houses: 26,744 show windows and lobbies (130 cd for every metre of front in the white of that shop), 11,696 lit boxes, 5,435 signs across the pavement, 2,783 rows of lamps over a board, neon, the word OPEN, 38 strings of lanterns, 80,328 lamps beside garage doors, at back doors and over the doors on roofs.
+- 136,980 small lights by rule from the numbers that draw the houses: 29,035 show windows and lobbies (130 cd for every metre of front and two metres of height, up to three and a half times that behind tall glass, lobbies 1.6 times as much, in the white of that shop; a front wider than 12.5 m has several), 11,696 lit boxes, 5,435 signs across the pavement, 2,783 rows of lamps over a board, neon, the word OPEN, 38 strings of lanterns, 80,328 lamps beside garage doors, at back doors and over the doors on roofs.
 - A window or a sign is a line of light: its pool on the pavement is as long as the shop is wide. What it throws is as strong as what it shows: 150 cd/m² for a lit box, coloured by its plastic.
 - Shops go dark one by one after closing time as their windows do; the lamp at the door goes out in half of the houses towards midnight; signs stay.
 - Every square of 16 m has a list of those that reach it, so all of them are lit at any distance. 10 MB in memory and on the card, made by a helper in four seconds when the sun is lower than 3.5 degrees. A film and a still picture wait for it (engine.baking).
