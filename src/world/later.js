@@ -13,8 +13,8 @@ let all = null;
 export const open = (sf, { soft = true } = {}) => all ??= bring(sf, PARTS, soft);
 
 export async function bring(sf, parts, soft, say = console.error) {
-  const moves = new Map(); sf.later = (dt, clock) => { for (const [name, move] of moves) try { move(dt, clock); } catch (e) { moves.delete(name); say(`[sf] ${name} stands still`, e); } };
+  const moves = new Map(), t0 = performance.now(), wait = 60000; let left = Object.keys(parts).length; sf.coming = () => performance.now() - t0 < wait ? left : 0; /* how many are still to come: a film waits for them (missing in app/film/clock.js), but for a minute at most */ sf.later = (dt, clock) => { for (const [name, move] of moves) try { move(dt, clock); } catch (e) { moves.delete(name); say(`[sf] ${name} stands still`, e); } };
   for (let k = 0; soft && !sf.soft && k < 200; k++) await nap(100); // the page itself works on for some seconds after its first picture. Twenty at most: nothing is to wait for something that has gone wrong
-  for (const [name, part] of Object.entries(parts)) { if (soft) await quiet(); try { const move = await part(sf, soft); if (move) moves.set(name, move); } catch (e) { say(`[sf] ${name}`, e); } }
+  for (const [name, part] of Object.entries(parts)) { if (soft) await quiet(); try { const move = await part(sf, soft); if (move) moves.set(name, move); } catch (e) { say(`[sf] ${name}`, e); } left--; }
   return [...moves.keys()];
 }
