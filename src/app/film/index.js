@@ -99,9 +99,9 @@ export class Film {
   async meter({ from = 0, to = Infinity, every = 0.125, size = [480, 270], say, stop } = {}) {
     const rows = [], it = this.sf.inside, { rough } = this; this.metering = this.rough = true; if (it) it.still = true; this.e.warm = 0; try { await this.record({ size, fps: round(1 / every), samples: 1, from, to, say, stop, each: () => rows.push([+this.t.toFixed(4), ...this.measured.map(v => +v.toFixed(4))]) }); return rows; } finally { this.metering = false; this.rough = rough; if (it) it.still = false; }
   }
-  // A film of one take has its light measured before it is recorded, unless its plan brings a measurement that still fits. The whole film: it is kept in the plan. A part: it serves this once.
-  async prelight({ from = 0, to = Infinity, say, stop } = {}) {
-    const P = this.plan, all = from <= 0 && to >= this.F.length; if (!P.camera || P.light?.of === mark(P)) return false; this.iris = null; const rows = await this.meter({ from: max(0, from - 1), to: min(this.F.length, to + 1), say, stop }); if (!rows.length) return false; const light = { of: mark(P), V: even(rows) }; if (all) P.light = light; this.iris = irisOf({ light }); return true;
+  // A film of one take has its light measured before it is recorded, unless its plan brings a measurement that still fits. The whole film: it is kept in the plan. A part: it serves this once, or with keep for all pieces of that part.
+  async prelight({ from = 0, to = Infinity, say, stop, keep = from <= 0 && to >= this.F.length } = {}) {
+    const P = this.plan; if (!P.camera || P.light?.of === mark(P)) return false; this.iris = null; const rows = await this.meter({ from: max(0, from - 1), to: min(this.F.length, to + 1), say, stop }); if (!rows.length) return false; const light = { of: mark(P), V: even(rows) }; if (keep) P.light = light; this.iris = irisOf({ light }); return true;
   }
   // The picture has the shape of the film, whatever the window looks like.
   fit(size = null) { const a = this.F.aspect, [w, h] = size ?? [min(innerWidth, innerHeight * a), min(innerHeight, innerWidth / a)].map(round); this.sf.frame = size ? [w, h, 1] : [w, h]; if (size) this.e.scale = 1; this.sf.resize(); document.body.classList.add('film'); document.body.style.setProperty('--shape', a); }
